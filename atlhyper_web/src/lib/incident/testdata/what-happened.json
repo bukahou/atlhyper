@@ -1088,5 +1088,36 @@
       "ja": "普段は約 1 時間ごとに実行。前回は 01-08 02:00 UTC。それから 2 時間 40 分",
       "zh": "平时约每 1 小时一次，上一次在 01-08 02:00 UTC，到现在 2 小时 40 分钟"
     }
+  },
+  {
+    "name": "37 container stopped",
+    "what": {
+      "kind": "machine_container_stopped",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "machineContainer": {
+        "machine": "shop-docker",
+        "container": "shop-worker",
+        "image": "shop/worker:2.4.1",
+        "since": "2026-01-08T04:29:00Z",
+        "ranSeconds": 777600
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "it stopped at 01-08 04:29 UTC; it had been running for 9 days",
+      "ja": "停止は 01-08 04:29 UTC。それまで 9 日稼働していました",
+      "zh": "01-08 04:29 UTC 停的，停之前一直开了 9 天"
+    }
   }
 ]

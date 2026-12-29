@@ -1,0 +1,20 @@
+/** 日志页左侧分布里的一行：名字、占多少、几条；给了 onClick 的点一下就按它筛 */
+import { grouped } from "@/ui/format/number";
+import { Meter, type Tone } from "@/ui/primitives/basic";
+
+export function Facet({ label, count, max, tone = "", on, onClick }: { label: string; count: number; max: number; tone?: Tone; on?: boolean; onClick?: () => void }) {
+  const body = (
+    <>
+      <span>{label}</span>
+      <Meter value={max > 0 ? (count / max) * 100 : 0} tone={tone} />
+      <em>{grouped(count)}</em>
+    </>
+  );
+  return onClick ? (
+    <button type="button" className={`dep facet${on ? " on" : ""}`} onClick={onClick} aria-pressed={on}>
+      {body}
+    </button>
+  ) : (
+    <div className="dep facet">{body}</div>
+  );
+}

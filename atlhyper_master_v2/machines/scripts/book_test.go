@@ -125,17 +125,17 @@ func TestFailed_NotTold(t *testing.T) {
 			if err := b.book.SetQuiet(b.t.Context(), ref, true); err != nil {
 				b.t.Fatal(err)
 			}
-		}, aiops.ScriptOverQuiet, true},
+		}, aiops.ItemOverQuiet, true},
 		"定时器停了": {func(b *bench, _ items.Ref) {
 			s := timer("report", b.now.Add(-time.Hour), machine.RunFailed)
 			s.Paused = true
 			b.see(time.Minute, s)
-		}, aiops.ScriptOverGone, true},
+		}, aiops.ItemOverGone, true},
 		"机器上没有了": {func(b *bench, _ items.Ref) {
 			for range 7 {
 				b.see(time.Minute, timer("other", b.now.Add(-time.Hour), machine.RunOK))
 			}
-		}, aiops.ScriptOverGone, true},
+		}, aiops.ItemOverGone, true},
 		"数据断了": {func(b *bench, _ items.Ref) { b.now = b.now.Add(10 * time.Minute) }, "", false},
 	} {
 		b := newBench(t)

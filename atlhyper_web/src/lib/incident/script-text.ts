@@ -1,20 +1,29 @@
 /**
- * 外面的机器上的脚本失败了、没按时跑：标题与后面接的几段。用了多久、平时多久一次与通知同一种写法（what.test.ts 按同一份样例核对）
+ * 外面的机器上的脚本失败了、没按时跑，容器停了：标题与后面接的几段。用了多久、平时多久一次与通知同一种写法（what.test.ts 按同一份样例核对）
  */
 import { durationLabel } from "@/ui/incidents/format";
 import { fill } from "@/ui/format/template";
 import type { IncidentWhat, SaidWhat, WhatCopy } from "./what";
 
 type ScriptTrouble = NonNullable<IncidentWhat["script"]>;
+type ContainerTrouble = NonNullable<IncidentWhat["machineContainer"]>;
 
 /** 给人看的名字：定时器的不带 .timer */
 export const scriptLabel = (item: string) => item.replace(/\.timer$/, "");
 
+/** 与通知一样只写到整分钟 */
+const wholeMinutes = (seconds: number, copy: WhatCopy) => durationLabel(seconds < 60 ? seconds : Math.floor(seconds / 60) * 60, copy.script.duration);
+
+export function sayContainer(x: ContainerTrouble, copy: WhatCopy): SaidWhat {
+  const c = copy.machineContainer;
+  const notes = x.ranSeconds ? [fill(c.ran, { time: wholeMinutes(x.ranSeconds, copy) })] : [];
+  return { title: fill(c.stopped, { machine: x.machine, container: x.container }), notes, clauses: notes };
+}
+
 export function sayScript(s: ScriptTrouble, late: boolean, copy: WhatCopy): SaidWhat {
   const c = copy.script;
   const names = { machine: s.machine, script: scriptLabel(s.script) };
-  // 与通知一样只写到整分钟
-  const long = (seconds: number) => durationLabel(seconds < 60 ? seconds : Math.floor(seconds / 60) * 60, c.duration);
+  const long = (seconds: number) => wholeMinutes(seconds, copy);
   if (late) {
     const notes = s.everySeconds ? [fill(c.every, { time: long(s.everySeconds) })] : [];
     return { title: fill(c.late, names), notes, clauses: notes };

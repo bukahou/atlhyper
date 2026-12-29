@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/machine"
@@ -69,7 +70,7 @@ func (f *fakeMachinesAPI) SetItemQuiet(_ context.Context, id string, item databa
 func filledMachines(t *testing.T) *fakeMachinesAPI {
 	t.Helper()
 	f := &fakeMachinesAPI{detail: &model.MachineDetail{}}
-	samples := []any{model.MachineOK, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped, model.ScriptFailed, model.MachineReadOK}
+	samples := []any{model.MachineOK, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped, model.ScriptFailed, model.MachineReadOK, model.MachineDockerOK, model.ContainerStopped}
 	contract.Fill(&f.list, samples...)
 	contract.Fill(f.detail, samples...)
 	at := "2026-12-29T05:59:48Z"
@@ -78,6 +79,7 @@ func filledMachines(t *testing.T) *fakeMachinesAPI {
 		m.CreatedAt, m.TokenIssuedAt, m.LastSeenAt, m.SilentSince = at, at, &at, &at
 	}
 	f.detail.Scripts[0].Kind, f.detail.Scripts[0].Judging, f.detail.Scripts[0].LastStartAt, f.detail.Scripts[0].ExpectedAt = "timer", string(scripts.JudgingOn), &at, &at
+	f.detail.Containers[0].StoppedAt, f.detail.Containers[0].WhyQuiet, f.detail.LogDrop.LastAt = &at, string(containers.WhyTogether), at
 	f.detail.Silences[0].StartedAt, f.detail.Silences[0].EndedAt = at, &at
 	return f
 }
@@ -112,6 +114,7 @@ func TestMachines_MatchSpec(t *testing.T) {
 		{"PUT", "/api/v2/machines/m1", `{}`, 400, ""},
 		{"PUT", "/api/v2/machines/m1", `{"sometimesOff":false,"collect":{"logs":"off","docker":false,"files":[]}}`, 400, ""},
 		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"cron","name":"backup","user":"root","quiet":true}`, 204, "quiet m1 cron backup root true"},
+		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"container","name":"shop-web","user":"","quiet":false}`, 204, "quiet m1 container shop-web  false"},
 		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"cron","name":"backup"}`, 400, ""},
 		{"POST", "/api/v2/machines/m1/token", "", 200, "rotate m1"},
 		{"DELETE", "/api/v2/machines/m1", "", 204, "revoke m1"},

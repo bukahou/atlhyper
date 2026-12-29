@@ -2,10 +2,12 @@ package machines
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/model_v3/agentproto"
 )
@@ -15,14 +17,16 @@ const saveSeenEvery = 30 * time.Second
 
 // Service 不在 K8s 里的机器：登记、收、转交
 type Service struct {
-	registry *registry
-	intake   *intake
-	readings readings
-	silences silenceCache
-	scripts  *scripts.Book
-	now      func() time.Time
-	cancel   context.CancelFunc
-	done     chan struct{}
+	registry   *registry
+	intake     *intake
+	readings   readings
+	silences   silenceCache
+	scripts    *scripts.Book
+	containers *containers.Book
+	drops      logDrops
+	now        func() time.Time
+	cancel     context.CancelFunc
+	done       chan struct{}
 }
 
 // NewMachineService 读回登记着的机器；读不出来时返回错误
@@ -39,8 +43,8 @@ func NewMachineService(ctx context.Context, repo database.MachineRepository, ite
 		return nil, err
 	}
 	s := &Service{registry: reg, now: now, intake: &intake{registry: reg, relay: newRelay(now), bootID: bootID}}
-	s.scripts = scripts.NewBook(items, s, now)
-	if err := s.scripts.Load(ctx); err != nil {
+	s.scripts, s.containers = scripts.NewBook(items, s, now), containers.NewBook(items, s, now)
+	if err := errors.Join(s.scripts.Load(ctx), s.containers.Load(ctx)); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -62,8 +66,7 @@ func (s *Service) Start() {
 			case <-judge.C:
 				s.judgeSilences(ctx)
 			case <-save.C:
-				s.registry.saveSeen(ctx)
-				s.scripts.Save(ctx)
+				s.save(ctx)
 			}
 		}
 	}()
@@ -81,8 +84,13 @@ func (s *Service) Stop() {
 	<-s.done
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	s.save(ctx)
+}
+
+func (s *Service) save(ctx context.Context) {
 	s.registry.saveSeen(ctx)
 	s.scripts.Save(ctx)
+	s.containers.Save(ctx)
 }
 
 // ==================== 登记（设置页） ====================
@@ -130,6 +138,7 @@ func (s *Service) Revoke(ctx context.Context, id string) (Machine, error) {
 	if err == nil {
 		s.forgetReading(m) // 再登记一台同名的，不拿这一台的数说
 		s.scripts.ForgetMachine(id)
+		s.containers.ForgetMachine(id)
 		s.silences.forget(id)
 	}
 	return m, err

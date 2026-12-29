@@ -51,7 +51,7 @@ type MachineScriptCounts struct {
 
 // MachineItemQuietInput 让机器上的一样东西不提醒，或重新提醒
 type MachineItemQuietInput struct {
-	Kind  string `json:"kind"` // timer / cron
+	Kind  string `json:"kind"` // timer / cron / container
 	Name  string `json:"name"`
 	User  string `json:"user"`
 	Quiet *bool  `json:"quiet"` // 必填，缺了不当成假

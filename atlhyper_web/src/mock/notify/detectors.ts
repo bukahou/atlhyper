@@ -32,6 +32,7 @@ export const MOCK_DETECTORS: DetectorList = {
     { key: "machine_silent", enabled: true, opens: "incident", params: { machineSilentSeconds: 300 } },
     { key: "machine_script_failed", enabled: true, opens: "incident", params: {} },
     { key: "machine_script_late", enabled: true, opens: "incident", params: { scriptRuns: 3, scriptGraceMinSeconds: 600, scriptGraceMaxSeconds: 21600 } },
+    { key: "machine_container_stopped", enabled: true, opens: "incident", params: { containerGoneSeconds: 300, containerComposeRanSeconds: 600, containerRanSeconds: 86400 } },
     {
       key: "platform_health",
       enabled: true,

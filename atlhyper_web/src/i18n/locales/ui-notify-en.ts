@@ -74,6 +74,7 @@ export const notifyEn: typeof notifyZh = {
     machine_silent: "No data from machine {name}",
     script_failed: "Script {script} on machine {machine} failed",
     script_late: "Script {script} on machine {machine} did not run on time",
+    machine_container_stopped: "Container {container} on machine {machine} stopped and did not come back",
     cogroup_probe_unreachable: "{count} public domains won’t open from outside at the same time ({targets})",
     cogroup_cert_expiring: "Certificates of {count} domains expire soon ({targets})",
     cogroup_condition: "{count} objects crossed alert condition “{condition}” at the same time ({targets})",

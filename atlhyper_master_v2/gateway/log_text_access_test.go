@@ -158,3 +158,30 @@ func TestLogText_AITools(t *testing.T) {
 		t.Errorf("看得到调查报告的最低一级 %d 低于容器日志要的一级：报告里引用的容器日志会给到不该看的人", audience)
 	}
 }
+
+func (s *stubRouterSvc) GetMachine(context.Context, string) (*model.MachineDetail, error) {
+	return &model.MachineDetail{ClusterID: "c1", Machine: model.MachineView{Name: "backup-01"}}, nil
+}
+
+// 外面的机器的日志与容器日志同一级：没登录、0 级、1 级进不来，也不去问 Station；2 级起看得到
+func TestLogText_MachineLogsNeedPodLogsRead(t *testing.T) {
+	const guest = -1
+	for level := guest; level <= middleware.RoleAdmin; level++ {
+		_, h, svc := testRouterWithStub(t)
+		asked := ""
+		svc.run = func(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
+			asked = req.Action
+			return &command.Result{Success: true, Output: `{"logs":[{"body":"secret words"}],"total":1}`}, nil
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/v2/machines/m1/logs/query", strings.NewReader(`{"since":"1h"}`))
+		if level != guest {
+			req.Header.Set("Authorization", testBearer(int64(level+1)))
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		seen := strings.Contains(rec.Body.String(), "secret words")
+		if want := level >= middleware.RoleOperator; seen != want || (rec.Code == http.StatusOK) != want || (asked != "") != want {
+			t.Errorf("%d 级：%d，看得到 = %v，问了 %q", level, rec.Code, seen, asked)
+		}
+	}
+}

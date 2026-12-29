@@ -60,6 +60,8 @@ func (a *Alert) TitleText(c *wording.Copy) string {
 		return wording.Fill(c.Script.Failed, "machine", p["machine"], "script", p["script"])
 	case TitleScriptLate:
 		return wording.Fill(c.Script.Late, "machine", p["machine"], "script", p["script"])
+	case TitleContainerStopped:
+		return wording.Fill(c.MachineContainer.Stopped, "machine", p["machine"], "container", p["container"])
 	case TitleCoGroupProbeUnreachable:
 		return wording.Fill(t.GroupUnreachable, "n", p["count"])
 	case TitleCoGroupCertExpiring:

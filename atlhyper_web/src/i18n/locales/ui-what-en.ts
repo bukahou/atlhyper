@@ -62,6 +62,7 @@ export const whatEn: typeof whatZh = {
     took: "took {time}", tookUsual: "took {time}, usually about {usual}", firstTime: "the first failure in the last {n} runs", often: "{k} of the last {n} runs failed", every: "it usually runs about every {time}",
     duration: { s: "{n} s", m: "{n} min", h: "{h}h {m}m", hOnly: "{h}h", d: "{d}d {h}h", dOnly: "{d} {d|day|days}" },
   },
+  machineContainer: { stopped: "Container {container} on machine {machine} stopped and did not come back", ran: "it had been running for {time}" },
   condition: "“{name}” crossed: now {v}",
   conditionHidden: "A custom alert condition was crossed",
   conditionLine: { gt: "above {v}", lt: "below {v}" },
@@ -92,6 +93,6 @@ export const whatEn: typeof whatZh = {
   draggedMore: "also hit: {names} and more, {n} in all",
   kinds: {
     new_version: "new version not starting", failing: "failing requests", slow: "slowness", no_requests: "no requests", few_requests: "fewer requests", requests_off: "odd request volume", error_logs: "more error logs", container: "container problems", restarted: "container restarts",
-    event: "problems K8s reported", node: "node problems", unavailable: "replicas down", no_pods: "no Pods", memory_killed: "memory at its limit", memory_filling: "memory filling up", unreachable: "sites that won’t open", machine_silent: "Machine silent", script_failed: "failed scripts", script_late: "scripts that did not run", cert_expiring: "expiring certificates", condition: "alert conditions", release: "release problems", together: "breaking at the same minute", entry: "a broken way in", dependency: "a slow or failing dependency",
+    event: "problems K8s reported", node: "node problems", unavailable: "replicas down", no_pods: "no Pods", memory_killed: "memory at its limit", memory_filling: "memory filling up", unreachable: "sites that won’t open", machine_silent: "Machine silent", script_failed: "failed scripts", script_late: "scripts that did not run", machine_container_stopped: "stopped containers", cert_expiring: "expiring certificates", condition: "alert conditions", release: "release problems", together: "breaking at the same minute", entry: "a broken way in", dependency: "a slow or failing dependency",
   },
 };

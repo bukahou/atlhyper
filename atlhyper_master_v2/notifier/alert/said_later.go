@@ -44,9 +44,9 @@ func (f *SummaryFacts) asOf(now time.Time, ongoing bool) *SummaryFacts {
 		detector.Silent = detector.Silent.In(now.Location())
 		said.Detector = &detector
 	}
-	if f.Detector != nil && f.Detector.Script != nil {
+	if f.Detector != nil && (f.Detector.Script != nil || f.Detector.Container != nil) {
 		detector := *f.Detector
-		detector.Script = detector.Script.In(now.Location())
+		detector.Script, detector.Container = detector.Script.In(now.Location()), detector.Container.In(now.Location())
 		said.Detector = &detector
 	}
 	if f.Problem != nil && f.Problem.Memory != nil {

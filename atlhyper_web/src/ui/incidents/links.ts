@@ -20,7 +20,8 @@ export function memberHref(type: string, namespace: string, name: string, host?:
       return paths.node(name);
     case "machine":
       return paths.machine(name);
-    case "machine_script": // 名字写成「机器/脚本」
+    case "machine_script": // 名字写成「机器/脚本」「机器/容器」
+    case "machine_container":
       return paths.machine(name.split("/")[0]);
   }
   return null;

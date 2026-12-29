@@ -17,8 +17,10 @@ func (f *SummaryFacts) now(c *wording.Copy) string {
 		return aiops.AsOfThen(c, conditionCrossed(c, f.Condition), f.numbersAt)
 	case f.silentMachines() != nil:
 		return f.machinesQuiet(c, f.silentMachines())
-	case f.script() != nil:
-		return f.scriptNow(c, f.script())
+	case f.Detector.ScriptOf() != nil:
+		return f.scriptNow(c, f.Detector.ScriptOf())
+	case f.Detector.ContainerOf() != nil:
+		return containerNow(c, f.Detector.ContainerOf())
 	case f.Detector != nil:
 		return joined(c, f.detected(c), f.whyUnreachable(c), f.behind(c))
 	case f.saysMemoryKill():

@@ -21,7 +21,7 @@ func recoveryOf(metric, op string) (time.Duration, bool) {
 		return time.Duration(model.ProbeRecoverSeconds) * time.Second, true
 	}
 	switch metric {
-	case metricMachineSilent, metricScriptFailed, metricScriptLate:
+	case metricMachineSilent, metricScriptFailed, metricScriptLate, metricContainerStopped:
 		return machineBackHold, false
 	}
 	return clearHold, false

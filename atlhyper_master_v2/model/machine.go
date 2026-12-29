@@ -38,6 +38,9 @@ type MachineView struct {
 
 	// Scripts 上面的脚本几个、几个有事；还没有看到过为 null
 	Scripts *MachineScriptCounts `json:"scripts"`
+	// Containers 上面的 Docker 容器几个；还没有看到过为 null。Docker 看不看得到
+	Containers *MachineContainerCounts `json:"containers"`
+	Docker     MachineDockerState      `json:"docker"`
 
 	State MachineState `json:"state"`
 	// Status 有数据时与节点同一套：memory_tight / disk / ok / unknown
@@ -83,6 +86,9 @@ type MachineDetail struct {
 	Hardware HardwareFindings `json:"hardware"`
 	Silences []MachineSilence `json:"silences"` // 最近几次没有声音，新的在前
 	Scripts  []MachineScript  `json:"scripts"`  // 自己加的在前，系统自带的在后
+	// Containers 算出了事的在前；删掉了的不在里面
+	Containers []MachineContainer `json:"containers"`
+	LogDrop    *MachineLogDrop    `json:"logDrop"` // 最近一小时没有存下来的日志；没有的为 null
 }
 
 // MachineSilence 一次没有声音

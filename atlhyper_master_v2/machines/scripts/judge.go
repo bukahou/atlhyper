@@ -83,7 +83,7 @@ func (b *Book) Now(ctx context.Context, machineID string, since time.Time) Now {
 	return out
 }
 
-// Over 之前有事、现在没有了的那个脚本是为什么：aiops.ScriptOver*，跑好了的为空；现在说不出它怎样时 known 为假
+// Over 之前有事、现在没有了的那个脚本是为什么：aiops.ItemOver*，跑好了的为空；现在说不出它怎样时 known 为假
 func (n Now) Over(item string) (over string, known bool) {
 	for i := range n.scripts {
 		s := &n.scripts[i]
@@ -92,11 +92,11 @@ func (n Now) Over(item string) (over string, known bool) {
 		}
 		switch {
 		case s.Quiet:
-			return aiops.ScriptOverQuiet, true
+			return aiops.ItemOverQuiet, true
 		case s.Gone, s.State.Paused:
-			return aiops.ScriptOverGone, true
+			return aiops.ItemOverGone, true
 		}
 		return "", s.Judging != JudgingNoReading
 	}
-	return aiops.ScriptOverGone, len(n.scripts) > 0
+	return aiops.ItemOverGone, len(n.scripts) > 0
 }

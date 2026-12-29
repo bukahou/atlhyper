@@ -2,10 +2,10 @@ package wording
 
 // japanese 日文。叫法与页面的日文一致
 var japanese = Copy{
-	Language: Japanese, Memory: jaMemory, NoPods: jaNoPods, Clock: jaClock, NodeAgent: jaNodeAgent, Machine: jaMachine, Script: jaScript, Timed: jaTimed, Now: jaNow,
+	Language: Japanese, Memory: jaMemory, NoPods: jaNoPods, Clock: jaClock, NodeAgent: jaNodeAgent, Machine: jaMachine, Script: jaScript, MachineContainer: jaMachineContainer, Timed: jaTimed, Now: jaNow,
 	Words: Words{
 		EntityTypes: map[string]string{
-			"pod": "Pod", "node": "ノード", "machine": "マシン", "machine_script": "スクリプト", "service": "サービス", "ingress": "入口",
+			"pod": "Pod", "node": "ノード", "machine": "マシン", "machine_script": "スクリプト", "machine_container": "コンテナ", "service": "サービス", "ingress": "入口",
 			"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job", "cronjob": "CronJob",
 			"configmap": "ConfigMap", "secret": "Secret", "logs": "クラスター全体のエラーログ",
 			"host": "公開ドメイン", "database": "データベース", "external": "クラスター外のアドレス", "alert_condition": "アラート条件", "detector": "組み込み検知", "setting": "設定",

@@ -18,13 +18,15 @@ type readings struct {
 	last map[string]*metrics.NodeMetrics // 「集群/名字」
 }
 
-// EnrichSnapshot 记下快照里各台机器的指标与它们上面的脚本（processor.SnapshotEnricher）；不改快照
+// EnrichSnapshot 记下快照里各台机器的指标、它们上面的脚本与容器、没有收下的日志（processor.SnapshotEnricher）；不改快照
 func (s *Service) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot) {
 	if snap == nil || snap.OTel == nil {
 		return
 	}
 	s.noteReadings(clusterID, snap.OTel.Machines)
 	s.noteScripts(clusterID, snap.OTel.MachineScripts)
+	s.noteContainers(clusterID, snap.OTel.MachineContainers)
+	s.noteLogDrops(clusterID, snap.OTel.MachineLogDrops)
 }
 
 func (s *Service) noteReadings(clusterID string, list []metrics.NodeMetrics) {

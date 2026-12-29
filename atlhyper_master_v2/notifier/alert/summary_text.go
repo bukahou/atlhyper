@@ -96,8 +96,8 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		if f.silentMachines() != nil {
 			return wording.Fill(c.Machine.Back, "time", c.Duration(time.Duration(f.LastedSeconds)*time.Second))
 		}
-		if s := f.script(); s != nil {
-			return f.scriptOver(c, s)
+		if said := f.machineItemOver(c); said != "" {
+			return said
 		}
 		if certDetector(f.Detector) {
 			return wording.Fill(t.CertRenewed, "host", f.Detector.Target)
@@ -131,8 +131,8 @@ func (f *SummaryFacts) Recovers() bool {
 	if f == nil {
 		return false
 	}
-	if s := f.script(); f.Code == SummaryDetectorCleared && s != nil && s.Over != "" {
-		return false // 不再看它了，不是跑好了
+	if f.Code == SummaryDetectorCleared && f.Detector.MachineItemOver() != "" {
+		return false // 不再看它了，不是好了
 	}
 	switch f.Code {
 	case SummaryRiskCleared, SummaryConditionCleared, SummaryDetectorCleared, SummaryGroupRecovered, SummaryAgentBack, SummaryTelemetryBack, SummaryRequestsBack, SummaryNodeAgentBack, SummaryNodeAgentsBack:

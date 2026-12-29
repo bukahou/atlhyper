@@ -7,29 +7,13 @@
  */
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
-import { grouped, longestNumber } from "@/ui/format/number";
-import { Meter, Skeleton, type Tone } from "@/ui/primitives/basic";
+import { longestNumber } from "@/ui/format/number";
+import { Facet } from "@/ui/logs/Facet";
+import { Skeleton, type Tone } from "@/ui/primitives/basic";
 import { distinguishText } from "@/ui/services/distinguish";
 
 /** 级别在后端的写法（筛选参数用）；「其他」= 不属于前三类的（后端按类别表排除） */
 export const LEVEL_PARAM: Record<string, string> = { error: "ERROR", warn: "WARN", info: "INFO", other: "other" };
-
-function Facet({ label, count, max, tone = "", on, onClick }: { label: string; count: number; max: number; tone?: Tone; on?: boolean; onClick?: () => void }) {
-  const body = (
-    <>
-      <span>{label}</span>
-      <Meter value={max > 0 ? (count / max) * 100 : 0} tone={tone} />
-      <em>{grouped(count)}</em>
-    </>
-  );
-  return onClick ? (
-    <button type="button" className={`dep facet${on ? " on" : ""}`} onClick={onClick} aria-pressed={on}>
-      {body}
-    </button>
-  ) : (
-    <div className="dep facet">{body}</div>
-  );
-}
 
 export function LogFacets({
   histogram,

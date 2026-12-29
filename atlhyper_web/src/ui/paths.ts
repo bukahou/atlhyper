@@ -90,6 +90,8 @@ export const paths = {
   capacity: () => ui("/infra/capacity"),
   /** service：打开时先按这个服务筛；from / to：只看这一段（不跟顶栏） */
   logs: (service?: ServiceRef, q: PathRange = {}) => withService("/logs", service, { from: q.from, to: q.to }),
+  /** 一台不在 K8s 里的机器的日志 */
+  machineLogs: (name: string) => withQuery("/logs", { machine: name }),
   /** from / to：只看这一段（不跟顶栏） */
   traces: (service?: ServiceRef, q: PathRange = {}) => withService("/traces", service, { from: q.from, to: q.to }),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),

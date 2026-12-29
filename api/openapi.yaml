@@ -398,6 +398,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/machines/{id}/logs/query:
+    parameters:
+    - $ref: '#/components/parameters/MachineId'
+    post:
+      operationId: queryMachineLogs
+      summary: 一台不在 K8s 里的机器的日志（系统日志、Docker 容器的、点名的文件），与集群里应用的分开存；第一页另带柱图与各来源的条数
+      x-permission: pod.logs.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MachineLogQuery'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineLogPage'
+        '400':
+          description: 参数不对（code = invalid_params）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '404':
+          description: 没有这台机器
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: Station 没接入 ClickHouse（not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '502':
+          description: Station 查询失败（rejected / forbidden / failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Station 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
   /api/v2/observe/platform:
     get:
       operationId: getPlatformHealth
@@ -10596,7 +10656,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, environment_notice, machine, machine_token, application, preapproved_email, guest_write, password, setup_code, mail_code, session, program, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, environment_notice, machine, machine_token, machine_logs, application, preapproved_email, guest_write, password, setup_code, mail_code, session, program, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -12057,6 +12117,17 @@ components:
         runs: { type: integer }
         everySeconds: { type: integer, format: int64, description: 平时隔多久跑一次；没按时跑的才有 }
         over: { type: string, enum: [quiet, gone], description: 不是因为跑好了才结束的：quiet 有人让它不提醒，gone 机器上没有它了、定时器停了 }
+    ContainerTrouble:
+      type: object
+      additionalProperties: false
+      required: [machine, container, since]
+      properties:
+        machine: { type: string }
+        container: { type: string }
+        image: { type: string }
+        since: { type: string, format: date-time, description: 什么时候停的 }
+        ranSeconds: { type: integer, format: int64, description: 停下来之前一直开了多久 }
+        over: { type: string, enum: [quiet, gone], description: 不是因为又跑起来了才结束的：quiet 有人让它不提醒，gone 机器上没有它了 }
     MachineCollect:
       type: object
       additionalProperties: false
@@ -12120,14 +12191,119 @@ components:
       additionalProperties: false
       required: [kind, name, user, quiet]
       properties:
-        kind: { type: string, enum: [timer, cron] }
+        kind: { type: string, enum: [timer, cron, container] }
         name: { type: string, minLength: 1 }
-        user: { type: string }
+        user: { type: string, description: cron 的用哪个用户跑的；其余为空 }
         quiet: { type: boolean }
+    MachineContainerCounts:
+      type: object
+      additionalProperties: false
+      required: [running, stopped, alerting]
+      properties:
+        running: { type: integer }
+        stopped: { type: integer, description: 停着、还没有删掉的 }
+        alerting: { type: integer, description: 停着的里算出了事的几个 }
+    MachineContainer:
+      type: object
+      additionalProperties: false
+      required: [name, image, project, state, quiet, uptimeSeconds, stoppedAt, cpuPct, memoryBytes, restarts, alerting, whyQuiet]
+      properties:
+        name: { type: string }
+        image: { type: string }
+        project: { type: string, description: compose 的项目；不是 compose 起的为空 }
+        state: { type: string, enum: [running, stopped, unknown], description: unknown 最近没有看到这台机器的 Docker }
+        quiet: { type: boolean, description: 有人让它不提醒 }
+        uptimeSeconds: { type: integer, format: int64, nullable: true, description: 这一次开了多久；没有在跑的为 null }
+        stoppedAt: { type: string, format: date-time, nullable: true }
+        cpuPct: { type: number, nullable: true, description: 占整台机器的百分之几 }
+        memoryBytes: { type: integer, format: int64, nullable: true, description: 不含文件缓存 }
+        restarts: { type: integer, format: int64 }
+        alerting: { type: boolean, description: 停了，算出了事（会开事件） }
+        whyQuiet:
+          type: string
+          enum: ['', one_off, unnamed, short, comes_and_goes, together, reboot]
+          description: 停了却不算出了事的原因：one_off compose run 起的一次性的；unnamed 没有起名字的；short 才跑了一会儿；comes_and_goes 平时就来来去去；together 同一组的一起停的；reboot 机器重启之后没有起来
+    MachineLogDrop:
+      type: object
+      additionalProperties: false
+      required: [lines, bytes, lastAt, bytesPerMinute]
+      properties:
+        lines: { type: integer, format: int64 }
+        bytes: { type: integer, format: int64 }
+        lastAt: { type: string, format: date-time, description: 最近一条没有存的是什么时候的 }
+        bytesPerMinute: { type: integer, format: int64, description: 一台机器每分钟最多存多少 }
+    MachineLogQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        source: { type: string, enum: [journal, container, file] }
+        origin: { type: string, maxLength: 256, description: 具体哪一个（单元、容器的名字、文件的路径），要与 source 一起给 }
+        level: { type: string, enum: [error, warn, info, other] }
+        query: { type: string }
+        limit: { type: integer }
+        offset: { type: integer }
+        since: { type: string, description: 如 15m、1h、24h }
+        startTime: { type: string, format: date-time }
+        endTime: { type: string, format: date-time }
+    MachineLogEntry:
+      type: object
+      additionalProperties: false
+      required: [timestamp, severity, level, source, origin, body]
+      properties:
+        timestamp: { type: string, format: date-time }
+        severity: { type: string }
+        level: { type: string, enum: [error, warn, info, other] }
+        source: { type: string, enum: [journal, container, file], description: journal 系统日志；container Docker 容器的；file 点名的文件 }
+        origin: { type: string, description: 具体哪一个：单元、容器的名字（不知道名字的写编号的前 12 位）、文件的路径 }
+        identifier: { type: string, description: 系统日志的程序名 }
+        stream: { type: string, description: 容器的：stdout / stderr }
+        body: { type: string }
+    MachineLogOrigin:
+      type: object
+      additionalProperties: false
+      required: [source, origin, count, errors]
+      properties:
+        source: { type: string, enum: [journal, container, file] }
+        origin: { type: string }
+        count: { type: integer, format: int64 }
+        errors: { type: integer, format: int64 }
+    MachineLogPage:
+      type: object
+      additionalProperties: false
+      required: [logs, total, intervalMs, points, levels, origins, window, nextOffset, maxRows]
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineLogEntry'
+        total: { type: integer, format: int64 }
+        intervalMs: { type: integer, format: int64, description: 柱图一格多久；往后翻的页为 0 }
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogHistogramPoint'
+          description: 柱图；往后翻的页是空的
+        levels:
+          $ref: '#/components/schemas/LogLevelCounts'
+        origins:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineLogOrigin'
+          description: 不按来源筛时各来源几条，多的在前；往后翻的页是空的
+        window:
+          type: object
+          additionalProperties: false
+          required: [from, to]
+          description: 这一页取的哪段时间；往后翻时照它固定住
+          properties:
+            from: { type: string, format: date-time }
+            to: { type: string, format: date-time }
+        nextOffset: { type: integer, nullable: true, description: 下一页从第几条起；没有更早的、或已到 maxRows 时为 null }
+        maxRows: { type: integer }
     MachineView:
       type: object
       additionalProperties: false
-      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, scripts, state, status, lastSeenAt, silentSince, sometimesOff, collect, outdated, reads, createdAt, createdBy, tokenIssuedAt]
+      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, scripts, containers, docker, state, status, lastSeenAt, silentSince, sometimesOff, collect, outdated, reads, createdAt, createdBy, tokenIssuedAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -12142,6 +12318,15 @@ components:
           description: 上面的脚本；还没有看到过为 null
           allOf:
           - $ref: '#/components/schemas/MachineScriptCounts'
+        containers:
+          nullable: true
+          description: 上面的 Docker 容器；还没有看到过、没有声音的为 null
+          allOf:
+          - $ref: '#/components/schemas/MachineContainerCounts'
+        docker:
+          type: string
+          enum: [ok, 'off', missing, denied, waiting, gone]
+          description: 看不看得到它的 Docker：off 没有选要收；missing 装的时候没有 Docker 或没有在跑；denied 用不了它的套接字；waiting 还没有看到过；gone 机器有数据、Docker 的没有了（它停了）
         state:
           type: string
           enum: [waiting, ok, silent, 'off', unknown]
@@ -12189,7 +12374,7 @@ components:
     MachineDetail:
       type: object
       additionalProperties: false
-      required: [machine, clusterId, node, hardware, silences, scripts]
+      required: [machine, clusterId, node, hardware, silences, scripts, containers, logDrop]
       properties:
         machine:
           $ref: '#/components/schemas/MachineView'
@@ -12209,6 +12394,16 @@ components:
           items:
             $ref: '#/components/schemas/MachineScript'
           description: 自己加的在前，系统自带的在后
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineContainer'
+          description: 算出了事的在前；删掉了的不在里面
+        logDrop:
+          nullable: true
+          description: 最近一小时超过上限、没有存下来的日志；没有的为 null
+          allOf:
+          - $ref: '#/components/schemas/MachineLogDrop'
     MachineSilence:
       type: object
       additionalProperties: false
@@ -13450,8 +13645,8 @@ components:
       properties:
         code:
           type: string
-          enum: [incident_risk, incident_problem, incident_condition, agent_offline, telemetry_gap, clock_off, node_clock_off, node_agent_gone, node_agents_gone, traces_sampled, requests_fewer, probe_unreachable, cert_expiring, machine_silent, script_failed, script_late, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node, cogroup_platform, cogroup_release, cogroup_together, cogroup_entry, cogroup_dependency]
-          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / machine_silent {name, count, all}（不在 K8s 里的机器没有声音了：name 是领头的那一台，count 几台、只有一台时为空，all 为 1 = 外面的机器全都没有声音） / script_failed {machine, script, exitCode}、script_late {machine, script}（外面的机器上的脚本失败了、没按时跑；exitCode 不知道时为空） / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+          enum: [incident_risk, incident_problem, incident_condition, agent_offline, telemetry_gap, clock_off, node_clock_off, node_agent_gone, node_agents_gone, traces_sampled, requests_fewer, probe_unreachable, cert_expiring, machine_silent, script_failed, script_late, machine_container_stopped, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node, cogroup_platform, cogroup_release, cogroup_together, cogroup_entry, cogroup_dependency]
+          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / machine_silent {name, count, all}（不在 K8s 里的机器没有声音了：name 是领头的那一台，count 几台、只有一台时为空，all 为 1 = 外面的机器全都没有声音） / script_failed {machine, script, exitCode}、script_late {machine, script}（外面的机器上的脚本失败了、没按时跑；exitCode 不知道时为空） / machine_container_stopped {machine, container}（外面的机器上的容器停了、没有再起来） / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
         params:
           type: object
           additionalProperties:
@@ -14313,7 +14508,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, new_version, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, machine_silent, script_failed, script_late, condition, signal, no_own_signal]
+          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, new_version, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, machine_silent, script_failed, script_late, machine_container_stopped, condition, signal, no_own_signal]
         signal:
           type: string
           description: 是哪一类信号（同证据的 signal）；没有为空串
@@ -14432,6 +14627,10 @@ components:
           description: 失败了、没按时跑的是哪台机器上的哪个脚本；别的事没有这一项
           allOf:
           - $ref: '#/components/schemas/ScriptTrouble'
+        machineContainer:
+          description: 停了、没有再起来的是哪台机器上的哪个容器；别的事没有这一项
+          allOf:
+          - $ref: '#/components/schemas/ContainerTrouble'
         condition:
           description: 告警条件过的线；不是条件开的、看的人没有权限看条件时为 null
           nullable: true
@@ -15787,10 +15986,10 @@ components:
       properties:
         key:
           type: string
-          enum: [probe_unreachable, cert_expiring, machine_silent, machine_script_failed, machine_script_late]
+          enum: [probe_unreachable, cert_expiring, machine_silent, machine_script_failed, machine_script_late, machine_container_stopped]
         target:
           type: string
-          description: 域名；machine_silent 的是领头那一台机器的名字，machine_script_* 的是「机器/脚本」
+          description: 域名；machine_silent 的是领头那一台机器的名字，machine_script_*、machine_container_stopped 的是「机器/脚本」「机器/容器」
     AIOpsLinkPathStep:
       type: object
       additionalProperties: false
@@ -19599,8 +19798,8 @@ components:
           description: 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0
     DetectorKey:
       type: string
-      enum: [baseline, sustained, container, memory_filling, rollout_stuck, job_failed, agent_offline, telemetry_gap, node_agent_gone, machine_silent, machine_script_failed, machine_script_late, platform_health, probe_unreachable, cert_expiring, plan_waiting]
-      description: baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；node_agent_gone 节点的监控断了（一台节点上的 Agent 没有读数了，上面的应用照常）；machine_silent 机器没有声音了（一台不在 K8s 里的机器一段时间没有数据，几台同时停的算一起）；machine_script_failed 脚本失败了、machine_script_late 脚本没按时跑（外面的机器上的 systemd 定时器，与 cron 里加了 atlhyper-run 的）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
+      enum: [baseline, sustained, container, memory_filling, rollout_stuck, job_failed, agent_offline, telemetry_gap, node_agent_gone, machine_silent, machine_script_failed, machine_script_late, machine_container_stopped, platform_health, probe_unreachable, cert_expiring, plan_waiting]
+      description: baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；node_agent_gone 节点的监控断了（一台节点上的 Agent 没有读数了，上面的应用照常）；machine_silent 机器没有声音了（一台不在 K8s 里的机器一段时间没有数据，几台同时停的算一起）；machine_script_failed 脚本失败了、machine_script_late 脚本没按时跑（外面的机器上的 systemd 定时器，与 cron 里加了 atlhyper-run 的）；machine_container_stopped 容器停了（外面的机器上的 Docker 容器，平时一直开着的停下来没有再起来）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
     DetectorParams:
       type: object
       additionalProperties: false
@@ -19749,6 +19948,15 @@ components:
         scriptGraceMaxSeconds:
           type: integer
           description: 同上，最多这么久
+        containerGoneSeconds:
+          type: integer
+          description: 容器停了：停多久没有起来才算
+        containerComposeRanSeconds:
+          type: integer
+          description: 容器停了：停之前开满多久才当成平时开着的，compose 起的
+        containerRanSeconds:
+          type: integer
+          description: 同上，单独起的
         certWarnDays:
           type: integer
           description: 证书快到期：剩余不到几天

@@ -12,7 +12,7 @@ import { fill, fillCount } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { durationLabel } from "@/ui/incidents/format";
-import { ScriptMenu } from "@/ui/machines/ScriptMenu";
+import { ItemMenu } from "@/ui/machines/ItemMenu";
 import { scriptState, scriptUsual } from "@/ui/machines/script-text";
 import { Tag } from "@/ui/primitives/basic";
 import { CopyLine } from "@/ui/primitives/CopyLine";
@@ -93,7 +93,7 @@ function Scripts({ machineId, list }: { machineId: string; list: MachineScript[]
             took: <span className="num">{x.seconds === null ? t.ui.machines.noReading : durationLabel(x.seconds, t.ui.incidents.duration)}</span>,
             usual: <span className="mut2">{scriptUsual(x, t) || t.ui.machines.noReading}</span>,
             state: <Tag tone={state.tone === "ok" ? "" : state.tone}>{state.text}</Tag>,
-            more: canManage ? <ScriptMenu machineId={machineId} script={x} /> : null,
+            more: canManage ? <ItemMenu machineId={machineId} item={{ kind: x.kind, name: x.name, user: x.user, quiet: x.quiet }} /> : null,
           },
         };
       })}

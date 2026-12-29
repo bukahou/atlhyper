@@ -15,6 +15,9 @@ func TestIncidentAlert_Scripts(t *testing.T) {
 	trigger := func(key, over string) *aiops.DetectorTrigger {
 		return &aiops.DetectorTrigger{Key: key, Target: "report-vm/tidy.timer", Value: 1, Script: &aiops.ScriptTrouble{Machine: "report-vm", Script: "tidy.timer", Since: at, LastAt: at, ExitCode: &code, Over: over}}
 	}
+	container := func(over string) *aiops.DetectorTrigger {
+		return &aiops.DetectorTrigger{Key: aiops.DetectorContainerStopped, Target: "shop-docker/shop-worker", Value: 1, Container: &aiops.ContainerTrouble{Machine: "shop-docker", Container: "shop-worker", Since: at, RanFor: 9 * 86400, Over: over}}
+	}
 	for name, tc := range map[string]struct {
 		kind        aiops.TransitionKind
 		detector    *aiops.DetectorTrigger
@@ -25,8 +28,11 @@ func TestIncidentAlert_Scripts(t *testing.T) {
 		"没按时跑":   {aiops.TransitionEscalated, trigger(aiops.DetectorScriptLate, ""), "机器 report-vm 的脚本 tidy 没有按时跑", "上一次在 01-08 04:40 UTC，到现在 2 小时 40 分钟", false},
 		"又跑成功了":  {aiops.TransitionRecoveryStarted, trigger(aiops.DetectorScriptFailed, ""), "机器 report-vm 的脚本 tidy 失败了，退出码 1", "又跑成功了", true},
 		"又跑了":    {aiops.TransitionRecoveryStarted, trigger(aiops.DetectorScriptLate, ""), "机器 report-vm 的脚本 tidy 没有按时跑", "又跑了", true},
-		"让它不提醒":  {aiops.TransitionRecoveryStarted, trigger(aiops.DetectorScriptFailed, aiops.ScriptOverQuiet), "机器 report-vm 的脚本 tidy 失败了，退出码 1", "有人设了不再提醒这个脚本", false},
-		"机器上没有了": {aiops.TransitionRecoveryStarted, trigger(aiops.DetectorScriptLate, aiops.ScriptOverGone), "机器 report-vm 的脚本 tidy 没有按时跑", "机器上已经没有这个脚本了，或它的定时器停了", false},
+		"让它不提醒":  {aiops.TransitionRecoveryStarted, trigger(aiops.DetectorScriptFailed, aiops.ItemOverQuiet), "机器 report-vm 的脚本 tidy 失败了，退出码 1", "有人设了不再提醒这个脚本", false},
+		"机器上没有了": {aiops.TransitionRecoveryStarted, trigger(aiops.DetectorScriptLate, aiops.ItemOverGone), "机器 report-vm 的脚本 tidy 没有按时跑", "机器上已经没有这个脚本了，或它的定时器停了", false},
+		"容器停了":   {aiops.TransitionEscalated, container(""), "机器 shop-docker 的容器 shop-worker 停了，没有再起来", "01-08 04:40 UTC 停的，停之前一直开了 9 天", false},
+		"容器又起来了": {aiops.TransitionRecoveryStarted, container(""), "机器 shop-docker 的容器 shop-worker 停了，没有再起来", "又跑起来了", true},
+		"容器删掉了":  {aiops.TransitionRecoveryStarted, container(aiops.ItemOverGone), "机器 shop-docker 的容器 shop-worker 停了，没有再起来", "机器上已经没有这个容器了", false},
 		"主控重启之后": {aiops.TransitionRecoveryStarted, &aiops.DetectorTrigger{Key: aiops.DetectorScriptFailed, Target: "report-vm/tidy.timer"}, "机器 report-vm 的脚本 tidy 失败了", "又跑成功了", true},
 	} {
 		a, ok := IncidentAlert(aiops.IncidentTransition{Kind: tc.kind, IncidentID: "i1", ClusterID: "c1", SubjectKey: "_cluster/machine_script/report-vm/tidy.timer", Severity: "medium", ReachedIncident: true, Detector: tc.detector, At: at.Add(160 * time.Minute)}, &database.NotifyPolicy{IncidentAlertsEnabled: true, NotifyResolved: true, WarningFlapThreshold: 3})

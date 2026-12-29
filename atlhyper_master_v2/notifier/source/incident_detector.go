@@ -45,9 +45,13 @@ func withSilentMachines(details map[string]string, d *aiops.DetectorTrigger) {
 	}
 }
 
-// withMachineItem 机器上的脚本失败了、没按时跑：哪台机器、哪一个、退出码（标题按它写）
+// withMachineItem 机器上的一样东西：哪台机器、哪一个；脚本失败了的写退出码（标题按它写）
 func withMachineItem(details map[string]string, d *aiops.DetectorTrigger) {
 	machine, item := aiops.SplitMachineItem(d.Target)
+	if d.ContainerOf() != nil {
+		details[alert.DetailStoppedOn], details[alert.DetailStoppedContainer] = machine, item
+		return
+	}
 	details[alert.DetailScriptCheck], details[alert.DetailScriptMachine], details[alert.DetailScript] = d.Key, machine, aiops.ScriptLabel(item)
 	if d.Script != nil && d.Script.ExitCode != nil {
 		details[alert.DetailScriptExit] = strconv.Itoa(*d.Script.ExitCode)

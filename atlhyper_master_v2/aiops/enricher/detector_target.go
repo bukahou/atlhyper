@@ -77,6 +77,10 @@ func describeDetectorTarget(v *detectorTargetView, subject string) string {
 			return text + "判定口径：最近跑完的那一次失败了（systemd 说服务失败，或退出码不是 0）；再跑成功一次就算恢复。"
 		}
 		return text + "判定口径：平时多久跑一次是从最近几次推出来的，过了该跑的时刻、再等平时间隔的一半（最少 10 分钟、最多 6 小时）还没有跑。"
+	case model.DetectorContainerStopped:
+		machine, container := aiops.SplitMachineItem(v.host)
+		return fmt.Sprintf("%s：说的是机器 %s 上的 Docker 容器 %s。那台机器不在这个集群里，它不是 K8s 的 Pod。"+
+			"判定口径：平时一直开着的，停下来 5 分钟没有起来、也没有删掉；是自己退出的还是有人停的，从这里分不出来。", head, machine, container)
 	default:
 		return fmt.Sprintf("%s，检测目标是 %s。", head, v.host)
 	}

@@ -56,12 +56,12 @@ type Book struct {
 	store   *items.Store[Record]
 	offline Offline
 	now     func() time.Time
-	seen    readingClock
+	seen    items.Clock
 }
 
 // NewBook 见 Load
 func NewBook(repo database.MachineItemRepository, offline Offline, now func() time.Time) *Book {
-	return &Book{store: items.NewStore[Record](repo, string(machine.ScriptTimer), string(machine.ScriptCron)), offline: offline, now: now, seen: newReadingClock(now)}
+	return &Book{store: items.NewStore[Record](repo, string(machine.ScriptTimer), string(machine.ScriptCron)), offline: offline, now: now, seen: items.NewClock(now, readingFresh)}
 }
 
 // Load 启动时从库里读回
@@ -82,7 +82,7 @@ func (b *Book) SetQuiet(ctx context.Context, ref items.Ref, quiet bool) error {
 // ForgetMachine 吊销了的机器
 func (b *Book) ForgetMachine(machineID string) {
 	b.store.ForgetMachine(machineID)
-	b.seen.forget(machineID)
+	b.seen.Forget(machineID)
 }
 
 // Note 记下快照里一台机器的脚本
@@ -94,7 +94,7 @@ func (b *Book) Note(ctx context.Context, machineID string, list []machine.Script
 	for _, s := range list {
 		latest, size = later(latest, s.At), size+len(s.Runs)
 	}
-	if !b.seen.advance(machineID, latest, size) {
+	if !b.seen.Advance(machineID, latest, size) { // size：隔一阵会带上早先的几次，时刻没变
 		return // 同一份又来了一遍
 	}
 	off, _ := b.offline.OffSpans(ctx, machineID)
@@ -155,7 +155,7 @@ func (b *Book) Of(ctx context.Context, machineID string) []Script {
 		return nil
 	}
 	off, booted := b.offline.OffSpans(ctx, machineID)
-	latest, fresh := b.seen.latest(machineID)
+	latest, fresh := b.seen.Latest(machineID)
 	out := make([]Script, 0, len(entries))
 	for _, e := range entries {
 		s := Script{Entry: e, Builtin: e.Kind == string(machine.ScriptTimer) && IsBuiltin(e.Name), Gone: fresh && latest.Sub(e.State.At) > readingFresh}

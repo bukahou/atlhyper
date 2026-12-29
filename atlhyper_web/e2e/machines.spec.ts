@@ -7,7 +7,7 @@ import { installCommand, REMOVE_COMMAND, RUN_PREFIX, updateCommand } from "@/lib
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { infraData } from "./data/infra";
-import { machine, machineDetail, machineList, machines, MACHINE_TOKEN, SILENT } from "./data/machines";
+import { machine, machineDetail, machineList, machines, MACHINE_TOKEN, SILENT, WITH_DOCKER } from "./data/machines";
 import { ago, NOW } from "./data/time";
 import { addProbe } from "./support/page-checks";
 import { Failure } from "./support/routes";
@@ -163,6 +163,54 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(page.getByText(fill(s.nowQuiet, { name: "sync-orders" }))).toBeVisible();
         expect(backend.callsTo(QUIET).at(-1)).toMatchObject({ params: { id: "m-report-vm" }, body: { kind: "cron", name: "sync-orders", user: "app", quiet: true } });
       });
+
+      test("容器与最近的错误日志：停了的在前，停着却不提醒的写为什么；能让一个不提醒；日志展开看得到从哪来", async ({ page, app, backend, t }) => {
+        const s = t.ui.machines;
+        await app.open(paths.machine(WITH_DOCKER));
+        const card = page.locator("#containers");
+        const row = (name: string) => card.getByRole("row").filter({ hasText: name });
+        await expect(card.getByRole("row").nth(1)).toContainText("shop-worker"); // 第一行是表头
+        await expect(row("shop-web-1")).toContainText("3.1%");
+        await expect(row("redis")).toContainText(s.containers.quiet);
+        await expect(row("shop-migrate-1")).toContainText(s.containers.why.short);
+        const logs = page.locator("#logs");
+        await expect(logs.locator(".logrow")).toHaveCount(4);
+        await logs.locator(".logrow").nth(2).click();
+        await expect(logs.locator(".logdetail")).toContainText(s.logs.sources.container);
+        await expect(logs.locator(".logdetail")).toContainText("order=10023");
+        expect(await layoutOf(page)).toEqual(CLEAN);
+
+        const QUIET = "PUT /api/v2/machines/{id}/items/quiet";
+        backend.on(QUIET, () => undefined as never);
+        await page.getByRole("button", { name: fill(s.containers.menu, { name: "redis" }), exact: true }).click();
+        await page.getByRole("button", { name: s.containers.turnLoud, exact: true }).click();
+        await expect(page.getByText(fill(s.containers.nowLoud, { name: "redis" }))).toBeVisible();
+        expect(backend.callsTo(QUIET).at(-1)).toMatchObject({ params: { id: `m-${WITH_DOCKER}` }, body: { kind: "container", name: "redis", quiet: false } });
+      });
+
+      test("日志页按机器看：换到一台机器，按来源、级别筛，往前翻时停在同一段时间；没有存下来的写明", async ({ page, app, backend, t }) => {
+        const s = t.ui.machines.logs;
+        const LOGS = "POST /api/v2/machines/{id}/logs/query";
+        await app.open(paths.logs());
+        await page.getByLabel(s.of.label).selectOption("report-vm");
+        await expect(page.locator(".logrow")).toHaveCount(4);
+        await expect(page).toHaveURL(/machine=report-vm/);
+        await expect(page.getByText(/48,210/)).toBeVisible();
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        expect(backend.callsTo(LOGS).at(-1)).toMatchObject({ params: { id: "m-report-vm" } });
+        await page.getByRole("button", { name: t.ui.logs.list.more, exact: true }).click();
+        await expect(page.locator(".logrow")).toHaveCount(5);
+        expect(backend.callsTo(LOGS).at(-1)?.body).toMatchObject({ offset: 50, startTime: expect.any(String), endTime: NOW });
+        expect(backend.callsTo(LOGS).at(-1)?.body).not.toHaveProperty("since");
+
+        await page.locator(".facets").getByRole("button", { name: /nightly-report\.service/ }).click();
+        await expect.poll(() => backend.callsTo(LOGS).at(-1)?.body).toMatchObject({ source: "journal", origin: "nightly-report.service" });
+        await page.locator(".facets").getByRole("button", { name: new RegExp(`^${t.ui.logs.levels.error}`) }).click();
+        await expect.poll(() => backend.callsTo(LOGS).at(-1)?.body).toMatchObject({ level: "error", origin: "nightly-report.service" });
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        await page.getByLabel(s.of.label).selectOption("");
+        await expect(page).not.toHaveURL(/machine=/);
+      });
     });
   }
 }
@@ -171,12 +219,14 @@ test("表里：没有声音的写多久了、不写 CPU 与内存；平时会关
   const s = t.ui.machines;
   await app.open(paths.infra());
   const row = (name: string) => table(page, s.title).getByRole("link").filter({ hasText: name });
-  await expect(page.getByText(fill(s.countSilent, { n: 5, silent: 1 }))).toBeVisible();
+  await expect(page.getByText(fill(s.countSilent, { n: machines.length, silent: 1 }))).toBeVisible();
   await expect(row(SILENT)).toContainText(fill(s.state.silent, { span: "18 分钟" }));
   await expect(row(SILENT)).toContainText("72%");
-  await expect(row(SILENT).getByText(s.noReading, { exact: true })).toHaveCount(3); // CPU、内存、脚本
+  await expect(row(SILENT).getByText(s.noReading, { exact: true })).toHaveCount(4); // CPU、内存、脚本、容器
   await expect(row("report-vm")).toContainText(`${fill(s.scripts.failed, { n: 1 })}、${fill(s.scripts.late, { n: 1 })}`);
   await expect(row("backup-01")).toContainText(fill(s.scripts.allGood, { n: 4 }));
+  await expect(row("backup-01")).toContainText(s.containers.short.missing);
+  await expect(row(WITH_DOCKER)).toContainText(fill(s.containers.stopped, { n: 1 }));
   await expect(row("dev-desktop")).toContainText(s.state.off);
   await expect(row("report-vm")).toContainText(t.ui.infra.nodes.status.memory_tight);
   await expect(row("old-vm")).toContainText(s.state.waiting);

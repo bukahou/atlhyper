@@ -63,13 +63,13 @@ func TestScripts_OneIncidentEach(t *testing.T) {
 	if k := h.sink.kinds(); len(k) != 4 {
 		t.Fatalf("两个脚本：%v", k)
 	}
-	source.troubles = fakeTroubles{over: aiops.ScriptOverQuiet}
+	source.troubles = fakeTroubles{over: aiops.ItemOverQuiet}
 	h.advance(30 * time.Second)
 	h.advance(machineBackHold)
 	recovered := 0
 	for _, tr := range h.sink.transitions[4:] {
 		if tr.Kind == aiops.TransitionRecoveryStarted {
-			if recovered++; tr.Detector.Script.Over != aiops.ScriptOverQuiet {
+			if recovered++; tr.Detector.Script.Over != aiops.ItemOverQuiet {
 				t.Errorf("%+v", tr.Detector.Script)
 			}
 		}
@@ -97,5 +97,37 @@ func TestScripts_SwitchAndRestart(t *testing.T) {
 	d.NoteMachineItem(nil, "")
 	if d.Script == nil || d.Script.Machine != "report-vm" || d.Script.Script != "backup" {
 		t.Errorf("重启之后 %+v", d.Script)
+	}
+}
+
+// 容器停了：开事件，中，主体是那台机器上的那个容器；又跑起来了就恢复，删掉了的写明不是因为好了；重启主控之后只记得是哪一个
+func TestContainerStopped_Lifecycle(t *testing.T) {
+	stopped := func(since time.Time) []aiops.MachineTrouble {
+		return []aiops.MachineTrouble{{Detector: aiops.DetectorContainerStopped, ClusterID: "c1", Kind: aiops.EntityMachineContainer, Target: "shop-docker/shop-worker", Since: since, Value: 1,
+			Container: &aiops.ContainerTrouble{Machine: "shop-docker", Container: "shop-worker", Image: "shop/worker:2", Since: since, RanFor: 86400}}}
+	}
+	for name, over := range map[string]string{"又跑起来了": "", "删掉了": aiops.ItemOverGone} {
+		h, source, _ := machineHarness(t)
+		source.troubles.now = stopped(h.clock.Add(-5 * time.Minute))
+		h.advance(0)
+		if k := h.sink.kinds(); len(k) != 2 || k[1] != aiops.TransitionEscalated {
+			t.Fatalf("%s：要开事件并升级：%v", name, k)
+		}
+		if tr := h.sink.transitions[1]; tr.Severity != severity.Medium || tr.SubjectKey != "_cluster/machine_container/shop-docker/shop-worker" || tr.Detector.Container == nil || tr.Detector.Script != nil {
+			t.Errorf("%s：%+v %+v", name, tr, tr.Detector)
+		}
+		source.troubles = fakeTroubles{over: over}
+		h.advance(30 * time.Second)
+		h.advance(machineBackHold)
+		if k := h.sink.kinds(); len(k) != 3 || k[2] != aiops.TransitionRecoveryStarted {
+			t.Fatalf("%s：%v", name, k)
+		}
+		if c := h.sink.transitions[2].Detector.Container; c == nil || c.Container != "shop-worker" || c.Image != "shop/worker:2" || c.Over != over {
+			t.Errorf("%s：恢复的那一次 %+v", name, c)
+		}
+	}
+	d := aiops.DetectorTrigger{Key: aiops.DetectorContainerStopped, Target: "shop-docker/shop-worker"}
+	if d.NoteMachineItem(nil, ""); d.Container == nil || d.Container.Machine != "shop-docker" || d.Container.Container != "shop-worker" {
+		t.Errorf("重启之后 %+v", d.Container)
 	}
 }

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 一台不在 K8s 里的机器：标题（状态、大小、管理）、没有声音时的一句、与节点同一套的七张图、上面的脚本、机器自己的情况、没有声音的时候。
+ * 一台不在 K8s 里的机器：标题（状态、大小、管理）、没有声音时的一句、与节点同一套的七张图、上面的脚本与容器、最近的错误日志、机器自己的情况、没有声音的时候。
  * 地址里是名字（在一个集群里不重），先从当前集群的列表里认出是哪一台。
  */
 import { useParams, useRouter } from "next/navigation";
@@ -17,6 +17,8 @@ import { Card, Empty } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { CollectNotes } from "./CollectNotes";
+import { ContainersCard } from "./ContainersCard";
+import { ErrorLogsCard } from "./ErrorLogsCard";
 import { MachineAbout } from "./MachineAbout";
 import { MachineHeader } from "./MachineHeader";
 import { MachineLine } from "./MachineLine";
@@ -58,6 +60,8 @@ export function MachinePage() {
       <CollectNotes machine={machine} list={list.data} />
       <NodeCharts history={history} size={machine} nic={detail.data?.node?.nic} />
       <ScriptsCard query={detail} />
+      <ContainersCard query={detail} />
+      <ErrorLogsCard machine={machine} />
       <MachineAbout query={detail} />
       <SilencesCard query={detail} />
     </main>

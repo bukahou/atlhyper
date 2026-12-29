@@ -269,6 +269,8 @@ func detectorSignalDetail(key string, value int) string {
 		return "自带检测「脚本失败了」：最近一次跑失败了"
 	case model.DetectorScriptLate:
 		return "自带检测「脚本没按时跑」：过了该跑的时刻还没有跑"
+	case model.DetectorContainerStopped:
+		return "自带检测「容器停了」：停下来之后没有再起来"
 	case model.DetectorCertExpiring:
 		return "自带检测「证书快到期」：证书还剩 " + strconv.Itoa(value) + " 天，没有续期的迹象"
 	}

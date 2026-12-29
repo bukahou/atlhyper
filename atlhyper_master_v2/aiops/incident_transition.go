@@ -196,7 +196,7 @@ type IncidentProblem struct {
 
 // DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）
 type DetectorTrigger struct {
-	Key    string // model.DetectorKey：probe_unreachable / cert_expiring / machine_silent / machine_script_*
+	Key    string // model.DetectorKey：probe_unreachable / cert_expiring / machine_silent / machine_script_* / machine_container_stopped
 	Target string // 域名、机器的名字，或机器上的一样东西（MachineItemName）
 	// Value 这一次判断时的值：连续失败次数 / 证书剩余天数
 	Value int
@@ -208,6 +208,8 @@ type DetectorTrigger struct {
 	Silent *SilentMachines `json:",omitempty"`
 	// Script 机器上的脚本失败了、没按时跑的：是哪一个、怎样了；别的为 nil
 	Script *ScriptTrouble `json:",omitempty"`
+	// Container 机器上的容器停了的：是哪一个；别的为 nil
+	Container *ContainerTrouble `json:",omitempty"`
 }
 
 // IncidentDetector 开立事件的自带检测（事件列表与详情的「来自」）

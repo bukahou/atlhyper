@@ -5,20 +5,21 @@ package wording
 type Copy struct {
 	Language Language
 
-	Words     Words
-	Summary   SummaryCopy
-	Titles    TitleCopy
-	Message   MessageCopy
-	Notice    NoticeCopy
-	Memory    MemoryCopy
-	NoPods    NoPodsCopy
-	Clock     ClockCopy
-	NodeAgent NodeAgentCopy
-	Machine   MachineCopy
-	Script    ScriptCopy
-	Timed     TimedCopy // 写得出多久、什么时候的几句（timed.go）
-	Now       NowCopy
-	OneCause  OneCauseCopy
+	Words            Words
+	Summary          SummaryCopy
+	Titles           TitleCopy
+	Message          MessageCopy
+	Notice           NoticeCopy
+	Memory           MemoryCopy
+	NoPods           NoPodsCopy
+	Clock            ClockCopy
+	NodeAgent        NodeAgentCopy
+	Machine          MachineCopy
+	Script           ScriptCopy
+	MachineContainer MachineContainerCopy // 外面的机器上的容器停了
+	Timed            TimedCopy            // 写得出多久、什么时候的几句（timed.go）
+	Now              NowCopy
+	OneCause         OneCauseCopy
 }
 
 // Words 反复出现的叫法：代码值 → 说法

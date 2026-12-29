@@ -1,5 +1,7 @@
 /** 不在 K8s 里的机器的英文文案。形状与 ui-machines-zh.ts 相同。 */
 import { machineCollectEn } from "./ui-machine-collect-en";
+import { machineContainersEn } from "./ui-machine-containers-en";
+import { machineLogsEn } from "./ui-machine-logs-en";
 import { machineScriptsEn } from "./ui-machine-scripts-en";
 import type { machinesZh } from "./ui-machines-zh";
 
@@ -12,6 +14,8 @@ export const machinesEn: typeof machinesZh = {
   noReading: "—",
   cols: { machine: "Machine", os: "System", cpu: "CPU", memory: "Memory", disk: "Disk", status: "Status" },
   scripts: machineScriptsEn,
+  containers: machineContainersEn,
+  logs: machineLogsEn,
   collect: machineCollectEn,
   state: {
     waiting: "No data received yet",

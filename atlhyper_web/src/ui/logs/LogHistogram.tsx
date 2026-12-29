@@ -7,10 +7,10 @@ import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
-import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { rowTime } from "@/ui/format/time";
+import { LogBars, LogLegend } from "@/ui/logs/LogBars";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 export function LogHistogram({
@@ -32,12 +32,6 @@ export function LogHistogram({
   const s = t.ui.logs;
   const total = query.data?.total;
   const until = query.data?.window?.to;
-  const layers = [
-    { key: "error", label: s.levels.error, color: "var(--crit)" },
-    { key: "warn", label: s.levels.warn, color: "var(--warn)" },
-    { key: "info", label: s.levels.info, color: "var(--series)" },
-    { key: "other", label: s.levels.other, color: "var(--fg4)" },
-  ];
   return (
     <section className={`card cc ${className}`}>
       <div className="cc-hd">
@@ -46,12 +40,7 @@ export function LogHistogram({
           <span>{sub ?? (until ? fill(s.chart.subUntil, { to: rowTime(until, false) }) : s.chart.sub)}</span>
         </div>
         <div className="row">
-          <div className="legend">
-            <span><i className="crit" />{s.levels.error}</span>
-            <span><i className="warn" />{s.levels.warn}</span>
-            <span><i className="s1" />{s.levels.info}</span>
-            <span><i />{s.levels.other}</span>
-          </div>
+          <LogLegend />
           {total !== undefined && (
             <strong>
               {grouped(total)}
@@ -65,14 +54,7 @@ export function LogHistogram({
           d.points === undefined ? (
             <div className="empty">{s.chart.oldAgent}</div>
           ) : (
-            <StackedBars
-              points={d.points.map((p) => ({ error: p.error, warn: p.warn, info: p.info, other: p.other }))}
-              times={d.points.map((p) => p.timestamp)}
-              layers={layers}
-              label={s.chart.title}
-              empty={s.chart.empty}
-              format={(v) => grouped(v)}
-            />
+            <LogBars points={d.points} />
           )
         }
       </QueryBlock>

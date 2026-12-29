@@ -6,17 +6,20 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// 自带检测「脚本失败了」「脚本没按时跑」：说的是外面的机器上的一样东西，各开各的事件。有没有事由 machines 包判，
+// 自带检测「脚本失败了」「脚本没按时跑」「容器停了」：说的是外面的机器上的一样东西，各开各的事件。有没有事由 machines 包判，
 // 这里与别的自带检测同一个推进函数
 
 const (
-	metricScriptFailed = "machine.script_failed"
-	metricScriptLate   = "machine.script_late"
+	metricScriptFailed     = "machine.script_failed"
+	metricScriptLate       = "machine.script_late"
+	metricContainerStopped = "machine.container_stopped"
 )
 
 var (
 	scriptFailedSpec = builtinSpec{key: model.DetectorScriptFailed, metric: metricScriptFailed, severity: severity.Medium, outside: true}
 	scriptLateSpec   = builtinSpec{key: model.DetectorScriptLate, metric: metricScriptLate, severity: severity.Medium, outside: true}
+
+	containerStoppedSpec = builtinSpec{key: model.DetectorContainerStopped, metric: metricContainerStopped, severity: severity.Medium, outside: true}
 )
 
 // MachineItemSource 机器上的东西现在的事

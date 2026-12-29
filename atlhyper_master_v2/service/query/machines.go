@@ -8,10 +8,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -26,6 +28,8 @@ type MachineRegistry interface {
 	Silences(ctx context.Context, id string, limit int) ([]database.MachineSilence, error)
 	LastReading(m machines.Machine) *metrics.NodeMetrics
 	Scripts(ctx context.Context, m machines.Machine) []scripts.Script
+	Containers(m machines.Machine) (list []containers.Container, at time.Time, fresh bool)
+	LogDrop(m machines.Machine) *machine.LogDrop
 }
 
 // MachineDeps MachineQuery 要的
@@ -60,8 +64,11 @@ func (q *MachineQuery) ListMachines(ctx context.Context, clusterID string) (*mod
 	out := &model.MachineList{Machines: []model.MachineView{}, Intake: intake, PublicURL: q.publicURL, SilentAfterSeconds: int(machines.SilentAfter.Seconds())}
 	for _, m := range q.registry.List(clusterID) {
 		view, _ := q.view(m, snap)
-		if m.SilentSince.IsZero() { // 没有声音的说不出脚本现在怎样
+		_, containers, docker := q.dockerView(m, view.CPUCores)
+		view.Docker = docker
+		if m.SilentSince.IsZero() { // 没有声音的说不出脚本、容器现在怎样
 			_, view.Scripts = scriptViews(q.registry.Scripts(ctx, m))
+			view.Containers = containers
 		}
 		if view.State == model.MachineSilent {
 			out.Silent++
@@ -88,6 +95,8 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 	out := &model.MachineDetail{ClusterID: m.ClusterID, Silences: []model.MachineSilence{}, Hardware: machineHardware(nil)}
 	out.Machine, out.Node = q.view(m, snap)
 	out.Scripts, out.Machine.Scripts = scriptViews(q.registry.Scripts(ctx, m))
+	out.Containers, out.Machine.Containers, out.Machine.Docker = q.dockerView(m, out.Machine.CPUCores)
+	out.LogDrop = logDropView(q.registry.LogDrop(m))
 	if out.Node != nil {
 		out.Hardware = machineHardware([]metrics.NodeMetrics{out.Node.NodeMetrics})
 	}

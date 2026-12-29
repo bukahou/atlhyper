@@ -34,6 +34,8 @@ const (
 	// DetectorScriptFailed、DetectorScriptLate 外面的机器上的脚本：最近一次跑失败了、过了该跑的时刻还没有跑（同上，开事件）
 	DetectorScriptFailed DetectorKey = aiops.DetectorScriptFailed
 	DetectorScriptLate   DetectorKey = aiops.DetectorScriptLate
+	// DetectorContainerStopped 外面的机器上的 Docker 容器停了、没有再起来（同上，开事件）
+	DetectorContainerStopped DetectorKey = aiops.DetectorContainerStopped
 	// DetectorPlatformHealth 集群底层：节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常（经 AIOps 引擎，开在节点等对象上）
 	DetectorPlatformHealth DetectorKey = "platform_health"
 	// DetectorPlanWaiting 方案等你处理：建好了方案、要人批准或要人去别处改（不是检测，只是一样能关的通知；通知模块在管道里判）
@@ -56,6 +58,7 @@ var detectorLabels = map[DetectorKey]string{
 	DetectorMachineSilent:    "机器没有声音了",
 	DetectorScriptFailed:     "脚本失败了",
 	DetectorScriptLate:       "脚本没按时跑",
+	DetectorContainerStopped: "容器停了",
 	DetectorPlatformHealth:   "集群底层",
 	DetectorPlanWaiting:      "方案等你处理",
 }
@@ -69,7 +72,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorMachineSilent, DetectorScriptFailed, DetectorScriptLate, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorMachineSilent, DetectorScriptFailed, DetectorScriptLate, DetectorContainerStopped, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -157,6 +160,10 @@ type DetectorParams struct {
 	ScriptRuns            int `json:"scriptRuns,omitempty"`
 	ScriptGraceMinSeconds int `json:"scriptGraceMinSeconds,omitempty"`
 	ScriptGraceMaxSeconds int `json:"scriptGraceMaxSeconds,omitempty"`
+	// 容器停了：停多久没有起来才算；停之前开满多久才当成平时开着的，compose 的与单独起的各多久
+	ContainerGoneSeconds       int `json:"containerGoneSeconds,omitempty"`
+	ContainerComposeRanSeconds int `json:"containerComposeRanSeconds,omitempty"`
+	ContainerRanSeconds        int `json:"containerRanSeconds,omitempty"`
 	// 从外面打不开
 	FailAfter            int `json:"failAfter,omitempty"`            // 默认连续失败几次（每个入口可以单独改）
 	ProbeIntervalSeconds int `json:"probeIntervalSeconds,omitempty"` // 默认多久打一次

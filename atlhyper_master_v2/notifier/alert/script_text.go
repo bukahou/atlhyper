@@ -17,18 +17,6 @@ func scriptTitle(a Alert, check string) (string, map[string]string) {
 	return TitleScriptFailed, params
 }
 
-// script 说的是机器上的脚本时给出是哪一个、怎样了；别的为 nil
-func (f *SummaryFacts) script() *aiops.ScriptTrouble {
-	if f.Detector == nil || f.Detector.Key != aiops.DetectorScriptFailed && f.Detector.Key != aiops.DetectorScriptLate {
-		return nil
-	}
-	if f.Detector.Script == nil { // 主控重启之后、关闭时：只知道是哪一个
-		machine, script := aiops.SplitMachineItem(f.Detector.Target)
-		return &aiops.ScriptTrouble{Machine: machine, Script: script}
-	}
-	return f.Detector.Script
-}
-
 // scriptNow 什么时候跑的、用了多久、几次里失败几次；没按时跑的写平时多久一次、上一次什么时候
 func (f *SummaryFacts) scriptNow(c *wording.Copy, s *aiops.ScriptTrouble) string {
 	t := &c.Script
@@ -63,19 +51,6 @@ func (f *SummaryFacts) scriptNow(c *wording.Copy, s *aiops.ScriptTrouble) string
 		often = wording.Fill(t.Often, "n", s.Runs, "k", s.Failures)
 	}
 	return joined(c, at, took, often)
-}
-
-// scriptOver 好了，或不是因为跑好了才结束的
-func (f *SummaryFacts) scriptOver(c *wording.Copy, s *aiops.ScriptTrouble) string {
-	switch {
-	case s.Over == aiops.ScriptOverQuiet:
-		return c.Script.Quiet
-	case s.Over == aiops.ScriptOverGone:
-		return c.Script.Gone
-	case f.Detector.Key == aiops.DetectorScriptLate:
-		return c.Script.RanAgain
-	}
-	return c.Script.Again
 }
 
 // howLong 用了多久；不到一分钟的写到秒

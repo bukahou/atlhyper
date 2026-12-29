@@ -1,0 +1,42 @@
+package alert
+
+import (
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/wording"
+)
+
+// containerNow 外面的机器上的容器停了：什么时候停的、停之前开了多久
+func containerNow(c *wording.Copy, s *aiops.ContainerTrouble) string {
+	at, ran := "", ""
+	if !s.Since.IsZero() {
+		at = wording.Fill(c.MachineContainer.StoppedAt, "at", s.Since.Format(wording.ShortTime))
+	}
+	if s.RanFor > 0 {
+		ran = wording.Fill(c.MachineContainer.Ran, "time", c.Duration(seconds(s.RanFor)))
+	}
+	return joined(c, at, ran)
+}
+
+// machineItemOver 机器上的一样东西的事结束了：好了，或不是因为好了才结束的；说的不是机器上的东西时为空
+func (f *SummaryFacts) machineItemOver(c *wording.Copy) string {
+	over := f.Detector.MachineItemOver()
+	switch {
+	case f.Detector.ContainerOf() != nil:
+		return pick(over, c.MachineContainer.Quiet, c.MachineContainer.Gone, c.MachineContainer.Again)
+	case f.Detector.ScriptOf() == nil:
+		return ""
+	case f.Detector.Key == aiops.DetectorScriptLate:
+		return pick(over, c.Script.Quiet, c.Script.Gone, c.Script.RanAgain)
+	}
+	return pick(over, c.Script.Quiet, c.Script.Gone, c.Script.Again)
+}
+
+func pick(over, quiet, gone, well string) string {
+	switch over {
+	case aiops.ItemOverQuiet:
+		return quiet
+	case aiops.ItemOverGone:
+		return gone
+	}
+	return well
+}
