@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"AtlHyper/model_v3/metrics"
 )
 
 // ──────────────────────────────────────────────────────────────
@@ -95,7 +97,7 @@ func TestNodeExporterMetrics_NoDuplicates(t *testing.T) {
 // TestNodeExporterMetrics_KeepRegex 验证生成的 keep regex 能匹配清单里每一个名字，
 // 且是精确匹配（不会把 node_cpu_seconds_total 误匹配成 node_cpu_seconds_total_extra）。
 func TestNodeExporterMetrics_KeepRegex(t *testing.T) {
-	re, err := regexp.Compile("^(" + NodeExporterKeepRegex() + ")$")
+	re, err := regexp.Compile("^(" + metrics.NodeExporterKeepRegex() + ")$")
 	if err != nil {
 		t.Fatalf("keep regex 无法编译: %v", err)
 	}

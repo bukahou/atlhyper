@@ -16,8 +16,8 @@ import (
 // 所有节点共用一条查询，结果留 diskFlushTTL。
 
 const (
-	metricDiskFlushes      = "node_disk_flush_requests_total"
-	metricDiskFlushSeconds = "node_disk_flush_requests_time_seconds_total"
+	metricDiskFlushes      = metrics.MetricDiskFlushes
+	metricDiskFlushSeconds = metrics.MetricDiskFlushSeconds
 	// diskFlushWindow 平均多长一段：到最后一次采样为止的一分钟（采样到查得到之间隔着攒批，按现在往前数会缺一截）
 	diskFlushWindow = time.Minute
 	// diskFlushLookback 读多长一段来找这一分钟；diskFlushStale 最后一次采样早于这么久就不算新读数
