@@ -23,7 +23,7 @@ for (const language of ["zh", "ja", "en"] as const) {
       await app.open(paths.settings("audit"));
       const rows = page.getByRole("table", { name: a.title }).locator(".tr-btn");
       await expect(rows).toHaveCount(5);
-      await expect(rows.nth(0)).toContainText(a.actions.change_email);
+      await expect(rows.nth(0).getByText(a.actions.change_email, { exact: true })).toBeVisible();
       for (const [i, { action, resource }] of data.entries()) {
         if (i > 0) for (const text of [actions[action], resources[resource].trim()]) await expect(rows.nth(i)).toContainText(text);
       }

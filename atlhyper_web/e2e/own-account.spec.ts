@@ -85,6 +85,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(page.getByText(a.addEmail.why)).toHaveCount(0);
         await expect(page.getByText(fill(a.byCode, { email: "lin@example.com" }))).toBeVisible();
         expect(backend.callsTo(FINISH).at(-1)?.body).toEqual({ email: "lin@example.com", code: "482913" });
+        expect(await page.evaluate(() => sessionStorage.length), "用掉了就不留着").toBe(0);
         await expectFits(page);
         consoleErrors.length = 0;
       });

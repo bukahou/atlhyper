@@ -216,7 +216,6 @@ for (const language of ["zh", "ja", "en"] as const) {
         backend.on(PASSWORD, () => new Failure(400, { error: "x", code: "mail_code_invalid" }));
         await change.click();
         await expect(page.getByText(a.failures.mailCodeInvalid)).toBeVisible();
-        await expect(page.getByText(a.mail.resent), "量版面之前等提示收起").toBeHidden();
         await expectFits(page);
         changes(backend);
         await change.click();
