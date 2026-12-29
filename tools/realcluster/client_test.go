@@ -48,7 +48,7 @@ func connect(t *testing.T, cluster string) *client {
 		return string(raw)
 	}
 	c := &client{http: &http.Client{Timeout: 5 * time.Minute}, master: address("atlhyper", "atlhyper-controller"), load: address("shop", "load"),
-		cluster: cluster, user: "admin", password: secret("admin-password")}
+		cluster: cluster, user: "admin", password: secret("MASTER_ADMIN_PASSWORD")}
 	eventually(t, 3*time.Minute, c.signIn)
 	return c
 }
