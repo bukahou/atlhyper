@@ -179,6 +179,9 @@ func sendLogs(t testing.TB, now time.Time) {
 	send(t, "logs", object{"resourceLogs": []object{app, fromContainer}})
 }
 
+// processStart 累计的数从什么时候开始数的：同一个进程只有一个
+var processStart = time.Now().Add(-time.Hour)
+
 // 三种指标各一个数据点
 func gauge(name string, value float64, at time.Time, attrs map[string]any) object {
 	return object{"name": name, "gauge": object{"dataPoints": []object{{"timeUnixNano": nanos(at), "asDouble": value, "attributes": attributes(attrs)}}}}
@@ -186,11 +189,11 @@ func gauge(name string, value float64, at time.Time, attrs map[string]any) objec
 
 func sum(name string, value float64, at time.Time, attrs map[string]any) object {
 	return object{"name": name, "sum": object{"aggregationTemporality": 2, "isMonotonic": true,
-		"dataPoints": []object{{"startTimeUnixNano": nanos(at.Add(-time.Hour)), "timeUnixNano": nanos(at), "asDouble": value, "attributes": attributes(attrs)}}}}
+		"dataPoints": []object{{"startTimeUnixNano": nanos(processStart), "timeUnixNano": nanos(at), "asDouble": value, "attributes": attributes(attrs)}}}}
 }
 
 func histogram(name string, count int, at time.Time, attrs map[string]any) object {
-	return object{"name": name, "histogram": object{"aggregationTemporality": 2, "dataPoints": []object{{"startTimeUnixNano": nanos(at.Add(-time.Hour)), "timeUnixNano": nanos(at),
+	return object{"name": name, "histogram": object{"aggregationTemporality": 2, "dataPoints": []object{{"startTimeUnixNano": nanos(processStart), "timeUnixNano": nanos(at),
 		"count": strconv.Itoa(count), "sum": float64(count) * 0.02, "bucketCounts": []string{"0", strconv.Itoa(count), "0"}, "explicitBounds": []float64{0.01, 0.05}, "attributes": attributes(attrs)}}}}
 }
 

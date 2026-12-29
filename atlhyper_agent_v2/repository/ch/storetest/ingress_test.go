@@ -16,6 +16,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -220,6 +221,19 @@ func checkIngress(t *testing.T, repo repository.SLOQueryRepository, now time.Tim
 				t.Errorf("%s：%s 各格相加 %d、失败 %d，要 %d、%d", name, key, requests[key], errors[key], want.requests, want.errors)
 			}
 		}
+	}
+}
+
+// checkIngressScrapes 每种入口各找到一个实例，都抓得到，各有一个后端
+func checkIngressScrapes(t *testing.T, repo repository.StoredDataRepository) {
+	t.Helper()
+	got, err := repo.IngressScrapes(context.Background(), cluster.EnvironmentIngressWindow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []cluster.IngressScrape{{Kind: cluster.IngressCilium, Reached: 1, Backends: 1}, {Kind: cluster.IngressNginx, Reached: 1, Backends: 1}, {Kind: cluster.IngressTraefik, Reached: 1, Backends: 1}}
+	if !slices.Equal(got, want) {
+		t.Errorf("得到 %+v，要 %+v", got, want)
 	}
 }
 
