@@ -54,6 +54,7 @@ type Agent struct {
 	probeExport   bool                            // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
 	contractDelay time.Duration                   // 存储就绪后隔多久第一次契约自检
 	conformance   *snapshotsvc.ConformanceChecker // 接入体检的自查（有 ClickHouse 时才有）
+	environment   *snapshotsvc.EnvironmentWatcher // 这个集群是什么样
 }
 
 // New 创建并初始化 Agent 实例
@@ -154,6 +155,9 @@ func New() (*Agent, error) {
 		}
 	}
 
+	environment := newEnvironmentWatcher(cfg, k8sClient, chClient)
+	snapshotOpts = append(snapshotOpts, snapshotsvc.WithEnvironment(environment))
+
 	// 3.2 初始化 Concentrator（预聚合时序）
 	var conc concentrator.TimeSeriesAggregator
 	if cfg.ClickHouse.Endpoint != "" {
@@ -234,6 +238,7 @@ func New() (*Agent, error) {
 		probeExport:   cfg.Probe.OTLPEndpoint != "",
 		contractDelay: cfg.ClickHouse.ContractCheckDelay,
 		conformance:   conformance,
+		environment:   environment,
 	}, nil
 }
 
@@ -253,6 +258,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 
 	a.startSelfChecks(ctx)
+	go a.environment.Run(ctx)
 
 	// 健康检查服务：先确认端口监听成功，失败即启动失败（不留一个探针永远连不上的进程）
 	healthAddr := config.GlobalConfig.Agent.HealthAddr

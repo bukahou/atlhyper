@@ -1,0 +1,102 @@
+package snapshot
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/model_v3/cluster"
+)
+
+// environmentTimeout 认一次环境最多多久
+const environmentTimeout = 30 * time.Second
+
+// EnvironmentWatcher 定时看这个集群是什么样，快照带上最近一次的结果
+type EnvironmentWatcher struct {
+	k8s  repository.EnvironmentRepository
+	data repository.StoredDataRepository // nil = 没有装遥测
+	// logNamespaces 设了要收容器日志的命名空间；nil = 安装的清单没有告诉本程序
+	logNamespaces []string
+	now           func() time.Time
+
+	mu       sync.Mutex
+	latest   *cluster.Environment
+	storedAt time.Time // 上次查库的时刻
+}
+
+// NewEnvironmentWatcher now 为 nil 用 time.Now（测试换成固定时钟）
+func NewEnvironmentWatcher(k8s repository.EnvironmentRepository, data repository.StoredDataRepository, logNamespaces []string, now func() time.Time) *EnvironmentWatcher {
+	if now == nil {
+		now = time.Now
+	}
+	return &EnvironmentWatcher{k8s: k8s, data: data, logNamespaces: logNamespaces, now: now}
+}
+
+// WithEnvironment 快照带上这个集群是什么样
+func WithEnvironment(w *EnvironmentWatcher) SnapshotOption {
+	return func(s *snapshotService) { s.environment = w }
+}
+
+// Run 立即看一次，之后每 cluster.EnvironmentEvery 一次，直到 ctx 结束
+func (w *EnvironmentWatcher) Run(ctx context.Context) {
+	ticker := time.NewTicker(cluster.EnvironmentEvery)
+	defer ticker.Stop()
+	for {
+		w.CheckOnce(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// CheckOnce 看一次。查库的那几样隔得久一些、没查到时留着上一次的
+func (w *EnvironmentWatcher) CheckOnce(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, environmentTimeout)
+	defer cancel()
+	next := w.k8s.ReadEnvironment(ctx)
+	next.CheckedAt = w.now().UTC()
+	previous := w.Latest()
+	if w.logNamespaces != nil {
+		next.ContainerLogs = &cluster.ContainerLogSources{Namespaces: w.logNamespaces}
+	}
+	if previous != nil {
+		next.Store = previous.Store
+		if next.ContainerLogs != nil && previous.ContainerLogs != nil {
+			next.ContainerLogs.Received = previous.ContainerLogs.Received
+		}
+	}
+	if w.data != nil && w.now().Sub(w.storedAt) >= cluster.EnvironmentStoreEvery {
+		w.readStored(ctx, &next)
+	}
+	w.mu.Lock()
+	w.latest = &next
+	w.mu.Unlock()
+}
+
+func (w *EnvironmentWatcher) readStored(ctx context.Context, next *cluster.Environment) {
+	usage, err := w.data.StoreUsage(ctx)
+	if err != nil {
+		log.Warn("认环境：库占了多少没查到", "err", err)
+		return // 多半是库还没起来：下一轮再查
+	}
+	next.Store = usage
+	if next.ContainerLogs != nil {
+		sources, err := w.data.LogSources(ctx, cluster.EnvironmentLogWindow)
+		if err != nil {
+			log.Warn("认环境：日志从哪来没查到", "err", err)
+			return
+		}
+		next.ContainerLogs.Received = sources
+	}
+	w.storedAt = w.now()
+}
+
+// Latest 最近一次的结果；还没看过为 nil
+func (w *EnvironmentWatcher) Latest() *cluster.Environment {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.latest
+}

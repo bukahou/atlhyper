@@ -57,6 +57,8 @@ type ClusterSnapshot struct {
 	Telemetry string `json:"telemetry,omitempty"`
 	// Platform 集群底层的检查（节点之间、etcd、DNS）；旧版 Agent 不带为 nil（不知道，不是正常）
 	Platform *PlatformChecks `json:"platform,omitempty"`
+	// Environment 这个集群是什么样（版本、入口、日志从哪来……）；旧版 Agent 不带为 nil
+	Environment *Environment `json:"environment,omitempty"`
 
 	// 配置
 	Namespaces []Namespace `json:"namespaces"`

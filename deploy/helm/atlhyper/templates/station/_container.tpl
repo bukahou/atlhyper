@@ -44,6 +44,9 @@ Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没�
     # 隔这么久才第一次核对该采的采到了没有：每台节点上的 Agent 一台一台换，一启动就查会把还没送到的报成没有采
     - name: AGENT_CONTRACT_CHECK_DELAY
       value: 5m
+    # 各台节点上的 Agent 收哪些命名空间的容器日志：环境体检据此分清是没有设、还是设了没收到
+    - name: AGENT_CONTAINER_LOG_NAMESPACES
+      value: {{ join "," .Values.agent.containerLogs.namespaces | quote }}
     {{- if include "atlhyper.hasNodeExporter" . }}
     # 各台节点上的 Agent 会送节点指标来：5 分钟还一次都没收到，就说是送不到，不当成没有装
     - name: AGENT_NODE_AGENTS_INSTALLED

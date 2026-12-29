@@ -2,7 +2,10 @@
 // 配置结构体定义：环境变量名与默认值写在字段标签上（caarlos0/env），这里是唯一出处。
 package config
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // SchedulerConfig 调度器配置
 type SchedulerConfig struct {
@@ -60,8 +63,25 @@ type ClickHouseConfig struct {
 	// ContractCheckDelay 存储就绪后隔多久第一次核对库里的数据与查询对不对得上。采集节点的部件比本程序晚起来时要隔一会儿，
 	// 不然会把「还没送到」报成「没有采」
 	ContractCheckDelay time.Duration `env:"AGENT_CONTRACT_CHECK_DELAY" envDefault:"0s"`
+	// ContainerLogNamespaces 各台节点上的 Agent 收哪些命名空间的容器日志（逗号隔开），由安装包告诉本程序：环境体检据此分清是没有设、还是设了没收到。
+	// 空串 = 一个都没设；变量没有 = 不知道，见 LogNamespaces
+	ContainerLogNamespaces *string `env:"AGENT_CONTAINER_LOG_NAMESPACES"`
 	// NodeAgents 各台节点上装了往这里送节点指标的 Agent，由安装包告诉本程序：一直没收到时才说得出是送不到，而不是没有装
 	NodeAgents bool `env:"AGENT_NODE_AGENTS_INSTALLED" envDefault:"false"`
+}
+
+// LogNamespaces 设了要收容器日志的命名空间：一个都没设为空切片，不知道为 nil
+func (c ClickHouseConfig) LogNamespaces() []string {
+	if c.ContainerLogNamespaces == nil {
+		return nil
+	}
+	out := []string{}
+	for _, ns := range strings.Split(*c.ContainerLogNamespaces, ",") {
+		if ns = strings.TrimSpace(ns); ns != "" {
+			out = append(out, ns)
+		}
+	}
+	return out
 }
 
 // NodeAgentsSince 从 now 起等各台节点上的 Agent；没有装时为零值

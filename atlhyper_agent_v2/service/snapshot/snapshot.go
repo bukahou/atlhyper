@@ -108,6 +108,7 @@ type snapshotService struct {
 	apmReadings apmReadingMemory
 	// conformance 接入体检的自查（可选；nil 时快照不带体检结果 = 旧版行为）
 	conformance *ConformanceChecker
+	environment *EnvironmentWatcher
 
 	// otelSignals 列表各路最后一次查到的时刻（标沿用时带上）
 	otelSignals otelSignalMemory
@@ -273,6 +274,9 @@ func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot
 	// 统计每个 Namespace 的资源数量
 	s.calculateNamespaceResources(snapshot)
 
+	if s.environment != nil { // 同下，在自己的循环里看
+		snapshot.Environment = s.environment.Latest()
+	}
 	if s.platform != nil { // 检查在自己的循环里做，这里只取最近一轮的结果
 		s.platform.UpdateTargets(snapshot)
 		snapshot.Platform = s.platform.Latest()
