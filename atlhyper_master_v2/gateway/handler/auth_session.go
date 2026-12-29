@@ -59,6 +59,20 @@ type SessionResponse struct {
 	Data    SessionData `json:"data"`
 }
 
+// SessionEndedFailure 续期换不到：登录已经结束
+type SessionEndedFailure struct {
+	Error string        `json:"error"`
+	Code  ViewErrorCode `json:"code"`
+	// SignInAgain 用外部账号登录的，该回那边确认一次了；因为别的结束的不返回
+	SignInAgain *SignInAgain `json:"signInAgain,omitempty"`
+}
+
+// SignInAgain 要用哪一家重新登录
+type SignInAgain struct {
+	// Provider 上游名（登录方式的 id）；空 = 原来那一家已经不在了，或说不准是哪一家
+	Provider string `json:"provider"`
+}
+
 // WriteSession 登录或刷新成功：刷新令牌进 Cookie，访问令牌进响应体
 func WriteSession(w http.ResponseWriter, tokens *session.Tokens, message string, now time.Time) {
 	WriteJSON(w, http.StatusOK, SessionResponse{Message: message, Data: StoreSession(w, tokens, now)})
@@ -146,8 +160,15 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusConflict, CodeSessionReplaced, "登录刚换成新的一条，请再试一次")
 		return
 	case err != nil:
+		ended := SessionEndedFailure{Error: "登录已过期，请重新登录", Code: CodeSessionExpired}
 		var refused *session.Refused
-		if errors.Is(err, session.ErrTokenReused) && errors.As(err, &refused) && refused.User != nil {
+		errors.As(err, &refused)
+		switch {
+		case refused == nil || refused.User == nil: // 不认识的令牌
+		case errors.Is(err, session.ErrReconfirm):
+			ended.SignInAgain = &SignInAgain{Provider: refused.SignInWith}
+			sessionLog.Info("用外部账号登录的，到了要回那边确认一次的时候，这次登录已作废", "user_id", refused.User.ID, "provider", refused.SignInWith)
+		case errors.Is(err, session.ErrTokenReused):
 			// 用过的刷新令牌又出现：这条登录已整条作废，记一条审计（每次正常续期不记）
 			u := refused.User
 			middleware.RecordAuditSubject(r.Context(), u.ID, u.Label(), u.Role)
@@ -157,7 +178,7 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 			sessionLog.Warn("刷新令牌被重复使用，这次登录已作废", "user_id", u.ID)
 		}
 		ClearSession(w)
-		WriteViewError(w, http.StatusUnauthorized, CodeSessionExpired, "登录已过期，请重新登录")
+		WriteJSON(w, http.StatusUnauthorized, ended)
 		return
 	}
 	WriteSession(w, tokens, "已续期", h.now())

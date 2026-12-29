@@ -1,5 +1,5 @@
 /**
- * 用外部账号登录：按钮与它暂时用不了的样子、没登录上的每一种说法（申请与批准另见 approval.spec.ts）、已登录的人不再看到登录表单；成员页认得出是哪一种账号。
+ * 用外部账号登录：按钮与它暂时用不了的样子、开着几家、该回那边确认一次的说清用哪一家、没登录上的每一种说法（申请与批准另见 approval.spec.ts）、已登录的人不再看到登录表单；成员页认得出是哪一种账号。
  */
 import type { Page } from "@playwright/test";
 import type { ExternalLoginFailure } from "@/lib/auth-callback";
@@ -8,10 +8,14 @@ import { paths } from "@/ui/paths";
 import { me } from "./data/session";
 import { ago, DAY } from "./data/time";
 import { addProbe } from "./support/page-checks";
+import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 import { ACCOUNTS, signInAs } from "./support/viewer";
 
 const google = (available: boolean) => ({ message: "ok", data: [{ id: "google", displayName: "Google", available }] });
+
+const button = (id: string, displayName: string, available = true) => ({ id, displayName, available });
+const several = { message: "ok", data: [button("google", "Google"), button("corp", "Example Corporation", false), button("idp", "Example ID")] };
 
 /** 横着不滚、没有字被切掉、不互相盖住 */
 async function expectFits(page: Page) {
@@ -40,6 +44,44 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(page.getByText(fill(l.unavailable, { name: "Google" }))).toBeVisible();
         await expectFits(page);
       });
+
+      test("开着几家：按配置的次序各一个按钮，连不上的那一家写明，别的照常点得动", async ({ page, app, backend, t }) => {
+        const l = t.ui.login;
+        backend.on("GET /api/v2/auth/providers", several);
+        await app.open(paths.login());
+        const names = several.data.map((p) => fill(l.continueWith, { name: p.displayName }));
+        await expect(page.locator("main button.btn").filter({ hasText: /Google|Example/ })).toHaveText(names);
+        for (const [i, p] of several.data.entries()) await expect(page.getByRole("button", { name: names[i], exact: true })).toBeEnabled({ enabled: p.available });
+        await expect(page.getByText(fill(l.unavailable, { name: "Example Corporation" }))).toBeVisible();
+        await expectFits(page);
+      });
+
+      for (const [label, provider] of [["那一家还开着", "idp"], ["那一家已经不在了", ""]] as const) {
+        test.describe("该回那边确认一次了", () => {
+          test.use({ viewer: "viewer" });
+          test(`${label}：直接去登录页说清楚，不说成登录过期；按钮带着原来的页面`, async ({ page, app, backend, consoleErrors, t }) => {
+            const l = t.ui.login;
+            backend.on("GET /api/v2/auth/providers", several);
+            signInAs(backend, "guest");
+            backend.on("POST /api/v2/auth/session/refresh", () => new Failure(401, { error: "x", code: "session_expired", signInAgain: { provider } }));
+            await app.open("/slo?tab=domains");
+            await expect(page).toHaveURL(paths.login("/slo?tab=domains"));
+            await expect(page.getByText(provider ? fill(l.signInAgain, { name: "Example ID" }) : l.signInAgainOtherWay)).toBeVisible();
+            await expect(page.getByText(t.ui.common.sessionExpired)).toHaveCount(0);
+            await app.settled();
+            await expectFits(page);
+            let asked = "";
+            await page.route("**/api/v2/auth/federation/**", (route) => {
+              asked = new URL(route.request().url()).pathname + new URL(route.request().url()).search;
+              return route.fulfill({ contentType: "text/html", body: "<h1>upstream</h1>" });
+            });
+            await page.getByRole("button", { name: fill(l.continueWith, { name: "Example ID" }) }).click();
+            await expect(page.getByRole("heading", { name: "upstream" })).toBeVisible();
+            expect(asked).toBe("/api/v2/auth/federation/idp/start?next=%2Fslo%3Ftab%3Ddomains");
+            consoleErrors.length = 0; // 浏览器自己会报续期被拒的那一次
+          });
+        });
+      }
 
       test("没登录上：每种原因各有说法，再登录仍回到原来要去的页面", async ({ page, app, t }) => {
         const c = t.ui.login.callback;

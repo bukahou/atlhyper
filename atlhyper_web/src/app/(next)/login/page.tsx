@@ -2,7 +2,7 @@
 
 /**
  * 登录页（不在外壳里）。外部登录整页跳转；账号密码登录成功后回到 next（只认站内地址）。已经登录的人不显示登录的办法。
- * 刚改过密码的先说改好了没有、退干净了没有，登录名填好。
+ * 刚改过密码的先说改好了没有、退干净了没有，登录名填好；该回外部登录那边确认一次的，说清用哪一家。
  */
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -27,10 +27,13 @@ function LoginForm() {
   const router = useRouter();
   const next = safeReturnPath(useSearchParams().get("next"));
   const signedInAs = useAuthStore((s) => s.user?.name ?? "");
-  const providers = useQuery(authProvidersQuery()).data ?? [];
+  const known = useQuery(authProvidersQuery()).data;
+  const providers = known ?? [];
   const signIn = useMutation(loginMutation());
   const applyLogin = useApplyLogin();
   const passwordChange = useAuthStore((s) => s.passwordChange);
+  const signInAgain = useAuthStore((s) => s.signInAgain);
+  const askedFor = providers.find((p) => p.id === signInAgain?.provider);
   const [username, setUsername] = useState(passwordChange?.username ?? "");
   const [password, setPassword] = useState("");
 
@@ -62,11 +65,14 @@ function LoginForm() {
           </>
         ) : (
           <>
-            {passwordChange ? <PasswordChangeNote change={passwordChange} /> : <p className="mut sm">{l.desc}</p>}
+            {passwordChange && <PasswordChangeNote change={passwordChange} />}
+            {/* 取到有哪几家之前先不说：不然那一家明明在，会先闪一下「去掉了」 */}
+            {signInAgain && known && <Note icon="clock">{askedFor ? fill(l.signInAgain, { name: askedFor.displayName }) : l.signInAgainOtherWay}</Note>}
+            {!passwordChange && !signInAgain && <p className="mut sm">{l.desc}</p>}
             {hydrated && (
               <>
                 {providers.map((p) => (
-                  <ExternalLoginButton key={p.id} provider={p} next={next} />
+                  <ExternalLoginButton key={p.id} provider={p} next={next} primary={!askedFor || askedFor === p} />
                 ))}
                 {providers.length > 0 && (
                   <>
@@ -114,12 +120,12 @@ function PasswordChangeNote({ change }: { change: PasswordChange }) {
 }
 
 /** 用外部账号登录的按钮；暂时连不上那边时留着、点不了，写明原因 */
-function ExternalLoginButton({ provider, next }: { provider: AuthProvider; next: string }) {
+function ExternalLoginButton({ provider, next, primary }: { provider: AuthProvider; next: string; primary: boolean }) {
   const { t } = useI18n();
   const l = t.ui.login;
   return (
     <>
-      <Btn variant="primary" disabled={!provider.available} onClick={() => window.location.assign(externalLoginURL(provider.id, next))}>
+      <Btn variant={primary ? "primary" : ""} disabled={!provider.available} onClick={() => window.location.assign(externalLoginURL(provider.id, next))}>
         {fill(l.continueWith, { name: provider.displayName })}
       </Btn>
       {!provider.available && <Note tone="warn">{fill(l.unavailable, { name: provider.displayName })}</Note>}

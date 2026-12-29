@@ -52,7 +52,7 @@ func visitOf(ctx context.Context) *visit {
 // approved 他现在进不进得来；还在等、而邮箱在预先批准的名单里的，当场放进来（user 随之改成启用）
 func (m *ExternalLogin) approved(ctx context.Context, user *database.User, s federation.UpstreamSignIn) (bool, error) {
 	used := visitOf(ctx).preapproval
-	if user.Status == database.UserStatusWaiting && s.Identity.EmailVerified && s.Identity.Email != "" {
+	if user.Status == database.UserStatusWaiting && m.emailTrusted(s.Upstream, s.Identity) {
 		var err error
 		if used, err = m.cfg.Applicants.UsePreapproval(ctx, user.ID, s.Identity.Email); err != nil {
 			return false, err

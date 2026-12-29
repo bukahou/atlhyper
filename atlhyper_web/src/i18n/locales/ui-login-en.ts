@@ -8,6 +8,8 @@ export const loginEn: typeof loginZh = {
   desc: "Once you sign in and an admin gives you access, you can read logs, open single traces and ask AtlHyper questions.",
   continueWith: "Sign in with {name}",
   unavailable: "{name} can’t be reached right now. The button comes back on its own once it can.",
+  signInAgain: "From time to time you have to sign in with {name} again. You’ll come back to the page you were on.",
+  signInAgainOtherWay: "The way you signed in last time was changed or removed, so sign in again. If you can’t get in, contact an admin.",
   firstTime: "The first time, this sends a request. You get in once an admin approves it.",
   or: "or",
   username: "Username",

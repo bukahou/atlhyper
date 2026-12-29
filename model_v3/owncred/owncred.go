@@ -7,6 +7,7 @@ package owncred
 
 import (
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -40,11 +41,16 @@ func IsProgramVariable(name string) bool {
 	return IsVariable(name) || slices.Contains(programVariables, name)
 }
 
-// Variables 全部凭据变量名（测试与说明用）
+// Variables 名字固定的那些凭据变量（测试与说明用）；每一家外部登录的客户端密钥另见 providerSecret
 func Variables() []string { return slices.Clone(variables) }
 
+// providerSecret 开几家外部登录时，每一家的客户端密钥：名字里带着上游名，列不全，按样子认
+var providerSecret = regexp.MustCompile(`^MASTER_OIDC_[A-Z0-9_]+_CLIENT_SECRET$`)
+
 // IsVariable 这个变量名放的是不是 AtlHyper 自己的凭据
-func IsVariable(name string) bool { return slices.Contains(variables, name) }
+func IsVariable(name string) bool {
+	return slices.Contains(variables, name) || providerSecret.MatchString(name)
+}
 
 // IsValue 名字与值合起来是不是 AtlHyper 自己的凭据：凭据变量写了值的；自己的地址变量里直接写了密码的
 // （写成 $(变量) 的由 K8s 换掉，不是密码本身）

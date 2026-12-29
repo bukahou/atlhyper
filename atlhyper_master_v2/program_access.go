@@ -35,6 +35,7 @@ func programAccessConfig(cfg *config.AppConfig, db *database.DB, transport progr
 	return programaccess.Config{
 		DB: db.Conn, Users: db.User, RootKey: cfg.Encryption.Key,
 		Enabled: cfg.MCP.Enabled, PublicURL: cfg.Server.PublicURL, TrustedPrograms: cfg.MCP.TrustedPrograms, Transport: transport,
+		Reconfirm: reconfirmSchedule(cfg),
 	}
 }
 

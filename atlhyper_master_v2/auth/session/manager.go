@@ -100,6 +100,9 @@ func (m *Manager) Refresh(ctx context.Context, refreshToken string) (*Tokens, er
 		case s.RevokedAt != nil && s.RevokeReason == database.SessionRevokeReplaced:
 			refused = ErrSessionReplaced
 			return database.RefreshDecision{}
+		case s.RevokedAt != nil && s.RevokeReason == revokeReconfirm: // 同一个浏览器的别的标签页刚来过，说法一样
+			refused = ErrReconfirm
+			return database.RefreshDecision{}
 		case s.RevokedAt != nil || !now.Before(s.ExpiresAt) || !now.Before(s.IdleExpiresAt):
 			refused = ErrSessionEnded
 			return database.RefreshDecision{}
@@ -109,6 +112,9 @@ func (m *Manager) Refresh(ctx context.Context, refreshToken string) (*Tokens, er
 		case !use.FirstUse && use.Token.UsedAt != nil && now.Sub(*use.Token.UsedAt) > ReuseGrace:
 			refused = ErrTokenReused
 			return database.RefreshDecision{Revoke: database.SessionRevokeReuse, Now: now}
+		case s.Method == database.AuthMethodOIDC && m.cfg.Reconfirm.Due(s.Upstream, authenticatedAt(&s), now):
+			refused = ErrReconfirm
+			return database.RefreshDecision{Revoke: revokeReconfirm, Now: now}
 		}
 		rotated = s
 		rotated.LastUsedAt, rotated.IdleExpiresAt = now, earlier(now.Add(m.cfg.IdleTimeout), s.ExpiresAt)
@@ -120,7 +126,11 @@ func (m *Manager) Refresh(ctx context.Context, refreshToken string) (*Tokens, er
 	case use == nil:
 		return nil, &Refused{Err: ErrInvalidToken}
 	case refused != nil:
-		return nil, &Refused{Err: refused, User: use.User}
+		r := &Refused{Err: refused, User: use.User}
+		if refused == ErrReconfirm {
+			r.SignInWith = m.cfg.Reconfirm.SignInWith(use.Session.Upstream)
+		}
+		return nil, r
 	}
 	return m.tokens(&rotated, use.User, next.Plaintext, now)
 }
@@ -208,11 +218,15 @@ func (m *Manager) VerifyAccessToken(ctx context.Context, raw string) (*Login, er
 	if !activePerson(user) {
 		return nil, ErrUserInactive
 	}
-	login := &Login{User: user, SessionID: s.ID}
-	if s.AuthenticatedAt != nil {
-		login.AuthenticatedAt = *s.AuthenticatedAt
+	return &Login{User: user, SessionID: s.ID, AuthenticatedAt: authenticatedAt(s)}, nil
+}
+
+// authenticatedAt 这次登录是什么时候认证的；升级前的不知道，为零值
+func authenticatedAt(s *database.AuthSession) time.Time {
+	if s.AuthenticatedAt == nil {
+		return time.Time{}
 	}
-	return login, nil
+	return *s.AuthenticatedAt
 }
 
 // tokens 按会话当前的界限签访问令牌、定 Cookie 的到期

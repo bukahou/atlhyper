@@ -42,7 +42,10 @@ const encryptionKeyMinBytes = 32
 func Load() (AppConfig, error) {
 	cfg, err := env.ParseAs[AppConfig]()
 	if err != nil {
-		return AppConfig{}, withEnvKeys(err)
+		return AppConfig{}, withEnvKeys(err, reflect.TypeFor[AppConfig](), "")
+	}
+	if err := cfg.OIDC.readProviders(env.ToMap(os.Environ())); err != nil {
+		return AppConfig{}, err
 	}
 	cfg.Bootstrap = cfg.Bootstrap.trimmed()
 	if err := cfg.validate(); err != nil {
@@ -56,7 +59,7 @@ func Load() (AppConfig, error) {
 func LoadDatabase() (DatabaseConfig, error) {
 	cfg, err := env.ParseAs[DatabaseConfig]()
 	if err != nil {
-		return DatabaseConfig{}, withEnvKeys(err)
+		return DatabaseConfig{}, withEnvKeys(err, reflect.TypeFor[AppConfig](), "")
 	}
 	return cfg, nil
 }
@@ -73,7 +76,7 @@ type AccountRecovery struct {
 func LoadAccountRecovery() (AccountRecovery, error) {
 	cfg, err := env.ParseAs[AccountRecovery]()
 	if err != nil {
-		return AccountRecovery{}, withEnvKeys(err)
+		return AccountRecovery{}, withEnvKeys(err, reflect.TypeFor[AppConfig](), "")
 	}
 	if len(cfg.Encryption.Key) < encryptionKeyMinBytes {
 		return AccountRecovery{}, fmt.Errorf("MASTER_ENCRYPTION_KEY: 过短（需 ≥ %d 字节）", encryptionKeyMinBytes)
@@ -95,7 +98,7 @@ func LoadConfig() {
 		"agentSDKPort", cfg.Server.AgentSDKPort,
 		"dbType", cfg.Database.Type,
 		"admin", cfg.Admin.Username,
-		"oidc", cfg.OIDC.Enabled(),
+		"externalLogins", len(cfg.OIDC.Providers()),
 		"mcp", cfg.MCP.Enabled,
 		"sessionAccessTTL", cfg.Session.AccessTTL.String(),
 		"sessionIdleTimeout", cfg.Session.IdleTimeout.String(),
@@ -112,7 +115,7 @@ const (
 
 // retiredVariables 不再读的变量 → 现在怎么做；还填着时启动日志里说一句
 var retiredVariables = map[string]string{
-	"MASTER_OIDC_REDIRECT_URL":  "回调地址由 MASTER_PUBLIC_URL 与 MASTER_OIDC_PROVIDER_ID 算出",
+	"MASTER_OIDC_REDIRECT_URL":  "回调地址由 MASTER_PUBLIC_URL 与上游名（MASTER_OIDC_PROVIDER_ID，或 MASTER_OIDC_PROVIDERS 里的）算出",
 	"MASTER_OIDC_COOKIE_SECURE": "由 MASTER_PUBLIC_URL 是不是 https 决定",
 	"MASTER_MCP_PORT":           retiredMCPPort,
 	"MASTER_MCP_OAUTH_ISSUER":   retiredMCPOAuth,
@@ -159,23 +162,7 @@ func (c AppConfig) validate() error {
 	errs = append(errs, c.Session.validate()...)
 	errs = append(errs, c.MCP.validate(c.Server.PublicURL))
 	errs = append(errs, c.Bootstrap.validate()...)
-	if !c.OIDC.Enabled() {
-		return errors.Join(errs...)
-	}
-	// 启用外部登录时凭证类配置与对外地址必填：忘配时启动即失败，优于「默默登不进去」
-	for key, value := range map[string]string{
-		"MASTER_OIDC_CLIENT_ID":     c.OIDC.ClientID,
-		"MASTER_OIDC_CLIENT_SECRET": c.OIDC.ClientSecret,
-		"MASTER_OIDC_COOKIE_SECRET": c.OIDC.CookieSecret,
-		"MASTER_PUBLIC_URL":         c.Server.PublicURL,
-	} {
-		if value == "" {
-			errs = append(errs, fmt.Errorf("%s: 启用外部登录（设置了 MASTER_OIDC_ISSUER）时必填", key))
-		}
-	}
-	if c.OIDC.CookieSecret != "" && len(c.OIDC.CookieSecret) < oidcCookieSecretMinBytes {
-		errs = append(errs, fmt.Errorf("MASTER_OIDC_COOKIE_SECRET: 过短（需 ≥ %d 字节）", oidcCookieSecretMinBytes))
-	}
+	errs = append(errs, c.OIDC.validate(c.Server.PublicURL)...)
 	return errors.Join(errs...)
 }
 
@@ -197,14 +184,14 @@ func (s SessionConfig) validate() []error {
 	return errs
 }
 
-// withEnvKeys 解析错误只带 Go 字段名，换成运维认得的环境变量名
-func withEnvKeys(err error) error {
+// withEnvKeys 解析错误只带 Go 字段名，换成运维认得的环境变量名：在 t 的标签里找，前面加上 prefix
+func withEnvKeys(err error, t reflect.Type, prefix string) error {
 	var agg env.AggregateError
 	if !errors.As(err, &agg) {
 		return err
 	}
 	keys := map[string][]string{}
-	envKeysByField(reflect.TypeOf(AppConfig{}), keys)
+	envKeysByField(t, prefix, keys)
 	out := make([]error, 0, len(agg.Errors))
 	for _, e := range agg.Errors {
 		var pe env.ParseError
@@ -217,15 +204,15 @@ func withEnvKeys(err error) error {
 	return errors.Join(out...)
 }
 
-func envKeysByField(t reflect.Type, out map[string][]string) {
+func envKeysByField(t reflect.Type, prefix string, out map[string][]string) {
 	for i := 0; i < t.NumField(); i++ {
 		f := t.Field(i)
 		if f.Type.Kind() == reflect.Struct && f.Tag.Get("env") == "" && f.Type.PkgPath() == t.PkgPath() {
-			envKeysByField(f.Type, out)
+			envKeysByField(f.Type, prefix, out)
 			continue
 		}
 		if key, _, _ := strings.Cut(f.Tag.Get("env"), ","); key != "" {
-			out[f.Name] = append(out[f.Name], key)
+			out[f.Name] = append(out[f.Name], prefix+key)
 		}
 	}
 }

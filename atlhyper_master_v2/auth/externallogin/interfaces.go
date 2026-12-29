@@ -1,10 +1,12 @@
-// Package externallogin 外部登录：用一个标准的 OpenID Connect 服务（Google、公司的身份系统……）登录网页。
+// Package externallogin 外部登录：用一个或几个标准的 OpenID Connect 服务（Google、公司的身份系统……）登录网页。
+// 几家互不相干：同一个人在两家是两个账号，一家连不上不影响另一家。
 //
 // 对外只有 ExternalLogin（Facade）：后台任务的启停，与三个 HTTP 处理函数（Providers、Begin、Finish）。
 // 往返的协议（state、nonce、PKCE、换票、验签）、「一个上游身份一个账号」、并发首次登录、资料刷新，都在身份内核
 // github.com/bukahou/akasha/pkg/idp/sociallogin；本包只做本系统自己的几件：
 //
 //   - accounts.go   第三方账号的存储（实现内核的 account.Store），只看得见第三方那一种
+//   - trusted_email.go 哪些邮箱信得过
 //   - admission.go  谁能来申请（允许名单）
 //   - approval.go   第一次来的人要管理员批准；预先批准的直接进
 //   - outcome.go    成功建登录会话、失败带原因码回页面
@@ -51,21 +53,30 @@ type Recorder interface {
 	Refused(ctx context.Context, user *database.User, reason string)
 }
 
-// Config 装配外部登录要的
-type Config struct {
-	// PublicURL 用户打开本系统的地址（不带路径）；登记在上游的回调地址由它、Mount 与 ProviderID 算出
-	PublicURL string
-	// ProviderID 上游名：进地址（在上游登记过之后不能改）、日志，也跟在第三方账号的名字后面
-	ProviderID string
+// Provider 一家上游
+type Provider struct {
+	// ID 上游名：进地址（在上游登记过之后不能改）、日志，也跟在第三方账号的名字后面；几家各不相同
+	ID string
 	// DisplayName 登录按钮上的名字，如 Google
 	DisplayName string
 	// Issuer 上游发现文档里的 issuer，逐字节相同
 	Issuer string
-	// IdentityKey 记在每个外部身份上的签发方，和上游给的编号一起认人。定了不能改：改了，以前的账号就都认不出来
+	// IdentityKey 记在每个外部身份上的签发方，和上游给的编号一起认人；几家各不相同（配置加载时核对）。
+	// 定了不能改：改了，以前的账号就都认不出来
 	IdentityKey  string
 	ClientID     string
 	ClientSecret string
-	CookieSecret string // 往返状态 cookie 的密钥派生源，≥ 32 字节
+	// TrustedDomains 上游没说验证过时，哪些域名的邮箱也算数（小写，不含子域名）；空 = 只认说验证过的
+	TrustedDomains []string
+}
+
+// Config 装配外部登录要的
+type Config struct {
+	// PublicURL 用户打开本系统的地址（不带路径）；登记在上游的回调地址由它、Mount 与上游名算出
+	PublicURL string
+	// Providers 开着哪几家，登录页的按钮照这个次序
+	Providers    []Provider
+	CookieSecret string // 往返状态 cookie 的密钥派生源，≥ 32 字节，几家共用
 	// Allowed 谁能来申请；空 = 谁都能。在里面不等于批准，见 Applicants
 	Allowed AllowList
 	// ClientIPHeader 记录登录地址时信任的头名，见 gateway/clientip

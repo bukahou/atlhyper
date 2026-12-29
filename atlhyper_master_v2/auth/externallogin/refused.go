@@ -27,7 +27,7 @@ type refusedAccount struct {
 }
 
 func (m *ExternalLogin) tellWhichAccount(w http.ResponseWriter, user *database.User) {
-	raw, err := json.Marshal(refusedAccount{Name: user.DisplayName, Email: user.Email, Provider: m.cfg.DisplayName})
+	raw, err := json.Marshal(refusedAccount{Name: user.DisplayName, Email: user.Email, Provider: m.displayNameOf(user.Upstream)})
 	if err != nil {
 		return // 三个字符串，走不到
 	}

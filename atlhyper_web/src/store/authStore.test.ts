@@ -7,7 +7,7 @@ const logoutSession = vi.fn();
 const sessionClear = vi.fn();
 const sessionSet = vi.fn();
 const sessionRenew = vi.fn();
-let hooks: { isLoggedIn: () => boolean; onRenewed: (s: unknown) => void; onExpired: () => void } | null = null;
+let hooks: { isLoggedIn: () => boolean; onRenewed: (s: unknown) => void; onExpired: (again?: { provider: string }) => void } | null = null;
 vi.mock("@/api/session", () => ({
   logoutSession: () => logoutSession(),
   session: { clear: () => sessionClear(), set: (...a: unknown[]) => sessionSet(...a), renew: () => sessionRenew() },
@@ -60,7 +60,7 @@ beforeEach(() => {
   logoutSession.mockReset();
   sessionClear.mockReset();
   sessionSet.mockReset();
-  useAuthStore.setState({ user: null, isAuthenticated: false, permissions: [], meLoaded: false, meFailures: 0, passwordChange: null });
+  useAuthStore.setState({ user: null, isAuthenticated: false, permissions: [], meLoaded: false, meFailures: 0, passwordChange: null, signInAgain: null });
 });
 
 describe("refreshMe", () => {
@@ -293,5 +293,38 @@ describe("按后退回来的页面（浏览器整页缓存着、脚本停在离�
     mem.delete("user");
     await restore();
     expect(sessionRenew).not.toHaveBeenCalled();
+  });
+});
+
+describe("该回那边确认一次了", () => {
+  beforeEach(() => {
+    getMe.mockResolvedValue({ data: { data: guestMe } });
+    useAuthStore.setState({ user: alice, isAuthenticated: true });
+  });
+  const again = () => useAuthStore.getState().signInAgain;
+
+  it("回到访客，记着要用哪一家重新登录；登录上之后就没有了", () => {
+    hooks!.onExpired({ provider: "corp" });
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(again()).toEqual({ provider: "corp" });
+    useAuthStore.getState().setSession({ accessToken: "a", expiresIn: 900, user: alice });
+    expect(again()).toBeNull();
+  });
+
+  it("用外部账号登录回来也一样；之后别的原因结束的不再提", async () => {
+    hooks!.onExpired({ provider: "corp" });
+    sessionRenew.mockResolvedValue("a2");
+    await useAuthStore.getState().completeExternalLogin();
+    expect(again()).toBeNull();
+    hooks!.onExpired({ provider: "corp" });
+    hooks!.onExpired();
+    expect(again()).toBeNull();
+  });
+
+  it("自己退出之后不提", async () => {
+    useAuthStore.setState({ signInAgain: { provider: "corp" } });
+    logoutSession.mockResolvedValue(true);
+    await useAuthStore.getState().logout();
+    expect(again()).toBeNull();
   });
 });

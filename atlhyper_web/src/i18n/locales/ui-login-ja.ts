@@ -8,6 +8,8 @@ export const loginJa: typeof loginZh = {
   desc: "ログイン後、管理者が権限を付与すると、ログの内容と個々のトレースを見たり、AtlHyper に質問したりできます。",
   continueWith: "{name} アカウントでログイン",
   unavailable: "{name} に一時的に接続できません。復旧するとボタンは自動で使えるようになります。",
+  signInAgain: "一定期間ごとに {name} でログインし直す必要があります。ログインすると先ほどのページに戻ります。",
+  signInAgainOtherWay: "前回使ったログイン方法は変更または廃止されました。もう一度ログインしてください。入れない場合は管理者に連絡してください。",
   firstTime: "初めてのログインは申請になり、管理者が承認すると入れます。",
   or: "または",
   username: "アカウント",
