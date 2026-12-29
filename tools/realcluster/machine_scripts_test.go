@@ -72,6 +72,9 @@ func ongoing(i incident) bool {
 }
 
 func (m *outsideMachine) scriptsRun(t *testing.T) {
+	if reads := m.detail(t).Machine.Reads; !slices.Contains(reads, model.MachineRead{What: model.MachineReadsTimers, State: model.MachineReadOK}) {
+		t.Fatalf("装完说读不了定时器：%+v\n%s", reads, shell(t, "sudo journalctl --no-pager --lines=20 --output=cat --unit="+exporterUnit))
+	}
 	demoTimer(t, "demo-good", "/bin/true")
 	demoTimer(t, "demo-bad", "/bin/false")
 	asRoot(t, demoCron, fmt.Sprintf("* * * * * root %[1]s sync -- /bin/true\n* * * * * nobody %[1]s other -- /bin/true\n", runPath))

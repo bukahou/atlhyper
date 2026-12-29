@@ -55,14 +55,14 @@ func TestCollect_InstalledOrNot(t *testing.T) {
 		t.Errorf("给脚本看的：%q", plan)
 	}
 	revision := strings.SplitN(plan, "\n", 2)[0]
-	report := revision + "\nlogs=ok\ndocker=ok\ndocker_logs=json-file\nfile=ok /var/log/a.log\nfile=denied /var/log/b c.log\nfile=ok /etc/shadow\nfile=fine /var/log/a.log\nlogs=<script>\nanything\n"
+	report := revision + "\ntimers=denied\ntimers=maybe\nlogs=ok\ndocker=ok\ndocker_logs=json-file\nfile=ok /var/log/a.log\nfile=denied /var/log/b c.log\nfile=ok /etc/shadow\nfile=fine /var/log/a.log\nlogs=<script>\nanything\n"
 	if err := s.NoteInstalled(t.Context(), now(), report); err != nil {
 		t.Fatal(err)
 	}
 	for when, s := range map[string]*Service{"当场": s, "重启之后": newService(t, repo)} {
 		got, _ := s.Get(m.ID)
 		in := got.Installed
-		if got.Outdated() || in == nil || in.Logs != ReadOK || in.Docker != ReadOK || in.DockerLogs != "json-file" || !slices.Equal(in.Files, []FileState{{"/var/log/a.log", ReadOK}, {"/var/log/b c.log", ReadDenied}}) || got.Collect.Logs != LogsWarning {
+		if got.Outdated() || in == nil || in.Timers != ReadDenied || in.Logs != ReadOK || in.Docker != ReadOK || in.DockerLogs != "json-file" || !slices.Equal(in.Files, []FileState{{"/var/log/a.log", ReadOK}, {"/var/log/b c.log", ReadDenied}}) || got.Collect.Logs != LogsWarning {
 			t.Errorf("%s：%+v %+v", when, got, in)
 		}
 	}

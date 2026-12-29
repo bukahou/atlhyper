@@ -19,6 +19,7 @@ const (
 
 // 要收的几样（MachineRead.What）
 const (
+	MachineReadsTimers        = "timers" // 不用选，一直读
 	MachineReadsLogs          = "logs"
 	MachineReadsDocker        = "docker"
 	MachineReadsContainerLogs = "container_logs"

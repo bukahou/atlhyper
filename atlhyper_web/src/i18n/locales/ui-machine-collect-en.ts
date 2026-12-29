@@ -27,6 +27,7 @@ export const machineCollectEn: typeof machineCollectZh = {
   outdatedLine: "What to collect was changed, but the command has not been run on {name} again, so it still collects as before:",
   said: { metrics: "metrics, scripts", logs: { warning: "system log (warnings and above)", all: "system log (everything)", off: "" }, docker: "Docker containers", files: "{n} {n|log file|log files}" },
   unread: {
+    timers: { ok: "", missing: "", denied: "systemd timers cannot be seen: the system bus of this machine does not allow reading them. Scripts started through atlhyper-run in cron are still seen", driver: "" },
     logs: { ok: "", missing: "No system log: this machine has no journalctl", denied: "No system log: the group systemd-journal cannot read it", driver: "" },
     docker: { ok: "", missing: "No containers seen: Docker was not running or not installed at that time. Run the command again once it is", denied: "Containers can’t be watched: there is no group docker that may use the socket", driver: "" },
     container_logs: { ok: "", missing: "", denied: "", driver: "No container logs: Docker does not write them to files on this machine (its log driver is not json-file)" },

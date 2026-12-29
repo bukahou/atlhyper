@@ -116,3 +116,47 @@ func TestInstallScript_WhatCanBeRead(t *testing.T) {
 		}
 	}
 }
+
+// 装完问一次读指标的那个程序：定时器看不到的说出来，别的照样装完；它没有答的不猜
+func TestInstallScript_TimersCanBeRead(t *testing.T) {
+	script, _ := strings.CutSuffix(string(InstallScript()), "\nmain \"$@\"\n")
+	for name, tc := range map[string]struct{ answer, state, says string }{
+		"看得到":     {`node_scrape_collector_success{collector="systemd"} 1`, "ok", ""},
+		"系统总线不让读": {`node_scrape_collector_success{collector="systemd"} 0`, "denied", "timers of systemd are not collected"},
+		"没有答":     {"", "", ""},
+	} {
+		file := filepath.Join(t.TempDir(), "script.sh")
+		stubs := "\nwork=" + filepath.Dir(file) + " port=19110\nsleep() { :; }\ncurl() { [ -n '" + tc.answer + "' ] || return 7; echo '" + tc.answer + `' >"$work/timers"; }` +
+			"\ncheck_timers\nprintf -- '---%s' \"$timers_state\"\n"
+		if err := os.WriteFile(file, []byte(script+stubs), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command("sh", file).CombinedOutput()
+		said, state, _ := strings.Cut(string(out), "---")
+		if err != nil || state != tc.state || (tc.says == "") != (said == "") || !strings.Contains(said, tc.says) {
+			t.Errorf("%s：%v %q %q", name, err, state, said)
+		}
+	}
+}
+
+// 系统总线只跟查得到的用户说话：读指标的那个服务要有一个真的系统用户，拿掉时一起拿掉
+func TestInstallScript_ExporterUser(t *testing.T) {
+	script := string(InstallScript())
+	unit := between(t, script, `cat >"$work/$EXPORTER_UNIT" <<UNIT`, "\nUNIT\n")
+	if !strings.Contains(unit, "\nUser=$EXPORTER_USER\nDynamicUser=yes\nNoNewPrivileges=yes\nCapabilityBoundingSet=\n") {
+		t.Errorf("%s", unit)
+	}
+	if !strings.Contains(between(t, script, "add_user() {", "\n}\n"), `useradd --system `) || !strings.Contains(between(t, script, "remove_everything() {", "\n}\n"), `userdel "$EXPORTER_USER"`) {
+		t.Error("加了用户要有拿掉的那一步")
+	}
+}
+
+func between(t *testing.T, text, start, end string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(text, start)
+	inside, _, closed := strings.Cut(rest, end)
+	if !ok || !closed {
+		t.Fatalf("没有找到 %q 到 %q", start, end)
+	}
+	return inside
+}

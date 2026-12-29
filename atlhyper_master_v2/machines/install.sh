@@ -21,6 +21,7 @@ DOCKER_STATE=/var/lib/atlhyper-machine-docker
 RUNS=/var/lib/atlhyper-machine-runs # what atlhyper-run notes, one directory per user
 RUN_COMMAND=/usr/local/bin/atlhyper-run
 UNITS=/etc/systemd/system
+EXPORTER_USER=atlhyper-machine # a system user that owns nothing and cannot log in
 EXPORTER_UNIT=atlhyper-machine-node-exporter.service
 COLLECTOR_UNIT=atlhyper-machine-collector.service
 DOCKER_UNIT=atlhyper-machine-docker.service
@@ -341,6 +342,7 @@ Description=AtlHyper: reads the metrics of this machine (node_exporter)
 
 [Service]
 ExecStart=$PROGRAMS/bin/node_exporter --web.listen-address=127.0.0.1:$port --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)(\$\$|/) --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)\$\$ --collector.systemd --collector.systemd.unit-include=.+[.](service|timer) --collector.textfile.directory=$RUNS/*
+User=$EXPORTER_USER
 DynamicUser=yes
 NoNewPrivileges=yes
 CapabilityBoundingSet=
@@ -435,9 +437,19 @@ set_modes() {
   if [ -d "$work/new" ]; then chmod -R u=rwX,go=rX "$work/new"; fi
 }
 
+# The timers of systemd are read over the system bus, which only talks to users it can look up. It cannot look up the ones that
+# systemd makes up while a service runs (DynamicUser=), so there has to be a real one. Without it systemd makes one up as well,
+# and everything but the timers works
+add_user() {
+  ! id "$EXPORTER_USER" >/dev/null 2>&1 || return 0
+  useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin \
+    --comment "AtlHyper, reads the metrics of this machine" "$EXPORTER_USER" >/dev/null 2>&1 || true
+}
+
 put_in_place() {
   say "Installing ..."
   set_modes
+  add_user
   systemctl disable --now $DOCKER_UNIT >/dev/null 2>&1 || true # comes back below when containers are still chosen
   rm -f "$UNITS/$DOCKER_UNIT"
   systemctl stop $COLLECTOR_UNIT $EXPORTER_UNIT 2>/dev/null || true
@@ -468,10 +480,26 @@ put_in_place() {
   systemctl restart $installed
 }
 
+check_timers() {
+  timers_state='' tries=0
+  while [ $tries -lt 10 ]; do
+    tries=$((tries + 1))
+    sleep 1
+    curl --silent --globoff --noproxy 127.0.0.1 --max-time 5 --output "$work/timers" "http://127.0.0.1:$port/metrics?collect[]=systemd" 2>/dev/null || continue
+    timers_state=ok
+    grep -q '^node_scrape_collector_success{collector="systemd"} 1' "$work/timers" || {
+      timers_state=denied
+      say "The timers of systemd are not collected: the system bus of this machine does not let node_exporter ask for them."
+    }
+    return 0
+  done
+}
+
 # tell_installed: so that the web UI can say what is collected here and what cannot be read
 tell_installed() {
   {
     say "revision=$(plan revision)"
+    say "timers=$timers_state"
     say "logs=$logs_state"
     say "docker=$docker_state"
     say "docker_logs=$docker_logs"
@@ -535,6 +563,8 @@ remove_everything() {
   for state in "$STATE" "$DOCKER_STATE"; do rm -rf "$state" "${state%/*}/private/${state##*/}"; done
   systemctl daemon-reload
   for unit in $ALL_UNITS; do systemctl reset-failed "$unit" >/dev/null 2>&1 || true; done
+  userdel "$EXPORTER_USER" >/dev/null 2>&1 || true
+  groupdel "$EXPORTER_USER" >/dev/null 2>&1 || true # where removing a user leaves its group
   say "Removed: the two programs, their settings, and what had not been sent yet."
   say "The machine stays in the list of AtlHyper until it is removed there as well."
   remove_run_command
@@ -560,6 +590,7 @@ main() {
   write_settings
   write_run_command
   put_in_place
+  check_timers
   tell_installed
   wait_for_first
 }

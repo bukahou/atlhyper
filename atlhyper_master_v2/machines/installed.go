@@ -21,6 +21,7 @@ const (
 type Installed struct {
 	Revision string      `json:"revision"` // 照哪一份「收什么」装的（Collect.revision）
 	At       time.Time   `json:"at"`
+	Timers   ReadState   `json:"timers,omitempty"` // systemd 定时器；那时读指标的程序还没有答的为空
 	Logs     ReadState   `json:"logs,omitempty"`   // 没有要收的为空
 	Docker   ReadState   `json:"docker,omitempty"` // 同上
 	Files    []FileState `json:"files,omitempty"`
@@ -56,6 +57,10 @@ func parseInstalled(text string, wanted Collect, now time.Time) (Installed, erro
 				return out, errReport
 			}
 			out.Revision = value
+		case "timers":
+			if known {
+				out.Timers = state
+			}
 		case "logs":
 			if known {
 				out.Logs = state

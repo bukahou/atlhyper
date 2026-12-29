@@ -27,6 +27,7 @@ export const machineCollectJa: typeof machineCollectZh = {
   outdatedLine: "集めるものは変更済みですが、{name} でまだコマンドを再実行していないため、今は元の設定のままです：",
   said: { metrics: "メトリクス、スクリプト", logs: { warning: "システムログ（警告以上）", all: "システムログ（すべて）", off: "" }, docker: "Docker コンテナ", files: "ログファイル {n} 件" },
   unread: {
+    timers: { ok: "", missing: "", denied: "systemd タイマーを確認できません：このマシンのシステムバスが読み取りを許可していません。cron で atlhyper-run を付けたものは確認できます", driver: "" },
     logs: { ok: "", missing: "システムログは集められません：このマシンに journalctl がありません", denied: "システムログは集められません：systemd-journal グループでは読めません", driver: "" },
     docker: { ok: "", missing: "コンテナが見つかりません：インストール時に Docker が動いていないか、入っていませんでした。起動してからコマンドを再実行してください", denied: "コンテナを見られません：Docker のソケットを使える docker グループがありません", driver: "" },
     container_logs: { ok: "", missing: "", denied: "", driver: "コンテナのログは集められません：このマシンの Docker はログをファイルに書いていません（ログドライバーが json-file ではありません）" },

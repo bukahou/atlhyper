@@ -151,6 +151,7 @@ func readsOf(in *machines.Installed) []model.MachineRead {
 			out = append(out, model.MachineRead{What: what, Path: path, State: model.MachineReadState(state)})
 		}
 	}
+	add(model.MachineReadsTimers, "", in.Timers)
 	add(model.MachineReadsLogs, "", in.Logs)
 	add(model.MachineReadsDocker, "", in.Docker)
 	if in.Docker == machines.ReadOK {

@@ -30,6 +30,7 @@ export const machineCollectZh = {
   said: { metrics: "指标、脚本", logs: { warning: "系统日志（警告以上）", all: "系统日志（全部）", off: "" } satisfies Record<MachineCollect["logs"], string>, docker: "Docker 容器", files: "{n} 条日志文件" },
   /** 读不了的 */
   unread: {
+    timers: { ok: "", missing: "", denied: "systemd 定时器看不到：这台机器的系统总线不让读。cron 里加了 atlhyper-run 的照样看得到", driver: "" },
     logs: { ok: "", missing: "系统日志收不了：这台机器上没有 journalctl", denied: "系统日志收不了：systemd-journal 这个组读不了", driver: "" },
     docker: { ok: "", missing: "没有看到容器：装的时候 Docker 没有在跑，或没有装。起来以后再跑一次命令", denied: "看不了容器：没有能用 Docker 套接字的 docker 组", driver: "" },
     container_logs: { ok: "", missing: "", denied: "", driver: "容器的日志收不了：这台机器的 Docker 不把日志写成文件（日志驱动不是 json-file）" },

@@ -5147,7 +5147,7 @@ export interface components {
         };
         MachineRead: {
             /** @enum {string} */
-            what: "logs" | "docker" | "container_logs" | "file";
+            what: "timers" | "logs" | "docker" | "container_logs" | "file";
             /** @description 文件的；其余为空 */
             path: string;
             /**

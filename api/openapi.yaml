@@ -12075,7 +12075,7 @@ components:
       additionalProperties: false
       required: [what, path, state]
       properties:
-        what: { type: string, enum: [logs, docker, container_logs, file] }
+        what: { type: string, enum: [timers, logs, docker, container_logs, file] }
         path: { type: string, description: 文件的；其余为空 }
         state:
           type: string

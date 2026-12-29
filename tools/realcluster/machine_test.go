@@ -155,6 +155,9 @@ func leftovers(t *testing.T) {
 	if out, _ := exec.Command("systemctl", "list-units", "--all", "--no-legend", "atlhyper-machine-*").Output(); len(bytes.TrimSpace(out)) > 0 {
 		t.Errorf("服务还在：%s", out)
 	}
+	if out, _ := exec.Command("getent", "passwd", "atlhyper-machine").Output(); len(out) > 0 {
+		t.Errorf("用户还在：%s", out)
+	}
 }
 
 func (m *outsideMachine) install(t *testing.T) {
