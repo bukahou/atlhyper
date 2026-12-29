@@ -147,9 +147,11 @@ export const environmentJa: typeof environmentZh = {
     "environment.volumes.some": "{total} 個のうち {got} 個",
     "environment.volumes.host": "{count} 個のボリュームはマシン上のディレクトリです。K8s は使用量を出さないので、マシンのディスクを見てください",
     "environment.volumes.whole_disk": "{count} 個のボリュームはマシン自身のディスク上にあります。K8s はディスク全体の使用量を出すので、マシンのディスクを見てください",
-    "environment.machines.ok": "{count} 台すべてデータあり",
-    "environment.machines.waiting": "{count} 台のうち {waiting} 台はまだデータが届いていません",
+    "environment.machines.ok": "{count} 台すべてデータあり。ログを収集 {logs} 台、Docker を確認 {docker} 台",
+    "environment.machines.waiting": "{count} 台のうち {waiting} 台はまだデータが届いていません。ログを収集 {logs} 台、Docker を確認 {docker} 台",
     "environment.machines.silent": "{count} 台のうち {silent} 台からデータが届いていません：{names}",
+    "environment.machines.unread": "{count} 台のうち {unread} 台に、収集対象なのに読み取れないものがあります：{names}。どれかはマシンのページに表示しています",
+    "environment.machines.dropped": "{count} 台のうち {dropped} 台はログが多すぎるため、直近 1 時間に保存できなかったものがあります：{names}",
 
     "environment.nodes.ok": "{got} / {total} 台",
     "environment.nodes.partly": "{nodes}から届いていません。まずそこで AtlHyper の Agent が動いているか確認してください。",

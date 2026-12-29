@@ -94,3 +94,22 @@ func (m Machine) Outdated() bool {
 	}
 	return m.Installed.Revision != m.Collect.revision()
 }
+
+// DockerWritesFiles Docker 把容器的日志写成文件的那一种；别的读不了
+const DockerWritesFiles = "json-file"
+
+// Unreadable 选了要收的里面有读不了的：没有权限，或 Docker 不把日志写成文件。那时还没有的文件、没有装 Docker 的不算
+func (m Machine) Unreadable() bool {
+	in := m.Installed
+	if in == nil || m.Outdated() {
+		return false
+	}
+	return in.Timers == ReadDenied || in.Docker == ReadDenied || in.Logs == ReadDenied || in.Logs == ReadMissing || in.Docker == ReadOK && in.DockerLogs != DockerWritesFiles ||
+		slices.ContainsFunc(in.Files, func(f FileState) bool { return f.State == ReadDenied })
+}
+
+// CollectsLogs 装着的那一份收日志：系统日志、文件，或容器的
+func (m Machine) CollectsLogs() bool {
+	in := m.Installed
+	return in != nil && (in.Logs == ReadOK || in.Docker == ReadOK && in.DockerLogs == DockerWritesFiles || slices.ContainsFunc(in.Files, func(f FileState) bool { return f.State == ReadOK }))
+}

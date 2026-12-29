@@ -12725,6 +12725,8 @@ components:
       - environment.machines.ok
       - environment.machines.waiting
       - environment.machines.silent
+      - environment.machines.unread
+      - environment.machines.dropped
       - environment.nodes.ok
       - environment.nodes.partly
       - environment.nodes.none

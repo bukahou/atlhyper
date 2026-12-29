@@ -146,9 +146,6 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 	return view, node
 }
 
-// dockerWritesFiles Docker 把容器的日志写成文件的那一种；别的读不了
-const dockerWritesFiles = "json-file"
-
 // readsOf 装的时候要收的各样读不读得了
 func readsOf(in *machines.Installed) []model.MachineRead {
 	out := []model.MachineRead{}
@@ -165,7 +162,7 @@ func readsOf(in *machines.Installed) []model.MachineRead {
 	add(model.MachineReadsDocker, "", in.Docker)
 	if in.Docker == machines.ReadOK {
 		state := machines.ReadOK
-		if in.DockerLogs != dockerWritesFiles {
+		if in.DockerLogs != machines.DockerWritesFiles {
 			state = machines.ReadState(model.MachineReadDriver)
 		}
 		add(model.MachineReadsContainerLogs, "", state)
