@@ -46,6 +46,7 @@ export const environmentEn: typeof environmentZh = {
     node_metrics: "Machine metrics",
     probes: "Probes from outside",
     packet_drops: "Dropped packets",
+    machines: "Machines outside the cluster",
     store: "Storage",
     station: "Station and Agents",
     k8s: "Kubernetes state",
@@ -145,6 +146,10 @@ export const environmentEn: typeof environmentZh = {
     "environment.volumes.ok": "All {count}",
     "environment.volumes.some": "{got} of {total}",
     "environment.volumes.host": "{count} {count|volume is a directory|volumes are directories} on the machine. Kubernetes reports no usage for {count|it|them}; look at the disk of the machine",
+    "environment.volumes.whole_disk": "{count} {count|volume sits|volumes sit} on the machine’s own disk. Kubernetes reports the use of the whole disk, so look at the disk of the machine",
+    "environment.machines.ok": "{count} {count|machine|machines}, all sending data",
+    "environment.machines.waiting": "{count} {count|machine|machines}, {waiting} with nothing received yet",
+    "environment.machines.silent": "No data from {silent} of {count} {count|machine|machines}: {names}",
 
     "environment.nodes.ok": "{got} / {total} {total|machine|machines}",
     "environment.nodes.partly": "Nothing arrives from {nodes}. Check first whether the AtlHyper Agent runs there.",

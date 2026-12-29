@@ -40,7 +40,7 @@ func capacityItem() model.CapacityForecast {
 }
 
 func (f *fakeCapacity) Forecasts(context.Context, string) (*model.CapacityForecastList, error) {
-	disk := model.CapacityForecast{Key: "node_disk:node-06", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "node-06"}, Mount: "/",
+	disk := model.CapacityForecast{Key: "node_disk:node-06", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "node-06"}, Mount: "/", DiskVolumes: []string{"data/db"},
 		CapacityBytes: 487900000000, UsedBytes: 122700000000, NowPct: 25.2, FullPct: 90, WeeklyGrowthPct: fptr(9.2), Days: 8,
 		Eta:       model.CapacityEta{State: model.CapacityEtaDays, Days: fptr(49.5), Earliest: "2027-01-14", Latest: "2027-02-06"},
 		NowSource: model.CapacityNowLive, Jumps: []model.CapacityJump{{Day: "2026-11-28", DeltaPct: 37.4}}}
@@ -117,6 +117,9 @@ func TestCapacity_Responses(t *testing.T) {
 		absent := captureOnly("plans[].", true) // 容量页的方案不是抓剖析
 		if c.spec == "/api/v2/capacity/rightsizing" {
 			absent = append(absent, "suggestionsUnavailable.code", "suggestionsUnavailable.validUntil") // 可用时为 null，下面另测
+		}
+		if c.spec == "/api/v2/capacity/forecasts/{key}" {
+			absent = append(absent, "item.diskVolumes") // 只有列表里才看得出哪几个卷在同一块盘上
 		}
 		contract.AssertResponse(t, c.method, c.spec, http.StatusOK, rec.Body.Bytes(), absent...)
 	}
@@ -208,7 +211,7 @@ func TestCapacity_RefreshForecast(t *testing.T) {
 	if rec.Code != http.StatusOK || f.refreshed != "volume:data:db" {
 		t.Fatalf("%d %s %q", rec.Code, rec.Body, f.refreshed)
 	}
-	contract.AssertResponse(t, http.MethodPost, spec, http.StatusOK, rec.Body.Bytes())
+	contract.AssertResponse(t, http.MethodPost, spec, http.StatusOK, rec.Body.Bytes(), "item.diskVolumes")
 	for _, c := range []struct {
 		name, path string
 		err        error

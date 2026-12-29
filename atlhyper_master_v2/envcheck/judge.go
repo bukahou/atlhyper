@@ -17,6 +17,14 @@ type Facts struct {
 	// Hosts 各域名从外面探测的结果；HostsKnown 为假 = 没有问到（⛔ 不当成没有域名）
 	Hosts      []model.ProbeHostStatus
 	HostsKnown bool
+	// Machines 不在 K8s 里、归在这个集群下面看的机器
+	Machines Machines
+}
+
+// Machines 登记了几台；其中从来没有收到过数据的几台、没有声音的是哪几台（平时会关机的不算）
+type Machines struct {
+	Total, Waiting int
+	Silent         []string
 }
 
 // reach 监控数据那一层现在怎么样：它不好时，某一样没收到说明不了什么
@@ -62,6 +70,7 @@ func Judge(f Facts) model.EnvironmentCheck {
 	c.volumes()
 	c.probes()
 	c.drops()
+	c.machines()
 	c.store()
 	c.station()
 	c.absent()

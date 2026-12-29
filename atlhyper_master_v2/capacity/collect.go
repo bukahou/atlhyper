@@ -14,22 +14,30 @@ import (
 	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
-// collectDaily 节点内存、节点系统盘与 PVC 的每天最大值 → 各自一项
+// collectDaily 节点内存、节点系统盘、外面的机器的磁盘与 PVC 的每天最大值 → 各自一项
 func collectDaily(fresh map[string]freshEntry, daily *metrics.CapacityDaily) {
 	for node, days := range primaryDiskDays(daily.Disks) {
-		key := model.CapacityKindNodeDisk + ":" + node
+		kind, name := model.CapacityKindNodeDisk, node
+		if outside, ok := machine.NameOfHost(node); ok {
+			kind, name = model.CapacityKindMachineDisk, outside
+		}
+		key := kind + ":" + name
 		e := fresh[key]
 		for _, d := range days {
-			e.item = model.CapacityForecast{Key: key, Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: node}, Mount: d.Mount,
+			e.item = model.CapacityForecast{Key: key, Kind: kind, Subject: model.CapacitySubject{Name: name}, Mount: d.Mount,
 				CapacityBytes: d.TotalBytes, UsedBytes: int64(d.MaxPct / 100 * float64(d.TotalBytes))}
 			e.points = append(e.points, model.CapacityPoint{Day: d.Day, Value: round1(d.MaxPct)})
 		}
 		fresh[key] = e
 	}
 	for _, n := range daily.Nodes {
+		if _, outside := machine.NameOfHost(n.Node); outside {
+			continue
+		}
 		key := model.CapacityKindNodeMemory + ":" + n.Node
 		e := fresh[key]
 		e.item = model.CapacityForecast{Key: key, Kind: model.CapacityKindNodeMemory, Subject: model.CapacitySubject{Name: n.Node},

@@ -51,6 +51,7 @@ export const environmentZh = {
     node_metrics: "机器的指标",
     probes: "从外面探测",
     packet_drops: "丢包",
+    machines: "不在集群里的机器",
     store: "存储",
     station: "Station 与 Agent",
     k8s: "K8s 的状态",
@@ -150,6 +151,10 @@ export const environmentZh = {
     "environment.volumes.ok": "{count} 个都有",
     "environment.volumes.some": "{total} 个里有 {got} 个",
     "environment.volumes.host": "{count} 个卷是机器上的目录，K8s 不报它的用量，看机器的磁盘就行",
+    "environment.volumes.whole_disk": "{count} 个卷在机器自己的盘上，K8s 报的是整块盘的用量，看那台机器的磁盘就行",
+    "environment.machines.ok": "{count} 台都有数据",
+    "environment.machines.waiting": "{count} 台，其中 {waiting} 台还没有收到过数据",
+    "environment.machines.silent": "一共 {count} 台，{silent} 台没有声音：{names}",
 
     "environment.nodes.ok": "{got} / {total} 台",
     "environment.nodes.partly": "{nodes}没有送来。先看它上面 AtlHyper 的 Agent 在不在跑。",

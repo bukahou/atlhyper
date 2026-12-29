@@ -79,8 +79,11 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 	if err != nil {
 		return nil, err
 	}
-	out := &model.MachineDetail{ClusterID: m.ClusterID, Silences: []model.MachineSilence{}}
+	out := &model.MachineDetail{ClusterID: m.ClusterID, Silences: []model.MachineSilence{}, Hardware: machineHardware(nil)}
 	out.Machine, out.Node = q.view(m, snap)
+	if out.Node != nil {
+		out.Hardware = machineHardware([]metrics.NodeMetrics{out.Node.NodeMetrics})
+	}
 	for _, s := range silences {
 		end := q.clock()
 		if s.EndedAt != nil {

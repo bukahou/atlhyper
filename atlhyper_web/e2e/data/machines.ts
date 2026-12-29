@@ -31,6 +31,7 @@ const curve = (base: number, swing: number) => wave(60, base, swing).map((value,
 export const machineDetail = (m: Schemas["MachineView"]): Schemas["MachineDetail"] => ({
   machine: m, clusterId: "demo",
   node: m.state === "ok" ? { ...nodes[0], nodeName: `machine/${m.name}`, nodeIP: "", role: "", pods: 0, finishedPods: 0 } : null,
+  hardware: m.name === "report-vm" ? { checks: 5, issues: [{ nodeName: m.name, part: "disk_await", status: "warn", value: 124, unit: "ms", device: "vda", aboveOthers: null }] } : { checks: m.state === "ok" ? 4 : 0, issues: [] },
   silences: m.state === "silent"
     ? [{ startedAt: m.silentSince!, endedAt: null, seconds: 18 * MINUTE }, { startedAt: ago(3 * DAY), endedAt: ago(3 * DAY - 23 * MINUTE), seconds: 23 * MINUTE }]
     : [],

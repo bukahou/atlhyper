@@ -1,6 +1,7 @@
 package alertcond
 
 import (
+	"fmt"
 	"slices"
 	"time"
 
@@ -57,9 +58,17 @@ func pvcReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric 
 	}
 	var mountedBy map[string]string // PVC → 挂着它的 Pod（同一命名空间）
 	var out []reading
+	wholeDisk, seen := snap.WholeDiskVolumes(), map[string]bool{}
 	for _, v := range snap.OTel.VolumesNow {
 		if v.Namespace != t.Namespace || (t.Name != "" && v.PVC != t.Name) || v.CapacityBytes <= 0 {
 			continue
+		}
+		if node, ok := wholeDisk[v.Namespace+"/"+v.PVC]; ok && t.Name == "" {
+			disk := fmt.Sprint(node, "/", v.CapacityBytes)
+			if seen[disk] {
+				continue // 报的是整块盘的用量，同一块盘上的前一个已经说了
+			}
+			seen[disk] = true
 		}
 		if mountedBy == nil {
 			mountedBy = podsMountingPVCs(snap, t.Namespace)

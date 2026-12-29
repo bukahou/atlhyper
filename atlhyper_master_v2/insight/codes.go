@@ -486,7 +486,7 @@ func AllCodes() []string {
 		CodeSLODomainBudgetLeft, CodeSLODomainBudgetExhausted, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityNotEnoughData, CodeCapacityJustJumped, CodeCapacityNotCounted, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
-		CodeCapacityFirstDisk, CodeCapacityFullDisk,
+		CodeCapacityFirstDisk, CodeCapacityFullDisk, CodeCapacityFirstMachine, CodeCapacityFullMachine,
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsFreshClient, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsOld, CodeErrorsTop, CodeErrorsClient,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,

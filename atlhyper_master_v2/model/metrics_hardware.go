@@ -134,6 +134,14 @@ type HardwareHealthResponse struct {
 	Issues []HardwareIssue `json:"issues"`
 	// Checks 一共判定了多少项硬件（各节点有读数的硬件格之和）
 	Checks int `json:"checks"`
+	// Machines 不在 K8s 里的机器的，单独列：上面几项只说集群的节点
+	Machines HardwareFindings `json:"machines"`
+}
+
+// HardwareFindings 一批机器的硬件：判定了多少项、要注意的是哪几项（nodeName 是机器的名字）
+type HardwareFindings struct {
+	Checks int             `json:"checks"`
+	Issues []HardwareIssue `json:"issues"`
 }
 
 // HardwareIssue 一处要注意的硬件

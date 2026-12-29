@@ -93,13 +93,14 @@ func nothingRunsOut(out *model.Insight, list *model.CapacityForecastList) {
 
 // capacityCodes 各种类「最先用完」与「已经满了」的句子
 var capacityCodes = map[string][2]string{
-	model.CapacityKindVolume:     {CodeCapacityFirstVolume, CodeCapacityFullVolume},
-	model.CapacityKindNodeMemory: {CodeCapacityFirstNode, CodeCapacityFullNode},
-	model.CapacityKindNodeDisk:   {CodeCapacityFirstDisk, CodeCapacityFullDisk},
-	model.CapacityKindPodSlots:   {CodeCapacityFirstPods, CodeCapacityFullPods},
+	model.CapacityKindVolume:      {CodeCapacityFirstVolume, CodeCapacityFullVolume},
+	model.CapacityKindNodeMemory:  {CodeCapacityFirstNode, CodeCapacityFullNode},
+	model.CapacityKindNodeDisk:    {CodeCapacityFirstDisk, CodeCapacityFullDisk},
+	model.CapacityKindMachineDisk: {CodeCapacityFirstMachine, CodeCapacityFullMachine},
+	model.CapacityKindPodSlots:    {CodeCapacityFirstPods, CodeCapacityFullPods},
 }
 
-// capacityPhrase 按种类选句子（first：最先用完；否则已经满了）；存储卷带命名空间与名字，节点带名字（系统盘再带挂载点），集群不带
+// capacityPhrase 按种类选句子（first：最先用完；否则已经满了）；存储卷带命名空间与名字，节点与机器带名字（磁盘再带挂载点），集群不带
 func capacityPhrase(f *model.CapacityForecast, first bool, params map[string]any) model.Phrase {
 	if params == nil {
 		params = map[string]any{}
@@ -117,7 +118,7 @@ func capacityPhrase(f *model.CapacityForecast, first bool, params map[string]any
 		params["namespace"], params["name"] = f.Subject.Namespace, f.Subject.Name
 	case model.CapacityKindNodeMemory:
 		params["name"] = f.Subject.Name
-	case model.CapacityKindNodeDisk:
+	case model.CapacityKindNodeDisk, model.CapacityKindMachineDisk:
 		params["name"], params["mount"] = f.Subject.Name, f.Mount
 	}
 	return model.NewPhrase(code, params)

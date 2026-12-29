@@ -33,6 +33,9 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		if err := json.Unmarshal([]byte(r.ResultJSON), &d); err != nil {
 			return nil, fmt.Errorf("解析预测 %s: %w", r.Key, err)
 		}
+		if !s.listed(clusterID, d.Item) {
+			continue
+		}
 		d = s.withLive(d, snap)
 		out.Items = append(out.Items, d.Item)
 		out.DataDays = max(out.DataDays, d.Item.Days)
@@ -45,6 +48,7 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 			out.Summary.RequestedBytes, out.Summary.AllocatableBytes = d.Item.UsedBytes, d.Item.CapacityBytes
 		}
 	}
+	out.Items = foldWholeDiskVolumes(out.Items, snap)
 	sortForecasts(out.Items)
 	out.Summary.First = model.FirstToRunOut(out.Items)
 	if !latest.IsZero() {
@@ -137,9 +141,13 @@ func liveOf(snap *cluster.ClusterSnapshot, item model.CapacityForecast) *liveRea
 				return &liveReading{pct: float64(v.UsedBytes) / float64(v.CapacityBytes) * 100, usedBytes: v.UsedBytes, capacityBytes: v.CapacityBytes}
 			}
 		}
-	case model.CapacityKindNodeMemory, model.CapacityKindNodeDisk:
-		for i := range snap.OTel.MetricsNodes {
-			nm := &snap.OTel.MetricsNodes[i]
+	case model.CapacityKindNodeMemory, model.CapacityKindNodeDisk, model.CapacityKindMachineDisk:
+		hosts := snap.OTel.MetricsNodes
+		if item.Kind == model.CapacityKindMachineDisk {
+			hosts = snap.OTel.Machines
+		}
+		for i := range hosts {
+			nm := &hosts[i]
 			if nm.NodeName != item.Subject.Name {
 				continue
 			}

@@ -1,0 +1,168 @@
+package handler
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/machine"
+	"AtlHyper/model_v3/metrics"
+)
+
+type fakeMachinesAPI struct {
+	list   model.MachineList
+	detail *model.MachineDetail
+	err    error
+	asked  string
+}
+
+func (f *fakeMachinesAPI) ListMachines(_ context.Context, clusterID string) (*model.MachineList, error) {
+	f.asked = clusterID
+	return &f.list, f.err
+}
+func (f *fakeMachinesAPI) GetMachine(context.Context, string) (*model.MachineDetail, error) {
+	return f.detail, nil
+}
+
+const placeholderToken = "atlm_placeholder-not-real"
+
+func (f *fakeMachinesAPI) done(asked string) (machines.Machine, string, error) {
+	f.asked = asked
+	return machines.Machine{ID: "m1", ClusterID: "c1", Name: "backup-01"}, placeholderToken, f.err
+}
+func (f *fakeMachinesAPI) Add(_ context.Context, clusterID, name string, sometimesOff bool, by string) (machines.Machine, string, error) {
+	return f.done(strings.Join([]string{"add", clusterID, name, map[bool]string{true: "off", false: "on"}[sometimesOff], by}, " "))
+}
+func (f *fakeMachinesAPI) SetSometimesOff(_ context.Context, id string, sometimesOff bool) (machines.Machine, error) {
+	m, _, err := f.done("set " + id + map[bool]string{true: " off", false: " on"}[sometimesOff])
+	return m, err
+}
+func (f *fakeMachinesAPI) RotateToken(_ context.Context, id string) (machines.Machine, string, error) {
+	return f.done("rotate " + id)
+}
+func (f *fakeMachinesAPI) Revoke(_ context.Context, id string) (machines.Machine, error) {
+	m, _, err := f.done("revoke " + id)
+	return m, err
+}
+
+func filledMachines(t *testing.T) *fakeMachinesAPI {
+	t.Helper()
+	f := &fakeMachinesAPI{detail: &model.MachineDetail{}}
+	samples := []any{model.MachineOK, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped}
+	contract.Fill(&f.list, samples...)
+	contract.Fill(f.detail, samples...)
+	at := "2026-12-29T05:59:48Z"
+	for _, m := range []*model.MachineView{&f.list.Machines[0], &f.detail.Machine} {
+		m.CreatedAt, m.TokenIssuedAt, m.LastSeenAt, m.SilentSince = at, at, &at, &at
+	}
+	f.detail.Silences[0].StartedAt, f.detail.Silences[0].EndedAt = at, &at
+	return f
+}
+
+func serveMachines(f *fakeMachinesAPI, level int, method, path, body string) *httptest.ResponseRecorder {
+	h, mux := NewMachinesHandler(f, f), http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/machines", h.List)
+	mux.HandleFunc("POST /api/v2/machines", h.Add)
+	mux.HandleFunc("GET /api/v2/machines/{id}", h.Get)
+	mux.HandleFunc("PUT /api/v2/machines/{id}", h.Update)
+	mux.HandleFunc("DELETE /api/v2/machines/{id}", h.Remove)
+	mux.HandleFunc("POST /api/v2/machines/{id}/token", h.RotateToken)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	mux.ServeHTTP(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{Level: level})))
+	return rec
+}
+
+func TestMachines_MatchSpec(t *testing.T) {
+	f := filledMachines(t)
+	for _, c := range []struct {
+		method, path, body string
+		status             int
+		asked              string
+	}{
+		{"GET", "/api/v2/machines?cluster_id=c1", "", 200, "c1"},
+		{"GET", "/api/v2/machines/m1", "", 200, ""},
+		{"POST", "/api/v2/machines", `{"clusterId":"c1","name":"backup-01","sometimesOff":true}`, 201, "add c1 backup-01 off "},
+		{"PUT", "/api/v2/machines/m1", `{"sometimesOff":false}`, 204, "set m1 on"},
+		{"POST", "/api/v2/machines/m1/token", "", 200, "rotate m1"},
+		{"DELETE", "/api/v2/machines/m1", "", 204, "revoke m1"},
+	} {
+		f.asked = ""
+		rec := serveMachines(f, middleware.RoleAdmin, c.method, c.path, c.body)
+		if rec.Code != c.status || strings.TrimSpace(f.asked) != strings.TrimSpace(c.asked) {
+			t.Errorf("%s %s：%d %s，做的是 %q", c.method, c.path, rec.Code, rec.Body, f.asked)
+			continue
+		}
+		path, _, _ := strings.Cut(strings.Replace(c.path, "/m1", "/{id}", 1), "?")
+		if c.status != http.StatusNoContent {
+			contract.AssertResponse(t, c.method, path, c.status, rec.Body.Bytes())
+		}
+		if issued := strings.Contains(rec.Body.String(), placeholderToken); issued != (c.method == "POST") {
+			t.Errorf("%s %s：响应里有没有令牌 %v", c.method, c.path, issued)
+		} else if issued && rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s %s：带令牌的响应可能被存下来", c.method, c.path)
+		}
+	}
+}
+
+// 哪里不行按字段与原因说；读不懂、缺字段的不当成零值去做
+func TestMachines_Refusals(t *testing.T) {
+	add := `{"clusterId":"c1","name":"backup-01","sometimesOff":false}`
+	for _, c := range []struct {
+		name, method, path, body string
+		err                      error
+		status                   int
+		problem                  string
+	}{
+		{"没有说哪个集群", "GET", "/api/v2/machines", "", nil, 400, ""},
+		{"名字不合规矩", "POST", "/api/v2/machines", add, machine.ErrInvalidName, 400, "invalid"},
+		{"重名", "POST", "/api/v2/machines", add, machines.ErrNameTaken, 409, "taken"},
+		{"到了上限", "POST", "/api/v2/machines", add, database.ErrMachineLimitReached, 409, "too_many"},
+		{"没有这个集群", "POST", "/api/v2/machines", add, machines.ErrNoCluster, 404, ""},
+		{"多了不认识的字段", "POST", "/api/v2/machines", `{"clusterId":"c1","name":"x","token":"y"}`, nil, 400, ""},
+		{"缺 sometimesOff", "PUT", "/api/v2/machines/m1", `{}`, nil, 400, ""},
+		{"没有这一台", "PUT", "/api/v2/machines/m1", `{"sometimesOff":true}`, database.ErrMachineNotFound, 404, ""},
+		{"吊销没有的", "DELETE", "/api/v2/machines/m1", "", database.ErrMachineNotFound, 404, ""},
+		{"库坏了", "POST", "/api/v2/machines", add, errors.New("disk I/O error"), 500, ""},
+	} {
+		f := filledMachines(t)
+		f.err = c.err
+		rec := serveMachines(f, middleware.RoleAdmin, c.method, c.path, c.body)
+		var got struct{ Problem, Error string }
+		_ = json.Unmarshal(rec.Body.Bytes(), &got)
+		if rec.Code != c.status || got.Problem != c.problem || strings.Contains(got.Error, "disk") {
+			t.Errorf("%s：%d %s", c.name, rec.Code, rec.Body)
+		}
+		if c.err == nil && f.asked != "" {
+			t.Errorf("%s：还是去做了 %q", c.name, f.asked)
+		}
+	}
+	f := filledMachines(t)
+	f.detail = nil
+	if rec := serveMachines(f, middleware.RoleAdmin, "GET", "/api/v2/machines/m1", ""); rec.Code != 404 {
+		t.Errorf("没有这一台：%d", rec.Code)
+	}
+}
+
+// 谁登记的只给看得了「谁做的」的人
+func TestMachines_HidesMaker(t *testing.T) {
+	f := filledMachines(t)
+	f.detail.Machine.CreatedBy, f.list.Machines[0].CreatedBy = "Admin", "Admin"
+	for _, path := range []string{"/api/v2/machines?cluster_id=c1", "/api/v2/machines/m1"} {
+		if shown := strings.Contains(serveMachines(f, middleware.RoleAdmin, "GET", path, "").Body.String(), "Admin"); !shown {
+			t.Errorf("%s：管理员看不到", path)
+		}
+		if shown := strings.Contains(serveMachines(f, middleware.RoleMember, "GET", path, "").Body.String(), "Admin"); shown {
+			t.Errorf("%s：访客看到了是谁登记的", path)
+		}
+	}
+}

@@ -75,6 +75,7 @@ type Deps struct {
 	Errors   ErrorGroupReader  // 错误页：错误分组的列表与详情
 	Capacity CapacityReader    // 容量页：什么多久会满
 	Nodes    NodeMetricsReader // 基础设施页：节点的 CPU、内存、磁盘、温度
+	Machines MachineReader     // 基础设施页：不在 K8s 里的机器
 	Platform PlatformReader    // 基础设施页「集群底层」：节点之间、磁盘写入、etcd、集群 DNS
 	// Environment 环境体检页：哪样数据到没到、为什么、怎么开
 	Environment EnvironmentReader

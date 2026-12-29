@@ -2,6 +2,7 @@ package machines
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -78,6 +79,11 @@ func (s *Service) Stop() {
 
 // List 一个集群下面的，按名字排；clusterID 为空 = 全部
 func (s *Service) List(clusterID string) []Machine { return s.registry.list(clusterID) }
+
+// IsRegistered 这个集群下面登记着叫这个名字的机器没有
+func (s *Service) IsRegistered(clusterID, name string) bool {
+	return slices.ContainsFunc(s.registry.list(clusterID), func(m Machine) bool { return m.Name == name })
+}
 
 // Silences 这台最近几次没有声音，新的在前
 func (s *Service) Silences(ctx context.Context, id string, limit int) ([]database.MachineSilence, error) {

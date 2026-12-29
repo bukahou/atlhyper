@@ -10,7 +10,9 @@ const (
 	CapacityKindVolume     = "volume"      // 一个 PVC
 	CapacityKindNodeMemory = "node_memory" // 一个节点的内存
 	CapacityKindNodeDisk   = "node_disk"   // 一个节点的系统盘（主磁盘：根分区，没有时取最大的已挂载分区）
-	CapacityKindPodSlots   = "pod_slots"   // 整个集群按内存申请量还能放多少
+	// CapacityKindMachineDisk 一台不在 K8s 里的机器的系统盘；按写满算，没有 kubelet 的驱逐线
+	CapacityKindMachineDisk = "machine_disk"
+	CapacityKindPodSlots    = "pod_slots" // 整个集群按内存申请量还能放多少
 )
 
 // 多久用完的几种情况
@@ -49,11 +51,13 @@ type CapacityForecast struct {
 	Key     string          `json:"key"`
 	Kind    string          `json:"kind"`
 	Subject CapacitySubject `json:"subject"`
-	// Mount 节点系统盘的挂载点；其余种类为空串
-	Mount         string  `json:"mount"`
-	CapacityBytes int64   `json:"capacityBytes"` // 卷的容量 / 节点的内存或系统盘 / 集群可分配的内存
-	UsedBytes     int64   `json:"usedBytes"`     // 现在用了（或申请了）多少
-	NowPct        float64 `json:"nowPct"`
+	// Mount 节点、机器系统盘的挂载点；其余种类为空串
+	Mount string `json:"mount"`
+	// DiskVolumes 这块盘上的卷（「命名空间/名字」），K8s 给它们报的是整块盘的用量，不单独列；没有时不带
+	DiskVolumes   []string `json:"diskVolumes,omitempty"`
+	CapacityBytes int64    `json:"capacityBytes"` // 卷的容量 / 节点的内存或系统盘 / 集群可分配的内存
+	UsedBytes     int64    `json:"usedBytes"`     // 现在用了（或申请了）多少
+	NowPct        float64  `json:"nowPct"`
 	// FullPct 用到多少算满（预测与图上的满线都按它）：节点系统盘是 CapacityParams.DiskFullPct，其余 100
 	FullPct float64 `json:"fullPct"`
 	// NowSource 「现在」（nowPct、usedBytes）的出处：live / daily_max

@@ -23,6 +23,12 @@ type Sources struct {
 	Freshness  Freshness
 	Probes     Probes // nil = 外部探测没有接上
 	Dismissals Dismissals
+	Machines   MachineCounter // nil = 不在 K8s 里的机器没有接上
+}
+
+// MachineCounter 一个集群下面不在 K8s 里的机器有几台、几台没有声音
+type MachineCounter interface {
+	CountForEnvironment(clusterID string) Machines
 }
 
 // Service 环境体检（满足 Checker）
@@ -51,6 +57,9 @@ func (s *Service) facts(ctx context.Context, a *agent.AgentInfo, withProbes bool
 	f.Snapshot = snap
 	if snap == nil {
 		return f, nil
+	}
+	if s.src.Machines != nil {
+		f.Machines = s.src.Machines.CountForEnvironment(a.ClusterID)
 	}
 	if f.Freshness, err = s.src.Freshness.GetSignalFreshness(ctx, a.ClusterID); err != nil {
 		return f, err

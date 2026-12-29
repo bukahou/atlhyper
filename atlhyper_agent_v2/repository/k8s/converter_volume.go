@@ -53,7 +53,7 @@ func detectVolumeSourceType(src corev1.PersistentVolumeSource) string {
 	case src.CSI != nil:
 		return "CSI"
 	case src.Local != nil:
-		return "Local"
+		return cluster.VolumeSourceLocal
 	case src.AWSElasticBlockStore != nil:
 		return "AWSElasticBlockStore"
 	case src.GCEPersistentDisk != nil:

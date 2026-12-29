@@ -74,8 +74,10 @@ export const capacityEn: typeof capacityZh = {
     jump: { sep: ", ", up: "up {pct} points on {day}", down: "down {pct} points on {day}", liveUp: "up another {pct} points since (live reading)", liveDown: "down another {pct} points since (live reading)" },
     jumpsNote: "one-off jumps, not counted in the growth",
     tags: { crit: "Urgent", warn: "Act on it", ok: "Has room", insufficient: "Watching" },
-    kinds: { volume: "Volume {name}", node_memory: "Memory of {name}", node_disk: "System disk of {name} ({mount})", pod_slots: "How many more Pods fit" },
-    subs: { volume: "{namespace} · {capacity}", node_memory: "{capacity}", node_disk: "{capacity} · full at {full}% (kubelet’s default eviction line)", pod_slots: "Based on memory requests" },
+    kinds: { volume: "Volume {name}", node_memory: "Memory of {name}", node_disk: "System disk of {name} ({mount})", machine_disk: "Disk of machine {name} ({mount})", pod_slots: "How many more Pods fit" },
+    subs: { volume: "{namespace} · {capacity}", node_memory: "{capacity}", node_disk: "{capacity} · full at {full}% (kubelet’s default eviction line)", machine_disk: "{capacity} · outside the cluster", pod_slots: "Based on memory requests" },
+    diskVolumes: "{n} {n|volume|volumes} on this disk ({names}): Kubernetes reports the use of the whole disk for {n|it|them}, so {n|it isn’t|they aren’t} listed separately",
+    wholeDisk: "This is the use of the whole disk; Kubernetes doesn’t report how much this volume itself uses",
     empty: "Not calculated yet. AtlHyper calculates about a minute after it starts, then every few hours.",
   },
   nearLimit: {

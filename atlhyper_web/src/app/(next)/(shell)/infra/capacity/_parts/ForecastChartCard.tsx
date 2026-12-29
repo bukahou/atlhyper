@@ -13,7 +13,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { viewErrorCode } from "@/lib/view-error";
 import { refreshCapacityForecastMutation } from "@/queries/capacity";
 import { fill } from "@/ui/format/template";
-import { forecastLabel, forecastSub, jumpsText } from "@/ui/capacity/capacity-text";
+import { diskVolumesText, forecastLabel, forecastSub, jumpsText } from "@/ui/capacity/capacity-text";
 import { ForecastChart } from "@/ui/charts/ForecastChart";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { LockedAction } from "@/ui/states/Locked";
@@ -61,6 +61,7 @@ export function ForecastChartCard({
     );
   }
   const name = forecastLabel(item, s);
+  const onDisk = diskVolumesText(item, s, t.ui.join.list);
   const md = (day: string) => day.slice(5);
   return (
     <section className="card cc c7">
@@ -97,6 +98,7 @@ export function ForecastChartCard({
           <LockedAction need="capacity.refresh">{c.refresh}</LockedAction>
         )}
       </div>
+      {onDisk && <p className="xs mut2">{onDisk}</p>}
       {detailQuery.isPending ? (
         <div className="chart" style={{ height: 230 }}>
           <Skeleton width="100%" />

@@ -45,6 +45,7 @@ type Service struct {
 	clusters ClusterLister
 	plans    PlanProposer
 	near     NearLimitSource
+	machines MachineRegistry // 见 SetMachines
 	cfg      Config
 	now      func() time.Time
 	// manual 手动重算一项时经 Agent 查询：短缓存 + 合并同时到达的相同查询

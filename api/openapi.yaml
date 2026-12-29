@@ -2301,7 +2301,7 @@ paths:
       - name: key
         in: path
         required: true
-        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / pod_slots）
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / machine_disk:<机器> / pod_slots）
         schema:
           type: string
           maxLength: 300
@@ -2334,7 +2334,7 @@ paths:
       - name: key
         in: path
         required: true
-        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / pod_slots）
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / machine_disk:<机器> / pod_slots）
         schema:
           type: string
           maxLength: 300
@@ -12065,7 +12065,7 @@ components:
     MachineDetail:
       type: object
       additionalProperties: false
-      required: [machine, clusterId, node, silences]
+      required: [machine, clusterId, node, hardware, silences]
       properties:
         machine:
           $ref: '#/components/schemas/MachineView'
@@ -12074,6 +12074,8 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/NodeMetricsView'
+        hardware:
+          $ref: '#/components/schemas/HardwareFindings'
         silences:
           type: array
           items:
@@ -12306,6 +12308,7 @@ components:
       - virtual_nodes
       - ingress_nginx_retired
       - inside_blocked
+      - machines
       - sampled
       - sampled_raw
       - logs_twice
@@ -12388,6 +12391,10 @@ components:
       - environment.volumes.ok
       - environment.volumes.some
       - environment.volumes.host
+      - environment.volumes.whole_disk
+      - environment.machines.ok
+      - environment.machines.waiting
+      - environment.machines.silent
       - environment.nodes.ok
       - environment.nodes.partly
       - environment.nodes.none
@@ -20025,12 +20032,16 @@ components:
           type: string
         kind:
           type: string
-          enum: [volume, node_memory, node_disk, pod_slots]
+          enum: [volume, node_memory, node_disk, machine_disk, pod_slots]
         subject:
           $ref: '#/components/schemas/CapacitySubject'
         mount:
           type: string
-          description: 节点系统盘的挂载点（主磁盘：根分区，没有时取最大的已挂载分区，与节点表同一块）；其余种类为空串
+          description: 节点、机器系统盘的挂载点（主磁盘：根分区，没有时取最大的已挂载分区，与节点表同一块）；其余种类为空串
+        diskVolumes:
+          type: array
+          items: { type: string }
+          description: 这块盘上的卷（「命名空间/名字」）：K8s 给它们报的是整块盘的用量，不单独列；kind 是 volume 时含它自己。没有时没有这一项；只有列表里给，单看一项时没有
         capacityBytes:
           type: integer
           format: int64
@@ -28423,6 +28434,8 @@ components:
       - capacity.full_node
       - capacity.full_pods
       - capacity.first_disk
+      - capacity.first_machine
+      - capacity.full_machine
       - capacity.full_disk
       - capacity.over_requested
       - capacity.under_requested
@@ -29297,12 +29310,28 @@ components:
         checks:
           description: 一共判定了多少项硬件（各节点有读数的硬件格之和）
           type: integer
+        machines:
+          description: 不在 K8s 里的机器的，单独列；上面几项只说集群的节点
+          allOf:
+          - $ref: '#/components/schemas/HardwareFindings'
       required:
       - rows
       - summary
       - issues
       - checks
+      - machines
       type: object
+    HardwareFindings:
+      type: object
+      additionalProperties: false
+      required: [checks, issues]
+      properties:
+        checks: { type: integer, description: 判定了多少项；没有读数时为 0 }
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/HardwareIssue'
+          description: 要注意的项（crit 在前）；nodeName 是机器的名字
     HardwareIssue:
       type: object
       additionalProperties: false

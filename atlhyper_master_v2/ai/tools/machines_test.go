@@ -1,0 +1,56 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/metrics"
+)
+
+type fakeMachineReader struct{}
+
+func (fakeMachineReader) ListMachines(context.Context, string) (*model.MachineList, error) {
+	cpu, memory, disk, at, since := 3.0, 28.0, 61.0, "2026-12-29T05:59:48Z", "2026-12-29T05:42:00Z"
+	return &model.MachineList{Silent: 1, Intake: model.MachineIntakeReady, Machines: []model.MachineView{
+		{ID: "1", Name: "backup-01", OS: "Ubuntu 24.04.1 LTS", CPUCores: 4, CPUPct: &cpu, MemoryPct: &memory, DiskPct: &disk, State: model.MachineOK, Status: model.ViewStatus{Code: "ok"}, LastSeenAt: &at, CreatedBy: "Admin"},
+		{ID: "2", Name: "edge-02", DiskPct: &disk, State: model.MachineSilent, Status: model.ViewStatus{Code: "unknown"}, LastSeenAt: &since, SilentSince: &since},
+	}}, nil
+}
+
+func (f fakeMachineReader) GetMachine(_ context.Context, id string) (*model.MachineDetail, error) {
+	list, _ := f.ListMachines(context.Background(), "")
+	out := &model.MachineDetail{Machine: list.Machines[0], Silences: []model.MachineSilence{{StartedAt: "2026-12-28T00:00:00Z", Seconds: 600}}, Hardware: model.HardwareFindings{Checks: 3, Issues: []model.HardwareIssue{}}}
+	out.Node = &model.NodeMetricsView{NodeMetrics: metrics.NodeMetrics{Disks: []metrics.NodeDisk{{MountPoint: "/", UsagePct: 61}, {MountPoint: "/data", UsagePct: 12}}}, NIC: model.NodeNICView{State: model.NICSteady}}
+	return out, nil
+}
+
+// 列得出、查得到；没有声音的不给 CPU 与内存的数，也不带「谁登记的」
+func TestQueryMachines(t *testing.T) {
+	ctx := context.Background()
+	out, err := queryMachines(ctx, fakeMachineReader{}, "c1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list struct{ Machines []map[string]any }
+	if err := json.Unmarshal([]byte(out), &list); err != nil || len(list.Machines) != 2 {
+		t.Fatalf("%v %s", err, out)
+	}
+	silent := list.Machines[1]
+	if v, given := silent["cpuPct"]; !given || v != nil || silent["state"] != "silent" || silent["diskPct"] != 61.0 || silent["status"] != nil {
+		t.Errorf("没有声音的：%v", silent)
+	}
+	if strings.Contains(out, "Admin") {
+		t.Errorf("带出了谁登记的：%s", out)
+	}
+	if out, err = queryMachines(ctx, fakeMachineReader{}, "c1", "backup-01"); err != nil || !strings.Contains(out, `"/data"`) || !strings.Contains(out, `"seconds":600`) || strings.Contains(out, "cpuTempC") {
+		t.Errorf("%v %s", err, out)
+	}
+	if _, err = queryMachines(ctx, fakeMachineReader{}, "c1", "node-1"); !errors.Is(err, toolkit.ErrInvalidParams) {
+		t.Errorf("没有这一台：%v", err)
+	}
+}

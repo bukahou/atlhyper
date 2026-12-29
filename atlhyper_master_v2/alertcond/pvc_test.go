@@ -3,6 +3,7 @@ package alertcond
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -93,5 +94,34 @@ func TestPreview_PVC(t *testing.T) {
 	got := cmds.params[0]
 	if got["sub_action"] != command.MetricsVolumeSeries || got["namespace"] != "data" || got["step_seconds"] != float64(1800) && got["step_seconds"] != 1800 {
 		t.Errorf("查询参数：%v", got)
+	}
+}
+
+// K8s 报 local 类型的卷时报的是整块盘：同一块盘上的几个说的是同一件事，按命名空间看时只算一个；点名看的那一个照判
+func TestPVCReadings_VolumesOnTheSameDisk(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}
+	add := func(name, source, node string, used int64) {
+		pv, pvc, pod := cluster.PersistentVolume{VolumeSourceType: source}, cluster.PersistentVolumeClaim{VolumeName: "pv-" + name}, cluster.Pod{Volumes: []cluster.VolumeSpec{{Type: "PVC", Source: name}}}
+		pv.Name, pvc.Namespace, pvc.Name = "pv-"+name, "data", name
+		pod.Summary.Namespace, pod.Summary.Name, pod.Summary.NodeName = "data", name+"-0", node
+		snap.PersistentVolumes, snap.PersistentVolumeClaims, snap.Pods = append(snap.PersistentVolumes, pv), append(snap.PersistentVolumeClaims, pvc), append(snap.Pods, pod)
+		snap.OTel.VolumesNow = append(snap.OTel.VolumesNow, metrics.VolumeUsageNow{Namespace: "data", PVC: name, UsedBytes: used, CapacityBytes: 100})
+	}
+	add("a", cluster.VolumeSourceLocal, "node-1", 91)
+	add("b", cluster.VolumeSourceLocal, "node-1", 91)
+	add("c", cluster.VolumeSourceLocal, "node-2", 92)
+	add("d", "CSI", "node-1", 93)
+	names := func(target string) string {
+		got := []string{}
+		for _, r := range pvcReadings(snap, model.ConditionTarget{Kind: model.ConditionTargetPVC, Namespace: "data", Name: target}, "pvc.usage_pct") {
+			got = append(got, r.name)
+		}
+		return strings.Join(got, " ")
+	}
+	if got := names(""); got != "a-0 c-0 d-0" {
+		t.Errorf("按命名空间看：%s", got)
+	}
+	if got := names("b"); got != "b-0" {
+		t.Errorf("点名看：%s", got)
 	}
 }

@@ -69,7 +69,9 @@ type MachineDetail struct {
 	Machine   MachineView `json:"machine"`
 	ClusterID string      `json:"clusterId"`
 	// Node 现在的指标，与节点同一个样子；没有读数为 null
-	Node     *NodeMetricsView `json:"node"`
+	Node *NodeMetricsView `json:"node"`
+	// Hardware 硬件有没有要注意的；没有读数时 checks 为 0
+	Hardware HardwareFindings `json:"hardware"`
 	Silences []MachineSilence `json:"silences"` // 最近几次没有声音，新的在前
 }
 

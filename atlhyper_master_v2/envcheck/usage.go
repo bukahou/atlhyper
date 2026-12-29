@@ -81,12 +81,16 @@ func (c *check) volumes() {
 			hostPath++
 		}
 	}
-	switch n, total := len(c.otel.VolumesNow), len(c.Snapshot.PersistentVolumeClaims); {
+	n, total := len(c.otel.VolumesNow), len(c.Snapshot.PersistentVolumeClaims)
+	switch {
 	case n == 0:
 	case n >= total:
 		c.fine(model.EnvironmentVolumes, say(model.EnvVolumesOK, "count", n))
 	default:
 		c.fine(model.EnvironmentVolumes, say(model.EnvVolumesSome, "got", n, "total", total))
+	}
+	if whole := len(c.Snapshot.WholeDiskVolumes()); whole > 0 && n > 0 {
+		c.none(model.EnvironmentVolumes, say(model.EnvVolumesDisk, "count", whole))
 	}
 	if hostPath > 0 {
 		c.none(model.EnvironmentVolumes, say(model.EnvVolumesHost, "count", hostPath))

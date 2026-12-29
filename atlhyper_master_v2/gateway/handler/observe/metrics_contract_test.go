@@ -63,6 +63,9 @@ func TestMetricsHardware_MatchesSpec(t *testing.T) {
 	for i := range health.Issues {
 		health.Issues[i].Status = model.HardwareWarn // 要注意的项只会是 warn / crit
 	}
+	for i := range health.Machines.Issues {
+		health.Machines.Issues[i].Status = model.HardwareWarn
+	}
 	h := NewObserveHandler(nil, metricsQueryStub{health: &health})
 
 	rec := serveMetrics(t, h.MetricsHardware, "/api/v2/observe/metrics/hardware")

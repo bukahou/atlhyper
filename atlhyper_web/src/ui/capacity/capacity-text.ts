@@ -19,6 +19,15 @@ export function forecastSub(f: CapacityForecast, s: CapacityCopy): string {
   return fill(s.forecasts.subs[f.kind], { namespace: f.subject.namespace, capacity: formatBytes(f.capacityBytes, 0), full: f.fullPct });
 }
 
+/** K8s 报的是整块盘用量的那些卷：写在它们所在的那块盘上；那块盘没有自己的一项时，写在列着的这个卷上。没有为 null */
+export function diskVolumesText(f: CapacityForecast, s: CapacityCopy, separator: string): string | null {
+  const own = f.kind === "volume" ? `${f.subject.namespace}/${f.subject.name}` : "";
+  const names = (f.diskVolumes ?? []).filter((v) => v !== own);
+  const shared = names.length > 0 ? fill(s.forecasts.diskVolumes, { n: names.length, names: names.length > 4 ? `${names.slice(0, 4).join(separator)}…` : names.join(separator) }) : "";
+  if (own === "" || !f.diskVolumes?.length) return shared || null;
+  return [s.forecasts.wholeDisk, shared].filter(Boolean).join(" · ");
+}
+
 /** 多久用完：两个月以内按天说，再往后按月说 */
 export function etaText(f: CapacityForecast, s: CapacityCopy): string {
   const e = s.forecasts.eta;
