@@ -65,8 +65,8 @@ type Mail interface {
 	Configured(ctx context.Context) (bool, error)
 	// HasRoom 这种信这一个小时还寄不寄得了
 	HasRoom(ctx context.Context, kind accountmail.Kind) (bool, error)
-	// Later 放到请求之外做；Wait 等它们做完
-	Later(ctx context.Context, what string, job func(ctx context.Context) error)
+	// LaterUnhurried 放到请求之外，随机等一会儿（最长 accountmail.MaxDelay）再做；Wait 等它们做完
+	LaterUnhurried(ctx context.Context, what string, job func(ctx context.Context) error)
 	Wait(ctx context.Context) error
 }
 

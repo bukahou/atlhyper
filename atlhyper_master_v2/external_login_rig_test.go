@@ -17,6 +17,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
 
+	"AtlHyper/atlhyper_master_v2/auth/accountmail"
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
@@ -84,7 +85,9 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 		t.Fatal(err)
 	}
 	r.programs = programs
-	mail := newAccountMail(r.config, r.db)
+	mailConfig := accountMailConfig(r.config, r.db)
+	mailConfig.Delay = func() time.Duration { return 0 } // 从登录页要的码平时隔几秒才寄；一条测试要等十几封
+	mail := accountmail.NewMailer(mailConfig)
 	accounts, err := newLocalAccounts(context.Background(), r.config, r.db, sessions, programs, mail)
 	if err != nil {
 		t.Fatal(err)

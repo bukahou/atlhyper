@@ -77,8 +77,12 @@ func NewLocalAccounts(cfg Config) (*LocalAccounts, error) {
 // 几十个人从同一个办公室第一次来也够用
 const mailsPerSource = accountmail.HourlyLimit / 2
 
+// codeResend 对人说寄过之后隔多久能再寄。从登录页要的码隔一会儿才开始寄（最长 accountmail.MaxDelay），先后两次隔的时间会短这么多，
+// 所以内核那边的间隔要减去它：不然到了说好的时候再要，内核仍当成太勤、不声不响地不寄
+const codeResend = time.Minute
+
 // policy 登录名认账号名，也认能拿来登录的邮箱。没写的都用内核的默认：连错 10 次起锁、越错越久（最长 55 分钟，每 5 分钟减一次），同一来源合计 50 次，设定码管 24 小时，
-// 太常见的口令与登录名一样的口令不收；验证码 6 位、管 10 分钟、试错 5 次作废，同一个邮箱隔一分钟才再寄、10 分钟 3 封、一天 10 封。
+// 太常见的口令与登录名一样的口令不收；验证码 6 位、管 10 分钟、试错 5 次作废，同一个邮箱 10 分钟 3 封、一天 10 封，隔多久能再寄见 codeResend。
 //
 // 「自助注册」开着，是名单上的人凭验证码设第一个口令用的；能不能用由名单定（onlyFromRoster），不是谁都能注册
 func policy(sourceKnown bool) localaccount.Policy {
@@ -86,7 +90,8 @@ func policy(sourceKnown bool) localaccount.Policy {
 		Identifiers:  []localaccount.IdentifierKind{localaccount.IdentifierUsername, localaccount.IdentifierEmail},
 		Registration: localaccount.RegistrationOpen,
 		Password:     localaccount.PasswordPolicy{MinLength: MinPasswordLength, HashConcurrency: hashConcurrency},
-		Send:         localaccount.SendPolicy{PerSource: localaccount.SendWindow{Limit: mailsPerSource, Window: time.Hour}},
+		Send: localaccount.SendPolicy{PerSource: localaccount.SendWindow{Limit: mailsPerSource, Window: time.Hour},
+			PerAddress: localaccount.SendWindow{Limit: 3, Window: 10 * time.Minute, Cooldown: codeResend - accountmail.MaxDelay}},
 		ReauthWindow: session.RecentWindow,
 	}
 	if !sourceKnown { // 看到的多半是入口代理的地址，所有人都一样
@@ -166,5 +171,5 @@ func (a *LocalAccounts) Rules() Rules {
 	p, throttle := a.kernel.Policy(), a.kernel.ThrottleRules()
 	return Rules{MinPasswordLength: p.Password.MinLength, MaxPasswordLength: p.Password.MaxLength, SetupCodeTTL: p.Codes.SetupTTL,
 		LockThreshold: throttle.Threshold, MaxLockout: throttle.MaxLockout,
-		CodeDigits: codeDigits, CodeTTL: p.Codes.TTL, CodeResend: p.Send.PerAddress.Cooldown}
+		CodeDigits: codeDigits, CodeTTL: p.Codes.TTL, CodeResend: codeResend}
 }

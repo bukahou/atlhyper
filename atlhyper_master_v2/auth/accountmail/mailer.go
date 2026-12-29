@@ -34,7 +34,11 @@ func NewMailer(cfg Config) *Mailer {
 	if now == nil {
 		now = time.Now
 	}
-	return &Mailer{background: newBackground(), smtp: cfg.SMTP, sender: channel.NewReceiverSender(cfg.SMTP), log: cfg.Log, site: cfg.PublicURL, now: now}
+	delay := cfg.Delay
+	if delay == nil {
+		delay = unhurriedDelay
+	}
+	return &Mailer{background: newBackground(delay), smtp: cfg.SMTP, sender: channel.NewReceiverSender(cfg.SMTP), log: cfg.Log, site: cfg.PublicURL, now: now}
 }
 
 // Configured 发信设置里配齐了发件服务器没有

@@ -237,6 +237,14 @@ func TestMailCode_OncePerMinute(t *testing.T) {
 	}
 	r.noMail("一分钟之内")
 	tab.finishPassword("alice@example.com", code, newPassword).want("上一封里的码还能用", 200, "")
+
+	// 说好一分钟之后能再寄：从登录页要的码隔几秒才开始寄，先后两次最多会近 5 秒，到时候仍要寄得出
+	membershiptest.Listed(t, r.db, "bob@example.com", 1)
+	tab.startPassword("bob@example.com").want("要码", 202, "")
+	r.nextCode("第一封", "bob@example.com")
+	r.exec(`UPDATE idp_local_counters SET first_fail_at = first_fail_at - 56, decay_from = decay_from - 56 WHERE dimension LIKE 'send%'`)
+	tab.startPassword("bob@example.com").want("到了时候再要", 202, "")
+	r.nextCode("到了时候", "bob@example.com")
 }
 
 // 发件服务器拒收：回答照旧，设置页看得到没寄成与类别，看不到寄给谁、码是什么

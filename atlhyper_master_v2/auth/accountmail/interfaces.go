@@ -47,6 +47,8 @@ type Config struct {
 	PublicURL string
 	// Now 时钟；nil 用 time.Now
 	Now func() time.Time
+	// Delay LaterUnhurried 等多久再开始；nil 随机等 1–5 秒
+	Delay func() time.Duration
 }
 
 // letter 这次请求要寄的是哪种信、用哪种语言写。身份内核的码只带着用途，「忘了密码」与「本人改密码」在它那里是同一种

@@ -22,9 +22,14 @@ func newSessions(cfg *config.AppConfig, db *database.DB) *session.Manager {
 	}, db.AuthSessions)
 }
 
-// newAccountMail 给成员寄信，用设置里的发件服务器
+// newAccountMail 给成员寄信
 func newAccountMail(cfg *config.AppConfig, db *database.DB) *accountmail.Mailer {
-	return accountmail.NewMailer(accountmail.Config{SMTP: db.NotifySMTP, Log: db.AccountMail, PublicURL: cfg.Server.PublicURL})
+	return accountmail.NewMailer(accountMailConfig(cfg, db))
+}
+
+// accountMailConfig 用设置里的发件服务器
+func accountMailConfig(cfg *config.AppConfig, db *database.DB) accountmail.Config {
+	return accountmail.Config{SMTP: db.NotifySMTP, Log: db.AccountMail, PublicURL: cfg.Server.PublicURL}
 }
 
 // newLocalAccounts 本地账号，核对它的表结构版本够，还没有管理员时建出配置里的第一个；

@@ -22,7 +22,7 @@ import (
 // 是谁、能不能，只看成员名单，而且在交给内核之前就看好：⛔ 不能省掉、也不能挪到内核发码之后。不在名单里的、停用的、用外部账号登录的、
 // 邮箱还没证明过是他的，内核一次都不调 —— 不寄信，也不占任何人寄信的名额。
 //
-// 对外看不出这个邮箱是哪一种：第一步当场回答，查名单与发码都在请求之外；第二步凡是不能设的，都与码不对同一个回答
+// 对外看不出这个邮箱是哪一种：第一步当场回答，查名单与发码都在请求之外、隔一会儿才开始（紧接着发来的请求也量不出来）；第二步凡是不能设的，都与码不对同一个回答
 
 // codeDigits 内核的验证码几位（它没有列出来，由测试核对）
 const codeDigits = 6
@@ -84,7 +84,7 @@ func (a *LocalAccounts) MailPasswordCode(ctx context.Context, email string, lang
 	if err := a.mailReady(ctx); err != nil {
 		return err
 	}
-	a.cfg.Mail.Later(withSource(ctx, client.Address), "寄设密码的验证码", func(ctx context.Context) error {
+	a.cfg.Mail.LaterUnhurried(withSource(ctx, client.Address), "寄设密码的验证码", func(ctx context.Context) error {
 		who, err := a.whoMaySet(ctx, address)
 		if err != nil || who.userID == 0 {
 			return err

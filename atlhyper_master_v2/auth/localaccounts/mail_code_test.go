@@ -42,7 +42,7 @@ func (*mailbox) MessageAvailable(context.Context) bool                     { ret
 func (*mailbox) Configured(context.Context) (bool, error)                  { return true, nil }
 func (m *mailbox) HasRoom(context.Context, accountmail.Kind) (bool, error) { return !m.full, nil }
 func (m *mailbox) Wait(context.Context) error                              { m.waited = true; return nil }
-func (m *mailbox) Later(ctx context.Context, _ string, job func(ctx context.Context) error) {
+func (m *mailbox) LaterUnhurried(ctx context.Context, _ string, job func(ctx context.Context) error) {
 	m.later = append(m.later, func(context.Context) error { return job(context.WithoutCancel(ctx)) })
 }
 
