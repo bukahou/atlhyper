@@ -287,7 +287,8 @@ func (m *outsideMachine) complete(t *testing.T, from, to time.Time, allowedGap i
 }
 
 func (m *outsideMachine) cutOff(t *testing.T) {
-	uid := shell(t, "stat --format=%u /proc/$(systemctl show --property=MainPID --value "+collectorUnit+")")
+	owner := func() string { return shell(t, "systemctl show --property=UID --value "+collectorUnit) }
+	uid := owner()
 	// 放在 raw 表里：filter 表的 OUTPUT 由 k3s 的网络策略隔一阵就重排一次，它放行的排到这一条前面去
 	rule := "OUTPUT --protocol tcp --dport 8080 --match owner --uid-owner " + uid + " --jump DROP"
 	shell(t, "sudo iptables --table raw --insert "+rule)
@@ -312,7 +313,7 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 		return i.State == string(aiops.StateWarning) || i.State == string(aiops.StateIncident)
 	})
 	shell(t, "sudo systemctl restart "+collectorUnit) // 存着没送的不能丢
-	if now := shell(t, "stat --format=%u /proc/$(systemctl show --property=MainPID --value "+collectorUnit+")"); now != uid {
+	if now := owner(); now != uid {
 		t.Fatalf("重启之后换了用户（%s → %s），挡不住了", uid, now)
 	}
 	time.Sleep(30 * time.Second)
