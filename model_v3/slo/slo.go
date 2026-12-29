@@ -26,8 +26,10 @@ type IngressSLO struct {
 	TotalRequests int64             `json:"totalRequests"`
 	TotalErrors   int64             `json:"totalErrors"`
 
-	// 延迟分布桶（Traefik histogram ExplicitBounds）
+	// 延迟分布桶
 	LatencyBuckets []LatencyBucket `json:"latencyBuckets,omitempty"`
+	// LatencyCoarse 入口的耗时只分很少几档（见 Histogram.Coarse）：分位数落在一大格里，是估的；AvgMs 不受影响
+	LatencyCoarse bool `json:"latencyCoarse,omitempty"`
 	// HTTP 方法分布
 	Methods []MethodCount `json:"methods,omitempty"`
 }

@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/slo"
 )
 
 // summaryRepository OTel 概览仓库（ClickHouse 聚合查询）
@@ -54,27 +55,16 @@ func (r *summaryRepository) GetAPMSummary(ctx context.Context) (totalServices, h
 	return
 }
 
-// GetSLOSummary SLO 概览（从 Traefik sum + Linkerd gauge 聚合）
+// GetSLOSummary SLO 概览：最近一段里有样本的后端有几个、平均每个后端每秒多少请求
 func (r *summaryRepository) GetSLOSummary(ctx context.Context) (ingressServices int, ingressAvgRPS float64, err error) {
-	// Ingress（契约 ingress_request_total，与具体 ingress 实现解耦）
-	ingressQuery := `
-		SELECT count(DISTINCT svc) AS ingress_services, avg(rate_val) AS avg_rps
-		FROM (
-		    SELECT Attributes['service'] AS svc, ` + query.CounterRateExpr + ` AS rate_val
-		    FROM otel_metrics_sum
-		    WHERE MetricName = 'ingress_request_total'
-		      AND TimeUnix >= now() - INTERVAL 5 MINUTE
-		    GROUP BY svc HAVING count() >= 2
-		)
-	`
-	if err := r.client.QueryRow(ctx, ingressQuery).Scan(&ingressServices, &ingressAvgRPS); err != nil {
+	backends, requests, err := query.IngressTotals(ctx, r.client, slo.IngressRecentWindow)
+	if err != nil {
 		return 0, 0, fmt.Errorf("ingress 概览查询: %w", err)
 	}
-	ingressAvgRPS = roundF(ingressAvgRPS, 2)
-
-	// 服务网格概览已移除：SLO 只做 ingress 外部视角，
-	// 服务间调用质量由 APM 承担。
-	return ingressServices, ingressAvgRPS, nil
+	if backends > 0 {
+		ingressAvgRPS = roundF(requests/slo.IngressRecentWindow.Seconds()/float64(backends), 2)
+	}
+	return backends, ingressAvgRPS, nil
 }
 
 // GetMetricsSummary 基础设施指标概览（从 node_cpu + node_memory 聚合）

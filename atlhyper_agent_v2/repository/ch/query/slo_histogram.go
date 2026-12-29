@@ -1,54 +1,100 @@
-// slo_histogram.go 直方图各行合成一个服务的桶，再算平均与分位。
+// slo_histogram.go 入口的耗时分布：累积计数相减成每一格的增量，再合成一个服务的桶、平均与分位。
 
 package query
 
-import "AtlHyper/model_v3/slo"
+import (
+	"context"
+	"fmt"
+	"time"
 
-// ──────────────────────────────────────────────────────────────
-// 共用辅助：从 ClickHouse histogram delta 行汇聚到 per-svc 桶
-// ──────────────────────────────────────────────────────────────
+	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/model_v3/slo"
+)
 
-// svcHistogram 聚合后的 per-service histogram (delta counts)
+// svcHistogram 一个后端合起来的分布（增量）
 type svcHistogram struct {
-	bounds []float64
-	counts []uint64
-	// sum / count 来自 histogram 的 Sum / Count 字段（窗口内 delta 累加）。
-	// 桶只能给出分位数的近似（受固定桶宽限制），而 Sum/Count 相除是精确均值 ——
-	// 两者用途不同，都要保留。
+	buckets slo.Histogram
+	// 合计与次数。桶只能给出分位数的近似（受固定桶宽限制），这两个相除是精确均值，两者用途不同，都要保留
 	sum   float64
 	count uint64
 }
 
-// addHistogramDelta 把一行的 delta（桶计数 + Sum/Count）累加到 hist。
-//
-// 同一服务在窗口内可能有多个系列（不同 status_class），各自是独立累积计数器，
-// 必须逐系列取 delta 再相加；直接用最新值会把窗口之前的历史总量算进来。
-func addHistogramDelta(hist *svcHistogram, bounds []float64, latest, earliest []uint64,
-	sumLatest, sumEarliest float64, cntLatest, cntEarliest uint64) {
-	// 首次：初始化 bounds 和 counts
-	if len(hist.bounds) == 0 {
-		hist.bounds = bounds
-		hist.counts = make([]uint64, len(latest))
-	}
-	for i := 0; i < len(latest) && i < len(hist.counts); i++ {
-		if i < len(earliest) && latest[i] >= earliest[i] {
-			hist.counts[i] += latest[i] - earliest[i]
-		} else {
-			hist.counts[i] += latest[i] // counter reset
+func (h *svcHistogram) add(d durationIncrement) {
+	h.buckets.Add(d.bounds, d.counts)
+	h.sum += d.sum
+	h.count += d.count
+}
+
+// durationIncrement 一条累积计数器在一格里的增量
+type durationIncrement struct {
+	at      time.Time // 格的开头；不分格时是零值
+	ns, svc string
+	bounds  []float64
+	counts  []uint64
+	sum     float64
+	count   uint64
+}
+
+// histogramSnapshot 某一刻的累积计数
+type histogramSnapshot struct {
+	counts []uint64
+	sum    float64
+	count  uint64
+}
+
+// since 从 before 到这一份的增量。计数器从零重新数起时（比原来的小）取这一份本身：几样各自判，桶也逐个判
+func (s histogramSnapshot) since(before histogramSnapshot) histogramSnapshot {
+	out := histogramSnapshot{counts: make([]uint64, len(s.counts)), sum: s.sum, count: s.count}
+	for i, n := range s.counts {
+		out.counts[i] = n
+		if i < len(before.counts) && n >= before.counts[i] {
+			out.counts[i] = n - before.counts[i]
 		}
 	}
+	if s.count >= before.count {
+		out.count = s.count - before.count
+	}
+	if s.sum >= before.sum {
+		out.sum = s.sum - before.sum
+	}
+	return out
+}
 
-	// Sum / Count 同样按 counter-reset-safe 方式取 delta
-	if cntLatest >= cntEarliest {
-		hist.count += cntLatest - cntEarliest
-	} else {
-		hist.count += cntLatest
+// readIngressHistograms 逐格交出各条计数器的增量（没有增量的不交）。底是同一条计数器上一格最晚的那一份；
+// 第一格没有上一份，用格里最早的那一份，从零数起的（见 bornLater）用零
+func readIngressHistograms(ctx context.Context, client sdk.ClickHouseClient, query string, args []any, emit func(durationIncrement) error) error {
+	rows, err := client.Query(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("query ingress durations: %w", err)
 	}
-	if sumLatest >= sumEarliest {
-		hist.sum += sumLatest - sumEarliest
-	} else {
-		hist.sum += sumLatest
+	defer rows.Close()
+	type series struct{ inst, ns, svc, port, route, bounds string }
+	previous := map[series]histogramSnapshot{}
+	for rows.Next() {
+		var key series
+		var d durationIncrement
+		var latest, earliest histogramSnapshot
+		var born uint8
+		if err := rows.Scan(&d.at, &key.inst, &key.ns, &key.svc, &key.port, &key.route, &d.bounds, &latest.counts, &earliest.counts,
+			&latest.sum, &earliest.sum, &latest.count, &earliest.count, &born); err != nil {
+			return fmt.Errorf("scan ingress durations: %w", err)
+		}
+		key.bounds = fmt.Sprint(d.bounds)
+		before, seen := previous[key]
+		if !seen && born == 0 {
+			before = earliest
+		}
+		previous[key] = latest
+		added := latest.since(before)
+		if added.count == 0 {
+			continue
+		}
+		d.ns, d.svc, d.counts, d.sum, d.count = key.ns, key.svc, added.counts, added.sum, added.count
+		if err := emit(d); err != nil {
+			return err
+		}
 	}
+	return rows.Err()
 }
 
 // histAvgMs 由 Sum/Count 求精确平均延迟（毫秒）。零请求时返回 0，不除零。
@@ -59,31 +105,26 @@ func histAvgMs(hist *svcHistogram) float64 {
 	return roundTo(hist.sum/float64(hist.count), 2)
 }
 
-// histToLatency 从聚合后的 histogram 提取分位数和桶列表
+// histToLatency 从合起来的分布取分位数和桶列表。桶的边界已经是毫秒，直接取用，⛔ 不再 ×1000
 func histToLatency(hist *svcHistogram) (p50, p90, p95, p99 float64, buckets []slo.LatencyBucket) {
-	// 契约桶单位已是毫秒，直接取用 —— 不再 ×1000。
-	// （Traefik 时代桶为秒，故旧实现有换算；换算残留会让 P99 放大一千倍，
-	//   且不产生任何报错，只是数字离谱。见 TestHistToLatency_BucketsAreMilliseconds）
-	p50 = roundTo(slo.HistogramPercentile(hist.bounds, hist.counts, 0.50), 2)
-	p90 = roundTo(slo.HistogramPercentile(hist.bounds, hist.counts, 0.90), 2)
-	p95 = roundTo(slo.HistogramPercentile(hist.bounds, hist.counts, 0.95), 2)
-	p99 = roundTo(slo.HistogramPercentile(hist.bounds, hist.counts, 0.99), 2)
+	bounds, counts := hist.buckets.Merged()
+	p50 = roundTo(slo.HistogramPercentile(bounds, counts, 0.50), 2)
+	p90 = roundTo(slo.HistogramPercentile(bounds, counts, 0.90), 2)
+	p95 = roundTo(slo.HistogramPercentile(bounds, counts, 0.95), 2)
+	p99 = roundTo(slo.HistogramPercentile(bounds, counts, 0.99), 2)
 
-	for i, b := range hist.bounds {
+	for i, b := range bounds {
 		var cnt int64
-		if i < len(hist.counts) {
-			cnt = int64(hist.counts[i])
+		if i < len(counts) {
+			cnt = int64(counts[i])
 		}
-		buckets = append(buckets, slo.LatencyBucket{
-			LE:    roundTo(b, 2), // 契约单位毫秒
-			Count: cnt,
-		})
+		buckets = append(buckets, slo.LatencyBucket{LE: roundTo(b, 2), Count: cnt})
 	}
-	if len(hist.counts) > len(hist.bounds) && len(hist.bounds) > 0 {
+	if len(counts) > len(bounds) && len(bounds) > 0 {
 		buckets = append(buckets, slo.LatencyBucket{
-			LE:    roundTo(hist.bounds[len(hist.bounds)-1], 2), // 超出最后一个边界：没有上界
+			LE:    roundTo(bounds[len(bounds)-1], 2), // 超出最后一个边界：没有上界
 			Inf:   true,
-			Count: int64(hist.counts[len(hist.bounds)]),
+			Count: int64(counts[len(bounds)]),
 		})
 	}
 	return

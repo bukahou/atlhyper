@@ -6,7 +6,7 @@ type SitePoint struct {
 	RPS       float64 `json:"rps"`
 	ErrorRate float64 `json:"errorRate"` // 百分数
 	P95Ms     float64 `json:"p95Ms"`
-	// P95Known 各入口的桶边界一样、能相加（不一样时 P95Ms 为 0）
+	// P95Known 有桶可以合（有请求却没有桶时 P95Ms 为 0）
 	P95Known bool `json:"p95Known"`
 }
 
@@ -28,10 +28,9 @@ func SiteNow(items []IngressSLO) SitePoint {
 }
 
 // MergedPercentiles 几个入口合起来的分位数（毫秒）：各入口的延迟桶相加后取分位（⛔ 不是各入口分位的加权平均）。
-// 桶边界不一样、有请求却没有桶（旧数据）、或都没有桶时 ok = false
+// 桶边界不一样的也能合（见 Histogram.Merged）；有请求却没有桶（旧数据）、或都没有桶时 ok = false
 func MergedPercentiles(items []IngressSLO, qs ...float64) ([]float64, bool) {
-	var bounds []float64
-	var counts []uint64
+	var h Histogram
 	for i := range items {
 		if len(items[i].LatencyBuckets) == 0 {
 			if items[i].TotalRequests > 0 || items[i].RPS > 0 {
@@ -39,19 +38,10 @@ func MergedPercentiles(items []IngressSLO, qs ...float64) ([]float64, bool) {
 			}
 			continue // 没有请求：没有桶，不影响相加
 		}
-		b, c := splitBuckets(items[i].LatencyBuckets)
-		switch {
-		case bounds == nil:
-			bounds, counts = b, c
-		case !sameBounds(bounds, b):
-			return nil, false
-		default:
-			for k := range counts {
-				counts[k] += c[k]
-			}
-		}
+		h.Add(splitBuckets(items[i].LatencyBuckets))
 	}
-	if bounds == nil {
+	bounds, counts := h.Merged()
+	if len(bounds) == 0 {
 		return nil, false
 	}
 	out := make([]float64, len(qs))
@@ -76,16 +66,4 @@ func splitBuckets(buckets []LatencyBucket) ([]float64, []uint64) {
 		}
 	}
 	return bounds, append(counts, overflow)
-}
-
-func sameBounds(a, b []float64) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

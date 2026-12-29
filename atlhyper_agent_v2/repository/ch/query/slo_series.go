@@ -20,7 +20,7 @@ func (r *sloRepository) IngressSeries(ctx context.Context, from, to time.Time, s
 	if bucketSec <= 0 {
 		return nil, fmt.Errorf("ingress series: 格宽须为正")
 	}
-	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(ingressSeriesTimeFilter, bucketSec), from.UTC(), to.UTC())
+	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(ingressSeriesTimeFilter, bucketSec), twice(from.UTC(), to.UTC())...)
 	if err != nil {
 		return nil, fmt.Errorf("query ingress series: %w", err)
 	}
@@ -29,6 +29,7 @@ func (r *sloRepository) IngressSeries(ctx context.Context, from, to time.Time, s
 		ts  time.Time
 		svc string
 	}
+	keys := r.backendKeys(ctx)
 	byKey := map[key]*historyCounts{}
 	var order []key
 	for rows.Next() {
@@ -39,7 +40,10 @@ func (r *sloRepository) IngressSeries(ctx context.Context, from, to time.Time, s
 			skips.add(err)
 			continue
 		}
-		svcKey := slo.ServiceKey(ns, svc)
+		svcKey, err := keys.of(ns, svc)
+		if err != nil {
+			return nil, err
+		}
 		n := int64(delta)
 		if svcKey == "" || n <= 0 {
 			continue

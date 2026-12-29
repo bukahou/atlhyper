@@ -3,7 +3,6 @@ package query
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
@@ -30,9 +29,7 @@ const siteBaselineMinutes = 2
 // siteMinuteStats 一分钟里全站的增量
 type siteMinuteStats struct {
 	total, errors int64
-	bounds        []float64
-	buckets       []uint64
-	mixedBounds   bool // 各入口的桶边界不一样，相加没有意义
+	buckets       slo.Histogram
 }
 
 // SiteHistory 见 repository.SiteHistoryRepository
@@ -69,8 +66,7 @@ func sitePointAt(byMinute map[int64]*siteMinuteStats, minute int64) (cluster.SLO
 	for m := minute - siteWindowMinutes + 1; m <= minute; m++ {
 		if s := byMinute[m]; s != nil {
 			sum.total, sum.errors = sum.total+s.total, sum.errors+s.errors
-			sum.mixedBounds = sum.mixedBounds || s.mixedBounds
-			sum.addBuckets(s.bounds, s.buckets)
+			sum.buckets.Append(s.buckets)
 		}
 	}
 	if sum.total <= 0 {
@@ -78,30 +74,16 @@ func sitePointAt(byMinute map[int64]*siteMinuteStats, minute int64) (cluster.SLO
 	}
 	p := cluster.SLOSitePoint{Timestamp: time.Unix(minute*60, 0).UTC(),
 		RPS: roundRPS(float64(sum.total) / slo.IngressRecentWindow.Seconds()), ErrorRate: roundTo(float64(sum.errors)/float64(sum.total)*100, 2)}
-	if len(sum.bounds) > 0 && !sum.mixedBounds {
-		p95 := slo.HistogramPercentile(sum.bounds, sum.buckets, 0.95)
+	if bounds, counts := sum.buckets.Merged(); len(bounds) > 0 {
+		p95 := slo.HistogramPercentile(bounds, counts, 0.95)
 		p.P95Ms = &p95
 	}
 	return p, true
 }
 
-func (s *siteMinuteStats) addBuckets(bounds []float64, counts []uint64) {
-	switch {
-	case len(bounds) == 0:
-	case s.bounds == nil:
-		s.bounds, s.buckets = bounds, slices.Clone(counts)
-	case !slices.Equal(s.bounds, bounds) || len(s.buckets) != len(counts):
-		s.mixedBounds = true
-	default:
-		for i, n := range counts {
-			s.buckets[i] += n
-		}
-	}
-}
-
 // readCounts 每分钟的请求数与 5xx（与 SLO 历史同一条查询，不分后端）
 func (r *siteHistoryRepository) readCounts(ctx context.Context, from, to time.Time, at func(time.Time) *siteMinuteStats) error {
-	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(ingressSeriesTimeFilter, 60), from, to)
+	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(ingressSeriesTimeFilter, 60), twice(from, to)...)
 	if err != nil {
 		return fmt.Errorf("query site history counts: %w", err)
 	}
@@ -113,7 +95,7 @@ func (r *siteHistoryRepository) readCounts(ctx context.Context, from, to time.Ti
 		if err := rows.Scan(&ts, &ns, &svc, &class, &delta); err != nil {
 			return fmt.Errorf("scan site history counts: %w", err)
 		}
-		if slo.ServiceKey(ns, svc) == "" {
+		if svc == "" {
 			continue
 		}
 		s := at(ts)
@@ -125,61 +107,12 @@ func (r *siteHistoryRepository) readCounts(ctx context.Context, from, to time.Ti
 	return rows.Err()
 }
 
-// readBuckets 每分钟的延迟分布：每条累积计数器取每分钟最后一份，与它自己的前一份相减
+// readBuckets 每分钟的延迟分布
 func (r *siteHistoryRepository) readBuckets(ctx context.Context, from, to time.Time, at func(time.Time) *siteMinuteStats) error {
-	rows, err := r.client.Query(ctx, buildSiteBucketQuery(), from, to)
-	if err != nil {
-		return fmt.Errorf("query site history buckets: %w", err)
-	}
-	defer rows.Close()
-	previous := map[[3]string][]uint64{}
-	for rows.Next() {
-		var ts time.Time
-		var inst, ns, svc string
-		var bounds []float64
-		var counts []uint64
-		if err := rows.Scan(&ts, &inst, &ns, &svc, &bounds, &counts); err != nil {
-			return fmt.Errorf("scan site history buckets: %w", err)
+	return readIngressHistograms(ctx, r.client, buildIngressLatencyQuery(ingressSeriesTimeFilter, 60), twice(from, to), func(d durationIncrement) error {
+		if d.svc != "" {
+			at(d.at).buckets.Add(d.bounds, d.counts)
 		}
-		if slo.ServiceKey(ns, svc) == "" {
-			continue
-		}
-		key := [3]string{inst, ns, svc}
-		before, seen := previous[key]
-		previous[key] = counts
-		if !seen || len(before) != len(counts) {
-			continue // 第一份只作底：里面是从很久以前累积下来的
-		}
-		added := make([]uint64, len(counts))
-		var requests uint64
-		for i, n := range counts {
-			if n >= before[i] {
-				added[i] = n - before[i]
-			} else {
-				added[i] = n // 计数器从 0 重新数起
-			}
-			requests += added[i]
-		}
-		if requests > 0 {
-			at(ts).addBuckets(bounds, added)
-		}
-	}
-	return rows.Err()
-}
-
-// buildSiteBucketQuery 每分钟、每条累积计数器最后一份延迟桶（按入口实例分开，见 labelInstance），按时间排好
-func buildSiteBucketQuery() string {
-	return fmt.Sprintf(`
-		SELECT toStartOfInterval(TimeUnix, INTERVAL 60 SECOND) AS ts,
-		       ResourceAttributes['%s'] AS inst,
-		       Attributes['%s'] AS ns,
-		       Attributes['%s'] AS svc,
-		       argMax(ExplicitBounds, TimeUnix) AS bounds,
-		       argMax(BucketCounts, TimeUnix) AS latest
-		FROM otel_metrics_histogram
-		WHERE MetricName = '%s'
-		  %s
-		GROUP BY ts, inst, ns, svc
-		ORDER BY ts
-	`, labelInstance, labelNamespace, labelService, metricIngressDurationBucket, ingressSeriesTimeFilter)
+		return nil
+	})
 }
