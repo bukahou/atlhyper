@@ -33,7 +33,7 @@ func TestMachineData_EndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	backup, _, err := svc.Add(t.Context(), "c1", "backup-01", false, "alice")
+	backup, _, err := svc.Add(t.Context(), "c1", "backup-01", false, machines.NothingMore(), "alice")
 	if err != nil {
 		t.Fatal(err)
 	}

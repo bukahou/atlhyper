@@ -1,4 +1,5 @@
 /** K8s の外のマシンの日本語文言。形は ui-machines-zh.ts と同じ。 */
+import { machineCollectJa } from "./ui-machine-collect-ja";
 import { machineScriptsJa } from "./ui-machine-scripts-ja";
 import type { machinesZh } from "./ui-machines-zh";
 
@@ -11,6 +12,7 @@ export const machinesJa: typeof machinesZh = {
   noReading: "—",
   cols: { machine: "マシン", os: "システム", cpu: "CPU", memory: "メモリ", disk: "ディスク", status: "状態" },
   scripts: machineScriptsJa,
+  collect: machineCollectJa,
   state: {
     waiting: "データをまだ受け取っていません",
     ok: "正常 · {ago}",

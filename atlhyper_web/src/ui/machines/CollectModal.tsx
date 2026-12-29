@@ -1,0 +1,51 @@
+"use client";
+
+/** 改一台收什么；存好之后给一条要在那台机器上再跑一次的命令（不带令牌：它用自己存着的） */
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import type { Machine } from "@/api/machines";
+import { useI18n } from "@/i18n/context";
+import { fieldProblemOf } from "@/lib/field-problem";
+import { machinesQuery, updateMachineMutation } from "@/queries/machines";
+import { fill } from "@/ui/format/template";
+import { Modal, ModalActions } from "@/ui/overlays/Modal";
+import { Btn } from "@/ui/primitives/basic";
+import { Note } from "@/ui/primitives/layout";
+import { CollectFields, draftOf } from "./CollectFields";
+import { filesOf } from "./collect-text";
+import { RerunCommand } from "./RerunCommand";
+
+export function CollectModal({ machine: m, clusterId, onClose }: { machine: Machine; clusterId: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const s = t.ui.machines.collect;
+  const [draft, setDraft] = useState(() => draftOf(m.collect));
+  const publicUrl = useQuery(machinesQuery(clusterId)).data?.publicUrl;
+  const save = useMutation(updateMachineMutation());
+  const problem = fieldProblemOf(save.error);
+  if (save.isSuccess) {
+    return (
+      <Modal title={fill(s.savedTitle, { name: m.name })} onClose={onClose} footer={<Btn onClick={onClose}>{t.ui.common.close}</Btn>}>
+        <p className="sm">{fill(s.rerun, { name: m.name })}</p>
+        <RerunCommand publicUrl={publicUrl ?? ""} />
+      </Modal>
+    );
+  }
+  return (
+    <Modal
+      title={fill(s.editTitle, { name: m.name })}
+      onClose={onClose}
+      footer={<ModalActions onCancel={onClose} onConfirm={() => save.mutate({ id: m.id, collect: { ...draft, files: filesOf(draft.files) } })} confirm={s.save} pending={save.isPending} />}
+    >
+      <CollectFields
+        value={draft}
+        problem={problem}
+        onChange={(next) => {
+          setDraft(next);
+          save.reset();
+        }}
+      />
+      {save.isError && !problem && <Note tone="crit">{t.ui.machines.failed}</Note>}
+      <p className="sm mut">{t.ui.common.auditNote}</p>
+    </Modal>
+  );
+}

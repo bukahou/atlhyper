@@ -9,15 +9,20 @@ export const MACHINE_TOKEN = "atlm_placeholder-not-a-real-token-000000000000";
 
 export const machine = (name: string, over: Partial<Schemas["MachineView"]> = {}): Schemas["MachineView"] => ({
   id: `m-${name}`, name, os: "Ubuntu 24.04.1 LTS", cpuCores: 4, memoryBytes: 8 * GIB, cpuPct: 3.2, memoryPct: 28.4, diskPct: 61.3, scripts: { own: 4, failed: 0, late: 0 }, state: "ok", status: { tone: "ok", code: "ok" },
-  lastSeenAt: ago(12), silentSince: null, sometimesOff: false, createdAt: ago(9 * DAY), createdBy: "Admin", tokenIssuedAt: ago(9 * DAY), ...over,
+  lastSeenAt: ago(12), silentSince: null, sometimesOff: false, collect: { logs: "warning", docker: true, files: [] }, outdated: false, reads: [], createdAt: ago(9 * DAY), createdBy: "Admin", tokenIssuedAt: ago(9 * DAY), ...over,
 });
 
 const quiet = { cpuPct: null, memoryPct: null, scripts: null } as const;
 export const SILENT = "edge-02";
 export const machines = [
   machine("backup-01"),
-  machine("report-vm", { os: "Debian GNU/Linux 12 (bookworm)", cpuCores: 2, memoryBytes: 4 * GIB, cpuPct: 11.6, memoryPct: 91.2, diskPct: 38, scripts: { own: 5, failed: 1, late: 1 }, status: { tone: "warn", code: "memory_tight" }, tokenIssuedAt: ago(2 * DAY) }),
-  machine(SILENT, { os: "Rocky Linux 9.4", ...quiet, diskPct: 72, state: "silent", lastSeenAt: ago(18 * MINUTE), silentSince: ago(18 * MINUTE) }),
+  machine("report-vm", { os: "Debian GNU/Linux 12 (bookworm)", cpuCores: 2, memoryBytes: 4 * GIB, cpuPct: 11.6, memoryPct: 91.2, diskPct: 38, scripts: { own: 5, failed: 1, late: 1 }, status: { tone: "warn", code: "memory_tight" }, tokenIssuedAt: ago(2 * DAY),
+    collect: { logs: "all", docker: true, files: ["/var/log/backup/*.log", "/srv/report/run.log"] },
+    reads: [
+      { what: "logs", path: "", state: "ok" }, { what: "docker", path: "", state: "missing" }, { what: "file", path: "/var/log/backup/*.log", state: "ok" },
+      { what: "file", path: "/srv/report/run.log", state: "denied" },
+    ] }),
+  machine(SILENT, { os: "Rocky Linux 9.4", ...quiet, diskPct: 72, outdated: true, state: "silent", lastSeenAt: ago(18 * MINUTE), silentSince: ago(18 * MINUTE) }),
   machine("dev-desktop", { os: "Ubuntu 26.04 LTS", ...quiet, diskPct: 31, state: "off", lastSeenAt: ago(9 * HOUR), silentSince: ago(9 * HOUR), sometimesOff: true }),
   machine("old-vm", { os: "", cpuCores: 0, memoryBytes: 0, ...quiet, diskPct: null, state: "waiting", lastSeenAt: null, createdAt: ago(27 * DAY), tokenIssuedAt: ago(27 * DAY) }),
 ];

@@ -3,7 +3,7 @@
  */
 import type { Page } from "@playwright/test";
 import type { getTranslations } from "@/i18n";
-import { installCommand, REMOVE_COMMAND, RUN_PREFIX } from "@/lib/machine-command";
+import { installCommand, REMOVE_COMMAND, RUN_PREFIX, updateCommand } from "@/lib/machine-command";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { infraData } from "./data/infra";
@@ -49,10 +49,12 @@ for (const language of ["zh", "ja", "en"] as const) {
         backend.on(ADD, { machine: added, token: MACHINE_TOKEN });
         await dialog.locator("input.mono").fill("backup-02");
         await expect(dialog).not.toContainText(s.form.problems.taken);
-        await dialog.getByRole("checkbox").check();
+        await dialog.getByRole("button", { name: s.collect.level.all, exact: true }).click();
+        await dialog.locator("textarea").fill("/var/log/a.log\n\n /srv/*/b.log ");
+        await dialog.getByLabel(s.form.sometimesOff).check();
         await dialog.getByRole("button", { name: s.form.next }).click();
         await expect(dialog).toContainText(fill(s.install.title, { name: "backup-02" }));
-        expect(backend.callsTo(ADD).at(-1)?.body).toEqual({ clusterId: "demo", name: "backup-02", sometimesOff: true });
+        expect(backend.callsTo(ADD).at(-1)?.body).toEqual({ clusterId: "demo", name: "backup-02", sometimesOff: true, collect: { logs: "all", docker: true, files: ["/var/log/a.log", "/srv/*/b.log"] } });
         // 地址是打开网页用的这个；测试的网页开在 127.0.0.1 上，正好是别的机器连不到的那一种
         const origin = new URL(page.url()).origin;
         await expect(command(page)).toHaveText(installCommand(origin, MACHINE_TOKEN));
@@ -113,7 +115,23 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(rows).toHaveCount(machines.length);
         expect(backend.callsTo("DELETE /api/v2/machines/{id}").map((c) => c.params.id)).toEqual(["m-old-vm"]);
 
-        backend.on("PUT /api/v2/machines/{id}", () => undefined as never);
+        // 改收什么：写得不对的说是哪一条，存好以后给一条不带令牌的命令
+        const UPDATE = "PUT /api/v2/machines/{id}";
+        backend.on(UPDATE, () => new Failure(400, { error: "x", code: "invalid_params", field: "collect", problem: "file_path", params: { path: "a.log" } }));
+        await openMenu(page, t, "backup-01");
+        await page.getByRole("button", { name: s.collect.menu, exact: true }).click();
+        await dialog.locator("textarea").fill("a.log");
+        await dialog.getByRole("button", { name: s.collect.save }).click();
+        await expect(dialog).toContainText(fill(s.collect.problems.file_path, { path: "a.log" }));
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        backend.on(UPDATE, () => undefined as never);
+        await dialog.locator("textarea").fill("/var/log/a.log");
+        await dialog.getByRole("button", { name: s.collect.save }).click();
+        await expect(command(page)).toHaveText(updateCommand(new URL(page.url()).origin));
+        expect(backend.callsTo(UPDATE).at(-1)?.body).toEqual({ collect: { logs: "warning", docker: true, files: ["/var/log/a.log"] } });
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        await dialog.getByRole("button", { name: t.ui.common.close }).click();
+
         await openMenu(page, t, "backup-01");
         await page.getByRole("button", { name: s.menu.markOff, exact: true }).click();
         await expect(page.getByText(fill(s.marked.on, { name: "backup-01" }))).toBeVisible();
@@ -185,6 +203,12 @@ test("详情：没有声音时说清楚，没有封锁这一类节点的操作�
   await expect(table(page, s.page.silencesTitle)).toContainText(s.page.ongoing);
   await expect(table(page, s.page.silencesTitle)).toContainText("23 分钟");
   await expect(page.getByText(/封锁|排空|驱逐/)).toHaveCount(0);
+  // 改过收什么、还没再跑一次命令：给出命令；读不了的写清是哪一样
+  await expect(page.getByText(fill(s.collect.outdatedLine, { name: SILENT }))).toBeVisible();
+  await expect(page.locator("code.token").filter({ hasText: "--update" })).toBeVisible();
+  await app.open(paths.machine("report-vm"));
+  await expect(page.getByText(s.collect.unread.docker.missing)).toBeVisible();
+  await expect(page.getByText(fill(s.collect.unread.file.denied, { path: "/srv/report/run.log" }))).toBeVisible();
   await app.open(paths.machine("nobody"));
   await expect(page.getByText(fill(s.page.notFound, { name: "nobody" }))).toBeVisible();
 });

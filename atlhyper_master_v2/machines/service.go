@@ -104,9 +104,14 @@ func (s *Service) Silences(ctx context.Context, id string, limit int) ([]databas
 func (s *Service) Get(id string) (Machine, bool) { return s.registry.get(id) }
 
 // Add 登记一台，返回只给这一次的令牌。名字不合规矩返回 machine.ErrInvalidName，已经有了返回 ErrNameTaken，
-// 没有这个集群返回 ErrNoCluster，到上限返回 database.ErrMachineLimitReached
-func (s *Service) Add(ctx context.Context, clusterID, name string, sometimesOff bool, by string) (Machine, string, error) {
-	return s.registry.add(ctx, clusterID, name, sometimesOff, by)
+// 没有这个集群返回 ErrNoCluster，到上限返回 database.ErrMachineLimitReached，收什么写得不对返回 *CollectError
+func (s *Service) Add(ctx context.Context, clusterID, name string, sometimesOff bool, collect Collect, by string) (Machine, string, error) {
+	return s.registry.add(ctx, clusterID, name, sometimesOff, collect, by)
+}
+
+// SetCollect 改收什么：那台机器上要再跑一次命令才照新的来（Machine.Outdated）
+func (s *Service) SetCollect(ctx context.Context, id string, collect Collect) (Machine, error) {
+	return s.registry.setCollect(ctx, id, collect)
 }
 
 // SetSometimesOff、RotateToken、Revoke 没有这台时返回 database.ErrMachineNotFound
@@ -146,8 +151,22 @@ func (s *Service) StationReady(clusterID string) bool {
 	return ok
 }
 
+// CollectPlan 这台机器上收什么，给安装脚本看
+func (s *Service) CollectPlan(m Machine) string { return m.Collect.plan() }
+
 // CollectorConfig 这台机器上采集器的配置
-func (s *Service) CollectorConfig(Machine) ([]byte, error) { return renderCollectorConfig() }
+func (s *Service) CollectorConfig(m Machine, part ConfigPart) ([]byte, error) {
+	return renderCollectorConfig(m.Collect, part)
+}
+
+// NoteInstalled 安装脚本装完之后送回来的：照哪一份装的、哪些读不了
+func (s *Service) NoteInstalled(ctx context.Context, m Machine, report string) error {
+	installed, err := parseInstalled(report, m.Collect, s.now())
+	if err != nil {
+		return err
+	}
+	return s.registry.setInstalled(ctx, m.ID, installed)
+}
 
 // ==================== Station 来（主控给 Station 的口） ====================
 

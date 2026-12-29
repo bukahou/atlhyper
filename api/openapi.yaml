@@ -283,7 +283,7 @@ paths:
                 $ref: '#/components/schemas/ViewError'
     put:
       operationId: updateMachine
-      summary: 改它平时会不会关机
+      summary: 改它平时会不会关机，或收什么（改了收什么之后要在那台机器上再跑一次命令）
       x-permission: clusters.manage
       requestBody:
         required: true
@@ -12057,6 +12057,30 @@ components:
         runs: { type: integer }
         everySeconds: { type: integer, format: int64, description: 平时隔多久跑一次；没按时跑的才有 }
         over: { type: string, enum: [quiet, gone], description: 不是因为跑好了才结束的：quiet 有人让它不提醒，gone 机器上没有它了、定时器停了 }
+    MachineCollect:
+      type: object
+      additionalProperties: false
+      required: [logs, docker, files]
+      description: 收什么；指标与脚本一直收，不在里面
+      properties:
+        logs: { type: string, enum: [warning, all, 'off'], description: 系统日志：警告以上、全部、不收 }
+        docker: { type: boolean, description: 机器上有 Docker 时，容器与它们的日志 }
+        files:
+          type: array
+          items: { type: string, maxLength: 256 }
+          maxItems: 20
+          description: 另外的日志文件：绝对路径，可以带 *
+    MachineRead:
+      type: object
+      additionalProperties: false
+      required: [what, path, state]
+      properties:
+        what: { type: string, enum: [logs, docker, container_logs, file] }
+        path: { type: string, description: 文件的；其余为空 }
+        state:
+          type: string
+          enum: [ok, missing, denied, driver]
+          description: missing 没有这个文件、没有 journalctl、没有 Docker 或那时没有在跑；denied 采集器的用户没有权限；driver 那台机器的 Docker 不把容器的日志写成文件
     MachineScriptCounts:
       type: object
       additionalProperties: false
@@ -12103,7 +12127,7 @@ components:
     MachineView:
       type: object
       additionalProperties: false
-      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, scripts, state, status, lastSeenAt, silentSince, sometimesOff, createdAt, createdBy, tokenIssuedAt]
+      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, scripts, state, status, lastSeenAt, silentSince, sometimesOff, collect, outdated, reads, createdAt, createdBy, tokenIssuedAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -12127,6 +12151,14 @@ components:
         lastSeenAt: { type: string, format: date-time, nullable: true }
         silentSince: { type: string, format: date-time, nullable: true }
         sometimesOff: { type: boolean, description: 平时会关机：没有声音只记，不通知 }
+        collect:
+          $ref: '#/components/schemas/MachineCollect'
+        outdated: { type: boolean, description: 收什么改过，那台机器上还没有再跑一次命令 }
+        reads:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineRead'
+          description: 最近一次装的时候，要收的各样读不读得了；从来没有送回来过时是空的
         createdAt: { type: string, format: date-time }
         createdBy: { type: string, description: 看不了「谁做的」的人为空 }
         tokenIssuedAt: { type: string, format: date-time }
@@ -12188,17 +12220,23 @@ components:
     MachineAddInput:
       type: object
       additionalProperties: false
-      required: [clusterId, name, sometimesOff]
+      required: [clusterId, name, sometimesOff, collect]
       properties:
         clusterId: { type: string }
         name: { type: string, description: 小写字母、数字、- 和 .，最长 63 个字符 }
         sometimesOff: { type: boolean }
+        collect:
+          $ref: '#/components/schemas/MachineCollect'
     MachineUpdateInput:
       type: object
       additionalProperties: false
-      required: [sometimesOff]
+      description: 一次正好改一样
+      minProperties: 1
+      maxProperties: 1
       properties:
         sometimesOff: { type: boolean }
+        collect:
+          $ref: '#/components/schemas/MachineCollect'
     EnvironmentCheck:
       type: object
       additionalProperties: false

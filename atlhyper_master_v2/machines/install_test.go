@@ -49,8 +49,8 @@ func TestInstallScript_SameAsNodesInChart(t *testing.T) {
 // 下载的都核对校验和；脚本整个包在函数里，传到一半断掉的不会执行半截
 func TestInstallScript_Shape(t *testing.T) {
 	script := string(InstallScript())
-	if sums := regexp.MustCompile(`(?m)^\w+_SHA256_(amd64|arm64)=[0-9a-f]{64}$`).FindAllString(script, -1); len(sums) != 4 {
-		t.Errorf("两个程序、两种架构要有四个校验和：%q", sums)
+	if sums := regexp.MustCompile(`(?m)^\w+_SHA256_(amd64|arm64)(_k8s|_contrib)?=[0-9a-f]{64}$`).FindAllString(script, -1); len(sums) != 6 {
+		t.Errorf("三个程序、两种架构要有六个校验和：%q", sums)
 	}
 	if !strings.HasSuffix(script, "\nmain \"$@\"\n") {
 		t.Error("最后一行才开始执行")
@@ -70,7 +70,7 @@ func TestInstallScript_Shape(t *testing.T) {
 }
 
 func TestCollectorConfig(t *testing.T) {
-	content, err := renderCollectorConfig()
+	content, err := renderCollectorConfig(NothingMore(), ConfigPart{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestCollectorConfig(t *testing.T) {
 // scrapeJobs 配置里的几份抓取
 func scrapeJobs(t *testing.T) []scrapeJob {
 	t.Helper()
-	content, err := renderCollectorConfig()
+	content, err := renderCollectorConfig(NothingMore(), ConfigPart{})
 	if err != nil {
 		t.Fatal(err)
 	}

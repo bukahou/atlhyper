@@ -135,7 +135,7 @@ export interface paths {
         };
         /** 一台机器：现在的指标（与节点同一个样子）、最近几次没有声音 */
         get: operations["getMachine"];
-        /** 改它平时会不会关机 */
+        /** 改它平时会不会关机，或收什么（改了收什么之后要在那台机器上再跑一次命令） */
         put: operations["updateMachine"];
         post?: never;
         /** 吊销它的令牌并从列表拿掉；已经存下的数据留到过期 */
@@ -5133,6 +5133,29 @@ export interface components {
              */
             over?: "quiet" | "gone";
         };
+        /** @description 收什么；指标与脚本一直收，不在里面 */
+        MachineCollect: {
+            /**
+             * @description 系统日志：警告以上、全部、不收
+             * @enum {string}
+             */
+            logs: "warning" | "all" | "off";
+            /** @description 机器上有 Docker 时，容器与它们的日志 */
+            docker: boolean;
+            /** @description 另外的日志文件：绝对路径，可以带 * */
+            files: string[];
+        };
+        MachineRead: {
+            /** @enum {string} */
+            what: "logs" | "docker" | "container_logs" | "file";
+            /** @description 文件的；其余为空 */
+            path: string;
+            /**
+             * @description missing 没有这个文件、没有 journalctl、没有 Docker 或那时没有在跑；denied 采集器的用户没有权限；driver 那台机器的 Docker 不把容器的日志写成文件
+             * @enum {string}
+             */
+            state: "ok" | "missing" | "denied" | "driver";
+        };
         MachineScriptCounts: {
             /** @description 自己加的几个，不含系统自带的 */
             own: number;
@@ -5223,6 +5246,11 @@ export interface components {
             silentSince: string | null;
             /** @description 平时会关机：没有声音只记，不通知 */
             sometimesOff: boolean;
+            collect: components["schemas"]["MachineCollect"];
+            /** @description 收什么改过，那台机器上还没有再跑一次命令 */
+            outdated: boolean;
+            /** @description 最近一次装的时候，要收的各样读不读得了；从来没有送回来过时是空的 */
+            reads: components["schemas"]["MachineRead"][];
             /** Format: date-time */
             createdAt: string;
             /** @description 看不了「谁做的」的人为空 */
@@ -5276,9 +5304,12 @@ export interface components {
             /** @description 小写字母、数字、- 和 .，最长 63 个字符 */
             name: string;
             sometimesOff: boolean;
+            collect: components["schemas"]["MachineCollect"];
         };
+        /** @description 一次正好改一样 */
         MachineUpdateInput: {
-            sometimesOff: boolean;
+            sometimesOff?: boolean;
+            collect?: components["schemas"]["MachineCollect"];
         };
         EnvironmentCheck: {
             clusterId: string;

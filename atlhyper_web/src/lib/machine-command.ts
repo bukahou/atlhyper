@@ -38,9 +38,14 @@ export const REMOVE_COMMAND = `sudo sh ${INSTALL_SCRIPT} --remove`;
 export const RUN_PREFIX = "/usr/local/bin/atlhyper-run <name> -- ";
 export const ALLOW_USER_COMMAND = "sudo atlhyper-run --allow <user>";
 
+// 方括号（IPv6）在有的 shell 里会被当成通配符
+const word = (s: string) => (s.includes("[") ? `'${s}'` : s);
+const download = (url: string) => `curl -fsSLo ${INSTALL_SCRIPT} ${word(`${url}/machines/install.sh`)}`;
+
 /** 登进那台机器之后跑的一条命令 */
 export function installCommand(url: string, token: string): string {
-  // 方括号（IPv6）在有的 shell 里会被当成通配符
-  const word = (s: string) => (s.includes("[") ? `'${s}'` : s);
-  return `curl -fsSLo ${INSTALL_SCRIPT} ${word(`${url}/machines/install.sh`)} && sudo sh ${INSTALL_SCRIPT} --to ${word(url)} --token ${token}`;
+  return `${download(url)} && sudo sh ${INSTALL_SCRIPT} --to ${word(url)} --token ${token}`;
 }
+
+/** 装过的机器上再跑一次：照现在的「收什么」来，地址与令牌用它存着的 */
+export const updateCommand = (url: string) => `${download(url)} && sudo sh ${INSTALL_SCRIPT} --update`;

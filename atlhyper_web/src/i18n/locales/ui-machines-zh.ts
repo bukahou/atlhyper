@@ -1,5 +1,6 @@
 /** 不在 K8s 里的机器（基础设施里的表、加一台、一台的详情、设置里的登记）的中文文案。日文在 ui-machines-ja.ts，英文在 ui-machines-en.ts。 */
 import type { MachineList } from "@/api/machines";
+import { machineCollectZh } from "./ui-machine-collect-zh";
 import { machineScriptsZh } from "./ui-machine-scripts-zh";
 
 export const machinesZh = {
@@ -11,6 +12,7 @@ export const machinesZh = {
   noReading: "—",
   cols: { machine: "机器", os: "系统", cpu: "CPU", memory: "内存", disk: "磁盘", status: "状态" },
   scripts: machineScriptsZh,
+  collect: machineCollectZh,
   state: {
     waiting: "还没有收到过数据",
     ok: "正常 · {ago}",

@@ -105,6 +105,7 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (view model.MachineView, node *model.NodeMetricsView) {
 	view = model.MachineView{ID: m.ID, Name: m.Name, SometimesOff: m.SometimesOff, State: q.state(m), Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.NodeStatusUnknown},
 		CreatedAt: stampOf(m.CreatedAt), CreatedBy: m.CreatedBy, TokenIssuedAt: stampOf(m.TokenIssuedAt)}
+	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files}, m.Outdated(), readsOf(m.Installed)
 	if !m.LastSeenAt.IsZero() {
 		view.LastSeenAt = optionalStamp(&m.LastSeenAt)
 	}
@@ -134,6 +135,35 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 		view.DiskPct = &used
 	}
 	return view, node
+}
+
+// dockerWritesFiles Docker 把容器的日志写成文件的那一种；别的读不了
+const dockerWritesFiles = "json-file"
+
+// readsOf 装的时候要收的各样读不读得了
+func readsOf(in *machines.Installed) []model.MachineRead {
+	out := []model.MachineRead{}
+	if in == nil {
+		return out
+	}
+	add := func(what, path string, state machines.ReadState) {
+		if state != "" {
+			out = append(out, model.MachineRead{What: what, Path: path, State: model.MachineReadState(state)})
+		}
+	}
+	add(model.MachineReadsLogs, "", in.Logs)
+	add(model.MachineReadsDocker, "", in.Docker)
+	if in.Docker == machines.ReadOK {
+		state := machines.ReadOK
+		if in.DockerLogs != dockerWritesFiles {
+			state = machines.ReadState(model.MachineReadDriver)
+		}
+		add(model.MachineReadsContainerLogs, "", state)
+	}
+	for _, f := range in.Files {
+		add(model.MachineReadsFile, f.Path, f.State)
+	}
+	return out
 }
 
 func (q *MachineQuery) state(m machines.Machine) model.MachineState {

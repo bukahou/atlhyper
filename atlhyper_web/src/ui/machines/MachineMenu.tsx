@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 管理一台机器：换一枚令牌、平时会不会关机、吊销并拿掉。设置里的那张表与机器的详情页共用。
+ * 管理一台机器：改收什么、换一枚令牌、平时会不会关机、吊销并拿掉。设置里的那张表与机器的详情页共用。
  * 「⋯」画在行里，弹窗由调用方画在表外面（表格里的字不换行，弹窗不能放在里面）。只给有 clusters.manage 的人，由调用方判断。
  */
 import { useState, type ReactNode } from "react";
@@ -15,9 +15,10 @@ import { fill } from "@/ui/format/template";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Popover, PopoverButton } from "@/ui/overlays/Popover";
 import { CopyLine } from "@/ui/primitives/CopyLine";
+import { CollectModal } from "./CollectModal";
 import { InstallModal, type Issued } from "./InstallModal";
 
-type Dialog = { kind: "rotate" | "revoke"; machine: Machine } | { kind: "install"; issued: Issued };
+type Dialog = { kind: "rotate" | "revoke" | "collect"; machine: Machine } | { kind: "install"; issued: Issued };
 
 /** menu：一台的「⋯」；dialogs：要画在别处的弹窗 */
 export function useMachineMenu(clusterId: string, onRemoved?: () => void): { menu: (machine: Machine) => ReactNode; dialogs: ReactNode } {
@@ -35,6 +36,7 @@ export function useMachineMenu(clusterId: string, onRemoved?: () => void): { men
   const menu = (machine: Machine) => {
     const label = fill(s.menu.open, { name: machine.name });
     const items = [
+      { text: s.collect.menu, act: () => setDialog({ kind: "collect", machine }) },
       { text: s.menu.rotate, act: () => setDialog({ kind: "rotate", machine }) },
       { text: machine.sometimesOff ? s.menu.markOn : s.menu.markOff, act: () => toggleOff(machine) },
       { text: s.menu.revoke, act: () => setDialog({ kind: "revoke", machine }), danger: true },
@@ -103,6 +105,7 @@ export function useMachineMenu(clusterId: string, onRemoved?: () => void): { men
           <CopyLine text={REMOVE_COMMAND} failed={s.install.copyFailed} />
         </ConfirmModal>
       )}
+      {dialog?.kind === "collect" && <CollectModal machine={dialog.machine} clusterId={clusterId} onClose={close} />}
       {dialog?.kind === "install" && <InstallModal issued={dialog.issued} onClose={close} />}
     </>
   );

@@ -16,6 +16,7 @@ import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { CollectNotes } from "./CollectNotes";
 import { MachineAbout } from "./MachineAbout";
 import { MachineHeader } from "./MachineHeader";
 import { MachineLine } from "./MachineLine";
@@ -54,6 +55,7 @@ export function MachinePage() {
     <main className="content">
       <MachineHeader machine={machine} clusterId={clusterId} onRemoved={() => router.push(paths.infra())} />
       <MachineLine machine={machine} intake={list.data?.intake ?? "ready"} />
+      <CollectNotes machine={machine} list={list.data} />
       <NodeCharts history={history} size={machine} nic={detail.data?.node?.nic} />
       <ScriptsCard query={detail} />
       <MachineAbout query={detail} />

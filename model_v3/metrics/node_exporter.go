@@ -1,6 +1,9 @@
 package metrics
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // 抓 node-exporter 时丢掉的序列，写成「指标名;device 标签」的正则
 const (
@@ -143,5 +146,23 @@ func ScriptMetrics() []string {
 	return []string{MetricTimerLastTrigger, MetricUnitState, MetricScriptStarted, MetricScriptFinished, MetricScriptRunStart, MetricScriptDuration, MetricScriptExitCode}
 }
 
+// Docker 容器：采集器的 docker_stats 接收器，只给在跑的。是哪个容器写在资源属性里
+const (
+	MetricContainerCPU      = "container.cpu.utilization"    // 百分比，一个核跑满是 100
+	MetricContainerMemory   = "container.memory.usage.total" // 字节，不含文件缓存（与 docker stats 一样）
+	MetricContainerRestarts = "container.restarts"
+	MetricContainerUptime   = "container.uptime" // 秒
+	// compose 起的容器带着的两个标签
+	LabelComposeProject = "compose.project"
+	LabelComposeOneOff  = "compose.oneoff"
+)
+
+// DockerMetrics 看容器用的几样
+func DockerMetrics() []string {
+	return []string{MetricContainerCPU, MetricContainerMemory, MetricContainerRestarts, MetricContainerUptime}
+}
+
 // MachineMetrics 不在 K8s 里的机器送来的指标只收这些
-func MachineMetrics() []string { return append(MachineHardwareMetrics(), ScriptMetrics()...) }
+func MachineMetrics() []string {
+	return slices.Concat(MachineHardwareMetrics(), ScriptMetrics(), DockerMetrics())
+}

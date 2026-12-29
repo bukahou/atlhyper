@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -41,11 +42,15 @@ func (f *fakeMachinesAPI) done(asked string) (machines.Machine, string, error) {
 	f.asked = asked
 	return machines.Machine{ID: "m1", ClusterID: "c1", Name: "backup-01"}, placeholderToken, f.err
 }
-func (f *fakeMachinesAPI) Add(_ context.Context, clusterID, name string, sometimesOff bool, by string) (machines.Machine, string, error) {
-	return f.done(strings.Join([]string{"add", clusterID, name, map[bool]string{true: "off", false: "on"}[sometimesOff], by}, " "))
+func (f *fakeMachinesAPI) Add(_ context.Context, clusterID, name string, sometimesOff bool, collect machines.Collect, by string) (machines.Machine, string, error) {
+	return f.done(strings.Join([]string{"add", clusterID, name, map[bool]string{true: "off", false: "on"}[sometimesOff], fmt.Sprint(collect), by}, " "))
 }
 func (f *fakeMachinesAPI) SetSometimesOff(_ context.Context, id string, sometimesOff bool) (machines.Machine, error) {
 	m, _, err := f.done("set " + id + map[bool]string{true: " off", false: " on"}[sometimesOff])
+	return m, err
+}
+func (f *fakeMachinesAPI) SetCollect(_ context.Context, id string, collect machines.Collect) (machines.Machine, error) {
+	m, _, err := f.done("collect " + id + " " + fmt.Sprint(collect))
 	return m, err
 }
 func (f *fakeMachinesAPI) RotateToken(_ context.Context, id string) (machines.Machine, string, error) {
@@ -64,11 +69,12 @@ func (f *fakeMachinesAPI) SetItemQuiet(_ context.Context, id string, item databa
 func filledMachines(t *testing.T) *fakeMachinesAPI {
 	t.Helper()
 	f := &fakeMachinesAPI{detail: &model.MachineDetail{}}
-	samples := []any{model.MachineOK, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped, model.ScriptFailed}
+	samples := []any{model.MachineOK, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped, model.ScriptFailed, model.MachineReadOK}
 	contract.Fill(&f.list, samples...)
 	contract.Fill(f.detail, samples...)
 	at := "2026-12-29T05:59:48Z"
 	for _, m := range []*model.MachineView{&f.list.Machines[0], &f.detail.Machine} {
+		m.Collect.Logs, m.Reads[0].What = "warning", model.MachineReadsFile
 		m.CreatedAt, m.TokenIssuedAt, m.LastSeenAt, m.SilentSince = at, at, &at, &at
 	}
 	f.detail.Scripts[0].Kind, f.detail.Scripts[0].Judging, f.detail.Scripts[0].LastStartAt, f.detail.Scripts[0].ExpectedAt = "timer", string(scripts.JudgingOn), &at, &at
@@ -100,8 +106,11 @@ func TestMachines_MatchSpec(t *testing.T) {
 	}{
 		{"GET", "/api/v2/machines?cluster_id=c1", "", 200, "c1"},
 		{"GET", "/api/v2/machines/m1", "", 200, ""},
-		{"POST", "/api/v2/machines", `{"clusterId":"c1","name":"backup-01","sometimesOff":true}`, 201, "add c1 backup-01 off "},
+		{"POST", "/api/v2/machines", `{"clusterId":"c1","name":"backup-01","sometimesOff":true,"collect":{"logs":"warning","docker":true,"files":["/var/log/a.log"]}}`, 201, "add c1 backup-01 off {warning true [/var/log/a.log]} "},
 		{"PUT", "/api/v2/machines/m1", `{"sometimesOff":false}`, 204, "set m1 on"},
+		{"PUT", "/api/v2/machines/m1", `{"collect":{"logs":"off","docker":false,"files":[]}}`, 204, "collect m1 {off false []}"},
+		{"PUT", "/api/v2/machines/m1", `{}`, 400, ""},
+		{"PUT", "/api/v2/machines/m1", `{"sometimesOff":false,"collect":{"logs":"off","docker":false,"files":[]}}`, 400, ""},
 		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"cron","name":"backup","user":"root","quiet":true}`, 204, "quiet m1 cron backup root true"},
 		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"cron","name":"backup"}`, 400, ""},
 		{"POST", "/api/v2/machines/m1/token", "", 200, "rotate m1"},

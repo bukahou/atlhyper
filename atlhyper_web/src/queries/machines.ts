@@ -4,7 +4,7 @@
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import {
   addMachine, getMachine, getMachineHistory, getMachines, removeMachine, rotateMachineToken, setMachineItemQuiet, updateMachine,
-  type Machine, type MachineAddInput, type MachineIssued, type MachineItemQuietInput,
+  type Machine, type MachineAddInput, type MachineIssued, type MachineItemQuietInput, type MachineUpdateInput,
 } from "@/api/machines";
 import { withFields } from "@/lib/unreadable";
 import { machineKeys } from "./keys";
@@ -72,11 +72,11 @@ export function rotateMachineTokenMutation() {
   });
 }
 
-/** 改它平时会不会关机 */
+/** 改它平时会不会关机，或收什么；一次改一样 */
 export function updateMachineMutation() {
   return mutationOptions({
-    mutationFn: async ({ id, sometimesOff }: { id: string; sometimesOff: boolean }) => {
-      await updateMachine(id, sometimesOff);
+    mutationFn: async ({ id, ...change }: { id: string } & MachineUpdateInput) => {
+      await updateMachine(id, change);
     },
     onSuccess: (_nothing, _input, _onMutateResult, context) => refresh(context.client),
   });

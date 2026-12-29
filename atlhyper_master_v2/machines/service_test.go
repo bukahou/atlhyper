@@ -44,7 +44,7 @@ func newService(t *testing.T, repo database.MachineRepository) *Service {
 
 func mustAdd(t *testing.T, s *Service, cluster, name string) (Machine, string) {
 	t.Helper()
-	m, token, err := s.Add(t.Context(), cluster, name, false, "alice")
+	m, token, err := s.Add(t.Context(), cluster, name, false, NothingMore(), "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestAdd_Names(t *testing.T) {
 	}{
 		{"c1", "backup-01", ErrNameTaken}, {"c1", "node-1", ErrNameTaken}, {"c1", "Backup 02", machine.ErrInvalidName}, {"c9", "backup-02", ErrNoCluster},
 	} {
-		if _, token, err := s.Add(t.Context(), tc.cluster, tc.name, false, "alice"); !errors.Is(err, tc.want) || token != "" {
+		if _, token, err := s.Add(t.Context(), tc.cluster, tc.name, false, NothingMore(), "alice"); !errors.Is(err, tc.want) || token != "" {
 			t.Errorf("%s %s：%v，要 %v", tc.cluster, tc.name, err, tc.want)
 		}
 	}

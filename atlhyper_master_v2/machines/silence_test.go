@@ -32,7 +32,7 @@ func newSilenceRig(t *testing.T, names ...string) *silenceRig {
 	r := &silenceRig{t: t, repo: openMachineRepo(t), now: time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC), ids: map[string]string{}, quiet: map[string]bool{}}
 	r.restart()
 	for _, name := range names {
-		m, _, err := r.s.Add(t.Context(), "c1", strings.Trim(name, "?!"), strings.HasSuffix(name, "?"), "alice") // 带问号的平时会关机，带叹号的从来没有装上
+		m, _, err := r.s.Add(t.Context(), "c1", strings.Trim(name, "?!"), strings.HasSuffix(name, "?"), NothingMore(), "alice") // 带问号的平时会关机，带叹号的从来没有装上
 		if err != nil {
 			t.Fatal(err)
 		}

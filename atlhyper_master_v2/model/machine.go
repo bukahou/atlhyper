@@ -46,6 +46,12 @@ type MachineView struct {
 	SilentSince  *string    `json:"silentSince"` // 从什么时候起没有声音；有声音为 null
 	SometimesOff bool       `json:"sometimesOff"`
 
+	// Collect 收什么；Outdated 改过之后那台机器上还没有再跑一次命令
+	Collect  MachineCollect `json:"collect"`
+	Outdated bool           `json:"outdated"`
+	// Reads 最近一次装的时候，要收的各样读不读得了；从来没有送回来过时是空的
+	Reads []MachineRead `json:"reads"`
+
 	CreatedAt     string `json:"createdAt"`
 	CreatedBy     string `json:"createdBy"` // 看不了「谁做的」的人为空
 	TokenIssuedAt string `json:"tokenIssuedAt"`
@@ -88,12 +94,14 @@ type MachineSilence struct {
 
 // MachineAddInput 登记一台
 type MachineAddInput struct {
-	ClusterID    string `json:"clusterId"`
-	Name         string `json:"name"`
-	SometimesOff bool   `json:"sometimesOff"`
+	ClusterID    string         `json:"clusterId"`
+	Name         string         `json:"name"`
+	SometimesOff bool           `json:"sometimesOff"`
+	Collect      MachineCollect `json:"collect"`
 }
 
-// MachineUpdateInput 改一台；必填，缺了不当成关
+// MachineUpdateInput 改一台；一次正好改一样
 type MachineUpdateInput struct {
-	SometimesOff *bool `json:"sometimesOff"`
+	SometimesOff *bool           `json:"sometimesOff"`
+	Collect      *MachineCollect `json:"collect"`
 }

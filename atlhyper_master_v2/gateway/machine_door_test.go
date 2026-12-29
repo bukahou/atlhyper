@@ -3,6 +3,8 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +23,7 @@ type fakeIntake struct {
 	result machines.UploadResult
 	got    []machines.Upload
 	body   string
+	report string
 }
 
 func (f *fakeIntake) Identify(token string) (machines.Machine, bool) {
@@ -38,8 +41,17 @@ func (f *fakeIntake) Receive(_ context.Context, _ machines.Machine, up machines.
 
 func (f *fakeIntake) StationReady(cluster string) bool { return cluster == "c1" }
 
-func (f *fakeIntake) CollectorConfig(m machines.Machine) ([]byte, error) {
-	return []byte("receivers: {} # " + m.Name), nil
+func (f *fakeIntake) CollectorConfig(m machines.Machine, part machines.ConfigPart) ([]byte, error) {
+	return fmt.Appendf(nil, "receivers: {} # %s %+v", m.Name, part), nil
+}
+
+func (f *fakeIntake) CollectPlan(machines.Machine) string { return "revision=ab\nlogs=off\n" }
+
+func (f *fakeIntake) NoteInstalled(_ context.Context, m machines.Machine, report string) error {
+	if f.report = m.Name + " " + report; report == "bad" {
+		return errors.New("读不懂")
+	}
+	return nil
 }
 
 func machineRequest(method, path, token, body string) *http.Request {
@@ -62,13 +74,13 @@ func answer(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 func TestMachineDoor_Token(t *testing.T) {
 	intake := &fakeIntake{}
 	h := newMachineDoor(MachineDoorConfig{Machines: intake})
-	for _, c := range []struct{ method, path string }{{"POST", "/ingest/v1/metrics"}, {"POST", "/ingest/v1/logs"}, {"GET", "/ingest/v1/config"}, {"GET", "/ingest/v1/status"}} {
+	for _, c := range []struct{ method, path string }{{"POST", "/ingest/v1/metrics"}, {"POST", "/ingest/v1/logs"}, {"GET", "/ingest/v1/config"}, {"GET", "/ingest/v1/plan"}, {"GET", "/ingest/v1/status"}, {"POST", "/ingest/v1/installed"}} {
 		for name, token := range map[string]string{"没带": "", "不对的": machineToken + "x", "集群的": "atlk_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"} {
 			if rec := answer(h, machineRequest(c.method, c.path, token, "x")); rec.Code != http.StatusUnauthorized {
 				t.Errorf("%s %s，令牌%s：%d", c.method, c.path, name, rec.Code)
 			}
 		}
-		if rec := answer(h, machineRequest(c.method, c.path, machineToken, "x")); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+		if rec := answer(h, machineRequest(c.method, c.path, machineToken, "x")); rec.Code >= http.StatusMultipleChoices || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%s %s：%d %v", c.method, c.path, rec.Code, rec.Header())
 		}
 	}
@@ -129,6 +141,9 @@ func TestMachineDoor_Limits(t *testing.T) {
 			t.Fatalf("还没到上限：%d", rec.Code)
 		}
 	}
+	if rec := answer(h, machineRequest("POST", "/ingest/v1/logs", machineToken, "x")); rec.Code != http.StatusOK {
+		t.Errorf("指标与日志各算各的：%d", rec.Code)
+	}
 	if rec := send("192.0.2.2", machineToken); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("一台送得太密，换个地址也一样：%d %v", rec.Code, rec.Header())
 	}
@@ -144,13 +159,27 @@ func TestMachineDoor_Limits(t *testing.T) {
 }
 
 func TestMachineDoor_ScriptAndSettings(t *testing.T) {
-	h := newMachineDoor(MachineDoorConfig{Machines: &fakeIntake{}})
+	intake := &fakeIntake{}
+	h := newMachineDoor(MachineDoorConfig{Machines: intake})
 	script := answer(h, httptest.NewRequest("GET", installScriptPath, nil))
 	if script.Code != http.StatusOK || !strings.HasPrefix(script.Body.String(), "#!/bin/sh\n") || !strings.HasPrefix(script.Header().Get("Content-Type"), "text/x-shellscript") {
 		t.Errorf("脚本：%d %v", script.Code, script.Header())
 	}
-	if got := answer(h, machineRequest("GET", "/ingest/v1/config", machineToken, "")).Body.String(); got != "receivers: {} # backup-01" {
-		t.Errorf("配置：%q", got)
+	for query, want := range map[string]string{"": "{Docker:false NoJournal:false}", "?part=docker": "{Docker:true NoJournal:false}", "?without=journal": "{Docker:false NoJournal:true}"} {
+		if got := answer(h, machineRequest("GET", "/ingest/v1/config"+query, machineToken, "")).Body.String(); got != "receivers: {} # backup-01 "+want {
+			t.Errorf("配置 %s：%q", query, got)
+		}
+	}
+	if got := answer(h, machineRequest("GET", "/ingest/v1/plan", machineToken, "")).Body.String(); got != "revision=ab\nlogs=off\n" {
+		t.Errorf("收什么：%q", got)
+	}
+	for body, want := range map[string]int{"revision=ab\n": 204, "bad": 400, strings.Repeat("x", maxInstalled+1): 400} {
+		if rec := answer(h, machineRequest("POST", "/ingest/v1/installed", machineToken, body)); rec.Code != want {
+			t.Errorf("送回来 %.20q：%d，要 %d", body, rec.Code, want)
+		}
+	}
+	if intake.report != "backup-01 bad" && intake.report != "backup-01 revision=ab\n" {
+		t.Errorf("太大的也交过去了：%.40q", intake.report)
 	}
 	if got := answer(h, machineRequest("GET", "/ingest/v1/status", machineToken, "")).Body.String(); got != "machine=backup-01\nstation=true\nreceived=1700000000\n" {
 		t.Errorf("状态：%q", got)

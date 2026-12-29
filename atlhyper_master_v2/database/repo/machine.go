@@ -47,6 +47,14 @@ func (r *machineRepo) SetSometimesOff(ctx context.Context, id string, sometimesO
 	return r.requireOne(ctx)(r.dialect.UpdateSometimesOff(id, sometimesOff))
 }
 
+func (r *machineRepo) SetCollect(ctx context.Context, id, collect string) error {
+	return r.requireOne(ctx)(r.dialect.UpdateCollect(id, collect))
+}
+
+func (r *machineRepo) SetInstalled(ctx context.Context, id, installed string) error {
+	return r.requireOne(ctx)(r.dialect.UpdateInstalled(id, installed))
+}
+
 func (r *machineRepo) SetToken(ctx context.Context, id, tokenHash string, issuedAt time.Time) error {
 	return r.requireOne(ctx)(r.dialect.UpdateToken(id, tokenHash, issuedAt))
 }
