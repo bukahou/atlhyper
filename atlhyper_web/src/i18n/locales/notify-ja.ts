@@ -102,7 +102,6 @@ export const jaNotifications: NotificationsTranslations = {
   },
   smtp: {
     title: "メール送信設定",
-    notConfigured: "メール受信者を使うには、先に送信設定を行ってください",
     notConfiguredHint: "設定するまで、メール受信者への通知とテスト送信はすべて失敗します。",
     configure: "設定する",
     server: "SMTP サーバー",

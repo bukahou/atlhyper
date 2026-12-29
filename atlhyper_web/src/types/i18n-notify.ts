@@ -65,8 +65,7 @@ interface NotifyReceiversTabTranslations {
 /** 「接收人」页签顶部的邮件发件设置（全局 SMTP） */
 interface NotifySMTPTranslations {
   title: string;
-  /** 还没配置时的醒目提示 */
-  notConfigured: string;
+  /** 还没配置时，邮件接收人会怎样 */
   notConfiguredHint: string;
   configure: string;
   // 字段（查看与编辑共用；EmailFormFields 的文案）

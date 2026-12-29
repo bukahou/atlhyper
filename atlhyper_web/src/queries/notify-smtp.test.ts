@@ -7,10 +7,12 @@ const api = vi.hoisted(() => ({
   updateNotifySMTP: vi.fn(),
 }));
 vi.mock("@/api/notify", () => api);
+const refreshMe = vi.hoisted(() => vi.fn());
+vi.mock("@/store/authStore", () => ({ useAuthStore: { getState: () => ({ refreshMe }) } }));
 
 import { sealCredential } from "@/lib/notify-receiver-input";
 import type { NotifySMTP, NotifySMTPSettings } from "@/types/notify";
-import { notifyKeys } from "./keys";
+import { adminKeys, notifyKeys, sessionKeys } from "./keys";
 import { notifySMTPQuery, saveNotifySMTPMutation } from "./notify-smtp";
 
 const smtpKey = notifyKeys.smtp();
@@ -23,6 +25,7 @@ const savedSMTP: NotifySMTP = {
   fromAddress: "",
   passwordConfigured: true,
   updatedAt: "2026-11-15T00:00:00Z",
+  accountMails: [{ sentAt: "2026-11-15T01:00:00Z", kind: "first_password", status: "success", errorKind: "" }],
 };
 const settings: NotifySMTPSettings = {
   host: "smtp.example.com",
@@ -89,6 +92,16 @@ describe("saveNotifySMTPMutation", () => {
     expect(saved).toEqual(savedSMTP);
     expect(api.updateNotifySMTP).toHaveBeenCalledWith({ ...settings, password: PASSWORD_PLAINTEXT });
     expect(client.getQueryData(smtpKey)).toEqual(savedSMTP);
+  });
+
+  it("登录的验证码也用它寄：能不能寄、成员能不能给链接、自己改密码凭什么都重取", async () => {
+    api.updateNotifySMTP.mockResolvedValue({ data: { message: "已保存", data: savedSMTP } });
+    const client = new QueryClient();
+    for (const key of [sessionKeys.accountRules(), adminKeys.users()]) client.setQueryData(key, {});
+    refreshMe.mockClear();
+    await runMutation(client, saveNotifySMTPMutation(), { settings, takePassword: sealCredential("") });
+    for (const key of [sessionKeys.accountRules(), adminKeys.users()]) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(refreshMe).toHaveBeenCalledTimes(1);
   });
 
   it("密码留空：请求体里是空串（保持原值）", async () => {

@@ -158,7 +158,11 @@ export interface NotifySMTP extends NotifySMTPSettings {
   passwordConfigured: boolean;
   /** 从没保存过 = null（与本文件「没有用空串」的约定不同，以接口契约为准） */
   updatedAt: string | null;
+  /** 最近给成员寄的信（验证码、邮箱被改了的通知）寄成没有，新的在前 */
+  accountMails: AccountMail[];
 }
+
+export type AccountMail = components["schemas"]["AccountMail"];
 
 /**
  * PUT /api/v2/notify/smtp 的请求体。

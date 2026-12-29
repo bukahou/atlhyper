@@ -73,6 +73,11 @@ export const MOCK_NOTIFY_SMTP: NotifySMTP = {
   fromAddress: "",
   passwordConfigured: true,
   updatedAt: "2026-10-01T08:55:00Z",
+  accountMails: [
+    { sentAt: "2026-10-03T01:20:00Z", kind: "forgot_password", status: "success", errorKind: "" },
+    { sentAt: "2026-10-02T06:45:00Z", kind: "first_password", status: "failed", errorKind: "timeout" },
+    { sentAt: "2026-10-01T09:10:00Z", kind: "first_password", status: "success", errorKind: "" },
+  ],
 };
 
 /** 演示规则指向的接收人（与真实接口一样由「后端」补上名字；演示数据里按上面的接收人清单对出来） */

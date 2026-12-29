@@ -106,7 +106,6 @@ export const enNotifications: NotificationsTranslations = {
   },
   smtp: {
     title: "Email sending",
-    notConfigured: "Email receivers need email sending to be set up first",
     notConfiguredHint: "Until then, notifications and tests to email receivers fail.",
     configure: "Set up",
     server: "SMTP server",

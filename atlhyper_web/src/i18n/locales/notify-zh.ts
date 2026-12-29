@@ -100,7 +100,6 @@ export const zhNotifications: NotificationsTranslations = {
   },
   smtp: {
     title: "邮件发件设置",
-    notConfigured: "邮件接收人需要先配置发件设置",
     notConfiguredHint: "配置之前，发给邮件接收人的通知与测试发送都会失败。",
     configure: "配置",
     server: "SMTP 服务器",

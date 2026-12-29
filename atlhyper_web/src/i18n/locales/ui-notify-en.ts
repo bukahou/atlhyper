@@ -7,7 +7,19 @@ import type { notifyZh } from "./ui-notify-zh";
 export const notifyEn: typeof notifyZh = {
   tabs: { recv: "Receivers", rule: "Rules", cond: "Alert conditions", silence: "Silences", maintenance: "Maintenance windows", sent: "Sent", policy: "Policy" },
   cond: notifyCondEn,
-  smtpAside: "The account that sends email, shared by all email receivers",
+  smtpAside: "The account that sends email, used for email receivers and sign-in codes",
+  smtpForCodes: "Sign-in codes are sent with it too: for people here for the first time, forgotten passwords and password changes.",
+  smtpMissingCodes: "Until this is set up, members can’t get codes: anyone who forgets a password has to ask an admin, and you have to hand registration links to the members you add.",
+  accountMails: {
+    title: "Recent emails to members",
+    none: "None sent yet",
+    kinds: { first_password: "Code to set a first password", forgot_password: "Code for a forgotten password", change_password: "Code to change a password", add_email: "Code to add an email", email_changed: "Notice that the email was changed" },
+    status: { sending: "Not finished", success: "Sent", failed: "Not sent" },
+    errors: {
+      "": "", timeout: "The mail server didn’t respond in time", unreachable: "Can’t reach the mail server", rejected: "The mail server rejected it", auth: "The mail server didn’t accept the sign-in", config: "The sending settings have a problem", other: "Sending failed",
+      hourly_limit: "Too many were sent this hour, so it wasn’t sent",
+    },
+  },
   smtpServer: "Server",
   secretKept: "Saved, not shown",
   modify: "Edit",
