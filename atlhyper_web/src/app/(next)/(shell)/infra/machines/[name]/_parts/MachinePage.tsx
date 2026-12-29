@@ -57,7 +57,7 @@ export function MachinePage() {
     <main className="content">
       <MachineHeader machine={machine} clusterId={clusterId} onRemoved={() => router.push(paths.infra())} />
       <MachineLine machine={machine} intake={list.data?.intake ?? "ready"} />
-      <CollectNotes machine={machine} list={list.data} />
+      <CollectNotes machine={machine} list={list.data} drop={detail.data?.logDrop} />
       <NodeCharts history={history} size={machine} nic={detail.data?.node?.nic} />
       <ScriptsCard query={detail} />
       <ContainersCard query={detail} />

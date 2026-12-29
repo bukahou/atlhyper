@@ -11,7 +11,6 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
 import { machineLogPagesQuery, machineQuery, machinesQuery } from "@/queries/machines";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
@@ -19,12 +18,13 @@ import { crossesDays, rowTime } from "@/ui/format/time";
 import { usePageRange } from "@/ui/hooks/usePageRange";
 import { uiRangeParams } from "@/ui/hooks/useUiRange";
 import { LogBars, LogLegend } from "@/ui/logs/LogBars";
+import { LogDropNote } from "@/ui/logs/LogDropNote";
 import { LogsOf } from "@/ui/logs/LogsOf";
 import { MachineLogRows } from "@/ui/logs/MachineLogRows";
 import { paths } from "@/ui/paths";
 import { Btn, Chip } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
-import { Card, Empty, Note, PageHeader } from "@/ui/primitives/layout";
+import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -85,7 +85,7 @@ function Logs({ id, canRead }: { id: string; canRead: boolean }) {
       </section>
       {drop && (
         <Card className="c12">
-          <div className="card-bd"><Note tone="warn">{fill(s.dropped, { n: grouped(drop.lines), size: formatBytes(drop.bytes, 1), limit: formatBytes(drop.bytesPerMinute, 0) })}</Note></div>
+          <div className="card-bd"><LogDropNote drop={drop} /></div>
         </Card>
       )}
       <Card className="c12" title={t.ui.logs.chart.title} aside={<LogLegend />}>

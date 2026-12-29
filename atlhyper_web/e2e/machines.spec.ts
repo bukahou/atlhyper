@@ -259,6 +259,7 @@ test("详情：没有声音时说清楚，没有封锁这一类节点的操作�
   await app.open(paths.machine("report-vm"));
   await expect(page.getByText(s.collect.unread.docker.missing)).toBeVisible();
   await expect(page.getByText(fill(s.collect.unread.file.denied, { path: "/srv/report/run.log" }))).toBeVisible();
+  await expect(page.getByText(/48,210/)).toBeVisible(); // 日志写得太多、没存下来的
   await app.open(paths.machine("nobody"));
   await expect(page.getByText(fill(s.page.notFound, { name: "nobody" }))).toBeVisible();
 });
