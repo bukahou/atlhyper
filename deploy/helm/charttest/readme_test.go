@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/model_v3/apm"
+
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -67,7 +69,7 @@ func TestREADME_CommandsMatchChart(t *testing.T) {
 		mentioned := valueName.FindAllStringSubmatch(section, -1)
 		old := oldNames(t, path) // 对照表里 v3 的名字，另有测试核对
 		for _, m := range append(mentioned, setFlag.FindAllStringSubmatch(section, -1)...) {
-			if !hasValue(defaults, strings.Split(m[1], ".")) && !old[m[1]] {
+			if !hasValue(defaults, strings.Split(m[1], ".")) && !old[m[1]] && !slices.Contains(apm.RequestDurationMetrics, m[1]) {
 				t.Errorf("%s 提到的 %s 不在 values.yaml 里", path, m[1])
 			}
 		}

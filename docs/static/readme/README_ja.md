@@ -256,7 +256,7 @@ Station は Collector の ClickHouse exporter が書く標準のテーブルを�
 
 必要なもの：
 
-- Kubernetes 1.29 以降、Helm 3.14 以降。
+- Linux ノード（amd64 または arm64）の Kubernetes 1.29 以降と、Helm 3.14 以降。[対応環境](#対応環境)も参照してください。
 - デフォルトの StorageClass（または `persistence.storageClass`）と、合計 21 GiB のボリューム。
 - ClusterRole を作成できる権限。
 - metrics-server を推奨します。ノードと Pod の CPU・メモリ使用量はここから取得します。
@@ -272,6 +272,17 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
+**v4 はまだ正式リリースされていません**。上のコマンドが求めるイメージはまだ存在しないため、それまでは `dev` ブランチを使い、イメージを自分で指定してください。[controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller) と [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) のそれぞれで最新の `dev-…` タグを使います。変更のあったほうだけがビルドされるため、2 つのタグはたいてい異なります。
+
+```bash
+git clone --branch dev https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster \
+  --set master.imageTag=<controller-tag> --set station.imageTag=<station-tag>
+```
+
 `clusterId` は AtlHyper でのこのクラスターの名前です。イメージは GitHub Container Registry（ghcr.io）から取得し、チャートに書かれた正式バージョン（`Chart.yaml` の `appVersion`）を使います。別のビルドを使う場合は、`image.tag` に [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) イメージの公開済みタグを指定します。2 つのタグが異なる場合は `master.imageTag`、`station.imageTag` を個別に指定します。
 
 Web UI を開き、`admin` と生成されたパスワードでサインインします。
@@ -285,6 +296,9 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 
 アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。ヘルスチェックのトレースは保存しません：`/actuator/health`、`/healthz`、`/livez`、`/readyz`、`/health`、`/-/healthy`、`/-/ready`。
 
+- **アプリケーションがトレースの一部だけを送る場合**、その割合がトレースに書かれていれば（`tracestate` の `ot=th:`。Collector の `probabilistic_sampler` が書きます）、毎秒のリクエスト数と件数を割合で戻して表示します。各言語の SDK が既定で使うサンプラーは割合を書きません。アプリケーションが `http.server.request.duration` メトリクスも送っていれば、AtlHyper が両者を比べてサービスに印を付けます。このときの件数は届いた分だけです。エラー率とレイテンシはどちらの場合も正しく出ます。
+- **自前の Collector を経由して送る場合**は、その Collector に `k8sattributes` プロセッサーを追加してください。データに Pod の名前がないと、AtlHyper はサービスがどこで動いているか判断できません。
+
 #### インストールされるもの
 
 | Pod | 役割 | コンテナ | ボリューム |
@@ -294,6 +308,16 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 | `atlhyper-agent-…` | Agent。ノードごとに 1 つ | `node-exporter`、`collector` | - |
 
 チャートは常に Master 1 つと Station 1 つを一緒にインストールします。Station だけをインストールして、別のクラスターの Master に接続することはまだできません。
+
+#### 対応環境
+
+| | 環境 | 知っておくこと |
+|---|---|---|
+| **正式対応** | 自分で運用する Kubernetes と k3s（1.29 以降）。amd64・arm64 の Linux ノード。OpenTelemetry を送るアプリケーションと、何も送らないアプリケーション | ここでの問題は不具合です。ご報告ください。入口のリクエスト数・エラー率・レイテンシは、いまのところ Cilium Gateway API からのみ取得します。ingress-nginx と Traefik では外部プローブが見られます |
+| **使えるが一部は見られない** | 通常ノードの EKS・GKE・AKS。Envoy Gateway、Istio、Linkerd。OpenShift。Prometheus メトリクスしかないアプリケーション | マネージドクラスターのコントロールプレーンは見えません。ほかのゲートウェイとサービスメッシュは外部プローブだけです。OpenShift では Agent（ノードのネットワークとファイルシステムを使います）を許可する必要があり、Route は読みません。アプリケーションの Prometheus メトリクスは収集しません |
+| **非対応** | Windows ノード。GKE Autopilot と EKS Fargate。IPv6 のみのクラスター。F5 の NGINX Ingress Controller のリクエスト数。HTTP 以外の入口。クラスターの外のマシン | Windows ノードが混ざったクラスターでは、そのノードには何も置かず、ほかは普段どおり動きます。Autopilot と Fargate では Agent を動かせません。テレメトリーを受け取るポートは IPv4 で待ち受けます |
+
+これまで AtlHyper を長く動かしたのは、Kubernetes 1.32 と Cilium の組み合わせだけです。表のほかの部分は、各製品のドキュメントと、実際のクラスターを使わないテストに基づきます。違いがあればお知らせください。
 
 #### よく使う設定
 

@@ -256,7 +256,7 @@ One command installs the Master, a Station and an Agent on every node into one n
 
 You need:
 
-- Kubernetes 1.29 or later and Helm 3.14 or later.
+- Kubernetes 1.29 or later with Linux nodes (amd64 or arm64), and Helm 3.14 or later. See [Supported environments](#supported-environments).
 - A default StorageClass (or `persistence.storageClass`) and 21 GiB of volumes.
 - Permission to create ClusterRoles.
 - metrics-server is recommended: it provides the CPU and memory use of nodes and Pods.
@@ -272,6 +272,17 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
+**v4 has not been released yet**, so the images this command asks for do not exist. Until then take the `dev` branch and name the images yourself, the newest `dev-…` tag of [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller) and of [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station). The two tags usually differ: an image is built only when its part changed.
+
+```bash
+git clone --branch dev https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster \
+  --set master.imageTag=<controller-tag> --set station.imageTag=<station-tag>
+```
+
 `clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller) and [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) images; when their tags differ, set `master.imageTag` and `station.imageTag`.
 
 Open the web UI and sign in as `admin` with the generated password:
@@ -285,6 +296,9 @@ By default the web UI and the API are reachable only inside the cluster: no Ingr
 
 Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP). Traces of health checks are not kept: `/actuator/health`, `/healthz`, `/livez`, `/readyz`, `/health` and `/-/healthy`, `/-/ready`.
 
+- **If applications send only a share of their traces**, requests per second and request counts are scaled back up as long as the traces say what the share is (the `ot=th:` entry of `tracestate`, which the Collector's `probabilistic_sampler` writes). The samplers the SDKs use by default do not write it. If the application also sends the metric `http.server.request.duration`, AtlHyper compares the two and marks the service; the counts then cover only what arrived. Error rate and latency are right in both cases.
+- **If they send through a Collector of your own**, add its `k8sattributes` processor. Without the names of the Pods in the data, AtlHyper cannot tell where a service runs.
+
 #### What is installed
 
 | Pod | What it does | Containers | Volume |
@@ -294,6 +308,16 @@ Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-colle
 | `atlhyper-agent-…` | The Agent, one Pod per node | `node-exporter`, `collector` | - |
 
 The chart always installs a Master together with one Station. It cannot yet install a Station alone that reports to a Master in another cluster.
+
+#### Supported environments
+
+| | Environments | What to know |
+|---|---|---|
+| **Supported** | Kubernetes you run yourself and k3s, 1.29 or later; Linux nodes on amd64 and arm64; applications that send OpenTelemetry, and applications that send nothing | A problem here is a bug, please report it. Requests, error rate and latency of the ingress come from the Cilium Gateway API only so far; with ingress-nginx and Traefik you see the external probes |
+| **Works, with gaps** | EKS, GKE and AKS with ordinary nodes; Envoy Gateway, Istio, Linkerd; OpenShift; applications that only have Prometheus metrics | The control plane of a managed cluster cannot be seen. Other gateways and service meshes: external probes only. OpenShift must allow the Agents (host network, file system of the node), and its Routes are not read. Prometheus metrics of applications are not collected |
+| **Not supported** | Windows nodes; GKE Autopilot and EKS Fargate; clusters with IPv6 only; request figures of F5's NGINX Ingress Controller; ingress that is not HTTP; machines outside a cluster | Windows nodes in a mixed cluster are left alone, the rest works. Autopilot and Fargate do not allow the Agents. The telemetry ports listen on IPv4 |
+
+So far AtlHyper has run for longer only on Kubernetes 1.32 with Cilium. The rest of this table comes from the documentation of those products and from tests without a real cluster, so tell us when something differs.
 
 #### Common settings
 

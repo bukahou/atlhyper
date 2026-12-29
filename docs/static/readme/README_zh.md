@@ -255,7 +255,7 @@ Station 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指�
 
 需要：
 
-- Kubernetes 1.29 或更新，Helm 3.14 或更新。
+- Kubernetes 1.29 或更新，Linux 节点（amd64 或 arm64），Helm 3.14 或更新。见[支持哪些环境](#支持哪些环境)。
 - 有默认的 StorageClass（或指定 `persistence.storageClass`），能建共 21 GiB 的存储卷。
 - 能建 ClusterRole 的权限。
 - 建议有 metrics-server：节点与 Pod 的 CPU、内存用量从它来。
@@ -271,6 +271,17 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
+**v4 还没有正式版**，上面这条命令要的镜像还不存在。在那之前用 `dev` 分支，并自己写明镜像：[controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller) 与 [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) 各取最新的那个 `dev-…` 标签。两个标签多半不同：只有改到的那一个才会重新构建。
+
+```bash
+git clone --branch dev https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster \
+  --set master.imageTag=<controller-tag> --set station.imageTag=<station-tag>
+```
+
 `clusterId` 是这个集群在 AtlHyper 里的名字。镜像从 GitHub 的容器仓库（ghcr.io）拉，用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) 两个镜像已发布的标签；两个标签不同时，分别设 `master.imageTag`、`station.imageTag`。
 
 打开页面，用 `admin` 和生成的密码登录：
@@ -284,6 +295,9 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 
 应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。健康检查的链路不收：`/actuator/health`、`/healthz`、`/livez`、`/readyz`、`/health`，以及 `/-/healthy`、`/-/ready`。
 
+- **应用只送一部分链路时**，只要链路里写着送了几成（`tracestate` 里的 `ot=th:`，采集器的 `probabilistic_sampler` 会写），每秒请求数与次数就按比例乘回去。各语言 SDK 默认的采样不写它。应用同时发 `http.server.request.duration` 这个指标的话，AtlHyper 拿两边对一对、在服务上标出来，这时的次数只是收到的。错误率与延迟两种情况都是对的。
+- **应用先发给你自己的采集器再转过来时**，给那个采集器加上 `k8sattributes` 处理器。数据里没有 Pod 的名字，AtlHyper 就说不出服务跑在哪。
+
 #### 装了什么
 
 | Pod | 做什么 | 容器 | 存储卷 |
@@ -293,6 +307,16 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `atlhyper-agent-…` | Agent，每台节点一个 | `node-exporter`、`collector` | - |
 
 安装包总是把一个主控和一个 Station 装在一起，还不能只装一个 Station、让它连到别的集群里的主控。
+
+#### 支持哪些环境
+
+| | 环境 | 要知道的 |
+|---|---|---|
+| **正式支持** | 自己装的 Kubernetes 与 k3s，1.29 或更新；amd64、arm64 的 Linux 节点；应用发 OpenTelemetry 的，或什么都不发的 | 这里出的问题算缺陷，请报给我们。入口的请求数、错误率、延迟目前只能从 Cilium Gateway API 取；用 ingress-nginx、Traefik 的看得到外部探测 |
+| **能用，会少几样** | EKS、GKE、AKS 的普通节点；Envoy Gateway、Istio、Linkerd；OpenShift；应用只有 Prometheus 指标的 | 托管集群的控制面看不到。别的网关与服务网格只有外部探测。OpenShift 要放行 Agent（用节点的网络与文件系统），它的 Route 不读。应用的 Prometheus 指标不收 |
+| **不支持** | Windows 节点；GKE Autopilot、EKS Fargate；只有 IPv6 的集群；F5 的 NGINX Ingress Controller 的请求数；不是 HTTP 的入口；集群外面的机器 | 混着 Windows 节点的集群里，那几台不装，别的照常。Autopilot 与 Fargate 不许装 Agent。接收数据的端口只听 IPv4 |
+
+到现在为止，AtlHyper 只在 Kubernetes 1.32 加 Cilium 上跑过比较久。表里别的来自那些产品的文档，与不连真实集群的测试，和你看到的不一样时请告诉我们。
 
 #### 常用设置
 
