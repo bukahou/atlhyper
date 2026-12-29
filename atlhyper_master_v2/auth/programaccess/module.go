@@ -18,6 +18,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/resource"
 	"github.com/bukahou/akasha/pkg/idp/store/sqlstore"
 
+	"AtlHyper/atlhyper_master_v2/auth/reconfirm"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/clientip"
 	"AtlHyper/common/logger"
@@ -83,7 +84,7 @@ func newProgramAccess(cfg Config, offered []resource.Scope) (*ProgramAccess, err
 		Server:          mcpaccess.Server{URL: issuer + EndpointPath, Name: serverName, Scopes: offered, InitialScopes: names},
 		Secret:          string(secret),
 		TrustedPrograms: a.trusted,
-		Accounts:        usableMembers{cfg.Users},
+		Accounts:        usableMembers{users: cfg.Users, reconfirm: cfg.Reconfirm},
 		Records:         boundedRecords{records, cfg.DB},
 		RequestPage:     func(handle string) string { return pageAddress(RequestParam, handle) },
 		RequestFailed:   requestFailed,
@@ -161,14 +162,24 @@ func (a *ProgramAccess) Stop() {
 }
 
 // usableMembers 内核每次连接、续期、核对令牌都来问：这个成员现在能不能用
-type usableMembers struct{ users Users }
+type usableMembers struct {
+	users     Users
+	reconfirm *reconfirm.Schedule
+}
 
 func (m usableMembers) AccountUsable(ctx context.Context, id account.UserID) (bool, error) {
 	user, err := m.users.GetByID(ctx, accountID(id))
 	if err != nil {
 		return false, fmt.Errorf("读账号: %w", err)
 	}
-	return usable(user), nil
+	if !usable(user) {
+		return false, nil
+	}
+	if !isCall(ctx) && m.reconfirmDue(user) {
+		log.InfoContext(ctx, "他要用外部账号重新登录一次，之后外部程序才能续期、才能连接", "user_id", user.ID, "provider", user.Upstream)
+		return false, nil
+	}
+	return true, nil
 }
 
 // usable 服务账号不是人，不能授权程序（它有自己的令牌）

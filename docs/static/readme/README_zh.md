@@ -732,6 +732,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_OIDC_DISPLAY_NAME` | 否 | `SSO` | 登录按钮上的名字 |
 | `MASTER_OIDC_ALLOWED_EMAILS`、`MASTER_OIDC_ALLOWED_DOMAINS` | 否 | - | 谁能用外部账号来申请：邮箱与域名，逗号分隔；都不填 = 谁都能。每个人仍要管理员批准 |
 | `MASTER_OIDC_IDENTITY_KEY` | 否 | 与 issuer 相同 | 外部账号记在哪个签发方名下。只有那边换了 issuer 时才用填 |
+| `MASTER_OIDC_PROVIDERS` | 否 | - | 同时开几家时，它们的上游名，逗号分隔。每一家有自己的 `MASTER_OIDC_<名>_ISSUER`、`_CLIENT_ID`、`_CLIENT_SECRET`（三项必填）、`_DISPLAY_NAME`、`_IDENTITY_KEY`、`_TRUSTED_DOMAINS` 与 `_REAUTH_DAYS`。不能和上面只有一家时的变量一起用 |
 | `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Station 令牌的校验：`off` / `warn` / `enforce`，其他值启动失败 |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Station 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | 见配置 | 单份快照的大小上限 |
@@ -830,6 +831,33 @@ issuer 要与那边的发现文档里写的逐字相同，末尾有斜杠就带�
 **连不上那边时**，只影响这一种登录：按钮会写明，恢复后自己又能用。
 
 **那边换了 issuer 的地址**、而人都没变时，把 `MASTER_OIDC_IDENTITY_KEY` 设成原来的 issuer，以前的账号才认得出来。平时不用填，填了就不要再改。
+
+**同时开几家。** 把上游名列进 `MASTER_OIDC_PROVIDERS`，每一家用自己的一组变量 `MASTER_OIDC_<名>_…`；`<名>` 是大写的上游名，`-` 写成 `_`。`MASTER_OIDC_COOKIE_SECRET` 仍是几家共用一个；客户端密钥（`MASTER_OIDC_GOOGLE_CLIENT_SECRET` 等）同样从自己的 Secret 里取：
+
+```yaml
+    - { name: MASTER_OIDC_PROVIDERS, value: "google,microsoft" }
+    - { name: MASTER_OIDC_GOOGLE_ISSUER, value: "https://accounts.google.com" }
+    - { name: MASTER_OIDC_GOOGLE_DISPLAY_NAME, value: Google }
+    - { name: MASTER_OIDC_GOOGLE_CLIENT_ID, value: "<client-id>" }
+    - { name: MASTER_OIDC_MICROSOFT_ISSUER, value: "https://login.microsoftonline.com/<tenant-id>/v2.0" }
+    - { name: MASTER_OIDC_MICROSOFT_DISPLAY_NAME, value: Microsoft }
+    - { name: MASTER_OIDC_MICROSOFT_CLIENT_ID, value: "<client-id>" }
+    - { name: MASTER_OIDC_MICROSOFT_TRUSTED_DOMAINS, value: "example.com" }
+    - { name: MASTER_OIDC_MICROSOFT_REAUTH_DAYS, value: "7" }
+```
+
+每一家有自己的按钮和自己的重定向 URI（把上面地址里的 `google` 换成它的名字），一家连不上不影响别家。同一个人在两家是两个账号。只有一家时的写法随时可以换成这一种：上游名与 issuer 不变，原来的人还是原来的账号。两种写法不能混着用。写错了（比如有一家没列进去）主控起不来，报错里写着是哪个变量。给一家改名、或把它从列表里去掉之后，用它登录着的人都要重新登录一次。
+
+**信任某些域名的邮箱。** 有的公司身份系统不说邮箱验证过没有。`MASTER_OIDC_<名>_TRUSTED_DOMAINS` 写上域名（不含子域名），从这一家来的、这些域名的邮箱就当成验证过的。只写由那边的管理者发放邮箱的域名。那边明说没验证过的也算数，因为 AtlHyper 分不出「没说」与「说没有」。不填，就只认那边说验证过的。
+
+**隔几天回那边确认一次。** 公司在那边停掉一个人，AtlHyper 不会知道。把 `MASTER_OIDC_<名>_REAUTH_DAYS` 设成 `7`，用这一家登录的人每 7 天要重新登录一次，登完回到原来的页面；在那边被停掉的人就进不来了。他连着的外部程序也会停，最多晚一小时；已经断开的程序要重新连接一次。默认 `0`，不要求。改小之后，已有的登录也按新的天数算。
+
+**Microsoft 365（Entra ID）。** 按标准的 OpenID Connect 服务接，但还没有用真的租户验证过。要知道四件事：
+
+- issuer 里写自己租户的 ID，如上；写 `common`、`organizations` 不行。
+- Microsoft 不说邮箱验证过没有，所以要把公司的域名写进 `MASTER_OIDC_MICROSOFT_TRUSTED_DOMAINS`。邮箱在别处的来宾因此不算数。
+- 应用登记不能换。同一个人在每份登记里的编号都不一样，换了登记，所有人都变成新来的。客户端密钥到期时，在原来那份登记里换新的。
+- 建议把 `MASTER_OIDC_MICROSOFT_REAUTH_DAYS` 设成 `7`：离职的人最多一周后就进不来。
 
 ### 连接 Claude（MCP）
 
@@ -976,7 +1004,7 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 
 ### 其他措施
 
-- **登录** — 本地账号（密码只存哈希：argon2id；从旧版本升上来的账号，下次登录之前是 bcrypt），或 OpenID Connect 服务。第一次用外部账号登录只是提交申请：管理员批准之前没有登录，除非邮箱预先批准过、而且那边说验证过。外部账号不会和本地账号对上。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制：放进来的每一次都记入审计，超过限制被挡掉的不记。给出能设别人密码的地址、新建用户、让人当上管理员（批准时、预先批准时也算）、重新启用一个停用的管理员、签发服务账号令牌之前，要管理员再确认一次是本人。
+- **登录** — 本地账号（密码只存哈希：argon2id；从旧版本升上来的账号，下次登录之前是 bcrypt），或 OpenID Connect 服务。第一次用外部账号登录只是提交申请：管理员批准之前没有登录，除非邮箱预先批准过、而且那边说验证过（或域名是你对那一家写明信任的）。外部账号不会和本地账号对上。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制：放进来的每一次都记入审计，超过限制被挡掉的不记。给出能设别人密码的地址、新建用户、让人当上管理员（批准时、预先批准时也算）、重新启用一个停用的管理员、签发服务账号令牌之前，要管理员再确认一次是本人。
 - **Secret** — Secret 的值只在 Admin 请求时经 Station 读取，每次读取都写进审计日志。AtlHyper 自己的凭据哪一级都看不到，它自己的工作负载也不能在页面上换镜像、改副本数。
 - **审计** — 登录、操作、方案的批准、设置的改动以及敏感内容的读取都会记入审计。没有登录的人不停地试着改东西时，每分钟只逐条记前几次被拒的，其余合成一条、写明多少次。
 - **库中的凭据** — 模型 API Key 和通知用的凭据用 `MASTER_ENCRYPTION_KEY` 加密存储。集群令牌和服务账号令牌只存哈希，签发时只显示一次。

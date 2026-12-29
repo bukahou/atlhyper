@@ -34,7 +34,7 @@ func External(t testing.TB, db *database.DB, who ExternalMember) int64 {
 	t.Helper()
 	email := cmp.Or(who.Email, who.Subject+"@example.com")
 	Listed(t, db, email, who.Role)
-	user := &database.SocialUser{InternalID: "key-" + who.Subject, Upstream: cmp.Or(who.Upstream, "google"),
+	user := &database.SocialUser{InternalID: "key-" + who.Upstream + who.Subject, Upstream: cmp.Or(who.Upstream, "google"),
 		SocialProfile: database.SocialProfile{DisplayName: who.Name, Email: cmp.Or(who.UpstreamEmail, email), EmailVerified: true}}
 	identity := &database.SocialIdentity{Issuer: cmp.Or(who.Issuer, "https://id.example.com"), Subject: who.Subject, Email: user.Email}
 	roster := membership.NewMembership(db.Members)

@@ -12,6 +12,15 @@ import (
 	"AtlHyper/atlhyper_master_v2/service/operations"
 )
 
+// newSessions 网页登录的会话，三个期限与隔几天回外部登录那边确认一次照配置
+func newSessions(cfg *config.AppConfig, db *database.DB) *session.Manager {
+	return session.NewSessionManager(session.Config{
+		Secret: cfg.JWT.SecretKey, AccessTTL: cfg.Session.AccessTTL,
+		IdleTimeout: cfg.Session.IdleTimeout, MaxLifetime: cfg.Session.MaxLifetime,
+		Reconfirm: reconfirmSchedule(cfg),
+	}, db.AuthSessions)
+}
+
 // newLocalAccounts 本地账号，核对它的表结构版本够，还没有管理员时建出配置里的第一个；
 // 口令换了之后连着的外部程序由 programs 断开
 func newLocalAccounts(ctx context.Context, cfg *config.AppConfig, db *database.DB, sessions localaccounts.Sessions, programs *programaccess.ProgramAccess) (*localaccounts.LocalAccounts, error) {
@@ -47,5 +56,9 @@ func newMemberService(cfg *config.AppConfig, db *database.DB, sessions *session.
 
 // recentIdentity 能让别人变成某个人、多出一个管理员、留一条长期的路的几件事，动手前要刚确认过是本人
 func recentIdentity(cfg *config.AppConfig, sessions operations.SignInClock) operations.RecentIdentity {
-	return operations.NewRecentIdentity(sessions, cfg.OIDC.CurrentProvider())
+	var names []string
+	for _, p := range cfg.OIDC.Providers() {
+		names = append(names, p.Name)
+	}
+	return operations.NewRecentIdentity(sessions, names...)
 }

@@ -2,6 +2,7 @@ package programaccess
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -101,6 +102,13 @@ func (r *rig) ticket(access *ProgramAccess, handle string) string {
 // connect 走完一遍，返回访问令牌
 func (r *rig) connect(access *ProgramAccess) string {
 	r.t.Helper()
+	token, _ := r.connectBoth(access)
+	return token
+}
+
+// connectBoth 同上，连同续期令牌
+func (r *rig) connectBoth(access *ProgramAccess) (token, refresh string) {
+	r.t.Helper()
 	decision, err := access.Allow(context.Background(), r.ticket(access, r.request()), r.alice)
 	if err != nil || decision.ProgramID != program {
 		r.t.Fatalf("允许：%+v %v", decision, err)
@@ -110,12 +118,19 @@ func (r *rig) connect(access *ProgramAccess) string {
 	req := httptest.NewRequest(http.MethodPost, siteURL+"/oauth/token", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := r.serve(req)
-	_, rest, found := strings.Cut(rec.Body.String(), `"access_token":"`)
-	token, _, _ := strings.Cut(rest, `"`)
-	if rec.Code != http.StatusOK || !found {
+	token, refresh = field(rec.Body.String(), "access_token"), field(rec.Body.String(), "refresh_token")
+	if rec.Code != http.StatusOK || token == "" || refresh == "" {
 		r.t.Fatalf("换令牌：%d %s", rec.Code, rec.Body)
 	}
-	return token
+	return token, refresh
+}
+
+// field JSON 应答里的一个字符串，没有时为空
+func field(body, name string) string {
+	var all map[string]any
+	_ = json.Unmarshal([]byte(body), &all)
+	value, _ := all[name].(string)
+	return value
 }
 
 // call 拿着令牌调一次，返回状态码；到了里面时核对认出来的是谁
@@ -312,7 +327,7 @@ func TestAccountUsable(t *testing.T) {
 	if err := r.db.ServiceAccount.Create(ctx, bot); err != nil {
 		t.Fatal(err)
 	}
-	m := usableMembers{r.db.User}
+	m := usableMembers{users: r.db.User}
 	for id, want := range map[string]bool{string(kernelID(r.alice)): true, string(kernelID(bot.ID)): false, "999": false, "": false, "x": false, "01": false, "+1": false} {
 		if got, err := m.AccountUsable(ctx, account.UserID(id)); err != nil || got != want {
 			t.Errorf("%q：%v %v，应为 %v", id, got, err, want)

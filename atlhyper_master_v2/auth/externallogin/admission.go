@@ -29,5 +29,5 @@ func (l AllowList) Allows(email string) bool {
 // admit 第一次来的人，内核建号之前问：邮箱要信得过（没验证过的可以是随便填的），配置有限制的要在里面。在不在成员名单里由占住那一行时判
 func (m *ExternalLogin) admit(ctx context.Context, id account.UpstreamIdentity) bool {
 	visitOf(ctx).newcomer = &id
-	return m.emailTrusted(m.cfg.ProviderID, id) && m.cfg.Allowed.Allows(id.Email)
+	return m.emailTrusted(m.nameOfKey(id.Provider), id) && m.cfg.Allowed.Allows(id.Email)
 }

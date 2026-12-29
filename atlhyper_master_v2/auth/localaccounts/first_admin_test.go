@@ -67,7 +67,9 @@ func TestFirstAdmin_NotWhenSomeoneElseIsAdmin(t *testing.T) {
 	if err := r.db.User.ChangeRole(ctx, boss, database.UserRoleAdmin); err != nil {
 		t.Fatal(err)
 	}
-	disable := func(ctx context.Context) error { return r.db.User.ChangeStatus(ctx, first.ID, database.UserStatusDisabled) }
+	disable := func(ctx context.Context) error {
+		return r.db.User.ChangeStatus(ctx, first.ID, database.UserStatusDisabled)
+	}
 	if err := r.Delete(ctx, boss, first.ID, disable); err != nil {
 		t.Fatal(err)
 	}

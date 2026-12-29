@@ -13,8 +13,8 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	"golang.org/x/crypto/bcrypt"
 
-	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 

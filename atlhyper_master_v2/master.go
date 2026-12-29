@@ -180,10 +180,7 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 3.1 网页登录的会话：短期访问令牌 + 可轮换的刷新令牌（会话记在库里，退出、停用即时作废）；本地账号与配置里的第一个管理员
-	sessions := session.NewSessionManager(session.Config{
-		Secret: cfg.JWT.SecretKey, AccessTTL: cfg.Session.AccessTTL,
-		IdleTimeout: cfg.Session.IdleTimeout, MaxLifetime: cfg.Session.MaxLifetime,
-	}, db.AuthSessions)
+	sessions := newSessions(cfg, db)
 	log.Info("登录会话初始化完成", "accessTTL", cfg.Session.AccessTTL.String(),
 		"idleTimeout", cfg.Session.IdleTimeout.String(), "maxLifetime", cfg.Session.MaxLifetime.String())
 	programs, err := newProgramAccess(context.Background(), cfg, db, programaccess.DocumentTransport{})

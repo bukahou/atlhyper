@@ -8,6 +8,8 @@ export const loginZh = {
   desc: "登录后，管理员给你开通权限，就能看日志内容和单条链路，也能向 AtlHyper 提问。",
   continueWith: "使用 {name} 账号登录",
   unavailable: "暂时连不上 {name}，恢复后按钮会自己变回可以点。",
+  signInAgain: "隔一段时间要用 {name} 重新登录一次。登录后回到刚才的页面。",
+  signInAgainOtherWay: "你上次用的登录方式改过或去掉了，要重新登录一次。登录不进来就联系管理员。",
   firstTime: "第一次用它登录是提交申请，管理员批准之后才进得来。",
   or: "或者",
   username: "账号",
