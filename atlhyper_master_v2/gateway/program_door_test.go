@@ -46,7 +46,7 @@ func door(mcp http.Handler) http.Handler {
 
 // 没打开时：哪个地址都是 404 与一句话，⛔ 不给网页（程序会把一页 HTML 当成回答）
 func TestProgramDoor_Off(t *testing.T) {
-	h := frontDoor(testRouter(t), door(nil), pagesStub)
+	h := frontDoor(testRouter(t), door(nil), machinesStub, pagesStub)
 	for _, c := range []struct{ method, path string }{{"POST", "/mcp"}, {"GET", "/mcp"}, {"GET", "/.well-known/oauth-protected-resource"}, {"GET", "/oauth/authorize"}, {"POST", "/oauth/token"}} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(c.method, c.path, strings.NewReader("{}")))
@@ -58,7 +58,7 @@ func TestProgramDoor_Off(t *testing.T) {
 
 // 打开时：认不得的地址是 404（⛔ 不落到网页）；授权的几处请求体有上限
 func TestProgramDoor_PathsAndBodies(t *testing.T) {
-	h := frontDoor(testRouter(t), door(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.Copy(io.Discard, r.Body) })), pagesStub)
+	h := frontDoor(testRouter(t), door(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.Copy(io.Discard, r.Body) })), machinesStub, pagesStub)
 	ask := func(method, path string, size int) int {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(strings.Repeat("x", size))))
@@ -83,7 +83,7 @@ func TestProgramDoor_PathsAndBodies(t *testing.T) {
 // 限次按来源地址：人的浏览器来的授权端点紧；程序来的两处要容得下很多人共用一个地址 —— 一个人量的上限（每分钟 120 次）的十倍也不挡。
 // 几处各算各的，也不占接口的额度；被挡的带 Retry-After
 func TestProgramDoor_Limits(t *testing.T) {
-	h := frontDoor(testRouter(t), door(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})), pagesStub)
+	h := frontDoor(testRouter(t), door(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})), machinesStub, pagesStub)
 	from := func(address, path string, times int) (last *httptest.ResponseRecorder) {
 		for range times {
 			req := httptest.NewRequest(http.MethodPost, path, nil)
@@ -171,7 +171,7 @@ func TestProgramDoor_CanOutlastTheWriteTimeout(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"text":"`+strings.Repeat("x", 4000)+`"}`)
 	})
-	srv := httptest.NewUnstartedServer(frontDoor(http.NotFoundHandler(), door(slow), pagesStub))
+	srv := httptest.NewUnstartedServer(frontDoor(http.NotFoundHandler(), door(slow), machinesStub, pagesStub))
 	srv.Config.WriteTimeout = 300 * time.Millisecond
 	srv.Start()
 	defer srv.Close()

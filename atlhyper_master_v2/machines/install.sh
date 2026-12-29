@@ -1,0 +1,322 @@
+#!/bin/sh
+# Sends the metrics of this machine to AtlHyper.
+#
+#   install, or update after a change:  sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_...
+#   remove everything again:            sudo sh atlhyper-machine.sh --remove
+#
+# Two official programs are installed as systemd services, each under a user of its own without any privileges:
+#   node_exporter                 reads CPU, memory, disks, network and temperatures; listens on 127.0.0.1 only
+#   the OpenTelemetry Collector   sends them to the address above, and keeps them on disk while it cannot be reached
+# Nothing can connect to this machine because of them. Everything is in the four places below.
+set -eu
+umask 022
+
+PROGRAMS=/opt/atlhyper-machine
+SETTINGS=/etc/atlhyper-machine
+STATE=/var/lib/atlhyper-machine # what has not been sent yet
+UNITS=/etc/systemd/system
+EXPORTER_UNIT=atlhyper-machine-node-exporter.service
+COLLECTOR_UNIT=atlhyper-machine-collector.service
+
+# Versions are fixed, downloads are compared with the checksums of the official releases
+NODE_EXPORTER_VERSION=1.8.2
+NODE_EXPORTER_SHA256_amd64=6809dd0b3ec45fd6e992c19071d6b5253aed3ead7bf0686885a51d85c6643c66
+NODE_EXPORTER_SHA256_arm64=627382b9723c642411c33f48861134ebe893e70a63bcc8b3fc0619cd0bfac4be
+# The "k8s" distribution is the smallest official one that can keep data on disk; it does not need Kubernetes
+COLLECTOR_VERSION=0.151.0
+COLLECTOR_SHA256_amd64=5cbc5b1e1699bcb825838844fc5a6ccbe83e2417729421d626b7045fc324fe09
+COLLECTOR_SHA256_arm64=70273fc5c0dbfcaa98960f241656c2616030db8221430680e758d80a0fffc0a2
+
+NEEDED_MB=800     # programs, their download, and up to 200 MB that has not been sent
+FIRST_PORT=19110  # of node_exporter, on 127.0.0.1; the next free one is used when it is taken
+
+to='' token='' remove='' work=''
+
+say() { printf '%s\n' "$*"; }
+
+fail() {
+  printf '\nNot installed: %s\n' "$1" >&2
+  shift
+  for line in "$@"; do printf '  %s\n' "$line" >&2; done
+  exit 1
+}
+
+usage() { sed -n '2,11s/^# \{0,1\}//p' "$0"; }
+
+parse_arguments() {
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --to) [ $# -ge 2 ] || fail "--to needs an address"; to=$2; shift ;;
+      --token) [ $# -ge 2 ] || fail "--token needs a token"; token=$2; shift ;;
+      --remove) remove=yes ;;
+      -h | --help) usage; exit 0 ;;
+      *) fail "unknown option $1" "See: sh $0 --help" ;;
+    esac
+    shift
+  done
+}
+
+# ---------- before anything is changed ----------
+
+check_system() {
+  [ "$(uname -s)" = Linux ] || fail "this is $(uname -s); only Linux is supported"
+  [ -d /run/systemd/system ] || fail "this system does not run systemd" \
+    "Systems without it (Alpine, most containers) are not supported."
+  [ "$(id -u)" = 0 ] || fail "root is needed" "Run it with sudo."
+}
+
+check_tools() {
+  missing=''
+  for tool in awk cat curl cut df grep mktemp sed sha256sum systemctl tar uname; do
+    command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+  done
+  [ -z "$missing" ] || fail "these commands are missing:$missing"
+
+  version=$(systemctl --version | sed -n '1s/^systemd \([0-9]*\).*/\1/p')
+  [ "${version:-0}" -ge 235 ] || fail "systemd ${version:-of this system} is too old; 235 or newer is needed"
+
+  case $(uname -m) in
+    x86_64 | amd64) arch=amd64 ;;
+    aarch64 | arm64) arch=arm64 ;;
+    *) fail "this machine is $(uname -m); only x86_64 and arm64 are supported" ;;
+  esac
+
+  mkdir -p "${PROGRAMS%/*}"
+  free=$(df -Pm "${PROGRAMS%/*}" | awk 'NR == 2 { print $4 }')
+  [ "$free" -ge $NEEDED_MB ] || fail "$free MB free on ${PROGRAMS%/*}; $NEEDED_MB MB are needed"
+}
+
+check_arguments() {
+  [ -n "$to" ] && [ -n "$token" ] || fail "--to and --token are both needed" \
+    "Copy the whole command from the web UI: Settings, Clusters, Add a machine."
+  to=${to%/}
+  # both are written into a settings file: only what an address and a token are made of
+  printf '%s' "$to" | grep -Eq '^https?://[][A-Za-z0-9.:_-]+$' || fail "$to is not an address" \
+    "It has to look like https://atlhyper.example.com or http://192.0.2.10:8080, without a path."
+  printf '%s' "$token" | grep -Eq '^atlm_[A-Za-z0-9_-]{43,}$' || fail "this is not a token of a machine" \
+    "It starts with atlm_ and is shown once, when the machine is added. A new one can be made in the web UI."
+}
+
+# ask <path> <file for the answer>: sets $code to the HTTP status, or stops with the reason
+ask() {
+  result=0
+  code=$(curl --silent --show-error --connect-timeout 10 --max-time 20 --header "@$work/authorization" \
+    --output "$2" --write-out '%{http_code}' "$to$1" 2>"$work/error") || result=$?
+  case $result in
+    0) return ;;
+    5 | 6) fail "the name in $to cannot be resolved on this machine" "$(cat "$work/error")" ;;
+    7) fail "$to cannot be reached from this machine" "$(cat "$work/error")" \
+      "Is the address right, and does a firewall allow this machine to open connections to it?" ;;
+    28) fail "$to does not answer" "$(cat "$work/error")" "A firewall may be dropping the connection." ;;
+    35 | 51 | 58 | 59 | 60 | 66 | 77 | 80 | 82 | 83 | 90 | 91) fail "the certificate of $to is not accepted on this machine" "$(cat "$work/error")" \
+      "Is it issued by a private authority? Add that authority to the certificates this system trusts." ;;
+    *) fail "asking $to failed" "$(cat "$work/error")" ;;
+  esac
+}
+
+check_connection() {
+  say "Asking $to ..."
+  (umask 077; printf 'Authorization: Bearer %s\n' "$token" >"$work/authorization")
+  tries=0
+  while :; do
+    ask /ingest/v1/status "$work/status"
+    case $code in
+      200) grep -q '^machine=' "$work/status" || fail "$to answers, but it is not AtlHyper" ;;
+      401) fail "the token is not accepted" "It was replaced, or the machine was removed. Make a new one in the web UI." ;;
+      3??) fail "$to redirects to another address" "Use the address it redirects to, usually the one starting with https://." ;;
+      404) fail "$to answers, but does not take in machines" "It is not AtlHyper, or an AtlHyper older than this feature." ;;
+      *) fail "$to answers with an error ($code)" "Try again in a few minutes." ;;
+    esac
+    ! grep -q '^station=true' "$work/status" || break
+    tries=$((tries + 1)) # it asks for data all the time; right after a restart it takes a moment
+    [ $tries -lt 10 ] || fail "the Station of this machine's cluster is not taking in data" \
+      "It is not connected to AtlHyper, runs an older version, or was installed without telemetry." \
+      "The page \"Environment\" of that cluster says which."
+    sleep 3
+  done
+  name=$(sed -n 's/^machine=//p' "$work/status")
+  before=$(sed -n 's/^received=//p' "$work/status")
+  say "Connected. This machine is \"$name\" there."
+  case $to in http://*) say "Note: $to is not encrypted: the token and the metrics can be read on the way." ;; esac
+}
+
+# ---------- getting everything ready next to the old one ----------
+
+# fetch <address> <sha256> <file>
+fetch() {
+  say "Downloading ${1##*/} ..."
+  curl --fail --silent --show-error --location --retry 3 --connect-timeout 15 --max-time 900 --output "$3" "$1" 2>"$work/error" ||
+    fail "the download failed: $1" "$(cat "$work/error")"
+  printf '%s  %s\n' "$2" "$3" | sha256sum -c >/dev/null 2>&1 ||
+    fail "the download is not the official file: $1" "Its checksum is $(sha256sum "$3" | cut -d' ' -f1), expected $2."
+}
+
+wanted_versions() { say "node_exporter $NODE_EXPORTER_VERSION otelcol-k8s $COLLECTOR_VERSION $arch"; }
+
+get_programs() {
+  mkdir -p "$work/new/bin"
+  if [ "$(cat "$PROGRAMS/versions" 2>/dev/null)" = "$(wanted_versions)" ]; then
+    say "The programs are already the right ones."
+    collector=$PROGRAMS/bin/otelcol-k8s
+    return
+  fi
+  eval "exporter_sum=\$NODE_EXPORTER_SHA256_$arch collector_sum=\$COLLECTOR_SHA256_$arch"
+  exporter=node_exporter-$NODE_EXPORTER_VERSION.linux-$arch
+  fetch "https://github.com/prometheus/node_exporter/releases/download/v$NODE_EXPORTER_VERSION/$exporter.tar.gz" "$exporter_sum" "$work/exporter.tar.gz"
+  fetch "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v$COLLECTOR_VERSION/otelcol-k8s_${COLLECTOR_VERSION}_linux_$arch.tar.gz" "$collector_sum" "$work/collector.tar.gz"
+  tar -xzf "$work/exporter.tar.gz" -C "$work/new/bin" --no-same-owner --strip-components=1 "$exporter/node_exporter"
+  tar -xzf "$work/collector.tar.gz" -C "$work/new/bin" --no-same-owner otelcol-k8s
+  rm -f "$work/exporter.tar.gz" "$work/collector.tar.gz"
+  chmod 0755 "$work/new/bin/node_exporter" "$work/new/bin/otelcol-k8s"
+  wanted_versions >"$work/new/versions"
+  collector=$work/new/bin/otelcol-k8s
+}
+
+port_taken() {
+  cat /proc/net/tcp /proc/net/tcp6 2>/dev/null |
+    awk -v port=":$(printf '%04X' "$1")" '$4 == "0A" && substr($2, length($2) - 4) == port { taken = 1 } END { exit !taken }'
+}
+
+# choose_port keeps the one in use after an earlier installation
+choose_port() {
+  port=$(sed -n 's/^NODE_EXPORTER_PORT=//p' "$SETTINGS/port.env" 2>/dev/null || true)
+  if [ -n "$port" ] && systemctl is-active --quiet $EXPORTER_UNIT; then return; fi
+  port=$FIRST_PORT
+  while port_taken "$port"; do
+    port=$((port + 1))
+    [ "$port" -lt $((FIRST_PORT + 50)) ] || fail "no free port between $FIRST_PORT and $port on 127.0.0.1"
+  done
+}
+
+write_settings() {
+  mkdir -p "$work/settings"
+  ask /ingest/v1/config "$work/settings/collector.yaml"
+  [ "$code" = 200 ] || fail "$to did not give the settings of this machine ($code)" "Try again in a few minutes."
+  say "NODE_EXPORTER_PORT=$port" >"$work/settings/port.env"
+  (umask 077; printf 'ATLHYPER_TO=%s\nATLHYPER_TOKEN=%s\n' "$to" "$token" >"$work/settings/connection.env")
+  # the program that will use them has to accept them; the directory it keeps data in does not exist yet
+  sed "s|$STATE|$work|g" "$work/settings/collector.yaml" >"$work/trial.yaml"
+  NODE_EXPORTER_PORT=$port ATLHYPER_TO=$to ATLHYPER_TOKEN=trial "$collector" validate --config="$work/trial.yaml" >"$work/error" 2>&1 ||
+    fail "the Collector does not accept its settings" "$(cat "$work/error")"
+
+  cat >"$work/$EXPORTER_UNIT" <<UNIT
+[Unit]
+Description=AtlHyper: reads the metrics of this machine (node_exporter)
+
+[Service]
+ExecStart=$PROGRAMS/bin/node_exporter --web.listen-address=127.0.0.1:$port --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)(\$\$|/) --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)\$\$
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+Restart=always
+RestartSec=10
+MemoryMax=100M
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  cat >"$work/$COLLECTOR_UNIT" <<UNIT
+[Unit]
+Description=AtlHyper: sends the metrics of this machine (OpenTelemetry Collector)
+Wants=network-online.target
+After=network-online.target $EXPORTER_UNIT
+
+[Service]
+ExecStart=$PROGRAMS/bin/otelcol-k8s --config=$SETTINGS/collector.yaml
+# systemd reads the file with the token as root and hands it over; the user of the service cannot open the file
+EnvironmentFile=$SETTINGS/connection.env
+EnvironmentFile=$SETTINGS/port.env
+Environment=GOMEMLIMIT=180MiB
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+StateDirectory=${STATE##*/}
+StateDirectoryMode=0700
+Restart=always
+RestartSec=10
+MemoryMax=400M
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+}
+
+# ---------- from here on this machine is changed ----------
+
+put_in_place() {
+  say "Installing ..."
+  systemctl stop $COLLECTOR_UNIT $EXPORTER_UNIT 2>/dev/null || true
+  if [ -f "$work/new/versions" ]; then
+    rm -rf "$PROGRAMS"
+    mv "$work/new" "$PROGRAMS"
+  fi
+  rm -rf "$SETTINGS"
+  mv "$work/settings" "$SETTINGS"
+  mv "$work/$EXPORTER_UNIT" "$work/$COLLECTOR_UNIT" "$UNITS/"
+  # with SELinux, what was moved here keeps the label of where it was made
+  if command -v restorecon >/dev/null 2>&1; then
+    restorecon -R "$PROGRAMS" "$SETTINGS" "$UNITS/$EXPORTER_UNIT" "$UNITS/$COLLECTOR_UNIT" 2>/dev/null || true
+  fi
+  systemctl daemon-reload
+  systemctl enable --quiet $EXPORTER_UNIT $COLLECTOR_UNIT
+  systemctl restart $EXPORTER_UNIT $COLLECTOR_UNIT
+}
+
+wait_for_first() {
+  say "Waiting for the first metrics to arrive ..."
+  tries=0
+  while [ $tries -lt 30 ]; do
+    sleep 3
+    tries=$((tries + 1))
+    curl --silent --max-time 10 --header "@$work/authorization" --output "$work/status" "$to/ingest/v1/status" 2>/dev/null || continue
+    received=$(sed -n 's/^received=//p' "$work/status")
+    if [ -n "$received" ] && [ "$received" != never ] && [ "$received" != "$before" ]; then
+      say ""
+      say "Done: \"$name\" is sending its metrics. Remove everything again with: sudo sh $0 --remove"
+      return
+    fi
+  done
+  printf '\nInstalled and running, but nothing has arrived within 90 seconds. The last messages:\n' >&2
+  journalctl --unit=$COLLECTOR_UNIT --unit=$EXPORTER_UNIT --lines=15 --no-pager --output=cat >&2 || true
+  exit 1
+}
+
+# ---------- removing ----------
+
+remove_everything() {
+  if [ ! -e "$PROGRAMS" ] && [ ! -e "$SETTINGS" ] && [ ! -e "$UNITS/$COLLECTOR_UNIT" ]; then
+    say "Nothing of it is installed on this machine."
+    return
+  fi
+  systemctl disable --now $COLLECTOR_UNIT $EXPORTER_UNIT >/dev/null 2>&1 || true
+  rm -f "${UNITS:?}/$COLLECTOR_UNIT" "${UNITS:?}/$EXPORTER_UNIT"
+  rm -rf "$PROGRAMS" "$SETTINGS" "$STATE" "${STATE%/*}/private/${STATE##*/}"
+  systemctl daemon-reload
+  systemctl reset-failed $COLLECTOR_UNIT $EXPORTER_UNIT >/dev/null 2>&1 || true
+  say "Removed: the two programs, their settings, and what had not been sent yet."
+  say "The machine stays in the list of AtlHyper until it is removed there as well."
+}
+
+main() {
+  parse_arguments "$@"
+  check_system
+  if [ -n "$remove" ]; then
+    remove_everything
+    return
+  fi
+  check_arguments
+  check_tools
+  work=$(mktemp -d "$PROGRAMS.XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  trap 'exit 130' INT TERM
+  check_connection
+  choose_port
+  get_programs
+  write_settings
+  put_in_place
+  wait_for_first
+}
+
+main "$@"

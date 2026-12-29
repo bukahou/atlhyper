@@ -1,0 +1,131 @@
+package machines
+
+import (
+	"context"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/model_v3/agentproto"
+)
+
+// saveSeenEvery 多久把各台最近一次收到的时刻写一次库
+const saveSeenEvery = 30 * time.Second
+
+// Service 不在 K8s 里的机器：登记、收、转交
+type Service struct {
+	registry *registry
+	intake   *intake
+	now      func() time.Time
+	cancel   context.CancelFunc
+	done     chan struct{}
+}
+
+// NewMachineService 读回登记着的机器；读不出来时返回错误
+func NewMachineService(ctx context.Context, repo database.MachineRepository, clusters Clusters, now func() time.Time) (*Service, error) {
+	if now == nil {
+		now = time.Now
+	}
+	bootID, err := newID()
+	if err != nil {
+		return nil, err
+	}
+	reg := newRegistry(repo, clusters, now)
+	if err := reg.load(ctx); err != nil {
+		return nil, err
+	}
+	return &Service{registry: reg, now: now, intake: &intake{registry: reg, relay: newRelay(now), bootID: bootID}}, nil
+}
+
+// Start 开始定时把最近一次收到的时刻写库
+func (s *Service) Start() {
+	ctx, cancel := context.WithCancel(context.Background())
+	s.cancel, s.done = cancel, make(chan struct{})
+	go func() {
+		defer close(s.done)
+		t := time.NewTicker(saveSeenEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				s.registry.saveSeen(ctx)
+			}
+		}
+	}()
+}
+
+// Drain 主控要停了：等着 Station 回音的都当场让机器晚点再送，不拖着停止。要在停网关之前
+func (s *Service) Drain() { close(s.intake.relay.draining) }
+
+// Stop 停下，并把还没写库的写完。要在停网关与给 Station 的口之后
+func (s *Service) Stop() {
+	if s.cancel == nil {
+		return
+	}
+	s.cancel()
+	<-s.done
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	s.registry.saveSeen(ctx)
+}
+
+// ==================== 登记（设置页） ====================
+
+// List 一个集群下面的，按名字排；clusterID 为空 = 全部
+func (s *Service) List(clusterID string) []Machine { return s.registry.list(clusterID) }
+
+// Get 按编号取一台
+func (s *Service) Get(id string) (Machine, bool) { return s.registry.get(id) }
+
+// Add 登记一台，返回只给这一次的令牌。名字不合规矩返回 machine.ErrInvalidName，已经有了返回 ErrNameTaken，
+// 没有这个集群返回 ErrNoCluster，到上限返回 database.ErrMachineLimitReached
+func (s *Service) Add(ctx context.Context, clusterID, name string, sometimesOff bool, by string) (Machine, string, error) {
+	return s.registry.add(ctx, clusterID, name, sometimesOff, by)
+}
+
+// SetSometimesOff、RotateToken、Revoke 没有这台时返回 database.ErrMachineNotFound
+func (s *Service) SetSometimesOff(ctx context.Context, id string, sometimesOff bool) (Machine, error) {
+	return s.registry.setSometimesOff(ctx, id, sometimesOff)
+}
+
+// RotateToken 换一枚令牌，旧的当场作废；返回只给这一次的新令牌
+func (s *Service) RotateToken(ctx context.Context, id string) (Machine, string, error) {
+	return s.registry.rotate(ctx, id)
+}
+
+// Revoke 吊销并从列表拿掉，返回拿掉的那一台
+func (s *Service) Revoke(ctx context.Context, id string) (Machine, error) {
+	return s.registry.revoke(ctx, id)
+}
+
+// ==================== 机器来（网关的 /ingest/） ====================
+
+// Identify 出示的令牌是哪一台的；认不出时 ok 为假
+func (s *Service) Identify(token string) (Machine, bool) { return s.registry.identify(token) }
+
+// Receive 收下一批，等 Station 说存下了才算；最多等 25 秒
+func (s *Service) Receive(ctx context.Context, m Machine, up Upload) UploadResult {
+	return s.intake.receive(ctx, m, up)
+}
+
+// StationReady 这个集群的 Station 现在在不在取
+func (s *Service) StationReady(clusterID string) bool {
+	_, ok := s.intake.relay.openSince(clusterID)
+	return ok
+}
+
+// CollectorConfig 这台机器上采集器的配置
+func (s *Service) CollectorConfig(Machine) ([]byte, error) { return renderCollectorConfig() }
+
+// ==================== Station 来（主控给 Station 的口） ====================
+
+// TakeBatches Station 来取这个集群的，没有时最多等 wait
+func (s *Service) TakeBatches(ctx context.Context, clusterID string, wait time.Duration) []agentproto.MachineBatch {
+	return s.intake.takeBatches(ctx, clusterID, wait)
+}
+
+// SettleBatches Station 取走的几批各自怎样了
+func (s *Service) SettleBatches(clusterID string, receipts []agentproto.MachineReceipt) {
+	s.intake.relay.settle(clusterID, receipts)
+}

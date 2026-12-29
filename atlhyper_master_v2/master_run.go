@@ -89,6 +89,8 @@ func (m *Master) Run(ctx context.Context) error {
 	m.localAccounts.Start()
 	// 外部程序的连接：后台定时清掉过期的请求、授权码与令牌
 	m.programs.Start()
+	// 不在 K8s 里的机器：定时把最近一次收到的时刻写库
+	m.machines.Start()
 
 	// 启动 Gateway
 	if err := m.gateway.Start(); err != nil {
@@ -121,7 +123,8 @@ func (m *Master) Stop() error {
 		log.Error("停止剖析端口失败", "err", err)
 	}
 
-	// 停止 Gateway（MCP 入口也在它的端口上）
+	// 停止 Gateway（MCP 入口也在它的端口上）；先让正等着的机器晚点再送，不等它们
+	m.machines.Drain()
 	if err := m.gateway.Stop(); err != nil {
 		log.Error("停止 Gateway 失败", "err", err)
 	}
@@ -135,6 +138,7 @@ func (m *Master) Stop() error {
 	if err := m.agentSDK.Stop(); err != nil {
 		log.Error("停止 AgentSDK 失败", "err", err)
 	}
+	m.machines.Stop()
 	// 收下的快照处理完（检测、事件落库要用到后面才停的那几样），不再有新的变化进引擎
 	m.processor.Stop()
 	// 不再收快照之后，把服务名对应最后写一次库

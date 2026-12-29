@@ -34,6 +34,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/hourstats"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
+	"AtlHyper/atlhyper_master_v2/machines"
 	"context"
 	"fmt"
 	"time"
@@ -109,6 +110,7 @@ type Master struct {
 	externalLogin *externallogin.ExternalLogin
 	localAccounts *localaccounts.LocalAccounts
 	programs      *programaccess.ProgramAccess // 成员连着的外部程序（经 MCP）
+	machines      *machines.Service            // 不在 K8s 里的机器
 	selfProfile   *selfprofile.Server          // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
 	eventPersist  *sync.EventPersistService
 	alertManager  notifier.AlertManager
@@ -185,6 +187,10 @@ func NewMaster() (*Master, error) {
 	log.Info("登录会话初始化完成", "accessTTL", cfg.Session.AccessTTL.String(),
 		"idleTimeout", cfg.Session.IdleTimeout.String(), "maxLifetime", cfg.Session.MaxLifetime.String())
 	programs, err := newProgramAccess(context.Background(), cfg, db, programaccess.DocumentTransport{})
+	if err != nil {
+		return nil, err
+	}
+	outside, err := newMachines(context.Background(), db, store)
 	if err != nil {
 		return nil, err
 	}
@@ -500,6 +506,7 @@ func NewMaster() (*Master, error) {
 		MaxSnapshotBytes: agentEntry.maxSnapshotBytes,
 		ProbeTargets:     probeSvc,
 		ProtocolStatus:   agentProtocolStatus,
+		Machines:         outside,
 	})
 	log.Info("AgentSDK 初始化完成",
 		"port", cfg.Server.AgentSDKPort,
@@ -649,6 +656,7 @@ func NewMaster() (*Master, error) {
 	gw := gateway.NewServer(gateway.Config{
 		MCP:                mcpEntry,
 		Programs:           programs,
+		Machines:           outside,
 		Port:               cfg.Server.GatewayPort,
 		Service:            svc,
 		Sessions:           sessions,
@@ -699,6 +707,7 @@ func NewMaster() (*Master, error) {
 		externalLogin: externalLogin,
 		localAccounts: localAccounts,
 		programs:      programs,
+		machines:      outside,
 		selfProfile:   selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
 		eventPersist:  eventPersist,
 		alertManager:  alertMgr,
