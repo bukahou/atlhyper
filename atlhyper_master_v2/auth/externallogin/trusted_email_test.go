@@ -22,6 +22,7 @@ func TestEmailTrusted(t *testing.T) {
 		{"corp", "alice@example.com", false, true},
 		{"corp", "Alice@Example.COM", false, true},
 		{"corp", "bob@example.org", false, true},
+		{"corp", "alice@\u0130example.com", false, false}, {"corp", "alice@example\u200b.com", false, false},
 		{"corp", "alice@evil-example.com", false, false},
 		{"corp", "alice@example.com.evil.example.net", false, false},
 		{"corp", "alice@sub.example.com", false, false},

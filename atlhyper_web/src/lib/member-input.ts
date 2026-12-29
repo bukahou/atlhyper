@@ -9,19 +9,22 @@ const SEPARATORS = /[\s,;，；、]+/;
 /** 从邮件里复制来的「名字 <邮箱>」：名字里可以有逗号（带引号时） */
 const NAMED = /(?:"[^"]*"\s*|[^,;，；、<>"]*)<([^<>\s]+)>/g;
 
+/** 比邮箱时只有 A–Z 不分大小写，同后端（database.NormalizeEmail）；toLowerCase 会把别的字符也变成英文字母 */
+const caseless = (email: string): string => email.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+
 /** 贴进来的几个邮箱，一行一个或用逗号、分号、空格隔开；同一个只算一次 */
 export function pastedEmails(text: string): string[] {
   const emails = new Map<string, string>();
   for (const line of text.split("\n")) {
     for (const email of line.replace(NAMED, " $1 ").split(SEPARATORS)) {
-      const key = email.toLowerCase();
+      const key = caseless(email);
       if (email && !emails.has(key)) emails.set(key, email);
     }
   }
   return [...emails.values()];
 }
 
-export const sameEmail = (a: string, b: string): boolean => a.trim() !== "" && a.trim().toLowerCase() === b.trim().toLowerCase();
+export const sameEmail = (a: string, b: string): boolean => a.trim() !== "" && caseless(a.trim()) === caseless(b.trim());
 
 export type MemberWriteFailure = "emailTaken" | "lastAdmin" | "protected" | "disabled" | "linksKept" | "sessionsKept" | "programsKept" | "mailConfigured" | "notFound" | "invalidInput" | "unknown";
 

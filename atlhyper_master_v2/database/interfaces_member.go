@@ -9,8 +9,18 @@ import (
 	"time"
 )
 
-// NormalizeEmail 按邮箱认人时比的写法：不分大小写。名单上存的就是它，拿来比、拿来查的也都先换成它
-func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
+// NormalizeEmail 按邮箱认人时比的写法：不分大小写。名单上存的就是它，拿来比、拿来查的也都先换成它。
+//
+// 只有 A–Z 变小写，与 SQL 的 lower() 一样（迁移 00114 用它写名单）。⛔ 不用 strings.ToLower：它把开尔文 U+212A、带点的 İ 这类字符
+// 也变成英文字母，两个不同的邮箱就会当成同一个
+func NormalizeEmail(email string) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, strings.TrimSpace(email))
+}
 
 // Queryer 一条连接或一个事务（*sql.DB、*sql.Tx）
 type Queryer interface {

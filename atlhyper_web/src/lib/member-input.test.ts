@@ -22,6 +22,7 @@ it("是不是同一个邮箱：不分大小写，两头的空白不算；没有�
   expect(sameEmail(" Chen@Example.com ", "chen@example.com")).toBe(true);
   expect(sameEmail("chen.new@example.com", "chen@example.com")).toBe(false);
   expect(sameEmail("", "")).toBe(false);
+  expect(sameEmail("\u212Aate@example.com", "kate@example.com"), "看着像 K 的另一个字符").toBe(false);
 });
 
 describe("成员管理没成的原因", () => {
