@@ -92,13 +92,18 @@ test.describe("入口的几种说法", () => {
     });
   }
 
-  test("都正常：最后一行没排满时由最后一格占满，没有空着的一块", async ({ page, app }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await app.open(paths.environment());
-    const grid = page.locator(".env-fine");
-    const [box, last] = await Promise.all([grid.boundingBox(), grid.locator("div").last().boundingBox()]);
-    expect(Math.abs(box!.x + box!.width - (last!.x + last!.width))).toBeLessThanOrEqual(2);
-  });
+  // 一行三格：四样、五样时最后一行排不满，六样正好
+  for (const rows of [4, 5, 6]) {
+    test(`都正常有 ${rows} 样：最后一行由最后一格占满，没有空着的一块`, async ({ page, app, backend }) => {
+      backend.on("GET /api/v2/environment", { ...TRAEFIK, fine: TRAEFIK.fine.slice(0, rows) });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await app.open(paths.environment());
+      const grid = page.locator(".env-fine");
+      await expect(grid.locator("> div")).toHaveCount(rows);
+      const [box, last] = await Promise.all([grid.boundingBox(), grid.locator("> div").last().boundingBox()]);
+      expect(Math.abs(box!.x + box!.width - (last!.x + last!.width))).toBeLessThanOrEqual(2);
+    });
+  }
 });
 
 test.describe("总览最上面那一条", () => {
