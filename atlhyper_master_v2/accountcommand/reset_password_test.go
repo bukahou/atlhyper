@@ -264,6 +264,49 @@ func TestResetPassword_SwitchFromExternal(t *testing.T) {
 	}
 }
 
+// 上游没给过邮箱、也没有账号名的（有名单之前注册的）：成员页上只有编号，照编号找；改成用密码登录时给他起一个账号名，不然没有东西可填
+func TestResetPassword_ByNumber(t *testing.T) {
+	db, _, accounts := runningMaster(t)
+	ctx := context.Background()
+	id := membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "alice", Role: database.UserRoleAdmin})
+	if _, err := db.Conn.Exec(`UPDATE users SET email = NULL, upstream_email = NULL WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	number := fmt.Sprintf("#%d", id)
+	if exit, _, stderr := run(number); exit != exitRefused || !strings.Contains(stderr, "由另一个管理员先把他降级") {
+		t.Errorf("没有明说改登录方式：%d %s", exit, stderr)
+	}
+	exit, stdout, stderr := run(number, switchFlag)
+	if exit != 0 {
+		t.Fatalf("%d %s", exit, stderr)
+	}
+	name, code := linkIn(t, stdout)
+	if want := fmt.Sprintf("user-%d", id); name != want {
+		t.Errorf("账号名 %q，应为 %q", name, want)
+	}
+	if _, err := accounts.AcceptSetupCode(ctx, name, code, "a brand new password", localaccounts.Client{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := accounts.SignIn(ctx, name, "a brand new password", localaccounts.Client{}); err != nil {
+		t.Error(err)
+	}
+	for _, nobody := range []string{"#999", "#0", "#x", "#"} {
+		if exit, _, stderr := run(nobody); exit != exitRefused || !strings.Contains(stderr, "没有") {
+			t.Errorf("%s：%d %s", nobody, exit, stderr)
+		}
+	}
+	var bot int64
+	if err := db.ServiceAccount.Create(ctx, &database.User{Username: "ci-bot", Status: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Conn.QueryRow(`SELECT id FROM users WHERE username = 'ci-bot'`).Scan(&bot); err != nil {
+		t.Fatal(err)
+	}
+	if exit, _, _ := run(fmt.Sprintf("#%d", bot)); exit != exitRefused {
+		t.Errorf("服务账号不算：%d", exit)
+	}
+}
+
 // 名单上还没注册的、邮箱从没证明过的，写邮箱也认
 func TestResetPassword_ByEmail(t *testing.T) {
 	db, _, accounts := runningMaster(t)

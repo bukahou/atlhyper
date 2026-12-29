@@ -72,8 +72,9 @@ func (memberDialect) ResetSignIn(id int64, email string, now time.Time) (string,
 		[]any{database.UserKindLocal, nullString(database.NormalizeEmail(email)), utcStamp(now), id, database.UserRoleAdmin}
 }
 
+// SwitchToLocal 没有邮箱也没有账号名的（上游没给过邮箱）给他起一个「user-编号」：改成用口令登录之后总要有一个登录名
 func (memberDialect) SwitchToLocal(id int64, now time.Time) (string, []any) {
-	return `UPDATE users SET kind = ?, email_verified = 0, internal_id = NULL, upstream = NULL, upstream_email = NULL, upstream_email_verified = 0, avatar_url = NULL, updated_at = ?
+	return `UPDATE users SET kind = ?, username = COALESCE(username, CASE WHEN email IS NULL THEN 'user-' || id END), email_verified = 0, internal_id = NULL, upstream = NULL, upstream_email = NULL, upstream_email_verified = 0, avatar_url = NULL, updated_at = ?
 		WHERE id = ? AND kind = ?`, []any{database.UserKindLocal, utcStamp(now), id, database.UserKindSocial}
 }
 

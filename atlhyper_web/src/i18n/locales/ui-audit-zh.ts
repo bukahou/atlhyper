@@ -28,7 +28,7 @@ export const auditZh = {
   // 集群操作是哪一种（后端给 operation）；AI / MCP 的工具调用写工具名（后端给 tool）
   operations: { scale: "调副本数", restart: "重启", image: "换镜像", cordon: "暂停调度", uncordon: "恢复调度", logs: "读日志", data: "读" } as Record<string, string>,
   toolCall: { ai_tool: "AI 读取 · {tool}", mcp_tool: "MCP 调用 · {tool}" } as Record<string, string>,
-  actions: { login: "登录", logout: "退出登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放", use: "使用", unlock: "解锁", confirm: "确认", allow: "允许", deny: "拒绝", disconnect: "断开", change_email: "改了成员的邮箱", apply: "提交", approve: "批准", reject: "拒绝", expire: "自动清掉", refuse: "拒绝" } satisfies Record<AuditActionName, string>,
+  actions: { login: "登录", logout: "退出登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放", use: "使用", unlock: "解锁", confirm: "确认", allow: "允许", deny: "拒绝", disconnect: "断开", change_email: "改了成员的邮箱", reregister: "让成员重新注册", apply: "提交", approve: "批准", reject: "拒绝", expire: "自动清掉", refuse: "拒绝" } satisfies Record<AuditActionName, string>,
   resources: {
     user: "用户", application: "申请", preapproved_email: "预先批准的邮箱", guest_write: "没登录的写操作", password: "密码", setup_code: "密码链接", mail_code: "验证码", session: "登录", program: "外部程序", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
     cluster: "集群登记", cluster_token: "集群接入令牌", service_account: "服务账号", api_token: "访问令牌",

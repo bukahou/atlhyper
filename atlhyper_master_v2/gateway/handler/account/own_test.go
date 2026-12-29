@@ -48,8 +48,8 @@ func (m *mailAccounts) Rename(_ context.Context, _ int64, name string) error {
 func (m *mailAccounts) MailOwnEmailCode(_ context.Context, login localaccounts.Login, email string, l wording.Language, _ localaccounts.Client) error {
 	return m.note("add " + email + " " + string(l) + " " + login.AuthenticatedAt.Format(time.DateOnly))
 }
-func (m *mailAccounts) AddOwnEmail(_ context.Context, login localaccounts.Login, email, code string) error {
-	return m.note("added " + email + " " + code + " " + login.SessionID)
+func (m *mailAccounts) AddOwnEmail(_ context.Context, login localaccounts.Login, email, code string) (string, error) {
+	return "", m.note("added " + email + " " + code + " " + login.SessionID)
 }
 func (*mailAccounts) CanMailCode(context.Context) (bool, error) { return true, nil }
 func (*mailAccounts) Rules() Rules {

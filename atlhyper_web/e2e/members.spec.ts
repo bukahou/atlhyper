@@ -157,6 +157,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         const dialog = page.getByRole("dialog", { name: fill(r.title, { name: "Ops Lead" }) });
         await expect(dialog.getByText(fill(r.password, { email: "ops-lead@example.com" }))).toBeVisible();
         await expectFits(page);
+        await expect(dialog.getByText(r.notice)).toBeVisible();
         backend.on(CHANGE_EMAIL, { message: "ok" });
         await dialog.getByRole("button", { name: r.confirm, exact: true }).click();
         await expect(page.getByText(r.done)).toBeVisible();
@@ -218,6 +219,46 @@ for (const language of ["zh", "ja", "en"] as const) {
     });
   }
 }
+
+test("还没注册的改邮箱：不寄通知，也就不说会寄", async ({ page, app, t }) => {
+  await app.open(paths.settings("members"));
+  await choose(page, t, "new.colleague@example.com", "change_email");
+  await expect(page.getByText(t.ui.members.changeEmail.notRegistered)).toBeVisible();
+  await expect(page.getByText(t.ui.members.changeEmail.notice)).toHaveCount(0);
+});
+
+for (const language of ["zh", "ja", "en"] as const) {
+  for (const width of [1081, 1280, 1366, 1440]) {
+    test.describe(`${language} · ${width} 宽`, () => {
+      test.use({ language, viewport: { width, height: 900 } });
+      test("每一行的「⋯」不用横着滚就看得到", async ({ page, app, t }) => {
+        await app.open(paths.settings("members"));
+        const more = page.getByRole("button", { name: fill(t.ui.members.menu.open, { name: "Ops Lead" }), exact: true });
+        const hidden = await more.evaluate((button) => {
+          const wrap = button.closest(".tblwrap")!.getBoundingClientRect();
+          return Math.round(button.getBoundingClientRect().right - wrap.right);
+        });
+        expect(hidden).toBeLessThanOrEqual(0);
+      });
+    });
+  }
+}
+
+test.describe("400 宽", () => {
+  test.use({ viewport: { width: 400, height: 900 } });
+  test("横着滚到最右边，左边仍写着是谁", async ({ page, app, t }) => {
+    await app.open(paths.settings("members"));
+    const more = page.getByRole("button", { name: fill(t.ui.members.menu.open, { name: "Ops Lead" }), exact: true });
+    await more.scrollIntoViewIfNeeded();
+    const seen = await row(page, t, "Ops Lead").evaluate((line) => {
+      const wrap = line.closest(".tblwrap")!.getBoundingClientRect();
+      const [who, how] = [line.children[0], line.children[1]].map((cell) => cell.getBoundingClientRect());
+      const over = document.elementFromPoint(who.left + 20, who.top + who.height / 2);
+      return { scrolled: line.closest(".tblwrap")!.scrollLeft > 100, left: Math.round(who.left - wrap.left), under: how.left < who.right, onTop: line.children[0].contains(over), covers: [...line.children].every((cell) => cell.getBoundingClientRect().height <= who.height + 1) };
+    });
+    expect(seen).toEqual({ scrolled: true, left: 0, under: true, onTop: true, covers: true });
+  });
+});
 
 test("加得太多：写明上限，不让点；上限由后端给", async ({ page, app, backend, t }) => {
   const a = t.ui.members.add;

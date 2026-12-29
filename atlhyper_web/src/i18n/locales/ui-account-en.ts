@@ -16,6 +16,7 @@ export const accountEn: typeof accountZh = {
   email: "Email",
   noEmail: "No email",
   emailByAdmin: "ask an admin to change it",
+  emailOfAdmin: "nobody else can change an admin’s email: to change it, have another admin lower your level first",
   emailUnconfirmed: "not confirmed yet",
   emailByProvider: "taken from {name}",
   managedElsewhere: "You sign in with {name}. Your password is managed there, so there is none to change here.",
@@ -25,6 +26,8 @@ export const accountEn: typeof accountZh = {
   addEmail: {
     why: "This account has no email. If you forget the password, it can only be changed with a command on the server. With an email, a code is enough.",
     whyNoMail: "This account has no email, and sending email isn’t set up yet. If you forget the password, it can only be changed with a command on the server.",
+    whyForMember: "This account has no email. If you forget the password, an admin has to enter an email for you, and you register again. If you add an email yourself, a code is enough.",
+    whyNoMailForMember: "This account has no email, and sending email isn’t set up yet. If you forget the password, an admin has to enter an email for you, and you register again with a link they give you.",
     sent: "A code was sent to {email}. It works for {minutes} minutes. If it doesn’t arrive, check your spam folder first.",
     confirm: "Add this email",
     done: "Email added, and other sessions are signed out",
@@ -44,6 +47,7 @@ export const accountEn: typeof accountZh = {
   mismatch: "The two don’t match",
   change: "Change it and sign out everywhere",
   forgot: "Forgot your current password? Ask an admin to have you register again.",
+  forgotAsAdmin: "Forgot your current password? Have another admin lower your level, then have you register again. If you are the only admin, change it with a command on the server.",
   mail: {
     address: "Email",
     send: "Send a code to this email",

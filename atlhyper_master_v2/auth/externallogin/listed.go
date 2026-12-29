@@ -90,7 +90,7 @@ func (m *ExternalLogin) recheckEmail(ctx context.Context, user *database.User, s
 		}
 		if joined != nil {
 			log.InfoContext(ctx, "上游的邮箱换了，新的在名单里：并回原来的账号", "user_id", user.ID, "was", user.Role, "role", joined.Role)
-			user.Email, user.Role = email, joined.Role
+			joined.Was, user.Email, user.Role = user.Email, email, joined.Role
 			m.cfg.Recorder.Rejoined(ctx, user, joined)
 			return "", ""
 		}

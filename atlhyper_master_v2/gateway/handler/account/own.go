@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
@@ -142,9 +143,12 @@ func (h *Handler) FinishOwnEmail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.accounts.AddOwnEmail(r.Context(), ownLogin(p), req.Email, req.Code); err != nil {
+	was, err := h.accounts.AddOwnEmail(r.Context(), ownLogin(p), req.Email, req.Code)
+	if err != nil {
 		WriteFailure(r.Context(), w, err, SignedIn, Rules{})
 		return
 	}
+	now, _ := membership.ParseEmail(req.Email)
+	middleware.RecordAuditDetail(r.Context(), database.EmailChange{From: was, To: now})
 	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "邮箱已补上"})
 }

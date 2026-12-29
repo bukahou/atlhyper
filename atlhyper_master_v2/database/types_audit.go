@@ -73,17 +73,24 @@ const (
 
 // AuditActionsByKind 每个种类包含哪些动作；动作名与路由表登记的一致。approve、reject、expire 只有以前的记录里有
 var AuditActionsByKind = map[string][]string{
-	AuditKindOperation: {"create", "update", "delete", "execute", "revoke", AuditActionChangeEmail, "approve", "reject", "expire"},
+	AuditKindOperation: {"create", "update", "delete", "execute", "revoke", AuditActionChangeEmail, AuditActionReregister, "approve", "reject", "expire"},
 	AuditKindRead:      {"read"},
 }
 
 // 不是（或不只是）由路由登记的动作与对象：处理函数改写的、系统自己写的
 const (
 	AuditActionRefuse      = "refuse"       // 拒绝了（合起来记的，见 AuditResourceGuestWrite）
-	AuditActionChangeEmail = "change_email" // 换了名单上的邮箱：管理员改的，或他在上游换了而新的在名单里
+	AuditActionChangeEmail = "change_email" // 换了名单上的邮箱：管理员改的，本人补的，或他在上游换了而新的在名单里；内容见 EmailChange
+	AuditActionReregister  = "reregister"   // 管理员让他用原来的邮箱重新注册
 
 	AuditResourceGuestWrite = "guest_write" // 没登录的人要做的写操作，来得太多时合起来记
 )
+
+// EmailChange 换邮箱的审计内容：从哪个换到哪个（原来没有的为空串）
+type EmailChange struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
 
 // AuditSourceSystem 系统自己做的，没有人在动手
 const AuditSourceSystem = "system"

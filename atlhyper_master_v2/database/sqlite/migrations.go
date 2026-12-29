@@ -103,7 +103,7 @@ func applyMigrationsUpTo(ctx context.Context, db *sql.DB, provider *goose.Provid
 		}
 		done := func() error { return nil }
 		if version == memberListVersion {
-			if done, err = watchSharedEmails(ctx, db); err != nil {
+			if done, err = watchMemberList(ctx, db); err != nil {
 				return err
 			}
 		}
@@ -119,21 +119,30 @@ func applyMigrationsUpTo(ctx context.Context, db *sql.DB, provider *goose.Provid
 	return logMigrations(provider.UpTo(ctx, last))
 }
 
-// watchSharedEmails 记下现在哪些人有邮箱；返回的那个在迁移之后调：因为和别人同一个邮箱而让出来的写一行日志（只写编号）
-func watchSharedEmails(ctx context.Context, db *sql.DB) (report func() error, err error) {
+// watchMemberList 记下现在哪些人有邮箱、预先批准的里有几个已经是成员；返回的那个在迁移之后调，把两件不声不响的事各写一行日志：
+// 因为和别人同一个邮箱而让出来的（只写编号），预先批准的没有搬的（只写几个）
+func watchMemberList(ctx context.Context, db *sql.DB) (report func() error, err error) {
 	const people = `SELECT id FROM users WHERE kind IN ('local', 'social') AND `
 	had, err := selectIDs(ctx, db, people+`trim(email) <> ''`)
 	if err != nil {
 		return nil, fmt.Errorf("查哪些人有邮箱: %w", err)
 	}
+	already, err := selectIDs(ctx, db, `SELECT p.rowid FROM preapproved_emails p WHERE EXISTS (SELECT 1 FROM users u
+		WHERE u.kind IN ('local', 'social') AND u.status IN (0, 1) AND lower(trim(u.email)) = lower(trim(p.email)))`)
+	if err != nil {
+		return nil, fmt.Errorf("查预先批准的有几个已经是成员: %w", err)
+	}
 	return func() error {
+		if len(already) > 0 {
+			log.Info("预先批准的邮箱里，这几个已经是成员：等级照他们现在的，预先批准的那条不要了", "count", len(already))
+		}
 		without, err := selectIDs(ctx, db, people+`email IS NULL ORDER BY id`)
 		if err != nil {
 			return fmt.Errorf("查哪些人没有邮箱: %w", err)
 		}
 		gaveUp := slices.DeleteFunc(without, func(id int64) bool { return !slices.Contains(had, id) })
 		if len(gaveUp) > 0 {
-			log.Warn("几个账号原来填着同一个邮箱，而一个邮箱只能属于一个人：这几个让出了邮箱，账号都在，可以在成员页改", "user_ids", gaveUp)
+			log.Warn("几个账号原来填着同一个邮箱，而一个邮箱只能属于一个人：这几个让出了邮箱，账号都在。成员的由管理员在成员页改；管理员自己的在「我的账号」里补，要先配好发信", "user_ids", gaveUp)
 		}
 		return nil
 	}, nil

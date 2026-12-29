@@ -68,7 +68,7 @@ export function ChangeEmailModal({ member, initial, guard, onClose }: Props<stri
         </Field>
       </form>
       {member.registeredAt ? <Note tone="warn" icon="alert">{consequence}</Note> : <p className="sm mut">{consequence}</p>}
-      <NoticeByMail member={member} />
+      <NoticeByMail member={member} text={c.notice} />
       <p className="sm mut">{t.ui.common.auditNote}</p>
       {problem === null && <Failure error={change.error} />}
     </Modal>
@@ -88,17 +88,17 @@ export function ReregisterModal({ member, guard, onClose }: Props<undefined>) {
   return (
     <ConfirmModal title={fill(r.title, { name: memberLabel(member).name })} confirm={r.confirm} pending={change.isPending} onClose={onClose} onConfirm={submit}>
       <Note tone="warn" icon="alert">{fill(member.kind === "social" ? r.external : r.password, { email: member.email })}</Note>
+      <NoticeByMail member={member} text={r.notice} />
       <p className="sm mut">{t.ui.common.auditNote}</p>
       <Failure error={change.error} />
     </ConfirmModal>
   );
 }
 
-/** 旧邮箱会收到通知：配了发信、他有旧邮箱时才说 */
-function NoticeByMail({ member }: { member: MemberListItem }) {
-  const { t } = useI18n();
+/** 现在的邮箱会收到通知：配了发信、他有邮箱、注册过的才寄 */
+function NoticeByMail({ member, text }: { member: MemberListItem; text: string }) {
   const rules = useQuery(accountRulesQuery()).data;
-  return rules?.canMailCode && member.email !== "" ? <p className="sm mut">{t.ui.members.changeEmail.notice}</p> : null;
+  return rules?.canMailCode && member.email !== "" && member.registeredAt ? <p className="sm mut">{text}</p> : null;
 }
 
 /** 要先确认是本人的不算没成：另有小窗 */

@@ -20,13 +20,14 @@ export function NotSignedIn({ failure: { reason, next, registeredWith } }: { fai
   const who = useQuery(refusedAccountQuery(listRefused));
   const providers = useQuery({ ...authProvidersQuery(), enabled: registeredWith !== undefined });
   const registered = providers.data?.find((p) => p.id === registeredWith);
-  const registeredName = registered?.displayName ?? registeredWith ?? c.anyProvider;
+  const registeredName = registered?.displayName ?? registeredWith ?? "";
   const asking = (listRefused && who.isPending) || (registeredWith !== undefined && providers.isPending);
 
   const { name = "", email = "", provider = "" } = who.data ?? {};
   const account = [name, email].filter(Boolean).join(" · ");
   const another = reason === "registered_with_external" && provider !== "" && provider === registeredName;
-  const text = fill(another ? c.registeredWithAnother : c.errors[reason], { provider: provider || c.anyProvider, registered: registeredName });
+  const which = (words: { named: string; any: string }, name: string) => (name ? fill(words.named, { name }) : words.any);
+  const text = fill(another ? c.registeredWithAnother : c.errors[reason], { provider, account: which(c.account, provider), registered: which(c.registeredAccount, registeredName) });
 
   if (asking) return <p className="mut">{c.processing}</p>; // 那一句里要写是哪一家
   return (

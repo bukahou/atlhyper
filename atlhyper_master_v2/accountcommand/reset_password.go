@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -71,7 +72,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	logger.Init(logger.Config{Level: "warn", Output: stderr})
 	req, ok := parse(args)
 	if !ok {
-		fmt.Fprintf(stderr, "用法：%s <账号或邮箱> [%s]（说明见 --help）\n", ResetPassword, switchFlag)
+		fmt.Fprintf(stderr, "用法：%s <账号、邮箱或编号> [%s]（说明见 --help）\n", ResetPassword, switchFlag)
 		return exitUsage
 	}
 	cfg, err := config.LoadAccountRecovery()
@@ -167,15 +168,24 @@ func newAccounts(cfg config.AccountRecovery, db *database.DB) (*localaccounts.Lo
 	})
 }
 
-// findPerson 账号名、邮箱都认：先按登录时的规矩找，再按名单上的邮箱（没拿来登录过的也算），再按账号名找用外部账号登录的。没有返回 (nil, nil)
+// findPerson 账号名、邮箱、成员页上写的编号（#12）都认：先按登录时的规矩找，再按名单上的邮箱（没拿来登录过的也算），再按账号名找用外部账号登录的。
+// 没有返回 (nil, nil)
 func findPerson(ctx context.Context, db *database.DB, accounts *localaccounts.LocalAccounts, name string) (*database.User, error) {
 	if user, err := accounts.FindByLoginName(ctx, name); err != nil || user != nil {
 		return user, err
 	}
+	if number, found := strings.CutPrefix(name, "#"); found {
+		id, _ := strconv.ParseInt(number, 10, 64) // 不是数字的是 0，没有这个人
+		return personOf(db.User.GetByID(ctx, id))
+	}
 	if user, err := db.Members.FindByEmail(ctx, db.Conn, name); err != nil || user != nil {
 		return user, err
 	}
-	user, err := db.User.GetByUsername(ctx, name)
+	return personOf(db.User.GetByUsername(ctx, name))
+}
+
+// personOf 服务账号当没有
+func personOf(user *database.User, err error) (*database.User, error) {
 	if err != nil || user == nil || !user.IsPerson() {
 		return nil, err
 	}
@@ -185,8 +195,12 @@ func findPerson(ctx context.Context, db *database.DB, accounts *localaccounts.Lo
 // switchToPassword 用外部账号登录的改成用密码登录；没有明说就不动
 func switchToPassword(ctx context.Context, db *database.DB, req request, user *database.User) error {
 	if !req.switchTo {
+		back := "在成员页让他重新注册"
+		if user.Role == database.UserRoleAdmin {
+			back = "由另一个管理员先把他降级，再让他重新注册"
+		}
 		return refusal(fmt.Sprintf("%q 用 %s 登录，没有密码。要改成用密码登录，加上 %s 再跑一次：他以后不能再用 %s 登录，"+
-			"要换回去得在成员页让他重新注册；等级和记录都留着", req.name, user.Upstream, switchFlag, user.Upstream))
+			"要换回去得%s；等级和记录都留着", req.name, user.Upstream, switchFlag, user.Upstream, back))
 	}
 	roster := membership.NewMembership(db.Members)
 	return roster.InTx(ctx, func(on database.Queryer) error { return roster.SwitchToPassword(ctx, on, user.ID) })

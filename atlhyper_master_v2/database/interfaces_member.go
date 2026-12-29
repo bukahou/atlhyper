@@ -62,7 +62,7 @@ type MemberRepository interface {
 	// ResetSignIn 换成 email（可以和原来的一样），回到还没注册：外部身份、口令、没用掉的码删掉，网页登录全部作废；编号、名字、等级、启停不动。
 	// 要在事务里。没有这个人 → ErrUserNotFound；是管理员 → ErrMemberIsAdmin；名单里已经有别人用它 → ErrEmailTaken
 	ResetSignIn(ctx context.Context, on Queryer, id int64, email string) error
-	// SwitchToLocal 第三方账号改成本地账号：外部身份删掉，网页登录全部作废；编号、名字、邮箱、等级、启停、注册时间不动，还没有口令。
+	// SwitchToLocal 第三方账号改成本地账号：外部身份删掉，网页登录全部作废；编号、名字、邮箱、等级、启停、注册时间不动，还没有口令；没有邮箱也没有账号名的，起一个「user-编号」当账号名。
 	// 要在事务里。没有这个第三方账号 → ErrUserNotFound
 	SwitchToLocal(ctx context.Context, on Queryer, id int64) error
 }

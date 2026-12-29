@@ -1,7 +1,8 @@
 package accountmail
 
 var english = copyText{
-	site: "AtlHyper ({url})",
+	site:   "AtlHyper ({url})",
+	noSite: "AtlHyper",
 	subject: map[Kind]string{
 		FirstPassword:  "AtlHyper: code to set your password",
 		ForgotPassword: "AtlHyper: code to reset your password",
@@ -29,7 +30,8 @@ var english = copyText{
 		AddEmail:       "If this wasn’t you, ignore this email: the address will not be added. Don’t share the code with anyone.",
 	},
 	changedSubject: "AtlHyper: your email address was changed",
-	changed:        "An administrator of {site} replaced the email address on your account. You have been signed out everywhere and your old password no longer works. Register again with the new email address; your account and access level are kept.",
+	changed:        "An administrator of {site} replaced the email address on your account. You have been signed out everywhere and your old way of signing in no longer works. Register again with the new email address; your account and access level are kept.",
+	resetSubject:   "AtlHyper: please register again",
 	reset:          "An administrator of {site} asked you to register again. You have been signed out everywhere and your old way of signing in no longer works. Register with this same email address; your account and access level are kept.",
 	ask:            "If you don’t know about this, ask your administrator.",
 }

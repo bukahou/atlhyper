@@ -1,6 +1,7 @@
 "use client";
 
-/** 填验证码的一格与「重新发送」（没到时候点不了，写着还要等几秒）。几位数字由后端给 */
+/** 填验证码的一格与「重新发送」（没到时候点不了，写着还要等几秒）。几位数字由后端给。这一格出现时光标就在里面：刚点过寄，下一步就是填它 */
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { accountRulesQuery } from "@/queries/session";
@@ -11,9 +12,11 @@ import { Field } from "@/ui/primitives/layout";
 export function CodeField({ value, onChange }: { value: string; onChange: (code: string) => void }) {
   const m = useI18n().t.ui.account.mail;
   const digits = useQuery(accountRulesQuery()).data?.codeDigits;
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
   return (
     <Field label={digits ? fill(m.code, { digits }) : m.anyCode}>
-      <input className="input mono" type="text" inputMode="numeric" autoComplete="one-time-code" spellCheck={false} value={value} onChange={(e) => onChange(e.target.value)} />
+      <input ref={input} className="input mono" type="text" inputMode="numeric" autoComplete="one-time-code" spellCheck={false} value={value} onChange={(e) => onChange(e.target.value)} />
     </Field>
   );
 }

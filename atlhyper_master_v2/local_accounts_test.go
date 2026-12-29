@@ -118,7 +118,7 @@ func TestLocalAccounts_WholeStory(t *testing.T) {
 	}
 	for want, times := range map[line]int{ // 没有名字的写邮箱：编号认不出是谁
 		{"ops", "login", "user", "ops"}: 1, {"ops", "create", "user", email}: 1, {name, "use", "setup_code", name}: 2, {name, "login", "user", name}: 1,
-		{name, "update", "password", name}: 1, {"ops", "create", "setup_code", email}: 2, {"ops", "change_email", "user", email}: 1, {"ops", "delete", "user", email}: 1,
+		{name, "update", "password", name}: 1, {"ops", "create", "setup_code", email}: 2, {"ops", "reregister", "user", email}: 1, {"ops", "delete", "user", email}: 1,
 	} {
 		if seen[want] != times {
 			t.Errorf("审计 %+v 有 %d 条，应为 %d（全部 %+v）", want, seen[want], times, seen)

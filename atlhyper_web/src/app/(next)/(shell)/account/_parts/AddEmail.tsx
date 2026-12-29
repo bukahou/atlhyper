@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import { reauthNeeded } from "@/lib/account-failure";
 import { enteredCode } from "@/lib/mailed-code";
@@ -20,6 +21,7 @@ import { Field, Note } from "@/ui/primitives/layout";
 export function AddEmail({ userId, unconfirmed, suggested }: { userId: number; /** 有一个还没确认过的 */ unconfirmed: boolean; suggested: string }) {
   const { t, language } = useI18n();
   const a = t.ui.account;
+  const isAdmin = useCan()("user.manage");
   const code = useMailedCode(`add-email:${userId}`);
   const [email, setEmail] = useState(suggested);
   const [typed, setTyped] = useState("");
@@ -44,7 +46,7 @@ export function AddEmail({ userId, unconfirmed, suggested }: { userId: number; /
   const mailed = code.mailed;
   return (
     <>
-      <Note tone="warn" icon="alert">{unconfirmed ? a.addEmail.unconfirmed : a.addEmail.why}</Note>
+      <Note tone="warn" icon="alert">{unconfirmed ? a.addEmail.unconfirmed : isAdmin ? a.addEmail.why : a.addEmail.whyForMember}</Note>
       <form
         className="col"
         style={{ gap: 12, maxWidth: 420 }}

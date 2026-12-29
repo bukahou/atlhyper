@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 )
@@ -101,6 +102,33 @@ func TestEndLogins_WhenThePasswordChangeCouldNot(t *testing.T) {
 	r.ops.post("/api/v2/user/change-email", reset).want("再做一次", 200, "")
 	if here.me() != "" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS TEXT)`, id) != 0 {
 		t.Error("再做一次之后还登录着，或密码还在")
+	}
+}
+
+// 审计：改邮箱写明从哪个改到哪个，让他重新注册是另一种；本人确认以前填的那个，也写明原来是什么
+func TestChangeMemberEmail_Audited(t *testing.T) {
+	r := newMailRig(t)
+	alice := r.noted("alice", "n/a")
+	id, ops := r.registered("bob@example.com"), r.admin()
+	ops.post("/api/v2/user/change-email", admin.ChangeEmailRequest{UserID: id, Email: " Bob@New.example"}).want("改邮箱", 200, "")
+	ops.post("/api/v2/user/change-email", admin.ChangeEmailRequest{UserID: id, Email: "bob@new.example"}).want("让他重新注册", 200, "")
+	tab := r.tab()
+	tab.login("alice", alicePassword).want("登录", 200, "")
+	r.read = len(r.smtp.Mails())
+	tab.startOwnEmail("alice@example.com").want("要码", 202, "")
+	r.settle()
+	mails := r.smtp.Mails()
+	tab.finishOwnEmail("alice@example.com", sixDigits.FindString(mails[len(mails)-1].Body)).want("确认", 200, "")
+	for _, want := range []database.AuditLog{
+		{UserID: 1, Action: "change_email", RequestBody: `{"from":"bob@example.com","to":"bob@new.example"}`, Target: &database.AuditTarget{Name: "bob@example.com"}},
+		{UserID: 1, Action: "reregister", RequestBody: `{"email":"bob@new.example"}`, Target: &database.AuditTarget{Name: "bob@new.example"}},
+		{UserID: alice, Action: "change_email", RequestBody: `{"from":"n/a","to":"alice@example.com"}`, Target: &database.AuditTarget{Name: "alice"}},
+	} {
+		if !r.auditHas(func(e *database.AuditLog) bool {
+			return e.UserID == want.UserID && e.Action == want.Action && e.Resource == "user" && e.RequestBody == want.RequestBody && e.Success && e.Target.Name == want.Target.Name
+		}) {
+			t.Errorf("没有这一条：%+v %+v", want, want.Target)
+		}
 	}
 }
 

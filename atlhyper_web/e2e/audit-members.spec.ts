@@ -17,15 +17,16 @@ for (const language of ["zh", "ja", "en"] as const) {
       const a = t.ui.audit;
       const [actions, resources]: Record<string, string>[] = [a.actions, a.resources];
       const data = [
-        record(1, { action: "change_email" }), record(2, { action: "create", resource: "mail_code" }), record(3, { action: "approve", resource: "application" }), record(4, { action: "expire", resource: "application", source: "system" }), record(5, { action: "create", resource: "preapproved_email" }),
+        record(1, { action: "change_email" }), record(2, { action: "create", resource: "mail_code" }), record(3, { action: "approve", resource: "application" }), record(4, { action: "expire", resource: "application", source: "system" }), record(5, { action: "create", resource: "preapproved_email" }), record(6, { action: "reregister" }),
       ];
       backend.on("GET /api/v2/audit/logs", { message: "ok", total: data.length, retentionDays: 90, data });
       await app.open(paths.settings("audit"));
       const rows = page.getByRole("table", { name: a.title }).locator(".tr-btn");
-      await expect(rows).toHaveCount(5);
+      await expect(rows).toHaveCount(6);
       await expect(rows.nth(0).getByText(a.actions.change_email, { exact: true })).toBeVisible();
+      await expect(rows.nth(5).getByText(a.actions.reregister, { exact: true })).toBeVisible();
       for (const [i, { action, resource }] of data.entries()) {
-        if (i > 0) for (const text of [actions[action], resources[resource].trim()]) await expect(rows.nth(i)).toContainText(text);
+        if (i > 0 && i < 5) for (const text of [actions[action], resources[resource].trim()]) await expect(rows.nth(i)).toContainText(text);
       }
     });
 

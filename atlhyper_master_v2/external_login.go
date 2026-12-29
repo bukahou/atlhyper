@@ -85,12 +85,13 @@ func (externalLoginAudit) SignedIn(ctx context.Context, user *database.User) {
 	middleware.RecordAuditOutcome(ctx, true)
 }
 
-// Rejoined 没有人在动手：由系统记一条换邮箱，写明现在是几级、新的那一行是谁加的
+// Rejoined 没有人在动手：由系统记一条换邮箱，写明从哪个换到哪个、现在是几级、新的那一行是谁加的
 func (a externalLoginAudit) Rejoined(ctx context.Context, user *database.User, joined *membership.Rejoined) {
 	detail, err := json.Marshal(struct {
+		database.EmailChange
 		Role    int    `json:"role"`
 		AddedBy string `json:"addedBy"`
-	}{joined.Role, joined.AddedBy})
+	}{database.EmailChange{From: joined.Was, To: user.Email}, joined.Role, joined.AddedBy})
 	if err == nil {
 		err = a.audit.Create(context.WithoutCancel(ctx), database.SystemAudit(database.AuditActionChangeEmail, "user", user.LabelInside(), detail))
 	}

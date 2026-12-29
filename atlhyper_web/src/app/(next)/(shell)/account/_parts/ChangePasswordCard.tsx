@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import { accountFailure } from "@/lib/account-failure";
 import { enteredCode, mailedCodeStore } from "@/lib/mailed-code";
@@ -34,6 +35,7 @@ export function ChangePasswordCard({ user, by }: { user: UserInfo; /** 还没取
   const send = useMutation(sendOwnPasswordCodeMutation());
   const change = useMutation(changeOwnPasswordMutation());
   const byCode = by === "code";
+  const isAdmin = useCan()("user.manage");
   const accessFailed = useAuthStore((s) => s.meFailures > 0); // 该凭哪样没取到：说连不上，不一直转圈
 
   /** 该凭的换了一样（管理员刚配好或去掉了发信）：重读一次，这张卡片跟着变 */
@@ -79,7 +81,7 @@ export function ChangePasswordCard({ user, by }: { user: UserInfo; /** 还没取
                     <CodeField value={typed} onChange={setTyped} />
                   </>
                 ) : (
-                  <Field label={a.current} hint={user.email ? a.forgot : undefined}>
+                  <Field label={a.current} hint={user.email ? (isAdmin ? a.forgotAsAdmin : a.forgot) : undefined}>
                     <input className="input" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
                   </Field>
                 )}

@@ -10235,7 +10235,7 @@ components:
     AuditActionName:
       type: string
       description: 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
-      enum: [login, logout, create, update, delete, execute, read, revoke, preview, use, unlock, confirm, allow, deny, disconnect, change_email, apply, approve, reject, expire, refuse]
+      enum: [login, logout, create, update, delete, execute, read, revoke, preview, use, unlock, confirm, allow, deny, disconnect, change_email, reregister, apply, approve, reject, expire, refuse]
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
@@ -10284,7 +10284,7 @@ components:
           type: string
         requestSummary:
           type: string
-          description: 脱敏后的请求体前 100 个字符
+          description: 脱敏后的请求体前 100 个字符；请求里看不出改之前是什么的另写（换邮箱：from、to）
         status:
           type: integer
         success:

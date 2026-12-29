@@ -253,7 +253,7 @@ func TestMembers_NewEmailListedBringsHimBack(t *testing.T) {
 		t.Errorf("新的那一行还在：%d → %d", before, n)
 	}
 	if !r.auditHas(func(e *database.AuditLog) bool {
-		return e.Action == "change_email" && e.Source == database.AuditSourceSystem && e.Success && e.Target.Name == "Alice (google)" && e.RequestBody == `{"role":2,"addedBy":"ops"}`
+		return e.Action == "change_email" && e.Source == database.AuditSourceSystem && e.Success && e.Target.Name == "Alice (google)" && e.RequestBody == `{"from":"alice@example.com","to":"alice@elsewhere.example","role":2,"addedBy":"ops"}`
 	}) {
 		t.Error("系统做的这一件没有审计")
 	}

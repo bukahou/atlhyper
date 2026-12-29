@@ -114,7 +114,6 @@ func TestMigrateMembers_SharedEmails(t *testing.T) {
 
 // 预先批准的邮箱搬成还没注册的行；等批准的、没有通过的连同外部身份删掉；名单里的邮箱已经有人用着的不另加一行
 func TestMigrateMembers_ApplicantsAndPreapproved(t *testing.T) {
-	t.Parallel()
 	db := openBeforeMembers(t)
 	preapproved := func(email string, role int) string {
 		return fmt.Sprintf(`INSERT INTO preapproved_emails (email, role, added_by_id, added_by, created_at) VALUES ('%s', %d, 1, 'alice', '2026-12-20T00:00:00Z')`, email, role)
@@ -126,8 +125,12 @@ func TestMigrateMembers_ApplicantsAndPreapproved(t *testing.T) {
 		`INSERT INTO auth_sessions (id, user_id, method, created_at, last_used_at, idle_expires_at, expires_at) VALUES ('s-w', 20, 'oidc', '', '', '', '')`,
 		`INSERT INTO auth_refresh_tokens (token_hash, session_id, issued_at) VALUES ('t-w', 's-w', '')`,
 		preapproved("waiting@example.com", 1), preapproved("carol@example.com", 3), preapproved("alice@example.com", 2))
+	_, logs := loggertest.CaptureExport(t)
 	if err := migrate(db); err != nil {
 		t.Fatal(err)
+	}
+	if text := logs.String(); !strings.Contains(text, "count=1") || strings.Contains(text, "alice@") {
+		t.Errorf("日志要写明有几个预先批准的没有搬（已经是成员了），不写邮箱：%s", text)
 	}
 	if got := scalar(t, db, `SELECT group_concat(id || ' ' || kind || ' ' || email || ' ' || role || ' ' || status || ' ' || added_by_id || ' ' || added_by || ' ' || created_at, '; ')
 		FROM (SELECT * FROM users WHERE added_by IS NOT NULL ORDER BY id)`); got !=

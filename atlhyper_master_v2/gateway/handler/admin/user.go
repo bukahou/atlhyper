@@ -214,21 +214,26 @@ func onlyExternal(users []*database.User, admins []int64) bool {
 
 // auditTarget 审计「对象」：被改的那个账号（请求体里只有编号）。没填编号、没有这个用户（或是服务账号）时已写出响应并返回 false
 func (h *UserHandler) auditTarget(w http.ResponseWriter, r *http.Request, id int64) bool {
+	return h.auditedMember(w, r, id) != nil
+}
+
+// auditedMember 同 auditTarget，返回这个人；已写出响应时返回 nil
+func (h *UserHandler) auditedMember(w http.ResponseWriter, r *http.Request, id int64) *database.User {
 	if id <= 0 {
 		handler.WriteFieldError(w, "userId", "用户 ID 不能为空")
-		return false
+		return nil
 	}
 	user, err := h.querySvc.GetUserByID(r.Context(), id)
 	if err != nil {
 		handler.WriteInternalError(w, "查询用户失败", err)
-		return false
+		return nil
 	}
 	if user == nil || !user.IsPerson() {
 		writeFailure(w, r, database.ErrUserNotFound)
-		return false
+		return nil
 	}
 	middleware.RecordAuditTarget(r.Context(), "", user.LabelInside())
-	return true
+	return user
 }
 
 func writeDone(w http.ResponseWriter, message string) {

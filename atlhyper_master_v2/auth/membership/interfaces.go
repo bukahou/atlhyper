@@ -59,6 +59,7 @@ type Standing struct {
 type Rejoined struct {
 	Role    int    // 现在的等级：新的那一行上写的；只剩他一个管理员时不往下改
 	AddedBy string // 新的那一行是谁加的
+	Was     string // 名单上原来的邮箱
 }
 
 // Roster 成员名单（对外 Facade）。改名单的几个都在调用方给的连接或事务（on）上做，要和自己的写一起成、一起退就用 InTx

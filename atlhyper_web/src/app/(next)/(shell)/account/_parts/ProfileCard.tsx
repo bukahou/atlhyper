@@ -1,7 +1,11 @@
 "use client";
 
-/** 我是谁：邮箱、名字、等级，怎么登录。能改什么由后端给（account；还没取到时只看不改） */
+/**
+ * 我是谁：邮箱、名字、等级，怎么登录。能改什么由后端给（account；还没取到时只看不改）。
+ * 忘了密码、要换邮箱找谁，管理员自己与别的成员不一样：管理员的登录方式别的管理员动不了，要先降级
+ */
 import { useState } from "react";
+import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import { memberLabel } from "@/lib/member-label";
 import type { OwnAccount, UserInfo } from "@/types/auth";
@@ -18,8 +22,9 @@ export function ProfileCard({ user, account }: { user: UserInfo; account: OwnAcc
   const external = user.kind === "social";
   const provider = useProviderName(external)(user.upstream);
   const [renaming, setRenaming] = useState(false);
+  const isAdmin = useCan()("user.manage");
   const unconfirmed = account?.emailUnconfirmed ?? false;
-  const emailNote = external ? fill(a.emailByProvider, { name: provider }) : unconfirmed ? a.emailUnconfirmed : a.emailByAdmin;
+  const emailNote = external ? fill(a.emailByProvider, { name: provider }) : unconfirmed ? a.emailUnconfirmed : isAdmin ? a.emailOfAdmin : a.emailByAdmin;
   const note = (text: string) => <small className="mut2">{fill(t.ui.join.paren, { text })}</small>;
   return (
     <Card
@@ -45,7 +50,7 @@ export function ProfileCard({ user, account }: { user: UserInfo; account: OwnAcc
           />
           {external && <Note icon="info">{fill(a.managedElsewhere, { name: provider })}</Note>}
           {account?.canAddEmail && <AddEmail userId={user.id} unconfirmed={unconfirmed} suggested={account.suggestedEmail} />}
-          {!external && account && !account.canAddEmail && (unconfirmed || !user.email) && <Note tone="warn" icon="alert">{unconfirmed ? a.addEmail.unconfirmedNoMail : a.addEmail.whyNoMail}</Note>}
+          {!external && account && !account.canAddEmail && (unconfirmed || !user.email) && <Note tone="warn" icon="alert">{unconfirmed ? a.addEmail.unconfirmedNoMail : isAdmin ? a.addEmail.whyNoMail : a.addEmail.whyNoMailForMember}</Note>}
         </div>
       </CardBody>
       {renaming && <RenameModal current={user.displayName} onClose={() => setRenaming(false)} />}

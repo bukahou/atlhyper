@@ -23,11 +23,11 @@ for (const language of ["zh", "ja", "en"] as const) {
       test.use({ language, viewport: { width, height: 1000 } });
       test.beforeEach(({ page }) => addProbe(page));
 
-      test("改名字：不合格的写在那一格下面，改好了这一页与侧栏都跟着变；换邮箱写明找谁", async ({ page, app, backend, consoleErrors, t }) => {
+      test("改名字：不合格的写在那一格下面，改好了这一页与侧栏都跟着变；管理员的邮箱写明别人改不了", async ({ page, app, backend, consoleErrors, t }) => {
         const a = t.ui.account;
         await app.open(paths.account());
         await expect(page.getByText(a.withEmail)).toBeVisible();
-        await expect(page.getByText(a.emailByAdmin, { exact: false })).toBeVisible();
+        await expect(page.getByText(a.emailOfAdmin, { exact: false })).toBeVisible();
         await page.getByRole("button", { name: a.rename, exact: true }).click();
         const dialog = page.getByRole("dialog", { name: a.renameTitle });
         const save = dialog.getByRole("button", { name: t.ui.common.save, exact: true });
@@ -131,6 +131,39 @@ test("没有邮箱、也没配发信：不给填，写明忘了密码怎么办",
   await app.open(paths.account());
   await expect(page.getByText(a.addEmail.whyNoMail)).toBeVisible();
   await expect(page.getByLabel(a.mail.address)).toHaveCount(0);
+});
+
+test.describe("不是管理员", () => {
+  test.use({ viewer: "operator" });
+  const old = { ...ACCOUNTS.operator!, email: "" };
+
+  test("换邮箱找管理员；没有邮箱的，忘了密码也是找管理员", async ({ page, app, backend, t }) => {
+    const a = t.ui.account;
+    await app.open(paths.account());
+    await expect(page.getByText(a.emailByAdmin, { exact: false })).toBeVisible();
+    backend.on(ME, me(old));
+    await app.open(paths.account());
+    await expect(page.getByText(a.addEmail.whyForMember)).toBeVisible();
+    backend.on(ME, me(old, { mail: false }));
+    await app.open(paths.account());
+    await expect(page.getByText(a.addEmail.whyNoMailForMember)).toBeVisible();
+    backend.on(ME, me(ACCOUNTS.operator, { mail: false }));
+    await app.open(paths.account());
+    await expect(page.getByText(a.forgot, { exact: true })).toBeVisible();
+  });
+});
+
+test("管理员忘了现在的密码：别人让不了他重新注册，写明怎么办", async ({ page, app, backend, t }) => {
+  backend.on(ME, me(admin, { mail: false }));
+  await app.open(paths.account());
+  await expect(page.getByText(t.ui.account.forgotAsAdmin, { exact: true })).toBeVisible();
+});
+
+test("寄出验证码之后，光标就在要填的那一格里", async ({ page, app, backend, t }) => {
+  backend.on("POST /api/v2/auth/account/password/code", codeMailed);
+  await app.open(paths.account());
+  await page.getByRole("button", { name: t.ui.account.mail.sendMine }).click();
+  await expect(page.locator('input[autocomplete="one-time-code"]')).toBeFocused();
 });
 
 test("没填名字、也没有账号名：写明别人看到的是邮箱", async ({ page, app, backend, t }) => {

@@ -103,7 +103,7 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
   // 做了什么：工具调用写工具名；集群操作写具体哪一种（调副本数、重启…）；其余照「动作 + 对象种类」
   const whatText = (log: AuditLogItem) => {
     if (log.action === "confirm") return a.confirmedIdentity;
-    if (log.action === "change_email") return a.actions.change_email;
+    if (log.action === "change_email" || log.action === "reregister") return a.actions[log.action]; // 已经是一整句，不接对象
     if (log.foldedCount) return fill(a.folded, { n: log.foldedCount });
     if (log.tool && a.toolCall[log.resource]) return fill(a.toolCall[log.resource], { tool: t.ui.ask.tools[log.tool] ?? log.tool });
     const action = log.operation && a.operations[log.operation] ? a.operations[log.operation] : label(a.actions, log.action);

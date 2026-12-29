@@ -74,6 +74,7 @@ export const membersEn: typeof membersZh = {
     title: "Have “{name}” register again",
     password: "They are signed out everywhere, connected external programs are cut off, and the old password stops working. They have to register again with {email}, and can pick another way to sign in. Their history and level stay.",
     external: "They are signed out everywhere and connected external programs are cut off. They have to register again with {email}, and can pick another way to sign in. Their history and level stay.",
+    notice: "Their address gets an email about it.",
     confirm: "Have them register again",
     done: "They can register again now",
   },

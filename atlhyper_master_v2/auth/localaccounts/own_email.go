@@ -28,16 +28,13 @@ var errOtherAddress = errors.New("码不是寄到这个邮箱的")
 
 func mayAddEmail(user *database.User) bool { return user.Email == "" || user.EmailUnconfirmed() }
 
-// refuseAddingEmail 他不能给自己补一个时，说为什么
-func (a *LocalAccounts) refuseAddingEmail(ctx context.Context, userID int64) error {
+// mayAddEmailTo 能给自己补一个的这个人；不能时说为什么
+func (a *LocalAccounts) mayAddEmailTo(ctx context.Context, userID int64) (*database.User, error) {
 	user, err := a.user(ctx, kernelID(userID))
-	switch {
-	case err != nil:
-		return err
-	case !mayAddEmail(user):
-		return model.ErrEmailAlreadySet
+	if err == nil && !mayAddEmail(user) {
+		err = model.ErrEmailAlreadySet
 	}
-	return nil
+	return user, err
 }
 
 // MailOwnEmailCode 往要补的邮箱寄一个码。login 要刚确认过是本人（*model.ReauthRequired）；名单里别人的 → database.ErrEmailTaken
@@ -46,7 +43,7 @@ func (a *LocalAccounts) MailOwnEmailCode(ctx context.Context, login Login, email
 	if err != nil {
 		return err
 	}
-	if err := a.refuseAddingEmail(ctx, login.UserID); err != nil {
+	if _, err := a.mayAddEmailTo(ctx, login.UserID); err != nil {
 		return err
 	}
 	if err := a.mailReady(ctx); err != nil {
@@ -72,22 +69,23 @@ func (a *LocalAccounts) MailOwnEmailCode(ctx context.Context, login Login, email
 }
 
 // AddOwnEmail 交寄到 email 的码，把它补到账号上：手里这一条登录留着，别处的退出。
-// 要码时已经确认过是本人，码只认这个账号，这里不再问一次
-func (a *LocalAccounts) AddOwnEmail(ctx context.Context, login Login, email, code string) error {
+// 要码时已经确认过是本人，码只认这个账号，这里不再问一次。返回换下来的那个（没确认过的），原来没有为空
+func (a *LocalAccounts) AddOwnEmail(ctx context.Context, login Login, email, code string) (was string, err error) {
 	address, err := emailInput(email)
 	if err != nil {
-		return model.ErrMailCodeInvalid
+		return "", model.ErrMailCodeInvalid
 	}
-	if err := a.refuseAddingEmail(ctx, login.UserID); err != nil {
-		return err
+	user, err := a.mayAddEmailTo(ctx, login.UserID)
+	if err != nil {
+		return "", err
 	}
 	ctx = context.WithValue(ctx, addingEmailKey{}, address)
 	_, err = a.kernel.Identifiers.ConfirmEmailChange(ctx, localaccount.EmailChangeConfirm{UserID: kernelID(login.UserID), Code: cleanCode(code), KeepSession: login.SessionID})
 	switch {
 	case errors.Is(err, errOtherAddress), localaccount.CodeOf(err) == localaccount.CodeInvalidCode:
-		return model.ErrMailCodeInvalid
+		return "", model.ErrMailCodeInvalid
 	case errors.Is(err, database.ErrUserNotFound): // 这期间别处已经补上了一个
-		return model.ErrEmailAlreadySet
+		return "", model.ErrEmailAlreadySet
 	}
-	return err
+	return user.Email, err
 }

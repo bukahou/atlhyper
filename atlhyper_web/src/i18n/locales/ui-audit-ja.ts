@@ -25,7 +25,7 @@ export const auditJa: typeof auditZh = {
   folded: "ほかに、未ログインの書き込み操作を {n} 回拒否",
   operations: { scale: "レプリカ数を調整", restart: "再起動", image: "イメージを変更", cordon: "スケジュール停止", uncordon: "スケジュール再開", logs: "ログを読み取り", data: "読み取り" } as Record<string, string>,
   toolCall: { ai_tool: "AI の読み取り · {tool}", mcp_tool: "MCP 呼び出し · {tool}" } as Record<string, string>,
-  actions: { login: "ログイン", logout: "ログアウト", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効", preview: "プレビュー", use: "使用", unlock: "ロック解除", confirm: "確認", allow: "許可", deny: "拒否", disconnect: "切断", change_email: "メンバーのメールを変更", apply: "提出", approve: "承認", reject: "却下", expire: "自動削除", refuse: "拒否" },
+  actions: { login: "ログイン", logout: "ログアウト", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効", preview: "プレビュー", use: "使用", unlock: "ロック解除", confirm: "確認", allow: "許可", deny: "拒否", disconnect: "切断", change_email: "メンバーのメールを変更", reregister: "メンバーに登録のやり直しを依頼", apply: "提出", approve: "承認", reject: "却下", expire: "自動削除", refuse: "拒否" },
   resources: {
     user: "ユーザー", application: "申請", preapproved_email: "事前に承認したメール", guest_write: "未ログインの書き込み操作", password: "パスワード", setup_code: "パスワード設定リンク", mail_code: "確認コード", session: "ログイン", program: "外部プログラム", deployment: "Deployment ", statefulset: "StatefulSet ", daemonset: "DaemonSet ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
     cluster: "クラスター登録", cluster_token: "クラスター接続トークン", service_account: "サービスアカウント", api_token: "アクセストークン",

@@ -42,7 +42,7 @@ type OwnSettings interface {
 	ChangePassword(ctx context.Context, userID int64, proof localaccounts.PasswordProof, next string, client localaccounts.Client) (*localaccounts.PasswordChanged, error)
 	Rename(ctx context.Context, userID int64, name string) error
 	MailOwnEmailCode(ctx context.Context, login localaccounts.Login, email string, language wording.Language, client localaccounts.Client) error
-	AddOwnEmail(ctx context.Context, login localaccounts.Login, email, code string) error
+	AddOwnEmail(ctx context.Context, login localaccounts.Login, email, code string) (was string, err error)
 	// CanMailCode 现在能不能寄验证码
 	CanMailCode(ctx context.Context) (bool, error)
 }

@@ -103,7 +103,11 @@ func TestChangedLetter(t *testing.T) {
 	}
 	for _, m := range mails {
 		for _, t3 := range []copyText{chinese, japanese, english} {
-			if !strings.Contains(m.Body, t3.ask) || !strings.Contains(m.Subject, t3.changedSubject) {
+			subject, not := t3.changedSubject, t3.resetSubject
+			if m.To == "bob@example.com" { // 邮箱没变
+				subject, not = not, subject
+			}
+			if !strings.Contains(m.Body, t3.ask) || !strings.Contains(m.Subject, subject) || strings.Contains(m.Subject, not) {
 				t.Errorf("%+v", m)
 			}
 		}
@@ -111,7 +115,13 @@ func TestChangedLetter(t *testing.T) {
 			t.Errorf("%s", m.Body)
 		}
 	}
-	if got := NewMailer(Config{SMTP: r.settings, Log: r.db.AccountMail}).codeLetter(letter{FirstPassword, wording.English}, "428517", time.Minute).Body; !strings.Contains(got, "member list of AtlHyper and") {
+	nowhere := NewMailer(Config{SMTP: r.settings, Log: r.db.AccountMail})
+	for language, want := range map[wording.Language]string{wording.English: "member list of AtlHyper and", wording.Chinese: "你在 AtlHyper 的成员名单里", wording.Japanese: "AtlHyper のメンバーに"} {
+		if got := nowhere.codeLetter(letter{FirstPassword, language}, "428517", time.Minute).Body; !strings.Contains(got, want) {
+			t.Errorf("%s", got)
+		}
+	}
+	if got := r.codeLetter(letter{FirstPassword, wording.Chinese}, "428517", time.Minute).Body; !strings.Contains(got, "）的成员名单里") {
 		t.Errorf("%s", got)
 	}
 }

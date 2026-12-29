@@ -66,7 +66,7 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
     action: "create",
     resource: "user",
     method: "POST",
-    path: "/api/v2/user/register",
+    path: "/api/v2/user/add",
     success: true,
     ip: "192.168.1.100",
     status: 201,

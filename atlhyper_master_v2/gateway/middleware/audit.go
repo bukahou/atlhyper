@@ -159,6 +159,9 @@ func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.H
 					sanitizedBody = sanitizeRequestBody(captured.buf.String())
 				}
 			}
+			if detail := note.detailJSON(); detail != "" {
+				sanitizedBody = detail
+			}
 			ip := clientip.FromRequest(r, a.clientIPHeader)
 
 			write := func() {

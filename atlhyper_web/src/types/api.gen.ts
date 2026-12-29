@@ -4171,7 +4171,7 @@ export interface components {
          * @description 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
          * @enum {string}
          */
-        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview" | "use" | "unlock" | "confirm" | "allow" | "deny" | "disconnect" | "change_email" | "apply" | "approve" | "reject" | "expire" | "refuse";
+        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview" | "use" | "unlock" | "confirm" | "allow" | "deny" | "disconnect" | "change_email" | "reregister" | "apply" | "approve" | "reject" | "expire" | "refuse";
         /**
          * @description 审计记录的对象名（同上）
          * @enum {string}
@@ -4190,7 +4190,7 @@ export interface components {
             resource: string;
             method: string;
             path: string;
-            /** @description 脱敏后的请求体前 100 个字符 */
+            /** @description 脱敏后的请求体前 100 个字符；请求里看不出改之前是什么的另写（换邮箱：from、to） */
             requestSummary?: string;
             status: number;
             success: boolean;

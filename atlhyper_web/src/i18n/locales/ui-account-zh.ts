@@ -18,6 +18,7 @@ export const accountZh = {
   email: "邮箱",
   noEmail: "没有邮箱",
   emailByAdmin: "换邮箱找管理员",
+  emailOfAdmin: "管理员的邮箱别人改不了：要换，先让另一个管理员把你降级",
   emailUnconfirmed: "还没确认过",
   emailByProvider: "以 {name} 那边的为准",
   managedElsewhere: "你用 {name} 账号登录，密码在 {name} 那边管，这里没有密码可改。",
@@ -28,6 +29,8 @@ export const accountZh = {
   addEmail: {
     why: "这个账号没有邮箱：忘了密码只能到服务器上用命令改。补上邮箱之后，用验证码就能改。",
     whyNoMail: "这个账号没有邮箱，也还没有配发信：忘了密码只能到服务器上用命令改。",
+    whyForMember: "这个账号没有邮箱：忘了密码要找管理员给你填一个邮箱，再重新注册一次。自己补上邮箱之后，用验证码就能改。",
+    whyNoMailForMember: "这个账号没有邮箱，也还没有配发信：忘了密码要找管理员给你填一个邮箱，再用他给的链接重新注册。",
     sent: "验证码已经寄到 {email}，{minutes} 分钟内有效。没收到的话先看垃圾邮件。",
     confirm: "补上这个邮箱",
     done: "邮箱已补上，别处的登录退出了",
@@ -47,6 +50,7 @@ export const accountZh = {
   mismatch: "两遍输得不一样",
   change: "改密码，全部退出",
   forgot: "忘了现在的密码？找管理员让你重新注册。",
+  forgotAsAdmin: "忘了现在的密码？让另一个管理员先把你降级，再让你重新注册。只有你一个管理员时，到服务器上用命令改。",
   // 寄到邮箱的验证码：设密码、改密码、补邮箱都用
   mail: {
     address: "邮箱",

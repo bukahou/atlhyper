@@ -3,9 +3,12 @@
 package admin
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
@@ -49,13 +52,29 @@ type ChangeEmailRequest struct {
 	Email  string `json:"email"`
 }
 
+// auditEmailChange 审计写明从哪个改到哪个；一样的是让他重新注册，另记一种
+func auditEmailChange(ctx context.Context, was, typed string) {
+	now, _ := membership.ParseEmail(typed)
+	if now == was {
+		middleware.RecordAuditAs(ctx, database.AuditActionReregister, "user")
+		middleware.RecordAuditDetail(ctx, map[string]string{"email": was})
+		return
+	}
+	middleware.RecordAuditDetail(ctx, database.EmailChange{From: was, To: now})
+}
+
 // ChangeEmail 改邮箱：登录方式清掉、登录全部退出，他用新邮箱重新注册，记录与等级留着
 // POST /api/v2/user/change-email
 func (h *UserHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 	var req ChangeEmailRequest
-	if !decode(w, r, &req) || !h.auditTarget(w, r, req.UserID) {
+	if !decode(w, r, &req) {
 		return
 	}
+	member := h.auditedMember(w, r, req.UserID)
+	if member == nil {
+		return
+	}
+	auditEmailChange(r.Context(), member.Email, req.Email)
 	if err := h.opsSvc.ChangeMemberEmail(r.Context(), operatorOf(r), req.UserID, req.Email); err != nil {
 		writeFailure(w, r, err)
 		return

@@ -82,7 +82,7 @@ for (const language of ["zh", "ja", "en"] as const) {
           // 只有片段不同的地址不会重新加载，所以带上一个各不相同的参数
           await app.open(`/auth/callback?case=${reason}#error=${reason}&next=%2Fslo${reason === "registered_with_external" ? "&registeredWith=idp" : ""}`);
           await expect(page.getByRole("heading", { name: c.failed, exact: true }), reason).toBeVisible();
-          await expect(page.getByText(fill(text, { provider: "Google", registered: "Example ID" }), { exact: true }), reason).toBeVisible();
+          await expect(page.getByText(fill(text, { account: fill(c.account.named, { name: "Google" }), registered: fill(c.registeredAccount.named, { name: "Example ID" }) }), { exact: true }), reason).toBeVisible();
           await expect(page.getByText("alice.with.a.rather.long.address@example.com"), reason).toHaveCount(listRefused ? 1 : 0);
           expect(page.url(), "读完就从地址栏去掉").not.toMatch(/#|alice/);
           await expectFits(page);
@@ -116,17 +116,27 @@ test.describe("这个邮箱当时用另一家注册的", () => {
   test("就是这一家的另一个账号：说清是另一个", async ({ page, app, backend, t }) => {
     backend.on("GET /api/v2/auth/refused-account", refusedBy("Google"));
     await app.open("/auth/callback#error=registered_with_external&registeredWith=google");
-    await expect(page.getByText(fill(t.ui.login.callback.registeredWithAnother, { registered: "Google" }))).toBeVisible();
+    await expect(page.getByText(fill(t.ui.login.callback.registeredWithAnother, { provider: "Google" }))).toBeVisible();
   });
 
   test("那一家现在没开着：写它的代号，给登录页的入口；没取到用的是哪个账号也说得通", async ({ page, app, t }) => {
     const c = t.ui.login.callback;
     await app.open("/auth/callback#error=registered_with_external&registeredWith=corp");
-    await expect(page.getByText(fill(c.errors.registered_with_external, { registered: "corp", provider: c.anyProvider }))).toBeVisible();
+    await expect(page.getByText(fill(c.errors.registered_with_external, { registered: fill(c.registeredAccount.named, { name: "corp" }), account: c.account.any }))).toBeVisible();
     await expect(page.getByRole("link", { name: c.otherAccount })).toHaveAttribute("href", paths.login("/"));
     await expect(page.getByText(c.whichAccount)).toHaveCount(0);
   });
 });
+
+for (const [language, sentence] of [["zh", "你的外部账号换了邮箱，"], ["ja", "外部アカウントのメールが変わり、"], ["en", "Your external account has a new email,"]] as const) {
+  test.describe(`${language}：没取到用的是哪一家`, () => {
+    test.use({ viewer: "guest", language });
+    test("那一句照样读得通", async ({ page, app }) => {
+      await app.open("/auth/callback#error=email_changed");
+      await expect(page.getByText(sentence)).toBeVisible();
+    });
+  });
+}
 
 test.describe("没登录的人", () => {
   test.use({ viewer: "guest" });
