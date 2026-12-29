@@ -93,7 +93,7 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken,
 		NotifyRepos: query.NotifyRepos{SMTP: r.db.NotifySMTP, AccountMails: r.db.AccountMail}})
 	userOps := newMemberService(r.config, r.db, sessions, accounts, programs, mail)
-	svc := service.NewService(q, nil, nil, nil, nil, userOps, nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, recentIdentity(r.config, sessions)))
+	svc := service.NewService(q, nil, nil, nil, nil, userOps, nil, operations.NewNotifyService(operations.NotifyRepos{SMTP: r.db.NotifySMTP}, recentIdentity(r.config, sessions)), operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, recentIdentity(r.config, sessions)))
 	r.service = svc
 	external, err := newExternalLogin(r.config, r.db, svc, userOps.SignOutEverywhere, sessions)
 	if err != nil {

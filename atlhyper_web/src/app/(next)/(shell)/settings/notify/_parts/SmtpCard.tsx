@@ -1,6 +1,10 @@
 "use client";
 
-/** 发件设置：邮件接收人与登录的验证码共用。没配时写明哪几件事做不了；最近给成员寄的信寄成没有列在下面（配错了不会静静地坏掉） */
+/**
+ * 发件设置：邮件接收人与登录的验证码共用。没配时写明哪几件事做不了；最近给成员寄的信寄成没有列在下面（配错了不会静静地坏掉）。
+ * 验证码从它寄出去，所以只有管理员能改（mail.manage），别的人看得到、写明为什么改不了。
+ */
+import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import type { AccountMail, NotifySMTP } from "@/types/notify";
 import { fill } from "@/ui/format/template";
@@ -15,6 +19,8 @@ export function SmtpCard({ smtp, real, onEdit }: { smtp: NotifySMTP; real: boole
   const { t } = useI18n();
   const n = t.notifications.smtp;
   const u = t.ui.notify;
+  const mayEdit = useCan()("mail.manage") && real;
+  const edit = smtp.configured ? u.modify : n.configure;
   return (
     <Card title={n.title} aside={<span>{u.smtpAside}</span>}>
       <CardBody>
@@ -37,8 +43,9 @@ export function SmtpCard({ smtp, real, onEdit }: { smtp: NotifySMTP; real: boole
                 <p className="sm mut">{n.notConfiguredHint}</p>
               </>
             )}
+            {!mayEdit && <p className="sm mut">{u.smtpAdminsOnly}</p>}
           </div>
-          {real ? <Btn small onClick={() => onEdit(smtp)}>{smtp.configured ? u.modify : n.configure}</Btn> : <LockedAction need="notify.manage">{u.modify}</LockedAction>}
+          {mayEdit ? <Btn small onClick={() => onEdit(smtp)}>{edit}</Btn> : <LockedAction need="mail.manage">{edit}</LockedAction>}
         </div>
         <RecentMails mails={smtp.accountMails} />
       </CardBody>

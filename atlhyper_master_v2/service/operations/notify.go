@@ -28,13 +28,14 @@ type NotifyRepos struct {
 
 // NotifyService 通知设置写入操作
 type NotifyService struct {
-	repos NotifyRepos
-	now   func() time.Time // 时钟可替换，便于测试
+	repos    NotifyRepos
+	identity RecentIdentity
+	now      func() time.Time // 时钟可替换，便于测试
 }
 
 // NewNotifyService 创建 NotifyService
-func NewNotifyService(repos NotifyRepos) *NotifyService {
-	return &NotifyService{repos: repos, now: time.Now}
+func NewNotifyService(repos NotifyRepos, identity RecentIdentity) *NotifyService {
+	return &NotifyService{repos: repos, identity: identity, now: time.Now}
 }
 
 // ==================== 策略 ====================

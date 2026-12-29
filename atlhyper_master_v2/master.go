@@ -474,7 +474,7 @@ func NewMaster() (*Master, error) {
 	notifyOps := operations.NewNotifyService(operations.NotifyRepos{
 		Policy: db.NotifyPolicy, Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
 		SMTP: db.NotifySMTP, Windows: db.MaintenanceWindows,
-	})
+	}, recentIdentity(cfg, sessions))
 
 	// 初始化服务账号写入服务（新建、修改、删除账号，签发与吊销访问令牌）
 	serviceAccountOps := operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, recentIdentity(cfg, sessions))

@@ -14,7 +14,7 @@ type SignInClock interface {
 }
 
 // RecentIdentity 动手的人要刚确认过是本人才放行：能让别人变成某个人、多出一个管理员、或给自己留一条长期的路的几件事用它 ——
-// 发设定码、给管理员等级、重新启用管理员（user.go），加管理员、改别人的邮箱（user_roster.go），签服务账号的令牌（service_account_token.go）
+// 发设定码、给管理员等级、重新启用管理员（user.go），加管理员、改别人的邮箱（user_roster.go），签服务账号的令牌（service_account_token.go），改发件服务器（notify_smtp.go，验证码从那里寄）
 type RecentIdentity struct {
 	clock SignInClock
 	// providers 现在开着的几家外部登录的上游名；没开为空

@@ -33,7 +33,7 @@ func newNotifyTestService(t *testing.T) (*NotifyService, *database.DB) {
 	svc := NewNotifyService(NotifyRepos{
 		Policy: db.NotifyPolicy, Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
 		SMTP: db.NotifySMTP,
-	})
+	}, NewRecentIdentity(justNow{}))
 	svc.now = func() time.Time { return notifyTestNow }
 	return svc, db
 }

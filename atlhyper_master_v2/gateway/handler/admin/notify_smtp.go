@@ -1,8 +1,9 @@
 // atlhyper_master_v2/gateway/handler/admin/notify_smtp.go
-// 通知设置 — 全局发件设置（邮件接收人共用的 SMTP 服务器与账号）
+// 通知设置 — 全局发件设置（邮件接收人与登录的验证码共用的 SMTP 服务器与账号）
 package admin
 
 import (
+	"errors"
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -19,14 +20,19 @@ func (h *NotifyHandler) GetSMTP(w http.ResponseWriter, r *http.Request) {
 	writeNotifyData(w, http.StatusOK, "获取成功", settings)
 }
 
-// UpdateSMTP 保存发件设置（整体替换；password 留空 = 保持原值）
+// UpdateSMTP 保存发件设置（整体替换；password 留空 = 保持原值）。要刚确认过是本人
 // PUT /api/v2/notify/smtp
 func (h *NotifyHandler) UpdateSMTP(w http.ResponseWriter, r *http.Request) {
 	var req model.UpdateNotifySMTPRequest
 	if !decodeNotifyBody(w, r, &req) {
 		return
 	}
-	if err := h.opsSvc.UpdateNotifySMTP(r.Context(), &req); err != nil {
+	err := h.opsSvc.UpdateNotifySMTP(r.Context(), operatorOf(r), &req)
+	if reauth := (*model.ReauthRequired)(nil); errors.As(err, &reauth) {
+		writeFailure(w, r, err)
+		return
+	}
+	if err != nil {
 		h.writeError(w, "保存发件设置失败", err)
 		return
 	}

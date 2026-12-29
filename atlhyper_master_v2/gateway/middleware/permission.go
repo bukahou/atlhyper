@@ -40,7 +40,7 @@ const (
 	PermPodLogsRead    Permission = "pod.logs.read"   // Pod 容器日志
 	PermClusterOperate Permission = "cluster.operate" // 指令下发、重启、扩缩容、改镜像、cordon
 	PermAuditRead      Permission = "audit.read"      // 审计日志
-	PermNotifyManage   Permission = "notify.manage"   // 通知设置：策略、告警、送达记录、接收人、规则、静默（读 + 写）
+	PermNotifyManage   Permission = "notify.manage"   // 通知设置：策略、告警、送达记录、接收人、规则、静默（读 + 写）；发件服务器只能看
 	PermSLOManage      Permission = "slo.manage"      // SLO 目标写入（运维配置，与通知渠道同档）
 	PermAIAnalyze      Permission = "ai.analyze"      // AIOps AI 总结 / 建议 / 报告 / 深度分析
 	PermIncidentManage Permission = "incident.manage" // 事件的认领、转交、放手（与复盘）
@@ -51,9 +51,11 @@ const (
 	// ---------- 3 级：系统配置与凭据 ----------
 	PermSecretContentRead Permission = "secret.content.read" // Secret 的内容
 	PermUserManage        Permission = "user.manage"         // 用户管理（唯一的提权入口）
-	PermAISettingsWrite   Permission = "ai.settings.write"   // AI 配置写入
-	PermGitHubManage      Permission = "github.manage"       // GitHub 连接与仓库
-	PermClustersManage    Permission = "clusters.manage"     // 集群注册表：登记、改名、签发 Agent 令牌、删除登记
+	// PermMailManage 改发件服务器：登录的验证码也从它寄，能换它就能收下任何人的码、设他的密码，所以与成员管理同一级
+	PermMailManage      Permission = "mail.manage"
+	PermAISettingsWrite Permission = "ai.settings.write" // AI 配置写入
+	PermGitHubManage    Permission = "github.manage"     // GitHub 连接与仓库
+	PermClustersManage  Permission = "clusters.manage"   // 集群注册表：登记、改名、签发 Agent 令牌、删除登记
 )
 
 // levelGrants 每一级新增的权限（高级自动继承低级，见 PermissionsFor）
@@ -73,7 +75,7 @@ var levelGrants = map[int][]Permission{
 		PermGenAIContentRead,
 	},
 	RoleAdmin: {
-		PermSecretContentRead, PermUserManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,
+		PermSecretContentRead, PermUserManage, PermMailManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,
 	},
 }
 

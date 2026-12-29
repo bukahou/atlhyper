@@ -66,6 +66,7 @@ const (
 	pAISettingsRead = middleware.PermAISettingsRead
 
 	pUserManage      = middleware.PermUserManage
+	pMailManage      = middleware.PermMailManage
 	pAISettingsWrite = middleware.PermAISettingsWrite
 	pGitHubManage    = middleware.PermGitHubManage
 	pClustersManage  = middleware.PermClustersManage
@@ -405,7 +406,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries/{id}/message", notifyH.GetDeliveryMessage)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/smtp", notifyH.GetSMTP)
-	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/smtp", "update", "notify_smtp", notifyH.UpdateSMTP)
+	r.routeAudited(mPut, pMailManage, "/api/v2/notify/smtp", "update", "notify_smtp", notifyH.UpdateSMTP)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/receivers", notifyH.ListReceivers)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/receivers", "create", "notify_receiver", notifyH.CreateReceiver)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/receivers/{id}", "update", "notify_receiver", notifyH.UpdateReceiver)

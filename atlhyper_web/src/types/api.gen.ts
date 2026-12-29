@@ -430,7 +430,7 @@ export interface paths {
         };
         /** 发件设置（密码只说有没有配置） */
         get: operations["getNotifySMTP"];
-        /** 改发件设置（审计；密码留空 = 不改；换了主机、端口或加密方式时必须重新填，不填回 400 problem = secret_again） */
+        /** 改发件设置（只有管理员能改，要刚确认过是本人 —— 登录的验证码也从它寄；审计；密码留空 = 不改；换了主机、端口或加密方式时必须重新填，不填回 400 problem = secret_again） */
         put: operations["updateNotifySMTP"];
         post?: never;
         delete?: never;
@@ -5012,7 +5012,7 @@ export interface components {
          * @description 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
          * @enum {string}
          */
-        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "code.read" | "capacity.refresh" | "ai.conversation.delete" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "incident.manage" | "genai.content.read" | "secret.content.read" | "user.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
+        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "code.read" | "capacity.refresh" | "ai.conversation.delete" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "incident.manage" | "genai.content.read" | "secret.content.read" | "user.manage" | "mail.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
         /**
          * @description 0=Member（与访客相同）, 1=Viewer, 2=Operator, 3=Admin
          * @enum {integer}
@@ -15474,6 +15474,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthFailure"];
                 };
             };
         };

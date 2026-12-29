@@ -225,7 +225,8 @@ type QueryNotify interface {
 // 接收人重名 → database.ErrNotifyReceiverNameTaken；删除仍被引用的接收人 → *model.NotifyReceiverInUseError
 type OpsNotify interface {
 	UpdateNotifyPolicy(ctx context.Context, req *model.UpdateNotifyPolicyRequest) error
-	UpdateNotifySMTP(ctx context.Context, req *model.UpdateNotifySMTPRequest) error
+	// UpdateNotifySMTP 登录的验证码也从这里寄：by 要刚确认过是本人（*model.ReauthRequired）
+	UpdateNotifySMTP(ctx context.Context, by model.Operator, req *model.UpdateNotifySMTPRequest) error
 	CreateNotifyReceiver(ctx context.Context, req *model.NotifyReceiverRequest) (int64, error)
 	// UpdateNotifyReceiver 凭据留空 = 保持原值
 	UpdateNotifyReceiver(ctx context.Context, id int64, req *model.NotifyReceiverRequest) error

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -16,14 +18,14 @@ func smtpUpdateRequest(password string) *model.UpdateNotifySMTPRequest {
 func TestUpdateNotifySMTP_FirstSaveRequiresPassword(t *testing.T) {
 	svc, db := newNotifyTestService(t)
 	ctx := context.Background()
-	if err := svc.UpdateNotifySMTP(ctx, smtpUpdateRequest("")); !errors.Is(err, model.ErrInvalidNotifyInput) {
+	if err := svc.UpdateNotifySMTP(ctx, confirmedAdmin, smtpUpdateRequest("")); !errors.Is(err, model.ErrInvalidNotifyInput) {
 		t.Fatalf("第一次保存不带密码应被拒绝，实际 %v", err)
 	}
 	if stored, _ := db.NotifySMTP.Get(ctx); stored != nil {
 		t.Fatalf("被拒绝时不应落库: %+v", stored)
 	}
 
-	if err := svc.UpdateNotifySMTP(ctx, smtpUpdateRequest(notifyTestPassword)); err != nil {
+	if err := svc.UpdateNotifySMTP(ctx, confirmedAdmin, smtpUpdateRequest(notifyTestPassword)); err != nil {
 		t.Fatal(err)
 	}
 	stored, _ := db.NotifySMTP.Get(ctx)
@@ -36,13 +38,13 @@ func TestUpdateNotifySMTP_FirstSaveRequiresPassword(t *testing.T) {
 func TestUpdateNotifySMTP_BlankPasswordKeepsStoredValue(t *testing.T) {
 	svc, db := newNotifyTestService(t)
 	ctx := context.Background()
-	if err := svc.UpdateNotifySMTP(ctx, smtpUpdateRequest(notifyTestPassword)); err != nil {
+	if err := svc.UpdateNotifySMTP(ctx, confirmedAdmin, smtpUpdateRequest(notifyTestPassword)); err != nil {
 		t.Fatal(err)
 	}
 
 	update := smtpUpdateRequest("")
 	update.User, update.FromAddress = "alerts@example.com", "alerts@example.com"
-	if err := svc.UpdateNotifySMTP(ctx, update); err != nil {
+	if err := svc.UpdateNotifySMTP(ctx, confirmedAdmin, update); err != nil {
 		t.Fatal(err)
 	}
 	stored, _ := db.NotifySMTP.Get(ctx)
@@ -50,7 +52,7 @@ func TestUpdateNotifySMTP_BlankPasswordKeepsStoredValue(t *testing.T) {
 		t.Errorf("密码留空应保持原值、其余字段应更新: user=%s from=%s", stored.User, stored.FromAddress)
 	}
 
-	if err := svc.UpdateNotifySMTP(ctx, smtpUpdateRequest(notifyTestPassword+"-rotated")); err != nil {
+	if err := svc.UpdateNotifySMTP(ctx, confirmedAdmin, smtpUpdateRequest(notifyTestPassword+"-rotated")); err != nil {
 		t.Fatal(err)
 	}
 	stored, _ = db.NotifySMTP.Get(ctx)
@@ -72,12 +74,12 @@ func TestUpdateNotifySMTP_NewServerNeedsPassword(t *testing.T) {
 		"主机的大小写": {func(r *model.UpdateNotifySMTPRequest) { r.Host = "SMTP.example.com" }, false},
 	} {
 		svc, db := newNotifyTestService(t)
-		if err := svc.UpdateNotifySMTP(ctx, smtpUpdateRequest(notifyTestPassword)); err != nil {
+		if err := svc.UpdateNotifySMTP(ctx, confirmedAdmin, smtpUpdateRequest(notifyTestPassword)); err != nil {
 			t.Fatal(err)
 		}
 		update := smtpUpdateRequest("")
 		c.change(update)
-		err := svc.UpdateNotifySMTP(ctx, update)
+		err := svc.UpdateNotifySMTP(ctx, confirmedAdmin, update)
 		var problem *model.InputProblem
 		refused := errors.As(err, &problem) && problem.Field == "password" && problem.Problem == model.ProblemSecretAgain
 		stored, _ := db.NotifySMTP.Get(ctx)
@@ -85,7 +87,7 @@ func TestUpdateNotifySMTP_NewServerNeedsPassword(t *testing.T) {
 			t.Errorf("%s：err = %v，存着的 %s:%d", name, err, stored.Host, stored.Port)
 		}
 		update.Password = notifyTestPassword + "-new"
-		if err := svc.UpdateNotifySMTP(ctx, update); err != nil {
+		if err := svc.UpdateNotifySMTP(ctx, confirmedAdmin, update); err != nil {
 			t.Errorf("%s：重新填了密码应能存：%v", name, err)
 		}
 	}
@@ -95,7 +97,29 @@ func TestUpdateNotifySMTP_InvalidInput(t *testing.T) {
 	svc, _ := newNotifyTestService(t)
 	bad := smtpUpdateRequest(notifyTestPassword)
 	bad.Port = 0
-	if err := svc.UpdateNotifySMTP(context.Background(), bad); !errors.Is(err, model.ErrInvalidNotifyInput) {
+	if err := svc.UpdateNotifySMTP(context.Background(), confirmedAdmin, bad); !errors.Is(err, model.ErrInvalidNotifyInput) {
 		t.Fatalf("端口为 0 应被拒绝，实际 %v", err)
+	}
+}
+
+// 没刚确认过是本人的（登录很久了、服务账号、不知道是谁）不给改，什么都不存；这一条先于核对填的内容
+func TestUpdateNotifySMTP_ConfirmFirst(t *testing.T) {
+	svc, db := newNotifyTestService(t)
+	bad := smtpUpdateRequest(notifyTestPassword)
+	bad.Port = 0
+	for who, by := range map[string]model.Operator{
+		"登录很久了": {UserID: 1, Kind: database.UserKindLocal, AuthenticatedAt: serviceAccountOpsNow.Add(-time.Hour)},
+		"服务账号":  {UserID: 7, Kind: database.UserKindService},
+		"没有这个人": {AuthenticatedAt: serviceAccountOpsNow},
+	} {
+		for _, req := range []*model.UpdateNotifySMTPRequest{smtpUpdateRequest(notifyTestPassword), bad} {
+			var need *model.ReauthRequired
+			if err := svc.UpdateNotifySMTP(t.Context(), by, req); !errors.As(err, &need) {
+				t.Errorf("%s：%v", who, err)
+			}
+		}
+	}
+	if stored, _ := db.NotifySMTP.Get(t.Context()); stored != nil {
+		t.Errorf("不该存：%+v", stored)
 	}
 }

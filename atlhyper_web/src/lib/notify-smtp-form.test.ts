@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NotifySMTPSettings } from "@/types/notify";
-import { smtpFormFromSaved, smtpFormProblems, smtpSettingsFromDraft } from "@/lib/notify-smtp-form";
+import { smtpFormFromSaved, smtpFormProblems, smtpSettingsFromDraft, withoutPassword } from "@/lib/notify-smtp-form";
 
 const PRESET_HOSTS = ["smtp.gmail.com", "smtp.qq.com"];
 
@@ -84,4 +84,9 @@ describe("smtpSettingsFromDraft", () => {
       fromAddress: "a@example.com",
     });
   });
+});
+
+it("withoutPassword：别的都留着，只去掉密码", () => {
+  const draft = { ...smtpFormFromSaved(savedSettings, PRESET_HOSTS), port: 2525, password: "typed-password" };
+  expect(withoutPassword(draft)).toEqual({ ...draft, password: "" });
 });

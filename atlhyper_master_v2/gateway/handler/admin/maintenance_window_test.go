@@ -29,7 +29,7 @@ func maintenanceHandler(t *testing.T, now time.Time) (*MaintenanceWindowHandler,
 	repo.Init(db, sqlite.NewDialect())
 	return NewMaintenanceWindowHandler(
 		query.NewNotifyQuery(query.NotifyRepos{Windows: db.MaintenanceWindows}, func() time.Time { return now }),
-		operations.NewNotifyService(operations.NotifyRepos{Windows: db.MaintenanceWindows})), db
+		operations.NewNotifyService(operations.NotifyRepos{Windows: db.MaintenanceWindows}, operations.RecentIdentity{})), db
 }
 
 func asOperator(handle http.HandlerFunc) http.HandlerFunc {

@@ -10,6 +10,8 @@ export const notifyEn: typeof notifyZh = {
   smtpAside: "The account that sends email, used for email receivers and sign-in codes",
   smtpForCodes: "Sign-in codes are sent with it too: for people here for the first time, forgotten passwords and password changes.",
   smtpMissingCodes: "Until this is set up, members can’t get codes: anyone who forgets a password has to ask an admin, and you have to hand registration links to the members you add.",
+  smtpAdminsOnly: "Only admins can change it: whoever does can receive the codes sent to others.",
+  smtpTypePasswordAgain: "The password you typed was not kept when you left this page. Type it again.",
   accountMails: {
     title: "Recent emails to members",
     none: "None sent yet",

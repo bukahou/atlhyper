@@ -30,7 +30,7 @@ func TestLevelZero_HasNoSensitivePermission(t *testing.T) {
 		PermGitHubStatusRead, PermAIChat,
 		PermSecretRead, PermPodLogsRead, PermClusterOperate, PermAuditRead,
 		PermNotifyManage, PermAIAnalyze, PermAISettingsRead,
-		PermSecretContentRead, PermUserManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,
+		PermSecretContentRead, PermUserManage, PermMailManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,
 	}
 	for _, p := range sensitive {
 		if Allowed(RoleMember, p) {
@@ -57,6 +57,8 @@ func TestAllowed_Boundaries(t *testing.T) {
 		{RoleOperator, PermClusterOperate, true},
 		{RoleOperator, PermUserManage, false},
 		{RoleAdmin, PermUserManage, true},
+		{RoleOperator, PermMailManage, false}, // 发件服务器决定登录的验证码寄到哪里
+		{RoleAdmin, PermMailManage, true},
 		{RoleOperator, PermClustersManage, false}, // 集群注册表与令牌签发只给 Admin
 		{RoleAdmin, PermClustersManage, true},
 		{RoleAdmin, PermClusterRead, true},

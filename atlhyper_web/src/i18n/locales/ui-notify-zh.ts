@@ -166,6 +166,8 @@ export const notifyZh = {
   smtpAside: "发邮件用的账号：邮件接收人和登录的验证码都用它寄",
   smtpForCodes: "登录的验证码也用它寄：第一次来、忘了密码、改密码。",
   smtpMissingCodes: "没配时，成员收不了验证码：忘了密码只能找管理员，加了成员要自己把注册链接交给他们。",
+  smtpAdminsOnly: "只有管理员能改：换了它的人，收得到寄给别人的验证码。",
+  smtpTypePasswordAgain: "离开这一页时没有留下你填的密码，要重新填一次。",
   // 最近给成员寄的信寄成没有；不写寄给谁
   accountMails: {
     title: "最近给成员寄的信",
