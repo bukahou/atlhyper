@@ -152,7 +152,7 @@ const (
 	MetricContainerMemory   = "container.memory.usage.total" // 字节，不含文件缓存（与 docker stats 一样）
 	MetricContainerRestarts = "container.restarts"
 	MetricContainerUptime   = "container.uptime" // 秒
-	// compose 起的容器带着的两个标签
+	// compose 起的容器带着的两个标签，同样在资源属性里
 	LabelComposeProject = "compose.project"
 	LabelComposeOneOff  = "compose.oneoff"
 )

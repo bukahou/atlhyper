@@ -103,9 +103,9 @@ func containerSamples(t *testing.T, claims object, at time.Time, i int) []byte {
 		}
 		own := maps.Clone(claims)
 		own["container.id"], own["container.name"], own["container.image.name"], own["container.runtime"] = id, name, "shop/web:2.4.1", "docker"
-		compose := map[string]any{metrics.LabelComposeProject: "shop", metrics.LabelComposeOneOff: "False"}
-		list = append(list, metricsOf(own, []object{gauge(metrics.MetricContainerCPU, 12.5, at, compose), gauge(metrics.MetricContainerUptime, float64(3600+15*i), at, compose),
-			sum(metrics.MetricContainerMemory, 182<<20, at, compose), sum(metrics.MetricContainerRestarts, 2, at, compose)}))
+		own[metrics.LabelComposeProject], own[metrics.LabelComposeOneOff] = "shop", "False" // 官方的接收器把标签也写在资源上
+		list = append(list, metricsOf(own, []object{gauge(metrics.MetricContainerCPU, 12.5, at, nil), gauge(metrics.MetricContainerUptime, float64(3600+15*i), at, nil),
+			sum(metrics.MetricContainerMemory, 182<<20, at, nil), sum(metrics.MetricContainerRestarts, 2, at, nil)}))
 	}
 	stopped := at.Add(-time.Duration(max(i-workerStops, -240)) * 15 * time.Second) // 停下来时目录变了一次，之后不再变
 	for id, changed := range map[string]time.Time{webID: at.Add(-time.Hour), workerID: stopped} {
