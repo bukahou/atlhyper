@@ -590,7 +590,8 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 
 | 看到的 | 去哪里看 |
 |--------|----------|
-| 整个集群显示离线 | 看 Station。它的几个容器是一个接一个起的：状态是 `Init:1/3` 时在等 ClickHouse，`Init:2/3` 时在等 Collector。只要 ClickHouse 起不来（比如卷满了），整个集群就一直离线，不只是没有遥测数据。卷满了见[升级](#升级)里的「加大存储卷」 |
+| 整个集群显示离线 | 看 Station：`station` 的日志。它的 Pod 根本起不来时，`describe` 里写着原因，比如卷挂不上 |
+| 资源看得到，链路、日志、指标那几处写着连不上数据源（ClickHouse） | 看 Station 里的 ClickHouse。Pod 的状态是 `Init:2/3` 时 ClickHouse 正在起，`Init:CrashLoopBackOff` 是起不来，比如卷满了：见[升级](#升级)里的「加大存储卷」。状态是 `Running`、就绪 `2/3` 时，看 `collector` 的日志 |
 | 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
 | 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888），用 `agent.ports` 换成别的，写法见[装第二套](#同一个集群装第二套)。反复重启：看它的日志 |
 | 节点有指标，上面的 Pod 用了多少却没有 | 看 Agent 里 `collector` 的日志，找带 `kubeletstats` 的行。kubelet 要认服务账号的令牌（默认就认），并且听在 `agent.kubelet.port` 上 |

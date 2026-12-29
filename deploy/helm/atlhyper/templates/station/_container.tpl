@@ -1,0 +1,63 @@
+{{/*
+Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没有装时 Pod 里只有它，是主容器
+*/}}
+{{- define "atlhyper.stationContainer" -}}
+{{- $clickhouse := include "atlhyper.ownClickhouse" . -}}
+- name: station
+  image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
+  imagePullPolicy: {{ .Values.image.pullPolicy }}
+  {{- if .Values.telemetry.enabled }}
+  restartPolicy: Always # sidecar。⛔ 不加启动探针：没过之前后面的都不起，Station 出一点问题就会挡住存储
+  {{- end }}
+  securityContext: {{- include "atlhyper.containerSecurity" . | nindent 4 }}
+  ports:
+    - { name: health, containerPort: 8082 }
+  env:
+    - name: AGENT_CLUSTER_ID
+      value: {{ .Values.clusterId | quote }}
+    - name: AGENT_MASTER_URL
+      value: http://{{ include "atlhyper.fullname" . }}-controller:8081
+    - name: AGENT_MASTER_TOKEN
+      {{- include "atlhyper.secretRef" (list . "AGENT_MASTER_TOKEN") | nindent 6 }}
+    {{- if .Values.telemetry.enabled }}
+    {{- if $clickhouse }}
+    - name: AGENT_CLICKHOUSE_ENDPOINT
+      value: clickhouse://{{ include "atlhyper.clickhouseAddress" . }}
+    {{- else }}
+    - name: CLICKHOUSE_PASSWORD
+      {{- include "atlhyper.secretRef" (list . "CLICKHOUSE_PASSWORD") | nindent 6 }}
+    # $(…) 由 K8s 换成上面那一项，密码不出现在清单里
+    - name: AGENT_CLICKHOUSE_ENDPOINT
+      value: clickhouse://{{ .Values.station.clickhouse.externalUsername }}:$(CLICKHOUSE_PASSWORD)@{{ include "atlhyper.clickhouseAddress" . }}
+    {{- end }}
+    - name: AGENT_CLICKHOUSE_DATABASE
+      value: {{ .Values.station.clickhouse.database | quote }}
+    # 隔这么久才第一次核对该采的采到了没有：每台节点上的 Agent 一台一台换，一启动就查会把还没送到的报成没有采
+    - name: AGENT_CONTRACT_CHECK_DELAY
+      value: 5m
+    {{- if include "atlhyper.hasNodeExporter" . }}
+    # 各台节点上的 Agent 会送节点指标来：5 分钟还一次都没收到，就说是送不到，不当成没有装
+    - name: AGENT_NODE_AGENTS_INSTALLED
+      value: "true"
+    {{- end }}
+    # 外部探测的结果发给同一个 Pod 里的采集器
+    - name: OTEL_EXPORTER_OTLP_ENDPOINT
+      value: http://127.0.0.1:4317
+    {{- end }}
+    {{- include "atlhyper.podIdentityEnv" . | nindent 4 }}
+    {{- with include "atlhyper.goMemLimitEnv" .Values.station }}
+    {{- . | nindent 4 }}
+    {{- end }}
+    {{- with .Values.station.extraEnv }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  livenessProbe:
+    httpGet: { path: /health, port: health }
+    initialDelaySeconds: 10
+    periodSeconds: 30
+  readinessProbe:
+    httpGet: { path: /health, port: health }
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  resources: {{- toYaml .Values.station.resources | nindent 4 }}
+{{- end }}
