@@ -4,7 +4,7 @@
 // 文件分布：
 //   - judge.go      — 一份事实判一遍（纯函数），合成四类与最上面那一句
 //   - recognise.go  — 认入口、网格、网络插件：控制器名、接口组、节点注解 → 产品名
-//   - ingress.go    — 入口的请求
+//   - ingress.go    — 入口的请求；ingress_install.go — 入口自己的指标怎么开（按它怎么装的给命令）
 //   - logs.go       — 日志
 //   - traces.go     — 链路、只送来一部分的、没有说是哪个 Pod 的
 //   - usage.go      — 机器、容器、卷

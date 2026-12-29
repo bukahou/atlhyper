@@ -8,6 +8,8 @@
 .env-how{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0}
 .env-fine{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line);overflow:hidden;border-radius:0 0 11px 11px}
 .env-fine div{background:var(--surface);padding:12px 16px;display:grid;gap:2px;align-content:start;min-width:0}
+/* 最后一行没排满时由最后一格占满：格子之间的线是底色透出来的，空着的那格会是一整块灰 */
+.env-fine div:last-child:nth-child(3n+1){grid-column:span 3} .env-fine div:last-child:nth-child(3n+2){grid-column:span 2}
 .env-fine dt{font-weight:500;font-size:13.5px}
 .env-fine dd{color:var(--fg3);font-size:12px;overflow-wrap:anywhere}
 .env-rows div{display:grid;grid-template-columns:200px minmax(0,1fr);gap:4px 20px;padding:10px 16px;border-top:1px solid var(--line);font-size:13px}
@@ -18,4 +20,4 @@
 .env-bar p{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}
 .env-why{padding:14px 16px;font-size:13.5px;color:var(--fg2);line-height:1.6;overflow-wrap:anywhere}
 .env-why a,.env-bar a,.env-link{color:var(--accent)} .env-link{font-size:12.5px;width:fit-content;padding:0;border:0;background:none;cursor:pointer} .env-link:hover{text-decoration:underline}
-@media (max-width:760px){.env-item,.env-rows div{grid-template-columns:minmax(0,1fr)} .env-fine{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.env-item,.env-rows div{grid-template-columns:minmax(0,1fr)} .env-fine{grid-template-columns:minmax(0,1fr)} .env-fine div:last-child:nth-child(n){grid-column:auto}}

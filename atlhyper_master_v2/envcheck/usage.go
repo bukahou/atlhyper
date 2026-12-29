@@ -81,10 +81,19 @@ func (c *check) volumes() {
 			hostPath++
 		}
 	}
-	if n := len(c.otel.VolumesNow); n > 0 {
+	switch n, total := len(c.otel.VolumesNow), len(c.Snapshot.PersistentVolumeClaims); {
+	case n == 0:
+	case n >= total:
 		c.fine(model.EnvironmentVolumes, say(model.EnvVolumesOK, "count", n))
+	default:
+		c.fine(model.EnvironmentVolumes, say(model.EnvVolumesSome, "got", n, "total", total))
 	}
-	if hostPath > 0 {
-		c.none(model.EnvironmentVolumes, say(model.EnvVolumesHost, "count", hostPath))
+	if hostPath == 0 {
+		return
 	}
+	why := model.EnvVolumesHost
+	if distributionOf(c.Snapshot) == string(cluster.DistributionK3s) {
+		why = model.EnvVolumesHostK3s
+	}
+	c.none(model.EnvironmentVolumes, say(why, "count", hostPath))
 }

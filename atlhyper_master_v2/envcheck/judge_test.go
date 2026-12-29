@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
 
 const (
@@ -11,23 +12,23 @@ const (
 	otlp    = "OTEL_EXPORTER_OTLP_ENDPOINT=http://atlhyper-otel-collector.atlhyper.svc:4317"
 )
 
-// 样稿第一幅：k3s + nginx，刚装好。nginx 的请求还采不到：说清楚，⛔ 不教人去开它的指标
+// 样稿第一幅：k3s + nginx，刚装好。nginx 自己没有开指标：给一条能复制的命令
 func TestJudge_K3sNginx(t *testing.T) {
 	expect(t, k3sNginx(), `
-		summary.both{"attention":3,"todo":2}
+		summary.both{"attention":2,"todo":3}
 		认出 tag.version{"distribution":"k3s","version":"1.33"} · tag.nodes{"count":1} · tag.ingress{"kinds":["ingress-nginx"]} · tag.no_mesh · tag.network{"kind":"Flannel"} · tag.no_apps
+		要做 ingress_requests [state.missing] ingress.no_metrics{"kinds":["ingress-nginx"]} → command `+nginxCommand+` ingress 缺了 ingress.missing
 		要做 logs [state.off] logs.off → command `+upgrade+`agent.containerLogs.namespaces='{shop}' container_logs 缺了 logs.missing
 		要做 traces [state.missing] traces.none → env `+otlp+` connect_apps 缺了 traces.missing
 		留意 inside_blocked [state.look] inside.why{"count":1} → confirm_outside   shop.example.com
-		留意 ingress_requests [state.not_yet] ingress.not_yet{"kinds":["ingress-nginx"]} 缺了 ingress.missing
 		留意 ingress_nginx_retired [state.harmless] retired.why
 		正常 k8s k8s.ok{"seconds":12}
 		正常 node_metrics nodes.ok{"got":1,"total":1}
-		正常 container_usage usage.ok{"got":1,"total":1}
+		正常 container_usage usage.ok{"got":2,"total":2}
 		正常 probes probes.ok{"count":2}
 		正常 store store.ok{"days":64,"used":419430400}
 		正常 station station.ok
-		没有 volumes volumes.host{"count":1}
+		没有 volumes volumes.host_k3s{"count":1}
 		没有 packet_drops drops.other{"network":"Flannel"}
 		没有 etcd etcd.datastore
 		没有 temperature temperature.why`)
@@ -42,7 +43,7 @@ func TestJudge_AllOn(t *testing.T) {
 		正常 k8s k8s.ok{"seconds":12}
 		正常 ingress_requests ingress.ok{"backends":2,"kinds":["Cilium"]}
 		正常 logs logs.both{"count":1,"namespaces":["database"]}
-		正常 traces traces.ok{"count":2}
+		正常 traces traces.ok{"count":2,"known":2}
 		正常 node_metrics nodes.ok{"got":2,"total":2}
 		正常 container_usage usage.ok{"got":1,"total":1}
 		正常 volumes volumes.ok{"count":1}
@@ -52,20 +53,23 @@ func TestJudge_AllOn(t *testing.T) {
 		正常 station station.ok`)
 }
 
-// k3s 自带的 Traefik，应用没接
+// k3s 自带的 Traefik：装上就有数，只是耗时分得粗；应用没接
 func TestJudge_K3sTraefik(t *testing.T) {
 	f := installed("v1.33.1+k3s1")
-	f.Snapshot.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "traefik", Controller: "traefik.io/ingress-controller", Default: true}}
+	withTraefik(f.Snapshot, "metrics", "web")
+	f.Snapshot.Environment.IngressScrapes = []cluster.IngressScrape{{Kind: cluster.IngressTraefik, Reached: 1, Backends: 1}}
+	f.Snapshot.OTel.SLOIngress = []slo.IngressSLO{{ServiceKey: "shop/web", LatencyCoarse: true}}
 	f.Snapshot.Environment.NodeAnnotations = []string{"flannel.alpha.coreos.com"}
 	expect(t, f, `
 		summary.both{"attention":1,"todo":2}
 		认出 tag.version{"distribution":"k3s","version":"1.33"} · tag.nodes{"count":1} · tag.ingress{"kinds":["Traefik"]} · tag.no_mesh · tag.network{"kind":"Flannel"} · tag.no_apps
 		要做 logs [state.off] logs.off → command `+upgrade+`agent.containerLogs.namespaces='{shop}' container_logs 缺了 logs.missing
 		要做 traces [state.missing] traces.none → env `+otlp+` connect_apps 缺了 traces.missing
-		留意 ingress_requests [state.not_yet] ingress.not_yet{"kinds":["Traefik"]} 缺了 ingress.missing
+		留意 ingress_coarse [state.estimated] ingress.coarse → link  ingress
 		正常 k8s k8s.ok{"seconds":12}
+		正常 ingress_requests ingress.ok{"backends":1,"kinds":["Traefik"]}
 		正常 node_metrics nodes.ok{"got":1,"total":1}
-		正常 container_usage usage.ok{"got":1,"total":1}
+		正常 container_usage usage.ok{"got":2,"total":2}
 		正常 store store.ok{"days":64,"used":419430400}
 		正常 station station.ok
 		没有 probes probes.none

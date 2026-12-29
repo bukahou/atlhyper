@@ -11,8 +11,8 @@ import (
 var ingressControllers = map[string]string{
 	controllerNginx:                                 "ingress-nginx",
 	"nginx.org/ingress-controller":                  "F5 NGINX",
-	"traefik.io/ingress-controller":                 "Traefik",
-	"traefik.io/gateway-controller":                 "Traefik",
+	controllerTraefik:                               "Traefik",
+	controllerTraefikGateway:                        "Traefik",
 	"cilium.io/ingress-controller":                  "Cilium",
 	controllerCiliumGateway:                         "Cilium",
 	"gateway.envoyproxy.io/gatewayclass-controller": "Envoy Gateway",
@@ -31,8 +31,10 @@ var ingressControllers = map[string]string{
 }
 
 const (
-	controllerNginx         = "k8s.io/ingress-nginx"
-	controllerCiliumGateway = "io.cilium/gateway-controller"
+	controllerNginx          = "k8s.io/ingress-nginx"
+	controllerTraefik        = "traefik.io/ingress-controller"
+	controllerTraefikGateway = "traefik.io/gateway-controller"
+	controllerCiliumGateway  = "io.cilium/gateway-controller"
 )
 
 // notEntries 写在 GatewayClass 里、但不是给外面进来的请求用的
@@ -44,7 +46,18 @@ type entry struct {
 	kind       string // 产品名；认不出为空串
 }
 
-func (e entry) collectable() bool { return e.controller == controllerCiliumGateway }
+// scraped 采集器认得出的是哪一种（cluster.Ingress*）；采不到的为空串
+func (e entry) scraped() string {
+	switch e.controller {
+	case controllerNginx:
+		return cluster.IngressNginx
+	case controllerTraefik, controllerTraefikGateway:
+		return cluster.IngressTraefik
+	case controllerCiliumGateway:
+		return cluster.IngressCilium
+	}
+	return ""
+}
 
 // entriesOf 这个集群的入口是哪几种：真有路由写着用它的，加上默认的那一种；一条路由都没有时是装着的全部。
 // Istio、云厂商会顺带建好几种类，没有用到的不说成「入口是它」

@@ -13,6 +13,7 @@ export const README: Record<Language, string> = { en: "README.md", zh: "docs/sta
 export const HEADINGS: Record<Exclude<EnvironmentLink, "metrics_server">, Record<Language, string>> = {
   connect_apps: { en: "Send data from your applications", zh: "接上应用", ja: "アプリからデータを送る" },
   container_logs: { en: "Collect the logs of containers", zh: "收容器的日志", ja: "コンテナのログを集める" },
+  ingress: { en: "Requests at the ingress", zh: "入口的请求", ja: "入口のリクエスト" },
   upgrade: { en: "Upgrade", zh: "升级", ja: "アップグレード" },
   troubleshooting: { en: "When something is wrong", zh: "出了问题看哪里", ja: "うまく動かないとき" },
 };

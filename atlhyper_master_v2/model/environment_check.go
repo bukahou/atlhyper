@@ -43,14 +43,16 @@ type EnvironmentHow struct {
 }
 
 const (
-	EnvironmentHowCommand = "command"         // 在终端里跑
-	EnvironmentHowSetting = "setting"         // 不是用 Helm 直接装的：改安装用的值，再照原来的办法更新
-	EnvironmentHowEnvVar  = "env"             // 写进应用的环境变量
-	EnvironmentHowLink    = "link"            // 只有说明
-	EnvironmentHowConfirm = "confirm_outside" // 等人从外面打开试一次
+	EnvironmentHowCommand  = "command"         // 在终端里跑
+	EnvironmentHowSetting  = "setting"         // 不是用 Helm 直接装的：改安装用的值，再照原来的办法更新
+	EnvironmentHowArgument = "argument"        // 直接应用清单装的入口：给它的启动参数加上这一个，再声明指标端口
+	EnvironmentHowEnvVar   = "env"             // 写进应用的环境变量
+	EnvironmentHowLink     = "link"            // 只有说明
+	EnvironmentHowConfirm  = "confirm_outside" // 等人从外面打开试一次
 
 	EnvironmentLinkConnectApps   = "connect_apps"
 	EnvironmentLinkContainerLogs = "container_logs"
+	EnvironmentLinkIngress       = "ingress"
 	EnvironmentLinkMetricsServer = "metrics_server"
 	EnvironmentLinkUpgrade       = "upgrade"
 	EnvironmentLinkTrouble       = "troubleshooting"

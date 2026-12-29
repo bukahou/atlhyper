@@ -1,6 +1,6 @@
 /** 环境体检：缺什么、为什么、怎么开；总览那一条；几页空着时直接说原因；设置里每个集群一行 */
 import { paths } from "@/ui/paths";
-import { FRESH_K3S } from "./data/environment";
+import { FRESH_K3S, TRAEFIK } from "./data/environment";
 import { servicesData } from "./data/services";
 import { CLUSTER, sessionData } from "./data/session";
 import { sloData } from "./data/slo";
@@ -18,7 +18,7 @@ const REASONS = {
 test.describe("刚在一台 k3s 上装好", () => {
   test.beforeEach(({ backend }) => backend.on("GET /api/v2/environment", FRESH_K3S));
 
-  test("四类各在各的一块；要做的给得出能复制的一行，nginx 只说还采不到、不教人去开", async ({ page, app, t }) => {
+  test("四类各在各的一块；要做的给得出能复制的一行，nginx 没开指标的给它自己的那条命令", async ({ page, app, t }) => {
     const e = t.ui.environment;
     await app.open(paths.environment());
     await expect(page.getByRole("heading", { level: 1 })).toContainText(CLUSTER);
@@ -30,7 +30,8 @@ test.describe("刚在一台 k3s 上装好", () => {
     await expect(page.locator('[data-key="traces"] code')).toContainText("OTEL_EXPORTER_OTLP_ENDPOINT=");
     const ingress = page.locator('[data-key="ingress_requests"]');
     await expect(ingress).toContainText("ingress-nginx");
-    await expect(ingress.locator("code, a, button")).toHaveCount(0);
+    await expect(ingress.locator("code")).toContainText("--set controller.metrics.enabled=true");
+    await expect(ingress.getByRole("link")).toHaveAttribute("href", /README.*#/);
   });
 
   test("从外面打得开：点一下就记下，重新判过之后那一条没有了", async ({ page, app, t, backend }) => {
@@ -68,6 +69,35 @@ test.describe("刚在一台 k3s 上装好", () => {
       await expect(page.locator('[data-key="inside_blocked"] button')).toHaveCount(0);
       await expect(page.locator('[data-key="inside_blocked"] .locked')).toContainText(BLOCKED);
     });
+  });
+});
+
+test.describe("入口的几种说法", () => {
+  test.beforeEach(({ backend }) => backend.on("GET /api/v2/environment", TRAEFIK));
+
+  for (const language of ["zh", "ja", "en"] as const) {
+    test.describe(language, () => {
+      test.use({ language });
+      test("连不上的、直接应用清单装的、认不出的后端、估出来的 P95 各说各的，400 宽放得下", async ({ page, app, t }) => {
+        await addProbe(page);
+        await page.setViewportSize({ width: 400, height: 860 });
+        await app.open(paths.environment());
+        const other = page.locator('[data-key="ingress_requests_other"]');
+        await expect(other.locator("code")).toContainText("--enable-metrics=true");
+        await expect(other).toContainText(t.ui.environment.argumentHint);
+        await expect(page.locator('[data-key="ingress_backends"]')).toContainText("legacy@file");
+        await expect(page.locator('[data-key="ingress_coarse"]')).toContainText(t.ui.environment.names.ingress_coarse);
+        await expectFits(page);
+      });
+    });
+  }
+
+  test("都正常：最后一行没排满时由最后一格占满，没有空着的一块", async ({ page, app }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await app.open(paths.environment());
+    const grid = page.locator(".env-fine");
+    const [box, last] = await Promise.all([grid.boundingBox(), grid.locator("div").last().boundingBox()]);
+    expect(Math.abs(box!.x + box!.width - (last!.x + last!.width))).toBeLessThanOrEqual(2);
   });
 });
 

@@ -16,11 +16,14 @@ export const environmentZh = {
   copyFailed: "没复制上，请选中这一行自己复制",
   /** 不是用 Helm 直接装的：给的是安装包里那一项的名字和值 */
   settingHint: "这一套不是用 helm 命令直接装的：把安装包里的这一项改成这样，再照你原来的办法更新。",
+  /** 入口是直接应用清单装的，没有安装包可改 */
+  argumentHint: "入口是直接应用清单装的：给它的启动参数加上这一个，再给容器加一个名叫 metrics、号码 10254 的端口。",
   confirmOutside: "{host} 从外面打得开",
   confirmFailed: "没记上，再点一次试试",
   links: {
     connect_apps: "怎么接应用",
     container_logs: "怎么收日志",
+    ingress: "入口的请求怎么收",
     metrics_server: "怎么装 metrics-server",
     upgrade: "怎么升级",
     troubleshooting: "怎么查",
@@ -39,6 +42,8 @@ export const environmentZh = {
   names: {
     ingress_requests: "入口的请求",
     ingress_requests_other: "另外那种入口的请求",
+    ingress_backends: "入口有 {count} 个后端认不出是哪个服务",
+    ingress_coarse: "入口的 P95 是估的",
     logs: "日志",
     traces: "应用的链路",
     container_usage: "容器的用量",
@@ -80,7 +85,7 @@ export const environmentZh = {
     "environment.tag.mesh_unknown": "网格：认不出是哪一种",
     "environment.tag.no_mesh": "没有网格",
     "environment.tag.network": "网络：{kind}",
-    "environment.tag.apps": "{count} 个服务接了 OpenTelemetry",
+    "environment.tag.apps": "7 天里见过 {count} 个接了 OpenTelemetry 的服务",
     "environment.tag.no_apps": "应用没接 OpenTelemetry",
     "environment.tag.argocd": "Argo CD",
 
@@ -94,10 +99,18 @@ export const environmentZh = {
     "environment.state.twice": "收了两遍",
     "environment.state.full": "约 {days} 天后满",
     "environment.state.stopped": "断了",
+    "environment.state.estimated": "估的",
     "environment.state.unreadable": "没有读到",
 
-    "environment.ingress.off": "入口是 Cilium 的 Gateway，采它的请求这一项没有开。打开之后几分钟就有，不用动应用。",
-    "environment.ingress.nothing": "这一项开着，但一条也没有收到。Cilium 要装在 kube-system，它的 Envoy 要单独成一个 DaemonSet（cilium-envoy），指标端口是 9964；这些都是 Cilium 的默认值。",
+    "environment.ingress.off": "入口是 {kinds}，采它的请求这一项关着。打开之后几分钟就有，不用动应用。",
+    "environment.ingress.no_metrics": "入口是 {kinds}，它自己的指标没有开。打开之后一两分钟就有，不用动应用；它会重启一次。",
+    "environment.ingress.blocked": "找到了 {kinds} 的指标端口，但是连不上，多半被网络策略挡着。放行 Station 的 Pod 访问那个端口。",
+    "environment.ingress.no_pods": "装着 {kinds}，没有找到它的 Pod。Station 按官方安装包写的标签找；标签改过、或者它不在集群里跑时找不到。",
+    "environment.ingress.waiting": "{kinds} 的指标开着，还没有抓过，过一两分钟再看",
+    "environment.ingress.quiet": "{kinds} 连上了，还没有请求经过",
+    "environment.ingress.scrapes_unread": "还没有查到入口的请求收得怎么样",
+    "environment.ingress.backends": "{names}：这是入口自己写的名字，对不上集群里的任何一个服务，也可能对得上不止一个。它们的请求不算进任何域名，也不判好坏。",
+    "environment.ingress.coarse": "这个入口的耗时只分很少几档，P95 落在一大格里，只能估。请求数、错误率和平均耗时是准的。把档分得细一些，P95 就准了。",
     "environment.ingress.cilium_class": "入口是 Cilium 自己的 Ingress。现在只认得 Cilium 的 Gateway API，这一种还采不到，只有从外面探测的结果。",
     "environment.ingress.not_yet": "入口是{kinds}，这一种还采不到，只有从外面探测的结果。",
     "environment.ingress.unknown_kind": "装着入口，认不出是哪一种（它自己写的是{controllers}）。请求采不到，只有从外面探测的结果。",
@@ -121,7 +134,7 @@ export const environmentZh = {
       "{workloads}自己用 OpenTelemetry 发日志，它们容器里的输出又在收：同一条存了两遍，条数也多算。关掉一边：把应用的 OTEL_LOGS_EXPORTER 设成 none，或者把这个命名空间从收日志的名单里去掉。",
 
     "environment.traces.none": "还没有应用把数据发过来。应用用上 OpenTelemetry 之后，告诉它发到这里：",
-    "environment.traces.ok": "{count} 个服务",
+    "environment.traces.ok": "最近 15 分钟 {count} 个服务（7 天里见过 {known} 个）",
     "environment.traces.quiet": "{count} 个服务，最近 15 分钟没有请求",
     "environment.traces.missing": "缺了它：看不到服务之间的调用、每个接口多慢",
     "environment.sampled.scaled": "只送来一部分链路。每秒请求数、错误数按比例乘回去了，请求很少的接口会不准。错误率不受影响。",
@@ -135,7 +148,9 @@ export const environmentZh = {
     "environment.usage.ok": "{got} / {total} 个 Pod",
     "environment.usage.missing": "缺了它：Pod 和工作负载上没有现在的 CPU、内存",
     "environment.volumes.ok": "{count} 个都有",
-    "environment.volumes.host": "{count} 个卷是机器上的目录（k3s 自带的本地存储就是这样），K8s 不报它的用量，看机器的磁盘就行",
+    "environment.volumes.some": "{total} 个里有 {got} 个",
+    "environment.volumes.host": "{count} 个卷是机器上的目录，K8s 不报它的用量，看机器的磁盘就行",
+    "environment.volumes.host_k3s": "{count} 个卷是机器上的目录（k3s 自带的本地存储就是这样），K8s 不报它的用量，看机器的磁盘就行",
 
     "environment.nodes.ok": "{got} / {total} 台",
     "environment.nodes.partly": "{nodes}没有送来。先看它上面 AtlHyper 的 Agent 在不在跑。",
@@ -147,7 +162,7 @@ export const environmentZh = {
     "environment.temperature.some": "{nodes}没有给出温度（虚拟机就是这样）",
 
     "environment.probes.ok": "{count} 个域名",
-    "environment.probes.none": "没有认到对外的域名（看的是 Ingress 与 HTTPRoute）",
+    "environment.probes.none": "没有认到对外的域名（看的是 Ingress、HTTPRoute 与 IngressRoute）",
     "environment.probes.no_export": "Station 没有配把结果发到哪里：探测照跑，页面上看不到。",
     "environment.probes.unread": "还没有读到探测的结果",
     "environment.inside.why":
