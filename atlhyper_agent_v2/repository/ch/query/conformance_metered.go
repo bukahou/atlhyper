@@ -18,7 +18,8 @@ import (
 const meteredRowLimit = 5000
 
 // meteredRequestsQuery 各服务各接口的请求指标数到几个。累计的取这段时间里最后减最先（各个 Pod、重启过的按起点分开，各算各的），
-// 增量的相加；两头各少算不到一个上报间隔，所以只会偏少
+// 增量的相加；两头各少算不到一个上报间隔，所以只会偏少。
+// 两边先各自换成有符号的：无符号的相加与相减类型不一样，24.8 不肯放进同一个 if，整条查询失败
 func meteredRequestsQuery(services int) string {
 	names := make([]string, len(apm.RequestDurationMetrics))
 	for i, n := range apm.RequestDurationMetrics {
@@ -29,7 +30,7 @@ func meteredRequestsQuery(services int) string {
 		SELECT ServiceName, ns, env, MetricName, route, toInt64(sum(requests)) AS total
 		FROM (
 			SELECT ServiceName, %s AS ns, %s AS env, MetricName, %s AS route,
-			       toInt64(if(any(AggregationTemporality) = 1, sum(Count), max(Count) - min(Count))) AS requests
+			       if(any(AggregationTemporality) = 1, toInt64(sum(Count)), toInt64(max(Count)) - toInt64(min(Count))) AS requests
 			FROM otel_metrics_histogram
 			WHERE MetricName IN (%s) AND TimeUnix >= ? AND TimeUnix < ? AND ServiceName IN (%s) AND route != ''
 			GROUP BY ServiceName, ns, env, MetricName, route, %s, %s, StartTimeUnix
