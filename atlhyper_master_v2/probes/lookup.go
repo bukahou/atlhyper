@@ -62,3 +62,20 @@ func SeriesBucketFor(span time.Duration) time.Duration {
 	}
 	return tiers[len(tiers)-1].bucket
 }
+
+func sortedHosts(set map[string]bool) []string {
+	out := make([]string, 0, len(set))
+	for h := range set {
+		out = append(out, h)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func boolSet[V any](m map[string]V) map[string]bool {
+	out := make(map[string]bool, len(m))
+	for k := range m {
+		out[k] = true
+	}
+	return out
+}

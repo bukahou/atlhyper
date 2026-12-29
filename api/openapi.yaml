@@ -1862,6 +1862,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/probes/outside/{host}:
+    put:
+      operationId: confirmProbeOutside
+      summary: 记下有人从外面打开试过这个对外域名、打得开（reachable 为 false 是撤回）。之后从集群里面连不上它时不再报
+      x-permission: slo.manage
+      parameters:
+      - name: host
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 253
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProbeOutsideInput'
+      responses:
+        '204':
+          description: 已记下
+        '400':
+          description: 缺字段、域名不合格或请求体不是 JSON
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群没有这个对外域名
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/probes/{host}/series:
     get:
       operationId: getProbeSeries
@@ -18950,7 +18983,7 @@ components:
           enum: [2xx, 2xx_3xx]
         state:
           type: string
-          enum: [ok, failing, down, unverified, unknown]
+          enum: [ok, failing, down, unverified, inside_blocked, unknown]
           description: unverified = 有应用回应（4xx）但不知道好不好：没人填过检查地址，默认打开的首页也从来没打开成功过；不算失败，也不算打得开
         consecutiveFailures:
           type: integer
@@ -18970,7 +19003,7 @@ components:
           - $ref: '#/components/schemas/ProbeCert'
         tag:
           type: string
-          enum: [reachable, redirected, failing, unreachable, cert_expiring, unverified, awaiting, no_data]
+          enum: [reachable, redirected, failing, unreachable, cert_expiring, unverified, inside_blocked, confirmed_outside, awaiting, no_data]
           description: 右侧的标签（后端按状态、证书、最近一次的状态码选好）：redirected 写最近一次的状态码，failing 写连续失败次数，unverified 该填一个检查地址，awaiting 还下不了结论（刚改过检查地址，等下一次探测）
     ProbeFailure:
       type: object
@@ -19132,6 +19165,16 @@ components:
             $ref: '#/components/schemas/ProbeTargetView'
         options:
           $ref: '#/components/schemas/ProbeConfigOptions'
+    ProbeOutsideInput:
+      type: object
+      additionalProperties: false
+      required: [clusterId, reachable]
+      properties:
+        clusterId:
+          type: string
+        reachable:
+          type: boolean
+          description: 从外面打得开；false 是撤回以前的确认
     ProbeConfigInput:
       type: object
       additionalProperties: false

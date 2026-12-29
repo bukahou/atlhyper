@@ -215,7 +215,7 @@ func (r *flowRig) assemble() {
 		m.engine.SetServiceHours(hours)
 	}
 	if r.probed != nil {
-		probeSvc := probes.NewProbeService(db.ProbeTarget, db.ProbeOpened, db.SLO, r.probed, m.store)
+		probeSvc := probes.NewProbeService(db.ProbeTarget, db.ProbeOpened, db.SLO, r.probed, m.store).WithReach(db.ProbeAnswered, db.ProbeOutside)
 		m.engine.SetProbeFailures(probeSvc)
 		m.conditions = alertcond.NewConditionService(db.AlertConditions, m.engine, m.store)
 		m.engine.SetConditionClearing(m.conditions)

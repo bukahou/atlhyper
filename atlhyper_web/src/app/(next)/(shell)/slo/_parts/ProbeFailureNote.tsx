@@ -11,7 +11,8 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Icon } from "@/ui/primitives/icons";
 
-export function ProbeFailureNote({ series }: { series: ProbeSeries }) {
+/** inside：这个入口从集群里面连不上、说不出外面打不打得开（后端判的 inside_blocked） */
+export function ProbeFailureNote({ series, inside }: { series: ProbeSeries; inside: boolean }) {
   const { t } = useI18n();
   const now = useNow(60_000);
   const p = t.ui.slo.probes;
@@ -19,7 +20,7 @@ export function ProbeFailureNote({ series }: { series: ProbeSeries }) {
   const window = p.windows[series.window] ?? series.window;
   const failure = series.lastFailure;
   if (!failure) {
-    const text = series.count === 0 ? f.noAttempts : series.failed > 0 ? f.unknown : series.unverified > 0 ? f.unverified : f.none;
+    const text = series.count === 0 ? f.noAttempts : series.failed > 0 ? f.unknown : series.unverified > 0 ? (inside ? p.inside.window : f.unverified) : f.none;
     return (
       <p className="mnote" style={{ margin: "8px 16px 0" }}>
         <span className="mut2">{fill(text, { window, n: series.failed > 0 ? series.failed : series.unverified })}</span>

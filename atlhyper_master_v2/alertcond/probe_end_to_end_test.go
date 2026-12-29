@@ -77,6 +77,8 @@ func (a *probedAgent) ExecuteCommandSync(_ context.Context, req *model.CreateCom
 			rows = append(rows, probe.FirstOpened{Host: probedHost, At: a.openedBefore.UTC().Format(time.RFC3339)})
 		}
 		out = rows
+	case command.ProbesBars: // 以前有没有过回应：没有留着的历史
+		out = []probe.HostBuckets{}
 	default:
 		return &command.Result{Success: false, Code: command.CodeInvalidParams, Error: "unexpected " + sub}, nil
 	}
@@ -93,6 +95,7 @@ type probedWorld struct {
 	store  datahub.Store
 	engine aiops.Engine
 	conds  *alertcond.Service
+	probes *probes.Service
 	alerts []alert.Alert // 交给通知管道的告警
 }
 
@@ -129,7 +132,8 @@ func (w *probedWorld) start() {
 	w.store = memory.NewMemoryStore(time.Hour, time.Hour, time.Hour)
 	w.engine = core.NewEngine(core.EngineConfig{Store: w.store, GraphRepo: w.db.AIOpsGraph, BaselineRepo: w.db.AIOpsBaseline, IncidentRepo: w.db.AIOpsIncident})
 	w.engine.SubscribeTransitions(source.NewIncidentSource(w).OnTransition)
-	probeSvc := probes.NewProbeService(w.db.ProbeTarget, w.db.ProbeOpened, w.db.SLO, w.agent, w.store)
+	probeSvc := probes.NewProbeService(w.db.ProbeTarget, w.db.ProbeOpened, w.db.SLO, w.agent, w.store).WithReach(w.db.ProbeAnswered, w.db.ProbeOutside)
+	w.probes = probeSvc
 	w.engine.SetProbeFailures(probeSvc)
 	w.conds = alertcond.NewConditionService(w.db.AlertConditions, w.engine, w.store)
 	w.engine.SetConditionClearing(w.conds)
@@ -229,7 +233,8 @@ func TestProbeToIncident_Unconfigured(t *testing.T) {
 		{"从来没打开成功过、首页回 404", probedAgent{answer: always(404)}, false},
 		{"从来没打开成功过、首页要登录", probedAgent{answer: always(401)}, false},
 		{"以前打开成功过、现在 404", probedAgent{answer: always(404), openedBefore: time.Date(1999, 12, 30, 0, 0, 0, 0, time.UTC)}, true},
-		{"没有回应", probedAgent{answer: always(0)}, true},
+		{"从里面从来没有过回应、连不上", probedAgent{answer: always(0)}, false}, // 路由器不支持从里面绕回来就是这样
+		{"以前打开成功过、现在连不上", probedAgent{answer: always(0), openedBefore: time.Date(1999, 12, 30, 0, 0, 0, 0, time.UTC)}, true},
 		{"从来没打开成功过、回 503", probedAgent{answer: always(503)}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {

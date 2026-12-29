@@ -239,6 +239,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pSLORead, "/api/v2/probes/config", probesH.Config)
 	r.agentRoute(mGet, pSLORead, "/api/v2/probes/{host}/series", probesH.Series)
 	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/config/{host}", "update", database.AuditResourceProbeTarget, probesH.SetConfig)
+	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/outside/{host}", "update", database.AuditResourceProbeTarget, probesH.ConfirmOutside)
 
 	servicesH := handler.NewServicesHandler(r.service, observeH) // 顶栏选了别的时间窗时按窗口现查（与链路页同一套）
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services", handler.WithFromTo(servicesH.List))

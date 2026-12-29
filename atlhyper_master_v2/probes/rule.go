@@ -13,6 +13,8 @@ type outcome int
 const (
 	outcomeOpened outcome = iota
 	outcomeFailed
+	// outcomeInside 从集群里面连不上，说不出外面打不打得开（model.ProbeStateInsideBlocked）
+	outcomeInside
 	// outcomeUnverified 有回应（4xx），但不知道好不好：没人填过检查地址，默认打开的首页也从来没打开成功过
 	outcomeUnverified
 )
@@ -34,6 +36,21 @@ type rule struct {
 	verifiedFrom time.Time
 	// unread 以前打没打开成功过这一次没读到：这时的 4xx 先不下结论
 	unread bool
+	// insideFrom 从这一刻起，从集群里面连不上不算没打开：从来没有过回应的一直是，有人确认过从外面打得开的从确认起；零值 = 照算
+	insideFrom time.Time
+	// reachUnread 从里面以前有没有过回应没查到：这时的连不上先不下结论
+	reachUnread bool
+	outside     *database.ProbeOutside // 谁、什么时候确认过从外面打得开；没有为 nil
+}
+
+// connectFailed 没连上，或等不到回应。域名解析、证书的问题从外面看也一样，不在里面
+func connectFailed(errorType string) bool {
+	return errorType == probe.ErrorConnect || errorType == probe.ErrorTimeout
+}
+
+// inside 这一刻从集群里面连不上，算不算说不出外面怎样
+func (r rule) inside(at time.Time) bool {
+	return r.reachUnread || !r.insideFrom.IsZero() && !at.Before(r.insideFrom)
 }
 
 // verified 这一刻的 4xx 算不算没打开
@@ -45,25 +62,33 @@ func (r rule) outcomeOf(a probe.Attempt) outcome {
 	if succeeded(a.StatusCode, a.ErrorType, r.target.Expect) {
 		return outcomeOpened
 	}
+	at, err := time.Parse(time.RFC3339, a.At)
+	if connectFailed(a.ErrorType) && err == nil && r.inside(at) {
+		return outcomeInside
+	}
 	if a.ErrorType != "" || a.StatusCode/100 != 4 {
 		return outcomeFailed
 	}
-	at, err := time.Parse(time.RFC3339, a.At)
 	if r.verifiedFrom.IsZero() || (err == nil && !r.verified(at)) {
 		return outcomeUnverified
 	}
 	return outcomeFailed
 }
 
-// countsOf 一格里几次没打开、几次有回应但不知道好不好。这一格里才开始算数的（刚填好检查地址、第一次打开成功），4xx 都不算没打开
+// countsOf 一格里几次没打开、几次不知道好不好（有回应但说不准，或从集群里面连不上）。这一格里才开始算数的（刚填好检查地址、第一次打开成功），4xx 都不算没打开
 func (r rule) countsOf(b probe.Bucket) (failed, unverified int64) {
 	good := b.Class2
 	if r.target.Expect == probe.Expect2xx3xx {
 		good += b.Class3
 	}
 	failed = max(0, b.Count-good)
-	if at, err := time.Parse(time.RFC3339, b.At); err == nil && !r.verified(at) {
-		unverified = min(b.Class4, failed)
+	if at, err := time.Parse(time.RFC3339, b.At); err == nil {
+		if !r.verified(at) {
+			unverified = min(b.Class4, failed)
+		}
+		if r.inside(at) {
+			unverified = min(unverified+b.Errors, failed)
+		}
 	}
 	return failed - unverified, unverified
 }
@@ -83,9 +108,14 @@ func (r rule) current(l *probe.HostLatest) []probe.Attempt {
 
 // consecutiveFailures 从最近一次往回数，连续几次没打开
 func (r rule) consecutiveFailures(attempts []probe.Attempt) int {
+	return r.consecutive(attempts, outcomeFailed)
+}
+
+// consecutive 从最近一次往回数，连续几次都是 want
+func (r rule) consecutive(attempts []probe.Attempt, want outcome) int {
 	n := 0
 	for _, a := range attempts {
-		if r.outcomeOf(a) != outcomeFailed {
+		if r.outcomeOf(a) != want {
 			break
 		}
 		n++
@@ -98,10 +128,37 @@ type ruleSet struct {
 	stored   map[string]*database.ProbeTarget
 	openedAt map[string]time.Time
 	history  historyReading
+	outside  map[string]*database.ProbeOutside
+	// connectFailing 最近一次就是没连上的域名：只有它们才谈得上「从里面打不开」
+	connectFailing map[string]bool
+	reach          reach
+	knowsReach     bool // 假 = 没接上，连不上一律算打不开
+}
+
+// withInside 补上从集群里面连不上时怎么算
+func (rs ruleSet) withInside(host string, r rule) rule {
+	r.outside = rs.outside[host]
+	if !rs.connectFailing[host] {
+		return r
+	}
+	_, opened := rs.openedAt[host]
+	_, answered := rs.reach.answered[host]
+	switch {
+	case rs.knowsReach && !opened && !answered && !rs.reach.unread[host]:
+		r.insideFrom = fromStart
+	case r.outside != nil:
+		r.insideFrom = r.outside.ConfirmedAt
+	case rs.knowsReach && !opened && rs.reach.unread[host]:
+		r.reachUnread = true
+	}
+	return r
 }
 
 // of 一个域名的规则
-func (rs ruleSet) of(host string) rule {
+func (rs ruleSet) of(host string) rule { return rs.withInside(host, rs.answered(host)) }
+
+// answered 收到了回应的怎么算
+func (rs ruleSet) answered(host string) rule {
 	r := rule{target: effectiveTarget(host, rs.stored)}
 	row := rs.stored[host]
 	r.configured = row != nil

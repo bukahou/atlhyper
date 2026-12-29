@@ -7,18 +7,25 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-type probeOpenedDialect struct{}
+// probeOpenedDialect 每个对外域名第一次怎样的时刻：打开成功、有回应各一张表，写法相同
+type probeOpenedDialect struct{ table, column string }
 
-func (d *Dialect) ProbeOpened() database.ProbeOpenedDialect { return &probeOpenedDialect{} }
+func (d *Dialect) ProbeOpened() database.ProbeOpenedDialect {
+	return &probeOpenedDialect{"probe_first_opened", "opened_at"}
+}
+
+func (d *Dialect) ProbeAnswered() database.ProbeOpenedDialect {
+	return &probeOpenedDialect{"probe_first_answered", "answered_at"}
+}
 
 func (d *probeOpenedDialect) SelectByCluster(clusterID string) (string, []any) {
-	return `SELECT host, opened_at FROM probe_first_opened WHERE cluster_id = ?`, []any{clusterID}
+	return fmt.Sprintf(`SELECT host, %s FROM %s WHERE cluster_id = ?`, d.column, d.table), []any{clusterID}
 }
 
 // Upsert 时刻存成 UTC 的 RFC 3339，按字面比就是按时间比
 func (d *probeOpenedDialect) Upsert(clusterID, host string, openedAt time.Time) (string, []any) {
-	return `INSERT INTO probe_first_opened (cluster_id, host, opened_at) VALUES (?, ?, ?)
-		ON CONFLICT(cluster_id, host) DO UPDATE SET opened_at = min(opened_at, excluded.opened_at)`,
+	return fmt.Sprintf(`INSERT INTO %[1]s (cluster_id, host, %[2]s) VALUES (?, ?, ?)
+		ON CONFLICT(cluster_id, host) DO UPDATE SET %[2]s = min(%[2]s, excluded.%[2]s)`, d.table, d.column),
 		[]any{clusterID, host, utcStamp(openedAt)}
 }
 
@@ -29,7 +36,7 @@ func (d *probeOpenedDialect) ScanRow(row interface{ Scan(...any) error }) (strin
 	}
 	openedAt, err := time.Parse(time.RFC3339, at)
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("probe_first_opened 的 opened_at %q: %w", at, err)
+		return "", time.Time{}, fmt.Errorf("%s 的 %s %q: %w", d.table, d.column, at, err)
 	}
 	return host, openedAt, nil
 }

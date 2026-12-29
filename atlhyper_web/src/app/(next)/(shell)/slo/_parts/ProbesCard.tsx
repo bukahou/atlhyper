@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ProbeItem, ProbeList } from "@/api/probes";
 import { useI18n } from "@/i18n/context";
+import type { UiTranslations } from "@/types/i18n-ui";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { probeSeriesQuery, probesQuery } from "@/queries/probes";
@@ -22,11 +23,16 @@ import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { ProbeConfigModal } from "./ProbeConfigModal";
+import { InsideBlockedNote } from "./InsideBlockedNote";
 import { ProbeFailureNote } from "./ProbeFailureNote";
 
-const STATE_TONE: Record<string, Tone> = { ok: "ok", failing: "warn", down: "crit", unverified: "", unknown: "" };
+const STATE_TONE: Record<string, Tone> = { ok: "ok", failing: "warn", down: "crit", unverified: "", inside_blocked: "", unknown: "" };
 const TAG_TONE: Record<string, Tone> = { unreachable: "crit", failing: "warn", cert_expiring: "warn" };
 const BAR_CLASS: Record<string, string | undefined> = { ok: undefined, partial: "warn", down: "crit", unverified: "unsure", none: "none" };
+
+type ProbeTexts = UiTranslations["slo"]["probes"];
+/** 标签悬停的说明（不用填数的那几个） */
+const HINTS: Record<string, (p: ProbeTexts) => string> = { awaiting: (p) => p.awaitingHint, inside_blocked: (p) => p.inside.hint, confirmed_outside: (p) => p.inside.confirmedHint };
 
 export function ProbesCard() {
   const { t } = useI18n();
@@ -51,11 +57,12 @@ export function ProbesCard() {
               </p>
             )}
             <UnverifiedNote items={d.items.filter((it) => it.tag === "unverified")} onFill={setEditing} />
+            <InsideBlockedNote hosts={d.items.filter((it) => it.tag === "inside_blocked").map((it) => it.host)} />
             <ProbesTable list={d} picked={picked} onPick={(h) => setPicked(picked === h ? "" : h)} />
           </>
         )}
       </QueryBlock>
-      {picked && <ProbeSeriesChart host={picked} />}
+      {picked && <ProbeSeriesChart host={picked} inside={query.data?.items.find((it) => it.host === picked)?.state === "inside_blocked"} />}
       <div className="chain-ft">
         <div className="legend">
           <span>
@@ -118,7 +125,7 @@ function UnverifiedNote({ items, onFill }: { items: ProbeItem[]; onFill: (host: 
 }
 
 /** 一个域名的探测曲线与下面那一行说明：同一份结果、同一段时间（后端按顶栏的时段定，自定义起止时用后端的默认） */
-function ProbeSeriesChart({ host }: { host: string }) {
+function ProbeSeriesChart({ host, inside }: { host: string; inside: boolean }) {
   const { t } = useI18n();
   const p = t.ui.slo.probes;
   const { clusterId } = useCurrentCluster();
@@ -134,7 +141,7 @@ function ProbeSeriesChart({ host }: { host: string }) {
       <QueryBlock query={query} requireCluster>
         {() => <TimeChart span={range.kind === "preset" ? span : undefined} points={points} format={ms} label={p.seriesTitle.replace("{host}", host)} empty={p.noData} />}
       </QueryBlock>
-      {series && <ProbeFailureNote series={series} />}
+      {series && <ProbeFailureNote series={series} inside={inside} />}
     </ChartCard>
   );
 }
@@ -187,7 +194,7 @@ function ProbesTable({ list, picked, onPick }: { list: ProbeList; picked: string
     const text =
       it.tag === "failing" ? fill(p.failures, { n: it.consecutiveFailures }) : it.tag === "redirected" ? fill(p.redirected, { code }) : (p.tags[it.tag] ?? it.tag);
     const hint =
-      it.tag === "redirected" ? fill(p.redirectedHint, { code }) : it.tag === "unverified" ? fill(p.unverified.hint, { path: it.path, code }) : it.tag === "awaiting" ? p.awaitingHint : undefined;
+      it.tag === "redirected" ? fill(p.redirectedHint, { code }) : it.tag === "unverified" ? fill(p.unverified.hint, { path: it.path, code }) : (HINTS[it.tag]?.(p) ?? undefined);
     return (
       <span title={hint}>
         <Tag tone={TAG_TONE[it.tag] ?? ""}>{text}</Tag>

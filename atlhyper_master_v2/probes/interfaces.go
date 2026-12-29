@@ -20,6 +20,8 @@ type Probes interface {
 	Series(ctx context.Context, clusterID, host, window string) (*model.ProbeSeries, error)
 	Config(ctx context.Context, clusterID string) (*model.ProbeConfigList, error)
 	SetConfig(ctx context.Context, host string, in model.ProbeConfigInput, actor string) (*model.ProbeTargetView, error)
+	// ConfirmOutside 记下（reachable 为假是撤回）有人从外面打开试过这个域名、打得开；只能是这个集群路由里的域名
+	ConfirmOutside(ctx context.Context, clusterID, host string, reachable bool, actor string) error
 }
 
 // TargetSource Agent 拉配置用（agentsdk）

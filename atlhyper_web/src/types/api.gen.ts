@@ -771,6 +771,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/probes/outside/{host}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 记下有人从外面打开试过这个对外域名、打得开（reachable 为 false 是撤回）。之后从集群里面连不上它时不再报 */
+        put: operations["confirmProbeOutside"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/probes/{host}/series": {
         parameters: {
             query?: never;
@@ -8957,7 +8974,7 @@ export interface components {
              * @description unverified = 有应用回应（4xx）但不知道好不好：没人填过检查地址，默认打开的首页也从来没打开成功过；不算失败，也不算打得开
              * @enum {string}
              */
-            state: "ok" | "failing" | "down" | "unverified" | "unknown";
+            state: "ok" | "failing" | "down" | "unverified" | "inside_blocked" | "unknown";
             consecutiveFailures: number;
             failAfter: number;
             bars: components["schemas"]["ProbeBar"][];
@@ -8967,7 +8984,7 @@ export interface components {
              * @description 右侧的标签（后端按状态、证书、最近一次的状态码选好）：redirected 写最近一次的状态码，failing 写连续失败次数，unverified 该填一个检查地址，awaiting 还下不了结论（刚改过检查地址，等下一次探测）
              * @enum {string}
              */
-            tag: "reachable" | "redirected" | "failing" | "unreachable" | "cert_expiring" | "unverified" | "awaiting" | "no_data";
+            tag: "reachable" | "redirected" | "failing" | "unreachable" | "cert_expiring" | "unverified" | "inside_blocked" | "confirmed_outside" | "awaiting" | "no_data";
         };
         ProbeFailure: {
             at: string;
@@ -9064,6 +9081,11 @@ export interface components {
         ProbeConfigList: {
             items: components["schemas"]["ProbeTargetView"][];
             options: components["schemas"]["ProbeConfigOptions"];
+        };
+        ProbeOutsideInput: {
+            clusterId: string;
+            /** @description 从外面打得开；false 是撤回以前的确认 */
+            reachable: boolean;
         };
         ProbeConfigInput: {
             clusterId: string;
@@ -16576,6 +16598,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FieldError"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群没有这个对外域名 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    confirmProbeOutside: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeOutsideInput"];
+            };
+        };
+        responses: {
+            /** @description 已记下 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 缺字段、域名不合格或请求体不是 JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 这个集群没有这个对外域名 */

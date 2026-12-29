@@ -124,6 +124,26 @@ func (h *ProbesHandler) SetConfig(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, out)
 }
 
+// ConfirmOutside PUT /api/v2/probes/outside/{host}：从外面打开试过、打得开（reachable 为假是撤回）；确认的人取自登录主体
+func (h *ProbesHandler) ConfirmOutside(w http.ResponseWriter, r *http.Request) {
+	if !h.ready(w) {
+		return
+	}
+	var in model.ProbeOutsideInput
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxProbeConfigBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil || in.Reachable == nil || in.ClusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId 与 reachable 都要给")
+		return
+	}
+	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
+	if err := h.svc.ConfirmOutside(r.Context(), in.ClusterID, r.PathValue("host"), *in.Reachable, actorOf(r)); err != nil {
+		writeProbeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // writeProbeError 错误 → 状态码与原因代码（Agent 的原始错误只进日志，不往外传）
 func writeProbeError(w http.ResponseWriter, err error) {
 	var agentErr *probes.AgentQueryError

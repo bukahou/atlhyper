@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// ProbeOpenedRepository 每个对外域名第一次从外面打开成功的时刻
+// ProbeOpenedRepository 每个对外域名第一次打开成功（另一张表：第一次有回应）的时刻
 type ProbeOpenedRepository interface {
 	// List 这个集群记过的：域名 → 时刻
 	List(ctx context.Context, clusterID string) (map[string]time.Time, error)

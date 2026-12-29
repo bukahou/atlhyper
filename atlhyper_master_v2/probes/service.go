@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"sync"
 	"time"
 
@@ -34,7 +33,10 @@ const (
 type Service struct {
 	repo   database.ProbeTargetRepository
 	opened database.ProbeOpenedRepository
-	routes RouteDomains
+	// answered 各域名第一次有回应的时刻；outside 谁确认过从外面打得开。没接上为 nil（见 WithReach）
+	answered database.ProbeOpenedRepository
+	outside  database.ProbeOutsideRepository
+	routes   RouteDomains
 	// cmds 经 Agent 的只读查询（缓存与合并用 agentquery 同一份实现）；nil = 没接 Agent
 	cmds *agentquery.Runner
 	// snaps 最新快照（看探测结果发不发得出去）；nil = 不判断
@@ -48,6 +50,9 @@ type Service struct {
 	// history 各集群的历史看到哪了（以前打没打开成功过，见 opened.go）
 	historyMu sync.Mutex
 	history   map[string]openedHistory
+	checked   map[string]map[string]bool // 历史里查过、没有过回应的域名（answered.go）
+	// reachUnreadSince 以前有没有过回应，连着没查到从什么时候起
+	reachUnreadSince map[string]time.Time
 }
 
 // recentFailures 一次读到的探测结果：这段时间有探测结果的域名 → 连续失败次数
@@ -205,6 +210,7 @@ func (s *Service) ProbeStatuses(ctx context.Context, clusterID string) ([]model.
 	rules := s.rules(ctx, clusterID, stored, latest)
 	out := make([]model.ProbeHostStatus, 0, len(latest))
 	failures := map[string]int{}
+	s.dropOutdatedOutside(ctx, clusterID, rules, latest)
 	for _, h := range sortedHosts(boolSet(latest)) {
 		st := statusOf(rules.of(h), latest[h], now)
 		out = append(out, st)
@@ -258,7 +264,7 @@ func (s *Service) ProbeHost(ctx context.Context, clusterID, host string) (*model
 		usual := usualContentType(l.Attempts, r.target.Expect)
 		for _, a := range l.Attempts {
 			got := r.outcomeOf(a)
-			out.Attempts = append(out.Attempts, model.ProbeAttemptView{At: a.At, Path: a.Path, OK: got == outcomeOpened, Unverified: got == outcomeUnverified,
+			out.Attempts = append(out.Attempts, model.ProbeAttemptView{At: a.At, Path: a.Path, OK: got == outcomeOpened, Unverified: got == outcomeUnverified || got == outcomeInside,
 				StatusCode: a.StatusCode, ErrorType: a.ErrorType, Responder: responderOf(a, usual)})
 		}
 	}
@@ -276,21 +282,4 @@ func (s *Service) query(ctx context.Context, clusterID string, p command.QueryPr
 		return &AgentQueryError{Code: agentErr.Code}
 	}
 	return err
-}
-
-func sortedHosts(set map[string]bool) []string {
-	out := make([]string, 0, len(set))
-	for h := range set {
-		out = append(out, h)
-	}
-	sort.Strings(out)
-	return out
-}
-
-func boolSet[V any](m map[string]V) map[string]bool {
-	out := make(map[string]bool, len(m))
-	for k := range m {
-		out[k] = true
-	}
-	return out
 }
