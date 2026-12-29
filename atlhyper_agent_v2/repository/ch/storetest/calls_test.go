@@ -333,7 +333,8 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 			return anyOf(repos["NewPacketDropRepository"].value.(repository.PacketDropRepository).RecentPacketDrops(ctx))
 		}, empty: "这里没有 Cilium 的丢包可抓"}},
 		"NewCollectorIntakeRepository.RecentTelemetryIntake": one(func(ctx context.Context) (any, error) {
-			return anyOf(repos["NewCollectorIntakeRepository"].value.(repository.TelemetryIntakeRepository).RecentTelemetryIntake(ctx))
+			intake, err := repos["NewCollectorIntakeRepository"].value.(repository.TelemetryIntakeRepository).RecentTelemetryIntake(ctx)
+			return intake != nil && !intake.QueueAt.IsZero(), err // 队列空着、什么都没丢是常态：读到了哪一刻的就算读到
 		}),
 		"NewStoredDataRepository.LogSources":     one(func(ctx context.Context) (any, error) { return anyOf(stored.LogSources(ctx, lastHour)) }),
 		"NewStoredDataRepository.IngressScrapes": one(func(ctx context.Context) (any, error) { return anyOf(stored.IngressScrapes(ctx, lastHour)) }),
