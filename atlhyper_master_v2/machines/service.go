@@ -36,19 +36,22 @@ func NewMachineService(ctx context.Context, repo database.MachineRepository, clu
 	return &Service{registry: reg, now: now, intake: &intake{registry: reg, relay: newRelay(now), bootID: bootID}}, nil
 }
 
-// Start 开始定时把最近一次收到的时刻写库
+// Start 开始定时看有没有声音，并把最近一次收到的时刻写库
 func (s *Service) Start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel, s.done = cancel, make(chan struct{})
 	go func() {
 		defer close(s.done)
-		t := time.NewTicker(saveSeenEvery)
-		defer t.Stop()
+		judge, save := time.NewTicker(judgeEvery), time.NewTicker(saveSeenEvery)
+		defer judge.Stop()
+		defer save.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-t.C:
+			case <-judge.C:
+				s.judgeSilences(ctx)
+			case <-save.C:
 				s.registry.saveSeen(ctx)
 			}
 		}
@@ -74,6 +77,11 @@ func (s *Service) Stop() {
 
 // List 一个集群下面的，按名字排；clusterID 为空 = 全部
 func (s *Service) List(clusterID string) []Machine { return s.registry.list(clusterID) }
+
+// Silences 这台最近几次没有声音，新的在前
+func (s *Service) Silences(ctx context.Context, id string, limit int) ([]database.MachineSilence, error) {
+	return s.registry.repo.ListSilences(ctx, id, limit)
+}
 
 // Get 按编号取一台
 func (s *Service) Get(id string) (Machine, bool) { return s.registry.get(id) }

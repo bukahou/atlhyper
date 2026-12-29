@@ -19,11 +19,14 @@ type Machine struct {
 	CreatedBy     string
 	CreatedAt     time.Time
 	LastSeenAt    *time.Time // 最近一次收下它的数据；nil = 从来没有
+	// SilentSince、SilentWith 现在没有声音的：从什么时候起、与哪一台是一起的（自己一台时是它自己）；nil、空串 = 有声音
+	SilentSince *time.Time
+	SilentWith  string
 }
 
 // MachineSilence 一次没有声音
 type MachineSilence struct {
-	StartedAt time.Time  // 那之前最近一次收到数据
+	StartedAt time.Time
 	EndedAt   *time.Time // 又收到数据的时刻；nil = 还没有
 }
 
@@ -46,8 +49,8 @@ type MachineRepository interface {
 	// NoteSeen 记下最近一次收下数据的时刻；已吊销的不记，不算错
 	NoteSeen(ctx context.Context, id string, at time.Time) error
 
-	// BeginSilence 记下一次没有声音；这台已经有一次没结束的时什么也不做。每台只留最近的几十次
-	BeginSilence(ctx context.Context, machineID string, startedAt time.Time) error
+	// BeginSilence 记下一次没有声音；leadID 是同时没有声音的几台里领头的那一台。这台已经有一次没结束的时什么也不做。每台只留最近的几十次
+	BeginSilence(ctx context.Context, machineID, leadID string, startedAt time.Time) error
 	// EndSilence 没结束的那一次到这里为止；没有时什么也不做
 	EndSilence(ctx context.Context, machineID string, endedAt time.Time) error
 	// ListSilences 这台最近的几次，新的在前
@@ -66,7 +69,7 @@ type MachineDialect interface {
 	Revoke(id string, at time.Time) (query string, args []any)
 	UpdateSeen(id string, at time.Time) (query string, args []any)
 
-	InsertSilence(machineID string, startedAt time.Time) (query string, args []any)
+	InsertSilence(machineID, leadID string, startedAt time.Time) (query string, args []any)
 	TrimSilences(machineID string, keep int) (query string, args []any)
 	CloseSilence(machineID string, endedAt time.Time) (query string, args []any)
 	SelectSilences(machineID string, limit int) (query string, args []any)

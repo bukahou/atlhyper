@@ -46,6 +46,10 @@ type Machine struct {
 	CreatedAt           time.Time
 	TokenIssuedAt       time.Time
 	LastSeenAt          time.Time // 最近一次收下它的数据；零值 = 从来没有
+	// SilentSince 从什么时候起没有声音（见 silence.go）；零值 = 有声音，或还没到算没有声音的时候
+	SilentSince time.Time
+	lead        string    // 与哪一台一起没有声音的（编号；自己一台时是它自己）
+	backAt      time.Time // 没有声音之后又收到第一批的时刻
 }
 
 // registry 登记着的全部机器。整份留在内存里：每批数据都要按令牌认一次，吊销要当场生效
@@ -79,6 +83,9 @@ func (r *registry) load(ctx context.Context) error {
 			CreatedAt: row.CreatedAt, TokenIssuedAt: row.TokenIssuedAt}
 		if row.LastSeenAt != nil {
 			m.LastSeenAt = *row.LastSeenAt
+		}
+		if row.SilentSince != nil {
+			m.SilentSince, m.lead = *row.SilentSince, row.SilentWith
 		}
 		r.put(m, row.TokenHash)
 	}
@@ -238,6 +245,9 @@ func (r *registry) seen(id string) {
 	if m := r.byID[id]; m != nil {
 		m.LastSeenAt = r.now().UTC()
 		r.unsaved[id] = true
+		if !m.SilentSince.IsZero() && m.backAt.IsZero() {
+			m.backAt = m.LastSeenAt
+		}
 	}
 }
 

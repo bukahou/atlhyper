@@ -71,13 +71,13 @@ func (r *machineRepo) NoteSeen(ctx context.Context, id string, at time.Time) err
 	return err
 }
 
-func (r *machineRepo) BeginSilence(ctx context.Context, machineID string, startedAt time.Time) error {
+func (r *machineRepo) BeginSilence(ctx context.Context, machineID, leadID string, startedAt time.Time) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }() // 提交过的再退回是空操作
-	query, args := r.dialect.InsertSilence(machineID, startedAt)
+	query, args := r.dialect.InsertSilence(machineID, leadID, startedAt)
 	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
 		return err
 	}

@@ -75,11 +75,11 @@ func TestMachine_Silences(t *testing.T) {
 	at := func(minutes int) time.Time { return notifyT0.Add(time.Duration(minutes) * time.Minute) }
 	for i := range 60 {
 		for range 2 { // 没结束的那一次再记一遍：不多一条，开始的时刻也不变
-			if err := repo.BeginSilence(ctx, "m1", at(10*i)); err != nil {
+			if err := repo.BeginSilence(ctx, "m1", "m1", at(10*i)); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if err := repo.BeginSilence(ctx, "m1", at(10*i+1)); err != nil {
+		if err := repo.BeginSilence(ctx, "m1", "m1", at(10*i+1)); err != nil {
 			t.Fatal(err)
 		}
 		if i == 59 {
@@ -95,6 +95,15 @@ func TestMachine_Silences(t *testing.T) {
 	}
 	if !got[0].StartedAt.Equal(at(590)) || got[0].EndedAt != nil || !got[1].StartedAt.Equal(at(580)) || got[1].EndedAt == nil || !got[1].EndedAt.Equal(at(585)) {
 		t.Errorf("新的在前，没结束的写着没结束：%+v", got[:2])
+	}
+	if live, err := repo.ListLive(ctx); err != nil || live[0].SilentSince == nil || !live[0].SilentSince.Equal(at(590)) || live[0].SilentWith != "m1" {
+		t.Errorf("现在没有声音的要看得出来：%+v %v", live[0], err)
+	}
+	if err := repo.EndSilence(ctx, "m1", at(600)); err != nil {
+		t.Fatal(err)
+	}
+	if live, err := repo.ListLive(ctx); err != nil || len(live) != 1 || live[0].SilentSince != nil || live[0].SilentWith != "" {
+		t.Errorf("又有声音了：%+v %v", live, err)
 	}
 	if few, _ := repo.ListSilences(ctx, "m1", 3); len(few) != 3 {
 		t.Errorf("只要 3 次：%d", len(few))
