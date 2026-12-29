@@ -60,7 +60,7 @@ beforeEach(() => {
   logoutSession.mockReset();
   sessionClear.mockReset();
   sessionSet.mockReset();
-  useAuthStore.setState({ user: null, isAuthenticated: false, permissions: [], meLoaded: false, meFailures: 0, passwordChange: null, signInAgain: null });
+  useAuthStore.setState({ user: null, isAuthenticated: false, permissions: [], account: null, meLoaded: false, meFailures: 0, passwordChange: null, signInAgain: null });
 });
 
 describe("refreshMe", () => {
@@ -91,6 +91,15 @@ describe("refreshMe", () => {
     await useAuthStore.getState().refreshMe();
     expect(useAuthStore.getState().user?.role).toBe(1);
     expect(hasPermission("logs.read")).toBe(true);
+  });
+
+  it("本人能改自己账号上的哪几样：跟着取到，换了人、退出之后不沿用", async () => {
+    const account = { canRename: true, passwordBy: "code", canAddEmail: false };
+    getMe.mockResolvedValue({ data: { data: { user: alice, account, level: 1, permissions: [] } } });
+    await useAuthStore.getState().refreshMe();
+    expect(useAuthStore.getState().account).toEqual(account);
+    hooks?.onExpired();
+    expect(useAuthStore.getState().account).toBeNull();
   });
 
   it("第一次就没取到：权限未知 —— 不当成有权限，也不说已确认（否则会写成「没有权限」）；取到后恢复", async () => {
@@ -200,6 +209,13 @@ describe("改自己的密码", () => {
     expect(changeOwnPassword.mock.calls[0][0]).toEqual(request);
     useAuthStore.getState().setSession({ accessToken: "a", expiresIn: 900, user: alice });
     expect(told()).toBeNull();
+  });
+
+  it("没有账号名的：登录页上填好的是邮箱", async () => {
+    useAuthStore.setState({ user: { ...alice, username: "", email: "alice@example.com" }, isAuthenticated: true });
+    changes(false, false);
+    await change();
+    expect(told()?.username).toBe("alice@example.com");
   });
 
   it("没改成（有回答）：抛错、登录态不变，没有要交代的，也不去续期", async () => {
