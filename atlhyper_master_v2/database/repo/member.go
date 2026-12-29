@@ -17,10 +17,11 @@ type memberRepo struct {
 	dialect    database.MemberDialect
 	identities database.SocialAccountDialect
 	sessions   database.AuthSessionDialect
+	open       database.OpenUpstreams
 }
 
-func newMemberRepo(db *sql.DB, dialect database.Dialect) *memberRepo {
-	return &memberRepo{db: db, dialect: dialect.Member(), identities: dialect.SocialAccount(), sessions: dialect.AuthSession()}
+func newMemberRepo(db *sql.DB, dialect database.Dialect, open database.OpenUpstreams) *memberRepo {
+	return &memberRepo{db: db, dialect: dialect.Member(), identities: dialect.SocialAccount(), sessions: dialect.AuthSession(), open: open}
 }
 
 func (r *memberRepo) InTx(ctx context.Context, do func(on database.Queryer) error) error {
@@ -103,7 +104,7 @@ func (r *memberRepo) Absorb(ctx context.Context, on database.Queryer, id int64, 
 	if _, err := on.ExecContext(ctx, query, args...); err != nil {
 		return nil, fmt.Errorf("删那一行没用掉的码: %w", err)
 	}
-	query, args = r.dialect.AdoptRow(id, taken, time.Now())
+	query, args = r.dialect.AdoptRow(id, taken, r.open, time.Now())
 	n, err := affected(on.ExecContext(ctx, query, args...))
 	switch {
 	case err != nil:

@@ -96,6 +96,10 @@ type SignInIssue string
 const (
 	// EmailUnconfirmed 邮箱还没证明过是他的（database.User.EmailUnconfirmed）：只能用账号名登录，收不了验证码
 	EmailUnconfirmed SignInIssue = "email_unconfirmed"
+	// EmailChangedUpstream 用外部账号登录的：那边最近一次给的邮箱和名单上的不一样，现在进不来
+	EmailChangedUpstream SignInIssue = "email_changed"
+	// ProviderRemoved 用外部账号登录的：那一家已经不在配置里，现在进不来
+	ProviderRemoved SignInIssue = "provider_removed"
 )
 
 // 凭寄到邮箱的验证码设密码、改密码、补邮箱，与给注册链接时的几种不行

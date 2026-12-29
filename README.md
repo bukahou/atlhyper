@@ -776,7 +776,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 
 **Somebody has a new address.** The address is part of the list, so an administrator changes it there, not the person. The person is signed out everywhere, the old password or external account no longer works, and they register once more with the new address; the account, its level and its history stay. The old address is told by mail. An administrator's address cannot be changed by others: lower the level first.
 
-**One administrator always stays.** The last administrator who can sign in cannot be deleted, disabled or lowered. One who has not registered yet does not count. When the only administrators left use external accounts, **Settings → Members** says so: keep one with a password in case the provider stops working.
+**One administrator always stays.** The last administrator who can sign in cannot be deleted, disabled or lowered. One who has not registered yet does not count, nor does one whose external account does not get in any more, because its address changed there or the provider was removed here. **Settings → Members** shows both. When the only administrators left use external accounts, **Settings → Members** says so: keep one with a password in case the provider stops working.
 
 **Sign out elsewhere.** **My account** has a button that ends every session except the one in this browser and disconnects your external programs. It is there for external accounts too.
 

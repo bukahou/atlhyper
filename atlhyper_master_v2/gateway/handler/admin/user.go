@@ -26,6 +26,7 @@ type UserQuery interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
 	ListUsers(ctx context.Context) ([]*database.User, error)
 	UsableAdmins(ctx context.Context) ([]int64, error)
+	LockedOutExternals(ctx context.Context) (map[int64]database.ExternalLockout, error)
 	LocalAccountStates(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error)
 }
 
@@ -128,6 +129,11 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteInternalError(w, "获取用户列表失败", err)
 		return
 	}
+	lockedOut, err := h.querySvc.LockedOutExternals(r.Context())
+	if err != nil {
+		handler.WriteInternalError(w, "获取用户列表失败", err)
+		return
+	}
 	givesCodes, err := h.opsSvc.GivesSetupCodes(r.Context())
 	if err != nil {
 		handler.WriteInternalError(w, "获取用户列表失败", err)
@@ -146,7 +152,7 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 		if !until.IsZero() {
 			dto.LockedUntil = until.UTC().Format(time.RFC3339)
 		}
-		dto.SignInIssue = signInIssueOf(u)
+		dto.SignInIssue = signInIssueOf(u, lockedOut[u.ID])
 		dto.Actions = memberActions(u, operator, dto.LastActiveAdmin, !until.IsZero(), givesCodes)
 		result = append(result, dto)
 	}
@@ -154,8 +160,13 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 		AssignableRoles: model.MemberRoles(), DefaultRole: model.DefaultMemberRole, MaxPerAdd: model.MaxMembersPerAdd})
 }
 
-func signInIssueOf(u *database.User) model.SignInIssue {
-	if u.EmailUnconfirmed() {
+func signInIssueOf(u *database.User, lockout database.ExternalLockout) model.SignInIssue {
+	switch {
+	case lockout == database.LockoutProviderRemoved:
+		return model.ProviderRemoved
+	case lockout == database.LockoutEmailChanged:
+		return model.EmailChangedUpstream
+	case u.EmailUnconfirmed():
 		return model.EmailUnconfirmed
 	}
 	return ""

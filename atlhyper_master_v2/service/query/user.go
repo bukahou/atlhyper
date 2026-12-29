@@ -43,6 +43,11 @@ func (q *UserQuery) UsableAdmins(ctx context.Context) ([]int64, error) {
 	return q.userRepo.UsableAdmins(ctx)
 }
 
+// LockedOutExternals 用外部账号登录的人里，再来登录进不来的，与为什么
+func (q *UserQuery) LockedOutExternals(ctx context.Context) (map[int64]database.ExternalLockout, error) {
+	return q.userRepo.LockedOutExternals(ctx)
+}
+
 // LocalAccountStates 成员页要的：本地账号设没设过密码、锁到什么时候
 func (q *UserQuery) LocalAccountStates(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error) {
 	return q.localAccounts.States(ctx, users)

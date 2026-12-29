@@ -20,11 +20,13 @@ export const membersEn: typeof membersZh = {
   usernameIs: "Username {name}",
   noCodeByMail: "Can’t get codes by email; needs the old password to change it",
   emailUnconfirmed: "The email isn’t confirmed yet, so codes can’t reach them",
+  emailChanged: "Their {provider} email changed, so they can’t get in",
+  providerRemoved: "Their way of signing in was removed, so they can’t get in",
   registeredOn: "Registered {date}",
   notRegistered: "Not registered yet",
   lockedUntil: "Locked until {time}",
   neverSignedIn: "Never signed in",
-  lastAdminHint: "At least one admin who can sign in has to stay, so this one can’t be deleted, disabled or lowered. Admins who haven’t registered yet don’t count",
+  lastAdminHint: "At least one admin who can sign in has to stay, so this one can’t be deleted, disabled or lowered. Admins who haven’t registered yet, or whose external account no longer gets them in, don’t count",
   selfHint: "You can’t disable yourself",
   onlyExternalAdmins: "Every admin who can sign in uses an external account. If external sign-in stops working (turned off, or switched to another provider), nobody will be able to manage this installation. Keep one more admin who signs in with a password.",
   menu: {
@@ -104,7 +106,7 @@ export const membersEn: typeof membersZh = {
   },
   failures: {
     emailTaken: "Another member already has this email",
-    lastAdmin: "No other admin can sign in, so this one can’t be deleted, disabled or lowered. Admins who haven’t registered yet don’t count",
+    lastAdmin: "No other admin can sign in, so this one can’t be deleted, disabled or lowered. Admins who haven’t registered yet, or whose external account no longer gets them in, don’t count",
     protected: "You can’t do this to this member",
     disabled: "This account is disabled. Enable it before getting a registration link",
     linksKept: "An earlier registration link could not be canceled. Do it once more",

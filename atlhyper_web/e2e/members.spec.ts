@@ -56,17 +56,21 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expectFits(page);
       });
 
-      test("用账号名登录的写出账号名；以前填的邮箱还没确认过的，照原样写着、写明收不了验证码", async ({ page, app, backend, t }) => {
+      test("用账号名登录的写出账号名；以前填的邮箱还没确认过的，照原样写着、写明收不了验证码；用外部账号而进不来的写明为什么", async ({ page, app, backend, t }) => {
         const m = t.ui.members;
         backend.on(LIST, memberList([
           member(1, "Admin", "admin@example.com", 3, "self", { username: "admin" }),
           member(2, "Erin L", "", 2, "member", { username: "erin" }),
           member(3, "Old Ops", "n/a", 2, "member", { username: "old-ops", signInIssue: "email_unconfirmed" }),
+          member(4, "Riley (google)", "riley@example.com", 1, "external", { displayName: "Riley", kind: "social", upstream: "google", signInIssue: "email_changed" }),
+          member(5, "Left Behind (corp)", "left.behind@example.com", 1, "external", { displayName: "Left Behind", kind: "social", upstream: "corp", signInIssue: "provider_removed" }),
         ]));
         await app.open(paths.settings("members"));
         for (const text of [m.noEmail, m.loginUsername, fill(m.usernameIs, { name: "erin" })]) await expect(row(page, t, "Erin L")).toContainText(text);
         for (const text of ["n/a", m.loginUsername, fill(m.usernameIs, { name: "old-ops" }), m.emailUnconfirmed]) await expect(row(page, t, "Old Ops")).toContainText(text);
         await expect(row(page, t, "Old Ops")).not.toContainText(m.noCodeByMail);
+        await expect(row(page, t, "Riley")).toContainText(fill(m.emailChanged, { provider: "Google" }));
+        await expect(row(page, t, "Left Behind")).toContainText(m.providerRemoved);
         await expectFits(page);
       });
 

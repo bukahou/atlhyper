@@ -5144,13 +5144,13 @@ export interface components {
             /** @description 用外部账号登录的，经哪个上游（上游名，如 google）；别的不给 */
             upstream?: string;
             /**
-             * @description 他登录上有一件要留意的；没有不给。email_unconfirmed 邮箱还没证明过是他的（有名单之前填的，照原样给，可能不是邮箱）：只能用账号名登录，收不了验证码， 等他在「我的账号」里确认一次
+             * @description 他登录上有一件要留意的；没有不给。email_unconfirmed 邮箱还没证明过是他的（有名单之前填的，照原样给，可能不是邮箱）：只能用账号名登录，收不了验证码， 等他在「我的账号」里确认一次；email_changed 用外部账号登录，那边最近一次给的邮箱和名单上的不一样，现在进不来； provider_removed 他用的那一家外部登录已经不在配置里，现在进不来
              * @enum {string}
              */
-            signInIssue?: "email_unconfirmed";
+            signInIssue?: "email_unconfirmed" | "email_changed" | "provider_removed";
             /** @description 最近一次登录（UTC RFC 3339）；没登录过不给 */
             lastLoginAt?: string;
-            /** @description 另外没有进得来的管理员了（启用着、注册过的才算进得来）：对他删除、禁用、降级都会被拒绝（409） */
+            /** @description 另外没有进得来的管理员了（启用着、注册过的才算进得来；signInIssue 是 email_changed、provider_removed 的不算）：对他删除、禁用、降级都会被拒绝（409） */
             lastActiveAdmin: boolean;
             /** @description 连续输错锁到什么时候（UTC RFC 3339）；没锁不给 */
             lockedUntil?: string;

@@ -36,6 +36,15 @@ func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogi
 	return module, nil
 }
 
+// openUpstreams 现在开着的几家的签发方，就是记在外部身份上的那一个
+func openUpstreams(cfg *config.AppConfig) []string {
+	var issuers []string
+	for _, p := range cfg.OIDC.Providers() {
+		issuers = append(issuers, p.IdentityIssuer())
+	}
+	return issuers
+}
+
 // externalLoginProblem 装不起来是配置写错了：写明是哪几项
 func externalLoginProblem(err error) error {
 	if err == nil {

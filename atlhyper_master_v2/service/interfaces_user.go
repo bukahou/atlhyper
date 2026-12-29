@@ -15,8 +15,10 @@ type QueryUser interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
 	// ListUsers 成员名单上的每一个人，还没注册的也在（不含服务账号）
 	ListUsers(ctx context.Context) ([]*database.User, error)
-	// UsableAdmins 进得来的管理员的编号：启用着，而且设过密码或用外部账号登录
+	// UsableAdmins 进得来的管理员的编号（见 database.UserRepository）
 	UsableAdmins(ctx context.Context) ([]int64, error)
+	// LockedOutExternals 用外部账号登录的人里，再来登录进不来的，与为什么
+	LockedOutExternals(ctx context.Context) (map[int64]database.ExternalLockout, error)
 	// LocalAccountStates 这几个人里的本地账号：设没设过密码、锁到什么时候（别的种类不在结果里）
 	LocalAccountStates(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error)
 	// FindUserIDByIdentity 按外部身份（issuer + subject）查本地用户 ID

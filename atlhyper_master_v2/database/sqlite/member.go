@@ -57,11 +57,12 @@ func (memberDialect) TakeUnregistered(email string) (string, []any) {
 	return `DELETE FROM users WHERE email = ? AND ` + unregistered + ` RETURNING ` + userColumns, []any{database.NormalizeEmail(email)}
 }
 
-func (memberDialect) AdoptRow(id int64, from *database.User, now time.Time) (string, []any) {
+func (memberDialect) AdoptRow(id int64, from *database.User, open database.OpenUpstreams, now time.Time) (string, []any) {
+	upstreams := openArgs(open)
 	return `UPDATE users SET email = ?, added_by_id = ?, added_by = ?, updated_at = ?,
 			role = CASE WHEN ? = ? OR ` + keepsAnAdmin + ` THEN ? ELSE role END
 		WHERE id = ? AND kind = ?`,
-		[]any{from.Email, nullID(from.AddedByID), nullString(from.AddedBy), utcStamp(now), from.Role, database.UserRoleAdmin, from.Role, id, database.UserKindSocial}
+		[]any{from.Email, nullID(from.AddedByID), nullString(from.AddedBy), utcStamp(now), from.Role, database.UserRoleAdmin, upstreams[0], upstreams[1], from.Role, id, database.UserKindSocial}
 }
 
 func (memberDialect) ResetSignIn(id int64, email string, now time.Time) (string, []any) {

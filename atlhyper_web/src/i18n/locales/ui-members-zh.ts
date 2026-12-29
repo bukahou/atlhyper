@@ -20,11 +20,13 @@ export const membersZh = {
   usernameIs: "账号名 {name}",
   noCodeByMail: "收不到验证码，只能凭旧密码改",
   emailUnconfirmed: "邮箱还没确认过，收不了验证码",
+  emailChanged: "在 {provider} 那边换了邮箱，进不来",
+  providerRemoved: "原来用的登录方式已经去掉，进不来",
   registeredOn: "{date} 注册",
   notRegistered: "还没注册",
   lockedUntil: "锁到 {time}",
   neverSignedIn: "没登录过",
-  lastAdminHint: "至少要留一个进得来的管理员：不能删除、停用或降级。还没注册的管理员不算",
+  lastAdminHint: "至少要留一个进得来的管理员：不能删除、停用或降级。还没注册的、用外部账号而现在进不来的不算",
   selfHint: "不能停用自己",
   onlyExternalAdmins: "现在进得来的管理员都用外部账号登录。外部登录一旦用不了（关掉了、换了一家），就没有人能进来管理了：建议另外留一个用密码登录的管理员。",
   // 一行右边「⋯」里的
@@ -106,7 +108,7 @@ export const membersZh = {
   },
   failures: {
     emailTaken: "名单里已经有人用这个邮箱",
-    lastAdmin: "另外没有进得来的管理员了，不能删除、停用或降级。还没注册的管理员不算",
+    lastAdmin: "另外没有进得来的管理员了，不能删除、停用或降级。还没注册的、用外部账号而现在进不来的不算",
     protected: "不能对这个成员这样做",
     disabled: "这个账号停用着，先启用再给注册链接",
     linksKept: "以前给他的注册链接没作废掉，请再做一次",

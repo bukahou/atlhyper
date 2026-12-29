@@ -61,7 +61,6 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 	t.Helper()
 	up := fakeupstream.New(t)
 	r := &externalLoginRig{t: t, up: up, db: db, base: fmt.Sprintf("http://127.0.0.1:%d", freePort(t))}
-	repo.Init(r.db, sqlite.NewDialect())
 	r.config = &config.AppConfig{}
 	r.config.Server.PublicURL = r.base
 	r.config.Encryption.Key = localaccountstest.RootKey
@@ -69,6 +68,7 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 	for _, c := range configure {
 		c(r.config)
 	}
+	repo.Init(r.db, sqlite.NewDialect(), repo.WithOpenUpstreams(openUpstreams(r.config)...))
 
 	// 登录类入口的限次读全局配置；这里一个地址要试很多次，没写就放宽
 	previous := config.GlobalConfig.Server.LoginRateLimitPerMinute

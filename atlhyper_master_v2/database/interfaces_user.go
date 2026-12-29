@@ -28,8 +28,27 @@ type UserRepository interface {
 	GetByUsername(ctx context.Context, username string) (*User, error)
 	// ListPeople 名单上的每一个人，还没注册的也在（不含服务账号）
 	ListPeople(ctx context.Context) ([]*User, error)
-	// UsableAdmins 进得来的管理员的编号，按编号排：启用着，而且设过密码或用外部账号登录
+	// UsableAdmins 进得来的管理员的编号，按编号排：启用着，而且设过密码，或用外部账号登录、现在进得来（见 LockedOutExternals）
 	UsableAdmins(ctx context.Context) ([]int64, error)
+	// HasAdmin 有没有启用着的管理员设过密码、或用外部账号注册过，不管他现在进不进得来
+	HasAdmin(ctx context.Context) (bool, error)
+	// LockedOutExternals 用外部账号登录的人里，再来登录进不来的，与为什么。停用着的也在，只看外部账号这一面
+	LockedOutExternals(ctx context.Context) (map[int64]ExternalLockout, error)
+}
+
+// ExternalLockout 用外部账号登录的人为什么进不来
+type ExternalLockout string
+
+const (
+	LockoutProviderRemoved ExternalLockout = "provider_removed" // 他用的那一家现在没开着
+	LockoutEmailChanged    ExternalLockout = "email_changed"    // 那边最近一次给的邮箱和名单上的不一样
+)
+
+// OpenUpstreams 现在开着的几家外部登录的签发方（记在每个外部身份上的那一个）。零值 = 没有交代，当成都开着：
+// 不管成员的程序（子命令、装配前的核对）用
+type OpenUpstreams struct {
+	Known   bool
+	Issuers []string
 }
 
 // UserIdentityRepository 外部身份（签发方 + 编号）→ 用户
@@ -131,15 +150,19 @@ type SignInCounter struct {
 // UserDialect 用户 SQL 方言
 type UserDialect interface {
 	// ChangeRole、ChangeStatus 改了之后就没有进得来的管理员时一行都不改
-	ChangeRole(id int64, role int) (query string, args []any)
-	ChangeStatus(id int64, status int) (query string, args []any)
+	ChangeRole(id int64, role int, open OpenUpstreams) (query string, args []any)
+	ChangeStatus(id int64, status int, open OpenUpstreams) (query string, args []any)
 	Delete(id int64) (query string, args []any)
 	// DeleteIdentities 删这个人的外部身份；id 不是人的账号时什么也不删
 	DeleteIdentities(id int64) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	SelectByUsername(username string) (query string, args []any)
 	SelectPeople() (query string, args []any)
-	SelectUsableAdmins() (query string, args []any)
+	SelectUsableAdmins(open OpenUpstreams) (query string, args []any)
+	// CountAdmins 启用着、设过密码或用外部账号注册过的管理员
+	CountAdmins() (query string, args []any)
+	// SelectLockedOutExternals 返回编号与 ExternalLockout
+	SelectLockedOutExternals(open OpenUpstreams) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*User, error)
 }
 

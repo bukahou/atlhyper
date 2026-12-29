@@ -80,7 +80,7 @@ type MemberDialect interface {
 	ClaimLocal(id int64, email string, now time.Time) (query string, args []any)
 	// TakeUnregistered 删掉还没注册的一行并返回它；AdoptRow 把 from 的邮箱、等级、谁加的写到 id 这个第三方账号上
 	TakeUnregistered(email string) (query string, args []any)
-	AdoptRow(id int64, from *User, now time.Time) (query string, args []any)
+	AdoptRow(id int64, from *User, open OpenUpstreams, now time.Time) (query string, args []any)
 	// ResetSignIn 不是人、是管理员时一行都不改
 	ResetSignIn(id int64, email string, now time.Time) (query string, args []any)
 	SwitchToLocal(id int64, now time.Time) (query string, args []any)

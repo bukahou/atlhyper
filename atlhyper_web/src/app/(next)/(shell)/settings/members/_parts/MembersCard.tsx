@@ -113,7 +113,7 @@ export function MembersCard({ members, onlyExternalAdmins, levels, real, onAdd, 
   );
 }
 
-/** 登录方式一栏：用哪种、账号名是什么、什么时候注册的；还没注册的、收不到验证码的、锁着的写出来 */
+/** 登录方式一栏：用哪种、账号名是什么、什么时候注册的；还没注册的、收不到验证码的、进不来的、锁着的写出来 */
 function HowTheySignIn({ member: x, now }: { member: MemberListItem; now: Date }) {
   const { t } = useI18n();
   const m = t.ui.members;
@@ -122,11 +122,12 @@ function HowTheySignIn({ member: x, now }: { member: MemberListItem; now: Date }
   const external = x.kind === "social";
   const unconfirmed = x.signInIssue === "email_unconfirmed";
   const noCode = unconfirmed ? m.emailUnconfirmed : !external && !x.email ? m.noCodeByMail : null;
+  const shutOut = x.signInIssue === "email_changed" ? fill(m.emailChanged, { provider: providerName(x.upstream) }) : x.signInIssue === "provider_removed" ? m.providerRemoved : null;
   return (
     <span className="two">
       <span>{external ? providerName(x.upstream) : x.email && !unconfirmed ? m.loginEmail : m.loginUsername}</span>
       {!external && x.username && <small className="brk">{fill(m.usernameIs, { name: x.username })}</small>}
-      {noCode ? <small className="long">{noCode}</small> : <small>{fill(m.registeredOn, { date: shortDate(x.registeredAt, now) })}</small>}
+      {shutOut ? <small className="warn">{shutOut}</small> : noCode ? <small className="long">{noCode}</small> : <small>{fill(m.registeredOn, { date: shortDate(x.registeredAt, now) })}</small>}
       {x.lockedUntil && <small className="warn">{fill(m.lockedUntil, { time: shortDateTime(x.lockedUntil, now) })}</small>}
     </span>
   );
