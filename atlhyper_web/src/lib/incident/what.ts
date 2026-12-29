@@ -8,6 +8,7 @@ import { signalReasonText, type ReasonTexts } from "@/lib/incident/view-format";
 import type { IncidentSignal } from "@/types/incident-view";
 import { formatBytes } from "@/lib/format";
 import { fill } from "@/ui/format/template";
+import { sayScript } from "./script-text";
 
 export type IncidentWhat = components["schemas"]["IncidentWhat"];
 export type WhatCopy = typeof whatZh;
@@ -134,6 +135,7 @@ export function sayWhat(w: IncidentWhat | null | undefined, who: string, live: b
   const c = t.copy;
   if (!w) return { title: fill(c.title.unknown, { who }), notes: [], clauses: [] };
   if (w.machines) return sayMachines(w.machines, who, c);
+  if (w.script) return sayScript(w.script, w.kind === "script_late", c);
   const usual = usualText(w, c);
   const down = downText(w.replicas, c);
   const extra = [operationText(w, c), w.services.length > 0 ? fill(c.services, { list: w.services.join(c.listSep) }) : ""];

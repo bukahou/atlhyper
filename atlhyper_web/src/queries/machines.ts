@@ -2,7 +2,10 @@
  * 不在 K8s 里的机器的取数与写操作
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import { addMachine, getMachine, getMachineHistory, getMachines, removeMachine, rotateMachineToken, updateMachine, type Machine, type MachineAddInput, type MachineIssued } from "@/api/machines";
+import {
+  addMachine, getMachine, getMachineHistory, getMachines, removeMachine, rotateMachineToken, setMachineItemQuiet, updateMachine,
+  type Machine, type MachineAddInput, type MachineIssued, type MachineItemQuietInput,
+} from "@/api/machines";
 import { withFields } from "@/lib/unreadable";
 import { machineKeys } from "./keys";
 import { REFRESH } from "./refresh";
@@ -22,7 +25,7 @@ export function machinesQuery(clusterId: string) {
 export function machineQuery(id: string) {
   return queryOptions({
     queryKey: machineKeys.detail(id),
-    queryFn: async ({ signal }) => withFields((await getMachine(id, signal)).data, "machine", "silences"),
+    queryFn: async ({ signal }) => withFields((await getMachine(id, signal)).data, "machine", "silences", "scripts"),
     refetchInterval: REFRESH.fast,
     staleTime: REFRESH.fast,
     enabled: id !== "",
@@ -86,5 +89,15 @@ export function removeMachineMutation() {
       await removeMachine(id);
     },
     onSuccess: (_nothing, _id, _onMutateResult, context) => refresh(context.client),
+  });
+}
+
+/** 上面的一个脚本不提醒，或重新提醒 */
+export function quietMachineItemMutation() {
+  return mutationOptions({
+    mutationFn: async ({ id, item }: { id: string; item: MachineItemQuietInput }) => {
+      await setMachineItemQuiet(id, item);
+    },
+    onSuccess: (_nothing, _input, _onMutateResult, context) => refresh(context.client),
   });
 }

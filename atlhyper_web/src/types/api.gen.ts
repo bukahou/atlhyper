@@ -145,6 +145,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/machines/{id}/items/quiet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** 让机器上的一个脚本不提醒，或重新提醒 */
+        put: operations["setMachineItemQuiet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/machines/{id}/token": {
         parameters: {
             query?: never;
@@ -5075,6 +5094,108 @@ export interface components {
             /** @description 磁盘最后用了多少；只有一台、而且知道时有 */
             diskPct?: number;
         };
+        ScriptTrouble: {
+            machine: string;
+            /** @description 定时器的带 .timer；cron 的不是 root 跑的写成「名字@用户」 */
+            script: string;
+            /**
+             * Format: date-time
+             * @description 失败的是连着失败的头一次什么时候开始的，没按时跑的是该跑的时刻
+             */
+            since: string;
+            /**
+             * Format: date-time
+             * @description 最近一次什么时候开始
+             */
+            lastAt: string;
+            exitCode?: number;
+            /**
+             * Format: int64
+             * @description 最近一次用了多久
+             */
+            seconds?: number;
+            /**
+             * Format: int64
+             * @description 平时成功的用多久
+             */
+            usualSeconds?: number;
+            /** @description 最近跑完的 runs 次里失败了几次 */
+            failures?: number;
+            runs?: number;
+            /**
+             * Format: int64
+             * @description 平时隔多久跑一次；没按时跑的才有
+             */
+            everySeconds?: number;
+            /**
+             * @description 不是因为跑好了才结束的：quiet 有人让它不提醒，gone 机器上没有它了、定时器停了
+             * @enum {string}
+             */
+            over?: "quiet" | "gone";
+        };
+        MachineScriptCounts: {
+            /** @description 自己加的几个，不含系统自带的 */
+            own: number;
+            /** @description 失败的几个，系统自带的也算 */
+            failed: number;
+            /** @description 没按时跑的几个 */
+            late: number;
+        };
+        MachineScript: {
+            /**
+             * @description timer 是 systemd 定时器，cron 是前面加了 atlhyper-run 的
+             * @enum {string}
+             */
+            kind: "timer" | "cron";
+            name: string;
+            /** @description cron 的用哪个用户跑的；定时器的为空 */
+            user: string;
+            /** @description 系统自带的定时器 */
+            builtin: boolean;
+            /** @description 有人让它不提醒 */
+            quiet: boolean;
+            /**
+             * @description failed 最近跑完的那一次失败了；late 过了该跑的时刻还没有跑；running 正在跑；ok 成功；paused 定时器停着；unknown 跑过，不知道成没成；never 还没有看到它跑过
+             * @enum {string}
+             */
+            state: "failed" | "late" | "running" | "ok" | "paused" | "unknown" | "never";
+            /** Format: date-time */
+            lastStartAt: string | null;
+            /**
+             * Format: int64
+             * @description 最近一次用了多久；定时器的不知道
+             */
+            seconds: number | null;
+            /** @description 定时器的不知道 */
+            exitCode: number | null;
+            /** Format: int64 */
+            usualSeconds: number | null;
+            /**
+             * Format: int64
+             * @description 平时隔多久跑一次，从最近几次推出来的
+             */
+            everySeconds: number | null;
+            /**
+             * @description 判不判它没按时跑，不判是为什么：few_runs 跑过的次数还不够；irregular 隔的时间忽长忽短；rare 隔得太久；first_day 还没看满一天；first_weekend 头一个周末；no_reading 现在没有它的数据
+             * @enum {string}
+             */
+            judging: "on" | "few_runs" | "irregular" | "rare" | "first_day" | "first_weekend" | "paused" | "quiet" | "builtin" | "no_reading";
+            /**
+             * Format: date-time
+             * @description 该跑的时刻；不判时为 null
+             */
+            expectedAt: string | null;
+            /** @description 最近跑完的 runs 次里失败了几次 */
+            failures: number;
+            runs: number;
+        };
+        MachineItemQuietInput: {
+            /** @enum {string} */
+            kind: "timer" | "cron";
+            name: string;
+            user: string;
+            quiet: boolean;
+        };
         MachineView: {
             id: string;
             name: string;
@@ -5088,6 +5209,8 @@ export interface components {
             memoryPct: number | null;
             /** @description 没有声音时是最后一次的 */
             diskPct: number | null;
+            /** @description 上面的脚本；还没有看到过为 null */
+            scripts: components["schemas"]["MachineScriptCounts"] | null;
             /**
              * @description waiting 登记了还没有收到过；ok 有数据；silent 没有声音；off 没有声音，但它平时就会关机；unknown 这个集群的 Station 没有来取，说不出来
              * @enum {string}
@@ -5131,6 +5254,8 @@ export interface components {
             node: components["schemas"]["NodeMetricsView"] | null;
             hardware: components["schemas"]["HardwareFindings"];
             silences: components["schemas"]["MachineSilence"][];
+            /** @description 自己加的在前，系统自带的在后 */
+            scripts: components["schemas"]["MachineScript"][];
         };
         MachineSilence: {
             /** Format: date-time */
@@ -5686,10 +5811,10 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / machine_silent {name, count, all}（不在 K8s 里的机器没有声音了：name 是领头的那一台，count 几台、只有一台时为空，all 为 1 = 外面的机器全都没有声音） / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / machine_silent {name, count, all}（不在 K8s 里的机器没有声音了：name 是领头的那一台，count 几台、只有一台时为空，all 为 1 = 外面的机器全都没有声音） / script_failed {machine, script, exitCode}、script_late {machine, script}（外面的机器上的脚本失败了、没按时跑；exitCode 不知道时为空） / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
              * @enum {string}
              */
-            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "telemetry_gap" | "clock_off" | "node_clock_off" | "node_agent_gone" | "node_agents_gone" | "traces_sampled" | "requests_fewer" | "probe_unreachable" | "cert_expiring" | "machine_silent" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release" | "cogroup_together" | "cogroup_entry" | "cogroup_dependency";
+            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "telemetry_gap" | "clock_off" | "node_clock_off" | "node_agent_gone" | "node_agents_gone" | "traces_sampled" | "requests_fewer" | "probe_unreachable" | "cert_expiring" | "machine_silent" | "script_failed" | "script_late" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release" | "cogroup_together" | "cogroup_entry" | "cogroup_dependency";
             params: {
                 [key: string]: string;
             };
@@ -6221,7 +6346,7 @@ export interface components {
         /** @description 「出了什么事」：用哪一种说法与要填的几个数，字在页面的语言文件里 */
         IncidentWhat: {
             /** @enum {string} */
-            kind: "failing" | "slow" | "no_requests" | "few_requests" | "requests_off" | "error_logs" | "container" | "restarted" | "new_version" | "event" | "node" | "unavailable" | "no_pods" | "memory_killed" | "memory_filling" | "rollout" | "unreachable" | "cert_expiring" | "machine_silent" | "condition" | "signal" | "no_own_signal";
+            kind: "failing" | "slow" | "no_requests" | "few_requests" | "requests_off" | "error_logs" | "container" | "restarted" | "new_version" | "event" | "node" | "unavailable" | "no_pods" | "memory_killed" | "memory_filling" | "rollout" | "unreachable" | "cert_expiring" | "machine_silent" | "script_failed" | "script_late" | "condition" | "signal" | "no_own_signal";
             /** @description 是哪一类信号（同证据的 signal）；没有为空串 */
             signal: string;
             /** @description 原因码；没有为空串。从外面打不开的，探测说得清为什么时是 cert_expired（证书过期） */
@@ -6282,6 +6407,8 @@ export interface components {
             } | null;
             /** @description 没有声音的是哪几台机器；别的事没有这一项 */
             machines?: components["schemas"]["SilentMachines"];
+            /** @description 失败了、没按时跑的是哪台机器上的哪个脚本；别的事没有这一项 */
+            script?: components["schemas"]["ScriptTrouble"];
             /** @description 告警条件过的线；不是条件开的、看的人没有权限看条件时为 null */
             condition: {
                 name: string;
@@ -7104,8 +7231,8 @@ export interface components {
         };
         IncidentDetector: {
             /** @enum {string} */
-            key: "probe_unreachable" | "cert_expiring" | "machine_silent";
-            /** @description 域名；machine_silent 的是领头那一台机器的名字 */
+            key: "probe_unreachable" | "cert_expiring" | "machine_silent" | "machine_script_failed" | "machine_script_late";
+            /** @description 域名；machine_silent 的是领头那一台机器的名字，machine_script_* 的是「机器/脚本」 */
             target: string;
         };
         AIOpsLinkPathStep: {
@@ -9159,10 +9286,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；node_agent_gone 节点的监控断了（一台节点上的 Agent 没有读数了，上面的应用照常）；machine_silent 机器没有声音了（一台不在 K8s 里的机器一段时间没有数据，几台同时停的算一起）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
+         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；node_agent_gone 节点的监控断了（一台节点上的 Agent 没有读数了，上面的应用照常）；machine_silent 机器没有声音了（一台不在 K8s 里的机器一段时间没有数据，几台同时停的算一起）；machine_script_failed 脚本失败了、machine_script_late 脚本没按时跑（外面的机器上的 systemd 定时器，与 cron 里加了 atlhyper-run 的）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
          * @enum {string}
          */
-        DetectorKey: "baseline" | "sustained" | "container" | "memory_filling" | "rollout_stuck" | "job_failed" | "agent_offline" | "telemetry_gap" | "node_agent_gone" | "machine_silent" | "platform_health" | "probe_unreachable" | "cert_expiring" | "plan_waiting";
+        DetectorKey: "baseline" | "sustained" | "container" | "memory_filling" | "rollout_stuck" | "job_failed" | "agent_offline" | "telemetry_gap" | "node_agent_gone" | "machine_silent" | "machine_script_failed" | "machine_script_late" | "platform_health" | "probe_unreachable" | "cert_expiring" | "plan_waiting";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -9252,6 +9379,12 @@ export interface components {
             recoverSeconds?: number;
             /** @description 机器没有声音了：多久没有数据才算 */
             machineSilentSeconds?: number;
+            /** @description 脚本没按时跑：跑过几次才判 */
+            scriptRuns?: number;
+            /** @description 脚本没按时跑：过了该跑的时刻再等平时间隔的一半，最少这么久 */
+            scriptGraceMinSeconds?: number;
+            /** @description 同上，最多这么久 */
+            scriptGraceMaxSeconds?: number;
             /** @description 证书快到期：剩余不到几天 */
             certWarnDays?: number;
             /** @description 证书快到期：回看几天有没有续期 */
@@ -15105,6 +15238,48 @@ export interface operations {
                 content?: never;
             };
             /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    setMachineItemQuiet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineItemQuietInput"];
+            };
+        };
+        responses: {
+            /** @description 已改 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 请求体读不懂，或缺字段 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这台机器，或上面没有这一样 */
             404: {
                 headers: {
                     [name: string]: unknown;

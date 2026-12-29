@@ -1,4 +1,5 @@
 /** K8s の外のマシンの日本語文言。形は ui-machines-zh.ts と同じ。 */
+import { machineScriptsJa } from "./ui-machine-scripts-ja";
 import type { machinesZh } from "./ui-machines-zh";
 
 export const machinesJa: typeof machinesZh = {
@@ -9,6 +10,7 @@ export const machinesJa: typeof machinesZh = {
   empty: "仮想マシン、物理マシン、開発機もここで一緒に見られます。そのマシンでコマンドを 1 つ実行すると、CPU、メモリ、ディスク、ネットワーク、温度が出ます。",
   noReading: "—",
   cols: { machine: "マシン", os: "システム", cpu: "CPU", memory: "メモリ", disk: "ディスク", status: "状態" },
+  scripts: machineScriptsJa,
   state: {
     waiting: "データをまだ受け取っていません",
     ok: "正常 · {ago}",

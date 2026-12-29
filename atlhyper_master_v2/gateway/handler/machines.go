@@ -37,6 +37,8 @@ type MachineOps interface {
 	SetSometimesOff(ctx context.Context, id string, sometimesOff bool) (machines.Machine, error)
 	RotateToken(ctx context.Context, id string) (machines.Machine, string, error)
 	Revoke(ctx context.Context, id string) (machines.Machine, error)
+	// SetItemQuiet 机器上的一样东西不提醒，或重新提醒
+	SetItemQuiet(ctx context.Context, id string, item database.MachineItemRef, quiet bool) (machines.Machine, error)
 }
 
 // MachinesHandler 不在 K8s 里的机器
@@ -119,6 +121,19 @@ func (h *MachinesHandler) Update(w http.ResponseWriter, r *http.Request) {
 	h.done(w, r)(h.ops.SetSometimesOff(r.Context(), r.PathValue("id"), *in.SometimesOff))
 }
 
+// SetItemQuiet PUT /api/v2/machines/{id}/items/quiet：机器上的一个脚本不提醒，或重新提醒
+func (h *MachinesHandler) SetItemQuiet(w http.ResponseWriter, r *http.Request) {
+	var in model.MachineItemQuietInput
+	if !decodeMachine(w, r, &in) {
+		return
+	}
+	if in.Quiet == nil || in.Kind == "" || in.Name == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 kind、name 或 quiet")
+		return
+	}
+	h.done(w, r)(h.ops.SetItemQuiet(r.Context(), r.PathValue("id"), database.MachineItemRef{Kind: in.Kind, Name: in.Name, Owner: in.User}, *in.Quiet))
+}
+
 // RotateToken POST /api/v2/machines/{id}/token：换一枚令牌，旧的当场作废
 func (h *MachinesHandler) RotateToken(w http.ResponseWriter, r *http.Request) {
 	m, token, err := h.ops.RotateToken(r.Context(), r.PathValue("id"))
@@ -182,6 +197,8 @@ func (h *MachinesHandler) fail(w http.ResponseWriter, err error) {
 		name(machineTooMany, http.StatusConflict)
 	case errors.Is(err, machines.ErrNoCluster):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这个集群")
+	case errors.Is(err, database.ErrMachineItemNotFound):
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这台机器上没有这一样")
 	case errors.Is(err, database.ErrMachineNotFound):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这台机器")
 	default:

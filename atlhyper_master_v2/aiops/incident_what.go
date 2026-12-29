@@ -27,6 +27,8 @@ type IncidentWhat struct {
 	Memory *WhatMemory `json:"memory"`
 	// Machines 没有声音的是哪几台机器；别的事不带
 	Machines *SilentMachines `json:"machines,omitempty"`
+	// Script 失败了、没按时跑的是哪台机器上的哪个脚本；别的事不带
+	Script *ScriptTrouble `json:"script,omitempty"`
 	// Condition 告警条件过的线；其余与看的人没有权限看条件的为 null
 	Condition *WhatCondition `json:"condition"`
 	// Days 证书还剩几天；其余为 0
@@ -56,6 +58,8 @@ const (
 	WhatUnreachable   = "unreachable"    // 从外面打不开
 	WhatCertExpiring  = "cert_expiring"  // 证书快到期
 	WhatMachineSilent = "machine_silent" // 不在 K8s 里的机器没有声音了
+	WhatScriptFailed  = "script_failed"  // 外面的机器上的脚本失败了
+	WhatScriptLate    = "script_late"    // 外面的机器上的脚本没按时跑
 	WhatConditionLine = "condition"      // 告警条件过线
 	WhatSignal        = "signal"         // 其余：写是哪一类信号与原因
 	WhatNoOwnSignal   = "no_own_signal"  // 自己没有异常，是依赖的对象带的
@@ -139,6 +143,8 @@ func WhatOf(h *Happened) *IncidentWhat {
 		w.Kind, w.Condition = WhatConditionLine, &WhatCondition{Name: c.Name, Value: c.Value, Threshold: c.Threshold, Op: c.Op, Unit: c.Unit}
 	case h.Detector != nil && h.Detector.Key == DetectorMachineSilent:
 		w.Kind, w.Machines = WhatMachineSilent, h.Detector.Silent.In(time.UTC)
+	case h.Detector != nil && IsMachineItemDetector(h.Detector.Key):
+		w.fromMachineItem(h.Detector)
 	case h.Detector != nil:
 		w.Kind, w.Host, w.Reason = WhatUnreachable, h.Detector.Target, h.Detector.Reason
 		if h.Detector.Key == detectorCertExpiring {

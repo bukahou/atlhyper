@@ -57,6 +57,11 @@ export const whatJa: typeof whatZh = {
     together: "{names} がほぼ同時に途絶", togetherAll: "全 {n} 台がほぼ同時に途絶", more: "{names} など {n} 台",
     sharedCause: "それらのネットワークか、AtlHyper への入口が原因の可能性が高いです", commonCause: "マシン自体ではなく、ネットワークか入口が原因の可能性が高いです",
   },
+  script: {
+    failed: "マシン {machine} のスクリプト {script} が失敗しました", failedCode: "マシン {machine} のスクリプト {script} が失敗しました（終了コード {code}）", late: "マシン {machine} のスクリプト {script} が予定どおりに実行されていません",
+    took: "所要時間 {time}", tookUsual: "所要時間 {time}（普段は約 {usual}）", firstTime: "直近 {n} 回で初めての失敗", often: "直近 {n} 回のうち {k} 回失敗", every: "普段は約 {time}ごとに実行",
+    duration: { s: "{n} 秒", m: "{n} 分", h: "{h} 時間 {m} 分", hOnly: "{h} 時間", d: "{d} 日 {h} 時間", dOnly: "{d} 日" },
+  },
   condition: "「{name}」のしきい値超過：現在 {v}",
   conditionHidden: "カスタムのアラート条件を超えました",
   conditionLine: { gt: "しきい値 {v} より高い", lt: "しきい値 {v} より低い" },
@@ -87,6 +92,6 @@ export const whatJa: typeof whatZh = {
   draggedMore: "巻き込まれた対象：{names} など {n} 件",
   kinds: {
     new_version: "新バージョンの起動失敗", failing: "リクエストの失敗", slow: "遅延", no_requests: "リクエストなし", few_requests: "リクエスト減少", requests_off: "リクエスト数の異変", error_logs: "エラーログの増加", container: "コンテナの問題", restarted: "コンテナの再起動",
-    event: "K8s が報告した問題", node: "ノードの問題", unavailable: "レプリカの停止", no_pods: "Pod なし", memory_killed: "メモリ上限到達", memory_filling: "メモリ逼迫", unreachable: "外部から接続不可", machine_silent: "マシンのデータ途絶", cert_expiring: "証明書の期限切れ間近", condition: "アラート条件の超過", release: "リリース時の問題", together: "同時に起きた問題", entry: "入口の経路の停止", dependency: "データベース・外部の問題",
+    event: "K8s が報告した問題", node: "ノードの問題", unavailable: "レプリカの停止", no_pods: "Pod なし", memory_killed: "メモリ上限到達", memory_filling: "メモリ逼迫", unreachable: "外部から接続不可", machine_silent: "マシンのデータ途絶", script_failed: "スクリプトの失敗", script_late: "スクリプトの未実行", cert_expiring: "証明書の期限切れ間近", condition: "アラート条件の超過", release: "リリース時の問題", together: "同時に起きた問題", entry: "入口の経路の停止", dependency: "データベース・外部の問題",
   },
 };

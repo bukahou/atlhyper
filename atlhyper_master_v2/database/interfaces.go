@@ -50,6 +50,7 @@ type DB struct {
 	EntryComponents EntryComponentRepository
 	Cluster         ClusterRepository
 	Machine         MachineRepository // 不在 K8s 里的机器，接口定义见 interfaces_machine.go
+	MachineItem     MachineItemRepository
 	Command         CommandHistoryRepository
 	Settings        SettingsRepository
 	AIConversation  AIConversationRepository
@@ -157,6 +158,7 @@ type Dialect interface {
 	ErrorGroup() ErrorGroupDialect
 	Cluster() ClusterDialect
 	Machine() MachineDialect
+	MachineItem() MachineItemDialect
 	Command() CommandDialect
 	Settings() SettingsDialect
 	AIConversation() AIConversationDialect

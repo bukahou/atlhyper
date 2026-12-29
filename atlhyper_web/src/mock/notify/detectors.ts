@@ -30,6 +30,8 @@ export const MOCK_DETECTORS: DetectorList = {
     { key: "telemetry_gap", enabled: true, opens: "alert", params: { telemetryGapSeconds: 600, telemetrySteadySeconds: 300 } },
     { key: "node_agent_gone", enabled: true, opens: "alert", params: { nodeAgentGoneSeconds: 900 } },
     { key: "machine_silent", enabled: true, opens: "incident", params: { machineSilentSeconds: 300 } },
+    { key: "machine_script_failed", enabled: true, opens: "incident", params: {} },
+    { key: "machine_script_late", enabled: true, opens: "incident", params: { scriptRuns: 3, scriptGraceMinSeconds: 600, scriptGraceMaxSeconds: 21600 } },
     {
       key: "platform_health",
       enabled: true,

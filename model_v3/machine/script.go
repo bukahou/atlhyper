@@ -1,6 +1,9 @@
 package machine
 
-import "time"
+import (
+	"regexp"
+	"time"
+)
 
 // ServiceName 外面的机器送来的指标在库里的 ServiceName；是哪台看主机标识
 const ServiceName = "machine"
@@ -22,6 +25,12 @@ const (
 	RunRunning RunResult = "running" // 还没跑完
 	RunUnknown RunResult = "unknown" // 知道跑过，不知道成没成
 )
+
+// itemName systemd 单元名里能有的字；atlhyper-run 写的名字也只有这些
+var itemName = regexp.MustCompile(`^[A-Za-z0-9:_.@\\-]{1,128}$`)
+
+// ValidItemName 机器上一样东西的名字收不收：名字是机器送来的，可以是任何东西，它会进通知、页面与给模型的内容
+func ValidItemName(name string) bool { return itemName.MatchString(name) }
 
 // Script 一台机器上的一个脚本
 type Script struct {

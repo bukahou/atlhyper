@@ -1,0 +1,55 @@
+package source
+
+import (
+	"strconv"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/notifier/alert"
+)
+
+// withDetector 自带检测开立的事件：记下哪一项、哪个域名（标题按它写）与这一次的值（关闭类不写，保留上一次的）
+func withDetector(details map[string]string, transition aiops.IncidentTransition, d *aiops.DetectorTrigger) {
+	if d.Key == aiops.DetectorMachineSilent {
+		withSilentMachines(details, d)
+		return
+	}
+	if aiops.IsMachineItemDetector(d.Key) {
+		withMachineItem(details, d)
+		return
+	}
+	details[alert.DetailProbeHost] = d.Target
+	closing := transition.Kind == aiops.TransitionRecoveryStarted || transition.Kind == aiops.TransitionClosed || transition.Kind == aiops.TransitionClosedStale
+	if model.DetectorKey(d.Key) == model.DetectorCertExpiring {
+		details[alert.DetailProbeCheck] = alert.ProbeCheckCertExpiring
+		if !closing {
+			details[alert.DetailCertDaysLeft] = strconv.Itoa(d.Value)
+		}
+		return
+	}
+	details[alert.DetailProbeCheck] = alert.ProbeCheckUnreachable
+	if !closing {
+		details[alert.DetailProbeFailures] = strconv.Itoa(d.Value)
+	}
+}
+
+// withSilentMachines 机器没有声音了：领头的是哪一台，几台一起时有几台、是不是全部（标题按它写）
+func withSilentMachines(details map[string]string, d *aiops.DetectorTrigger) {
+	details[alert.DetailMachine] = d.Target
+	if d.Silent == nil || d.Silent.Count < 2 {
+		return
+	}
+	details[alert.DetailMachineCount] = strconv.Itoa(d.Silent.Count)
+	if d.Silent.All {
+		details[alert.DetailMachineAll] = "1"
+	}
+}
+
+// withMachineItem 机器上的脚本失败了、没按时跑：哪台机器、哪一个、退出码（标题按它写）
+func withMachineItem(details map[string]string, d *aiops.DetectorTrigger) {
+	machine, item := aiops.SplitMachineItem(d.Target)
+	details[alert.DetailScriptCheck], details[alert.DetailScriptMachine], details[alert.DetailScript] = d.Key, machine, aiops.ScriptLabel(item)
+	if d.Script != nil && d.Script.ExitCode != nil {
+		details[alert.DetailScriptExit] = strconv.Itoa(*d.Script.ExitCode)
+	}
+}

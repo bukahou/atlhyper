@@ -11,7 +11,7 @@ import (
 
 // newMachines 不在 K8s 里的机器：登记着的从库里读回，读不出来就启动失败
 func newMachines(ctx context.Context, db *database.DB, store datahub.Store) (*machines.Service, error) {
-	svc, err := machines.NewMachineService(ctx, db.Machine, machineClusters{registered: db.Cluster, store: store}, nil)
+	svc, err := machines.NewMachineService(ctx, db.Machine, db.MachineItem, machineClusters{registered: db.Cluster, store: store}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("不在 K8s 里的机器: %w", err)
 	}

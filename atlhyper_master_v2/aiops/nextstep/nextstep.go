@@ -71,6 +71,10 @@ func recoveryRule(inc *aiops.Incident) string {
 		return fmt.Sprintf("%s里每一次探测都打得开；中间失败一次就重新计时，时好时坏时会一直进行中。", span(probe))
 	case inc.Source == database.IncidentSourceDetector && inc.Detector != nil && inc.Detector.Key == aiops.DetectorMachineSilent:
 		return "没有声音的机器都又送来了数据。"
+	case inc.Source == database.IncidentSourceDetector && inc.Detector != nil && inc.Detector.Key == aiops.DetectorScriptFailed:
+		return "这个脚本再跑成功一次。"
+	case inc.Source == database.IncidentSourceDetector && inc.Detector != nil && inc.Detector.Key == aiops.DetectorScriptLate:
+		return "这个脚本又跑了一次。"
 	case inc.Source == database.IncidentSourceDetector:
 		return fmt.Sprintf("检测的数回到线内并保持 %s。", span(line))
 	case inc.Source == database.IncidentSourceCondition:

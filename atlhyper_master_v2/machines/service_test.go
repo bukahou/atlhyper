@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master_v2/machines/items/itemstest"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/machine"
 )
@@ -34,7 +35,7 @@ func openMachineRepo(t *testing.T) database.MachineRepository {
 
 func newService(t *testing.T, repo database.MachineRepository) *Service {
 	t.Helper()
-	s, err := NewMachineService(t.Context(), repo, fakeClusters{}, nil)
+	s, err := NewMachineService(t.Context(), repo, &itemstest.Memory{}, fakeClusters{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

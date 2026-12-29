@@ -28,7 +28,10 @@ func machineTool(d Deps) *toolkit.Tool {
 			"它们不是 K8s 的节点，上面没有 Pod，⛔ 不要建议封锁、排空，也不算在集群的合计里。" +
 			"state：ok 有数据 / silent 没有声音（好一阵没有数据：可能关机了、断网了，或监控程序停了，从这里分不出来）/ off 没有声音，但它平时就会关机 / waiting 登记了、还没有收到过数据 / unknown 集群的 Station 没有来取，说不出它有没有声音。" +
 			"没有声音时 cpuPct、memoryPct 为 null（不知道，⛔ 不当成 0），diskPct 是最后一次的。" +
-			"填 name 看一台时另给：各块磁盘、CPU 温度、网卡最近断过没有、硬件要注意的项、最近几次没有声音各多久。",
+			"scripts 是上面的脚本：own 客户自己加的几个，failed 失败的几个，late 没按时跑的几个；null = 还没有看到过。" +
+			"填 name 看一台时另给：各块磁盘、CPU 温度、网卡最近断过没有、硬件要注意的项、最近几次没有声音各多久，与每个脚本怎样（kind：timer systemd 定时器 / cron 前面加了 atlhyper-run 的）。" +
+			"脚本的 state：failed 最近一次失败了 / late 过了该跑的时刻还没有跑 / running 正在跑 / ok / paused 定时器停着 / unknown 不知道成没成 / never 还没有看到它跑过；" +
+			"定时器的没有 seconds、exitCode（不知道，⛔ 不当成 0）；everySeconds 平时隔多久跑一次，是从最近几次推出来的。系统自带的只列有事的。",
 		Mentions:    []toolkit.Mention{{Tools: []string{"query_nodes"}, Text: "集群自己的节点用 %s。"}},
 		Permission:  toolkit.PermMetricsRead,
 		Sensitivity: toolkit.S0Shape,
@@ -54,6 +57,8 @@ type machineForModel struct {
 	LastSeenAt   *string            `json:"lastSeenAt"`
 	SilentSince  *string            `json:"silentSince,omitempty"`
 	SometimesOff bool               `json:"sometimesOff,omitempty"`
+
+	Scripts *model.MachineScriptCounts `json:"scripts"`
 }
 
 type machineDetailForModel struct {
@@ -63,6 +68,36 @@ type machineDetailForModel struct {
 	NIC      *nicForModel           `json:"nic,omitempty"`
 	Hardware model.HardwareFindings `json:"hardware"`
 	Silences []model.MachineSilence `json:"silences"`
+	// ScriptList 系统自带的只列有事的
+	ScriptList []scriptForModel `json:"scriptList"`
+}
+
+type scriptForModel struct {
+	Kind         string            `json:"kind"`
+	Name         string            `json:"name"`
+	User         string            `json:"user,omitempty"`
+	Builtin      bool              `json:"builtin,omitempty"`
+	State        model.ScriptState `json:"state"`
+	LastStartAt  *string           `json:"lastStartAt,omitempty"`
+	Seconds      *int64            `json:"seconds,omitempty"`
+	ExitCode     *int              `json:"exitCode,omitempty"`
+	UsualSeconds *int64            `json:"usualSeconds,omitempty"`
+	EverySeconds *int64            `json:"everySeconds,omitempty"`
+	ExpectedAt   *string           `json:"expectedAt,omitempty"` // 该跑的时刻
+	Failures     int               `json:"failures"`             // 最近跑完的 runs 次里失败了几次
+	Runs         int               `json:"runs"`
+}
+
+func scriptsOf(list []model.MachineScript) []scriptForModel {
+	out := []scriptForModel{}
+	for _, s := range list {
+		if s.Builtin && s.State != model.ScriptFailed {
+			continue
+		}
+		out = append(out, scriptForModel{Kind: s.Kind, Name: s.Name, User: s.User, Builtin: s.Builtin, State: s.State, LastStartAt: s.LastStartAt, Seconds: s.Seconds, ExitCode: s.ExitCode,
+			UsualSeconds: s.UsualSeconds, EverySeconds: s.EverySeconds, ExpectedAt: s.ExpectedAt, Failures: s.Failures, Runs: s.Runs})
+	}
+	return out
 }
 
 func queryMachines(ctx context.Context, src MachineReader, clusterID, name string) (string, error) {
@@ -88,7 +123,7 @@ func queryMachines(ctx context.Context, src MachineReader, clusterID, name strin
 	if detail == nil {
 		return "", fmt.Errorf("%w：没有不在集群里的机器 %s", toolkit.ErrInvalidParams, name)
 	}
-	out := machineDetailForModel{machineForModel: machineOf(&detail.Machine), Hardware: detail.Hardware, Silences: detail.Silences}
+	out := machineDetailForModel{machineForModel: machineOf(&detail.Machine), Hardware: detail.Hardware, Silences: detail.Silences, ScriptList: scriptsOf(detail.Scripts)}
 	if n := detail.Node; n != nil {
 		for _, disk := range n.Disks {
 			out.Disks = append(out.Disks, nodeDisk{Mount: disk.MountPoint, UsagePct: disk.UsagePct, TotalBytes: disk.TotalBytes, AvailBytes: disk.AvailBytes})
@@ -104,7 +139,7 @@ func queryMachines(ctx context.Context, src MachineReader, clusterID, name strin
 
 func machineOf(m *model.MachineView) machineForModel {
 	out := machineForModel{Name: m.Name, State: m.State, OS: m.OS, CPUCores: m.CPUCores, MemoryBytes: m.MemoryBytes, CPUPct: m.CPUPct, MemoryPct: m.MemoryPct, DiskPct: m.DiskPct,
-		LastSeenAt: m.LastSeenAt, SilentSince: m.SilentSince, SometimesOff: m.SometimesOff}
+		LastSeenAt: m.LastSeenAt, SilentSince: m.SilentSince, SometimesOff: m.SometimesOff, Scripts: m.Scripts}
 	if m.State == model.MachineOK {
 		out.Status = m.Status.Code
 	}

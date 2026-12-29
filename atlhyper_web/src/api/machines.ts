@@ -10,6 +10,8 @@ import { del, get, post, put } from "./request";
 export type Machine = components["schemas"]["MachineView"];
 export type MachineList = components["schemas"]["MachineList"];
 export type MachineDetail = components["schemas"]["MachineDetail"];
+export type MachineScript = components["schemas"]["MachineScript"];
+export type MachineItemQuietInput = components["schemas"]["MachineItemQuietInput"];
 export type MachineSilence = components["schemas"]["MachineSilence"];
 export type MachineAddInput = components["schemas"]["MachineAddInput"];
 
@@ -63,4 +65,9 @@ export function rotateMachineToken(id: string) {
 /** DELETE /api/v2/machines/{id} */
 export function removeMachine(id: string) {
   return del<void>(machinePath(id));
+}
+
+/** PUT /api/v2/machines/{id}/items/quiet：上面的一个脚本不提醒，或重新提醒 */
+export function setMachineItemQuiet(id: string, item: MachineItemQuietInput) {
+  return put<void>(`${machinePath(id)}/items/quiet`, item);
 }

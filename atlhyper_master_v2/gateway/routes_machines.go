@@ -15,6 +15,7 @@ func (r *Router) registerMachineRoutes(nodeMetricsH *observeHandler.NodeMetricsH
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/machines/{id}/history", nodeMetricsH.MachineHistory)
 	r.routeAudited(mPost, pClustersManage, "/api/v2/machines", "create", database.AuditResourceMachine, h.Add)
 	r.routeAudited(mPut, pClustersManage, "/api/v2/machines/{id}", "update", database.AuditResourceMachine, h.Update)
+	r.routeAudited(mPut, pClustersManage, "/api/v2/machines/{id}/items/quiet", "update", database.AuditResourceMachine, h.SetItemQuiet)
 	r.routeAudited(mPost, pClustersManage, "/api/v2/machines/{id}/token", "create", database.AuditResourceMachineToken, h.RotateToken)
 	r.routeAudited(mDelete, pClustersManage, "/api/v2/machines/{id}", "delete", database.AuditResourceMachine, h.Remove)
 }

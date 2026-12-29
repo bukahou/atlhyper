@@ -1,5 +1,6 @@
 /** 不在 K8s 里的机器（基础设施里的表、加一台、一台的详情、设置里的登记）的中文文案。日文在 ui-machines-ja.ts，英文在 ui-machines-en.ts。 */
 import type { MachineList } from "@/api/machines";
+import { machineScriptsZh } from "./ui-machine-scripts-zh";
 
 export const machinesZh = {
   title: "不在集群里的机器",
@@ -9,6 +10,7 @@ export const machinesZh = {
   empty: "虚拟机、裸机、开发机也可以放进来一起看：在那台机器上跑一条命令，就有它的 CPU、内存、磁盘、网卡和温度。",
   noReading: "—",
   cols: { machine: "机器", os: "系统", cpu: "CPU", memory: "内存", disk: "磁盘", status: "状态" },
+  scripts: machineScriptsZh,
   state: {
     waiting: "还没有收到过数据",
     ok: "正常 · {ago}",

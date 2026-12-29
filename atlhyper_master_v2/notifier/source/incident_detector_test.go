@@ -1,0 +1,45 @@
+package source
+
+import (
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/wording"
+)
+
+// 外面的机器上的脚本：标题写在哪台机器、哪个脚本、退出码；好了的说好了，不是因为跑好了才结束的不说「好了」
+func TestIncidentAlert_Scripts(t *testing.T) {
+	code, at := 1, time.Date(2026, 1, 8, 4, 40, 0, 0, time.UTC)
+	trigger := func(key, over string) *aiops.DetectorTrigger {
+		return &aiops.DetectorTrigger{Key: key, Target: "report-vm/tidy.timer", Value: 1, Script: &aiops.ScriptTrouble{Machine: "report-vm", Script: "tidy.timer", Since: at, LastAt: at, ExitCode: &code, Over: over}}
+	}
+	for name, tc := range map[string]struct {
+		kind        aiops.TransitionKind
+		detector    *aiops.DetectorTrigger
+		title, text string
+		recovers    bool
+	}{
+		"失败了":    {aiops.TransitionEscalated, trigger(aiops.DetectorScriptFailed, ""), "机器 report-vm 的脚本 tidy 失败了，退出码 1", "01-08 04:40 UTC 跑的", false},
+		"没按时跑":   {aiops.TransitionEscalated, trigger(aiops.DetectorScriptLate, ""), "机器 report-vm 的脚本 tidy 没有按时跑", "上一次在 01-08 04:40 UTC，到现在 2 小时 40 分钟", false},
+		"又跑成功了":  {aiops.TransitionRecoveryStarted, trigger(aiops.DetectorScriptFailed, ""), "机器 report-vm 的脚本 tidy 失败了，退出码 1", "又跑成功了", true},
+		"又跑了":    {aiops.TransitionRecoveryStarted, trigger(aiops.DetectorScriptLate, ""), "机器 report-vm 的脚本 tidy 没有按时跑", "又跑了", true},
+		"让它不提醒":  {aiops.TransitionRecoveryStarted, trigger(aiops.DetectorScriptFailed, aiops.ScriptOverQuiet), "机器 report-vm 的脚本 tidy 失败了，退出码 1", "有人设了不再提醒这个脚本", false},
+		"机器上没有了": {aiops.TransitionRecoveryStarted, trigger(aiops.DetectorScriptLate, aiops.ScriptOverGone), "机器 report-vm 的脚本 tidy 没有按时跑", "机器上已经没有这个脚本了，或它的定时器停了", false},
+		"主控重启之后": {aiops.TransitionRecoveryStarted, &aiops.DetectorTrigger{Key: aiops.DetectorScriptFailed, Target: "report-vm/tidy.timer"}, "机器 report-vm 的脚本 tidy 失败了", "又跑成功了", true},
+	} {
+		a, ok := IncidentAlert(aiops.IncidentTransition{Kind: tc.kind, IncidentID: "i1", ClusterID: "c1", SubjectKey: "_cluster/machine_script/report-vm/tidy.timer", Severity: "medium", ReachedIncident: true, Detector: tc.detector, At: at.Add(160 * time.Minute)}, &database.NotifyPolicy{IncidentAlertsEnabled: true, NotifyResolved: true, WarningFlapThreshold: 3})
+		if !ok || a.SummaryFacts == nil {
+			t.Errorf("%s：没有告警", name)
+			continue
+		}
+		c := wording.Of(wording.Chinese)
+		if title := a.TitleText(c); title != tc.title {
+			t.Errorf("%s：标题 %q，要 %q", name, title, tc.title)
+		}
+		if text := a.SummaryFacts.Text(c); text != tc.text || a.SummaryFacts.Recovers() != tc.recovers {
+			t.Errorf("%s：%q 好了 = %v，要 %q %v", name, text, a.SummaryFacts.Recovers(), tc.text, tc.recovers)
+		}
+	}
+}

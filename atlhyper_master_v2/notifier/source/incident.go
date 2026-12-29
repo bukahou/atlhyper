@@ -11,7 +11,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
@@ -255,27 +254,6 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 		},
 		Details: details,
 	}.Named()
-}
-
-// withDetector 自带检测开立的事件：记下哪一项、哪个域名（标题按它写）与这一次的值（关闭类不写，保留上一次的）
-func withDetector(details map[string]string, transition aiops.IncidentTransition, d *aiops.DetectorTrigger) {
-	if d.Key == aiops.DetectorMachineSilent {
-		withSilentMachines(details, d)
-		return
-	}
-	details[alert.DetailProbeHost] = d.Target
-	closing := transition.Kind == aiops.TransitionRecoveryStarted || transition.Kind == aiops.TransitionClosed || transition.Kind == aiops.TransitionClosedStale
-	if model.DetectorKey(d.Key) == model.DetectorCertExpiring {
-		details[alert.DetailProbeCheck] = alert.ProbeCheckCertExpiring
-		if !closing {
-			details[alert.DetailCertDaysLeft] = strconv.Itoa(d.Value)
-		}
-		return
-	}
-	details[alert.DetailProbeCheck] = alert.ProbeCheckUnreachable
-	if !closing {
-		details[alert.DetailProbeFailures] = strconv.Itoa(d.Value)
-	}
 }
 
 // incidentSeverity 事件的峰值严重度；认不出的取值按 low —— 宁可当成最低档发出，也不让它因为不满足任何门槛而无声消失

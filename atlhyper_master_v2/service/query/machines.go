@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
@@ -24,6 +25,7 @@ type MachineRegistry interface {
 	StationReady(clusterID string) bool
 	Silences(ctx context.Context, id string, limit int) ([]database.MachineSilence, error)
 	LastReading(m machines.Machine) *metrics.NodeMetrics
+	Scripts(ctx context.Context, m machines.Machine) []scripts.Script
 }
 
 // MachineDeps MachineQuery 要的
@@ -46,7 +48,7 @@ func NewMachineQuery(store datahub.Store, registry MachineRegistry, publicURL st
 }
 
 // ListMachines 一个集群下面的机器，按名字排
-func (q *MachineQuery) ListMachines(_ context.Context, clusterID string) (*model.MachineList, error) {
+func (q *MachineQuery) ListMachines(ctx context.Context, clusterID string) (*model.MachineList, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
 		return nil, err
@@ -58,6 +60,9 @@ func (q *MachineQuery) ListMachines(_ context.Context, clusterID string) (*model
 	out := &model.MachineList{Machines: []model.MachineView{}, Intake: intake, PublicURL: q.publicURL, SilentAfterSeconds: int(machines.SilentAfter.Seconds())}
 	for _, m := range q.registry.List(clusterID) {
 		view, _ := q.view(m, snap)
+		if m.SilentSince.IsZero() { // 没有声音的说不出脚本现在怎样
+			_, view.Scripts = scriptViews(q.registry.Scripts(ctx, m))
+		}
 		if view.State == model.MachineSilent {
 			out.Silent++
 		}
@@ -82,6 +87,7 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 	}
 	out := &model.MachineDetail{ClusterID: m.ClusterID, Silences: []model.MachineSilence{}, Hardware: machineHardware(nil)}
 	out.Machine, out.Node = q.view(m, snap)
+	out.Scripts, out.Machine.Scripts = scriptViews(q.registry.Scripts(ctx, m))
 	if out.Node != nil {
 		out.Hardware = machineHardware([]metrics.NodeMetrics{out.Node.NodeMetrics})
 	}

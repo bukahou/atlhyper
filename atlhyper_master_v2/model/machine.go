@@ -36,6 +36,9 @@ type MachineView struct {
 	MemoryPct *float64 `json:"memoryPct"`
 	DiskPct   *float64 `json:"diskPct"`
 
+	// Scripts 上面的脚本几个、几个有事；还没有看到过为 null
+	Scripts *MachineScriptCounts `json:"scripts"`
+
 	State MachineState `json:"state"`
 	// Status 有数据时与节点同一套：memory_tight / disk / ok / unknown
 	Status       ViewStatus `json:"status"`
@@ -73,6 +76,7 @@ type MachineDetail struct {
 	// Hardware 硬件有没有要注意的；没有读数时 checks 为 0
 	Hardware HardwareFindings `json:"hardware"`
 	Silences []MachineSilence `json:"silences"` // 最近几次没有声音，新的在前
+	Scripts  []MachineScript  `json:"scripts"`  // 自己加的在前，系统自带的在后
 }
 
 // MachineSilence 一次没有声音

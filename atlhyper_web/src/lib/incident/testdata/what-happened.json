@@ -990,5 +990,103 @@
       "ja": "全 3 台がほぼ同時に途絶。途絶えてから 7 分。マシン自体ではなく、ネットワークか入口が原因の可能性が高いです",
       "zh": "一共 3 台，差不多同时停的，已经 7 分钟，多半是网络或入口，不是机器自己"
     }
+  },
+  {
+    "name": "34 script failed",
+    "what": {
+      "kind": "script_failed",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "script": {
+        "machine": "report-vm",
+        "script": "nightly-report",
+        "since": "2026-01-08T04:37:00Z",
+        "lastAt": "2026-01-08T04:37:00Z",
+        "exitCode": 1,
+        "seconds": 4,
+        "usualSeconds": 360,
+        "failures": 1,
+        "runs": 30
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "it ran at 01-08 04:37 UTC; took 4 s, usually about 6 min; the first failure in the last 30 runs",
+      "ja": "実行は 01-08 04:37 UTC。所要時間 4 秒（普段は約 6 分）。直近 30 回で初めての失敗",
+      "zh": "01-08 04:37 UTC 跑的，用了 4 秒，平时约 6 分钟，最近 30 次里第一次失败"
+    }
+  },
+  {
+    "name": "35 script of a timer failed",
+    "what": {
+      "kind": "script_failed",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "script": {
+        "machine": "report-vm",
+        "script": "tidy.timer",
+        "since": "2026-01-06T02:40:00Z",
+        "lastAt": "2026-01-08T02:40:00Z",
+        "failures": 4,
+        "runs": 9
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "it ran at 01-08 02:40 UTC; 4 of the last 9 runs failed",
+      "ja": "実行は 01-08 02:40 UTC。直近 9 回のうち 4 回失敗",
+      "zh": "01-08 02:40 UTC 跑的，最近 9 次里失败了 4 次"
+    }
+  },
+  {
+    "name": "36 script late",
+    "what": {
+      "kind": "script_late",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "script": {
+        "machine": "report-vm",
+        "script": "sync-orders@app",
+        "since": "2026-01-08T03:00:00Z",
+        "lastAt": "2026-01-08T02:00:00Z",
+        "everySeconds": 3600
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "it usually runs about every 1h; the last run was at 01-08 02:00 UTC; that was 2h 40m ago",
+      "ja": "普段は約 1 時間ごとに実行。前回は 01-08 02:00 UTC。それから 2 時間 40 分",
+      "zh": "平时约每 1 小时一次，上一次在 01-08 02:00 UTC，到现在 2 小时 40 分钟"
+    }
   }
 ]

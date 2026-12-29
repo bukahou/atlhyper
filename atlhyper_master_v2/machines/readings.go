@@ -18,9 +18,17 @@ type readings struct {
 	last map[string]*metrics.NodeMetrics // 「集群/名字」
 }
 
-// EnrichSnapshot 记下快照里各台机器的指标（processor.SnapshotEnricher）；不改快照
+// EnrichSnapshot 记下快照里各台机器的指标与它们上面的脚本（processor.SnapshotEnricher）；不改快照
 func (s *Service) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot) {
-	if snap == nil || snap.OTel == nil || len(snap.OTel.Machines) == 0 {
+	if snap == nil || snap.OTel == nil {
+		return
+	}
+	s.noteReadings(clusterID, snap.OTel.Machines)
+	s.noteScripts(clusterID, snap.OTel.MachineScripts)
+}
+
+func (s *Service) noteReadings(clusterID string, list []metrics.NodeMetrics) {
+	if len(list) == 0 {
 		return
 	}
 	s.readings.mu.Lock()
@@ -33,9 +41,9 @@ func (s *Service) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot
 		if now.Sub(m.LastSeenAt) > readingWhileHeard {
 			continue
 		}
-		for i := range snap.OTel.Machines {
-			if snap.OTel.Machines[i].NodeName == m.Name {
-				reading := snap.OTel.Machines[i]
+		for i := range list {
+			if list[i].NodeName == m.Name {
+				reading := list[i]
 				s.readings.last[clusterID+"/"+m.Name] = &reading
 			}
 		}

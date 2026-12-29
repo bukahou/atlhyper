@@ -202,8 +202,8 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 	if transition.Expected != nil && transition.Kind != aiops.TransitionCreated {
 		return // 计划内的中断不自动调查；开立那次交一次，好在时间线记一条
 	}
-	if d := transition.Detector; d != nil && d.Key == aiops.DetectorMachineSilent {
-		return // 机器在集群外面，能查的只有它断之前的几条曲线，说不出为什么断：不自动调查，人可以手动查
+	if d := transition.Detector; d != nil && aiops.IsOutsideDetector(d.Key) {
+		return // 机器在集群外面，能查的只有它自己的几条曲线与日志，动不了手：不自动调查，人可以手动查
 	}
 	if transition.Kind == aiops.TransitionRecurred {
 		_ = e.bgTrigger.Submit(triggerEvent{IncidentID: transition.IncidentID, recurred: true}) // 队列满或已停止时 Submit 留痕，启动时再看一次

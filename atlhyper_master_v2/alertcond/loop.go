@@ -235,6 +235,7 @@ func (s *Service) tick() {
 		progress = append(progress, st.toProgress(id, now))
 	}
 	items := s.builtinItems(views)
+	s.silentMachines(items)
 	s.machineItems(items)
 	builtin, kept, rest := s.stepBuiltins(ctx, views, hosts, items, now)
 	out = append(out, builtin...)

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
@@ -54,16 +56,22 @@ func (f *fakeMachinesAPI) Revoke(_ context.Context, id string) (machines.Machine
 	return m, err
 }
 
+func (f *fakeMachinesAPI) SetItemQuiet(_ context.Context, id string, item database.MachineItemRef, quiet bool) (machines.Machine, error) {
+	m, _, err := f.done(strings.Join([]string{"quiet", id, item.Kind, item.Name, item.Owner, strconv.FormatBool(quiet)}, " "))
+	return m, err
+}
+
 func filledMachines(t *testing.T) *fakeMachinesAPI {
 	t.Helper()
 	f := &fakeMachinesAPI{detail: &model.MachineDetail{}}
-	samples := []any{model.MachineOK, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped}
+	samples := []any{model.MachineOK, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped, model.ScriptFailed}
 	contract.Fill(&f.list, samples...)
 	contract.Fill(f.detail, samples...)
 	at := "2026-12-29T05:59:48Z"
 	for _, m := range []*model.MachineView{&f.list.Machines[0], &f.detail.Machine} {
 		m.CreatedAt, m.TokenIssuedAt, m.LastSeenAt, m.SilentSince = at, at, &at, &at
 	}
+	f.detail.Scripts[0].Kind, f.detail.Scripts[0].Judging, f.detail.Scripts[0].LastStartAt, f.detail.Scripts[0].ExpectedAt = "timer", string(scripts.JudgingOn), &at, &at
 	f.detail.Silences[0].StartedAt, f.detail.Silences[0].EndedAt = at, &at
 	return f
 }
@@ -76,6 +84,7 @@ func serveMachines(f *fakeMachinesAPI, level int, method, path, body string) *ht
 	mux.HandleFunc("PUT /api/v2/machines/{id}", h.Update)
 	mux.HandleFunc("DELETE /api/v2/machines/{id}", h.Remove)
 	mux.HandleFunc("POST /api/v2/machines/{id}/token", h.RotateToken)
+	mux.HandleFunc("PUT /api/v2/machines/{id}/items/quiet", h.SetItemQuiet)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	mux.ServeHTTP(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{Level: level})))
@@ -93,6 +102,8 @@ func TestMachines_MatchSpec(t *testing.T) {
 		{"GET", "/api/v2/machines/m1", "", 200, ""},
 		{"POST", "/api/v2/machines", `{"clusterId":"c1","name":"backup-01","sometimesOff":true}`, 201, "add c1 backup-01 off "},
 		{"PUT", "/api/v2/machines/m1", `{"sometimesOff":false}`, 204, "set m1 on"},
+		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"cron","name":"backup","user":"root","quiet":true}`, 204, "quiet m1 cron backup root true"},
+		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"cron","name":"backup"}`, 400, ""},
 		{"POST", "/api/v2/machines/m1/token", "", 200, "rotate m1"},
 		{"DELETE", "/api/v2/machines/m1", "", 204, "revoke m1"},
 	} {

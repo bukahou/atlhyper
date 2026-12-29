@@ -177,7 +177,7 @@ func (r *machineScriptRepository) timers(ctx context.Context, found map[scriptKe
 			return err
 		}
 		name, ok := machine.NameOfHost(host)
-		if !ok || unit == "" {
+		if !ok || !machine.ValidItemName(unit) {
 			continue
 		}
 		s := scriptOf(found, scriptKey{machine: name, kind: machine.ScriptTimer, name: unit})
@@ -228,7 +228,7 @@ func (r *machineScriptRepository) cron(ctx context.Context, found map[scriptKey]
 			return err
 		}
 		name, ok := machine.NameOfHost(host)
-		if !ok || script == "" {
+		if !ok || !machine.ValidItemName(script) || !machine.ValidItemName(user) {
 			continue
 		}
 		s := scriptOf(found, scriptKey{machine: name, kind: machine.ScriptCron, name: script, user: user})

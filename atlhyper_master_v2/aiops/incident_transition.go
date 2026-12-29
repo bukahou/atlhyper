@@ -196,8 +196,8 @@ type IncidentProblem struct {
 
 // DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）
 type DetectorTrigger struct {
-	Key    string // model.DetectorKey：probe_unreachable / cert_expiring / machine_silent
-	Target string // 域名
+	Key    string // model.DetectorKey：probe_unreachable / cert_expiring / machine_silent / machine_script_*
+	Target string // 域名、机器的名字，或机器上的一样东西（MachineItemName）
 	// Value 这一次判断时的值：连续失败次数 / 证书剩余天数
 	Value int
 	// Reason 从外面打不开的：探测说得清是为什么时写上（现在只有证书过期，probe.ErrorCertExpired）；说不清为空
@@ -206,6 +206,8 @@ type DetectorTrigger struct {
 	NotAfter time.Time `json:",omitzero"`
 	// Silent 机器没有声音了的：是哪几台；别的为 nil。Target 是领头的那一台，Value 是现在几台
 	Silent *SilentMachines `json:",omitempty"`
+	// Script 机器上的脚本失败了、没按时跑的：是哪一个、怎样了；别的为 nil
+	Script *ScriptTrouble `json:",omitempty"`
 }
 
 // IncidentDetector 开立事件的自带检测（事件列表与详情的「来自」）

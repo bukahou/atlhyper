@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/model_v3/agentproto"
 )
 
@@ -17,13 +18,15 @@ type Service struct {
 	registry *registry
 	intake   *intake
 	readings readings
+	silences silenceCache
+	scripts  *scripts.Book
 	now      func() time.Time
 	cancel   context.CancelFunc
 	done     chan struct{}
 }
 
 // NewMachineService 读回登记着的机器；读不出来时返回错误
-func NewMachineService(ctx context.Context, repo database.MachineRepository, clusters Clusters, now func() time.Time) (*Service, error) {
+func NewMachineService(ctx context.Context, repo database.MachineRepository, items database.MachineItemRepository, clusters Clusters, now func() time.Time) (*Service, error) {
 	if now == nil {
 		now = time.Now
 	}
@@ -35,7 +38,12 @@ func NewMachineService(ctx context.Context, repo database.MachineRepository, clu
 	if err := reg.load(ctx); err != nil {
 		return nil, err
 	}
-	return &Service{registry: reg, now: now, intake: &intake{registry: reg, relay: newRelay(now), bootID: bootID}}, nil
+	s := &Service{registry: reg, now: now, intake: &intake{registry: reg, relay: newRelay(now), bootID: bootID}}
+	s.scripts = scripts.NewBook(items, s, now)
+	if err := s.scripts.Load(ctx); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // Start 开始定时看有没有声音，并把最近一次收到的时刻写库
@@ -55,6 +63,7 @@ func (s *Service) Start() {
 				s.judgeSilences(ctx)
 			case <-save.C:
 				s.registry.saveSeen(ctx)
+				s.scripts.Save(ctx)
 			}
 		}
 	}()
@@ -73,6 +82,7 @@ func (s *Service) Stop() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	s.registry.saveSeen(ctx)
+	s.scripts.Save(ctx)
 }
 
 // ==================== 登记（设置页） ====================
@@ -114,6 +124,8 @@ func (s *Service) Revoke(ctx context.Context, id string) (Machine, error) {
 	m, err := s.registry.revoke(ctx, id)
 	if err == nil {
 		s.forgetReading(m) // 再登记一台同名的，不拿这一台的数说
+		s.scripts.ForgetMachine(id)
+		s.silences.forget(id)
 	}
 	return m, err
 }

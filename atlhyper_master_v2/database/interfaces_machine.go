@@ -34,6 +34,7 @@ var (
 	ErrMachineExists       = errors.New("这个集群里已经有同名的机器")
 	ErrMachineNotFound     = errors.New("没有这台机器")
 	ErrMachineLimitReached = errors.New("机器的台数已达上限")
+	ErrMachineItemNotFound = errors.New("这台机器上没有这一样")
 )
 
 // MachineRepository 不在 K8s 里的机器

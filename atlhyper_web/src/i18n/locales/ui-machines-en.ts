@@ -1,4 +1,5 @@
 /** 不在 K8s 里的机器的英文文案。形状与 ui-machines-zh.ts 相同。 */
+import { machineScriptsEn } from "./ui-machine-scripts-en";
 import type { machinesZh } from "./ui-machines-zh";
 
 export const machinesEn: typeof machinesZh = {
@@ -9,6 +10,7 @@ export const machinesEn: typeof machinesZh = {
   empty: "Virtual machines, bare metal and workstations can be watched here too: run one command on the machine to see its CPU, memory, disk, network and temperature.",
   noReading: "—",
   cols: { machine: "Machine", os: "System", cpu: "CPU", memory: "Memory", disk: "Disk", status: "Status" },
+  scripts: machineScriptsEn,
   state: {
     waiting: "No data received yet",
     ok: "OK · {ago}",
