@@ -67,6 +67,11 @@ func memory(t *testing.T, unit string) string {
 	return shell(t, `printf '%d MB 内存（其中文件缓存以外的 %d MB，最多时 %d MB）' $(($(systemctl show --property=MemoryCurrent --value `+unit+`) / 1048576)) $(($(awk '/^(anon|kernel) /{s+=$2} END{print s}' /sys/fs/cgroup/system.slice/`+unit+`/memory.stat) / 1048576)) $(($(cat /sys/fs/cgroup/system.slice/`+unit+`/memory.peak) / 1048576))`)
 }
 
+func asJSON(v any) string {
+	raw, _ := json.Marshal(v)
+	return string(raw)
+}
+
 type outsideMachine struct {
 	*client
 	script, id, token string
@@ -174,8 +179,7 @@ func (m *outsideMachine) arrived(t *testing.T) {
 		one := list.Machines[0]
 		if one.Name != outside || one.State != model.MachineOK || !strings.HasPrefix(one.OS, "Ubuntu ") || one.CPUCores != runtime.NumCPU() || one.CPUPct == nil || one.MemoryPct == nil ||
 			*one.MemoryPct <= 0 || one.DiskPct == nil || *one.DiskPct <= 0 {
-			raw, _ := json.Marshal(one)
-			return fmt.Errorf("这一行 %s", raw)
+			return fmt.Errorf("这一行 %s", asJSON(one))
 		}
 		return nil
 	})
@@ -284,15 +288,16 @@ func (m *outsideMachine) complete(t *testing.T, from, to time.Time, allowedGap i
 
 func (m *outsideMachine) cutOff(t *testing.T) {
 	uid := shell(t, "stat --format=%u /proc/$(systemctl show --property=MainPID --value "+collectorUnit+")")
+	// 放在 raw 表里：filter 表的 OUTPUT 由 k3s 的网络策略隔一阵就重排一次，它放行的排到这一条前面去
 	rule := "OUTPUT --protocol tcp --dport 8080 --match owner --uid-owner " + uid + " --jump DROP"
-	shell(t, "sudo iptables --insert "+rule)
-	unblock := func() { _ = exec.Command("bash", "-c", "sudo iptables --delete "+rule).Run() }
+	shell(t, "sudo iptables --table raw --insert "+rule)
+	unblock := func() { _ = exec.Command("bash", "-c", "sudo iptables --table raw --delete "+rule).Run() }
 	defer unblock()
 	cut := time.Now()
 	eventually(t, 8*time.Minute, func() error {
 		list, err := m.list()
 		if err == nil && (list.Machines[0].State != model.MachineSilent || list.Silent != 1) {
-			err = fmt.Errorf("现在 %+v", list.Machines[0])
+			err = fmt.Errorf("现在 %s", asJSON(list.Machines[0]))
 		}
 		return err
 	})
@@ -300,8 +305,9 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 		t.Errorf("才 %s 就说没有声音", quiet)
 	}
 	if one := m.detail(t).Machine; one.DiskPct == nil || one.CPUPct != nil {
-		t.Errorf("没有声音时磁盘要写最后一次的，CPU 不写：%+v", one)
+		t.Errorf("没有声音时磁盘要写最后一次的，CPU 不写：%s", asJSON(one))
 	}
+	t.Logf("挡掉的：\n%s", shell(t, "sudo iptables --table raw --list OUTPUT --verbose --numeric"))
 	m.told(t, func(i incident) bool {
 		return i.State == string(aiops.StateWarning) || i.State == string(aiops.StateIncident)
 	})
@@ -315,13 +321,13 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 	eventually(t, 3*time.Minute, func() error {
 		list, err := m.list()
 		if err == nil && list.Machines[0].State != model.MachineOK {
-			err = fmt.Errorf("现在 %+v", list.Machines[0])
+			err = fmt.Errorf("现在 %s", asJSON(list.Machines[0]))
 		}
 		return err
 	})
 	silences := m.detail(t).Silences
 	if len(silences) != 1 || silences[0].EndedAt == nil || silences[0].Seconds < int64(back.Sub(cut).Seconds())-30 || silences[0].Seconds > int64(back.Sub(cut).Seconds())+90 {
-		t.Errorf("断了 %s，记下的 %+v", back.Sub(cut), silences)
+		t.Errorf("断了 %s，记下的 %s", back.Sub(cut), asJSON(silences))
 	}
 	m.told(t, func(i incident) bool {
 		return i.State == string(aiops.StateRecovery) || i.State == string(aiops.StateStable)
@@ -340,6 +346,15 @@ func (m *outsideMachine) told(t *testing.T, state func(incident) bool) {
 		}
 		return nil
 	})
+	// 事件页要的几样：主体不是节点、也不是应用，都要答得出来
+	for _, part := range []string{"", "/chain", "/investigation", "/postmortem"} {
+		var got json.RawMessage
+		if err := m.get("/api/v2/aiops/incidents/"+m.incidents(t)[0].ID+part, &got); err != nil {
+			t.Errorf("事件%s：%v", part, err)
+		} else if part != "/postmortem" {
+			t.Logf("事件%s：%.1500s", part, got)
+		}
+	}
 }
 
 func (m *outsideMachine) masterRestart(t *testing.T) {
@@ -351,7 +366,7 @@ func (m *outsideMachine) masterRestart(t *testing.T) {
 	eventually(t, 3*time.Minute, func() error {
 		list, err := m.list()
 		if err == nil && list.Machines[0].State != model.MachineOK {
-			err = fmt.Errorf("现在 %+v", list.Machines[0])
+			err = fmt.Errorf("现在 %s", asJSON(list.Machines[0]))
 		}
 		return err
 	})

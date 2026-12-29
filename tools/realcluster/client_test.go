@@ -152,6 +152,7 @@ func (c *client) sendUntilClosed(target string, count int) {
 }
 
 type incident struct {
+	ID        string       `json:"id"`
 	Subject   string       `json:"subject"`
 	Name      string       `json:"subjectName"`
 	Namespace string       `json:"subjectNamespace"`
