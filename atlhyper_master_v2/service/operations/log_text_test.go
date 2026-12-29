@@ -107,8 +107,11 @@ func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 		"hourstats/gather.go":                     "按小时的条数",
 		"hourstats/compose_logs.go":               "按小时的条数合成柱图",
 		"service/operations/log_text.go":          "下发之前与拿到结果之后的核对",
+		// 外面的机器的日志单独一个指令，没有「只要应用日志」这一档
+		"gateway/handler/observe/machine_logs.go": "一台机器的日志：整个接口要 pod.logs.read",
+		"ai/tools/observe_machine_logs.go":        "AI 查一台机器的日志：调用者没有 pod.logs.read 时不下发",
 	}
-	uses := regexp.MustCompile(`command\.(ActionQueryLogs|QueryLogsParams)\b`)
+	uses := regexp.MustCompile(`command\.(ActionQueryLogs|QueryLogsParams|ActionQueryMachineLogs|QueryMachineLogsParams)\b`)
 	both := regexp.MustCompile(`\bLogKindAll\b`)
 	seen := map[string]bool{}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {

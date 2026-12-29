@@ -51,13 +51,13 @@ func (h *NodeMetricsHandler) MachineLogs(w http.ResponseWriter, r *http.Request)
 	middleware.RecordAuditCluster(r.Context(), detail.ClusterID)
 	middleware.RecordAuditTarget(r.Context(), "", detail.Machine.Name)
 	middleware.RecordAuditDetail(r.Context(), asked)
-	times := command.QueryLogsParams{TimeWindow: command.TimeWindow{Since: body.Since, StartTime: body.StartTime, EndTime: body.EndTime}}
-	window, msg := pinLogsWindow(&times, time.Now())
+	times := command.TimeWindow{Since: body.Since, StartTime: body.StartTime, EndTime: body.EndTime}
+	window, msg := pinWindow(&times, time.Now())
 	if msg != "" {
 		writeInvalidQuery(w, msg)
 		return
 	}
-	params := command.QueryMachineLogsParams{Machine: detail.Machine.Name, TimeWindow: times.TimeWindow, Source: body.Source, Origin: body.Origin,
+	params := command.QueryMachineLogsParams{Machine: detail.Machine.Name, TimeWindow: times, Source: body.Source, Origin: body.Origin,
 		Level: body.Level, Query: body.Query, Limit: body.Limit, Offset: body.Offset, Overview: body.Offset == 0}
 	raw, err := h.queries.run(r.Context(), detail.ClusterID, command.ActionQueryMachineLogs, params, 0)
 	if err != nil {

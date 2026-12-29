@@ -122,6 +122,14 @@ type logsWindow struct {
 // pinLogsWindow 日志列表的时间窗定成绝对的起止：给了起止照用；给了 since（或都没给、默认 logmodel.DefaultWindow）换成「now 往前多久 → now」；
 // 按链路查、不带时间窗时不加时间条件（返回 nil）
 func pinLogsWindow(p *command.QueryLogsParams, now time.Time) (*logsWindow, string) {
+	if p.TraceID != "" && p.Since == "" && p.StartTime == "" && p.EndTime == "" {
+		return nil, ""
+	}
+	return pinWindow(&p.TimeWindow, now)
+}
+
+// pinWindow 同上，一定有时间窗的
+func pinWindow(p *command.TimeWindow, now time.Time) (*logsWindow, string) {
 	if p.StartTime != "" || p.EndTime != "" {
 		from, err1 := time.Parse(time.RFC3339Nano, p.StartTime)
 		to, err2 := time.Parse(time.RFC3339Nano, p.EndTime)
@@ -130,9 +138,6 @@ func pinLogsWindow(p *command.QueryLogsParams, now time.Time) (*logsWindow, stri
 		}
 		p.Since = ""
 		return &logsWindow{From: from.UTC(), To: to.UTC()}, ""
-	}
-	if p.TraceID != "" && p.Since == "" {
-		return nil, ""
 	}
 	since := p.Since
 	if since == "" {
