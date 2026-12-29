@@ -11,7 +11,7 @@ import axios, { type AxiosResponse } from "axios";
 import { env } from "@/config/env";
 import type { components, operations } from "@/types/api.gen";
 import { answeredByServer } from "@/lib/connection";
-import { createSessionToken, type RefreshResult, type SessionData } from "@/lib/session-token";
+import { createSessionToken, type RefreshResult, type SessionData, type SignInAgain } from "@/lib/session-token";
 
 type SessionHeaders = operations["refreshSession"]["parameters"]["header"] & operations["logoutSession"]["parameters"]["header"];
 
@@ -35,14 +35,14 @@ const REPLACED_WAIT_MS = 700;
 export async function requestSessionRefresh(retriesLeft = REPLACED_RETRIES): Promise<RefreshResult> {
   try {
     const res = await postSession("/api/v2/auth/session/refresh");
-    const body = (await res.json().catch(() => null)) as (components["schemas"]["SessionResponse"] & components["schemas"]["ViewError"]) | null;
+    const body = (await res.json().catch(() => null)) as (components["schemas"]["SessionResponse"] & components["schemas"]["ViewError"] & Pick<components["schemas"]["SessionEndedFailure"], "signInAgain">) | null;
     if (res.ok && body?.data) return { kind: "ok", session: body.data };
     if (res.status === 409 && body?.code === SESSION_REPLACED_CODE) {
       if (retriesLeft === 0) return { kind: "rejected" };
       await new Promise((resolve) => setTimeout(resolve, REPLACED_WAIT_MS));
       return requestSessionRefresh(retriesLeft - 1);
     }
-    if (res.status === 401 && body?.code === SESSION_EXPIRED_CODE) return { kind: "rejected" };
+    if (res.status === 401 && body?.code === SESSION_EXPIRED_CODE) return { kind: "rejected", signInAgain: body.signInAgain };
     return { kind: "failed", unreachable: !answeredByServer(res.status, body) };
   } catch {
     return { kind: "failed", unreachable: true };
@@ -97,7 +97,7 @@ export async function exchangeSession<T>(request: (accessToken: string) => Promi
 export interface SessionHooks {
   isLoggedIn: () => boolean;
   onRenewed: (session: SessionData) => void;
-  onExpired: () => void;
+  onExpired: (signInAgain?: SignInAgain) => void;
 }
 
 let hooks: SessionHooks = { isLoggedIn: () => false, onRenewed: () => {}, onExpired: () => {} };
@@ -119,8 +119,8 @@ export const session = createSessionToken({
   now: () => Date.now(),
   isLoggedIn: () => hooks.isLoggedIn(),
   onRenewed: (s) => hooks.onRenewed(s),
-  onExpired: () => {
-    hooks.onExpired();
+  onExpired: (signInAgain) => {
+    hooks.onExpired(signInAgain);
     expiredListeners.forEach((listener) => listener());
   },
   withLock: inTabLock,

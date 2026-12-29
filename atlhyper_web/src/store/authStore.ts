@@ -3,7 +3,7 @@ import type { UserInfo, Permission } from "@/types/auth";
 import { changeOwnPassword, getMe } from "@/api/auth";
 import { connectSession, logoutSession, session } from "@/api/session";
 import { accountFailure } from "@/lib/account-failure";
-import type { SessionData } from "@/lib/session-token";
+import type { SessionData, SignInAgain } from "@/lib/session-token";
 
 /** 改密码的结果，到登录页上交代 */
 export interface PasswordChange {
@@ -30,6 +30,8 @@ interface AuthStore {
   meFailures: number;
   /** 刚改过密码（或可能改了）；登录上、自己退出之后就没有了 */
   passwordChange: PasswordChange | null;
+  /** 用外部账号登录的，到了要回那边确认一次的时候，所以登录结束了：用哪一家重新登录；登录上、自己退出之后就没有了 */
+  signInAgain: SignInAgain | null;
 
   // Actions
   /** 登录成功（密码登录的响应、外部登录回来后换到的令牌） */
@@ -103,11 +105,12 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   meLoaded: false,
   meFailures: 0,
   passwordChange: null,
+  signInAgain: null,
 
   setSession: (data: SessionData) => {
     session.set(data.accessToken, data.expiresIn);
     storeUser(data.user);
-    set({ user: data.user, isAuthenticated: true, passwordChange: null, ...UNKNOWN_PERMISSIONS });
+    set({ user: data.user, isAuthenticated: true, passwordChange: null, signInAgain: null, ...UNKNOWN_PERMISSIONS });
     void get().refreshMe();
   },
 
@@ -118,7 +121,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   logout: async () => {
     if (!(await logoutSession())) throw new LogoutFailedError();
-    set({ passwordChange: null });
+    set({ passwordChange: null, signInAgain: null });
     get().expire();
   },
 
@@ -151,7 +154,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   completeExternalLogin: async () => {
     const token = await session.renew().catch(() => null);
     if (!token) return false;
-    set({ passwordChange: null });
+    set({ passwordChange: null, signInAgain: null });
     await get().refreshMe();
     return true;
   },
@@ -193,5 +196,8 @@ connectSession({
     const samePerson = useAuthStore.getState().user?.id === data.user.id;
     useAuthStore.setState({ user: data.user, isAuthenticated: true, ...(samePerson ? {} : UNKNOWN_PERMISSIONS) });
   },
-  onExpired: () => useAuthStore.getState().expire(),
+  onExpired: (signInAgain) => {
+    useAuthStore.getState().expire();
+    useAuthStore.setState({ signInAgain: signInAgain ?? null });
+  },
 });

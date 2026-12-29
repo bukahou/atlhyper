@@ -5532,6 +5532,16 @@ export interface components {
                 prompt?: components["schemas"]["ConnectPrompt"];
             };
         };
+        SessionEndedFailure: {
+            error: string;
+            /** @enum {string} */
+            code: "session_expired";
+            /** @description 用外部账号登录的，到了要回那边确认一次的时候（或那种登录方式已经不在了）；因为别的结束的不返回 */
+            signInAgain?: {
+                /** @description 用哪一家重新登录（listAuthProviders 的 id）；空 = 原来那一家已经不在了，或说不准是哪一家 */
+                provider: string;
+            };
+        };
         ReauthFailure: {
             error: string;
             /** @enum {string} */
@@ -14175,7 +14185,7 @@ export interface components {
     };
     responses: never;
     parameters: {
-        /** @description 上游名（MASTER_OIDC_PROVIDER_ID，见 listAuthProviders 的 id） */
+        /** @description 上游名（MASTER_OIDC_PROVIDERS 里的一个，或 MASTER_OIDC_PROVIDER_ID；见 listAuthProviders 的 id） */
         ExternalLoginProvider: string;
         /** @description 集群 ID */
         ClusterId: string;
@@ -19059,7 +19069,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description 上游名（MASTER_OIDC_PROVIDER_ID，见 listAuthProviders 的 id） */
+                /** @description 上游名（MASTER_OIDC_PROVIDERS 里的一个，或 MASTER_OIDC_PROVIDER_ID；见 listAuthProviders 的 id） */
                 provider: components["parameters"]["ExternalLoginProvider"];
             };
             cookie?: never;
@@ -19107,7 +19117,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description 上游名（MASTER_OIDC_PROVIDER_ID，见 listAuthProviders 的 id） */
+                /** @description 上游名（MASTER_OIDC_PROVIDERS 里的一个，或 MASTER_OIDC_PROVIDER_ID；见 listAuthProviders 的 id） */
                 provider: components["parameters"]["ExternalLoginProvider"];
             };
             cookie?: never;
@@ -19166,13 +19176,13 @@ export interface operations {
                     "application/json": components["schemas"]["SessionResponse"];
                 };
             };
-            /** @description 换不到（code = session_expired）：没有 Cookie、令牌不认识、登录已结束（退出、作废、过期）或账号已停用；带来的 Cookie 已清，页面回到访客 */
+            /** @description 换不到（code = session_expired）：没有 Cookie、令牌不认识、登录已结束（退出、作废、过期）、账号已停用， 或用外部账号登录的该回那边确认一次了（带着 signInAgain）；带来的 Cookie 已清，页面回到访客 */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["SessionEndedFailure"];
                 };
             };
             /** @description 没带 X-AtlHyper-Session，或浏览器标明不是同源发出的 */

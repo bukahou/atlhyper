@@ -1,7 +1,6 @@
 package operations
 
 import (
-	"cmp"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -19,13 +18,13 @@ type SignInClock interface {
 // 批准与预先批准成管理员（applicants.go）
 type RecentIdentity struct {
 	clock SignInClock
-	// provider 现在配的外部登录的上游名；没开为空
-	provider string
+	// providers 现在开着的几家外部登录的上游名；没开为空
+	providers []string
 }
 
-// NewRecentIdentity 创建 RecentIdentity；provider 见上
-func NewRecentIdentity(clock SignInClock, provider string) RecentIdentity {
-	return RecentIdentity{clock: clock, provider: provider}
+// NewRecentIdentity 创建 RecentIdentity；providers 见上
+func NewRecentIdentity(clock SignInClock, providers ...string) RecentIdentity {
+	return RecentIdentity{clock: clock, providers: providers}
 }
 
 // Require 不知道什么时候认证的（升级前的登录、不是网页登录进来的）一律过不了，返回 *model.ReauthRequired，写着怎么确认
@@ -34,8 +33,16 @@ func (i RecentIdentity) Require(by model.Operator) error {
 		return nil
 	}
 	if by.Kind == database.UserKindSocial {
-		// 只有一个上游。账号上记着的可能是以前的名字（从旧版本升上来的是主机名，配置里也可能改过）：去现在配的这一个，人还是按上游给的编号认
-		return &model.ReauthRequired{Method: model.ReauthExternal, Provider: cmp.Or(i.provider, by.Upstream)}
+		return &model.ReauthRequired{Method: model.ReauthExternal, Provider: i.whereToConfirm(by.Upstream)}
 	}
 	return &model.ReauthRequired{Method: model.ReauthPassword}
+}
+
+// whereToConfirm 去这个账号自己的那一家。账号上记着的可能是以前的名字（从旧版本升上来的是主机名，配置里也可能改过）：
+// 只开着一家时就去那一家，人还是按上游给的编号认；开着几家时说不准是哪一家，原样交回，页面据此说没有这种登录方式
+func (i RecentIdentity) whereToConfirm(recorded string) string {
+	if len(i.providers) == 1 {
+		return i.providers[0]
+	}
+	return recorded
 }

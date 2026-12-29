@@ -29,7 +29,7 @@ func sourceFrom(ctx context.Context) string {
 // Protect 包在 MCP 服务外面：令牌、账号都核对过才交给 next，是谁由 CallerFrom 给；没过的由内核回答（没带令牌、令牌无效时带着
 // 去哪里授权的质询）。maxBodyBytes 请求体上限。交给 next 的请求里没有令牌
 func (a *ProgramAccess) Protect(next http.Handler, maxBodyBytes int64) http.Handler {
-	guarded := a.kernel.Protect(next, mcpaccess.ProtectOptions{MaxBodyBytes: maxBodyBytes})
+	guarded := asCall(a.kernel.Protect(next, mcpaccess.ProtectOptions{MaxBodyBytes: maxBodyBytes}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen := &statusWriter{ResponseWriter: w}
 		guarded.ServeHTTP(seen, r)

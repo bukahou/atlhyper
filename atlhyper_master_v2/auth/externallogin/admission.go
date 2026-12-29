@@ -27,7 +27,8 @@ func (l AllowList) Allows(email string) bool {
 	return l.unlimited() || at > 0 && (slices.Contains(l.Emails, email) || slices.Contains(l.Domains, email[at+1:]))
 }
 
-// admit 有限制时邮箱要上游说验证过：没验证过的可以是随便填的
-func (l AllowList) admit(_ context.Context, id account.UpstreamIdentity) bool {
-	return l.unlimited() || id.EmailVerified && l.Allows(id.Email)
+// admit 有限制时邮箱要信得过（emailTrusted）：没验证过的可以是随便填的
+func (m *ExternalLogin) admit(_ context.Context, id account.UpstreamIdentity) bool {
+	l := m.cfg.Allowed
+	return l.unlimited() || m.emailTrusted(m.nameOfKey(id.Provider), id) && l.Allows(id.Email)
 }

@@ -6,6 +6,7 @@
 //     ⛔ 不进响应体、localStorage、日志与审计。每次刷新换一张新的（轮换）
 //   - 会话的两个界限：闲置（默认 7 天，每次刷新往后推）与最长（默认 30 天，建会话时定下）
 //   - 用过的刷新令牌过了宽限期又出现 = 可能被盗：作废整条会话
+//   - 用外部账号登录的，隔几天要回那边确认一次（reconfirm.Schedule）：到了就不续，作废这一条，说明去哪一家重新登录
 //   - 作废：退出登录作废当前这条；停用账号、换了口令作废这个用户的全部
 //   - 再确认一次身份（Replace）换成新的一条：以前签出的访问令牌跟着旧的一条作废，不会跟着变成「刚确认过」
 //
@@ -16,12 +17,16 @@ import (
 	"errors"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/auth/reconfirm"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // ReuseGrace 同一张刷新令牌在这么短的间隔里被用两次不算被盗：几个标签页同时打开、或刷新的响应没送到又重试。
 // 宽限期内再用照样换一张新的（只在这一次的令牌上开口子，不延长任何界限）
 const ReuseGrace = 30 * time.Second
+
+// revokeReconfirm 会话作废的原因（同 database.SessionRevoke*）：该回上游那边确认一次了
+const revokeReconfirm = "reconfirm"
 
 // EndedRetention 会话结束（作废或到期）后在库里再留多久：留着只为排查，过了就删（令牌随外键删）
 const EndedRetention = 24 * time.Hour
@@ -39,6 +44,8 @@ var (
 	ErrSessionReplaced = errors.New("登录已换成新的一条")
 	// ErrTokenReused 用过的刷新令牌过了宽限期又出现：整条会话已作废
 	ErrTokenReused = errors.New("刷新令牌被重复使用，这次登录已作废")
+	// ErrReconfirm 用外部账号登录的，该回那边确认一次了：这次登录已作废，重新登录就好（去哪一家见 Refused.SignInWith）
+	ErrReconfirm = errors.New("要用外部账号重新登录一次")
 	// ErrUserInactive 账号已停用、已删除，或不是人的账号
 	ErrUserInactive = errors.New("账号已停用或不存在")
 	// ErrUnavailable 读写会话失败（库出错）：不是身份无效
@@ -49,6 +56,8 @@ var (
 type Refused struct {
 	Err  error
 	User *database.User
+	// SignInWith ErrReconfirm 时：用哪一家重新登录（上游名）；那一家不在了、说不准是哪一家时为空
+	SignInWith string
 }
 
 func (e *Refused) Error() string { return e.Err.Error() }
@@ -64,6 +73,8 @@ type Config struct {
 	IdleTimeout time.Duration
 	// MaxLifetime 最长多久必须重新登录
 	MaxLifetime time.Duration
+	// Reconfirm 用外部账号登录的，隔几天要回那边确认一次；nil = 不管
+	Reconfirm *reconfirm.Schedule
 	// Now 时钟；nil 用 time.Now
 	Now func() time.Time
 }

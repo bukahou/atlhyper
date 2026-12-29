@@ -3979,11 +3979,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionResponse'
         '401':
-          description: 换不到（code = session_expired）：没有 Cookie、令牌不认识、登录已结束（退出、作废、过期）或账号已停用；带来的 Cookie 已清，页面回到访客
+          description: >-
+            换不到（code = session_expired）：没有 Cookie、令牌不认识、登录已结束（退出、作废、过期）、账号已停用，
+            或用外部账号登录的该回那边确认一次了（带着 signInAgain）；带来的 Cookie 已清，页面回到访客
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                $ref: '#/components/schemas/SessionEndedFailure'
         '403':
           description: 没带 X-AtlHyper-Session，或浏览器标明不是同源发出的
           content:
@@ -9921,7 +9923,7 @@ components:
       name: provider
       in: path
       required: true
-      description: 上游名（MASTER_OIDC_PROVIDER_ID，见 listAuthProviders 的 id）
+      description: 上游名（MASTER_OIDC_PROVIDERS 里的一个，或 MASTER_OIDC_PROVIDER_ID；见 listAuthProviders 的 id）
       schema:
         type: string
     ClusterId:
@@ -12737,6 +12739,25 @@ components:
               description: 浏览器要去的地址（程序的回调地址，带着一次性的授权码或没成的原因；⛔ 不要记进日志）
             prompt:
               $ref: '#/components/schemas/ConnectPrompt'
+    SessionEndedFailure:
+      type: object
+      additionalProperties: false
+      required: [error, code]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [session_expired]
+        signInAgain:
+          type: object
+          additionalProperties: false
+          description: 用外部账号登录的，到了要回那边确认一次的时候（或那种登录方式已经不在了）；因为别的结束的不返回
+          required: [provider]
+          properties:
+            provider:
+              type: string
+              description: 用哪一家重新登录（listAuthProviders 的 id）；空 = 原来那一家已经不在了，或说不准是哪一家
     ReauthFailure:
       type: object
       additionalProperties: false
