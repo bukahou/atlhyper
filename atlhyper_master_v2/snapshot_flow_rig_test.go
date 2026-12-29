@@ -78,6 +78,8 @@ type flowRig struct {
 
 	mu    sync.Mutex
 	lines []flowLine
+	// asked 交给模型的每一段话
+	asked []string
 	// subjects 事件号 → 主体键；waiting 引擎发出、还没交给调查与通知的变化
 	subjects map[string]string
 	waiting  []flowDelivery
@@ -471,7 +473,15 @@ func (*flowAI) RouteRole(context.Context, string) (*ai.RoleRoute, error) { retur
 
 func (*flowAI) Tools() *toolkit.Registry { return toolkit.NewRegistry() }
 
-func (*flowAI) Complete(ctx context.Context, req *ai.CompleteRequest) (*ai.CompleteResult, error) {
+// heard 记下交给模型的话
+func (f *flowAI) heard(texts ...string) {
+	f.rig.mu.Lock()
+	defer f.rig.mu.Unlock()
+	f.rig.asked = append(f.rig.asked, texts...)
+}
+
+func (f *flowAI) Complete(ctx context.Context, req *ai.CompleteRequest) (*ai.CompleteResult, error) {
+	f.heard(req.SystemPrompt, req.UserPrompt)
 	params := `{"verdict":"likely","likely":"内存上限不够用","basis":["上次退出是内存超限"],"missing":""}`
 	if _, err := req.Finish.Call(ctx, "", func(string) bool { return false }, []byte(params)); err != nil {
 		return nil, err
@@ -485,6 +495,7 @@ func (f *flowAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.Analy
 		return nil, fmt.Errorf("读事件：%v", err)
 	}
 	f.rig.note(inc.ClusterID, inc.Subject, "investigate "+req.Agent, req.IncidentID)
+	f.heard(req.SystemPrompt, req.UserPrompt)
 	plan, ok := f.rig.script[inc.Subject]
 	if !ok {
 		plan.takes = 63 * time.Second

@@ -5,6 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/maintenance"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
 )
 
 // CreateMaintenanceWindow 新建一条维护时段，返回它的 id。
@@ -21,7 +22,7 @@ func (s *NotifyService) CreateMaintenanceWindow(ctx context.Context, req *model.
 	if err := s.repos.Windows.Create(ctx, window, maintenance.MaxWindows); err != nil {
 		return 0, err
 	}
-	notifyLog.Info("维护时段已创建", "id", window.ID, "kind", window.Kind, "cluster", window.ClusterID, "createdBy", createdBy)
+	notifyLog.Info("维护时段已创建", "id", window.ID, "kind", window.Kind, "cluster", window.ClusterID, logger.KeyActor, createdBy)
 	return window.ID, nil
 }
 

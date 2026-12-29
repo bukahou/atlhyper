@@ -163,7 +163,7 @@ func TestFlow_SocialAccountNames(t *testing.T) {
 	}
 }
 
-// 没有名字的人：处理人、时间线、可转交的人里写邮箱（要登录才看得到），发出去的通知里只写编号；那边给的名字一样的，后面写上邮箱
+// 没有名字的人：可转交的人里写邮箱（页面直接用它）；记进处理人、时间线的，与发出去的通知里只写编号（之后会给到模型）；那边给的名字一样的，后面写上邮箱
 func TestFlow_NamelessAndNamesakes(t *testing.T) {
 	s, db := setup(t)
 	ctx := context.Background()
@@ -185,8 +185,11 @@ func TestFlow_NamelessAndNamesakes(t *testing.T) {
 	s.SubscribeActivity(func(a aiops.IncidentActivity) { published = append(published, a) })
 	outside := fmt.Sprintf("#%d (google)", nameless)
 	owner, err := s.Handoff(ctx, "inc-live", userID(t, db, "alice"), nameless, "", seenNow(t, db, "inc-live"))
-	if err != nil || owner.Name != "lin@example.com (google)" {
+	if err != nil || owner.Name != outside {
 		t.Fatalf("%+v %v", owner, err)
+	}
+	if row, err := db.IncidentOwners.Get(ctx, "inc-live"); err != nil || row == nil || row.Name != outside {
+		t.Errorf("记下的处理人该是 %s：%+v %v", outside, row, err)
 	}
 	if _, err := s.Claim(ctx, "inc-live", nameless, seenNow(t, db, "inc-live")); err != nil {
 		t.Fatal(err)
@@ -198,7 +201,12 @@ func TestFlow_NamelessAndNamesakes(t *testing.T) {
 		t.Errorf("发到外面的：%+v", published)
 	}
 	rows, _ := db.AIOpsIncident.GetTimeline(ctx, "inc-live")
-	if len(rows) != 3 || !strings.Contains(rows[1].Detail, "lin@example.com") {
-		t.Errorf("时间线：%+v", rows)
+	if len(rows) != 3 {
+		t.Fatalf("时间线 %d 条", len(rows))
+	}
+	for _, row := range rows {
+		if strings.Contains(row.Detail, "example.com") || !strings.Contains(row.Detail, outside) {
+			t.Errorf("时间线该记 %s：%s", outside, row.Detail)
+		}
 	}
 }

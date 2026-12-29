@@ -13,6 +13,8 @@ import (
 // 登录、改密码在 auth/localaccounts，这里只读。
 type QueryUser interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
+	// NameForPages 库里记的「谁」在页面上怎么写：记成编号的（没有名字的人）换成邮箱，别的原样（database.NumberedLabel）
+	NameForPages(ctx context.Context, recorded string) string
 	// ListUsers 成员名单上的每一个人，还没注册的也在（不含服务账号）
 	ListUsers(ctx context.Context) ([]*database.User, error)
 	// UsableAdmins 进得来的管理员的编号（见 database.UserRepository）

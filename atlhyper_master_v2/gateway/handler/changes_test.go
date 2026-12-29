@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -180,4 +181,28 @@ func TestChanges_ScaleDetailMatchesSpec(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertValid(t, http.MethodGet, "/api/v2/changes", http.StatusOK, rec.Body.Bytes())
+}
+
+// 谁执行的方案：库里记的是编号，页面上换成邮箱
+func TestChanges_NamesForPages(t *testing.T) {
+	svc := &fakeChangesSvc{items: []model.ChangeItem{{ID: "plan:p-1:executed", At: hNow.Format(time.RFC3339), Kind: "plan_executed", Actor: "#7"}, {ID: "cmd:1", At: hNow.Format(time.RFC3339), Kind: "command", Actor: "bob"}}}
+	h := NewChangesHandler(svc)
+	h.now = func() time.Time { return hNow }
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/changes?cluster_id=c1", nil)
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{Level: middleware.RoleOperator, UserID: 1}))
+	rec := httptest.NewRecorder()
+	middleware.WithPeopleNames(pageNames{})(http.HandlerFunc(h.List)).ServeHTTP(rec, req)
+	if body := rec.Body.String(); !strings.Contains(body, `"actor":"lin@example.com"`) || !strings.Contains(body, `"actor":"bob"`) || strings.Contains(body, "#7") {
+		t.Errorf("%s", body)
+	}
+}
+
+// pageNames 编号 7 的那个人没有名字
+type pageNames struct{}
+
+func (pageNames) NameForPages(_ context.Context, recorded string) string {
+	if recorded == "#7" {
+		return "lin@example.com"
+	}
+	return recorded
 }

@@ -135,7 +135,7 @@ func (h *CapacityHandler) ProposePlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	wl := model.CapacityWorkload{Kind: kind, Namespace: r.PathValue("namespace"), Name: r.PathValue("name")}
-	plan, err := h.svc.ProposePlan(r.Context(), clusterID, wl, actorOf(r))
+	plan, err := h.svc.ProposePlan(r.Context(), clusterID, wl, recordedActor(r))
 	switch {
 	case errors.Is(err, model.ErrCapacityNotFound):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())

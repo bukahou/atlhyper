@@ -40,7 +40,7 @@ func (h *IncidentOwnerHandler) Claim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	owner, err := h.flow.Claim(r.Context(), id, user, seen)
-	h.reply(w, mineFor(owner, user), err)
+	h.reply(w, mineFor(r, owner, user), err)
 }
 
 // Handoff POST /api/v2/aiops/incidents/{id}/handoff {"toUserId": 3, "note": "…", "ownerVersion": 2}
@@ -65,7 +65,7 @@ func (h *IncidentOwnerHandler) Handoff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	owner, err := h.flow.Handoff(r.Context(), id, user, *body.ToUserID, body.Note, *body.OwnerVersion)
-	h.reply(w, mineFor(owner, user), err)
+	h.reply(w, mineFor(r, owner, user), err)
 }
 
 // Release POST /api/v2/aiops/incidents/{id}/release {"ownerVersion": 2}
@@ -131,13 +131,12 @@ func (h *IncidentOwnerHandler) prepare(w http.ResponseWriter, r *http.Request) (
 }
 
 // mineFor 处理人是不是这次操作的人（认领后是自己，转交后是别人）
-func mineFor(owner *aiops.IncidentOwner, user int64) *aiops.IncidentOwner {
-	if owner == nil {
-		return nil
+func mineFor(r *http.Request, owner *aiops.IncidentOwner, user int64) *aiops.IncidentOwner {
+	o := owner.WithName(middleware.NamesForPages(r.Context()))
+	if o != nil {
+		o.Mine = o.UserID == user
 	}
-	o := *owner
-	o.Mine = o.UserID == user
-	return &o
+	return o
 }
 
 // OwnerReply 认领 / 转交 / 放手后的处理人（放手后为 null）

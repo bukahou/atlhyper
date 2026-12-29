@@ -9,7 +9,10 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/common/logger"
 )
+
+var userLog = logger.Module("Users")
 
 // UserQuery 用户与外部身份查询（满足 service.QueryUser）
 type UserQuery struct {
@@ -31,6 +34,22 @@ type LocalAccountReader interface {
 
 func (q *UserQuery) GetUserByID(ctx context.Context, id int64) (*database.User, error) {
 	return q.userRepo.GetByID(ctx, id)
+}
+
+// NameForPages 见 service.QueryUser。查不到、读库失败的照记的写：编号也认得出是同一个人
+func (q *UserQuery) NameForPages(ctx context.Context, recorded string) string {
+	id, numbered := database.NumberedLabel(recorded)
+	if !numbered {
+		return recorded
+	}
+	u, err := q.userRepo.GetByID(ctx, id)
+	if err != nil {
+		userLog.Warn("读账号失败，页面上照库里记的编号写", "user_id", id, "err", err)
+	}
+	if err != nil || u == nil {
+		return recorded
+	}
+	return u.FriendlyLabelInside()
 }
 
 // ListUsers 人的账号（用户管理只管人；服务账号另见 ListServiceAccounts）

@@ -195,7 +195,9 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 func detailFor(r *http.Request, detail *aiops.IncidentDetail) *aiops.IncidentDetail {
 	viewer, _ := middleware.GetUserID(r.Context())
 	out := ScaleIncidentDetail(detail).ForViewer(viewer)
-	if !handler.CanSeeOperators(r) {
+	if handler.CanSeeOperators(r) {
+		out = out.WithOperatorNames(middleware.NamesForPages(r.Context()))
+	} else {
 		out = out.WithoutOperators()
 	}
 	if !handler.CanSeeConditionSpecifics(r) {
@@ -268,13 +270,16 @@ func parsePeriod(period string) time.Time {
 func withoutOperatorsUnless(r *http.Request, list []*aiops.Incident) []*aiops.Incident {
 	viewer, _ := middleware.GetUserID(r.Context())
 	seeOperators, seeConditions, seePeers := handler.CanSeeOperators(r), handler.CanSeeConditionSpecifics(r), handler.CanReadTraceContent(r)
+	names := middleware.NamesForPages(r.Context())
 	out := make([]*aiops.Incident, len(list))
 	for i, inc := range list {
 		if inc == nil {
 			continue
 		}
 		out[i] = inc.ForViewer(viewer)
-		if !seeOperators {
+		if seeOperators {
+			out[i] = out[i].WithOperatorNames(names)
+		} else {
 			out[i] = out[i].WithoutOperators()
 		}
 		if !seeConditions {

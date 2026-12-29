@@ -76,5 +76,5 @@ func (h *AIOpsIncidentHandler) Investigation(w http.ResponseWriter, r *http.Requ
 		handler.WriteInternalError(w, "读取调查结果失败", err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out.WithOperatorNames(middleware.NamesForPages(r.Context())))
 }
