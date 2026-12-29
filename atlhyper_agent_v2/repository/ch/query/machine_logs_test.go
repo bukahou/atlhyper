@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/machine"
@@ -78,8 +79,32 @@ func TestOriginName(t *testing.T) {
 
 // 内存与重启次数在另一张表里；两张都先按服务名与指标名筛
 func TestMachineContainersQuery_NarrowFirst(t *testing.T) {
-	if strings.Contains(machineContainersQuery, "%!") || strings.Count(machineContainersQuery, "WHERE ServiceName = 'machine' AND MetricName IN ('") != 3 ||
-		strings.Count(machineContainersQuery, "FROM otel_metrics_sum") != 1 || strings.Count(machineContainersQuery, "FROM otel_metrics_gauge") != 2 {
-		t.Error(machineContainersQuery)
+	for _, q := range []string{runningContainersQuery, containerDirsQuery} {
+		if strings.Contains(q, "%!") || strings.Count(q, "WHERE ServiceName = 'machine' AND MetricName IN ('") != 3 ||
+			strings.Count(q, "FROM otel_metrics_sum") != 1 || strings.Count(q, "FROM otel_metrics_gauge") != 2 {
+			t.Error(q)
+		}
+	}
+}
+
+// 在跑的不再列在停着的里；在跑的那一份太旧（Docker 答不上来、都停了）时不算在跑
+func TestAddRunning(t *testing.T) {
+	at := time.Unix(1_800_000_000, 0)
+	dirs := func() machine.Containers {
+		return machine.Containers{Machine: "a", At: at, Stopped: []machine.StoppedContainer{{ID: olderID, ChangedAt: at}, {ID: newerID, ChangedAt: at}}}
+	}
+	web := []machine.Container{{ID: newerID, Name: "shop-web"}}
+	now := dirs()
+	addRunning(&now, machine.Containers{SeenAt: at.Add(-time.Minute), List: web})
+	if len(now.List) != 1 || len(now.Stopped) != 1 || now.Stopped[0].ID != olderID || !now.At.Equal(at) {
+		t.Errorf("%+v", now)
+	}
+	ahead := dirs()
+	if addRunning(&ahead, machine.Containers{SeenAt: at.Add(30 * time.Second), List: web}); !ahead.At.Equal(at.Add(30 * time.Second)) {
+		t.Errorf("在跑的看到得更晚：%v", ahead.At)
+	}
+	old := dirs()
+	if addRunning(&old, machine.Containers{SeenAt: at.Add(-stillRunning - time.Second), List: web}); len(old.List) != 0 || len(old.Stopped) != 2 || !old.SeenAt.IsZero() {
+		t.Errorf("%+v", old)
 	}
 }

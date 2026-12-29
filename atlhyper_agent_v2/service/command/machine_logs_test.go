@@ -9,7 +9,9 @@ import (
 	"AtlHyper/model_v3/machine"
 )
 
-type fakeMachineLogs struct{ asked []command.QueryMachineLogsParams }
+type fakeMachineLogs struct {
+	asked []command.QueryMachineLogsParams
+}
 
 func (f *fakeMachineLogs) QueryMachineLogs(_ context.Context, p command.QueryMachineLogsParams) (*command.MachineLogs, error) {
 	f.asked = append(f.asked, p)

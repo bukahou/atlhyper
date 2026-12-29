@@ -157,9 +157,16 @@ const (
 	LabelComposeOneOff  = "compose.oneoff"
 )
 
+// 停着的容器 docker_stats 不给，看 Docker 放容器的目录：一个容器一个，删掉了就没有了。采集器的 file_stats 接收器
+const (
+	MetricFileCount   = "file.count" // 一共几个目录；一个都没有时也有这一条
+	MetricFileChanged = "file.mtime" // 目录最近一次变过的时刻（秒）
+	AttrFileName      = "file.name"  // 目录的名字，写在资源属性里
+)
+
 // DockerMetrics 看容器用的几样
 func DockerMetrics() []string {
-	return []string{MetricContainerCPU, MetricContainerMemory, MetricContainerRestarts, MetricContainerUptime}
+	return []string{MetricContainerCPU, MetricContainerMemory, MetricContainerRestarts, MetricContainerUptime, MetricFileCount, MetricFileChanged}
 }
 
 // MachineMetrics 不在 K8s 里的机器送来的指标只收这些

@@ -74,8 +74,8 @@ func addMachines(c *config, p StationParams) {
 	addMachineLogs(c, p)
 }
 
-// containerIdentity 采集器写着是哪个容器的几样
-var containerIdentity = []string{"container.id", "container.name", "container.image.name"}
+// containerIdentity 采集器写着是哪个容器、哪个目录的几样
+var containerIdentity = []string{"container.id", "container.name", "container.image.name", metrics.AttrFileName}
 
 // 机器的日志等着写库的最多几批、几路写。另排一队、另写一张表：一台机器断开一天后补传再多，也不占集群自己的日志的
 const (

@@ -227,12 +227,17 @@ func dockerCollector() collectorConfig {
 			"container.network.io.usage.rx_bytes": unused, "container.network.io.usage.rx_dropped": unused, "container.network.io.usage.tx_bytes": unused, "container.network.io.usage.tx_dropped": unused,
 		},
 	}
+	// 停着的 docker_stats 不给：看目录还在不在，认得出是停了还是删掉了
+	c.Receivers["file_stats"] = map[string]any{
+		"include": fromEnv(envDockerRoot) + "/containers/*", "collection_interval": "60s",
+		"metrics": map[string]any{metrics.MetricFileCount: kept, metrics.MetricFileChanged: kept, "file.size": unused},
+	}
 	c.Receivers["file_log/docker"] = map[string]any{
 		"include": []string{fromEnv(envDockerRoot) + "/containers/*/*-json.log"}, "start_at": "end", "storage": "file_storage", "poll_interval": "1s",
 		"max_log_size": 64 << 10, "max_concurrent_files": 64, "include_file_path": true, "include_file_name": false, "on_truncate": "read_whole_file",
 		"operators": []any{map[string]any{"type": "container", "format": "docker", "add_metadata_from_filepath": false, "on_error": "drop_quiet"}},
 	}
-	pipelines := map[string]any{"metrics": pipelineOf([]string{"docker_stats"}, []string{"memory_limiter"}, []string{"otlp_http"})}
+	pipelines := map[string]any{"metrics": pipelineOf([]string{"docker_stats", "file_stats"}, []string{"memory_limiter"}, []string{"otlp_http"})}
 	c.addLogs(pipelines, "file_log/docker")
 	c.Service["pipelines"] = pipelines
 	return c

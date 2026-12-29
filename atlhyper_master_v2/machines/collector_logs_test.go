@@ -96,7 +96,7 @@ func TestCollectorConfig_Logs(t *testing.T) {
 // 看 Docker 的那一个只看 Docker，自己有自己的目录；脚本给得了它要的
 func TestCollectorConfig_Docker(t *testing.T) {
 	c, content := settingsOf(t, NothingMore(), ConfigPart{Docker: true})
-	if len(c.Receivers) != 2 || c.Receivers["docker_stats"] == nil || c.Receivers["file_log/docker"] == nil {
+	if len(c.Receivers) != 3 || c.Receivers["docker_stats"] == nil || c.Receivers["file_stats"]["include"] != "${env:DOCKER_ROOT}/containers/*" || c.Receivers["file_log/docker"] == nil {
 		t.Errorf("%v", c.Receivers)
 	}
 	if c.Extensions["file_storage"]["directory"] != dockerStateDir {

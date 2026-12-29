@@ -90,12 +90,15 @@ func handOver(t *testing.T, b agentproto.MachineBatch) {
 
 const webID, workerID = "3f2a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718", "aa2a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
 
+// workerStops 第几次采样时 shop-worker 停了
+const workerStops = 8
+
 // containerSamples 第 i 次看到的容器：shop-web 一直在，shop-worker 后来停了。自称是集群里那个 Pod 的
 func containerSamples(t *testing.T, claims object, at time.Time, i int) []byte {
 	t.Helper()
 	var list []object
 	for id, name := range map[string]string{webID: "shop-web", workerID: "shop-worker"} {
-		if name == "shop-worker" && i >= 8 {
+		if name == "shop-worker" && i >= workerStops {
 			continue
 		}
 		own := maps.Clone(claims)
@@ -104,6 +107,13 @@ func containerSamples(t *testing.T, claims object, at time.Time, i int) []byte {
 		list = append(list, metricsOf(own, []object{gauge(metrics.MetricContainerCPU, 12.5, at, compose), gauge(metrics.MetricContainerUptime, float64(3600+15*i), at, compose),
 			sum(metrics.MetricContainerMemory, 182<<20, at, compose), sum(metrics.MetricContainerRestarts, 2, at, compose)}))
 	}
+	stopped := at.Add(-time.Duration(max(i-workerStops, -240)) * 15 * time.Second) // 停下来时目录变了一次，之后不再变
+	for id, changed := range map[string]time.Time{webID: at.Add(-time.Hour), workerID: stopped} {
+		own := maps.Clone(claims)
+		own[metrics.AttrFileName] = id
+		list = append(list, metricsOf(own, []object{sum(metrics.MetricFileChanged, float64(changed.Unix()), at, nil)}))
+	}
+	list = append(list, metricsOf(claims, []object{gauge(metrics.MetricFileCount, 2, at, nil)}))
 	body, err := json.Marshal(object{"resourceMetrics": list})
 	if err != nil {
 		t.Fatal(err)
@@ -192,6 +202,9 @@ func checkContainers(t *testing.T, client sdk.ClickHouseClient) {
 	for _, m := range list {
 		if len(m.List) != 1 || m.At.IsZero() {
 			t.Fatalf("%+v", m)
+		}
+		if len(m.Stopped) != 1 || m.Stopped[0].ID != workerID || m.At.Sub(m.Stopped[0].ChangedAt) != 2*time.Minute || m.Partial || !m.SeenAt.Equal(m.At) {
+			t.Errorf("%s 停着的 %+v", m.Machine, m)
 		}
 		c := m.List[0]
 		if c.ID != webID || c.Name != "shop-web" || c.Image != "shop/web:2.4.1" || c.Project != "shop" || c.OneOff || c.CPUPct == nil || *c.CPUPct != 12.5 || c.MemoryBytes != 182<<20 || c.Restarts != 2 || c.UptimeSeconds < 3600 {

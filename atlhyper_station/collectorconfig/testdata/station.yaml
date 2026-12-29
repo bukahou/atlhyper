@@ -551,6 +551,7 @@ processors:
         resource.attributes["container.name"] != nil
       - set(attributes["container.image.name"], resource.attributes["container.image.name"])
         where resource.attributes["container.image.name"] != nil
+      - set(attributes["file.name"], resource.attributes["file.name"]) where resource.attributes["file.name"] != nil
     - context: resource
       statements:
       - keep_keys(attributes, [])
