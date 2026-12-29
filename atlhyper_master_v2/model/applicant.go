@@ -80,6 +80,9 @@ type PreapprovalAdded struct {
 	Effect PreapprovalEffect `json:"effect"`
 	// Name 库里的那个人怎么称呼；没有这个人时为空
 	Name string `json:"name"`
+	// OutsideAllowList 配置限制了谁能来申请（MASTER_OIDC_ALLOWED_*），这个邮箱不在里面：加是加了，他来登录仍会被直接拒绝。
+	// 已经在等批准的人不再问那份配置，总是 false
+	OutsideAllowList bool `json:"outsideAllowList"`
 }
 
 // PreapprovalRefusal 这个邮箱为什么不加进名单

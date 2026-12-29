@@ -20,6 +20,12 @@ type AuditWriter interface {
 	Create(ctx context.Context, log *database.AuditLog) error
 }
 
+// ApplyLimit 配置里限制的谁能来申请（auth/externallogin.AllowList 满足）
+type ApplyLimit interface {
+	// Allows 这个邮箱的人能不能来申请；没限制时谁都能
+	Allows(email string) bool
+}
+
 // ApplicantService 第一次用外部账号登录、要管理员批准的人，与预先批准的邮箱。
 //
 // 批准给管理员等级、预先批准管理员等级，同给成员管理员等级一样要刚确认过是本人（RecentIdentity）。
@@ -30,11 +36,12 @@ type ApplicantService struct {
 	users       database.UserRepository
 	audit       AuditWriter
 	identity    RecentIdentity
+	limit       ApplyLimit
 }
 
 // NewApplicantService 创建 ApplicantService
-func NewApplicantService(applicants database.ApplicantRepository, preapproved database.PreapprovedEmailRepository, users database.UserRepository, audit AuditWriter, identity RecentIdentity) *ApplicantService {
-	return &ApplicantService{applicants: applicants, preapproved: preapproved, users: users, audit: audit, identity: identity}
+func NewApplicantService(applicants database.ApplicantRepository, preapproved database.PreapprovedEmailRepository, users database.UserRepository, audit AuditWriter, identity RecentIdentity, limit ApplyLimit) *ApplicantService {
+	return &ApplicantService{applicants: applicants, preapproved: preapproved, users: users, audit: audit, identity: identity, limit: limit}
 }
 
 // ApproveApplicant 批准，给 role 级；seen 是动手的人看到他在哪一步（没通过的也能改成批准）。他下一次登录就进来
@@ -59,7 +66,8 @@ func (s *ApplicantService) DeleteApplicant(ctx context.Context, userID int64) er
 	return s.applicants.DeleteRejected(ctx, userID)
 }
 
-// PreapproveEmail 把一个邮箱加进预先批准的名单。对已经是成员、没有通过的人不起作用，不加（*model.PreapprovalRefused）
+// PreapproveEmail 把一个邮箱加进预先批准的名单。对已经是成员、没有通过的人不起作用，不加（*model.PreapprovalRefused）；
+// 配置不许他来申请的照加，在结果里说（名单不越过配置）
 func (s *ApplicantService) PreapproveEmail(ctx context.Context, by model.Operator, email string, role int) (*model.PreapprovalAdded, error) {
 	email = database.NormalizeEmail(email)
 	if parsed, err := mail.ParseAddress(email); err != nil || parsed.Address != email {
@@ -137,6 +145,8 @@ func (s *ApplicantService) effectOf(ctx context.Context, email string) (*model.P
 			added = &model.PreapprovalAdded{Effect: model.PreapprovalUnverified, Name: a.Label()}
 		}
 	}
+	comesAsNew := added.Effect == model.PreapprovalForNewcomer || added.Effect == model.PreapprovalLocalMember
+	added.OutsideAllowList = comesAsNew && !s.limit.Allows(email)
 	return added, nil
 }
 

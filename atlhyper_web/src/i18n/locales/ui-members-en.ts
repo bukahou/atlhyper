@@ -114,6 +114,7 @@ export const membersEn: typeof membersZh = {
       waiting_unverified: "“{name}” is waiting for approval with this email, but the provider hasn’t verified it, so the list doesn’t apply. Approve them directly under “Waiting for approval”.",
       local_member: "“{name}” is already a member who signs in with a password and has this email. Signing in with an external account gives them a second, separate account.",
     },
+    outsideAllowList: "The configuration limits who can ask for access, and this address is not on that list, so it is still refused. To let it in, add it to MASTER_OIDC_ALLOWED_EMAILS, or its domain to MASTER_OIDC_ALLOWED_DOMAINS.",
     remove: "Remove",
     removeTitle: "Remove from the list",
     removeBody: "Without “{email}” on the list, their first sign-in waits for approval. People who are already in aren’t affected.",

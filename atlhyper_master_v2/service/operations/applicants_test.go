@@ -8,13 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // applicants 批准、名单接真的 SQLite，动手的人与成员同 newMembers
 func (m *members) applicants() *ApplicantService {
-	return NewApplicantService(m.db.Applicants, m.db.Preapproved, m.db.User, m.db.Audit, NewRecentIdentity(m.sessions, "google"))
+	return NewApplicantService(m.db.Applicants, m.db.Preapproved, m.db.User, m.db.Audit, NewRecentIdentity(m.sessions, "google"), externallogin.AllowList{})
 }
 
 // apply 一个第一次来的人；邮箱是 <名字>@example.com，上游说验证过没有由 verified 定
@@ -182,11 +183,37 @@ func TestApplicants_PreapproveSaysWhatItMeans(t *testing.T) {
 	}
 }
 
+// 配置限制了谁能来申请、而这个邮箱不在里面：照加，说清楚他进不来；已经在等批准的人不再问那份配置，不这样说
+func TestApplicants_PreapproveOutsideTheAllowList(t *testing.T) {
+	m, ctx := newMembers(t), context.Background()
+	m.apply("waiting", true)
+	if err := m.db.LocalAccount.Create(ctx, &database.User{Username: "bob", Email: "bob@example.com", Role: 1, Status: 1}); err != nil {
+		t.Fatal(err)
+	}
+	s := NewApplicantService(m.db.Applicants, m.db.Preapproved, m.db.User, m.db.Audit, NewRecentIdentity(m.sessions, "google"),
+		externallogin.AllowList{Emails: []string{"dana@example.com"}, Domains: []string{"example.org"}})
+	for email, want := range map[string]model.PreapprovalAdded{
+		"new@example.com":     {Effect: model.PreapprovalForNewcomer, OutsideAllowList: true},
+		"bob@example.com":     {Effect: model.PreapprovalLocalMember, Name: "bob", OutsideAllowList: true},
+		"waiting@example.com": {Effect: model.PreapprovalForWaiting, Name: "waiting (google)"},
+		" Dana@Example.com":   {Effect: model.PreapprovalForNewcomer},
+		"new@Example.org":     {Effect: model.PreapprovalForNewcomer},
+		"new@sub.example.org": {Effect: model.PreapprovalForNewcomer, OutsideAllowList: true},
+	} {
+		if added, err := s.PreapproveEmail(ctx, m.ops, email, 1); err != nil || *added != want {
+			t.Errorf("%s：%+v %v，want %+v", email, added, err, want)
+		}
+	}
+	if emails, _ := m.db.Preapproved.List(ctx); len(emails) != 6 {
+		t.Errorf("都要加进去，得到 %d 条", len(emails))
+	}
+}
+
 // 清掉过期的：审计写不成也照样清，另记日志；清掉几个就说几个
 func TestApplicants_ExpireSurvivesAuditFailure(t *testing.T) {
 	m, ctx := newMembers(t), context.Background()
 	m.apply("old", true)
-	s := NewApplicantService(m.db.Applicants, m.db.Preapproved, m.db.User, brokenAudit{}, NewRecentIdentity(m.sessions, "google"))
+	s := NewApplicantService(m.db.Applicants, m.db.Preapproved, m.db.User, brokenAudit{}, NewRecentIdentity(m.sessions, "google"), externallogin.AllowList{})
 	if n, err := s.ExpireApplications(ctx, time.Now().Add(time.Minute)); err != nil || n != 1 {
 		t.Errorf("%d %v", n, err)
 	}

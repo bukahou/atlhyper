@@ -29,12 +29,12 @@ func withFirstAdmin(c *config.AppConfig) {
 	c.Server.ClientIPHeader = clientIPHeaderForTest
 }
 
-func newLocalRig(t *testing.T) *externalLoginRig {
+func newLocalRig(t *testing.T, configure ...func(*config.AppConfig)) *externalLoginRig {
 	t.Helper()
 	previous := config.GlobalConfig.Server.ClientIPHeader
 	config.GlobalConfig.Server.ClientIPHeader = clientIPHeaderForTest // 路由读全局配置
 	t.Cleanup(func() { config.GlobalConfig.Server.ClientIPHeader = previous })
-	return newExternalLoginRig(t, withFirstAdmin)
+	return newExternalLoginRig(t, append([]func(*config.AppConfig){withFirstAdmin}, configure...)...)
 }
 
 type created struct{ Data admin.CreatedUser }

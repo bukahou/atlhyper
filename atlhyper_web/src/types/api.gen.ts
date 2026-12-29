@@ -5205,6 +5205,8 @@ export interface components {
                 effect: "newcomer" | "waiting" | "waiting_unverified" | "local_member";
                 /** @description 库里的那个人怎么称呼；没有时为空 */
                 name: string;
+                /** @description 配置限制了谁能来申请（MASTER_OIDC_ALLOWED_EMAILS、MASTER_OIDC_ALLOWED_DOMAINS），这个邮箱不在里面：加是加了， 他来登录仍会被直接拒绝。没有限制、或他已经在等批准（不再问那份配置）时为 false */
+                outsideAllowList: boolean;
             };
         };
         PreapprovalFailure: {

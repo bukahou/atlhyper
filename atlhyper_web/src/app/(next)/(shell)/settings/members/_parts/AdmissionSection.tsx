@@ -92,8 +92,8 @@ function AdmissionDialogs({ dialog, roles, guard, onClose }: { dialog: Admission
       const add = (draft: PreapproveDraft) => {
         const action = async () => {
           const result = await preapprove.mutateAsync(draft);
-          if (result.effect === "newcomer") done(p.added)();
-          else setAdded(result); // 库里已经有用这个邮箱的人：弹窗换成说明
+          if (result.effect === "newcomer" && !result.outsideAllowList) done(p.added)();
+          else setAdded(result); // 库里已经有用这个邮箱的人，或配置挡着他：弹窗换成说明
         };
         void guard(action, { kind: "preapprove", draft } satisfies AdmissionDialog).catch(() => {}); // 没加成的原因写在弹窗里
       };
