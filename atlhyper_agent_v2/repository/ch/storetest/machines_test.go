@@ -42,6 +42,7 @@ func sendMachines(t *testing.T, now time.Time) {
 		list := []object{
 			gauge("node_load1", forgedLoad, at, map[string]any{"k8s.node.name": nodeName}), gauge("node_load5", forgedLoad, at, nil),
 			gauge(metrics.MetricOSInfo, 1, at, map[string]any{"pretty_name": "Ubuntu 24.04.1 LTS", "name": "Ubuntu"}),
+			gauge("node_uname_info", 1, at, map[string]any{"release": "6.8.0-1-generic", "machine": "x86_64", "nodename": nodeName}),
 			gauge("node_memory_MemTotal_bytes", 4e9, at, nil), gauge("node_memory_MemAvailable_bytes", 1e9, at, nil),
 			gauge("node_filesystem_size_bytes", 1e11, at, root), gauge("node_filesystem_avail_bytes", 4e10, at, root),
 			gauge("node_network_up", 1, at, device), gauge("node_boot_time_seconds", float64(now.Add(-time.Hour).Unix()), at, nil),
@@ -100,7 +101,7 @@ func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 		t.Fatalf("机器 %+v %v", list, err)
 	}
 	once, twice := list[0], list[1]
-	if once.OS != "Ubuntu 24.04.1 LTS" || once.CPU.UsagePct != 20 || once.CPU.Cores != 1 || once.Memory.UsagePct != 75 || once.GetPrimaryDisk() == nil || once.GetPrimaryDisk().UsagePct != 60 ||
+	if once.OS != "Ubuntu 24.04.1 LTS" || once.Kernel != "6.8.0-1-generic" || once.CPU.UsagePct != 20 || once.CPU.Cores != 1 || once.Memory.UsagePct != 75 || once.GetPrimaryDisk() == nil || once.GetPrimaryDisk().UsagePct != 60 ||
 		once.Networks[0].RxBytesPerSec != 1000 || once.Networks[0].Carrier == nil || once.Networks[0].Carrier.Drops != 0 {
 		t.Errorf("算出来的不对：%+v", once)
 	}
