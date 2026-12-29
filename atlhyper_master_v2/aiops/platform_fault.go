@@ -7,6 +7,7 @@ const (
 	MetricPodNetwork = "platform_pod_network"
 	MetricDiskWrite  = "platform_disk_write"
 	MetricEtcd       = "platform_etcd"
+	MetricDatastore  = "platform_datastore" // 同一项，k3s 不用 etcd 的
 	MetricClusterDNS = "platform_dns"
 )
 
@@ -18,20 +19,23 @@ const (
 	PlatformWriteStalled    = "write_stalled"    // 写入过了「严重」那条线
 	PlatformEtcdFailed      = "etcd_failed"      // API server 说 etcd 没答
 	PlatformEtcdSlow        = "etcd_slow"        // 答了，但很慢
-	PlatformAPIUnreachable  = "api_unreachable"  // API server 自己连不上
-	PlatformAPIUnhealthy    = "api_unhealthy"    // API server 说自己不正常，不是 etcd 的事
-	PlatformDNSOnePod       = "dns_one_pod"      // 有的 DNS Pod 答不上来
-	PlatformDNSAll          = "dns_all"          // 全都答不上来（不答，或说没有集群里的名字）
-	PlatformDNSSlow         = "dns_slow"         // 答得出，但很慢
-	PlatformDNSService      = "dns_service"      // 每个 Pod 都答，走 Service 地址不答
-	PlatformDNSOnBadNode    = "dns_on_bad_node"  // 不答的 DNS Pod 在出事的节点上：只作那台节点的证据
-	PlatformAPIBeyondBreak  = "api_beyond_break" // Agent 那台和别人之间不通时，别的节点上的 API server 也连不上：只作证据
+	PlatformDatastoreFailed = "datastore_failed" // 同上两种，k3s 不用 etcd 的
+	PlatformDatastoreSlow   = "datastore_slow"
+	PlatformAPIUnreachable  = "api_unreachable"   // API server 自己连不上
+	PlatformAPIUnhealthy    = "api_unhealthy"     // API server 说自己不正常，不是 etcd 的事
+	PlatformAPINotDatastore = "api_not_datastore" // 同上，k3s 不用 etcd 的：不是集群数据库的事
+	PlatformDNSOnePod       = "dns_one_pod"       // 有的 DNS Pod 答不上来
+	PlatformDNSAll          = "dns_all"           // 全都答不上来（不答，或说没有集群里的名字）
+	PlatformDNSSlow         = "dns_slow"          // 答得出，但很慢
+	PlatformDNSService      = "dns_service"       // 每个 Pod 都答，走 Service 地址不答
+	PlatformDNSOnBadNode    = "dns_on_bad_node"   // 不答的 DNS Pod 在出事的节点上：只作那台节点的证据
+	PlatformAPIBeyondBreak  = "api_beyond_break"  // Agent 那台和别人之间不通时，别的节点上的 API server 也连不上：只作证据
 )
 
 // IsPlatformSignal 这类证据说的是不是集群底层的事
 func IsPlatformSignal(signal string) bool {
 	switch signal {
-	case SignalPodNetwork, SignalDiskSlow, SignalEtcd, SignalClusterDNS:
+	case SignalPodNetwork, SignalDiskSlow, SignalEtcd, SignalDatastore, SignalClusterDNS:
 		return true
 	}
 	return false

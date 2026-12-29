@@ -2,7 +2,12 @@
 // 配置结构体定义：环境变量名与默认值写在字段标签上（caarlos0/env），这里是唯一出处。
 package config
 
-import "time"
+import (
+	"strings"
+	"time"
+
+	"AtlHyper/model_v3/cluster"
+)
 
 // SchedulerConfig 调度器配置
 type SchedulerConfig struct {
@@ -55,11 +60,48 @@ type ClickHouseConfig struct {
 	Endpoint string        `env:"AGENT_CLICKHOUSE_ENDPOINT"`                       // ClickHouse 地址，如 "clickhouse://localhost:9000"；为空则不连接（纯 K8s 模式）
 	Database string        `env:"AGENT_CLICKHOUSE_DATABASE" envDefault:"atlhyper"` // 数据库名
 	Timeout  time.Duration `env:"AGENT_CLICKHOUSE_TIMEOUT" envDefault:"10s"`       // 连接 / 查询超时
+	// QueryMemoryMiB 一条查询在 ClickHouse 上最多用多少内存，由安装包按 ClickHouse 自己的上限算；最多 4096
+	QueryMemoryMiB int `env:"AGENT_CLICKHOUSE_QUERY_MEMORY_MIB" envDefault:"4096"`
 	// ContractCheckDelay 存储就绪后隔多久第一次核对库里的数据与查询对不对得上。采集节点的部件比本程序晚起来时要隔一会儿，
 	// 不然会把「还没送到」报成「没有采」
 	ContractCheckDelay time.Duration `env:"AGENT_CONTRACT_CHECK_DELAY" envDefault:"0s"`
+	// ContainerLogNamespaces 各台节点上的 Agent 收哪些命名空间的容器日志（逗号隔开），由安装包告诉本程序：环境体检据此分清是没有设、还是设了没收到。
+	// NoLogNamespaces = 一个都没设（空的变量按没有给处理，说不出「没设」）；没有给 = 不知道，见 LogNamespaces
+	ContainerLogNamespaces string `env:"AGENT_CONTAINER_LOG_NAMESPACES"`
+	// ScrapeCiliumEnvoy / ScrapeCiliumDrops 采集器抓不抓 Cilium 的入口请求、丢包：与同一个 Pod 里生成采集器配置的那一步读同名的变量。
+	// 变量没有 = 不知道，见 Scrapes
+	ScrapeCiliumEnvoy *bool `env:"STATION_SCRAPE_CILIUM_ENVOY"`
+	ScrapeCiliumDrops *bool `env:"STATION_SCRAPE_CILIUM_DROPS"`
 	// NodeAgents 各台节点上装了往这里送节点指标的 Agent，由安装包告诉本程序：一直没收到时才说得出是送不到，而不是没有装
 	NodeAgents bool `env:"AGENT_NODE_AGENTS_INSTALLED" envDefault:"false"`
+}
+
+// NoLogNamespaces 一个命名空间都没设时安装包写的值：不会是命名空间的名字
+const NoLogNamespaces = "-"
+
+// LogNamespaces 设了要收容器日志的命名空间：一个都没设为空切片，不知道为 nil
+func (c ClickHouseConfig) LogNamespaces() []string {
+	if strings.TrimSpace(c.ContainerLogNamespaces) == "" {
+		return nil
+	}
+	out := []string{}
+	if c.ContainerLogNamespaces == NoLogNamespaces {
+		return out
+	}
+	for _, ns := range strings.Split(c.ContainerLogNamespaces, ",") {
+		if ns = strings.TrimSpace(ns); ns != "" {
+			out = append(out, ns)
+		}
+	}
+	return out
+}
+
+// Scrapes 采集器抓不抓 Cilium 的那两样；有一项没有告诉本程序时为 nil
+func (c ClickHouseConfig) Scrapes() *cluster.CollectorScrapes {
+	if c.ScrapeCiliumEnvoy == nil || c.ScrapeCiliumDrops == nil {
+		return nil
+	}
+	return &cluster.CollectorScrapes{CiliumEnvoy: *c.ScrapeCiliumEnvoy, CiliumDrops: *c.ScrapeCiliumDrops}
 }
 
 // NodeAgentsSince 从 now 起等各台节点上的 Agent；没有装时为零值

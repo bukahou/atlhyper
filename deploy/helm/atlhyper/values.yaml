@@ -2,6 +2,11 @@
 # Set once: the cluster is registered under this name on first start.
 clusterId: ""
 
+# How much CPU and memory everything asks for. Empty: the values below, for clusters of up to 3,000 Pods; about 2.8 GiB of memory are requested.
+# small: about 0.8 GiB, for one or a few small machines (4 GB of memory and more). It lowers the limits as well, and with them what the
+# Collector and ClickHouse allow themselves. Values you change below win. Volumes stay as they are. The README says which to choose.
+size: ""
+
 # AtlHyper's own images: <registry>/<repository>-{controller,station}:<tag>
 image:
   registry: ghcr.io

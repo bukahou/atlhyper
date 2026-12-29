@@ -49,7 +49,7 @@ func TestQueryService_OperationOverTime(t *testing.T) {
 	if after["requests"] != 60.0 || after["p95Ms"] != 1450.0 || after["errors"] != 1.0 || after["errorPct"] != 1.0 {
 		t.Errorf("后来的一段：%v", late)
 	}
-	if few := at(now.Add(-time.Hour), now, "POST /login"); !strings.Contains(few["note"].(string), "只有 10 个请求") {
+	if few := at(now.Add(-time.Hour), now, "POST /login"); !strings.Contains(few["note"].(string), "只收到 10 个请求") {
 		t.Errorf("次数太少要写明：%v", few)
 	}
 	none := at(now.Add(-time.Hour), now, "POST /signin")
@@ -95,7 +95,7 @@ func TestQueryService_ReleaseCompare(t *testing.T) {
 	if op["before"].(map[string]any)["p95Ms"] != 310.0 || op["after"].(map[string]any)["requests"] != 9.0 {
 		t.Errorf("接口前后：%v", op)
 	}
-	if note := got["note"].(string); !strings.Contains(note, "发布后只有 9 个请求") || strings.Contains(note, "发布前只有") {
+	if note := got["note"].(string); !strings.Contains(note, "发布后只收到 9 个请求") || strings.Contains(note, "发布前只收到") {
 		t.Errorf("少的一边写明：%v", note)
 	}
 	if svc := got["service"].(map[string]any); svc["verdict"].(map[string]any)["status"] != "worse" || svc["after"].(map[string]any)["p95Ms"] != 193.0 {

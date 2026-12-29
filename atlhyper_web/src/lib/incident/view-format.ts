@@ -71,6 +71,7 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
     case "pod_network":
     case "disk_slow":
     case "etcd":
+    case "datastore":
     case "cluster_dns":
       return texts.platformReasons?.[reason] ?? texts.otherReason ?? reason;
   }
@@ -255,6 +256,7 @@ const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   pod_network: "red",
   disk_slow: "red",
   etcd: "red",
+  datastore: "red",
   cluster_dns: "red",
   restarts: "amber",
   resource: "amber",

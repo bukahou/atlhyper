@@ -113,7 +113,8 @@ func (c *Concentrator) Ingest(
 			P50Ms:       svc.P50Ms,
 			P95Ms:       svc.P95Ms,
 			P99Ms:       svc.P99Ms,
-			ErrorCount:  svc.ErrorCount,
+			ErrorCount:  svc.EstimatedErrors(),
+			Weight:      svc.Weight,
 		})
 	}
 }

@@ -28,6 +28,9 @@ type cannedRows struct {
 }
 
 func (c *cannedRows) Query(_ context.Context, q string, args ...any) (sdk.Rows, error) {
+	if err := refusedByDriver(q, args); err != nil {
+		return nil, err
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.queries, c.args = append(c.queries, q), append(c.args, args)
@@ -83,7 +86,7 @@ func hourRange(from, to time.Time) command.HourRange { return command.HourRange{
 // 每份的行读成可以相加的统计：耗时分布能算出分位数，工作负载、最近一个慢请求照带
 func TestTraceHours_Reads(t *testing.T) {
 	b := func(ms uint64) uint16 { return apm.LatencyBucketOf(ms * 1e6) }
-	stats := []any{uint64(3), uint64(1), uint64(130e6), uint64(10e6), uint64(100e6), []uint16{b(10), b(20), b(100)}, []uint64{1, 1, 1}}
+	stats := []any{uint64(3), uint64(1), uint64(130e6), uint64(10e6), uint64(100e6), []uint16{b(10), b(20), b(100)}, []uint64{1, 1, 1}, 30.04}
 	row := func(before, after []any) []any { return append(append(before, stats...), after...) }
 	client := &cannedRows{byText: map[string][][]any{
 		"maxIf(Timestamp": {row([]any{testHour, "checkout", "shop", "prod"}, []any{"checkout", "shop", "Deployment/checkout", "checkout-1", testHour.Add(time.Minute), time.Unix(0, 0)})},
@@ -116,6 +119,9 @@ func TestTraceHours_Reads(t *testing.T) {
 	var c apm.LatencyCounts
 	if err := c.Add(s.Latency, s.MinNs, s.MaxNs); err != nil || apm.RoundTo(c.QuantileMs(1), 0) != 100 {
 		t.Errorf("耗时分布：%v，最长 %v", err, c.QuantileMs(1))
+	}
+	if s.Estimated != 30 { // 只送来一成：收到 3 个，一共约 30 个
+		t.Errorf("估计一共 %v 个", s.Estimated)
 	}
 	if o := got.Operations[0]; o.Operation != "GET /orders/{id}" || o.Service != "checkout" || o.SumNs != 130e6 {
 		t.Errorf("接口：%+v", o)
@@ -172,7 +178,7 @@ func TestTraceHours_Bounded(t *testing.T) {
 // 行数到了上限标截断；一行读不了、查询失败都是这一次失败，⛔ 不少算一截
 func TestTraceHours_NeverPartial(t *testing.T) {
 	q := repository.HourStatsQuery{Parts: []string{apm.HourPartOperations}, Ranges: []command.HourRange{hourRange(testHour, testHour.Add(time.Hour))}}
-	one := []any{testHour, "checkout", "shop", "", "GET /", uint64(1), uint64(0), uint64(1e6), uint64(1e6), uint64(1e6), []uint16{320}, []uint64{1}}
+	one := []any{testHour, "checkout", "shop", "", "GET /", uint64(1), uint64(0), uint64(1e6), uint64(1e6), uint64(1e6), []uint16{320}, []uint64{1}, 1.0}
 	full := make([][]any, maxHourRows)
 	for i := range full {
 		full[i] = one
@@ -180,6 +186,9 @@ func TestTraceHours_NeverPartial(t *testing.T) {
 	got, err := NewHourStatsRepository(&cannedRows{byText: map[string][][]any{"AS operation": full}}).TraceHours(context.Background(), q)
 	if err != nil || !got.Truncated {
 		t.Errorf("到了上限：截断 %v，%v", got.Truncated, err)
+	}
+	if got.Operations[0].Estimated != 0 {
+		t.Errorf("没有采样的不带估计：%v", got.Operations[0].Estimated)
 	}
 	broken := append([]any{}, one...)
 	broken[11] = []uint64{1, 2}

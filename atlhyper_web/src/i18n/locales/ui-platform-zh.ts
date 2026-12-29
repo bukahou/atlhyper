@@ -24,7 +24,7 @@ export const platformZh = {
   /** 主控是旧版、没有这个接口时 */
   oldMaster: "集群底层：主控是旧版，还不看这一项",
   tones: { ok: "正常", warn: "留意", crit: "出事", unknown: "不知道" },
-  rows: { node_network: "节点之间", disk_write: "磁盘写入", etcd: "etcd", dns: "集群 DNS" } as Record<PlatformRowKey, string>,
+  rows: { node_network: "节点之间", disk_write: "磁盘写入", etcd: "etcd", datastore: "集群数据库", dns: "集群 DNS" } as Record<PlatformRowKey, string>,
   words: {
     "platform.unknown.no_snapshot": "还没有收到这个集群的快照",
     "platform.unknown.old_agent": "这个集群的 Station 或 v3 的 Agent 版本较旧，不查这一项，升级之后才有",
@@ -65,6 +65,13 @@ export const platformZh = {
     "platform.etcd.no_endpoints": "找不到 API server 的地址",
     "platform.etcd.forbidden": "Station 没有权限问 API server 的健康状态",
     "platform.etcd.never_answered": "从 {since} Station 启动起，API server 一次都没答过",
+    "platform.datastore.ok": "{count} 个 API server 的集群数据库都答得上，最慢 {ms}",
+    "platform.datastore.pending": "{node} 的集群数据库不正常，已经 {rounds} 轮，满 {need} 轮算出事",
+    "platform.datastore.failed": "{node} 上的 API server 说集群数据库没答",
+    "platform.datastore.slow": "{node} 上的集群数据库答得很慢：{ms}",
+    "platform.datastore.api_unhealthy": "{node} 上的 API server 说自己不正常，不是集群数据库的事",
+    "platform.datastore.majority": "{total} 个 API server 里有 {bad} 个不正常（连不上，或它的集群数据库不正常）",
+    "platform.datastore.node_down": "{node} 不就绪或刚回来，它上面的集群数据库先不判",
     "platform.dns.ok": "{count} 个 DNS 的 Pod 都答得上，最慢 {ms}",
     "platform.dns.pending": "{target} 答不上来或很慢，已经 {rounds} 轮，满 {need} 轮算出事",
     "platform.dns.one_pod": "{total} 个 DNS 的 Pod 里有 {bad} 个答不上来（{target}）：一部分查询可能会慢",

@@ -256,7 +256,7 @@ One command installs the Master, a Station and an Agent on every node into one n
 
 You need:
 
-- Kubernetes 1.29 or later and Helm 3.14 or later.
+- Kubernetes 1.29 or later with Linux nodes (amd64 or arm64), and Helm 3.14 or later. See [Supported environments](#supported-environments).
 - A default StorageClass (or `persistence.storageClass`) and 21 GiB of volumes.
 - Permission to create ClusterRoles.
 - metrics-server is recommended: it provides the CPU and memory use of nodes and Pods.
@@ -272,6 +272,17 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
+**v4 has not been released yet**, so the images this command asks for do not exist. Until then take the `dev` branch and name the images yourself, the newest `dev-…` tag of [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller) and of [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station). The two tags usually differ: an image is built only when its part changed.
+
+```bash
+git clone --branch dev https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster \
+  --set master.imageTag=<controller-tag> --set station.imageTag=<station-tag>
+```
+
 `clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller) and [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) images; when their tags differ, set `master.imageTag` and `station.imageTag`.
 
 Open the web UI and sign in as `admin` with the generated password:
@@ -281,9 +292,16 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # then open http://localhost:8080
 ```
 
+Then open **Environment check** (linked at the top of the overview while something is missing, and always found through ⌘K): it lists what was recognized in your cluster, which data arrives, and how to turn on what does not.
+
 By default the web UI and the API are reachable only inside the cluster: no Ingress, NodePort or LoadBalancer is created. To publish the web UI, use `ingress.*` or `gateway.*` (Gateway API) and serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost.
 
+#### Send data from your applications
+
 Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP). Traces of health checks are not kept: `/actuator/health`, `/healthz`, `/livez`, `/readyz`, `/health` and `/-/healthy`, `/-/ready`.
+
+- **If applications send only a share of their traces**, requests per second and request counts are scaled back up as long as the traces say what the share is (the `ot=th:` entry of `tracestate`, which the Collector's `probabilistic_sampler` writes). The samplers the SDKs use by default do not write it. If the application also sends the metric `http.server.request.duration`, AtlHyper compares the two and marks the service; the counts then cover only what arrived. Error rate and latency are right in both cases.
+- **If they send through a Collector of your own**, add its `k8sattributes` processor. Without the names of the Pods in the data, AtlHyper cannot tell where a service runs.
 
 #### What is installed
 
@@ -294,6 +312,16 @@ Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-colle
 | `atlhyper-agent-…` | The Agent, one Pod per node | `node-exporter`, `collector` | - |
 
 The chart always installs a Master together with one Station. It cannot yet install a Station alone that reports to a Master in another cluster.
+
+#### Supported environments
+
+| | Environments | What to know |
+|---|---|---|
+| **Supported** | Kubernetes you run yourself and k3s, 1.29 or later; Linux nodes on amd64 and arm64; applications that send OpenTelemetry, and applications that send nothing | A problem here is a bug, please report it. Requests, error rate and latency of the ingress come from the Cilium Gateway API only so far; with ingress-nginx and Traefik you see the external probes |
+| **Works, with gaps** | EKS, GKE and AKS with ordinary nodes; Envoy Gateway, Istio, Linkerd; OpenShift; applications that only have Prometheus metrics | The control plane of a managed cluster cannot be seen. Other gateways and service meshes: external probes only. OpenShift must allow the Agents (host network, file system of the node), and its Routes are not read. Prometheus metrics of applications are not collected |
+| **Not supported** | Windows nodes; GKE Autopilot and EKS Fargate; clusters with IPv6 only; request figures of F5's NGINX Ingress Controller; ingress that is not HTTP; machines outside a cluster | Windows nodes in a mixed cluster are left alone, the rest works. Autopilot and Fargate do not allow the Agents. The telemetry ports listen on IPv4 |
+
+So far AtlHyper has run for longer only on Kubernetes 1.32 with Cilium. The rest of this table comes from the documentation of those products and from tests without a real cluster, so tell us when something differs.
 
 #### Common settings
 
@@ -349,7 +377,15 @@ The list replaces the previous one. `--set agent.containerLogs.namespaces=null` 
 
 #### Size
 
-The full installation requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.3 CPU, 192 MiB and 1 GiB.
+The full installation requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.3 CPU, 192 MiB and 1 GiB. With `size=small` it requests 0.23 CPU and 0.7 GiB of memory, plus 20m CPU and 88 MiB per node; the volumes stay the same.
+
+| Your machines | Choose | What it means |
+|---------------|--------|---------------|
+| One or a few with 4 to 8 GB of memory, up to about 500 Pods and a few dozen services | `--set size=small` | Everything together may use at most 2.8 GiB on the machine that runs all of it |
+| At least 16 GB on the machine that runs the Station, up to 3,000 Pods | the default | The Station alone may use up to 11.5 GiB, almost all of it for ClickHouse and the Collector |
+| More Pods | the default with higher limits | See the second table |
+
+Machines with 2 GB are too small. On a simulated cluster with 120 Pods and 20 services that send traces, the Master peaked at 87 MB and the `station` container at 43 MB; with 500 Pods and 50 services at 90 and 107 MB. ClickHouse and the Collector have not been measured on such a small machine yet. `size=small` replaces only the values you have not changed, and `--set size=` returns to the default.
 
 How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, shortly after the installation and before any application sent data, the programs held this much memory: Master 38 MiB (it did not serve the web UI yet, which adds about 4 MiB), Station 306 MiB and each Agent 42 MiB. Later, with 9 application services sending data, a single reading of `kubectl top`, which also counts cached files, showed about 620 MiB for the Station (`station` 56, `collector` 194, `clickhouse` 373) and 50 to 70 MiB for each Agent, which also collected the container logs of one namespace. Take these as rough figures: the Agents have read the kubelet only since then, which adds an estimated 10 MiB each. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
 
@@ -594,7 +630,8 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | What you see | Where to look |
 |--------------|---------------|
 | The whole cluster is shown as offline | The Station: the log of `station`. If its Pod does not start at all, `describe` says why, for example that its volume cannot be attached |
-| Resources are shown, but for traces, logs and metrics the page says that the data source (ClickHouse) is unreachable | ClickHouse in the Station. The status of the Pod is `Init:2/3` while ClickHouse starts, and `Init:CrashLoopBackOff` when it cannot, for example because its volume is full: see "A larger volume" under [Upgrade](#upgrade). With `Running` and `2/3` ready, look at the log of `collector` |
+| Resources are shown, but for traces, logs and metrics the page says that the data source (ClickHouse) is unreachable | ClickHouse in the Station. The status of the Pod is `Init:3/4` while ClickHouse starts, and `Init:CrashLoopBackOff` when it cannot, for example because its volume is full: see "A larger volume" under [Upgrade](#upgrade). With `Running` and `2/3` ready, look at the log of `collector` |
+| The Pod of the Station stays in `Init:CrashLoopBackOff` and the log of `check-clickhouse-cpu` names AVX2 | The CPU of that node is too old for the ClickHouse image you set. The official images from 26.6 on need AVX2, which processors from before 2013 and many small ones (Celeron, Atom) do not have. The default, 24.8, runs without it; the newest long-term support version that does is 26.3: `--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`. There is no official image of newer versions for such machines, only a program to download. The rest of AtlHyper keeps working meanwhile |
 | Traces, logs or metrics of an application are missing | The address the application sends to, then the log of `collector` in the Station |
 | The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node; choose others with `agent.ports`, as for a [second installation](#a-second-installation-in-the-same-cluster). Restarting again and again: its log |
 | Nodes have metrics, but not how much their Pods use | The log of `collector` in the Agents, lines with `kubeletstats`. The kubelet must accept service account tokens (the default) and listen on `agent.kubelet.port` |
@@ -762,6 +799,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `AGENT_KUBECONFIG` | No | - | kubeconfig path; falls back to `KUBECONFIG`, then to in-cluster configuration |
 | `AGENT_CLICKHOUSE_ENDPOINT` | No | - | ClickHouse address (e.g. `clickhouse://localhost:9000`); empty means Kubernetes-only mode |
 | `AGENT_CLICKHOUSE_DATABASE` | No | `atlhyper` | ClickHouse database |
+| `AGENT_CLICKHOUSE_QUERY_MEMORY_MIB` | No | `4096` | The most memory one query may use in ClickHouse, at most 4096. The chart sets half of the memory limit of ClickHouse |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | - | Where the Station sends external probe results. When unset, probes still run but SLO has no external view |
 | `AGENT_PROBE_INTERVAL`, `AGENT_PROBE_TIMEOUT`, `AGENT_PROBE_CONFIG_INTERVAL` | No | see config | External probe timing; each domain's own interval is set in the web UI |
 | `AGENT_HEALTH_ADDR` | No | `:8082` | Health check address |

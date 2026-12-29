@@ -1,7 +1,9 @@
 package world
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -20,6 +22,7 @@ func (w *World) Nodes() (out []*corev1.Node) {
 			"topology.kubernetes.io/region": "region-1", "topology.kubernetes.io/zone": fmt.Sprintf("region-1%c", 'a'+i%3), "node-pool": "general"}
 		n := &corev1.Node{ObjectMeta: w.meta(7, "", name, i, labels, nil)}
 		n.Annotations = map[string]string{"node.alpha.kubernetes.io/ttl": "0", "volumes.kubernetes.io/controller-managed-attach-detach": "true"}
+		maps.Copy(n.Annotations, w.Flavor.NodeAnnotations)
 		n.Spec = corev1.NodeSpec{PodCIDR: fmt.Sprintf("127.%d.%d.0/24", 16+i/250, i%250), ProviderID: "example:///region-1a/" + name}
 		size := corev1.ResourceList{}
 		for k, v := range quantities("8", "32Gi") {
@@ -27,7 +30,7 @@ func (w *World) Nodes() (out []*corev1.Node) {
 		}
 		size[corev1.ResourcePods] = *quantityOf("110")
 		n.Status = corev1.NodeStatus{Capacity: size, Allocatable: size, Addresses: []corev1.NodeAddress{{Type: corev1.NodeInternalIP, Address: nodeIP(i)}, {Type: corev1.NodeHostName, Address: name}},
-			NodeInfo: corev1.NodeSystemInfo{MachineID: uid(8, i, 0), SystemUUID: uid(9, i, 0), BootID: uid(10, i, 0), KernelVersion: "6.8.0-45-generic", OSImage: "Ubuntu 24.04 LTS", ContainerRuntimeVersion: "containerd://1.7.22", KubeletVersion: "v1.33.1", OperatingSystem: "linux", Architecture: "amd64"}}
+			NodeInfo: corev1.NodeSystemInfo{MachineID: uid(8, i, 0), SystemUUID: uid(9, i, 0), BootID: uid(10, i, 0), KernelVersion: "6.8.0-45-generic", OSImage: "Ubuntu 24.04 LTS", ContainerRuntimeVersion: "containerd://1.7.22", KubeletVersion: cmp.Or(w.Flavor.Kubelet, "v1.33.1"), OperatingSystem: "linux", Architecture: "amd64"}}
 		for _, c := range []corev1.NodeConditionType{corev1.NodeMemoryPressure, corev1.NodeDiskPressure, corev1.NodePIDPressure, corev1.NodeReady} {
 			status := corev1.ConditionFalse
 			if c == corev1.NodeReady {

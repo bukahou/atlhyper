@@ -22,7 +22,7 @@ export const platformJa = {
   /** 主控が旧版でこの API がないとき */
   oldMaster: "クラスタの土台：主制御が旧バージョンのため、まだ確認していません",
   tones: { ok: "正常", warn: "注意", crit: "異常", unknown: "不明" },
-  rows: { node_network: "ノード間", disk_write: "ディスク書き込み", etcd: "etcd", dns: "クラスタ DNS" } as Record<PlatformRowKey, string>,
+  rows: { node_network: "ノード間", disk_write: "ディスク書き込み", etcd: "etcd", datastore: "クラスタのデータベース", dns: "クラスタ DNS" } as Record<PlatformRowKey, string>,
   words: {
     "platform.unknown.no_snapshot": "このクラスタのスナップショットをまだ受け取っていません",
     "platform.unknown.old_agent": "このクラスタの Station または v3 の Agent は古いバージョンで、この項目を確認しません。更新が必要です",
@@ -63,6 +63,13 @@ export const platformJa = {
     "platform.etcd.no_endpoints": "API server のアドレスが見つかりません",
     "platform.etcd.forbidden": "Station に API server のヘルスチェックを読む権限がありません",
     "platform.etcd.never_answered": "{since} の Station 起動以来、API server が一度も応答していません",
+    "platform.datastore.ok": "{count} 台の API server のクラスタデータベースがすべて応答しています。最も遅くて {ms}",
+    "platform.datastore.pending": "{node} のクラスタデータベースが異常です（{rounds} 回目、{need} 回続くと問題とみなします）",
+    "platform.datastore.failed": "{node} の API server によるとクラスタデータベースが応答していません",
+    "platform.datastore.slow": "{node} のクラスタデータベースの応答が遅い：{ms}",
+    "platform.datastore.api_unhealthy": "{node} の API server が異常を報告しています（クラスタデータベースではありません）",
+    "platform.datastore.majority": "{total} 台の API server のうち {bad} 台が異常です（接続できない、またはクラスタデータベースが異常）",
+    "platform.datastore.node_down": "{node} は NotReady か復帰直後のため、そのクラスタデータベースはまだ判定しません",
     "platform.dns.ok": "{count} 個の DNS Pod がすべて応答しています。最も遅くて {ms}",
     "platform.dns.pending": "{target} が正しく応答しないか遅い状態です（{rounds} 回目、{need} 回続くと問題とみなします）",
     "platform.dns.one_pod": "{total} 個の DNS Pod のうち {bad} 個が正しく応答しません（{target}）。一部の問い合わせが遅くなる可能性があります",

@@ -172,6 +172,7 @@ type fakeCmds struct {
 	series      []probe.HostBuckets
 	opened      []probe.FirstOpened // 历史里各域名第一次打开成功
 	lastFailure []probe.Attempt
+	bars        []probe.HostBuckets
 	failSub     string         // 只让这个子动作失败（旧版 Agent 不认得的子动作）
 	params      map[string]any // 最近一条 last_failure 的参数
 	openedSince []string       // 每一条 first_opened 的回看
@@ -211,6 +212,9 @@ func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateComman
 		out = f.opened
 	case command.ProbesBars:
 		out = []probe.HostBuckets{{Host: "shop.example.com", Buckets: []probe.Bucket{{At: now.Truncate(30 * time.Minute).Format(time.RFC3339), Count: 60, Class2: 60}}}}
+		if f.bars != nil {
+			out = f.bars
+		}
 	}
 	b, _ := json.Marshal(out)
 	return &command.Result{Success: true, Output: string(b)}, nil

@@ -31,10 +31,14 @@ type shape struct {
 	ms    func(t time.Time, rng *rand.Rand) float64
 	fails func(t time.Time) float64
 	logs  func(t time.Time) float64
+	// kept 送来几成链路（nil = 全送）；mute 送来的没写比例
+	kept func(t time.Time) float64
+	mute bool
 }
 
 type simSlotData struct {
 	n, errs, logs, sum float64
+	total              float64 // 按写着的比例，一共几个
 	latest             int64
 	bins               map[int]float64
 }
@@ -58,7 +62,14 @@ func poissonOf(rng *rand.Rand, mean float64) float64 {
 }
 
 func (s shape) slot(rng *rand.Rand, t time.Time, d time.Duration) simSlotData {
-	out := simSlotData{n: poissonOf(rng, s.rate(t)*d.Seconds()), bins: map[int]float64{}}
+	kept := 1.0
+	if s.kept != nil {
+		kept = s.kept(t)
+	}
+	out := simSlotData{n: poissonOf(rng, s.rate(t)*kept*d.Seconds()), bins: map[int]float64{}}
+	if out.total = out.n; !s.mute {
+		out.total /= kept
+	}
 	if s.logs != nil {
 		out.logs = poissonOf(rng, s.logs(t)*d.Seconds())
 	}
@@ -96,7 +107,7 @@ func quantileOf(bins *[simBins]float64, total, q float64) float64 {
 func hourRow(slots []simSlotData, hour time.Time) *cluster.ServicesHour {
 	bins, sum := [simBins]float64{}, simSlotData{}
 	for _, s := range slots {
-		sum.n, sum.errs, sum.logs, sum.sum = sum.n+s.n, sum.errs+s.errs, sum.logs+s.logs, sum.sum+s.sum
+		sum.n, sum.total, sum.errs, sum.logs, sum.sum = sum.n+s.n, sum.total+s.total, sum.errs+s.errs, sum.logs+s.logs, sum.sum+s.sum
 		for i, n := range s.bins {
 			bins[i] += n
 		}
@@ -120,7 +131,7 @@ func hourRow(slots []simSlotData, hour time.Time) *cluster.ServicesHour {
 	out := &cluster.ServicesHour{LogsStored: true, Logs: []logmodel.HourLogs{{Service: "app", Namespace: "shop", Environment: "prod", Severity: "ERROR", Count: int64(sum.logs)}}}
 	if sum.n > 0 {
 		out.Services = []apm.HourService{{Hour: hour.Unix(), Name: "app", Namespace: "shop", Environment: "prod", RequestStats: apm.RequestStats{
-			Count: int64(sum.n), Errors: int64(sum.errs), SumNs: uint64(sum.sum * 1e6), MinNs: 1, MaxNs: 1e14, Latency: encoded}}}
+			Count: int64(sum.n), Errors: int64(sum.errs), SumNs: uint64(sum.sum * 1e6), MinNs: 1, MaxNs: 1e14, Latency: encoded, Estimated: sum.total}}}
 	}
 	return out
 }
@@ -165,7 +176,7 @@ func play(t *testing.T, s shape, seed uint64, lasts time.Duration) []simFinding 
 		}
 		sum := simSlotData{}
 		for _, w := range window {
-			sum.n, sum.errs, sum.sum, sum.latest = sum.n+w.n, sum.errs+w.errs, sum.sum+w.sum, max(sum.latest, w.latest)
+			sum.n, sum.total, sum.errs, sum.sum, sum.latest = sum.n+w.n, sum.total+w.total, sum.errs+w.errs, sum.sum+w.sum, max(sum.latest, w.latest)
 		}
 		logs := 0.0
 		for _, w := range window[max(len(window)-10, 0):] {
@@ -176,7 +187,7 @@ func play(t *testing.T, s shape, seed uint64, lasts time.Duration) []simFinding 
 			otel.LogsSummary.ServiceErrors = append(otel.LogsSummary.ServiceErrors, logmodel.ServiceErrorCount{Namespace: "shop", Service: "app", Environment: "prod", Count: int64(logs)})
 		}
 		if sum.n > 0 {
-			otel.APMServices = []apm.APMService{{Namespace: "shop", Name: "app", Environment: "prod", SpanCount: int64(sum.n), ErrorCount: int64(sum.errs), AvgDurationMs: sum.sum / sum.n,
+			otel.APMServices = []apm.APMService{{Namespace: "shop", Name: "app", Environment: "prod", SpanCount: int64(sum.n), ErrorCount: int64(sum.errs), Weight: apm.WeightOf(int64(sum.n), sum.total), AvgDurationMs: sum.sum / sum.n,
 				P50Ms: quantileOf(&bins, sum.n, 0.5), P95Ms: quantileOf(&bins, sum.n, 0.95), P99Ms: quantileOf(&bins, sum.n, 0.99), LatestSpanUnixNano: sum.latest}}
 		}
 		for _, f := range tracker.Observe(Round{ClusterID: "east", At: now, OTel: otel, Around: quietAround()}) {

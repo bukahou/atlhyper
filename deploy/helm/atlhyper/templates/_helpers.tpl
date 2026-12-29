@@ -4,6 +4,7 @@
 */}}
 {{- define "atlhyper.fullname" -}}
 {{- include "atlhyper.rejectRenamedValues" . -}}
+{{- include "atlhyper.applySize" . -}}
 {{- if contains .Chart.Name .Release.Name -}}
 {{- .Release.Name | trunc 40 | trimSuffix "-" -}}
 {{- else -}}
@@ -99,11 +100,14 @@ fsGroup: {{ . }}
 fsGroupChangePolicy: OnRootMismatch
 {{- end }}
 
+{{/* 只上 Linux 的节点（镜像都是 Linux 的），另加用户自己写的。参数：nodeSelector */}}
+{{- define "atlhyper.nodeSelector" -}}
+nodeSelector: {{- merge (deepCopy (default dict .)) (dict "kubernetes.io/os" "linux") | toYaml | nindent 2 }}
+{{- end }}
+
 {{/* 调度设置。参数：组件的 values */}}
 {{- define "atlhyper.scheduling" -}}
-{{- with .nodeSelector }}
-nodeSelector: {{- toYaml . | nindent 2 }}
-{{- end }}
+{{ include "atlhyper.nodeSelector" .nodeSelector }}
 {{- with .tolerations }}
 tolerations: {{- toYaml . | nindent 2 }}
 {{- end }}

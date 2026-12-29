@@ -16,18 +16,21 @@ import (
 // totals 一组请求加起来的统计
 type totals struct {
 	count, errors int64
+	estimated     float64 // 按采样的比例估计一共几个；没有采样时与 count 一样
 	sumNs         uint64
 	latency       apm.LatencyCounts
 }
 
 func (t *totals) add(s apm.RequestStats) error {
 	t.count += s.Count
+	t.estimated += s.Total()
 	t.errors += s.Errors
 	t.sumNs += s.SumNs
 	return t.latency.Add(s.Latency, s.MinNs, s.MaxNs)
 }
 
 func (t *totals) successRate() float64 { return 1 - float64(t.errors)/float64(t.count) }
+func (t *totals) weight() float64      { return apm.WeightOf(t.count, t.estimated) }
 func (t *totals) avgMs() float64       { return float64(t.sumNs) / float64(t.count) / 1e6 }
 
 // pctMs 分位数（毫秒，两位小数，与 Agent 现查时同样的舍入）
@@ -102,10 +105,11 @@ func servicesOf(g *gathered, w span) ([]apm.APMService, error) {
 		row.SpanCount, row.ErrorCount = t.count, t.errors
 		row.SuccessRate, row.AvgDurationMs = apm.RoundTo(t.successRate(), 4), apm.RoundTo(t.avgMs(), 2)
 		row.P50Ms, row.P95Ms, row.P99Ms = t.pctMs(0.5), t.pctMs(0.95), t.pctMs(0.99)
-		row.RPS = apm.RoundRPS(float64(t.count) / float64(w.seconds()))
+		row.RPS, row.Weight = apm.RoundRPS(t.estimated/float64(w.seconds())), t.weight()
 		out = append(out, *row)
 	}
 	slices.SortFunc(out, func(a, b apm.APMService) int { return compareRefs(a.Ref(), b.Ref()) })
+	apm.DropForwardedPlaces(out)
 	return out, nil
 }
 
@@ -129,7 +133,7 @@ func operationsOf(g *gathered, w span) ([]apm.OperationStats, error) {
 		out = append(out, apm.OperationStats{
 			ServiceName: k.Name, Namespace: k.Namespace, Environment: k.Environment, OperationName: k.operation,
 			SpanCount: t.count, ErrorCount: t.errors, SuccessRate: apm.RoundTo(t.successRate(), 4), AvgDurationMs: apm.RoundTo(t.avgMs(), 2),
-			P50Ms: t.pctMs(0.5), P95Ms: t.pctMs(0.95), P99Ms: t.pctMs(0.99), RPS: apm.RoundRPS(float64(t.count) / float64(w.seconds())),
+			P50Ms: t.pctMs(0.5), P95Ms: t.pctMs(0.95), P99Ms: t.pctMs(0.99), RPS: apm.RoundRPS(t.estimated / float64(w.seconds())), Weight: t.weight(),
 		})
 	}
 	slices.SortFunc(out, func(a, b apm.OperationStats) int {
@@ -173,14 +177,14 @@ func servicesSeriesOf(g *gathered, w span, step int64) (*apm.ServicesTimeSeries,
 		}
 		t := sums[k]
 		last := &out.Services[len(out.Services)-1]
-		last.Points = append(last.Points, apm.TimePoint{Timestamp: time.Unix(k.bucket, 0).UTC(), RPS: rpsIn(t.count, k.bucket, step, w),
+		last.Points = append(last.Points, apm.TimePoint{Timestamp: time.Unix(k.bucket, 0).UTC(), RPS: rpsIn(t.estimated, k.bucket, step, w), Weight: t.weight(),
 			SuccessRate: apm.RoundTo(t.successRate(), 4), P95Ms: t.pctMs(0.95)})
 	}
 	return out, nil
 }
 
-func rpsIn(count, bucket, step int64, w span) float64 {
-	return apm.RoundRPS(float64(count) / apm.BucketSeconds(time.Unix(bucket, 0), step, w.from, w.to))
+func rpsIn(requests float64, bucket, step int64, w span) float64 {
+	return apm.RoundRPS(requests / apm.BucketSeconds(time.Unix(bucket, 0), step, w.from, w.to))
 }
 
 // serviceSeriesOf 一个服务的曲线；scope 不分命名空间、不分环境时合在一起
@@ -205,8 +209,8 @@ func serviceSeriesOf(g *gathered, w span, step int64, service string, scope apm.
 	slices.Sort(buckets)
 	for _, b := range buckets[max(0, len(buckets)-command.MaxHistoryBuckets):] { // 到了上限时留最新的
 		t := sums[b]
-		out.Points = append(out.Points, apm.TimePoint{Timestamp: time.Unix(b, 0).UTC(), RPS: rpsIn(t.count, b, step, w), SuccessRate: apm.RoundTo(t.successRate(), 4),
-			AvgMs: apm.RoundTo(t.avgMs(), 2), P50Ms: t.pctMs(0.5), P95Ms: t.pctMs(0.95), P99Ms: t.pctMs(0.99), ErrorCount: t.errors})
+		out.Points = append(out.Points, apm.TimePoint{Timestamp: time.Unix(b, 0).UTC(), RPS: rpsIn(t.estimated, b, step, w), Weight: t.weight(), SuccessRate: apm.RoundTo(t.successRate(), 4),
+			AvgMs: apm.RoundTo(t.avgMs(), 2), P50Ms: t.pctMs(0.5), P95Ms: t.pctMs(0.95), P99Ms: t.pctMs(0.99), ErrorCount: apm.Estimated(t.errors, t.weight())})
 	}
 	return out, nil
 }

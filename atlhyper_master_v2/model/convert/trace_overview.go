@@ -20,6 +20,13 @@ func errorPercent(ratio float64) float64 {
 	return math.Round(ratio*100*scale) / scale
 }
 
+func otelOf(snap *cluster.ClusterSnapshot) *cluster.OTelSnapshot {
+	if snap == nil {
+		return nil
+	}
+	return snap.OTel
+}
+
 // TraceOverview 链路页的四个数：service 为空时取请求最多的服务（这个时间窗里一个服务都没有时，service 为空串、各数为 0）；
 // 指定的服务不在这个时间窗里时返回 nil。snap 用来认调用方记的对端（为 nil 时只有数据库与被调方记的边）
 func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, topo *apm.Topology, service string, env *string) *model.TraceOverview {
@@ -52,7 +59,7 @@ func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, top
 			return nil
 		}
 	}
-	out := &model.TraceOverview{Service: pick.Name, Namespace: pick.Namespace, Environment: pick.Environment, Requests: pick.SpanCount, P95Ms: pick.P95Ms,
+	out := &model.TraceOverview{Service: pick.Name, Namespace: pick.Namespace, Environment: pick.Environment, Requests: pick.EstimatedRequests(), P95Ms: pick.P95Ms, Sampling: model.MeteredIndexOf(otelOf(snap)).SamplingOf(pick),
 		Services: []string{}, Environments: envs}
 	if pick.SpanCount > 0 {
 		out.ErrorPct = errorPercent(1 - pick.SuccessRate)

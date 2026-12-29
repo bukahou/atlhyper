@@ -53,5 +53,5 @@ func (r *traceRepository) ListServiceWorkloads(ctx context.Context, since time.D
 		w.LastSeen = w.LastSeen.UTC()
 		out = append(out, w)
 	}
-	return out, rows.Err()
+	return apm.WithoutForwarded(out), rows.Err()
 }

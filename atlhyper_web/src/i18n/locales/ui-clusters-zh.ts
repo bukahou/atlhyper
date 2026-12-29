@@ -22,6 +22,8 @@ export const clustersZh = {
   rotate: "换令牌",
   issue: "签发令牌",
   editProfile: "改备注",
+  /** 环境体检那一行后面 */
+  openEnvironment: "打开",
   remove: "删除",
   registerHere: "登记",
   howto: "怎么接入一个新集群",

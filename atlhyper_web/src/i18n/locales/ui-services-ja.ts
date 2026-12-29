@@ -15,6 +15,11 @@ export const servicesJa: typeof servicesZh = {
   seriesStep: "グラフは 1 点 {step}",
   asOf: "{time} 時点のデータ",
   empty: "この期間にサーバー側のトレースデータはありません。",
+  sampling: {
+    tag: "サンプリング {pct}%",
+    scaled: "トレースは約 {pct}% だけ届いています。リクエスト数は割合から推定した値です。エラー率とレイテンシには影響しません",
+    received: "トレースは約 {pct}% だけ届いています。リクエスト数は届いた分だけで、実際より少なく出ます。エラー率とレイテンシには影響しません",
+  },
   untraced: {
     title: "トレースデータのないサービス",
     aside: "{count} 個 · Pod・ランタイム・プロファイル・K8s 情報は見られます",

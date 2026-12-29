@@ -256,7 +256,7 @@ Station は Collector の ClickHouse exporter が書く標準のテーブルを�
 
 必要なもの：
 
-- Kubernetes 1.29 以降、Helm 3.14 以降。
+- Linux ノード（amd64 または arm64）の Kubernetes 1.29 以降と、Helm 3.14 以降。[対応環境](#対応環境)も参照してください。
 - デフォルトの StorageClass（または `persistence.storageClass`）と、合計 21 GiB のボリューム。
 - ClusterRole を作成できる権限。
 - metrics-server を推奨します。ノードと Pod の CPU・メモリ使用量はここから取得します。
@@ -272,6 +272,17 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
+**v4 はまだ正式リリースされていません**。上のコマンドが求めるイメージはまだ存在しないため、それまでは `dev` ブランチを使い、イメージを自分で指定してください。[controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller) と [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) のそれぞれで最新の `dev-…` タグを使います。変更のあったほうだけがビルドされるため、2 つのタグはたいてい異なります。
+
+```bash
+git clone --branch dev https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster \
+  --set master.imageTag=<controller-tag> --set station.imageTag=<station-tag>
+```
+
 `clusterId` は AtlHyper でのこのクラスターの名前です。イメージは GitHub Container Registry（ghcr.io）から取得し、チャートに書かれた正式バージョン（`Chart.yaml` の `appVersion`）を使います。別のビルドを使う場合は、`image.tag` に [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) イメージの公開済みタグを指定します。2 つのタグが異なる場合は `master.imageTag`、`station.imageTag` を個別に指定します。
 
 Web UI を開き、`admin` と生成されたパスワードでサインインします。
@@ -281,9 +292,16 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://localhost:8080 を開く
 ```
 
+続いて**環境チェック**を開きます（足りないデータがあるときは概要の一番上にリンクが出ます。⌘K からはいつでも開けます）。クラスターについて分かったこと、届いているデータ、届いていないものを有効にする方法が書かれています。
+
 デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。
 
+#### アプリからデータを送る
+
 アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。ヘルスチェックのトレースは保存しません：`/actuator/health`、`/healthz`、`/livez`、`/readyz`、`/health`、`/-/healthy`、`/-/ready`。
+
+- **アプリケーションがトレースの一部だけを送る場合**、その割合がトレースに書かれていれば（`tracestate` の `ot=th:`。Collector の `probabilistic_sampler` が書きます）、毎秒のリクエスト数と件数を割合で戻して表示します。各言語の SDK が既定で使うサンプラーは割合を書きません。アプリケーションが `http.server.request.duration` メトリクスも送っていれば、AtlHyper が両者を比べてサービスに印を付けます。このときの件数は届いた分だけです。エラー率とレイテンシはどちらの場合も正しく出ます。
+- **自前の Collector を経由して送る場合**は、その Collector に `k8sattributes` プロセッサーを追加してください。データに Pod の名前がないと、AtlHyper はサービスがどこで動いているか判断できません。
 
 #### インストールされるもの
 
@@ -294,6 +312,16 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 | `atlhyper-agent-…` | Agent。ノードごとに 1 つ | `node-exporter`、`collector` | - |
 
 チャートは常に Master 1 つと Station 1 つを一緒にインストールします。Station だけをインストールして、別のクラスターの Master に接続することはまだできません。
+
+#### 対応環境
+
+| | 環境 | 知っておくこと |
+|---|---|---|
+| **正式対応** | 自分で運用する Kubernetes と k3s（1.29 以降）。amd64・arm64 の Linux ノード。OpenTelemetry を送るアプリケーションと、何も送らないアプリケーション | ここでの問題は不具合です。ご報告ください。入口のリクエスト数・エラー率・レイテンシは、いまのところ Cilium Gateway API からのみ取得します。ingress-nginx と Traefik では外部プローブが見られます |
+| **使えるが一部は見られない** | 通常ノードの EKS・GKE・AKS。Envoy Gateway、Istio、Linkerd。OpenShift。Prometheus メトリクスしかないアプリケーション | マネージドクラスターのコントロールプレーンは見えません。ほかのゲートウェイとサービスメッシュは外部プローブだけです。OpenShift では Agent（ノードのネットワークとファイルシステムを使います）を許可する必要があり、Route は読みません。アプリケーションの Prometheus メトリクスは収集しません |
+| **非対応** | Windows ノード。GKE Autopilot と EKS Fargate。IPv6 のみのクラスター。F5 の NGINX Ingress Controller のリクエスト数。HTTP 以外の入口。クラスターの外のマシン | Windows ノードが混ざったクラスターでは、そのノードには何も置かず、ほかは普段どおり動きます。Autopilot と Fargate では Agent を動かせません。テレメトリーを受け取るポートは IPv4 で待ち受けます |
+
+これまで AtlHyper を長く動かしたのは、Kubernetes 1.32 と Cilium の組み合わせだけです。表のほかの部分は、各製品のドキュメントと、実際のクラスターを使わないテストに基づきます。違いがあればお知らせください。
 
 #### よく使う設定
 
@@ -349,7 +377,15 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 #### サイズ
 
-全体で CPU 1 コア、メモリ 2.7 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.3 コア、192 MiB、1 GiB です。
+全体で CPU 1 コア、メモリ 2.7 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.3 コア、192 MiB、1 GiB です。`size=small` を付けると、要求は CPU 0.23 コア、メモリ 0.7 GiB、ノードごとに CPU 20m と 88 MiB になります。ボリュームは変わりません。
+
+| お使いのマシン | 選ぶもの | 意味 |
+|----------------|----------|------|
+| メモリ 4〜8 GB のマシンが 1 台か数台。Pod は約 500、サービスは数十まで | `--set size=small` | すべてを 1 台で動かしても、使うのは合計で最大 2.8 GiB |
+| Station を動かすマシンに 16 GB 以上。Pod は 3,000 まで | 既定のまま | Station だけで最大 11.5 GiB まで使うことがあり、そのほとんどは ClickHouse と Collector の分 |
+| それより多い Pod | 既定のまま、上限を上げる | 下の 2 つ目の表を参照 |
+
+2 GB のマシンでは足りません。模擬クラスターで測ったところ、Pod 120・トレースを送るサービス 20 のとき、Master は最大 87 MB、`station` コンテナーは 43 MB でした。Pod 500・サービス 50 では 90 MB と 107 MB です。ClickHouse と Collector は、これほど小さなマシンではまだ測っていません。`size=small` が置き換えるのは、変更していない値だけです。`--set size=` で既定に戻ります。
 
 実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、インストールして間もなく、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB（当時はまだ Web UI を提供しておらず、いまは約 4 MiB 増えます）、Station 306 MiB、Agent は 1 つにつき 42 MiB でした。その後 9 つのアプリケーションのサービスをつないだ状態で `kubectl top`（ファイルのキャッシュも数えます）を 1 回見たところ、Station は約 620 MiB（`station` 56、`collector` 194、`clickhouse` 373）、Agent は 1 つの名前空間のコンテナのログも集めていて 50〜70 MiB でした。おおよその値と考えてください。Agent が kubelet を読むようになったのはこのあとで、1 つにつき 10 MiB ほど増える見込みです。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
 
@@ -594,7 +630,8 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | 見えること | 確認するところ |
 |------------|----------------|
 | クラスター全体がオフラインと表示される | Station：`station` のログ。Pod がまったく起動しないときは、`describe` に理由が出ます（ボリュームを接続できないなど） |
-| リソースは見えるが、トレース・ログ・メトリクスにデータソース（ClickHouse）に接続できないと表示される | Station の中の ClickHouse。Pod の状態が `Init:2/3` なら ClickHouse が起動中、`Init:CrashLoopBackOff` なら起動できていません。ボリュームがいっぱいになったときなどに起こります。[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください。`Running` で `2/3` のときは `collector` のログを見ます |
+| リソースは見えるが、トレース・ログ・メトリクスにデータソース（ClickHouse）に接続できないと表示される | Station の中の ClickHouse。Pod の状態が `Init:3/4` なら ClickHouse が起動中、`Init:CrashLoopBackOff` なら起動できていません。ボリュームがいっぱいになったときなどに起こります。[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください。`Running` で `2/3` のときは `collector` のログを見ます |
+| Station の Pod が `Init:CrashLoopBackOff` のままで、`check-clickhouse-cpu` のログに AVX2 と出ている | そのノードの CPU が、指定した ClickHouse のイメージには古すぎます。公式イメージは 26.6 から AVX2 が必要ですが、2013 年より前のプロセッサーや小型機の多く（Celeron、Atom）にはありません。既定の 24.8 は AVX2 なしで動きます。AVX2 なしで動く最新の長期サポート版は 26.3 です：`--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`。それより新しい版には、こうしたマシン向けの公式イメージはなく、単体でダウンロードするプログラムだけがあります。その間も AtlHyper のほかの部分は動き続けます |
 | あるアプリケーションのトレース・ログ・メトリクスがない | アプリケーションが送っている先のアドレス、次に Station の `collector` のログ |
 | あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。`agent.ports` で別のポートにしてください（書き方は[もう 1 つインストールする](#同じクラスターにもう-1-つインストールする)を参照）。再起動を繰り返す場合はログを見ます |
 | ノードのメトリクスはあるのに、Pod の使用量がない | Agent の `collector` のログで `kubeletstats` を含む行を見ます。kubelet がサービスアカウントのトークンを受け付け（デフォルト）、`agent.kubelet.port` で待ち受けている必要があります |
@@ -762,6 +799,7 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `AGENT_KUBECONFIG` | いいえ | - | kubeconfig のパス。空なら `KUBECONFIG`、それも空ならクラスター内の設定を使います |
 | `AGENT_CLICKHOUSE_ENDPOINT` | いいえ | - | ClickHouse のアドレス（例 `clickhouse://localhost:9000`）。空なら Kubernetes のみのモード |
 | `AGENT_CLICKHOUSE_DATABASE` | いいえ | `atlhyper` | ClickHouse のデータベース |
+| `AGENT_CLICKHOUSE_QUERY_MEMORY_MIB` | いいえ | `4096` | 1 つのクエリが ClickHouse で使えるメモリの上限（最大 4096）。Helm チャートは ClickHouse のメモリ上限の半分を設定します |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | Station が外形監視の結果を送る先。未設定でもプローブは動きますが、SLO に外からの視点のデータが出ません |
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | いいえ | 設定を参照 | 外形監視のタイミング。ドメインごとの間隔は Web 画面で設定します |
 | `AGENT_HEALTH_ADDR` | いいえ | `:8082` | ヘルスチェックのアドレス |

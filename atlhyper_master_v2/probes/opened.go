@@ -56,13 +56,16 @@ func (h openedHistory) reading(now time.Time) historyReading {
 // hosts 是还要另外知道的域名（最近没有探测、不在 latest 里的）
 func (s *Service) rules(ctx context.Context, clusterID string, stored map[string]*database.ProbeTarget, latest map[string]*probe.HostLatest, hosts ...string) ruleSet {
 	openedAt, history := s.firstOpened(ctx, clusterID, latest, hosts)
-	return ruleSet{stored: stored, openedAt: openedAt, history: history}
+	failing := connectFailing(latest)
+	rs := ruleSet{stored: stored, openedAt: openedAt, history: history, outside: s.confirmedOutside(ctx, clusterID), connectFailing: failing}
+	rs.reach, rs.knowsReach = s.reachOf(ctx, clusterID, latest, failing)
+	return rs
 }
 
 // ruleFor 一个域名的规则（曲线、口径只要它）：库里记过第一次打开成功的不用再问 Agent
 func (s *Service) ruleFor(ctx context.Context, clusterID, host string, stored map[string]*database.ProbeTarget) rule {
 	if openedAt, err := s.opened.List(ctx, clusterID); err == nil {
-		if _, ok := openedAt[host]; ok {
+		if _, ok := openedAt[host]; ok && s.confirmedOutside(ctx, clusterID)[host] == nil {
 			return ruleSet{stored: stored, openedAt: openedAt}.of(host)
 		}
 	}

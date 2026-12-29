@@ -57,6 +57,8 @@ type ClusterSnapshot struct {
 	Telemetry string `json:"telemetry,omitempty"`
 	// Platform 集群底层的检查（节点之间、etcd、DNS）；旧版 Agent 不带为 nil（不知道，不是正常）
 	Platform *PlatformChecks `json:"platform,omitempty"`
+	// Environment 这个集群是什么样（版本、入口、日志从哪来……）；旧版 Agent 不带为 nil
+	Environment *Environment `json:"environment,omitempty"`
 
 	// 配置
 	Namespaces []Namespace `json:"namespaces"`
@@ -306,7 +308,8 @@ type APMTimePoint struct {
 	P50Ms       float64   `json:"p50Ms"`
 	P95Ms       float64   `json:"p95Ms"`
 	P99Ms       float64   `json:"p99Ms"`
-	ErrorCount  int64     `json:"errorCount"`
+	ErrorCount  int64     `json:"errorCount"`       // 与 RPS 一样按采样的比例乘回去了
+	Weight      float64   `json:"weight,omitempty"` // 平均收到一个抵几个（apm.APMService.Weight）
 }
 
 // StaleKind 一类资源本轮没采到：沿用了上一轮的数据，或连续失败太久已留空

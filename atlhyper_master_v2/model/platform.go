@@ -34,14 +34,16 @@ const (
 	DiskMeasureWrite = "write" // 写入平均，最近 5 分钟；没有刷写这个数、或这块盘刷得太少时看它
 )
 
-// PlatformRowKeys 「集群底层」四行（页面上的顺序）
+// PlatformRowKeys 「集群底层」四行（页面上的顺序）；etcd 那一行也可能是 PlatformRowDatastore
 var PlatformRowKeys = []string{PlatformRowNodeNetwork, PlatformRowDiskWrite, PlatformRowEtcd, PlatformRowDNS}
 
 const (
 	PlatformRowNodeNetwork = "node_network"
 	PlatformRowDiskWrite   = "disk_write"
 	PlatformRowEtcd        = "etcd"
-	PlatformRowDNS         = "dns"
+	// PlatformRowDatastore 与 etcd 是同一行：k3s 不用 etcd 时（cluster.UsesDatastore）叫集群数据库
+	PlatformRowDatastore = "datastore"
+	PlatformRowDNS       = "dns"
 )
 
 // 一行说的话（PlatformRow.Text.Code）；{} 里是参数
@@ -90,6 +92,15 @@ const (
 	PlatformEtcdForbidden      = "platform.etcd.forbidden"       // {}
 	PlatformEtcdNeverAnswered  = "platform.etcd.never_answered"  // {since}
 
+	// 同上，k3s 不用 etcd 的：参数相同，别的几句两种都用
+	PlatformDatastoreOK           = "platform.datastore.ok"
+	PlatformDatastorePending      = "platform.datastore.pending"
+	PlatformDatastoreFailed       = "platform.datastore.failed"
+	PlatformDatastoreSlow         = "platform.datastore.slow"
+	PlatformDatastoreAPIUnhealthy = "platform.datastore.api_unhealthy"
+	PlatformDatastoreMajority     = "platform.datastore.majority"
+	PlatformDatastoreNodeDown     = "platform.datastore.node_down"
+
 	PlatformDNSOK            = "platform.dns.ok"             // {ms, count}
 	PlatformDNSPending       = "platform.dns.pending"        // {target, rounds, need}
 	PlatformDNSOnePod        = "platform.dns.one_pod"        // {target, bad, total}
@@ -119,6 +130,7 @@ func PlatformCodes() []string {
 		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskSlowMore, PlatformDiskLost, PlatformDiskPartial, PlatformDiskNoData,
 		PlatformEtcdOK, PlatformEtcdPending, PlatformEtcdFailed, PlatformEtcdSlow, PlatformEtcdAPIUnreachable, PlatformEtcdAPIUnhealthy,
 		PlatformEtcdMajority, PlatformEtcdNodeDown, PlatformEtcdNoEndpoints, PlatformEtcdForbidden, PlatformEtcdNeverAnswered,
+		PlatformDatastoreOK, PlatformDatastorePending, PlatformDatastoreFailed, PlatformDatastoreSlow, PlatformDatastoreAPIUnhealthy, PlatformDatastoreMajority, PlatformDatastoreNodeDown,
 		PlatformDNSOK, PlatformDNSPending, PlatformDNSOnePod, PlatformDNSAll, PlatformDNSService, PlatformDNSSlow, PlatformDNSOnBadNode,
 		PlatformDNSNoEndpoints, PlatformDNSNoDomain, PlatformDNSNeverAnswered,
 		PlatformDropsOK, PlatformDropsMore, PlatformDropsNew, PlatformDropsLearning, PlatformDropsPartial, PlatformDropsNoData,

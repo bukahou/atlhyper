@@ -55,7 +55,8 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 		       qs[1] / 1e6 AS p50Ms,
 		       qs[2] / 1e6 AS p95Ms,
 		       qs[3] / 1e6 AS p99Ms,
-		       countIf(`+serverFailureCond()+`) AS errorCount
+		       `+estimatedRowsIf(serverFailureCond())+` AS errorCount,
+		       `+estimatedCount("")+` AS estimated
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindServer+`
 		  AND %s
@@ -76,13 +77,15 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 	}
 	for rows.Next() {
 		var pt apm.TimePoint
-		var n uint64
+		var n, failed uint64
+		var estimated float64
 		var qs []float64
-		if err := rows.Scan(&pt.Timestamp, &n, &pt.SuccessRate, &pt.AvgMs, &qs, &pt.P50Ms, &pt.P95Ms, &pt.P99Ms, &pt.ErrorCount); err != nil {
+		if err := rows.Scan(&pt.Timestamp, &n, &pt.SuccessRate, &pt.AvgMs, &qs, &pt.P50Ms, &pt.P95Ms, &pt.P99Ms, &failed, &estimated); err != nil {
 			skips.add(err)
 			continue
 		}
-		pt.RPS = roundRPS(float64(n) / apm.BucketSeconds(pt.Timestamp, step, from, to))
+		pt.RPS = roundRPS(estimated / apm.BucketSeconds(pt.Timestamp, step, from, to))
+		pt.ErrorCount, pt.Weight = int64(failed), apm.WeightOf(int64(n), estimated)
 		pt.SuccessRate = roundTo(pt.SuccessRate, 4)
 		pt.AvgMs = roundTo(pt.AvgMs, 2)
 		pt.P50Ms = roundTo(pt.P50Ms, 2)
@@ -102,7 +105,8 @@ func servicesSeriesQuery(step int64, timeConds []string) string {
 		       toStartOfInterval(Timestamp, INTERVAL %d SECOND) AS bucket,
 		       count() AS n,
 		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
-		       quantile(0.95)(Duration) / 1e6 AS p95Ms
+		       quantile(0.95)(Duration) / 1e6 AS p95Ms,
+		       `+estimatedCount("")+` AS estimated
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindServer+`
 		  AND %s
@@ -136,11 +140,13 @@ func (r *traceRepository) ListServicesTimeSeries(ctx context.Context, since time
 		var name, ns, env string
 		var pt apm.TimePoint
 		var count uint64
-		if err := rows.Scan(&name, &ns, &env, &pt.Timestamp, &count, &pt.SuccessRate, &pt.P95Ms); err != nil {
+		var estimated float64
+		if err := rows.Scan(&name, &ns, &env, &pt.Timestamp, &count, &pt.SuccessRate, &pt.P95Ms, &estimated); err != nil {
 			skips.add(err)
 			continue
 		}
-		pt.RPS = roundRPS(float64(count) / apm.BucketSeconds(pt.Timestamp, step, from, to))
+		pt.RPS = roundRPS(estimated / apm.BucketSeconds(pt.Timestamp, step, from, to))
+		pt.Weight = apm.WeightOf(int64(count), estimated)
 		pt.SuccessRate = roundTo(pt.SuccessRate, 4)
 		pt.P95Ms = roundTo(pt.P95Ms, 2)
 		if k := len(out.Services); k == 0 || out.Services[k-1].Service != name || out.Services[k-1].Namespace != ns || out.Services[k-1].Environment != env {

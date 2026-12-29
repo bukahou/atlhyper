@@ -210,7 +210,7 @@ func TestFirstOpened_RememberedPastRetention(t *testing.T) {
 // 历史读不到：先不下结论（没有读数，既不开事件也不算恢复），读不到太久就照没打开算；没有回应的不等历史
 func TestFirstOpened_HistoryUnreadable(t *testing.T) {
 	broken := func(as []probe.Attempt) *Service {
-		s, _ := newTestService(&failingHistory{fakeCmds{latest: latestOf(as)}})
+		s, _ := newTestService(&failingHistory{fakeCmds: fakeCmds{latest: latestOf(as)}})
 		return s
 	}
 	s := broken(spaced(404, 404, 404))
@@ -246,10 +246,13 @@ func TestFirstOpened_HistoryUnreadable(t *testing.T) {
 }
 
 // failingHistory 只有历史那条查询失败（ClickHouse 忙）
-type failingHistory struct{ fakeCmds }
+type failingHistory struct {
+	fakeCmds
+	bars bool // 按格的历史也查不到
+}
 
 func (f *failingHistory) ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, d time.Duration) (*command.Result, error) {
-	if req.Params["sub_action"] == command.ProbesFirstOpened {
+	if sub := req.Params["sub_action"]; sub == command.ProbesFirstOpened || f.bars && sub == command.ProbesBars {
 		return nil, errors.New("等结果超时")
 	}
 	return f.fakeCmds.ExecuteCommandSync(ctx, req, d)

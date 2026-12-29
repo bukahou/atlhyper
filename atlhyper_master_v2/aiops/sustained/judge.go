@@ -67,40 +67,6 @@ type track struct {
 	mixLogs float64 // 最近 5 分钟的错误日志里，平时就失败多的接口多了带来的那些（过了线时才算）
 }
 
-// recentTraffic 现在的请求：看 5 分钟还是 15 分钟、每秒几个
-type recentTraffic struct {
-	few       bool // 请求少：看 15 分钟的
-	n         float64
-	seconds   float64
-	perSecond float64
-	// exact 每分钟的数加出来的合计；没有时为 nil
-	exact *reading
-}
-
-func (t *track) traffic() recentTraffic {
-	last := t.ring[len(t.ring)-1]
-	out := recentTraffic{n: last.n, seconds: apm.SnapshotWindow.Seconds(), few: last.n < minRecent*float64(apm.SnapshotWindow/recentSpan)}
-	if line, seconds := t.minutes.lately(last.at); len(line) > 0 && !out.few {
-		sum := line.reading(last.at)
-		out.exact, out.n, out.seconds = &sum, sum.n, seconds
-	} else if !out.few {
-		out.n, out.seconds = t.ring.recent(countOf), recentSpan.Seconds()
-	}
-	out.perSecond = out.n / out.seconds
-	return out
-}
-
-// amount 这一段里的合计（与 traffic 看同样长）
-func (t *track) amount(now recentTraffic, value func(reading) float64) float64 {
-	switch {
-	case now.few:
-		return value(t.ring[len(t.ring)-1])
-	case now.exact != nil:
-		return value(*now.exact)
-	}
-	return min(t.ring.recent(value), now.n)
-}
-
 // growth 请求比平时最忙的时候还多几倍（不到 1 按 1）
 func growth(u *usual, perSecond float64) float64 {
 	busiest := u.busiest()
@@ -142,7 +108,7 @@ func judgeHold(l level, few bool) (hold, late time.Duration, times float64) {
 func (t *track) judgeErrors(u *usual, now recentTraffic, above *acceptedLevel) verdict {
 	peak := u.highest((*hourOf).errorRate, enoughRequests)
 	high, known := peak.line()
-	if !known || now.few && now.n < minWindow || now.n < 1 {
+	if !known || now.few && t.ring[len(t.ring)-1].tooFew() || now.n < 1 {
 		return verdict{}
 	}
 	hold, late, times := judgeHold(peak, now.few)
@@ -157,7 +123,7 @@ func (t *track) judgeErrors(u *usual, now recentTraffic, above *acceptedLevel) v
 		hold, late = HoldMany, 0
 	}
 	byMinute := errorMeasure(high, max(rate, t.minutes.worstShare(t.ring[len(t.ring)-1].at, errorsOf)))
-	grown := growth(u, now.perSecond)
+	grown := growth(u, now.total)
 	most := u.mostInHour(func(h *hourOf) float64 { return float64(h.stats.Errors) })
 	return verdict{ok: true, grown: grown, worse: rate >= line, near: rate <= near, bad: errorsOf, badPerSecond: failed / now.seconds, hold: hold, late: late, measure: &byMinute, counted: func(time.Time, time.Time) (func(reading) float64, float64) { return errorsOf, moreThanHour * most },
 		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, extra: max(rate-high, 0), times: rate / line, line: line,
@@ -168,14 +134,14 @@ func (t *track) judgeErrors(u *usual, now recentTraffic, above *acceptedLevel) v
 func (t *track) judgeLatency(u *usual, now recentTraffic, above *acceptedLevel) verdict {
 	peak := u.highest(func(h *hourOf) float64 { return h.p95 }, enoughRequests)
 	high, known := peak.line()
-	if !known || high <= 0 || now.few && now.n < minWindow || now.n < 1 {
+	if !known || high <= 0 || now.few && t.ring[len(t.ring)-1].tooFew() || now.n < 1 {
 		return verdict{}
 	}
 	hold, late, times := judgeHold(peak, now.few)
 	if above != nil {
 		high = max(high, above.value)
 	}
-	grown := growth(u, now.perSecond)
+	grown := growth(u, now.total)
 	factor := LatencyTimes
 	if now.few {
 		factor = fewTimes
@@ -223,7 +189,7 @@ func (t *track) judgeLogs(u *usual, now recentTraffic, at time.Time, above *acce
 		return verdict{}
 	}
 	hold, late, times := judgeHold(peak, false)
-	grown := growth(u, now.perSecond)
+	grown := growth(u, now.total)
 	line, near := max(MinErrorLogs, LogTimes*times*high*grown), max(MinErrorLogs/2, 2*high*grown)
 	if above != nil {
 		high = max(high, above.value)
@@ -241,16 +207,18 @@ func (t *track) judgeLogs(u *usual, now recentTraffic, at time.Time, above *acce
 func (t *track) judgeRequests(u *usual, now recentTraffic, at time.Time, data *arrival, above *acceptedLevel) verdict {
 	sameTime, days, known := u.quietest()
 	before, seen := u.before()
-	if !known || !seen || data.arrivingSince.IsZero() {
+	if !known || !seen || data.arrivingSince.IsZero() || t.ring.resampled() {
 		return verdict{}
 	}
+	per := t.ring[len(t.ring)-1].per()
 	low := min(sameTime, before)
 	if above != nil {
 		low = min(low, above.value/60)
 	}
+	low /= per // 下面数的都是收到的：换成照现在的比例该收到几个
 	byMinute := fewerMeasure(low)
 	v := verdict{ok: true, hold: Hold, late: fewerLate, measure: &byMinute, enough: func(float64) bool { return true },
-		usual: aiops.WorseThanUsual{Unit: aiops.UsualPerMinute, Now: ptr(now.perSecond * 60), SameTime: ptr(sameTime * 60), Earlier: ptr(before * 60), Days: days, Accepted: above.level()}}
+		usual: aiops.WorseThanUsual{Unit: aiops.UsualPerMinute, Now: ptr(now.total * 60), SameTime: ptr(sameTime * 60), Earlier: ptr(before * 60), Days: days, Accepted: above.level()}}
 	if low*float64(time.Hour/time.Second) < minExpected || above == nil && !u.even() { // 这时候平时也没什么人用，或一直是忽多忽少的
 		v.near, v.idle = true, true
 		return v
@@ -292,7 +260,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at time.Time, data *a
 	v.left, v.expected = left, expected
 	v.worse = left <= RequestsLeftPercent/100.0 && got+2*math.Sqrt(got) <= aboutHalf*expected && expected >= minExpectedLeft
 	if v.worse {
-		v.usual.Now = ptr(left * low * 60)
+		v.usual.Now = ptr(left * low * per * 60)
 	}
 	return v
 }

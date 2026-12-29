@@ -33,6 +33,12 @@ func endpointKey(c cluster.EndpointCheck) string {
 // judgeEtcd 每个 API server 背后的 etcd：挂在它那台节点上；多数台一起不正常时是严重。
 // 没答的要先看 Agent 到那台的路通不通：不通时不下结论；已经判成 Agent 那台和别人之间不通时只作它的证据
 func judgeEtcd(r round, o outlook) verdict {
+	v := judgeStore(r, o)
+	v.row = r.names().named(v.row)
+	return v
+}
+
+func judgeStore(r round, o outlook) verdict {
 	key := model.PlatformRowEtcd
 	all := r.checks.Etcd
 	if len(all) == 0 {
@@ -72,11 +78,11 @@ func judgeEtcd(r round, o outlook) verdict {
 	}
 	for _, c := range bad {
 		if !r.nodeAway(c.Node) { // 那台不就绪、刚回来：是那台的事
-			v.faults = append(v.faults, etcdFault(c, risk, r.now))
+			v.faults = append(v.faults, etcdFault(c, risk, r.now, r.names()))
 		}
 	}
 	if unreached != nil && o.isolated {
-		v.faults = append(v.faults, aiops.PlatformFault{SubjectKey: nodeSubject(o.from), Node: o.from, Metric: aiops.MetricEtcd, Reason: aiops.PlatformAPIBeyondBreak,
+		v.faults = append(v.faults, aiops.PlatformFault{SubjectKey: nodeSubject(o.from), Node: o.from, Metric: r.names().metric, Reason: aiops.PlatformAPIBeyondBreak,
 			Since: sinceOr(unreached.BadSince, r.now), Risk: model.PlatformRiskEvidence, Detail: unreached.Node + " 等别的节点上的 API server 也连不上"})
 	}
 	return withEtcdRow(r, o, v, bad, usable, waiting, unreached)
@@ -91,7 +97,7 @@ func withEtcdRow(r round, o outlook, v verdict, bad, usable []cluster.EndpointCh
 		v.row = rowOf(key, model.ToneCrit, model.PlatformEtcdMajority, map[string]any{"bad": len(bad), "total": len(usable)})
 		v.row.Subject = real[0].SubjectKey
 	case len(real) == 1:
-		v.row = etcdBadRow(real[0], bad)
+		v.row = etcdBadRow(real[0], bad, r.names())
 	case len(bad) > 0:
 		v.row = rowOf(key, model.ToneWarn, model.PlatformEtcdNodeDown, map[string]any{"node": bad[0].Node})
 		v.row.Subject = nodeSubject(bad[0].Node)
@@ -108,45 +114,45 @@ func withEtcdRow(r round, o outlook, v verdict, bad, usable []cluster.EndpointCh
 	return v
 }
 
-// etcdReason 不正常的样子 → 原因码
-func etcdReason(c cluster.EndpointCheck) string {
+// reason 不正常的样子 → 原因码
+func (s storeNames) reason(c cluster.EndpointCheck) string {
 	switch {
 	case c.OK:
-		return aiops.PlatformEtcdSlow
+		return s.slow
 	case c.ErrorType == cluster.EndpointErrorBadAnswer:
-		return aiops.PlatformEtcdFailed
+		return s.failed
 	case c.ErrorType == cluster.EndpointErrorUnhealthy:
-		return aiops.PlatformAPIUnhealthy
+		return s.apiItself
 	}
 	return aiops.PlatformAPIUnreachable
 }
 
-func etcdFault(c cluster.EndpointCheck, risk float64, now time.Time) aiops.PlatformFault {
-	f := aiops.PlatformFault{SubjectKey: nodeSubject(c.Node), Node: c.Node, Metric: aiops.MetricEtcd, Reason: etcdReason(c), Since: sinceOr(c.BadSince, now), Risk: risk}
+func etcdFault(c cluster.EndpointCheck, risk float64, now time.Time, s storeNames) aiops.PlatformFault {
+	f := aiops.PlatformFault{SubjectKey: nodeSubject(c.Node), Node: c.Node, Metric: s.metric, Reason: s.reason(c), Since: sinceOr(c.BadSince, now), Risk: risk}
 	where := c.Node + " 上的"
 	if c.Node == "" { // 端点对不上节点（托管的控制面等）：挂在 kubernetes 这个 Service 上
 		f.SubjectKey, where = aiops.EntityKey("default", "service", "kubernetes"), ""
 	}
 	rounds := fmt.Sprintf("连着 %d 轮", c.BadStreak)
 	switch f.Reason {
-	case aiops.PlatformEtcdSlow:
-		f.Detail = fmt.Sprintf("%s etcd 答得很慢：%s，最近一次 %s", where, rounds, msText(c.LatencyMs))
-	case aiops.PlatformEtcdFailed:
-		f.Detail = fmt.Sprintf("%s API server 说 etcd 没答：%s", where, rounds)
-	case aiops.PlatformAPIUnhealthy:
-		f.Detail = fmt.Sprintf("%s API server 说自己不正常（不是 etcd 的事）：%s", where, rounds)
+	case s.slow:
+		f.Detail = fmt.Sprintf("%s%s答得很慢：%s，最近一次 %s", where, s.inWords, rounds, msText(c.LatencyMs))
+	case s.failed:
+		f.Detail = fmt.Sprintf("%s API server 说%s没答：%s", where, s.inWords, rounds)
+	case s.apiItself:
+		f.Detail = fmt.Sprintf("%s API server 说自己不正常（不是%s的事）：%s", where, s.inWords, rounds)
 	default:
 		f.Detail = fmt.Sprintf("%s API server 连不上：%s", where, rounds)
 	}
 	return f
 }
 
-func etcdBadRow(f aiops.PlatformFault, bad []cluster.EndpointCheck) model.PlatformRow {
-	code := map[string]string{aiops.PlatformEtcdSlow: model.PlatformEtcdSlow, aiops.PlatformEtcdFailed: model.PlatformEtcdFailed,
-		aiops.PlatformAPIUnreachable: model.PlatformEtcdAPIUnreachable, aiops.PlatformAPIUnhealthy: model.PlatformEtcdAPIUnhealthy}[f.Reason]
+func etcdBadRow(f aiops.PlatformFault, bad []cluster.EndpointCheck, s storeNames) model.PlatformRow {
+	code := map[string]string{s.slow: model.PlatformEtcdSlow, s.failed: model.PlatformEtcdFailed,
+		aiops.PlatformAPIUnreachable: model.PlatformEtcdAPIUnreachable, s.apiItself: model.PlatformEtcdAPIUnhealthy}[f.Reason]
 	params := map[string]any{"node": f.Node}
 	for _, c := range bad {
-		if c.Node == f.Node && f.Reason == aiops.PlatformEtcdSlow {
+		if c.Node == f.Node && f.Reason == s.slow {
 			params["ms"] = c.LatencyMs
 		}
 	}

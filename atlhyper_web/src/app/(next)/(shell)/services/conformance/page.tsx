@@ -2,7 +2,7 @@
 
 /**
  * 服务清单页的「接入体检」视图（/services/conformance）：全部服务各报了什么、缺什么（缺项多的在前，顺序由后端定），
- * 上面一张表是各检查项缺了 / 只有旧名的服务数（后端数好）。点服务进它的详情看体检卡。
+ * 上面一张表是各检查项缺了 / 只有旧名的服务数（后端数好）。点服务进它的详情看体检卡。这一页看的是应用报得对不对，集群本身缺什么在环境体检。
  */
 import { useQuery } from "@tanstack/react-query";
 import type { ConformanceListView } from "@/api/conformance";
@@ -11,7 +11,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { conformanceListQuery } from "@/queries/conformance";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
-import { Tag } from "@/ui/primitives/basic";
+import { Btn, Tag } from "@/ui/primitives/basic";
 import { Card, Empty, Kv, PageHeader } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -29,7 +29,7 @@ export default function ServiceConformancePage() {
   const v = query.data;
   return (
     <main className="content">
-      <PageHeader className="c12" title={s.title} desc={c.list.desc} actions={<ServicesViewSwitch current="conformance" />} />
+      <PageHeader className="c12" title={s.title} desc={c.list.desc} actions={<><Btn small href={paths.environment()}>{t.ui.environment.title}</Btn><ServicesViewSwitch current="conformance" /></>} />
       {v && v.status !== "ok" ? (
         <Card className="c12" title={c.list.title}>
           <Empty>{fill(c.status[v.status] ?? v.status, { minutes: v.limits.intervalMinutes })}</Empty>

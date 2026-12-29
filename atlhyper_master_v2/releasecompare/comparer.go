@@ -218,7 +218,10 @@ func (c *Comparer) window(ctx context.Context, clusterID, namespace, name string
 func fillWindow(w *model.ReleaseWindow, services []apm.APMService, id serviceresolve.TracedIdentity) {
 	for _, s := range services {
 		if s.Name == id.Name && s.Namespace == id.Namespace && (id.Env == "" || s.Environment == id.Env) && s.SpanCount > w.Requests {
-			w.Requests = s.SpanCount
+			w.Requests, w.EstimatedRequests = s.SpanCount, 0
+			if s.Weight > 1 {
+				w.EstimatedRequests = s.EstimatedRequests()
+			}
 			w.ErrorPct, w.Failed = round2((1-s.SuccessRate)*100), s.ErrorCount
 			w.P50Ms = round2(s.P50Ms)
 			w.P95Ms = round2(s.P95Ms)

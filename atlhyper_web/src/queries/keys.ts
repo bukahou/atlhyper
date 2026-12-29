@@ -207,6 +207,13 @@ export const apmKeys = {
     ] as const,
 };
 
+export const environmentKeys = {
+  all: ["environment"] as const,
+  check: (clusterId: string) => ["environment", "check", { clusterId }] as const,
+  brief: (clusterId: string) => ["environment", "brief", { clusterId }] as const,
+  clusters: () => ["environment", "clusters"] as const,
+};
+
 export const sloKeys = {
   all: ["slo"] as const,
   /** window 是 SLO 的预聚合窗口（1h / 6h / 24h / 3d / 7d），不是任意时间范围 */

@@ -9,6 +9,8 @@ type TraceOverview struct {
 	Requests  int64   `json:"requests"`
 	ErrorPct  float64 `json:"errorPct"`
 	P95Ms     float64 `json:"p95Ms"`
+	// Sampling 应用只送来一部分链路时的说明；全送的、看不出来的为 null
+	Sampling *TraceSampling `json:"sampling"`
 	// Slowest 时间占比最大的下游；没有下游时为 null
 	Slowest *TraceSegment `json:"slowest"`
 	// Environment 汇总的是哪个环境的那一行（没报环境为空串）

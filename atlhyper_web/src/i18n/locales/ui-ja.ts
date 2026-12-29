@@ -6,6 +6,7 @@ import type { UiTranslations } from "@/types/i18n-ui";
 import { capacityJa } from "./ui-capacity-ja";
 import { infraJa } from "./ui-infra-ja";
 import { platformJa } from "./ui-platform-ja";
+import { environmentJa } from "./ui-environment-ja";
 import { insightJa } from "./ui-insight-ja";
 import { resourcesJa } from "./ui-resources-ja";
 import { opsJa } from "./ui-ops-ja";
@@ -52,6 +53,7 @@ export const uiJa: UiTranslations = {
   insight: insightJa,
   infra: infraJa,
   platform: platformJa,
+  environment: environmentJa,
   capacity: capacityJa,
   resources: resourcesJa,
   ops: opsJa,

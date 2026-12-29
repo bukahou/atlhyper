@@ -17,6 +17,12 @@ export const servicesZh = {
   seriesStep: "曲线每点 {step}",
   asOf: "数据截至 {time}",
   empty: "这段时间没有服务端的链路数据。",
+  // 应用只送来一部分链路
+  sampling: {
+    tag: "采样 {pct}%",
+    scaled: "只送来约 {pct}% 的链路。请求数按比例乘回去了，是估计的；错误率和延迟不受影响",
+    received: "只送来约 {pct}% 的链路。请求数是收到的，比真的少；错误率和延迟不受影响",
+  },
   untraced: {
     title: "没有链路数据的服务",
     aside: "{count} 个 · 能看 Pod、运行时、剖析和 K8s 信息",

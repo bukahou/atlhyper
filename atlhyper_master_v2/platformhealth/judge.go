@@ -25,6 +25,8 @@ type round struct {
 	dnsSubject string
 	// answered 主控见它答过的 API server 与 DNS 地址（endpointKey）
 	answered map[string]bool
+	// datastore K8s 自己的数据不在 etcd 里（k3s 默认的 SQLite 等）
+	datastore bool
 }
 
 // verdict 一项的判断：页面上的一行、这一轮的不正常
@@ -91,7 +93,7 @@ func rowOf(key string, tone model.Tone, code string, params map[string]any) mode
 func judgeChecks(r round) (network, etcd, dns verdict) {
 	if why, bad := r.unusable(); bad {
 		return verdict{row: unknownRow(model.PlatformRowNodeNetwork, why), unknown: true},
-			verdict{row: unknownRow(model.PlatformRowEtcd, why), unknown: true},
+			verdict{row: r.names().named(unknownRow(model.PlatformRowEtcd, why)), unknown: true},
 			verdict{row: unknownRow(model.PlatformRowDNS, why), unknown: true}
 	}
 	o := newOutlook(r)

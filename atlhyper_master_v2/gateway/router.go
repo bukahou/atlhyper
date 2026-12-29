@@ -26,6 +26,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/envcheck"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	accountHandler "AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
@@ -73,6 +74,7 @@ type Router struct {
 	codeLocate   handler.CodeLocate
 	probes       probes.Probes
 	platform     handler.PlatformHealth // 可选，nil = 集群底层接口 404
+	environment  envcheck.Checker       // 可选，nil = 环境体检接口 404
 	entryPaths   entrypath.EntryPaths   // 可选，nil = 入口路径接口 503
 	postmortems  postmortem.Postmortems
 	incidentFlow incidentflow.Owners
@@ -141,6 +143,9 @@ func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
 
 // SetPlatformHealth 注入集群底层的判断；nil = 接口 404
 func (r *Router) SetPlatformHealth(p handler.PlatformHealth) { r.platform = p }
+
+// SetEnvironment 注入环境体检；nil = 接口 404
+func (r *Router) SetEnvironment(c envcheck.Checker) { r.environment = c }
 
 // SetProbes 注入外部探测（S1）；nil = 接口 404
 func (r *Router) SetProbes(p probes.Probes) { r.probes = p }

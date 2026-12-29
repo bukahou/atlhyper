@@ -1,6 +1,8 @@
 package query
 
 import (
+	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -65,4 +67,18 @@ func TestServiceWorkloadsQuery(t *testing.T) {
 			t.Errorf("缺少 %q:\n%s", must, q)
 		}
 	}
+}
+
+// namedParameter 驱动照这个认「带名字的参数」（{名字:类型}）：同一行里花括号中间有冒号就算，正则里的 {1,14} 也会撞上
+var namedParameter = regexp.MustCompile("{.+:.+}")
+
+// refusedByDriver 真的驱动会拒绝的查询：认成了带名字的参数，而给的是按次序的参数。假的客户端都过一遍它
+func refusedByDriver(query string, args []any) error {
+	if len(args) == 0 {
+		return nil
+	}
+	if found := namedParameter.FindString(query); found != "" {
+		return fmt.Errorf("驱动会把花括号当成带名字的参数，整条查询失败：%s", found)
+	}
+	return nil
 }

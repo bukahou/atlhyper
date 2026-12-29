@@ -38,6 +38,8 @@ spec:
       {{- end }}
       automountServiceAccountToken: false
       {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}
+      # 有 Windows 节点的集群：那几台装不了，不限定的话 Pod 会一直卡在上面
+      {{- include "atlhyper.nodeSelector" dict | nindent 6 }}
       # 每台节点都要有，控制面也在内
       tolerations:
         - operator: Exists

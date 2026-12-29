@@ -56,15 +56,20 @@ type requestStatsScan struct {
 	stats   apm.RequestStats
 	buckets []uint16
 	counts  []uint64
+	// estimated 估计一共几个；与收到的一样多时不带
+	estimated float64
 }
 
 func (s *requestStatsScan) dest() []any {
-	return []any{&s.stats.Count, &s.stats.Errors, &s.stats.SumNs, &s.stats.MinNs, &s.stats.MaxNs, &s.buckets, &s.counts}
+	return []any{&s.stats.Count, &s.stats.Errors, &s.stats.SumNs, &s.stats.MinNs, &s.stats.MaxNs, &s.buckets, &s.counts, &s.estimated}
 }
 
 func (s *requestStatsScan) read() (apm.RequestStats, error) {
 	encoded, err := apm.EncodeLatencyCounts(s.buckets, s.counts)
 	s.stats.Latency = encoded
+	if apm.WeightOf(s.stats.Count, s.estimated) > 0 {
+		s.stats.Estimated = apm.RoundTo(s.estimated, 1)
+	}
 	return s.stats, err
 }
 

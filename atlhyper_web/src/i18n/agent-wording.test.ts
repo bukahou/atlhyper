@@ -23,6 +23,11 @@ const PER_NODE: Record<string, string> = {
   "ui.insight.codes.infra.agents_unheard": "各台节点上的那个：连不到 Station",
   "ui.infra.nodes.emptyUnheard": "同上",
   "ui.notify.cond.builtin.how.node_agent_gone": "同上：一台节点上的断了",
+  "ui.environment.names.station": "同上：和 Station 并列的那个",
+  "ui.environment.words.environment.nodes.partly": "同上：没有送来的那几台上的",
+  "ui.environment.words.environment.nodes.none": "同上",
+  "ui.environment.words.environment.windows.why": "同上：只装在 Linux 上",
+  "ui.environment.words.environment.virtual.why": "同上",
 };
 
 const LOCALES = {

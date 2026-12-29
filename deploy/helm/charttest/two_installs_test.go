@@ -106,9 +106,11 @@ func TestREADME_SecondInstall(t *testing.T) {
 		}
 		installs = append(installs, mustRender(t, r))
 	}
-	if len(installs) != 2 || len(clusters) != 2 {
-		t.Fatalf("README 里应当有两条安装的命令，都给了集群名：%d 条，%v", len(installs), clusters)
+	// 三条：装第一套的、v4 发布之前装第一套的（只多写了镜像）、装第二套的
+	if len(installs) != 3 || len(clusters) != 3 || clusters[0] != clusters[1] {
+		t.Fatalf("README 里应当有三条安装的命令，都给了集群名：%d 条，%v", len(installs), clusters)
 	}
+	installs, clusters = installs[1:], clusters[1:]
 	if got := clash(installs[0], installs[1]); len(got) > 0 || clusters[0] == clusters[1] {
 		t.Errorf("照着 README 装两套，撞在 %v；集群名 %v", got, clusters)
 	}

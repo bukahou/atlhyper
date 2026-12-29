@@ -79,7 +79,7 @@ func TestGetTopology_CallerEdges(t *testing.T) {
 	edgeWhere := "t1.ServiceName != t2.ServiceName AND " + c1[0] + " AND " + c2[0]
 	base := map[string]string{
 		topologyNodesQuery(sec, svcWhere): `SELECT 'gateway', 'shop', '', 1.0, 1.0, 0, 1.0, 2.0, 1.0 WHERE 0`,
-		topologyEdgesQuery(edgeWhere):     `SELECT 'shop', 'a', '', 'shop', 'b', '', 1, 1.0, 1.0, 1.0, 0.0, 1.0 WHERE 0`,
+		topologyEdgesQuery(edgeWhere):     `SELECT 'shop', 'a', '', 'shop', 'b', '', 1, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0 WHERE 0`,
 	}
 	clientQ := topologyClientQuery(timeConds, false)
 	run := func(t *testing.T, clientRows string) *apm.Topology {
@@ -99,14 +99,17 @@ func TestGetTopology_CallerEdges(t *testing.T) {
 	}
 
 	t.Run("带上调用一侧的边", func(t *testing.T) {
-		topo := run(t, `SELECT 'gateway', 'shop', 'dev', 'shop-dev', '', '', '', 'checkout.shop.svc.cluster.local', '8080', 120, 30, 30, 10004.0, 10010.0, 10020.0, 1.2e12
-			UNION ALL SELECT 'gateway', 'shop', 'dev', 'shop-dev', 'redis', '0', '', '', '', 40, 0, 0, 1.0, 2.0, 878.004, 4.0e7`)
+		topo := run(t, `SELECT 'gateway', 'shop', 'dev', 'shop-dev', '', '', '', 'checkout.shop.svc.cluster.local', '8080', 120, 30, 30, 10004.0, 10010.0, 10020.0, 1.2e12, 1200.0
+			UNION ALL SELECT 'gateway', 'shop', 'dev', 'shop-dev', 'redis', '0', '', '', '', 40, 0, 0, 1.0, 2.0, 878.004, 4.0e7, 40.0`)
 		if !topo.CallerSide || topo.CallerEdgesTruncated {
 			t.Errorf("CallerSide=%v Truncated=%v", topo.CallerSide, topo.CallerEdgesTruncated)
 		}
 		if len(topo.CallerEdges) != 1 || topo.CallerEdges[0].PeerHost != "checkout.shop.svc.cluster.local" || topo.CallerEdges[0].Errors != 30 ||
 			topo.CallerEdges[0].Environment != "dev" || topo.CallerEdges[0].K8sNamespace != "shop-dev" {
 			t.Errorf("调用一侧的边：%+v", topo.CallerEdges)
+		}
+		if e := topo.CallerEdges[0]; e.Calls != 120 || e.RPS != apm.RoundRPS(1200.0/900) { // 只送来一成：每秒次数按一共 1200 次算
+			t.Errorf("收到 %d 次、每秒 %v 次", e.Calls, e.RPS)
 		}
 		if topo.CallerEdges[0].MaxMs != 10020 {
 			t.Errorf("最慢的一次：%+v", topo.CallerEdges[0])
@@ -117,7 +120,7 @@ func TestGetTopology_CallerEdges(t *testing.T) {
 	})
 	t.Run("到上限标截断", func(t *testing.T) {
 		topo := run(t, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2001)
-			SELECT 'gateway', 'shop', '', '', '', '', '', 'host-' || i, '', 10, 0, 0, 1.0, 2.0, 3.0, 100.0 FROM n`)
+			SELECT 'gateway', 'shop', '', '', '', '', '', 'host-' || i, '', 10, 0, 0, 1.0, 2.0, 3.0, 100.0, 10.0 FROM n`)
 		if !topo.CallerEdgesTruncated || len(topo.CallerEdges) != maxCallerEdgeRows {
 			t.Errorf("Truncated=%v，%d 行", topo.CallerEdgesTruncated, len(topo.CallerEdges))
 		}

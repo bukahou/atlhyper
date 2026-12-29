@@ -22,7 +22,9 @@ type APMService struct {
 	WorkloadKind string `json:"workloadKind,omitempty"`
 	WorkloadName string `json:"workloadName,omitempty"`
 	// Pod 这个服务的任一个 Pod（k8s.pod.name）：没标工作负载时按 Pod 的所有者认
-	Pod           string  `json:"pod,omitempty"`
+	Pod string `json:"pod,omitempty"`
+	// SpanCount / ErrorCount 收到的个数：应用只送一部分链路时比真的少，判断「够不够多、是不是碰巧」用它；
+	// 给人看的用 EstimatedRequests / EstimatedErrors。RPS 已经按比例乘回去了
 	SpanCount     int64   `json:"spanCount"`
 	ErrorCount    int64   `json:"errorCount"`
 	SuccessRate   float64 `json:"successRate"`
@@ -31,6 +33,8 @@ type APMService struct {
 	P95Ms         float64 `json:"p95Ms"`
 	P99Ms         float64 `json:"p99Ms"`
 	RPS           float64 `json:"rps"`
+	// Weight 平均收到一个抵几个请求（采样的比例从链路里认出来的，见 SpanWeight）；没有采样、认不出、旧版 Station 不带（0）
+	Weight float64 `json:"weight,omitempty"`
 	// LatestSpanUnixNano 窗口里这个服务最新一个服务端 span 的时间（Unix 纳秒）。
 	// 两次读到的这个时间相同 = 这期间没有新请求，统计是同一批请求的；旧版 Agent 不带（0）
 	LatestSpanUnixNano int64 `json:"latestSpanUnixNano,omitempty"`
@@ -147,7 +151,7 @@ type OperationStats struct {
 	Namespace     string  `json:"namespace,omitempty"`
 	Environment   string  `json:"environment,omitempty"`
 	OperationName string  `json:"operationName"` // 操作名（OperationOf）
-	SpanCount     int64   `json:"spanCount"`
+	SpanCount     int64   `json:"spanCount"`     // 收到的个数，与 APMService 同
 	ErrorCount    int64   `json:"errorCount"`
 	SuccessRate   float64 `json:"successRate"` // 0-1
 	AvgDurationMs float64 `json:"avgDurationMs"`
@@ -155,6 +159,7 @@ type OperationStats struct {
 	P95Ms         float64 `json:"p95Ms"`
 	P99Ms         float64 `json:"p99Ms"`
 	RPS           float64 `json:"rps"`
+	Weight        float64 `json:"weight,omitempty"` // 与 APMService 同
 }
 
 // ============================================================

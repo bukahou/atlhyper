@@ -49,6 +49,13 @@ var rowWords = map[string]string{
 	"platform.etcd.node_down":           "{node} 不就绪或刚回来，它上面的 etcd 先不判",
 	"platform.etcd.no_endpoints":        "找不到 API server 的地址",
 	"platform.etcd.forbidden":           "Station 没有权限问 API server 的健康状态",
+	"platform.datastore.ok":             "{count} 个 API server 的集群数据库都答得上，最慢 {ms}",
+	"platform.datastore.pending":        "{node} 的集群数据库不正常，已经 {rounds} 轮，满 {need} 轮算出事",
+	"platform.datastore.failed":         "{node} 上的 API server 说集群数据库没答",
+	"platform.datastore.slow":           "{node} 上的集群数据库答得很慢：{ms}",
+	"platform.datastore.api_unhealthy":  "{node} 上的 API server 说自己不正常，不是集群数据库的事",
+	"platform.datastore.majority":       "{total} 个 API server 里有 {bad} 个不正常（连不上，或它的集群数据库不正常）",
+	"platform.datastore.node_down":      "{node} 不就绪或刚回来，它上面的集群数据库先不判",
 	"platform.etcd.never_answered":      "从 {since} Station 启动起，API server 一次都没答过",
 	"platform.dns.ok":                   "{count} 个 DNS 的 Pod 都答得上，最慢 {ms}",
 	"platform.dns.pending":              "{target} 答不上来或很慢，已经 {rounds} 轮，满 {need} 轮算出事",
@@ -73,6 +80,7 @@ var rowNames = map[string]string{
 	model.PlatformRowNodeNetwork: "节点之间",
 	model.PlatformRowDiskWrite:   "磁盘写入",
 	model.PlatformRowEtcd:        "etcd",
+	model.PlatformRowDatastore:   "集群数据库",
 	model.PlatformRowDNS:         "集群 DNS",
 }
 

@@ -14,6 +14,7 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { sloDomainsForRangeQuery } from "@/queries/observe-slo";
 import { sloInsightQuery } from "@/queries/insight";
+import { MissingReason } from "@/ui/environment/MissingReason";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
@@ -62,16 +63,19 @@ export default function SloPage() {
       <Card title={s.table.title} aside={query.data && <span>{fill(s.table.hint, { count: domains.length })}</span>} className="c12">
         <QueryBlock signal="slo" query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={s.table.empty}>
           {(d) => (
-            <EntryRows
-              domains={d.domains}
-              windowDays={d.summary.windowDays}
-              selected={selected?.domain ?? ""}
-              onSelect={(h) => {
-                router.replace(paths.slo(h), { scroll: false });
-                // 详情在表（与探测表）下面：点了就滚过去
-                requestAnimationFrame(() => document.getElementById(DETAIL_ID)?.scrollIntoView({ behavior: "smooth", block: "start" }));
-              }}
-            />
+            <>
+              <MissingReason page="slo" />
+              <EntryRows
+                domains={d.domains}
+                windowDays={d.summary.windowDays}
+                selected={selected?.domain ?? ""}
+                onSelect={(h) => {
+                  router.replace(paths.slo(h), { scroll: false });
+                  // 详情在表（与探测表）下面：点了就滚过去
+                  requestAnimationFrame(() => document.getElementById(DETAIL_ID)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                }}
+              />
+            </>
           )}
         </QueryBlock>
       </Card>

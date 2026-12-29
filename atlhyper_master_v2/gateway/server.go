@@ -20,6 +20,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/entrypath"
+	"AtlHyper/atlhyper_master_v2/envcheck"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/genai"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
@@ -72,6 +73,7 @@ type Server struct {
 	codeLocate         handler.CodeLocate
 	probes             probes.Probes
 	platform           handler.PlatformHealth
+	environment        envcheck.Checker
 	mcp                MCPEntry
 	programs           accountHandler.Programs
 	entryPaths         entrypath.EntryPaths
@@ -122,6 +124,7 @@ type Config struct {
 	CodeLocate      handler.CodeLocate      // 可选，nil 表示定位到代码没有接上
 	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
 	PlatformHealth  handler.PlatformHealth  // 可选，nil 表示集群底层的检查没有接上
+	Environment     envcheck.Checker        // 可选，nil 表示环境体检没有接上
 	// MCP MCP 入口，与网页同一个端口；nil 表示没有打开
 	MCP MCPEntry
 	// Programs 成员连着的外部程序：授权的几个端点、允许页与「已连接的程序」（必填，没打开 MCP 入口时也要）
@@ -174,6 +177,7 @@ func NewServer(cfg Config) *Server {
 		codeLocate:         cfg.CodeLocate,
 		probes:             cfg.Probes,
 		platform:           cfg.PlatformHealth,
+		environment:        cfg.Environment,
 		mcp:                cfg.MCP,
 		programs:           cfg.Programs,
 		entryPaths:         cfg.EntryPaths,
@@ -215,6 +219,7 @@ func (s *Server) Start() error {
 	router.SetCodeLocate(s.codeLocate)
 	router.SetProbes(s.probes)
 	router.SetPlatformHealth(s.platform)
+	router.SetEnvironment(s.environment)
 	door := ProgramDoorConfig{Issuer: s.programs, ClientIPHeader: config.GlobalConfig.Server.ClientIPHeader}
 	if s.mcp != nil {
 		door.MCP = s.mcp.Handler()

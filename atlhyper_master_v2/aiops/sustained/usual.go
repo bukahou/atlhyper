@@ -190,9 +190,9 @@ func (u *usual) slowerShare(ms float64) float64 {
 
 func enoughRequests(h *hourOf) bool { return h.stats.Count >= minHour }
 
-// busiest 平时每秒最多几个请求（按整点小时算）
+// busiest 平时每秒最多几个请求（按整点小时算）。它与 quietest、before、even 说的是一共几个，应用只送一部分链路的按比例乘回去了
 func (u *usual) busiest() float64 {
-	return u.mostInHour(func(h *hourOf) float64 { return float64(h.stats.Count) }) / 3600
+	return u.mostInHour(func(h *hourOf) float64 { return h.stats.Total() }) / 3600
 }
 
 // quietest 平时这个时候每秒至少有几个请求：前几天各取那几个小时里最少的，再取中间的一天，不高于七天前那天的（每周只有几天忙的按同一个星期几）。
@@ -202,9 +202,9 @@ func (u *usual) quietest() (perSecond float64, days int, ok bool) {
 		if len(day) == 0 {
 			return 0
 		}
-		v := float64(day[0].stats.Count)
+		v := day[0].stats.Total()
 		for _, h := range day[1:] {
-			v = min(v, float64(h.stats.Count))
+			v = min(v, h.stats.Total())
 		}
 		return v
 	}
@@ -227,7 +227,7 @@ func (u *usual) quietest() (perSecond float64, days int, ok bool) {
 func (u *usual) even() bool {
 	busiest := func(day []*hourOf) (most float64) {
 		for _, h := range day {
-			most = max(most, float64(h.stats.Count))
+			most = max(most, h.stats.Total())
 		}
 		return most
 	}
@@ -245,7 +245,7 @@ func (u *usual) even() bool {
 			continue
 		}
 		for _, h := range day {
-			counts = append(counts, float64(h.stats.Count))
+			counts = append(counts, h.stats.Total())
 		}
 		if len(day) < min(2, u.hoursRead[i]) { // 有的小时一个请求都没有；出事那一刻之后的小时本来就不看，不算
 			counts = append(counts, 0)
@@ -264,5 +264,5 @@ func (u *usual) before() (perSecond float64, ok bool) {
 	if len(u.earlier) == 0 || u.earlier[0] == nil {
 		return 0, len(u.earlier) > 0
 	}
-	return float64(u.earlier[0].stats.Count) / 3600, true
+	return u.earlier[0].stats.Total() / 3600, true
 }

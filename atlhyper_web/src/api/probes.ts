@@ -10,6 +10,7 @@ export type ProbeSeries = components["schemas"]["ProbeSeries"];
 export type ProbeConfigList = components["schemas"]["ProbeConfigList"];
 export type ProbeTargetView = components["schemas"]["ProbeTargetView"];
 export type ProbeConfigInput = components["schemas"]["ProbeConfigInput"];
+export type ProbeOutsideInput = components["schemas"]["ProbeOutsideInput"];
 
 export async function listProbes(clusterId: string, signal?: AbortSignal): Promise<ProbeList> {
   return (await get<ProbeList>("/api/v2/probes", { cluster_id: clusterId }, signal)).data;
@@ -17,6 +18,11 @@ export async function listProbes(clusterId: string, signal?: AbortSignal): Promi
 
 export async function listProbeConfig(clusterId: string, signal?: AbortSignal): Promise<ProbeConfigList> {
   return (await get<ProbeConfigList>("/api/v2/probes/config", { cluster_id: clusterId }, signal)).data;
+}
+
+/** 从外面打开试过、打得开（reachable 为 false 是撤回）：之后从集群里面连不上它时不再报 */
+export async function confirmProbeOutside(host: string, input: ProbeOutsideInput): Promise<void> {
+  await put<void>(`/api/v2/probes/outside/${encodeURIComponent(host)}`, input);
 }
 
 export async function setProbeConfig(host: string, input: ProbeConfigInput): Promise<ProbeTargetView> {

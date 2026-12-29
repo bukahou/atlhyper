@@ -34,6 +34,7 @@ export const PAGES: PageEntry[] = [
   { name: "服务", path: paths.services() },
   { name: "服务依赖图", path: paths.serviceMap() },
   { name: "接入体检", path: paths.serviceConformance() },
+  { name: "环境体检", path: paths.environment() },
   { name: "服务详情", path: paths.service("shop", "checkout") },
   { name: "服务详情：接口", path: paths.service("shop", "checkout", "operations") },
   { name: "服务详情：运行时", path: paths.service("shop", "checkout", "runtime") },

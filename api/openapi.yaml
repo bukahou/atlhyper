@@ -97,6 +97,115 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/environment:
+    get:
+      operationId: getEnvironmentCheck
+      summary: 环境体检：认出了这个集群是什么样，每一样数据到没到，没到的为什么、怎么开、缺了影响什么。判断全在后端
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功（还没有这个集群的快照时四类都是空的）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvironmentCheck'
+        '400':
+          description: 缺少 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这个集群，或环境体检没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/environment/brief:
+    get:
+      operationId: getEnvironmentBrief
+      summary: 别的页面用的那几句：总览最上面那一条，SLO、日志、服务三页空着时的原因。不向 Station 现查
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvironmentBrief'
+        '400':
+          description: 缺少 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这个集群，或环境体检没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/environment/clusters:
+    get:
+      operationId: listEnvironmentClusters
+      summary: 每个集群的环境体检有几样要做、几件要留意（设置 · 集群里的一格）
+      x-permission: clusters.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [clusters]
+                properties:
+                  clusters:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EnvironmentCluster'
+        '404':
+          description: 环境体检没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/environment/dismissed:
+    put:
+      operationId: dismissEnvironmentNotice
+      summary: 总览最上面那一条里的这几样「先不管」，记在本人的账号上；以后缺了别的照样提醒
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnvironmentDismissInput'
+      responses:
+        '204':
+          description: 已记下
+        '400':
+          description: 缺字段、有不认识的一样，或请求体不是 JSON
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '401':
+          description: 没登录，或登录已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这个集群，或环境体检没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/platform:
     get:
       operationId: getPlatformHealth
@@ -1856,6 +1965,39 @@ paths:
                 oneOf:
                 - $ref: '#/components/schemas/FieldError'
                 - $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群没有这个对外域名
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/probes/outside/{host}:
+    put:
+      operationId: confirmProbeOutside
+      summary: 记下有人从外面打开试过这个对外域名、打得开（reachable 为 false 是撤回）。之后从集群里面连不上它时不再报
+      x-permission: slo.manage
+      parameters:
+      - name: host
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 253
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProbeOutsideInput'
+      responses:
+        '204':
+          description: 已记下
+        '400':
+          description: 缺字段、域名不合格或请求体不是 JSON
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 这个集群没有这个对外域名
           content:
@@ -10248,7 +10390,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, application, preapproved_email, guest_write, password, setup_code, mail_code, session, program, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, environment_notice, application, preapproved_email, guest_write, password, setup_code, mail_code, session, program, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -11474,7 +11616,11 @@ components:
         requests:
           type: integer
           format: int64
-          description: 这段时间的请求数；为 0 时其余为 0（没有请求）
+          description: 这段时间收到的请求数；为 0 时其余为 0（没有请求）
+        estimatedRequests:
+          type: integer
+          format: int64
+          description: 应用只送来一部分链路时，按比例估计一共几个（有它就显示它）；全送的没有这一项
         errorPct:
           type: number
           description: 错误率（0–100）
@@ -11675,6 +11821,328 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/PlatformHealth'
+    EnvironmentCheck:
+      type: object
+      additionalProperties: false
+      required: [clusterId, checkedAt, summary, tags, todo, attention, fine, absent, unknown]
+      properties:
+        clusterId:
+          type: string
+        checkedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 按哪一刻收到的快照判的（UTC）；还没有快照为 null
+        summary:
+          $ref: '#/components/schemas/EnvironmentPhrase'
+        tags:
+          type: array
+          description: 认出了什么：版本、几台机器、入口、网格……
+          items:
+            $ref: '#/components/schemas/EnvironmentPhrase'
+        todo:
+          type: array
+          description: 要你做的：数据没收到，有一步可以做
+          items:
+            $ref: '#/components/schemas/EnvironmentItem'
+        attention:
+          type: array
+          description: 要留意的
+          items:
+            $ref: '#/components/schemas/EnvironmentItem'
+        fine:
+          type: array
+          description: 都正常
+          items:
+            $ref: '#/components/schemas/EnvironmentRow'
+        absent:
+          type: array
+          description: 这个环境里本来就没有
+          items:
+            $ref: '#/components/schemas/EnvironmentRow'
+        unknown:
+          type: array
+          description: 现在还说不出来的（刚装好、没读到）：不算正常，也不算没有
+          items:
+            $ref: '#/components/schemas/EnvironmentRow'
+    EnvironmentItem:
+      type: object
+      additionalProperties: false
+      required: [key, about, tag, tone, why, how, missing]
+      properties:
+        key:
+          $ref: '#/components/schemas/EnvironmentKey'
+        about:
+          type: object
+          additionalProperties: true
+          description: 名字里用到的：count 几个、services 哪几个服务；没有的为空对象
+        tag:
+          $ref: '#/components/schemas/EnvironmentPhrase'
+        tone:
+          type: string
+          enum: [warn, unknown]
+          description: warn 要看一眼；unknown 只是说一声
+        why:
+          $ref: '#/components/schemas/EnvironmentPhrase'
+        how:
+          nullable: true
+          description: 怎么开；没有能做的为 null
+          allOf:
+          - $ref: '#/components/schemas/EnvironmentHow'
+        missing:
+          nullable: true
+          description: 缺了影响什么；不缺数据的为 null
+          allOf:
+          - $ref: '#/components/schemas/EnvironmentPhrase'
+    EnvironmentHow:
+      type: object
+      additionalProperties: false
+      required: [kind, code, link, hosts]
+      properties:
+        kind:
+          type: string
+          enum: [command, setting, env, link, confirm_outside]
+          description: command 在终端里跑；setting 改安装用的值；env 写进应用的环境变量；link 只有说明；confirm_outside 等人从外面打开试一次
+        code:
+          type: string
+          description: 能复制的一行；没有为空串
+        link:
+          type: string
+          enum: ['', connect_apps, container_logs, metrics_server, upgrade, troubleshooting]
+          description: 说明在哪里；没有为空串
+        hosts:
+          type: array
+          items:
+            type: string
+          description: 等人确认「从外面打得开」的域名
+    EnvironmentRow:
+      type: object
+      additionalProperties: false
+      required: [key, text]
+      properties:
+        key:
+          $ref: '#/components/schemas/EnvironmentKey'
+        text:
+          $ref: '#/components/schemas/EnvironmentPhrase'
+    EnvironmentCluster:
+      type: object
+      additionalProperties: false
+      required: [clusterId, todo, attention, text]
+      properties:
+        clusterId:
+          type: string
+        todo:
+          type: integer
+        attention:
+          type: integer
+        text:
+          $ref: '#/components/schemas/EnvironmentPhrase'
+    EnvironmentBrief:
+      type: object
+      additionalProperties: false
+      required: [notice, reasons]
+      properties:
+        notice:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [items, canDismiss]
+          description: 要做的里面，这个人还没说「先不管」的；没有为 null（那一条不出现）
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/EnvironmentKey'
+            canDismiss:
+              type: boolean
+              description: 登录了才能「先不管」
+        reasons:
+          type: object
+          additionalProperties: false
+          description: 哪一页为什么没有数据；有数据的不在里面
+          properties:
+            slo:
+              $ref: '#/components/schemas/EnvironmentReason'
+            logs:
+              $ref: '#/components/schemas/EnvironmentReason'
+            services:
+              $ref: '#/components/schemas/EnvironmentReason'
+    EnvironmentReason:
+      type: object
+      additionalProperties: false
+      required: [text, steps]
+      properties:
+        text:
+          $ref: '#/components/schemas/EnvironmentPhrase'
+        steps:
+          type: boolean
+          description: 体检页上有怎么开
+    EnvironmentDismissInput:
+      type: object
+      additionalProperties: false
+      required: [clusterId, items]
+      properties:
+        clusterId:
+          type: string
+          minLength: 1
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/EnvironmentKey'
+    EnvironmentPhrase:
+      type: object
+      additionalProperties: false
+      required: [code, params]
+      properties:
+        code:
+          $ref: '#/components/schemas/EnvironmentCode'
+        params:
+          type: object
+          additionalProperties: true
+          description: 字符串、数字或字符串数组；used、free 是字节，at 是时刻（RFC 3339，不知道为空串），percent 是百分数
+    EnvironmentKey:
+      type: string
+      description: 环境体检里的一样东西
+      enum:
+      - ingress_requests
+      - ingress_requests_other
+      - logs
+      - traces
+      - container_usage
+      - volumes
+      - node_metrics
+      - probes
+      - packet_drops
+      - store
+      - station
+      - k8s
+      - telemetry
+      - temperature
+      - etcd
+      - mesh
+      - windows_nodes
+      - virtual_nodes
+      - ingress_nginx_retired
+      - inside_blocked
+      - sampled
+      - sampled_raw
+      - logs_twice
+      - no_pod_info
+    EnvironmentCode:
+      type: string
+      description: 环境体检说的话，句子模板在页面
+      enum:
+      - environment.summary.ok
+      - environment.summary.attention
+      - environment.summary.todo
+      - environment.summary.both
+      - environment.summary.unknown
+      - environment.summary.offline
+      - environment.summary.waiting
+      - environment.tag.version
+      - environment.tag.nodes
+      - environment.tag.ingress
+      - environment.tag.ingress_unknown
+      - environment.tag.no_ingress
+      - environment.tag.mesh
+      - environment.tag.mesh_unknown
+      - environment.tag.no_mesh
+      - environment.tag.network
+      - environment.tag.apps
+      - environment.tag.no_apps
+      - environment.tag.argocd
+      - environment.state.missing
+      - environment.state.off
+      - environment.state.not_yet
+      - environment.state.partly
+      - environment.state.look
+      - environment.state.harmless
+      - environment.state.sampled
+      - environment.state.twice
+      - environment.state.full
+      - environment.state.stopped
+      - environment.state.unreadable
+      - environment.ingress.off
+      - environment.ingress.nothing
+      - environment.ingress.cilium_class
+      - environment.ingress.not_yet
+      - environment.ingress.unknown_kind
+      - environment.ingress.mixed
+      - environment.ingress.none
+      - environment.ingress.unread
+      - environment.ingress.ok
+      - environment.ingress.ok_plain
+      - environment.ingress.missing
+      - environment.logs.off
+      - environment.logs.idle
+      - environment.logs.quiet
+      - environment.logs.no_such
+      - environment.logs.unread
+      - environment.logs.containers
+      - environment.logs.apps
+      - environment.logs.both
+      - environment.logs.missing
+      - environment.logs.twice
+      - environment.traces.none
+      - environment.traces.ok
+      - environment.traces.quiet
+      - environment.traces.missing
+      - environment.sampled.scaled
+      - environment.sampled.raw
+      - environment.no_pod_info.why
+      - environment.usage.no_server
+      - environment.usage.empty
+      - environment.usage.unread
+      - environment.usage.ok
+      - environment.usage.missing
+      - environment.volumes.ok
+      - environment.volumes.host
+      - environment.nodes.ok
+      - environment.nodes.partly
+      - environment.nodes.none
+      - environment.nodes.missing
+      - environment.windows.why
+      - environment.virtual.why
+      - environment.temperature.why
+      - environment.temperature.some
+      - environment.probes.ok
+      - environment.probes.none
+      - environment.probes.no_export
+      - environment.probes.unread
+      - environment.inside.why
+      - environment.drops.ok
+      - environment.drops.off
+      - environment.drops.nothing
+      - environment.drops.missing
+      - environment.drops.other
+      - environment.drops.unknown
+      - environment.drops.unread
+      - environment.store.ok
+      - environment.store.steady
+      - environment.store.new
+      - environment.store.full
+      - environment.store.unread
+      - environment.station.ok
+      - environment.station.alone
+      - environment.station.old
+      - environment.k8s.ok
+      - environment.k8s.unread
+      - environment.starting
+      - environment.telemetry.none
+      - environment.telemetry.down
+      - environment.telemetry.unavailable
+      - environment.telemetry.after
+      - environment.etcd.datastore
+      - environment.mesh.why
+      - environment.mesh.unknown
+      - environment.retired.why
+      - environment.row.ok
+      - environment.row.attention
+      - environment.row.todo
+      - environment.row.both
+      - environment.row.waiting
+      - environment.row.offline
     PlatformHealth:
       type: object
       additionalProperties: false
@@ -11722,7 +12190,8 @@ components:
       properties:
         key:
           type: string
-          enum: [node_network, disk_write, etcd, dns]
+          enum: [node_network, disk_write, etcd, datastore, dns]
+          description: datastore 与 etcd 是同一行：k3s 不用 etcd 时叫集群数据库
         tone:
           type: string
           enum: [ok, warn, crit, unknown]
@@ -11787,6 +12256,13 @@ components:
       - platform.etcd.no_endpoints
       - platform.etcd.forbidden
       - platform.etcd.never_answered
+      - platform.datastore.ok
+      - platform.datastore.pending
+      - platform.datastore.failed
+      - platform.datastore.slow
+      - platform.datastore.api_unhealthy
+      - platform.datastore.majority
+      - platform.datastore.node_down
       - platform.dns.ok
       - platform.dns.pending
       - platform.dns.one_pod
@@ -13984,7 +14460,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, datastore, cluster_dns, other]
         reason:
           type: string
         affectedMembers:
@@ -14187,7 +14663,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, datastore, cluster_dns, other]
         reason:
           type: string
         affectedMembers:
@@ -18946,7 +19422,7 @@ components:
           enum: [2xx, 2xx_3xx]
         state:
           type: string
-          enum: [ok, failing, down, unverified, unknown]
+          enum: [ok, failing, down, unverified, inside_blocked, unknown]
           description: unverified = 有应用回应（4xx）但不知道好不好：没人填过检查地址，默认打开的首页也从来没打开成功过；不算失败，也不算打得开
         consecutiveFailures:
           type: integer
@@ -18966,7 +19442,7 @@ components:
           - $ref: '#/components/schemas/ProbeCert'
         tag:
           type: string
-          enum: [reachable, redirected, failing, unreachable, cert_expiring, unverified, awaiting, no_data]
+          enum: [reachable, redirected, failing, unreachable, cert_expiring, unverified, inside_blocked, confirmed_outside, awaiting, no_data]
           description: 右侧的标签（后端按状态、证书、最近一次的状态码选好）：redirected 写最近一次的状态码，failing 写连续失败次数，unverified 该填一个检查地址，awaiting 还下不了结论（刚改过检查地址，等下一次探测）
     ProbeFailure:
       type: object
@@ -19128,6 +19604,16 @@ components:
             $ref: '#/components/schemas/ProbeTargetView'
         options:
           $ref: '#/components/schemas/ProbeConfigOptions'
+    ProbeOutsideInput:
+      type: object
+      additionalProperties: false
+      required: [clusterId, reachable]
+      properties:
+        clusterId:
+          type: string
+        reachable:
+          type: boolean
+          description: 从外面打得开；false 是撤回以前的确认
     ProbeConfigInput:
       type: object
       additionalProperties: false
@@ -24029,11 +24515,27 @@ components:
                 type: integer
               critical:
                 type: integer
+    TraceSampling:
+      type: object
+      additionalProperties: false
+      description: 应用只送来一部分链路（采样）
+      required: [percent, scaled]
+      properties:
+        percent:
+          type: number
+          description: 送来约百分之几
+        scaled:
+          type: boolean
+          description: 比例写在链路里，请求数、失败数已经按比例乘回去；为假时是与应用自己数的请求对出来的，请求数是收到的，比真的少
     TraceOverview:
       type: object
       additionalProperties: false
-      required: [service, namespace, environment, requests, errorPct, p95Ms, slowest, services, environments]
+      required: [service, namespace, environment, requests, errorPct, p95Ms, sampling, slowest, services, environments]
       properties:
+        sampling:
+          description: 应用只送来一部分链路时的说明；全送的、看不出来的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/TraceSampling'}]
         service:
           type: string
         namespace:
@@ -24148,8 +24650,12 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, errorsHigh, latencyHigh, incidentId, release, alsoServices]
+      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, sampling, pods, k8s, series, status, errorsHigh, latencyHigh, incidentId, release, alsoServices]
       properties:
+        sampling:
+          description: 应用只送来一部分链路时的说明；全送的、看不出来的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/TraceSampling'}]
         release:
           description: 最近 24 小时里最近一次发布之后变差了、现在还没好（state 为 still_worse）；没有变差、已经好了、看不出的为 null
           nullable: true

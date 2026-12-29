@@ -124,6 +124,15 @@ export const sloZh = {
       fill: "给 {host} 填检查地址",
       hint: "有应用回应，但 {path} 回 {code}，不知道它好不好：填一个检查地址",
     },
+    // 从集群里面连不上、从里面也从来没有过回应的入口：路由器不支持从里面绕回来时就是这样，说不出外面打不打得开
+    inside: {
+      note: "{n} 个入口从集群里面连不上，说不出从外面打不打得开：可能是路由器不支持从里面绕回来，也可能真的坏了。用手机流量打开试一次，打得开就点它，以后不再拿它报事件：",
+      confirm: "{host} 从外面打得开",
+      failed: "没有记下，请稍后重试",
+      hint: "从集群里面连不上，从里面也从来没有过回应。不算打不开，不开事件",
+      confirmedHint: "有人确认过从外面打得开。从集群里面连不上它，不再报",
+      window: "{window}从集群里面都连不上，说不出从外面打不打得开",
+    },
     awaitingHint: "检查地址刚改过，还没按新地址打过；或者以前的结果这一次没读到",
     // 曲线与说明说的是哪一段（后端给的 window）
     windows: { "15m": "最近 15 分钟", "1h": "最近 1 小时", "6h": "最近 6 小时", "24h": "最近 24 小时", "7d": "最近 7 天" } satisfies Record<Schemas["ProbeSeries"]["window"], string> as Record<Schemas["ProbeSeries"]["window"], string>,
@@ -169,7 +178,7 @@ export const sloZh = {
     },
     redirected: "打得开 · 跳转 {code}",
     redirectedHint: "最近一次回的是 {code}（跳转）。这个入口设成 2xx 和 3xx 都算打得开，所以算通过；要只认 2xx，点「改探测」",
-    tags: { reachable: "打得开", unreachable: "打不开", cert_expiring: "证书快到期", unverified: "不知道好不好", awaiting: "等下一次探测", no_data: "没有数据" } satisfies Record<Exclude<Schemas["ProbeItem"]["tag"], "redirected" | "failing">, string> as Record<string, string>,
+    tags: { reachable: "打得开", unreachable: "打不开", cert_expiring: "证书快到期", unverified: "不知道好不好", inside_blocked: "从里面连不上", confirmed_outside: "从外面打得开", awaiting: "等下一次探测", no_data: "没有数据" } satisfies Record<Exclude<Schemas["ProbeItem"]["tag"], "redirected" | "failing">, string> as Record<string, string>,
     legend: { dns: "解析域名", connect: "建立连接", tls: "加密握手", ttfb: "等到回应" },
     note: "探测从集群所在的网络发出，绕公网回来。整个网络断了的时候它也发不出去。",
     edit: "改探测",

@@ -38,7 +38,7 @@ func containerNames(containers []corev1.Container) (names []string) {
 	return names
 }
 
-// Station 里有哪几个容器、先后次序：生成配置 → Station 自己 → ClickHouse → 采集器。
+// Station 里有哪几个容器、先后次序：生成配置 → Station 自己 → 看 CPU 跑不跑得了 ClickHouse → ClickHouse → 采集器。
 // Station 排在存储前面：存储起不来时 K8s 的状态照样报得出去，集群不会从页面上掉线。
 // ClickHouse 的启动探针过了才起采集器：没有它，采集器会在 ClickHouse 起来之前就去建表、连不上退出。
 // Station 不能有启动探针：没过之前后面的都不起，它出一点问题就会挡住存储。
@@ -48,10 +48,10 @@ func TestStation_ContainersInOrder(t *testing.T) {
 		before []string // 写在主容器之前的
 		main   string
 	}{
-		"full":                {[]string{"render-collector-config", "station", "clickhouse"}, "collector"},
-		"existing-secret":     {[]string{"render-collector-config", "station", "clickhouse"}, "collector"},
+		"full":                {[]string{"render-collector-config", "station", "check-clickhouse-cpu", "clickhouse"}, "collector"},
+		"existing-secret":     {[]string{"render-collector-config", "station", "check-clickhouse-cpu", "clickhouse"}, "collector"},
 		"external-clickhouse": {[]string{"render-collector-config", "station"}, "collector"},
-		"exposed":             {[]string{"render-collector-config", "station", "clickhouse"}, "collector"},
+		"exposed":             {[]string{"render-collector-config", "station", "check-clickhouse-cpu", "clickhouse"}, "collector"},
 		"lean":                {nil, "station"},
 	} {
 		spec := stationOf(t, mustRender(t, variants(t)[name])).Spec.Template.Spec
@@ -62,7 +62,7 @@ func TestStation_ContainersInOrder(t *testing.T) {
 			t.Errorf("%s：主容器是 %v，want %s", name, got, want.main)
 		}
 		for _, c := range spec.InitContainers {
-			if isSidecar(c) != (c.Name != "render-collector-config") {
+			if isSidecar(c) != (c.Name == "station" || c.Name == "clickhouse") {
 				t.Errorf("%s：%s 是不是 sidecar 不对", name, c.Name)
 			}
 			if (c.StartupProbe != nil) != (c.Name == "clickhouse") {

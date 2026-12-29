@@ -29,7 +29,8 @@ func topologyClientQuery(timeConds []string, byMinute bool) string {
 		       arrayElement(`+q+`, 1) / 1e6 AS p95Ms,
 		       arrayElement(`+q+`, 2) / 1e6 AS p99Ms,
 		       max(Duration) / 1e6 AS maxMs,
-		       toFloat64(sum(Duration)) AS durNs%s
+		       toFloat64(sum(Duration)) AS durNs,
+		       `+estimatedCount("")+` AS estimated%s
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindClient+` AND %s
 		GROUP BY `+clientCallKeys+`

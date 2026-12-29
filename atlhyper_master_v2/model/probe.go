@@ -16,6 +16,9 @@ const (
 	// ProbeStateUnverified 有应用回应、但不知道好不好：没人填过检查地址，默认打开的首页回 4xx，也从来没打开成功过。
 	// 不算失败、不开事件，也不算打得开
 	ProbeStateUnverified = "unverified"
+	// ProbeStateInsideBlocked 从集群里面连不上，说不出外面打不打得开：从来没从里面打开成功过，或有人确认过从外面打得开。
+	// 探测是从集群里面打的，路由器不支持绕回来时就是这样。不算失败、不开事件，也不算打得开
+	ProbeStateInsideBlocked = "inside_blocked"
 )
 
 // 状态条一格的状态
@@ -37,7 +40,10 @@ const (
 	ProbeTagCertExpiring = "cert_expiring"
 	ProbeTagNoData       = "no_data"
 	ProbeTagUnverified   = "unverified" // 有回应但不知道好不好：该填一个检查地址
-	ProbeTagAwaiting     = "awaiting"   // 有结果但还下不了结论：刚改过检查地址，等下一次探测
+	// ProbeTagInsideBlocked 从里面连不上，要人从外面打开试一次；ProbeTagConfirmedOutside 试过、确认过打得开
+	ProbeTagInsideBlocked    = "inside_blocked"
+	ProbeTagConfirmedOutside = "confirmed_outside"
+	ProbeTagAwaiting         = "awaiting" // 有结果但还下不了结论：刚改过检查地址，等下一次探测
 )
 
 // 判断用的参数（后端一处定义，随响应下发）
@@ -70,6 +76,18 @@ type ProbeCert struct {
 	// Renewing 回看期内到期时间往后推过（续过期）
 	Renewing bool `json:"renewing"`
 	Expiring bool `json:"expiring"` // 剩余不到 ProbeCertWarnDays 天且没有续期迹象
+}
+
+// ProbeOutside 谁、什么时候确认过从外面打得开
+type ProbeOutside struct {
+	By string `json:"by"` // 看不到操作人的为空串
+	At string `json:"at"`
+}
+
+// ProbeOutsideInput PUT /api/v2/probes/outside/{host}：确认从外面打得开；reachable 为假是撤回
+type ProbeOutsideInput struct {
+	ClusterID string `json:"clusterId"`
+	Reachable *bool  `json:"reachable"`
 }
 
 // ProbeBar 状态条的一格
@@ -209,13 +227,17 @@ type ProbeHostStatus struct {
 	// 最近几次都打得开、没有结果或时刻读不出时为零
 	RecoveredAt time.Time
 	// FailingSince 现在这一段连续失败从哪一次开始；最近一次打得开、或开始得太早已看不到时为零
-	FailingSince   time.Time
-	LastErrorType  string
-	LastStatusCode int
-	CertKnown      bool
-	CertExpiring   bool
-	CertDaysLeft   int
-	CertNotAfter   string
+	FailingSince time.Time
+	// InsideBlocked 从集群里面连着连不上够次数，而说不出外面打不打得开（ProbeStateInsideBlocked）；不在 Down 里
+	InsideBlocked bool
+	// OutsideConfirmed 有人确认过从外面打得开；没有为 nil
+	OutsideConfirmed *ProbeOutside
+	LastErrorType    string
+	LastStatusCode   int
+	CertKnown        bool
+	CertExpiring     bool
+	CertDaysLeft     int
+	CertNotAfter     string
 }
 
 // ProbeAttemptView 一次探测：打没打得开（按这个域名的期望判）、状态码、失败类别

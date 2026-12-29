@@ -85,6 +85,7 @@ func TestMigrate_EveryVersionWithData(t *testing.T) {
 // seedOverrides 带 CHECK 约束、又没有默认值的列：填一个合法的值（表.列 → 值）
 var seedOverrides = map[string]any{
 	"auth_sessions.method": "password", // CHECK 只认 password / oidc，又没有默认值
+	"account_mails.status": "success", // CHECK 只认 sending / success / failed，没有默认值
 	"users.kind":           "social",   // 种类没有默认值；另外两种不许有稳定键
 	// 种类只认 once / weekly；一次性的要有先后对的起止
 	"maintenance_windows.kind":      "once",

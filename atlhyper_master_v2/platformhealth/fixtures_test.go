@@ -31,6 +31,7 @@ type lab struct {
 	drops                         *metrics.PacketDrops          // nil = 没有这一段
 	streak                        map[string]int
 	since                         map[string]time.Time
+	kubelet                       string // 各台的 kubelet 版本
 }
 
 func newLab(t *testing.T, from string, nodes ...string) *lab {
@@ -73,7 +74,7 @@ func (l *lab) snapshot() *cluster.ClusterSnapshot {
 		if l.away[n] {
 			ready = "False"
 		}
-		snap.Nodes = append(snap.Nodes, cluster.Node{Summary: cluster.NodeSummary{Name: n, Ready: ready}})
+		snap.Nodes = append(snap.Nodes, cluster.Node{Summary: cluster.NodeSummary{Name: n, Ready: ready}, Info: cluster.NodeInfo{KubeletVersion: l.kubelet}})
 		r := cluster.NodeReach{Node: n, NodeKnown: true, NodeOK: !l.nodeDown[n], PodsTried: 3, PodsOK: 3, LastOKAt: &begin}
 		if l.podsDown[n] || l.nodeDown[n] {
 			r.PodsOK = 0

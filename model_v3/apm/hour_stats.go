@@ -23,6 +23,8 @@ type RequestStats struct {
 	MaxNs  uint64 `json:"hi"`
 	// Latency 耗时分布（EncodeLatencyCounts 的写法）
 	Latency []byte `json:"h"`
+	// Estimated 按采样的比例估计一共几个（Count 是收到的）；没有采样时不带，见 Total
+	Estimated float64 `json:"w,omitempty"`
 }
 
 // HourService 一个服务一小时的统计，与它的 K8s 落点（取这一小时里的任一行，字段含义同 APMService）

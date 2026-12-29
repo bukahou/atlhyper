@@ -50,6 +50,7 @@ type operationNumbers struct {
 	Name        string  `json:"name,omitempty"`
 	Requests    int64   `json:"requests"`
 	Errors      int64   `json:"errors"`
+	Received    int64   `json:"received,omitempty"` // 只送来一部分链路时真正收到几个：requests、errors 是按比例估计的
 	ErrorPct    float64 `json:"errorPct"`
 	AvgMs       float64 `json:"avgMs"`
 	P50Ms       float64 `json:"p50Ms"`
@@ -58,16 +59,20 @@ type operationNumbers struct {
 }
 
 func numbersOf(o apm.OperationStats) operationNumbers {
-	return operationNumbers{Environment: o.Environment, Name: o.OperationName, Requests: o.SpanCount, Errors: o.ErrorCount, ErrorPct: math.Round((1-o.SuccessRate)*10000) / 100,
+	out := operationNumbers{Environment: o.Environment, Name: o.OperationName, Requests: o.EstimatedRequests(), Errors: o.EstimatedErrors(), ErrorPct: math.Round((1-o.SuccessRate)*10000) / 100,
 		AvgMs: o.AvgDurationMs, P50Ms: o.P50Ms, P95Ms: o.P95Ms, P99Ms: o.P99Ms}
+	if out.Requests != o.SpanCount {
+		out.Received = o.SpanCount
+	}
+	return out
 }
 
-// fewRequestsNote 请求太少时附的一句（与判服务的延迟、错误率同一个门槛）；够了为空串
+// fewRequestsNote 收到的请求太少时附的一句（与判服务的延迟、错误率同一个门槛）；够了为空串。n 是真正收到的个数
 func fewRequestsNote(where string, n int64) string {
 	if n >= aiops.MinServiceRequests {
 		return ""
 	}
-	return fmt.Sprintf("%s只有 %d 个请求（不到 %d 个）：P95 差不多就是最慢的那一两个，只给数，不下结论", where, n, aiops.MinServiceRequests)
+	return fmt.Sprintf("%s只收到 %d 个请求（不到 %d 个）：P95 差不多就是最慢的那一两个，只给数，不下结论", where, n, aiops.MinServiceRequests)
 }
 
 // queryOperation 一个服务的一个接口在一段时间里的统计（与服务页的接口表同一条查询）
@@ -104,7 +109,7 @@ func queryOperation(ctx context.Context, d Deps, clusterID string, p queryServic
 	if len(rows) == 0 {
 		known := []string{}
 		for _, o := range all[:min(len(all), maxKnownOperations)] {
-			known = append(known, fmt.Sprintf("%s（%d 次）", o.OperationName, o.SpanCount))
+			known = append(known, fmt.Sprintf("%s（%d 次）", o.OperationName, o.EstimatedRequests()))
 		}
 		out["note"], out["knownOperations"] = "这段时间没有接口 "+p.Operation+" 的请求；knownOperations 是这个服务有请求的接口（为空 = 这个服务这段时间一个请求也没有）", known
 		return marshal(out)

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/model_v3/cluster"
 )
 
 func clearAgentEnv(t *testing.T) {
@@ -55,7 +57,7 @@ func TestLoad_Defaults(t *testing.T) {
 			HTTPClient: 90 * time.Second, SnapshotCollect: 30 * time.Second, CommandPoll: 60 * time.Second,
 			CommandExec: 60 * time.Second, CommandReport: 10 * time.Second, Heartbeat: 10 * time.Second,
 		},
-		ClickHouse: ClickHouseConfig{Endpoint: "", Database: "atlhyper", Timeout: 10 * time.Second},
+		ClickHouse: ClickHouseConfig{Endpoint: "", Database: "atlhyper", Timeout: 10 * time.Second, QueryMemoryMiB: 4096},
 		Probe:      ProbeConfig{Interval: 30 * time.Second, Timeout: 10 * time.Second, ConfigInterval: time.Minute},
 	}
 	if !reflect.DeepEqual(c, want) {
@@ -76,7 +78,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"AGENT_TIMEOUT_HTTP_CLIENT": "6s", "AGENT_TIMEOUT_SNAPSHOT_COLLECT": "7s", "AGENT_TIMEOUT_COMMAND_POLL": "8s",
 		"AGENT_TIMEOUT_COMMAND_EXEC": "9s", "AGENT_TIMEOUT_COMMAND_REPORT": "10s", "AGENT_TIMEOUT_HEARTBEAT": "11s",
 		"AGENT_CLICKHOUSE_ENDPOINT": "clickhouse://ch.example.com:9000", "AGENT_CLICKHOUSE_DATABASE": "otel",
-		"AGENT_CLICKHOUSE_TIMEOUT": "12s", "AGENT_CONTRACT_CHECK_DELAY": "16s",
+		"AGENT_CLICKHOUSE_TIMEOUT": "12s", "AGENT_CLICKHOUSE_QUERY_MEMORY_MIB": "768", "AGENT_CONTRACT_CHECK_DELAY": "16s",
 		"AGENT_PROBE_INTERVAL": "13s", "AGENT_PROBE_TIMEOUT": "14s", "AGENT_PROBE_CONFIG_INTERVAL": "15s",
 		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317",
 	} {
@@ -90,7 +92,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		Kubernetes: KubernetesConfig{KubeConfig: "/k/config"},
 		Scheduler:  SchedulerConfig{SnapshotInterval: time.Second, CommandPollInterval: 2 * time.Second, HeartbeatInterval: 3 * time.Second, OTelCacheTTL: 4 * time.Second, OTelDashboardTTL: 5 * time.Second},
 		Timeout:    TimeoutConfig{HTTPClient: 6 * time.Second, SnapshotCollect: 7 * time.Second, CommandPoll: 8 * time.Second, CommandExec: 9 * time.Second, CommandReport: 10 * time.Second, Heartbeat: 11 * time.Second},
-		ClickHouse: ClickHouseConfig{Endpoint: "clickhouse://ch.example.com:9000", Database: "otel", Timeout: 12 * time.Second, ContractCheckDelay: 16 * time.Second},
+		ClickHouse: ClickHouseConfig{Endpoint: "clickhouse://ch.example.com:9000", Database: "otel", Timeout: 12 * time.Second, QueryMemoryMiB: 768, ContractCheckDelay: 16 * time.Second},
 		Probe:      ProbeConfig{Interval: 13 * time.Second, Timeout: 14 * time.Second, ConfigInterval: 15 * time.Second, OTLPEndpoint: "http://collector.example.com:4317"},
 	}
 	if !reflect.DeepEqual(c, want) {
@@ -119,5 +121,37 @@ func TestLoad_InvalidDurationFails(t *testing.T) {
 	t.Setenv("AGENT_SNAPSHOT_INTERVAL", "10")
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "AGENT_SNAPSHOT_INTERVAL") {
 		t.Fatalf("应返回指出 AGENT_SNAPSHOT_INTERVAL 的错误，实际 %v", err)
+	}
+}
+
+// 收哪些命名空间的容器日志、采集器抓不抓 Cilium 的那两样，经真的环境变量读：没设、没有告诉，是两回事
+func TestLoad_CollectorSettings(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		env    map[string]string
+		logs   []string // nil = 不知道
+		cilium *cluster.CollectorScrapes
+	}{
+		{"清单里没有告诉", nil, nil, nil},
+		{"一个都没设", map[string]string{"AGENT_CONTAINER_LOG_NAMESPACES": NoLogNamespaces}, []string{}, nil},
+		{"设了两个", map[string]string{"AGENT_CONTAINER_LOG_NAMESPACES": "database, shop"}, []string{"database", "shop"}, nil},
+		{"两样都关着", map[string]string{"STATION_SCRAPE_CILIUM_ENVOY": "false", "STATION_SCRAPE_CILIUM_DROPS": "false"}, nil, &cluster.CollectorScrapes{}},
+		{"开了一样", map[string]string{"STATION_SCRAPE_CILIUM_ENVOY": "true", "STATION_SCRAPE_CILIUM_DROPS": "false"}, nil, &cluster.CollectorScrapes{CiliumEnvoy: true}},
+		{"只告诉了一样：不知道", map[string]string{"STATION_SCRAPE_CILIUM_ENVOY": "true"}, nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearAgentEnv(t)
+			setRequiredAgentEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			c := mustLoad(t).ClickHouse
+			if got := c.LogNamespaces(); !reflect.DeepEqual(got, tc.logs) {
+				t.Errorf("收日志的命名空间 %#v，应为 %#v", got, tc.logs)
+			}
+			if got := c.Scrapes(); !reflect.DeepEqual(got, tc.cilium) {
+				t.Errorf("抓 Cilium 的 %+v，应为 %+v", got, tc.cilium)
+			}
+		})
 	}
 }

@@ -5,6 +5,7 @@
 import { capacityZh } from "./ui-capacity-zh";
 import { infraZh } from "./ui-infra-zh";
 import { platformZh } from "./ui-platform-zh";
+import { environmentZh } from "./ui-environment-zh";
 import { insightZh } from "./ui-insight-zh";
 import { resourcesZh } from "./ui-resources-zh";
 import { opsZh } from "./ui-ops-zh";
@@ -51,6 +52,7 @@ export const uiZh = {
   insight: insightZh,
   infra: infraZh,
   platform: platformZh,
+  environment: environmentZh,
   capacity: capacityZh,
   resources: resourcesZh,
   ops: opsZh,

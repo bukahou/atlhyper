@@ -3,9 +3,9 @@
  * 探测每 30 秒一轮，列表按「慢」的节奏刷新；后端另有短缓存。
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { getProbeSeries, listProbeConfig, listProbes, setProbeConfig, type ProbeConfigInput } from "@/api/probes";
+import { confirmProbeOutside, getProbeSeries, listProbeConfig, listProbes, setProbeConfig, type ProbeConfigInput } from "@/api/probes";
 import { REFRESH } from "./refresh";
-import { probeKeys } from "./keys";
+import { environmentKeys, probeKeys } from "./keys";
 
 export function probesQuery(clusterId: string) {
   return queryOptions({
@@ -32,6 +32,18 @@ export function probeConfigQuery(clusterId: string, enabled: boolean) {
     queryKey: probeKeys.config(clusterId),
     queryFn: ({ signal }) => listProbeConfig(clusterId, signal),
     enabled: enabled && clusterId !== "",
+  });
+}
+
+/** 从外面打得开（或撤回）；成功后重取列表与环境体检：状态随之重判 */
+export function confirmProbeOutsideMutation() {
+  return mutationOptions({
+    mutationFn: ({ host, clusterId, reachable }: { host: string; clusterId: string; reachable: boolean }) => confirmProbeOutside(host, { clusterId, reachable }),
+    onSuccess: (_v, { clusterId }, _onMutateResult, context) =>
+      Promise.all([
+        context.client.invalidateQueries({ queryKey: probeKeys.list(clusterId) }),
+        context.client.invalidateQueries({ queryKey: environmentKeys.all }),
+      ]),
   });
 }
 

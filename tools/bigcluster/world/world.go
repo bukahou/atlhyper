@@ -55,8 +55,9 @@ type podSlot struct {
 
 // World 集群的全部对象。改动（Step）与读取可以并发
 type World struct {
-	Size Size
-	born time.Time
+	Size   Size
+	Flavor Flavor
+	born   time.Time
 
 	mu         sync.RWMutex
 	namespaces []string
@@ -76,8 +77,11 @@ var nodeAgents = []string{"kube-proxy", "network-agent", "node-exporter", "log-c
 var replicaPattern = []int{2, 3, 5, 1, 4, 3}
 
 // New 造一个集群；now 是「现在」，对象的创建时间都在它之前
-func New(size Size, now time.Time) *World {
-	w := &World{Size: size.withDefaults(), born: now.Add(-60 * 24 * time.Hour).Truncate(time.Second), fields: map[string][]byte{}}
+func New(size Size, now time.Time) *World { return NewFlavored(size, Flavor{}, now) }
+
+// NewFlavored 造一个集群，是给的这一种环境
+func NewFlavored(size Size, flavor Flavor, now time.Time) *World {
+	w := &World{Size: size.withDefaults(), Flavor: flavor, born: now.Add(-60 * 24 * time.Hour).Truncate(time.Second), fields: map[string][]byte{}}
 	total := w.Size.Nodes * w.Size.PodsPerNode
 	agents := min(len(nodeAgents), max(1, w.Size.PodsPerNode/4))
 	appPods := total - agents*w.Size.Nodes

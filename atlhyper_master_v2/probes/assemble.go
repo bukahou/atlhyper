@@ -102,6 +102,12 @@ func standing(r rule, latest *probe.HostLatest) (state string, failures int, awa
 	if len(recent) == 0 {
 		return model.ProbeStateUnknown, 0, true
 	}
+	if r.outcomeOf(recent[0]) == outcomeInside {
+		if r.reachUnread {
+			return model.ProbeStateUnknown, 0, true
+		}
+		return model.ProbeStateInsideBlocked, 0, false
+	}
 	if r.outcomeOf(recent[0]) == outcomeUnverified {
 		if r.configured || r.unread {
 			return model.ProbeStateUnknown, 0, true
@@ -139,6 +145,10 @@ func buildItem(r rule, latest *probe.HostLatest, buckets []probe.Bucket, now tim
 		it.Tag = model.ProbeTagUnreachable
 	case it.State == model.ProbeStateFailing:
 		it.Tag = model.ProbeTagFailing
+	case it.State == model.ProbeStateInsideBlocked && r.outside != nil:
+		it.Tag = model.ProbeTagConfirmedOutside
+	case it.State == model.ProbeStateInsideBlocked:
+		it.Tag = model.ProbeTagInsideBlocked
 	case it.State == model.ProbeStateUnverified:
 		it.Tag = model.ProbeTagUnverified
 	case it.Cert != nil && it.Cert.Expiring:
@@ -162,6 +172,10 @@ func statusOf(r rule, latest *probe.HostLatest, now time.Time) model.ProbeHostSt
 		st.LastErrorType, st.LastStatusCode = it.Last.ErrorType, it.Last.StatusCode
 	}
 	recent := r.current(latest)
+	st.InsideBlocked = it.State == model.ProbeStateInsideBlocked && r.consecutive(recent, outcomeInside) >= r.target.FailAfter
+	if st.InsideBlocked && r.outside != nil {
+		st.OutsideConfirmed = &model.ProbeOutside{By: r.outside.ConfirmedBy, At: r.outside.ConfirmedAt.UTC().Format(time.RFC3339)}
+	}
 	st.LastFailureAt = lastFailureAt(recent, r)
 	st.RecoveredAt = recoveredAt(recent, r)
 	st.FailingSince = failingSince(recent, r)

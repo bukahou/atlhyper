@@ -1,0 +1,12 @@
+package atlhyper_master_v2
+
+import (
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/envcheck"
+)
+
+// newEnvironmentCheck 环境体检：从快照、各样数据的新鲜度与探测结果判
+func newEnvironmentCheck(db *database.DB, store datahub.Store, freshness envcheck.Freshness, probes envcheck.Probes) *envcheck.Service {
+	return envcheck.NewEnvironmentService(envcheck.Sources{Store: store, Freshness: freshness, Probes: probes, Dismissals: db.EnvironmentDismissal}, nil)
+}

@@ -6,7 +6,7 @@ import { ago, DAY, HOUR, lastHour, MINUTE, NOW, rise, timeline, wave } from "./t
 type Row = Schemas["ServiceRow"];
 
 const service = (name: string, rps: number, p95Ms: number, errorPct: number, code: string, tone: Schemas["ViewStatus"]["tone"], over: Partial<Row> = {}): Row => ({
-  environment: "prod", distinguishBy: "", incidentId: "", release: null, alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6,
+  environment: "prod", distinguishBy: "", incidentId: "", release: null, alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6, sampling: null,
   k8s: { namespace: "shop", kind: "Deployment", workload: name, basis: "pod" }, pods: { ready: 3, total: 3 }, series: { rps: wave(30, rps, rps * 0.1), p95Ms: code === "slow" ? rise(30, 230, p95Ms, 10) : wave(30, p95Ms, p95Ms * 0.1) }, status: { tone, code },
   errorsHigh: code === "failing", latencyHigh: code === "slow", ...over,
 });

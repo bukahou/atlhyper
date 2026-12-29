@@ -16,6 +16,8 @@
 //	render-collector-config [--role station|agent] --output <路径>
 //	    按环境变量生成采集器的配置文件，写完就退出（采集器启动之前跑一次）。
 //	    station（不写时）是 Station 里的那一个采集器，agent 是每台机器上的那一个。
+//	check-clickhouse-cpu --image <镜像>
+//	    ClickHouse 启动之前跑一次：这台机器的 CPU 跑不了这一版时退出码是 1，写清换哪个镜像。
 //
 // 生成配置要的环境变量见 atlhyper_station/config：collector.go（station）、agent_collector.go（agent）。
 package main
@@ -37,6 +39,8 @@ const usage = `用法：
       跑 Station 的壳（配置都来自环境变量）
   atlhyper-station render-collector-config [--role station|agent] --output <路径>
       按环境变量生成采集器的配置文件：station（不写时）是 Station 里的那一个，agent 是每台机器上的那一个
+  atlhyper-station check-clickhouse-cpu --image <镜像>
+      这台机器的 CPU 跑不跑得了这一版 ClickHouse
 `
 
 // run 返回进程的退出码：0 成功，1 做的时候出错，2 命令写错了
@@ -51,6 +55,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "render-collector-config":
 		return renderCollectorConfig(args[1:], stdout, stderr)
+	case "check-clickhouse-cpu":
+		return checkClickhouseCPU(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return 0

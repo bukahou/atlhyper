@@ -118,7 +118,7 @@ func (c *clusterTrack) moved(tr *track, now time.Time) bool {
 		if oid, _ := aiops.ParseServiceKey(key); key == tr.key || oid.Namespace != id.Namespace || len(other.ring) == 0 {
 			continue
 		}
-		busiest, rate := c.usualOf(kindOfService{key: key, kind: KindRequests}, nil, now).busiest(), other.traffic().perSecond
+		busiest, rate := c.usualOf(kindOfService{key: key, kind: KindRequests}, nil, now).busiest(), other.traffic().total
 		if rate >= movedTimes*busiest {
 			gained += rate - busiest
 		}

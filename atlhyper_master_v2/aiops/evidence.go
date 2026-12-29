@@ -61,9 +61,9 @@ const MetricAPMHighP99Latency = "apm_high_p99_latency"
 const MetricLogErrorSpike = "log_error_spike"
 
 // IsLowTrafficService 服务这一行是不是低流量：窗口里有请求、但不到 MinServiceRequests 个（错误率与 P99 不进统计的那一档）。
-// 不知道请求数（旧版 Agent 不带次数）的不算
+// 不知道请求数（旧版 Agent 不带次数）的不算；应用只送一部分链路的按估计一共几个算，忙的服务不会因为送得少就成了低流量
 func IsLowTrafficService(row apm.APMService) bool {
-	return row.SpanCount > 0 && row.SpanCount < MinServiceRequests
+	return row.SpanCount > 0 && row.EstimatedRequests() < MinServiceRequests
 }
 
 // IsLowTrafficFailure 一条异常是不是「低流量服务的失败」：错误率超过确定性门槛，而这个服务窗口里的请求不到 MinServiceRequests 个。

@@ -20,6 +20,8 @@ type fakeProbes struct {
 	host  string
 	in    model.ProbeConfigInput
 	actor string
+
+	reachable bool
 }
 
 func (f *fakeProbes) List(context.Context, string) (*model.ProbeList, error) {
@@ -56,6 +58,42 @@ func (f *fakeProbes) SetConfig(_ context.Context, host string, in model.ProbeCon
 		return nil, f.err
 	}
 	return &model.ProbeTargetView{Host: host, Path: *in.Path, Expect: *in.Expect, IntervalSeconds: *in.IntervalSeconds, FailAfter: *in.FailAfter, Configured: true, UpdatedBy: actor, UpdatedAt: "2026-12-01T00:00:00Z"}, nil
+}
+
+func (f *fakeProbes) ConfirmOutside(_ context.Context, clusterID, host string, reachable bool, actor string) error {
+	f.host, f.actor, f.in.ClusterID, f.reachable = host, actor, clusterID, reachable
+	return f.err
+}
+
+// 从外面打得开的确认：谁确认的取自登录主体；缺一项不当成撤回
+func TestProbes_ConfirmOutside(t *testing.T) {
+	const spec = "/api/v2/probes/outside/{host}"
+	for name, c := range map[string]struct {
+		body string
+		err  error
+		want int
+	}{
+		"确认":      {`{"clusterId":"c1","reachable":true}`, nil, http.StatusNoContent},
+		"撤回":      {`{"clusterId":"c1","reachable":false}`, nil, http.StatusNoContent},
+		"没说打不打得开": {`{"clusterId":"c1"}`, nil, http.StatusBadRequest},
+		"没说哪个集群":  {`{"reachable":true}`, nil, http.StatusBadRequest},
+		"路由里没有":   {`{"clusterId":"c1","reachable":true}`, model.ErrProbeHostUnknown, http.StatusNotFound},
+	} {
+		f := &fakeProbes{err: c.err}
+		mux := http.NewServeMux()
+		mux.HandleFunc("PUT "+spec, NewProbesHandler(f).ConfirmOutside)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/v2/probes/outside/shop.example.com", strings.NewReader(c.body)))
+		if rec.Code != c.want {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if c.want != http.StatusNoContent {
+			contract.AssertResponse(t, http.MethodPut, spec, c.want, rec.Body.Bytes())
+		}
+		if c.want == http.StatusNoContent && (f.host != "shop.example.com" || f.actor != "unknown" || f.in.ClusterID != "c1" || f.reachable != (name == "确认")) {
+			t.Errorf("%s：%+v", name, f)
+		}
+	}
 }
 
 func TestProbes_Responses(t *testing.T) {

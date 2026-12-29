@@ -255,7 +255,7 @@ Station 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指�
 
 需要：
 
-- Kubernetes 1.29 或更新，Helm 3.14 或更新。
+- Kubernetes 1.29 或更新，Linux 节点（amd64 或 arm64），Helm 3.14 或更新。见[支持哪些环境](#支持哪些环境)。
 - 有默认的 StorageClass（或指定 `persistence.storageClass`），能建共 21 GiB 的存储卷。
 - 能建 ClusterRole 的权限。
 - 建议有 metrics-server：节点与 Pod 的 CPU、内存用量从它来。
@@ -271,6 +271,17 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
+**v4 还没有正式版**，上面这条命令要的镜像还不存在。在那之前用 `dev` 分支，并自己写明镜像：[controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller) 与 [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) 各取最新的那个 `dev-…` 标签。两个标签多半不同：只有改到的那一个才会重新构建。
+
+```bash
+git clone --branch dev https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster \
+  --set master.imageTag=<controller-tag> --set station.imageTag=<station-tag>
+```
+
 `clusterId` 是这个集群在 AtlHyper 里的名字。镜像从 GitHub 的容器仓库（ghcr.io）拉，用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) 两个镜像已发布的标签；两个标签不同时，分别设 `master.imageTag`、`station.imageTag`。
 
 打开页面，用 `admin` 和生成的密码登录：
@@ -280,9 +291,16 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后打开 http://localhost:8080
 ```
 
+然后打开**环境体检**（缺数据时总览最上面有链接，平时用 ⌘K 找得到）：它写明认出了你的集群是什么样、哪些数据到了、没到的怎么开。
+
 默认网页与接口只在集群内访问得到，不建 Ingress、NodePort、LoadBalancer。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。
 
+#### 接上应用
+
 应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。健康检查的链路不收：`/actuator/health`、`/healthz`、`/livez`、`/readyz`、`/health`，以及 `/-/healthy`、`/-/ready`。
+
+- **应用只送一部分链路时**，只要链路里写着送了几成（`tracestate` 里的 `ot=th:`，采集器的 `probabilistic_sampler` 会写），每秒请求数与次数就按比例乘回去。各语言 SDK 默认的采样不写它。应用同时发 `http.server.request.duration` 这个指标的话，AtlHyper 拿两边对一对、在服务上标出来，这时的次数只是收到的。错误率与延迟两种情况都是对的。
+- **应用先发给你自己的采集器再转过来时**，给那个采集器加上 `k8sattributes` 处理器。数据里没有 Pod 的名字，AtlHyper 就说不出服务跑在哪。
 
 #### 装了什么
 
@@ -293,6 +311,16 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `atlhyper-agent-…` | Agent，每台节点一个 | `node-exporter`、`collector` | - |
 
 安装包总是把一个主控和一个 Station 装在一起，还不能只装一个 Station、让它连到别的集群里的主控。
+
+#### 支持哪些环境
+
+| | 环境 | 要知道的 |
+|---|---|---|
+| **正式支持** | 自己装的 Kubernetes 与 k3s，1.29 或更新；amd64、arm64 的 Linux 节点；应用发 OpenTelemetry 的，或什么都不发的 | 这里出的问题算缺陷，请报给我们。入口的请求数、错误率、延迟目前只能从 Cilium Gateway API 取；用 ingress-nginx、Traefik 的看得到外部探测 |
+| **能用，会少几样** | EKS、GKE、AKS 的普通节点；Envoy Gateway、Istio、Linkerd；OpenShift；应用只有 Prometheus 指标的 | 托管集群的控制面看不到。别的网关与服务网格只有外部探测。OpenShift 要放行 Agent（用节点的网络与文件系统），它的 Route 不读。应用的 Prometheus 指标不收 |
+| **不支持** | Windows 节点；GKE Autopilot、EKS Fargate；只有 IPv6 的集群；F5 的 NGINX Ingress Controller 的请求数；不是 HTTP 的入口；集群外面的机器 | 混着 Windows 节点的集群里，那几台不装，别的照常。Autopilot 与 Fargate 不许装 Agent。接收数据的端口只听 IPv4 |
+
+到现在为止，AtlHyper 只在 Kubernetes 1.32 加 Cilium 上跑过比较久。表里别的来自那些产品的文档，与不连真实集群的测试，和你看到的不一样时请告诉我们。
 
 #### 常用设置
 
@@ -348,7 +376,15 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 #### 大小
 
-全套申请 1 核 CPU、2.7 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.3 核、192 MiB、1 GiB。
+全套申请 1 核 CPU、2.7 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.3 核、192 MiB、1 GiB。加上 `size=small` 时申请 0.23 核、0.7 GiB 内存，每台节点再加 20m CPU、88 MiB；存储卷不变。
+
+| 你的机器 | 选哪一档 | 意思 |
+|----------|----------|------|
+| 一台或几台 4 到 8 GB 内存的，最多约 500 个 Pod、几十个服务 | `--set size=small` | 全装在一台机器上时，加起来最多用到 2.8 GiB |
+| 跑 Station 的那台有 16 GB 以上，最多 3,000 个 Pod | 默认的 | 光 Station 就最多可以用到 11.5 GiB，几乎都是给 ClickHouse 与采集器的 |
+| Pod 更多 | 默认的，再调高上限 | 看下面第二张表 |
+
+2 GB 的机器太小。在模拟的集群上，120 个 Pod、20 个服务在发链路时，主控最多用到 87 MB，`station` 容器 43 MB；500 个 Pod、50 个服务时是 90 与 107 MB。ClickHouse 与采集器还没有在这么小的机器上量过。`size=small` 只换你没有改过的那几项，`--set size=` 换回默认的。
 
 实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，刚装好、还没有应用发数据时，各程序占的内存是：主控 38 MiB（那时网页还不由它给，现在约多 4 MiB）、Station 306 MiB、每个 Agent 42 MiB。后来接上 9 个应用服务，用 `kubectl top`（它把缓存的文件也算进去）看过一次：Station 约 620 MiB（`station` 56、`collector` 194、`clickhouse` 373），每个 Agent 50 到 70 MiB，其中还收着一个命名空间的容器日志。这些只是大概的数：Agent 读 kubelet 是在那之后才加的，估计每个再多 10 MiB。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
 
@@ -593,7 +629,8 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | 看到的 | 去哪里看 |
 |--------|----------|
 | 整个集群显示离线 | 看 Station：`station` 的日志。它的 Pod 根本起不来时，`describe` 里写着原因，比如卷挂不上 |
-| 资源看得到，链路、日志、指标那几处写着连不上数据源（ClickHouse） | 看 Station 里的 ClickHouse。Pod 的状态是 `Init:2/3` 时 ClickHouse 正在起，`Init:CrashLoopBackOff` 是起不来，比如卷满了：见[升级](#升级)里的「加大存储卷」。状态是 `Running`、就绪 `2/3` 时，看 `collector` 的日志 |
+| 资源看得到，链路、日志、指标那几处写着连不上数据源（ClickHouse） | 看 Station 里的 ClickHouse。Pod 的状态是 `Init:3/4` 时 ClickHouse 正在起，`Init:CrashLoopBackOff` 是起不来，比如卷满了：见[升级](#升级)里的「加大存储卷」。状态是 `Running`、就绪 `2/3` 时，看 `collector` 的日志 |
+| Station 的 Pod 一直是 `Init:CrashLoopBackOff`，`check-clickhouse-cpu` 的日志里写着 AVX2 | 那台机器的 CPU 对你设的 ClickHouse 镜像来说太旧。官方镜像从 26.6 起要 AVX2，2013 年以前的处理器与不少小主机用的（Celeron、Atom）没有。默认的 24.8 不要它；不要它的最新一个长期支持版是 26.3：`--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`。更新的版本没有给这种机器的官方镜像，只有单独下载的程序。这期间 AtlHyper 别的部分照常工作 |
 | 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
 | 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888），用 `agent.ports` 换成别的，写法见[装第二套](#同一个集群装第二套)。反复重启：看它的日志 |
 | 节点有指标，上面的 Pod 用了多少却没有 | 看 Agent 里 `collector` 的日志，找带 `kubeletstats` 的行。kubelet 要认服务账号的令牌（默认就认），并且听在 `agent.kubelet.port` 上 |
@@ -761,6 +798,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `AGENT_KUBECONFIG` | 否 | - | kubeconfig 路径；为空时取 `KUBECONFIG`，再为空则用集群内配置 |
 | `AGENT_CLICKHOUSE_ENDPOINT` | 否 | - | ClickHouse 地址（如 `clickhouse://localhost:9000`）；为空时是纯 Kubernetes 模式 |
 | `AGENT_CLICKHOUSE_DATABASE` | 否 | `atlhyper` | ClickHouse 数据库 |
+| `AGENT_CLICKHOUSE_QUERY_MEMORY_MIB` | 否 | `4096` | 一条查询在 ClickHouse 里最多用多少内存，最多 4096。安装包按 ClickHouse 内存上限的一半设 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | Station 发送外部探测结果的地址。不设时探测照常运行，但 SLO 没有外部视角的数据 |
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | 否 | 见配置 | 外部探测的时间设置；每个域名自己的间隔在网页上设定 |
 | `AGENT_HEALTH_ADDR` | 否 | `:8082` | 健康检查地址 |

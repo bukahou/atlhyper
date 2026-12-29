@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/model_v3/apm"
+
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -67,7 +69,7 @@ func TestREADME_CommandsMatchChart(t *testing.T) {
 		mentioned := valueName.FindAllStringSubmatch(section, -1)
 		old := oldNames(t, path) // 对照表里 v3 的名字，另有测试核对
 		for _, m := range append(mentioned, setFlag.FindAllStringSubmatch(section, -1)...) {
-			if !hasValue(defaults, strings.Split(m[1], ".")) && !old[m[1]] {
+			if !hasValue(defaults, strings.Split(m[1], ".")) && !old[m[1]] && !slices.Contains(apm.RequestDurationMetrics, m[1]) {
 				t.Errorf("%s 提到的 %s 不在 values.yaml 里", path, m[1])
 			}
 		}
@@ -114,6 +116,7 @@ func TestREADME_ResourceTotals(t *testing.T) {
 		inREADME             string
 	}{
 		{nil, "1", "2752Mi", "21Gi", "70m 128Mi", "requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes"},
+		{[]string{"size=small"}, "225m", "704Mi", "21Gi", "20m 88Mi", "With `size=small` it requests 0.23 CPU and 0.7 GiB of memory, plus 20m CPU and 88 MiB per node; the volumes stay the same"},
 		{[]string{"telemetry.enabled=false"}, "300m", "192Mi", "1Gi", "0 0", "without telemetry 0.3 CPU, 192 MiB and 1 GiB"},
 	} {
 		var cpu, memory, storage, nodeCPU, nodeMemory resource.Quantity

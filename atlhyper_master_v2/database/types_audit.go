@@ -108,7 +108,9 @@ const (
 	AuditResourceSLOTarget      = "slo_target"      // SLO 目标（按集群）
 	AuditResourceAlertCondition = "alert_condition" // 告警条件（按集群）
 	AuditResourceDetector       = "notify_detector" // 自带检测的开关（不分集群）
-	AuditResourceAIAutonomy     = "ai_autonomy"     // AI 能做到哪一步（不分集群）
+	// AuditResourceEnvironmentNotice 自己账号上，总览里「还有几样数据没收到」那一条的「先不管」（按集群）
+	AuditResourceEnvironmentNotice = "environment_notice"
+	AuditResourceAIAutonomy        = "ai_autonomy" // AI 能做到哪一步（不分集群）
 	// AuditResourceAIWritingLanguage 后台调查与复盘的写作语言（不分集群）
 	AuditResourceAIWritingLanguage = "ai_writing_language"
 	// AuditResourceCodeRegistration 代码来源的人工登记（不分集群；旧的按仓库登记记作 github_repo_services，审计里照留）

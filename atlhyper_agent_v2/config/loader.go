@@ -33,6 +33,9 @@ func Load() (AppConfig, error) {
 	if cfg.Probe.Interval <= 0 || cfg.Probe.Timeout <= 0 || cfg.Probe.ConfigInterval <= 0 {
 		return AppConfig{}, errors.New("AGENT_PROBE_INTERVAL / AGENT_PROBE_TIMEOUT / AGENT_PROBE_CONFIG_INTERVAL 须为正的时长")
 	}
+	if cfg.ClickHouse.QueryMemoryMiB <= 0 {
+		return AppConfig{}, errors.New("AGENT_CLICKHOUSE_QUERY_MEMORY_MIB 须大于 0")
+	}
 	return cfg, nil
 }
 

@@ -37,7 +37,7 @@ rules:
     resources: [jobs, cronjobs]
     verbs: [get, list]
   - apiGroups: [networking.k8s.io]
-    resources: [ingresses, networkpolicies]
+    resources: [ingresses, ingressclasses, networkpolicies]
     verbs: [get, list]
   - apiGroups: [discovery.k8s.io]
     resources: [endpointslices]
@@ -50,7 +50,7 @@ rules:
     verbs: [get, list]
   # 下面两种集群里没装也没关系：路由（入口与外部探测）、Argo CD 应用（变更的来源、改动会不会被拉回去）
   - apiGroups: [gateway.networking.k8s.io]
-    resources: [httproutes, gateways]
+    resources: [httproutes, gateways, gatewayclasses]
     verbs: [get, list]
   - apiGroups: [argoproj.io]
     resources: [applications]
@@ -170,6 +170,8 @@ spec:
           persistentVolumeClaim: { claimName: atlhyper-controller-data }
         - name: tmp # SQLite 的大排序在这里写临时文件，根文件系统是只读的
           emptyDir: {}
+      nodeSelector:
+        kubernetes.io/os: linux
 ---
 # Source: atlhyper/templates/station/statefulset.yaml
 # 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控
@@ -253,6 +255,8 @@ spec:
             requests:
               cpu: 50m
               memory: 64Mi
+      nodeSelector:
+        kubernetes.io/os: linux
 ---
 # full 里有、这里没有：NetworkPolicy/atlhyper-station
 ---

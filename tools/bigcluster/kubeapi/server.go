@@ -2,6 +2,7 @@ package kubeapi
 
 import (
 	"compress/gzip"
+	"encoding/json"
 	"io"
 	"net/http"
 	"sort"
@@ -22,6 +23,7 @@ const (
 type Server struct {
 	world *world.World
 	lists map[string]*collection // 地址 → 列表
+	docs  map[string]any         // 地址 → 整份 JSON（版本、有哪几组接口、入口类）
 
 	mu      sync.Mutex
 	calls   map[string]*Calls
@@ -79,6 +81,16 @@ func NewServer(w *world.World) *Server {
 		"/apis/metrics.k8s.io/v1beta1/pods":             newCollection("metrics.k8s.io/v1beta1", "PodMetricsList", w.PodMetrics()),
 		"/apis/metrics.k8s.io/v1beta1/nodes":            newCollection("metrics.k8s.io/v1beta1", "NodeMetricsList", w.NodeMetrics()),
 	}
+	s.docs = w.Documents()
+	if w.Flavor.Name != "" {
+		station, collector := w.OwnObjects()
+		s.lists["/apis/apps/v1/statefulsets"] = newCollection("apps/v1", "StatefulSetList", append(w.StatefulSets(), station))
+		s.lists["/api/v1/services"] = newCollection("v1", "ServiceList", append(services, collector))
+		if !w.Flavor.MetricsServer {
+			delete(s.lists, "/apis/metrics.k8s.io/v1beta1/pods")
+			delete(s.lists, "/apis/metrics.k8s.io/v1beta1/nodes")
+		}
+	}
 	return s
 }
 
@@ -95,6 +107,11 @@ func (s *Server) Step(now time.Time, elapsed time.Duration) {
 
 // ServeHTTP 列表接口；不认识的地址照真的回 404
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if doc, ok := s.docs[r.URL.Path]; ok && r.Method == http.MethodGet {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(doc)
+		return
+	}
 	list := s.lists[r.URL.Path]
 	if list == nil || r.Method != http.MethodGet {
 		s.mu.Lock()

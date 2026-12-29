@@ -297,15 +297,14 @@ func NewMaster() (*Master, error) {
 	log.Info("操作服务初始化完成")
 
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
-	probeSvc := probes.NewProbeService(db.ProbeTarget, db.ProbeOpened, db.SLO, cmdOps, store)
+	probeSvc := probes.NewProbeService(db.ProbeTarget, db.ProbeOpened, db.SLO, cmdOps, store).WithReach(db.ProbeAnswered, db.ProbeOutside)
 	aiopsEngine.SetProbeFailures(probeSvc) // 被连带对象的域名一层：读自带检测已经读到的探测结果，不另查
 	// 6.2 入口路径：声明的共用组件存库，网关那一段每次从快照推（集群设置、故障链的变更关联、调查的上下文共用）
 	entryPaths := newEntryPaths(db, store, aiopsEngine)
 
 	// 6.3 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
 	// 长时间范围的链路统计与日志条数由按整点存下的小时合出来，存着的不够用时照旧整段现查
-	hourStats := hourstats.NewHourStatsService(db.HourStats, cmdOps, store)
-	aiopsEngine.SetServiceHours(hourStats)
+	hourStats := newHourStats(db, cmdOps, store, aiopsEngine)
 	agentQueries := agentquery.NewAgentQueryRunner(hourStats)
 	probeSvc.ShareQueries(agentQueries)
 	podMetrics := podmetrics.NewPodMetricsService(agentQueries, store)
@@ -673,6 +672,7 @@ func NewMaster() (*Master, error) {
 		Detectors:          detectors,
 		Probes:             probeSvc,
 		PlatformHealth:     platformHealth,
+		Environment:        newEnvironmentCheck(db, store, q, probeSvc),
 		EntryPaths:         entryPaths,
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,

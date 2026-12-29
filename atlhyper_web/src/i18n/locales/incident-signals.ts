@@ -25,6 +25,7 @@ export const signalNameZh: Record<IncidentSignal, string> = {
   pod_network: "Pod 网络不通",
   disk_slow: "磁盘写入很慢",
   etcd: "etcd 不正常",
+  datastore: "集群数据库不正常",
   cluster_dns: "集群 DNS 不正常",
   other: "其他指标异常",
 };
@@ -51,6 +52,7 @@ export const signalPhraseZh: Record<IncidentSignal, string> = {
   pod_network: "Pod 网络不通",
   disk_slow: "磁盘写入很慢",
   etcd: "etcd 不正常",
+  datastore: "集群数据库不正常",
   cluster_dns: "集群 DNS 不正常",
   other: "指标异常",
 };
@@ -77,6 +79,7 @@ export const signalNameJa: Record<IncidentSignal, string> = {
   pod_network: "Pod ネットワークの不通",
   disk_slow: "ディスク書き込みの遅延",
   etcd: "etcd の異常",
+  datastore: "クラスタのデータベースの異常",
   cluster_dns: "クラスタ DNS の異常",
   other: "その他の指標異常",
 };
@@ -103,6 +106,7 @@ export const signalPhraseJa: Record<IncidentSignal, string> = {
   pod_network: "Pod ネットワークが不通",
   disk_slow: "ディスク書き込みが遅い",
   etcd: "etcd が異常",
+  datastore: "クラスタのデータベースが異常",
   cluster_dns: "クラスタ DNS が異常",
   other: "指標の異常",
 };
@@ -129,6 +133,7 @@ export const signalNameEn: Record<IncidentSignal, string> = {
   pod_network: "Pod network down",
   disk_slow: "Very slow disk writes",
   etcd: "etcd problem",
+  datastore: "Cluster database problem",
   cluster_dns: "Cluster DNS problem",
   other: "Other unusual metric",
 };
@@ -155,6 +160,7 @@ export const signalPhraseEn: Record<IncidentSignal, string> = {
   pod_network: "Pod network down",
   disk_slow: "very slow disk writes",
   etcd: "etcd problem",
+  datastore: "Cluster database problem",
   cluster_dns: "cluster DNS problem",
   other: "unusual metric",
 };

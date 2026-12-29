@@ -2,6 +2,7 @@
 import type { Handlers } from "../support/routes";
 import { aiData } from "./ai";
 import { changesData } from "./changes";
+import { environmentData } from "./environment";
 import { errorsData } from "./errors";
 import { incidentsData } from "./incidents";
 import { infraData } from "./infra";
@@ -18,6 +19,7 @@ export const defaultData: Handlers = {
   ...incidentsData,
   ...changesData,
   ...servicesData,
+  ...environmentData,
   ...errorsData,
   ...telemetryData,
   ...infraData,

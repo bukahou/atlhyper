@@ -11,7 +11,8 @@ import (
 )
 
 // 主控存着按这些语句算好的小时，语句一改，新旧两种取法就会加在一起。
-// 这条测试红了：给 apm.HourStatsScheme（或 log.HourStatsScheme）加一，再把下面的指纹换成新的
+// 这条测试红了：给 apm.HourStatsScheme（或 log.HourStatsScheme）加一，再把下面的指纹换成新的。
+// 只多了一列、不带它的旧小时照样能与新的相加的（RequestStats.Estimated），只换指纹：加一会让存着的小时作废，比数据的保留期更早的补不回来
 func TestHourStatsScheme(t *testing.T) {
 	print := func(queries ...string) string {
 		return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(queries, "\n"))))[:16]
@@ -22,7 +23,7 @@ func TestHourStatsScheme(t *testing.T) {
 		got    string
 		want   map[int]string
 	}{
-		{"链路", apm.HourStatsScheme, print(hourServicesSQL("W"), hourOperationsSQL("W"), hourEdgesSQL("C", "P"), hourClientsSQL("W")), map[int]string{1: "ebd89e781398bfd4"}},
+		{"链路", apm.HourStatsScheme, print(hourServicesSQL("W"), hourOperationsSQL("W"), hourEdgesSQL("C", "P"), hourClientsSQL("W")), map[int]string{1: "6078a1e61a20f737"}},
 		{"日志", log.HourStatsScheme, print(hourLogLevelsSQL("W")), map[int]string{1: "90a7a1158d2043c1"}},
 	} {
 		if c.want[c.scheme] != c.got {

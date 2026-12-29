@@ -31,6 +31,7 @@ import { statesEn } from "./ui-states-en";
 import { tracesEn } from "./ui-traces-en";
 import { infraEn } from "./ui-infra-en";
 import { platformEn } from "./ui-platform-en";
+import { environmentEn } from "./ui-environment-en";
 import { resourcesEn } from "./ui-resources-en";
 import { opsEn } from "./ui-ops-en";
 import { credentialsEn } from "./ui-credentials-en";
@@ -78,6 +79,7 @@ export const uiEn: UiTranslations = {
   programs: programsEn,
   infra: infraEn,
   platform: platformEn,
+  environment: environmentEn,
   resources: resourcesEn,
   ops: opsEn,
   credentials: credentialsEn,
