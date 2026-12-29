@@ -3,7 +3,7 @@
 //
 // 密码只归本人，管理员看不到、设不了、改不了。几件能变成别人、或多出一个管理员的事一起守：
 //  1. 给注册链接（设定码）、把别人改成管理员、重新启用一个管理员、加一个管理员、改别人的邮箱，动手的人要刚确认过是本人
-//  2. 注册链接只在没有配发信时给，只给还没注册的，不能给自己；服务账号不归这里管
+//  2. 注册链接只给还没注册的，不能给自己；服务账号不归这里管
 //  3. 有人成了管理员，他手里没用掉的设定码作废：发出去时他还不是。停用的也作废
 //
 // 「至少留一个进得来的管理员」写在改库的语句里（database.UserRepository）。
@@ -65,21 +65,9 @@ func NewUserService(users database.UserRepository, sessions MemberSessions, acco
 	return &UserService{users: users, sessions: sessions, accounts: accounts, programs: programs, identity: identity, roster: roster, mail: mail}
 }
 
-// GivesSetupCodes 现在给不给注册链接：没有配发信时才给；配了的，他自己在登录页收验证码，不用经管理员的手
-func (s *UserService) GivesSetupCodes(ctx context.Context) (bool, error) {
-	configured, err := s.mail.Configured(ctx)
-	return !configured && err == nil, err
-}
-
-// IssueSetupCode 没有配发信时，给一个还没注册的人一条注册链接（一次性的设定码），由管理员交给他，以前发的作废
+// IssueSetupCode 给一个还没注册的人一条注册链接（一次性的设定码），由管理员交给他，以前发的作废。配了发信的平时用不着
+// （他自己在登录页收验证码），但信收不到、验证码被别人反复试错到用不了时，这是网页上唯一的办法
 func (s *UserService) IssueSetupCode(ctx context.Context, by model.Operator, userID int64) (*localaccounts.SetupCode, error) {
-	gives, err := s.GivesSetupCodes(ctx)
-	switch {
-	case err != nil:
-		return nil, err
-	case !gives:
-		return nil, model.ErrMailConfigured
-	}
 	if err := s.identity.Require(by); err != nil {
 		return nil, err
 	}

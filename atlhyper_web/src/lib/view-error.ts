@@ -52,7 +52,6 @@ const VIEW_ERROR_CODES = [
   "setup_code_invalid",
   "mail_code_invalid",
   "mail_not_configured",
-  "mail_configured",
   "password_proof_changed",
   "email_already_set",
   "reauth_required",

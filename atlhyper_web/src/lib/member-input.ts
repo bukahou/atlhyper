@@ -26,7 +26,7 @@ export function pastedEmails(text: string): string[] {
 
 export const sameEmail = (a: string, b: string): boolean => a.trim() !== "" && caseless(a.trim()) === caseless(b.trim());
 
-export type MemberWriteFailure = "emailTaken" | "lastAdmin" | "protected" | "disabled" | "linksKept" | "sessionsKept" | "programsKept" | "mailConfigured" | "notFound" | "invalidInput" | "unknown";
+export type MemberWriteFailure = "emailTaken" | "lastAdmin" | "protected" | "disabled" | "linksKept" | "sessionsKept" | "programsKept" | "notFound" | "invalidInput" | "unknown";
 
 const BY_CODE: Partial<Record<components["schemas"]["ViewErrorCode"], MemberWriteFailure>> = {
   email_taken: "emailTaken",
@@ -36,7 +36,6 @@ const BY_CODE: Partial<Record<components["schemas"]["ViewErrorCode"], MemberWrit
   setup_codes_kept: "linksKept",
   sessions_kept: "sessionsKept",
   programs_kept: "programsKept",
-  mail_configured: "mailConfigured",
   not_found: "notFound",
 };
 

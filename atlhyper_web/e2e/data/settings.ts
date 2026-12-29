@@ -39,7 +39,7 @@ const ACTIONS: Record<"self" | "admin" | "member" | "external" | "waiting" | "di
   admin: ["change_role", "disable", "end_logins", "delete"],
   member: ["change_role", "disable", "change_email", "reregister", "end_logins", "delete"],
   external: ["change_role", "disable", "change_email", "reregister", "end_logins", "delete"],
-  waiting: ["change_role", "disable", "change_email", "delete"],
+  waiting: ["change_role", "disable", "change_email", "delete", "setup_code"],
   disabled: ["change_role", "enable", "change_email", "reregister", "delete"],
 };
 

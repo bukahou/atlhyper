@@ -90,9 +90,8 @@ const (
 	CodeSetupCodeInvalid ViewErrorCode = "setup_code_invalid"
 	// CodeMailCodeInvalid 寄到邮箱的验证码不对、已过期、已用过，或这个邮箱现在不能这样设密码（分不出是哪一种）
 	CodeMailCodeInvalid ViewErrorCode = "mail_code_invalid"
-	// CodeMailNotConfigured 没有配发信，寄不了验证码；CodeMailConfigured 配了发信，不给注册链接
+	// CodeMailNotConfigured 没有配发信，寄不了验证码
 	CodeMailNotConfigured ViewErrorCode = "mail_not_configured"
-	CodeMailConfigured    ViewErrorCode = "mail_configured"
 	// CodePasswordProofChanged 本人改密码，现在该凭的是另一样（验证码、现在的密码）：重读 /auth/me
 	CodePasswordProofChanged ViewErrorCode = "password_proof_changed"
 	// CodeEmailAlreadySet 自己的账号上已经有邮箱了，要换得找管理员

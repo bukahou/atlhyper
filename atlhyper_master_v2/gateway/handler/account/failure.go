@@ -140,8 +140,6 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		fail(http.StatusBadRequest, handler.CodeMailCodeInvalid, "验证码不对，或已经用过、已过期")
 	case errors.Is(err, model.ErrMailNotConfigured):
 		fail(http.StatusConflict, handler.CodeMailNotConfigured, "没有配发信，寄不了验证码")
-	case errors.Is(err, model.ErrMailConfigured):
-		fail(http.StatusConflict, handler.CodeMailConfigured, "配了发信：他自己在登录页收验证码，不用给链接")
 	case errors.Is(err, model.ErrPasswordProofChanged):
 		fail(http.StatusConflict, handler.CodePasswordProofChanged, "现在改密码该凭的是另一样，刷新后再改")
 	case errors.Is(err, model.ErrEmailAlreadySet):

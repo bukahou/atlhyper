@@ -75,7 +75,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(page.getByText(a.mismatch)).toBeVisible();
         await expect(submit).toBeDisabled();
         for (const [failure, text] of [
-          [new Failure(400, { error: "x", code: "mail_code_invalid" }), a.failures.mailCodeInvalid],
+          [new Failure(400, { error: "x", code: "mail_code_invalid" }), a.failures.mailCodeInvalid + t.ui.join.sentence + a.setup.keepsFailing],
           [new Failure(400, { error: "x", code: "invalid_params", field: "password", problem: "too_short", params: { min: 12 } }), fill(a.passwordProblems.too_short, { min: 12 })],
         ] as const) {
           backend.on(FINISH, () => failure);

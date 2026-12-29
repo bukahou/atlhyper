@@ -127,7 +127,6 @@ export const statesEn: typeof statesZh = {
     setup_code_invalid: "The link was already used or has expired",
     mail_code_invalid: "The code is wrong, expired or already used",
     mail_not_configured: "Sending email isn’t set up yet",
-    mail_configured: "Email is set up, so no registration link is needed",
     password_proof_changed: "What you need to change the password just changed",
     email_already_set: "This account already has an email",
     reauth_required: "Confirm it’s you first",

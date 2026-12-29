@@ -209,23 +209,6 @@ func (m *memberMail) EmailChanged(_ context.Context, was, now string) {
 	m.sent = append(m.sent, was+" → "+now)
 }
 
-// 配了发信就不给注册链接，而且先说这个：不让他白确认一次是本人
-func TestIssueSetupCode_OnlyWithoutMail(t *testing.T) {
-	m, ctx := newMembers(t), context.Background()
-	bob := m.listed("bob", 1)
-	m.UserService.mail = &memberMail{configured: true}
-	if _, err := m.IssueSetupCode(ctx, m.ops, bob); !errors.Is(err, model.ErrMailConfigured) {
-		t.Errorf("配了发信：%v", err)
-	}
-	if gives, err := m.GivesSetupCodes(ctx); gives || err != nil {
-		t.Errorf("%v %v", gives, err)
-	}
-	m.UserService.mail = &memberMail{}
-	if _, err := m.IssueSetupCode(ctx, m.ops, bob); err != nil {
-		t.Errorf("没配发信：%v", err)
-	}
-}
-
 // 系统退出一个人的全部登录：两样都去做，哪一样没做成都报出来
 func TestSignOutEverywhere(t *testing.T) {
 	m, ctx := newMembers(t), context.Background()

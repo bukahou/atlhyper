@@ -87,7 +87,7 @@ const (
 	MemberEndLogins   MemberAction = "end_logins"
 	MemberUnlock      MemberAction = "unlock"
 	MemberDelete      MemberAction = "delete"
-	MemberSetupCode   MemberAction = "setup_code" // 给他注册链接：没有配发信、他还没注册时才有
+	MemberSetupCode   MemberAction = "setup_code" // 给他注册链接：他还没注册、启用着时才有
 )
 
 // SignInIssue 名单上的一个人，登录上有一件要留意的
@@ -102,11 +102,9 @@ const (
 	ProviderRemoved SignInIssue = "provider_removed"
 )
 
-// 凭寄到邮箱的验证码设密码、改密码、补邮箱，与给注册链接时的几种不行
+// 凭寄到邮箱的验证码设密码、改密码、补邮箱时的几种不行
 var (
 	ErrMailNotConfigured = errors.New("没有配发信，寄不了验证码")
-	// ErrMailConfigured 配了发信就不给注册链接：他自己在登录页收验证码
-	ErrMailConfigured = errors.New("配了发信，用不着注册链接")
 	// ErrMailCodeInvalid 验证码不对、过期、用过了，或这个邮箱现在不能这样设密码。⛔ 分不出是哪一种
 	ErrMailCodeInvalid = errors.New("验证码不对，或已经用过、已过期")
 	// ErrPasswordProofChanged 本人改密码，现在该凭的是另一样（发信刚配上或刚去掉）

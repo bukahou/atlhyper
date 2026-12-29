@@ -88,6 +88,7 @@ export const accountEn: typeof accountZh = {
     desc: "First time here, or forgot your password? Both start here.",
     sent: "If {email} is on the member list, a code is on its way. It works for {minutes} minutes. If it doesn’t arrive, check your spam folder first, then ask an admin whether you were added.",
     externalOnly: "If you normally sign in with a {providers} account, you have no password here and won’t get a code. Just sign in with that account.",
+    keepsFailing: "If it keeps failing, contact an admin.",
     noMail: "Sending email isn’t set up here, so no code can be sent. If this is your first time, open the link your admin gave you (if you already opened it and reloaded this page, open the link again). If you forgot your password, contact an admin.",
     byLink: "This link comes from your admin. It works once, within {hours} hours.",
     submit: "Set password and sign in",

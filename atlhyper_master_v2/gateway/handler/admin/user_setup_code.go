@@ -27,7 +27,7 @@ func setupCodeView(c *localaccounts.SetupCode) SetupCodeView {
 // noStore 带着设定码的响应不许任何一层缓存
 func noStore(w http.ResponseWriter) { w.Header().Set("Cache-Control", "no-store") }
 
-// IssueSetupCode 没有配发信时，给一个还没注册的人一条注册链接，由管理员交给他，以前发的作废
+// IssueSetupCode 给一个还没注册的人一条注册链接，由管理员交给他，以前发的作废
 // POST /api/v2/user/setup-code
 func (h *UserHandler) IssueSetupCode(w http.ResponseWriter, r *http.Request) {
 	noStore(w)

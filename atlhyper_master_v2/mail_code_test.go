@@ -262,8 +262,8 @@ func TestMailCode_MailBroken(t *testing.T) {
 	}
 }
 
-// 没配发信：不能要码，还没注册的人用注册链接进来；配上之后不再给链接，之前给过的那条也走得完收码这条路
-func TestMailCode_LinkOnlyWithoutMail(t *testing.T) {
+// 没配发信：不能要码，还没注册的人用注册链接进来。配上之后两条路都行：平时自己收码，信收不到、码用不了时管理员照样能给链接
+func TestMailCode_LinkBesidesMail(t *testing.T) {
 	r := newMailRig(t)
 	r.useMail(false)
 	ops := r.tab()
@@ -291,11 +291,35 @@ func TestMailCode_LinkOnlyWithoutMail(t *testing.T) {
 	if v := rulesNow(); !v.CanMailCode || v.CodeDigits != 6 || v.CodeMinutes != 10 || v.CodeResendSeconds != 60 {
 		t.Errorf("%+v", v)
 	}
-	if row := r.row(ops, "alice@example.com"); slices.Contains(row.Actions, model.MemberSetupCode) {
-		t.Errorf("配了发信就不给链接了：%v", row.Actions)
+	if row := r.row(ops, "alice@example.com"); !slices.Contains(row.Actions, model.MemberSetupCode) {
+		t.Errorf("配了发信也能给链接：%v", row.Actions)
 	}
-	ops.post("/api/v2/user/setup-code", admin.UserIDRequest{UserID: waiting}).want("配了发信", 409, "mail_configured")
+	ops.post("/api/v2/user/setup-code", admin.UserIDRequest{UserID: waiting}).want("配了发信", 200, "")
 	r.setByMail("alice@example.com", newPassword)
+	ops.post("/api/v2/user/setup-code", admin.UserIDRequest{UserID: waiting}).want("注册过的，密码归他自己", 409, "member_protected")
+}
+
+// 别人替他反复要码、交错码，那之后一天里他收到的码都用不了：还没注册的，管理员给一条链接就进得来
+func TestMailCode_LinkWhenCodesAreUsedUp(t *testing.T) {
+	r := newMailRig(t)
+	id := membershiptest.Listed(t, r.db, "alice@example.com", 1)
+	stranger, alice := r.tab(), r.tab()
+	stranger.from = "198.51.100.9"
+	for range 2 {
+		r.anotherMinute()
+		stranger.startPassword("alice@example.com").want("替她要码", 202, "")
+		code := r.nextCode("码", "alice@example.com")
+		for range 5 {
+			stranger.finishPassword("alice@example.com", wrongCode(code), newPassword).want("错码", 400, "mail_code_invalid")
+		}
+	}
+	r.exec(`UPDATE idp_local_counters SET first_fail_at = first_fail_at - 660, decay_from = decay_from - 660 WHERE dimension LIKE 'send%'`) // 过了 11 分钟
+	alice.startPassword("alice@example.com").want("本人要码", 202, "")
+	alice.finishPassword("alice@example.com", r.nextCode("本人的", "alice@example.com"), newPassword).want("（对照）填对了也用不了", 400, "mail_code_invalid")
+	var link issued
+	r.admin().post("/api/v2/user/setup-code", admin.UserIDRequest{UserID: id}).want("给链接", 200, "").into(&link)
+	alice.setPassword(&link.Data, newPassword).want("凭链接设", 200, "")
+	r.tab().login("alice@example.com", newPassword).want("进得来", 200, "")
 }
 
 // row 成员页上这个邮箱的那一行

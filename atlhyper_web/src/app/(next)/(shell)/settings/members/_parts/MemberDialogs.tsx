@@ -5,13 +5,14 @@
  * 加管理员、改成管理员、重新启用管理员、改邮箱、给链接要先确认是本人：接口说要才弹小窗（guard，由页面给），确认完接着做，填过的不动；
  * 要离开这一页去确认的（用外部账号登录的管理员），离开前把弹窗里的内容留在这个标签页，回来再打开。
  */
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { MemberListItem, UserRoleValue } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
 import { memberWriteFailure } from "@/lib/member-input";
 import { memberLabel } from "@/lib/member-label";
 import { deleteUserMutation, issueSetupCodeMutation, updateUserRoleMutation, type SetupCode } from "@/queries/admin";
+import { accountRulesQuery } from "@/queries/session";
 import { fill } from "@/ui/format/template";
 import type { Reauth } from "@/ui/account/useReauth";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
@@ -55,6 +56,7 @@ export function MemberDialogs({ dialog, setDialog, adding, guard, enable }: Prop
   const names = t.ui.levels.names as Record<number, string>;
   const setRole = useMutation(updateUserRoleMutation());
   const issue = useMutation(issueSetupCodeMutation());
+  const canMailCode = useQuery(accountRulesQuery()).data?.canMailCode ?? false;
   const remove = useMutation(deleteUserMutation());
   const close = () => setDialog(null);
   const fail = (e: unknown) => toast(`${t.ui.common.failedPrefix}${m.failures[memberWriteFailure(e)]}`);
@@ -91,6 +93,7 @@ export function MemberDialogs({ dialog, setDialog, adding, guard, enable }: Prop
       const give = () => issue.mutateAsync({ userId: dialog.member.id, deliver: (code) => setDialog({ kind: "link", name, code }) });
       return (
         <ConfirmModal title={fill(m.link.askTitle, { name })} confirm={m.link.issue} pending={issue.isPending} onClose={close} onConfirm={() => void guard(give, dialog).catch(fail)}>
+          {canMailCode && <p className="sm">{m.link.askWhen}</p>}
           <p className="sm mut">{m.link.askBody}</p>
           {auditNote}
         </ConfirmModal>

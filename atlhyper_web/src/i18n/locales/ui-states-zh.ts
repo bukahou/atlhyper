@@ -140,7 +140,6 @@ export const statesZh = {
     setup_code_invalid: "链接已经用过或过期了",
     mail_code_invalid: "验证码不对、过期了，或已经用过",
     mail_not_configured: "还没有配发信",
-    mail_configured: "已经配了发信，用不着注册链接",
     password_proof_changed: "改密码要凭的东西刚变了",
     email_already_set: "这个账号已经有邮箱了",
     reauth_required: "要先确认是本人",

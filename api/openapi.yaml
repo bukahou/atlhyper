@@ -4950,8 +4950,8 @@ paths:
     post:
       operationId: issueSetupCode
       summary: >-
-        没有配发信时，给名单上一个还没注册的人一条一次性的注册链接，由管理员交给他，以前发的作废。要刚确认过是本人。
-        配了发信的不给：他自己在登录页收验证码
+        给名单上一个还没注册的人一条一次性的注册链接，由管理员交给他，以前发的作废。要刚确认过是本人。
+        配了发信的平时用不着（他自己在登录页收验证码），信收不到、验证码用不了时再用
       x-permission: user.manage
       requestBody:
         required: true
@@ -4987,13 +4987,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 不能发给这个成员（code = member_protected）：是自己、已经注册过、用外部账号登录；或配了发信，用不着（code = mail_configured）
+          description: 不能发给这个成员（code = member_protected）：是自己、已经注册过、用外部账号登录
           content:
             application/json:
               schema:
-                anyOf:
-                - $ref: '#/components/schemas/MemberProtectedFailure'
-                - $ref: '#/components/schemas/ViewError'
+                $ref: '#/components/schemas/MemberProtectedFailure'
   /api/v2/user/end-logins:
     post:
       operationId: endUserLogins
@@ -10767,7 +10765,6 @@ components:
       - setup_code_invalid
       - mail_code_invalid
       - mail_not_configured
-      - mail_configured
       - password_proof_changed
       - email_already_set
       - reauth_required

@@ -33,7 +33,6 @@ type UserQuery interface {
 type UserOps interface {
 	AddMembers(ctx context.Context, by model.Operator, emails []string, role int) ([]model.MemberAdded, error)
 	ChangeMemberEmail(ctx context.Context, by model.Operator, userID int64, email string) error
-	GivesSetupCodes(ctx context.Context) (bool, error)
 	IssueSetupCode(ctx context.Context, by model.Operator, userID int64) (*localaccounts.SetupCode, error)
 	ChangeUserRole(ctx context.Context, by model.Operator, userID int64, role int) error
 	ChangeUserStatus(ctx context.Context, by model.Operator, userID int64, status int) error
@@ -134,11 +133,6 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteInternalError(w, "获取用户列表失败", err)
 		return
 	}
-	givesCodes, err := h.opsSvc.GivesSetupCodes(r.Context())
-	if err != nil {
-		handler.WriteInternalError(w, "获取用户列表失败", err)
-		return
-	}
 	operator := operatorOf(r).UserID
 	result := make([]UserDTO, 0, len(users))
 	for _, u := range users {
@@ -153,7 +147,7 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 			dto.LockedUntil = until.UTC().Format(time.RFC3339)
 		}
 		dto.SignInIssue = signInIssueOf(u, lockedOut[u.ID])
-		dto.Actions = memberActions(u, operator, dto.LastActiveAdmin, !until.IsZero(), givesCodes)
+		dto.Actions = memberActions(u, operator, dto.LastActiveAdmin, !until.IsZero())
 		result = append(result, dto)
 	}
 	handler.WriteJSON(w, http.StatusOK, userListResponse{Message: "获取成功", Data: result, OnlyExternalAdmins: onlyExternal(users, admins),
@@ -180,8 +174,8 @@ func stampOf(at *time.Time) string {
 	return at.UTC().Format(time.RFC3339)
 }
 
-// memberActions operator 能对这一行做哪几件；givesCodes 现在给不给注册链接。只为页面显不显示；真正拦住的在 service/operations 与改库的语句里
-func memberActions(u *database.User, operator int64, lastAdmin, locked, givesCodes bool) []model.MemberAction {
+// memberActions operator 能对这一行做哪几件。只为页面显不显示；真正拦住的在 service/operations 与改库的语句里
+func memberActions(u *database.User, operator int64, lastAdmin, locked bool) []model.MemberAction {
 	self, active, registered := u.ID == operator, u.Status == database.UserStatusActive, u.RegisteredAt != nil
 	resettable := !self && u.Role != database.UserRoleAdmin
 	out := []model.MemberAction{}
@@ -197,7 +191,7 @@ func memberActions(u *database.User, operator int64, lastAdmin, locked, givesCod
 		{model.MemberEndLogins, active && registered && !self},
 		{model.MemberUnlock, locked},
 		{model.MemberDelete, !self && !lastAdmin},
-		{model.MemberSetupCode, givesCodes && active && localaccounts.RefuseSetupCode(operator, u) == ""},
+		{model.MemberSetupCode, active && localaccounts.RefuseSetupCode(operator, u) == ""},
 	} {
 		if a.can {
 			out = append(out, a.action)

@@ -163,7 +163,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         expect(backend.callsTo(CHANGE_EMAIL).map((c) => c.body)).toEqual([{ userId: 2, email: "ops-lead@example.com" }]);
       });
 
-      test("没配发信：还没注册的多一项「给他注册链接」；链接只显示这一次，只能点底部的按钮关", async ({ page, app, backend, t }) => {
+      test("没配发信：给还没注册的人注册链接；链接只显示这一次，只能点底部的按钮关", async ({ page, app, backend, t }) => {
         const m = t.ui.members;
         const waiting = member(6, "#6", "new.colleague@example.com", 1, "waiting", { displayName: "", registeredAt: undefined, lastLoginAt: undefined, actions: ["change_role", "disable", "change_email", "delete", "setup_code"] });
         backend.on(LIST, memberList([members[0], waiting]));
@@ -174,6 +174,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(page.getByText(fill(m.add.byExternal, { providers: "Google" })), "加的时候就说要自己给链接").toBeVisible();
         await page.keyboard.press("Escape");
         await choose(page, t, "new.colleague@example.com", "setup_code");
+        await expect(page.getByText(m.link.askWhen), "没配发信时只有这一条路").toHaveCount(0);
         await page.getByRole("dialog").getByRole("button", { name: m.link.issue, exact: true }).click();
         const dialog = page.getByRole("dialog", { name: m.link.title });
         await expect(dialog.getByText(m.link.warning)).toBeVisible();
@@ -188,6 +189,15 @@ for (const language of ["zh", "ja", "en"] as const) {
         await choose(page, t, "new.colleague@example.com", "change_email");
         await expect(page.getByText(m.changeEmail.notice), "没配发信就不说会寄通知").toHaveCount(0);
         await expect(page.getByText(m.changeEmail.notRegistered)).toBeVisible();
+      });
+
+      test("配了发信也能给注册链接：先写明平时不用它", async ({ page, app, t }) => {
+        const m = t.ui.members;
+        await app.open(paths.settings("members"));
+        await choose(page, t, "new.colleague@example.com", "setup_code");
+        const dialog = page.getByRole("dialog", { name: fill(m.link.askTitle, { name: "new.colleague@example.com" }) });
+        await expect(dialog.getByText(m.link.askWhen)).toBeVisible();
+        await expectFits(page);
       });
 
       test("删除、解开锁定", async ({ page, app, backend, t }) => {

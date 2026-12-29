@@ -98,6 +98,7 @@ export const membersZh = {
   link: {
     askTitle: "给「{name}」注册链接",
     askBody: "会给你一条链接，转交给他，他打开自己设密码。以前给过的随之作废。",
+    askWhen: "平时不用它：他自己在登录页点「第一次来」收验证码。信收不到、验证码总说不对时再用。",
     issue: "给我链接",
     title: "注册链接",
     warning: "只显示这一次。拿到它的人就能登录成这个账号，请只交给本人。",
@@ -114,7 +115,6 @@ export const membersZh = {
     linksKept: "以前给他的注册链接没作废掉，请再做一次",
     sessionsKept: "他以前的登录没退出成，请再做一次；账号停用着的时候它们用不了",
     programsKept: "他连着的外部程序可能没断干净，请再做一次；账号停用着的时候它们用不了",
-    mailConfigured: "现在能寄验证码了，用不着链接：让他在登录页点「第一次来」",
     notFound: "名单里已经没有他了，请刷新",
     invalidInput: "输入不合规，请检查后重试",
     unknown: "操作失败，请稍后重试",

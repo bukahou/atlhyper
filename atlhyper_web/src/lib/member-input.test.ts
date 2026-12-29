@@ -33,7 +33,6 @@ describe("成员管理没成的原因", () => {
     expect(memberWriteFailure(httpError(503, "setup_codes_kept"))).toBe("linksKept");
     expect(memberWriteFailure(httpError(503, "sessions_kept"))).toBe("sessionsKept");
     expect(memberWriteFailure(httpError(503, "programs_kept"))).toBe("programsKept");
-    expect(memberWriteFailure(httpError(409, "mail_configured"))).toBe("mailConfigured");
     expect(memberWriteFailure(httpError(404, "not_found"))).toBe("notFound");
     expect(memberWriteFailure(httpError(400, "invalid_params"))).toBe("invalidInput");
     expect(memberWriteFailure(httpError(500, "internal"))).toBe("unknown");

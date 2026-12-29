@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
+import { accountFailure } from "@/lib/account-failure";
 import { loginDraft } from "@/lib/login-draft";
 import { enteredCode, mailedCodeStore, type MailedCode } from "@/lib/mailed-code";
 import { accountRulesQuery, authProvidersQuery, finishPasswordMutation, startPasswordMutation } from "@/queries/session";
@@ -77,6 +78,11 @@ function EnterCode({ mailed, code, next }: { mailed: MailedCode; code: MailedCod
   const complete = digits.length === (rules?.codeDigits ?? digits.length) && digits !== "";
   if (hasMoreToSay(setting.data)) return <PasswordSet answer={setting.data} next={next} />;
 
+  const extra = maybeDone ? (
+    <>{a.maybeDone + t.ui.join.sentence}<UiLink href={paths.login(next)}>{a.signIn}</UiLink></>
+  ) : (
+    setting.isError && accountFailure(setting.error).kind === "mailCodeInvalid" && a.setup.keepsFailing // 别人替他反复试错过的话，收到的码一天里都用不了
+  );
   const sendAgain = () =>
     resend.mutate(
       { email: mailed.email, language },
@@ -108,7 +114,7 @@ function EnterCode({ mailed, code, next }: { mailed: MailedCode; code: MailedCod
           {setting.isPending ? t.ui.common.working : a.setup.submit}
         </Btn>
       </form>
-      {setting.isError && <AccountFailureNote error={setting.error} extra={maybeDone && <>{a.maybeDone + t.ui.join.sentence}<UiLink href={paths.login(next)}>{a.signIn}</UiLink></>} />}
+      {setting.isError && <AccountFailureNote error={setting.error} extra={extra} />}
       {resend.isError && <AccountFailureNote error={resend.error} sending />}
       <p className="sm mut2 back">
         <button type="button" className="linklike" onClick={code.clear}>{a.mail.otherEmail}</button>

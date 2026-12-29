@@ -96,6 +96,7 @@ export const membersEn: typeof membersZh = {
   link: {
     askTitle: "Get a registration link for “{name}”",
     askBody: "You get a link to pass on. They open it and set their own password. Links you got before stop working.",
+    askWhen: "You normally don’t need this: they get a code themselves under “First time here” on the sign-in page. Use it when the email doesn’t reach them, or codes keep being refused.",
     issue: "Get the link",
     title: "Registration link",
     warning: "This is shown only once. Whoever has it can sign in as this account, so give it to them only.",
@@ -112,7 +113,6 @@ export const membersEn: typeof membersZh = {
     linksKept: "An earlier registration link could not be canceled. Do it once more",
     sessionsKept: "Earlier sessions could not be signed out. Do it once more. They can’t be used while the account is disabled",
     programsKept: "The external programs of this member may not be fully disconnected. Do it once more. They can’t be used while the account is disabled",
-    mailConfigured: "Codes can be emailed now, so no link is needed. Have them choose “First time here” on the sign-in page",
     notFound: "They are no longer on the list. Reload the page.",
     invalidInput: "Something you entered isn’t valid. Check it and try again.",
     unknown: "It didn’t work. Try again later.",
