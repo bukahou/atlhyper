@@ -76,7 +76,7 @@ export function AddMembersModal({ initial, roles, max, guard, onClose }: Props) 
         </ul>
       )}
       <Field label={a.emails} hint={emails.length > max ? <span className="field-error">{fill(a.tooMany, { max, n: emails.length })}</span> : leftOver ? a.emailsAgain : undefined}>
-        <textarea className="input mono emails" rows={4} autoComplete="off" spellCheck={false} placeholder="name@example.com" value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
+        <textarea className="input mono" rows={4} autoComplete="off" spellCheck={false} placeholder="name@example.com" value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
       </Field>
       <Field label={m.level} hint={m.levelHint}>
         <select className="input" value={draft.role} onChange={(e) => setDraft({ ...draft, role: Number(e.target.value) })}>

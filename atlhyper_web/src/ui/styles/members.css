@@ -1,14 +1,17 @@
+/* 设置的分区导航在中等宽度就排成一条：留在旁边的话，表格最右边的「⋯」要横着滚才看得到 */
+@media(max-width:1380px){.setnav{grid-column:1/-1;display:flex;gap:2px;overflow-x:auto;padding:6px;scrollbar-width:none} .setnav h3{display:none} .setnav a{flex:none} .setnav + .c9{grid-column:1/-1}}
 /* 成员名单：停用的那一行字暗一点（用浅一级的字色，⛔ 不用透明度：小字会看不清）；一行右边的「⋯」与它的菜单 */
 .tr.dim b,.tr.dim .two span,.tr.dim .input.sel{color:var(--fg3)}
-.members .two small.long{white-space:normal} .members .two .warn{color:var(--warn);white-space:normal}
+.members .tr:not(.th){padding-block:6px} .members .two small.long{white-space:normal} .members .two .warn{color:var(--warn);white-space:normal}
 @media(max-width:900px){.members .tbl{min-width:720px}} /* 几列加起来的最小宽度：窄屏上横着滚时每一行都画到头 */
+/* 横着滚时第一列（是谁）留在左边；撑满整行的高，不让滚过来的几列从上下露出来 */
+@media(max-width:900px){.members .tr > :first-child{position:sticky;left:0;z-index:1;align-self:stretch;display:grid;align-content:center;margin-left:-16px;padding-left:16px;background:var(--surface)}}
 .btn.more{min-width:34px;justify-content:center;font-size:15px;line-height:1}
 .pop.menu{width:auto;min-width:200px;max-width:min(270px,calc(100vw - 24px));padding:5px;gap:0;border-radius:10px}
 .pop.menu button,.pop.menu a{display:block;width:100%;padding:7px 10px;border:0;border-radius:7px;background:none;text-align:left;font-size:13px;cursor:pointer}
 .pop.menu button:hover,.pop.menu a:hover{background:var(--hover)} .pop.menu .danger{color:var(--crit-ink)}
 .pop.menu p{padding:7px 10px;font-size:12px;line-height:1.5;color:var(--fg3)}
-/* 加成员：贴邮箱的框，逐个的结果 */
-.modal .input.emails{height:auto;min-height:96px;padding-block:8px;line-height:1.5;resize:vertical}
+/* 加成员：逐个的结果 */
 .added{display:grid;gap:6px;font-size:13px} .added li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:space-between} .added .mono{overflow-wrap:anywhere}
 /* 登录、设密码：卡片下面那几句里的链接与文字按钮 */
 .login .lk{color:var(--accent)} .login .lk:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}

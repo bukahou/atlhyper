@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCurrent, NAV, needsTelemetry } from "./nav";
+import { isCurrent, NAV, needsCluster, needsTelemetry } from "./nav";
 
 describe("isCurrent", () => {
   it("总览只认本页", () => {
@@ -18,6 +18,13 @@ describe("NAV", () => {
     const keys = NAV.map((n) => n.key);
     expect(keys.indexOf("changes")).toBe(keys.indexOf("incidents") + 1);
     expect(NAV.find((n) => n.key === "changes")?.href).toBe("/changes");
+  });
+});
+
+describe("needsCluster", () => {
+  it("一个集群都没登记、没上报时：设置的每一页、我的账号照样打得开；按集群取数的页整页写还没有", () => {
+    for (const path of ["/settings", "/settings/members", "/settings/notify", "/settings/clusters", "/settings/ai", "/settings/audit", "/settings/about", "/account", "/incidents/abc", "/ask/3"]) expect(needsCluster(path), path).toBe(false);
+    for (const path of ["/", "/incidents", "/ask", "/services", "/changes", "/infra", "/accounts"]) expect(needsCluster(path), path).toBe(true);
   });
 });
 
