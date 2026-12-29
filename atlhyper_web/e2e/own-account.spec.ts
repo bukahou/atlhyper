@@ -6,7 +6,7 @@ import { paths } from "@/ui/paths";
 import { accountRules, codeMailed, me } from "./data/session";
 import { expectFits } from "./support/fits";
 import { addProbe } from "./support/page-checks";
-import { Failure, type Schemas } from "./support/routes";
+import { Broken, Failure, type Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
 import { ACCOUNTS } from "./support/viewer";
 
@@ -99,4 +99,13 @@ test("没有邮箱、也没配发信：不给填，写明忘了密码怎么办",
   await app.open(paths.account());
   await expect(page.getByText(a.addEmail.whyNoMail)).toBeVisible();
   await expect(page.getByLabel(a.mail.address)).toHaveCount(0);
+});
+
+test("改密码该凭哪样没取到：说没取到，不一直转圈，也不给填", async ({ page, app, backend, consoleErrors, t }) => {
+  backend.on(ME, () => new Broken());
+  await app.open(paths.account(), { showsLoading: true });
+  const card = page.locator(".card", { hasText: t.ui.account.changeTitle }).last();
+  await expect(card.getByText(t.ui.states.connection.accessUnknown)).toBeVisible();
+  await expect(card.locator("input")).toHaveCount(0);
+  consoleErrors.length = 0;
 });

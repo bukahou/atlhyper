@@ -42,7 +42,7 @@ function LoginForm() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     signIn.mutate(
-      { username, password },
+      { username: username.trim(), password },
       {
         onSuccess: (data) => {
           applyLogin(data);

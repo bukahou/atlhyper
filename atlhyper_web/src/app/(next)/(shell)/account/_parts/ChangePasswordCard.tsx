@@ -20,6 +20,7 @@ import { useMailedCode } from "@/ui/account/useMailedCode";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, CardBody, Field, Note } from "@/ui/primitives/layout";
+import { AccessPending } from "@/ui/states/Connection";
 import { LoadingLines } from "@/ui/states/LoadingLines";
 
 export function ChangePasswordCard({ user, by }: { user: UserInfo; /** 还没取到时不给 */ by: OwnAccount["passwordBy"] | undefined }) {
@@ -33,6 +34,7 @@ export function ChangePasswordCard({ user, by }: { user: UserInfo; /** 还没取
   const send = useMutation(sendOwnPasswordCodeMutation());
   const change = useMutation(changeOwnPasswordMutation());
   const byCode = by === "code";
+  const accessFailed = useAuthStore((s) => s.meFailures > 0); // 该凭哪样没取到：说连不上，不一直转圈
 
   /** 该凭的换了一样（管理员刚配好或去掉了发信）：重读一次，这张卡片跟着变 */
   const followProof = (error: unknown) => void (accountFailure(error).kind === "proofChanged" && useAuthStore.getState().refreshMe());
@@ -58,7 +60,7 @@ export function ChangePasswordCard({ user, by }: { user: UserInfo; /** 还没取
 
   return (
     <Card className="c6" title={a.changeTitle} aside={by && <span>{byCode ? fill(a.byCode, { email: user.email }) : a.byCurrent}</span>}>
-      {!by && <LoadingLines lines={3} />}
+      {!by && (accessFailed ? <CardBody><AccessPending /></CardBody> : <LoadingLines lines={3} />)}
       {by && (
         <CardBody>
           <form className="col" style={{ gap: 12, maxWidth: 420 }} onSubmit={submit}>
