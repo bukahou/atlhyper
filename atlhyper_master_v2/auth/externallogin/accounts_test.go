@@ -2,11 +2,15 @@ package externallogin
 
 import (
 	"context"
+	"fmt"
+	"sync/atomic"
 	"testing"
 
 	"github.com/bukahou/akasha/pkg/idp/account"
 	"github.com/bukahou/akasha/pkg/idp/account/accounttest"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
@@ -20,10 +24,33 @@ func openTestDB(t *testing.T) *database.DB {
 	return db
 }
 
+// listedFirst 给契约测试用：它建的每个号都先有名单里的一行。契约里有没有邮箱的、几个号邮箱一样的，所以那一行的邮箱另起，
+// 不用交来的那个（真的登录时用的就是交来的）
+type listedFirst struct {
+	*membership.Membership
+	db   *database.DB
+	next *atomic.Int64
+}
+
+func (l listedFirst) RegisterExternal(ctx context.Context, on database.Queryer, _ string, user *database.SocialUser, identity *database.SocialIdentity) error {
+	email := fmt.Sprintf("listed-%d@example.com", l.next.Add(1))
+	if _, err := l.db.Members.Add(ctx, on, database.NewMember{Email: email, Role: 1}); err != nil {
+		return err
+	}
+	return l.Membership.RegisterExternal(ctx, on, email, user, identity)
+}
+
+func newStore(db *database.DB) *socialAccounts {
+	return &socialAccounts{repo: db.SocialAccount, members: membership.NewMembership(db.Members), upstream: "example"}
+}
+
 // 内核对账号存储的全部约定（建号、并发首次登录、逐字节比较、撞稳定键、改资料……）
 func TestSocialAccounts_KernelContract(t *testing.T) {
 	accounttest.Run(t, func(t *testing.T) accounttest.Env {
-		return accounttest.Env{Store: &socialAccounts{repo: openTestDB(t).SocialAccount, upstream: "example"}, Tag: "t", NoUsernames: true}
+		db := openTestDB(t)
+		store := newStore(db)
+		store.members = listedFirst{membership.NewMembership(db.Members), db, &atomic.Int64{}}
+		return accounttest.Env{Store: store, Tag: "t", NoUsernames: true}
 	})
 }
 
@@ -39,7 +66,7 @@ func TestSocialAccounts_OtherKindsDoNotExist(t *testing.T) {
 	if err := db.ServiceAccount.Create(ctx, bot); err != nil {
 		t.Fatal(err)
 	}
-	store := &socialAccounts{repo: db.SocialAccount, upstream: "example"}
+	store := newStore(db)
 	for _, id := range []account.UserID{kernelID(local.ID), kernelID(bot.ID), "", "0", "-1", " 1", "01", "+1", "1.0", "99999999999999999999"} {
 		if u, err := store.GetUserByID(ctx, id); u != nil || err != nil {
 			t.Errorf("编号 %q：%+v %v", id, u, err)
@@ -53,24 +80,25 @@ func TestSocialAccounts_OtherKindsDoNotExist(t *testing.T) {
 }
 
 // 停用的账号交给内核时就是「不能用」：在建会话之前就登不进，资料也不再刷新。
-// 等批准、没有通过的要走到我们自己的那一步才说得出准确的话，交给内核时算能用；认不得的状态不算
-func TestSocialAccounts_DisabledIsNotEnabled(t *testing.T) {
+// 邮箱和名单对不上的照样算能用：算进去的话资料不再刷新，把新邮箱加进名单也回不来
+func TestSocialAccounts_OnlyDisabledIsNotEnabled(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	store := &socialAccounts{repo: db.SocialAccount, upstream: "example"}
-	u := &account.User{InternalID: "k", Name: "Alice", Enabled: true}
-	if err := store.CreateUserWithIdentity(ctx, u, &account.FederatedIdentity{Provider: "https://id.example.com", Subject: "s"}); err != nil {
+	store := newStore(db)
+	id := membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "alice"})
+	if err := store.UpdateProfile(ctx, kernelID(id), account.Profile{Name: "Alice", Email: "Alice@New.example", EmailVerified: true}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := db.User.GetByID(ctx, accountID(u.ID)); got == nil || got.Status != database.UserStatusWaiting || got.Role != 0 {
-		t.Errorf("第一次来的人是等批准、0 级：%+v", got)
+	if got, err := store.GetUserByID(ctx, kernelID(id)); err != nil || !got.Usable() || got.Email != "Alice@New.example" {
+		t.Errorf("上游换了邮箱：%+v %v", got, err)
 	}
-	for status, want := range map[int]bool{database.UserStatusActive: true, database.UserStatusDisabled: false, database.UserStatusWaiting: true, database.UserStatusRejected: true, 4: false} {
-		if _, err := db.Conn.Exec(`UPDATE users SET status = ? WHERE id = ?`, status, accountID(u.ID)); err != nil {
-			t.Fatal(err)
-		}
-		if got, err := store.GetUserByID(ctx, u.ID); err != nil || got == nil || got.Usable() != want {
-			t.Errorf("状态 %d：%+v %v，能用应为 %v", status, got, err, want)
-		}
+	if u, _ := db.User.GetByID(ctx, id); u.Email != "alice@example.com" {
+		t.Errorf("刷新资料⛔ 不能动名单上的邮箱：%q", u.Email)
+	}
+	if err := db.User.ChangeStatus(ctx, id, database.UserStatusDisabled); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.GetUserByID(ctx, kernelID(id)); err != nil || got == nil || got.Usable() {
+		t.Errorf("停用的：%+v %v", got, err)
 	}
 }

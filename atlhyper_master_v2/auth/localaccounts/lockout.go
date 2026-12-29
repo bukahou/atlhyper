@@ -40,13 +40,19 @@ func (a *LocalAccounts) States(ctx context.Context, users []*database.User) (map
 	return out, nil
 }
 
-// counterKeys 内核给一个账号记失败次数的几个键：提交的原文与规范写法（我们的用户名本来就是小写，以前的可能带大写）、
-// 折叠大小写的、按编号的
+// counterKeys 内核给一个账号记失败次数的几个键：每个登录名（账号名、邮箱）的原文与规范写法（我们的本来就是小写，以前的账号名可能带大写）、
+// 折叠大小写的；另有按编号的
 func counterKeys(u *database.User) []string {
-	lower := strings.ToLower(u.Username)
-	keys := []string{lower, "\x00fold:" + lower, "\x00user:" + string(kernelID(u.ID))}
-	if u.Username != lower {
-		keys = append(keys, u.Username)
+	keys := []string{"\x00user:" + string(kernelID(u.ID))}
+	for _, name := range []string{u.Username, u.Email} {
+		if name == "" {
+			continue
+		}
+		lower := strings.ToLower(name)
+		keys = append(keys, lower, "\x00fold:"+lower)
+		if name != lower {
+			keys = append(keys, name)
+		}
 	}
 	return keys
 }

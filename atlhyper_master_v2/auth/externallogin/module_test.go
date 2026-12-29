@@ -8,7 +8,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/account"
 	"github.com/bukahou/akasha/pkg/idp/federation"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/common/logger/loggertest"
 )
 
@@ -74,8 +74,8 @@ func TestNewExternalLogin_RejectsBadConfig(t *testing.T) {
 	}
 }
 
-// 名单：都空谁都能；填了要邮箱在里面、或域名在里面（不含子域名），而且上游说验证过
-func TestAllowList(t *testing.T) {
+// 第一次来的人：邮箱要上游说验证过；配置限制了的，邮箱要在里面、或域名在里面（不含子域名）
+func TestAdmit(t *testing.T) {
 	list := AllowList{Emails: []string{"alice@example.org"}, Domains: []string{"example.com"}}
 	for _, c := range []struct {
 		list     AllowList
@@ -83,7 +83,8 @@ func TestAllowList(t *testing.T) {
 		verified bool
 		want     bool
 	}{
-		{AllowList{}, "", false, true},
+		{AllowList{}, "anyone@example.net", true, true},
+		{AllowList{}, "anyone@example.net", false, false},
 		{list, "alice@example.org", true, true},
 		{list, "Alice@Example.ORG", true, true},
 		{list, "alice@example.org", false, false},
@@ -96,8 +97,9 @@ func TestAllowList(t *testing.T) {
 		{list, "@example.com", true, false},
 		{list, "", true, false},
 	} {
-		if got := c.list.admit(context.Background(), account.UpstreamIdentity{Email: c.email, EmailVerified: c.verified}); got != c.want {
-			t.Errorf("%q（验证过 = %v）= %v，want %v", c.email, c.verified, got, c.want)
+		m := &ExternalLogin{cfg: Config{Allowed: c.list}}
+		if got := m.admit(context.Background(), account.UpstreamIdentity{Email: c.email, EmailVerified: c.verified}); got != c.want {
+			t.Errorf("%+v %q（验证过 = %v）= %v，want %v", c.list, c.email, c.verified, got, c.want)
 		}
 	}
 }
@@ -105,10 +107,7 @@ func TestAllowList(t *testing.T) {
 // 以前的账号记着的签发方只差末尾的斜杠：启动时提醒；一样的、完全不相干的不提
 func TestWarnAboutTrailingSlash(t *testing.T) {
 	db := openTestDB(t)
-	if err := db.SocialAccount.CreateWithIdentity(context.Background(), &database.SocialUser{InternalID: "k", Status: 1},
-		&database.SocialIdentity{Issuer: "https://id.example.com/", Subject: "s"}); err != nil {
-		t.Fatal(err)
-	}
+	membershiptest.External(t, db, membershiptest.ExternalMember{Issuer: "https://id.example.com/", Subject: "s"})
 	_, logs := loggertest.CaptureExport(t)
 	for issuer, warned := range map[string]bool{"https://id.example.com": true, "https://id.example.com/": false, "https://other.example.com": false} {
 		logs.Reset()

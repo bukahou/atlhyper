@@ -3861,7 +3861,7 @@ paths:
   /api/v2/auth/refused-account:
     get:
       operationId: takeRefusedAccount
-      summary: 刚才用外部账号登录、没让进来的是哪个账号（等批准、没有通过）。凭回调时种下的 Cookie，只给一次、几分钟后过期；没启用外部登录时不注册（404）
+      summary: 刚才用外部账号登录、没让进来的是哪个账号（不在名单里、用别的方式注册过、换了邮箱）。凭回调时种下的 Cookie，只给一次、几分钟后过期；没启用外部登录时不注册（404）
       x-permission: public
       responses:
         '200':
@@ -3909,7 +3909,8 @@ paths:
       operationId: finishExternalLogin
       summary: >-
         那边登录完成后把浏览器跳回这里（页面不调用）；在那边登记的回调地址就是它，前面加上 MASTER_PUBLIC_URL。先核对状态 Cookie，
-        再换取并验签身份，找到或建第三方账号（新账号 0 级），建登录（刷新令牌进 Cookie，同刷新接口），最后跳回前端回调页，
+        再换取并验签身份。第一次来的，邮箱在成员名单里、还没注册就占住那一行；以后每次都核对邮箱，和名单对不上的退出他的全部登录、断开连着的程序。
+        进得来的建登录（刷新令牌进 Cookie，同刷新接口），最后跳回前端回调页，
         结果只放在 URL 片段里（片段不发往服务器，⛔ 不带令牌）。记审计（login / user）。
         没启用外部登录时不注册这个地址（404）；同一来源按登录的次数限
       x-permission: public
@@ -3933,7 +3934,8 @@ paths:
       responses:
         '302':
           description: >-
-            跳回前端回调页 /auth/callback：成功为 #ok=1；失败为 #error=<原因>，原因见 ExternalLoginFailureReason。
+            跳回前端回调页 /auth/callback：成功为 #ok=1；失败为 #error=<原因>，原因见 ExternalLoginFailureReason；
+            registered_with_external 时另带 &registeredWith=<当时用的上游名>。
             两种都在知道原来要去哪时另带 &next=<应用内路径>
           headers:
             Location:
@@ -4541,26 +4543,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/user/register:
+  /api/v2/user/add:
     post:
-      operationId: createUser
-      summary: 新建一个本地账号，交回一次性的设定码（只在这一个响应里），由管理员转交，本人凭它设密码。要刚确认过是本人
+      operationId: addMembers
+      summary: 把几个邮箱加进成员名单，都是这一级；他们用这个邮箱来登录或设密码就进得来。不会通知他们。加管理员要刚确认过是本人
       x-permission: user.manage
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NewUserRequest'
+              $ref: '#/components/schemas/AddMembersRequest'
       responses:
         '200':
-          description: 已建立（Cache-Control：no-store）
+          description: 逐个的结果，次序同请求；已经在名单里的没有动
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreatedUserResponse'
+                $ref: '#/components/schemas/AddMembersResponse'
         '400':
-          description: 某一项不合格
+          description: 一个邮箱都没填（field = emails，problem = required）、一次太多（too_many，params.max），或 role 不在 1–3
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '403':
+          description: 加管理员，要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReauthFailure'
+  /api/v2/user/change-email:
+    post:
+      operationId: changeMemberEmail
+      summary: >-
+        改一个人在名单上的邮箱：他现在的登录方式全部不算数（密码、外部账号、没用掉的设定码），登录全部退出，连着的外部程序断开，
+        要用新邮箱重新注册一次；编号、记录、等级都留着。邮箱与现在的一样 = 让他重新注册。要刚确认过是本人；不能对自己、对管理员
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeMemberEmailRequest'
+      responses:
+        '200':
+          description: 改好了
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 邮箱格式不对（field = email，problem = format）
           content:
             application/json:
               schema:
@@ -4571,8 +4605,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReauthFailure'
+        '404':
+          description: 没有这个用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
         '409':
-          description: 账号已被占用（code = username_taken）
+          description: 是自己、是管理员（code = member_protected；管理员要先降级），或名单里已经有别人用这个邮箱（code = email_taken）
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/MemberProtectedFailure'
+                - $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 他以前的登录没退出成（code = sessions_kept），或连着的外部程序可能没断干净（programs_kept）：再做一次
           content:
             application/json:
               schema:
@@ -4580,14 +4628,14 @@ paths:
   /api/v2/user/setup-code:
     post:
       operationId: issueSetupCode
-      summary: 给一个本地账号发设密码的码（没设过的、忘了的、怀疑被盗的），以前发的作废。要刚确认过是本人；不能发给自己、管理员、用外部账号登录的
+      summary: 给名单上一个还没注册的人发设密码的码，由管理员交给他，以前发的作废。要刚确认过是本人
       x-permission: user.manage
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SetupCodeRequest'
+              $ref: '#/components/schemas/UserIDRequest'
       responses:
         '200':
           description: 已发（Cache-Control：no-store）
@@ -4616,7 +4664,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 不能发给这个成员（code = member_protected）
+          description: 不能发给这个成员（code = member_protected）：是自己、已经注册过、用外部账号登录
           content:
             application/json:
               schema:
@@ -4702,7 +4750,7 @@ paths:
   /api/v2/user/list:
     get:
       operationId: listUsers
-      summary: 用户列表（批准过的人，不含服务账号）；lastActiveAdmin 的那一个不能删除、禁用、降级
+      summary: 成员名单，一行一个人，还没注册的也在（不含服务账号）；能对每一行做哪些事写在 actions 里
       x-permission: user.manage
       responses:
         '200':
@@ -4748,13 +4796,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 另外没有进得来的管理员了，不能降级（code = last_admin），或还没有批准（code = member_protected）
+          description: 另外没有进得来的管理员了，不能降级（code = last_admin）
           content:
             application/json:
               schema:
-                anyOf:
-                - $ref: '#/components/schemas/MemberProtectedFailure'
-                - $ref: '#/components/schemas/ViewError'
+                $ref: '#/components/schemas/ViewError'
         '503':
           description: 等级已经改了，但他手里没用掉的设定码没作废成（code = setup_codes_kept）：再做一次
           content:
@@ -4798,7 +4844,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 是自己、还没有批准（code = member_protected），或另外没有进得来的管理员了（code = last_admin）
+          description: 是自己（code = member_protected），或另外没有进得来的管理员了（code = last_admin）
           content:
             application/json:
               schema:
@@ -4844,7 +4890,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 是自己、还没有批准（code = member_protected），或另外没有进得来的管理员了（code = last_admin）
+          description: 是自己（code = member_protected），或另外没有进得来的管理员了（code = last_admin）
           content:
             application/json:
               schema:
@@ -4853,180 +4899,6 @@ paths:
                 - $ref: '#/components/schemas/ViewError'
         '503':
           description: 他连着的外部程序可能没断干净（code = programs_kept）：再做一次；账号停用着的时候它们用不了
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/user/applicants:
-    get:
-      operationId: getAdmissions
-      summary: 第一次用外部账号登录、在等批准的人，没有通过的人，与预先批准的邮箱；侧栏的个数也从这里来
-      x-permission: user.manage
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdmissionsResponse'
-  /api/v2/user/applicants/approve:
-    post:
-      operationId: approveApplicant
-      summary: 批准一个人、给他等级；他下一次登录就进来。没通过的也能改成批准。给管理员等级要刚确认过是本人
-      x-permission: user.manage
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ApproveApplicantRequest'
-      responses:
-        '200':
-          description: 已批准
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数不对（role 不在 1–3、seen 没填）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FieldError'
-        '403':
-          description: 给管理员等级，要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReauthFailure'
-        '409':
-          description: 这份申请刚被别人处理过，或过期清掉了（code = applicant_changed）：刷新后再看
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/user/applicants/reject:
-    post:
-      operationId: rejectApplicant
-      summary: 拒绝一个在等批准的；他再来登录，说申请没有通过
-      x-permission: user.manage
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserIDRequest'
-      responses:
-        '200':
-          description: 已拒绝
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数不对
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FieldError'
-        '409':
-          description: 这份申请刚被别人处理过，或过期清掉了（code = applicant_changed）：刷新后再看
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/user/applicants/delete:
-    post:
-      operationId: deleteApplicant
-      summary: 删掉一个没有通过的，连同外部身份；他再来是一次新的申请
-      x-permission: user.manage
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserIDRequest'
-      responses:
-        '200':
-          description: 已删除
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数不对
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FieldError'
-        '409':
-          description: 这份申请刚被别人处理过，或过期清掉了（code = applicant_changed）：刷新后再看
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/user/preapproved/add:
-    post:
-      operationId: preapproveEmail
-      summary: 预先批准一个邮箱：上游说验证过这个邮箱的人第一次来直接进来、这一级，用过就从名单里去掉。给管理员等级要刚确认过是本人
-      x-permission: user.manage
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PreapproveRequest'
-      responses:
-        '200':
-          description: 已加进名单；写明对库里已有的人意味着什么
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PreapprovalAddedResponse'
-        '400':
-          description: 邮箱格式不对，或 role 不在 1–3
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FieldError'
-        '403':
-          description: 给管理员等级，要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReauthFailure'
-        '409':
-          description: 没有加进名单（code = preapproval_refused，写着为什么）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PreapprovalFailure'
-  /api/v2/user/preapproved/remove:
-    post:
-      operationId: removePreapprovedEmail
-      summary: 从预先批准的名单里去掉一个邮箱；已经凭它进来的人不受影响
-      x-permission: user.manage
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PreapprovedEmailRequest'
-      responses:
-        '200':
-          description: 已去掉
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: 参数不对
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FieldError'
-        '404':
-          description: 名单里没有这个邮箱（刚被去掉，或刚有人用掉）
           content:
             application/json:
               schema:
@@ -10040,7 +9912,7 @@ components:
     AuditActionName:
       type: string
       description: 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
-      enum: [login, logout, create, update, delete, execute, read, revoke, preview, use, unlock, confirm, allow, deny, disconnect, apply, approve, reject, expire, refuse]
+      enum: [login, logout, create, update, delete, execute, read, revoke, preview, use, unlock, confirm, allow, deny, disconnect, change_email, apply, approve, reject, expire, refuse]
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
@@ -10074,7 +9946,7 @@ components:
           type: integer
         username:
           type: string
-          description: 谁：本地账号与服务账号是用户名，第三方账号是名字加上游名（如 Alice (google)）
+          description: 谁：有账号名的就是账号名；用外部账号登录的是名字加上游名（如 Alice (google)）；没有账号名的是名字加编号（如 Alice (#12)），连名字也没有的只有编号
         role:
           type: integer
         source:
@@ -10571,8 +10443,7 @@ components:
       - reauth_required
       - member_protected
       - last_admin
-      - applicant_changed
-      - preapproval_refused
+      - email_taken
       - username_taken
       - setup_codes_kept
       - sessions_kept
@@ -11877,10 +11748,11 @@ components:
       type: string
       description: >-
         外部登录没成功的原因（在前端回调页的地址片段里）：cancelled 在那边取消或没被允许，state 往返状态失效（过期、用过、换了浏览器），
-        upstream 那边出错或给的不对，unavailable 暂时连不上那边，banned 账号已停用，not_admitted 不在允许名单里，internal 本系统出错；
-        applied 第一次来、申请已经提交，awaiting_approval 又来了一次、还没有批准，rejected 申请没有通过，
-        too_many_applicants 等批准的人已经满了、没有记下申请
-      enum: [cancelled, state, upstream, unavailable, banned, not_admitted, internal, applied, awaiting_approval, rejected, too_many_applicants]
+        upstream 那边出错或给的不对，unavailable 暂时连不上那边，banned 账号已停用，not_admitted 那边没说这个邮箱验证过（或配置 MASTER_OIDC_ALLOWED_* 不许），internal 本系统出错；
+        not_listed 邮箱不在成员名单里；registered_with_password、registered_with_external 这个邮箱已经注册过，当时用的是密码、是某个外部账号
+        （哪一家见地址片段里的 registeredWith，可能就是这一家的另一个账号）；email_changed 他在那边换了邮箱、新的不在名单里，
+        以前的登录全部退出、连着的外部程序都断了
+      enum: [cancelled, state, upstream, unavailable, banned, not_admitted, internal, not_listed, registered_with_password, registered_with_external, email_changed]
     RefusedAccountResponse:
       type: object
       additionalProperties: false
@@ -11920,21 +11792,21 @@ components:
     UserListItem:
       type: object
       additionalProperties: false
-      required: [id, name, username, displayName, email, role, status, createdAt, kind, lastActiveAdmin, passwordSet, canIssueSetupCode, canEndLogins]
+      required: [id, name, username, displayName, email, role, status, createdAt, kind, lastActiveAdmin, actions]
       properties:
         id:
           type: integer
         name:
           type: string
-          description: 怎么称呼这个人（现成的，页面直接用）；第三方账号后面带上游名，如 Alice (google)
+          description: 怎么称呼这个人（现成的，页面直接用）；用外部账号登录的后面带上游名，如 Alice (google)；没有名字的是编号，如 #12
         username:
           type: string
-          description: 用户名；第三方账号多半没有，为空串
+          description: 账号名；多半没有，为空串
         displayName:
           type: string
         email:
           type: string
-          description: 第三方账号的是上游的说法，本系统没有验证过
+          description: 名单上的邮箱，一律小写；有名单之前建的账号可以没有，为空串
         role:
           $ref: '#/components/schemas/UserLevel'
         status:
@@ -11943,35 +11815,45 @@ components:
           description: 1=启用, 0=禁用
         createdAt:
           type: string
+          description: 什么时候加进名单的（UTC RFC 3339）
+        addedBy:
+          type: string
+          description: 谁加的（当时怎么称呼）；不知道的不给
+        registeredAt:
+          type: string
+          description: 什么时候注册的（设了第一个密码，或第一次用外部账号登录；UTC RFC 3339）；还没注册不给
         kind:
           type: string
           enum: [local, social]
-          description: 怎么登录：local = 账号密码，social = 经外部身份（没有密码）
+          description: 注册过的怎么登录：local = 密码，social = 外部账号；还没注册的都是 local
         upstream:
           type: string
-          description: 第三方账号经哪个上游登录（上游名，如 google）；本地账号不给
+          description: 用外部账号登录的，经哪个上游（上游名，如 google）；别的不给
         lastLoginAt:
           type: string
           description: 最近一次登录（UTC RFC 3339）；没登录过不给
         lastActiveAdmin:
           type: boolean
-          description: 另外没有进得来的管理员了（启用着，设过密码或用外部账号登录的才算进得来）：对他删除、禁用、降级都会被拒绝（409）
-        passwordSet:
-          type: boolean
-          description: 本地账号设过密码没有（没设过 = 还没用管理员给的码设，或被按「怀疑被盗」收回了）；第三方账号为 false
+          description: 另外没有进得来的管理员了（启用着、注册过的才算进得来）：对他删除、禁用、降级都会被拒绝（409）
         lockedUntil:
           type: string
           description: 连续输错锁到什么时候（UTC RFC 3339）；没锁不给
-        canIssueSetupCode:
-          type: boolean
-          description: 现在看列表的人能不能给他发设定码（自己、管理员、用外部账号登录的、停用的不能）
-        canEndLogins:
-          type: boolean
-          description: 给不给他「退出他的登录」：用外部账号登录的给（自己、停用的除外）；本地账号怀疑被盗时用设定码，那会连密码一起收回
+        actions:
+          type: array
+          description: 现在看列表的人能对这一行做哪几件；页面照着显示，不自己算
+          items:
+            $ref: '#/components/schemas/MemberAction'
+    MemberAction:
+      type: string
+      description: >-
+        change_role 改等级（updateUserRole）；disable、enable 停用与启用（updateUserStatus）；change_email 改邮箱、reregister 让他重新注册
+        （都是 changeMemberEmail，后一个交他现在的邮箱）；end_logins 退出他的登录（endUserLogins）；unlock 解开锁定（unlockUser）；
+        delete 删除（deleteUser）；setup_code 给他设第一个密码的码（issueSetupCode）
+      enum: [change_role, disable, enable, change_email, reregister, end_logins, unlock, delete, setup_code]
     UserListResponse:
       type: object
       additionalProperties: false
-      required: [message, data, onlyExternalAdmins]
+      required: [message, data, onlyExternalAdmins, assignableRoles, defaultRole, maxPerAdd]
       properties:
         message:
           type: string
@@ -11982,6 +11864,63 @@ components:
         onlyExternalAdmins:
           type: boolean
           description: 进得来的管理员都用外部账号登录：外部登录一旦用不了（关了、换了上游），就没有人进得来管理
+        assignableRoles:
+          type: array
+          description: 加成员时可以给的等级，从低到高
+          items:
+            type: integer
+        defaultRole:
+          type: integer
+          description: 加成员时默认给的等级
+        maxPerAdd:
+          type: integer
+          description: 一次最多加几个
+    AddMembersRequest:
+      type: object
+      additionalProperties: false
+      required: [emails, role]
+      properties:
+        emails:
+          type: array
+          description: 不分大小写；一次最多几个见成员名单的 maxPerAdd
+          items:
+            type: string
+        role:
+          type: integer
+          minimum: 1
+          maximum: 3
+    AddMembersResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [email, result]
+            properties:
+              email:
+                type: string
+                description: 名单上的写法（小写）；不是邮箱的照填的原样
+              result:
+                type: string
+                enum: [added, listed, invalid]
+                description: added 加上了；listed 已经在名单里（不管注册了没有），没有动他；invalid 不是邮箱
+    ChangeMemberEmailRequest:
+      type: object
+      additionalProperties: false
+      required: [userId, email]
+      properties:
+        userId:
+          type: integer
+          minimum: 1
+        email:
+          type: string
+          description: 不分大小写；与现在的一样 = 让他重新注册
     UserRoleUpdate:
       type: object
       additionalProperties: false
@@ -12011,168 +11950,6 @@ components:
         userId:
           type: integer
           minimum: 1
-    ApplicantView:
-      type: object
-      additionalProperties: false
-      required: [id, name, email, emailVerified, upstream, appliedAt, lastAttemptAt]
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
-          description: 怎么称呼（带上游名，如 Alice (google)）；名字是他自己在那边填的，没有核实过
-        email:
-          type: string
-          description: 上游给的邮箱，可能是空的
-        emailVerified:
-          type: boolean
-          description: 上游说这个邮箱验证过没有
-        upstream:
-          type: string
-          description: 经哪个上游
-        appliedAt:
-          type: string
-          format: date-time
-        lastAttemptAt:
-          type: string
-          format: date-time
-          description: 最近一次来登录
-    PreapprovedView:
-      type: object
-      additionalProperties: false
-      required: [email, role, addedBy, addedAt]
-      properties:
-        email:
-          type: string
-          description: 一律小写
-        role:
-          type: integer
-          minimum: 1
-          maximum: 3
-        addedBy:
-          type: string
-        addedAt:
-          type: string
-          format: date-time
-    AdmissionsResponse:
-      type: object
-      additionalProperties: false
-      required: [message, data]
-      properties:
-        message:
-          type: string
-        data:
-          type: object
-          additionalProperties: false
-          required: [waiting, rejected, preapproved, maxWaiting, expiresInDays, assignableRoles, defaultRole]
-          properties:
-            waiting:
-              type: array
-              description: 在等批准的，按申请的先后
-              items:
-                $ref: '#/components/schemas/ApplicantView'
-            rejected:
-              type: array
-              description: 没有通过的，按申请的先后
-              items:
-                $ref: '#/components/schemas/ApplicantView'
-            preapproved:
-              type: array
-              description: 预先批准的邮箱，按加的先后
-              items:
-                $ref: '#/components/schemas/PreapprovedView'
-            maxWaiting:
-              type: integer
-              description: 最多留多少个在等的；满了新来的不记申请
-            expiresInDays:
-              type: integer
-              description: 放了多少天没处理就自动清掉
-            assignableRoles:
-              type: array
-              description: 批准时可以给的等级，从低到高
-              items:
-                type: integer
-            defaultRole:
-              type: integer
-    ApproveApplicantRequest:
-      type: object
-      additionalProperties: false
-      required: [userId, seen, role]
-      properties:
-        userId:
-          type: integer
-          minimum: 1
-        seen:
-          type: string
-          enum: [waiting, rejected]
-          description: 看到他在哪一步；这期间别人处理过了就不再改
-        role:
-          type: integer
-          minimum: 1
-          maximum: 3
-    PreapproveRequest:
-      type: object
-      additionalProperties: false
-      required: [email, role]
-      properties:
-        email:
-          type: string
-          description: 不分大小写
-        role:
-          type: integer
-          minimum: 1
-          maximum: 3
-    PreapprovedEmailRequest:
-      type: object
-      additionalProperties: false
-      required: [email]
-      properties:
-        email:
-          type: string
-    PreapprovalAddedResponse:
-      type: object
-      additionalProperties: false
-      required: [message, data]
-      properties:
-        message:
-          type: string
-        data:
-          type: object
-          additionalProperties: false
-          required: [effect, name, outsideAllowList]
-          properties:
-            effect:
-              type: string
-              enum: [newcomer, waiting, waiting_unverified, local_member]
-              description: >-
-                对库里已有的人意味着什么：newcomer 没有用这个邮箱的人，他第一次来就直接进来；waiting 他正在等批准，下一次登录就进来；
-                waiting_unverified 正在等批准的人填的是它、但上游没说验证过，名单对他不起作用；local_member 有个账号密码登录的成员填了它，
-                他用外部账号登录进来会是另一个账号
-            name:
-              type: string
-              description: 库里的那个人怎么称呼；没有时为空
-            outsideAllowList:
-              type: boolean
-              description: >-
-                配置限制了谁能来申请（MASTER_OIDC_ALLOWED_EMAILS、MASTER_OIDC_ALLOWED_DOMAINS），这个邮箱不在里面：加是加了，
-                他来登录仍会被直接拒绝。没有限制、或他已经在等批准（不再问那份配置）时为 false
-    PreapprovalFailure:
-      type: object
-      additionalProperties: false
-      required: [error, code, reason]
-      properties:
-        error:
-          type: string
-        code:
-          type: string
-          enum: [preapproval_refused]
-        reason:
-          type: string
-          enum: [listed, member, rejected]
-          description: listed 已经在名单里；member 已经是用外部账号登录的成员；rejected 他的申请没有通过，要在「没通过」里改成批准
-        name:
-          type: string
-          description: 库里的那个人怎么称呼（reason = member、rejected 时）
     ClusterRegistration:
       type: object
       additionalProperties: false
@@ -12766,43 +12543,17 @@ components:
           enum: [member_protected]
         reason:
           type: string
-          enum: [self, admin, social, applicant]
-          description: 为什么不行：是自己、是管理员、用外部账号登录（没有密码）、还不是成员（在等批准或没有通过，只能批准、拒绝、删除他的申请）
-    NewUserRequest:
-      type: object
-      additionalProperties: false
-      required: [username]
-      properties:
-        username:
-          type: string
-        displayName:
-          type: string
-        email:
-          type: string
-        role:
-          type: integer
-          nullable: true
-          description: 0–3；不填为 1（Viewer）
-    SetupCodeRequest:
-      type: object
-      additionalProperties: false
-      required: [userId, revokeNow]
-      properties:
-        userId:
-          type: integer
-          minimum: 1
-        revokeNow:
-          type: boolean
-          description: true = 怀疑被盗：旧密码当场作废、退出他的全部登录；false = 忘了密码：码用掉之前旧密码照样能登
+          enum: [self, admin, social, registered]
+          description: 为什么不行：是自己、是管理员、用外部账号登录（没有密码）、已经注册过（密码归他自己）
     SetupCode:
       type: object
       additionalProperties: false
-      required: [username, code, link, expiresAt, endedSessions, sessionsKept, programsKept]
+      required: [username, code, link, expiresAt]
       description: 刚发出来的设定码，只在这一个响应里出现
       properties:
         username:
           type: string
-          description: 本人设密码时要填的登录名
+          description: 本人设密码时要填的登录名：邮箱，或（有名单之前建的）账号名
         code:
           type: string
         link:
@@ -12811,16 +12562,6 @@ components:
         expiresAt:
           type: string
           format: date-time
-        endedSessions:
-          type: integer
-          minimum: 0
-          description: 按「怀疑被盗」重置时，他的登录退出了几条
-        sessionsKept:
-          type: boolean
-          description: 按「怀疑被盗」重置时，他以前的登录没退出成、可能还能用：再调一次 endUserLogins
-        programsKept:
-          type: boolean
-          description: 按「怀疑被盗」重置时，他连着的外部程序可能没断干净：再重置一次（会给一个新的码）
     SetupCodeResponse:
       type: object
       additionalProperties: false
@@ -12830,25 +12571,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/SetupCode'
-    CreatedUserResponse:
-      type: object
-      additionalProperties: false
-      required: [message, data]
-      properties:
-        message:
-          type: string
-        data:
-          type: object
-          additionalProperties: false
-          required: [userId, setupCode]
-          properties:
-            userId:
-              type: integer
-            setupCode:
-              nullable: true
-              description: null = 账号建好了，码没发出来：在列表里再给他发一次
-              allOf:
-              - $ref: '#/components/schemas/SetupCode'
     AIOpsIncident:
       type: object
       additionalProperties: false

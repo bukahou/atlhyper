@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -29,6 +30,20 @@ func (s *UserService) EndMemberLogins(ctx context.Context, by model.Operator, us
 	ctx = context.WithoutCancel(ctx)
 	n, err := s.sessions.RevokeUser(ctx, userID, database.SessionRevokeByAdmin)
 	return s.endPrograms(ctx, userID, n, err)
+}
+
+// SignOutEverywhere 系统退出一个人的全部登录、断开连着的程序（上游的邮箱和名单对不上时，见 auth/externallogin）。
+// 两样都去做，没做成的一起报出来（*model.SessionsKept、*model.ProgramsKept）；不随请求取消
+func (s *UserService) SignOutEverywhere(ctx context.Context, userID int64) error {
+	ctx = context.WithoutCancel(ctx)
+	var failed []error
+	if _, err := s.sessions.RevokeUser(ctx, userID, database.SessionRevokeEmailChanged); err != nil {
+		failed = append(failed, &model.SessionsKept{Err: err})
+	}
+	if err := s.programs.DisconnectAll(ctx, userID); err != nil {
+		failed = append(failed, &model.ProgramsKept{Err: err})
+	}
+	return errors.Join(failed...)
 }
 
 // endPrograms 网页登录作废了 n 条（或没作废成）之后：断开他的外部程序

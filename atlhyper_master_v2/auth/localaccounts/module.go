@@ -36,8 +36,8 @@ type LocalAccounts struct {
 
 // NewLocalAccounts 校验配置并装配；不读写库（表建没建好见 CheckSchema）
 func NewLocalAccounts(cfg Config) (*LocalAccounts, error) {
-	if cfg.Users == nil || cfg.Sessions == nil {
-		return nil, errors.New("本地账号缺少账号的仓库或会话")
+	if cfg.Users == nil || cfg.Sessions == nil || cfg.Roster == nil {
+		return nil, errors.New("本地账号缺少账号的仓库、会话或成员名单")
 	}
 	now := cfg.Now
 	if now == nil {
@@ -51,7 +51,7 @@ func NewLocalAccounts(cfg Config) (*LocalAccounts, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &LocalAccounts{cfg: cfg, passwords: watchedPasswords{store}, codes: store, now: now}
+	a := &LocalAccounts{cfg: cfg, passwords: watchedPasswords{store, cfg.Roster, cfg.DB}, codes: store, now: now}
 	users := localUsers{cfg.Users}
 	a.kernel, err = localaccount.NewAccounts(localaccount.Config{
 		Users: users, Identifiers: users, Creator: users, Eraser: users, Passwords: a.passwords,
@@ -67,11 +67,11 @@ func NewLocalAccounts(cfg Config) (*LocalAccounts, error) {
 	return a, nil
 }
 
-// policy 没写的都用内核的默认：连错 10 次起锁、越错越久（最长 55 分钟，每 5 分钟减一次），同一来源合计 50 次，设定码管 24 小时，
+// policy 登录名认账号名，也认能拿来登录的邮箱。没写的都用内核的默认：连错 10 次起锁、越错越久（最长 55 分钟，每 5 分钟减一次），同一来源合计 50 次，设定码管 24 小时，
 // 太常见的口令与登录名一样的口令不收
 func policy(sourceKnown bool) localaccount.Policy {
 	p := localaccount.Policy{
-		Identifiers:      []localaccount.IdentifierKind{localaccount.IdentifierUsername},
+		Identifiers:      []localaccount.IdentifierKind{localaccount.IdentifierUsername, localaccount.IdentifierEmail},
 		UsernameRequired: true,
 		Registration:     localaccount.RegistrationAdminOnly,
 		Password:         localaccount.PasswordPolicy{MinLength: MinPasswordLength, HashConcurrency: hashConcurrency},

@@ -90,14 +90,12 @@ const (
 	CodeSetupCodeInvalid ViewErrorCode = "setup_code_invalid"
 	// CodeReauthRequired 做这件事要先确认是本人（回答里写着怎么确认，见 ReauthFailure）；⛔ 不是登录失效
 	CodeReauthRequired ViewErrorCode = "reauth_required"
-	// CodeMemberProtected 不许对这个成员这样做（是自己、是管理员、用外部账号登录的、还没有批准的）
+	// CodeMemberProtected 不许对这个成员这样做（是自己、是管理员、用外部账号登录的、已经注册过的）
 	CodeMemberProtected ViewErrorCode = "member_protected"
-	// CodeLastAdmin 另外没有进得来的管理员了（还没设过密码的不算）：不能删除、停用、降级
+	// CodeLastAdmin 另外没有进得来的管理员了（还没注册的不算）：不能删除、停用、降级
 	CodeLastAdmin ViewErrorCode = "last_admin"
-	// CodeApplicantChanged 这份申请已经不是动手的人看到的样子了（别人处理过，或过期清掉了）：刷新后再看
-	CodeApplicantChanged ViewErrorCode = "applicant_changed"
-	// CodePreapprovalRefused 这个邮箱没有加进预先批准的名单（回答里写着为什么，见 PreapprovalFailure）
-	CodePreapprovalRefused ViewErrorCode = "preapproval_refused"
+	// CodeEmailTaken 名单里已经有别人用这个邮箱
+	CodeEmailTaken ViewErrorCode = "email_taken"
 	// CodeUsernameTaken 账号已被占用
 	CodeUsernameTaken ViewErrorCode = "username_taken"
 	// CodeSetupCodesKept 他手里没用掉的设定码没作废成（改成管理员、停用、重新启用时）：再做一次

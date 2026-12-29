@@ -14,6 +14,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"AtlHyper/atlhyper_master_v2/auth/session"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -28,14 +29,8 @@ func wantCode(t *testing.T, what string, err error, code localaccount.Code) {
 // 按被盗重置时旧口令当场作废、登录全部退出。三处换口令都告诉外面
 func TestLifecycle(t *testing.T) {
 	r, ctx := newRig(t), context.Background()
-	id, err := r.Create(ctx, 0, NewAccount{Username: "alice", DisplayName: "Alice", Email: "alice@Example.com", Role: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if u, _ := r.db.User.GetByID(ctx, id); u == nil || u.Role != 2 || u.Status != 1 || u.DisplayName != "Alice" || u.Email != "alice@example.com" || u.EmailVerified {
-		t.Errorf("建出来的 %+v", u)
-	}
-	_, err = r.SignIn(ctx, "alice", "", Client{})
+	id := r.named("alice")
+	_, err := r.SignIn(ctx, "alice", "", Client{})
 	wantCode(t, "还没设口令", err, localaccount.CodeInvalidCredentials)
 
 	first, err := r.IssueSetupCode(ctx, 0, id, false)
@@ -195,7 +190,7 @@ func TestLockout_KnownDeviceStillGetsIn(t *testing.T) {
 	if err != nil || !states[id].HasPassword || !states[id].LockedUntil.After(r.at) {
 		t.Errorf("成员页看得到锁到什么时候：%+v %v", states, err)
 	}
-	if err := r.Unlock(ctx, 1, "alice"); err != nil {
+	if err := r.Unlock(ctx, 1, &database.User{Username: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	if states, _ = r.States(ctx, users); !states[id].LockedUntil.IsZero() {
@@ -273,15 +268,12 @@ func TestDisabledAccount(t *testing.T) {
 // 第三方账号与服务账号发不了设定码：对本地账号这一面不存在
 func TestSetupCode_OnlyForLocalAccounts(t *testing.T) {
 	r, ctx := newRig(t), context.Background()
-	social := &database.SocialUser{InternalID: "k", Status: 1, Upstream: "google"}
-	if err := r.db.SocialAccount.CreateWithIdentity(ctx, social, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "s"}); err != nil {
-		t.Fatal(err)
-	}
+	social := membershiptest.External(t, r.db, membershiptest.ExternalMember{Subject: "s"})
 	bot := &database.User{Username: "ci-bot", Status: 1}
 	if err := r.db.ServiceAccount.Create(ctx, bot); err != nil {
 		t.Fatal(err)
 	}
-	for name, id := range map[string]int64{"第三方": social.ID, "服务账号": bot.ID, "没有的编号": 999, "零": 0} {
+	for name, id := range map[string]int64{"第三方": social, "服务账号": bot.ID, "没有的编号": 999, "零": 0} {
 		if _, err := r.IssueSetupCode(ctx, 0, id, true); err == nil {
 			t.Errorf("%s：不该发得出", name)
 		}
@@ -419,7 +411,7 @@ func TestRootKeyRotation(t *testing.T) {
 	r, ctx := newRig(t), context.Background()
 	id := r.member("alice", "correct horse battery")
 	device := r.signIn("alice", "correct horse battery", Client{}).Device
-	bob, _ := r.Create(ctx, 0, NewAccount{Username: "bob"})
+	bob := r.named("bob")
 	code, _ := r.IssueSetupCode(ctx, 0, bob, false)
 	for range r.Rules().LockThreshold {
 		_, _ = r.SignIn(ctx, "alice", "wrong", Client{})
@@ -443,14 +435,14 @@ func TestRootKeyRotation(t *testing.T) {
 	if _, err := keeping.AcceptSetupCode(ctx, "bob", code.Code, "correct horse battery", Client{}); err != nil {
 		t.Errorf("旧密钥还在时照旧认设定码：%v", err)
 	}
-	if err := with(rotated).Unlock(ctx, 0, "alice"); err != nil {
+	if err := with(rotated).Unlock(ctx, 0, &database.User{Username: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := with(rotated).SignIn(ctx, "alice", "correct horse battery", Client{}); err != nil {
 		t.Errorf("口令与根密钥无关：%v", err)
 	}
 	_ = id
-	if _, err := NewLocalAccounts(Config{DB: r.db.Conn, Users: r.db.LocalAccount, Sessions: r.sessions, RootKey: "too-short"}); err == nil {
+	if _, err := NewLocalAccounts(Config{DB: r.db.Conn, Users: r.db.LocalAccount, Sessions: r.sessions, Roster: r.cfg.Roster, RootKey: "too-short"}); err == nil {
 		t.Error("根密钥太短时应当装配失败")
 	}
 }

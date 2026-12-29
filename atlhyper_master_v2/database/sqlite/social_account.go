@@ -32,7 +32,7 @@ func (socialAccountDialect) ScanIdentity(row interface{ Scan(...any) error }) (*
 }
 
 func (socialAccountDialect) SelectByID(id int64) (string, []any) {
-	return `SELECT id, internal_id, username, status, role, upstream, display_name, email, upstream_email_verified, avatar_url
+	return `SELECT id, internal_id, username, status, role, upstream, display_name, upstream_email, upstream_email_verified, avatar_url
 		FROM users WHERE id = ? AND kind = ?`, []any{id, database.UserKindSocial}
 }
 
@@ -47,42 +47,19 @@ func (socialAccountDialect) ScanUser(row interface{ Scan(...any) error }) (*data
 	return u, nil
 }
 
-// insertSocial 没有口令：password_hash 为空串，密码登录也看不见这一种账号
-const insertSocial = `INSERT INTO users (kind, internal_id, username, password_hash, display_name, email, upstream, upstream_email_verified, avatar_url, role, status, last_attempt_at, created_at, updated_at)
-	SELECT ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
-
-func (socialAccountDialect) InsertUser(u *database.SocialUser, now time.Time) (string, []any) {
-	return insertSocial, socialValues(u, u.Role, u.Status, nil, now)
-}
-
-func (socialAccountDialect) InsertWaiting(u *database.SocialUser, max int, now time.Time) (string, []any) {
-	return insertSocial + ` WHERE (SELECT COUNT(*) FROM users WHERE ` + isApplicant + `) < ?`,
-		append(socialValues(u, 0, database.UserStatusWaiting, &now, now), database.UserStatusWaiting, max)
-}
-
-func socialValues(u *database.SocialUser, role, status int, lastAttempt *time.Time, now time.Time) []any {
-	stamp := utcStamp(now)
-	return []any{database.UserKindSocial, nullString(u.InternalID), nullString(u.Username), u.DisplayName, nullString(u.Email), nullString(u.Upstream),
-		boolToInt(u.EmailVerified), nullString(u.AvatarURL), role, status, nullableStamp(lastAttempt), stamp, stamp}
-}
-
 func (socialAccountDialect) InsertIdentity(i *database.SocialIdentity) (string, []any) {
 	return `INSERT INTO user_identities (user_id, issuer, subject, email, created_at) VALUES (?, ?, ?, ?, ?)`,
 		[]any{i.UserID, i.Issuer, i.Subject, nullString(i.Email), utcStamp(i.CreatedAt)}
 }
 
 func (socialAccountDialect) UpdateProfile(id int64, p database.SocialProfile, now time.Time) (string, []any) {
-	return `UPDATE users SET display_name = ?, email = ?, upstream_email_verified = ?, avatar_url = ?, updated_at = ? WHERE id = ? AND kind = ?`,
+	return `UPDATE users SET display_name = ?, upstream_email = ?, upstream_email_verified = ?, avatar_url = ?, updated_at = ? WHERE id = ? AND kind = ?`,
 		[]any{p.DisplayName, nullString(p.Email), boolToInt(p.EmailVerified), nullString(p.AvatarURL), utcStamp(now), id, database.UserKindSocial}
 }
 
 func (socialAccountDialect) RecordSignIn(id int64, upstream, ip string, now time.Time) (string, []any) {
 	return `UPDATE users SET last_login_at = ?, last_login_ip = ?, upstream = ? WHERE id = ? AND kind = ?`,
 		[]any{utcStamp(now), ip, nullString(upstream), id, database.UserKindSocial}
-}
-
-func (socialAccountDialect) CountByInternalID(internalID string) (string, []any) {
-	return `SELECT COUNT(*) FROM users WHERE internal_id = ?`, []any{internalID}
 }
 
 func (socialAccountDialect) CountByUsername(username string) (string, []any) {
@@ -92,7 +69,5 @@ func (socialAccountDialect) CountByUsername(username string) (string, []any) {
 func (socialAccountDialect) CountByIssuer(issuer string) (string, []any) {
 	return `SELECT COUNT(*) FROM user_identities WHERE issuer = ?`, []any{issuer}
 }
-
-func (socialAccountDialect) IsDuplicate(err error) bool { return violatesUnique(err) }
 
 var _ database.SocialAccountDialect = socialAccountDialect{}

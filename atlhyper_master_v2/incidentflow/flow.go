@@ -22,7 +22,7 @@ import (
 var (
 	// ErrNotActive 事件已经不在进行中（只有进行中的能认领、转交）
 	ErrNotActive = errors.New("事件已经不在进行中")
-	// ErrTargetNotAllowed 转交的对象不存在、已停用，或没有处理事件的权限
+	// ErrTargetNotAllowed 转交的对象不存在、已停用、还没注册，或没有处理事件的权限
 	ErrTargetNotAllowed = errors.New("只能转交给有处理事件权限的人")
 	// ErrNoOwner 没人认领，谈不上放手
 	ErrNoOwner = errors.New("这起事件没人认领")
@@ -109,7 +109,7 @@ func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUse
 	if err != nil {
 		return nil, fmt.Errorf("读用户 %d: %w", toUserID, err)
 	}
-	if to == nil || to.Status != 1 || !s.canManage(to.Role) {
+	if to == nil || !to.CanSignIn() || !s.canManage(to.Role) {
 		return nil, ErrTargetNotAllowed
 	}
 	actor, err := s.actor(ctx, actorID)
@@ -156,7 +156,7 @@ func (s *Service) Assignable(ctx context.Context, except int64) ([]Assignee, err
 	}
 	out := []Assignee{}
 	for _, u := range users {
-		if u.Status == 1 && s.canManage(u.Role) && u.ID != except {
+		if u.CanSignIn() && s.canManage(u.Role) && u.ID != except {
 			out = append(out, Assignee{ID: u.ID, Name: u.FriendlyLabel()})
 		}
 	}

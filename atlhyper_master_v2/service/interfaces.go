@@ -349,7 +349,6 @@ type Query interface {
 	QueryAdmin
 	QueryGitHub
 	QueryUser
-	QueryApplicants
 	QueryClusterRegistry
 	QueryNotify
 	QueryServiceAccounts
@@ -380,7 +379,6 @@ type OpsSLO interface {
 type Ops interface {
 	OpsGitHub
 	OpsUser
-	OpsApplicants
 	CreateCommand(ctx context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error)
 	// ExecuteCommandSync 同步执行指令（创建 + 等待 Agent 结果）
 	ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, timeout time.Duration) (*command.Result, error)

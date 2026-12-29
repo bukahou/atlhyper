@@ -50,7 +50,7 @@ var failureRules = map[localaccount.Code]failureRule{
 	localaccount.CodeLookupUnavailable:    {status: http.StatusServiceUnavailable, code: handler.CodeInternal, message: "暂时不可用，请稍后重试"},
 	localaccount.CodeInvalidCode:          {status: http.StatusBadRequest, code: handler.CodeSetupCodeInvalid, message: "登录名或设定码不对，或码已经用过、已过期"},
 	localaccount.CodeUsernameTaken:        {status: http.StatusConflict, code: handler.CodeUsernameTaken, message: "账号已被占用"},
-	localaccount.CodeEmailTaken:           {status: http.StatusConflict, code: handler.CodeInvalidParams, message: "邮箱已被占用"},
+	localaccount.CodeEmailTaken:           {status: http.StatusConflict, code: handler.CodeEmailTaken, message: "邮箱已被占用"},
 	localaccount.CodePasswordRejected:     {status: http.StatusBadRequest, code: handler.CodeInvalidParams, message: "密码不合要求"},
 	localaccount.CodeInvalidRequest:       {status: http.StatusBadRequest, code: handler.CodeInvalidParams, message: "请求不完整"},
 	localaccount.CodeInvalidUsername:      {status: http.StatusBadRequest, code: handler.CodeInvalidParams, message: "账号不合规则"},
@@ -95,15 +95,6 @@ type ProtectedFailure struct {
 	Reason model.MemberProtection `json:"reason"`
 }
 
-// PreapprovalFailure 没有加进预先批准的名单，为什么
-type PreapprovalFailure struct {
-	Error  string                   `json:"error"`
-	Code   handler.ViewErrorCode    `json:"code"`
-	Reason model.PreapprovalRefusal `json:"reason"`
-	// Name 库里用这个邮箱的那个人（reason = member、rejected 时）
-	Name string `json:"name,omitempty"`
-}
-
 // shortestRetryAfter 内核没说还要等多久的那一种（同时算密码的人太多，排队超时），让页面等这么久
 const shortestRetryAfter = 5 * time.Second
 
@@ -115,13 +106,8 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		kept      *model.SetupCodesKept
 		programs  *model.ProgramsKept
 		sessions  *model.SessionsKept
-		listing   *model.PreapprovalRefused
 		input     *model.InputProblem
 	)
-	protect := func(reason model.MemberProtection) {
-		middleware.RecordAuditReason(ctx, string(handler.CodeMemberProtected))
-		handler.WriteJSON(w, http.StatusConflict, ProtectedFailure{Error: "不能对这个成员这样做", Code: handler.CodeMemberProtected, Reason: reason})
-	}
 	fail := func(status int, code handler.ViewErrorCode, message string) {
 		middleware.RecordAuditReason(ctx, string(code))
 		handler.WriteViewError(w, status, code, message)
@@ -131,14 +117,10 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		middleware.RecordAuditReason(ctx, string(handler.CodeReauthRequired))
 		handler.WriteJSON(w, http.StatusForbidden, ReauthFailure{Error: reauth.Error(), Code: handler.CodeReauthRequired, Method: reauth.Method, Provider: reauth.Provider})
 	case errors.As(err, &protected):
-		protect(protected.Reason)
-	case errors.Is(err, database.ErrNotAMember):
-		protect(model.ProtectedApplicant)
-	case errors.Is(err, database.ErrApplicantChanged):
-		fail(http.StatusConflict, handler.CodeApplicantChanged, "这份申请刚被处理过，请刷新")
-	case errors.As(err, &listing):
-		middleware.RecordAuditReason(ctx, string(handler.CodePreapprovalRefused))
-		handler.WriteJSON(w, http.StatusConflict, PreapprovalFailure{Error: listing.Error(), Code: handler.CodePreapprovalRefused, Reason: listing.Reason, Name: listing.Name})
+		middleware.RecordAuditReason(ctx, string(handler.CodeMemberProtected))
+		handler.WriteJSON(w, http.StatusConflict, ProtectedFailure{Error: "不能对这个成员这样做", Code: handler.CodeMemberProtected, Reason: protected.Reason})
+	case errors.Is(err, database.ErrEmailTaken):
+		fail(http.StatusConflict, handler.CodeEmailTaken, "名单里已经有人用这个邮箱")
 	case errors.As(err, &input):
 		handler.WriteInputProblem(w, http.StatusBadRequest, input)
 	case errors.As(err, &kept):
@@ -154,8 +136,6 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		fail(http.StatusConflict, handler.CodeLastAdmin, "另外没有进得来的管理员了，不能删除、停用或降级")
 	case errors.Is(err, database.ErrUserNotFound):
 		fail(http.StatusNotFound, handler.CodeNotFound, "用户不存在")
-	case errors.Is(err, database.ErrEmailNotPreapproved):
-		fail(http.StatusNotFound, handler.CodeNotFound, "名单里已经没有这个邮箱了")
 	case errors.Is(err, session.ErrSessionEnded): // 这条登录真的不算数了（做到一半时在别处退出、改了密码）
 		fail(http.StatusUnauthorized, handler.CodeSessionExpired, "登录已失效，请重新登录")
 	default:

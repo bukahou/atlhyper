@@ -34,20 +34,14 @@ func (r *Router) registerAccountRoutes(sessionH *handler.SessionHandler) {
 }
 
 // registerMemberRoutes 成员管理
-func (r *Router) registerMemberRoutes(userH *adminHandler.UserHandler, applicantH *adminHandler.ApplicantHandler) {
+func (r *Router) registerMemberRoutes(userH *adminHandler.UserHandler) {
 	r.route(mGet, pUserManage, "/api/v2/user/list", userH.List)
-	r.routeAudited(mPost, pUserManage, "/api/v2/user/register", "create", "user", userH.Register)
+	r.routeAudited(mPost, pUserManage, "/api/v2/user/add", "create", "user", userH.Add)
+	r.routeAudited(mPost, pUserManage, "/api/v2/user/change-email", database.AuditActionChangeEmail, "user", userH.ChangeEmail)
 	r.routeAudited(mPost, pUserManage, "/api/v2/user/update-role", "update", "user", userH.UpdateRole)
 	r.routeAudited(mPost, pUserManage, "/api/v2/user/update-status", "update", "user", userH.UpdateStatus)
 	r.routeAudited(mPost, pUserManage, "/api/v2/user/delete", "delete", "user", userH.Delete)
 	r.routeAudited(mPost, pUserManage, "/api/v2/user/setup-code", "create", "setup_code", userH.IssueSetupCode)
 	r.routeAudited(mPost, pUserManage, "/api/v2/user/end-logins", "revoke", "session", userH.EndLogins)
 	r.routeAudited(mPost, pUserManage, "/api/v2/user/unlock", "unlock", "user", userH.Unlock)
-	// 第一次用外部账号登录的人要批准才进得来；预先批准的邮箱
-	r.route(mGet, pUserManage, "/api/v2/user/applicants", applicantH.List)
-	r.routeAudited(mPost, pUserManage, "/api/v2/user/applicants/approve", database.AuditActionApprove, database.AuditResourceApplication, applicantH.Approve)
-	r.routeAudited(mPost, pUserManage, "/api/v2/user/applicants/reject", database.AuditActionReject, database.AuditResourceApplication, applicantH.Reject)
-	r.routeAudited(mPost, pUserManage, "/api/v2/user/applicants/delete", "delete", database.AuditResourceApplication, applicantH.Delete)
-	r.routeAudited(mPost, pUserManage, "/api/v2/user/preapproved/add", "create", database.AuditResourcePreapproved, applicantH.Preapprove)
-	r.routeAudited(mPost, pUserManage, "/api/v2/user/preapproved/remove", "delete", database.AuditResourcePreapproved, applicantH.RemovePreapproved)
 }

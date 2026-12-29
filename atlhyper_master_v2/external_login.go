@@ -2,23 +2,24 @@ package atlhyper_master_v2
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/service/operations"
 )
 
 // newExternalLogin 外部登录；没启用时返回 nil。不连上游（连不连得上都照常启动，Run 时在后台取它的发现文档）
-func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, applicants *operations.ApplicantService, sessions handler.SessionStarter) (*externallogin.ExternalLogin, error) {
+func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, signOut externallogin.SignOut, sessions handler.SessionStarter) (*externallogin.ExternalLogin, error) {
 	if !cfg.OIDC.Enabled() {
 		return nil, nil
 	}
-	o, loginConfig := cfg.OIDC, externalLoginConfig(cfg, db, users, applicants, sessions)
+	o, loginConfig := cfg.OIDC, externalLoginConfig(cfg, db, users, signOut, sessions)
 	module, err := externallogin.NewExternalLogin(loginConfig)
 	if err != nil {
 		return nil, externalLoginProblem(err)
@@ -40,12 +41,12 @@ func externalLoginProblem(err error) error {
 	return fmt.Errorf("初始化外部登录（MASTER_PUBLIC_URL 与 MASTER_OIDC_*）: %w", err)
 }
 
-// applyLimit 配置里限制的谁能来申请
+// applyLimit 配置里另外限制的谁能来
 func applyLimit(cfg *config.AppConfig) externallogin.AllowList {
 	return externallogin.AllowList{Emails: cfg.OIDC.AllowedEmails, Domains: cfg.OIDC.AllowedDomains}
 }
 
-func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, applicants *operations.ApplicantService, sessions handler.SessionStarter) externallogin.Config {
+func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, signOut externallogin.SignOut, sessions handler.SessionStarter) externallogin.Config {
 	o := cfg.OIDC
 	return externallogin.Config{
 		PublicURL: cfg.Server.PublicURL, ProviderID: o.ProviderID, DisplayName: o.DisplayName,
@@ -53,28 +54,32 @@ func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externall
 		ClientID: o.ClientID, ClientSecret: o.ClientSecret, CookieSecret: o.CookieSecret,
 		Allowed:        applyLimit(cfg),
 		ClientIPHeader: cfg.Server.ClientIPHeader,
-		Accounts:       db.SocialAccount, Applicants: db.Applicants, Users: users,
+		Accounts:       db.SocialAccount, Members: membership.NewMembership(db.Members), SignOut: signOut, Users: users,
 		StartSession: handler.StartSessionCookie(sessions, time.Now),
-		Recorder:     externalLoginAudit{applicants},
+		Recorder:     externalLoginAudit{db.Audit},
 	}
 }
 
 // externalLoginAudit 回调请求的主体是访客、一律 302：是谁、成没成、为什么由这里交给审计
-type externalLoginAudit struct{ applicants *operations.ApplicantService }
+type externalLoginAudit struct{ audit database.AuditRepository }
 
 func (externalLoginAudit) SignedIn(ctx context.Context, user *database.User) {
 	recordAuditPerson(ctx, user)
 	middleware.RecordAuditOutcome(ctx, true)
 }
 
-func (a externalLoginAudit) Preapproved(ctx context.Context, user *database.User, used *database.PreapprovedEmail) {
-	a.applicants.RecordPreapprovedEntry(ctx, user, used)
-}
-
-func (externalLoginAudit) Applied(ctx context.Context, user *database.User) {
-	middleware.RecordAuditAs(ctx, database.AuditActionApply, database.AuditResourceApplication)
-	recordAuditPerson(ctx, user)
-	middleware.RecordAuditOutcome(ctx, true)
+// Rejoined 没有人在动手：由系统记一条换邮箱，写明现在是几级、新的那一行是谁加的
+func (a externalLoginAudit) Rejoined(ctx context.Context, user *database.User, joined *membership.Rejoined) {
+	detail, err := json.Marshal(struct {
+		Role    int    `json:"role"`
+		AddedBy string `json:"addedBy"`
+	}{joined.Role, joined.AddedBy})
+	if err == nil {
+		err = a.audit.Create(context.WithoutCancel(ctx), database.SystemAudit(database.AuditActionChangeEmail, "user", user.ManagedLabel(), detail))
+	}
+	if err != nil {
+		log.Error("换了邮箱的人并回了原来的账号，审计没写成", "user_id", user.ID, "err", err)
+	}
 }
 
 func (externalLoginAudit) Refused(ctx context.Context, user *database.User, reason string) {

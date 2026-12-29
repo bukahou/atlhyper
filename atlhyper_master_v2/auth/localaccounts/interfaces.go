@@ -1,11 +1,11 @@
-// Package localaccounts 本地账号：账号密码登录、凭设定码设口令、改口令、确认是本人，与管理员的建号、发码、解锁、删除。
+// Package localaccounts 本地账号：账号密码登录、凭设定码设口令、改口令、确认是本人，与管理员的发码、解锁、删除。
 //
 // 规则（口令哈希与要求、连续输错锁定、登录过的设备、设定码）都在身份内核 github.com/bukahou/akasha/pkg/idp/localaccount；
-// 本包把它装起来，再做本系统自己的几件：
+// 谁能来只看成员名单（auth/membership）。本包把内核装起来，再做本系统自己的几件：
 //
 //   - module.go     装配：策略、密钥、存储、后台清理
 //   - users.go      本地账号的读写（交给内核的几个小接口），只看得见本地那一种
-//   - passwords.go  记下一次登录比对的是哪一份口令
+//   - passwords.go  记下一次登录比对的是哪一份口令；第一次设口令时占住名单里的那一行
 //   - sessions.go   登录成功建我们自己的会话，之后再比一次口令；内核要踢会话时踢的也是它
 //   - sign_in.go    登录、凭设定码设口令、改口令、确认是本人
 //   - admin.go      管理员那一面；谁能对谁做，由调用方（service/operations）先判
@@ -45,12 +45,19 @@ type Sessions interface {
 	RevokeCreatedBefore(ctx context.Context, before time.Time, reason string) (int64, error)
 }
 
+// Roster 成员名单里设口令要的那一样（auth/membership.Membership 满足）
+type Roster interface {
+	RegisterLocal(ctx context.Context, on database.Queryer, userID int64) error
+}
+
 // Config 装配本地账号要的
 type Config struct {
 	// DB 放身份内核自己的表（迁移 00110）
 	DB       *sql.DB
 	Users    database.LocalAccountRepository
 	Sessions Sessions
+	// Roster 成员名单：设了第一个口令就算注册过
+	Roster Roster
 	// RootKey 派生设定码与设备凭据的密钥用的根密钥（MASTER_ENCRYPTION_KEY），PreviousRootKeys 轮换时的旧密钥（MASTER_ENCRYPTION_PREVIOUS_KEYS）：
 	// 旧的还留着时，换之前发出去的设定码与登录过的设备照旧认；拿掉之后，没用掉的设定码作废、每台设备要重新登录一次才又算登录过的
 	RootKey          string
@@ -105,21 +112,13 @@ type PasswordSet struct {
 
 // SetupCode 一个刚发出来的设定码：⛔ 只在这一个响应里出现，不进日志与审计
 type SetupCode struct {
-	Username  string
+	Username  string // 设口令时填的登录名：账号名，没有账号名的是邮箱
 	Code      string
 	Link      string // 打开就填好登录名与码的地址；没配 PublicURL 时只有路径
 	ExpiresAt time.Time
 	// 下面三项只在按「怀疑被盗」重置时有：退出了几条登录；以前的登录没退出成，可能还能用；他连着的外部程序没断干净
 	EndedSessions              int
 	SessionsKept, ProgramsKept bool
-}
-
-// NewAccount 管理员建一个本地账号
-type NewAccount struct {
-	Username    string
-	DisplayName string
-	Email       string
-	Role        int
 }
 
 // Rules 页面照着说的几个数

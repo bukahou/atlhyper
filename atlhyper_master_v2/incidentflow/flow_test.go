@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -139,13 +140,7 @@ func TestFlow_UnknownActorNamed(t *testing.T) {
 func TestFlow_SocialAccountNames(t *testing.T) {
 	s, db := setup(t)
 	ctx := context.Background()
-	social := &database.SocialUser{InternalID: "k", Status: 1, Upstream: "google", SocialProfile: database.SocialProfile{DisplayName: "Alice", Email: "a@example.com"}}
-	if err := db.SocialAccount.CreateWithIdentity(ctx, social, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "s"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.User.ChangeRole(ctx, social.ID, 2); err != nil {
-		t.Fatal(err)
-	}
+	social := membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "a", Name: "Alice", Role: 2})
 
 	people, err := s.Assignable(ctx, 0)
 	if err != nil {
@@ -160,7 +155,7 @@ func TestFlow_SocialAccountNames(t *testing.T) {
 	}
 	var published []aiops.IncidentActivity
 	s.SubscribeActivity(func(a aiops.IncidentActivity) { published = append(published, a) })
-	owner, err := s.Claim(ctx, "inc-live", social.ID, seenNow(t, db, "inc-live"))
+	owner, err := s.Claim(ctx, "inc-live", social, seenNow(t, db, "inc-live"))
 	if err != nil || owner.Name != "Alice (google)" || len(published) != 1 || published[0].Actor != "Alice (google)" {
 		t.Errorf("认领：%+v %v，发出 %+v", owner, err, published)
 	}

@@ -1,8 +1,8 @@
 // atlhyper_master_v2/database/sqlite/user.go
 // SQLite UserDialect 实现
 //
-// 修改、删除、列表作用于成员：人的两种（本地、第三方）里批准过的；按 id、按用户名读单个账号不分种类与状态。
-// 本地账号的建号与登录见 local_account.go，第三方账号的见 social_account.go，服务账号的读写见 service_account.go。
+// 修改、删除、列表作用于人的两种（本地、第三方）；按 id、按用户名读单个账号不分种类。
+// 名单见 member.go，本地账号的登录见 local_account.go，第三方账号的见 social_account.go，服务账号的读写见 service_account.go。
 package sqlite
 
 import (
@@ -18,13 +18,10 @@ type userDialect struct{}
 // isPerson 人的账号的两种
 const isPerson = `kind IN ('` + database.UserKindLocal + `', '` + database.UserKindSocial + `')`
 
-// isMember 人的账号，而且批准过（启用或停用着）：还在等批准的、没通过的不算（见 applicant.go）
-var isMember = fmt.Sprintf(`%s AND status IN (%d, %d)`, isPerson, database.UserStatusDisabled, database.UserStatusActive)
-
-const userColumns = `id, username, display_name, email, email_verified, role, status, kind, upstream, created_at, updated_at, last_login_at, last_login_ip`
+const userColumns = `id, username, display_name, email, email_verified, role, status, kind, upstream, created_at, updated_at, last_login_at, last_login_ip, registered_at, added_by_id, added_by`
 
 // usableAdmin 条件：a 这一行是进得来的管理员 —— 启用着，用外部账号登录的，或设过口令的本地账号。
-// 还没凭设定码设口令的不算：码丢了、过期了就没有人进得来
+// 还没注册的不算：他不来就没有人进得来
 var usableAdmin = fmt.Sprintf(`a.role = %d AND a.status = %d AND (a.kind = '%s' OR (a.kind = '%s' AND EXISTS (
 	SELECT 1 FROM idp_local_passwords p WHERE p.user_id = CAST(a.id AS TEXT) AND p.password_hash <> '')))`,
 	database.UserRoleAdmin, database.UserStatusActive, database.UserKindSocial, database.UserKindLocal)
@@ -35,12 +32,12 @@ var keepsAnAdmin = fmt.Sprintf(`(NOT (role = %d AND status = %d) OR EXISTS (SELE
 
 // ChangeRole 改完仍是管理员的不用看还剩几个
 func (d *userDialect) ChangeRole(id int64, role int) (string, []any) {
-	return `UPDATE users SET role = ?, updated_at = ? WHERE id = ? AND ` + isMember + ` AND (? = ? OR ` + keepsAnAdmin + `)`,
+	return `UPDATE users SET role = ?, updated_at = ? WHERE id = ? AND ` + isPerson + ` AND (? = ? OR ` + keepsAnAdmin + `)`,
 		[]any{role, utcStamp(time.Now()), id, role, database.UserRoleAdmin}
 }
 
 func (d *userDialect) ChangeStatus(id int64, status int) (string, []any) {
-	return `UPDATE users SET status = ?, updated_at = ? WHERE id = ? AND ` + isMember + ` AND (? = ? OR ` + keepsAnAdmin + `)`,
+	return `UPDATE users SET status = ?, updated_at = ? WHERE id = ? AND ` + isPerson + ` AND (? = ? OR ` + keepsAnAdmin + `)`,
 		[]any{status, utcStamp(time.Now()), id, status, database.UserStatusActive}
 }
 
@@ -61,7 +58,7 @@ func (d *userDialect) SelectByUsername(username string) (string, []any) {
 }
 
 func (d *userDialect) SelectPeople() (string, []any) {
-	return "SELECT " + userColumns + " FROM users WHERE " + isMember + " ORDER BY id", nil
+	return "SELECT " + userColumns + " FROM users WHERE " + isPerson + " ORDER BY id", nil
 }
 
 func (d *userDialect) SelectUsableAdmins() (string, []any) {
@@ -76,11 +73,13 @@ func (d *userDialect) ScanRow(rows *sql.Rows) (*database.User, error) {
 func scanUser(row interface{ Scan(...any) error }, before ...any) (*database.User, error) {
 	user := &database.User{}
 	var createdAt, updatedAt string
-	var username, displayName, email, upstream sql.NullString
-	var lastLoginAt, lastLoginIP sql.NullString
+	var username, displayName, email, upstream, addedBy sql.NullString
+	var lastLoginAt, lastLoginIP, registeredAt sql.NullString
+	var addedByID sql.NullInt64
 	dest := append(before,
 		&user.ID, &username, &displayName, &email, &user.EmailVerified,
 		&user.Role, &user.Status, &user.Kind, &upstream, &createdAt, &updatedAt, &lastLoginAt, &lastLoginIP,
+		&registeredAt, &addedByID, &addedBy,
 	)
 	if err := row.Scan(dest...); err != nil {
 		return nil, err
@@ -96,6 +95,8 @@ func scanUser(row interface{ Scan(...any) error }, before ...any) (*database.Use
 		user.LastLoginAt = &t
 	}
 	user.LastLoginIP = lastLoginIP.String
+	user.RegisteredAt = parseNullableStamp(registeredAt)
+	user.AddedByID, user.AddedBy = addedByID.Int64, addedBy.String
 	return user, nil
 }
 

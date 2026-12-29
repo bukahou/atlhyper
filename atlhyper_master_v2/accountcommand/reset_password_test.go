@@ -14,6 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -53,7 +54,7 @@ func TestResetPassword_WhileTheMasterRuns(t *testing.T) {
 	_, local := loggertest.CaptureExport(t)
 	db, sessions, accounts := runningMaster(t)
 	ctx := context.Background()
-	localaccountstest.Member(t, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
+	localaccountstest.Member(t, db, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
 	in, err := accounts.SignIn(ctx, "ops", "the-forgotten-password", localaccounts.Client{})
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +89,7 @@ func TestResetPassword_WhileTheMasterRuns(t *testing.T) {
 // 以前的登录没退出成：码照给，但不说退出了，退出码与说明都写明没做完
 func TestResetPassword_SessionsKept(t *testing.T) {
 	db, _, accounts := runningMaster(t)
-	localaccountstest.Member(t, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
+	localaccountstest.Member(t, db, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
 	if _, err := db.Conn.Exec(`CREATE TRIGGER stuck BEFORE UPDATE ON auth_sessions BEGIN SELECT RAISE(ABORT, 'stuck'); END`); err != nil {
 		t.Fatal(err)
 	}
@@ -102,8 +103,8 @@ func TestResetPassword_SessionsKept(t *testing.T) {
 func TestResetPassword_CutsConnectedPrograms(t *testing.T) {
 	db, _, accounts := runningMaster(t)
 	ctx := context.Background()
-	id := localaccountstest.Member(t, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
-	other := localaccountstest.Member(t, accounts, "carol", "correct horse battery", 1)
+	id := localaccountstest.Member(t, db, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
+	other := localaccountstest.Member(t, db, accounts, "carol", "correct horse battery", 1)
 	const program, endpoint = "https://claude.ai/oauth/example", "https://atlhyper.example.com/mcp"
 	running, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Users: db.User, RootKey: localaccountstest.RootKey, Enabled: true, PublicURL: "https://atlhyper.example.com"})
 	if err != nil {
@@ -154,12 +155,12 @@ func TestResetPassword_CutsConnectedPrograms(t *testing.T) {
 func TestResetPassword_Refuses(t *testing.T) {
 	db, _, accounts := runningMaster(t)
 	ctx := context.Background()
-	id := localaccountstest.Member(t, accounts, "former", "correct horse battery", 1)
+	id := localaccountstest.Member(t, db, accounts, "former", "correct horse battery", 1)
 	if err := db.User.ChangeStatus(ctx, id, database.UserStatusDisabled); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SocialAccount.CreateWithIdentity(ctx, &database.SocialUser{InternalID: "k", Username: "dana", Status: 1, Upstream: "google"},
-		&database.SocialIdentity{Issuer: "https://id.example.com", Subject: "s"}); err != nil {
+	dana := membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "dana"})
+	if _, err := db.Conn.Exec(`UPDATE users SET username = 'dana' WHERE id = ?`, dana); err != nil { // 以前建的第三方账号有账号名
 		t.Fatal(err)
 	}
 	expect := func(what string, wantExit int, want string, args ...string) {

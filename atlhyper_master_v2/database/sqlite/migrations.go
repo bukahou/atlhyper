@@ -7,7 +7,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"path"
+	"slices"
 
 	"github.com/pressly/goose/v3"
 
@@ -76,28 +78,82 @@ func migrate(db *sql.DB) error {
 // foreignKeysOffVersions 要在不检查外键的连接上执行的迁移（小 → 大）：重建被别的表引用着的表。
 // SQLite 改表的约束只能重建整张表，而检查着外键时 DROP TABLE 会把 ON DELETE CASCADE 的子表一起清空；
 // PRAGMA foreign_keys 在事务里不起作用，goose 又把每一份迁移（连同它的版本号）放在一个事务里，所以换一条连接，不在迁移文件里关
-var foreignKeysOffVersions = []int64{109}
+var foreignKeysOffVersions = []int64{109, memberListVersion}
 
-// applyMigrations 执行还没执行过的迁移；foreignKeysOffVersions 里的各自在另开的连接上执行，其余在主控的连接上
+// memberListVersion 人的账号就是成员名单的那一版：邮箱从此不能重复
+const memberListVersion = 114
+
+// applyMigrations 执行还没执行过的迁移，到最新
 func applyMigrations(ctx context.Context, db *sql.DB, provider *goose.Provider) error {
+	return applyMigrationsUpTo(ctx, db, provider, math.MaxInt64)
+}
+
+// applyMigrationsUpTo 执行到第 last 版为止；foreignKeysOffVersions 里的各自在另开的连接上执行，其余在主控的连接上
+func applyMigrationsUpTo(ctx context.Context, db *sql.DB, provider *goose.Provider, last int64) error {
 	current, err := provider.GetDBVersion(ctx)
 	if err != nil {
 		return err
 	}
 	for _, version := range foreignKeysOffVersions {
-		if version <= current {
+		if version <= current || version > last {
 			continue
 		}
 		if err := logMigrations(provider.UpTo(ctx, version-1)); err != nil {
 			return err
+		}
+		done := func() error { return nil }
+		if version == memberListVersion {
+			if done, err = watchSharedEmails(ctx, db); err != nil {
+				return err
+			}
 		}
 		if err := withForeignKeysOff(ctx, db, func(p *goose.Provider) error {
 			return logMigrations(p.UpTo(ctx, version))
 		}); err != nil {
 			return err
 		}
+		if err := done(); err != nil {
+			return err
+		}
 	}
-	return logMigrations(provider.Up(ctx))
+	return logMigrations(provider.UpTo(ctx, last))
+}
+
+// watchSharedEmails 记下现在哪些人有邮箱；返回的那个在迁移之后调：因为和别人同一个邮箱而让出来的写一行日志（只写编号）
+func watchSharedEmails(ctx context.Context, db *sql.DB) (report func() error, err error) {
+	const people = `SELECT id FROM users WHERE kind IN ('local', 'social') AND `
+	had, err := selectIDs(ctx, db, people+`trim(email) <> ''`)
+	if err != nil {
+		return nil, fmt.Errorf("查哪些人有邮箱: %w", err)
+	}
+	return func() error {
+		without, err := selectIDs(ctx, db, people+`email IS NULL ORDER BY id`)
+		if err != nil {
+			return fmt.Errorf("查哪些人没有邮箱: %w", err)
+		}
+		gaveUp := slices.DeleteFunc(without, func(id int64) bool { return !slices.Contains(had, id) })
+		if len(gaveUp) > 0 {
+			log.Warn("几个账号原来填着同一个邮箱，而一个邮箱只能属于一个人：这几个让出了邮箱，账号都在，可以在成员页改", "user_ids", gaveUp)
+		}
+		return nil
+	}, nil
+}
+
+func selectIDs(ctx context.Context, db *sql.DB, query string) ([]int64, error) {
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 // withForeignKeysOff 给 db 的那个库文件另开一条不检查外键的连接，在上面迁移；之后关掉。

@@ -1536,7 +1536,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 刚才用外部账号登录、没让进来的是哪个账号（等批准、没有通过）。凭回调时种下的 Cookie，只给一次、几分钟后过期；没启用外部登录时不注册（404） */
+        /** 刚才用外部账号登录、没让进来的是哪个账号（不在名单里、用别的方式注册过、换了邮箱）。凭回调时种下的 Cookie，只给一次、几分钟后过期；没启用外部登录时不注册（404） */
         get: operations["takeRefusedAccount"];
         put?: never;
         post?: never;
@@ -1570,7 +1570,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 那边登录完成后把浏览器跳回这里（页面不调用）；在那边登记的回调地址就是它，前面加上 MASTER_PUBLIC_URL。先核对状态 Cookie， 再换取并验签身份，找到或建第三方账号（新账号 0 级），建登录（刷新令牌进 Cookie，同刷新接口），最后跳回前端回调页， 结果只放在 URL 片段里（片段不发往服务器，⛔ 不带令牌）。记审计（login / user）。 没启用外部登录时不注册这个地址（404）；同一来源按登录的次数限 */
+        /** 那边登录完成后把浏览器跳回这里（页面不调用）；在那边登记的回调地址就是它，前面加上 MASTER_PUBLIC_URL。先核对状态 Cookie， 再换取并验签身份。第一次来的，邮箱在成员名单里、还没注册就占住那一行；以后每次都核对邮箱，和名单对不上的退出他的全部登录、断开连着的程序。 进得来的建登录（刷新令牌进 Cookie，同刷新接口），最后跳回前端回调页， 结果只放在 URL 片段里（片段不发往服务器，⛔ 不带令牌）。记审计（login / user）。 没启用外部登录时不注册这个地址（404）；同一来源按登录的次数限 */
         get: operations["finishExternalLogin"];
         put?: never;
         post?: never;
@@ -1818,7 +1818,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/user/register": {
+    "/api/v2/user/add": {
         parameters: {
             query?: never;
             header?: never;
@@ -1827,8 +1827,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 新建一个本地账号，交回一次性的设定码（只在这一个响应里），由管理员转交，本人凭它设密码。要刚确认过是本人 */
-        post: operations["createUser"];
+        /** 把几个邮箱加进成员名单，都是这一级；他们用这个邮箱来登录或设密码就进得来。不会通知他们。加管理员要刚确认过是本人 */
+        post: operations["addMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/user/change-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 改一个人在名单上的邮箱：他现在的登录方式全部不算数（密码、外部账号、没用掉的设定码），登录全部退出，连着的外部程序断开， 要用新邮箱重新注册一次；编号、记录、等级都留着。邮箱与现在的一样 = 让他重新注册。要刚确认过是本人；不能对自己、对管理员 */
+        post: operations["changeMemberEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1844,7 +1861,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 给一个本地账号发设密码的码（没设过的、忘了的、怀疑被盗的），以前发的作废。要刚确认过是本人；不能发给自己、管理员、用外部账号登录的 */
+        /** 给名单上一个还没注册的人发设密码的码，由管理员交给他，以前发的作废。要刚确认过是本人 */
         post: operations["issueSetupCode"];
         delete?: never;
         options?: never;
@@ -1893,7 +1910,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 用户列表（批准过的人，不含服务账号）；lastActiveAdmin 的那一个不能删除、禁用、降级 */
+        /** 成员名单，一行一个人，还没注册的也在（不含服务账号）；能对每一行做哪些事写在 actions 里 */
         get: operations["listUsers"];
         put?: never;
         post?: never;
@@ -1948,108 +1965,6 @@ export interface paths {
         put?: never;
         /** 删除用户 */
         post: operations["deleteUser"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/user/applicants": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 第一次用外部账号登录、在等批准的人，没有通过的人，与预先批准的邮箱；侧栏的个数也从这里来 */
-        get: operations["getAdmissions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/user/applicants/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 批准一个人、给他等级；他下一次登录就进来。没通过的也能改成批准。给管理员等级要刚确认过是本人 */
-        post: operations["approveApplicant"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/user/applicants/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 拒绝一个在等批准的；他再来登录，说申请没有通过 */
-        post: operations["rejectApplicant"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/user/applicants/delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 删掉一个没有通过的，连同外部身份；他再来是一次新的申请 */
-        post: operations["deleteApplicant"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/user/preapproved/add": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 预先批准一个邮箱：上游说验证过这个邮箱的人第一次来直接进来、这一级，用过就从名单里去掉。给管理员等级要刚确认过是本人 */
-        post: operations["preapproveEmail"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/user/preapproved/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 从预先批准的名单里去掉一个邮箱；已经凭它进来的人不受影响 */
-        post: operations["removePreapprovedEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4154,7 +4069,7 @@ export interface components {
          * @description 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
          * @enum {string}
          */
-        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview" | "use" | "unlock" | "confirm" | "allow" | "deny" | "disconnect" | "apply" | "approve" | "reject" | "expire" | "refuse";
+        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview" | "use" | "unlock" | "confirm" | "allow" | "deny" | "disconnect" | "change_email" | "apply" | "approve" | "reject" | "expire" | "refuse";
         /**
          * @description 审计记录的对象名（同上）
          * @enum {string}
@@ -4165,7 +4080,7 @@ export interface components {
             /** Format: date-time */
             timestamp: string;
             userId: number;
-            /** @description 谁：本地账号与服务账号是用户名，第三方账号是名字加上游名（如 Alice (google)） */
+            /** @description 谁：有账号名的就是账号名；用外部账号登录的是名字加上游名（如 Alice (google)）；没有账号名的是名字加编号（如 Alice (#12)），连名字也没有的只有编号 */
             username: string;
             role: number;
             source: string;
@@ -4405,7 +4320,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "reauth_required" | "member_protected" | "last_admin" | "applicant_changed" | "preapproval_refused" | "username_taken" | "setup_codes_kept" | "sessions_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "reauth_required" | "member_protected" | "last_admin" | "email_taken" | "username_taken" | "setup_codes_kept" | "sessions_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -5060,10 +4975,10 @@ export interface components {
             available: boolean;
         };
         /**
-         * @description 外部登录没成功的原因（在前端回调页的地址片段里）：cancelled 在那边取消或没被允许，state 往返状态失效（过期、用过、换了浏览器）， upstream 那边出错或给的不对，unavailable 暂时连不上那边，banned 账号已停用，not_admitted 不在允许名单里，internal 本系统出错； applied 第一次来、申请已经提交，awaiting_approval 又来了一次、还没有批准，rejected 申请没有通过， too_many_applicants 等批准的人已经满了、没有记下申请
+         * @description 外部登录没成功的原因（在前端回调页的地址片段里）：cancelled 在那边取消或没被允许，state 往返状态失效（过期、用过、换了浏览器）， upstream 那边出错或给的不对，unavailable 暂时连不上那边，banned 账号已停用，not_admitted 那边没说这个邮箱验证过（或配置 MASTER_OIDC_ALLOWED_* 不许），internal 本系统出错； not_listed 邮箱不在成员名单里；registered_with_password、registered_with_external 这个邮箱已经注册过，当时用的是密码、是某个外部账号 （哪一家见地址片段里的 registeredWith，可能就是这一家的另一个账号）；email_changed 他在那边换了邮箱、新的不在名单里， 以前的登录全部退出、连着的外部程序都断了
          * @enum {string}
          */
-        ExternalLoginFailureReason: "cancelled" | "state" | "upstream" | "unavailable" | "banned" | "not_admitted" | "internal" | "applied" | "awaiting_approval" | "rejected" | "too_many_applicants";
+        ExternalLoginFailureReason: "cancelled" | "state" | "upstream" | "unavailable" | "banned" | "not_admitted" | "internal" | "not_listed" | "registered_with_password" | "registered_with_external" | "email_changed";
         RefusedAccountResponse: {
             message: string;
             data: components["schemas"]["RefusedAccount"] | null;
@@ -5082,12 +4997,12 @@ export interface components {
         };
         UserListItem: {
             id: number;
-            /** @description 怎么称呼这个人（现成的，页面直接用）；第三方账号后面带上游名，如 Alice (google) */
+            /** @description 怎么称呼这个人（现成的，页面直接用）；用外部账号登录的后面带上游名，如 Alice (google)；没有名字的是编号，如 */
             name: string;
-            /** @description 用户名；第三方账号多半没有，为空串 */
+            /** @description 账号名；多半没有，为空串 */
             username: string;
             displayName: string;
-            /** @description 第三方账号的是上游的说法，本系统没有验证过 */
+            /** @description 名单上的邮箱，一律小写；有名单之前建的账号可以没有，为空串 */
             email: string;
             role: components["schemas"]["UserLevel"];
             /**
@@ -5095,32 +5010,66 @@ export interface components {
              * @enum {integer}
              */
             status: 0 | 1;
+            /** @description 什么时候加进名单的（UTC RFC 3339） */
             createdAt: string;
+            /** @description 谁加的（当时怎么称呼）；不知道的不给 */
+            addedBy?: string;
+            /** @description 什么时候注册的（设了第一个密码，或第一次用外部账号登录；UTC RFC 3339）；还没注册不给 */
+            registeredAt?: string;
             /**
-             * @description 怎么登录：local = 账号密码，social = 经外部身份（没有密码）
+             * @description 注册过的怎么登录：local = 密码，social = 外部账号；还没注册的都是 local
              * @enum {string}
              */
             kind: "local" | "social";
-            /** @description 第三方账号经哪个上游登录（上游名，如 google）；本地账号不给 */
+            /** @description 用外部账号登录的，经哪个上游（上游名，如 google）；别的不给 */
             upstream?: string;
             /** @description 最近一次登录（UTC RFC 3339）；没登录过不给 */
             lastLoginAt?: string;
-            /** @description 另外没有进得来的管理员了（启用着，设过密码或用外部账号登录的才算进得来）：对他删除、禁用、降级都会被拒绝（409） */
+            /** @description 另外没有进得来的管理员了（启用着、注册过的才算进得来）：对他删除、禁用、降级都会被拒绝（409） */
             lastActiveAdmin: boolean;
-            /** @description 本地账号设过密码没有（没设过 = 还没用管理员给的码设，或被按「怀疑被盗」收回了）；第三方账号为 false */
-            passwordSet: boolean;
             /** @description 连续输错锁到什么时候（UTC RFC 3339）；没锁不给 */
             lockedUntil?: string;
-            /** @description 现在看列表的人能不能给他发设定码（自己、管理员、用外部账号登录的、停用的不能） */
-            canIssueSetupCode: boolean;
-            /** @description 给不给他「退出他的登录」：用外部账号登录的给（自己、停用的除外）；本地账号怀疑被盗时用设定码，那会连密码一起收回 */
-            canEndLogins: boolean;
+            /** @description 现在看列表的人能对这一行做哪几件；页面照着显示，不自己算 */
+            actions: components["schemas"]["MemberAction"][];
         };
+        /**
+         * @description change_role 改等级（updateUserRole）；disable、enable 停用与启用（updateUserStatus）；change_email 改邮箱、reregister 让他重新注册 （都是 changeMemberEmail，后一个交他现在的邮箱）；end_logins 退出他的登录（endUserLogins）；unlock 解开锁定（unlockUser）； delete 删除（deleteUser）；setup_code 给他设第一个密码的码（issueSetupCode）
+         * @enum {string}
+         */
+        MemberAction: "change_role" | "disable" | "enable" | "change_email" | "reregister" | "end_logins" | "unlock" | "delete" | "setup_code";
         UserListResponse: {
             message: string;
             data: components["schemas"]["UserListItem"][];
             /** @description 进得来的管理员都用外部账号登录：外部登录一旦用不了（关了、换了上游），就没有人进得来管理 */
             onlyExternalAdmins: boolean;
+            /** @description 加成员时可以给的等级，从低到高 */
+            assignableRoles: number[];
+            /** @description 加成员时默认给的等级 */
+            defaultRole: number;
+            /** @description 一次最多加几个 */
+            maxPerAdd: number;
+        };
+        AddMembersRequest: {
+            /** @description 不分大小写；一次最多几个见成员名单的 maxPerAdd */
+            emails: string[];
+            role: number;
+        };
+        AddMembersResponse: {
+            message: string;
+            data: {
+                /** @description 名单上的写法（小写）；不是邮箱的照填的原样 */
+                email: string;
+                /**
+                 * @description added 加上了；listed 已经在名单里（不管注册了没有），没有动他；invalid 不是邮箱
+                 * @enum {string}
+                 */
+                result: "added" | "listed" | "invalid";
+            }[];
+        };
+        ChangeMemberEmailRequest: {
+            userId: number;
+            /** @description 不分大小写；与现在的一样 = 让他重新注册 */
+            email: string;
         };
         UserRoleUpdate: {
             userId: number;
@@ -5133,93 +5082,6 @@ export interface components {
         };
         UserIDRequest: {
             userId: number;
-        };
-        ApplicantView: {
-            id: number;
-            /** @description 怎么称呼（带上游名，如 Alice (google)）；名字是他自己在那边填的，没有核实过 */
-            name: string;
-            /** @description 上游给的邮箱，可能是空的 */
-            email: string;
-            /** @description 上游说这个邮箱验证过没有 */
-            emailVerified: boolean;
-            /** @description 经哪个上游 */
-            upstream: string;
-            /** Format: date-time */
-            appliedAt: string;
-            /**
-             * Format: date-time
-             * @description 最近一次来登录
-             */
-            lastAttemptAt: string;
-        };
-        PreapprovedView: {
-            /** @description 一律小写 */
-            email: string;
-            role: number;
-            addedBy: string;
-            /** Format: date-time */
-            addedAt: string;
-        };
-        AdmissionsResponse: {
-            message: string;
-            data: {
-                /** @description 在等批准的，按申请的先后 */
-                waiting: components["schemas"]["ApplicantView"][];
-                /** @description 没有通过的，按申请的先后 */
-                rejected: components["schemas"]["ApplicantView"][];
-                /** @description 预先批准的邮箱，按加的先后 */
-                preapproved: components["schemas"]["PreapprovedView"][];
-                /** @description 最多留多少个在等的；满了新来的不记申请 */
-                maxWaiting: number;
-                /** @description 放了多少天没处理就自动清掉 */
-                expiresInDays: number;
-                /** @description 批准时可以给的等级，从低到高 */
-                assignableRoles: number[];
-                defaultRole: number;
-            };
-        };
-        ApproveApplicantRequest: {
-            userId: number;
-            /**
-             * @description 看到他在哪一步；这期间别人处理过了就不再改
-             * @enum {string}
-             */
-            seen: "waiting" | "rejected";
-            role: number;
-        };
-        PreapproveRequest: {
-            /** @description 不分大小写 */
-            email: string;
-            role: number;
-        };
-        PreapprovedEmailRequest: {
-            email: string;
-        };
-        PreapprovalAddedResponse: {
-            message: string;
-            data: {
-                /**
-                 * @description 对库里已有的人意味着什么：newcomer 没有用这个邮箱的人，他第一次来就直接进来；waiting 他正在等批准，下一次登录就进来； waiting_unverified 正在等批准的人填的是它、但上游没说验证过，名单对他不起作用；local_member 有个账号密码登录的成员填了它， 他用外部账号登录进来会是另一个账号
-                 * @enum {string}
-                 */
-                effect: "newcomer" | "waiting" | "waiting_unverified" | "local_member";
-                /** @description 库里的那个人怎么称呼；没有时为空 */
-                name: string;
-                /** @description 配置限制了谁能来申请（MASTER_OIDC_ALLOWED_EMAILS、MASTER_OIDC_ALLOWED_DOMAINS），这个邮箱不在里面：加是加了， 他来登录仍会被直接拒绝。没有限制、或他已经在等批准（不再问那份配置）时为 false */
-                outsideAllowList: boolean;
-            };
-        };
-        PreapprovalFailure: {
-            error: string;
-            /** @enum {string} */
-            code: "preapproval_refused";
-            /**
-             * @description listed 已经在名单里；member 已经是用外部账号登录的成员；rejected 他的申请没有通过，要在「没通过」里改成批准
-             * @enum {string}
-             */
-            reason: "listed" | "member" | "rejected";
-            /** @description 库里的那个人怎么称呼（reason = member、rejected 时） */
-            name?: string;
         };
         ClusterRegistration: {
             clusterId: string;
@@ -5549,50 +5411,24 @@ export interface components {
             /** @enum {string} */
             code: "member_protected";
             /**
-             * @description 为什么不行：是自己、是管理员、用外部账号登录（没有密码）、还不是成员（在等批准或没有通过，只能批准、拒绝、删除他的申请）
+             * @description 为什么不行：是自己、是管理员、用外部账号登录（没有密码）、已经注册过（密码归他自己）
              * @enum {string}
              */
-            reason: "self" | "admin" | "social" | "applicant";
-        };
-        NewUserRequest: {
-            username: string;
-            displayName?: string;
-            email?: string;
-            /** @description 0–3；不填为 1（Viewer） */
-            role?: number | null;
-        };
-        SetupCodeRequest: {
-            userId: number;
-            /** @description true = 怀疑被盗：旧密码当场作废、退出他的全部登录；false = 忘了密码：码用掉之前旧密码照样能登 */
-            revokeNow: boolean;
+            reason: "self" | "admin" | "social" | "registered";
         };
         /** @description 刚发出来的设定码，只在这一个响应里出现 */
         SetupCode: {
-            /** @description 本人设密码时要填的登录名 */
+            /** @description 本人设密码时要填的登录名：邮箱，或（有名单之前建的）账号名 */
             username: string;
             code: string;
             /** @description 直接打开就填好登录名与码的地址；没配 MASTER_PUBLIC_URL 时只有路径，页面补上自己的地址 */
             link: string;
             /** Format: date-time */
             expiresAt: string;
-            /** @description 按「怀疑被盗」重置时，他的登录退出了几条 */
-            endedSessions: number;
-            /** @description 按「怀疑被盗」重置时，他以前的登录没退出成、可能还能用：再调一次 endUserLogins */
-            sessionsKept: boolean;
-            /** @description 按「怀疑被盗」重置时，他连着的外部程序可能没断干净：再重置一次（会给一个新的码） */
-            programsKept: boolean;
         };
         SetupCodeResponse: {
             message: string;
             data: components["schemas"]["SetupCode"];
-        };
-        CreatedUserResponse: {
-            message: string;
-            data: {
-                userId: number;
-                /** @description null = 账号建好了，码没发出来：在列表里再给他发一次 */
-                setupCode: components["schemas"]["SetupCode"] | null;
-            };
         };
         AIOpsIncident: {
             /** @description 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步 */
@@ -19110,7 +18946,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 跳回前端回调页 /auth/callback：成功为 #ok=1；失败为 #error=<原因>，原因见 ExternalLoginFailureReason。 两种都在知道原来要去哪时另带 &next=<应用内路径> */
+            /** @description 跳回前端回调页 /auth/callback：成功为 #ok=1；失败为 #error=<原因>，原因见 ExternalLoginFailureReason； registered_with_external 时另带 &registeredWith=<当时用的上游名>。 两种都在知道原来要去哪时另带 &next=<应用内路径> */
             302: {
                 headers: {
                     /** @description 前端回调页，结果在片段里 */
@@ -19943,7 +19779,7 @@ export interface operations {
             };
         };
     };
-    createUser: {
+    addMembers: {
         parameters: {
             query?: never;
             header?: never;
@@ -19952,20 +19788,62 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewUserRequest"];
+                "application/json": components["schemas"]["AddMembersRequest"];
             };
         };
         responses: {
-            /** @description 已建立（Cache-Control：no-store） */
+            /** @description 逐个的结果，次序同请求；已经在名单里的没有动 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreatedUserResponse"];
+                    "application/json": components["schemas"]["AddMembersResponse"];
                 };
             };
-            /** @description 某一项不合格 */
+            /** @description 一个邮箱都没填（field = emails，problem = required）、一次太多（too_many，params.max），或 role 不在 1–3 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 加管理员，要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthFailure"];
+                };
+            };
+        };
+    };
+    changeMemberEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeMemberEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description 改好了 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 邮箱格式不对（field = email，problem = format） */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -19983,8 +19861,26 @@ export interface operations {
                     "application/json": components["schemas"]["ReauthFailure"];
                 };
             };
-            /** @description 账号已被占用（code = username_taken） */
+            /** @description 没有这个用户 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 是自己、是管理员（code = member_protected；管理员要先降级），或名单里已经有别人用这个邮箱（code = email_taken） */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 他以前的登录没退出成（code = sessions_kept），或连着的外部程序可能没断干净（programs_kept）：再做一次 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20003,7 +19899,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SetupCodeRequest"];
+                "application/json": components["schemas"]["UserIDRequest"];
             };
         };
         responses: {
@@ -20043,7 +19939,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 不能发给这个成员（code = member_protected） */
+            /** @description 不能发给这个成员（code = member_protected）：是自己、已经注册过、用外部账号登录 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -20234,13 +20130,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 另外没有进得来的管理员了，不能降级（code = last_admin），或还没有批准（code = member_protected） */
+            /** @description 另外没有进得来的管理员了，不能降级（code = last_admin） */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 等级已经改了，但他手里没用掉的设定码没作废成（code = setup_codes_kept）：再做一次 */
@@ -20303,7 +20199,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 是自己、还没有批准（code = member_protected），或另外没有进得来的管理员了（code = last_admin） */
+            /** @description 是自己（code = member_protected），或另外没有进得来的管理员了（code = last_admin） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -20363,7 +20259,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 是自己、还没有批准（code = member_protected），或另外没有进得来的管理员了（code = last_admin） */
+            /** @description 是自己（code = member_protected），或另外没有进得来的管理员了（code = last_admin） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -20374,254 +20270,6 @@ export interface operations {
             };
             /** @description 他连着的外部程序可能没断干净（code = programs_kept）：再做一次；账号停用着的时候它们用不了 */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    getAdmissions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdmissionsResponse"];
-                };
-            };
-        };
-    };
-    approveApplicant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApproveApplicantRequest"];
-            };
-        };
-        responses: {
-            /** @description 已批准 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageResponse"];
-                };
-            };
-            /** @description 参数不对（role 不在 1–3、seen 没填） */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FieldError"];
-                };
-            };
-            /** @description 给管理员等级，要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReauthFailure"];
-                };
-            };
-            /** @description 这份申请刚被别人处理过，或过期清掉了（code = applicant_changed）：刷新后再看 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    rejectApplicant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserIDRequest"];
-            };
-        };
-        responses: {
-            /** @description 已拒绝 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageResponse"];
-                };
-            };
-            /** @description 参数不对 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FieldError"];
-                };
-            };
-            /** @description 这份申请刚被别人处理过，或过期清掉了（code = applicant_changed）：刷新后再看 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    deleteApplicant: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserIDRequest"];
-            };
-        };
-        responses: {
-            /** @description 已删除 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageResponse"];
-                };
-            };
-            /** @description 参数不对 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FieldError"];
-                };
-            };
-            /** @description 这份申请刚被别人处理过，或过期清掉了（code = applicant_changed）：刷新后再看 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    preapproveEmail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreapproveRequest"];
-            };
-        };
-        responses: {
-            /** @description 已加进名单；写明对库里已有的人意味着什么 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PreapprovalAddedResponse"];
-                };
-            };
-            /** @description 邮箱格式不对，或 role 不在 1–3 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FieldError"];
-                };
-            };
-            /** @description 给管理员等级，要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReauthFailure"];
-                };
-            };
-            /** @description 没有加进名单（code = preapproval_refused，写着为什么） */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PreapprovalFailure"];
-                };
-            };
-        };
-    };
-    removePreapprovedEmail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreapprovedEmailRequest"];
-            };
-        };
-        responses: {
-            /** @description 已去掉 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageResponse"];
-                };
-            };
-            /** @description 参数不对 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FieldError"];
-                };
-            };
-            /** @description 名单里没有这个邮箱（刚被去掉，或刚有人用掉） */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

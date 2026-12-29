@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -44,8 +43,7 @@ func TestMembers_EnablingAnAdminNeedsConfirmation(t *testing.T) {
 func TestMembers_NothingComesBackAfterEnabling(t *testing.T) {
 	m, ctx := newMembers(t), context.Background()
 	m.programs.look = func(int64) string { return "" } // 平常的那个会顺手把登录都收回，这里正要看它们
-	bob := m.local("bob", 1)
-	localaccountstest.SetPassword(t, m.accounts, bob, memberPassword)
+	bob := m.listed("bob", 1)
 	accept := func(code *localaccounts.SetupCode) error {
 		_, err := m.accounts.AcceptSetupCode(ctx, code.Username, code.Code, "another long password", localaccounts.Client{})
 		return err
@@ -56,7 +54,7 @@ func TestMembers_NothingComesBackAfterEnabling(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	code, err := m.IssueSetupCode(ctx, m.ops, bob, false)
+	code, err := m.IssueSetupCode(ctx, m.ops, bob)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,8 +81,8 @@ func TestMembers_ShutOutDoesEverything(t *testing.T) {
 	broken := &failingDiscard{}
 	m, ctx := newMembers(t, func(a LocalAccounts) LocalAccounts { broken.LocalAccounts = a; return broken }), context.Background()
 	m.programs.look = func(int64) string { return "" }
-	bob := m.local("bob", 1)
-	if _, err := m.IssueSetupCode(ctx, m.ops, bob, false); err != nil {
+	bob := m.listed("bob", 1)
+	if _, err := m.IssueSetupCode(ctx, m.ops, bob); err != nil {
 		t.Fatal(err)
 	}
 	in := m.signedIn(bob)

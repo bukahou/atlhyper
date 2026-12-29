@@ -28,14 +28,8 @@ func (r *userRepo) ChangeStatus(ctx context.Context, id int64, status int) error
 	return r.guarded(ctx, r.db, id, query, args)
 }
 
-// execer *sql.DB 或 *sql.Tx
-type execer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}
-
 // guarded 执行一条带「至少留一个进得来的管理员」条件的写；一行都没改时说明是哪一种
-func (r *userRepo) guarded(ctx context.Context, on execer, id int64, query string, args []any) error {
+func (r *userRepo) guarded(ctx context.Context, on database.Queryer, id int64, query string, args []any) error {
 	n, err := affected(on.ExecContext(ctx, query, args...))
 	if err != nil || n > 0 {
 		return err
@@ -47,8 +41,6 @@ func (r *userRepo) guarded(ctx context.Context, on execer, id int64, query strin
 		return err
 	case user == nil || !user.IsPerson():
 		return database.ErrUserNotFound
-	case user.IsApplicant():
-		return database.ErrNotAMember
 	}
 	return database.ErrLastActiveAdmin
 }
@@ -121,7 +113,7 @@ func (r *userRepo) UsableAdmins(ctx context.Context) ([]int64, error) {
 	return ids, rows.Err()
 }
 
-func (r *userRepo) queryOne(ctx context.Context, on execer, query string, args ...any) (*database.User, error) {
+func (r *userRepo) queryOne(ctx context.Context, on database.Queryer, query string, args ...any) (*database.User, error) {
 	rows, err := on.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err

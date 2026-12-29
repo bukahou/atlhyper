@@ -37,8 +37,8 @@ const (
 	ProtectedSelf   MemberProtection = "self"   // 是自己
 	ProtectedAdmin  MemberProtection = "admin"  // 是管理员
 	ProtectedSocial MemberProtection = "social" // 用外部账号登录，没有密码
-	// ProtectedApplicant 还不是成员：在等批准，或没有通过。只能批准、拒绝、删除他的申请
-	ProtectedApplicant MemberProtection = "applicant"
+	// ProtectedRegistered 已经注册过：密码归他自己；登不进来的「让他重新注册」
+	ProtectedRegistered MemberProtection = "registered"
 )
 
 // MemberProtected 不许对这个成员这样做
@@ -47,6 +47,47 @@ type MemberProtected struct{ Reason MemberProtection }
 func (e *MemberProtected) Error() string {
 	return fmt.Sprintf("不许对这个成员这样做：%s", e.Reason)
 }
+
+// 加成员时的几个数：校验、列表里的可选项与说明都用这一组，页面不另写一份
+const (
+	// DefaultMemberRole 默认给的等级
+	DefaultMemberRole = 1
+	// MaxMembersPerAdd 一次最多加几个
+	MaxMembersPerAdd = 50
+)
+
+// MemberRoles 加成员时可以给的等级，从低到高。不给 0 级：和没登录看到的一样
+func MemberRoles() []int { return []int{1, 2, 3} }
+
+// MemberAddResult 加一个邮箱的结果
+type MemberAddResult string
+
+const (
+	MemberAddedNew      MemberAddResult = "added"   // 加上了
+	MemberAlreadyListed MemberAddResult = "listed"  // 已经在名单里（不管注册了没有），没有动他
+	MemberEmailInvalid  MemberAddResult = "invalid" // 不是邮箱
+)
+
+// MemberAdded 加进名单时逐个的结果，次序同请求
+type MemberAdded struct {
+	Email  string          `json:"email"` // 名单上的写法（小写）；不是邮箱的照填的原样
+	Result MemberAddResult `json:"result"`
+}
+
+// MemberAction 能对名单上的一行做的一件事：列表里按看的人与这一行现在的样子给出，页面照着显示
+type MemberAction string
+
+const (
+	MemberChangeRole  MemberAction = "change_role"
+	MemberDisable     MemberAction = "disable"
+	MemberEnable      MemberAction = "enable"
+	MemberChangeEmail MemberAction = "change_email"
+	MemberReregister  MemberAction = "reregister" // 让他重新注册：邮箱不变，登录方式清掉
+	MemberEndLogins   MemberAction = "end_logins"
+	MemberUnlock      MemberAction = "unlock"
+	MemberDelete      MemberAction = "delete"
+	MemberSetupCode   MemberAction = "setup_code" // 给他设第一个密码的码
+)
 
 // SetupCodesKept 他手里没用掉的设定码没作废成（成了管理员、停用、重新启用时要作废）：再做一次就行
 type SetupCodesKept struct{ Err error }

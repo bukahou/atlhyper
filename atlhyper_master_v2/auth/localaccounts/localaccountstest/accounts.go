@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -15,7 +16,7 @@ const RootKey = "local-accounts-test-root-key-placeholder"
 // New 与主控同样的装配；change 改配置
 func New(t testing.TB, db *database.DB, sessions localaccounts.Sessions, change ...func(*localaccounts.Config)) *localaccounts.LocalAccounts {
 	t.Helper()
-	cfg := localaccounts.Config{DB: db.Conn, Users: db.LocalAccount, Sessions: sessions, RootKey: RootKey, SourceKnown: true}
+	cfg := localaccounts.Config{DB: db.Conn, Users: db.LocalAccount, Sessions: sessions, Roster: membership.NewMembership(db.Members), RootKey: RootKey, SourceKnown: true}
 	for _, c := range change {
 		c(&cfg)
 	}
@@ -26,14 +27,20 @@ func New(t testing.TB, db *database.DB, sessions localaccounts.Sessions, change 
 	return accounts
 }
 
-// Member 建一个设好口令的本地账号（走真的路：建号、发设定码、凭码设口令），返回编号
-func Member(t testing.TB, accounts *localaccounts.LocalAccounts, username, password string, role int) int64 {
+// Named 一个有账号名、当时就算注册过的本地账号（成员名单之前建的那种），还没有口令；返回编号
+func Named(t testing.TB, db *database.DB, username string, role int) int64 {
 	t.Helper()
-	ctx := context.Background()
-	id, err := accounts.Create(ctx, 0, localaccounts.NewAccount{Username: username, Role: role})
-	if err != nil {
+	u := &database.User{Username: username, Role: role, Status: database.UserStatusActive}
+	if err := db.LocalAccount.Create(context.Background(), u); err != nil {
 		t.Fatalf("建号 %s：%v", username, err)
 	}
+	return u.ID
+}
+
+// Member 同 Named，口令也设好（走真的路：发设定码、凭码设口令）
+func Member(t testing.TB, db *database.DB, accounts *localaccounts.LocalAccounts, username, password string, role int) int64 {
+	t.Helper()
+	id := Named(t, db, username, role)
 	SetPassword(t, accounts, id, password)
 	return id
 }

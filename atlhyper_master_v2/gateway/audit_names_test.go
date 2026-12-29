@@ -40,13 +40,13 @@ func TestAuditNames_InSpec(t *testing.T) {
 			t.Errorf("%s %s 的审计对象 %q 不在 AuditResourceName", s.method, s.path, s.auditResource)
 		}
 	}
-	// 不由路由登记的：处理函数改写的、系统自己写的
-	for _, name := range []string{database.AuditActionApply, database.AuditActionApprove, database.AuditActionReject, database.AuditActionExpire, database.AuditActionRefuse} {
+	// 不由路由登记的：处理函数改写的、系统自己写的、只有以前的记录里有的（没人再写，照样要显示得出来）
+	for _, name := range []string{database.AuditActionRefuse, database.AuditActionChangeEmail, "apply", "approve", "reject", "expire"} {
 		if !actions[name] {
 			t.Errorf("审计动作 %q 不在 AuditActionName", name)
 		}
 	}
-	for _, name := range []string{database.AuditResourceApplication, database.AuditResourcePreapproved, database.AuditResourceGuestWrite} {
+	for _, name := range []string{database.AuditResourceGuestWrite, "application", "preapproved_email"} {
 		if !resources[name] {
 			t.Errorf("审计对象 %q 不在 AuditResourceName", name)
 		}

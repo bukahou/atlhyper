@@ -20,6 +20,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
@@ -47,10 +48,8 @@ type externalLoginRig struct {
 	external *externallogin.ExternalLogin
 	accounts *localaccounts.LocalAccounts
 	programs *programaccess.ProgramAccess
-	// applicants 等批准的人：批准、清掉过期的
-	applicants *operations.ApplicantService
-	service    service.Service
-	config     *config.AppConfig
+	service  service.Service
+	config   *config.AppConfig
 }
 
 func newExternalLoginRig(t *testing.T, configure ...func(*config.AppConfig)) *externalLoginRig {
@@ -90,11 +89,11 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 		t.Fatal(err)
 	}
 	r.accounts = accounts
-	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, Applicants: r.db.Applicants, Preapproved: r.db.Preapproved, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken})
-	r.applicants = operations.NewApplicantService(r.db.Applicants, r.db.Preapproved, r.db.User, r.db.Audit, recentIdentity(r.config, sessions), applyLimit(r.config))
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(r.db.User, sessions, accounts, programs, recentIdentity(r.config, sessions)), r.applicants, nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, recentIdentity(r.config, sessions)))
+	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken})
+	userOps := newMemberService(r.config, r.db, sessions, accounts, programs)
+	svc := service.NewService(q, nil, nil, nil, nil, userOps, nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, recentIdentity(r.config, sessions)))
 	r.service = svc
-	external, err := newExternalLogin(r.config, r.db, svc, r.applicants, sessions)
+	external, err := newExternalLogin(r.config, r.db, svc, userOps.SignOutEverywhere, sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,6 +108,7 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
+		http.DefaultClient.CloseIdleConnections() // 客户端多开着没用上的连接，网关要等满 5 秒才当它闲着
 		external.Stop()
 		if err := server.Stop(); err != nil {
 			t.Errorf("停网关：%v", err)
@@ -262,14 +262,20 @@ func (b *browser) signIn(who conformance.TestUser, next string) landing {
 	return b.finish(b.callbackAs(b.begin(next), who))
 }
 
-// member 一个已经批准过的外部账号，role 级（从申请到批准的路见 external_login_approval_test.go）；返回编号
+// member 一个已经用外部账号注册过的人，role 级（从加进名单到注册的路见 external_login_members_test.go）；返回编号
 func (r *externalLoginRig) member(who conformance.TestUser, role int) int64 {
 	r.t.Helper()
-	u := &database.SocialUser{InternalID: "key-" + who.Key, Status: database.UserStatusActive, Role: role, Upstream: "google", SocialProfile: database.SocialProfile{DisplayName: who.Name}}
-	if err := r.db.SocialAccount.CreateWithIdentity(context.Background(), u, &database.SocialIdentity{Issuer: r.up.URL, Subject: who.Key}); err != nil {
+	return membershiptest.External(r.t, r.db, membershiptest.ExternalMember{Issuer: r.up.URL, Subject: who.Key, Name: who.Name, Email: who.Email, Role: role})
+}
+
+// named 一个有账号名、设好口令的本地账号（有名单之前建的那种），1 级，没有登录着的；返回编号
+func (r *externalLoginRig) named(name string) int64 {
+	r.t.Helper()
+	id := localaccountstest.Member(r.t, r.db, r.accounts, name, alicePassword, 1)
+	if _, err := r.db.Conn.Exec(`DELETE FROM auth_sessions WHERE user_id = ?`, id); err != nil {
 		r.t.Fatal(err)
 	}
-	return u.ID
+	return id
 }
 
 // me 页面到回调页之后做的：用 Cookie 里的刷新令牌换访问令牌，再问自己是谁、能做什么

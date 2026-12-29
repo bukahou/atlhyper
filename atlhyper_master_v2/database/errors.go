@@ -17,22 +17,14 @@ var (
 	ErrInternalIDTaken = errors.New("稳定键已被占用")
 	// ErrUsernameTaken 用户名已被占用
 	ErrUsernameTaken = errors.New("用户名已被占用")
-	// ErrEmailTaken 这个邮箱已是别的本地账号证明过的邮箱
+	// ErrEmailTaken 名单里已经有人用这个邮箱
 	ErrEmailTaken = errors.New("邮箱已被占用")
+	// ErrMemberIsAdmin 他是管理员：换邮箱、让他重新注册要先把他降级
+	ErrMemberIsAdmin = errors.New("他是管理员")
 	// ErrUserNotFound 没有这个人的账号（或该 id 是服务账号）
 	ErrUserNotFound = errors.New("用户不存在")
 	// ErrLastActiveAdmin 另外没有进得来的管理员了（还没设过密码的不算）：不能降级、停用、删除
 	ErrLastActiveAdmin = errors.New("另外没有进得来的管理员了")
-	// ErrNotAMember 这个人还没有批准（在等，或没有通过）：改等级、启停、删除都不能对他做
-	ErrNotAMember = errors.New("这个人还不是成员")
-	// ErrTooManyWaiting 等批准的人已经满了（MaxWaitingApplicants）
-	ErrTooManyWaiting = errors.New("等批准的人太多了")
-	// ErrApplicantChanged 这份申请已经不是动手的人看到的样子了（别人批准、拒绝、删除了，或过期清掉了）
-	ErrApplicantChanged = errors.New("这份申请已经变了")
-	// ErrEmailPreapproved 这个邮箱已经在预先批准的名单里
-	ErrEmailPreapproved = errors.New("邮箱已在预先批准的名单里")
-	// ErrEmailNotPreapproved 预先批准的名单里没有这个邮箱（可能刚被删掉，或刚有人用掉）
-	ErrEmailNotPreapproved = errors.New("预先批准的名单里没有这个邮箱")
 	// ErrClusterExists 集群 ID 已登记
 	ErrClusterExists = errors.New("集群已登记")
 	// ErrClusterNotFound 集群未登记

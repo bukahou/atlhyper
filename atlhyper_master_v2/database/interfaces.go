@@ -16,8 +16,7 @@ type DB struct {
 	User           UserRepository
 	UserIdentity   UserIdentityRepository
 	SocialAccount  SocialAccountRepository
-	Applicants     ApplicantRepository // 等批准的人与预先批准的邮箱，接口定义见 interfaces_applicant.go
-	Preapproved    PreapprovedEmailRepository
+	Members        MemberRepository // 成员名单，接口定义见 interfaces_member.go
 	LocalAccount   LocalAccountRepository
 	ServiceAccount ServiceAccountRepository // 服务账号与访问令牌的接口定义见 interfaces_service_account.go
 	APIToken       APITokenRepository
@@ -121,7 +120,7 @@ type Dialect interface {
 	User() UserDialect
 	UserIdentity() UserIdentityDialect
 	SocialAccount() SocialAccountDialect
-	Applicant() ApplicantDialect
+	Member() MemberDialect
 	LocalAccount() LocalAccountDialect
 	ServiceAccount() ServiceAccountDialect
 	APIToken() APITokenDialect

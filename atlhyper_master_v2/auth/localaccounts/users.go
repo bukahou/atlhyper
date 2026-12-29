@@ -36,19 +36,27 @@ func (s localUsers) GetLocalUser(ctx context.Context, id account.UserID) (*accou
 }
 
 func (s localUsers) FindByIdentifier(ctx context.Context, id localaccount.Identifier) (localaccount.IdentifierOwner, bool, error) {
-	find := s.repo.GetByUsername
+	var u *database.User
+	var err error
 	switch id.Kind {
 	case localaccount.IdentifierUsername:
+		u, err = s.repo.GetByUsername(ctx, id.Value)
 	case localaccount.IdentifierEmail:
-		find = s.repo.GetByVerifiedEmail
-	default:
-		return localaccount.IdentifierOwner{}, false, nil
+		u, err = s.findByEmail(ctx, id.Value)
 	}
-	u, err := find(ctx, id.Value)
 	if err != nil || u == nil {
 		return localaccount.IdentifierOwner{}, false, err
 	}
 	return localaccount.IdentifierOwner{UserID: kernelID(u.ID), Verified: true}, true, nil
+}
+
+// findByEmail 内核把带 @ 的登录名都当成邮箱来找。以前按别的规则起的账号名里可以有 @：邮箱对不上时再按账号名找一次
+func (s localUsers) findByEmail(ctx context.Context, name string) (*database.User, error) {
+	u, err := s.repo.GetByVerifiedEmail(ctx, name)
+	if err != nil || u != nil {
+		return u, err
+	}
+	return s.repo.GetByUsername(ctx, name)
 }
 
 func (s localUsers) ListIdentifiers(ctx context.Context, id account.UserID) ([]localaccount.IdentifierInfo, error) {
@@ -56,7 +64,10 @@ func (s localUsers) ListIdentifiers(ctx context.Context, id account.UserID) ([]l
 	if err != nil || u == nil {
 		return nil, err
 	}
-	out := []localaccount.IdentifierInfo{{Kind: localaccount.IdentifierUsername, Value: u.Username, Verified: true}}
+	var out []localaccount.IdentifierInfo
+	if u.Username != "" {
+		out = append(out, localaccount.IdentifierInfo{Kind: localaccount.IdentifierUsername, Value: u.Username, Verified: true})
+	}
 	if u.Email != "" {
 		out = append(out, localaccount.IdentifierInfo{Kind: localaccount.IdentifierEmail, Value: u.Email, Verified: u.EmailVerified})
 	}
@@ -130,6 +141,9 @@ func accountID(id account.UserID) int64 {
 
 // FindByLoginName 登录时填的名字对得上哪个本地账号（原文与小写各找一次，与内核找人的写法一致）；对不上返回 (nil, nil)
 func (a *LocalAccounts) FindByLoginName(ctx context.Context, name string) (*database.User, error) {
+	if strings.Contains(name, "@") {
+		return localUsers{a.cfg.Users}.findByEmail(ctx, name)
+	}
 	u, err := a.cfg.Users.GetByUsername(ctx, name)
 	if canonical := strings.ToLower(strings.TrimSpace(name)); err == nil && u == nil && canonical != name {
 		return a.cfg.Users.GetByUsername(ctx, canonical)

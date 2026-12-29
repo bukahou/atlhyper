@@ -18,6 +18,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/config"
@@ -88,6 +89,7 @@ func issue(ctx context.Context, cfg config.AccountRecovery, name string, stderr 
 	}
 	accounts, err := localaccounts.NewLocalAccounts(localaccounts.Config{
 		DB: db.Conn, Users: db.LocalAccount, Sessions: session.NewSessionManager(session.Config{}, db.AuthSessions),
+		Roster:  membership.NewMembership(db.Members),
 		RootKey: cfg.Encryption.Key, PreviousRootKeys: cfg.Encryption.PreviousKeys, PublicURL: cfg.PublicURL,
 		CredentialsReplaced: programs.DisconnectAll,
 	})

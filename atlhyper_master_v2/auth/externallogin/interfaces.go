@@ -5,18 +5,20 @@
 // github.com/bukahou/akasha/pkg/idp/sociallogin；本包只做本系统自己的几件：
 //
 //   - accounts.go   第三方账号的存储（实现内核的 account.Store），只看得见第三方那一种
-//   - admission.go  谁能来申请（允许名单）
-//   - approval.go   第一次来的人要管理员批准；预先批准的直接进
+//   - trusted_email.go 上游给的邮箱信不信
+//   - admission.go  配置里另外限制的谁能来
+//   - listed.go     进得来进不来只看成员名单：第一次来的占住自己那一行，以后每次登录都核对邮箱
 //   - outcome.go    成功建登录会话、失败带原因码回页面
 //   - refused.go    没让进来的人，告诉他用的是哪个账号（只给他本人看一次）
 //
-// 第三方账号与本地账号互不相通：不按邮箱找已有的账号，也没有口令。
+// 第三方账号没有口令。一个邮箱只用一种方式登录：已经用口令、或别的外部账号注册过的邮箱，在这里进不来。
 package externallogin
 
 import (
 	"context"
 	"net/http"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -29,11 +31,15 @@ type UserReader interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
 }
 
-// Applicants 第一次来、还没批准的人（database.ApplicantRepository 满足）
-type Applicants interface {
-	RecordAttempt(ctx context.Context, id int64) error
-	UsePreapproval(ctx context.Context, id int64, email string) (*database.PreapprovedEmail, error)
+// Members 成员名单里外部登录要的几样（auth/membership.Membership 满足）
+type Members interface {
+	InTx(ctx context.Context, do func(on database.Queryer) error) error
+	RegisterExternal(ctx context.Context, on database.Queryer, email string, user *database.SocialUser, identity *database.SocialIdentity) error
+	Rejoin(ctx context.Context, on database.Queryer, userID int64, email string) (*membership.Rejoined, error)
 }
+
+// SignOut 退出一个人的全部网页登录、断开他连着的外部程序，两样都去做。没做干净返回错误，网页登录没退出成的带着 *model.SessionsKept
+type SignOut func(ctx context.Context, userID int64) error
 
 // SessionStarter 给这个用户建一次网页登录，把刷新令牌写进 w 的 Cookie（由网关注入，免得本包反过来依赖网关）。
 // 访问令牌不经地址传：页面到回调页后用刷新接口换
@@ -43,11 +49,9 @@ type SessionStarter func(w http.ResponseWriter, r *http.Request, user *database.
 type Recorder interface {
 	// SignedIn 登录成功
 	SignedIn(ctx context.Context, user *database.User)
-	// Preapproved 他在预先批准的名单里，这一次放他进来了（之后还有一次 SignedIn）
-	Preapproved(ctx context.Context, user *database.User, used *database.PreapprovedEmail)
-	// Applied 第一次来，申请已经记下
-	Applied(ctx context.Context, user *database.User)
-	// Refused 没让进来，reason 见 Reasons；知道是谁时 user 非 nil
+	// Rejoined 他在上游换了邮箱，新的在名单里，并回了原来的账号（之后还有一次 SignedIn）；user 已经是并好之后的
+	Rejoined(ctx context.Context, user *database.User, joined *membership.Rejoined)
+	// Refused 没让进来，reason 见 Reasons（邮箱对不上而没断干净的另有两种，见 listed.go）；知道是谁时 user 非 nil
 	Refused(ctx context.Context, user *database.User, reason string)
 }
 
@@ -66,13 +70,14 @@ type Config struct {
 	ClientID     string
 	ClientSecret string
 	CookieSecret string // 往返状态 cookie 的密钥派生源，≥ 32 字节
-	// Allowed 谁能来申请；空 = 谁都能。在里面不等于批准，见 Applicants
+	// Allowed 配置里另外限制的谁能来；空 = 不限制。在里面不等于进得来，见 Members
 	Allowed AllowList
 	// ClientIPHeader 记录登录地址时信任的头名，见 gateway/clientip
 	ClientIPHeader string
 
 	Accounts     database.SocialAccountRepository
-	Applicants   Applicants
+	Members      Members
+	SignOut      SignOut
 	Users        UserReader
 	StartSession SessionStarter
 	Recorder     Recorder

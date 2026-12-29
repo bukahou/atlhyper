@@ -15,6 +15,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/clientmeta/clientmetatest"
 	"github.com/bukahou/akasha/pkg/idp/resource"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
@@ -46,11 +47,7 @@ func newRig(t *testing.T, change ...func(*Config)) *rig {
 	repo.Init(db, sqlite.NewDialect())
 	site := clientmetatest.NewServer(t)
 	site.ServeJSON(`{"client_id":"`+program+`","client_name":"Example Assistant","redirect_uris":["`+callback+`"]}`, "")
-	alice := &database.SocialUser{InternalID: "k-alice", Status: database.UserStatusActive, Upstream: "google", SocialProfile: database.SocialProfile{DisplayName: "Alice"}}
-	if err := db.SocialAccount.CreateWithIdentity(context.Background(), alice, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "alice"}); err != nil {
-		t.Fatal(err)
-	}
-	r := &rig{t: t, db: db, site: site, alice: alice.ID}
+	r := &rig{t: t, db: db, site: site, alice: membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "alice", Name: "Alice"})}
 	r.ProgramAccess = r.assemble(scopes, change...)
 	return r
 }

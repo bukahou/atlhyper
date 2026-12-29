@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -15,7 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 
-// 列表：最近登录时间（UTC，没登录过不返回）、「最后一个启用中的管理员」、设没设过密码、锁到什么时候；不含服务账号
+// 列表：最近登录时间（UTC，没登录过不返回）、什么时候注册的、谁加的、「最后一个启用中的管理员」、锁到什么时候；不含服务账号
 func TestUserList(t *testing.T) {
 	r := newMemberRig(t)
 	ctx := context.Background()
@@ -31,6 +32,10 @@ func TestUserList(t *testing.T) {
 		_, _ = r.accounts.SignIn(ctx, "VIEWER", "wrong", localaccounts.Client{})
 	}
 
+	if rec := r.post(r.Add, `{"emails":["Zhao@example.com"],"role":2}`); rec.Code != http.StatusOK {
+		t.Fatal(rec.Body)
+	}
+
 	rec := httptest.NewRecorder()
 	r.List(rec, r.request(http.MethodGet, ""))
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/user/list", http.StatusOK, rec.Body.Bytes())
@@ -44,22 +49,26 @@ func TestUserList(t *testing.T) {
 	for _, u := range resp.Data {
 		byName[u["name"].(string)] = u
 	}
-	if len(byName) != 4 || byName["chatbot"] != nil {
-		t.Fatalf("应当只有四个人：%v", byName)
+	if len(byName) != 5 || byName["chatbot"] != nil {
+		t.Fatalf("应当有五个人：%v", byName)
 	}
-	if got := byName["Dana (google)"]; got["lastLoginAt"] != "2026-11-30T00:12:00Z" || got["passwordSet"] != false || got["upstream"] != "google" {
+	if got := byName["Dana (google)"]; got["lastLoginAt"] != "2026-11-30T00:12:00Z" || got["registeredAt"] == nil || got["upstream"] != "google" || got["email"] != "dana@example.com" {
 		t.Errorf("经外部账号登录的：%v", got)
 	}
-	if got := byName["ops"]; got["lastActiveAdmin"] != true || got["passwordSet"] != true || got["lastLoginAt"] != nil || got["lockedUntil"] != nil {
-		t.Errorf("唯一启用中的管理员，设过密码、没登录过、没锁：%v", got)
+	added := resp.Data[len(resp.Data)-1]
+	if name, _ := added["name"].(string); name != fmt.Sprintf("#%v", added["id"]) || added["email"] != "zhao@example.com" || added["registeredAt"] != nil || added["addedBy"] != "ops" || added["role"] != 2.0 {
+		t.Errorf("还没注册的（名字那一格不拿邮箱顶）：%v", added)
+	}
+	if got := byName["ops"]; got["lastActiveAdmin"] != true || got["registeredAt"] == nil || got["addedBy"] != nil || got["lastLoginAt"] != nil || got["lockedUntil"] != nil {
+		t.Errorf("唯一启用中的管理员，注册过、没登录过、没锁：%v", got)
 	}
 	if byName["off-admin"]["lastActiveAdmin"] != false {
 		t.Error("停用的管理员不标记")
 	}
 	until, _ := byName["viewer"]["lockedUntil"].(string)
 	at, err := time.Parse(time.RFC3339, until)
-	if byName["viewer"]["passwordSet"] != true || err != nil || !at.After(time.Now()) || at.After(time.Now().Add(r.accounts.Rules().MaxLockout)) {
-		t.Errorf("设过密码、换着大小写连错到锁住的：%v", byName["viewer"])
+	if err != nil || !at.After(time.Now()) || at.After(time.Now().Add(r.accounts.Rules().MaxLockout)) {
+		t.Errorf("换着大小写连错到锁住的：%v", byName["viewer"])
 	}
 }
 

@@ -46,6 +46,9 @@ const (
 	// SessionRevokeByOwner 本人退出了别处的登录；SessionRevokeByAdmin 管理员退出了他的全部登录
 	SessionRevokeByOwner = "ended_by_owner"
 	SessionRevokeByAdmin = "ended_by_admin"
+	// SessionRevokeEmailChanged 上游给的邮箱和名单上的对不上了；SessionRevokeSignInReset 管理员换了他的邮箱，或让他重新注册
+	SessionRevokeEmailChanged = "email_changed"
+	SessionRevokeSignInReset  = "sign_in_reset"
 	// SessionRevokeReplaced 本人在这个浏览器里又确认了一次身份，换成了一条新的会话
 	SessionRevokeReplaced = "replaced"
 )

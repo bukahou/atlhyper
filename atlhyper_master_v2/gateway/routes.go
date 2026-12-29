@@ -442,7 +442,7 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	// 3 级：系统配置（写一律审计）
 	// ================================================================
-	r.registerMemberRoutes(userH, adminHandler.NewApplicantHandler(r.service, r.service))
+	r.registerMemberRoutes(userH)
 
 	// 服务账号与访问令牌（与用户管理同一权限）。路径参数 {id}、{tokenId} 由 handler 用 PathValue 取出；
 	// 签发令牌的响应体带明文，审计只记请求体与状态码，不记响应体

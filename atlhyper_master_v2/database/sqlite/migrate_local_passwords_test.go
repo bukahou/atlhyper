@@ -15,7 +15,7 @@ func TestMigrateLocalPasswords(t *testing.T) {
 	mustExec(t, db, user("1", "local", "'alice'", bcryptHash), user("2", "local", "'bob'", ""), user("3", "social", "NULL", ""),
 		user("4", "service", "'ci-bot'", "!service-account-has-no-password"), user("5", "local", "'odd'", strings.Repeat("x", 300)),
 		user("12", "local", "'Ops-Admin'", "hash-ops"))
-	if err := migrate(db); err != nil {
+	if err := applyUpTo(t, db, localPasswordsVersion); err != nil { // 之后的第 114 版起，人的邮箱不论证明没证明过都不重复
 		t.Fatal(err)
 	}
 	for query, want := range map[string]string{
