@@ -484,6 +484,21 @@ spec:
             requests:
               cpu: 50m
               memory: 64Mi
+        # ClickHouse 26.6 起的官方镜像要 AVX2：没有的机器上它一起来就崩，日志里什么都没有。先看一眼，不行就停在这里、写清换哪个镜像
+        - name: check-clickhouse-cpu
+          image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          args: [check-clickhouse-cpu, --image, "docker.io/clickhouse/clickhouse-server:24.8"]
+          terminationMessagePolicy: FallbackToLogsOnError # 原因写进 Pod 的状态里，kubectl describe 看得到
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: no-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
         - name: clickhouse
           image: docker.io/clickhouse/clickhouse-server:24.8
           restartPolicy: Always # sidecar：一直跑，主容器停了才停

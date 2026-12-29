@@ -594,7 +594,8 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | 見えること | 確認するところ |
 |------------|----------------|
 | クラスター全体がオフラインと表示される | Station：`station` のログ。Pod がまったく起動しないときは、`describe` に理由が出ます（ボリュームを接続できないなど） |
-| リソースは見えるが、トレース・ログ・メトリクスにデータソース（ClickHouse）に接続できないと表示される | Station の中の ClickHouse。Pod の状態が `Init:2/3` なら ClickHouse が起動中、`Init:CrashLoopBackOff` なら起動できていません。ボリュームがいっぱいになったときなどに起こります。[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください。`Running` で `2/3` のときは `collector` のログを見ます |
+| リソースは見えるが、トレース・ログ・メトリクスにデータソース（ClickHouse）に接続できないと表示される | Station の中の ClickHouse。Pod の状態が `Init:3/4` なら ClickHouse が起動中、`Init:CrashLoopBackOff` なら起動できていません。ボリュームがいっぱいになったときなどに起こります。[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください。`Running` で `2/3` のときは `collector` のログを見ます |
+| Station の Pod が `Init:CrashLoopBackOff` のままで、`check-clickhouse-cpu` のログに AVX2 と出ている | そのノードの CPU が、指定した ClickHouse のイメージには古すぎます。公式イメージは 26.6 から AVX2 が必要ですが、2013 年より前のプロセッサーや小型機の多く（Celeron、Atom）にはありません。既定の 24.8 は AVX2 なしで動きます。AVX2 なしで動く最新の長期サポート版は 26.3 です：`--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`。それより新しい版には、こうしたマシン向けの公式イメージはなく、単体でダウンロードするプログラムだけがあります。その間も AtlHyper のほかの部分は動き続けます |
 | あるアプリケーションのトレース・ログ・メトリクスがない | アプリケーションが送っている先のアドレス、次に Station の `collector` のログ |
 | あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。`agent.ports` で別のポートにしてください（書き方は[もう 1 つインストールする](#同じクラスターにもう-1-つインストールする)を参照）。再起動を繰り返す場合はログを見ます |
 | ノードのメトリクスはあるのに、Pod の使用量がない | Agent の `collector` のログで `kubeletstats` を含む行を見ます。kubelet がサービスアカウントのトークンを受け付け（デフォルト）、`agent.kubelet.port` で待ち受けている必要があります |

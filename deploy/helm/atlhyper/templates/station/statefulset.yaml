@@ -88,6 +88,18 @@ spec:
             limits: { memory: 128Mi }
         {{- include "atlhyper.stationContainer" . | nindent 8 }}
         {{- if $clickhouse }}
+        # ClickHouse 26.6 起的官方镜像要 AVX2：没有的机器上它一起来就崩，日志里什么都没有。先看一眼，不行就停在这里、写清换哪个镜像
+        - name: check-clickhouse-cpu
+          image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [check-clickhouse-cpu, --image, {{ .Values.station.clickhouse.image | quote }}]
+          terminationMessagePolicy: FallbackToLogsOnError # 原因写进 Pod 的状态里，kubectl describe 看得到
+          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: no-token, mountPath: {{ $tokenDir }}, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
         - name: clickhouse
           image: {{ .Values.station.clickhouse.image }}
           restartPolicy: Always # sidecar：一直跑，主容器停了才停

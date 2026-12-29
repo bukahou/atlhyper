@@ -34,3 +34,16 @@ func TestScheduling_OnlyLinux(t *testing.T) {
 		t.Errorf("用户自己写的也要留着：%v", spec.NodeSelector)
 	}
 }
+
+// ClickHouse 起来之前先看 CPU：排在 Station 后面，它不过时 K8s 的状态照样报；要核的是真的要装的那个镜像
+func TestClickhouse_CPUCheckedFirst(t *testing.T) {
+	const image = "docker.io/clickhouse/clickhouse-server:26.8"
+	ms := mustRender(t, render{set: []string{"secrets.existingSecret=own", "station.clickhouse.image=" + image}})
+	c := containerOf(t, ms, "station", "check-clickhouse-cpu")
+	if got := strings.Join(c.Args, " "); got != "check-clickhouse-cpu --image "+image {
+		t.Errorf("参数：%s", got)
+	}
+	if c.TerminationMessagePolicy != corev1.TerminationMessageFallbackToLogsOnError {
+		t.Error("不过时原因要能在 kubectl describe 里看到")
+	}
+}
