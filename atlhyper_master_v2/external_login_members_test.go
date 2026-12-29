@@ -96,7 +96,7 @@ func TestMembers_ListedThenSignIn(t *testing.T) {
 	var added, signedIn, refused int
 	for _, entry := range r.audits(5) {
 		switch {
-		case entry.Action == "create" && entry.Resource == "user" && entry.Success && entry.Username == "ops" && entry.Target != nil && entry.Target.Name == "ALICE@Example.com":
+		case entry.Action == "create" && entry.Resource == "user" && entry.Success && entry.Username == "ops" && entry.Target != nil && entry.Target.Name == "alice@example.com":
 			added++
 		case entry.Action == "login" && entry.Success && entry.UserID == id:
 			signedIn++
