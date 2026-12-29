@@ -36,6 +36,7 @@ var actionSources = map[string][]string{
 	ActionQueryTraces:      {SourceWeb, SourceAI},
 	ActionQueryTraceDetail: {SourceWeb, SourceAI}, // AI 在回答里画一条链路的瀑布图（show_figure）
 	ActionQueryLogs:        {SourceWeb, SourceAI},
+	ActionQueryMachineLogs: {SourceWeb, SourceAI},
 	ActionQueryMetrics:     {SourceWeb},
 	// 人在服务详情里点「抓一次剖析」（cluster.operate）；Agent 只连快照里那个 Pod 自己的剖析端口
 	ActionCaptureProfile: {SourceWeb},
@@ -56,6 +57,7 @@ var telemetryQueries = map[string]bool{
 	ActionQueryTraces:      true,
 	ActionQueryTraceDetail: true,
 	ActionQueryLogs:        true,
+	ActionQueryMachineLogs: true,
 	ActionQueryMetrics:     true,
 	ActionQueryProbes:      true,
 	ActionCheckConformance: true,

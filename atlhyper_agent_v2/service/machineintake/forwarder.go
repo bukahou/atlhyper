@@ -1,7 +1,7 @@
 // Package machineintake 把不在 K8s 里的机器送来的数据交给同一个 Pod 里的采集器。
 //
 // 采集器为它单独开一个只听本机的接收口（配置见 atlhyper_station/collectorconfig 的 machines.go）；是哪台机器写在请求头里，
-// 由采集器写进每条数据。内容原样转交，不解析。
+// 由采集器写进每条数据。指标原样转交，不解析；日志先整理过（logshape）。
 package machineintake
 
 import (
@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_agent_v2/service/machineintake/logshape"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/machine"
@@ -49,13 +50,15 @@ type Forwarder struct {
 	base   string
 	client *http.Client
 
+	logs *logshape.Limits
+
 	mu     sync.Mutex
 	recent map[string][]digest // 机器编号 → 最近收下的几批，新的在后
 }
 
 // NewForwarder address 是采集器收机器数据的口（主机:端口）
 func NewForwarder(address string) *Forwarder {
-	return &Forwarder{base: "http://" + address, client: &http.Client{Timeout: forwardTimeout}, recent: map[string][]digest{}}
+	return &Forwarder{base: "http://" + address, client: &http.Client{Timeout: forwardTimeout}, logs: logshape.NewLimits(), recent: map[string][]digest{}}
 }
 
 // Ready 采集器的那个口开着没有。没装遥测、采集器是旧的、正在重启时没有：这时不去取，Master 就知道现在接不了
@@ -94,6 +97,23 @@ func (f *Forwarder) forward(ctx context.Context, b agentproto.MachineBatch) stri
 	if f.stored(b.MachineID, key) {
 		return agentproto.OutcomeStored
 	}
+	stored := func() { f.remember(b.MachineID, key) }
+	if b.Signal == agentproto.SignalLogs {
+		undo, outcome := f.shapeLogs(&b)
+		switch outcome {
+		case agentproto.OutcomeStored: // 一条要收的都没有
+			stored()
+			return outcome
+		case "":
+		default:
+			return outcome
+		}
+		defer func() {
+			if !f.stored(b.MachineID, key) {
+				undo()
+			}
+		}()
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.base+"/v1/"+b.Signal, bytes.NewReader(b.Body))
 	if err != nil {
 		return agentproto.OutcomeRefused // 种类写得不成样子
@@ -114,7 +134,7 @@ func (f *Forwarder) forward(ctx context.Context, b agentproto.MachineBatch) stri
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 	switch {
 	case resp.StatusCode == http.StatusOK:
-		f.remember(b.MachineID, key)
+		stored()
 		return agentproto.OutcomeStored
 	case retryable(resp.StatusCode):
 		return agentproto.OutcomeLater
@@ -122,6 +142,37 @@ func (f *Forwarder) forward(ctx context.Context, b agentproto.MachineBatch) stri
 	log.Warn("采集器不收机器的这一批", "machine", b.MachineName, "signal", b.Signal, "bytes", len(b.Body), "status", resp.StatusCode)
 	return agentproto.OutcomeRefused
 }
+
+// shapeLogs 日志整理过再交：按认得的几样重写，超过上限的不收。outcome 不为空时这一批到此为止；没有交成的要 undo
+func (f *Forwarder) shapeLogs(b *agentproto.MachineBatch) (undo func(), outcome string) {
+	now := time.Now()
+	if b.ContentType != protobufType {
+		return nil, agentproto.OutcomeRefused // 官方采集器送的都是这一种
+	}
+	batch, err := logshape.Read(b.Body, b.ContentEncoding, now)
+	if err != nil {
+		log.Warn("机器送来的一批日志读不懂，不收", "machine", b.MachineName, "bytes", len(b.Body))
+		return nil, agentproto.OutcomeRefused
+	}
+	undo, later := f.logs.Admit(b.MachineID, b.MachineName, &batch, now)
+	switch {
+	case later:
+		return nil, agentproto.OutcomeLater
+	case len(batch.Records) == 0:
+		return nil, agentproto.OutcomeStored
+	}
+	if b.Body, err = batch.Encode(); err != nil {
+		undo()
+		return nil, agentproto.OutcomeRefused
+	}
+	b.ContentEncoding = ""
+	return undo, ""
+}
+
+const protobufType = "application/x-protobuf"
+
+// MachineLogDrops 最近一小时里各台机器有多少日志超过上限、没有收
+func (f *Forwarder) MachineLogDrops() []machine.LogDrop { return f.logs.Drops(time.Now()) }
 
 // retryable 采集器说现在收不了、晚点可以的几种（OTLP/HTTP 规定的那四个）；其余再送也一样
 func retryable(status int) bool {

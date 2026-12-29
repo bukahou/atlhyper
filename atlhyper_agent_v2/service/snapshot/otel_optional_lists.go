@@ -44,36 +44,7 @@ func (s *snapshotService) queryOptionalLists(ctx context.Context, snapshot *clus
 		}()
 	}
 
-	// 不在 K8s 里的机器
-	if s.machines != nil {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			result, err := s.machines.ListMachineMetrics(ctx)
-			if err != nil {
-				log.Warn("Dashboard Machines 查询失败", "err", err)
-				return
-			}
-			mu.Lock()
-			snapshot.Machines = result
-			mu.Unlock()
-		}()
-	}
-
-	if s.scripts != nil {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			result, err := s.scripts.ListMachineScripts(ctx)
-			if err != nil {
-				log.Warn("Dashboard MachineScripts 查询失败", "err", err)
-				return
-			}
-			mu.Lock()
-			snapshot.MachineScripts = result
-			mu.Unlock()
-		}()
-	}
+	s.queryMachines(ctx, snapshot, wg, mu)
 
 	// 采集器收与写的情况
 	if s.intake != nil {

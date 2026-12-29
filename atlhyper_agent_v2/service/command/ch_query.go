@@ -187,6 +187,18 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 	return ai, narrowed, nil
 }
 
+// handleQueryMachineLogs 外面的机器的日志；没有收窄：每条只有认得的几样，没有别的属性
+func (s *commandService) handleQueryMachineLogs(ctx context.Context, cmd *command.Command) (any, error) {
+	if s.machineLogs == nil {
+		return nil, errClickHouseNotConfigured
+	}
+	var p command.QueryMachineLogsParams
+	if err := parseQuery(cmd, &p); err != nil {
+		return nil, err
+	}
+	return s.machineLogs.QueryMachineLogs(ctx, p)
+}
+
 // handleQueryMetrics 处理指标查询指令
 func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Command) (any, error) {
 	if s.metricsQueryRepo == nil {

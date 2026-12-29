@@ -65,6 +65,7 @@ type commandService struct {
 	podSeriesQueryRepo repository.PodSeriesQueryRepository
 	// ingressSeriesQueryRepo 入口按格的请求数与错误率（可选）
 	ingressSeriesQueryRepo repository.IngressSeriesQueryRepository
+	machineLogs            repository.MachineLogRepository // 外面的机器的日志（可选）
 	// conformance 接入体检的现查（可选，与 ClickHouse 同时有无）
 	conformance ConformanceRechecker
 }
@@ -214,6 +215,8 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		data, err = s.handleQueryTraceDetail(ctx, cmd)
 	case command.ActionQueryLogs:
 		data, narrowed, err = s.handleQueryLogs(ctx, cmd)
+	case command.ActionQueryMachineLogs:
+		data, err = s.handleQueryMachineLogs(ctx, cmd)
 	case command.ActionQueryMetrics:
 		data, err = s.handleQueryMetrics(ctx, cmd)
 	case command.ActionCaptureProfile:

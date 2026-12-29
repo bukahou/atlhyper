@@ -34,14 +34,18 @@ const (
 	triggerSettle = 500 * time.Millisecond
 )
 
-// scriptSamples 外面的机器在 since 之内的 metrics 这几样
-func scriptSamples(since time.Duration, names ...string) string {
+// machineSamples 外面的机器在 since 之内的这几样瞬时值；machineSamplesIn 从 table 里取
+func machineSamples(since time.Duration, names ...string) string {
+	return machineSamplesIn("otel_metrics_gauge", since, names...)
+}
+
+func machineSamplesIn(table string, since time.Duration, names ...string) string {
 	return fmt.Sprintf(`
-			FROM otel_metrics_gauge
+			FROM %s
 			WHERE ServiceName = '%s' AND MetricName IN ('%s')
 			  AND TimeUnix >= now() - INTERVAL %d SECOND
 			  AND startsWith(ResourceAttributes['net.host.name'], '%s')`,
-		machine.ServiceName, strings.Join(names, "', '"), int64(since.Seconds()), machine.HostPrefix)
+		table, machine.ServiceName, strings.Join(names, "', '"), int64(since.Seconds()), machine.HostPrefix)
 }
 
 // timerRunsQuery 各定时器的每一次触发：那一次最后看到时服务是什么状态、定时器自己是什么状态。states 为假时不看状态
@@ -65,7 +69,7 @@ func timerRunsQuery(since time.Duration, states bool) string {
 		ORDER BY host, unit, trigger DESC
 		LIMIT %[4]d BY host, unit
 		LIMIT %[5]d
-	`, metrics.MetricTimerLastTrigger, metrics.MetricUnitState, scriptSamples(since, names...), runsPerScript, scriptsPerMachine*runsPerScript)
+	`, metrics.MetricTimerLastTrigger, metrics.MetricUnitState, machineSamples(since, names...), runsPerScript, scriptsPerMachine*runsPerScript)
 }
 
 // cronRunsQuery atlhyper-run 记下的每一次：开始、用了多久、退出码、什么时候跑完；还有那时最近一次开始是什么时候
@@ -86,7 +90,7 @@ func cronRunsQuery(since time.Duration) string {
 		LIMIT %d BY host, script, user
 		LIMIT %d
 	`, metrics.MetricScriptStarted, metrics.MetricScriptRunStart, metrics.MetricScriptFinished, metrics.MetricScriptDuration, metrics.MetricScriptExitCode,
-		scriptSamples(since, metrics.MetricScriptStarted, metrics.MetricScriptRunStart, metrics.MetricScriptFinished, metrics.MetricScriptDuration, metrics.MetricScriptExitCode),
+		machineSamples(since, metrics.MetricScriptStarted, metrics.MetricScriptRunStart, metrics.MetricScriptFinished, metrics.MetricScriptDuration, metrics.MetricScriptExitCode),
 		runsPerScript, scriptsPerMachine*runsPerScript)
 }
 

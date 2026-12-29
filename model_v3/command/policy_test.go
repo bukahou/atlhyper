@@ -17,6 +17,7 @@ func TestCheckSource(t *testing.T) {
 		{"AI 动态只读查询", ActionDynamic, SourceAI, true},
 		{"AI 查链路", ActionQueryTraces, SourceAI, true},
 		{"AI 取一条链路的详情", ActionQueryTraceDetail, SourceAI, true},
+		{"AI 查外面机器的日志", ActionQueryMachineLogs, SourceAI, true},
 		{"AI 扩缩容", ActionScale, SourceAI, false},
 		{"AI 重启", ActionRestart, SourceAI, false},
 		{"AI 删除", ActionDelete, SourceAI, false},
@@ -56,7 +57,7 @@ func TestActionSources_CoversEveryAction(t *testing.T) {
 		ActionUpdateImage, ActionSetResources, ActionGetLogs, ActionGetConfigMap, ActionGetSecret,
 		ActionDynamic,
 		ActionQueryTraces, ActionQueryTraceDetail, ActionQueryLogs, ActionQueryMetrics, ActionQueryProbes,
-		ActionCaptureProfile, ActionCheckConformance,
+		ActionCaptureProfile, ActionCheckConformance, ActionQueryMachineLogs,
 	}
 	for _, action := range all {
 		if len(actionSources[action]) == 0 {

@@ -132,6 +132,10 @@ type OTelSnapshot struct {
 	Machines []metrics.NodeMetrics `json:"machines,omitempty"`
 	// MachineScripts 它们上面的脚本：systemd 定时器，与 cron 里加了 atlhyper-run 的
 	MachineScripts []machine.Script `json:"machineScripts,omitempty"`
+	// MachineContainers 它们上面在跑的 Docker 容器，每台最近一次看到的；没有 Docker 的机器不在里面
+	MachineContainers []machine.Containers `json:"machineContainers,omitempty"`
+	// MachineLogDrops 最近一小时里它们有多少日志超过上限、没有收
+	MachineLogDrops []machine.LogDrop `json:"machineLogDrops,omitempty"`
 	// VolumesNow 各 PVC 现在的用量（kubelet 统计，最近几分钟），告警条件按它判存储卷用量；旧版 Agent 不带
 	VolumesNow []metrics.VolumeUsageNow `json:"volumesNow,omitempty"`
 	// PacketDrops 各节点的网络层最近丢了多少包、为什么（只作证据，不进检测）；nil = 还没查到过，或旧版 Agent

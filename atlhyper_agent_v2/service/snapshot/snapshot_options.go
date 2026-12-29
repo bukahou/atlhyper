@@ -6,6 +6,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/service"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/machine"
 )
 
 // SnapshotOption 快照服务的可选依赖
@@ -56,14 +57,22 @@ func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
 	return func(s *snapshotService) { s.volumesNow = repo }
 }
 
-// WithMachines 每轮带上不在 K8s 里的机器现在的指标
-func WithMachines(repo repository.MachineMetricsRepository) SnapshotOption {
-	return func(s *snapshotService) { s.machines = repo }
+// MachineSources 不在 K8s 里的机器的几路；没有的留空，那一路不带
+type MachineSources struct {
+	Metrics    repository.MachineMetricsRepository
+	Scripts    repository.MachineScriptRepository
+	Containers repository.MachineContainerRepository
+	Logs       MachineLogDrops
 }
 
-// WithMachineScripts 每轮带上那些机器上的脚本
-func WithMachineScripts(repo repository.MachineScriptRepository) SnapshotOption {
-	return func(s *snapshotService) { s.scripts = repo }
+// MachineLogDrops 最近一小时里各台机器有多少日志超过上限、没有收
+type MachineLogDrops interface {
+	MachineLogDrops() []machine.LogDrop
+}
+
+// WithMachines 每轮带上不在 K8s 里的机器现在的指标、上面的脚本与容器
+func WithMachines(src MachineSources) SnapshotOption {
+	return func(s *snapshotService) { s.machines = src }
 }
 
 // WithPacketDrops 每轮带上各节点的网络层丢了多少包、为什么（只给事件与调查作证据）

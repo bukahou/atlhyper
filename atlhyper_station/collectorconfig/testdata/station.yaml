@@ -538,15 +538,27 @@ processors:
       - datapoint.time > Now() + Duration("10m")
   transform/machines:
     error_mode: ignore
+    log_statements:
+    - context: resource
+      statements:
+      - keep_keys(attributes, [])
     metric_statements:
-      - context: resource
-        statements:
-          - keep_keys(attributes, [])
-      - context: datapoint
-        statements:
-          - delete_matching_keys(attributes, "^k8s\\.")
-          - truncate_all(attributes, 256)
-          - limit(attributes, 16, [])
+    - context: datapoint
+      statements:
+      - set(attributes["container.id"], resource.attributes["container.id"]) where
+        resource.attributes["container.id"] != nil
+      - set(attributes["container.name"], resource.attributes["container.name"]) where
+        resource.attributes["container.name"] != nil
+      - set(attributes["container.image.name"], resource.attributes["container.image.name"])
+        where resource.attributes["container.image.name"] != nil
+    - context: resource
+      statements:
+      - keep_keys(attributes, [])
+    - context: datapoint
+      statements:
+      - delete_matching_keys(attributes, "^k8s\\.")
+      - truncate_all(attributes, 256)
+      - limit(attributes, 16, [])
   resource/machines:
     attributes:
       - key: service.name
@@ -561,7 +573,73 @@ processors:
       - key: host.id
         from_context: metadata.X-AtlHyper-Machine-Id
         action: upsert
+  resource/machine_logs:
+    attributes:
+    - action: upsert
+      from_context: metadata.X-AtlHyper-Machine-Host
+      key: service.name
+    - action: upsert
+      from_context: metadata.X-AtlHyper-Machine-Name
+      key: host.name
+    - action: upsert
+      from_context: metadata.X-AtlHyper-Machine-Id
+      key: host.id
+  transform/machine_logs:
+    error_mode: silent
+    log_statements:
+    - context: log
+      statements:
+      - set(cache["json"], ParseJSON(body)) where IsMatch(body, "^\\{")
+      - set(cache["level"], cache["json"]["level"]) where cache["level"] == nil
+      - set(cache["level"], cache["json"]["severity"]) where cache["level"] == nil
+      - set(cache["level"], cache["json"]["lvl"]) where cache["level"] == nil
+      - set(cache["level"], cache["json"]["log.level"]) where cache["level"] == nil
+      - set(cache["level"], cache["json"]["levelname"]) where cache["level"] == nil
+      - set(cache["level"], ExtractPatterns(body, "^\\[[^\\[\\]]*[0-9]{2}:[0-9]{2}:[0-9]{2}[^\\[\\]]*\\]
+        ?\\[(?P<level>[A-Za-z]+) *\\]")["level"]) where cache["level"] == nil
+      - set(cache["level"], ExtractPatterns(body, "^(?P<level>[IWEF])[0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]+
+        +[0-9]+ [^ ]+:[0-9]+\\]")["level"]) where cache["level"] == nil
+      - 'set(cache["level"], ExtractPatterns(body, "^(?:[A-Za-z0-9_.-]+=(?:\"(?:[^\"\\\\]|\\\\.)*\"|[^\"
+        ]*) +)*?(?:level|lvl|severity)=\"?(?P<level>[A-Za-z]+)\"?(?: |$$)")["level"])
+        where cache["level"] == nil'
+      - set(severity_number, SEVERITY_NUMBER_TRACE) where IsMatch(cache["level"],
+        "^(?i:t|trace)$$")
+      - set(severity_text, "TRACE") where severity_number == SEVERITY_NUMBER_TRACE
+      - set(severity_number, SEVERITY_NUMBER_DEBUG) where IsMatch(cache["level"],
+        "^(?i:d|debug)$$")
+      - set(severity_text, "DEBUG") where severity_number == SEVERITY_NUMBER_DEBUG
+      - set(severity_number, SEVERITY_NUMBER_INFO) where IsMatch(cache["level"], "^(?i:i|info|information|informational|notice)$$")
+      - set(severity_text, "INFO") where severity_number == SEVERITY_NUMBER_INFO
+      - set(severity_number, SEVERITY_NUMBER_WARN) where IsMatch(cache["level"], "^(?i:w|warn|warning)$$")
+      - set(severity_text, "WARN") where severity_number == SEVERITY_NUMBER_WARN
+      - set(severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(cache["level"],
+        "^(?i:e|err|error|severe|crit|alert|dpanic|panic)$$")
+      - set(severity_text, "ERROR") where severity_number == SEVERITY_NUMBER_ERROR
+      - set(severity_number, SEVERITY_NUMBER_FATAL) where IsMatch(cache["level"],
+        "^(?i:f|fatal|critical|emerg|emergency)$$")
+      - set(severity_text, "FATAL") where severity_number == SEVERITY_NUMBER_FATAL
 exporters:
+  clickhouse/machines:
+    database: atlhyper
+    endpoint: tcp://127.0.0.1:9000?compress=lz4&dial_timeout=10s
+    logs_table_name: otel_logs_machines
+    metrics_table_name: otel_metrics
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 24h
+      max_interval: 30s
+    sending_queue:
+      batch:
+        flush_timeout: 5s
+        min_size: 512
+      block_on_overflow: true
+      num_consumers: 2
+      queue_size: 20480
+      sizer: items
+    timeout: 10s
+    traces_table_name: otel_traces
+    ttl: 168h
   clickhouse:
     endpoint: tcp://127.0.0.1:9000?dial_timeout=10s&compress=lz4
     database: atlhyper
@@ -696,6 +774,18 @@ service:
       - resource
       exporters:
       - clickhouse
+    logs/machines:
+      exporters:
+      - clickhouse/machines
+      processors:
+      - memory_limiter
+      - filter/unwritable
+      - transform/machines
+      - resource/machine_logs
+      - resource
+      - transform/machine_logs
+      receivers:
+      - otlp/machines
     metrics/machines:
       receivers:
         - otlp/machines
