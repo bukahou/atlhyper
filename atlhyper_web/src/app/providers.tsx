@@ -32,18 +32,18 @@ function DocumentLanguage() {
   return <meta name="description" content={ROOT_TEXTS[language].description} />;
 }
 
-/** 登录结束：刚改过密码的去登录页，在那里交代；别的提示一次，给去登录的按钮（登录后回到当前页） */
+/** 登录结束：刚改过密码的、该回外部登录那边确认一次的，去登录页，在那里交代；别的提示一次，给去登录的按钮。登录后回到当前页 */
 function SessionExpiryNotice() {
   const { t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const onExpired = useCallback(
     () => {
-      if (useAuthStore.getState().passwordChange) return router.replace(paths.login(paths.account()));
-      toast(t.ui.common.sessionExpired, {
-        duration: Infinity,
-        action: { label: t.ui.common.login, onClick: () => router.push(paths.login(pathname + window.location.search)) },
-      });
+      const { passwordChange, signInAgain } = useAuthStore.getState();
+      if (passwordChange) return router.replace(paths.login(paths.account()));
+      const signIn = paths.login(pathname + window.location.search);
+      if (signInAgain) return pathname === paths.login() ? undefined : router.replace(signIn); // 已经在登录页上的留在原地，要回到哪没变
+      toast(t.ui.common.sessionExpired, { duration: Infinity, action: { label: t.ui.common.login, onClick: () => router.push(signIn) } });
     },
     [t, router, pathname],
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSessionToken, SessionUnavailableError, type RefreshResult } from "./session-token";
+import { createSessionToken, SessionUnavailableError, type RefreshResult, type SignInAgain } from "./session-token";
 
 const user = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const, kind: "local" as const };
 
@@ -15,7 +15,7 @@ function harness(opts: { loggedIn?: boolean; results?: RefreshResult[] } = {}) {
       }),
   );
   const onRenewed = vi.fn();
-  const onExpired = vi.fn(() => {
+  const onExpired = vi.fn<(again?: SignInAgain) => void>(() => {
     loggedIn = false;
   });
   const s = createSessionToken({ requestRefresh, now: () => now, isLoggedIn: () => loggedIn, onRenewed, onExpired });
@@ -68,6 +68,19 @@ describe("访问令牌：只放内存，快到期就换", () => {
     const first = h.s.ensure();
     await h.answer();
     expect(await first).toBe("a1");
+  });
+
+  it("该回那边确认一次了：说清用哪一家重新登录；别的原因结束的不带", async () => {
+    const h = harness({ results: [{ kind: "rejected", signInAgain: { provider: "corp" } }] });
+    const first = h.s.ensure();
+    await h.answer();
+    expect(await first).toBeNull();
+    expect(h.onExpired.mock.calls).toEqual([[{ provider: "corp" }]]);
+    const other = harness({ results: [{ kind: "rejected" }] });
+    const second = other.s.ensure();
+    await other.answer();
+    await second;
+    expect(other.onExpired.mock.calls).toEqual([[undefined]]);
   });
 
   it("换不到（登录已过期 / 退出 / 作废）：回到访客，只提示一次", async () => {

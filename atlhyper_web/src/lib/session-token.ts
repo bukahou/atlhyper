@@ -14,7 +14,10 @@ import type { components } from "@/types/api.gen";
 
 export type SessionData = components["schemas"]["SessionData"];
 
-export type RefreshResult = { kind: "ok"; session: SessionData } | { kind: "rejected" } | { kind: "failed"; /** 没人回答（网络断、后端正在重启）；false = 后端回了，只是这次换不了 */ unreachable: boolean };
+/** 用外部账号登录的，该回那边确认一次了：用哪一家重新登录（空 = 那一家已经不在了，或说不准） */
+export type SignInAgain = NonNullable<components["schemas"]["SessionEndedFailure"]["signInAgain"]>;
+
+export type RefreshResult = { kind: "ok"; session: SessionData } | { kind: "rejected"; signInAgain?: SignInAgain } | { kind: "failed"; /** 没人回答（网络断、后端正在重启）；false = 后端回了，只是这次换不了 */ unreachable: boolean };
 
 /** 刷新暂时做不了：这次请求不发（发出去会被当成访客，拿到的不是这个人该看的） */
 export class SessionUnavailableError extends Error {
@@ -32,8 +35,8 @@ export interface SessionTokenDeps {
   isLoggedIn: () => boolean;
   /** 换到了：更新显示的用户 */
   onRenewed: (session: SessionData) => void;
-  /** 换不到，或登录就此结束：清掉本地登录态并提示 */
-  onExpired: () => void;
+  /** 换不到，或登录就此结束：清掉本地登录态并提示；signInAgain = 因为该回外部登录那边确认了 */
+  onExpired: (signInAgain?: SignInAgain) => void;
   /** 跨标签页串行（同一浏览器几个标签页同时换时一个一个来）；没有时直接执行 */
   withLock?: <T>(run: () => Promise<T>) => Promise<T>;
 }
@@ -84,7 +87,7 @@ export function createSessionToken(deps: SessionTokenDeps): SessionToken {
         }
         if (result.kind === "rejected") {
           clear();
-          deps.onExpired();
+          deps.onExpired(result.signInAgain);
           return null;
         }
         throw new SessionUnavailableError(result.unreachable);

@@ -36,6 +36,15 @@ describe("续期碰上登录刚换成新的一条（别的标签页确认了身�
   });
 });
 
+describe("续期被拒", () => {
+  it("该回那边确认一次了：带着用哪一家重新登录，那一家不在了时为空；普通的过期不带", async () => {
+    for (const again of [{ provider: "corp" }, { provider: "" }, undefined]) {
+      fetchMock.mockResolvedValueOnce(answer(401, { error: "x", code: "session_expired", ...(again && { signInAgain: again }) }));
+      expect(await requestSessionRefresh()).toEqual({ kind: "rejected", signInAgain: again });
+    }
+  });
+});
+
 describe("做一件会让现在的登录不再算数的事", () => {
   beforeEach(() => {
     connectSession({ isLoggedIn: () => true, onRenewed: () => {}, onExpired: () => {} });
