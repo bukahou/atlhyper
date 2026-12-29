@@ -35,6 +35,21 @@ func TestNodeHistoryFromTimeline_Network(t *testing.T) {
 	}
 }
 
+// 刚接上、CPU 还没有数的那一份不进曲线：画成 0 会像是突然闲下来
+func TestNodeHistoryFromTimeline_SkipsPending(t *testing.T) {
+	at := time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC)
+	entry := func(at time.Time, n metrics.NodeMetrics) cluster.OTelEntry {
+		return cluster.OTelEntry{Timestamp: at, Snapshot: &cluster.OTelSnapshot{MetricsNodes: []metrics.NodeMetrics{n}}}
+	}
+	data := buildNodeHistoryFromTimeline([]cluster.OTelEntry{
+		entry(at, metrics.NodeMetrics{NodeName: "n1", Pending: []string{metrics.SectionCPU}}),
+		entry(at.Add(30*time.Second), metrics.NodeMetrics{NodeName: "n1", CPU: metrics.NodeCPU{UsagePct: 12}}),
+	}, "n1")
+	if len(data["cpu"]) != 1 || data["cpu"][0].Value != 12 || len(data["network"]) != 1 {
+		t.Errorf("只该有后一份：%+v", data)
+	}
+}
+
 // 系统盘是 LVM 卷时读写取不到：响应写明原因，页面不留一张空图
 func TestDiskIOUnavailable_LVMVolume(t *testing.T) {
 	lvm := metrics.NodeMetrics{NodeName: "n1", Disks: []metrics.NodeDisk{{Device: "/dev/sda1", MountPoint: "/boot"}, {Device: "/dev/mapper/vg0-root", MountPoint: "/"}}}

@@ -46,6 +46,11 @@ type NodeMetrics struct {
 	// 消费方（Master convert / 前端）遇到列出的 section 必须按
 	// 「无数据」处理（nil 格子 / 灰色占位），不得当作零值渲染。
 	Unavailable []string `json:"unavailable,omitempty"`
+
+	// Pending 还没有数的几类（取值见 Section* 常量）：里面靠两次采样算出来的（用量占比、每秒多少）还算不出，
+	// 刚装好、刚接上的头一分钟就是这样。那几个字段是零值，⛔ 不当真的 0；同一类里的瞬时值（负载、磁盘占用）照常。
+	// 旧版 Station 不带
+	Pending []string `json:"pending,omitempty"`
 }
 
 // 采集 section 键 —— Agent 声明失败与 Master 判定共用，禁止散写字符串。

@@ -1,6 +1,9 @@
 package metrics
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // SummarizeNodes 由节点列表派生集群概览 —— 纯函数，不查库。
 //
@@ -17,29 +20,36 @@ func SummarizeNodes(nodes []NodeMetrics) *Summary {
 		return s
 	}
 
-	var sumCPU, sumMem, maxCPU, maxMem, maxTemp float64
+	// 还没有数的、没采到的不当 0 算进去
+	var cpu, mem usageStats
+	var maxTemp float64
 	for i := range nodes {
 		nm := &nodes[i]
-		sumCPU += nm.CPU.UsagePct
-		sumMem += nm.Memory.UsagePct
-		if nm.CPU.UsagePct > maxCPU {
-			maxCPU = nm.CPU.UsagePct
+		if nm.HasRates(SectionCPU) {
+			cpu.add(nm.CPU.UsagePct)
 		}
-		if nm.Memory.UsagePct > maxMem {
-			maxMem = nm.Memory.UsagePct
+		if !slices.Contains(nm.Unavailable, SectionMemory) {
+			mem.add(nm.Memory.UsagePct)
 		}
-		if nm.Temperature.CPUTempC > maxTemp {
-			maxTemp = nm.Temperature.CPUTempC
-		}
+		maxTemp = max(maxTemp, nm.Temperature.CPUTempC)
 	}
 
-	n := float64(len(nodes))
-	s.AvgCPUPct = roundTo(sumCPU/n, 2)
-	s.AvgMemPct = roundTo(sumMem/n, 2)
-	s.MaxCPUPct = roundTo(maxCPU, 2)
-	s.MaxMemPct = roundTo(maxMem, 2)
+	s.AvgCPUPct, s.MaxCPUPct = cpu.avgAndMax()
+	s.AvgMemPct, s.MaxMemPct = mem.avgAndMax()
 	s.MaxCPUTemp = roundTo(maxTemp, 1)
 	return s
+}
+
+// usageStats 几台节点的用量：合计、最高、有几台
+type usageStats struct{ sum, max, n float64 }
+
+func (u *usageStats) add(pct float64) { u.sum, u.max, u.n = u.sum+pct, max(u.max, pct), u.n+1 }
+
+func (u *usageStats) avgAndMax() (avg, highest float64) {
+	if u.n == 0 {
+		return 0, 0
+	}
+	return roundTo(u.sum/u.n, 2), roundTo(u.max, 2)
 }
 
 // roundTo 四舍五入到指定小数位（NaN/Inf → 0，与 agent 查询层的同名函数一致）

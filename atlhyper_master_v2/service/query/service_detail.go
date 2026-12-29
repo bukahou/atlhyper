@@ -20,12 +20,16 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// GetServiceDetail 一个服务的详情；没有快照，或链路里（含最近 7 天见过的）没有、也没有同名带选择器的 K8s Service 时返回 (nil, nil)。
+// GetServiceDetail 一个服务的详情；没有快照，或链路里（含最近 7 天见过的）没有、也没有同名带选择器的 K8s Service 时返回 (nil, nil)；
+// 存储还没就绪、没查到时 model.ErrSnapshotNotReady。
 // env 为 nil = 没指定环境：只有一个环境时就用它，有几个时 EnvironmentRequired（链路那几部分不合在一起算）；指向一个值 = 看这个环境（空串 = 未标环境）
 func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
+	}
+	if apmUnread(snap, win, cluster.OTelSignalAPMServices) {
+		return nil, model.ErrSnapshotNotReady
 	}
 	// 引擎的实体按最新的快照建：不带环境时按最新快照里这个服务的环境认实体（只有一个环境时就是它）
 	live := snap

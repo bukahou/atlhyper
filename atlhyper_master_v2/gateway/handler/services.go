@@ -117,7 +117,7 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.ListServiceRows(ctx, clusterID, win, env)
 	done(err)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "读取服务列表失败")
+		writeServicesError(w, err, "读取服务列表失败")
 		return
 	}
 	if out == nil {
@@ -125,6 +125,15 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// writeServicesError 存储还没就绪、这几份没查到时 404 no_snapshot（不是「没有服务」，也不是「没有这个服务」），其余 500
+func writeServicesError(w http.ResponseWriter, err error, msg string) {
+	if errors.Is(err, model.ErrSnapshotNotReady) {
+		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "数据尚未就绪")
+		return
+	}
+	writeError(w, http.StatusInternalServerError, msg)
 }
 
 // Detail GET /api/v2/observe/services/{namespace}/{name}：一个服务的详情（name 是链路里的服务名或 K8s Service 名）；两边都没有时 404 not_found
@@ -153,7 +162,7 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetServiceDetail(ctx, clusterID, ns, name, win, env)
 	done(err)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "读取服务详情失败")
+		writeServicesError(w, err, "读取服务详情失败")
 		return
 	}
 	if out == nil {
@@ -178,7 +187,7 @@ func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetServiceMap(ctx, clusterID, win)
 	done(err)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "读取依赖图失败")
+		writeServicesError(w, err, "读取依赖图失败")
 		return
 	}
 	if out == nil {

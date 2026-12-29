@@ -42,7 +42,7 @@ func flushRow(host, device string, flushes, spent float64, seconds int) string {
 func diskOf(t *testing.T, r *metricsRepository, host string) metrics.NodeDisk {
 	t.Helper()
 	var nm metrics.NodeMetrics
-	if err := r.fillDisks(context.Background(), host, &nm); err != nil {
+	if _, err := r.fillDisks(context.Background(), host, &nm); err != nil {
 		t.Fatalf("刷写查不到不该让整台的磁盘失败：%v", err)
 	}
 	if len(nm.Disks) != 1 || nm.Disks[0].AwaitWriteMs != 0.6 {

@@ -362,3 +362,20 @@ func TestConcentrator_APMSeriesPerEnvironment(t *testing.T) {
 		}
 	}
 }
+
+// CPU 还没有数、没采到的那一份不进曲线：不把它画成 0，后面有数的一分钟照常
+func TestConcentrator_SkipsNodesWithoutCPU(t *testing.T) {
+	c := NewConcentrator()
+	at := time.Now().Truncate(time.Minute).Add(-3 * time.Minute)
+	node := metrics.NodeMetrics{NodeName: "node-1", Memory: metrics.NodeMemory{UsagePct: 50}}
+	node.Pending = []string{metrics.SectionCPU}
+	c.Ingest([]metrics.NodeMetrics{node}, nil, nil, at)
+	node.Pending, node.Unavailable = nil, []string{metrics.SectionCPU}
+	c.Ingest([]metrics.NodeMetrics{node}, nil, nil, at.Add(time.Minute))
+	node.Unavailable, node.CPU.UsagePct = nil, 20
+	c.Ingest([]metrics.NodeMetrics{node}, nil, nil, at.Add(2*time.Minute))
+	series := c.FlushNodeSeries()
+	if len(series) != 1 || len(series[0].Points) != 1 || series[0].Points[0].CPUPct != 20 {
+		t.Errorf("只该有最后那一分钟：%+v", series)
+	}
+}

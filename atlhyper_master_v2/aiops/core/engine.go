@@ -176,11 +176,11 @@ func (e *engine) OnSnapshot(clusterID string) {
 	}
 
 	// 2. 清理已不存在于快照中的实体基线状态（防止滚动更新后旧 Pod 状态残留）。
-	// 快照没带 OTel（Agent 刚启动、第一份还没查完 ClickHouse 等）时，服务、入口、日志的实体都不在活跃集合里，
+	// 快照没带 OTel（Agent 刚启动、第一份还没查完 ClickHouse 等）、存储还没就绪时，服务、入口、日志的实体都不在活跃集合里，
 	// 不能据此判定它们消失：这一轮只判 K8s 来的 Pod 与节点。监控数据断着（采集器停了）时窗口走空，同样不能当成它们消失
 	activeKeys := extractActiveEntityKeys(snap, otel, names)
 	var judged func(entityKey string) bool
-	if otel == nil || telemetry.Broken {
+	if otel == nil || telemetry.Broken || listsMissing(otel) {
 		judged = isK8sOnlyEntity
 	}
 	if removed := e.stateManager.CleanupStaleEntities(clusterID, activeKeys, judged); removed > 0 {

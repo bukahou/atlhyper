@@ -182,6 +182,15 @@ func TestService_Build(t *testing.T) {
 	}
 }
 
+// 头一分钟 CPU 还没有数、内存有：不说「没有节点读数」，也不说「资源充裕」
+func TestInfraInsight_CPUPending(t *testing.T) {
+	two, mem := 2, 61.0
+	got := infraInsight(infraInput{summary: &model.InfraSummary{NodeUsage: model.NodeUsage{TotalNodes: &two, OnlineNodes: &two, AvgMemPct: &mem}, CPUPending: true}, health: &model.HardwareHealthResponse{}})
+	if got.Tone != model.ToneUnknown || got.Headline.Code != CodeInfraCPUPending || len(got.Detail) != 0 {
+		t.Errorf("%+v", got)
+	}
+}
+
 // 没有节点读数：说不知道，⛔ 不拿 0 判成「资源充裕」、不写「CPU 用了 0%」。集群底层、硬件那几句照说；
 // K8s 说有节点没就绪时照样先说离线；连有几台都不知道时也不说「0 个节点都在线」
 func TestInfraInsight_NoNodeReadings(t *testing.T) {

@@ -81,6 +81,34 @@ func TestServices_Responses(t *testing.T) {
 	}
 }
 
+type unreadServices struct{ fakeServiceList }
+
+func (unreadServices) ListServiceRows(context.Context, string, *model.APMWindow, *string) (*model.ServiceListView, error) {
+	return nil, model.ErrSnapshotNotReady
+}
+func (unreadServices) GetServiceDetail(context.Context, string, string, string, *model.APMWindow, *string) (*model.ServiceDetailView, error) {
+	return nil, model.ErrSnapshotNotReady
+}
+func (unreadServices) GetServiceMap(context.Context, string, *model.APMWindow) (*model.ServiceMapView, error) {
+	return nil, model.ErrSnapshotNotReady
+}
+
+// 存储还没就绪、没查到：404 no_snapshot（页面说还没有数据），不是 500，也不是「没有这个服务」
+func TestServices_StoreNotReady(t *testing.T) {
+	h := NewServicesHandler(unreadServices{}, nil)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/observe/services", h.List)
+	mux.HandleFunc("GET /api/v2/observe/services/map", h.Map)
+	mux.HandleFunc("GET /api/v2/observe/services/{namespace}/{name}", h.Detail)
+	for _, path := range []string{"/api/v2/observe/services", "/api/v2/observe/services/map", "/api/v2/observe/services/shop/checkout"} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path+"?cluster_id=c1", nil))
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), string(CodeNoSnapshot)) {
+			t.Errorf("%s：%d %s", path, rec.Code, rec.Body)
+		}
+	}
+}
+
 func TestServiceDetail_Responses(t *testing.T) {
 	d := &model.ServiceDetailView{
 		ViaK8sService: &model.ServiceNameRef{Namespace: "shop-dev", Name: "checkout-api"},

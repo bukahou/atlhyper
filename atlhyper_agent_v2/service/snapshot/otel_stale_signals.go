@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"context"
 	"time"
 
 	"AtlHyper/model_v3/cluster"
@@ -51,4 +52,19 @@ func (m *otelSignalMemory) staleSignals(failed map[string]bool, snap *cluster.OT
 		out = append(out, cluster.StaleKind{Kind: signal, LastSuccessAt: m.lastOK[signal], Unavailable: !otelSignalPresent(snap, signal)})
 	}
 	return out
+}
+
+// storeReadiness 存监控数据的库从启动起就绪过没有
+type storeReadiness interface {
+	Ready(ctx context.Context) bool
+}
+
+// storeNotReady 存储从启动起还没就绪过时的那一份：各路都标没查到，一个数都没有。
+// 主控据此说「查不了」：不当成没有服务、没有请求，也不当成没有装
+func (s *snapshotService) storeNotReady() *cluster.OTelSnapshot {
+	snap := &cluster.OTelSnapshot{NodeAgentsInstalled: s.nodeAgents}
+	for _, signal := range trackedOTelSignals {
+		snap.StaleSignals = append(snap.StaleSignals, cluster.StaleKind{Kind: signal, Unavailable: true})
+	}
+	return snap
 }

@@ -31,6 +31,7 @@ export const infraJa: typeof infraZh = {
   stats: {
     cpu: "CPU",
     cpuNote: "全 {cores} コア、要求済み {pct}%",
+    cpuNotYet: "まだ値がありません。30 秒ほどお待ちください",
     memory: "メモリ",
     memoryNote: "全 {total}、要求済み {pct}%",
     disk: "ディスク",
@@ -50,6 +51,8 @@ export const infraJa: typeof infraZh = {
     empty: "ノードのメトリクスはまだありません。",
     emptyUnheard: "ノードのメトリクスはまだありません。各ノードに Agent は入っているので、Station に届いていない可能性が高いです。いずれかの Agent の collector のログを確認してください。",
     noReading: "—",
+    /** 刚开始采，要两次采样才算得出 */
+    notYet: "まだ値なし",
   },
   nic: {
     tags: { dropped: "{n} 回切断", down: "切断中", steady: "切断なし", unlinked: "未接続", unknown: "不明" },

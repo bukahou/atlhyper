@@ -40,3 +40,18 @@ func TestSummarizeNodes_AvgMaxAndRounding(t *testing.T) {
 		t.Errorf("TotalNodes/OnlineNodes = %d/%d, want 3/3", s.TotalNodes, s.OnlineNodes)
 	}
 }
+
+// 还没有数的、没采到的不当 0 算进平均与最高
+func TestSummarizeNodes_SkipsUnknown(t *testing.T) {
+	nodes := []NodeMetrics{
+		{CPU: NodeCPU{UsagePct: 40}, Memory: NodeMemory{UsagePct: 50}},
+		{Memory: NodeMemory{UsagePct: 70}, Pending: []string{SectionCPU}},
+		{CPU: NodeCPU{UsagePct: 20}, Unavailable: []string{SectionMemory}},
+	}
+	if s := SummarizeNodes(nodes); s.TotalNodes != 3 || s.AvgCPUPct != 30 || s.MaxCPUPct != 40 || s.AvgMemPct != 60 || s.MaxMemPct != 70 {
+		t.Errorf("只平均有数的：%+v", *s)
+	}
+	if s := SummarizeNodes(nodes[1:2]); s.TotalNodes != 1 || s.AvgCPUPct != 0 || s.AvgMemPct != 70 {
+		t.Errorf("一台都没有数时不出错：%+v", *s)
+	}
+}

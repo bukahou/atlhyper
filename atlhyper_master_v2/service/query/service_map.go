@@ -21,11 +21,15 @@ import (
 // entryWindowSeconds 入口的状态按最近多长一段判：快照里的入口数据是 Agent 按这么久查的
 const entryWindowSeconds = int(slo.IngressRecentWindow / time.Second)
 
-// GetServiceMap 依赖图；集群还没有快照时返回 (nil, nil)，有快照但没有拓扑数据时节点与线都是空的
+// GetServiceMap 依赖图；集群还没有快照时返回 (nil, nil)，有快照但没有拓扑数据时节点与线都是空的，
+// 存储还没就绪、没查到时 model.ErrSnapshotNotReady
 func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
+	}
+	if apmUnread(snap, win, cluster.OTelSignalTopology) {
+		return nil, model.ErrSnapshotNotReady
 	}
 	window := apmDataWindow(snap, win)
 	snap = withAPMWindow(snap, win)

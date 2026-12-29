@@ -5,24 +5,25 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
 
 // ListNodeMetricsViews 节点指标附上派生值与等级（阈值见 metrics_thresholds.go）。
-// 集群还没有快照时返回 model.ErrSnapshotNotReady；在上报、只是一台节点都没有读数时是空的一张表。
+// 集群还没有快照、存储还没就绪时返回 model.ErrSnapshotNotReady；在上报、只是一台节点都没有读数时是空的一张表。
 func (q *OTelQuery) ListNodeMetricsViews(_ context.Context, clusterID string) ([]model.NodeMetricsView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
 		return nil, err
 	}
 	readings := nodeReadings(snap)
-	if readings == nil && (snap == nil || snap.OTel == nil) {
+	if readings == nil && (snap == nil || snap.OTel == nil || snap.OTel.Unread(cluster.OTelSignalNodeMetrics)) {
 		return nil, model.ErrSnapshotNotReady
 	}
 	return buildNodeViews(snap, readings), nil
 }
 
-// nodeMetricsView 单节点：采集项没采到的读数等级为 unknown，⛔ 不按零值判成正常
+// nodeMetricsView 单节点：采集项没采到、还没有数的读数等级为 unknown，⛔ 不按零值判成正常
 func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 	un := unavailableSections(nm)
 	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm), NIC: nodeNICView(nm)}
@@ -44,9 +45,11 @@ func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 		FileFD: model.HardwareUnknown, Conntrack: model.HardwareUnknown,
 		ProcsBlocked: model.HardwareUnknown, TimeSync: model.HardwareUnknown, Entropy: model.HardwareUnknown,
 	}
-	if !un[metrics.SectionCPU] {
+	if nm.HasRates(metrics.SectionCPU) {
 		lv.CPU = model.ResourceLevel(nm.CPU.UsagePct)
 		lv.IOWait = model.WarnWhen(nm.CPU.IOWaitPct > iowaitWarnPct)
+	}
+	if !un[metrics.SectionCPU] {
 		if nm.CPU.Cores > 0 {
 			perCore := hwRound(nm.CPU.Load1/float64(nm.CPU.Cores), 2)
 			view.CPULoadPerCore = &perCore
@@ -68,17 +71,20 @@ func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 		lv.Disks[i] = model.NodeDiskLevels{
 			Usage:  model.ResourceLevel(d.UsagePct),
 			Inode:  model.ResourceLevel(d.InodeUsagePct),
-			IOUtil: model.ResourceLevel(d.IOUtilPct),
+			IOUtil: model.HardwareUnknown,
+		}
+		if nm.HasRates(metrics.SectionDisks) {
+			lv.Disks[i].IOUtil = model.ResourceLevel(d.IOUtilPct)
 		}
 	}
-	if !un[metrics.SectionPSI] {
+	if nm.HasRates(metrics.SectionPSI) {
 		psi := func(v float64) model.HardwareStatus { return model.LevelByThreshold(v, psiWarnPct, psiCritPct) }
 		lv.PSI = model.NodePSILevels{
 			CPUSome: psi(nm.PSI.CPUSomePct), MemSome: psi(nm.PSI.MemSomePct), MemFull: psi(nm.PSI.MemFullPct),
 			IOSome: psi(nm.PSI.IOSomePct), IOFull: psi(nm.PSI.IOFullPct),
 		}
 	}
-	if !un[metrics.SectionVMStat] {
+	if nm.HasRates(metrics.SectionVMStat) {
 		// 有换页就值得看一眼（K8s 节点默认不开 swap）
 		lv.VMStat = model.NodeVMStatLevels{
 			MajorFaults: model.CritWhen(nm.VMStat.PgMajFaultPerSec > majorFaultCritPerSec),

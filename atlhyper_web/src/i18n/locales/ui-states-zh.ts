@@ -69,7 +69,6 @@ export const statesZh = {
   // {need}：要哪一级才能看（useLockText）；{hint}：登录 / 请管理员开通
   demoBanner: "这一页是演示数据：{need}。{hint}",
   stale: "数据旧了 · 最后是 {time}",
-  staleNever: "数据旧了 · 这个来源还没有过数据",
   // 资源列表这一类这一轮采没采到（按后端给的 collection.state / reason）
   collection: {
     reused: "这一轮没采到，显示的是 {time} 采到的",

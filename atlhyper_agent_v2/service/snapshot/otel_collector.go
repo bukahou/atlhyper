@@ -45,6 +45,12 @@ func (s *snapshotService) RefreshOTel(ctx context.Context) {
 	if s.otelSummaryRepo == nil && s.dashboardRepo == nil {
 		return
 	}
+	if s.store != nil && !s.store.Ready(ctx) {
+		if ctx.Err() == nil {
+			s.otelLatest.Store(s.storeNotReady())
+		}
+		return
+	}
 	if snap := s.getOTelSnapshot(ctx); snap != nil && ctx.Err() == nil {
 		s.otelLatest.Store(snap)
 	}
@@ -332,7 +338,10 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 	if s.serviceWorkloads != nil {
 		snapshot.ServiceWorkloads = s.serviceWorkloads.observe(rootCtx, now, snapshot.APMServices)
 	}
-	snapshot.NodeAgentsInstalled = !s.nodeAgentsSince.IsZero()
+	if s.nodeAgents && s.nodeAgentsSince.IsZero() && snapshot.MetricsNodes != nil {
+		s.nodeAgentsSince = now
+	}
+	snapshot.NodeAgentsInstalled = s.nodeAgents
 	// 查到了、一台都没有（nil 是没查到）
 	snapshot.NodeMetricsOverdue = snapshot.MetricsNodes != nil && len(snapshot.MetricsNodes) == 0 && chquery.NodeMetricsDue(s.nodeAgentsSince, now)
 	if hasError {

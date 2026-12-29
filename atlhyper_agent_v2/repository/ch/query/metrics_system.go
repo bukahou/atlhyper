@@ -9,8 +9,8 @@ import (
 	"AtlHyper/model_v3/metrics"
 )
 
-// fillPSI 填充 Pressure Stall Info
-func (r *metricsRepository) fillPSI(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
+// fillPSI 填充 Pressure Stall Info；rated = 算得出来（要两次采样；内核没开 PSI 的机器一直没有）
+func (r *metricsRepository) fillPSI(ctx context.Context, ip string, nm *metrics.NodeMetrics) (rated bool, err error) {
 	skips := newScanSkips("fillPSI")
 	defer skips.report()
 	query := `
@@ -30,7 +30,7 @@ func (r *metricsRepository) fillPSI(ctx context.Context, ip string, nm *metrics.
 	`
 	rows, err := r.client.Query(ctx, query, ip)
 	if err != nil {
-		return err
+		return rated, err
 	}
 	defer rows.Close()
 
@@ -41,6 +41,7 @@ func (r *metricsRepository) fillPSI(ctx context.Context, ip string, nm *metrics.
 			skips.add(err)
 			continue
 		}
+		rated = true
 		pct := roundTo(clamp(rate*100, 0, 100), 2)
 		switch name {
 		case "node_pressure_cpu_waiting_seconds_total":
@@ -55,12 +56,12 @@ func (r *metricsRepository) fillPSI(ctx context.Context, ip string, nm *metrics.
 			nm.PSI.IOFullPct = pct
 		}
 	}
-	return nil
+	return rated, nil
 }
 
-// fillVMStat 填充 VMStat + Softnet
+// fillVMStat 填充 VMStat + Softnet；rated = 算得出来（要两次采样）
 // vmstat 指标在 gauge 表（OTel collector 将其归类为 gauge），softnet 在 sum 表
-func (r *metricsRepository) fillVMStat(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
+func (r *metricsRepository) fillVMStat(ctx context.Context, ip string, nm *metrics.NodeMetrics) (rated bool, err error) {
 	skips := newScanSkips("fillVMStat")
 	defer skips.report()
 	rateQuery := `
@@ -96,6 +97,7 @@ func (r *metricsRepository) fillVMStat(ctx context.Context, ip string, nm *metri
 				skips.add(err)
 				continue
 			}
+			rated = true
 			switch name {
 			case "node_vmstat_pgfault":
 				nm.VMStat.PgFaultPerSec = roundTo(rate, 2)
@@ -114,7 +116,7 @@ func (r *metricsRepository) fillVMStat(ctx context.Context, ip string, nm *metri
 		rows.Close()
 	}
 
-	return firstErr
+	return rated, firstErr
 }
 
 // unameQuery 取某节点最近一条 uname 标签。

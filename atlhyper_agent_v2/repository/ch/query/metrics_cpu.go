@@ -8,8 +8,8 @@ import (
 	"AtlHyper/model_v3/metrics"
 )
 
-// fillCPU 填充 CPU 指标
-func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
+// fillCPU 填充 CPU 指标；rated = 用量算得出来（要两次采样）
+func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.NodeMetrics) (rated bool, err error) {
 	skips := newScanSkips("fillCPU")
 	defer skips.report()
 	// CPU usage from rate of node_cpu_seconds_total
@@ -24,7 +24,7 @@ func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.
 	`
 	rows, err := r.client.Query(ctx, query, ip)
 	if err != nil {
-		return err
+		return rated, err
 	}
 	defer rows.Close()
 
@@ -57,7 +57,7 @@ func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.
 	`
 	r.client.QueryRow(ctx, coreQuery, ip).Scan(&coreCount)
 
-	if totalRate > 0 {
+	if rated = totalRate > 0; rated {
 		nm.CPU.UsagePct = roundTo(clamp((1-modeRates["idle"]/totalRate)*100, 0, 100), 2)
 		nm.CPU.UserPct = roundTo(safeDivPct(modeRates["user"], totalRate), 2)
 		nm.CPU.SystemPct = roundTo(safeDivPct(modeRates["system"], totalRate), 2)
@@ -76,7 +76,7 @@ func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.
 	`
 	loadRows, err := r.client.Query(ctx, loadQuery, ip)
 	if err != nil {
-		return err
+		return rated, err
 	}
 	defer loadRows.Close()
 
@@ -113,7 +113,7 @@ func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.
 		ORDER BY cpu
 	`, ip)
 	if err != nil {
-		return err
+		return rated, err
 	}
 	defer freqRows.Close()
 	for freqRows.Next() {
@@ -127,5 +127,5 @@ func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.
 			nm.CPU.FreqMaxHz = maxv
 		}
 	}
-	return nil
+	return rated, nil
 }

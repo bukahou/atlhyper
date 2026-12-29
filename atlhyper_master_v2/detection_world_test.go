@@ -94,10 +94,15 @@ type sceneWorld struct {
 	attempts map[string][]probe.Attempt
 	// queriesFail 遥测的存储查不了；collectorStopped 采集器停了：查得了，只是没有新数据；offline Agent 联系不上
 	queriesFail, collectorStopped, offline bool
+	// storeDown Station 刚起来、存储还没就绪过：各路都标没查到，也没有上一份（与 queriesFail 一起设）
+	storeDown bool
 	// oldAgent 旧版 Agent：服务统计不带每一分钟自己的数
 	oldAgent bool
 	claimWorld
 }
+
+// otelSignals Station 标得出查没查到的几路
+var otelSignals = []string{cluster.OTelSignalAPMServices, cluster.OTelSignalLogs, cluster.OTelSignalRuntime, cluster.OTelSignalNodeMetrics, cluster.OTelSignalIngressSLO, cluster.OTelSignalTopology}
 
 func newSceneWorld(seed uint64) *sceneWorld {
 	now := time.Now()
@@ -298,9 +303,14 @@ func (w *sceneWorld) attach(snap *cluster.ClusterSnapshot, now time.Time) {
 	case w.justStarted:
 		w.justStarted, w.otel = false, nil
 		return
+	case w.storeDown:
+		w.otel = &cluster.OTelSnapshot{}
+		for _, kind := range otelSignals {
+			w.otel.StaleSignals = append(w.otel.StaleSignals, cluster.StaleKind{Kind: kind, Unavailable: true})
+		}
 	case w.queriesFail: // 查不了：沿用上一次查到的，并标出是哪几路
 		w.otel.StaleSignals, w.otel.Freshness = nil, &cluster.SignalFreshness{}
-		for _, kind := range []string{cluster.OTelSignalAPMServices, cluster.OTelSignalLogs, cluster.OTelSignalRuntime, cluster.OTelSignalNodeMetrics, cluster.OTelSignalIngressSLO, cluster.OTelSignalTopology} {
+		for _, kind := range otelSignals {
 			w.otel.StaleSignals = append(w.otel.StaleSignals, cluster.StaleKind{Kind: kind, LastSuccessAt: w.otelAt})
 		}
 	case w.otel == nil || w.otelAt != w.filled:

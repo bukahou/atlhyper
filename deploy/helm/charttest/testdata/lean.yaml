@@ -174,8 +174,9 @@ spec:
 # Source: atlhyper/templates/station/statefulset.yaml
 # 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控
 #
-# 起：生成采集器的配置 → ClickHouse → 采集器 → Station。前一个的启动探针过了才起下一个，所以采集器建表时 ClickHouse 已经能用、Station 查的时候表已经在。
-# 停：倒着来，Station 停完了采集器才停，它把手里的数据写完 ClickHouse 才停
+# 起：生成采集器的配置 → Station → ClickHouse → 采集器（主容器）。Station 在存储前面：存储起不来时 K8s 的状态照样上报，
+# 集群不会从页面上掉线；链路、日志、指标等存储好了自己就有。ClickHouse 的启动探针过了才起采集器，它建表时 ClickHouse 已经能用。
+# 停：主容器先停，再倒着停 sidecar。采集器把手里的数据写完，ClickHouse 才停，Station 最后
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
