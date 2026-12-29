@@ -75,7 +75,14 @@ func TestRealCluster(t *testing.T) {
 	t.Run("服务：按比例送的乘得回来，转过来的不记成采集器", func(t *testing.T) { services(t, c) })
 	t.Run("环境体检", func(t *testing.T) { environment(t, c, kind.name, kind.coarse) })
 	t.Run("节点、容器、日志、探测、集群底层", func(t *testing.T) { restOfThePages(t, c) })
-	t.Run("没有误报的事件", func(t *testing.T) { incidents(t, c) })
+	t.Run("没有误报的事件", func(t *testing.T) {
+		for _, i := range c.incidents(t) {
+			if !i.on("web") { // 只有 web 真的失败过、真的慢
+				t.Errorf("误报：%+v", i)
+			}
+		}
+	})
+	t.Run("一个入口全在失败时报得出来，只报它", func(t *testing.T) { failing(t, c) })
 	t.Run("AtlHyper 自己没有重启，用了多少内存", func(t *testing.T) { ownPods(t) })
 }
 
@@ -315,23 +322,21 @@ func restOfThePages(t *testing.T, c *client) {
 	})
 }
 
-// incidents 只有 web 真的失败、真的慢；别的对象上有事件就是误报
-func incidents(t *testing.T, c *client) {
-	var list struct {
-		Data []struct {
-			Subject   string       `json:"subject"`
-			Name      string       `json:"subjectName"`
-			Namespace string       `json:"subjectNamespace"`
-			What      model.Phrase `json:"what"`
-		} `json:"data"`
-	}
-	if err := c.get("/api/v2/aiops/incidents", &list, "limit", "100"); err != nil {
-		t.Fatal(err)
-	}
-	for _, i := range list.Data {
-		t.Logf("事件：%s %+v", i.Subject, i.What)
-		if !strings.HasPrefix(i.Name, "web") || i.Namespace != "shop" && i.Name != "web.shop.test" {
-			t.Errorf("误报：%s", i.Subject)
+// failing api 从现在起每个请求都失败：几分钟内要有它的事件，别的对象上不能跟着有
+func failing(t *testing.T, c *client) {
+	const total = 3000 // 五分钟
+	go c.sendUntilClosed("http://api.shop.test", total)
+	eventually(t, 6*time.Minute, func() error {
+		list := c.incidents(t)
+		if !slices.ContainsFunc(list, func(i incident) bool { return i.on("api") }) {
+			return fmt.Errorf("还没有 api 的事件：%+v", list)
+		}
+		return nil
+	})
+	for _, i := range c.incidents(t) {
+		t.Logf("事件：%+v", i)
+		if !i.on("web") && !i.on("api") {
+			t.Errorf("误报：%+v", i)
 		}
 	}
 }

@@ -137,6 +137,38 @@ func (c *client) send(t *testing.T, target string, count, slow, fail int) map[st
 	return out.Statuses
 }
 
+// sendUntilClosed 一直发失败的请求，发完或测试结束（连接断开）为止；不看结果
+func (c *client) sendUntilClosed(target string, count int) {
+	form := url.Values{"url": {target}, "perSecond": {strconv.Itoa(perSecond)}, "count": {strconv.Itoa(count)}, "fail": {strconv.Itoa(count)}}
+	if resp, err := (&http.Client{}).PostForm(c.load+"/send", form); err == nil {
+		resp.Body.Close()
+	}
+}
+
+type incident struct {
+	Subject   string       `json:"subject"`
+	Name      string       `json:"subjectName"`
+	Namespace string       `json:"subjectNamespace"`
+	State     string       `json:"state"`
+	What      model.Phrase `json:"what"`
+}
+
+// on 事件是不是在这个应用上：它的服务、入口、工作负载、Pod，或它的域名
+func (i incident) on(app string) bool {
+	return i.Namespace == "shop" && (i.Name == app || strings.HasPrefix(i.Name, app+"-")) || strings.Contains(i.Name, app+".shop.test")
+}
+
+func (c *client) incidents(t *testing.T) []incident {
+	t.Helper()
+	var list struct {
+		Data []incident `json:"data"`
+	}
+	if err := c.get("/api/v2/aiops/incidents", &list, "limit", "100"); err != nil {
+		t.Fatal(err)
+	}
+	return list.Data
+}
+
 // checkup 环境体检的一份结果
 type checkup struct{ model.EnvironmentCheck }
 
