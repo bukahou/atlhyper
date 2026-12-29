@@ -47,13 +47,18 @@ test.describe("刚在一台 k3s 上装好", () => {
     await expect(page.locator('[data-key="logs"]')).toContainText(t.ui.environment.names.logs);
   });
 
-  test("400 宽放得下：命令折行，不撑出横向滚动", async ({ page, app }) => {
-    await addProbe(page);
-    await page.setViewportSize({ width: 400, height: 860 });
-    await app.open(paths.environment());
-    await expect(page.locator('[data-key="logs"] code')).toBeVisible();
-    await expectFits(page);
-  });
+  for (const language of ["zh", "ja", "en"] as const) {
+    test.describe(language, () => {
+      test.use({ language });
+      test("400 宽放得下：命令折行，不撑出横向滚动", async ({ page, app }) => {
+        await addProbe(page);
+        await page.setViewportSize({ width: 400, height: 860 });
+        await app.open(paths.environment());
+        await expect(page.locator('[data-key="logs"] code')).toBeVisible();
+        await expectFits(page);
+      });
+    });
+  }
 
   test.describe("没登录", () => {
     test.use({ viewer: "guest" });

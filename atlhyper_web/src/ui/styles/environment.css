@@ -17,5 +17,5 @@
 .env-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:13.5px}
 .env-bar p{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}
 .env-why{padding:14px 16px;font-size:13.5px;color:var(--fg2);line-height:1.6;overflow-wrap:anywhere}
-.env-why a,.env-bar a,.env-link{color:var(--accent)} .env-link{font-size:12.5px;width:fit-content}
+.env-why a,.env-bar a,.env-link{color:var(--accent)} .env-link{font-size:12.5px;width:fit-content;padding:0;border:0;background:none;cursor:pointer} .env-link:hover{text-decoration:underline}
 @media (max-width:760px){.env-item,.env-rows div{grid-template-columns:minmax(0,1fr)} .env-fine{grid-template-columns:minmax(0,1fr)}}
