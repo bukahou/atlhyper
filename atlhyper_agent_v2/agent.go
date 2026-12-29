@@ -49,9 +49,10 @@ var log = logger.Module("Agent")
 type Agent struct {
 	scheduler     *scheduler.Scheduler
 	chClient      sdkpkg.ClickHouseClient         // 可选，nil 时不启动
+	store         *chquery.StoreGate              // 存储从启动起就绪过没有（有 ClickHouse 时才有）
 	contractWith  chquery.ContractObjects         // 契约自检拿来对照的 K8s 对象
 	probeExport   bool                            // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
-	contractDelay time.Duration                   // 启动后隔多久第一次契约自检
+	contractDelay time.Duration                   // 存储就绪后隔多久第一次契约自检
 	conformance   *snapshotsvc.ConformanceChecker // 接入体检的自查（有 ClickHouse 时才有）
 }
 
@@ -121,17 +122,19 @@ func New() (*Agent, error) {
 	var dashboardRepo repository.OTelDashboardRepository
 	var probeQueryRepo repository.ProbeQueryRepository
 	var chClient sdkpkg.ClickHouseClient
+	var store *chquery.StoreGate
 	if cfg.ClickHouse.Endpoint != "" {
 		chClient, err = chpkg.NewClient(cfg.ClickHouse.Endpoint, cfg.ClickHouse.Database, cfg.ClickHouse.Timeout)
 		if err != nil {
 			log.Warn("ClickHouse 客户端初始化失败，OTel 不可用", "err", err)
 		} else {
+			store = chquery.NewStoreGate(chClient)
 			otelSummaryRepo = chrepo.NewOTelSummaryRepository(chClient)
 			traceQueryRepo = chquery.NewTraceQueryRepository(chClient)
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
-			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgentsSince(time.Now())))
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
 			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
 			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
@@ -226,7 +229,8 @@ func New() (*Agent, error) {
 	return &Agent{
 		scheduler:     sched,
 		chClient:      chClient,
-		contractWith:  chquery.ContractObjects{Nodes: repos.node, Pods: repos.pod, Volumes: repos.pv, NodeAgentsSince: cfg.ClickHouse.NodeAgentsSince(time.Now())},
+		store:         store,
+		contractWith:  chquery.ContractObjects{Nodes: repos.node, Pods: repos.pod, Volumes: repos.pv},
 		probeExport:   cfg.Probe.OTLPEndpoint != "",
 		contractDelay: cfg.ClickHouse.ContractCheckDelay,
 		conformance:   conformance,

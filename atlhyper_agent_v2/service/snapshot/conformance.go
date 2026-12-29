@@ -38,7 +38,7 @@ func WithConformance(c *ConformanceChecker) SnapshotOption {
 	return func(s *snapshotService) { s.conformance = c }
 }
 
-// Run 立即查一次，之后每 interval 一次，直到 ctx 结束（Agent 启动时以 goroutine 调用）
+// Run 立即查一次，之后每 interval 一次，直到 ctx 结束（存储就绪之后以 goroutine 调用）
 func (c *ConformanceChecker) Run(ctx context.Context, interval time.Duration) {
 	c.CheckOnce(ctx)
 	ticker := time.NewTicker(interval)
