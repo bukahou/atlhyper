@@ -88,7 +88,7 @@ func LatencyDistribution(domain string, ingressList []slomodel.IngressSLO, servi
 		p50 = int(weightedP50 / float64(totalRequests))
 		p95 = int(weightedP95 / float64(totalRequests))
 		p99 = int(weightedP99 / float64(totalRequests))
-		// 各服务的延迟桶相加后取分位；桶边界不一样（相加不了）时留上面按请求量加权的近似
+		// 各服务的延迟桶相加后取分位；有请求却没有桶时留上面按请求量加权的近似
 		if q, ok := slomodel.MergedPercentiles(matched, 0.50, 0.95, 0.99); ok {
 			p50, p95, p99 = int(q[0]), int(q[1]), int(q[2])
 		}
@@ -134,8 +134,10 @@ func LatencyDistribution(domain string, ingressList []slomodel.IngressSLO, servi
 	}
 	sort.Slice(methods, func(i, j int) bool { return methods[i].Method < methods[j].Method })
 
+	estimated, _ := slomodel.P95Floor(matched)
 	return model.LatencyDistributionResponse{
 		Domain:        domain,
+		Estimated:     estimated,
 		TotalRequests: totalRequests,
 		P50LatencyMs:  p50,
 		P95LatencyMs:  p95,

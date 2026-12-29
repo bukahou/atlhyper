@@ -45,6 +45,8 @@ export const sloZh = {
   status: { healthy: "达标", warning: "没达标", critical: "没达标", unknown: "没有数据" } as Record<string, string>,
   barsAria: "{host} 最近 7 天每 6 小时一格的状态",
   barsAria24h: "{host} 最近 24 小时每小时一格的状态",
+  /** 入口的耗时只分很少几档时，P95 是估的 */
+  estimated: { value: "约 {ms}", note: "这个入口的耗时只分很少几档，P95 是估的，只在分档本身就能证明的时候才说它慢。", how: "怎么分得细一些" },
   /** 入口的读数纳入了几个后端（数、原因码、口径由后端给） */
   coverage: {
     observed: "{scope}的读数只是已观测的 {included} 个后端的（应有 {expected} 个），不能当成整个入口都正常 —— {missing}。",

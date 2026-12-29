@@ -43,6 +43,8 @@ export const sloEn: typeof sloZh = {
   status: { healthy: "On target", warning: "Off target", critical: "Off target", unknown: "No data" },
   barsAria: "Status of {host} over the last 7 days, one bar per 6 hours",
   barsAria24h: "Status of {host} over the last 24 hours, one bar per hour",
+  /** 入口的耗时只分很少几档时，P95 是估的 */
+  estimated: { value: "about {ms}", note: "This ingress sorts latency into very few classes, so P95 is an estimate. It is called slow only when the classes prove it.", how: "How to get finer classes" },
   coverage: {
     observed: "{scope}: these numbers cover only the {included} observed {included|backend|backends} out of {expected}, so don’t read them as the whole domain being fine. {missing}.",
     partial: "{scope}: these numbers cover {included} of {expected} {expected|backend|backends}; the rest had no requests in that time. {missing}.",

@@ -5033,7 +5033,7 @@ export interface components {
              * @description 说明在哪里；没有为空串
              * @enum {string}
              */
-            link: "" | "connect_apps" | "container_logs" | "metrics_server" | "upgrade" | "troubleshooting";
+            link: "" | "connect_apps" | "container_logs" | "ingress" | "metrics_server" | "upgrade" | "troubleshooting";
             /** @description 等人确认「从外面打得开」的域名 */
             hosts: string[];
         };
@@ -7064,6 +7064,8 @@ export interface components {
             p95LatencyMs: number;
             p99LatencyMs: number;
             avgLatencyMs: number;
+            /** @description 入口的耗时只分很少几档：分位数是估的，平均不受影响 */
+            estimated: boolean;
             buckets: components["schemas"]["SLOV2LatencyBucket"][];
             methods: components["schemas"]["SLOV2MethodBreakdown"][];
             statusCodes: components["schemas"]["SLOV2StatusCodeBreakdown"][];
@@ -7207,6 +7209,8 @@ export interface components {
             availability: number;
             p95Latency: number;
             p99Latency: number;
+            /** @description 入口的耗时只分很少几档：两个分位是估的，只有分档本身就能证明超了目标时才判慢 */
+            p95Estimated: boolean;
             errorRate: number;
             requestsPerSec: number;
             totalRequests: number;

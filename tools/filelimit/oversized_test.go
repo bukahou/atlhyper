@@ -53,7 +53,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/model/error_code.go":                    309,
 	"atlhyper_master_v2/model/error_groups.go":                  445,
 	"atlhyper_master_v2/model/service_view.go":                  343,
-	"atlhyper_master_v2/model/slo.go":                           306,
 	"atlhyper_master_v2/mq/memory/bus.go":                       458,
 	"atlhyper_master_v2/notifier/pipeline/pipeline.go":          424,
 	"atlhyper_master_v2/notifier/template/alert_renderer.go":    409,
@@ -71,7 +70,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/service/query/metrics_hardware.go":      430,
 	"atlhyper_master_v2/service/query/overview.go":              431,
 	"atlhyper_master_v2/service/query/resource_detail.go":       430,
-	"atlhyper_master_v2/service/query/sloview/domains.go":       336,
+	"atlhyper_master_v2/service/query/sloview/domains.go":       321,
 	"model_v3/apm/semconv.go":                                   304,
 	"model_v3/cluster/snapshot.go":                              331,
 }

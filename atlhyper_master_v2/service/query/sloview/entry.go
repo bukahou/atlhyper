@@ -45,11 +45,11 @@ func (j *EntryJudge) Status(host string, backends []string) string {
 		return statusUnknown
 	}
 	t := resolveTarget(j.targets, host)
-	return slo.DetermineStatus(now.TotalRequests, now.BadRequests, t.Availability, now.P95Latency, t.P95Latency)
+	return slo.DetermineStatus(now.TotalRequests, now.BadRequests, t.Availability, now.JudgedP95(), t.P95Latency)
 }
 
 // mergeIngress 一个域名下几个后端的数合起来：请求与错误相加；分位数按各后端的延迟桶相加后取，
-// 桶边界不一样（相加不了）时退回按请求量加权（只是近似）。没有请求时为 nil（可用性不是 0）
+// 有请求却没有桶时退回按请求量加权（只是近似）。没有请求时为 nil（可用性不是 0）
 func mergeIngress(items []slomodel.IngressSLO) *model.SLOMetrics {
 	var total, bad int64
 	var rps, weightedP95, weightedP99 float64
@@ -67,7 +67,10 @@ func mergeIngress(items []slomodel.IngressSLO) *model.SLOMetrics {
 	if q, ok := slomodel.MergedPercentiles(items, 0.95, 0.99); ok {
 		p95, p99 = int(q[0]), int(q[1])
 	}
+	estimated, floor := slomodel.P95Floor(items)
 	return &model.SLOMetrics{
+		P95Estimated:   estimated,
+		P95Floor:       int(floor),
 		Availability:   slo.CalculateAvailability(total, bad),
 		P95Latency:     p95,
 		P99Latency:     p99,

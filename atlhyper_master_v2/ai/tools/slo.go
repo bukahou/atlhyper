@@ -43,10 +43,12 @@ func sloDescription() string {
 
 // sloReading 一组读数（延迟写明毫秒）
 type sloReading struct {
-	Availability   float64 `json:"availability"`
-	ErrorRate      float64 `json:"errorRate"`
-	P95LatencyMs   int     `json:"p95LatencyMs"`
-	P99LatencyMs   int     `json:"p99LatencyMs"`
+	Availability float64 `json:"availability"`
+	ErrorRate    float64 `json:"errorRate"`
+	P95LatencyMs int     `json:"p95LatencyMs"`
+	P99LatencyMs int     `json:"p99LatencyMs"`
+	// P95Estimated 入口的耗时只分很少几档：分位数只是估的
+	P95Estimated   bool    `json:"p95Estimated,omitempty"`
 	RequestsPerSec float64 `json:"requestsPerSec"`
 	TotalRequests  int64   `json:"totalRequests"`
 	GoodRequests   int64   `json:"goodRequests"`
@@ -57,7 +59,7 @@ func readingOf(m *model.SLOMetrics) *sloReading {
 	if m == nil {
 		return nil
 	}
-	return &sloReading{Availability: m.Availability, ErrorRate: m.ErrorRate, P95LatencyMs: m.P95Latency, P99LatencyMs: m.P99Latency,
+	return &sloReading{Availability: m.Availability, ErrorRate: m.ErrorRate, P95LatencyMs: m.P95Latency, P99LatencyMs: m.P99Latency, P95Estimated: m.P95Estimated,
 		RequestsPerSec: m.RequestsPerSec, TotalRequests: m.TotalRequests, GoodRequests: m.GoodRequests, BadRequests: m.BadRequests}
 }
 

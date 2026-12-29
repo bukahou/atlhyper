@@ -67,7 +67,7 @@ func p95KPI(sig *model.OverviewSignals, usual *model.BriefRange) model.BriefKPI 
 	}
 	params := map[string]any{"lowMs": usual.LowMs, "highMs": usual.HighMs}
 	k.Note = model.NewPhrase(CodeKPIHourMs, params)
-	if *k.Value > usual.HighMs*kpiSlack {
+	if *k.Value > usual.HighMs*kpiSlack && !sig.P95Estimated {
 		k.Tone = model.ToneWarn
 		if len(sig.Ingresses) > 1 && sig.Ingresses[0].P95Ms > *k.Value*kpiPulledFactor {
 			params["service"] = sig.Ingresses[0].Name

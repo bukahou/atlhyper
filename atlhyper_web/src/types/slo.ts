@@ -11,6 +11,7 @@ interface SLOMetrics {
   availability: number;       // 可用性 (0-100)
   p95Latency: number;         // P95 延迟 (ms)
   p99Latency: number;         // P99 延迟 (ms)
+  p95Estimated: boolean;      // 入口的耗时只分很少几档：两个分位是估的
   errorRate: number;           // 错误率 (0-100)
   requestsPerSec: number;     // 每秒请求数
   totalRequests: number;

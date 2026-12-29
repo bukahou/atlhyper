@@ -15567,7 +15567,7 @@ components:
     SLOV2LatencyDistributionResponse:
       type: object
       additionalProperties: false
-      required: [domain, totalRequests, p50LatencyMs, p95LatencyMs, p99LatencyMs, avgLatencyMs, buckets, methods, statusCodes, backends]
+      required: [domain, totalRequests, p50LatencyMs, p95LatencyMs, p99LatencyMs, avgLatencyMs, estimated, buckets, methods, statusCodes, backends]
       properties:
         domain:
           type: string
@@ -15581,6 +15581,9 @@ components:
           type: integer
         avgLatencyMs:
           type: integer
+        estimated:
+          type: boolean
+          description: 入口的耗时只分很少几档：分位数是估的，平均不受影响
         buckets:
           type: array
           items:
@@ -15858,7 +15861,7 @@ components:
     SLOV2SLOMetrics:
       type: object
       additionalProperties: false
-      required: [availability, p95Latency, p99Latency, errorRate, requestsPerSec, totalRequests, goodRequests, badRequests]
+      required: [availability, p95Latency, p99Latency, p95Estimated, errorRate, requestsPerSec, totalRequests, goodRequests, badRequests]
       properties:
         availability:
           type: number
@@ -15866,6 +15869,9 @@ components:
           type: integer
         p99Latency:
           type: integer
+        p95Estimated:
+          type: boolean
+          description: 入口的耗时只分很少几档：两个分位是估的，只有分档本身就能证明超了目标时才判慢
         errorRate:
           type: number
         requestsPerSec:

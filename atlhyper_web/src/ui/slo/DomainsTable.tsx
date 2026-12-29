@@ -84,7 +84,11 @@ export function DomainsTable({
             name: compact ? <span className="stack">{name}{bars}</span> : name,
             bars,
             availability: <span className="num">{m ? `${Number(m.availability.toFixed(2))}%` : "—"}</span>,
-            p95: <span className="num">{m ? msText(m.p95Latency, units) : "—"}</span>,
+            p95: (
+              <span className="num" title={m?.p95Estimated ? s.estimated.note : undefined}>
+                {m ? (m.p95Estimated ? fill(s.estimated.value, { ms: msText(m.p95Latency, units) }) : msText(m.p95Latency, units)) : "—"}
+              </span>
+            ),
             budget:
               d.errorBudgetRemaining === null ? (
                 <span className="num">—</span>

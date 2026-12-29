@@ -109,6 +109,22 @@ func (h *Histogram) Coarse() bool {
 	return slices.ContainsFunc(h.parts, func(p histogramPart) bool { return len(p.bounds) < CoarseBounds && p.total() > 0 })
 }
 
+// P95Floor 这几个入口合起来的 P95 是不是估的（有分得很粗的，见 Coarse）；是的话，它确定不低于多少毫秒 —— 按自己那几档数出来的，不靠估。
+// 边界不一样的几份混在一起时说不出，为 0
+func P95Floor(items []IngressSLO) (estimated bool, floorMs float64) {
+	var h Histogram
+	for i := range items {
+		if items[i].TotalRequests > 0 {
+			estimated = estimated || items[i].LatencyCoarse
+			h.Add(splitBuckets(items[i].LatencyBuckets))
+		}
+	}
+	if !estimated || len(h.parts) != 1 || len(h.parts[0].bounds) >= CoarseBounds {
+		return estimated, 0
+	}
+	return true, PercentileFloor(h.parts[0].bounds, h.parts[0].counts, 0.95)
+}
+
 // PercentileFloor 分位数至少是多少：它落在的那一格的下边。一格里具体在哪儿是估的，这个数不是
 func PercentileFloor(bounds []float64, counts []uint64, p float64) float64 {
 	var total, reached uint64
