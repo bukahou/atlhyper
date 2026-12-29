@@ -35,6 +35,11 @@ for (const language of ["zh", "ja", "en"] as const) {
         backend.on(RENAME, () => new Failure(400, { error: "x", code: "invalid_params", field: "name", problem: "too_long", params: { max: 40 } }));
         await save.click();
         await expect(dialog.getByText(fill(a.nameProblems.too_long, { max: 40 }))).toBeVisible();
+        for (const problem of ["reserved", "taken"]) {
+          backend.on(RENAME, () => new Failure(400, { error: "x", code: "invalid_params", field: "name", problem }));
+          await save.click();
+          await expect(dialog.getByText(a.nameProblems[problem])).toBeVisible();
+        }
         await expectFits(page);
         backend.on(RENAME, () => {
           backend.on(ME, me({ ...admin, name: "Lin", displayName: "Lin" }));
@@ -126,6 +131,14 @@ test("没有邮箱、也没配发信：不给填，写明忘了密码怎么办",
   await app.open(paths.account());
   await expect(page.getByText(a.addEmail.whyNoMail)).toBeVisible();
   await expect(page.getByLabel(a.mail.address)).toHaveCount(0);
+});
+
+test("没填名字、也没有账号名：写明别人看到的是邮箱", async ({ page, app, backend, t }) => {
+  const nameless: Schemas["AuthMeUser"] = { id: 5, name: "lin@example.com", username: "", displayName: "", email: "lin@example.com", role: 1, kind: "local" };
+  backend.on(ME, me(nameless));
+  await app.open(paths.account());
+  await expect(page.getByRole("heading", { name: "lin@example.com" })).toBeVisible();
+  await expect(page.getByText(t.ui.account.noNameShowsEmail)).toBeVisible();
 });
 
 test("以前填的不是邮箱：照原样写出来、不预先填；没配发信时不给填，写明等配好了再确认", async ({ page, app, backend, t }) => {

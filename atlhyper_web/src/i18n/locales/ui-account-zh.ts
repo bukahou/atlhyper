@@ -8,6 +8,7 @@ export const accountZh = {
   notSignedIn: "登录之后这里才有东西看。",
   name: "名字",
   noName: "没填",
+  noNameShowsEmail: "没填，别人看到的是你的邮箱",
   rename: "改",
   username: "账号名",
   withEmail: "邮箱密码登录",
@@ -22,7 +23,7 @@ export const accountZh = {
   managedElsewhere: "你用 {name} 账号登录，密码在 {name} 那边管，这里没有密码可改。",
   renameTitle: "改名字",
   renamed: "名字已改",
-  nameProblems: { required: "请填名字", too_long: "最多 {max} 个字符", format: "里面有不能用的字符" } as Record<string, string>,
+  nameProblems: { required: "请填名字", too_long: "最多 {max} 个字符", format: "里面有不能用的字符", reserved: "名字不能以括号结尾，不能是「#」加数字，不能带 @：那是别的账号的写法", taken: "已经有人叫这个名字" } as Record<string, string>,
   // 没有邮箱的账号，与以前填的那个还没确认过的
   addEmail: {
     why: "这个账号没有邮箱：忘了密码只能到服务器上用命令改。补上邮箱之后，用验证码就能改。",

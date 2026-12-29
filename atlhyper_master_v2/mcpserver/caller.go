@@ -133,7 +133,7 @@ func (s *Server) asMember(next http.Handler) http.Handler {
 
 func memberCaller(member *programaccess.Caller) caller {
 	return caller{
-		actor:   toolbase.UserActor(member.User.ID, member.User.Label(), member.User.Role),
+		actor:   toolbase.UserActor(member.User.ID, member.User.LabelInside(), member.User.Role),
 		via:     toolbase.ViaOAuthClient(member.ProgramID),
 		rateKey: "member:" + strconv.FormatInt(member.User.ID, 10),
 		member:  true,

@@ -59,7 +59,7 @@ export const members: Schemas["UserListItem"][] = [
   member(3, "SRE Viewer (google)", "sre.viewer.with.a.rather.long.address@example.com", 1, "external", { displayName: "SRE Viewer", kind: "social", upstream: "google" }),
   member(4, "Former Intern (google)", "former.intern@example.com", 1, "disabled", { displayName: "Former Intern", kind: "social", upstream: "google", status: 0, lastLoginAt: ago(8 * DAY) }),
   member(5, "Night Shift", "night.shift@example.com", 2, "member", { lockedUntil: ago(-25 * MINUTE), actions: [...ACTIONS.member.slice(0, 5), "unlock", "delete"] }),
-  member(6, "#6", "new.colleague@example.com", 1, "waiting", { displayName: "", createdAt: ago(2 * HOUR), registeredAt: undefined, lastLoginAt: undefined }),
+  member(6, "new.colleague@example.com", "new.colleague@example.com", 1, "waiting", { displayName: "", createdAt: ago(2 * HOUR), registeredAt: undefined, lastLoginAt: undefined }),
   member(7, "fallback", "", 3, "admin", { username: "fallback", displayName: "", addedBy: undefined }),
 ];
 

@@ -110,12 +110,17 @@ func TestOwnPassword_WrongProof(t *testing.T) {
 // 改自己的名字；用外部账号的改不了
 func TestOwnName(t *testing.T) {
 	r := newMailRig(t)
+	r.member(aliceUpstream, 1)
 	bob := r.setByMailNew("bob@example.com")
+	if bob.me() != "bob@example.com" {
+		t.Errorf("没填名字的写邮箱：%q", bob.me())
+	}
 	rename := func(tab *webTab, name string) answer {
 		return tab.post("/api/v2/auth/account/name", map[string]any{"name": name})
 	}
 	var problem handler.FieldError
-	for name, why := range map[string]string{" \t": "required", strings.Repeat("长", 65): "too_long", "two\nlines": "format", "right\u202eleft": "format"} {
+	for name, why := range map[string]string{" \t": "required", strings.Repeat("长", 65): "too_long", "two\nlines": "format", "right\u202eleft": "format",
+		"OPS": "taken", "Alice": "taken", "Alice (google)": "reserved", "#1": "reserved", "ops@example.com": "reserved"} {
 		rename(bob, name).want("不合格的名字", 400, "invalid_params").into(&problem)
 		if problem.Field != "name" || problem.Problem != why {
 			t.Errorf("%q：%+v，应为 %s", name, problem, why)

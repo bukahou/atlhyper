@@ -92,7 +92,7 @@ func (a externalLoginAudit) Rejoined(ctx context.Context, user *database.User, j
 		AddedBy string `json:"addedBy"`
 	}{joined.Role, joined.AddedBy})
 	if err == nil {
-		err = a.audit.Create(context.WithoutCancel(ctx), database.SystemAudit(database.AuditActionChangeEmail, "user", user.ManagedLabel(), detail))
+		err = a.audit.Create(context.WithoutCancel(ctx), database.SystemAudit(database.AuditActionChangeEmail, "user", user.LabelInside(), detail))
 	}
 	if err != nil {
 		log.Error("换了邮箱的人并回了原来的账号，审计没写成", "user_id", user.ID, "err", err)
@@ -107,6 +107,6 @@ func (externalLoginAudit) Refused(ctx context.Context, user *database.User, reas
 }
 
 func recordAuditPerson(ctx context.Context, user *database.User) {
-	middleware.RecordAuditSubject(ctx, user.ID, user.Label(), user.Role)
-	middleware.RecordAuditTarget(ctx, "", user.Label())
+	middleware.RecordAuditSubject(ctx, user.ID, user.LabelInside(), user.Role)
+	middleware.RecordAuditTarget(ctx, "", user.LabelInside())
 }

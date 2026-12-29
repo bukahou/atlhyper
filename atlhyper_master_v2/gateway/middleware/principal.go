@@ -39,9 +39,11 @@ const (
 // Principal 本次请求的主体
 type Principal struct {
 	UserID int64 // 0 = 未识别出用户（访客）
-	// Name 怎么称呼这个人（database.User.Label）：审计、认领、方案里写的「谁」
-	Name  string
-	Level int // 角色等级，访客为 RoleMember(0)
+	// Name 怎么称呼这个人（database.User.LabelInside）：审计、认领、方案里写的「谁」。⛔ 没有名字的人是邮箱：不发到外面
+	Name string
+	// OutsideName 同上，写在不登录也看得到的地方的（database.User.Label）
+	OutsideName string
+	Level       int // 角色等级，访客为 RoleMember(0)
 	// Kind 哪一种账号（database.UserKind*），Upstream 第三方账号经哪个上游登录；访客都为空
 	Kind, Upstream string
 	// SessionID 这次请求凭的是哪一条登录，AuthenticatedAt 它是什么时候认证的（零值 = 不知道）。都取自库里，⛔ 不取自请求
@@ -107,7 +109,7 @@ func resolvePrincipal(ctx context.Context, verifier AccessVerifier, authHeader s
 		return expired
 	}
 	u := login.User
-	return Principal{UserID: u.ID, Name: u.Label(), Level: u.Role, Kind: u.Kind, Upstream: u.Upstream, SessionID: login.SessionID, AuthenticatedAt: login.AuthenticatedAt}
+	return Principal{UserID: u.ID, Name: u.LabelInside(), OutsideName: u.Label(), Level: u.Role, Kind: u.Kind, Upstream: u.Upstream, SessionID: login.SessionID, AuthenticatedAt: login.AuthenticatedAt}
 }
 
 // RequirePermission 检查当前主体是否拥有权限

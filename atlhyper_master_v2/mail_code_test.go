@@ -50,7 +50,7 @@ func TestMailCode_FirstTime(t *testing.T) {
 		t.Errorf("该记成注册过的一行，有 %d 行", n)
 	}
 	if !r.auditHas(func(l *database.AuditLog) bool {
-		return l.Action == "use" && l.Resource == "mail_code" && l.Success && l.Target != nil && strings.HasPrefix(l.Target.Name, "#")
+		return l.Action == "use" && l.Resource == "mail_code" && l.Success && l.Target != nil && l.Target.Name == "alice@example.com"
 	}) {
 		t.Error("审计里没有他凭码设好密码这一条")
 	}

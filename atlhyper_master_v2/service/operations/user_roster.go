@@ -60,7 +60,7 @@ func (s *UserService) AddMembers(ctx context.Context, by model.Operator, emails 
 			continue
 		}
 		results[i] = model.MemberAdded{Email: normalized, Result: model.MemberAlreadyListed}
-		members, at = append(members, database.NewMember{Email: normalized, Role: role, AddedByID: by.UserID, AddedBy: operator.FriendlyLabel()}), append(at, i)
+		members, at = append(members, database.NewMember{Email: normalized, Role: role, AddedByID: by.UserID, AddedBy: operator.FriendlyLabelInside()}), append(at, i)
 	}
 	err = s.roster.InTx(ctx, func(on database.Queryer) error {
 		added, err := s.roster.Add(ctx, on, members)

@@ -4182,7 +4182,7 @@ export interface components {
             /** Format: date-time */
             timestamp: string;
             userId: number;
-            /** @description 谁：有账号名的就是账号名；用外部账号登录的是名字加上游名（如 Alice (google)）；没有账号名的是名字加编号（如 Alice (#12)），连名字也没有的只有编号 */
+            /** @description 谁：有账号名的就是账号名；用外部账号登录的是名字加上游名（如 Alice (google)）；没有账号名的是名字加编号（如 Alice (#12)），连名字也没有的写邮箱，再没有才是编号 */
             username: string;
             role: number;
             source: string;
@@ -5117,7 +5117,7 @@ export interface components {
         };
         UserListItem: {
             id: number;
-            /** @description 怎么称呼这个人（现成的，页面直接用）；用外部账号登录的后面带上游名，如 Alice (google)；没有名字的是编号，如 */
+            /** @description 怎么称呼这个人（现成的，页面直接用）；用外部账号登录的后面带上游名，如 Alice (google)；没有名字的写邮箱，再没有才是编号，如 */
             name: string;
             /** @description 账号名；多半没有，为空串 */
             username: string;
@@ -19744,7 +19744,7 @@ export interface operations {
                     "application/json": components["schemas"]["MessageResponse"];
                 };
             };
-            /** @description 名字不合格（field = name，problem = required、too_long（params.max）、format） */
+            /** @description 名字不合格（field = name，problem = required、too_long（params.max）、format 有不能用的字符、reserved 写得像另一个账号（以括号结尾、# 加数字、带 @）、taken 和别人的账号名或名字一样） */
             400: {
                 headers: {
                     [name: string]: unknown;

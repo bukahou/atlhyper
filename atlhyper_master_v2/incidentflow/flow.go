@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -80,10 +81,10 @@ func (s *Service) Claim(ctx context.Context, incidentID string, userID, seen int
 	if err != nil {
 		return nil, err
 	}
-	d := aiops.OwnerChangeDetail{Actor: u.FriendlyLabel(), Accepted: cur != nil && cur.Awaiting && cur.UserID == u.ID}
+	d := aiops.OwnerChangeDetail{Actor: u.FriendlyLabelInside(), Accepted: cur != nil && cur.Awaiting && cur.UserID == u.ID}
 	owner, err := s.setOwner(ctx, incidentID, seen, u, aiops.TimelineClaimed, d, false)
 	if err == nil {
-		s.publish(aiops.ActivityClaimed, incidentID, d)
+		s.publish(aiops.ActivityClaimed, incidentID, u, nil, "")
 	}
 	return owner, err
 }
@@ -116,10 +117,10 @@ func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUse
 	if err != nil {
 		return nil, err
 	}
-	d := aiops.OwnerChangeDetail{Actor: actor.FriendlyLabel(), To: to.FriendlyLabel(), Note: note}
+	d := aiops.OwnerChangeDetail{Actor: actor.FriendlyLabelInside(), To: to.FriendlyLabelInside(), Note: note}
 	owner, err := s.setOwner(ctx, incidentID, seen, to, aiops.TimelineHandedOff, d, true)
 	if err == nil {
-		s.publish(aiops.ActivityHandedOff, incidentID, d)
+		s.publish(aiops.ActivityHandedOff, incidentID, actor, to, note)
 	}
 	return owner, err
 }
@@ -135,7 +136,7 @@ func (s *Service) Release(ctx context.Context, incidentID string, actorID, seen 
 	if err != nil {
 		return err
 	}
-	d := aiops.OwnerChangeDetail{Actor: actor.FriendlyLabel()}
+	d := aiops.OwnerChangeDetail{Actor: actor.FriendlyLabelInside()}
 	entry, err := s.timelineEntry(incidentID, aiops.TimelineReleased, d)
 	if err != nil {
 		return err
@@ -144,7 +145,7 @@ func (s *Service) Release(ctx context.Context, incidentID string, actorID, seen 
 	if err := s.owners.Change(ctx, database.OwnerChange{IncidentID: incidentID, Expected: seen, Timeline: entry}); err != nil {
 		return changeError(err)
 	}
-	s.publish(aiops.ActivityReleased, incidentID, d)
+	s.publish(aiops.ActivityReleased, incidentID, actor, nil, "")
 	return nil
 }
 
@@ -154,11 +155,18 @@ func (s *Service) Assignable(ctx context.Context, except int64) ([]Assignee, err
 	if err != nil {
 		return nil, err
 	}
+	users = slices.DeleteFunc(users, func(u *database.User) bool { return !u.CanSignIn() || !s.canManage(u.Role) || u.ID == except })
+	called := map[string]int{}
+	for _, u := range users {
+		called[u.FriendlyLabelInside()]++
+	}
 	out := []Assignee{}
 	for _, u := range users {
-		if u.CanSignIn() && s.canManage(u.Role) && u.ID != except {
-			out = append(out, Assignee{ID: u.ID, Name: u.FriendlyLabel()})
+		name := u.FriendlyLabelInside()
+		if called[name] > 1 && u.Email != "" { // 用外部账号登录的，名字是那边给的，几个人可以一样：后面写上邮箱才选得对
+			name += " · " + u.Email
 		}
+		out = append(out, Assignee{ID: u.ID, Name: name})
 	}
 	return out, nil
 }
@@ -185,11 +193,11 @@ func (s *Service) setOwner(ctx context.Context, incidentID string, seen int64, u
 		return nil, err
 	}
 	// 核对、改处理人与记时间线同一个事务：任一步不成处理人不变，返回的失败与库里的状态一致
-	owner := &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: u.FriendlyLabel(), ClaimedAt: now, Awaiting: awaiting}
+	owner := &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: u.FriendlyLabelInside(), ClaimedAt: now, Awaiting: awaiting}
 	if err := s.owners.Change(ctx, database.OwnerChange{IncidentID: incidentID, Expected: seen, Owner: owner, Timeline: entry}); err != nil {
 		return nil, changeError(err)
 	}
-	return &aiops.IncidentOwner{UserID: u.ID, Name: u.FriendlyLabel(), ClaimedAt: now, Awaiting: awaiting}, nil
+	return &aiops.IncidentOwner{UserID: u.ID, Name: u.FriendlyLabelInside(), ClaimedAt: now, Awaiting: awaiting}, nil
 }
 
 // changeError 有条件的变更没成时，换成本包对外的错误（网关按它们回状态码与错误码）
@@ -216,9 +224,12 @@ func (s *Service) timelineEntry(incidentID, kind string, d aiops.OwnerChangeDeta
 	return &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: s.now().UTC(), EventType: kind, Detail: string(b)}, nil
 }
 
-// publish 把这一步交给各监听者
-func (s *Service) publish(kind aiops.ActivityKind, incidentID string, d aiops.OwnerChangeDetail) {
-	activity := aiops.IncidentActivity{Kind: kind, IncidentID: incidentID, At: s.now().UTC(), Actor: d.Actor, To: d.To, Note: d.Note}
+// publish 把这一步交给各监听者。会发到外面（通知），所以人的写法与记进时间线的不同：不带邮箱
+func (s *Service) publish(kind aiops.ActivityKind, incidentID string, actor, to *database.User, note string) {
+	activity := aiops.IncidentActivity{Kind: kind, IncidentID: incidentID, At: s.now().UTC(), Actor: actor.FriendlyLabel(), Note: note}
+	if to != nil {
+		activity.To = to.FriendlyLabel()
+	}
 	for _, fn := range s.listeners {
 		fn(activity)
 	}

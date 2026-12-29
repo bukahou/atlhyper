@@ -28,7 +28,7 @@ type AuthMeUser struct {
 }
 
 func authMeUser(u *database.User) AuthMeUser {
-	return AuthMeUser{ID: u.ID, Name: u.FriendlyLabel(), Username: u.Username, DisplayName: u.DisplayName, Email: u.Email, Role: u.Role, Kind: u.Kind, Upstream: u.Upstream}
+	return AuthMeUser{ID: u.ID, Name: u.FriendlyLabelInside(), Username: u.Username, DisplayName: u.DisplayName, Email: u.Email, Role: u.Role, Kind: u.Kind, Upstream: u.Upstream}
 }
 
 // OwnAccountView 本人能改自己账号上的哪几样，页面照着显示

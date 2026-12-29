@@ -61,7 +61,8 @@ func (localAccountDialect) AddEmail(id int64, email string, now time.Time) (stri
 }
 
 func (localAccountDialect) SetDisplayName(id int64, name string, now time.Time) (string, []any) {
-	return `UPDATE users SET display_name = ?, updated_at = ? WHERE id = ? AND ` + isLocal, []any{name, utcStamp(now), id}
+	return `UPDATE users SET display_name = ?, updated_at = ? WHERE id = ? AND ` + isLocal + ` AND NOT EXISTS (
+		SELECT 1 FROM users o WHERE o.id <> users.id AND lower(?) IN (lower(o.username), lower(o.display_name)))`, []any{name, utcStamp(now), id, name}
 }
 
 func (localAccountDialect) Disable(id int64, now time.Time) (string, []any) {

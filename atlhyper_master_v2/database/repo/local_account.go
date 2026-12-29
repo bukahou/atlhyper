@@ -83,9 +83,21 @@ func (r *localAccountRepo) AddEmail(ctx context.Context, id int64, email string)
 	return r.mustChange(ctx, "", query, args)
 }
 
+// SetDisplayName 查重与写在同一条语句里；一行都没改时再看是哪一种
 func (r *localAccountRepo) SetDisplayName(ctx context.Context, id int64, name string) error {
 	query, args := r.dialect.SetDisplayName(id, name, time.Now())
-	return r.mustChange(ctx, "", query, args)
+	n, err := affected(r.db.ExecContext(ctx, query, args...))
+	if err != nil || n > 0 {
+		return err
+	}
+	user, err := r.GetByID(ctx, id)
+	switch {
+	case err != nil:
+		return err
+	case user == nil:
+		return database.ErrUserNotFound
+	}
+	return database.ErrNameTaken
 }
 
 func (r *localAccountRepo) mustChange(ctx context.Context, username, query string, args []any) error {

@@ -137,7 +137,7 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 	result := make([]UserDTO, 0, len(users))
 	for _, u := range users {
 		dto := UserDTO{
-			ID: u.ID, Name: u.FriendlyLabel(), Username: u.Username, DisplayName: u.DisplayName, Email: u.Email,
+			ID: u.ID, Name: u.FriendlyLabelInside(), Username: u.Username, DisplayName: u.DisplayName, Email: u.Email,
 			Role: u.Role, Status: u.Status, Kind: u.Kind, Upstream: u.Upstream, AddedBy: u.AddedBy,
 			CreatedAt: u.CreatedAt.UTC().Format(time.RFC3339), RegisteredAt: stampOf(u.RegisteredAt), LastLoginAt: stampOf(u.LastLoginAt),
 			LastActiveAdmin: isActiveAdmin(u) && !slices.ContainsFunc(admins, func(id int64) bool { return id != u.ID }),
@@ -227,7 +227,7 @@ func (h *UserHandler) auditTarget(w http.ResponseWriter, r *http.Request, id int
 		writeFailure(w, r, database.ErrUserNotFound)
 		return false
 	}
-	middleware.RecordAuditTarget(r.Context(), "", user.ManagedLabel())
+	middleware.RecordAuditTarget(r.Context(), "", user.LabelInside())
 	return true
 }
 

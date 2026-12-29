@@ -165,7 +165,7 @@ for (const language of ["zh", "ja", "en"] as const) {
 
       test("没配发信：给还没注册的人注册链接；链接只显示这一次，只能点底部的按钮关", async ({ page, app, backend, t }) => {
         const m = t.ui.members;
-        const waiting = member(6, "#6", "new.colleague@example.com", 1, "waiting", { displayName: "", registeredAt: undefined, lastLoginAt: undefined, actions: ["change_role", "disable", "change_email", "delete", "setup_code"] });
+        const waiting = member(6, "new.colleague@example.com", "new.colleague@example.com", 1, "waiting", { displayName: "", registeredAt: undefined, lastLoginAt: undefined, actions: ["change_role", "disable", "change_email", "delete", "setup_code"] });
         backend.on(LIST, memberList([members[0], waiting]));
         backend.on("GET /api/v2/auth/account-rules", accountRules({ canMailCode: false }));
         backend.on(LINK, { message: "ok", data: { username: "new.colleague@example.com", code: CODE, link: `/set-password#code=${CODE}&username=new.colleague%40example.com`, expiresAt: ago(-24 * HOUR) } });

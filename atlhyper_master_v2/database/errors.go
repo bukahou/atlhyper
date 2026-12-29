@@ -17,6 +17,8 @@ var (
 	ErrInternalIDTaken = errors.New("稳定键已被占用")
 	// ErrUsernameTaken 用户名已被占用
 	ErrUsernameTaken = errors.New("用户名已被占用")
+	// ErrNameTaken 别的账号的账号名或名字就是它
+	ErrNameTaken = errors.New("已经有人叫这个名字")
 	// ErrEmailTaken 名单里已经有人用这个邮箱
 	ErrEmailTaken = errors.New("邮箱已被占用")
 	// ErrMemberIsAdmin 他是管理员：换邮箱、让他重新注册要先把他降级

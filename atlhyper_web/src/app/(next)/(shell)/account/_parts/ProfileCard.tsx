@@ -36,7 +36,7 @@ export function ProfileCard({ user, account }: { user: UserInfo; account: OwnAcc
               [
                 a.name,
                 <span key="n">
-                  {user.displayName || <span className="mut2">{a.noName}</span>}{" "}
+                  {user.displayName || <span className="mut2">{!user.username && user.email ? a.noNameShowsEmail : a.noName}</span>}{" "}
                   {account?.canRename && <button type="button" className="ed-link" onClick={() => setRenaming(true)}>{a.rename}</button>}
                 </span>,
               ],

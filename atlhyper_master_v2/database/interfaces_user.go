@@ -126,7 +126,7 @@ type LocalAccountRepository interface {
 	UseEmailToSignIn(ctx context.Context, id int64, email string) (bool, error)
 	// AddEmail 还没有邮箱、或有而没证明过是他的，换成这一个，当时就能拿来登录。已经有证明过的、没有这个本地账号 → ErrUserNotFound；名单里已经有人用它 → ErrEmailTaken
 	AddEmail(ctx context.Context, id int64, email string) error
-	// SetDisplayName 没有这个本地账号 → ErrUserNotFound
+	// SetDisplayName 没有这个本地账号 → ErrUserNotFound；和别的账号的账号名、名字一样（A–Z 不分大小写）→ ErrNameTaken
 	SetDisplayName(ctx context.Context, id int64, name string) error
 	// Disable 停用；没有这个本地账号时什么都不做
 	Disable(ctx context.Context, id int64) error

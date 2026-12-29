@@ -201,8 +201,8 @@ func auditPerson(ctx context.Context, user *database.User, err error) {
 		return
 	}
 	if user != nil {
-		middleware.RecordAuditSubject(ctx, user.ID, user.Label(), user.Role)
-		middleware.RecordAuditTarget(ctx, "", user.Label())
+		middleware.RecordAuditSubject(ctx, user.ID, user.LabelInside(), user.Role)
+		middleware.RecordAuditTarget(ctx, "", user.LabelInside())
 	}
 }
 

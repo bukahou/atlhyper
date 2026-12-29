@@ -8,6 +8,7 @@ export const accountJa: typeof accountZh = {
   notSignedIn: "ログインすると、ここに自分のアカウントが表示されます。",
   name: "名前",
   noName: "未入力",
+  noNameShowsEmail: "未入力（ほかの人にはメールが表示されます）",
   rename: "変更",
   username: "アカウント名",
   withEmail: "メールとパスワードでログイン",
@@ -22,7 +23,7 @@ export const accountJa: typeof accountZh = {
   managedElsewhere: "{name} アカウントでログインしています。パスワードは {name} 側で管理されていて、ここには変更できるパスワードがありません。",
   renameTitle: "名前を変更",
   renamed: "名前を変更しました",
-  nameProblems: { required: "名前を入力してください", too_long: "{max} 文字以内にしてください", format: "使えない文字が含まれています" } as Record<string, string>,
+  nameProblems: { required: "名前を入力してください", too_long: "{max} 文字以内にしてください", format: "使えない文字が含まれています", reserved: "かっこで終わる名前、「#」と数字だけの名前、@ を含む名前は使えません。ほかのアカウントの表記と紛らわしいためです", taken: "この名前はすでに使われています" } as Record<string, string>,
   addEmail: {
     why: "このアカウントにはメールがないため、パスワードを忘れるとサーバー上のコマンドでしか変更できません。メールを登録しておくと、確認コードで変更できます。",
     whyNoMail: "このアカウントにはメールがなく、メール送信もまだ設定されていません。パスワードを忘れると、サーバー上のコマンドでしか変更できません。",

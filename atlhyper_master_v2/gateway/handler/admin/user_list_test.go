@@ -3,7 +3,6 @@ package admin
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -59,8 +58,8 @@ func TestUserList(t *testing.T) {
 		t.Errorf("经外部账号登录的：%v", got)
 	}
 	added := resp.Data[len(resp.Data)-1]
-	if name, _ := added["name"].(string); name != fmt.Sprintf("#%v", added["id"]) || added["email"] != "zhao@example.com" || added["registeredAt"] != nil || added["addedBy"] != "ops" || added["role"] != 2.0 {
-		t.Errorf("还没注册的（名字那一格不拿邮箱顶）：%v", added)
+	if added["name"] != "zhao@example.com" || added["email"] != "zhao@example.com" || added["registeredAt"] != nil || added["addedBy"] != "ops" || added["role"] != 2.0 {
+		t.Errorf("还没注册的，没有名字的写邮箱：%v", added)
 	}
 	if got := byName["ops"]; got["lastActiveAdmin"] != true || got["registeredAt"] == nil || got["addedBy"] != nil || got["lastLoginAt"] != nil || got["lockedUntil"] != nil {
 		t.Errorf("唯一启用中的管理员，注册过、没登录过、没锁：%v", got)

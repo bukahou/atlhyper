@@ -222,7 +222,7 @@ func openMasterDatabase(cfg config.DatabaseConfig) (*database.DB, error) {
 func auditRecord(user *database.User, action, resource string) *database.AuditLog {
 	return &database.AuditLog{
 		Timestamp: time.Now(), Source: "cli", Action: action, Resource: resource, Method: "CLI", Path: ResetPassword,
-		StatusCode: 200, Success: true, Target: &database.AuditTarget{Kind: resource, Name: user.ManagedLabel()},
+		StatusCode: 200, Success: true, Target: &database.AuditTarget{Kind: resource, Name: user.LabelInside()},
 	}
 }
 

@@ -68,6 +68,19 @@ func TestLocalAccount_ConditionalWrites(t *testing.T) {
 	if err := db.LocalAccount.SetDisplayName(ctx, carol.ID, "Carol"); err != nil || get(carol.ID).DisplayName != "Carol" {
 		t.Errorf("%v %+v", err, get(carol.ID))
 	}
+	for _, name := range []string{"BOB", "alice"} { // 别人的账号名、别人的名字
+		if err := db.LocalAccount.SetDisplayName(ctx, carol.ID, name); !errors.Is(err, database.ErrNameTaken) || get(carol.ID).DisplayName != "Carol" {
+			t.Errorf("%s：%v %+v", name, err, get(carol.ID))
+		}
+	}
+	for _, name := range []string{"carol", "CAROL"} { // 自己的账号名、只改大小写
+		if err := db.LocalAccount.SetDisplayName(ctx, carol.ID, name); err != nil {
+			t.Errorf("%s：%v", name, err)
+		}
+	}
+	if err := db.LocalAccount.SetDisplayName(ctx, 999, "nobody"); !errors.Is(err, database.ErrUserNotFound) {
+		t.Errorf("没有这个人：%v", err)
+	}
 	if err := db.LocalAccount.SetDisplayName(ctx, social.ID, "Mallory"); !errors.Is(err, database.ErrUserNotFound) || get(social.ID).DisplayName != "Alice" {
 		t.Errorf("外部账号的名字以那边的为准：%v %+v", err, get(social.ID))
 	}

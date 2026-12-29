@@ -6,6 +6,7 @@ export const accountEn: typeof accountZh = {
   notSignedIn: "Sign in to see your account here.",
   name: "Name",
   noName: "Not set",
+  noNameShowsEmail: "Not set. Others see your email",
   rename: "Change",
   username: "Username",
   withEmail: "Signs in with email and password",
@@ -20,7 +21,7 @@ export const accountEn: typeof accountZh = {
   managedElsewhere: "You sign in with {name}. Your password is managed there, so there is none to change here.",
   renameTitle: "Change name",
   renamed: "Name changed",
-  nameProblems: { required: "Enter a name", too_long: "At most {max} characters", format: "It contains characters that aren’t allowed" },
+  nameProblems: { required: "Enter a name", too_long: "At most {max} characters", format: "It contains characters that aren’t allowed", reserved: "A name can’t end in parentheses, be “#” with a number, or contain @, because other accounts are written that way", taken: "Somebody already has this name" },
   addEmail: {
     why: "This account has no email. If you forget the password, it can only be changed with a command on the server. With an email, a code is enough.",
     whyNoMail: "This account has no email, and sending email isn’t set up yet. If you forget the password, it can only be changed with a command on the server.",

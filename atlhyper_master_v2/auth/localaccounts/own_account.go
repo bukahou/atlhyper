@@ -2,6 +2,7 @@ package localaccounts
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"unicode/utf8"
 
@@ -157,7 +158,8 @@ func (a *LocalAccounts) changeByCode(ctx context.Context, user *database.User, p
 // MaxNameLength 名字最长几个字
 const MaxNameLength = 64
 
-// Rename 改自己的名字；不合格 → *model.InputProblem
+// Rename 改自己的名字；不合格 → *model.InputProblem。页面上多半只写名字（database.User.FriendlyLabelInside），所以不许和别人的一样，
+// 也不许写得像另一个账号
 func (a *LocalAccounts) Rename(ctx context.Context, userID int64, name string) error {
 	name = strings.TrimSpace(name)
 	bad := func(problem string, params map[string]any, message string) error {
@@ -170,6 +172,12 @@ func (a *LocalAccounts) Rename(ctx context.Context, userID int64, name string) e
 		return bad("too_long", map[string]any{"max": MaxNameLength}, "名字太长")
 	case database.ReadableName(name) != name:
 		return bad("format", nil, "名字里有不能用的字符")
+	case database.NameReserved(name):
+		return bad("reserved", nil, "名字不能以括号结尾，不能是 # 加数字，不能带 @")
 	}
-	return a.cfg.Users.SetDisplayName(ctx, userID, name)
+	err := a.cfg.Users.SetDisplayName(ctx, userID, name)
+	if errors.Is(err, database.ErrNameTaken) {
+		return bad("taken", nil, "已经有人叫这个名字")
+	}
+	return err
 }

@@ -81,7 +81,8 @@ func (h *IncidentNewUsualHandler) prepare(w http.ResponseWriter, r *http.Request
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, model.ErrIncidentNotFound.Error())
 		return "", "", false
 	}
-	if by, ok = middleware.GetActorName(r.Context()); !ok || by == "" {
+	by = middleware.GetPrincipal(r.Context()).OutsideName // 事件关掉的通知里写着是谁认的
+	if by == "" {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要以用户身份操作")
 		return "", "", false
 	}

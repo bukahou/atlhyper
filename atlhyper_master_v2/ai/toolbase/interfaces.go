@@ -40,7 +40,7 @@ const (
 )
 
 // SystemName AtlHyper 自己在审计里的用户名
-const SystemName = "atlhyper"
+const SystemName = database.SystemName
 
 // Actor 下发者：审计、指令历史、Agent 执行记录里的「谁」
 type Actor struct {

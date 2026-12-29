@@ -60,7 +60,7 @@ func TestLocalAccounts_WholeStory(t *testing.T) {
 	ops.login("ops", opsPassword).want("配置里的第一个管理员", 200, "")
 	const email = "alice@example.com"
 	id, code := r.invite(ops, email)
-	name := fmt.Sprintf("#%d", id) // 没有账号名、没填名字的只有编号
+	const name = email // 没有账号名、没填名字的写邮箱
 	if m := ops.members()[name]; m.RegisteredAt != "" || !slices.Contains(m.Actions, model.MemberSetupCode) || m.Role != 1 || m.Email != email {
 		t.Errorf("还没注册：%+v", m)
 	}
@@ -116,7 +116,7 @@ func TestLocalAccounts_WholeStory(t *testing.T) {
 			seen[line{entry.Username, entry.Action, entry.Resource, target}]++
 		}
 	}
-	for want, times := range map[line]int{ // 管理员对他做的写邮箱（只有编号认不出是谁）；他自己做的写编号
+	for want, times := range map[line]int{ // 没有名字的写邮箱：编号认不出是谁
 		{"ops", "login", "user", "ops"}: 1, {"ops", "create", "user", email}: 1, {name, "use", "setup_code", name}: 2, {name, "login", "user", name}: 1,
 		{name, "update", "password", name}: 1, {"ops", "create", "setup_code", email}: 2, {"ops", "change_email", "user", email}: 1, {"ops", "delete", "user", email}: 1,
 	} {

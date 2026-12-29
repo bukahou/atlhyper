@@ -171,8 +171,8 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, session.ErrTokenReused):
 			// 用过的刷新令牌又出现：这条登录已整条作废，记一条审计（每次正常续期不记）
 			u := refused.User
-			middleware.RecordAuditSubject(r.Context(), u.ID, u.Label(), u.Role)
-			middleware.RecordAuditTarget(r.Context(), "", u.Label())
+			middleware.RecordAuditSubject(r.Context(), u.ID, u.LabelInside(), u.Role)
+			middleware.RecordAuditTarget(r.Context(), "", u.LabelInside())
 			middleware.RecordAuditOutcome(r.Context(), true)
 			middleware.KeepAuditRecord(r.Context())
 			sessionLog.Warn("刷新令牌被重复使用，这次登录已作废", "user_id", u.ID)
@@ -200,8 +200,8 @@ func (h *SessionHandler) Logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if user != nil {
-			middleware.RecordAuditSubject(r.Context(), user.ID, user.Label(), user.Role)
-			middleware.RecordAuditTarget(r.Context(), "", user.Label())
+			middleware.RecordAuditSubject(r.Context(), user.ID, user.LabelInside(), user.Role)
+			middleware.RecordAuditTarget(r.Context(), "", user.LabelInside())
 			middleware.KeepAuditRecord(r.Context())
 		}
 	}
