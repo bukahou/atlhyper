@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 
 // mailbox 收下要寄的信，不真的寄；放到请求之外的事攒着，由测试决定什么时候做
 type mailbox struct {
+	mu    sync.Mutex // 内核几封一起寄
 	sent  []messages.Message
 	later []func(ctx context.Context) error
 	full  bool // 这一个小时寄得太多
@@ -29,6 +31,8 @@ type mailbox struct {
 }
 
 func (m *mailbox) SendMessage(_ context.Context, msg messages.Message) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if msg.Notice == "" {
 		m.sent = append(m.sent, msg)
 	}
