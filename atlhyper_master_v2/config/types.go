@@ -3,7 +3,6 @@
 package config
 
 import (
-	"cmp"
 	"time"
 
 	"AtlHyper/model_v3/testtools"
@@ -182,40 +181,6 @@ type GitHubConfig struct {
 	PrivateKeyPath string `env:"GITHUB_PRIVATE_KEY_PATH"`                                                     // Private Key PEM 文件路径
 	CallbackURL    string `env:"GITHUB_CALLBACK_URL" envDefault:"http://localhost:3000/auth/github/callback"` // App 安装回调 URL
 }
-
-// OIDCConfig 外部登录：一个标准的 OpenID Connect 服务（issuer 为空 = 关闭）
-type OIDCConfig struct {
-	Issuer       string `env:"MASTER_OIDC_ISSUER"`        // 它的发现文档里的 issuer，逐字节相同（末尾有没有斜杠也算）
-	ClientID     string `env:"MASTER_OIDC_CLIENT_ID"`     // 在那边登记的 client_id
-	ClientSecret string `env:"MASTER_OIDC_CLIENT_SECRET"` // 凭证：无默认值
-	CookieSecret string `env:"MASTER_OIDC_COOKIE_SECRET"` // 凭证：登录往返的状态 cookie 的密钥（≥ 32 字节）
-	// ProviderID 上游名，进回调地址 <MASTER_PUBLIC_URL>/api/v2/auth/federation/<上游名>/callback，也跟在第三方账号的名字后面；
-	// 只能用小写字母、数字、- 与 _。改了就要去那边改登记的回调地址
-	ProviderID  string `env:"MASTER_OIDC_PROVIDER_ID" envDefault:"sso"`
-	DisplayName string `env:"MASTER_OIDC_DISPLAY_NAME" envDefault:"SSO"` // 登录按钮上的名字
-	// IdentityKey 记在每个外部身份上的签发方，和那边给的编号一起认人；空 = Issuer。
-	// 平时不用填。只有那边换了 issuer 的地址、而人和编号都没变时才填：填原来的 issuer，以前的账号照旧认得出来。⛔ 定了不能改
-	IdentityKey string `env:"MASTER_OIDC_IDENTITY_KEY"`
-	// AllowedEmails、AllowedDomains 逗号分隔：只许这些邮箱、这些域名（不含子域名）的人来申请，邮箱要那边说验证过；不在里面的直接拒绝、不建号。
-	// 都不填 = 谁都能来申请。在里面不等于批准：每个新来的人都要管理员批准，要直接进来，在成员页预先批准他的邮箱。
-	// 只管新来的人：已有账号的要挡在外面，在成员页停用他
-	AllowedEmails  EmailList  `env:"MASTER_OIDC_ALLOWED_EMAILS"`
-	AllowedDomains DomainList `env:"MASTER_OIDC_ALLOWED_DOMAINS"`
-}
-
-// Enabled 是否启用
-func (c OIDCConfig) Enabled() bool { return c.Issuer != "" }
-
-// CurrentProvider 现在配的上游名；没开外部登录时为空
-func (c OIDCConfig) CurrentProvider() string {
-	if !c.Enabled() {
-		return ""
-	}
-	return c.ProviderID
-}
-
-// IdentityIssuer 记在外部身份上的签发方：没单独填 IdentityKey 就是 Issuer，原样（末尾的斜杠也不动，已有的外部身份是按原样存的）
-func (c OIDCConfig) IdentityIssuer() string { return cmp.Or(c.IdentityKey, c.Issuer) }
 
 // AppConfig Master 顶层配置结构体
 type AppConfig struct {

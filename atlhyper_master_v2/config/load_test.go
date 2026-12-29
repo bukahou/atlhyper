@@ -446,14 +446,14 @@ func TestLoad_TestTools(t *testing.T) {
 }
 
 // 身份键没填就是 issuer，末尾有没有斜杠都原样：已有的外部身份是按原样存的，动了以前的账号就认不出来
-func TestOIDCConfig_IdentityIssuerIsVerbatim(t *testing.T) {
+func TestOIDCProvider_IdentityIssuerIsVerbatim(t *testing.T) {
 	for _, c := range []struct {
-		config OIDCConfig
+		config OIDCProvider
 		want   string
 	}{
-		{OIDCConfig{Issuer: "https://id.example.com"}, "https://id.example.com"},
-		{OIDCConfig{Issuer: "https://id.example.com/"}, "https://id.example.com/"},
-		{OIDCConfig{Issuer: "https://new.example.com", IdentityKey: "https://old.example.com/"}, "https://old.example.com/"},
+		{OIDCProvider{Issuer: "https://id.example.com"}, "https://id.example.com"},
+		{OIDCProvider{Issuer: "https://id.example.com/"}, "https://id.example.com/"},
+		{OIDCProvider{Issuer: "https://new.example.com", IdentityKey: "https://old.example.com/"}, "https://old.example.com/"},
 	} {
 		if got := c.config.IdentityIssuer(); got != c.want {
 			t.Errorf("%+v → %q", c.config, got)

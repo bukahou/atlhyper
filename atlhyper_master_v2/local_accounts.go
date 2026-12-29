@@ -53,5 +53,9 @@ func signInRetention(db *database.DB, applicants *operations.ApplicantService) [
 
 // recentIdentity 能让别人变成某个人、多出一个管理员、留一条长期的路的几件事，动手前要刚确认过是本人
 func recentIdentity(cfg *config.AppConfig, sessions operations.SignInClock) operations.RecentIdentity {
-	return operations.NewRecentIdentity(sessions, cfg.OIDC.CurrentProvider())
+	var names []string
+	for _, p := range cfg.OIDC.Providers() {
+		names = append(names, p.Name)
+	}
+	return operations.NewRecentIdentity(sessions, names...)
 }

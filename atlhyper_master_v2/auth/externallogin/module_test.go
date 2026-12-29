@@ -2,10 +2,13 @@ package externallogin
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/bukahou/akasha/pkg/idp/account"
+	"github.com/bukahou/akasha/pkg/idp/account/accounttest"
 	"github.com/bukahou/akasha/pkg/idp/federation"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -14,8 +17,9 @@ import (
 
 func validConfig() Config {
 	return Config{
-		PublicURL: "https://atlhyper.example.com", ProviderID: "google", DisplayName: "Google", Issuer: federation.GoogleIssuer, IdentityKey: federation.GoogleIssuer,
-		ClientID: "client-placeholder", ClientSecret: "secret-placeholder", CookieSecret: strings.Repeat("cookie-placeholder/", 2),
+		PublicURL: "https://atlhyper.example.com", CookieSecret: strings.Repeat("cookie-placeholder/", 2),
+		Providers: []Provider{{ID: "google", DisplayName: "Google", Issuer: federation.GoogleIssuer, IdentityKey: federation.GoogleIssuer,
+			ClientID: "client-placeholder", ClientSecret: "secret-placeholder"}},
 	}
 }
 
@@ -24,7 +28,7 @@ func TestCallbackURL(t *testing.T) {
 	cfg := validConfig()
 	for _, publicURL := range []string{"https://atlhyper.example.com", "https://atlhyper.example.com/"} {
 		cfg.PublicURL = publicURL
-		if got, err := cfg.CallbackURL(); err != nil || got != "https://atlhyper.example.com/api/v2/auth/federation/google/callback" {
+		if got, err := cfg.CallbackURL("google"); err != nil || got != "https://atlhyper.example.com/api/v2/auth/federation/google/callback" {
 			t.Errorf("%s：%q %v", publicURL, got, err)
 		}
 	}
@@ -38,10 +42,10 @@ func TestUpstreamOf(t *testing.T) {
 		{"https://new.example.com", "https://old.example.com/"},
 		{federation.GoogleIssuer, federation.GoogleIssuer},
 	} {
-		cfg := validConfig()
-		cfg.Issuer, cfg.IdentityKey = c.issuer, c.key
-		u := upstreamOf(cfg)
-		if u.IdentityKey != c.key || u.IssuerURL != c.issuer || u.Name != "google" || u.ClientID != cfg.ClientID || u.ClientSecret != cfg.ClientSecret {
+		p := validConfig().Providers[0]
+		p.Issuer, p.IdentityKey = c.issuer, c.key
+		u := upstreamOf(p)
+		if u.IdentityKey != c.key || u.IssuerURL != c.issuer || u.Name != "google" || u.ClientID != p.ClientID || u.ClientSecret != p.ClientSecret {
 			t.Errorf("%+v → %+v", c, u)
 		}
 		if askAccount := u.Prompt == "select_account"; askAccount != (c.issuer == federation.GoogleIssuer) {
@@ -56,11 +60,13 @@ func TestNewExternalLogin_RejectsBadConfig(t *testing.T) {
 	for label, breakIt := range map[string]func(*Config){
 		"对外地址带路径":    func(c *Config) { c.PublicURL = "https://example.com/atlhyper" },
 		"对外地址没有协议":   func(c *Config) { c.PublicURL = "atlhyper.example.com" },
-		"上游名有大写":     func(c *Config) { c.ProviderID = "Google" },
-		"issuer 是明文": func(c *Config) { c.Issuer = "http://id.example.com" },
+		"上游名有大写":     func(c *Config) { c.Providers[0].ID = "Google" },
+		"issuer 是明文": func(c *Config) { c.Providers[0].Issuer = "http://id.example.com" },
 		"密钥太短":       func(c *Config) { c.CookieSecret = "short" },
-		"没有客户端密钥":    func(c *Config) { c.ClientSecret = "" },
-		"没有身份键":      func(c *Config) { c.IdentityKey = "" },
+		"没有客户端密钥":    func(c *Config) { c.Providers[0].ClientSecret = "" },
+		"没有身份键":      func(c *Config) { c.Providers[0].IdentityKey = "" },
+		"一家都没有":      func(c *Config) { c.Providers = nil },
+		"两家同名":       func(c *Config) { c.Providers = append(c.Providers, c.Providers[0]) },
 	} {
 		cfg := validConfig()
 		cfg.Accounts = accounts
@@ -72,6 +78,60 @@ func TestNewExternalLogin_RejectsBadConfig(t *testing.T) {
 			t.Errorf("%s：应失败", label)
 		}
 	}
+}
+
+// 按钮上的名字：认得出是哪一家就用它的；已经不在配置里的，只开着一家时就是那一家，几家时写记着的，⛔ 不给空的
+func TestDisplayNameOf(t *testing.T) {
+	one := &ExternalLogin{cfg: Config{Providers: []Provider{{ID: "google", DisplayName: "Google"}}}}
+	two := &ExternalLogin{cfg: Config{Providers: []Provider{{ID: "google", DisplayName: "Google"}, {ID: "corp", DisplayName: "Corp"}}}}
+	for _, c := range []struct {
+		m              *ExternalLogin
+		upstream, want string
+	}{
+		{one, "google", "Google"}, {one, "accounts.google.com", "Google"}, {one, "", "Google"},
+		{two, "corp", "Corp"}, {two, "accounts.google.com", "accounts.google.com"}, {two, "", "external"},
+	} {
+		if got := c.m.displayNameOf(c.upstream); got != c.want {
+			t.Errorf("开着 %d 家时 %q → %q，want %q", len(c.m.cfg.Providers), c.upstream, got, c.want)
+		}
+	}
+}
+
+// 几家一起装：各自的回调地址，按配置的次序画按钮；新账号记着自己是哪一家来的
+func TestSeveralProviders(t *testing.T) {
+	db := openTestDB(t)
+	cfg := validConfig()
+	cfg.Accounts = db.SocialAccount
+	cfg.Providers = append(cfg.Providers, Provider{ID: "corp", DisplayName: "Corp", Issuer: "https://id.example.com", IdentityKey: "https://id.example.com", ClientID: "c", ClientSecret: "s"})
+	m, err := NewExternalLogin(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := cfg.CallbackURL("corp"); err != nil || got != "https://atlhyper.example.com/api/v2/auth/federation/corp/callback" {
+		t.Errorf("%q %v", got, err)
+	}
+	rec := httptest.NewRecorder()
+	m.Providers(rec, httptest.NewRequest(http.MethodGet, "/api/v2/auth/providers", nil))
+	if want := `{"message":"获取成功","data":[{"id":"google","displayName":"Google","available":false},{"id":"corp","displayName":"Corp","available":false}]}` + "\n"; rec.Body.String() != want {
+		t.Error(rec.Body)
+	}
+	store := accountsOfUpstreams{&socialAccounts{repo: db.SocialAccount}, m.nameOfKey}
+	for key, want := range map[string]string{federation.GoogleIssuer: "google", "https://id.example.com": "corp"} {
+		u := &account.User{InternalID: "k-" + want, Name: "Alice"}
+		if err := store.CreateUserWithIdentity(t.Context(), u, &account.FederatedIdentity{Provider: key, Subject: "same-subject"}); err != nil {
+			t.Fatal(err)
+		}
+		if made, err := db.SocialAccount.GetByID(t.Context(), accountID(u.ID)); err != nil || made.Upstream != want {
+			t.Errorf("%s 来的记成了 %+v %v", key, made, err)
+		}
+	}
+}
+
+// 几家共用的账号存储照样守内核的全部约定
+func TestAccountsOfUpstreams_KernelContract(t *testing.T) {
+	accounttest.Run(t, func(t *testing.T) accounttest.Env {
+		return accounttest.Env{Store: accountsOfUpstreams{&socialAccounts{repo: openTestDB(t).SocialAccount}, func(string) string { return "example" }}, Tag: "t", NoUsernames: true}
+	})
 }
 
 // 名单：都空谁都能；填了要邮箱在里面、或域名在里面（不含子域名），而且上游说验证过
@@ -113,7 +173,7 @@ func TestWarnAboutTrailingSlash(t *testing.T) {
 	for issuer, warned := range map[string]bool{"https://id.example.com": true, "https://id.example.com/": false, "https://other.example.com": false} {
 		logs.Reset()
 		cfg := validConfig()
-		cfg.Issuer, cfg.IdentityKey, cfg.Accounts = issuer, issuer, db.SocialAccount
+		cfg.Providers[0].Issuer, cfg.Providers[0].IdentityKey, cfg.Accounts = issuer, issuer, db.SocialAccount
 		m, err := NewExternalLogin(cfg)
 		if err != nil {
 			t.Fatal(err)

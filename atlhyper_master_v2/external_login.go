@@ -18,17 +18,20 @@ func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogi
 	if !cfg.OIDC.Enabled() {
 		return nil, nil
 	}
-	o, loginConfig := cfg.OIDC, externalLoginConfig(cfg, db, users, applicants, sessions)
+	loginConfig := externalLoginConfig(cfg, db, users, applicants, sessions)
 	module, err := externallogin.NewExternalLogin(loginConfig)
 	if err != nil {
 		return nil, externalLoginProblem(err)
 	}
-	callback, err := loginConfig.CallbackURL()
-	if err != nil {
-		return nil, fmt.Errorf("算外部登录的回调地址: %w", err)
+	for _, p := range cfg.OIDC.Providers() {
+		callback, err := loginConfig.CallbackURL(p.Name)
+		if err != nil {
+			return nil, fmt.Errorf("算外部登录的回调地址: %w", err)
+		}
+		log.Info("外部登录已启用：回调地址要与在那边登记的逐字一致", "provider", p.Name, "issuer", p.Issuer, "callback", callback,
+			"trustedDomains", len(p.TrustedDomains), "reauthDays", p.ReauthDays,
+			"allowedEmails", len(cfg.OIDC.AllowedEmails), "allowedDomains", len(cfg.OIDC.AllowedDomains))
 	}
-	log.Info("外部登录已启用：回调地址要与在那边登记的逐字一致", "provider", o.ProviderID, "issuer", o.Issuer, "callback", callback,
-		"allowedEmails", len(o.AllowedEmails), "allowedDomains", len(o.AllowedDomains))
 	return module, nil
 }
 
@@ -46,11 +49,13 @@ func applyLimit(cfg *config.AppConfig) externallogin.AllowList {
 }
 
 func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, applicants *operations.ApplicantService, sessions handler.SessionStarter) externallogin.Config {
-	o := cfg.OIDC
+	var providers []externallogin.Provider
+	for _, p := range cfg.OIDC.Providers() {
+		providers = append(providers, externallogin.Provider{ID: p.Name, DisplayName: p.DisplayName, Issuer: p.Issuer, IdentityKey: p.IdentityIssuer(),
+			ClientID: p.ClientID, ClientSecret: p.ClientSecret})
+	}
 	return externallogin.Config{
-		PublicURL: cfg.Server.PublicURL, ProviderID: o.ProviderID, DisplayName: o.DisplayName,
-		Issuer: o.Issuer, IdentityKey: o.IdentityIssuer(),
-		ClientID: o.ClientID, ClientSecret: o.ClientSecret, CookieSecret: o.CookieSecret,
+		PublicURL: cfg.Server.PublicURL, Providers: providers, CookieSecret: cfg.OIDC.CookieSecret,
 		Allowed:        applyLimit(cfg),
 		ClientIPHeader: cfg.Server.ClientIPHeader,
 		Accounts:       db.SocialAccount, Applicants: db.Applicants, Users: users,

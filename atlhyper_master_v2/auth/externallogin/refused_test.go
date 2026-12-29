@@ -11,9 +11,9 @@ import (
 
 // 没让进来的是哪个账号：有与没有两种回答都与规格一致；内容写坏了的当没有
 func TestRefusedAccount_MatchesSpec(t *testing.T) {
-	m := &ExternalLogin{cfg: Config{DisplayName: "Google"}}
+	m := &ExternalLogin{cfg: Config{Providers: []Provider{{ID: "corp", DisplayName: "Corp"}, {ID: "google", DisplayName: "Google"}}}}
 	told := httptest.NewRecorder()
-	m.tellWhichAccount(told, &database.User{DisplayName: "Alice", Email: "alice@example.com"})
+	m.tellWhichAccount(told, &database.User{DisplayName: "Alice", Email: "alice@example.com", Upstream: "google"})
 	ask := func(c *http.Cookie) string {
 		t.Helper()
 		req, rec := httptest.NewRequest(http.MethodGet, RefusedAccountPath, nil), httptest.NewRecorder()
