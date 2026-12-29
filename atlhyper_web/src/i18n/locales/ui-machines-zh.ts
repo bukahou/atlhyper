@@ -105,6 +105,8 @@ export const machinesZh = {
     back: "回到基础设施",
     silent: "{span}没有声音了，最近一次数据在 {at}。可能关机了、断网了，或监控程序停了，从这里分不出来。",
     lastDisk: "磁盘上一次是 {pct}%。",
+    /** 有数据时，要看的几样写成一句 */
+    attention: { failed: "脚本 {name} 失败了", failedCode: "脚本 {name} 失败了（退出码 {code}）", late: "脚本 {name} 该跑没跑", stopped: "容器 {name} 停了", more: "还有 {n} 样" },
     off: "{span}没有数据，最近一次在 {at}。它平时会关机，所以只记下来，不通知。",
     waiting: "还没有收到过它的数据。在那台机器上跑过安装的命令以后，一分钟内会有；命令里的令牌找不到了，就换一枚。",
     machineTitle: "机器",

@@ -8,6 +8,7 @@ export const machineLogsZh = {
   all: "全部",
   identifier: "程序",
   stream: "输出",
+  open: "看日志",
   refresh: "刷新",
   shown: "到 {to} 为止共 {n} 条",
   dropped: "最近一小时有 {n} 行（{size}）没有存下来：一台机器每分钟最多存 {limit}。",

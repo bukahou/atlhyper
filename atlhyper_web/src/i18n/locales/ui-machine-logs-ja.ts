@@ -8,6 +8,7 @@ export const machineLogsJa: typeof machineLogsZh = {
   all: "すべて",
   identifier: "プログラム",
   stream: "出力",
+  open: "ログを見る",
   refresh: "更新",
   shown: "{to} まで合計 {n} 件",
   dropped: "直近 1 時間に {n} 行（{size}）を保存していません。1 台につき 1 分あたり {limit} までです。",

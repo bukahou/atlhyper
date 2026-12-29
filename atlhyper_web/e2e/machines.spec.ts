@@ -167,6 +167,7 @@ for (const language of ["zh", "ja", "en"] as const) {
       test("容器与最近的错误日志：停了的在前，停着却不提醒的写为什么；能让一个不提醒；日志展开看得到从哪来", async ({ page, app, backend, t }) => {
         const s = t.ui.machines;
         await app.open(paths.machine(WITH_DOCKER));
+        await expect(page.locator(".ai-line")).toContainText(fill(s.page.attention.stopped, { name: "shop-worker-with-a-rather-long-name-1" }));
         const card = page.locator("#containers");
         const row = (name: string) => card.getByRole("row").filter({ hasText: name });
         await expect(card.getByRole("row").nth(1)).toContainText("shop-worker"); // 第一行是表头

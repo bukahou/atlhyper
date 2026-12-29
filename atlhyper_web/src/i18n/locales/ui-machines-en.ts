@@ -102,6 +102,7 @@ export const machinesEn: typeof machinesZh = {
     back: "Back to infrastructure",
     silent: "No data for {span}; the last came at {at}. It may be switched off, cut off from the network, or its monitoring programs stopped; that can’t be told from here.",
     lastDisk: "Its disk was {pct}% full at that time.",
+    attention: { failed: "Script {name} failed", failedCode: "Script {name} failed (exit code {code})", late: "Script {name} did not run on time", stopped: "Container {name} stopped", more: "{n} more" },
     off: "No data for {span}; the last came at {at}. This machine is sometimes off, so this is only recorded and nobody is notified.",
     waiting: "Nothing received from it yet. Data comes within a minute after the install command has been run on the machine. If you no longer have the token, issue a new one.",
     machineTitle: "Machine",

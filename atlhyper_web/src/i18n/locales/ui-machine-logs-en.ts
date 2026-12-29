@@ -8,6 +8,7 @@ export const machineLogsEn: typeof machineLogsZh = {
   all: "all",
   identifier: "Program",
   stream: "Output",
+  open: "Logs",
   refresh: "Refresh",
   shown: "{n} up to {to}",
   dropped: "{n} lines ({size}) were not kept in the last hour: at most {limit} per machine and minute.",
