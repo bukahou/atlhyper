@@ -227,26 +227,22 @@ func bornSeriesQuery(timeFilter string) string {
 		    WHERE %[7]s`, seriesNames(), seriesColumns(), MetricIngressRequests, MetricIngressSeen, MetricIngressTimeouts, timeFilter, bornLater)
 }
 
-// buildIngressLatencyQuery 各条计数器的耗时分布，每格两份：格里最晚的与最早的（bucketSec 为 0 时整段是一格），按时间排好。
-// 相减由 readIngressHistograms 做。
+// buildIngressLatencyQuery 各条计数器的耗时分布，按 bucketSec 分格，每格三份：最晚的、最早的、次数最多的，按时间排好。
+// 相减由 readIngressHistograms 做。次数最多的那一份比最晚的多，是格里重新数起过，最多的就是重启之前的最后一份。
 //
 // 按桶的边界再分一次：客户把桶调细之后，同一个后端前后两种边界，混着做差没有意义。
 //
 // 是不是从零数起按请求数那一张表认（同一次抓取的两样是同一个时刻）：两张表各删各的旧数据，拿这张表里最早的一份去比，
 // 会把刚删完旧数据之后剩下的第一份当成新出现的
 func buildIngressLatencyQuery(timeFilter string, bucketSec int64) string {
-	slot := "toDateTime(0)"
-	if bucketSec > 0 {
-		slot = fmt.Sprintf("toDateTime(toStartOfInterval(TimeUnix, INTERVAL %d SECOND))", bucketSec)
-	}
 	return fmt.Sprintf(`
-		SELECT ts, %[1]s, bounds, latest, earliest, sum_latest, sum_earliest, count_latest, count_earliest,
+		SELECT ts, %[1]s, bounds, latest, earliest, peak, sum_latest, sum_earliest, sum_peak, count_latest, count_earliest, count_peak,
 		       toUInt8(born_at > toDateTime64(0, 9) AND abs(dateDiff('second', born_at, slot_first)) <= 1) AS born
 		FROM (
-		    SELECT %[2]s AS ts, %[3]s, ExplicitBounds AS bounds,
-		           argMax(BucketCounts, TimeUnix) AS latest, argMin(BucketCounts, TimeUnix) AS earliest,
-		           argMax(Sum, TimeUnix) AS sum_latest, argMin(Sum, TimeUnix) AS sum_earliest,
-		           argMax(Count, TimeUnix) AS count_latest, argMin(Count, TimeUnix) AS count_earliest,
+		    SELECT toStartOfInterval(TimeUnix, INTERVAL %[2]d SECOND) AS ts, %[3]s, ExplicitBounds AS bounds,
+		           argMax(BucketCounts, TimeUnix) AS latest, argMin(BucketCounts, TimeUnix) AS earliest, argMax(BucketCounts, Count) AS peak,
+		           argMax(Sum, TimeUnix) AS sum_latest, argMin(Sum, TimeUnix) AS sum_earliest, argMax(Sum, Count) AS sum_peak,
+		           argMax(Count, TimeUnix) AS count_latest, argMin(Count, TimeUnix) AS count_earliest, max(Count) AS count_peak,
 		           min(TimeUnix) AS slot_first
 		    FROM otel_metrics_histogram
 		    WHERE MetricName = '%[4]s'
@@ -256,5 +252,8 @@ func buildIngressLatencyQuery(timeFilter string, bucketSec int64) string {
 		LEFT JOIN (%[6]s
 		) AS starts USING (%[1]s)
 		ORDER BY ts
-	`, seriesNames(), slot, seriesColumns(), MetricIngressDuration, timeFilter, bornSeriesQuery(timeFilter))
+	`, seriesNames(), bucketSec, seriesColumns(), MetricIngressDuration, timeFilter, bornSeriesQuery(timeFilter))
 }
+
+// latencySlot 整段合成一份分布时按多长分格：格越短，入口重启时丢的越少；最多 60 格
+func latencySlot(windowSec int64) int64 { return max(60, windowSec/60) }

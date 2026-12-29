@@ -42,13 +42,13 @@ const (
 	durationRows = "ExplicitBounds AS bounds"
 )
 
-// snapshotRow 一条累积计数器在一格里：只有一份样本，最晚的与最早的是同一份
+// snapshotRow 一条累积计数器在一格里：只有一份样本，最晚的、最早的、最多的是同一份
 func snapshotRow(at time.Time, instance, service string, bounds []float64, counts []uint64, born uint8) []any {
 	var total uint64
 	for _, n := range counts {
 		total += n
 	}
-	return []any{at, instance, "shop", service, "", "", bounds, counts, counts, float64(total), float64(total), total, total, born}
+	return []any{at, instance, "shop", service, "", "", bounds, counts, counts, counts, float64(total), float64(total), float64(total), total, total, total, born}
 }
 
 // 每分钟一个点，看的是它之前 5 分钟：与快照里「现在」的读数同一段、同一个算法

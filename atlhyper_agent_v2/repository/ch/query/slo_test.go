@@ -56,7 +56,7 @@ func TestIngressSQL_UsesContractNames(t *testing.T) {
 		},
 		{
 			"延迟查询",
-			buildIngressLatencyQuery("", 0),
+			buildIngressLatencyQuery("", 60),
 			[]string{MetricIngressDuration, "namespace", "service"},
 		},
 	}
@@ -172,7 +172,7 @@ func TestIngressSQL_PartitionsByInstance(t *testing.T) {
 	cases := map[string]string{
 		"count":   buildIngressCountQuery("AND 1=1"),
 		"history": buildIngressHistoryQuery("AND 1=1", 60),
-		"latency": buildIngressLatencyQuery("AND 1=1", 0),
+		"latency": buildIngressLatencyQuery("AND 1=1", 60),
 	}
 	for name, q := range cases {
 		if !strings.Contains(q, labelInstance) {

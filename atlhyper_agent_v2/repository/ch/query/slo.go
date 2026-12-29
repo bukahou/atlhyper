@@ -139,7 +139,7 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 	}
 
 	histMap := make(map[string]*svcHistogram)
-	if err := readIngressHistograms(ctx, r.client, buildIngressLatencyQuery(timeFilter, 0), nil, func(d durationIncrement) error {
+	if err := readIngressHistograms(ctx, r.client, buildIngressLatencyQuery(timeFilter, latencySlot(windowSec)), nil, func(d durationIncrement) error {
 		svcKey, err := keys.of(d.ns, d.svc)
 		if err != nil || svcKey == "" {
 			return err

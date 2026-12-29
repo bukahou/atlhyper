@@ -27,7 +27,7 @@ func (h *svcHistogram) add(d durationIncrement) {
 
 // durationIncrement 一条累积计数器在一格里的增量
 type durationIncrement struct {
-	at      time.Time // 格的开头；不分格时是零值
+	at      time.Time // 格的开头
 	ns, svc string
 	bounds  []float64
 	counts  []uint64
@@ -60,6 +60,16 @@ func (s histogramSnapshot) since(before histogramSnapshot) histogramSnapshot {
 	return out
 }
 
+func (s histogramSnapshot) plus(more histogramSnapshot) histogramSnapshot {
+	for i, n := range more.counts {
+		if i < len(s.counts) {
+			s.counts[i] += n
+		}
+	}
+	s.sum, s.count = s.sum+more.sum, s.count+more.count
+	return s
+}
+
 // readIngressHistograms 逐格交出各条计数器的增量（没有增量的不交）。底是同一条计数器上一格最晚的那一份；
 // 第一格没有上一份，用格里最早的那一份，从零数起的（见 bornLater）用零
 func readIngressHistograms(ctx context.Context, client sdk.ClickHouseClient, query string, args []any, emit func(durationIncrement) error) error {
@@ -73,10 +83,10 @@ func readIngressHistograms(ctx context.Context, client sdk.ClickHouseClient, que
 	for rows.Next() {
 		var key series
 		var d durationIncrement
-		var latest, earliest histogramSnapshot
+		var latest, earliest, peak histogramSnapshot
 		var born uint8
-		if err := rows.Scan(&d.at, &key.inst, &key.ns, &key.svc, &key.port, &key.route, &d.bounds, &latest.counts, &earliest.counts,
-			&latest.sum, &earliest.sum, &latest.count, &earliest.count, &born); err != nil {
+		if err := rows.Scan(&d.at, &key.inst, &key.ns, &key.svc, &key.port, &key.route, &d.bounds, &latest.counts, &earliest.counts, &peak.counts,
+			&latest.sum, &earliest.sum, &peak.sum, &latest.count, &earliest.count, &peak.count, &born); err != nil {
 			return fmt.Errorf("scan ingress durations: %w", err)
 		}
 		key.bounds = fmt.Sprint(d.bounds)
@@ -86,6 +96,9 @@ func readIngressHistograms(ctx context.Context, client sdk.ClickHouseClient, que
 		}
 		previous[key] = latest
 		added := latest.since(before)
+		if latest.count < peak.count { // 这一格里重新数起过：重启之前的加上之后的
+			added = peak.since(before).plus(latest)
+		}
 		if added.count == 0 {
 			continue
 		}
