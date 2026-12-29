@@ -54,6 +54,7 @@ type queryLogsParams struct {
 	Environment string `json:"environment,omitempty"`
 	Level       string `json:"level,omitempty" jsonschema:"日志级别"`
 	TraceID     string `json:"trace_id,omitempty" jsonschema:"按 TraceId 过滤（与链路关联）"`
+	Machine     string `json:"machine,omitempty" jsonschema:"看一台不在这个集群里的机器自己的日志；只能与 query、level、时间一起用"`
 	Since       string `json:"since,omitempty" jsonschema:"最近多久，如 15m、1h、24h（不填为 1h）；只看最近一段时用它，与 start / end 只给一种"`
 	Start       string `json:"start,omitempty" jsonschema:"要看某一段时间（如用户说的 17:30–17:45）时的开始：RFC 3339，按用户的时区带偏移，如 2026-12-04T17:30:00+09:00；与 end 成对给"`
 	End         string `json:"end,omitempty" jsonschema:"那一段的结束（RFC 3339，带偏移）"`
@@ -127,8 +128,11 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。"+
 				"没有服务名的是容器日志（从容器的标准输出收来，如数据库、中间件，按 resource 里的 Pod 认是谁打的），要能看 Pod 日志的权限；没有这项权限时不给，containerLogsHidden 是另有几条。"+
 				"属性只留结构字段（服务、K8s 对象、代码位置、异常类型与信息、HTTP 方法 / 路由 / 状态码、RPC、数据库与消息的系统与操作名），其余不给，每条的 droppedAttributes 是去掉的个数。"+
+				"填 machine 看的是一台不在集群里的机器的：系统日志（source journal，origin 是 systemd 单元）、Docker 容器的（container，origin 是容器的名字）、点名的文件（file，origin 是路径），"+
+				"要能看 Pod 日志的权限；不填时不含它们。"+
 				"时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。",
 				maxLogs, maxLogBodyRunes, spanText(maxAbsoluteSpan), spanText(absoluteRetention)),
+			Mentions:    []toolkit.Mention{{Tools: []string{"query_machines"}, Text: "不在集群里的机器有哪几台用 %s。"}},
 			Permission:  toolkit.PermLogsRead,
 			Sensitivity: toolkit.S1Content,
 			Label:       toolkit.LabelLogs,
@@ -142,6 +146,9 @@ func observeTools(d Deps) []*toolkit.Tool {
 				window, err := commandWindow(p.Since, p.Start, p.End, time.Now())
 				if err != nil {
 					return "", err
+				}
+				if p.Machine != "" {
+					return queryMachineLogs(ctx, d, clusterID, p, window)
 				}
 				query := command.QueryLogsParams{
 					Limit:      maxLogs,

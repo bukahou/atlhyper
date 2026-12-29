@@ -31,8 +31,10 @@ func machineTool(d Deps) *toolkit.Tool {
 			"scripts 是上面的脚本：own 客户自己加的几个，failed 失败的几个，late 没按时跑的几个；null = 还没有看到过。" +
 			"填 name 看一台时另给：各块磁盘、CPU 温度、网卡最近断过没有、硬件要注意的项、最近几次没有声音各多久，与每个脚本怎样（kind：timer systemd 定时器 / cron 前面加了 atlhyper-run 的）。" +
 			"脚本的 state：failed 最近一次失败了 / late 过了该跑的时刻还没有跑 / running 正在跑 / ok / paused 定时器停着 / unknown 不知道成没成 / never 还没有看到它跑过；" +
-			"定时器的没有 seconds、exitCode（不知道，⛔ 不当成 0）；everySeconds 平时隔多久跑一次，是从最近几次推出来的。系统自带的只列有事的。",
-		Mentions:    []toolkit.Mention{{Tools: []string{"query_nodes"}, Text: "集群自己的节点用 %s。"}},
+			"定时器的没有 seconds、exitCode（不知道，⛔ 不当成 0）；everySeconds 平时隔多久跑一次，是从最近几次推出来的。系统自带的只列有事的。" +
+			"还有上面的 Docker 容器：state running / stopped（停着，还没有删掉）/ unknown；alerting = 平时一直开着的停了、算出了事，是自己退出的还是有人停的分不出来；whyQuiet 是停了却不算出了事的原因。" +
+			"docker 说看不看得到它的 Docker：ok / off 没有选要收 / missing 没有 Docker / denied 用不了 / waiting 还没有数据 / gone 有过、现在没有了（多半是 Docker 停了）。",
+		Mentions:    []toolkit.Mention{{Tools: []string{"query_nodes"}, Text: "集群自己的节点用 %s。"}, {Tools: []string{"query_logs"}, Text: "它的日志用 %s，填 machine。"}},
 		Permission:  toolkit.PermMetricsRead,
 		Sensitivity: toolkit.S0Shape,
 		Handler: func(ctx context.Context, clusterID string, p queryMachinesParams) (string, error) {
@@ -58,7 +60,9 @@ type machineForModel struct {
 	SilentSince  *string            `json:"silentSince,omitempty"`
 	SometimesOff bool               `json:"sometimesOff,omitempty"`
 
-	Scripts *model.MachineScriptCounts `json:"scripts"`
+	Scripts    *model.MachineScriptCounts    `json:"scripts"`
+	Containers *model.MachineContainerCounts `json:"containers"`
+	Docker     model.MachineDockerState      `json:"docker"`
 }
 
 type machineDetailForModel struct {
@@ -69,7 +73,36 @@ type machineDetailForModel struct {
 	Hardware model.HardwareFindings `json:"hardware"`
 	Silences []model.MachineSilence `json:"silences"`
 	// ScriptList 系统自带的只列有事的
-	ScriptList []scriptForModel `json:"scriptList"`
+	ScriptList    []scriptForModel    `json:"scriptList"`
+	ContainerList []containerForModel `json:"containerList"`
+	// LogDrop 最近一小时超过每分钟的上限、没有存下来的日志；没有的不带
+	LogDrop *model.MachineLogDrop `json:"logDrop,omitempty"`
+}
+
+// maxContainersForModel 容器最多列几个：算出了事的在前
+const maxContainersForModel = 60
+
+type containerForModel struct {
+	Name          string               `json:"name"`
+	Image         string               `json:"image,omitempty"`
+	Project       string               `json:"project,omitempty"`
+	State         model.ContainerState `json:"state"`
+	UptimeSeconds *int64               `json:"uptimeSeconds,omitempty"`
+	StoppedAt     *string              `json:"stoppedAt,omitempty"`
+	CPUPct        *float64             `json:"cpuPct,omitempty"` // 占整台机器
+	MemoryBytes   *int64               `json:"memoryBytes,omitempty"`
+	Restarts      int64                `json:"restarts"`
+	Alerting      bool                 `json:"alerting,omitempty"`
+	WhyQuiet      string               `json:"whyQuiet,omitempty"`
+}
+
+func containersOf(list []model.MachineContainer) []containerForModel {
+	out := []containerForModel{}
+	for _, c := range list[:min(len(list), maxContainersForModel)] {
+		out = append(out, containerForModel{Name: c.Name, Image: c.Image, Project: c.Project, State: c.State, UptimeSeconds: c.UptimeSeconds, StoppedAt: c.StoppedAt,
+			CPUPct: c.CPUPct, MemoryBytes: c.MemoryBytes, Restarts: c.Restarts, Alerting: c.Alerting, WhyQuiet: c.WhyQuiet})
+	}
+	return out
 }
 
 type scriptForModel struct {
@@ -123,7 +156,7 @@ func queryMachines(ctx context.Context, src MachineReader, clusterID, name strin
 	if detail == nil {
 		return "", fmt.Errorf("%w：没有不在集群里的机器 %s", toolkit.ErrInvalidParams, name)
 	}
-	out := machineDetailForModel{machineForModel: machineOf(&detail.Machine), Hardware: detail.Hardware, Silences: detail.Silences, ScriptList: scriptsOf(detail.Scripts)}
+	out := machineDetailForModel{machineForModel: machineOf(&detail.Machine), Hardware: detail.Hardware, Silences: detail.Silences, ScriptList: scriptsOf(detail.Scripts), ContainerList: containersOf(detail.Containers), LogDrop: detail.LogDrop}
 	if n := detail.Node; n != nil {
 		for _, disk := range n.Disks {
 			out.Disks = append(out.Disks, nodeDisk{Mount: disk.MountPoint, UsagePct: disk.UsagePct, TotalBytes: disk.TotalBytes, AvailBytes: disk.AvailBytes})
@@ -139,7 +172,7 @@ func queryMachines(ctx context.Context, src MachineReader, clusterID, name strin
 
 func machineOf(m *model.MachineView) machineForModel {
 	out := machineForModel{Name: m.Name, State: m.State, OS: m.OS, CPUCores: m.CPUCores, MemoryBytes: m.MemoryBytes, CPUPct: m.CPUPct, MemoryPct: m.MemoryPct, DiskPct: m.DiskPct,
-		LastSeenAt: m.LastSeenAt, SilentSince: m.SilentSince, SometimesOff: m.SometimesOff, Scripts: m.Scripts}
+		LastSeenAt: m.LastSeenAt, SilentSince: m.SilentSince, SometimesOff: m.SometimesOff, Scripts: m.Scripts, Containers: m.Containers, Docker: m.Docker}
 	if m.State == model.MachineOK {
 		out.Status = m.Status.Code
 	}
