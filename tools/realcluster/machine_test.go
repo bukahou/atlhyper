@@ -108,19 +108,26 @@ func (m *outsideMachine) addMachine(name string, out any) error {
 }
 
 func (m *outsideMachine) register(t *testing.T) {
+	node := kubectl(t, "get", "node", "--output", "jsonpath={.items[0].metadata.name}")
 	eventually(t, 5*time.Minute, func() error {
 		list, err := m.list()
 		if err == nil && list.Intake != model.MachineIntakeReady {
 			err = fmt.Errorf("Station 还没有来取：%s", list.Intake)
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		var pods json.RawMessage // 快照比开始取晚一点到；没到之前认不出与节点重名
+		if err := m.get("/api/v2/pods", &pods); err != nil || !strings.Contains(string(pods), `"`+node+`"`) {
+			return fmt.Errorf("集群的快照还没有到：%v", err)
+		}
+		return nil
 	})
 	var issued model.MachineIssued
 	if err := m.addMachine(outside, &issued); err != nil {
 		t.Fatal(err)
 	}
 	m.id, m.token = issued.Machine.ID, issued.Token
-	node := kubectl(t, "get", "node", "--output", "jsonpath={.items[0].metadata.name}")
 	for _, taken := range []string{outside, node} {
 		if err := m.addMachine(taken, nil); err == nil || !strings.Contains(err.Error(), "409") {
 			t.Errorf("名字 %s 已经有了：%v", taken, err)
