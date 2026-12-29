@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
@@ -42,7 +43,7 @@ func newSessionFlow(t *testing.T) *sessionFlow {
 	accounts := localaccountstest.New(t, db, mgr, func(c *localaccounts.Config) { c.Now = func() time.Time { return f.now } })
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: db.User, IdentityRepo: db.UserIdentity, Applicants: db.Applicants, Preapproved: db.Preapproved, LocalAccounts: accounts, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken})
 	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, mgr, accounts, programaccesstest.Off(t, db), operations.NewRecentIdentity(mgr, "google")),
-		operations.NewApplicantService(db.Applicants, db.Preapproved, db.User, db.Audit, operations.NewRecentIdentity(mgr, "google")), nil, nil,
+		operations.NewApplicantService(db.Applicants, db.Preapproved, db.User, db.Audit, operations.NewRecentIdentity(mgr, "google"), externallogin.AllowList{}), nil, nil,
 		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, operations.NewRecentIdentity(mgr, "google")))
 	alice, err := db.User.GetByID(context.Background(), localaccountstest.Member(t, accounts, "alice", "placeholder-pass", 1))
 	if err != nil {
