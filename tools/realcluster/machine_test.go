@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -290,6 +292,9 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 	if one := m.detail(t).Machine; one.DiskPct == nil || one.CPUPct != nil {
 		t.Errorf("没有声音时磁盘要写最后一次的，CPU 不写：%+v", one)
 	}
+	m.told(t, func(i incident) bool {
+		return i.State == string(aiops.StateWarning) || i.State == string(aiops.StateIncident)
+	})
 	shell(t, "sudo systemctl restart "+collectorUnit) // 存着没送的不能丢
 	if now := shell(t, "stat --format=%u /proc/$(systemctl show --property=MainPID --value "+collectorUnit+")"); now != uid {
 		t.Fatalf("重启之后换了用户（%s → %s），挡不住了", uid, now)
@@ -308,7 +313,22 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 	if len(silences) != 1 || silences[0].EndedAt == nil || silences[0].Seconds < int64(back.Sub(cut).Seconds())-30 || silences[0].Seconds > int64(back.Sub(cut).Seconds())+90 {
 		t.Errorf("断了 %s，记下的 %+v", back.Sub(cut), silences)
 	}
+	m.told(t, func(i incident) bool {
+		return i.State == string(aiops.StateRecovery) || i.State == string(aiops.StateStable)
+	})
 	m.complete(t, cut, back, 35) // 重启采集器的那一下会晚一次
+}
+
+// told 没有声音开一件事，说的是这一台，别的什么都不报
+func (m *outsideMachine) told(t *testing.T, state func(incident) bool) {
+	t.Helper()
+	eventually(t, 4*time.Minute, func() error {
+		list := m.incidents(t)
+		if len(list) != 1 || list[0].Subject != aiops.MachineEntityKey(outside) || list[0].Severity != string(severity.High) || !state(list[0]) {
+			return fmt.Errorf("现在的事件 %+v", list)
+		}
+		return nil
+	})
 }
 
 func (m *outsideMachine) masterRestart(t *testing.T) {

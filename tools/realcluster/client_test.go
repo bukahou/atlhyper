@@ -156,6 +156,7 @@ type incident struct {
 	Name      string       `json:"subjectName"`
 	Namespace string       `json:"subjectNamespace"`
 	State     string       `json:"state"`
+	Severity  string       `json:"severity"`
 	What      model.Phrase `json:"what"`
 }
 
