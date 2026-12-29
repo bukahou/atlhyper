@@ -12,30 +12,25 @@ import (
 type userRepo struct {
 	db      *sql.DB
 	dialect database.UserDialect
+	open    database.OpenUpstreams
 }
 
-func newUserRepo(db *sql.DB, dialect database.UserDialect) *userRepo {
-	return &userRepo{db: db, dialect: dialect}
+func newUserRepo(db *sql.DB, dialect database.UserDialect, open database.OpenUpstreams) *userRepo {
+	return &userRepo{db: db, dialect: dialect, open: open}
 }
 
 func (r *userRepo) ChangeRole(ctx context.Context, id int64, role int) error {
-	query, args := r.dialect.ChangeRole(id, role)
+	query, args := r.dialect.ChangeRole(id, role, r.open)
 	return r.guarded(ctx, r.db, id, query, args)
 }
 
 func (r *userRepo) ChangeStatus(ctx context.Context, id int64, status int) error {
-	query, args := r.dialect.ChangeStatus(id, status)
+	query, args := r.dialect.ChangeStatus(id, status, r.open)
 	return r.guarded(ctx, r.db, id, query, args)
 }
 
-// execer *sql.DB 或 *sql.Tx
-type execer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}
-
 // guarded 执行一条带「至少留一个进得来的管理员」条件的写；一行都没改时说明是哪一种
-func (r *userRepo) guarded(ctx context.Context, on execer, id int64, query string, args []any) error {
+func (r *userRepo) guarded(ctx context.Context, on database.Queryer, id int64, query string, args []any) error {
 	n, err := affected(on.ExecContext(ctx, query, args...))
 	if err != nil || n > 0 {
 		return err
@@ -47,8 +42,6 @@ func (r *userRepo) guarded(ctx context.Context, on execer, id int64, query strin
 		return err
 	case user == nil || !user.IsPerson():
 		return database.ErrUserNotFound
-	case user.IsApplicant():
-		return database.ErrNotAMember
 	}
 	return database.ErrLastActiveAdmin
 }
@@ -61,7 +54,7 @@ func (r *userRepo) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	defer tx.Rollback() // 提交后为空操作
-	query, args := r.dialect.ChangeStatus(id, database.UserStatusDisabled)
+	query, args := r.dialect.ChangeStatus(id, database.UserStatusDisabled, r.open)
 	if err := r.guarded(ctx, tx, id, query, args); err != nil {
 		return err
 	}
@@ -104,7 +97,7 @@ func (r *userRepo) ListPeople(ctx context.Context) ([]*database.User, error) {
 }
 
 func (r *userRepo) UsableAdmins(ctx context.Context) ([]int64, error) {
-	query, args := r.dialect.SelectUsableAdmins()
+	query, args := r.dialect.SelectUsableAdmins(r.open)
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -121,7 +114,33 @@ func (r *userRepo) UsableAdmins(ctx context.Context) ([]int64, error) {
 	return ids, rows.Err()
 }
 
-func (r *userRepo) queryOne(ctx context.Context, on execer, query string, args ...any) (*database.User, error) {
+func (r *userRepo) HasAdmin(ctx context.Context) (bool, error) {
+	query, args := r.dialect.CountAdmins()
+	var n int
+	err := r.db.QueryRowContext(ctx, query, args...).Scan(&n)
+	return n > 0, err
+}
+
+func (r *userRepo) LockedOutExternals(ctx context.Context) (map[int64]database.ExternalLockout, error) {
+	query, args := r.dialect.SelectLockedOutExternals(r.open)
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]database.ExternalLockout{}
+	for rows.Next() {
+		var id int64
+		var why database.ExternalLockout
+		if err := rows.Scan(&id, &why); err != nil {
+			return nil, err
+		}
+		out[id] = why
+	}
+	return out, rows.Err()
+}
+
+func (r *userRepo) queryOne(ctx context.Context, on database.Queryer, query string, args ...any) (*database.User, error) {
 	rows, err := on.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err

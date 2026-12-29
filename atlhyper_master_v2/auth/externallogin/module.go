@@ -54,7 +54,7 @@ func NewExternalLogin(cfg Config) (*ExternalLogin, error) {
 		Mount:       Mount,
 		Secret:      cfg.CookieSecret,
 		Upstreams:   upstreams,
-		Accounts:    accountsOfUpstreams{&socialAccounts{repo: cfg.Accounts}, m.nameOfKey},
+		Accounts:    accountsOfUpstreams{&socialAccounts{repo: cfg.Accounts, members: cfg.Members}, m.nameOfKey},
 		Policy:      account.Policy{Admit: m.admit}, // 用户名用内核的默认：不起
 		AfterSignIn: m.succeeded,
 		Failed:      m.failed,
@@ -152,7 +152,7 @@ func (m *ExternalLogin) available(ctx context.Context, providerID string) bool {
 // GET /api/v2/auth/federation/{provider}/start?next=/path
 func (m *ExternalLogin) Begin(w http.ResponseWriter, r *http.Request) { m.roundTrip.ServeHTTP(w, r) }
 
-// Finish 上游回来：核对、换身份、找到或建账号、建登录会话，跳到页面的回调页
+// Finish 上游回来：核对、换身份、找到账号或占住名单里的一行、建登录会话，跳到页面的回调页
 // GET /api/v2/auth/federation/{provider}/callback
 func (m *ExternalLogin) Finish(w http.ResponseWriter, r *http.Request) {
 	m.roundTrip.ServeHTTP(w, r.WithContext(withVisit(r.Context())))

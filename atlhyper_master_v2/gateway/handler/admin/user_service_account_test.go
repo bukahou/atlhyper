@@ -24,7 +24,8 @@ func TestUserHandler_ServiceAccountsAreNotUsers(t *testing.T) {
 		"停用":   {r.UpdateStatus, `{"userId":%d,"status":0}`},
 		"删除":   {r.Delete, `{"userId":%d}`},
 		"解锁":   {r.Unlock, `{"userId":%d}`},
-		"发设定码": {r.IssueSetupCode, `{"userId":%d,"revokeNow":true}`},
+		"改邮箱":  {r.ChangeEmail, `{"userId":%d,"email":"bot@example.com"}`},
+		"发设定码": {r.IssueSetupCode, `{"userId":%d}`},
 	} {
 		if rec := r.post(call.handle, fmt.Sprintf(call.body, r.chatbot)); rec.Code != http.StatusNotFound {
 			t.Errorf("%s服务账号：status = %d, want 404", name, rec.Code)

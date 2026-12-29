@@ -6,7 +6,9 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 )
@@ -63,7 +65,7 @@ func TestEndLogins(t *testing.T) {
 	}
 }
 
-// 换口令时以前的登录退出不成（写不进库）：三处都照实说，别说成都退出了；再退一次就好
+// 换口令、让他重新注册时以前的登录退出不成（写不进库）：都照实说，别说成都退出了；再做一次就好
 func TestEndLogins_WhenThePasswordChangeCouldNot(t *testing.T) {
 	r := newProgramRig(t)
 	here, id := r.local("alice")
@@ -89,19 +91,55 @@ func TestEndLogins_WhenThePasswordChangeCouldNot(t *testing.T) {
 		t.Errorf("再退一次之后，那台是 %q，这台是 %q", there.me(), here.me())
 	}
 
-	yes := true
-	var reset struct{ Data *admin.SetupCodeView }
-	r.ops.post("/api/v2/user/setup-code", admin.SetupCodeRequest{UserID: id, RevokeNow: &yes}).want("怀疑被盗", 200, "").into(&reset)
-	if !reset.Data.SessionsKept || reset.Data.EndedSessions != 0 || here.me() != "alice" {
-		t.Errorf("怀疑被盗：%+v；还登录着的 %q", reset.Data, here.me())
+	exec(`DROP TRIGGER stuck`)
+	exec(`CREATE TRIGGER stuck BEFORE UPDATE ON auth_sessions WHEN NEW.revoke_reason = 'sign_in_reset' BEGIN SELECT RAISE(ABORT, 'stuck'); END`)
+	reset := admin.ChangeEmailRequest{UserID: id, Email: "alice@example.com"}
+	r.ops.post("/api/v2/user/change-email", reset).want("让他重新注册", 503, "sessions_kept")
+	if here.me() != "alice" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS TEXT)`, id) != 1 {
+		t.Errorf("没退出成就停在那里，密码还在：%q", here.me())
 	}
-	var set account.PasswordSetResponse
-	r.tab().setPassword(reset.Data, alicePassword).want("凭码设密码", 200, "").into(&set)
-	if !set.SessionsKept || set.Data == nil {
-		t.Errorf("凭码设密码：%+v", set)
+	exec(`DROP TRIGGER stuck`)
+	r.ops.post("/api/v2/user/change-email", reset).want("再做一次", 200, "")
+	if here.me() != "" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS TEXT)`, id) != 0 {
+		t.Error("再做一次之后还登录着，或密码还在")
 	}
-	r.ops.post("/api/v2/user/end-logins", map[string]any{"userId": id}).want("管理员再退一次", 200, "")
-	if here.me() != "" {
-		t.Error("管理员再退一次之后还登录着")
+}
+
+// 审计：改邮箱写明从哪个改到哪个，让他重新注册是另一种；本人确认以前填的那个，也写明原来是什么
+func TestChangeMemberEmail_Audited(t *testing.T) {
+	r := newMailRig(t)
+	alice := r.noted("alice", "n/a")
+	id, ops := r.registered("bob@example.com"), r.admin()
+	ops.post("/api/v2/user/change-email", admin.ChangeEmailRequest{UserID: id, Email: " Bob@New.example"}).want("改邮箱", 200, "")
+	ops.post("/api/v2/user/change-email", admin.ChangeEmailRequest{UserID: id, Email: "bob@new.example"}).want("让他重新注册", 200, "")
+	tab := r.tab()
+	tab.login("alice", alicePassword).want("登录", 200, "")
+	r.read = len(r.smtp.Mails())
+	tab.startOwnEmail("alice@example.com").want("要码", 202, "")
+	r.settle()
+	mails := r.smtp.Mails()
+	tab.finishOwnEmail("alice@example.com", sixDigits.FindString(mails[len(mails)-1].Body)).want("确认", 200, "")
+	for _, want := range []database.AuditLog{
+		{UserID: 1, Action: "change_email", RequestBody: `{"from":"bob@example.com","to":"bob@new.example"}`, Target: &database.AuditTarget{Name: "bob@example.com"}},
+		{UserID: 1, Action: "reregister", RequestBody: `{"email":"bob@new.example"}`, Target: &database.AuditTarget{Name: "bob@new.example"}},
+		{UserID: alice, Action: "change_email", RequestBody: `{"from":"n/a","to":"alice@example.com"}`, Target: &database.AuditTarget{Name: "alice"}},
+	} {
+		if !r.auditHas(func(e *database.AuditLog) bool {
+			return e.UserID == want.UserID && e.Action == want.Action && e.Resource == "user" && e.RequestBody == want.RequestBody && e.Success && e.Target.Name == want.Target.Name
+		}) {
+			t.Errorf("没有这一条：%+v %+v", want, want.Target)
+		}
+	}
+}
+
+// 改邮箱撞了名单里别人的：什么都没改，他也不该被退出
+func TestChangeMemberEmail_TakenLeavesHimSignedIn(t *testing.T) {
+	r := newProgramRig(t)
+	membershiptest.Listed(t, r.db, "taken@example.com", 1)
+	tab, id := r.local("alice")
+	program := r.connect(tab, programaccesstest.Web)
+	r.ops.post("/api/v2/user/change-email", admin.ChangeEmailRequest{UserID: id, Email: "Taken@example.com"}).want("撞了别人的", 409, "email_taken")
+	if status, _ := program.status(); tab.me() != "alice" || status != http.StatusOK {
+		t.Errorf("没改成：现在是 %q，程序 %d", tab.me(), status)
 	}
 }

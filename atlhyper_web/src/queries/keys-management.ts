@@ -28,8 +28,6 @@ export interface AuditPageFilter {
 export const adminKeys = {
   permissionTable: () => ["admin", "permission-table"] as const,
   users: () => ["admin", "users"] as const,
-  /** 待批准的人与预先批准的邮箱 */
-  admissions: () => ["admin", "admissions"] as const,
   auditLogs: () => ["admin", "audit-logs"] as const,
   /** 审计的一页（新界面：筛选与分页在后端） */
   auditPage: (filter: AuditPageFilter) => ["admin", "audit-logs", "page", filter] as const,

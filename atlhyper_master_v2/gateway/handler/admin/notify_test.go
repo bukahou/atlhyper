@@ -59,18 +59,18 @@ func (s *stubNotifyService) GetNotifyPolicy(context.Context) (*model.NotifyPolic
 }
 func (s *stubNotifyService) GetNotifySMTP(context.Context) (*model.NotifySMTP, error) {
 	if s.smtp == nil {
-		return &model.NotifySMTP{}, nil
+		return &model.NotifySMTP{AccountMails: []model.AccountMail{}}, nil
 	}
 	return s.smtp, nil
 }
-func (s *stubNotifyService) UpdateNotifySMTP(_ context.Context, req *model.UpdateNotifySMTPRequest) error {
+func (s *stubNotifyService) UpdateNotifySMTP(_ context.Context, _ model.Operator, req *model.UpdateNotifySMTPRequest) error {
 	if s.opsErr != nil {
 		return s.opsErr
 	}
 	s.smtpRequest = req
 	updatedAt := "2026-11-15T10:00:00Z"
 	s.smtp = &model.NotifySMTP{Configured: true, Host: req.Host, Port: req.Port, User: req.User, TLS: req.TLS,
-		FromAddress: req.FromAddress, PasswordConfigured: true, UpdatedAt: &updatedAt}
+		FromAddress: req.FromAddress, PasswordConfigured: true, UpdatedAt: &updatedAt, AccountMails: []model.AccountMail{}}
 	return nil
 }
 func (s *stubNotifyService) GetNotifyDeliveryMessage(_ context.Context, id int64) (*model.NotifyDeliveryMessage, error) {
@@ -315,6 +315,10 @@ func TestNotifySMTP_GetAndUpdate(t *testing.T) {
 	if rec := notifyCall(h.UpdateSMTP, http.MethodPut, "/api/v2/notify/smtp", "", `{}`); rec.Code != http.StatusBadRequest ||
 		!strings.Contains(rec.Body.String(), "SMTP 密码") {
 		t.Errorf("校验错误应是 400 并带出原因: %d %s", rec.Code, rec.Body.String())
+	}
+	svc.opsErr = &model.ReauthRequired{Method: model.ReauthPassword}
+	if rec := notifyCall(h.UpdateSMTP, http.MethodPut, "/api/v2/notify/smtp", "", `{}`); rec.Code != http.StatusForbidden || notifyBody(t, rec)["code"] != "reauth_required" {
+		t.Errorf("要先确认是本人应是 403，写着怎么确认: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := notifyCall(h.UpdateSMTP, http.MethodPut, "/api/v2/notify/smtp", "", `not json`); rec.Code != http.StatusBadRequest {
 		t.Errorf("请求体不是 JSON 应是 400，实际 %d", rec.Code)

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { UserInfo, Permission } from "@/types/auth";
+import type { OwnAccount, Permission, UserInfo } from "@/types/auth";
 import { changeOwnPassword, getMe } from "@/api/auth";
 import { connectSession, logoutSession, session } from "@/api/session";
 import { accountFailure } from "@/lib/account-failure";
@@ -7,6 +7,7 @@ import type { SessionData, SignInAgain } from "@/lib/session-token";
 
 /** 改密码的结果，到登录页上交代 */
 export interface PasswordChange {
+  /** 登录时填的：账号名，没有就是邮箱 */
   username: string;
   /** maybe = 没收到回答，可能已经改好了 */
   outcome: "done" | "maybe";
@@ -22,6 +23,8 @@ export interface PasswordChange {
 interface AuthStore {
   user: UserInfo | null;
   isAuthenticated: boolean;
+  /** 本人能改自己账号上的哪几样；与权限一起取，没登录、还没取到为 null */
+  account: OwnAccount | null;
   // 权限只来自 /api/v2/auth/me（后端唯一权限源）；取到之前一律视为无权限
   permissions: Permission[];
   /** 这个身份的权限取到过。为假时是「还不知道」，⛔ 不能说成「没有权限」 */
@@ -42,7 +45,7 @@ interface AuthStore {
   /** 登录已失效（换不到新令牌）：只清本地 */
   expire: () => void;
   /** 改自己的密码：改好了就全部退出，这台也回到访客；没成时抛错、登录态不变 */
-  changePassword: (request: { currentPassword: string; newPassword: string }) => Promise<void>;
+  changePassword: (request: Parameters<typeof changeOwnPassword>[0]) => Promise<void>;
   /** 同一浏览器的别的标签页退出了登录（本地不再记着是谁）：跟着回到访客，不等下一个请求被拒 */
   followSignOut: () => void;
   /** 外部登录回来：登录已建在 Cookie 里，换一张访问令牌并取权限；换不到为 false */
@@ -93,7 +96,7 @@ export class LogoutFailedError extends Error {
 }
 
 /** 换了身份：上一个身份的权限作废，回到「还不知道」 */
-const UNKNOWN_PERMISSIONS = { permissions: [] as Permission[], meLoaded: false };
+const UNKNOWN_PERMISSIONS = { permissions: [] as Permission[], account: null, meLoaded: false };
 
 /** 取权限的序号：换身份前后各取一次时，只认最后发出的那次 */
 let meRequest = 0;
@@ -102,6 +105,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   user: initialUser,
   isAuthenticated: initialUser !== null,
   permissions: [],
+  account: null,
   meLoaded: false,
   meFailures: 0,
   passwordChange: null,
@@ -134,7 +138,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   changePassword: async (request) => {
     const tell = (outcome: PasswordChange["outcome"], leftovers: boolean) => set({ passwordChange: { username, outcome, leftovers } });
-    const username = get().user?.username ?? "";
+    const username = get().user?.username || get().user?.email || "";
     set({ passwordChange: null });
     try {
       await changeOwnPassword(request, (answer) => tell("done", answer.sessionsKept || answer.programsKept));
@@ -178,7 +182,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         storeUser(me.user);
         set({ user: me.user, isAuthenticated: true });
       }
-      set({ permissions: me.permissions ?? [], meLoaded: true, meFailures: 0 });
+      set({ permissions: me.permissions ?? [], account: me.account ?? null, meLoaded: true, meFailures: 0 });
     } catch {
       if (request !== meRequest) return;
       // 没取到：同一个人取到过就沿用那一次的（要不要放行由后端每次请求再判）；没取到过就仍是「还不知道」，

@@ -33,9 +33,35 @@ const codeSource = MOCK_CODE_SOURCES.data[1];
 
 const audit = (id: number, over: Partial<Schemas["AuditLog"]>): Schemas["AuditLog"] => ({ id, timestamp: ago(id * 11 * MINUTE), userId: 1, username: "admin", role: 3, source: "web", action: "execute", resource: "deployment", method: "POST", path: "/api/v2/ops/deployments/restart", status: 200, success: true, ip: "192.0.2.44", durationMs: 120, target: { kind: "deployment", namespace: "shop", name: "checkout" }, ...over });
 
-const user = (id: number, username: string, displayName: string, role: Schemas["UserLevel"], over: Partial<Schemas["UserListItem"]> = {}): Schemas["UserListItem"] => ({ id, name: displayName, username, displayName, email: `${username}@example.com`, role, status: 1, createdAt: ago(90 * DAY), kind: "local", lastLoginAt: ago(id * HOUR), lastActiveAdmin: role === 3, passwordSet: true, canIssueSetupCode: role !== 3, canEndLogins: over.kind === "social", ...over });
+/** 能对一行做的几件，次序同后端 */
+const ACTIONS: Record<"self" | "admin" | "member" | "external" | "waiting" | "disabled", Schemas["MemberAction"][]> = {
+  self: ["change_role"],
+  admin: ["change_role", "disable", "end_logins", "delete"],
+  member: ["change_role", "disable", "change_email", "reregister", "end_logins", "delete"],
+  external: ["change_role", "disable", "change_email", "reregister", "end_logins", "delete"],
+  waiting: ["change_role", "disable", "change_email", "delete", "setup_code"],
+  disabled: ["change_role", "enable", "change_email", "reregister", "delete"],
+};
 
-export const applicant = (id: number, name: string, over: Partial<Schemas["ApplicantView"]> = {}): Schemas["ApplicantView"] => ({ id, name: `${name} (google)`, email: `${name.toLowerCase()}@example.com`, emailVerified: true, upstream: "google", appliedAt: ago(DAY), lastAttemptAt: ago(DAY), ...over });
+/** 名单上的一行；不给 registeredAt: undefined 时是注册过的 */
+export const member = (id: number, name: string, email: string, role: Schemas["UserLevel"], can: keyof typeof ACTIONS, over: Partial<Schemas["UserListItem"]> = {}): Schemas["UserListItem"] => ({
+  id, name, username: "", displayName: name, email, role, status: 1, createdAt: ago(90 * DAY), addedBy: "Admin", registeredAt: ago(80 * DAY), kind: "local", lastLoginAt: ago(id * HOUR), lastActiveAdmin: false, actions: ACTIONS[can], ...over,
+});
+
+export const memberList = (data: Schemas["UserListItem"][], over: Partial<Schemas["UserListResponse"]> = {}): Schemas["UserListResponse"] => ({
+  message: "ok", data, onlyExternalAdmins: false, assignableRoles: [1, 2, 3], defaultRole: 1, maxPerAdd: 50, ...over,
+});
+
+/** 登录着的管理员、没有邮箱的老管理员、各种注册过的、锁着的、停用的、还没注册的 */
+export const members: Schemas["UserListItem"][] = [
+  member(1, admin.name, admin.email, 3, "self", { username: admin.username, addedBy: undefined }),
+  member(2, "Ops Lead", "ops-lead@example.com", 2, "member"),
+  member(3, "SRE Viewer (google)", "sre.viewer.with.a.rather.long.address@example.com", 1, "external", { displayName: "SRE Viewer", kind: "social", upstream: "google" }),
+  member(4, "Former Intern (google)", "former.intern@example.com", 1, "disabled", { displayName: "Former Intern", kind: "social", upstream: "google", status: 0, lastLoginAt: ago(8 * DAY) }),
+  member(5, "Night Shift", "night.shift@example.com", 2, "member", { lockedUntil: ago(-25 * MINUTE), actions: [...ACTIONS.member.slice(0, 5), "unlock", "delete"] }),
+  member(6, "new.colleague@example.com", "new.colleague@example.com", 1, "waiting", { displayName: "", createdAt: ago(2 * HOUR), registeredAt: undefined, lastLoginAt: undefined }),
+  member(7, "fallback", "", 3, "admin", { username: "fallback", displayName: "", addedBy: undefined }),
+];
 
 export const settingsData = {
   "GET /api/v2/notify/receivers": { message: "ok", data: MOCK_NOTIFY_RECEIVERS, total: MOCK_NOTIFY_RECEIVERS.length },
@@ -51,16 +77,7 @@ export const settingsData = {
   "GET /api/v2/ai/budgets": { message: "ok", data: mockBudgets },
   "GET /api/v2/ai/providers": mockProviderList,
   "GET /api/v2/ai/writing-language": mockWritingLanguage,
-  "GET /api/v2/user/list": { message: "ok", onlyExternalAdmins: false, data: [user(1, admin.username, admin.displayName, 3), user(2, "ops-lead", "Ops Lead", 2), user(3, "", "SRE Viewer", 1, { name: "SRE Viewer (google)", kind: "social", upstream: "google", email: "sre.viewer@example.com", passwordSet: false, canIssueSetupCode: false }), user(4, "former-intern", "Former Intern", 0, { status: 0, canIssueSetupCode: false }), user(5, "night-shift", "Night Shift", 2, { lockedUntil: ago(-25 * MINUTE) }), user(6, "new-colleague", "New Colleague", 1, { passwordSet: false, lastLoginAt: undefined })] },
-  "GET /api/v2/user/applicants": {
-    message: "ok",
-    data: {
-      waiting: [applicant(11, "Robin", { lastAttemptAt: ago(12 * MINUTE) }), applicant(12, "admin", { email: "someone.with.a.rather.long.address@example.net", emailVerified: false })],
-      rejected: [applicant(9, "Visitor", { appliedAt: ago(9 * DAY) })],
-      preapproved: [{ email: "new.teammate@example.com", role: 2, addedBy: "admin", addedAt: ago(3 * HOUR) }],
-      maxWaiting: 100, expiresInDays: 30, assignableRoles: [1, 2, 3], defaultRole: 1,
-    },
-  },
+  "GET /api/v2/user/list": memberList(members),
   "GET /api/v2/admin/service-accounts": {
     message: "ok", total: 2, limits: { assignableRoles: [0, 1, 2], maxActiveTokens: 10, maxExpiresInDays: 3650, defaultExpiresInDays: 90 },
     data: [

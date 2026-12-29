@@ -11,10 +11,32 @@ type Permission = Schemas["Permission"];
 const PERMISSION_TABLE = (PERMISSIONS as Permission[]).map((permission) => ({ permission, minLevel: minLevelOf(permission) }));
 export const permissionsAt = (level: Schemas["UserLevel"]) => PERMISSION_TABLE.filter((p) => p.minLevel <= level).map((p) => p.permission);
 
-export const me = (user: Schemas["AuthMeUser"] | null): Schemas["AuthMeResponse"] => ({
+interface OwnAccountCase {
+  /** 配没配发信 */
+  mail?: boolean;
+  /** 名单上的邮箱还没确认过；确认时预先填好 suggested */
+  unconfirmed?: boolean;
+  suggested?: string;
+}
+
+/** 本人能改自己账号上的哪几样（后端的规矩在 auth/localaccounts 里，这里照着它给） */
+function ownAccount(user: Schemas["AuthMeUser"], { mail = true, unconfirmed = false, suggested = "" }: OwnAccountCase): Schemas["OwnAccount"] {
+  if (user.kind === "social") return { canRename: false, passwordBy: "none", canAddEmail: false, emailUnconfirmed: false, suggestedEmail: "" };
+  const usable = user.email !== "" && !unconfirmed;
+  return { canRename: true, passwordBy: mail && usable ? "code" : "current", canAddEmail: mail && !usable, emailUnconfirmed: unconfirmed, suggestedEmail: suggested };
+}
+
+export const me = (user: Schemas["AuthMeUser"] | null, own: OwnAccountCase = {}): Schemas["AuthMeResponse"] => ({
   message: "ok",
-  data: { user, level: user?.role ?? 0, permissions: permissionsAt(user?.role ?? 0) },
+  data: { user, account: user && ownAccount(user, own), level: user?.role ?? 0, permissions: permissionsAt(user?.role ?? 0) },
 });
+
+export const accountRules = (over: Partial<Schemas["AccountRules"]> = {}): Schemas["AccountRulesResponse"] => ({
+  message: "ok",
+  data: { minPasswordLength: 12, maxPasswordLength: 128, setupCodeHours: 24, lockThreshold: 10, maxLockMinutes: 55, canMailCode: true, codeDigits: 6, codeMinutes: 10, codeResendSeconds: 60, ...over },
+});
+/** 验证码寄出去了 */
+export const codeMailed: Schemas["MailCodeResponse"] = { message: "ok", data: { resendAfterSeconds: 60, codeMinutes: 10 } };
 
 export const conversations: Schemas["AIConversation"][] = [
   ["Why did checkout get slow in the last 24 hours, and which release or dependency change is the most likely cause of it?", 12],
@@ -46,7 +68,7 @@ export const connectPrompt: Schemas["ConnectPrompt"] = {
 export const sessionData = {
   "GET /api/v2/auth/me": me(admin),
   "POST /api/v2/auth/session/refresh": { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: admin } },
-  "GET /api/v2/auth/account-rules": { message: "ok", data: { minPasswordLength: 12, maxPasswordLength: 128, setupCodeHours: 24, lockThreshold: 10, maxLockMinutes: 55 } },
+  "GET /api/v2/auth/account-rules": accountRules(),
   "GET /api/v2/auth/account/programs": {
     message: "ok",
     data: {

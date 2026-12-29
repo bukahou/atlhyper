@@ -2,7 +2,7 @@
  * 通知设置页的中文文案。日文在 ui-notify-ja.ts。
  */
 import { memoryFillingHow } from "./memory-filling";
-import type { NotifyDeliveryErrorKind } from "@/types/notify";
+import type { AccountMail, NotifyDeliveryErrorKind } from "@/types/notify";
 import { podReasonsZh } from "./pod-reasons";
 
 export const notifyZh = {
@@ -163,7 +163,22 @@ export const notifyZh = {
     enabledToast: "已启用",
     disabledToast: "已停用",
   },
-  smtpAside: "发邮件用的账号，所有邮件接收人共用",
+  smtpAside: "发邮件用的账号：邮件接收人和登录的验证码都用它寄",
+  smtpForCodes: "登录的验证码也用它寄：第一次来、忘了密码、改密码。",
+  smtpMissingCodes: "没配时，成员收不了验证码：忘了密码只能找管理员，加了成员要自己把注册链接交给他们。",
+  smtpAdminsOnly: "只有管理员能改：换了它的人，收得到寄给别人的验证码。",
+  smtpTypePasswordAgain: "离开这一页时没有留下你填的密码，要重新填一次。",
+  // 最近给成员寄的信寄成没有；不写寄给谁
+  accountMails: {
+    title: "最近给成员寄的信",
+    none: "还没寄过",
+    kinds: { first_password: "第一次设密码的验证码", forgot_password: "忘了密码的验证码", change_password: "改密码的验证码", add_email: "补邮箱的验证码", email_changed: "邮箱被改了的通知" } satisfies Record<AccountMail["kind"], string>,
+    status: { sending: "还没寄完", success: "寄出了", failed: "没寄成" } satisfies Record<AccountMail["status"], string>,
+    errors: {
+      "": "", timeout: "邮件服务器没在时限内回应", unreachable: "连不上邮件服务器", rejected: "邮件服务器拒收了", auth: "邮件服务器认证没过", config: "发件设置有问题", other: "发送出错",
+      hourly_limit: "这一个小时寄得太多，没有寄",
+    } satisfies Record<AccountMail["errorKind"], string>,
+  },
   smtpServer: "服务器",
   secretKept: "已保存，不显示",
   modify: "修改",

@@ -51,7 +51,7 @@ func TestIncidentNewUsual(t *testing.T) {
 			mux.HandleFunc("POST /i/{id}", h.Accept)
 			mux.HandleFunc("DELETE /i/{id}", h.Undo)
 			req := httptest.NewRequest(tc.method, "/i/inc-1", strings.NewReader(tc.body))
-			req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 7, Name: "alice", Level: middleware.RoleOperator}))
+			req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 7, Name: "alice@example.com", OutsideName: "alice", Level: middleware.RoleOperator}))
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, req)
 			if rec.Code != tc.status || !strings.Contains(rec.Body.String(), tc.code) {

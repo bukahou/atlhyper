@@ -17,6 +17,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/logger/loggertest"
@@ -27,7 +28,7 @@ var (
 	bobUpstream   = conformance.TestUser{Key: "sub-bob", Email: "bob@example.org", Name: "Bob"}
 )
 
-// 批准过的人登录：点按钮 → 上游 → 回来，建出会话，回到点按钮之前的页面；会话记着认证时刻与上游，审计记着是谁
+// 注册过的人登录：点按钮 → 上游 → 回来，建出会话，回到点按钮之前的页面；会话记着认证时刻与上游，审计记着是谁
 func TestExternalLogin_SignIn(t *testing.T) {
 	r := newExternalLoginRig(t)
 	r.member(aliceUpstream, 0)
@@ -78,9 +79,7 @@ func TestExternalLogin_SignIn(t *testing.T) {
 
 // 没成功的几种：各带自己的原因码回页面，不建会话；审计记失败
 func TestExternalLogin_Failures(t *testing.T) {
-	r := newExternalLoginRig(t, func(c *config.AppConfig) {
-		c.OIDC.AllowedEmails, c.OIDC.AllowedDomains = config.EmailList{"dana@example.net"}, config.DomainList{"example.com"}
-	})
+	r := newExternalLoginRig(t)
 	r.member(aliceUpstream, 0)
 	r.waitAvailable(true)
 	want := func(what string, l landing, reason, next string) {
@@ -103,9 +102,9 @@ func TestExternalLogin_Failures(t *testing.T) {
 	want("旧的回调地址再打开一次", b.finish(used), "state", "")
 	want("别人拿到回调地址", r.newBrowser().finish(b.callbackAs(b.begin("/"), aliceUpstream)), "state", "")
 
-	want("名单外的邮箱", r.newBrowser().signIn(bobUpstream, "/slo"), "not_admitted", "/slo")
-	if people := r.people(); len(people) != 1 {
-		t.Errorf("名单外的人也建了号：%d 个", len(people))
+	want("不在成员名单里", r.newBrowser().signIn(bobUpstream, "/slo"), "not_listed", "/slo")
+	if n := r.count(`SELECT COUNT(*) FROM users WHERE registered_at IS NOT NULL`); n != 1 {
+		t.Errorf("没让进来的人也注册上了：%d 个", n)
 	}
 
 	if err := r.db.User.ChangeStatus(context.Background(), me.User.ID, database.UserStatusDisabled); err != nil {
@@ -142,10 +141,10 @@ func TestExternalLogin_NextStaysOnThisSite(t *testing.T) {
 	}
 }
 
-// 预先批准的人几个浏览器一起第一次登录：都登得上，只建一个账号、名单上的等级；名单只用掉一次，批准也只记一次
+// 名单里的人几个浏览器一起第一次登录：都登得上，只有一个账号、名单上的等级
 func TestExternalLogin_ConcurrentFirstSignIn(t *testing.T) {
 	r := newExternalLoginRig(t)
-	r.preapprove(aliceUpstream.Email, 2)
+	id := membershiptest.Listed(t, r.db, aliceUpstream.Email, 2)
 	r.waitAvailable(true)
 	const browsers = 6
 	callbacks, bs := make([]string, browsers), make([]*browser, browsers)
@@ -164,50 +163,30 @@ func TestExternalLogin_ConcurrentFirstSignIn(t *testing.T) {
 			t.Errorf("第 %d 个没登录上：%v", i, l.Values)
 		}
 	}
-	if people := r.people(); len(people) != 1 || people[0].Role != 2 {
-		t.Errorf("建出了 %d 个账号 %+v", len(people), people)
-	}
-	if admissions := r.admissions(); len(admissions.Preapproved)+len(admissions.Waiting) != 0 {
-		t.Errorf("名单用过就去掉，也没有人在等：%+v", admissions)
-	}
-	if n := r.auditCount(database.AuditActionApprove, browsers+1); n != 1 {
-		t.Errorf("按名单放行记了 %d 次", n)
+	if people := r.people(); len(people) != 1 || people[0].Role != 2 || people[0].ID != id || people[0].RegisteredAt == nil {
+		t.Errorf("留下 %d 个账号 %+v", len(people), people)
 	}
 }
 
-// 以前经同一个签发方登录建的账号：还是那个账号，等级、用户名都在；上游名换成配置里的。
-// 账号密码登录进不去它；同邮箱的本地账号与它不相干
-func TestExternalLogin_ExistingAccountsAndOtherKinds(t *testing.T) {
+// 以前经同一个签发方登录建的账号：还是那个账号，等级、用户名都在；上游名换成配置里的。账号密码登录进不去它
+func TestExternalLogin_ExistingAccounts(t *testing.T) {
 	r := newExternalLoginRig(t)
-	ctx := context.Background()
-	old := &database.SocialUser{Username: "bob", Status: 1, Upstream: "127.0.0.1", SocialProfile: database.SocialProfile{DisplayName: "Bob"}}
-	if err := r.db.SocialAccount.CreateWithIdentity(ctx, old, &database.SocialIdentity{Issuer: r.up.URL, Subject: bobUpstream.Key}); err != nil {
+	old := r.member(bobUpstream, 2)
+	if _, err := r.db.Conn.Exec(`UPDATE users SET username = 'bob', upstream = '127.0.0.1' WHERE id = ?`, old); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.db.User.ChangeRole(ctx, old.ID, 2); err != nil {
-		t.Fatal(err)
-	}
-	local := &database.User{Username: "alice", Email: aliceUpstream.Email, Role: 3, Status: 1}
-	if err := r.db.LocalAccount.Create(ctx, local); err != nil {
-		t.Fatal(err)
-	}
-	r.member(aliceUpstream, 0)
 	r.waitAvailable(true)
-
-	if _, me := r.me(r.newBrowser().signIn(bobUpstream, "")); me.User.ID != old.ID || me.Level != 2 || me.User.Username != "bob" || me.User.Name != "Bob (google)" {
+	if _, me := r.me(r.newBrowser().signIn(bobUpstream, "")); me.User.ID != old || me.Level != 2 || me.User.Username != "bob" || me.User.Name != "Bob (google)" {
 		t.Errorf("以前的账号 %+v", me.User)
 	}
-	if _, me := r.me(r.newBrowser().signIn(aliceUpstream, "")); me.User.ID == local.ID || me.Level != 0 {
-		t.Errorf("同邮箱的本地管理员不该被认成同一个人：%+v", me.User)
-	}
-	for _, name := range []string{"bob", "Bob (google)", ""} {
+	for _, name := range []string{"bob", bobUpstream.Email, "Bob (google)", ""} {
 		if code := r.send(http.MethodPost, "/api/v2/user/login", "", fmt.Sprintf(`{"username":%q,"password":"any-placeholder"}`, name), nil); code == http.StatusOK {
 			t.Errorf("用账号密码登进了第三方账号 %q", name)
 		}
 	}
 }
 
-// 管理员对第三方账号：改等级、停用、删除都行，审计写得清是谁；删掉之后同一个人再来是一次新的申请
+// 管理员对第三方账号：改等级、停用、删除都行，审计写得清是谁；删掉之后名单里没有他了，再来进不来
 func TestExternalLogin_AdminManagesSocialAccounts(t *testing.T) {
 	r := newExternalLoginRig(t)
 	r.waitAvailable(true)
@@ -237,11 +216,8 @@ func TestExternalLogin_AdminManagesSocialAccounts(t *testing.T) {
 		t.Error("停用后已登录的下一次请求就该失效")
 	}
 	post("/api/v2/user/delete", fmt.Sprintf(`{"userId":%d}`, alice.User.ID))
-	if l := r.newBrowser().signIn(aliceUpstream, ""); l.Get("error") != "applied" || l.refresh != "" {
+	if l := r.newBrowser().signIn(aliceUpstream, ""); l.Get("error") != "not_listed" || l.refresh != "" {
 		t.Errorf("删掉之后再来 %v", l.Values)
-	}
-	if waiting := r.admissions().Waiting; len(waiting) != 1 || waiting[0].ID == alice.User.ID {
-		t.Errorf("删掉之后再来是一次新的申请：%+v", waiting)
 	}
 	managed := 0
 	for _, entry := range r.audits(seen + 4) {

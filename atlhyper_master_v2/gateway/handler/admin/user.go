@@ -1,6 +1,6 @@
 // atlhyper_master_v2/gateway/handler/admin/user.go
-// 成员管理：列表、建号。能不能做由 service 判（operations/user.go），出错怎么回答在 account.WriteFailure。
-// 给设定码与解锁见 user_setup_code.go，改等级、启停、删除见 user_account_change.go
+// 成员管理：名单。能不能做由 service 判（operations/user*.go），出错怎么回答在 account.WriteFailure。
+// 加成员、改邮箱见 user_roster.go，给注册链接与解锁见 user_setup_code.go，改等级、启停、删除见 user_account_change.go
 package admin
 
 import (
@@ -10,7 +10,6 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/auth/accountname"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -27,12 +26,14 @@ type UserQuery interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
 	ListUsers(ctx context.Context) ([]*database.User, error)
 	UsableAdmins(ctx context.Context) ([]int64, error)
+	LockedOutExternals(ctx context.Context) (map[int64]database.ExternalLockout, error)
 	LocalAccountStates(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error)
 }
 
 type UserOps interface {
-	CreateMember(ctx context.Context, by model.Operator, n localaccounts.NewAccount) (id int64, code *localaccounts.SetupCode, err error)
-	IssueSetupCode(ctx context.Context, by model.Operator, userID int64, revokeNow bool) (*localaccounts.SetupCode, error)
+	AddMembers(ctx context.Context, by model.Operator, emails []string, role int) ([]model.MemberAdded, error)
+	ChangeMemberEmail(ctx context.Context, by model.Operator, userID int64, email string) error
+	IssueSetupCode(ctx context.Context, by model.Operator, userID int64) (*localaccounts.SetupCode, error)
 	ChangeUserRole(ctx context.Context, by model.Operator, userID int64, role int) error
 	ChangeUserStatus(ctx context.Context, by model.Operator, userID int64, status int) error
 	UnlockUser(ctx context.Context, by model.Operator, userID int64) error
@@ -63,45 +64,53 @@ func writeFailure(w http.ResponseWriter, r *http.Request, err error) {
 	account.WriteFailure(r.Context(), w, err, account.SignedIn, account.Rules{})
 }
 
-// UserDTO 用户详情（用于列表）
+// UserDTO 成员名单上的一行
 type UserDTO struct {
 	ID int64 `json:"id"`
-	// Name 怎么称呼（现成的，页面直接用）
+	// Name 怎么称呼（现成的，页面直接用）；没有名字的只有编号
 	Name string `json:"name"`
-	// Username 用户名；第三方账号多半没有，为空串
+	// Username 账号名；多半没有，为空串
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
-	Email       string `json:"email"`
-	Role        int    `json:"role"`
-	Status      int    `json:"status"` // 1=Active, 0=Disabled
-	CreatedAt   string `json:"createdAt"`
-	// Kind local = 凭口令登录，social = 经外部身份登录
+	// Email 名单上的邮箱；有名单之前建的账号可以没有，为空串
+	Email  string `json:"email"`
+	Role   int    `json:"role"`
+	Status int    `json:"status"` // 1=Active, 0=Disabled
+	// CreatedAt 什么时候加进名单的（UTC RFC 3339）
+	CreatedAt string `json:"createdAt"`
+	// AddedBy 谁加的（当时怎么称呼）；不知道的不返回
+	AddedBy string `json:"addedBy,omitempty"`
+	// RegisteredAt 什么时候注册的（UTC RFC 3339）；还没注册不返回
+	RegisteredAt string `json:"registeredAt,omitempty"`
+	// Kind 注册过的怎么登录：local = 口令，social = 外部账号；还没注册的都是 local
 	Kind string `json:"kind"`
-	// Upstream 第三方账号经哪个上游登录；本地账号不返回
+	// Upstream 用外部账号登录的，经哪个上游；别的不返回
 	Upstream string `json:"upstream,omitempty"`
+	// SignInIssue 他登录上有一件要留意的；没有不返回
+	SignInIssue model.SignInIssue `json:"signInIssue,omitempty"`
 	// LastLoginAt 最近一次登录（UTC RFC 3339）；没登录过不返回
 	LastLoginAt string `json:"lastLoginAt,omitempty"`
 	// LastActiveAdmin 另外没有进得来的管理员了：对他删除、禁用、降级都会被拒绝（409）
 	LastActiveAdmin bool `json:"lastActiveAdmin"`
-	// PasswordSet 本地账号设过密码没有（没设过 = 还没用管理员给的码设，或被按「怀疑被盗」收回了）；第三方账号为 false
-	PasswordSet bool `json:"passwordSet"`
 	// LockedUntil 连续输错锁到什么时候（UTC RFC 3339）；没锁不返回
 	LockedUntil string `json:"lockedUntil,omitempty"`
-	// CanIssueSetupCode 现在看列表的人能不能给他发设定码（自己、管理员、第三方账号、停用的不能）
-	CanIssueSetupCode bool `json:"canIssueSetupCode"`
-	// CanEndLogins 现在看列表的人要不要能退出他的全部登录：用外部账号登录的（自己、停用的除外）。本地账号怀疑被盗时用设定码，那会连密码一起收回
-	CanEndLogins bool `json:"canEndLogins"`
+	// Actions 现在看列表的人能对这一行做哪几件
+	Actions []model.MemberAction `json:"actions"`
 }
 
-// userListResponse 用户列表
+// userListResponse 成员名单
 type userListResponse struct {
 	Message string    `json:"message"`
 	Data    []UserDTO `json:"data"`
 	// OnlyExternalAdmins 进得来的管理员都用外部账号登录：外部登录一旦用不了，就没有人进得来管理
 	OnlyExternalAdmins bool `json:"onlyExternalAdmins"`
+	// AssignableRoles 加成员时可以给的等级，DefaultRole 默认给的，MaxPerAdd 一次最多加几个
+	AssignableRoles []int `json:"assignableRoles"`
+	DefaultRole     int   `json:"defaultRole"`
+	MaxPerAdd       int   `json:"maxPerAdd"`
 }
 
-// List 获取用户列表
+// List 成员名单
 // GET /api/v2/user/list
 func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 	users, err := h.querySvc.ListUsers(r.Context())
@@ -119,27 +128,76 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteInternalError(w, "获取用户列表失败", err)
 		return
 	}
+	lockedOut, err := h.querySvc.LockedOutExternals(r.Context())
+	if err != nil {
+		handler.WriteInternalError(w, "获取用户列表失败", err)
+		return
+	}
 	operator := operatorOf(r).UserID
 	result := make([]UserDTO, 0, len(users))
 	for _, u := range users {
 		dto := UserDTO{
-			ID: u.ID, Name: u.FriendlyLabel(), Username: u.Username, DisplayName: u.DisplayName, Email: u.Email,
-			Role: u.Role, Status: u.Status, Kind: u.Kind, Upstream: u.Upstream,
-			CreatedAt:         u.CreatedAt.Format(time.RFC3339),
-			LastActiveAdmin:   isActiveAdmin(u) && !slices.ContainsFunc(admins, func(id int64) bool { return id != u.ID }),
-			PasswordSet:       states[u.ID].HasPassword,
-			CanIssueSetupCode: u.Status == database.UserStatusActive && localaccounts.RefuseSetupCode(operator, u) == "",
-			CanEndLogins:      u.Status == database.UserStatusActive && u.Kind == database.UserKindSocial && u.ID != operator,
+			ID: u.ID, Name: u.FriendlyLabelInside(), Username: u.Username, DisplayName: u.DisplayName, Email: u.Email,
+			Role: u.Role, Status: u.Status, Kind: u.Kind, Upstream: u.Upstream, AddedBy: u.AddedBy,
+			CreatedAt: u.CreatedAt.UTC().Format(time.RFC3339), RegisteredAt: stampOf(u.RegisteredAt), LastLoginAt: stampOf(u.LastLoginAt),
+			LastActiveAdmin: isActiveAdmin(u) && !slices.ContainsFunc(admins, func(id int64) bool { return id != u.ID }),
 		}
-		if u.LastLoginAt != nil {
-			dto.LastLoginAt = u.LastLoginAt.UTC().Format(time.RFC3339)
-		}
-		if until := states[u.ID].LockedUntil; !until.IsZero() {
+		until := states[u.ID].LockedUntil
+		if !until.IsZero() {
 			dto.LockedUntil = until.UTC().Format(time.RFC3339)
 		}
+		dto.SignInIssue = signInIssueOf(u, lockedOut[u.ID])
+		dto.Actions = memberActions(u, operator, dto.LastActiveAdmin, !until.IsZero())
 		result = append(result, dto)
 	}
-	handler.WriteJSON(w, http.StatusOK, userListResponse{Message: "获取成功", Data: result, OnlyExternalAdmins: onlyExternal(users, admins)})
+	handler.WriteJSON(w, http.StatusOK, userListResponse{Message: "获取成功", Data: result, OnlyExternalAdmins: onlyExternal(users, admins),
+		AssignableRoles: model.MemberRoles(), DefaultRole: model.DefaultMemberRole, MaxPerAdd: model.MaxMembersPerAdd})
+}
+
+func signInIssueOf(u *database.User, lockout database.ExternalLockout) model.SignInIssue {
+	switch {
+	case lockout == database.LockoutProviderRemoved:
+		return model.ProviderRemoved
+	case lockout == database.LockoutEmailChanged:
+		return model.EmailChangedUpstream
+	case u.EmailUnconfirmed():
+		return model.EmailUnconfirmed
+	}
+	return ""
+}
+
+// stampOf 没有为空串
+func stampOf(at *time.Time) string {
+	if at == nil {
+		return ""
+	}
+	return at.UTC().Format(time.RFC3339)
+}
+
+// memberActions operator 能对这一行做哪几件。只为页面显不显示；真正拦住的在 service/operations 与改库的语句里
+func memberActions(u *database.User, operator int64, lastAdmin, locked bool) []model.MemberAction {
+	self, active, registered := u.ID == operator, u.Status == database.UserStatusActive, u.RegisteredAt != nil
+	resettable := !self && u.Role != database.UserRoleAdmin
+	out := []model.MemberAction{}
+	for _, a := range []struct {
+		action model.MemberAction
+		can    bool
+	}{
+		{model.MemberChangeRole, !lastAdmin},
+		{model.MemberDisable, active && !self && !lastAdmin},
+		{model.MemberEnable, !active},
+		{model.MemberChangeEmail, resettable},
+		{model.MemberReregister, resettable && registered && u.Email != ""},
+		{model.MemberEndLogins, active && registered && !self},
+		{model.MemberUnlock, locked},
+		{model.MemberDelete, !self && !lastAdmin},
+		{model.MemberSetupCode, active && localaccounts.RefuseSetupCode(operator, u) == ""},
+	} {
+		if a.can {
+			out = append(out, a.action)
+		}
+	}
+	return out
 }
 
 // isActiveAdmin 只为在列表里标出动不得的那个；真正拦住的是改库的语句
@@ -154,82 +212,28 @@ func onlyExternal(users []*database.User, admins []int64) bool {
 	})
 }
 
-// RegisterRequest 建号请求。没有密码：本人凭交回来的设定码自己设
-type RegisterRequest struct {
-	Username    string `json:"username"`
-	DisplayName string `json:"displayName"`
-	Email       string `json:"email"`
-	// Role 0=Member, 1=Viewer, 2=Operator, 3=Admin；不填（null）时为 Viewer。0 是有效值，⛔ 不当作没填
-	Role *int `json:"role"`
-}
-
-// CreatedUser 建好的账号与给他设密码的码
-type CreatedUser struct {
-	UserID int64 `json:"userId"`
-	// SetupCode 为 null = 账号建好了，码没发出来：在列表里再给他发一次
-	SetupCode *SetupCodeView `json:"setupCode"`
-}
-
-// Register 新建一个本地账号
-// POST /api/v2/user/register
-func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
-	noStore(w)
-	var req RegisterRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	if !validUsername(w, req.Username) {
-		return
-	}
-	middleware.RecordAuditTarget(r.Context(), "", req.Username)
-	role := middleware.RoleViewer
-	if req.Role != nil {
-		role = *req.Role
-	}
-	if role < middleware.RoleMember || role > middleware.RoleAdmin {
-		handler.WriteFieldError(w, "role", "role 取 0–3")
-		return
-	}
-	id, code, err := h.opsSvc.CreateMember(r.Context(), operatorOf(r), localaccounts.NewAccount{Username: req.Username, DisplayName: req.DisplayName, Email: req.Email, Role: role})
-	if err != nil {
-		writeFailure(w, r, err)
-		return
-	}
-	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "用户已新建", "data": CreatedUser{UserID: id, SetupCode: setupCodeView(code)}})
-}
-
-// validUsername 账号名的规则（accountname）比内核的多一条「以字母或数字开头」；不合格时已写出 400
-func validUsername(w http.ResponseWriter, name string) bool {
-	switch problem := accountname.Problem(name); problem {
-	case "":
-		return true
-	case accountname.ProblemTooShort:
-		handler.WriteFieldProblem(w, "username", problem, map[string]any{"min": accountname.MinLen}, "账号太短")
-	case accountname.ProblemTooLong:
-		handler.WriteFieldProblem(w, "username", problem, map[string]any{"max": accountname.MaxLen}, "账号太长")
-	default:
-		handler.WriteFieldProblem(w, "username", problem, map[string]any{}, "账号只能用小写字母、数字和 . _ -，以字母或数字开头")
-	}
-	return false
-}
-
 // auditTarget 审计「对象」：被改的那个账号（请求体里只有编号）。没填编号、没有这个用户（或是服务账号）时已写出响应并返回 false
 func (h *UserHandler) auditTarget(w http.ResponseWriter, r *http.Request, id int64) bool {
+	return h.auditedMember(w, r, id) != nil
+}
+
+// auditedMember 同 auditTarget，返回这个人；已写出响应时返回 nil
+func (h *UserHandler) auditedMember(w http.ResponseWriter, r *http.Request, id int64) *database.User {
 	if id <= 0 {
 		handler.WriteFieldError(w, "userId", "用户 ID 不能为空")
-		return false
+		return nil
 	}
 	user, err := h.querySvc.GetUserByID(r.Context(), id)
 	if err != nil {
 		handler.WriteInternalError(w, "查询用户失败", err)
-		return false
+		return nil
 	}
 	if user == nil || !user.IsPerson() {
 		writeFailure(w, r, database.ErrUserNotFound)
-		return false
+		return nil
 	}
-	middleware.RecordAuditTarget(r.Context(), "", user.Label())
-	return true
+	middleware.RecordAuditTarget(r.Context(), "", user.LabelInside())
+	return user
 }
 
 func writeDone(w http.ResponseWriter, message string) {

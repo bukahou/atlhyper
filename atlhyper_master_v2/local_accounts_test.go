@@ -3,11 +3,13 @@ package atlhyper_master_v2
 import (
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -16,6 +18,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger/loggertest"
 )
 
@@ -37,65 +40,67 @@ func newLocalRig(t *testing.T, configure ...func(*config.AppConfig)) *externalLo
 	return newExternalLoginRig(t, append([]func(*config.AppConfig){withFirstAdmin}, configure...)...)
 }
 
-type created struct{ Data admin.CreatedUser }
 type issued struct{ Data admin.SetupCodeView }
 
-// 真的起主控的 HTTP 服务，从头走到尾：建号 → 码 → 本人设口令 → 登录 → 改密码（全部退出，见 TestChangePassword_SignsOutEverywhere）→ 忘了密码 → 重置 → 怀疑被盗；
-// 审计里每一步都写得清是谁对谁
+// invite 管理员加一个人、给他设定码，返回编号与码
+func (r *externalLoginRig) invite(ops *webTab, email string) (int64, *admin.SetupCodeView) {
+	r.t.Helper()
+	ops.post("/api/v2/user/add", admin.AddMembersRequest{Emails: []string{email}, Role: 1}).want("加进名单", 200, "")
+	id := int64(r.count(`SELECT id FROM users WHERE email = ?`, email))
+	var code issued
+	ops.post("/api/v2/user/setup-code", admin.UserIDRequest{UserID: id}).want("给设定码", 200, "").into(&code)
+	return id, &code.Data
+}
+
+// 真的起主控的 HTTP 服务，从头走到尾：加进名单 → 码 → 本人设口令 → 用邮箱登录 → 改密码（全部退出，见 TestChangePassword_SignsOutEverywhere）→
+// 让他重新注册 → 删除；审计里每一步都写得清是谁对谁
 func TestLocalAccounts_WholeStory(t *testing.T) {
 	r := newLocalRig(t)
 	ops := r.tab()
 	ops.login("ops", opsPassword).want("配置里的第一个管理员", 200, "")
-
-	var made created
-	resp := ops.post("/api/v2/user/register", admin.RegisterRequest{Username: "alice", DisplayName: "Alice"}).want("建号", 200, "").into(&made)
-	if resp.header.Get("Cache-Control") != "no-store" || made.Data.SetupCode == nil {
-		t.Fatalf("%v %s", resp.header, resp.raw)
-	}
-	if m := ops.members()["Alice"]; m.PasswordSet || !m.CanIssueSetupCode || m.Role != 1 {
-		t.Errorf("还没设过密码：%+v", m)
+	const email = "alice@example.com"
+	id, code := r.invite(ops, email)
+	const name = email // 没有账号名、没填名字的写邮箱
+	if m := ops.members()[name]; m.RegisteredAt != "" || !slices.Contains(m.Actions, model.MemberSetupCode) || m.Role != 1 || m.Email != email {
+		t.Errorf("还没注册：%+v", m)
 	}
 
 	alice := r.tab()
-	alice.login("alice", alicePassword).want("还没设过密码", 401, "bad_credentials")
-	alice.setPassword(made.Data.SetupCode, "too short").want("不合要求时不消耗码", 400, "invalid_params")
-	alice.setPassword(made.Data.SetupCode, alicePassword).want("设口令", 200, "")
-	if alice.me() != "Alice" || alice.device == "" {
+	alice.login(email, alicePassword).want("还没设过密码", 401, "bad_credentials")
+	alice.setPassword(code, "too short").want("不合要求时不消耗码", 400, "invalid_params")
+	alice.setPassword(code, alicePassword).want("设口令", 200, "")
+	if alice.me() != name || alice.device == "" {
 		t.Fatalf("设好就登录进来：%q", alice.me())
 	}
-	r.tab().setPassword(made.Data.SetupCode, "somebody else's one").want("码只能用一次", 400, "setup_code_invalid")
+	r.tab().setPassword(code, "somebody else's one").want("码只能用一次", 400, "setup_code_invalid")
+	if m := ops.members()[name]; m.RegisteredAt == "" || slices.Contains(m.Actions, model.MemberSetupCode) {
+		t.Errorf("设好口令就是注册过：%+v", m)
+	}
+	ops.post("/api/v2/user/setup-code", admin.UserIDRequest{UserID: id}).want("注册过的人，密码归他自己", 409, "member_protected")
 
 	change := func(current, next string) answer {
 		return alice.post("/api/v2/auth/account/password", account.ChangePasswordRequest{CurrentPassword: current, NewPassword: next})
 	}
 	change("not it", "a brand new password").want("原密码不对也不掉线", 403, "bad_credentials")
-	if alice.me() != "Alice" {
+	if alice.me() != name {
 		t.Error("没改成时不该掉线")
 	}
 	change(alicePassword, "a brand new password").want("改密码", 200, "")
 	change("a brand new password", "yet another password").want("这台的登录已经不算数", 401, "session_expired")
+	alice.login("ALICE@example.com", "a brand new password").want("用新密码登录，邮箱不分大小写", 200, "")
 
-	reset := func(revoke bool) *admin.SetupCodeView {
-		var code issued
-		ops.post("/api/v2/user/setup-code", admin.SetupCodeRequest{UserID: made.Data.UserID, RevokeNow: &revoke}).want("重置", 200, "").into(&code)
-		return &code.Data
+	ops.post("/api/v2/user/change-email", admin.ChangeEmailRequest{UserID: id, Email: email}).want("让他重新注册", 200, "")
+	if alice.me() != "" {
+		t.Error("他的登录要全部退出")
 	}
-	forgotten := reset(false)
-	r.tab().login("alice", "a brand new password").want("忘了密码：码用掉之前旧密码照样能登", 200, "")
-	alice.setPassword(forgotten, "remembered this time").want("重置之后设新的", 200, "")
-	r.tab().login("alice", "a brand new password").want("旧密码不行了", 401, "bad_credentials")
+	r.tab().login(email, "a brand new password").want("旧密码当场作废", 401, "bad_credentials")
+	ops.post("/api/v2/user/setup-code", admin.UserIDRequest{UserID: id}).want("再给一个码", 200, "").into(&issuedInto{code})
+	alice.setPassword(code, "safe and sound again").want("本人凭码设新的", 200, "")
+	if alice.me() != name {
+		t.Errorf("还是原来的账号：%q", alice.me())
+	}
 
-	stolen := reset(true)
-	if stolen.EndedSessions == 0 || alice.me() != "" {
-		t.Errorf("怀疑被盗：退出他的全部登录 %+v", stolen)
-	}
-	r.tab().login("alice", "remembered this time").want("旧密码当场作废", 401, "bad_credentials")
-	if m := ops.members()["Alice"]; m.PasswordSet {
-		t.Error("收回了密码，成员页写着还没设")
-	}
-	alice.setPassword(stolen, "safe and sound again").want("本人凭码设新的", 200, "")
-
-	ops.post("/api/v2/user/delete", admin.UserIDRequest{UserID: made.Data.UserID}).want("删人", 200, "")
+	ops.post("/api/v2/user/delete", admin.UserIDRequest{UserID: id}).want("删人", 200, "")
 	if alice.me() != "" {
 		t.Error("删掉之后他的登录也没了")
 	}
@@ -107,14 +112,13 @@ func TestLocalAccounts_WholeStory(t *testing.T) {
 		if entry.Target != nil {
 			target = entry.Target.Name
 		}
-		key := line{entry.Username, entry.Action, entry.Resource, target}
 		if entry.Success {
-			seen[key]++
+			seen[line{entry.Username, entry.Action, entry.Resource, target}]++
 		}
 	}
-	for want, times := range map[line]int{
-		{"ops", "login", "user", "ops"}: 1, {"ops", "create", "user", "alice"}: 1, {"alice", "use", "setup_code", "alice"}: 3,
-		{"alice", "login", "user", "alice"}: 1, {"alice", "update", "password", "alice"}: 1, {"ops", "create", "setup_code", "alice"}: 2, {"ops", "delete", "user", "alice"}: 1,
+	for want, times := range map[line]int{ // 没有名字的写邮箱：编号认不出是谁
+		{"ops", "login", "user", "ops"}: 1, {"ops", "create", "user", email}: 1, {name, "use", "setup_code", name}: 2, {name, "login", "user", name}: 1,
+		{name, "update", "password", name}: 1, {"ops", "create", "setup_code", email}: 2, {"ops", "reregister", "user", email}: 1, {"ops", "delete", "user", email}: 1,
 	} {
 		if seen[want] != times {
 			t.Errorf("审计 %+v 有 %d 条，应为 %d（全部 %+v）", want, seen[want], times, seen)
@@ -122,15 +126,16 @@ func TestLocalAccounts_WholeStory(t *testing.T) {
 	}
 }
 
+// issuedInto 把回答里的码读进已有的一格
+type issuedInto struct{ Data *admin.SetupCodeView }
+
 // 别人把账号锁住：没登录过的地方密码对了也登不进；登录过的浏览器（带着退出登录也不删的凭据）照样登得进；管理员解锁之后都行
 func TestLocalAccounts_LockedOutByOthers(t *testing.T) {
 	r := newLocalRig(t)
 	ops := r.tab()
 	ops.login("ops", opsPassword).want("管理员", 200, "")
-	var made created
-	ops.post("/api/v2/user/register", admin.RegisterRequest{Username: "alice"}).into(&made)
-	alice := r.tab()
-	alice.setPassword(made.Data.SetupCode, alicePassword).want("设口令", 200, "")
+	id, alice := r.named("alice"), r.tab()
+	alice.login("alice", alicePassword).want("登录", 200, "")
 	alice.post("/api/v2/auth/session/logout", nil).want("退出登录", 200, "")
 	if alice.device == "" {
 		t.Fatal("退出登录不该删掉设备凭据")
@@ -151,7 +156,7 @@ func TestLocalAccounts_LockedOutByOthers(t *testing.T) {
 	}
 	alice.access = ""
 	alice.login("alice", alicePassword).want("登录过的浏览器", 200, "")
-	ops.post("/api/v2/user/unlock", admin.UserIDRequest{UserID: made.Data.UserID}).want("解锁", 200, "")
+	ops.post("/api/v2/user/unlock", admin.UserIDRequest{UserID: id}).want("解锁", 200, "")
 	r.tab().login("alice", alicePassword).want("解锁之后", 200, "")
 	if m := ops.members()["alice"]; m.LockedUntil != "" {
 		t.Errorf("解锁之后：%+v", m)
@@ -163,27 +168,34 @@ func TestLocalAccounts_ConfirmBeforeSensitiveThings(t *testing.T) {
 	r := newLocalRig(t)
 	ops := r.tab()
 	ops.login("ops", opsPassword).want("登录", 200, "")
-	three, bot := 3, struct{ Data struct{ ID int64 } }{}
-	var second created
-	ops.post("/api/v2/user/register", admin.RegisterRequest{Username: "second", Role: &three}).want("另一个管理员", 200, "").into(&second)
-	ops.post("/api/v2/user/update-status", map[string]any{"userId": second.Data.UserID, "status": 0}).want("停用他", 200, "")
+	bot := struct{ Data struct{ ID int64 } }{}
+	second, bob := membershiptest.Listed(t, r.db, "second@example.com", 3), membershiptest.Listed(t, r.db, "bob@example.com", 1)
+	ops.post("/api/v2/user/update-status", map[string]any{"userId": second, "status": 0}).want("停用他", 200, "")
 	ops.post("/api/v2/admin/service-accounts", map[string]any{"name": "bot", "role": 2, "displayName": ""}).want("服务账号", 201, "").into(&bot)
 	if _, err := r.db.Conn.Exec(`UPDATE auth_sessions SET authenticated_at = '2026-01-01T00:00:00Z'`); err != nil {
 		t.Fatal(err)
 	}
 	others := map[string]func(tab *webTab) answer{
 		"重新启用一个管理员": func(tab *webTab) answer {
-			return tab.post("/api/v2/user/update-status", map[string]any{"userId": second.Data.UserID, "status": 1})
+			return tab.post("/api/v2/user/update-status", map[string]any{"userId": second, "status": 1})
 		},
 		"签服务账号的令牌": func(tab *webTab) answer {
 			return tab.post(fmt.Sprintf("/api/v2/admin/service-accounts/%d/tokens", bot.Data.ID), map[string]any{"name": "prod"})
+		},
+		"发设定码": func(tab *webTab) answer { return tab.post("/api/v2/user/setup-code", admin.UserIDRequest{UserID: bob}) },
+		"改邮箱": func(tab *webTab) answer {
+			return tab.post("/api/v2/user/change-email", admin.ChangeEmailRequest{UserID: bob, Email: "bob@example.com"})
 		},
 	}
 	for what, do := range others {
 		do(ops).want("登录很久了："+what, 403, "reauth_required")
 	}
+	ops.post("/api/v2/user/add", admin.AddMembersRequest{Emails: []string{"plain@example.com"}, Role: 2}).want("加普通成员不用确认", 200, "")
 	var need account.ReauthFailure
-	ops.post("/api/v2/user/register", admin.RegisterRequest{Username: "alice"}).want("登录很久了", 403, "reauth_required").into(&need)
+	addAdmin := func(tab *webTab, email string) answer {
+		return tab.post("/api/v2/user/add", admin.AddMembersRequest{Emails: []string{email}, Role: 3})
+	}
+	addAdmin(ops, "alice@example.com").want("登录很久了，加管理员", 403, "reauth_required").into(&need)
 	if need.Method != "password" {
 		t.Errorf("%+v", need)
 	}
@@ -193,13 +205,13 @@ func TestLocalAccounts_ConfirmBeforeSensitiveThings(t *testing.T) {
 	}
 	stolen := *ops // 有人拿着这个浏览器以前的访问令牌
 	ops.post("/api/v2/auth/session/confirm", account.ConfirmRequest{Password: opsPassword}).want("确认", 200, "")
-	ops.post("/api/v2/user/register", admin.RegisterRequest{Username: "alice"}).want("接着做刚才那件事", 200, "")
+	addAdmin(ops, "alice@example.com").want("接着做刚才那件事", 200, "")
 	for what, do := range others {
 		if a := do(ops); a.status != 200 && a.status != 201 {
 			t.Errorf("确认之后%s：%d %s", what, a.status, a.raw)
 		}
 	}
-	stolen.post("/api/v2/user/register", admin.RegisterRequest{Username: "mallory"}).want("以前的访问令牌", 401, "session_expired")
+	addAdmin(&stolen, "mallory@example.com").want("以前的访问令牌", 401, "session_expired")
 	stolen.post("/api/v2/auth/session/refresh", nil).want("以前的刷新令牌：浏览器里已经是新的，不清 Cookie", 409, "session_replaced")
 }
 
@@ -219,14 +231,15 @@ func TestLocalAccounts_ExternalAdminConfirmsUpstream(t *testing.T) {
 	bob := r.tab()
 	bob.access = access
 	var need account.ReauthFailure
-	bob.post("/api/v2/user/register", admin.RegisterRequest{Username: "alice"}).want("登录很久了", 403, "reauth_required").into(&need)
+	addAdmin := admin.AddMembersRequest{Emails: []string{"alice@example.com"}, Role: 3}
+	bob.post("/api/v2/user/add", addAdmin).want("登录很久了", 403, "reauth_required").into(&need)
 	if need.Method != "external" || need.Provider != "google" {
 		t.Errorf("%+v", need)
 	}
 	bob.post("/api/v2/auth/session/confirm", account.ConfirmRequest{Password: "anything at all"}).want("他没有密码可交", 409, "member_protected")
 	bob.post("/api/v2/auth/account/password", account.ChangePasswordRequest{CurrentPassword: "x", NewPassword: "a brand new password"}).want("也没有密码可改", 409, "member_protected")
 	bob.access, _ = r.me(b.signIn(bobUpstream, "/settings/members"))
-	bob.post("/api/v2/user/register", admin.RegisterRequest{Username: "alice"}).want("去那边再走一趟之后", 200, "")
+	bob.post("/api/v2/user/add", addAdmin).want("去那边再走一趟之后", 200, "")
 }
 
 // 服务账号的令牌进不了这些接口：它没有「什么时候认证的」
@@ -243,8 +256,8 @@ func TestLocalAccounts_ServiceTokenCannotIssueCodes(t *testing.T) {
 	}
 	bot := r.tab()
 	bot.access = token.Data.Token
-	for _, path := range []string{"/api/v2/user/register", "/api/v2/user/setup-code", "/api/v2/user/update-role", "/api/v2/auth/session/confirm"} {
-		if a := bot.post(path, map[string]any{"username": "alice", "userId": 1, "role": 3, "revokeNow": true}); a.status != 401 {
+	for _, path := range []string{"/api/v2/user/add", "/api/v2/user/setup-code", "/api/v2/user/change-email", "/api/v2/user/update-role", "/api/v2/auth/session/confirm"} {
+		if a := bot.post(path, map[string]any{"emails": []string{"alice@example.com"}, "email": "alice@example.com", "userId": 1, "role": 3}); a.status != 401 {
 			t.Errorf("%s：%d %s", path, a.status, a.raw)
 		}
 	}
@@ -309,16 +322,16 @@ func TestLocalAccounts_NothingSecretIsRecorded(t *testing.T) {
 	ops := r.tab()
 	ops.login("ops", opsPassword).want("登录", 200, "")
 	secrets := map[string]string{"管理员的口令": opsPassword, "管理员的刷新令牌": ops.refresh, "管理员的访问令牌": ops.access, "管理员的设备凭据": ops.device}
-	var made created
-	ops.post("/api/v2/user/register", admin.RegisterRequest{Username: "alice", Email: "alice@example.com"}).into(&made)
-	secrets["建号时的码"] = made.Data.SetupCode.Code
+	const email = "alice@example.com"
+	id, invited := r.invite(ops, email)
+	secrets["注册用的码"] = invited.Code
 	alice := r.tab()
 	mistyped := "Typed-Into-The-Wrong-Box-1"
 	secrets["误填进登录名的口令"], secrets["误填时口令那一格"] = mistyped, "whatever-was-below"
 	alice.login(mistyped, secrets["误填时口令那一格"]).want("误填", 401, "bad_credentials")
 	alice.post("/api/v2/auth/setup", account.SetupRequest{Username: mistyped, Code: "AAAA-BBBB-CCCC", Password: alicePassword}).want("误填", 400, "setup_code_invalid")
 	secrets["不对的码"] = "AAAA-BBBB-CCCC"
-	alice.setPassword(made.Data.SetupCode, alicePassword).want("设口令", 200, "")
+	alice.setPassword(invited, alicePassword).want("设口令", 200, "")
 	secrets["口令"], secrets["设备凭据"] = alicePassword, alice.device
 	alice.post("/api/v2/auth/account/password", account.ChangePasswordRequest{CurrentPassword: "not-the-current-one", NewPassword: "a brand new password"}).want("改错", 403, "bad_credentials")
 	alice.post("/api/v2/auth/account/password", account.ChangePasswordRequest{CurrentPassword: alicePassword, NewPassword: "a brand new password"}).want("改", 200, "")
@@ -326,15 +339,15 @@ func TestLocalAccounts_NothingSecretIsRecorded(t *testing.T) {
 	ops.post("/api/v2/auth/session/confirm", account.ConfirmRequest{Password: "confirm-with-this"}).want("确认时填错", 403, "bad_credentials")
 	secrets["确认时填错的"] = "confirm-with-this"
 	for range 11 {
-		r.tab().login("alice", "guess-guess-guess")
+		r.tab().login(email, "guess-guess-guess")
 	}
 	secrets["猜的"] = "guess-guess-guess"
-	yes := true
+	ops.post("/api/v2/user/unlock", admin.UserIDRequest{UserID: id}).want("解锁", 200, "")
+	ops.post("/api/v2/user/change-email", admin.ChangeEmailRequest{UserID: id, Email: email}).want("让他重新注册", 200, "")
 	var code issued
-	ops.post("/api/v2/user/setup-code", admin.SetupCodeRequest{UserID: made.Data.UserID, RevokeNow: &yes}).into(&code)
-	secrets["重置的码"] = code.Data.Code
-	ops.post("/api/v2/user/unlock", admin.UserIDRequest{UserID: made.Data.UserID}).want("解锁", 200, "")
-	ops.post("/api/v2/user/delete", admin.UserIDRequest{UserID: made.Data.UserID}).want("删人", 200, "")
+	ops.post("/api/v2/user/setup-code", admin.UserIDRequest{UserID: id}).want("再给一个码", 200, "").into(&code)
+	secrets["再给的码"] = code.Data.Code
+	ops.post("/api/v2/user/delete", admin.UserIDRequest{UserID: id}).want("删人", 200, "")
 
 	var audit strings.Builder
 	for _, entry := range r.audits(22) {
@@ -383,13 +396,13 @@ func TestLocalAccounts_CrossSiteLoginRefused(t *testing.T) {
 func TestLocalAccounts_OldKernelSchemaStopsStartup(t *testing.T) {
 	r := newLocalRig(t)
 	sessions := session.NewSessionManager(session.Config{}, r.db.AuthSessions)
-	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs); err != nil {
+	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs, newAccountMail(r.config, r.db)); err != nil {
 		t.Fatalf("版本够：%v", err)
 	}
 	if _, err := r.db.Conn.Exec(`DELETE FROM idp_schema_versions`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs); err == nil {
+	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs, newAccountMail(r.config, r.db)); err == nil {
 		t.Error("版本不够应当起不来")
 	}
 }

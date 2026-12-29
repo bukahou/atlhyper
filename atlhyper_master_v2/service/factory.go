@@ -15,7 +15,6 @@ type serviceImpl struct {
 	*operations.SLOService
 	*operations.GitHubService
 	*operations.UserService
-	*operations.ApplicantService
 	*operations.ClusterRegistryService
 	*operations.NotifyService
 	*operations.ServiceAccountService
@@ -29,7 +28,6 @@ func NewService(
 	slo *operations.SLOService,
 	github *operations.GitHubService,
 	user *operations.UserService,
-	applicants *operations.ApplicantService,
 	clusterRegistry *operations.ClusterRegistryService,
 	notify *operations.NotifyService,
 	serviceAccounts *operations.ServiceAccountService,
@@ -42,7 +40,6 @@ func NewService(
 		GitHubService:  github,
 		UserService:    user,
 
-		ApplicantService:       applicants,
 		ClusterRegistryService: clusterRegistry,
 		NotifyService:          notify,
 		ServiceAccountService:  serviceAccounts,

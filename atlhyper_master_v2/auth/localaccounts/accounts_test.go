@@ -13,6 +13,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	"golang.org/x/crypto/bcrypt"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -28,14 +29,8 @@ func wantCode(t *testing.T, what string, err error, code localaccount.Code) {
 // 按被盗重置时旧口令当场作废、登录全部退出。三处换口令都告诉外面
 func TestLifecycle(t *testing.T) {
 	r, ctx := newRig(t), context.Background()
-	id, err := r.Create(ctx, 0, NewAccount{Username: "alice", DisplayName: "Alice", Email: "alice@Example.com", Role: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if u, _ := r.db.User.GetByID(ctx, id); u == nil || u.Role != 2 || u.Status != 1 || u.DisplayName != "Alice" || u.Email != "alice@example.com" || u.EmailVerified {
-		t.Errorf("建出来的 %+v", u)
-	}
-	_, err = r.SignIn(ctx, "alice", "", Client{})
+	id := r.named("alice")
+	_, err := r.SignIn(ctx, "alice", "", Client{})
 	wantCode(t, "还没设口令", err, localaccount.CodeInvalidCredentials)
 
 	first, err := r.IssueSetupCode(ctx, 0, id, false)
@@ -65,14 +60,14 @@ func TestLifecycle(t *testing.T) {
 	wantCode(t, "用过的码", err, localaccount.CodeInvalidCode)
 
 	here, there := set.SignedIn, r.signIn("alice", "correct horse battery", Client{})
-	_, err = r.ChangePassword(ctx, id, "not the password", "a brand new password", Client{})
+	_, err = r.ChangePassword(ctx, id, PasswordProof{Current: "not the password"}, "a brand new password", Client{})
 	wantCode(t, "原口令不对", err, localaccount.CodeInvalidCredentials)
-	_, err = r.ChangePassword(ctx, id, "correct horse battery", "correct horse battery", Client{})
+	_, err = r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "correct horse battery", Client{})
 	wantCode(t, "和现在的一样", err, localaccount.CodePasswordRejected)
 	if !r.alive(here) || !r.alive(there) {
 		t.Error("没改成时谁都不该掉线")
 	}
-	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{})
+	changed, err := r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "a brand new password", Client{})
 	if err != nil || changed.SessionsKept || changed.ProgramsKept || changed.Device == "" {
 		t.Fatalf("%+v %v", changed, err)
 	}
@@ -115,7 +110,7 @@ func TestCredentialsReplaced_AfterTheOldSessionsAreGone(t *testing.T) {
 	}
 	r.replaced = nil
 	before = []*SignedIn{here, there}
-	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{})
+	changed, err := r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "a brand new password", Client{})
 	if err != nil || !changed.ProgramsKept || len(r.replaced) != 1 {
 		t.Fatalf("改口令：%+v %v", changed, err)
 	}
@@ -149,7 +144,7 @@ func TestSetupCode_ForgottenKeepsTheOldPassword(t *testing.T) {
 		t.Fatalf("%+v %v", code, err)
 	}
 	r.signIn("alice", "correct horse battery", Client{})
-	if _, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{}); err != nil {
+	if _, err := r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "a brand new password", Client{}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = r.AcceptSetupCode(ctx, "alice", code.Code, "yet another password", Client{})
@@ -182,7 +177,7 @@ func TestLockout_KnownDeviceStillGetsIn(t *testing.T) {
 	}
 	in := r.signIn("alice", "correct horse battery", Client{Device: device})
 	r.at = r.at.Add(time.Minute)
-	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{Device: in.Device})
+	changed, err := r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "a brand new password", Client{Device: in.Device})
 	if err != nil {
 		t.Fatalf("锁着时本人登录过的设备改得了口令：%v", err)
 	}
@@ -195,7 +190,7 @@ func TestLockout_KnownDeviceStillGetsIn(t *testing.T) {
 	if err != nil || !states[id].HasPassword || !states[id].LockedUntil.After(r.at) {
 		t.Errorf("成员页看得到锁到什么时候：%+v %v", states, err)
 	}
-	if err := r.Unlock(ctx, 1, "alice"); err != nil {
+	if err := r.Unlock(ctx, 1, &database.User{Username: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	if states, _ = r.States(ctx, users); !states[id].LockedUntil.IsZero() {
@@ -273,15 +268,12 @@ func TestDisabledAccount(t *testing.T) {
 // 第三方账号与服务账号发不了设定码：对本地账号这一面不存在
 func TestSetupCode_OnlyForLocalAccounts(t *testing.T) {
 	r, ctx := newRig(t), context.Background()
-	social := &database.SocialUser{InternalID: "k", Status: 1, Upstream: "google"}
-	if err := r.db.SocialAccount.CreateWithIdentity(ctx, social, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "s"}); err != nil {
-		t.Fatal(err)
-	}
+	social := membershiptest.External(t, r.db, membershiptest.ExternalMember{Subject: "s"})
 	bot := &database.User{Username: "ci-bot", Status: 1}
 	if err := r.db.ServiceAccount.Create(ctx, bot); err != nil {
 		t.Fatal(err)
 	}
-	for name, id := range map[string]int64{"第三方": social.ID, "服务账号": bot.ID, "没有的编号": 999, "零": 0} {
+	for name, id := range map[string]int64{"第三方": social, "服务账号": bot.ID, "没有的编号": 999, "零": 0} {
 		if _, err := r.IssueSetupCode(ctx, 0, id, true); err == nil {
 			t.Errorf("%s：不该发得出", name)
 		}
@@ -355,7 +347,7 @@ func TestChangePassword_RacingTheOldLogins(t *testing.T) {
 		race("确认是本人", func() (*session.Tokens, error) {
 			return r.ConfirmPassword(ctx, Login{UserID: id, SessionID: in.Tokens.SessionID}, old, device)
 		})
-		changed, err := r.ChangePassword(ctx, id, old, next, device)
+		changed, err := r.ChangePassword(ctx, id, PasswordProof{Current: old}, next, device)
 		wg.Wait()
 		if err != nil || changed.SessionsKept {
 			t.Fatalf("第 %d 轮改口令：%+v %v", round, changed, err)
@@ -419,7 +411,7 @@ func TestRootKeyRotation(t *testing.T) {
 	r, ctx := newRig(t), context.Background()
 	id := r.member("alice", "correct horse battery")
 	device := r.signIn("alice", "correct horse battery", Client{}).Device
-	bob, _ := r.Create(ctx, 0, NewAccount{Username: "bob"})
+	bob := r.named("bob")
 	code, _ := r.IssueSetupCode(ctx, 0, bob, false)
 	for range r.Rules().LockThreshold {
 		_, _ = r.SignIn(ctx, "alice", "wrong", Client{})
@@ -443,14 +435,14 @@ func TestRootKeyRotation(t *testing.T) {
 	if _, err := keeping.AcceptSetupCode(ctx, "bob", code.Code, "correct horse battery", Client{}); err != nil {
 		t.Errorf("旧密钥还在时照旧认设定码：%v", err)
 	}
-	if err := with(rotated).Unlock(ctx, 0, "alice"); err != nil {
+	if err := with(rotated).Unlock(ctx, 0, &database.User{Username: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := with(rotated).SignIn(ctx, "alice", "correct horse battery", Client{}); err != nil {
 		t.Errorf("口令与根密钥无关：%v", err)
 	}
 	_ = id
-	if _, err := NewLocalAccounts(Config{DB: r.db.Conn, Users: r.db.LocalAccount, Sessions: r.sessions, RootKey: "too-short"}); err == nil {
+	if _, err := NewLocalAccounts(Config{DB: r.db.Conn, Users: r.db.LocalAccount, Sessions: r.sessions, Roster: r.cfg.Roster, RootKey: "too-short"}); err == nil {
 		t.Error("根密钥太短时应当装配失败")
 	}
 }

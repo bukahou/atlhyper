@@ -1,7 +1,6 @@
 package atlhyper_master_v2
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,8 +11,10 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
+	"github.com/bukahou/akasha/pkg/idp/federation"
 
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -89,14 +90,10 @@ func (b *browser) via(provider string, up *fakeupstream.Server, who conformance.
 	return b.finish(back.String())
 }
 
-// memberOf 某一家的一个已经批准过的账号
+// memberOf 用某一家注册过的人
 func (r *externalLoginRig) memberOf(provider string, up *fakeupstream.Server, who conformance.TestUser, role int) int64 {
 	r.t.Helper()
-	u := &database.SocialUser{InternalID: "key-" + provider + who.Key, Status: database.UserStatusActive, Role: role, Upstream: provider, SocialProfile: database.SocialProfile{DisplayName: who.Name}}
-	if err := r.db.SocialAccount.CreateWithIdentity(context.Background(), u, &database.SocialIdentity{Issuer: up.URL, Subject: who.Key}); err != nil {
-		r.t.Fatal(err)
-	}
-	return u.ID
+	return membershiptest.External(r.t, r.db, membershiptest.ExternalMember{Issuer: up.URL, Subject: who.Key, Upstream: provider, Name: who.Name, Email: who.Email, Role: role})
 }
 
 // tabOf 登录好的浏览器
@@ -108,21 +105,23 @@ func (r *externalLoginRig) tabOf(l landing) *webTab {
 	return tab
 }
 
-// 同一个人（编号、邮箱都一样）在两家是两个账号，互不相通；名字后面跟着是哪一家。
+// 编号一样、邮箱不同，在两家是两个账号，互不相通；名字后面跟着是哪一家。一个邮箱只用一家：换一家来，说得出原来用的是哪家。
 // 从一家出发、拿着回来的地址去另一家的回调，不认
 func TestExternalLogin_TwoProvidersAreTwoAccounts(t *testing.T) {
 	google, corp := fakeupstream.New(t), fakeupstream.New(t)
 	r := newExternalLoginRig(t, withProviders(fakeProvider("google", google), fakeProvider("corp", corp)))
 	r.waitButtons("google Google 能用", "corp Corp 能用")
-	first, second := r.memberOf("google", google, aliceUpstream, 1), r.memberOf("corp", corp, aliceUpstream, 2)
+	atCorp := changed(aliceUpstream, "alice@corp.example")
+	first, second := r.memberOf("google", google, aliceUpstream, 1), r.memberOf("corp", corp, atCorp, 2)
 	for _, c := range []struct {
 		provider string
 		up       *fakeupstream.Server
+		who      conformance.TestUser
 		id       int64
 		level    int
 		name     string
-	}{{"google", google, first, 1, "Alice (google)"}, {"corp", corp, second, 2, "Alice (corp)"}} {
-		_, me := r.me(r.newBrowser().via(c.provider, c.up, aliceUpstream, "/slo"))
+	}{{"google", google, aliceUpstream, first, 1, "Alice (google)"}, {"corp", corp, atCorp, second, 2, "Alice (corp)"}} {
+		_, me := r.me(r.newBrowser().via(c.provider, c.up, c.who, "/slo"))
 		if me.User.ID != c.id || me.Level != c.level || me.User.Name != c.name || me.User.Upstream != c.provider {
 			t.Errorf("从 %s 进来的是 %+v，%d 级", c.provider, me.User, me.Level)
 		}
@@ -139,18 +138,11 @@ func TestExternalLogin_TwoProvidersAreTwoAccounts(t *testing.T) {
 		t.Errorf("拿 google 回来的地址去 corp：%v", l.Values)
 	}
 
-	// 第一次来的：两家各是一份申请，记着是从哪一家来的；没让进来的说明里也写是哪一家
-	for _, c := range []struct {
-		provider, shown string
-		up              *fakeupstream.Server
-	}{{"google", "Google", google}, {"corp", "Corp", corp}} {
-		b := r.newBrowser()
-		if l := b.via(c.provider, c.up, bobUpstream, ""); l.Get("error") != externallogin.ReasonApplied {
-			t.Errorf("第一次从 %s 来：%v", c.provider, l.Values)
-		}
-		if n := r.count(`SELECT COUNT(*) FROM users WHERE display_name = 'Bob' AND upstream = ?`, c.provider); n != 1 {
-			t.Errorf("从 %s 来的申请有 %d 份", c.provider, n)
-		}
+	r.wantRefused("不在名单里", r.newBrowser().via("corp", corp, bobUpstream, "/slo"), externallogin.ReasonNotListed)
+	r.memberOf("google", google, bobUpstream, 1)
+	r.wantRefused("他原来用的是另一家", r.newBrowser().via("corp", corp, bobUpstream, "/slo"), externallogin.ReasonRegisteredWithExternal, "registeredWith", "google")
+	if n := r.count(`SELECT COUNT(*) FROM users WHERE display_name = 'Bob'`); n != 1 {
+		t.Errorf("Bob 有 %d 个账号", n)
 	}
 }
 
@@ -196,7 +188,7 @@ func TestExternalLogin_SwitchingToSeveralProvidersKeepsThePeople(t *testing.T) {
 	}
 }
 
-// 不说邮箱验证过没有的那一家：写了信任的域名，预先批准的人才直接进得来；没写就不信，等批准
+// 不说邮箱验证过没有的那一家：写了信任的域名，名单里的人才进得来；没写就不信，那一行还等着
 func TestExternalLogin_TrustedDomains(t *testing.T) {
 	for label, c := range map[string]struct {
 		trusted config.DomainList
@@ -204,9 +196,9 @@ func TestExternalLogin_TrustedDomains(t *testing.T) {
 		want    string
 	}{
 		"信任的域名":       {config.DomainList{"example.com"}, "Alice@Example.com", ""},
-		"没写":          {nil, "alice@example.com", externallogin.ReasonApplied},
-		"别的域名":        {config.DomainList{"example.com"}, "alice@evil-example.com", externallogin.ReasonApplied},
-		"信任的是它的上一级域名": {config.DomainList{"example.com"}, "alice@sub.example.com", externallogin.ReasonApplied},
+		"没写":          {nil, "alice@example.com", federation.ReasonNotAdmitted},
+		"别的域名":        {config.DomainList{"example.com"}, "alice@evil-example.com", federation.ReasonNotAdmitted},
+		"信任的是它的上一级域名": {config.DomainList{"example.com"}, "alice@sub.example.com", federation.ReasonNotAdmitted},
 	} {
 		t.Run(label, func(t *testing.T) {
 			up, front := fakeupstream.New(t), &unverifiedUpstream{}
@@ -215,10 +207,13 @@ func TestExternalLogin_TrustedDomains(t *testing.T) {
 			corp.Issuer, corp.TrustedDomains = front.serve(t, up.URL), c.trusted
 			r := newExternalLoginRig(t, withProviders(corp))
 			r.waitButtons("corp Corp 能用")
-			r.preapprove(c.email, 2)
+			membershiptest.Listed(t, r.db, database.NormalizeEmail(c.email), 2)
 			l := r.newBrowser().via("corp", up, conformance.TestUser{Key: "sub-alice", Email: c.email, Name: "Alice"}, "")
 			if l.Get("error") != c.want || (l.Get("ok") == "1") != (c.want == "") {
 				t.Fatalf("%v，want %q", l.Values, c.want)
+			}
+			if registered := r.count(`SELECT COUNT(*) FROM users WHERE registered_at IS NOT NULL`) == 1; registered != (c.want == "") {
+				t.Errorf("名单里那一行注册了没有 = %v", registered)
 			}
 		})
 	}
@@ -244,14 +239,19 @@ func TestExternalLogin_ConfirmAgainAfterSomeDays(t *testing.T) {
 	r := newProgramRig(t, withProviders(fakeProvider("google", google), weekly))
 	r.waitButtons("google Google 能用", "corp Corp 能用")
 	refresh := func(tab *webTab) answer { return tab.post("/api/v2/auth/session/refresh", nil) }
+	atCorp := changed(aliceUpstream, "alice@corp.example")
 	type person struct {
 		tab     *webTab
 		program *connection
 	}
 	people := map[string]person{}
 	for name, up := range map[string]*fakeupstream.Server{"google": google, "corp": corp} {
-		id := r.memberOf(name, up, aliceUpstream, 1)
-		tab := r.tabOf(r.newBrowser().via(name, up, aliceUpstream, ""))
+		who := aliceUpstream
+		if name == "corp" {
+			who = atCorp
+		}
+		id := r.memberOf(name, up, who, 1)
+		tab := r.tabOf(r.newBrowser().via(name, up, who, ""))
 		people[name] = person{tab, r.connect(tab, programaccesstest.Web)}
 		r.signedInAgo(id, 6*24*time.Hour)
 		refresh(tab).want(name+" 第 6 天", 200, "")
@@ -285,7 +285,7 @@ func TestExternalLogin_ConfirmAgainAfterSomeDays(t *testing.T) {
 	}
 	alice.program.wantAlive("程序手里那张用到它自己到期")
 
-	back := r.newBrowser().via("corp", corp, aliceUpstream, "/incidents?state=open")
+	back := r.newBrowser().via("corp", corp, atCorp, "/incidents?state=open")
 	if back.Get("next") != "/incidents?state=open" {
 		t.Errorf("登完回到 %q", back.Get("next"))
 	}

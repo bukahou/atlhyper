@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/auth/accountmail"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -41,11 +42,10 @@ func newSessionFlow(t *testing.T) *sessionFlow {
 	mgr := session.NewSessionManager(session.Config{Secret: "flow-test-secret-placeholder", AccessTTL: 15 * time.Minute,
 		IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour, Now: func() time.Time { return f.now }}, db.AuthSessions)
 	accounts := localaccountstest.New(t, db, mgr, func(c *localaccounts.Config) { c.Now = func() time.Time { return f.now } })
-	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: db.User, IdentityRepo: db.UserIdentity, Applicants: db.Applicants, Preapproved: db.Preapproved, LocalAccounts: accounts, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, mgr, accounts, programaccesstest.Off(t, db), operations.NewRecentIdentity(mgr, "google")),
-		operations.NewApplicantService(db.Applicants, db.Preapproved, db.User, db.Audit, operations.NewRecentIdentity(mgr, "google"), externallogin.AllowList{}), nil, nil,
+	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: db.User, IdentityRepo: db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken})
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, mgr, accounts, programaccesstest.Off(t, db), operations.NewRecentIdentity(mgr, "google"), membership.NewMembership(db.Members), accountmail.NewMailer(accountmail.Config{SMTP: db.NotifySMTP, Log: db.AccountMail})), nil, nil,
 		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, operations.NewRecentIdentity(mgr, "google")))
-	alice, err := db.User.GetByID(context.Background(), localaccountstest.Member(t, accounts, "alice", "placeholder-pass", 1))
+	alice, err := db.User.GetByID(context.Background(), localaccountstest.Member(t, db, accounts, "alice", "placeholder-pass", 1))
 	if err != nil {
 		t.Fatal(err)
 	}

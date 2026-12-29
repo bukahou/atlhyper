@@ -13,11 +13,12 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Switch } from "@/ui/primitives/basic";
-import { Card, CardBody, Kv } from "@/ui/primitives/layout";
+import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import type { Mode } from "./mode";
+import { SmtpCard } from "./SmtpCard";
 
 export function ReceiversTab({ mode, onEdit, onEditSmtp, onDelete }: { mode: Mode; onEdit: (r: NotifyReceiver) => void; onEditSmtp: (smtp: NotifySMTP) => void; onDelete: (r: NotifyReceiver) => void }) {
   const real = mode === "real";
@@ -52,24 +53,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
 
   return (
     <>
-      <Card title={n.smtp.title} aside={<span>{u.smtpAside}</span>}>
-        <CardBody className="row wrap">
-          <div className="grow">
-            {smtp.configured ? (
-              <Kv
-                rows={[
-                  [u.smtpServer, <span className="mono" key="s">{smtp.host}<wbr />{`:${smtp.port} · ${smtp.tls ? "TLS" : n.smtp.tlsOff}`}</span>],
-                  [n.smtp.fromAddress, <span className="mono" key="f">{smtp.fromAddress || fill(n.smtp.fromAddressUsesAccount, { user: smtp.user })}</span>],
-                  [n.smtp.password, <span className="mut2" key="p">{smtp.passwordConfigured ? u.secretKept : n.smtp.passwordNotConfigured}</span>],
-                ]}
-              />
-            ) : (
-              <p className="sm mut">{n.smtp.notConfigured}{t.ui.join.stop + t.ui.join.sentence}{n.smtp.notConfiguredHint}</p>
-            )}
-          </div>
-          {real ? <Btn small onClick={() => onEditSmtp(smtp)}>{smtp.configured ? u.modify : n.smtp.configure}</Btn> : <LockedAction need="notify.manage">{u.modify}</LockedAction>}
-        </CardBody>
-      </Card>
+      <SmtpCard smtp={smtp} real={real} onEdit={onEditSmtp} />
       <Card title={u.receivers} aside={<span>{fill(u.count, { n: receivers.length })}</span>}>
         {receivers.length === 0 ? (
           <div className="empty">{n.receivers.empty}{t.ui.join.stop + t.ui.join.sentence}{n.receivers.emptyHint}</div>

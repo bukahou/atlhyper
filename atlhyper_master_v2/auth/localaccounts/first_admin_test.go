@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/logger/loggertest"
 )
@@ -67,7 +68,9 @@ func TestFirstAdmin_NotWhenSomeoneElseIsAdmin(t *testing.T) {
 	if err := r.db.User.ChangeRole(ctx, boss, database.UserRoleAdmin); err != nil {
 		t.Fatal(err)
 	}
-	disable := func(ctx context.Context) error { return r.db.User.ChangeStatus(ctx, first.ID, database.UserStatusDisabled) }
+	disable := func(ctx context.Context) error {
+		return r.db.User.ChangeStatus(ctx, first.ID, database.UserStatusDisabled)
+	}
 	if err := r.Delete(ctx, boss, first.ID, disable); err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +89,21 @@ func TestFirstAdmin_NotWhenSomeoneElseIsAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.signIn("ops-admin", adminPassword, Client{})
+}
+
+// 唯一的管理员用外部账号、现在进不来（那边换了邮箱）：也不按配置建，配置里的初始口令可能早就不该再用了
+func TestFirstAdmin_NotWhenTheOnlyAdminIsLockedOut(t *testing.T) {
+	r, ctx := newRig(t), context.Background()
+	membershiptest.External(t, r.db, membershiptest.ExternalMember{Subject: "dana", Name: "Dana", UpstreamEmail: "dana@elsewhere.example", Role: database.UserRoleAdmin})
+	if usable, err := r.db.User.UsableAdmins(ctx); err != nil || len(usable) != 0 {
+		t.Fatalf("（对照）他现在进不来：%v %v", usable, err)
+	}
+	if err := r.EnsureFirstAdmin(ctx, FirstAdmin{Username: "ops-admin", Password: adminPassword}, r.db.User); err != nil {
+		t.Fatal(err)
+	}
+	if people, _ := r.db.User.ListPeople(ctx); len(people) != 1 {
+		t.Errorf("不该多出一个：%d 个", len(people))
+	}
 }
 
 // 要新建而名字或初始口令不合规则：不建、返回错误（主控启动失败），写清是哪一条，⛔ 不写口令

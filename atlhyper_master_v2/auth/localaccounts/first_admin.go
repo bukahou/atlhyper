@@ -19,13 +19,13 @@ type FirstAdmin struct {
 	DisplayName string
 }
 
-// Admins 谁是进得来的管理员（database.UserRepository 满足）
+// Admins 有没有管理员（database.UserRepository 满足）
 type Admins interface {
-	UsableAdmins(ctx context.Context) ([]int64, error)
+	HasAdmin(ctx context.Context) (bool, error)
 }
 
-// EnsureFirstAdmin 还没有进得来的管理员时，按配置建出第一个。已经有管理员的不再建：最初的那个删掉之后，不会在下一次启动时带着配置里的
-// 初始口令回来。已经有这个名字的什么都不做 ——
+// EnsureFirstAdmin 还没有注册好的管理员时，按配置建出第一个。已经有管理员的不再建，哪怕他用外部账号、现在进不来（用 reset-password 救）：
+// 最初的那个删掉之后，不会在下一次启动时带着配置里的初始口令回来。已经有这个名字的什么都不做 ——
 // 以前按别的规则起的名字、已经改过或收回过的口令都不碰，配置里的初始口令之后填什么都不影响启动。
 // 要新建而名字或初始口令不合规则时返回错误（主控启动失败），写明是哪一条。建好之后不要求第一次登录改口令
 func (a *LocalAccounts) EnsureFirstAdmin(ctx context.Context, admin FirstAdmin, admins Admins) error {
@@ -42,12 +42,12 @@ func (a *LocalAccounts) EnsureFirstAdmin(ctx context.Context, admin FirstAdmin, 
 		log.Info("管理员用户已存在，跳过创建", logger.KeyUsername, admin.Username)
 		return nil
 	}
-	existing, err := admins.UsableAdmins(ctx)
+	existing, err := admins.HasAdmin(ctx)
 	if err != nil {
 		return fmt.Errorf("查有没有管理员: %w", err)
 	}
-	if len(existing) > 0 {
-		log.Info("已经有管理员，不再按配置建第一个", "admins", len(existing))
+	if existing {
+		log.Info("已经有管理员，不再按配置建第一个")
 		return nil
 	}
 	if problem := accountname.Problem(admin.Username); problem != "" {

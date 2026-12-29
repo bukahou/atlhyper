@@ -9,7 +9,7 @@ const DEFAULT_SMTP_PORT = 587;
 const MAX_PORT = 65_535;
 
 /** 表单里正在编辑的值（还没保存） */
-interface SmtpFormDraft {
+export interface SmtpFormDraft {
   host: string;
   port: number;
   user: string;
@@ -53,7 +53,12 @@ export function smtpFormProblems(draft: SmtpFormDraft, passwordConfigured: boole
   return problems;
 }
 
-/** 把草稿转成要保存的设置（不含密码：密码作为凭据单独取，见 SmtpSettingsCard） */
+/** 离开这一页之前要留下的：⛔ 不带密码 */
+export function withoutPassword(draft: SmtpFormDraft): SmtpFormDraft {
+  return { ...draft, password: "" };
+}
+
+/** 把草稿转成要保存的设置（不含密码：密码作为凭据单独取，见 SmtpModal） */
 export function smtpSettingsFromDraft(draft: SmtpFormDraft): NotifySMTPSettings {
   return {
     host: draft.host.trim(),

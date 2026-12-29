@@ -131,6 +131,16 @@ type NotifySMTP struct {
 	FromAddress        string  `json:"fromAddress"` // 空 = 使用 user
 	PasswordConfigured bool    `json:"passwordConfigured"`
 	UpdatedAt          *string `json:"updatedAt"` // 从没保存过 = null
+	// AccountMails 最近给成员寄的信寄成没有，新的在前
+	AccountMails []AccountMail `json:"accountMails"`
+}
+
+// AccountMail 给成员寄的一封信（验证码、邮箱被改了的通知）；⛔ 不写寄给谁、码是什么
+type AccountMail struct {
+	SentAt    string `json:"sentAt"`
+	Kind      string `json:"kind"`
+	Status    string `json:"status"`
+	ErrorKind string `json:"errorKind"` // 没寄成的类别（同投递记录，另有 hourly_limit）；没有失败为空串
 }
 
 // NotifyRule 一条路由规则

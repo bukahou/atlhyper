@@ -15,6 +15,8 @@ var droppedByMigration = map[string]int64{
 	"ai_settings":    29,
 	// 登记搬到 code_registrations（以服务为中心），数据随迁移搬过去
 	"github_repo_services": 80,
+	// 名单搬进 users：还没注册的一行就是一个加过的邮箱
+	"preapproved_emails": 114,
 }
 
 // unexpectedlyDropped 种过数据、升级后不见了、又没登记为有意删掉的表

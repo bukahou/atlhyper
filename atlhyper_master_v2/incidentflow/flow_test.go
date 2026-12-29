@@ -3,11 +3,14 @@ package incidentflow
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -139,13 +142,7 @@ func TestFlow_UnknownActorNamed(t *testing.T) {
 func TestFlow_SocialAccountNames(t *testing.T) {
 	s, db := setup(t)
 	ctx := context.Background()
-	social := &database.SocialUser{InternalID: "k", Status: 1, Upstream: "google", SocialProfile: database.SocialProfile{DisplayName: "Alice", Email: "a@example.com"}}
-	if err := db.SocialAccount.CreateWithIdentity(ctx, social, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "s"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.User.ChangeRole(ctx, social.ID, 2); err != nil {
-		t.Fatal(err)
-	}
+	social := membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "a", Name: "Alice", Role: 2})
 
 	people, err := s.Assignable(ctx, 0)
 	if err != nil {
@@ -160,8 +157,48 @@ func TestFlow_SocialAccountNames(t *testing.T) {
 	}
 	var published []aiops.IncidentActivity
 	s.SubscribeActivity(func(a aiops.IncidentActivity) { published = append(published, a) })
-	owner, err := s.Claim(ctx, "inc-live", social.ID, seenNow(t, db, "inc-live"))
+	owner, err := s.Claim(ctx, "inc-live", social, seenNow(t, db, "inc-live"))
 	if err != nil || owner.Name != "Alice (google)" || len(published) != 1 || published[0].Actor != "Alice (google)" {
 		t.Errorf("认领：%+v %v，发出 %+v", owner, err, published)
+	}
+}
+
+// 没有名字的人：处理人、时间线、可转交的人里写邮箱（要登录才看得到），发出去的通知里只写编号；那边给的名字一样的，后面写上邮箱
+func TestFlow_NamelessAndNamesakes(t *testing.T) {
+	s, db := setup(t)
+	ctx := context.Background()
+	nameless := membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "lin", Role: 2})
+	membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "kim", Name: "Kim", Role: 2})
+	membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "kim.y", Name: "Kim", Role: 2})
+	people, err := s.Assignable(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, p := range people {
+		names = append(names, p.Name)
+	}
+	if want := []string{"Alice", "bob", "lin@example.com (google)", "Kim (google) · kim@example.com", "Kim (google) · kim.y@example.com"}; !slices.Equal(names, want) {
+		t.Errorf("可转交的人 %v，应为 %v", names, want)
+	}
+	var published []aiops.IncidentActivity
+	s.SubscribeActivity(func(a aiops.IncidentActivity) { published = append(published, a) })
+	outside := fmt.Sprintf("#%d (google)", nameless)
+	owner, err := s.Handoff(ctx, "inc-live", userID(t, db, "alice"), nameless, "", seenNow(t, db, "inc-live"))
+	if err != nil || owner.Name != "lin@example.com (google)" {
+		t.Fatalf("%+v %v", owner, err)
+	}
+	if _, err := s.Claim(ctx, "inc-live", nameless, seenNow(t, db, "inc-live")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Release(ctx, "inc-live", nameless, seenNow(t, db, "inc-live")); err != nil {
+		t.Fatal(err)
+	}
+	if len(published) != 3 || published[0].To != outside || published[1].Actor != outside || published[2].Actor != outside {
+		t.Errorf("发到外面的：%+v", published)
+	}
+	rows, _ := db.AIOpsIncident.GetTimeline(ctx, "inc-live")
+	if len(rows) != 3 || !strings.Contains(rows[1].Detail, "lin@example.com") {
+		t.Errorf("时间线：%+v", rows)
 	}
 }

@@ -1,55 +1,23 @@
 /**
- * 本地账号的几处页面：登录没成的说法、凭设定码设密码、我的账号、成员页给设定码与解锁、先确认是本人的小窗（改密码在 change-password.spec.ts）。
+ * 用密码登录：登录没成的说法、第一次来与忘了密码的入口；成员页上先确认是本人的小窗（设密码在 set-password.spec.ts，改密码在 change-password.spec.ts）。
  */
-import type { Locator, Page } from "@playwright/test";
 import type { components } from "@/types/api.gen";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
-import { me } from "./data/session";
-import { ago, HOUR } from "./data/time";
-import type { FakeBackend } from "./support/backend";
+import { accountRules, codeMailed, me } from "./data/session";
+import { expectFits } from "./support/fits";
 import { addProbe } from "./support/page-checks";
-import { Failure } from "./support/routes";
+import { Broken, Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 import { ACCOUNTS, signInAs } from "./support/viewer";
 
 type Schemas = components["schemas"];
 
-const RULES = { hours: 24, min: 12, attempts: 10, minutes: 55 };
-const CODE = "7K2M-9QXD-4WTR-B8NP";
-const setupCode = (over: Partial<Schemas["SetupCode"]> = {}): Schemas["SetupCode"] => ({
-  username: "alice", code: CODE, link: `https://atlhyper.example.com/set-password#code=${CODE}&username=alice`, expiresAt: ago(-24 * HOUR), endedSessions: 0, sessionsKept: false, programsKept: false, ...over,
-});
-const alice: Schemas["AuthMeUser"] = { id: 9, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1, kind: "local" };
+const ADD = "POST /api/v2/user/add";
+const RULES = { attempts: 10, minutes: 55 };
 const sessionOf = (user: Schemas["AuthMeUser"]) => ({ accessToken: "placeholder-access-token", expiresIn: 900, user });
 const reauth = (over: Partial<Schemas["ReauthFailure"]> = {}) => () => new Failure(403, { error: "confirm first", code: "reauth_required", method: "password", ...over });
 const wrongPassword = (status: 401 | 403) => () => new Failure(status, { error: "x", code: "bad_credentials", lockThreshold: 10, maxLockMinutes: 55 });
-
-/** 横着不滚、没有字被切掉、不互相盖住 */
-async function expectFits(page: Page) {
-  const layout = await page.evaluate(() => {
-    const p = window.pageProbe;
-    return { sideways: p.sideways(), cut: p.cut(), spilling: p.spilling(), overlapping: p.overlapping() };
-  });
-  expect.soft(layout, "放得下").toEqual({ sideways: [], cut: [], spilling: [], overlapping: [] });
-}
-
-/** 新密码的两格（标签里连着规则，按顺序取） */
-const newPassword = (page: Page, nth: 0 | 1 = 0) => page.locator('input[autocomplete="new-password"]').nth(nth);
-
-/** 表格里的这段字被省略号截掉了没有 */
-const cutOff = (text: Locator) =>
-  text.evaluate((el) => {
-    for (let n: Element | null = el; n && !n.matches("[role=row]"); n = n.parentElement) if (n.clientWidth > 0 && n.scrollWidth > n.clientWidth) return true;
-    return false;
-  });
-
-/** 以 alice 登录好了：之后每个接口都把她当成登录着的人 */
-function becomes(backend: FakeBackend, user: Schemas["AuthMeUser"]) {
-  signInAs(backend, "viewer");
-  backend.on("GET /api/v2/auth/me", me(user));
-  backend.on("POST /api/v2/auth/session/refresh", { message: "ok", data: sessionOf(user) });
-}
 
 for (const language of ["zh", "ja", "en"] as const) {
   for (const width of [1440, 400]) {
@@ -78,107 +46,52 @@ for (const language of ["zh", "ja", "en"] as const) {
             await expect(page.getByText(text)).toBeVisible();
             await expectFits(page);
           }
-          await expect(page.getByRole("link", { name: l.setupLink })).toHaveAttribute("href", paths.setPassword());
           consoleErrors.length = 0; // 浏览器自己会报那几次失败
         });
 
-        test("设密码：地址里的登录名与码填好、从地址栏去掉、不自动提交；不合要求时能换一个再交；设好就登录进去", async ({ page, app, backend, consoleErrors, t }) => {
-          const a = t.ui.account;
-          await app.open(`${paths.setPassword()}#code=${CODE}&username=alice`);
-          expect(page.url(), "读完就从地址栏去掉").not.toContain("#");
-          await expect(page.getByLabel(a.username, { exact: true })).toHaveValue("alice");
-          await expect(page.getByLabel(a.setup.code)).toHaveValue(CODE);
-          await expect(page.getByText(fill(a.setup.desc, RULES))).toBeVisible();
+        test("第一次来、忘了密码是同一个入口，填过的邮箱带过去；没配发信时没有这个入口，写找管理员", async ({ page, app, backend, t }) => {
+          const l = t.ui.login;
+          await app.open(paths.login("/slo"));
           await expectFits(page);
-          expect(backend.callsTo("POST /api/v2/auth/setup"), "打开链接不算交").toHaveLength(0);
-          const submit = page.getByRole("button", { name: a.setup.submit });
-          const type = async (next: string, again: string) => {
-            await newPassword(page).fill(next);
-            await newPassword(page, 1).fill(again);
-          };
-          await type("a brand new password", "a brand new passwerd");
-          await expect(page.getByText(a.mismatch)).toBeVisible();
-          await expect(submit).toBeDisabled();
-          for (const [problem, params] of [["common", {}], ["too_short", { min: 12 }], ["same_as_identifier", {}]] as const) {
-            backend.on("POST /api/v2/auth/setup", () => new Failure(400, { error: "x", code: "invalid_params", field: "password", problem, params }));
-            await type("password1234", "password1234");
-            await submit.click();
-            await expect(page.getByText(fill(a.passwordProblems[problem], params))).toBeVisible();
-          }
+          await page.getByLabel(l.username).fill("chen@example.com");
+          await page.getByRole("link", { name: l.firstOrForgot }).click();
+          await expect(page).toHaveURL(paths.setPassword("/slo"));
+          await expect(page.getByLabel(t.ui.account.mail.address)).toHaveValue("chen@example.com");
+          backend.on("GET /api/v2/auth/account-rules", accountRules({ canMailCode: false }));
+          await app.open(paths.login());
+          await expect(page.getByText(l.forgotAskAdmin)).toBeVisible();
+          await expect(page.getByRole("link", { name: l.firstOrForgot })).toHaveCount(0);
           await expectFits(page);
-          backend.on("POST /api/v2/auth/setup", () => {
-            becomes(backend, alice);
-            return { message: "ok", data: sessionOf(alice), sessionsKept: false, programsKept: false };
-          });
-          await type("a brand new password", "a brand new password");
-          await submit.click();
-          await expect(page).toHaveURL(paths.home());
-          expect(backend.callsTo("POST /api/v2/auth/setup").at(-1)?.body).toEqual({ username: "alice", code: CODE, password: "a brand new password" });
-          consoleErrors.length = 0;
         });
       });
 
-      test("成员页：锁着的、还没设密码的写出来；重置分两种；给出的地址只显示一次", async ({ page, app, backend, t }) => {
-        const m = t.ui.members;
-        backend.on("POST /api/v2/user/setup-code", ({ body }) => ({ message: "ok", data: setupCode({ username: "ops-lead", endedSessions: body.revokeNow ? 3 : 0 }) }));
-        backend.on("POST /api/v2/user/unlock", { message: "ok" });
-        await app.open(paths.settings("members"));
-        const row = (name: string) => page.getByRole("row").filter({ hasText: name });
-        await expect(row("New Colleague")).toContainText(m.passwordNotSet);
-        if (width > 600) {
-          await page.setViewportSize({ width, height: 1600 }); // 上面还有别的几栏：拉高了只看横着有没有被切掉
-          for (const button of await row("Night Shift").getByRole("button").all()) await expect(button, "按钮不被表格切掉").toBeInViewport({ ratio: 0.99 });
-          expect(await cutOff(row("New Colleague").getByText(m.neverLoggedIn)), "「没登录过」写全").toBe(false);
-        }
-        expect(await cutOff(row("Night Shift").locator("small").last()), "锁到什么时候写全").toBe(false);
-        await expect(row("New Colleague").getByRole("button", { name: m.giveSetupCode })).toBeVisible();
-        await expect(row("SRE Viewer (google)").getByRole("button", { name: m.resetPassword })).toHaveCount(0);
-        await row("Ops Lead").getByRole("button", { name: m.resetPassword }).click();
-        const dialog = page.getByRole("dialog");
-        await expect(dialog.getByText(m.forgottenBody)).toBeVisible();
-        await dialog.getByRole("button", { name: m.stolen }).click();
-        await expect(dialog.getByText(m.stolenBody)).toBeVisible();
-        await expectFits(page);
-        await dialog.getByRole("button", { name: m.issue }).click();
-        await expect(dialog.getByText(m.setupCode.warning)).toBeVisible();
-        await expect(dialog.getByText(CODE, { exact: true })).toBeVisible();
-        await expect(dialog.getByText(fill(m.setupCode.ended, { n: 3 }))).toBeVisible();
-        await expectFits(page);
-        expect(backend.callsTo("POST /api/v2/user/setup-code")[0].body).toEqual({ userId: 2, revokeNow: true });
-        await page.keyboard.press("Escape");
-        await expect(dialog, "只能点底部的按钮关").toBeVisible();
-        await dialog.getByRole("button", { name: m.setupCode.close }).click();
-        await expect(page.getByText(CODE)).toHaveCount(0);
-        await row("Night Shift").getByRole("button", { name: m.unlock }).click();
-        await expect(page.getByText(m.unlocked)).toBeVisible();
-      });
-
-      test("新建用户要先确认是本人：小窗填错说清、确认完接着建，填过的不用重填", async ({ page, app, backend, consoleErrors, t }) => {
+      test("加管理员要先确认是本人：小窗填错说清、确认完接着加，填过的不用重填", async ({ page, app, backend, consoleErrors, t }) => {
         const m = t.ui.members;
         const r = t.ui.account.reauth;
-        backend.on("POST /api/v2/user/register", reauth());
+        backend.on(ADD, reauth());
         await app.open(paths.settings("members"));
-        await page.getByRole("button", { name: m.newUser }).click();
-        await page.getByRole("dialog").getByLabel(m.username, { exact: true }).fill("alice");
-        await page.getByRole("dialog").getByLabel(m.displayName).fill("Alice");
-        await expect(page.getByRole("dialog").getByText(m.noPasswordHint)).toBeVisible();
-        await page.getByRole("dialog").getByRole("button", { name: t.ui.common.create }).click();
+        await page.getByRole("button", { name: m.addMembers }).click();
+        const form = page.getByRole("dialog", { name: m.add.title });
+        await form.locator("textarea").fill("alice@example.com");
+        await form.getByLabel(m.level).selectOption("3");
+        await form.getByRole("button", { name: fill(m.add.confirm, { n: 1 }), exact: true }).click();
         const ask = page.getByRole("dialog", { name: r.title });
         await expect(ask.getByText(r.body)).toBeVisible();
+        await expect(form.getByText(m.failures.unknown), "要确认不算没加成").toHaveCount(0);
         await expectFits(page);
         backend.on("POST /api/v2/auth/session/confirm", wrongPassword(403));
         await ask.getByLabel(r.password).fill("wrong");
         await ask.getByRole("button", { name: r.confirm }).click();
         await expect(ask.getByText(fill(t.ui.account.failures.wrongWithLock, RULES))).toBeVisible();
         backend.on("POST /api/v2/auth/session/confirm", () => {
-          backend.on("POST /api/v2/user/register", { message: "ok", data: { userId: 9, setupCode: setupCode() } });
+          backend.on(ADD, { message: "ok", data: [{ email: "alice@example.com", result: "added" }] });
           return { message: "ok", data: sessionOf(ACCOUNTS.admin!) };
         });
         await ask.getByLabel(r.password).fill("the right one");
         await ask.getByRole("button", { name: r.confirm }).click();
-        await expect(page.getByRole("dialog", { name: m.setupCode.created })).toBeVisible();
-        expect(backend.callsTo("POST /api/v2/user/register").at(-1)?.body).toEqual({ username: "alice", displayName: "Alice", role: 0 });
-        await expectFits(page);
+        await expect(page.getByText(fill(m.add.done, { n: 1 }))).toBeVisible();
+        await expect(form).toHaveCount(0);
+        expect(backend.callsTo(ADD).at(-1)?.body).toEqual({ emails: ["alice@example.com"], role: 3 });
         consoleErrors.length = 0;
       });
     });
@@ -200,7 +113,9 @@ test.describe("用外部账号登录的管理员", () => {
     await app.open(paths.account());
     await expect(page.getByText(fill(a.managedElsewhere, { name: "Google" }))).toBeVisible();
     await expect(page.getByText(fill(a.withProvider, { name: "Google" }), { exact: true })).toBeVisible();
+    await expect(page.getByText(fill(a.emailByProvider, { name: "Google" }), { exact: false })).toBeVisible();
     await expect(page.locator("input[type=password]")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: a.rename, exact: true }), "名字也以那边的为准").toHaveCount(0);
   });
 
   test("把人改成管理员：去那边再登录一次，回来弹窗还在，点一下就接着做", async ({ page, app, backend, consoleErrors, t }) => {
@@ -229,56 +144,49 @@ test.describe("用外部账号登录的管理员", () => {
   });
 });
 
-test.describe("没收到回答", () => {
+test.describe("没取到登录的规则", () => {
   test.use({ viewer: "guest" });
 
-  test("设密码交上去、回答丢了：说可能已经设好了；再交一次说码不对时也这样说", async ({ page, app, backend, consoleErrors, t }) => {
-    const a = t.ui.account;
-    await app.open(`${paths.setPassword()}#code=${CODE}&username=alice`);
-    await newPassword(page).fill("a brand new password");
-    await newPassword(page, 1).fill("a brand new password");
-    const submit = page.getByRole("button", { name: a.setup.submit });
-    await page.route("**/api/v2/auth/setup", (route) => route.abort("connectionreset"));
-    await submit.click();
-    await expect(page.getByText(a.maybeDone)).toBeVisible();
-    await page.unroute("**/api/v2/auth/setup");
-    backend.on("POST /api/v2/auth/setup", () => new Failure(400, { error: "x", code: "setup_code_invalid" }));
-    await submit.click();
-    await expect(page.getByText(a.failures.codeInvalid)).toBeVisible();
-    await expect(page.getByText(a.maybeDone)).toBeVisible();
-    consoleErrors.length = 0;
-  });
-
-  test("一上来就是码不对：不说可能已经设好了", async ({ page, app, backend, consoleErrors, t }) => {
-    const a = t.ui.account;
-    backend.on("POST /api/v2/auth/setup", () => new Failure(400, { error: "x", code: "setup_code_invalid" }));
-    await app.open(paths.setPassword());
-    await page.getByLabel(a.username, { exact: true }).fill("alice");
-    await page.getByLabel(a.setup.code).fill("AAAA-BBBB");
-    await newPassword(page).fill("a brand new password");
-    await newPassword(page, 1).fill("a brand new password");
-    await page.getByRole("button", { name: a.setup.submit }).click();
-    await expect(page.getByText(a.failures.codeInvalid)).toBeVisible();
-    await expect(page.getByText(a.maybeDone)).toHaveCount(0);
+  test("照常能登录；第一次来的入口留着，不说成没配发信；去了照常能寄", async ({ page, app, backend, consoleErrors, t }) => {
+    const l = t.ui.login;
+    backend.on("GET /api/v2/auth/account-rules", () => new Broken());
+    await app.open(paths.login());
+    await expect(page.getByText(l.forgotAskAdmin)).toHaveCount(0);
+    await expect(page.getByLabel(l.password)).toBeVisible();
+    await page.getByRole("link", { name: l.firstOrForgot }).click();
+    await expect(page).toHaveURL(paths.setPassword());
+    backend.on("POST /api/v2/auth/password/start", codeMailed);
+    await page.getByLabel(t.ui.account.mail.address).fill("chen@example.com");
+    await page.getByRole("button", { name: t.ui.account.mail.send }).click();
+    await expect(page.getByLabel(t.ui.account.mail.anyCode, { exact: true })).toBeVisible();
     consoleErrors.length = 0;
   });
 });
 
-test("没权限的人看到的成员页是演示数据，跟着新的样子走：按钮锁着", async ({ page, app, backend, t }) => {
-  const m = t.ui.members;
-  signInAs(backend, "viewer");
-  await page.addInitScript((user) => localStorage.setItem("user", JSON.stringify(user)), ACCOUNTS.viewer);
+test("改邮箱去外部登录那边确认身份：回来填过的新邮箱还在，点一下接着改", async ({ page, app, backend, consoleErrors, t }) => {
+  const c = t.ui.members.changeEmail;
+  const CHANGE = "POST /api/v2/user/change-email";
+  backend.on(CHANGE, reauth({ method: "external", provider: "google" }));
+  await page.route("**/api/v2/auth/federation/**", (route) => route.fulfill({ status: 302, headers: { Location: `/auth/callback#ok=1&next=${encodeURIComponent(paths.settings("members"))}` } }));
   await app.open(paths.settings("members"));
-  const row = page.getByRole("row").filter({ hasText: "New Colleague" });
-  await expect(row).toContainText(m.passwordNotSet);
-  await expect(row.getByRole("button", { name: m.giveSetupCode })).toHaveCount(0);
-  await expect(row).toContainText(m.giveSetupCode);
+  await page.getByRole("button", { name: fill(t.ui.members.menu.open, { name: "Ops Lead" }) }).click();
+  await page.getByRole("button", { name: t.ui.members.menu.change_email }).click();
+  const dialog = page.getByRole("dialog", { name: fill(c.title, { name: "Ops Lead" }) });
+  await dialog.getByRole("textbox").fill("lead.new@example.com");
+  await dialog.getByRole("button", { name: c.confirm, exact: true }).click();
+  await page.getByRole("dialog", { name: t.ui.account.reauth.title }).getByRole("button", { name: fill(t.ui.account.reauth.goExternal, { name: "Google" }) }).click();
+  await expect(dialog.getByRole("textbox")).toHaveValue("lead.new@example.com");
+  backend.on(CHANGE, { message: "ok" });
+  await dialog.getByRole("button", { name: c.confirm, exact: true }).click();
+  await expect(page.getByText(c.done)).toBeVisible();
+  expect(backend.callsTo(CHANGE).at(-1)?.body).toEqual({ userId: 2, email: "lead.new@example.com" });
+  consoleErrors.length = 0;
 });
 
 test("几个标签页：一个在确认身份时，另一个的续期排在后面，用的是新的那张", async ({ page, context, app, backend, consoleErrors, t }) => {
   const m = t.ui.members;
   const order: string[] = [];
-  backend.on("POST /api/v2/user/setup-code", reauth());
+  backend.on(ADD, reauth());
   await app.open(paths.settings("members"));
   const other = await context.newPage();
   await other.goto(paths.home());
@@ -288,7 +196,7 @@ test("几个标签页：一个在确认身份时，另一个的续期排在后�
   backend.on("POST /api/v2/auth/session/confirm", async () => {
     order.push("confirm begins");
     await held;
-    backend.on("POST /api/v2/user/setup-code", { message: "ok", data: setupCode() });
+    backend.on(ADD, { message: "ok", data: [{ email: "alice@example.com", result: "added" }] });
     order.push("confirm done");
     return { message: "ok", data: sessionOf(ACCOUNTS.admin!) };
   });
@@ -296,8 +204,9 @@ test("几个标签页：一个在确认身份时，另一个的续期排在后�
     order.push("refresh");
     return { message: "ok", data: sessionOf(ACCOUNTS.admin!) };
   });
-  await page.getByRole("row").filter({ hasText: "Ops Lead" }).getByRole("button", { name: m.resetPassword }).click();
-  await page.getByRole("dialog").getByRole("button", { name: m.issue }).click();
+  await page.getByRole("button", { name: m.addMembers }).click();
+  await page.getByRole("dialog").locator("textarea").fill("alice@example.com");
+  await page.getByRole("dialog").getByRole("button", { name: fill(m.add.confirm, { n: 1 }), exact: true }).click();
   const ask = page.getByRole("dialog", { name: t.ui.account.reauth.title });
   await ask.getByLabel(t.ui.account.reauth.password).fill("the right one");
   order.length = 0;
@@ -310,7 +219,7 @@ test("几个标签页：一个在确认身份时，另一个的续期排在后�
   release();
   await reloading;
   await expect.poll(() => order).toEqual(["confirm begins", "confirm done", "refresh"]);
-  await expect(page.getByText(m.setupCode.warning)).toBeVisible();
+  await expect(page.getByText(fill(m.add.done, { n: 1 }))).toBeVisible();
   consoleErrors.length = 0; // 浏览器自己会报那次「要先确认」
 });
 

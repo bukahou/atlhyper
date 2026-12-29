@@ -1,6 +1,24 @@
-/* 成员页：待批准的人、预先批准的邮箱。一个人一块，窄屏上折成几行，按钮不用横着滚就按得到 */
-.arrivals{display:grid;grid-template-columns:minmax(0,1fr)}
-.arrivals > li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) minmax(0,1.1fr) auto;gap:4px 18px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);font-size:13px}
-.arrivals .two span,.arrivals .two b{white-space:normal;overflow-wrap:anywhere} .arrivals .unsure{color:var(--warn)}
-.arrivals .ops{justify-content:flex-end}
-@media (max-width:760px){.arrivals > li{grid-template-columns:minmax(0,1fr)} .arrivals .ops{justify-content:flex-start;margin-top:6px}}
+/* 设置的分区导航在中等宽度就排成一条：留在旁边的话，表格最右边的「⋯」要横着滚才看得到 */
+@media(max-width:1380px){.setnav{grid-column:1/-1;display:flex;gap:2px;overflow-x:auto;padding:6px;scrollbar-width:none} .setnav h3{display:none} .setnav a{flex:none} .setnav + .c9{grid-column:1/-1}}
+/* 成员名单：停用的那一行字暗一点（用浅一级的字色，⛔ 不用透明度：小字会看不清）；一行右边的「⋯」与它的菜单 */
+.tr.dim b,.tr.dim .two span,.tr.dim .input.sel{color:var(--fg3)}
+.members .tr:not(.th){padding-block:6px} .members .two small.long{white-space:normal} .members .two .warn{color:var(--warn);white-space:normal}
+@media(max-width:900px){.members .tbl{min-width:720px}} /* 几列加起来的最小宽度：窄屏上横着滚时每一行都画到头 */
+/* 横着滚时第一列（是谁）留在左边；撑满整行的高，不让滚过来的几列从上下露出来 */
+@media(max-width:900px){.members .tr > :first-child{position:sticky;left:0;z-index:1;align-self:stretch;display:grid;align-content:center;margin-left:-16px;padding-left:16px;background:var(--surface)}}
+.btn.more{min-width:34px;justify-content:center;font-size:15px;line-height:1}
+.pop.menu{width:auto;min-width:200px;max-width:min(270px,calc(100vw - 24px));padding:5px;gap:0;border-radius:10px}
+.pop.menu button,.pop.menu a{display:block;width:100%;padding:7px 10px;border:0;border-radius:7px;background:none;text-align:left;font-size:13px;cursor:pointer}
+.pop.menu button:hover,.pop.menu a:hover{background:var(--hover)} .pop.menu .danger{color:var(--crit-ink)}
+.pop.menu p{padding:7px 10px;font-size:12px;line-height:1.5;color:var(--fg3)}
+/* 加成员：逐个的结果 */
+.added{display:grid;gap:6px;font-size:13px} .added li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:space-between} .added .mono{overflow-wrap:anywhere}
+/* 登录、设密码：卡片下面那几句里的链接与文字按钮 */
+.login .lk{color:var(--accent)} .login .lk:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.linklike{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer} .linklike:not(:disabled):hover{color:var(--fg);text-decoration:underline;text-underline-offset:3px} .linklike:disabled{cursor:default}
+/* 发件设置下面：最近给成员寄的信 */
+.account-mails{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px} .account-mails h3{font-size:12.5px;font-weight:500;color:var(--fg2)}
+.account-mails li{display:grid;grid-template-columns:128px minmax(0,1fr) minmax(0,1.3fr);gap:2px 14px;padding:5px 0} .account-mails .num{white-space:nowrap}
+@media(max-width:760px){.account-mails li{grid-template-columns:minmax(0,1fr)}}
+/* 提示里告诉一件事的（验证码寄出去了） */
+.mnote.acc{color:var(--fg2);background:var(--acc-bg);border-radius:9px;padding:9px 11px} .mnote.acc .ic{color:var(--accent)}

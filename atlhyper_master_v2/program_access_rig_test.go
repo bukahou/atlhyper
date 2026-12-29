@@ -23,7 +23,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/gateway"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/model_v3/agent"
 )
@@ -77,11 +76,9 @@ func (r *programRig) endpoint() string { return r.base + "/mcp" }
 // local 建一个设好口令的本地账号，返回他登录着的浏览器
 func (r *programRig) local(name string) (*webTab, int64) {
 	r.t.Helper()
-	var made created
-	r.ops.post("/api/v2/user/register", admin.RegisterRequest{Username: name}).want("建号", 200, "").into(&made)
-	tab := r.tab()
-	tab.setPassword(made.Data.SetupCode, alicePassword).want("设口令", 200, "")
-	return tab, made.Data.UserID
+	id, tab := r.named(name), r.tab()
+	tab.login(name, alicePassword).want("登录", 200, "")
+	return tab, id
 }
 
 // social 用外部账号登录进来，1 级

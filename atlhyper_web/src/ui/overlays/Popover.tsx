@@ -40,7 +40,8 @@ export function PopoverButton({
   );
 }
 
-export function Popover({ anchor, onClose, children }: { anchor: HTMLElement | null; onClose: () => void; children: ReactNode }) {
+/** menu：一列能做的事，窄一点，右边与触发按钮对齐（按钮在表格最右边） */
+export function Popover({ anchor, onClose, children, menu }: { anchor: HTMLElement | null; onClose: () => void; children: ReactNode; menu?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
@@ -51,8 +52,8 @@ export function Popover({ anchor, onClose, children }: { anchor: HTMLElement | n
     const w = el.offsetWidth;
     const h = el.offsetHeight;
     const up = a.bottom + 8 + h > window.innerHeight && a.top - 8 - h > 0;
-    setPos({ top: up ? a.top - 8 - h : a.bottom + 8, left: Math.max(12, Math.min(window.innerWidth - w - 12, a.left)) });
-  }, [anchor]);
+    setPos({ top: up ? a.top - 8 - h : a.bottom + 8, left: Math.max(12, Math.min(window.innerWidth - w - 12, menu ? a.right - w : a.left)) });
+  }, [anchor, menu]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -67,7 +68,7 @@ export function Popover({ anchor, onClose, children }: { anchor: HTMLElement | n
   useFocusScope(box, { ready: pos !== null });
 
   return createPortal(
-    <div ref={box} className="pop" tabIndex={-1} role="dialog" style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden", top: 0, left: 0 }}>
+    <div ref={box} className={menu ? "pop menu" : "pop"} tabIndex={-1} role="dialog" style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden", top: 0, left: 0 }}>
       {children}
     </div>,
     document.body,

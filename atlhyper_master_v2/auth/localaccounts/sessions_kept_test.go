@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 )
 
 // stuckSessions 作废登录：stuck 时没做成
@@ -32,7 +35,7 @@ func TestSessionsKept_IsReported(t *testing.T) {
 		}
 	}
 	s.stuck, r.replaced = true, nil
-	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{})
+	changed, err := r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "a brand new password", Client{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,4 +60,44 @@ func TestSessionsKept_IsReported(t *testing.T) {
 		t.Fatalf("%+v %v", stolen, err)
 	}
 	check("再来一次", stolen.SessionsKept)
+}
+
+// 凭邮箱里的码设口令也一样：设第一个（口令被命令收回过、那次登录没退出成）与忘了密码，都把以前的登录退掉，没退成的照实说
+func TestSessionsKept_SetByMailCode(t *testing.T) {
+	ctx, s, m := context.Background(), &stuckSessions{}, &mailbox{}
+	r := newRig(t, func(c *Config) { s.Sessions = c.Sessions; c.Sessions, c.Mail = s, m })
+	id := membershiptest.Listed(t, r.db, "alice@example.com", 1)
+	set := func(what string, kept bool) *SignedIn {
+		t.Helper()
+		r.at = r.at.Add(11 * time.Minute)
+		done, err := r.SetPasswordByCode(ctx, "alice@example.com", r.codeFor(m, "alice@example.com"), "password for "+what, Client{})
+		if err != nil || done.SignedIn == nil || done.SessionsKept != kept {
+			t.Fatalf("%s：%+v %v", what, done, err)
+		}
+		return done.SignedIn
+	}
+	thief := set("the first time", false)
+	for _, takenBack := range []bool{true, false} { // 现在没有口令：设第一个；有口令：忘了密码
+		s.stuck = true
+		if takenBack {
+			if _, err := r.IssueSetupCode(ctx, 0, id, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		set("a stuck database", true)
+		if takenBack { // 再收回一次，下面设的还是第一个
+			if _, err := r.IssueSetupCode(ctx, 0, id, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if !r.alive(thief) {
+			t.Fatal("对照：以前的登录该还在")
+		}
+		s.stuck = false
+		here := set("a good one", false)
+		if r.alive(thief) || !r.alive(here) {
+			t.Errorf("口令收回过 = %v：以前的登录还能用 = %v，这一台 = %v", takenBack, r.alive(thief), r.alive(here))
+		}
+		thief = here
+	}
 }

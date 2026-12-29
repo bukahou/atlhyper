@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/auth/accountmail"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master_v2/auth/membership"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -25,7 +27,7 @@ import (
 )
 
 // memberRig 成员管理接真的 SQLite、服务层与身份内核（与 master.go 的装配一致）。库里有管理员 ops（动手的人）、
-// 本地账号 viewer（1 级）、经 google 登录的 dana（1 级）与服务账号 chatbot
+// 本地账号 viewer（1 级）、经 google 登录的 dana（1 级）与服务账号 chatbot；都注册过
 type memberRig struct {
 	*UserHandler
 	db       *database.DB
@@ -44,10 +46,9 @@ func newMemberRig(t *testing.T) *memberRig {
 	sessions := session.NewSessionManager(session.Config{Secret: "admin-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour}, db.AuthSessions)
 	accounts := localaccountstest.New(t, db, sessions)
 	q := query.NewQueryService(query.QueryServiceDeps{
-		UserRepo: db.User, IdentityRepo: db.UserIdentity, Applicants: db.Applicants, Preapproved: db.Preapproved, LocalAccounts: accounts, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken,
+		UserRepo: db.User, IdentityRepo: db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken,
 	})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, sessions, accounts, programaccesstest.Off(t, db), operations.NewRecentIdentity(sessions, "google")),
-		operations.NewApplicantService(db.Applicants, db.Preapproved, db.User, db.Audit, operations.NewRecentIdentity(sessions, "google"), externallogin.AllowList{}), nil, nil,
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, sessions, accounts, programaccesstest.Off(t, db), operations.NewRecentIdentity(sessions, "google"), membership.NewMembership(db.Members), accountmail.NewMailer(accountmail.Config{SMTP: db.NotifySMTP, Log: db.AccountMail})), nil, nil,
 		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, operations.NewRecentIdentity(sessions, "google")))
 	r := &memberRig{UserHandler: NewUserHandler(svc, svc), db: db, accounts: accounts, svc: svc}
 
@@ -55,13 +56,7 @@ func newMemberRig(t *testing.T) *memberRig {
 	r.ops = r.local(t, "ops", middleware.RoleAdmin)
 	localaccountstest.MarkPasswordSet(t, db, r.ops)
 	r.viewer = r.local(t, "viewer", middleware.RoleViewer)
-	dana := &database.SocialUser{InternalID: "k-dana", Status: 1, Upstream: "google", SocialProfile: database.SocialProfile{DisplayName: "Dana", Email: "dana@example.com"}}
-	if err := db.SocialAccount.CreateWithIdentity(ctx, dana, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "sub-dana"}); err != nil {
-		t.Fatal(err)
-	}
-	if r.dana = dana.ID; db.User.ChangeRole(ctx, dana.ID, middleware.RoleViewer) != nil {
-		t.Fatal("改等级")
-	}
+	r.dana = membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "dana", Name: "Dana", Role: middleware.RoleViewer})
 	role := 1
 	var err error
 	if r.chatbot, err = svc.CreateServiceAccount(ctx, &model.CreateServiceAccountRequest{Name: "chatbot", Role: &role}); err != nil {
@@ -71,14 +66,10 @@ func newMemberRig(t *testing.T) *memberRig {
 	return r
 }
 
-// local 建一个还没设口令的本地账号
+// local 有名单之前建的、注册过的本地账号（口令另设）
 func (r *memberRig) local(t *testing.T, name string, role int) int64 {
 	t.Helper()
-	id, err := r.accounts.Create(context.Background(), 0, localaccounts.NewAccount{Username: name, Role: role})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return id
+	return localaccountstest.Named(t, r.db, name, role)
 }
 
 func (r *memberRig) request(method, body string) *http.Request {

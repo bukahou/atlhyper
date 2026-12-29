@@ -32,13 +32,19 @@ test.describe("一个集群都没接", () => {
     }
   });
 
-  test("设置照常能用；单独一起事件、一次对话照常看得到", async ({ page, app, t }) => {
+  test("设置、我的账号照常能用；单独一起事件、一次对话照常看得到", async ({ page, app, t }) => {
     await app.open(paths.settings("clusters"));
     await expect(page.getByText(t.ui.states.noClusterTitle)).toHaveCount(0);
     await app.open(paths.incident(ACTIVE_INCIDENT));
     await expect(page.getByRole("heading", { level: 1 })).toContainText("checkout");
     await app.open(paths.askConversation(conversations[0].id));
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // 我的账号、成员与权限和集群无关：第一个管理员装好就要来补邮箱、加人
+    await app.open(paths.account());
+    await expect(page.getByRole("heading", { name: t.ui.account.changeTitle })).toBeVisible();
+    await app.open(paths.settings("members"));
+    await expect(page.getByRole("table", { name: t.ui.members.members })).toBeVisible();
+    await expect(page.getByText(t.ui.states.noClusterTitle)).toHaveCount(0);
     // 设置里按集群列的两页不停在加载
     for (const path of [paths.codeSettings(), paths.notify("cond")]) {
       await app.open(path);

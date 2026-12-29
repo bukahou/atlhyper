@@ -19,9 +19,17 @@ describe("accountFailure", () => {
     for (const status of [401, 403]) expect(accountFailure(httpError(status, wrong))).toEqual({ kind: "wrong", params: { attempts: 10, minutes: 55 } });
     expect(accountFailure(httpError(429, { error: "x", code: "account_locked", retryAfterSeconds: 61 }))).toEqual({ kind: "locked", params: { minutes: 2 } });
     expect(accountFailure(httpError(429, { error: "x", code: "source_locked", retryAfterSeconds: 300 }))).toEqual({ kind: "sourceLocked", params: { minutes: 5 } });
-    expect(accountFailure(httpError(429, { error: "x", code: "rate_limited", retryAfterSeconds: 5 })).kind).toBe("busy");
+    expect(accountFailure(httpError(429, { error: "x", code: "rate_limited", retryAfterSeconds: 5 }))).toEqual({ kind: "busy", params: { seconds: 5, minutes: 1 } });
     expect(accountFailure(httpError(403, { error: "x", code: "account_disabled" })).kind).toBe("disabled");
-    expect(accountFailure(httpError(400, { error: "x", code: "setup_code_invalid" })).kind).toBe("codeInvalid");
+    expect(accountFailure(httpError(400, { error: "x", code: "setup_code_invalid" })).kind).toBe("linkInvalid");
+  });
+  it("凭验证码的几种：码不对、寄不了、该凭的换了、邮箱不行，各说各的", () => {
+    for (const [status, code, kind] of [
+      [400, "mail_code_invalid", "mailCodeInvalid"], [409, "mail_not_configured", "mailNotConfigured"], [409, "password_proof_changed", "proofChanged"],
+      [409, "email_taken", "emailTaken"], [409, "email_already_set", "emailAlreadySet"],
+    ] as const) expect(accountFailure(httpError(status, { error: "x", code })).kind, code).toBe(kind);
+    expect(accountFailure(httpError(400, { error: "x", field: "email", problem: "format" })).kind).toBe("emailInvalid");
+    expect(accountFailure(httpError(400, { error: "x", code: "invalid_params", field: "email", problem: "format" })).kind).toBe("emailInvalid");
   });
 });
 

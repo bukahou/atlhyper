@@ -6,8 +6,9 @@
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { getNotifySMTP, updateNotifySMTP } from "@/api/notify";
+import { useAuthStore } from "@/store/authStore";
 import type { NotifySMTPBody, NotifySMTPSettings } from "@/types/notify";
-import { notifyKeys } from "./keys";
+import { adminKeys, notifyKeys, sessionKeys } from "./keys";
 
 /** 全局发件设置。只有人改它才会变，不轮询；密码不回显，只有「是否已配置」 */
 export function notifySMTPQuery(canManageNotifications: boolean) {
@@ -39,6 +40,7 @@ function smtpRequestBody(settings: NotifySMTPSettings, password: string): Notify
  *
  * ⛔ 密码明文不直接作为 mutation 的参数（理由同 saveNotifyReceiverMutation）。
  * 接口带回了保存后的设置，里面没有密码：直接换进缓存，不必再请求一次。
+ * 登录的验证码也用它寄：能不能寄、成员页能不能给注册链接、自己改密码凭什么，都跟着变，一起重取。
  */
 export function saveNotifySMTPMutation() {
   return mutationOptions({
@@ -46,6 +48,9 @@ export function saveNotifySMTPMutation() {
       (await updateNotifySMTP(smtpRequestBody(settings, takePassword()))).data.data,
     onSuccess: (saved, _save, _onMutateResult, context) => {
       context.client.setQueryData(notifyKeys.smtp(), saved);
+      void context.client.invalidateQueries({ queryKey: sessionKeys.accountRules() });
+      void context.client.invalidateQueries({ queryKey: adminKeys.users() });
+      void useAuthStore.getState().refreshMe();
     },
   });
 }

@@ -2,16 +2,17 @@ import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // vi.mock 会被提升到文件顶部，替身必须用 vi.hoisted 一起提升
-const authApi = vi.hoisted(() => ({ getAuthProviders: vi.fn(), login: vi.fn(), externalLoginURL: vi.fn() }));
+const authApi = vi.hoisted(() => ({
+  getAuthProviders: vi.fn(), login: vi.fn(), externalLoginURL: vi.fn(), startPassword: vi.fn(), finishPassword: vi.fn(), finishOwnEmail: vi.fn(), renameOwnAccount: vi.fn(), getMe: vi.fn(),
+}));
 const clusterApi = vi.hoisted(() => ({ getClusterList: vi.fn() }));
 vi.mock("@/api/auth", () => authApi);
 vi.mock("@/api/cluster", () => clusterApi);
 
-import { authProvidersQuery, loginMutation } from "./session";
+import { authProvidersQuery, finishOwnEmailMutation, finishPasswordMutation, loginMutation, renameOwnAccountMutation, startPasswordMutation } from "./session";
 
 beforeEach(() => {
-  authApi.getAuthProviders.mockReset();
-  authApi.login.mockReset();
+  for (const call of Object.values(authApi)) call.mockReset();
 });
 
 describe("authProvidersQuery", () => {
@@ -46,4 +47,32 @@ describe("loginMutation", () => {
     expect(authApi.login).toHaveBeenCalledWith({ username: "u", password: "p" });
     expect(result).toBe(loginData);
   });
+});
+
+describe("凭验证码设密码", () => {
+  it("第一步交回隔几秒能再寄、码管几分钟", async () => {
+    authApi.startPassword.mockResolvedValue({ data: { message: "ok", data: { resendAfterSeconds: 60, codeMinutes: 10 } } });
+    const client = new QueryClient();
+    expect(await client.getMutationCache().build(client, startPasswordMutation()).execute({ email: "a@example.com", language: "ja" })).toEqual({ resendAfterSeconds: 60, codeMinutes: 10 });
+    expect(authApi.startPassword).toHaveBeenCalledWith({ email: "a@example.com", language: "ja" });
+  });
+
+  it("第二步交回新的登录与没退干净的；验证码、新密码用完不留在缓存里", async () => {
+    authApi.finishPassword.mockResolvedValue({ data: { message: "ok", data: null, sessionsKept: true, programsKept: false } });
+    const client = new QueryClient();
+    const request = { email: "a@example.com", code: "482913", newPassword: "a brand new password" };
+    expect(await client.getMutationCache().build(client, finishPasswordMutation()).execute(request)).toEqual({ session: null, sessionsKept: true, programsKept: false });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(client.getMutationCache().getAll()).toEqual([]);
+  });
+});
+
+it("改了名字、补了邮箱：重读是谁、还能改哪几样", async () => {
+  const client = new QueryClient();
+  for (const api of [authApi.renameOwnAccount, authApi.finishOwnEmail]) api.mockResolvedValue({ data: { message: "ok" } });
+  authApi.getMe.mockResolvedValue({ data: { data: { user: null, account: null, level: 0, permissions: [] } } });
+  await client.getMutationCache().build(client, renameOwnAccountMutation()).execute("Alice");
+  expect(authApi.getMe).toHaveBeenCalledTimes(1);
+  await client.getMutationCache().build(client, finishOwnEmailMutation()).execute({ email: "a@example.com", code: "482913" });
+  expect(authApi.getMe).toHaveBeenCalledTimes(2);
 });

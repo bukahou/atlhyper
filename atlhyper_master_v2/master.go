@@ -48,9 +48,11 @@ import (
 	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	aiopsincident "AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/auth/accountmail"
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/config"
@@ -186,7 +188,8 @@ func NewMaster() (*Master, error) {
 	if err != nil {
 		return nil, err
 	}
-	localAccounts, err := newLocalAccounts(context.Background(), cfg, db, sessions, programs)
+	accountMail := newAccountMail(cfg, db)
+	localAccounts, err := newLocalAccounts(context.Background(), cfg, db, sessions, programs, accountMail)
 	if err != nil {
 		db.Conn.Close()
 		return nil, err
@@ -439,7 +442,7 @@ func NewMaster() (*Master, error) {
 			RepoConfig:    db.RepoConfig,
 		},
 		UserRepo:     db.User,
-		IdentityRepo: db.UserIdentity, LocalAccounts: localAccounts, Applicants: db.Applicants, Preapproved: db.Preapproved,
+		IdentityRepo: db.UserIdentity, LocalAccounts: localAccounts,
 
 		ClusterRepo:       db.Cluster,
 		ClusterAuthStatus: agentAuthStatus,
@@ -448,7 +451,7 @@ func NewMaster() (*Master, error) {
 		NotifyRepos: query.NotifyRepos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
-			SMTP: db.NotifySMTP, Windows: db.MaintenanceWindows,
+			SMTP: db.NotifySMTP, AccountMails: db.AccountMail, Windows: db.MaintenanceWindows,
 		},
 
 		ServiceAccountRepo: db.ServiceAccount,
@@ -462,8 +465,7 @@ func NewMaster() (*Master, error) {
 	sloOps, githubOps := operations.NewSLOService(db.SLO), operations.NewGitHubService(db.GitHubInstall)
 
 	// 初始化成员管理的写入服务
-	userOps := operations.NewUserService(db.User, sessions, localAccounts, programs, recentIdentity(cfg, sessions))
-	applicantOps := operations.NewApplicantService(db.Applicants, db.Preapproved, db.User, db.Audit, recentIdentity(cfg, sessions), applyLimit(cfg))
+	userOps := newMemberService(cfg, db, sessions, localAccounts, programs, accountMail)
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
 	clusterRegistryOps := operations.NewClusterRegistryService(db.Cluster)
@@ -472,13 +474,13 @@ func NewMaster() (*Master, error) {
 	notifyOps := operations.NewNotifyService(operations.NotifyRepos{
 		Policy: db.NotifyPolicy, Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
 		SMTP: db.NotifySMTP, Windows: db.MaintenanceWindows,
-	})
+	}, recentIdentity(cfg, sessions))
 
 	// 初始化服务账号写入服务（新建、修改、删除账号，签发与吊销访问令牌）
 	serviceAccountOps := operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, recentIdentity(cfg, sessions))
 
 	// 组合统一 Service
-	svc := service.NewService(q, cmdOps, adminOps, sloOps, githubOps, userOps, applicantOps, clusterRegistryOps, notifyOps, serviceAccountOps)
+	svc := service.NewService(q, cmdOps, adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
 
 	releaseWatch := watchReleases(changeRecorder, svc, db, store, agentQueries, hourStats)
 
@@ -631,7 +633,7 @@ func NewMaster() (*Master, error) {
 
 	// 12. 初始化 Gateway
 	// 12.1 外部登录（可选）
-	externalLogin, err := newExternalLogin(cfg, db, svc, applicantOps, sessions)
+	externalLogin, err := newExternalLogin(cfg, db, svc, userOps.SignOutEverywhere, sessions)
 	if err != nil {
 		return nil, err
 	}
@@ -718,7 +720,9 @@ func NewMaster() (*Master, error) {
 
 		lostResults: cmdOps,
 
-		retentionJobs: append(signInRetention(db, applicantOps), []retentionJob{
+		retentionJobs: []retentionJob{
+			{name: "已结束（退出、作废、过期）的登录会话", keep: session.EndedRetention, purge: db.AuthSessions.DeleteEndedBefore},
+			{name: "给成员寄的信寄成没有", keep: accountmail.Retention, purge: db.AccountMail.DeleteBefore},
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
 			{name: "审计记录", keep: cfg.Database.AuditRetention, purge: db.Audit.DeleteBefore},
 			{name: "已恢复的 AIOps 事件", keep: cfg.Database.AIOpsIncidentRetention, purge: db.AIOpsIncident.DeleteResolvedBefore},
@@ -734,7 +738,7 @@ func NewMaster() (*Master, error) {
 			{name: "按小时的统计", keep: hourstats.Keep, purge: hourStats.DeleteBefore},
 			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
 			{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
-		}...),
+		},
 	}, nil
 }
 

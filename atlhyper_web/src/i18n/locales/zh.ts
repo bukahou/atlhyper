@@ -23,7 +23,7 @@ export const zh: Translations = {
     memberDescription: "与访客同权：只看集群状态与形状",
     viewerDescription: "可看内容级数据：日志正文、链路、env 字面值、指令历史，可用 AI 对话",
     operatorDescription: "执行写操作，看可能带凭据的内容：Secret 有哪些键、ConfigMap 内容、Pod 日志、集群操作、审计、AI 分析",
-    adminDescription: "系统配置与 Secret 的内容：用户管理（唯一的提权入口）、AI 配置、GitHub 连接",
+    adminDescription: "系统配置与 Secret 的内容：用户管理（唯一的提权入口）、发件服务器、AI 配置、GitHub 连接",
     permissionLabels: {
       "cluster.read": "集群概览与资源（env 值隐藏）",
       "events.read": "事件",
@@ -49,6 +49,7 @@ export const zh: Translations = {
       "ai.conversation.delete": "删除自己的 AI 对话",
       "secret.content.read": "Secret 的内容",
       "user.manage": "用户与服务账号管理、提权",
+      "mail.manage": "改发件服务器（登录的验证码也从它寄）",
       "ai.settings.write": "修改 AI 配置",
       "github.manage": "GitHub 连接与仓库",
       "clusters.manage": "集群登记与 Station 令牌",

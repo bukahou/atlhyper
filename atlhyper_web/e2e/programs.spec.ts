@@ -6,8 +6,8 @@ import type { Page } from "@playwright/test";
 import type { components } from "@/types/api.gen";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
-import { connectPrompt, sessionData } from "./data/session";
-import { ago, HOUR } from "./data/time";
+import { connectPrompt, me, sessionData } from "./data/session";
+import { expectFits } from "./support/fits";
 import { addProbe } from "./support/page-checks";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
@@ -22,15 +22,6 @@ const CALLBACK = "https://client.example.com/callback";
 const answerCallback = (page: Page) => page.route(`${CALLBACK}*`, (route) => route.fulfill({ contentType: "text/plain", body: "back in the program" }));
 const refuse = (status: number, code: Schemas["ViewErrorCode"]) => () => new Failure(status, { error: "x", code });
 const ownPrograms = sessionData["GET /api/v2/auth/account/programs"];
-
-/** 横着不滚、没有字被切掉、不互相盖住 */
-async function expectFits(page: Page) {
-  const layout = await page.evaluate(() => {
-    const p = window.pageProbe;
-    return { sideways: p.sideways(), cut: p.cut(), spilling: p.spilling(), overlapping: p.overlapping() };
-  });
-  expect.soft(layout, "放得下").toEqual({ sideways: [], cut: [], spilling: [], overlapping: [] });
-}
 
 for (const language of ["zh", "ja", "en"] as const) {
   for (const width of [1440, 400]) {
@@ -171,7 +162,7 @@ test("允许页不许被嵌进别的网站；提交之后要跳去程序的网�
 test("没登录：先去登录，登录完回到允许页接着走", async ({ page, app, backend, t }) => {
   backend.on("POST /api/v2/auth/connect/request", { message: "ok", data: { prompt: connectPrompt } });
   await page.addInitScript(() => localStorage.clear());
-  backend.on("GET /api/v2/auth/me", { message: "ok", data: { user: null, level: 0, permissions: [] } });
+  backend.on("GET /api/v2/auth/me", { message: "ok", data: { user: null, account: null, level: 0, permissions: [] } });
   backend.on("POST /api/v2/auth/session/refresh", refuse(401, "session_expired"));
   await app.open(here);
   await expect(page).toHaveURL(paths.login(here));
@@ -181,7 +172,7 @@ test("没登录：先去登录，登录完回到允许页接着走", async ({ pa
   await page.getByLabel(t.ui.login.password).fill("placeholder-password");
   const user = ACCOUNTS.viewer!;
   backend.on("POST /api/v2/user/login", { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user } });
-  backend.on("GET /api/v2/auth/me", { message: "ok", data: { user, level: 1, permissions: [] } });
+  backend.on("GET /api/v2/auth/me", { message: "ok", data: { ...me(user).data, permissions: [] } });
   await page.getByRole("button", { name: t.ui.login.submit, exact: true }).click();
   await expect(page).toHaveURL(here);
   await expect(page.locator(".connect .asker")).toHaveText("claude.ai");
@@ -202,7 +193,7 @@ test("没有要问的（请求已经走不下去）：直接回到程序，由�
   await page.waitForURL(`${CALLBACK}?code=again`);
 });
 
-test("凭设定码设密码时程序没断干净：留在这一页说，断开了再走", async ({ page, app, backend, t }) => {
+test("凭链接设密码时程序没断干净：留在这一页说，断开了再走", async ({ page, app, backend, t }) => {
   const s = t.ui.account.setup;
   await app.open(`${paths.setPassword()}#code=7K2M-9QXD&username=alice`);
   await page.locator('input[autocomplete="new-password"]').nth(0).fill("a brand new password");
@@ -213,20 +204,13 @@ test("凭设定码设密码时程序没断干净：留在这一页说，断开�
   await expect(page.getByText(t.ui.programs.afterPassword.kept)).toBeVisible();
   await page.getByRole("button", { name: t.ui.programs.afterPassword.disconnectAll }).click();
   await expect(page.getByText(t.ui.programs.afterPassword.done)).toBeVisible();
-  await page.getByRole("link", { name: t.ui.login.callback.backHome }).click();
+  await page.getByRole("link", { name: t.ui.login.goOn }).click();
   await expect(page).toHaveURL(paths.home());
 });
 
-test("成员页：停用、按被盗重置时程序没断干净，都照实说", async ({ page, app, backend, consoleErrors, t }) => {
+test("成员页：停用时程序没断干净，照实说", async ({ page, app, backend, consoleErrors, t }) => {
   const m = t.ui.members;
   await app.open(paths.settings("members"));
-  const code: Schemas["SetupCode"] = { username: "alice", code: "7K2M-9QXD", link: "/set-password#code=7K2M-9QXD&username=alice", expiresAt: ago(-24 * HOUR), endedSessions: 1, sessionsKept: false, programsKept: true };
-  backend.on("POST /api/v2/user/setup-code", { message: "ok", data: code });
-  await page.getByRole("button", { name: m.resetPassword }).first().click();
-  await page.getByText(m.stolen, { exact: true }).click();
-  await page.getByRole("dialog").getByRole("button").last().click();
-  await expect(page.getByText(m.setupCode.programsKept)).toBeVisible();
-  await page.getByRole("button", { name: m.setupCode.close }).click();
   backend.on("POST /api/v2/user/update-status", refuse(503, "programs_kept"));
   await page.getByRole("switch").and(page.locator(":enabled")).first().click();
   await expect(page.getByText(m.failures.programsKept)).toBeVisible();

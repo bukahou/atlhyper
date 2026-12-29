@@ -51,7 +51,7 @@ export const commonGroupsEn: Pick<UiTranslations, CommonGroups> = {
     sections: {
       notify: { title: "Notifications", desc: "Who gets notified, when and how" },
       ai: { title: "AI", desc: "Models, roles and budgets, and how far AtlHyper may go" },
-      members: { title: "Members and access", desc: "Who can see and do what" },
+      members: { title: "Members and access", desc: "Who can get in, and what they can see and do" },
       clusters: { title: "Clusters", desc: "Connected clusters and their tokens" },
       code: { title: "Code sources", desc: "Which repository each service comes from, and which commit is running" },
       audit: { title: "Audit log", desc: "Who did what, when, and how it turned out" },

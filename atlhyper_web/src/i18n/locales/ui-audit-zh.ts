@@ -28,9 +28,9 @@ export const auditZh = {
   // 集群操作是哪一种（后端给 operation）；AI / MCP 的工具调用写工具名（后端给 tool）
   operations: { scale: "调副本数", restart: "重启", image: "换镜像", cordon: "暂停调度", uncordon: "恢复调度", logs: "读日志", data: "读" } as Record<string, string>,
   toolCall: { ai_tool: "AI 读取 · {tool}", mcp_tool: "MCP 调用 · {tool}" } as Record<string, string>,
-  actions: { login: "登录", logout: "退出登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放", use: "使用", unlock: "解锁", confirm: "确认", allow: "允许", deny: "拒绝", disconnect: "断开", apply: "提交", approve: "批准", reject: "拒绝", expire: "自动清掉", refuse: "拒绝" } satisfies Record<AuditActionName, string>,
+  actions: { login: "登录", logout: "退出登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放", use: "使用", unlock: "解锁", confirm: "确认", allow: "允许", deny: "拒绝", disconnect: "断开", change_email: "改了成员的邮箱", reregister: "让成员重新注册", apply: "提交", approve: "批准", reject: "拒绝", expire: "自动清掉", refuse: "拒绝" } satisfies Record<AuditActionName, string>,
   resources: {
-    user: "用户", application: "申请", preapproved_email: "预先批准的邮箱", guest_write: "没登录的写操作", password: "密码", setup_code: "设定码", session: "登录", program: "外部程序", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
+    user: "用户", application: "申请", preapproved_email: "预先批准的邮箱", guest_write: "没登录的写操作", password: "密码", setup_code: "密码链接", mail_code: "验证码", session: "登录", program: "外部程序", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
     cluster: "集群登记", cluster_token: "集群接入令牌", service_account: "服务账号", api_token: "访问令牌",
     ai_provider: " AI 模型", ai_key: " AI 模型的密钥", ai_budget: " AI 用途设置", ai_settings: " AI 设置", ai_conversation: " AI 对话",
     ai_analysis: " AI 分析", ai_recommendation: " AI 建议", ai_summary: " AI 摘要", ai_report: " AI 报告",
@@ -44,8 +44,11 @@ export const auditZh = {
   // 用外部账号登录没进来的原因（记的是原因代码）
   externalLogin: {
     cancelled: "在那边取消了，或没被允许", state: "这次登录已经失效（隔得太久、用过、换了浏览器）", upstream: "身份服务返回了错误", unavailable: "连不上身份服务", banned: "账号已停用",
-    not_admitted: "不在允许登录的名单里", internal: "服务端出错", applied: "提交了申请", awaiting_approval: "还没有批准", rejected: "申请没有通过", too_many_applicants: "等批准的人满了，没有记下申请",
-  } satisfies Record<ExternalLoginFailure, string>,
+    not_admitted: "那边没说这个邮箱验证过，或不在允许登录的名单里", internal: "服务端出错",
+    not_listed: "邮箱不在成员名单里", registered_with_password: "这个邮箱已经用密码注册过", registered_with_external: "这个邮箱已经用别的外部账号注册过", email_changed: "在那边换了邮箱，新的不在成员名单里",
+    // 只有以前的记录里才有的几种
+    applied: "提交了申请", awaiting_approval: "还没有批准", rejected: "申请没有通过", too_many_applicants: "等批准的人满了，没有记下申请",
+  } satisfies Record<ExternalLoginFailure | "applied" | "awaiting_approval" | "rejected" | "too_many_applicants", string>,
   detail: {
     request: "请求",
     body: "请求内容",

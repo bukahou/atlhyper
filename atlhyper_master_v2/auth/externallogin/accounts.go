@@ -8,6 +8,7 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/account"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -15,7 +16,8 @@ import (
 // 仓库的每条语句都限定在第三方那一种，本地账号与服务账号对它不存在；
 // ⛔ 不拿它当以后本地账号的读取用（两种账号的读取不能是同一个类型）
 type socialAccounts struct {
-	repo database.SocialAccountRepository
+	repo    database.SocialAccountRepository
+	members Members
 	// upstream 建号时记在账号上的上游名（交来的 Provider 是身份键，不是给人看的）
 	upstream string
 }
@@ -35,32 +37,37 @@ func (s *socialAccounts) GetUserByID(ctx context.Context, id account.UserID) (*a
 	if err != nil || u == nil {
 		return nil, err
 	}
-	// 还没批准的、没通过的在这里也算「能用」，不然内核一律说成停用：能不能进来、说哪一句，由 succeeded 看状态定。
-	// ⛔ 只有这一处放宽；别处一律只认启用的
+	// 邮箱和名单对不上的在这里照样算能用，由 recheckEmail 判（为什么见 listed.go）
 	return &account.User{ID: kernelID(u.ID), InternalID: u.InternalID, Username: u.Username, Email: u.Email, EmailVerified: u.EmailVerified,
-		Name: u.DisplayName, AvatarURL: u.AvatarURL, Enabled: u.Status == database.UserStatusActive || u.Status == database.UserStatusWaiting || u.Status == database.UserStatusRejected}, nil
+		Name: u.DisplayName, AvatarURL: u.AvatarURL, Enabled: u.Status == database.UserStatusActive}, nil
 }
 
 func (s *socialAccounts) ExistsUsername(ctx context.Context, username string) (bool, error) {
 	return s.repo.UsernameTaken(ctx, username)
 }
 
-// CreateUserWithIdentity 第一次来的人：等批准，或按预先批准的名单直接进来。是哪一种由仓库和账号写在同一条插入里
+// CreateUserWithIdentity 第一次来的人：不建新的账号，占住名单里他的那一行。名单不放他进来的，内核当成「不准建号」、不记成出错，
+// 为什么记在 visit 里
 func (s *socialAccounts) CreateUserWithIdentity(ctx context.Context, u *account.User, fi *account.FederatedIdentity) error {
-	user := &database.SocialUser{InternalID: u.InternalID, Username: u.Username, Upstream: s.upstream,
+	if u.Username != "" { // 装配时用的是内核的默认：不起。账号名归名单上的那一行
+		return errors.New("第三方账号不起用户名")
+	}
+	user := &database.SocialUser{InternalID: u.InternalID, Upstream: s.upstream,
 		SocialProfile: database.SocialProfile{DisplayName: u.Name, Email: u.Email, EmailVerified: u.EmailVerified, AvatarURL: u.AvatarURL}}
 	identity := &database.SocialIdentity{Issuer: fi.Provider, Subject: fi.Subject, Email: fi.Email}
-	preapproval, err := s.repo.CreateApplicant(ctx, user, identity)
+	err := s.members.InTx(ctx, func(on database.Queryer) error {
+		return s.members.RegisterExternal(ctx, on, u.Email, user, identity)
+	})
+	var refused *membership.Refused
 	switch {
 	case errors.Is(err, database.ErrInternalIDTaken):
 		return fmt.Errorf("%w: %w", account.ErrInternalIDTaken, err)
-	case errors.Is(err, database.ErrTooManyWaiting): // 内核当成「不准建号」，不记成出错；页面上另有说法
-		visitOf(ctx).tooMany = true
+	case errors.As(err, &refused):
+		visitOf(ctx).refused = refused
 		return fmt.Errorf("%w: %w", account.ErrNotAdmitted, err)
 	case err != nil:
 		return err
 	}
-	visitOf(ctx).preapproval = preapproval
 	u.ID = kernelID(user.ID)
 	fi.ID, fi.UserID, fi.CreatedAt = identity.ID, u.ID, identity.CreatedAt
 	return nil

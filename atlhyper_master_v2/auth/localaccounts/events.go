@@ -34,9 +34,9 @@ func levelOf(kind audit.Kind) slog.Level {
 	}
 	switch kind {
 	case audit.PasswordRevokeFailed, audit.AccountDeletionFailed, audit.VerificationConsumeFailed, audit.PasswordHashBusy, audit.PasswordRehashFailed,
-		audit.LoginLocked, audit.LoginIPBlocked, audit.PasswordStoredParamsRejected:
+		audit.LoginLocked, audit.LoginIPBlocked, audit.PasswordStoredParamsRejected, audit.VerificationSendFailed:
 		return slog.LevelWarn
-	case audit.NotifySkipped, audit.PasswordRehashed: // 没有发信，每件事都会「跳过通知」；换算法是正常的
+	case audit.NotifySkipped, audit.PasswordRehashed: // 它的通知我们不寄（见 accountmail.SendMessage），每件事都会「跳过通知」；换算法是正常的
 		return slog.LevelDebug
 	}
 	return slog.LevelInfo

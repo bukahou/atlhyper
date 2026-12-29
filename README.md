@@ -55,7 +55,7 @@ The variables that configure the Station are still named `AGENT_*`.
 - **Multi-cluster** — Register clusters and issue a token for the Station of each.
 - **Cluster operations** — Restart Pods and workloads, scale, update an image, cordon and uncordon nodes. A dialog shows the relevant facts before anything is sent.
 - **Notifications** — Email (SMTP) and Slack (webhook). Routing rules, silences, inhibition, grouping, repeat reminders, retries and a list of what was sent. Built-in detectors can be switched off one by one.
-- **Permissions and sign-in** — Four permission levels; local accounts and sign-in through an OpenID Connect provider; service accounts with tokens for the MCP endpoint.
+- **Permissions and sign-in** — Four permission levels; one list of members decides who gets in, with a password they set themselves or through an OpenID Connect provider; service accounts with tokens for the MCP endpoint.
 - **Audit log** — Who did what, when, and how it turned out.
 - **MCP server** — An optional endpoint that lets Claude and other AI clients use AtlHyper's read-only tools. People connect them by signing in to AtlHyper and allowing them; no separate authorization server is needed.
 - **GitHub** — Connect a GitHub App so that the AI can read code and commits, and releases show the commits they brought in.
@@ -408,7 +408,9 @@ After `git pull` the chart installs the newer version. If you set `image.tag` yo
 
 **If you used the MCP endpoint**, it moved: it no longer has a port of its own (`MASTER_MCP_PORT`) and does not use an outside authorization server (`MASTER_MCP_OAUTH_*`). These variables no longer have an effect; the Master mentions them in its log while they are set. Set `MASTER_MCP_ENABLED=true` and `MASTER_PUBLIC_URL`, and change the address in your clients to `<MASTER_PUBLIC_URL>/mcp`. A Service, a route or a host name you added for the old port can go. People who connected through an authorization server have to connect once more, see [Connect Claude](#connect-claude-mcp); tokens of service accounts keep working.
 
-**If people sign in through OpenID Connect**, versions with `MASTER_OIDC_PROVIDER_ID` use another redirect URI. Before the upgrade, add the new one at the provider and set `MASTER_PUBLIC_URL`, as described under [Sign in with an external account](#sign-in-with-an-external-account); until both are right, nobody can sign in that way, or the Master does not start. `MASTER_OIDC_REDIRECT_URL` and `MASTER_OIDC_COOKIE_SECURE` are no longer used. Existing accounts are recognized as long as the issuer stays the same, and they count as approved; people who sign in for the first time after the upgrade have to be approved.
+**If people sign in through OpenID Connect**, versions with `MASTER_OIDC_PROVIDER_ID` use another redirect URI. Before the upgrade, add the new one at the provider and set `MASTER_PUBLIC_URL`, as described under [Sign in with an external account](#sign-in-with-an-external-account); until both are right, nobody can sign in that way, or the Master does not start. `MASTER_OIDC_REDIRECT_URL` and `MASTER_OIDC_COOKIE_SECURE` are no longer used. Existing accounts are recognized as long as the issuer stays the same, and are on the [list of members](#members-and-passwords). Addresses that were approved in advance are on it as well; people who were still waiting for approval are not, so add their addresses. When several accounts have the same address, only one keeps it: an external account before one with a password, then the one that signed in last. `MASTER_OIDC_ALLOWED_EMAILS` and `MASTER_OIDC_ALLOWED_DOMAINS` no longer have an effect: the list alone decides.
+
+**Accounts with a username and a password** from before the [list of members](#members-and-passwords) keep both. An email address noted for them at that time was never checked, so it does not work for signing in or for codes yet: once there is a mail server, each of them confirms it, or enters another one, under **My account**. **Settings → Members** shows who has not done so.
 
 **A larger volume.** Volumes can grow when their StorageClass allows it, but never shrink. For the Master the value is `master.persistence.size`.
 
@@ -716,7 +718,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `MASTER_ADMIN_USERNAME` | Yes | - | Username of the first admin, created at start only while no admin can sign in. 3–32 lowercase letters, digits and `. _ -`, starting with a letter or digit; otherwise that start fails |
-| `MASTER_ADMIN_PASSWORD` | Yes | - | Password of that admin, used only when the account is created. At least 12 characters and not a common password; otherwise that start fails. Once there is an admin, neither variable is used again: if you delete the first admin, it does not come back on the next start. See [Local accounts](#local-accounts) |
+| `MASTER_ADMIN_PASSWORD` | Yes | - | Password of that admin, used only when the account is created. At least 12 characters and not a common password; otherwise that start fails. Once there is an admin, neither variable is used again: if you delete the first admin, it does not come back on the next start. See [Members and passwords](#members-and-passwords) |
 | `MASTER_JWT_SECRET` | Yes | - | Signing key for web sessions; at least 32 bytes |
 | `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes. The database keeps a check value encrypted with it: starting with a key that does not match the database fails. Keep the key together with database backups |
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys, used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup. Keep the old key for a day after the change: links for setting a password that were given out before stop working when it is removed |
@@ -724,7 +726,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
 | `MASTER_AGENTSDK_PORT` | No | `8081` | Port the Stations connect to |
 | `MASTER_DB_PATH` | No | `data/master.db` | SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
-| `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications, for the redirect URI of [external sign-in](#sign-in-with-an-external-account) and for the address of the [MCP endpoint](#connect-claude-mcp) |
+| `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications, in mails to members, for the redirect URI of [external sign-in](#sign-in-with-an-external-account) and for the address of the [MCP endpoint](#connect-claude-mcp) |
 | `MASTER_TIMEZONE` | No | `UTC` | IANA time zone used to display times in notifications; storage and APIs always use UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it. When it is not set, wrong passwords lock only the account, not the address, and the per-address request limits below are shared by everybody who comes through the same proxy |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_MAX_BODY_KB` | No | `3000`, `20`, see config | Request limits of the web API. The first two count per client address; an IPv6 /64 network counts as one address. Above the sign-in limit even a correct password is refused until the minute is over. Without `MASTER_GATEWAY_CLIENT_IP_HEADER`, all people behind the same proxy share these numbers: 20 sign-in attempts a minute for everybody together |
@@ -732,7 +734,6 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_OIDC_ISSUER` | No | - | Enables sign-in through an OpenID Connect provider, see [Sign in with an external account](#sign-in-with-an-external-account). When set, `MASTER_OIDC_CLIENT_ID`, `MASTER_OIDC_CLIENT_SECRET`, `MASTER_OIDC_COOKIE_SECRET` (at least 32 bytes) and `MASTER_PUBLIC_URL` are required |
 | `MASTER_OIDC_PROVIDER_ID` | No | `sso` | Name of the provider in the redirect URI and behind the names of its accounts; lowercase letters, digits, `-` and `_` |
 | `MASTER_OIDC_DISPLAY_NAME` | No | `SSO` | Name on the sign-in button |
-| `MASTER_OIDC_ALLOWED_EMAILS`, `MASTER_OIDC_ALLOWED_DOMAINS` | No | - | Comma-separated addresses and domains that may ask to get in with an external account; empty means everyone. An administrator still has to approve each person |
 | `MASTER_OIDC_IDENTITY_KEY` | No | the issuer | Issuer that external accounts are stored under. Only needed when the provider's issuer changes |
 | `MASTER_OIDC_PROVIDERS` | No | - | Names of several providers, comma-separated. Each has its own `MASTER_OIDC_<NAME>_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` (all required), `_DISPLAY_NAME`, `_IDENTITY_KEY`, `_TRUSTED_DOMAINS` and `_REAUTH_DAYS`. Not together with the single-provider variables above |
 | `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Check of the token a Station sends: `off` / `warn` / `enforce`. Any other value fails startup |
@@ -765,29 +766,33 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `AGENT_HEALTH_ADDR` | No | `:8082` | Health check address |
 | `AGENT_LOG_LEVEL`, `AGENT_LOG_FORMAT` | No | `info`, `text` | Log level and format |
 
-### Local accounts
+### Members and passwords
 
-**Add a person.** **New user** in **Settings → Members** creates the account and shows a link, once. Give the link to the person: with it they set their own password and are signed in. It works once and for 24 hours. A password has at least 12 characters, and very common ones are refused. Everyone changes their own password under **My account**: that ends all their sessions, the one in this browser included, and disconnects their external programs, so they sign in again with the new password.
+**One list decides who gets in.** **Settings → Members** has one row per person: an email address and a level. Whoever is not on it cannot get in, whichever way they try. Add people by their addresses, several at once, with a level from 1 to 3. AtlHyper does not tell them, so let them know yourself. The first time, they sign in with an [external account](#sign-in-with-an-external-account) that has this address, or set a password. From then on, the address works with that one way of signing in only.
 
-**One administrator always stays.** The last administrator who can sign in cannot be deleted, disabled or lowered. One who has not set a password yet does not count. When the only administrators left use external accounts, **Settings → Members** says so: keep one with a password in case the provider stops working.
+**Everyone sets their own password.** The first password and a forgotten one are the same thing: **First time here, or forgot your password** on the sign-in page sends a 6-digit code to the address. With the code, which works once and for 10 minutes, the person sets a password and is signed in. The page says the same whether or not the address is on the list. A password has at least 12 characters, and very common ones are refused. A new password ends all sessions the person had before and disconnects their external programs. Under **My account**, people change it with a code to their own address, and then sign in again in this browser too. Administrators cannot see, set or change anybody's password.
+
+**Codes need a mail server.** They go out through the one in **Settings → Notifications**, the same that sends notifications; that page also shows whether the latest of these mails were sent. Only administrators can change it, and AtlHyper asks for their own sign-in again first: whoever controls it can receive the codes of others. At most 60 of each kind are sent in an hour. For somebody who has not registered yet and gets no code, or whose codes keep being refused, an administrator can get a link to set the first password instead, from the ⋯ menu of that row in **Settings → Members**. While no mail server is set up, this is the only way, and the sign-in page does not offer codes. The link is shown once and works once, for 24 hours; whoever has it can sign in as that person, so the administrator has to sign in again here too. Without a mail server, a password under **My account** is changed with the current one. If it is forgotten, an administrator chooses **Have them register again** for that person and gives them such a link; for an administrator there is only the command below. An account without an email address, such as the first admin, always works this way. It can add an address under **My account**, or an administrator enters one for it.
+
+**Somebody has a new address.** The address is part of the list, so an administrator changes it there, not the person. The person is signed out everywhere, the old password or external account no longer works, and they register once more with the new address; the account, its level and its history stay. The old address is told by mail. An administrator's address cannot be changed by others: lower the level first.
+
+**One administrator always stays.** The last administrator who can sign in cannot be deleted, disabled or lowered. One who has not registered yet does not count, nor does one whose external account does not get in any more, because its address changed there or the provider was removed here. **Settings → Members** shows both. When the only administrators left use external accounts, **Settings → Members** says so: keep one with a password in case the provider stops working.
 
 **Sign out elsewhere.** **My account** has a button that ends every session except the one in this browser and disconnects your external programs. It is there for external accounts too.
 
-**Somebody forgot the password.** **Reset password** next to the person gives you such a link. AtlHyper sends no mail for this; hand the link over in person or by phone. If the password may be in the wrong hands, choose **May be stolen**: the old password stops working and all sessions of that person end at once. Whoever has the link can sign in as that person, so AtlHyper asks for your own password again before it gives you one, and does not give out links for other administrators.
-
-**An administrator forgot the password.** Whoever may run `kubectl exec` in the namespace gets a link with this command, while the Master is running:
+**No code arrives, or no administrator can sign in.** Whoever may run `kubectl exec` in the namespace gets a link to set a password with this command, while the Master is running. It takes a username, an email address or, for an account that has neither, the number shown in **Settings → Members**, such as `'#12'`:
 
 ```bash
 kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller reset-password admin
 ```
 
-The old password stops working and the sessions of that account end at once. Changing `MASTER_ADMIN_PASSWORD` does nothing here: it is used only when the account is created.
+The old password stops working and the sessions of that account end at once. When the only administrator uses an external account and cannot get in with it any more, add `--switch-to-password`: that account then has a password, and the external account no longer works for it. Changing `MASTER_ADMIN_PASSWORD` does nothing here: it is used only when the account is created.
 
 **Locked after wrong passwords.** Several wrong passwords in a row lock the account for a while, up to about an hour. Whoever is signed in stays signed in, and a browser that signed in to the account before can still do so. An administrator can unlock it in **Settings → Members**. Addresses from which many wrong passwords come are locked as well, but only if the Master knows the real address: set `MASTER_GATEWAY_CLIENT_IP_HEADER` when there is a proxy or CDN in front of it.
 
 ### Sign in with an external account
 
-Next to username and password, people can sign in with Google or with any other OpenID Connect provider. The example uses Google.
+Instead of setting a password, members can sign in with Google or with any other OpenID Connect provider. The example uses Google.
 
 **1. Register AtlHyper at the provider.** In the Google Cloud console, open **Google Auth Platform → Clients** and create a client of the type **Web application** with one authorized redirect URI:
 
@@ -820,13 +825,11 @@ master:
 
 The issuer has to be exactly the one in the provider's discovery document, including a slash at the end if there is one. Other providers work the same way with their own issuer; choose a short provider ID, because it is part of the redirect URI.
 
-**Who can sign in.** Signing in with an external account for the first time is a request, not a sign-in: the person sees that an administrator has to approve it. In **Settings → Members**, an administrator approves the request and chooses a level from 1 to 3, or rejects it. Once approved, the person gets in with the next sign-in. The name in a request is whatever the person entered at the provider, so go by the email address and by whether the provider has verified it. Administrators see the number of open requests next to **Settings**; no message is sent. At most 100 requests are kept, and one that nobody handles is cleared after 30 days. Requests need an administrator who can sign in, so keep the local one.
+**Who can sign in.** Only people on the [list of members](#members-and-passwords): the address that the provider gives has to be on it, and the provider has to say it is verified. With the first sign-in, the person gets in right away, at the level on the list. Somebody who is not on the list is told so; add the address and have them sign in again. When the address was registered before with a password or with another provider, the page says which one to use.
 
-**Approve people in advance.** Add their email address and a level under **Emails approved in advance** on the same page. Whoever signs in with that address, verified by the provider, gets in right away at that level, and the address is taken off the list.
+**The address is checked at every sign-in.** When a person's address at the provider has changed, all their sessions end and their external programs are disconnected. Once the new address is on the list too, their next sign-in leads back to the same account, at the level of the new row.
 
-**Limit who can ask.** `MASTER_OIDC_ALLOWED_EMAILS` (addresses) and `MASTER_OIDC_ALLOWED_DOMAINS` (domains without their subdomains), both comma-separated, decide who may send a request at all; without them, anyone with an account at the provider can. Everybody else is refused and leaves no request. Being on these lists is not an approval, and the address must be verified by the provider. The other way round, an address approved in advance but not on these lists is still refused; the page says so when you add it. They are checked only when somebody signs in for the first time. To keep out a person who already has an account, disable it in **Settings → Members**.
-
-**Separate from local accounts.** An external account has no password here and is never merged with a local account, even when the email address is the same. Its name is whatever the person entered at the provider, so the audit log and the pages always add the provider, as in `Alice (google)`.
+**Names.** The name of an external account is whatever the person entered at the provider, so the audit log and the pages always add the provider, as in `Alice (google)`.
 
 **If an external account may be in the wrong hands**, **Sign them out** next to the person in **Settings → Members** ends all their sessions and disconnects their external programs. They can still sign in again, so have them change the password at the provider first, or disable the account.
 
@@ -848,7 +851,7 @@ The issuer has to be exactly the one in the provider's discovery document, inclu
     - { name: MASTER_OIDC_MICROSOFT_REAUTH_DAYS, value: "7" }
 ```
 
-Each provider has its own button and its own redirect URI (its name takes the place of `google` above), and one that cannot be reached does not affect the others. The same person has a separate account with each provider. You can change from the single-provider variables at any time: with the same name and issuer, people keep their accounts. The two ways cannot be mixed. A mistake here, such as a provider that is not on the list, stops the Master from starting, and the message names the variable. When you rename a provider or take it off the list, everybody who signed in with it has to sign in again.
+Each provider has its own button and its own redirect URI (its name takes the place of `google` above), and one that cannot be reached does not affect the others. An address works with one provider only: somebody who registered with one cannot sign in with another that has the same address. You can change from the single-provider variables at any time: with the same name and issuer, people keep their accounts. The two ways cannot be mixed. A mistake here, such as a provider that is not on the list, stops the Master from starting, and the message names the variable. When you rename a provider or take it off the list, everybody who signed in with it has to sign in again.
 
 **Trust the addresses of a domain.** Some company identity systems do not say whether an email address is verified. `MASTER_OIDC_<NAME>_TRUSTED_DOMAINS` lists the domains (without their subdomains) whose addresses count as verified when they come from this provider. List only domains whose addresses are handed out by whoever runs the provider. They count even if the provider says one is not verified, because AtlHyper cannot tell that from saying nothing. When the list is empty, only addresses the provider calls verified count.
 
@@ -883,7 +886,7 @@ You sign in to AtlHyper, with a local or an external account, and a page shows w
 
 **What it can see** follows the current level of the person, checked on every call. A program can never change anything, and never sees what is in Secrets and ConfigMaps.
 
-**Disconnect** a program under **My account**; it is refused on its next call. All programs of a person are disconnected when the password is changed or reset as possibly stolen, when they sign out elsewhere or an administrator signs them out, and when the account is disabled or deleted. Signing out in one browser does not disconnect them. A connection also ends after 90 days, or after 30 days without use.
+**Disconnect** a program under **My account**; it is refused on its next call. All programs of a person are disconnected when a new password is set, when an administrator changes their address, when they sign out elsewhere or an administrator signs them out, and when the account is disabled or deleted. Signing out in one browser does not disconnect them. A connection also ends after 90 days, or after 30 days without use.
 
 **Other programs** can connect when they identify themselves with a client metadata document (an `https` address) and that address is under a prefix in `MASTER_MCP_TRUSTED_PROGRAMS`.
 
@@ -999,14 +1002,14 @@ The server is the only source of permissions. Every API declares the permission 
 |-------|-----|----------------|
 | 0 | Visitors who are not signed in, and members an administrator lowered to it | Cluster state and shape: resources, events, metrics, hardware, SLO, service aggregates, AIOps, log counts |
 | 1 Viewer | Raised by an administrator | Plus content: the log entries of applications, traces, environment variable values, command history, profiles, code changes, the Ask page |
-| 2 Operator | Raised by an administrator | Plus changes and content that may hold credentials: which Secrets exist and their keys, ConfigMap contents, container logs, cluster operations, approving plans, starting investigations, incident handling and postmortems, notifications, SLO targets, audit log, AI settings (read), recorded LLM prompts |
-| 3 Admin | Raised by an administrator | Plus the contents of Secrets, and system settings: members and roles, AI settings, GitHub, cluster registry |
+| 2 Operator | Raised by an administrator | Plus changes and content that may hold credentials: which Secrets exist and their keys, ConfigMap contents, container logs, cluster operations, approving plans, starting investigations, incident handling and postmortems, notifications (the mail server only to look at), SLO targets, audit log, AI settings (read), recorded LLM prompts |
+| 3 Admin | Raised by an administrator | Plus the contents of Secrets, and system settings: members and roles, the mail server, AI settings, GitHub, cluster registry |
 
 Visitors who are not signed in have level 0. If that data should not be visible, limit access to the web address at the network level.
 
 ### Other measures
 
-- **Sign-in** — Local accounts (passwords are stored only as hashes: argon2id, or bcrypt for an account from an earlier version until its next sign-in) or an OpenID Connect provider. The first sign-in with an external account is only a request: there is no session until an administrator approves it, unless the address was approved in advance and the provider has verified it (or its domain is one you trust for that provider). An external account is never matched to a local account. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited; every attempt that is let through is audited, those refused by the limit are not. Giving out a link that sets somebody's password, creating a person, making somebody an Admin (also when approving them, or in advance), enabling a disabled Admin again and issuing a service account token ask for the administrator's own sign-in again.
+- **Sign-in** — Local accounts (passwords are stored only as hashes: argon2id, or bcrypt for an account from an earlier version until its next sign-in) or an OpenID Connect provider. Only addresses on the list of members get in, and only after the person has shown that the address is theirs: with a code sent to it, or because the provider has verified it (or its domain is one you trust for that provider). An address works with one way of signing in. Asking for a code gives the same answer for every address. Codes are stored only as hashes and stop working after 5 wrong tries. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited; every attempt that is let through is audited, those refused by the limit are not. Giving out a link that sets somebody's first password, changing somebody's email address, making somebody an Admin (also when adding them), enabling a disabled Admin again and issuing a service account token ask for the administrator's own sign-in again.
 - **Secrets** — Secret values are read through the Station only when an Admin asks for them, and each read is written to the audit log. No level can see AtlHyper’s own credentials, or change the image or replica count of AtlHyper’s own workloads from the web UI.
 - **Audit** — Logins, operations, plan approvals, setting changes and reads of sensitive content are audited. When somebody who is not signed in keeps trying to change things, the first refusals of each minute are recorded one by one and the rest as one entry with their number.
 - **Stored credentials** — Model API keys and notification credentials are encrypted in the database with `MASTER_ENCRYPTION_KEY`. Cluster tokens and service-account tokens are stored only as hashes and shown once when issued.

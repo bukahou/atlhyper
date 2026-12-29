@@ -1,14 +1,14 @@
 // atlhyper_master_v2/service/operations/user.go
 // OpsUser 实现 — 成员管理的写入
 //
-// 能给一个人发设定码，就等于能变成那个人。所以这几件一起守，都在这个文件里：
-//  1. 建号（会交回设定码）、发设定码、把别人改成管理员、重新启用一个管理员，动手的人要刚确认过是本人
-//  2. 不能发给自己、别的管理员、用外部账号登录的（没有密码）；服务账号不归这里管
+// 密码只归本人，管理员看不到、设不了、改不了。几件能变成别人、或多出一个管理员的事一起守：
+//  1. 给注册链接（设定码）、把别人改成管理员、重新启用一个管理员、加一个管理员、改别人的邮箱，动手的人要刚确认过是本人
+//  2. 注册链接只给还没注册的，不能给自己；服务账号不归这里管
 //  3. 有人成了管理员，他手里没用掉的设定码作废：发出去时他还不是。停用的也作废
 //
 // 「至少留一个进得来的管理员」写在改库的语句里（database.UserRepository）。
 //
-// 只退出登录、不改账号的在 user_logins.go。
+// 加进名单、改邮箱在 user_roster.go；只退出登录、不改账号的在 user_logins.go。
 //
 // 他连着的外部程序（经 MCP）不随网页登录一起失效，停用、重新启用、删除时在这里断开；没断干净是失败（ProgramsKept），可以再做一次
 package operations
@@ -33,10 +33,9 @@ type MemberSessions interface {
 
 // LocalAccounts 本地账号的口令那一面（auth/localaccounts.LocalAccounts 满足）
 type LocalAccounts interface {
-	Create(ctx context.Context, actorID int64, n localaccounts.NewAccount) (int64, error)
 	IssueSetupCode(ctx context.Context, actorID, userID int64, revokeNow bool) (*localaccounts.SetupCode, error)
 	DiscardSetupCodes(ctx context.Context, userID int64) error
-	Unlock(ctx context.Context, actorID int64, username string) error
+	Unlock(ctx context.Context, actorID int64, target *database.User) error
 	Delete(ctx context.Context, actorID, userID int64, disable func(ctx context.Context) error) error
 }
 
@@ -57,45 +56,36 @@ type UserService struct {
 	accounts LocalAccounts
 	programs MemberPrograms
 	identity RecentIdentity
+	roster   MemberRoster
+	mail     MemberMail
 }
 
 // NewUserService 创建 UserService
-func NewUserService(users database.UserRepository, sessions MemberSessions, accounts LocalAccounts, programs MemberPrograms, identity RecentIdentity) *UserService {
-	return &UserService{users: users, sessions: sessions, accounts: accounts, programs: programs, identity: identity}
+func NewUserService(users database.UserRepository, sessions MemberSessions, accounts LocalAccounts, programs MemberPrograms, identity RecentIdentity, roster MemberRoster, mail MemberMail) *UserService {
+	return &UserService{users: users, sessions: sessions, accounts: accounts, programs: programs, identity: identity, roster: roster, mail: mail}
 }
 
-// CreateMember 建一个本地账号并发给他设口令的码（管理员不知道、也定不了他的口令）。
-// 账号建好了而码没发出来时，码为 nil、错误也为 nil：再给他发一次就行
-func (s *UserService) CreateMember(ctx context.Context, by model.Operator, n localaccounts.NewAccount) (id int64, code *localaccounts.SetupCode, err error) {
-	if err := s.identity.Require(by); err != nil {
-		return 0, nil, err
-	}
-	if id, err = s.accounts.Create(ctx, by.UserID, n); err != nil {
-		return 0, nil, err
-	}
-	code, err = s.accounts.IssueSetupCode(ctx, by.UserID, id, false)
-	if err != nil {
-		memberLog.ErrorContext(ctx, "账号建好了，设定码没发出来", "user_id", id, "err", err)
-		return id, nil, nil
-	}
-	return id, code, nil
-}
-
-// IssueSetupCode 给一个本地账号发设口令的码，以前发的作废。revokeNow = 怀疑被盗：旧口令当场作废、他的登录全部退出
-func (s *UserService) IssueSetupCode(ctx context.Context, by model.Operator, userID int64, revokeNow bool) (*localaccounts.SetupCode, error) {
+// IssueSetupCode 给一个还没注册的人一条注册链接（一次性的设定码），由管理员交给他，以前发的作废。配了发信的平时用不着
+// （他自己在登录页收验证码），但信收不到、验证码被别人反复试错到用不了时，这是网页上唯一的办法
+func (s *UserService) IssueSetupCode(ctx context.Context, by model.Operator, userID int64) (*localaccounts.SetupCode, error) {
 	if err := s.identity.Require(by); err != nil {
 		return nil, err
 	}
-	if err := s.mayIssueTo(ctx, by, userID); err != nil {
-		return nil, err
-	}
-	code, err := s.accounts.IssueSetupCode(ctx, by.UserID, userID, revokeNow)
+	before, err := s.mayIssueTo(ctx, by, userID)
 	if err != nil {
 		return nil, err
 	}
-	// 判断与发码之间他可能刚成了管理员：再看一次，是的话这个码不交出去。
-	// 改等级那一边先改等级、再作废码（见 ChangeUserRole），两边不管谁先谁后，管理员手里都不会留下能用的码
-	if err := s.mayIssueTo(ctx, by, userID); err != nil {
+	code, err := s.accounts.IssueSetupCode(ctx, by.UserID, userID, false)
+	if err != nil {
+		return nil, err
+	}
+	// 判断与发码之间他可能刚注册、刚成了管理员：再看一次，是的话这个码不交出去。
+	// 改等级那一边先改等级、再作废码（见 ChangeUserRole），两边不管谁先谁后，都不会留下一个发给普通成员、用起来是管理员的码
+	after, err := s.mayIssueTo(ctx, by, userID)
+	if err == nil && after.Role == database.UserRoleAdmin && before.Role != database.UserRoleAdmin {
+		err = &model.MemberProtected{Reason: model.ProtectedAdmin}
+	}
+	if err != nil {
 		if discardErr := s.accounts.DiscardSetupCodes(context.WithoutCancel(ctx), userID); discardErr != nil {
 			memberLog.WarnContext(ctx, "没交出去的设定码没作废成（没有人知道它，一天后过期）", "user_id", userID, "err", discardErr)
 		}
@@ -104,15 +94,15 @@ func (s *UserService) IssueSetupCode(ctx context.Context, by model.Operator, use
 	return code, nil
 }
 
-func (s *UserService) mayIssueTo(ctx context.Context, by model.Operator, userID int64) error {
+func (s *UserService) mayIssueTo(ctx context.Context, by model.Operator, userID int64) (*database.User, error) {
 	target, err := s.member(ctx, userID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if refused := localaccounts.RefuseSetupCode(by.UserID, target); refused != "" {
-		return &model.MemberProtected{Reason: refused}
+		return nil, &model.MemberProtected{Reason: refused}
 	}
-	return nil
+	return target, nil
 }
 
 // ChangeUserRole 改等级。改成管理员要刚确认过是本人；改完把他没用掉的设定码作废，没作废成算失败（SetupCodesKept），可以再做一次
@@ -183,7 +173,7 @@ func (s *UserService) shutOut(ctx context.Context, userID int64) error {
 }
 
 // DeleteUser 删除用户，连同它的全部登录与连着的外部程序。本地账号的口令与设定码一起清；第三方账号的外部身份一起删，
-// 同一个外部身份之后再登录是一次新的申请。做到一半失败时账号停在停用，再删一次接着做
+// 名单里没有他了，再来登录进不来。做到一半失败时账号停在停用，再删一次接着做
 func (s *UserService) DeleteUser(ctx context.Context, by model.Operator, userID int64) error {
 	if userID == by.UserID {
 		return &model.MemberProtected{Reason: model.ProtectedSelf}
@@ -222,11 +212,10 @@ func (s *UserService) UnlockUser(ctx context.Context, by model.Operator, userID 
 	if target.Kind != database.UserKindLocal {
 		return &model.MemberProtected{Reason: model.ProtectedSocial}
 	}
-	return s.accounts.Unlock(ctx, by.UserID, target.Username)
+	return s.accounts.Unlock(ctx, by.UserID, target)
 }
 
-// member 成员管理只管成员：不存在、或该 id 是服务账号都是 ErrUserNotFound，还没有批准的人是 ErrNotAMember ——
-// 启用、停用都碰不到他，不然停用再启用就绕过了批准与选等级
+// member 成员管理只管人：不存在、或该 id 是服务账号都是 ErrUserNotFound
 func (s *UserService) member(ctx context.Context, id int64) (*database.User, error) {
 	u, err := s.users.GetByID(ctx, id)
 	if err != nil {
@@ -234,9 +223,6 @@ func (s *UserService) member(ctx context.Context, id int64) (*database.User, err
 	}
 	if u == nil || !u.IsPerson() {
 		return nil, database.ErrUserNotFound
-	}
-	if u.IsApplicant() {
-		return nil, database.ErrNotAMember
 	}
 	return u, nil
 }

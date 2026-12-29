@@ -22,6 +22,12 @@ describe("parseAuthCallbackFragment", () => {
     }
   });
 
+  it("已经用某一家注册过：带着是哪一家；别的原因、没带、带得不像样的没有", () => {
+    expect(parseAuthCallbackFragment("#error=registered_with_external&registeredWith=corp&next=%2Fslo")).toEqual({ kind: "error", reason: "registered_with_external", next: "/slo", registeredWith: "corp" });
+    expect(parseAuthCallbackFragment("#error=registered_with_external")).toEqual({ kind: "error", reason: "registered_with_external", next: "/" });
+    expect(parseAuthCallbackFragment("#error=not_listed&registeredWith=corp")).toEqual({ kind: "error", reason: "not_listed", next: "/" });
+  });
+
   it("既无 ok 也无 error（含旧的 token=…）→ internal", () => {
     expect(parseAuthCallbackFragment("")).toMatchObject({ kind: "error", reason: "internal" });
     expect(parseAuthCallbackFragment("#token=abc.def")).toMatchObject({ kind: "error", reason: "internal" });

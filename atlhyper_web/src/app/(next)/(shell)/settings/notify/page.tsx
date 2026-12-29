@@ -4,7 +4,7 @@
  * 设置 · 通知：接收人、规则、告警条件、静默、维护时段、发送记录、策略。
  * 页签写在地址里（?tab=），可分享、可后退；从事件点过来看一条维护时段的带 &window=编号。没有 notify.manage 时整页演示数据 + 横幅。
  */
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -14,8 +14,11 @@ import { expireNotifySilenceMutation } from "@/queries/notify";
 import { deleteConditionMutation } from "@/queries/conditions";
 import type { AlertCondition } from "@/api/conditions";
 import { notifyFailureText } from "@/lib/notify-failure";
+import { resumeStore } from "@/lib/reauth-resume";
+import { useAuthStore } from "@/store/authStore";
 import type { MaintenanceWindow } from "@/api/maintenance";
 import type { NotifyReceiver, NotifyRule, NotifySilence, NotifySMTP } from "@/types/notify";
+import { useReauth } from "@/ui/account/useReauth";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Tabs } from "@/ui/primitives/layout";
@@ -25,7 +28,7 @@ import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
 import { NOTIFY_TABS, paths, type NotifyTab } from "@/ui/paths";
 import { ReceiversTab } from "./_parts/ReceiversTab";
 import { ReceiverModal } from "./_parts/ReceiverModal";
-import { SmtpModal } from "./_parts/SmtpModal";
+import { SmtpModal, type SmtpDraft } from "./_parts/SmtpModal";
 import { RulesTab } from "./_parts/RulesTab";
 import { RuleModal } from "./_parts/RuleModal";
 import { RuleTestModal } from "./_parts/RuleTestModal";
@@ -44,7 +47,7 @@ import { ConditionModal } from "./_parts/ConditionModal";
 type Dialog =
   | { kind: "receiver"; editing: NotifyReceiver | null }
   | { kind: "deleteReceiver"; target: NotifyReceiver }
-  | { kind: "smtp"; saved: NotifySMTP }
+  | { kind: "smtp"; saved: NotifySMTP; draft?: SmtpDraft }
   | { kind: "rule"; editing: NotifyRule | null }
   | { kind: "deleteRule"; target: NotifyRule }
   | { kind: "ruleTest" }
@@ -55,6 +58,11 @@ type Dialog =
   | { kind: "condition"; editing: AlertCondition | null }
   | { kind: "deleteCondition"; target: AlertCondition };
 
+/** 离开去确认身份之前正在改发件设置：回来接着填 */
+function resumedSmtp(doing: unknown): Extract<Dialog, { kind: "smtp" }> | null {
+  return (doing as { kind?: unknown } | null)?.kind === "smtp" ? (doing as Extract<Dialog, { kind: "smtp" }>) : null;
+}
+
 function NotifySettings() {
   const { t } = useI18n();
   const n = t.notifications;
@@ -64,7 +72,13 @@ function NotifySettings() {
   const raw = params.get("tab");
   const tab: NotifyTab = NOTIFY_TABS.includes(raw as NotifyTab) ? (raw as NotifyTab) : "recv";
   const mode = useSettingsMode("notify");
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [resumed] = useState(() => resumedSmtp(resumeStore.take(useAuthStore.getState().user?.id ?? 0, paths.notify("recv"))));
+  const [dialog, setDialog] = useState<Dialog | null>(resumed);
+  const resumedText = t.ui.account.reauth.resumed;
+  useEffect(() => {
+    if (resumed) toast(resumedText, { id: "reauth-resumed" });
+  }, [resumed, resumedText]);
+  const reauth = useReauth(paths.notify("recv"));
   const close = () => setDialog(null);
   const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors, t.ui.join.paren)}`);
   const delReceiver = useMutation(deleteNotifyReceiverMutation());
@@ -110,7 +124,7 @@ function NotifySettings() {
       {tab === "policy" && <PolicyTab mode={mode} />}
 
       {dialog?.kind === "receiver" && <ReceiverModal editing={dialog.editing} onClose={close} />}
-      {dialog?.kind === "smtp" && <SmtpModal saved={dialog.saved} onClose={close} />}
+      {dialog?.kind === "smtp" && <SmtpModal saved={dialog.saved} resumed={dialog.draft} guard={(action, draft) => reauth.guard(action, { kind: "smtp", saved: dialog.saved, draft } satisfies Dialog)} onClose={close} />}
       {dialog?.kind === "rule" && <RuleModal editing={dialog.editing} onClose={close} />}
       {dialog?.kind === "ruleTest" && <RuleTestModal onClose={close} />}
       {dialog?.kind === "silence" && <SilenceModal onClose={close} />}
@@ -169,6 +183,7 @@ function NotifySettings() {
           <p className="sm mut">{n.silences.expireConfirmMessage}</p>
         </ConfirmModal>
       )}
+      {reauth.dialog}
     </SettingsFrame>
   );
 }

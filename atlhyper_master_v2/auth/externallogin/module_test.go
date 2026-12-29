@@ -1,17 +1,18 @@
 package externallogin
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/bukahou/akasha/pkg/idp/account"
 	"github.com/bukahou/akasha/pkg/idp/account/accounttest"
 	"github.com/bukahou/akasha/pkg/idp/federation"
 
-	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/auth/membership"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/common/logger/loggertest"
 )
 
@@ -115,9 +116,11 @@ func TestSeveralProviders(t *testing.T) {
 	if want := `{"message":"获取成功","data":[{"id":"google","displayName":"Google","available":false},{"id":"corp","displayName":"Corp","available":false}]}` + "\n"; rec.Body.String() != want {
 		t.Error(rec.Body)
 	}
-	store := accountsOfUpstreams{&socialAccounts{repo: db.SocialAccount}, m.nameOfKey}
+	store := accountsOfUpstreams{newStore(db), m.nameOfKey}
 	for key, want := range map[string]string{federation.GoogleIssuer: "google", "https://id.example.com": "corp"} {
-		u := &account.User{InternalID: "k-" + want, Name: "Alice"}
+		email := "alice@" + want + ".example"
+		membershiptest.Listed(t, db, email, 1)
+		u := &account.User{InternalID: "k-" + want, Name: "Alice", Email: email, EmailVerified: true}
 		if err := store.CreateUserWithIdentity(t.Context(), u, &account.FederatedIdentity{Provider: key, Subject: "same-subject"}); err != nil {
 			t.Fatal(err)
 		}
@@ -130,45 +133,17 @@ func TestSeveralProviders(t *testing.T) {
 // 几家共用的账号存储照样守内核的全部约定
 func TestAccountsOfUpstreams_KernelContract(t *testing.T) {
 	accounttest.Run(t, func(t *testing.T) accounttest.Env {
-		return accounttest.Env{Store: accountsOfUpstreams{&socialAccounts{repo: openTestDB(t).SocialAccount}, func(string) string { return "example" }}, Tag: "t", NoUsernames: true}
+		db := openTestDB(t)
+		store := newStore(db)
+		store.members = listedFirst{membership.NewMembership(db.Members), db, &atomic.Int64{}}
+		return accounttest.Env{Store: accountsOfUpstreams{store, func(string) string { return "example" }}, Tag: "t", NoUsernames: true}
 	})
-}
-
-// 名单：都空谁都能；填了要邮箱在里面、或域名在里面（不含子域名），而且上游说验证过
-func TestAllowList(t *testing.T) {
-	list := AllowList{Emails: []string{"alice@example.org"}, Domains: []string{"example.com"}}
-	for _, c := range []struct {
-		list     AllowList
-		email    string
-		verified bool
-		want     bool
-	}{
-		{AllowList{}, "", false, true},
-		{list, "alice@example.org", true, true},
-		{list, "Alice@Example.ORG", true, true},
-		{list, "alice@example.org", false, false},
-		{list, "bob@example.org", true, false},
-		{list, "bob@example.com", true, true},
-		{list, "bob@example.com", false, false},
-		{list, "bob@sub.example.com", true, false},
-		{list, "bob@notexample.com", true, false},
-		{list, "bob@example.com@evil.example.net", true, false},
-		{list, "@example.com", true, false},
-		{list, "", true, false},
-	} {
-		if got := (&ExternalLogin{cfg: Config{Allowed: c.list}}).admit(context.Background(), account.UpstreamIdentity{Email: c.email, EmailVerified: c.verified}); got != c.want {
-			t.Errorf("%q（验证过 = %v）= %v，want %v", c.email, c.verified, got, c.want)
-		}
-	}
 }
 
 // 以前的账号记着的签发方只差末尾的斜杠：启动时提醒；一样的、完全不相干的不提
 func TestWarnAboutTrailingSlash(t *testing.T) {
 	db := openTestDB(t)
-	if err := db.SocialAccount.CreateWithIdentity(context.Background(), &database.SocialUser{InternalID: "k", Status: 1},
-		&database.SocialIdentity{Issuer: "https://id.example.com/", Subject: "s"}); err != nil {
-		t.Fatal(err)
-	}
+	membershiptest.External(t, db, membershiptest.ExternalMember{Issuer: "https://id.example.com/", Subject: "s"})
 	_, logs := loggertest.CaptureExport(t)
 	for issuer, warned := range map[string]bool{"https://id.example.com": true, "https://id.example.com/": false, "https://other.example.com": false} {
 		logs.Reset()

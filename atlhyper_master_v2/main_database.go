@@ -95,7 +95,7 @@ func prepareStoredSecrets(cfg *config.AppConfig, db *database.DB, dialect databa
 		return fmt.Errorf("failed to set encryption keys: %w", err)
 	}
 
-	repo.Init(db, dialect)
+	repo.Init(db, dialect, repo.WithOpenUpstreams(openUpstreams(cfg)...))
 
 	// 先核对密钥与库是否匹配（不匹配启动失败）：重新加密之前做，免得把旧密钥时代的凭据改用错的密钥加密
 	discard := cfg.Encryption.DiscardUndecryptable

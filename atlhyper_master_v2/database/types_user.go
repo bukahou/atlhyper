@@ -11,14 +11,10 @@ const (
 	UserKindService = "service" // 服务账号：不能登录，只凭访问令牌调用
 )
 
-// 账号状态（users.status）。启用 = 进得来；别的几种都进不来，各处一律按「是不是启用」判断
+// 账号状态（users.status）。每次请求只看它，⛔ 不把名单另算一遍：不在名单 = 那一行已经删了
 const (
 	UserStatusDisabled = 0
 	UserStatusActive   = 1
-	// UserStatusWaiting、UserStatusRejected 第一次用外部账号登录的人：等管理员批准、没有通过。还不是成员，不在成员的列表里，
-	// 改等级、启停、删除都碰不到他们，只能批准、拒绝（见 ApplicantRepository）
-	UserStatusWaiting  = 2
-	UserStatusRejected = 3
 )
 
 // UserRoleAdmin 最高的等级：能管用户（至少留一个启用中的，见 UserRepository.ChangeRole）
@@ -31,11 +27,12 @@ const ServiceAccountPasswordHash = "!service-account-has-no-password"
 // User 用户（三种账号共用一张表，Kind 区分）
 type User struct {
 	ID int64
-	// Username 三种账号合在一起不重复；第三方账号多半没有（空串）。⛔ 显示、存「是谁」时不直接用它，用 Label
+	// Username 三种账号合在一起不重复；人可以没有（空串）。⛔ 显示、存「是谁」时不直接用它，用 Label
 	Username    string
 	DisplayName string
-	Email       string // 第三方账号的是上游的说法：不拿它认人
-	// EmailVerified 本地账号的邮箱向本系统证明过；现在没有验证邮箱的办法，都是 false。第三方账号的看 SocialProfile
+	// Email 人的：成员名单上的邮箱，写法见 NormalizeEmail，人与人之间不重复；没有为空串。上游给的那个另看 SocialProfile
+	Email string
+	// EmailVerified 本地账号能不能拿这个邮箱登录、收验证码：本人证明过是他的，或它就是他唯一的登录名（没有账号名、凭注册链接来的）
 	EmailVerified bool
 	Role          int    // 0=Member（与访客同权）, 1=Viewer, 2=Operator, 3=Admin（数值越大权限越高）
 	Status        int    // UserStatus* 之一
@@ -45,6 +42,11 @@ type User struct {
 	UpdatedAt     time.Time
 	LastLoginAt   *time.Time
 	LastLoginIP   string
+	// RegisteredAt 什么时候注册的：设了第一个密码，或第一次用外部账号登录。nil = 加进了名单、还没注册；服务账号没有这回事，总是 nil
+	RegisteredAt *time.Time
+	// AddedByID、AddedBy 谁加进名单的（那个账号之后可以被删，名字另存着）；0 与空串 = 不知道（有名单之前就在的）
+	AddedByID int64
+	AddedBy   string
 }
 
 // IsServiceAccount 是否服务账号
@@ -57,9 +59,15 @@ func (u *User) IsPerson() bool {
 	return u.Kind == UserKindLocal || u.Kind == UserKindSocial
 }
 
-// IsApplicant 还不是成员：在等批准，或没有通过
-func (u *User) IsApplicant() bool {
-	return u.Status == UserStatusWaiting || u.Status == UserStatusRejected
+// CanSignIn 登得进来的人：启用着，而且注册过
+func (u *User) CanSignIn() bool {
+	return u.IsPerson() && u.Status == UserStatusActive && u.RegisteredAt != nil
+}
+
+// EmailUnconfirmed 注册过的本地账号，名单上记着的邮箱还没证明过是他的（有名单之前随手填的，可能填错、可能根本不是邮箱）：
+// 不能拿来登录、收验证码，等他自己确认一次。还没注册的不算：邮箱是加进名单时写的，他注册时就会证明
+func (u *User) EmailUnconfirmed() bool {
+	return u.Kind == UserKindLocal && u.RegisteredAt != nil && u.Email != "" && !u.EmailVerified
 }
 
 // APIToken 访问令牌（服务账号用）。库里只有哈希与显示用前缀，明文只在签发时返回一次

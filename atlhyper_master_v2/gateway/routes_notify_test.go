@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"maps"
 	"net/http"
 	"testing"
 
@@ -51,6 +52,29 @@ func TestRoutes_NotifyDeclared(t *testing.T) {
 	for key := range want {
 		if !found[key] {
 			t.Errorf("路由未登记: %s", key)
+		}
+	}
+}
+
+// 发件设置 2 级能看；登录的验证码也从它寄，改要 3 级（mail.manage），一律审计。
+func TestRoutes_MailServerIsAdminOnly(t *testing.T) {
+	r, h := testRouterWithSpecs(t)
+	const path = "/api/v2/notify/smtp"
+	declared := map[string]middleware.Permission{}
+	for _, s := range r.specs {
+		if s.path == path {
+			declared[s.method] = s.perm
+			if s.audited != (s.method != http.MethodGet) {
+				t.Errorf("%s 的审计 = %v", s.method, s.audited)
+			}
+		}
+	}
+	if want := (map[string]middleware.Permission{http.MethodGet: middleware.PermNotifyManage, http.MethodPut: middleware.PermMailManage}); !maps.Equal(declared, want) {
+		t.Errorf("权限 %v，应为 %v", declared, want)
+	}
+	for userID, want := range map[int64]int{0: 401, 1: 403, 2: 403, 3: 403, 4: 400} { // 访客、成员、只读用户、操作员；管理员走到了处理器（请求体为空）
+		if got := call(t, h, http.MethodPut, path, userID); got != want {
+			t.Errorf("用户 %d 改 = %d，应为 %d", userID, got, want)
 		}
 	}
 }

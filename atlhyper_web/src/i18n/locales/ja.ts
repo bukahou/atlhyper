@@ -23,7 +23,7 @@ export const ja: Translations = {
     memberDescription: "ゲストと同じ権限：クラスタの状態と構成のみ",
     viewerDescription: "コンテンツ級データを閲覧：ログ本文、トレース、env の値、コマンド履歴、AI チャット",
     operatorDescription: "書き込み操作と、認証情報を含みうる内容の閲覧：Secret のキー一覧、ConfigMap の内容、Pod ログ、クラスタ操作、監査、AI 分析",
-    adminDescription: "システム設定と Secret の内容：ユーザー管理（唯一の権限昇格窓口）、AI 設定、GitHub 接続",
+    adminDescription: "システム設定と Secret の内容：ユーザー管理（唯一の権限昇格窓口）、送信サーバー、AI 設定、GitHub 接続",
     permissionLabels: {
       "cluster.read": "クラスタ概要とリソース（env の値は非表示）",
       "events.read": "イベント",
@@ -49,6 +49,7 @@ export const ja: Translations = {
       "ai.conversation.delete": "自分の AI チャットを削除",
       "secret.content.read": "Secret の内容",
       "user.manage": "ユーザー・サービスアカウントの管理と権限昇格",
+      "mail.manage": "送信サーバーの変更（ログインの確認コードもここから送信）",
       "ai.settings.write": "AI 設定の変更",
       "github.manage": "GitHub 接続とリポジトリ",
       "clusters.manage": "クラスタ登録と Station トークン",

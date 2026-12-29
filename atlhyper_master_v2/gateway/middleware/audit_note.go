@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 )
 
@@ -19,6 +20,7 @@ type auditNote struct {
 	reason    string           // 没做成的原因代码（空 = 按状态码写）
 	action    string           // 做的其实是另一件事：改写路由登记的动作与对象（空 = 照登记的）
 	resource  string
+	detail    string // 记进「请求内容」的（JSON；空 = 照请求体）
 }
 
 type auditTargetNote struct {
@@ -107,6 +109,29 @@ func RecordAuditReason(ctx context.Context, code string) {
 		note.reason = code
 		note.mu.Unlock()
 	}
+}
+
+// RecordAuditDetail 「请求内容」记这几样，不照请求体：请求里看不出改之前是什么、带着凭据没有记请求体时用。
+// ⛔ 不放凭据。没经过审计中间件时什么也不做
+func RecordAuditDetail(ctx context.Context, detail any) {
+	note, ok := ctx.Value(auditNoteKey{}).(*auditNote)
+	if !ok {
+		return
+	}
+	text, err := json.Marshal(detail)
+	if err != nil {
+		auditLog.Error("审计的内容编不成 JSON", "err", err)
+		return
+	}
+	note.mu.Lock()
+	note.detail = string(text)
+	note.mu.Unlock()
+}
+
+func (n *auditNote) detailJSON() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.detail
 }
 
 // RecordAuditAs 这次做的不是路由登记的那件事，审计照这个动作与对象写（外部登录的回调：第一次来的人是提交申请，不是登录）。

@@ -5,7 +5,7 @@ import type { components } from "@/types/api.gen";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { me } from "./data/session";
-import { ago, DAY } from "./data/time";
+import { member, memberList } from "./data/settings";
 import { addProbe } from "./support/page-checks";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
@@ -15,7 +15,7 @@ type Schemas = components["schemas"];
 
 const reauth = (over: Partial<Schemas["ReauthFailure"]> = {}) => () => new Failure(403, { error: "confirm first", code: "reauth_required", method: "password", ...over });
 const session = (user: Schemas["AuthMeUser"]) => ({ message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user } });
-const formerAdmin: Schemas["UserListItem"] = { id: 8, name: "Former Admin", username: "former-admin", displayName: "Former Admin", email: "former@example.com", role: 3, status: 0, createdAt: ago(90 * DAY), kind: "local", lastActiveAdmin: false, passwordSet: true, canIssueSetupCode: false, canEndLogins: false };
+const formerAdmin = member(8, "Former Admin", "former@example.com", 3, "disabled", { status: 0, actions: ["change_role", "enable", "delete"] });
 
 for (const language of ["zh", "ja", "en"] as const) {
   test.describe(language, () => {
@@ -25,7 +25,7 @@ for (const language of ["zh", "ja", "en"] as const) {
     test("重新启用一个管理员：先确认是本人，确认完接着启用；取消就不启用", async ({ page, app, backend, consoleErrors, t }) => {
       const m = t.ui.members;
       const r = t.ui.account.reauth;
-      backend.on("GET /api/v2/user/list", { message: "ok", data: [formerAdmin], onlyExternalAdmins: false });
+      backend.on("GET /api/v2/user/list", memberList([formerAdmin]));
       backend.on("POST /api/v2/user/update-status", reauth());
       await app.open(paths.settings("members"));
       const enable = page.getByRole("switch");
@@ -33,7 +33,7 @@ for (const language of ["zh", "ja", "en"] as const) {
       const ask = page.getByRole("dialog", { name: r.title });
       await ask.getByRole("button", { name: t.ui.common.cancel }).click();
       await expect(ask).toHaveCount(0);
-      await expect(page.getByText(m.userSaved)).toHaveCount(0);
+      await expect(page.getByText(m.saved)).toHaveCount(0);
       await enable.click();
       const layout = await page.evaluate(() => ({ sideways: window.pageProbe.sideways(), cut: window.pageProbe.cut() }));
       expect(layout).toEqual({ sideways: [], cut: [] });
@@ -41,7 +41,7 @@ for (const language of ["zh", "ja", "en"] as const) {
       await ask.getByLabel(r.password).fill("the current one");
       backend.on("POST /api/v2/user/update-status", { message: "ok" });
       await ask.getByRole("button", { name: r.confirm }).click();
-      await expect(page.getByText(m.userSaved)).toBeVisible();
+      await expect(page.getByText(m.saved)).toBeVisible();
       expect(backend.callsTo("POST /api/v2/user/update-status").map((c) => c.body)).toEqual(Array(3).fill({ userId: 8, status: 1 }));
       consoleErrors.length = 0;
     });
@@ -84,7 +84,7 @@ test.describe("用外部账号登录的管理员", () => {
   test("重新启用一个管理员：去那边再登录一次，回来点一下就启用", async ({ page, app, backend, consoleErrors, t }) => {
     const m = t.ui.members;
     const r = t.ui.account.reauth;
-    backend.on("GET /api/v2/user/list", { message: "ok", data: [formerAdmin], onlyExternalAdmins: false });
+    backend.on("GET /api/v2/user/list", memberList([formerAdmin]));
     backend.on("POST /api/v2/user/update-status", reauth({ method: "external", provider: "google" }));
     await app.open(paths.settings("members"));
     await page.getByRole("switch").click();

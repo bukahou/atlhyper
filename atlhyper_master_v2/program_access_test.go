@@ -151,24 +151,14 @@ func TestPrograms_Deny(t *testing.T) {
 	}
 }
 
-// 该断开的地方都断开，别人的不受影响：本人改密码、凭设定码设密码、按「怀疑被盗」重置、停用、删除；「忘了密码」发码不断
+// 该断开的地方都断开，别人的不受影响：本人改密码、管理员让他重新注册、停用、删除
 func TestPrograms_CutWhenTheyShouldBe(t *testing.T) {
-	yes, no := true, false
 	r := newProgramRig(t)
 	other, _ := r.local("carol")
 	others := r.connect(other, programaccesstest.Web)
-	code := func(id int64, revokeNow *bool) *admin.SetupCodeView {
-		var got issued
-		r.ops.post("/api/v2/user/setup-code", admin.SetupCodeRequest{UserID: id, RevokeNow: revokeNow}).want("发码", 200, "").into(&got)
-		if got.Data.ProgramsKept {
-			t.Error("说没断干净")
-		}
-		return &got.Data
-	}
 	status := func(id int64, to int) {
 		r.ops.post("/api/v2/user/update-status", map[string]any{"userId": id, "status": to}).want("启停", 200, "")
 	}
-	var forgot *admin.SetupCodeView
 	for i, c := range []struct {
 		name string
 		do   func(tab *webTab, id int64)
@@ -180,10 +170,9 @@ func TestPrograms_CutWhenTheyShouldBe(t *testing.T) {
 				t.Error("说没断干净")
 			}
 		}},
-		{"凭设定码设密码", func(_ *webTab, id int64) {
-			r.tab().setPassword(forgot, "a brand new password").want("设密码", 200, "")
+		{"让他重新注册", func(_ *webTab, id int64) {
+			r.ops.post("/api/v2/user/change-email", admin.ChangeEmailRequest{UserID: id, Email: "again@example.com"}).want("换邮箱", 200, "")
 		}},
-		{"怀疑被盗", func(_ *webTab, id int64) { code(id, &yes) }},
 		{"删除", func(_ *webTab, id int64) {
 			r.ops.post("/api/v2/user/delete", admin.UserIDRequest{UserID: id}).want("删除", 200, "")
 		}},
@@ -191,8 +180,7 @@ func TestPrograms_CutWhenTheyShouldBe(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			tab, id := r.local("user-" + string(rune('a'+i)))
 			web, desktop := r.connect(tab, programaccesstest.Web), r.connect(tab, programaccesstest.Desktop)
-			forgot = code(id, &no)
-			web.wantAlive("「忘了密码」只发了码")
+			web.wantAlive("什么都还没做")
 			c.do(tab, id)
 			web.wantCut(c.name, programaccesstest.Web)
 			desktop.wantCut(c.name, programaccesstest.Desktop)

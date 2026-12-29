@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"sync"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -23,26 +22,37 @@ func openTestDB(t *testing.T) *database.DB {
 
 const testIssuer = "https://issuer.example.com"
 
-// createSocial 建一个第三方账号（稳定键按编号造，各不相同）
-func createSocial(t *testing.T, db *database.DB, name, subject string) *database.SocialUser {
+// createSocial 一个用外部账号注册过的人，0 级；名单上的邮箱是 <subject>@example.com
+func createSocial(t *testing.T, db *database.DB, name, subject string) *database.User {
 	t.Helper()
-	u := socialUser(name, "key-"+subject)
-	if err := db.SocialAccount.CreateWithIdentity(context.Background(), u, &database.SocialIdentity{Issuer: testIssuer, Subject: subject}); err != nil {
+	ctx := context.Background()
+	email := subject + "@example.com"
+	if id, err := db.Members.Add(ctx, db.Conn, database.NewMember{Email: email}); err != nil || id == 0 {
+		t.Fatalf("加进名单 %s: %v", subject, err)
+	}
+	u := &database.SocialUser{InternalID: "key-" + subject, Upstream: "example", SocialProfile: database.SocialProfile{DisplayName: name, Email: email}}
+	if err := db.Members.InTx(ctx, func(on database.Queryer) error {
+		claimed, err := db.Members.ClaimExternal(ctx, on, email, u, &database.SocialIdentity{Issuer: testIssuer, Subject: subject})
+		if err == nil && !claimed {
+			err = errors.New("没占到")
+		}
+		return err
+	}); err != nil {
 		t.Fatalf("建第三方账号 %s: %v", subject, err)
 	}
-	return u
+	got, err := db.User.GetByID(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }
 
-func socialUser(name, internalID string) *database.SocialUser {
-	return &database.SocialUser{InternalID: internalID, Status: database.UserStatusActive, Upstream: "example", SocialProfile: database.SocialProfile{DisplayName: name}}
-}
-
-// 建出来的是 0 级、没有用户名的第三方账号；签发方与编号逐字节比较
-func TestSocialAccount_CreateAndFind(t *testing.T) {
+// 签发方与编号逐字节比较；两个没有用户名的不相撞
+func TestSocialAccount_FindIdentity(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
 	u := createSocial(t, db, "Alice", "sub-1")
-	createSocial(t, db, "Bob", "sub-2") // 第二个没有用户名的，不相撞
+	createSocial(t, db, "Bob", "sub-2")
 
 	id, found, err := db.UserIdentity.FindUserID(ctx, testIssuer, "sub-1")
 	if err != nil || !found || id != u.ID {
@@ -53,73 +63,8 @@ func TestSocialAccount_CreateAndFind(t *testing.T) {
 			t.Errorf("%v 是另一个身份：%+v %v", other, identity, err)
 		}
 	}
-	got, err := db.User.GetByID(ctx, u.ID)
-	if err != nil || got == nil || got.Kind != database.UserKindSocial || got.Role != 0 || got.Username != "" || got.Upstream != "example" {
-		t.Errorf("建出来的账号 %+v %v", got, err)
-	}
-}
-
-// 撞了哪一样各有各的错误；失败时两行都不留
-func TestSocialAccount_CreateConflicts(t *testing.T) {
-	db := openTestDB(t)
-	ctx := context.Background()
-	createSocial(t, db, "Alice", "sub-1")
-	createHuman(t, db, "alice")
-
-	named := socialUser("Mallory", "key-x")
-	named.Username = "alice"
-	for label, c := range map[string]struct {
-		user    *database.SocialUser
-		subject string
-		want    error
-	}{
-		"稳定键":  {socialUser("x", "key-sub-1"), "sub-9", database.ErrInternalIDTaken},
-		"外部身份": {socialUser("x", "key-y"), "sub-1", database.ErrIdentityExists},
-		"用户名":  {named, "sub-8", database.ErrUsernameTaken},
-	} {
-		err := db.SocialAccount.CreateWithIdentity(ctx, c.user, &database.SocialIdentity{Issuer: testIssuer, Subject: c.subject})
-		if !errors.Is(err, c.want) {
-			t.Errorf("撞%s：%v，want %v", label, err, c.want)
-		}
-	}
-	people, err := db.User.ListPeople(ctx)
-	if err != nil || len(people) != 2 {
-		t.Errorf("失败的建号留下了账号：%d 个 %v", len(people), err)
-	}
-	for _, subject := range []string{"sub-9", "sub-8"} {
-		if identity, _ := db.SocialAccount.FindIdentity(ctx, testIssuer, subject); identity != nil {
-			t.Errorf("失败的建号留下了外部身份 %s", subject)
-		}
-	}
-}
-
-// 同一个外部身份几个请求一起第一次登录：只建出一个账号，其余的都说身份（或它的稳定键）已经在了
-func TestSocialAccount_ConcurrentFirstSignIn(t *testing.T) {
-	db := openTestDB(t)
-	ctx := context.Background()
-	const callers = 8
-	errs := make([]error, callers)
-	var wg sync.WaitGroup
-	start := make(chan struct{})
-	for i := range callers {
-		wg.Go(func() {
-			<-start
-			errs[i] = db.SocialAccount.CreateWithIdentity(ctx, socialUser("Alice", "key-same"), &database.SocialIdentity{Issuer: testIssuer, Subject: "sub-same"})
-		})
-	}
-	close(start)
-	wg.Wait()
-	created := 0
-	for _, err := range errs {
-		switch {
-		case err == nil:
-			created++
-		case !errors.Is(err, database.ErrInternalIDTaken) && !errors.Is(err, database.ErrIdentityExists):
-			t.Errorf("没建成的应说清撞了什么：%v", err)
-		}
-	}
-	if people, _ := db.User.ListPeople(ctx); created != 1 || len(people) != 1 {
-		t.Errorf("建成 %d 次、留下 %d 个账号，期望各 1", created, len(people))
+	if u.Kind != database.UserKindSocial || u.Role != 0 || u.Username != "" || u.Upstream != "example" {
+		t.Errorf("建出来的账号 %+v", u)
 	}
 }
 
@@ -154,9 +99,7 @@ func TestLocalAccount_SeesOnlyLocal(t *testing.T) {
 	ctx := context.Background()
 	createHuman(t, db, "local")
 	createServiceAccount(t, db, "chatbot", 1)
-	u := socialUser("Ext", "key-1")
-	u.Username = "ext"
-	if err := db.SocialAccount.CreateWithIdentity(ctx, u, &database.SocialIdentity{Issuer: testIssuer, Subject: "sub-1"}); err != nil {
+	if _, err := db.Conn.Exec(`UPDATE users SET username = 'ext' WHERE id = ?`, createSocial(t, db, "Ext", "sub-1").ID); err != nil {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]bool{"local": true, "ext": false, "chatbot": false, "": false} {

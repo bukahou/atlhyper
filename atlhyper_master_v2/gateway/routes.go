@@ -66,6 +66,7 @@ const (
 	pAISettingsRead = middleware.PermAISettingsRead
 
 	pUserManage      = middleware.PermUserManage
+	pMailManage      = middleware.PermMailManage
 	pAISettingsWrite = middleware.PermAISettingsWrite
 	pGitHubManage    = middleware.PermGitHubManage
 	pClustersManage  = middleware.PermClustersManage
@@ -141,7 +142,7 @@ func (r *Router) registerRoutes() {
 	clusterRegistryH := adminHandler.NewClusterRegistryHandler(r.service, r.service)
 	serviceAccountAdminH := adminHandler.NewServiceAccountHandler(r.service, r.service)
 
-	authMeH := handler.NewAuthMeHandler(r.service)
+	authMeH := handler.NewAuthMeHandler(r.service, r.localAccounts)
 
 	// ================================================================
 	// 无需主体
@@ -405,7 +406,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries/{id}/message", notifyH.GetDeliveryMessage)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/smtp", notifyH.GetSMTP)
-	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/smtp", "update", "notify_smtp", notifyH.UpdateSMTP)
+	r.routeAudited(mPut, pMailManage, "/api/v2/notify/smtp", "update", "notify_smtp", notifyH.UpdateSMTP)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/receivers", notifyH.ListReceivers)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/receivers", "create", "notify_receiver", notifyH.CreateReceiver)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/receivers/{id}", "update", "notify_receiver", notifyH.UpdateReceiver)
@@ -442,7 +443,7 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	// 3 级：系统配置（写一律审计）
 	// ================================================================
-	r.registerMemberRoutes(userH, adminHandler.NewApplicantHandler(r.service, r.service))
+	r.registerMemberRoutes(userH)
 
 	// 服务账号与访问令牌（与用户管理同一权限）。路径参数 {id}、{tokenId} 由 handler 用 PathValue 取出；
 	// 签发令牌的响应体带明文，审计只记请求体与状态码，不记响应体

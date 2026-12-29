@@ -8,7 +8,7 @@ export const settingsGroupsEn: Pick<Translations, "roles" | "clusterRegistry" | 
     memberDescription: "Sees the same as a guest: the state and shape of the cluster",
     viewerDescription: "Also sees contents: log text, traces, env values and command history, and can ask AI",
     operatorDescription: "Also makes changes and sees content that may hold credentials: Secret keys, ConfigMap contents, Pod logs, cluster operations, audit log, AI analysis",
-    adminDescription: "Manages the system and sees Secret contents: users (the only way to raise someone’s access), AI settings, GitHub connection",
+    adminDescription: "Manages the system and sees Secret contents: users (the only way to raise someone’s access), the mail server, AI settings, GitHub connection",
     permissionLabels: {
       "cluster.read": "Cluster overview and resources (env values hidden)",
       "events.read": "Incidents and events",
@@ -34,6 +34,7 @@ export const settingsGroupsEn: Pick<Translations, "roles" | "clusterRegistry" | 
       "ai.conversation.delete": "Delete your own AI conversations",
       "secret.content.read": "Secret contents",
       "user.manage": "Manage users and service accounts, raise access",
+      "mail.manage": "Change the mail server (sign-in codes go out through it too)",
       "ai.settings.write": "Change AI settings",
       "github.manage": "GitHub connection and repositories",
       "clusters.manage": "Cluster registration and Station tokens",

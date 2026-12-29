@@ -169,12 +169,12 @@ func TestScaleIncidents_PeakRiskToPercent(t *testing.T) {
 	}
 }
 
-// 访客看不到谁在处理、谁转交给谁与留言；1 级看得到
+// 访客看不到谁在处理、谁转交给谁与留言；1 级看得到。没有名字的人写的是邮箱，更不能漏
 func TestIncidentDetail_OperatorsByLevel(t *testing.T) {
 	inc := closedWorkloadIncident()
-	inc.Owner = &aiops.IncidentOwner{UserID: 7, Name: "alice"}
+	inc.Owner = &aiops.IncidentOwner{UserID: 7, Name: "alice@example.com"}
 	detail := &aiops.IncidentDetail{Incident: inc,
-		TimelineView: []aiops.IncidentTimelineItem{{Kind: aiops.TimelineItemHandedOff, Actor: "alice", Target: "bob", Note: "交给你了"}}}
+		TimelineView: []aiops.IncidentTimelineItem{{Kind: aiops.TimelineItemHandedOff, Actor: "alice@example.com", Target: "bob", Note: "交给你了"}}}
 	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detail: detail, incidents: []*aiops.Incident{&inc}})
 	serve := func(level int, path string, handle http.HandlerFunc, pattern string) string {
 		mux := http.NewServeMux()
@@ -193,12 +193,12 @@ func TestIncidentDetail_OperatorsByLevel(t *testing.T) {
 		{"/api/v2/aiops/incidents?cluster_id=c1", "GET /api/v2/aiops/incidents", h.List},
 	} {
 		guest := serve(middleware.RoleMember, c.path, c.handle, c.pattern)
-		for _, leak := range []string{"alice", "bob", "交给你了"} {
+		for _, leak := range []string{"alice", "@", "bob", "交给你了"} {
 			if strings.Contains(guest, leak) {
 				t.Errorf("%s 访客响应里不应出现 %q：%s", c.path, leak, guest)
 			}
 		}
-		if viewer := serve(middleware.RoleViewer, c.path, c.handle, c.pattern); !strings.Contains(viewer, "alice") {
+		if viewer := serve(middleware.RoleViewer, c.path, c.handle, c.pattern); !strings.Contains(viewer, "alice@example.com") {
 			t.Errorf("%s 1 级应看得到处理人：%s", c.path, viewer)
 		}
 	}

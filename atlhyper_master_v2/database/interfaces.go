@@ -16,8 +16,7 @@ type DB struct {
 	User           UserRepository
 	UserIdentity   UserIdentityRepository
 	SocialAccount  SocialAccountRepository
-	Applicants     ApplicantRepository // 等批准的人与预先批准的邮箱，接口定义见 interfaces_applicant.go
-	Preapproved    PreapprovedEmailRepository
+	Members        MemberRepository // 成员名单，接口定义见 interfaces_member.go
 	LocalAccount   LocalAccountRepository
 	ServiceAccount ServiceAccountRepository // 服务账号与访问令牌的接口定义见 interfaces_service_account.go
 	APIToken       APITokenRepository
@@ -30,6 +29,7 @@ type DB struct {
 	NotifyRule     NotifyRuleRepository
 	NotifySilence  NotifySilenceRepository
 	NotifySMTP     NotifySMTPRepository
+	AccountMail    AccountMailRepository    // 给成员寄的信寄成没有，接口定义见 interfaces_account_mail.go
 	NotifyNotice   NotifyNoticeRepository   // 说明类消息（认领、方案的结果），接口定义见 interfaces_notify_notice.go
 	NotifyDetector NotifyDetectorRepository // 系统自带检测的开关，接口定义见 interfaces_notify_detector.go
 	// MaintenanceWindows 维护时段（接口定义见 interfaces_maintenance_window.go）
@@ -121,7 +121,7 @@ type Dialect interface {
 	User() UserDialect
 	UserIdentity() UserIdentityDialect
 	SocialAccount() SocialAccountDialect
-	Applicant() ApplicantDialect
+	Member() MemberDialect
 	LocalAccount() LocalAccountDialect
 	ServiceAccount() ServiceAccountDialect
 	APIToken() APITokenDialect
@@ -134,6 +134,7 @@ type Dialect interface {
 	NotifyRule() NotifyRuleDialect
 	NotifySilence() NotifySilenceDialect
 	NotifySMTP() NotifySMTPDialect
+	AccountMail() AccountMailDialect
 	NotifyNotice() NotifyNoticeDialect
 	ProbeTarget() ProbeTargetDialect
 	ClusterWatch() ClusterWatchDialect

@@ -340,7 +340,7 @@ func (q *ChangeQuery) userName(ctx context.Context, id int64, names map[int64]st
 	name, ok := names[id]
 	if !ok {
 		if u, err := q.users.GetByID(ctx, id); err == nil && u != nil {
-			name = u.Label()
+			name = u.LabelInside()
 		}
 		names[id] = name
 	}

@@ -7,10 +7,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/backup"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -315,5 +317,21 @@ func TestOpenMainDatabase_BacksUpBeforeUpgrade(t *testing.T) {
 	}
 	if db.SchemaVersion != latest || len(backups()) != 1 || !strings.Contains(backups()[0], fmt.Sprintf("before-upgrade-v%d-", latest-1)) {
 		t.Errorf("版本 %d，备份 %v", db.SchemaVersion, backups())
+	}
+}
+
+// 打开主库时把开着哪几家外部登录交代给仓库：不开着的那一家的管理员不算进得来
+func TestOpenMainDatabase_KnowsWhichProvidersAreOpen(t *testing.T) {
+	cfg := mainDBConfig(filepath.Join(t.TempDir(), "master.db"), mainDBKeyA)
+	cfg.Server.PublicURL = "https://atlhyper.example.com"
+	cfg.OIDC = config.OIDCConfig{Issuer: "https://id.example.com", ClientID: "c", ClientSecret: "placeholder-client-secret", CookieSecret: externalCookieSecret, ProviderID: "google", DisplayName: "Google"}
+	db, err := openMainDBForTest(t, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	here := membershiptest.External(t, db, membershiptest.ExternalMember{Issuer: "https://id.example.com", Subject: "here", Role: 3})
+	membershiptest.External(t, db, membershiptest.ExternalMember{Issuer: "https://gone.example.com", Subject: "gone", Upstream: "gone", Role: 3})
+	if usable, err := db.User.UsableAdmins(t.Context()); err != nil || !slices.Equal(usable, []int64{here}) {
+		t.Errorf("进得来的管理员 %v %v，应只有 %d", usable, err, here)
 	}
 }

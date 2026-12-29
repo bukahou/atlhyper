@@ -8,6 +8,9 @@
 import { defineConfig } from "@playwright/test";
 import { TIME_ZONE } from "./e2e/data/time";
 
+// 期望的文字里有时刻，在测试进程里算、用的是进程的时区：和浏览器用同一个，跑测试的机器在哪个时区都一样。每个 worker 都读这份配置
+process.env.TZ = TIME_ZONE;
+
 const PORT = 3917;
 /** 主控的库放这里，每次从空的开始 */
 const DATA = ".e2e/data";

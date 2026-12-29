@@ -22,6 +22,9 @@ func TestNotifyEndpoints_MatchSpec(t *testing.T) {
 	svc.policy = &policy
 	var smtp model.NotifySMTP
 	contract.Fill(&smtp)
+	for i := range smtp.AccountMails {
+		smtp.AccountMails[i].Kind, smtp.AccountMails[i].Status, smtp.AccountMails[i].ErrorKind = "add_email", "failed", "hourly_limit"
+	}
 	svc.smtp = &smtp
 	var rule model.NotifyRule
 	contract.Fill(&rule)

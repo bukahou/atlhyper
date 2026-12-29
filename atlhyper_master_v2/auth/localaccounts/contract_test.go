@@ -9,6 +9,8 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount/localaccounttest"
 	"github.com/bukahou/akasha/pkg/idp/localaccount/sqlstore"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership"
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -38,10 +40,10 @@ func TestContract_LocalView(t *testing.T) {
 		db := openTestDB(t)
 		return localaccounttest.LocalViewFixture{Users: localUsers{db.LocalAccount}, Identifiers: localUsers{db.LocalAccount}, SeedLocal: seedLocal(db),
 			SeedThirdParty: func(ctx context.Context, username, email string, verified bool) (account.UserID, error) {
-				u := &database.SocialUser{InternalID: "key-" + username, Username: username, Status: database.UserStatusActive, Upstream: "google",
-					SocialProfile: database.SocialProfile{DisplayName: username, Email: email, EmailVerified: verified}}
-				err := db.SocialAccount.CreateWithIdentity(ctx, u, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: username, Email: email})
-				return kernelID(u.ID), err
+				// 名单上的邮箱人与人之间不重复，相同的只能是上游给的那一个；以前建的第三方账号有账号名
+				id := membershiptest.External(t, db, membershiptest.ExternalMember{Subject: username, Email: username + "@list.example", UpstreamEmail: email})
+				_, err := db.Conn.ExecContext(ctx, `UPDATE users SET username = ?, upstream_email_verified = ? WHERE id = ?`, username, verified, id)
+				return kernelID(id), err
 			}}
 	})
 }
@@ -61,7 +63,7 @@ func TestContract_PasswordStore(t *testing.T) {
 			t.Fatal(err)
 		}
 		n := 0
-		return localaccounttest.PasswordFixture{Store: watchedPasswords{store}, Seed: func(ctx context.Context) (account.UserID, error) {
+		return localaccounttest.PasswordFixture{Store: watchedPasswords{store, membership.NewMembership(db.Members), db.Conn}, Seed: func(ctx context.Context) (account.UserID, error) {
 			n++
 			return seedLocal(db)(ctx, "user-"+string(rune('a'+n)), "", false)
 		}}
@@ -86,7 +88,7 @@ func newRig(t *testing.T, change ...func(*Config)) *rig {
 	now := func() time.Time { return r.at }
 	r.sessions = session.NewSessionManager(session.Config{Secret: "local-accounts-test-secret-placeholder", AccessTTL: 15 * time.Minute,
 		IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour, Now: now}, r.db.AuthSessions)
-	cfg := Config{DB: r.db.Conn, Users: r.db.LocalAccount, Sessions: r.sessions, RootKey: "local-accounts-test-root-key-placeholder", SourceKnown: true,
+	cfg := Config{DB: r.db.Conn, Users: r.db.LocalAccount, Sessions: r.sessions, Roster: membership.NewMembership(r.db.Members), RootKey: "local-accounts-test-root-key-placeholder", SourceKnown: true,
 		PublicURL: "https://atlhyper.example.com", Now: now, CredentialsReplaced: func(_ context.Context, id int64) error {
 			r.replaced = append(r.replaced, id)
 			if r.onReplaced != nil {
@@ -108,12 +110,19 @@ func newRig(t *testing.T, change ...func(*Config)) *rig {
 // member 建一个设好口令的账号
 func (r *rig) member(name, password string) int64 {
 	r.t.Helper()
-	id, err := r.Create(context.Background(), 0, NewAccount{Username: name, Role: 1})
-	if err != nil {
-		r.t.Fatal(err)
-	}
+	id := r.named(name)
 	r.setPassword(id, password)
 	return id
+}
+
+// named 一个有账号名、还没有口令的
+func (r *rig) named(name string) int64 {
+	r.t.Helper()
+	u := &database.User{Username: name, Role: 1, Status: database.UserStatusActive}
+	if err := r.db.LocalAccount.Create(context.Background(), u); err != nil {
+		r.t.Fatal(err)
+	}
+	return u.ID
 }
 
 func (r *rig) setPassword(id int64, password string) *SignedIn {

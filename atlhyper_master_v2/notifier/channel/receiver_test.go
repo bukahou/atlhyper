@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/notifier/channel/channeltest"
 )
 
 func TestNewReceiverNotifier(t *testing.T) {
@@ -107,5 +108,22 @@ func TestReceiverSecrets(t *testing.T) {
 	}
 	if got := ReceiverSecrets(&database.NotifyReceiver{Type: "slack"}); len(got) != 0 {
 		t.Errorf("没有配置时不应有凭据，实际 %v", got)
+	}
+}
+
+// 经接收人发送的失败也带着类别：送达记录与测试发送按它写成话
+func TestReceiverSender_KeepsErrorKind(t *testing.T) {
+	smtp := channeltest.StartSMTP(t)
+	smtp.Refuse(true)
+	settings := &database.NotifySMTP{Host: "127.0.0.1", Port: smtp.Port(), User: "ops@example.com", Password: "placeholder-not-a-real-password"}
+	receiver := &database.NotifyReceiver{Type: "email", Email: &database.EmailConfig{ToAddresses: []string{"a@example.com"}}}
+	for name, c := range map[string]struct {
+		settings *database.NotifySMTP
+		want     string
+	}{"拒收": {settings, SendErrorRejected}, "没配发件服务器": {nil, SendErrorConfig}} {
+		err := NewReceiverSender(&fakeSMTPReader{settings: c.settings}).Send(context.Background(), receiver, &Message{Subject: "s", Body: "b"})
+		if got := ErrorKindOf(err); got != c.want {
+			t.Errorf("%s：%q，应为 %q（%v）", name, got, c.want, err)
+		}
 	}
 }

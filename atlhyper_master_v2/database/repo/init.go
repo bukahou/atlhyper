@@ -21,15 +21,29 @@ func SetEncryptionKeys(primary string, previous ...string) error {
 	return nil
 }
 
+// Option 注入时另外交代的
+type Option func(*options)
+
+type options struct{ open database.OpenUpstreams }
+
+// WithOpenUpstreams 现在开着哪几家外部登录（各自的签发方，一家都没开就不给）：「至少留一个进得来的管理员」照它判。
+// 管成员的程序（主控）一定要给；不给 = 当成都开着
+func WithOpenUpstreams(issuers ...string) Option {
+	return func(o *options) { o.open = database.OpenUpstreams{Known: true, Issuers: issuers} }
+}
+
 // Init 注入所有 Repository 到 DB 实例
 // 在 database.NewDatabase() 之后调用
-func Init(db *database.DB, dialect database.Dialect) {
+func Init(db *database.DB, dialect database.Dialect, more ...Option) {
+	var o options
+	for _, set := range more {
+		set(&o)
+	}
 	db.Audit = newAuditRepo(db.Conn, dialect.Audit())
-	db.User = newUserRepo(db.Conn, dialect.User())
+	db.User = newUserRepo(db.Conn, dialect.User(), o.open)
 	db.UserIdentity = newUserIdentityRepo(db.Conn, dialect.UserIdentity())
-	db.SocialAccount = newSocialAccountRepo(db.Conn, dialect.SocialAccount(), dialect.Applicant())
-	db.Applicants = newApplicantRepo(db.Conn, dialect.Applicant())
-	db.Preapproved = newPreapprovedEmailRepo(db.Conn, dialect.Applicant())
+	db.SocialAccount = newSocialAccountRepo(db.Conn, dialect.SocialAccount())
+	db.Members = newMemberRepo(db.Conn, dialect, o.open)
 	db.LocalAccount = newLocalAccountRepo(db.Conn, dialect.LocalAccount())
 	db.ServiceAccount = newServiceAccountRepo(db.Conn, dialect.ServiceAccount())
 	db.APIToken = newAPITokenRepo(db.Conn, dialect.APIToken())
@@ -42,6 +56,7 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.NotifyRule = newNotifyRuleRepo(db.Conn, dialect.NotifyRule())
 	db.NotifySilence = newNotifySilenceRepo(db.Conn, dialect.NotifySilence())
 	db.NotifySMTP = newNotifySMTPRepo(db.Conn, dialect.NotifySMTP())
+	db.AccountMail = newAccountMailRepo(db.Conn, dialect.AccountMail())
 	db.NotifyNotice = newNotifyNoticeRepo(db.Conn, dialect.NotifyNotice())
 	db.ProbeTarget = newProbeTargetRepo(db.Conn, dialect.ProbeTarget())
 	db.ClusterWatch = newClusterWatchRepo(db.Conn, dialect.ClusterWatch())

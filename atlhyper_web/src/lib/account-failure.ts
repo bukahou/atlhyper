@@ -1,5 +1,5 @@
 /**
- * 登录、凭设定码设密码、改密码、确认是本人没成的原因：先看后端给的原因代码（带着规则与要等多久），没有代码时按状态码。
+ * 登录、设密码、改密码、寄验证码、确认是本人没成的原因：先看后端给的原因代码（带着规则与要等多久），没有代码时按状态码。
  * 新密码不合要求另见 passwordProblem。
  */
 import { isAxiosError } from "axios";
@@ -15,7 +15,16 @@ export type AccountFailureKind =
   | "sourceLocked"
   | "busy"
   | "disabled"
-  | "codeInvalid"
+  /** 注册链接用过了、过期了 */
+  | "linkInvalid"
+  /** 寄到邮箱的验证码不对、过期了、用过了 */
+  | "mailCodeInvalid"
+  | "mailNotConfigured"
+  /** 改密码该凭的换了一样（验证码与现在的密码之间） */
+  | "proofChanged"
+  | "emailInvalid"
+  | "emailTaken"
+  | "emailAlreadySet"
   | "tooMany"
   | "incomplete"
   /** 没收到回答（断网、超时）：事情可能已经做成了 */
@@ -24,7 +33,7 @@ export type AccountFailureKind =
 
 export interface AccountFailure {
   kind: AccountFailureKind;
-  /** wrong：连续错几次起锁、最长锁几分钟；locked / sourceLocked：还要等几分钟（向上取整） */
+  /** wrong：连续错几次起锁、最长锁几分钟；locked / sourceLocked：还要等几分钟（向上取整）；busy：后端给了的话，还要等几秒、合几分钟 */
   params: Record<string, number>;
 }
 
@@ -41,14 +50,25 @@ export function accountFailure(error: unknown): AccountFailure {
     case "source_locked":
       return waiting("sourceLocked", body.retryAfterSeconds);
     case "rate_limited":
-      return plain("busy");
+      return body.retryAfterSeconds ? { kind: "busy", params: { seconds: body.retryAfterSeconds, minutes: Math.ceil(body.retryAfterSeconds / 60) } } : plain("busy");
     case "account_disabled":
       return plain("disabled");
     case "setup_code_invalid":
-      return plain("codeInvalid");
+      return plain("linkInvalid");
+    case "mail_code_invalid":
+      return plain("mailCodeInvalid");
+    case "mail_not_configured":
+      return plain("mailNotConfigured");
+    case "password_proof_changed":
+      return plain("proofChanged");
+    case "email_taken":
+      return plain("emailTaken");
+    case "email_already_set":
+      return plain("emailAlreadySet");
     case "bad_credentials":
       return { kind: "wrong", params: body.lockThreshold && body.maxLockMinutes ? { attempts: body.lockThreshold, minutes: body.maxLockMinutes } : {} };
   }
+  if (fieldProblemOf(error)?.field === "email") return plain("emailInvalid");
   switch (error.response.status) {
     case 401:
       return plain("wrong");
