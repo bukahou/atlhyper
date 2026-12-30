@@ -6,6 +6,7 @@
  * 抓剖析的方案（只读）：三步（已生成 → 等你批准 → 抓取），不写达标条件，写会连哪个 Pod 抓、抓到了什么（PlanCapture）。
  * 批准了也不会执行的（后端给 manualEdit：归 Argo CD 管的去 git 里改，归 HPA 管的去改 HPA）：状态与进度写要去哪里改，不给批准按钮，
  * 也不写达标条件与自动执行缺的几项——AtlHyper 不执行、不观察。
+ * 等人批准的，按钮紧跟在「改什么、为什么」后面，依据与影响往下看（批准前的弹窗里照样逐条写）。
  * 自动执行要的几项（后端按码给）：待批准时写现在缺的（AtlHyper 不会自己执行，人批准照常执行），批准后写批准时缺的。
  */
 import { useState } from "react";
@@ -63,6 +64,55 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
     const manual = p.manualEdit ? s.manual.todo[p.manualEdit] : "";
     const steps = manual ? [s.steps.proposed, manual] : capture ? [s.steps.proposed, s.steps.approve, s.steps.capture] : [s.steps.proposed, s.steps.approve, s.steps.execute, watchText(p, s)];
     const status = manual || (capture && s.captureStatus[p.status]) || s.status[p.status] || p.status;
+    const waiting = p.status === "proposed";
+    const footer = (
+      <div className="row wrap plan-ft">
+        {p.createdAt && <span className="mut2">{fill(s.createdAt, { time: shortDateTime(p.createdAt, now) })}</span>}
+        {p.approvedAt && <span className="mut2">{p.approvedBy ? fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) }) : fill(s.approvedAt, { time: shortDateTime(p.approvedAt, now) })}</span>}
+        <VerifyAction plan={p} />
+        {p.withdrawable &&
+          (operate ? (
+            <Btn
+              small
+              disabled={withdraw.isPending}
+              onClick={() =>
+                withdraw.mutate(p.id, {
+                  onSuccess: () => toast(s.withdrawn),
+                  onError: (e) => toast.error(failureText(e, s.errors, s.failed)),
+                })
+              }
+            >
+              {s.withdraw}
+            </Btn>
+          ) : (
+            <LockedAction need="cluster.operate">{s.withdraw}</LockedAction>
+          ))}
+        {p.status === "proposed" &&
+          (operate ? (
+            <>
+              {!manual && (
+                <Btn small variant="primary" onClick={() => setConfirming(p)} disabled={approve.isPending}>
+                  {s.approve}
+                </Btn>
+              )}
+              <Btn
+                small
+                disabled={keep.isPending}
+                onClick={() =>
+                  keep.mutate(p.id, {
+                    onSuccess: () => toast(s.kept),
+                    onError: (e) => toast.error(failureText(e, s.errors, s.failed)),
+                  })
+                }
+              >
+                {s.keep}
+              </Btn>
+            </>
+          ) : (
+            <LockedAction need="cluster.operate">{manual ? s.keep : s.approve}</LockedAction>
+          ))}
+      </div>
+    );
     return (
       <div key={p.id} id={planAnchor(p.id)} className="plan">
         <div className="plan-hd">
@@ -72,16 +122,17 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.title && <p className="plan-change mono">{changeText(p.change, s.change, kinds)}</p>}
         {p.rationale && <p className="mut2">{p.rationale}</p>}
         {p.reason && <p className="mut2">{phrase(p.reason)}</p>}
+        {p.changeGone && <p className="sm warn">{s.changeGone}</p>}
+        {p.repositoryChange && <p className="sm warn">{fill(s.repositoryChange, p.repositoryChange)}</p>}
+        {waiting && footer}
         {p.evidence?.map((e, i) => (
           <p key={i} className="sm mut2">
             {fill(s.evidence, { statement: e.statement, basis: e.basis })}
           </p>
         ))}
         {p.reasonHidden && <p className="xs mut2"><NeedText need="ai.analyze" text={s.reasonHidden} /></p>}
-        {p.changeGone && <p className="sm warn">{s.changeGone}</p>}
         {capture && p.status === "proposed" && <CaptureWhat plan={p} />}
         {capture && <CaptureResult plan={p} />}
-        {p.repositoryChange && <p className="sm warn">{fill(s.repositoryChange, p.repositoryChange)}</p>}
         {p.status === "proposed" && p.argo && <PlanArgo argo={p.argo} />}
         {p.status === "proposed" && p.hpa && (
           <div className="plan-argo stack crit">
@@ -137,52 +188,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
             ))}
           </ol>
         )}
-        <div className="row wrap plan-ft">
-          {p.createdAt && <span className="mut2">{fill(s.createdAt, { time: shortDateTime(p.createdAt, now) })}</span>}
-          {p.approvedAt && <span className="mut2">{p.approvedBy ? fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) }) : fill(s.approvedAt, { time: shortDateTime(p.approvedAt, now) })}</span>}
-          <VerifyAction plan={p} />
-          {p.withdrawable &&
-            (operate ? (
-              <Btn
-                small
-                disabled={withdraw.isPending}
-                onClick={() =>
-                  withdraw.mutate(p.id, {
-                    onSuccess: () => toast(s.withdrawn),
-                    onError: (e) => toast.error(failureText(e, s.errors, s.failed)),
-                  })
-                }
-              >
-                {s.withdraw}
-              </Btn>
-            ) : (
-              <LockedAction need="cluster.operate">{s.withdraw}</LockedAction>
-            ))}
-          {p.status === "proposed" &&
-            (operate ? (
-              <>
-                {!manual && (
-                  <Btn small variant="primary" onClick={() => setConfirming(p)} disabled={approve.isPending}>
-                    {s.approve}
-                  </Btn>
-                )}
-                <Btn
-                  small
-                  disabled={keep.isPending}
-                  onClick={() =>
-                    keep.mutate(p.id, {
-                      onSuccess: () => toast(s.kept),
-                      onError: (e) => toast.error(failureText(e, s.errors, s.failed)),
-                    })
-                  }
-                >
-                  {s.keep}
-                </Btn>
-              </>
-            ) : (
-              <LockedAction need="cluster.operate">{manual ? s.keep : s.approve}</LockedAction>
-            ))}
-        </div>
+        {!waiting && footer}
       </div>
     );
   };

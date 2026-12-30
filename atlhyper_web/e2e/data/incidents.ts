@@ -120,7 +120,7 @@ export const plannedDetail: Schemas["AIOpsIncidentDetail"] = {
 };
 
 const spreadRow = (lane: string, name: string, type: string, over: Partial<Schemas["SpreadRow"]>): Schemas["SpreadRow"] => ({
-  lane, name, type, role: "dragged", shape: "band", metric: null, values: [], peak: null, usual: null, from: NOW, to: null, bad: [{ from: over.from ?? NOW, to: over.to ?? null }], lateSeconds: null, replicas: null, failures: 0, peakErrorPct: null, incidentId: "", ...over,
+  lane, name, type, service: type === "service" ? { namespace: "shop", name, environment: "prod" } : null, role: "dragged", shape: "band", metric: null, values: [], peak: null, usual: null, from: NOW, to: null, bad: [{ from: over.from ?? NOW, to: over.to ?? null }], lateSeconds: null, replicas: null, failures: 0, peakErrorPct: null, incidentId: "", ...over,
 });
 
 const times = Array.from({ length: 40 }, (_, i) => ago((39 - i) * 90));
@@ -133,7 +133,6 @@ export const chain: Schemas["IncidentChain"] = {
   brief: {
     focusLane: "shop/service/checkout", line: { value: 800, unit: "ms", basis: "condition" },
     impact: [{ code: "incident.impact_requests", params: { count: 1204, pct: 6.4 } }, { code: "incident.impact_latency", params: { toMs: 1240, fromMs: 230 } }],
-    known: [{ code: "incident.known_latency", params: { fromMs: 230, toMs: 1240, at: ago(41 * MINUTE) } }, { code: "incident.known_deploy", params: { name: "checkout", to: "3.5.6-abc1234", at: checkoutRelease.at } }],
     nearby: [],
     suspect: { key: "shop/deployment/checkout", namespace: "shop", name: "checkout", at: checkoutRelease.at, beforeSeconds: 11 * MINUTE, from: "3.5.5-1111111", to: "3.5.6-abc1234" },
   },
@@ -327,7 +326,7 @@ export const incidentsData = {
     recurring: [{ entityKey: "shop/ingress/checkout", type: "ingress", namespace: "shop", name: "checkout", count: 5 }, { entityKey: "shop/deployment/checkout", type: "deployment", namespace: "shop", name: "checkout", count: 3 }], daily: days.map((day, i) => ({ day, warning: i % 5 === 0 ? 1 : 0, critical: i % 11 === 0 ? 1 : 0 })),
   },
   "GET /api/v2/aiops/incidents/{id}": ({ params }) => (params.id === plannedIncident.id ? plannedDetail : incidentDetail),
-  "GET /api/v2/aiops/incidents/{id}/chain": ({ params }) => (params.id === plannedIncident.id ? { ...chain, incidentId: plannedIncident.id, lanes: [], timeline: [], changes: [], changeSummary: [], spread: { rows: [spreadRow("", "cart", "service", { role: "source", replicas: { desired: 1, down: 1, newVersionDown: false }, from: plannedIncident.startedAt, to: ago(6 * HOUR - 7 * MINUTE) })], more: 0, checked: [], unchecked: [], marks: [] }, brief: { focusLane: "", line: null, impact: [], known: [], nearby: [], suspect: null } } : chain),
+  "GET /api/v2/aiops/incidents/{id}/chain": ({ params }) => (params.id === plannedIncident.id ? { ...chain, incidentId: plannedIncident.id, lanes: [], timeline: [], changes: [], changeSummary: [], spread: { rows: [spreadRow("", "cart", "service", { role: "source", replicas: { desired: 1, down: 1, newVersionDown: false }, from: plannedIncident.startedAt, to: ago(6 * HOUR - 7 * MINUTE) })], more: 0, checked: [], unchecked: [], marks: [] }, brief: { focusLane: "", line: null, impact: [], nearby: [], suspect: null } } : chain),
   "GET /api/v2/aiops/incidents/{id}/code-fixes": codeFixes,
   "GET /api/v2/aiops/incidents/{id}/evidence": ({ query }) => ({ ...evidence, laneKey: query.get("lane") ?? evidence.laneKey }),
   "GET /api/v2/aiops/incidents/{id}/investigation": ({ params }) => (params.id === plannedIncident.id ? notInvestigated : investigation),

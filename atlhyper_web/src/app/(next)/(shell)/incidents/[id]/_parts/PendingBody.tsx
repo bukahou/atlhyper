@@ -2,7 +2,7 @@
 
 /**
  * 还没有结论的主卡：排着队等着查（可以现在就查）、正在查（查到哪一步）、没查完（为什么、每次交了什么被退回）、没查过（额度用完、调查在同一组的代表那一起时照实写）；
- * 自动写过初步看法的先给它看；都写到现在知道的；开始前不久有发布的点名那一次，不想等先看它
+ * 自动写过初步看法的先给它看；开始前不久有发布的点名那一次，不想等先看它。出了什么事、几点到几点标题那里已经写了，这里不再说
  */
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -11,22 +11,18 @@ import { useI18n } from "@/i18n/context";
 import { aiCodeMessage } from "@/lib/ai-error";
 import { budgetSkipText } from "@/lib/incident/budget-skip";
 import { coGroupLines } from "@/lib/incident/cogroup";
-import { rowText } from "@/lib/incident/list-row";
 import { headlineSentence } from "@/lib/incident/view-format";
 import { triggerAnalysisMutation } from "@/queries/aiops-ai";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { delayLabel, isActive, isPlanned } from "@/ui/incidents/format";
+import { delayLabel } from "@/ui/incidents/format";
 import { investigationFailureReason } from "@/ui/incidents/investigation-failure";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
-import { useWhatTexts } from "@/ui/incidents/useWhat";
-import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { InvestigationHistory } from "./InvestigationHistory";
 import { InvestigationSteps } from "./InvestigationSteps";
-import { MomentLine } from "./MomentLine";
 import { QuickLook } from "./QuickLook";
 import { Requester } from "./InvestigationProcess";
 import { ReinvestigateButton } from "./ReinvestigateButton";
@@ -43,20 +39,19 @@ export function PendingBody({ x, inv, chain, now }: { x: IncidentDetail; inv: In
   const failed = inv.status === "failed";
   const elapsed = delayLabel(Math.max(0, (tick.getTime() - Date.parse(inv.startedAt)) / 1000), delay);
   return (
-    <>
+    <div className="g-why-bd pend">
       <div className="if-cause">
         <h2>{queued ? fill(m.queued, { d: elapsed }) : running ? fill(m.running, { d: elapsed }) : failed ? m.failed : inv.quickLook ? m.noneQuick : m.none}</h2>
         {failed && <p className="mut">{fill(s.failed, { reason: investigationFailureReason(inv, s, (code) => aiCodeMessage(code, t.aiops.ai)) })}</p>}
         {queued && <p className="mut">{fill(m.queuedWhy, { n: inv.queuedBehind })}</p>}
         {!running && !queued && !failed && <WhyNone x={x} inv={inv} now={now} />}
         {inv.quickLook && <QuickLook look={inv.quickLook} now={now} />}
-        <Known x={x} chain={chain} />
+        {!x.what && <OldKnown x={x} />}
         {running && inv.note && <p className="xs mut2">{fill(s.runningNote, { note: inv.note })}</p>}
         {(running || failed) && <InvestigationSteps steps={inv.steps} open />}
         {failed && <Requester x={inv} />}
         {failed && <RejectedPoints points={inv.rejections} open />}
         <InvestigationHistory history={inv.history} />
-        {!running && <MomentLine moments={x.moments} planned={isPlanned(x)} now={now} />}
         {!running && (
           <span className="row wrap">
             <StartInvestigation id={x.id} label={failed ? s.retry : s.start} primary />
@@ -65,7 +60,7 @@ export function PendingBody({ x, inv, chain, now }: { x: IncidentDetail; inv: In
         )}
       </div>
       {chain?.brief.suspect && <FirstLook suspect={chain.brief.suspect} window={chain.window} now={now} />}
-    </>
+    </div>
   );
 }
 
@@ -95,25 +90,14 @@ function WhyNone({ x, inv, now }: { x: IncidentDetail; inv: IncidentInvestigatio
   return <p className="mut">{fill(t.ui.incidents.investigation.noneBudget, { reason: budgetSkipText(inv.budgetSkip, t.aiops.detail, t.ui.ai.roles, (iso) => shortDateTime(iso, now)) })}</p>;
 }
 
-/** 从多少变到多少、几点开始：标题与下面一行已经写了，这里不用另一个时刻再说一遍 */
-const IN_TITLE = /^incident\.known_(latency|error_rate)/;
-
-/** 到现在知道的：出了什么事（与标题同一句），指标从多少变到多少、开始前有没有发布（后端给码） */
-function Known({ x, chain }: { x: IncidentDetail; chain: IncidentChain | undefined }) {
+/** 什么都没记下的旧事件，标题说不出是什么事：照旧按证据写一句 */
+function OldKnown({ x }: { x: IncidentDetail }) {
   const { t } = useI18n();
-  const phrase = usePhraseText();
-  const texts = useWhatTexts();
   const reasonTexts = useReasonTexts();
-  const said = rowText({ ...x, impacted: [] }, isActive(x.state) && !x.clearing, texts);
-  // 什么都没记下的旧事件没有「出了什么事」：照旧按证据写
-  const sentence = x.what ? [said.title, ...said.notes].join(" · ") : headlineSentence({ verdict: x.verdict, subjectTypeLabel: t.ui.incidents.subjectType[x.subjectType] ?? x.subjectType, reasonTexts }, t.aiops.detail);
   return (
     <dl className="if-why">
       <dt>{t.ui.incidentPage.main.known}</dt>
-      <dd className="sub">
-        <span className="if-line">{sentence}</span>
-        {chain?.brief.known.filter((p) => !IN_TITLE.test(p.code)).map((p) => <span key={p.code} className="if-line">{phrase(p)}</span>)}
-      </dd>
+      <dd className="sub">{headlineSentence({ verdict: x.verdict, subjectTypeLabel: t.ui.incidents.subjectType[x.subjectType] ?? x.subjectType, reasonTexts }, t.aiops.detail)}</dd>
     </dl>
   );
 }

@@ -51,8 +51,8 @@ export function rowLines(row: SpreadRow, now: Date, t: Texts): { sub: string; va
 }
 
 /** 时间轴里的几个时刻；在时间轴之前的发布另写一行 */
-export function marksOnAxis(chain: Pick<IncidentChain, "spread" | "window">, copy: Record<string, string>): { at: string; text: string; release: boolean }[] {
+export function marksOnAxis(chain: Pick<IncidentChain, "spread" | "window">, copy: Record<string, string>): { at: string; text: string }[] {
   return chain.spread.marks
     .filter((m) => m.at >= chain.window.from && m.at <= chain.window.to)
-    .map((m) => ({ at: m.at, text: fill(copy[m.kind] ?? "{at}", { at: clockText(Date.parse(m.at), false) }), release: m.kind === "release" }));
+    .map((m) => ({ at: m.at, text: fill(copy[m.kind] ?? "{at}", { at: clockText(Date.parse(m.at), false) }) }));
 }

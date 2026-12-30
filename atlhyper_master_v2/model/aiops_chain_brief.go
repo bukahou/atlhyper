@@ -26,8 +26,6 @@ type ChainBrief struct {
 	Line *ChainLine `json:"line"`
 	// Impact 影响：几句，按要紧程度排；取不到请求数、探测结果时为空数组
 	Impact []Phrase `json:"impact"`
-	// Known 到现在知道的：指标从多少变到多少、开始前不久有没有发布；都没有为空数组
-	Known []Phrase `json:"known"`
 	// Nearby 开始前后几分钟里，不在这起事件里、可能要看的事（现在只有哪台节点的网口断过）：只说同一时刻有，不说是它引起的；没有为空数组
 	Nearby []Phrase `json:"nearby"`
 	// Suspect 开始之前不久的那次发布（不想等调查时先看它）；没有为 null

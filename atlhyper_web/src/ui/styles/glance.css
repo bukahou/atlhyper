@@ -41,6 +41,8 @@ select.chip{appearance:none;cursor:pointer}
 }
 /* 事件详情 */
 .g-head h1{font:600 25px/1.32 var(--f-ui);letter-spacing:-.015em;text-wrap:balance;margin-top:8px;overflow-wrap:anywhere}
+.g-head h1 .tile{width:26px;height:26px;border-radius:7px;font-size:13px}
+@media(min-width:1000px){.g-head{flex-wrap:nowrap;align-items:center} .g-head > div{flex:1 1 auto} .g-head > .row{flex:none}}
 .g-facts{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--fg2);font-size:13.5px;margin-top:8px}
 .g-facts > span{min-width:0;overflow-wrap:anywhere} .g-facts .if-line{display:inline;margin-left:8px}
 .g-cause{font:500 17px/1.6 var(--f-ui);max-width:58ch;text-wrap:pretty;overflow-wrap:anywhere}
@@ -65,19 +67,18 @@ select.chip{appearance:none;cursor:pointer}
 .g-plans h3{font:600 13px/1.4 var(--f-ui);margin-top:14px} .g-plans h3 span{font-weight:400;color:var(--fg3)}
 .g-plans .plans,.g-plans .if-plans{grid-template-columns:minmax(0,1fr)} .g-plans .plan{min-width:0;overflow-wrap:anywhere}
 .g-plans .if-plans{border-top:0;margin-top:0;padding-top:0}
-.g-lane{display:grid;grid-template-columns:210px minmax(0,1fr) 150px;gap:16px;align-items:center;width:100%;text-align:left;padding:10px 16px;border:0;border-top:1px solid var(--line);background:none}
+.g-lane{display:grid;grid-template-columns:clamp(150px,22%,210px) minmax(0,1fr) clamp(104px,16%,150px);gap:16px;align-items:center;width:100%;text-align:left;padding:10px 16px;border:0;border-top:1px solid var(--line);background:none}
 button.g-lane{cursor:pointer} button.g-lane:hover,.g-lane.on{background:var(--raised)}
 .card-hd + .g-lane{border-top:0}
-.g-lane .who{display:block;min-width:0} .g-lane .who b{font-weight:500;display:block;font-size:13.5px;overflow-wrap:anywhere}
-.g-lane .who small{color:var(--fg3);font-size:12px} .g-lane .who .tag{margin-top:4px}
+.g-who{min-width:0} .g-who b{font-weight:500;display:block;font-size:13.5px;overflow-wrap:anywhere} .g-who small{display:block;color:var(--fg3);font-size:12px;margin-top:2px} .g-who .tile{margin-right:8px;vertical-align:-4px}
 .g-lane .val{text-align:right;font-size:12.5px;color:var(--fg3)} .g-lane .val strong{display:block;font:600 15px var(--f-ui);color:var(--fg)}
 .g-lane-fig{min-width:0} .g-lane-fig svg{display:block}
-.g-lane-fig path{fill:none;stroke:var(--series);stroke-width:2;stroke-linejoin:round}
+.g-lane-fig path{fill:none;stroke:var(--svc,var(--fg3));stroke-width:2;stroke-linejoin:round}
 .g-lane-fig .cover{stroke:var(--surface);stroke-width:4} .g-lane-fig .bad{stroke:var(--crit)}
 .g-lane-fig .under{fill:var(--crit);fill-opacity:.2;stroke:none} .g-lane-fig .band{fill:var(--crit);opacity:.14}
-.g-lane-fig .mark line{stroke:var(--fg3);stroke-dasharray:3 3} .g-lane-fig .mark.rel line{stroke:var(--accent)}
-.g-lane-fig .mark text{font:400 11.5px var(--f-ui);fill:var(--fg2)} .g-lane-fig .mark.rel text{fill:var(--accent)}
-.g-axis{display:grid;grid-template-columns:210px minmax(0,1fr) 150px;gap:16px;padding:0 16px 12px}
+.g-lane-fig .mark line{stroke:var(--fg3);stroke-dasharray:3 3}
+.g-lane-fig .mark text{font:400 11.5px var(--f-ui);fill:var(--fg2)}
+.g-axis{display:grid;grid-template-columns:clamp(150px,22%,210px) minmax(0,1fr) clamp(104px,16%,150px);gap:16px;padding:0 16px 12px}
 .g-axis div{display:flex;justify-content:space-between;font:400 11px var(--f-mono);color:var(--fg3)}
 .g-li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 16px;border-top:1px solid var(--line);font-size:13.5px}
 .g-li .dot{margin-top:7px} p.g-li{display:block}
@@ -90,12 +91,20 @@ button.g-lane{cursor:pointer} button.g-lane:hover,.g-lane.on{background:var(--ra
 .g-plan-done{border:1px solid var(--line);border-radius:10px;margin-top:10px} .g-plan-done > summary{cursor:pointer;padding:10px 14px;font-size:13.5px} .g-plan-done > summary small{color:var(--fg3);margin-left:8px} .g-plan-done .plans{padding:0 10px 10px}
 .g-ruled{display:grid;gap:8px;font-size:13px;color:var(--fg2);margin-bottom:12px} .g-ruled b{font-weight:500;color:var(--fg3)} .g-ruled small{display:block;color:var(--fg3)}
 @media(max-width:900px){
-.g-lane{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
-.g-lane-fig{grid-column:1/-1;order:3}
-.g-axis{grid-template-columns:minmax(0,1fr)} .g-axis > span{display:none}
 .g-basis li{grid-template-columns:20px minmax(0,1fr)} .g-basis .ed-link{grid-column:2;justify-self:start}
 .g-repeats > div{grid-template-columns:minmax(0,1fr) auto} .g-repeats .bar{grid-column:1/-1;order:3}
 }
+/* 左边为什么、右边要人做的，下面怎么传开的；右边有方案要看、要批时很高，传开的那块收在左边、不留空白。没有要做的左边铺满，宽屏上两块并排；窄屏上下排，有方案在等人时它在最前 */
+.if-lay{display:flex;flex-direction:column;gap:16px} .if-lay > *,.if-b > *{min-width:0} .if-b{display:contents} .if-b > .g-plans{order:1} .if-b > .g-todo-card{order:2} .if-c{order:3} .if-lay.waiting .g-plans{order:-1}
+@media(min-width:1700px){.if-lay{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start;grid-template-areas:"a c"} .if-lay.acts{grid-template-areas:"b b" "a c"} .if-a{grid-area:a} .if-c{grid-area:c} .if-b{grid-area:b;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}}
+@media(min-width:1100px){.if-lay.split{display:grid;align-items:start;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-areas:"a b" "c c"} .if-lay.split.tall{grid-template-rows:auto 1fr;grid-template-areas:"a b" "c b"} .split > .if-a{grid-area:a} .split > .if-c{grid-area:c} .split > .if-b{grid-area:b;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}}
+@media(min-width:2300px){.if-lay.split:not(.tall){grid-template-columns:minmax(0,5fr) minmax(0,7fr) minmax(0,5fr);grid-template-areas:"a c b"}}
+.if-proof{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,820px),1fr));align-items:start} .if-proof:empty{display:none} .if-proof > .card{grid-column:auto} .if-proof > .card:last-child:nth-child(odd){grid-column:1/-1}
+/* 原因在左、依据在右；放不下时上下排 */
+.g-why{container-type:inline-size} .g-why .if-cause{padding:2px 16px 16px} .g-why .if-sec{padding-inline:16px} .g-noadvice{margin-top:12px} .g-again{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:13px;color:var(--fg2)}
+@container (min-width:860px){.g-why-bd:has(> :nth-child(2)){display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:32px} .g-why-bd .g-basis:first-child{margin-top:0} .g-why-bd .g-basis:first-child li:first-child{border-top:0;padding-top:2px} .g-why-bd > .if-sec{border-top:0;padding-top:4px}}
+.if-spread{container-type:inline-size}
+@container (max-width:599px){.g-lane{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px} .g-lane-fig{grid-column:1/-1;order:3} .g-axis{grid-template-columns:minmax(0,1fr)} .g-axis > span{display:none}}
 /* 总览：出事时最上面那一块 */
 .g-now{padding:0;overflow:hidden}
 .g-now.bad{border-color:rgba(229,72,77,.42);background:linear-gradient(180deg,rgba(229,72,77,.10),transparent 220px),var(--surface)}

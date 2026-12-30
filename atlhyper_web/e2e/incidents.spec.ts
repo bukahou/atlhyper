@@ -87,7 +87,7 @@ test("一次请求慢在哪：默认只画最费时的一条路，其余收成�
   await expect(page.locator(".trace-step")).toHaveCount(45);
 });
 
-test("没查过的事件：「已经知道」和标题是同一句，不写内部的话；一起打不开的几个写网址", async ({ page, app, backend, t }) => {
+test("没查过的事件：标题说过的不再说一遍，不写内部的话；一起打不开的几个写网址", async ({ page, app, backend, t }) => {
   const down = (host: string): Schemas["IncidentWhat"] => ({ ...activeIncident.what!, kind: "unreachable", signal: "alert_condition", reason: "probe.consecutive_failures", host, number: null, operation: null });
   const member = (id: string, name: string, namespace: string, host: string): Schemas["AIOpsIncidentLinkRef"] => ({ incidentId: id, subject: `${namespace}/ingress/${name}`, subjectType: "ingress", subjectNamespace: namespace, subjectName: name, state: "incident", severity: "critical", startedAt: activeIncident.startedAt, what: down(host) });
   backend.on("GET /api/v2/aiops/incidents/{id}/investigation", notInvestigated);
@@ -96,9 +96,9 @@ test("没查过的事件：「已经知道」和标题是同一句，不写内�
     coGroup: { id: ACTIVE_INCIDENT, representative: true, size: 3, ongoing: 3, apps: 0, alike: true, kind: "simultaneous", release: null, shared: null, windowSeconds: 120, members: [member(ACTIVE_INCIDENT, "web", "shop", "shop.example.com"), member("inc-2", "web", "staging", "staging.example.com"), member("inc-3", "web", "tools", "")] },
   });
   await app.open(paths.incident(ACTIVE_INCIDENT));
-  const known = page.locator(".if-why", { hasText: t.ui.incidentPage.main.known });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 个网址从外面打不开");
-  await expect(known).toContainText("3 个网址从外面打不开");
+  await expect(page.locator(".content").getByText("3 个网址从外面打不开")).toHaveCount(1);
+  await expect(page.getByText(t.ui.incidentPage.main.known, { exact: true })).toHaveCount(0);
   await expect(page.getByText("满足告警条件", { exact: false })).toHaveCount(0);
   const group = page.locator("#incident-cogroup");
   // 收在「别的」里面的一块：里外两层都点开
@@ -118,13 +118,15 @@ test("反复出现：数的是几个对象，一个对象一行，写几天里�
   await expect(page.locator(".card-ft")).toContainText(fill(c.repeatedHint, { days: 30, n: 3, again: 7 }));
 });
 
-test("「怎么办」逐条：有方案等批准的排第一，点得到方案；序号和标题在同一行", async ({ page, app, t }) => {
+test("「怎么办」逐条：等批准的方案在它上面，建成了方案的不再列一遍；序号和标题在同一行", async ({ page, app, t }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const todo = page.locator(".g-todo");
-  await expect(todo.getByRole("listitem").first()).toContainText(t.ui.glance.todo.planWaiting[""]);
-  await expect(todo.getByRole("link", { name: t.ui.glance.todo.seePlan })).toHaveAttribute("href", "#incident-plans");
-  await expect(page.locator("#incident-plans").getByText(rollbackPlan.title, { exact: true })).toBeVisible();
-  for (const title of [t.ui.glance.todo.planWaiting[""], "Raise the memory limit of orders-db"]) {
+  const plans = page.locator("#incident-plans");
+  await expect(plans.getByRole("heading", { name: t.ui.glance.todo.planWaiting[""] })).toBeVisible();
+  await expect(plans.getByText(rollbackPlan.title, { exact: true })).toBeVisible();
+  await expect(todo).not.toContainText(rollbackPlan.title);
+  expect((await plans.boundingBox())!.y).toBeLessThan((await todo.boundingBox())!.y);
+  for (const title of ["Raise the memory limit of orders-db"]) {
     const item = todo.getByRole("listitem").filter({ hasText: title }).last();
     const [row, text] = [(await item.boundingBox())!, (await item.getByText(title, { exact: true }).boundingBox())!];
     expect(text.y - row.y, `「${title}」前面的序号没有单独占一行`).toBeLessThan(text.height / 2);
@@ -135,8 +137,9 @@ test("方案归 Argo CD 管：写去哪改、改什么，不给批准按钮，�
   backend.on("GET /api/v2/plans", { plans: [gitPlan], finishedOmitted: 0, leftover: [] });
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const s = t.ui.incidents.plans;
-  await expect(page.locator(".g-todo").getByRole("listitem").first()).toContainText(t.ui.glance.todo.planWaiting.git);
   const card = page.locator("#incident-plans");
+  await expect(card.getByRole("heading", { name: t.ui.glance.todo.planWaiting.git })).toBeVisible();
+  await card.locator(".hint > summary").click();
   await expect(card.getByText(s.manual.hint)).toBeVisible();
   const plan = card.locator(".plan").filter({ hasText: gitPlan.title });
   await expect(plan.getByText(s.manual.todo.git, { exact: true })).toHaveCount(2); // 状态与进度里那一步

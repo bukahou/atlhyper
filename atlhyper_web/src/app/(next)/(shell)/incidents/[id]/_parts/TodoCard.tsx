@@ -1,67 +1,34 @@
 "use client";
 
 /**
- * 「怎么办」：逐条，最要紧的在前。有方案在等人的排第一，写明是等批准还是要去 git、HPA 里改（方案本身在下面通栏）；调查给的建议带命令可复制；
- * 有改代码的建议时指到下面那几行；一直没回到原来水平的可以认作新的平时；没查清的可以补充说明再查一次
+ * 「怎么办」：逐条，最要紧的在前。调查给的建议带命令可复制；有改代码的建议时指到下面那几行；一直没回到原来水平的可以认作新的平时。
+ * 在等人的方案在它上面单独一块（PlansCard）；没查清的，补充说明再查一次在「为什么」里。一条都没有时不出现
  */
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import type { IncidentDetail, IncidentInvestigation } from "@/api/aiops";
-import type { ActionPlan } from "@/api/plans";
 import { useI18n } from "@/i18n/context";
 import { adviceNote, adviceWrittenAt } from "@/lib/incident/advice";
-import type { MainKind } from "@/lib/incident/page";
+import type { Todo } from "@/lib/incident/todo";
 import { shortDateTime } from "@/ui/format/time";
 import { Btn } from "@/ui/primitives/basic";
-import { plansWaitingText } from "@/ui/plans/waiting-text";
 import { Card } from "@/ui/primitives/layout";
 import { NewUsualItem } from "./NewUsualItem";
-import { ReinvestigateButton } from "./ReinvestigateButton";
 
-export const PLANS_ANCHOR = "incident-plans";
 export const CODE_ANCHOR = "incident-code";
 
-interface Props {
-  x: IncidentDetail;
-  kind: MainKind;
-  investigation: IncidentInvestigation | undefined;
-  plans: ActionPlan[];
-  now: Date;
-}
-
-export function TodoCard({ x, kind, investigation, plans, now }: Props) {
+export function TodoCard({ x, todo, investigation, now }: { x: IncidentDetail; todo: Todo; investigation: IncidentInvestigation | undefined; now: Date }) {
   const { t } = useI18n();
   const c = t.ui.glance.todo;
-  const waiting = plans.filter((p) => p.status === "proposed");
-  const proposals = investigation?.proposals ?? [];
-  const fix = investigation?.findings.codeFixes?.[0];
-  const unclear = investigation?.conclusion === "unclear" || investigation?.conclusion === "partial";
-  const items: ReactNode[] = [];
-  if (waiting.length > 0) {
-    items.push(
-      <Item key="plans" title={plansWaitingText(waiting, c)} body={waiting[0].title}>
-        <Btn small variant="primary" href={`#${PLANS_ANCHOR}`}>{c.seePlan}</Btn>
-      </Item>,
-    );
-  }
-  for (const p of proposals) {
-    if (waiting.some((w) => w.title === p.title)) continue; // 已经建成方案、在等人的只说一遍
-    items.push(<Item key={p.title} title={p.title} body={p.rationale}>{p.command && <Command text={p.command} />}</Item>);
-  }
-  if (fix) items.push(<Item key="code" title={fix.title} body={fix.rationale}><Btn small href={`#${CODE_ANCHOR}`}>{c.seeCode}</Btn></Item>);
-  if (x.newUsual) items.push(<li key="usual"><div><NewUsualItem x={x} now={now} /></div></li>);
-  if (unclear && investigation) {
-    items.push(
-      <Item key="again" title={t.ui.incidentPage.main.rerunLead}>
-        <ReinvestigateButton id={x.id} maxLength={investigation.noteMaxLength} initialNote={investigation.lastFailure?.note} />
-      </Item>,
-    );
-  }
+  if (todo.empty) return null;
+  const items: ReactNode[] = todo.proposals.map((p) => <Item key={p.title} title={p.title} body={p.rationale}>{p.command && <Command text={p.command} />}</Item>);
+  if (todo.fix) items.push(<Item key="code" title={todo.fix.title} body={todo.fix.rationale}><Btn small href={`#${CODE_ANCHOR}`}>{c.seeCode}</Btn></Item>);
+  if (todo.newUsual) items.push(<li key="usual"><div><NewUsualItem x={x} now={now} /></div></li>);
   return (
-    <Card title={c.title} className="c4 g-todo-card">
+    <Card title={c.title} className="g-todo-card">
       <div className="card-bd">
-        {investigation && proposals.length > 0 && <AdviceAsOf x={investigation} now={now} />}
-        {items.length > 0 ? <ol className="g-todo">{items}</ol> : <p className="mut2 sm">{kind === "locked" ? c.locked : investigation ? c.none : c.pending}</p>}
+        {investigation && todo.proposals.length > 0 && <AdviceAsOf x={investigation} now={now} />}
+        <ol className="g-todo">{items}</ol>
       </div>
     </Card>
   );

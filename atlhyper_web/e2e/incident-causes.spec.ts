@@ -51,7 +51,7 @@ test("只查清了直接原因：写多半是这样，根本原因写可能，�
   await expect(card.locator(".g-cause")).toHaveText(direct.statement);
   await expect(card.getByText(fill(w.furtherLikely, { s: root.statement }))).toBeVisible();
   await expect(card.locator("li", { hasText: gap }).locator(".ic.q")).toBeVisible();
-  await expect(page.getByText(t.ui.incidentPage.main.rerunLead), "有了新线索可以再查一次").toBeVisible();
+  await expect(card.getByText(t.ui.incidentPage.main.rerunLead), "有了新线索可以再查一次").toBeVisible();
 });
 
 test("一样都没查清：写最可能的，说不出根本原因就不写；还差什么只说一次", async ({ page, app, backend, t }) => {
@@ -120,7 +120,7 @@ for (const language of LANGUAGES) {
     test("原因、依据、怎么办上下排，不左右滚", async ({ page, app, backend }) => {
       backend.on(INVESTIGATION, halfInvestigation);
       await app.open(incident);
-      const [cause, todo] = [(await why(page).boundingBox())!, (await page.locator(".g-todo-card").boundingBox())!];
+      const [cause, todo] = [(await why(page).boundingBox())!, (await page.locator(".g-todo").boundingBox())!];
       expect(cause.y + cause.height).toBeLessThanOrEqual(todo.y);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "整页不左右滚").toBeLessThanOrEqual(0);
     });

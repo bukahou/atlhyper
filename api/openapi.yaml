@@ -24889,10 +24889,22 @@ components:
           type: string
           nullable: true
           description: 还没好的为 null
+    SpreadService:
+      type: object
+      additionalProperties: false
+      required: [namespace, name, environment]
+      properties:
+        namespace:
+          type: string
+        name:
+          type: string
+        environment:
+          type: string
+          description: 没报环境的为空串
     SpreadRow:
       type: object
       additionalProperties: false
-      required: [lane, name, type, role, shape, metric, values, peak, usual, from, to, bad, lateSeconds, replicas, failures, peakErrorPct, incidentId]
+      required: [lane, name, type, service, role, shape, metric, values, peak, usual, from, to, bad, lateSeconds, replicas, failures, peakErrorPct, incidentId]
       properties:
         lane:
           type: string
@@ -24902,6 +24914,11 @@ components:
           description: type 是 outside（源头是集群外面的一个地址）时是主机名，没有链路权限（traces.read）时为空串
         type:
           type: string
+        service:
+          nullable: true
+          description: 这一处说的是哪个服务，页面照它画图标与颜色；工作负载按同名的服务认，节点、副本、数据库、网址不是服务，为 null
+          allOf:
+            - $ref: '#/components/schemas/SpreadService'
         role:
           type: string
           enum: [source, dragged, together]
@@ -24971,7 +24988,7 @@ components:
       type: object
       additionalProperties: false
       description: 事件页第一屏要的归纳
-      required: [focusLane, line, impact, known, nearby, suspect]
+      required: [focusLane, line, impact, nearby, suspect]
       properties:
         focusLane:
           type: string
@@ -24983,11 +25000,6 @@ components:
         impact:
           type: array
           description: 影响（失败了几个请求、时延最高多少、从外面打开失败几次），按要紧程度排；取不到为空数组
-          items:
-            $ref: '#/components/schemas/InsightPhrase'
-        known:
-          type: array
-          description: 到现在知道的（指标从多少变到多少、开始前不久有没有发布）；都没有为空数组
           items:
             $ref: '#/components/schemas/InsightPhrase'
         nearby:
@@ -29267,12 +29279,6 @@ components:
       - incident.impact_requests_at
       - incident.impact_latency
       - incident.impact_probe
-      - incident.known_error_rate
-      - incident.known_error_rate_at
-      - incident.known_latency
-      - incident.known_latency_at
-      - incident.known_deploy
-      - incident.known_deploy_plain
       - incident.nic_down
       - incident.nic_dropped
       - incident.nic_dropped_nodes
