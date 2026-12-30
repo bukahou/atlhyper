@@ -12,6 +12,7 @@ const repoRoot = "../.."
 
 func TestNeedsOf(t *testing.T) {
 	const (
+		agent   = "./atlhyper_agent"
 		sim     = "./atlhyper_master_v2"
 		sustain = "./atlhyper_master_v2/aiops/sustained"
 		sqlite  = "./atlhyper_master_v2/database/sqlite"
@@ -35,11 +36,11 @@ func TestNeedsOf(t *testing.T) {
 		"只改接口的处理":        {files: []string{"atlhyper_master_v2/gateway/handler/observe/x.go"}, race: []string{"./atlhyper_master_v2/gateway/handler/observe"}},
 		"主控给网页的那一层":      {files: []string{"atlhyper_master_v2/webui/x.go"}, race: []string{"./atlhyper_master_v2/webui"}, browser: true},
 		"主控怎么装起来":        {files: []string{"atlhyper_master_v2/master.go"}, heavy: []string{sim}, race: []string{sim}, browser: true},
-		"公用的包":           {files: []string{"common/logger/x.go"}, heavy: []string{sim, sustain, sqlite}, race: []string{"./common/logger"}, browser: true},
-		"换了依赖":           {files: []string{"go.sum"}, heavy: []string{sim, sustain, sqlite}, browser: true},
+		"公用的包":           {files: []string{"common/logger/x.go"}, heavy: []string{agent, sim, sustain, sqlite}, race: []string{"./common/logger"}, browser: true},
+		"换了依赖":           {files: []string{"go.sum"}, heavy: []string{agent, sim, sustain, sqlite}, browser: true},
 		"整个删掉的包归上一层":     {files: []string{"atlhyper_master_v2/no_such_package/x.go"}, heavy: []string{sim}},
 		"没见过的顶层目录当成有关":   {files: []string{"something_new/x.yaml"}, browser: true},
-		"Station、安装包、文档": {files: []string{"atlhyper_station/config/x.go", "deploy/helm/atlhyper/values.yaml", "docs/static/readme/README_zh.md", "README.md"}, race: []string{"./atlhyper_station/config"}},
+		"Station、安装包、文档": {files: []string{"atlhyper_station/config/x.go", "deploy/helm/atlhyper/values.yaml", "docs/static/readme/README_zh.md", "README.md"}, heavy: []string{agent}, race: []string{"./atlhyper_station/config"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			needs, err := needsOf(repoRoot, c.files)

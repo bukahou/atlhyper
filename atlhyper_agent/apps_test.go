@@ -26,6 +26,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/embedded"
 	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/norace"
 )
 
 // appStation 假的 Station：open 为假时应用的数据都说晚点再送；节点指标一直收
@@ -215,8 +216,31 @@ func TestAgent_KeepsAppsWhileTheStationIsAway(t *testing.T) {
 	}
 }
 
-// 应用两种协议、几 MiB 一个一直不停地送，Station 又收不了：机器自己的指标一秒一份没有断，内存没有过线；送不进来的都说得出可以再送
+// 应用两种协议、几 MiB 一个一直不停地送，Station 又收不了：机器自己的指标一秒一份没有断；送不进来的都说得出可以再送
 func TestAgent_FloodDoesNotTouchTheNode(t *testing.T) {
+	peak := flood(t)
+	if !norace.Enabled { // 带着竞态检测要多用几倍的内存，量了不作数：那时由下面那一条在不带的里面量
+		underLimit(t, peak)
+	}
+}
+
+// 同样的狂打，内存没有过线。带着竞态检测跑整套时，上面那一条不量，这一条另外不带着跑
+func TestAgent_FloodStaysUnderItsMemory(t *testing.T) {
+	if !withoutRace.Rerun(t, "TestAgent_FloodStaysUnderItsMemory") {
+		underLimit(t, flood(t))
+	}
+}
+
+func underLimit(t *testing.T, peak int) {
+	t.Helper()
+	if peak > 450 {
+		t.Errorf("内存到过 %d MiB，容器的上限是 512", peak)
+	}
+}
+
+// flood 狂打十二秒，返回内存最多用到过多少（MiB）
+func flood(t *testing.T) (peak int) {
+	t.Helper()
 	station := newAppStation(t)
 	apps, agent := startWithApps(t, station.URL)
 	station.waitForNode(t)
@@ -283,7 +307,7 @@ func TestAgent_FloodDoesNotTouchTheNode(t *testing.T) {
 	}
 	senders.Wait()
 	_, _, batches, longest := station.got()
-	peak := peakAnonymousMiB(t, agent.Process.Pid)
+	peak = peakAnonymousMiB(t, agent.Process.Pid)
 	t.Logf("收下 %d 个，晚点再送 %d 个；机器的 %d 批，最长隔 %s；内存最多 %d MiB", taken.Load(), later.Load(), batches, longest.Round(time.Millisecond), peak)
 	if taken.Load() == 0 || later.Load() == 0 {
 		t.Error("没有试到满了的时候")
@@ -291,9 +315,7 @@ func TestAgent_FloodDoesNotTouchTheNode(t *testing.T) {
 	if batches < 10 || longest > 4*time.Second {
 		t.Errorf("机器自己的指标断过：%d 批，最长隔 %s", batches, longest)
 	}
-	if peak > 450 {
-		t.Errorf("内存到过 %d MiB，容器的上限是 512", peak)
-	}
+	return peak
 }
 
 // peakAnonymousMiB 最多用到过多少：去掉程序文件自己映射进来的那些，内存紧时系统随时收得回
