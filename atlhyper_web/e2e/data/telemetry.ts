@@ -17,7 +17,7 @@ const log = (level: Schemas["LogLevel"], serviceName: string, body: string, seco
 export const logs = [
   log("error", "checkout", "payment failed: context deadline exceeded while reading order history", 8),
   log("warn", "recommendation-engine-worker", "model cache is 91% full, evicting the least recently used entries before the next refresh of the ranking features", 14),
-  log("info", "web", "GET /products/42 200 38ms", 20),
+  { ...log("info", "web", "request completed", 20), attributes: { method: "GET", path: "/products/42", status: "200", duration_ms: "38" }, request: { method: "GET", path: "/products/42", status: 200, failed: false, durationMs: 38 } },
   log("info", "catalog", '{"msg":"cache refreshed","entries":1204,"took_ms":18}', 31),
 ];
 
@@ -80,7 +80,7 @@ export const telemetryData = {
   "GET /api/v2/observe/logs/summary": { message: "ok", data: { window: lastDay, totalEntries: total, severityCounts: { ERROR: 1290, WARN: 1200, INFO: 558667 }, topServices: [{ service: "web", count: 3012200 }, { service: "checkout", count: 141003 }], latestAt: ago(8), serviceErrors: [{ namespace: "shop", service: "checkout", environment: "prod", count: 1102 }], byNamespace: [{ namespace: "shop", count: total }] } },
   "GET /api/v2/observe/logs/histogram": {
     message: "ok",
-    data: { window: lastHour, environments: [{ environment: "prod", count: total }], services: [{ service: "web", environment: "prod", count: 3012200, distinguishBy: "" }, { service: "checkout", environment: "prod", count: 141003, distinguishBy: "" }, { service: "recommendation-engine-worker", environment: "prod", count: 88034, distinguishBy: "" }], namespaces: [{ namespace: "shop", count: total }], buckets: [], intervalMs: 120000, points, total, levels: { error: 1290, warn: 1200, info: 558667, other: 0 } },
+    data: { window: lastHour, sources: { app: total - containerLogs, container: containerLogs }, environments: [{ environment: "prod", count: total }], services: [{ service: "web", environment: "prod", count: 3012200, distinguishBy: "" }, { service: "checkout", environment: "prod", count: 141003, distinguishBy: "" }, { service: "recommendation-engine-worker", environment: "prod", count: 88034, distinguishBy: "" }], namespaces: [{ namespace: "shop", count: total }], buckets: [], intervalMs: 120000, points, total, levels: { error: 1290, warn: 1200, info: 558667, other: 0 } },
   },
   "POST /api/v2/observe/logs/query": { message: "ok", data: { logs: [...logs, containerLog], total, facets: { services: [facet("web", 3012200), facet("checkout", 141003)], severities: [facet("INFO", 558667), facet("ERROR", 1290)], scopes: [facet("app", total)] }, window: { from: ago(HOUR), to: NOW }, nextOffset: 50, maxRows: 10000 } },
   "GET /api/v2/observe/traces/overview": { service: "checkout", namespace: "shop", environment: "prod", requests: 45210, errorPct: 2.3, p95Ms: 1240, sampling: null, slowest: { name: "orders-db", type: "database", sharePct: 71 }, services: ["checkout", "web", "catalog", "cart", "recommendation-engine-worker"], environments: [{ name: "prod", count: 45210 }] },

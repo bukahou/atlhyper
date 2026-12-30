@@ -283,6 +283,11 @@ func TestAnswers_LogsAppOnly(t *testing.T) {
 	}
 	p.Kind = command.LogKindApp
 	got := ask[logmodel.HistogramResult](t, s, p)
+	p.Kind = command.LogKindContainer
+	if only := ask[logmodel.HistogramResult](t, s, p); only.Total == 0 || only.Total != count(func(l fakeLog) bool { return isError(l) && l.service == "" }) {
+		t.Errorf("只数容器输出：%d", only.Total)
+	}
+	p.Kind = command.LogKindApp
 	if want := count(func(l fakeLog) bool { return isError(l) && l.service != "" }); got.Total != want || want == 0 {
 		t.Errorf("只数应用日志：%d，应为 %d", got.Total, want)
 	}

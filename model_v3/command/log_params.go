@@ -55,8 +55,8 @@ func (p QueryLogsParams) Validate() error {
 	case p.HourStatsParams.given():
 		return fmt.Errorf("parts / ranges / background 只给 %s", LogsHourStats)
 	}
-	if p.Kind != "" && p.Kind != LogKindAll && p.Kind != LogKindApp {
-		return fmt.Errorf("kind 只能是 %s 或 %s", LogKindAll, LogKindApp)
+	if p.Kind != "" && p.Kind != LogKindAll && p.Kind != LogKindApp && p.Kind != LogKindContainer {
+		return fmt.Errorf("kind 只能是 %s、%s 或 %s", LogKindAll, LogKindApp, LogKindContainer)
 	}
 	if p.Env != nil && len(*p.Env) > maxIDLength {
 		return errors.New("env 不超过 128 个字符")

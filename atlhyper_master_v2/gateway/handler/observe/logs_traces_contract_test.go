@@ -65,6 +65,7 @@ func TestLogsAndTraces_MatchSpec(t *testing.T) {
 		command.ActionQueryLogs + "/" + command.LogsList: filled(t, &queryResult, func(q *logmodel.QueryResult) {
 			for i := range q.Logs {
 				q.Logs[i].Level = logmodel.LevelOf(q.Logs[i].Severity)
+				q.Logs[i].Attributes = map[string]string{"method": "GET", "path": "/orders", "status": "503", "duration_ms": "5"}
 			}
 		}),
 		command.ActionQueryLogs + "/" + command.LogsHistogram:     filled(t, &histogram, nil),

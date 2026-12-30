@@ -14450,6 +14450,19 @@ export interface components {
             resource: {
                 [key: string]: string;
             };
+            request?: components["schemas"]["LogRequest"];
+        };
+        /** @description 这条日志说的是哪次请求，取自字段（OpenTelemetry 的标准名与常见的几种写法）；字段里没有方法、状态码、耗时的日志不带这一项 */
+        LogRequest: {
+            /** @description HTTP 方法；没有写时为空串 */
+            method: string;
+            path: string;
+            /** @description 状态码 */
+            status: number | null;
+            /** @description 状态码是 5xx */
+            failed: boolean;
+            /** @description 用了多久（毫秒） */
+            durationMs: number | null;
         };
         /**
          * @description 日志的级别类别（ERROR / SEVERE / FATAL / CRITICAL 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other，大小写不论）；页面按它配色
@@ -14500,6 +14513,13 @@ export interface components {
             other: number;
         };
         LogHistogramResult: {
+            /** @description 两种来源各有几条；正按另一种筛着、说不出来时为 null */
+            sources: {
+                /** @description 应用自己报的 */
+                app: number | null;
+                /** @description 容器输出（没有服务名的） */
+                container: number | null;
+            };
             window: components["schemas"]["DataWindow"];
             /** @description 同一个时间窗、同样筛选条件下按环境的条数（从多到少；没报环境的是 environment 为空串的一项）。页面在有两个以上时给环境筛选；旧版 Agent 时为空 */
             environments: components["schemas"]["LogEnvironmentCount"][];
@@ -14627,6 +14647,11 @@ export interface components {
             /** @description 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity */
             level?: string;
             scope?: string;
+            /**
+             * @description 只看哪一种来源：app = 应用自己报的，container = 容器输出（没有服务名的，要 pod.logs.read）；不给 = 看得到的都要
+             * @enum {string}
+             */
+            kind?: "app" | "container";
             trace_id?: string;
             span_id?: string;
             limit?: number;
@@ -24290,8 +24315,8 @@ export interface operations {
                 scope?: string;
                 /** @description 关键词（要 logs.read） */
                 query?: string;
-                /** @description app = 只数应用日志，不数容器日志（没有服务名的）；containerLogs 给没数进来的有几条。不带 = 两类都数 */
-                kind?: "app";
+                /** @description 只数哪一种来源：app = 应用自己报的（containerLogs 给没数进来的容器日志有几条），container = 容器输出（没有服务名的；同时给 query 时要 pod.logs.read）。不带 = 两类都数 */
+                kind?: "app" | "container";
             };
             header?: never;
             path?: never;

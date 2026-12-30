@@ -6884,7 +6884,7 @@ paths:
       - {name: level, in: query, schema: {type: string}}
       - {name: scope, in: query, schema: {type: string}}
       - {name: query, in: query, description: 关键词（要 logs.read）, schema: {type: string}}
-      - {name: kind, in: query, description: app = 只数应用日志，不数容器日志（没有服务名的）；containerLogs 给没数进来的有几条。不带 = 两类都数, schema: {type: string, enum: [app]}}
+      - {name: kind, in: query, description: 只数哪一种来源：app = 应用自己报的（containerLogs 给没数进来的容器日志有几条），container = 容器输出（没有服务名的；同时给 query 时要 pod.logs.read）。不带 = 两类都数, schema: {type: string, enum: [app, container]}}
       responses:
         '200':
           description: 成功
@@ -29659,6 +29659,30 @@ components:
           type: object
           additionalProperties:
             type: string
+        request:
+          $ref: '#/components/schemas/LogRequest'
+    LogRequest:
+      type: object
+      additionalProperties: false
+      description: 这条日志说的是哪次请求，取自字段（OpenTelemetry 的标准名与常见的几种写法）；字段里没有方法、状态码、耗时的日志不带这一项
+      required: [method, path, status, failed, durationMs]
+      properties:
+        method:
+          type: string
+          description: HTTP 方法；没有写时为空串
+        path:
+          type: string
+        status:
+          type: integer
+          nullable: true
+          description: 状态码
+        failed:
+          type: boolean
+          description: 状态码是 5xx
+        durationMs:
+          type: number
+          nullable: true
+          description: 用了多久（毫秒）
     LogLevel:
       type: string
       enum: [error, warn, info, other]
@@ -29761,8 +29785,22 @@ components:
     LogHistogramResult:
       type: object
       additionalProperties: false
-      required: [buckets, intervalMs, points, total, levels, services, namespaces, environments, window]
+      required: [buckets, intervalMs, points, total, levels, services, namespaces, environments, window, sources]
       properties:
+        sources:
+          type: object
+          additionalProperties: false
+          description: 两种来源各有几条；正按另一种筛着、说不出来时为 null
+          required: [app, container]
+          properties:
+            app:
+              type: integer
+              nullable: true
+              description: 应用自己报的
+            container:
+              type: integer
+              nullable: true
+              description: 容器输出（没有服务名的）
         window:
           $ref: '#/components/schemas/DataWindow'
         environments:
@@ -30019,6 +30057,10 @@ components:
           description: 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity
         scope:
           type: string
+        kind:
+          type: string
+          enum: [app, container]
+          description: 只看哪一种来源：app = 应用自己报的，container = 容器输出（没有服务名的，要 pod.logs.read）；不给 = 看得到的都要
         trace_id:
           type: string
         span_id:

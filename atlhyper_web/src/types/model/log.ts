@@ -21,6 +21,8 @@ export interface LogEntry {
   scopeName: string;              // 日志来源类全名
   attributes: Record<string, string>;
   resource: Record<string, string>;
+  /** 说的是哪次请求（后端从字段认的）；字段里没有的不带 */
+  request?: { method: string; path: string; status: number | null; failed: boolean; durationMs: number | null };
 }
 
 // ============================================================
@@ -61,6 +63,8 @@ interface LogHistogramPoint extends LogLevelCounts {
 }
 
 export interface LogHistogramResult {
+  /** 两种来源各有几条；正按另一种筛着、说不出来时为 null */
+  sources?: { app: number | null; container: number | null };
   buckets: LogHistogramBucket[];
   intervalMs: number;         // 桶间隔（毫秒）
   /** 每个桶一点、从早到晚（新版 Agent 才有） */

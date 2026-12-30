@@ -48,6 +48,9 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 	if opts.AppOnly {
 		conditions = append(conditions, logOfService)
 	}
+	if opts.ContainerOnly {
+		conditions = append(conditions, "ServiceName = ''")
+	}
 	scopeCond, scopeArgs := scopeConds(apm.ServiceScope{Namespace: opts.Namespace, Env: opts.Env, EnvGroup: opts.EnvGroup})
 	conditions, args = append(conditions, scopeCond...), append(args, scopeArgs...)
 	if len(opts.ExcludeNamespaces) > 0 {

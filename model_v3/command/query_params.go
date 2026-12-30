@@ -50,6 +50,8 @@ const (
 const (
 	LogKindAll = "all" // 两类都要
 	LogKindApp = "app" // 只要应用日志
+	// LogKindContainer 只要容器输出（没有服务名的那些）；旧版 Station 不认，按参数不对拒绝
+	LogKindContainer = "container"
 )
 
 // 指标查询的子动作

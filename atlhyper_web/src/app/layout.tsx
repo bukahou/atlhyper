@@ -8,6 +8,7 @@ import "@/ui/styles/map.css";
 import "@/ui/styles/traces.css";
 import "@/ui/styles/environment.css";
 import "@/ui/styles/glance.css";
+import "@/ui/styles/logs.css";
 import "@/ui/styles/members.css";
 import { uiFontVariables } from "@/ui/fonts";
 import { THEME_BOOT_SRC } from "@/ui/theme-boot";

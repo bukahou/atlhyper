@@ -25,9 +25,11 @@ type logsQueryBody struct {
 	// Env 不带 = 全部环境；带了（含空串 = 未标环境）只要这个环境的
 	Env *string `json:"env,omitempty"`
 	// EnvGroup 只要这一组环境的（apm.EnvGroupOf）；不带 = 不按组筛
-	EnvGroup  string `json:"env_group,omitempty"`
-	Level     string `json:"level,omitempty"`
-	Scope     string `json:"scope,omitempty"`
+	EnvGroup string `json:"env_group,omitempty"`
+	Level    string `json:"level,omitempty"`
+	Scope    string `json:"scope,omitempty"`
+	// Kind 只看哪一种来源（command.LogKindApp / LogKindContainer）；不带 = 看得到的都要
+	Kind      string `json:"kind,omitempty"`
 	TraceID   string `json:"trace_id,omitempty"`
 	SpanID    string `json:"span_id,omitempty"`
 	Limit     int    `json:"limit,omitempty"`
@@ -79,7 +81,11 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params := body.params()
-	params.Kind = handler.LogKindOf(r)
+	kind, ok := logSourceOf(w, r, body.Kind, true)
+	if !ok {
+		return
+	}
+	params.Kind = kind
 	window, msg := pinLogsWindow(&params, time.Now())
 	if msg != "" {
 		writeInvalidQuery(w, msg)
@@ -99,11 +105,64 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的日志无法解析")
 		return
 	}
+	for i := range page.Logs {
+		page.Logs[i].Request = logmodel.RequestOf(page.Logs[i].Attributes)
+	}
 	page.Window, page.MaxRows = window, command.MaxLogRows
 	if next := params.Offset + len(page.Logs); len(page.Logs) > 0 && int64(next) < page.Total && next < command.MaxLogRows {
 		page.NextOffset = &next
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": page})
+}
+
+// logSources 两种来源各有几条；说不出来时为 null（正按另一种筛着）
+type logSources struct {
+	App       *int64 `json:"app"`
+	Container *int64 `json:"container"`
+}
+
+// logSourcesOf 没有服务名的是容器输出，其余是应用自己报的
+func logSourcesOf(kind string, h *logmodel.HistogramResult) logSources {
+	switch kind {
+	case command.LogKindApp:
+		return logSources{App: &h.Total, Container: h.ContainerLogs}
+	case command.LogKindContainer:
+		return logSources{Container: &h.Total}
+	}
+	var container int64
+	for _, s := range h.Services {
+		if s.Service == "" {
+			container += s.Count
+		}
+	}
+	app := h.Total - container
+	return logSources{App: &app, Container: &container}
+}
+
+// logSourceOf 要哪一种来源：没有点名的看这个人读得到哪些；readsText 时（读正文、按关键词数）点名要容器输出的要 pod.logs.read。
+// 写错的写 400、没有权限的写 403，ok 为假
+func logSourceOf(w http.ResponseWriter, r *http.Request, asked string, readsText bool) (string, bool) {
+	allowed := command.LogKindAll
+	if readsText {
+		allowed = handler.LogKindOf(r)
+	}
+	switch asked {
+	case "":
+		if !readsText {
+			return "", true
+		}
+		return allowed, true
+	case command.LogKindApp:
+		return asked, true
+	case command.LogKindContainer:
+		if allowed != command.LogKindAll {
+			handler.WriteViewError(w, http.StatusForbidden, handler.CodeForbiddenField, "看容器输出的正文要 pod.logs.read")
+			return "", false
+		}
+		return asked, true
+	}
+	writeInvalidQuery(w, "kind 只能是 app（应用日志）或 container（容器输出）；不带时两类都要")
+	return "", false
 }
 
 // logsPage 日志列表的一页：Agent 的结果，加上这一页取的哪段时间、下一页从第几条起
@@ -182,9 +241,9 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params.SubAction = command.LogsHistogram
-	kind := q.Get("kind")
-	if kind != "" && kind != command.LogKindApp {
-		writeInvalidQuery(w, "kind 只能是 app（只数应用日志）；不带时两类都数")
+	// 按关键词数：容器日志要 pod.logs.read 才数进来
+	kind, ok := logSourceOf(w, r, q.Get("kind"), q.Get("query") != "")
+	if !ok {
 		return
 	}
 	filter := model.LogsFilter{Service: q.Get("service"), Namespace: q.Get("namespace"), Level: q.Get("level"), Query: q.Get("query"), EnvGroup: q.Get("env_group")}
@@ -192,9 +251,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		env := q.Get("env")
 		filter.Env = &env
 	}
-	if filter.Kind = kind; kind == "" && filter.Query != "" {
-		filter.Kind = handler.LogKindOf(r) // 按关键词数：容器日志要 pod.logs.read 才数进来
-	}
+	filter.Kind = kind
 	applyLogsFilter(&params, filter)
 	params.Scope = q.Get("scope")
 	if err := params.Validate(); err != nil {
@@ -213,6 +270,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		// Services 盖过 Agent 给的那一项：按（服务，环境）一行，带上同名时靠什么分开
 		Services []model.LogServiceFacet `json:"services"`
 		Window   model.DataWindow        `json:"window"`
+		Sources  logSources              `json:"sources"`
 	}
 	if err := json.Unmarshal(raw, &view.HistogramResult); err != nil {
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的柱图无法解析")
@@ -221,7 +279,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	if view.Environments == nil {
 		view.Environments = []logmodel.EnvironmentCount{} // 旧版 Agent 不带：没有环境选项
 	}
-	view.Services = model.LogServiceFacetsOf(view.HistogramResult.Services)
+	view.Services, view.Sources = model.LogServiceFacetsOf(view.HistogramResult.Services), logSourcesOf(params.Kind, &view.HistogramResult)
 	asOf := age.Or(time.Now()) // 这份结果是几点查的
 	view.Window = dataWindowOf(params.TimeWindow, asOf)
 	if params.Since == "" && params.StartTime == "" {

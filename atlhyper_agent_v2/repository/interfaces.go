@@ -256,6 +256,8 @@ type LogQueryOptions struct {
 	ExcludeNamespaces []string
 	// AppOnly 只要应用日志，不要容器日志（没有服务名的那些）；结果里另给没算进来的容器日志有几条
 	AppOnly bool
+	// ContainerOnly 只要容器日志（没有服务名的那些）
+	ContainerOnly bool
 }
 
 // LogQueryRepository Log 查询仓库（按需查询）

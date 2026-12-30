@@ -44,7 +44,7 @@ describe("数据旧了接到各块", () => {
   });
 
   it("日志柱图、错误列表与曲线", () => {
-    const logs = path.join(SRC, "ui", "logs", "LogHistogram.tsx");
+    const logs = path.join(SRC, "ui", "logs", "LogStrip.tsx");
     expect(signalAttrs(logs, read(logs), "QueryBlock")).toEqual([1, 0]);
     const errors = path.join(SHELL, "errors", "page.tsx");
     expect(signalAttrs(errors, read(errors), "QueryBlock")).toEqual([1, 0]);

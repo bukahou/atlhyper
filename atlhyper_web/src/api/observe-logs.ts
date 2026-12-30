@@ -30,7 +30,8 @@ export function queryLogs(params: {
   scope?: string;
   trace_id?: string;
   span_id?: string;
-  limit?: number;
+  kind?: "app" | "container";
+    limit?: number;
   offset?: number;
   since?: string;
   start_time?: string;
@@ -50,7 +51,7 @@ export function getLogsHistogram(params: {
   level?: string;
   scope?: string;
   query?: string;
-  kind?: "app";
+  kind?: "app" | "container";
   start_time?: string;
   end_time?: string;
 }, signal?: AbortSignal) {
