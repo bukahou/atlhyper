@@ -77,8 +77,8 @@ func (m *outsideMachine) takenOver(t *testing.T) {
 	if one := m.detail(t).Machine; one.OfficialPrograms || !one.FollowsChanges || one.Outdated || one.Switching {
 		t.Errorf("换过来之后：%s", asJSON(one))
 	}
-	if units := shell(t, "ls /etc/systemd/system | grep atlhyper-machine"); units != agentUnit {
-		t.Errorf("服务要只剩一个：%s", units)
+	if units := shell(t, "ls /etc/systemd/system | grep atlhyper-machine"); units != agentUnit+"\natlhyper-machine-update.path\natlhyper-machine-update.service" {
+		t.Errorf("服务要只剩一个，加上平时不跑、负责换程序的那一个：%s", units)
 	}
 	if programs := shell(t, "ls /opt/atlhyper-machine/bin"); programs != "atlhyper-agent" {
 		t.Errorf("程序要只剩一个：%s", programs)
