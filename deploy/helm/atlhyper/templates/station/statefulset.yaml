@@ -110,7 +110,11 @@ spec:
             - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/docker_related_config.xml, subPath: listen.xml, readOnly: true }
             - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/atlhyper.xml, subPath: server.xml, readOnly: true }
             - { name: clickhouse-config, mountPath: /etc/clickhouse-server/users.d/atlhyper.xml, subPath: users.xml, readOnly: true }
+            - { name: clickhouse-config, mountPath: /atlhyper/before-stop.sh, subPath: before-stop.sh, readOnly: true }
             - { name: no-token, mountPath: {{ $tokenDir }}, readOnly: true }
+          lifecycle:
+            preStop:
+              exec: { command: [bash, /atlhyper/before-stop.sh] }
           # 只听本机，kubelet 从外面连不到：在容器里面查。最多等十分钟：要先装载已有的数据
           startupProbe:
             exec: { command: [wget, -q, -O, /dev/null, "http://127.0.0.1:8123/ping"] }

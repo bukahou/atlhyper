@@ -11,7 +11,7 @@
 // 落盘由本程序掐点，不靠 ClickHouse 自己到时间落（那只留作本程序不在时的后手）：查询先定下读盘上哪些块、再去读内存，
 // 中间正好落了盘的话，这一段两边都读不到，会凭空少一分钟的数。经 ClickHouseStore.Alone 与自己的查询错开就不会。
 //
-// 正常关停时，ClickHouse 停之前先落完（Drain）；它被强行结束、断电时，内存里没落的那一段就没有了。
+// 正常关停时，ClickHouse 停之前先落完（安装包的 files/clickhouse-before-stop.sh）；它被强行结束、断电时，内存里没落的那一段就没有了。
 package memorytables
 
 import (

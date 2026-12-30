@@ -183,6 +183,25 @@ data:
         </default>
       </profiles>
     </clickhouse>
+  before-stop.sh: |
+    #!/bin/bash
+    # Pod 要停时由 K8s 在 ClickHouse 的容器里起：把内存里的数据写到盘上。它做完了，ClickHouse 才会收到停的信号。
+    # 新到的监控数据先放在内存表（Buffer）里，24.8 停的时候不会自己写到盘上（26.8 会）。
+    #
+    # ⛔ 不能放在别的容器的停前钩子里：ClickHouse 只等采集器退出，不等别的容器的钩子做完。
+    # 采集器正同时在退出，手里的还在往里写。它最后才关健康检查的口：连不上了，就是写完了。
+    
+    for ((waited = 0; waited < 40; waited++)); do
+      (: </dev/tcp/127.0.0.1/13133) 2>/dev/null || break
+      sleep 1
+    done
+    
+    tables=$(clickhouse-client --query "SELECT concat(database, '.', name) FROM system.tables WHERE engine = 'Buffer'") || exit 1
+    failed=0
+    for table in $tables; do
+      clickhouse-client --query "OPTIMIZE TABLE $table" || failed=1 # 对内存表来说就是写到盘上
+    done
+    exit $failed
 ---
 # Source: atlhyper/templates/master/pvc.yaml
 apiVersion: v1
@@ -711,7 +730,7 @@ spec:
         app.kubernetes.io/component: station
       annotations:
         # ClickHouse 的配置用 subPath 挂载，ConfigMap 改了 Pod 里的文件不会跟着变：靠这一行让 Pod 重建
-        checksum/config: f05aa269ee34dd0ffabe28253cee5d326e898f9c6dca281c58e962820f2b9707
+        checksum/config: c60e2990fc915354a86148bad08050767b02daa682ea9b52286586d4cc6d32f8
         checksum/secret: <密钥的校验和>
     spec:
       serviceAccountName: atlhyper-station
@@ -775,10 +794,6 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
-          # Pod 要停时各容器的停前钩子先一起跑，再按顺序停：采集器、ClickHouse、本容器。在这里等 ClickHouse 内存里的数据落完
-          lifecycle:
-            preStop:
-              exec: { command: [/app/atlhyper-station, drain-memory] }
           ports:
             - { name: health, containerPort: 8082 }
           env:
@@ -866,7 +881,11 @@ spec:
             - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/docker_related_config.xml, subPath: listen.xml, readOnly: true }
             - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/atlhyper.xml, subPath: server.xml, readOnly: true }
             - { name: clickhouse-config, mountPath: /etc/clickhouse-server/users.d/atlhyper.xml, subPath: users.xml, readOnly: true }
+            - { name: clickhouse-config, mountPath: /atlhyper/before-stop.sh, subPath: before-stop.sh, readOnly: true }
             - { name: no-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+          lifecycle:
+            preStop:
+              exec: { command: [bash, /atlhyper/before-stop.sh] }
           # 只听本机，kubelet 从外面连不到：在容器里面查。最多等十分钟：要先装载已有的数据
           startupProbe:
             exec: { command: [wget, -q, -O, /dev/null, "http://127.0.0.1:8123/ping"] }
