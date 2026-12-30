@@ -1,0 +1,33 @@
+/** 全集群的变更时间线（/changes）的中文文案，并进 resources.changesPage。日文在 ui-changes-ja.ts，英文在 ui-changes-en.ts */
+export const changesPageZh = {
+  crumb: "变更",
+  title: "变更",
+  desc: "集群里的发布、扩缩容、改配置、定时任务、AtlHyper 下发的操作与 AtlHyper 自己的设置修改，最新的在前。每条写明来源。",
+  allOf: "全部变更 →",
+  allNamespaces: "全部命名空间",
+  namespace: "命名空间",
+  allKinds: "全部种类",
+  kind: "种类",
+  origin: "来源",
+  allOrigins: "全部来源",
+  entity: "只看：{entity}",
+  clearEntity: "看全部对象",
+  total: "这段时间共 {n} 条，同一次发布的合成一行",
+  windowFixed: "{from} 到 {to}（事件的时间轴）",
+  windowRange: "{from} 到 {to}",
+  windowEntity: "这个对象最近 30 天",
+  more: "往前再看 {n} 行",
+  refresh: "刷新",
+  empty: "这段时间没有变更。",
+  /** 按天分段：今天、昨天，其余写日期与星期；一天几条、平常事几条 */
+  today: "今天",
+  yesterday: "昨天",
+  dayCount: "{n} 条",
+  routine: "平常事 {n} 条",
+  routineKinds: { job_finished: "作业跑完 {n}", cronjob_started: "定时任务开始 {n}", scale: "HPA 伸缩 {n}" } as Record<string, string>,
+  kinds: {
+    rollout: "发布", scale: "扩缩容", config_changed: "改了 ConfigMap / Secret", cronjob_started: "定时任务开始", job_finished: "Job 结束",
+    node_cordoned: "节点封锁", node_uncordoned: "节点解除封锁", node_rebooted: "节点重启", node_nic_down: "节点网卡断开", command: "AtlHyper 下发的操作", plan_executed: "方案执行", plan_rolled_back: "方案改回",
+    setting_changed: "AtlHyper 的设置", pod_image_changed: "Pod 镜像就地改动",
+  } as Record<string, string>,
+};
