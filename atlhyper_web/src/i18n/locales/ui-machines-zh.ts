@@ -8,13 +8,10 @@ import { machineProgramZh } from "./ui-machine-program-zh";
 import { machineScriptsZh } from "./ui-machine-scripts-zh";
 
 export const machinesZh = {
-  title: "不在集群里的机器",
   count: "{n} 台",
-  countSilent: "{n} 台 · {silent} 台没有声音",
   add: "加一台机器",
   empty: "虚拟机、裸机、开发机也可以放进来一起看：在那台机器上跑一条命令，就有它的 CPU、内存、磁盘、网卡和温度。",
   noReading: "—",
-  cols: { machine: "机器", os: "系统", cpu: "CPU", memory: "内存", disk: "磁盘", status: "状态" },
   scripts: machineScriptsZh,
   containers: machineContainersZh,
   logs: machineLogsZh,
@@ -96,7 +93,7 @@ export const machinesZh = {
     lead: "不在 K8s 里的机器，每台一枚令牌，只能送它自己的数据，看不到任何东西。",
     empty: "还没有。",
     cluster: "集群",
-    cols: { machine: "机器", token: "登记与令牌", last: "最近一次数据", more: "" },
+    cols: { machine: "机器", last: "最近一次数据", more: "" },
     added: "{date} 登记",
     addedBy: "{date} 由 {who} 登记",
     rotated: "令牌 {date} 换过",
@@ -106,7 +103,7 @@ export const machinesZh = {
   page: {
     tag: "不在集群里",
     notFound: "这个集群下面没有叫 {name} 的机器。",
-    back: "回到基础设施",
+    back: "回到节点与机器",
     silent: "{span}没有声音了，最近一次数据在 {at}。可能关机了、断网了，或监控程序停了，从这里分不出来。",
     lastDisk: "磁盘上一次是 {pct}%。",
     /** 有数据时，要看的几样写成一句 */

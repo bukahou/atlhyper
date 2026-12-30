@@ -26,7 +26,9 @@ export async function queryLogs(
       service: singleSelected(params.services),
       namespace: params.namespace,
       env: params.env,
+      env_group: params.envGroup || undefined,
       scope: singleSelected(params.scopes),
+      kind: params.kind,
       limit: params.limit,
       offset: params.offset,
       since: params.since,
@@ -67,6 +69,7 @@ export async function queryLogHistogram(
       service: singleSelected(params.services),
       namespace: params.namespace,
       env: params.env,
+      env_group: params.envGroup || undefined,
       scope: singleSelected(params.scopes),
       kind: params.kind,
       since: params.since,
@@ -87,11 +90,7 @@ export async function queryLogHistogram(
     namespaces: histogram?.namespaces,
     environments: histogram?.environments,
     containerLogs: histogram?.containerLogs,
+    sources: histogram?.sources,
     window: histogram?.window,
   };
-}
-
-/** 日志摘要（最近 5 分钟的计数） */
-export async function getLogsSummary(clusterId: string, signal?: AbortSignal) {
-  return (await observeApi.getLogsSummary(clusterId, signal)).data.data;
 }

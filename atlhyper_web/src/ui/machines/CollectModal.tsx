@@ -12,21 +12,23 @@ import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 import { Note } from "@/ui/primitives/layout";
 import { CollectFields, draftOf } from "./CollectFields";
-import { filesOf } from "./collect-text";
+import { addsFiles, filesOf } from "./collect-text";
 import { RerunCommand } from "./RerunCommand";
 
 export function CollectModal({ machine: m, clusterId, onClose }: { machine: Machine; clusterId: string; onClose: () => void }) {
   const { t } = useI18n();
   const s = t.ui.machines.collect;
   const [draft, setDraft] = useState(() => draftOf(m.collect));
+  const [before] = useState(m.collect.files); // 存好之后 m 就是新的了
   const publicUrl = useQuery(machinesQuery(clusterId)).data?.publicUrl;
   const save = useMutation(updateMachineMutation());
   const problem = fieldProblemOf(save.error);
   if (save.isSuccess) {
+    const named = m.followsChanges && addsFiles(before, filesOf(draft.files));
     return (
       <Modal title={fill(s.savedTitle, { name: m.name })} onClose={onClose} footer={<Btn onClick={onClose}>{t.ui.common.close}</Btn>}>
-        <p className="sm">{fill(m.followsChanges ? s.switching : s.rerun, { name: m.name })}</p>
-        {!m.followsChanges && <RerunCommand publicUrl={publicUrl ?? ""} />}
+        <p className="sm">{fill(named ? s.addedFiles : m.followsChanges ? s.switching : s.rerun, { name: m.name })}</p>
+        {(named || !m.followsChanges) && <RerunCommand publicUrl={publicUrl ?? ""} />}
       </Modal>
     );
   }

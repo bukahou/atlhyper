@@ -23,7 +23,6 @@ export const programsJa: typeof programsZh = {
     leavingBack: "元のプログラムに戻ります…",
     signingIn: "先にログインしてください。終わると接続を続けます…",
     retry: "もう一度",
-    toAccount: "マイアカウントへ",
     failedTitle: "接続できませんでした",
     failures: {
       expired: "この接続は期限切れか、アドレスが不完全です。元のプログラムに戻って、もう一度接続してください。",

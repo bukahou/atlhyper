@@ -30,7 +30,12 @@ func (f *fakeChangesSvc) ListChanges(_ context.Context, q model.ChangeListQuery)
 
 func (f *fakeChangesSvc) ListChangeRows(ctx context.Context, q model.ChangeListQuery) (*model.ChangeRowsResponse, error) {
 	out, err := f.ListChanges(ctx, q)
-	return &model.ChangeRowsResponse{Rows: changes.ReleaseRows(out.Items), Total: out.Total, Filters: out.Filters}, err
+	res := &model.ChangeRowsResponse{Rows: changes.ReleaseRows(out.Items), Total: out.Total, Filters: out.Filters}
+	if q.Zone != nil { // 头一条当平常事
+		res.Days = []model.ChangeDay{{Date: "2026-11-30", Rows: res.Rows[1:], Routine: res.Rows[:1], Kinds: []model.ChangeCount{{Kind: res.Rows[0].Items[0].Kind, Count: 1}}}}
+		res.Rows = []model.ChangeRow{}
+	}
+	return res, err
 }
 
 func (f *fakeChangesSvc) LatestChangeAt(context.Context, string, string) (map[string]time.Time, error) {
@@ -66,6 +71,14 @@ func TestChanges_Defaults(t *testing.T) {
 	}
 	if g.WithActor {
 		t.Error("访客不该看到操作人")
+	}
+}
+
+func TestChanges_WithoutRoutine(t *testing.T) {
+	for query, want := range map[string]bool{"cluster_id=c1": false, "cluster_id=c1&without_routine=true": true} {
+		if _, svc := callChanges(t, query, middleware.RoleMember, false); svc.got.WithoutRoutine != want {
+			t.Errorf("%s：%v", query, svc.got.WithoutRoutine)
+		}
 	}
 }
 
@@ -194,6 +207,34 @@ func TestChanges_NamesForPages(t *testing.T) {
 	middleware.WithPeopleNames(pageNames{})(http.HandlerFunc(h.List)).ServeHTTP(rec, req)
 	if body := rec.Body.String(); !strings.Contains(body, `"actor":"lin@example.com"`) || !strings.Contains(body, `"actor":"bob"`) || strings.Contains(body, "#7") {
 		t.Errorf("%s", body)
+	}
+}
+
+// 按天分段：时区认 IANA 名，写错的拒绝；分在平常事里的一条，谁做的照样换成邮箱，收发合规格
+func TestChanges_ByDay(t *testing.T) {
+	svc := &fakeChangesSvc{items: []model.ChangeItem{
+		{ID: "cmd:1", At: "2026-11-30T04:00:00Z", Kind: "command", Actor: "#7", Detail: json.RawMessage(`{}`), Source: "atlhyper", Origin: "atlhyper"},
+		{ID: "cmd:2", At: "2026-11-30T03:00:00Z", Kind: "command", Actor: "#7", Detail: json.RawMessage(`{}`), Source: "atlhyper", Origin: "atlhyper"},
+	}}
+	h := NewChangesHandler(svc)
+	h.now = func() time.Time { return hNow }
+	call := func(query string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/changes?cluster_id=c1&by_day=true"+query, nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{Level: middleware.RoleOperator, UserID: 1}))
+		rec := httptest.NewRecorder()
+		middleware.WithPeopleNames(pageNames{})(http.HandlerFunc(h.List)).ServeHTTP(rec, req)
+		return rec
+	}
+	rec := call("&tz=Asia/Tokyo")
+	if rec.Code != http.StatusOK || svc.got.Zone.String() != "Asia/Tokyo" {
+		t.Fatalf("%d %s，时区 %v", rec.Code, rec.Body, svc.got.Zone)
+	}
+	contract.AssertValid(t, http.MethodGet, "/api/v2/changes", http.StatusOK, rec.Body.Bytes())
+	if n := strings.Count(rec.Body.String(), "lin@example.com"); n != 2 {
+		t.Errorf("两条都写邮箱：%d\n%s", n, rec.Body)
+	}
+	if rec := call("&tz=%2B09:00"); rec.Code != http.StatusBadRequest {
+		t.Errorf("偏移写法不认：%d", rec.Code)
 	}
 }
 

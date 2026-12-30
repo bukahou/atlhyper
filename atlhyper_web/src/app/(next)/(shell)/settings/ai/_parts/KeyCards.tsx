@@ -28,7 +28,7 @@ export function KeyCards({ keys, models, canWrite, onEdit, onDelete }: { keys: A
             {canWrite ? (
               <>
                 <Btn small onClick={() => onEdit(key)}>{t.ui.common.edit}</Btn>
-                <Btn small variant="ghost" onClick={() => onDelete(key)}>{t.ui.common.delete}</Btn>
+                <span className="end"><Btn small variant="ghost" onClick={() => onDelete(key)}>{t.ui.common.delete}</Btn></span>
               </>
             ) : (
               <LockedAction need="ai.settings.write">{t.ui.common.edit}</LockedAction>

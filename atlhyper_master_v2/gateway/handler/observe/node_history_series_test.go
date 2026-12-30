@@ -50,22 +50,24 @@ func TestNodeHistoryFromTimeline_SkipsPending(t *testing.T) {
 	}
 }
 
-// 系统盘是 LVM 卷时读写取不到：响应写明原因，页面不留一张空图
-func TestDiskIOUnavailable_LVMVolume(t *testing.T) {
-	lvm := metrics.NodeMetrics{NodeName: "n1", Disks: []metrics.NodeDisk{{Device: "/dev/sda1", MountPoint: "/boot"}, {Device: "/dev/mapper/vg0-root", MountPoint: "/"}}}
-	plain := metrics.NodeMetrics{NodeName: "n2", Disks: []metrics.NodeDisk{{Device: "/dev/nvme0n1p2", MountPoint: "/"}}}
-	otel := &cluster.OTelSnapshot{MetricsNodes: []metrics.NodeMetrics{lvm, plain}}
-	if got := diskIOUnavailable(otel, "n1"); got != model.DiskIOUnavailableLVM {
-		t.Errorf("LVM 卷：%q", got)
-	}
-	if got := diskIOUnavailable(otel, "n2"); got != "" {
-		t.Errorf("普通分区：%q", got)
-	}
-	plain.Disks[0].Device, plain.Disks[0].IOUnknown = "/dev/root", true
-	if got := diskIOUnavailable(otel, "n2"); got != model.DiskIOUnavailableRoot {
-		t.Errorf("只写着 /dev/root、认不出是哪块盘：%q", got)
-	}
-	if got := diskIOUnavailable(nil, "n1"); got != "" {
-		t.Errorf("没有快照：不下结论 %q", got)
+// 拆开的几条合起来就是那条总的；两层（时间线、预聚合）给同一组曲线
+func TestNodeHistory_SplitAddsUp(t *testing.T) {
+	at := time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC)
+	node := metrics.NodeMetrics{NodeName: "n1", CPU: metrics.NodeCPU{UsagePct: 60, UserPct: 40, SystemPct: 10, IOWaitPct: 5},
+		Disks:    []metrics.NodeDisk{{Device: "/dev/sda1", MountPoint: "/", ReadBytesPerSec: 30, WriteBytesPerSec: 12}},
+		Networks: []metrics.NodeNetwork{{Interface: "eth0", Up: true, RxBytesPerSec: 10, TxBytesPerSec: 4}}}
+	want := map[string]float64{"cpu": 60, "cpuUser": 40, "cpuSystem": 10, "cpuIOWait": 5, "cpuOther": 5, "diskIO": 42, "diskRead": 30, "diskWrite": 12, "network": 14, "netRx": 10, "netTx": 4}
+	for name, data := range map[string]map[string][]model.TimeSeriesPoint{
+		"时间线": buildNodeHistoryFromTimeline([]cluster.OTelEntry{{Timestamp: at, Snapshot: &cluster.OTelSnapshot{MetricsNodes: []metrics.NodeMetrics{node}}}}, "n1"),
+		"预聚合": buildNodeHistoryFromConcentrator([]cluster.NodeMetricsPoint{{Timestamp: at, CPUPct: 60, UserPct: 40, SystemPct: 10, IOWaitPct: 5, DiskReadBps: 30, DiskWriteBps: 12, NetRxBps: 10, NetTxBps: 4}}),
+	} {
+		if len(data) != len(nodeHistoryKeys) {
+			t.Errorf("%s 有 %d 条，要 %d 条", name, len(data), len(nodeHistoryKeys))
+		}
+		for key, v := range want {
+			if len(data[key]) != 1 || data[key][0].Value != v {
+				t.Errorf("%s 的 %s = %+v，要 %v", name, key, data[key], v)
+			}
+		}
 	}
 }

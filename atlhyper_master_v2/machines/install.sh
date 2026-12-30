@@ -14,10 +14,15 @@
 # What the service is allowed to do depends on what was chosen, see give_permissions below. It has no privileges at all, unless
 # containers were chosen: using the socket of Docker and reading its log files is as much as root may do.
 #
+# It reads the log files that were chosen when this script ran, and no others, whatever AtlHyper asks for later. They are written
+# down in /etc/atlhyper-machine/files, which only root can change. To have one more file read, run this script again; to have one
+# less read, changing it in the web UI is enough. The system log and the logs of containers are read when they were chosen.
+#
 # That service cannot replace its own program. When an administrator updates the machine in the web UI, it downloads the newer
 # program, and a second service, which is root and otherwise not running, puts it in place. That one trusts nobody but the signature:
 # it takes no commands and no addresses, only a newer program that the AtlHyper project has signed, and goes back to the one before
-# when the new one does not work. AtlHyper cannot make this machine run anything else, whoever controls it.
+# when the new one does not work. AtlHyper cannot make this machine run anything else, whoever controls it. The exception is this
+# script itself: it comes from AtlHyper and runs as root, so whoever controls AtlHyper while you run it controls this machine.
 #
 # A small command, atlhyper-run, notes the runs of scripts started by cron. Everything is in the places below, under names of its
 # own: a node_exporter or a Collector that is on this machine already is neither used nor touched, not when removing either.
@@ -61,7 +66,7 @@ fail() {
   exit 1
 }
 
-usage() { sed -n '2,23s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '2,28s/^# \{0,1\}//p' "$0"; }
 
 parse_arguments() {
   while [ $# -gt 0 ]; do
@@ -195,6 +200,17 @@ read_plan() {
   plan file >"$work/files"
 }
 
+# named_files writes down which log files may be read from now on, and where links among them lead to right now
+named_files() {
+  program=$work/new/bin/atlhyper-agent
+  [ -x "$program" ] || program=$PROGRAMS/bin/atlhyper-agent
+  "$program" named-files <"$work/files" >"$work/named-files" 2>"$work/error" ||
+    fail "the list of log files that may be read cannot be written" "$(cat "$work/error")"
+  [ -s "$work/named-files" ] || return 0
+  say "These log files may be read from now on, and no others. To add one later, run this again:"
+  sed -n 's/^file=/  /p; s/^link=/    this is a link; read are files in /p' "$work/named-files"
+}
+
 has_group() { grep -q "^$1:" /etc/group; }
 
 # give_permissions decides which groups and which privilege the service gets. What was not chosen gets nothing
@@ -279,6 +295,7 @@ write_settings() {
     port_before APPS_GRPC_PORT
     docker_address
   } >"$work/settings/agent.env"
+  cp "$work/named-files" "$work/settings/files"
 }
 
 # DynamicUser= also makes every file of the system read-only for the service, and hides nothing of it: the file systems have to be
@@ -465,6 +482,7 @@ say_what_is_collected() {
     case $state in
       ok) say "Collecting $file." ;;
       missing) say "No such file yet: $file. It is read as soon as there is one." ;;
+      not_allowed) say "Not read: $file. When this script ran, it was not chosen or led to another place." ;;
       denied) say "Not allowed to read $file. Other users have to be able to read it, or on Debian and Ubuntu the group adm." ;;
     esac
   done
@@ -571,6 +589,7 @@ main() {
   read_plan
   check_space
   get_program
+  named_files
   give_permissions
   decide_updates
   write_settings

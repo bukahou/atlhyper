@@ -1,0 +1,28 @@
+/* 服务的图标与名字、环境的标签、最上面选环境的那一排。
+   一个应用里的七种颜色：深底上色弱也分得清（校验过），顺序不改——第几种由后端定 */
+:root{--svc-0:#7C838D;--svc-1:#338ced;--svc-2:#e76624;--svc-3:#00a888;--svc-4:#d28e05;--svc-5:#e24d8b;--svc-6:#0aac23;--svc-7:#9887ef}
+.hue0{--svc:var(--svc-0)} .hue1{--svc:var(--svc-1)} .hue2{--svc:var(--svc-2)} .hue3{--svc:var(--svc-3)} .hue4{--svc:var(--svc-4)} .hue5{--svc:var(--svc-5)} .hue6{--svc:var(--svc-6)} .hue7{--svc:var(--svc-7)}
+.tile{width:22px;height:22px;border-radius:6px;flex:none;display:inline-grid;place-items:center;vertical-align:middle;font:700 11.5px/1 var(--f-mono);font-style:normal;color:#0A0B0D;background:var(--svc)}
+.tile[data-mark]::before{content:attr(data-mark)}
+.tile.sm{width:18px;height:18px;border-radius:5px;font-size:10.5px}
+.tile.other{background:none;border:1.5px solid var(--fg3);color:var(--fg2);font-size:10px} .tile.other.sm{font-size:9px}
+.tile .ic{width:12px;height:12px} .tile.sm .ic{width:10px;height:10px}
+.svc{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+.svc-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.svc-name b{font:500 13px/1.4 var(--f-ui)} .svc-name small{font-size:12px;color:var(--fg3)}
+.env{flex:none;font-size:11.5px;line-height:1.5;border-radius:5px;padding:0 7px;border:1px solid var(--line2);color:var(--fg2);white-space:nowrap}
+.env.p{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color:color-mix(in srgb,var(--accent) 65%,var(--fg))}
+/* 选环境：这一页用不上时变灰，旁边说一句 */
+.envs{display:flex;align-items:center;gap:10px;min-width:0}
+.envs .seg button{gap:7px} .envs .seg button > i{width:7px;height:7px;border-radius:2px;background:var(--fg3)} .envs .seg button.p > i{background:var(--accent)}
+.envs .seg em{font:500 11px/1 var(--f-mono);font-style:normal;background:var(--crit-bg);color:var(--crit-ink);border-radius:8px;padding:3px 6px}
+.envs.off .seg button{color:var(--fg4);cursor:default} .envs.off .seg [aria-pressed="true"]{background:none;color:var(--fg4)} .envs.off .seg button > i{background:var(--fg4)}
+.envs > small{font-size:12px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .envs .seg{margin-left:0}
+/* 顶栏还要放时间范围时地方不够：那一句停上去看 */
+@media(max-width:1640px){.top:has(> .seg) .envs > small{display:none}}
+/* 菜单：问 AtlHyper 在最上面；应用、机器各一组 */
+.ask-btn{flex:none;display:flex;align-items:center;gap:10px;height:36px;margin:2px 0 4px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);font-size:13.5px;font-weight:500} .ask-btn:hover,.ask-btn.on{background:var(--raised)} .ask-btn .ic{color:var(--accent)}
+.nav-grp{padding:10px 10px 3px;font-size:11.5px;color:var(--fg3)}
+.obj-tile{display:inline-flex;margin-right:8px;vertical-align:-3px} .what-line{display:flex;align-items:baseline;gap:2px 8px} .what-line > a{min-width:0} .what-line > :not(a){flex:none} .what-line .obj-tile{margin:0;align-self:center}
+.svc-title{display:inline-flex;align-items:center;gap:10px}

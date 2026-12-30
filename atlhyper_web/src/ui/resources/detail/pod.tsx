@@ -11,6 +11,8 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { podSeriesQuery } from "@/queries/pod-series";
 import { PodSeriesCard } from "@/ui/charts/PodSeriesCard";
+import { SharedMoment } from "@/ui/charts/shared-moment";
+import { Tiles } from "@/ui/infra/Tile";
 import { useUiRange } from "@/ui/hooks/useUiRange";
 import { windowRangeOf } from "@/ui/hooks/windowRange";
 import { fill } from "@/ui/format/template";
@@ -47,10 +49,12 @@ export function PodBody({ x }: { x: PodDetail }) {
         />
       </Section>
       <Section title={t.ui.podSeries.drawerTitle}>
-        <div className="col">
-          <PodResourceChart namespace={x.namespace} name={x.name} metric="cpu" />
-          <PodResourceChart namespace={x.namespace} name={x.name} metric="memory" />
-        </div>
+        <SharedMoment>
+          <Tiles className="pod-plots">
+            <PodResourceChart namespace={x.namespace} name={x.name} metric="cpu" />
+            <PodResourceChart namespace={x.namespace} name={x.name} metric="memory" />
+          </Tiles>
+        </SharedMoment>
       </Section>
       <Section title={d.containers}>
         {x.containers.map((c) => (
@@ -88,5 +92,5 @@ function PodResourceChart({ namespace, name, metric }: { namespace: string; name
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
   const query = useQuery(podSeriesQuery(clusterId, namespace, name, metric, windowRangeOf(range)));
-  return <PodSeriesCard query={query} metric={metric} scope="pod" className="" />;
+  return <PodSeriesCard query={query} metric={metric} scope="pod" />;
 }

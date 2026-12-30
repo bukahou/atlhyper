@@ -6,6 +6,9 @@
  * 没有看容器日志的权限（pod.logs.read）时后端不给它们，这里写明另有几条、要什么权限。
  * 暂停时显示的还是上一组条件的占位结果（waiting）：不显示它，先显示加载中，等这组条件的结果回来。
  */
+import type { IdentityLookup } from "@/ui/identity/directory";
+import { useIdentity } from "@/ui/identity/useIdentity";
+import { ServiceName } from "@/ui/identity/ServiceName";
 import { useState, type CSSProperties } from "react";
 import { rowTime } from "@/ui/format/time";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
@@ -13,15 +16,18 @@ import type { LogEntry, LogQueryResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { fill } from "@/ui/format/template";
-import { grouped } from "@/ui/format/number";
+import { grouped, msText } from "@/ui/format/number";
 import { Btn, Skeleton, Tag } from "@/ui/primitives/basic";
 import { containerLogsNote, listHint, rowTimes } from "@/ui/logs/list-hint";
 import { logLevelTone } from "@/ui/logs/log-level";
-import { logOrigin, logSource } from "@/ui/logs/log-source";
+import { logEnvironment, logNamespace, logOrigin, logSource } from "@/ui/logs/log-source";
 import { Kv } from "@/ui/primitives/layout";
 import { Locked, NeedText } from "@/ui/states/Locked";
 import type { UiRange } from "@/ui/hooks/useUiRange";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+
+/** 正文里已经写着路径的不再写一遍 */
+const pathToAdd = (e: LogEntry) => (e.request?.path && !e.body.includes(e.request.path) ? e.request.path : "");
 
 function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onToggle: () => void; withDate: boolean }) {
   const { t } = useI18n();
@@ -30,11 +36,13 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
   const attrs = Object.entries(e.attributes ?? {});
   return (
     <>
-      <button type="button" className={`logrow${open ? " open" : ""}${withDate ? " dated" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
+      <button type="button" className={`logrow lv-${e.level}${open ? " open" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
+        <i role="img" aria-label={s.levels[e.level] ?? e.severity} title={s.levels[e.level] ?? e.severity} />
         <span className="num">{rowTime(e.timestamp, withDate, true)}</span>
-        <Tag tone={logLevelTone(e.level)}>{s.levels[e.level] ?? e.severity}</Tag>
-        <span className="mono mut">{logSource(e)}</span>
-        <code>{e.body}</code>
+        {e.serviceName ? <ServiceName name={e.serviceName} namespace={logNamespace(e)} environment={logEnvironment(e)} small /> : <span className="mono mut">{logSource(e)}</span>}
+        <code>{e.body}{pathToAdd(e) && <small> {pathToAdd(e)}</small>}</code>
+        <span className={`req${e.request?.failed ? " crit" : ""}`}>{e.request && [e.request.method, e.request.status].filter(Boolean).join(" ")}</span>
+        <span className="took">{e.request?.durationMs != null && msText(e.request.durationMs, t.ui.services.units)}</span>
       </button>
       {open && (
         <div className="logdetail">
@@ -42,6 +50,7 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
             rows={[
               [s.fields.time, <span key="t" className="mono">{times.local}</span>],
               [s.fields.timeUtc, <span key="u" className="mono mut2">{times.utc}</span>],
+              [s.fields.level, <Tag key="l" tone={logLevelTone(e.level)}>{s.levels[e.level] ?? e.severity}</Tag>],
               [s.fields.service, <span key="s" className="mono">{e.serviceName || "—"}</span>],
               ...logOrigin(e).map(([field, value]): [string, React.ReactNode] => [s.fields[field], <span key={field} className="mono">{value}</span>]),
               [s.fields.scope, <span key="c" className="mono">{e.scopeName || "—"}</span>],
@@ -56,8 +65,11 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
   );
 }
 
+/** 图标占几个字符的宽 */
+const ICON_CHARS = 3;
+
 /** 服务名（或 Pod 名）那一列给多宽（字符数）：放得下列出来的最长的那个，太长的到此为止、用省略号 */
-const serviceColumn = (rows: LogEntry[]) => Math.min(36, Math.max(10, ...rows.map((e) => logSource(e).length))) + 1;
+const serviceColumn = (rows: LogEntry[], identityOf: IdentityLookup) => Math.min(36, Math.max(10, ...rows.map((e) => (e.serviceName ? identityOf({ name: e.serviceName, namespace: logNamespace(e), environment: logEnvironment(e) }).short.length + ICON_CHARS : logSource(e).length)))) + 1;
 
 type Pages = InfiniteData<LogQueryResult, unknown>;
 
@@ -92,6 +104,7 @@ export function LogList({
   /** 现在筛着时给 */
   onClearFilters?: () => void;
 }) {
+  const identityOf = useIdentity();
   const { t } = useI18n();
   const s = t.ui.logs;
   const can = useCan();
@@ -114,7 +127,7 @@ export function LogList({
   // 后端不再给下一页、而这段时间里还有更多：到了能翻的上限
   const capped = last !== undefined && last.nextOffset == null && rows.length < total;
   return (
-    <section className="card c9" style={{ "--svc": `${serviceColumn(rows)}ch` } as CSSProperties}>
+    <section className={`card c9 loglist${rows.some((e) => e.request) ? "" : " plain"}`} style={{ "--svc": `${serviceColumn(rows, identityOf)}ch` } as CSSProperties}>
       <header className="card-hd">
         <h2>{s.list.title}</h2>
         <span>{listHint({ total, shown: rows.length, pausedTo: paused === null ? null : rowTime(paused, withDate) }, s.list)}</span>

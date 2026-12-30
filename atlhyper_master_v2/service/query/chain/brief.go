@@ -16,7 +16,7 @@ import (
 const usualCells = 3
 
 func emptyBrief() model.ChainBrief {
-	return model.ChainBrief{Impact: []model.Phrase{}, Known: []model.Phrase{}, Nearby: []model.Phrase{}}
+	return model.ChainBrief{Impact: []model.Phrase{}, Nearby: []model.Phrase{}}
 }
 
 // LineReader 一个指标上的告警线；没有为 nil
@@ -37,10 +37,6 @@ func WithBrief(c *model.IncidentChain, detail *aiops.IncidentDetail, line LineRe
 			c.Brief.Line = line(focus.Metric.Key)
 		}
 		c.Brief.Impact = append(c.Brief.Impact, laneImpact(focus, focus)...)
-		live := detail.State == aiops.StateWarning || detail.State == aiops.StateIncident
-		if p := knownOf(focus, c.Timestamps, live && detail.Clearing == nil); p != nil {
-			c.Brief.Known = append(c.Brief.Known, *p)
-		}
 	}
 	if len(c.Brief.Impact) == 0 { // 出问题的那一环上没有可数的（Pod、节点）：看别的有问题的一环有没有请求失败
 		for i := range c.Lanes {
@@ -51,13 +47,6 @@ func WithBrief(c *model.IncidentChain, detail *aiops.IncidentDetail, line LineRe
 				}
 			}
 		}
-	}
-	if s := c.Brief.Suspect; s != nil {
-		code, params := insight.CodeIncidentKnownDeployPlain, map[string]any{"name": s.Name, "at": s.At}
-		if s.To != "" {
-			code, params["to"] = insight.CodeIncidentKnownDeploy, s.To
-		}
-		c.Brief.Known = append(c.Brief.Known, model.NewPhrase(code, params))
 	}
 }
 
@@ -154,39 +143,6 @@ func laneImpact(l, focus *model.ChainLane) []model.Phrase {
 		}
 	}
 	return out
-}
-
-// knownOf 出问题的指标从多少升到多少、几点开始：进行中、现在仍比平时高的写现在的值，其余写最高的；
-// 没有比平时高过、没有起点、没有曲线、不是比例或时延的不写
-func knownOf(l *model.ChainLane, times []string, live bool) *model.Phrase {
-	if l.Metric == nil || l.OnsetIndex == nil || l.Peak == nil {
-		return nil
-	}
-	to := l.Peak.Value
-	from, usual := usualOf(l)
-	if live && usual && l.Current != nil && l.Current.Value > from {
-		to = l.Current.Value
-	}
-	if usual && to <= from {
-		return nil
-	}
-	at := times[*l.OnsetIndex]
-	var p model.Phrase
-	switch l.Metric.Key {
-	case model.ChainMetricServiceErrorRate, model.ChainMetricIngressErrorRate:
-		p = model.NewPhrase(insight.CodeIncidentKnownErrorRateAt, map[string]any{"toPct": round1(to), "at": at})
-		if usual {
-			p = model.NewPhrase(insight.CodeIncidentKnownErrorRate, map[string]any{"fromPct": round1(from), "toPct": round1(to), "at": at})
-		}
-	case model.ChainMetricServiceP95:
-		p = model.NewPhrase(insight.CodeIncidentKnownLatencyAt, map[string]any{"toMs": to, "at": at})
-		if usual {
-			p = model.NewPhrase(insight.CodeIncidentKnownLatency, map[string]any{"fromMs": from, "toMs": to, "at": at})
-		}
-	default:
-		return nil
-	}
-	return &p
 }
 
 // abnormalEndOf 出问题到哪一刻为止：进行中的到时间轴终点（to，不含），已回落、正在确认的到回落那一刻，其余到异常结束

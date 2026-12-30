@@ -19,7 +19,7 @@ import { TraceTable } from "@/ui/traces/TraceTable";
 import { uiRangeParams, useRangeCrossesDays, useUiRange } from "@/ui/hooks/useUiRange";
 
 /** env：与详情同一个环境（空串 = 未标环境；undefined = 不按环境筛） */
-export function ServiceSlowTraces({ service, namespace, env }: { service: string; namespace: string; env?: string }) {
+export function ServiceSlowTraces({ service, namespace, env, className }: { service: string; namespace: string; env?: string; className: string }) {
   const { t } = useI18n();
   const s = t.ui.services.detail.slow;
   const can = useCan();
@@ -29,7 +29,7 @@ export function ServiceSlowTraces({ service, namespace, env }: { service: string
   const withDate = useRangeCrossesDays();
   const query = useQuery(apmTracesQuery(clusterId, { service, namespace, env, sort: "duration_desc", limit: 5 }, uiRangeParams(range), ready && can("traces.read")));
   return (
-    <Card title={s.title} aside={<UiLink href={paths.traces({ name: service, namespace, env })}>{s.all} →</UiLink>} className="c7">
+    <Card title={s.title} aside={<UiLink href={paths.traces({ name: service, namespace, env })}>{s.all} →</UiLink>} className={`${className}`}>
       {!can("traces.read") ? (
         <div className="card-bd">
           <Locked need="traces.read" />

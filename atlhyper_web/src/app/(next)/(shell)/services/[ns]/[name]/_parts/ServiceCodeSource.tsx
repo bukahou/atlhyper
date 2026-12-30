@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 服务详情「代码来源」卡：仓库、线上提交（Pod 版本分布）、靠什么认出来的、缺什么与按标准怎么补；Pod 的应用容器、四条发现路的证据、跑过的版本。
+ * 服务详情「代码来源」：平时收成一行（认没认出、哪个仓库、线上哪一版），点开看线上提交（Pod 版本分布）、靠什么认出来的、缺什么与按标准怎么补；Pod 的应用容器、四条发现路的证据、跑过的版本。
  * 规则都在后端（codelocate）；要 code.read，没有时锁着。
  */
 import { useQuery } from "@tanstack/react-query";
@@ -13,8 +13,9 @@ import { codeSourceQuery } from "@/queries/code";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Btn, Tag } from "@/ui/primitives/basic";
-import { Card, CardBody, Empty, Kv } from "@/ui/primitives/layout";
+import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
+import { FoldCard } from "@/ui/primitives/FoldCard";
+import { Card, CardBody, Kv } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { Locked } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
@@ -27,29 +28,38 @@ export function ServiceCodeSource({ namespace, name, env }: { namespace: string;
   const can = useCan()("code.read");
   const { clusterId } = useCurrentCluster();
   const q = useQuery(codeSourceQuery(clusterId, namespace, name, env ?? "", can));
-  let body;
-  if (!can) body = <Locked need="code.read" />;
-  else if (q.isError) body = isNotFound(q.error) ? <Empty>{c.card.notFound}</Empty> : <LoadFailed query={q} />;
-  else if (!q.data) body = <Empty>{c.card.loading}</Empty>;
-  else body = <SourceBody d={q.data} />;
+  const settings = <Btn small href={paths.codeSettings(undefined, { namespace, name, env: env ?? "" })}>{c.card.toSettings}</Btn>;
+  if (!can) return <Card title={c.card.title} className="c12"><Locked need="code.read" /></Card>;
+  if (q.isError) return isNotFound(q.error) ? null : <Card title={c.card.title} className="c12" aside={settings}><LoadFailed query={q} /></Card>;
+  const s = q.data?.source;
   return (
-    <Card title={c.card.title} className="c12" aside={<Btn small href={paths.codeSettings(undefined, { namespace, name, env: env ?? "" })}>{c.card.toSettings}</Btn>}>
-      {body}
-    </Card>
+    <FoldCard
+      title={c.card.title}
+      summary={!s ? <span>{c.card.loading}</span> : (
+        <>
+          <Tag tone={TONES[s.state]}>{c.state[s.state]}</Tag>
+          <span className="mono">{[s.repo || s.repoUrl, ...s.live.revisions.map((v) => v.short)].filter(Boolean).join(" · ")}</span>
+        </>
+      )}
+    >
+      {q.data && <SourceBody d={q.data} />}
+      <CardBody>{settings}</CardBody>
+    </FoldCard>
   );
 }
+
+const TONES: Record<ServiceCodeSourceDetail["source"]["state"], Tone> = { found: "ok", partial: "warn", none: "crit" };
 
 function SourceBody({ d }: { d: ServiceCodeSourceDetail }) {
   const { t } = useI18n();
   const c = t.ui.codeSources;
   const now = useNow(60_000);
   const s = d.source;
-  const tone = s.state === "found" ? "ok" : s.state === "partial" ? "warn" : "crit";
   return (
     <CardBody>
       <Kv
         rows={[
-          [c.colState, <span className="row wrap" key="s"><Tag tone={tone}>{c.state[s.state]}</Tag>{s.missing.map((m) => <Tag line key={m}>{c.missing[m]}</Tag>)}</span>],
+          [c.colState, <span className="row wrap" key="s"><Tag tone={TONES[s.state]}>{c.state[s.state]}</Tag>{s.missing.map((m) => <Tag line key={m}>{c.missing[m]}</Tag>)}</span>],
           [c.colRepo, <span key="r">{s.repoUrl ? <a className="mono" href={s.repoUrl} target="_blank" rel="noreferrer">{s.repo || s.repoUrl}</a> : "—"}
             {s.repoBasis && <span className="xs mut2"> · {fill(c.basisLine, { basis: c.basis[s.repoBasis] })}</span>}
             {s.subdir && <span className="xs mut2"> · {fill(c.subdirLine, { subdir: s.subdir })}</span>}</span>],

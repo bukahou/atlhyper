@@ -5,9 +5,9 @@ import type { shellZh } from "./ui-shell-zh";
 
 export const shellEn: typeof shellZh = {
   navLabel: "Pages",
-  nav: { home: "Overview", incidents: "Incidents", changes: "Changes", services: "Services", errors: "Errors", aiApps: "AI apps", infra: "Infrastructure", logs: "Logs", traces: "Traces", slo: "SLO" },
-  wip: "In progress",
-  wipHint: "This page is still being built",
+  ask: "Ask AtlHyper",
+  navGroups: { apps: "Apps", machines: "Machines" },
+  nav: { home: "Overview", incidents: "Incidents", changes: "Changes", map: "Dependency map", services: "Services", errors: "Errors", aiApps: "AI apps", infra: "Nodes and machines", workloads: "Workloads", capacity: "Capacity", logs: "Logs", traces: "Traces", slo: "SLO" },
   threads: "Investigations",
   newThread: "+ New",
   skipToContent: "Skip to content",

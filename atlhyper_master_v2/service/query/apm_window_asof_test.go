@@ -29,7 +29,7 @@ func TestServicePages_WindowEndsAtDataTime(t *testing.T) {
 		"统计取自快照、曲线刚查的": {&model.APMWindow{Range: &justSeries}, model.WindowLast(15, fetched)},
 	} {
 		ctx := context.Background()
-		list, err := q.ListServiceRows(ctx, "c1", c.win, nil)
+		list, err := q.ListServiceRows(ctx, "c1", c.win, apm.ServiceScope{})
 		if err != nil {
 			t.Fatal(err)
 		}

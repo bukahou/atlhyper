@@ -9,6 +9,7 @@ export const statesJa: typeof statesZh = {
   filter: "絞り込み",
   statusLabel: "状態",
   filterChip: "{label}：{value}",
+  explain: "この数値について",
   moreRows: "ほか {n} 件",
   fewerRows: "閉じる",
   loading: "読み込み中",

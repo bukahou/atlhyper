@@ -27,17 +27,24 @@ func TestLogsHistogram_Env(t *testing.T) {
 	if rec.Code != http.StatusBadRequest || ops.params != nil {
 		t.Errorf("超长的 env：400 且不下发：%d", rec.Code)
 	}
+	_, ops = serveHistogram(middleware.RoleMember, "&env_group=production")
+	if ops.params["env_group"] != "production" {
+		t.Errorf("按组筛没下发：%v", ops.params)
+	}
+	if rec, ops = serveHistogram(middleware.RoleMember, "&env_group=Prod"); rec.Code != http.StatusBadRequest || ops.params != nil {
+		t.Errorf("不认识的组：400 且不下发：%d %v", rec.Code, ops.params)
+	}
 }
 
 // 日志列表按环境筛：请求体的 env 原样下发
 func TestLogsQuery_Env(t *testing.T) {
 	ops := &histogramOps{}
 	h := NewObserveHandler(ops, nil)
-	req := httptest.NewRequest(http.MethodPost, "/api/v2/observe/logs/query", strings.NewReader(`{"cluster_id":"c1","service":"checkout","env":"prod"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v2/observe/logs/query", strings.NewReader(`{"cluster_id":"c1","service":"checkout","env":"prod","env_group":"production"}`))
 	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleViewer}))
 	rec := httptest.NewRecorder()
 	h.LogsQuery(rec, req)
-	if ops.params["env"] != "prod" || ops.params["service"] != "checkout" {
+	if ops.params["env"] != "prod" || ops.params["env_group"] != "production" || ops.params["service"] != "checkout" {
 		t.Errorf("%d %v", rec.Code, ops.params)
 	}
 }

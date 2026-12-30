@@ -3,6 +3,8 @@
 /**
  * 这条请求的日志（按 TraceId 关联；要 logs.read）。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
+import { logEnvironment, logNamespace } from "@/ui/logs/log-source";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
@@ -36,7 +38,8 @@ export function TraceLogs({ traceId }: { traceId: string }) {
                 <Dot tone={logLevelTone(e.level)} />
                 <b className="mono sm">{e.body}</b>
                 <span>
-                  {new Date(e.timestamp).toLocaleTimeString([], { hour12: false })} · {e.serviceName}
+                  {new Date(e.timestamp).toLocaleTimeString([], { hour12: false })}{" "}
+                  {e.serviceName && <ServiceName name={e.serviceName} namespace={logNamespace(e)} environment={logEnvironment(e)} small />}
                 </span>
               </div>
             ))

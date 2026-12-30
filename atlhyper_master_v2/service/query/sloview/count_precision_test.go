@@ -33,7 +33,7 @@ func TestBurnRate_CountsAgainstDecimalThreshold(t *testing.T) {
 			"1h": ingressOf("shop/gateway", 100000, c.bad, 50),
 			"7d": ingressOf("shop/gateway", 100000, c.bad, 50),
 		})
-		resp, err := Domains(context.Background(), src, "c1", "24h")
+		resp, err := Domains(context.Background(), src, "c1", "24h", Environments{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,7 +55,7 @@ func TestTargetStatus_CountsNotRoundedSuccessRate(t *testing.T) {
 	}{{20001, statusCritical}, {20000, statusHealthy}} {
 		ing := ingressOf("shop/gateway", 20000000, c.bad, 50)
 		ing.SuccessRate = 99.9 // Agent 四舍五入到两位
-		resp, err := Domains(context.Background(), countSource(map[string]slomodel.IngressSLO{"7d": ing}), "c1", "24h")
+		resp, err := Domains(context.Background(), countSource(map[string]slomodel.IngressSLO{"7d": ing}), "c1", "24h", Environments{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,7 +73,7 @@ func TestBurnRate_InconsistentAndZeroCounts(t *testing.T) {
 		"6h": {ServiceKey: "shop/gateway"},
 		"7d": ingressOf("shop/gateway", 100, 150, 50),
 	})
-	resp, err := Domains(context.Background(), src, "c1", "24h")
+	resp, err := Domains(context.Background(), src, "c1", "24h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}

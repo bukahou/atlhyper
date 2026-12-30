@@ -12,16 +12,16 @@ const text = (code: string, params: Record<string, string | number>) => renderTo
 
 describe("结论里的数", () => {
   it("个数带千分位，与图上、列表上的写法一致", () => {
-    expect(text("logs.errors", { span: 3600, total: 561157, count: 1234 })).toBe("这 1 小时共 561,157 条日志，其中 1,234 条是错误。");
-    expect(text("logs.ok", { span: 3600, total: 999 })).toBe("这 1 小时共 999 条日志，没有错误。");
+    expect(text("services.ok", { total: 561157 })).toBe("561,157 个服务都正常。");
+    expect(text("services.ok", { total: 999 })).toBe("999 个服务都正常。");
   });
 
   it("百分比取一位小数；有但很小的不写成 0", () => {
-    const failed = (errorPct: number) => text("traces.errors", { service: "checkout", span: 7 * 86400, total: 72456, errorPct });
-    expect(failed(1.37)).toContain("有 1.4% 出错");
-    expect(failed(0.01)).toContain("有 0.01% 出错");
-    expect(failed(0.0014)).toContain("有 0.0014% 出错");
-    expect(failed(0.0002)).toContain("有 &lt;0.001% 出错");
+    const failed = (errorPct: number) => text("service.failing", { span: 7 * 86400, errorPct, p95Ms: 80 });
+    expect(failed(1.37)).toContain("错误率 1.4%，");
+    expect(failed(0.01)).toContain("错误率 0.01%，");
+    expect(failed(0.0014)).toContain("错误率 0.0014%，");
+    expect(failed(0.0002)).toContain("错误率 &lt;0.001%，");
     expect(text("infra.usage", { cpuPct: 0, memoryPct: 40.04 })).toBe("CPU 用了 0%，内存 40%。"); // 真的是 0 照写 0
   });
 });

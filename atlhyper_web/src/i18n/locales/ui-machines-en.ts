@@ -8,13 +8,10 @@ import { machineScriptsEn } from "./ui-machine-scripts-en";
 import type { machinesZh } from "./ui-machines-zh";
 
 export const machinesEn: typeof machinesZh = {
-  title: "Machines outside the cluster",
   count: "{n} {n|machine|machines}",
-  countSilent: "{n} {n|machine|machines} · no data from {silent}",
   add: "Add a machine",
   empty: "Virtual machines, bare metal and workstations can be watched here too: run one command on the machine to see its CPU, memory, disk, network and temperature.",
   noReading: "—",
-  cols: { machine: "Machine", os: "System", cpu: "CPU", memory: "Memory", disk: "Disk", status: "Status" },
   scripts: machineScriptsEn,
   containers: machineContainersEn,
   logs: machineLogsEn,
@@ -93,7 +90,7 @@ export const machinesEn: typeof machinesZh = {
     lead: "Machines that aren’t in Kubernetes. Each has its own token, which can only send that machine’s data and can’t read anything.",
     empty: "None yet.",
     cluster: "Cluster",
-    cols: { machine: "Machine", token: "Added and token", last: "Last data", more: "" },
+    cols: { machine: "Machine", last: "Last data", more: "" },
     added: "Added {date}",
     addedBy: "Added by {who}, {date}",
     rotated: "New token on {date}",
@@ -103,7 +100,7 @@ export const machinesEn: typeof machinesZh = {
   page: {
     tag: "Outside the cluster",
     notFound: "There’s no machine called {name} under this cluster.",
-    back: "Back to infrastructure",
+    back: "Back to nodes and machines",
     silent: "No data for {span}; the last came at {at}. It may be switched off, cut off from the network, or its monitoring programs stopped; that can’t be told from here.",
     lastDisk: "Its disk was {pct}% full at that time.",
     attention: { failed: "Script {name} failed", failedCode: "Script {name} failed (exit code {code})", late: "Script {name} did not run on time", stopped: "Container {name} stopped", more: "{n} more" },

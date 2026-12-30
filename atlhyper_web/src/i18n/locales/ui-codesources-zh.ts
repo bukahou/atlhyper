@@ -120,7 +120,6 @@ export const codeSourcesZh = {
   card: {
     title: "代码来源",
     loading: "正在读代码来源……",
-    notFound: "这个服务还没有代码来源的记录",
     pods: "Pod",
     colPod: "Pod",
     colContainer: "容器",

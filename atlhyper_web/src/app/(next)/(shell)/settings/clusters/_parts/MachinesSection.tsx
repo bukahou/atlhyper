@@ -21,6 +21,7 @@ import { useMachineMenu } from "@/ui/machines/MachineMenu";
 import { programText } from "@/ui/machines/program-text";
 import { useUpdateProgram } from "@/ui/machines/UpdateProgram";
 import { Btn, Tag } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
 import { Card, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
@@ -52,7 +53,6 @@ export function MachinesSection({ clusters, real }: { clusters: ClusterRegistryI
   const body = (list: MachineList) => (
     <>
         <div className="card-bd">
-          <p className="sm mut">{s.settings.lead}</p>
           {list.intake !== "ready" && <Note tone="warn">{s.intake[list.intake]}</Note>}
           {list.machines.length > 0 && <ProgramUpdates updates={list.updates} clusterId={clusterId} real={real} />}
         </div>
@@ -60,7 +60,7 @@ export function MachinesSection({ clusters, real }: { clusters: ClusterRegistryI
     </>
   );
   return (
-    <Card title={s.settings.title} aside={aside}>
+    <Card title={s.settings.title} aside={<>{aside}<Hint>{s.settings.lead}</Hint></>}>
       {!real ? body(MOCK_MACHINES) : clusterId === "" ? <div className="card-bd"><p className="sm mut">{s.settings.lead}</p></div> : <QueryBlock query={query}>{body}</QueryBlock>}
       {adding && <AddMachine clusterId={clusterId} onClose={() => setAdding(false)} />}
     </Card>
@@ -80,11 +80,11 @@ function Machines({ machines, carried, clusterId, real }: { machines: Machine[];
       <Table
         label={s.title}
         columns={[
-          { key: "machine", header: s.cols.machine, width: "minmax(140px,1.2fr)" },
-          { key: "token", header: s.cols.token, width: "minmax(170px,1.4fr)" },
-          { key: "collect", header: t.ui.machines.collect.title, width: "minmax(170px,1.4fr)", wrap: true },
-          { key: "program", header: t.ui.machines.program.title, width: "minmax(170px,1.4fr)", wrap: true },
-          { key: "last", header: s.cols.last, width: "minmax(110px,1fr)" },
+          // 登记与令牌写在名字下面：单独一列时最右边的「…」要横着滚才看得到
+          { key: "machine", header: s.cols.machine, width: "minmax(150px,1.3fr)", wrap: true },
+          { key: "last", header: s.cols.last, width: "minmax(100px,.7fr)" },
+          { key: "collect", header: t.ui.machines.collect.title, width: "minmax(150px,1.5fr)", wrap: true },
+          { key: "program", header: t.ui.machines.program.title, width: "minmax(150px,1.3fr)", wrap: true },
           { key: "more", header: s.cols.more, width: "44px", align: "right" },
         ]}
         rows={machines.map((m) => {
@@ -93,10 +93,10 @@ function Machines({ machines, carried, clusterId, real }: { machines: Machine[];
           return {
             key: m.id,
             cells: {
-              machine: <span className="row wrap"><b>{m.name}</b>{m.sometimesOff && <Tag line>{s.sometimesOff}</Tag>}</span>,
-              token: (
+              machine: (
                 <span className="two">
-                  <span>{m.createdBy ? fill(s.addedBy, { date, who: m.createdBy }) : fill(s.added, { date })}</span>
+                  <span className="row wrap"><b>{m.name}</b>{m.sometimesOff && <Tag line>{s.sometimesOff}</Tag>}</span>
+                  <small>{m.createdBy ? fill(s.addedBy, { date, who: m.createdBy }) : fill(s.added, { date })}</small>
                   {m.tokenIssuedAt !== m.createdAt && <small>{fill(s.rotated, { date: shortDate(m.tokenIssuedAt, now) })}</small>}
                 </span>
               ),

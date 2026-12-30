@@ -188,12 +188,13 @@ func services(t *testing.T, c *client) {
 		if err := c.get("/api/v2/observe/services", &view, "from", from.UTC().Format(time.RFC3339), "to", to.UTC().Format(time.RFC3339)); err != nil {
 			return err
 		}
+		rows := tracedServices(view)
 		for name, s := range sent {
-			i := slices.IndexFunc(view.Items, func(r model.ServiceRow) bool { return r.Name == name })
+			i := slices.IndexFunc(rows, func(r model.ServiceRow) bool { return r.Name == name })
 			if i < 0 {
 				return fmt.Errorf("没有服务 %s", name)
 			}
-			row := view.Items[i]
+			row := rows[i]
 			want := float64(s.count)
 			if name == "api" { // 没有失败也不慢的那些，web 都再调它一次
 				want += float64(sent["web"].count - sent["web"].slow - sent["web"].fail)
@@ -266,18 +267,13 @@ func environment(t *testing.T, c *client, entryName string, coarse bool) {
 
 func restOfThePages(t *testing.T, c *client) {
 	eventually(t, 5*time.Minute, func() error {
-		var nodes struct {
-			Data []struct {
-				CPU struct {
-					UsagePct float64 `json:"usagePct"`
-				} `json:"cpu"`
-			} `json:"data"`
-		}
-		if err := c.get("/api/v2/observe/metrics/nodes", &nodes); err != nil {
+		var machines model.MachineRows
+		if err := c.get("/api/v2/observe/machines", &machines); err != nil {
 			return err
 		}
-		if len(nodes.Data) != 1 || nodes.Data[0].CPU.UsagePct <= 0 {
-			return fmt.Errorf("机器：%+v", nodes)
+		inside := slices.DeleteFunc(machines.Rows, func(r model.MachineRow) bool { return r.Outside })
+		if len(inside) != 1 || !slices.ContainsFunc(inside[0].Gauges.Items, func(g model.NodeGauge) bool { return g.Key == model.GaugeCPU && g.Value > 0 }) {
+			return fmt.Errorf("机器：%+v", inside)
 		}
 
 		var pods struct {
@@ -307,19 +303,21 @@ func restOfThePages(t *testing.T, c *client) {
 			return fmt.Errorf("shop 的日志 %d 条，至少该有 %d 条", logs.Data.Total, want)
 		}
 
-		var probes struct {
-			Items []struct{ Host, State string } `json:"items"`
-		}
-		if err := c.get("/api/v2/probes", &probes); err != nil {
+		var entries model.SLODomainsResponseV2
+		if err := c.get("/api/v2/slo/domains/v2", &entries); err != nil {
 			return err
 		}
-		if len(probes.Items) != len(sent) {
-			return fmt.Errorf("探测 %+v", probes.Items)
-		}
-		for _, p := range probes.Items {
-			if p.State != "ok" {
-				return fmt.Errorf("%s 探测是 %s", p.Host, p.State)
+		probed := 0
+		for _, d := range entries.Domains {
+			if d.Probe == nil {
+				continue
 			}
+			if probed++; d.Probe.State != model.ProbeStateOK {
+				return fmt.Errorf("%s 探测是 %s", d.Domain, d.Probe.State)
+			}
+		}
+		if probed != len(sent) {
+			return fmt.Errorf("探测了 %d 个网址，%+v", probed, entries.Probes)
 		}
 
 		var platform model.PlatformHealth
@@ -333,6 +331,15 @@ func restOfThePages(t *testing.T, c *client) {
 		}
 		return nil
 	})
+
+	// 节点的文件系统只有真的盘：给每个 Pod、每个容器挂的不在里面
+	const mounts = "SELECT uniqExact(Attributes['mountpoint']) FROM otel_metrics_gauge WHERE MetricName = 'node_filesystem_readonly' AND "
+	if root := askStore(t, mounts+"Attributes['mountpoint'] = '/'"); root != 1 {
+		t.Errorf("根目录有 %d 个", root)
+	}
+	if extra := askStore(t, mounts+"(Attributes['mountpoint'] LIKE '%/kubelet/%' OR Attributes['mountpoint'] LIKE '%/io.containerd.%')"); extra != 0 {
+		t.Errorf("多看了给 Pod、容器挂的 %d 个", extra)
+	}
 }
 
 // failing api 从现在起每个请求都失败：几分钟内要有它的事件，别的对象上不能跟着有

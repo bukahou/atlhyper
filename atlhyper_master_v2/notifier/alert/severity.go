@@ -12,6 +12,14 @@ const (
 	SeverityCritical Severity = "critical"
 )
 
+// 事件以外的来源，严重度是定死的
+const (
+	HeartbeatSeverity     = SeverityCritical // Station 失联
+	TelemetryGapSeverity  = SeverityHigh     // 监控数据断了
+	TelemetryNoteSeverity = SeverityMedium   // 数据还在、只是告诉一声的（如一台节点的采集停了）
+	K8sEventSeverity      = SeverityLow      // 逐条的 K8s 事件
+)
+
 // severityRanks 档位从低到高的序号；不在表里的取值序号为 0
 var severityRanks = map[Severity]int{
 	SeverityLow:      1,

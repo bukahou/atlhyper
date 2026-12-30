@@ -18,12 +18,12 @@ func TestSpec_Valid(t *testing.T) {
 // 阳性对照：校验装置真的会拒绝不合规格的响应
 func TestAssertResponse_RejectsMismatches(t *testing.T) {
 	cases := map[string]string{
-		"多出未声明的字段":  `{"message":"ok","data":[],"extra":1}`,
-		"缺必填字段":     `{"data":[]}`,
-		"类型不对":      `{"message":1,"data":[]}`,
-		"数组给了 null": `{"message":"ok","data":null}`,
+		"多出未声明的字段":  `{"rows":[],"troubled":0,"hardwareChecks":0,"nodesMissing":false,"extra":1}`,
+		"缺必填字段":     `{"rows":[],"troubled":0,"nodesMissing":false}`,
+		"类型不对":      `{"rows":[],"troubled":"0","hardwareChecks":0,"nodesMissing":false}`,
+		"数组给了 null": `{"rows":null,"troubled":0,"hardwareChecks":0,"nodesMissing":false}`,
 	}
-	schema, err := ResponseSchema("GET", "/api/v2/observe/metrics/nodes", 200)
+	schema, err := ResponseSchema("GET", "/api/v2/observe/machines", 200)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,13 +38,13 @@ func TestAssertResponse_RejectsMismatches(t *testing.T) {
 
 // 可空的对象引用（nullable + allOf）：null 合规，错误类型仍被拒绝
 func TestNullableRef(t *testing.T) {
-	schema, err := ResponseSchema("GET", "/api/v2/observe/metrics/hardware", 200)
+	schema, err := ResponseSchema("GET", "/api/v2/observe/machines", 200)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = schema
 	doc, _ := Spec()
-	row := doc.Components.Schemas["HardwareRow"].Value
+	row := doc.Components.Schemas["MachineRow"].Value
 	var nullableRefs []string
 	for name, p := range row.Properties {
 		if p.Value != nil && p.Value.Nullable && len(p.Value.AllOf) > 0 {
@@ -52,7 +52,7 @@ func TestNullableRef(t *testing.T) {
 		}
 	}
 	if len(nullableRefs) == 0 {
-		t.Skip("HardwareRow 没有可空的对象引用")
+		t.Skip("MachineRow 没有可空的对象引用")
 	}
 	prop := row.Properties[nullableRefs[0]].Value
 	if err := prop.VisitJSON(nil); err != nil {

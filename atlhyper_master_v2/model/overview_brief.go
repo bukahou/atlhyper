@@ -30,12 +30,10 @@ const (
 	BriefPartInvestigation  = "investigation"   // 进行中那起事件的调查结论（只对有 ai.analyze 的人取）
 	BriefPartSLO            = "slo"             // 入口达标情况（与 SLO 页同一份汇总）
 	BriefPartFreshness      = "freshness"       // 各信号多久没有新数据
-	BriefPartNodes          = "nodes"           // 各节点的用量
-	BriefPartReleases       = "releases"        // 最近的发布
 	BriefPartServices       = "services"        // 各服务的状态与发布之后有没有变差（与服务清单同一份）
 )
 
-// OverviewBrief 总览顶上的简报：状态、一句标题、几句正文、建议的问题、四个数。都按规则生成，后端只给代码和参数
+// OverviewBrief 总览顶上的简报：状态、一句标题、几句正文、建议的问题、三个数。都按规则生成，后端只给代码和参数
 type OverviewBrief struct {
 	State string `json:"state"`
 	// Pill 徽章说哪一种：见 BriefPill*
@@ -55,7 +53,7 @@ type OverviewBrief struct {
 	// Others 同时还在进行的另外几起（归到源头下的不单列），更重的在前；OthersMore 没列出来的还有几起
 	Others     []IncidentRow `json:"others"`
 	OthersMore int           `json:"othersMore"`
-	// Calm 平时那一块（四个数、曲线）；有事件时为 null
+	// Calm 平时那一块（三个数、值得看一眼的）；有事件时为 null
 	Calm *BriefCalm `json:"calm"`
 	// Unavailable 读不到的部分（见 BriefPart*），按读的先后；都读到为空数组
 	Unavailable []string `json:"unavailable"`

@@ -10,12 +10,6 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
 
   ongoingFor: "已持续 {duration}",
   clearingFor: "持续 {duration}后风险回落，再稳 {remaining}进入恢复观察",
-  actualRecovery: "服务恢复：{time}",
-  riskFell: {
-    no_ready_state: "风险回落：{time}（指标回到平时的时刻；{kind}没有就绪状态，没有单独的服务恢复时刻）",
-    not_observed: "风险回落：{time}（指标回到平时的时刻；没看到它重新就绪，给不出服务恢复的时刻）",
-  },
-  actualRecoveryLost: "服务恢复：不知道（失联期间没有数据）",
   evidenceGaps: {
     line: "这一项证据不足：「{source}」{state}，最后可信时间 {time}",
     lineNoTime: "这一项证据不足：「{source}」{state}",
@@ -210,15 +204,6 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
 
 /** 拓扑归并（列表按组折叠、详情的源头与影响范围）的中文文案 */
 export const zhIncidentGrouping: IncidentGroupingTranslations = {
-  groupedView: "按组折叠",
-  flatView: "全部平铺",
-  viewToggleHint: "按组折叠：依赖链上同一次故障的受影响事件折叠在源头事件下面；全部平铺：每个事件各占一行",
-  linkedCount: "关联 {count} 个",
-  linkedCountHint: "依赖链上受它影响、归到它下面的事件。点击展开 / 收起",
-  linkedCountFlatHint: "依赖链上受它影响、归到它下面的事件数（平铺时各自单独列出）",
-  impactedBadge: "受影响",
-  rootTag: "源头：{subject}",
-  rootTagHint: "这个事件归到了依赖链上游的源头事件之下。点击查看源头",
 
   rootLabel: "源头：",
   via: "经",
@@ -229,11 +214,9 @@ export const zhIncidentGrouping: IncidentGroupingTranslations = {
     was_under: "这一起曾按依赖路径归到 {root} 下（受它影响），调查与复盘见源头",
   },
   rootNoteView: "看源头",
-  linkedAt: "{time} 归入",
 
   impactTitle: "影响范围（{count}）",
   impactHint: "依赖链上受这个事件影响、归到它下面的事件；路径是归组依据",
-  impactOpenHint: "点击查看这个事件",
 
   affectedTitle: "被连带（{count}）",
   affectedHint: "调用它失败、入口 5xx、外部探测失败过了门槛，自己没开事件的对象；它们不是事件，不单独发通知（写在源头那条通知的影响范围里）",
@@ -255,10 +238,6 @@ export const zhIncidentGrouping: IncidentGroupingTranslations = {
     logs_from: "日志来自",
     serves: "经过",
   },
-  pathGap: "（省略 {count} 个）",
-  pathExpand: "展开路径",
-  pathCollapse: "收起路径",
-  pathEmpty: "没有记录路径",
 
   viewRoot: "看源头那一起",
   postmortemAtRoot: "这一起按依赖路径归到了源头下，只自动起草源头那一起的复盘：",

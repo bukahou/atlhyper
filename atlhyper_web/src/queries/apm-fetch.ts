@@ -5,7 +5,7 @@ import type { TraceDetailView, APMTimePoint, CorrelationResult } from "@/types/m
 import * as observeApi from "@/api/observe-apm";
 import type { TraceListPayload, TraceTimeRangeQuery } from "@/api/observe-apm";
 import type { TimeRangeParams } from "@/lib/time-range";
-import type { CorrelationSubject, TraceFilter } from "@/types/observe-query";
+import type { CorrelationSubject, DurationSlice, OperationSort, OperationSubject, TraceFilter } from "@/types/observe-query";
 import { withFields } from "@/lib/unreadable";
 
 /** 「最近 15 分钟」：快照覆盖的默认窗口，也是没有相对范围时趋势图退回的窗口 */
@@ -44,13 +44,13 @@ export async function queryTraces(
       service: filter.service,
       namespace: filter.namespace,
       env: filter.env,
+      env_group: filter.envGroup || undefined,
       operation: filter.operation,
       min_duration: filter.minDurationMs ? String(filter.minDurationMs) : undefined,
       limit: filter.limit,
       status_code: filter.statusCode,
       method: filter.method,
       sort: filter.sort,
-      problems: filter.problems,
       ...toTimeRangeQuery(range),
     },
     signal,
@@ -60,7 +60,8 @@ export async function queryTraces(
 
 /** 链路详情（内容级数据，需要 traces.read）。后端没有返回内容时为 null */
 export async function getTraceDetail(clusterId: string, traceId: string, signal?: AbortSignal): Promise<TraceDetailView | null> {
-  return withFields((await observeApi.getTraceDetail(clusterId, traceId, signal)).data, "data").data || null;
+  const detail = withFields((await observeApi.getTraceDetail(clusterId, traceId, signal)).data, "data").data;
+  return detail ? withFields(detail, "flow", "spans") : null;
 }
 
 /** 服务的时序趋势（scope 限定命名空间与环境）。端点只支持「最近 N 分钟」，所以只用相对范围；绝对范围时退回默认窗口 */
@@ -88,6 +89,7 @@ export async function getCorrelations(
       service: subject.serviceName,
       namespace: subject.namespace,
       env: subject.env,
+      env_group: subject.envGroup || undefined,
       operation: subject.operation,
       mode: subject.correlationMode,
       ...toTimeRangeQuery(range),
@@ -101,7 +103,25 @@ export async function getCorrelations(
 // 客户端计算函数 — 从已加载的真实数据派生
 // ============================================================
 
-/** 链路页顶上的四个数；service 为空时后端取请求最多的服务 */
-export async function getTracesOverview(clusterId: string, service: string, env: string | null, range: TimeRangeParams, signal?: AbortSignal) {
-  return (await observeApi.getTracesOverview(clusterId, service, env, toTimeRangeQuery(range), signal)).data;
+/** 接口清单；sort 不给时按一共占用的时间 */
+export async function getTraceOperations(clusterId: string, envGroup: string, sort: OperationSort, range: TimeRangeParams, signal?: AbortSignal) {
+  return (await observeApi.getTraceOperations(clusterId, { ...(envGroup ? { env_group: envGroup } : {}), ...(sort ? { sort } : {}), ...toTimeRangeQuery(range) }, signal)).data;
+}
+
+const operationParams = (o: OperationSubject, range: TimeRangeParams) => ({
+  service: o.service,
+  ...(o.namespace ? { namespace: o.namespace } : {}),
+  env: o.environment,
+  operation: o.name,
+  ...toTimeRangeQuery(range),
+});
+
+/** 一个接口的请求各花了多久 */
+export async function getOperationLatency(clusterId: string, operation: OperationSubject, range: TimeRangeParams, signal?: AbortSignal) {
+  return (await observeApi.getOperationLatency(clusterId, operationParams(operation, range), signal)).data;
+}
+
+/** 一个接口最慢的、失败的几个请求；给了 slice 时只要那一段耗时的 */
+export async function getOperationRequests(clusterId: string, operation: OperationSubject, slice: DurationSlice | null, range: TimeRangeParams, signal?: AbortSignal) {
+  return (await observeApi.getOperationRequests(clusterId, { ...operationParams(operation, range), ...(slice ? { min_ms: slice.fromMs, max_ms: slice.toMs } : {}) }, signal)).data;
 }

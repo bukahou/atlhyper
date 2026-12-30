@@ -10,10 +10,17 @@ import type { TimeRangeParams } from "@/lib/time-range";
 export const infraKeys = {
   all: ["infra"] as const,
   summary: (clusterId: string) => ["infra", "summary", { clusterId }] as const,
-  nodes: (clusterId: string) => ["infra", "nodes", { clusterId }] as const,
+  machines: (clusterId: string) => ["infra", "machines", { clusterId }] as const,
   counts: (clusterId: string) => ["infra", "resource-counts", { clusterId }] as const,
   node: (clusterId: string, nodeName: string) => ["infra", "node", { clusterId, nodeName }] as const,
   nodePods: (clusterId: string, nodeName: string, sort: string) => ["infra", "node-pods", { clusterId, nodeName, sort }] as const,
+};
+
+/** 总览上的应用与机器 */
+export const overviewKeys = {
+  all: ["overview"] as const,
+  apps: (clusterId: string) => ["overview", "apps", { clusterId }] as const,
+  machines: (clusterId: string) => ["overview", "machines", { clusterId }] as const,
 };
 
 /** 不在 K8s 里的机器 */
@@ -38,6 +45,7 @@ export const serviceKeys = {
   detail: (clusterId: string, namespace: string, name: string) => ["services", "detail", { clusterId, namespace, name }] as const,
   releases: (clusterId: string, namespace: string, name: string) => ["services", "releases", { clusterId, namespace, name }] as const,
   map: (clusterId: string) => ["services", "map", { clusterId }] as const,
+  directory: (clusterId: string) => ["services", "directory", { clusterId }] as const,
 };
 
 export const profileKeys = {

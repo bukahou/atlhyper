@@ -34,8 +34,18 @@ var collectorNames = []string{
 
 // 哪些文件系统不看。写明而不用库的默认：默认会跟着版本变
 const (
-	hiddenMountPoints = `^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)`
-	hiddenFSTypes     = `^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$`
+	// hiddenMountPoints 系统自己的，与 kubelet、容器运行时给每个 Pod、每个容器挂的：它们跟着 Pod 涨，占的是下面真的盘的地方。
+	// kubelet 与运行时放在哪里各家不同、也改得了，所以认它们自己起的、换了地方也不变的名字：
+	//
+	//	…/pods/<Pod 的 uid>/…             kubelet 给 Pod 挂的卷（uid 的写法；静态 Pod 的没有横线）
+	//	…/plugins/kubernetes.io/…         kubelet 自己与 CSI 的全局挂载点
+	//	…/kubelet/plugins/…               存储驱动自己的
+	//	…/io.containerd.<插件>/…          containerd
+	//	…/<64 位十六进制>/…               一个容器：Docker、CRI-O、containerd 都这样起名
+	//	…/volumes/<名字>/_data            Docker、Podman 的卷
+	hiddenMountPoints = `^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+|` +
+		`(.+/)?(pods/[0-9a-f-]{32,36}/.+|plugins/kubernetes[.]io/.+|kubelet/plugins/.+|io[.]containerd[.][^/]+/.+|[0-9a-f]{64}|volumes/[^/]+/_data))($|/)`
+	hiddenFSTypes = `^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$`
 )
 
 // 外面的机器上另开的几项

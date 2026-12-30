@@ -208,7 +208,7 @@ export const jaNotifications: NotificationsTranslations = {
     comment: "コメント",
     commentPlaceholder: "サイレンスの理由（例：データベースのアップグレード）",
     createdBy: "作成者",
-    heartbeatHint: "3 つの条件をすべて満たした場合に一致します（空欄の条件は満たしたものとみなします）。Station オフラインの通知はクラスターのみで照合されます。",
+    heartbeatHint: "3 つの条件をすべて満たした場合に一致します（空欄の条件は満たしたものとみなします）。Station 応答なしの通知はクラスターのみで照合されます。",
     allAlertsWarning: "3 つの条件がすべて空欄です。サイレンス期間中はすべての通知が送信されません。",
     expire: "早期終了",
     expireConfirmTitle: "サイレンスの早期終了",

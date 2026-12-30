@@ -114,7 +114,7 @@ func TestBrief_SignalsAndIncidentsUnavailable(t *testing.T) {
 	if len(b.Unavailable) != 2 || b.Unavailable[0] != model.BriefPartSignals || b.Unavailable[1] != model.BriefPartIncidents {
 		t.Errorf("读不到的部分：%v", b.Unavailable)
 	}
-	if b.Pill != model.BriefPillUnknown || b.Title.Code != CodeBriefIncidentsUnknown || b.Tone != model.ToneWarn || b.Since != nil || len(b.Calm.KPIs) != 4 {
+	if b.Pill != model.BriefPillUnknown || b.Title.Code != CodeBriefIncidentsUnknown || b.Tone != model.ToneWarn || b.Since != nil || len(b.Calm.KPIs) != 3 {
 		t.Errorf("不知道有没有事件：%+v", b)
 	}
 	if _, err := NewBriefer(briefSourceStub{sigErr: model.ErrSnapshotNotReady}).Brief(context.Background(), "c1", briefNow, false); !errors.Is(err, ErrNotReady) {

@@ -4,6 +4,7 @@
  * 收起的「更多统计」：平台那句提示、四个数、最近 7 天每天几件、反复出事的对象。点开才取平台那句提示。
  * 汇总带设备时区，后端按它切天
  */
+import { ObjectTile } from "@/ui/identity/ObjectTile";
 import { useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { IncidentsOverview } from "@/api/aiops";
@@ -64,7 +65,7 @@ function Stats({ clusterId, tz, overview }: { clusterId: string; tz: string; ove
                 points={o.daily.map((x) => ({ warning: x.warning, critical: x.critical }))}
                 times={o.daily.map((x) => x.day)}
                 layers={[
-                  { key: "warning", label: s.daily.warning, color: "var(--warn)" },
+                  { key: "warning", label: s.daily.warning, color: "var(--warn-fill)" },
                   { key: "critical", label: legendCritical, color: "var(--crit)" },
                 ]}
                 label={s.daily.title}
@@ -82,7 +83,7 @@ function Stats({ clusterId, tz, overview }: { clusterId: string; tz: string; ove
             o.recurring.map((r) => (
               <div key={r.entityKey} className="inc">
                 <Dot tone="warn" />
-                <b>{r.name}</b>
+                <b><ObjectTile kind={r.type} namespace={r.namespace} name={r.name} />{r.name}</b>
                 <span>{[r.type && (s.subjectType[r.type] ?? r.type), r.namespace, fill(s.recurring.times, { n: r.count })].filter(Boolean).join(" · ")}</span>
               </div>
             ))

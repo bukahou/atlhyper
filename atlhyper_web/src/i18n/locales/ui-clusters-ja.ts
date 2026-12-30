@@ -39,6 +39,7 @@ export const clustersJa: typeof clustersZh = {
   entryPath: {
     title: "入口経路",
     aside: "外部からのトラフィックが通るコンポーネント",
+    summary: "自動で割り出した入口 {gateways} 件 · 宣言 {declared} 件",
     lead: "入口のインシデント（入口の異常・外部から開けない）で「この間の変更と作業」のどれが関係するか、調査の推論に使います。経路上のコンポーネントの変更はこのインシデントに関係するものとして扱われ、調査もこの経路を読みます。",
     cluster: "クラスター",
     derivedTitle: "自動で求めたもの（ゲートウェイ部分、読み取り専用）",

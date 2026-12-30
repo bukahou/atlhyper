@@ -49,13 +49,21 @@ func (h *ChangesHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	names := middleware.NamesForPages(r.Context())
-	for i := range out.Rows {
-		for j := range out.Rows[i].Items {
-			out.Rows[i].Items[j].Actor = names(out.Rows[i].Items[j].Actor)
-		}
+	nameActors(out.Rows, names)
+	for _, day := range out.Days {
+		nameActors(day.Rows, names)
+		nameActors(day.Routine, names)
 	}
 	out.Window = model.WindowBetween(in.From, in.To)
 	writeJSON(w, http.StatusOK, out)
+}
+
+func nameActors(rows []model.ChangeRow, names func(string) string) {
+	for i := range rows {
+		for j := range rows[i].Items {
+			rows[i].Items[j].Actor = names(rows[i].Items[j].Actor)
+		}
+	}
 }
 
 func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, string) {
@@ -95,6 +103,14 @@ func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, str
 		in.EntityKey = s
 	}
 	in.Namespace = q.Get("namespace")
+	in.WithoutRoutine = q.Get("without_routine") == "true"
+	if q.Get("by_day") == "true" {
+		zone, ok := viewerZone(r)
+		if !ok {
+			return in, ErrBadTimeZone.Error()
+		}
+		in.Zone = zone
+	}
 	if s := q.Get("origins"); s != "" {
 		for _, o := range strings.Split(s, ",") {
 			if !slices.Contains(changes.Origins, o) {

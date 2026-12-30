@@ -73,9 +73,10 @@ export function ClusterCards({ clusters, real, checks, ...h }: { clusters: Clust
                 <Btn small variant="primary" onClick={() => h.onRegister(cl)}>{c.registerHere}</Btn>
               ) : (
                 <>
-                  <Btn small onClick={() => h.onToken(cl)}>{cl.tokenIssued ? c.rotate : c.issue}</Btn>
+                  {!cl.tokenIssued && <Btn small onClick={() => h.onToken(cl)}>{c.issue}</Btn>}
                   <Btn small onClick={() => h.onEdit(cl)}>{c.editProfile}</Btn>
-                  <Btn small variant="ghost" onClick={() => h.onRemove(cl)}>{c.remove}</Btn>
+                  {cl.tokenIssued && <Btn small onClick={() => h.onToken(cl)}>{c.rotate}</Btn>}
+                  <span className="end"><Btn small variant="ghost" onClick={() => h.onRemove(cl)}>{c.remove}</Btn></span>
                 </>
               )}
             </div>

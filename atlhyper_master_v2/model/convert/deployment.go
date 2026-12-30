@@ -25,6 +25,7 @@ func DeploymentItemAt(src *cluster.Deployment, latest map[string]time.Time) mode
 		Name:       src.Summary.Name,
 		Namespace:  src.Summary.Namespace,
 		Image:      image,
+		ImageText:  imageText(image),
 		Replicas:   fmt.Sprintf("%d/%d", src.Summary.Ready, src.Summary.Replicas),
 		LabelCount: len(src.Labels),
 		AnnoCount:  len(src.Annotations),

@@ -77,9 +77,7 @@ export async function deleteCodeRegistration(namespace: string, service: string,
 // 出错的地方到代码：一种错误的代码位置与新旧判断、片段、一个提交改了什么、文件或目录的修改历史（code.read；私有仓库的片段与提交改动后端记审计）
 // ============================================================
 
-export type ErrorCodeView = Schemas["ErrorCodeView"];
-export type ErrorCodeFrame = Schemas["ErrorCodeFrame"];
-export type CodeOrigin = Schemas["CodeOrigin"];
+export type ErrorCodeView = Schemas["ErrorCodeView"];export type CodeOrigin = Schemas["CodeOrigin"];
 export type CodeSnippet = Schemas["CodeSnippet"];
 export type CodeCommitDetail = Schemas["CodeCommitDetail"];
 export type CodePathHistory = Schemas["CodePathHistory"];

@@ -23,8 +23,8 @@ describe("insightQuery 服务详情带环境", () => {
     await client.fetchQuery(none);
     await client.fetchQuery(unlabeled);
     await client.fetchQuery(prod);
-    expect(api.getInsight.mock.calls[0][6]).toBeUndefined();
-    expect(api.getInsight.mock.calls[1][6]).toEqual({ env: "" });
-    expect(api.getInsight.mock.calls[2][6]).toEqual({ env: "prod" });
+    expect(api.getInsight.mock.calls[0][5]).toBeUndefined();
+    expect(api.getInsight.mock.calls[1][5]).toEqual({ env: "" });
+    expect(api.getInsight.mock.calls[2][5]).toEqual({ env: "prod" });
   });
 });

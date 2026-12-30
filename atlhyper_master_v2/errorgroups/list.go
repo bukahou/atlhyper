@@ -3,7 +3,9 @@
 package errorgroups
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"sort"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -63,7 +65,7 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 		if q.Class == "" || q.Class == it.Class {
 			envKinds[it.Environment]++ // 环境筛选的选项：按类别筛、不按环境筛
 		}
-		if q.Env != nil && *q.Env != it.Environment {
+		if !(apm.ServiceScope{Env: q.Env, EnvGroup: q.EnvGroup}).Matches(it.Namespace, it.Environment) {
 			continue // 概况的每一项（两类各几种、调用方变多、汇总、按服务计数、每格次数）都只算这个环境
 		}
 		countClass(&out.Summary.ByClass, it)
@@ -109,16 +111,33 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	}
 	out.Summary.TopService = topKey[1]
 	out.Summary.TopServicePct = pct(out.Summary.TopServiceCount, out.Summary.Occurrences)
-	// 两类都列，服务端的排前面（同类里按次数从多到少）：调用方的问题次数常常多得多，混排会把真故障压在下面
-	sort.SliceStable(out.Items, func(i, j int) bool {
-		if si, sj := out.Items[i].Class == model.ErrorClassServer, out.Items[j].Class == model.ErrorClassServer; si != sj {
-			return si
-		}
-		return out.Items[i].Count > out.Items[j].Count
-	})
+	sortItems(out.Items, q.FreshFirst)
 	out.Services = serviceOptions(q, all, byService)
 	return out, nil
 }
+
+// sortItems 两类都列，服务端的排前面：调用方的问题次数常常多得多，混排会把真故障压在下面。
+// 同类里按次数从多到少；freshFirst 时先看是不是新出现、又出现、变多的
+func sortItems(items []model.ErrorGroupItem, freshFirst bool) {
+	class := func(it model.ErrorGroupItem) int {
+		if it.Class == model.ErrorClassServer {
+			return 0
+		}
+		return 1
+	}
+	state := func(it model.ErrorGroupItem) int {
+		if at := slices.Index(freshStates, it.State); freshFirst && at >= 0 {
+			return at
+		}
+		return len(freshStates)
+	}
+	slices.SortStableFunc(items, func(a, b model.ErrorGroupItem) int {
+		return cmp.Or(cmp.Compare(class(a), class(b)), cmp.Compare(state(a), state(b)), cmp.Compare(b.Count, a.Count))
+	})
+}
+
+// freshStates 要先看的几种状态，按先后
+var freshStates = []string{model.ErrorStateNew, model.ErrorStateBack, model.ErrorStateRising}
 
 // visibleGroups 去掉测试工具名单命名空间里的错误（名单为空时原样）
 func visibleGroups(groups []apm.ErrorGroupStat, hidden testtools.List) []apm.ErrorGroupStat {

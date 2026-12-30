@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"AtlHyper/model_v3/apm"
 	logmodel "AtlHyper/model_v3/log"
 )
 
@@ -18,13 +19,15 @@ type QueryLogsParams struct {
 	// Namespace 服务所在的命名空间（service.namespace，其次 k8s.namespace.name）
 	Namespace string `json:"namespace,omitempty"`
 	// Env 只要这个环境的（与链路同一个取法）；不给（nil）= 全部环境，给空串 = 只要没报环境的。旧版 Agent 不认这一项（按全部环境查）
-	Env     *string `json:"env,omitempty"`
-	Level   string  `json:"level,omitempty"`
-	Scope   string  `json:"scope,omitempty"`
-	TraceID string  `json:"trace_id,omitempty"`
-	SpanID  string  `json:"span_id,omitempty"`
-	Limit   int     `json:"limit,omitempty"`
-	Offset  int     `json:"offset,omitempty"`
+	Env *string `json:"env,omitempty"`
+	// EnvGroup 只要这一组环境的（apm.EnvGroupOf）；空 = 不按组筛。旧版 Station 不认这一项（按全部环境查）
+	EnvGroup string `json:"env_group,omitempty"`
+	Level    string `json:"level,omitempty"`
+	Scope    string `json:"scope,omitempty"`
+	TraceID  string `json:"trace_id,omitempty"`
+	SpanID   string `json:"span_id,omitempty"`
+	Limit    int    `json:"limit,omitempty"`
+	Offset   int    `json:"offset,omitempty"`
 	// HiddenNamespaces 不查这些命名空间的日志（测试工具名单；与 Namespace 同一取法），总数与条目都不含它们；空 = 不排除
 	HiddenNamespaces []string `json:"hidden_namespaces,omitempty"`
 	// Kind 要哪一类日志（LogKind*）；空 = 都要（旧版 Master 不带这一项）。旧版 Agent 不认这一项、照旧都给，
@@ -52,11 +55,14 @@ func (p QueryLogsParams) Validate() error {
 	case p.HourStatsParams.given():
 		return fmt.Errorf("parts / ranges / background 只给 %s", LogsHourStats)
 	}
-	if p.Kind != "" && p.Kind != LogKindAll && p.Kind != LogKindApp {
-		return fmt.Errorf("kind 只能是 %s 或 %s", LogKindAll, LogKindApp)
+	if p.Kind != "" && p.Kind != LogKindAll && p.Kind != LogKindApp && p.Kind != LogKindContainer {
+		return fmt.Errorf("kind 只能是 %s、%s 或 %s", LogKindAll, LogKindApp, LogKindContainer)
 	}
 	if p.Env != nil && len(*p.Env) > maxIDLength {
 		return errors.New("env 不超过 128 个字符")
+	}
+	if p.EnvGroup != "" && !apm.ValidEnvGroup(p.EnvGroup) {
+		return errEnvGroup
 	}
 	if p.Limit < 0 || p.Limit > MaxLogLimit {
 		return fmt.Errorf("limit 须在 0–%d 之间，收到 %d", MaxLogLimit, p.Limit)

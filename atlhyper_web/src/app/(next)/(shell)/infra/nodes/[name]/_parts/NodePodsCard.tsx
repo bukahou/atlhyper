@@ -30,7 +30,7 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
   const query = useQuery(nodePodsQuery(clusterId, name, sort));
   const view = useCollectionView(query.data?.collection);
   const statusText = (p: NodePodRow) => capitalized((p.statusReason && s.reasons[p.statusReason]) || s.phases[p.phase] || p.phase);
-  const head = (key: NodePodSort) => <SortHeader label={s.cols[SORT_COL[key]]} sortKey={key} current={sort} onSort={setSort} hint={s.sortHint} />;
+  const head = (key: NodePodSort) => ({ label: s.cols[SORT_COL[key]], header: <SortHeader label={s.cols[SORT_COL[key]]} sortKey={key} current={sort} onSort={setSort} hint={s.sortHint} /> });
   const pct = (v: number | null) => (v === null ? null : <MeterValue value={v}>{Math.round(v)}%</MeterValue>);
   const row = (p: NodePodRow): Row => {
     const tone = LEVEL_TONE[p.statusLevel] ?? "";
@@ -71,10 +71,10 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
               columns={[
                 { key: "pod", header: s.cols.pod, width: "minmax(130px,1.5fr)" },
                 { key: "ns", header: s.cols.ns, width: "minmax(76px,.6fr)" },
-                { key: "cpu", header: head("cpu"), width: "64px", align: "right" },
-                { key: "cpuPct", header: head("cpu_pct"), width: "minmax(80px,.6fr)" },
-                { key: "memory", header: head("memory"), width: "88px", align: "right" },
-                { key: "memoryPct", header: head("memory_pct"), width: "minmax(80px,.6fr)" },
+                { key: "cpu", ...head("cpu"), width: "64px", align: "right" },
+                { key: "cpuPct", ...head("cpu_pct"), width: "minmax(80px,.6fr)" },
+                { key: "memory", ...head("memory"), width: "88px", align: "right" },
+                { key: "memoryPct", ...head("memory_pct"), width: "minmax(80px,.6fr)" },
                 { key: "restarts", header: s.cols.restarts, width: "36px", align: "right" },
                 { key: "status", header: s.cols.status, width: "minmax(60px,auto)", align: "right" },
               ]}

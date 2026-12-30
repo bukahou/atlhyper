@@ -91,7 +91,7 @@ const templates = Object.keys(pathsInSpec)
     names: [...template.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]),
     pattern: new RegExp(`^${template.replace(/[.]/g, "\\.").replace(/\{[^}]+\}/g, "([^/]+)")}$`),
   }))
-  // 写死的路径先于带参数的（/traces/overview 先于 /traces/{id}）
+  // 写死的路径先于带参数的（/traces/operations 先于 /traces/{id}）
   .sort((a, b) => a.names.length - b.names.length);
 
 export function matchRoute(method: string, pathname: string): MatchedRoute | null {

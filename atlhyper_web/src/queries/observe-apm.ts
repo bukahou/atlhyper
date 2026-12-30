@@ -11,11 +11,11 @@
  *
  * 时间范围用 TimeRangeParams：相对范围只有描述（"1h"），由后端在收到请求时换算起止时间。
  */
-import { queryOptions } from "@tanstack/react-query";
-import { getCorrelations, getServiceTimeSeries, getTraceDetail, getTracesOverview, queryTraces } from "./apm-fetch";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { getCorrelations, getServiceTimeSeries, getOperationLatency, getOperationRequests, getTraceDetail, getTraceOperations, queryTraces } from "./apm-fetch";
 import type { TimeRangeParams } from "@/lib/time-range";
 import type { ServiceSeriesScope } from "@/api/observe-apm";
-import type { CorrelationSubject, TraceFilter } from "@/types/observe-query";
+import type { CorrelationSubject, DurationSlice, OperationSort, OperationSubject, TraceFilter } from "@/types/observe-query";
 import { apmKeys } from "./keys";
 import { REFRESH } from "./refresh";
 import { withFields } from "@/lib/unreadable";
@@ -71,14 +71,34 @@ export function apmTraceDetailQuery(clusterId: string, traceId: string, canReadT
   });
 }
 
-/** 链路页顶上的四个数（只有汇总，0 级可看） */
-/** 链路页顶上的汇总；env 为 null = 全部环境，空串 = 未标环境（选项由后端随汇总给） */
-export function tracesOverviewQuery(clusterId: string, service: string, env: string | null, range: TimeRangeParams) {
+/** 接口清单（只有汇总，0 级可看）；envGroup：看哪一组环境（空串 = 全部；null = 还不知道，先不取）。换一列排时先留着原来的 */
+export function traceOperationsQuery(clusterId: string, envGroup: string | null, sort: OperationSort, range: TimeRangeParams) {
   return queryOptions({
-    queryKey: apmKeys.overview(clusterId, service, env, range),
-    queryFn: async ({ signal }) => withFields(await getTracesOverview(clusterId, service, env, range, signal), "service", "services"),
+    queryKey: apmKeys.operations(clusterId, envGroup, sort, range),
+    queryFn: async ({ signal }) => withFields(await getTraceOperations(clusterId, envGroup ?? "", sort, range, signal), "operations", "services", "window"),
+    placeholderData: keepPreviousData,
     refetchInterval: REFRESH.moderate,
     staleTime: REFRESH.moderate,
+    enabled: clusterId !== "" && envGroup !== null,
+  });
+}
+
+/** 点开的那个接口的耗时分布（只有汇总，0 级可看）。点开时取一次，不跟着定时刷新：图上点着的那一根不会自己变 */
+export function operationLatencyQuery(clusterId: string, operation: OperationSubject, range: TimeRangeParams) {
+  return queryOptions({
+    queryKey: apmKeys.operationLatency(clusterId, operation, range),
+    queryFn: async ({ signal }) => withFields(await getOperationLatency(clusterId, operation, range, signal), "bars"),
+    staleTime: REFRESH.moderate,
     enabled: clusterId !== "",
+  });
+}
+
+/** 点开的那个接口最慢的、失败的几个请求；slice：点了一根柱子，只要那一段的。带着链路编号，要 traces.read */
+export function operationRequestsQuery(clusterId: string, operation: OperationSubject, slice: DurationSlice | null, range: TimeRangeParams, canReadTraces: boolean) {
+  return queryOptions({
+    queryKey: apmKeys.operationRequests(clusterId, operation, slice, range),
+    queryFn: async ({ signal }) => withFields(await getOperationRequests(clusterId, operation, slice, range, signal), "slowest", "failed"),
+    staleTime: REFRESH.moderate,
+    enabled: clusterId !== "" && canReadTraces,
   });
 }

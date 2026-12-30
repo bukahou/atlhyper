@@ -1,4 +1,5 @@
 /** 环境体检：缺什么、为什么、怎么开；总览那一条；几页空着时直接说原因；设置里每个集群一行 */
+import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { FRESH_K3S, TRAEFIK } from "./data/environment";
 import { servicesData } from "./data/services";
@@ -18,11 +19,11 @@ const REASONS = {
 test.describe("刚在一台 k3s 上装好", () => {
   test.beforeEach(({ backend }) => backend.on("GET /api/v2/environment", FRESH_K3S));
 
-  test("四类各在各的一块；要做的给得出能复制的一行，nginx 没开指标的给它自己的那条命令", async ({ page, app, t }) => {
+  test("要做的、要留意的在最上面，给得出能复制的一行；正常的、本来就没有的各收成一行，点开看", async ({ page, app, t }) => {
     const e = t.ui.environment;
     await app.open(paths.environment());
     await expect(page.getByRole("heading", { level: 1 })).toContainText(CLUSTER);
-    for (const title of [e.sections.todo, e.sections.attention, e.sections.fine, e.sections.absent]) await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
+    for (const title of [e.sections.todo, e.sections.attention]) await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: e.sections.unknown })).toHaveCount(0);
     const logs = page.locator('[data-key="logs"]');
     await expect(logs.locator("code")).toContainText("--set agent.containerLogs.namespaces='{shop}'");
@@ -32,6 +33,27 @@ test.describe("刚在一台 k3s 上装好", () => {
     await expect(ingress).toContainText("ingress-nginx");
     await expect(ingress.locator("code")).toContainText("--set controller.metrics.enabled=true");
     await expect(ingress.getByRole("link")).toHaveAttribute("href", /README.*#/);
+
+    // 收着的只写几项、是哪几项；不算要处理的，两样也不混着数
+    const { fine, absent } = FRESH_K3S;
+    for (const [rows, title] of [[fine, e.fineCount], [absent, e.absentCount]] as const) {
+      const line = page.getByRole("button", { name: fill(title, { n: rows.length }) });
+      await expect(line).toContainText(e.names[rows[0].key]);
+      await expect(page.locator(`dl [data-key="${rows[0].key}"]`)).toHaveCount(0);
+      await line.click();
+      await expect(page.locator(`dl [data-key="${rows[0].key}"] dd`)).toBeVisible();
+    }
+    const order = await page.locator("main .card").evaluateAll((els) => els.map((el) => el.id || el.querySelector("h2")?.textContent));
+    expect(order).toEqual([e.sections.todo, e.sections.attention, "fine", "absent"]);
+  });
+
+  test("没有要处理的：只剩一句话与收着的几行", async ({ page, app, backend, t }) => {
+    backend.on("GET /api/v2/environment", { ...FRESH_K3S, summary: { code: "environment.summary.ok", params: {} }, todo: [], attention: [] });
+    await app.open(paths.environment());
+    await expect(page.locator(".ph p")).toHaveText(t.ui.environment.words["environment.summary.ok"]);
+    await expect(page.locator(".env-item")).toHaveCount(0);
+    await expect(page.locator("main .card")).toHaveCount(2);
+    await expect(page.locator("main dl")).toHaveCount(0);
   });
 
   test("从外面打得开：点一下就记下，重新判过之后那一条没有了", async ({ page, app, t, backend }) => {
@@ -98,7 +120,8 @@ test.describe("入口的几种说法", () => {
       backend.on("GET /api/v2/environment", { ...TRAEFIK, fine: TRAEFIK.fine.slice(0, rows) });
       await page.setViewportSize({ width: 1280, height: 900 });
       await app.open(paths.environment());
-      const grid = page.locator(".env-fine");
+      await page.locator("#fine .fold-ln").click();
+      const grid = page.locator(".env-grid");
       await expect(grid.locator("> div")).toHaveCount(rows);
       const [box, last] = await Promise.all([grid.boundingBox(), grid.locator("> div").last().boundingBox()]);
       expect(Math.abs(box!.x + box!.width - (last!.x + last!.width))).toBeLessThanOrEqual(2);
@@ -152,7 +175,7 @@ test.describe("几页空着时直接说原因", () => {
   test("日志、服务：从来没有过数据时说为什么没有、去哪里开", async ({ page, app, t, backend }) => {
     const fresh = sessionData["GET /api/v2/observe/freshness"];
     backend.on("GET /api/v2/observe/freshness", { ...fresh, data: { ...fresh.data, signals: fresh.data.signals.map((s) => (s.signal === "logs" || s.signal === "traces" ? { ...s, status: "absent" as const, lastDataAt: undefined } : s)) } });
-    backend.on("GET /api/v2/observe/services", { ...servicesData["GET /api/v2/observe/services"], items: [], untraced: [] });
+    backend.on("GET /api/v2/observe/services", { ...servicesData["GET /api/v2/observe/services"], apps: [], untraced: [] });
     await app.open(paths.services());
     await expect(page.locator(".env-why").first()).toContainText(t.ui.environment.words["environment.traces.none"]);
     await expect(page.locator(".env-why a").first()).toHaveText(t.ui.environment.reasonOpen);

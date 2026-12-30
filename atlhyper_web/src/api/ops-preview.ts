@@ -5,9 +5,7 @@ import type { components, paths } from "@/types/api.gen";
 import { get } from "./request";
 
 export type OpsPreview = components["schemas"]["OpsPreview"];
-export type OpsPreviewPhrase = components["schemas"]["OpsPreviewPhrase"];
-export type OpsPreviewCode = components["schemas"]["OpsPreviewCode"];
-type PreviewQuery = paths["/api/v2/ops/preview"]["get"]["parameters"]["query"];
+export type OpsPreviewPhrase = components["schemas"]["OpsPreviewPhrase"];type PreviewQuery = paths["/api/v2/ops/preview"]["get"]["parameters"]["query"];
 export type OpsPreviewKind = PreviewQuery["kind"];
 export type OpsPreviewAction = PreviewQuery["action"];
 

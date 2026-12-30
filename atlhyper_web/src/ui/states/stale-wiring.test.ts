@@ -35,23 +35,27 @@ describe("数据旧了接到各块", () => {
     expect(signalAttrs("x.tsx", `<ChartCard title="a" />`, "ChartCard")).toEqual([0, 1]);
   });
 
-  it("总览：服务、受影响的服务、对外入口、节点四块与四个数（变更那块不属于某一个信号，最近出过的事在另一个文件）", () => {
-    const f = path.join(SHELL, "_home", "HomeCards.tsx");
-    expect(signalAttrs(f, read(f), "QueryBlock")).toEqual([4, 1]);
+  it("总览：应用、机器两张表与三个数（变更、最近出过的事不属于某一个信号）", () => {
+    for (const name of ["HomeApps.tsx", "HomeMachines.tsx"]) {
+      const f = path.join(SHELL, "_home", name);
+      expect(signalAttrs(f, read(f), "QueryBlock"), name).toEqual([1, 0]);
+    }
     expect(read(path.join(SHELL, "_home", "CalmHero.tsx"))).toContain("useSignalStale(");
   });
 
-  it("日志柱图（总览与日志页共用）、错误列表与曲线", () => {
-    const logs = path.join(SRC, "ui", "logs", "LogHistogram.tsx");
+  it("日志柱图、错误列表与曲线", () => {
+    const logs = path.join(SRC, "ui", "logs", "LogStrip.tsx");
     expect(signalAttrs(logs, read(logs), "QueryBlock")).toEqual([1, 0]);
     const errors = path.join(SHELL, "errors", "page.tsx");
     expect(signalAttrs(errors, read(errors), "QueryBlock")).toEqual([1, 0]);
   });
 
-  it("服务详情三张图、节点详情六张图", () => {
+  it("服务详情三张图、节点与机器详情的仪表与图", () => {
     const svc = path.join(SHELL, "services", "[ns]", "[name]", "_parts", "ServiceCharts.tsx");
     expect(signalAttrs(svc, read(svc), "ChartCard")[1]).toBe(0);
-    const node = path.join(SRC, "ui", "infra", "NodeCharts.tsx");
-    expect(signalAttrs(node, read(node), "ChartCard")[1]).toBe(0);
+    for (const file of ["MachineGauges.tsx", "MachineCharts.tsx"]) {
+      const machine = path.join(SRC, "ui", "infra", file);
+      expect(signalAttrs(machine, read(machine), "StaleMark")).toEqual([1, 0]);
+    }
   });
 });

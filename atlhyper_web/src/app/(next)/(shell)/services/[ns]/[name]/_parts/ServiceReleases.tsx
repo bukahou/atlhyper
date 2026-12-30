@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * 概览的三张图 + 发布：图上的竖线是这个服务（背后的工作负载）的发布，点一下在下面的卡片里看那一次换了什么、
+ * 三张图 + 发布：图上的竖线是这个服务（背后的工作负载）的发布，图下面一行列着时刻；点一次，就在图下面看那一次换了什么、
  * 前后各一段时间的请求数、错误率、P95、P99（后端按时间窗算好），以及发布后变没变坏（后端按这个服务平时的范围判，样本不够时只给数）。
- * 发布与对比与详情同一个时间窗；默认选最新的一次。时刻先列最近几次，其余收着；图上挤在一起的合成一条。
+ * 发布与对比与详情同一个时间窗。时刻先列最近几次，其余收着；图上挤在一起的合成一条。这段时间没有发布时这一行不出现。
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -22,8 +22,9 @@ import { useFirstRows } from "@/ui/primitives/MoreRows";
 import { Table } from "@/ui/primitives/table";
 import { singleRow } from "@/ui/resources/change-text";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
-import { QueryBlock } from "@/ui/states/QueryBlock";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 import { releaseVerdictText } from "@/ui/services/release-verdict";
+import { UsualRanges } from "./ServiceAbnormal";
 import { ServiceCharts } from "./ServiceCharts";
 
 /** 发布时刻先列最近几次 */
@@ -38,7 +39,7 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
   const query = useQuery(serviceReleasesQuery(clusterId, v.service.namespace, v.service.name, uiRangeParams(range)));
   const [picked, setPicked] = useState("");
   const releases = query.data?.releases ?? [];
-  const selected = releases.find((x) => x.change.id === picked) ?? releases[0];
+  const selected = releases.find((x) => x.change.id === picked);
   const marks = releases.map((x) => ({
     t: Date.parse(x.at),
     label: fill(r.mark, { at: shortDateTime(x.at, now) }),
@@ -49,34 +50,25 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
   const times = useFirstRows(releases, RELEASES_SHOWN);
   // 在图上点了收着的那几次时，把它也列出来
   const chips = selected && !times.shown.includes(selected) ? [...times.shown, selected] : times.shown;
-  return (
-    <>
-      <ServiceCharts detail={v} marks={marks} mergedMark={mergedMark} />
-      {query.data?.releases.length === 0 ? (
-        <p className="c12 sm mut2">{query.data.workload === "" ? r.noWorkload : r.none}</p>
-      ) : (
-        <Card title={r.title} aside={<span>{fill(r.aside, { m: query.data?.sideMinutes ?? 30 })}</span>} className="c12">
-          <CardBody>
-            <QueryBlock query={query}>
-              {(d) => (
-                <div className="stack">
-                  <div className="row wrap">
-                    {chips.map((x) => (
-                      <Chip key={x.change.id} on={x === selected} onClick={() => setPicked(x.change.id)}>
-                        {shortDateTime(x.at, now)}
-                      </Chip>
-                    ))}
-                  </div>
-                  {times.more}
-                  {selected && <ReleaseDetail release={selected} limits={{ minutes: d.verdictMinMinutes, requests: d.verdictMinRequests }} now={now} />}
-                </div>
-              )}
-            </QueryBlock>
-          </CardBody>
-        </Card>
+  const foot = query.isError ? <Card><LoadFailed query={query} /></Card> : query.data && releases.length > 0 && (
+    <Card className="svc-rel">
+      <div className="svc-rel-ln">
+        <b title={fill(r.aside, { m: query.data.sideMinutes })}>{r.title}</b>
+        {chips.map((x) => (
+          <Chip key={x.change.id} on={x === selected} onClick={() => setPicked(x === selected ? "" : x.change.id)}>
+            {shortDateTime(x.at, now)}
+          </Chip>
+        ))}
+        {times.more}
+      </div>
+      {selected && (
+        <CardBody>
+          <ReleaseDetail release={selected} limits={{ minutes: query.data.verdictMinMinutes, requests: query.data.verdictMinRequests }} now={now} />
+        </CardBody>
       )}
-    </>
+    </Card>
   );
+  return <ServiceCharts detail={v} marks={marks} mergedMark={mergedMark} foot={<>{foot}<UsualRanges items={v.abnormal} ranges={v.ranges} onCharts /></>} />;
 }
 
 const METRICS = ["requests", "errorPct", "p95Ms", "p99Ms"] as const;

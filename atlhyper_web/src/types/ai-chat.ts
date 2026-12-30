@@ -142,6 +142,8 @@ export interface AnswerFigure {
   advice?: { action: string; basis: string; unchecked: string }[];
   chain?: import("@/api/aiops").IncidentChain;
   trace?: import("@/types/model/apm").TraceDetail;
+  /** 与 trace 一起：排好的每一步；以前存下的没有 */
+  flow?: import("@/types/model/apm").TraceFlow;
   series?: {
     metric: string;
     unit: "percent" | "ms" | "bytes";

@@ -29,7 +29,7 @@ func newAppKinds() map[string]appKind {
 
 // shapeApps 应用的数据整理过再交：去掉它自称的，超过上限的不收。outcome 不为空时这一批到此为止；没有交成的要 undo
 func (f *Forwarder) shapeApps(kind appKind, b *agentproto.MachineBatch) (undo func(), outcome string) {
-	now := time.Now()
+	now := f.now()
 	if b.ContentType != protobufType {
 		return nil, agentproto.OutcomeRefused // 机器上的采集器送的都是这一种
 	}
@@ -68,7 +68,7 @@ func (f *Forwarder) MachineAppDrops() []machine.AppDrop {
 	out := []machine.AppDrop{}
 	for _, signal := range []string{agentproto.SignalAppTraces, agentproto.SignalAppMetrics, agentproto.SignalAppLogs} {
 		kind := f.apps[signal]
-		for _, d := range kind.quota.Drops(time.Now()) {
+		for _, d := range kind.quota.Drops(f.now()) {
 			out = append(out, machine.AppDrop{Machine: d.Machine, Kind: kind.name, Items: d.Count, Bytes: d.Bytes, LastAt: d.LastAt})
 		}
 	}

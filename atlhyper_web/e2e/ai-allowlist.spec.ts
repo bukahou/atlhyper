@@ -19,3 +19,14 @@ test("系统与 AtlHyper 自己的命名空间写进白名单时提示不会生�
   await dialog.getByRole("textbox", { name: m.namespaces }).press("Enter");
   await expect(dialog.getByText(fill(m.inert, { list: "atlhyper-dev" }))).toBeVisible();
 });
+
+test("一条规则的三项各写着是什么，上沿对齐；去掉在下面", async ({ page, app, backend, t }) => {
+  const m = t.ui.ai.allowlistModal;
+  backend.on("GET /api/v2/ai/autonomy", { ...mockAutonomy, allowlist: [{ change: "restart", targetKinds: ["Deployment"], namespaces: ["shop"] }] });
+  await app.open("/settings/ai");
+  await page.getByRole("button", { name: t.ui.ai.limits.edit }).click();
+  const rule = page.getByRole("dialog").locator(".rule");
+  const tops = await Promise.all([m.change, m.targetKinds, m.namespaces].map(async (name) => (await rule.getByText(name, { exact: true }).boundingBox())!.y));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(2);
+  expect((await rule.getByRole("button", { name: m.remove, exact: true }).boundingBox())!.y).toBeGreaterThan(tops[0] + 40);
+});

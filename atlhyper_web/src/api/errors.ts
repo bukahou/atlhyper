@@ -5,9 +5,7 @@ import type { components } from "@/types/api.gen";
 import type { TimeRangeParams } from "@/lib/time-range";
 import { get, post } from "./request";
 
-export type ErrorGroupList = components["schemas"]["ErrorGroupList"];
-export type ErrorGroupItem = components["schemas"]["ErrorGroupItem"];
-export type ErrorGroupState = components["schemas"]["ErrorGroupState"];
+export type ErrorGroupList = components["schemas"]["ErrorGroupList"];export type ErrorGroupState = components["schemas"]["ErrorGroupState"];
 export type ErrorGroupClass = components["schemas"]["ErrorGroupClass"];
 export type ErrorGroupDetail = components["schemas"]["ErrorGroupDetail"];
 export type ErrorStackFrame = components["schemas"]["ErrorStackFrame"];
@@ -22,6 +20,8 @@ export interface ErrorListFilter {
   class?: ErrorGroupClass;
   /** 只要这个环境的（空串 = 未标环境）；不给 = 全部环境 */
   env?: string;
+  /** 只要这一组环境的；空串、不给 = 全部 */
+  envGroup?: string;
 }
 
 /** 顶栏的时间范围 → 接口参数：预设传 since，自定义传 from / to */
@@ -31,7 +31,7 @@ export function windowParams(range: TimeRangeParams): Record<string, string> {
 }
 
 export async function listErrorGroups(clusterId: string, range: TimeRangeParams, filter: ErrorListFilter, signal?: AbortSignal): Promise<ErrorGroupList> {
-  const params = { cluster_id: clusterId, ...windowParams(range), ...(filter.service ? { service: filter.service } : {}), ...(filter.service && filter.namespace !== undefined ? { namespace: filter.namespace } : {}), ...(filter.state ? { state: filter.state } : {}), ...(filter.class ? { class: filter.class } : {}), ...(filter.env !== undefined ? { env: filter.env } : {}) };
+  const params = { cluster_id: clusterId, ...windowParams(range), ...(filter.service ? { service: filter.service } : {}), ...(filter.service && filter.namespace !== undefined ? { namespace: filter.namespace } : {}), ...(filter.state ? { state: filter.state } : {}), ...(filter.class ? { class: filter.class } : {}), ...(filter.env !== undefined ? { env: filter.env } : {}), ...(filter.envGroup ? { env_group: filter.envGroup } : {}) };
   return (await get<ErrorGroupList>("/api/v2/errors", params, signal)).data;
 }
 

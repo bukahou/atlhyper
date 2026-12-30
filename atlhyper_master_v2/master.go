@@ -80,6 +80,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/service/operations"
 	"AtlHyper/atlhyper_master_v2/service/query"
 	"AtlHyper/atlhyper_master_v2/service/sync"
+	"AtlHyper/atlhyper_master_v2/serviceidentity"
 	"AtlHyper/atlhyper_master_v2/serviceworkload"
 	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/atlhyper_master_v2/telemetry"
@@ -267,6 +268,11 @@ func NewMaster() (*Master, error) {
 	if err := conformanceMemory.Restore(context.Background()); err != nil {
 		log.Warn("接入体检的上一次结果没读回来，等 Station 下一次带", "err", err)
 	}
+	// 每个服务在页面上是第几种颜色：第一次见到时分好、记进库，要排在补上「见过的服务」之后
+	serviceColors := serviceidentity.NewColors(db.ServiceColors)
+	if err := serviceColors.Load(context.Background()); err != nil {
+		log.Warn("服务的颜色没读回来，收到快照时再读", "err", err)
+	}
 	logGaps := loggap.NewGapMemory() // 日志平时最长的空档（日志新鲜度判断流用），只在内存里
 
 	// 4.6 代码来源：按镜像摘要读 OCI 标注（公开镜像匿名读，结果按摘要存库）、每个工作负载跑过哪些摘要；后台每分钟一轮，只读快照
@@ -278,7 +284,7 @@ func NewMaster() (*Master, error) {
 	proc := processor.NewProcessor(processor.Config{
 		Store: store,
 		// 链路服务名对应、接入体检的完整结果（只带摘要的那几份补成记下的）
-		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory, logGaps, clocks, nodeAgents, outside),
+		Enricher: processor.ChainEnrichers(serviceWorkloads, serviceColors, conformanceMemory, logGaps, clocks, nodeAgents, outside),
 		OnSnapshotReceived: func(clusterID string) {
 			// 同步事件到数据库
 			if err := eventPersist.Sync(clusterID); err != nil {
@@ -418,6 +424,7 @@ func NewMaster() (*Master, error) {
 		Evidence: query.EvidenceSources{ProbeHosts: probeSvc, Agent: agentEvidence, Errors: errorGroups,
 			Profiles: profileSvc, Rightsizing: capacitySvc, PlanProfiles: profileSvc},
 
+		ServiceColors:      serviceColors,
 		IncidentOwnerRepo:  db.IncidentOwners,
 		AlertConditionRepo: db.AlertConditions,
 		ConditionTargets:   conditions,
@@ -428,6 +435,7 @@ func NewMaster() (*Master, error) {
 		EntryPaths:         entryPaths,
 		History:            agentEvidence,
 		ProbeStatus:        probeSvc,
+		ProbeList:          probeSvc,
 		RuntimeSeries:      runtimeview.NewRuntimeReader(agentQueries),
 		ErrorGroups:        errorGroups,
 		ErrorGroupNames:    errorGroups,
@@ -459,7 +467,7 @@ func NewMaster() (*Master, error) {
 		NotifyRepos: query.NotifyRepos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
-			SMTP: db.NotifySMTP, AccountMails: db.AccountMail, Windows: db.MaintenanceWindows,
+			SMTP: db.NotifySMTP, AccountMails: db.AccountMail, Windows: db.MaintenanceWindows, Clusters: db.Cluster,
 		},
 
 		ServiceAccountRepo: db.ServiceAccount,

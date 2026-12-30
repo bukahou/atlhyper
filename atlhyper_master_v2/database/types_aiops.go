@@ -211,6 +211,8 @@ type AIOpsIncidentQueryOpts struct {
 	ExcludeSubjectNamespaces []string
 	// Among 不为 nil 时只要这几起（空的就一起都没有）
 	Among []string
+	// ActiveFirst 还没好的（warning / incident）排在前面，其余照旧
+	ActiveFirst bool
 }
 
 // AIOpsIncidentQueryOpts.Expected 的取值

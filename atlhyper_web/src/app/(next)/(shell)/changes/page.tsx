@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 变更（/changes）：全集群的变更与作业，最新的在前。筛选（命名空间、来源、种类、对象）、来源的判断、翻页都在后端，
+ * 变更（/changes）：全集群的变更与作业，按天分段，最近的一天在前；一天里之后变差了的在最前，平常事收成一行。
+ * 筛选（命名空间、来源、种类、对象）、来源的判断、分天、翻页都在后端，
  * 可选的种类与来源也由后端随响应给。
  * 时间窗：地址里给了 from / to 时用它（从事件的故障链跳来）；只看一个对象时取保留期 30 天；否则跟顶栏的时间。
  * 打开时把「现在」定下来，往前翻页时时间窗不动（新来的变更不会让后面的页错位），点「刷新」再定一次。
@@ -15,19 +16,21 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { changesPagesQuery } from "@/queries/changes";
 import { namespaceListQuery } from "@/queries/cluster-lists";
 import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { deviceTimeZone, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeWindow, useUiRange } from "@/ui/hooks/useUiRange";
 import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Btn, Chip } from "@/ui/primitives/basic";
-import { Card, PageHeader } from "@/ui/primitives/layout";
-import { ChangeRow } from "@/ui/resources/ChangeRow";
+import { Hint } from "@/ui/primitives/Hint";
+import { Card } from "@/ui/primitives/layout";
+import { ChangeDays } from "@/ui/resources/ChangeDays";
 import { changesEmptyText } from "@/ui/resources/changes-empty";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { notFetched } from "@/lib/view-error";
 
+/** 一页至少这么多行，到那一天完为止 */
 const PAGE_SIZE = 50;
 const ENTITY_WINDOW_MS = 30 * 24 * 3600_000; // 变更的保留期
 
@@ -80,6 +83,7 @@ function ChangesBody({
       from: span[0],
       to: span[1],
       limit: PAGE_SIZE,
+      tz: deviceTimeZone(),
       ...(entity ? { entity } : {}),
       ...(namespace ? { namespace } : {}),
       ...(origin ? { origins: [origin] } : {}),
@@ -92,23 +96,16 @@ function ChangesBody({
 
   return (
     <main className="content">
-      <PageHeader
-        className="c12"
-        title={s.title}
-        desc={s.desc}
-        actions={
-          <div className="row wrap">
-            {entity && (
-              <Chip on onClick={() => router.push(paths.changes({ namespace: namespace || undefined }))} title={s.clearEntity}>
-                {fill(s.entity, { entity })} ×
-              </Chip>
-            )}
-            <Btn small onClick={() => setPinnedAt(Date.now())}>
-              {s.refresh}
-            </Btn>
-          </div>
-        }
-      />
+      <div className="log-head c12">
+        <h1>{s.title}</h1>
+        {entity && (
+          <Chip on onClick={() => router.push(paths.changes({ namespace: namespace || undefined }))} title={s.clearEntity}>
+            {fill(s.entity, { entity })} ×
+          </Chip>
+        )}
+        <Btn small onClick={() => setPinnedAt(Date.now())}>{s.refresh}</Btn>
+        <Hint>{s.desc}</Hint>
+      </div>
       <FilterBar
         groups={[
           { key: "namespace", label: s.namespace, value: namespace, options: [{ value: "", label: notFetched(namespaces) ? fill(t.ui.states.optionsFailed, { all: s.allNamespaces }) : s.allNamespaces }, ...(namespaces.data?.items ?? []).map((n) => ({ value: n.name, label: n.name }))], onChange: setNamespace, as: "select" },
@@ -121,12 +118,10 @@ function ChangesBody({
         aside={<span>{fill(spanText, { from: shortDateTime(span[0], now), to: shortDateTime(span[1], now) })}</span>}
         className="c12"
       >
-        <QueryBlock query={query} requireCluster isEmpty={(d) => d.pages[0].rows.length === 0} empty={changesEmptyText(query.data?.pages[0], s.empty, t.ui.home.changes.emptySince)} onClearFilters={namespace || origin || kind ? () => { setNamespace(""); setOrigin(""); setKind(""); } : undefined}>
+        <QueryBlock query={query} requireCluster isEmpty={(d) => d.pages[0].days.length === 0} empty={changesEmptyText(query.data?.pages[0], s.empty, t.ui.home.changes.emptySince)} onClearFilters={namespace || origin || kind ? () => { setNamespace(""); setOrigin(""); setKind(""); } : undefined}>
           {(d) => (
             <div className="chg-list">
-              {d.pages.flatMap((p) => p.rows).map((row) => (
-                <ChangeRow key={row.id} row={row} now={now} showEntity />
-              ))}
+              <ChangeDays days={d.pages.flatMap((p) => p.days)} now={now} />
               {query.hasNextPage && (
                 <div className="chg-ft">
                   <Btn small onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>

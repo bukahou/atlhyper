@@ -1,11 +1,14 @@
 /**
- * 新界面的服务列表（GET /api/v2/observe/services）：每行可直接渲染，按影响排序。类型由 api/openapi.yaml 生成。
+ * 新界面的服务列表（GET /api/v2/observe/services）：按应用分块，每行可直接渲染。类型由 api/openapi.yaml 生成。
  */
 import type { components } from "@/types/api.gen";
 import { get } from "./request";
 
 export type ServiceListView = components["schemas"]["ServiceListView"];
 export type ServiceRow = components["schemas"]["ServiceRow"];
+/** 清单上的一块：一个应用在一组环境里的服务 */
+export type ServiceApp = components["schemas"]["ServiceApp"];
+export type ServiceOperation = components["schemas"]["ServiceOperation"];
 export type ServiceDetailView = components["schemas"]["ServiceDetailView"];
 export type ServiceCall = components["schemas"]["ServiceCall"];
 export type ServiceCallsUnresolved = components["schemas"]["ServiceCallsUnresolved"];
@@ -19,8 +22,9 @@ export interface ServiceWindowParams {
   end_time?: string;
 }
 
-export function getServiceRows(clusterId: string, window: ServiceWindowParams, signal?: AbortSignal) {
-  return get<ServiceListView>("/api/v2/observe/services", { cluster_id: clusterId, ...window }, signal);
+/** envGroup：只看这一组环境的；空串 = 全部 */
+export function getServiceRows(clusterId: string, window: ServiceWindowParams, envGroup = "", signal?: AbortSignal) {
+  return get<ServiceListView>("/api/v2/observe/services", { cluster_id: clusterId, ...window, ...(envGroup ? { env_group: envGroup } : {}) }, signal);
 }
 
 /** env：看哪个环境（空串 = 未标环境）；不给时后端按这个服务有几个环境定（只有一个就看它，几个时让人选） */

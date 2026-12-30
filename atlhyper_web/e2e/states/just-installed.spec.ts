@@ -12,7 +12,7 @@ const at = new Date(Date.now() - 10 * 60_000).toISOString();
 const head = (text: string) => text.split("{at}").sort((a, b) => b.length - a.length)[0];
 
 test("变更：首页、变更页写从什么时候开始看，不说没有变更", async ({ page, app, backend, t }) => {
-  const none = { ...changesData["GET /api/v2/changes"]!, rows: [], total: 0, nextOffset: null };
+  const none = { ...changesData["GET /api/v2/changes"]!, rows: [], days: [], total: 0, nextOffset: null };
   const s = t.ui.resources.changesPage;
   for (const path of [paths.home(), paths.changes()]) {
     backend.on("GET /api/v2/changes", { ...none, recordedSince: at });

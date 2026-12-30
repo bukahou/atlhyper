@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 节点页网络那一块：每块物理网卡一行，最近断过几次、最近一次什么时候；没断过、没有数据各有说法。
+ * 详情里「网卡」那一行：每块物理网卡一行，最近断过几次、最近一次什么时候；没断过、没有数据各有说法。
  */
 import { useI18n } from "@/i18n/context";
 import { Dot } from "@/ui/primitives/basic";

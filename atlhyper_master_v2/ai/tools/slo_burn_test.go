@@ -41,8 +41,8 @@ func (twoBackendSLO) GetSLOTargets(context.Context, string) ([]model.SLOTargetRe
 // realSLOPage 工具读的就是 SLO 页的同一个函数
 type realSLOPage struct{ src sloview.Source }
 
-func (p realSLOPage) GetSLODomains(ctx context.Context, clusterID, window string) (*model.SLODomainsResponseV2, error) {
-	return sloview.Domains(ctx, p.src, clusterID, window)
+func (p realSLOPage) GetSLODomains(ctx context.Context, clusterID, window, _ string) (*model.SLODomainsResponseV2, error) {
+	return sloview.Domains(ctx, p.src, clusterID, window, sloview.Environments{})
 }
 func (realSLOPage) GetSLODomainErrors(context.Context, string, string, string) (*model.SLODomainErrorsResponse, error) {
 	return nil, nil
@@ -58,7 +58,7 @@ func TestQuerySLO_MultiBackendBurnRateMatchesPage(t *testing.T) {
 		"1h": {Current: []slomodel.IngressSLO{sloIngressOf("shop/gateway", 800, 0), sloIngressOf("shop/checkout", 200, 200)}},
 		"7d": {Current: []slomodel.IngressSLO{sloIngressOf("shop/gateway", 90000, 0), sloIngressOf("shop/checkout", 10000, 200)}},
 	}}}
-	page, err := sloview.Domains(context.Background(), src, "c1", "24h")
+	page, err := sloview.Domains(context.Background(), src, "c1", "24h", sloview.Environments{})
 	if err != nil || len(page.Domains) != 1 || page.Domains[0].Budget == nil {
 		t.Fatalf("页面：%v %+v", err, page)
 	}

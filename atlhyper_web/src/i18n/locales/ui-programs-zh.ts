@@ -27,7 +27,6 @@ export const programsZh = {
     leavingBack: "正在回到刚才的程序……",
     signingIn: "先登录，登录完接着连接……",
     retry: "再试一次",
-    toAccount: "去我的账号",
     failedTitle: "没有连上",
     failures: {
       expired: "这次连接已经过期，或地址不完整。请回到刚才的程序里，重新点一次连接。",

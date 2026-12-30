@@ -43,6 +43,23 @@ func TestNotifyEndpoints_MatchSpec(t *testing.T) {
 		match.Receivers[i].Type = "slack"
 	}
 	svc.matchResult = &match
+	var outline model.NotifyOutline
+	contract.Fill(&outline)
+	outline.State, outline.LastDelivery.Status = model.NotifyOutlinePartly, "failed"
+	for i := range outline.Reaches {
+		outline.Reaches[i].Type = "slack"
+	}
+	for i := range outline.Topics {
+		outline.Topics[i].Source = "telemetry"
+		for j := range outline.Topics[i].Paths {
+			p := &outline.Topics[i].Paths[j]
+			p.Severities, p.Outcome = []string{"high"}, model.NotifyPathSends
+			for k := range p.Receivers {
+				p.Receivers[k].Type, p.Receivers[k].Problem = "email", model.NotifyReceiverNoSMTP
+			}
+		}
+	}
+	svc.outline = &outline
 	h := NewNotifyHandler(svc, svc)
 	h.SetTester(okTester{})
 
@@ -55,6 +72,7 @@ func TestNotifyEndpoints_MatchSpec(t *testing.T) {
 		target           string
 	}{
 		{h.GetPolicy, http.MethodGet, "/api/v2/notify/policy", "", "", 200, ""},
+		{h.GetOutline, http.MethodGet, "/api/v2/notify/outline", "", "", 200, ""},
 		{h.GetSMTP, http.MethodGet, "/api/v2/notify/smtp", "", "", 200, ""},
 		{h.ListRules, http.MethodGet, "/api/v2/notify/rules", "", "", 200, ""},
 		{h.ListSilences, http.MethodGet, "/api/v2/notify/silences", "", "", 200, ""},

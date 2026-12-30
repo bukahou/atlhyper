@@ -28,14 +28,12 @@ function withoutTelemetry(backend: FakeBackend) {
   signals(backend, "not_installed");
   const failing = (status: number, code: string) => (() => new Failure(status, { error: "no telemetry", code } as never)) as never;
   for (const key of ["GET /api/v2/observe/services", "GET /api/v2/observe/services/{namespace}/{name}", "GET /api/v2/observe/logs/histogram", "POST /api/v2/observe/logs/query"] as RouteKey[]) backend.on(key, failing(409, "not_configured"));
-  for (const key of ["GET /api/v2/observe/logs/summary", "GET /api/v2/observe/traces/overview"] as RouteKey[]) backend.on(key, failing(404, "no_snapshot"));
+  backend.on("GET /api/v2/observe/traces/operations", failing(404, "no_snapshot"));
   backend.on("GET /api/v2/errors", failing(502, "upstream_unavailable"));
 
-  const nodes = infraData["GET /api/v2/observe/metrics/nodes"];
-  const hardware = infraData["GET /api/v2/observe/metrics/hardware"];
-  const missing = ["disks", "networks", "temperature", "hardware", "psi", "vmstat", "tcp", "system", "systeminfo"];
-  backend.on("GET /api/v2/observe/metrics/nodes", { ...nodes, data: nodes.data.map((n) => ({ ...n, series: null, disks: [], primaryDiskIndex: null, unavailable: missing })) });
-  backend.on("GET /api/v2/observe/metrics/hardware", { ...hardware, data: { ...hardware.data, checks: 0, issues: [], rows: [] } });
+  const machines = infraData["GET /api/v2/observe/machines"];
+  const only = (g: { key: string }) => g.key !== "disk";
+  backend.on("GET /api/v2/observe/machines", { ...machines, hardwareChecks: 0, rows: machines.rows.filter((r) => !r.outside).map((r) => ({ ...r, tempC: null, nic: { state: "unknown" as const, tone: "unknown" as const, drops: 0 }, gauges: { items: r.gauges.items.filter(only), absent: [{ key: "disk" as const, reason: "unavailable" as const }] } })) });
 }
 
 test.afterEach(({ consoleErrors }) => {

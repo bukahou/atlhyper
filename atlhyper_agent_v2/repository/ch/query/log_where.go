@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/log"
 )
 
@@ -47,14 +48,11 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 	if opts.AppOnly {
 		conditions = append(conditions, logOfService)
 	}
-	if opts.Namespace != "" {
-		conditions = append(conditions, serviceNamespaceExpr("")+" = ?")
-		args = append(args, opts.Namespace)
+	if opts.ContainerOnly {
+		conditions = append(conditions, "ServiceName = ''")
 	}
-	if opts.Env != nil {
-		conditions = append(conditions, envExpr("")+" = ?")
-		args = append(args, *opts.Env)
-	}
+	scopeCond, scopeArgs := scopeConds(apm.ServiceScope{Namespace: opts.Namespace, Env: opts.Env, EnvGroup: opts.EnvGroup})
+	conditions, args = append(conditions, scopeCond...), append(args, scopeArgs...)
 	if len(opts.ExcludeNamespaces) > 0 {
 		conditions = append(conditions, serviceNamespaceExpr("")+" NOT IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(opts.ExcludeNamespaces)), ", ")+")")
 		for _, ns := range opts.ExcludeNamespaces {

@@ -100,7 +100,7 @@ type domainsWire struct {
 
 func domainsOnWire(t *testing.T, src Source, window string) domainsWire {
 	t.Helper()
-	resp, err := Domains(context.Background(), src, "c1", window)
+	resp, err := Domains(context.Background(), src, "c1", window, Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestSummary_SameAsDomainsSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range slomodel.Windows {
-		resp, err := Domains(context.Background(), src, "c1", w)
+		resp, err := Domains(context.Background(), src, "c1", w, Environments{})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -177,8 +177,10 @@ type OTelSummaryRepository interface {
 type TraceQueryRepository interface {
 	// ListTraces statusCode 是具体的码（如 503）或一类（如 5xx，见 command.TraceStatusClasses）
 	ListTraces(ctx context.Context, service string, scope apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
-	// ListProblemTraces 只要有问题的链路（见 command.TraceProblemParams），慢的在前
-	ListProblemTraces(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.TraceSummary, error)
+	// OperationLatency 一个接口（p.Service + p.Scope() + p.Operation）收到的请求的次数、失败与耗时分布，加起来就是整段；一个请求都没有时为空
+	OperationLatency(ctx context.Context, p command.QueryTracesParams, since time.Duration) ([]apm.RequestStats, error)
+	// OperationRequests 它的一个个请求（见 command.TraceOperationParams），慢的在前；耗时是它自己那一段的
+	OperationRequests(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.OperationRequest, error)
 	GetTraceDetail(ctx context.Context, traceID string) (*apm.TraceDetail, error)
 	ListServices(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error)
 	// ListServicesByMinute 同一条汇总，另带每一分钟自己的数（APMService.Minutes）
@@ -240,7 +242,9 @@ type LogQueryOptions struct {
 	Service   string // ServiceName 过滤
 	Namespace string // 服务所在命名空间过滤（与概要里按命名空间的计数同一取法）
 	// Env 只要这个环境的（与链路同一个取法）；nil = 全部环境，指向空串 = 只要没报环境的
-	Env       *string
+	Env *string
+	// EnvGroup 只要这一组环境的（apm.EnvGroupOf）；空 = 不按组筛
+	EnvGroup  string
 	Level     string        // SeverityText 过滤
 	Scope     string        // ScopeName 过滤
 	TraceId   string        // TraceId 精确匹配（跨信号关联）
@@ -254,6 +258,8 @@ type LogQueryOptions struct {
 	ExcludeNamespaces []string
 	// AppOnly 只要应用日志，不要容器日志（没有服务名的那些）；结果里另给没算进来的容器日志有几条
 	AppOnly bool
+	// ContainerOnly 只要容器日志（没有服务名的那些）
+	ContainerOnly bool
 }
 
 // LogQueryRepository Log 查询仓库（按需查询）

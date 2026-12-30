@@ -94,15 +94,9 @@ func sanitizeTempLimit(v float64) float64 {
 	return v
 }
 
-// queryTempHistory 查询 CPU 温度历史（每格的平均；最高值见 queryTempSeries）
-func (r *metricsRepository) queryTempHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) ([]metrics.Point, error) {
-	avg, _, err := r.queryTempSeries(ctx, ip, sinceSec, intervalSec)
-	return avg, err
-}
-
 // queryTempSeries CPU 温度历史：每格的平均与每格里的最高值（同一条查询）
 func (r *metricsRepository) queryTempSeries(ctx context.Context, ip string, sinceSec int64, intervalSec int) (avg, peak []metrics.Point, err error) {
-	skips := newScanSkips("queryTempHistory")
+	skips := newScanSkips("queryTempSeries")
 	defer skips.report()
 	// 按 chip 分开取每格的平均值（与其余曲线一样按格平均：CPU 温度几秒内就能冲高十几度，按格取最大值会比节点表的读数一直高一截），
 	// 在这里按 CPU 类筛（chip 的可读名来自 node_hwmon_chip_names）、取最热的一个：

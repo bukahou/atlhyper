@@ -1,12 +1,14 @@
 /**
  * 通知设置页的中文文案。日文在 ui-notify-ja.ts。
  */
+import { notifyOutlineZh } from "./ui-notify-outline-zh";
 import { memoryFillingHow } from "./memory-filling";
 import type { AccountMail, NotifyDeliveryErrorKind } from "@/types/notify";
 import { podReasonsZh } from "./pod-reasons";
 
 export const notifyZh = {
-  tabs: { recv: "接收人", rule: "规则", cond: "告警条件", silence: "静默", maintenance: "维护时段", sent: "发送记录", policy: "策略" },
+  tabs: { now: "现在", recv: "接收人", rule: "规则", cond: "告警条件", silence: "静默", maintenance: "维护时段", sent: "发送记录", policy: "策略" },
+  outline: notifyOutlineZh,
   cond: {
     intro: "大多数异常系统自己会发现，靠的是「和它平时比」。",
     introBody: "这里是你明确要守的线：不管平时怎样，过了线就算出事。条件满足后开立一起事件，之后和系统发现的一样：进故障链、AtlHyper 自动调查、照规则通知。",
@@ -223,7 +225,7 @@ export const notifyZh = {
     incident_risk: "{type} {target} 风险异常",
     incident_problem: "{type} {target} {problem}",
     incident_condition: "{type} {target} 告警条件「{condition}」过线",
-    agent_offline: "Station 离线（{cluster}）",
+    agent_offline: "Station 失联（{cluster}）",
     telemetry_gap: "监控数据断了（{cluster}）",
     clock_off: "集群时钟不对（{cluster}）",
     node_clock_off: "节点 {node} 的时钟不对（{cluster}）",

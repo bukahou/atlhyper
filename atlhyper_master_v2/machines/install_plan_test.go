@@ -168,7 +168,7 @@ func TestInstallScript_RemoteUpdatesCanBeTurnedOff(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(root, "agent.env"), []byte(tc.before+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		said := runPart(t, string(InstallScript()), "SETTINGS="+root+"\nwork=$(mktemp -d "+root+"/work.XXXX)\nplan() { :; }\ndocker_address() { :; }\ngranted='' to=x token=y\nparse_arguments "+tc.args+`
+		said := runPart(t, string(InstallScript()), "SETTINGS="+root+"\nwork=$(mktemp -d "+root+"/work.XXXX)\n: >\"$work/named-files\"\nplan() { :; }\ndocker_address() { :; }\ngranted='' to=x token=y\nparse_arguments "+tc.args+`
 decide_updates
 write_settings
 write_update_units

@@ -43,7 +43,7 @@ describe("英文：「几个里的几个」", () => {
   it("名词跟总数走，动词跟前面那个数走", () => {
     const { codes } = en.ui.insight;
     expect(fill(codes["services.unhealthy"], { bad: 1, total: 5, worst: "checkout", status: "Slow" })).toBe("1 of 5 services has problems. Look at checkout first (Slow).");
-    expect(fill(codes["slo.breaching"], { count: 1, total: 3, span: "7 days", host: "shop.example.com" })).toBe("1 of 3 public domains misses its SLO (window: 7 days). The worst is shop.example.com.");
+    expect(fill(codes["slo.breaching"], { count: 1, total: 3, span: "7 days", host: "shop.example.com" })).toBe("1 of 3 domains misses its SLO (over 7 days). The worst is shop.example.com.");
     expect(fill(codes["infra.offline"], { offline: 2, total: 3 })).toBe("2 of 3 nodes are offline.");
   });
 });

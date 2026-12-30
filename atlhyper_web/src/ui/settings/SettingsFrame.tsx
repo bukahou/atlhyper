@@ -51,32 +51,34 @@ export function SettingsFrame({ section, mode, actions, children }: { section: S
         </div>
       )}
       <main className="content">
-        <nav ref={strip} className="card c3 kinds setnav" aria-label={s.title}>
-          <h3>{s.title}</h3>
-          {SETTINGS_SECTIONS.map((sec) => (
-            <UiLink key={sec} href={paths.settings(sec)} className={sec === section ? "on" : undefined}>
-              <span>
-                <Icon name={ICONS[sec]} />
-                {s.sections[sec].title}
-              </span>
-            </UiLink>
-          ))}
-        </nav>
-        <div className="col c9">
-          <PageHeader title={s.sections[section].title} desc={s.sections[section].desc} actions={mode === "loading" ? undefined : actions} />
-          {mode === "loading" && accessFailed ? (
-            <section className="card pad">
-              <AccessPending />
-            </section>
-          ) : mode === "loading" ? (
-            <section className="card pad">
-              <Skeleton width="40%" />
-              <Skeleton />
-              <Skeleton width="80%" />
-            </section>
-          ) : (
-            children
-          )}
+        <div className="set-lay c12">
+          <nav ref={strip} className="card kinds setnav" aria-label={s.title}>
+            <h3>{s.title}</h3>
+            {SETTINGS_SECTIONS.map((sec) => (
+              <UiLink key={sec} href={paths.settings(sec)} className={sec === section ? "on" : undefined}>
+                <span>
+                  <Icon name={ICONS[sec]} />
+                  {s.sections[sec].title}
+                </span>
+              </UiLink>
+            ))}
+          </nav>
+          <div className="col set-body">
+            <PageHeader title={s.sections[section].title} desc={s.sections[section].desc} actions={mode === "loading" ? undefined : actions} />
+            {mode === "loading" && accessFailed ? (
+              <section className="card pad">
+                <AccessPending />
+              </section>
+            ) : mode === "loading" ? (
+              <section className="card pad">
+                <Skeleton width="40%" />
+                <Skeleton />
+                <Skeleton width="80%" />
+              </section>
+            ) : (
+              children
+            )}
+          </div>
         </div>
       </main>
     </>

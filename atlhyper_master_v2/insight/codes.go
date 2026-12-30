@@ -12,14 +12,10 @@ const (
 	ScopeServices = "services"
 	ScopeService  = "service"
 	ScopeMap      = "map"
-	// ScopeLogs 日志页；ScopeTraces 链路页（key = 服务名，空 = 请求最多的）
-	ScopeLogs   = "logs"
-	ScopeTraces = "traces"
 	// ScopeIncidents 事件页
 	ScopeIncidents = "incidents"
-	// ScopeSLO SLO 页（默认窗口）；ScopeSLODomain SLO 页选中的一个入口（key = 域名，window 与页面相同）
-	ScopeSLO       = "slo"
-	ScopeSLODomain = "slo.domain"
+	// ScopeSLO SLO 页（都按各入口的目标窗口）
+	ScopeSLO = "slo"
 	// ScopeTrace 链路详情（key = traceId）
 	ScopeTrace = "trace"
 
@@ -137,15 +133,6 @@ const (
 	CodeMapNone              = "map.none"      // {}：最近 15 分钟没有拓扑数据
 	CodeMapRoot              = "map.root"      // {name}：有进行中的事件，源头是 name，从入口到它的调用已标出
 	CodeMapRootPath          = "map.root_path" // {source, target, pct}：出事的那条路上时间花得最多的一段
-	// 日志
-	CodeLogsNone       = "logs.none"        // {}：最近 5 分钟没有日志
-	CodeLogsOK         = "logs.ok"          // {total}
-	CodeLogsErrors     = "logs.errors"      // {count, total}
-	CodeLogsTopService = "logs.top_service" // {service, count}
-	// 链路
-	CodeTracesNone   = "traces.none"   // {}
-	CodeTracesOK     = "traces.ok"     // {service, total, p95Ms}
-	CodeTracesErrors = "traces.errors" // {service, total, errorPct}
 	// 链路详情
 	CodeTraceFailed  = "trace.failed"  // {service, operation}：最早出错的那一段
 	CodeTraceMessage = "trace.message" // {message}：那一段的错误说明（有才出）
@@ -183,22 +170,20 @@ const (
 	// Earlier {statement, at}：调查定的根因，但这份结论早于这一轮的起点（at 为结论的时刻），这一轮还没有结论
 	CodeBriefIncidentsUnknown = "brief.incidents_unknown" // {}：读不到事件汇总，不知道有没有事件
 	// 四个数旁边那半句：和最近 1 小时比（入口没有学出来的平时）
-	CodeKPISame      = "kpi.same"       // {}：和这一小时差不多
-	CodeKPIHourRPS   = "kpi.hour_rps"   // {low, high}：最近 1 小时多在多少到多少（每秒请求数）
-	CodeKPIHourMs    = "kpi.hour_ms"    // {lowMs, highMs}
-	CodeKPIPulledBy  = "kpi.pulled_by"  // {service, lowMs, highMs}：P95 被哪个入口拉高
-	CodeKPIFailedOf  = "kpi.failed_of"  // {minutes, count}：最近几分钟一共几个请求
-	CodeKPINodeOK    = "kpi.node_ok"    // {node}
-	CodeKPINodeTight = "kpi.node_tight" // {node}：节点表也标成吃紧的
-	CodeKPITooShort  = "kpi.too_short"  // {}：这一小时的点太少，没法比
-	CodeKPINoData    = "kpi.no_data"    // {}
+	CodeKPISame     = "kpi.same"      // {}：和这一小时差不多
+	CodeKPIHourRPS  = "kpi.hour_rps"  // {low, high}：最近 1 小时多在多少到多少（每秒请求数）
+	CodeKPIHourMs   = "kpi.hour_ms"   // {lowMs, highMs}
+	CodeKPIPulledBy = "kpi.pulled_by" // {service, lowMs, highMs}：P95 被哪个入口拉高
+	CodeKPIFailedOf = "kpi.failed_of" // {minutes, count}：最近几分钟一共几个请求
+	CodeKPITooShort = "kpi.too_short" // {}：这一小时的点太少，没法比
+	CodeKPINoData   = "kpi.no_data"   // {}
 	// 建议的问题（点了等于在提问框里问这句）
 	CodeAskHowToFix        = "ask.how_to_fix"
 	CodeAskWhoElseAffected = "ask.who_else_affected"
 	CodeAskHappenedBefore  = "ask.happened_before"
 	CodeAskLast24h         = "ask.last_24h"
 	CodeAskTightestNode    = "ask.tightest_node"
-	CodeAskErrorBudget     = "ask.error_budget"
+	CodeAskSlowestService  = "ask.slowest_service"
 	// 故障链一环的证据：节的标题
 	CodeEvidenceK8sEvents      = "evidence.k8s_events"
 	CodeEvidenceContainers     = "evidence.containers"
@@ -340,29 +325,10 @@ const (
 	CodeSLONoTraffic    = "slo.no_traffic"    // {total, span}：所有读到的入口在目标窗口里都没有请求
 	CodeSLOQuietDomains = "slo.quiet_domains" // {count, span}：另有几个入口在目标窗口里没有请求
 	CodeSLONotCollected = "slo.not_collected" // {count}：几个入口这一轮没读到目标窗口的数据，判断不了达没达标
-	CodeSLOBreaching    = "slo.breaching"     // {count, total, host, span}：没达标几个、最差的入口
-	CodeSLOAtRisk       = "slo.at_risk"       // {count, total, host, span}：告警几个、最差的入口
-	CodeSLOTightest     = "slo.tightest"      // {host, pct}：错误预算剩得最少的入口
-	CodeSLOSlowest      = "slo.slowest"       // {host, p95Ms}：P95 最慢的入口
+	CodeSLOBreaching    = "slo.breaching"     // {count, total, host, span}：没达标几个、最差的入口（total 是判得出的）
+	CodeSLOOutsideDown  = "slo.outside_down"  // {host, count}：从外面打不开的网址，一共几个
 	CodeSLOExhaust      = "slo.exhaust"       // {host, exhaustSeconds}：按现在的速度最先用完错误预算的入口与多久
 	CodeSLOCertExpiring = "slo.cert_expiring" // {host, daysLeft, count}：证书快到期的入口个数与最早到期的那个
-	// CodeSLOBudgetExhausted {host, count}：错误预算剩得最少的入口已经用完（剩余 ≤ 0），与用完的一共几个；此时不说 slo.tightest
-	CodeSLOBudgetExhausted = "slo.budget_exhausted"
-
-	// SLO 的一个入口
-	// 入口的句子都按它的目标窗口（span，秒），与页面的查看窗口无关
-	CodeSLODomainNone         = "slo.domain_none"          // {span}：目标窗口里没有请求
-	CodeSLODomainNotCollected = "slo.domain_not_collected" // {span}：这一轮没读到目标窗口的数据
-	CodeSLODomainOK           = "slo.domain_ok"            // {availability, target, p95Ms, targetMs, span}：两项都在目标内
-	CodeSLODomainBelow        = "slo.domain_below"         // {availability, target, span}：可用性低于目标
-	CodeSLODomainSlow         = "slo.domain_slow"          // {p95Ms, targetMs, span}：P95 超过目标
-	CodeSLODomainBurning      = "slo.domain_burning"       // {}：两项都在目标内，但错误预算烧得快
-	CodeSLODomainBudgetLeft   = "slo.domain_budget_left"   // {pct}：错误预算还剩多少
-	// CodeSLODomainBudgetExhausted {}：错误预算已经用完（剩余 ≤ 0，超支时是负数）；此时不说还剩多少
-	CodeSLODomainBudgetExhausted = "slo.domain_budget_exhausted"
-	CodeSLODomainExhaust         = "slo.domain_exhaust"     // {pct, exhaustSeconds}：还剩多少、按现在的速度多久用完
-	CodeSLODomainLowTraffic      = "slo.domain_low_traffic" // {total, bad, span}：目标窗口里请求太少，百分比容易失真
-	CodeSLODomainErrorsFrom      = "slo.domain_errors_from" // {service, pct}：目标窗口里出错的请求大半来自一个后端服务（有两个以上后端时）
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -385,7 +351,6 @@ const (
 	ActionViewMap      = "view_map"      // 依赖图
 	ActionViewService  = "view_service"  // target.ref = namespace/name
 	ActionViewIncident = "view_incident" // target.ref = 事件编号
-	ActionViewSLO      = "view_slo"      // target.ref = 入口域名
 	ActionViewError    = "view_error"    // target.ref = 错误的指纹
 	ActionViewAICall   = "view_ai_call"  // target.ref = 服务/traceId/spanId（AI 应用的一次调用）
 )
@@ -405,31 +370,25 @@ const (
 
 	CodeAIAppsNone            = "aiapps.none"             // {}
 	CodeAIAppsNotInstrumented = "aiapps.not_instrumented" // {}：最近 7 天集群里没有服务上报大模型段
-	CodeAIAppsTotal           = "aiapps.total"            // {calls, tokens, service, useKey, heavyTokens}
-	CodeAIAppsErrors          = "aiapps.errors"           // {count, reasonCode}
-	CodeAIAppsOK              = "aiapps.ok"               // {}
+	CodeAIAppsLast            = "aiapps.last"             // {at, service, useKey}：这段时间没有调用时，最近一次是什么时候、谁
+	CodeAIAppsErrors          = "aiapps.errors"           // {calls, count, reasonCode}
+	CodeAIAppsOK              = "aiapps.ok"               // {calls}
 	CodeAIAppsTruncated       = "aiapps.truncated"        // {calls}
 )
 
 // 事件页第一屏：影响与到现在知道的（故障链的 brief）
 const (
-	CodeIncidentImpactRequests   = "incident.impact_requests"     // {count, pct}：出问题期间失败了几个请求、占多少
-	CodeIncidentImpactRequestsAt = "incident.impact_requests_at"  // {name, count, pct}：同上，是哪一个服务或入口
-	CodeIncidentImpactLatency    = "incident.impact_latency"      // {toMs, fromMs}：P95 最高多少、之前多少
-	CodeIncidentImpactProbe      = "incident.impact_probe"        // {host, count}：从外面打开失败了几次
-	CodeIncidentKnownErrorRate   = "incident.known_error_rate"    // {fromPct, toPct, at}：错误率从多少升到多少、几点开始
-	CodeIncidentKnownErrorRateAt = "incident.known_error_rate_at" // {toPct, at}：不知道之前多少
-	CodeIncidentKnownLatency     = "incident.known_latency"       // {fromMs, toMs, at}
-	CodeIncidentKnownLatencyAt   = "incident.known_latency_at"    // {toMs, at}
-	CodeIncidentKnownDeploy      = "incident.known_deploy"        // {name, to, at}：开始前不久发布过哪一版
-	CodeIncidentKnownDeployPlain = "incident.known_deploy_plain"  // {name, at}：同上，不是换镜像或镜像没有标签
+	CodeIncidentImpactRequests   = "incident.impact_requests"    // {count, pct}：出问题期间失败了几个请求、占多少
+	CodeIncidentImpactRequestsAt = "incident.impact_requests_at" // {name, count, pct}：同上，是哪一个服务或入口
+	CodeIncidentImpactLatency    = "incident.impact_latency"     // {toMs, fromMs}：P95 最高多少、之前多少
+	CodeIncidentImpactProbe      = "incident.impact_probe"       // {host, count}：从外面打开失败了几次
 )
 
 // AllCodes 全部句子代码（核对规格用）
 func AllCodes() []string {
 	return []string{
 		CodeIncidentImpactRequests, CodeIncidentImpactRequestsAt, CodeIncidentImpactLatency, CodeIncidentImpactProbe,
-		CodeIncidentKnownErrorRate, CodeIncidentKnownErrorRateAt, CodeIncidentKnownLatency, CodeIncidentKnownLatencyAt, CodeIncidentKnownDeploy, CodeIncidentKnownDeployPlain, CodeIncidentNICDropped, CodeIncidentNICDown, CodeIncidentNICDroppedNodes,
+		CodeIncidentNICDropped, CodeIncidentNICDown, CodeIncidentNICDroppedNodes,
 		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK, CodeInfraAttention,
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraPodRestartedAt, CodeInfraUsage,
 		CodeInfraHardware, CodeInfraHardwareTemp, CodeInfraHardwareTempAbove, CodeInfraPlatform, CodeInfraHardwareMore, CodeInfraNodesNoData, CodeInfraNoReadings, CodeInfraCPUPending, CodeInfraAgentsUnheard,
@@ -445,15 +404,15 @@ func AllCodes() []string {
 		CodeServiceFailing, CodeServiceSlow, CodeServiceAbnormal, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceOpenIncident, CodeServiceReleaseSlower, CodeServiceReleaseSlowerUsual, CodeServiceReleaseErrors, CodeServiceReleaseGone, CodeServiceReleaseRecovered, CodeServiceReleaseUnclear, CodeServiceReleaseWatching, CodeServiceReleaseUnread, CodeServiceReleaseAlready, CodeServiceReleaseFixed, CodeServiceNoRequests, CodeServiceEnvRequired, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeServiceVsUsual, CodeServiceCPUTight, CodeServiceMemoryTight, CodeServiceUsageOK, CodeServiceCPUOK, CodeServiceMemoryOK,
 		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapEntriesOverTarget, CodeMapAffected, CodeMapReleaseWorse, CodeMapBusiest, CodeServicesOKSome, CodeServicesUnsure, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
-		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
+
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsCalmNewUsual, CodeIncidentsCalmRecovering, CodeIncidentsQuietWeek, CodeIncidentsQuietSince, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
 		CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmLearning, CodeBriefIncidentsUnknown, CodeBriefDataUnknown, CodeBriefUnknownThen,
 		CodeBriefScope, CodeBriefScopeBut, CodeBriefReleaseSlower, CodeBriefReleaseErrors, CodeBriefReleaseGone, CodeBriefReleaseWorse, CodeBriefUnsure, CodeBriefScopeExcept, CodeBriefScopeWatched, CodeBriefScopeK8s,
 		CodeBriefLost, CodeBriefLostThen, CodeBriefBlind, CodeBriefBlindNever, CodeBriefBlindThen,
 		CodeBriefIncidentRestarts, CodeBriefIncidentClearing, CodeWatchAnomaly, CodeWatchGoroutines, CodeWatchHeap, CodeWatchPool, CodeWatchNodeUsage, CodeWatchNodeUsageHigh, CodeWatchNodeCondition, CodeWatchMemoryNear, CodeWatchMemoryRising, CodeWatchMemoryMore, CodeWatchSLOBelow, CodeWatchSLOBudget, CodeWatchSLOSlow, CodeWatchReleaseSlower, CodeWatchReleaseSlowerUsual, CodeWatchReleaseErrors, CodeWatchReleaseGone,
-		CodeKPISame, CodeKPIHourRPS, CodeKPIHourMs, CodeKPIPulledBy, CodeKPIFailedOf, CodeKPINodeOK, CodeKPINodeTight, CodeKPITooShort, CodeKPINoData,
-		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
+		CodeKPISame, CodeKPIHourRPS, CodeKPIHourMs, CodeKPIPulledBy, CodeKPIFailedOf, CodeKPITooShort, CodeKPINoData,
+		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskSlowestService,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
 		CodeEvidencePodDeletion, CodeEvidencePodTerminating, CodeEvidencePodBeingDeleted, CodeEvidencePodImage, CodeEvidencePodImageDrift,
@@ -480,16 +439,14 @@ func AllCodes() []string {
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap, CodeChangesRecordingStarted, CodeChangesOwnerUnrecorded,
 		CodeChangesRelatedEntryDeclared, CodeChangesRelatedEntryDeclaredNote, CodeChangesRelatedEntryGateway,
 		CodeChangesRelatedEntryGatewayWorkload, CodeChangesRelatedEntryRoute,
-		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLONotCollected, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
-		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOBudgetExhausted, CodeSLOTooEarly, CodeSLOPartialData, CodeSLODomainTooEarly,
-		CodeSLODomainNone, CodeSLODomainNotCollected, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
-		CodeSLODomainBudgetLeft, CodeSLODomainBudgetExhausted, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
+		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLONotCollected, CodeSLOBreaching, CodeSLOOutsideDown,
+		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOTooEarly, CodeSLOPartialData,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityNotEnoughData, CodeCapacityJustJumped, CodeCapacityNotCounted, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 		CodeCapacityFirstDisk, CodeCapacityFullDisk, CodeCapacityFirstMachine, CodeCapacityFullMachine,
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsFreshClient, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsOld, CodeErrorsTop, CodeErrorsClient,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,
-		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
+		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsLast, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
 	}
 }

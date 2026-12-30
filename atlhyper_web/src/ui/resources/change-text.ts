@@ -53,7 +53,7 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
   return { title: p.title, sub: [...p.images, ...p.notes, p.origin].filter(Boolean) };
 }
 
-/** 一行里写的：对象、改了什么（换到哪一版）、补充、来源的简称 */
+/** 一行里写的：对象、改了什么（换到哪一版）、补充、来源的简称。换版的同时还改了环境变量、启动命令这些的，只写几处，点开看是什么 */
 export function changeLine(row: ChangeRow, s: Text): { entity: string; title: string; notes: string; origin: string } {
   const c = s.change;
   const item = row.items[0];
@@ -64,7 +64,7 @@ export function changeLine(row: ChangeRow, s: Text): { entity: string; title: st
   return {
     entity: changeEntityLabel(item),
     title: item.version ? versioned(item.version) : p.title,
-    notes: (item.version ? p.notes : [...p.images, ...p.notes]).join(" · "),
+    notes: item.version ? (p.notes.length > 0 ? fill(c.rolloutAlso, { n: p.notes.length }) : "") : [...p.images, ...p.notes].join(" · "),
     origin: item.actor && SELF_EVIDENT_ORIGIN.has(item.kind) ? fill(s.drawer.by, { actor: item.actor }) : origin,
   };
 }

@@ -18,6 +18,8 @@ interface ParamPage {
   path: string;
   /** 从哪一页点进来：那一页上有到 path 的链接 */
   from: string;
+  /** 链接在点开的一行里：先点它 */
+  opens?: string;
   /** 这一页取数时带的参数 */
   asks: [RouteKey, Record<string, string>];
 }
@@ -29,12 +31,12 @@ const PAGES: ParamPage[] = [
   { name: "节点详情", path: paths.node("node-2"), from: paths.infra(), asks: ["GET /api/v2/observe/metrics/nodes/{name}", { name: "node-2" }] },
   { name: "外面的机器", path: paths.machine("backup-01"), from: paths.infra(), asks: ["GET /api/v2/machines/{id}", { id: "m-backup-01" }] },
   { name: "资源清单", path: paths.resources("pod"), from: paths.infra(), asks: ["GET /api/v2/pods", {}] },
-  { name: "一条链路", path: paths.trace(TRACE_ID), from: paths.traces(), asks: ["GET /api/v2/observe/traces/{id}", { id: TRACE_ID }] },
+  { name: "一条链路", path: paths.trace(TRACE_ID), from: paths.traces(), opens: ".op-table .tr-btn", asks: ["GET /api/v2/observe/traces/{id}", { id: TRACE_ID }] },
   { name: "一次大模型调用", path: paths.aiCall(AI_CALL.traceId, AI_CALL.spanId, AI_CALL.service), from: paths.aiApps(), asks: ["GET /api/v2/genai/calls/{traceId}/{spanId}", { traceId: AI_CALL.traceId, spanId: AI_CALL.spanId }] },
   { name: "一次对话", path: paths.askConversation(conversation), from: paths.ask(), asks: ["GET /api/v2/ai/conversations/{id}/messages", { id: conversation }] },
 ];
 
-for (const { name, path, from, asks: [key, params] } of PAGES) {
+for (const { name, path, from, opens, asks: [key, params] } of PAGES) {
   test(`${name}：直接打开、刷新、点进去、后退`, async ({ page, app, backend }) => {
     let loads = 0;
     page.on("load", () => loads++);
@@ -54,6 +56,7 @@ for (const { name, path, from, asks: [key, params] } of PAGES) {
     expect(loads).toBe(2);
 
     await app.open(from);
+    if (opens) await page.locator(opens).first().click();
     backend.calls.splice(0);
     await page.locator(`a[href="${path}"]`).first().click();
     await page.waitForURL(`**${path}`);

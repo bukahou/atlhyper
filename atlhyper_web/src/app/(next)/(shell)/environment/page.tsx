@@ -2,6 +2,7 @@
 
 /**
  * 环境体检（/environment）：认出了这个集群是什么样，每一样数据到没到；没到的为什么、怎么开、缺了影响什么。
+ * 要处理的在最上面；正常的、这里本来就没有的各收成一行，点开看。
  * 分在哪一类、说哪一句、给哪条命令全由后端判，这里照着画；没有内容的那几类不占地方。
  */
 import { useQuery } from "@tanstack/react-query";
@@ -17,7 +18,7 @@ import { Btn, Tag } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { ItemsCard, RowsCard } from "./_parts/Sections";
+import { FoldedRows, ItemsCard, RowsCard } from "./_parts/Sections";
 
 export default function EnvironmentPage() {
   const { t } = useI18n();
@@ -51,9 +52,9 @@ function Sections({ check, clusterId }: { check: EnvironmentCheck; clusterId: st
       {check.tags.length > 0 && <div className="chips env-tags c12">{check.tags.map((tag) => <Tag key={tag.code}>{say(tag)}</Tag>)}</div>}
       {todo.length > 0 && <ItemsCard title={e.sections.todo} aside={fill(e.todoCount, { n: todo.length })} items={todo} clusterId={clusterId} />}
       {attention.length > 0 && <ItemsCard title={e.sections.attention} aside={fill(e.attentionCount, { n: attention.length })} items={attention} clusterId={clusterId} />}
-      {fine.length > 0 && <RowsCard compact title={e.sections.fine} aside={check.checkedAt ? fill(e.checkedAt, { time: ago(check.checkedAt, now, t.ui.time.ago) }) : undefined} rows={fine} />}
       {unknown.length > 0 && <RowsCard title={e.sections.unknown} rows={unknown} />}
-      {absent.length > 0 && <RowsCard title={e.sections.absent} aside={e.absentHint} rows={absent} />}
+      {fine.length > 0 && <FoldedRows id="fine" title={fill(e.fineCount, { n: fine.length })} rows={fine} note={check.checkedAt ? fill(e.checkedAt, { time: ago(check.checkedAt, now, t.ui.time.ago) }) : undefined} />}
+      {absent.length > 0 && <FoldedRows id="absent" title={fill(e.absentCount, { n: absent.length })} rows={absent} />}
     </>
   );
 }

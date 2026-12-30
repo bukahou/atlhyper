@@ -12,6 +12,8 @@ import { detectorsQuery, setDetectorMutation } from "@/queries/detectors";
 import { MOCK_DETECTORS } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { Switch } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
+import { LongText } from "@/ui/primitives/LongText";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { useNoTelemetry } from "@/ui/states/NoTelemetry";
@@ -44,7 +46,7 @@ function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
     );
 
   return (
-    <Card title={b.title} aside={<span>{b.aside}</span>}>
+    <Card title={b.title} aside={<><span>{b.aside}</span><Hint>{b.note}</Hint></>}>
       <Table
         label={b.title}
         columns={[
@@ -56,8 +58,8 @@ function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
           key: d.key,
           cells: {
             what: <b>{b.names[d.key]}</b>,
-            // 判断的话按句分行写（文案里的换行）
-            how: <span className="lines">{fill(b.withOpens, { how: detectorHow(d, t.ui.notify), opens: b.opens[d.opens] ?? "" }) + (noTelemetry && FROM_OUTSIDE.has(d.key) ? b.noProbes : "")}</span>,
+            // 平时一行；点开按句分行写（文案里的换行）
+            how: <LongText>{fill(b.withOpens, { how: detectorHow(d, t.ui.notify), opens: b.opens[d.opens] ?? "" }) + (noTelemetry && FROM_OUTSIDE.has(d.key) ? b.noProbes : "")}</LongText>,
             on: (
               <Switch
                 on={d.enabled}
@@ -69,7 +71,6 @@ function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
           },
         }))}
       />
-      <div className="card-ft">{b.note}</div>
     </Card>
   );
 }

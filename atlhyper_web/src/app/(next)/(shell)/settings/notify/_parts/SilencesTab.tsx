@@ -54,7 +54,7 @@ function SilencesView({ live, ended, real, onExpire }: { live: NotifySilence[]; 
           <Table
             label={n.stateLabel.active}
             columns={[
-              { key: "scope", header: n.scope, width: "minmax(180px,1.4fr)" },
+              { key: "scope", header: n.scope, width: "minmax(180px,1.4fr)", wrap: true },
               { key: "left", header: u.timeLeft, width: "90px" },
               { key: "comment", header: n.comment, width: "minmax(160px,1.5fr)", wrap: true },
               { key: "by", header: n.createdBy, width: "90px" },
@@ -80,7 +80,7 @@ function SilencesView({ live, ended, real, onExpire }: { live: NotifySilence[]; 
           <Table
             label={u.silenceEnded}
             columns={[
-              { key: "scope", header: n.scope, width: "minmax(180px,1.4fr)" },
+              { key: "scope", header: n.scope, width: "minmax(180px,1.4fr)", wrap: true },
               { key: "when", header: u.silenceWhen, width: "minmax(170px,1.3fr)" },
               { key: "comment", header: n.comment, width: "minmax(160px,1.5fr)", wrap: true },
               { key: "by", header: n.createdBy, width: "90px" },

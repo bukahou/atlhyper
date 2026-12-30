@@ -1,0 +1,15 @@
+/* 手机上的表：不出表头、不横着滚，一行分几行写，每个值前面写上列名 */
+.tbl .kl{display:none;font-style:normal;color:var(--fg3);font-family:var(--f-ui);font-size:12px;font-weight:400}
+@media(max-width:760px){
+  .tbl.stack{min-width:0} .tbl.stack .tr.th{display:none}
+  /* 表头里能点着排序的：只留那几个 */
+  .tbl.stack .tr.th:has(.thsort){display:flex;padding-block:9px} .tbl.stack .tr.th > span:not(:has(.thsort)){display:none} .tbl.stack .tr.th > span{flex:none!important}
+  .tbl.stack .tr{display:flex;flex-wrap:wrap;height:auto;gap:4px 14px;padding-block:11px}
+  .tbl.stack .tr > span{flex:0 1 auto;max-width:100%;min-width:0;padding-block:0;display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 6px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+  .tbl.stack .tr > :first-child{flex:1 0 100%} .tbl.stack .kl{display:inline} .tbl.stack .tr > .none{display:none}
+}
+@media(max-width:760px){.tbl.stack .tr > span > .sp,.tbl.stack .tr > span > .stack > .sp{min-width:150px} .tbl.stack .tr > span > .row{flex-wrap:wrap}}
+/* 名称与值：名称最多占三分之一多一点，长的折行，值不挤成细长一条 */
+@media(max-width:640px){.kv{grid-template-columns:fit-content(38%) minmax(0,1fr)} .kv dt{white-space:normal;overflow-wrap:anywhere}}
+/* 手机上按得着：看着一样小，能点的范围往外放（开关的 ::after 是那个圆，都用 ::before） */
+@media(max-width:760px){:is(.ed-link,.crumb a,.g-name,.long-text,.switch,.card-hd a:not(.btn)){position:relative} :is(.ed-link,.crumb a,.g-name,.long-text,.switch,.card-hd a:not(.btn))::before{content:"";position:absolute;inset:-8px -5px}}

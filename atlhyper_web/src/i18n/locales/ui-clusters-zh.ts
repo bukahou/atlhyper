@@ -37,6 +37,7 @@ export const clustersZh = {
   entryPath: {
     title: "入口路径",
     aside: "从外面进来的流量经过哪些组件",
+    summary: "{gateways} 个入口自动推了出来 · 另外声明了 {declared} 项",
     lead: "入口事件（入口出问题、从外面打不开）判断「这段时间的变更和作业」哪些有关、调查推理时，会用到这里：路径上组件的变更算作与这起事件有关，调查也会读到这条路径。",
     cluster: "集群",
     derivedTitle: "自动推出来的（网关这一段，只读）",

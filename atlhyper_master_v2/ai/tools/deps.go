@@ -115,7 +115,7 @@ type CodeSourceReader interface {
 
 // SLOViewReader SLO 页的入口列表（service.Query 满足；页面 GET /api/v2/slo/domains/v2 调的同一个函数）
 type SLOViewReader interface {
-	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
+	GetSLODomains(ctx context.Context, clusterID, timeRange, envGroup string) (*model.SLODomainsResponseV2, error)
 	// GetSLODomainErrors 入口的 5xx 按时间的分布（入口详情 GET /api/v2/slo/domains/errors 调的同一个函数）
 	GetSLODomainErrors(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainErrorsResponse, error)
 }

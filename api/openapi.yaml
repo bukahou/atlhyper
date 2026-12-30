@@ -596,38 +596,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/observe/metrics/nodes:
-    get:
-      operationId: listNodeMetrics
-      summary: 各节点指标（每项带后端判定的等级）
-      x-permission: metrics.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/NodeMetricsListResponse'
-        '400':
-          description: 缺少或错误的参数
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '500':
-          description: 服务端错误
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '404':
-          description: 数据尚未就绪
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/metrics/nodes/{name}:
     get:
       operationId: getNodeDetail
@@ -661,38 +629,6 @@ paths:
                 $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/observe/metrics/hardware:
-    get:
-      operationId: getHardwareHealth
-      summary: 硬件健康矩阵（阈值判定在后端完成）
-      x-permission: metrics.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HardwareHealthEnvelope'
-        '400':
-          description: 缺少或错误的参数
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '500':
-          description: 服务端错误
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '404':
-          description: 数据尚未就绪
           content:
             application/json:
               schema:
@@ -764,6 +700,23 @@ paths:
           minimum: 1
           maximum: 200
           default: 50
+      - name: by_day
+        in: query
+        schema:
+          type: string
+          enum: ["true", "false"]
+        description: true = 按天分段（days；rows 为空）。一页到某一天完为止，可以多过 limit 行；之后变差了的排在那一天的最前面，平常事另放
+      - name: tz
+        in: query
+        schema:
+          type: string
+        description: 看的人的时区（IANA 名），按天分段用；不给为 UTC
+      - name: without_routine
+        in: query
+        schema:
+          type: string
+          enum: ["true", "false"]
+        description: true = 平常事（作业跑成了、CronJob 按时开始、HPA 自己调的副本数）不列，total 照样算上它们；rows 为空而 total 不是 0 = 这段时间只有平常事
       responses:
         '200':
           description: 成功
@@ -1325,6 +1278,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FieldError'
+  /api/v2/notify/outline:
+    get:
+      operationId: getNotifyOutline
+      summary: 现在什么事会通知、发到哪里（照分发时用的规则算）
+      x-permission: notify.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifyOutline'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/notify/policy:
     get:
       operationId: getNotifyPolicy
@@ -2206,36 +2184,6 @@ paths:
                 $ref: '#/components/schemas/Profile'
         '404':
           description: 没有这次剖析
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/probes:
-    get:
-      operationId: listProbes
-      summary: 从外面看：每个对外域名现在打不打得开、最近 24 小时每半小时的状态、最近一次的耗时与证书（状态与标签由后端判）
-      x-permission: slo.read
-      parameters:
-      - name: cluster_id
-        in: query
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProbeList'
-        '400':
-          description: 缺 cluster_id
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '502':
-          description: Agent 查不到探测结果
           content:
             application/json:
               schema:
@@ -3139,10 +3087,11 @@ paths:
   /api/v2/errors:
     get:
       operationId: listErrorGroups
-      summary: 错误合并：同一种错误（服务 + 错误类型 + 出错的操作）合成一条，带状态、分桶次数与影响的请求；样例信息要 traces.read（没有时为空串）
+      summary: 错误合并：同一种错误（服务 + 错误类型 + 出错的操作）合成一条，带状态、分桶次数与影响的请求；服务端的在前，里面新出现、又出现、变多的在前，其余按次数；样例信息要 traces.read（没有时为空串）
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - name: since
         in: query
         schema:
@@ -5933,6 +5882,7 @@ paths:
       - {name: state, in: query, schema: {type: string}}
       - {name: severity, in: query, schema: {type: string}}
       - {name: grouped, in: query, description: true 时受影响的事件折叠到源头的 impacted 里, schema: {type: string, enum: ["true", "false"]}}
+      - {name: active_first, in: query, description: true = 还没好的排在前面，同样的里面仍按最近一次出问题的时刻, schema: {type: string, enum: ["true", "false"]}}
       - {name: phase, in: query, schema: {type: string, enum: [active, resolved]}}
       - {name: owner, in: query, description: none = 进行中且没人认领（计划内的中断不需要认领，不在里面）, schema: {type: string, enum: [none]}}
       - {name: postmortem, in: query, description: pending = 已恢复、复盘没完成, schema: {type: string, enum: [pending]}}
@@ -6034,6 +5984,7 @@ paths:
       x-permission: slo.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - {name: time_range, in: query, description: SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
       - {name: since, in: query, description: 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档（响应里 window、windowNote 说明用了哪档、怎么换的）, schema: {type: string}}
       - $ref: '#/components/parameters/From'
@@ -6701,7 +6652,7 @@ paths:
   /api/v2/overview/brief:
     get:
       operationId: getOverviewBrief
-      summary: 总览简报（状态、标题与正文、建议的问题、请求量 / 错误率 / P95 / 风险分四个数与最近 1 小时的曲线），按规则生成
+      summary: 总览简报（状态、标题与正文、建议的问题、对外请求 / 失败 / P95 三个数、值得看一眼的），按规则生成
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -6725,6 +6676,78 @@ paths:
                 $ref: '#/components/schemas/ViewError'
         '404':
           description: 集群还没有上报数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/overview/apps:
+    get:
+      operationId: getHomeApps
+      summary: 总览上的应用：一个应用在一组环境里一行，每秒请求、P95、好不好（快照里最近几分钟的）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeApps'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 集群还没有上报数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/machines:
+    get:
+      operationId: listMachineRows
+      summary: 节点页那张表：K8s 节点与不在 K8s 里的机器一起，有事的在前
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineRows'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/overview/machines:
+    get:
+      operationId: getHomeMachines
+      summary: 总览上的机器：K8s 节点与不在 K8s 里的机器一起，CPU、内存、主磁盘的用量
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeMachines'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 集群还没有上报数据，也没有外面的机器
           content:
             application/json:
               schema:
@@ -6787,38 +6810,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/observe/logs/summary:
-    get:
-      operationId: getLogsSummary
-      summary: 日志摘要（快照里最近 5 分钟；只有计数，0 级可看）
-      x-permission: logs.stats.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LogSummaryResponse'
-        '400':
-          description: 缺 cluster_id
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ObserveFailureResponse'
-        '404':
-          description: 还没有快照（code = no_snapshot）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '500':
-          description: 读快照失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/logs/histogram:
     get:
       operationId: getLogsHistogram
@@ -6826,6 +6817,7 @@ paths:
       x-permission: logs.stats.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - {name: since, in: query, description: 相对时间窗（如 15m、1h、24h）, schema: {type: string}}
       - {name: start_time, in: query, schema: {type: string}}
       - {name: end_time, in: query, schema: {type: string}}
@@ -6835,7 +6827,7 @@ paths:
       - {name: level, in: query, schema: {type: string}}
       - {name: scope, in: query, schema: {type: string}}
       - {name: query, in: query, description: 关键词（要 logs.read）, schema: {type: string}}
-      - {name: kind, in: query, description: app = 只数应用日志，不数容器日志（没有服务名的）；containerLogs 给没数进来的有几条。不带 = 两类都数, schema: {type: string, enum: [app]}}
+      - {name: kind, in: query, description: 只数哪一种来源：app = 应用自己报的（containerLogs 给没数进来的容器日志有几条），container = 容器输出（没有服务名的；同时给 query 时要 pod.logs.read）。不带 = 两类都数, schema: {type: string, enum: [app, container]}}
       responses:
         '200':
           description: 成功
@@ -6942,6 +6934,7 @@ paths:
       x-permission: traces.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - {name: time_range, in: query, description: 相对时间窗（如 1h）；不给或 15m 时从快照读, schema: {type: string}}
       - {name: start_time, in: query, schema: {type: string}}
       - {name: end_time, in: query, schema: {type: string}}
@@ -6953,7 +6946,6 @@ paths:
       - {name: status_code, in: query, schema: {type: string}}
       - {name: method, in: query, schema: {type: string}}
       - {name: sort, in: query, schema: {type: string, enum: [duration_desc]}}
-      - {name: problems, in: query, description: 为 true 时先列有问题的（失败的、比平时慢的，各最多 limit 的一半），都没有时列最慢的；只在不给 service 时用, schema: {type: boolean}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1}}
       - {name: offset, in: query, schema: {type: integer, minimum: 0}}
       responses:
@@ -7016,6 +7008,7 @@ paths:
       x-permission: traces.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - {name: service, in: query, required: true, schema: {type: string}}
       - {name: namespace, in: query, description: 只看这个命名空间里的这个服务（两个命名空间里同名的服务分开）；不给 = 不分, schema: {type: string}}
       - {name: env, in: query, description: 只看这个环境的（带空值 env= 为未标环境）；不带 = 全部环境, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
@@ -7097,7 +7090,7 @@ paths:
   /api/v2/node-metrics/{name}/history:
     get:
       operationId: getNodeMetricsHistory
-      summary: 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，长短时间范围都是这七项）
+      summary: 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，CPU、读写、收发另给拆开的，长短时间范围都是这一组）
       x-permission: metrics.read
       parameters:
       - {name: name, in: path, required: true, schema: {type: string}}
@@ -7294,41 +7287,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/observe/traces/overview:
+  /api/v2/observe/traces/operations:
     get:
-      operationId: getTracesOverview
-      summary: 链路页顶上的四个数（某个服务在这个时间窗的请求数、出错占比、P95、最慢的一段）；默认 15 分钟读快照，其余经指令通道
+      operationId: listTraceOperations
+      summary: 链路页的接口清单：每个接口几次、一般多久、慢的多久、失败占比、一共占了多少时间，占用时间多的在前；与服务详情的接口表是同一批数
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
-      - name: service
-        in: query
-        description: 不给时取请求最多的服务
-        schema:
-          type: string
-      - {name: env, in: query, description: 只看这个环境的服务（带空值 env= 为未标环境）；不带 = 全部环境, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
+      - $ref: '#/components/parameters/EnvGroup'
+      - {name: sort, in: query, description: 按哪一列排（大的在前）；不给 = 一共占了多少时间, schema: {type: string, enum: [requests, p50, p95, errors]}}
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
-      - name: time_range
-        in: query
-        description: 相对时间窗（如 1h、24h），不给或 15m 读快照；给了 from / to 时作废
-        schema:
-          type: string
-      - name: start_time
-        in: query
-        schema:
-          type: string
-      - name: end_time
-        in: query
-        schema:
-          type: string
+      - {name: time_range, in: query, description: "相对时间窗（如 1h、24h），不给时最近 15 分钟；给了 from / to 时作废", schema: {type: string}}
+      - {name: start_time, in: query, schema: {type: string}}
+      - {name: end_time, in: query, schema: {type: string}}
       responses:
         '200':
           description: 成功
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TraceOverview'
+                $ref: '#/components/schemas/TraceOperations'
         '400':
           description: 参数不对
           content:
@@ -7336,7 +7315,67 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 指定的服务不在这个时间窗里（没指定服务且一个服务都没有时是 200、service 为空串）
+          description: 这个集群还没有数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/traces/operations/latency:
+    get:
+      operationId: getOperationLatency
+      summary: 一个接口的请求各花了多久：十几根柱子，P95 起的标慢
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: service, in: query, required: true, schema: {type: string}}
+      - {name: namespace, in: query, description: 这个服务的命名空间（清单那一行的）；不给 = 不分, schema: {type: string}}
+      - {name: env, in: query, description: 这个服务的环境（带空值 env= 为未标环境）；不带 = 全部环境, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
+      - {name: operation, in: query, required: true, description: 接口名（清单那一行的 name）, schema: {type: string}}
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - {name: time_range, in: query, description: "相对时间窗（如 1h、24h），不给时最近 15 分钟；给了 from / to 时作废", schema: {type: string}}
+      - {name: start_time, in: query, schema: {type: string}}
+      - {name: end_time, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationLatency'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/traces/operations/requests:
+    get:
+      operationId: listOperationRequests
+      summary: 一个接口最慢的几个请求与失败的几个；给了 min_ms 与 max_ms 时只给那一段耗时里最慢的几个。耗时是它自己那一段的，不是整条链路的
+      x-permission: traces.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: service, in: query, required: true, schema: {type: string}}
+      - {name: namespace, in: query, description: 这个服务的命名空间（清单那一行的）；不给 = 不分, schema: {type: string}}
+      - {name: env, in: query, description: 这个服务的环境（带空值 env= 为未标环境）；不带 = 全部环境, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
+      - {name: operation, in: query, required: true, description: 接口名（清单那一行的 name）, schema: {type: string}}
+      - {name: min_ms, in: query, description: 只要不短于它的（毫秒），与 max_ms 一起给, schema: {type: number, minimum: 0}}
+      - {name: max_ms, in: query, description: 只要比它短的（毫秒）, schema: {type: number}}
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - {name: time_range, in: query, description: "相对时间窗（如 1h、24h），不给时最近 15 分钟；给了 from / to 时作废", schema: {type: string}}
+      - {name: start_time, in: query, schema: {type: string}}
+      - {name: end_time, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationRequests'
+        '400':
+          description: 参数不对
           content:
             application/json:
               schema:
@@ -7786,6 +7825,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/TraceTimeRange'
       - $ref: '#/components/parameters/TraceStartTime'
       - $ref: '#/components/parameters/TraceEndTime'
@@ -7824,6 +7864,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ObserveFailureResponse'
+  /api/v2/observe/services/directory:
+    get:
+      operationId: getServiceDirectory
+      summary: 这个集群里见过的服务的身份（是哪个应用、短名字、图标里的字、第几种颜色、属于哪一组环境）与环境清单；页面写服务名、选环境都按它
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceDirectoryView'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/services/map:
     get:
       operationId: getServiceMap
@@ -9801,6 +9867,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
@@ -9873,6 +9940,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
@@ -9885,71 +9953,6 @@ paths:
                 $ref: '#/components/schemas/Insight'
         '400':
           description: 参数不对
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '404':
-          description: 数据还没有就绪
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/insights/logs:
-    get:
-      operationId: getLogsInsight
-      summary: 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗也不带筛选时用快照的日志摘要（只数应用日志；错误最多的服务按全部环境算），给了时间窗或带了任何一项筛选时按窗口与筛选统计（与柱图同一组参数）、不点名服务；标题带 span）
-      x-permission: logs.stats.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      - $ref: '#/components/parameters/From'
-      - $ref: '#/components/parameters/To'
-      - $ref: '#/components/parameters/InsightSince'
-      - name: service
-        in: query
-        schema:
-          type: string
-        description: 与柱图的 service 同样筛
-      - name: namespace
-        in: query
-        required: false
-        description: 与柱图的 namespace 同样筛
-        schema:
-          type: string
-          maxLength: 253
-      - name: level
-        in: query
-        schema:
-          type: string
-        description: 与柱图的 level 同样筛
-      - name: query
-        in: query
-        schema:
-          type: string
-        description: 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403；容器日志另要 pod.logs.read 才数进来）
-      - name: env
-        in: query
-        required: false
-        description: 与柱图的 env 同样筛（带空值为未标环境；不带 = 全部环境）
-        allowEmptyValue: true
-        schema:
-          type: string
-          maxLength: 128
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Insight'
-        '400':
-          description: 参数不对
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '403':
-          description: 按关键词统计而没有 logs.read
           content:
             application/json:
               schema:
@@ -10022,10 +10025,11 @@ paths:
   /api/v2/insights/slo:
     get:
       operationId: getSLOInsight
-      summary: SLO 页顶上那句结论（没达标 / 告警几个入口、最差的是谁、预算最紧与 P95 最慢的入口）
+      summary: SLO 页最上面那一句（几个网址达标、没达标的最差是谁、从外面打不开的、照现在的速度谁最先用完、证书快到期的）
       x-permission: slo.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       responses:
@@ -10047,45 +10051,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/insights/slo.domain:
-    get:
-      operationId: getSLODomainInsight
-      summary: SLO 页选中的一个入口下方那句说明（哪一项没达标、错误预算还剩多少或多久用完、请求太少时提醒百分比失真）
-      x-permission: slo.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      - name: key
-        in: query
-        required: true
-        schema:
-          type: string
-        description: 入口域名
-      - name: window
-        in: query
-        required: false
-        schema:
-          type: string
-          enum: ['1h', '6h', '24h', '3d', '7d']
-        description: 统计窗口，与 SLO 页相同；不给时 24h
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Insight'
-        '400':
-          description: 参数不对（缺入口、不认识的窗口）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '404':
-          description: 没有这个入口，或数据还没有就绪
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
   /api/v2/insights/errors:
     get:
       operationId: getErrorsInsight
@@ -10093,6 +10058,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
@@ -10171,48 +10137,6 @@ paths:
                 $ref: '#/components/schemas/ViewError'
         '404':
           description: 没有这条链路
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/insights/traces:
-    get:
-      operationId: getTracesInsight
-      summary: 链路页顶上那句结论（这个服务的请求有没有出错、P95、时间主要花在哪；不给时间窗时用快照，给了时按窗口现查；标题带 span）
-      x-permission: apm.summary.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      - name: key
-        in: query
-        schema:
-          type: string
-        description: 服务名；不给时取请求最多的
-      - name: env
-        in: query
-        required: false
-        description: 只说这个环境的（带空值 env= 为未标环境）；不带 = 不分环境
-        allowEmptyValue: true
-        schema:
-          type: string
-          maxLength: 128
-      - $ref: '#/components/parameters/From'
-      - $ref: '#/components/parameters/To'
-      - $ref: '#/components/parameters/InsightSince'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Insight'
-        '400':
-          description: 参数不对
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '404':
-          description: 数据还没有就绪，或这个服务不在里面
           content:
             application/json:
               schema:
@@ -10616,6 +10540,14 @@ components:
       required: true
       schema:
         type: string
+    EnvGroup:
+      name: env_group
+      in: query
+      required: false
+      description: 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境
+      schema:
+        type: string
+        maxLength: 128
     ClusterId:
       name: cluster_id
       in: query
@@ -11318,6 +11250,37 @@ components:
       - schedule
       - unknown
       - none
+    ChangeDay:
+      type: object
+      additionalProperties: false
+      required: [date, rows, routine, routineKinds]
+      properties:
+        date:
+          type: string
+          format: date
+          description: 按看的人的时区
+        rows:
+          type: array
+          description: 之后变差了、还没好的在前，其余最新的在前
+          items:
+            $ref: '#/components/schemas/ChangeRow'
+        routine:
+          type: array
+          description: 平常事（作业跑成了、CronJob 按时开始、HPA 自己调的副本数），最新的在前；筛了种类、来源、对象时不分出来，都在 rows 里
+          items:
+            $ref: '#/components/schemas/ChangeRow'
+        routineKinds:
+          type: array
+          description: 平常事各种几条，多的在前
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, count]
+            properties:
+              kind:
+                $ref: '#/components/schemas/ChangeKind'
+              count:
+                type: integer
     ChangeRowsResponse:
       type: object
       additionalProperties: false
@@ -11348,9 +11311,14 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/ChangeOrigin'
+        days:
+          type: array
+          description: 按天分段要的（by_day=true）：最近的一天在前；没要分段时没有
+          items:
+            $ref: '#/components/schemas/ChangeDay'
         rows:
           type: array
-          description: 最新的在前，最多 limit 行；同一次发布的几个组件合成一行
+          description: 最新的在前，最多 limit 行；同一次发布的几个组件合成一行；按天分段时为空
           items:
             $ref: '#/components/schemas/ChangeRow'
         total:
@@ -12125,25 +12093,7 @@ components:
           - unknown
         code:
           type: string
-          description: 各列表自己的枚举（节点：memory_tight / disk / ok / unknown）
-    NodeUsageSeries:
-      type: object
-      additionalProperties: false
-      required:
-      - cpu
-      - memory
-      description: 节点 CPU 与内存的使用率时序（百分比，按时间先后）
-      properties:
-        cpu:
-          type: array
-          items:
-            type: number
-            format: double
-        memory:
-          type: array
-          items:
-            type: number
-            format: double
+          description: 各列表自己的枚举（节点：memory_tight / disk / offline / ok / unknown）
     FreshnessEnvelope:
       type: object
       additionalProperties: false
@@ -12232,8 +12182,8 @@ components:
         path: { type: string, description: 文件的；其余为空 }
         state:
           type: string
-          enum: [ok, missing, denied, driver]
-          description: missing 没有这个文件、没有 journalctl、没有 Docker 或那时没有在跑；denied 采集器的用户没有权限；driver 那台机器的 Docker 不把容器的日志写成文件
+          enum: [ok, missing, denied, not_allowed, driver]
+          description: missing 没有这个文件、没有 journalctl、没有 Docker 或那时没有在跑；denied 采集器的用户没有权限；not_allowed 这个文件没有去读，在那台机器上跑安装命令的时候没有点名，要再跑一次；driver 那台机器的 Docker 不把容器的日志写成文件
     MachineScriptCounts:
       type: object
       additionalProperties: false
@@ -12593,7 +12543,7 @@ components:
     MachineDetail:
       type: object
       additionalProperties: false
-      required: [machine, clusterId, node, hardware, silences, scripts, containers, logDrop, apps]
+      required: [machine, clusterId, node, gauges, hardware, silences, scripts, containers, logDrop, apps]
       properties:
         machine:
           $ref: '#/components/schemas/MachineView'
@@ -12602,6 +12552,11 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/NodeMetricsView'
+        gauges:
+          nullable: true
+          description: 最上面那一排仪表；没有读数为 null
+          allOf:
+          - $ref: '#/components/schemas/NodeGauges'
         hardware:
           $ref: '#/components/schemas/HardwareFindings'
         silences:
@@ -14394,6 +14349,9 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/IncidentCause'
+        envGroup:
+          type: string
+          description: 属于哪一组环境（只在事件列表里给，写法同 ServiceDirectoryView 的 environments）；节点这类不分环境的没有这一项
         repeat:
           type: object
           additionalProperties: false
@@ -16537,12 +16495,15 @@ components:
     SLOV2DomainSLOResponseV2:
       type: object
       additionalProperties: false
-      required: [domain, tls, services, summary, targetSummary, targetWindowCollected, partialData, target, status, errorBudgetRemaining, bars24h, bars7d, coverage, targetCoverage, burnCoverage]
+      required: [domain, tls, envGroup, services, summary, targetSummary, targetWindowCollected, partialData, target, status, errorBudgetRemaining, bars7d, coverage, targetCoverage, burnCoverage, missed, missedBackends, outlook, errorsFrom, lowTraffic, probe]
       properties:
         domain:
           type: string
         tls:
           type: boolean
+        envGroup:
+          type: string
+          description: 属于哪一组环境（按背后的服务认）；说不出来时为空串
         services:
           type: array
           items:
@@ -16586,10 +16547,6 @@ components:
           type: number
           nullable: true
           description: 目标窗口里剩余的错误预算（百分比，超支时为负、下限 -100）；targetSummary 为 null 时为 null
-        bars24h:
-          type: array
-          items:
-            $ref: '#/components/schemas/SLOV2Bar'
         bars7d:
           type: array
           items:
@@ -16609,6 +16566,72 @@ components:
           description: 各档燃烧率（budget.burnRates）纳入了哪几个后端，按档从短到长；只列知道的档（旧版 Agent 时为空）
           items:
             $ref: '#/components/schemas/SLOV2SLOBackendCoverage'
+        missed:
+          type: array
+          description: 没达标的是哪几项（按目标窗口，与 status 同一个判法）；都在目标内、或还不下结论时为空
+          items:
+            type: string
+            enum: [availability, latency]
+        missedBackends:
+          type: array
+          description: 合起来两项都在目标内、入口却没达标时，是背后的哪几个服务没达标；其余时候为空
+          items:
+            type: string
+        outlook:
+          $ref: '#/components/schemas/SLOOutlook'
+        errorsFrom:
+          description: 目标窗口里出错的请求大半来自一个后端服务时给（有两个以上后端才说得上），否则为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/SLOErrorsFrom'
+        lowTraffic:
+          type: boolean
+          description: 目标窗口里的请求太少，百分比容易失真
+        probe:
+          description: 从集群外面打开它的结果；没有探测它（通配的网址）、或这一次没取到（见 probes.unread）时为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ProbeItem'
+    SLOOutlook:
+      type: object
+      additionalProperties: false
+      description: 还能错几次、照现在的速度多久用完，都按目标窗口
+      required: [code, left, over, seconds, tone]
+      properties:
+        code:
+          type: string
+          enum: [lasts, exhausts, exhausted, no_room, pace_unknown, too_early, no_requests, not_collected]
+          description: >-
+            lasts = 没在烧，照现在的速度目标窗口里用不完；exhausts = 在烧，seconds 之后用完；exhausted = 已经用完；
+            no_room = 请求还少，一次都不能错；pace_unknown = 还有剩余，但这一轮没读到最近出错的快慢；
+            too_early = 数据还太少；no_requests = 目标窗口里没有请求；not_collected = 这一轮没读到目标窗口的数据
+        left:
+          type: integer
+          format: int64
+          description: 还能错几次；说不出来时为 0（看 code）
+        over:
+          type: integer
+          format: int64
+          description: 已经用完时比允许的多错了几次
+        seconds:
+          type: integer
+          format: int64
+          description: 只有 exhausts 才有，其余为 0
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 剩得多不多；说不出来时为 unknown
+    SLOErrorsFrom:
+      type: object
+      additionalProperties: false
+      required: [namespace, service, pct]
+      properties:
+        namespace:
+          type: string
+        service:
+          type: string
+        pct:
+          type: number
     SLOV2SLOBackendCoverage:
       type: object
       additionalProperties: false
@@ -16672,7 +16695,7 @@ components:
     SLOV2SLODomainsResponseV2:
       type: object
       additionalProperties: false
-      required: [domains, summary, windowOptions, window, windowNote]
+      required: [domains, summary, windowOptions, window, windowNote, probes]
       properties:
         window:
           type: string
@@ -16684,7 +16707,7 @@ components:
           description: 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；custom = 终点不在现在的时段用不了，用默认窗口；对得上为空串
         domains:
           type: array
-          description: 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的
+          description: 要紧的在前：从外面打不开的、没达标的、达标的（各按错误预算剩得少的在前）、数据还太少的、这一轮没采到的、目标窗口里没有请求的。只有探测、没有请求的网址也各占一行
           items:
             $ref: '#/components/schemas/SLOV2DomainSLOResponseV2'
         summary:
@@ -16693,6 +16716,22 @@ components:
           type: array
           items:
             type: integer
+        probes:
+          $ref: '#/components/schemas/SLOProbes'
+    SLOProbes:
+      type: object
+      additionalProperties: false
+      description: 各行的 probe 从哪来
+      required: [unread, reason]
+      properties:
+        unread:
+          type: string
+          enum: ['', offline, timeout, failed]
+          description: 这一次没取到探测结果的原因（入口照列，各行的 probe 为 null）；取到了为空串
+        reason:
+          type: string
+          enum: ['', no_otlp_endpoint]
+          description: 探测结果为什么没有：no_otlp_endpoint = Station 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
     SLOV2SLOHostValue:
       type: object
       additionalProperties: false
@@ -16809,7 +16848,7 @@ components:
     SLOV2ServiceSLO:
       type: object
       additionalProperties: false
-      required: [serviceKey, serviceName, servicePort, namespace, paths, ingressName, current, targetSummary, target, status, errorBudgetRemaining]
+      required: [serviceKey, serviceName, servicePort, namespace, paths, ingressName, pageNamespace, pageService, current, targetSummary, target, status, errorBudgetRemaining]
       properties:
         serviceKey:
           type: string
@@ -16825,6 +16864,12 @@ components:
             type: string
         ingressName:
           type: string
+        pageNamespace:
+          type: string
+          description: 服务页认的命名空间；说不出来时为空串
+        pageService:
+          type: string
+          description: 服务页认的名字（与链路里的服务是同一个时是链路里的）；说不出来时为空串
         current:
           description: 查看窗口里的指标；这段时间没有请求时为 null
           nullable: true
@@ -17335,6 +17380,117 @@ components:
           type: array
           items:
             type: string
+    NotifyOutline:
+      type: object
+      additionalProperties: false
+      required: [state, topics, reaches, activeSilences, activeWindows, lastDelivery]
+      properties:
+        state:
+          type: string
+          enum: [ok, partly, none, 'off']
+          description: ok 出了事有人收得到 / partly 有人收得到，但有的去处送不到 / none 出了事谁也收不到 / off 事件的通知关着
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotifyOutlineTopic'
+        reaches:
+          type: array
+          description: 出了事（事件）会送到的接收人，不重复
+          items:
+            $ref: '#/components/schemas/NotifyReceiverRef'
+        activeSilences:
+          type: integer
+          description: 此刻生效的静默有几条
+        activeWindows:
+          type: integer
+          description: 此刻正在里面的维护时段有几条
+        lastDelivery:
+          nullable: true
+          description: 最近一次发出去的；从没发过为 null
+          allOf:
+          - $ref: '#/components/schemas/NotifyOutlineDelivery'
+    NotifyOutlineTopic:
+      type: object
+      additionalProperties: false
+      required: [source, 'on', paths]
+      properties:
+        source:
+          type: string
+          enum: [incident, heartbeat, telemetry, k8s_event]
+        'on':
+          type: boolean
+          description: 策略里关着的为 false，paths 为空
+        paths:
+          type: array
+          description: 重的在前；每一档严重度、每个集群只落在其中一条里
+          items:
+            $ref: '#/components/schemas/NotifyOutlinePath'
+    NotifyOutlinePath:
+      type: object
+      additionalProperties: false
+      required: [severities, clusterIds, otherClusters, rules, byPolicy, outcome, receivers]
+      properties:
+        severities:
+          type: array
+          description: 从重到轻
+          items:
+            type: string
+            enum: [critical, high, medium, low]
+        clusterIds:
+          type: array
+          description: 指明的集群；与 otherClusters 都空 = 全部集群
+          items:
+            type: string
+        otherClusters:
+          type: boolean
+          description: 含规则里没有单独提到的集群
+        rules:
+          type: array
+          description: 是哪几条规则定的
+          items:
+            $ref: '#/components/schemas/NotifyRuleRef'
+        byPolicy:
+          type: boolean
+          description: 里面有没有规则命中、照策略发的
+        outcome:
+          type: string
+          enum: [sends, muted, below_min, nobody, cannot]
+          description: sends 会发 / muted 规则写明不发给任何人 / below_min 没有规则命中、严重度又不到门槛 / nobody 该发但没有接收人 / cannot 该发但接收人都停用了或没配好
+        receivers:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotifyOutlineReceiver'
+    NotifyOutlineReceiver:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, gets, problem]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [slack, email]
+        gets:
+          type: boolean
+          description: 现在收得到
+        problem:
+          type: string
+          enum: ['', disabled, no_webhook, no_recipients, no_smtp, unsupported, last_failed]
+          description: 收不到（或上次没收到）的原因；last_failed 照样会发，只是上一次没发成
+    NotifyOutlineDelivery:
+      type: object
+      additionalProperties: false
+      required: [at, receiverName, status]
+      properties:
+        at:
+          type: string
+        receiverName:
+          type: string
+        status:
+          type: string
+          enum: [pending, success, failed, abandoned, no-receiver]
     NotifyPolicy:
       type: object
       additionalProperties: false
@@ -20306,10 +20462,13 @@ components:
     ProbeItem:
       type: object
       additionalProperties: false
-      required: [host, path, expect, state, consecutiveFailures, failAfter, bars, last, cert, tag]
+      required: [host, envGroup, path, expect, state, consecutiveFailures, failAfter, bars, last, cert, tag]
       properties:
         host:
           type: string
+        envGroup:
+          type: string
+          description: 属于哪一组环境（按它转给的服务认）；说不出来时为空串
         path:
           type: string
         expect:
@@ -20376,23 +20535,6 @@ components:
         usualContentType:
           type: string
           description: 正常时的媒体类型；没有可比的为空串
-    ProbeList:
-      type: object
-      additionalProperties: false
-      required: [items, barSeconds, certWarnDays, reason]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProbeItem'
-        barSeconds:
-          type: integer
-        certWarnDays:
-          type: integer
-        reason:
-          type: string
-          enum: ['', no_otlp_endpoint]
-          description: 探测结果为什么没有：no_otlp_endpoint = Agent 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
     ProbeSeriesPoint:
       type: object
       additionalProperties: false
@@ -21606,6 +21748,7 @@ components:
       - window
       - convention
       - rows
+      - complete
       - keys
       - limits
       properties:
@@ -21623,7 +21766,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ConformanceRow'
-          description: 每个服务一行：缺的项多的在前，再按旧名多少、命名空间、服务名、环境
+          description: 有缺的、或有只报了旧名的服务，一个一行：缺的项多的在前，再按旧名多少、命名空间、服务名、环境
+        complete:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConformanceRow'
+          description: 该报的都报了的服务（没有缺，也没有旧名）
         keys:
           type: array
           items:
@@ -21913,7 +22061,19 @@ components:
       - tokens
       - errors
       - heaviest
+      - p50Ms
+      - p95Ms
       properties:
+        p50Ms:
+          type: number
+          format: double
+          nullable: true
+          description: 一次调用一般花多久（毫秒）；没有调用时为 null
+        p95Ms:
+          type: number
+          format: double
+          nullable: true
+          description: 一次调用的 P95（毫秒）；没有调用时为 null
         calls:
           type: integer
         services:
@@ -21938,7 +22098,17 @@ components:
       - inputNew
       - output
       - calls
+      - failed
+      - p95Ms
       properties:
+        failed:
+          type: integer
+          description: 这一桶里没做完的调用
+        p95Ms:
+          type: number
+          format: double
+          nullable: true
+          description: 这一桶里的调用花多久（P95，毫秒）；没有调用时为 null
         at:
           type: string
           format: date-time
@@ -22082,12 +22252,17 @@ components:
     GenAITools:
       type: object
       additionalProperties: false
-      required: [items, traces, mcpCounted, mcpUnavailable, reusedConclusions]
+      required: [items, unused, traces, mcpCounted, mcpUnavailable, reusedConclusions]
       description: 「按工具」一栏：每个工具在这段时间里用得怎样。数取自汇总已经查到的那一份链路，经 MCP 的调用取自审计
       properties:
         items:
           type: array
-          description: 用得多的在前；AtlHyper 现在的工具没被用过的也列（calls 为 0），筛了别的服务时不列
+          description: 用过的，用得多的在前
+          items:
+            $ref: '#/components/schemas/GenAIToolItem'
+        unused:
+          type: array
+          description: AtlHyper 现在的工具里这段时间没被用过的（calls 为 0）；筛了别的服务时为空
           items:
             $ref: '#/components/schemas/GenAIToolItem'
         traces:
@@ -23193,17 +23368,12 @@ components:
           type: object
           description: >-
             按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）；
+            cpu 另拆成 cpuUser / cpuSystem / cpuIOWait / cpuOther，diskIO 拆成 diskRead / diskWrite，network 拆成 netRx / netTx，合起来就是前面那一条；
             1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给
           additionalProperties:
             type: array
             items:
               $ref: '#/components/schemas/NMTimeSeriesPoint'
-        diskIOUnavailable:
-          type: string
-          enum: [lvm_volume, root_device]
-          description: >-
-            主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：root_device = 系统盘只写着 /dev/root、认不出是哪块盘；lvm_volume = 系统盘是 LVM 等 device-mapper 卷，
-            读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
         nicDrops:
           type: array
           description: 这一段里物理网卡断开过的时刻（变更记录里的 node_nic_down），按时间先后；网络曲线上的标记
@@ -23385,6 +23555,12 @@ components:
           type: string
         namespaceName:
           type: string
+        serviceNamespace:
+          type: string
+          description: 服务自己写的命名空间；没写、旧版 Station 没有这一项
+        environment:
+          type: string
+          description: 服务写的环境名；没写、旧版 Station 没有这一项
         clusterName:
           type: string
         machineName:
@@ -23557,6 +23733,9 @@ components:
           $ref: '#/components/schemas/AIChatFigureSeries'
         trace:
           $ref: '#/components/schemas/APMTraceDetail'
+        flow:
+          description: 与 trace 一起：画给人看的每一步（同链路详情页）；以前存下的没有
+          allOf: [{$ref: '#/components/schemas/APMTraceFlow'}]
     AIChatFigureSeries:
       type: object
       additionalProperties: false
@@ -23772,10 +23951,173 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/APMTraceDetailView'
+    APMTraceFlow:
+      type: object
+      additionalProperties: false
+      required: [services, steps, runs, others, path]
+      description: 一条链路画给人看的样子：每一步是谁做的、花了多久，时间花在哪几个服务，请求经过了谁
+      properties:
+        services:
+          type: array
+          description: 这条链路里的服务，花时间多的在前
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, namespace, environment, ms, pct, mostly]
+            properties:
+              name:
+                type: string
+              namespace:
+                type: string
+              environment:
+                type: string
+                description: 服务写的环境名；没写、旧版 Station 为空串
+              ms:
+                type: number
+                description: 它的各步自己花的时间（减去里面各步盖住的），等数据库、等外面的也算它的
+              pct:
+                type: number
+                description: 占各服务加起来的百分之几（同时进行的各算各的）
+              mostly:
+                type: string
+                enum: ['', database, external, own]
+                description: 主要花在哪（等数据库、等外面、自己算）；没有哪一样过半时为空串
+        steps:
+          type: array
+          description: 瀑布图的各行，父在前、同一层按开始时间
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, callerId, depth, kind, service, target, mark, text, fullText, offsetMs, durationMs, calleeMs, failed, slowest, onSlowPath]
+            properties:
+              id:
+                type: string
+                description: 这一步的段；同一次调用在两边各记了一段的，是被调方那一段
+              callerId:
+                type: string
+                description: 同一次调用在调用方记的那一段；没有为空串
+              depth:
+                type: integer
+              kind:
+                type: string
+                enum: [service, internal, database, external]
+                description: 服务收下的请求 / 服务自己里面的一段 / 查数据库、读写缓存 / 调了没有自己记录的对方
+              service:
+                type: integer
+                description: 是谁做的（services 里的第几个）；查数据库、调外面的是发起它的那个服务
+              target:
+                type: string
+                description: 数据库的种类，或外面的对方；其余为空串
+              mark:
+                type: string
+                description: 数据库图标里的字；其余为空串
+              text:
+                type: string
+                description: 做了什么，写短的
+              fullText:
+                type: string
+                description: 做了什么，完整的
+              offsetMs:
+                type: number
+                description: 从整条链路开始过了多久；两边各记了一段的按调用方
+              durationMs:
+                type: number
+                description: 花了多久；两边各记了一段的按调用方等了多久
+              calleeMs:
+                type: number
+                nullable: true
+                description: 两边各记了一段时，被调方自己记的耗时；其余为 null
+              failed:
+                type: boolean
+              slowest:
+                type: boolean
+                description: 自己花的时间（减去里面各步）最多的那一步；没有哪一步特别突出时都为 false
+              onSlowPath:
+                type: boolean
+                description: 在最费时的那条路上（从入口到自己花时间最多的那一步）；事件页默认只画它们
+        runs:
+          type: array
+          description: 同一层挨着的、同一种小调用，页面收成一行「×N」；里面有别的步的、出错的不收
+          items:
+            type: object
+            additionalProperties: false
+            required: [first, count, text, elapsedMs]
+            properties:
+              first:
+                type: string
+                description: 从 steps 里的这一步起
+              count:
+                type: integer
+                description: 连着的几步
+              text:
+                type: string
+              elapsedMs:
+                type: number
+                description: 从第一步开始到最后结束的那一步结束
+        others:
+          type: object
+          additionalProperties: false
+          required: [steps, ms]
+          description: 不在最费时的那条路上的有几步、自己一共花了多久
+          properties:
+            steps:
+              type: integer
+            ms:
+              type: number
+        path:
+          type: object
+          additionalProperties: false
+          required: [columns, nodes, links]
+          description: 这条请求经过了谁，从左到右按调用的先后分列
+          properties:
+            columns:
+              type: integer
+            nodes:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [key, kind, service, target, mark, column, failed, slowest]
+                properties:
+                  key:
+                    type: string
+                  kind:
+                    type: string
+                    enum: [service, database, external]
+                  service:
+                    type: integer
+                    description: 服务时是 services 里的第几个；其余为 -1
+                  target:
+                    type: string
+                  mark:
+                    type: string
+                  column:
+                    type: integer
+                  failed:
+                    type: boolean
+                  slowest:
+                    type: boolean
+            links:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [source, target, count, ms]
+                properties:
+                  source:
+                    type: string
+                  target:
+                    type: string
+                  count:
+                    type: integer
+                    description: 几次
+                  ms:
+                    type: number
+                    description: 一共等了多久
     APMTraceDetailView:
       type: object
       additionalProperties: false
-      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId, repeats, slowestSpanId, slowPath]
+      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId, flow]
       description: 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端）
       properties:
         traceId:
@@ -23793,47 +24135,8 @@ components:
         hasError:
           type: boolean
           description: 有任一段出错（与链路列表的 hasError 同一判法）
-        slowPath:
-          type: object
-          additionalProperties: false
-          description: 最费时的一条路：从入口到自己花时间最多的那一段（或连着重复的那一组）；事件页默认只画它
-          required: [spanIds, otherSpans, otherMs]
-          properties:
-            spanIds:
-              type: array
-              description: 按链路里的先后
-              items:
-                type: string
-            otherSpans:
-              type: integer
-              description: 不在这条路上的有几段
-            otherMs:
-              type: number
-              description: 不在这条路上的各段自己花的时间（减去里面各段）加起来
-        slowestSpanId:
-          type: string
-          description: 自己花的时间（减去里面各段）最多的那一段；没有哪一段特别突出时为空串
-        repeats:
-          type: array
-          description: spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行
-          items:
-            type: object
-            additionalProperties: false
-            required: [firstSpanId, count, offsetMs, elapsedMs, slowestMs]
-            properties:
-              firstSpanId:
-                type: string
-              count:
-                type: integer
-                description: 从第一段起连着的几段（spans 的顺序）
-              offsetMs:
-                type: number
-                description: 第一段从整条链路开始过了多久（毫秒）
-              elapsedMs:
-                type: number
-                description: 从第一段开始到最后结束的那段结束（毫秒）
-              slowestMs:
-                type: number
+        flow:
+          $ref: '#/components/schemas/APMTraceFlow'
         focusSpanId:
           type: string
           description: 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串
@@ -24369,14 +24672,14 @@ components:
             $ref: '#/components/schemas/InsightPhrase'
         calm:
           nullable: true
-          description: 平时那一块（四个数、对外 P95 的曲线）；有事件时为 null
+          description: 平时那一块（三个数、值得看一眼的）；有事件时为 null
           allOf: [{$ref: '#/components/schemas/BriefCalm'}]
         unavailable:
           type: array
           description: 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总）
           items:
             type: string
-            enum: [signals, incidents, risk, incident_detail, investigation, slo, freshness, nodes, releases, services]
+            enum: [signals, incidents, risk, incident_detail, investigation, slo, freshness, services]
     BriefLead:
       type: object
       additionalProperties: false
@@ -24395,7 +24698,7 @@ components:
     BriefCalm:
       type: object
       additionalProperties: false
-      required: [kpis, curve, watch, last7d]
+      required: [kpis, watch, last7d]
       properties:
         last7d:
           type: integer
@@ -24403,11 +24706,9 @@ components:
           description: 最近 7 天开始的事件几起（计划内的不算，与事件页同一个数）；没读到为 null
         kpis:
           type: array
-          description: 对外请求、失败的请求、对外的 P95、节点最高用量
+          description: 对外请求、失败的请求、对外的 P95
           items:
             $ref: '#/components/schemas/BriefKPI'
-        curve:
-          $ref: '#/components/schemas/BriefCurve'
         watch:
           $ref: '#/components/schemas/BriefWatch'
     BriefWatch:
@@ -24453,88 +24754,234 @@ components:
     BriefKPI:
       type: object
       additionalProperties: false
-      required: [key, value, unit, of, tone, note]
+      required: [key, value, unit, tone, note]
       properties:
         key:
           type: string
-          enum: [rps, failed, p95, node]
+          enum: [rps, failed, p95]
         value:
           type: number
           nullable: true
           description: 没有数据为 null
         unit:
           type: string
-          enum: [rps, count, ms, percent]
-        of:
-          type: string
-          enum: ['', memory, disk]
-          description: 节点最高用量是哪一样；别的为空串
+          enum: [rps, count, ms]
         tone:
           type: string
           enum: [ok, warn, crit]
         note:
           $ref: '#/components/schemas/InsightPhrase'
-    BriefCurve:
+    HomeApps:
       type: object
       additionalProperties: false
-      description: 对外的 P95 最近 1 小时
-      required: [window, minutes, p95Ms, usual, peak, releases]
+      description: 总览「应用」那张表：一个应用在一组环境里一行。有问题的在前，其次正式的，再按忙不忙
+      required: [window, apps, fine]
       properties:
         window:
           $ref: '#/components/schemas/DataWindow'
-        minutes:
+        fine:
+          type: integer
+          description: 正常的服务一共几个（还说不准的不算）
+        apps:
           type: array
+          items:
+            $ref: '#/components/schemas/HomeApp'
+    HomeApp:
+      type: object
+      additionalProperties: false
+      required: [app, outside, envGroup, environments, services, rps, p95Ms, entries, tone, troubled, unknown]
+      properties:
+        app:
+          type: string
+          description: 应用名；说不出是哪个应用时为空串
+        outside:
+          type: boolean
+          description: 跑在不在 K8s 里的机器上
+        envGroup:
+          type: string
+          description: 哪一组环境
+        environments:
+          type: array
+          description: 里面的服务写的环境名（空串 = 没有写）
           items:
             type: string
-            format: date-time
-        p95Ms:
+        services:
           type: array
-          description: 与 minutes 一一对应，缺的为 null
-          items:
-            type: number
-            nullable: true
-        usual:
-          type: object
-          nullable: true
-          additionalProperties: false
-          description: 这一小时多在的范围（去掉两头）；点太少为 null
-          required: [lowMs, highMs]
-          properties:
-            lowMs:
-              type: number
-            highMs:
-              type: number
-        peak:
-          type: object
-          nullable: true
-          additionalProperties: false
-          description: 明显高出去的那一处；没有为 null
-          required: [at, ms, minutes, back]
-          properties:
-            at:
-              type: string
-              format: date-time
-            ms:
-              type: number
-            minutes:
-              type: integer
-              description: 高出范围几分钟
-            back:
-              type: boolean
-              description: 后来回到范围里了
-        releases:
-          type: array
-          description: 这一小时里的发布，最近的在前
+          description: 从收外面请求的排到被调的
           items:
             type: object
             additionalProperties: false
-            required: [at, name]
+            required: [namespace, name, environment, status]
             properties:
-              at:
+              namespace:
                 type: string
-                format: date-time
               name:
                 type: string
+              environment:
+                type: string
+              status:
+                $ref: '#/components/schemas/ViewStatus'
+        rps:
+          type: number
+          description: 每秒从外面进来多少请求（同一个应用里互相调用的不算）
+        p95Ms:
+          type: number
+          description: 从外面进来的请求的 P95；几个服务都收外面的时取最慢的那个
+        entries:
+          type: array
+          description: 收外面请求的是哪几个服务
+          items:
+            type: string
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 最要紧的那个服务的颜色；全都还说不准时为 unknown
+        troubled:
+          type: integer
+          description: 状态不正常的几个
+        unknown:
+          type: integer
+          description: 还说不准的几个
+    MachineRows:
+      type: object
+      additionalProperties: false
+      description: 节点页那张表：K8s 节点与不在 K8s 里的机器一起列，有事的在前，登记了还没装上的在最后
+      required: [rows, troubled, hardwareChecks, nodesMissing]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineRow'
+        troubled:
+          type: integer
+          description: 有事的几台
+        hardwareChecks:
+          type: integer
+          description: 各台的硬件一共查了几项（磁盘、温度、供电、风扇、降频）
+        nodesMissing:
+          type: boolean
+          description: K8s 节点的指标没取到：没有列出来不等于没有
+    MachineRow:
+      type: object
+      additionalProperties: false
+      required: [name, outside, role, tone, status, state, silentSince, lastSeenAt, gauges, tempC, issues, nic, pods, scripts, containers, docker]
+      properties:
+        name:
+          type: string
+        outside:
+          type: boolean
+          description: 不在 K8s 里的机器
+        role:
+          type: string
+          description: control-plane / worker；不在 K8s 里的为空串
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 这一台上最要紧的一样（没有声音、状态、硬件、网卡、脚本、容器），表按它排
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        state:
+          type: string
+          enum: ['', waiting, ok, silent, 'off', unknown]
+          description: 不在 K8s 里的机器有没有声音；K8s 节点为空串
+        silentSince:
+          type: string
+          format: date-time
+          nullable: true
+        lastSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+        gauges:
+          $ref: '#/components/schemas/NodeGauges'
+        tempC:
+          type: number
+          nullable: true
+        issues:
+          type: array
+          description: 要注意的硬件
+          items:
+            $ref: '#/components/schemas/HardwareIssue'
+        nic:
+          nullable: true
+          description: 物理网卡最近断过没有；没有读数为 null
+          allOf:
+          - $ref: '#/components/schemas/MachineRowNIC'
+        pods:
+          type: integer
+          nullable: true
+          description: 还没结束的 Pod；不是 K8s 节点、没有读数为 null
+        scripts:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MachineScriptCounts'
+        containers:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MachineContainerCounts'
+        docker:
+          type: string
+          enum: ['', ok, 'off', missing, denied, waiting, gone]
+          description: 看不看得到它的 Docker（见 MachineView）；K8s 节点为空串
+    MachineRowNIC:
+      type: object
+      additionalProperties: false
+      required: [state, tone, drops]
+      properties:
+        state:
+          $ref: '#/components/schemas/NICState'
+        tone:
+          type: string
+          enum: [ok, warn, unknown]
+        drops:
+          type: integer
+    HomeMachines:
+      type: object
+      additionalProperties: false
+      description: 总览「机器」那张表：K8s 节点与不在 K8s 里的机器一起列，有问题的在前
+      required: [machines, nodesMissing]
+      properties:
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeMachine'
+        nodesMissing:
+          type: boolean
+          description: K8s 节点的指标没取到：没有列出来不等于没有
+    HomeMachine:
+      type: object
+      additionalProperties: false
+      required: [name, outside, cpuPending, cpuPct, memoryPct, diskPct, status, state, silentSince]
+      properties:
+        name:
+          type: string
+        outside:
+          type: boolean
+          description: 不在 K8s 里的机器
+        cpuPending:
+          type: boolean
+          description: 刚接上：CPU 要两次采样才算得出
+        cpuPct:
+          type: number
+          nullable: true
+        memoryPct:
+          type: number
+          nullable: true
+        diskPct:
+          type: number
+          nullable: true
+          description: 最满的盘的用量
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        state:
+          type: string
+          enum: ['', ok, silent, 'off', unknown]
+          description: 不在 K8s 里的机器有没有声音；K8s 节点为空串
+        silentSince:
+          type: string
+          format: date-time
+          nullable: true
+          description: 从什么时候起没有声音
     IncidentMoment:
       type: object
       additionalProperties: false
@@ -24633,10 +25080,22 @@ components:
           type: string
           nullable: true
           description: 还没好的为 null
+    SpreadService:
+      type: object
+      additionalProperties: false
+      required: [namespace, name, environment]
+      properties:
+        namespace:
+          type: string
+        name:
+          type: string
+        environment:
+          type: string
+          description: 没报环境的为空串
     SpreadRow:
       type: object
       additionalProperties: false
-      required: [lane, name, type, role, shape, metric, values, peak, usual, from, to, bad, lateSeconds, replicas, failures, peakErrorPct, incidentId]
+      required: [lane, name, type, service, role, shape, metric, values, peak, usual, from, to, bad, lateSeconds, replicas, failures, peakErrorPct, incidentId]
       properties:
         lane:
           type: string
@@ -24646,6 +25105,11 @@ components:
           description: type 是 outside（源头是集群外面的一个地址）时是主机名，没有链路权限（traces.read）时为空串
         type:
           type: string
+        service:
+          nullable: true
+          description: 这一处说的是哪个服务，页面照它画图标与颜色；工作负载按同名的服务认，节点、副本、数据库、网址不是服务，为 null
+          allOf:
+            - $ref: '#/components/schemas/SpreadService'
         role:
           type: string
           enum: [source, dragged, together]
@@ -24715,7 +25179,7 @@ components:
       type: object
       additionalProperties: false
       description: 事件页第一屏要的归纳
-      required: [focusLane, line, impact, known, nearby, suspect]
+      required: [focusLane, line, impact, nearby, suspect]
       properties:
         focusLane:
           type: string
@@ -24727,11 +25191,6 @@ components:
         impact:
           type: array
           description: 影响（失败了几个请求、时延最高多少、从外面打开失败几次），按要紧程度排；取不到为空数组
-          items:
-            $ref: '#/components/schemas/InsightPhrase'
-        known:
-          type: array
-          description: 到现在知道的（指标从多少变到多少、开始前不久有没有发布）；都没有为空数组
           items:
             $ref: '#/components/schemas/InsightPhrase'
         nearby:
@@ -25430,65 +25889,162 @@ components:
         scaled:
           type: boolean
           description: 比例写在链路里，请求数、失败数已经按比例乘回去；为假时是与应用自己数的请求对出来的，请求数是收到的，比真的少
-    TraceOverview:
+    TraceOperations:
       type: object
       additionalProperties: false
-      required: [service, namespace, environment, requests, errorPct, p95Ms, sampling, slowest, services, environments]
+      required: [operations, total, failed, slow, services, window]
       properties:
-        sampling:
-          description: 应用只送来一部分链路时的说明；全送的、看不出来的为 null
-          nullable: true
-          allOf: [{$ref: '#/components/schemas/TraceSampling'}]
+        operations:
+          type: array
+          description: 一共占用时间多的在前；多到列不完时只有前面的（total 是全部的个数）
+          items:
+            $ref: '#/components/schemas/TraceOperation'
+        total:
+          type: integer
+        failed:
+          type: integer
+          description: 有失败的几个
+        slow:
+          type: integer
+          description: 比平时慢的几个
+        services:
+          type: array
+          description: 这些接口是哪几个服务的，占用时间多的在前（一个服务的几个环境算一个）
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, namespace, operations]
+            properties:
+              name:
+                type: string
+              namespace:
+                type: string
+              operations:
+                type: integer
+        window:
+          $ref: '#/components/schemas/DataWindow'
+    TraceOperation:
+      type: object
+      additionalProperties: false
+      description: 一个服务的一个接口，只算它收到请求的那一段
+      required: [service, namespace, environment, name, requests, errorPct, p50Ms, p95Ms, totalMs, sharePct, barPct, slow, usualMs, sampling]
+      properties:
         service:
           type: string
         namespace:
           type: string
         environment:
           type: string
-          description: 汇总的是哪个环境的那一行（没报环境为空串）
+          description: 没报环境为空串
+        name:
+          type: string
         requests:
           type: integer
+          description: 开着采样的服务按比例折算过
         errorPct:
           type: number
-          description: 0–100
+          description: 0–100；调用方的问题不算
+        p50Ms:
+          type: number
         p95Ms:
           type: number
-        slowest:
-          type: object
+        totalMs:
+          type: number
+          description: 这些请求的耗时加起来
+        sharePct:
+          type: number
+          description: 占清单里全部接口合计的百分之几
+        barPct:
+          type: number
+          description: 相对占得最多的那个接口，画条用
+        slow:
+          type: boolean
+          description: p95Ms 比 usualMs 还大
+        usualMs:
+          type: number
           nullable: true
-          description: 时间占比最大的下游；没有下游时为 null
-          additionalProperties: false
-          required: [name, type, sharePct]
-          properties:
-            name:
-              type: string
-            type:
-              type: string
-              enum: [service, database]
-            sharePct:
-              type: number
-        services:
+          description: 这个服务平时最慢到多少；还没学好时为 null，那时不分快慢
+        sampling:
+          description: 应用只送来一部分链路时的说明；全送的、看不出来的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/TraceSampling'}]
+    OperationLatency:
+      type: object
+      additionalProperties: false
+      required: [requests, minMs, maxMs, bars, sampling]
+      properties:
+        requests:
+          type: integer
+          description: 折算过的，与柱子的个数同一种
+        minMs:
+          type: number
+        maxMs:
+          type: number
+        bars:
           type: array
-          description: 这个时间窗里（选了环境时只是这个环境里）有链路的服务（筛选用），按请求数从多到少、名字不重复
-          items:
-            type: string
-        environments:
-          type: array
-          description: 环境筛选的选项（按全部服务数；选了一个之后别的还在）。两个以上时页面给环境筛选
+          description: 从快到慢；每根宽的比例相同，不是一样多毫秒。一个请求都没有时为空
           items:
             type: object
             additionalProperties: false
-            required: [name, count]
+            required: [fromMs, toMs, count, heightPct, slow]
             properties:
-              name:
-                type: string
-                description: 空串 = 未标环境
+              fromMs:
+                type: number
+              toMs:
+                type: number
+                description: 不含
               count:
                 type: integer
+              heightPct:
+                type: number
+                description: 相对最高的那根，画图用
+              slow:
+                type: boolean
+                description: P95 起的那几根
+        sampling:
+          description: 应用只送来一部分链路时的说明；全送的、看不出来的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/TraceSampling'}]
+    OperationRequests:
+      type: object
+      additionalProperties: false
+      required: [slowest, failed]
+      properties:
+        slowest:
+          type: array
+          description: 最慢的几个，慢的在前；圈了一段耗时时是那一段里最慢的几个
+          items:
+            $ref: '#/components/schemas/OperationRequest'
+        failed:
+          type: array
+          description: 失败的几个，慢的在前；圈了一段耗时时为空
+          items:
+            $ref: '#/components/schemas/OperationRequest'
+    OperationRequest:
+      type: object
+      additionalProperties: false
+      required: [traceId, timestamp, durationMs, failed, slow, status]
+      properties:
+        traceId:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        durationMs:
+          type: number
+          description: 这个接口自己那一段的，不是整条链路的
+        failed:
+          type: boolean
+        slow:
+          type: boolean
+          description: 与柱子标慢的同一条线
+        status:
+          type: string
+          description: HTTP 状态码；没有写的为空串
     ServiceListView:
       type: object
       additionalProperties: false
-      required: [items, untraced, facets, seriesStepSeconds, window]
+      required: [apps, untraced, facets, seriesStepSeconds, window]
       properties:
         window:
           description: 数与曲线取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻
@@ -25497,11 +26053,11 @@ components:
         seriesStepSeconds:
           type: integer
           description: 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求
-        items:
+        apps:
           type: array
-          description: 链路数据里的服务，按影响排序
+          description: 链路数据里的服务按应用与环境分块：有问题的在前，其余正式的在前、忙的在前；只有一个服务的应用合成一块
           items:
-            $ref: '#/components/schemas/ServiceRow'
+            $ref: '#/components/schemas/ServiceApp'
         untraced:
           type: array
           description: 没有链路数据的服务：带选择器、链路里没有的 K8s Service（按服务名对应规则与链路里的服务认成同一个的不另列），按命名空间、名字排序
@@ -25528,7 +26084,7 @@ components:
                   description: 还没有它的风险数据（刚看到不久、刚改名），说不准
             namespaces:
               type: array
-              description: 按服务个数从多到少（只数 items，即所选环境里的行）
+              description: 按服务个数从多到少（只数 apps 里的，即所选环境里的）
               items:
                 type: object
                 additionalProperties: false
@@ -25550,6 +26106,98 @@ components:
                     type: string
                   count:
                     type: integer
+    ServiceOperation:
+      type: object
+      additionalProperties: false
+      required: [name, requests, failed, rps, errorPct, p50Ms, p95Ms, p99Ms]
+      properties:
+        name:
+          type: string
+        requests:
+          type: integer
+          format: int64
+          description: 几次；开着采样的服务按比例折算过
+        failed:
+          type: integer
+          format: int64
+          description: 其中失败的几次
+        rps:
+          type: number
+        errorPct:
+          type: number
+          description: 0–100
+        p50Ms:
+          type: number
+        p95Ms:
+          type: number
+        p99Ms:
+          type: number
+    ServiceApp:
+      type: object
+      additionalProperties: false
+      required: [app, outside, envGroup, environments, namespaces, singles, tone, troubled, unknown, total, services]
+      properties:
+        app:
+          type: string
+          description: 应用名；说不出是哪个应用、或几个应用合成的那一块为空串
+        outside:
+          type: boolean
+          description: 跑在不在 K8s 里的机器上
+        envGroup:
+          type: string
+          description: 哪一组环境；几个应用合成的那一块为空串
+        environments:
+          type: array
+          description: 里面的服务写的环境名（空串 = 没有写）；不止一个时每行要写上自己的
+          items: { type: string }
+        namespaces:
+          type: array
+          description: 里面的服务在哪几个命名空间；不止一个时每行要写上自己的
+          items: { type: string }
+        singles:
+          type: boolean
+          description: 几个只有一个服务的应用合在一起的：没有合计，每行要写上是哪一组环境
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 最要紧的那个服务的颜色；全都还说不准时为 unknown
+        troubled:
+          type: integer
+          description: 状态不正常的几个
+        unknown:
+          type: integer
+          description: 还说不准的几个
+        total:
+          description: 整个应用的数，只算从外面进来的请求（与总览的应用同一个算法）；合成的那一块为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ServiceAppTotal'}]
+        services:
+          type: array
+          description: 有问题的在前，按影响排序
+          items:
+            $ref: '#/components/schemas/ServiceRow'
+    ServiceAppTotal:
+      type: object
+      additionalProperties: false
+      required: [rps, errorPct, p95Ms, entries, series]
+      properties:
+        rps:
+          type: number
+          description: 每秒从外面进来多少请求（同一个应用里互相调用的不算）
+        errorPct:
+          type: number
+          description: 从外面进来的请求失败了百分之几（0–100）
+        p95Ms:
+          type: number
+          description: 从外面进来的请求的 P95；几个服务都收外面的时取最慢的那个
+        entries:
+          type: array
+          description: 收外面请求的是哪几个服务
+          items: { type: string }
+        series:
+          type: array
+          description: 每秒请求的曲线，每点多长见 seriesStepSeconds；没有时为空数组
+          items: { type: number }
     ServiceOutside:
       type: object
       additionalProperties: false
@@ -25700,7 +26348,7 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, viaK8sService, seenInTraces, window, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, release, usage]
+      required: [service, viaK8sService, seenInTraces, window, environments, environmentRequired, workload, series, operations, failingOperations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, release, usage]
       properties:
         release:
           description: 最近 24 小时里最近一次发布之后怎么样（与变更、服务列表同一份）；没有发布、以前没算过、这段时间没有链路数据时为 null
@@ -25868,7 +26516,7 @@ components:
         series:
           type: object
           additionalProperties: false
-          required: [stepSeconds, at, rps, errorPct, p50Ms, p95Ms, p99Ms, p99Band]
+          required: [stepSeconds, at, rps, errorPct, p50Ms, p95Ms, p99Ms, rpsBand, errorBand, p99Band]
           description: 与详情同一个时间窗的分桶曲线，每点是那一桶里的请求；at 是桶的起点（UTC 的 RFC 3339），桶长 stepSeconds 随范围变粗（60–180 点）
           properties:
             stepSeconds:
@@ -25898,6 +26546,16 @@ components:
               type: array
               items:
                 type: number
+            rpsBand:
+              nullable: true
+              description: 请求图上平时的范围；learning 时页面不画带；没有基线时为 null
+              allOf:
+              - $ref: '#/components/schemas/MetricRange'
+            errorBand:
+              nullable: true
+              description: 失败图上平时的范围；同上
+              allOf:
+              - $ref: '#/components/schemas/MetricRange'
             p99Band:
               nullable: true
               description: 延迟图上 P99 平时的范围（基线里只有 P99）；learning 时页面不画带；没有基线时为 null
@@ -25905,24 +26563,14 @@ components:
               - $ref: '#/components/schemas/MetricRange'
         operations:
           type: array
-          description: 接口，按 P95 从慢到快
+          description: 接口，按 P95 从慢到快（与链路页的接口清单同一份统计）
           items:
-            type: object
-            additionalProperties: false
-            required: [name, rps, errorPct, p50Ms, p95Ms, p99Ms]
-            properties:
-              name:
-                type: string
-              rps:
-                type: number
-              errorPct:
-                type: number
-              p50Ms:
-                type: number
-              p95Ms:
-                type: number
-              p99Ms:
-                type: number
+            $ref: '#/components/schemas/ServiceOperation'
+        failingOperations:
+          type: array
+          description: 失败次数最多的几个接口，多的在前；没有失败的为空数组
+          items:
+            $ref: '#/components/schemas/ServiceOperation'
         callers:
           type: array
           description: 谁调用它，按每秒调用数
@@ -25938,11 +26586,163 @@ components:
           description: 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前
           items:
             $ref: '#/components/schemas/EventLog'
+    ServiceDirectoryView:
+      type: object
+      additionalProperties: false
+      required: [services, environments, production]
+      properties:
+        services:
+          type: array
+          description: 有链路数据的服务（现在的与最近 7 天见过的）在前，K8s Service 在后
+          items:
+            $ref: '#/components/schemas/ServiceIdentityView'
+        environments:
+          type: array
+          description: 有链路数据的服务用到的几组环境：正式的在最前，其余服务多的在前
+          items:
+            $ref: '#/components/schemas/EnvironmentGroupView'
+        production:
+          type: string
+          description: 正式环境那一组的键
+    ServiceIdentityView:
+      type: object
+      additionalProperties: false
+      required: [namespace, name, environment, app, outside, short, shared, initial, color, envGroup, unlabeled]
+      properties:
+        namespace:
+          type: string
+        name:
+          type: string
+          description: 完整名字
+        environment:
+          type: string
+          description: 服务写的环境名；空串 = 没有写
+        app:
+          type: string
+          description: 是哪个应用（命名空间去掉环境的那一截）；说不出来时为空串
+        outside:
+          type: boolean
+          description: 跑在不在 K8s 里的机器上，与集群里同名的应用是两个
+        short:
+          type: string
+          description: 短名字：去掉同一个应用里大家都有的开头与环境结尾；去完是空的、重名的是完整名字
+        shared:
+          type: boolean
+          description: 同一组环境里别的应用也有这个短名字，旁边要写上应用名
+        initial:
+          type: string
+          description: 图标里的字
+        color:
+          type: integer
+          minimum: 0
+          maximum: 7
+          description: 第几种颜色，定了就不变；0 = 灰（应用里只有它一个、七种用完了、没有链路数据）
+        envGroup:
+          type: string
+          description: 属于哪一组环境：production、dev 这类；不认识的环境名自己是一组
+        unlabeled:
+          type: boolean
+          description: 有链路数据但没有写环境，按命名空间的结尾认的
+    EnvironmentGroupView:
+      type: object
+      additionalProperties: false
+      required: [group, names, services, openIncidents]
+      properties:
+        group:
+          type: string
+        names:
+          type: array
+          description: 这一组里见过的环境名（空串 = 没有写环境的）
+          items:
+            type: string
+        services:
+          type: integer
+        openIncidents:
+          type: integer
+          description: 这一组里没好的事件有几起
+    ServiceMapBox:
+      type: object
+      additionalProperties: false
+      required: [id, title, outside, envGroup, environments, tone, rps, columns, tiles, links]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          description: 应用名；说不出是哪个应用时是命名空间，都没有时为空串
+        outside:
+          type: boolean
+          description: 跑在不在 K8s 里的机器上的应用
+        envGroup:
+          type: string
+          description: 哪一组环境（写法同 ServiceDirectoryView 的 environments）
+        environments:
+          type: array
+          description: 框里的服务写的环境名（空串 = 没有写）
+          items:
+            type: string
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 框里最要紧的一块的颜色
+        rps:
+          type: number
+          description: 框里最忙的服务每秒多少请求
+        columns:
+          type: integer
+          description: 一共几列
+        tiles:
+          type: array
+          description: 框里的块，按列排，同一列里要紧的、忙的在前
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, nodeId, column, guest, rps]
+            properties:
+              key:
+                type: string
+              nodeId:
+                type: string
+                description: nodes 里的哪一个
+              column:
+                type: integer
+                description: 从左到右第几列，从 0 起
+              guest:
+                type: boolean
+                description: 别的框里的服务，画在这里只为了说明谁调了谁
+              rps:
+                type: number
+                nullable: true
+                description: 每秒多少请求；数据库只算这个框的服务对它的调用，入口说不出来时为 null
+        links:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, target, edge, rps]
+            properties:
+              source:
+                type: string
+                description: 哪一块（tiles 的 key）
+              target:
+                type: string
+              edge:
+                type: integer
+                description: edges 里的第几条
+              rps:
+                type: number
+                nullable: true
+                description: 每秒多少请求（线的粗细）；说不出来时为 null
     ServiceMapView:
       type: object
       additionalProperties: false
-      required: [nodes, edges, hosts, idleAfterSeconds, entryWindowSeconds, window]
+      required: [nodes, edges, boxes, hosts, idleAfterSeconds, entryWindowSeconds, window]
       properties:
+        boxes:
+          type: array
+          description: 按应用与环境分的框：要紧的在前，其余忙的在前。入口、数据库画进用到它的每一个框；两个框之间的调用在两边各画一块对方的服务
+          items:
+            $ref: '#/components/schemas/ServiceMapBox'
         window:
           description: 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻
           allOf:
@@ -25976,8 +26776,15 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, kind, tier, name, namespace, environment, distinguishBy, rps, errorPct, p95Ms, status, incidentId, nodeNames, outside, depth]
+            required: [id, kind, tier, name, namespace, environment, distinguishBy, rps, errorPct, p95Ms, status, incidentId, nodeNames, outside, depth, identity, mark]
             properties:
+              identity:
+                description: 服务的身份（短名字、图标、颜色）；入口与数据库为 null
+                nullable: true
+                allOf: [{$ref: '#/components/schemas/ServiceIdentityView'}]
+              mark:
+                type: string
+                description: 数据库图标里的字（DB、Rd……）；其余为空串
               environment:
                 type: string
                 description: 服务节点的环境（同一个命名空间与服务名几个环境是几个节点，id 各不相同）；空串 = 未标环境，入口与数据库为空串
@@ -26134,12 +26941,15 @@ components:
     K8sDeploymentItem:
       type: object
       additionalProperties: false
-      required: [name, namespace, image, replicas, labelCount, annoCount, createdAt, readyText, updatedAt, status]
+      required: [name, namespace, image, imageText, replicas, labelCount, annoCount, createdAt, readyText, updatedAt, status]
       properties:
         name:
           type: string
         namespace:
           type: string
+        imageText:
+          type: string
+          description: 镜像的最后一段（不带仓库与目录），清单里写它；按摘要钉住的只写摘要的前几位
         image:
           type: string
         replicas:
@@ -26159,7 +26969,7 @@ components:
     K8sStatefulSetItem:
       type: object
       additionalProperties: false
-      required: [name, namespace, replicas, ready, current, updated, available, createdAt, age, serviceName, readyText, updatedAt, status, image, storage]
+      required: [name, namespace, replicas, ready, current, updated, available, createdAt, age, serviceName, readyText, updatedAt, status, image, imageText, storage]
       properties:
         name:
           type: string
@@ -26187,6 +26997,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/ViewStatus'
+        imageText:
+          type: string
+          description: 镜像的最后一段（不带仓库与目录），清单里写它；按摘要钉住的只写摘要的前几位
         image:
           type: string
         storage:
@@ -26194,7 +27007,7 @@ components:
     K8sDaemonSetItem:
       type: object
       additionalProperties: false
-      required: [name, namespace, desired, current, ready, available, misscheduled, createdAt, age, readyText, updatedAt, status, image]
+      required: [name, namespace, desired, current, ready, available, misscheduled, createdAt, age, readyText, updatedAt, status, image, imageText]
       properties:
         name:
           type: string
@@ -26220,6 +27033,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/ViewStatus'
+        imageText:
+          type: string
+          description: 镜像的最后一段（不带仓库与目录），清单里写它；按摘要钉住的只写摘要的前几位
         image:
           type: string
     K8sJobItem:
@@ -28663,12 +29479,6 @@ components:
       - incident.impact_requests_at
       - incident.impact_latency
       - incident.impact_probe
-      - incident.known_error_rate
-      - incident.known_error_rate_at
-      - incident.known_latency
-      - incident.known_latency_at
-      - incident.known_deploy
-      - incident.known_deploy_plain
       - incident.nic_down
       - incident.nic_dropped
       - incident.nic_dropped_nodes
@@ -28792,13 +29602,6 @@ components:
       - services.root
       - map.root
       - map.root_path
-      - logs.none
-      - logs.ok
-      - logs.errors
-      - logs.top_service
-      - traces.none
-      - traces.ok
-      - traces.errors
       - trace.failed
       - trace.message
       - trace.slowest
@@ -28814,7 +29617,7 @@ components:
       - incidents.recurring
       - incidents.clearing
       - incidents.member
-      - ask.error_budget
+      - ask.slowest_service
       - ask.happened_before
       - ask.how_to_fix
       - ask.last_24h
@@ -28854,8 +29657,6 @@ components:
       - kpi.hour_ms
       - kpi.pulled_by
       - kpi.failed_of
-      - kpi.node_ok
-      - kpi.node_tight
       - kpi.too_short
       - kpi.no_data
       - brief.calm_learning
@@ -28893,7 +29694,7 @@ components:
       - runtime.pools_none
       - aiapps.none
       - aiapps.not_instrumented
-      - aiapps.total
+      - aiapps.last
       - aiapps.errors
       - aiapps.ok
       - aiapps.truncated
@@ -29006,27 +29807,12 @@ components:
       - slo.no_traffic
       - slo.too_early
       - slo.partial_data
-      - slo.domain_too_early
       - slo.quiet_domains
       - slo.not_collected
       - slo.breaching
-      - slo.at_risk
-      - slo.tightest
-      - slo.slowest
+      - slo.outside_down
       - slo.exhaust
       - slo.cert_expiring
-      - slo.budget_exhausted
-      - slo.domain_none
-      - slo.domain_not_collected
-      - slo.domain_ok
-      - slo.domain_below
-      - slo.domain_slow
-      - slo.domain_burning
-      - slo.domain_budget_left
-      - slo.domain_budget_exhausted
-      - slo.domain_exhaust
-      - slo.domain_low_traffic
-      - slo.domain_errors_from
       - capacity.none
       - capacity.nothing_soon
       - capacity.not_enough_data
@@ -29070,7 +29856,6 @@ components:
           - view_map
           - view_service
           - view_incident
-          - view_slo
           - view_error
           - view_ai_call
         target:
@@ -29102,17 +29887,102 @@ components:
           required:
           - node
           - system
+          - gauges
           - baselines
           properties:
             node:
               $ref: '#/components/schemas/NodeMetricsView'
             system:
               $ref: '#/components/schemas/NodeSystemInfo'
+            gauges:
+              $ref: '#/components/schemas/NodeGauges'
             baselines:
               type: array
               description: 节点各张图对应的引擎基线学了多少（只列有基线的图）；引擎没装或还没有基线时为空数组
               items:
                 $ref: '#/components/schemas/NodeChartBaseline'
+    NodeGauges:
+      type: object
+      additionalProperties: false
+      description: 一台机器现在怎样：详情最上面那一排仪表，K8s 节点与不在 K8s 里的机器同一套
+      required: [items, absent]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeGauge'
+        absent:
+          type: array
+          description: 这台机器上取不到的几样，各写为什么
+          items:
+            $ref: '#/components/schemas/NodeGaugeAbsent'
+    NodeGauge:
+      type: object
+      additionalProperties: false
+      required: [key, value, fill, tone, of, free, mount, usual]
+      properties:
+        key:
+          type: string
+          enum: [cpu, memory, disk, diskIO, network, temp]
+          description: disk 是最满的盘，diskIO 是主磁盘的读写，network 是在用网卡的收发，temp 是 CPU 最热的一个传感器
+        value:
+          type: number
+          description: cpu / memory / disk 是百分比，temp 是 °C，diskIO 是读 + 写、network 是收 + 发（字节 / 秒）
+        fill:
+          type: number
+          nullable: true
+          description: 画到几成（0–100）：百分比的就是它自己，temp 是占危险线的几成，diskIO 是盘忙着的时间，network 是占网卡速率（收与发里忙的那一头）；说不出为 null
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+        of:
+          type: number
+          description: 一共多少：cpu 是核数，memory / disk 是字节，network 是网卡速率（字节 / 秒），temp 是危险线（°C）；不知道、没有这一说的为 0
+        free:
+          type: integer
+          format: int64
+          description: 还剩多少字节（memory / disk），其余为 0
+        mount:
+          type: string
+          description: 是哪块盘（挂载点），只有 disk 有，其余为空串
+        usual:
+          nullable: true
+          description: 与平时比；没有学过这一项为 null
+          allOf:
+          - $ref: '#/components/schemas/NodeUsual'
+    NodeUsual:
+      type: object
+      additionalProperties: false
+      description: 与平时比，平时的范围与判异常的同一个
+      required: [against, value, delta, samples, learnAfter]
+      properties:
+        against:
+          type: string
+          enum: [learning, same, higher, lower]
+          description: learning 是还在学平时的样子，same 是在平时的范围里
+        value:
+          type: number
+          description: 平时是多少
+        delta:
+          type: number
+          description: 现在比平时高（正）、低（负）多少
+        samples:
+          type: integer
+          format: int64
+        learnAfter:
+          type: integer
+    NodeGaugeAbsent:
+      type: object
+      additionalProperties: false
+      required: [key, reason]
+      properties:
+        key:
+          type: string
+          enum: [cpu, memory, disk, diskIO, network, temp]
+        reason:
+          type: string
+          enum: [pending, unavailable, lvm_volume, root_device]
+          description: pending 是刚接上、要两次采样才算得出，unavailable 是这台机器没有给，另两种是主磁盘的读写对不上是哪块盘
     NodeChartBaseline:
       type: object
       additionalProperties: false
@@ -29216,6 +30086,30 @@ components:
           type: object
           additionalProperties:
             type: string
+        request:
+          $ref: '#/components/schemas/LogRequest'
+    LogRequest:
+      type: object
+      additionalProperties: false
+      description: 这条日志说的是哪次请求，取自字段（OpenTelemetry 的标准名与常见的几种写法）；字段里没有方法、状态码、耗时的日志不带这一项
+      required: [method, path, status, failed, durationMs]
+      properties:
+        method:
+          type: string
+          description: HTTP 方法；没有写时为空串
+        path:
+          type: string
+        status:
+          type: integer
+          nullable: true
+          description: 状态码
+        failed:
+          type: boolean
+          description: 状态码是 5xx
+        durationMs:
+          type: number
+          nullable: true
+          description: 用了多久（毫秒）
     LogLevel:
       type: string
       enum: [error, warn, info, other]
@@ -29318,8 +30212,22 @@ components:
     LogHistogramResult:
       type: object
       additionalProperties: false
-      required: [buckets, intervalMs, points, total, levels, services, namespaces, environments, window]
+      required: [buckets, intervalMs, points, total, levels, services, namespaces, environments, window, sources]
       properties:
+        sources:
+          type: object
+          additionalProperties: false
+          description: 两种来源各有几条；正按另一种筛着、说不出来时为 null
+          required: [app, container]
+          properties:
+            app:
+              type: integer
+              nullable: true
+              description: 应用自己报的
+            container:
+              type: integer
+              nullable: true
+              description: 容器输出（没有服务名的）
         window:
           $ref: '#/components/schemas/DataWindow'
         environments:
@@ -29402,80 +30310,11 @@ components:
           type: string
           enum: ['', environment, namespace, both]
           description: 同名的服务在几个环境各一行时靠什么分开（名字唯一为空串；日志分布不分命名空间，只会是 environment）
-    LogServiceCount:
-      type: object
-      additionalProperties: false
-      required: [service, count]
-      properties:
-        service:
-          type: string
-        count:
-          type: integer
-    LogServiceErrorCount:
-      type: object
-      additionalProperties: false
-      required: [namespace, service, count]
-      properties:
-        namespace:
-          type: string
-        service:
-          type: string
-        environment:
-          type: string
-          description: 日志带的环境；没报环境、或旧版 Agent 时不给
-        count:
-          type: integer
-    LogSummary:
-      type: object
-      additionalProperties: false
-      required: [totalEntries, severityCounts, topServices, latestAt, serviceErrors, byNamespace, window]
-      properties:
-        window:
-          $ref: '#/components/schemas/DataWindow'
-        totalEntries:
-          type: integer
-        severityCounts:
-          type: object
-          additionalProperties:
-            type: integer
-        topServices:
-          type: array
-          items:
-            $ref: '#/components/schemas/LogServiceCount'
-        latestAt:
-          type: string
-          format: date-time
-          nullable: true
-          description: 最新一条日志的时间；这 5 分钟里没有日志时为 null
-        serviceErrors:
-          type: array
-          items:
-            $ref: '#/components/schemas/LogServiceErrorCount'
-        byNamespace:
-          type: array
-          items:
-            $ref: '#/components/schemas/LogNamespaceCount'
-        serviceLatest:
-          type: array
-          description: 这 5 分钟里打过日志的各服务最新一条的时间（按服务名，最多 500 个；没有服务名的不在其中）；旧版 Agent 不给
-          items:
-            type: object
-            additionalProperties: false
-            required: [service, latestAt]
-            properties:
-              service:
-                type: string
-              latestAt:
-                type: string
-                format: date-time
     APMTraceSummary:
       type: object
       additionalProperties: false
-      required: [traceId, rootService, rootOperation, services, durationMs, spanCount, serviceCount, hasError, slowerThanUsual, timestamp]
+      required: [traceId, rootService, rootOperation, services, durationMs, spanCount, serviceCount, hasError, timestamp]
       properties:
-        slowerThanUsual:
-          type: boolean
-          description: 经过的服务里有一个比它平时最慢的时候还慢（只在 problems=true 时判，别的时候一律为 false）
         traceId:
           type: string
         rootService:
@@ -29567,11 +30406,19 @@ components:
           type: string
           maxLength: 128
           description: 只要这个环境的（空串 = 未标环境）；不给 = 全部环境
+        env_group:
+          type: string
+          maxLength: 128
+          description: 只要这一组环境的（写法同 ServiceDirectoryView 的 environments）；不给 = 全部环境
         level:
           type: string
           description: 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity
         scope:
           type: string
+        kind:
+          type: string
+          enum: [app, container]
+          description: 只看哪一种来源：app = 应用自己报的，container = 容器输出（没有服务名的，要 pod.logs.read）；不给 = 看得到的都要
         trace_id:
           type: string
         span_id:
@@ -29608,24 +30455,11 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/LogHistogramResult'
-    LogSummaryResponse:
-      type: object
-      additionalProperties: false
-      required: [message, data]
-      properties:
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/LogSummary'
     APMTraceList:
       type: object
       additionalProperties: false
-      required: [traces, total, pick]
+      required: [traces, total]
       properties:
-        pick:
-          type: string
-          description: problems=true 时列的是哪一种：problems 失败的在前、然后是比平时慢的；slowest 没有这两种，列最慢的。别的时候为空串
-          enum: ['', problems, slowest]
         traces:
           type: array
           items:
@@ -29814,118 +30648,6 @@ components:
       - rpm
       - sensor
       type: object
-    HardwareAwaitCell:
-      additionalProperties: false
-      description: 磁盘延迟格（该节点最差的块设备）
-      properties:
-        device:
-          type: string
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        valueMs:
-          format: double
-          type: number
-      required:
-      - device
-      - status
-      - valueMs
-      type: object
-    HardwareFanCell:
-      additionalProperties: false
-      description: 风扇格。RPM 为 nil = 没有转速传感器（只有 cooling state）。
-      properties:
-        maxState:
-          type: integer
-        rpm:
-          format: double
-          nullable: true
-          type: number
-        state:
-          type: integer
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-      required:
-      - maxState
-      - rpm
-      - state
-      - status
-      type: object
-    HardwareFreqCell:
-      additionalProperties: false
-      description: CPU 频率格（热降频判定）
-      properties:
-        currentGHz:
-          format: double
-          type: number
-        maxGHz:
-          format: double
-          type: number
-        ratioPct:
-          format: double
-          type: number
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-      required:
-      - currentGHz
-      - maxGHz
-      - ratioPct
-      - status
-      type: object
-    HardwareHealthEnvelope:
-      type: object
-      additionalProperties: false
-      required:
-      - message
-      - data
-      properties:
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/HardwareHealthResponse'
-    HardwareHealthResponse:
-      additionalProperties: false
-      description: 硬件健康矩阵：每个节点一行，外加速览
-      properties:
-        rows:
-          items:
-            $ref: '#/components/schemas/HardwareRow'
-          type: array
-        summary:
-          $ref: '#/components/schemas/HardwareSummary'
-        issues:
-          description: 要注意的硬件项（crit 在前，其余按节点顺序）
-          items:
-            $ref: '#/components/schemas/HardwareIssue'
-          type: array
-        checks:
-          description: 一共判定了多少项硬件（各节点有读数的硬件格之和）
-          type: integer
-        machines:
-          description: 不在 K8s 里的机器的，单独列；上面几项只说集群的节点
-          allOf:
-          - $ref: '#/components/schemas/HardwareFindings'
-      required:
-      - rows
-      - summary
-      - issues
-      - checks
-      - machines
-      type: object
     HardwareFindings:
       type: object
       additionalProperties: false
@@ -29975,278 +30697,6 @@ components:
         device:
           type: string
           description: 磁盘设备名或传感器名；没有时为空串
-    HardwareMaxAwait:
-      additionalProperties: false
-      description: 速览：集群最差磁盘延迟
-      properties:
-        device:
-          type: string
-        nodeName:
-          type: string
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        valueMs:
-          format: double
-          type: number
-      required:
-      - device
-      - nodeName
-      - status
-      - valueMs
-      type: object
-    HardwareMaxTemp:
-      additionalProperties: false
-      description: 速览：集群最高温（含来源）
-      properties:
-        nodeName:
-          type: string
-        sensor:
-          type: string
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        value:
-          format: double
-          type: number
-      required:
-      - nodeName
-      - sensor
-      - status
-      - value
-      type: object
-    HardwareRow:
-      additionalProperties: false
-      description: 矩阵一行 = 一个节点
-      properties:
-        cpuFreq:
-          allOf:
-          - $ref: '#/components/schemas/HardwareFreqCell'
-          nullable: true
-        cpuTemp:
-          allOf:
-          - $ref: '#/components/schemas/HardwareTempCell'
-          nullable: true
-        cpuUsage:
-          allOf:
-          - $ref: '#/components/schemas/HardwareUsageCell'
-          nullable: true
-        diskAwait:
-          allOf:
-          - $ref: '#/components/schemas/HardwareAwaitCell'
-          nullable: true
-        diskTemp:
-          allOf:
-          - $ref: '#/components/schemas/HardwareTempCell'
-          nullable: true
-        diskUsage:
-          allOf:
-          - $ref: '#/components/schemas/HardwareUsageCell'
-          nullable: true
-        fan:
-          allOf:
-          - $ref: '#/components/schemas/HardwareFanCell'
-          nullable: true
-        kernel:
-          type: string
-        memUsage:
-          allOf:
-          - $ref: '#/components/schemas/HardwareUsageCell'
-          nullable: true
-        nodeIP:
-          type: string
-        nodeName:
-          type: string
-        otherTemp:
-          allOf:
-          - $ref: '#/components/schemas/HardwareTempCell'
-          nullable: true
-        overall:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        profile:
-          type: string
-        profileLabel:
-          type: string
-        sensors:
-          description: 全部温度传感器逐个判定，供节点详情的温度卡渲染；无传感器时为空数组
-          items:
-            $ref: '#/components/schemas/HardwareSensorCell'
-          type: array
-        undervolt:
-          allOf:
-          - $ref: '#/components/schemas/HardwareUndervoltCell'
-          nullable: true
-        uptime:
-          description: 秒
-          format: int64
-          type: integer
-      required:
-      - cpuFreq
-      - cpuTemp
-      - cpuUsage
-      - diskAwait
-      - diskTemp
-      - diskUsage
-      - fan
-      - memUsage
-      - nodeName
-      - otherTemp
-      - overall
-      - profile
-      - profileLabel
-      - sensors
-      - undervolt
-      type: object
-    HardwareSensorCell:
-      additionalProperties: false
-      description: 单个温度传感器的判定结果（节点详情的温度卡用）。 与矩阵里的三个温度格不同：那三格是每类取最热的一个，这里是逐个列出。
-      properties:
-        class:
-          type: string
-          enum:
-          - cpu
-          - disk
-          - other
-        crit:
-          format: double
-          type: number
-        label:
-          description: chip 可读名（coretemp / nvme0 / rp1_adc）
-          type: string
-        max:
-          format: double
-          type: number
-        sensor:
-          description: temp1 / temp2 ...
-          type: string
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        value:
-          format: double
-          type: number
-      required:
-      - class
-      - crit
-      - label
-      - max
-      - sensor
-      - status
-      - value
-      type: object
-    HardwareSummary:
-      additionalProperties: false
-      description: 速览 tile 数据
-      properties:
-        maxDiskAwait:
-          allOf:
-          - $ref: '#/components/schemas/HardwareMaxAwait'
-          nullable: true
-        maxDiskTemp:
-          allOf:
-          - $ref: '#/components/schemas/HardwareMaxTemp'
-          nullable: true
-        maxTemp:
-          allOf:
-          - $ref: '#/components/schemas/HardwareMaxTemp'
-          nullable: true
-        throttledNodes:
-          type: integer
-        undervoltNodes:
-          type: integer
-        warningNodes:
-          description: 整行结论（overall）为 warn / crit 的节点数
-          type: integer
-      required:
-      - maxDiskAwait
-      - maxDiskTemp
-      - maxTemp
-      - throttledNodes
-      - undervoltNodes
-      - warningNodes
-      type: object
-    HardwareTempCell:
-      additionalProperties: false
-      description: 温度格（CPU / 磁盘 / 其他）
-      properties:
-        crit:
-          description: crit 阈值
-          format: double
-          type: number
-        label:
-          type: string
-        max:
-          description: warn 阈值（传感器自带或画像表）
-          format: double
-          type: number
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        value:
-          format: double
-          type: number
-      required:
-      - crit
-      - max
-      - status
-      - value
-      type: object
-    HardwareUndervoltCell:
-      additionalProperties: false
-      description: 欠压格（树莓派）
-      properties:
-        alarm:
-          type: boolean
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-      required:
-      - alarm
-      - status
-      type: object
-    HardwareUsageCell:
-      additionalProperties: false
-      description: 资源使用率格（CPU / 内存 / 磁盘）
-      properties:
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        value:
-          format: double
-          type: number
-      required:
-      - status
-      - value
-      type: object
     NodeCPU:
       additionalProperties: false
       properties:
@@ -30584,22 +31034,6 @@ components:
       - totalBytes
       - usagePct
       type: object
-    NodeMetricsListResponse:
-      type: object
-      additionalProperties: false
-      required:
-      - message
-      - data
-      - window
-      properties:
-        message:
-          type: string
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/NodeMetricsView'
-        window:
-          $ref: '#/components/schemas/DataWindow'
     NodeMetricsView:
       additionalProperties: false
       description: 节点指标 + 派生值 + 等级（listNodeMetrics 的一项）
@@ -30696,11 +31130,6 @@ components:
         finishedPods:
           type: integer
           description: 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
-        series:
-          allOf:
-          - $ref: '#/components/schemas/NodeUsageSeries'
-          nullable: true
-          description: 最近 1 小时每分钟一点；没有时序时为 null
         status:
           $ref: '#/components/schemas/ViewStatus'
         nic:
@@ -30728,7 +31157,6 @@ components:
       - role
       - pods
       - finishedPods
-      - series
       - status
       type: object
     NICState:

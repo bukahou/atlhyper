@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/tracesteps"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -28,11 +29,6 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 	clusterID, ok := requireClusterID(r)
 	if !ok {
 		writeInvalidQuery(w, "cluster_id is required")
-		return
-	}
-
-	if r.URL.Query().Get("problems") == "true" {
-		h.traceProblems(w, r, clusterID)
 		return
 	}
 
@@ -139,7 +135,7 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		traces = traces[offset:end]
 	}
 
-	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: plainTraceList(traces, total)})
+	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: traceList{Traces: traces, Total: total}})
 }
 
 // writeTraceList 经指令通道查链路列表（Agent 给数组），包成与快照直读相同的 {traces, total}
@@ -159,7 +155,7 @@ func (h *ObserveHandler) writeTraceList(w http.ResponseWriter, r *http.Request, 
 	if traces == nil {
 		traces = []apm.TraceSummary{}
 	}
-	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: plainTraceList(traces, len(traces))})
+	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: traceList{Traces: traces, Total: len(traces)}})
 }
 
 // TracesDetail GET /api/v2/observe/traces/{id}
@@ -186,7 +182,7 @@ func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
 		writeQueryError(w, err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID(), Repeats: apm.RepeatedRuns(d.Spans), SlowestSpanID: apm.SlowestOwnSpan(d.Spans, d.DurationMs), SlowPath: apm.SlowPathOf(d.Spans)}})
+	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID(), Flow: tracesteps.Of(d)}})
 }
 
 // traceParseError Agent 给的链路详情解析不了（与查询失败分开报）
@@ -217,6 +213,7 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 		Namespace:  q.Get("namespace"),
 		Operation:  q.Get("operation"),
 		Mode:       q.Get("mode"),
+		EnvGroup:   q.Get("env_group"),
 		TimeWindow: command.TimeWindow{StartTime: q.Get("start_time"), EndTime: q.Get("end_time")},
 	}
 	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
@@ -321,7 +318,6 @@ func namespaceOfService(otel *cluster.OTelSnapshot, service string) string {
 	return ns
 }
 
-// traceListParams 链路列表的筛选条件（时间范围由调用方补）
 // traceListParams 指令通道的链路列表参数：sort 取值由指令的 Validate 按允许名单核对（不认识的 400）；
 // limit 不给时取 500（原来的默认），给了按给的（超过指令的上限同样 400）；min_duration 解析不了时不过滤
 func traceListParams(r *http.Request) command.QueryTracesParams {
@@ -335,6 +331,7 @@ func traceListParams(r *http.Request) command.QueryTracesParams {
 		StatusCode: q.Get("status_code"),
 		Method:     q.Get("method"),
 		Sort:       q.Get("sort"),
+		EnvGroup:   q.Get("env_group"),
 	}
 	if v, err := strconv.Atoi(q.Get("limit")); err == nil && v > 0 {
 		p.Limit = v

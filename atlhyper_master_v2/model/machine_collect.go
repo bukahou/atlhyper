@@ -15,7 +15,9 @@ const (
 	MachineReadOK      MachineReadState = "ok"
 	MachineReadMissing MachineReadState = "missing" // 没有这个文件；没有 journalctl；没有 Docker，或那时没有在跑
 	MachineReadDenied  MachineReadState = "denied"  // 有，但采集器的用户没有权限
-	MachineReadDriver  MachineReadState = "driver"  // 容器的日志：那台机器的 Docker 不写成文件
+	// MachineReadNotAllowed 没有去读：装的时候没有点名，要在那台机器上再跑一次命令
+	MachineReadNotAllowed MachineReadState = "not_allowed"
+	MachineReadDriver     MachineReadState = "driver" // 容器的日志：那台机器的 Docker 不写成文件
 )
 
 // 要收的几样（MachineRead.What）

@@ -74,7 +74,9 @@ type GenAIReusedConclusions struct {
 
 // GenAITools 「按工具」一栏
 type GenAITools struct {
-	Items  []GenAIToolItem `json:"items"`
+	Items []GenAIToolItem `json:"items"` // 用过的，用得多的在前
+	// Unused 这段时间一次都没用过的（AtlHyper 现在的工具；筛了别的服务时没有）
+	Unused []GenAIToolItem `json:"unused"`
 	Traces string          `json:"traces"` // GenAIToolTraces*
 	// MCPCounted 经 MCP 的调用算进来了；false = 筛了别的服务或某个模型（不算）、或审计没读到（MCPUnavailable）
 	MCPCounted     bool `json:"mcpCounted"`

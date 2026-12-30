@@ -53,7 +53,6 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
 
   return (
     <>
-      <SmtpCard smtp={smtp} real={real} onEdit={onEditSmtp} />
       <Card title={u.receivers} aside={<span>{fill(u.count, { n: receivers.length })}</span>}>
         {receivers.length === 0 ? (
           <div className="empty">{n.receivers.empty}{t.ui.join.stop + t.ui.join.sentence}{n.receivers.emptyHint}</div>
@@ -109,6 +108,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
           />
         )}
       </Card>
+      <SmtpCard smtp={smtp} real={real} onEdit={onEditSmtp} />
     </>
   );
 }

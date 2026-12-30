@@ -1,7 +1,7 @@
 /**
  * 成员名单：一行一个人，写着怎么登录、注册了没有；能做的照后端给的画；加成员、改邮箱、让他重新注册、给注册链接、解开锁定、删除。
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { getTranslations } from "@/i18n";
 import { fill } from "@/ui/format/template";
 import { shortDate, shortDateTime } from "@/ui/format/time";
@@ -270,17 +270,21 @@ for (const language of ["zh", "ja", "en"] as const) {
 
 test.describe("400 宽", () => {
   test.use({ viewport: { width: 400, height: 900 } });
-  test("横着滚到最右边，左边仍写着是谁", async ({ page, app, t }) => {
+  test("一行分几行写：是谁、等级、启用、「⋯」都在屏幕里，不用横着滚", async ({ page, app, t }) => {
     await app.open(paths.settings("members"));
-    const more = page.getByRole("button", { name: fill(t.ui.members.menu.open, { name: "Ops Lead" }), exact: true });
-    await more.scrollIntoViewIfNeeded();
-    const seen = await row(page, t, "Ops Lead").evaluate((line) => {
-      const wrap = line.closest(".tblwrap")!.getBoundingClientRect();
-      const [who, how] = [line.children[0], line.children[1]].map((cell) => cell.getBoundingClientRect());
-      const over = document.elementFromPoint(who.left + 20, who.top + who.height / 2);
-      return { scrolled: line.closest(".tblwrap")!.scrollLeft > 100, left: Math.round(who.left - wrap.left), under: how.left < who.right, onTop: line.children[0].contains(over), covers: [...line.children].every((cell) => cell.getBoundingClientRect().height <= who.height + 1) };
-    });
-    expect(seen).toEqual({ scrolled: true, left: 0, under: true, onTop: true, covers: true });
+    const line = row(page, t, "Ops Lead");
+    const right = async (at: Locator) => { const b = (await at.boundingBox())!; return b.x + b.width; };
+    for (const at of [line.getByRole("combobox"), line.getByRole("switch"), line.getByRole("button", { name: fill(t.ui.members.menu.open, { name: "Ops Lead" }), exact: true })]) expect(await right(at)).toBeLessThan(400);
+    await expect(line.getByText(t.ui.members.colLevel, { exact: true })).toBeVisible();
+  });
+
+  test("邮箱很长：弹窗里折行，不用横着滚", async ({ page, app, t }) => {
+    await app.open(paths.settings("members"));
+    await openMenu(page, t, "SRE Viewer");
+    await page.locator(".pop.menu").getByRole("button", { name: t.ui.members.menu.reregister, exact: true }).click();
+    const body = page.locator(".modal-bd");
+    await expect(body).toContainText("sre.viewer.with.a.rather.long.address@example.com");
+    expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 });
 

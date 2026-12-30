@@ -139,7 +139,7 @@ type ErrorGroupList struct {
 	Rules       ErrorGroupRules   `json:"rules"`
 	Summary     ErrorGroupSummary `json:"summary"`
 	PerStep     ErrorStepCounts   `json:"perStep"`
-	// Items 服务端的在前，同类里按次数从多到少（筛选后）
+	// Items 服务端的在前；同类里新出现、又出现、变多的在前，其余按次数从多到少（筛选后；给 AI 的只按次数）
 	Items []ErrorGroupItem `json:"items"`
 	// Truncated 种类太多，只算了次数最多的那些
 	Truncated bool `json:"truncated"`

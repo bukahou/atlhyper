@@ -25,8 +25,6 @@ const (
 	// defaultGenAICalls / maxGenAICalls 一次最多给几次调用（dev / prod 共用 ClickHouse，必须有上限；与指令的条数上限一致）
 	defaultGenAICalls = 500
 	maxGenAICalls     = command.MaxTraceLimit
-	// maxGenAIDailyRows 每天每个用途一行，7 天 × 几十个用途足够
-	maxGenAIDailyRows = 5000
 	// maxGenAISpans 一次调用最多看几段
 	maxGenAISpans = 500
 	// maxGenAIContentChars 内容属性每项最多取多少个字符（按字符截，⛔ 按字节截会把中日文切坏）
@@ -245,46 +243,6 @@ func toolUsesOf(raw [][]any) ([]apm.GenAIToolUse, error) {
 		}
 	}
 	return out, nil
-}
-
-// buildGenAIDailyQuery 每天每个用途的调用次数与 token：按 opts.TZ 的日历切天（空 = UTC），时区作为参数传
-func buildGenAIDailyQuery(opts repository.GenAIQueryOptions) (string, []any) {
-	calls, callArgs := buildGenAICallsQuery(opts)
-	tz := opts.TZ
-	if tz == "" {
-		tz = "UTC"
-	}
-	q := fmt.Sprintf(`
-		SELECT toDate(startedAt, ?) AS day, ServiceName, namespace, environment, agentName, if(agentName = '', entrySpan, '') AS entry,
-		       count() AS calls, sum(tin + tout) AS tokens
-		FROM (%s)
-		GROUP BY day, ServiceName, namespace, environment, agentName, entry
-		ORDER BY day
-		LIMIT %d`, calls, maxGenAIDailyRows)
-	return q, append([]any{tz}, callArgs...)
-}
-
-// DailyUsage 每天每个用途的调用次数与 token（按调用聚合后再按天汇总，与 ListCalls 同一个调用口径）；
-// Day 是那个时区里的日期（以 UTC 零点的时刻表示）
-func (r *genaiRepository) DailyUsage(ctx context.Context, opts repository.GenAIQueryOptions) ([]apm.GenAIDailyUsage, error) {
-	q, args := buildGenAIDailyQuery(opts)
-	rows, err := r.client.Query(ctx, q, args...)
-	if err != nil {
-		return nil, fmt.Errorf("查大模型每天的用量: %w", err)
-	}
-	defer rows.Close()
-	out := []apm.GenAIDailyUsage{}
-	for rows.Next() {
-		var d apm.GenAIDailyUsage
-		var calls uint64
-		if err := rows.Scan(&d.Day, &d.Service, &d.Namespace, &d.Environment, &d.Agent, &d.EntrySpan, &calls, &d.Tokens); err != nil {
-			return nil, fmt.Errorf("读大模型每天的用量: %w", err)
-		}
-		d.Calls = int(calls)
-		d.Day = d.Day.UTC()
-		out = append(out, d)
-	}
-	return out, rows.Err()
 }
 
 // buildGenAICallSpansQuery 一次调用里这个服务的每一段

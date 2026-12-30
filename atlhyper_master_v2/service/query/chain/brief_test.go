@@ -71,10 +71,6 @@ func TestBrief_ServiceErrorRate(t *testing.T) {
 	if req == nil || req.Params["count"] != int64(240) || req.Params["pct"] != 20.0 {
 		t.Errorf("影响：20 分钟里每分钟 60 个请求失败 12 个：%+v", b.Impact)
 	}
-	known := phraseOf(b.Known, insight.CodeIncidentKnownErrorRate)
-	if known == nil || known.Params["fromPct"] != 0.0 || known.Params["at"] != utc(t0) {
-		t.Errorf("知道的：从多少升到多少、几点开始：%+v", b.Known)
-	}
 }
 
 // 时延异常的服务：影响写时延最高多少、之前多少；没有请求失败时不说失败了几个
@@ -103,79 +99,19 @@ func TestBrief_ServiceLatency(t *testing.T) {
 	}
 }
 
-// 进行中的：知道的写升到现在的值，不写最高的
-func TestBrief_LiveUsesCurrent(t *testing.T) {
-	svc := member("shop", "service", "checkout")
-	d := detailOf(svc.EntityKey, svc)
-	d.State, d.ResolvedAt, d.DurationS = aiops.StateIncident, nil, 0
-	now := t0.Add(6 * time.Minute)
-	pts := []apm.TimePoint{}
-	for i := -8; i <= 6; i++ {
-		p := apm.TimePoint{Timestamp: t0.Add(time.Duration(i) * time.Minute), RPS: 10, SuccessRate: 0.999}
-		if i >= 0 {
-			p.SuccessRate, p.ErrorCount = 0.7, 180
-		}
-		if i == 6 {
-			p.SuccessRate = 0.88
-		}
-		pts = append(pts, p)
-	}
-	c := Build(context.Background(), d, []aiops.MemberSignal{{EntityKey: svc.EntityKey, Metric: model.ConditionMetrics[0].Key, FirstSeen: t0}}, nil, nil, now)
-	WithHistory(context.Background(), c, d, &fakeHistory{servicePoints: pts}, nil, now)
-	WithBrief(c, d, nil)
-	p := phraseOf(c.Brief.Known, insight.CodeIncidentKnownErrorRate)
-	if p == nil {
-		t.Fatalf("知道的：%+v", c.Brief.Known)
-	}
-	if to := p.Params["toPct"].(float64); to < 11.9 || to > 12.1 {
-		t.Errorf("进行中写现在的值：%v", to)
-	}
-}
-
-// 进行中、但现在的值已经不比平时高：写最高的，不写「升到」一个更小的数；一直没有比平时高过时不写这一句
-func TestBrief_LiveBackToUsual(t *testing.T) {
-	svc := member("shop", "service", "checkout")
-	d := detailOf(svc.EntityKey, svc)
-	d.State, d.ResolvedAt, d.DurationS = aiops.StateWarning, nil, 0
-	now := t0.Add(6 * time.Minute)
-	known := func(peak float64) *model.Phrase {
-		pts := []apm.TimePoint{}
-		for i := -8; i <= 6; i++ {
-			p := apm.TimePoint{Timestamp: t0.Add(time.Duration(i) * time.Minute), RPS: 1, SuccessRate: 1, P95Ms: 594}
-			if i >= 0 {
-				p.P95Ms = peak
-			}
-			if i >= 4 {
-				p.P95Ms = 67
-			}
-			pts = append(pts, p)
-		}
-		c := Build(context.Background(), d, []aiops.MemberSignal{{EntityKey: svc.EntityKey, Metric: aiops.MetricAPMP99Latency, FirstSeen: t0}}, nil, nil, now)
-		WithHistory(context.Background(), c, d, &fakeHistory{servicePoints: pts}, nil, now)
-		WithBrief(c, d, nil)
-		return phraseOf(c.Brief.Known, insight.CodeIncidentKnownLatency)
-	}
-	if p := known(4090); p == nil || p.Params["fromMs"] != 594.0 || p.Params["toMs"] != 4090.0 {
-		t.Errorf("落回来之后写最高的：%+v", p)
-	}
-	if p := known(500); p != nil {
-		t.Errorf("没有比平时高过，不说升到多少：%+v", p)
-	}
-}
-
-// 取不到曲线：影响与知道的都空着，不编；侧卡仍指着出问题的那一环（页面写取不到的原因）
+// 取不到曲线：影响空着，不编；侧卡仍指着出问题的那一环（页面写取不到的原因）
 func TestBrief_NoSeries(t *testing.T) {
 	svc := member("shop", "service", "checkout")
 	d, now := oldIncident(svc)
 	c := Build(context.Background(), d, []aiops.MemberSignal{{EntityKey: svc.EntityKey, Metric: aiops.MetricAPMHighErrorRate, FirstSeen: t0}}, nil, nil, now)
 	WithHistory(context.Background(), c, d, &fakeHistory{}, nil, now)
 	WithBrief(c, d, func(string) *model.ChainLine { t.Error("没有曲线时不找线"); return nil })
-	if b := c.Brief; len(b.Impact) != 0 || len(b.Known) != 0 || b.FocusLane != c.Lanes[0].Key || b.Impact == nil || b.Known == nil {
+	if b := c.Brief; len(b.Impact) != 0 || b.FocusLane != c.Lanes[0].Key || b.Impact == nil {
 		t.Errorf("取不到时：%+v", b)
 	}
 }
 
-// 开始前不久的发布：点名的那一次带上前后的镜像标签与早多久，知道的里也说一句
+// 开始前不久的发布：点名的那一次带上前后的镜像标签与早多久
 func TestBrief_SuspectDeploy(t *testing.T) {
 	svc := member("shop", "service", "checkout")
 	d, now := oldIncident(svc)
@@ -187,9 +123,6 @@ func TestBrief_SuspectDeploy(t *testing.T) {
 	s := c.Brief.Suspect
 	if s == nil || s.Name != "checkout" || s.From != "3.5.5-aaa1111" || s.To != "3.5.6-abc1234" || s.BeforeSeconds != 120 {
 		t.Fatalf("先看这次发布：%+v", s)
-	}
-	if p := phraseOf(c.Brief.Known, insight.CodeIncidentKnownDeploy); p == nil || p.Params["to"] != "3.5.6-abc1234" || p.Params["name"] != "checkout" {
-		t.Errorf("知道的里说这次发布：%+v", c.Brief.Known)
 	}
 }
 

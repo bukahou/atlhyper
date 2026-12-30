@@ -36,10 +36,14 @@ type ListQuery struct {
 	Class     string // 空 = 两类都要；model.ErrorClassServer / ErrorClassClient 只要这一类
 	// Env 只要这个环境的（指向空串 = 没报环境的）；nil = 全部环境
 	Env *string
+	// EnvGroup 只要这一组环境的（apm.EnvGroupOf）；空 = 不按组筛
+	EnvGroup string
 	// CanReadContent 调用者有 traces.read：给样例信息原文
 	CanReadContent bool
 	// Hidden 测试工具名单：名单命名空间里的错误不列、不算进任何计数（交给 AtlHyper 自己的 AI 时带；空 = 都算）
 	Hidden testtools.List
+	// FreshFirst 新出现、又出现、变多的在前（页面的清单）；不给时同类里按次数
+	FreshFirst bool
 }
 
 // DetailQuery 详情的条件

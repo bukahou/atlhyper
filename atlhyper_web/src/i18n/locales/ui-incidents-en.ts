@@ -11,7 +11,6 @@ import { oneCauseEn } from "./ui-one-cause-en";
 export const incidentsEn: typeof incidentsZh = {
   crumb: "Incidents",
   title: "Incidents",
-  desc: "Problems the system found, merged per object. Each incident has one page that explains it.",
   stats: {
     active: "Ongoing",
     activeNone: "None",
@@ -60,11 +59,9 @@ export const incidentsEn: typeof incidentsZh = {
     onsetAt: "Started {time}",
     metric: { "service.error_rate": "Error rate", "runtime.goroutines": "Goroutines / threads", "runtime.heap_bytes": "Heap", "db.pool.used": "Pool connections in use", "external.total_ms": "Load time from outside", "ingress.error_rate": "Error rate", "service.p95": "P95 latency", "dependency.p95": "Call P95", "call.error_rate": "Failed calls to it", "node.memory": "Memory usage", "pod.memory_limit": "Memory vs. limit", "pod.memory": "Memory" },
     reason: { no_pod_metrics: "No resource data for this Pod in this period", query_failed: "Couldn’t load the chart (query error)", no_series: "No data for it in this period", no_history: "Only the last hour of this chart is kept, so the incident’s period is gone", too_long: "The time axis is too long (more than about 5 days) to load at once", beyond_retention: "The incident is older than the data retention (about 7 days)", timeout: "Loading the chart timed out. Try again later.", agent_offline: "The cluster’s Station is offline, so the chart can’t be loaded" },
-    legend: { onset: "After the problem started", prop: "Links joined by start time", mark: "Kubernetes event" },
+    legend: { onset: "After the problem started", mark: "Kubernetes event" },
     mark: { oom_killed: "OOM killed", killed: "Killed", backoff: "Restart back-off", unhealthy: "Failed health check" },
     empty: "This incident has no members that fit in a chain (service, Pod or node).",
-    emptyNoDrawable: "This kind of incident, such as a failed Job, has no members to chart. The failure reason and how each container ended are under “Key evidence” below.",
-    toEvidence: "See key evidence below ↓",
     pickHint: "Click a row to see its evidence below",
     delay: { s: "{n} s", ms: "{m}m {s}s", m: "{m} min", h: "{h}h {m}m", hOnly: "{h}h" },
     linked: {
@@ -198,7 +195,6 @@ export const incidentsEn: typeof incidentsZh = {
   viewConditions: "View alert conditions",
   fromDetector: "Opened by the built-in detector “{name}” ({host}): it opens as soon as the threshold is crossed, without comparing to the usual range.",
   viewDetectors: "View built-in detectors",
-  fromDetectorShort: "Built-in detector · {name}",
   postmortem: postmortemEn,
   owner: incidentOwnerEn,
   similar: { title: "Similar incidents before", aside: "Same object · last {days} days", summary: "{count} {count|incident|incidents} on this object, usually {median}, {max} at most. Most recent:", summaryOne: "1 incident on this object, {max} long.", summaryLost: "{count} {count|incident|incidents} on this object, usually {median}, {max} at most (not counting {lost} closed after losing contact). Most recent:", summaryOneLost: "{count} {count|incident|incidents} on this object. Not counting {lost} closed after losing contact, the remaining one lasted {max}.", summaryAllLost: "{count} {count|incident|incidents} on this object, all closed after losing contact, so their length is unknown.", none: "No incidents on this object in the last {days} days.", unavailable: "Couldn’t load earlier incidents on this object." },

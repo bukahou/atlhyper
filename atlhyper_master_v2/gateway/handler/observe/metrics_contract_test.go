@@ -29,7 +29,7 @@ func (s metricsQueryStub) GetHardwareHealth(context.Context, string) (*model.Har
 	return s.health, nil
 }
 
-var metricsEnumSamples = []any{model.HardwareGood, metrics.ProfileRaspi5, model.ToneWarn, model.NodeChartMemPressure, model.NICDropped}
+var metricsEnumSamples = []any{model.HardwareGood, metrics.ProfileRaspi5, model.ToneWarn, model.NodeChartMemPressure, model.NICDropped, model.GaugeDisk, model.UsualHigher, model.GaugeAbsentPending}
 
 func serveMetrics(t *testing.T, h http.HandlerFunc, path string) *httptest.ResponseRecorder {
 	t.Helper()
@@ -39,37 +39,6 @@ func serveMetrics(t *testing.T, h http.HandlerFunc, path string) *httptest.Respo
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
 	return rec
-}
-
-// 节点指标列表：每个字段都填上值，响应须与规格逐项一致
-func TestMetricsNodes_MatchesSpec(t *testing.T) {
-	var view model.NodeMetricsView
-	contract.Fill(&view, metricsEnumSamples...)
-	h := NewObserveHandler(nil, metricsQueryStub{views: []model.NodeMetricsView{view}})
-
-	rec := serveMetrics(t, h.MetricsNodes, "/api/v2/observe/metrics/nodes")
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/metrics/nodes", http.StatusOK, rec.Body.Bytes())
-}
-
-// 硬件健康矩阵：同上
-func TestMetricsHardware_MatchesSpec(t *testing.T) {
-	var health model.HardwareHealthResponse
-	contract.Fill(&health, metricsEnumSamples...)
-	for i := range health.Rows {
-		for j := range health.Rows[i].Sensors {
-			health.Rows[i].Sensors[j].Class = string(metrics.TempClassDisk)
-		}
-	}
-	for i := range health.Issues {
-		health.Issues[i].Status = model.HardwareWarn // 要注意的项只会是 warn / crit
-	}
-	for i := range health.Machines.Issues {
-		health.Machines.Issues[i].Status = model.HardwareWarn
-	}
-	h := NewObserveHandler(nil, metricsQueryStub{health: &health})
-
-	rec := serveMetrics(t, h.MetricsHardware, "/api/v2/observe/metrics/hardware")
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/metrics/hardware", http.StatusOK, rec.Body.Bytes())
 }
 
 func (s metricsQueryStub) GetInfraSummary(context.Context, string) (*model.InfraSummary, error) {

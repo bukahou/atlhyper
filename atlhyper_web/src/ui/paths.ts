@@ -36,8 +36,8 @@ export const CODE_SETTINGS_TABS: CodeSettingsTab[] = ["services", "github"];
 export type ServiceTab = "overview" | "operations" | "runtime" | "profiles" | "events" | "config";
 export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "runtime", "profiles", "events", "config"];
 
-export type NotifyTab = "recv" | "rule" | "cond" | "silence" | "maintenance" | "sent" | "policy";
-export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "maintenance", "sent", "policy"];
+export type NotifyTab = "now" | "recv" | "rule" | "cond" | "silence" | "maintenance" | "sent" | "policy";
+export const NOTIFY_TABS: NotifyTab[] = ["now", "recv", "rule", "cond", "silence", "maintenance", "sent", "policy"];
 
 export const paths = {
   root: () => ui(),
@@ -47,7 +47,8 @@ export const paths = {
   /** 事件详情；lane = 进去时在故障链里选中的那一环（实体键） */
   incident: (id: string, lane?: string) => ui(`/incidents/${encodeURIComponent(id)}${lane ? `?lane=${encodeURIComponent(lane)}` : ""}`),
   services: () => ui("/services"),
-  serviceMap: () => ui("/services/map"),
+  /** env：打开时看哪一组环境（环境名或组名） */
+  serviceMap: (env?: string) => withQuery("/services/map", { env }),
   /** 服务清单页的「接入体检」视图（全部服务的一览） */
   serviceConformance: () => ui("/services/conformance"),
   /** 环境体检：这个集群每一样数据到没到、没到的怎么开 */
@@ -87,6 +88,7 @@ export const paths = {
   resources: (kind: string, open?: { namespace: string; name: string }) =>
     ui(`/infra/resources/${encodeURIComponent(kind)}${open ? `?open=${encodeURIComponent(open.namespace ? `${open.namespace}/${open.name}` : open.name)}` : ""}`),
   /** 基础设施 · 容量 */
+  resourcesRoot: () => ui("/infra/resources"),
   capacity: () => ui("/infra/capacity"),
   /** service：打开时先按这个服务筛；from / to：只看这一段（不跟顶栏） */
   logs: (service?: ServiceRef, q: PathRange = {}) => withService("/logs", service, { from: q.from, to: q.to }),
@@ -95,6 +97,8 @@ export const paths = {
   machineLogs: (name: string, of?: { source: string; origin: string }) => withQuery("/logs", { machine: name, ...(of ? { source: of.source, origin: of.origin } : {}) }),
   /** from / to：只看这一段（不跟顶栏） */
   traces: (service?: ServiceRef, q: PathRange = {}) => withService("/traces", service, { from: q.from, to: q.to }),
+  /** 链路页，打开这个服务的一个接口 */
+  traceOperation: (service: ServiceRef, operation: string) => withService("/traces", service, { operation }),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),
   /** host：选中某个入口（下面的详情） */
   slo: (host?: string) => ui(`/slo${host ? `?host=${encodeURIComponent(host)}` : ""}`),
@@ -103,7 +107,7 @@ export const paths = {
   /** 设置区的根（判断当前页在不在设置里用；页面是各分区） */
   settingsRoot: () => ui("/settings"),
   settings: (section: SettingsSection = "notify") => ui(`/settings/${section}`),
-  notify: (tab: NotifyTab = "recv") => ui(`/settings/notify?tab=${tab}`),
+  notify: (tab: NotifyTab = "now") => ui(`/settings/notify?tab=${tab}`),
   /** 设置 · 通知的维护时段，标出其中一条 */
   maintenanceWindow: (id: number) => ui(`/settings/notify?tab=maintenance&window=${encodeURIComponent(String(id))}`),
   /** 设置 · 代码来源；tab 不给时是「服务」；service 给了时打开登记对话框并预选这个服务（命名空间、服务名、环境） */

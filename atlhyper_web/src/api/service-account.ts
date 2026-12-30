@@ -21,20 +21,6 @@ export interface ServiceAccountItem {
   age: string;
 }
 
-export interface ServiceAccountDetail {
-  name: string;
-  namespace: string;
-  secretsCount: number;
-  imagePullSecretsCount: number;
-  automountServiceAccountToken?: boolean;
-  secretNames?: string[];
-  imagePullSecretNames?: string[];
-  createdAt: string;
-  age: string;
-  labels?: Record<string, string>;
-  annotations?: Record<string, string>;
-}
-
 // ============================================================
 // 响应类型（内部使用）
 // ============================================================

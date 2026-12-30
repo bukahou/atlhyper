@@ -14,7 +14,7 @@ export function containerState(x: MachineContainer, now: Date, t: Translations):
 }
 
 /** 列表里的一栏：算出了事的几个；没有的写几个在跑；看不到 Docker 的写为什么 */
-export function containersSummary(m: Machine, t: Translations): { tone: Tone; text: string } | null {
+export function containersSummary(m: Pick<Machine, "docker" | "containers"> & { state: string }, t: Translations): { tone: Tone; text: string } | null {
   const s = t.ui.machines.containers;
   if (m.state !== "ok") return null;
   const c = m.containers;

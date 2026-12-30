@@ -2,20 +2,14 @@ import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // vi.mock 会被提升到文件顶部，替身必须用 vi.hoisted 一起提升；api 层返回 axios 形状
-const observe = vi.hoisted(() => ({
-  getMetricsSummary: vi.fn(),
-  getMetricsNodes: vi.fn(),
-  getMetricsHardware: vi.fn(),
-}));
 const nodeMetrics = vi.hoisted(() => ({ getNodeMetricsHistory: vi.fn() }));
-vi.mock("@/api/observe-metrics", () => observe);
 vi.mock("@/api/node-metrics", () => nodeMetrics);
 
 import { nodeMetricsHistoryQuery } from "./observe-metrics";
 import { REFRESH } from "./refresh";
 
 beforeEach(() => {
-  for (const reader of [...Object.values(observe), ...Object.values(nodeMetrics)]) reader.mockReset();
+  for (const reader of Object.values(nodeMetrics)) reader.mockReset();
 });
 
 
@@ -37,10 +31,10 @@ describe("nodeMetricsHistoryQuery", () => {
 
   it("按节点与小时数取数，把取消信号交给 api 层", async () => {
     const history = { cpu: [] };
-    nodeMetrics.getNodeMetricsHistory.mockResolvedValue({ data: history, diskIOUnavailable: "lvm_volume" });
+    nodeMetrics.getNodeMetricsHistory.mockResolvedValue({ data: history });
 
     // 曲线与「主磁盘的读写取不到」的原因（后端按快照判）一起给
-    expect(await new QueryClient().fetchQuery(nodeMetricsHistoryQuery("c1", "node-1", 6))).toEqual({ series: history, diskIOUnavailable: "lvm_volume" });
+    expect(await new QueryClient().fetchQuery(nodeMetricsHistoryQuery("c1", "node-1", 6))).toEqual({ series: history });
 
     const [clusterId, nodeName, hours, signal] = nodeMetrics.getNodeMetricsHistory.mock.calls[0];
     expect([clusterId, nodeName, hours]).toEqual(["c1", "node-1", 6]);

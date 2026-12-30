@@ -34,7 +34,7 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	window := apmDataWindow(snap, win)
 	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil || snap.OTel.APMTopology == nil {
-		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{},
+		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Boxes: []model.ServiceMapBox{}, Hosts: []model.ServiceMapHost{},
 			IdleAfterSeconds: idleAfterSeconds, EntryWindowSeconds: entryWindowSeconds, Window: window}, nil
 	}
 	risks := map[string]*aiops.EntityRisk{}
@@ -56,6 +56,7 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 		graph = q.aiopsEngine.GetGraph(clusterID)
 	}
 	markIdleCalls(m, snap, graph)
+	boxServices(m, snap, q.colorsOf(clusterID)) // 状态、线都标完再分框：框的先后看它们
 	m.Window = window
 	return m, nil
 }
@@ -147,7 +148,7 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 			NodeNames: []string{}}
 		if n.Type == "database" {
 			node.Kind, node.Tier, node.Namespace = "database", model.MapTierData, ""
-			node.Status = databaseStatus(n, calls)
+			node.Status, node.Mark = databaseStatus(n, calls), model.DatabaseMark(n.Name)
 			if system, short, ok := apm.RandomDatabase(n.Name); ok {
 				node.RandomDatabase = &model.RandomDatabase{System: system, Short: short}
 			}

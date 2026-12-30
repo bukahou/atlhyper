@@ -70,6 +70,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	if out != nil && q.aiopsEngine != nil {
 		baseline := q.aiopsEngine.GetBaseline(clusterID, entityKey)
 		out.Abnormal, out.Ranges = abnormalMetrics(baseline), metricRanges(baseline)
+		out.Series.RPSBand, out.Series.ErrorBand = metricBand(baseline, aiops.MetricAPMRequests), metricBand(baseline, aiops.MetricAPMErrorRate)
 		out.Series.P99Band = metricBand(baseline, aiops.MetricAPMP99Latency)
 	}
 	if out != nil && q.sloTargets != nil {
@@ -158,6 +159,7 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		EnvironmentRequired: pick.required,
 		Series:              detailSeries(ts),
 		Operations:          []model.ServiceOperation{},
+		FailingOperations:   []model.ServiceOperation{},
 		Callers:             []model.ServiceCall{},
 		EntryHosts:          []string{},
 		Abnormal:            []model.ServiceAbnormalMetric{},
@@ -167,7 +169,7 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 	}
 	// 接口统计按（命名空间，服务名，环境）取；旧版 Agent 的行不带命名空间，只按服务名记：链路里没有它时不取，免得拿到别的命名空间里同名服务的
 	if a != nil {
-		out.Operations = serviceOperations(apm.OperationsOf(otel.APMOperations, name, apm.ServiceScope{Namespace: ns, Env: &pick.env}))
+		out.Operations, out.FailingOperations = convert.ServiceOperations(apm.OperationsOf(otel.APMOperations, name, apm.ServiceScope{Namespace: ns, Env: &pick.env}))
 	}
 	// 调用关系两头都带命名空间（callgraph）：被调方没起来、这段时间没有它自己的段时，调用方记的照样列出
 	out.Callers, out.Callees, out.CalleesUnresolved, out.CallsTruncated = serviceCalls(callgraph.Build(snap, otel.APMTopology), apm.ServiceNodeID(ns, name, pick.env))
@@ -211,15 +213,6 @@ func detailSeries(ts *cluster.APMServiceTimeSeries) model.ServiceDetailSeries {
 		s.P99Ms = append(s.P99Ms, p.P99Ms)
 	}
 	return s
-}
-
-func serviceOperations(ops []apm.OperationStats) []model.ServiceOperation {
-	out := []model.ServiceOperation{}
-	for _, o := range ops {
-		out = append(out, model.ServiceOperation{Name: o.OperationName, RPS: o.RPS, ErrorPct: round2((1 - o.SuccessRate) * 100), P50Ms: o.P50Ms, P95Ms: o.P95Ms, P99Ms: o.P99Ms})
-	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].P95Ms > out[j].P95Ms })
-	return out
 }
 
 // serviceCalls 合成的调用边里以它为终点的（谁调用它）与以它为起点的（它调用谁），以及它调的认不出的对端

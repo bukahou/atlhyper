@@ -65,7 +65,7 @@ test.describe("一个集群都没接", () => {
 
 test("集群接上了、还没报上来：写还没有上报，不说成没有、找不到、没取到", async ({ page, app, backend, t }) => {
   for (const key of Object.keys(defaultData) as RouteKey[]) {
-    if (/\/(overview\/brief|resources\/counts|namespaces|pods|deployments|events|observe\/(metrics|traces\/overview|logs\/summary|services|conformance))/.test(key) && key.startsWith("GET")) backend.on(key, (() => new Failure(404, { error: "no snapshot", code: "no_snapshot" })) as never);
+    if (/\/(overview\/(brief|apps|machines)|resources\/counts|namespaces|pods|deployments|events|observe\/(metrics|traces\/overview|services|conformance))/.test(key) && key.startsWith("GET")) backend.on(key, (() => new Failure(404, { error: "no snapshot", code: "no_snapshot" })) as never);
   }
   const wrong = [t.ui.states.loadFailed, t.ui.services.detail.notFound, t.ui.infra.node.notFound, t.ui.resources.empty];
   for (const path of [paths.home(), paths.infra(), paths.node("node-2"), paths.resources("pod"), paths.traces(), paths.services(), service]) {
@@ -79,8 +79,8 @@ test("有一类数据从来没有过：说怎么才会有，不说成这段时�
   const fresh = sessionData["GET /api/v2/observe/freshness"];
   backend.on("GET /api/v2/observe/freshness", { ...fresh, data: { ...fresh.data, signals: fresh.data.signals.map((s) => ({ ...s, status: "absent" as const, lastDataAt: undefined, lagSeconds: 0 })) } });
   const never = t.ui.states.never;
-  when(backend, "GET /api/v2/observe/services", () => true, { items: [], untraced: [] });
-  when(backend, "GET /api/v2/observe/metrics/nodes", () => true, { data: [] });
+  when(backend, "GET /api/v2/observe/services", () => true, { apps: [], untraced: [] });
+  when(backend, "GET /api/v2/observe/machines", () => true, { rows: [] });
   await app.open(paths.services());
   await expect(page.getByText(never.traces)).toBeVisible();
   await app.open(paths.infra());
@@ -90,10 +90,11 @@ test("有一类数据从来没有过：说怎么才会有，不说成这段时�
 test("存监控数据的库还没就绪：写连不上数据源，不说成没有服务、没接链路、集群还没上报；K8s 的照常", async ({ page, app, backend, t }) => {
   const fresh = sessionData["GET /api/v2/observe/freshness"];
   backend.on("GET /api/v2/observe/freshness", { ...fresh, data: { ...fresh.data, collectorHealthy: false, signals: fresh.data.signals.map((s) => (s.signal === "k8s" ? s : { ...s, status: "stale" as const, lastDataAt: undefined, lagSeconds: 0 })) } });
-  for (const key of ["GET /api/v2/observe/services", "GET /api/v2/observe/services/map", "GET /api/v2/observe/metrics/nodes", "GET /api/v2/observe/metrics/nodes/{name}"] satisfies RouteKey[]) {
+  for (const key of ["GET /api/v2/observe/services", "GET /api/v2/observe/services/map", "GET /api/v2/observe/metrics/nodes/{name}"] satisfies RouteKey[]) {
     backend.on(key, (() => new Failure(404, { error: "not ready", code: "no_snapshot" })) as never);
   }
-  const wrong = [t.ui.states.noSnapshot, t.ui.services.empty, t.ui.services.untraced.empty, t.ui.states.never.traces, t.ui.states.never.metrics, t.ui.infra.node.notFound];
+  when(backend, "GET /api/v2/observe/machines", () => true, { rows: [], nodesMissing: true }); // 节点的读数没取到，后端照列别的并标出来
+  const wrong = [t.ui.states.noSnapshot, t.ui.services.empty, t.ui.states.never.traces, t.ui.states.never.metrics, t.ui.infra.node.notFound];
   for (const path of [paths.services(), paths.infra(), paths.node("node-2")]) {
     await app.open(path);
     await expect(page.locator("#content").getByText(t.observeFailure.unavailable).first(), path).toBeVisible();
@@ -120,7 +121,7 @@ test.describe("按现在的筛选没有：说是筛选的缘故，清掉后又�
       filter: (page, t) => page.getByRole("combobox", { name: t.ui.incidentList.filters.more }).selectOption("postmortem").then(() => undefined),
     },
     {
-      name: "变更", path: paths.changes(), key: "GET /api/v2/changes", matches: (r) => r.query.has("namespace"), change: { rows: [], total: 0 },
+      name: "变更", path: paths.changes(), key: "GET /api/v2/changes", matches: (r) => r.query.has("namespace"), change: { rows: [], days: [], total: 0 },
       filter: async (page, t) => void (await page.getByRole("combobox", { name: t.ui.resources.changesPage.namespace }).selectOption("edge")),
     },
     {

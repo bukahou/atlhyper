@@ -171,13 +171,13 @@ func TestSpaces(t *testing.T) {
 		in   []volume
 		want []volume
 	}{
-		"系统卷只能读是本来的样子":  {[]volume{root, data}, []volume{{"disk0", "/", apfs, 100, 10, false}}},
-		"放数据的卷写不进去了要说":  {[]volume{root, broken}, []volume{{"disk0", "/", apfs, 100, 10, true}}},
+		"系统卷只能读是本来的样子": {[]volume{root, data}, []volume{{"disk0", "/", apfs, 100, 10, false}}},
+		"放数据的卷写不进去了要说": {[]volume{root, broken}, []volume{{"disk0", "/", apfs, 100, 10, true}}},
 		"外接盘上的两个卷共用一块": {[]volume{{"disk9", "/Volumes/B", apfs, 50, 9, false}, {"disk9", "/Volumes/A", apfs, 50, 9, false}}, []volume{{"disk7", "/Volumes/A", apfs, 50, 9, false}}},
-		"两个分区各是一块":      {[]volume{{"disk7", "/Volumes/B", "exfat", 50, 9, false}, {"disk7", "/Volumes/A", "exfat", 40, 8, false}}, []volume{{"disk7", "/Volumes/A", "exfat", 40, 8, false}, {"disk7", "/Volumes/B", "exfat", 50, 9, false}}},
-		"能写的映像也不算":      {[]volume{{"disk5", "/Volumes/Image", apfs, 5, 0, false}}, nil},
-		"只能读的外接盘不会满":    {[]volume{{"disk7", "/Volumes/Installer", "hfs", 5, 0, true}}, nil},
-		"只有系统自己挂的":      {[]volume{{"disk9", "/System/Volumes/Other", apfs, 5, 0, false}}, nil},
+		"两个分区各是一块":     {[]volume{{"disk7", "/Volumes/B", "exfat", 50, 9, false}, {"disk7", "/Volumes/A", "exfat", 40, 8, false}}, []volume{{"disk7", "/Volumes/A", "exfat", 40, 8, false}, {"disk7", "/Volumes/B", "exfat", 50, 9, false}}},
+		"能写的映像也不算":     {[]volume{{"disk5", "/Volumes/Image", apfs, 5, 0, false}}, nil},
+		"只能读的外接盘不会满":   {[]volume{{"disk7", "/Volumes/Installer", "hfs", 5, 0, true}}, nil},
+		"只有系统自己挂的":     {[]volume{{"disk9", "/System/Volumes/Other", apfs, 5, 0, false}}, nil},
 	} {
 		if got := spaces(c.in, layout); !slices.Equal(got, c.want) {
 			t.Errorf("%s：得到 %+v，要的是 %+v", name, got, c.want)

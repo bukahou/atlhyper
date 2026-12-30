@@ -146,6 +146,22 @@ func TestAnswers_SameAsCountingEveryRequest(t *testing.T) {
 		checkQuantile(t, o.OperationName+" P95", o.P95Ms, spans, 0.95)
 	}
 
+	// 点开一个接口看的分布：各小时加起来就是接口统计里那一行，只要这个环境的
+	dev := "dev"
+	one := traces(command.TraceOperationLatency)
+	one.Service, one.Namespace, one.Env, one.Operation = "checkout", "shop", &dev, "POST /pay"
+	var pay totals
+	for _, part := range ask[[]apm.RequestStats](t, s, one) {
+		if err := pay.add(part); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wantPay := wantOps[opKey{apm.ServiceRef{Namespace: "shop", Name: "checkout", Environment: "dev"}, "POST /pay"}]
+	if pay.count != int64(len(wantPay)) || pay.latency.Total() != uint64(len(wantPay)) {
+		t.Errorf("一个接口的分布里 %d 次，应为 %d", pay.count, len(wantPay))
+	}
+	checkQuantile(t, "一个接口的 P95", pay.pctMs(0.95), wantPay, 0.95)
+
 	calls := groupSpans(w.spans, window, func(f fakeSpan) (apm.ServiceRef, bool) { return f.ref(), f.source != nil })
 	edges := 0
 	for _, e := range topo.Edges {
@@ -283,6 +299,11 @@ func TestAnswers_LogsAppOnly(t *testing.T) {
 	}
 	p.Kind = command.LogKindApp
 	got := ask[logmodel.HistogramResult](t, s, p)
+	p.Kind = command.LogKindContainer
+	if only := ask[logmodel.HistogramResult](t, s, p); only.Total == 0 || only.Total != count(func(l fakeLog) bool { return isError(l) && l.service == "" }) {
+		t.Errorf("只数容器输出：%d", only.Total)
+	}
+	p.Kind = command.LogKindApp
 	if want := count(func(l fakeLog) bool { return isError(l) && l.service != "" }); got.Total != want || want == 0 {
 		t.Errorf("只数应用日志：%d，应为 %d", got.Total, want)
 	}

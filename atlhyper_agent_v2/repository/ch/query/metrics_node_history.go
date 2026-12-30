@@ -15,15 +15,24 @@ import (
 	"AtlHyper/model_v3/metrics"
 )
 
-// GetNodeMetricsHistory 获取节点历史时序（按指标分组: cpu/memory/disk/temp/memPressure/diskIO/network，与 1 小时内的预聚合同一组；
-// 另有 tempMax：温度每格里的最高值，与 temp（每格的平均）同一条查询）
+// nodeSeries 一条查询带出来的几条曲线：键 → 各点
+type nodeSeries = map[string][]metrics.Point
+
+// one 只有一条曲线的查询
+func one(key string, points []metrics.Point, err error) (nodeSeries, error) {
+	return nodeSeries{key: points}, err
+}
+
+// GetNodeMetricsHistory 获取节点历史时序，与 1 小时内的预聚合同一组：cpu / memory / disk / temp / memPressure / diskIO / network，
+// 其中 cpu 另拆成 cpuUser / cpuSystem / cpuIOWait / cpuOther（合起来就是 cpu），diskIO 拆成 diskRead / diskWrite，network 拆成 netRx / netTx；
+// 另有 tempMax：温度每格里的最高值。拆开的与合起来的是同一条查询带出来的，不另扫
 //
 // 时间粒度自动调整:
 //   - ≤6h  → 1min  (最多 360 点)
 //   - ≤24h → 5min  (最多 288 点)
 //   - >24h → 15min
 //
-// 四个指标全部查询失败时返回错误（调用方据此显示「加载失败」而不是「暂无数据」）；
+// 全部查询失败时返回错误（调用方据此显示「加载失败」而不是「暂无数据」）；
 // 部分失败时返回其余指标并记告警。
 func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error) {
 	hostID := r.resolveHostID(ctx, nodeName)
@@ -31,61 +40,65 @@ func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName 
 	intervalSec := historyIntervalSec(since)
 
 	historyQueries := []struct {
-		key string
-		run func(ctx context.Context, hostID string, sinceSec int64, intervalSec int) ([]metrics.Point, error)
+		name string
+		keys []string
+		run  func() (nodeSeries, error)
 	}{
-		{"cpu", r.queryCPUHistory},
-		{"memory", r.queryMemoryHistory},
-		{"disk", r.queryDiskHistory},
-		{"temp", r.queryTempHistory}, // 同时带出 tempMax
-		{"memPressure", r.queryMemPressureHistory},
-		{"diskIO", r.queryDiskIOHistory},
-		{"network", r.queryNetworkHistory},
+		{"cpu", []string{"cpu", "cpuUser", "cpuSystem", "cpuIOWait", "cpuOther"}, func() (nodeSeries, error) { return r.queryCPUHistory(ctx, hostID, sec, intervalSec) }},
+		{"memory", []string{"memory"}, func() (nodeSeries, error) {
+			points, err := r.queryMemoryHistory(ctx, hostID, sec, intervalSec)
+			return one("memory", points, err)
+		}},
+		{"disk", []string{"disk"}, func() (nodeSeries, error) {
+			points, err := r.queryDiskHistory(ctx, hostID, sec, intervalSec)
+			return one("disk", points, err)
+		}},
+		{"temp", []string{"temp", "tempMax"}, func() (nodeSeries, error) {
+			avg, peak, err := r.queryTempSeries(ctx, hostID, sec, intervalSec)
+			return nodeSeries{"temp": avg, "tempMax": peak}, err
+		}},
+		{"memPressure", []string{"memPressure"}, func() (nodeSeries, error) {
+			points, err := r.queryMemPressureHistory(ctx, hostID, sec, intervalSec)
+			return one("memPressure", points, err)
+		}},
+		{"diskIO", []string{"diskIO", "diskRead", "diskWrite"}, func() (nodeSeries, error) { return r.queryDiskIOHistory(ctx, hostID, sec, intervalSec) }},
+		{"network", []string{"network", "netRx", "netTx"}, func() (nodeSeries, error) { return r.queryNetworkHistory(ctx, hostID, sec, intervalSec) }},
 	}
 
-	// 并行查询 4 个指标
 	type outcome struct {
-		key    string
-		points []metrics.Point
-		peak   []metrics.Point // 只有温度有：每格里的最高值
+		name   string
+		series nodeSeries
 		err    error
 	}
 	ch := make(chan outcome, len(historyQueries))
 	var wg sync.WaitGroup
 	for _, q := range historyQueries {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if q.key == "temp" {
-				avg, peak, err := r.queryTempSeries(ctx, hostID, sec, intervalSec)
-				ch <- outcome{key: q.key, points: avg, peak: peak, err: err}
-				return
-			}
-			pts, err := q.run(ctx, hostID, sec, intervalSec)
-			ch <- outcome{key: q.key, points: pts, err: err}
-		}()
+		wg.Go(func() {
+			series, err := q.run()
+			ch <- outcome{name: q.name, series: series, err: err}
+		})
 	}
 	wg.Wait()
 	close(ch)
 
-	result := make(map[string][]metrics.Point, len(historyQueries))
+	result := nodeSeries{}
 	for _, q := range historyQueries {
-		result[q.key] = []metrics.Point{}
+		for _, key := range q.keys {
+			result[key] = []metrics.Point{}
+		}
 	}
-	result["tempMax"] = []metrics.Point{}
 	var failed []string
 	var errs []error
 	for item := range ch {
 		if item.err != nil {
-			failed = append(failed, item.key)
-			errs = append(errs, fmt.Errorf("%s: %w", item.key, item.err))
+			failed = append(failed, item.name)
+			errs = append(errs, fmt.Errorf("%s: %w", item.name, item.err))
 			continue
 		}
-		if item.points != nil {
-			result[item.key] = item.points
-		}
-		if item.peak != nil {
-			result["tempMax"] = item.peak
+		for key, points := range item.series {
+			if points != nil {
+				result[key] = points
+			}
 		}
 	}
 	if len(failed) == len(historyQueries) {
@@ -99,16 +112,14 @@ func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName 
 	return result, nil
 }
 
-// queryCPUHistory 查询 CPU 使用率历史
-//
-// CPU 是 counter 类型 (node_cpu_seconds_total)，按 mode 分组后计算:
-//
-//	cpu_usage_pct = (1 - idle_delta / total_delta) * 100
-func (r *metricsRepository) queryCPUHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) ([]metrics.Point, error) {
-	skips := newScanSkips("queryCPUHistory")
-	defer skips.report()
-	query := fmt.Sprintf(`
-		SELECT ts, 1 - sumIf(delta, mode = 'idle') / sum(delta) AS cpu_pct
+// cpuHistoryQuery 每格 CPU 用了多少、分别用在哪（counter 按 mode 取差，占全部 mode 的比例）；用了多少 = 1 − 空闲
+func cpuHistoryQuery(intervalSec int, sinceSec int64) string {
+	return fmt.Sprintf(`
+		SELECT ts,
+		       1 - sumIf(delta, mode = 'idle') / sum(delta) AS used_pct,
+		       sumIf(delta, mode = 'user') / sum(delta) AS user_pct,
+		       sumIf(delta, mode = 'system') / sum(delta) AS system_pct,
+		       sumIf(delta, mode = 'iowait') / sum(delta) AS iowait_pct
 		FROM (
 			SELECT Attributes['mode'] AS mode,
 			       toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts,
@@ -124,27 +135,21 @@ func (r *metricsRepository) queryCPUHistory(ctx context.Context, ip string, sinc
 		HAVING sum(delta) > 0
 		ORDER BY ts
 	`, intervalSec, sinceSec)
+}
 
-	rows, err := r.client.Query(ctx, query, ip)
+// queryCPUHistory CPU 使用率历史，连同用在哪（百分比）
+func (r *metricsRepository) queryCPUHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) (nodeSeries, error) {
+	split, err := r.scanHistoryColumns(ctx, "queryCPUHistory", cpuHistoryQuery(intervalSec, sinceSec), []string{"cpu", "cpuUser", "cpuSystem", "cpuIOWait"},
+		func(v float64) float64 { return roundTo(clamp(v*100, 0, 100), 2) }, ip)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	var points []metrics.Point
-	for rows.Next() {
-		var p metrics.Point
-		if err := rows.Scan(&p.Timestamp, &p.Value); err != nil {
-			skips.add(err)
-			continue
-		}
-		p.Value = roundTo(clamp(p.Value*100, 0, 100), 2)
-		points = append(points, p)
+	other := make([]metrics.Point, len(split["cpu"]))
+	for i, p := range split["cpu"] {
+		other[i] = metrics.Point{Timestamp: p.Timestamp, Value: metrics.CPUOtherPct(p.Value, split["cpuUser"][i].Value, split["cpuSystem"][i].Value, split["cpuIOWait"][i].Value)}
 	}
-	if points == nil {
-		points = []metrics.Point{}
-	}
-	return points, rows.Err()
+	split["cpuOther"] = other
+	return split, nil
 }
 
 // queryMemoryHistory 查询内存使用率历史

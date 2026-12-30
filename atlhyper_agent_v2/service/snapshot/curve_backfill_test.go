@@ -99,21 +99,24 @@ func TestGetOTelSnapshot_BackfillWaitsForIngress(t *testing.T) {
 	})
 }
 
-// fakeNodeHistory 每台节点每分钟一个点；without 里的这几样查不到（空的）；gap 分钟前的那一个点只有 CPU
+// fakeNodeHistory 每台节点每分钟一个点；takes 查一台要多久；without 里的这几样查不到（空的）；gap 分钟前的那一个点只有 CPU
 type fakeNodeHistory struct {
 	calls   []string
 	at      time.Time
 	without []string
 	gap     int
+	takes   time.Duration
 }
 
 func (f *fakeNodeHistory) GetNodeMetricsHistory(_ context.Context, name string, since time.Duration) (map[string][]metrics.Point, error) {
 	f.calls = append(f.calls, name)
+	time.Sleep(f.takes)
 	if name == "node-2" {
 		return nil, errors.New("timeout")
 	}
 	out := map[string][]metrics.Point{}
-	for key, v := range map[string]float64{"cpu": 11, "memory": 22, "disk": 33, "temp": 44, "memPressure": 1, "diskIO": 5000, "network": 7000} {
+	for key, v := range map[string]float64{"cpu": 11, "cpuUser": 7, "cpuSystem": 3, "cpuIOWait": 1, "memory": 22, "disk": 33, "temp": 44, "memPressure": 1,
+		"diskIO": 5000, "diskRead": 2000, "diskWrite": 3000, "network": 7000, "netRx": 6000, "netTx": 1000} {
 		out[key] = []metrics.Point{}
 		if slices.Contains(f.without, key) {
 			continue
@@ -136,13 +139,14 @@ func liveNode(name string) metrics.NodeMetrics {
 // 重启之后各节点的曲线从 ClickHouse 补一次：重启前的一小时都在，现在这一分钟仍是刚量到的；一台查不到不影响别的
 func TestGetOTelSnapshot_BackfillsNodeCurvesOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		f := &fakeNodeHistory{at: time.Now()}
+		f := &fakeNodeHistory{at: time.Now(), takes: time.Second} // 查得比第一份快照慢：补上的不会赶在它前面
 		s := newDedupService(&dedupCounters{}, []metrics.NodeMetrics{liveNode("node-1"), liveNode("node-2")}, nil)
 		s.conc = concentrator.NewConcentrator()
 		WithNodeHistory(f)(s)
 		if first := s.getOTelSnapshot(t.Context()).NodeMetricsSeries; len(first) != 2 || len(first[0].Points) != 1 {
 			t.Fatalf("第一份只有刚量到的：%+v", first)
 		}
+		time.Sleep(3 * time.Second) // 两台都查完
 		synctest.Wait()
 		got := map[string][]cluster.NodeMetricsPoint{}
 		for _, one := range s.getOTelSnapshot(t.Context()).NodeMetricsSeries {
@@ -152,8 +156,11 @@ func TestGetOTelSnapshot_BackfillsNodeCurvesOnce(t *testing.T) {
 			t.Fatalf("补过之后：node-1 %d 个点，node-2 %d 个", len(got["node-1"]), len(got["node-2"]))
 		}
 		old, now := got["node-1"][0], got["node-1"][59]
-		if old.CPUPct != 11 || old.MemPct != 22 || old.DiskPct != 33 || old.CPUTempC != 44 || old.MemSomePct != 1 || old.DiskReadBps+old.DiskWriteBps != 5000 || old.NetRxBps+old.NetTxBps != 7000 {
+		if old.CPUPct != 11 || old.MemPct != 22 || old.DiskPct != 33 || old.CPUTempC != 44 || old.MemSomePct != 1 || old.DiskReadBps != 2000 || old.DiskWriteBps != 3000 || old.NetRxBps != 6000 || old.NetTxBps != 1000 {
 			t.Errorf("重启之前的一个点：%+v", old)
+		}
+		if old.UserPct != 7 || old.SystemPct != 3 || old.IOWaitPct != 1 {
+			t.Errorf("CPU 用在哪也补上：%+v", old)
 		}
 		if now.CPUPct != 90 || now.CPUTempC != 60 {
 			t.Errorf("现在这一分钟是刚量到的：%+v", now)

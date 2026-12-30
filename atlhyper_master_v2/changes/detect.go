@@ -220,7 +220,7 @@ func rolloutDetail(before, now workloadState, envFromChanged bool) map[string]an
 }
 
 func jobFinishedDetail(j jobState) map[string]any {
-	detail := map[string]any{"result": "succeeded"}
+	detail := map[string]any{"result": JobSucceeded}
 	if j.failed {
 		detail["result"] = "failed"
 	}

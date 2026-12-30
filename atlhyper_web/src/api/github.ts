@@ -17,9 +17,6 @@ export type GitHubRepo = Schemas["GitHubRepo"];
 // 响应类型
 // ============================================================
 
-/** GitHub App 的连接状态；configured=false 时部署没给 App 凭据，其余 GitHub 接口都不存在 */
-export type GitHubConnection = Schemas["GitHubConnection"];
-
 type ConnectionResponse = Schemas["GitHubConnectionResponse"];
 
 /** 发起连接 / 安装回跳的结果：已连上时带账号；还没装 App 时 connected=false 并给 authUrl */

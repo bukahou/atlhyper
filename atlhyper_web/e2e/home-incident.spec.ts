@@ -21,7 +21,11 @@ test("标题写坏成什么样，数标红；为什么、怎么办、怎么传�
   await expect(hero.getByText(t.ui.glance.todo.planWaiting[""])).toBeVisible();
   await expect(hero.getByRole("list", { name: t.ui.glance.spread.title }).getByRole("listitem").first()).toBeVisible();
   await expect(hero.getByRole("link", { name: t.ui.home.now.see })).toHaveAttribute("href", paths.incident("inc-1001"));
-  await expect(page.getByText(t.ui.home.now.affected)).toBeVisible();
+  // 提问框紧跟着，在第一屏里；现成的问题问的是这一件
+  const ask = (await hero.locator(".hero-ask input").boundingBox())!;
+  expect(ask.y + ask.height).toBeLessThan(900);
+  await hero.locator(".hero-ask .chip").first().click();
+  await expect(page.getByRole("textbox")).toHaveValue(/inc-1001/);
   await shoot(page, "总览-出事时");
 });
 

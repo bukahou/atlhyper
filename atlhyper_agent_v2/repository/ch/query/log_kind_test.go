@@ -59,6 +59,26 @@ func (c *kindClient) containerCount(t *testing.T) sentQuery {
 	return c.sent[i]
 }
 
+// 只要容器输出：列表、总数、柱图都只取没有服务名的（分布那几条说的是整段时间，不跟着筛）
+func TestQuery_ContainerOnly(t *testing.T) {
+	client := &kindClient{db: sqliteDB(t)}
+	repo := NewLogQueryRepository(client)
+	if _, err := repo.QueryLogs(context.Background(), repository.LogQueryOptions{ContainerOnly: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.QueryHistogram(context.Background(), repository.LogQueryOptions{ContainerOnly: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range client.sent {
+		if strings.Contains(q.text, "FROM otel_logs") && !strings.Contains(q.text, "AS value") && !strings.Contains(q.text, "ServiceName = ''") {
+			t.Errorf("没有只取容器输出：\n%s", q.text)
+		}
+	}
+	if len(client.sent) == 0 {
+		t.Error("没有发出查询")
+	}
+}
+
 // 只要应用日志：列表与总数都在查询条件里排除没有服务名的（⛔ 不是查出来再删）；另给同样条件下没给的容器日志有几条，
 // 这个数不看关键词（看了就能逐个试出容器日志的正文里有没有某个词）
 func TestQueryLogs_AppOnly(t *testing.T) {

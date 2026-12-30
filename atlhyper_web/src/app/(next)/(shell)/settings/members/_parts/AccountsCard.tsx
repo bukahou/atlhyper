@@ -9,11 +9,13 @@ import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Dot, Tag } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
 import { Card } from "@/ui/primitives/layout";
 import { Icon } from "@/ui/primitives/icons";
 import { LockedAction } from "@/ui/states/Locked";
 
 export interface AccountHandlers {
+  onAdd: () => void;
   onIssue: (a: ServiceAccountView) => void;
   onEdit: (a: ServiceAccountView) => void;
   onEnabled: (a: ServiceAccountView, enabled: boolean) => void;
@@ -31,7 +33,12 @@ export function AccountsCard({ accounts, maxLevel, maxActiveTokens, real, ...h }
   const entry = useQuery(ownProgramsQuery(real ? userId : undefined)).data; // 令牌用在哪个地址，与「我的账号」里写的同一份
   const statusText = { active: s.statusActive, expired: s.statusExpired, revoked: s.statusRevoked } as const;
   return (
-    <Card title={m.accounts} aside={<span>{fill(m.accountsAside, { level: `${maxLevel} · ${names[maxLevel]}` })}</span>}>
+    <Card title={m.accounts} aside={
+        <>
+          {real ? <Btn small icon="plus" onClick={h.onAdd}>{m.newServiceAccount}</Btn> : <LockedAction need="user.manage">{m.newServiceAccount}</LockedAction>}
+          <Hint>{fill(m.accountsAside, { level: `${maxLevel} · ${names[maxLevel]}` })}</Hint>
+        </>
+      }>
       {entry && <p className="card-bd sm mut">{entry.enabled ? fill(t.ui.programs.serviceAccounts.endpoint, { url: entry.endpoint }) : t.ui.programs.serviceAccounts.off}</p>}
       {accounts.length === 0 ? (
         <div className="empty">{s.empty}{t.ui.join.stop + t.ui.join.sentence}{s.emptyHint}</div>
@@ -73,7 +80,7 @@ export function AccountsCard({ accounts, maxLevel, maxActiveTokens, real, ...h }
                       <Btn small onClick={() => h.onIssue(a)} disabled={!a.canIssueToken} title={a.canIssueToken ? undefined : fill(s.tokenLimitReached, { max: maxActiveTokens })}>{s.issueToken}</Btn>
                       <Btn small onClick={() => h.onEdit(a)}>{t.ui.common.edit}</Btn>
                       <Btn small onClick={() => h.onEnabled(a, !a.enabled)}>{a.enabled ? m.disable : m.enable}</Btn>
-                      <Btn small variant="ghost" onClick={() => h.onDelete(a)}>{t.ui.common.delete}</Btn>
+                      <span className="end"><Btn small variant="ghost" onClick={() => h.onDelete(a)}>{t.ui.common.delete}</Btn></span>
                     </>
                   ) : (
                     <>

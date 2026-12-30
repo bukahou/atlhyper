@@ -65,6 +65,7 @@ func TestLogsAndTraces_MatchSpec(t *testing.T) {
 		command.ActionQueryLogs + "/" + command.LogsList: filled(t, &queryResult, func(q *logmodel.QueryResult) {
 			for i := range q.Logs {
 				q.Logs[i].Level = logmodel.LevelOf(q.Logs[i].Severity)
+				q.Logs[i].Attributes = map[string]string{"method": "GET", "path": "/orders", "status": "503", "duration_ms": "5"}
 			}
 		}),
 		command.ActionQueryLogs + "/" + command.LogsHistogram:     filled(t, &histogram, nil),
@@ -76,12 +77,10 @@ func TestLogsAndTraces_MatchSpec(t *testing.T) {
 			}
 		}),
 	}}
-	var summary logmodel.Summary
-	contract.Fill(&summary)
 	var recent []apm.TraceSummary
 	contract.Fill(&recent)
 	clientErrors(&recent)
-	h := NewObserveHandler(ops, otelQueryStub{otel: &cluster.OTelSnapshot{LogsSummary: &summary, RecentTraces: recent}})
+	h := NewObserveHandler(ops, otelQueryStub{otel: &cluster.OTelSnapshot{RecentTraces: recent}})
 
 	serve := func(handle http.HandlerFunc, method, target, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, target, strings.NewReader(body))
@@ -96,7 +95,6 @@ func TestLogsAndTraces_MatchSpec(t *testing.T) {
 	}{
 		{http.MethodPost, "/api/v2/observe/logs/query", "/api/v2/observe/logs/query", `{"cluster_id":"c1","since":"1h","limit":50}`, h.LogsQuery},
 		{http.MethodGet, "/api/v2/observe/logs/histogram", "/api/v2/observe/logs/histogram?cluster_id=c1&since=1h", "", h.LogsHistogram},
-		{http.MethodGet, "/api/v2/observe/logs/summary", "/api/v2/observe/logs/summary?cluster_id=c1", "", h.LogsSummary},
 		{http.MethodGet, "/api/v2/observe/traces", "/api/v2/observe/traces?cluster_id=c1&time_range=1h", "", h.TracesList},
 		{http.MethodGet, "/api/v2/observe/traces", "/api/v2/observe/traces?cluster_id=c1", "", h.TracesList},
 		{http.MethodGet, "/api/v2/observe/traces/correlations", "/api/v2/observe/traces/correlations?cluster_id=c1&service=shop&mode=latency", "", h.TracesCorrelations},
@@ -140,8 +138,7 @@ func TestSnapshotMissing_SeparatesFailureFromAbsence(t *testing.T) {
 		{otelQueryStub{}, http.StatusNotFound},
 	} {
 		for path, handle := range map[string]http.HandlerFunc{
-			"/api/v2/observe/logs/summary": NewObserveHandler(outputOps{}, c.stub).LogsSummary,
-			"/api/v2/observe/traces":       NewObserveHandler(outputOps{}, c.stub).TracesList,
+			"/api/v2/observe/traces": NewObserveHandler(outputOps{}, c.stub).TracesList,
 		} {
 			rec := httptest.NewRecorder()
 			handle(rec, httptest.NewRequest(http.MethodGet, path+"?cluster_id=c1", nil))
@@ -167,7 +164,7 @@ func TestServiceSeriesAndTraceDetail_MatchSpec(t *testing.T) {
 			}
 			for _, id := range []string{"r1", "r2", "r3"} {
 				repeated := d.Spans[0]
-				repeated.SpanId, repeated.ParentSpanId, repeated.StatusCode, repeated.Error = id, "p", "Unset", nil
+				repeated.SpanId, repeated.ParentSpanId, repeated.StatusCode, repeated.Error = id, "x", "Unset", nil
 				d.Spans = append(d.Spans, repeated)
 			}
 		}),
@@ -207,23 +204,8 @@ func TestServiceSeriesAndTraceDetail_MatchSpec(t *testing.T) {
 		t.Fatalf("trace detail：%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertValid(t, http.MethodGet, "/api/v2/observe/traces/{id}", http.StatusOK, rec.Body.Bytes())
-	// 连着重复的几段由后端找好
-	if !strings.Contains(rec.Body.String(), `"repeats":[{"firstSpanId":"r1","count":3,`) {
-		t.Errorf("没有给出重复的几段：%s", rec.Body)
-	}
-}
-
-// 旧版 Agent 在没有日志时把纪元起点当作最新时间：照 null 给出去，不改快照里的原件
-func TestLogsSummary_EpochLatestAtIsNull(t *testing.T) {
-	epoch := time.Unix(0, 0).UTC()
-	summary := logmodel.Summary{SeverityCounts: map[string]int64{}, TopServices: []logmodel.ServiceCount{}, LatestAt: &epoch}
-	h := NewObserveHandler(outputOps{}, otelQueryStub{otel: &cluster.OTelSnapshot{LogsSummary: &summary}})
-	rec := httptest.NewRecorder()
-	h.LogsSummary(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/logs/summary?cluster_id=c1", nil))
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"latestAt":null`) {
-		t.Fatalf("%d %s", rec.Code, rec.Body)
-	}
-	if summary.LatestAt != &epoch {
-		t.Error("快照里的原件不该被改")
+	// 挨着的同一种小调用由后端收好
+	if !strings.Contains(rec.Body.String(), `"runs":[{"first":"r1","count":3,`) {
+		t.Errorf("没有给出收成一行的几步：%s", rec.Body)
 	}
 }

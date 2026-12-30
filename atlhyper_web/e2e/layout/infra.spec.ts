@@ -2,6 +2,8 @@
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { infraData } from "../data/infra";
+import { expectFits } from "../support/fits";
+import { addProbe } from "../support/page-checks";
 import { expect, test } from "../support/test";
 import { contentHeights, tops } from "./support";
 
@@ -19,12 +21,24 @@ test("切换页签：整排页签的位置不变，标题在页签下面跟着�
   }
 });
 
-test("硬件都正常：只占一行", async ({ page: p, app, backend }) => {
-  const h = infraData["GET /api/v2/observe/metrics/hardware"];
-  backend.on("GET /api/v2/observe/metrics/hardware", { ...h, data: { ...h.data, issues: [] } });
+const MACHINES = "GET /api/v2/observe/machines";
+type Rows = (typeof infraData)[typeof MACHINES];
+const rowsOf = (change: (r: Rows["rows"][number]) => Partial<Rows["rows"][number]>): Rows => ({ ...infraData[MACHINES], rows: infraData[MACHINES].rows.map((r) => ({ ...r, ...change(r) })) });
+
+test("节点与机器一张表：有事的在前，每一样事写在那一行；最满的盘不是系统盘时写是哪一块；不占一屏的说明", async ({ page: p, app, t }) => {
   await app.open(paths.infra());
-  const card = p.locator(".card", { hasText: "21" }).filter({ has: p.locator(".card-ln") });
-  expect((await card.boundingBox())!.height).toBeLessThan(50);
+  const s = t.ui.infra;
+  const rows = p.getByRole("table", { name: s.nodes.title }).getByRole("link");
+  await expect(rows).toHaveCount(infraData[MACHINES].rows.length);
+  expect(await rows.locator(".nm b").allTextContents()).toEqual(infraData[MACHINES].rows.map((r) => r.name));
+  await expect(p.getByText(fill(s.nodes.someTroubled, { n: 9, bad: 4 }))).toBeVisible();
+  const row = (name: string) => rows.filter({ hasText: name });
+  for (const text of [s.nodes.status.memory_tight, s.hardware.parts.disk_await, fill(t.ui.machines.scripts.failed, { n: 1 })]) await expect(row("report-vm")).toContainText(text);
+  await expect(row("node-2")).toContainText(fill(s.nic.tags.dropped, { n: 2 }));
+  await expect(row("node-3")).toContainText("/mnt/data");
+  await expect(row("node-3")).toContainText(s.nodes.status.ok);
+  // 第一屏就是它：表头在标题与结论下面，不隔着别的卡片
+  expect((await p.getByRole("table", { name: s.nodes.title }).boundingBox())!.y).toBeLessThan(420);
 });
 
 /** 装了遥测、一台节点都没有读数时后端给的样子：平均与最高为空，有几台照 K8s 的 */
@@ -35,9 +49,8 @@ function noNodeReadings(total: number | null, online: number | null) {
 
 for (const [name, total, online] of [["K8s 知道有几台", 4, 3], ["有几台也不知道", null, null]] as const) {
   test(`没有节点读数、${name}：写「—」，不写 0%，也不写 0 台在线`, async ({ page: p, app, backend, t }) => {
-    const nodes = infraData["GET /api/v2/observe/metrics/nodes"];
     backend.on("GET /api/v2/observe/metrics/summary", noNodeReadings(total, online));
-    backend.on("GET /api/v2/observe/metrics/nodes", { ...nodes, data: [] });
+    backend.on(MACHINES, { rows: [], troubled: 0, hardwareChecks: 0, nodesMissing: false });
     await app.open(paths.infra());
     const s = t.ui.infra;
     for (const label of [s.stats.cpu, s.stats.memory, s.stats.disk]) {
@@ -45,36 +58,35 @@ for (const [name, total, online] of [["K8s 知道有几台", 4, 3], ["有几台�
       await expect(stat).toContainText("—");
       await expect(stat).not.toContainText("0%");
     }
-    const card = p.locator(".card", { has: p.getByRole("heading", { name: s.nodes.title, exact: true }) }).first();
-    await expect(card.getByText(s.nodes.empty)).toBeVisible();
-    const counted = card.getByText(/在线/);
-    if (total === null) await expect(counted).toHaveCount(0);
-    else await expect(counted).toHaveText(fill(s.nodes.someOffline, { total, online: online! }));
+    await expect(p.locator(".fleet").getByText(s.nodes.empty)).toBeVisible();
   });
 }
 
-test("各台节点上装着 Agent、却一直没送到：节点表空着的地方说多半是连不到 Station", async ({ page: p, app, backend, t }) => {
-  const summary = noNodeReadings(4, 4);
+test("K8s 里有、却没有读数的节点照列：不在线的说不在线，⛔ 不写成 0%；都没送到时说多半是连不到 Station", async ({ page: p, app, backend, t }) => {
+  const summary = noNodeReadings(2, 1);
+  const s = t.ui.infra.nodes;
   backend.on("GET /api/v2/observe/metrics/summary", { ...summary, data: { ...summary.data, nodeMetricsOverdue: true } });
-  backend.on("GET /api/v2/observe/metrics/nodes", { ...infraData["GET /api/v2/observe/metrics/nodes"], data: [] });
+  const none = { gauges: { items: [], absent: [] }, tempC: null, nic: null, pods: null, issues: [] };
+  const [a, b] = infraData[MACHINES].rows.filter((r) => !r.outside);
+  backend.on(MACHINES, { ...infraData[MACHINES], troubled: 1, rows: [{ ...a, ...none, tone: "crit", status: { tone: "crit", code: "offline" } }, { ...b, ...none, tone: "unknown", status: { tone: "unknown", code: "unknown" } }] } as Rows);
   await app.open(paths.infra());
-  await expect(p.getByText(t.ui.infra.nodes.emptyUnheard)).toBeVisible();
+  const rows = p.getByRole("table", { name: s.title }).getByRole("link");
+  await expect(rows.nth(0)).toContainText(s.status.offline);
+  await expect(rows.nth(1)).toContainText(s.status.unknown);
+  await expect(rows.filter({ hasText: "0%" })).toHaveCount(0);
+  await expect(p.getByText(s.emptyUnheard)).toBeVisible();
 });
 
 test("刚装好的头一分钟：CPU 写还没有数，不写 0%；内存、磁盘照常", async ({ page: p, app, backend, t }) => {
   const summary = infraData["GET /api/v2/observe/metrics/summary"];
-  const nodes = infraData["GET /api/v2/observe/metrics/nodes"];
   backend.on("GET /api/v2/observe/metrics/summary", { ...summary, data: { ...summary.data, avgCpuPct: null, maxCpuPct: null, cpuPending: true } });
-  backend.on("GET /api/v2/observe/metrics/nodes", { ...nodes, data: nodes.data.map((n) => ({ ...n, cpu: { ...n.cpu, usagePct: 0 }, pending: ["cpu", "disks", "networks"] })) });
+  backend.on(MACHINES, rowsOf((r) => ({ gauges: { items: r.gauges.items.filter((g) => g.key !== "cpu"), absent: [{ key: "cpu", reason: "pending" }] } })));
   await app.open(paths.infra());
   const s = t.ui.infra;
   const cpu = p.locator(".card.stat", { hasText: s.stats.cpu }).first();
   await expect(cpu).toContainText(s.stats.cpuNotYet);
   await expect(cpu).not.toContainText("0%");
-  const card = p.locator(".card", { has: p.getByRole("heading", { name: s.nodes.title, exact: true }) }).first();
-  await expect(card.getByText(s.nodes.notYet, { exact: true })).toHaveCount(nodes.data.length);
-  await app.open(paths.home());
-  await expect(p.locator(".node-grid").getByText(s.nodes.notYet, { exact: true }).first()).toBeVisible();
+  await expect(p.locator(".fleet").getByText(s.nodes.notYet, { exact: true })).toHaveCount(infraData[MACHINES].rows.length);
 });
 
 test("命名空间很多：先列 12 个，另外的点开", async ({ page: p, app, backend, t }) => {
@@ -91,17 +103,47 @@ test("命名空间很多：先列 12 个，另外的点开", async ({ page: p, a
 test.describe("容量", () => {
   const list = infraData["GET /api/v2/capacity/forecasts"];
 
-  test("申请不够的：数字卡只点名两个，四张卡一样高、不被名单撑高", async ({ page: p, app, backend }) => {
-    const items = ["orders-database-primary", "recommendation-engine-worker"].map((name) => ({ kind: "Deployment" as const, namespace: "shop", name, label: `shop/${name}` }));
-    backend.on("GET /api/v2/capacity/forecasts", { ...list, summary: { ...list.summary, underRequested: { count: 17, items } } });
+  test("先一句话说哪个最先不够，再是图与表；没有贴着上限的、没有方案时不出那两块；申请掉多少写在申请那张表上面", async ({ page: p, app, backend, t }) => {
+    const s = t.ui.capacity;
+    const sizing = infraData["GET /api/v2/capacity/rightsizing"];
+    backend.on("GET /api/v2/capacity/forecasts", { ...list, nearLimit: { ...list.nearLimit, total: 0, items: [] } });
+    backend.on("GET /api/v2/capacity/rightsizing", { ...sizing, plans: [] });
     await app.open(paths.capacity());
-    const cards = p.locator(".card.stat");
-    await expect(cards.last()).toContainText("17");
-    await expect(cards.last()).toContainText("shop/orders-database-primary");
-    for (const c of await cards.all()) expect((await c.boundingBox())!.height).toBeLessThan(140);
+    await expect(p.locator(".cap-req")).toContainText(`${Math.round(list.summary.requestedPct!)}%`);
+    await expect(p.locator("main .card.stat")).toHaveCount(0);
+    await expect(p.locator("main .card h2")).toHaveText([s.forecasts.title, s.rightsizing.title]);
+    const line = (await p.locator(".ai-line").boundingBox())!;
+    const chart = (await p.locator(".card.cc").first().boundingBox())!;
+    expect(line.y + line.height).toBeLessThanOrEqual(chart.y);
+    expect(chart.y + chart.height).toBeLessThan(900);
   });
 
-  test("内存一直贴着上限的容器：哪个、还差多少、上限、多久了、还涨不涨；多的写一共几个，没有的写没有", async ({ page: p, app, backend, t }) => {
+  test("申请的和实际用的：先列十二个，其余点开；先后照后端给的", async ({ page: p, app, backend, t }) => {
+    const sizing = infraData["GET /api/v2/capacity/rightsizing"];
+    const items = Array.from({ length: 20 }, (_, i) => ({ ...sizing.items[0], workload: { ...sizing.items[0].workload, name: `svc-${i}` } }));
+    backend.on("GET /api/v2/capacity/rightsizing", { ...sizing, items });
+    await app.open(paths.capacity());
+    const rows = p.getByRole("table", { name: t.ui.capacity.rightsizing.title }).locator(".tr:not(.th)");
+    await expect(rows).toHaveCount(12);
+    await expect(rows.first()).toContainText("svc-0");
+    await p.locator(".cap-size .more-rows").click();
+    await expect(rows).toHaveCount(20);
+  });
+
+  for (const language of ["zh", "ja", "en"] as const) {
+    test.describe(language, () => {
+      test.use({ language });
+      test("手机宽度不横着滚", async ({ page: p, app }) => {
+        await addProbe(p);
+        await p.setViewportSize({ width: 390, height: 844 });
+        await app.open(paths.capacity());
+        await expectFits(p);
+        for (const block of [".cap-eta", ".cap-near", ".cap-size"]) expect(await p.locator(`${block} .tblwrap`).evaluate((el) => el.scrollWidth - el.clientWidth), block).toBe(0);
+      });
+    });
+  }
+
+  test("内存一直贴着上限的容器：哪个、还差多少、上限、多久了、还涨不涨；多的写一共几个，没有时整块不出现", async ({ page: p, app, backend, t }) => {
     const s = t.ui.capacity.nearLimit;
     const [one] = list.nearLimit.items;
     const items = Array.from({ length: 10 }, (_, i) => (i === 0 ? { ...one, name: "recommendation-engine-worker", type: "deployment", pods: 3, rising: true } : { ...one, name: `orders-${i}` }));
@@ -116,7 +158,7 @@ test.describe("容量", () => {
 
     backend.on("GET /api/v2/capacity/forecasts", { ...list, nearLimit: { ...list.nearLimit, total: 0, items: [] } });
     await app.open(paths.capacity());
-    await expect(card).toContainText(s.none);
+    await expect(card).toHaveCount(0);
   });
 
   test("多久会用完：说明只写一行，左边的图与右边的表差不多高", async ({ page: p, app, backend }) => {
@@ -152,11 +194,49 @@ test("容量页：刚装好、实际用量还不满一天的，照实写在采�
   const list = infraData["GET /api/v2/capacity/forecasts"];
   const sizing = infraData["GET /api/v2/capacity/rightsizing"];
   const hours = String(list.params.minUsageHours);
-  for (const [tooShort, note, line] of [[5, s.stats.tooShortNote, s.rightsizing.tooShort], [0, s.stats.notComparableNote, s.rightsizing.noUsage]] as const) {
+  for (const [tooShort, line] of [[5, s.rightsizing.tooShort], [0, s.rightsizing.noUsage]] as const) {
     backend.on("GET /api/v2/capacity/forecasts", { ...list, summary: { ...list.summary, compared: 0, tooShort } });
     backend.on("GET /api/v2/capacity/rightsizing", { ...sizing, items: [], rest: { fine: 0, noData: 7, tooShort } });
     await app.open(paths.capacity());
-    await expect(page.getByText(note.replace("{hours}", hours), { exact: true })).toHaveCount(2);
     await expect(page.getByText(line.replace("{hours}", hours))).toBeVisible();
   }
 });
+
+test("K8s 资源：说明收进「？」；正常的不标绿，认得出是哪个服务的带它的图标，镜像写到看得出是哪一版", async ({ page: p, app }) => {
+  await app.open(paths.resources("deployment"));
+  const rows = p.locator(".kind-list .tr:not(.th)");
+  await expect(rows.first()).toContainText("checkout");
+  await expect(rows.first().locator(".nm > .dot")).toHaveClass(/warn/);
+  await expect(p.locator(".kind-list .dot.ok, .kind-list .tag.ok")).toHaveCount(0);
+  await expect(rows.first().locator(".tile")).toHaveCount(1);
+  await expect(rows.first()).toContainText("checkout:3.5.6-abc1234");
+  await expect(rows.first().getByTitle(/^registry\.example\.com/)).toHaveCount(1);
+  await expect(p.locator("main .ph")).toHaveCount(0);
+});
+
+test("K8s 资源：2560 宽时左边的分类不跟着变宽，表铺满", async ({ page: p, app }) => {
+  await p.setViewportSize({ width: 2560, height: 1200 });
+  await app.open(paths.resources("deployment"));
+  const kinds = (await p.locator(".kinds").boundingBox())!;
+  const table = (await p.locator(".kind-list").boundingBox())!;
+  expect(kinds.width).toBeLessThan(260);
+  expect(table.width).toBeGreaterThan(1700);
+});
+
+for (const language of ["zh", "ja", "en"] as const) {
+  test.describe(language, () => {
+    test.use({ language });
+    test("K8s 资源：手机宽度不横着滚，每个值前面写着是什么", async ({ page: p, app, t }) => {
+      await addProbe(p);
+      await p.setViewportSize({ width: 390, height: 844 });
+      for (const kind of ["deployment", "pod", "event"]) {
+        await app.open(paths.resources(kind));
+        await expect(p.locator(".kind-list .tr:not(.th)").first()).toBeVisible();
+        await expectFits(p);
+        expect(await p.locator(".kind-list .tblwrap").evaluate((el) => el.scrollWidth - el.clientWidth), kind).toBe(0);
+      }
+      await app.open(paths.resources("deployment"));
+      await expect(p.locator(".kind-list .tr:not(.th)").first().getByText(t.ui.resources.cols.ready, { exact: true })).toBeVisible();
+    });
+  });
+}

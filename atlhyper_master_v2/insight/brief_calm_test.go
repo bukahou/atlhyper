@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model_v3/apm"
 )
 
 // calmStub 平时那一块的数据来源：都读得到、什么事都没有；要哪一样不一样就改哪一样
@@ -20,13 +20,11 @@ type calmStub struct {
 	sig       *model.OverviewSignals
 	slo       *model.SLOSummary
 	fresh     *model.FreshnessResponse
-	nodes     []model.NodeMetricsView
-	releases  []model.ChangeRow
 	domains   []model.DomainSLOResponseV2
 	services  []model.ServiceRow
 	nearLimit []aiops.MemoryNearLimit
 
-	ovErr, sigErr, freshErr, riskErr, nodesErr, domainsErr, servicesErr error
+	ovErr, sigErr, freshErr, riskErr, domainsErr, servicesErr error
 }
 
 func freshness(k8s, metricsStatus model.FreshnessStatus) *model.FreshnessResponse {
@@ -55,14 +53,8 @@ func (s *calmStub) GetSLOSummary(context.Context, string) (*model.SLOSummary, er
 func (s *calmStub) GetSignalFreshness(context.Context, string) (*model.FreshnessResponse, error) {
 	return s.fresh, s.freshErr
 }
-func (s *calmStub) ListNodeMetricsViews(context.Context, string) ([]model.NodeMetricsView, error) {
-	return s.nodes, s.nodesErr
-}
-func (s *calmStub) ListChangeRows(context.Context, model.ChangeListQuery) (*model.ChangeRowsResponse, error) {
-	return &model.ChangeRowsResponse{Rows: s.releases}, nil
-}
 
-func (s *calmStub) ListServiceRows(context.Context, string, *model.APMWindow, *string) (*model.ServiceListView, error) {
+func (s *calmStub) ListServiceRows(context.Context, string, *model.APMWindow, apm.ServiceScope) (*model.ServiceListView, error) {
 	rows := s.services
 	for i := len(rows); i < 18 && s.services == nil; i++ {
 		rows = append(rows, model.ServiceRow{Name: fmt.Sprintf("svc-%d", i), Namespace: "shop", Status: stOK})
@@ -72,7 +64,7 @@ func (s *calmStub) ListServiceRows(context.Context, string, *model.APMWindow, *s
 
 func (s *calmStub) MemoryNearLimit(string) []aiops.MemoryNearLimit { return s.nearLimit }
 
-func (s *calmStub) GetSLODomains(context.Context, string, string) (*model.SLODomainsResponseV2, error) {
+func (s *calmStub) GetSLODomains(context.Context, string, string, string) (*model.SLODomainsResponseV2, error) {
 	return &model.SLODomainsResponseV2{Domains: s.domains}, s.domainsErr
 }
 
@@ -165,17 +157,17 @@ func kpiOf(t *testing.T, b *model.OverviewBrief, key string) model.BriefKPI {
 
 // with 前面都是 v、最后几个换成 tail
 func with(v float64, tail ...float64) []*float64 {
-	out := flat(kpiMinutes, v)
+	out := flat(minutesShown, v)
 	for i := range tail {
-		out[kpiMinutes-len(tail)+i] = &tail[i]
+		out[minutesShown-len(tail)+i] = &tail[i]
 	}
 	return out
 }
 
 func minutesTo(end time.Time) []time.Time {
-	out := make([]time.Time, kpiMinutes)
+	out := make([]time.Time, minutesShown)
 	for i := range out {
-		out[i] = end.Add(-time.Duration(kpiMinutes-1-i) * time.Minute)
+		out[i] = end.Add(-time.Duration(minutesShown-1-i) * time.Minute)
 	}
 	return out
 }
@@ -195,8 +187,8 @@ func TestCalm_KPIs(t *testing.T) {
 	if k := kpiOf(t, b, "p95"); *k.Value != 91 || k.Note.Code != CodeKPIHourMs || k.Note.Params["lowMs"] != 80.0 {
 		t.Errorf("P95 带这一小时的范围：%+v", k)
 	}
-	if len(b.Calm.KPIs) != 4 {
-		t.Errorf("四个数：%+v", b.Calm.KPIs)
+	if len(b.Calm.KPIs) != 3 {
+		t.Errorf("三个数：%+v", b.Calm.KPIs)
 	}
 
 	// 涨了一大截：说变慢；耗时只分很少几档的只是估的，不说
@@ -220,7 +212,7 @@ func TestCalm_KPIs(t *testing.T) {
 		t.Errorf("接近 0：%+v", k)
 	}
 	// 点太少：不比
-	s.sig.P95Ms = make([]*float64, kpiMinutes)
+	s.sig.P95Ms = make([]*float64, minutesShown)
 	s.sig.P95Ms[59] = s.sig.RPS[0]
 	if k := kpiOf(t, s.brief(t), "p95"); k.Note.Code != CodeKPITooShort {
 		t.Errorf("点太少：%+v", k)
@@ -231,52 +223,8 @@ func TestCalm_KPIs(t *testing.T) {
 	}
 }
 
-func TestCalm_BusiestNode(t *testing.T) {
-	node := func(name string, mem, disk float64, tone model.Tone) model.NodeMetricsView {
-		i := 0
-		return model.NodeMetricsView{NodeMetrics: metrics.NodeMetrics{NodeName: name, Memory: metrics.NodeMemory{UsagePct: mem}, Disks: []metrics.NodeDisk{{UsagePct: disk}}},
-			PrimaryDiskIndex: &i, Status: model.ViewStatus{Tone: tone}}
-	}
-	s := calm()
-	s.nodes = []model.NodeMetricsView{node("node-1", 42, 30, model.ToneOK), node("node-2", 20, 88, model.ToneWarn)}
-	if k := kpiOf(t, s.brief(t), "node"); *k.Value != 88 || k.Of != "disk" || k.Note.Code != CodeKPINodeTight || k.Note.Params["node"] != "node-2" {
-		t.Errorf("用得最多的一处：%+v", k)
-	}
-	s.nodes = s.nodes[:1]
-	if k := kpiOf(t, s.brief(t), "node"); *k.Value != 42 || k.Of != "memory" || k.Note.Code != CodeKPINodeOK {
-		t.Errorf("还够用：%+v", k)
-	}
-	s.nodes, s.nodesErr = nil, errors.New("busy")
-	if b := s.brief(t); kpiOf(t, b, "node").Value != nil || b.Unavailable[0] != model.BriefPartNodes {
-		t.Errorf("读不到节点：%+v", b)
-	}
-}
-
-func TestCalm_Curve(t *testing.T) {
-	s := calm()
-	s.sig.Minutes = minutesTo(briefNow)
-	s.sig.P95Ms = with(60, 60, 310, 320, 290, 60, 60)
-	s.releases = []model.ChangeRow{{ID: "r1", At: "2026-11-30T05:20:00Z", Items: []model.ChangeItem{{Entity: model.ChangeEntity{Name: "checkout"}}}},
-		{ID: "r2", At: "2026-11-30T05:10:00Z", Release: &model.ChangeRelease{App: "shop"}, Items: []model.ChangeItem{{}, {}}}}
-	c := s.brief(t).Calm.Curve
-	if c.Usual == nil || c.Usual.LowMs != 60 || c.Usual.HighMs != 60 || len(c.Minutes) != kpiMinutes || len(c.P95Ms) != kpiMinutes {
-		t.Fatalf("范围：%+v", c)
-	}
-	if c.Peak == nil || c.Peak.Ms != 320 || c.Peak.Minutes != 3 || !c.Peak.Back || c.Peak.At != "2026-11-30T05:29:00Z" {
-		t.Errorf("最高那一处：%+v", c.Peak)
-	}
-	if len(c.Releases) != 2 || c.Releases[0].Name != "checkout" || c.Releases[1].Name != "shop" {
-		t.Errorf("发布：%+v", c.Releases)
-	}
-	s.sig.P95Ms = with(60, 60, 400)
-	if p := s.brief(t).Calm.Curve.Peak; p == nil || p.Back {
-		t.Errorf("还没回来：%+v", p)
-	}
-	s.sig.P95Ms = with(60, 70, 60)
-	if p := s.brief(t).Calm.Curve.Peak; p != nil {
-		t.Errorf("没有明显的尖就不写：%+v", p)
-	}
-}
+// minutesShown 全站的三条序列是最近 1 小时每分钟一点
+const minutesShown = 60
 
 func ptrInt(v int64) *int64 { return &v }
 

@@ -32,6 +32,9 @@ func histogramOf(g *gathered, step int64, p command.QueryLogsParams) *logmodel.H
 				containers += l.Count
 				continue
 			}
+			if p.Kind == command.LogKindContainer && l.Service != "" {
+				continue
+			}
 			cells[cell{bucketOf(l.Hour, step), l.Severity}] += l.Count
 			services[serviceEnv{l.Service, l.Environment}] += l.Count
 			namespaces[nsEnv{l.Namespace, l.Environment}] += l.Count

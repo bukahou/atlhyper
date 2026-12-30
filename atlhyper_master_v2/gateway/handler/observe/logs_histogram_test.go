@@ -81,9 +81,34 @@ func TestLogsHistogram_AppOnly(t *testing.T) {
 	if _, ops := serveHistogram(middleware.RoleOperator, "&kind=app&query=x"); ops.params["kind"] != command.LogKindApp {
 		t.Errorf("看得到容器日志的人也能只要应用日志：%v", ops.params["kind"])
 	}
-	for _, bad := range []string{"&kind=all", "&kind=container"} {
-		if rec, ops := serveHistogram(middleware.RoleViewer, bad+"&query=x"); rec.Code != http.StatusBadRequest || ops.params != nil {
-			t.Errorf("%s 不收：%d", bad, rec.Code)
-		}
+	if rec, ops := serveHistogram(middleware.RoleViewer, "&kind=all&query=x"); rec.Code != http.StatusBadRequest || ops.params != nil {
+		t.Errorf("别的写法不收：%d", rec.Code)
+	}
+	// 只看容器输出：数几条谁都能看；按关键词数等于在读正文，要看得到容器日志的人
+	if rec, ops := serveHistogram(middleware.RoleMember, "&kind=container"); rec.Code != http.StatusOK || ops.params["kind"] != command.LogKindContainer {
+		t.Errorf("只数容器输出：%d %v", rec.Code, ops.params["kind"])
+	}
+	if rec, ops := serveHistogram(middleware.RoleViewer, "&kind=container&query=x"); rec.Code != http.StatusForbidden || ops.params != nil {
+		t.Errorf("按关键词数容器输出：%d", rec.Code)
+	}
+	if _, ops := serveHistogram(middleware.RoleViewer, "&query=x"); ops.params["kind"] != command.LogKindApp {
+		t.Errorf("按关键词数、没有点名：看不到容器日志的人只数应用日志，实际 %v", ops.params["kind"])
+	}
+	if rec, ops := serveHistogram(middleware.RoleOperator, "&kind=container&query=x"); rec.Code != http.StatusOK || ops.params["kind"] != command.LogKindContainer {
+		t.Errorf("看得到容器日志的人：%d %v", rec.Code, ops.params["kind"])
+	}
+}
+
+func TestLogSources(t *testing.T) {
+	n := int64(7)
+	h := &logmodel.HistogramResult{Total: 10, Services: []logmodel.ServiceEnvCount{{Service: "checkout", Count: 6}, {Service: "", Environment: "", Count: 3}, {Service: "", Environment: "dev", Count: 1}}}
+	if s := logSourcesOf("", h); *s.App != 6 || *s.Container != 4 {
+		t.Errorf("两类都数：%d %d", *s.App, *s.Container)
+	}
+	if s := logSourcesOf(command.LogKindApp, &logmodel.HistogramResult{Total: 6, ContainerLogs: &n}); *s.App != 6 || *s.Container != 7 {
+		t.Errorf("只数应用的：%d %d", *s.App, *s.Container)
+	}
+	if s := logSourcesOf(command.LogKindContainer, &logmodel.HistogramResult{Total: 4}); s.App != nil || *s.Container != 4 {
+		t.Errorf("只数容器输出时说不出应用有几条：%+v", s)
 	}
 }

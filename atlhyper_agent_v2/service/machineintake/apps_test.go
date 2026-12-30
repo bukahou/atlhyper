@@ -18,9 +18,12 @@ import (
 	"AtlHyper/model_v3/machine"
 )
 
+// clockAt 钟停在这里：上限按整分钟算，机器慢时一条测试会跨过去
+var clockAt = time.Date(2026, 12, 30, 9, 0, 20, 0, time.UTC)
+
 func traceBatch(t *testing.T, id, machineID string, spans int, service ...string) agentproto.MachineBatch {
 	t.Helper()
-	list, at := make([]*trace.Span, spans), uint64(time.Now().UnixNano())
+	list, at := make([]*trace.Span, spans), uint64(clockAt.UnixNano())
 	for i := range list {
 		one := bytes.Repeat([]byte{byte(i), byte(i >> 8), id[0], 1}, 4)
 		list[i] = &trace.Span{TraceId: one, SpanId: one[:8], Name: "GET /pay", StartTimeUnixNano: at, EndTimeUnixNano: at,
@@ -40,6 +43,8 @@ func traceBatch(t *testing.T, id, machineID string, spans int, service ...string
 // 应用的交到它自己的口、整理过；狂打的只丢它自己那台的，别的机器照收，机器自己的指标也照收
 func TestForward_Apps(t *testing.T) {
 	c, f := startCollector(t)
+	now := clockAt
+	f.now = func() time.Time { return now }
 	f.machines = "127.0.0.1:1" // 应用的不走机器自己的那个口
 	send := func(b agentproto.MachineBatch) string {
 		return f.Forward(t.Context(), []agentproto.MachineBatch{b})[0].Outcome
@@ -74,20 +79,26 @@ func TestForward_Apps(t *testing.T) {
 	if got := send(traceBatch(t, "e", "m2", 100)); got != agentproto.OutcomeStored || len(f.MachineAppDrops()) != 1 {
 		t.Errorf("别的机器的：%s，没收的 %+v", got, f.MachineAppDrops())
 	}
-	for i := range 8 {
-		if got := send(traceBatch(t, string(rune('f'+i)), "m1", 6000)); got == agentproto.OutcomeLater {
-			if i < 5 {
-				t.Errorf("第 %d 批就让它晚点再送了", i)
-			}
-			return
+	// 一分钟里到得太多：前几批照收（超过上限的只丢那几段），再多的整批晚点再送；到了下一分钟又收
+	for i := range 6 {
+		want := agentproto.OutcomeStored
+		if i == 5 {
+			want = agentproto.OutcomeLater
+		}
+		if got := send(traceBatch(t, string(rune('f'+i)), "m1", 6000)); got != want {
+			t.Errorf("同一分钟里再来的第 %d 批：%s，want %s", i+1, got, want)
 		}
 	}
-	t.Error("一分钟里到得再多也照收")
+	now = now.Add(time.Minute)
+	if got := send(traceBatch(t, "k", "m1", 6000)); got != agentproto.OutcomeStored {
+		t.Errorf("过了一分钟再送：%s", got)
+	}
 }
 
 // 服务的名字每次换一个：一台机器上最多认这么多个，多的不收、数得出来；见过的照收，别的机器不受影响
 func TestForward_AppsTooManyNames(t *testing.T) {
 	_, f := startCollector(t)
+	f.now = func() time.Time { return clockAt }
 	send := func(id int, machineID, service string) {
 		t.Helper()
 		b := traceBatch(t, "n", machineID, 1, service)
@@ -107,7 +118,7 @@ func TestForward_AppsTooManyNames(t *testing.T) {
 	if drops := f.MachineAppDrops(); len(drops) != 1 || drops[0].Items != 1 || drops[0].Machine != "docker-m1" {
 		t.Errorf("多出来的那一个：%+v", drops)
 	}
-	if !f.names.admit("m1", "tomorrow", time.Now().Add(serviceNameKept+time.Minute)) {
+	if !f.names.admit("m1", "tomorrow", clockAt.Add(serviceNameKept+time.Minute)) {
 		t.Error("一天没见的还占着")
 	}
 }

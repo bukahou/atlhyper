@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 一类 K8s 资源的清单：名字前带状态点，按名字筛、只看不正常的（对已加载的数据即时筛）。
+ * 一类 K8s 资源的清单，各类同一套：不正常的在前（后端排好），名字前带状态点（只有不正常的上色），认得出是哪个服务的带它的图标。
+ * 手机上一行分几行写，每个值前面写上列名；按名字筛、只看不正常的（对已加载的数据即时筛）。
  * 点一行打开详情抽屉：打开的是谁记在地址的 open 参数里（namespace/name），别处可以直接链过来；浏览器「后退」关掉抽屉。
  * 每一类的列与取值在 lists/ 里定义。
  * 这一类这一轮没采到时按后端给的 collection 说（沿用上次 / 没采到），⛔ 不把没采到说成「没有」。
@@ -11,6 +12,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
+import { ServiceTile } from "@/ui/identity/Tile";
+import { useIdentity } from "@/ui/identity/useIdentity";
 import { Btn, Dot, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table, type Column } from "@/ui/primitives/table";
@@ -32,6 +35,8 @@ export interface KindRow {
   cells: Record<string, ReactNode>;
   /** 这一行对应的 K8s 对象（集群级的 namespace 为空）；没有的行点不开 */
   ref?: { namespace: string; name: string };
+  /** 这一行是跑着某个服务的工作负载：清单里有这个服务时，名字前面带它的图标 */
+  service?: boolean;
   /** 点不开的行（如 K8s 事件）按命名空间筛时用它 */
   namespace?: string;
 }
@@ -85,7 +90,7 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
         ? fill(s.latest, { total, count: all.length })
         : fill(s.total, { count: all.length });
   return (
-    <Card title={title} aside={<span>{aside}</span>} className="c12">
+    <Card title={title} aside={<span>{aside}</span>} className="c12 kind-list">
       {/* 整份快照旧了也在 collection 里（agent_silent），不再另挂 K8s 新鲜度，免得同一件事说两遍 */}
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={collectionEmpty(view, empty ?? s.empty, t.ui.states.collection.emptyWithNote)}>
         {() => (
@@ -104,8 +109,9 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
                     ...r.cells,
                     name: (
                       <span className="nm">
-                        <Dot tone={r.tone} />
-                        <b>{r.name}</b>
+                        <Dot tone={r.tone === "ok" ? "" : r.tone} />
+                        {r.service && <OwnTile row={r} />}
+                        <b title={r.name}>{r.name}</b>
                       </span>
                     ),
                   },
@@ -128,6 +134,11 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
       {open && <OpenDrawer target={{ kind, ...open }} rows={all} columns={columns} loaded={query.data !== undefined} onCommand={onCommand} onClose={closeDrawer} />}
     </Card>
   );
+}
+
+function OwnTile({ row }: { row: KindRow }) {
+  const of = useIdentity()({ name: row.name, namespace: row.ref?.namespace });
+  return of.known ? <ServiceTile of={of} small /> : null;
 }
 
 /** 基本信息就是清单里这一行的各列（表头 → 单元格）；表头为空的那列（状态）放到名字旁边 */

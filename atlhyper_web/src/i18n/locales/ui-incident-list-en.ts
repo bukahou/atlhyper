@@ -14,7 +14,7 @@ export const incidentListEn: typeof incidentListZh = {
   col: { when: "When", what: "What happened", why: "Why", lasted: "How long", severity: "Severity" },
   today: "Today {time}",
   again: "Came back {n} {n|time|times}, last at {at}",
-  still: "{d}, not fixed",
+  still: "{d} so far",
   stillOne: "Not fixed",
   cause: {
     unclear: "Cause unclear, still missing: {s}", likely: "Most likely: {s}", quick: "First look: {s}", quickUnclear: "Took a quick look, no likely cause yet", quickOnly: "Took a quick look", gap: "Still missing: {s}", none: "Not investigated", running: "Investigating", failed: "Investigation didn’t finish",

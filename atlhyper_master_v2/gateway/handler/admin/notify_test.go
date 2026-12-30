@@ -52,10 +52,15 @@ type stubNotifyService struct {
 	deletedID       int64
 
 	opsErr error // 写操作统一返回的错误
+
+	outline *model.NotifyOutline
 }
 
 func (s *stubNotifyService) GetNotifyPolicy(context.Context) (*model.NotifyPolicy, error) {
 	return s.policy, nil
+}
+func (s *stubNotifyService) GetNotifyOutline(context.Context) (*model.NotifyOutline, error) {
+	return s.outline, nil
 }
 func (s *stubNotifyService) GetNotifySMTP(context.Context) (*model.NotifySMTP, error) {
 	if s.smtp == nil {

@@ -1,22 +1,20 @@
-/** 服务表的状态在最前面、1440 宽不用横着滚；总览的事件卡把失联关闭的写成失联关闭，不写「持续多久后恢复」 */
+/** 服务清单 1440 宽不用横着滚，出事的服务在第一行；总览的事件卡把失联关闭的写成失联关闭，不写「持续多久后恢复」 */
 import { LANGUAGES } from "@/i18n/language-preference";
-import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { incidentsData, resolvedIncidents } from "../data/incidents";
-import { servicesData } from "../data/services";
-import { telemetryData } from "../data/telemetry";
+import { appsOf, servicesData } from "../data/services";
 import { expect, test } from "../support/test";
 
 for (const language of LANGUAGES) {
   test.describe(language, () => {
     test.use({ language });
 
-    test("服务表先写状态，整张表都露在外面", async ({ page, app, t }) => {
-      for (const path of [paths.services(), paths.home()]) {
+    test("出事的在第一行，整张表都露在外面", async ({ page, app, t }) => {
+      for (const path of [paths.services()]) {
         await app.open(path);
-        const table = page.getByRole("table", { name: t.ui.services.tableTitle });
+        const table = page.getByRole("table", { name: "shop", exact: true });
         const row = table.getByRole("link").first();
-        await expect(row.locator(":scope > span").first()).toHaveText(t.ui.services.status.slow);
+        await expect(row).toContainText(t.ui.services.status.slow);
         expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth), path).toBe(0);
       }
     });
@@ -24,13 +22,13 @@ for (const language of LANGUAGES) {
     test("在失败、延迟和平时一样的服务：写请求失败，只标出错误率", async ({ page, app, backend, t }) => {
       const KEY = "GET /api/v2/observe/services";
       const reply = servicesData[KEY];
-      const [first, ...rest] = reply.items;
+      const [first, ...rest] = reply.apps[0].services;
       const failing = { ...first, errorPct: 19.4, p95Ms: 26, status: { tone: "crit" as const, code: "failing" }, errorsHigh: true, latencyHigh: false };
-      backend.on(KEY, { ...reply, items: [failing, ...rest] });
-      for (const path of [paths.services(), paths.home()]) {
+      backend.on(KEY, { ...reply, apps: appsOf([failing, ...rest]) });
+      for (const path of [paths.services()]) {
         await app.open(path);
-        const row = page.getByRole("table", { name: t.ui.services.tableTitle }).getByRole("link").first();
-        await expect(row.locator(":scope > span").first()).toHaveText(t.ui.services.status.failing);
+        const row = page.getByRole("table", { name: "shop", exact: true }).getByRole("link").first();
+        await expect(row).toContainText(t.ui.services.status.failing);
         await expect(row.getByText("19.4%")).toHaveClass(/crit/);
         await expect(row.locator(".sp em.hot")).toHaveCount(0);
       }
@@ -49,22 +47,3 @@ for (const language of LANGUAGES) {
     });
   });
 }
-
-const HISTOGRAM = "GET /api/v2/observe/logs/histogram";
-
-test("日志卡片只数应用日志：总数、柱图与旁边那几个数同一个口径，容器日志另写一句；没有容器日志时不写", async ({ page, app, backend, t }) => {
-  const h = t.ui.home.logs;
-  const reply = telemetryData[HISTOGRAM];
-  let containers = 1204;
-  // 只要应用日志时 4,000 条、另给容器日志几条；不限定时两类一起数
-  backend.on(HISTOGRAM, ({ query }) => (query.get("kind") === "app" ? { ...reply, data: { ...reply.data, total: 4000, containerLogs: containers } } : { ...reply, data: { ...reply.data, total: 4000 + containers } }));
-  await app.open(paths.home());
-  const card = page.locator(".card.cc", { has: page.getByRole("link", { name: h.title, exact: true }) });
-  await expect(card.locator("strong").first()).toContainText("4,000");
-  await expect(card.getByText(fill(h.containers, { n: "1,204" }))).toBeVisible();
-  containers = 0;
-  await page.reload();
-  await app.settled();
-  await expect(card.locator("strong").first()).toContainText("4,000");
-  await expect(card.getByText(h.containers.split("{n}")[0].trim())).toHaveCount(0);
-});

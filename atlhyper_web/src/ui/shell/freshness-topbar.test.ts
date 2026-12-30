@@ -24,6 +24,7 @@ vi.mock("@/ui/overlays/Popover", () => ({
   Popover: ({ children }: { children: ReactNode }) => createElement("div", null, children),
 }));
 vi.mock("./range-lock", () => ({ useRangeLockReason: () => null }));
+vi.mock("./EnvSwitch", () => ({ EnvSwitch: () => null }));
 vi.mock("./crumbs", () => ({ useCurrentCrumbs: () => [] }));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
@@ -67,12 +68,12 @@ describe.each([false, true])("顶栏与弹层（日文 %s）", (ja) => {
   it("集群的时钟与主控差几分钟：照样说多久前更新，点变黄；弹层写慢还是快、差多少", () => {
     state.ja = ja;
     state.data = { ...freshness("live"), clockBehindSeconds: 330 };
-    expect(bar()).toContain("var(--warn)");
+    expect(bar()).toContain("var(--warn-fill)");
     expect(pop()).toContain(clusterClockText({ behind: true, seconds: 330 }, text.pops, text.incidents.duration));
     state.data = { ...freshness("live"), clockBehindSeconds: -180 };
     expect(pop()).toContain(clusterClockText({ behind: false, seconds: 180 }, text.pops, text.incidents.duration));
     state.data = freshness("live");
-    expect(bar()).not.toContain("var(--warn)");
+    expect(bar()).not.toContain("var(--warn-fill)");
   });
   it("请求失败（还留着上一次的结果）：更新状态未知，弹层说取不到、不说指标在更新", () => {
     state.ja = ja;

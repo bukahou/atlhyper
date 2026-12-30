@@ -15,7 +15,7 @@ import { clusterWriteFailure } from "@/lib/cluster-registry-input";
 import { MOCK_CLUSTER_REGISTRY } from "@/mock/cluster-registry";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
+import { FoldCard } from "@/ui/primitives/FoldCard";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { TokenOnceModal } from "@/ui/overlays/TokenOnceModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -74,7 +74,8 @@ export default function ClustersPage() {
       <MachinesSection clusters={real ? (registry.data ?? []) : MOCK_CLUSTER_REGISTRY} real={real} />
       {/* 入口路径：选中的集群从外面进来经过哪些组件（自动推的 + 声明的） */}
       <EntryPathSection clusters={real ? (registry.data ?? []) : MOCK_CLUSTER_REGISTRY} real={real} />
-      <Card title={c.howto}>
+      {/* 接过一次之后很少再看：平时收成一行，一个集群都没有时开着 */}
+      <FoldCard title={c.howto} open={real && registry.data?.length === 0}>
         <div className="card-bd">
           <ol className="howto">
             {c.steps.map((s) => (
@@ -85,7 +86,7 @@ export default function ClustersPage() {
             ))}
           </ol>
         </div>
-      </Card>
+      </FoldCard>
 
       {(dialog?.kind === "register" || dialog?.kind === "edit") && (
         <ClusterModal mode={dialog.kind} cluster={dialog.cluster} onClose={close} onToken={showToken} />

@@ -28,6 +28,13 @@ export const healthOf = (rows: Row[]): Schemas["ServiceListView"]["facets"]["hea
   return { ok: count("ok"), bad: count("warn", "crit"), unknown: count("unknown") };
 };
 
+/** 这几行合成应用 shop 的一块（合计取 web 收的） */
+export const appsOf = (rows: Row[]): Schemas["ServiceApp"][] => rows.length === 0 ? [] : [{
+  app: "shop", outside: false, envGroup: "production", environments: [...new Set(rows.map((r) => r.environment))].sort(), namespaces: [...new Set(rows.map((r) => r.namespace))].sort(), singles: false,
+  tone: rows.some((r) => r.status.tone === "crit") ? "crit" : rows.some((r) => r.status.tone === "warn") ? "warn" : "ok", troubled: healthOf(rows).bad, unknown: healthOf(rows).unknown,
+  total: { rps: 128.4, errorPct: 1.12, p95Ms: 690, entries: ["web"], series: wave(30, 128, 12) }, services: rows,
+}];
+
 const untraced = service("legacy-mailer", 0, 0, 0, "unknown", "unknown", { traced: false, environment: "", series: { rps: [], p95Ms: [] }, pods: { ready: 1, total: 1 }, alsoServices: ["legacy-mailer-metrics"] });
 
 const range = (metric: string, unit: Schemas["MetricRange"]["unit"], baseline: number, low: number, high: number): Schemas["MetricRange"] => ({ metric, unit, baseline, low, high, learning: false, samples: 400, learnAfter: 100 });
@@ -50,18 +57,29 @@ export const checkoutDetail: Schemas["ServiceDetailView"] = {
     kind: "deployment", name: "checkout", entity: "shop/deployment/checkout", ready: 3, desired: 3, configMaps: ["checkout-config"], envCount: 14,
     containers: [{ name: "checkout", image: image("checkout", "3.5.6-abc1234"), cpuRequest: "250m", cpuLimit: "1", memoryRequest: "256Mi", memoryLimit: "512Mi", envFromSecrets: ["checkout-secrets"], envs: [{ name: "ORDERS_DB_HOST", value: "orders-db.data.svc.cluster.local" }, { name: "PAYMENT_API_KEY", valueFrom: "secret:checkout-secrets/payment-api-key" }, { name: "LOG_LEVEL", value: "info" }], sidecar: false }, { name: "tls-proxy", sidecar: true, image: "registry.example.com/platform/tls-proxy:1.8.2", cpuRequest: "50m", cpuLimit: "", memoryRequest: "64Mi", memoryLimit: "128Mi", envFromSecrets: [], envs: [] }],
   },
-  series: { stepSeconds: 120, at: steps, rps: wave(30, 42, 4), errorPct: rise(30, 0.3, 2.3, 10), p50Ms: rise(30, 90, 480, 10), p95Ms: rise(30, 230, 1200, 10), p99Ms: rise(30, 280, 1950, 10), p99Band: range("apm_p99_latency", "ms", 280, 240, 305) },
+  series: { stepSeconds: 120, at: steps, rps: wave(30, 42, 4), errorPct: rise(30, 0.3, 2.3, 10), p50Ms: rise(30, 90, 480, 10), p95Ms: rise(30, 230, 1200, 10), p99Ms: rise(30, 280, 1950, 10), rpsBand: range("apm_rps", "rps", 41, 30, 55), errorBand: range("apm_error_rate", "pct", 0.3, 0, 0.9), p99Band: range("apm_p99_latency", "ms", 280, 240, 305) },
   operations: [
-    { name: "POST /api/v1/orders/{orderId}/payments", rps: 21.3, errorPct: 4.6, p50Ms: 620, p95Ms: 1310, p99Ms: 2100 },
-    { name: "GET /api/v1/orders/{orderId}", rps: 18.8, errorPct: 0.1, p50Ms: 38, p95Ms: 92, p99Ms: 160 },
-    { name: "GET /healthz", rps: 2.4, errorPct: 0, p50Ms: 1, p95Ms: 2, p99Ms: 4 },
+    { name: "POST /api/v1/orders/{orderId}/payments", requests: 76_680, failed: 3527, rps: 21.3, errorPct: 4.6, p50Ms: 620, p95Ms: 1310, p99Ms: 2100 },
+    { name: "GET /api/v1/orders/{orderId}", requests: 67_680, failed: 68, rps: 18.8, errorPct: 0.1, p50Ms: 38, p95Ms: 92, p99Ms: 160 },
+    { name: "GET /healthz", requests: 8640, failed: 0, rps: 2.4, errorPct: 0, p50Ms: 1, p95Ms: 2, p99Ms: 4 },
+  ],
+  failingOperations: [
+    { name: "POST /api/v1/orders/{orderId}/payments", requests: 76_680, failed: 3527, rps: 21.3, errorPct: 4.6, p50Ms: 620, p95Ms: 1310, p99Ms: 2100 },
+    { name: "GET /api/v1/orders/{orderId}", requests: 67_680, failed: 68, rps: 18.8, errorPct: 0.1, p50Ms: 38, p95Ms: 92, p99Ms: 160 },
   ],
   callers: [call("web", "service", 100, 1240)], callees: [call("orders-db", "database", 71, 980), call("cart", "service", 9, 48)],
   events: [event("BackOff", "Pod", "shop", "checkout-7d9f8b6c5-x2k4j", "warning", "Back-off restarting failed container checkout in pod checkout-7d9f8b6c5-x2k4j", 12)],
 };
 
+/** 应用 shop 的服务：名字没有要去掉的开头，颜色按出现的先后 */
+const COLORED = ["web", "checkout", "catalog", "cart", "recommendation-engine-worker"];
+export const identityOf = (name: string, over: Partial<Schemas["ServiceIdentityView"]> = {}): Schemas["ServiceIdentityView"] => ({
+  namespace: "shop", name, environment: "prod", app: "shop", outside: false, short: name, shared: false, initial: name[0].toUpperCase(), color: COLORED.indexOf(name) + 1, envGroup: "production", unlabeled: false, ...over,
+});
+
 const node = (id: string, kind: Schemas["ServiceMapView"]["nodes"][number]["kind"], tier: Schemas["ServiceMapView"]["nodes"][number]["tier"], depth: number, tone: Schemas["ViewStatus"]["tone"], code: string, over: object = {}): Schemas["ServiceMapView"]["nodes"][number] => ({
-  id, kind, tier, depth, name: id, namespace: kind === "database" ? "data" : "shop", environment: "prod", distinguishBy: "", nodeNames: ["node-1", "node-2"], outside: null, incidentId: "", rps: 40, errorPct: 0.3, p95Ms: 120, status: { tone, code }, ...over,
+  id, kind, tier, depth, name: id, namespace: kind === "database" ? "data" : "shop", environment: "prod", distinguishBy: "", nodeNames: ["node-1", "node-2"], outside: null, incidentId: "", rps: 40, errorPct: 0.3, p95Ms: 120, status: { tone, code },
+  identity: kind === "service" ? identityOf(id) : null, mark: kind === "database" ? "DB" : "", ...over,
 });
 const edge = (source: string, target: string, tone: Schemas["ViewStatus"]["tone"], over: object = {}): Schemas["ServiceMapView"]["edges"][number] => ({ source, target, rps: 30, timeSharePct: 20, tone, onIncidentPath: false, idle: false, ...over });
 
@@ -103,13 +121,30 @@ export const outsideDetail: Schemas["ServiceDetailView"] = {
   environments: [{ name: "prod", current: true }], callers: checkoutDetail.callers.slice(0, 1), callees: [],
 };
 
-export const servicesData = {
-  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { health: healthOf(services), namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
-  "GET /api/v2/observe/services/map": {
-    window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
+const tile = (nodeId: string, column: number, rps: number | null = 40): Schemas["ServiceMapBox"]["tiles"][number] => ({ key: nodeId, nodeId, column, guest: false, rps });
+
+/** 一个框：入口 → web → checkout / catalog → 推荐与数据库 */
+const boxed = {
+    window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, boxes: [] as Schemas["ServiceMapBox"][], hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
     nodes: [node("shop.example.com", "entry", "entry", 0, "crit", "errors_over_target"), node("web", "service", "edge", 0, "warn", "affected"), node("checkout", "service", "app", 0, "crit", "slow", { incidentId: "inc-1001" }), node("catalog", "service", "app", 0, "ok", "ok"), node("recommendation-engine-worker", "service", "app", 1, "ok", "ok"), node("orders-db", "database", "data", 0, "ok", "ok")],
     edges: [edge("shop.example.com", "web", "crit", { onIncidentPath: true }), edge("web", "checkout", "crit", { onIncidentPath: true }), edge("web", "catalog", "ok"), edge("catalog", "recommendation-engine-worker", "ok", { idle: true, rps: 0 }), edge("checkout", "orders-db", "warn")],
+  };
+export const graph: Schemas["ServiceMapView"] = {
+  ...boxed,
+  boxes: [{
+    id: "shop@production", title: "shop", outside: false, envGroup: "production", environments: ["prod"], tone: "crit", rps: 40, columns: 4,
+    tiles: [tile("shop.example.com", 0, null), tile("web", 1), tile("checkout", 2), tile("catalog", 2), tile("orders-db", 3), tile("recommendation-engine-worker", 3)],
+    links: boxed.edges.map((e, i) => ({ source: e.source, target: e.target, edge: i, rps: e.source === "shop.example.com" ? null : e.rps })),
+  }],
+};
+
+export const servicesData = {
+  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, apps: appsOf(services), untraced: [untraced], facets: { health: healthOf(services), namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
+  "GET /api/v2/observe/services/directory": {
+    production: "production", environments: [{ group: "production", names: ["prod"], services: 5, openIncidents: 2 }],
+    services: [...COLORED.map((name) => identityOf(name)), identityOf("ledger", { namespace: "_outside.shop", outside: true }), identityOf(untraced.name, { namespace: untraced.namespace, environment: "", app: untraced.namespace })],
   },
+  "GET /api/v2/observe/services/map": graph,
   "GET /api/v2/observe/services/{namespace}/{name}": checkoutDetail,
   "GET /api/v2/observe/services/{namespace}/{name}/releases": checkoutReleases,
   "GET /api/v2/observe/services/{namespace}/{name}/conformance": {
@@ -129,7 +164,11 @@ export const servicesData = {
       { namespace: "shop", name: "checkout", environment: "prod", summary, missing: ["exception", "messaging", "runtime"], legacy: ["db", "deployment.environment.name"], unrecognized: 1 },
       { namespace: "shop", name: "recommendation-engine-worker", environment: "prod", summary: { present: 5, legacy: 4, missing: 6, notApplicable: 1 }, missing: ["exception", "db", "http", "peer", "logs", "runtime"], legacy: ["service.version", "rpc", "k8s", "code_source"], unrecognized: 7 },
     ],
-    keys: [{ key: "exception", missing: 2, legacy: 0 }, { key: "db", missing: 1, legacy: 1 }],
+    complete: [
+      { namespace: "shop", name: "gateway", environment: "prod", summary: { present: 12, legacy: 0, missing: 0, notApplicable: 4 }, missing: [], legacy: [], unrecognized: 0 },
+      { namespace: "shop", name: "cart", environment: "prod", summary: { present: 13, legacy: 0, missing: 0, notApplicable: 3 }, missing: [], legacy: [], unrecognized: 2 },
+    ],
+    keys: [{ key: "deployment.environment.name", missing: 0, legacy: 1 }, { key: "db", missing: 1, legacy: 1 }, { key: "exception", missing: 2, legacy: 0 }],
   },
   "GET /api/v2/observe/runtime/{namespace}/{service}": {
     truncatedFrom: null, insight: { scope: "runtime", tone: "ok", headline: { code: "runtime.ok", params: {} }, detail: [{ code: "runtime.goroutines", params: { count: 410 } }, { code: "runtime.pools_ok", params: {} }], actions: [] },

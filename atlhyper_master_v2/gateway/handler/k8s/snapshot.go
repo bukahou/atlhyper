@@ -29,9 +29,10 @@ func requireSnapshot(w http.ResponseWriter, r *http.Request, svc snapshotReader,
 	return snap, true
 }
 
-// writeList 资源列表的统一响应：data、total 与这一类这一轮的采集情况（collection，各类同一个函数给）。
+// writeList 资源列表的统一响应：data（不正常的在前）、total 与这一类这一轮的采集情况（collection，各类同一个函数给）。
 // staleKind 是这一类在快照里的采集器类别名（cluster.StaleKind*）
 func writeList(w http.ResponseWriter, snap *cluster.ClusterSnapshot, staleKind string, items any, total int) {
+	convert.TroubledFirst(items)
 	handler.WriteJSON(w, http.StatusOK, listResponse(snap, staleKind, items, total))
 }
 

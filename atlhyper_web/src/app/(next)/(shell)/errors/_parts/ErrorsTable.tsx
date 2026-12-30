@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * 全部错误：类型（没有类型时是出错的地方）、状态码与样例信息、服务、这段时间的次数（迷你曲线）、影响的请求、第一次 / 最近一次、状态。点一行去这一种的详情。
+ * 错误的清单，一种一行：谁、什么错（类型加头一句）、是不是新的、从什么时候起、几次（小柱子）、影响的请求、最近一次。先后由后端给，新出现的在前。点一行去这一种的详情。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
 import type { ErrorGroupList } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
-import { Sparkline } from "@/ui/charts/Sparkline";
+import { SparkBars } from "@/ui/charts/SparkBars";
 import { errorStateTone, errorSubline, errorTitle } from "@/ui/errors/format";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
@@ -27,65 +28,59 @@ export function ErrorsTable({ list, onClearFilters, keepRange }: { list: ErrorGr
   const c = s.table;
   const now = useNow(60_000);
   return (
-    <Card title={c.title} aside={<span>{c.aside}</span>} className="c12">
+    <Card className="c12 err-list">
       {list.items.length === 0 ? (
         onClearFilters ? <NoMatch onClear={onClearFilters} /> : <div className="empty">{c.empty}</div>
       ) : (
         <Table
+          ownPhone
           label={c.title}
+          dense
           columns={[
-            { key: "error", header: c.colError, width: "minmax(240px,2.4fr)", wrap: true },
-            { key: "service", header: c.colService, width: "minmax(90px,0.8fr)" },
-            { key: "count", header: c.colCount, width: "minmax(130px,1.2fr)" },
-            { key: "affected", header: c.colAffected, width: "172px", align: "right" },
-            { key: "first", header: c.colFirst, width: "100px", align: "right" },
-            { key: "last", header: c.colLast, width: "100px", align: "right" },
-            { key: "state", header: "", width: "64px", align: "right" },
+            { key: "service", header: c.colService, width: "minmax(120px,0.8fr)" },
+            { key: "error", header: c.colError, width: "minmax(220px,3fr)" },
+            { key: "state", header: "", width: "76px" },
+            { key: "first", header: c.colFirst, width: "104px", align: "right" },
+            { key: "count", header: c.colCount, width: "minmax(130px,0.9fr)" },
+            { key: "affected", header: c.colAffected, width: "100px", align: "right" },
+            { key: "last", header: c.colLast, width: "104px", align: "right" },
           ]}
-          rows={list.items.map((it) => ({
-            key: it.fingerprint,
-            href: paths.error(it.fingerprint, keepRange),
-            cells: {
-              error: (
-                <span className="two">
-                  <b className="mono">
-                    {errorTitle(it, c)}
-                    {it.class === "client" && (
-                      <>
-                        {" "}
-                        <Tag line>{s.classes.client}</Tag>
-                      </>
-                    )}
-                  </b>
-                  <small className="clamp2">{errorSubline(it, c, it.sampleMessage)}</small>
-                  {/* 上下游各算一种的（后端按操作名对上，只给有 traces.read 的人）；行本身是链接，这里只写一句，点进详情能跳过去 */}
-                  {it.related.map((r) => (
-                    <small key={r.fingerprint} className="t-warn">
-                      {fill(s.related[r.direction] ?? "", { service: r.service })}
-                    </small>
-                  ))}
-                </span>
-              ),
-              service: (
-                <span className="mono mut">
-                  {it.service}
-                  {isOutside(it.namespace) && <Tag line>{t.ui.services.outside.unknown}</Tag>}
-                  {/* 这段时间出过错的环境有两个以上时标出这一种的环境（同名服务的几个环境是几种） */}
-                  {showEnv && <Tag line>{it.environment || t.ui.services.env.unlabeled}</Tag>}
-                </span>
-              ),
-              count: (
-                <span className="sp">
-                  <Sparkline values={it.series} tone={errorStateTone(it.state, it.class)} />
-                  <em>{fill(c.count, { n: grouped(it.count) })}</em>
-                </span>
-              ),
-              affected: <span className="num">{fill(c.affected, { n: grouped(it.affectedRequests.count), pct: it.affectedRequests.pct })}</span>,
-              first: <span className="num">{shortDateTime(it.firstSeen, now)}</span>,
-              last: <span className="num">{shortDateTime(it.lastSeen, now)}</span>,
-              state: <Tag tone={errorStateTone(it.state, it.class)}>{s.states[it.state]}</Tag>,
-            },
-          }))}
+          rows={list.items.map((it) => {
+            const title = errorTitle(it, c);
+            const where = errorSubline(it, c);
+            return {
+              key: it.fingerprint,
+              href: paths.error(it.fingerprint, keepRange),
+              // 上下游各算一种的（后端按操作名对上，只给有 traces.read 的人）；行本身是链接，这里只写一句，点进详情能跳过去
+              note: it.related.length > 0 ? it.related.map((r) => fill(s.related[r.direction] ?? "", { service: r.service })).join(t.ui.join.sentence) : undefined,
+              cells: {
+                service: (
+                  <span className="row wrap">
+                    <ServiceName name={it.service} namespace={it.namespace} environment={it.environment} withEnv={showEnv} small />
+                    {isOutside(it.namespace) && <Tag line>{t.ui.services.outside.unknown}</Tag>}
+                  </span>
+                ),
+                // 错误类型与它说的头一句；在哪个操作上、状态码停上去看，没有原文时直接写
+                error: (
+                  <span className="err-one" title={[title, where, it.sampleMessage].filter(Boolean).join("\n")}>
+                    <b className="mono">{title}</b>
+                    <span>{it.sampleMessage || where}</span>
+                    {it.class === "client" && <Tag line>{s.classes.client}</Tag>}
+                  </span>
+                ),
+                state: <Tag tone={errorStateTone(it.state, it.class)}>{s.states[it.state]}</Tag>,
+                first: <span className="num"><i>{c.since} </i>{shortDateTime(it.firstSeen, now)}</span>,
+                count: (
+                  <span className="sp">
+                    <SparkBars values={it.series} tone={errorStateTone(it.state, it.class)} />
+                    <em>{fill(c.count, { n: grouped(it.count) })}</em>
+                  </span>
+                ),
+                affected: <span className="num" title={fill(c.affected, { n: grouped(it.affectedRequests.count), pct: it.affectedRequests.pct })}>{it.affectedRequests.pct}%</span>,
+                last: <span className="num">{shortDateTime(it.lastSeen, now)}</span>,
+              },
+            };
+          })}
         />
       )}
       {(list.contentHidden || list.truncated) && (

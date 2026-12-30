@@ -23,16 +23,17 @@ export default function AccountPage() {
   const loginHref = useLoginHref();
   const hydrated = useHydrated(); // 登录态在 localStorage 里，水合之前不知道是谁
   return (
-    <main className="content">
+    <main className="content acct">
       <PageHeader className="c12" title={a.title} />
       {hydrated &&
         (user ? (
           <>
             <ProfileCard user={user} account={account} />
             {user.kind === "local" && <ChangePasswordCard user={user} by={account?.passwordBy} />}
-            <OtherLoginsCard />
             <ProgramsCard userId={user.id} />
             <HowToConnectCard userId={user.id} />
+            {/* 会把别处的登录全部退掉：放最后 */}
+            <OtherLoginsCard />
           </>
         ) : (
           <Card className="c12">

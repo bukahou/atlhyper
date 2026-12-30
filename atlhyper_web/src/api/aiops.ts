@@ -10,128 +10,6 @@ import type { components } from "@/types/api.gen";
 
 // ==================== 类型定义 ====================
 
-// 风险相关
-export interface ClusterRisk {
-  clusterId: string;
-  risk: number; // [0, 100]
-  level: string; // "healthy" | "low" | "warning" | "critical"
-  topEntities: EntityRisk[];
-  totalEntities: number;
-  anomalyCount: number;
-  updatedAt: number;
-}
-
-/**
- * EntityRisk 实体风险
- *
- * 风险分数单位：所有 rLocal / rWeighted / rFinal 字段均为
- * **百分制 [0, 100] 整数**（后端 gateway/handler/aiops/scale_risk.go
- * 已将核心层的 [0, 1] 概率 Scale 为百分制）。
- *
- * 分数只用 `@/lib/risk` 的 formatRiskScore 显示；颜色按后端下发的 riskLevel 取（riskLevelColor），⛔ 不按分数再判等级
- * / riskLevel 等函数，禁止再 × 100 或按 [0, 1] 写阈值。
- */
-export interface EntityRisk {
-  entityKey: string;
-  entityType: string; // "service" | "pod" | "node" | "ingress"
-  namespace: string;
-  name: string;
-  /** @unit 百分制 [0, 100] 整数 — 本地风险 */
-  rLocal: number;
-  wTime: number;
-  /** @unit 百分制 [0, 100] 整数 — 时间加权风险 */
-  rWeighted: number;
-  /** @unit 百分制 [0, 100] 整数 — 最终风险（含传播） */
-  rFinal: number;
-  riskLevel: string;
-  firstAnomaly: number;
-}
-
-export interface CausalTreeNode {
-  entityKey: string;
-  entityType: string;
-  /** @unit 百分制 [0, 100] 整数 */
-  rFinal: number;
-  edgeType?: string;
-  direction?: string;
-  metrics?: AnomalyResult[];
-  children?: CausalTreeNode[];
-}
-
-export interface EntityRiskDetail extends EntityRisk {
-  metrics: AnomalyResult[];
-  propagation: PropagationPath[];
-  causalTree?: CausalTreeNode[];
-}
-
-// ── 基线（EMA 学习状态）────────────────────────────────
-// 后端 aiops/baseline 引擎持续学习每个实体的指标常态：
-// EMA 是「平时长什么样」，方差是波动幅度。
-//
-// ready=false 表示采样数未达冷启动阈值 —— 引擎此时只学习、不判异常，
-// 该基线值不可信。阈值（coldStartMinCount）由后端下发而非前端硬编码：
-// 复制后端常量会在阈值调整时静默失效。
-export interface BaselineState {
-  metricName: string;
-  ema: number;
-  variance: number;
-  stdDev: number;
-  count: number;
-  consecutiveZero: number;
-  updatedAt: number;
-  ready: boolean;
-}
-
-export interface EntityBaseline {
-  entityKey: string;
-  states: BaselineState[];
-  coldStartMinCount: number;
-}
-
-export interface AnomalyResult {
-  entityKey: string;
-  metricName: string;
-  currentValue: number;
-  baseline: number;
-  deviation: number;
-  score: number;
-  isAnomaly: boolean;
-  detectedAt: number;
-  // 触碰绝对阈值（CPU>90% 等），与统计偏离无关。
-  // 渐进劣化会被 EMA 学成常态，此时统计通道失明，靠硬线兜底
-  absoluteBreach?: boolean;
-}
-
-export interface PropagationPath {
-  from: string;
-  to: string;
-  edgeType: string;
-  contribution: number;
-}
-
-// 依赖图相关
-export interface DependencyGraph {
-  clusterId: string;
-  nodes: Record<string, GraphNode>;
-  edges: GraphEdge[];
-  updatedAt: string;
-}
-
-export interface GraphNode {
-  key: string;
-  type: string;
-  namespace: string;
-  name: string;
-  metadata: Record<string, string>;
-}
-
-export interface GraphEdge {
-  from: string;
-  to: string;
-  type: string;
-  weight: number;
-}
-
 // 事件相关
 /** 开立事件的自带检测：哪一项、哪个域名 */
 export interface IncidentDetector {
@@ -149,6 +27,8 @@ export interface Incident extends IncidentListGrouping {
   what?: components["schemas"]["IncidentWhat"] | null;
   /** 为什么（只在列表里给）；看的人没有权限看结论时只有查到哪一步 */
   cause?: components["schemas"]["IncidentCause"] | null;
+  /** 属于哪一组环境（只在列表里给）；节点这类不分环境的没有 */
+  envGroup?: string;
   /** 只看反复出现的时：这个对象的这种事一共几次、上一起什么时候开始 */
   repeat?: components["schemas"]["AIOpsIncident"]["repeat"];
   /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */
@@ -290,50 +170,6 @@ export interface IncidentStats {
   topRootCauses: { entityKey: string; count: number }[];
 }
 
-// AI 报告
-export interface AIReport {
-  id: number;
-  incidentId: string;
-  clusterId: string;
-  role: string;
-  trigger: string;
-  summary: string;
-  providerName: string;
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  durationMs: number;
-  createdAt: string;
-}
-
-export interface AIReportDetail extends AIReport {
-  rootCauseAnalysis: string;
-  recommendations: string;
-  similarIncidents: string;
-  investigationSteps: string;
-  evidenceChain: string;
-}
-
-// 查询参数
-// 依赖图追踪（G3 接线，2026-08-29）：从某实体出发沿边遍历上/下游。
-// ⚠️ 后端参数名是 from（非 entity），与 aiops 其余端点不一致 —— 盘点时踩过
-export interface GraphTraceResult {
-  nodes: { key: string; type: string; namespace: string; name: string }[];
-  edges: { from: string; to: string; type: string; weight: number }[];
-  depth: number;
-}
-
-// 历史事件模式（G2 接线，2026-08-29）：同一实体过去反复出的事件归组。
-// 回答「这个问题是不是老毛病」—— 复发次数、平均时长、上次发生时间。
-export interface IncidentPattern {
-  entityKey: string;
-  patternCount: number;
-  avgDuration: number;       // 秒
-  lastOccurrence: string;
-  commonMetrics: string[] | null;
-  incidents: Incident[];
-}
-
 export async function getIncidentDetail(id: string, signal?: AbortSignal): Promise<IncidentDetail> {
   const { data } = await get<IncidentDetail>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}`, undefined, signal);
   return { ...data, moments: data.moments ?? [] }; // 换版那一会儿旧版主控没有这一项
@@ -388,8 +224,6 @@ export async function getIncidentCodeFixes(id: string, signal?: AbortSignal): Pr
 
 export type IncidentInvestigation = import("@/types/api.gen").components["schemas"]["IncidentInvestigation"];
 export type InvestigationPoint = import("@/types/api.gen").components["schemas"]["InvestigationPoint"];
-export type InvestigationHistoryItem = import("@/types/api.gen").components["schemas"]["InvestigationHistoryItem"];
-
 export async function getIncidentInvestigation(id: string, signal?: AbortSignal): Promise<IncidentInvestigation> {
   const { data } = await get<IncidentInvestigation>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/investigation`, undefined, signal);
   return { ...data, moments: data.moments ?? [], queuedBehind: data.queuedBehind ?? 0 }; // 换版那一会儿旧版主控没有这两项

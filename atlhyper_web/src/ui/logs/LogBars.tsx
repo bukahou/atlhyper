@@ -26,7 +26,7 @@ export function LogBars({ points }: { points: NonNullable<LogHistogramResult["po
       times={points.map((p) => p.timestamp)}
       layers={[
         { key: "error", label: s.levels.error, color: "var(--crit)" },
-        { key: "warn", label: s.levels.warn, color: "var(--warn)" },
+        { key: "warn", label: s.levels.warn, color: "var(--warn-fill)" },
         { key: "info", label: s.levels.info, color: "var(--series)" },
         { key: "other", label: s.levels.other, color: "var(--fg4)" },
       ]}

@@ -42,7 +42,7 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 	}
 	from, to := seriesBounds(since, startTime, endTime, time.Now())
 	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
-	conds, args := serviceEnvCond(service, scope.Namespace, scope.Env)
+	conds, args := serviceCond(service, scope)
 	conds = append(conds, timeConds...)
 	args = append(args, timeArgs...)
 

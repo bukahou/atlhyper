@@ -1,4 +1,6 @@
 /** 基础设施：节点、容量、K8s 资源 */
+import gauges from "./generated/machine-gauges.json";
+import rows from "./generated/machine-rows.json";
 import type { Handlers, Schemas } from "../support/routes";
 import { Failure } from "../support/routes";
 import { image } from "./changes";
@@ -32,17 +34,17 @@ const node = (nodeName: string, cpuPct: number, memPct: number, status: Schemas[
   psi: { cpuSomePct: 1.2, ioFullPct: 0.1, ioSomePct: 0.4, memFullPct: 0, memSomePct: 0.2 }, softnet: { droppedPerSec: 0, squeezedPerSec: 0 },
   system: { arpEntries: 40, conntrackEntries: 8100, conntrackLimit: 262144, entropyBits: 256, filefdAllocated: 9000, filefdMax: 9000000, procsBlocked: 0, procsRunning: 3, timeOffsetMs: 0.3, timeSynced: true },
   tcp: { alloc: 900, currEstab: 410, inUse: 500, socketsUsed: 1200, timeWait: 90 }, temperature: { cpuCritC: 100, cpuMaxC: 90, cpuTempC: 58, sensors: [{ chip: "coretemp", chipName: "coretemp", critC: 100, currentC: 58, maxC: 90, sensor: "Package id 0" }] },
-  vmstat: { pgFaultPerSec: 1200, pgMajFaultPerSec: 0.2, pswpInPerSec: 0, pswpOutPerSec: 0 }, series: { cpu: wave(30, cpuPct, 4), memory: wave(30, memPct, 1.5) },
+  vmstat: { pgFaultPerSec: 1200, pgMajFaultPerSec: 0.2, pswpInPerSec: 0, pswpOutPerSec: 0 },
 });
+
+/** 几台机器的仪表，由主控的代码算（service/query/web_fixture_machines_test.go） */
+export const machineGauges = (name: string) => gauges[name as keyof typeof gauges] as Schemas["NodeGauges"];
 
 export const nodes = [
   node("node-1", 34.2, 61.8, { tone: "ok", code: "ok" }, "control-plane"),
   node("node-2", 48.9, 87.4, { tone: "warn", code: "memory_tight" }),
   node("node-3", 21.5, 44.1, { tone: "ok", code: "ok" }),
 ];
-
-const good = (value: number): Schemas["HardwareUsageCell"] => ({ status: "good", value });
-const temp = (value: number, status: "good" | "warn" = "good"): Schemas["HardwareTempCell"] => ({ crit: 100, max: 90, status, value });
 
 const podRow = (name: string, namespace: string, cpu: string, cpuPct: number | null, memory: string, memoryPct: number | null, restarts = 0): Schemas["NodePodRow"] => ({
   name, namespace, phase: "Running", statusLevel: restarts > 3 ? "warning" : "success", restarts, cpu: { text: cpu, limitPct: cpuPct }, memory: { text: memory, limitPct: memoryPct },
@@ -54,13 +56,13 @@ const pod = (name: string, namespace: string, deployment: string, over: Partial<
 
 export const PROBLEM_POD = "checkout-7d9f8b6c5-x2k4j";
 
-const deployment = (name: string, namespace: string, ready: string, status: Schemas["ViewStatus"]): Schemas["K8sDeploymentItem"] => ({ name, namespace, image: image(name, "3.5.6-abc1234"), replicas: ready, labelCount: 4, annoCount: 2, createdAt: ago(60 * DAY), readyText: ready, updatedAt: ago(52 * MINUTE), status });
+const deployment = (name: string, namespace: string, ready: string, status: Schemas["ViewStatus"]): Schemas["K8sDeploymentItem"] => ({ name, namespace, image: image(name, "3.5.6-abc1234"), imageText: `${name}:3.5.6-abc1234`, replicas: ready, labelCount: 4, annoCount: 2, createdAt: ago(60 * DAY), readyText: ready, updatedAt: ago(52 * MINUTE), status });
 
 /** AtlHyper 自己的工作负载：镜像与副本数不给改 */
 export const OWN_WORKLOAD = "atlhyper-controller";
 
 const deploymentDetail = (name: string, namespace: string): Schemas["DeploymentDetail"] => ({
-  ownWorkload: name === OWN_WORKLOAD, name, namespace, status: { tone: "ok", code: "ok" }, replicas: { desired: 1, ready: 1, available: 1, updated: 1 }, strategy: { type: "rolling_update", maxSurge: "25%", maxUnavailable: "25%", partition: null }, selector: `app=${name}`, paused: false, createdAt: ago(60 * DAY), updatedAt: ago(52 * MINUTE),
+  ownWorkload: name === OWN_WORKLOAD, name, namespace, status: { tone: "ok", code: "ready" }, replicas: { desired: 1, ready: 1, available: 1, updated: 1 }, strategy: { type: "rolling_update", maxSurge: "25%", maxUnavailable: "25%", partition: null }, selector: `app=${name}`, paused: false, createdAt: ago(60 * DAY), updatedAt: ago(52 * MINUTE),
   containers: [{ name: "main", sidecar: false, image: image(name, "3.5.6-abc1234"), requests: { cpuCores: 0.25, memoryBytes: 268435456 }, limits: { cpuCores: 1, memoryBytes: 536870912 }, ports: [{ name: "http", port: 8080, protocol: "TCP" }], readiness: null, liveness: null }],
   pods: [], podsCollection: collection, services: [],
 });
@@ -74,6 +76,18 @@ const secrets: Record<string, { namespace: string; keys: string[]; usedBy: strin
 };
 
 const curve = (base: number, swing: number) => wave(60, base, swing).map((value, i) => ({ timestamp: ago((59 - i) * MINUTE), value }));
+
+/** 拆成几层：各占几成，合起来正好是总的那一条 */
+const split = (total: { timestamp: string; value: number }[], parts: Record<string, number>) => Object.fromEntries(Object.entries(parts).map(([key, share]) => [key, total.map((p) => ({ ...p, value: p.value * share }))]));
+
+/** 一台机器一小时的曲线：与后端给的同一组（见 observe 的 nodeHistoryKeys） */
+export function machineCurves(v: { cpu: [number, number]; memory: [number, number]; disk: number; diskIO: number; network: number; temp?: number }) {
+  const [cpu, diskIO, network] = [curve(...v.cpu), curve(v.diskIO, v.diskIO / 4), curve(v.network, v.network / 5)];
+  return {
+    cpu, ...split(cpu, { cpuUser: 0.7, cpuSystem: 0.2, cpuIOWait: 0.05, cpuOther: 0.05 }), memory: curve(...v.memory), disk: curve(v.disk, 0.2), memPressure: curve(0.4, 0.3),
+    diskIO, ...split(diskIO, { diskRead: 0.3, diskWrite: 0.7 }), network, ...split(network, { netRx: 0.35, netTx: 0.65 }), temp: v.temp === undefined ? [] : curve(v.temp, 4),
+  };
+}
 
 const forecast = (key: string, kind: Schemas["CapacityForecast"]["kind"], namespace: string, name: string, nowPct: number, days: number | null, tone: "" | "warn"): Schemas["CapacityForecast"] => ({
   key, kind, subject: { namespace, name }, mount: kind === "node_disk" ? "/" : "", capacityBytes: 20 * GIB, usedBytes: Math.round((20 * GIB * nowPct) / 100), nowPct, fullPct: 100, nowSource: "live", weeklyGrowthPct: days === null ? 0 : 9.4, days: 30,
@@ -102,11 +116,11 @@ const k8sEvents = [event("BackOff", "Pod", "shop", PROBLEM_POD, "warning", "Back
 const services: Schemas["K8sNamespaceItem"][] = ["batch", "data", "edge", "kube-system", "shop"].map((name) => ({ name, status: "Active", statusLevel: "success", podCount: 8, labelCount: 1, annotationCount: 0, createdAt: ago(200 * DAY) }));
 
 export const infraData = {
-  "GET /api/v2/observe/metrics/nodes": { message: "ok", data: nodes, window: { minutes: 60, from: ago(HOUR), to: NOW } },
+  "GET /api/v2/observe/machines": rows as Schemas["MachineRows"],
   "GET /api/v2/observe/metrics/nodes/{name}": ({ params: p }) => {
     const found = nodes.find((n) => n.nodeName === p.name);
     if (!found) return new Failure(404, { error: "not found", code: "not_found" });
-    return { message: "ok", data: { node: found, system: { cpuCores: 8, arch: "amd64", memoryBytes: 32 * GIB, os: "Ubuntu 24.04.1 LTS", kernel: "6.8.0-45-generic", kubelet: "v1.33.2", uptimeSeconds: 40 * DAY, schedulable: true }, baselines: [{ chart: "cpu", metric: "node.cpu", learning: false, samples: 400, learnAfter: 100 }] } };
+    return { message: "ok", data: { node: found, gauges: machineGauges(p.name), system: { cpuCores: 8, arch: "amd64", memoryBytes: 32 * GIB, os: "Ubuntu 24.04.1 LTS", kernel: "6.8.0-45-generic", kubelet: "v1.33.2", uptimeSeconds: 40 * DAY, schedulable: true }, baselines: [{ chart: "memPressure", metric: "psi_memory", learning: true, samples: 40, learnAfter: 100 }] } };
   },
   "GET /api/v2/observe/metrics/summary": {
     message: "ok",
@@ -125,16 +139,7 @@ export const infraData = {
       drops: { tone: "ok", lines: [{ code: "platform.drops.ok", params: {} }] },
     },
   },
-  "GET /api/v2/observe/metrics/hardware": {
-    message: "ok",
-    data: {
-      machines: { checks: 0, issues: [] },
-      checks: 21, summary: { maxDiskAwait: { device: "nvme0n1", nodeName: "node-1", status: "good", valueMs: 1.1 }, maxDiskTemp: null, maxTemp: { nodeName: "node-2", sensor: "coretemp", status: "warn", value: 84 }, throttledNodes: 0, undervoltNodes: 0, warningNodes: 1 },
-      issues: [{ nodeName: "node-2", part: "cpu_temp", status: "warn", value: 84, unit: "celsius", device: "", aboveOthers: 26 }],
-      rows: nodes.map((n) => ({ cpuFreq: null, cpuTemp: temp(n.nodeName === "node-2" ? 84 : 58, n.nodeName === "node-2" ? "warn" : "good"), cpuUsage: good(n.cpu.usagePct), diskAwait: { device: "nvme0n1", status: "good", valueMs: 1.1 }, diskTemp: temp(41), diskUsage: good(54.3), fan: { maxState: 0, rpm: 1180, state: 0, status: "good" }, memUsage: good(n.memory.usagePct), nodeName: n.nodeName, otherTemp: null, overall: "good", profile: "desk", profileLabel: "desk", sensors: [], undervolt: null })),
-    },
-  },
-  "GET /api/v2/node-metrics/{name}/history": ({ params: p }) => ({ nodeName: p.name, start: ago(HOUR), end: NOW, nicDrops: p.name === "node-2" ? [{ at: ago(20 * MINUTE), nic: "eth0", times: 1 }] : [], data: { cpu: curve(48, 6), memory: curve(86, 2), disk: curve(54, 0.2), temp: curve(58, 4), memPressure: curve(0.4, 0.3), diskIO: curve(3500000, 900000), network: curve(6300000, 1200000) } }),
+  "GET /api/v2/node-metrics/{name}/history": ({ params: p }) => ({ nodeName: p.name, start: ago(HOUR), end: NOW, nicDrops: p.name === "node-2" ? [{ at: ago(20 * MINUTE), nic: "eth0", times: 1 }] : [], data: machineCurves({ cpu: [48, 6], memory: [86, 2], disk: 54, diskIO: 3500000, network: 6300000, temp: 58 }) }),
   "GET /api/v2/pods/on-node": {
     message: "ok", collection,
     data: { sort: "memory", pods: [podRow("orders-db-0", "data", "412m", 41.2, "1023.99 MiB", 92.4), podRow(PROBLEM_POD, "shop", "95m", 9.5, "366.42 MiB", 71.4, 4), podRow("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "1.2", 100, "3.4 GiB", 100), podRow("kube-proxy-8xk2p", "kube-system", "4m", null, "38.1 MiB", null)], finished: [{ ...podRow("nightly-report-29500000-w4c7z", "batch", "", null, "", null), phase: "Succeeded" }] },
@@ -155,7 +160,7 @@ export const infraData = {
     const s = secrets[name];
     return { message: "ok", collection, data: { contentWithheld: name === OWN_SECRET, name, namespace: s.namespace, type: "Opaque", keys: s.keys, lastChange: ago(9 * DAY), usedBy: [{ kind: "deployment", namespace: s.namespace, name: s.usedBy }], usedByCollection: collection, createdAt: ago(60 * DAY) } };
   },
-  "GET /api/v2/deployments": list([deployment("checkout", "shop", "2/3", { tone: "warn", code: "degraded" }), deployment("web", "shop", "4/4", { tone: "ok", code: "ok" }), deployment("recommendation-engine-worker", "shop", "1/1", { tone: "ok", code: "ok" }), deployment(OWN_WORKLOAD, "platform", "1/1", { tone: "ok", code: "ok" })]),
+  "GET /api/v2/deployments": list([deployment("checkout", "shop", "2/3", { tone: "warn", code: "degraded" }), deployment("web", "shop", "4/4", { tone: "ok", code: "ready" }), deployment("recommendation-engine-worker", "shop", "1/1", { tone: "ok", code: "ready" }), deployment(OWN_WORKLOAD, "platform", "1/1", { tone: "ok", code: "ready" })]),
   "GET /api/v2/deployments/detail": ({ query }) => ({ message: "ok", collection, data: deploymentDetail(query.get("name") ?? "", query.get("namespace") ?? "") }),
   "GET /api/v2/events": { collection, cards: { categoriesCount: 1, critical: 0, error: 0, info: 1, kindsCount: 1, totalAlerts: 1, totalEvents: 2, warning: 1 }, events: k8sEvents, source: "realtime", total: 2 },
   "GET /api/v2/events/by-resource": { collection, cards: { categoriesCount: 1, critical: 0, error: 0, info: 0, kindsCount: 1, totalAlerts: 1, totalEvents: 1, warning: 1 }, events: [k8sEvents[0]], source: "realtime", total: 1 },

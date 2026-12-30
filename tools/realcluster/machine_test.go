@@ -222,19 +222,16 @@ func (m *outsideMachine) arrived(t *testing.T) {
 		}
 		return nil
 	})
-	var nodes struct {
-		Data []struct {
-			NodeName string `json:"nodeName"`
-		} `json:"data"`
-	}
+	var machines model.MachineRows
 	var summary struct {
 		Data model.InfraSummary `json:"data"`
 	}
-	if err := m.get("/api/v2/observe/metrics/nodes", &nodes); err != nil {
+	if err := m.get("/api/v2/observe/machines", &machines); err != nil {
 		t.Fatal(err)
 	}
-	if len(nodes.Data) != 1 || nodes.Data[0].NodeName == outside {
-		t.Errorf("集群里的节点 %+v", nodes.Data)
+	inside := slices.DeleteFunc(slices.Clone(machines.Rows), func(r model.MachineRow) bool { return r.Outside })
+	if len(inside) != 1 || inside[0].Name == outside || !slices.ContainsFunc(machines.Rows, func(r model.MachineRow) bool { return r.Outside && r.Name == outside }) {
+		t.Errorf("集群里的节点与外面的机器 %+v", machines.Rows)
 	}
 	if err := m.get("/api/v2/observe/metrics/summary", &summary); err != nil {
 		t.Fatal(err)
@@ -378,7 +375,9 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 	m.told(t, func(i incident) bool {
 		return i.State == string(aiops.StateRecovery) || i.State == string(aiops.StateStable)
 	})
-	m.complete(t, cut, back, 35) // 重启它的那一下会晚一次
+	// 重启它的那一下最多隔这么久：离上一次量最多 15 秒，旧的停下时手里那一批连不上、最多等 40 秒才算完，
+	// 新的起来、量第一次再几秒（先照记在盘上的收，不等主控回答）
+	m.complete(t, cut, back, 60)
 	t.Logf("存着没送的那几分钟补传完之后，用了 %s", memory(t, agentUnit))
 }
 

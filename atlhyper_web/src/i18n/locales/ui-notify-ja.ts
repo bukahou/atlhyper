@@ -1,13 +1,15 @@
 /**
  * 通知設定ページの日本語文言。形は ui-notify-zh.ts と同じ。
  */
+import { notifyOutlineJa } from "./ui-notify-outline-ja";
 import { memoryFillingHow } from "./memory-filling";
 import type { notifyZh } from "./ui-notify-zh";
 import type { NotifyDeliveryErrorKind } from "@/types/notify";
 import { podReasonsJa } from "./pod-reasons";
 
 export const notifyJa: typeof notifyZh = {
-  tabs: { recv: "送信先", rule: "ルール", cond: "アラート条件", silence: "サイレンス", maintenance: "メンテナンス", sent: "送信履歴", policy: "ポリシー" },
+  tabs: { now: "いま", recv: "送信先", rule: "ルール", cond: "アラート条件", silence: "サイレンス", maintenance: "メンテナンス", sent: "送信履歴", policy: "ポリシー" },
+  outline: notifyOutlineJa,
   cond: {
     intro: "ほとんどの異常はシステムが「普段との比較」で自ら見つけます。",
     introBody: "ここで設定するのは、明示的に守りたいしきい値です。普段がどうであれ、しきい値を超えたら問題とみなします。条件を満たすとインシデントを起票し、その後はシステムが見つけたものと同じく、障害チェーンに入り、AtlHyper が自動で調査し、ルールどおりに通知します。",
@@ -218,7 +220,7 @@ export const notifyJa: typeof notifyZh = {
     incident_risk: "{type} {target} のリスク異常",
     incident_problem: "{type} {target} {problem}",
     incident_condition: "{type} {target} アラート条件「{condition}」のしきい値超過",
-    agent_offline: "Station オフライン（{cluster}）",
+    agent_offline: "Station 応答なし（{cluster}）",
     telemetry_gap: "監視データが途絶（{cluster}）",
     clock_off: "クラスターの時計のずれ（{cluster}）",
     node_clock_off: "ノード {node} の時計のずれ（{cluster}）",

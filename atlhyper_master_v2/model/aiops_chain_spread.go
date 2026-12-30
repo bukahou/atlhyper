@@ -30,7 +30,9 @@ type SpreadRow struct {
 	Lane string `json:"lane"`
 	Name string `json:"name"`
 	Type string `json:"type"`
-	Role string `json:"role"`
+	// Service 这一处说的是哪个服务，页面照它画图标与颜色；工作负载按同名的服务认，节点、副本、数据库、网址不是服务，为 null
+	Service *SpreadService `json:"service"`
+	Role    string         `json:"role"`
 	// Shape curve / band；Metric、Values、Peak、Usual 是 curve 的：画什么、各格、坏着时最高多少、平时多少（不知道为 null）
 	Shape  string       `json:"shape"`
 	Metric *ChainMetric `json:"metric"`
@@ -78,6 +80,13 @@ func (c *IncidentChain) WithoutPeers() *IncidentChain {
 type SpreadSpan struct {
 	From string  `json:"from"`
 	To   *string `json:"to"`
+}
+
+// SpreadService 一处是哪个服务；没报环境的 Environment 为空串
+type SpreadService struct {
+	Namespace   string `json:"namespace"`
+	Name        string `json:"name"`
+	Environment string `json:"environment"`
 }
 
 type SpreadReplicas struct {

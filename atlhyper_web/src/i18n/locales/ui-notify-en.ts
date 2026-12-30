@@ -1,11 +1,13 @@
 /**
  * 设置 · 通知的英文文案。形状与 ui-notify-zh.ts 相同；告警条件与系统自带的检测在 ui-notify-cond-en.ts。
  */
+import { notifyOutlineEn } from "./ui-notify-outline-en";
 import { notifyCondEn } from "./ui-notify-cond-en";
 import type { notifyZh } from "./ui-notify-zh";
 
 export const notifyEn: typeof notifyZh = {
-  tabs: { recv: "Receivers", rule: "Rules", cond: "Alert conditions", silence: "Silences", maintenance: "Maintenance windows", sent: "Sent", policy: "Policy" },
+  tabs: { now: "Now", recv: "Receivers", rule: "Rules", cond: "Alert conditions", silence: "Silences", maintenance: "Maintenance windows", sent: "Sent", policy: "Policy" },
+  outline: notifyOutlineEn,
   cond: notifyCondEn,
   smtpAside: "The account that sends email, used for email receivers and sign-in codes",
   smtpForCodes: "Sign-in codes are sent with it too: for people here for the first time, forgotten passwords and password changes.",

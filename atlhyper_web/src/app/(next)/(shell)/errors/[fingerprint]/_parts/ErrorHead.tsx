@@ -4,6 +4,7 @@
  * 页头：错误类型、状态、服务 · 出错的操作 · 状态码，几个去处与「标为已知」；下面是与这一种有关的提示：
  * 同一次失败在上下游的另一种、这一种现在分成了几种、按旧分法记的。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { ErrorGroupDetail } from "@/api/errors";
@@ -45,7 +46,7 @@ export function ErrorHead({ d, clusterId, keepRange }: { d: ErrorGroupDetail; cl
             <OutsideTag outside={d.outside} />
           </span>
         }
-        desc={[g.service, errorSubline(g, s.table)].filter(Boolean).join(" · ")}
+        desc={<span className="row wrap"><ServiceName name={g.service} namespace={g.namespace} environment={g.environment} withEnv small /><span>{errorSubline(g, s.table)}</span></span>}
         actions={
           <>
             <Btn small icon="trace" href={paths.traces({ name: g.service, namespace: g.namespace, env: g.environment }, keepRange)}>{x.actions.traces}</Btn>

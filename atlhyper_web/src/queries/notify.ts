@@ -7,12 +7,21 @@
  * 接收人与路由规则在 notify-routing.ts。
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import { createNotifySilence, expireNotifySilence, getNotifyDeliveries, getNotifyDeliveryMessage, getNotifyPolicy, getNotifySilences, updateNotifyPolicy, type NotifyDeliveryListParams } from "@/api/notify";
+import { createNotifySilence, expireNotifySilence, getNotifyDeliveries, getNotifyDeliveryMessage, getNotifyOutline, getNotifyPolicy, getNotifySilences, updateNotifyPolicy, type NotifyDeliveryListParams } from "@/api/notify";
 import type { NotifyPolicy, NotifySilenceBody, NotifySilenceState } from "@/types/notify";
 import { notifyKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
 import { REFRESH } from "./refresh";
 import { listField } from "@/lib/unreadable";
+
+/** 现在什么事会通知、发到哪里。规则、接收人、策略、静默哪一样改了它都变：不长留，每次打开这个页签都重新取（默认就是这样） */
+export function notifyOutlineQuery(canManageNotifications: boolean) {
+  return queryOptions({
+    queryKey: notifyKeys.outline(),
+    queryFn: async ({ signal }) => (await getNotifyOutline(signal)).data.data,
+    enabled: canManageNotifications,
+  });
+}
 
 // ============================================================
 // 策略

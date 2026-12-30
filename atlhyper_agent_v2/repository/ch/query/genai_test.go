@@ -94,6 +94,11 @@ func TestGenAIDailyQuery_TimeZone(t *testing.T) {
 	if !strings.Contains(q, "toDate(startedAt, ?)") || len(args) == 0 || args[0] != "Asia/Tokyo" {
 		t.Errorf("按时区切天：%v\n%s", args, q)
 	}
+	for _, want := range []string{"max(startedAt) AS lastAt", "argMax(TraceId, startedAt)", "argMax(callSpan, startedAt)"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("没有带上最后一次调用 %s：%s", want, q)
+		}
+	}
 	if _, args := buildGenAIDailyQuery(repository.GenAIQueryOptions{Since: time.Hour}); args[0] != "UTC" {
 		t.Errorf("没给时区按 UTC：%v", args)
 	}

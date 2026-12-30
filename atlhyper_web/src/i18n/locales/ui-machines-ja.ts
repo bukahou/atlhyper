@@ -8,13 +8,10 @@ import { machineScriptsJa } from "./ui-machine-scripts-ja";
 import type { machinesZh } from "./ui-machines-zh";
 
 export const machinesJa: typeof machinesZh = {
-  title: "クラスター外のマシン",
   count: "{n} 台",
-  countSilent: "{n} 台 · {silent} 台からデータが届いていません",
   add: "マシンを追加",
   empty: "仮想マシン、物理マシン、開発機もここで一緒に見られます。そのマシンでコマンドを 1 つ実行すると、CPU、メモリ、ディスク、ネットワーク、温度が出ます。",
   noReading: "—",
-  cols: { machine: "マシン", os: "システム", cpu: "CPU", memory: "メモリ", disk: "ディスク", status: "状態" },
   scripts: machineScriptsJa,
   containers: machineContainersJa,
   logs: machineLogsJa,
@@ -93,7 +90,7 @@ export const machinesJa: typeof machinesZh = {
     lead: "K8s の外のマシンです。1 台に 1 つのトークンがあり、そのマシンのデータを送ることしかできず、何も読めません。",
     empty: "まだありません。",
     cluster: "クラスター",
-    cols: { machine: "マシン", token: "登録とトークン", last: "最後のデータ", more: "" },
+    cols: { machine: "マシン", last: "最後のデータ", more: "" },
     added: "{date} に登録",
     addedBy: "{who} が {date} に登録",
     rotated: "トークンは {date} に更新",
@@ -103,7 +100,7 @@ export const machinesJa: typeof machinesZh = {
   page: {
     tag: "クラスター外",
     notFound: "このクラスターの下に {name} というマシンはありません。",
-    back: "インフラへ戻る",
+    back: "ノードとマシンへ戻る",
     silent: "{span}データが届いていません。最後のデータは {at} でした。停止、ネットワークの切断、監視プログラムの停止のどれかですが、ここからは区別できません。",
     lastDisk: "ディスクは最後の時点で {pct}% でした。",
     attention: { failed: "スクリプト {name} が失敗しました", failedCode: "スクリプト {name} が失敗しました（終了コード {code}）", late: "スクリプト {name} が予定どおりに実行されていません", stopped: "コンテナ {name} が停止しています", more: "ほか {n} 件" },

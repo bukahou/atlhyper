@@ -3,7 +3,6 @@
 package sloview
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -139,11 +138,17 @@ func ServiceKeysForDomain(host string, ingress []slomodel.IngressSLO, mappings [
 
 // Domains GET /api/v2/slo/domains/v2 的入口列表：达标与否、错误预算、和目标比的读数按各入口的目标窗口（见 assess，与汇总同一份）；
 // 查看窗口 timeRange（预先算好的一档，网关已校验）只决定「这段时间」的读数（Summary / Previous / 各后端的 Current）。状态条固定是最近 24 小时与 7 天
-func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*model.SLODomainsResponseV2, error) {
+func Domains(ctx context.Context, src Source, clusterID, timeRange string, envs Environments) (*model.SLODomainsResponseV2, error) {
 	a, err := assess(ctx, src, clusterID)
 	if err != nil {
 		return nil, err
 	}
+	return a.response(timeRange, envs), nil
+}
+
+// response 按环境筛、填上查看窗口的读数与状态条、排好
+func (a *assessment) response(timeRange string, envs Environments) *model.SLODomainsResponseV2 {
+	envs.apply(a)
 	current, previous := viewIngress(a.otel, timeRange)
 	for i := range a.domains {
 		withViewReadings(&a.domains[i], current, previous)
@@ -151,36 +156,7 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 	}
 	withBars(a.domains, a.otel, time.Now())
 	sortDomains(a.domains)
-	return &model.SLODomainsResponseV2{
-		Window:        timeRange,
-		WindowOptions: model.SLOWindowOptions,
-		Domains:       a.domains,
-		Summary:       a.summary,
-	}, nil
-}
-
-// sortDomains 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的；同样的按域名
-func sortDomains(domains []model.DomainSLOResponseV2) {
-	rank := func(d model.DomainSLOResponseV2) int {
-		switch {
-		case d.TargetSummary == nil && d.TargetWindowCollected:
-			return 3
-		case d.TargetSummary == nil:
-			return 2
-		case d.Status == statusHealthy:
-			return 1
-		}
-		return 0
-	}
-	left := func(d model.DomainSLOResponseV2) float64 {
-		if d.ErrorBudgetRemaining == nil {
-			return 100
-		}
-		return *d.ErrorBudgetRemaining
-	}
-	slices.SortStableFunc(domains, func(a, b model.DomainSLOResponseV2) int {
-		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(left(a), left(b)), cmp.Compare(a.Domain, b.Domain))
-	})
+	return &model.SLODomainsResponseV2{Window: timeRange, WindowOptions: model.SLOWindowOptions, Domains: a.domains, Summary: a.summary}
 }
 
 // viewIngress 查看窗口的入口数据（按后端）：这一档没有数据时退回最近 5 分钟（SLOIngress）

@@ -1,6 +1,6 @@
 "use client";
 
-/** 机器上的 Docker 容器：算出了事的在前（后端排好）；停着却不提醒的写明为什么。没有容器可列时说明是没有收、没有 Docker，还是真的一个都没有 */
+/** 机器上的 Docker 容器：算出了事的在前（后端排好）；停着却不提醒的写明为什么。一个都没有的（没有收、没有 Docker）不占一块，见 EmptyParts */
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { MachineContainer, MachineDetail } from "@/api/machines";
 import { useCan } from "@/hooks/useCan";
@@ -14,7 +14,6 @@ import { Tag, UiLink } from "@/ui/primitives/basic";
 import { Card, CardBody, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { NotCollected } from "@/ui/machines/ChangeCollect";
 import { paths } from "@/ui/paths";
 
 export function ContainersCard({ query }: { query: UseQueryResult<MachineDetail> }) {
@@ -24,20 +23,13 @@ export function ContainersCard({ query }: { query: UseQueryResult<MachineDetail>
   return (
     <Card id="containers" title={s.title} className="c12" aside={aside ? <span>{aside}</span> : undefined}>
       <QueryBlock query={query}>
-        {({ machine: m, containers: list }) => {
-          const line = s.line[m.docker];
-          return (
-            <>
-              {m.docker === "gone" && <CardBody><Note tone="warn">{line}</Note></CardBody>}
-              {list.length > 0 && <Containers machine={m} list={list} />}
-              <CardBody>
-                {list.length === 0 && m.docker === "off" && <NotCollected machine={m}>{line}</NotCollected>}
-                {list.length === 0 && m.docker !== "gone" && m.docker !== "off" && <p className="sm mut">{line || s.empty}</p>}
-                {list.length > 0 && <p className="sm mut">{s.hint}</p>}
-              </CardBody>
-            </>
-          );
-        }}
+        {({ machine: m, containers: list }) => (
+          <>
+            {m.docker === "gone" && <CardBody><Note tone="warn">{s.line.gone}</Note></CardBody>}
+            {list.length > 0 && <Containers machine={m} list={list} />}
+            {list.length > 0 && <CardBody><p className="sm mut">{s.hint}</p></CardBody>}
+          </>
+        )}
       </QueryBlock>
     </Card>
   );

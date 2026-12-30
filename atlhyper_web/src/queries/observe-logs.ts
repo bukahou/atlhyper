@@ -5,19 +5,11 @@
  * 两者互不依赖 —— 列表的键里只有它自己的查询条件，直方图返回什么都不会让列表重新请求。
  */
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-import { getLogsSummary, queryLogHistogram, queryLogs } from "./logs-fetch";
+import { queryLogHistogram, queryLogs } from "./logs-fetch";
 import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
 import type { LogQueryResult } from "@/types/model/log";
 import { logsKeys } from "./keys";
 import { REFRESH } from "./refresh";
-
-/** 直方图上 brush 选中的一段：从第一个桶的起点到最后一个桶的起点，外加选中那一刻的桶宽 */
-export interface BrushedBuckets {
-  firstBucketStartMs: number;
-  lastBucketStartMs: number;
-  /** 选中那一刻的桶宽。和选区存在一起，列表请求就不必再去读直方图的返回 */
-  bucketIntervalMs: number;
-}
 
 /**
  * 日志页的列表：按后端给的 nextOffset 往前翻（翻页由后端做，到 maxRows 为止）。
@@ -58,16 +50,5 @@ export function traceLogsQuery(clusterId: string, traceId: string, limit: number
     queryKey: logsKeys.traceLogs(clusterId, traceId, limit),
     queryFn: async ({ signal }) => (await queryLogs(clusterId, { traceId, limit }, signal)).logs,
     enabled: clusterId !== "" && traceId !== "" && canReadLogs,
-  });
-}
-
-/** 日志摘要（快照里最近 5 分钟的计数：级别、服务、命名空间）。只有计数，不需要权限 */
-export function logsSummaryQuery(clusterId: string) {
-  return queryOptions({
-    queryKey: logsKeys.summary(clusterId),
-    queryFn: ({ signal }) => getLogsSummary(clusterId, signal),
-    refetchInterval: REFRESH.moderate,
-    staleTime: REFRESH.moderate,
-    enabled: clusterId !== "",
   });
 }

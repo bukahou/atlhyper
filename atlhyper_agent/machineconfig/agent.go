@@ -47,6 +47,7 @@ type Here struct {
 	Runs          string        // atlhyper-run 记下的在哪几个目录，可以带 *
 	MetricsEvery  time.Duration // 多久读一次；0 = metricsInterval
 
+	NamedFiles   string // 点名的文件由 namedfiles 打开、放在哪个目录
 	Journal      bool   // 读得了系统日志
 	DockerRoot   string // Docker 把东西放在哪个目录
 	DockerSocket string // 从哪个套接字问 Docker
@@ -83,7 +84,9 @@ func (h Here) Machine(plan machine.Plan) ([]byte, error) {
 	if every == 0 {
 		every = metricsInterval
 	}
-	c := machinePart(h.place(StateDir, memoryMetrics), plan, h.Journal, map[string]any{
+	p := h.place(StateDir, memoryMetrics)
+	p.namedFiles = h.NamedFiles
+	c := machinePart(p, plan, h.Journal, map[string]any{
 		ReceiverHardware: read(readset.Machine, every, "node-exporter"),
 		ReceiverScripts:  read(readset.Scripts, scriptsInterval, "scripts"),
 	})

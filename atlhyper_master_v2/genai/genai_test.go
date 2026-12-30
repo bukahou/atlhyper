@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -34,47 +35,58 @@ func TestBuildUses(t *testing.T) {
 	if u.BucketSeconds != 3600 || len(u.Buckets) != 6 {
 		t.Fatalf("6 小时按小时分桶：%d %d", u.BucketSeconds, len(u.Buckets))
 	}
-	if b := u.Buckets[1]; b.CacheRead != 4000 || b.InputNew != 1000 || b.Output != 300 || b.Calls != 1 {
+	if b := u.Buckets[1]; b.CacheRead != 4000 || b.InputNew != 1000 || b.Output != 300 || b.Calls != 1 || b.Failed != 0 {
 		t.Errorf("输入分来自缓存与新的：%+v", b)
 	}
+	if first, last := u.Buckets[0], u.Buckets[3]; first.P95Ms != nil || last.P95Ms == nil || *last.P95Ms != 400 || last.Failed != 1 {
+		t.Errorf("没有调用的那一桶不写耗时，失败的算在自己那一桶：%+v %+v", first, last)
+	}
 	s := u.Summary
+	if s.P50Ms == nil || s.P95Ms == nil || *s.P50Ms >= *s.P95Ms || *s.P95Ms != 18000 {
+		t.Errorf("一般与 P95：%v %v", s.P50Ms, s.P95Ms)
+	}
 	if s.Calls != 3 || s.Services != 2 || s.Uses != 2 || s.Errors != 1 || s.Tokens.Input != 8100 {
 		t.Errorf("汇总：%+v", s)
 	}
 	if s.Heaviest == nil || s.Heaviest.TraceID != "t1" || s.Heaviest.Tokens != 5300 {
 		t.Errorf("最重的一次：%+v", s.Heaviest)
 	}
-	if len(u.Items) != 2 || u.Items[0].Use.Key != apm.GenAIAgentInvestigate || u.Items[0].Calls != 2 {
-		t.Fatalf("按用途，次数多的在前：%+v", u.Items)
+	if len(u.Items) != 2 || u.Items[1].Use.Key != apm.GenAIAgentInvestigate || u.Items[1].Calls != 2 {
+		t.Fatalf("按用途，有没做完的在前：%+v", u.Items)
 	}
-	inv := u.Items[0]
+	inv := u.Items[1]
 	if inv.RoundsAvg != 2.5 || inv.TokensPerCall != 4250 || inv.P95Ms != 18000 || inv.Last.TraceID != "t2" {
 		t.Errorf("调查这一行：%+v", inv)
 	}
-	chatbot := u.Items[1]
+	chatbot := u.Items[0]
 	if chatbot.Use.Key != "POST /ask" || chatbot.Use.Entry != "POST /ask" || chatbot.ErrorPct != 100 || chatbot.Reasons[0].Code != model.GenAIReasonRateLimited {
 		t.Errorf("没有 agent 名时用最外层那一段当用途；状态码 429 归为限流：%+v", chatbot)
 	}
 	if len(u.ErrorReasons) != 1 || u.ErrorReasons[0].Count != 1 {
 		t.Errorf("出错原因：%+v", u.ErrorReasons)
 	}
-	// 结论：一共多少、最重的一次（带按钮），补充句给出错最多的原因
-	if u.Insight.Headline.Code != "aiapps.total" || u.Insight.Headline.Params["useKey"] != apm.GenAIAgentInvestigate || u.Insight.Tone != model.ToneWarn ||
-		len(u.Insight.Detail) != 1 || u.Insight.Detail[0].Code != "aiapps.errors" || len(u.Insight.Actions) != 1 {
-		t.Errorf("结论：%+v", u.Insight)
+	// 结论：几次没做完、多半为什么；用了多少、多慢看图，不再说一遍
+	if in := u.Insight; in.Headline.Code != "aiapps.errors" || in.Headline.Params["count"] != 1 || in.Headline.Params["calls"] != 3 || in.Tone != model.ToneWarn || len(in.Detail)+len(in.Actions) != 0 {
+		t.Errorf("结论：%+v", in)
 	}
 	// 筛选下拉不受筛选影响；按服务筛后只剩它的调用
 	if len(u.Services) != 2 || u.Services[0].Name != "atlhyper-controller" || u.Services[0].Calls != 2 {
 		t.Errorf("服务下拉：%+v", u.Services)
 	}
 	only := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Service: "chatbot"}, time.UTC)
-	if only.Summary.Calls != 1 || len(only.Services) != 2 || only.Insight.Headline.Params["service"] != "chatbot" {
+	if only.Summary.Calls != 1 || len(only.Services) != 2 || only.Insight.Headline.Params["calls"] != 1 {
 		t.Errorf("按服务筛：%+v %+v", only.Summary, only.Services)
 	}
-	if none := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Model: "no-such-model"}, time.UTC); none.Summary.Calls != 0 || none.Insight.Headline.Code != "aiapps.none" {
+	if fine := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Service: "atlhyper-controller"}, time.UTC); fine.Insight.Headline.Code != "aiapps.ok" || fine.Insight.Tone != model.ToneOK {
+		t.Errorf("都做完了：%+v", fine.Insight)
+	}
+	if none := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Model: "no-such-model"}, time.UTC); none.Summary.Calls != 0 || none.Summary.P95Ms != nil || none.Insight.Headline.Code != "aiapps.none" {
 		t.Errorf("按模型筛到没有：%+v", none.Insight)
 	}
 
+	if short := BuildUses(list, nil, t0.Add(time.Hour), t0.Add(2*time.Hour), model.GenAIUsesFilter{}, time.UTC); short.BucketSeconds != 300 || len(short.Buckets) != 12 {
+		t.Errorf("1 小时按 5 分钟：%d %d", short.BucketSeconds, len(short.Buckets))
+	}
 	long := BuildUses(&apm.GenAICallList{}, nil, t0, t0.Add(7*24*time.Hour), model.GenAIUsesFilter{}, time.UTC)
 	if long.BucketSeconds != 86400 || len(long.Buckets) != 7 {
 		t.Errorf("超过 48 小时按天：%d %d", long.BucketSeconds, len(long.Buckets))
@@ -349,6 +361,24 @@ func TestBuildUses_Instrumented(t *testing.T) {
 	quiet := BuildUses(&apm.GenAICallList{}, daily, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC)
 	if !quiet.Instrumented || quiet.Reason != "" || quiet.Insight.Headline.Code != "aiapps.none" {
 		t.Errorf("接入了、这段时间没调用：%v %q %s", quiet.Instrumented, quiet.Reason, quiet.Insight.Headline.Code)
+	}
+	if len(quiet.Insight.Detail)+len(quiet.Insight.Actions) != 0 {
+		t.Errorf("旧版 Station 没给最后一次：不说是什么时候，%+v", quiet.Insight)
+	}
+	// 最近一次：几天、几种用途里最晚的那一次，点得过去；筛了服务时只看它的
+	at := func(h int) *apm.GenAILastCall {
+		return &apm.GenAILastCall{At: t0.Add(-time.Duration(h) * time.Hour), TraceID: "t" + strconv.Itoa(h), SpanID: "s"}
+	}
+	daily = []apm.GenAIDailyUsage{
+		{Day: t0.AddDate(0, 0, -2), Service: "chatbot", Namespace: "ns", EntrySpan: "POST /ask", Calls: 1, Last: at(40)},
+		{Day: t0.AddDate(0, 0, -1), Service: "digest", Namespace: "ns", Agent: "digest.daily", Calls: 1, Last: at(20)},
+		{Day: t0.AddDate(0, 0, -1), Service: "chatbot", Namespace: "ns", EntrySpan: "POST /ask", Calls: 1, Last: at(30)},
+	}
+	for service, want := range map[string]string{"": "digest/t20/s", "chatbot": "chatbot/t30/s"} {
+		in := BuildUses(&apm.GenAICallList{}, daily, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Service: service}, time.UTC).Insight
+		if len(in.Detail) != 1 || in.Detail[0].Code != "aiapps.last" || len(in.Actions) != 1 || in.Actions[0].Target.Ref != want {
+			t.Errorf("最近一次（筛 %q）：%+v，应当是 %s", service, in, want)
+		}
 	}
 	list := &apm.GenAICallList{Calls: []apm.GenAICallRow{row("t1", "chatbot", "", "POST /ask", t0.Add(time.Hour), 1, 10, 0, 1, 10)}}
 	if busy := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC); !busy.Instrumented || busy.Reason != "" {

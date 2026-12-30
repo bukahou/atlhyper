@@ -1,4 +1,4 @@
-/** 每一页都打得开、显示正常：深浅两种主题 × 桌面与 400 宽，另用日文、英文走一遍 */
+/** 每一页都打得开、显示正常：深浅两种主题 × 桌面与手机，宽屏上铺满，另用日文、英文走一遍 */
 import type { Page } from "@playwright/test";
 import { getTranslations } from "@/i18n";
 import { LANGUAGES } from "@/i18n/language-preference";
@@ -9,11 +9,13 @@ import { expect, test } from "./support/test";
 
 const WIDTHS = [
   { label: "桌面", viewport: { width: 1440, height: 900 } },
-  { label: "400 宽", viewport: { width: 400, height: 860 } },
+  { label: "手机", viewport: { width: 390, height: 844 } },
 ];
 
-/** 低于这个对比度算看不清（WCAG 对大字的下限） */
-const LEAST_CONTRAST = 3;
+const WIDE = { width: 2560, height: 1300 };
+
+/** 低于这个对比度算看不清（WCAG 对正文的下限） */
+const LEAST_CONTRAST = 4.5;
 
 /** 没取到数据时那一块写的话：假后端都答了，哪一页都不该出现 */
 const failures = LANGUAGES.map((language) => getTranslations(language).ui.states).flatMap((s) => [s.loadFailed, s.noSnapshot, s.connection.title]);
@@ -21,10 +23,11 @@ const failures = LANGUAGES.map((language) => getTranslations(language).ui.states
 async function expectReadable(page: Page, specimen: boolean) {
   const found = await page.evaluate((least) => {
     const p = window.pageProbe;
-    return { sideways: p.sideways(), cut: p.cut(), spilling: p.spilling(), overlapping: p.overlapping(), stretched: p.stretched(), switches: p.switchesWithoutText(), mouseOnly: p.mouseOnly(), faint: p.faint(least), words: p.words() };
+    return { sideways: p.sideways(), tables: p.sidewaysTables(), cut: p.cut(), spilling: p.spilling(), overlapping: p.overlapping(), stretched: p.stretched(), switches: p.switchesWithoutText(), mouseOnly: p.mouseOnly(), faint: p.faint(least), words: p.words() };
   }, LEAST_CONTRAST);
   if (!specimen) expect.soft(found.words.filter((w) => failures.includes(w)), "内容都取到了").toEqual([]);
   expect.soft(found.sideways, "不用左右滚").toEqual([]);
+  expect.soft(found.tables, "表不用横着滚").toEqual([]);
   expect.soft(found.cut, "文字没有被截断到看不懂").toEqual([]);
   expect.soft(found.spilling, "字没有伸到卡片外面").toEqual([]);
   expect.soft(found.overlapping, "两段字没有压在一起").toEqual([]);
@@ -34,7 +37,7 @@ async function expectReadable(page: Page, specimen: boolean) {
   if (!specimen) expect.soft(found.faint, "字看得清").toEqual([]);
 }
 
-for (const { name, path, viewer = "admin", specimen = false } of PAGES) {
+for (const { name, path, viewer = "admin", specimen = false, narrow = false } of PAGES) {
   test.describe(name, () => {
     test.use({ viewer });
 
@@ -51,6 +54,11 @@ for (const { name, path, viewer = "admin", specimen = false } of PAGES) {
           if (specimen) return;
           await page.evaluate(() => (document.documentElement.dataset.theme = "light"));
           expect.soft(await page.evaluate((least) => window.pageProbe.faint(least), LEAST_CONTRAST), "浅色下字看得清").toEqual([]);
+
+          if (viewport.width < 1000 || narrow) return;
+          await page.setViewportSize(WIDE);
+          await app.settled();
+          expect.soft(await page.evaluate(() => [window.pageProbe.unfilled(), window.pageProbe.cut(), window.pageProbe.overlapping()].flat()), "宽屏上铺满，字照样看得全").toEqual([]);
         });
       });
     }
@@ -70,7 +78,7 @@ for (const { name, path, viewer = "admin", specimen = false } of PAGES) {
     test.describe("英文", () => {
       test.use({ language: "en" });
       // 同一次打开量两种宽度：英文比中文长，窄屏最容易放不下
-      test("文案齐全，桌面与 400 宽都放得下", async ({ page, app, backend }) => {
+      test("文案齐全，桌面与手机都放得下", async ({ page, app, backend }) => {
         await addProbe(page);
         await app.open(path, { showsLoading: specimen });
         const words = await page.evaluate(() => window.pageProbe.words());

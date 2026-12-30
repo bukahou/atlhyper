@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 「怎么传开的」的一行图：曲线只有坏着的那一段是红的；没有曲线的画一段色带，副本断了的写成掉下去的台阶。
+ * 「怎么传开的」的一行图：曲线平时是这个服务自己的颜色（不是服务的灰色），只有坏着的那一段是红的；没有曲线的画一段色带，副本断了的写成掉下去的台阶。
  * 按容器的实际宽度画，字不变形
  */
 import { useId } from "react";
@@ -16,13 +16,15 @@ interface Props {
   row: SpreadRow;
   times: string[];
   window: IncidentChain["window"];
-  marks: { at: string; text: string; release: boolean }[];
+  marks: { at: string; text: string }[];
   label: string;
+  /** 这个服务是第几种颜色（identity.css）；不是服务的不给 */
+  hue?: number;
   /** 图多高；总览上那张比事件详情里的一行高 */
   height?: number;
 }
 
-export function SpreadLane({ row, times, window, marks, label, height: H = 76 }: Props) {
+export function SpreadLane({ row, times, window, marks, label, hue, height: H = 76 }: Props) {
   const FLOOR = H - 4;
   const [ref, width] = useMeasuredWidth<HTMLDivElement>();
   const clip = useId();
@@ -37,7 +39,7 @@ export function SpreadLane({ row, times, window, marks, label, height: H = 76 }:
   });
   const line = row.shape === "curve" ? curvePath(row.values, times.map((t) => x(t)), FLOOR) : row.replicas && row.replicas.down > 0 ? stepPath(row.replicas, bad[0].left, bad[0].left + bad[0].width, width, FLOOR) : `M0,${FLOOR}H${width}`;
   return (
-    <div ref={ref} className="g-lane-fig">
+    <div ref={ref} className={hue === undefined ? "g-lane-fig" : `g-lane-fig hue${hue}`}>
       {width > 0 && (
         <svg width={width} height={H} viewBox={`0 0 ${width} ${H}`} role="img" aria-label={label}>
           <defs>
@@ -51,7 +53,7 @@ export function SpreadLane({ row, times, window, marks, label, height: H = 76 }:
             <path className="ln bad" d={line} />
           </g>
           {placeMarks(marks.map((m) => ({ ...m, x: x(m.at) })), width).map((m) => (
-            <g key={m.text} className={m.release ? "mark rel" : "mark"}>
+            <g key={m.text} className="mark">
               <line x1={m.x} x2={m.x} y1={12} y2={FLOOR} />
               {m.hidden ? <title>{m.text}</title> : <text x={m.x + (m.left ? -5 : 5)} y={11} textAnchor={m.left ? "end" : "start"}>{m.text}</text>}
             </g>

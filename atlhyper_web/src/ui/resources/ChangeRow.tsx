@@ -2,18 +2,22 @@
 
 /**
  * 变更列表的一行：时刻 · 对象 · 改了什么（换到哪一版）· 来源；同一次发布的几个组件后端已合成一行。
- * 发布的下面另写一句之后有没有变差（几个服务、谁变慢了；后端算好存着的），变差了、还没好的是黄的。
+ * 发布的后面另写一句之后有没有变差（几个服务、谁变慢了；后端算好存着的），变差了、还没好的整行标黄。
  * 点开写全：完整的镜像地址、来源的依据、发布带进来的提交。全集群的变更页、总览、事件详情、服务详情、资源抽屉共用。
  */
+import { ObjectTile } from "@/ui/identity/ObjectTile";
 import { useState } from "react";
 import type { ChangeItem, ChangeRow as Row } from "@/api/changes";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import { ReleaseCommits } from "@/ui/code/ReleaseCommits";
 import { releaseAfterText } from "@/ui/release/after-text";
-import { shortDateTime } from "@/ui/format/time";
+import { clockText, shortDateTime } from "@/ui/format/time";
 import { Icon } from "@/ui/primitives/icons";
 import { changeEntityLabel, changeLine, changeText } from "./change-text";
+
+/** 一次发布换了好几个组件时，前面最多画几个图标 */
+const TILES = 3;
 
 interface Props {
   row: Row;
@@ -21,21 +25,24 @@ interface Props {
   showEntity?: boolean;
   /** 排在时间线里：时刻由时间线写，这里不再写 */
   inTimeline?: boolean;
+  /** 上面已经写了是哪一天：只写几点几分 */
+  clockOnly?: boolean;
 }
 
-export function ChangeRow({ row, now, showEntity = false, inTimeline = false }: Props) {
+export function ChangeRow({ row, now, showEntity = false, inTimeline = false, clockOnly = false }: Props) {
   const { t } = useI18n();
   const canCode = useCan()("code.read");
   const [open, setOpen] = useState(false);
   const [commits, setCommits] = useState(false);
   const line = changeLine(row, t.ui.resources);
   const single = row.items.length === 1;
+  const tiles = row.items.slice(0, TILES).map((x) => x.entity);
   const after = releaseAfterText(row.after, t.ui.releaseAfter, t.ui.join);
   return (
-    <div className={`chg${inTimeline ? " in-tl" : ""}${showEntity ? "" : " no-entity"}`}>
+    <div className={`chg${inTimeline ? " in-tl" : ""}${showEntity ? "" : " no-entity"}${row.after?.tone === "warn" ? " worse" : ""}`}>
       <button type="button" className="chg-ln" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        {!inTimeline && <time>{shortDateTime(row.at, now)}</time>}
-        {showEntity && <b>{line.entity}</b>}
+        {!inTimeline && <time>{clockOnly ? clockText(Date.parse(row.at), false) : shortDateTime(row.at, now)}</time>}
+        {showEntity && <b>{tiles.map((e) => <ObjectTile key={e.key} kind={e.kind} namespace={e.namespace} name={e.name} />)}{line.entity}</b>}
         <span className="chg-what">
           {line.title}
           {line.notes && <small className={row.release ? "chg-parts" : undefined}> · {line.notes}</small>}

@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * 一次大模型调用（/ai-apps/calls/{traceId}/{spanId}?service=）：每一步花了多久、选中的那一步、
- * 和平时比、token 用在哪一轮、提示词和回答（服务采集了才有）。要 traces.read。
+ * 一次大模型调用（/ai-apps/calls/{traceId}/{spanId}?service=）：样子与一条链路的详情一样 ——
+ * 先是和平时比、token 用在哪一轮，再是每一步花了多久（点一行在它下面展开），最后是提示词和回答（服务采集了才有）。要 traces.read。
  */
-import { useState } from "react";
+import { ServiceName } from "@/ui/identity/ServiceName";
 import { useParams, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
@@ -12,10 +12,9 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { genaiCallQuery } from "@/queries/genai";
-import { PerRoundCard, SelectedStepCard } from "@/ui/ai-apps/CallSide";
-import { StepsCard, UsualCard } from "@/ui/ai-apps/CallSteps";
+import { ContentCard, PerRoundCard, UsualCard } from "@/ui/ai-apps/CallCards";
+import { StepsCard } from "@/ui/ai-apps/CallSteps";
 import { useGenAIText } from "@/ui/ai-apps/text";
-import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -40,7 +39,6 @@ export function AICallPage() {
   const ready = useSessionReady();
   const now = useNow(60_000);
   const call = useQuery(genaiCallQuery(clusterId, traceId, spanId, service, ready && can("traces.read")));
-  const [picked, setPicked] = useState("");
   useCrumbs([{ label: text.a.crumb, href: paths.aiApps() ?? undefined }, { label: call.data ? text.labelOf(call.data.use) : c.crumb }]);
 
   if (ready && !can("traces.read")) {
@@ -68,8 +66,6 @@ export function AICallPage() {
     );
   }
   const d = call.data;
-  const selectedId = picked || d.longestRound?.spanId || "";
-  const selected = d.steps.find((s) => s.spanId === selectedId) ?? null;
   const longest = d.longestRound;
   // 多了 / 少了 / 差不多由后端判（roundsVs），这里只按它说
   const vs = d.usual ? (d.usual.roundsVs === "more" ? fill(c.vsMore, { n: d.usual.roundsDiff }) : d.usual.roundsVs === "less" ? fill(c.vsLess, { n: -d.usual.roundsDiff }) : c.vsSame) : "";
@@ -85,11 +81,11 @@ export function AICallPage() {
             {d.toolErrors > 0 && <Tag tone="warn">{fill(text.a.uses.toolErrors, { n: d.toolErrors })}</Tag>}
             {d.toolReturned > 0 && <Tag>{fill(text.a.uses.toolReturned, { n: d.toolReturned })}</Tag>}
             <Tag line>
-              <span className="mono">{d.use.service}</span>
+              <ServiceName name={d.use.service} namespace={d.use.namespace} environment={d.use.environment} small />
             </Tag>
           </div>
           <p>
-            {fill(c.meta, { time: shortDateTime(d.startedAt, now), rounds: d.rounds, tools: d.tools, duration: text.duration(d.durationMs), tokens: grouped(d.tokens.total) })}
+            {fill(c.meta, { time: shortDateTime(d.startedAt, now), tools: d.tools })}
             {" · "}
             <span className="mono">{d.traceId}</span>
           </p>
@@ -112,15 +108,12 @@ export function AICallPage() {
           {vs}
         </AiLine>
       )}
-      <div className="col c8">
-        <StepsCard call={d} selected={selectedId} onSelect={setPicked} />
+      <div className="trace-top c12">
         <UsualCard call={d} />
-      </div>
-      <div className="col c4">
-        <SelectedStepCard call={d} step={selected} />
         <PerRoundCard call={d} />
       </div>
-      <p className="c12 xs mut2">{t.ui.aiApps.source}</p>
+      <StepsCard call={d} />
+      <ContentCard call={d} />
     </main>
   );
 }

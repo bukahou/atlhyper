@@ -88,7 +88,6 @@ func (s *snapshotService) nodeHistory(ctx context.Context, live *metrics.NodeMet
 		return nil, err
 	}
 	now := concentrator.NodePoint(live, time.Time{})
-	now.DiskReadBps, now.NetRxBps = now.DiskReadBps+now.DiskWriteBps, now.NetRxBps+now.NetTxBps
 	byMinute, kinds := map[time.Time]*cluster.NodeMetricsPoint{}, 0
 	seen := map[time.Time]int{}
 	for _, one := range []struct {
@@ -96,13 +95,17 @@ func (s *snapshotService) nodeHistory(ctx context.Context, live *metrics.NodeMet
 		into func(*cluster.NodeMetricsPoint) *float64
 	}{
 		{"cpu", func(p *cluster.NodeMetricsPoint) *float64 { return &p.CPUPct }},
+		{"cpuUser", func(p *cluster.NodeMetricsPoint) *float64 { return &p.UserPct }},
+		{"cpuSystem", func(p *cluster.NodeMetricsPoint) *float64 { return &p.SystemPct }},
+		{"cpuIOWait", func(p *cluster.NodeMetricsPoint) *float64 { return &p.IOWaitPct }},
 		{"memory", func(p *cluster.NodeMetricsPoint) *float64 { return &p.MemPct }},
 		{"disk", func(p *cluster.NodeMetricsPoint) *float64 { return &p.DiskPct }},
 		{"temp", func(p *cluster.NodeMetricsPoint) *float64 { return &p.CPUTempC }},
 		{"memPressure", func(p *cluster.NodeMetricsPoint) *float64 { return &p.MemSomePct }},
-		// 历史里读写、收发各是合起来的一个数（用这条曲线的地方也只看合计），记在读、收上
-		{"diskIO", func(p *cluster.NodeMetricsPoint) *float64 { return &p.DiskReadBps }},
-		{"network", func(p *cluster.NodeMetricsPoint) *float64 { return &p.NetRxBps }},
+		{"diskRead", func(p *cluster.NodeMetricsPoint) *float64 { return &p.DiskReadBps }},
+		{"diskWrite", func(p *cluster.NodeMetricsPoint) *float64 { return &p.DiskWriteBps }},
+		{"netRx", func(p *cluster.NodeMetricsPoint) *float64 { return &p.NetRxBps }},
+		{"netTx", func(p *cluster.NodeMetricsPoint) *float64 { return &p.NetTxBps }},
 	} {
 		if len(history[one.key]) == 0 {
 			if *one.into(&now) > 0 {

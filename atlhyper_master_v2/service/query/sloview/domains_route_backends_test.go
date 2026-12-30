@@ -60,7 +60,7 @@ func routedDomain(t *testing.T, routes []cluster.HostRoute) routedSource {
 // 与按路径分流的入口（TestBackendCoverage_AllBackendsPresent）同一个口径
 func TestDomains_HTTPRouteTwoBackends(t *testing.T) {
 	src := routedDomain(t, []cluster.HostRoute{{Host: "shop.example.com", Backends: []string{"shop/checkout", "shop/gateway"}}})
-	resp, err := Domains(context.Background(), src, "c1", "1h")
+	resp, err := Domains(context.Background(), src, "c1", "1h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestDomains_HTTPRouteTwoBackends(t *testing.T) {
 // 对照：只有一个后端的 HTTPRoute 与原来一样（入口只有它、「应有 1 个」，另一个后端的请求数进「归不到域名」）
 func TestDomains_HTTPRouteOneBackend(t *testing.T) {
 	src := routedDomain(t, []cluster.HostRoute{{Host: "shop.example.com", Backends: []string{"shop/gateway"}}})
-	resp, err := Domains(context.Background(), src, "c1", "1h")
+	resp, err := Domains(context.Background(), src, "c1", "1h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}

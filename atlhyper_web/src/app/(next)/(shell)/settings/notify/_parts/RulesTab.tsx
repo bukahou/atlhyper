@@ -10,6 +10,7 @@ import type { NotifyRule } from "@/types/notify";
 import { MOCK_NOTIFY_RULES } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { Btn, Switch } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
 import { AiLine, Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -54,7 +55,7 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
   };
   return (
     <>
-      <Card title={u.rules} aside={<span>{n.rules.orderHint}</span>}>
+      <Card title={u.rules} aside={<Hint>{n.rules.orderHint}</Hint>}>
         {rules.length === 0 ? (
           <div className="empty">{n.rules.empty}{t.ui.join.stop + t.ui.join.sentence}{n.rules.emptyHint}</div>
         ) : (
@@ -62,7 +63,6 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
             label={u.rules}
             dense
             columns={[
-              { key: "pos", header: "#", width: "16px" },
               { key: "name", header: n.rules.name, width: "minmax(110px,1fr)", wrap: true },
               { key: "what", header: u.ruleWhat, width: "minmax(150px,1.4fr)", wrap: true },
               // 多久提醒一次写在发给谁下面：单独一列时最右边的按钮要横着滚才看得到
@@ -73,8 +73,8 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
             rows={rules.map((r, i) => ({
               key: String(r.id),
               cells: {
-                pos: <span className="num">{i + 1}</span>,
-                name: <b className="w5">{r.name}</b>,
+                // 先后就是第几个来认领，写在名字前面
+                name: <span className="rule-nm"><span className="num mut2">{i + 1}</span><b className="w5">{r.name}</b></span>,
                 what: what(r),
                 to: (
                   <span className="stack">

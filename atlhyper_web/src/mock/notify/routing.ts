@@ -4,6 +4,8 @@
  * 字段与 types/notify.ts 一致。
  * 接收人与发件设置只有「凭据是否已配置」，没有任何凭据值。
  */
+import type { NotifyOutline } from "@/api/notify";
+import outline from "./outline.json";
 import type { NotifyPolicy, NotifyReceiver, NotifyRule, NotifySilence, NotifySMTP } from "@/types/notify";
 
 /** 相对现在偏移若干分钟的时刻（负数 = 过去）：静默的状态由起止时间决定，必须相对现在 */
@@ -137,6 +139,9 @@ export const MOCK_NOTIFY_RULES: NotifyRule[] = [
     updatedAt: "2026-10-12T04:05:00Z",
   },
 ];
+
+/** 现在什么事会通知、发到哪里：由主控的代码照上面这份接收人、规则与策略算出来（service/query/web_fixture_test.go） */
+export const MOCK_NOTIFY_OUTLINE = outline as NotifyOutline;
 
 export const MOCK_NOTIFY_SILENCES: NotifySilence[] = [
   {

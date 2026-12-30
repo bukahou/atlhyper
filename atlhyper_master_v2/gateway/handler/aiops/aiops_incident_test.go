@@ -25,6 +25,11 @@ type stubIncidentQuery struct {
 	target    *model.ConditionTargetView
 	planned   []aiops.PlannedRepeat
 	causes    map[string]*model.IncidentCause
+	envGroups map[string]string
+}
+
+func (s *stubIncidentQuery) IncidentEnvGroups(context.Context, string, []*aiops.Incident) (map[string]string, error) {
+	return s.envGroups, nil
 }
 
 func (s *stubIncidentQuery) GetIncidentConditionTarget(context.Context, *aiops.Incident) *model.ConditionTargetView {

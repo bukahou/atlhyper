@@ -106,7 +106,7 @@ func TestQueryLogsParams_Validate(t *testing.T) {
 		{"往前翻超过上限", QueryLogsParams{Limit: 50, Offset: MaxLogRows - 49}, false},
 		{"只要应用日志", QueryLogsParams{Kind: LogKindApp}, true},
 		{"两类都要", QueryLogsParams{Kind: LogKindAll}, true},
-		{"不认识的日志类别", QueryLogsParams{Kind: "container"}, false},
+		{"不认识的日志类别", QueryLogsParams{Kind: "nothing"}, false},
 	}
 	for _, c := range cases {
 		if err := c.p.Validate(); (err == nil) != c.ok {

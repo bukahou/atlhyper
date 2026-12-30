@@ -47,14 +47,18 @@ export const askEn: typeof askZh = {
   notReady: "You can’t ask yet: no model is assigned to conversations.",
   notReadyAskAdmin: "Ask an admin to assign one in Settings.",
   settings: "Go to Settings",
+  /** 哪天都能问的几个；其余几个与总览同一套（后端给，见 useAskSuggestions） */
   suggestions: [
     { icon: "alert", q: "What needs my attention right now?", sub: "The riskiest objects and ongoing incidents" },
-    { icon: "clock", q: "What happened in the last 24 hours?", sub: "Incidents in order, with how they ended" },
-    { icon: "svc", q: "Which service is slowest, and where?", sub: "Compares latency and downstream calls" },
-    { icon: "server", q: "Which node is under the most pressure?", sub: "CPU, memory, disk and temperature" },
-    { icon: "gauge", q: "How much error budget is left this week?", sub: "Availability and what’s left, per domain" },
+    { icon: "gauge", q: "What’s the error budget left this week?", sub: "Per address: failures left and when they run out" },
     { icon: "logs", q: "Did any Pod restart recently, and why?", sub: "Kubernetes events and container exit reasons" },
   ],
+  suggestionSubs: {
+    "ask.last_24h": "Incidents in order, with how they ended",
+    "ask.slowest_service": "Compares latency and downstream calls",
+    "ask.tightest_node": "CPU, memory, disk and temperature",
+  } as Record<string, string>,
+  suggestionAbout: "About what is going on now: {subject}",
   figure: {
     advice: "Suggestions",
     basis: "Based on: {s}",

@@ -77,10 +77,10 @@ export function LockedBtn({ children, title }: { children: ReactNode; title: str
   );
 }
 
-export function Chip({ on, children, onClick, disabled, title }: { on?: boolean; children: ReactNode; onClick?: () => void; disabled?: boolean; title?: string }) {
+export function Chip({ on, children, onClick, disabled, title, className }: { on?: boolean; children: ReactNode; onClick?: () => void; disabled?: boolean; title?: string; className?: string }) {
   if (onClick) {
     return (
-      <button type="button" className={`chip${on ? " on" : ""}`} onClick={onClick} aria-pressed={on} disabled={disabled} title={title}>
+      <button type="button" className={`chip${on ? " on" : ""}${className ? ` ${className}` : ""}`} onClick={onClick} aria-pressed={on} disabled={disabled} title={title}>
         {children}
       </button>
     );

@@ -6,7 +6,7 @@
 //	observe_metrics.go     — MetricsSummary / MetricsNodes / MetricsNodeDetail / MetricsHardware
 //	observe_logs.go        — LogsQuery / LogsHistogram / LogsSummary
 //	observe_apm.go         — TracesList / TracesDetail / TracesCorrelations / APMServiceSeries
-//	traces_overview.go     — TracesOverview
+//	traces_operations.go   — TracesOperations / OperationLatency / OperationRequests
 //	observe_freshness.go   — Freshness
 //	genai.go               — GenAIUses / GenAICalls / GenAICall / GenAIContent
 //	runtime.go             — ServiceRuntime

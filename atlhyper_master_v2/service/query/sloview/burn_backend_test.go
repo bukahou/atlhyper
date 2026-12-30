@@ -58,7 +58,7 @@ func twoBackendDomain() multiBackendSource {
 // 一个域名转到几个后端：各档燃烧率按同一窗口里几个后端合起来的请求算（1 小时 200 / 1,000 = 20%，目标 99% ⇒ 20 倍），
 // 不再只看目标窗口里请求最多的那个后端（它一个错都没有，会得 0）
 func TestDomainBurnRate_MergesBackendsInWindow(t *testing.T) {
-	resp, err := Domains(context.Background(), twoBackendDomain(), "c1", "24h")
+	resp, err := Domains(context.Background(), twoBackendDomain(), "c1", "24h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestDomainBurnRate_MergesBackendsInWindow(t *testing.T) {
 func TestDomainBurnRate_SameWhenBackendsSwap(t *testing.T) {
 	src := twoBackendDomain()
 	src.backends = []string{"shop/checkout", "shop/gateway"}
-	resp, err := Domains(context.Background(), src, "c1", "24h")
+	resp, err := Domains(context.Background(), src, "c1", "24h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestDomainBurnRate_BackendAbsentInWindow(t *testing.T) {
 	src := twoBackendDomain()
 	src.otel.SLOWindows["1h"] = &slomodel.SLOWindowData{Current: []slomodel.IngressSLO{ingressOf("shop/checkout", 50, 5, 50)}}
 	src.otel.SLOWindows["6h"] = &slomodel.SLOWindowData{Current: []slomodel.IngressSLO{ingressOf("other/web", 50, 5, 50)}}
-	resp, err := Domains(context.Background(), src, "c1", "24h")
+	resp, err := Domains(context.Background(), src, "c1", "24h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestDomainBurnRate_BackendAbsentInWindow(t *testing.T) {
 
 // 阳性对照：只有一个后端的入口，入口的燃烧率与这个后端自己的、与按 Agent 给的次数算出来的一样
 func TestDomainBurnRate_SingleBackendUnchanged(t *testing.T) {
-	resp, err := Domains(context.Background(), devLikeSource(), "c1", "24h")
+	resp, err := Domains(context.Background(), devLikeSource(), "c1", "24h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}

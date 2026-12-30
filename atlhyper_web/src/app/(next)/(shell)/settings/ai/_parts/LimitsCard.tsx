@@ -9,7 +9,7 @@ import { useI18n } from "@/i18n/context";
 import { inertNamespaces } from "@/lib/protected-namespace";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
+import { FoldCard } from "@/ui/primitives/FoldCard";
 import { LockedAction } from "@/ui/states/Locked";
 
 export function useRuleText() {
@@ -23,14 +23,27 @@ export function useRuleText() {
   };
 }
 
-export function LimitsCard({ autonomy, canWrite, onEditAllowlist }: { autonomy: AIAutonomy; canWrite: boolean; onEditAllowlist: () => void }) {
+/** 「自己动手」只做这里面的 */
+export function AllowlistLine({ autonomy, canWrite, onEdit }: { autonomy: AIAutonomy; canWrite: boolean; onEdit: () => void }) {
+  const l = useI18n().t.ui.ai.limits;
+  const ruleText = useRuleText();
+  return (
+    <div className="row wrap allow-ln">
+      <span className="mut2">{l.allowlist}</span>
+      {autonomy.allowlist.length === 0 ? <span className="mut">{l.allowlistEmpty}</span> : autonomy.allowlist.map((r, i) => <span key={i} className={autonomy.allowedChanges.includes(r.change) ? undefined : "mut2"}>{ruleText(r, autonomy)}</span>)}
+      {canWrite ? <Btn small onClick={onEdit}>{l.edit}</Btn> : <LockedAction need="ai.settings.write">{l.edit}</LockedAction>}
+    </div>
+  );
+}
+
+/** 改不了、很少看的几样：平时收成一行 */
+export function LimitsCard({ autonomy }: { autonomy: AIAutonomy }) {
   const { t } = useI18n();
   const l = t.ui.ai.limits;
-  const ruleText = useRuleText();
   const lim = autonomy.limits;
   const level = t.ui.levels.names[lim.chatMinLevel as 0 | 1 | 2 | 3];
   return (
-    <Card title={l.title} aside={<span>{l.aside}</span>}>
+    <FoldCard title={l.title} summary={l.aside}>
       <div className="card-bd">
         <dl className="kv">
           <dt>{l.rounds}</dt>
@@ -45,15 +58,8 @@ export function LimitsCard({ autonomy, canWrite, onEditAllowlist }: { autonomy: 
           <dd>{fill(l.targetsValue, { n: lim.maxTargetsPerRun, watch: lim.watchMinutes })}</dd>
           <dt>{l.outsideText}</dt>
           <dd>{l.outsideTextValue}</dd>
-          <dt>{l.allowlist}</dt>
-          <dd>
-            <span className="row wrap">
-              {autonomy.allowlist.length === 0 ? <span className="mut">{l.allowlistEmpty}</span> : autonomy.allowlist.map((r, i) => <span key={i} className={autonomy.allowedChanges.includes(r.change) ? undefined : "mut2"}>{ruleText(r, autonomy)}</span>)}
-              {canWrite ? <Btn small onClick={onEditAllowlist}>{l.edit}</Btn> : <LockedAction need="ai.settings.write">{l.edit}</LockedAction>}
-            </span>
-          </dd>
         </dl>
       </div>
-    </Card>
+    </FoldCard>
   );
 }

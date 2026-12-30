@@ -204,7 +204,7 @@ func K8sEventAlert(event *database.ClusterEvent) alert.Alert {
 		Fingerprint: alert.K8sEventFingerprint(event.ClusterID, kind, namespace, name, event.Reason),
 		Source:      alert.SourceK8sEvent,
 		ClusterID:   event.ClusterID,
-		Severity:    alert.SeverityLow,
+		Severity:    alert.K8sEventSeverity,
 		Status:      alert.StatusFiring,
 		Kind:        alert.KindFiring,
 		Title:       strings.TrimSpace(kind + " " + resource + " " + event.Reason),

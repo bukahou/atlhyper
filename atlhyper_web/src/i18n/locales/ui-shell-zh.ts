@@ -3,9 +3,9 @@
  */
 export const shellZh = {
   navLabel: "页面",
-  nav: { home: "总览", incidents: "事件", changes: "变更", services: "服务", errors: "错误", aiApps: "AI 应用", infra: "基础设施", logs: "日志", traces: "链路", slo: "SLO" },
-  wip: "开发中",
-  wipHint: "这一页还在做",
+  ask: "问 AtlHyper",
+  navGroups: { apps: "应用", machines: "机器" },
+  nav: { home: "总览", incidents: "事件", changes: "变更", map: "依赖图", services: "服务", errors: "错误", aiApps: "AI 应用", infra: "节点与机器", workloads: "工作负载", capacity: "容量", logs: "日志", traces: "链路", slo: "SLO" },
   threads: "调查",
   newThread: "+ 新建",
   skipToContent: "跳到正文",

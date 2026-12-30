@@ -22,6 +22,8 @@ type IncidentRow struct {
 	Cause *IncidentCause `json:"cause"`
 	// Repeat 只看反复出现的时：这个对象的这种事一共出过几次；别的时候不给
 	Repeat *aiops.IncidentRepeat `json:"repeat,omitempty"`
+	// EnvGroup 事件列表里：属于哪一组环境（apm.EnvGroupOf）；节点这类不分环境的不给
+	EnvGroup string `json:"envGroup,omitempty"`
 }
 
 // WithoutText 看的人没有权限看结论：只留查到哪一步

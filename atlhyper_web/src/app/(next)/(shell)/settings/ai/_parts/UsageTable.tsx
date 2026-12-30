@@ -4,6 +4,8 @@ import type { RoleBudget } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
 import { compactNumber, grouped } from "@/ui/format/number";
 import { Btn, MeterValue, UiLink } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
+import { LongText } from "@/ui/primitives/LongText";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
@@ -28,15 +30,10 @@ export function UsageTable({ budgets, canWrite, onEdit }: { budgets: RoleBudget[
     <Card
       title={a.usage}
       aside={
-        <span>
-          {a.usageAside}
-          {detail && (
-            <>
-              {" · "}
-              <UiLink href={detail}>{a.usageDetail}</UiLink>
-            </>
-          )}
-        </span>
+        <>
+          {detail && <UiLink href={detail}>{a.usageDetail}</UiLink>}
+          <Hint>{a.usageAside}</Hint>
+        </>
       }
     >
       <Table
@@ -54,7 +51,7 @@ export function UsageTable({ budgets, canWrite, onEdit }: { budgets: RoleBudget[
             role: (
               <span className="two">
                 <b>{roleName(b.role, a)}</b>
-                <small>{roleWhen(b, a)}</small>
+                <LongText>{roleWhen(b, a)}</LongText>
               </span>
             ),
             model: b.provider ? <span className="mono">{b.provider.model}</span> : <span className="mut2">{a.notAssigned}</span>,

@@ -75,6 +75,7 @@ type NotifyRepos struct {
 	// AccountMails 给成员寄的信（验证码）寄成没有
 	AccountMails AccountMailReader
 	Windows      MaintenanceWindowReader
+	Clusters     ClusterRegistryReader
 }
 
 // GetNotifyPolicy 当前的通知策略
