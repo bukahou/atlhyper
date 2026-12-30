@@ -47,7 +47,8 @@ export const paths = {
   /** 事件详情；lane = 进去时在故障链里选中的那一环（实体键） */
   incident: (id: string, lane?: string) => ui(`/incidents/${encodeURIComponent(id)}${lane ? `?lane=${encodeURIComponent(lane)}` : ""}`),
   services: () => ui("/services"),
-  serviceMap: () => ui("/services/map"),
+  /** env：打开时看哪一组环境（环境名或组名） */
+  serviceMap: (env?: string) => withQuery("/services/map", { env }),
   /** 服务清单页的「接入体检」视图（全部服务的一览） */
   serviceConformance: () => ui("/services/conformance"),
   /** 环境体检：这个集群每一样数据到没到、没到的怎么开 */

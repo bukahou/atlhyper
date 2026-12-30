@@ -2,7 +2,7 @@
 import type { OverviewBrief } from "@/api/insight";
 import type { Handlers, Schemas } from "../support/routes";
 import { activeIncident } from "./incidents";
-import { ago, HOUR, MINUTE, NOW, wave } from "./time";
+import { ago, HOUR, MINUTE, NOW } from "./time";
 
 const insight = (scope: string, tone: Schemas["Insight"]["tone"], headline: Schemas["InsightPhrase"], detail: Schemas["InsightPhrase"][] = [], actions: Schemas["InsightAction"][] = []): Schemas["Insight"] => ({ scope, tone, headline, detail, actions });
 
@@ -56,21 +56,13 @@ export const calmBrief = {
   since: null,
   title: { code: "brief.calm" as const, params: {} },
   body: [{ code: "brief.scope" as const, params: { services: 5, hosts: 3, nodes: 3 } }],
+  suggestions: [{ code: "ask.last_24h" as const, params: {} }, { code: "ask.slowest_service" as const, params: {} }, { code: "ask.tightest_node" as const, params: {} }],
   calm: {
     kpis: [
-      { key: "rps" as const, value: 2.3, unit: "rps" as const, of: "" as const, tone: "ok" as const, note: { code: "kpi.same" as const, params: {} } },
-      { key: "failed" as const, value: 0, unit: "count" as const, of: "" as const, tone: "ok" as const, note: { code: "kpi.failed_of" as const, params: { minutes: 5, count: 690 } } },
-      { key: "p95" as const, value: 91, unit: "ms" as const, of: "" as const, tone: "ok" as const, note: { code: "kpi.hour_ms" as const, params: { lowMs: 40, highMs: 110 } } },
-      { key: "node" as const, value: 42, unit: "percent" as const, of: "memory" as const, tone: "ok" as const, note: { code: "kpi.node_ok" as const, params: { node: "node-2" } } },
+      { key: "rps" as const, value: 2.3, unit: "rps" as const, tone: "ok" as const, note: { code: "kpi.same" as const, params: {} } },
+      { key: "failed" as const, value: 0, unit: "count" as const, tone: "ok" as const, note: { code: "kpi.failed_of" as const, params: { minutes: 5, count: 690 } } },
+      { key: "p95" as const, value: 91, unit: "ms" as const, tone: "ok" as const, note: { code: "kpi.hour_ms" as const, params: { lowMs: 40, highMs: 110 } } },
     ],
-    curve: {
-      window: { minutes: 60, from: ago(HOUR), to: NOW },
-      minutes: Array.from({ length: 60 }, (_, i) => ago((60 - i) * MINUTE)),
-      p95Ms: wave(60, 75, 20).map((v, i) => (i >= 39 && i <= 41 ? 320 - (i - 39) * 10 : v)),
-      usual: { lowMs: 40, highMs: 110 },
-      peak: { at: ago(21 * MINUTE), ms: 320, minutes: 3, back: true },
-      releases: [{ at: ago(25 * MINUTE), name: "shop" }],
-    },
     last7d: 3,
     watch: { items: [], more: 0, missing: [], outdated: false } as NonNullable<OverviewBrief["calm"]>["watch"],
   },

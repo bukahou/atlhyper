@@ -24,6 +24,7 @@
 //	SearchQuery           search.go
 //	ConformanceQuery      conformance.go
 //	MachineQuery          machines.go
+//	HomeQuery             home.go
 package query
 
 import (
@@ -60,6 +61,7 @@ type QueryService struct {
 	*SearchQuery
 	*ConformanceQuery
 	*MachineQuery
+	*HomeQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -347,6 +349,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.ServicesQuery.sloTargets = q.SLOQuery
 	q.ServicesQuery.releases = q.ChangeQuery
 	q.ServicesQuery.colors = deps.ServiceColors
+	q.HomeQuery = &HomeQuery{graph: q.ServicesQuery, nodes: q.OTelQuery, outside: q.MachineQuery}
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
 	q.ConformanceQuery = NewConformanceQuery(deps.Store)
 	if deps.ErrorGroups != nil {

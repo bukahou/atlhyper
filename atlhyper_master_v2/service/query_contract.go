@@ -10,6 +10,7 @@ var (
 	_ QueryResourceDetail  = (*query.ResourceDetailQuery)(nil)
 	_ QueryOTel            = (*query.OTelQuery)(nil)
 	_ QueryMachines        = (*query.MachineQuery)(nil)
+	_ QueryHome            = (*query.HomeQuery)(nil)
 	_ QuerySLO             = (*query.SLOQuery)(nil)
 	_ QueryAIOps           = (*query.AIOpsQuery)(nil)
 	_ QueryOverview        = (*query.OverviewQuery)(nil)

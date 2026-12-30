@@ -75,8 +75,6 @@ test("总览：最上面点名发布后变差的，下面列在值得看一眼�
   await app.open(paths.home());
   await expect(p.locator(".g-calm-p")).toHaveText("4 个服务、3 个对外网址、3 台节点，除了下面说的都和平时一样。cart 发布后变慢了，见下面。1 个服务还说不准，平时的样子还在学。");
   await expect(p.locator(".g-watch")).toContainText("发布后变慢了：P95 从 52 毫秒变成 193 毫秒，还没到报警的程度");
-  const h = t.ui.home.services;
-  await expect(p.locator(".card", { has: p.getByRole("heading", { name: new RegExp(`^${h.title}`) }) })).toContainText([fill(h.ok, { n: 2 }), fill(h.bad, { n: 1 }), fill(h.unknown, { n: 1 })].join(t.ui.join.comma));
   expect(codes["services.unsure"]).toContain("还说不准");
 });
 

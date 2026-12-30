@@ -183,22 +183,20 @@ const (
 	// Earlier {statement, at}：调查定的根因，但这份结论早于这一轮的起点（at 为结论的时刻），这一轮还没有结论
 	CodeBriefIncidentsUnknown = "brief.incidents_unknown" // {}：读不到事件汇总，不知道有没有事件
 	// 四个数旁边那半句：和最近 1 小时比（入口没有学出来的平时）
-	CodeKPISame      = "kpi.same"       // {}：和这一小时差不多
-	CodeKPIHourRPS   = "kpi.hour_rps"   // {low, high}：最近 1 小时多在多少到多少（每秒请求数）
-	CodeKPIHourMs    = "kpi.hour_ms"    // {lowMs, highMs}
-	CodeKPIPulledBy  = "kpi.pulled_by"  // {service, lowMs, highMs}：P95 被哪个入口拉高
-	CodeKPIFailedOf  = "kpi.failed_of"  // {minutes, count}：最近几分钟一共几个请求
-	CodeKPINodeOK    = "kpi.node_ok"    // {node}
-	CodeKPINodeTight = "kpi.node_tight" // {node}：节点表也标成吃紧的
-	CodeKPITooShort  = "kpi.too_short"  // {}：这一小时的点太少，没法比
-	CodeKPINoData    = "kpi.no_data"    // {}
+	CodeKPISame     = "kpi.same"      // {}：和这一小时差不多
+	CodeKPIHourRPS  = "kpi.hour_rps"  // {low, high}：最近 1 小时多在多少到多少（每秒请求数）
+	CodeKPIHourMs   = "kpi.hour_ms"   // {lowMs, highMs}
+	CodeKPIPulledBy = "kpi.pulled_by" // {service, lowMs, highMs}：P95 被哪个入口拉高
+	CodeKPIFailedOf = "kpi.failed_of" // {minutes, count}：最近几分钟一共几个请求
+	CodeKPITooShort = "kpi.too_short" // {}：这一小时的点太少，没法比
+	CodeKPINoData   = "kpi.no_data"   // {}
 	// 建议的问题（点了等于在提问框里问这句）
 	CodeAskHowToFix        = "ask.how_to_fix"
 	CodeAskWhoElseAffected = "ask.who_else_affected"
 	CodeAskHappenedBefore  = "ask.happened_before"
 	CodeAskLast24h         = "ask.last_24h"
 	CodeAskTightestNode    = "ask.tightest_node"
-	CodeAskErrorBudget     = "ask.error_budget"
+	CodeAskSlowestService  = "ask.slowest_service"
 	// 故障链一环的证据：节的标题
 	CodeEvidenceK8sEvents      = "evidence.k8s_events"
 	CodeEvidenceContainers     = "evidence.containers"
@@ -452,8 +450,8 @@ func AllCodes() []string {
 		CodeBriefScope, CodeBriefScopeBut, CodeBriefReleaseSlower, CodeBriefReleaseErrors, CodeBriefReleaseGone, CodeBriefReleaseWorse, CodeBriefUnsure, CodeBriefScopeExcept, CodeBriefScopeWatched, CodeBriefScopeK8s,
 		CodeBriefLost, CodeBriefLostThen, CodeBriefBlind, CodeBriefBlindNever, CodeBriefBlindThen,
 		CodeBriefIncidentRestarts, CodeBriefIncidentClearing, CodeWatchAnomaly, CodeWatchGoroutines, CodeWatchHeap, CodeWatchPool, CodeWatchNodeUsage, CodeWatchNodeUsageHigh, CodeWatchNodeCondition, CodeWatchMemoryNear, CodeWatchMemoryRising, CodeWatchMemoryMore, CodeWatchSLOBelow, CodeWatchSLOBudget, CodeWatchSLOSlow, CodeWatchReleaseSlower, CodeWatchReleaseSlowerUsual, CodeWatchReleaseErrors, CodeWatchReleaseGone,
-		CodeKPISame, CodeKPIHourRPS, CodeKPIHourMs, CodeKPIPulledBy, CodeKPIFailedOf, CodeKPINodeOK, CodeKPINodeTight, CodeKPITooShort, CodeKPINoData,
-		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
+		CodeKPISame, CodeKPIHourRPS, CodeKPIHourMs, CodeKPIPulledBy, CodeKPIFailedOf, CodeKPITooShort, CodeKPINoData,
+		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskSlowestService,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
 		CodeEvidencePodDeletion, CodeEvidencePodTerminating, CodeEvidencePodBeingDeleted, CodeEvidencePodImage, CodeEvidencePodImageDrift,

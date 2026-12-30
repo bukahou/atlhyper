@@ -28,7 +28,7 @@ func TestWebFixtures(t *testing.T) {
 	calm, trouble := fixtureViews(t, false), fixtureViews(t, true)
 	trace := fixtureTrace()
 	for name, view := range map[string]any{
-		"directory": calm.directory, "map": calm.graph, "services": calm.list, "directory-trouble": trouble.directory, "map-trouble": trouble.graph,
+		"directory": calm.directory, "map": calm.graph, "home-apps": homeAppsOf(t, calm), "home-apps-trouble": homeAppsOf(t, trouble), "services": calm.list, "directory-trouble": trouble.directory, "map-trouble": trouble.graph,
 		"trace": map[string]any{"traceId": trace.TraceId, "durationMs": trace.DurationMs, "serviceCount": 7, "spanCount": len(trace.Spans), "spans": trace.Spans, "hasError": false, "focusSpanId": trace.Spans[0].SpanId, "flow": tracesteps.Of(trace)},
 	} {
 		got, err := json.Marshal(view)
@@ -50,6 +50,15 @@ func TestWebFixtures(t *testing.T) {
 			t.Errorf("%s.json 不是现在的代码算出来的：确认改动没错之后用 UPDATE_WEB_FIXTURES=1 重写，再跑网页的测试", name)
 		}
 	}
+}
+
+func homeAppsOf(t *testing.T, f fixture) *model.HomeApps {
+	t.Helper()
+	out, err := (&HomeQuery{graph: homeStub{graph: f.graph}}).GetHomeApps(t.Context(), "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
 
 type fixture struct {

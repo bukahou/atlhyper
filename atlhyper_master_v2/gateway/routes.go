@@ -349,6 +349,9 @@ func (r *Router) registerRoutes() {
 	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同
 	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Platform: r.platform, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups, Probes: probeListSource(r.probes)}), observeH)
 	r.route(mGet, pClusterRead, "/api/v2/overview/brief", handler.NewOverviewBriefHandler(insight.NewBriefer(r.service)).Brief)
+	homeH := handler.NewOverviewHomeHandler(r.service)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/overview/apps", homeH.Apps)
+	r.route(mGet, pMetricsRead, "/api/v2/overview/machines", homeH.Machines)
 	r.route(mGet, pClusterRead, "/api/v2/search", handler.NewSearchHandler(r.service).Search)
 	for _, ir := range []struct {
 		scope string

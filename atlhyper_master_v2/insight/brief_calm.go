@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 )
@@ -15,10 +14,8 @@ import (
 type calmSource interface {
 	// GetSignalFreshness 各信号多久没有新数据：认出集群失联、监控断了
 	GetSignalFreshness(ctx context.Context, clusterID string) (*model.FreshnessResponse, error)
-	ListNodeMetricsViews(ctx context.Context, clusterID string) ([]model.NodeMetricsView, error)
 	// GetSLODomains 各入口的目标与现在（与 SLO 页同一份）：有没达标的时才取，说得出是哪几个
 	GetSLODomains(ctx context.Context, clusterID, timeRange, envGroup string) (*model.SLODomainsResponseV2, error)
-	ListChangeRows(ctx context.Context, in model.ChangeListQuery) (*model.ChangeRowsResponse, error)
 	// ListServiceRows 服务清单：几个正常、几个还说不准，发布之后变差了的是哪几个
 	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, scope apm.ServiceScope) (*model.ServiceListView, error)
 	// MemoryNearLimit 内存一直贴着上限的各容器，最要紧的在前（与容量页同一份）
@@ -35,34 +32,20 @@ type calmInput struct {
 	services *model.ServiceListView
 }
 
-// calmReleases 曲线上最多标几次发布
-const calmReleases = 5
-
-// calm 没有进行中的事件（或读不到有没有）时：先定是哪一种说法，再给四个数与曲线
+// calm 没有进行中的事件（或读不到有没有）时：先定是哪一种说法，再给三个数与值得看一眼的
 func (b *Briefer) calm(ctx context.Context, clusterID string, out *model.OverviewBrief, in calmInput, now time.Time, failed func(string, error)) {
 	fresh, err := b.src.GetSignalFreshness(ctx, clusterID)
 	if err != nil {
 		failed(model.BriefPartFreshness, err)
 		fresh = nil
 	}
-	nodes, err := b.src.ListNodeMetricsViews(ctx, clusterID)
-	if err != nil {
-		failed(model.BriefPartNodes, err)
-	}
-	grid := minuteGrid(in.sig, now)
-	releases, err := b.src.ListChangeRows(ctx, model.ChangeListQuery{ClusterID: clusterID, From: grid[0], To: now, Kinds: []string{changes.KindRollout}, Limit: calmReleases})
-	if err != nil {
-		failed(model.BriefPartReleases, err)
-		releases = nil
-	}
 	if in.services, err = b.src.ListServiceRows(ctx, clusterID, nil, apm.ServiceScope{}); err != nil {
 		failed(model.BriefPartServices, err)
 		in.services = nil
 	}
 	calmState(out, in, fresh, now)
-	out.Suggestions = phrases(CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget)
-	curve := curveOf(in.sig, grid, releases)
-	out.Calm = &model.BriefCalm{KPIs: calmKPIs(in.sig, nodes, curve.Usual), Curve: curve, Watch: b.watch(ctx, clusterID, in, now)}
+	out.Suggestions = phrases(CodeAskLast24h, CodeAskSlowestService, CodeAskTightestNode)
+	out.Calm = &model.BriefCalm{KPIs: calmKPIs(in.sig), Watch: b.watch(ctx, clusterID, in, now)}
 	if in.ov != nil {
 		out.Calm.Last7d = &in.ov.Last7d
 	}

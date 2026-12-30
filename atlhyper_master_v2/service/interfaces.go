@@ -364,6 +364,15 @@ type Query interface {
 	QuerySLOView
 	QueryConformance
 	QueryMachines
+	QueryHome
+}
+
+// QueryHome 总览上的两张表
+type QueryHome interface {
+	// GetHomeApps 各应用（按应用与环境各一行）；还没有快照时返回 (nil, nil)，没查到时 model.ErrSnapshotNotReady
+	GetHomeApps(ctx context.Context, clusterID string) (*model.HomeApps, error)
+	// GetHomeMachines K8s 节点与不在 K8s 里的机器
+	GetHomeMachines(ctx context.Context, clusterID string) (*model.HomeMachines, error)
 }
 
 // QueryMachines 不在 K8s 里的机器

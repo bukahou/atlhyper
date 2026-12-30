@@ -1,11 +1,9 @@
-/** 总览的版面：说有异常就写出是哪几个；并排的两张卡差不多高 */
+/** 总览的先后：现在有没有事、提问框在最上面；没有事的块不出现；应用与机器各一张表 */
 import { paths } from "@/ui/paths";
 import { calmBrief } from "../data/insights";
-import { services, servicesData } from "../data/services";
-import { sloData } from "../data/slo";
+import { manyApps } from "../data/identity";
+import { homeApps, homeAppsTrouble } from "../data/overview";
 import { expect, test } from "../support/test";
-import { contentHeights } from "./support";
-
 
 test("五种说法分开：读不到、失联、监控断了时页面上没有「没有出事」", async ({ page: p, app, backend, t }) => {
   const at = calmBrief.generatedAt;
@@ -25,20 +23,81 @@ test("五种说法分开：读不到、失联、监控断了时页面上没有�
   }
 });
 
-test("四个数与曲线：写出发布与冲高的那一处；1440 与手机宽都不横着滚", async ({ page: p, app, backend }) => {
+test("先答案：没有事时，一句话、三个数、提问框在第一屏的最上面；1440 与手机宽都不横着滚", async ({ page: p, app, backend }) => {
   backend.on("GET /api/v2/overview/brief", calmBrief);
   await app.open(paths.home());
-  await expect(p.locator(".g-nums")).toContainText("内存 42%");
-  await expect(p.locator(".g-calm .chart")).toContainText("冲到 320 毫秒，3 分钟后回来");
-  await expect(p.locator(".g-calm .chart")).toContainText("发布 shop");
+  await expect(p.locator(".g-nums dt")).toHaveCount(3);
+  await expect(p.locator(".chart")).toHaveCount(0); // 平时没有用的图不在首页
   for (const width of [1440, 390]) {
     await p.setViewportSize({ width, height: 900 });
-    // 图按量出来的宽度重画，换宽度后等它画完
     await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const box = (await p.locator(".hero-ask input").boundingBox())!;
+    expect(box.y + box.height, `${width}：提问框`).toBeLessThan(560);
+    const first = (await p.locator("main .card").nth(1).boundingBox())!;
+    expect(box.y).toBeLessThan(first.y);
   }
 });
 
-test("值得看一眼：写出是哪几个对象、怎么了，点得过去；没有、没取到、数据断了各写各的", async ({ page: p, app, backend, t }) => {
+test("提问：框与现成的问题带着问题去提问页；没有给对话分配模型、没有权限时只写一句，不留用不了的框", async ({ page: p, app, backend, t }) => {
+  backend.on("GET /api/v2/overview/brief", calmBrief);
+  await app.open(paths.home());
+  const ask = p.locator(".hero-ask");
+  await ask.getByRole("textbox").fill("shop 为什么慢");
+  await ask.getByRole("textbox").press("Enter");
+  await expect(p.getByRole("textbox")).toHaveValue("shop 为什么慢");
+
+  backend.on("GET /api/v2/ai/conversations", { conversations: [], retentionDays: 30, chatReady: false });
+  await app.open(paths.home());
+  await expect(ask).toContainText(t.ui.ask.notReady);
+  await expect(ask.getByRole("textbox")).toHaveCount(0);
+});
+
+test("应用：正式的在前，写得出几个服务、只算从外面进来的请求；点进去是依赖图的那个环境，只有一个服务的直接进它", async ({ page: p, app, backend, t }) => {
+  backend.on("GET /api/v2/observe/services/directory", manyApps["GET /api/v2/observe/services/directory"]);
+  backend.on("GET /api/v2/overview/apps", homeApps);
+  backend.on("GET /api/v2/overview/brief", calmBrief);
+  await app.open(paths.home());
+  const rows = p.getByRole("table", { name: t.ui.home.apps.title }).getByRole("link");
+  await expect(rows).toHaveCount(homeApps.apps.length);
+  const dev = rows.filter({ hasText: "shop" }).filter({ hasText: t.ui.identity.groups.dev });
+  await expect(dev).toHaveAttribute("href", paths.serviceMap("dev"));
+  await expect(dev).toContainText("3.4");
+  await expect(dev.locator(".tile")).toHaveCount(7);
+  await expect(rows.filter({ hasText: "mall" })).toContainText("+16");
+  await expect(rows.filter({ hasText: "petstore" })).toHaveAttribute("href", paths.service("samples", "petstore", undefined, "dev"));
+
+  // 手机上不用横着滚就看得到好不好
+  await p.setViewportSize({ width: 390, height: 844 });
+  const table = p.getByRole("table", { name: t.ui.home.apps.title });
+  await expect(dev.getByText(t.ui.home.apps.fine)).toBeInViewport();
+  expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await p.setViewportSize({ width: 1440, height: 900 });
+
+  backend.on("GET /api/v2/overview/apps", homeAppsTrouble);
+  await app.open(paths.home());
+  await expect(rows.first()).toContainText(t.ui.identity.groups.dev); // 有问题的最前，不管是哪个环境
+  await expect(rows.first()).toContainText(t.ui.home.apps.troubled.replace("{n}", "2"));
+});
+
+test("机器：节点与外面的机器一张表；吃紧的那一样标黄，没有读数的不写 0，关着的写从什么时候起；节点没取到时说没取到", async ({ page: p, app, backend, t }) => {
+  const h = t.ui.home.machines;
+  backend.on("GET /api/v2/overview/brief", calmBrief);
+  await app.open(paths.home());
+  const rows = p.getByRole("table", { name: h.title }).getByRole("link");
+  await expect(rows.first()).toContainText("node-2");
+  await expect(rows.first().locator(".meter.warn")).toHaveCount(1);
+  await expect(rows.filter({ hasText: "edge-1" })).toHaveAttribute("href", paths.machine("edge-1"));
+  await expect(rows.filter({ hasText: "edge-1" })).toContainText(h.outside);
+  await expect(rows.filter({ hasText: "laptop" })).toContainText("—");
+  await expect(rows.filter({ hasText: "laptop" })).toContainText(h.off.replace("{at}", "").trim());
+
+  backend.on("GET /api/v2/overview/machines", { machines: [], nodesMissing: true });
+  await app.open(paths.home());
+  await expect(p.getByText(h.nodesMissing)).toBeVisible();
+  await expect(p.getByText(h.empty)).toHaveCount(0);
+});
+
+test("值得看一眼：写出是哪几个对象、怎么了，点得过去；没有时整块不出现，没取到、数据断了各写各的", async ({ page: p, app, backend, t }) => {
   const h = t.ui.home.watch;
   const signal = (name: string) => ({ code: "watch.anomaly" as const, params: { signal: name } });
   const at = (watch: Partial<typeof calmBrief.calm.watch>) => ({ ...calmBrief, calm: { ...calmBrief.calm, watch: { ...calmBrief.calm.watch, ...watch } } });
@@ -54,7 +113,6 @@ test("值得看一眼：写出是哪几个对象、怎么了，点得过去；�
   await expect(card).toContainText("可用 95.6%，目标 99%");
   await expect(card).toContainText("有任务在等磁盘的时间占 35%，平时 2% 左右，还没到报警的程度");
   await expect(card).toContainText("另外还有 2 件");
-  await expect(card.getByText(h.none)).toHaveCount(0);
   const hrefs = await card.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
   expect(hrefs).toEqual([paths.service("shop", "checkout"), paths.slo("shop.example.com"), paths.node("node-2")]);
 
@@ -66,42 +124,18 @@ test("值得看一眼：写出是哪几个对象、怎么了，点得过去；�
   await expect(card).toContainText("一共 4 个");
   await expect(card.getByRole("link", { name: "shop/orders" })).toHaveAttribute("href", paths.resources("deployment", { namespace: "shop", name: "orders" }));
 
+  // 一件都没有：整块不出现，不留空框
   backend.on("GET /api/v2/overview/brief", at({}));
   await app.open(paths.home());
-  await expect(card.getByText(h.none)).toBeVisible();
+  await expect(p.getByRole("table", { name: t.ui.home.apps.title })).toBeVisible();
+  await expect(card).toHaveCount(0);
 
   backend.on("GET /api/v2/overview/brief", at({ missing: ["risk"] }));
   await app.open(paths.home());
   await expect(card).toContainText("异常信号没取到");
   await expect(card.getByRole("button", { name: t.ui.common.retry })).toBeVisible();
-  await expect(card.getByText(h.none)).toHaveCount(0);
 
-  backend.on("GET /api/v2/overview/brief", at({ outdated: true }));
+  backend.on("GET /api/v2/overview/brief", at({ items, outdated: true }));
   await app.open(paths.home());
   await expect(card.getByText(h.outdated)).toBeVisible();
-  await expect(card.getByText(h.none)).toHaveCount(0);
-});
-
-test("主控刚启动：有现在的数、曲线还没有点时写曲线在攒，不说没有数据；真没有数据时照说", async ({ page: p, app, backend, t }) => {
-  const p95 = (value: number | null) => ({ ...calmBrief, calm: { ...calmBrief.calm, kpis: calmBrief.calm.kpis.map((k) => (k.key === "p95" ? { ...k, value } : k)), curve: { ...calmBrief.calm.curve, minutes: [], p95Ms: [], usual: null, peak: null, releases: [] } } }) as unknown as typeof calmBrief;
-  backend.on("GET /api/v2/overview/brief", p95(83));
-  await app.open(paths.home());
-  await expect(p.getByText(t.ui.home.p95.filling)).toBeVisible();
-
-  backend.on("GET /api/v2/overview/brief", p95(null));
-  await app.open(paths.home());
-  await expect(p.getByText(t.ui.home.p95.empty.replace("{window}", ""), { exact: false })).toBeVisible();
-  await expect(p.getByText(t.ui.home.p95.filling)).toHaveCount(0);
-});
-
-test("服务与对外入口两张卡：各列几个，差不多高", async ({ page: p, app, backend, t }) => {
-  const list = sloData["GET /api/v2/slo/domains/v2"];
-  backend.on("GET /api/v2/slo/domains/v2", { ...list, domains: Array.from({ length: 17 }, (_, i) => ({ ...list.domains[i % 3], domain: `site-${i}.example.com` })) });
-  const rows = Array.from({ length: 9 }, (_, i) => ({ ...services[0], name: `service-${i}` }));
-  backend.on("GET /api/v2/observe/services", { ...servicesData["GET /api/v2/observe/services"], items: rows });
-  backend.on("GET /api/v2/overview/brief", calmBrief);
-  await app.open(paths.home());
-  const card = (title: string) => p.locator(".card", { has: p.getByRole("heading", { name: new RegExp(`^${title}`) }) });
-  const [a, b] = await contentHeights([card(t.ui.home.services.title), card(t.ui.home.ingress.title)]);
-  expect(Math.abs(a - b), `${a} 与 ${b}`).toBeLessThan(80);
 });

@@ -6703,7 +6703,7 @@ paths:
   /api/v2/overview/brief:
     get:
       operationId: getOverviewBrief
-      summary: 总览简报（状态、标题与正文、建议的问题、请求量 / 错误率 / P95 / 风险分四个数与最近 1 小时的曲线），按规则生成
+      summary: 总览简报（状态、标题与正文、建议的问题、对外请求 / 失败 / P95 三个数、值得看一眼的），按规则生成
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -6727,6 +6727,52 @@ paths:
                 $ref: '#/components/schemas/ViewError'
         '404':
           description: 集群还没有上报数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/overview/apps:
+    get:
+      operationId: getHomeApps
+      summary: 总览上的应用：一个应用在一组环境里一行，每秒请求、P95、好不好（快照里最近几分钟的）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeApps'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 集群还没有上报数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/overview/machines:
+    get:
+      operationId: getHomeMachines
+      summary: 总览上的机器：K8s 节点与不在 K8s 里的机器一起，CPU、内存、主磁盘的用量
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeMachines'
+        '400':
+          description: 参数不对
           content:
             application/json:
               schema:
@@ -24558,14 +24604,14 @@ components:
             $ref: '#/components/schemas/InsightPhrase'
         calm:
           nullable: true
-          description: 平时那一块（四个数、对外 P95 的曲线）；有事件时为 null
+          description: 平时那一块（三个数、值得看一眼的）；有事件时为 null
           allOf: [{$ref: '#/components/schemas/BriefCalm'}]
         unavailable:
           type: array
           description: 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总）
           items:
             type: string
-            enum: [signals, incidents, risk, incident_detail, investigation, slo, freshness, nodes, releases, services]
+            enum: [signals, incidents, risk, incident_detail, investigation, slo, freshness, services]
     BriefLead:
       type: object
       additionalProperties: false
@@ -24584,7 +24630,7 @@ components:
     BriefCalm:
       type: object
       additionalProperties: false
-      required: [kpis, curve, watch, last7d]
+      required: [kpis, watch, last7d]
       properties:
         last7d:
           type: integer
@@ -24592,11 +24638,9 @@ components:
           description: 最近 7 天开始的事件几起（计划内的不算，与事件页同一个数）；没读到为 null
         kpis:
           type: array
-          description: 对外请求、失败的请求、对外的 P95、节点最高用量
+          description: 对外请求、失败的请求、对外的 P95
           items:
             $ref: '#/components/schemas/BriefKPI'
-        curve:
-          $ref: '#/components/schemas/BriefCurve'
         watch:
           $ref: '#/components/schemas/BriefWatch'
     BriefWatch:
@@ -24642,88 +24686,141 @@ components:
     BriefKPI:
       type: object
       additionalProperties: false
-      required: [key, value, unit, of, tone, note]
+      required: [key, value, unit, tone, note]
       properties:
         key:
           type: string
-          enum: [rps, failed, p95, node]
+          enum: [rps, failed, p95]
         value:
           type: number
           nullable: true
           description: 没有数据为 null
         unit:
           type: string
-          enum: [rps, count, ms, percent]
-        of:
-          type: string
-          enum: ['', memory, disk]
-          description: 节点最高用量是哪一样；别的为空串
+          enum: [rps, count, ms]
         tone:
           type: string
           enum: [ok, warn, crit]
         note:
           $ref: '#/components/schemas/InsightPhrase'
-    BriefCurve:
+    HomeApps:
       type: object
       additionalProperties: false
-      description: 对外的 P95 最近 1 小时
-      required: [window, minutes, p95Ms, usual, peak, releases]
+      description: 总览「应用」那张表：一个应用在一组环境里一行。有问题的在前，其次正式的，再按忙不忙
+      required: [window, apps, fine]
       properties:
         window:
           $ref: '#/components/schemas/DataWindow'
-        minutes:
+        fine:
+          type: integer
+          description: 正常的服务一共几个（还说不准的不算）
+        apps:
           type: array
+          items:
+            $ref: '#/components/schemas/HomeApp'
+    HomeApp:
+      type: object
+      additionalProperties: false
+      required: [app, outside, envGroup, environments, services, rps, p95Ms, entries, tone, troubled, unknown]
+      properties:
+        app:
+          type: string
+          description: 应用名；说不出是哪个应用时为空串
+        outside:
+          type: boolean
+          description: 跑在不在 K8s 里的机器上
+        envGroup:
+          type: string
+          description: 哪一组环境
+        environments:
+          type: array
+          description: 里面的服务写的环境名（空串 = 没有写）
           items:
             type: string
-            format: date-time
-        p95Ms:
+        services:
           type: array
-          description: 与 minutes 一一对应，缺的为 null
-          items:
-            type: number
-            nullable: true
-        usual:
-          type: object
-          nullable: true
-          additionalProperties: false
-          description: 这一小时多在的范围（去掉两头）；点太少为 null
-          required: [lowMs, highMs]
-          properties:
-            lowMs:
-              type: number
-            highMs:
-              type: number
-        peak:
-          type: object
-          nullable: true
-          additionalProperties: false
-          description: 明显高出去的那一处；没有为 null
-          required: [at, ms, minutes, back]
-          properties:
-            at:
-              type: string
-              format: date-time
-            ms:
-              type: number
-            minutes:
-              type: integer
-              description: 高出范围几分钟
-            back:
-              type: boolean
-              description: 后来回到范围里了
-        releases:
-          type: array
-          description: 这一小时里的发布，最近的在前
+          description: 从收外面请求的排到被调的
           items:
             type: object
             additionalProperties: false
-            required: [at, name]
+            required: [namespace, name, environment, status]
             properties:
-              at:
+              namespace:
                 type: string
-                format: date-time
               name:
                 type: string
+              environment:
+                type: string
+              status:
+                $ref: '#/components/schemas/ViewStatus'
+        rps:
+          type: number
+          description: 每秒从外面进来多少请求（同一个应用里互相调用的不算）
+        p95Ms:
+          type: number
+          description: 从外面进来的请求的 P95；几个服务都收外面的时取最慢的那个
+        entries:
+          type: array
+          description: 收外面请求的是哪几个服务
+          items:
+            type: string
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 最要紧的那个服务的颜色；全都还说不准时为 unknown
+        troubled:
+          type: integer
+          description: 状态不正常的几个
+        unknown:
+          type: integer
+          description: 还说不准的几个
+    HomeMachines:
+      type: object
+      additionalProperties: false
+      description: 总览「机器」那张表：K8s 节点与不在 K8s 里的机器一起列，有问题的在前
+      required: [machines, nodesMissing]
+      properties:
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeMachine'
+        nodesMissing:
+          type: boolean
+          description: K8s 节点的指标没取到：没有列出来不等于没有
+    HomeMachine:
+      type: object
+      additionalProperties: false
+      required: [name, outside, cpuPending, cpuPct, memoryPct, diskPct, status, state, silentSince]
+      properties:
+        name:
+          type: string
+        outside:
+          type: boolean
+          description: 不在 K8s 里的机器
+        cpuPending:
+          type: boolean
+          description: 刚接上：CPU 要两次采样才算得出
+        cpuPct:
+          type: number
+          nullable: true
+        memoryPct:
+          type: number
+          nullable: true
+        diskPct:
+          type: number
+          nullable: true
+          description: 主磁盘的用量
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        state:
+          type: string
+          enum: ['', ok, silent, 'off', unknown]
+          description: 不在 K8s 里的机器有没有声音；K8s 节点为空串
+        silentSince:
+          type: string
+          format: date-time
+          nullable: true
+          description: 从什么时候起没有声音
     IncidentMoment:
       type: object
       additionalProperties: false
@@ -29162,7 +29259,7 @@ components:
       - incidents.recurring
       - incidents.clearing
       - incidents.member
-      - ask.error_budget
+      - ask.slowest_service
       - ask.happened_before
       - ask.how_to_fix
       - ask.last_24h
@@ -29202,8 +29299,6 @@ components:
       - kpi.hour_ms
       - kpi.pulled_by
       - kpi.failed_of
-      - kpi.node_ok
-      - kpi.node_tight
       - kpi.too_short
       - kpi.no_data
       - brief.calm_learning

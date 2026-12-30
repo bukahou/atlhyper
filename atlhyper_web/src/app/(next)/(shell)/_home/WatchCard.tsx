@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * 平时主卡下面那一张：不急，但值得看一眼的几件。列哪几件、先后都由后端定；
- * 没有时写没有，没取到、数据不是现在的时各写各的，不当成没有。
+ * 平时主卡下面那一张：不急，但值得看一眼的几件。列哪几件、先后都由后端定。
+ * 一件都没有时整块不出现；有一项没取到时照样出现，写明没取到，不当成没有。
  */
 import { ServiceName } from "@/ui/identity/ServiceName";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -15,9 +15,7 @@ import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
-import { Empty } from "@/ui/primitives/layout";
 import { LoadFailed } from "@/ui/states/LoadFailed";
-import { QueryBlock } from "@/ui/states/QueryBlock";
 import { namespaceText } from "@/ui/services/outside";
 
 type Watch = NonNullable<OverviewBrief["calm"]>["watch"];
@@ -41,27 +39,21 @@ export function WatchCard({ query }: { query: UseQueryResult<OverviewBrief> }) {
   const cut = useConnectionStore((st) => st.down) || query.isError;
   const w = query.data?.calm?.watch;
   const n = w ? w.items.length + w.more : 0;
+  if (!w || (n === 0 && w.missing.length === 0)) return null;
   return (
-    <Card title={h.title} aside={n > 0 ? fill(h.count, { n }) : undefined} className="c6 g-list g-watch">
-      <QueryBlock query={query} requireCluster isEmpty={() => false} empty={h.none}>
-        {() => w && (
-          <>
-            {w.items.map((x) => (
-              <div key={keyOf(x)} className="g-li">
-                <Dot tone="warn" />
-                <div>
-                  <b><Subject item={x} /></b>
-                  <small>{x.notes.map(text).join(" · ")}</small>
-                </div>
-              </div>
-            ))}
-            {w.more > 0 && <p className="g-li mut2">{fill(h.more, { n: w.more })}</p>}
-            {w.missing.length > 0 && <p className="g-li"><LoadFailed query={query} line what={fill(h.missing, { parts: w.missing.map((x) => h.parts[x]).join(t.ui.join.list) })} /></p>}
-            {(cut || w.outdated) && <p className="g-li mut2">{h.outdated}</p>}
-            {n === 0 && w.missing.length === 0 && !cut && !w.outdated && <Empty>{h.none}</Empty>}
-          </>
-        )}
-      </QueryBlock>
+    <Card title={h.title} aside={n > 0 ? <span>{fill(h.count, { n })}</span> : undefined} className="c12 g-list g-watch">
+      {w.items.map((x) => (
+        <div key={keyOf(x)} className="g-li">
+          <Dot tone="warn" />
+          <div>
+            <b><Subject item={x} /></b>
+            <small>{x.notes.map(text).join(" · ")}</small>
+          </div>
+        </div>
+      ))}
+      {w.more > 0 && <p className="g-li mut2">{fill(h.more, { n: w.more })}</p>}
+      {w.missing.length > 0 && <p className="g-li"><LoadFailed query={query} line what={fill(h.missing, { parts: w.missing.map((x) => h.parts[x]).join(t.ui.join.list) })} /></p>}
+      {n > 0 && (cut || w.outdated) && <p className="g-li mut2">{h.outdated}</p>}
     </Card>
   );
 }
