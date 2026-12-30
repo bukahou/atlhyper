@@ -1,25 +1,28 @@
 "use client";
 
 /**
- * 服务清单页的「接入体检」视图（/services/conformance）：全部服务各报了什么、缺什么（缺项多的在前，顺序由后端定），
- * 上面一张表是各检查项缺了 / 只有旧名的服务数（后端数好）。点服务进它的详情看体检卡。这一页看的是应用报得对不对，集群本身缺什么在环境体检。
+ * 服务清单页的「接入体检」视图（/services/conformance）：有缺的服务一个一行，直接写缺什么；都报齐了的收成一行。
+ * 谁有缺、先后、各检查项几个服务缺，都由后端定；点上面一样只看缺它的。点服务进它的详情看每一项。
+ * 这一页看的是应用报得对不对，集群本身缺什么在环境体检。
  */
-import { ServiceName } from "@/ui/identity/ServiceName";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { ConformanceListView } from "@/api/conformance";
+import type { ConformanceListView, ConformanceRow } from "@/api/conformance";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { conformanceListQuery } from "@/queries/conformance";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
-import { Btn, Tag } from "@/ui/primitives/basic";
-import { Card, Empty, Kv, PageHeader } from "@/ui/primitives/layout";
+import { ServiceName } from "@/ui/identity/ServiceName";
+import { Btn, Chip } from "@/ui/primitives/basic";
+import { FoldCard } from "@/ui/primitives/FoldCard";
+import { Hint } from "@/ui/primitives/Hint";
+import { Card, Empty } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { ServicesViewSwitch } from "@/ui/services/ServicesViewSwitch";
-import { namespaceText } from "@/ui/services/outside";
 
 export default function ServiceConformancePage() {
   const { t } = useI18n();
@@ -29,71 +32,93 @@ export default function ServiceConformancePage() {
   const { clusterId } = useCurrentCluster();
   const query = useQuery(conformanceListQuery(clusterId));
   const v = query.data;
+  const judged = v?.status === "ok" && v.rows.length + v.complete.length > 0;
   return (
-    <main className="content">
-      <PageHeader className="c12" title={s.title} desc={c.list.desc} actions={<><Btn small href={paths.environment()}>{t.ui.environment.title}</Btn><ServicesViewSwitch current="conformance" /></>} />
-      {v && v.status !== "ok" ? (
-        <Card className="c12" title={c.list.title}>
-          <Empty>{fill(c.status[v.status] ?? v.status, { minutes: v.limits.intervalMinutes })}</Empty>
-        </Card>
-      ) : (
+    <main className="content wide">
+      <div className="c12 log-head svc-head">
+        <h1>{s.title}</h1>
+        <ServicesViewSwitch current="conformance" />
+        <Btn small href={paths.environment()}>{t.ui.environment.title}</Btn>
+        {v?.checkedAt && <small>{fill(c.checked, { time: shortDateTime(v.checkedAt, new Date()), minutes: v.window.minutes })}</small>}
+        <Hint>{c.list.desc}</Hint>
+      </div>
+      {judged ? (
         <>
-          <Card title={c.list.keysTitle} className="c12" pad aside={v?.checkedAt ? <span>{fill(c.checked, { time: shortDateTime(v.checkedAt, new Date()), minutes: v.window.minutes })}</span> : null}>
-            <QueryBlock query={query} requireCluster isEmpty={(d) => d.keys.length === 0} empty={c.list.none}>
-              {(d) => <KeyCounts view={d} />}
-            </QueryBlock>
-          </Card>
-          <Card title={c.list.tableTitle} className="c12">
-            <QueryBlock query={query} requireCluster isEmpty={(d) => d.rows.length === 0} empty={c.list.empty}>
-              {(d) => <ConformanceTable view={d} />}
-            </QueryBlock>
-          </Card>
+          {v.rows.length > 0 && <GapsCard view={v} />}
+          {v.complete.length > 0 && (
+            <FoldCard id="complete" title={fill(c.list.complete, { n: v.complete.length })}>
+              <ConformanceTable rows={v.complete} />
+            </FoldCard>
+          )}
         </>
+      ) : (
+        <Card className="c12" title={c.list.title}>
+          <QueryBlock query={query} requireCluster>
+            {(d) => <Empty>{d.status === "ok" ? c.list.empty : fill(c.status[d.status] ?? d.status, { minutes: d.limits.intervalMinutes })}</Empty>}
+          </QueryBlock>
+        </Card>
       )}
     </main>
   );
 }
 
-function KeyCounts({ view }: { view: ConformanceListView }) {
+type Key = ConformanceListView["keys"][number]["key"];
+
+/** 有缺的服务。上面各检查项写着几个服务缺、几个只有旧名，点一样只看这几个 */
+function GapsCard({ view }: { view: ConformanceListView }) {
   const { t } = useI18n();
   const c = t.ui.conformance;
-  return <Kv rows={view.keys.map((k) => [c.keys[k.key] ?? k.key, fill(c.list.keyCount, { missing: k.missing, legacy: k.legacy })])} />;
+  const [picked, setPicked] = useState<Key | "">("");
+  const rows = picked ? view.rows.filter((r) => r.missing.includes(picked) || r.legacy.includes(picked)) : view.rows;
+  return (
+    <Card title={fill(c.list.gaps, { n: view.rows.length })} className="c12">
+      <div className="chips conf-keys">
+        <Chip on={picked === ""} onClick={() => setPicked("")}>{c.list.all}</Chip>
+        {view.keys.map((k) => (
+          <Chip key={k.key} on={picked === k.key} onClick={() => setPicked(k.key)}>
+            {c.keys[k.key] ?? k.key}
+            {k.missing > 0 && <small>{fill(c.list.keyMissing, { n: k.missing })}</small>}
+            {k.legacy > 0 && <small>{fill(c.list.keyLegacy, { n: k.legacy })}</small>}
+          </Chip>
+        ))}
+      </div>
+      <ConformanceTable rows={rows} />
+    </Card>
+  );
 }
 
-function ConformanceTable({ view }: { view: ConformanceListView }) {
+function ConformanceTable({ rows }: { rows: ConformanceRow[] }) {
   const { t } = useI18n();
   const c = t.ui.conformance;
-  const cols = c.list.cols;
-  const keyLabel = (k: keyof typeof c.keys) => c.keys[k] ?? k;
-  const rows = view.rows.map((r) => ({
-    key: `${r.namespace}/${r.name}@${r.environment}`,
-    href: `${paths.service(r.namespace, r.name, undefined, r.environment)}#conformance`,
-    cells: {
-      service: (
-        <span className="stack">
-          <ServiceName name={r.name} namespace={r.namespace} environment={r.environment} />
-          <small className="mut2">{namespaceText(r.namespace, t.ui.services)}</small>
-        </span>
-      ),
-      env: r.environment ? <Tag line>{r.environment}</Tag> : <span className="mut2">{t.ui.services.env.unlabeled}</span>,
-      summary: <span>{fill(c.summary, { present: r.summary.present, legacy: r.summary.legacy, missing: r.summary.missing, na: r.summary.notApplicable })}</span>,
-      missing: r.missing.length > 0 ? <span>{r.missing.map(keyLabel).join(c.sep)}</span> : <span className="mut2">{c.list.none}</span>,
-      legacy: r.legacy.length > 0 ? <span>{r.legacy.map(keyLabel).join(c.sep)}</span> : <span className="mut2">{c.list.none}</span>,
-      unrecognized: <span className="num">{r.unrecognized}</span>,
-    },
-  }));
+  const { cols } = c.list;
+  const names = (keys: Key[]) => keys.map((k) => c.keys[k] ?? k).join(c.sep);
+  const withGaps = rows.some((r) => r.missing.length + r.legacy.length > 0);
   return (
-    <Table
-      label={c.list.tableTitle}
-      columns={[
-        { key: "service", header: cols.service, width: "minmax(160px,1.2fr)" },
-        { key: "env", header: cols.env, width: "minmax(80px,0.5fr)" },
-        { key: "summary", header: cols.summary, width: "minmax(200px,1.2fr)", wrap: true },
-        { key: "missing", header: cols.missing, width: "minmax(160px,1.4fr)", wrap: true },
-        { key: "legacy", header: cols.legacy, width: "minmax(120px,1fr)", wrap: true },
-        { key: "unrecognized", header: cols.unrecognized, width: "96px", align: "right" },
-      ]}
-      rows={rows}
-    />
+    <div className={withGaps ? "conf-list" : "conf-list no-gaps"}>
+      <Table
+        label={withGaps ? cols.missing : cols.service}
+        columns={[
+          { key: "service", header: cols.service, width: "minmax(200px,1.3fr)" },
+          ...(withGaps ? [{ key: "gaps", header: cols.missing, width: "minmax(280px,2.6fr)", wrap: true }] : []),
+          { key: "had", header: cols.had, width: "minmax(170px,.7fr)" },
+          { key: "unrecognized", header: cols.unrecognized, width: "minmax(110px,.4fr)", align: "right" as const },
+        ]}
+        rows={rows.map((r) => ({
+          key: `${r.namespace}/${r.name}@${r.environment}`,
+          href: `${paths.service(r.namespace, r.name, undefined, r.environment)}#conformance`,
+          cells: {
+            service: <ServiceName name={r.name} namespace={r.namespace} environment={r.environment} withEnv />,
+            gaps: (
+              <span className="stack">
+                {r.missing.length > 0 && <span>{fill(c.list.missing, { names: names(r.missing) })}</span>}
+                {r.legacy.length > 0 && <small className="mut2">{fill(c.list.legacy, { names: names(r.legacy) })}</small>}
+              </span>
+            ),
+            had: <span className="mut2">{fill(c.list.had, { present: r.summary.present, na: r.summary.notApplicable })}</span>,
+            unrecognized: r.unrecognized > 0 ? <span className="mut2">{fill(c.list.unrecognized, { n: r.unrecognized })}</span> : null,
+          },
+        }))}
+      />
+    </div>
   );
 }

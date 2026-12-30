@@ -21644,6 +21644,7 @@ components:
       - window
       - convention
       - rows
+      - complete
       - keys
       - limits
       properties:
@@ -21661,7 +21662,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ConformanceRow'
-          description: 每个服务一行：缺的项多的在前，再按旧名多少、命名空间、服务名、环境
+          description: 有缺的、或有只报了旧名的服务，一个一行：缺的项多的在前，再按旧名多少、命名空间、服务名、环境
+        complete:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConformanceRow'
+          description: 该报的都报了的服务（没有缺，也没有旧名）
         keys:
           type: array
           items:

@@ -20,7 +20,7 @@ export function serviceConformanceQuery(clusterId: string, namespace: string, na
 export function conformanceListQuery(clusterId: string) {
   return queryOptions({
     queryKey: conformanceKeys.list(clusterId),
-    queryFn: async ({ signal }) => withFields(await getConformanceList(clusterId, signal), "status", "rows"),
+    queryFn: async ({ signal }) => withFields(await getConformanceList(clusterId, signal), "status", "rows", "complete", "keys"),
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: clusterId !== "",

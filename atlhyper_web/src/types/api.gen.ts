@@ -10604,8 +10604,10 @@ export interface components {
             checkedAt: string;
             window: components["schemas"]["ConformanceWindow"];
             convention: string;
-            /** @description 每个服务一行：缺的项多的在前，再按旧名多少、命名空间、服务名、环境 */
+            /** @description 有缺的、或有只报了旧名的服务，一个一行：缺的项多的在前，再按旧名多少、命名空间、服务名、环境 */
             rows: components["schemas"]["ConformanceRow"][];
+            /** @description 该报的都报了的服务（没有缺，也没有旧名） */
+            complete: components["schemas"]["ConformanceRow"][];
             /** @description 各检查项缺了、只有旧名的服务数（按判定表的顺序；没有缺也没有旧名的项不列） */
             keys: components["schemas"]["ConformanceKeyCount"][];
         };
