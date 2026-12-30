@@ -2,7 +2,10 @@
 
 package namedfiles
 
-import "path/filepath"
+import (
+	"os"
+	"path/filepath"
+)
 
 // realName 真名：软链接都解析掉
 func realName(path string) (string, error) { return filepath.EvalSymlinks(path) }
@@ -14,3 +17,8 @@ func realDir(dir string) string {
 	}
 	return dir
 }
+
+// 下面两样只有 Mac 上要做：Linux 的 /proc/self/fd 是每个进程自己的，别的程序碰不到
+
+func renumber(file *os.File) *os.File { return file }
+func reaches(string, *held) bool      { return true }

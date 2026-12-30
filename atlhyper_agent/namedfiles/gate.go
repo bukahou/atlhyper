@@ -150,6 +150,13 @@ func (g *Gate) open(a Allowed, keep map[string]bool) machine.ReadState {
 			g.once("点名的文件给不了接收器", path, err.Error())
 			continue
 		}
+		if h := g.held[path]; !reaches(filepath.Join(g.dir, path), h) { // 放开，下一次看的时候换一个号码
+			g.once("别的程序占着同一个号码，接收器打不开，换一个", path, "")
+			g.unlink(path)
+			g.retire(h)
+			denied = true
+			continue
+		}
 		keep[path] = true
 		readable++
 	}
@@ -180,6 +187,7 @@ func (g *Gate) hold(path string, h *held) error {
 	if before != nil && os.SameFile(before.info, h.info) {
 		return h.file.Close()
 	}
+	h.file = renumber(h.file)
 	link := filepath.Join(g.dir, path)
 	err := os.MkdirAll(filepath.Dir(link), 0o700)
 	if err == nil {

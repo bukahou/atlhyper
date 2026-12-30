@@ -1,6 +1,7 @@
 package namedfiles
 
 import (
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -8,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"AtlHyper/model_v3/machine"
 )
@@ -97,36 +97,51 @@ func TestMac_NoLinkAnywhere(t *testing.T) {
 	}
 }
 
-// 别的程序也在用同一个号码的 /dev/fd/N（里面是一个管道）：打开的始终是我们自己的那一个。只看一眼（stat）偶尔会因此看不成，
-// 接收器那一秒当成没有这个文件，下一秒接着读
+// 别的程序一直在看同一个号码的 /dev/fd/N（里面是一个管道），两边会互相打不开：换一个号码，接着读得到；打开的始终是我们自己的那一个
 func TestMac_OthersUseTheSameNumber(t *testing.T) {
 	root := tree(t, "app/a.log")
 	pattern := root + "/app/*.log"
 	g := gateFor(t, Draw([]string{pattern}))
 	g.Want([]string{pattern})
-	number := strconv.Itoa(int(g.held[root+"/app/a.log"].file.Fd()))
-	other := exec.CommandContext(t.Context(), "/usr/bin/perl", "-MPOSIX", "-e", `pipe(R, W); dup2(fileno(R), $ARGV[0]) or die; while (1) { stat("/dev/fd/$ARGV[0]") }`, number)
+	number := func() string { return strconv.Itoa(int(g.held[root+"/app/a.log"].file.Fd())) }
+	before := number()
+	if n, _ := strconv.Atoi(before); n < lowestNumber {
+		t.Errorf("还在用 %s 这个小号码", before)
+	}
+	other := exec.CommandContext(t.Context(), "/bin/sh", "-c", `ulimit -n 10240; exec /usr/bin/perl -MPOSIX -e "$0" "$1"`, `pipe(R, W); dup2(fileno(R), $ARGV[0]) or die; print "ready\n"; close(STDOUT); while (1) { stat("/dev/fd/$ARGV[0]") }`, before)
+	said, err := other.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := other.Start(); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = other.Process.Kill(); _ = other.Wait() }()
-	given := filepath.Join(g.dir, root, "app/a.log")
-	looked, unseen, opened := 0, 0, 0
-	for until := time.Now().Add(3 * time.Second); time.Now().Before(until); looked++ {
-		if info, err := os.Stat(given); err != nil || !info.Mode().IsRegular() {
-			unseen++
-		}
-		content, err := fromStart(given)
-		if err != nil {
-			continue
-		}
-		opened++
-		if content != "app/a.log" {
-			t.Fatalf("交出了 %q", content)
+	if text, err := io.ReadAll(said); err != nil || string(text) != "ready\n" {
+		t.Fatalf("另一个程序没有跑起来：%q %v", text, err)
+	}
+
+	given, refused := filepath.Join(g.dir, root, "app/a.log"), 0
+	for range 1000 {
+		if _, err := fromStart(given); err != nil {
+			refused++
 		}
 	}
-	t.Logf("看了 %d 次，看不成 %d 次；打开 %d 次，内容都对", looked, unseen, opened)
-	if opened == 0 || unseen > looked/2 {
-		t.Error("多半的时候看不成")
+	t.Logf("抢着 %s 的时候，打开 1000 次，打不开 %d 次", before, refused)
+	if refused == 0 {
+		t.Error("没有抢到，等于没有试")
+	}
+	for range 20 {
+		if g.look(); g.held[root+"/app/a.log"] != nil && number() != before {
+			break
+		}
+	}
+	if len(g.held) != 1 || number() == before || g.states[0].State != machine.ReadOK {
+		t.Fatalf("没有换号码：%v", g.states)
+	}
+	for range 1000 {
+		if content, err := fromStart(given); err != nil || content != "app/a.log" {
+			t.Fatalf("换成 %s 之后 %q %v", number(), content, err)
+		}
 	}
 }
