@@ -46,6 +46,9 @@ type place struct {
 	dockerSocket       string
 	appsHTTP, appsGRPC string // 收应用的两个端口
 	bridge             string // Docker 网桥的地址；不另开在上面的为空
+	// compactOnStart 每次起来先把存着的文件整理一遍。只给官方程序：库（filestorage 0.151.0）整理时会换掉正开着的文件，
+	// 与它自己定时看文件多大的那一个撞上，读写之间没有锁
+	compactOnStart bool
 }
 
 // memoryLimit 用到多少就先不收（MiB）：过了 limit-spike 不收新的，过了 limit 另外逼着回收
@@ -60,14 +63,18 @@ func (m memoryLimit) processor() map[string]any {
 
 // base 几块都一样的：内存上限、存在磁盘上
 func (p place) base() collectorConfig {
+	// 大而空的由 on_rebound 整理，起来以后几秒就看一次
+	compaction := map[string]any{"directory": p.stateDir, "on_rebound": true, "cleanup_on_start": true, "rebound_needed_threshold_mib": 50, "rebound_trigger_threshold_mib": 10}
+	if p.compactOnStart {
+		compaction["on_start"] = true
+	}
 	return collectorConfig{
 		Receivers:  map[string]any{},
 		Processors: map[string]any{"memory_limiter": p.memory.processor()},
 		Exporters:  map[string]any{},
 		Extensions: map[string]any{"file_storage": map[string]any{
 			"directory": p.stateDir, "recreate": true, // 断电把文件写坏了时换一份新的，不停在起不来
-			"compaction": map[string]any{"directory": p.stateDir, "on_start": true, "on_rebound": true, "cleanup_on_start": true,
-				"rebound_needed_threshold_mib": 50, "rebound_trigger_threshold_mib": 10},
+			"compaction": compaction,
 		}},
 		Service: map[string]any{
 			"extensions": []string{"file_storage"},

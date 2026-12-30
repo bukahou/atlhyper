@@ -84,7 +84,7 @@ type OfficialPart struct {
 
 // RenderOfficial 官方程序用的配置。各块是各自的服务，内存各算各的
 func RenderOfficial(plan machine.Plan, part OfficialPart) ([]byte, error) {
-	p := place{master: fromEnv(envAddress), token: fromEnv(envToken), memory: memoryLimit{limit: 200, spike: 40}}
+	p := place{master: fromEnv(envAddress), token: fromEnv(envToken), memory: memoryLimit{limit: 200, spike: 40}, compactOnStart: true}
 	switch {
 	case part.Docker:
 		p.stateDir, p.dockerRoot, p.dockerSocket = DockerStateDir, fromEnv(envDockerRoot), DockerSocket

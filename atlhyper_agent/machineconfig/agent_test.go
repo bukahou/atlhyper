@@ -137,3 +137,21 @@ func TestAgent_Machine(t *testing.T) {
 		}
 	}
 }
+
+// 库里整理文件与看文件多大之间没有锁，只有起来先整理那一次才会同时发生：我们自己的程序不开。官方程序的配置照旧
+func TestAgent_DoesNotCompactOnStart(t *testing.T) {
+	compaction := func(c collectorConfig) map[string]any {
+		return c.Extensions["file_storage"].(map[string]any)["compaction"].(map[string]any)
+	}
+	for name, render := range map[string]func() ([]byte, error){
+		"机器自己的": func() ([]byte, error) { return here.Machine(machine.Plan{Revision: "r1", Logs: machine.LogsAll}) }, "Docker": here.Docker, "应用": here.Apps,
+	} {
+		if got := compaction(read2(t, render)); got["on_start"] != nil || got["on_rebound"] != true {
+			t.Errorf("%s：%v", name, got)
+		}
+	}
+	content, err := RenderOfficial(machine.Plan{Revision: "r1", Logs: machine.LogsOff}, OfficialPart{})
+	if got := compaction(read(t, content, err)); got["on_start"] != true {
+		t.Errorf("官方程序的：%v", got)
+	}
+}
