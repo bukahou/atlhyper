@@ -46,6 +46,7 @@ type place struct {
 	dockerSocket       string
 	appsHTTP, appsGRPC string // 收应用的两个端口
 	bridge             string // Docker 网桥的地址；不另开在上面的为空
+	namedFiles         string // 点名的文件由 namedfiles 打开、放在哪个目录；给官方程序的为空，照路径读
 	// compactOnStart 每次起来先把存着的文件整理一遍。只给官方程序：库（filestorage 0.151.0）整理时会换掉正开着的文件，
 	// 与它自己定时看文件多大的那一个撞上，读写之间没有锁
 	compactOnStart bool

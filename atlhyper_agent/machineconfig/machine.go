@@ -2,8 +2,8 @@ package machineconfig
 
 import (
 	"maps"
+	"regexp"
 	"slices"
-	"strings"
 
 	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
@@ -26,7 +26,7 @@ func machinePart(p place, plan machine.Plan, journal bool, readers map[string]an
 		logs = append(logs, "journald")
 	}
 	if len(plan.Files) > 0 {
-		c.Receivers["file_log/files"] = readFiles(plan.Files)
+		c.Receivers["file_log/files"] = p.readFiles(plan.Files)
 		logs = append(logs, "file_log/files")
 	}
 	if len(logs) > 0 {
@@ -62,14 +62,19 @@ func readJournal(level string) map[string]any {
 }
 
 // readFiles 点名的文件：从装好那一刻起写进去的；之后新出现的文件从头读
-func readFiles(files []string) map[string]any {
+func (p place) readFiles(files []string) map[string]any {
 	include := make([]string, len(files))
 	for i, f := range files {
-		include[i] = strings.ReplaceAll(f, "$", "$$") // 采集器会把配置里的 $ 当成变量展开
+		include[i] = literal(f)
 	}
-	return map[string]any{
+	receiver := map[string]any{
 		"include": include, "exclude": []string{"/**/*.gz", "/**/*.xz", "/**/*.zst", "/**/*.bz2", "/**/*.zip"}, // 换下来压缩了的
 		"start_at": "end", "storage": "file_storage", "poll_interval": "1s", "max_log_size": MaxLogLine, "max_concurrent_files": 64,
 		"include_file_path": true, "include_file_name": false, "on_truncate": "read_whole_file",
 	}
+	if p.namedFiles != "" { // 里面的都是准许读的、已经打开的；路径写回原来的
+		receiver["include"] = []string{literal(p.namedFiles) + "/**"}
+		receiver["operators"] = []any{map[string]any{"type": "regex_replace", "field": `attributes["log.file.path"]`, "regex": literal("^" + regexp.QuoteMeta(p.namedFiles)), "replace_with": ""}}
+	}
+	return receiver
 }

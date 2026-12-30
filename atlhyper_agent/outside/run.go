@@ -15,6 +15,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/embedded"
 	"AtlHyper/atlhyper_agent/machineconfig"
+	"AtlHyper/atlhyper_agent/namedfiles"
 	"AtlHyper/atlhyper_agent/nodemetrics"
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/logger"
@@ -37,6 +38,7 @@ type Agent struct {
 	settings Settings
 	master   *master
 	docker   *dockerGate
+	named    *namedfiles.Gate
 
 	machine, dockerPart, apps *part
 
@@ -58,6 +60,14 @@ func Run(ctx context.Context, s Settings) error {
 	defer cancel(nil)
 	a := &Agent{settings: s, master: newMaster(s.Master, s.Token), docker: newDockerGate(s.Docker, filepath.Join(s.inState(machineconfig.DockerStateDir), "docker.sock"))}
 	a.updates = newUpdates(s, a.master)
+	allowed, err := namedfiles.ReadList(s.NamedFiles)
+	if err != nil { // 说不出准许哪些，就一个都不读
+		log.Error("读不了准许读哪些文件的名单，点名的文件都先不收", "file", s.NamedFiles, "err", err)
+	}
+	if a.named, err = namedfiles.NewGate(s.namedDir(), allowed); err != nil {
+		return err
+	}
+	go a.named.Keep(ctx)
 	stuck := func(err error) { cancel(err) }
 	a.machine, a.dockerPart, a.apps = newPart("machine", stuck), newPart("docker", stuck), newPart("apps", stuck)
 	log.Info("Agent 启动", "version", buildinfo.Version(), "collector", embedded.LibraryVersion(), "master", s.Master)
@@ -94,7 +104,8 @@ func (a *Agent) look(ctx context.Context) {
 	if a.ask(ctx); a.plan.Revision == "" {
 		return // 一次都没有问到过，不知道要收什么
 	}
-	here := machineconfig.Here{Master: a.master.address, Token: a.settings.Token, StateRoot: a.settings.StateRoot, Runs: a.settings.Runs, MetricsEvery: a.settings.MetricsEvery, Journal: a.journal == machine.ReadOK}
+	here := machineconfig.Here{Master: a.master.address, Token: a.settings.Token, StateRoot: a.settings.StateRoot, Runs: a.settings.Runs, MetricsEvery: a.settings.MetricsEvery, NamedFiles: a.settings.namedDir(), Journal: a.journal == machine.ReadOK}
+	a.files = a.named.Want(a.plan.Files)
 	report := machine.Report{Revision: a.plan.Revision, Program: buildinfo.Version(), Built: buildinfo.Built(), Arch: runtime.GOARCH, Files: a.files,
 		Updater: a.updates.mode, Update: a.updates.look(ctx, a.plan.Update)}
 	if a.plan.Logs != machine.LogsOff {
@@ -144,14 +155,10 @@ func (a *Agent) ask(ctx context.Context) {
 	a.lookAtLogs(ctx)
 }
 
-// lookAtLogs 系统日志与点名的文件现在读不读得了
+// lookAtLogs 系统日志现在读不读得了
 func (a *Agent) lookAtLogs(ctx context.Context) {
 	if a.plan.Logs != machine.LogsOff && a.journal != machine.ReadOK {
 		a.journal = lookAtJournal(ctx)
-	}
-	a.files = nil
-	for _, file := range a.plan.Files {
-		a.files = append(a.files, machine.FileState{Path: file, State: lookAtFile(file)})
 	}
 }
 
@@ -257,7 +264,7 @@ func (a *Agent) setApps(here machineconfig.Here, report *machine.Report) {
 	}
 }
 
-// needsRerun 要不要在这台机器上再跑一次安装的命令：读不了的，再跑一次多半给得了；给过的权限现在用不着了，再跑一次收回去；
+// needsRerun 要不要在这台机器上再跑一次安装的命令：读不了的，再跑一次多半给得了；装的时候没有点名的文件，再跑一次才准许读；给过的权限现在用不着了，再跑一次收回去；
 // 主控说的有几样这一版不认得，再跑一次换成新的一版
 func (a *Agent) needsRerun(r machine.Report) bool {
 	s := a.settings
@@ -265,6 +272,7 @@ func (a *Agent) needsRerun(r machine.Report) bool {
 	_, noDockerGroup := user.LookupGroup("docker")
 	return r.Logs == machine.ReadDenied && changed && !s.has(grantJournal) ||
 		slices.ContainsFunc(r.Files, func(f machine.FileState) bool { return f.State == machine.ReadDenied }) && changed ||
+		slices.ContainsFunc(r.Files, func(f machine.FileState) bool { return f.State == machine.ReadNotAllowed }) ||
 		r.Docker == machine.ReadDenied && !s.has(grantDocker) && noDockerGroup == nil ||
 		s.has(grantDocker) && !a.plan.Docker ||
 		len(a.plan.Unknown) > 0
