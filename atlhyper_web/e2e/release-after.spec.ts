@@ -2,7 +2,7 @@
 import { releaseAfterText } from "@/ui/release/after-text";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
-import { after, changesData, checkoutRelease, releaseRow, releaseRows, single } from "./data/changes";
+import { after, changesData, checkoutRelease, daysOf, releaseRow, releaseRows, single } from "./data/changes";
 import { calmBrief } from "./data/insights";
 import { appsOf, cartRelease, checkoutReleases, healthOf, services, servicesData } from "./data/services";
 import { ago, MINUTE } from "./data/time";
@@ -30,7 +30,7 @@ test("换版那一会儿主控还是旧的：清单上没有这一项，照旧�
   await expect(p.getByRole("table", { name: "shop", exact: true })).toBeVisible();
 });
 
-test("总览与变更页：每条发布下面写几个服务、之后有没有变差；还没好的是黄的，好了的不是；手机宽不横着滚", async ({ page: p, app, backend, t }) => {
+test("总览与变更页：每条发布写几个服务、之后有没有变差；还没好的是黄的、在变更页排在那一天最前，好了的不是；手机宽不横着滚", async ({ page: p, app, backend, t }) => {
   const list = changesData["GET /api/v2/changes"];
   const recovered = releaseRow(180, ["ledger", "audit"], "0000001", "0000002", after(1, "recovered", { kind: "slower", names: ["ledger"] }));
   const old = releaseRow(300, ["mail", "sms"], "0000003", "0000004"); // 以前的发布没有这一份
@@ -38,13 +38,13 @@ test("总览与变更页：每条发布下面写几个服务、之后有没有�
   const failed = releaseRow(210, ["cart", "catalog"], "0000007", "0000008", { tone: "ok", services: 4, parts: [{ state: "blip", kind: "errors", count: 1, names: ["cart"], more: 0, minutes: 0, failed: 12 }, { state: "blip", kind: "slower", count: 2, names: [], more: 0, minutes: 0, failed: 0 }, { state: "fine", kind: "", count: 1, names: [], more: 0, minutes: 0, failed: 0 }] }); // 换版时出过错：不是黄的
   const rows = [...releaseRows, single(checkoutRelease), recovered, already, failed, old];
   backend.on("GET /api/v2/overview/brief", calmBrief);
-  backend.on("GET /api/v2/changes", { ...list, rows });
+  backend.on("GET /api/v2/changes", { ...list, rows, days: daysOf(rows) });
   const said = (i: number) => releaseAfterText(rows[i].after, t.ui.releaseAfter, t.ui.join);
   expect([0, 1, 2, 3, 4, 5, 6].map(said)).toEqual(["3 个服务 · 刚发布 6 分钟，还在看", "12 个服务 · cart、search 变慢了", "之后没有变差", "变慢过，已经好了", "发布前就在变慢，之后没有更慢", "4 个服务 · cart 换版时出过错（失败 12 个请求），2 个换版时慢了一下，之后没有变差", ""]);
-  for (const path of [paths.home(), paths.changes()]) {
+  for (const [path, order] of [[paths.home(), [0, 1, 2, 3, 4, 5]], [paths.changes(), [1, 0, 2, 3, 4, 5]]] as const) {
     await app.open(path);
     const lines = p.locator(".chg");
-    for (const i of [0, 1, 2, 3, 4, 5]) await expect(lines.nth(i).locator(".chg-after"), `${path} 第 ${i + 1} 条`).toHaveText(said(i));
+    for (const [at, i] of order.entries()) await expect(lines.nth(at).locator(".chg-after"), `${path} 第 ${at + 1} 条`).toHaveText(said(i));
     await expect(lines.nth(6).locator(".chg-after")).toHaveCount(0);
     await expect(p.locator(".chg-after.warn")).toHaveCount(1);
     for (const width of [1440, 390]) {

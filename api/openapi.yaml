@@ -700,6 +700,17 @@ paths:
           minimum: 1
           maximum: 200
           default: 50
+      - name: by_day
+        in: query
+        schema:
+          type: string
+          enum: ["true", "false"]
+        description: true = 按天分段（days；rows 为空）。一页到某一天完为止，可以多过 limit 行；之后变差了的排在那一天的最前面，平常事另放
+      - name: tz
+        in: query
+        schema:
+          type: string
+        description: 看的人的时区（IANA 名），按天分段用；不给为 UTC
       responses:
         '200':
           description: 成功
@@ -11239,6 +11250,37 @@ components:
       - schedule
       - unknown
       - none
+    ChangeDay:
+      type: object
+      additionalProperties: false
+      required: [date, rows, routine, routineKinds]
+      properties:
+        date:
+          type: string
+          format: date
+          description: 按看的人的时区
+        rows:
+          type: array
+          description: 之后变差了、还没好的在前，其余最新的在前
+          items:
+            $ref: '#/components/schemas/ChangeRow'
+        routine:
+          type: array
+          description: 平常事（作业跑成了、CronJob 按时开始、HPA 自己调的副本数），最新的在前；筛了种类、来源、对象时不分出来，都在 rows 里
+          items:
+            $ref: '#/components/schemas/ChangeRow'
+        routineKinds:
+          type: array
+          description: 平常事各种几条，多的在前
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, count]
+            properties:
+              kind:
+                $ref: '#/components/schemas/ChangeKind'
+              count:
+                type: integer
     ChangeRowsResponse:
       type: object
       additionalProperties: false
@@ -11269,9 +11311,14 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/ChangeOrigin'
+        days:
+          type: array
+          description: 按天分段要的（by_day=true）：最近的一天在前；没要分段时没有
+          items:
+            $ref: '#/components/schemas/ChangeDay'
         rows:
           type: array
-          description: 最新的在前，最多 limit 行；同一次发布的几个组件合成一行
+          description: 最新的在前，最多 limit 行；同一次发布的几个组件合成一行；按天分段时为空
           items:
             $ref: '#/components/schemas/ChangeRow'
         total:

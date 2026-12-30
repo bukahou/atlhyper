@@ -121,7 +121,7 @@ test.describe("按现在的筛选没有：说是筛选的缘故，清掉后又�
       filter: (page, t) => page.getByRole("combobox", { name: t.ui.incidentList.filters.more }).selectOption("postmortem").then(() => undefined),
     },
     {
-      name: "变更", path: paths.changes(), key: "GET /api/v2/changes", matches: (r) => r.query.has("namespace"), change: { rows: [], total: 0 },
+      name: "变更", path: paths.changes(), key: "GET /api/v2/changes", matches: (r) => r.query.has("namespace"), change: { rows: [], days: [], total: 0 },
       filter: async (page, t) => void (await page.getByRole("combobox", { name: t.ui.resources.changesPage.namespace }).selectOption("edge")),
     },
     {

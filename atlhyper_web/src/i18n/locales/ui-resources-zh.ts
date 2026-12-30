@@ -288,6 +288,8 @@ export const resourcesZh = {
     rollout: "发布",
     rolloutVersion: "发布 {from} → {to}",
     rolloutTo: "发布 {to}",
+    /** 换版的同时还改了别的：一行里只写几处，点开看是什么 */
+    rolloutAlso: "还改了 {n} 处设置",
     listSeparator: "、",
     image: "{container} 的镜像从 {from} 换成 {to}",
     resources: "改了资源申请或上限",
@@ -371,6 +373,12 @@ export const resourcesZh = {
     more: "往前再看 {n} 行",
     refresh: "刷新",
     empty: "这段时间没有变更。",
+    /** 按天分段：今天、昨天，其余写日期与星期；一天几条、平常事几条 */
+    today: "今天",
+    yesterday: "昨天",
+    dayCount: "{n} 条",
+    routine: "平常事 {n} 条",
+    routineKinds: { job_finished: "作业跑完 {n}", cronjob_started: "定时任务开始 {n}", scale: "HPA 伸缩 {n}" } as Record<string, string>,
     kinds: {
       rollout: "发布", scale: "扩缩容", config_changed: "改了 ConfigMap / Secret", cronjob_started: "定时任务开始", job_finished: "Job 结束",
       node_cordoned: "节点封锁", node_uncordoned: "节点解除封锁", node_rebooted: "节点重启", node_nic_down: "节点网卡断开", command: "AtlHyper 下发的操作", plan_executed: "方案执行", plan_rolled_back: "方案改回",

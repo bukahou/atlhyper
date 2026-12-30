@@ -4683,6 +4683,22 @@ export interface components {
          * @enum {string}
          */
         ChangeOrigin: "atlhyper" | "argocd" | "restart" | "hpa" | "manual" | "schedule" | "unknown" | "none";
+        ChangeDay: {
+            /**
+             * Format: date
+             * @description 按看的人的时区
+             */
+            date: string;
+            /** @description 之后变差了、还没好的在前，其余最新的在前 */
+            rows: components["schemas"]["ChangeRow"][];
+            /** @description 平常事（作业跑成了、CronJob 按时开始、HPA 自己调的副本数），最新的在前；筛了种类、来源、对象时不分出来，都在 rows 里 */
+            routine: components["schemas"]["ChangeRow"][];
+            /** @description 平常事各种几条，多的在前 */
+            routineKinds: {
+                kind: components["schemas"]["ChangeKind"];
+                count: number;
+            }[];
+        };
         ChangeRowsResponse: {
             /**
              * Format: date-time
@@ -4695,7 +4711,9 @@ export interface components {
                 kinds: components["schemas"]["ChangeKind"][];
                 origins: components["schemas"]["ChangeOrigin"][];
             };
-            /** @description 最新的在前，最多 limit 行；同一次发布的几个组件合成一行 */
+            /** @description 按天分段要的（by_day=true）：最近的一天在前；没要分段时没有 */
+            days?: components["schemas"]["ChangeDay"][];
+            /** @description 最新的在前，最多 limit 行；同一次发布的几个组件合成一行；按天分段时为空 */
             rows: components["schemas"]["ChangeRow"][];
             /**
              * Format: int64
@@ -16514,6 +16532,10 @@ export interface operations {
                 /** @description 只看这些种类，逗号分隔（ChangeKind） */
                 kinds?: string;
                 limit?: number;
+                /** @description true = 按天分段（days；rows 为空）。一页到某一天完为止，可以多过 limit 行；之后变差了的排在那一天的最前面，平常事另放 */
+                by_day?: "true" | "false";
+                /** @description 看的人的时区（IANA 名），按天分段用；不给为 UTC */
+                tz?: string;
             };
             header?: never;
             path?: never;
