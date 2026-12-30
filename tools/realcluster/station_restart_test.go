@@ -1,0 +1,56 @@
+//go:build realcluster
+
+package realcluster
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+const stationPods = "app.kubernetes.io/component=station"
+
+func stationPod(t *testing.T) string {
+	t.Helper()
+	return kubectl(t, "get", "pod", "--namespace", "atlhyper", "--selector", stationPods, "--output", "jsonpath={.items[0].metadata.name}")
+}
+
+// askStore 在 Station 自带的 ClickHouse 里查一个数
+func askStore(t *testing.T, query string) int {
+	t.Helper()
+	out := kubectl(t, "exec", "--namespace", "atlhyper", stationPod(t), "--container", "clickhouse", "--", "clickhouse-client", "--database", "atlhyper", "--query", query)
+	n, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil {
+		t.Fatalf("%q：%v", out, err)
+	}
+	return n
+}
+
+// stationRestart 正常重启 Station 的 Pod：重启之前收到的一条不少。新到的先在 ClickHouse 的内存里，
+// 各容器的停前钩子与先后都对，才来得及落盘
+func stationRestart(t *testing.T) {
+	const held = "SELECT toUInt64(ifNull(sum(total_rows), 0)) FROM system.tables WHERE database = 'atlhyper' AND engine = 'Buffer'"
+	eventually(t, 2*time.Minute, func() error {
+		if askStore(t, held) < 100 {
+			return fmt.Errorf("内存里没有数据，重启了也看不出什么")
+		}
+		return nil
+	})
+	counts := map[string]int{}
+	cut := time.Now().Unix()
+	for table, column := range map[string]string{"otel_metrics_gauge": "TimeUnix", "otel_metrics_sum": "TimeUnix", "otel_traces": "Timestamp"} {
+		query := fmt.Sprintf("SELECT count() FROM %s WHERE %s <= fromUnixTimestamp(%d)", table, column, cut)
+		counts[query] = askStore(t, query)
+	}
+	inMemory := askStore(t, held)
+	kubectl(t, "delete", "pod", "--namespace", "atlhyper", "--selector", stationPods, "--wait=true")
+	kubectl(t, "wait", "pod", "--namespace", "atlhyper", "--selector", stationPods, "--for=condition=Ready", "--timeout=5m")
+	t.Logf("重启之前内存里有 %d 行", inMemory)
+	for query, before := range counts {
+		if after := askStore(t, query); before == 0 || after < before {
+			t.Errorf("重启之前 %d，之后 %d：%s", before, after, query)
+		}
+	}
+}
