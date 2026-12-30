@@ -144,5 +144,6 @@ export const statesEn: typeof statesZh = {
     connect_invalid: "The program’s request isn’t valid, or it isn’t trusted",
     connect_program_unavailable: "The program’s description could not be read",
     session_replaced: "Your session was just renewed. Try again",
+    cannot_update: "Cannot be updated from here now: it is up to date, not sending data, or already updating",
   },
 };

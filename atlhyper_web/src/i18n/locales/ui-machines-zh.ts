@@ -4,6 +4,7 @@ import { machineAppsZh } from "./ui-machine-apps-zh";
 import { machineCollectZh } from "./ui-machine-collect-zh";
 import { machineContainersZh } from "./ui-machine-containers-zh";
 import { machineLogsZh } from "./ui-machine-logs-zh";
+import { machineProgramZh } from "./ui-machine-program-zh";
 import { machineScriptsZh } from "./ui-machine-scripts-zh";
 
 export const machinesZh = {
@@ -19,6 +20,7 @@ export const machinesZh = {
   logs: machineLogsZh,
   collect: machineCollectZh,
   apps: machineAppsZh,
+  program: machineProgramZh,
   state: {
     waiting: "还没有收到过数据",
     ok: "正常 · {ago}",

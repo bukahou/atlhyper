@@ -3,6 +3,7 @@ import { machineAppsJa } from "./ui-machine-apps-ja";
 import { machineCollectJa } from "./ui-machine-collect-ja";
 import { machineContainersJa } from "./ui-machine-containers-ja";
 import { machineLogsJa } from "./ui-machine-logs-ja";
+import { machineProgramJa } from "./ui-machine-program-ja";
 import { machineScriptsJa } from "./ui-machine-scripts-ja";
 import type { machinesZh } from "./ui-machines-zh";
 
@@ -19,6 +20,7 @@ export const machinesJa: typeof machinesZh = {
   logs: machineLogsJa,
   collect: machineCollectJa,
   apps: machineAppsJa,
+  program: machineProgramJa,
   state: {
     waiting: "データをまだ受け取っていません",
     ok: "正常 · {ago}",

@@ -32,6 +32,13 @@ const PER_NODE: Record<string, string> = {
   "ui.machines.install.what": "装在外面的机器上的那个：和节点上的一样，只采本机的",
   "ui.machines.install.run": "同上",
   "ui.machines.revoke.body": "同上",
+  "ui.machines.program.title": "同上：它是哪一版、从网页更新",
+  "ui.machines.program.one.title": "同上",
+  "ui.machines.program.all.title": "同上",
+  "ui.machines.program.carried": "同上",
+  "ui.machines.program.carriedAt": "同上",
+  "ui.machines.program.carriedNone": "同上",
+  "ui.audit.resources.machine_program": "同上",
 };
 
 const LOCALES = {

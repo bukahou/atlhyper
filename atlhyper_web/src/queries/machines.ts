@@ -3,7 +3,8 @@
  */
 import { infiniteQueryOptions, mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import {
-  addMachine, getMachine, getMachineHistory, getMachines, queryMachineLogs, removeMachine, rotateMachineToken, setMachineItemQuiet, updateMachine,
+  addMachine, getMachine, getMachineHistory, getMachines, queryMachineLogs, removeMachine, rotateMachineToken, setMachineAutoUpdate, setMachineItemQuiet,
+  updateAllMachinePrograms, updateMachine, updateMachineProgram,
   type Machine, type MachineAddInput, type MachineIssued, type MachineItemQuietInput, type MachineLogPage, type MachineLogQuery, type MachineUpdateInput,
 } from "@/api/machines";
 import { withFields } from "@/lib/unreadable";
@@ -14,7 +15,7 @@ import { REFRESH } from "./refresh";
 export function machinesQuery(clusterId: string) {
   return queryOptions({
     queryKey: machineKeys.list(clusterId),
-    queryFn: async ({ signal }) => withFields((await getMachines(clusterId, signal)).data, "machines", "intake"),
+    queryFn: async ({ signal }) => withFields((await getMachines(clusterId, signal)).data, "machines", "intake", "updates"),
     refetchInterval: REFRESH.fast,
     staleTime: REFRESH.fast,
     enabled: clusterId !== "",
@@ -120,6 +121,34 @@ export function removeMachineMutation() {
       await removeMachine(id);
     },
     onSuccess: (_nothing, _id, _onMutateResult, context) => refresh(context.client),
+  });
+}
+
+/** 叫一台把上面的程序换成主控带着的那一版 */
+export function updateProgramMutation() {
+  return mutationOptions({
+    mutationFn: async (id: string) => {
+      await updateMachineProgram(id);
+    },
+    onSettled: (_nothing, _error, _id, _onMutateResult, context) => refresh(context.client),
+  });
+}
+
+/** 一个集群里能换的全部；返回排上了几台 */
+export function updateAllProgramsMutation() {
+  return mutationOptions({
+    mutationFn: async (clusterId: string) => (await updateAllMachinePrograms(clusterId)).data,
+    onSettled: (_result, _error, _clusterId, _onMutateResult, context) => refresh(context.client),
+  });
+}
+
+/** 开、关一个集群的自动更新 */
+export function autoUpdateMutation() {
+  return mutationOptions({
+    mutationFn: async ({ clusterId, enabled }: { clusterId: string; enabled: boolean }) => {
+      await setMachineAutoUpdate(clusterId, enabled);
+    },
+    onSuccess: (_nothing, _input, _onMutateResult, context) => refresh(context.client),
   });
 }
 

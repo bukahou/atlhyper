@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 设置 · 集群 · 外面的机器：每台一行，谁什么时候登记的、令牌换过没有、收什么、最近一次数据，右边「⋯」管理。
+ * 设置 · 集群 · 外面的机器：每台一行，谁什么时候登记的、令牌换过没有、收什么、上面的 Agent 是哪一版、最近一次数据，右边「⋯」管理。
  * 与本页其余部分同一个权限（clusters.manage）：没有时用演示数据，按钮锁定。集群默认顶栏当前的那一个。
  */
 import { useState } from "react";
@@ -18,11 +18,14 @@ import { useNow } from "@/ui/hooks/useNow";
 import { collectText } from "@/ui/machines/collect-text";
 import { AddMachine } from "@/ui/machines/AddMachine";
 import { useMachineMenu } from "@/ui/machines/MachineMenu";
+import { programText } from "@/ui/machines/program-text";
+import { useUpdateProgram } from "@/ui/machines/UpdateProgram";
 import { Btn, Tag } from "@/ui/primitives/basic";
 import { Card, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { ProgramUpdates } from "./ProgramUpdates";
 
 export function MachinesSection({ clusters, real }: { clusters: ClusterRegistryItem[]; real: boolean }) {
   const { t } = useI18n();
@@ -51,8 +54,9 @@ export function MachinesSection({ clusters, real }: { clusters: ClusterRegistryI
         <div className="card-bd">
           <p className="sm mut">{s.settings.lead}</p>
           {list.intake !== "ready" && <Note tone="warn">{s.intake[list.intake]}</Note>}
+          {list.machines.length > 0 && <ProgramUpdates updates={list.updates} clusterId={clusterId} real={real} />}
         </div>
-        {list.machines.length === 0 ? <div className="empty">{s.settings.empty}</div> : <Machines machines={list.machines} clusterId={clusterId} real={real} />}
+        {list.machines.length === 0 ? <div className="empty">{s.settings.empty}</div> : <Machines machines={list.machines} carried={list.updates.carried} clusterId={clusterId} real={real} />}
     </>
   );
   return (
@@ -63,25 +67,29 @@ export function MachinesSection({ clusters, real }: { clusters: ClusterRegistryI
   );
 }
 
-function Machines({ machines, clusterId, real }: { machines: Machine[]; clusterId: string; real: boolean }) {
+function Machines({ machines, carried, clusterId, real }: { machines: Machine[]; carried: string; clusterId: string; real: boolean }) {
   const { t } = useI18n();
   const s = t.ui.machines.settings;
   const now = useNow();
   const { menu, dialogs } = useMachineMenu(clusterId);
+  const { button, dialog } = useUpdateProgram(carried);
   return (
     <>
       {dialogs}
+      {dialog}
       <Table
         label={s.title}
         columns={[
           { key: "machine", header: s.cols.machine, width: "minmax(140px,1.2fr)" },
           { key: "token", header: s.cols.token, width: "minmax(170px,1.4fr)" },
           { key: "collect", header: t.ui.machines.collect.title, width: "minmax(170px,1.4fr)", wrap: true },
+          { key: "program", header: t.ui.machines.program.title, width: "minmax(170px,1.4fr)", wrap: true },
           { key: "last", header: s.cols.last, width: "minmax(110px,1fr)" },
           { key: "more", header: s.cols.more, width: "44px", align: "right" },
         ]}
         rows={machines.map((m) => {
           const date = shortDate(m.createdAt, now);
+          const program = programText(m, carried, now, t);
           return {
             key: m.id,
             cells: {
@@ -96,6 +104,13 @@ function Machines({ machines, clusterId, real }: { machines: Machine[]; clusterI
                 <span className="two">
                   <span>{collectText(m.collect, t)}</span>
                   {m.outdated && <small className="t-warn">{t.ui.machines.collect.outdated}</small>}
+                </span>
+              ),
+              program: (
+                <span className="two">
+                  <span className="mono">{program.version}</span>
+                  {program.line && <small className={program.tone === "warn" ? "t-warn" : undefined}>{program.line}</small>}
+                  {real && m.program.canUpdate && <span>{button(m)}</span>}
                 </span>
               ),
               last: <span className="mut2">{ago(m.lastSeenAt, now, t.ui.time.ago) || s.never}</span>,

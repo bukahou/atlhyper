@@ -22,6 +22,7 @@ import { ErrorLogsCard } from "./ErrorLogsCard";
 import { MachineAbout } from "./MachineAbout";
 import { MachineHeader } from "./MachineHeader";
 import { MachineLine } from "./MachineLine";
+import { ProgramNotes } from "./ProgramNotes";
 import { ScriptsCard } from "./ScriptsCard";
 import { SilencesCard } from "./SilencesCard";
 import { AppsCard } from "./AppsCard";
@@ -59,12 +60,13 @@ export function MachinePage() {
       <MachineHeader machine={machine} clusterId={clusterId} onRemoved={() => router.push(paths.infra())} />
       <MachineLine machine={machine} intake={list.data?.intake ?? "ready"} detail={detail.data} />
       <CollectNotes machine={machine} list={list.data} drop={detail.data?.logDrop} />
+      <ProgramNotes machine={machine} list={list.data} />
       <NodeCharts history={history} size={machine} nic={detail.data?.node?.nic} />
       <AppsCard query={detail} />
       <ScriptsCard query={detail} />
       <ErrorLogsCard machine={machine} />
       <ContainersCard query={detail} />
-      <MachineAbout query={detail} />
+      <MachineAbout query={detail} carried={list.data?.updates.carried ?? ""} />
       <SilencesCard query={detail} />
     </main>
   );

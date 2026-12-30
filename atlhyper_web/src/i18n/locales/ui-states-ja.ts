@@ -150,5 +150,6 @@ export const statesJa: typeof statesZh = {
     connect_invalid: "プログラムからの要求が正しくないか、信頼されていません",
     connect_program_unavailable: "プログラムの説明を読み取れません",
     session_replaced: "ログインが新しいものに切り替わりました。もう一度お試しください",
+    cannot_update: "今は Web から更新できません：すでに新しい、データが届いていない、または更新中です",
   } satisfies Record<ViewErrorCode, string>,
 };

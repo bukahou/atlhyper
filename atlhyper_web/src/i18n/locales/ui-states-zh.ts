@@ -157,5 +157,6 @@ export const statesZh = {
     connect_invalid: "程序发来的请求不对，或不信任它",
     connect_program_unavailable: "读不到这个程序的说明",
     session_replaced: "登录刚换成新的一条，请再试一次",
+    cannot_update: "现在不能从网页更新：已经是新的、没有在送数据，或已经在换",
   } satisfies Record<ViewErrorCode, string>,
 };
