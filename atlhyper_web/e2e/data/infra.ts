@@ -34,7 +34,7 @@ const node = (nodeName: string, cpuPct: number, memPct: number, status: Schemas[
   psi: { cpuSomePct: 1.2, ioFullPct: 0.1, ioSomePct: 0.4, memFullPct: 0, memSomePct: 0.2 }, softnet: { droppedPerSec: 0, squeezedPerSec: 0 },
   system: { arpEntries: 40, conntrackEntries: 8100, conntrackLimit: 262144, entropyBits: 256, filefdAllocated: 9000, filefdMax: 9000000, procsBlocked: 0, procsRunning: 3, timeOffsetMs: 0.3, timeSynced: true },
   tcp: { alloc: 900, currEstab: 410, inUse: 500, socketsUsed: 1200, timeWait: 90 }, temperature: { cpuCritC: 100, cpuMaxC: 90, cpuTempC: 58, sensors: [{ chip: "coretemp", chipName: "coretemp", critC: 100, currentC: 58, maxC: 90, sensor: "Package id 0" }] },
-  vmstat: { pgFaultPerSec: 1200, pgMajFaultPerSec: 0.2, pswpInPerSec: 0, pswpOutPerSec: 0 }, series: { cpu: wave(30, cpuPct, 4), memory: wave(30, memPct, 1.5) },
+  vmstat: { pgFaultPerSec: 1200, pgMajFaultPerSec: 0.2, pswpInPerSec: 0, pswpOutPerSec: 0 },
 });
 
 /** 几台机器的仪表，由主控的代码算（service/query/web_fixture_machines_test.go） */

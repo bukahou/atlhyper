@@ -12046,25 +12046,7 @@ components:
           - unknown
         code:
           type: string
-          description: 各列表自己的枚举（节点：memory_tight / disk / ok / unknown）
-    NodeUsageSeries:
-      type: object
-      additionalProperties: false
-      required:
-      - cpu
-      - memory
-      description: 节点 CPU 与内存的使用率时序（百分比，按时间先后）
-      properties:
-        cpu:
-          type: array
-          items:
-            type: number
-            format: double
-        memory:
-          type: array
-          items:
-            type: number
-            format: double
+          description: 各列表自己的枚举（节点：memory_tight / disk / offline / ok / unknown）
     FreshnessEnvelope:
       type: object
       additionalProperties: false
@@ -30925,11 +30907,6 @@ components:
         finishedPods:
           type: integer
           description: 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
-        series:
-          allOf:
-          - $ref: '#/components/schemas/NodeUsageSeries'
-          nullable: true
-          description: 最近 1 小时每分钟一点；没有时序时为 null
         status:
           $ref: '#/components/schemas/ViewStatus'
         nic:
@@ -30957,7 +30934,6 @@ components:
       - role
       - pods
       - finishedPods
-      - series
       - status
       type: object
     NICState:

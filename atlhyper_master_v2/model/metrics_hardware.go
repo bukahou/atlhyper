@@ -230,18 +230,11 @@ type NodeMetricsView struct {
 	Levels            NodeLevels `json:"levels"`
 
 	// 以下是基础设施节点表要的（从 K8s 快照与时序补）
-	Role         string           `json:"role"`         // control-plane / worker；K8s 里没有这个节点时为空
-	Pods         int              `json:"pods"`         // 这个节点上还没结束的 Pod
-	FinishedPods int              `json:"finishedPods"` // 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
-	Series       *NodeUsageSeries `json:"series"`       // 最近 1 小时每分钟一点；没有时序时为 null
-	Status       ViewStatus       `json:"status"`       // code：memory_tight / disk / ok / unknown
-	NIC          NodeNICView      `json:"nic"`          // 物理网卡最近断过没有
-}
-
-// NodeUsageSeries 节点 CPU 与内存的使用率时序（百分比，按时间先后）
-type NodeUsageSeries struct {
-	CPU    []float64 `json:"cpu"`
-	Memory []float64 `json:"memory"`
+	Role         string      `json:"role"`         // control-plane / worker；K8s 里没有这个节点时为空
+	Pods         int         `json:"pods"`         // 这个节点上还没结束的 Pod
+	FinishedPods int         `json:"finishedPods"` // 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
+	Status       ViewStatus  `json:"status"`       // code：memory_tight / disk / ok / unknown
+	NIC          NodeNICView `json:"nic"`          // 物理网卡最近断过没有
 }
 
 // 节点状态代码

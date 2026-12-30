@@ -5129,13 +5129,8 @@ export interface components {
         ViewStatus: {
             /** @enum {string} */
             tone: "ok" | "warn" | "crit" | "unknown";
-            /** @description 各列表自己的枚举（节点：memory_tight / disk / ok / unknown） */
+            /** @description 各列表自己的枚举（节点：memory_tight / disk / offline / ok / unknown） */
             code: string;
-        };
-        /** @description 节点 CPU 与内存的使用率时序（百分比，按时间先后） */
-        NodeUsageSeries: {
-            cpu: number[];
-            memory: number[];
         };
         FreshnessEnvelope: {
             message: string;
@@ -15150,8 +15145,6 @@ export interface components {
             pods: number;
             /** @description 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉） */
             finishedPods: number;
-            /** @description 最近 1 小时每分钟一点；没有时序时为 null */
-            series: components["schemas"]["NodeUsageSeries"] | null;
             status: components["schemas"]["ViewStatus"];
             nic: components["schemas"]["NodeNICView"];
         };
