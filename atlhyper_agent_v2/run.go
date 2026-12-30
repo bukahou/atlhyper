@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_agent_v2/config"
+	"AtlHyper/atlhyper_agent_v2/repository/ch/memorytables"
+	chpkg "AtlHyper/atlhyper_agent_v2/sdk/impl/clickhouse"
 	"AtlHyper/common/logger"
 )
 
@@ -28,4 +30,21 @@ func RunFromEnv(ctx context.Context) error {
 	}
 	log.Info("Station 已停止")
 	return nil
+}
+
+// DrainMemory 把 ClickHouse 内存里还没落盘的数据落完，在它停之前跑（见 memorytables.Drain）；没有配 ClickHouse 时什么都不做
+func DrainMemory(ctx context.Context) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if cfg.ClickHouse.Endpoint == "" {
+		return nil
+	}
+	store, err := chpkg.NewClient(cfg.ClickHouse.Endpoint, cfg.ClickHouse.Database, cfg.ClickHouse.Timeout, 0)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	return memorytables.Drain(ctx, store)
 }

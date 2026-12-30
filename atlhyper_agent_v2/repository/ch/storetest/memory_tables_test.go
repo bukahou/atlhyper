@@ -127,17 +127,37 @@ func TestMemoryTables(t *testing.T) {
 		}
 	})
 
+	stopAndStart := func() {
+		t.Helper()
+		docker(t, "stop", "-t", "60", clickhouseContainer)
+		docker(t, "start", clickhouseContainer)
+		ready()
+	}
 	t.Run("正常关停不丢", func(t *testing.T) {
 		sendBatch(t, "stopped", 80)
 		arrives("stopped", 80)
 		if n := onDisk("stopped"); n != 0 {
 			t.Fatalf("已经在盘上了：%d", n)
 		}
-		docker(t, "stop", "-t", "60", clickhouseContainer)
-		docker(t, "start", clickhouseContainer)
-		ready()
+		if err := memorytables.Drain(ctx, store); err != nil { // 清单里的停前钩子做的
+			t.Fatal(err)
+		}
+		stopAndStart()
 		if n := number(t, store, batchOf("stopped")); n != 80 {
 			t.Errorf("剩 %d，要 80", n)
+		}
+	})
+
+	// 只是 ClickHouse 自己重启：它落不落、哪个版本落，记下来，不作要求
+	t.Run("ClickHouse 自己重启时落不落", func(t *testing.T) {
+		sendBatch(t, "restarted", 80)
+		arrives("restarted", 80)
+		stopAndStart()
+		n := number(t, store, batchOf("restarted"))
+		t.Logf("内存里的 80 条剩 %d", n)
+		if n < 80 {
+			out, _ := exec.Command("docker", "exec", clickhouseContainer, "sh", "-c", `grep -hiE "buffer|shut|<Error>|<Fatal>" /var/log/clickhouse-server/clickhouse-server.log | tail -n 40`).CombinedOutput()
+			t.Logf("它的日志：\n%s", out)
 		}
 	})
 

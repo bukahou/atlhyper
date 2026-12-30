@@ -22,6 +22,12 @@ Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没�
   restartPolicy: Always # sidecar。⛔ 不加启动探针：没过之前后面的都不起，Station 出一点问题就会挡住存储
   {{- end }}
   securityContext: {{- include "atlhyper.containerSecurity" . | nindent 4 }}
+  {{- if $clickhouse }}
+  # Pod 要停时各容器的停前钩子先一起跑，再按顺序停：采集器、ClickHouse、本容器。在这里等 ClickHouse 内存里的数据落完
+  lifecycle:
+    preStop:
+      exec: { command: [/app/atlhyper-station, drain-memory] }
+  {{- end }}
   ports:
     - { name: health, containerPort: 8082 }
   env:
