@@ -8,9 +8,10 @@
 import { useMemo, type ReactNode } from "react";
 import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { AreaChart, type AreaLayer } from "@/ui/charts/AreaChart";
+import type { AreaLayer } from "@/ui/charts/AreaChart";
 import { valueAt } from "@/ui/charts/area";
 import type { MergedMarkText, TimeMark } from "@/ui/charts/marks";
+import { PlotTile } from "@/ui/charts/PlotTile";
 import { SharedMoment, useMoment } from "@/ui/charts/shared-moment";
 import { drawableBand } from "@/ui/charts/timechart";
 import { msText, percentText, rpsText } from "@/ui/format/number";
@@ -18,7 +19,7 @@ import { fill } from "@/ui/format/template";
 import { windowText } from "@/ui/format/time";
 import { useUiRangeSpan } from "@/ui/hooks/useUiRange";
 import { useIdentity } from "@/ui/identity/useIdentity";
-import { Tile, Tiles } from "@/ui/infra/Tile";
+import { Tiles } from "@/ui/infra/Tile";
 import { usualRangeText } from "@/ui/services/usual-range";
 import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { StaleMark } from "@/ui/states/Stale";
@@ -83,24 +84,22 @@ function Plot({ name, title, whole, layers, others, band, bandOf, target, format
   const c = s.detail.charts;
   const span = useUiRangeSpan();
   const { at } = useMoment();
-  const now = at === null ? undefined : valueAt(layers[0].points, at);
   const usual = band && !band.learning ? usualRangeText(band, s.detail.abnormal, s.units) : "";
   return (
-    <Tile
-      className={`plot svc-${name}`}
-      title={title}
-      aside={<><strong>{format(now ?? whole)}</strong>{now === undefined && <span>{c.overall}</span>}</>}
-    >
-      <p className="lg">
-        {others?.map((o) => {
-          const v = valueAt(o.points, at);
-          return <span key={o.key} className={`ln-${o.key}`}><i />{o.key.toUpperCase()} <em>{v === undefined ? "—" : format(v)}</em></span>;
-        })}
-        {usual && <span className="usual-key"><i />{bandOf ? `${bandOf} ${usual}` : usual}</span>}
-        {band?.learning && <span>{fill(s.detail.abnormal.learning, { n: band.samples, of: band.learnAfter })}</span>}
-        {target !== undefined && <span className="target-key"><i />{fill(c.target, { ms: format(target) })}</span>}
-      </p>
-      <AreaChart layers={layers} lines={others} label={title} format={format} span={span} band={drawableBand(band)} refValue={target} marks={marks} mergedMark={mergedMark} height={160} empty={c.empty} />
-    </Tile>
+    <PlotTile
+      className={`svc-${name}`} title={title} value={format(whole)} valueNote={c.overall} format={format} span={span} empty={c.empty}
+      layers={layers} lines={others} band={drawableBand(band)} refValue={target} marks={marks} mergedMark={mergedMark}
+      legend={
+        <>
+          {others?.map((o) => {
+            const v = valueAt(o.points, at);
+            return <span key={o.key} className={`ln-${o.key}`}><i />{o.key.toUpperCase()} <em>{v === undefined ? "—" : format(v)}</em></span>;
+          })}
+          {usual && <span className="usual-key"><i />{bandOf ? `${bandOf} ${usual}` : usual}</span>}
+          {band?.learning && <span>{fill(s.detail.abnormal.learning, { n: band.samples, of: band.learnAfter })}</span>}
+          {target !== undefined && <span className="target-key"><i />{fill(c.target, { ms: format(target) })}</span>}
+        </>
+      }
+    />
   );
 }

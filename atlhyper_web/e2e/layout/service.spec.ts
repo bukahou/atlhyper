@@ -2,7 +2,7 @@
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { changes, single } from "../data/changes";
-import { checkoutDetail, checkoutReleases, usageSeries } from "../data/services";
+import { checkoutDetail, checkoutReleases, servicesData, usageSeries } from "../data/services";
 import { ago, DAY, HOUR } from "../data/time";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../support/test";
@@ -71,7 +71,7 @@ test("先后：现在好不好、谁调它与它调谁、接口、最近的变�
   await app.open(page);
   const heading = (name: string) => p.getByRole("heading", { name, exact: true });
   const at: number[] = [];
-  for (const item of [p.locator(".svc-plots"), heading(s.calls.title), heading(s.changes), p.locator(".card", { hasText: t.ui.podSeries.cpu }).first(), p.getByRole("button", { name: t.ui.codeSources.card.title }), p.getByRole("button", { name: t.ui.conformance.title })]) at.push(...(await tops(item)));
+  for (const item of [p.locator(".svc-plots").first(), heading(s.calls.title), heading(s.changes), p.locator(".plot", { hasText: t.ui.podSeries.cpu }), p.getByRole("button", { name: t.ui.codeSources.card.title }), p.getByRole("button", { name: t.ui.conformance.title })]) at.push(...(await tops(item)));
   expect(at).toEqual([...at].sort((a, b) => a - b));
   const [calls] = await tops(heading(s.calls.title));
   const [operations] = await tops(heading(s.operations.title));
@@ -181,7 +181,7 @@ test("最慢的请求：选 7 天、时间带日期时，最右边的成功 / �
 test("Pod CPU 图下面写着哪个容器被限流、占多少、哪个 Pod 最多；没被限的不占一行", async ({ page: p, app, backend, t }) => {
   await app.open(page);
   const texts = t.ui.podSeries;
-  const card = p.locator(".card", { hasText: texts.cpu }).first();
+  const card = p.locator(".plot", { hasText: texts.cpu });
   await expect(card.locator(".t-warn")).toHaveText(`${fill(texts.throttleHigh, { name: "app", pct: 26.4 })}${fill(texts.throttleWorst, { pod: "checkout-7d9f8b6c5-x2k4j", pct: 41.2 })}`);
   await expect(card).not.toContainText("envoy");
 
@@ -189,7 +189,31 @@ test("Pod CPU 图下面写着哪个容器被限流、占多少、哪个 Pod 最�
   backend.on("GET /api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series", ({ query }) => ({ ...usageSeries(query.get("metric") ?? ""), throttling: null }));
   await app.open(page);
   await expect(card.locator("svg").first()).toBeVisible();
-  await expect(card.locator("p.sm")).toHaveCount(0);
+  await expect(card.locator(".plot-say")).toHaveCount(0);
+});
+
+test("Pod 的 CPU、内存与上面三张一样：指着一张，两张都换成那一刻的；上限是一条虚线，写在标题下面", async ({ page: p, app, t }) => {
+  await app.open(page);
+  const plots = p.locator(".plot").filter({ hasText: /Pod/ });
+  await expect(plots).toHaveCount(2);
+  for (const plot of await plots.all()) await expect(plot.locator("line.th")).toHaveCount(1);
+  await expect(plots.first()).toContainText(fill(t.ui.podSeries.limit, { value: fill(t.ui.podSeries.cores, { n: 1 }) }));
+  const now = await plots.locator("header strong").allTextContents();
+  await plots.first().locator("svg").hover({ position: { x: 90, y: 60 } });
+  await expect(plots.locator(".ar-at")).toHaveCount(2);
+  expect(await plots.locator("header strong").allTextContents()).not.toEqual(now);
+});
+
+test("运行时：几张图同一个样子，Go 没有回收停顿时不占一格，写一句", async ({ page: p, app, backend, t }) => {
+  const RUNTIME = "GET /api/v2/observe/runtime/{namespace}/{service}";
+  const c = t.ui.services.runtime.charts;
+  await app.open(paths.service("shop", "checkout", "runtime"));
+  await expect(p.locator(".plot")).toHaveCount(4);
+  const answer = servicesData[RUNTIME];
+  backend.on(RUNTIME, { ...answer, gcPauseP99Ms: null, gcPauseSeries: [] });
+  await app.open(paths.service("shop", "checkout", "runtime"));
+  await expect(p.locator(".plot")).toHaveCount(3);
+  await expect(p.getByText(c.gcNone)).toBeVisible();
 });
 
 test("配置页签：sidecar 的镜像与资源列出来、标明是 sidecar", async ({ page: p, app, t }) => {

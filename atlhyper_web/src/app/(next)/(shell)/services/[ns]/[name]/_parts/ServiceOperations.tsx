@@ -59,11 +59,11 @@ export function TopOperations({ service, operations, failing, href, className }:
       {operations.length === 0 ? <Empty>{o.empty}</Empty> : (
         <>
           <h3>{o.slowest}</h3>
-          <Table dense label={o.slowest} columns={[c.name, c.requests, c.p50, c.p95]} rows={operations.slice(0, SLOWEST).map(row)} />
+          <Table ownPhone dense label={o.slowest} columns={[c.name, c.requests, c.p50, c.p95]} rows={operations.slice(0, SLOWEST).map(row)} />
           {failing.length > 0 && (
             <>
               <h3>{o.failing}</h3>
-              <Table dense label={o.failing} columns={[c.name, c.requests, c.failed, c.error]} rows={failing.map(row)} />
+              <Table ownPhone dense label={o.failing} columns={[c.name, c.requests, c.failed, c.error]} rows={failing.map(row)} />
             </>
           )}
         </>
