@@ -99,14 +99,19 @@ type ConfigPart struct {
 	Docker bool
 	// Apps 收这台机器上的应用送来的
 	Apps bool
+	// Bridge 收应用的那一份另开在 Docker 的网桥上
+	Bridge bool
 	// NoJournal 那台机器上没有 journalctl，或读不了系统日志：不写这一项，写了采集器会起不来
 	NoJournal bool
 }
 
-// renderCollectorConfig 机器上采集器的配置。看 Docker 的另起一个：它要的权限大得多，Docker 停了它就起不来，不能连累机器自己的指标
+// renderCollectorConfig 机器上采集器的配置。看 Docker 的另起一个：它要的权限大得多，Docker 停了它就起不来，不能连累机器自己的指标。收应用的也另起一个（collector_apps.go）
 func renderCollectorConfig(collect Collect, part ConfigPart) ([]byte, error) {
 	if part.Docker {
 		return yaml.Marshal(dockerCollector())
+	}
+	if part.Apps {
+		return yaml.Marshal(appsCollector(part.Bridge))
 	}
 	return yaml.Marshal(machineCollector(collect, !part.NoJournal))
 }

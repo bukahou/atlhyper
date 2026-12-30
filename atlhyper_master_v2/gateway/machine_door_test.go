@@ -169,9 +169,8 @@ func TestMachineDoor_ScriptAndSettings(t *testing.T) {
 	if script.Code != http.StatusOK || !strings.HasPrefix(script.Body.String(), "#!/bin/sh\n") || !strings.HasPrefix(script.Header().Get("Content-Type"), "text/x-shellscript") {
 		t.Errorf("脚本：%d %v", script.Code, script.Header())
 	}
-	for query, want := range map[string]string{"": "{Docker:false Apps:false NoJournal:false}", "?part=docker": "{Docker:true Apps:false NoJournal:false}",
-		"?part=apps": "{Docker:false Apps:true NoJournal:false}", "?without=journal": "{Docker:false Apps:false NoJournal:true}"} {
-		if got := answer(h, machineRequest("GET", "/ingest/v1/config"+query, machineToken, "")).Body.String(); got != "receivers: {} # backup-01 "+want {
+	for query, want := range map[string]machines.ConfigPart{"": {}, "?part=docker": {Docker: true}, "?part=apps": {Apps: true}, "?part=apps-docker": {Apps: true, Bridge: true}, "?without=journal": {NoJournal: true}} {
+		if got := answer(h, machineRequest("GET", "/ingest/v1/config"+query, machineToken, "")).Body.String(); got != fmt.Sprintf("receivers: {} # backup-01 %+v", want) {
 			t.Errorf("配置 %s：%q", query, got)
 		}
 	}
