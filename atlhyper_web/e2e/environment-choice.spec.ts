@@ -14,7 +14,7 @@ const PAGES: [string, string, string[]][] = [
   ["服务", paths.services(), ["GET /api/v2/observe/services", "GET /api/v2/insights/services"]],
   ["依赖图", paths.serviceMap(), ["GET /api/v2/insights/map"]],
   ["链路", paths.traces(), ["GET /api/v2/observe/traces/overview", "GET /api/v2/observe/traces", "GET /api/v2/insights/traces"]],
-  ["日志", paths.logs(), ["GET /api/v2/observe/logs/histogram", "POST /api/v2/observe/logs/query", "GET /api/v2/insights/logs", "GET /api/v2/errors"]],
+  ["日志", paths.logs(), ["GET /api/v2/observe/logs/histogram", "POST /api/v2/observe/logs/query", "GET /api/v2/errors"]],
   ["错误", paths.errors(), ["GET /api/v2/errors", "GET /api/v2/insights/errors"]],
   ["SLO", paths.slo(), ["GET /api/v2/slo/domains/v2", "GET /api/v2/insights/slo"]],
 ];

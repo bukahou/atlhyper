@@ -43,7 +43,7 @@ func (h *OverviewHomeHandler) Machines(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.svc.GetHomeMachines(r.Context(), clusterID)
 	if err != nil {
-		WriteInternalError(w, "读各机器现在怎样失败", err)
+		writeServicesError(w, err, "读各机器现在怎样失败")
 		return
 	}
 	writeJSON(w, http.StatusOK, out)

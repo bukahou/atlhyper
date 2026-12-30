@@ -125,7 +125,7 @@ func notProduction(a model.HomeApp) int {
 	return 1
 }
 
-// GetHomeMachines K8s 节点与不在 K8s 里的机器现在怎样
+// GetHomeMachines K8s 节点与不在 K8s 里的机器现在怎样；节点没取到时照列外面的机器并标出来，一台都列不出时 model.ErrSnapshotNotReady
 func (q *HomeQuery) GetHomeMachines(ctx context.Context, clusterID string) (*model.HomeMachines, error) {
 	out := &model.HomeMachines{Machines: []model.HomeMachine{}}
 	nodes, err := q.nodes.ListNodeMetricsViews(ctx, clusterID)
@@ -147,6 +147,9 @@ func (q *HomeQuery) GetHomeMachines(ctx context.Context, clusterID string) (*mod
 			continue
 		}
 		out.Machines = append(out.Machines, homeOutsideMachine(m))
+	}
+	if out.NodesMissing && len(out.Machines) == 0 {
+		return nil, model.ErrSnapshotNotReady
 	}
 	slices.SortStableFunc(out.Machines, func(a, b model.HomeMachine) int {
 		return cmp.Compare(troubleRank(a.Status.Tone), troubleRank(b.Status.Tone))

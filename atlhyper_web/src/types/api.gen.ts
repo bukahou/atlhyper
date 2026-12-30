@@ -24171,6 +24171,15 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
+            /** @description 集群还没有上报数据，也没有外面的机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     getIncidentChain: {

@@ -2,7 +2,7 @@
 import { paths } from "@/ui/paths";
 import { calmBrief } from "../data/insights";
 import { manyApps } from "../data/identity";
-import { homeApps, homeAppsTrouble } from "../data/overview";
+import { homeApps, homeAppsTrouble, overviewData } from "../data/overview";
 import { expect, test } from "../support/test";
 
 test("五种说法分开：读不到、失联、监控断了时页面上没有「没有出事」", async ({ page: p, app, backend, t }) => {
@@ -88,13 +88,14 @@ test("机器：节点与外面的机器一张表；吃紧的那一样标黄，�
   await expect(rows.first().locator(".meter.warn")).toHaveCount(1);
   await expect(rows.filter({ hasText: "edge-1" })).toHaveAttribute("href", paths.machine("edge-1"));
   await expect(rows.filter({ hasText: "edge-1" })).toContainText(h.outside);
+  await expect(rows.filter({ hasText: "node-3" })).toContainText(t.ui.infra.nodes.notYet); // 刚接上：CPU 还算不出，不写 0%
   await expect(rows.filter({ hasText: "laptop" })).toContainText("—");
   await expect(rows.filter({ hasText: "laptop" })).toContainText(h.off.replace("{at}", "").trim());
 
-  backend.on("GET /api/v2/overview/machines", { machines: [], nodesMissing: true });
+  backend.on("GET /api/v2/overview/machines", { machines: overviewData["GET /api/v2/overview/machines"].machines.filter((x) => x.outside), nodesMissing: true });
   await app.open(paths.home());
   await expect(p.getByText(h.nodesMissing)).toBeVisible();
-  await expect(p.getByText(h.empty)).toHaveCount(0);
+  await expect(rows).toHaveCount(2);
 });
 
 test("值得看一眼：写出是哪几个对象、怎么了，点得过去；没有时整块不出现，没取到、数据断了各写各的", async ({ page: p, app, backend, t }) => {

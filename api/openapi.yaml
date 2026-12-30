@@ -6777,6 +6777,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 集群还没有上报数据，也没有外面的机器
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/aiops/incidents/{id}/chain:
     get:
       operationId: getIncidentChain

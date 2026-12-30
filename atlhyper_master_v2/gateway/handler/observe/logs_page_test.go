@@ -20,20 +20,25 @@ type logsPageOps struct {
 	got   *map[string]any
 	rows  int
 	total int64
+	attrs map[string]string // 每条日志都带着的字段
 }
 
 func (o logsPageOps) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
 	*o.got = req.Params
 	res := logmodel.QueryResult{Total: o.total, Logs: make([]logmodel.Entry, o.rows)}
+	for i := range res.Logs {
+		res.Logs[i].Attributes = o.attrs
+	}
 	b, _ := json.Marshal(res)
 	return &command.Result{Success: true, Output: string(b)}, nil
 }
 
 type logsPageBody struct {
 	Data struct {
-		Total      int64 `json:"total"`
-		NextOffset *int  `json:"nextOffset"`
-		MaxRows    int   `json:"maxRows"`
+		Logs       []logmodel.Entry `json:"logs"`
+		Total      int64            `json:"total"`
+		NextOffset *int             `json:"nextOffset"`
+		MaxRows    int              `json:"maxRows"`
 		Window     *struct {
 			From time.Time `json:"from"`
 			To   time.Time `json:"to"`
@@ -98,5 +103,28 @@ func TestLogsQuery_TraceWithoutWindow(t *testing.T) {
 	_, out := postLogs(t, logsPageOps{got: &got, rows: 3, total: 3}, `{"cluster_id":"c1","trace_id":"t1","limit":500}`)
 	if got["start_time"] != nil || got["since"] != nil || out.Data.Window != nil {
 		t.Errorf("按链路查不带时间窗：%v %+v", got, out.Data.Window)
+	}
+}
+
+// 字段里写着是哪次请求的带上方法、状态、耗时；没有写的不带，正文照给
+func TestLogsQuery_Request(t *testing.T) {
+	var got map[string]any
+	_, out := postLogs(t, logsPageOps{got: &got, rows: 1, total: 1, attrs: map[string]string{"method": "GET", "path": "/orders", "status": "503", "duration_ms": "12"}}, `{"cluster_id":"c1"}`)
+	if r := out.Data.Logs[0].Request; r == nil || r.Method != "GET" || *r.Status != 503 || !r.Failed || *r.DurationMs != 12 {
+		t.Errorf("带着请求的：%+v", r)
+	}
+	if _, out = postLogs(t, logsPageOps{got: &got, rows: 1, total: 1, attrs: map[string]string{"user": "alice"}}, `{"cluster_id":"c1"}`); len(out.Data.Logs) != 1 || out.Data.Logs[0].Request != nil {
+		t.Errorf("没有写的：%+v", out.Data.Logs)
+	}
+}
+
+// 只看容器输出的正文要 pod.logs.read：没有的人直接拒绝，不下发
+func TestLogsQuery_ContainerNeedsPodLogs(t *testing.T) {
+	var got map[string]any
+	if rec, _ := postLogs(t, logsPageOps{got: &got, rows: 1, total: 1}, `{"cluster_id":"c1","kind":"container"}`); rec.Code != http.StatusForbidden || got != nil {
+		t.Errorf("%d %v", rec.Code, got)
+	}
+	if rec, _ := postLogs(t, logsPageOps{got: &got, rows: 1, total: 1}, `{"cluster_id":"c1","kind":"app"}`); rec.Code != http.StatusOK || got["kind"] != command.LogKindApp {
+		t.Errorf("只看应用的谁都能看：%d %v", rec.Code, got)
 	}
 }

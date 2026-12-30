@@ -8,8 +8,10 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { OverviewBrief } from "@/api/insight";
 import { useCan } from "@/hooks/useCan";
+import { useSessionReady } from "@/hooks/useSessionReady";
 import { useI18n } from "@/i18n/context";
 import { conversationListQuery } from "@/queries/ai-chat";
+import { useAuthStore } from "@/store/authStore";
 import { AskBox } from "@/ui/ask/AskBox";
 import { setAskDraft } from "@/ui/ask/pending";
 import { fill } from "@/ui/format/template";
@@ -27,8 +29,11 @@ export function HomeAsk({ brief: b, about }: { brief?: OverviewBrief; about?: { 
   const text = usePhraseText();
   const router = useRouter();
   const can = useCan();
+  const ready = useSessionReady();
+  const accessFailed = useAuthStore((st) => st.meFailures > 0);
   const lock = useLockText("ai.chat", "do");
   const chats = useQuery(conversationListQuery(can("ai.chat")));
+  if (!can("ai.chat") && (!ready || accessFailed)) return null; // 还不知道有没有权限（主控连不上）：不说要什么权限
   if (!can("ai.chat")) return <Unable>{fill(h.askLocked, { need: lock.need })}</Unable>;
   if (chats.data?.chatReady === false) {
     return (

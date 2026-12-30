@@ -111,6 +111,10 @@ func TestHomeMachines(t *testing.T) {
 	if out, err = (&HomeQuery{nodes: s, outside: s}).GetHomeMachines(context.Background(), "c1"); err != nil || !out.NodesMissing || len(out.Machines) != 3 {
 		t.Errorf("%+v %v", out, err)
 	}
+	// 一台都列不出：说还没有数据，不说节点没取到
+	if _, err = (&HomeQuery{nodes: s, outside: homeStub{}}).GetHomeMachines(context.Background(), "c1"); !errors.Is(err, model.ErrSnapshotNotReady) {
+		t.Errorf("还没报上来：%v", err)
+	}
 	s.nodesErr = errors.New("db")
 	if _, err = (&HomeQuery{nodes: s, outside: s}).GetHomeMachines(context.Background(), "c1"); err == nil {
 		t.Error("读失败要报出来")
