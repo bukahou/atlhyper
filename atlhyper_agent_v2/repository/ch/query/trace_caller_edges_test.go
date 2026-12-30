@@ -19,7 +19,7 @@ func TestTopologyClientQuery_Shape(t *testing.T) {
 		"SpanKind = " + apm.SQLSpanKindClient,
 		"Timestamp >= now() - INTERVAL 900 SECOND",
 		"GROUP BY ServiceName, ns, env, k8sNs, dbSystem, dbName, peerService, peerHost, peerPort",
-		"ORDER BY calls DESC",
+		"ORDER BY startsWith(ns, '_outside'), calls DESC",
 		envExpr(""), k8sNamespaceExpr(""),
 		"LIMIT 2001",
 		serviceNamespaceExpr(""),

@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/machine"
 )
 
 // Result 一个服务的判定：检查项、收到了但不认识的名字（全部，未按权限裁剪）与汇总
@@ -164,7 +165,7 @@ func JudgeWithCode(sc *apm.ServiceConformance, code *model.ServiceCodeSource) Re
 		judgeResource(res, apm.ResAttrEnvironment, "environment_split"),
 		judgeVersion(sc, res),
 		judgeInstance(res),
-		judgeK8s(res),
+		judgeK8s(res, machine.IsOutside(sc.Namespace)),
 		judgeHTTP(server, calls),
 		judgePeer(client),
 		judgeRPC(calls),
@@ -249,9 +250,12 @@ func judgeInstance(res keySet) model.ConformanceItem {
 	return b.done()
 }
 
-// judgeK8s K8s 落点：命名空间与 Pod 名都要有
-func judgeK8s(res keySet) model.ConformanceItem {
+// judgeK8s K8s 落点：命名空间与 Pod 名都要有；跑在外面的机器上的没有这回事
+func judgeK8s(res keySet, outside bool) model.ConformanceItem {
 	b := newItem("k8s", groupResource)
+	if outside {
+		return b.notApplicable("outside_machine")
+	}
 	for _, a := range []apm.ResourceAttr{apm.ResAttrK8sNamespace, apm.ResAttrK8sPod} {
 		grade, seen := res.attrGrade(asSpanAttr(a))
 		b.sub(asSpanAttr(a), grade, seen, "k8s_mapping", "change_correlation", "profiling")

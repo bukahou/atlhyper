@@ -34,7 +34,7 @@ func topologyClientQuery(timeConds []string, byMinute bool) string {
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindClient+` AND %s
 		GROUP BY `+clientCallKeys+`
-		ORDER BY calls DESC
+		ORDER BY `+outsideLast("ns")+`, calls DESC
 		LIMIT %d
 	`, minutes, strings.Join(timeConds, " AND "), maxCallerEdgeRows+1)
 }

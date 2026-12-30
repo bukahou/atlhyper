@@ -21208,6 +21208,7 @@ components:
       - route_folding
       - mq_not_drawn
       - no_http
+      - outside_machine
       - no_outgoing_calls
       - no_rpc
       - no_db_spans

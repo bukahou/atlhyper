@@ -10308,7 +10308,7 @@ export interface components {
          * @description 说明的代码（页面按代码出说法）
          * @enum {string}
          */
-        ConformanceNoteCode: "sdk_default_name" | "namespace_fallback_k8s" | "version_from_image" | "instance_in_k8s" | "route_folding" | "mq_not_drawn" | "no_http" | "no_outgoing_calls" | "no_rpc" | "no_db_spans" | "no_messaging" | "no_errors" | "no_otlp_logs" | "no_trace_context" | "code_registered" | "revision_from_version" | "type_mismatch";
+        ConformanceNoteCode: "sdk_default_name" | "namespace_fallback_k8s" | "version_from_image" | "instance_in_k8s" | "route_folding" | "mq_not_drawn" | "no_http" | "outside_machine" | "no_outgoing_calls" | "no_rpc" | "no_db_spans" | "no_messaging" | "no_errors" | "no_otlp_logs" | "no_trace_context" | "code_registered" | "revision_from_version" | "type_mismatch";
         ConformanceNote: {
             code: components["schemas"]["ConformanceNoteCode"];
             /**

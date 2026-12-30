@@ -222,6 +222,9 @@ func TestTraces(t *testing.T) {
 		{"见过、现在没有请求", plain, change(func(s *cluster.ClusterSnapshot) {
 			s.OTel.KnownServiceEnvs = []apm.KnownServiceEnv{{Namespace: "shop", Name: "web"}, {Namespace: "shop", Name: "web", Environment: "dev"}}
 		}), `正常 traces traces.quiet{"count":1}`},
+		{"跑在外面的机器上的本来就没有 Pod，不算", plain, change(func(s *cluster.ClusterSnapshot) {
+			s.OTel.APMServices = []apm.APMService{{Name: "ledger", Namespace: "_outside.shop"}, service("checkout")}
+		}), `正常 traces traces.ok{"count":2,"known":2}`},
 		{"没有说是哪个 Pod 发的", plain, change(func(s *cluster.ClusterSnapshot) {
 			s.OTel.APMServices = []apm.APMService{{Name: "web", Namespace: "shop"}, service("checkout")}
 		}), `留意 no_pod_info [state.look] no_pod_info.why{"count":1,"services":["web"]} → link  connect_apps` + "\n" + `正常 traces traces.ok{"count":2,"known":2}`},

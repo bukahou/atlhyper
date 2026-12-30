@@ -90,6 +90,7 @@ export const conformanceZh = {
     route_folding: "没有 http.route 时，AtlHyper 把路径里的编号折成 {id} 归类。",
     mq_not_drawn: "报了，但 AtlHyper 还不画消息队列的调用关系。",
     no_http: "没有 HTTP 的段。",
+    outside_machine: "跑在外面的机器上，没有 Pod。",
     no_outgoing_calls: "没有调用别的服务的段。",
     no_rpc: "没有 RPC 的段。",
     no_db_spans: "没有数据库调用的段。",

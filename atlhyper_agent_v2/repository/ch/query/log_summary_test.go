@@ -69,7 +69,7 @@ func TestServiceErrorsQuery_Shape(t *testing.T) {
 		"FROM otel_logs",
 		"ServiceName != ''",
 		"GROUP BY ServiceName, ns, env",
-		"ORDER BY errors DESC",
+		"ORDER BY startsWith(ns, '_outside'), errors DESC",
 		"LIMIT 50",
 	} {
 		if !strings.Contains(q, want) {
@@ -305,6 +305,18 @@ func (r withArrays) Scan(dest ...any) error {
 }
 
 // 每一分钟自己的条数：与按服务的错误数在同一次分组里数，读出来写成那一分钟的起点
+// 外面的机器上的应用的日志不算进集群的合计，也不按服务名混进集群里同名的；出错的服务里有它们，排在集群的后面
+func TestLogSummary_OutsideAppsApart(t *testing.T) {
+	for name, q := range map[string]string{"合计": logSummaryAggQuery, "按服务名": logTopServicesQuery} {
+		if !strings.Contains(q, "NOT startsWith("+serviceNamespaceExpr("")+", '_outside')") {
+			t.Errorf("%s里数着外面的：\n%s", name, q)
+		}
+	}
+	if !strings.Contains(serviceErrorsQuery, "ORDER BY startsWith(ns, '_outside'), errors DESC") {
+		t.Errorf("外面的能把集群的挤出去：\n%s", serviceErrorsQuery)
+	}
+}
+
 func TestScanServiceErrors_Minutes(t *testing.T) {
 	if !strings.Contains(serviceErrorsQuery, "sumMap([toUInt64(intDiv(toUnixTimestamp64Nano(Timestamp), 60000000000))], [toUInt64(1)])") || strings.Count(serviceErrorsQuery, "SELECT") != 1 {
 		t.Errorf("应在同一条查询里按分钟数：\n%s", serviceErrorsQuery)

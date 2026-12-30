@@ -85,6 +85,7 @@ export const conformanceEn: typeof conformanceZh = {
     route_folding: "Without http.route, AtlHyper replaces IDs in paths with {id} to group them.",
     mq_not_drawn: "Reported, but AtlHyper doesn’t draw message queue calls yet.",
     no_http: "No HTTP spans.",
+    outside_machine: "It runs on a machine outside the cluster, so there is no Pod.",
     no_outgoing_calls: "No spans that call other services.",
     no_rpc: "No RPC spans.",
     no_db_spans: "No database spans.",

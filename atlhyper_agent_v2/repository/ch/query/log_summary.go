@@ -41,6 +41,10 @@ func severityInSQL(levels ...string) string {
 	return "SeverityText IN (" + strings.Join(quoted, ", ") + ")"
 }
 
+// logInCluster 集群里的应用的。跑在外面的机器上的应用也写进这张表：集群的合计、按服务名记的最新时刻不数它们，
+// 免得外面的狂打日志算成集群出了事、同名的把集群里断了的日志盖住。它们自己的在 serviceErrorsQuery 里，按命名空间分得开
+var logInCluster = "NOT " + outsideLast(serviceNamespaceExpr(""))
+
 // logSummaryAggQuery 日志概要的聚合：总数 + 各级别计数 + 最新时间，只数说得出服务的
 var logSummaryAggQuery = `
 		SELECT count() AS total,
@@ -50,7 +54,7 @@ var logSummaryAggQuery = `
 		       countIf(SeverityText = 'DEBUG') AS debugs,
 		       max(Timestamp) AS latest_at
 		FROM otel_logs
-		WHERE ` + logSummaryWindow + ` AND ` + logOfService + `
+		WHERE ` + logSummaryWindow + ` AND ` + logOfService + ` AND ` + logInCluster + `
 	`
 
 // logTopServicesQuery 按服务的日志量与最新一条的时间（同一时间窗、同一次分组），从多到少、同数按名字排，最多 log.MaxLogServices 个：
@@ -59,7 +63,7 @@ var logSummaryAggQuery = `
 var logTopServicesQuery = `
 		SELECT ServiceName, count() AS cnt, max(Timestamp) AS latest_at
 		FROM otel_logs
-		WHERE ` + logSummaryWindow + ` AND ` + logOfService + `
+		WHERE ` + logSummaryWindow + ` AND ` + logOfService + ` AND ` + logInCluster + `
 		GROUP BY ServiceName
 		ORDER BY cnt DESC, ServiceName
 		LIMIT ` + strconv.Itoa(log.MaxLogServices) + `
@@ -90,7 +94,7 @@ var serviceErrorsQuery = `
 		FROM otel_logs
 		WHERE ` + logSummaryWindow + ` AND ` + logErrorCondition + ` AND ` + logOfService + `
 		GROUP BY ServiceName, ns, env
-		ORDER BY errors DESC, ServiceName, ns, env
+		ORDER BY ` + outsideLast("ns") + `, errors DESC, ServiceName, ns, env
 		LIMIT ` + strconv.Itoa(log.MaxServiceErrors) + `
 	`
 
