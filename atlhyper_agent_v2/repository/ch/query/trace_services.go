@@ -27,7 +27,7 @@ func servicesByMinuteQuery(sec int64, whereClause string) string {
 func servicesQuery(sec int64, whereClause, minutes string) string {
 	order := ""
 	if minutes != "" {
-		minutes, order = ",\n\t\t       "+minutes, "ORDER BY spanCount DESC"
+		minutes, order = ",\n\t\t       "+minutes, "ORDER BY "+outsideLast("ns")+", spanCount DESC"
 	}
 	return fmt.Sprintf(`
 		SELECT ServiceName,
@@ -148,7 +148,7 @@ func listOperationsQuery(sec int64, whereClause string) string {
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns, env, operation
-		ORDER BY spanCount DESC
+		ORDER BY `+outsideLast("ns")+`, spanCount DESC
 		LIMIT %d
 	`, sec, whereClause, maxListOperations)
 }

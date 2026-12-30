@@ -23,6 +23,8 @@ type Item struct {
 	At    time.Time
 	Size  int64
 	Count int64 // 里面有几个（几段链路、几条日志）
+	// Refused 不管还有没有地方都不收，只数进丢了多少里
+	Refused bool
 }
 
 // Drop 一台机器最近一小时里没有收的
@@ -83,7 +85,7 @@ func (q *Quota) Admit(id, name string, items []Item, now time.Time) (keep []bool
 	taken, missed := map[int64]int64{}, drop{}
 	for i, item := range items {
 		minute := minuteOf(item.At)
-		if u.stored[minute]+taken[minute]+item.Size > q.perMinute {
+		if item.Refused || u.stored[minute]+taken[minute]+item.Size > q.perMinute {
 			missed.count, missed.bytes = missed.count+item.Count, missed.bytes+item.Size
 			if item.At.After(missed.lastAt) {
 				missed.lastAt = item.At

@@ -30,11 +30,11 @@ func Logs(body []byte, encoding string, from Sender, now time.Time) (Batch, erro
 	for _, rl := range req.ResourceLogs {
 		who := identify(rl.Resource, from)
 		for _, sl := range rl.ScopeLogs {
-			g := group{first: len(items), rest: &logs.ResourceLogs{Resource: who, ScopeLogs: []*logs.ScopeLogs{{Scope: tidyScope(sl.Scope)}}}}
+			g := group{first: len(items), rest: &logs.ResourceLogs{Resource: who.resource, ScopeLogs: []*logs.ScopeLogs{{Scope: tidyScope(sl.Scope)}}}}
 			for _, r := range sl.LogRecords {
 				if record, at, ok := tidyRecord(r, now); ok {
 					g.records = append(g.records, record)
-					items = append(items, quota.Item{At: at, Size: int64(proto.Size(record)), Count: 1})
+					items = append(items, quota.Item{At: at, Size: int64(proto.Size(record)), Count: 1, Refused: who.refused})
 				}
 			}
 			groups = append(groups, g)

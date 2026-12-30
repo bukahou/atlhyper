@@ -149,6 +149,12 @@ func instanceExpr() string {
 	return "if(" + pod + " != '', " + pod + ", " + inst + ")"
 }
 
+// outsideLast 列得有限的地方，外面的服务排在集群自己的后面：它们的名字与接口是机器上的应用随便写的，写得再多也不能把集群的挤出去。
+// namespace 是查询里命名空间那一列的名字
+func outsideLast(namespace string) string {
+	return "startsWith(" + namespace + ", " + sqlString(machine.OutsideNamespace) + ")"
+}
+
 // maxMachinesOfService 一个服务最多列几台机器
 const maxMachinesOfService = 32
 

@@ -319,7 +319,7 @@ func TestServicesByMinute_SameQuerySameScan(t *testing.T) {
 	if n := strings.Count(q, "SELECT"); n != 1 || strings.Contains(q, "GROUP BY ServiceName, ns, env,") {
 		t.Errorf("应只扫一遍、还是一个服务一行：\n%s", q)
 	}
-	for _, want := range []string{"AS minutes", "AS minuteErrors", "AS minuteNs", "AS minuteBuckets", "AS minuteCounts", serverFailureCond() + ")], [toUInt64(Duration)]", "ORDER BY spanCount DESC"} {
+	for _, want := range []string{"AS minutes", "AS minuteErrors", "AS minuteNs", "AS minuteBuckets", "AS minuteCounts", serverFailureCond() + ")], [toUInt64(Duration)]", "ORDER BY startsWith(ns, '_outside'), spanCount DESC"} {
 		if !strings.Contains(q, want) {
 			t.Errorf("缺 %q：\n%s", want, q)
 		}

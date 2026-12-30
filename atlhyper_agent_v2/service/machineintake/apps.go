@@ -33,7 +33,8 @@ func (f *Forwarder) shapeApps(kind appKind, b *agentproto.MachineBatch) (undo fu
 	if b.ContentType != protobufType {
 		return nil, agentproto.OutcomeRefused // 机器上的采集器送的都是这一种
 	}
-	batch, err := kind.shape(b.Body, b.ContentEncoding, appshape.Sender{Name: b.MachineName, ID: b.MachineID}, now)
+	batch, err := kind.shape(b.Body, b.ContentEncoding, appshape.Sender{Name: b.MachineName, ID: b.MachineID,
+		Admits: func(service string) bool { return f.names.admit(b.MachineID, service, now) }}, now)
 	if err != nil {
 		log.Warn("机器上的应用送来的一批读不懂，不收", "machine", b.MachineName, "kind", kind.name, "bytes", len(b.Body))
 		return nil, agentproto.OutcomeRefused

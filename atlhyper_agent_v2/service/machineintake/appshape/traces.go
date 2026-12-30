@@ -35,21 +35,26 @@ func Traces(body []byte, encoding string, from Sender, now time.Time) (Batch, er
 	}
 	var groups []scopeSpans
 	var items []quota.Item
-	itemOf := map[string]int{}
+	type share struct {
+		trace   string
+		refused bool
+	}
+	itemOf := map[share]int{}
 	for _, rs := range req.ResourceSpans {
 		who := identify(rs.Resource, from)
 		for _, ss := range rs.ScopeSpans {
-			group := scopeSpans{resource: who, scope: tidyScope(ss.Scope)}
+			group := scopeSpans{resource: who.resource, scope: tidyScope(ss.Scope)}
 			for _, s := range ss.Spans {
 				span, at, ok := tidySpan(s, now)
 				if !ok {
 					continue
 				}
-				i, seen := itemOf[string(span.TraceId)]
+				of := share{string(span.TraceId), who.refused}
+				i, seen := itemOf[of]
 				if !seen {
 					i = len(items)
-					itemOf[string(span.TraceId)] = i
-					items = append(items, quota.Item{At: at})
+					itemOf[of] = i
+					items = append(items, quota.Item{At: at, Refused: who.refused})
 				}
 				items[i].Size, items[i].Count = items[i].Size+int64(proto.Size(span)), items[i].Count+1
 				group.spans = append(group.spans, spanAt{span, i})

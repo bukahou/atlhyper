@@ -2,6 +2,7 @@ package machineintake
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	coltrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	common "go.opentelemetry.io/proto/otlp/common/v1"
+	resource "go.opentelemetry.io/proto/otlp/resource/v1"
 	trace "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
@@ -16,7 +18,7 @@ import (
 	"AtlHyper/model_v3/machine"
 )
 
-func traceBatch(t *testing.T, id, machineID string, spans int) agentproto.MachineBatch {
+func traceBatch(t *testing.T, id, machineID string, spans int, service ...string) agentproto.MachineBatch {
 	t.Helper()
 	list, at := make([]*trace.Span, spans), uint64(time.Now().UnixNano())
 	for i := range list {
@@ -24,7 +26,11 @@ func traceBatch(t *testing.T, id, machineID string, spans int) agentproto.Machin
 		list[i] = &trace.Span{TraceId: one, SpanId: one[:8], Name: "GET /pay", StartTimeUnixNano: at, EndTimeUnixNano: at,
 			Attributes: []*common.KeyValue{{Key: "note", Value: &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: strings.Repeat("x", 1000)}}}}}
 	}
-	body, err := proto.Marshal(&coltrace.ExportTraceServiceRequest{ResourceSpans: []*trace.ResourceSpans{{ScopeSpans: []*trace.ScopeSpans{{Spans: list}}}}})
+	who := &resource.Resource{}
+	for _, name := range service {
+		who.Attributes = append(who.Attributes, &common.KeyValue{Key: "service.name", Value: &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: name}}})
+	}
+	body, err := proto.Marshal(&coltrace.ExportTraceServiceRequest{ResourceSpans: []*trace.ResourceSpans{{Resource: who, ScopeSpans: []*trace.ScopeSpans{{Spans: list}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,4 +83,31 @@ func TestForward_Apps(t *testing.T) {
 		}
 	}
 	t.Error("一分钟里到得再多也照收")
+}
+
+// 服务的名字每次换一个：一台机器上最多认这么多个，多的不收、数得出来；见过的照收，别的机器不受影响
+func TestForward_AppsTooManyNames(t *testing.T) {
+	_, f := startCollector(t)
+	send := func(id int, machineID, service string) {
+		t.Helper()
+		b := traceBatch(t, "n", machineID, 1, service)
+		if got := f.Forward(t.Context(), []agentproto.MachineBatch{b})[0].Outcome; got != agentproto.OutcomeStored {
+			t.Fatalf("第 %d 个：%s", id, got)
+		}
+	}
+	for i := range maxServicesPerMachine {
+		send(i, "m1", fmt.Sprint("app-", i))
+	}
+	if drops := f.MachineAppDrops(); len(drops) != 0 {
+		t.Fatalf("还没到上限：%+v", drops)
+	}
+	send(98, "m1", "one-too-many")
+	send(99, "m1", "app-3")
+	send(100, "m2", "one-too-many")
+	if drops := f.MachineAppDrops(); len(drops) != 1 || drops[0].Items != 1 || drops[0].Machine != "docker-m1" {
+		t.Errorf("多出来的那一个：%+v", drops)
+	}
+	if !f.names.admit("m1", "tomorrow", time.Now().Add(serviceNameKept+time.Minute)) {
+		t.Error("一天没见的还占着")
+	}
 }

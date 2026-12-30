@@ -138,6 +138,8 @@ type OTelSnapshot struct {
 	MachineLogDrops []machine.LogDrop `json:"machineLogDrops,omitempty"`
 	// MachineAppDrops 最近一小时里它们上面的应用有多少数据超过上限、没有收
 	MachineAppDrops []machine.AppDrop `json:"machineAppDrops,omitempty"`
+	// OutsideServices 它们上面跑着哪些服务：主控收到快照时填（machines.Service），Station 不带
+	OutsideServices []OutsideService `json:"-"`
 	// VolumesNow 各 PVC 现在的用量（kubelet 统计，最近几分钟），告警条件按它判存储卷用量；旧版 Agent 不带
 	VolumesNow []metrics.VolumeUsageNow `json:"volumesNow,omitempty"`
 	// PacketDrops 各节点的网络层最近丢了多少包、为什么（只作证据，不进检测）；nil = 还没查到过，或旧版 Agent

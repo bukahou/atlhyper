@@ -44,6 +44,20 @@ func TestServiceReadings_Env(t *testing.T) {
 	}
 }
 
+// 外面的机器没有声音了，跑在上面的服务不知道有没有请求：⛔ 不当成一个都没有；机器好好的，没有请求就是 0
+func TestServiceReadings_MachineWentQuiet(t *testing.T) {
+	ref := apm.ServiceRef{Namespace: "_outside", Name: "ledger"}
+	for quiet, want := range map[bool]int{true: 0, false: 1} {
+		snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{
+			APMTimeSeries:   []cluster.APMServiceTimeSeries{{ServiceName: ref.Name, Namespace: ref.Namespace, Points: []cluster.APMTimePoint{{}}}},
+			OutsideServices: []cluster.OutsideService{{ServiceRef: ref, Machines: []string{"docker-01"}, MachineQuiet: quiet}},
+		}}
+		if rs := serviceReadings(snap, model.ConditionTarget{Kind: "service", Namespace: ref.Namespace, Name: ref.Name}, "service.rps"); len(rs) != want {
+			t.Errorf("机器没有声音 = %t：读数 %+v，要 %d 个", quiet, rs, want)
+		}
+	}
+}
+
 // 库里存的目标 JSON：以前存的（没有 env）读出来 = 各环境都算；带 env 的原样读回（空串 = 只算没报环境的）
 func TestConditionTarget_EnvJSON(t *testing.T) {
 	var old model.ConditionTarget

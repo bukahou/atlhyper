@@ -53,8 +53,9 @@ type Forwarder struct {
 	fromApps string
 	client   *http.Client
 
-	logs *logshape.Limits
-	apps map[string]appKind // agentproto.SignalApp* →
+	logs  *logshape.Limits
+	apps  map[string]appKind // agentproto.SignalApp* →
+	names serviceNames
 
 	mu     sync.Mutex
 	recent map[string][]digest // 机器编号 → 最近收下的几批，新的在后

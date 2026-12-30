@@ -23,7 +23,8 @@ type Service struct {
 	silences   silenceCache
 	scripts    *scripts.Book
 	containers *containers.Book
-	drops      logDrops
+	drops      drops
+	apps       apps
 	now        func() time.Time
 	cancel     context.CancelFunc
 	done       chan struct{}

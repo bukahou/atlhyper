@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/model"
 	modelv3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 	"AtlHyper/model_v3/slo"
@@ -67,13 +68,19 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 		// 服务列表只含最近 15 分钟有请求的服务：流量全停后它会从列表消失。最近一小时的服务曲线里还有它，
 		// 说明是没有请求了，请求量按 0 算（否则「请求量低于 N」恰在流量归零时没有读数、计时断开）；曲线按环境分，各环境一个
 		for _, at := range recentEnvs(snap.OTel.APMTimeSeries, t.Namespace, t.Name) {
-			if !t.MatchesEnv(at.env) {
+			if !t.MatchesEnv(at.env) || onQuietMachine(snap.OTel, apm.ServiceRef{Namespace: at.namespace, Name: t.Name, Environment: at.env}) {
 				continue
 			}
 			out = append(out, reading{entityKey: aiops.ServiceKey(at.namespace, t.Name, at.env), kind: "service", namespace: at.namespace, name: t.Name})
 		}
 	}
 	return out
+}
+
+// onQuietMachine 它跑着的外面的机器没有声音了：不知道它有没有请求，⛔ 不当成 0（机器另有自己的事件）
+func onQuietMachine(otel *cluster.OTelSnapshot, ref apm.ServiceRef) bool {
+	s := otel.OutsideServiceOf(ref)
+	return s != nil && s.MachineQuiet
 }
 
 // serviceMetric 服务指标的读数（实时的服务列表与回放的服务曲线共用）：错误率、P95 只在有请求时有读数

@@ -33,7 +33,11 @@ const (
 )
 
 // Sender 哪台机器：主控按令牌认的
-type Sender struct{ Name, ID string }
+type Sender struct {
+	Name, ID string
+	// Admits 这台机器上的这个服务（命名空间、名字、环境）收不收；为 nil 时都收
+	Admits func(service string) bool
+}
 
 // Batch 整理好的一批，分成几份：收得下的才写回去
 type Batch struct {
@@ -68,8 +72,14 @@ var (
 
 const unknownService = "unknown_service" // OTel 规定的：没说自己叫什么
 
+// identity 一份数据是谁的
+type identity struct {
+	resource *resource.Resource
+	refused  bool // 这台机器上的服务太多了，这一个不收
+}
+
 // identify 重写资源：应用说的只留认得的几样，命名空间与是哪台机器由我们写
-func identify(in *resource.Resource, from Sender) *resource.Resource {
+func identify(in *resource.Resource, from Sender) identity {
 	kept, declared := map[string]string{}, ""
 	order := []string{}
 	for _, a := range in.GetAttributes() {
@@ -94,10 +104,12 @@ func identify(in *resource.Resource, from Sender) *resource.Resource {
 	for _, key := range order { // 次序固定：重送的写出来要一样
 		add(key, kept[key])
 	}
-	add(apm.ResAttrServiceNamespace.Name, machine.OutsideNamespaceOf(declared))
+	namespace := machine.OutsideNamespaceOf(declared)
+	add(apm.ResAttrServiceNamespace.Name, namespace)
 	add(apm.ResAttrHostName.Name, from.Name)
 	add(apm.ResAttrHostID.Name, from.ID)
-	return out
+	service := apm.ServiceNodeID(namespace, kept[apm.ResAttrServiceName.Name], apm.ResAttrEnvironment.From(kept))
+	return identity{resource: out, refused: from.Admits != nil && !from.Admits(service)}
 }
 
 func keepsResource(key string) bool {

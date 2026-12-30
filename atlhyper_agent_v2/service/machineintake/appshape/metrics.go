@@ -32,14 +32,14 @@ func Metrics(body []byte, encoding string, from Sender, now time.Time) (Batch, e
 	for _, rm := range req.ResourceMetrics {
 		who := identify(rm.Resource, from)
 		for _, sm := range rm.ScopeMetrics {
-			g := group{first: len(items), rest: &metrics.ResourceMetrics{Resource: who, ScopeMetrics: []*metrics.ScopeMetrics{{Scope: tidyScope(sm.Scope)}}}}
+			g := group{first: len(items), rest: &metrics.ResourceMetrics{Resource: who.resource, ScopeMetrics: []*metrics.ScopeMetrics{{Scope: tidyScope(sm.Scope)}}}}
 			for _, m := range sm.Metrics {
 				if !apm.IsAppMetric(m.GetName()) || len(m.Name) > maxWord {
 					continue
 				}
 				if at, ok := tidyMetric(m, now); ok {
 					g.list = append(g.list, m)
-					items = append(items, quota.Item{At: at, Size: int64(proto.Size(m)), Count: 1})
+					items = append(items, quota.Item{At: at, Size: int64(proto.Size(m)), Count: 1, Refused: who.refused})
 				}
 			}
 			groups = append(groups, g)

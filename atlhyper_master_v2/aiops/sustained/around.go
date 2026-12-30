@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/machine"
 )
 
 // Call 一条「谁来调用谁」：服务之间的调用，或入口转发到服务
@@ -26,6 +27,8 @@ type Around struct {
 	NoneReady func(entity string) bool
 	// Stopped 人把它停掉了：背后的工作负载期望数是 0，或已经删掉
 	Stopped func(entity string) bool
+	// OnQuietMachine 跑在外面的机器上，而那台机器没有声音了：请求没了是机器的事，机器另有自己的事件
+	OnQuietMachine func(entity string) bool
 	// Troubled 这个对象上已经有进行中的事件
 	Troubled func(entity string) bool
 	// NewPods 背后的 Pod 是不是在这段时间里新建的（刚发布过）
@@ -54,7 +57,8 @@ const (
 )
 
 // watchArriving 记下链路数据从什么时候起一直在往里来：断过（采集器停了、库查不了）的，请求没了要从数据回来之后重新数。
-// 看的是任何一个服务刚有新请求；这一小时里只有一个服务有请求时，看指标还在不在来
+// 看的是任何一个服务刚有新请求；这一小时里只有一个服务有请求时，看指标还在不在来。
+// 外面的机器上的服务走的是另一条路，说明不了集群里的还在不在来，不看
 func (c *clusterTrack) watchArriving(r Round) {
 	if r.OTel == nil || r.ServicesStale {
 		c.arrivingSince = time.Time{}
@@ -62,7 +66,7 @@ func (c *clusterTrack) watchArriving(r Round) {
 	}
 	busy, fresh := 0, false
 	for _, tr := range c.tracks {
-		if tr.ring.empty() {
+		if ns, _, _ := aiops.SplitEntityKey(tr.key); tr.ring.empty() || machine.IsOutside(ns) {
 			continue
 		}
 		busy++
