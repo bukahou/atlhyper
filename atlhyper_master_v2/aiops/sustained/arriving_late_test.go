@@ -79,3 +79,30 @@ func TestLateArrivals_Forgotten(t *testing.T) {
 		t.Errorf("得 %v、%v", tr.lateBy(at.Add(10*time.Minute)), tr.lateBy(at.Add(16*time.Minute)))
 	}
 }
+
+// 漏看了一次：上一份看到这一分钟时它才过完十秒，采集器手里还攒着最后十几秒的，后来补齐是正常的。
+// 上一份已经过完了 40 秒、后来又多出来的才算晚到
+func TestLateArrivals_MissedReading(t *testing.T) {
+	minuteFrom := time.Date(2000, 1, 3, 10, 0, 0, 0, time.UTC)
+	over := minuteFrom.Add(time.Minute)
+	seen := func(count int64) []apm.MinuteStats {
+		return []apm.MinuteStats{{Start: minuteFrom.Unix(), Count: count}}
+	}
+	for _, c := range []struct {
+		first time.Duration // 上一份在它过完多久之后
+		late  bool
+	}{{10 * time.Second, false}, {40 * time.Second, true}} {
+		tr, cover := &track{}, minuteCover{}
+		cover.extend(minuteFrom, apm.SnapshotWindow)
+		for _, one := range []struct {
+			at    time.Time
+			count int64
+		}{{over.Add(c.first), 420}, {over.Add(c.first + 90*time.Second), 600}} {
+			tr.minutes.take(seen(one.count), one.at, 0, cover, &tr.late)
+			cover.extend(one.at, apm.SnapshotWindow)
+		}
+		if got := tr.lateBy(over.Add(2*time.Minute)) > 0; got != c.late {
+			t.Errorf("过完 %v 时看过一次：算晚到 = %v，要 %v", c.first, got, c.late)
+		}
+	}
+}
