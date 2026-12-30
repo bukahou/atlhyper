@@ -29,8 +29,8 @@ func TestControllerImage_CarriesTheMachineAgent(t *testing.T) {
 			}
 		}
 	}
-	if strings.Count(stage, "buildinfo.version=${VERSION}") != 2 {
-		t.Error("两份都要写上与主控一样的版本")
+	if strings.Count(stage, "buildinfo.version=${VERSION}") != 2 || strings.Count(stage, "buildinfo.built=${BUILT}") != 2 {
+		t.Error("两份都要写上与主控一样的版本、是什么时候的")
 	}
 	if runtime := after[strings.LastIndex(after, "\nFROM "):]; !strings.Contains(runtime, "\nCOPY --from=machine-agent /machine-agent ./machine-agent\n") {
 		t.Error("镜像里没有放进它")
@@ -79,5 +79,31 @@ func TestControllerImage_CarriesTheMachineAgent(t *testing.T) {
 	}
 	if needed < 10 {
 		t.Errorf("只数到 %d 个包", needed)
+	}
+}
+
+// 签名用的私钥只在写发布说明那一步看得到；流水线把它与「有没有」都交过去，没有时照常构建
+func TestControllerImage_SigningKeyStaysOut(t *testing.T) {
+	b, err := os.ReadFile("../../deploy/docker/Dockerfile.controller")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const secret = "--mount=type=secret,id=agent_signing_key"
+	if content := string(b); strings.Count(content, secret) != 1 || !strings.Contains(content, "\nARG SIGNED=\nRUN "+secret+" if [ -n \"$BUILT\" ]; then ") {
+		t.Error("私钥只能交给写发布说明的那一步；它前面要有 SIGNED，不然加上私钥之后还用着没有签名的缓存")
+	}
+	w, raw := readWorkflow(t)
+	step := w.step(t, "build", "Build & push by digest")
+	if envs, _ := step.With["secret-envs"].(string); !strings.Contains(envs, "agent_signing_key=AGENT_SIGNING_KEY") {
+		t.Errorf("没有把私钥交给构建：%q", envs)
+	}
+	args, _ := step.With["build-args"].(string)
+	for _, want := range []string{"BUILT={0}', steps.sha.outputs.built", "SIGNED={0}', secrets.AGENT_SIGNING_KEY != ''"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("构建参数里没有 %s", want)
+		}
+	}
+	if strings.Contains(args, "secrets.AGENT_SIGNING_KEY)") || strings.Contains(string(raw), "echo \"${{ secrets") {
+		t.Error("私钥不能写进构建参数、不能打出来：构建参数会留在镜像里")
 	}
 }
