@@ -3,9 +3,6 @@ package updates
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
-	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -80,27 +77,6 @@ type Book struct {
 // NewBook 还没有读回来，见 Load
 func NewBook(repo database.MachineUpdateRepository, fleet Fleet, now func() time.Time) *Book {
 	return &Book{repo: repo, fleet: fleet, now: now, latest: map[string]Update{}, auto: map[string]bool{}}
-}
-
-// Load 主控起来时读回来：换到一半的接着等，在等的接着排
-func (b *Book) Load(ctx context.Context) error {
-	rows, err := b.repo.ListLive(ctx)
-	if err != nil {
-		return fmt.Errorf("读机器的更新: %w", err)
-	}
-	clusters, err := b.repo.ListAuto(ctx)
-	if err != nil {
-		return fmt.Errorf("读哪几个集群自动更新: %w", err)
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	for _, r := range rows {
-		b.latest[r.MachineID] = Update{ID: r.ID, Version: r.Version, From: r.From, By: r.AskedBy, AskedAt: r.AskedAt, Phase: Phase(r.Phase), PhaseAt: r.PhaseAt, Reason: machine.UpdateReason(r.Reason)}
-	}
-	for _, id := range clusters {
-		b.auto[id] = true
-	}
-	return nil
 }
 
 // Latest 一台最近的一次；从来没有过时 ok 为假
@@ -283,34 +259,4 @@ func (b *Book) in(clusterID string, which func(Update) bool) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-func (b *Book) save(ctx context.Context, changes map[string]Update, remove ...string) error {
-	if len(changes) == 0 && len(remove) == 0 {
-		return nil
-	}
-	rows := make([]*database.MachineUpdate, 0, len(changes))
-	for id, u := range changes {
-		rows = append(rows, &database.MachineUpdate{MachineID: id, ID: u.ID, Version: u.Version, From: u.From, AskedBy: u.By, AskedAt: u.AskedAt, Phase: string(u.Phase), PhaseAt: u.PhaseAt, Reason: string(u.Reason)})
-	}
-	if err := b.repo.Save(ctx, rows, remove); err != nil {
-		return err
-	}
-	for id, u := range changes {
-		b.latest[id] = u
-	}
-	for _, id := range remove {
-		delete(b.latest, id)
-	}
-	return nil
-}
-
-func (b *Book) stamp() time.Time { return b.now().UTC().Truncate(time.Second) }
-
-func newUpdateID() (string, error) {
-	id := make([]byte, 8)
-	if _, err := rand.Read(id); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(id), nil
 }
