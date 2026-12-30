@@ -140,6 +140,14 @@ func serviceNamespaceExpr(alias string) string {
 // envExpr 服务的环境（deployment.environment.name，旧名 deployment.environment）；没报时为空串（未标环境）
 func envExpr(alias string) string { return resourceAttrExpr(alias, apm.ResAttrEnvironment) }
 
+// betweenServices 父段与子段（JOIN 里的两个别名）属于不同的服务。与节点同一个身份（apm.ServiceNodeID）：
+// 只比名字的话，两个命名空间里同名的服务互相调用时，图上没有这条线
+func betweenServices(parent, child string) string {
+	differ := func(of func(alias string) string) string { return of(parent) + " != " + of(child) }
+	name := func(alias string) string { return alias + ".ServiceName" }
+	return "(" + differ(name) + " OR " + differ(serviceNamespaceExpr) + " OR " + differ(envExpr) + ")"
+}
+
 // k8sNamespaceExpr 数据实际来自哪个 K8s 命名空间（K8s 落点；与服务的命名空间是两回事）；没有为空串
 func k8sNamespaceExpr(alias string) string { return resourceAttrExpr(alias, apm.ResAttrK8sNamespace) }
 

@@ -4,6 +4,7 @@ package storetest
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -38,6 +39,7 @@ func checkSampling(t *testing.T, client sdk.ClickHouseClient, now time.Time) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	report = slices.DeleteFunc(report, func(r apm.ServiceConformance) bool { return machine.IsOutside(r.Namespace) }) // 外面的机器上有一个同名的
 	if len(report) != 1 || report[0].Metered == nil || report[0].Metered.Requests <= report[0].Metered.Spans || report[0].Metered.Spans != 40 {
 		t.Errorf("应用自己数的请求没有与链路对上：%+v", report)
 	}

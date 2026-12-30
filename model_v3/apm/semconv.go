@@ -281,7 +281,7 @@ func AttachPeerServices(spans []Span) {
 			continue
 		}
 		for _, k := range byParent[s.SpanId] {
-			if c := spans[k]; c.SpanId != s.SpanId && c.ServiceName != "" && c.ServiceName != s.ServiceName {
+			if c := spans[k]; c.SpanId != s.SpanId && c.ServiceName != "" && !sameService(s, &c) {
 				if s.Peer == nil {
 					s.Peer = &SpanPeer{}
 				}
@@ -290,6 +290,11 @@ func AttachPeerServices(spans []Span) {
 			}
 		}
 	}
+}
+
+// sameService 两段是不是同一个服务的。只比名字的话，另一个命名空间里、或外面的机器上同名的那个会当成自己
+func sameService(a, b *Span) bool {
+	return a.ServiceName == b.ServiceName && a.Resource.NamespaceName == b.Resource.NamespaceName && (a.Resource.MachineName == "") == (b.Resource.MachineName == "")
 }
 
 // OperationName 这一段给人看的名字：操作名（OperationOf）；旧版 Agent 没给时退回段名

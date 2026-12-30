@@ -68,7 +68,7 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 	// 边: 跨服务调用（parent-child 关系）
 	edgeTimeConds1, _ := traceTimeCondition("t1.Timestamp", since, startTime, endTime)
 	edgeTimeConds2, _ := traceTimeCondition("t2.Timestamp", since, startTime, endTime)
-	edgeWhere := "t1.ServiceName != t2.ServiceName"
+	edgeWhere := betweenServices("t1", "t2")
 	for _, c := range edgeTimeConds1 {
 		edgeWhere += " AND " + c
 	}

@@ -184,3 +184,25 @@ func TestSpanPeer(t *testing.T) {
 		t.Error("收请求的段不填对端")
 	}
 }
+
+// 被调的服务与自己同名、在另一个命名空间或外面的机器上：是另一个服务；自己调自己的不填
+func TestAttachPeerServices_SameNameElsewhere(t *testing.T) {
+	inShop := SpanResource{NamespaceName: "shop"}
+	for name, c := range map[string]struct {
+		callee SpanResource
+		want   bool
+	}{
+		"另一个命名空间": {SpanResource{NamespaceName: "bank"}, true},
+		"外面的机器上":  {SpanResource{MachineName: "docker-01"}, true},
+		"自己":      {inShop, false},
+	} {
+		spans := []Span{
+			{SpanId: "a", ServiceName: "checkout", SpanKind: SpanKindClient, Resource: inShop},
+			{SpanId: "b", ParentSpanId: "a", ServiceName: "checkout", SpanKind: SpanKindServer, Resource: c.callee},
+		}
+		AttachPeerServices(spans)
+		if got := spans[0].Peer != nil && spans[0].Peer.Service == "checkout"; got != c.want {
+			t.Errorf("%s：填了被调服务 = %v，要 %v", name, got, c.want)
+		}
+	}
+}
