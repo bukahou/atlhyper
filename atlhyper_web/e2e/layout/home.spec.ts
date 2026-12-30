@@ -1,6 +1,7 @@
 /** 总览的先后：现在有没有事、提问框在最上面；没有事的块不出现；应用与机器各一张表 */
 import { paths } from "@/ui/paths";
 import { calmBrief } from "../data/insights";
+import { changesData, isRoutine } from "../data/changes";
 import { manyApps } from "../data/identity";
 import { homeApps, homeAppsTrouble, overviewData } from "../data/overview";
 import { expect, test } from "../support/test";
@@ -145,4 +146,26 @@ test("值得看一眼：写出是哪几个对象、怎么了，点得过去；�
   backend.on("GET /api/v2/overview/brief", at({ items, outdated: true }));
   await app.open(paths.home());
   await expect(card.getByText(h.outdated)).toBeVisible();
+});
+
+test("最近的变更：不列作业跑成、自动伸缩这类平常事；只有它们时写一句带链接，不留空框", async ({ page: p, app, backend, t }) => {
+  const h = t.ui.home.changes;
+  const all = changesData["GET /api/v2/changes"];
+  const seen = all.rows.filter((r) => !isRoutine(r));
+  expect(seen.length).toBeLessThan(all.rows.length);
+  // 像后端那样：要了才不列，条数照样算上
+  const reply = (rows: typeof seen) => (r: { query: URLSearchParams }) => ({ ...all, rows: r.query.get("without_routine") === "true" ? rows : all.rows, days: undefined });
+  backend.on("GET /api/v2/changes", reply(seen));
+  await app.open(paths.home());
+  const card = p.locator("section.card").filter({ has: p.getByRole("heading", { name: h.title }) });
+  await expect(card.locator(".chg")).toHaveCount(seen.length);
+
+  backend.on("GET /api/v2/changes", reply([]));
+  await app.open(paths.home());
+  await expect(card.locator(".chg")).toHaveCount(0);
+  const line = card.getByRole("link");
+  await expect(line).toHaveCount(1);
+  await expect(line).toHaveText(new RegExp(`${all.total} 条`));
+  await line.click();
+  await expect(p).toHaveURL(new RegExp(`${paths.changes()}$`));
 });

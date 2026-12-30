@@ -74,6 +74,14 @@ func TestChanges_Defaults(t *testing.T) {
 	}
 }
 
+func TestChanges_WithoutRoutine(t *testing.T) {
+	for query, want := range map[string]bool{"cluster_id=c1": false, "cluster_id=c1&without_routine=true": true} {
+		if _, svc := callChanges(t, query, middleware.RoleMember, false); svc.got.WithoutRoutine != want {
+			t.Errorf("%s：%v", query, svc.got.WithoutRoutine)
+		}
+	}
+}
+
 func TestChanges_ParsesFilters(t *testing.T) {
 	rec, svc := callChanges(t, "cluster_id=c1&from=2026-11-30T03:00:00Z&to=2026-11-30T13:00:00%2B09:00&entity=shop/deployment/checkout&kinds=rollout,command&limit=10", 1, true)
 	if rec.Code != http.StatusOK {

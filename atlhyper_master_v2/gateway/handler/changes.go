@@ -103,6 +103,7 @@ func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, str
 		in.EntityKey = s
 	}
 	in.Namespace = q.Get("namespace")
+	in.WithoutRoutine = q.Get("without_routine") == "true"
 	if q.Get("by_day") == "true" {
 		zone, ok := viewerZone(r)
 		if !ok {

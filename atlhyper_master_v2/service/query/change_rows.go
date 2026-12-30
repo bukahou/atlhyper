@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/changes"
@@ -14,6 +15,7 @@ const changeRowsSlack = 40
 
 // ListChangeRows 变更列表的行（同一次发布的几个组件合成一行）；offset 与 limit 都按行数。
 // 每次都从时间窗里最新的一条合起，同一个时间窗往前翻页时一次发布不会被切成两行。
+// 平常事不列时（in.WithoutRoutine）往前取到够数或时间窗取完为止，总数照样算上它们：一行都没有而总数不是 0 = 只有平常事。
 // 要按天分段时（in.Zone）一页到某一天完为止：一天的不分在两页里，变差的才排得到那一天的最前面
 func (q *ChangeQuery) ListChangeRows(ctx context.Context, in model.ChangeListQuery) (*model.ChangeRowsResponse, error) {
 	want := in.Offset + in.Limit
@@ -25,6 +27,9 @@ func (q *ChangeQuery) ListChangeRows(ctx context.Context, in model.ChangeListQue
 			return nil, err
 		}
 		rows := changes.ReleaseRows(res.Items)
+		if in.WithoutRoutine {
+			rows = slices.DeleteFunc(rows, func(r model.ChangeRow) bool { return changes.Routine(r.Items[0]) })
+		}
 		end := want
 		if in.Zone != nil {
 			end = dayEnd(rows, want, in.Zone)

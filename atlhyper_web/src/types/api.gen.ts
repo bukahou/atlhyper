@@ -16536,6 +16536,8 @@ export interface operations {
                 by_day?: "true" | "false";
                 /** @description 看的人的时区（IANA 名），按天分段用；不给为 UTC */
                 tz?: string;
+                /** @description true = 平常事（作业跑成了、CronJob 按时开始、HPA 自己调的副本数）不列，total 照样算上它们；rows 为空而 total 不是 0 = 这段时间只有平常事 */
+                without_routine?: "true" | "false";
             };
             header?: never;
             path?: never;
