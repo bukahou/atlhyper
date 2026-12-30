@@ -78,11 +78,22 @@ func TestRun_ReadsOnlyNamedFiles(t *testing.T) {
 		m.logs, m.paths = nil, nil
 	})
 
+	// 名单没有了一阵（早先装的只换了程序，还没有再跑一次命令）：不读，读到哪了还记着
+	if err := os.Remove(s.NamedFiles); err != nil {
+		t.Fatal(err)
+	}
+	stop = start(t, s)
+	m.reported(t, "file=not_allowed "+app)
+	appendLine(t, app, "没有名单的时候")
+	time.Sleep(6 * time.Second)
+	stop()
+
 	allow(t, s, app, secret)
 	appendLine(t, app, "停着的时候")
 	start(t, s)
 	m.reported(t, "file=ok "+app, "file=ok "+secret, "rerun=false")
-	arrived("停着的时候", app) // 读到哪了照旧记着
+	arrived("没有名单的时候", app) // 补上名单以后接着读，中间的不丢
+	arrived("停着的时候", app)
 	appendLine(t, secret, "点过名之后的")
 	arrived("点过名之后的", secret)
 	m.with(func(m *fakeMaster) {

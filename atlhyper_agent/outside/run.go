@@ -194,7 +194,14 @@ func writeWhole(file, content string) error {
 }
 
 func (a *Agent) setMachine(here machineconfig.Here) {
-	config, err := here.Machine(a.plan)
+	plan := a.plan // 一个都没有准许时不起读文件的部件：它几秒看不到文件就把读到哪了忘掉，等到准许时中间的就丢了
+	plan.Files = nil
+	for _, file := range a.files {
+		if file.State != machine.ReadNotAllowed {
+			plan.Files = append(plan.Files, file.Path)
+		}
+	}
+	config, err := here.Machine(plan)
 	if err != nil {
 		log.Error("生成不了机器自己的配置", "err", err)
 		return
