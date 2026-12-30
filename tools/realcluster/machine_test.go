@@ -446,7 +446,7 @@ func (m *outsideMachine) revoked(t *testing.T) {
 	}
 	time.Sleep(20 * time.Second) // 已经收下的写完
 	from := time.Now()
-	m.sendToApps()
+	m.sendToApps(t) // 吊销的只是机器的令牌，应用之间照样通：都要回得对，不然「没有进来」说明不了什么
 	time.Sleep(45 * time.Second)
 	if rows, _, _ := m.stored(t, from.Add(-5*time.Second), time.Now()); rows != 0 {
 		t.Errorf("吊销之后又进了 %d 行", rows)

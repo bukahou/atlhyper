@@ -72,6 +72,13 @@ func (m *outsideMachine) startApps(t *testing.T) {
 	kubectl(t, "apply", "--filename", "manifests/orders.yaml")
 	kubectl(t, "rollout", "status", "deployment", "orders", "--namespace", "shop", "--timeout=120s")
 	inCluster := "http://" + kubectl(t, "get", "service", "orders", "--namespace", "shop", "--output", "jsonpath={.spec.clusterIP}") + ":8080"
+	// Pod 起来了，kube-proxy 晚一点才把 ClusterIP 指过去（它隔一会儿才同步一次），那之前连它会马上被拒绝
+	eventually(t, time.Minute, func() error {
+		if out, err := exec.Command("curl", "--silent", "--show-error", "--fail", "--max-time", "5", inCluster+"/healthz").CombinedOutput(); err != nil {
+			return fmt.Errorf("经 ClusterIP 还连不到集群里的 orders：%v %s", err, out)
+		}
+		return nil
+	})
 	pod := kubectl(t, "get", "pod", "--namespace", "shop", "--selector", "app=orders", "--output", "jsonpath={.items[0].metadata.name}")
 	m.bare = exec.Command("shop/shop")
 	m.bare.Env = append(os.Environ(), "LISTEN=:"+barePort, "NEXT="+inCluster, "OTEL_SERVICE_NAME=orders", "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317",
@@ -84,14 +91,23 @@ func (m *outsideMachine) startApps(t *testing.T) {
 	eventually(t, time.Minute, func() error {
 		return exec.Command("curl", "--silent", "--fail", "http://127.0.0.1:"+frontPort+"/healthz").Run()
 	})
-	m.sendToApps()
+	m.sendToApps(t)
 }
 
-// sendToApps 从容器里的那个进来
-func (m *outsideMachine) sendToApps() {
-	for path, n := range map[string]int{"/ok": sentOK, "/slow": sentSlow, "/fail": sentFail} {
-		for range n {
-			_ = exec.Command("curl", "--silent", "--max-time", "10", "--output", "/dev/null", "http://127.0.0.1:"+frontPort+path).Run()
+// sendToApps 从容器里的那个进来。/ok 一直调到集群里的 orders，路上哪一个连不到都回 502；/slow、/fail 在容器里的那个就回了。
+// 回的不对当场停下：之后库里少了，就是进去了没有存到，不是没有进去
+func (m *outsideMachine) sendToApps(t *testing.T) {
+	t.Helper()
+	for _, c := range []struct {
+		path   string
+		n      int
+		status string
+	}{{"/ok", sentOK, "200"}, {"/slow", sentSlow, "200"}, {"/fail", sentFail, "500"}} {
+		for i := range c.n {
+			out, err := exec.Command("curl", "--silent", "--show-error", "--max-time", "10", "--output", "/dev/null", "--write-out", "%{http_code}", "http://127.0.0.1:"+frontPort+c.path).CombinedOutput()
+			if got := string(out); err != nil || got != c.status {
+				t.Fatalf("第 %d 个 %s 回了 %s（%v），要 %s", i+1, c.path, got, err, c.status)
+			}
 		}
 	}
 }
