@@ -5,6 +5,7 @@
  * 画的是坏掉的那个数；没有逐分钟的数的（副本断了、从外面打不开）只画一段，写成几句。起止、最高、平时、晚多久都由后端给。
  * 查过没问题的、没有单独检查过的各写一行。点一处，下面列它的证据
  */
+import { ObjectTile } from "@/ui/identity/ObjectTile";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -94,7 +95,7 @@ function Row({ row, chain, first, now, on, onPick }: { row: SpreadRow; chain: In
   const body = (
     <>
       <div className="who">
-        <b title={name}>{name}</b>
+        <b title={name}><ObjectTile kind={row.type} name={row.name} />{name}</b>
         <small>{text.sub}</small> <Tag tone={row.role === "source" ? "crit" : "warn"}>{c[row.role]}</Tag>
       </div>
       <SpreadLane row={row} times={chain.timestamps} window={chain.window} marks={first ? marksOnAxis(chain, c.marks) : []} label={`${name} ${text.sub} ${text.value}`} />

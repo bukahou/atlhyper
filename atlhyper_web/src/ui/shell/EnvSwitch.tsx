@@ -43,8 +43,9 @@ function EnvButtons({ pathname }: { pathname: string }) {
   // 没取到时照实说列的是全部；集群还没有数据（404）时没有环境可选，不算没取到
   if (directory.isError && !directory.data && inUse && !isNotFound(directory.error)) return <LoadFailed query={directory} line what={s.failed} />;
   if (environments.length <= 1) return null;
+  const note = inUse ? "" : listsEveryEnv(pathname) ? s.everyEnv : s.notHere;
   return (
-    <div className={`envs${inUse ? "" : " off"}`}>
+    <div className={`envs${inUse ? "" : " off"}`} title={note || undefined}>
       <div className="seg" role="group" aria-label={s.pick}>
         {environments.map((e) => (
           <button key={e.group} type="button" className={e.group === production ? "p" : undefined} disabled={!inUse} aria-pressed={group === e.group} title={openNote(e)} onClick={() => choose(e.group)}>
@@ -57,7 +58,7 @@ function EnvButtons({ pathname }: { pathname: string }) {
           {s.all}
         </button>
       </div>
-      {!inUse && <small>{listsEveryEnv(pathname) ? s.everyEnv : s.notHere}</small>}
+      {note && <small>{note}</small>}
     </div>
   );
 }

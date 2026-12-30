@@ -119,7 +119,7 @@ function StepButton({ row, total, owner, expandable, open, onClick }: StepButton
       <span className="step-ms">
         {step.failed && <Tag tone="crit">{d.failed}</Tag>}
         {row.steps.some((s) => s.slowest) && <Tag tone="warn">{d.slowest}</Tag>}
-        <i>{msText(run ? run.elapsedMs : step.durationMs, units)}</i>
+        <i>{msText(row.kind === "step" ? step.durationMs : row.run.elapsedMs, units)}</i>
       </span>
     </button>
   );

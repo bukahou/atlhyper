@@ -5,6 +5,7 @@
  * 发布的下面另写一句之后有没有变差（几个服务、谁变慢了；后端算好存着的），变差了、还没好的是黄的。
  * 点开写全：完整的镜像地址、来源的依据、发布带进来的提交。全集群的变更页、总览、事件详情、服务详情、资源抽屉共用。
  */
+import { ObjectTile } from "@/ui/identity/ObjectTile";
 import { useState } from "react";
 import type { ChangeItem, ChangeRow as Row } from "@/api/changes";
 import { useCan } from "@/hooks/useCan";
@@ -35,7 +36,7 @@ export function ChangeRow({ row, now, showEntity = false, inTimeline = false }: 
     <div className={`chg${inTimeline ? " in-tl" : ""}${showEntity ? "" : " no-entity"}`}>
       <button type="button" className="chg-ln" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {!inTimeline && <time>{shortDateTime(row.at, now)}</time>}
-        {showEntity && <b>{line.entity}</b>}
+        {showEntity && <b>{single && <ObjectTile {...row.items[0].entity} />}{line.entity}</b>}
         <span className="chg-what">
           {line.title}
           {line.notes && <small className={row.release ? "chg-parts" : undefined}> · {line.notes}</small>}

@@ -48,6 +48,7 @@ describe("linkPath", () => {
       const l = boxLayout(box(1, middle, 1), 900);
       const line = linkPath(l, "0-0", "2-0")?.line ?? "";
       const [, y] = /C[\d. -]+? ([\d.]+)H/.exec(line) ?? [];
+      expect(y, "经过中间那一列").toBeDefined();
       const tops = Array.from({ length: middle }, (_, i) => l.at[`1-${i}`].y);
       expect(tops.some((top) => Number(y) > top && Number(y) < top + l.tileHeight), `中间 ${middle} 块：${line}`).toBe(false);
     }

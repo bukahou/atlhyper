@@ -114,6 +114,8 @@ test("服务的身份与环境没取到：说列的是全部环境，名字写�
   await expect(page.getByText(t.ui.identity.failed)).toBeVisible();
   await expect(page.getByRole("table").first()).toContainText("checkout");
   expect(backend.calls.filter((c) => c.key === "GET /api/v2/observe/services").every((c) => c.query.env_group === undefined)).toBe(true);
+  // 写名字的地方有几十处，不能每一处都去重取一遍
+  expect(backend.calls.filter((c) => c.key === KEY).length).toBeLessThanOrEqual(4);
   backend.on(KEY, manyApps[KEY]);
   await page.locator(".top").getByRole("button", { name: t.ui.common.retry }).click();
   await expect(page.getByRole("group", { name: t.ui.identity.pick })).toBeVisible();
