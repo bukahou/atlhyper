@@ -26837,12 +26837,15 @@ components:
     K8sDeploymentItem:
       type: object
       additionalProperties: false
-      required: [name, namespace, image, replicas, labelCount, annoCount, createdAt, readyText, updatedAt, status]
+      required: [name, namespace, image, imageText, replicas, labelCount, annoCount, createdAt, readyText, updatedAt, status]
       properties:
         name:
           type: string
         namespace:
           type: string
+        imageText:
+          type: string
+          description: 镜像的最后一段（不带仓库与目录），清单里写它；按摘要钉住的只写摘要的前几位
         image:
           type: string
         replicas:
@@ -26862,7 +26865,7 @@ components:
     K8sStatefulSetItem:
       type: object
       additionalProperties: false
-      required: [name, namespace, replicas, ready, current, updated, available, createdAt, age, serviceName, readyText, updatedAt, status, image, storage]
+      required: [name, namespace, replicas, ready, current, updated, available, createdAt, age, serviceName, readyText, updatedAt, status, image, imageText, storage]
       properties:
         name:
           type: string
@@ -26890,6 +26893,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/ViewStatus'
+        imageText:
+          type: string
+          description: 镜像的最后一段（不带仓库与目录），清单里写它；按摘要钉住的只写摘要的前几位
         image:
           type: string
         storage:
@@ -26897,7 +26903,7 @@ components:
     K8sDaemonSetItem:
       type: object
       additionalProperties: false
-      required: [name, namespace, desired, current, ready, available, misscheduled, createdAt, age, readyText, updatedAt, status, image]
+      required: [name, namespace, desired, current, ready, available, misscheduled, createdAt, age, readyText, updatedAt, status, image, imageText]
       properties:
         name:
           type: string
@@ -26923,6 +26929,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/ViewStatus'
+        imageText:
+          type: string
+          description: 镜像的最后一段（不带仓库与目录），清单里写它；按摘要钉住的只写摘要的前几位
         image:
           type: string
     K8sJobItem:

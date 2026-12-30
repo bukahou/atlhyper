@@ -54,6 +54,18 @@ func firstImage(tpl cluster.PodTemplate) string {
 	return tpl.Containers[0].Image
 }
 
+// digestShown 按摘要钉住的镜像写摘要的前几位
+const digestShown = len("sha256:") + 12
+
+// imageText 镜像的最后一段：清单里要看的是哪个程序、哪一版，仓库地址占满一列反而看不到
+func imageText(ref string) string {
+	last := ref[strings.LastIndex(ref, "/")+1:]
+	if name, digest, ok := strings.Cut(last, "@"); ok && len(digest) > digestShown {
+		return name + "@" + digest[:digestShown]
+	}
+	return last
+}
+
 // newestReplicaSet 最新那个 ReplicaSet 的创建时间
 func newestReplicaSet(rs []cluster.ReplicaSetBrief) time.Time {
 	var t time.Time

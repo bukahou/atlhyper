@@ -201,3 +201,42 @@ test("容量页：刚装好、实际用量还不满一天的，照实写在采�
     await expect(page.getByText(line.replace("{hours}", hours))).toBeVisible();
   }
 });
+
+test("K8s 资源：说明收进「？」；正常的不标绿，认得出是哪个服务的带它的图标，镜像写到看得出是哪一版", async ({ page: p, app }) => {
+  await app.open(paths.resources("deployment"));
+  const rows = p.locator(".kind-list .tr:not(.th)");
+  await expect(rows.first()).toContainText("checkout");
+  await expect(rows.first().locator(".nm > .dot")).toHaveClass(/warn/);
+  await expect(p.locator(".kind-list .dot.ok, .kind-list .tag.ok")).toHaveCount(0);
+  await expect(rows.first().locator(".tile")).toHaveCount(1);
+  await expect(rows.first()).toContainText("checkout:3.5.6-abc1234");
+  await expect(rows.first().getByTitle(/^registry\.example\.com/)).toHaveCount(1);
+  await expect(p.locator("main .ph")).toHaveCount(0);
+});
+
+test("K8s 资源：2560 宽时左边的分类不跟着变宽，表铺满", async ({ page: p, app }) => {
+  await p.setViewportSize({ width: 2560, height: 1200 });
+  await app.open(paths.resources("deployment"));
+  const kinds = (await p.locator(".kinds").boundingBox())!;
+  const table = (await p.locator(".kind-list").boundingBox())!;
+  expect(kinds.width).toBeLessThan(260);
+  expect(table.width).toBeGreaterThan(1700);
+});
+
+for (const language of ["zh", "ja", "en"] as const) {
+  test.describe(language, () => {
+    test.use({ language });
+    test("K8s 资源：手机宽度不横着滚，每个值前面写着是什么", async ({ page: p, app, t }) => {
+      await addProbe(p);
+      await p.setViewportSize({ width: 390, height: 844 });
+      for (const kind of ["deployment", "pod", "event"]) {
+        await app.open(paths.resources(kind));
+        await expect(p.locator(".kind-list .tr:not(.th)").first()).toBeVisible();
+        await expectFits(p);
+        expect(await p.locator(".kind-list .tblwrap").evaluate((el) => el.scrollWidth - el.clientWidth), kind).toBe(0);
+      }
+      await app.open(paths.resources("deployment"));
+      await expect(p.locator(".kind-list .tr:not(.th)").first().getByText(t.ui.resources.cols.ready, { exact: true })).toBeVisible();
+    });
+  });
+}

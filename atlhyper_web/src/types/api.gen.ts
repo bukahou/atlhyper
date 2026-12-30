@@ -13357,6 +13357,8 @@ export interface components {
         K8sDeploymentItem: {
             name: string;
             namespace: string;
+            /** @description 镜像的最后一段（不带仓库与目录），清单里写它；按摘要钉住的只写摘要的前几位 */
+            imageText: string;
             image: string;
             replicas: string;
             labelCount: number;
@@ -13380,6 +13382,8 @@ export interface components {
             readyText: string;
             updatedAt: string;
             status: components["schemas"]["ViewStatus"];
+            /** @description 镜像的最后一段（不带仓库与目录），清单里写它；按摘要钉住的只写摘要的前几位 */
+            imageText: string;
             image: string;
             storage: string;
         };
@@ -13396,6 +13400,8 @@ export interface components {
             readyText: string;
             updatedAt: string;
             status: components["schemas"]["ViewStatus"];
+            /** @description 镜像的最后一段（不带仓库与目录），清单里写它；按摘要钉住的只写摘要的前几位 */
+            imageText: string;
             image: string;
         };
         K8sJobItem: {

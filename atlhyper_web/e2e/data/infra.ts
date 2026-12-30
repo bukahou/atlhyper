@@ -56,13 +56,13 @@ const pod = (name: string, namespace: string, deployment: string, over: Partial<
 
 export const PROBLEM_POD = "checkout-7d9f8b6c5-x2k4j";
 
-const deployment = (name: string, namespace: string, ready: string, status: Schemas["ViewStatus"]): Schemas["K8sDeploymentItem"] => ({ name, namespace, image: image(name, "3.5.6-abc1234"), replicas: ready, labelCount: 4, annoCount: 2, createdAt: ago(60 * DAY), readyText: ready, updatedAt: ago(52 * MINUTE), status });
+const deployment = (name: string, namespace: string, ready: string, status: Schemas["ViewStatus"]): Schemas["K8sDeploymentItem"] => ({ name, namespace, image: image(name, "3.5.6-abc1234"), imageText: `${name}:3.5.6-abc1234`, replicas: ready, labelCount: 4, annoCount: 2, createdAt: ago(60 * DAY), readyText: ready, updatedAt: ago(52 * MINUTE), status });
 
 /** AtlHyper 自己的工作负载：镜像与副本数不给改 */
 export const OWN_WORKLOAD = "atlhyper-controller";
 
 const deploymentDetail = (name: string, namespace: string): Schemas["DeploymentDetail"] => ({
-  ownWorkload: name === OWN_WORKLOAD, name, namespace, status: { tone: "ok", code: "ok" }, replicas: { desired: 1, ready: 1, available: 1, updated: 1 }, strategy: { type: "rolling_update", maxSurge: "25%", maxUnavailable: "25%", partition: null }, selector: `app=${name}`, paused: false, createdAt: ago(60 * DAY), updatedAt: ago(52 * MINUTE),
+  ownWorkload: name === OWN_WORKLOAD, name, namespace, status: { tone: "ok", code: "ready" }, replicas: { desired: 1, ready: 1, available: 1, updated: 1 }, strategy: { type: "rolling_update", maxSurge: "25%", maxUnavailable: "25%", partition: null }, selector: `app=${name}`, paused: false, createdAt: ago(60 * DAY), updatedAt: ago(52 * MINUTE),
   containers: [{ name: "main", sidecar: false, image: image(name, "3.5.6-abc1234"), requests: { cpuCores: 0.25, memoryBytes: 268435456 }, limits: { cpuCores: 1, memoryBytes: 536870912 }, ports: [{ name: "http", port: 8080, protocol: "TCP" }], readiness: null, liveness: null }],
   pods: [], podsCollection: collection, services: [],
 });
@@ -160,7 +160,7 @@ export const infraData = {
     const s = secrets[name];
     return { message: "ok", collection, data: { contentWithheld: name === OWN_SECRET, name, namespace: s.namespace, type: "Opaque", keys: s.keys, lastChange: ago(9 * DAY), usedBy: [{ kind: "deployment", namespace: s.namespace, name: s.usedBy }], usedByCollection: collection, createdAt: ago(60 * DAY) } };
   },
-  "GET /api/v2/deployments": list([deployment("checkout", "shop", "2/3", { tone: "warn", code: "degraded" }), deployment("web", "shop", "4/4", { tone: "ok", code: "ok" }), deployment("recommendation-engine-worker", "shop", "1/1", { tone: "ok", code: "ok" }), deployment(OWN_WORKLOAD, "platform", "1/1", { tone: "ok", code: "ok" })]),
+  "GET /api/v2/deployments": list([deployment("checkout", "shop", "2/3", { tone: "warn", code: "degraded" }), deployment("web", "shop", "4/4", { tone: "ok", code: "ready" }), deployment("recommendation-engine-worker", "shop", "1/1", { tone: "ok", code: "ready" }), deployment(OWN_WORKLOAD, "platform", "1/1", { tone: "ok", code: "ready" })]),
   "GET /api/v2/deployments/detail": ({ query }) => ({ message: "ok", collection, data: deploymentDetail(query.get("name") ?? "", query.get("namespace") ?? "") }),
   "GET /api/v2/events": { collection, cards: { categoriesCount: 1, critical: 0, error: 0, info: 1, kindsCount: 1, totalAlerts: 1, totalEvents: 2, warning: 1 }, events: k8sEvents, source: "realtime", total: 2 },
   "GET /api/v2/events/by-resource": { collection, cards: { categoriesCount: 1, critical: 0, error: 0, info: 0, kindsCount: 1, totalAlerts: 1, totalEvents: 1, warning: 1 }, events: [k8sEvents[0]], source: "realtime", total: 1 },
