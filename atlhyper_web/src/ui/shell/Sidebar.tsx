@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * 侧栏：品牌、集群切换、导航（事件带进行中的个数）、调查列表、设计规范（只在开发构建里）、设置、账号。
+ * 侧栏：品牌、集群切换、问 AtlHyper、分组的导航（事件带进行中的个数）、调查列表、设计规范（只在开发构建里）、设置、账号。
  */
+import { Fragment } from "react";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
@@ -21,7 +22,7 @@ import { paths } from "@/ui/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useAccessPendingText } from "@/ui/states/Connection";
 import { clusterLabel } from "./cluster-label";
-import { isCurrent, NAV } from "./nav";
+import { currentNav, NAV } from "./nav";
 import { ClusterPop, UserPop } from "./pops";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { useLockText } from "@/ui/hooks/useLockText";
@@ -59,6 +60,7 @@ export function Sidebar() {
   const ready = useSessionReady();
   const accessPending = useAccessPendingText();
   const threads = useQuery(conversationListQuery(canChat));
+  const here = currentNav(pathname);
   const inSettings = pathname?.startsWith(paths.settingsRoot()) ?? false;
 
   return (
@@ -74,22 +76,23 @@ export function Sidebar() {
         <Icon name="updown" />
       </PopoverButton>
 
+      <UiLink href={paths.ask()} className={`ask-btn${pathname === paths.ask() ? " on" : ""}`}>
+        <Icon name="spark" />
+        {s.ask}
+      </UiLink>
       <nav className="nav" aria-label={s.navLabel}>
-        {NAV.map((item) =>
-          item.href ? (
-            <UiLink key={item.key} href={item.href} className={isCurrent(pathname, item.href) ? "on" : undefined}>
-              <Icon name={item.icon} />
-              {s.nav[item.key]}
-              {item.key === "incidents" && (active > 0 ? <em>{active}</em> : stats.isError && !stats.data && <em className="mut2" title={s.activeUnknown} aria-label={s.activeUnknown}>?</em>)}
-            </UiLink>
-          ) : (
-            <span key={item.key} className="nav-wip" title={s.wipHint}>
-              <Icon name={item.icon} />
-              {s.nav[item.key]}
-              <em className="devtag">{s.wip}</em>
-            </span>
-          ),
-        )}
+        {NAV.map((group) => (
+          <Fragment key={group.key}>
+            {group.key && <div className="nav-grp">{s.navGroups[group.key]}</div>}
+            {group.items.map((item) => (
+              <UiLink key={item.key} href={item.href} className={item.key === here ? "on" : undefined}>
+                <Icon name={item.icon} />
+                {s.nav[item.key]}
+                {item.key === "incidents" && (active > 0 ? <em>{active}</em> : stats.isError && !stats.data && <em className="mut2" title={s.activeUnknown} aria-label={s.activeUnknown}>?</em>)}
+              </UiLink>
+            ))}
+          </Fragment>
+        ))}
       </nav>
 
       <div className="grp">

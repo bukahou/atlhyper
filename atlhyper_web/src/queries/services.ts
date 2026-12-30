@@ -17,14 +17,15 @@ function toWindow(range: TimeRangeParams): ServiceWindowParams {
   };
 }
 
-export function serviceRowsQuery(clusterId: string, range: TimeRangeParams) {
+/** envGroup：看哪一组环境（空串 = 全部；null = 还不知道，先不取） */
+export function serviceRowsQuery(clusterId: string, range: TimeRangeParams, envGroup: string | null = "") {
   const window = toWindow(range);
   return queryOptions({
-    queryKey: [...serviceKeys.list(clusterId), window] as const,
-    queryFn: async ({ signal }) => withFields((await getServiceRows(clusterId, window, signal)).data, "items", "untraced", "facets"),
+    queryKey: [...serviceKeys.list(clusterId), window, { envGroup }] as const,
+    queryFn: async ({ signal }) => withFields((await getServiceRows(clusterId, window, envGroup ?? "", signal)).data, "items", "untraced", "facets"),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterId !== "",
+    enabled: clusterId !== "" && envGroup !== null,
   });
 }
 
@@ -55,7 +56,7 @@ export function serviceMapQuery(clusterId: string, range: TimeRangeParams) {
   const window = toWindow(range);
   return queryOptions({
     queryKey: [...serviceKeys.map(clusterId), window] as const,
-    queryFn: async ({ signal }) => withFields((await getServiceMap(clusterId, window, signal)).data, "nodes"),
+    queryFn: async ({ signal }) => withFields((await getServiceMap(clusterId, window, signal)).data, "nodes", "boxes"),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",

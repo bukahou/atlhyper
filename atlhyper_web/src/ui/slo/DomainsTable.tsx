@@ -5,6 +5,8 @@
  * 可用性、P95、预算、达标都是目标窗口里的（后端给 targetSummary），表头写明窗口；没有数据的写「—」。
  * 目标窗口的读数只是已观测的后端的（后端给 targetCoverage.basis）时，入口名后面写「已观测 N/M 个后端」，悬停看缺的后端与原因。
  */
+import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
+import { useEnvChoice } from "@/ui/hooks/useEnvGroup";
 import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
 import { msText } from "@/ui/format/number";
@@ -34,6 +36,8 @@ export function DomainsTable({
   const { t } = useI18n();
   const s = t.ui.slo;
   const units = t.ui.services.units;
+  // 几个环境的混在一起列时才写明是哪个
+  const showEnv = [useEnvChoice().group === "", compact].some(Boolean);
   const target = targetSpanText(windowDays, s.targetSpan);
   const columns = compact
     ? [
@@ -75,6 +79,7 @@ export function DomainsTable({
                 {fill(s.coverage.tableMark, { included: d.targetCoverage.included, expected: d.targetCoverage.expected })}
               </small>
             )}
+            {showEnv && <EnvGroupTag group={d.envGroup} />}
           </span>
         );
         return {

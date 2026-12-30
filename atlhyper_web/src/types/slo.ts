@@ -134,6 +134,7 @@ interface ServiceSLO {
 export interface DomainSLOV2 {
   domain: string;                  // 真实域名（如 example.com）
   tls: boolean;                    // 是否启用 TLS
+  envGroup: string;                // 属于哪一组环境；说不出来时为空串
   services: ServiceSLO[];          // 该域名下的所有后端服务
   summary: SLOMetrics | null;      // 查看窗口（这段时间）里的汇总
   previous?: SLOMetrics | null;    // 查看窗口的上一周期
@@ -236,6 +237,8 @@ export interface SLODomainsParams {
   since?: string;
   from?: string;
   to?: string;
+  /** 只要这一组环境的；空串、不给 = 全部 */
+  envGroup?: string;
 }
 
 export interface SLODomainHistoryParams {

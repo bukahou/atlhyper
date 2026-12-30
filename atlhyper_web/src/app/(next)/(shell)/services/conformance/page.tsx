@@ -4,6 +4,7 @@
  * 服务清单页的「接入体检」视图（/services/conformance）：全部服务各报了什么、缺什么（缺项多的在前，顺序由后端定），
  * 上面一张表是各检查项缺了 / 只有旧名的服务数（后端数好）。点服务进它的详情看体检卡。这一页看的是应用报得对不对，集群本身缺什么在环境体检。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
 import { useQuery } from "@tanstack/react-query";
 import type { ConformanceListView } from "@/api/conformance";
 import { useI18n } from "@/i18n/context";
@@ -70,7 +71,7 @@ function ConformanceTable({ view }: { view: ConformanceListView }) {
     cells: {
       service: (
         <span className="stack">
-          <b>{r.name}</b>
+          <ServiceName name={r.name} namespace={r.namespace} environment={r.environment} />
           <small className="mut2">{namespaceText(r.namespace, t.ui.services)}</small>
         </span>
       ),

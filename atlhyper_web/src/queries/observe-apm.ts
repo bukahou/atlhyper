@@ -71,14 +71,13 @@ export function apmTraceDetailQuery(clusterId: string, traceId: string, canReadT
   });
 }
 
-/** 链路页顶上的四个数（只有汇总，0 级可看） */
-/** 链路页顶上的汇总；env 为 null = 全部环境，空串 = 未标环境（选项由后端随汇总给） */
-export function tracesOverviewQuery(clusterId: string, service: string, env: string | null, range: TimeRangeParams) {
+/** 链路页顶上的四个数（只有汇总，0 级可看）；envGroup：看哪一组环境（空串 = 全部；null = 还不知道，先不取） */
+export function tracesOverviewQuery(clusterId: string, service: string, envGroup: string | null, range: TimeRangeParams) {
   return queryOptions({
-    queryKey: apmKeys.overview(clusterId, service, env, range),
-    queryFn: async ({ signal }) => withFields(await getTracesOverview(clusterId, service, env, range, signal), "service", "services"),
+    queryKey: apmKeys.overview(clusterId, service, envGroup, range),
+    queryFn: async ({ signal }) => withFields(await getTracesOverview(clusterId, service, envGroup ?? "", range, signal), "service", "services"),
     refetchInterval: REFRESH.moderate,
     staleTime: REFRESH.moderate,
-    enabled: clusterId !== "",
+    enabled: clusterId !== "" && envGroup !== null,
   });
 }

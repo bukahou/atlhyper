@@ -1,115 +1,67 @@
 import { describe, expect, it } from "vitest";
-import { mapEdgePath, mapLayout, fitMapText, wrapMapText } from "./map-layout";
+import { boxLayout, linkPath, linkWidth, TILE, type MapBox } from "./map-layout";
 
-const ROOM = { width: 1280, height: 400 };
+const box = (...columns: number[]): MapBox => ({
+  id: "shop@production", title: "shop", outside: false, envGroup: "production", environments: ["prod"], tone: "ok", rps: 1, columns: columns.length, links: [],
+  tiles: columns.flatMap((n, column) => Array.from({ length: n }, (_, i) => ({ key: `${column}-${i}`, nodeId: `${column}-${i}`, column, guest: false, rps: 1 }))),
+});
 
-describe("mapLayout", () => {
-  const nodes = [
-    { id: "e1", tier: "entry" },
-    { id: "g", tier: "edge" },
-    { id: "a1", tier: "app" },
-    { id: "a2", tier: "app" },
-    { id: "db", tier: "data" },
-    { id: "x", tier: "weird" },
-  ];
-  it("每层一列，层里从上往下排；不认识的层不画", () => {
-    const l = mapLayout(nodes, ROOM);
-    expect(l.pos.e1.x).toBeLessThan(l.pos.g.x);
-    expect(l.pos.a1.x).toBe(l.pos.a2.x);
-    expect(l.pos.a2.y).toBeGreaterThan(l.pos.a1.y);
-    expect(l.pos.db.x).toBeGreaterThan(l.pos.a1.x);
-    expect(l.pos.x).toBeUndefined();
-    expect(l.height).toBeGreaterThan(l.pos.a2.y);
+const overlapping = (b: MapBox, room: number) => {
+  const l = boxLayout(b, room);
+  const at = Object.values(l.at);
+  return at.some((p, i) => at.some((q, j) => i < j && Math.abs(p.x - q.x) < l.tileWidth && Math.abs(p.y - q.y) < l.tileHeight));
+};
+
+describe("boxLayout", () => {
+  it("每一块都在框里、互不盖住：平常的、二十多个挤在一列的、手机宽度的", () => {
+    for (const [b, room] of [[box(1, 1, 4, 2), 1100], [box(1, 1, 24, 2), 1100], [box(1, 2, 5, 3), 360]] as const) {
+      const l = boxLayout(b, room);
+      expect(overlapping(b, room)).toBe(false);
+      for (const p of Object.values(l.at)) {
+        expect(p.x + l.tileWidth).toBeLessThanOrEqual(l.width);
+        expect(p.y + l.tileHeight).toBeLessThanOrEqual(l.height);
+      }
+    }
   });
-  it("线从左边方块的右侧连到右边方块的左侧；一端不在图上不画", () => {
-    const l = mapLayout(nodes, ROOM);
-    expect(mapEdgePath(l, "g", "a1")).toMatch(new RegExp(`^M${l.pos.g.x + l.nodeWidth},.* ${l.pos.a1.x},`));
-    expect(mapEdgePath(l, "g", "nope")).toBeNull();
+  it("块多时换成矮的；窄屏方块不缩到看不清，框比屏幕宽", () => {
+    expect(boxLayout(box(1, 24), 900)).toMatchObject({ compact: true, tileHeight: TILE.compactHeight });
+    expect(boxLayout(box(1, 10), 900).compact).toBe(false);
+    const phone = boxLayout(box(1, 1, 3, 1), 360);
+    expect(phone.tileWidth).toBe(TILE.minWidth);
+    expect(phone.width).toBeGreaterThan(360);
+  });
+  it("块少的列上下居中", () => {
+    const l = boxLayout(box(1, 3), 900);
+    expect(l.at["0-0"].y).toBe(l.at["1-1"].y);
   });
 });
 
-describe("mapLayout 按容器的大小排", () => {
-  const nodes = [...Array.from({ length: 7 }, (_, i) => ({ id: `a${i}`, tier: "app", depth: 1 })), { id: "b", tier: "app", depth: 2 }, { id: "c", tier: "app", depth: 3 }, { id: "db", tier: "data" }];
-  it("宽度正好用满，方块之间给线留出地方", () => {
-    const l = mapLayout(nodes, { width: 1280, height: 400 });
-    expect(l.width).toBeCloseTo(1280 - 4, -1);
-    expect(l.pos.b.x - l.pos.a0.x - l.nodeWidth).toBeGreaterThanOrEqual(60);
+describe("linkPath", () => {
+  it("从左边方块的右侧到右边方块的左侧；有一端不在框里时没有线", () => {
+    const l = boxLayout(box(1, 1), 900);
+    const y = l.at["0-0"].y + l.tileHeight / 2;
+    expect(linkPath(l, "0-0", "1-0")?.line.startsWith(`M${l.at["0-0"].x + l.tileWidth} ${y}`)).toBe(true);
+    expect(linkPath(l, "0-0", "nope")).toBeNull();
   });
-  it("太窄时方块不再缩小，图比容器宽（左右滚）", () => {
-    const l = mapLayout(nodes, { width: 360, height: 400 });
-    expect(l.nodeWidth).toBe(150);
-    expect(l.width).toBeGreaterThan(360);
-    // 要左右滚时从上往下排，前几列上面不空着
-    expect(l.pos.b.y).toBe(l.pos.a0.y);
+  it("隔着一列的线不从中间的方块底下穿过去（看着会像是它在调）", () => {
+    for (const middle of [1, 2, 3, 5]) {
+      const l = boxLayout(box(1, middle, 1), 900);
+      const line = linkPath(l, "0-0", "2-0")?.line ?? "";
+      const [, y] = /C[\d. -]+? ([\d.]+)H/.exec(line) ?? [];
+      const tops = Array.from({ length: middle }, (_, i) => l.at[`1-${i}`].y);
+      expect(tops.some((top) => Number(y) > top && Number(y) < top + l.tileHeight), `中间 ${middle} 块：${line}`).toBe(false);
+    }
   });
-  it("高的屏幕行距放大、有上限；方块少的那一列上下居中", () => {
-    const low = mapLayout(nodes, { width: 1280, height: 200 });
-    const high = mapLayout(nodes, { width: 1280, height: 600 });
-    const step = (l: typeof low) => l.pos.a1.y - l.pos.a0.y;
-    expect(step(low)).toBe(58);
-    expect(step(high)).toBeGreaterThan(step(low));
-    expect(step(mapLayout(nodes, { width: 1280, height: 5000 }))).toBe(88);
-    expect(high.pos.b.y).toBe(high.pos.a3.y);
+  it("往回调的也画得出来", () => {
+    expect(linkPath(boxLayout(box(1, 1), 900), "1-0", "0-0")?.line).toContain("S");
   });
 });
 
-describe("mapLayout 的业务层分列", () => {
-  it("业务层按 depth 分成几列（往右越靠后），数据层在最后一列；列头只在业务的第一列写", () => {
-    const l = mapLayout([
-      { id: "g", tier: "edge", depth: 0 },
-      { id: "a", tier: "app", depth: 1 },
-      { id: "b", tier: "app", depth: 2 },
-      { id: "c", tier: "app", depth: 3 },
-      { id: "c2", tier: "app", depth: 3 },
-      { id: "db", tier: "data", depth: 0 },
-    ], ROOM);
-    expect(l.pos.a.x).toBeLessThan(l.pos.b.x);
-    expect(l.pos.b.x).toBeLessThan(l.pos.c.x);
-    expect(l.pos.c.x).toBe(l.pos.c2.x);
-    expect(l.pos.c2.y).toBeGreaterThan(l.pos.c.y);
-    expect(l.pos.db.x).toBeGreaterThan(l.pos.c.x);
-    expect(l.cols.map((c) => c.tier)).toEqual(["entry", "edge", "app", "data"]);
-    expect(l.cols.find((c) => c.tier === "app")!.x).toBe(l.pos.a.x);
-    expect(l.width).toBeGreaterThan(l.pos.db.x);
-  });
-  it("没有数据层的方块时不出「数据」列头，也不空出那一列", () => {
-    const l = mapLayout([
-      { id: "e", tier: "entry", depth: 0 },
-      { id: "g", tier: "edge", depth: 0 },
-      { id: "a", tier: "app", depth: 1 },
-      { id: "c", tier: "app", depth: 3 },
-    ], ROOM);
-    expect(l.cols.map((c) => c.tier)).toEqual(["entry", "edge", "app"]);
-    expect(l.width).toBe(l.pos.c.x + l.nodeWidth + 4);
-  });
-  it("没给 depth（旧接口）或没有业务服务时照旧四列", () => {
-    const l = mapLayout([
-      { id: "a", tier: "app" },
-      { id: "db", tier: "data" },
-    ], ROOM);
-    expect(l.pos.db.x).toBeGreaterThan(l.pos.a.x);
-    expect(l.cols).toHaveLength(4);
-  });
-});
-
-describe("方块里的字", () => {
-  // 等宽字体：拉丁字符 0.6 个字号宽，汉字、假名一个字号宽
-  const widthOf = (text: string, size: number) => [...text].reduce((n, c) => n + (c.charCodeAt(0) < 0x2e80 ? 0.6 : 1) * size, 0);
-  it("装得下的照写；长域名截短并以省略号结尾，不伸出方块", () => {
-    expect(fitMapText("checkout", 12.5, 160)).toBe("checkout");
-    const long = fitMapText("payments-callback-staging.example.com", 12.5, 160);
-    expect(long.startsWith("payments-callback")).toBe(true);
-    expect(long.endsWith("…")).toBe(true);
-    expect(widthOf(long, 12.5)).toBeLessThanOrEqual(160);
-  });
-  it("汉字按一个字号宽算", () => {
-    const text = fitMapText("命名空间很长很长很长很长 · 120/秒 · 340 毫秒", 11, 160);
-    expect(text.endsWith("…")).toBe(true);
-    expect(widthOf(text, 11)).toBeLessThanOrEqual(160);
-  });
-  it("只有名字的方块放不下时折成两行，折在点或横线后面", () => {
-    expect(wrapMapText("shop.example.com", 12.5, 160)).toEqual(["shop.example.com"]);
-    expect(wrapMapText("payments-callback-staging.example.com", 12.5, 160)).toEqual(["payments-callback-", "staging.example.com"]);
-    expect(wrapMapText("a".repeat(60), 12.5, 160)).toHaveLength(1);
+describe("linkWidth", () => {
+  it("请求越多越粗，最少也看得见；说不出来的不当成 0", () => {
+    expect(linkWidth(100, 100)).toBeGreaterThan(linkWidth(10, 100));
+    expect(linkWidth(10, 100)).toBeGreaterThan(linkWidth(0.01, 100));
+    expect(linkWidth(0, 100)).toBeGreaterThanOrEqual(1);
+    expect(linkWidth(null, 100)).toBeGreaterThan(linkWidth(0, 100));
   });
 });

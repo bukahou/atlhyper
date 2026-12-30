@@ -10,6 +10,8 @@ export interface TraceFilter {
   namespace?: string;
   /** 与 service 一起用：只要这个环境的；空串 = 未标环境，不给 = 全部环境 */
   env?: string;
+  /** 只要这一组环境的；空串、不给 = 全部 */
+  envGroup?: string;
   operation?: string;
   minDurationMs?: number;
   limit?: number;
@@ -29,6 +31,8 @@ export interface CorrelationSubject {
   /** 只看这个命名空间 / 环境的（env 空串 = 未标环境）；不给 = 不分 */
   namespace?: string;
   env?: string;
+  /** 只要这一组环境的；空串、不给 = 全部 */
+  envGroup?: string;
   correlationMode: CorrelationMode;
   operation?: string;
 }
@@ -41,6 +45,8 @@ export interface LogHistogramParams extends TimeRangeParams {
   namespace?: string;
   /** 只要这个环境的（空串 = 未标环境）；不给 = 全部环境 */
   env?: string;
+  /** 只要这一组环境的；空串、不给 = 全部 */
+  envGroup?: string;
   severities?: string[];
   scopes?: string[];
   /** app = 只数应用日志，不数容器日志（没有服务名的）；不给 = 两类都数 */

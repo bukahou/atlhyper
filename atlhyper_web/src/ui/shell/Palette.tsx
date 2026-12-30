@@ -67,7 +67,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
         ? found.data.hits.map((h) => ({ key: hitKey(h), label: objectName(h.subtitle.params.subjectType ?? "", h.label, t.ui.what), hint: hitSubtitle(h, s.subtitle, label), icon: hitIcon(h), href: hitHref(h), tone: h.tone }))
         : [];
     const pages: Item[] = [
-      ...NAV.filter((n) => n.href).map((n) => ({ key: n.key, label: t.ui.shell.nav[n.key], hint: s.page, icon: n.icon, href: n.href as string })),
+      ...NAV.flatMap((g) => g.items).map((n) => ({ key: n.key, label: t.ui.shell.nav[n.key], hint: s.page, icon: n.icon, href: n.href })),
       { key: "environment", label: t.ui.environment.title, hint: s.page, icon: "check", href: paths.environment() },
       { key: "settings", label: t.ui.shell.settings, hint: s.page, icon: "set", href: paths.settings() },
       ...SETTINGS_SECTIONS.map((sec) => {

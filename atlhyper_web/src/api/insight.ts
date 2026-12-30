@@ -38,7 +38,12 @@ export interface InsightRange {
 export type ErrorsInsightFilter = NonNullable<operations["getErrorsInsight"]["parameters"]["query"]>;
 type LogsInsightFilter = NonNullable<operations["getLogsInsight"]["parameters"]["query"]>;
 /** 错误页：服务（及其命名空间）、类别、环境；服务详情：环境（与详情同一个；空串 = 未标环境）；日志页另带级别与关键词（与柱图同一组） */
-export type InsightFilter = Pick<ErrorsInsightFilter, "service" | "class" | "namespace"> & Pick<LogsInsightFilter, "level" | "query"> & { env?: string };
+export type InsightFilter = Pick<ErrorsInsightFilter, "service" | "class" | "namespace"> & Pick<LogsInsightFilter, "level" | "query"> & { env?: string; /** 与最上面选的同一组环境；空串 = 全部 */ env_group?: string };
+
+/** 「全部环境」不带 env_group */
+function withoutEmptyGroup({ env_group, ...rest }: InsightFilter = {}): InsightFilter {
+  return env_group ? { ...rest, env_group } : rest;
+}
 
 export function getInsight(
   scope: InsightScope,
@@ -51,7 +56,7 @@ export function getInsight(
 ) {
   return get<Insight>(
     `/api/v2/insights/${scope}`,
-    { cluster_id: clusterId, ...(key ? { key } : {}), ...(window ? { window } : {}), ...(range ?? {}), ...(filter ?? {}) },
+    { cluster_id: clusterId, ...(key ? { key } : {}), ...(window ? { window } : {}), ...(range ?? {}), ...withoutEmptyGroup(filter) },
     signal,
   );
 }

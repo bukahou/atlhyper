@@ -54,7 +54,7 @@ kbd{font:500 11px/1 var(--f-mono);color:var(--fg3);border:1px solid var(--line2)
 .cluster small{display:block;font-weight:400;font-size:11.5px;color:var(--fg3)}
 .cluster .ic{color:var(--fg3)}
 .nav{display:flex;flex-direction:column;gap:1px}
-.nav a{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;color:var(--fg2);font-size:13.5px}
+.nav a{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:8px;color:var(--fg2);font-size:13.5px}
 .nav a:hover{background:var(--surface);color:var(--fg)}
 .nav .nav-note{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;color:var(--fg2);font-size:13.5px}
 .nav a.on{background:var(--raised);color:var(--fg);font-weight:500;box-shadow:inset 0 0 0 1px var(--line)}
@@ -66,7 +66,7 @@ kbd{font:500 11px/1 var(--f-mono);color:var(--fg3);border:1px solid var(--line2)
 .threads a .ic{margin-top:2px;color:var(--accent)}
 .threads a span{flex:1;min-width:0}
 /* 对话标题最多两行，放不下以省略号结尾 */
-.threads a .th-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.threads a .th-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .threads a small{display:block;font-size:11.5px;color:var(--fg3)}
 .side-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .user{display:flex;align-items:center;gap:10px;padding:8px 10px}
@@ -283,12 +283,13 @@ textarea.input{height:auto;padding-block:8px;line-height:1.5;resize:vertical} .i
   .app{grid-template-columns:minmax(0,1fr)}.side{display:none}
   .c8,.c9,.c6,.c4{grid-column:1/-1}
   .live,.proto{display:none}
+  .envs > small{display:none}
 }
 @media(max-width:640px){
   .c3{grid-column:1/-1}
   /* 改动：窄屏不显示面包屑里的集群名（侧栏抽屉里有），把位置留给当前页 */
   .crumb-cluster,.crumb-cluster + span > .crumb-sep{display:none}
-  .top .seg{display:none}.kbtn span{display:none}.kbtn{margin-left:auto}
+  .top .seg,.top .envs{display:none}.kbtn span{display:none}.kbtn{margin-left:auto}
   .card-hd{flex-wrap:wrap;gap:2px 12px} .card-hd h2{max-width:100%}
   .tbl{min-width:620px}
   .demo{left:16px}
@@ -360,8 +361,7 @@ button.chip:disabled{opacity:.45;cursor:not-allowed}
 button.inc{width:100%;background:none;border:0;border-top:1px solid var(--line);text-align:left;cursor:pointer} button.inc:focus-visible{outline-offset:-2px}
 button.pi{background:none;border:0;width:100%;text-align:left;color:inherit;cursor:pointer}
 button.pl{background:none;border:0;border-top:1px solid var(--line);width:100%;text-align:left}
-.nav .nav-wip{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;color:var(--fg3);font-size:13.5px;cursor:default}
-.nav em.devtag,.nav-wip em.devtag{margin-left:auto;background:none;color:var(--fg3);font:400 11px var(--f-ui);font-style:normal;border:1px dashed var(--line2);border-radius:9px;padding:1px 6px}
+.nav em.devtag{margin-left:auto;background:none;color:var(--fg3);font:400 11px var(--f-ui);font-style:normal;border:1px dashed var(--line2);border-radius:9px;padding:1px 6px}
 .pal-list button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13.5px;color:var(--fg2);background:none;border:0;width:100%;text-align:left;cursor:pointer}
 .pal-list button:hover,.pal-list button.on{background:var(--hover);color:var(--fg)}
 .pal-list button small{margin-left:auto;color:var(--fg3);font-size:12px}

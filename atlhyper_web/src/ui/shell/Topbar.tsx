@@ -13,6 +13,7 @@ import { Icon } from "@/ui/primitives/icons";
 import { UiLink } from "@/ui/primitives/basic";
 import { PopoverButton } from "@/ui/overlays/Popover";
 import { useCurrentCrumbs } from "./crumbs";
+import { EnvSwitch } from "./EnvSwitch";
 import { BellPop, FreshPop, RangePop } from "./pops";
 import { useIsRangeInUse } from "./range-use";
 import { headlineView } from "./freshness-view";
@@ -45,6 +46,7 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
           </span>
         ))}
       </div>
+      <EnvSwitch />
       <PopoverButton className="live" content={(close, anchor) => <FreshPop anchor={anchor} onClose={close} />}>
         <i className="pulse" style={head.warn ? { color: "var(--warn)" } : undefined} />
         {head.kind === "live" || head.kind === "stale"

@@ -28,7 +28,7 @@ export function MapHosts({ graph, picked, onPick }: { graph: ServiceMapView; pic
               const tone = n?.status.tone === "crit" || n?.status.tone === "warn" ? n.status.tone : "";
               return (
                 <Tag key={id} tone={tone}>
-                  {n?.name ?? id}
+                  {n?.identity?.short ?? n?.name ?? id}
                 </Tag>
               );
             })}

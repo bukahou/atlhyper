@@ -3,6 +3,7 @@
 /**
  * 全部错误：类型（没有类型时是出错的地方）、状态码与样例信息、服务、这段时间的次数（迷你曲线）、影响的请求、第一次 / 最近一次、状态。点一行去这一种的详情。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
 import type { ErrorGroupList } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
 import { Sparkline } from "@/ui/charts/Sparkline";
@@ -67,11 +68,9 @@ export function ErrorsTable({ list, onClearFilters, keepRange }: { list: ErrorGr
                 </span>
               ),
               service: (
-                <span className="mono mut">
-                  {it.service}
+                <span className="row wrap">
+                  <ServiceName name={it.service} namespace={it.namespace} environment={it.environment} withEnv={showEnv} small />
                   {isOutside(it.namespace) && <Tag line>{t.ui.services.outside.unknown}</Tag>}
-                  {/* 这段时间出过错的环境有两个以上时标出这一种的环境（同名服务的几个环境是几种） */}
-                  {showEnv && <Tag line>{it.environment || t.ui.services.env.unlabeled}</Tag>}
                 </span>
               ),
               count: (

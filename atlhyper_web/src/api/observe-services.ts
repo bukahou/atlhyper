@@ -19,8 +19,9 @@ export interface ServiceWindowParams {
   end_time?: string;
 }
 
-export function getServiceRows(clusterId: string, window: ServiceWindowParams, signal?: AbortSignal) {
-  return get<ServiceListView>("/api/v2/observe/services", { cluster_id: clusterId, ...window }, signal);
+/** envGroup：只看这一组环境的；空串 = 全部 */
+export function getServiceRows(clusterId: string, window: ServiceWindowParams, envGroup = "", signal?: AbortSignal) {
+  return get<ServiceListView>("/api/v2/observe/services", { cluster_id: clusterId, ...window, ...(envGroup ? { env_group: envGroup } : {}) }, signal);
 }
 
 /** env：看哪个环境（空串 = 未标环境）；不给时后端按这个服务有几个环境定（只有一个就看它，几个时让人选） */

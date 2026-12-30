@@ -40,6 +40,15 @@ export function useFilterBarPresent(active = true) {
   usePresence(filterBarStore, active);
 }
 
+/** 页面上有没有跟着「看哪个环境」走的块：没有时顶栏那一排变灰、说一句 */
+export const envUseStore = presenceStore();
+
+export function useEnvInUse() {
+  usePresence(envUseStore, true);
+}
+
+export const useIsEnvInUse = () => envUseStore((s) => s.users > 0);
+
 export const useHasFilterBar = () => filterBarStore((s) => s.users > 0);
 
 export const useIsRangeInUse = () => rangeUseStore((s) => s.users > 0);

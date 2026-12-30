@@ -3,6 +3,7 @@
 /**
  * AI 应用页下半部分：按用途、AtlHyper 自己的预算（要 ai.settings.read）、最近的调用（要 traces.read）。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { GenAICallList, GenAIUses } from "@/api/genai";
 import type { RoleBudget } from "@/api/ai-provider";
@@ -60,7 +61,7 @@ export function UsesTable({ uses }: { uses: GenAIUses }) {
               use: (
                 <span className="two">
                   <b>
-                    <span className="mono">{it.use.service}</span>
+                    <ServiceName name={it.use.service} namespace={it.use.namespace} environment={it.use.environment} small />
                     {it.use.environment && <span className="mono mut"> · {it.use.environment}</span>} · {labelOf(it.use)}
                   </b>
                   <small>{noteOf(it.use)}</small>

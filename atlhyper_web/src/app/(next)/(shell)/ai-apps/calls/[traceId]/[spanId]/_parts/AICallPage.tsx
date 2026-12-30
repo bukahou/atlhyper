@@ -4,6 +4,7 @@
  * 一次大模型调用（/ai-apps/calls/{traceId}/{spanId}?service=）：每一步花了多久、选中的那一步、
  * 和平时比、token 用在哪一轮、提示词和回答（服务采集了才有）。要 traces.read。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
 import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -85,7 +86,7 @@ export function AICallPage() {
             {d.toolErrors > 0 && <Tag tone="warn">{fill(text.a.uses.toolErrors, { n: d.toolErrors })}</Tag>}
             {d.toolReturned > 0 && <Tag>{fill(text.a.uses.toolReturned, { n: d.toolReturned })}</Tag>}
             <Tag line>
-              <span className="mono">{d.use.service}</span>
+              <ServiceName name={d.use.service} namespace={d.use.namespace} environment={d.use.environment} small />
             </Tag>
           </div>
           <p>

@@ -9,8 +9,8 @@
 .g-ev.hd > :last-child{text-align:right}
 .g-ev time{font:400 12.5px/1.6 var(--f-mono);color:var(--fg2)}
 .g-ev .what{font-size:14px;line-height:1.45;min-width:0;overflow-wrap:anywhere}
-.g-ev .what > a,.g-ev-go{font:500 14px/1.45 var(--f-ui);color:var(--fg);text-align:left;background:none;border:0;padding:0;cursor:pointer}
-.g-ev .what > a::after,.g-ev-go::after{content:"";position:absolute;inset:0}
+.g-ev .what-line > a,.g-ev-go{font:500 14px/1.45 var(--f-ui);color:var(--fg);text-align:left;background:none;border:0;padding:0;cursor:pointer}
+.g-ev .what-line > a::after,.g-ev-go::after{content:"";position:absolute;inset:0}
 .g-ev small{display:block;color:var(--fg3);font-size:12.5px;margin-top:2px}
 .g-ev small.hot{color:var(--crit-ink)}
 .g-ev .what .ed-link{position:relative;z-index:1;font-size:12.5px;margin-top:3px}
@@ -88,7 +88,6 @@ button.g-lane{cursor:pointer} button.g-lane:hover,.g-lane.on{background:var(--ra
 .g-repeats .bar{height:8px;border-radius:4px;background:var(--hover);position:relative} .g-repeats .bar .dot{position:absolute;top:.5px;margin-left:-3px}
 .g-kv{border-top:0}
 .g-plan-done{border:1px solid var(--line);border-radius:10px;margin-top:10px} .g-plan-done > summary{cursor:pointer;padding:10px 14px;font-size:13.5px} .g-plan-done > summary small{color:var(--fg3);margin-left:8px} .g-plan-done .plans{padding:0 10px 10px}
-.wfl .slowest u{background:var(--crit);opacity:1} .wfl .slowest b{color:var(--fg)} .wfl .slowest strong{color:var(--crit-ink);font-weight:500}
 .g-ruled{display:grid;gap:8px;font-size:13px;color:var(--fg2);margin-bottom:12px} .g-ruled b{font-weight:500;color:var(--fg3)} .g-ruled small{display:block;color:var(--fg3)}
 @media(max-width:900px){
 .g-lane{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}

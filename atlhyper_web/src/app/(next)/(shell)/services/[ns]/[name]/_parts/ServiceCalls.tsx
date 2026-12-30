@@ -6,10 +6,12 @@
  * 只有被调方的记录时（旧版 Agent）写明依据。认不出是哪个服务的对端只给个数。
  * 服务点进去是那个服务的详情；数据库等没有详情页的只显示名字。入口背后的服务（后端给 entryHosts）写出来自哪些入口，点了到 SLO 页那一行。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
+import { OtherTile } from "@/ui/identity/Tile";
 import type { ServiceCall, ServiceCallsUnresolved } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { rpsText } from "@/ui/format/number";
-import { Dot, Meter, UiLink } from "@/ui/primitives/basic";
+import { Meter, UiLink } from "@/ui/primitives/basic";
 import { useFirstRows } from "@/ui/primitives/MoreRows";
 import { Card } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";
@@ -21,8 +23,7 @@ const CALLS_SHOWN = 5;
 function CallName({ c }: { c: ServiceCall }) {
   const body = (
     <span className="nm">
-      <Dot tone="" />
-      <b>{c.name}</b>
+      {c.type === "service" ? <ServiceName name={c.name} namespace={c.namespace || undefined} small /> : <span className="svc"><OtherTile mark={c.type === "database" ? "DB" : undefined} small /><b>{c.name}</b></span>}
     </span>
   );
   return c.type === "service" && c.namespace ? <UiLink href={paths.service(c.namespace, c.name)}>{body}</UiLink> : body;

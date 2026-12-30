@@ -24,6 +24,7 @@ vi.mock("@/ui/overlays/Popover", () => ({
   Popover: ({ children }: { children: ReactNode }) => createElement("div", null, children),
 }));
 vi.mock("./range-lock", () => ({ useRangeLockReason: () => null }));
+vi.mock("./EnvSwitch", () => ({ EnvSwitch: () => null }));
 vi.mock("./crumbs", () => ({ useCurrentCrumbs: () => [] }));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),

@@ -5,6 +5,9 @@
  * 归在同一个源头下、同时发生的合成一行，点开看里面几处；计划内的中断同一个来源收成一行，点了只列计划内的。
  * 还没好的有人认领时写谁在处理，没人认领的写通知发出去多久了。手机上每件一块。
  */
+import { subjectRef } from "@/ui/identity/subject-ref";
+import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
+import { ObjectTile } from "@/ui/identity/ObjectTile";
 import { useState } from "react";
 import type { Incident } from "@/api/aiops";
 import type { PlannedRepeat } from "@/api/incident-list";
@@ -61,7 +64,11 @@ function IncidentRow({ x, repeatedDays, causesHidden }: { x: Incident; repeatedD
       <div role="row" className={`g-ev${live && !plan ? " still" : ""}`}>
         <time role="cell" dateTime={x.startedAt}>{whenText(x.startedAt, now, c)}</time>
         <div role="cell" className="what">
-          <UiLink href={paths.incident(x.id)} title={[s.subjectType[x.subjectType] ?? x.subjectType, x.subjectNamespace].filter(Boolean).join(" · ")}>{row.title}</UiLink>
+          <div className="what-line">
+            <ObjectTile {...subjectRef(x)} />
+            <UiLink href={paths.incident(x.id)} title={[s.subjectType[x.subjectType] ?? x.subjectType, x.subjectNamespace].filter(Boolean).join(" · ")}>{row.title}</UiLink>
+            <EnvGroupTag group={x.envGroup} />
+          </div>
           {notes.length > 0 && <small>{notes.join(" · ")}</small>}
           {live && !plan && <OwnerNote x={x} />}
           {x.plansToVerify > 0 && <small className="hot">{fill(s.plans.verify.shortCount, { n: x.plansToVerify })}</small>}

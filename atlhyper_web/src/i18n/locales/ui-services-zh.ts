@@ -64,13 +64,13 @@ export const servicesZh = {
   units: { perSec: "{n}/秒", ms: "{n} 毫秒", s: "{n} 秒" },
   graph: {
     title: "依赖图",
-    desc: "谁调用谁。左边是对外的入口，往右是越来越靠后的服务。线越亮，问题越大。",
-    cols: { entry: "入口", edge: "网关与前端", app: "业务", data: "数据" } as Record<string, string>,
-    legend: { ok: "正常", warn: "受波及、失败偏多", crit: "出问题", idle: "虚线：最近 {span}没有调用，不再沿它传风险、归到源头或算被连带", hint: "点一个方块看它的详情" },
+    desc: "谁调用谁。线越粗，请求越多；点一个，只亮和它有关的。",
+    legend: { service: "有颜色的是服务，字母是名字的开头", other: "空框是数据库、缓存、网址", ok: "正常", warn: "受牵连、失败偏多", crit: "出问题", idle: "虚线：最近 {span}没有调用" },
     empty: "这段时间没有拓扑数据。",
-    aria: "服务依赖图",
+    emptyHere: "这个环境里这段时间没有调用。换一个环境，或在最上面选「全部」。",
+    services: "{n} 个服务",
     randomDb: "{system}（随机库名 {short}）",
-    side: { open: "打开服务详情", none: "没有。", entryNote: "入口的状态：最近 {span}这个域名的错误率与 P95 对它的 SLO 目标。" },
+    side: { open: "详情", slo: "看 SLO", incident: "看这起事件", none: "没有", fullName: "完整名字 {name}", failed: "失败 {pct}%", callers: "谁在调它", callees: "它在调谁 · 占它多少时间", goesTo: "转给谁", timeShare: "{pct}%", entryNote: "入口的状态：最近 {span}这个域名的错误率与 P95 对它的 SLO 目标。" },
     hosts: { show: "显示所在节点", hide: "收起所在节点", hint: "按所在的 K8s 节点归组；点节点名，图上标出它上面的服务", none: "对不上 K8s Service 的服务没有节点信息。", troubled: "{n} 个有异常", open: "节点详情" },
   },
   detail: {

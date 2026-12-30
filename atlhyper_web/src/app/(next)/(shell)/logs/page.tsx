@@ -35,6 +35,7 @@ import { LogsOf } from "@/ui/logs/LogsOf";
 import { apmServiceSeriesQuery } from "@/queries/observe-apm";
 import { Sparkline } from "@/ui/charts/Sparkline";
 import { fill } from "@/ui/format/template";
+import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { viewErrorCode, notFetched } from "@/lib/view-error";
 import { LogList } from "./_parts/LogList";
@@ -70,9 +71,9 @@ function ClusterLogs() {
   useInitialParam("service", setService);
   const [namespace, setNamespace] = useState("");
   useInitialParam("namespace", setNamespace);
-  // 环境：null = 全部环境，空串 = 未标环境（选项由后端随柱图给）
+  const envGroup = useEnvGroup();
+  // 同名的服务在几个环境里都有、点了其中一个时，只看它那个环境的（null = 没点）
   const [env, setEnv] = useState<string | null>(null);
-  useInitialParam("env", setEnv);
   // 按关键词数日志等于在读正文：没有 logs.read 时不带关键词（后端同样会拒）
   const canSearch = can("logs.read");
   const searchLock = useLockText("logs.read", "do");
@@ -83,6 +84,7 @@ function ClusterLogs() {
     ...(service ? { services: [service] } : {}),
     ...(namespace ? { namespace } : {}),
     ...(env !== null ? { env } : {}),
+    ...(envGroup ? { envGroup } : {}),
   };
   const filter = { ...uiRangeParams(range), ...conditions };
   // 暂停：记下是在哪个集群、哪组条件下停的（集群、条件或时间范围一变就回到实时），固定的时间窗是后端给的这一页的起止
@@ -93,7 +95,7 @@ function ClusterLogs() {
   if (pinned !== null && keptPin(pinned, scope) === null) setPinned(null);
   const { live, window: fixed } = listSpan(pageRange, pin);
   const pinnedParams = (w: { from: string; to: string }) => ({ ...conditions, startTime: w.from, endTime: w.to, limit: PAGE });
-  const canRead = ready && can("logs.read");
+  const canRead = ready && can("logs.read") && envGroup !== null;
   const queryClient = useQueryClient();
   const list = useInfiniteQuery(logPagesQuery(clusterId, fixed ? pinnedParams(fixed) : { ...filter, limit: PAGE }, live, canRead));
   const view = logListView(pin, list);
@@ -120,7 +122,7 @@ function ClusterLogs() {
     if (fixed) void list.fetchNextPage();
     else if (pause() === "pin") moreAfterPin.current = scope;
   };
-  const histogram = useQuery(logHistogramQuery(clusterId, filter));
+  const histogram = useQuery({ ...logHistogramQuery(clusterId, filter), enabled: clusterId !== "" && envGroup !== null });
   const rangeParams = uiRangeParams(range);
   const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
   const compareScope = { ...(namespace ? { namespace } : {}), ...(env !== null ? { env } : {}) };
@@ -132,6 +134,7 @@ function ClusterLogs() {
     ...(service ? { service } : {}),
     ...(namespace ? { namespace } : {}),
     ...(env !== null ? { env } : {}),
+    env_group: envGroup ?? "",
   };
   const insight = useQuery({ ...insightQuery("logs", clusterId, "", !histogram.isPending, uiRangeParams(range), insightFilter), refetchInterval: false, staleTime: 0 });
   const { refetch: refetchInsight } = insight;
@@ -152,9 +155,9 @@ function ClusterLogs() {
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} actions={<LogsOf machine="" />} />
-      {pageRange && <FixedRangeBar from={pageRange.from} to={pageRange.to} backHref={paths.logs(service ? { name: service, namespace: namespace || undefined, env } : undefined)} />}
+      {pageRange && <FixedRangeBar from={pageRange.from} to={pageRange.to} backHref={paths.logs(service ? { name: service, namespace: namespace || undefined, env: null } : undefined)} />}
       <InsightLine query={insight} />
-      <TopErrors clusterId={clusterId} range={range} keepRange={pageRange ? { from: pageRange.from, to: pageRange.to } : {}} service={service} namespace={namespace} env={env} />
+      <TopErrors clusterId={clusterId} range={range} keepRange={pageRange ? { from: pageRange.from, to: pageRange.to } : {}} service={service} namespace={namespace} env={env} envGroup={envGroup} />
       <section className="card pad c12 qbar">
         <label className="ask-box">
           <Icon name="search" />
@@ -191,7 +194,6 @@ function ClusterLogs() {
         onLevel={(v) => reset(() => setLevel(v))}
         onService={(v) => reset(() => setService(v))}
         onNamespace={(v) => reset(() => setNamespace(v))}
-        onEnv={(v) => reset(() => setEnv(v))}
         onServiceEnv={(svc, v) => reset(() => { setService(svc); setEnv(v); })}
       />
       <LogList query={list} range={range} searching={search !== "" && canSearch} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} onClearFilters={filtered ? () => reset(() => { setSearch(""); setDraft(""); setLevel(""); setService(""); setNamespace(""); setEnv(null); }) : undefined} />

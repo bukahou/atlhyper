@@ -4,6 +4,7 @@
  * 回答旁的「引用的数据」（右侧卡片：名称 · 指标、回答结束时的值、迷你曲线，点开去对应页）
  * 与回答下方的「你还可以」按钮。值与按钮都是后端随回答给的，这里只按 metric / code 出文字和去处。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
 import { useState } from "react";
 import type { ChatAction, ChatRef, ChatRefs } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
@@ -73,11 +74,11 @@ export function RefsAside({ refs }: { refs: ChatRefs | null }) {
       <h2 title={s.refsNote}>{s.refs}</h2>
       {refs.refs.map((r) => {
         const href = refHref(r);
-        const name = r.kind === "service" || r.kind === "pod" || r.kind === "deployment" ? `${namespaceText(r.namespace, t.ui.services)}/${r.name}` : r.name;
+        const name = r.kind === "pod" || r.kind === "deployment" ? `${namespaceText(r.namespace, t.ui.services)}/${r.name}` : r.name;
         const body = (
           <>
             <div>
-              <span>{`${name} · ${s.refMetrics[r.metric] ?? r.metric}`}</span>
+              <span>{r.kind === "service" ? <ServiceName name={r.name} namespace={r.namespace} withEnv small /> : name} · {s.refMetrics[r.metric] ?? r.metric}</span>
               <b>{value(r)}</b>
             </div>
             {r.points.length > 1 && <Sparkline values={r.points} />}

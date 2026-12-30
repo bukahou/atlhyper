@@ -1,5 +1,6 @@
 /** 筛选：每组写明管什么；窄屏收成一行，点开再选，已选的看得见 */
 import { paths } from "@/ui/paths";
+import { manyApps } from "../data/identity";
 import { servicesData } from "../data/services";
 import { expect, test } from "../support/test";
 
@@ -29,15 +30,18 @@ test("事件页只有一组筛选，直接排开：有名字，只有一项选�
 test("同一件事在哪一页都是同一种控件", async ({ page: p, app, backend, t }) => {
   const services = servicesData["GET /api/v2/observe/services"];
   backend.on("GET /api/v2/observe/services", { ...services, facets: { ...services.facets, environments: [{ name: "prod", count: 5 }, { name: "staging", count: 1 }] } });
+  backend.on("GET /api/v2/observe/services/directory", manyApps["GET /api/v2/observe/services/directory"]);
   const kinds: Record<string, Set<string>> = {};
   for (const path of WITH_FILTERS) {
     await app.open(path);
-    for (const g of await p.locator(".fbar .fgroup").all()) {
+    for (const g of await p.locator(".fbar .fgroup:visible").all()) {
       const label = (await g.locator("> span").innerText()).trim();
       (kinds[label] ??= new Set()).add((await g.locator("select").count()) > 0 ? "select" : "chips");
     }
   }
-  expect(Object.keys(kinds)).toEqual(expect.arrayContaining([t.ui.services.cols.namespace, t.ui.services.env.switchLabel, t.ui.errors.service]));
+  expect(Object.keys(kinds)).toEqual(expect.arrayContaining([t.ui.services.cols.namespace, t.ui.errors.service]));
+  // 环境只在最上面选一次，页面里不再各有一排
+  expect(Object.keys(kinds)).not.toContain(t.ui.services.env.switchLabel);
   for (const [label, used] of Object.entries(kinds)) expect([...used], label).toHaveLength(1);
 });
 
