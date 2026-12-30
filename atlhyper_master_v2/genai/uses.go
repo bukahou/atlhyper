@@ -6,7 +6,6 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 )
@@ -393,17 +392,6 @@ func countFilterOptions(calls []apm.GenAICallRow) (services, models []model.GenA
 	return toList(bySvc), toList(byModel)
 }
 
-// lastCallOf 最近 7 天里最后一次调用是哪一次；没有、或旧版 Station 没有给出时为 nil
-func lastCallOf(daily []apm.GenAIDailyUsage) *apm.GenAIDailyUsage {
-	var last *apm.GenAIDailyUsage
-	for i := range daily {
-		if d := &daily[i]; d.Last != nil && (last == nil || d.Last.At.After(last.Last.At)) {
-			last = d
-		}
-	}
-	return last
-}
-
 // durationAt 几次调用花多久的分位数（毫秒，取整）；一次都没有时为 nil
 func durationAt(durations []float64, q float64) *float64 {
 	if len(durations) == 0 {
@@ -411,37 +399,4 @@ func durationAt(durations []float64, q float64) *float64 {
 	}
 	v := math.Round(percentile(durations, q))
 	return &v
-}
-
-func viewCall(service, traceID, spanID string) model.InsightAction {
-	return model.InsightAction{Code: insight.ActionViewAICall, Target: model.InsightTarget{Kind: "ai_call", Ref: service + "/" + traceID + "/" + spanID}}
-}
-
-// usesInsight 顶上那句：没有调用（最近一次是什么时候）/ 有几次没做完、多半为什么 / 都做完了；补充句：只统计了一部分。
-// 用了多少、多慢不在这里说，下面的图上写着
-func usesInsight(u *model.GenAIUses, last *apm.GenAIDailyUsage) model.Insight {
-	out := model.Insight{Scope: insight.ScopeAIApps, Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
-	s := u.Summary
-	switch {
-	case !u.Instrumented:
-		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(insight.CodeAIAppsNotInstrumented, nil)
-	case s.Calls == 0:
-		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(insight.CodeAIAppsNone, nil)
-		if last != nil {
-			use := useOf(last.Service, last.Namespace, last.Environment, last.Agent, last.EntrySpan)
-			out.Detail = append(out.Detail, model.NewPhrase(insight.CodeAIAppsLast, map[string]any{"at": last.Last.At.UTC().Format(time.RFC3339), "service": use.Service, "useKey": use.Key}))
-			out.Actions = append(out.Actions, viewCall(use.Service, last.Last.TraceID, last.Last.SpanID))
-		}
-	case s.Errors > 0 && len(u.ErrorReasons) > 0:
-		out.Tone = model.ToneWarn
-		out.Headline = model.NewPhrase(insight.CodeAIAppsErrors, map[string]any{"calls": s.Calls, "count": s.Errors, "reasonCode": u.ErrorReasons[0].Code})
-	default:
-		out.Headline = model.NewPhrase(insight.CodeAIAppsOK, map[string]any{"calls": s.Calls})
-	}
-	if u.Truncated && s.Calls > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(insight.CodeAIAppsTruncated, map[string]any{"calls": s.Calls}))
-	}
-	return out
 }

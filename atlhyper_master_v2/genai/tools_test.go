@@ -1,10 +1,10 @@
 package genai
 
 import (
-	"slices"
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
