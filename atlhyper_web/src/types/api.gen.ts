@@ -5245,10 +5245,10 @@ export interface components {
             /** @description 文件的；其余为空 */
             path: string;
             /**
-             * @description missing 没有这个文件、没有 journalctl、没有 Docker 或那时没有在跑；denied 采集器的用户没有权限；driver 那台机器的 Docker 不把容器的日志写成文件
+             * @description missing 没有这个文件、没有 journalctl、没有 Docker 或那时没有在跑；denied 采集器的用户没有权限；not_allowed 这个文件没有去读，在那台机器上跑安装命令的时候没有点名，要再跑一次；driver 那台机器的 Docker 不把容器的日志写成文件
              * @enum {string}
              */
-            state: "ok" | "missing" | "denied" | "driver";
+            state: "ok" | "missing" | "denied" | "not_allowed" | "driver";
         };
         MachineScriptCounts: {
             /** @description 自己加的几个，不含系统自带的 */

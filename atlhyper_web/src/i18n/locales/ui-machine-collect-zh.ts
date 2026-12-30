@@ -13,7 +13,7 @@ export const machineCollectZh = {
   apps: "应用的链路（OpenTelemetry）",
   appsHint: "应用接了 OpenTelemetry 的才用得上：在这台机器上开一个口（4318 与 4317，让人占了会换一个），应用往那里送，服务、链路、错误和应用自己的日志就看得到。只有这台机器和它上面的容器连得到，不对外。",
   files: "另外的日志文件",
-  filesHint: "写绝对路径，一行一条，可以带 *，例如 /var/log/backup/*.log。它用的是低权限用户，读不了的会在机器页上写出来。",
+  filesHint: "写绝对路径，一行一条，可以带 *，例如 /var/log/backup/*.log。它用的是低权限用户，读不了的会在机器页上写出来。装好以后才加的，要在那台机器上再跑一次命令才会读：它只读跑命令时点名的文件。去掉的马上就不读。",
   problems: {
     file_path: "{path} 不行：要写绝对路径，不能有 .. ，* 只能写在目录下面。",
     file_not_log: "{path} 不行：/proc、/sys、/dev 下面的不是日志文件。",
@@ -31,10 +31,12 @@ export const machineCollectZh = {
   rerun: "在 {name} 上再跑一次这条命令，才照新的收。令牌和地址用它原来的，不用再填。",
   /** 保存之后：那台机器自己会换上，不用跑命令 */
   switching: "不用再跑命令：{name} 一分钟内自己换上；它现在关着的话，开机以后换。要多给权限才收得到的，机器页上会写出来，并给出命令。",
+  /** 保存之后，里面有新加的文件：那台机器只读跑命令时点名的 */
+  addedFiles: "新加的文件，要在 {name} 上再跑一次这条命令才会读：它只读跑命令时点名的文件，主控说了不算。别的改动一分钟内自己换上，不用等。",
   /** 保存过、它还没有说换上了 */
   switchingLine: "收什么刚改过，{name} 一分钟内自己换上，不用跑命令。现在还照原来的收。",
   /** 再跑一次命令是为了给权限，或收回用不着的 */
-  permission: "现在选的，{name} 上给过的权限不够，或有一样用不着了，要再跑一次命令：",
+  permission: "现在选的，{name} 上还没有全准许，或给过的有一样用不着了，要再跑一次命令：",
   /** 还是早先那种装法 */
   officialPrograms: "{name} 上还是早先的装法（几个程序、几个服务），照样能用。再跑一次命令就换成现在的一个程序：更省内存，以后改收什么也不用再跑命令。存着没送完的接着送，不会丢。",
   outdated: "要再跑一次命令",
@@ -45,11 +47,11 @@ export const machineCollectZh = {
   said: { metrics: "指标、脚本", logs: { warning: "系统日志（警告以上）", all: "系统日志（全部）", off: "" } satisfies Record<MachineCollect["logs"], string>, docker: "Docker 容器", apps: "应用的链路", files: "{n} 条日志文件" },
   /** 读不了的 */
   unread: {
-    timers: { ok: "", missing: "", denied: "systemd 定时器看不到：这台机器的系统总线不让读。cron 里加了 atlhyper-run 的照样看得到", driver: "" },
-    logs: { ok: "", missing: "系统日志收不了：这台机器上没有 journalctl", denied: "系统日志收不了：systemd-journal 这个组读不了", driver: "" },
-    docker: { ok: "", missing: "没有看到容器：Docker 没有在跑，或没有装", denied: "看不了容器：没有能用 Docker 套接字的 docker 组", driver: "" },
-    container_logs: { ok: "", missing: "", denied: "", driver: "容器的日志收不了：这台机器的 Docker 不把日志写成文件（日志驱动不是 json-file）" },
-    apps: { ok: "", missing: "", denied: "应用的链路收不了：在那台机器上开不了口，4318、14318、24318（或 4317、14317、24317）都让人占了", driver: "" },
-    file: { ok: "", missing: "{path}：还没有这个文件，有了就会读", denied: "{path}：没有权限读。让别的用户也读得到，或在 Debian、Ubuntu 上归到 adm 组", driver: "" },
+    timers: { ok: "", missing: "", denied: "systemd 定时器看不到：这台机器的系统总线不让读。cron 里加了 atlhyper-run 的照样看得到", not_allowed: "", driver: "" },
+    logs: { ok: "", missing: "系统日志收不了：这台机器上没有 journalctl", denied: "系统日志收不了：systemd-journal 这个组读不了", not_allowed: "", driver: "" },
+    docker: { ok: "", missing: "没有看到容器：Docker 没有在跑，或没有装", denied: "看不了容器：没有能用 Docker 套接字的 docker 组", not_allowed: "", driver: "" },
+    container_logs: { ok: "", missing: "", denied: "", not_allowed: "", driver: "容器的日志收不了：这台机器的 Docker 不把日志写成文件（日志驱动不是 json-file）" },
+    apps: { ok: "", missing: "", denied: "应用的链路收不了：在那台机器上开不了口，4318、14318、24318（或 4317、14317、24317）都让人占了", not_allowed: "", driver: "" },
+    file: { ok: "", missing: "{path}：还没有这个文件，有了就会读", denied: "{path}：没有权限读。让别的用户也读得到，或在 Debian、Ubuntu 上归到 adm 组", not_allowed: "{path}：还没有收，要在那台机器上再跑一次命令。它只读跑命令时点名的文件", driver: "" },
   } satisfies Record<MachineRead["what"], Record<MachineRead["state"], string>>,
 };

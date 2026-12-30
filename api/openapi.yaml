@@ -12232,8 +12232,8 @@ components:
         path: { type: string, description: 文件的；其余为空 }
         state:
           type: string
-          enum: [ok, missing, denied, driver]
-          description: missing 没有这个文件、没有 journalctl、没有 Docker 或那时没有在跑；denied 采集器的用户没有权限；driver 那台机器的 Docker 不把容器的日志写成文件
+          enum: [ok, missing, denied, not_allowed, driver]
+          description: missing 没有这个文件、没有 journalctl、没有 Docker 或那时没有在跑；denied 采集器的用户没有权限；not_allowed 这个文件没有去读，在那台机器上跑安装命令的时候没有点名，要再跑一次；driver 那台机器的 Docker 不把容器的日志写成文件
     MachineScriptCounts:
       type: object
       additionalProperties: false
