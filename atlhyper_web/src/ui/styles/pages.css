@@ -619,7 +619,7 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .if-line{display:block} .if-line + .if-line{margin-top:3px} .ed-link.if-wrap{white-space:normal}
 /* 原因 */
 .if-cause{padding:18px 20px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px} .if-cause > h2{font:600 18px/1.4 var(--f-ui);text-wrap:balance} .if-cause.planned{background:var(--acc-bg)}
-.if-cause .ed-line{margin-top:6px} .if-cause.planned .ed-line li u{background:none} .if-cause .inv-lastfail{margin-bottom:0;font-size:13px}
+.if-cause .inv-lastfail{margin-bottom:0;font-size:13px}
 .if-why dd.sub > b{font-weight:600;color:var(--fg)}
 .if-why{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 14px} :root:is(:lang(ja),:lang(en)) .if-why{grid-template-columns:96px minmax(0,1fr)}
 .if-why dt{color:var(--fg3);font-size:13px;line-height:26px} .if-why dd{min-width:0;font:600 17px/1.55 var(--f-ui);letter-spacing:-.005em;overflow-wrap:anywhere} .if-why dd.long{font:500 15px/1.7 var(--f-ui);letter-spacing:0} .if-why dd.sub{font:400 14.5px/1.7 var(--f-ui);letter-spacing:0}

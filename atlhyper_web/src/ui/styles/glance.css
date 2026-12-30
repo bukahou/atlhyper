@@ -55,7 +55,6 @@ select.chip{appearance:none;cursor:pointer}
 .g-basis .ed-link{align-self:start;white-space:nowrap;font-size:12.5px}
 .g-rest > summary{cursor:pointer;color:var(--fg3);font-size:12.5px;padding:8px 0 0}
 .g-rest .g-basis{margin-top:8px}
-.g-why .ed-line{margin-top:16px}
 .g-todo{counter-reset:g;display:grid;gap:14px;list-style:none;padding:0}
 .g-todo > li{counter-increment:g;display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;font-size:13.5px}
 .g-todo > li::before{content:counter(g);width:20px;height:20px;border-radius:50%;background:var(--hover);color:var(--fg2);font:500 11.5px/20px var(--f-mono);text-align:center;margin-top:1px}

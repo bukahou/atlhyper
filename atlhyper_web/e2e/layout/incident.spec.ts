@@ -92,6 +92,13 @@ test("没查过、正在查的：标题说过的不在「为什么」里再说�
   expect((await why.innerText()).split("3.5.6-abc1234")).toHaveLength(2);
 });
 
+test("什么都没记下的旧事件，标题说不出是什么事：在「为什么」里照旧按证据写一句", async ({ page: p, app, backend, t }) => {
+  use(backend, "node");
+  backend.on("GET /api/v2/aiops/incidents/{id}", { ...incidentDetail, what: null, showcase: [] });
+  await app.open(page);
+  await expect(p.locator("#incident-investigation .if-why", { hasText: t.ui.incidentPage.main.known })).toContainText(t.aiops.detail.signalName.apm_latency);
+});
+
 test("影响：失败了几个请求只写在标题下面，收起的那一块写副本与重启", async ({ page: p, app, t }) => {
   await app.open(page);
   const fold = p.locator("details.if-fold", { hasText: t.ui.glance.folds.effects });
