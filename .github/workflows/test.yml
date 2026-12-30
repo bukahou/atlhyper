@@ -18,7 +18,8 @@
 ##   - 轻的：编译、vet、go test -short、接口对账、类型与 lint、前端单测、页面导出并编得进主控
 ##   - 全部：Go 测试改成带竞态检测，另加重的 Go 测试（模拟集群、数据库一版一版升级）与浏览器测试，都拆成几份同时跑；
 ##     再加真的环境里跑的：查询在真的 ClickHouse 上各跑一遍；三种入口各起一个真的 k3s，装上现在这份代码，对数；
-##     再起一个，把流水线那台机器自己当成外面的机器，照页面给的命令装上、断网、吊销、拿掉
+##     再起一个，把流水线那台机器自己当成外面的机器，照页面给的命令装上、断网、吊销、拿掉；
+##     在一台 Mac 上编出 Mac 用的 Agent，跑它的测试，读出来的与系统自带的命令对一遍
 ##   go test -short 跳过的正好是 tools/checkplan heavy 跑的那些，没有哪个两边都不跑（tools/checkplan 的测试核对）
 ##
 ## Go 的缓存只由 go 那个 job 存（它编的最全）；别的 job 用 setup-go 时键相同，已经有了就不再存。
@@ -53,9 +54,9 @@ on:
         type: string
         default: ""
       real:
-        description: 只在真的环境里跑这一种（clusters = 每一种 k3s 都跑；machine = 外面的机器）；空 = 照常跑测试
+        description: 只在真的环境里跑这一种（clusters = 每一种 k3s 都跑；machine = 外面的机器；mac = Mac 上的 Agent）；空 = 照常跑测试
         type: choice
-        options: ["", clickhouse, clusters, traefik, ingress-nginx, cilium, machine]
+        options: ["", clickhouse, clusters, traefik, ingress-nginx, cilium, machine, mac]
         default: ""
       steps:
         description: '只和 real=machine 一起用：外面的机器只跑名字对得上的几步（正则，如 登记|从网页更新），前面要靠的几步也要写上；空 = 每一步都跑'
@@ -258,7 +259,7 @@ jobs:
   # 三种入口的 k3s 用的镜像：与发布用同一份 Dockerfile，只存成文件交给下面，不推到任何地方
   cluster-images:
     name: images for real clusters (${{ matrix.service }})
-    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mac' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -327,7 +328,7 @@ jobs:
   clusters:
     name: real k3s with ${{ matrix.entry }}
     needs: cluster-images
-    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mac' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -376,6 +377,42 @@ jobs:
       - name: State of the cluster
         if: failure()
         run: tools/realcluster/state.sh
+
+  # 外面的机器里的 Mac：读 Mac 要系统库，程序只有在 Mac 上编得出来。
+  # ⛔ 只用标准的机器（对公开仓库不收费），不用名字带 -large、-xlarge 的
+  mac:
+    name: agent on macOS
+    if: ${{ !inputs.seeds && (inputs.real == 'mac' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0" # 编出来的在哪一版以上的 macOS 上跑得起来：Go 1.27 要的就是它
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false # Mac 的缓存另占一份，会把 Linux 几个 job 共用的那一份挤掉
+
+      - name: Build
+        run: |
+          go build -o "$RUNNER_TEMP/atlhyper-agent" ./cmd/atlhyper_agent
+          file "$RUNNER_TEMP/atlhyper-agent" | grep arm64
+          otool -l "$RUNNER_TEMP/atlhyper-agent" | grep "minos $MACOSX_DEPLOYMENT_TARGET"
+          "$RUNNER_TEMP/atlhyper-agent" version
+
+      - name: Vet
+        run: go vet ./atlhyper_agent/... ./cmd/atlhyper_agent
+
+      # 总内存、可用内存、磁盘、网卡、负载、开机时刻、核数，与 sysctl、vm_stat、df、netstat、iostat 说的对一遍；两边的数都在日志里
+      - name: Compare with what the system says
+        run: go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics
+
+      - name: Test
+        run: go test -count=1 -timeout 20m ./atlhyper_agent/... ./cmd/atlhyper_agent ./model_v3/machine
 
   web:
     name: web types, lint & unit tests
