@@ -87,7 +87,16 @@ func TestRealCluster(t *testing.T) {
 	})
 	t.Run("一个入口全在失败时报得出来，只报它", func(t *testing.T) { failing(t, c) })
 	t.Run("AtlHyper 自己没有重启，用了多少内存", func(t *testing.T) { ownPods(t) })
-	t.Run("正常重启 Station，收到的一条不少", func(t *testing.T) { stationRestart(t) })
+	var via map[string]map[string]string
+	t.Run("应用先交给本节点的 Agent，是哪个 Pod 认得对", func(t *testing.T) { via = viaAgent(t, c) })
+	t.Run("不是这台节点上来的连不进去", refusesOutside)
+	t.Run("正常重启 Station，收到的一条不少，应用照常送的也不少", func(t *testing.T) { restartWhileSending(t, c) })
+	t.Run("改成直接送 Station，写进库里的一个字不差", func(t *testing.T) {
+		if via == nil {
+			t.Skip("经过 Agent 的那一次没有数据")
+		}
+		sameWhenSentDirectly(t, c, via)
+	})
 }
 
 // turnOnNginx ingress-nginx 默认不开指标：体检要说出来，给的那一行要真的跑得通、跑完就有数

@@ -4,7 +4,7 @@ export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 kubectl get pod,service,ingress --all-namespaces --output wide
 kubectl get events --all-namespaces --field-selector type=Warning --sort-by=.lastTimestamp | tail -40 | cut -c1-400
 kubectl top pod --all-namespaces --containers
-for namespace in atlhyper shop relay ingress-nginx kube-system; do
+for namespace in atlhyper shop relay hosted ingress-nginx kube-system; do
   for pod in $(kubectl --namespace "$namespace" get pod --output name); do
     echo "--- $namespace $pod"
     kubectl --namespace "$namespace" describe "$pod" | grep -E "Restart Count|Reason|Exit Code|Warning"
