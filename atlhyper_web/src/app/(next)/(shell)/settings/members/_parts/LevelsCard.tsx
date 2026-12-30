@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { permissionTableQuery } from "@/queries/admin";
-import { Card } from "@/ui/primitives/layout";
+import { FoldCard } from "@/ui/primitives/FoldCard";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
@@ -17,11 +17,12 @@ export function LevelsCard() {
   const describe: Record<number, string> = { 0: r.memberDescription, 1: r.viewerDescription, 2: r.operatorDescription, 3: r.adminDescription };
   const label = (perm: string) => (r.permissionLabels as Record<string, string>)[perm] ?? perm;
   return (
-    <Card title={m.levels} aside={<span>{m.levelsAside}</span>}>
+    <FoldCard title={m.levels} summary={m.levelsAside}>
       <QueryBlock query={table}>
         {(pt) => (
           <Table
             label={m.levels}
+            stack
             columns={[
               { key: "level", header: m.colLevel, width: "130px" },
               { key: "desc", header: "", width: "minmax(200px,1.4fr)", wrap: true },
@@ -38,6 +39,6 @@ export function LevelsCard() {
           />
         )}
       </QueryBlock>
-    </Card>
+    </FoldCard>
   );
 }

@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test";
 import { LANGUAGES, LANGUAGE_NAMES } from "@/i18n/language-preference";
 import { paths } from "@/ui/paths";
+import { sessionData } from "../data/session";
 import { settingsData } from "../data/settings";
 import { expect, test } from "../support/test";
 
@@ -19,7 +20,7 @@ test("入口路径的域名一个一格、排成列，不连成一段", async ({
 });
 
 /** 手机上一行分几行写的几页 */
-const STACKED = [paths.notify(), paths.notify("recv"), paths.notify("rule"), paths.notify("cond"), paths.notify("silence"), paths.settings("clusters"), paths.settings("ai")];
+const STACKED = [paths.notify(), paths.notify("recv"), paths.notify("rule"), paths.notify("cond"), paths.notify("silence"), paths.settings("clusters"), paths.settings("ai"), paths.settings("members"), paths.codeSettings(), paths.settings("audit")];
 
 /** 表格里每一行最右边的那一格都在卡片里：不用横着滚就看得到、点得到 */
 const cutOffRight = (page: Page) =>
@@ -100,4 +101,47 @@ test("AI：用了多少、能做到哪一步在最前；什么时候会跑平时
   backend.on("GET /api/v2/ai/providers", { ...base, providers: [] });
   await app.open(paths.settings("ai"));
   expect((await titles()).slice(0, 3)).toEqual([a.models, t.ui.credentials.keys.title, a.usage]);
+});
+
+test("成员：右上角是加成员，新建服务账号在它自己那一块；四个等级平时一行，点开看全", async ({ page: p, app, t }) => {
+  const m = t.ui.members;
+  await app.open(paths.settings("members"));
+  await expect(p.locator(".ph").getByRole("button", { name: m.addMembers })).toBeVisible();
+  await expect(p.locator("section.card", { has: p.getByRole("heading", { name: m.accounts }) }).getByRole("button", { name: m.newServiceAccount })).toBeVisible();
+  await expect(p.getByRole("table", { name: m.levels })).toHaveCount(0);
+  await p.getByRole("button", { name: m.levels }).click();
+  await expect(p.getByRole("table", { name: m.levels }).locator(".tr:not(.th)")).toHaveCount(4);
+});
+
+test("我的账号：退出别处的登录放在最后；连着程序时连接的步骤收成一行，没连过的摊开着", async ({ page: p, app, backend, t }) => {
+  const h = t.ui.programs.how;
+  await app.open(paths.account());
+  const y = async (text: string) => (await p.getByText(text, { exact: true }).first().boundingBox())!.y;
+  expect(await y(t.ui.account.otherLogins.title)).toBeGreaterThan(await y(h.title));
+  await expect(p.getByText(h.webSteps[0])).toHaveCount(0);
+  await p.getByRole("button", { name: h.title }).click();
+  await expect(p.getByText(h.webSteps[0])).toBeVisible();
+  const KEY = "GET /api/v2/auth/account/programs";
+  backend.on(KEY, { ...sessionData[KEY], data: { ...sessionData[KEY].data, programs: [] } });
+  await app.open(paths.account());
+  await expect(p.getByText(h.webSteps[0])).toBeVisible();
+});
+
+test("代码来源：怎么补平时一行，点开看全；断开 GitHub 放在卡片最后，不在最上面", async ({ page: p, app, t }) => {
+  await app.open(paths.codeSettings());
+  const rows = p.getByRole("table", { name: t.ui.codeSources.tabs.services }).locator(".tr:not(.th)");
+  for (const row of await rows.all()) expect((await row.boundingBox())!.height).toBeLessThan(110);
+  await expect(rows.first()).toContainText(t.ui.codeSources.state.partial); // 缺的在前（后端排）
+  await app.open(paths.codeSettings("github"));
+  const off = (await p.getByRole("button", { name: t.ui.github.disconnect }).boundingBox())!;
+  expect(off.y).toBeGreaterThan((await p.getByText(t.ui.github.accessValue).boundingBox())!.y);
+});
+
+test("审计：做了什么、对谁做的写得全；关于：先是各部分好不好，再是版本", async ({ page: p, app, t }) => {
+  await app.open(paths.settings("audit"));
+  const cut = await p.getByRole("table", { name: t.ui.audit.title }).locator(".tr:not(.th) > span").evaluateAll((cells) => cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent));
+  expect(cut).toEqual([]);
+  await app.open(paths.settings("about"));
+  const [parts, versions] = await Promise.all([t.ui.about.components, t.ui.about.versions].map(async (name) => (await p.getByRole("heading", { name, exact: true }).boundingBox())!.y));
+  expect(parts).toBeLessThan(versions);
 });

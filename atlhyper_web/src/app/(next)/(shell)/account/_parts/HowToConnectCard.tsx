@@ -1,9 +1,11 @@
 "use client";
 
 /** 怎么用 Claude 连上来：在程序里填的地址、网页版的几步、Claude Code 的一条命令。没打开 MCP 入口的安装照实说 */
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { ownProgramsQuery } from "@/queries/programs";
+import { FoldCard } from "@/ui/primitives/FoldCard";
 import { Card, CardBody, Note } from "@/ui/primitives/layout";
 import { CopyLine } from "@/ui/primitives/CopyLine";
 import { LoadingLines } from "@/ui/states/LoadingLines";
@@ -17,7 +19,7 @@ export function HowToConnectCard({ userId }: { userId: number }) {
   const query = useQuery(ownProgramsQuery(userId));
   const data = query.data;
   return (
-    <Card className="c12" title={h.title} aside={<span>{h.aside}</span>}>
+    <Frame title={h.title} aside={h.aside} connected={(data?.programs.length ?? 0) > 0}>
       {!data && !query.isError && <LoadingLines lines={3} />}
       {query.isError && !data && <CardBody><Note tone="warn">{t.ui.programs.list.loadFailed}</Note></CardBody>}
       {data && <CardBody>
@@ -44,6 +46,11 @@ export function HowToConnectCard({ userId }: { userId: number }) {
           <Note>{h.off}</Note>
         )}
       </CardBody>}
-    </Card>
+    </Frame>
   );
+}
+
+/** 已经连着程序的人很少再看步骤：收成一行；还没连过的摊开着 */
+function Frame({ title, aside, connected, children }: { title: string; aside: string; connected: boolean; children: ReactNode }) {
+  return connected ? <FoldCard title={title} summary={aside}>{children}</FoldCard> : <Card className="c12" title={title} aside={<span>{aside}</span>}>{children}</Card>;
 }

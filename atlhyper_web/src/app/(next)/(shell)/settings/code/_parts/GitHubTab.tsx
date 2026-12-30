@@ -12,6 +12,7 @@ import { useI18n } from "@/i18n/context";
 import { connectGitHubMutation, disconnectGitHubMutation, githubConnectionQuery, githubReposQuery } from "@/queries/github";
 import { MOCK_AUTHORIZED_REPOS, MOCK_GITHUB_CONNECTION } from "@/mock/github/data";
 import { Btn, Tag } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
 import { AiLine, Card, Kv } from "@/ui/primitives/layout";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -38,26 +39,25 @@ export function GitHubTab({ demo, canManage }: { demo: boolean; canManage: boole
       },
       onError: failed,
     });
-  const action = !canManage ? (
-    <LockedAction need="github.manage">{g.disconnect}</LockedAction>
-  ) : connection.data === undefined || !configured ? undefined : connected ? (
-    <Btn small onClick={() => setConfirmDisconnect(true)}>{g.disconnect}</Btn>
-  ) : (
-    <Btn small variant="primary" onClick={startConnect} disabled={connect.isPending}>{g.connect}</Btn>
-  );
+  // 还没连：连接放在最前面那条上；连着时断开放在卡片最后
+  const connectButton = canManage && configured && !connected && <Btn small variant="primary" onClick={startConnect} disabled={connect.isPending}>{g.connect}</Btn>;
+  const disconnectButton = canManage ? <Btn small variant="ghost" onClick={() => setConfirmDisconnect(true)}>{g.disconnect}</Btn> : <LockedAction need="github.manage">{g.disconnect}</LockedAction>;
 
   const body = (c: Connection, list: Parameters<typeof ReposCard>[0]["repos"] | null) => (
     <>
-      <AiLine action={action}>
-        <b>{g.lead}</b>
-        {t.ui.join.sentence}
-        {g.leadBody}
-      </AiLine>
-      <Card title={g.connection} aside={<span>{g.connectionAside}</span>}>
+      {!c.connected && (
+        <AiLine action={connectButton}>
+          <b>{g.lead}</b>
+          {t.ui.join.sentence}
+          {g.leadBody}
+        </AiLine>
+      )}
+      <Card title={g.connection} aside={<><span>{g.connectionAside}</span>{c.connected && <Hint><b className="w5">{g.lead}</b>{t.ui.join.sentence}{g.leadBody}</Hint>}</>}>
         <div className="card-bd">
           {!c.configured ? (
             <p className="sm mut">{g.notConfiguredHint}</p>
           ) : c.connected ? (
+            <>
             <Kv
               rows={[
                 [g.status, <Tag tone="ok" key="s">{g.connected}</Tag>],
@@ -65,6 +65,8 @@ export function GitHubTab({ demo, canManage }: { demo: boolean; canManage: boole
                 [g.access, g.accessValue],
               ]}
             />
+            <div className="row gh-end"><span className="end">{disconnectButton}</span></div>
+            </>
           ) : (
             <p className="sm mut">{g.notConnectedHint}</p>
           )}

@@ -75,6 +75,7 @@ html:is(:lang(ja),:lang(en)) .mt{grid-template-columns:46px 1fr 34px} html:is(:l
 .sug span{grid-column:2;font-size:12px;color:var(--fg3)}
 .askn-h{font:600 12.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.06em;margin-top:22px}
 .recent{display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:13.5px}
+@media(max-width:640px){.recent{flex-wrap:wrap;align-items:flex-start;gap:4px 10px} .recent b{flex:1 1 calc(100% - 40px);white-space:normal!important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2} .recent span{margin-left:24px!important}}
 .recent + .recent{border-top:1px solid var(--line)}
 .recent:hover{background:var(--raised)}
 .recent .ic{color:var(--accent);flex:none} .recent b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .recent span{margin-left:auto;font-size:12px;color:var(--fg3);white-space:nowrap;flex:none}

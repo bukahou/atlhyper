@@ -1,9 +1,7 @@
 /* 成员名单：停用的那一行字暗一点（用浅一级的字色，⛔ 不用透明度：小字会看不清）；一行右边的「⋯」与它的菜单 */
 .tr.dim b,.tr.dim .two span,.tr.dim .input.sel{color:var(--fg3)}
 .members .tr:not(.th){padding-block:6px} .members .two .warn{color:var(--warn);white-space:normal}
-@media(max-width:900px){.members .tbl{min-width:720px}} /* 几列加起来的最小宽度：窄屏上横着滚时每一行都画到头 */
-/* 横着滚时第一列（是谁）留在左边；撑满整行的高，不让滚过来的几列从上下露出来 */
-@media(max-width:900px){.members .tr > :first-child{position:sticky;left:0;z-index:1;align-self:stretch;display:grid;align-content:center;margin-left:-16px;padding-left:16px;background:var(--surface)}}
+@media(min-width:761px) and (max-width:900px){.members .tbl{min-width:720px}} /* 几列加起来的最小宽度：横着滚时每一行都画到头；再窄就一行分几行写 */
 .btn.more{min-width:34px;justify-content:center;font-size:15px;line-height:1}
 .pop.menu{width:auto;min-width:200px;max-width:min(270px,calc(100vw - 24px));padding:5px;gap:0;border-radius:10px}
 .pop.menu button,.pop.menu a{display:block;width:100%;padding:7px 10px;border:0;border-radius:7px;background:none;text-align:left;font-size:13px;cursor:pointer}
@@ -20,3 +18,4 @@
 @media(max-width:760px){.account-mails li{grid-template-columns:minmax(0,1fr)}}
 /* 提示里告诉一件事的（验证码寄出去了） */
 .mnote.acc{color:var(--fg2);background:var(--acc-bg);border-radius:9px;padding:9px 11px} .mnote.acc .ic{color:var(--accent)}
+.members .two small.mono{white-space:normal;overflow-wrap:anywhere}

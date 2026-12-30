@@ -115,6 +115,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(rows.first()).toContainText("claude.ai");
         await expect(rows.nth(1)).toContainText(p.list.neverUsed);
         await expect(page.getByText(p.list.aside)).toBeVisible();
+        await page.getByRole("button", { name: p.how.title }).click(); // 已经连着程序：步骤平时收成一行
         for (const step of [...p.how.webSteps, p.how.codeSteps[1], p.how.others]) await expect(page.getByText(step!)).toBeVisible();
         await expect(page.getByText("claude mcp add --transport http atlhyper https://atlhyper.example.com/mcp")).toBeVisible();
         await expectFits(page);

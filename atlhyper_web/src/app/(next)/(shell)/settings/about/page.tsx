@@ -64,6 +64,15 @@ function AboutView({ about, webVersion }: { about: AboutResponse; webVersion: st
     fill(a.codes[c.detail.code], aboutDetailParams(c.detail.params as Record<string, unknown>, t.ui.pops.signals, { uptime, since, listSep: t.ui.join.list }));
   return (
     <>
+      <Card title={a.components} aside={<span>{a.componentsAside}</span>}>
+        {about.components.map((c) => (
+          <div className={`inc${c.state === "ok" ? " done" : ""}`} key={c.key}>
+            <Dot tone={TONE[c.state]} />
+            <b>{keyLabel(c.key)}</b>
+            <span>{detailText(c)}</span>
+          </div>
+        ))}
+      </Card>
       <Card title={a.versions}>
         <div className="card-bd">
           <Kv
@@ -79,15 +88,6 @@ function AboutView({ about, webVersion }: { about: AboutResponse; webVersion: st
             ]}
           />
         </div>
-      </Card>
-      <Card title={a.components} aside={<span>{a.componentsAside}</span>}>
-        {about.components.map((c) => (
-          <div className={`inc${c.state === "ok" ? " done" : ""}`} key={c.key}>
-            <Dot tone={TONE[c.state]} />
-            <b>{keyLabel(c.key)}</b>
-            <span>{detailText(c)}</span>
-          </div>
-        ))}
       </Card>
     </>
   );
