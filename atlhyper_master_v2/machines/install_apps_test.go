@@ -143,8 +143,8 @@ func TestInstallScript_RemoveLeavesOthersAlone(t *testing.T) {
 	}
 	others := []string{"/etc/systemd/system/node-exporter.service", "/etc/systemd/system/node_exporter.service", "/etc/systemd/system/otelcol-contrib.service", "/usr/local/bin/node_exporter", "/usr/bin/otelcol-contrib",
 		"/etc/otelcol-contrib/config.yaml", "/var/lib/node_exporter/textfile/a.prom", "/opt/node_exporter/node_exporter", "/var/lib/atlhyper-other/x"}
-	ours := []string{"/etc/systemd/system/atlhyper-machine-node-exporter.service", "/etc/systemd/system/atlhyper-machine-collector.service", "/etc/systemd/system/atlhyper-machine-docker.service", "/etc/systemd/system/atlhyper-machine-apps.service", "/etc/systemd/system/atlhyper-machine-agent.service",
-		"/opt/atlhyper-machine/bin/atlhyper-agent", "/etc/atlhyper-machine/connection.env", "/var/lib/atlhyper-machine/x", "/var/lib/private/atlhyper-machine-apps/x", "/var/lib/atlhyper-machine-docker/x", "/var/lib/atlhyper-machine-runs/root/a.prom", "/usr/local/bin/atlhyper-run"}
+	ours := []string{"/etc/systemd/system/atlhyper-machine-node-exporter.service", "/etc/systemd/system/atlhyper-machine-collector.service", "/etc/systemd/system/atlhyper-machine-docker.service", "/etc/systemd/system/atlhyper-machine-apps.service", "/etc/systemd/system/atlhyper-machine-agent.service", "/etc/systemd/system/atlhyper-machine-update.service", "/etc/systemd/system/atlhyper-machine-update.path",
+		"/opt/atlhyper-machine/bin/atlhyper-agent", "/opt/atlhyper-machine/trying", "/opt/atlhyper-machine/outcome", "/etc/atlhyper-machine/connection.env", "/var/lib/atlhyper-machine/x", "/var/lib/private/atlhyper-machine-apps/x", "/var/lib/atlhyper-machine-docker/x", "/var/lib/atlhyper-machine-runs/root/a.prom", "/usr/local/bin/atlhyper-run"}
 	put := func() {
 		for _, file := range append(others, ours...) {
 			if err := os.MkdirAll(filepath.Dir(root+file), 0o755); err != nil {

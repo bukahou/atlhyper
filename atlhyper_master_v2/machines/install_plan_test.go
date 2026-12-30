@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
+	"AtlHyper/atlhyper_agent/replace"
 )
 
 // planRun 只跑安装脚本里「看要收的读不读得了」那一段：问主控、起临时服务的两处换成假的，别的照原样跑
@@ -120,6 +121,62 @@ func TestInstallScript_Unit(t *testing.T) {
 	}
 	if !strings.Contains(between(t, script, "add_user() {", "\n}\n"), `useradd --system `) || !strings.Contains(between(t, script, "remove_everything() {", "\n}\n"), `userdel "$AGENT_USER"`) {
 		t.Error("加了用户要有拿掉的那一步")
+	}
+}
+
+// 换程序的那个服务是 root 的：没有网络、不给参数与环境变量，只有放程序的地方写得了；平时不跑，有请求、换到一半停过才起
+func TestInstallScript_UpdateUnits(t *testing.T) {
+	script := string(InstallScript())
+	service := between(t, script, `cat >"$work/$UPDATE_UNIT" <<UNIT`, "\nUNIT\n")
+	for _, line := range []string{"Type=oneshot", "ExecStart=$PROGRAMS/bin/atlhyper-agent replace", "NoNewPrivileges=yes", "ProtectSystem=strict", "ReadWritePaths=$PROGRAMS -$RUNTIME", "PrivateNetwork=yes", "RestrictAddressFamilies=AF_UNIX"} {
+		if !strings.Contains(service, "\n"+line+"\n") && !strings.HasSuffix(service, "\n"+line) {
+			t.Errorf("服务里没有 %s", line)
+		}
+	}
+	for _, no := range []string{"Environment", "User=", "WantedBy"} {
+		if strings.Contains(service, no) {
+			t.Errorf("服务里不该有 %s", no)
+		}
+	}
+	places := replace.Installed
+	path := strings.NewReplacer("$RUNTIME", places.Runtime, "$PROGRAMS", places.Programs).Replace(between(t, script, `cat >"$work/$UPDATE_PATH" <<UNIT`, "\nUNIT\n"))
+	for _, line := range []string{"PathExists=" + places.Request(), "PathExists=" + places.Trying(), "Unit=$UPDATE_UNIT"} {
+		if !strings.Contains(path, "\n"+line+"\n") {
+			t.Errorf("等着的那一个没有 %s：%s", line, path)
+		}
+	}
+	for variable, want := range map[string]string{"PROGRAMS": places.Programs, "STATE": places.State, "RUNTIME": places.Runtime, "AGENT_UNIT": replace.AgentUnit} {
+		if !regexp.MustCompile(`(?m)^` + variable + `=` + regexp.QuoteMeta(want) + `( |$)`).MatchString(script) {
+			t.Errorf("脚本与程序说的不是同一个：%s", want)
+		}
+	}
+	if places.Program() != places.Programs+"/bin/atlhyper-agent" {
+		t.Errorf("程序在 %s", places.Program())
+	}
+}
+
+// 不想从网页更新的：关掉以后不装那个服务，以后再更新也记得；要再打开得明说
+func TestInstallScript_RemoteUpdatesCanBeTurnedOff(t *testing.T) {
+	for name, tc := range map[string]struct{ before, args, want string }{
+		"平常":     {"", "", "ready 2"},
+		"关掉":     {"ATLHYPER_UPDATES=ready", "--no-remote-updates", "off 0"},
+		"以前关掉过":  {"ATLHYPER_GRANTED=\nATLHYPER_UPDATES=off", "", "off 0"},
+		"再打开":    {"ATLHYPER_UPDATES=off", "--remote-updates", "ready 2"},
+		"早先的没有写": {"ATLHYPER_GRANTED=", "", "ready 2"},
+	} {
+		root := t.TempDir()
+		if err := os.WriteFile(filepath.Join(root, "agent.env"), []byte(tc.before+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		said := runPart(t, string(InstallScript()), "SETTINGS="+root+"\nwork=$(mktemp -d "+root+"/work.XXXX)\nplan() { :; }\ndocker_address() { :; }\ngranted='' to=x token=y\nparse_arguments "+tc.args+`
+decide_updates
+write_settings
+write_update_units
+echo "$(sed -n 's/^ATLHYPER_UPDATES=//p' "$work/settings/agent.env") $(ls "$work" | grep -c atlhyper-machine-update || true)"
+`)
+		if strings.TrimSpace(said) != tc.want {
+			t.Errorf("%s：%q，要 %q", name, said, tc.want)
+		}
 	}
 }
 

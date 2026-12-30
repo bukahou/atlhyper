@@ -5,6 +5,7 @@
 #   install:                                    sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_...
 #   update, with the address and token it has:  sudo sh atlhyper-machine.sh --update
 #   remove everything again:                    sudo sh atlhyper-machine.sh --remove
+#   without updates from the web UI:            add --no-remote-updates to one of the first two; --remote-updates allows them again
 #
 # The Agent is one program, run as one systemd service under a user of its own. It is downloaded from AtlHyper, from the address
 # above. It asks AtlHyper once a minute what to collect, sends everything there, and keeps on disk what cannot be sent. Nothing is
@@ -12,6 +13,11 @@
 #
 # What the service is allowed to do depends on what was chosen, see give_permissions below. It has no privileges at all, unless
 # containers were chosen: using the socket of Docker and reading its log files is as much as root may do.
+#
+# That service cannot replace its own program. When an administrator updates the machine in the web UI, it downloads the newer
+# program, and a second service, which is root and otherwise not running, puts it in place. That one trusts nobody but the signature:
+# it takes no commands and no addresses, only a newer program that the AtlHyper project has signed, and goes back to the one before
+# when the new one does not work. AtlHyper cannot make this machine run anything else, whoever controls it.
 #
 # A small command, atlhyper-run, notes the runs of scripts started by cron. Everything is in the places below, under names of its
 # own: a node_exporter or a Collector that is on this machine already is neither used nor touched, not when removing either.
@@ -29,6 +35,8 @@ RUN_COMMAND=/usr/local/bin/atlhyper-run
 UNITS=/etc/systemd/system
 AGENT_USER=atlhyper-machine # a system user that owns nothing and cannot log in
 AGENT_UNIT=atlhyper-machine-agent.service
+UPDATE_UNIT=atlhyper-machine-update.service # replaces the program; started by the next one, when there is something to do
+UPDATE_PATH=atlhyper-machine-update.path
 # Before there was one program, the Agent was made of these services. They are replaced; what they had not sent yet is taken over
 OLD_UNITS="atlhyper-machine-apps.service atlhyper-machine-docker.service atlhyper-machine-collector.service atlhyper-machine-node-exporter.service"
 
@@ -37,11 +45,11 @@ VERSION=@version@
 AGENT_SHA256_amd64=@sha256-amd64@
 AGENT_SHA256_arm64=@sha256-arm64@
 
-NEEDED_MB=700        # the program, its download, and up to 300 MB that has not been sent
+NEEDED_MB=800        # the program, two more copies while it is replaced, and up to 300 MB that has not been sent
 NEEDED_DOCKER_MB=400 # more with containers
 NEEDED_APPS_MB=200   # more with applications
 
-to='' token='' update='' remove='' work=''
+to='' token='' update='' remove='' updates='' work=''
 script=${ATLHYPER_SCRIPT:-$0} # what the user started; see use_latest_script
 
 say() { printf '%s\n' "$*"; }
@@ -53,7 +61,7 @@ fail() {
   exit 1
 }
 
-usage() { sed -n '2,17s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '2,23s/^# \{0,1\}//p' "$0"; }
 
 parse_arguments() {
   while [ $# -gt 0 ]; do
@@ -62,6 +70,8 @@ parse_arguments() {
       --token) [ $# -ge 2 ] || fail "--token needs a token"; token=$2; shift ;;
       --update) update=yes ;;
       --remove) remove=yes ;;
+      --remote-updates) updates=ready ;;
+      --no-remote-updates) updates=off ;;
       -h | --help) usage; exit 0 ;;
       *) fail "unknown option $1" "See: sh $script --help" ;;
     esac
@@ -252,12 +262,19 @@ docker_address() {
     tr ' ' '\n' | grep -E '^(10|172|192)(\.[0-9]{1,3}){3}$' | head -n 1 | sed 's/^/APPS_DOCKER=/' || true
 }
 
+# decide_updates: what was said this time, or else what was said before; allowed unless it was turned off
+decide_updates() {
+  if [ -z "$updates" ] && grep -qx 'ATLHYPER_UPDATES=off' "$SETTINGS/agent.env" 2>/dev/null; then updates=off; fi
+  updates=${updates:-ready}
+}
+
 write_settings() {
   mkdir -p "$work/settings"
   (umask 077; printf 'ATLHYPER_TO=%s\nATLHYPER_TOKEN=%s\n' "$to" "$token" >"$work/settings/connection.env")
   {
     say "ATLHYPER_GRANTED_FOR=$(plan revision)"
     say "ATLHYPER_GRANTED=$granted"
+    say "ATLHYPER_UPDATES=$updates"
     port_before APPS_HTTP_PORT
     port_before APPS_GRPC_PORT
     docker_address
@@ -300,6 +317,42 @@ WantedBy=multi-user.target
 UNIT
 }
 
+# The service that replaces the program is root: it writes where only root may. It has no network, takes no arguments and no settings.
+# It runs when the Agent asks for it, and after a start of the machine that interrupted it
+write_update_units() {
+  [ "$updates" = ready ] || return 0
+  cat >"$work/$UPDATE_UNIT" <<UNIT
+[Unit]
+Description=AtlHyper Agent: replaces its program with a newer one that is signed
+
+[Service]
+Type=oneshot
+ExecStart=$PROGRAMS/bin/atlhyper-agent replace
+TimeoutStartSec=20min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=$PROGRAMS -$RUNTIME
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=250M
+UNIT
+  cat >"$work/$UPDATE_PATH" <<UNIT
+[Unit]
+Description=AtlHyper Agent: waits until its program has to be replaced
+
+[Path]
+PathExists=$RUNTIME/update-request
+PathExists=$PROGRAMS/trying
+Unit=$UPDATE_UNIT
+
+[Install]
+WantedBy=paths.target
+UNIT
+}
+
 write_run_command() {
   cat >"$work/atlhyper-run" <<'ATLHYPER_RUN'
 @atlhyper-run.sh@
@@ -313,6 +366,7 @@ ATLHYPER_RUN
 set_modes() {
   chmod 755 "$work/settings"
   chmod 644 "$work/settings/"* "$work/$AGENT_UNIT"
+  if [ "$updates" = ready ]; then chmod 644 "$work/$UPDATE_UNIT" "$work/$UPDATE_PATH"; fi
   chmod 600 "$work/settings/connection.env"
   chmod 755 "$work/atlhyper-run"
   if [ -d "$work/new" ]; then chmod -R u=rwX,go=rX "$work/new"; fi
@@ -342,10 +396,18 @@ stop_old_services() {
   done
 }
 
+# stop_updates: whatever it is doing, the program that is put in place now is the one to use
+stop_updates() {
+  systemctl disable --now $UPDATE_PATH >/dev/null 2>&1 || true
+  systemctl stop $UPDATE_UNIT 2>/dev/null || true
+  rm -f "${UNITS:?}/$UPDATE_PATH" "${UNITS:?}/$UPDATE_UNIT" "${PROGRAMS:?}/trying" "${PROGRAMS:?}/bin/atlhyper-agent.next" "${PROGRAMS:?}/bin/atlhyper-agent.previous"
+}
+
 put_in_place() {
   say "Installing the AtlHyper Agent ..."
   set_modes
   add_user
+  stop_updates
   systemctl stop $AGENT_UNIT 2>/dev/null || true
   stop_old_services
   before=$(received_last)
@@ -356,16 +418,18 @@ put_in_place() {
   rm -rf "${SETTINGS:?}"
   mv "$work/settings" "$SETTINGS"
   mv "$work/$AGENT_UNIT" "$UNITS/"
+  if [ "$updates" = ready ]; then mv "$work/$UPDATE_UNIT" "$work/$UPDATE_PATH" "$UNITS/"; fi
   mkdir -p "$RUNS/root" "${RUN_COMMAND%/*}"
   chmod 755 "$RUNS" "$RUNS/root"
   mv "$work/atlhyper-run" "$RUN_COMMAND"
   # with SELinux, what was moved here keeps the label of where it was made
   if command -v restorecon >/dev/null 2>&1; then
-    restorecon -R "$PROGRAMS" "$SETTINGS" "$RUNS" "$RUN_COMMAND" "$UNITS/$AGENT_UNIT" 2>/dev/null || true
+    restorecon -R "$PROGRAMS" "$SETTINGS" "$RUNS" "$RUN_COMMAND" "$UNITS"/atlhyper-machine-* 2>/dev/null || true
   fi
   systemctl daemon-reload
   systemctl enable --quiet $AGENT_UNIT
   systemctl restart $AGENT_UNIT
+  if [ "$updates" = ready ]; then systemctl enable --quiet --now $UPDATE_PATH; fi
 }
 
 # ---------- what the Agent says about this machine ----------
@@ -404,6 +468,7 @@ say_what_is_collected() {
       denied) say "Not allowed to read $file. Other users have to be able to read it, or on Debian and Ubuntu the group adm." ;;
     esac
   done
+  if [ "$updates" = off ]; then say "Updates from the web UI are turned off on this machine: run this script with --update to update it."; fi
   say_where_applications_send
 }
 
@@ -472,14 +537,14 @@ remove_everything() {
     if [ ! -e "$RUN_COMMAND" ]; then say "Nothing of it is installed on this machine."; else remove_run_command; fi
     return
   fi
-  for unit in $AGENT_UNIT $OLD_UNITS; do
+  for unit in $UPDATE_PATH $UPDATE_UNIT $AGENT_UNIT $OLD_UNITS; do
     systemctl disable --now "$unit" >/dev/null 2>&1 || true
     rm -f "${UNITS:?}/${unit:?}"
   done
   rm -rf "${PROGRAMS:?}" "${SETTINGS:?}" "${RUNS:?}"
   for state in "$STATE" "$DOCKER_STATE" "$APPS_STATE"; do rm -rf "${state:?}" "${state%/*}/private/${state##*/}"; done
   systemctl daemon-reload
-  for unit in $AGENT_UNIT $OLD_UNITS; do systemctl reset-failed "$unit" >/dev/null 2>&1 || true; done
+  for unit in $UPDATE_PATH $UPDATE_UNIT $AGENT_UNIT $OLD_UNITS; do systemctl reset-failed "$unit" >/dev/null 2>&1 || true; done
   userdel "$AGENT_USER" >/dev/null 2>&1 || true
   groupdel "$AGENT_USER" >/dev/null 2>&1 || true # where removing a user leaves its group
   say "Removed the AtlHyper Agent: its program, its settings, and what had not been sent yet."
@@ -507,8 +572,10 @@ main() {
   check_space
   get_program
   give_permissions
+  decide_updates
   write_settings
   write_unit
+  write_update_units
   write_run_command
   put_in_place
   say_what_is_collected
