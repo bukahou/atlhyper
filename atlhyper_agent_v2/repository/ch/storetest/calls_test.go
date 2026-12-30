@@ -135,6 +135,7 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 	from, start, end := now.Add(-time.Hour), now.Add(-time.Hour).Format(time.RFC3339), now.Add(time.Minute).Format(time.RFC3339)
 	prod := environment
 	scope := apm.ServiceScope{Namespace: namespace, Env: &prod}
+	group := apm.EnvGroupOf(namespace, environment) // 按组筛：送进去的都在这一组里，读得回来才算条件认得对
 	hour := repository.HourStatsQuery{Ranges: []command.HourRange{{From: now.Truncate(time.Hour).Add(-time.Hour), To: now.Truncate(time.Hour).Add(time.Hour)}}}
 	hourOf := func(parts ...string) repository.HourStatsQuery { q := hour; q.Parts = parts; return q }
 	lastHour, probeRange := time.Hour, repository.ProbeRange{Since: time.Hour}
@@ -177,6 +178,12 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 			{run: func(ctx context.Context) (any, error) {
 				return anyOf(trace.ListTraces(ctx, service, scope, "", 0, 50, lastHour, "", start, end, "503", ""))
 			}},
+			{run: func(ctx context.Context) (any, error) {
+				return anyOf(trace.ListTraces(ctx, "", apm.ServiceScope{EnvGroup: group}, "", 0, 50, lastHour, "", "", "", "", ""))
+			}},
+			{run: func(ctx context.Context) (any, error) {
+				return anyOf(trace.ListTraces(ctx, service, apm.ServiceScope{EnvGroup: group}, "", 0, 50, lastHour, "", "", "", "", ""))
+			}},
 		},
 		"NewTraceQueryRepository.ListProblemTraces": {
 			{run: func(ctx context.Context) (any, error) {
@@ -185,6 +192,9 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 			{run: func(ctx context.Context) (any, error) {
 				slow := []command.TraceSlowLine{{Namespace: namespace, Service: service, Env: environment, Ms: 1}}
 				return anyOf(trace.ListProblemTraces(ctx, command.QueryTracesParams{TraceProblemParams: command.TraceProblemParams{Problem: command.TraceProblemSlow, SlowOver: slow}}, 10, lastHour))
+			}},
+			{run: func(ctx context.Context) (any, error) {
+				return anyOf(trace.ListProblemTraces(ctx, command.QueryTracesParams{EnvGroup: group, TraceProblemParams: command.TraceProblemParams{Problem: command.TraceProblemFailed}}, 10, lastHour))
 			}},
 		},
 		"NewTraceQueryRepository.GetTraceDetail": one(func(ctx context.Context) (any, error) { return anyOf(trace.GetTraceDetail(ctx, traceID)) }),
@@ -253,6 +263,9 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 			{run: func(ctx context.Context) (any, error) {
 				return anyOf(logs.QueryLogs(ctx, repository.LogQueryOptions{AppOnly: true, ExcludeNamespaces: []string{"billing"}, Limit: 20, Offset: 1, Since: lastHour}))
 			}},
+			{run: func(ctx context.Context) (any, error) {
+				return anyOf(logs.QueryLogs(ctx, repository.LogQueryOptions{EnvGroup: group, Limit: 20, Since: lastHour}))
+			}},
 		},
 		"NewLogQueryRepository.QueryHistogram": {
 			{run: func(ctx context.Context) (any, error) {
@@ -260,6 +273,9 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 			}},
 			{run: func(ctx context.Context) (any, error) {
 				return anyOf(logs.QueryHistogram(ctx, repository.LogQueryOptions{Service: service, Namespace: namespace, Env: &prod, StartTime: start, EndTime: end, AppOnly: true}))
+			}},
+			{run: func(ctx context.Context) (any, error) {
+				return anyOf(logs.QueryHistogram(ctx, repository.LogQueryOptions{EnvGroup: group, Since: lastHour}))
 			}},
 		},
 		"NewLogQueryRepository.GetSummary": one(func(ctx context.Context) (any, error) { return anyOf(logs.GetSummary(ctx)) }),
