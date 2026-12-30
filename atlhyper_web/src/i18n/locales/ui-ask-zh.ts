@@ -124,14 +124,18 @@ export const askZh = {
   notReady: "还不能提问：没有给对话分配模型。",
   notReadyAskAdmin: "请管理员到设置里分配。",
   settings: "去设置",
+  /** 哪天都能问的几个；其余几个与总览同一套（后端给，见 useAskSuggestions） */
   suggestions: [
     { icon: "alert", q: "现在有什么需要我注意的？", sub: "看风险最高的实体和进行中的事件" },
-    { icon: "clock", q: "过去 24 小时出过什么事？", sub: "按时间列出事件和处理结果" },
-    { icon: "svc", q: "哪个服务最慢？慢在哪？", sub: "对比各服务的延迟和下游调用" },
-    { icon: "server", q: "哪个节点最吃紧？", sub: "看 CPU、内存、磁盘和温度" },
-    { icon: "gauge", q: "本周错误预算还剩多少？", sub: "逐个入口算可用性和余量" },
+    { icon: "gauge", q: "本周还能错多少？", sub: "逐个网址看还能错几次、照现在多久用完" },
     { icon: "logs", q: "最近有 Pod 重启过吗？为什么？", sub: "查 K8s 事件和容器退出原因" },
   ],
+  suggestionSubs: {
+    "ask.last_24h": "按时间列出事件和处理结果",
+    "ask.slowest_service": "对比各服务的延迟和下游调用",
+    "ask.tightest_node": "看 CPU、内存、磁盘和温度",
+  } as Record<string, string>,
+  suggestionAbout: "关于正在进行的这件事：{subject}",
   figure: {
     advice: "建议",
     basis: "依据：{s}",

@@ -122,14 +122,18 @@ export const askJa: typeof askZh = {
   notReady: "まだ質問できません：対話にモデルが割り当てられていません。",
   notReadyAskAdmin: "管理者に設定で割り当ててもらってください。",
   settings: "設定へ",
+  /** 哪天都能问的几个；其余几个与总览同一套（后端给，见 useAskSuggestions） */
   suggestions: [
     { icon: "alert", q: "いま注意すべきことは？", sub: "リスクの高いエンティティと進行中のインシデントを見る" },
-    { icon: "clock", q: "過去 24 時間に何があった？", sub: "インシデントと対応を時系列で並べる" },
-    { icon: "svc", q: "一番遅いサービスは？どこで遅い？", sub: "各サービスのレイテンシと下流の呼び出しを比べる" },
-    { icon: "server", q: "一番余裕がないノードは？", sub: "CPU・メモリ・ディスク・温度を見る" },
-    { icon: "gauge", q: "今週のエラーバジェットはあとどれくらい？", sub: "入口ごとに可用性と残りを計算する" },
+    { icon: "gauge", q: "今週のエラーバジェットはあとどれくらい？", sub: "URL ごとに、あと何回失敗できるか・いつ使い切るかを見る" },
     { icon: "logs", q: "最近再起動した Pod はある？なぜ？", sub: "K8s イベントとコンテナの終了理由を調べる" },
   ],
+  suggestionSubs: {
+    "ask.last_24h": "インシデントと対応を時系列で並べる",
+    "ask.slowest_service": "各サービスのレイテンシと下流の呼び出しを比べる",
+    "ask.tightest_node": "CPU・メモリ・ディスク・温度を見る",
+  } as Record<string, string>,
+  suggestionAbout: "進行中の件について：{subject}",
   figure: {
     advice: "提案",
     basis: "根拠：{s}",

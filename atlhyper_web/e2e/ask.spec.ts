@@ -1,4 +1,6 @@
 /** 提问 */
+import { ACTIVE_INCIDENT } from "./data/incidents";
+import { calmBrief } from "./data/insights";
 import { CLUSTER, conversations } from "./data/session";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
@@ -140,4 +142,35 @@ test("回答里的建议按条列：依据与没查证过的分开写", async ({
   await expect(items.first()).toContainText(f.basis.replace("{s}", advice[0].basis));
   await expect(items.first()).not.toContainText(f.unchecked.replace("{s}", ""));
   await expect(items.last()).toContainText(f.unchecked.replace("{s}", advice[1].unchecked));
+});
+
+test("现成的问题：没有事时，总览那几个在前，哪天都能问的在后；点总览的那个，问出去的就是那一句", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/overview/brief", calmBrief);
+  backend.on("POST /api/v2/ai/conversations", { ...conversations[0], id: 42, messageCount: 0 });
+  await app.open(paths.ask());
+  const phrases = t.ui.insight.codes as Record<string, string>;
+  const shared = calmBrief.suggestions.map((x) => phrases[x.code]);
+  await expect(page.locator(".sug b")).toHaveText([...shared, ...t.ui.ask.suggestions.map((x) => x.q)]);
+  await page.locator(".sug").first().click();
+  await expect.poll(() => backend.callsTo("POST /api/v2/ai/conversations").map((c) => (c.body as { title: string }).title)).toEqual([shared[0]]);
+});
+
+test("现成的问题：有事件时，前几个问的是正在进行的那一件，问出去的话里带上是哪一件", async ({ page, app, backend, t }) => {
+  backend.on("POST /api/v2/ai/conversations", { ...conversations[0], id: 42, messageCount: 0 });
+  await app.open(paths.ask());
+  await expect(page.getByRole("heading", { name: new RegExp(`^${t.ui.ask.suggestionAbout.split("{")[0]}`) })).toHaveCount(1); // 是哪一件只写一遍
+  await expect(page.locator(".sug")).toHaveCount(6);
+  await page.locator(".sug").first().click();
+  await expect.poll(() => backend.callsTo("POST /api/v2/ai/conversations").map((c) => (c.body as { title: string }).title)[0] ?? "").toContain(ACTIVE_INCIDENT);
+});
+
+test.describe("手机", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test("最近的调查：标题写两行，时间另起一行，不只剩三四个词", async ({ page, app }) => {
+    await app.open(paths.ask());
+    const line = page.locator(".recent").first();
+    const [title, meta] = await Promise.all([line.locator("b").boundingBox(), line.locator("span").boundingBox()]);
+    expect(title!.width).toBeGreaterThan(260);
+    expect(meta!.y).toBeGreaterThanOrEqual(title!.y + title!.height - 2);
+  });
 });

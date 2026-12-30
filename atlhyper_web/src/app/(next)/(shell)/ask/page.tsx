@@ -20,7 +20,8 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Skeleton, UiLink } from "@/ui/primitives/basic";
-import { Icon, type IconName } from "@/ui/primitives/icons";
+import { Icon } from "@/ui/primitives/icons";
+import { useAskSuggestions, type AskSuggestion } from "@/ui/ask/useAskSuggestions";
 import { AccessPending } from "@/ui/states/Connection";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -46,6 +47,7 @@ export default function AskNewPage() {
   const asked = useRef(false);
   const asking = create.isPending || create.isSuccess;
   const now = useNow(60_000);
+  const suggestions = useAskSuggestions();
   const [initial] = useState(readAskDraft);
   useEffect(() => clearAskDraft, []);
 
@@ -102,15 +104,13 @@ export default function AskNewPage() {
         ) : (
           <>
             <AskBox placeholder={s.placeholder} initial={initial} busy={asking} onSend={ask} />
-            <div className="sug-grid">
-              {s.suggestions.map((x) => (
-                <button key={x.q} type="button" className="sug" onClick={() => ask(x.q)} disabled={asking}>
-                  <Icon name={x.icon as IconName} />
-                  <b>{x.q}</b>
-                  <span>{x.sub}</span>
-                </button>
-              ))}
-            </div>
+            {suggestions.about && (
+              <>
+                <h2 className="askn-h">{suggestions.about}</h2>
+                <Suggestions list={suggestions.home} disabled={asking} onAsk={ask} />
+              </>
+            )}
+            <Suggestions list={suggestions.about ? suggestions.always : suggestions.home && [...suggestions.home, ...suggestions.always]} disabled={asking} onAsk={ask} />
           </>
         )}
         <h2 className="askn-h">{s.recent}</h2>
@@ -130,5 +130,21 @@ export default function AskNewPage() {
         {retentionNote && <p className="sm mut2">{retentionNote}</p>}
       </div>
     </main>
+  );
+}
+
+/** 点一下就问的几张卡。list 为 null = 还在取，先占着位置：取到了再插进来，会让人点错 */
+function Suggestions({ list, disabled, onAsk }: { list: AskSuggestion[] | null; disabled: boolean; onAsk: (question: string) => void }) {
+  return (
+    <div className="sug-grid">
+      {!list && [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="sug"><Skeleton width="70%" /></div>)}
+      {list?.map((x) => (
+        <button key={x.key} type="button" className="sug" onClick={() => onAsk(x.question)} disabled={disabled}>
+          <Icon name={x.icon} />
+          <b>{x.label}</b>
+          {x.sub && <span>{x.sub}</span>}
+        </button>
+      ))}
+    </div>
   );
 }
