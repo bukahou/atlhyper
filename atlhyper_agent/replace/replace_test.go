@@ -272,7 +272,7 @@ func TestReplace_Refuses(t *testing.T) {
 		}, machine.ReasonDamaged},
 		"说明很大": {func(b *bench) {
 			b.handOver(b.signed(b.release(newProgram)), newProgram)
-			if err := os.Truncate(b.places.DownloadedRelease(), 1<<40); err != nil {
+			if err := os.Truncate(b.places.DownloadedRelease(), 1<<20); err != nil {
 				b.t.Fatal(err)
 			}
 		}, machine.ReasonDamaged},
@@ -323,11 +323,11 @@ func TestReplace_InstallsWhatItChecked(t *testing.T) {
 	b.ended(newProgram, ResultOK, "")
 }
 
-// 给一个很大的文件，最多只拷签名里写的那么多
+// 给一个很大的文件，最多只拷签名里写的那么多。文件不能真的太大：哪天没有挡住，这里会把它整个拷出来
 func TestReplace_CopiesNoMoreThanSigned(t *testing.T) {
 	b := newBench(t)
 	b.handOver(b.signed(b.release(newProgram)), newProgram)
-	if err := os.Truncate(b.places.DownloadedProgram(), 1<<40); err != nil {
+	if err := os.Truncate(b.places.DownloadedProgram(), 64<<20); err != nil {
 		t.Fatal(err)
 	}
 	copied := int64(-1)
