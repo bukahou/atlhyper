@@ -79,6 +79,8 @@ type DB struct {
 	Postmortems IncidentPostmortemRepository
 	// TracedServiceWorkloads 链路服务名与 Deployment 的对应（接口定义见 interfaces_traced_service_workload.go）
 	TracedServiceWorkloads TracedServiceWorkloadRepository
+	// ServiceColors 每个服务在页面上是第几种颜色
+	ServiceColors ServiceColorRepository
 
 	AIRoleBudget AIRoleBudgetRepository
 	AIReport     AIReportRepository
@@ -183,6 +185,7 @@ type Dialect interface {
 	AlertCondition() AlertConditionDialect
 	Postmortem() IncidentPostmortemDialect
 	TracedServiceWorkload() TracedServiceWorkloadDialect
+	ServiceColor() ServiceColorDialect
 	NodeBoot() NodeBootDialect
 	NewUsual() NewUsualDialect
 	AIToolStats() AIToolStatsDialect

@@ -16,6 +16,7 @@ type serviceListReader interface {
 	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
 	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error)
 	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
+	GetServiceDirectory(ctx context.Context, clusterID string) (*model.ServiceDirectoryView, error)
 }
 
 // ServicesHandler GET /api/v2/observe/services（与 K8s Service 列表 /api/v2/services 不同：这里是链路数据里的服务）
@@ -118,6 +119,25 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	done(err)
 	if err != nil {
 		writeServicesError(w, err, "读取服务列表失败")
+		return
+	}
+	if out == nil {
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// Directory GET /api/v2/observe/services/directory：见过的服务的身份与环境清单；集群还没有快照时 404 not_found
+func (h *ServicesHandler) Directory(w http.ResponseWriter, r *http.Request) {
+	clusterID := ClusterIDFromQuery(r)
+	if clusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+		return
+	}
+	out, err := h.svc.GetServiceDirectory(r.Context(), clusterID)
+	if err != nil {
+		WriteInternalError(w, "读服务清单失败", err)
 		return
 	}
 	if out == nil {

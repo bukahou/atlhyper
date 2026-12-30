@@ -106,6 +106,7 @@ func Init(db *database.DB, dialect database.Dialect, more ...Option) {
 	db.AlertConditions = newAlertConditionRepo(db.Conn, dialect.AlertCondition())
 	db.Postmortems = newPostmortemRepo(db.Conn, dialect.Postmortem())
 	db.TracedServiceWorkloads = newTracedServiceWorkloadRepo(db.Conn, dialect.TracedServiceWorkload())
+	db.ServiceColors = newServiceColorRepo(db.Conn, dialect.ServiceColor())
 
 	db.GitHubInstall = newGitHubInstallRepo(db.Conn, dialect.GitHubInstall())
 	db.RepoConfig = newRepoConfigRepo(db.Conn, dialect.RepoConfig())

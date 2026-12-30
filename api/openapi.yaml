@@ -7824,6 +7824,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ObserveFailureResponse'
+  /api/v2/observe/services/directory:
+    get:
+      operationId: getServiceDirectory
+      summary: 这个集群里见过的服务的身份（是哪个应用、短名字、图标里的字、第几种颜色、属于哪一组环境）与环境清单；页面写服务名、选环境都按它
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceDirectoryView'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/services/map:
     get:
       operationId: getServiceMap
@@ -14394,6 +14420,9 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/IncidentCause'
+        envGroup:
+          type: string
+          description: 属于哪一组环境（只在事件列表里给，写法同 ServiceDirectoryView 的 environments）；节点这类不分环境的没有这一项
         repeat:
           type: object
           additionalProperties: false
@@ -25938,6 +25967,80 @@ components:
           description: 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前
           items:
             $ref: '#/components/schemas/EventLog'
+    ServiceDirectoryView:
+      type: object
+      additionalProperties: false
+      required: [services, environments, production]
+      properties:
+        services:
+          type: array
+          description: 有链路数据的服务（现在的与最近 7 天见过的）在前，K8s Service 在后
+          items:
+            $ref: '#/components/schemas/ServiceIdentityView'
+        environments:
+          type: array
+          description: 有链路数据的服务用到的几组环境：正式的在最前，其余服务多的在前
+          items:
+            $ref: '#/components/schemas/EnvironmentGroupView'
+        production:
+          type: string
+          description: 正式环境那一组的键
+    ServiceIdentityView:
+      type: object
+      additionalProperties: false
+      required: [namespace, name, environment, app, outside, short, shared, initial, color, envGroup, unlabeled]
+      properties:
+        namespace:
+          type: string
+        name:
+          type: string
+          description: 完整名字
+        environment:
+          type: string
+          description: 服务写的环境名；空串 = 没有写
+        app:
+          type: string
+          description: 是哪个应用（命名空间去掉环境的那一截）；说不出来时为空串
+        outside:
+          type: boolean
+          description: 跑在不在 K8s 里的机器上，与集群里同名的应用是两个
+        short:
+          type: string
+          description: 短名字：去掉同一个应用里大家都有的开头与环境结尾；去完是空的、重名的是完整名字
+        shared:
+          type: boolean
+          description: 同一组环境里别的应用也有这个短名字，旁边要写上应用名
+        initial:
+          type: string
+          description: 图标里的字
+        color:
+          type: integer
+          minimum: 0
+          maximum: 7
+          description: 第几种颜色，定了就不变；0 = 灰（应用里只有它一个、七种用完了、没有链路数据）
+        envGroup:
+          type: string
+          description: 属于哪一组环境：production、dev 这类；不认识的环境名自己是一组
+        unlabeled:
+          type: boolean
+          description: 有链路数据但没有写环境，按命名空间的结尾认的
+    EnvironmentGroupView:
+      type: object
+      additionalProperties: false
+      required: [group, names, services, openIncidents]
+      properties:
+        group:
+          type: string
+        names:
+          type: array
+          description: 这一组里见过的环境名（空串 = 没有写环境的）
+          items:
+            type: string
+        services:
+          type: integer
+        openIncidents:
+          type: integer
+          description: 这一组里没好的事件有几起
     ServiceMapView:
       type: object
       additionalProperties: false

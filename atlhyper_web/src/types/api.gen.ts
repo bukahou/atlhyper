@@ -3195,6 +3195,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/services/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 这个集群里见过的服务的身份（是哪个应用、短名字、图标里的字、第几种颜色、属于哪一组环境）与环境清单；页面写服务名、选环境都按它 */
+        get: operations["getServiceDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/services/map": {
         parameters: {
             query?: never;
@@ -6515,6 +6532,8 @@ export interface components {
         AIOpsIncident: {
             /** @description 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步 */
             cause?: components["schemas"]["IncidentCause"] | null;
+            /** @description 属于哪一组环境（只在事件列表里给，写法同 ServiceDirectoryView 的 environments）；节点这类不分环境的没有这一项 */
+            envGroup?: string;
             /** @description 这个对象的这种事最近 repeatedDays 天一共出过几次（只在 repeated=true 时给） */
             repeat?: {
                 /** @description 各起，加上一起里自己好了又坏过的 */
@@ -12787,6 +12806,45 @@ export interface components {
             callees: components["schemas"]["ServiceCall"][];
             /** @description 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前 */
             events: components["schemas"]["EventLog"][];
+        };
+        ServiceDirectoryView: {
+            /** @description 有链路数据的服务（现在的与最近 7 天见过的）在前，K8s Service 在后 */
+            services: components["schemas"]["ServiceIdentityView"][];
+            /** @description 有链路数据的服务用到的几组环境：正式的在最前，其余服务多的在前 */
+            environments: components["schemas"]["EnvironmentGroupView"][];
+            /** @description 正式环境那一组的键 */
+            production: string;
+        };
+        ServiceIdentityView: {
+            namespace: string;
+            /** @description 完整名字 */
+            name: string;
+            /** @description 服务写的环境名；空串 = 没有写 */
+            environment: string;
+            /** @description 是哪个应用（命名空间去掉环境的那一截）；说不出来时为空串 */
+            app: string;
+            /** @description 跑在不在 K8s 里的机器上，与集群里同名的应用是两个 */
+            outside: boolean;
+            /** @description 短名字：去掉同一个应用里大家都有的开头与环境结尾；去完是空的、重名的是完整名字 */
+            short: string;
+            /** @description 同一组环境里别的应用也有这个短名字，旁边要写上应用名 */
+            shared: boolean;
+            /** @description 图标里的字 */
+            initial: string;
+            /** @description 第几种颜色，定了就不变；0 = 灰（应用里只有它一个、七种用完了、没有链路数据） */
+            color: number;
+            /** @description 属于哪一组环境：production、dev 这类；不认识的环境名自己是一组 */
+            envGroup: string;
+            /** @description 有链路数据但没有写环境，按命名空间的结尾认的 */
+            unlabeled: boolean;
+        };
+        EnvironmentGroupView: {
+            group: string;
+            /** @description 这一组里见过的环境名（空串 = 没有写环境的） */
+            names: string[];
+            services: number;
+            /** @description 这一组里没好的事件有几起 */
+            openIncidents: number;
         };
         ServiceMapView: {
             /** @description 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻 */
@@ -25242,6 +25300,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+        };
+    };
+    getServiceDirectory: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceDirectoryView"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有快照 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

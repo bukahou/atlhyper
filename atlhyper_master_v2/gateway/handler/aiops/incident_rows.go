@@ -17,13 +17,17 @@ func (h *AIOpsIncidentHandler) withCauses(r *http.Request, clusterID string, lis
 	if err != nil {
 		return nil, err
 	}
+	envs, err := h.svc.IncidentEnvGroups(r.Context(), clusterID, list)
+	if err != nil {
+		return nil, err
+	}
 	rows := make([]model.IncidentRow, len(list))
 	for i, inc := range list {
 		cause := causes[inc.ID]
 		if !handler.CanReadInvestigation(r) {
 			cause = cause.WithoutText()
 		}
-		rows[i] = model.IncidentRow{Incident: inc, Cause: cause, Repeat: inc.Repeat}
+		rows[i] = model.IncidentRow{Incident: inc, Cause: cause, Repeat: inc.Repeat, EnvGroup: envs[inc.ID]}
 	}
 	return rows, nil
 }
