@@ -30,10 +30,10 @@
 # Source: atlhyper/templates/agent/daemonset.yaml
 # 每台节点一个，只采这台机器才有的数据，推给 Station：
 #
-#   node-exporter <──抓── collector ──OTLP/HTTP──> Station
-#   本机的 kubelet <──抓────┘
+#   agent ──OTLP/HTTP──> Station
+#   本机的 kubelet ──抓──> agent
 #
-# 令牌只给 collector，只能读 kubelet 的用量（见 rbac.yaml），只连自己这台节点的。节点名与 Pod 名由 K8s 填进环境变量
+# 令牌只能读 kubelet 的用量（见 rbac.yaml），只连自己这台节点的。节点名与 Pod 名由 K8s 填进环境变量
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -67,7 +67,7 @@ spec:
       # 每台节点都要有，控制面也在内
       tolerations:
         - operator: Exists
-      # 用节点的网络与进程号空间：否则读到的是容器自己的网卡。节点上已有的 node-exporter 也要从节点的网络里才连得到
+      # 用节点的网络与进程号空间：否则读到的是容器自己的网卡。节点上已有的 node-exporter、kubelet 也要从节点的网络里才连得到
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet # 用节点的网络时，要写明才认得集群里的 Service 名
       securityContext:
@@ -75,15 +75,20 @@ spec:
         runAsUser: 10001
         runAsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
-      initContainers:
-        - name: render-collector-config
+      # 下面的端口都在节点上，只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
+      # 选在 30000 以下：NodePort 从 30000 起，内核给连接临时用的从 32768 起
+      containers:
+        - name: agent
           image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
-          args: [render-collector-config, --role, agent, --output, /conf/collector.yaml]
+          command: [/app/atlhyper-agent] # 与 Station 同一个镜像，里面的另一个程序
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
+          ports:
+            - { name: health, containerPort: 19133, hostPort: 19133, hostIP: 127.0.0.1 }
+            - { name: self-metrics, containerPort: 19888, hostPort: 19888, hostIP: 127.0.0.1 }
           env:
             - name: NODE_NAME
               valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
@@ -107,34 +112,14 @@ spec:
             - name: AGENT_BUFFER
               value: 15m
             - name: AGENT_COLLECTOR_MEMORY_LIMIT_MIB
-              value: "153"
+              value: "192"
             - name: AGENT_COLLECTOR_MEMORY_SPIKE_MIB
-              value: "30"
-          volumeMounts:
-            - { name: collector-config, mountPath: /conf }
-          resources:
-            requests: { cpu: 10m, memory: 32Mi }
-            limits: { memory: 128Mi }
-      # 下面的端口都在节点上，只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
-      # 选在 30000 以下：NodePort 从 30000 起，内核给连接临时用的从 32768 起
-      containers:
-        - name: collector
-          image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
-          args: [--config=/conf/collector.yaml]
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-          ports:
-            - { name: health, containerPort: 19133, hostPort: 19133, hostIP: 127.0.0.1 }
-            - { name: self-metrics, containerPort: 19888, hostPort: 19888, hostIP: 127.0.0.1 }
-          env:
+              value: "38"
             - name: GOMEMLIMIT
-              value: 204MiB
+              value: 256MiB
             - name: GOMAXPROCS
               valueFrom: { resourceFieldRef: { resource: limits.cpu } }
           volumeMounts:
-            - { name: collector-config, mountPath: /conf, readOnly: true }
             - { name: kubelet-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
           # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
           livenessProbe:
@@ -146,15 +131,13 @@ spec:
             periodSeconds: 10
           resources:
             limits:
-              cpu: 500m
-              memory: 256Mi
+              cpu: "1"
+              memory: 320Mi
             requests:
-              cpu: 20m
-              memory: 96Mi
+              cpu: 70m
+              memory: 128Mi
       volumes:
-        - name: collector-config
-          emptyDir: {}
-        # 自动挂载会给每个容器都挂一份，所以关掉，这里只写采集器要的：令牌与集群的 CA
+        # 自动挂载会给每个容器都挂一份（准备步骤也有），所以关掉，这里只写 agent 要的：令牌与集群的 CA
         - name: kubelet-token
           projected:
             sources:

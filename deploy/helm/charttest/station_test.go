@@ -99,15 +99,10 @@ func TestStation_SwitchingOptionsCanUpgrade(t *testing.T) {
 	}
 }
 
-// 两处采集器都一样：各生成各的，写到哪就从哪读；中间那个目录是同一个卷，采集器那边只读
+// 写到哪就从哪读；中间那个目录是同一个卷，采集器那边只读
 func TestCollector_ReadsGeneratedConfig(t *testing.T) {
+	const component = "station"
 	ms := mustRender(t, render{cluster: newFakeCluster(t)})
-	for _, component := range []string{"station", "agent"} {
-		t.Run(component, func(t *testing.T) { checkGeneratedConfigIsRead(t, ms, component) })
-	}
-}
-
-func checkGeneratedConfigIsRead(t *testing.T, ms manifests, component string) {
 	t.Helper()
 	generate, collector := containerOf(t, ms, component, "render-collector-config"), containerOf(t, ms, component, "collector")
 	if len(generate.Args) != 5 || !slices.Equal(generate.Args[:4], []string{"render-collector-config", "--role", component, "--output"}) {

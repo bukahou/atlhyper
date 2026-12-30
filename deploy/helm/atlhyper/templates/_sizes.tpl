@@ -20,14 +20,10 @@ station:
       requests: { cpu: 500m, memory: 2Gi }
       limits: { cpu: "6", memory: 8Gi }
 agent:
-  nodeExporter:
-    resources:
-      requests: { cpu: 50m, memory: 32Mi }
-      limits: { cpu: "1", memory: 128Mi }
   collector:
     resources:
-      requests: { cpu: 20m, memory: 96Mi }
-      limits: { cpu: 500m, memory: 256Mi }
+      requests: { cpu: 70m, memory: 128Mi }
+      limits: { cpu: "1", memory: 320Mi }
 {{- end }}
 
 {{- define "atlhyper.smallSize" -}}
@@ -48,14 +44,10 @@ station:
       requests: { cpu: 100m, memory: 448Mi }
       limits: { cpu: "2", memory: 1536Mi }
 agent:
-  nodeExporter:
-    resources:
-      requests: { cpu: 10m, memory: 24Mi }
-      limits: { cpu: "1", memory: 64Mi }
   collector:
     resources:
-      requests: { cpu: 10m, memory: 64Mi }
-      limits: { cpu: 500m, memory: 192Mi }
+      requests: { cpu: 20m, memory: 88Mi }
+      limits: { cpu: "1", memory: 256Mi }
 {{- end }}
 
 {{/* 换成 small 那一档。改的是 .Values 本身，每个模板开头都会经过这里；换过一次之后与标准的不一样，再来一次什么都不改 */}}

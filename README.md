@@ -94,7 +94,7 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 |-----------|------------|-------------|
 | **Master** | Go 1.26 + net/http + SQLite | Serves the web UI and the API; state, AIOps engine, AI, plans, notifications, MCP endpoint |
 | **Station** | Go 1.26 + client-go; OpenTelemetry Collector; ClickHouse | Cluster snapshots, commands and external probes; receives, stores and queries traces, logs and metrics |
-| **Agent** | node_exporter + OpenTelemetry Collector | Metrics of one node and its Pods and, if turned on, container logs |
+| **Agent** | One program, with the libraries of node_exporter and the OpenTelemetry Collector in it | Metrics of one node and its Pods and, if turned on, container logs |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web UI, exported to static files that are built into the Master; charts and the dependency map are drawn in SVG |
 | **AI** | OpenAI (and compatible) / Anthropic / Gemini / Ollama / AWS Bedrock | Investigation, chat, summaries and postmortem drafts |
 
@@ -137,8 +137,8 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 ┌────────┴────────┐  ┌────────────┴───────────┐
 │ Agent           │  │ Applications           │
 │ (every node)    │  │ (OpenTelemetry SDK)    │
-│ node_exporter,  │  │ traces, logs, metrics  │
-│ Collector       │  │                        │
+│ CPU, disks,     │  │ traces, logs, metrics  │
+│ Pods, logs      │  │                        │
 └─────────────────┘  └────────────────────────┘
 ```
 
@@ -236,7 +236,7 @@ Data that only exists in ClickHouse (single traces, log entries, long time range
 
 ```
 [Traces, logs, metrics]  Applications (OTLP) ───────▶ Collector ──▶ ClickHouse
-[Node metrics]           node_exporter ──▶ Agent ───▶ Collector ──▶ ClickHouse
+[Node metrics]           Agent on the node ──────────▶ Collector ──▶ ClickHouse
 [Machines outside]       Collector ──▶ Master ──────▶ Collector ──▶ ClickHouse
 [Container logs]         log files ──▶ Agent ───────▶ Collector ──▶ ClickHouse
 [Pod metrics]            kubelet ────────▶ Agent ───▶ Collector ──▶ ClickHouse
@@ -310,7 +310,7 @@ Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-colle
 |-----|--------------|------------|--------|
 | `atlhyper-controller-…` | The Master, with the web UI and the API | `controller` | `atlhyper-controller-data` 1 GiB |
 | `atlhyper-station-0` | The Station: receives telemetry (`collector`), stores it (`clickhouse`), reads Kubernetes and runs commands (`station`) | `clickhouse`, `collector`, `station` | `atlhyper-station-data` 20 GiB |
-| `atlhyper-agent-…` | The Agent, one Pod per node | `node-exporter`, `collector` | - |
+| `atlhyper-agent-…` | The Agent, one Pod per node | `agent` | - |
 
 The chart always installs a Master together with one Station. It cannot yet install a Station alone that reports to a Master in another cluster.
 
@@ -348,7 +348,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 
 #### Use the node_exporter you already have
 
-The Agent brings its own node_exporter. It listens on another port (19100) than the usual one, so both can run side by side. To use yours instead, give its address as seen from the node itself:
+The Agent reads the node itself, under the same names as node_exporter. It opens no port for this, so your node_exporter can stay as it is. To use yours instead, give its address as seen from the node itself:
 
 ```bash
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
@@ -524,7 +524,7 @@ Measured on a simulated cluster without telemetry, one to two minutes per size, 
 
 **ClickHouse** has no password and listens only inside the Pod of the Station. Whoever may run `kubectl exec` there can read all traces, logs and metrics.
 
-**The Agents** use the network of their node but listen only on its loopback address (ports 19100, 19133 and 19888, which `agent.ports` changes), so other machines cannot reach them. The file system of the node is mounted read-only, for node_exporter. Collecting container logs needs a little more, see [above](#collect-the-logs-of-containers).
+**The Agents** use the network of their node but listen only on its loopback address (ports 19133 and 19888, which `agent.ports` changes), so other machines cannot reach them. `/proc`, `/sys` and the file system of the node are mounted read-only; the Agent does not run as root. Collecting container logs needs a little more, see [above](#collect-the-logs-of-containers).
 
 #### Back up
 
@@ -612,6 +612,7 @@ Take out `image.tag` and every `imageTag`: there is no Station image with a v3 t
 | `clickhouse.nodeSelector`, `clickhouse.tolerations`, `clickhouse.affinity` | `station.nodeSelector`, `station.tolerations`, `station.affinity` |
 | `collector.nodeSelector`, `collector.tolerations`, `collector.affinity` | `station.nodeSelector`, `station.tolerations`, `station.affinity` |
 | `nodeExporter.*` | `agent.nodeExporter.*` |
+| `nodeExporter.image`, `nodeExporter.resources` | `none`: the Agent is one container and reads the node itself; its limits are under agent.collector.resources |
 | `nodeExporter.existingService.namespace`, `nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`: an address instead of a Service, see [above](#use-the-node_exporter-you-already-have) |
 | `web` and everything below it | `none`: the web UI is part of the Master, leave these out |
 
@@ -723,7 +724,6 @@ For example to try a new version next to the one you use. Give it a namespace an
 helm install atlhyper ./deploy/helm/atlhyper \
   --namespace atlhyper-two --create-namespace \
   --set clusterId=my-cluster-two \
-  --set agent.ports.nodeExporter=19200 \
   --set agent.ports.health=19233 \
   --set agent.ports.selfMetrics=19988
 ```
@@ -740,7 +740,7 @@ kubectl -n atlhyper describe pod <pod>                           # why it does n
 kubectl -n atlhyper logs atlhyper-station-0 -c station           # reading Kubernetes, reporting to the Master
 kubectl -n atlhyper logs atlhyper-station-0 -c collector         # receiving and storing telemetry
 kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
-kubectl -n atlhyper logs <agent-pod> -c collector                # node metrics, container logs
+kubectl -n atlhyper logs <agent-pod>                             # node metrics, container logs
 kubectl -n atlhyper logs deployment/atlhyper-controller
 ```
 
@@ -750,7 +750,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | Resources are shown, but for traces, logs and metrics the page says that the data source (ClickHouse) is unreachable | ClickHouse in the Station. The status of the Pod is `Init:3/4` while ClickHouse starts, and `Init:CrashLoopBackOff` when it cannot, for example because its volume is full: see "A larger volume" under [Upgrade](#upgrade). With `Running` and `2/3` ready, look at the log of `collector` |
 | The Pod of the Station stays in `Init:CrashLoopBackOff` and the log of `check-clickhouse-cpu` names AVX2 | The CPU of that node is too old for the ClickHouse image you set. The official images from 26.6 on need AVX2, which processors from before 2013 and many small ones (Celeron, Atom) do not have. The default, 24.8, runs without it; the newest long-term support version that does is 26.3: `--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`. There is no official image of newer versions for such machines, only a program to download. The rest of AtlHyper keeps working meanwhile |
 | Traces, logs or metrics of an application are missing | The address the application sends to, then the log of `collector` in the Station |
-| The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node; choose others with `agent.ports`, as for a [second installation](#a-second-installation-in-the-same-cluster). Restarting again and again: its log |
+| The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19133, 19888) on that node; choose others with `agent.ports`, as for a [second installation](#a-second-installation-in-the-same-cluster). Restarting again and again: its log |
 | Nodes have metrics, but not how much their Pods use | The log of `collector` in the Agents, lines with `kubeletstats`. The kubelet must accept service account tokens (the default) and listen on `agent.kubelet.port` |
 | Data is missing for a while, or the freshness display says data was lost | ClickHouse could not store it, or the Station was restarted. Look at the log of `clickhouse` in the Station and at how full its volume is; see [Upgrade](#upgrade) |
 | The use of a volume is not shown | A hostPath volume is a directory on the disk of a node. It has no size of its own, and Kubernetes does not report it; a local-path you installed yourself creates such volumes too. Watch the disk of the node instead. For the local-path that comes with k3s there is a figure, but it is the use of the whole disk, not of the one volume; AtlHyper counts it with that disk and does not list it separately |
@@ -857,7 +857,7 @@ docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   #
 docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 ```
 
-The Agent has no image of its own: it runs the official images of node_exporter and the OpenTelemetry Collector. The Station image also writes the configuration of the Collectors before they start (`render-collector-config`).
+The Agent has no image of its own: it is a second program in the Station image (`atlhyper-agent`), so an upgrade replaces both with one image. The Station image also writes the configuration of its Collector before it starts (`render-collector-config`).
 
 Only one Master replica can run at a time, because its database is a single SQLite file. In the Master image the database is `/app/data/master.db` by default: mount a persistent volume at `/app/data`, otherwise the data is lost when the container is replaced (the startup log says so).
 

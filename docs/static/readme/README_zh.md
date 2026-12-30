@@ -94,7 +94,7 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 |------|------|------|
 | **Master** | Go 1.26 + net/http + SQLite | 给网页与 API；状态、AIOps 引擎、AI、方案、通知、MCP 入口 |
 | **Station** | Go 1.26 + client-go；OpenTelemetry Collector；ClickHouse | 集群快照、指令执行、外部探测；接收、存放、查询链路、日志和指标 |
-| **Agent** | node_exporter + OpenTelemetry Collector | 一台节点与上面的 Pod 的指标；打开之后还有容器日志 |
+| **Agent** | 一个程序，里面编进了 node_exporter 与 OpenTelemetry Collector 的库 | 一台节点与上面的 Pod 的指标；打开之后还有容器日志 |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | 网页界面，导成静态文件编进主控；图表与依赖图用 SVG 绘制 |
 | **AI** | OpenAI（及兼容）/ Anthropic / Gemini / Ollama / AWS Bedrock | 调查、对话、摘要和复盘初稿 |
 
@@ -137,8 +137,8 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 ┌────────┴────────┐  ┌────────────┴───────────┐
 │ Agent           │  │ Applications           │
 │ (every node)    │  │ (OpenTelemetry SDK)    │
-│ node_exporter,  │  │ traces, logs, metrics  │
-│ Collector       │  │                        │
+│ CPU, disks,     │  │ traces, logs, metrics  │
+│ Pods, logs      │  │                        │
 └─────────────────┘  └────────────────────────┘
 ```
 
@@ -235,7 +235,7 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 
 ```
 [链路、日志、指标]  应用（OTLP） ──────────────▶ Collector ──▶ ClickHouse
-[节点指标]          node_exporter ──▶ Agent ───▶ Collector ──▶ ClickHouse
+[节点指标]          节点上的 Agent ───────────▶ Collector ──▶ ClickHouse
 [外面的机器]        Collector ──▶ 主控 ────────▶ Collector ──▶ ClickHouse
 [容器日志]          日志文件 ──▶ Agent ────────▶ Collector ──▶ ClickHouse
 [Pod 指标]          kubelet ────────▶ Agent ───▶ Collector ──▶ ClickHouse
@@ -309,7 +309,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 |-----|--------|------|--------|
 | `atlhyper-controller-…` | 主控（Master），网页与接口也由它给 | `controller` | `atlhyper-controller-data` 1 GiB |
 | `atlhyper-station-0` | Station：接收遥测数据（`collector`）、存放（`clickhouse`）、读 Kubernetes 与执行指令（`station`） | `clickhouse`、`collector`、`station` | `atlhyper-station-data` 20 GiB |
-| `atlhyper-agent-…` | Agent，每台节点一个 | `node-exporter`、`collector` | - |
+| `atlhyper-agent-…` | Agent，每台节点一个 | `agent` | - |
 
 安装包总是把一个主控和一个 Station 装在一起，还不能只装一个 Station、让它连到别的集群里的主控。
 
@@ -347,7 +347,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 
 #### 用已有的 node_exporter
 
-Agent 自带一个 node_exporter，听的端口（19100）和平常的不一样，两个可以同时跑。想改用你自己的那一个时，写明从节点上看它的地址：
+Agent 自己读节点，指标名与 node_exporter 的一样。它不为这个开端口，你原来的 node_exporter 照旧跑着就行。想改用你自己的那一个时，写明从节点上看它的地址：
 
 ```bash
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
@@ -523,7 +523,7 @@ services:
 
 **ClickHouse** 没有密码，只在 Station 的 Pod 里面听。谁能对这个 Pod 执行 `kubectl exec`，谁就能读到全部链路、日志和指标。
 
-**Agent** 用节点的网络，但只听节点的本机地址（端口 19100、19133、19888，用 `agent.ports` 改），从别的机器连不到。节点的文件系统以只读方式挂给 node_exporter。收容器日志时要多一点权限，见[上面](#收容器的日志)。
+**Agent** 用节点的网络，但只听节点的本机地址（端口 19133、19888，用 `agent.ports` 改），从别的机器连不到。节点的 `/proc`、`/sys` 与文件系统以只读方式挂给它，它不用 root 跑。收容器日志时要多一点权限，见[上面](#收容器的日志)。
 
 #### 备份
 
@@ -611,6 +611,7 @@ helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
 | `clickhouse.nodeSelector`、`clickhouse.tolerations`、`clickhouse.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
 | `collector.nodeSelector`、`collector.tolerations`、`collector.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
 | `nodeExporter.*` | `agent.nodeExporter.*` |
+| `nodeExporter.image`、`nodeExporter.resources` | `none`：Agent 只有一个容器，自己读节点；它的上限写在 agent.collector.resources 下面 |
 | `nodeExporter.existingService.namespace`、`nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`：以前写 Service，现在写地址，见[上面](#用已有的-node_exporter) |
 | `web` 与它下面的全部 | `none`：网页是主控的一部分了，这几项不用写 |
 
@@ -722,7 +723,6 @@ kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/
 helm install atlhyper ./deploy/helm/atlhyper \
   --namespace atlhyper-two --create-namespace \
   --set clusterId=my-cluster-two \
-  --set agent.ports.nodeExporter=19200 \
   --set agent.ports.health=19233 \
   --set agent.ports.selfMetrics=19988
 ```
@@ -739,7 +739,7 @@ kubectl -n atlhyper describe pod <pod>                           # 为什么起�
 kubectl -n atlhyper logs atlhyper-station-0 -c station           # 读 Kubernetes、向主控上报
 kubectl -n atlhyper logs atlhyper-station-0 -c collector         # 接收与写入遥测数据
 kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
-kubectl -n atlhyper logs <agent-pod> -c collector                # 节点指标、容器日志
+kubectl -n atlhyper logs <agent-pod>                             # 节点指标、容器日志
 kubectl -n atlhyper logs deployment/atlhyper-controller
 ```
 
@@ -749,7 +749,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | 资源看得到，链路、日志、指标那几处写着连不上数据源（ClickHouse） | 看 Station 里的 ClickHouse。Pod 的状态是 `Init:3/4` 时 ClickHouse 正在起，`Init:CrashLoopBackOff` 是起不来，比如卷满了：见[升级](#升级)里的「加大存储卷」。状态是 `Running`、就绪 `2/3` 时，看 `collector` 的日志 |
 | Station 的 Pod 一直是 `Init:CrashLoopBackOff`，`check-clickhouse-cpu` 的日志里写着 AVX2 | 那台机器的 CPU 对你设的 ClickHouse 镜像来说太旧。官方镜像从 26.6 起要 AVX2，2013 年以前的处理器与不少小主机用的（Celeron、Atom）没有。默认的 24.8 不要它；不要它的最新一个长期支持版是 26.3：`--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`。更新的版本没有给这种机器的官方镜像，只有单独下载的程序。这期间 AtlHyper 别的部分照常工作 |
 | 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
-| 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888），用 `agent.ports` 换成别的，写法见[装第二套](#同一个集群装第二套)。反复重启：看它的日志 |
+| 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19133、19888），用 `agent.ports` 换成别的，写法见[装第二套](#同一个集群装第二套)。反复重启：看它的日志 |
 | 节点有指标，上面的 Pod 用了多少却没有 | 看 Agent 里 `collector` 的日志，找带 `kubeletstats` 的行。kubelet 要认服务账号的令牌（默认就认），并且听在 `agent.kubelet.port` 上 |
 | 有一段时间没有数据，或「数据有多新」说丢过数据 | ClickHouse 那时写不进去，或 Station 重启过。看 Station 里 `clickhouse` 的日志、它的卷用了多少，见[升级](#升级) |
 | 看不到某个存储卷用了多少 | hostPath 的卷是节点磁盘上的一个目录，没有自己的大小，Kubernetes 不报它的用量；自己装的 local-path 默认建的也是这种。改看那台节点的磁盘。k3s 自带的 local-path 有数，但那是整块盘用了多少，不是这一个卷用了多少；AtlHyper 把它算在那块盘上，不单独列 |
@@ -856,7 +856,7 @@ docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   #
 docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 ```
 
-Agent 没有自己的镜像：它跑的是 node_exporter 与 OpenTelemetry Collector 的官方镜像。Collector 启动之前，由 Station 的镜像生成它们的配置（`render-collector-config`）。
+Agent 没有自己的镜像：它是 Station 镜像里的另一个程序（`atlhyper-agent`），升级时换这一个镜像，两边一起换。Station 的 Collector 启动之前，也由这个镜像生成它的配置（`render-collector-config`）。
 
 Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。在 Master 镜像里库默认是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
 

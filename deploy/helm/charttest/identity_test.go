@@ -17,11 +17,11 @@ import (
 var identities = map[string]int64{
 	"controller":              10001,
 	"station":                 10001,
+	"agent":                   10001, // Station 的镜像
 	"render-collector-config": 10001, // Station 的镜像
 	"check-clickhouse-cpu":    10001, // 同上
 	"clickhouse":              101,   // 官方镜像里的 clickhouse
 	"collector":               10001, // 官方镜像的 USER
-	"node-exporter":           65534, // 官方镜像的 USER nobody
 }
 
 // volumeOwners 挂了存储卷的工作负载：卷归哪个组，要是写它的那个容器的组

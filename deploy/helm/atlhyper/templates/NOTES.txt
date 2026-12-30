@@ -29,7 +29,7 @@ Send traces, logs and metrics of your applications with OpenTelemetry to:
    OTEL_EXPORTER_OTLP_ENDPOINT={{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}        (HTTP)
 {{- if not (include "atlhyper.hasNodeExporter" .) }}
 
-Node metrics are not collected: node_exporter is not installed and agent.nodeExporter.existingAddress is empty.
+Node metrics are not collected: agent.nodeExporter.enabled is false and agent.nodeExporter.existingAddress is empty.
 {{- end }}
 {{- /* 以前 ClickHouse 自己一个 StatefulSet 时建的卷：不归 helm 管，还在，但没有东西用它了 */}}
 {{- $unused := printf "data-%s-clickhouse-0" $name }}

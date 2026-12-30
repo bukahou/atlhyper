@@ -116,7 +116,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "nodeExporter": { "$ref": "#/definitions/portOnNode" },
+            "nodeExporter": { "$ref": "#/definitions/renamed" },
             "health": { "$ref": "#/definitions/portOnNode" },
             "selfMetrics": { "$ref": "#/definitions/portOnNode" }
           }
@@ -126,13 +126,13 @@
           "additionalProperties": false,
           "properties": {
             "enabled": { "type": "boolean" },
-            "image": { "type": "string", "minLength": 1 },
+            "image": { "$ref": "#/definitions/renamed" },
             "existingAddress": {
               "type": "string",
               "pattern": "^$|^([A-Za-z0-9.-]+|\\$\\(NODE_IP\\)|\\[([0-9A-Fa-f:]+|\\$\\(NODE_IP\\))\\]):[0-9]+$",
               "description": "host:port as seen from the node, e.g. 127.0.0.1:9100 or $(NODE_IP):9100"
             },
-            "resources": { "type": "object" }
+            "resources": { "$ref": "#/definitions/renamed" }
           }
         },
         "kubelet": {

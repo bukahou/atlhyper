@@ -22,7 +22,7 @@ func agentOf(t *testing.T, ms manifests) corev1.PodSpec {
 // agentCollectorOf 每台节点上那一个采集器的配置，做法同 collectorOf
 func agentCollectorOf(t *testing.T, ms manifests) collectorConfig {
 	t.Helper()
-	return generated(t, ms, "agent", stationconfig.LoadAgentCollectorParams)
+	return generated(t, ms, "agent", "agent", stationconfig.LoadAgentCollectorParams)
 }
 
 // scrapeTarget 去哪抓 node-exporter
@@ -35,20 +35,38 @@ func scrapeTarget(t *testing.T, c collectorConfig) string {
 	return fmt.Sprint(job["static_configs"].([]any)[0].(map[string]any)["targets"].([]any)[0])
 }
 
-// 每台节点一个：node-exporter 与采集器。抓的就是同一个 Pod 里 node-exporter 听的地址，推去的就是接收应用数据的那个 Service
-func TestAgent_ScrapesOwnNodeAndPushesToStation(t *testing.T) {
+// 每台节点一个 Pod、一个容器：自己读节点，读的就是挂进来的那几个目录；推去的就是接收应用数据的那个 Service
+func TestAgent_ReadsOwnNodeAndPushesToStation(t *testing.T) {
 	ms := mustRender(t, render{release: "atlhyper", cluster: newFakeCluster(t)})
 	spec := agentOf(t, ms)
-	if got := containerNames(allContainers(spec)); !slices.Equal(got, []string{"render-collector-config", "node-exporter", "collector"}) {
+	if got := containerNames(allContainers(spec)); !slices.Equal(got, []string{"agent"}) {
 		t.Errorf("容器是 %v", got)
 	}
 	c := agentCollectorOf(t, ms)
-	target := scrapeTarget(t, c)
-	if args := containerOf(t, ms, "agent", "node-exporter").Args; !slices.Contains(args, "--web.listen-address="+target) {
-		t.Errorf("抓的是 %s，node-exporter 听的是 %v", target, args)
+	container := containerOf(t, ms, "agent", "agent")
+	if !slices.Equal(container.Command, []string{"/app/atlhyper-agent"}) || container.Image != containerOf(t, ms, "station", "station").Image {
+		t.Errorf("跑的要是 Station 镜像里的另一个程序：%s %v", container.Image, container.Command)
 	}
-	// Station 按这一项找 node-exporter 的镜像标签：要是这个 Pod 里真有的容器
-	if !strings.Contains(fmt.Sprint(c.Processors["resource/pod"]), "key:k8s.container.name value:node-exporter") {
+	// 读的目录都挂了节点上对应的那一个，只读；节点上后来挂的盘也看得到
+	onNode := map[string]string{}
+	for _, v := range spec.Volumes {
+		if v.HostPath != nil {
+			onNode[v.Name] = v.HostPath.Path
+		}
+	}
+	paths := c.Receivers["node_metrics"]["paths"].(map[string]any)
+	for key, want := range map[string]string{"proc": "/proc", "sys": "/sys", "root": "/"} {
+		i := slices.IndexFunc(container.VolumeMounts, func(m corev1.VolumeMount) bool { return m.MountPath == paths[key] })
+		if i < 0 || onNode[container.VolumeMounts[i].Name] != want || !container.VolumeMounts[i].ReadOnly {
+			t.Errorf("%s 读的是 %v，没有把节点的 %s 只读挂在那里：%+v", key, paths[key], want, container.VolumeMounts)
+			continue
+		}
+		if p := container.VolumeMounts[i].MountPropagation; key == "root" && (p == nil || *p != corev1.MountPropagationHostToContainer) {
+			t.Errorf("节点上后来挂的盘看不到：%v", p)
+		}
+	}
+	// Station 按这一项找镜像标签：要是这个 Pod 里真有的容器
+	if !strings.Contains(fmt.Sprint(c.Processors["resource/pod"]), "key:k8s.container.name value:agent") {
 		t.Errorf("没有写明是哪个容器：%v", c.Processors["resource/pod"])
 	}
 
@@ -76,15 +94,15 @@ func TestAgent_ListensOnlyOnLoopback(t *testing.T) {
 		set  []string
 		want []string
 	}{
-		"默认":  {nil, []string{"19100", "19133", "19888"}},
-		"都改了": {[]string{"agent.ports.nodeExporter=19200", "agent.ports.health=19233", "agent.ports.selfMetrics=19988"}, []string{"19200", "19233", "19988"}},
+		"默认":  {nil, []string{"19133", "19888"}},
+		"都改了": {[]string{"agent.ports.health=19233", "agent.ports.selfMetrics=19988"}, []string{"19233", "19988"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ms := mustRender(t, render{cluster: newFakeCluster(t), set: tc.set})
 			c := agentCollectorOf(t, ms)
 			health := fmt.Sprint(c.Extensions["health_check"]["endpoint"])
-			env := containerEnv(t, ms, "agent", "render-collector-config")
-			listening := []string{scrapeTarget(t, c), health, env["AGENT_COLLECTOR_METRICS_ADDRESS"]}
+			env := containerEnv(t, ms, "agent", "agent")
+			listening := []string{health, env["AGENT_COLLECTOR_METRICS_ADDRESS"]}
 			var ports []string
 			for _, address := range listening {
 				host, port, err := net.SplitHostPort(address)
@@ -105,26 +123,13 @@ func TestAgent_ListensOnlyOnLoopback(t *testing.T) {
 			if !slices.Equal(ports, tc.want) || !slices.Equal(registered, tc.want) {
 				t.Errorf("听的是 %v，登记的是 %v，want %v", listening, registered, tc.want)
 			}
-			if args := containerOf(t, ms, "agent", "node-exporter").Args; !slices.Contains(args, "--web.listen-address="+listening[0]) {
-				t.Errorf("抓的是 %s，node-exporter 听的是 %v", listening[0], args)
-			}
-			collector := containerOf(t, ms, "agent", "collector")
-			for name, probe := range map[string]*corev1.Probe{"存活": collector.LivenessProbe, "就绪": collector.ReadinessProbe} {
+			agent := containerOf(t, ms, "agent", "agent")
+			for name, probe := range map[string]*corev1.Probe{"存活": agent.LivenessProbe, "就绪": agent.ReadinessProbe} {
 				if probe == nil || probe.HTTPGet == nil || net.JoinHostPort(probe.HTTPGet.Host, probe.HTTPGet.Port.String()) != health {
 					t.Errorf("%s探针要连 %s：%+v", name, health, probe)
 				}
 			}
 		})
-	}
-}
-
-// 自带的 node-exporter 不用时，给它的那个端口空着：别的可以用这个号，已有的那一个也可以就听在这个号上
-func TestAgent_UnusedPortIsFree(t *testing.T) {
-	for _, set := range []string{"agent.ports.health=19100", "agent.nodeExporter.existingAddress=127.0.0.1:19100"} {
-		ms := mustRender(t, render{set: []string{"secrets.existingSecret=s", "agent.nodeExporter.enabled=false", set}})
-		if ports := containerOf(t, ms, "agent", "collector").Ports; len(ports) != 2 {
-			t.Errorf("%s：只该剩采集器的两个端口：%v", set, ports)
-		}
 	}
 }
 
@@ -136,13 +141,13 @@ func TestAgent_GetsNoSecrets(t *testing.T) {
 	}
 }
 
-// 节点上已有 node-exporter：只剩采集器，抓指定的地址；$(NODE_IP) 换成节点自己的地址。
-// 不再看节点的文件系统与进程，那是 node-exporter 才要的
+// 节点上已有 node-exporter：抓指定的地址；$(NODE_IP) 换成节点自己的地址。
+// 不再看节点的文件系统与进程，那是自己读节点才要的
 func TestAgent_ExistingNodeExporter(t *testing.T) {
 	for address, want := range map[string]string{"127.0.0.1:9100": "127.0.0.1:9100", "$(NODE_IP):9100": "from-status.hostIP:9100", "[$(NODE_IP)]:9100": "[from-status.hostIP]:9100"} {
 		ms := mustRender(t, render{cluster: newFakeCluster(t), values: "agent: { nodeExporter: { enabled: false, existingAddress: \"" + address + "\" } }\n"})
 		spec := agentOf(t, ms)
-		if got := containerNames(spec.Containers); !slices.Equal(got, []string{"collector"}) {
+		if got := containerNames(spec.Containers); !slices.Equal(got, []string{"agent"}) {
 			t.Errorf("%s：容器是 %v", address, got)
 		}
 		if spec.HostPID || slices.ContainsFunc(spec.Volumes, func(v corev1.Volume) bool { return v.HostPath != nil }) {
@@ -182,9 +187,9 @@ func TestAgent_MemoryFollowsLimit(t *testing.T) {
 		limit, spike float64
 		goMemLimit   string
 	}{
-		{"", 153, 30, "204MiB"},
+		{"", 192, 38, "256MiB"},
 		{"agent.collector.resources.limits.memory=512Mi", 307, 61, "409MiB"},
-		{"agent.collector.resources.limits.memory=null", 153, 30, ""},
+		{"agent.collector.resources.limits.memory=null", 192, 38, ""},
 	} {
 		r := render{set: []string{"secrets.existingSecret=own"}}
 		if tc.set != "" {
@@ -195,7 +200,7 @@ func TestAgent_MemoryFollowsLimit(t *testing.T) {
 		if limiter["limit_mib"] != tc.limit || limiter["spike_limit_mib"] != tc.spike {
 			t.Errorf("%q：限 %v、突增留 %v，want %v、%v", tc.set, limiter["limit_mib"], limiter["spike_limit_mib"], tc.limit, tc.spike)
 		}
-		if got, _ := goMemLimit(t, ms, "agent", "collector"); got != tc.goMemLimit {
+		if got, _ := goMemLimit(t, ms, "agent", "agent"); got != tc.goMemLimit {
 			t.Errorf("%q：GOMEMLIMIT = %q，want %q", tc.set, got, tc.goMemLimit)
 		}
 	}

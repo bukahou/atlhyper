@@ -94,7 +94,7 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 |----------------|------|------|
 | **Master** | Go 1.26 + net/http + SQLite | Web UI と API の提供、状態、AIOps エンジン、AI、プラン、通知、MCP エンドポイント |
 | **Station** | Go 1.26 + client-go、OpenTelemetry Collector、ClickHouse | クラスターのスナップショット、コマンド実行、外形監視。トレース・ログ・メトリクスの受信、保存、クエリ |
-| **Agent** | node_exporter + OpenTelemetry Collector | 1 つのノードとその Pod のメトリクス。有効にした場合はコンテナのログも |
+| **Agent** | 1 つのプログラム。node_exporter と OpenTelemetry Collector のライブラリを組み込んでいます | 1 つのノードとその Pod のメトリクス。有効にした場合はコンテナのログも |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web 画面。静的ファイルに書き出して Master に組み込みます。グラフと依存グラフは SVG で描画 |
 | **AI** | OpenAI（と互換）/ Anthropic / Gemini / Ollama / AWS Bedrock | 調査、対話、要約、振り返りの下書き |
 
@@ -137,8 +137,8 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 ┌────────┴────────┐  ┌────────────┴───────────┐
 │ Agent           │  │ Applications           │
 │ (every node)    │  │ (OpenTelemetry SDK)    │
-│ node_exporter,  │  │ traces, logs, metrics  │
-│ Collector       │  │                        │
+│ CPU, disks,     │  │ traces, logs, metrics  │
+│ Pods, logs      │  │                        │
 └─────────────────┘  └────────────────────────┘
 ```
 
@@ -236,7 +236,7 @@ ClickHouse にしかないデータ（個々のトレース、ログ本文、長
 
 ```
 [トレース・ログ・メトリクス]  アプリケーション（OTLP） ─────▶ Collector ──▶ ClickHouse
-[ノードメトリクス]            node_exporter ──▶ Agent ──────▶ Collector ──▶ ClickHouse
+[ノードメトリクス]            ノード上の Agent ─────────────▶ Collector ──▶ ClickHouse
 [クラスター外のマシン]        Collector ──▶ Master ─────────▶ Collector ──▶ ClickHouse
 [コンテナのログ]              ログファイル ──▶ Agent ───────▶ Collector ──▶ ClickHouse
 [Pod メトリクス]              kubelet ────────▶ Agent ──────▶ Collector ──▶ ClickHouse
@@ -310,7 +310,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 |-----|------|----------|------------|
 | `atlhyper-controller-…` | Master。Web UI と API も提供 | `controller` | `atlhyper-controller-data` 1 GiB |
 | `atlhyper-station-0` | Station：テレメトリーを受け取り（`collector`）、保存し（`clickhouse`）、Kubernetes を読んでコマンドを実行します（`station`） | `clickhouse`、`collector`、`station` | `atlhyper-station-data` 20 GiB |
-| `atlhyper-agent-…` | Agent。ノードごとに 1 つ | `node-exporter`、`collector` | - |
+| `atlhyper-agent-…` | Agent。ノードごとに 1 つ | `agent` | - |
 
 チャートは常に Master 1 つと Station 1 つを一緒にインストールします。Station だけをインストールして、別のクラスターの Master に接続することはまだできません。
 
@@ -348,7 +348,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 
 #### すでにある node_exporter を使う
 
-Agent には node_exporter が含まれています。普通とは別のポート（19100）で待ち受けるので、両方を同時に動かせます。自分の node_exporter を使う場合は、ノード自身から見たアドレスを指定します。
+Agent はノードを自分で読み取り、メトリクスの名前は node_exporter と同じです。そのためのポートは開かないので、いまある node_exporter はそのまま動かしておけます。自分の node_exporter を使う場合は、ノード自身から見たアドレスを指定します。
 
 ```bash
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
@@ -524,7 +524,7 @@ v3（`station` コンテナのプログラムは、v3 では Agent でした）�
 
 **ClickHouse** にはパスワードがなく、Station の Pod の中だけで待ち受けます。この Pod に `kubectl exec` を実行できる人は、すべてのトレース・ログ・メトリクスを読めます。
 
-**Agent** はノードのネットワークを使いますが、ループバックアドレスだけで待ち受けるので（ポート 19100、19133、19888。`agent.ports` で変更できます）、ほかのマシンからは接続できません。ノードのファイルシステムは、node_exporter のために読み取り専用でマウントします。コンテナのログを集める場合に増える権限は[上](#コンテナのログを集める)にあります。
+**Agent** はノードのネットワークを使いますが、ループバックアドレスだけで待ち受けるので（ポート 19133、19888。`agent.ports` で変更できます）、ほかのマシンからは接続できません。ノードの `/proc`、`/sys` とファイルシステムは読み取り専用でマウントし、Agent は root では動きません。コンテナのログを集める場合に増える権限は[上](#コンテナのログを集める)にあります。
 
 #### バックアップ
 
@@ -612,6 +612,7 @@ helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
 | `clickhouse.nodeSelector`、`clickhouse.tolerations`、`clickhouse.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
 | `collector.nodeSelector`、`collector.tolerations`、`collector.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
 | `nodeExporter.*` | `agent.nodeExporter.*` |
+| `nodeExporter.image`、`nodeExporter.resources` | `none`：Agent のコンテナは 1 つで、ノードを自分で読み取ります。上限は agent.collector.resources の下に書きます |
 | `nodeExporter.existingService.namespace`、`nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`：Service ではなくアドレスを書きます（[上](#すでにある-node_exporter-を使う)を参照） |
 | `web` とその下のすべて | `none`：Web UI は Master の一部になったので、書く必要はありません |
 
@@ -723,7 +724,6 @@ kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/
 helm install atlhyper ./deploy/helm/atlhyper \
   --namespace atlhyper-two --create-namespace \
   --set clusterId=my-cluster-two \
-  --set agent.ports.nodeExporter=19200 \
   --set agent.ports.health=19233 \
   --set agent.ports.selfMetrics=19988
 ```
@@ -740,7 +740,7 @@ kubectl -n atlhyper describe pod <pod>                           # 起動しな�
 kubectl -n atlhyper logs atlhyper-station-0 -c station           # Kubernetes の読み取り、Master への報告
 kubectl -n atlhyper logs atlhyper-station-0 -c collector         # テレメトリーの受信と保存
 kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
-kubectl -n atlhyper logs <agent-pod> -c collector                # ノードのメトリクス、コンテナのログ
+kubectl -n atlhyper logs <agent-pod>                             # ノードのメトリクス、コンテナのログ
 kubectl -n atlhyper logs deployment/atlhyper-controller
 ```
 
@@ -750,7 +750,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | リソースは見えるが、トレース・ログ・メトリクスにデータソース（ClickHouse）に接続できないと表示される | Station の中の ClickHouse。Pod の状態が `Init:3/4` なら ClickHouse が起動中、`Init:CrashLoopBackOff` なら起動できていません。ボリュームがいっぱいになったときなどに起こります。[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください。`Running` で `2/3` のときは `collector` のログを見ます |
 | Station の Pod が `Init:CrashLoopBackOff` のままで、`check-clickhouse-cpu` のログに AVX2 と出ている | そのノードの CPU が、指定した ClickHouse のイメージには古すぎます。公式イメージは 26.6 から AVX2 が必要ですが、2013 年より前のプロセッサーや小型機の多く（Celeron、Atom）にはありません。既定の 24.8 は AVX2 なしで動きます。AVX2 なしで動く最新の長期サポート版は 26.3 です：`--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`。それより新しい版には、こうしたマシン向けの公式イメージはなく、単体でダウンロードするプログラムだけがあります。その間も AtlHyper のほかの部分は動き続けます |
 | あるアプリケーションのトレース・ログ・メトリクスがない | アプリケーションが送っている先のアドレス、次に Station の `collector` のログ |
-| あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。`agent.ports` で別のポートにしてください（書き方は[もう 1 つインストールする](#同じクラスターにもう-1-つインストールする)を参照）。再起動を繰り返す場合はログを見ます |
+| あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19133、19888）を使っています。`agent.ports` で別のポートにしてください（書き方は[もう 1 つインストールする](#同じクラスターにもう-1-つインストールする)を参照）。再起動を繰り返す場合はログを見ます |
 | ノードのメトリクスはあるのに、Pod の使用量がない | Agent の `collector` のログで `kubeletstats` を含む行を見ます。kubelet がサービスアカウントのトークンを受け付け（デフォルト）、`agent.kubelet.port` で待ち受けている必要があります |
 | しばらくデータがない、またはデータの新しさの表示に「失われた」と出る | ClickHouse が書き込めなかったか、Station が再起動しています。Station の `clickhouse` のログと、ボリュームの空きを確認します（[アップグレード](#アップグレード)を参照） |
 | ボリュームの使用量が出ない | hostPath のボリュームはノードのディスク上のディレクトリで、自分のサイズがなく、Kubernetes は使用量を報告しません。自分で入れた local-path が作るボリュームも、既定ではこれです。代わりにそのノードのディスクを見てください。k3s 付属の local-path では数字が出ますが、そのボリュームだけでなくディスク全体の使用量です。AtlHyper はそのディスクの使用量として扱い、個別には表示しません |
@@ -857,7 +857,7 @@ docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   #
 docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 ```
 
-Agent に専用のイメージはなく、node_exporter と OpenTelemetry Collector の公式イメージを動かします。Collector が起動する前に、Station のイメージがその設定を生成します（`render-collector-config`）。
+Agent に専用のイメージはなく、Station のイメージに入っているもう 1 つのプログラム（`atlhyper-agent`）です。アップグレードでは、この 1 つのイメージで両方が入れ替わります。Station の Collector が起動する前の設定も、このイメージが生成します（`render-collector-config`）。
 
 Master のデータベースは 1 つの SQLite ファイルなので、同時に動かせるレプリカは 1 つだけです。Master イメージではデータベースの既定は `/app/data/master.db` です。`/app/data` に永続ボリュームをマウントしてください。マウントしないとコンテナを入れ替えたときにデータが残りません（起動ログに出ます）。
 
