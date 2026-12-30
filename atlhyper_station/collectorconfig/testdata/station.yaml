@@ -270,6 +270,8 @@ processors:
         != nil
       - set(attributes["k8s.pod.ip"], attributes["_atl.pod_ip"]) where attributes["_atl.unplaced"] != nil
   k8sattributes:
+    wait_for_metadata: true
+    wait_for_metadata_timeout: 1m
     auth_type: serviceAccount
     extract:
       metadata:

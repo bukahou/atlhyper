@@ -211,6 +211,10 @@ func restartWhileSending(t *testing.T, c *client) {
 		}
 		return nil
 	})
+	// 攒着的是 Station 一起来就涌进去的：那时它也要已经认得出各个 Pod
+	if lost := askStore(t, "SELECT count() "+where+" AND ResourceAttributes['k8s.deployment.name'] != 'api'"); lost > 0 {
+		t.Errorf("%d 条说不出是哪个 Pod 的", lost)
+	}
 	t.Logf("重启用了 %s，前后发了 %d 条，库里 %d 行", (restarted - 10*time.Second).Round(time.Second), count, askStore(t, "SELECT count() "+where))
 }
 
