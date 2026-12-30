@@ -93,7 +93,7 @@ export const machinesZh = {
     lead: "不在 K8s 里的机器，每台一枚令牌，只能送它自己的数据，看不到任何东西。",
     empty: "还没有。",
     cluster: "集群",
-    cols: { machine: "机器", token: "登记与令牌", last: "最近一次数据", more: "" },
+    cols: { machine: "机器", last: "最近一次数据", more: "" },
     added: "{date} 登记",
     addedBy: "{date} 由 {who} 登记",
     rotated: "令牌 {date} 换过",

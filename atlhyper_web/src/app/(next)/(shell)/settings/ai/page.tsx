@@ -16,6 +16,7 @@ import { demoDataIn } from "@/mock/demo-names";
 import { mockAutonomy, mockBudgets, mockProviderList, mockWritingLanguage } from "@/mock/ai-settings";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
 import { Card } from "@/ui/primitives/layout";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -71,11 +72,8 @@ export default function AISettingsPage() {
   const pickLevel = (level: Level, current: AIAutonomy) =>
     setDialog(level === 3 ? { kind: "allowlist", level, autonomy: current } : { kind: "level", level, autonomy: current });
 
-  const autonomyCards = (current: AIAutonomy) => (
-    <>
-      <AutonomyCard autonomy={current} canWrite={canWrite} onPick={(l) => pickLevel(l, current)} />
-      <LimitsCard autonomy={current} canWrite={canWrite} onEditAllowlist={() => setDialog({ kind: "allowlist", level: current.level, autonomy: current })} />
-    </>
+  const autonomyCard = (current: AIAutonomy) => (
+    <AutonomyCard autonomy={current} canWrite={canWrite} onPick={(l) => pickLevel(l, current)} onEditAllowlist={() => setDialog({ kind: "allowlist", level: current.level, autonomy: current })} />
   );
 
   const writingCard = (current: AIWritingLanguage) => (
@@ -93,24 +91,31 @@ export default function AISettingsPage() {
   );
 
   const usage = (rows: RoleBudget[]) => <UsageTable budgets={rows} canWrite={canWrite} onEdit={(b) => setDialog({ kind: "budget", budget: b })} />;
-  const body = (list: typeof mockProviderList) => (
+  const addKey = canWrite ? <Btn small icon="plus" onClick={() => setDialog({ kind: "key", editing: null })}>{keyText.add}</Btn> : <LockedAction need="ai.settings.write">{keyText.add}</LockedAction>;
+  const modelCards = (list: typeof mockProviderList) => (
     <>
-      <Card title={a.models} aside={<span>{a.modelsAside}</span>}>
+      <Card title={a.models} aside={<Hint>{a.modelsAside}</Hint>}>
         <div className="card-bd">
           <ProviderCards providers={list.providers} models={list.models} canWrite={canWrite} onEdit={(p) => setDialog({ kind: "provider", editing: p })} onDelete={(p) => setDialog({ kind: "deleteProvider", target: p })} />
         </div>
       </Card>
-      <Card title={keyText.title} aside={<span>{keyText.aside}</span>}>
+      <Card title={keyText.title} aside={<>{addKey}<Hint>{keyText.aside}</Hint></>}>
         <div className="card-bd">
           <KeyCards keys={list.keys} models={list.models} canWrite={canWrite} onEdit={(k) => setDialog({ kind: "key", editing: k })} onDelete={(k) => setDialog({ kind: "deleteKey", target: k })} />
-          <div className="row" style={{ marginTop: 12 }}>
-            {canWrite ? <Btn small icon="plus" onClick={() => setDialog({ kind: "key", editing: null })}>{keyText.add}</Btn> : <LockedAction need="ai.settings.write">{keyText.add}</LockedAction>}
-          </div>
         </div>
       </Card>
+    </>
+  );
+  const limits = (current: AIAutonomy) => <LimitsCard autonomy={current} />;
+  const body = (list: typeof mockProviderList) => (
+    <>
+      {/* 看得最多的在前：用了多少、能做到哪一步；一个模型都没有时，先接模型 */}
+      {list.providers.length === 0 && modelCards(list)}
       {real ? <QueryBlock query={budgets}>{usage}</QueryBlock> : usage(demoDataIn(language, mockBudgets))}
-      {real ? <QueryBlock query={autonomy}>{autonomyCards}</QueryBlock> : autonomyCards(mockAutonomy)}
+      {real ? <QueryBlock query={autonomy}>{autonomyCard}</QueryBlock> : autonomyCard(mockAutonomy)}
+      {list.providers.length > 0 && modelCards(list)}
       {real ? <QueryBlock query={writing}>{writingCard}</QueryBlock> : writingCard(mockWritingLanguage)}
+      {real ? <QueryBlock query={autonomy}>{limits}</QueryBlock> : limits(mockAutonomy)}
       {dialog?.kind === "provider" && <ProviderModal editing={dialog.editing} list={list} onClose={close} />}
       {dialog?.kind === "key" && <KeyModal editing={dialog.editing} models={list.models} defaultProvider={list.defaultProvider} onClose={close} />}
       {dialog?.kind === "deleteKey" && <KeyDeleteModal target={dialog.target} onClose={close} />}

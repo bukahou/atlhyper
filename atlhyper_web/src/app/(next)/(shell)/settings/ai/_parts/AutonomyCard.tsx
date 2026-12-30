@@ -9,18 +9,20 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { Tag } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
 import { Card } from "@/ui/primitives/layout";
+import { AllowlistLine } from "./LimitsCard";
 import { autoInvestigationText } from "./role-text";
 
 export type Level = AIAutonomy["levels"][number]["level"];
 
-export function AutonomyCard({ autonomy, canWrite, onPick }: { autonomy: AIAutonomy; canWrite: boolean; onPick: (level: Level) => void }) {
+export function AutonomyCard({ autonomy, canWrite, onPick, onEditAllowlist }: { autonomy: AIAutonomy; canWrite: boolean; onPick: (level: Level) => void; onEditAllowlist: () => void }) {
   const { t } = useI18n();
   const s = t.ui.ai.autonomy;
   // 自动调查的档位才有：什么时候查、复发时多久内不重查、24 小时内最多几次（数由后端给）
   const recurrence = autonomy.level > 0 ? autoInvestigationText(autonomy.limits, s, t.ui.notify.duration) : "";
   return (
-    <Card title={s.title} aside={<span>{s.aside}</span>}>
+    <Card title={s.title} aside={<><span>{s.aside}</span>{recurrence && <Hint>{recurrence}</Hint>}</>}>
       <div className="lvls">
         {autonomy.levels.map(({ level: l, modelUse }) => {
           const on = autonomy.level === l;
@@ -36,10 +38,10 @@ export function AutonomyCard({ autonomy, canWrite, onPick }: { autonomy: AIAuton
           );
         })}
       </div>
-      {(autonomy.triggerMode === "schedule" && autonomy.level > 0) || recurrence || autonomy.updatedAt ? (
+      <AllowlistLine autonomy={autonomy} canWrite={canWrite} onEdit={onEditAllowlist} />
+      {(autonomy.triggerMode === "schedule" && autonomy.level > 0) || autonomy.updatedAt ? (
         <div className="lvl-note sm mut">
           {autonomy.triggerMode === "schedule" && autonomy.level > 0 && <span>{s.schedule}</span>}
-          {recurrence && <span>{recurrence}</span>}
           {autonomy.updatedAt && <span>{fill(s.updated, { who: autonomy.updatedBy, time: shortDateTime(autonomy.updatedAt, new Date()) })}</span>}
         </div>
       ) : null}

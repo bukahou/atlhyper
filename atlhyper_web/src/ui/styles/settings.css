@@ -14,3 +14,10 @@
 /* 策略两块：宽屏并排，开关不会离它的名字太远 */
 .pol-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px;align-items:start}
 .rule-nm{display:inline-flex;align-items:baseline;gap:10px;min-width:0}
+/* 入口路径：每一段、每个网关之间隔开 */
+.entry,.entry-part{display:grid;gap:18px} .entry-part{gap:8px} .entry .input.sel{justify-self:start} .entry-part > div + div{margin-top:4px} .entry .hosts{margin-bottom:0}
+.tbl .two small.t-warn{color:var(--warn);white-space:normal}
+/* AI：能自己动手的操作写在四档下面；后台语言的几个按钮不撑满一行 */
+.allow-ln{padding:0 16px 14px;font-size:13px} .allow-ln .btn{margin-left:4px} .lvls.langs{grid-template-columns:repeat(auto-fill,minmax(150px,200px))}
+.two .long-text{font-size:12px;color:var(--fg3)}
+@media(max-width:760px){.set-body .card-hd > :not(h2){order:2} .set-body .card-hd > .hint{order:1} .set-body .card-hd > .hint[open]{order:9}}

@@ -13,6 +13,8 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useI18n } from "@/i18n/context";
 import { MOCK_ENTRY_PATH } from "@/mock/entry-path";
 import { entryPathQuery } from "@/queries/entry-path";
+import { fill } from "@/ui/format/template";
+import { FoldCard } from "@/ui/primitives/FoldCard";
 import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { EntryPathDeclared } from "./EntryPathDeclared";
@@ -40,12 +42,22 @@ export function EntryPathSection({ clusters, real }: { clusters: ClusterRegistry
       <span>{e.aside}</span>
     );
   const body = (v: EntryPathView) => (
-    <div className="card-bd">
+    <div className="card-bd entry">
       <p className="sm mut">{e.lead}</p>
+      {clusters.length > 1 && picker}
       <EntryPathDerived derived={v.derived} />
       <EntryPathDeclared view={v} clusterId={clusterId} real={real} />
     </div>
   );
+  // 很少动的一块：取到了收成一行，写明有几样；没取到、还没有集群时照常摊开说
+  const view = real ? query.data : MOCK_ENTRY_PATH;
+  if (clusterId !== "" && view) {
+    return (
+      <FoldCard title={e.title} summary={fill(e.summary, { gateways: view.derived.gateways.length + view.derived.ingresses.length, declared: view.declared.length })}>
+        {body(view)}
+      </FoldCard>
+    );
+  }
   return (
     <Card title={e.title} aside={picker}>
       {clusterId === "" ? (
@@ -53,10 +65,8 @@ export function EntryPathSection({ clusters, real }: { clusters: ClusterRegistry
         <div className="card-bd">
           <p className="sm mut">{e.lead}</p>
         </div>
-      ) : real ? (
-        <QueryBlock query={query}>{body}</QueryBlock>
       ) : (
-        body(MOCK_ENTRY_PATH)
+        <QueryBlock query={query}>{body}</QueryBlock>
       )}
     </Card>
   );

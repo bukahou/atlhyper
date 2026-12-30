@@ -5,12 +5,13 @@ import { paths } from "@/ui/paths";
 import { settingsData } from "../data/settings";
 import { expect, test } from "../support/test";
 
-test("入口路径的域名一个一格、排成列，不连成一段", async ({ page: p, app, backend }) => {
+test("入口路径的域名一个一格、排成列，不连成一段", async ({ page: p, app, backend, t }) => {
   const KEY = "GET /api/v2/admin/clusters/{clusterId}/entry-path";
   const base = settingsData[KEY]({ params: { clusterId: "demo" }, query: new URLSearchParams(), body: undefined }).data;
   const hosts = Array.from({ length: 17 }, (_, i) => `site-${i}.example.com`);
   backend.on(KEY, { message: "ok", data: { ...base, derived: { ...base.derived, gateways: base.derived.gateways.slice(0, 1).map((g) => ({ ...g, hosts })) } } });
   await app.open(paths.settings("clusters"));
+  await p.getByRole("button", { name: t.ui.clusters.entryPath.title }).click();
   const items = p.locator(".hosts li").filter({ hasText: "site-" });
   await expect(items).toHaveCount(17);
   const lefts = new Set(await items.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left)));
@@ -18,7 +19,7 @@ test("入口路径的域名一个一格、排成列，不连成一段", async ({
 });
 
 /** 手机上一行分几行写的几页 */
-const STACKED = [paths.notify(), paths.notify("recv"), paths.notify("rule"), paths.notify("cond"), paths.notify("silence")];
+const STACKED = [paths.notify(), paths.notify("recv"), paths.notify("rule"), paths.notify("cond"), paths.notify("silence"), paths.settings("clusters"), paths.settings("ai")];
 
 /** 表格里每一行最右边的那一格都在卡片里：不用横着滚就看得到、点得到 */
 const cutOffRight = (page: Page) =>
@@ -30,8 +31,8 @@ for (const language of LANGUAGES) {
   test.describe(`${LANGUAGE_NAMES[language]}，1440 宽`, () => {
     test.use({ language });
 
-    test("接收人、路由规则、告警条件、代码来源、成员：操作按钮不用横着滚就看得到", async ({ page, app }) => {
-      for (const path of [paths.notify("recv"), paths.notify("rule"), paths.notify("cond"), paths.codeSettings(), paths.settings("members"), paths.settings("audit")]) {
+    test("接收人、路由规则、告警条件、代码来源、成员、审计、外面的机器：操作按钮不用横着滚就看得到", async ({ page, app }) => {
+      for (const path of [paths.notify("recv"), paths.notify("rule"), paths.notify("cond"), paths.codeSettings(), paths.settings("members"), paths.settings("audit"), paths.settings("clusters")]) {
         await app.open(path);
         expect(await cutOffRight(page), path).toEqual([]);
       }
@@ -68,3 +69,35 @@ for (const language of LANGUAGES) {
     });
   });
 }
+
+test("集群：常用的在前，删除排在最后、与别的按钮隔开；入口路径与怎么接入平时各一行，点开看全", async ({ page: p, app, t }) => {
+  const c = t.ui.clusters;
+  await app.open(paths.settings("clusters"));
+  const card = p.locator(".prov .card").first();
+  const [edit, rotate, remove] = await Promise.all([c.editProfile, c.rotate, c.remove].map(async (name) => (await card.getByRole("button", { name, exact: true }).boundingBox())!));
+  expect(edit.x).toBeLessThan(rotate.x);
+  expect(remove.x - (rotate.x + rotate.width)).toBeGreaterThan(60);
+  await expect(p.getByText(c.steps[0].body)).toHaveCount(0);
+  await expect(p.getByText(c.entryPath.lead)).toHaveCount(0);
+  await p.getByRole("button", { name: c.howto }).click();
+  await expect(p.getByText(c.steps[0].body)).toBeVisible();
+});
+
+test("一个集群都没有时，怎么接入开着", async ({ page: p, app, backend, t }) => {
+  backend.on("GET /api/v2/admin/clusters", { message: "ok", data: [], total: 0 });
+  await app.open(paths.settings("clusters"));
+  await expect(p.getByText(t.ui.clusters.steps[0].body)).toBeVisible();
+});
+
+test("AI：用了多少、能做到哪一步在最前；什么时候会跑平时一行；一个模型都没有时先接模型", async ({ page: p, app, backend, t }) => {
+  const a = t.ui.ai;
+  const titles = () => p.locator("main .card .card-hd h2, main .fold-ln b").allTextContents();
+  await app.open(paths.settings("ai"));
+  expect(await titles()).toEqual([a.usage, a.autonomy.title, a.models, t.ui.credentials.keys.title, a.writing.title, a.limits.title]);
+  const rows = p.getByRole("table", { name: a.usage }).locator(".tr:not(.th)");
+  for (const row of await rows.all()) expect((await row.boundingBox())!.height).toBeLessThan(100);
+  const base = settingsData["GET /api/v2/ai/providers"];
+  backend.on("GET /api/v2/ai/providers", { ...base, providers: [] });
+  await app.open(paths.settings("ai"));
+  expect((await titles()).slice(0, 3)).toEqual([a.models, t.ui.credentials.keys.title, a.usage]);
+});

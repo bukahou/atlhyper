@@ -37,6 +37,7 @@ export const clustersEn: typeof clustersZh = {
   entryPath: {
     title: "Entry path",
     aside: "The components that outside traffic passes through",
+    summary: "{gateways} entry points worked out · {declared} declared",
     lead: "Incidents at the edge (ingress problems, won’t open from outside) use this to decide which recent changes and jobs matter: changes to components on the path count as related, and investigations read the path as well.",
     cluster: "Cluster",
     derivedTitle: "Worked out automatically (the gateway part, read-only)",

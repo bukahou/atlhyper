@@ -51,7 +51,7 @@ export function ProviderCards({ providers, models, canWrite, onEdit, onDelete }:
               {canWrite ? (
                 <>
                   <Btn small onClick={() => onEdit(p)}>{t.ui.common.edit}</Btn>
-                  <Btn small variant="ghost" onClick={() => onDelete(p)}>{t.ui.common.delete}</Btn>
+                  <span className="end"><Btn small variant="ghost" onClick={() => onDelete(p)}>{t.ui.common.delete}</Btn></span>
                 </>
               ) : (
                 <LockedAction need="ai.settings.write">{t.ui.common.edit}</LockedAction>

@@ -7,14 +7,15 @@
 import type { AIWritingLanguage } from "@/api/ai-writing-language";
 import { useI18n } from "@/i18n/context";
 import { Tag } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
 import { Card } from "@/ui/primitives/layout";
 
 export function WritingLanguageCard({ setting, canWrite, pending, onPick }: { setting: AIWritingLanguage; canWrite: boolean; pending: boolean; onPick: (language: string) => void }) {
   const { t } = useI18n();
   const s = t.ui.ai.writing;
   return (
-    <Card title={s.title} aside={<span>{s.aside}</span>}>
-      <div className="lvls">
+    <Card title={s.title} aside={<Hint>{s.aside}{t.ui.join.stop}{t.ui.join.sentence}{s.desc}</Hint>}>
+      <div className="lvls langs">
         {setting.options.map((code) => {
           const on = setting.language === code;
           return (
@@ -24,7 +25,6 @@ export function WritingLanguageCard({ setting, canWrite, pending, onPick }: { se
                 {on && <Tag tone="acc">{s.now}</Tag>}
                 {code === setting.default && <Tag>{s.default}</Tag>}
               </b>
-              {s.desc}
             </button>
           );
         })}

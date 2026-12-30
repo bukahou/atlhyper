@@ -90,7 +90,7 @@ export const machinesEn: typeof machinesZh = {
     lead: "Machines that aren’t in Kubernetes. Each has its own token, which can only send that machine’s data and can’t read anything.",
     empty: "None yet.",
     cluster: "Cluster",
-    cols: { machine: "Machine", token: "Added and token", last: "Last data", more: "" },
+    cols: { machine: "Machine", last: "Last data", more: "" },
     added: "Added {date}",
     addedBy: "Added by {who}, {date}",
     rotated: "New token on {date}",
