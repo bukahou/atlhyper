@@ -27,22 +27,26 @@ export interface Row {
   selected?: boolean; // 点一行在旁边看它的表：现在看的是不是这一行（不给 = 这张表不选行）
 }
 
-/** dense：列多、放在半宽卡片里时收紧列距，免得最后几列被挤到要横着滚才看得到 */
-export function Table({ columns, rows, label, dense }: { columns: Column[]; rows: Row[]; label?: string; dense?: boolean }) {
+/**
+ * dense：列多、放在半宽卡片里时收紧列距，免得最后几列被挤到要横着滚才看得到。
+ * stack：手机上不出表头、不横着滚，一行分几行写，每个值前面写上列名（第一列就是这一行是谁，不写）
+ */
+export function Table({ columns, rows, label, dense, stack }: { columns: Column[]; rows: Row[]; label?: string; dense?: boolean; stack?: boolean }) {
   const template = columns.map((c) => c.width).join(" ");
-  const cell = (c: Column, content: ReactNode) => (
+  const cell = (c: Column, content: ReactNode, named = false) => (
     <span key={c.key} className={`${c.align === "right" ? "r " : ""}${c.wrap ? "wrapc" : ""}`}>
+      {named && c.header && <i className="kl">{c.header}</i>}
       {content}
     </span>
   );
   return (
     <div className="tblwrap">
-      <div className={dense ? "tbl dense" : "tbl"} style={{ ["--cols" as string]: template }} role="table" aria-label={label}>
+      <div className={`tbl${dense ? " dense" : ""}${stack ? " stack" : ""}`} style={{ ["--cols" as string]: template }} role="table" aria-label={label}>
         <div className="tr th" role="row">
           {columns.map((c) => cell(c, c.header))}
         </div>
         {rows.map((r) => {
-          const cells = [...columns.map((c) => cell(c, r.cells[c.key])), r.note ? <span key="note" className="tr-note">{r.note}</span> : null];
+          const cells = [...columns.map((c, i) => cell(c, r.cells[c.key], stack && i > 0)), r.note ? <span key="note" className="tr-note">{r.note}</span> : null];
           const cls = `tr${r.open || r.selected ? " open" : ""}${r.dim ? " dim" : ""}`;
           let line: ReactNode;
           if (r.href) line = <UiLink href={r.href} className={cls}>{cells}</UiLink>;

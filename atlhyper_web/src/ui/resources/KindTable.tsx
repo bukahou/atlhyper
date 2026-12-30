@@ -101,12 +101,13 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
               <Table
                 label={title}
                 dense
+                stack
                 columns={columns}
                 rows={page.rows.map((r) => ({
                   key: r.key,
                   onClick: r.ref ? () => openDrawer(r.ref!) : undefined,
                   cells: {
-                    ...Object.fromEntries(columns.map((c) => [c.key, <CellWithLabel key={c.key} label={c.header}>{r.cells[c.key]}</CellWithLabel>])),
+                    ...r.cells,
                     name: (
                       <span className="nm">
                         <Dot tone={r.tone === "ok" ? "" : r.tone} />
@@ -134,11 +135,6 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
       {open && <OpenDrawer target={{ kind, ...open }} rows={all} columns={columns} loaded={query.data !== undefined} onCommand={onCommand} onClose={closeDrawer} />}
     </Card>
   );
-}
-
-/** 列名平时不出（表头写着），手机上没有表头时写在值前面 */
-function CellWithLabel({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return <>{label && <i className="kl">{label}</i>}{children}</>;
 }
 
 function OwnTile({ row }: { row: KindRow }) {

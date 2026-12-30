@@ -38,6 +38,6 @@
 .cap-near .tbl{--cols:minmax(0,1fr) minmax(0,1fr)!important} .cap-near .tr > :nth-child(1){grid-column:1/-1} .cap-near .tr > :nth-child(3){text-align:right}
 .cap-size .tbl{--cols:minmax(0,1fr) minmax(0,1fr)!important} .cap-size .tr > :nth-child(5){order:-1} .cap-size .tr > :nth-child(1){order:-2} .cap-size .tr > :nth-child(4),.cap-size .tr > :nth-child(6){grid-column:1/-1} .cap-size .tr > :nth-child(6){text-align:left} .cap-size .tr > :nth-child(6):empty{display:none} .cap-size .rs{min-width:0} .cap-size .rs small{white-space:normal}}
 /* K8s 资源：左边的分类一样宽，表铺满；手机上分类是一条，一行分几行写 */
-.res-lay{display:grid;grid-template-columns:232px minmax(0,1fr);gap:16px;align-items:start} .kind-list .kl{display:none;font-style:normal;color:var(--fg3);font-family:var(--f-ui);font-size:12px}
+.res-lay{display:grid;grid-template-columns:232px minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:640px){.res-lay{grid-template-columns:minmax(0,1fr)} .res-lay > .kinds{min-width:0}}
-@media(max-width:760px){.kind-list .tbl{min-width:0} .kind-list .tr.th{display:none} .kind-list .tr{display:flex;flex-wrap:wrap;height:auto;gap:4px 14px;padding-block:11px} .kind-list .tr > span{flex:0 1 auto;max-width:100%;min-width:0;display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 6px;text-align:left;white-space:normal;overflow-wrap:anywhere} .kind-list .tr > :first-child{flex:1 0 100%} .kind-list .nm b{white-space:normal;overflow-wrap:anywhere} .kind-list .kl{display:inline} .kind-list .clip{white-space:normal;overflow-wrap:anywhere}}
+@media(max-width:760px){.kind-list .nm b,.kind-list .clip{white-space:normal;overflow-wrap:anywhere}}
