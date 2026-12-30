@@ -288,8 +288,16 @@ func (m *outsideMachine) unprivileged(t *testing.T) {
 			t.Errorf("%s 里看得到令牌", where)
 		}
 	}
-	if listening := shell(t, "sudo ss --listening --tcp --numeric --processes | grep atlhyper-agent || true"); listening != "" {
-		t.Errorf("没有选收应用的，不该听着：\n%s", listening)
+	// 按进程号认：这台测试机同时是集群的节点，上面还有一个集群里的 Agent，程序名一样，它听着自己的几个口
+	pid := shell(t, "systemctl show --property=MainPID --value "+agentUnit)
+	all := shell(t, "sudo ss --listening --tcp --numeric --processes")
+	if !strings.Contains(all, "pid=") {
+		t.Fatalf("看不出各个口是谁听着的：\n%s", all)
+	}
+	for line := range strings.Lines(all) {
+		if strings.Contains(line, "pid="+pid+",") {
+			t.Errorf("没有选收应用的，不该听着：%s", line)
+		}
 	}
 }
 
