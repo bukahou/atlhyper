@@ -9,7 +9,7 @@ export const machineCollectEn: typeof machineCollectZh = {
   logsHint: "The one systemd keeps, as shown by journalctl.",
   level: { warning: "Warnings and above", all: "Everything", off: "Off" },
   docker: "Docker containers, if the machine has any",
-  dockerHint: "Which ones there are, what they use, whether they stopped, and their logs. This reads the socket and the log files of Docker, which amounts to as much access as root has; leave it out if you don’t want that. It installs a larger program and runs it a second time, which takes about {memory} MB more memory and {disk} MB more disk.",
+  dockerHint: "Which ones there are, what they use, whether they stopped, and their logs. This reads the socket and the log files of Docker, which amounts to as much access as root has; leave it out if you don’t want that. It installs a larger program and runs it a second time, which takes about {memory} MB more memory, including what Docker itself uses to answer it, and {disk} MB more disk.",
   apps: "Traces of applications (OpenTelemetry)",
   appsHint: "Only useful for applications that use OpenTelemetry. Opens ports on this machine (4318 and 4317, or others when those are taken); what applications send there shows up as services, traces, errors and their own logs. Only this machine and the containers on it can connect, nothing is opened to the outside. Runs one more program, about {memory} MB of memory.",
   files: "Other log files",

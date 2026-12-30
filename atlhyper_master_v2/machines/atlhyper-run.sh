@@ -106,12 +106,15 @@ _ar_run() {
     "$@" &
   fi
   _ar_pid=$!
-  while :; do
-    wait "$_ar_pid"
-    _ar_code=$?
-    # interrupted by a signal while the command still runs, or waiting to be collected: wait again
-    [ -n "$_ar_told" ] && kill -0 "$_ar_pid" 2>/dev/null || return
+  wait "$_ar_pid"
+  _ar_code=$?
+  # A signal interrupts the waiting, and the code is then the one of the signal. Ask again until none came in between,
+  # also when the command has ended by now. 127: the first answer was already the one of the command
+  while [ -n "$_ar_told" ]; do
     _ar_told=''
+    wait "$_ar_pid" 2>/dev/null
+    _ar_again=$?
+    [ "$_ar_again" -eq 127 ] || _ar_code=$_ar_again
   done
 }
 

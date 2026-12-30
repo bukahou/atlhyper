@@ -6,8 +6,8 @@ import { fill, fillCount } from "@/ui/format/template";
 /** 新加一台时先选好的：系统日志警告以上、Docker 开着；应用的链路不收：没接 OpenTelemetry 的用不上，又要在本机开口 */
 export const DEFAULT_COLLECT: MachineCollect = { logs: "warning", docker: true, files: [], apps: false };
 
-/** 看 Docker 要换成大一些的程序、多跑一个，多占多少（MB） */
-export const DOCKER_TAKES = { memory: 45, disk: 150 };
+/** 看 Docker 要换成大一些的程序、多跑一个，多占多少（MB）。内存是整台机器一共多用的：程序自己约三分之一，其余是 Docker 回答它时用的 */
+export const DOCKER_TAKES = { memory: 150, disk: 150 };
 
 /** 收应用的链路再多跑一个，多占多少内存（MB） */
 export const APPS_TAKE = { memory: 40 };

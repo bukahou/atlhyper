@@ -30,7 +30,7 @@ func (l *minuteLine) take(list []apm.MinuteStats, upTo time.Time, shift time.Dur
 		from := time.Unix(one.Start, 0).Add(shift).UTC()
 		m := minute{from: from, to: minTime(from.Add(time.Minute), upTo), MinuteStats: one}
 		i, found := slices.BinarySearchFunc(*l, from, func(m minute, at time.Time) int { return m.from.Compare(at) })
-		if end := from.Add(time.Minute); late != nil && !from.Before(cover.from) && end.Before(cover.to) { // 上一份就看得到它的全部
+		if end := from.Add(time.Minute); late != nil && !from.Before(cover.from) && cover.to.Sub(end) >= storedWithin { // 上一份就该看得到它的全部
 			before := int64(0)
 			if found {
 				before = (*l)[i].Count

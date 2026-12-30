@@ -9,7 +9,7 @@ export const machineCollectJa: typeof machineCollectZh = {
   logsHint: "systemd が保存しているもの（journalctl で見えるもの）です。",
   level: { warning: "警告以上", all: "すべて", off: "集めない" },
   docker: "Docker コンテナ（ある場合）",
-  dockerHint: "一覧、使用量、停止、ログ。Docker のソケットとログファイルを読むため、root と同じ大きさの権限を渡すことになります。気になる場合は外してください。大きめのプログラムに替わり、もう 1 つ起動するため、メモリ約 {memory} MB、ディスク約 {disk} MB が追加で必要です。",
+  dockerHint: "一覧、使用量、停止、ログ。Docker のソケットとログファイルを読むため、root と同じ大きさの権限を渡すことになります。気になる場合は外してください。大きめのプログラムに替わり、もう 1 つ起動するため、Docker 自身が余分に使う分も含めて、メモリ約 {memory} MB、ディスク約 {disk} MB が追加で必要です。",
   apps: "アプリのトレース（OpenTelemetry）",
   appsHint: "OpenTelemetry を使うアプリがある場合だけ必要です。このマシンに受け口（4318 と 4317。使用中なら別の番号）を開き、アプリがそこへ送ると、サービス・トレース・エラー・アプリ自身のログが見られます。接続できるのはこのマシンとその上のコンテナだけで、外部には開きません。プログラムが 1 つ増え、メモリは約 {memory} MB です。",
   files: "ほかのログファイル",

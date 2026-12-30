@@ -200,7 +200,7 @@ spec:
         app.kubernetes.io/component: station
       annotations:
         # ClickHouse 的配置用 subPath 挂载，ConfigMap 改了 Pod 里的文件不会跟着变：靠这一行让 Pod 重建
-        checksum/config: 3fe396728e39fc455b11c6247f353e1fb4220ca01ba4155a26cdbec402572c60
+        checksum/config: f05aa269ee34dd0ffabe28253cee5d326e898f9c6dca281c58e962820f2b9707
         checksum/secret: <密钥的校验和>
     spec:
       serviceAccountName: atlhyper-station
