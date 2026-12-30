@@ -29,7 +29,7 @@ func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 	otel := queryOver(snap)
 	ctx := context.Background()
 	for name, read := range map[string]func() error{
-		"服务列表": func() error { _, err := services.ListServiceRows(ctx, "c1", nil, nil); return err },
+		"服务列表": func() error { _, err := services.ListServiceRows(ctx, "c1", nil, apm.ServiceScope{}); return err },
 		"服务详情": func() error { _, err := services.GetServiceDetail(ctx, "c1", "shop", "checkout", nil, nil); return err },
 		"依赖图":  func() error { _, err := services.GetServiceMap(ctx, "c1", nil); return err },
 		"节点读数": func() error { _, err := otel.ListNodeMetricsViews(ctx, "c1"); return err },
@@ -42,7 +42,7 @@ func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 
 	// 按时间窗现查到了的照常给：快照这一份还没跟上
 	win := &model.APMWindow{Services: []apm.APMService{{Namespace: "shop", Name: "checkout", RPS: 1, SuccessRate: 1}}, Topology: &apm.Topology{}}
-	if view, err := services.ListServiceRows(ctx, "c1", win, nil); err != nil || len(view.Items) != 1 || len(view.Untraced) != 0 {
+	if view, err := services.ListServiceRows(ctx, "c1", win, apm.ServiceScope{}); err != nil || len(view.Items) != 1 || len(view.Untraced) != 0 {
 		t.Errorf("现查到的列表：%+v %v", view, err)
 	}
 	if _, err := services.GetServiceMap(ctx, "c1", win); err != nil {

@@ -34,12 +34,13 @@ type ProbeTexts = UiTranslations["slo"]["probes"];
 /** 标签悬停的说明（不用填数的那几个） */
 const HINTS: Record<string, (p: ProbeTexts) => string> = { awaiting: (p) => p.awaitingHint, inside_blocked: (p) => p.inside.hint, confirmed_outside: (p) => p.inside.confirmedHint };
 
-export function ProbesCard() {
+/** envGroup：只列这一组环境的入口；空串 = 全部。说不出是哪个环境的一直列着 */
+export function ProbesCard({ envGroup }: { envGroup: string }) {
   const { t } = useI18n();
   const p = t.ui.slo.probes;
   const can = useCan();
   const { clusterId } = useCurrentCluster();
-  const query = useQuery(probesQuery(clusterId));
+  const query = useQuery({ ...probesQuery(clusterId), select: (d: ProbeList) => (envGroup ? { ...d, items: d.items.filter((it) => !it.envGroup || it.envGroup === envGroup) } : d) });
   // 改探测的弹窗：undefined = 没开；空串 = 从第一个入口开始；域名 = 直接改这个入口
   const [editing, setEditing] = useState<string>();
   // 点一行看那个域名的曲线（再点一次收起）

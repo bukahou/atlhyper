@@ -16,7 +16,7 @@ type domainsQuery struct {
 	resp *model.SLODomainsResponseV2
 }
 
-func (q domainsQuery) GetSLODomains(context.Context, string, string) (*model.SLODomainsResponseV2, error) {
+func (q domainsQuery) GetSLODomains(context.Context, string, string, string) (*model.SLODomainsResponseV2, error) {
 	return q.resp, nil
 }
 

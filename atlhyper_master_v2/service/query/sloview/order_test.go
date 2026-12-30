@@ -38,7 +38,7 @@ func TestSortDomains_WorstFirst(t *testing.T) {
 
 // 接口给出去的就是排好的：有请求的在前，没有请求的在最后（按域名排是反过来的）
 func TestDomains_Sorted(t *testing.T) {
-	resp, err := Domains(context.Background(), fallbackSource(), "c1", slomodel.DefaultWindow)
+	resp, err := Domains(context.Background(), fallbackSource(), "c1", slomodel.DefaultWindow, Environments{})
 	if err != nil || len(resp.Domains) != 2 || resp.Domains[0].Domain != "shop.example.com" || resp.Domains[1].Domain != "quiet.example.com" {
 		t.Fatalf("%+v %v", resp.Domains, err)
 	}

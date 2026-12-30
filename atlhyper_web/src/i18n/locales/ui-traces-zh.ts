@@ -4,6 +4,7 @@
 import type { components } from "@/types/api.gen";
 
 type Schemas = components["schemas"];
+type Mostly = Schemas["APMTraceFlow"]["services"][number]["mostly"];
 
 export const tracesZh = {
   crumb: "链路",
@@ -62,16 +63,25 @@ export const tracesZh = {
   detail: {
     meta: "{time} · 总耗时 {duration} · 经过 {services} 个服务、{spans} 段",
     ask: "问 AtlHyper",
-    waterfall: "每一段花了多久",
-    waterfallSub: "缩进表示谁调用谁，点一段看它的详情",
-    // 连着重复的同一种操作合成一行
-    repeat: "× {n}，最慢 {slowest}",
-    repeatHide: "收起这 {n} 段",
+    steps: "每一步",
+    stepsHint: "颜色是哪个服务，浅色是在等数据库、等外面",
+    path: "这条请求经过了谁",
+    pathCalls: "{n} 次，一共等了 {ms}",
+    time: "时间花在哪",
+    /** 花时间最多的服务主要在做什么（后端给码；没有哪一样过半时为空串） */
+    mostly: { "": "{pct}% 花在 {service}", database: "{pct}% 花在 {service}，主要是等数据库", external: "{pct}% 花在 {service}，主要是等外面的服务回话", own: "{pct}% 花在 {service}，主要是它自己在处理" } satisfies Record<Mostly, string> as Record<Mostly, string>,
+    slowestStep: "最慢的一步是 {step}，{ms}",
+    smallParts: "另外 {n} 个不到 1%",
+    slowest: "最慢",
+    databases: { mysql: "MySQL", postgresql: "PostgreSQL", redis: "Redis", mongodb: "MongoDB", clickhouse: "ClickHouse", elasticsearch: "Elasticsearch", sqlite: "SQLite", h2: "H2" } as Record<string, string>,
+    external: "外面的服务",
+    waited: "等了 {ms}",
+    worked: "自己记的是 {ms}",
+    between: "差的 {ms}在路上：网络、排队",
+    runHide: "收起这 {n} 次",
     // 事件页默认只画最费时的一条路
-    otherSpans: "另外 {n} 段，一共 {ms}，点开看",
+    otherSteps: "另外 {n} 步，一共 {ms}，点开看",
     onlySlowPath: "只看最费时的一条路",
-    oldAgent: "这个集群的 Station 或 v3 的 Agent 版本较旧，没有排好的层级，按时间顺序列出。",
-    selected: "选中的这一段",
     fields: { operation: "操作", spanName: "段名", kind: "类型", service: "服务", peer: "调的是谁", rpc: "远程调用", start: "开始", startText: "请求开始后 {ms}", duration: "耗时", status: "结果", statusCode: "状态码 {code}", db: "数据库", http: "HTTP", error: "错误", statusMessage: "状态信息", errorSource: "异常来自", stacktrace: "调用栈" },
     // 错误证据来自哪里（后端给码）；trace_log 是同一条链路里别的日志，只作旁证
     errorSources: { span_event: "span 事件", log_record: "这一段的日志记录", status_message: "只有状态", trace_log: "同一条链路的日志（旁证）" } satisfies Record<NonNullable<Schemas["APMSpanError"]["source"]>, string> as Record<NonNullable<Schemas["APMSpanError"]["source"]>, string>,

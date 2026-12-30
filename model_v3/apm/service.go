@@ -125,11 +125,16 @@ func (w ServiceWorkload) PlacementNamespace() string {
 type ServiceScope struct {
 	Namespace string
 	Env       *string
+	// EnvGroup 只要这一组环境的（EnvGroupOf）；空 = 不按组筛
+	EnvGroup string
 }
 
 // Matches 一行（命名空间，环境）在不在这个范围里。行的命名空间为空（旧版 Agent 不带）时不按命名空间筛
 func (s ServiceScope) Matches(namespace, env string) bool {
 	if s.Namespace != "" && namespace != "" && namespace != s.Namespace {
+		return false
+	}
+	if s.EnvGroup != "" && EnvGroupOf(namespace, env) != s.EnvGroup {
 		return false
 	}
 	return s.Env == nil || *s.Env == env

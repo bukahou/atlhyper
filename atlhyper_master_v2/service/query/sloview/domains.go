@@ -139,11 +139,12 @@ func ServiceKeysForDomain(host string, ingress []slomodel.IngressSLO, mappings [
 
 // Domains GET /api/v2/slo/domains/v2 的入口列表：达标与否、错误预算、和目标比的读数按各入口的目标窗口（见 assess，与汇总同一份）；
 // 查看窗口 timeRange（预先算好的一档，网关已校验）只决定「这段时间」的读数（Summary / Previous / 各后端的 Current）。状态条固定是最近 24 小时与 7 天
-func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*model.SLODomainsResponseV2, error) {
+func Domains(ctx context.Context, src Source, clusterID, timeRange string, envs Environments) (*model.SLODomainsResponseV2, error) {
 	a, err := assess(ctx, src, clusterID)
 	if err != nil {
 		return nil, err
 	}
+	envs.apply(a)
 	current, previous := viewIngress(a.otel, timeRange)
 	for i := range a.domains {
 		withViewReadings(&a.domains[i], current, previous)
@@ -151,12 +152,7 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 	}
 	withBars(a.domains, a.otel, time.Now())
 	sortDomains(a.domains)
-	return &model.SLODomainsResponseV2{
-		Window:        timeRange,
-		WindowOptions: model.SLOWindowOptions,
-		Domains:       a.domains,
-		Summary:       a.summary,
-	}, nil
+	return &model.SLODomainsResponseV2{Window: timeRange, WindowOptions: model.SLOWindowOptions, Domains: a.domains, Summary: a.summary}, nil
 }
 
 // sortDomains 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的；同样的按域名

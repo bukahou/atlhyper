@@ -6,6 +6,8 @@
  * 没带 env 而这个服务有几个环境时，后端不合在一起算（environmentRequired），页面先让人在标题里选环境。
  * 地址里的名字也可以是 K8s Service 名：后端认成链路里的那个服务，标题写链路里的名字并标出从哪个 Service 认到的。
  */
+import { useIdentity } from "@/ui/identity/useIdentity";
+import { ServiceTile } from "@/ui/identity/Tile";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
@@ -62,6 +64,7 @@ export function ServiceDetailPage() {
   // 带了 env（含空值 = 未标环境）才按环境看；不带时后端定
   const env = search.has("env") ? (search.get("env") ?? "") : undefined;
   useCrumbs([{ label: s.crumb, href: paths.services() }, { label: name }]);
+  const identityOf = useIdentity();
   const { clusterId } = useCurrentCluster();
   const now = useNow(60_000);
   const [range] = useUiRange();
@@ -81,7 +84,10 @@ export function ServiceDetailPage() {
 
   const title = (
     <span className="row wrap">
-      <span className="mono">{shownName}</span>
+      <span className="svc-title">
+        <ServiceTile of={identityOf({ name: shownName, namespace: shownNs, environment: env ?? detail?.service.environment })} />
+        <span className="mono">{shownName}</span>
+      </span>
       {status && !doubted && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
       {detail && !detail.service.traced && !detail.environmentRequired && <Tag>{detail.seenInTraces ? s.untraced.idleTag : s.untraced.tag}</Tag>}
       <Tag line>{namespaceText(shownNs, s)}</Tag>

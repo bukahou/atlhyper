@@ -57,7 +57,12 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	resp, err := h.querySvc.GetSLODomains(r.Context(), clusterID, timeRange)
+	group, ok := handler.EnvGroupParam(r)
+	if !ok {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, handler.EnvGroupInvalid)
+		return
+	}
+	resp, err := h.querySvc.GetSLODomains(r.Context(), clusterID, timeRange, group)
 	if err != nil {
 		sloLog.Error("组装 SLO 入口列表失败", "err", err)
 		handler.WriteError(w, http.StatusInternalServerError, "读取 SLO 入口失败")

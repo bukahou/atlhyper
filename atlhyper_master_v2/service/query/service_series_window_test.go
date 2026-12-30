@@ -26,7 +26,7 @@ func TestServiceSeries_FollowWindow(t *testing.T) {
 	}
 	win := &model.APMWindow{Series: []cluster.APMServiceTimeSeries{{ServiceName: "checkout", Namespace: "shop", StepSeconds: 3600, Points: week}}}
 
-	list := serviceListView(withAPMWindow(snap, win), nil, nil, recentReleases{}, nil)
+	list := serviceListView(withAPMWindow(snap, win), nil, nil, recentReleases{}, apm.ServiceScope{})
 	if len(list.Items) != 1 {
 		t.Fatalf("列表：%+v", list)
 	}

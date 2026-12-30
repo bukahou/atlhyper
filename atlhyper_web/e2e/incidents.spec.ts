@@ -76,15 +76,15 @@ test("一次请求慢在哪：默认只画最费时的一条路，其余收成�
   backend.on("GET /api/v2/observe/traces/{id}", { message: "ok", data: longTrace });
   const d = t.ui.traces.detail;
   await app.open(paths.incident(ACTIVE_INCIDENT));
-  const chart = page.locator(".card", { hasText: t.ui.glance.proof.slow }).locator(".wfl");
-  await expect(chart.locator("button:not(.wfl-fold)")).toHaveCount(4);
-  await expect(chart.getByText(t.ui.glance.proof.slowHere)).toHaveCount(1);
-  await chart.getByRole("button", { name: fill(d.otherSpans, { n: 41, ms: "180 毫秒" }) }).click();
-  await expect(chart.locator("button:not(.wfl-fold)")).toHaveCount(45);
+  const chart = page.locator(".card", { hasText: t.ui.glance.proof.slow }).locator(".trace-steps");
+  await expect(chart.locator(".trace-step")).toHaveCount(4);
+  await expect(chart.getByText(d.slowest, { exact: true })).toHaveCount(1);
+  await chart.getByRole("button", { name: fill(d.otherSteps, { n: 41, ms: "180 毫秒" }) }).click();
+  await expect(chart.locator(".trace-step")).toHaveCount(45);
   await chart.getByRole("button", { name: d.onlySlowPath }).click();
-  await expect(chart.locator("button:not(.wfl-fold)")).toHaveCount(4);
+  await expect(chart.locator(".trace-step")).toHaveCount(4);
   await app.open(paths.trace(TRACE_ID));
-  await expect(page.locator(".wfl").locator("button:not(.wfl-fold)")).toHaveCount(45);
+  await expect(page.locator(".trace-step")).toHaveCount(45);
 });
 
 test("没查过的事件：「已经知道」和标题是同一句，不写内部的话；一起打不开的几个写网址", async ({ page, app, backend, t }) => {

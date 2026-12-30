@@ -28,7 +28,7 @@ func (f *fakeSLO) GetSLORouteMappingsByDomain(context.Context, string, string) (
 	return f.routes, f.err
 }
 
-func (f *fakeSLO) GetSLODomains(_ context.Context, _, window string) (*model.SLODomainsResponseV2, error) {
+func (f *fakeSLO) GetSLODomains(_ context.Context, _, window, _ string) (*model.SLODomainsResponseV2, error) {
 	f.window = window
 	return f.resp, nil
 }

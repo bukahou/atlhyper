@@ -60,8 +60,15 @@ export const checkoutDetail: Schemas["ServiceDetailView"] = {
   events: [event("BackOff", "Pod", "shop", "checkout-7d9f8b6c5-x2k4j", "warning", "Back-off restarting failed container checkout in pod checkout-7d9f8b6c5-x2k4j", 12)],
 };
 
+/** 应用 shop 的服务：名字没有要去掉的开头，颜色按出现的先后 */
+const COLORED = ["web", "checkout", "catalog", "cart", "recommendation-engine-worker"];
+export const identityOf = (name: string, over: Partial<Schemas["ServiceIdentityView"]> = {}): Schemas["ServiceIdentityView"] => ({
+  namespace: "shop", name, environment: "prod", app: "shop", outside: false, short: name, shared: false, initial: name[0].toUpperCase(), color: COLORED.indexOf(name) + 1, envGroup: "production", unlabeled: false, ...over,
+});
+
 const node = (id: string, kind: Schemas["ServiceMapView"]["nodes"][number]["kind"], tier: Schemas["ServiceMapView"]["nodes"][number]["tier"], depth: number, tone: Schemas["ViewStatus"]["tone"], code: string, over: object = {}): Schemas["ServiceMapView"]["nodes"][number] => ({
-  id, kind, tier, depth, name: id, namespace: kind === "database" ? "data" : "shop", environment: "prod", distinguishBy: "", nodeNames: ["node-1", "node-2"], outside: null, incidentId: "", rps: 40, errorPct: 0.3, p95Ms: 120, status: { tone, code }, ...over,
+  id, kind, tier, depth, name: id, namespace: kind === "database" ? "data" : "shop", environment: "prod", distinguishBy: "", nodeNames: ["node-1", "node-2"], outside: null, incidentId: "", rps: 40, errorPct: 0.3, p95Ms: 120, status: { tone, code },
+  identity: kind === "service" ? identityOf(id) : null, mark: kind === "database" ? "DB" : "", ...over,
 });
 const edge = (source: string, target: string, tone: Schemas["ViewStatus"]["tone"], over: object = {}): Schemas["ServiceMapView"]["edges"][number] => ({ source, target, rps: 30, timeSharePct: 20, tone, onIncidentPath: false, idle: false, ...over });
 
@@ -103,13 +110,30 @@ export const outsideDetail: Schemas["ServiceDetailView"] = {
   environments: [{ name: "prod", current: true }], callers: checkoutDetail.callers.slice(0, 1), callees: [],
 };
 
-export const servicesData = {
-  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { health: healthOf(services), namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
-  "GET /api/v2/observe/services/map": {
-    window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
+const tile = (nodeId: string, column: number, rps: number | null = 40): Schemas["ServiceMapBox"]["tiles"][number] => ({ key: nodeId, nodeId, column, guest: false, rps });
+
+/** 一个框：入口 → web → checkout / catalog → 推荐与数据库 */
+const boxed = {
+    window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, boxes: [] as Schemas["ServiceMapBox"][], hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
     nodes: [node("shop.example.com", "entry", "entry", 0, "crit", "errors_over_target"), node("web", "service", "edge", 0, "warn", "affected"), node("checkout", "service", "app", 0, "crit", "slow", { incidentId: "inc-1001" }), node("catalog", "service", "app", 0, "ok", "ok"), node("recommendation-engine-worker", "service", "app", 1, "ok", "ok"), node("orders-db", "database", "data", 0, "ok", "ok")],
     edges: [edge("shop.example.com", "web", "crit", { onIncidentPath: true }), edge("web", "checkout", "crit", { onIncidentPath: true }), edge("web", "catalog", "ok"), edge("catalog", "recommendation-engine-worker", "ok", { idle: true, rps: 0 }), edge("checkout", "orders-db", "warn")],
+  };
+export const graph: Schemas["ServiceMapView"] = {
+  ...boxed,
+  boxes: [{
+    id: "shop@production", title: "shop", outside: false, envGroup: "production", environments: ["prod"], tone: "crit", rps: 40, columns: 4,
+    tiles: [tile("shop.example.com", 0, null), tile("web", 1), tile("checkout", 2), tile("catalog", 2), tile("orders-db", 3), tile("recommendation-engine-worker", 3)],
+    links: boxed.edges.map((e, i) => ({ source: e.source, target: e.target, edge: i, rps: e.source === "shop.example.com" ? null : e.rps })),
+  }],
+};
+
+export const servicesData = {
+  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { health: healthOf(services), namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
+  "GET /api/v2/observe/services/directory": {
+    production: "production", environments: [{ group: "production", names: ["prod"], services: 5, openIncidents: 2 }],
+    services: [...COLORED.map((name) => identityOf(name)), identityOf("ledger", { namespace: "_outside.shop", outside: true }), identityOf(untraced.name, { namespace: untraced.namespace, environment: "", app: untraced.namespace })],
   },
+  "GET /api/v2/observe/services/map": graph,
   "GET /api/v2/observe/services/{namespace}/{name}": checkoutDetail,
   "GET /api/v2/observe/services/{namespace}/{name}/releases": checkoutReleases,
   "GET /api/v2/observe/services/{namespace}/{name}/conformance": {

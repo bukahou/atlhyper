@@ -24,7 +24,7 @@ func buildSLODomain(ctx context.Context, src SLOSource, req Request) (*model.Ins
 	if req.Key == "" {
 		return nil, fmt.Errorf("%w: 缺少 key（入口域名）", ErrInvalidParams)
 	}
-	resp, err := src.GetSLODomains(ctx, req.ClusterID, window)
+	resp, err := src.GetSLODomains(ctx, req.ClusterID, window, "")
 	if err != nil {
 		return nil, err
 	}

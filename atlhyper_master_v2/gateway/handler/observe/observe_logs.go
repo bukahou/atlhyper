@@ -23,16 +23,18 @@ type logsQueryBody struct {
 	Service   string `json:"service,omitempty"`
 	Namespace string `json:"namespace,omitempty"`
 	// Env 不带 = 全部环境；带了（含空串 = 未标环境）只要这个环境的
-	Env       *string `json:"env,omitempty"`
-	Level     string  `json:"level,omitempty"`
-	Scope     string  `json:"scope,omitempty"`
-	TraceID   string  `json:"trace_id,omitempty"`
-	SpanID    string  `json:"span_id,omitempty"`
-	Limit     int     `json:"limit,omitempty"`
-	Offset    int     `json:"offset,omitempty"`
-	Since     string  `json:"since,omitempty"`
-	StartTime string  `json:"start_time,omitempty"`
-	EndTime   string  `json:"end_time,omitempty"`
+	Env *string `json:"env,omitempty"`
+	// EnvGroup 只要这一组环境的（apm.EnvGroupOf）；不带 = 不按组筛
+	EnvGroup  string `json:"env_group,omitempty"`
+	Level     string `json:"level,omitempty"`
+	Scope     string `json:"scope,omitempty"`
+	TraceID   string `json:"trace_id,omitempty"`
+	SpanID    string `json:"span_id,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+	Offset    int    `json:"offset,omitempty"`
+	Since     string `json:"since,omitempty"`
+	StartTime string `json:"start_time,omitempty"`
+	EndTime   string `json:"end_time,omitempty"`
 }
 
 // params 转成下发给 Agent 的日志列表查询
@@ -44,6 +46,7 @@ func (b logsQueryBody) params() command.QueryLogsParams {
 		Service:    b.Service,
 		Namespace:  b.Namespace,
 		Env:        b.Env,
+		EnvGroup:   b.EnvGroup,
 		Level:      b.Level,
 		Scope:      b.Scope,
 		TraceID:    b.TraceID,
@@ -184,7 +187,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		writeInvalidQuery(w, "kind 只能是 app（只数应用日志）；不带时两类都数")
 		return
 	}
-	filter := model.LogsFilter{Service: q.Get("service"), Namespace: q.Get("namespace"), Level: q.Get("level"), Query: q.Get("query")}
+	filter := model.LogsFilter{Service: q.Get("service"), Namespace: q.Get("namespace"), Level: q.Get("level"), Query: q.Get("query"), EnvGroup: q.Get("env_group")}
 	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
 		env := q.Get("env")
 		filter.Env = &env
@@ -229,7 +232,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 
 // applyLogsFilter 柱图的筛选条件写进指令：柱图与日志页那句结论走这同一处（参数相同，落到同一份缓存）
 func applyLogsFilter(p *command.QueryLogsParams, f model.LogsFilter) {
-	p.Service, p.Namespace, p.Level, p.Query, p.Env, p.Kind = f.Service, f.Namespace, f.Level, f.Query, f.Env, f.Kind
+	p.Service, p.Namespace, p.Level, p.Query, p.Env, p.EnvGroup, p.Kind = f.Service, f.Namespace, f.Level, f.Query, f.Env, f.EnvGroup, f.Kind
 }
 
 // defaultLogsSince 不给时间时的 since（logmodel.DefaultWindow）

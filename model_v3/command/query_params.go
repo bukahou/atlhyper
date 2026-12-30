@@ -77,6 +77,9 @@ const (
 )
 
 // 取值范围（Agent 侧仓库也按这些上限截断）
+// errEnvGroup env_group 不是认识的写法
+var errEnvGroup = errors.New("env_group 要写成 production、dev 这样的一组（小写，不超过 128 个字符）")
+
 const (
 	MaxTraceLimit = 2000
 	MaxLogLimit   = 500

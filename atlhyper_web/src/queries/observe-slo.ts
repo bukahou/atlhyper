@@ -30,14 +30,15 @@ export function sloDomainsQuery(clusterId: string, window: string) {
 }
 
 /** SLO 页：按顶栏的时间范围取，后端换成预先算好的一档（响应里 window、windowNote 说用了哪档、怎么换的） */
-export function sloDomainsForRangeQuery(clusterId: string, range: TimeRangeParams) {
+/** envGroup：看哪一组环境（空串 = 全部；null = 还不知道，先不取） */
+export function sloDomainsForRangeQuery(clusterId: string, range: TimeRangeParams, envGroup: string | null) {
   return queryOptions({
-    queryKey: sloKeys.domainsForRange(clusterId, range),
+    queryKey: [...sloKeys.domainsForRange(clusterId, range), { envGroup }] as const,
     queryFn: ({ signal }) =>
-      getSLODomains({ clusterId, ...(range.since ? { since: range.since } : { from: range.startTime, to: range.endTime }) }, signal),
+      getSLODomains({ clusterId, ...(range.since ? { since: range.since } : { from: range.startTime, to: range.endTime }), envGroup: envGroup ?? "" }, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
-    enabled: clusterId !== "",
+    enabled: clusterId !== "" && envGroup !== null,
   });
 }
 

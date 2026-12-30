@@ -12,10 +12,8 @@ import (
 // ListProblemTraces 只要有问题的链路，慢的在前：出错的（服务端的错先列，调用方的问题在后），或有服务处理得比它那条线（p.SlowOver）还慢的
 func (r *traceRepository) ListProblemTraces(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.TraceSummary, error) {
 	conds, args := traceTimeCondition("Timestamp", since, p.StartTime, p.EndTime)
-	if p.Env != nil {
-		conds = append(conds, envExpr("")+" = ?")
-		args = append(args, *p.Env)
-	}
+	scopeCond, scopeArgs := scopeConds(apm.ServiceScope{Env: p.Env, EnvGroup: p.EnvGroup})
+	conds, args = append(conds, scopeCond...), append(args, scopeArgs...)
 	if p.MinDurationMs > 0 {
 		conds = append(conds, "Duration >= ?")
 		args = append(args, int64(p.MinDurationMs*1e6)) // ms → ns
@@ -41,7 +39,7 @@ func slowerThanLines(lines []command.TraceSlowLine) (string, []any) {
 	args := []any{int64(lowest * 1e6)}
 	each := make([]string, 0, len(lines))
 	for _, l := range lines {
-		svc, svcArgs := serviceEnvCond(l.Service, l.Namespace, &l.Env)
+		svc, svcArgs := serviceCond(l.Service, apm.ServiceScope{Namespace: l.Namespace, Env: &l.Env})
 		each = append(each, "("+strings.Join(append(svc, "Duration >= ?"), " AND ")+")")
 		args = append(append(args, svcArgs...), int64(l.Ms*1e6))
 	}

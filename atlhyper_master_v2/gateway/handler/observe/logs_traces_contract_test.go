@@ -167,7 +167,7 @@ func TestServiceSeriesAndTraceDetail_MatchSpec(t *testing.T) {
 			}
 			for _, id := range []string{"r1", "r2", "r3"} {
 				repeated := d.Spans[0]
-				repeated.SpanId, repeated.ParentSpanId, repeated.StatusCode, repeated.Error = id, "p", "Unset", nil
+				repeated.SpanId, repeated.ParentSpanId, repeated.StatusCode, repeated.Error = id, "x", "Unset", nil
 				d.Spans = append(d.Spans, repeated)
 			}
 		}),
@@ -207,9 +207,9 @@ func TestServiceSeriesAndTraceDetail_MatchSpec(t *testing.T) {
 		t.Fatalf("trace detail：%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertValid(t, http.MethodGet, "/api/v2/observe/traces/{id}", http.StatusOK, rec.Body.Bytes())
-	// 连着重复的几段由后端找好
-	if !strings.Contains(rec.Body.String(), `"repeats":[{"firstSpanId":"r1","count":3,`) {
-		t.Errorf("没有给出重复的几段：%s", rec.Body)
+	// 挨着的同一种小调用由后端收好
+	if !strings.Contains(rec.Body.String(), `"runs":[{"first":"r1","count":3,`) {
+		t.Errorf("没有给出收成一行的几步：%s", rec.Body)
 	}
 }
 

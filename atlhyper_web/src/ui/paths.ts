@@ -87,6 +87,7 @@ export const paths = {
   resources: (kind: string, open?: { namespace: string; name: string }) =>
     ui(`/infra/resources/${encodeURIComponent(kind)}${open ? `?open=${encodeURIComponent(open.namespace ? `${open.namespace}/${open.name}` : open.name)}` : ""}`),
   /** 基础设施 · 容量 */
+  resourcesRoot: () => ui("/infra/resources"),
   capacity: () => ui("/infra/capacity"),
   /** service：打开时先按这个服务筛；from / to：只看这一段（不跟顶栏） */
   logs: (service?: ServiceRef, q: PathRange = {}) => withService("/logs", service, { from: q.from, to: q.to }),

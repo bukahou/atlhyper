@@ -15,7 +15,7 @@ var sloLog = logger.Module("SLOInsight")
 
 // SLOSource SLO 页的数据：就是 SLO 页自己显示的入口列表，加上入口转给哪些后端服务的路由对应（service.Query 满足）
 type SLOSource interface {
-	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
+	GetSLODomains(ctx context.Context, clusterID, timeRange, envGroup string) (*model.SLODomainsResponseV2, error)
 	GetSLORouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*model.SLORouteMapping, error)
 	// ServicePageRef 服务页认的名字（namespace/name）：路由写的 K8s Service 与链路里的服务按对应规则是同一个时给链路名
 	ServicePageRef(ctx context.Context, clusterID, ref string) string
@@ -34,7 +34,7 @@ func buildSLO(ctx context.Context, src SLOSource, probes ProbeListSource, req Re
 	if err != nil {
 		return nil, err
 	}
-	resp, err := src.GetSLODomains(ctx, req.ClusterID, window)
+	resp, err := src.GetSLODomains(ctx, req.ClusterID, window, req.EnvGroup)
 	if err != nil {
 		return nil, err
 	}

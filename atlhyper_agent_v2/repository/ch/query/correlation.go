@@ -152,7 +152,7 @@ func (r *traceRepository) GetTraceCorrelations(
 	timeConds, args := traceTimeCondition("Timestamp", since, startTime, endTime)
 	conds := timeConds
 	if service != "" {
-		svcConds, svcArgs := serviceEnvCond(service, scope.Namespace, scope.Env)
+		svcConds, svcArgs := serviceCond(service, scope)
 		conds = append(conds, svcConds...)
 		args = append(args, svcArgs...)
 	}

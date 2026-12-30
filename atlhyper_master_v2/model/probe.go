@@ -98,7 +98,9 @@ type ProbeBar struct {
 
 // ProbeItem 一个对外域名
 type ProbeItem struct {
-	Host                string     `json:"host"`
+	Host string `json:"host"`
+	// EnvGroup 属于哪一组环境（apm.EnvGroupOf，按它转给的服务认）；说不出来时为空串
+	EnvGroup            string     `json:"envGroup"`
 	Path                string     `json:"path"`
 	Expect              string     `json:"expect"`
 	State               string     `json:"state"`

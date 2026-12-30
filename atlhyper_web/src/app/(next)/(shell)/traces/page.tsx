@@ -24,7 +24,8 @@ import { usePageRange } from "@/ui/hooks/usePageRange";
 import { useNow } from "@/ui/hooks/useNow";
 import { crossesDays } from "@/ui/format/time";
 import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
-import { FilterBar, useEnvFilter } from "@/ui/primitives/FilterBar";
+import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
+import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -59,21 +60,15 @@ export default function TracesPage() {
   const [namespace, setNamespace] = useState("");
   useInitialParam("namespace", setNamespace);
   const [minMs, setMinMs] = useState<(typeof DURATIONS)[number]>("");
-  // 环境：null = 全部环境，空串 = 未标环境；选项由后端随汇总给，两个以上时才出现
-  const [env, setEnv] = useState<string | null>(null);
-  useInitialParam("env", setEnv);
-  const envFilter = env !== null ? { env } : {};
-  const scope = { ...envFilter, ...(picked && namespace ? { namespace } : {}) };
-  const overview = useQuery(tracesOverviewQuery(clusterId, picked, env, params));
+  const envGroup = useEnvGroup();
+  const inEnv = { envGroup: envGroup ?? "" };
+  const scope = { ...inEnv, ...(picked && namespace ? { namespace } : {}) };
+  const overview = useQuery(tracesOverviewQuery(clusterId, picked, envGroup, params));
   const service = picked || overview.data?.service || "";
-  const insight = useQuery(insightQuery("traces", clusterId, picked, true, params, envFilter));
-  const which = picked ? { service: picked, ...scope, sort: "duration_desc" as const } : { ...envFilter, problems: true as const };
-  const traces = useQuery(apmTracesQuery(clusterId, { ...which, limit: SLOWEST, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read")));
+  const insight = useQuery(insightQuery("traces", clusterId, picked, envGroup !== null, params, { env_group: inEnv.envGroup }));
+  const which = picked ? { service: picked, ...scope, sort: "duration_desc" as const } : { ...inEnv, problems: true as const };
+  const traces = useQuery(apmTracesQuery(clusterId, { ...which, limit: SLOWEST, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && envGroup !== null));
   const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, ...scope, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
-  const envFilterGroup = useEnvFilter(overview.data?.environments ?? [], env, (v) => {
-    setEnv(v);
-    setPicked("");
-  });
   // 这段时间没有带链路的服务：要落到一个服务上的那几块不查，直接显示空状态（否则一直停在加载）
   const noService = overview.data !== undefined && service === "";
   // 汇总没取到、又没指定服务：不知道「差在哪」看哪个服务，跟着写没取到（否则一直停在加载）
@@ -86,12 +81,11 @@ export default function TracesPage() {
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} />
-      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.traces(picked ? { name: picked, namespace: namespace || undefined, env } : undefined)} />}
+      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.traces(picked ? { name: picked, namespace: namespace || undefined, env: null } : undefined)} />}
       <InsightLine query={insight} />
       <FilterBar
         groups={[
           { key: "service", label: s.filters.service, value: picked, options: [{ value: "", label: s.problems.all }, ...(overview.data?.services ?? (picked ? [picked] : [])).map((name) => ({ value: name, label: name }))], onChange: setPicked, as: "select" },
-          envFilterGroup,
           { key: "duration", label: s.filters.duration, value: minMs, options: DURATIONS.map((d) => ({ value: d, label: d ? s.filters.over[d] : s.filters.any })), onChange: (v) => setMinMs(v as (typeof DURATIONS)[number]) },
         ]}
       />

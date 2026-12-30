@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
+	"AtlHyper/atlhyper_master_v2/tracesteps"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -119,7 +120,8 @@ func figureTool(chains ChainReader, snaps SnapshotReader, d Deps) *toolkit.Tool 
 				if err != nil {
 					return "", err
 				}
-				return toolkit.WithFigure(fmt.Sprintf("已在回答里放了链路 %s 的瀑布图（%d 段，共 %.0f 毫秒）", p.TraceID, detail.SpanCount, detail.DurationMs), model.Figure{Kind: model.FigureKindTrace, Trace: detail})
+				flow := tracesteps.Of(detail)
+				return toolkit.WithFigure(fmt.Sprintf("已在回答里放了链路 %s 的瀑布图（%d 段，共 %.0f 毫秒）", p.TraceID, detail.SpanCount, detail.DurationMs), model.Figure{Kind: model.FigureKindTrace, Trace: detail, Flow: &flow})
 			}
 			return "", fmt.Errorf("%w：kind 只能是 chain、series 或 trace", toolkit.ErrInvalidParams)
 		},

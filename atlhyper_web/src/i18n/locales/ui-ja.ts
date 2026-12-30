@@ -33,6 +33,7 @@ import { homeJa } from "./ui-home-ja";
 import { releaseAfterJa } from "./ui-release-after-ja";
 import { askJa } from "./ui-ask-ja";
 import { statesJa } from "./ui-states-ja";
+import { identityJa } from "./ui-identity-ja";
 import { shellJa } from "./ui-shell-ja";
 import { popsJa } from "./ui-pops-ja";
 import { paletteJa } from "./ui-palette-ja";
@@ -113,6 +114,7 @@ export const uiJa: UiTranslations = {
   },
   states: statesJa,
   shell: shellJa,
+  identity: identityJa,
   pops: popsJa,
   palette: paletteJa,
   notify: notifyJa,

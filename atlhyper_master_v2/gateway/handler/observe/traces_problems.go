@@ -70,7 +70,7 @@ func (h *ObserveHandler) traceProblems(w http.ResponseWriter, r *http.Request, c
 		window, ttl = &command.TimeWindow{Since: "15m"}, 30*time.Second
 	}
 	p.TimeWindow, p.Sort = *window, command.TraceSortDurationDesc
-	lines, err := h.slowLines(r.Context(), clusterID, p.Env)
+	lines, err := h.slowLines(r.Context(), clusterID, p.Scope())
 	if err != nil {
 		handler.WriteInternalError(w, "读各服务平时的范围失败", err)
 		return
@@ -145,15 +145,15 @@ func problemRows(failed, slow []apm.TraceSummary, lines []command.TraceSlowLine)
 	return slices.Concat(traceRows(bad, false), traceRows(late, true), traceRows(callers, false))
 }
 
-// slowLines 各服务处理一次请求超过多久算比平时慢：它的 P99 平时最高到多少（引擎的基线，还没学好的不给）；env 非 nil 时只要这个环境的
-func (h *ObserveHandler) slowLines(ctx context.Context, clusterID string, env *string) ([]command.TraceSlowLine, error) {
+// slowLines 各服务处理一次请求超过多久算比平时慢：它的 P99 平时最高到多少（引擎的基线，还没学好的不给）；只要 scope 里的
+func (h *ObserveHandler) slowLines(ctx context.Context, clusterID string, scope apm.ServiceScope) ([]command.TraceSlowLine, error) {
 	snap, err := h.querySvc.GetSnapshot(ctx, clusterID)
 	if err != nil {
 		return nil, err
 	}
 	var out []command.TraceSlowLine
 	for _, a := range servicesOf(snap) {
-		if env != nil && a.Environment != *env {
+		if !scope.Matches(a.Namespace, a.Environment) {
 			continue
 		}
 		ranges, err := h.querySvc.ServiceUsualRanges(ctx, clusterID, a.Namespace, a.Name, &a.Environment)

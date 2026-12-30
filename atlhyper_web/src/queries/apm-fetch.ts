@@ -44,6 +44,7 @@ export async function queryTraces(
       service: filter.service,
       namespace: filter.namespace,
       env: filter.env,
+      env_group: filter.envGroup || undefined,
       operation: filter.operation,
       min_duration: filter.minDurationMs ? String(filter.minDurationMs) : undefined,
       limit: filter.limit,
@@ -60,7 +61,8 @@ export async function queryTraces(
 
 /** 链路详情（内容级数据，需要 traces.read）。后端没有返回内容时为 null */
 export async function getTraceDetail(clusterId: string, traceId: string, signal?: AbortSignal): Promise<TraceDetailView | null> {
-  return withFields((await observeApi.getTraceDetail(clusterId, traceId, signal)).data, "data").data || null;
+  const detail = withFields((await observeApi.getTraceDetail(clusterId, traceId, signal)).data, "data").data;
+  return detail ? withFields(detail, "flow", "spans") : null;
 }
 
 /** 服务的时序趋势（scope 限定命名空间与环境）。端点只支持「最近 N 分钟」，所以只用相对范围；绝对范围时退回默认窗口 */
@@ -88,6 +90,7 @@ export async function getCorrelations(
       service: subject.serviceName,
       namespace: subject.namespace,
       env: subject.env,
+      env_group: subject.envGroup || undefined,
       operation: subject.operation,
       mode: subject.correlationMode,
       ...toTimeRangeQuery(range),
@@ -102,6 +105,6 @@ export async function getCorrelations(
 // ============================================================
 
 /** 链路页顶上的四个数；service 为空时后端取请求最多的服务 */
-export async function getTracesOverview(clusterId: string, service: string, env: string | null, range: TimeRangeParams, signal?: AbortSignal) {
-  return (await observeApi.getTracesOverview(clusterId, service, env, toTimeRangeQuery(range), signal)).data;
+export async function getTracesOverview(clusterId: string, service: string, envGroup: string, range: TimeRangeParams, signal?: AbortSignal) {
+  return (await observeApi.getTracesOverview(clusterId, service, envGroup, toTimeRangeQuery(range), signal)).data;
 }

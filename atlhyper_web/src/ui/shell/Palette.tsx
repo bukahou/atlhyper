@@ -4,6 +4,7 @@
  * ⌘K 面板：问 AtlHyper（带上输入的话）、对象（后端搜索，C7）、跳转到页面。
  * 输入的字正好是某一页的名字时默认选中那一页，对上某个对象的名字时选那个对象，否则选「问 AtlHyper」；上下键挑过之后按挑的那一个。
  */
+import { ObjectTile } from "@/ui/identity/ObjectTile";
 import { objectName } from "@/lib/incident/object-name";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,8 @@ interface Item {
   href: string;
   ai?: boolean;
   tone?: string;
+  /** 是一个服务时：前面画它自己的图标 */
+  service?: { namespace: string; name: string };
   /** 页面的几种叫法 */
   names?: string[];
 }
@@ -64,10 +67,10 @@ export function Palette({ onClose }: { onClose: () => void }) {
     };
     const entities: Item[] =
       q.trim() && found.data
-        ? found.data.hits.map((h) => ({ key: hitKey(h), label: objectName(h.subtitle.params.subjectType ?? "", h.label, t.ui.what), hint: hitSubtitle(h, s.subtitle, label), icon: hitIcon(h), href: hitHref(h), tone: h.tone }))
+        ? found.data.hits.map((h) => ({ key: hitKey(h), label: objectName(h.subtitle.params.subjectType ?? "", h.label, t.ui.what), hint: hitSubtitle(h, s.subtitle, label), icon: hitIcon(h), href: hitHref(h), tone: h.tone, ...(h.kind === "service" ? { service: h.entity } : {}) }))
         : [];
     const pages: Item[] = [
-      ...NAV.filter((n) => n.href).map((n) => ({ key: n.key, label: t.ui.shell.nav[n.key], hint: s.page, icon: n.icon, href: n.href as string })),
+      ...NAV.flatMap((g) => g.items).map((n) => ({ key: n.key, label: t.ui.shell.nav[n.key], hint: s.page, icon: n.icon, href: n.href })),
       { key: "environment", label: t.ui.environment.title, hint: s.page, icon: "check", href: paths.environment() },
       { key: "settings", label: t.ui.shell.settings, hint: s.page, icon: "set", href: paths.settings() },
       ...SETTINGS_SECTIONS.map((sec) => {
@@ -147,7 +150,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
               <div className="pal-grp">{g.title}</div>
               {g.items.map((item) => (
                 <button key={item.key} type="button" className={flat[cursor] === item ? "on" : undefined} onClick={() => go(item)}>
-                  <Icon name={item.icon} className={item.ai ? "ai" : item.tone || undefined} />
+                  {item.service ? <ObjectTile kind="service" {...item.service} otherwise={<Icon name={item.icon} />} /> : <Icon name={item.icon} className={item.ai ? "ai" : item.tone || undefined} />}
                   {item.label}
                   <small>{item.hint}</small>
                 </button>

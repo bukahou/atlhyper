@@ -3,7 +3,6 @@
 /**
  * 回答里单独的一块：故障链用故障链图（窄版），曲线用时间折线图，建议按条列。数据就是后端随回答给的，这里只画。
  */
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AnswerFigure as Figure } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
@@ -16,14 +15,14 @@ import { useChainLanes } from "@/ui/incidents/useChainLanes";
 import { UiLink } from "@/ui/primitives/basic";
 import { memberHref } from "@/ui/incidents/links";
 import { paths } from "@/ui/paths";
-import { Waterfall } from "@/ui/traces/Waterfall";
+import { flowOfSpans } from "@/ui/traces/flow-of-spans";
+import { TraceSteps } from "@/ui/traces/TraceSteps";
 
 export function AnswerFigure({ figure }: { figure: Figure }) {
   const { t } = useI18n();
   const s = t.ui.ask.figure;
   const lanes = useChainLanes(true);
   const router = useRouter();
-  const [span, setSpan] = useState("");
   if (figure.kind === "chain" && figure.chain) {
     const c = figure.chain;
     return (
@@ -60,7 +59,7 @@ export function AnswerFigure({ figure }: { figure: Figure }) {
           <b>{fill(s.trace, { n: tr.spanCount, d: msText(tr.durationMs, t.ui.services.units) })}</b>
           <UiLink href={paths.trace(tr.traceId)}>{s.openTrace}</UiLink>
         </figcaption>
-        <Waterfall spans={tr.spans} totalMs={tr.durationMs} selected={span} onSelect={setSpan} />
+        <TraceSteps flow={figure.flow ?? flowOfSpans(tr.spans)} totalMs={tr.durationMs} />
       </figure>
     );
   }

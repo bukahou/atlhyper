@@ -149,6 +149,8 @@ export interface Incident extends IncidentListGrouping {
   what?: components["schemas"]["IncidentWhat"] | null;
   /** 为什么（只在列表里给）；看的人没有权限看结论时只有查到哪一步 */
   cause?: components["schemas"]["IncidentCause"] | null;
+  /** 属于哪一组环境（只在列表里给）；节点这类不分环境的没有 */
+  envGroup?: string;
   /** 只看反复出现的时：这个对象的这种事一共几次、上一起什么时候开始 */
   repeat?: components["schemas"]["AIOpsIncident"]["repeat"];
   /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */

@@ -20,3 +20,7 @@ export const logOrigin = (e: Origin): [OriginField | "machine", string][] => {
     return value ? [[field, value] as [OriginField, string]] : [];
   });
 };
+
+/** 服务所在的命名空间与环境，用来认出是哪个服务；没写时不知道 */
+export const logNamespace = (e: Origin): string | undefined => e.resource?.["service.namespace"] || e.resource?.[ORIGIN_KEYS.namespace];
+export const logEnvironment = (e: Origin): string | undefined => e.resource?.["deployment.environment.name"] || e.resource?.["deployment.environment"];

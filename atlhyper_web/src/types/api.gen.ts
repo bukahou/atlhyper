@@ -3195,6 +3195,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/services/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 这个集群里见过的服务的身份（是哪个应用、短名字、图标里的字、第几种颜色、属于哪一组环境）与环境清单；页面写服务名、选环境都按它 */
+        get: operations["getServiceDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/services/map": {
         parameters: {
             query?: never;
@@ -6515,6 +6532,8 @@ export interface components {
         AIOpsIncident: {
             /** @description 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步 */
             cause?: components["schemas"]["IncidentCause"] | null;
+            /** @description 属于哪一组环境（只在事件列表里给，写法同 ServiceDirectoryView 的 environments）；节点这类不分环境的没有这一项 */
+            envGroup?: string;
             /** @description 这个对象的这种事最近 repeatedDays 天一共出过几次（只在 repeated=true 时给） */
             repeat?: {
                 /** @description 各起，加上一起里自己好了又坏过的 */
@@ -7823,6 +7842,8 @@ export interface components {
         SLOV2DomainSLOResponseV2: {
             domain: string;
             tls: boolean;
+            /** @description 属于哪一组环境（按背后的服务认）；说不出来时为空串 */
+            envGroup: string;
             services: components["schemas"]["SLOV2ServiceSLO"][];
             /** @description 查看窗口（这段时间）里的汇总；这段时间没有请求时为 null */
             summary: components["schemas"]["SLOV2SLOMetrics"] | null;
@@ -9867,6 +9888,8 @@ export interface components {
         };
         ProbeItem: {
             host: string;
+            /** @description 属于哪一组环境（按它转给的服务认）；说不出来时为空串 */
+            envGroup: string;
             path: string;
             /** @enum {string} */
             expect: "2xx" | "2xx_3xx";
@@ -11385,6 +11408,10 @@ export interface components {
             nodeName?: string;
             deploymentName?: string;
             namespaceName?: string;
+            /** @description 服务自己写的命名空间；没写、旧版 Station 没有这一项 */
+            serviceNamespace?: string;
+            /** @description 服务写的环境名；没写、旧版 Station 没有这一项 */
+            environment?: string;
             clusterName?: string;
             /** @description 跑在哪台不在 K8s 里的机器上（登记的名字）；集群里的没有 */
             machineName?: string;
@@ -11469,6 +11496,8 @@ export interface components {
             chain?: components["schemas"]["IncidentChain"];
             series?: components["schemas"]["AIChatFigureSeries"];
             trace?: components["schemas"]["APMTraceDetail"];
+            /** @description 与 trace 一起：画给人看的每一步（同链路详情页）；以前存下的没有 */
+            flow?: components["schemas"]["APMTraceFlow"];
         };
         AIChatFigureSeries: {
             /** @description node.memory / node.cpu / service.p95 / pod.memory / slo.error_rate */
@@ -11588,6 +11617,98 @@ export interface components {
             message: string;
             data: components["schemas"]["APMTraceDetailView"];
         };
+        /** @description 一条链路画给人看的样子：每一步是谁做的、花了多久，时间花在哪几个服务，请求经过了谁 */
+        APMTraceFlow: {
+            /** @description 这条链路里的服务，花时间多的在前 */
+            services: {
+                name: string;
+                namespace: string;
+                /** @description 服务写的环境名；没写、旧版 Station 为空串 */
+                environment: string;
+                /** @description 它的各步自己花的时间（减去里面各步盖住的），等数据库、等外面的也算它的 */
+                ms: number;
+                /** @description 占各服务加起来的百分之几（同时进行的各算各的） */
+                pct: number;
+                /**
+                 * @description 主要花在哪（等数据库、等外面、自己算）；没有哪一样过半时为空串
+                 * @enum {string}
+                 */
+                mostly: "" | "database" | "external" | "own";
+            }[];
+            /** @description 瀑布图的各行，父在前、同一层按开始时间 */
+            steps: {
+                /** @description 这一步的段；同一次调用在两边各记了一段的，是被调方那一段 */
+                id: string;
+                /** @description 同一次调用在调用方记的那一段；没有为空串 */
+                callerId: string;
+                depth: number;
+                /**
+                 * @description 服务收下的请求 / 服务自己里面的一段 / 查数据库、读写缓存 / 调了没有自己记录的对方
+                 * @enum {string}
+                 */
+                kind: "service" | "internal" | "database" | "external";
+                /** @description 是谁做的（services 里的第几个）；查数据库、调外面的是发起它的那个服务 */
+                service: number;
+                /** @description 数据库的种类，或外面的对方；其余为空串 */
+                target: string;
+                /** @description 数据库图标里的字；其余为空串 */
+                mark: string;
+                /** @description 做了什么，写短的 */
+                text: string;
+                /** @description 做了什么，完整的 */
+                fullText: string;
+                /** @description 从整条链路开始过了多久；两边各记了一段的按调用方 */
+                offsetMs: number;
+                /** @description 花了多久；两边各记了一段的按调用方等了多久 */
+                durationMs: number;
+                /** @description 两边各记了一段时，被调方自己记的耗时；其余为 null */
+                calleeMs: number | null;
+                failed: boolean;
+                /** @description 自己花的时间（减去里面各步）最多的那一步；没有哪一步特别突出时都为 false */
+                slowest: boolean;
+                /** @description 在最费时的那条路上（从入口到自己花时间最多的那一步）；事件页默认只画它们 */
+                onSlowPath: boolean;
+            }[];
+            /** @description 同一层挨着的、同一种小调用，页面收成一行「×N」；里面有别的步的、出错的不收 */
+            runs: {
+                /** @description 从 steps 里的这一步起 */
+                first: string;
+                /** @description 连着的几步 */
+                count: number;
+                text: string;
+                /** @description 从第一步开始到最后结束的那一步结束 */
+                elapsedMs: number;
+            }[];
+            /** @description 不在最费时的那条路上的有几步、自己一共花了多久 */
+            others: {
+                steps: number;
+                ms: number;
+            };
+            /** @description 这条请求经过了谁，从左到右按调用的先后分列 */
+            path: {
+                columns: number;
+                nodes: {
+                    key: string;
+                    /** @enum {string} */
+                    kind: "service" | "database" | "external";
+                    /** @description 服务时是 services 里的第几个；其余为 -1 */
+                    service: number;
+                    target: string;
+                    mark: string;
+                    column: number;
+                    failed: boolean;
+                    slowest: boolean;
+                }[];
+                links: {
+                    source: string;
+                    target: string;
+                    /** @description 几次 */
+                    count: number;
+                    /** @description 一共等了多久 */
+                    ms: number;
+                }[];
+            };
+        };
         /** @description 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端） */
         APMTraceDetailView: {
             traceId: string;
@@ -11597,28 +11718,7 @@ export interface components {
             spans: components["schemas"]["APMSpan"][];
             /** @description 有任一段出错（与链路列表的 hasError 同一判法） */
             hasError: boolean;
-            /** @description 最费时的一条路：从入口到自己花时间最多的那一段（或连着重复的那一组）；事件页默认只画它 */
-            slowPath: {
-                /** @description 按链路里的先后 */
-                spanIds: string[];
-                /** @description 不在这条路上的有几段 */
-                otherSpans: number;
-                /** @description 不在这条路上的各段自己花的时间（减去里面各段）加起来 */
-                otherMs: number;
-            };
-            /** @description 自己花的时间（减去里面各段）最多的那一段；没有哪一段特别突出时为空串 */
-            slowestSpanId: string;
-            /** @description spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行 */
-            repeats: {
-                firstSpanId: string;
-                /** @description 从第一段起连着的几段（spans 的顺序） */
-                count: number;
-                /** @description 第一段从整条链路开始过了多久（毫秒） */
-                offsetMs: number;
-                /** @description 从第一段开始到最后结束的那段结束（毫秒） */
-                elapsedMs: number;
-                slowestMs: number;
-            }[];
+            flow: components["schemas"]["APMTraceFlow"];
             /** @description 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串 */
             focusSpanId: string;
         };
@@ -12788,7 +12888,89 @@ export interface components {
             /** @description 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前 */
             events: components["schemas"]["EventLog"][];
         };
+        ServiceDirectoryView: {
+            /** @description 有链路数据的服务（现在的与最近 7 天见过的）在前，K8s Service 在后 */
+            services: components["schemas"]["ServiceIdentityView"][];
+            /** @description 有链路数据的服务用到的几组环境：正式的在最前，其余服务多的在前 */
+            environments: components["schemas"]["EnvironmentGroupView"][];
+            /** @description 正式环境那一组的键 */
+            production: string;
+        };
+        ServiceIdentityView: {
+            namespace: string;
+            /** @description 完整名字 */
+            name: string;
+            /** @description 服务写的环境名；空串 = 没有写 */
+            environment: string;
+            /** @description 是哪个应用（命名空间去掉环境的那一截）；说不出来时为空串 */
+            app: string;
+            /** @description 跑在不在 K8s 里的机器上，与集群里同名的应用是两个 */
+            outside: boolean;
+            /** @description 短名字：去掉同一个应用里大家都有的开头与环境结尾；去完是空的、重名的是完整名字 */
+            short: string;
+            /** @description 同一组环境里别的应用也有这个短名字，旁边要写上应用名 */
+            shared: boolean;
+            /** @description 图标里的字 */
+            initial: string;
+            /** @description 第几种颜色，定了就不变；0 = 灰（应用里只有它一个、七种用完了、没有链路数据） */
+            color: number;
+            /** @description 属于哪一组环境：production、dev 这类；不认识的环境名自己是一组 */
+            envGroup: string;
+            /** @description 有链路数据但没有写环境，按命名空间的结尾认的 */
+            unlabeled: boolean;
+        };
+        EnvironmentGroupView: {
+            group: string;
+            /** @description 这一组里见过的环境名（空串 = 没有写环境的） */
+            names: string[];
+            services: number;
+            /** @description 这一组里没好的事件有几起 */
+            openIncidents: number;
+        };
+        ServiceMapBox: {
+            id: string;
+            /** @description 应用名；说不出是哪个应用时是命名空间，都没有时为空串 */
+            title: string;
+            /** @description 跑在不在 K8s 里的机器上的应用 */
+            outside: boolean;
+            /** @description 哪一组环境（写法同 ServiceDirectoryView 的 environments） */
+            envGroup: string;
+            /** @description 框里的服务写的环境名（空串 = 没有写） */
+            environments: string[];
+            /**
+             * @description 框里最要紧的一块的颜色
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 框里最忙的服务每秒多少请求 */
+            rps: number;
+            /** @description 一共几列 */
+            columns: number;
+            /** @description 框里的块，按列排，同一列里要紧的、忙的在前 */
+            tiles: {
+                key: string;
+                /** @description nodes 里的哪一个 */
+                nodeId: string;
+                /** @description 从左到右第几列，从 0 起 */
+                column: number;
+                /** @description 别的框里的服务，画在这里只为了说明谁调了谁 */
+                guest: boolean;
+                /** @description 每秒多少请求；数据库只算这个框的服务对它的调用，入口说不出来时为 null */
+                rps: number | null;
+            }[];
+            links: {
+                /** @description 哪一块（tiles 的 key） */
+                source: string;
+                target: string;
+                /** @description edges 里的第几条 */
+                edge: number;
+                /** @description 每秒多少请求（线的粗细）；说不出来时为 null */
+                rps: number | null;
+            }[];
+        };
         ServiceMapView: {
+            /** @description 按应用与环境分的框：要紧的在前，其余忙的在前。入口、数据库画进用到它的每一个框；两个框之间的调用在两边各画一块对方的服务 */
+            boxes: components["schemas"]["ServiceMapBox"][];
             /** @description 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻 */
             window: components["schemas"]["DataWindow"];
             /** @description 入口（kind 为 entry）的状态按最近多长一段的错误率与 P95 判（秒），入口的说明用 */
@@ -12804,6 +12986,10 @@ export interface components {
             }[];
             /** @description 按层（entry → edge → app → data）、业务层再按 depth、最后按名字排 */
             nodes: {
+                /** @description 服务的身份（短名字、图标、颜色）；入口与数据库为 null */
+                identity: components["schemas"]["ServiceIdentityView"] | null;
+                /** @description 数据库图标里的字（DB、Rd……）；其余为空串 */
+                mark: string;
                 /** @description 服务节点的环境（同一个命名空间与服务名几个环境是几个节点，id 各不相同）；空串 = 未标环境，入口与数据库为空串 */
                 environment: string;
                 /**
@@ -14369,6 +14555,8 @@ export interface components {
             namespace?: string;
             /** @description 只要这个环境的（空串 = 未标环境）；不给 = 全部环境 */
             env?: string;
+            /** @description 只要这一组环境的（写法同 ServiceDirectoryView 的 environments）；不给 = 全部环境 */
+            env_group?: string;
             /** @description 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity */
             level?: string;
             scope?: string;
@@ -15197,6 +15385,8 @@ export interface components {
         /** @description 上游名（MASTER_OIDC_PROVIDERS 里的一个，或 MASTER_OIDC_PROVIDER_ID；见 listAuthProviders 的 id） */
         ExternalLoginProvider: string;
         MachineId: string;
+        /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+        EnvGroup: string;
         /** @description 集群 ID */
         ClusterId: string;
         /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
@@ -19158,6 +19348,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 最近多久（Go 时长，如 1h，最多 168h）；给了就不看 from / to */
                 since?: string;
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
@@ -23009,6 +23201,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h） */
                 time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
                 /** @description 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档（响应里 window、windowNote 说明用了哪档、怎么换的） */
@@ -23942,6 +24136,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 相对时间窗（如 15m、1h、24h） */
                 since?: string;
                 start_time?: string;
@@ -24102,6 +24298,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 相对时间窗（如 1h）；不给或 15m 时从快照读 */
                 time_range?: string;
                 start_time?: string;
@@ -24207,6 +24405,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 service: string;
                 /** @description 只看这个命名空间里的这个服务（两个命名空间里同名的服务分开）；不给 = 不分 */
                 namespace?: string;
@@ -24621,6 +24821,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 不给时取请求最多的服务 */
                 service?: string;
                 /** @description 只看这个环境的服务（带空值 env= 为未标环境）；不带 = 全部环境 */
@@ -25189,6 +25391,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 相对时间窗（如 1h、24h、7d）；不给或 15m 时用快照（最近 15 分钟） */
                 time_range?: components["parameters"]["TraceTimeRange"];
                 /** @description 绝对时间窗的起点（RFC 3339，与 end_time 一起给；优先于 time_range） */
@@ -25242,6 +25446,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+        };
+    };
+    getServiceDirectory: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceDirectoryView"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有快照 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -27469,6 +27714,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -27567,6 +27814,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -27614,6 +27863,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -27768,6 +28019,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -27858,6 +28111,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -27960,6 +28215,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 服务名；不给时取请求最多的 */
                 key?: string;
                 /** @description 只说这个环境的（带空值 env= 为未标环境）；不带 = 不分环境 */

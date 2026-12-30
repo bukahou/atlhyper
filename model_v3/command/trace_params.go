@@ -24,7 +24,10 @@ type QueryTracesParams struct {
 	Namespace string `json:"namespace,omitempty"`
 	// Env 与 Namespace 同几个子动作：只看这个环境（deployment.environment.name，旧名 deployment.environment）的；
 	// 不给（nil）= 全部环境，给空串 = 只要没报环境的。旧版 Agent 不认这一项（按全部环境查）
-	Env           *string `json:"env,omitempty"`
+	Env *string `json:"env,omitempty"`
+	// EnvGroup list_traces / correlations：只看这一组环境的（apm.EnvGroupOf，production 也管着 prod 与没有写环境的）；空 = 不按组筛。
+	// 旧版 Station 不认这一项（按全部环境查）
+	EnvGroup      string  `json:"env_group,omitempty"`
 	Operation     string  `json:"operation,omitempty"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty"`
 	Limit         int     `json:"limit,omitempty"`
@@ -74,7 +77,7 @@ var tzName = regexp.MustCompile(`^[A-Za-z0-9_+\-/]{1,64}$`)
 
 // Scope 按服务筛时的命名空间与环境
 func (p QueryTracesParams) Scope() apm.ServiceScope {
-	return apm.ServiceScope{Namespace: p.Namespace, Env: p.Env}
+	return apm.ServiceScope{Namespace: p.Namespace, Env: p.Env, EnvGroup: p.EnvGroup}
 }
 
 // Action 子动作（空按默认）
@@ -105,6 +108,9 @@ func (p QueryTracesParams) Validate() error {
 	}
 	if p.Env != nil && len(*p.Env) > maxIDLength {
 		return errors.New("env 不超过 128 个字符")
+	}
+	if p.EnvGroup != "" && !apm.ValidEnvGroup(p.EnvGroup) {
+		return errEnvGroup
 	}
 	if p.Limit < 0 || p.Limit > MaxTraceLimit {
 		return fmt.Errorf("limit 须在 0–%d 之间，收到 %d", MaxTraceLimit, p.Limit)

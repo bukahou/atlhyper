@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 服务列表（/services）：命名空间标签与环境标签（个数由后端给；有两个以上环境时才出环境标签）、列表 / 依赖图切换、
+ * 服务列表（/services）：命名空间筛选（个数由后端给）、列表 / 依赖图切换；看哪个环境跟最上面选的，
  * 全部服务（一行 = 命名空间 + 服务名 + 环境，按影响排序），下面另列没有链路数据的服务（命名空间标签同样筛它）。
  */
 import { useState } from "react";
@@ -15,7 +15,8 @@ import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
 import { windowText } from "@/ui/format/time";
 import { asOfText } from "@/ui/services/as-of";
-import { FilterBar, useEnvFilter } from "@/ui/primitives/FilterBar";
+import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
+import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -32,14 +33,12 @@ export default function ServicesPage() {
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
   const now = useNow(60_000);
-  const query = useQuery(serviceRowsQuery(clusterId, uiRangeParams(range)));
-  const insight = useQuery(insightQuery("services", clusterId, "", true, uiRangeParams(range)));
+  const envGroup = useEnvGroup();
+  const query = useQuery(serviceRowsQuery(clusterId, uiRangeParams(range), envGroup));
+  const insight = useQuery(insightQuery("services", clusterId, "", envGroup !== null, uiRangeParams(range), { env_group: envGroup ?? "" }));
   const [ns, setNs] = useState("");
-  // null = 全部环境；空串 = 未标环境
-  const [env, setEnv] = useState<string | null>(null);
   const total = query.data?.items.length;
   const asOf = asOfText(query.data?.window, s.asOf, now);
-  const envFilter = useEnvFilter(query.data?.facets.environments ?? [], env, setEnv);
   return (
     <main className="content">
       <PageHeader
@@ -59,7 +58,6 @@ export default function ServicesPage() {
             onChange: setNs,
             as: "select",
           },
-          envFilter,
         ]}
       />
       <Card
@@ -69,8 +67,8 @@ export default function ServicesPage() {
       >
         <QueryBlock signal="traces" query={query} range={range} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
           {(d) => {
-            const rows = d.items.filter((r) => (!ns || r.namespace === ns) && (env === null || r.environment === env));
-            return rows.length === 0 ? <NoMatch onClear={() => { setNs(""); setEnv(null); }} /> : <ServicesTable rows={rows} />;
+            const rows = d.items.filter((r) => !ns || r.namespace === ns);
+            return rows.length === 0 ? <NoMatch onClear={() => setNs("")} /> : <ServicesTable rows={rows} />;
           }}
         </QueryBlock>
       </Card>

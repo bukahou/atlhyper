@@ -55,13 +55,13 @@ export const servicesEn: typeof servicesZh = {
   units: { perSec: "{n}/s", ms: "{n} ms", s: "{n} s" },
   graph: {
     title: "Dependency map",
-    desc: "Who calls whom. Public entry points are on the left; services further back are to the right. Brighter lines mean bigger problems.",
-    cols: { entry: "Entry", edge: "Gateways and front ends", app: "Business services", data: "Data" },
-    legend: { ok: "OK", warn: "Affected or failing often", crit: "Problem", idle: "Dashed: no calls in the last {span}, so it is left out when working out risk, sources and what is affected", hint: "Click a box to see its details" },
+    desc: "Who calls whom. Thicker lines carry more requests; pick one to light up only what it touches.",
+    legend: { service: "Colored tiles are services, marked with their first letter", other: "Outlined tiles are databases, caches and hostnames", ok: "Healthy", warn: "Affected, or failing more than usual", crit: "In trouble", idle: "Dashed: no calls in the last {span}" },
     empty: "No topology data in this period.",
-    aria: "Service dependency map",
+    emptyHere: "No calls in this environment in this time range. Pick another environment, or “All” at the top.",
+    services: "{n} {n|service|services}",
     randomDb: "{system} (random database name {short})",
-    side: { open: "Open service", none: "None.", entryNote: "Entry status: error rate and P95 of this domain over the last {span}, against its SLO targets." },
+    side: { open: "Details", slo: "View SLO", incident: "View this incident", none: "None", fullName: "Full name {name}", failed: "{pct}% failing", callers: "Called by", callees: "Calls · share of its time", goesTo: "Routes to", timeShare: "{pct}%", entryNote: "Entry status compares this hostname’s error rate and P95 over the last {span} with its SLO target." },
     hosts: { show: "Show nodes", hide: "Hide nodes", hint: "Grouped by Kubernetes node. Click a node name to highlight its services on the map", none: "Services that don’t match a K8s Service have no node.", troubled: "{n} with problems", open: "Node details" },
   },
   detail: {

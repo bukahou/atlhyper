@@ -1,0 +1,36 @@
+/* 依赖图：左边按应用与环境分的几个框，右边选中的那一块 */
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.mapboxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense;gap:12px;min-width:0} .mapboxes > *{grid-column:span 2} .mapboxes > .mbox.half{grid-column:span 1}
+.mbox{background:color-mix(in srgb,var(--bg) 55%,var(--surface));border:1px solid var(--line2);border-radius:12px;min-width:0;overflow:hidden}
+.mbox-scroll{overflow-x:auto} .mbox-in{position:relative}
+.mbox header{position:sticky;left:16px;display:inline-flex;align-items:center;gap:10px;height:44px;margin-left:16px;white-space:nowrap}
+.mbox h2{font-size:15px;font-weight:600}
+.mbox-in > svg{position:absolute;inset:0;pointer-events:none}
+.mlink{fill:none;stroke:var(--fg4);--tip:var(--fg3)} .mlink path{opacity:.7} .mlink .tip{fill:var(--tip);stroke:none;opacity:1}
+.mlink.on{stroke:var(--accent);--tip:var(--accent)} .mlink.warn{stroke:var(--warn);--tip:var(--warn)} .mlink.crit{stroke:var(--crit);--tip:var(--crit)}
+.mlink.on path,.mlink.warn path,.mlink.crit path{opacity:.95} .mlink.idle path:not(.tip){stroke-dasharray:4 4;opacity:.5} .mlink.dim{opacity:.28}
+.mlink .flow{stroke:color-mix(in srgb,var(--crit) 30%,var(--fg));stroke-width:2;stroke-dasharray:3 15;opacity:.9}
+.mtile{position:absolute;display:flex;align-items:center;gap:8px;padding:0 8px;background:var(--raised);border:1px solid var(--line2);border-radius:9px;text-align:left}
+.mtile:hover{background:var(--hover)} .mtile > span{min-width:0;flex:1}
+.mtile b,.mtile small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .mtile b{font:500 13px/1.35 var(--f-ui)} .mtile small{font-size:12px;line-height:1.3;color:var(--fg3);letter-spacing:-.01em}
+.mtile > .dot{position:absolute;right:8px;top:9px} .mtile:has(> .dot) b{padding-right:12px}
+.mtile.guest{border-style:dashed;background:transparent}
+.mtile.warn{border-color:rgba(245,165,36,.6)} .mtile.crit{border-color:rgba(229,72,77,.75);background:color-mix(in srgb,var(--crit) 10%,var(--raised))}
+.mtile.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)} .mtile.dim{opacity:.4}
+.mtile.low > span{display:flex;align-items:baseline;gap:8px} .mtile.low b{flex:0 1 auto;min-width:0;padding-right:0} .mtile.low small{flex:none;margin-left:auto} .mtile.low > .dot{top:12px} .mtile.low:has(> .dot) small{padding-right:14px}
+.map-legend{align-items:center;padding:2px 4px;gap:6px 16px}
+.mside{display:grid;gap:12px;padding:16px;position:sticky;top:68px;max-height:calc(100vh - 84px);overflow-y:auto}
+.mside header{display:flex;align-items:center;gap:10px;min-width:0} .mside h2{font-size:16px;font-weight:600;overflow-wrap:anywhere} .mside h3{font:400 12.5px/1 var(--f-ui);color:var(--fg3);margin-bottom:6px}
+.mside > .sm{margin-top:-6px;overflow-wrap:anywhere} .mside-state{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:13px} .mside-state b{font-weight:500}
+.mside-row{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:3px 6px;border-radius:7px;background:none;border:0;text-align:left}
+.mside-row:hover{background:var(--raised)} .mside-row b{font:500 13px var(--f-ui);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .mside-row em{margin-left:auto;font-style:normal;font-size:12px;color:var(--fg3);white-space:nowrap}
+.mside-x{display:none}
+/* 窄屏：点了一块，它的详情贴在屏幕底部，当场看得到；没点时不出现，不挡着图 */
+@media(max-width:1100px){
+  .mapgrid{grid-template-columns:minmax(0,1fr)}
+  .mside{display:none} .mside.picked{display:grid;top:auto;bottom:0;z-index:4;max-height:46vh;box-shadow:0 -16px 40px rgba(0,0,0,.55);border-color:var(--line2);padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  .mside-x{display:inline-grid;margin-left:auto}
+}
+@media(max-width:760px){.mapboxes > .mbox.half{grid-column:span 2}}
+/* 只有名字的一块（入口的域名）放不下时折成两行 */
+.mtile:not(.low) b:only-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.25}

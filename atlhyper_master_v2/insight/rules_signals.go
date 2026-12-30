@@ -75,18 +75,18 @@ func buildTraces(ctx context.Context, src ResourceSource, req Request) (*model.I
 	if snap == nil || req.APM == nil && snap.OTel.Unread(cluster.OTelSignalAPMServices) {
 		return nil, model.ErrSnapshotNotReady
 	}
-	out, err := tracesInsight(req.APM.Apply(snap), req.Key, req.Env)
+	out, err := tracesInsight(req.APM.Apply(snap), req.Key, apm.ServiceScope{Env: req.Env, EnvGroup: req.EnvGroup})
 	if err != nil {
 		return nil, err
 	}
 	return withSpan(out, windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
 }
 
-func tracesInsight(snap *cluster.ClusterSnapshot, service string, env *string) (*model.Insight, error) {
+func tracesInsight(snap *cluster.ClusterSnapshot, service string, scope apm.ServiceScope) (*model.Insight, error) {
 	if snap.OTel == nil {
 		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeTracesNone, nil)}, nil
 	}
-	o := convert.TraceOverview(snap, snap.OTel.APMServices, snap.OTel.APMTopology, service, env)
+	o := convert.TraceOverview(snap, snap.OTel.APMServices, snap.OTel.APMTopology, service, scope)
 	if o == nil {
 		return nil, ErrNotFound
 	}

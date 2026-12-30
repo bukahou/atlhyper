@@ -9,7 +9,8 @@ import { useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { RangeChip, RangeGroup } from "@/ui/shell/RangeFilter";
-import { useFilterBarPresent, useIsRangeInUse } from "@/ui/shell/range-use";
+import { EnvChip, EnvFilterGroup } from "@/ui/shell/EnvSwitch";
+import { useFilterBarPresent, useIsEnvInUse, useIsRangeInUse } from "@/ui/shell/range-use";
 import { Btn, Chip } from "./basic";
 
 export interface FilterOption {
@@ -30,29 +31,6 @@ export interface FilterGroup {
   as?: "select";
 }
 
-/** 后端给的一项名字与个数 */
-interface Facet {
-  name: string;
-  count: number;
-}
-
-/** 「不筛环境」的选项值（环境名为空串 = 未标环境，是真的一项） */
-const ANY_ENV = "*";
-
-/** 环境那一组（服务、错误、链路共用）：只有一个环境时不出 */
-export function useEnvFilter(facets: Facet[], env: string | null, onChange: (env: string | null) => void): FilterGroup | null {
-  const { t } = useI18n();
-  const s = t.ui.services.env;
-  if (facets.length <= 1) return null;
-  return {
-    key: "env",
-    label: s.switchLabel,
-    value: env ?? ANY_ENV,
-    options: [{ value: ANY_ENV, label: s.any }, ...facets.map((f) => ({ value: f.name, label: f.name || s.unlabeled, count: f.count }))],
-    onChange: (v) => onChange(v === ANY_ENV ? null : v),
-  };
-}
-
 interface FilterBarProps {
   groups: (FilterGroup | null | false)[];
   /** 搜索框等，放在最前 */
@@ -68,6 +46,7 @@ export function FilterBar({ groups, children, className = "c12", ofShell = false
   const [open, setOpen] = useState(false);
   // 这一页有块跟着顶栏的时间走：窄屏顶栏放不下，时间是筛选里的第一组
   const withRange = useIsRangeInUse();
+  const withEnv = useIsEnvInUse();
   useFilterBarPresent(!ofShell);
   const shown = groups.filter((g): g is FilterGroup => !!g);
   const active = shown.flatMap((g) => {
@@ -81,6 +60,7 @@ export function FilterBar({ groups, children, className = "c12", ofShell = false
         <Btn small icon="set" onClick={() => setOpen((v) => !v)} expanded={open}>
           {s.filter}
         </Btn>
+        {withEnv && <EnvChip onClick={() => setOpen((v) => !v)} />}
         {withRange && <RangeChip onClick={() => setOpen((v) => !v)} />}
         {active.map(({ group, option }) => (
           <Chip key={group.key} on onClick={() => group.onChange(group.options[0].value)}>
@@ -89,6 +69,7 @@ export function FilterBar({ groups, children, className = "c12", ofShell = false
         ))}
       </div>
       <div className="fbar-groups">
+        {withEnv && <EnvFilterGroup />}
         {withRange && <RangeGroup />}
         {shown.map((g) => (
           <Group key={g.key} g={g} />

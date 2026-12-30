@@ -13,7 +13,7 @@ import { PopoverButton } from "@/ui/overlays/Popover";
 import { Chip } from "@/ui/primitives/basic";
 import { FilterBar } from "@/ui/primitives/FilterBar";
 import { RangePop } from "./pops";
-import { useHasFilterBar, useIsRangeInUse } from "./range-use";
+import { useHasFilterBar, useIsEnvInUse, useIsRangeInUse } from "./range-use";
 
 /** 现在选的范围，写成「时间：24 小时」；点它展开筛选 */
 export function RangeChip({ onClick }: { onClick: () => void }) {
@@ -48,9 +48,9 @@ export function RangeGroup() {
   );
 }
 
-/** 这一页跟着顶栏的时间走、但没有自己的筛选：窄屏在页面顶上出一行只有时间的筛选 */
+/** 这一页跟着顶栏的时间、环境走、但没有自己的筛选：窄屏在页面顶上出一行只有时间的筛选 */
 export function NarrowRangeBar() {
-  const inUse = useIsRangeInUse();
+  const inUse = [useIsRangeInUse(), useIsEnvInUse()].some(Boolean);
   const hasBar = useHasFilterBar();
   if (!inUse || hasBar) return null;
   return <FilterBar groups={[]} className="narrow-only fbar-shell" ofShell />;

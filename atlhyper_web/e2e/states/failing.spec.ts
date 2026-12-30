@@ -2,6 +2,7 @@
  * 一个接口坏了：只有靠它的那几块写没取到、给重试，别的块照常；不说成没有，不一直停在加载，不整页白掉；好了之后点重试就回来。
  * 每一页把它要的接口逐个弄坏一次（回 500；几页再试一次「成功但内容不完整」）。
  */
+import { manyApps } from "../data/identity";
 import { getTranslations } from "@/i18n";
 import { paths } from "@/ui/paths";
 import { NEW_ERROR } from "../data/errors";
@@ -18,7 +19,7 @@ import { expect, test } from "../support/test";
 const service = (tab?: "profiles") => paths.service("shop", "checkout", tab);
 
 /** 外壳要的：每页都有，单独一条用例看 */
-const SHELL = /auth\/|GET \/api\/v2\/clusters$|ai\/conversations$|incidents\/stats|observe\/freshness/;
+const SHELL = /auth\/|GET \/api\/v2\/clusters$|ai\/conversations$|incidents\/stats|observe\/freshness|services\/directory/;
 /** 只差一个数或一句补充、旁边没地方放重试的：过一会儿自己重取（environment/brief：总览那一条提醒，与空页面上的一句原因） */
 const QUIET = /metrics\/summary|logs\/summary|namespaces|code-fixes|postmortem|environment\/brief/;
 
@@ -104,6 +105,20 @@ test("外壳要的几样坏了：说没取到，不装成没有对话、没有�
   await expect(page.getByText(t.ui.shell.threadsFailed)).toBeVisible();
   await expect(page.getByLabel(t.ui.shell.activeUnknown)).toBeVisible();
   await expect(page.getByRole("table").first()).toBeVisible();
+});
+
+test("服务的身份与环境没取到：说列的是全部环境，名字写完整的，数据照样看得到；重试就回来", async ({ page, app, backend, t }) => {
+  const KEY = "GET /api/v2/observe/services/directory";
+  backend.on(KEY, () => new Broken());
+  await app.open(paths.services());
+  await expect(page.getByText(t.ui.identity.failed)).toBeVisible();
+  await expect(page.getByRole("table").first()).toContainText("checkout");
+  expect(backend.calls.filter((c) => c.key === "GET /api/v2/observe/services").every((c) => c.query.env_group === undefined)).toBe(true);
+  // 写名字的地方有几十处，不能每一处都去重取一遍
+  expect(backend.calls.filter((c) => c.key === KEY).length).toBeLessThanOrEqual(4);
+  backend.on(KEY, manyApps[KEY]);
+  await page.locator(".top").getByRole("button", { name: t.ui.common.retry }).click();
+  await expect(page.getByRole("group", { name: t.ui.identity.pick })).toBeVisible();
 });
 
 test("提问页的对话列表坏了：照常给问，不说成没分配模型", async ({ page, app, backend, t }) => {

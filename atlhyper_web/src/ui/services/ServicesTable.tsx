@@ -7,6 +7,7 @@
  * 顺序就是后端给的（按影响）；只按命名空间、环境做已加载数据的即时筛选。
  * 错误率与 P95 各看各的：后端说哪一项偏高（或发布之后变差的是哪一项）才标出哪一项。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
 import type { ServiceRow } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { releaseWorseText } from "@/ui/release/after-text";
@@ -17,7 +18,6 @@ import { Dot, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
 import { SamplingTag } from "./SamplingTag";
-import { distinguishText } from "./distinguish";
 import { namespaceText } from "./outside";
 import { OutsideTag } from "./OutsideTag";
 
@@ -31,7 +31,7 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
   const ms = (v: number) => msText(v, s.units);
   const full = [
     { key: "status", header: s.cols.status, width: "78px" },
-    { key: "name", header: s.cols.service, width: "minmax(150px,1.2fr)" },
+    { key: "name", header: s.cols.service, width: "minmax(150px,1.6fr)" },
     { key: "namespace", header: s.cols.namespace, width: "96px" },
     { key: "env", header: s.cols.env, width: "88px" },
     { key: "rps", header: s.cols.rps, width: "minmax(140px,1.3fr)" },
@@ -69,16 +69,15 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
             ),
             name: (
               <span className="nm">
+                {/* 窄表没有命名空间与环境两列：写在名字下面 */}
                 {compact ? (
                   <span className="two">
-                    <b>{r.name}</b>
-                    <small>{namespaceText(r.namespace, s)}</small>
+                    <ServiceName name={r.name} namespace={r.namespace} environment={r.traced ? r.environment : undefined} small />
+                    <small>{[namespaceText(r.namespace, s), r.environment].filter(Boolean).join(" · ")}</small>
                   </span>
                 ) : (
-                  <b>{r.name}</b>
+                  <ServiceName name={r.name} namespace={r.namespace} environment={r.traced ? r.environment : undefined} />
                 )}
-                {/* 窄表没有命名空间与环境两列：同名的行按后端给的码标上靠什么分开 */}
-                {compact && distinguishText(r, s) && <Tag line>{distinguishText(r, s)}</Tag>}
                 {r.incidentId && <Tag tone="crit">{s.root}</Tag>}
                 <SamplingTag sampling={r.sampling} />
                 {!compact && <OutsideTag outside={r.outside} plain />}

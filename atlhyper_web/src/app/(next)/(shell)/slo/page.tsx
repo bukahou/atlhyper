@@ -17,6 +17,7 @@ import { sloInsightQuery } from "@/queries/insight";
 import { MissingReason } from "@/ui/environment/MissingReason";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
+import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -41,11 +42,12 @@ export default function SloPage() {
   const host = useSearchParams().get("host") ?? "";
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
-  const query = useQuery(sloDomainsForRangeQuery(clusterId, uiRangeParams(range)));
+  const envGroup = useEnvGroup();
+  const query = useQuery(sloDomainsForRangeQuery(clusterId, uiRangeParams(range), envGroup));
   const window = query.data?.window ?? "";
   const note = query.data?.windowNote ? s.windowNote[query.data.windowNote] : "";
   const windowName = s.windows[window] ?? window;
-  const insight = useQuery(sloInsightQuery(clusterId));
+  const insight = useQuery(sloInsightQuery(clusterId, envGroup));
   const domains = query.data?.domains ?? [];
   // 没点名时默认选预算最紧的（后端在有数据的入口里挑）
   const selected = selectedDomain(domains, host, query.data?.summary.tightestBudget?.host);
@@ -79,7 +81,7 @@ export default function SloPage() {
           )}
         </QueryBlock>
       </Card>
-      <ProbesCard />
+      <ProbesCard envGroup={envGroup ?? ""} />
       {selected && <DomainDetail id={DETAIL_ID} domain={selected} window={window} windowOptions={query.data?.windowOptions ?? []} />}
     </main>
   );

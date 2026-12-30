@@ -20,7 +20,8 @@ import { grouped } from "@/ui/format/number";
 import { uiRangeParams } from "@/ui/hooks/useUiRange";
 import { usePageRange } from "@/ui/hooks/usePageRange";
 import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
-import { FilterBar, useEnvFilter } from "@/ui/primitives/FilterBar";
+import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
+import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { PageHeader, Stat } from "@/ui/primitives/layout";
@@ -43,26 +44,23 @@ export default function ErrorsPage() {
   const namespace = service && sp.has("namespace") ? (sp.get("namespace") ?? "") : undefined;
   const [state, setState] = useState<ErrorGroupState | "">("");
   const [cls, setCls] = useState<ErrorGroupClass | "">(() => ERROR_CLASSES.find((c) => c === sp.get("class")) ?? "");
-  // null = 全部环境；空串 = 未标环境（选项由后端给，两个以上时才出）
-  const [env, setEnv] = useState<string | null>(() => sp.get("env"));
+  const envGroup = useEnvGroup();
   const keepRange: PathRange = fixed ? { from: fixed.from, to: fixed.to } : {};
   const list = useQuery(
-    errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service, namespace } : {}), ...(cls ? { class: cls } : {}), ...(env !== null ? { env } : {}) }),
+    errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service, namespace } : {}), ...(cls ? { class: cls } : {}), envGroup: envGroup ?? "" }, envGroup !== null),
   );
   const options = list.data?.services ?? [];
-  const envFilter = useEnvFilter(list.data?.environments ?? [], env, setEnv);
   // 结论与下面的四个数、列表同一个范围：同样按服务（及命名空间）、类别、环境筛（状态标签不筛，四个数也不随它变）
   const insight = useQuery(
-    insightQuery("errors", clusterId, "", true, uiRangeParams(range), {
+    insightQuery("errors", clusterId, "", envGroup !== null, uiRangeParams(range), {
       ...(service ? { service, ...(namespace !== undefined ? { namespace } : {}) } : {}),
       ...(cls ? { class: cls } : {}),
-      ...(env !== null ? { env } : {}),
+      env_group: envGroup ?? "",
     }),
   );
   const clear = () => {
     setState("");
     setCls("");
-    setEnv(null);
     if (service) router.replace(paths.errors(undefined, keepRange), { scroll: false });
   };
   const byState = list.data?.summary.byState;
@@ -71,7 +69,7 @@ export default function ErrorsPage() {
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} />
-      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.errors(service ? { name: service, namespace, env } : undefined)} />}
+      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.errors(service ? { name: service, namespace, env: null } : undefined)} />}
       <InsightLine query={insight} />
       <FilterBar
         groups={[
@@ -89,7 +87,6 @@ export default function ErrorsPage() {
             options: [{ value: "", label: s.all }, ...ERROR_CLASSES.map((c) => ({ value: c, label: s.classes[c], count: byClass ? byClass[c].kinds : "—" }))],
             onChange: (v) => setCls(v as ErrorGroupClass | ""),
           },
-          envFilter,
           {
             // 选项、选中哪一项、同名的要不要带命名空间都由后端给；按下标取那一项跳转
             key: "service",
@@ -101,14 +98,14 @@ export default function ErrorsPage() {
             ],
             onChange: (v) => {
               const o = options[Number(v)];
-              router.push(paths.errors(o && { name: o.name, namespace: o.anyNamespace ? undefined : o.namespace, env }, keepRange));
+              router.push(paths.errors(o && { name: o.name, namespace: o.anyNamespace ? undefined : o.namespace, env: null }, keepRange));
             },
             as: "select",
           },
         ]}
       />
       <QueryBlock signal="traces" query={list} range={range} requireCluster>
-        {(l) => <ErrorsBody list={l} onClearFilters={state || cls || service || env !== null ? clear : undefined} keepRange={keepRange} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}
+        {(l) => <ErrorsBody list={l} onClearFilters={state || cls || service ? clear : undefined} keepRange={keepRange} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}
       </QueryBlock>
     </main>
   );

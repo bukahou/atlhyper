@@ -58,13 +58,13 @@ func TestResourceAttrExprs(t *testing.T) {
 }
 
 // 按服务筛：不给范围时与改之前一样只按服务名；给了命名空间与环境时各加一个条件
-func TestServiceEnvCond(t *testing.T) {
-	conds, args := serviceEnvCond("checkout", "", nil)
+func TestServiceCond(t *testing.T) {
+	conds, args := serviceCond("checkout", apm.ServiceScope{})
 	if len(conds) != 1 || conds[0] != "ServiceName = ?" || len(args) != 1 {
 		t.Errorf("不给范围：%v %v", conds, args)
 	}
 	dev := "dev"
-	conds, args = serviceEnvCond("checkout", "shop", &dev)
+	conds, args = serviceCond("checkout", apm.ServiceScope{Namespace: "shop", Env: &dev})
 	if len(conds) != 3 || !strings.Contains(conds[1], "'service.namespace'") || !strings.Contains(conds[2], "'deployment.environment.name'") {
 		t.Errorf("命名空间与环境：%v", conds)
 	}
@@ -72,7 +72,7 @@ func TestServiceEnvCond(t *testing.T) {
 		t.Errorf("参数：%v", args)
 	}
 	none := ""
-	if _, args = serviceEnvCond("checkout", "", &none); len(args) != 2 || args[1] != "" {
+	if _, args = serviceCond("checkout", apm.ServiceScope{Env: &none}); len(args) != 2 || args[1] != "" {
 		t.Errorf("未标环境按空串筛：%v", args)
 	}
 }

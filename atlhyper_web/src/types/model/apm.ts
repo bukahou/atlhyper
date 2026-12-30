@@ -50,6 +50,9 @@ interface SpanResource {
   nodeName?: string;
   deploymentName?: string;
   namespaceName?: string;
+  /** 服务自己写的命名空间与环境；没写、旧版 Station 不给 */
+  serviceNamespace?: string;
+  environment?: string;
   clusterName?: string;
   machineName?: string;
 }
@@ -121,9 +124,6 @@ export interface TraceSummary {
   timestamp: string; // ISO 8601
 }
 
-/** 瀑布图里连着重复的几段（后端找好） */
-export type SpanRun = components["schemas"]["APMTraceDetailView"]["repeats"][number];
-
 // ============================================================
 // TraceDetail — 完整 Trace（瀑布图）
 // ============================================================
@@ -136,16 +136,15 @@ export interface TraceDetail {
   spans: Span[];
 }
 
+/** 一条链路画给人看的样子：每一步、时间花在哪、经过了谁（都是后端排好的） */
+export type TraceFlow = components["schemas"]["APMTraceFlow"];
+export type TraceStep = TraceFlow["steps"][number];
+
 /** 链路详情页：加上失败与否、默认选中的一段（判法只在后端） */
 export interface TraceDetailView extends TraceDetail {
-  /** 连着重复的同一种操作：页面合成一行 */
-  repeats: SpanRun[];
   hasError: boolean;
   focusSpanId: string;
-  /** 自己花的时间最多的那一段；没有为空串，旧版主控不给 */
-  slowestSpanId?: string;
-  /** 最费时的一条路：从入口到自己花时间最多的那一段；旧版主控不给 */
-  slowPath?: components["schemas"]["APMTraceDetailView"]["slowPath"];
+  flow: TraceFlow;
 }
 
 // ============================================================

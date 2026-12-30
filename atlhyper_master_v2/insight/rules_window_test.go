@@ -20,7 +20,7 @@ type fakeServicesSource struct {
 	envs []*string // 每次取详情时给的环境
 }
 
-func (f *fakeServicesSource) ListServiceRows(_ context.Context, _ string, win *model.APMWindow, _ *string) (*model.ServiceListView, error) {
+func (f *fakeServicesSource) ListServiceRows(_ context.Context, _ string, win *model.APMWindow, _ apm.ServiceScope) (*model.ServiceListView, error) {
 	f.win = append(f.win, win)
 	return f.list, nil
 }

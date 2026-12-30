@@ -1,6 +1,9 @@
 "use client";
 
 /** 最近出过的事：每条一句谁坏成什么样，下面写多久好的、为什么；计划内的不列。字与事件页同一份 */
+import { subjectRef } from "@/ui/identity/subject-ref";
+import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
+import { ObjectTile } from "@/ui/identity/ObjectTile";
 import { useQuery } from "@tanstack/react-query";
 import type { Incident } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
@@ -46,7 +49,11 @@ function Row({ x, hidden }: { x: Incident; hidden: boolean }) {
     <div className="g-li">
       <Dot tone={live ? (SEVERITY_TONE[x.severity] ?? "") : ""} />
       <div>
-        <b><UiLink href={paths.incident(x.id)}>{rowText(x, live, texts).title}</UiLink></b>
+        <b className="what-line">
+          <ObjectTile {...subjectRef(x)} />
+          <UiLink href={paths.incident(x.id)}>{rowText(x, live, texts).title}</UiLink>
+          <EnvGroupTag group={x.envGroup} />
+        </b>
         <small className="g-clip">{note}</small>
       </div>
       <time>{whenText(x.startedAt, now, t.ui.incidentList)}</time>

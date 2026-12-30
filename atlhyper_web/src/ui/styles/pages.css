@@ -175,29 +175,9 @@ html:is(:lang(ja),:lang(en)) .mt{grid-template-columns:46px 1fr 34px} html:is(:l
 .dep-facts{display:flex;flex-wrap:wrap;gap:2px 12px;margin:-4px 0 6px 18px;font-variant-numeric:tabular-nums}
 .dep-facts .dep-callee{color:var(--fg3)}
 .dep-facts .dep-note{flex-basis:100%;margin:0} .dep-facts .dep-note.warn{color:var(--warn)}
-.mapside h3{margin:2px 0 4px}
-.deps h3{margin:12px 0 4px} .deps h3,.mapside h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em}
+.deps h3{margin:12px 0 4px} .deps h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em}
 .deps h3:first-child{margin-top:4px}
-.mapside{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-self:start} .mapside > div{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 16px} .mapside > div + div{border-left:1px solid var(--line)} .mapside b{overflow-wrap:anywhere;white-space:normal} .mapside .dep{grid-template-columns:minmax(0,3fr) minmax(40px,1fr) 64px}
-@media(max-width:1080px){.mapside{grid-template-columns:minmax(0,1fr)} .mapside > div + div{border-left:0;border-top:1px solid var(--line)}}
-.mapside .kv{margin:10px 0 2px}
-.mapside .btn{margin-top:12px;align-self:flex-start}
-.mapside .btn .ic{color:inherit}
-.mapwrap{overflow-x:auto;padding:6px 10px 4px}
-.mapwrap svg{display:block}
-.mcol{font:500 12px var(--f-ui);fill:var(--fg3);letter-spacing:.06em}
-.me{fill:none;stroke:var(--fg4);stroke-width:1.4;opacity:.8}
-.me.idle{stroke-dasharray:4 4;opacity:.5}
 .legend i.idle{width:14px;height:0;border-top:1.5px dashed var(--fg4);background:none;border-radius:0}
-.me.w{stroke:var(--warn);stroke-width:2;opacity:1} .me.c{stroke:var(--crit);stroke-width:2;opacity:1;filter:drop-shadow(0 0 6px rgba(229,72,77,.6))}
-.me.f{stroke:color-mix(in srgb,var(--crit) 30%,var(--fg));stroke-width:2;stroke-dasharray:3 15;opacity:.9}
-.mn{fill:var(--raised);stroke:var(--line2);stroke-width:1}
-.mn.warn{stroke:rgba(245,165,36,.6)} .mn.crit{stroke:rgba(229,72,77,.75);fill:color-mix(in srgb,var(--crit) 10%,var(--raised))}
-.mn.sel{stroke:var(--accent);stroke-width:1.6}
-a:hover > .mn{fill:var(--hover)}
-.md{fill:var(--fg4)} .md.warn{fill:var(--warn)} .md.crit{fill:var(--crit)}
-/* 按字体原本的字宽排，不取整：方块里写得下几个字按它算（map-layout.ts 的 fitMapText） */
-.mapwrap text{text-rendering:geometricPrecision}
 .mt1{font:500 12.5px var(--f-mono);fill:var(--fg)}
 .mt2{font:400 12px var(--f-mono);fill:var(--fg3)}
 
@@ -784,14 +764,3 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 }
 
 /* ---------- 链路瀑布图：名字写全（最多三行），条在右边；窄屏条在名字下面 ---------- */
-.wfl{display:grid;padding:0 0 12px} .wfl > *{display:grid;grid-template-columns:minmax(240px,44%) minmax(0,1fr) 64px;align-items:center;gap:0 14px;padding:5px 16px}
-.wfl > button{background:none;border:0;border-top:1px solid var(--line);text-align:left;font-size:12.5px;color:var(--fg2)} .wfl > button:hover{background:var(--raised)} .wfl > button:focus-visible{outline-offset:-2px} .wfl > .sel{background:var(--raised);box-shadow:inset 2px 0 0 var(--fg)}
-.wfl > button > span{display:block;min-width:0;padding-left:calc(var(--depth,0)*12px)}
-.wfl b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;word-break:break-all;font:400 12.5px/1.4 var(--f-mono);color:var(--fg)}
-.wfl strong{display:block;font:500 11.5px/1.5 var(--f-ui);color:var(--accent)}
-.wfl small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 11.5px/1.5 var(--f-mono);color:var(--fg3)}
-.wfl i{display:block;position:relative;height:12px;border-radius:4px;background:var(--hover)} .wfl u{position:absolute;top:0;bottom:0;min-width:2px;border-radius:3px;background:var(--series)} .wfl .bad u{background:var(--crit)} .wfl .bad b{font-weight:500}
-.wfl em{font:400 12px var(--f-mono);text-align:right;white-space:nowrap}
-.wfl > .wfl-ruler{padding-block:2px 4px;font:400 11px var(--f-mono);color:var(--fg3)} .wfl-ruler span{grid-row:1;grid-column:2;justify-self:start} .wfl-ruler span:nth-child(2){justify-self:center} .wfl-ruler span:nth-child(3){justify-self:end}
-.wfl > .wfl-fold{display:block;padding:6px 16px;color:var(--accent);font-size:12px}
-@media(max-width:640px){.wfl > *{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px} .wfl i{grid-column:1/-1;grid-row:2;height:8px} .wfl > button > span{padding-left:calc(var(--depth,0)*7px)} .wfl > .wfl-ruler{grid-template-columns:minmax(0,1fr)} .wfl-ruler span{grid-column:1}}

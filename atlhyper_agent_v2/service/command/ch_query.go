@@ -158,6 +158,7 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 		Service:   p.Service,
 		Namespace: p.Namespace,
 		Env:       p.Env,
+		EnvGroup:  p.EnvGroup,
 		Level:     p.Level,
 		Scope:     p.Scope,
 		Since:     p.SinceOr(logmodel.DefaultWindow),

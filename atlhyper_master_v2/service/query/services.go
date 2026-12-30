@@ -22,6 +22,7 @@ type ServicesQuery struct {
 	aiopsEngine aiops.Engine
 	sloTargets  sloTargetsReader // 可选：延迟图的目标线；nil 时没有
 	releases    recentReleaseReader
+	colors      ServiceColorReader // 可选；nil 时服务都是灰的
 }
 
 // sloTargetsReader 读集群的 SLO 目标（服务的延迟目标线用）
@@ -36,8 +37,8 @@ func NewServicesQuery(store datahub.Store, aiopsEngine aiops.Engine) *ServicesQu
 
 // ListServiceRows 服务列表；集群还没有快照时返回 (nil, nil)，有快照但没有链路数据时是空列表（没有数据 ≠ 取数失败），
 // 存储还没就绪、没查到时 model.ErrSnapshotNotReady。
-// env 为 nil = 全部环境；指向一个值 = 只列这个环境的行（空串 = 未标环境）
-func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error) {
+// scope 只列这个范围里的行（环境的个数照样数全部行）
+func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, scope apm.ServiceScope) (*model.ServiceListView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
@@ -62,14 +63,14 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 	if err != nil {
 		return nil, err
 	}
-	view := serviceListView(snap, risks, activeIncidentRoots(ctx, q.aiopsEngine, clusterID), releases, env)
+	view := serviceListView(snap, risks, activeIncidentRoots(ctx, q.aiopsEngine, clusterID), releases, scope)
 	view.Window = window
 	return view, nil
 }
 
 // serviceListView roots 为进行中事件的源头，按服务名对应规则落到行上，列表上标「源头」。
-// 一行 =（命名空间，服务名，环境）；env 非 nil 时只列这个环境的行（环境的个数照样数全部行）
-func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, roots incidentRoots, releases recentReleases, env *string) *model.ServiceListView {
+// 一行 =（命名空间，服务名，环境）；只列 scope 里的行（环境的个数照样数全部行）
+func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, roots incidentRoots, releases recentReleases, scope apm.ServiceScope) *model.ServiceListView {
 	series := seriesByRef(snap.OTel.APMTimeSeries)
 
 	type ranked struct {
@@ -82,7 +83,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	for i := range snap.OTel.APMServices {
 		a := &snap.OTel.APMServices[i]
 		envCount[a.Environment]++
-		if env != nil && a.Environment != *env {
+		if !scope.Matches(a.Namespace, a.Environment) {
 			continue
 		}
 		risk := riskOf.of(a.Namespace, a.Name, &a.Environment)
@@ -133,6 +134,9 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	}
 	out.Facets.Health = model.ServiceHealthOf(out.Items)
 	for _, g := range groupByWorkload(snap, untracedServices(snap)) {
+		if scope.EnvGroup != "" && apm.EnvGroupOf(g.namespace, "") != scope.EnvGroup {
+			continue
+		}
 		target := serviceresolve.Of(snap).ResolveService(g.namespace, g.name)
 		row := serviceRow(g.namespace, g.name, nil, nil, servicePods(target.Pods), riskOf.of(g.namespace, g.name, nil))
 		row.K8s = serviceK8sRef(target)

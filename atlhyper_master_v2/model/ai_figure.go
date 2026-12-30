@@ -18,7 +18,9 @@ type Figure struct {
 	Chain  *IncidentChain   `json:"chain,omitempty"`
 	Series *FigureSeries    `json:"series,omitempty"`
 	Trace  *apm.TraceDetail `json:"trace,omitempty"`
-	Advice []AdviceItem     `json:"advice,omitempty"`
+	// Flow 与 Trace 一起：画给人看的每一步（同链路详情页）；以前存下的没有
+	Flow   *TraceSteps  `json:"flow,omitempty"`
+	Advice []AdviceItem `json:"advice,omitempty"`
 }
 
 // AdviceItem 一条建议：依据与没查证过的分开写，看的人分得清哪些是查到的

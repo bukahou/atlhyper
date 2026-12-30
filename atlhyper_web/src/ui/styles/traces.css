@@ -1,0 +1,25 @@
+/* 一条链路：经过了谁与时间花在哪、每一步 */
+.trace-top{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start} .trace-top > .card{min-width:0}
+.card-t{font-size:14px;font-weight:600;margin-bottom:8px}
+.path-links{position:absolute;inset:0;pointer-events:none} span.mtile{gap:7px;padding:0 7px} span.mtile:hover{background:var(--raised)}
+.time-bar{display:flex;gap:2px;height:12px;margin:12px 0 10px;border-radius:4px;overflow:hidden} .time-bar u{min-width:2px;flex-basis:0;background:var(--svc)}
+.time-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--fg2)} .time-legend span{display:inline-flex;align-items:center;gap:6px} .time-legend i{width:10px;height:10px;border-radius:3px;background:var(--svc)} .time-legend b{font-weight:500;color:var(--fg)}
+.steps-hd,.trace-step > button{display:grid;grid-template-columns:minmax(230px,36%) minmax(0,1fr) minmax(74px,max-content);gap:0 14px;align-items:center;padding:0 16px}
+.steps-hd{min-height:48px;border-bottom:1px solid var(--line2)} .steps-hd h2{display:inline;font-size:14px;font-weight:600;margin-right:10px}
+.steps-ruler{display:flex;justify-content:space-between;font-size:12px;color:var(--fg3)}
+.trace-step{border-bottom:1px solid var(--line)} .trace-step:last-child{border-bottom:0}
+.trace-step > button{width:100%;min-height:30px;background:none;border:0;text-align:left;font-size:13px} .trace-step > button:hover,.trace-step.open > button{background:var(--raised)} .trace-step > button:focus-visible{outline-offset:-2px}
+.step-name{display:flex;align-items:center;gap:8px;min-width:0;padding-left:calc(var(--depth,0)*18px)}
+.step-name b{flex:none;max-width:calc(100% - 26px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500} .step-name small{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 12.5px/1.4 var(--f-mono);color:var(--fg3)}
+.trace-step > .database b,.trace-step > .external b,.trace-step > .internal b{color:var(--fg2)} .step-name em{flex:none;font:500 12px var(--f-mono);font-style:normal;color:var(--fg2)} .step-name .fold{color:var(--accent);font-family:var(--f-ui)}
+.step-track{position:relative;height:14px} .step-track u{position:absolute;top:0;bottom:0;min-width:2px;border-radius:3px;background:var(--svc)} .step-track.light u{opacity:.5}
+.trace-step.failed .step-track u{box-shadow:0 0 0 1.5px var(--crit)}
+.step-ms{display:flex;align-items:center;justify-content:flex-end;gap:7px;white-space:nowrap} .step-ms i{font-style:normal}
+.step-detail{padding:4px 16px 16px calc(16px + 26px);background:var(--raised)} .span-facts + .span-facts{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)} .span-facts .codeblk{margin-top:12px}
+.two-sides{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px 0 10px;font-size:13px;color:var(--fg2)} .two-sides > span{display:inline-flex;align-items:center;gap:7px}
+@media(max-width:1100px){.trace-top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+  .steps-hd,.trace-step > button{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding-block:7px} .step-track,.steps-ruler{grid-column:1/-1;grid-row:2} .step-track{height:8px}
+  .step-name{padding-left:calc(var(--depth,0)*8px)} .step-detail{padding-left:16px}
+}
+.op{display:flex;align-items:center;gap:10px;min-width:0} .op .svc{flex:none;max-width:45%} .op .mono{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

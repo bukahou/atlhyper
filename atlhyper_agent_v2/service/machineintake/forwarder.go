@@ -57,13 +57,15 @@ type Forwarder struct {
 	apps  map[string]appKind // agentproto.SignalApp* →
 	names serviceNames
 
+	now func() time.Time // 每分钟的上限按它算在哪一分钟里
+
 	mu     sync.Mutex
 	recent map[string][]digest // 机器编号 → 最近收下的几批，新的在后
 }
 
 // NewForwarder machines、apps 是采集器的两个口（主机:端口）：收机器自己的、收机器上的应用的
 func NewForwarder(machines, apps string) *Forwarder {
-	return &Forwarder{machines: machines, fromApps: apps, client: &http.Client{}, logs: logshape.NewLimits(), apps: newAppKinds(), recent: map[string][]digest{}}
+	return &Forwarder{machines: machines, fromApps: apps, client: &http.Client{}, logs: logshape.NewLimits(), apps: newAppKinds(), now: time.Now, recent: map[string][]digest{}}
 }
 
 // Ready 采集器的那个口开着没有。没装遥测、采集器是旧的、正在重启时没有：这时不去取，Master 就知道现在接不了
@@ -159,7 +161,7 @@ func (f *Forwarder) forward(ctx context.Context, b agentproto.MachineBatch) stri
 
 // shapeLogs 日志整理过再交：按认得的几样重写，超过上限的不收。outcome 不为空时这一批到此为止；没有交成的要 undo
 func (f *Forwarder) shapeLogs(b *agentproto.MachineBatch) (undo func(), outcome string) {
-	now := time.Now()
+	now := f.now()
 	if b.ContentType != protobufType {
 		return nil, agentproto.OutcomeRefused // 官方采集器送的都是这一种
 	}
@@ -186,7 +188,7 @@ func (f *Forwarder) shapeLogs(b *agentproto.MachineBatch) (undo func(), outcome 
 const protobufType = "application/x-protobuf"
 
 // MachineLogDrops 最近一小时里各台机器有多少日志超过上限、没有收
-func (f *Forwarder) MachineLogDrops() []machine.LogDrop { return f.logs.Drops(time.Now()) }
+func (f *Forwarder) MachineLogDrops() []machine.LogDrop { return f.logs.Drops(f.now()) }
 
 // retryable 采集器说现在收不了、晚点可以的几种（OTLP/HTTP 规定的那四个）；其余再送也一样
 func retryable(status int) bool {

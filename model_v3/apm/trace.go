@@ -111,9 +111,20 @@ type SpanResource struct {
 	NodeName       string `json:"nodeName,omitempty"`
 	DeploymentName string `json:"deploymentName,omitempty"`
 	NamespaceName  string `json:"namespaceName,omitempty"`
-	ClusterName    string `json:"clusterName,omitempty"`
+	// ServiceNamespace、Environment 服务自己写的命名空间与环境（与服务列表同一个取法）；没写、旧版 Station 为空
+	ServiceNamespace string `json:"serviceNamespace,omitempty"`
+	Environment      string `json:"environment,omitempty"`
+	ClusterName      string `json:"clusterName,omitempty"`
 	// MachineName 跑在哪台外面的机器上；集群里的为空
 	MachineName string `json:"machineName,omitempty"`
+}
+
+// Namespace 服务所在的命名空间：自己写了的用它，没写的按 K8s 命名空间（与服务列表同一个取法）
+func (r SpanResource) Namespace() string {
+	if r.ServiceNamespace != "" {
+		return r.ServiceNamespace
+	}
+	return r.NamespaceName
 }
 
 type SpanEvent struct {

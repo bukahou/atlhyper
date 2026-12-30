@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/tracesteps"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -186,7 +187,7 @@ func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
 		writeQueryError(w, err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID(), Repeats: apm.RepeatedRuns(d.Spans), SlowestSpanID: apm.SlowestOwnSpan(d.Spans, d.DurationMs), SlowPath: apm.SlowPathOf(d.Spans)}})
+	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID(), Flow: tracesteps.Of(d)}})
 }
 
 // traceParseError Agent 给的链路详情解析不了（与查询失败分开报）
@@ -217,6 +218,7 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 		Namespace:  q.Get("namespace"),
 		Operation:  q.Get("operation"),
 		Mode:       q.Get("mode"),
+		EnvGroup:   q.Get("env_group"),
 		TimeWindow: command.TimeWindow{StartTime: q.Get("start_time"), EndTime: q.Get("end_time")},
 	}
 	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
@@ -335,6 +337,7 @@ func traceListParams(r *http.Request) command.QueryTracesParams {
 		StatusCode: q.Get("status_code"),
 		Method:     q.Get("method"),
 		Sort:       q.Get("sort"),
+		EnvGroup:   q.Get("env_group"),
 	}
 	if v, err := strconv.Atoi(q.Get("limit")); err == nil && v > 0 {
 		p.Limit = v

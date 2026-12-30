@@ -5,9 +5,9 @@ import type { shellZh } from "./ui-shell-zh";
 
 export const shellJa: typeof shellZh = {
   navLabel: "ページ",
-  nav: { home: "概要", incidents: "インシデント", changes: "変更", services: "サービス", errors: "エラー", aiApps: "AI アプリ", infra: "インフラ", logs: "ログ", traces: "トレース", slo: "SLO" },
-  wip: "開発中",
-  wipHint: "このページは準備中です",
+  ask: "AtlHyper に聞く",
+  navGroups: { apps: "アプリ", machines: "マシン" },
+  nav: { home: "概要", incidents: "インシデント", changes: "変更", map: "依存関係図", services: "サービス", errors: "エラー", aiApps: "AI アプリ", infra: "ノードとマシン", workloads: "ワークロード", capacity: "容量", logs: "ログ", traces: "トレース", slo: "SLO" },
   threads: "調査",
   newThread: "+ 新規",
   skipToContent: "本文へ移動",

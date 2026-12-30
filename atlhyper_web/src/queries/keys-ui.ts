@@ -38,6 +38,7 @@ export const serviceKeys = {
   detail: (clusterId: string, namespace: string, name: string) => ["services", "detail", { clusterId, namespace, name }] as const,
   releases: (clusterId: string, namespace: string, name: string) => ["services", "releases", { clusterId, namespace, name }] as const,
   map: (clusterId: string) => ["services", "map", { clusterId }] as const,
+  directory: (clusterId: string) => ["services", "directory", { clusterId }] as const,
 };
 
 export const profileKeys = {

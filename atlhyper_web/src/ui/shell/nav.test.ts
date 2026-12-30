@@ -1,23 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { isCurrent, NAV, needsCluster, needsTelemetry } from "./nav";
+import { currentNav, listsEveryEnv, NAV, needsCluster, needsTelemetry } from "./nav";
 
-describe("isCurrent", () => {
-  it("总览只认本页", () => {
-    expect(isCurrent("/", "/")).toBe(true);
-    expect(isCurrent("/services", "/")).toBe(false);
+describe("currentNav", () => {
+  it("总览只认本页；子页面算在上一级下面，前缀相同的别的页不算", () => {
+    expect(currentNav("/")).toBe("home");
+    expect(currentNav("/services/shop/checkout")).toBe("services");
+    expect(currentNav("/servicesx")).toBeNull();
   });
-  it("子页面算在上一级下面，前缀相同的别的页不算", () => {
-    expect(isCurrent("/services/map", "/services")).toBe(true);
-    expect(isCurrent("/services", "/services")).toBe(true);
-    expect(isCurrent("/servicesx", "/services")).toBe(false);
+  it("几项都算时取写得最细的：依赖图不亮成「服务」，容量、K8s 资源不亮成「节点与机器」", () => {
+    expect(currentNav("/services/map")).toBe("map");
+    expect(currentNav("/services/conformance")).toBe("services");
+    expect(currentNav("/infra/capacity")).toBe("capacity");
+    expect(currentNav("/infra/resources/cronjob")).toBe("workloads");
+    expect(currentNav("/infra/nodes/node-1")).toBe("infra");
   });
 });
 
 describe("NAV", () => {
-  it("「变更」紧跟在「事件」下面，指到全集群的变更页", () => {
-    const keys = NAV.map((n) => n.key);
-    expect(keys.indexOf("changes")).toBe(keys.indexOf("incidents") + 1);
-    expect(NAV.find((n) => n.key === "changes")?.href).toBe("/changes");
+  it("分三组：先看的、应用、机器；依赖图单独一项，在应用里第一个", () => {
+    expect(NAV.map((g) => `${g.key}:${g.items.map((n) => n.key).join(",")}`)).toEqual(["home,incidents,changes", "map,services,traces,logs,errors,slo,aiApps", "infra,workloads,capacity"].map((x, i) => `${["", "apps", "machines"][i]}:${x}`));
+  });
+});
+
+describe("listsEveryEnv", () => {
+  it("事件、总览、变更一直列全部环境；别的不是", () => {
+    for (const path of ["/", "/incidents", "/incidents/abc", "/changes"]) expect(listsEveryEnv(path), path).toBe(true);
+    for (const path of ["/services", "/infra", "/ask"]) expect(listsEveryEnv(path), path).toBe(false);
   });
 });
 

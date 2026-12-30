@@ -178,8 +178,11 @@ func (s *Service) List(ctx context.Context, clusterID string) (*model.ProbeList,
 	now := s.now()
 	rules := s.rules(ctx, clusterID, stored, latest)
 	out := &model.ProbeList{Items: []model.ProbeItem{}, BarSeconds: model.ProbeBarSeconds, CertWarnDays: model.ProbeCertWarnDays, Reason: s.noDataReason(clusterID)}
+	envs := s.envGroups(clusterID)
 	for _, h := range sortedHosts(hosts) {
-		out.Items = append(out.Items, buildItem(rules.of(h), latest[h], bars[h], now))
+		item := buildItem(rules.of(h), latest[h], bars[h], now)
+		item.EnvGroup = envs[h]
+		out.Items = append(out.Items, item)
 	}
 	return out, nil
 }
