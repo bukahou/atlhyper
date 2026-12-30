@@ -236,8 +236,12 @@ func TestRun_FollowsTheMasterAndSurvivesWithoutIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	stop := start(t, s)
+	names := []string{"node_load1", "node_os_info", "node_filesystem_avail_bytes", "node_memory_MemAvailable_bytes"}
+	if !thisSystem().ownOnly {
+		names = append(names, "atlhyper_script_run_exit_code")
+	}
 	eventually(t, 30*time.Second, func() error {
-		for _, name := range []string{"node_load1", "node_os_info", "node_filesystem_avail_bytes", "atlhyper_script_run_exit_code"} {
+		for _, name := range names {
 			if len(m.got(name)) == 0 {
 				return fmt.Errorf("没有 %s", name)
 			}

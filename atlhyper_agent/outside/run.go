@@ -35,6 +35,7 @@ const (
 // Agent 一台外面的机器上的程序
 type Agent struct {
 	settings Settings
+	system   system
 	master   *master
 	docker   *dockerGate
 	named    *namedfiles.Gate
@@ -54,10 +55,12 @@ type Agent struct {
 }
 
 // Run 跑到 ctx 取消、各块手里的都停好
-func Run(ctx context.Context, s Settings) error {
+func Run(ctx context.Context, s Settings) error { return run(ctx, s, thisSystem()) }
+
+func run(ctx context.Context, s Settings, on system) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	a := &Agent{settings: s, master: newMaster(s.Master, s.Token), docker: newDockerGate(s.Docker, filepath.Join(s.inState(machineconfig.DockerStateDir), "docker.sock"))}
+	a := &Agent{settings: s, system: on, master: newMaster(s.Master, s.Token), docker: newDockerGate(s.Docker, filepath.Join(s.inState(machineconfig.DockerStateDir), "docker.sock"))}
 	a.updates = newUpdates(s, a.master)
 	allowed, err := namedfiles.ReadList(s.NamedFiles)
 	if err != nil { // 说不出准许哪些，就一个都不读
@@ -71,8 +74,10 @@ func Run(ctx context.Context, s Settings) error {
 	a.machine, a.dockerPart, a.apps = newPart("machine", stuck), newPart("docker", stuck), newPart("apps", stuck)
 	log.Info("Agent 启动", "version", buildinfo.Version(), "collector", embedded.LibraryVersion(), "master", s.Master)
 
-	if err := a.docker.serve(ctx); err != nil {
-		log.Warn("看不了 Docker：自己的套接字开不起来", "err", err)
+	if !on.ownOnly {
+		if err := a.docker.serve(ctx); err != nil {
+			log.Warn("看不了 Docker：自己的套接字开不起来", "err", err)
+		}
 	}
 	if a.recall(); a.plan.Revision != "" { // 先照上一次的收起来，再去问：主控要是连不上，等它回答要等很久
 		a.lookAtLogs(ctx)
@@ -103,19 +108,15 @@ func (a *Agent) look(ctx context.Context) {
 	if a.ask(ctx); a.plan.Revision == "" {
 		return // 一次都没有问到过，不知道要收什么
 	}
-	here := machineconfig.Here{Master: a.master.address, Token: a.settings.Token, StateRoot: a.settings.StateRoot, Runs: a.settings.Runs, MetricsEvery: a.settings.MetricsEvery, NamedFiles: a.settings.namedDir(), Journal: a.journal == machine.ReadOK}
+	here := machineconfig.Here{Master: a.master.address, Token: a.settings.Token, StateRoot: a.settings.StateRoot, Runs: a.settings.Runs, MetricsEvery: a.settings.MetricsEvery, NamedFiles: a.settings.namedDir(),
+		Journal: a.journal == machine.ReadOK, NoScripts: a.system.ownOnly}
 	a.files = a.named.Want(a.plan.Files)
-	report := machine.Report{Revision: a.plan.Revision, Program: buildinfo.Version(), Built: buildinfo.Built(), Arch: runtime.GOARCH, Files: a.files,
+	report := machine.Report{Revision: a.plan.Revision, Program: buildinfo.Version(), Built: buildinfo.Built(), Arch: runtime.GOARCH, System: a.system.name, Model: a.system.model, Files: a.files,
 		Updater: a.updates.mode, Update: a.updates.look(ctx, a.plan.Update)}
 	if a.plan.Logs != machine.LogsOff {
 		report.Logs = a.journal
 	}
-	switch nodemetrics.Timers() {
-	case nodemetrics.TimersReadOK:
-		report.Timers = machine.ReadOK
-	case nodemetrics.TimersUnreadable:
-		report.Timers = machine.ReadDenied
-	}
+	report.Timers = a.timers()
 	a.setMachine(here)
 	a.setDocker(ctx, here, &report)
 	a.setApps(here, &report)
@@ -152,13 +153,6 @@ func (a *Agent) ask(ctx context.Context) {
 		}
 	}
 	a.lookAtLogs(ctx)
-}
-
-// lookAtLogs 系统日志现在读不读得了
-func (a *Agent) lookAtLogs(ctx context.Context) {
-	if a.plan.Logs != machine.LogsOff && a.journal != machine.ReadOK {
-		a.journal = lookAtJournal(ctx)
-	}
 }
 
 // rememberedPlan 主控上一次说的收什么，记在盘上：机器重启时连不上主控，照样收、照样存着
@@ -218,6 +212,11 @@ func (a *Agent) setDocker(ctx context.Context, here machineconfig.Here, report *
 		a.dockerPart.set(wanted{forget: []string{a.settings.inState(machineconfig.DockerStateDir) + "/*_*"}})
 		return
 	}
+	if a.system.ownOnly {
+		report.Docker = machine.ReadUnsupported
+		a.dockerPart.set(wanted{})
+		return
+	}
 	state, info := a.docker.look(ctx)
 	report.Docker = state
 	if state != machine.ReadOK {
@@ -239,6 +238,11 @@ func (a *Agent) setApps(here machineconfig.Here, report *machine.Report) {
 	if !a.plan.Apps {
 		a.ports = ports{}
 		a.apps.set(wanted{forget: []string{dir + "/*_*"}})
+		return
+	}
+	if a.system.ownOnly {
+		report.Apps = machine.ReadUnsupported
+		a.apps.set(wanted{})
 		return
 	}
 	if a.apps.state() == partFailed { // 多半是口让人占了，重新挑

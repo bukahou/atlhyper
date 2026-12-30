@@ -49,6 +49,7 @@ type Here struct {
 
 	NamedFiles   string // 点名的文件由 namedfiles 打开、放在哪个目录
 	Journal      bool   // 读得了系统日志
+	NoScripts    bool   // 没有 systemd，也没有 atlhyper-run：不看脚本
 	DockerRoot   string // Docker 把东西放在哪个目录
 	DockerSocket string // 从哪个套接字问 Docker
 	AppsHTTP     int    // 应用往哪两个端口送
@@ -86,10 +87,11 @@ func (h Here) Machine(plan machine.Plan) ([]byte, error) {
 	}
 	p := h.place(StateDir, memoryMetrics)
 	p.namedFiles = h.NamedFiles
-	c := machinePart(p, plan, h.Journal, map[string]any{
-		ReceiverHardware: read(readset.Machine, every, "node-exporter"),
-		ReceiverScripts:  read(readset.Scripts, scriptsInterval, "scripts"),
-	})
+	readers := map[string]any{ReceiverHardware: read(readset.Machine, every, "node-exporter")}
+	if !h.NoScripts {
+		readers[ReceiverScripts] = read(readset.Scripts, scriptsInterval, "scripts")
+	}
+	c := machinePart(p, plan, h.Journal, readers)
 	c.logsGiveWayAt(memoryLogs)
 	return yaml.Marshal(c)
 }
