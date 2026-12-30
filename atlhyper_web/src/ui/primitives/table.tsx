@@ -10,6 +10,7 @@ import { UiLink } from "./basic";
 export interface Column {
   key: string;
   header: ReactNode;
+  label?: string; // 手机上写在值前面的列名；表头不是文字（能点着排序）时给
   width: string; // CSS grid 列宽，如 "minmax(120px,1fr)"、"64px"
   align?: "right";
   wrap?: boolean; // 允许换行（长文字）
@@ -29,24 +30,25 @@ export interface Row {
 
 /**
  * dense：列多、放在半宽卡片里时收紧列距，免得最后几列被挤到要横着滚才看得到。
- * stack：手机上不出表头、不横着滚，一行分几行写，每个值前面写上列名（第一列就是这一行是谁，不写）
+ * 手机上不出表头、不横着滚，一行分几行写，每个值前面写上列名（第一列就是这一行是谁，不写），见 stack.css。
+ * ownPhone：这张表在手机上另有样子（留着表头、只留要比的两三列），样式写在它自己的类下面，同样不能横着滚
  */
-export function Table({ columns, rows, label, dense, stack }: { columns: Column[]; rows: Row[]; label?: string; dense?: boolean; stack?: boolean }) {
+export function Table({ columns, rows, label, dense, ownPhone = false }: { columns: Column[]; rows: Row[]; label?: string; dense?: boolean; ownPhone?: boolean }) {
   const template = columns.map((c) => c.width).join(" ");
   const cell = (c: Column, content: ReactNode, named = false) => (
-    <span key={c.key} className={`${c.align === "right" ? "r " : ""}${c.wrap ? "wrapc" : ""}`}>
-      {named && c.header && <i className="kl">{c.header}</i>}
+    <span key={c.key} className={[c.align === "right" && "r", c.wrap && "wrapc", named && (content === null || content === undefined || content === "") && "none"].filter(Boolean).join(" ")}>
+      {named && c.header && <i className="kl">{c.label ?? c.header}</i>}
       {named && typeof content === "string" ? <span>{content}</span> : content}
     </span>
   );
   return (
     <div className="tblwrap">
-      <div className={`tbl${dense ? " dense" : ""}${stack ? " stack" : ""}`} style={{ ["--cols" as string]: template }} role="table" aria-label={label}>
+      <div className={`tbl${dense ? " dense" : ""}${ownPhone ? "" : " stack"}`} style={{ ["--cols" as string]: template }} role="table" aria-label={label}>
         <div className="tr th" role="row">
           {columns.map((c) => cell(c, c.header))}
         </div>
         {rows.map((r) => {
-          const cells = [...columns.map((c, i) => cell(c, r.cells[c.key], stack && i > 0)), r.note ? <span key="note" className="tr-note">{r.note}</span> : null];
+          const cells = [...columns.map((c, i) => cell(c, r.cells[c.key], !ownPhone && i > 0)), r.note ? <span key="note" className="tr-note">{r.note}</span> : null];
           const cls = `tr${r.open || r.selected ? " open" : ""}${r.dim ? " dim" : ""}`;
           let line: ReactNode;
           if (r.href) line = <UiLink href={r.href} className={cls}>{cells}</UiLink>;

@@ -100,7 +100,7 @@ export function ServiceDetailPage() {
     </span>
   );
   return (
-    <main className="content wide">
+    <main className="content">
       <PageHeader
         className="c12"
         title={title}
@@ -159,8 +159,9 @@ export function ServiceDetailPage() {
 /** 页签下面的内容（数据都在详情接口里；最近的变更按服务的工作负载另取） */
 function ServiceBody({ detail: v, tab, env }: { detail: ServiceDetailView; tab: ServiceTab; /** 地址里带的环境 */ env: string | undefined }) {
   const ns = v.service.namespace;
+  const { color } = useIdentity()(v.service);
   if (tab === "operations") return <ServiceOperations service={{ name: v.service.name, namespace: ns, env: currentEnv(v) }} operations={v.operations} />;
-  if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} />;
+  if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} color={color} />;
   if (!v.service.outside && tab === "events") return <ServiceEvents detail={v} />;
   if (!v.service.outside && tab === "config") return <ServiceConfig detail={v} />;
   if (!v.service.outside && tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} env={currentEnv(v)} />;
@@ -176,6 +177,7 @@ function Overview({ detail: v, operationsHref }: { detail: ServiceDetailView; op
   const d = t.ui.services.detail;
   const { namespace: ns, name, traced, outside } = v.service;
   const env = currentEnv(v);
+  const { color } = useIdentity()(v.service);
   // 工作负载在落点的 K8s 命名空间里（与服务的命名空间是两回事；后端按对应规则认）
   const k8sNs = v.service.k8s?.namespace ?? ns;
   const workload = outside ? null : v.workload;
@@ -198,7 +200,7 @@ function Overview({ detail: v, operationsHref }: { detail: ServiceDetailView; op
         </Card>
       )}
       {traced && <ServiceSlowTraces service={name} namespace={ns} env={env} className={workload ? "c7" : "c12"} />}
-      {!outside && <ServicePodResources namespace={k8sNs} workload={workload} />}
+      {!outside && <ServicePodResources namespace={k8sNs} workload={workload} color={color} />}
       {!outside && <ServiceCodeSource namespace={ns} name={name} env={env} />}
       <ServiceConformance namespace={ns} name={name} env={env} />
     </>

@@ -24,23 +24,6 @@ export interface PVItem {
   age: string;
 }
 
-export interface PVDetail {
-  name: string;
-  uid: string;
-  capacity: string;
-  phase: string;
-  storageClass: string;
-  accessModes: string[];
-  reclaimPolicy: string;
-  volumeSourceType?: string;
-  claimRefName?: string;
-  claimRefNamespace?: string;
-  createdAt: string;
-  age: string;
-  labels?: Record<string, string>;
-  annotations?: Record<string, string>;
-}
-
 // ============================================================
 // 响应类型（内部使用）
 // ============================================================

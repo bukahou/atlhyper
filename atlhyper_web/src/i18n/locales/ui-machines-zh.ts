@@ -103,7 +103,7 @@ export const machinesZh = {
   page: {
     tag: "不在集群里",
     notFound: "这个集群下面没有叫 {name} 的机器。",
-    back: "回到基础设施",
+    back: "回到节点与机器",
     silent: "{span}没有声音了，最近一次数据在 {at}。可能关机了、断网了，或监控程序停了，从这里分不出来。",
     lastDisk: "磁盘上一次是 {pct}%。",
     /** 有数据时，要看的几样写成一句 */

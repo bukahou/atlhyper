@@ -22,7 +22,6 @@ export function LevelsCard() {
         {(pt) => (
           <Table
             label={m.levels}
-            stack
             columns={[
               { key: "level", header: m.colLevel, width: "130px" },
               { key: "desc", header: "", width: "minmax(200px,1.4fr)", wrap: true },

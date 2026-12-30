@@ -72,7 +72,7 @@ function KindPage({ kind }: { kind: string }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const name = s.kinds[kind] ?? kind;
-  useCrumbs([{ label: t.ui.infra.crumb, href: paths.infra() }, { label: name }]);
+  useCrumbs([{ label: t.ui.shell.nav.infra, href: paths.infra() }, { label: name }]);
   // Pod 的抽屉里有跟着顶栏时间走的曲线
   useRangeInUse(kind === "pod");
   const { clusterId } = useCurrentCluster();
@@ -91,7 +91,7 @@ function KindPage({ kind }: { kind: string }) {
   const List = LISTS[kind];
   const strip = useSelectedInView<HTMLElement>(`${kind}/${counts.data?.sections.length ?? 0}`);
   return (
-    <main className="content wide">
+    <main className="content">
       <InfraTabs on={group ?? "workloads"} />
       <div className="c12 log-head">
         <h1>{name}</h1>

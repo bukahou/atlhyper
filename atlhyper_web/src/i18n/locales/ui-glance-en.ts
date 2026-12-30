@@ -64,13 +64,11 @@ export const glanceEn: typeof glanceZh = {
     empty: "Couldn’t get how this incident unfolded.",
   },
   proof: {
-    slowHere: "slow here",
     errors: "Which error it was",
     slow: "Where one request is slow",
     slowAside: "{at} · {d} in all · bar length is time spent",
     slowEmpty: "No requests were recorded in this period.",
     slowOpen: "Open this request",
-    diff: "How slow requests differ from all requests",
     code: "Which line to change",
     repeats: "Earlier times",
     repeatsAside: "{n} {n|time|times} in {days} days · red dots mark when it broke",

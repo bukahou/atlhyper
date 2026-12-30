@@ -5,7 +5,7 @@
 .app-total{display:flex;align-items:center;flex-wrap:wrap;gap:4px 18px;font-size:12.5px;color:var(--fg3)} .app-total > svg{width:92px;height:22px} .app-total b{font:500 13px var(--f-mono);color:var(--fg)} .app-total b.t-crit{color:var(--crit-ink)}
 .app-ns{flex:none;font-size:12px} .ell{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* 平时收成一行、点开才列的一段 */
-.fold-ln{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;width:100%;padding:13px 18px;border:0;background:none;color:var(--fg3);font-size:12.5px;text-align:left} .fold-ln b{font:500 14px var(--f-ui);color:var(--fg)} .fold-ln i{margin-left:auto;font-style:normal} .fold-ln:hover{background:var(--hover)}
+.fold-ln{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;width:100%;padding:13px 18px;border:0;background:none;color:var(--fg3);font-size:12.5px;text-align:left} .fold-ln b{font:500 14px var(--f-ui);color:var(--fg)} .fold-ln i{margin-left:auto;font-style:normal} .fold-ln:not(.plain):hover{background:var(--hover)} .fold-ln.plain{align-items:center} .fold-list > * + *{border-top:1px solid var(--line)}
 /* 「？」：点开写在下面，占满一行 */
 .hint{color:var(--fg2);font-size:12.5px} .hint summary{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line2);border-radius:50%;color:var(--fg3);cursor:pointer;list-style:none} .hint summary::-webkit-details-marker{display:none} .hint summary:hover,.hint[open] summary{color:var(--fg);border-color:var(--fg3)}
 .hint[open]{flex:1 0 100%;order:9;display:flex;gap:10px} .hint[open] summary{flex:none} .hint > div{line-height:1.6;max-width:92ch;overflow-wrap:anywhere}
@@ -20,13 +20,13 @@
 .top-ops h3{font:500 12px var(--f-ui);color:var(--fg3);padding:12px 16px 0} .top-ops .card-hd + h3{padding-top:0}
 /* 手机上接口两张小表只留名字与最要紧的两个数，慢请求不写经过几个服务：不横着滚就看得到 */
 @media(max-width:640px){.top-ops .tbl{min-width:0;--cols:minmax(0,1fr) 82px 64px!important} .top-ops .tr > :nth-child(2){display:none} .top-ops .tr:not(.th) > :first-child{white-space:normal;overflow-wrap:anywhere;padding-block:7px}
-.svc-slow .tbl{min-width:0;--cols:minmax(0,72px) minmax(0,1fr) minmax(0,76px) 48px!important} .svc-slow .tr > :nth-child(3),.svc-slow .meter{display:none}}
+.trace-list .tbl{min-width:0;--cols:minmax(0,72px) minmax(0,1fr) minmax(0,76px) 48px!important} .trace-list .tr > :nth-child(3),.trace-list .meter{display:none}}
 /* 错误：细细一条每个时段的次数；清单一种一行，错误类型后面跟它说的头一句 */
 .hint > div > p + p{margin-top:6px}
 .err-bars{padding:11px 16px 8px} .err-bars > header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:8px;font-size:12.5px;color:var(--fg2)} .err-bars > header b{font:500 13px var(--f-ui);color:var(--fg)} .err-bars .legend{margin-left:auto}
 .err-one{display:flex;align-items:center;gap:10px;min-width:0} .err-one b{flex:0 1 auto;font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis} .err-one > span:not(.tag){flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg2)} .err-one .tag{flex:none}
 .err-list .tr .num i{display:none;font-style:normal;color:var(--fg3)}
-.spark-bars{flex:1 1 0;min-width:16px;height:22px} .spark-bars rect{fill:var(--fg3)} .spark-bars.warn rect{fill:var(--warn)} .spark-bars.crit rect{fill:var(--crit)}
+.spark-bars{flex:1 1 0;min-width:16px;height:22px} .spark-bars rect{fill:var(--fg3)} .spark-bars.warn rect{fill:var(--warn-fill)} .spark-bars.crit rect{fill:var(--crit)}
 @media(max-width:760px){.err-list .tbl{min-width:0;--cols:minmax(0,1fr) minmax(0,.2fr) minmax(0,1fr)!important} .err-list .tr.th,.err-list .tr > :nth-child(6),.err-list .tr > :nth-child(7){display:none} .err-list .tr{height:auto;row-gap:5px;padding-block:11px} .err-list .tr > :nth-child(1){grid-column:1/3} .err-list .tr > :nth-child(3){order:-1;grid-column:3;justify-self:end} .err-list .tr > :first-child{order:-2} .err-list .tr > :nth-child(2){grid-column:1/-1;white-space:normal} .err-one{flex-wrap:wrap;gap:2px 10px} .err-one b{white-space:normal;overflow-wrap:anywhere} .err-one > span:not(.tag){flex:1 1 100%;white-space:nowrap} .err-list .tr > :nth-child(4){grid-column:1/3;text-align:left} .err-list .tr .num i{display:inline} .err-list .tr > :nth-child(5){grid-column:3} .err-list .tr > .tr-note{grid-column:1/-1}
 }
 /* 接入体检的一览：上面点一样只看缺它的；手机上一个服务两三行，不横着滚 */

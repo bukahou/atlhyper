@@ -101,7 +101,6 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
               <Table
                 label={title}
                 dense
-                stack
                 columns={columns}
                 rows={page.rows.map((r) => ({
                   key: r.key,

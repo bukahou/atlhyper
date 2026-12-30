@@ -21,6 +21,8 @@
 .allow-ln{padding:0 16px 14px;font-size:13px} .allow-ln .btn{margin-left:4px} .lvls.langs{grid-template-columns:repeat(auto-fill,minmax(150px,200px))}
 .two .long-text{font-size:12px;color:var(--fg3)}
 @media(max-width:760px){.set-body .card-hd > :not(h2){order:2} .set-body .card-hd > .hint{order:1} .set-body .card-hd > .hint[open]{order:9}}
+/* 线上跑的是哪一版、凭什么认的：放不下时凭什么另起一行 */
+.rev{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
 /* 我的账号：很宽的屏上，每一块占一半 */
 @media(min-width:1700px){.acct > .c12:not(.ph){grid-column:span 6}}
 .gh-end{margin-top:6px}

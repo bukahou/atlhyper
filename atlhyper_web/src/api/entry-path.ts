@@ -13,11 +13,6 @@ export type EntryPathView = components["schemas"]["EntryPathView"];
 export type EntryComponent = components["schemas"]["EntryComponent"];
 /** 声明一项的请求体 */
 export type EntryComponentInput = components["schemas"]["EntryComponentInput"];
-/** 自动推出来的一个网关 */
-export type EntryGateway = components["schemas"]["EntryGateway"];
-/** 一个工作负载 */
-export type WorkloadRef = components["schemas"]["WorkloadRef"];
-
 function entryPathPath(clusterId: string): string {
   return `/api/v2/admin/clusters/${encodeURIComponent(clusterId)}/entry-path`;
 }

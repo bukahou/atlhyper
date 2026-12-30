@@ -40,7 +40,7 @@ export default function SloPage() {
   const selected = named ?? page?.domains[0];
   const show = (h?: string) => router.replace(paths.slo(h), { scroll: false });
   return (
-    <main className="content wide">
+    <main className="content">
       <SloHead envGroup={envGroup} windowDays={page?.summary.windowDays ?? 0} />
       <div className={`c12 slo-grid${selected ? "" : " alone"}`}>
         <Card className="slo-table">

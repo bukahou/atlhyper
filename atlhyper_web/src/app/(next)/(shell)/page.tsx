@@ -32,7 +32,7 @@ export default function NextHome() {
   const b = brief.data;
   const incidentId = b?.state === "incident" ? b.incidentId : null;
   return (
-    <main className="content wide">
+    <main className="content">
       <BlockBoundary card="c12">
         {b && incidentId ? <IncidentHero brief={b} clusterId={clusterId} id={incidentId} /> : <CalmHero query={brief}><HomeAsk brief={b} /></CalmHero>}
       </BlockBoundary>

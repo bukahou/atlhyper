@@ -47,7 +47,7 @@ export default function ServicesPage() {
   const asOf = asOfText(d?.window, s.asOf, now);
   const namespaces = d?.facets.namespaces ?? [];
   return (
-    <main className="content wide">
+    <main className="content">
       <div className="c12 log-head svc-head">
         <h1>{s.title}</h1>
         <label className="ask-box">

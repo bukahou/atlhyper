@@ -5,8 +5,6 @@ import type { infraZh } from "./ui-infra-zh";
 import { podReasonsJa } from "./pod-reasons";
 
 export const infraJa: typeof infraZh = {
-  crumb: "インフラ",
-  title: "インフラ",
   nodesTitle: "ノードとマシン",
   nodesDesc: "K8s ノードと K8s 外のマシン。問題のあるものが先頭。",
   tabs: {

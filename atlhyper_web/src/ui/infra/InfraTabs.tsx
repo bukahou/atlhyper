@@ -38,7 +38,7 @@ export function InfraTabs({ on }: { on: InfraTab }) {
 
   const strip = useSelectedInView<HTMLElement>(`${on}/${tabs.length}`);
   return (
-    <nav ref={strip} className="tabs c12" aria-label={t.ui.infra.title}>
+    <nav ref={strip} className="tabs c12" aria-label={t.ui.shell.nav.infra}>
       {tabs.map((tab) => (
         <UiLink key={tab.key} href={tab.href} className={tab.key === on ? "on" : undefined}>
           {s[tab.key]}

@@ -66,13 +66,11 @@ export const glanceZh = {
     empty: "没有取到这起事件的经过。",
   },
   proof: {
-    slowHere: "慢在这里",
     errors: "出的什么错",
     slow: "一次请求慢在哪",
     slowAside: "{at} · 共 {d} · 每一段的长短就是花的时间",
     slowEmpty: "这段时间没有记下请求。",
     slowOpen: "打开这条请求",
-    diff: "慢的和全部请求差在哪",
     code: "改哪一行",
     repeats: "以前几次",
     repeatsAside: "最近 {days} 天 {n} 次 · 红点是出事的时刻",

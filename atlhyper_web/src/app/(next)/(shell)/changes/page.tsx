@@ -95,7 +95,7 @@ function ChangesBody({
   const filters = first?.filters;
 
   return (
-    <main className="content wide">
+    <main className="content">
       <div className="log-head c12">
         <h1>{s.title}</h1>
         {entity && (

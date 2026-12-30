@@ -1,5 +1,5 @@
 /**
- * 全部页面的清单：每一条都会在深浅两种主题、桌面与 400 宽、中、日、英文下打开检查一遍（all-pages.spec.ts）。
+ * 全部页面的清单：每一条都会在深浅两种主题、桌面、宽屏与手机、中、日、英文下打开检查一遍（all-pages.spec.ts）。
  * 加了新页面、新页签，在这里加一行。
  */
 import { paths } from "@/ui/paths";
@@ -20,9 +20,11 @@ export interface PageEntry {
   viewer?: Viewer;
   /** 陈列各种样子的页（设计规范）：加载中、没取到、数据旧了的样子本来就在上面 */
   specimen?: boolean;
+  /** 一段对话、一张表单：在宽屏上放中间，不铺满 */
+  narrow?: boolean;
 }
 
-const guest = (name: string, path: string): PageEntry => ({ name: `${name}（没登录）`, path, viewer: "guest" });
+const guest = (name: string, path: string, more: Partial<PageEntry> = {}): PageEntry => ({ name: `${name}（没登录）`, path, viewer: "guest", ...more });
 
 export const PAGES: PageEntry[] = [
   { name: "总览", path: paths.home() },
@@ -66,8 +68,8 @@ export const PAGES: PageEntry[] = [
   { name: "一条链路", path: paths.trace(TRACE_ID) },
   { name: "SLO", path: paths.slo() },
   { name: "SLO：选中一个入口", path: paths.slo(HOST) },
-  { name: "提问", path: paths.ask() },
-  { name: "一次对话", path: paths.askConversation(conversations[0].id) },
+  { name: "提问", path: paths.ask(), narrow: true },
+  { name: "一次对话", path: paths.askConversation(conversations[0].id), narrow: true },
   { name: "设置：现在会通知什么", path: paths.notify() },
   { name: "设置：接收人", path: paths.notify("recv") },
   { name: "设置：路由规则", path: paths.notify("rule") },
@@ -85,15 +87,15 @@ export const PAGES: PageEntry[] = [
   { name: "设置：关于", path: paths.settings("about") },
   { name: "设计规范", path: paths.kit(), specimen: true },
   { name: "我的账号", path: paths.account() },
-  { name: "允许外部程序连接", path: paths.connect("placeholder-request") },
-  guest("登录页", paths.login()),
-  guest("设密码", paths.setPassword()),
-  guest("我的账号", paths.account()),
-  guest("外部程序没连上", `${paths.connect()}?failed=invalid_request`),
+  { name: "允许外部程序连接", path: paths.connect("placeholder-request"), narrow: true },
+  guest("登录页", paths.login(), { narrow: true }),
+  guest("设密码", paths.setPassword(), { narrow: true }),
+  guest("我的账号", paths.account(), { narrow: true }),
+  guest("外部程序没连上", `${paths.connect()}?failed=invalid_request`, { narrow: true }),
   guest("总览", paths.home()),
   guest("错误详情", paths.error(NEW_ERROR)),
   guest("日志", paths.logs()),
-  guest("提问", paths.ask()),
+  guest("提问", paths.ask(), { narrow: true }),
   guest("设置：接收人", paths.notify("recv")),
   guest("设置：维护时段", paths.notify("maintenance")),
   guest("设置：AI", paths.settings("ai")),

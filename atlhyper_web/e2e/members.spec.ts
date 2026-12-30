@@ -277,6 +277,15 @@ test.describe("400 宽", () => {
     for (const at of [line.getByRole("combobox"), line.getByRole("switch"), line.getByRole("button", { name: fill(t.ui.members.menu.open, { name: "Ops Lead" }), exact: true })]) expect(await right(at)).toBeLessThan(400);
     await expect(line.getByText(t.ui.members.colLevel, { exact: true })).toBeVisible();
   });
+
+  test("邮箱很长：弹窗里折行，不用横着滚", async ({ page, app, t }) => {
+    await app.open(paths.settings("members"));
+    await openMenu(page, t, "SRE Viewer");
+    await page.locator(".pop.menu").getByRole("button", { name: t.ui.members.menu.reregister, exact: true }).click();
+    const body = page.locator(".modal-bd");
+    await expect(body).toContainText("sre.viewer.with.a.rather.long.address@example.com");
+    expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
 });
 
 test("加得太多：写明上限，不让点；上限由后端给", async ({ page, app, backend, t }) => {

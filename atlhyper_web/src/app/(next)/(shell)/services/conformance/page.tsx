@@ -34,7 +34,7 @@ export default function ServiceConformancePage() {
   const v = query.data;
   const judged = v?.status === "ok" && v.rows.length + v.complete.length > 0;
   return (
-    <main className="content wide">
+    <main className="content">
       <div className="c12 log-head svc-head">
         <h1>{s.title}</h1>
         <ServicesViewSwitch current="conformance" />
@@ -96,6 +96,7 @@ function ConformanceTable({ rows }: { rows: ConformanceRow[] }) {
   return (
     <div className={withGaps ? "conf-list" : "conf-list no-gaps"}>
       <Table
+        ownPhone
         label={withGaps ? cols.missing : cols.service}
         columns={[
           { key: "service", header: cols.service, width: "minmax(200px,1.3fr)" },

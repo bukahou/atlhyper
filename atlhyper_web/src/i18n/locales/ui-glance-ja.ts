@@ -64,13 +64,11 @@ export const glanceJa: typeof glanceZh = {
     empty: "このインシデントの経過を取得できませんでした。",
   },
   proof: {
-    slowHere: "ここが遅い",
     errors: "どんなエラーか",
     slow: "1 件のリクエストのどこが遅いか",
     slowAside: "{at} · 合計 {d} · 棒の長さがかかった時間です",
     slowEmpty: "この時間帯のリクエストは記録されていません。",
     slowOpen: "このリクエストを開く",
-    diff: "遅いリクエストと全体の違い",
     code: "変更する行",
     repeats: "これまでの発生",
     repeatsAside: "直近 {days} 日で {n} 回 · 赤い点が発生時刻",

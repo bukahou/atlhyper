@@ -54,7 +54,6 @@ export const resourceDetailEn: (typeof resourcesZh)["detail"] = {
   nobody: "Nothing uses it right now.",
   requested: "Requested",
   actual: "Actual",
-  volumeMode: "Volume mode",
   keys: "Keys",
   keysN: "{n}",
   noKeys: "No keys.",

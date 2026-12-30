@@ -12,7 +12,7 @@ export const kitZh = {
     bg: ["底色", "页面最底下一层"], surface: ["面", "卡片、抽屉"], raised: ["抬起", "悬停、选中的行"],
     fg: ["字", "正文和数字"], fg2: ["次要的字", "说明、单位"], fg3: ["最淡的字", "表头、时间"],
     accent: ["强调", "能点的、AtlHyper 说的话"], series: ["曲线", "所有正常的曲线和条"], s2: ["第二条曲线", "一张图里有几条线时"], s3: ["第三条曲线", "同上"],
-    crit: ["出问题", "故障、超时、被终止"], warn: ["要注意", "受波及、快到上限"], ok: ["好的", "只用在小圆点：在线、达标"],
+    crit: ["出问题", "故障、超时、被终止"], warn: ["要注意", "被连带、快到上限"], ok: ["好的", "只用在小圆点：在线、达标"],
   },
   colorRules: "颜色怎么用",
   colorRuleList: [
@@ -39,7 +39,7 @@ export const kitZh = {
   buttons: "按钮",
   buttonSamples: { primary: "主要的", normal: "普通的", ghost: "不起眼的", small: "小的", danger: "危险的", locked: "没权限的" },
   states: "状态",
-  stateSamples: { active: "进行中", warn: "要注意", ok: "正常", slow: "变慢", affected: "受波及" },
+  stateSamples: { active: "进行中", warn: "要注意", ok: "正常", slow: "变慢", affected: "被连带" },
   filters: "筛选和开关",
   filterSamples: { all: "全部", active: "进行中", list: "列表", graph: "依赖图" },
   inputs: "输入",

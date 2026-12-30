@@ -11,6 +11,8 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { workloadSeriesQuery } from "@/queries/pod-series";
 import { PodSeriesCard } from "@/ui/charts/PodSeriesCard";
+import { SharedMoment } from "@/ui/charts/shared-moment";
+import { Tiles } from "@/ui/infra/Tile";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { useUiRange } from "@/ui/hooks/useUiRange";
 import { windowRangeOf } from "@/ui/hooks/windowRange";
@@ -42,13 +44,17 @@ function PodsOkClause({ namespace, workload }: { namespace: string; workload: Wo
   return (query.data?.points.length ?? 0) > 0 ? <>{t.ui.services.detail.noTracesPodsOk}</> : null;
 }
 
-export function ServicePodResources({ namespace, workload }: { namespace: string; workload: ServiceDetailView["workload"] }) {
+export function ServicePodResources({ namespace, workload, color }: { namespace: string; workload: ServiceDetailView["workload"]; color: number }) {
   if (!workload) return null;
   return (
-    <>
-      <PodResourceChart namespace={namespace} workload={workload} metric="cpu" />
-      <PodResourceChart namespace={namespace} workload={workload} metric="memory" />
-    </>
+    <div className={`c12 mg svc-plots hue${color}`}>
+      <SharedMoment>
+        <Tiles className="plots">
+          <PodResourceChart namespace={namespace} workload={workload} metric="cpu" />
+          <PodResourceChart namespace={namespace} workload={workload} metric="memory" />
+        </Tiles>
+      </SharedMoment>
+    </div>
   );
 }
 
@@ -56,5 +62,5 @@ function PodResourceChart({ namespace, workload, metric }: { namespace: string; 
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
   const query = useQuery(workloadSeriesQuery(clusterId, namespace, workload.kind, workload.name, metric, windowRangeOf(range)));
-  return <PodSeriesCard query={query} metric={metric} scope="workload" className="c6" />;
+  return <PodSeriesCard query={query} metric={metric} scope="workload" />;
 }

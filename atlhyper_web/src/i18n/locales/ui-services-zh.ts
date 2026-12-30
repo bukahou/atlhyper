@@ -59,8 +59,8 @@ export const servicesZh = {
     none: "没对上 K8s 对象",
     basis: { pod: "按数据带的 Pod 认出", workload: "按数据带的工作负载名认出", name: "按同名的 Service 或工作负载认出" } satisfies Record<NonNullable<Schemas["ServiceRow"]["k8s"]>["basis"], string> as Record<NonNullable<Schemas["ServiceRow"]["k8s"]>["basis"], string>,
   },
-  cols: { status: "状态", service: "服务", namespace: "命名空间", env: "环境", rps: "每秒请求", error: "失败", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
-  status: { failing: "请求失败", slow: "变慢", abnormal: "有异常", affected: "受波及", open_incident: "还没好", release_worse: "变差了", ok: "正常", unknown: "说不准", errors_over_target: "错误率超过目标", slow_over_target: "P95 超过目标" } as Record<string, string>,
+  cols: { status: "状态", service: "服务", namespace: "命名空间", rps: "每秒请求", error: "失败", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
+  status: { failing: "请求失败", slow: "变慢", abnormal: "有异常", affected: "被连带", open_incident: "还没好", release_worse: "变差了", ok: "正常", unknown: "说不准", errors_over_target: "错误率超过目标", slow_over_target: "P95 超过目标" } as Record<string, string>,
   root: "源头",
   units: { perSec: "{n}/秒", ms: "{n} 毫秒", s: "{n} 秒" },
   graph: {
@@ -219,7 +219,6 @@ export const servicesZh = {
       heapSubJvm: "JVM 堆，各 Pod 合计",
       gc: "垃圾回收",
       gcSub: "每次回收让程序停多久 · 曲线是每格的 P99，右上是整个时间范围的 P99",
-      gcSubNone: "每次回收让程序停多久",
       gcNone: "Go 的指标约定里没有回收停顿这一项；JVM 才有。",
       empty: "这段时间没有数据。",
       band: "平时的范围",

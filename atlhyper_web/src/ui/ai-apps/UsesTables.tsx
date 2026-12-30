@@ -53,6 +53,7 @@ export function UsesTable({ uses }: { uses: GenAIUses }) {
   return (
     <Card className="c12 uses-list" title={u.title} aside={<span>{u.aside}</span>}>
       <Table
+        ownPhone
         label={u.title}
         columns={[
           { key: "use", header: u.colUse, width: "minmax(190px,1.5fr)", wrap: true },
@@ -159,6 +160,7 @@ export function CallsCard({ calls }: { calls: UseQueryResult<GenAICallList> }) {
           return (
             <>
               <Table
+                ownPhone
                 label={c.title}
                 dense
                 columns={[

@@ -94,8 +94,3 @@ export async function queryLogHistogram(
     window: histogram?.window,
   };
 }
-
-/** 日志摘要（最近 5 分钟的计数） */
-export async function getLogsSummary(clusterId: string, signal?: AbortSignal) {
-  return (await observeApi.getLogsSummary(clusterId, signal)).data.data;
-}

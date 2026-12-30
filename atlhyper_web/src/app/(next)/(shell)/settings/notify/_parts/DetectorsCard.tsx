@@ -49,7 +49,6 @@ function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
     <Card title={b.title} aside={<><span>{b.aside}</span><Hint>{b.note}</Hint></>}>
       <Table
         label={b.title}
-        stack
         columns={[
           { key: "what", header: b.colWhat, width: "minmax(130px,1fr)" },
           { key: "how", header: b.colHow, width: "minmax(240px,2.4fr)", wrap: true },

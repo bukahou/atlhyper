@@ -81,7 +81,6 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
           <Table
             label={c.title}
             dense
-            stack
             columns={[
               // 看谁写在名字下面：分成两列时最右边的按钮要横着滚才看得到
               { key: "name", header: `${c.colName} · ${c.colTarget}`, width: "minmax(150px,1.3fr)", wrap: true },

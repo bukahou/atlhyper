@@ -46,7 +46,6 @@ export function MembersCard({ members, onlyExternalAdmins, levels, real, onRole,
       {onlyExternalAdmins && <CardBody><Note tone="warn" icon="alert">{m.onlyExternalAdmins}</Note></CardBody>}
       <Table
         label={m.members}
-        stack
         columns={[
           { key: "member", header: m.colMember, width: "minmax(170px,1.5fr)", wrap: true },
           { key: "login", header: m.colLogin, width: "minmax(130px,1.1fr)" },

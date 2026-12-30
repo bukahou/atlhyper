@@ -53,6 +53,7 @@ function ToolRows({ label, items }: { label: string; items: GenAITools["items"] 
   const x = a.tools;
   return (
     <Table
+      ownPhone
       label={label}
       columns={[
         { key: "tool", header: x.colTool, width: "minmax(180px,1.3fr)", wrap: true },

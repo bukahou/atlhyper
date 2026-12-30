@@ -110,7 +110,6 @@ export const codeSourcesJa: typeof codeSourcesZh = {
   card: {
     title: "コードの出どころ",
     loading: "コードの出どころを読み込み中……",
-    notFound: "このサービスにはまだコードの出どころの記録がありません",
     pods: "Pod",
     colPod: "Pod",
     colContainer: "コンテナ",

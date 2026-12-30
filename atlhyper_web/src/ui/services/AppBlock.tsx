@@ -76,6 +76,7 @@ function ServiceRows({ app: a, label }: { app: ServiceApp; label: string }) {
   return (
     <>
       <Table
+        ownPhone
         dense
         label={label}
         columns={[

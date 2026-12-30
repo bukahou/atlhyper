@@ -26,18 +26,6 @@ export interface ResourceQuotaItem {
   age: string;
 }
 
-export interface ResourceQuotaDetail {
-  name: string;
-  namespace: string;
-  scopes?: string[];
-  hard: Record<string, string>;
-  used: Record<string, string>;
-  createdAt: string;
-  age: string;
-  labels?: Record<string, string>;
-  annotations?: Record<string, string>;
-}
-
 // ============================================================
 // 响应类型（内部使用）
 // ============================================================

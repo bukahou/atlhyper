@@ -34,7 +34,7 @@ export const homeEn: typeof homeZh = {
   unavailable: "No brief yet: this cluster has no data.",
   kpi: { rps: "Incoming requests", failed: "Failed", p95: "P95" },
   apps: { title: "Apps", all: "Service map →", app: "App", services: "Services", rps: "Requests", status: "Status", unnamed: "Other", fine: "Healthy", one: "{name} is unhealthy", troubled: "{n} unhealthy", unknown: "Too early to tell", unsure: "{n} more: too early to tell", counted: "Requests from outside ({names}), {window}", empty: "No service traces {window}." },
-  machines: { title: "Machines", all: "Infrastructure →", some: "{shown} of {n} →", machine: "Machine", memory: "Memory", disk: "Disk", outside: "Outside", silent: "Silent since {at}", off: "Off since {at}", nodesMissing: "Couldn’t get the K8s node readings", empty: "No machine readings yet." },
+  machines: { title: "Machines", all: "Nodes and machines →", some: "{shown} of {n} →", machine: "Machine", memory: "Memory", outside: "Outside", silent: "Silent since {at}", off: "Off since {at}", nodesMissing: "Couldn’t get the K8s node readings", empty: "No machine readings yet." },
   recent: { title: "What went wrong recently", all: "View all →", week: "{n} in the last 7 days · View all →", empty: "Nothing went wrong recently.", over: "Recovered after {d}", live: "Not over, {d} so far" },
   changes: { title: "Recent changes", aside: "View all →", asideCount: "{n} {n|change|changes}, {window} · View all →", empty: "No changes, {window}.", routineOnly: "Only {n} routine {n|change|changes} such as finished jobs and autoscaling, {window} →", emptySince: "No changes recorded. AtlHyper started watching this cluster at {at}; changes before that are unknown." },
 };

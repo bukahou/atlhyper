@@ -78,7 +78,10 @@ export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAuton
                 ))}
               </span>
             </fieldset>
-            <ListInput label={m.namespaces} values={r.namespaces} onChange={(namespaces) => set(i, { ...r, namespaces })} placeholder={m.namespacesPlaceholder} invalidText="" duplicateText={m.duplicate} />
+            <div className="field">
+              <span>{m.namespaces}</span>
+              <ListInput label={m.namespaces} values={r.namespaces} onChange={(namespaces) => set(i, { ...r, namespaces })} placeholder={m.namespacesPlaceholder} invalidText="" duplicateText={m.duplicate} />
+            </div>
             <InertNote namespaces={r.namespaces} autonomy={autonomy} />
             <Btn small onClick={() => setRules(rules.filter((_, j) => j !== i))}>{m.remove}</Btn>
           </div>

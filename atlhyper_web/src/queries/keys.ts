@@ -161,7 +161,6 @@ export const logsKeys = {
   /** 日志页的列表（按页往前翻） */
   pages: (clusterId: string, params: LogQueryParams) =>
     ["logs", "pages", { clusterId, ...params }] as const,
-  summary: (clusterId: string) => ["logs", "summary", { clusterId }] as const,
   /** 某条链路关联的日志（链路详情里的「日志」标签页） */
   traceLogs: (clusterId: string, traceId: string, limit: number) =>
     ["logs", "trace-logs", { clusterId, traceId, limit }] as const,

@@ -18,7 +18,7 @@ export interface AreaLayer {
   points: TimePoint[];
 }
 
-interface AreaChartProps {
+export interface AreaChartProps {
   layers: AreaLayer[];
   /** 另画的细线（如每格的最高、别的分位） */
   lines?: AreaLayer[];

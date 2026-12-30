@@ -225,7 +225,7 @@ export const notifyZh = {
     incident_risk: "{type} {target} 风险异常",
     incident_problem: "{type} {target} {problem}",
     incident_condition: "{type} {target} 告警条件「{condition}」过线",
-    agent_offline: "Station 离线（{cluster}）",
+    agent_offline: "Station 失联（{cluster}）",
     telemetry_gap: "监控数据断了（{cluster}）",
     clock_off: "集群时钟不对（{cluster}）",
     node_clock_off: "节点 {node} 的时钟不对（{cluster}）",

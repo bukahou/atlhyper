@@ -79,7 +79,6 @@ function Machines({ machines, carried, clusterId, real }: { machines: Machine[];
       {dialog}
       <Table
         label={s.title}
-        stack
         columns={[
           // 登记与令牌写在名字下面：单独一列时最右边的「…」要横着滚才看得到
           { key: "machine", header: s.cols.machine, width: "minmax(150px,1.3fr)", wrap: true },

@@ -110,7 +110,6 @@ export const codeSourcesEn: typeof codeSourcesZh = {
   card: {
     title: "Code source",
     loading: "Loading code source…",
-    notFound: "No code source recorded for this service yet",
     pods: "Pods",
     colPod: "Pod",
     colContainer: "Container",

@@ -83,7 +83,7 @@ export function AiLine({ children, action, className }: { children: ReactNode; a
 
 /** 页签；窄屏放不下时横向滚动，选中的那个始终滚到看得见的地方 */
 export function Tabs<T extends string>({ tabs, value, onChange, className }: { tabs: { value: T; label: ReactNode; count?: number }[]; value: T; onChange: (v: T) => void; className?: string }) {
-  const strip = useSelectedInView<HTMLElement>(value);
+  const strip = useSelectedInView<HTMLElement>(`${value}/${tabs.map((x) => x.count ?? "").join(",")}`); // 条数后到，页签变宽了再滚一次
   return (
     <nav ref={strip} className={`tabs${className ? ` ${className}` : ""}`} role="tablist">
       {tabs.map((t) => (

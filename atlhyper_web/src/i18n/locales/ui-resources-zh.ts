@@ -178,7 +178,6 @@ export const resourcesZh = {
     nobody: "现在没有谁在用。",
     requested: "申请",
     actual: "实际",
-    volumeMode: "卷模式",
     keys: "键",
     keysN: "{n} 个",
     noKeys: "没有键。",

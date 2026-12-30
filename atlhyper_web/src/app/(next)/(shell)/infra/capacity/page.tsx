@@ -36,8 +36,7 @@ import { BlockBoundary } from "@/ui/states/BlockBoundary";
 export default function CapacityPage() {
   const { t } = useI18n();
   const s = t.ui.capacity;
-  const infra = t.ui.infra;
-  useCrumbs([{ label: infra.crumb, href: paths.infra() }, { label: s.crumb }]);
+  useCrumbs([{ label: t.ui.shell.nav.infra, href: paths.infra() }, { label: s.crumb }]);
   const ready = useSessionReady();
   const can = useCan();
   const real = ready && can("metrics.read");
@@ -58,7 +57,7 @@ export default function CapacityPage() {
 
   if (ready && !real) {
     return (
-      <main className="content wide">
+      <main className="content">
         <InfraTabs on="capacity" />
         <div className="c12 log-head"><h1>{s.title}</h1></div>
         <div className="c12">
@@ -68,7 +67,7 @@ export default function CapacityPage() {
     );
   }
   return (
-    <main className="content wide">
+    <main className="content">
       <InfraTabs on="capacity" />
       <div className="c12 log-head">
         <h1>{s.title}</h1>

@@ -7,9 +7,7 @@ type Schemas = components["schemas"];
 
 /** 一个网址：达标与否、还能错多少、和目标比的读数按它的目标窗口；summary 是顶栏所选那一段的；probe 是从外面打开的结果 */
 export type DomainSLOV2 = Schemas["SLOV2DomainSLOResponseV2"];
-export type DomainSLOListResponseV2 = Schemas["SLOV2SLODomainsResponseV2"];
-export type SLOSummary = Schemas["SLOV2SLOSummary"];
-export type DomainSLOHistoryResponse = Schemas["SLOV2SLODomainHistoryResponse"];
+export type DomainSLOListResponseV2 = Schemas["SLOV2SLODomainsResponseV2"];export type DomainSLOHistoryResponse = Schemas["SLOV2SLODomainHistoryResponse"];
 export type LatencyDistributionResponse = Schemas["SLOV2LatencyDistributionResponse"];
 
 // 延迟分布请求参数

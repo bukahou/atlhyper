@@ -9,7 +9,6 @@ import { oneCauseJa } from "./ui-one-cause-ja";
 export const incidentsJa: typeof incidentsZh = {
   crumb: "インシデント",
   title: "インシデント",
-  desc: "システムが見つけた異常。同じ対象のものは 1 件にまとめ、1 件ごとに 1 ページで説明します。",
   stats: {
     active: "進行中",
     activeNone: "なし",
@@ -58,11 +57,9 @@ export const incidentsJa: typeof incidentsZh = {
     onsetAt: "{time} 開始",
     metric: { "service.error_rate": "エラー率", "runtime.goroutines": "ゴルーチン / スレッド数", "runtime.heap_bytes": "ヒープメモリ", "db.pool.used": "使用中の接続", "external.total_ms": "外部からのアクセス", "ingress.error_rate": "エラー率", "dependency.p95": "呼び出し P95", "call.error_rate": "呼び出し失敗率", "service.p95": "P95 レイテンシ", "node.memory": "メモリ使用率", "pod.memory_limit": "メモリ（上限比）", "pod.memory": "メモリ" },
     reason: { no_pod_metrics: "この期間の Pod のリソースデータはありません", query_failed: "系列の取得に失敗しました（照会エラー）", no_series: "この期間のデータはありません", no_history: "直近 1 時間分の系列しか保持しておらず、インシデントの期間はもう残っていません", too_long: "時間軸が長すぎる（約 5 日以上）ため、系列を一度に取得できません", beyond_retention: "インシデントの期間がデータの保持期間（約 7 日）より前のため、系列を取得できません", timeout: "系列の取得がタイムアウトしました。しばらくしてから見てください", agent_offline: "クラスタの Station がオフラインのため、系列を取得できません" },
-    legend: { onset: "問題が始まった後", prop: "各段の開始時刻を時間順につないだ線", mark: "K8s イベント" },
+    legend: { onset: "問題が始まった後", mark: "K8s イベント" },
     mark: { oom_killed: "メモリ上限超過で強制終了", killed: "強制終了", backoff: "再起動バックオフ", unhealthy: "ヘルスチェック失敗" },
     empty: "このインシデントにはチェーンに並べられるメンバー（サービス・Pod・ノード）がありません。",
-    emptyNoDrawable: "この種のインシデント（Job の失敗など）には曲線にできるメンバーがありません。失敗の理由と各コンテナの終わり方は下の「主な根拠」にあります。",
-    toEvidence: "下の主な根拠を見る ↓",
     pickHint: "行をクリックすると、下にその段の証拠を表示します",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分", h: "{h} 時間 {m} 分", hOnly: "{h} 時間" },
     linked: {
@@ -72,7 +69,7 @@ export const incidentsJa: typeof incidentsZh = {
       impacted: "影響あり",
       impactedWhat: "この件に集約",
       impactedMore: "ほかに影響あり {n} 件",
-      affected: "巻き添え",
+      affected: "影響先",
       affectedWhat: "インシデントなし",
       affectedMore: "ほかに巻き添え {n} 件",
       startedAt: "{time} 開始",
@@ -422,7 +419,6 @@ export const incidentsJa: typeof incidentsZh = {
   viewConditions: "アラート条件を見る",
   fromDetector: "このインシデントはシステム組み込みの検出「{name}」（{host}）から起票されました。普段との比較ではなく、しきい値を超えたことで起票しています。",
   viewDetectors: "組み込みの検出を見る",
-  fromDetectorShort: "組み込み · {name}",
   postmortem: {
     title: "ポストモーテム",
     aside: "インシデント回復後に下書きし、担当者が修正して確定",
