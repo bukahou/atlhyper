@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
@@ -118,7 +119,7 @@ func (s *Service) Add(ctx context.Context, clusterID, name string, sometimesOff 
 	return s.registry.add(ctx, clusterID, name, sometimesOff, collect, by)
 }
 
-// SetCollect 改收什么：那台机器上要再跑一次命令才照新的来（Machine.Outdated）
+// SetCollect 改收什么：那台机器上的 Agent 自己换上（Machine.Switching）；早先那种装法的要再跑一次命令（Machine.Outdated）
 func (s *Service) SetCollect(ctx context.Context, id string, collect Collect) (Machine, error) {
 	return s.registry.setCollect(ctx, id, collect)
 }
@@ -161,15 +162,19 @@ func (s *Service) StationReady(clusterID string) bool {
 	return ok
 }
 
-// CollectPlan 这台机器上收什么，给安装脚本看
-func (s *Service) CollectPlan(m Machine) string { return m.Collect.plan() }
-
-// CollectorConfig 这台机器上采集器的配置
-func (s *Service) CollectorConfig(m Machine, part ConfigPart) ([]byte, error) {
-	return renderCollectorConfig(m.Collect, part)
+// CollectPlan 这台机器上收什么，给安装脚本与机器上的 Agent 看
+func (s *Service) CollectPlan(m Machine) string {
+	plan := m.Collect.plan()
+	plan.Program = Programs.Version()
+	return plan.Encode()
 }
 
-// NoteInstalled 安装脚本装完之后送回来的：照哪一份装的、哪些读不了
+// CollectorConfig 早先装着官方采集器的机器要的配置
+func (s *Service) CollectorConfig(m Machine, part machineconfig.OfficialPart) ([]byte, error) {
+	return machineconfig.RenderOfficial(m.Collect.plan(), part)
+}
+
+// NoteInstalled 机器上现在怎样（machine.Report）：照哪一份收的、哪些读不了
 func (s *Service) NoteInstalled(ctx context.Context, m Machine, report string) error {
 	installed, err := parseInstalled(report, m.Collect, s.now())
 	if err != nil {

@@ -1,0 +1,173 @@
+exporters:
+  otlp_http:
+    endpoint: ${env:ATLHYPER_TO}/ingest
+    headers:
+      Authorization: Bearer ${env:ATLHYPER_TOKEN}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 24h
+      max_interval: 30s
+    sending_queue:
+      num_consumers: 1
+      queue_size: 209715200
+      sizer: bytes
+      storage: file_storage
+    timeout: 40s
+  otlp_http/logs:
+    endpoint: ${env:ATLHYPER_TO}/ingest
+    headers:
+      Authorization: Bearer ${env:ATLHYPER_TOKEN}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 24h
+      max_interval: 30s
+    sending_queue:
+      num_consumers: 1
+      queue_size: 104857600
+      sizer: bytes
+      storage: file_storage
+    timeout: 40s
+extensions:
+  file_storage:
+    compaction:
+      cleanup_on_start: true
+      directory: /var/lib/atlhyper-machine
+      on_rebound: true
+      on_start: true
+      rebound_needed_threshold_mib: 50
+      rebound_trigger_threshold_mib: 10
+    directory: /var/lib/atlhyper-machine
+    recreate: true
+processors:
+  batch/logs:
+    send_batch_max_size: 200
+    send_batch_size: 200
+    timeout: 5s
+  filter/states:
+    error_mode: ignore
+    metric_conditions:
+    - metric.name == "node_systemd_unit_state" and datapoint.value_double == 0.0
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+    spike_limit_mib: 40
+  transform/logs:
+    error_mode: ignore
+    log_statements:
+    - context: log
+      statements:
+      - truncate_all(body, 16384) where IsMap(body)
+receivers:
+  file_log/files:
+    exclude:
+    - /**/*.gz
+    - /**/*.xz
+    - /**/*.zst
+    - /**/*.bz2
+    - /**/*.zip
+    include:
+    - /var/log/a.log
+    - /srv/$$x/*.log
+    include_file_name: false
+    include_file_path: true
+    max_concurrent_files: 64
+    max_log_size: 16384
+    on_truncate: read_whole_file
+    poll_interval: 1s
+    start_at: end
+    storage: file_storage
+  prometheus:
+    config:
+      scrape_configs:
+      - job_name: node-exporter
+        metric_relabel_configs:
+        - action: drop
+          regex: node_network_.*;(lxc.*|cilium_.*|veth.*|docker.*|flannel.*|cali.*|tunl.*|vxlan.*|lo)
+          source_labels:
+          - __name__
+          - device
+        - action: drop
+          regex: node_disk_.*;nbd[0-9]+
+          source_labels:
+          - __name__
+          - device
+        - regex: /dev/root
+          replacement: ${env:ROOT_DEVICE}
+          source_labels:
+          - device
+          target_label: device
+        - action: keep
+          regex: node_cpu_seconds_total|node_load1|node_load5|node_load15|node_memory_MemTotal_bytes|node_memory_MemAvailable_bytes|node_memory_MemFree_bytes|node_memory_Cached_bytes|node_memory_Buffers_bytes|node_memory_SwapTotal_bytes|node_memory_SwapFree_bytes|node_disk_read_bytes_total|node_disk_written_bytes_total|node_disk_reads_completed_total|node_disk_writes_completed_total|node_disk_io_time_seconds_total|node_disk_read_time_seconds_total|node_disk_write_time_seconds_total|node_disk_io_time_weighted_seconds_total|node_disk_flush_requests_total|node_disk_flush_requests_time_seconds_total|node_filesystem_size_bytes|node_filesystem_avail_bytes|node_filesystem_files|node_filesystem_files_free|node_filesystem_readonly|node_network_up|node_network_carrier_changes_total|node_network_speed_bytes|node_network_mtu_bytes|node_network_receive_bytes_total|node_network_transmit_bytes_total|node_network_receive_packets_total|node_network_transmit_packets_total|node_network_receive_errs_total|node_network_transmit_errs_total|node_network_receive_drop_total|node_network_transmit_drop_total|node_hwmon_chip_names|node_hwmon_temp_celsius|node_hwmon_temp_max_celsius|node_hwmon_temp_crit_celsius|node_hwmon_fan_rpm|node_hwmon_in_lcrit_alarm_volts|node_cooling_device_cur_state|node_cooling_device_max_state|node_cpu_scaling_frequency_hertz|node_cpu_scaling_frequency_max_hertz|node_pressure_cpu_waiting_seconds_total|node_pressure_memory_waiting_seconds_total|node_pressure_memory_stalled_seconds_total|node_pressure_io_waiting_seconds_total|node_pressure_io_stalled_seconds_total|node_netstat_Tcp_CurrEstab|node_sockstat_sockets_used|node_sockstat_TCP_alloc|node_sockstat_TCP_inuse|node_sockstat_TCP_tw|node_softnet_dropped_total|node_softnet_times_squeezed_total|node_nf_conntrack_entries|node_nf_conntrack_entries_limit|node_filefd_allocated|node_filefd_maximum|node_entropy_available_bits|node_arp_entries|node_procs_running|node_procs_blocked|node_timex_offset_seconds|node_timex_sync_status|node_vmstat_pgfault|node_vmstat_pgmajfault|node_vmstat_pswpin|node_vmstat_pswpout|node_vmstat_oom_kill|node_uname_info|node_boot_time_seconds|node_os_info
+          source_labels:
+          - __name__
+        params:
+          collect[]:
+          - arp
+          - conntrack
+          - cpu
+          - cpufreq
+          - diskstats
+          - entropy
+          - filefd
+          - filesystem
+          - hwmon
+          - loadavg
+          - meminfo
+          - netclass
+          - netdev
+          - netstat
+          - os
+          - pressure
+          - sockstat
+          - softnet
+          - stat
+          - thermal_zone
+          - timex
+          - uname
+          - vmstat
+        scrape_interval: 15s
+        static_configs:
+        - targets:
+          - 127.0.0.1:${env:NODE_EXPORTER_PORT}
+      - job_name: scripts
+        metric_relabel_configs:
+        - action: keep
+          regex: node_systemd_timer_last_trigger_seconds|node_systemd_unit_state|atlhyper_script_started_timestamp_seconds|atlhyper_script_finished_timestamp_seconds|atlhyper_script_run_start_timestamp_seconds|atlhyper_script_run_duration_seconds|atlhyper_script_run_exit_code
+          source_labels:
+          - __name__
+        params:
+          collect[]:
+          - systemd
+          - textfile
+        scrape_interval: 60s
+        static_configs:
+        - targets:
+          - 127.0.0.1:${env:NODE_EXPORTER_PORT}
+service:
+  extensions:
+  - file_storage
+  pipelines:
+    logs:
+      exporters:
+      - otlp_http/logs
+      processors:
+      - memory_limiter
+      - transform/logs
+      - batch/logs
+      receivers:
+      - file_log/files
+    metrics:
+      exporters:
+      - otlp_http
+      processors:
+      - memory_limiter
+      - filter/states
+      receivers:
+      - prometheus
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      level: none

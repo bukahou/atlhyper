@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/httprate"
 
+	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_master_v2/agentsdk/clustertoken"
 	"AtlHyper/atlhyper_master_v2/gateway/clientip"
 	"AtlHyper/atlhyper_master_v2/machines"
@@ -20,18 +22,19 @@ import (
 // 不在 K8s 里的机器来的几处：安装脚本，与装好之后送数据、要配置、问收到没有。
 //
 //	GET  /machines/install.sh  安装脚本；不用登录，里面没有凭证，也没有这一套的信息
+//	GET  /machines/atlhyper-agent-linux-amd64.gz（-arm64.gz）  机器上跑的程序；同样不用登录
 //	POST /ingest/v1/metrics    送指标（OTLP/HTTP）；/ingest/v1/logs 送日志
 //	POST /ingest/apps/v1/traces（/metrics、/logs）  那台机器上的应用送给本机采集器的，由它转来
-//	GET  /ingest/v1/plan       这台机器上收什么（安装脚本据此看读不读得了）
-//	GET  /ingest/v1/config     这台机器上采集器的配置；part=docker 是看 Docker 的那一份，part=apps 是收应用的那一份（part=apps-docker 另开在 Docker 的网桥上），without=journal 是读不了系统日志时的
-//	POST /ingest/v1/installed  装好之后送回来：照哪一份装的、哪些读不了
+//	GET  /ingest/v1/plan       这台机器上收什么（安装脚本据此给权限，机器上的 Agent 隔一会儿来看一次）
+//	GET  /ingest/v1/config     早先装着官方采集器的机器要的配置；part=docker 是看 Docker 的那一份，part=apps 是收应用的那一份（part=apps-docker 另开在 Docker 的网桥上），without=journal 是读不了系统日志时的
+//	POST /ingest/v1/installed  机器上现在怎样：照哪一份收的、哪些读不了、程序是哪一版
 //	GET  /ingest/v1/status     令牌是哪一台的、Station 在不在取、收到过没有（安装脚本用）
 //
-// 除了脚本，都凭这台机器自己的令牌，只能送、只看得到它自己的这几样。给网页与接口用的中间件一样都不经过：
+// 除了脚本与程序，都凭这台机器自己的令牌，只能送、只看得到它自己的这几样。给网页与接口用的中间件一样都不经过：
 //
 //	来源地址 → 按地址限次 → 核对令牌（在内存里认，不查库）→ 按机器限次 → 占位 → 读请求体
 //
-// 机器上的官方采集器只在 429、502、503、504 时留着重送，别的当场丢掉：⛔ 暂时的问题不能回 500、404
+// 机器上的采集器只在 429、502、503、504 时留着重送，别的当场丢掉：⛔ 暂时的问题不能回 500、404
 
 const installScriptPath = "/machines/install.sh"
 
@@ -53,6 +56,8 @@ const (
 type MachineDoorConfig struct {
 	Machines       machines.Intake
 	ClientIPHeader string
+	// ProgramPath 一种架构的程序放在哪；没有给用主控带着的
+	ProgramPath func(arch string) string
 }
 
 var machineDoorLog = logger.Module("MachineDoor")
@@ -76,6 +81,9 @@ type machineDoor struct {
 }
 
 func newMachineDoor(cfg MachineDoorConfig) http.Handler {
+	if cfg.ProgramPath == nil {
+		cfg.ProgramPath = machines.Programs.Path
+	}
 	d := &machineDoor{machines: cfg.Machines, perMachine: httprate.NewRateLimiter(ingestPerMachine, time.Minute)}
 	bySource := func(perMinute int) func(http.Handler) http.Handler {
 		return httprate.Limit(perMinute, time.Minute, httprate.WithKeyFuncs(func(r *http.Request) (string, error) {
@@ -97,6 +105,9 @@ func newMachineDoor(cfg MachineDoorConfig) http.Handler {
 	mux.HandleFunc(machines.IngestPrefix, http.NotFound) // 不写时它会转到后面带斜杠的
 	mux.Handle(machines.IngestPrefix+"/", bySource(ingestPerSource)(ingest))
 	mux.Handle("GET "+installScriptPath, bySource(scriptPerSource)(http.HandlerFunc(installScript)))
+	for _, arch := range machines.ProgramArchs {
+		mux.Handle("GET /machines/"+machines.ProgramFile(arch), bySource(scriptPerSource)(downloadProgram(cfg.ProgramPath(arch))))
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		mux.ServeHTTP(w, r)
@@ -150,10 +161,10 @@ func (d *machineDoor) plan(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, d.machines.CollectPlan(m))
 }
 
-// maxInstalled 安装脚本送回来的几行最多多大
+// maxInstalled 机器送来的那几行最多多大
 const maxInstalled = 16 << 10
 
-// installed 安装脚本装完之后送回来的几行
+// installed 机器上现在怎样（machine.Report）
 func (d *machineDoor) installed(w http.ResponseWriter, r *http.Request) {
 	m, ok := d.identify(w, r, askingItself)
 	if !ok {
@@ -171,14 +182,14 @@ func (d *machineDoor) installed(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// config 这台机器上采集器的配置
+// config 早先装着官方采集器的机器要的配置
 func (d *machineDoor) config(w http.ResponseWriter, r *http.Request) {
 	m, ok := d.identify(w, r, askingItself)
 	if !ok {
 		return
 	}
 	q := r.URL.Query()
-	content, err := d.machines.CollectorConfig(m, machines.ConfigPart{Docker: q.Get("part") == "docker", Apps: q.Get("part") == "apps" || q.Get("part") == "apps-docker", Bridge: q.Get("part") == "apps-docker", NoJournal: q.Get("without") == "journal"})
+	content, err := d.machines.CollectorConfig(m, machineconfig.OfficialPart{Docker: q.Get("part") == "docker", Apps: q.Get("part") == "apps" || q.Get("part") == "apps-docker", Bridge: q.Get("part") == "apps-docker", NoJournal: q.Get("without") == "journal"})
 	if err != nil {
 		machineDoorLog.Error("生成机器的采集器配置失败", "machine", m.Name, "err", err)
 		http.Error(w, "cannot render the configuration", http.StatusServiceUnavailable)
@@ -206,4 +217,23 @@ func (d *machineDoor) status(w http.ResponseWriter, r *http.Request) {
 func installScript(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 	_, _ = w.Write(machines.InstallScript())
+}
+
+// downloadTime 下载程序最多给多久：几十 MB，网关平常的写时限在慢的线路上不够
+const downloadTime = 15 * time.Minute
+
+// downloadProgram 机器上跑的程序，压缩着；可以接着上次断的地方下载
+func downloadProgram(file string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		f, err := os.Open(file)
+		if err != nil {
+			machineDoorLog.Warn("有机器来要程序，这个主控没有带", "file", file, "err", err)
+			http.Error(w, "this AtlHyper does not carry the program for machines", http.StatusNotFound)
+			return
+		}
+		defer f.Close()
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(downloadTime)) // 不支持时按网关的
+		w.Header().Set("Content-Type", "application/gzip")
+		http.ServeContent(w, r, "", time.Time{}, f)
+	}
 }

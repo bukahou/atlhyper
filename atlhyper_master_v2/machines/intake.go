@@ -10,13 +10,14 @@ import (
 	"time"
 
 	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model_v3/machine"
 )
 
 // IngestPrefix 机器送数据与要配置的地址都在它下面；机器上的采集器自己在后面接 /v1/metrics（OTLP/HTTP 的标准路径）。
 // 机器上的应用送来的在 IngestAppsPrefix 下面，也是标准的三个路径：混在一起就分不出哪些是机器自己的
 const (
-	IngestPrefix     = "/ingest"
-	IngestAppsPrefix = IngestPrefix + "/apps"
+	IngestPrefix     = machine.IngestPath
+	IngestAppsPrefix = machine.IngestAppsPath
 )
 
 // Upload 机器的一次上传

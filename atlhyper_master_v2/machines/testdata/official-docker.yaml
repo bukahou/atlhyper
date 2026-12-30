@@ -1,0 +1,151 @@
+exporters:
+  otlp_http:
+    endpoint: ${env:ATLHYPER_TO}/ingest
+    headers:
+      Authorization: Bearer ${env:ATLHYPER_TOKEN}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 24h
+      max_interval: 30s
+    sending_queue:
+      num_consumers: 1
+      queue_size: 209715200
+      sizer: bytes
+      storage: file_storage
+    timeout: 40s
+  otlp_http/logs:
+    endpoint: ${env:ATLHYPER_TO}/ingest
+    headers:
+      Authorization: Bearer ${env:ATLHYPER_TOKEN}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 24h
+      max_interval: 30s
+    sending_queue:
+      num_consumers: 1
+      queue_size: 104857600
+      sizer: bytes
+      storage: file_storage
+    timeout: 40s
+extensions:
+  file_storage:
+    compaction:
+      cleanup_on_start: true
+      directory: /var/lib/atlhyper-machine-docker
+      on_rebound: true
+      on_start: true
+      rebound_needed_threshold_mib: 50
+      rebound_trigger_threshold_mib: 10
+    directory: /var/lib/atlhyper-machine-docker
+    recreate: true
+processors:
+  batch/logs:
+    send_batch_max_size: 200
+    send_batch_size: 200
+    timeout: 5s
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+    spike_limit_mib: 40
+  transform/logs:
+    error_mode: ignore
+    log_statements:
+    - context: log
+      statements:
+      - truncate_all(body, 16384) where IsMap(body)
+receivers:
+  docker_stats:
+    api_version: ""
+    collection_interval: 60s
+    container_labels_to_metric_labels:
+      com.docker.compose.oneoff: compose.oneoff
+      com.docker.compose.project: compose.project
+    endpoint: unix:///var/run/docker.sock
+    metrics:
+      container.blockio.io_service_bytes_recursive:
+        enabled: false
+      container.cpu.usage.kernelmode:
+        enabled: false
+      container.cpu.usage.total:
+        enabled: false
+      container.cpu.usage.usermode:
+        enabled: false
+      container.cpu.utilization:
+        enabled: true
+      container.memory.file:
+        enabled: false
+      container.memory.percent:
+        enabled: false
+      container.memory.total_cache:
+        enabled: false
+      container.memory.usage.limit:
+        enabled: false
+      container.memory.usage.total:
+        enabled: true
+      container.network.io.usage.rx_bytes:
+        enabled: false
+      container.network.io.usage.rx_dropped:
+        enabled: false
+      container.network.io.usage.tx_bytes:
+        enabled: false
+      container.network.io.usage.tx_dropped:
+        enabled: false
+      container.restarts:
+        enabled: true
+      container.uptime:
+        enabled: true
+    timeout: 20s
+  file_log/docker:
+    include:
+    - ${env:DOCKER_ROOT}/containers/*/*-json.log
+    include_file_name: false
+    include_file_path: true
+    max_concurrent_files: 64
+    max_log_size: 65536
+    on_truncate: read_whole_file
+    operators:
+    - add_metadata_from_filepath: false
+      format: docker
+      on_error: drop_quiet
+      type: container
+    poll_interval: 1s
+    start_at: end
+    storage: file_storage
+  file_stats:
+    collection_interval: 60s
+    include: ${env:DOCKER_ROOT}/containers/*
+    metrics:
+      file.count:
+        enabled: true
+      file.mtime:
+        enabled: true
+      file.size:
+        enabled: false
+service:
+  extensions:
+  - file_storage
+  pipelines:
+    logs:
+      exporters:
+      - otlp_http/logs
+      processors:
+      - memory_limiter
+      - transform/logs
+      - batch/logs
+      receivers:
+      - file_log/docker
+    metrics:
+      exporters:
+      - otlp_http
+      processors:
+      - memory_limiter
+      receivers:
+      - docker_stats
+      - file_stats
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      level: none
