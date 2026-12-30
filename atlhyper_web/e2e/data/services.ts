@@ -95,6 +95,14 @@ export const checkoutReleases: Schemas["ServiceReleases"] = {
   releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", lately: { from: ago(57 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 6800, errorPct: 0.2, p50Ms: 90, p95Ms: 228, p99Ms: 276 }, before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p50Ms: 90, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p50Ms: 90, p95Ms: 1180, p99Ms: 1950 }, settled: { from: ago(47 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 59170, errorPct: 2.3, p50Ms: 90, p95Ms: 1190, p99Ms: 1960 }, switching: { minutes: 5, requests: 11834, failed: 201 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true, already: false, blip: false, byChance: false, slight: false, daily: false, mix: false }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true, already: false, blip: false, byChance: false, slight: false, daily: false, mix: false }] } } }],
 };
 
+/** 跑在外面的机器上的一个服务：没有 Pod、工作负载、K8s 事件 */
+export const outsideService: Row = service("ledger", 3.4, 84, 2.1, "ok", "ok", { namespace: "_outside.shop", pods: null, k8s: null, outside: { machines: ["backup-01", "shop-docker"] } });
+
+export const outsideDetail: Schemas["ServiceDetailView"] = {
+  ...checkoutDetail, service: outsideService, workload: null, usage: { cpu: null, memory: null, tightPct: 85 }, events: [], abnormal: [], entryHosts: [], latencyTarget: null,
+  environments: [{ name: "prod", current: true }], callers: checkoutDetail.callers.slice(0, 1), callees: [],
+};
+
 export const servicesData = {
   "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { health: healthOf(services), namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
   "GET /api/v2/observe/services/map": {

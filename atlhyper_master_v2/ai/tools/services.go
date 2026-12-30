@@ -40,6 +40,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）、最近 24 小时里最近一次发布之后有没有变差（lastRelease；没有这一项 = 没有发布，或以前没算过）。名字给链路里的服务名或 K8s Service 名都行，结果里的 name 是链路里的名字；"+
 				"slowestMs 是最慢的那一次：平均与 P95 不高、它很高时，偶尔的一次慢就在这个下游。"+
 				earlierDaysText+
+				"有 outsideMachines 的服务跑在不在集群里的机器上（namespace 以 _outside 开头，与集群里同名的是两个）：没有 Pod、工作负载、发布与 K8s 事件，⛔ 不要到集群里找，也不要建议重启、扩容、回滚。"+
 				"没有数的项不给，note 写明是没有链路数据、这段时间没有请求，还是要先给 environment。问「某服务慢不慢、慢在哪」时先用它。",
 				serviceWindowText, maxServiceOperations) + operationDescription,
 			Mentions:    []toolkit.Mention{{Tools: []string{"query_traces"}, Text: "要看具体的慢请求再用 %s。"}},
@@ -153,6 +154,11 @@ func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 		out["lastRelease"] = map[string]string{"at": r.At, "after": releasecompare.DescribeOutcome(*r)}
 	}
 	var notes []string
+	if s.Outside != nil {
+		out["outsideMachines"] = s.Outside.Machines
+		delete(out, "workload")
+		notes = append(notes, "它跑在不在集群里的机器上（outsideMachines），集群里没有它的 Pod、工作负载与发布")
+	}
 	if v := d.ViaK8sService; v != nil {
 		out["k8sService"] = v.Namespace + "/" + v.Name
 		notes = append(notes, fmt.Sprintf("按 K8s Service %s/%s 认到链路里的服务 %s/%s，下面都是这个链路服务的数；查链路、日志、错误时用链路里的名字", v.Namespace, v.Name, s.Namespace, s.Name))

@@ -7,7 +7,7 @@ import { installCommand, REMOVE_COMMAND, RUN_PREFIX, updateCommand } from "@/lib
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { infraData } from "./data/infra";
-import { machine, machineDetail, machineList, machines, MACHINE_TOKEN, SILENT, WITH_DOCKER } from "./data/machines";
+import { machine, machineDetail, machineList, machineLogs, machines, MACHINE_TOKEN, SILENT, WITH_DOCKER } from "./data/machines";
 import { ago, NOW } from "./data/time";
 import { addProbe } from "./support/page-checks";
 import { Failure } from "./support/routes";
@@ -191,6 +191,47 @@ for (const language of ["zh", "ja", "en"] as const) {
         expect(backend.callsTo(QUIET).at(-1)).toMatchObject({ params: { id: `m-${WITH_DOCKER}` }, body: { kind: "container", name: "redis", quiet: false } });
       });
 
+      test("上面的应用：服务点得进去，闲着的不写成 0；往哪里送、丢了多少；没有选的旁边直接能改", async ({ page, app, t }) => {
+        const s = t.ui.machines.apps;
+        await app.open(paths.machine(WITH_DOCKER));
+        const card = page.locator("#apps");
+        const row = (name: string) => card.getByRole("row").filter({ hasText: name });
+        await expect(row("ledger")).toContainText("2.1%");
+        await expect(row("ledger")).toContainText(fill(s.alsoOn, { machines: "backup-01" }));
+        await expect(row("stock-sync")).not.toContainText("0%");
+        await expect(card.getByRole("link", { name: /ledger/ }).first()).toHaveAttribute("href", /services\/_outside\.shop\/ledger/);
+        await expect(card).toContainText("5,120");
+        await card.getByText(s.how.title, { exact: true }).click();
+        await expect(card.locator("code.token").first()).toContainText("http://127.0.0.1:4318");
+        await expect(card.locator("code.token").nth(2)).toContainText("host.docker.internal:host-gateway");
+        expect(await layoutOf(page)).toEqual(CLEAN);
+
+        await app.open(paths.machine("backup-01"));
+        await expect(card).toContainText(s.off);
+        await card.getByRole("button", { name: t.ui.machines.collect.menu, exact: true }).click();
+        await expect(page.locator(".modal")).toContainText(t.ui.machines.collect.apps);
+        expect(await layoutOf(page)).toEqual(CLEAN);
+      });
+
+      test("容器点开看它自己的日志：地址里带着、能去掉、能后退；一条都没有时说清为什么；定时器也一样", async ({ page, app, backend, t }) => {
+        const s = t.ui.machines.logs;
+        const LOGS = "POST /api/v2/machines/{id}/logs/query";
+        await app.open(paths.machine(WITH_DOCKER));
+        backend.on(LOGS, () => machineLogs({ total: 0, logs: [], origins: [], points: [], nextOffset: null }));
+        await page.locator("#containers").getByRole("link", { name: "redis", exact: true }).click();
+        await expect(page).toHaveURL(/source=container&origin=redis/);
+        await expect.poll(() => backend.callsTo(LOGS).at(-1)?.body).toMatchObject({ source: "container", origin: "redis" });
+        await expect(page.getByText(s.none.quiet)).toBeVisible();
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        await page.locator(".qbar .chips").getByRole("button", { name: /redis/ }).click();
+        await expect(page).not.toHaveURL(/origin=/);
+        await page.goBack();
+        await expect(page).toHaveURL(/origin=redis/);
+
+        await app.open(paths.machine("report-vm"));
+        await expect(page.locator("#scripts").getByRole("link", { name: /^nightly-report/ }).first()).toHaveAttribute("href", /source=journal&origin=nightly-report[\w-]*\.service/);
+      });
+
       test("日志页按机器看：换到一台机器，按来源、级别筛，往前翻时停在同一段时间；没有存下来的写明", async ({ page, app, backend, t }) => {
         const s = t.ui.machines.logs;
         const LOGS = "POST /api/v2/machines/{id}/logs/query";
@@ -265,6 +306,16 @@ test("详情：没有声音时说清楚，没有封锁这一类节点的操作�
   await expect(page.getByText(/48,210/)).toBeVisible(); // 日志写得太多、没存下来的
   await app.open(paths.machine("nobody"));
   await expect(page.getByText(fill(s.page.notFound, { name: "nobody" }))).toBeVisible();
+});
+
+test("最早那一版装的：说清要再跑一次命令才看得到脚本，命令给出来", async ({ page, app, backend, t }) => {
+  const old = machine("backup-01", { oldInstall: true, outdated: true, scripts: { own: 0, failed: 0, late: 0 } });
+  backend.on(LIST, () => machineList([old]));
+  backend.on(ONE, () => ({ ...machineDetail(old), scripts: [] }));
+  await app.open(paths.machine("backup-01"));
+  await expect(page.getByText(fill(t.ui.machines.collect.oldInstall, { name: "backup-01" }))).toBeVisible();
+  await expect(page.locator("code.token").filter({ hasText: "--update" })).toBeVisible();
+  await expect(page.locator("#scripts")).toContainText(t.ui.machines.scripts.oldInstall);
 });
 
 test("配置里写着对外地址的，命令用它", async ({ page, app, backend, t }) => {
