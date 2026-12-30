@@ -37,7 +37,7 @@ export function MachinePage() {
   const s = t.ui.machines;
   const router = useRouter();
   const name = decodeURIComponent(useParams<{ name: string }>().name ?? "");
-  useCrumbs([{ label: t.ui.infra.crumb, href: paths.infra() }, { label: name }]);
+  useCrumbs([{ label: t.ui.shell.nav.infra, href: paths.infra() }, { label: name }]);
   const { clusterId } = useCurrentCluster();
   const list = useQuery(machinesQuery(clusterId));
   const listed = list.data?.machines.find((m) => m.name === name);

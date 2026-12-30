@@ -5,8 +5,6 @@ import { podReasonsEn } from "./pod-reasons";
 import type { infraZh } from "./ui-infra-zh";
 
 export const infraEn: typeof infraZh = {
-  crumb: "Infrastructure",
-  title: "Infrastructure",
   nodesTitle: "Nodes and machines",
   nodesDesc: "K8s nodes and machines outside K8s, the ones needing attention first.",
   tabs: {

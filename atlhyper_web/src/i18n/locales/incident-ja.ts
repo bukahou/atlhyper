@@ -218,7 +218,7 @@ export const jaIncidentGrouping: IncidentGroupingTranslations = {
   impactTitle: "影響範囲（{count}）",
   impactHint: "依存チェーン上でこのインシデントの影響を受け、配下にまとめられたインシデント。経路がまとめた根拠です",
 
-  affectedTitle: "巻き込まれた対象（{count}）",
+  affectedTitle: "影響先（{count}）",
   affectedHint: "呼び出し失敗・入口の 5xx・外部プローブの失敗がしきい値を超え、自身はインシデントになっていない対象。インシデントではなく、個別の通知もしない（発生源の通知の影響範囲に記載）",
   affectedNoData: "呼び出しデータを取得できず：このインシデントの進行中に呼び出し・入口・プローブのデータを取得できなかったため、巻き込まれた対象の有無は不明",
   affectedUnchecked: "取得できず：{sources}（これらの対象は記録されていない可能性あり）",

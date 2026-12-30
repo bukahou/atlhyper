@@ -245,3 +245,14 @@ test("换镜像：选到 sidecar 时说还不能在这里换，提交不了；�
   await dialog.getByLabel(o.fields.container).selectOption("checkout");
   await expect(confirm).toBeEnabled();
 });
+
+test("手机上：选中的页签整个看得见，条数后到、页签变宽了也一样", async ({ page: p, app, t }) => {
+  await p.setViewportSize({ width: 390, height: 844 });
+  for (const tab of ["runtime", "config"] as const) {
+    await app.open(paths.service("shop", "checkout", tab));
+    const strip = (await p.getByRole("tablist").first().boundingBox())!;
+    const on = (await p.getByRole("tab", { name: t.ui.services.detail.tabs[tab], exact: true }).boundingBox())!;
+    expect(on.x, tab).toBeGreaterThanOrEqual(strip.x - 1);
+    expect(on.x + on.width, tab).toBeLessThanOrEqual(strip.x + strip.width + 1);
+  }
+});

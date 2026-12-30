@@ -30,7 +30,7 @@ export function NodePage() {
   const { t } = useI18n();
   const s = t.ui.infra;
   const name = decodeURIComponent(useParams<{ name: string }>().name ?? "");
-  useCrumbs([{ label: s.crumb, href: paths.infra() }, { label: name }]);
+  useCrumbs([{ label: t.ui.shell.nav.infra, href: paths.infra() }, { label: name }]);
   const { clusterId } = useCurrentCluster();
   const detail = useQuery(nodeDetailQuery(clusterId, name));
   const insight = useQuery(insightQuery("node", clusterId, name));

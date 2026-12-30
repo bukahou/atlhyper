@@ -72,7 +72,7 @@ function KindPage({ kind }: { kind: string }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const name = s.kinds[kind] ?? kind;
-  useCrumbs([{ label: t.ui.infra.crumb, href: paths.infra() }, { label: name }]);
+  useCrumbs([{ label: t.ui.shell.nav.infra, href: paths.infra() }, { label: name }]);
   // Pod 的抽屉里有跟着顶栏时间走的曲线
   useRangeInUse(kind === "pod");
   const { clusterId } = useCurrentCluster();

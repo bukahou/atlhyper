@@ -14,7 +14,7 @@ import { UiLink } from "@/ui/primitives/basic";
 import { useGenAIText } from "./text";
 
 /** 每天的图按用途上色（用途超过 8 种时后端已合成「其它」） */
-const SERIES_COLORS = ["var(--series)", "var(--s2)", "var(--s3)", "var(--accent)", "var(--accent2)", "var(--warn)", "var(--ok)", "var(--fg3)", "var(--fg4)"];
+const SERIES_COLORS = ["var(--series)", "var(--s2)", "var(--s3)", "var(--accent)", "var(--accent2)", "var(--warn-fill)", "var(--ok)", "var(--fg3)", "var(--fg4)"];
 
 /** 图下面的图例：每种颜色是什么（与图用同一份 layers） */
 function Legend({ layers }: { layers: BarLayer[] }) {

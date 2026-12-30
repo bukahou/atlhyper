@@ -6,7 +6,7 @@
 .strip u{display:flex;align-items:flex-end;width:100%;background:var(--fg4);border-radius:2px;overflow:hidden;text-decoration:none} .strip i:hover u{background:var(--fg3)} .strip em{display:block;width:100%;min-height:3px;background:var(--crit)}
 .strip-ax{display:flex;justify-content:space-between;gap:12px;font:400 11px var(--f-mono);color:var(--fg3);margin-top:4px} .strip-ax > :nth-child(2){font-family:var(--f-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .log-top{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--fg2)} .log-top > a:not(.ed-link){display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px 10px;min-width:0;color:var(--fg)} .log-top b{font-weight:500;overflow-wrap:anywhere} .log-top a:hover b{text-decoration:underline}
-.loglist .logrow > i{align-self:stretch;background:var(--fg4);border-radius:2px;margin:3px 0} .loglist .logrow.lv-error > i{background:var(--crit)} .loglist .logrow.lv-warn > i{background:var(--warn)}
+.loglist .logrow > i{align-self:stretch;background:var(--fg4);border-radius:2px;margin:3px 0} .loglist .logrow.lv-error > i{background:var(--crit)} .loglist .logrow.lv-warn > i{background:var(--warn-fill)}
 .loglist .logrow{border-top-color:color-mix(in srgb,var(--line) 60%,transparent)} .loglist .logrow small{color:var(--fg3);font-size:12px} .loglist .logrow > :nth-child(3){font-size:13px}
 .loglist .req{min-width:11ch;font:400 12px var(--f-mono);color:var(--fg2)} .loglist .req.crit{color:var(--crit-ink)} .loglist .took{min-width:72px;font-size:12px;color:var(--fg3);text-align:right}
 .loglist.plain .logrow{grid-template-columns:4px max-content var(--svc,104px) minmax(0,1fr)} .loglist.plain .req,.loglist.plain .took{display:none}

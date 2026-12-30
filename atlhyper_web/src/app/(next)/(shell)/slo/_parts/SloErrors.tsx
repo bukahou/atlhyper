@@ -69,7 +69,7 @@ function ErrorsBody({ d }: { d: SLODomainErrors }) {
           <p className="xs mut2">{fill(e.note4xx, { n: grouped(d.total4xx) })}</p>
           <StackedBars
             points={d.buckets.map((b) => ({ n4: b.errors4xx }))}
-            layers={[{ key: "n4", label: e.label4xx, color: "var(--warn)" }]}
+            layers={[{ key: "n4", label: e.label4xx, color: "var(--warn-fill)" }]}
             times={times}
             label={e.label4xx}
             empty={e.none4xx}

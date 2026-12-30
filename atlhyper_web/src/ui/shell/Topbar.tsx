@@ -48,7 +48,7 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
       </div>
       <EnvSwitch />
       <PopoverButton className="live" content={(close, anchor) => <FreshPop anchor={anchor} onClose={close} />}>
-        <i className="pulse" style={head.warn ? { color: "var(--warn)" } : undefined} />
+        <i className="pulse" style={head.warn ? { color: "var(--warn-fill)" } : undefined} />
         {head.kind === "live" || head.kind === "stale"
           ? fill(head.kind === "stale" ? s.staleAgo : s.live, { ago: ago(head.at, now, t.ui.time.ago) })
           : { unknown: s.liveUnknown, never: s.liveNever, clock_ahead: s.clockAhead }[head.kind]}

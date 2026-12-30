@@ -22,7 +22,7 @@ import { BlockBoundary } from "@/ui/states/BlockBoundary";
 export default function InfraPage() {
   const { t } = useI18n();
   const s = t.ui.infra;
-  useCrumbs([{ label: s.crumb }]);
+  useCrumbs([{ label: t.ui.shell.nav.infra }]);
   const { clusterId } = useCurrentCluster();
   const summary = useQuery(infraSummaryQuery(clusterId));
   const insight = useQuery(insightQuery("infra", clusterId));

@@ -34,7 +34,7 @@ export const homeJa: typeof homeZh = {
   unavailable: "このクラスターにはまだデータがないため、ブリーフを作成できません。",
   kpi: { rps: "外部リクエスト", failed: "失敗", p95: "P95" } as Record<string, string>,
   apps: { title: "アプリ", all: "依存マップ →", app: "アプリ", services: "サービス", rps: "リクエスト", status: "状態", unnamed: "その他", fine: "正常", one: "{name} が異常", troubled: "{n} 件が異常", unknown: "まだ判断できない", unsure: "ほか {n} 件はまだ判断できない", counted: "外から来たリクエスト（{names}）、{window}", empty: "{window}、サービスのトレースデータがありません。" },
-  machines: { title: "マシン", all: "インフラ →", some: "{n} 台のうち {shown} 台 →", machine: "マシン", memory: "メモリ", disk: "ディスク", outside: "外部", silent: "{at} から応答なし", off: "{at} から停止中", nodesMissing: "K8s ノードの値を取得できませんでした", empty: "マシンの値はまだありません。" },
+  machines: { title: "マシン", all: "ノードとマシン →", some: "{n} 台のうち {shown} 台 →", machine: "マシン", memory: "メモリ", disk: "ディスク", outside: "外部", silent: "{at} から応答なし", off: "{at} から停止中", nodesMissing: "K8s ノードの値を取得できませんでした", empty: "マシンの値はまだありません。" },
   recent: { title: "最近起きたこと", all: "すべて →", week: "直近 7 日で {n} 件 · すべて →", empty: "最近は何も起きていません。", over: "{d}後に回復", live: "未回復、{d}経過" },
   changes: { title: "最近の変更", aside: "すべて →", asideCount: "{window}で {n} 件 · すべて →", empty: "{window}に変更はありません。", routineOnly: "{window}はジョブの完了や自動スケールなど通常の動きのみ {n} 件 →", emptySince: "変更の記録はありません。このクラスタの監視は {at} に始まったため、それより前の変更は分かりません。" },
 };

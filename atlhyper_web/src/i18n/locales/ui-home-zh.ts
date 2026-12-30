@@ -33,7 +33,7 @@ export const homeZh = {
   unavailable: "还生成不了简报：这个集群还没有数据。",
   kpi: { rps: "对外请求", failed: "失败", p95: "P95" } as Record<string, string>,
   apps: { title: "应用", all: "依赖图 →", app: "应用", services: "服务", rps: "请求", status: "状态", unnamed: "其他", fine: "正常", one: "{name} 不正常", troubled: "{n} 个不正常", unknown: "还说不准", unsure: "另有 {n} 个还说不准", counted: "从外面进来的请求（{names}），{window}", empty: "{window}没有服务的链路数据。" },
-  machines: { title: "机器", all: "基础设施 →", some: "先列 {shown} 台，共 {n} 台 →", machine: "机器", memory: "内存", disk: "磁盘", outside: "外面", silent: "{at} 起没有声音", off: "{at} 起关着", nodesMissing: "K8s 节点的读数没取到", empty: "还没有机器的读数。" },
+  machines: { title: "机器", all: "节点与机器 →", some: "先列 {shown} 台，共 {n} 台 →", machine: "机器", memory: "内存", disk: "磁盘", outside: "外面", silent: "{at} 起没有声音", off: "{at} 起关着", nodesMissing: "K8s 节点的读数没取到", empty: "还没有机器的读数。" },
   recent: { title: "最近出过的事", all: "全部 →", week: "最近 7 天 {n} 起 · 全部 →", empty: "最近没有出过事。", over: "{d}后好了", live: "还没好，已经 {d}" },
   changes: { title: "最近的变更", aside: "全部 →", asideCount: "{window} {n} 条 · 全部 →", empty: "{window}没有变更。", routineOnly: "{window}只有作业跑成、自动伸缩这类平常事 {n} 条 →", emptySince: "没有变更的记录。{at} 才开始看这个集群，再往前有没有变更不知道。" },
 };

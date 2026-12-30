@@ -65,7 +65,7 @@ function Stats({ clusterId, tz, overview }: { clusterId: string; tz: string; ove
                 points={o.daily.map((x) => ({ warning: x.warning, critical: x.critical }))}
                 times={o.daily.map((x) => x.day)}
                 layers={[
-                  { key: "warning", label: s.daily.warning, color: "var(--warn)" },
+                  { key: "warning", label: s.daily.warning, color: "var(--warn-fill)" },
                   { key: "critical", label: legendCritical, color: "var(--crit)" },
                 ]}
                 label={s.daily.title}

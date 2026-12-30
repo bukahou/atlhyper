@@ -220,7 +220,7 @@ export const notifyJa: typeof notifyZh = {
     incident_risk: "{type} {target} のリスク異常",
     incident_problem: "{type} {target} {problem}",
     incident_condition: "{type} {target} アラート条件「{condition}」のしきい値超過",
-    agent_offline: "Station オフライン（{cluster}）",
+    agent_offline: "Station 応答なし（{cluster}）",
     telemetry_gap: "監視データが途絶（{cluster}）",
     clock_off: "クラスターの時計のずれ（{cluster}）",
     node_clock_off: "ノード {node} の時計のずれ（{cluster}）",

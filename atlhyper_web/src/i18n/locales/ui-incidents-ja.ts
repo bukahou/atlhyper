@@ -69,7 +69,7 @@ export const incidentsJa: typeof incidentsZh = {
       impacted: "影響あり",
       impactedWhat: "この件に集約",
       impactedMore: "ほかに影響あり {n} 件",
-      affected: "巻き添え",
+      affected: "影響先",
       affectedWhat: "インシデントなし",
       affectedMore: "ほかに巻き添え {n} 件",
       startedAt: "{time} 開始",

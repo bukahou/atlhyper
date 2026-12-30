@@ -100,7 +100,7 @@ export const machinesEn: typeof machinesZh = {
   page: {
     tag: "Outside the cluster",
     notFound: "There’s no machine called {name} under this cluster.",
-    back: "Back to infrastructure",
+    back: "Back to nodes and machines",
     silent: "No data for {span}; the last came at {at}. It may be switched off, cut off from the network, or its monitoring programs stopped; that can’t be told from here.",
     lastDisk: "Its disk was {pct}% full at that time.",
     attention: { failed: "Script {name} failed", failedCode: "Script {name} failed (exit code {code})", late: "Script {name} did not run on time", stopped: "Container {name} stopped", more: "{n} more" },

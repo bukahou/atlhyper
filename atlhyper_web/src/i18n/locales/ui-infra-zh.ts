@@ -4,8 +4,6 @@
 import { podReasonsZh } from "./pod-reasons";
 
 export const infraZh = {
-  crumb: "基础设施",
-  title: "基础设施",
   nodesTitle: "节点与机器",
   nodesDesc: "K8s 节点与不在 K8s 里的机器，有事的在前。",
   tabs: {
