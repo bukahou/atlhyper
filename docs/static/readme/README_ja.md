@@ -336,6 +336,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 | `secrets.existingSecret` | - | キーを生成せず、自分の Secret を使います |
 | `station.retention` | `168h` | トレース・ログ・メトリクスの保持期間。最初のインストールのときに決めます。あとから変えても効きません |
 | `station.clickhouse.persistence.size` | `20Gi` | トレース・ログ・メトリクスを保存するボリュームのサイズ。大きくすることだけができます（[アップグレード](#アップグレード)を参照） |
+| `station.clickhouse.holdInMemory` | `60s` | 新しいデータをボリュームに書く前に ClickHouse のメモリに置いておく時間です。`10s` から `5m` まで、`0s` ならすぐに書きます。置いている間も検索でき、通常の再起動では失われません。ClickHouse が強制終了されたときやノードの電源が落ちたときは、最大でこの時間分が失われます。すぐに書くと同じデータを何度も書き直すため、小容量の SSD が早く消耗します。外部の ClickHouse では使いません |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
 | `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | すでにある node_exporter を使います（[下](#すでにある-node_exporter-を使う)を参照） |
 | `agent.containerLogs.namespaces` | `[]` | コンテナの出力をログとして集める Namespace（[下](#コンテナのログを集める)を参照） |

@@ -335,6 +335,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `secrets.existingSecret` | - | 用自己的 Secret，不生成密钥 |
 | `station.retention` | `168h` | 链路、日志、指标留多久。第一次安装时设好，之后再改不起作用 |
 | `station.clickhouse.persistence.size` | `20Gi` | 存链路、日志、指标的卷有多大。只能加大，见[升级](#升级) |
+| `station.clickhouse.holdInMemory` | `60s` | 新到的数据先在 ClickHouse 的内存里留多久再写到卷上，`10s` 到 `5m`；`0s` 当场就写。留着的时候照样查得到，正常重启不丢；ClickHouse 被强行结束、节点断电时，最多丢这么久的。当场就写会把同样的数据反复重写，很磨小容量的固态盘。外接的 ClickHouse 不用它 |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库），必须给密码 |
 | `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 用已有的 node_exporter，见[下面](#用已有的-node_exporter) |
 | `agent.containerLogs.namespaces` | `[]` | 收哪些命名空间里容器打印的日志，见[下面](#收容器的日志) |

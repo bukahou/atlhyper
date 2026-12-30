@@ -3,6 +3,9 @@
 package config
 
 import (
+	"fmt"
+	"net"
+	"net/url"
 	"strings"
 	"time"
 
@@ -75,6 +78,38 @@ type ClickHouseConfig struct {
 	ScrapeCiliumDrops *bool `env:"STATION_SCRAPE_CILIUM_DROPS"`
 	// NodeAgents 各台节点上装了往这里送节点指标的 Agent，由安装包告诉本程序：一直没收到时才说得出是送不到，而不是没有装
 	NodeAgents bool `env:"AGENT_NODE_AGENTS_INSTALLED" envDefault:"false"`
+	// Hold 新到的数据在 ClickHouse 的内存里留多久再写到盘上，0 = 不留。没有给时见 HoldInMemory
+	Hold *time.Duration `env:"AGENT_CLICKHOUSE_HOLD"`
+}
+
+// 在内存里留多久
+const (
+	defaultHold  = time.Minute
+	shortestHold = 10 * time.Second
+	longestHold  = 5 * time.Minute // 异常断电时最多丢这么久的
+)
+
+// HoldInMemory 新到的数据在 ClickHouse 的内存里留多久，0 = 不留。没有给时只对自带的（在同一个 Pod 里、经本机地址连）留：
+// 别人的 ClickHouse 里不改表，那里也可能是多副本的
+func (c ClickHouseConfig) HoldInMemory() time.Duration {
+	if c.Hold != nil {
+		return *c.Hold
+	}
+	if address, err := url.Parse(c.Endpoint); err != nil || !isLoopback(address.Hostname()) {
+		return 0
+	}
+	return defaultHold
+}
+
+func isLoopback(host string) bool {
+	return host == "localhost" || net.ParseIP(host).IsLoopback()
+}
+
+func (c ClickHouseConfig) checkHold() error {
+	if c.Hold == nil || *c.Hold == 0 || *c.Hold >= shortestHold && *c.Hold <= longestHold {
+		return nil
+	}
+	return fmt.Errorf("AGENT_CLICKHOUSE_HOLD 是 %s：要么 0（不留），要么 %s 到 %s", *c.Hold, shortestHold, longestHold)
 }
 
 // NoLogNamespaces 一个命名空间都没设时安装包写的值：不会是命名空间的名字

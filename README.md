@@ -336,6 +336,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `secrets.existingSecret` | - | Use your own Secret instead of generated keys |
 | `station.retention` | `168h` | How long traces, logs and metrics are kept. Set it at the first installation; later changes have no effect |
 | `station.clickhouse.persistence.size` | `20Gi` | Size of the volume for traces, logs and metrics. It can only be increased, see [Upgrade](#upgrade) |
+| `station.clickhouse.holdInMemory` | `60s` | How long new data stays in the memory of ClickHouse before it is written to the volume, `10s` to `5m`; `0s` writes it at once. It can be queried all the time, and a normal restart loses nothing. When ClickHouse is killed or the node loses power, this much is lost. Writing at once rewrites the same data again and again, which wears out small SSDs. Not used with an external ClickHouse |
 | `station.clickhouse.enabled`, `station.clickhouse.externalEndpoint`, `station.clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
 | `agent.nodeExporter.enabled`, `agent.nodeExporter.existingAddress` | `true`, - | Use the node_exporter you already have, see [below](#use-the-node_exporter-you-already-have) |
 | `agent.containerLogs.namespaces` | `[]` | Namespaces whose containers' output is collected as logs, see [below](#collect-the-logs-of-containers) |

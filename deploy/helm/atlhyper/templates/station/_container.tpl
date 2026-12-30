@@ -44,6 +44,9 @@ Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没�
     {{- end }}
     - name: AGENT_CLICKHOUSE_DATABASE
       value: {{ .Values.station.clickhouse.database | quote }}
+    # 新到的数据先在 ClickHouse 的内存里留多久再写到盘上。外接的 ClickHouse 不改它的表
+    - name: AGENT_CLICKHOUSE_HOLD
+      value: {{ if $clickhouse }}{{ .Values.station.clickhouse.holdInMemory | quote }}{{ else }}"0s"{{ end }}
     {{- if $clickhouse }}
     {{- /* 一条查询最多用 ClickHouse 内存上限的一半：到了只有这一条失败，别的照常 */}}
     {{- with ((.Values.station.clickhouse.resources).limits).memory }}

@@ -95,7 +95,8 @@ func (k *Keeper) Run(ctx context.Context) {
 
 func (k *Keeper) round(ctx context.Context) {
 	now := k.now()
-	if len(k.flushed) < len(tables) && (now.Sub(k.started) < settling || now.Sub(k.looked) >= lookLater) {
+	hurry := k.hold > 0 && now.Sub(k.started) < settling
+	if len(k.flushed) < len(tables) && (hurry || now.Sub(k.looked) >= lookLater) {
 		k.looked = now
 		if err := k.Arrange(ctx); err != nil && ctx.Err() == nil {
 			k.complain("内存表还没有搭好，新数据照旧直接写到盘上", err)
@@ -158,6 +159,12 @@ func (k *Keeper) Arrange(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var changed []string
+	defer func() {
+		if len(changed) > 0 {
+			k.log.Info("改了新数据写在哪里", "先在内存里留", k.hold.String(), "表", strings.Join(changed, ","))
+		}
+	}()
 	for _, table := range tables {
 		if _, ready := k.flushed[table]; ready {
 			continue
@@ -170,7 +177,7 @@ func (k *Keeper) Arrange(ctx context.Context) error {
 			if err := k.alone(ctx, steps); err != nil {
 				return fmt.Errorf("%s: %w", table, err)
 			}
-			k.log.Info("内存表", "表", table, "放在前面", k.hold > 0)
+			changed = append(changed, table)
 		}
 		k.flushed[table] = k.now()
 	}
@@ -234,6 +241,11 @@ func steps(engines map[string]string, table string, inMemory bool) (statements [
 	switch {
 	case front == "":
 		return nil, false
+	case front != memoryEngine && back == memoryEngine: // 建了内存表、还没有换过来：里面是空的
+		statements = append(statements, "DROP TABLE "+table+StoreSuffix+" SYNC")
+		if inMemory {
+			statements = append(statements, putInFront(table)...)
+		}
 	case inMemory && front != memoryEngine && back == "":
 		statements = append(statements, putInFront(table)...)
 	case !inMemory && front == memoryEngine:
