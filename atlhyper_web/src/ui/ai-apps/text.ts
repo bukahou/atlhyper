@@ -18,8 +18,8 @@ export function useGenAIText() {
     labelOf,
     /** 服务 · 环境 · 用途（与用途表同一个写法） */
     fullLabelOf: (u: GenAIUse) => fullUseLabel(u, labelOf(u), a.otherUse),
-    /** 用途下面那行小字 */
-    noteOf: (u: GenAIUse) => (u.agent ? (a.kindNotes[u.agent] ?? "") : a.entryNote),
+    /** 用途下面那行小字：AtlHyper 自己的几种什么时候会跑 */
+    noteOf: (u: GenAIUse) => a.kindNotes[u.agent] ?? "",
     reason: (code: string) => a.reasons[code] ?? code,
     duration: (ms: number) => msText(ms, t.ui.services.units),
   };

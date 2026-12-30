@@ -21957,7 +21957,19 @@ components:
       - tokens
       - errors
       - heaviest
+      - p50Ms
+      - p95Ms
       properties:
+        p50Ms:
+          type: number
+          format: double
+          nullable: true
+          description: 一次调用一般花多久（毫秒）；没有调用时为 null
+        p95Ms:
+          type: number
+          format: double
+          nullable: true
+          description: 一次调用的 P95（毫秒）；没有调用时为 null
         calls:
           type: integer
         services:
@@ -21982,7 +21994,17 @@ components:
       - inputNew
       - output
       - calls
+      - failed
+      - p95Ms
       properties:
+        failed:
+          type: integer
+          description: 这一桶里没做完的调用
+        p95Ms:
+          type: number
+          format: double
+          nullable: true
+          description: 这一桶里的调用花多久（P95，毫秒）；没有调用时为 null
         at:
           type: string
           format: date-time
@@ -22126,12 +22148,17 @@ components:
     GenAITools:
       type: object
       additionalProperties: false
-      required: [items, traces, mcpCounted, mcpUnavailable, reusedConclusions]
+      required: [items, unused, traces, mcpCounted, mcpUnavailable, reusedConclusions]
       description: 「按工具」一栏：每个工具在这段时间里用得怎样。数取自汇总已经查到的那一份链路，经 MCP 的调用取自审计
       properties:
         items:
           type: array
-          description: 用得多的在前；AtlHyper 现在的工具没被用过的也列（calls 为 0），筛了别的服务时不列
+          description: 用过的，用得多的在前
+          items:
+            $ref: '#/components/schemas/GenAIToolItem'
+        unused:
+          type: array
+          description: AtlHyper 现在的工具里这段时间没被用过的（calls 为 0）；筛了别的服务时为空
           items:
             $ref: '#/components/schemas/GenAIToolItem'
         traces:
@@ -29554,7 +29581,7 @@ components:
       - runtime.pools_none
       - aiapps.none
       - aiapps.not_instrumented
-      - aiapps.total
+      - aiapps.last
       - aiapps.errors
       - aiapps.ok
       - aiapps.truncated

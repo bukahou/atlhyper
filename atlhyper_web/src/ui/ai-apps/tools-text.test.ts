@@ -10,7 +10,7 @@ const item = (over: Partial<GenAIToolItem>): GenAIToolItem => ({
   name: "query_cluster", service: "atlhyper-controller", namespace: "ns", environment: "dev", kind: "current", mcp: true, calls: 6, errors: [], errorCount: 0,
   p50Ms: 100, p95Ms: 1400, avgResultChars: 1400, uses: [], perInvestigation: 1.3, investigations: 3, usedIn: 2, ...over,
 });
-const tools = (over: Partial<GenAITools>): GenAITools => ({ items: [item({})], traces: "ok", mcpCounted: true, mcpUnavailable: false, reusedConclusions: null, ...over });
+const tools = (over: Partial<GenAITools>): GenAITools => ({ items: [item({})], unused: [], traces: "ok", mcpCounted: true, mcpUnavailable: false, reusedConclusions: null, ...over });
 
 describe("按工具一栏的文字", () => {
   it("哪种用途在用：用途的叫法与次数，经 MCP 的写 MCP", () => {

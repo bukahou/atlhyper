@@ -104,6 +104,15 @@ type GenAIDailyUsage struct {
 	EntrySpan   string `json:"entrySpan"`
 	Calls       int    `json:"calls"`
 	Tokens      int64  `json:"tokens"`
+	// Last 这一天里最后一次调用；旧版 Station 不带时为 nil
+	Last *GenAILastCall `json:"last,omitempty"`
+}
+
+// GenAILastCall 一次调用：什么时候开始的、是哪一段
+type GenAILastCall struct {
+	At      time.Time `json:"at"`
+	TraceID string    `json:"traceId"`
+	SpanID  string    `json:"spanId"`
 }
 
 // GenAISpan 一次调用里的一段（同一个服务在这条链路里的段）

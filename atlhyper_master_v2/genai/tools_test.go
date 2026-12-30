@@ -1,6 +1,7 @@
 package genai
 
 import (
+	"slices"
 	"context"
 	"encoding/json"
 	"errors"
@@ -48,7 +49,7 @@ func toolsFixture() *apm.GenAICallList {
 
 func toolNamed(t *testing.T, tools *model.GenAITools, name string) model.GenAIToolItem {
 	t.Helper()
-	for _, it := range tools.Items {
+	for _, it := range slices.Concat(tools.Items, tools.Unused) {
 		if it.Name == name {
 			return it
 		}
@@ -96,6 +97,9 @@ func TestBuildTools(t *testing.T) {
 	if ql.Calls != 4 || ql.ErrorCount != 1 || !ql.Errors[0].Returned || *ql.PerInvestigation != 0 || ql.UsedIn != 0 || *ql.P95Ms != 40 {
 		t.Errorf("只经 MCP 用过的：%+v", ql)
 	}
+	if len(got.Unused) != 1 || slices.ContainsFunc(got.Items, func(it model.GenAIToolItem) bool { return it.Calls == 0 }) {
+		t.Errorf("没被用过的另放：%d 个", len(got.Unused))
+	}
 	df := toolNamed(t, got, "draw_figure")
 	if df.Calls != 0 || df.P50Ms != nil || df.P95Ms != nil || df.AvgResultChars != nil || df.MCP || df.Uses == nil || df.Errors == nil || *df.PerInvestigation != 0 {
 		t.Errorf("没被用过的也列，快慢与大小是不知道：%+v", df)
@@ -116,12 +120,12 @@ func TestBuildTools(t *testing.T) {
 func TestBuildTools_Filter(t *testing.T) {
 	mcp := []model.GenAIMCPCall{{Tool: "query_logs", DurationMs: 40, Count: 3}}
 	got := BuildTools(toolsFixture(), true, model.GenAIUsesFilter{Service: "assistant"}, selfService, ownTools(), mcp)
-	if len(got.Items) != 1 || got.Items[0].Name != "search_docs" || got.MCPCounted {
+	if len(got.Items) != 1 || len(got.Unused) != 0 || got.Items[0].Name != "search_docs" || got.MCPCounted {
 		t.Errorf("筛别的服务：%+v", got)
 	}
 	env := "dev"
 	got = BuildTools(toolsFixture(), true, model.GenAIUsesFilter{Service: selfService.Name, Namespace: selfService.Namespace, Env: &env}, selfService, ownTools(), mcp)
-	if len(got.Items) != 5 || !got.MCPCounted || toolNamed(t, got, "query_logs").Calls != 3 {
+	if len(got.Items) != 4 || len(got.Unused) != 1 || !got.MCPCounted || toolNamed(t, got, "query_logs").Calls != 3 {
 		t.Errorf("筛 AtlHyper 自己：%+v", got.Items)
 	}
 	got = BuildTools(toolsFixture(), true, model.GenAIUsesFilter{Model: "m1"}, selfService, ownTools(), mcp)
@@ -139,7 +143,7 @@ func TestBuildTools_UnknownIsNotZero(t *testing.T) {
 	if got := BuildTools(old, true, model.GenAIUsesFilter{}, selfService, ownTools(), nil); got.Traces != model.GenAIToolTracesOutdated {
 		t.Errorf("旧版 Agent：%s", got.Traces)
 	}
-	if got := BuildTools(&apm.GenAICallList{}, false, model.GenAIUsesFilter{}, selfService, ownTools(), nil); got.Traces != model.GenAIToolTracesNone || len(got.Items) != 3 || got.Items[0].PerInvestigation != nil {
+	if got := BuildTools(&apm.GenAICallList{}, false, model.GenAIUsesFilter{}, selfService, ownTools(), nil); got.Traces != model.GenAIToolTracesNone || len(got.Items) != 0 || len(got.Unused) != 3 || got.Unused[0].PerInvestigation != nil {
 		t.Errorf("没有自己的链路：%+v", got)
 	}
 	// 接了链路、这段时间没有调用：就是没调过

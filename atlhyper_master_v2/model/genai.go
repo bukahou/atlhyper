@@ -63,6 +63,9 @@ type GenAIUsesSummary struct {
 	Tokens   GenAITokenSum  `json:"tokens"`
 	Errors   int            `json:"errors"`
 	Heaviest *GenAIHeaviest `json:"heaviest"`
+	// P50Ms、P95Ms 一次调用花多久；没有调用时为 nil
+	P50Ms *float64 `json:"p50Ms"`
+	P95Ms *float64 `json:"p95Ms"`
 }
 
 // GenAIBucket 每个时间桶的 token（输入分「来自缓存」与「新的」）
@@ -72,6 +75,9 @@ type GenAIBucket struct {
 	InputNew  int64  `json:"inputNew"`
 	Output    int64  `json:"output"`
 	Calls     int    `json:"calls"`
+	Failed    int    `json:"failed"` // 其中没做完的
+	// P95Ms 这一桶里的调用花多久；没有调用时为 nil
+	P95Ms *float64 `json:"p95Ms"`
 }
 
 // GenAIDailySeries 一种用途最近每天的 token（与 GenAIDaily.Days 一一对应）

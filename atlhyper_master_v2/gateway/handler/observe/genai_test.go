@@ -87,8 +87,11 @@ func TestGenAI_Responses(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s：%d %s", c.path, rec.Code, rec.Body)
 		}
-		// 用量页的结论按钮是去看某一次调用，用编号就能定位，不另给名字
-		contract.AssertResponse(t, http.MethodGet, c.spec, http.StatusOK, rec.Body.Bytes(), "insight.actions[].target.name")
+		// 用量页的结论在有调用时只有一句；没有调用时的补充句与按钮在 genai 包里测
+		contract.AssertResponse(t, http.MethodGet, c.spec, http.StatusOK, rec.Body.Bytes(), "insight.detail[].code", "insight.detail[].params",
+			"insight.actions[].code", "insight.actions[].target", "insight.actions[].target.kind", "insight.actions[].target.ref", "insight.actions[].target.name", "tools.unused[].errors[].code", "tools.unused[].errors[].count", "tools.unused[].errors[].returned",
+			"tools.unused[].uses[].calls", "tools.unused[].uses[].use", "tools.unused[].uses[].use.agent", "tools.unused[].uses[].use.entry", "tools.unused[].uses[].use.environment",
+			"tools.unused[].uses[].use.key", "tools.unused[].uses[].use.namespace", "tools.unused[].uses[].use.service")
 	}
 }
 

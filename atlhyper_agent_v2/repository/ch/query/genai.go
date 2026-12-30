@@ -247,7 +247,7 @@ func toolUsesOf(raw [][]any) ([]apm.GenAIToolUse, error) {
 	return out, nil
 }
 
-// buildGenAIDailyQuery 每天每个用途的调用次数与 token：按 opts.TZ 的日历切天（空 = UTC），时区作为参数传
+// buildGenAIDailyQuery 每天每个用途的调用次数、token 与最后一次调用：按 opts.TZ 的日历切天（空 = UTC），时区作为参数传
 func buildGenAIDailyQuery(opts repository.GenAIQueryOptions) (string, []any) {
 	calls, callArgs := buildGenAICallsQuery(opts)
 	tz := opts.TZ
@@ -256,7 +256,8 @@ func buildGenAIDailyQuery(opts repository.GenAIQueryOptions) (string, []any) {
 	}
 	q := fmt.Sprintf(`
 		SELECT toDate(startedAt, ?) AS day, ServiceName, namespace, environment, agentName, if(agentName = '', entrySpan, '') AS entry,
-		       count() AS calls, sum(tin + tout) AS tokens
+		       count() AS calls, sum(tin + tout) AS tokens,
+		       max(startedAt) AS lastAt, argMax(TraceId, startedAt) AS lastTrace, argMax(callSpan, startedAt) AS lastSpan
 		FROM (%s)
 		GROUP BY day, ServiceName, namespace, environment, agentName, entry
 		ORDER BY day
@@ -277,10 +278,11 @@ func (r *genaiRepository) DailyUsage(ctx context.Context, opts repository.GenAIQ
 	for rows.Next() {
 		var d apm.GenAIDailyUsage
 		var calls uint64
-		if err := rows.Scan(&d.Day, &d.Service, &d.Namespace, &d.Environment, &d.Agent, &d.EntrySpan, &calls, &d.Tokens); err != nil {
+		var last apm.GenAILastCall
+		if err := rows.Scan(&d.Day, &d.Service, &d.Namespace, &d.Environment, &d.Agent, &d.EntrySpan, &calls, &d.Tokens, &last.At, &last.TraceID, &last.SpanID); err != nil {
 			return nil, fmt.Errorf("读大模型每天的用量: %w", err)
 		}
-		d.Calls = int(calls)
+		d.Calls, d.Last = int(calls), &last
 		d.Day = d.Day.UTC()
 		out = append(out, d)
 	}

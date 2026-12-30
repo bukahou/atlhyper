@@ -32,3 +32,10 @@
 /* 接入体检的一览：上面点一样只看缺它的；手机上一个服务两三行，不横着滚 */
 .conf-keys{padding:0 16px 12px} .conf-keys .chip small{color:var(--fg3)}
 @media(max-width:760px){.svc-head > small{white-space:normal} .conf-list .tbl{min-width:0;--cols:minmax(0,1fr) auto!important} .conf-list .tr.th{display:none} .conf-list .tr{height:auto;row-gap:5px;padding-block:11px} .conf-list .tr > :nth-child(1){grid-column:1/-1} .conf-list:not(.no-gaps) .tr > :nth-child(2){grid-column:1/-1}}
+/* AI 应用：三张数字图的头一行不折，柱子对得齐；用途写成服务加用途 */
+.fig .cc-hd{flex-wrap:nowrap} .fig .cc-hd > div{min-width:0} .fig .cc-hd span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.use-name{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-width:0} .use-name .svc{flex:none;max-width:100%} .uses-list .num i{display:none;font-style:normal;color:var(--fg3)}
+@media(max-width:760px){.uses-list .tbl,.calls-list .tbl,.tool-list .tbl{min-width:0} .uses-list .tr.th,.calls-list .tr.th{display:none} .uses-list .tr,.calls-list .tr{height:auto;row-gap:5px;padding-block:11px}
+.uses-list .tbl{--cols:repeat(3,minmax(0,1fr))!important} .uses-list .tr > :nth-child(1),.uses-list .tr > :nth-child(8){grid-column:1/-1} .uses-list .tr > :nth-child(8){text-align:left} .uses-list .tr > :nth-child(2),.uses-list .tr > :nth-child(4),.uses-list .tr > :nth-child(7),.uses-list .sp svg{display:none} .uses-list .num i{display:block;font-size:11.5px} .uses-list .tr > :nth-child(3) .sp{display:block}
+.calls-list .tbl{--cols:auto minmax(0,1fr) auto!important} .calls-list .tr > :nth-child(2){grid-column:2/-1} .calls-list .tr > :nth-child(3),.calls-list .tr > :nth-child(4){display:none} .calls-list .tr > :nth-child(5){grid-column:1/3}
+.tool-list .tbl{--cols:minmax(0,1.4fr) 64px minmax(0,1fr)!important} .tool-list .tr > :nth-child(n+3):not(:nth-child(7)){display:none}}
