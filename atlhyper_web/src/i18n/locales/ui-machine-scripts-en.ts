@@ -3,6 +3,7 @@ import type { machineScriptsZh } from "./ui-machine-scripts-zh";
 
 export const machineScriptsEn: typeof machineScriptsZh = {
   title: "Scripts",
+  openLogs: "See its logs",
   count: "{n} {n|script|scripts}",
   failed: "{n} failed",
   late: "{n} did not run",
@@ -12,6 +13,8 @@ export const machineScriptsEn: typeof machineScriptsZh = {
   kind: { timer: "systemd timer", cron: "cron" },
   asUser: "user {user}",
   empty: "No scripts of your own seen yet. Timers of systemd need no change and show up by themselves; for a script in cron, add the line below.",
+  oldInstall: "An earlier version is installed on this machine. Run the command above again to see its scripts.",
+  oldInstallAsk: "An earlier version is installed on this machine. Its scripts show up once the command is run again; an administrator can get it.",
   builtin: "{n} {n|timer|timers} that came with the system, none failed",
   builtinTag: "came with the system",
   how: "To see a script from cron here, put this in front of the command in its line. Pick any name; the script itself does not change.",
@@ -30,7 +33,7 @@ export const machineScriptsEn: typeof machineScriptsZh = {
     first_day: "Not watched for a whole day yet, so a missing run is not reported",
     first_weekend: "Not judged during its first weekend; it may not run on weekends",
     paused: "",
-    quiet: "",
+  quiet: "",
     builtin: "",
     no_reading: "",
   },

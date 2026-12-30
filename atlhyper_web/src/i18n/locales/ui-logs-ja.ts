@@ -35,5 +35,5 @@ export const logsJa: typeof logsZh = {
     resume: "最新に戻る",
     capped: "さかのぼれるのは {max} 件までです。それより前は時間範囲を狭めるか絞り込んでください。",
   },
-  fields: { service: "サービス", namespace: "名前空間", pod: "Pod", container: "コンテナ", time: "時刻", timeUtc: "時刻（UTC 原文）", scope: "発生元", trace: "属するリクエスト", attributes: "フィールド" },
+  fields: { machine: "クラスター外のマシン", service: "サービス", namespace: "名前空間", pod: "Pod", container: "コンテナ", time: "時刻", timeUtc: "時刻（UTC 原文）", scope: "発生元", trace: "属するリクエスト", attributes: "フィールド" },
 };

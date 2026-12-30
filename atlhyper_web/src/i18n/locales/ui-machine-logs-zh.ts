@@ -12,11 +12,17 @@ export const machineLogsZh = {
   refresh: "刷新",
   shown: "到 {to} 为止共 {n} 条",
   dropped: "最近一小时有 {n} 行（{size}）没有存下来：一台机器每分钟最多存 {limit}。",
+  /** 只看一个来源、一条都没有时：没有选、收着但没有输出 */
+  none: {
+    off: { journal: "这台机器没有选要收系统日志。", container: "这台机器没有选要看 Docker，容器的日志没有收。", file: "这台机器没有点名要收的日志文件。" } satisfies Record<MachineLogEntry["source"], string>,
+    quiet: "收着的，这段时间它没有输出。装之前的日志不会补。",
+    quietWarnings: "收着的，这段时间它没有要紧的：系统日志现在只收警告以上的，正常跑完的不会有。装之前的日志不会补。",
+  },
   recent: {
     title: "最近的错误日志",
     count: "24 小时里 {n} 条",
     all: "看全部日志",
     empty: "24 小时里没有错误日志。",
-    off: "这台机器没有选要收日志。在「改收什么」里加上，再跑一次命令。",
+    off: "这台机器没有选要收日志。",
   },
 };

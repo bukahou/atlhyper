@@ -17,6 +17,7 @@ import { Card } from "@/ui/primitives/layout";
 import { Empty } from "@/ui/primitives/layout";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { namespaceText } from "@/ui/services/outside";
 
 type Watch = NonNullable<OverviewBrief["calm"]>["watch"];
 type Item = Watch["items"][number];
@@ -25,8 +26,9 @@ const keyOf = (x: Item) => x.host || `${x.type}/${x.namespace}/${x.name}`;
 
 /** 服务到服务详情，工作负载到资源页，其余同事件成员的去处；没有页面的只写名字 */
 function Subject({ item: x }: { item: Item }) {
+  const { t } = useI18n();
   const href = x.type === "service" && x.namespace ? paths.service(x.namespace, x.name) : objectHref(x.type, x.namespace, x.name, x.host);
-  const label = x.host || (x.namespace && x.type !== "node" ? `${x.namespace}/${x.name}` : x.name);
+  const label = x.host || (x.namespace && x.type !== "node" ? `${namespaceText(x.namespace, t.ui.services)}/${x.name}` : x.name);
   return href ? <UiLink href={href}>{label}</UiLink> : <span>{label}</span>;
 }
 

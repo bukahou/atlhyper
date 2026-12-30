@@ -18,6 +18,8 @@ import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
 import { SamplingTag } from "./SamplingTag";
 import { distinguishText } from "./distinguish";
+import { namespaceText } from "./outside";
+import { OutsideTag } from "./OutsideTag";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 
@@ -70,7 +72,7 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
                 {compact ? (
                   <span className="two">
                     <b>{r.name}</b>
-                    <small>{r.namespace}</small>
+                    <small>{namespaceText(r.namespace, s)}</small>
                   </span>
                 ) : (
                   <b>{r.name}</b>
@@ -79,9 +81,10 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
                 {compact && distinguishText(r, s) && <Tag line>{distinguishText(r, s)}</Tag>}
                 {r.incidentId && <Tag tone="crit">{s.root}</Tag>}
                 <SamplingTag sampling={r.sampling} />
+                {!compact && <OutsideTag outside={r.outside} plain />}
               </span>
             ),
-            namespace: <span className="mut2">{r.namespace}</span>,
+            namespace: <span className="mut2" title={namespaceText(r.namespace, s)}>{namespaceText(r.namespace, s)}</span>,
             env: r.environment ? <Tag line>{r.environment}</Tag> : <span className="mut2">{s.env.unlabeled}</span>,
             rps: <SparkValue values={r.series.rps}>{rpsText(r.rps, s.units.perSec)}</SparkValue>,
             error: <span className={r.errorsHigh || worse("errors") ? `num over ${tone}` : "num"}>{r.errorPct}%</span>,

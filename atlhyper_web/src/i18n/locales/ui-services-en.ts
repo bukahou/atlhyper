@@ -35,6 +35,14 @@ export const servicesEn: typeof servicesZh = {
     both: "{namespace} · {env}",
     required: "This service has data in several environments. Pick one first (requests from different environments aren’t combined).",
   },
+  outside: {
+    namespace: "outside machines",
+    namespaceOf: "{namespace} (outside machines)",
+    on: "On machines outside the cluster:",
+    unknown: "On a machine outside the cluster",
+    hint: "It runs on machines outside Kubernetes, so there are no Pods, releases or restarts",
+    machine: "Outside machine",
+  },
   k8s: {
     runsIn: "runs in {namespace}",
     via: "K8s Service: {name}",

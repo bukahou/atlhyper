@@ -1,18 +1,19 @@
 "use client";
 
-/** 收什么：指标与脚本一直收，系统日志选到哪一级，Docker 要不要，另外的日志文件一行一条。加一台与改收什么共用 */
+/** 收什么：指标与脚本一直收，系统日志选到哪一级，Docker 要不要，应用的链路要不要，另外的日志文件一行一条。加一台与改收什么共用 */
 import type { MachineCollect } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
 import type { FieldProblem } from "@/lib/field-problem";
 import { fill } from "@/ui/format/template";
 import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
-import { DOCKER_TAKES } from "./collect-text";
+import { APPS_TAKE, DOCKER_TAKES } from "./collect-text";
 
 /** files 是输入框里的原样文字：改的时候不能一边打字一边把空行吃掉 */
 export interface CollectDraft {
   logs: MachineCollect["logs"];
   docker: boolean;
+  apps: boolean;
   files: string;
 }
 
@@ -35,6 +36,13 @@ export function CollectFields({ value, onChange, problem }: { value: CollectDraf
         <span>
           {s.docker}
           <small className="mut2" style={{ display: "block" }}>{fill(s.dockerHint, DOCKER_TAKES)}</small>
+        </span>
+      </label>
+      <label className="row sm">
+        <input type="checkbox" checked={value.apps} onChange={(e) => onChange({ ...value, apps: e.target.checked })} />
+        <span>
+          {s.apps}
+          <small className="mut2" style={{ display: "block" }}>{fill(s.appsHint, APPS_TAKE)}</small>
         </span>
       </label>
       <Field label={s.files} hint={s.filesHint}>

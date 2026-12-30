@@ -35,6 +35,14 @@ export const servicesJa: typeof servicesZh = {
     both: "{namespace} · {env}",
     required: "このサービスは複数の環境でデータがあります。環境を選んでください（環境ごとに分けて集計します）。",
   },
+  outside: {
+    namespace: "クラスター外のマシン",
+    namespaceOf: "{namespace}（クラスター外）",
+    on: "クラスター外のマシン：",
+    unknown: "クラスター外のマシン",
+    hint: "K8s の外のマシンで動いているため、Pod・リリース・再起動はありません",
+    machine: "クラスター外のマシン",
+  },
   k8s: {
     runsIn: "{namespace} で稼働",
     via: "K8s Service：{name}",

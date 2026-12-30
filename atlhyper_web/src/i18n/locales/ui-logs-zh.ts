@@ -33,5 +33,5 @@ export const logsZh = {
     resume: "回到最新",
     capped: "最多往前翻到 {max} 条；更早的请缩小时间范围或加筛选。",
   },
-  fields: { service: "服务", namespace: "命名空间", pod: "Pod", container: "容器", time: "时间", timeUtc: "时间（UTC 原文）", scope: "来源", trace: "所在请求", attributes: "字段" },
+  fields: { machine: "外面的机器", service: "服务", namespace: "命名空间", pod: "Pod", container: "容器", time: "时间", timeUtc: "时间（UTC 原文）", scope: "来源", trace: "所在请求", attributes: "字段" },
 };

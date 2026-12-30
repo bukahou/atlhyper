@@ -13,6 +13,7 @@ import { Btn, Dot, Meter, Tag, type Tone } from "@/ui/primitives/basic";
 import { Kv } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";
 import { distinguishText, mapNodeName } from "@/ui/services/distinguish";
+import { OutsideTag } from "@/ui/services/OutsideTag";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 
@@ -58,6 +59,7 @@ export function MapSide({ graph, selected }: { graph: ServiceMapView; selected: 
             ]}
           />
         )}
+        <OutsideTag outside={n.outside} />
         {n.kind === "service" && n.namespace && (
           <Btn small icon="right" href={paths.service(n.namespace, n.name, undefined, n.environment || undefined)}>
             {s.graph.side.open}

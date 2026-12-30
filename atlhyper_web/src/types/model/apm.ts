@@ -51,6 +51,7 @@ interface SpanResource {
   deploymentName?: string;
   namespaceName?: string;
   clusterName?: string;
+  machineName?: string;
 }
 
 interface SpanEvent {

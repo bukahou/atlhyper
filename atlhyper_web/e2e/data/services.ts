@@ -6,7 +6,7 @@ import { ago, DAY, HOUR, lastHour, MINUTE, NOW, rise, timeline, wave } from "./t
 type Row = Schemas["ServiceRow"];
 
 const service = (name: string, rps: number, p95Ms: number, errorPct: number, code: string, tone: Schemas["ViewStatus"]["tone"], over: Partial<Row> = {}): Row => ({
-  environment: "prod", distinguishBy: "", incidentId: "", release: null, alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6, sampling: null,
+  environment: "prod", distinguishBy: "", incidentId: "", release: null, alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6, sampling: null, outside: null,
   k8s: { namespace: "shop", kind: "Deployment", workload: name, basis: "pod" }, pods: { ready: 3, total: 3 }, series: { rps: wave(30, rps, rps * 0.1), p95Ms: code === "slow" ? rise(30, 230, p95Ms, 10) : wave(30, p95Ms, p95Ms * 0.1) }, status: { tone, code },
   errorsHigh: code === "failing", latencyHigh: code === "slow", ...over,
 });
@@ -61,7 +61,7 @@ export const checkoutDetail: Schemas["ServiceDetailView"] = {
 };
 
 const node = (id: string, kind: Schemas["ServiceMapView"]["nodes"][number]["kind"], tier: Schemas["ServiceMapView"]["nodes"][number]["tier"], depth: number, tone: Schemas["ViewStatus"]["tone"], code: string, over: object = {}): Schemas["ServiceMapView"]["nodes"][number] => ({
-  id, kind, tier, depth, name: id, namespace: kind === "database" ? "data" : "shop", environment: "prod", distinguishBy: "", nodeNames: ["node-1", "node-2"], incidentId: "", rps: 40, errorPct: 0.3, p95Ms: 120, status: { tone, code }, ...over,
+  id, kind, tier, depth, name: id, namespace: kind === "database" ? "data" : "shop", environment: "prod", distinguishBy: "", nodeNames: ["node-1", "node-2"], outside: null, incidentId: "", rps: 40, errorPct: 0.3, p95Ms: 120, status: { tone, code }, ...over,
 });
 const edge = (source: string, target: string, tone: Schemas["ViewStatus"]["tone"], over: object = {}): Schemas["ServiceMapView"]["edges"][number] => ({ source, target, rps: 30, timeSharePct: 20, tone, onIncidentPath: false, idle: false, ...over });
 

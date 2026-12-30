@@ -12,6 +12,8 @@ import { useNow } from "@/ui/hooks/useNow";
 import { collectText } from "@/ui/machines/collect-text";
 import { Card, Kv } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { ChangeCollect } from "@/ui/machines/ChangeCollect";
+import { useCan } from "@/hooks/useCan";
 
 export function MachineAbout({ query }: { query: UseQueryResult<MachineDetail> }) {
   const { t } = useI18n();
@@ -32,7 +34,7 @@ export function MachineAbout({ query }: { query: UseQueryResult<MachineDetail> }
                 [s.page.rows.hardware, hardware.checks === 0 ? none : hardware.issues.length === 0 ? fill(s.page.hardwareGood, { checks: hardware.checks }) : <HardwareIssues key="h" issues={hardware.issues} />],
                 [s.page.rows.uptime, node?.uptime ? spanText(node.uptime, t.ui.about.duration) : none],
                 [s.page.rows.last, ago(m.lastSeenAt, now, t.ui.time.ago) || none],
-                [s.collect.title, collectText(m.collect, t)],
+                [s.collect.title, <Collected key="c" machine={m} />],
                 [s.page.rows.added, shortDate(m.createdAt, now)],
                 [s.page.rows.sometimesOff, m.sometimesOff ? s.page.yes : s.page.no],
               ]}
@@ -41,6 +43,18 @@ export function MachineAbout({ query }: { query: UseQueryResult<MachineDetail> }
         )}
       </QueryBlock>
     </Card>
+  );
+}
+
+/** 收着什么，旁边就能改 */
+function Collected({ machine: m }: { machine: MachineDetail["machine"] }) {
+  const { t } = useI18n();
+  const canManage = useCan()("clusters.manage");
+  return (
+    <span className="two">
+      <span>{collectText(m.collect, t)}</span>
+      {canManage && <span><ChangeCollect machine={m} /></span>}
+    </span>
   );
 }
 

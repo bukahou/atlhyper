@@ -12,7 +12,7 @@ import { Tag } from "@/ui/primitives/basic";
 export function ServiceK8sTag({ service }: { service: ServiceDetailView["service"] }) {
   const { t } = useI18n();
   const s = t.ui.services.k8s;
-  if (!service.traced) return null; // 没有链路数据的就是 K8s Service 本身
+  if (!service.traced || service.outside) return null; // 没有链路数据的就是 K8s Service 本身
   if (!service.k8s) return <Tag>{s.none}</Tag>;
   if (service.k8s.namespace === service.namespace) return null;
   return (

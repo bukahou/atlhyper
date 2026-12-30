@@ -22,7 +22,7 @@ export const machineContainersZh = {
   /** 详情页那张表上面的一句 */
   line: {
     ok: "",
-    off: "这台机器没有选要看 Docker。在「改收什么」里加上，再跑一次命令。",
+    off: "这台机器没有选要看 Docker。",
     missing: "装的时候 Docker 没有在跑，或没有装。起来以后再跑一次命令。",
     denied: "用不了这台机器上 Docker 的套接字，看不了容器。",
     waiting: "还没有收到容器的数据，装好以后一两分钟就有。",
@@ -30,6 +30,7 @@ export const machineContainersZh = {
   } satisfies Record<Machine["docker"], string>,
   empty: "Docker 在跑，现在一个容器都没有。",
   hint: "停了的只说平时一直开着的：停下 5 分钟没有起来、也没有删掉。是自己退出的还是有人停的，从这里分不出来。",
+  openLogs: "看它的日志",
   quiet: "不提醒",
   menu: "管理容器 {name}",
   turnQuiet: "不再提醒这个容器",

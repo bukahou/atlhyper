@@ -62,11 +62,6 @@ type ServiceRow struct {
 	AlsoServices []string `json:"alsoServices"`
 }
 
-// ServiceOutside 一个服务跑在外面的哪几台机器上
-type ServiceOutside struct {
-	Machines []string `json:"machines"` // 登记的名字，按名字排；闲着、主控刚重启时可能不知道，为空数组
-}
-
 // ServiceSeries 与列表同一个时间窗的分桶曲线（约 30 点，桶长见 ServiceListView.SeriesStepSeconds；没有时为空数组）
 type ServiceSeries struct {
 	RPS   []float64 `json:"rps"`

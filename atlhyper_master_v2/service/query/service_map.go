@@ -158,9 +158,9 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 			}
 			node.Environment = n.Environment
 			node.Status = ServiceStatus(riskOf.of(n.Namespace, n.Name, &n.Environment))
-			node.Outside = outsideInSnapshot(snap.OTel, nil, apm.ServiceRef{Namespace: n.Namespace, Name: n.Name, Environment: n.Environment})
+			node.Outside = model.OutsideInSnapshot(snap.OTel, nil, apm.ServiceRef{Namespace: n.Namespace, Name: n.Name, Environment: n.Environment})
 			if i, ok := apmByID[n.Id]; ok {
-				node.Outside = outsideOf(&snap.OTel.APMServices[i], n.Namespace)
+				node.Outside = model.OutsideOf(&snap.OTel.APMServices[i], n.Namespace)
 				node.P95Ms = snap.OTel.APMServices[i].P95Ms // 与服务列表同一个口径（15 分钟窗口）
 			}
 			node.NodeNames = serviceNodeNames(snap, n.Namespace, n.Name)
@@ -180,7 +180,7 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 			}
 			inTopo[e.Target] = true
 			node := model.ServiceMapNode{ID: e.Target, Kind: "service", Tier: model.MapTierApp, Name: e.TargetName, Namespace: e.TargetNamespace,
-				Environment: e.TargetEnv, Outside: outsideInSnapshot(snap.OTel, nil, apm.ServiceRef{Namespace: e.TargetNamespace, Name: e.TargetName, Environment: e.TargetEnv}),
+				Environment: e.TargetEnv, Outside: model.OutsideInSnapshot(snap.OTel, nil, apm.ServiceRef{Namespace: e.TargetNamespace, Name: e.TargetName, Environment: e.TargetEnv}),
 				Status: ServiceStatus(riskOf.of(e.TargetNamespace, e.TargetName, envOrUnknown(e.TargetEnv))), NodeNames: serviceNodeNames(snap, e.TargetNamespace, e.TargetName)}
 			status[e.Target] = node.Status
 			out.Nodes = append(out.Nodes, node)

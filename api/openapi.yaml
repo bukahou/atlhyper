@@ -19557,8 +19557,12 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, quiet, regrouped, splitInto, splitBy, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, codeLocation, samples, logs, episodes, locks, codeWindow, concentration, recurrence, sampleCommon, incident]
+      required: [group, outside, quiet, regrouped, splitInto, splitBy, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, codeLocation, samples, logs, episodes, locks, codeWindow, concentration, recurrence, sampleCommon, incident]
       properties:
+        outside:
+          description: 出错的服务跑在不在 K8s 里的哪几台机器上；集群里的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ServiceOutside'}]
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
         splitInto:
@@ -23219,6 +23223,9 @@ components:
           type: string
         clusterName:
           type: string
+        machineName:
+          type: string
+          description: 跑在哪台不在 K8s 里的机器上（登记的名字）；集群里的没有
     APMTraceDetail:
       type: object
       additionalProperties: false

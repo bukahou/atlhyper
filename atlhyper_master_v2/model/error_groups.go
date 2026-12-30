@@ -271,6 +271,8 @@ type ErrorDetailLocks struct {
 // ErrorGroupDetail GET /api/v2/errors/{fingerprint}
 type ErrorGroupDetail struct {
 	Group ErrorGroupItem `json:"group"`
+	// Outside 出错的服务跑在外面的哪几台机器上；集群里的为 null
+	Outside *ServiceOutside `json:"outside"`
 	// Quiet 这段时间一次都没有出现：页面标「这段时间没有出现」，不显示状态
 	Quiet bool `json:"quiet"`
 	// Regrouped 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：

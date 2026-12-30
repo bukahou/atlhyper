@@ -3,15 +3,18 @@ import type { Machine, MachineCollect, MachineRead } from "@/api/machines";
 import type { Translations } from "@/types/i18n";
 import { fill, fillCount } from "@/ui/format/template";
 
-/** 新加一台时先选好的：系统日志警告以上、Docker 开着 */
-export const DEFAULT_COLLECT: MachineCollect = { logs: "warning", docker: true, files: [] };
+/** 新加一台时先选好的：系统日志警告以上、Docker 开着；应用的链路不收：没接 OpenTelemetry 的用不上，又要在本机开口 */
+export const DEFAULT_COLLECT: MachineCollect = { logs: "warning", docker: true, files: [], apps: false };
 
 /** 看 Docker 要换成大一些的程序、多跑一个，多占多少（MB） */
 export const DOCKER_TAKES = { memory: 45, disk: 150 };
 
+/** 收应用的链路再多跑一个，多占多少内存（MB） */
+export const APPS_TAKE = { memory: 40 };
+
 export function collectText(c: MachineCollect, t: Translations): string {
   const s = t.ui.machines.collect.said;
-  return [s.metrics, s.logs[c.logs], c.docker ? s.docker : "", c.files.length > 0 ? fillCount(s.files, c.files.length) : ""].filter(Boolean).join(t.ui.join.list);
+  return [s.metrics, s.logs[c.logs], c.docker ? s.docker : "", c.apps ? s.apps : "", c.files.length > 0 ? fillCount(s.files, c.files.length) : ""].filter(Boolean).join(t.ui.join.list);
 }
 
 const unreadText = (r: MachineRead, t: Translations) => fill(t.ui.machines.collect.unread[r.what][r.state], { path: r.path });

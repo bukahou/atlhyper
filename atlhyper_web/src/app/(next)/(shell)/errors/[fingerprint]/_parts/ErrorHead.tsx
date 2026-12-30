@@ -19,6 +19,7 @@ import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { PageHeader } from "@/ui/primitives/layout";
 import { LockedAction } from "@/ui/states/Locked";
+import { OutsideTag } from "@/ui/services/OutsideTag";
 
 export function ErrorHead({ d, clusterId, keepRange }: { d: ErrorGroupDetail; clusterId: string; keepRange: PathRange }) {
   const { t } = useI18n();
@@ -41,6 +42,7 @@ export function ErrorHead({ d, clusterId, keepRange }: { d: ErrorGroupDetail; cl
               {d.quiet ? x.now.quiet : s.states[g.state]}
             </Pill>
             {g.class === "client" && <Tag line>{s.classes.client}</Tag>}
+            <OutsideTag outside={d.outside} />
           </span>
         }
         desc={[g.service, errorSubline(g, s.table)].filter(Boolean).join(" · ")}

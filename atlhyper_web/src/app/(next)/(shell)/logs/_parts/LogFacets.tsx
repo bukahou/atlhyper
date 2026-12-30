@@ -11,6 +11,7 @@ import { longestNumber } from "@/ui/format/number";
 import { Facet } from "@/ui/logs/Facet";
 import { Skeleton, type Tone } from "@/ui/primitives/basic";
 import { distinguishText } from "@/ui/services/distinguish";
+import { namespaceText } from "@/ui/services/outside";
 
 /** 级别在后端的写法（筛选参数用）；「其他」= 不属于前三类的（后端按类别表排除） */
 export const LEVEL_PARAM: Record<string, string> = { error: "ERROR", warn: "WARN", info: "INFO", other: "other" };
@@ -89,7 +90,7 @@ export function LogFacets({
       <h3>{s.facets.namespaces}</h3>
       {namespaces.length === 0 && none}
       {namespaces.map((x) => (
-        <Facet key={x.namespace} label={x.namespace} count={x.count} max={nsMax} on={namespace === x.namespace} onClick={() => onNamespace(namespace === x.namespace ? "" : x.namespace)} />
+        <Facet key={x.namespace} label={namespaceText(x.namespace, t.ui.services)} count={x.count} max={nsMax} on={namespace === x.namespace} onClick={() => onNamespace(namespace === x.namespace ? "" : x.namespace)} />
       ))}
       {envs.length > 1 && (
         <>

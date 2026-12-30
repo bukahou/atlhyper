@@ -14,7 +14,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
 )
 
 // ServicesQuery 服务列表（满足 service.QueryServices）
@@ -163,32 +162,9 @@ func seriesByRef(all []cluster.APMServiceTimeSeries) map[apm.ServiceRef]*cluster
 	return out
 }
 
-// outsideOf 这个服务跑在外面的哪几台机器上；集群里的为 nil
-func outsideOf(a *apm.APMService, namespace string) *model.ServiceOutside {
-	if !machine.IsOutside(namespace) {
-		return nil
-	}
-	out := &model.ServiceOutside{Machines: []string{}}
-	if a != nil {
-		out.Machines = append(out.Machines, a.Machines...)
-	}
-	return out
-}
-
-// outsideInSnapshot 同上，闲着的按主控记下的
-func outsideInSnapshot(otel *cluster.OTelSnapshot, a *apm.APMService, ref apm.ServiceRef) *model.ServiceOutside {
-	out := outsideOf(a, ref.Namespace)
-	if out != nil && len(out.Machines) == 0 {
-		if known := otel.OutsideServiceOf(ref); known != nil {
-			out.Machines = append(out.Machines, known.Machines...)
-		}
-	}
-	return out
-}
-
 func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSeries, pods *model.ServicePods, risk *aiops.EntityRisk) model.ServiceRow {
 	row := model.ServiceRow{
-		Name: name, Namespace: ns, Pods: pods, AlsoServices: []string{}, Outside: outsideOf(a, ns),
+		Name: name, Namespace: ns, Pods: pods, AlsoServices: []string{}, Outside: model.OutsideOf(a, ns),
 		Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}},
 		Status: ServiceStatus(risk),
 	}

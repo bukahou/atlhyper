@@ -3,6 +3,7 @@ import type { machineScriptsZh } from "./ui-machine-scripts-zh";
 
 export const machineScriptsJa: typeof machineScriptsZh = {
   title: "スクリプト",
+  openLogs: "ログを見る",
   count: "{n} 件",
   failed: "失敗 {n} 件",
   late: "未実行 {n} 件",
@@ -11,7 +12,9 @@ export const machineScriptsJa: typeof machineScriptsZh = {
   cols: { script: "スクリプト", how: "実行方法", last: "前回", took: "所要時間", usual: "普段", state: "状態", more: "" },
   kind: { timer: "systemd タイマー", cron: "cron" },
   asUser: "ユーザー {user}",
-  empty: "お客様のスクリプトはまだ見つかっていません。systemd タイマーは変更不要で、インストール後に表示されます。cron のものは下の一言を加えてください。",
+  empty: "ご自分のスクリプトはまだ見つかっていません。systemd タイマーは変更不要で、インストール後に表示されます。cron のものは下の一言を加えてください。",
+  oldInstall: "このマシンに入っているのは以前の版です。スクリプトを見るには、上のコマンドをもう一度実行してください。",
+  oldInstallAsk: "このマシンに入っているのは以前の版です。スクリプトを見るにはコマンドの再実行が必要です。コマンドは管理者が確認できます。",
   builtin: "システム付属のタイマー {n} 件に失敗はありません",
   builtinTag: "システム付属",
   how: "cron のスクリプトをここに表示するには、その行のコマンドの前にこの一言を加えてください。名前は自由に付けられます。スクリプト自体の変更は不要です。",
@@ -30,7 +33,7 @@ export const machineScriptsJa: typeof machineScriptsZh = {
     first_day: "まだ 1 日見ていないため、未実行は判断しません",
     first_weekend: "最初の週末は判断しません（週末は動かないものかもしれません）",
     paused: "",
-    quiet: "",
+  quiet: "",
     builtin: "",
     no_reading: "",
   },

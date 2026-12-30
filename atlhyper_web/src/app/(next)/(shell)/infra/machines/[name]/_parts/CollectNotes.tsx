@@ -21,8 +21,8 @@ export function CollectNotes({ machine: m, list, drop }: { machine: Machine; lis
       <CardBody>
         {m.outdated && (
           <>
-            <Note tone="warn">{fill(s.outdatedLine, { name: m.name })}</Note>
-            {canManage && <RerunCommand publicUrl={list?.publicUrl ?? ""} />}
+            <Note tone="warn">{fill(m.oldInstall ? s.oldInstall : s.outdatedLine, { name: m.name })}</Note>
+            {canManage ? <RerunCommand publicUrl={list?.publicUrl ?? ""} /> : <p className="sm mut">{s.askCommand}</p>}
           </>
         )}
         {unread.map((text) => <Note key={text} tone="warn">{text}</Note>)}

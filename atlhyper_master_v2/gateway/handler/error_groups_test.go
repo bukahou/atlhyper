@@ -51,6 +51,7 @@ func (f *fakeErrorGroups) Detail(_ context.Context, q errorgroups.DetailQuery) (
 		return nil, f.err
 	}
 	out := &model.ErrorGroupDetail{
+		Outside: &model.ServiceOutside{Machines: []string{"docker-01"}},
 		Group: fullErrorItem(), From: "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
 		SplitInto:  []model.ErrorGroupRef{{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Environment: "prod", ErrorType: "Timeout"}},
 		SplitBy:    model.ErrorSplitByExceptionType,

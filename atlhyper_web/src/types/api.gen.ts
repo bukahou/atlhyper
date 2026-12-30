@@ -9402,6 +9402,8 @@ export interface components {
             logs: boolean;
         };
         ErrorGroupDetail: {
+            /** @description 出错的服务跑在不在 K8s 里的哪几台机器上；集群里的为 null */
+            outside: components["schemas"]["ServiceOutside"] | null;
             group: components["schemas"]["ErrorGroupItem"];
             /** @description 这一种现在分成的几种（最近出现的在前），怎么分的见 splitBy。打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）时，详情里的数是它们合起来的；打开的是异常类型为空的那一种时，是按同一段日志记录里的异常类型分出去的几种，详情里的数只算还留在这一种里的；都不是时为空数组 */
             splitInto: {
@@ -11253,6 +11255,8 @@ export interface components {
             deploymentName?: string;
             namespaceName?: string;
             clusterName?: string;
+            /** @description 跑在哪台不在 K8s 里的机器上（登记的名字）；集群里的没有 */
+            machineName?: string;
         };
         APMTraceDetail: {
             traceId: string;

@@ -19,7 +19,7 @@ export const machineContainersJa: typeof machineContainersZh = {
   short: { ok: "稼働なし", off: "収集していません", missing: "Docker なし", denied: "読み取れません", waiting: "—", gone: "Docker を確認できません" },
   line: {
     ok: "",
-    off: "このマシンでは Docker を収集していません。「集めるものを変更」で追加し、コマンドをもう一度実行してください。",
+    off: "このマシンでは Docker を収集していません。",
     missing: "インストール時に Docker が動いていないか、入っていませんでした。起動したらコマンドをもう一度実行してください。",
     denied: "このマシンの Docker のソケットを使えないため、コンテナを確認できません。",
     waiting: "コンテナのデータはまだ届いていません。インストール後 1〜2 分で届きます。",
@@ -27,6 +27,7 @@ export const machineContainersJa: typeof machineContainersZh = {
   },
   empty: "Docker は動いていますが、コンテナはありません。",
   hint: "停止を知らせるのは、普段ずっと動いているコンテナが 5 分たっても起動せず、削除もされていないときだけです。自分で終了したのか、誰かが止めたのかは、ここからは区別できません。",
+  openLogs: "ログを見る",
   quiet: "通知しない",
   menu: "コンテナ {name} を管理",
   turnQuiet: "このコンテナを通知しない",

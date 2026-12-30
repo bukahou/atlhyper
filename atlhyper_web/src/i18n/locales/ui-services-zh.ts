@@ -43,6 +43,14 @@ export const servicesZh = {
     required: "这个服务在几个环境里都有数据。先选一个环境（不同环境的请求不合在一起算）。",
   },
   // 服务对到的 K8s 对象（落点）：与服务的命名空间不同时标出；依据由后端给
+  outside: {
+    namespace: "外面的机器",
+    namespaceOf: "{namespace}（外面的机器）",
+    on: "在外面的机器上：",
+    unknown: "在外面的机器上",
+    hint: "跑在不在 K8s 里的机器上，所以没有 Pod、发布与重启",
+    machine: "外面的机器",
+  },
   k8s: {
     runsIn: "跑在 {namespace}",
     // 按 K8s Service 名打开、它在链路里叫别的名字时标出是从哪个 Service 认到的
