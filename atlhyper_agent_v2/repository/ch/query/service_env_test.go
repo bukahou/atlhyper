@@ -26,6 +26,19 @@ func TestServiceNamespaceExpr_Unchanged(t *testing.T) {
 	}
 }
 
+// 同名、不同命名空间或不同环境的是两个服务：两处连线的查询都按完整的身份判断
+func TestBetweenServices_FullIdentity(t *testing.T) {
+	cond := betweenServices("t1", "t2")
+	for _, must := range []string{"t1.ServiceName != t2.ServiceName", serviceNamespaceExpr("t1") + " != " + serviceNamespaceExpr("t2"), envExpr("t1") + " != " + envExpr("t2")} {
+		if !strings.Contains(cond, must) {
+			t.Errorf("没有比 %s", must)
+		}
+	}
+	if q := edgeSeriesServiceQuery(60, []string{"1"}, []string{"1"}); !strings.Contains(q, "WHERE "+cond+" AND") {
+		t.Errorf("曲线的查询没有用它：%s", q)
+	}
+}
+
 func TestResourceAttrExprs(t *testing.T) {
 	if got, want := envExpr(""), "if(ResourceAttributes['deployment.environment.name'] != '', ResourceAttributes['deployment.environment.name'], ResourceAttributes['deployment.environment'])"; got != want {
 		t.Errorf("环境：先新后旧\n got %s\nwant %s", got, want)

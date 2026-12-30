@@ -88,7 +88,8 @@ func TestREADME_KeepOldTelemetry(t *testing.T) {
 	for _, path := range readmes {
 		var block []string
 		for _, b := range yamlBlock.FindAllStringSubmatch(installSection(t, path), -1) {
-			if !strings.Contains(b[1], "apiVersion:") { // 带这一行的是给 K8s 应用的对象，不是安装包的设置
+			// 带 apiVersion 的是给 K8s 应用的对象，带 services 的是 Compose 文件，都不是安装包的设置
+			if !strings.Contains(b[1], "apiVersion:") && !strings.Contains(b[1], "services:\n") {
 				block = b
 				break
 			}
