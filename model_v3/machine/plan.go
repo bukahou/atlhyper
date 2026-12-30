@@ -11,6 +11,7 @@ const (
 	IngestAppsPath = IngestPath + "/apps"         // 机器上的应用送来的
 	PlanPath       = IngestPath + "/v1/plan"      // 收什么（Plan）
 	ReportPath     = IngestPath + "/v1/installed" // 机器上现在怎样（Report）
+	StatusPath     = IngestPath + "/v1/status"    // 令牌是哪一台的、Station 在不在取、什么时候收到过
 )
 
 // 系统日志收到哪一级
@@ -30,6 +31,8 @@ type Plan struct {
 	Apps     bool
 	Files    []string
 	Program  string // 主控带着的 Agent 是哪一版；没有带着的为空
+	// Update 要这台机器上的 Agent 换成主控带着的那一版：这一次更新的编号，没有要换为空。只写给说得出自己能换的（Report.Updater）
+	Update string
 
 	// Unknown 读的时候认不得的几样（键，或「logs=认不得的值」）：主控比机器上的程序新。认得的照样收
 	Unknown []string
@@ -50,6 +53,9 @@ func (p Plan) Encode() string {
 	}
 	if p.Program != "" {
 		b.WriteString("program=" + p.Program + "\n")
+	}
+	if p.Update != "" {
+		b.WriteString("update=" + p.Update + "\n")
 	}
 	return b.String()
 }
@@ -79,6 +85,12 @@ func ParsePlan(text string) (Plan, error) {
 			p.Files = append(p.Files, value)
 		case "program":
 			p.Program = value
+		case "update":
+			if IsUpdateID(value) {
+				p.Update = value
+			} else {
+				p.Unknown = append(p.Unknown, key)
+			}
 		default:
 			p.Unknown = append(p.Unknown, key)
 		}
