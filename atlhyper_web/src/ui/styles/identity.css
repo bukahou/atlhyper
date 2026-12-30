@@ -24,5 +24,5 @@
 /* 菜单：问 AtlHyper 在最上面；应用、机器各一组 */
 .ask-btn{flex:none;display:flex;align-items:center;gap:10px;height:36px;margin:2px 0 4px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);font-size:13.5px;font-weight:500} .ask-btn:hover,.ask-btn.on{background:var(--raised)} .ask-btn .ic{color:var(--accent)}
 .nav-grp{padding:10px 10px 3px;font-size:11.5px;color:var(--fg3)}
-.obj-tile{display:inline-flex;margin-right:8px;vertical-align:-3px} .what-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px} .what-line .obj-tile{margin:0;align-self:center}
+.obj-tile{display:inline-flex;margin-right:8px;vertical-align:-3px} .what-line{display:flex;align-items:baseline;gap:2px 8px} .what-line > a{min-width:0} .what-line > :not(a){flex:none} .what-line .obj-tile{margin:0;align-self:center}
 .svc-title{display:inline-flex;align-items:center;gap:10px}

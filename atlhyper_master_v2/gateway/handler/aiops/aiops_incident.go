@@ -45,6 +45,8 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 		Severity:  q.Get("severity"),
 		// 拓扑归并：grouped=true 时受影响事件折叠到源头的 impacted 里，不单独列出
 		Grouped: q.Get("grouped") == "true",
+		// 事件页：开了好几天、还没好的不被后来已经好了的压到下面
+		ActiveFirst: q.Get("active_first") == "true",
 	}
 	// 筛选：phase=active|resolved、owner=none（进行中且没人认领）、postmortem=pending（已恢复、复盘没完成）；别的值一律拒绝
 	switch phase := q.Get("phase"); phase {

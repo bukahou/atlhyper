@@ -2,6 +2,7 @@ package repo_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,5 +107,38 @@ func TestIncidentList_OrdersByLastActivity(t *testing.T) {
 	}
 	if len(got) != 3 || got[0] != "old-recurred" || got[1] != "new" || got[2] != "mid" {
 		t.Errorf("最近复发的排第一，其余按开始时间：%v", got)
+	}
+}
+
+// 事件页：还没好的在前，开了好几天的不被后来已经好了的压下去；翻页时也是这个顺序
+func TestIncidentList_ActiveFirst(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
+	for i, inc := range []struct{ id, state string }{{"open-old", "incident"}, {"done-old", "stable"}, {"open-new", "warning"}, {"watching", "recovery"}, {"done-new", "stable"}} {
+		at := t0.Add(time.Duration(i) * 24 * time.Hour)
+		if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: inc.id, ClusterID: "c1", State: inc.state, Severity: "high", Subject: "ns/service/" + inc.id, StartedAt: at, CreatedAt: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := func(opts database.AIOpsIncidentQueryOpts) string {
+		rows, err := db.AIOpsIncident.List(ctx, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := []string{}
+		for _, r := range rows {
+			ids = append(ids, r.ID)
+		}
+		return strings.Join(ids, " ")
+	}
+	if got := list(database.AIOpsIncidentQueryOpts{ClusterID: "c1", Limit: 10, ActiveFirst: true}); got != "open-new open-old done-new watching done-old" {
+		t.Errorf("还没好的在前：%s", got)
+	}
+	if got := list(database.AIOpsIncidentQueryOpts{ClusterID: "c1", Limit: 2, Offset: 1, ActiveFirst: true}); got != "open-old done-new" {
+		t.Errorf("第二页接着：%s", got)
+	}
+	if got := list(database.AIOpsIncidentQueryOpts{ClusterID: "c1", Limit: 10}); got != "done-new watching open-new done-old open-old" {
+		t.Errorf("没要时照旧按时间：%s", got)
 	}
 }

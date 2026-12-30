@@ -23,6 +23,8 @@ export interface IncidentListParams {
   cause?: "unclear";
   /** true = 反复出现的，一个对象的一种事只给最近的一起（行上带 repeat） */
   repeated?: boolean;
+  /** "true" = 还没好的排在前面 */
+  active_first?: "true";
   /** 计划内的中断：exclude 不列、only 只列、不给都列（转成正常故障的不算计划内） */
   expected?: "exclude" | "only";
 }

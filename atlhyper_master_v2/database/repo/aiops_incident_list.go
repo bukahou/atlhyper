@@ -183,7 +183,11 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		return "SELECT COUNT(*) FROM aiops_incidents" + where, args
 	}
 
-	query := `SELECT ` + columns + ` FROM aiops_incidents` + where + ` ORDER BY ` + lastActiveExpr + ` DESC, started_at DESC`
+	order := lastActiveExpr + ` DESC, started_at DESC`
+	if opts.ActiveFirst {
+		order = `(` + activeStates + `) DESC, ` + order
+	}
+	query := `SELECT ` + columns + ` FROM aiops_incidents` + where + ` ORDER BY ` + order
 
 	if opts.Limit > 0 {
 		query += fmt.Sprintf(" LIMIT %d", opts.Limit)

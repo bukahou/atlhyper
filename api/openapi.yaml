@@ -5851,6 +5851,7 @@ paths:
       - {name: state, in: query, schema: {type: string}}
       - {name: severity, in: query, schema: {type: string}}
       - {name: grouped, in: query, description: true 时受影响的事件折叠到源头的 impacted 里, schema: {type: string, enum: ["true", "false"]}}
+      - {name: active_first, in: query, description: true = 还没好的排在前面，同样的里面仍按最近一次出问题的时刻, schema: {type: string, enum: ["true", "false"]}}
       - {name: phase, in: query, schema: {type: string, enum: [active, resolved]}}
       - {name: owner, in: query, description: none = 进行中且没人认领（计划内的中断不需要认领，不在里面）, schema: {type: string, enum: [none]}}
       - {name: postmortem, in: query, description: pending = 已恢复、复盘没完成, schema: {type: string, enum: [pending]}}

@@ -13,7 +13,7 @@ export const incidentListZh = {
   today: "今天 {time}",
   /** {time} 今天的写时分，别的写月日时分 */
   again: "好了又坏过 {n} 次，最近 {at}",
-  still: "{d}，还没好",
+  still: "已经 {d}",
   stillOne: "还没好",
   cause: {
     unclear: "没查清，还差：{s}", likely: "最可能：{s}", quick: "初步看法：{s}", quickUnclear: "快速看过，还看不出原因", quickOnly: "快速看过一眼", gap: "还差：{s}", none: "没有查", running: "正在查", failed: "没查完",

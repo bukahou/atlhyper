@@ -14,7 +14,7 @@ export const incidentListJa: typeof incidentListZh = {
   col: { when: "いつ", what: "何が起きたか", why: "なぜ", lasted: "続いた時間", severity: "重大度" },
   today: "今日 {time}",
   again: "復旧後に {n} 回再発、直近 {at}",
-  still: "{d}、未復旧",
+  still: "{d}経過",
   stillOne: "未復旧",
   cause: {
     unclear: "原因不明、不足：{s}", likely: "最も可能性が高い：{s}", quick: "初見：{s}", quickUnclear: "ざっと確認したが、原因はまだ不明", quickOnly: "ざっと確認済み", gap: "不足：{s}", none: "未調査", running: "調査中", failed: "調査未完了",

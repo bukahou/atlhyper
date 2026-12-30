@@ -36,7 +36,7 @@ select.chip{appearance:none;cursor:pointer}
 .g-ev .state{order:2}
 .g-ev .what{grid-column:1/-1;order:3}
 .g-ev .cause{grid-column:1/-1;order:4}
-.g-ev .lasted{display:none}
+.g-ev .lasted{order:5;grid-column:1/-1;color:var(--fg3);font-size:12.5px}
 .g-ev-sub{padding-left:16px}
 }
 /* 事件详情 */

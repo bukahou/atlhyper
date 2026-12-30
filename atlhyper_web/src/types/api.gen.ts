@@ -23104,6 +23104,8 @@ export interface operations {
                 severity?: string;
                 /** @description true 时受影响的事件折叠到源头的 impacted 里 */
                 grouped?: "true" | "false";
+                /** @description true = 还没好的排在前面，同样的里面仍按最近一次出问题的时刻 */
+                active_first?: "true" | "false";
                 phase?: "active" | "resolved";
                 /** @description none = 进行中且没人认领（计划内的中断不需要认领，不在里面） */
                 owner?: "none";

@@ -74,7 +74,7 @@ const FILTER_PARAMS: Record<IncidentFilter, Partial<IncidentListParams>> = {
 export function incidentPageQuery(clusterId: string, limit: number, filter: IncidentFilter = "all", expected: "exclude" | "only" = "exclude") {
   return queryOptions({
     queryKey: aiopsKeys.incidentPage(clusterId, limit, filter, expected),
-    queryFn: ({ signal }) => getIncidentPage({ cluster: clusterId, limit, grouped: true, ...FILTER_PARAMS[filter], expected }, signal),
+    queryFn: ({ signal }) => getIncidentPage({ cluster: clusterId, limit, grouped: true, active_first: "true", ...FILTER_PARAMS[filter], expected }, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     // 只在「再加载 N 起」（同一集群、同一个筛选，只差条数）时先留着上一份；换筛选不留，免得新筛选下先显示上一个筛选的行与总数
