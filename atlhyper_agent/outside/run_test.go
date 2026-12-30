@@ -249,7 +249,7 @@ func TestRun_FollowsTheMasterAndSurvivesWithoutIt(t *testing.T) {
 		t.Errorf("本机那一份 %q", local)
 	}
 
-	// 主控说多收一个文件、一个读不了的：自己换上
+	// 多收一个文件、一个读不了的、一个还没有的
 	file, secret := filepath.Join(t.TempDir(), "app.log"), filepath.Join(t.TempDir(), "secret.log")
 	for name, mode := range map[string]os.FileMode{file: 0o644, secret: 0o000} {
 		if err := os.WriteFile(name, []byte("以前的\n"), mode); err != nil {
@@ -260,7 +260,8 @@ func TestRun_FollowsTheMasterAndSurvivesWithoutIt(t *testing.T) {
 		m.plan = machine.Plan{Revision: "r2", Logs: machine.LogsOff, Files: []string{file, secret, "/nonexistent/*.log"}}
 	})
 	stop()
-	stop = start(t, s) // 起来就问，不等一分钟
+	allow(t, s, file, secret, "/nonexistent/*.log") // 在这台机器上又跑了一次命令
+	stop = start(t, s)                              // 起来就问，不等一分钟
 	m.reported(t, "revision=r2", "rerun=true", "file=ok "+file, "file=denied "+secret, "file=missing /nonexistent/*.log")
 	time.Sleep(3 * time.Second) // 采集器一秒看一次文件：头一次看到之前写的不算
 	appendTo(t, file, "第一行\n")
