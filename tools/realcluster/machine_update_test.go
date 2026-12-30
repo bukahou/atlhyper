@@ -4,6 +4,8 @@ package realcluster
 
 import (
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"strings"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/machine"
 )
 
 // 从网页更新：主控换成带着更新的一版的（newer-agents.sh），在接口上点；换成新的、换回来、不该换的都不换
@@ -25,6 +28,29 @@ func (m *outsideMachine) carry(t *testing.T, tag string) {
 	kubectl(t, "rollout", "status", "deployment", "atlhyper-controller", "--namespace", "atlhyper", "--timeout=180s")
 	eventually(t, time.Minute, func() error { // Pod 好了，ClusterIP 指过去还要晚一点
 		_, err := m.list()
+		return err
+	})
+	m.takenIn(t)
+}
+
+// takenIn 等到主控认得这台机器那个集群的 Station 在收数据：主控换过之后它要重新连上。安装脚本问的是同一处，它只等半分钟
+func (m *outsideMachine) takenIn(t *testing.T) {
+	t.Helper()
+	eventually(t, 3*time.Minute, func() error {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, m.master+machine.StatusPath, nil)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", "Bearer "+m.token)
+		resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		said, err := io.ReadAll(resp.Body)
+		if err == nil && !strings.Contains("\n"+string(said), "\nstation=true\n") {
+			err = fmt.Errorf("主控说 %s：%s", resp.Status, said)
+		}
 		return err
 	})
 }
