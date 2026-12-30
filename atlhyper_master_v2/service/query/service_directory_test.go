@@ -33,6 +33,7 @@ func directorySnap() *cluster.ClusterSnapshot {
 	return &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{
 		svc("shop", "shop-api", "production"), svc("shop", "shop-cart", "production"), svc("shop-dev", "shop-api-dev", "dev"),
 		svc("bots", "bots-server", ""), svc("lab", "lab-api", "staging"),
+		svc("twin", "twin-api", "production"), svc("twin", "twin-api", "dev"),
 	}}}
 }
 
@@ -41,6 +42,7 @@ func TestServiceDirectory_OpenIncidentsPerEnvironment(t *testing.T) {
 	incidents := []*aiops.Incident{
 		{ID: "prod", RootCause: aiops.ServiceKey("shop", "shop-api", "production")},
 		{ID: "dev", RootCause: aiops.ServiceKey("shop-dev", "shop-api-dev", "dev")},
+		{ID: "twin", RootCause: aiops.ServiceKey("twin", "twin-api", "dev")}, // 名字、命名空间都一样，只有环境不同
 		{ID: "unlabeled", RootCause: aiops.ServiceKey("bots", "bots-server", "")},
 		{ID: "by-name", RootCause: aiops.ServiceKey("lab", "lab-api", "")},
 		{ID: "workload", RootCause: aiops.EntityKey("lab", "pod", "lab-api-0"), Subject: aiops.EntityKey("lab", "deployment", "lab-api")},
@@ -53,7 +55,7 @@ func TestServiceDirectory_OpenIncidentsPerEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"prod": "production", "dev": "dev", "unlabeled": "production", "by-name": "staging", "workload": "staging", "no-service": "dev"}
+	want := map[string]string{"prod": "production", "dev": "dev", "twin": "dev", "unlabeled": "production", "by-name": "staging", "workload": "staging", "no-service": "dev"}
 	if fmt.Sprint(groups) != fmt.Sprint(want) {
 		t.Errorf("事件的环境 %v\nwant %v", groups, want)
 	}
@@ -65,7 +67,7 @@ func TestServiceDirectory_OpenIncidentsPerEnvironment(t *testing.T) {
 	for _, e := range out.Environments {
 		got += fmt.Sprintf("%s:%d ", e.Group, e.OpenIncidents)
 	}
-	if got != "production:2 dev:2 staging:2 " {
+	if got != "production:2 dev:3 staging:2 " {
 		t.Errorf("每组环境没好的事件 %s", got)
 	}
 	for _, v := range out.Services {
