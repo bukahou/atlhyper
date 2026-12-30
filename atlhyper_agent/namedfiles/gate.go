@@ -3,6 +3,7 @@ package namedfiles
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -25,6 +26,9 @@ const (
 	// closeAfter 不要了的隔多久才关：接收器可能正顺着链接去打开它，关了之后号码会给别的文件用
 	closeAfter = 10 * time.Second
 )
+
+// errManyNames 有别的名字也指着这个文件（硬链接）：说不准是不是有人把别处的文件挂到了点名的目录里
+var errManyNames = fmt.Errorf("这个文件不止一个名字：%w", fs.ErrPermission)
 
 // Gate 点名的文件由它打开。接收器看的是它的目录：里面照原来的路径一层层放着，每个都指到已经打开、核对过的那一个
 type Gate struct {
@@ -124,6 +128,9 @@ func (g *Gate) open(a Allowed, keep map[string]bool) machine.ReadState {
 		h, err := openChecked(path)
 		if err != nil {
 			denied = denied || errors.Is(err, fs.ErrPermission)
+			if errors.Is(err, errManyNames) {
+				g.once("点名的文件另有名字（硬链接），不读", path, "")
+			}
 			continue
 		}
 		if !h.info.Mode().IsRegular() || !a.permits(h.real) {

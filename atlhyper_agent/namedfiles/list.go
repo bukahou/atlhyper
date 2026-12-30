@@ -24,21 +24,37 @@ func Draw(patterns []string) []Allowed {
 	var out []Allowed
 	for _, pattern := range patterns {
 		dir, rest := fixedDir(pattern)
-		real, err := filepath.EvalSymlinks(dir)
-		if err != nil { // 现在还没有这个目录
-			real = dir
-		}
+		real := realDir(dir)
 		a := Allowed{Pattern: pattern, Real: filepath.Join(quoted(real), rest)}
-		if target, err := filepath.EvalSymlinks(pattern); err == nil && !strings.ContainsAny(pattern, special) && target != filepath.Join(real, rest) {
-			into := filepath.Dir(target)
-			if within(real, into) { // 指着旁边或下面的：明天指的是另一个，也在这里面
-				into = real
-			}
-			a.Links = []string{into}
+		if !strings.ContainsAny(pattern, special) {
+			a.look(real)
 		}
 		out = append(out, a)
 	}
 	return out
+}
+
+// look 点名的只有这一个文件时，看它现在是什么；real 是它所在的目录
+func (a *Allowed) look(real string) {
+	target, err := filepath.EvalSymlinks(a.Pattern)
+	switch {
+	case err != nil: // 还没有
+	case isLink(a.Pattern):
+		into := realDir(filepath.Dir(target))
+		if within(real, into) { // 指着旁边或下面的：明天指的是另一个，也在这里面
+			into = real
+		}
+		a.Links = []string{into}
+	default: // 大小写写得与盘上的不一样时（Mac），照盘上的。⛔ 只认还在这个目录里的：有几个名字的文件，说的可能是别处的那一个
+		if name, err := realName(target); err == nil && filepath.Dir(name) == real {
+			a.Real = quoted(name)
+		}
+	}
+}
+
+func isLink(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode()&os.ModeSymlink != 0
 }
 
 // fixedDir 前面没有通配符的几层目录，与剩下的
