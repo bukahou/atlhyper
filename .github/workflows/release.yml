@@ -110,11 +110,13 @@ jobs:
               - 'model_v3/**'
               - 'deploy/docker/**'
               - '.github/workflows/release.yml'
-            # Station 的壳就是 atlhyper_agent_v2，它改了 Station 也要重新构建
+            # Station 的壳就是 atlhyper_agent_v2，每台节点上的 Agent（atlhyper_agent）也装在这个镜像里：它们改了 Station 也要重新构建
             station:
               - *shared
               - 'atlhyper_station/**'
               - 'cmd/atlhyper_station/**'
+              - 'atlhyper_agent/**'
+              - 'cmd/atlhyper_agent/**'
               - 'atlhyper_agent_v2/**'
               - 'cmd/atlhyper_agent_v2/**'
             controller:
