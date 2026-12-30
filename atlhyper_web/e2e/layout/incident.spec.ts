@@ -32,6 +32,23 @@ test("手机上：等批准的方案、为什么、别的建议、怎么传开�
   expect(ys).toEqual([...ys].sort((a, b) => a - b));
 });
 
+for (const language of ["zh", "ja", "en"] as const) {
+  test.describe(language, () => {
+    test.use({ language });
+    test("手机上字宽半个像素时，方案里每一样都在那一块里面，字没有被截", async ({ page: p, app }) => {
+      await p.setViewportSize({ width: 390, height: 844 });
+      await app.open(page);
+      const plan = p.locator("#incident-plans .plan").first();
+      const outside = await plan.evaluate((el) => {
+        el.style.letterSpacing = "0.5px";
+        const edge = el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight);
+        return [...el.querySelectorAll<HTMLElement>("*")].filter((e) => e.getBoundingClientRect().right > edge + 1 || e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).map((e) => `${e.tagName} ${e.innerText.slice(0, 40)}`);
+      });
+      expect(outside).toEqual([]);
+    });
+  });
+}
+
 test("批准的按钮在依据前面，弹窗里照样逐条写会动什么、怎么算达标、没达标怎样", async ({ page: p, app, t }) => {
   const s = t.ui.incidents.plans;
   await app.open(page);

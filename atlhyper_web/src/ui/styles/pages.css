@@ -227,7 +227,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .plan p{font-size:12.5px;color:var(--fg2)} .plan p.warn{color:var(--warn)} .plan p.crit{color:var(--crit)} .plan p.ok{color:var(--ok)}
 .codeblk.diff{line-height:1.7}
 .flow4{display:flex;gap:4px;counter-reset:f;font-size:11.5px;color:var(--fg3)}
-.flow4 li{flex:1;counter-increment:f;padding:7px 4px 6px;border-top:2px solid var(--line2);text-align:center;white-space:nowrap}
+.flow4 li{flex:1 0 auto;counter-increment:f;padding:7px 4px 6px;border-top:2px solid var(--line2);text-align:center} .flow4 li:last-child{flex-shrink:1;min-width:0}
 .flow4 li.done{border-color:var(--ok);color:var(--fg2)} .flow4 li.now{border-color:var(--accent);color:var(--fg);font-weight:500}
 
 .cmp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) 44px;gap:3px 10px;align-items:center;font-size:12.5px;padding:6px 0;border-top:1px solid var(--line)}
@@ -401,7 +401,7 @@ button.sug{text-align:left;font:inherit;color:inherit;cursor:pointer}
 
 /* 下一步（方案） */
 .plans{display:grid;gap:12px;padding:4px 16px 16px}
-.plan{scroll-margin-top:68px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);display:grid;gap:8px} .plan:target{border-color:var(--accent)}
+.plan{scroll-margin-top:68px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr);gap:8px} .plan:target{border-color:var(--accent)}
 .plan-hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .plan-hd b{font-weight:500;font-size:14px}
 .plan-change{font-size:12.5px;color:var(--fg);overflow-wrap:anywhere}
