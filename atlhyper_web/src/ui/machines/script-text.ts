@@ -29,7 +29,7 @@ export function scriptUsual(x: MachineScript, t: Translations): string {
 }
 
 /** 列表里的一栏：几个失败、几个没按时跑；都好的写几个都正常，没有的写没有 */
-export function scriptsSummary(m: Machine, t: Translations): { tone: Tone; text: string } | null {
+export function scriptsSummary(m: Pick<Machine, "scripts">, t: Translations): { tone: Tone; text: string } | null {
   const s = t.ui.machines.scripts;
   const c = m.scripts;
   if (!c) return null;

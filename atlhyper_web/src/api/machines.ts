@@ -31,7 +31,6 @@ export type MachineIssued = components["schemas"]["MachineIssued"];
 /** 与节点的历史同一个样子 */
 export interface MachineHistory {
   series: Record<string, Point[]>;
-  diskIOUnavailable: "lvm_volume" | "root_device" | null;
   nicDrops: NicDropMark[];
 }
 
@@ -49,9 +48,9 @@ export function getMachine(id: string, signal?: AbortSignal) {
 
 /** GET /api/v2/machines/{id}/history */
 export async function getMachineHistory(id: string, hours: number, signal?: AbortSignal): Promise<MachineHistory> {
-  const { data } = await get<{ data: Record<string, Point[]> | null; diskIOUnavailable?: "lvm_volume" | "root_device"; nicDrops: NicDropMark[] | null }>(`${machinePath(id)}/history`, { hours }, signal);
+  const { data } = await get<{ data: Record<string, Point[]> | null; nicDrops: NicDropMark[] | null }>(`${machinePath(id)}/history`, { hours }, signal);
   const got = withFields(data, "data");
-  return { series: got.data ?? {}, diskIOUnavailable: got.diskIOUnavailable ?? null, nicDrops: got.nicDrops ?? [] };
+  return { series: got.data ?? {}, nicDrops: got.nicDrops ?? [] };
 }
 
 /** POST /api/v2/machines/{id}/logs/query */

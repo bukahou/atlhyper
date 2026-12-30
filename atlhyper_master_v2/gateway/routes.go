@@ -220,9 +220,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/platform", handler.NewPlatformHandler(r.platform).Health)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes", observeH.MetricsNodes)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/hardware", observeH.MetricsHardware)
 	podSeriesH := handler.NewPodSeriesHandler(r.podMetrics)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/metrics/pods/{namespace}/{name}/series", podSeriesH.Pod)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series", podSeriesH.Workload)
@@ -351,6 +349,7 @@ func (r *Router) registerRoutes() {
 	homeH := handler.NewOverviewHomeHandler(r.service)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/overview/apps", homeH.Apps)
 	r.route(mGet, pMetricsRead, "/api/v2/overview/machines", homeH.Machines)
+	r.route(mGet, pMetricsRead, "/api/v2/observe/machines", homeH.MachineRows)
 	r.route(mGet, pClusterRead, "/api/v2/search", handler.NewSearchHandler(r.service).Search)
 	for _, ir := range []struct {
 		scope string

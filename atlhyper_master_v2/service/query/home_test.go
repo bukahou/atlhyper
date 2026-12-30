@@ -11,6 +11,8 @@ import (
 )
 
 type homeStub struct {
+	unread   []model.UnreadNode
+	issues   []model.HardwareIssue
 	graph    *model.ServiceMapView
 	nodes    []model.NodeMetricsView
 	nodesErr error
@@ -22,6 +24,12 @@ func (s homeStub) GetServiceMap(context.Context, string, *model.APMWindow) (*mod
 }
 func (s homeStub) ListNodeMetricsViews(context.Context, string) ([]model.NodeMetricsView, error) {
 	return s.nodes, s.nodesErr
+}
+func (s homeStub) NodesWithoutReadings(context.Context, string) ([]model.UnreadNode, error) {
+	return s.unread, nil
+}
+func (s homeStub) GetHardwareHealth(context.Context, string) (*model.HardwareHealthResponse, error) {
+	return &model.HardwareHealthResponse{Checks: 5, Issues: s.issues, Machines: model.HardwareFindings{Checks: 3, Issues: s.issues}}, nil
 }
 func (s homeStub) ListMachines(context.Context, string) (*model.MachineList, error) {
 	return &model.MachineList{Machines: s.outside}, nil
@@ -82,7 +90,7 @@ func TestHomeApps_Loop(t *testing.T) {
 func TestHomeMachines(t *testing.T) {
 	i, cpu, since := 0, 9.0, "2026-12-30T00:00:00Z"
 	node := func(name string, tone model.Tone) model.NodeMetricsView {
-		return model.NodeMetricsView{NodeMetrics: metrics.NodeMetrics{NodeName: name, CPU: metrics.NodeCPU{UsagePct: 12}, Memory: metrics.NodeMemory{UsagePct: 40}, Disks: []metrics.NodeDisk{{UsagePct: 30}}}, PrimaryDiskIndex: &i, Status: model.ViewStatus{Tone: tone}}
+		return model.NodeMetricsView{NodeMetrics: metrics.NodeMetrics{NodeName: name, CPU: metrics.NodeCPU{UsagePct: 12}, Memory: metrics.NodeMemory{UsagePct: 40}, Disks: []metrics.NodeDisk{{UsagePct: 30, MountPoint: "/"}}}, PrimaryDiskIndex: &i, Levels: model.NodeLevels{Disks: []model.NodeDiskLevels{{Usage: model.HardwareGood}}}, Status: model.ViewStatus{Tone: tone}}
 	}
 	fresh := node("node-3", model.ToneOK)
 	fresh.Pending, fresh.Unavailable = []string{metrics.SectionCPU}, []string{metrics.SectionDisks}
@@ -100,7 +108,7 @@ func TestHomeMachines(t *testing.T) {
 	for _, m := range out.Machines {
 		names = append(names, m.Name)
 	}
-	if want := []string{"node-2", "gone", "node-1", "node-3", "edge-1", "laptop"}; !slices.Equal(names, want) {
+	if want := []string{"gone", "node-2", "node-1", "node-3", "edge-1", "laptop"}; !slices.Equal(names, want) {
 		t.Errorf("先后 %v，要 %v", names, want)
 	}
 	if m := out.Machines[3]; !m.CPUPending || m.CPUPct != nil || m.DiskPct != nil || *m.MemoryPct != 40 {

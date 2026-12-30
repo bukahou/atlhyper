@@ -20,7 +20,7 @@ export function ProgramNotes({ machine: m, list }: { machine: Machine; list: Mac
   const byCommand = m.program.state === "by_command" && !m.outdated && !m.officialPrograms;
   if (!failed && !byCommand) return null;
   return (
-    <Card className="c12">
+    <Card className="c12 note-card">
       <CardBody>
         {failed && <Note tone="warn">{fill(s.failedLine, { version: failed.version, from: failed.from, reason: s.reason[failed.reason], ago: ago(failed.phaseAt, now, t.ui.time.ago) })}</Note>}
         {byCommand && (

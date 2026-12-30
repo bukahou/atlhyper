@@ -1,12 +1,12 @@
 /**
  * 不在 K8s 里的机器：基础设施里的那张表、加一台、一台的详情、设置里的登记与「⋯」。
  */
+import { infraData } from "./data/infra";
 import type { Page } from "@playwright/test";
 import type { getTranslations } from "@/i18n";
 import { installCommand, REMOVE_COMMAND, RUN_PREFIX, updateCommand } from "@/lib/machine-command";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
-import { infraData } from "./data/infra";
 import { machine, machineDetail, machineList, machineLogs, machines, MACHINE_TOKEN, SILENT, WITH_DOCKER } from "./data/machines";
 import { ago, MINUTE, NOW } from "./data/time";
 import { addProbe } from "./support/page-checks";
@@ -16,6 +16,7 @@ import { expect, test } from "./support/test";
 type Texts = ReturnType<typeof getTranslations>;
 
 const LIST = "GET /api/v2/machines";
+const ROWS = "GET /api/v2/observe/machines";
 const ONE = "GET /api/v2/machines/{id}";
 const ADD = "POST /api/v2/machines";
 const ROTATE = "POST /api/v2/machines/{id}/token";
@@ -262,33 +263,24 @@ for (const language of ["zh", "ja", "en"] as const) {
   }
 }
 
-test("表里：没有声音的写多久了、不写 CPU 与内存；平时会关机的不当成出事；集群的合计不变", async ({ page, app, t }) => {
+test("表里：没有声音的写多久了、不写 CPU 与内存；平时会关机的不当成出事；还没装上的照实说", async ({ page, app, t }) => {
   const s = t.ui.machines;
   await app.open(paths.infra());
-  const row = (name: string) => table(page, s.title).getByRole("link").filter({ hasText: name });
-  await expect(page.getByText(fill(s.countSilent, { n: machines.length, silent: 1 }))).toBeVisible();
+  const row = (name: string) => table(page, t.ui.infra.nodes.title).getByRole("link").filter({ hasText: name });
   await expect(row(SILENT)).toContainText(fill(s.state.silent, { span: "18 分钟" }));
   await expect(row(SILENT)).toContainText("72%");
-  await expect(row(SILENT).getByText(s.noReading, { exact: true })).toHaveCount(4); // CPU、内存、脚本、容器
+  await expect(row(SILENT).getByText(s.noReading, { exact: true })).toHaveCount(4); // CPU、内存、温度、上面跑着什么
   await expect(row("report-vm")).toContainText(`${fill(s.scripts.failed, { n: 1 })}、${fill(s.scripts.late, { n: 1 })}`);
-  await expect(row("backup-01")).toContainText(fill(s.scripts.allGood, { n: 4 }));
-  await expect(row("backup-01")).toContainText(s.containers.short.missing);
+  await expect(row("backup-01")).toContainText(fill(t.ui.infra.nodes.scripts, { n: 4 }));
   await expect(row(WITH_DOCKER)).toContainText(fill(s.containers.stopped, { n: 1 }));
   await expect(row("dev-desktop")).toContainText(s.state.off);
-  await expect(row("report-vm")).toContainText(t.ui.infra.nodes.status.memory_tight);
   await expect(row("old-vm")).toContainText(s.state.waiting);
-  // 节点表里没有它们，三台节点还是三台
-  await expect(table(page, t.ui.infra.nodes.title).getByRole("link")).toHaveCount(3);
 });
 
-test("硬件健康：外面的机器要注意的也列出来，项数一起算", async ({ page, app, backend, t }) => {
-  const HARDWARE = "GET /api/v2/observe/metrics/hardware";
-  const given = infraData[HARDWARE];
-  backend.on(HARDWARE, { ...given, data: { ...given.data, machines: { checks: 5, issues: [{ nodeName: "report-vm", part: "disk_await", status: "warn", value: 124, unit: "ms", device: "vda", aboveOthers: null }] } } });
-  await app.open(paths.infra());
+test("硬件要注意的：表里那一行与机器自己的情况里都写", async ({ page, app, t }) => {
   const h = t.ui.infra.hardware;
-  await expect(page.getByText(fill(h.aside, { checks: 26, count: 2 }))).toBeVisible();
-  await expect(table(page, h.title).getByRole("row").filter({ hasText: "report-vm" })).toContainText(h.parts.disk_await);
+  await app.open(paths.infra());
+  await expect(table(page, t.ui.infra.nodes.title).getByRole("link").filter({ hasText: "report-vm" })).toContainText(h.parts.disk_await);
   await app.open(paths.machine("report-vm"));
   await expect(page.locator("dl.kv")).toContainText(h.parts.disk_await);
 });
@@ -423,6 +415,8 @@ for (const width of [1440, 400]) {
     const long = machine(name, { outdated: true, docker: "ok", containers: { running: 1, stopped: 0, alerting: 0 }, collect: { logs: "all", docker: true, files: [], apps: true } });
     const detail = machineDetail(long);
     backend.on(LIST, () => machineList([long]));
+    const given = infraData[ROWS];
+    backend.on(ROWS, () => ({ ...given, rows: [{ ...given.rows.find((r) => r.name === "report-vm")!, name }] }));
     backend.on(ONE, () => ({
       ...detail,
       scripts: [{ ...detail.scripts[0], name: "sync_orders:from/warehouse@2026-with-a-very-long-name-without-any-space" }],
@@ -467,7 +461,7 @@ for (const viewer of ["guest", "viewer", "operator"] as const) {
     test("看得到机器，加不了、管不了", async ({ page, app, t }) => {
       const s = t.ui.machines;
       await app.open(paths.infra());
-      await expect(table(page, s.title)).toContainText("backup-01");
+      await expect(table(page, t.ui.infra.nodes.title)).toContainText("backup-01");
       await expect(page.getByRole("button", { name: s.add })).toHaveCount(0);
       await app.open(paths.machine("backup-01"));
       await expect(page.getByRole("button", { name: fill(s.menu.open, { name: "backup-01" }) })).toHaveCount(0);

@@ -32,6 +32,7 @@ func TestWebFixtures(t *testing.T) {
 	sloPage, sloLine := fixtureSLO(t, true)
 	sloCalm, sloCalmLine := fixtureSLO(t, false)
 	for name, view := range map[string]any{
+		"machine-gauges": fixtureGauges(), "machine-rows": fixtureRows(t),
 		"slo-page": sloPage, "slo-line": sloLine, "slo-page-calm": sloCalm, "slo-line-calm": sloCalmLine,
 		"trace-operations": operations, "operation-latency": latency, "operation-requests": requests,
 		"directory": calm.directory, "map": calm.graph, "home-apps": homeAppsOf(t, calm), "home-apps-trouble": homeAppsOf(t, trouble), "services": calm.list, "directory-trouble": trouble.directory, "map-trouble": trouble.graph,

@@ -72,7 +72,8 @@ func (q *MachineQuery) ListMachines(ctx context.Context, clusterID string) (*mod
 	}
 	out := &model.MachineList{Machines: []model.MachineView{}, Intake: intake, PublicURL: q.publicURL, SilentAfterSeconds: int(machines.SilentAfter.Seconds())}
 	for _, m := range q.registry.List(clusterID) {
-		view, _ := q.view(m, snap)
+		view, reading := q.view(m, snap)
+		view.Reading = reading
 		_, containers, docker := q.dockerView(m, view.CPUCores)
 		view.Docker = docker
 		if m.SilentSince.IsZero() { // 没有声音的说不出脚本、容器现在怎样
@@ -109,6 +110,8 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 	out.LogDrop = logDropView(q.registry.LogDrop(m))
 	out.Apps = machineApps(m, snap, q.registry.AppDrops(m), q.clock())
 	if out.Node != nil {
+		gauges := nodeGauges(out.Node, nil) // 外面的机器还没有学平时的样子
+		out.Gauges = &gauges
 		out.Hardware = machineHardware([]metrics.NodeMetrics{out.Node.NodeMetrics})
 	}
 	for _, s := range silences {

@@ -1,0 +1,33 @@
+/* 节点与机器：一排仪表、铺满一格的面积图。格子之间只留窄窄一条，坐标轴的字在图里 */
+.mg{min-width:0} .mg + .mg{margin-top:-11px} .mg-no{color:var(--fg3);font-size:12.5px;line-height:1.55;margin:7px 2px 0;max-width:110ch;overflow-wrap:anywhere}
+.mg-grid{display:grid;gap:5px}
+.mg-cell{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
+.mg-cell > header{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;padding:10px 13px 0;font-size:12.5px;color:var(--fg3)} .mg-cell > header h2{display:flex;align-items:center;flex-wrap:wrap;gap:0 7px;font:500 12.5px/1.75 var(--f-ui);color:var(--fg2);margin-right:auto}
+.mg-cell > header > span{min-width:0;overflow-wrap:anywhere} .mg-cell > header strong{font:600 17px/1.2 var(--f-ui);color:var(--fg);white-space:nowrap}
+.m-cpu{--m:var(--svc-1)} .m-memory{--m:var(--svc-4)} .m-network{--m:var(--svc-3)} .m-diskIO{--m:var(--svc-2)} .m-disk{--m:var(--svc-7)} .m-temp{--m:var(--svc-5)} .m-memPressure{--m:var(--svc-6)}
+.gauges{grid-template-columns:var(--mg-cols)}
+.ga{position:relative;margin:auto auto 0;width:min(100%,214px)} .ga svg{display:block;width:100%}
+.ga path{fill:none} .ga-trk{stroke:var(--hover);stroke-width:8;stroke-linecap:round} .ga-arc{stroke:var(--m);stroke-width:8;stroke-linecap:round} .ga path.ga-sp{fill:var(--m);opacity:.3} .ga-sl{stroke:var(--m);stroke-width:1.3}
+.gauge.warn{--m:var(--warn)} .gauge.crit{--m:var(--crit)}
+.ga strong{position:absolute;left:0;right:0;top:39%;text-align:center;font:600 30px/1.1 var(--f-ui);letter-spacing:-.02em;white-space:nowrap} .ga strong small{font:400 13px var(--f-ui);color:var(--fg3);margin-left:2px;letter-spacing:0}
+.ga strong.ga-rg{font-size:25px;top:41%} .ga strong.ga-rg small{display:block;margin:1px 0 0;font-size:11.5px}
+.gauge > p{margin:0 10px 11px;min-height:3em;text-align:center;font-size:12px;line-height:1.5;color:var(--fg3)} .gauge > p span{display:block;overflow-wrap:anywhere}
+@media(max-width:1100px){.gauges{grid-template-columns:repeat(6,minmax(0,1fr))} .gauges .mg-cell{grid-column:span 2} .gauges .mg-cell:nth-child(-n+2){grid-column:span 3}}
+@media(max-width:640px){.gauges .mg-cell{grid-column:span 3} .gauges .mg-cell:last-child:nth-child(odd){grid-column:1/-1} .ga strong{font-size:25px} .ga strong.ga-rg{font-size:21px}}
+.plots{display:flex;flex-wrap:wrap} .plots .mg-cell{flex:1 1 min(350px,100%)}
+.plot .lg{display:flex;flex-wrap:wrap;gap:0 12px;margin:0;padding:1px 13px 6px;min-height:26px;font-size:12px;color:var(--fg3)} .plot .lg span{white-space:nowrap} .plot .lg em{display:inline-block;min-width:3.4ch;font:500 12px var(--f-mono);font-style:normal;color:var(--fg2)}
+.plot .lg i{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--m);margin-right:5px} .plot .lg .peak i{height:0;width:12px;border-radius:0;background:none;border-top:1.5px dashed var(--fg2);vertical-align:3px}
+.plot .chart{margin-top:auto} .plot svg{touch-action:pan-y}
+.ar{fill:var(--m);opacity:.62} .ar-top{fill:none;stroke:var(--m);stroke-width:1.5} .ar-line{fill:none;stroke:var(--fg2);stroke-width:1.2;stroke-dasharray:4 3;opacity:.8}
+.lay-cpuUser{--m:var(--svc-1)} .lay-cpuSystem{--m:var(--svc-7)} .lay-cpuIOWait{--m:var(--svc-2)} .lay-cpuOther{--m:var(--svc-0)}
+.lay-netRx{--m:var(--svc-3)} .lay-netTx{--m:var(--svc-1)} .lay-diskRead{--m:var(--svc-7)} .lay-diskWrite{--m:var(--svc-2)}
+.ar-t{font:400 11px var(--f-mono);fill:var(--fg2);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-opacity:.65;pointer-events:none}
+.mg-area .gl{pointer-events:none} .ar-at{pointer-events:none} .ar-at line{stroke:var(--fg);stroke-width:1;opacity:.75} .ar-at text{fill:var(--fg)} .mg-area svg:has(.ar-at) > .xl{opacity:0}
+/* 机器详情：几条提醒；没有过「没有声音」时情况那一块铺满整行，分两列 */
+.note-card > .card-bd{display:grid;gap:8px;padding-top:14px}
+@media(min-width:900px){.about-wide .kv{column-gap:14px;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}}
+/* 节点页那张表 */
+.fl-g{--m:var(--fg2);display:flex;align-items:center;gap:8px;min-width:0} .fl-g svg{flex:none;width:34px} .fl-g path{fill:none} .fl-g .ga-trk,.fl-g .ga-arc{stroke-width:17} .fl-g em{font:400 12.5px var(--f-mono);font-style:normal} .fl-g small{min-width:0;color:var(--fg3);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.fl-g.warn{--m:var(--warn)} .fl-g.crit{--m:var(--crit)} .fl-g.warn em{color:var(--warn)} .fl-g.crit em{color:var(--crit-ink)}
+.fl-t{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:4px 0} .fl-t .tag{white-space:normal;overflow-wrap:anywhere} .fl-t small{color:var(--fg3);font-size:12px} .fleet .nm small{color:var(--fg3);font-size:12px;white-space:nowrap}
+@media(max-width:760px){.fleet .tbl{min-width:0;--cols:repeat(3,minmax(0,1fr))!important} .fleet .tr.th,.fleet .tr > :nth-child(5),.fleet .tr > :nth-child(6){display:none} .fleet .tr{row-gap:4px;padding-block:10px;height:auto} .fleet .tr > :first-child,.fleet .tr > :last-child{grid-column:1/-1} .fleet .tr > :first-child{order:-2} .fleet .tr > :last-child{order:-1}}

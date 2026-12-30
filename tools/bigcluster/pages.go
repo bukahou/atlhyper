@@ -29,7 +29,7 @@ func pagesOf(w *world.World) []page {
 		{"Deployment 列表", "/api/v2/deployments"},
 		{"ConfigMap 列表", "/api/v2/configmaps"},
 		{"K8s 事件列表", "/api/v2/events"},
-		{"基础设施：节点", "/api/v2/observe/metrics/nodes"},
+		{"基础设施：节点与机器", "/api/v2/observe/machines"},
 		{"基础设施：汇总", "/api/v2/observe/metrics/summary"},
 		{"服务清单", "/api/v2/observe/services"},
 		{"服务地图", "/api/v2/observe/services/map"},

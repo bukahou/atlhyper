@@ -266,18 +266,13 @@ func environment(t *testing.T, c *client, entryName string, coarse bool) {
 
 func restOfThePages(t *testing.T, c *client) {
 	eventually(t, 5*time.Minute, func() error {
-		var nodes struct {
-			Data []struct {
-				CPU struct {
-					UsagePct float64 `json:"usagePct"`
-				} `json:"cpu"`
-			} `json:"data"`
-		}
-		if err := c.get("/api/v2/observe/metrics/nodes", &nodes); err != nil {
+		var machines model.MachineRows
+		if err := c.get("/api/v2/observe/machines", &machines); err != nil {
 			return err
 		}
-		if len(nodes.Data) != 1 || nodes.Data[0].CPU.UsagePct <= 0 {
-			return fmt.Errorf("机器：%+v", nodes)
+		inside := slices.DeleteFunc(machines.Rows, func(r model.MachineRow) bool { return r.Outside })
+		if len(inside) != 1 || !slices.ContainsFunc(inside[0].Gauges.Items, func(g model.NodeGauge) bool { return g.Key == model.GaugeCPU && g.Value > 0 }) {
+			return fmt.Errorf("机器：%+v", inside)
 		}
 
 		var pods struct {

@@ -3,22 +3,22 @@ package query
 import (
 	"cmp"
 	"context"
-	"errors"
 	"slices"
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/metrics"
 )
 
-// HomeQuery 总览上「应用」「机器」两张表（满足 service.QueryHome）：数与依赖图、节点页、机器页是同一份
+// HomeQuery 总览上「应用」「机器」两张表与节点页那张表（满足 service.QueryHome）：数与依赖图、节点页、机器页是同一份
 type HomeQuery struct {
 	graph interface {
 		GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
 	}
 	nodes interface {
 		ListNodeMetricsViews(ctx context.Context, clusterID string) ([]model.NodeMetricsView, error)
+		NodesWithoutReadings(ctx context.Context, clusterID string) ([]model.UnreadNode, error)
+		GetHardwareHealth(ctx context.Context, clusterID string) (*model.HardwareHealthResponse, error)
 	}
 	outside interface {
 		ListMachines(ctx context.Context, clusterID string) (*model.MachineList, error)
@@ -125,58 +125,43 @@ func notProduction(a model.HomeApp) int {
 	return 1
 }
 
-// GetHomeMachines K8s 节点与不在 K8s 里的机器现在怎样；节点没取到时照列外面的机器并标出来，一台都列不出时 model.ErrSnapshotNotReady
+// GetHomeMachines 总览上的机器：与节点页那张表同一份，登记了还没装上的不列；一台都列不出时 model.ErrSnapshotNotReady
 func (q *HomeQuery) GetHomeMachines(ctx context.Context, clusterID string) (*model.HomeMachines, error) {
-	out := &model.HomeMachines{Machines: []model.HomeMachine{}}
-	nodes, err := q.nodes.ListNodeMetricsViews(ctx, clusterID)
-	if errors.Is(err, model.ErrSnapshotNotReady) {
-		out.NodesMissing = true
-	} else if err != nil {
-		return nil, err
-	}
-	for i := range nodes {
-		out.Machines = append(out.Machines, homeNode(&nodes[i]))
-	}
-	slices.SortStableFunc(out.Machines, func(a, b model.HomeMachine) int { return strings.Compare(a.Name, b.Name) })
-	list, err := q.outside.ListMachines(ctx, clusterID)
+	rows, err := q.ListMachineRows(ctx, clusterID)
 	if err != nil {
 		return nil, err
 	}
-	for _, m := range list.Machines {
-		if m.State == model.MachineWaiting { // 登记了还没装上，说不出好不好
-			continue
+	out := &model.HomeMachines{Machines: []model.HomeMachine{}, NodesMissing: rows.NodesMissing}
+	for i := range rows.Rows {
+		if r := &rows.Rows[i]; r.State != model.MachineWaiting {
+			out.Machines = append(out.Machines, homeMachine(r))
 		}
-		out.Machines = append(out.Machines, homeOutsideMachine(m))
 	}
 	if out.NodesMissing && len(out.Machines) == 0 {
 		return nil, model.ErrSnapshotNotReady
 	}
-	slices.SortStableFunc(out.Machines, func(a, b model.HomeMachine) int {
-		return cmp.Compare(troubleRank(a.Status.Tone), troubleRank(b.Status.Tone))
-	})
 	return out, nil
 }
 
-func homeNode(n *model.NodeMetricsView) model.HomeMachine {
-	missing := unavailableSections(&n.NodeMetrics)
-	row := model.HomeMachine{Name: n.NodeName, Status: n.Status, CPUPending: slices.Contains(n.Pending, metrics.SectionCPU)}
-	if !missing[metrics.SectionCPU] && !row.CPUPending {
-		row.CPUPct = &n.CPU.UsagePct
+// homeMachine 该有声音而没有的标黄；平时就会关机的不标
+func homeMachine(r *model.MachineRow) model.HomeMachine {
+	out := model.HomeMachine{Name: r.Name, Outside: r.Outside, Status: r.Status, State: r.State, SilentSince: r.SilentSince}
+	if r.State == model.MachineSilent {
+		out.Status.Tone = model.ToneWarn
 	}
-	if !missing[metrics.SectionMemory] {
-		row.MemoryPct = &n.Memory.UsagePct
+	for _, a := range r.Gauges.Absent {
+		out.CPUPending = out.CPUPending || a.Key == model.GaugeCPU && a.Reason == model.GaugeAbsentPending
 	}
-	if d := n.PrimaryDiskIndex; d != nil && *d < len(n.Disks) && !missing[metrics.SectionDisks] {
-		row.DiskPct = &n.Disks[*d].UsagePct
+	for i := range r.Gauges.Items {
+		value := &r.Gauges.Items[i].Value
+		switch r.Gauges.Items[i].Key {
+		case model.GaugeCPU:
+			out.CPUPct = value
+		case model.GaugeMemory:
+			out.MemoryPct = value
+		case model.GaugeDisk:
+			out.DiskPct = value
+		}
 	}
-	return row
-}
-
-// homeOutsideMachine 该有声音而没有的标黄；平时就会关机的不标
-func homeOutsideMachine(m model.MachineView) model.HomeMachine {
-	row := model.HomeMachine{Name: m.Name, Outside: true, CPUPct: m.CPUPct, MemoryPct: m.MemoryPct, DiskPct: m.DiskPct, Status: m.Status, State: m.State, SilentSince: m.SilentSince}
-	if m.State == model.MachineSilent {
-		row.Status.Tone = model.ToneWarn
-	}
-	return row
+	return out
 }

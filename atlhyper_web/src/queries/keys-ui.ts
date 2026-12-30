@@ -10,7 +10,7 @@ import type { TimeRangeParams } from "@/lib/time-range";
 export const infraKeys = {
   all: ["infra"] as const,
   summary: (clusterId: string) => ["infra", "summary", { clusterId }] as const,
-  nodes: (clusterId: string) => ["infra", "nodes", { clusterId }] as const,
+  machines: (clusterId: string) => ["infra", "machines", { clusterId }] as const,
   counts: (clusterId: string) => ["infra", "resource-counts", { clusterId }] as const,
   node: (clusterId: string, nodeName: string) => ["infra", "node", { clusterId, nodeName }] as const,
   nodePods: (clusterId: string, nodeName: string, sort: string) => ["infra", "node-pods", { clusterId, nodeName, sort }] as const,

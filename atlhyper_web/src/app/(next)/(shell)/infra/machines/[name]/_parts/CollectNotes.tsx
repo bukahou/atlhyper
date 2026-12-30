@@ -18,7 +18,7 @@ export function CollectNotes({ machine: m, list, drop }: { machine: Machine; lis
   if (!m.outdated && !m.switching && !m.officialPrograms && unread.length === 0 && !drop) return null;
   const why = m.oldInstall ? s.oldInstall : m.officialPrograms ? s.outdatedLine : s.permission;
   return (
-    <Card className="c12">
+    <Card className="c12 note-card">
       <CardBody>
         {m.outdated && (
           <>

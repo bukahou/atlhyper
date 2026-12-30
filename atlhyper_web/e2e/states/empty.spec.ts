@@ -80,7 +80,7 @@ test("有一类数据从来没有过：说怎么才会有，不说成这段时�
   backend.on("GET /api/v2/observe/freshness", { ...fresh, data: { ...fresh.data, signals: fresh.data.signals.map((s) => ({ ...s, status: "absent" as const, lastDataAt: undefined, lagSeconds: 0 })) } });
   const never = t.ui.states.never;
   when(backend, "GET /api/v2/observe/services", () => true, { items: [], untraced: [] });
-  when(backend, "GET /api/v2/observe/metrics/nodes", () => true, { data: [] });
+  when(backend, "GET /api/v2/observe/machines", () => true, { rows: [] });
   await app.open(paths.services());
   await expect(page.getByText(never.traces)).toBeVisible();
   await app.open(paths.infra());
@@ -90,9 +90,10 @@ test("有一类数据从来没有过：说怎么才会有，不说成这段时�
 test("存监控数据的库还没就绪：写连不上数据源，不说成没有服务、没接链路、集群还没上报；K8s 的照常", async ({ page, app, backend, t }) => {
   const fresh = sessionData["GET /api/v2/observe/freshness"];
   backend.on("GET /api/v2/observe/freshness", { ...fresh, data: { ...fresh.data, collectorHealthy: false, signals: fresh.data.signals.map((s) => (s.signal === "k8s" ? s : { ...s, status: "stale" as const, lastDataAt: undefined, lagSeconds: 0 })) } });
-  for (const key of ["GET /api/v2/observe/services", "GET /api/v2/observe/services/map", "GET /api/v2/observe/metrics/nodes", "GET /api/v2/observe/metrics/nodes/{name}"] satisfies RouteKey[]) {
+  for (const key of ["GET /api/v2/observe/services", "GET /api/v2/observe/services/map", "GET /api/v2/observe/metrics/nodes/{name}"] satisfies RouteKey[]) {
     backend.on(key, (() => new Failure(404, { error: "not ready", code: "no_snapshot" })) as never);
   }
+  when(backend, "GET /api/v2/observe/machines", () => true, { rows: [], nodesMissing: true }); // 节点的读数没取到，后端照列别的并标出来
   const wrong = [t.ui.states.noSnapshot, t.ui.services.empty, t.ui.services.untraced.empty, t.ui.states.never.traces, t.ui.states.never.metrics, t.ui.infra.node.notFound];
   for (const path of [paths.services(), paths.infra(), paths.node("node-2")]) {
     await app.open(path);

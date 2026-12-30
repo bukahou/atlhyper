@@ -222,19 +222,16 @@ func (m *outsideMachine) arrived(t *testing.T) {
 		}
 		return nil
 	})
-	var nodes struct {
-		Data []struct {
-			NodeName string `json:"nodeName"`
-		} `json:"data"`
-	}
+	var machines model.MachineRows
 	var summary struct {
 		Data model.InfraSummary `json:"data"`
 	}
-	if err := m.get("/api/v2/observe/metrics/nodes", &nodes); err != nil {
+	if err := m.get("/api/v2/observe/machines", &machines); err != nil {
 		t.Fatal(err)
 	}
-	if len(nodes.Data) != 1 || nodes.Data[0].NodeName == outside {
-		t.Errorf("集群里的节点 %+v", nodes.Data)
+	inside := slices.DeleteFunc(slices.Clone(machines.Rows), func(r model.MachineRow) bool { return r.Outside })
+	if len(inside) != 1 || inside[0].Name == outside || !slices.ContainsFunc(machines.Rows, func(r model.MachineRow) bool { return r.Outside && r.Name == outside }) {
+		t.Errorf("集群里的节点与外面的机器 %+v", machines.Rows)
 	}
 	if err := m.get("/api/v2/observe/metrics/summary", &summary); err != nil {
 		t.Fatal(err)

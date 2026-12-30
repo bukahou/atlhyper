@@ -15,15 +15,17 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { ChangeCollect } from "@/ui/machines/ChangeCollect";
 import { programText } from "@/ui/machines/program-text";
 import { useUpdateProgram } from "@/ui/machines/UpdateProgram";
+import { NodeNics } from "@/ui/infra/NodeNics";
 import { useCan } from "@/hooks/useCan";
 
-export function MachineAbout({ query, carried }: { query: UseQueryResult<MachineDetail>; carried: string }) {
+/** wide：没有过「没有声音」，旁边没有那张表，铺满整行分两列 */
+export function MachineAbout({ query, carried, wide }: { query: UseQueryResult<MachineDetail>; carried: string; wide: boolean }) {
   const { t } = useI18n();
   const s = t.ui.machines;
   const now = useNow();
   const none = s.noReading;
   return (
-    <Card title={s.page.machineTitle} className="c4">
+    <Card title={s.page.machineTitle} className={wide ? "c12 about-wide" : "c4"}>
       <QueryBlock query={query}>
         {({ machine: m, node, hardware }) => (
           <div className="card-bd">
@@ -34,11 +36,13 @@ export function MachineAbout({ query, carried }: { query: UseQueryResult<Machine
                 [s.page.rows.os, m.os || none],
                 [s.page.rows.kernel, node?.kernel || none],
                 [s.page.rows.hardware, hardware.checks === 0 ? none : hardware.issues.length === 0 ? fill(s.page.hardwareGood, { checks: hardware.checks }) : <HardwareIssues key="h" issues={hardware.issues} />],
+                [t.ui.infra.node.system.nic, node ? <NodeNics key="n" nic={node.nic} /> : none],
                 [s.page.rows.uptime, node?.uptime ? spanText(node.uptime, t.ui.about.duration) : none],
                 [s.page.rows.last, ago(m.lastSeenAt, now, t.ui.time.ago) || none],
                 [s.collect.title, <Collected key="c" machine={m} />],
                 [s.program.title, <Program key="p" machine={m} carried={carried} />],
                 [s.page.rows.added, shortDate(m.createdAt, now)],
+                ...(wide ? [[s.page.silencesTitle, s.page.silencesEmpty] as [string, string]] : []),
                 [s.page.rows.sometimesOff, m.sometimesOff ? s.page.yes : s.page.no],
               ]}
             />

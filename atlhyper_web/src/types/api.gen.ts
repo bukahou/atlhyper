@@ -308,23 +308,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/observe/metrics/nodes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 各节点指标（每项带后端判定的等级） */
-        get: operations["listNodeMetrics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/observe/metrics/nodes/{name}": {
         parameters: {
             query?: never;
@@ -334,23 +317,6 @@ export interface paths {
         };
         /** 单个节点：节点表那一行的全部内容 + 硬件与系统 */
         get: operations["getNodeDetail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/observe/metrics/hardware": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 硬件健康矩阵（阈值判定在后端完成） */
-        get: operations["getHardwareHealth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2838,6 +2804,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 节点页那张表：K8s 节点与不在 K8s 里的机器一起，有事的在前 */
+        get: operations["listMachineRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/overview/machines": {
         parameters: {
             query?: never;
@@ -2998,7 +2981,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，长短时间范围都是这七项） */
+        /** 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，CPU、读写、收发另给拆开的，长短时间范围都是这一组） */
         get: operations["getNodeMetricsHistory"];
         put?: never;
         post?: never;
@@ -5661,6 +5644,8 @@ export interface components {
             machine: components["schemas"]["MachineView"];
             clusterId: string;
             node: components["schemas"]["NodeMetricsView"] | null;
+            /** @description 最上面那一排仪表；没有读数为 null */
+            gauges: components["schemas"]["NodeGauges"] | null;
             hardware: components["schemas"]["HardwareFindings"];
             silences: components["schemas"]["MachineSilence"][];
             /** @description 自己加的在前，系统自带的在后 */
@@ -11356,15 +11341,10 @@ export interface components {
             nodeName: string;
             start: string;
             end: string;
-            /** @description 按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）； 1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给 */
+            /** @description 按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）； cpu 另拆成 cpuUser / cpuSystem / cpuIOWait / cpuOther，diskIO 拆成 diskRead / diskWrite，network 拆成 netRx / netTx，合起来就是前面那一条； 1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给 */
             data: {
                 [key: string]: components["schemas"]["NMTimeSeriesPoint"][];
             };
-            /**
-             * @description 主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：root_device = 系统盘只写着 /dev/root、认不出是哪块盘；lvm_volume = 系统盘是 LVM 等 device-mapper 卷， 读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
-             * @enum {string}
-             */
-            diskIOUnavailable?: "lvm_volume" | "root_device";
             /** @description 这一段里物理网卡断开过的时刻（变更记录里的 node_nic_down），按时间先后；网络曲线上的标记 */
             nicDrops: {
                 /** Format: date-time */
@@ -12160,6 +12140,59 @@ export interface components {
             /** @description 还说不准的几个 */
             unknown: number;
         };
+        /** @description 节点页那张表：K8s 节点与不在 K8s 里的机器一起列，有事的在前，登记了还没装上的在最后 */
+        MachineRows: {
+            rows: components["schemas"]["MachineRow"][];
+            /** @description 有事的几台 */
+            troubled: number;
+            /** @description 各台的硬件一共查了几项（磁盘、温度、供电、风扇、降频） */
+            hardwareChecks: number;
+            /** @description K8s 节点的指标没取到：没有列出来不等于没有 */
+            nodesMissing: boolean;
+        };
+        MachineRow: {
+            name: string;
+            /** @description 不在 K8s 里的机器 */
+            outside: boolean;
+            /** @description control-plane / worker；不在 K8s 里的为空串 */
+            role: string;
+            /**
+             * @description 这一台上最要紧的一样（没有声音、状态、硬件、网卡、脚本、容器），表按它排
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            status: components["schemas"]["ViewStatus"];
+            /**
+             * @description 不在 K8s 里的机器有没有声音；K8s 节点为空串
+             * @enum {string}
+             */
+            state: "" | "waiting" | "ok" | "silent" | "off" | "unknown";
+            /** Format: date-time */
+            silentSince: string | null;
+            /** Format: date-time */
+            lastSeenAt: string | null;
+            gauges: components["schemas"]["NodeGauges"];
+            tempC: number | null;
+            /** @description 要注意的硬件 */
+            issues: components["schemas"]["HardwareIssue"][];
+            /** @description 物理网卡最近断过没有；没有读数为 null */
+            nic: components["schemas"]["MachineRowNIC"] | null;
+            /** @description 还没结束的 Pod；不是 K8s 节点、没有读数为 null */
+            pods: number | null;
+            scripts: components["schemas"]["MachineScriptCounts"] | null;
+            containers: components["schemas"]["MachineContainerCounts"] | null;
+            /**
+             * @description 看不看得到它的 Docker（见 MachineView）；K8s 节点为空串
+             * @enum {string}
+             */
+            docker: "" | "ok" | "off" | "missing" | "denied" | "waiting" | "gone";
+        };
+        MachineRowNIC: {
+            state: components["schemas"]["NICState"];
+            /** @enum {string} */
+            tone: "ok" | "warn" | "unknown";
+            drops: number;
+        };
         /** @description 总览「机器」那张表：K8s 节点与不在 K8s 里的机器一起列，有问题的在前 */
         HomeMachines: {
             machines: components["schemas"]["HomeMachine"][];
@@ -12174,7 +12207,7 @@ export interface components {
             cpuPending: boolean;
             cpuPct: number | null;
             memoryPct: number | null;
-            /** @description 主磁盘的用量 */
+            /** @description 最满的盘的用量 */
             diskPct: number | null;
             status: components["schemas"]["ViewStatus"];
             /**
@@ -14460,9 +14493,64 @@ export interface components {
             data: {
                 node: components["schemas"]["NodeMetricsView"];
                 system: components["schemas"]["NodeSystemInfo"];
+                gauges: components["schemas"]["NodeGauges"];
                 /** @description 节点各张图对应的引擎基线学了多少（只列有基线的图）；引擎没装或还没有基线时为空数组 */
                 baselines: components["schemas"]["NodeChartBaseline"][];
             };
+        };
+        /** @description 一台机器现在怎样：详情最上面那一排仪表，K8s 节点与不在 K8s 里的机器同一套 */
+        NodeGauges: {
+            items: components["schemas"]["NodeGauge"][];
+            /** @description 这台机器上取不到的几样，各写为什么 */
+            absent: components["schemas"]["NodeGaugeAbsent"][];
+        };
+        NodeGauge: {
+            /**
+             * @description disk 是最满的盘，diskIO 是主磁盘的读写，network 是在用网卡的收发，temp 是 CPU 最热的一个传感器
+             * @enum {string}
+             */
+            key: "cpu" | "memory" | "disk" | "diskIO" | "network" | "temp";
+            /** @description cpu / memory / disk 是百分比，temp 是 °C，diskIO 是读 + 写、network 是收 + 发（字节 / 秒） */
+            value: number;
+            /** @description 画到几成（0–100）：百分比的就是它自己，temp 是占危险线的几成，diskIO 是盘忙着的时间，network 是占网卡速率（收与发里忙的那一头）；说不出为 null */
+            fill: number | null;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 一共多少：cpu 是核数，memory / disk 是字节，network 是网卡速率（字节 / 秒），temp 是危险线（°C）；不知道、没有这一说的为 0 */
+            of: number;
+            /**
+             * Format: int64
+             * @description 还剩多少字节（memory / disk），其余为 0
+             */
+            free: number;
+            /** @description 是哪块盘（挂载点），只有 disk 有，其余为空串 */
+            mount: string;
+            /** @description 与平时比；没有学过这一项为 null */
+            usual: components["schemas"]["NodeUsual"] | null;
+        };
+        /** @description 与平时比，平时的范围与判异常的同一个 */
+        NodeUsual: {
+            /**
+             * @description learning 是还在学平时的样子，same 是在平时的范围里
+             * @enum {string}
+             */
+            against: "learning" | "same" | "higher" | "lower";
+            /** @description 平时是多少 */
+            value: number;
+            /** @description 现在比平时高（正）、低（负）多少 */
+            delta: number;
+            /** Format: int64 */
+            samples: number;
+            learnAfter: number;
+        };
+        NodeGaugeAbsent: {
+            /** @enum {string} */
+            key: "cpu" | "memory" | "disk" | "diskIO" | "network" | "temp";
+            /**
+             * @description pending 是刚接上、要两次采样才算得出，unavailable 是这台机器没有给，另两种是主磁盘的读写对不上是哪块盘
+             * @enum {string}
+             */
+            reason: "pending" | "unavailable" | "lvm_volume" | "root_device";
         };
         /** @description 节点详情一张图对应的引擎基线的学习进度：前 learnAfter 个点只学平时的样子、不做统计判断（超过硬线的照样判） */
         NodeChartBaseline: {
@@ -14821,49 +14909,6 @@ export interface components {
             rpm: number;
             sensor: string;
         };
-        /** @description 磁盘延迟格（该节点最差的块设备） */
-        HardwareAwaitCell: {
-            device: string;
-            /** @enum {string} */
-            status: "good" | "warn" | "crit" | "unknown";
-            /** Format: double */
-            valueMs: number;
-        };
-        /** @description 风扇格。RPM 为 nil = 没有转速传感器（只有 cooling state）。 */
-        HardwareFanCell: {
-            maxState: number;
-            /** Format: double */
-            rpm: number | null;
-            state: number;
-            /** @enum {string} */
-            status: "good" | "warn" | "crit" | "unknown";
-        };
-        /** @description CPU 频率格（热降频判定） */
-        HardwareFreqCell: {
-            /** Format: double */
-            currentGHz: number;
-            /** Format: double */
-            maxGHz: number;
-            /** Format: double */
-            ratioPct: number;
-            /** @enum {string} */
-            status: "good" | "warn" | "crit" | "unknown";
-        };
-        HardwareHealthEnvelope: {
-            message: string;
-            data: components["schemas"]["HardwareHealthResponse"];
-        };
-        /** @description 硬件健康矩阵：每个节点一行，外加速览 */
-        HardwareHealthResponse: {
-            rows: components["schemas"]["HardwareRow"][];
-            summary: components["schemas"]["HardwareSummary"];
-            /** @description 要注意的硬件项（crit 在前，其余按节点顺序） */
-            issues: components["schemas"]["HardwareIssue"][];
-            /** @description 一共判定了多少项硬件（各节点有读数的硬件格之和） */
-            checks: number;
-            /** @description 不在 K8s 里的机器的，单独列；上面几项只说集群的节点 */
-            machines: components["schemas"]["HardwareFindings"];
-        };
         HardwareFindings: {
             /** @description 判定了多少项；没有读数时为 0 */
             checks: number;
@@ -14890,109 +14935,6 @@ export interface components {
             unit: string;
             /** @description 磁盘设备名或传感器名；没有时为空串 */
             device: string;
-        };
-        /** @description 速览：集群最差磁盘延迟 */
-        HardwareMaxAwait: {
-            device: string;
-            nodeName: string;
-            /** @enum {string} */
-            status: "good" | "warn" | "crit" | "unknown";
-            /** Format: double */
-            valueMs: number;
-        };
-        /** @description 速览：集群最高温（含来源） */
-        HardwareMaxTemp: {
-            nodeName: string;
-            sensor: string;
-            /** @enum {string} */
-            status: "good" | "warn" | "crit" | "unknown";
-            /** Format: double */
-            value: number;
-        };
-        /** @description 矩阵一行 = 一个节点 */
-        HardwareRow: {
-            cpuFreq: components["schemas"]["HardwareFreqCell"] | null;
-            cpuTemp: components["schemas"]["HardwareTempCell"] | null;
-            cpuUsage: components["schemas"]["HardwareUsageCell"] | null;
-            diskAwait: components["schemas"]["HardwareAwaitCell"] | null;
-            diskTemp: components["schemas"]["HardwareTempCell"] | null;
-            diskUsage: components["schemas"]["HardwareUsageCell"] | null;
-            fan: components["schemas"]["HardwareFanCell"] | null;
-            kernel?: string;
-            memUsage: components["schemas"]["HardwareUsageCell"] | null;
-            nodeIP?: string;
-            nodeName: string;
-            otherTemp: components["schemas"]["HardwareTempCell"] | null;
-            /** @enum {string} */
-            overall: "good" | "warn" | "crit" | "unknown";
-            profile: string;
-            profileLabel: string;
-            /** @description 全部温度传感器逐个判定，供节点详情的温度卡渲染；无传感器时为空数组 */
-            sensors: components["schemas"]["HardwareSensorCell"][];
-            undervolt: components["schemas"]["HardwareUndervoltCell"] | null;
-            /**
-             * Format: int64
-             * @description 秒
-             */
-            uptime?: number;
-        };
-        /** @description 单个温度传感器的判定结果（节点详情的温度卡用）。 与矩阵里的三个温度格不同：那三格是每类取最热的一个，这里是逐个列出。 */
-        HardwareSensorCell: {
-            /** @enum {string} */
-            class: "cpu" | "disk" | "other";
-            /** Format: double */
-            crit: number;
-            /** @description chip 可读名（coretemp / nvme0 / rp1_adc） */
-            label: string;
-            /** Format: double */
-            max: number;
-            /** @description temp1 / temp2 ... */
-            sensor: string;
-            /** @enum {string} */
-            status: "good" | "warn" | "crit" | "unknown";
-            /** Format: double */
-            value: number;
-        };
-        /** @description 速览 tile 数据 */
-        HardwareSummary: {
-            maxDiskAwait: components["schemas"]["HardwareMaxAwait"] | null;
-            maxDiskTemp: components["schemas"]["HardwareMaxTemp"] | null;
-            maxTemp: components["schemas"]["HardwareMaxTemp"] | null;
-            throttledNodes: number;
-            undervoltNodes: number;
-            /** @description 整行结论（overall）为 warn / crit 的节点数 */
-            warningNodes: number;
-        };
-        /** @description 温度格（CPU / 磁盘 / 其他） */
-        HardwareTempCell: {
-            /**
-             * Format: double
-             * @description crit 阈值
-             */
-            crit: number;
-            label?: string;
-            /**
-             * Format: double
-             * @description warn 阈值（传感器自带或画像表）
-             */
-            max: number;
-            /** @enum {string} */
-            status: "good" | "warn" | "crit" | "unknown";
-            /** Format: double */
-            value: number;
-        };
-        /** @description 欠压格（树莓派） */
-        HardwareUndervoltCell: {
-            alarm: boolean;
-            /** @enum {string} */
-            status: "good" | "warn" | "crit" | "unknown";
-        };
-        /** @description 资源使用率格（CPU / 内存 / 磁盘） */
-        HardwareUsageCell: {
-            /** @enum {string} */
-            status: "good" | "warn" | "crit" | "unknown";
-            /** Format: double */
-            value: number;
         };
         NodeCPU: {
             cores: number;
@@ -15151,11 +15093,6 @@ export interface components {
             totalBytes: number;
             /** Format: double */
             usagePct: number;
-        };
-        NodeMetricsListResponse: {
-            message: string;
-            data: components["schemas"]["NodeMetricsView"][];
-            window: components["schemas"]["DataWindow"];
         };
         /** @description 节点指标 + 派生值 + 等级（listNodeMetrics 的一项） */
         NodeMetricsView: {
@@ -16420,56 +16357,6 @@ export interface operations {
             };
         };
     };
-    listNodeMetrics: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NodeMetricsListResponse"];
-                };
-            };
-            /** @description 缺少或错误的参数 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 数据尚未就绪 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 服务端错误 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
     getNodeDetail: {
         parameters: {
             query: {
@@ -16503,56 +16390,6 @@ export interface operations {
                 };
             };
             /** @description 数据尚未就绪，或没有这个节点 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 服务端错误 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    getHardwareHealth: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HardwareHealthEnvelope"];
-                };
-            };
-            /** @description 缺少或错误的参数 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 数据尚未就绪 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -24154,6 +23991,38 @@ export interface operations {
             };
             /** @description 集群还没有上报数据 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listMachineRows: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineRows"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

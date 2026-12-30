@@ -249,6 +249,7 @@ const (
 	NodeStatusMemoryTight = "memory_tight"
 	NodeStatusDisk        = "disk"
 	NodeStatusOK          = "ok"
+	NodeStatusOffline     = "offline" // K8s 说它不在线，这一轮也没有读数
 	NodeStatusUnknown     = "unknown" // 内存与主磁盘都没有读数：⛔ 不当成正常
 )
 
@@ -256,6 +257,7 @@ const (
 type NodeDetailView struct {
 	Node   NodeMetricsView `json:"node"`
 	System NodeSystemInfo  `json:"system"`
+	Gauges NodeGauges      `json:"gauges"`
 	// Baselines 节点各张图对应的引擎基线学了多少（只列有基线的图）；引擎没装或还没有基线时为空数组
 	Baselines []NodeChartBaseline `json:"baselines"`
 }
