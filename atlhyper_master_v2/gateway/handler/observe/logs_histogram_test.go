@@ -91,6 +91,9 @@ func TestLogsHistogram_AppOnly(t *testing.T) {
 	if rec, ops := serveHistogram(middleware.RoleViewer, "&kind=container&query=x"); rec.Code != http.StatusForbidden || ops.params != nil {
 		t.Errorf("按关键词数容器输出：%d", rec.Code)
 	}
+	if _, ops := serveHistogram(middleware.RoleViewer, "&query=x"); ops.params["kind"] != command.LogKindApp {
+		t.Errorf("按关键词数、没有点名：看不到容器日志的人只数应用日志，实际 %v", ops.params["kind"])
+	}
 	if rec, ops := serveHistogram(middleware.RoleOperator, "&kind=container&query=x"); rec.Code != http.StatusOK || ops.params["kind"] != command.LogKindContainer {
 		t.Errorf("看得到容器日志的人：%d %v", rec.Code, ops.params["kind"])
 	}

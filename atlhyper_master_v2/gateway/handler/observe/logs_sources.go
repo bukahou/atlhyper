@@ -32,23 +32,19 @@ func logSourcesOf(kind string, h *logmodel.HistogramResult) logSources {
 	return logSources{App: &app, Container: &container}
 }
 
-// logSourceOf 要哪一种来源：没有点名的看这个人读得到哪些；readsText 时（读正文、按关键词数）点名要容器输出的要 pod.logs.read。
-// 写错的写 400、没有权限的写 403，ok 为假
+// logSourceOf 要哪一种来源。只数条数时谁都能数，点名的照给、没点名的不限；readsText 时（读正文、按关键词数）没点名的由
+// handler.LogKindOf 按这个人的权限给，点名要容器输出的要看得到容器日志。写错的写 400、没有权限的写 403，ok 为假
 func logSourceOf(w http.ResponseWriter, r *http.Request, asked string, readsText bool) (string, bool) {
-	allowed := command.LogKindAll
-	if readsText {
-		allowed = handler.LogKindOf(r)
-	}
 	switch asked {
 	case "":
 		if !readsText {
 			return "", true
 		}
-		return allowed, true
+		return handler.LogKindOf(r), true
 	case command.LogKindApp:
 		return asked, true
 	case command.LogKindContainer:
-		if allowed != command.LogKindAll {
+		if readsText && handler.LogKindOf(r) == command.LogKindApp {
 			handler.WriteViewError(w, http.StatusForbidden, handler.CodeForbiddenField, "看容器输出的正文要 pod.logs.read")
 			return "", false
 		}

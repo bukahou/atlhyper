@@ -96,7 +96,7 @@ func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 	const root = "../.."
 	registered := map[string]string{
 		"gateway/handler/observe/observe_logs.go": "列表与按关键词的柱图：按请求的人的权限（handler.LogKindOf）；柱图不带关键词时只数条数",
-		"gateway/handler/observe/apm_window.go":   "日志页那句结论：按关键词数时按请求的人的权限（logsInsightFilter）",
+		"gateway/handler/observe/logs_page.go":    "日志列表的时间窗与翻页：只改要哪段时间，不下发、不定要哪一类（由 observe_logs.go 定）",
 		"ai/tools/observe.go":                     "AI 查日志：按调用者的权限（对话是本人，调查是看得到报告的那一级，MCP 是账号）",
 		"ai/tools/cluster.go":                     "AI 的结果按名单再收窄一次，不下发",
 		"errorgroups/query.go":                    "样例请求的日志：按链路编号，只要应用日志",

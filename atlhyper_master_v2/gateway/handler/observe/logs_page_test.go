@@ -48,9 +48,14 @@ type logsPageBody struct {
 
 func postLogs(t *testing.T, ops logsPageOps, body string) (*httptest.ResponseRecorder, logsPageBody) {
 	t.Helper()
+	return postLogsAs(t, middleware.RoleViewer, ops, body)
+}
+
+func postLogsAs(t *testing.T, level int, ops logsPageOps, body string) (*httptest.ResponseRecorder, logsPageBody) {
+	t.Helper()
 	h := NewObserveHandler(ops, otelQueryStub{})
 	req := httptest.NewRequest(http.MethodPost, "/api/v2/observe/logs/query", strings.NewReader(body))
-	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleViewer}))
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level}))
 	rec := httptest.NewRecorder()
 	h.LogsQuery(rec, req)
 	var out logsPageBody
@@ -118,6 +123,16 @@ func TestLogsQuery_Request(t *testing.T) {
 	}
 }
 
+// 读正文时不点名：看不到容器日志的人只给应用日志，看得到的两类都给
+func TestLogsQuery_UnnamedKindFollowsPermission(t *testing.T) {
+	for level, want := range map[int]string{middleware.RoleViewer: command.LogKindApp, middleware.RoleOperator: model.LogKindFor(true)} {
+		var got map[string]any
+		if rec, _ := postLogsAs(t, level, logsPageOps{got: &got, rows: 1, total: 1}, `{"cluster_id":"c1"}`); rec.Code != http.StatusOK || got["kind"] != want {
+			t.Errorf("%d 级：%d %v，want %s", level, rec.Code, got["kind"], want)
+		}
+	}
+}
+
 // 只看容器输出的正文要 pod.logs.read：没有的人直接拒绝，不下发
 func TestLogsQuery_ContainerNeedsPodLogs(t *testing.T) {
 	var got map[string]any
@@ -126,5 +141,8 @@ func TestLogsQuery_ContainerNeedsPodLogs(t *testing.T) {
 	}
 	if rec, _ := postLogs(t, logsPageOps{got: &got, rows: 1, total: 1}, `{"cluster_id":"c1","kind":"app"}`); rec.Code != http.StatusOK || got["kind"] != command.LogKindApp {
 		t.Errorf("只看应用的谁都能看：%d %v", rec.Code, got)
+	}
+	if rec, _ := postLogsAs(t, middleware.RoleOperator, logsPageOps{got: &got, rows: 1, total: 1}, `{"cluster_id":"c1","kind":"container"}`); rec.Code != http.StatusOK || got["kind"] != command.LogKindContainer {
+		t.Errorf("看得到容器日志的人：%d %v", rec.Code, got)
 	}
 }
