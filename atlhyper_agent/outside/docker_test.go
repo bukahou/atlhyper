@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
+	"AtlHyper/common/norace"
 	"AtlHyper/model_v3/machine"
 )
 
@@ -106,9 +107,12 @@ func TestRun_DockerComesAndGoes(t *testing.T) {
 	m.noGaps(t, 3*time.Second)
 }
 
-// noGaps 机器自己的指标到现在为止没有断过：相邻两份最多隔这么久
+// noGaps 机器自己的指标到现在为止没有断过：相邻两份最多隔这么久。带着竞态检测时慢几倍，放宽到四倍
 func (m *fakeMaster) noGaps(t *testing.T, most time.Duration) {
 	t.Helper()
+	if norace.Enabled {
+		most *= 4
+	}
 	times := m.got("node_load1")
 	if len(times) < 5 {
 		t.Fatalf("只有 %d 份", len(times))

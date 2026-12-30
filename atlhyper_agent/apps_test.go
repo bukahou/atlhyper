@@ -120,7 +120,11 @@ func startWithApps(t *testing.T, stationURL string) (collectorconfig.AppParams, 
 	t.Helper()
 	p := params(t)
 	p.StationURL, p.Apps = stationURL, collectorconfig.AppParams{GRPC: freeAddress(t), HTTP: freeAddress(t)}
-	p.Memory = collectorconfig.MemoryParams{LimitMiB: 307, SpikeLimitMiB: 61}
+	size := 1
+	if norace.Enabled { // 带着竞态检测要多用几倍的内存：照原来的线，还没有开始送就已经过线，一个都不收
+		size = 4
+	}
+	p.Memory = collectorconfig.MemoryParams{LimitMiB: 307 * size, SpikeLimitMiB: 61 * size}
 	content, err := collectorconfig.Render(p)
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +138,7 @@ func startWithApps(t *testing.T, stationURL string) (collectorconfig.AppParams, 
 		t.Fatal(err)
 	}
 	agent := exec.Command(os.Args[0])
-	agent.Env = append(os.Environ(), configFile+"="+file, "GOMEMLIMIT=409MiB", "GOMAXPROCS=1")
+	agent.Env = append(os.Environ(), configFile+"="+file, fmt.Sprintf("GOMEMLIMIT=%dMiB", 409*size), "GOMAXPROCS=1")
 	var said strings.Builder
 	agent.Stderr = &said
 	if err := agent.Start(); err != nil {
