@@ -319,6 +319,29 @@ test("最早那一版装的：说清要再跑一次命令才看得到脚本，�
   await expect(page.locator("#scripts")).toContainText(t.ui.machines.scripts.oldInstall);
 });
 
+for (const width of [1440, 400]) {
+  test(`名字都是用户起的：很长的、带点和横线的，${width} 宽下不撑破`, async ({ page, app, backend, t }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await addProbe(page);
+    const name = `${"reporting-and-reconciliation.".repeat(2)}x9000`;
+    const long = machine(name, { outdated: true, docker: "ok", containers: { running: 1, stopped: 0, alerting: 0 }, collect: { logs: "all", docker: true, files: [], apps: true } });
+    const detail = machineDetail(long);
+    backend.on(LIST, () => machineList([long]));
+    backend.on(ONE, () => ({
+      ...detail,
+      scripts: [{ ...detail.scripts[0], name: "sync_orders:from/warehouse@2026-with-a-very-long-name-without-any-space" }],
+      apps: { ...detail.apps, receiver: { httpPort: 14318, grpcPort: 14317, dockerAddress: "172.17.0.1" }, services: [{ name: "orders.reconciliation-service-with-a-very-long-name-9000", namespace: "_outside.warehouse-and-logistics-department", environment: "production-eu-central", traced: true, rps: 1, errorPct: 0, p95Ms: 12, lastSeenAt: ago(9), alsoOn: [] }] },
+    }));
+    for (const path of [paths.infra(), paths.machine(name)]) {
+      await app.open(path);
+      await expect(page.getByText(name).first()).toBeVisible();
+      expect(await layoutOf(page), path).toEqual(CLEAN);
+    }
+    await page.locator("#apps").getByText(t.ui.machines.apps.how.title, { exact: true }).click();
+    expect(await layoutOf(page)).toEqual(CLEAN);
+  });
+}
+
 test("配置里写着对外地址的，命令用它", async ({ page, app, backend, t }) => {
   const s = t.ui.machines;
   backend.on(LIST, machineList([], { publicUrl: "https://atlhyper.example.com" }));

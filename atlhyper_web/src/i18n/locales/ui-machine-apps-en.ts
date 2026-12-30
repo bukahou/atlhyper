@@ -21,7 +21,7 @@ export const machineAppsEn: typeof machineAppsZh = {
     plain: "Running directly on the machine",
     dockerRun: "Started with docker run",
     compose: "Started with Compose",
-    firewall: "If containers cannot connect and the firewall ufw is on, allow this ({address} is what Docker calls this machine; it cannot be reached from outside):",
+    firewall: "If containers cannot connect and the firewall ufw is on, allow this ({address} is the address Docker gives to this machine, not one on your network):",
     noDocker: "Docker was not there when this was installed. For applications in containers, start Docker and run the command again.",
     grpc: "With gRPC, the port is {port}.",
     limit: "About {n} {n|span|spans} of traces per minute are kept for one machine; more are dropped, and how many is shown here. While disconnected, up to 150 MB are kept on the machine.",

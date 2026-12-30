@@ -70,13 +70,13 @@ function Services({ list }: { list: MachineDetail["apps"]["services"] }) {
       rows={list.map((x) => ({
         key: `${x.namespace}/${x.name}/${x.environment}`,
         href: paths.service(x.namespace, x.name, undefined, x.traced ? x.environment : undefined),
-        note: x.alsoOn.length > 0 ? fill(s.alsoOn, { machines: x.alsoOn.join(t.ui.join.list) }) : undefined,
         cells: {
           service: (
             <span className="row wrap">
               <b className="mono brk">{x.name}</b>
               <small className="mut2">{namespaceText(x.namespace, u)}</small>
               {x.environment !== "" && <Tag line>{x.environment}</Tag>}
+              {x.alsoOn.length > 0 && <small className="mut2 brk">{fill(s.alsoOn, { machines: x.alsoOn.join(t.ui.join.list) })}</small>}
             </span>
           ),
           rps: <span className="num">{x.traced ? rpsText(x.rps, u.units.perSec) : none}</span>,

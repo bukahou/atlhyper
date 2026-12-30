@@ -21,7 +21,7 @@ export const machineAppsJa: typeof machineAppsZh = {
     plain: "マシンで直接動かしている場合",
     dockerRun: "docker run の場合",
     compose: "Compose の場合",
-    firewall: "コンテナからつながらず、このマシンで ufw が有効な場合は、これを許可してください（{address} は Docker がこのマシンに付けたアドレスで、外部からは届きません）：",
+    firewall: "コンテナからつながらず、このマシンで ufw が有効な場合は、これを許可してください（{address} は Docker がこのマシンに付けたアドレスで、外部向けのアドレスではありません）：",
     noDocker: "インストール時に Docker が見つかりませんでした。コンテナのアプリから送るには、Docker を起動してからコマンドをもう一度実行してください。",
     grpc: "gRPC を使う場合のポートは {port} です。",
     limit: "1 台あたり毎分およそ {n} スパンまで保存します。超えた分は捨て、件数をここに出します。切断中はこのマシンに最大 150 MB まで溜めます。",

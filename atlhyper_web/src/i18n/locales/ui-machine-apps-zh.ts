@@ -21,7 +21,7 @@ export const machineAppsZh = {
     plain: "直接跑在机器上的",
     dockerRun: "docker run 起的",
     compose: "Compose 起的",
-    firewall: "容器里连不上、而且这台机器开着 ufw 防火墙的，放行这一条（{address} 是 Docker 给这台机器的地址，外面连不到）：",
+    firewall: "容器里连不上、而且这台机器开着 ufw 防火墙的，放行这一条（{address} 是 Docker 给这台机器的地址，不对外）：",
     noDocker: "装的时候没有看到 Docker。容器里的应用要送，Docker 起来以后再跑一次命令。",
     grpc: "用 gRPC 的，端口写 {port}。",
     limit: "一台机器每分钟最多存约 {n} 段链路，多的丢掉，丢了多少写在这里。断网时先存在这台机器上，最多 150 MB。",
