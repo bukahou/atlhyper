@@ -99,16 +99,18 @@ func TestGetOTelSnapshot_BackfillWaitsForIngress(t *testing.T) {
 	})
 }
 
-// fakeNodeHistory 每台节点每分钟一个点；without 里的这几样查不到（空的）；gap 分钟前的那一个点只有 CPU
+// fakeNodeHistory 每台节点每分钟一个点；takes 查一台要多久；without 里的这几样查不到（空的）；gap 分钟前的那一个点只有 CPU
 type fakeNodeHistory struct {
 	calls   []string
 	at      time.Time
 	without []string
 	gap     int
+	takes   time.Duration
 }
 
 func (f *fakeNodeHistory) GetNodeMetricsHistory(_ context.Context, name string, since time.Duration) (map[string][]metrics.Point, error) {
 	f.calls = append(f.calls, name)
+	time.Sleep(f.takes)
 	if name == "node-2" {
 		return nil, errors.New("timeout")
 	}
@@ -137,13 +139,14 @@ func liveNode(name string) metrics.NodeMetrics {
 // 重启之后各节点的曲线从 ClickHouse 补一次：重启前的一小时都在，现在这一分钟仍是刚量到的；一台查不到不影响别的
 func TestGetOTelSnapshot_BackfillsNodeCurvesOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		f := &fakeNodeHistory{at: time.Now()}
+		f := &fakeNodeHistory{at: time.Now(), takes: time.Second} // 查得比第一份快照慢：补上的不会赶在它前面
 		s := newDedupService(&dedupCounters{}, []metrics.NodeMetrics{liveNode("node-1"), liveNode("node-2")}, nil)
 		s.conc = concentrator.NewConcentrator()
 		WithNodeHistory(f)(s)
 		if first := s.getOTelSnapshot(t.Context()).NodeMetricsSeries; len(first) != 2 || len(first[0].Points) != 1 {
 			t.Fatalf("第一份只有刚量到的：%+v", first)
 		}
+		time.Sleep(3 * time.Second) // 两台都查完
 		synctest.Wait()
 		got := map[string][]cluster.NodeMetricsPoint{}
 		for _, one := range s.getOTelSnapshot(t.Context()).NodeMetricsSeries {
