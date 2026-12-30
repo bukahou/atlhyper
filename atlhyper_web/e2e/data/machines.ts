@@ -9,7 +9,7 @@ export const MACHINE_TOKEN = "atlm_placeholder-not-a-real-token-000000000000";
 
 export const machine = (name: string, over: Partial<Schemas["MachineView"]> = {}): Schemas["MachineView"] => ({
   id: `m-${name}`, name, os: "Ubuntu 24.04.1 LTS", cpuCores: 4, memoryBytes: 8 * GIB, cpuPct: 3.2, memoryPct: 28.4, diskPct: 61.3, scripts: { own: 4, failed: 0, late: 0 }, containers: null, docker: "missing", state: "ok", status: { tone: "ok", code: "ok" },
-  lastSeenAt: ago(12), silentSince: null, sometimesOff: false, collect: { logs: "warning", docker: true, files: [], apps: false }, outdated: false, oldInstall: false, reads: [], createdAt: ago(9 * DAY), createdBy: "Admin", tokenIssuedAt: ago(9 * DAY), ...over,
+  lastSeenAt: ago(12), silentSince: null, sometimesOff: false, collect: { logs: "warning", docker: true, files: [], apps: false }, outdated: false, switching: false, oldInstall: false, officialPrograms: false, followsChanges: true, reads: [], createdAt: ago(9 * DAY), createdBy: "Admin", tokenIssuedAt: ago(9 * DAY), ...over,
 });
 
 const quiet = { cpuPct: null, memoryPct: null, scripts: null, docker: "waiting" } as const;

@@ -49,12 +49,17 @@ type MachineView struct {
 	SilentSince  *string    `json:"silentSince"` // 从什么时候起没有声音；有声音为 null
 	SometimesOff bool       `json:"sometimesOff"`
 
-	// Collect 收什么；Outdated 那台机器上要再跑一次命令
-	Collect  MachineCollect `json:"collect"`
-	Outdated bool           `json:"outdated"`
+	// Collect 收什么；Outdated 那台机器上要再跑一次命令；Switching 改过了，那台机器上的 Agent 一会儿自己换上，不用跑命令
+	Collect   MachineCollect `json:"collect"`
+	Outdated  bool           `json:"outdated"`
+	Switching bool           `json:"switching"`
 	// OldInstall 是最早那一版装的：上面还没有脚本、容器、日志这几样，再跑一次命令才有
 	OldInstall bool `json:"oldInstall"`
-	// Reads 最近一次装的时候，要收的各样读不读得了；从来没有送回来过时是空的
+	// OfficialPrograms 还是早先那种装法：几个官方程序、几个服务。照样能用，再跑一次命令就换成现在的一个程序
+	OfficialPrograms bool `json:"officialPrograms"`
+	// FollowsChanges 装着现在的程序：改了收什么它自己换上
+	FollowsChanges bool `json:"followsChanges"`
+	// Reads 要收的各样，那台机器上现在读不读得了（早先那种装法的，是装的时候）；从来没有送回来过时是空的
 	Reads []MachineRead `json:"reads"`
 
 	CreatedAt     string `json:"createdAt"`

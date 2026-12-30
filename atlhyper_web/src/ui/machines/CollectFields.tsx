@@ -7,7 +7,7 @@ import type { FieldProblem } from "@/lib/field-problem";
 import { fill } from "@/ui/format/template";
 import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
-import { APPS_TAKE, DOCKER_TAKES } from "./collect-text";
+import { DOCKER_TAKES } from "./collect-text";
 
 /** files 是输入框里的原样文字：改的时候不能一边打字一边把空行吃掉 */
 export interface CollectDraft {
@@ -42,7 +42,7 @@ export function CollectFields({ value, onChange, problem }: { value: CollectDraf
         <input type="checkbox" checked={value.apps} onChange={(e) => onChange({ ...value, apps: e.target.checked })} />
         <span>
           {s.apps}
-          <small className="mut2" style={{ display: "block" }}>{fill(s.appsHint, APPS_TAKE)}</small>
+          <small className="mut2" style={{ display: "block" }}>{s.appsHint}</small>
         </span>
       </label>
       <Field label={s.files} hint={s.filesHint}>

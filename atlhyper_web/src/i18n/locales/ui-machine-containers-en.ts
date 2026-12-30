@@ -20,7 +20,7 @@ export const machineContainersEn: typeof machineContainersZh = {
   line: {
     ok: "",
     off: "Docker is not collected on this machine.",
-    missing: "Docker was not running, or not installed, when the command ran. Run the command again once it is up.",
+    missing: "Docker is not running, or not installed.",
     denied: "The Docker socket of this machine cannot be used, so its containers cannot be seen.",
     waiting: "No container data yet. It arrives a minute or two after installing.",
     gone: "No data from Docker for several minutes; Docker has probably stopped. Below is what was last seen.",

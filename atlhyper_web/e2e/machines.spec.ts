@@ -129,7 +129,8 @@ for (const language of ["zh", "ja", "en"] as const) {
         backend.on(UPDATE, () => undefined as never);
         await dialog.locator("textarea").fill("/var/log/a.log");
         await dialog.getByRole("button", { name: s.collect.save, exact: true }).click();
-        await expect(command(page)).toHaveText(updateCommand(new URL(page.url()).origin));
+        await expect(dialog).toContainText(fill(s.collect.switching, { name: "backup-01" })); // 它自己会换上，不给命令
+        await expect(command(page)).toHaveCount(0);
         expect(backend.callsTo(UPDATE).at(-1)?.body).toEqual({ collect: { logs: "warning", docker: true, apps: false, files: ["/var/log/a.log"] } });
         expect(await layoutOf(page)).toEqual(CLEAN);
         await dialog.locator("footer").getByRole("button", { name: t.ui.common.close }).click();
@@ -298,8 +299,8 @@ test("详情：没有声音时说清楚，没有封锁这一类节点的操作�
   await expect(table(page, s.page.silencesTitle)).toContainText(s.page.ongoing);
   await expect(table(page, s.page.silencesTitle)).toContainText("23 分钟");
   await expect(page.getByText(/封锁|排空|驱逐/)).toHaveCount(0);
-  // 改过收什么、还没再跑一次命令：给出命令；读不了的写清是哪一样
-  await expect(page.getByText(fill(s.collect.outdatedLine, { name: SILENT }))).toBeVisible();
+  // 要多给权限的：给出命令；读不了的写清是哪一样
+  await expect(page.getByText(fill(s.collect.permission, { name: SILENT }))).toBeVisible();
   await expect(page.locator("code.token").filter({ hasText: "--update" })).toBeVisible();
   await app.open(paths.machine("report-vm"));
   await expect(page.getByText(s.collect.unread.docker.missing)).toBeVisible();
@@ -307,6 +308,44 @@ test("详情：没有声音时说清楚，没有封锁这一类节点的操作�
   await expect(page.getByText(/48,210/)).toBeVisible(); // 日志写得太多、没存下来的
   await app.open(paths.machine("nobody"));
   await expect(page.getByText(fill(s.page.notFound, { name: "nobody" }))).toBeVisible();
+});
+
+test("改收什么：装着现在的程序的自己换上，不给命令；早先那种装法的给一条命令，换过来的好处也说清", async ({ page, app, backend, t }) => {
+  const s = t.ui.machines.collect;
+  const NAME = "backup-01";
+  await addProbe(page);
+  const command = page.locator("code.token").filter({ hasText: "--update" });
+  const show = async (over: Parameters<typeof machine>[1]) => {
+    const one = machine(NAME, over);
+    backend.on(LIST, () => machineList([one]));
+    backend.on(ONE, () => machineDetail(one));
+    await app.open(paths.machine(NAME));
+  };
+  const change = async () => {
+    await page.getByRole("button", { name: s.menu }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: s.save }).click();
+  };
+  backend.on("PUT /api/v2/machines/{id}", () => undefined);
+
+  await show({});
+  await change();
+  await expect(page.getByRole("dialog").getByText(fill(s.switching, { name: NAME }))).toBeVisible();
+  await expect(command).toHaveCount(0);
+
+  await show({ switching: true });
+  await expect(page.getByText(fill(s.switchingLine, { name: NAME }))).toBeVisible();
+  await expect(command).toHaveCount(0);
+
+  await show({ officialPrograms: true, followsChanges: false });
+  await expect(page.getByText(fill(s.officialPrograms, { name: NAME }))).toBeVisible();
+  await expect(command).toHaveText(updateCommand(new URL(page.url()).origin));
+  expect(await layoutOf(page)).toEqual(CLEAN);
+  await change();
+  await expect(page.getByRole("dialog").getByText(fill(s.rerun, { name: NAME }))).toBeVisible();
+
+  await show({ officialPrograms: true, followsChanges: false, outdated: true });
+  await expect(page.getByText(fill(s.outdatedLine, { name: NAME }))).toBeVisible();
+  await expect(page.getByText(fill(s.officialPrograms, { name: NAME }))).toHaveCount(0);
 });
 
 test("最早那一版装的：说清要再跑一次命令才看得到脚本，命令给出来", async ({ page, app, backend, t }) => {

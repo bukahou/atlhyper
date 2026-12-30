@@ -20,7 +20,7 @@ export const machineContainersJa: typeof machineContainersZh = {
   line: {
     ok: "",
     off: "このマシンでは Docker を収集していません。",
-    missing: "インストール時に Docker が動いていないか、入っていませんでした。起動したらコマンドをもう一度実行してください。",
+    missing: "Docker が動いていないか、入っていません。",
     denied: "このマシンの Docker のソケットを使えないため、コンテナを確認できません。",
     waiting: "コンテナのデータはまだ届いていません。インストール後 1〜2 分で届きます。",
     gone: "Docker のデータが数分間届いていません。Docker が停止している可能性があります。下は最後に確認した内容です。",

@@ -36,7 +36,7 @@ export function AppsCard({ query }: { query: UseQueryResult<MachineDetail> }) {
               {!m.collect.apps ? (
                 <NotCollected machine={m}>{s.off}</NotCollected>
               ) : !apps.receiver ? (
-                <p className="sm mut">{m.outdated ? s.rerun : s.notListening}</p>
+                <p className="sm mut">{m.switching ? s.switching : m.outdated ? s.rerun : s.notListening}</p>
               ) : (
                 <>
                   {apps.services.length === 0 && <p className="sm mut">{s.empty}</p>}

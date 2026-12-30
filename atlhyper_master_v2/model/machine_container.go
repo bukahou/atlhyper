@@ -46,8 +46,8 @@ type MachineDockerState string
 const (
 	MachineDockerOK      MachineDockerState = "ok"
 	MachineDockerOff     MachineDockerState = "off"     // 没有选要收
-	MachineDockerMissing MachineDockerState = "missing" // 装的时候没有 Docker，或没有在跑
-	MachineDockerDenied  MachineDockerState = "denied"  // 装的时候用不了 Docker 的套接字
+	MachineDockerMissing MachineDockerState = "missing" // 没有 Docker，或没有在跑
+	MachineDockerDenied  MachineDockerState = "denied"  // 用不了 Docker 的套接字
 	MachineDockerWaiting MachineDockerState = "waiting" // 还没有看到过
 	MachineDockerGone    MachineDockerState = "gone"    // 机器有数据，Docker 的没有了：它停了
 )

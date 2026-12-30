@@ -117,7 +117,7 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 	view = model.MachineView{ID: m.ID, Name: m.Name, SometimesOff: m.SometimesOff, State: q.state(m), Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.NodeStatusUnknown},
 		CreatedAt: stampOf(m.CreatedAt), CreatedBy: m.CreatedBy, TokenIssuedAt: stampOf(m.TokenIssuedAt)}
 	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files, Apps: m.Collect.Apps}, m.Outdated(), readsOf(m.Installed)
-	view.OldInstall = m.InstalledByOlder()
+	view.OldInstall, view.Switching, view.OfficialPrograms, view.FollowsChanges = m.InstalledByOlder(), m.Switching(), m.OfficialPrograms(), m.FollowsChanges()
 	if !m.LastSeenAt.IsZero() {
 		view.LastSeenAt = optionalStamp(&m.LastSeenAt)
 	}
@@ -149,7 +149,7 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 	return view, node
 }
 
-// readsOf 装的时候要收的各样读不读得了
+// readsOf 要收的各样读不读得了
 func readsOf(in *machines.Installed) []model.MachineRead {
 	out := []model.MachineRead{}
 	if in == nil {

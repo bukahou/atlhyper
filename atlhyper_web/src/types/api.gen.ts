@@ -135,7 +135,7 @@ export interface paths {
         };
         /** 一台机器：现在的指标（与节点同一个样子）、最近几次没有声音 */
         get: operations["getMachine"];
-        /** 改它平时会不会关机，或收什么（改了收什么之后要在那台机器上再跑一次命令） */
+        /** 改它平时会不会关机，或收什么（改了收什么，那台机器上的 Agent 一分钟内自己换上；早先那种装法的，要在那台机器上再跑一次命令） */
         put: operations["updateMachine"];
         post?: never;
         /** 吊销它的令牌并从列表拿掉；已经存下的数据留到过期 */
@@ -5408,7 +5408,7 @@ export interface components {
             /** @description 上面的 Docker 容器；还没有看到过、没有声音的为 null */
             containers: components["schemas"]["MachineContainerCounts"] | null;
             /**
-             * @description 看不看得到它的 Docker：off 没有选要收；missing 装的时候没有 Docker 或没有在跑；denied 用不了它的套接字；waiting 还没有看到过；gone 机器有数据、Docker 的没有了（它停了）
+             * @description 看不看得到它的 Docker：off 没有选要收；missing 没有 Docker 或没有在跑；denied 用不了它的套接字；waiting 还没有看到过；gone 机器有数据、Docker 的没有了（它停了）
              * @enum {string}
              */
             docker: "ok" | "off" | "missing" | "denied" | "waiting" | "gone";
@@ -5425,11 +5425,17 @@ export interface components {
             /** @description 平时会关机：没有声音只记，不通知 */
             sometimesOff: boolean;
             collect: components["schemas"]["MachineCollect"];
-            /** @description 那台机器上要再跑一次命令：收什么改过了，或是最早那一版装的 */
+            /** @description 那台机器上要再跑一次命令：现在收的要多给权限、给过的权限用不着了；早先那种装法的，收什么改过了就要；最早那一版装的一直要 */
             outdated: boolean;
+            /** @description 收什么改过了，那台机器上的 Agent 一会儿自己换上，不用跑命令 */
+            switching: boolean;
             /** @description 是最早那一版装的：上面还没有脚本、容器、日志这几样，再跑一次命令才有 */
             oldInstall: boolean;
-            /** @description 最近一次装的时候，要收的各样读不读得了；从来没有送回来过时是空的 */
+            /** @description 还是早先那种装法：几个官方程序、几个服务。照样能用，再跑一次命令就换成现在的一个程序 */
+            officialPrograms: boolean;
+            /** @description 装着现在的程序：改了收什么它自己换上，不用跑命令 */
+            followsChanges: boolean;
+            /** @description 要收的各样，那台机器上现在读不读得了（早先那种装法的，是装的时候）；从来没有送回来过时是空的 */
             reads: components["schemas"]["MachineRead"][];
             /** Format: date-time */
             createdAt: string;

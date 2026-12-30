@@ -62,7 +62,7 @@ export const machinesEn: typeof machinesZh = {
     waitingAgain: "Data from {name} continues once the new command has been run.",
     received: "Received: {os}, {cores} {cores|core|cores}, {memory}.",
     receivedFirst: "Received. Reading its system and size now.",
-    what: "This installs the AtlHyper Agent. It is made of two official programs: node-exporter reads the metrics, the OpenTelemetry Collector sends them. It takes about {memory} MB of memory and {disk} MB of disk and opens no port to the outside. A node-exporter or Collector already on the machine is neither used nor touched. The machine needs Linux with systemd, on x86_64 or arm64.",
+    what: "This installs the AtlHyper Agent: one program and one service, downloaded from the address above, about {download} MB. It takes about {memory} MB of memory and {disk} MB of disk and opens no port to the outside. A node-exporter or Collector already on the machine is neither used nor touched. The machine needs Linux with systemd, on x86_64 or arm64.",
     remove: "To remove it, run this on the machine:",
     open: "Open this machine",
   },

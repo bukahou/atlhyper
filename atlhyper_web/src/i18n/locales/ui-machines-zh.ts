@@ -65,7 +65,7 @@ export const machinesZh = {
     received: "收到了：{os}，{cores} 核 {memory}。",
     /** 数据到了，系统与大小要等下一份快照 */
     receivedFirst: "收到了，正在读它的系统与大小。",
-    what: "装的是 AtlHyper Agent，由两个官方程序组成：node-exporter 读指标，OpenTelemetry 采集器往外送。大约占 {memory} MB 内存、{disk} MB 磁盘；对外不开任何端口。机器上原来就有的 node-exporter、采集器不用，也不动。要用 systemd 的 Linux，x86_64 或 arm64。",
+    what: "装的是 AtlHyper Agent：一个程序、一个服务，从上面这个地址下载，约 {download} MB。大约占 {memory} MB 内存、{disk} MB 磁盘；对外不开任何端口。机器上原来就有的 node-exporter、采集器不用，也不动。要用 systemd 的 Linux，x86_64 或 arm64。",
     remove: "想拿掉，在那台机器上跑：",
     open: "打开这台机器",
   },

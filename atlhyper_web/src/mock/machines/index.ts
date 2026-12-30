@@ -5,7 +5,7 @@ const secondsAgo = (seconds: number) => new Date(Date.now() - seconds * 1000).to
 
 const machine = (name: string, createdAt: string, over: Partial<Machine>): Machine => ({
   id: `demo-${name}`, name, os: "Ubuntu 24.04.1 LTS", cpuCores: 4, memoryBytes: 8 * 1024 ** 3, cpuPct: 12, memoryPct: 38, diskPct: 41, scripts: { own: 4, failed: 0, late: 0 }, containers: null, docker: "waiting", state: "ok", status: { tone: "ok", code: "ok" },
-  lastSeenAt: secondsAgo(12), silentSince: null, sometimesOff: false, collect: { logs: "warning", docker: true, files: [], apps: false }, outdated: false, oldInstall: false, reads: [], createdAt, createdBy: "Demo Admin", tokenIssuedAt: createdAt, ...over,
+  lastSeenAt: secondsAgo(12), silentSince: null, sometimesOff: false, collect: { logs: "warning", docker: true, files: [], apps: false }, outdated: false, switching: false, oldInstall: false, officialPrograms: false, followsChanges: true, reads: [], createdAt, createdBy: "Demo Admin", tokenIssuedAt: createdAt, ...over,
 });
 
 export const MOCK_MACHINES: MachineList = {

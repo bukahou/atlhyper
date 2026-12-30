@@ -8,6 +8,7 @@ export const machineAppsJa: typeof machineAppsZh = {
   alsoOn: "{machines} でも動いています。数値は合計です",
   off: "このマシンではアプリのトレースを受け取っていません。OpenTelemetry を使うアプリがあれば、追加するとサービス・トレース・エラーが見られます。",
   rerun: "追加済みです。このマシンでコマンドをもう一度実行すると受け取りを始めます。",
+  switching: "追加済みです。コマンドなしで、1 分以内に受け取りを始めます。",
   notListening: "受け口が開いていないため、アプリからは送れません。",
   empty: "まだ何も届いていません。下のとおりに設定し、アプリにリクエストが来ると、1〜2 分でここに出ます。",
   dropped: {
@@ -22,7 +23,7 @@ export const machineAppsJa: typeof machineAppsZh = {
     dockerRun: "docker run の場合",
     compose: "Compose の場合",
     firewall: "コンテナからつながらず、このマシンで ufw が有効な場合は、これを許可してください（{address} は Docker がこのマシンに付けたアドレスで、外部向けのアドレスではありません）：",
-    noDocker: "インストール時に Docker が見つかりませんでした。コンテナのアプリから送るには、Docker を起動してからコマンドをもう一度実行してください。",
+    noDocker: "Docker が見つからないため、コンテナのアプリからはまだ送れません。",
     grpc: "gRPC を使う場合のポートは {port} です。",
     limit: "1 台あたり毎分およそ {n} スパンまで保存します。超えた分は捨て、件数をここに出します。切断中はこのマシンに最大 150 MB まで溜めます。",
   },
