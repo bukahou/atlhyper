@@ -129,8 +129,9 @@ for (const language of ["zh", "ja", "en"] as const) {
         backend.on(UPDATE, () => undefined as never);
         await dialog.locator("textarea").fill("/var/log/a.log");
         await dialog.getByRole("button", { name: s.collect.save, exact: true }).click();
-        await expect(dialog).toContainText(fill(s.collect.switching, { name: "backup-01" })); // 它自己会换上，不给命令
-        await expect(command(page)).toHaveCount(0);
+        await expect(dialog).toContainText(fill(s.collect.addedFiles, { name: "backup-01" })); // 多读一个文件，要在那台机器上再跑一次命令
+        await expect(command(page)).toHaveCount(1);
+        await expect(command(page)).toContainText("--update");
         expect(backend.callsTo(UPDATE).at(-1)?.body).toEqual({ collect: { logs: "warning", docker: true, apps: false, files: ["/var/log/a.log"] } });
         expect(await layoutOf(page)).toEqual(CLEAN);
         await dialog.locator("footer").getByRole("button", { name: t.ui.common.close }).click();
@@ -331,6 +332,11 @@ test("改收什么：装着现在的程序的自己换上，不给命令；早�
   await change();
   await expect(page.getByRole("dialog").getByText(fill(s.switching, { name: NAME }))).toBeVisible();
   await expect(command).toHaveCount(0);
+
+  await show({ outdated: true, collect: { logs: "warning", docker: true, files: ["/srv/new.log", "/srv/a.log"], apps: false }, reads: [{ what: "file", path: "/srv/new.log", state: "not_allowed" }, { what: "file", path: "/srv/a.log", state: "ok" }] });
+  await expect(page.getByText(fill(s.permission, { name: NAME }))).toBeVisible();
+  await expect(page.getByText(fill(s.unread.file.not_allowed, { path: "/srv/new.log" }))).toBeVisible();
+  await expect(command).toHaveCount(1);
 
   await show({ switching: true });
   await expect(page.getByText(fill(s.switchingLine, { name: NAME }))).toBeVisible();

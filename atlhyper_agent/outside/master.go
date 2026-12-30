@@ -24,8 +24,11 @@ type master struct {
 }
 
 func newMaster(address, token string) *master {
-	return &master{address: strings.TrimRight(address, "/"), token: token, client: &http.Client{Timeout: askTimeout}}
+	return &master{address: strings.TrimRight(address, "/"), token: token, client: &http.Client{Timeout: askTimeout, CheckRedirect: stayHere}}
 }
+
+// stayHere 不跟着转到别处去：主控说一句就能让这台机器去连内网里任何一个地址
+func stayHere(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // plan 现在要收什么
 func (m *master) plan(ctx context.Context) (machine.Plan, error) {

@@ -13,6 +13,8 @@ const (
 	ReadOK      ReadState = "ok"
 	ReadMissing ReadState = "missing" // 没有这个文件；没有 journalctl、Docker 没有在跑
 	ReadDenied  ReadState = "denied"  // 有，但没有权限；收应用的口开不起来
+	// ReadNotAllowed 没有去读：装的时候没有点名（或那时它指着别处）。要在那台机器上再跑一次命令
+	ReadNotAllowed ReadState = "not_allowed"
 )
 
 // FileState 一条日志文件的路径

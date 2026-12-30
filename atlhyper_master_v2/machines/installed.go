@@ -18,6 +18,8 @@ const (
 	ReadOK      = machine.ReadOK
 	ReadMissing = machine.ReadMissing
 	ReadDenied  = machine.ReadDenied
+	// ReadNotAllowed 只有点名的文件有
+	ReadNotAllowed = machine.ReadNotAllowed
 )
 
 type (
@@ -134,7 +136,7 @@ func parseInstalled(text string, wanted Collect, now time.Time) (Installed, erro
 		case "file":
 			word, file, _ := strings.Cut(value, " ")
 			state = ReadState(word)
-			if (state == ReadOK || state == ReadMissing || state == ReadDenied) && slices.Contains(wanted.Files, file) && !slices.ContainsFunc(out.Files, func(f FileState) bool { return f.Path == file }) {
+			if (state == ReadOK || state == ReadMissing || state == ReadDenied || state == ReadNotAllowed) && slices.Contains(wanted.Files, file) && !slices.ContainsFunc(out.Files, func(f FileState) bool { return f.Path == file }) {
 				out.Files = append(out.Files, FileState{Path: file, State: state})
 			}
 		}

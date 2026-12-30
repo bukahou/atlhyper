@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -31,6 +32,7 @@ var runs string
 
 func TestMain(m *testing.M) {
 	runs, _ = os.MkdirTemp("", "atlhyper-runs")
+	debug.SetMemoryLimit(machineconfig.GoMemoryMiB << 20) // 与装起来时一样（GOMEMLIMIT）：不设的话，前一条测试留下的迟迟不回收，内存上限那一道会先不收
 	code := m.Run()
 	_ = os.RemoveAll(runs)
 	os.Exit(code)
@@ -48,6 +50,7 @@ type fakeMaster struct {
 	report  string
 	metrics map[string][]time.Time // 指标名 → 各次的时刻
 	logs    []string
+	paths   []string // 各条日志写着从哪个文件来
 	spans   int
 
 	files       map[string][]byte // 给机器下载的
@@ -134,6 +137,9 @@ func (m *fakeMaster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			for _, group := range resource.ScopeLogs().All() {
 				for _, one := range group.LogRecords().All() {
 					m.logs = append(m.logs, one.Body().AsString())
+					if path, ok := one.Attributes().Get("log.file.path"); ok {
+						m.paths = append(m.paths, path.Str())
+					}
 				}
 			}
 		}
@@ -160,7 +166,7 @@ func testSettings(t *testing.T, m *fakeMaster) Settings {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(root) })
 	s := Settings{Master: m.URL, Token: testToken, GrantedFor: "r1", StateRoot: root, Runs: runs + "/*", RuntimeDir: filepath.Join(root, "run"),
-		Docker: filepath.Join(root, "real.sock"), MetricsEvery: time.Second, Bridge: "203.0.113.1"}
+		NamedFiles: filepath.Join(root, "files"), Docker: filepath.Join(root, "real.sock"), MetricsEvery: time.Second, Bridge: "203.0.113.1"}
 	for _, dir := range []string{s.RuntimeDir, s.inState(machineconfig.StateDir), s.inState(machineconfig.DockerStateDir), s.inState(machineconfig.AppsStateDir)} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
@@ -243,7 +249,7 @@ func TestRun_FollowsTheMasterAndSurvivesWithoutIt(t *testing.T) {
 		t.Errorf("本机那一份 %q", local)
 	}
 
-	// 主控说多收一个文件、一个读不了的：自己换上
+	// 多收一个文件、一个读不了的、一个还没有的
 	file, secret := filepath.Join(t.TempDir(), "app.log"), filepath.Join(t.TempDir(), "secret.log")
 	for name, mode := range map[string]os.FileMode{file: 0o644, secret: 0o000} {
 		if err := os.WriteFile(name, []byte("以前的\n"), mode); err != nil {
@@ -254,7 +260,8 @@ func TestRun_FollowsTheMasterAndSurvivesWithoutIt(t *testing.T) {
 		m.plan = machine.Plan{Revision: "r2", Logs: machine.LogsOff, Files: []string{file, secret, "/nonexistent/*.log"}}
 	})
 	stop()
-	stop = start(t, s) // 起来就问，不等一分钟
+	allow(t, s, file, secret, "/nonexistent/*.log") // 在这台机器上又跑了一次命令
+	stop = start(t, s)                              // 起来就问，不等一分钟
 	m.reported(t, "revision=r2", "rerun=true", "file=ok "+file, "file=denied "+secret, "file=missing /nonexistent/*.log")
 	time.Sleep(3 * time.Second) // 采集器一秒看一次文件：头一次看到之前写的不算
 	appendTo(t, file, "第一行\n")

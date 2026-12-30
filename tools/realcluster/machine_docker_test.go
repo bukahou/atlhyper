@@ -69,6 +69,9 @@ func (m *outsideMachine) journalArrives(t *testing.T) {
 	})
 }
 
+// notNamed 写进还没有点名的文件里的
+const notNamed = "demo-password-before"
+
 func (m *outsideMachine) collectMore(t *testing.T) {
 	shell(t, "sudo install --directory --mode=755 "+demoLogs)
 	for file, mode := range map[string]string{"open.log": "644 root:root", "group.log": "640 root:adm", "secret.log": "600 root:root"} {
@@ -89,19 +92,36 @@ func (m *outsideMachine) collectMore(t *testing.T) {
 		return append(out, model.MachineRead{What: "apps", State: "ok"}, model.MachineRead{What: "file", Path: files[0], State: "ok"}, model.MachineRead{What: "file", Path: files[1], State: model.MachineReadState(group)},
 			model.MachineRead{What: "file", Path: files[2], State: model.MachineReadState(secret)}, model.MachineRead{What: "file", Path: files[3], State: "missing"})
 	}
+	// 装的时候没有点名的文件一个都不读：谁都读得了的也不读，不说有没有
+	notAllowed := reads("denied", "", "not_allowed", "not_allowed")
+	for i := range notAllowed {
+		if notAllowed[i].What == "file" {
+			notAllowed[i].State = "not_allowed"
+		}
+	}
 	eventually(t, 3*time.Minute, func() error {
-		if one := m.detail(t).Machine; one.Switching || !one.Outdated || !slices.Equal(one.Reads, reads("denied", "", "denied", "denied")) {
+		if one := m.detail(t).Machine; one.Switching || !one.Outdated || !slices.Equal(one.Reads, notAllowed) {
 			return fmt.Errorf("还没有自己换上：%s", asJSON(one))
 		}
 		return nil
 	})
+	for _, file := range []string{"open", "secret"} {
+		shell(t, fmt.Sprintf("echo '%s=%s' | sudo tee --append %s/%s.log >/dev/null", notNamed, file, demoLogs, file))
+	}
+	time.Sleep(2 * time.Minute)
+	if page := m.machineLogs(t, map[string]any{"query": notNamed}); page.Total != 0 || !m.detail(t).Machine.Outdated {
+		t.Fatalf("没有在机器上点过名就读了：%s", asJSON(page.MachineLogs))
+	}
 	began := time.Now()
 	out, err := exec.Command("bash", "-c", fmt.Sprintf("curl -fsSLo %[1]s %[2]s/machines/install.sh && sudo sh %[1]s --update", m.script, m.master)).CombinedOutput()
 	t.Logf("再跑一次命令用了 %s\n%s", time.Since(began).Round(time.Second), out)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, said := range []string{"Collecting the containers of Docker.", "Collecting " + files[0], "Collecting " + files[1], "Collecting " + files[2], "No such file yet: " + files[3]} {
+	if list := shell(t, "stat --format='%a %U' /etc/atlhyper-machine/files"); list != "644 root" {
+		t.Errorf("名单谁改得了：%s", list)
+	}
+	for _, said := range []string{"These log files may be read from now on, and no others.", "\n  " + files[2] + "\n", "Collecting the containers of Docker.", "Collecting " + files[0], "Collecting " + files[1], "Collecting " + files[2], "No such file yet: " + files[3]} {
 		if !strings.Contains(string(out), said) {
 			t.Errorf("没有说 %q", said)
 		}
@@ -135,6 +155,9 @@ func (m *outsideMachine) logsArrive(t *testing.T) {
 	for _, file := range []string{"open", "group", "secret"} {
 		shell(t, fmt.Sprintf("echo '%s %s' | sudo tee --append %s/%s.log >/dev/null", demoWord, file, demoLogs, file))
 	}
+	// 点了名的目录里，有人放了一个指到别处的：这个服务什么文件都读得了，也不读它
+	shell(t, fmt.Sprintf("sudo mkdir -p %[1]s/later && echo '%[2]s stolen' | sudo tee /root/demo-password >/dev/null && sudo ln -s /root/demo-password %[1]s/later/link.log && echo '%[2]s later' | sudo tee %[1]s/later/real.log >/dev/null", demoLogs, demoWord))
+	defer shell(t, "sudo rm -f /root/demo-password")
 	eventually(t, 4*time.Minute, func() error {
 		var got []string
 		for _, e := range m.machineLogs(t, map[string]any{"query": demoWord, "limit": 100}).Logs {
@@ -144,7 +167,7 @@ func (m *outsideMachine) logsArrive(t *testing.T) {
 		}
 		slices.Sort(got)
 		want := []string{"container demo-web-1 error level=error msg=\"" + demoWord + " container\"",
-			"file " + demoLogs + "/group.log other " + demoWord + " group", "file " + demoLogs + "/open.log other " + demoWord + " open", "file " + demoLogs + "/secret.log other " + demoWord + " secret"}
+			"file " + demoLogs + "/group.log other " + demoWord + " group", "file " + demoLogs + "/later/real.log other " + demoWord + " later", "file " + demoLogs + "/open.log other " + demoWord + " open", "file " + demoLogs + "/secret.log other " + demoWord + " secret"}
 		journal := slices.DeleteFunc(slices.Clone(got), func(line string) bool { return !strings.HasPrefix(line, "journal ") })
 		others := slices.DeleteFunc(slices.Clone(got), func(line string) bool { return strings.HasPrefix(line, "journal ") })
 		// logger 写完就退，系统日志有时来得及认出它是哪个单元的，有时来不及：从哪来的不核对

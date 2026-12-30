@@ -85,10 +85,15 @@ func (m *outsideMachine) updateFromWeb(t *testing.T) {
 	}
 	m.download(t, m.kept)
 	m.carry(t, "ci-newer")
+	const settings = "sudo sha256sum /etc/atlhyper-machine/connection.env /etc/atlhyper-machine/agent.env /etc/atlhyper-machine/files"
+	before := shell(t, settings)
 	began := time.Now()
 	p := m.update(t)
 	if p.Update.Phase != "done" || p.Version != "ci-newer" || p.State != "current" || p.Update.From != "ci" {
 		t.Fatalf("没有换成：%s", asJSON(p))
+	}
+	if after := shell(t, settings); after != before {
+		t.Errorf("换程序改了机器上的设置，或准许读哪些文件的名单：\n%s\n%s", before, after)
 	}
 	m.onlyOne(t, "ci-newer")
 	time.Sleep(30 * time.Second)

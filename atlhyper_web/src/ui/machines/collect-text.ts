@@ -16,10 +16,14 @@ export function collectText(c: MachineCollect, t: Translations): string {
 
 const unreadText = (r: MachineRead, t: Translations) => fill(t.ui.machines.collect.unread[r.what][r.state], { path: r.path });
 
-/** 要收却读不了的；改过、还没有换上的不说：说的是旧的那一份 */
+/** 要收却读不了的；改过、还没有换上的不说：说的是旧的那一份。要再跑一次命令时只说等着准许的那几个：别的跑过之后多半就好了 */
 export function unreadTexts(m: Machine, t: Translations): string[] {
-  return m.outdated || m.switching ? [] : m.reads.map((r) => unreadText(r, t)).filter(Boolean);
+  if (m.switching) return [];
+  return m.reads.filter((r) => !m.outdated || r.state === "not_allowed").map((r) => unreadText(r, t)).filter(Boolean);
 }
+
+/** 新加了文件：那台机器只读装的时候点名的，要再跑一次命令 */
+export const addsFiles = (before: string[], after: string[]): boolean => after.some((file) => !before.includes(file));
 
 /** 一行一条的输入框 ↔ 路径 */
 export const filesOf = (text: string): string[] => text.split("\n").map((line) => line.trim()).filter(Boolean);

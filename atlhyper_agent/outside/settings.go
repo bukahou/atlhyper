@@ -7,6 +7,7 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
+	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/common/envkeys"
 	"AtlHyper/model_v3/machine"
 )
@@ -28,6 +29,9 @@ type Settings struct {
 
 	// Bridge 装的时候 Docker 说的网桥地址；网桥改过名字的机器自己认不出来
 	Bridge string `env:"APPS_DOCKER"`
+
+	// NamedFiles 准许读哪些日志文件的名单，安装脚本写的，只有 root 改得了；没有的一个文件都不读
+	NamedFiles string `env:"ATLHYPER_NAMED_FILES" envDefault:"/etc/atlhyper-machine/files"`
 
 	StateRoot  string `env:"ATLHYPER_STATE_ROOT" envDefault:"/var/lib"`                   // 三个存东西的目录在哪下面
 	Runs       string `env:"ATLHYPER_RUNS" envDefault:"/var/lib/atlhyper-machine-runs/*"` // atlhyper-run 记下的
@@ -54,3 +58,6 @@ func LoadSettings() (Settings, error) {
 
 // inState 一个存东西的目录（machineconfig.StateDir 这几个）实际在哪
 func (s Settings) inState(dir string) string { return filepath.Join(s.StateRoot, filepath.Base(dir)) }
+
+// namedDir 点名的文件打开之后放在哪，给接收器看
+func (s Settings) namedDir() string { return filepath.Join(s.inState(machineconfig.StateDir), "named") }
