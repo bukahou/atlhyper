@@ -164,15 +164,20 @@ func TestServiceDetail_Responses(t *testing.T) {
 }
 
 func TestServiceMap_Responses(t *testing.T) {
+	rps := 10.0
 	g := &model.ServiceMapView{
 		Nodes: []model.ServiceMapNode{
 			{Outside: &model.ServiceOutside{Machines: []string{"docker-01"}}, ID: "entry:shop.example.com", Kind: "entry", Tier: model.MapTierEntry, Name: "shop.example.com", Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, NodeNames: []string{}},
-			{ID: "shop/gateway", Kind: "service", Tier: model.MapTierEdge, Name: "gateway", Namespace: "shop", RPS: 10, ErrorPct: 0.1, P95Ms: 80, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{"worker-1"}},
+			{ID: "shop/gateway", Kind: "service", Tier: model.MapTierEdge, Name: "gateway", Namespace: "shop", RPS: 10, ErrorPct: 0.1, P95Ms: 80, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{"worker-1"},
+				Identity: &model.ServiceIdentityView{Namespace: "shop", Name: "gateway", App: "shop", Short: "gateway", Initial: "G", Color: 1, EnvGroup: "production"}},
 			{ID: "h2:0a1b2c3d-0000-4000-8000-000000000001", Kind: "database", Tier: model.MapTierData, Name: "h2:0a1b2c3d-0000-4000-8000-000000000001", Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{},
 				RandomDatabase: &model.RandomDatabase{System: "h2", Short: "0a1b2c3d"}},
 		},
 		Edges: []model.ServiceMapEdge{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: 10, TimeSharePct: 0, Tone: model.ToneOK}},
 		Hosts: []model.ServiceMapHost{{Node: "worker-1", ServiceIDs: []string{"shop/gateway"}}},
+		Boxes: []model.ServiceMapBox{{ID: "shop@production", Title: "shop", EnvGroup: "production", Environments: []string{"prod"}, Tone: model.ToneOK, RPS: 10, Columns: 2,
+			Tiles: []model.ServiceMapTile{{Key: "entry:shop.example.com", NodeID: "entry:shop.example.com"}, {Key: "shop/gateway", NodeID: "shop/gateway", Column: 1, RPS: &rps}},
+			Links: []model.ServiceMapBoxed{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: &rps}}}},
 	}
 	for name, c := range map[string]struct {
 		query string

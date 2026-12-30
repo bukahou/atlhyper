@@ -111,7 +111,7 @@ func buildMap(ctx context.Context, src ServicesSource, req Request) (*model.Insi
 	if g == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
-	return withSpan(mapInsight(g), windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
+	return withSpan(mapInsight(g.Within(req.EnvGroup)), windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
 }
 
 func mapInsight(g *model.ServiceMapView) *model.Insight {

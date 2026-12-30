@@ -272,6 +272,8 @@ const (
 type ServiceMapView struct {
 	Nodes []ServiceMapNode `json:"nodes"`
 	Edges []ServiceMapEdge `json:"edges"`
+	// Boxes 按应用与环境分的框：要紧的在前，其余忙的在前
+	Boxes []ServiceMapBox `json:"boxes"`
 	// Hosts 按 K8s 节点归组的服务（「显示所在节点」用）：有异常的服务多的节点在前
 	Hosts []ServiceMapHost `json:"hosts"`
 	// IdleAfterSeconds 服务之间的调用多久没见到算最近没调用（aiops.CallsIdleAfter），图例用
@@ -280,13 +282,6 @@ type ServiceMapView struct {
 	EntryWindowSeconds int `json:"entryWindowSeconds"`
 	// Window 图上的数取的哪段时间；终点是数据的时刻
 	Window DataWindow `json:"window"`
-}
-
-// ServiceMapHost 一个 K8s 节点与跑在它上面的服务
-type ServiceMapHost struct {
-	Node       string   `json:"node"`
-	ServiceIDs []string `json:"serviceIds"` // 方块的 id
-	Troubled   int      `json:"troubled"`   // 其中状态不是正常（warn / crit）的个数
 }
 
 // ServiceMapNode 一个方块
@@ -316,6 +311,10 @@ type ServiceMapNode struct {
 	Depth int `json:"depth"`
 	// RandomDatabase 数据库的库名是程序随机起的（一个 UUID）时，给人看的写法用它；其余没有
 	RandomDatabase *RandomDatabase `json:"randomDatabase,omitempty"`
+	// Identity 服务的身份（短名字、图标、颜色）；入口与数据库为 null
+	Identity *ServiceIdentityView `json:"identity"`
+	// Mark 数据库图标里的字（DB、Rd……）；其余为空串
+	Mark string `json:"mark"`
 }
 
 // RandomDatabase 库名是随机起的数据库：是哪种数据库、编号的前 8 位

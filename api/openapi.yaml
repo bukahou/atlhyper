@@ -26068,11 +26068,89 @@ components:
         openIncidents:
           type: integer
           description: 这一组里没好的事件有几起
+    ServiceMapBox:
+      type: object
+      additionalProperties: false
+      required: [id, title, outside, envGroup, environments, tone, rps, columns, tiles, links]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          description: 应用名；说不出是哪个应用时是命名空间，都没有时为空串
+        outside:
+          type: boolean
+          description: 跑在不在 K8s 里的机器上的应用
+        envGroup:
+          type: string
+          description: 哪一组环境（写法同 ServiceDirectoryView 的 environments）
+        environments:
+          type: array
+          description: 框里的服务写的环境名（空串 = 没有写）
+          items:
+            type: string
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 框里最要紧的一块的颜色
+        rps:
+          type: number
+          description: 框里最忙的服务每秒多少请求
+        columns:
+          type: integer
+          description: 一共几列
+        tiles:
+          type: array
+          description: 框里的块，按列排，同一列里要紧的、忙的在前
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, nodeId, column, guest, rps]
+            properties:
+              key:
+                type: string
+              nodeId:
+                type: string
+                description: nodes 里的哪一个
+              column:
+                type: integer
+                description: 从左到右第几列，从 0 起
+              guest:
+                type: boolean
+                description: 别的框里的服务，画在这里只为了说明谁调了谁
+              rps:
+                type: number
+                nullable: true
+                description: 每秒多少请求；数据库只算这个框的服务对它的调用，入口说不出来时为 null
+        links:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, target, edge, rps]
+            properties:
+              source:
+                type: string
+                description: 哪一块（tiles 的 key）
+              target:
+                type: string
+              edge:
+                type: integer
+                description: edges 里的第几条
+              rps:
+                type: number
+                nullable: true
+                description: 每秒多少请求（线的粗细）；说不出来时为 null
     ServiceMapView:
       type: object
       additionalProperties: false
-      required: [nodes, edges, hosts, idleAfterSeconds, entryWindowSeconds, window]
+      required: [nodes, edges, boxes, hosts, idleAfterSeconds, entryWindowSeconds, window]
       properties:
+        boxes:
+          type: array
+          description: 按应用与环境分的框：要紧的在前，其余忙的在前。入口、数据库画进用到它的每一个框；两个框之间的调用在两边各画一块对方的服务
+          items:
+            $ref: '#/components/schemas/ServiceMapBox'
         window:
           description: 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻
           allOf:
@@ -26106,8 +26184,15 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, kind, tier, name, namespace, environment, distinguishBy, rps, errorPct, p95Ms, status, incidentId, nodeNames, outside, depth]
+            required: [id, kind, tier, name, namespace, environment, distinguishBy, rps, errorPct, p95Ms, status, incidentId, nodeNames, outside, depth, identity, mark]
             properties:
+              identity:
+                description: 服务的身份（短名字、图标、颜色）；入口与数据库为 null
+                nullable: true
+                allOf: [{$ref: '#/components/schemas/ServiceIdentityView'}]
+              mark:
+                type: string
+                description: 数据库图标里的字（DB、Rd……）；其余为空串
               environment:
                 type: string
                 description: 服务节点的环境（同一个命名空间与服务名几个环境是几个节点，id 各不相同）；空串 = 未标环境，入口与数据库为空串

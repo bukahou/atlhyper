@@ -12850,7 +12850,50 @@ export interface components {
             /** @description 这一组里没好的事件有几起 */
             openIncidents: number;
         };
+        ServiceMapBox: {
+            id: string;
+            /** @description 应用名；说不出是哪个应用时是命名空间，都没有时为空串 */
+            title: string;
+            /** @description 跑在不在 K8s 里的机器上的应用 */
+            outside: boolean;
+            /** @description 哪一组环境（写法同 ServiceDirectoryView 的 environments） */
+            envGroup: string;
+            /** @description 框里的服务写的环境名（空串 = 没有写） */
+            environments: string[];
+            /**
+             * @description 框里最要紧的一块的颜色
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 框里最忙的服务每秒多少请求 */
+            rps: number;
+            /** @description 一共几列 */
+            columns: number;
+            /** @description 框里的块，按列排，同一列里要紧的、忙的在前 */
+            tiles: {
+                key: string;
+                /** @description nodes 里的哪一个 */
+                nodeId: string;
+                /** @description 从左到右第几列，从 0 起 */
+                column: number;
+                /** @description 别的框里的服务，画在这里只为了说明谁调了谁 */
+                guest: boolean;
+                /** @description 每秒多少请求；数据库只算这个框的服务对它的调用，入口说不出来时为 null */
+                rps: number | null;
+            }[];
+            links: {
+                /** @description 哪一块（tiles 的 key） */
+                source: string;
+                target: string;
+                /** @description edges 里的第几条 */
+                edge: number;
+                /** @description 每秒多少请求（线的粗细）；说不出来时为 null */
+                rps: number | null;
+            }[];
+        };
         ServiceMapView: {
+            /** @description 按应用与环境分的框：要紧的在前，其余忙的在前。入口、数据库画进用到它的每一个框；两个框之间的调用在两边各画一块对方的服务 */
+            boxes: components["schemas"]["ServiceMapBox"][];
             /** @description 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻 */
             window: components["schemas"]["DataWindow"];
             /** @description 入口（kind 为 entry）的状态按最近多长一段的错误率与 P95 判（秒），入口的说明用 */
@@ -12866,6 +12909,10 @@ export interface components {
             }[];
             /** @description 按层（entry → edge → app → data）、业务层再按 depth、最后按名字排 */
             nodes: {
+                /** @description 服务的身份（短名字、图标、颜色）；入口与数据库为 null */
+                identity: components["schemas"]["ServiceIdentityView"] | null;
+                /** @description 数据库图标里的字（DB、Rd……）；其余为空串 */
+                mark: string;
                 /** @description 服务节点的环境（同一个命名空间与服务名几个环境是几个节点，id 各不相同）；空串 = 未标环境，入口与数据库为空串 */
                 environment: string;
                 /**
