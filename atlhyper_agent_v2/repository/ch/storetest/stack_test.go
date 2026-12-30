@@ -101,7 +101,7 @@ func answers(url string) func() bool {
 
 // startStack 起 ClickHouse、Station 的采集器、node-exporter 与机器上的采集器，回一个连着库的客户端。
 // 库里的表由采集器自己建；targets 是假的入口，任务名 → 地址
-func startStack(t testing.TB, targets map[string]string) sdk.ClickHouseClient {
+func startStack(t testing.TB, targets map[string]string) sdk.ClickHouseStore {
 	t.Helper()
 	image := chartImages(t)
 	// 默认用户没有密码、只许本机连，与 Station 的 Pod 里一样

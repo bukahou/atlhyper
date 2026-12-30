@@ -18,6 +18,7 @@ import (
 func TestQueriesOnRealStore(t *testing.T) {
 	fakes := newFakes()
 	client := startStack(t, serveFakes(t, fakes))
+	keeper := arrangeMemory(t, client) // 与 Station 里一样，新到的先在内存里：每一种查询都要两边一起读得到
 	began := time.Now()
 	sendTraces(t, began)
 	sendLogs(t, began)
@@ -36,6 +37,9 @@ func TestQueriesOnRealStore(t *testing.T) {
 		}
 		return err == nil && total >= 447
 	})
+	if err := keeper.Flush(context.Background()); err != nil { // 前一半到盘上，后面送的留在内存里
+		t.Fatal(err)
+	}
 	sendMetrics(t, time.Now().Add(time.Minute)) // 只看最近一两分钟的那几个查询：再送一份刚采的
 	sendMachines(t, time.Now().Add(time.Minute))
 	sendMachineApps(t, began)

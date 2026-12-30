@@ -12,7 +12,8 @@ func TestFreshness_EarliestWithItsRetention(t *testing.T) {
 	mustExec(t, db, `CREATE TABLE parts(name TEXT, at DATETIME, keep INTEGER)`)
 	mustExec(t, db, `INSERT INTO parts VALUES ('otel_metrics_gauge', '2026-01-03 00:00:00', 604800), ('otel_traces', '2026-01-07 12:00:00', 259200), ('otel_logs', '2026-01-02 00:00:00', 0)`)
 	client := &cannedClient{db: db, canned: map[string]string{}}
-	for _, table := range freshnessSources {
+	for _, source := range freshnessSources {
+		table := source.table
 		client.canned[freshnessQuery(table)] = `SELECT at FROM parts WHERE name = '` + table + `'`
 		client.canned[earliestQuery(table)] = `SELECT at, keep FROM parts WHERE name = '` + table + `'`
 	}

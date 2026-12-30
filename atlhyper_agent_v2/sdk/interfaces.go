@@ -23,6 +23,7 @@ package sdk
 import (
 	"AtlHyper/model_v3/command"
 	"context"
+	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
@@ -237,4 +238,16 @@ type ClickHouseClient interface {
 
 	// Close 关闭连接
 	Close() error
+}
+
+// ClickHouseStore 除了查，还能改库里的表。只给管表的那一处用（repository/ch/memorytables），⛔ 别处拿 ClickHouseClient
+type ClickHouseStore interface {
+	ClickHouseClient
+
+	// Exec 执行一条不返回数据的语句。不占查询的名额，可以在 Alone 里用
+	Exec(ctx context.Context, statement string) error
+
+	// Alone 经这个客户端的查询都不在跑时做 do，做完之前新来的查询等着；最多等 wait，等不到就不做、返回错误。
+	// ⛔ do 里不能查（会一直等自己），也不能做久的事
+	Alone(ctx context.Context, wait time.Duration, do func() error) error
 }

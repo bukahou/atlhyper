@@ -23,6 +23,7 @@ type client struct {
 	db    *sql.DB
 	slots querySlots
 	limit memoryLimit
+	admin sync.Mutex // 同一时刻只有一处在独占
 }
 
 // NewClient 创建 ClickHouse 客户端
@@ -32,7 +33,7 @@ type client struct {
 //   - database: 数据库名
 //   - timeout: 连接超时
 //   - queryMemory: 一条查询在 ClickHouse 上最多用多少内存（字节），再大也不超过 maxQueryMemory；0 = maxQueryMemory
-func NewClient(endpoint, database string, timeout time.Duration, queryMemory int64) (sdk.ClickHouseClient, error) {
+func NewClient(endpoint, database string, timeout time.Duration, queryMemory int64) (sdk.ClickHouseStore, error) {
 	db, err := openDatabase(dsnOf(endpoint, database, timeout))
 	if err != nil {
 		return nil, fmt.Errorf("open clickhouse: %w", err)
@@ -181,6 +182,23 @@ func describeQuery(query string) (operation, table string) {
 		}
 	}
 	return operation, ""
+}
+
+// Exec 见接口
+func (c *client) Exec(ctx context.Context, statement string) error {
+	_, err := c.db.ExecContext(ctx, statement)
+	return err
+}
+
+// Alone 见接口
+func (c *client) Alone(ctx context.Context, wait time.Duration, do func() error) error {
+	c.admin.Lock()
+	defer c.admin.Unlock()
+	if err := c.slots.takeAlone(ctx, wait); err != nil {
+		return err
+	}
+	defer c.slots.endAlone()
+	return do()
 }
 
 func (c *client) Close() error {
