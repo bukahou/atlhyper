@@ -1,7 +1,7 @@
 /** 事件详情的版面：要人批准的在第一屏；没有要做的不占地方；同一件事不说两遍；颜色只说是谁、好不好 */
 import type { Page } from "@playwright/test";
 import { paths } from "@/ui/paths";
-import { chain, incidentDetail } from "../data/incidents";
+import { chain, incidentDetail, rollbackPlan } from "../data/incidents";
 import { incidentKinds } from "../data/incident-kinds";
 import type { FakeBackend } from "../support/backend";
 import type { Handler, RouteKey } from "../support/routes";
@@ -73,6 +73,13 @@ test("只剩做完了的方案：横着一行，不占右边一栏，写做了�
   await expect(card.locator("summary", { hasText: t.ui.incidents.plans.status.rolled_back })).toBeVisible();
   await expectOnFirstScreen(p, card);
   expect((await card.boundingBox())!.width).toBeCloseTo((await box(p, "#incident-investigation")).width, 0);
+});
+
+test("已经好了、方案都没有执行的：不说是能执行的改动", async ({ page: p, app, backend, t }) => {
+  use(backend, "recovered");
+  backend.on("GET /api/v2/plans", { plans: [{ ...rollbackPlan, status: "expired" }], finishedOmitted: 0, leftover: [] });
+  await app.open(page);
+  await expect(p.locator("#incident-plans").getByRole("heading", { name: t.ui.incidentPage.next.plansDone })).toBeVisible();
 });
 
 test("没查过、正在查的：标题说过的不在「为什么」里再说一遍，出问题前的发布只说一次", async ({ page: p, app, backend, t }) => {

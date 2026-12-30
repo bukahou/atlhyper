@@ -26,8 +26,9 @@ test("计划内的中断收成一行、不混在故障里，点「计划内」�
   await expect(planned.getByText(c.cause.planned)).toBeVisible();
 });
 
-test("每一行写清出了什么事、为什么；没查清的写还差什么", async ({ page, app, t }) => {
+test("每一行写清出了什么事、为什么；没查清的写还差什么；要的是还没好的在前", async ({ page, app, backend, t }) => {
   await app.open(paths.incidents());
+  expect(backend.callsTo("GET /api/v2/aiops/incidents")[0].query.active_first).toBe("true");
   const c = t.ui.incidentList;
   const row = (id: string) => page.getByRole("row").filter({ has: page.locator(`a[href="${paths.incident(id)}"]`) }).first();
   const live = row(ACTIVE_INCIDENT);
@@ -39,6 +40,16 @@ test("每一行写清出了什么事、为什么；没查清的写还差什么",
   await expect(row(half.id).getByText(fill(c.cause.gap, { s: half.cause!.gap }))).toBeVisible();
   await expect(row(none.id).getByText(c.cause.none, { exact: true })).toBeVisible();
   await expect(row(none.id).getByText(t.ui.incidents.stateLost)).toBeVisible();
+});
+
+test("手机上也写坏了多久，图标和标题在同一行", async ({ page, app, t }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open(paths.incidents());
+  const live = page.locator(".g-ev.still").first();
+  await expect(live.getByText(fill(t.ui.incidentList.still, { d: "41 分钟" }))).toBeVisible();
+  const [tile, title] = [(await live.locator(".tile").boundingBox())!, (await live.locator(".what-line > a").boundingBox())!];
+  expect(tile.x + tile.width).toBeLessThan(title.x);
+  expect(tile.y).toBeLessThan(title.y + title.height);
 });
 
 test("牵连的几处合成一行，点开看是谁、怎么了；点这一行别处仍打开那一件", async ({ page, app, t }) => {

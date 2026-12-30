@@ -47,6 +47,7 @@ test("总览与变更页：每条发布写几个服务、之后有没有变差�
     for (const [at, i] of order.entries()) await expect(lines.nth(at).locator(".chg-after"), `${path} 第 ${at + 1} 条`).toHaveText(said(i));
     await expect(lines.nth(6).locator(".chg-after")).toHaveCount(0);
     await expect(p.locator(".chg-after.warn")).toHaveCount(1);
+    await expect(p.locator(".chg.worse"), "整行标出来的也只有它").toHaveCount(1);
     for (const width of [1440, 390]) {
       await p.setViewportSize({ width, height: 900 });
       await app.settled();
