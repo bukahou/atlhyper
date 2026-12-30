@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -31,6 +32,7 @@ var runs string
 
 func TestMain(m *testing.M) {
 	runs, _ = os.MkdirTemp("", "atlhyper-runs")
+	debug.SetMemoryLimit(machineconfig.GoMemoryMiB << 20) // 与装起来时一样（GOMEMLIMIT）：不设的话，前一条测试留下的迟迟不回收，内存上限那一道会先不收
 	code := m.Run()
 	_ = os.RemoveAll(runs)
 	os.Exit(code)
