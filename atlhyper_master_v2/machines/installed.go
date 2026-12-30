@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"AtlHyper/model_v3/machine"
 )
@@ -20,6 +21,8 @@ const (
 	ReadDenied  = machine.ReadDenied
 	// ReadNotAllowed 只有点名的文件有
 	ReadNotAllowed = machine.ReadNotAllowed
+	// ReadUnsupported 那台机器的系统上收不了
+	ReadUnsupported = machine.ReadUnsupported
 )
 
 type (
@@ -33,6 +36,9 @@ type Installed struct {
 	// Program 装着的 Agent 是哪一版；早先那种装法（几个官方程序、几个服务）的为空
 	Program string `json:"program,omitempty"`
 	Arch    string `json:"arch,omitempty"`
+	// System 不是 Linux 的才有（machine.SystemMac）；Model 是哪一款
+	System string `json:"system,omitempty"`
+	Model  string `json:"model,omitempty"`
 	// Built 那一版的时刻（秒数）；说不出的为 0。Updater 能不能从网页更新；没有写的是装的时候还没有这一样
 	Built   int64           `json:"built,omitempty"`
 	Updater machine.Updater `json:"updater,omitempty"`
@@ -54,6 +60,9 @@ type Installed struct {
 	AppsDocker string    `json:"appsDocker,omitempty"`
 }
 
+// maxModel 是哪一款最多写多长
+const maxModel = 120
+
 // maxInstalledReport 安装脚本送回来的最多多大
 const maxInstalledReport = 16 << 10
 
@@ -69,23 +78,30 @@ func parseInstalled(text string, wanted Collect, now time.Time) (Installed, erro
 	for lines.Scan() {
 		key, value, _ := strings.Cut(lines.Text(), "=")
 		state := ReadState(value)
-		known := state == ReadOK || state == ReadMissing || state == ReadDenied
+		known := state == ReadOK || state == ReadMissing || state == ReadDenied || state == ReadUnsupported
 		switch key {
 		case "revision":
 			if len(value) > 64 || strings.ContainsFunc(value, func(r rune) bool { return !strings.ContainsRune("0123456789abcdef", r) }) {
 				return out, errReport
 			}
 			out.Revision = value
-		case "program", "arch":
+		case "program", "arch", "system":
 			if len(value) > 64 || strings.ContainsFunc(value, func(r rune) bool {
 				return !strings.ContainsRune("-._+", r) && (r > 'z' || !unicode.IsLetter(r) && !unicode.IsDigit(r))
 			}) {
 				return out, errReport
 			}
-			if key == "program" {
+			switch key {
+			case "program":
 				out.Program = value
-			} else {
+			case "arch":
 				out.Arch = value
+			default:
+				out.System = value
+			}
+		case "model":
+			if utf8.ValidString(value) && len(value) <= maxModel && !strings.ContainsFunc(value, func(r rune) bool { return !unicode.IsPrint(r) }) {
+				out.Model = value
 			}
 		case "built":
 			if seconds, err := strconv.ParseInt(value, 10, 64); err == nil && seconds > 0 {

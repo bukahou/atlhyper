@@ -23,7 +23,7 @@ func TestUpdateReport_ReadBack(t *testing.T) {
 // 没有这几样的报告照旧：没有要换过、本地编的
 func TestReport_UpdateLines(t *testing.T) {
 	plain := Report{Revision: "r1"}.Encode()
-	for _, key := range []string{"built=", "updater=", "update="} {
+	for _, key := range []string{"built=", "updater=", "update=", "system=", "model="} {
 		if strings.Contains(plain, "\n"+key) {
 			t.Errorf("没有也写了 %s", key)
 		}

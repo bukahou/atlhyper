@@ -20,6 +20,7 @@ func TestReadsOf(t *testing.T) {
 			[]model.MachineRead{{What: "timers", State: "denied"}, {What: "logs", State: "ok"}, {What: "docker", State: "ok"}, {What: "container_logs", State: "driver"}, {What: "file", Path: "/srv/a.log", State: "missing"}}},
 		"Docker 用不了的不说它的日志": {&machines.Installed{Docker: machines.ReadDenied}, []model.MachineRead{{What: "docker", State: "denied"}}},
 		"容器的日志写成文件":         {&machines.Installed{Docker: machines.ReadOK, DockerLogs: "json-file"}, []model.MachineRead{{What: "docker", State: "ok"}, {What: "container_logs", State: "ok"}}},
+		"那台的系统上收不了的先不写":     {&machines.Installed{System: "darwin", Timers: machines.ReadUnsupported, Logs: machines.ReadUnsupported, Files: []machines.FileState{{Path: "/srv/a.log", State: machines.ReadOK}}}, []model.MachineRead{{What: "file", Path: "/srv/a.log", State: "ok"}}},
 	} {
 		if got := readsOf(tc.in); !slices.Equal(got, tc.want) {
 			t.Errorf("%s：%+v，要 %+v", name, got, tc.want)

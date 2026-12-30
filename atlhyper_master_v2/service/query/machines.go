@@ -169,7 +169,7 @@ func readsOf(in *machines.Installed) []model.MachineRead {
 		return out
 	}
 	add := func(what, path string, state machines.ReadState) {
-		if state != "" {
+		if state != "" && state != machines.ReadUnsupported { // 接口上还没有「这种系统上收不了」这一种
 			out = append(out, model.MachineRead{What: what, Path: path, State: model.MachineReadState(state)})
 		}
 	}

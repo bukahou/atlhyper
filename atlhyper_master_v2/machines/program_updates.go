@@ -48,6 +48,9 @@ func (s *Service) CompareProgram(m Machine) (ProgramState, ProgramWhy) {
 		return ProgramByCommand, WhyNoUpdater
 	}
 	carried, ok := s.programs.Carried(in.Arch)
+	if in.System != "" { // 带着的都是 Linux 用的
+		return ProgramUnknown, ""
+	}
 	switch built := carried.Built.Unix(); {
 	case !ok:
 		return ProgramUnknown, ""

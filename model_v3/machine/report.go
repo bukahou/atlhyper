@@ -15,7 +15,12 @@ const (
 	ReadDenied  ReadState = "denied"  // 有，但没有权限；收应用的口开不起来
 	// ReadNotAllowed 没有去读：装的时候没有点名（或那时它指着别处）。要在那台机器上再跑一次命令
 	ReadNotAllowed ReadState = "not_allowed"
+	// ReadUnsupported 这种系统上收不了，与权限无关，再跑一次命令也没有用
+	ReadUnsupported ReadState = "unsupported"
 )
+
+// SystemMac 报告里写着的系统（Report.System）
+const SystemMac = "darwin"
 
 // FileState 一条日志文件的路径
 type FileState struct {
@@ -30,6 +35,8 @@ type Report struct {
 	Revision string // 照哪一份「收什么」（Plan.Revision）
 	Program  string // 装着的 Agent 是哪一版
 	Arch     string // amd64、arm64
+	System   string // SystemMac；Linux 的不写，早先的程序也没有写过
+	Model    string // 是哪一款，给人看的；只有 Mac 有
 	// Built 装着的那一版的时刻；说不出的为零值（本地编的）
 	Built time.Time
 	// Updater 能不能从网页更新；Update 主控要的那一次到哪一步了，从来没有要过的为空
@@ -53,6 +60,12 @@ type Report struct {
 func (r Report) Encode() string {
 	lines := []string{"revision=" + r.Revision, "program=" + r.Program, "arch=" + r.Arch, "rerun=" + strconv.FormatBool(r.Rerun),
 		"timers=" + string(r.Timers), "logs=" + string(r.Logs), "docker=" + string(r.Docker), "docker_logs=" + r.DockerLogs, "apps=" + string(r.Apps)}
+	if r.System != "" {
+		lines = append(lines, "system="+r.System)
+	}
+	if r.Model != "" {
+		lines = append(lines, "model="+strings.Join(strings.Fields(r.Model), " "))
+	}
 	if !r.Built.IsZero() {
 		lines = append(lines, "built="+strconv.FormatInt(r.Built.Unix(), 10))
 	}
