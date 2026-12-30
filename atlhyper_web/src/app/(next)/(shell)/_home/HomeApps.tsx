@@ -18,8 +18,9 @@ import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
-/** 一行里最多画几个图标，多的写个数 */
+/** 一行里最多画几个图标；再多时少画两个，给后面的个数留地方，不换行 */
 const TILES = 8;
+const TILES_WITH_COUNT = TILES - 2;
 
 const hrefOf = (a: HomeApp) => {
   const [only, more] = a.services;
@@ -69,7 +70,7 @@ function Tiles({ app: a }: { app: HomeApp }) {
   const title = useIdentityTitle();
   // 出问题的一定画出来；放得下时照后端给的先后
   const bad = (x: HomeApp["services"][number]) => x.status.tone === "crit" || x.status.tone === "warn";
-  const shown = a.services.length <= TILES ? a.services : [...a.services.filter(bad), ...a.services.filter((x) => !bad(x))].slice(0, TILES);
+  const shown = a.services.length <= TILES ? a.services : [...a.services.filter(bad), ...a.services.filter((x) => !bad(x))].slice(0, TILES_WITH_COUNT);
   return (
     <span className="home-tiles">
       {shown.map((x) => {

@@ -63,7 +63,12 @@ test("应用：正式的在前，写得出几个服务、只算从外面进来�
   await expect(dev).toHaveAttribute("href", paths.serviceMap("dev"));
   await expect(dev).toContainText("3.4");
   await expect(dev.locator(".tile")).toHaveCount(7);
-  await expect(rows.filter({ hasText: "mall" })).toContainText("+16");
+  // 服务多时图标后面的个数跟在同一行
+  const many = rows.filter({ hasText: "mall" });
+  await expect(many).toContainText("+18");
+  const [tile, count] = [(await many.locator(".tile").first().boundingBox())!, (await many.locator(".home-tiles small").boundingBox())!];
+  expect(count.y + count.height).toBeLessThanOrEqual(tile.y + tile.height + 2);
+  expect(await many.locator(".home-tiles").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await expect(rows.filter({ hasText: "petstore" })).toHaveAttribute("href", paths.service("samples", "petstore", undefined, "dev"));
 
   // 手机上不用横着滚就看得到好不好

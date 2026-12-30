@@ -126,7 +126,7 @@ button.g-lane{cursor:pointer} button.g-lane:hover,.g-lane.on{background:var(--ra
 @media(max-width:900px){.g-calm-top{padding:16px} .g-calm h1{font-size:21px} .g-calm h1 .dot{margin-top:9px}}
 /* 总览的应用、机器两张表 */
 .home-app{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-width:0} .home-app b{font-weight:500;overflow-wrap:anywhere}
-.home-tiles{display:flex;flex-wrap:wrap;align-items:center;gap:2px} .home-tiles > span{display:inline-flex;border-radius:7px;padding:1px;border:1.5px solid transparent} .home-tiles > .warn{border-color:var(--warn)} .home-tiles > .crit{border-color:var(--crit)} .home-tiles small{color:var(--fg3);font-size:12px}
+.home-tiles{display:flex;align-items:center;gap:2px} .home-tiles > span{display:inline-flex;border-radius:7px;padding:1px;border:1.5px solid transparent} .home-tiles > .warn{border-color:var(--warn)} .home-tiles > .crit{border-color:var(--crit)} .home-tiles small{color:var(--fg3);font-size:12px}
 .home-m{display:flex;align-items:center;gap:8px;min-width:0} .home-m .meter{flex:1 1 auto} .home-m .meter:not(.warn):not(.crit) u{background:var(--fg2)} .home-m em{flex:none;width:34px;text-align:right;font:400 12.5px var(--f-mono);font-style:normal} .home-m em.warn{color:var(--warn)} .home-m em.crit{color:var(--crit-ink)}
 .home-st{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere} .home-st.warn{color:var(--warn)} .home-st.crit{color:var(--crit-ink)} .home-st.unknown{color:var(--fg3)}
 /* 手机上只留要紧的几列，不用横着滚才看得到好不好 */
