@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -37,7 +38,7 @@ type fakeAgent struct {
 	mu     sync.Mutex // 页面要的几份一起问
 	calls  []command.QueryTracesParams
 	fail   bool
-	cost   time.Duration // 每条查询要多久
+	arrive func() // 每条查询到的时候；可以没有
 	// oldScheme 装成旧版 Agent：结果里不带分法版本
 	oldScheme bool
 }
@@ -65,7 +66,9 @@ func (f *fakeAgent) ExecuteCommandSync(_ context.Context, req *model.CreateComma
 		if err := command.ParseParams(req.Params, &p); err != nil {
 			return nil, err
 		}
-		time.Sleep(f.cost)
+		if f.arrive != nil {
+			f.arrive()
+		}
 		f.mu.Lock()
 		f.calls = append(f.calls, p)
 		res := f.groups(p)
@@ -470,14 +473,24 @@ func TestList_ServiceOptions(t *testing.T) {
 	if len(l.Items) != 1 || len(l.Services) != 2 || l.Services[0].Name != "checkout" || l.Services[0].Count != 40 {
 		t.Errorf("items=%d services=%+v", len(l.Items), l.Services)
 	}
-	// 筛过的与「服务」下拉要的不筛的那份一起查：等的是一条的时间
-	agent.cost = 60 * time.Millisecond
-	start := time.Now()
+	// 筛过的与「服务」下拉要的不筛的那份一起查：两条都到了才放行，一条接一条的话第一条等不到第二条
+	var arrived atomic.Int32
+	both := make(chan struct{})
+	agent.arrive = func() {
+		if arrived.Add(1) == 2 {
+			close(both)
+		}
+		select {
+		case <-both:
+		case <-time.After(5 * time.Second):
+			t.Error("两条没有一起查")
+		}
+	}
 	if _, err := s.List(context.Background(), ListQuery{ClusterID: "c1", From: from.Add(-time.Hour), To: to, Service: "catalog"}); err != nil {
 		t.Fatal(err)
 	}
-	if took := time.Since(start); took > 110*time.Millisecond {
-		t.Errorf("每条 60 毫秒，两条用了 %v", took)
+	if n := arrived.Load(); n != 2 {
+		t.Errorf("查了 %d 条", n)
 	}
 }
 
