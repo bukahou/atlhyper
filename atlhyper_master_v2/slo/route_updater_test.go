@@ -135,3 +135,39 @@ func TestSyncSnapshot_RemovesGoneDomains(t *testing.T) {
 		}
 	}
 }
+
+// countingSLORepo 数写了几次
+type countingSLORepo struct {
+	*memorySLORepo
+	writes int
+}
+
+func (r *countingSLORepo) UpsertRouteMapping(ctx context.Context, m *database.SLORouteMapping) error {
+	r.writes++
+	return r.memorySLORepo.UpsertRouteMapping(ctx, m)
+}
+
+// 每收一份快照同步一次，几秒一次：没变的不写，变了的只写那一条
+func TestSyncSnapshot_WritesOnlyChanges(t *testing.T) {
+	repo := &countingSLORepo{memorySLORepo: &memorySLORepo{rows: map[string]*database.SLORouteMapping{}}}
+	u := NewRouteUpdater(repo)
+	snap := func(port int32) *cluster.ClusterSnapshot {
+		return &cluster.ClusterSnapshot{
+			Routes: []cluster.HostRoute{{Host: "a.example.com", Backends: []string{"shop/web", "shop/api"}}, {Host: "b.example.com", Backends: []string{"shop/web"}}},
+			Ingresses: []cluster.Ingress{{Summary: cluster.IngressSummary{Namespace: "shop", Name: "ing"},
+				Spec: cluster.IngressSpec{Rules: []cluster.IngressRule{{Host: "c.example.com", Paths: []cluster.IngressPath{{Path: "/",
+					Backend: &cluster.IngressBackend{Service: &cluster.IngressServiceBackend{Name: "web", PortNumber: port}}}}}}}}},
+		}
+	}
+	for _, c := range []struct {
+		name string
+		port int32
+		want int
+	}{{"第一次全写", 80, 4}, {"没有变", 80, 0}, {"只有一条的端口变了", 81, 1}, {"又没有变", 81, 0}} {
+		repo.writes = 0
+		u.syncSnapshot(context.Background(), "c1", snap(c.port))
+		if repo.writes != c.want {
+			t.Errorf("%s：写了 %d 条，要 %d", c.name, repo.writes, c.want)
+		}
+	}
+}
