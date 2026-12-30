@@ -60,7 +60,7 @@ export default function IncidentsPage() {
   const head = !d ? undefined : d.watchedSince && d.last7d === 0 && d.active === 0 ? fill(s.daily.emptySince, { at: shortDateTime(d.watchedSince, now) }) : d.active > 0 ? fill(c.live, { n: d.active }) : quiet ? fill(c.calm, { d: quiet }) : c.calmPlain;
   const title = onlyPlanned ? t.ui.expected.list.title : s.table.title;
   return (
-    <main className="content">
+    <main className="content wide">
       <PageHeader className="c12" title={s.title} desc={head} />
       <BlockBoundary card="c12">{overview.isError && !d ? <div className="c12"><LoadFailed query={overview} line /></div> : <IncidentSummary data={d} />}</BlockBoundary>
       <UnverifiedPlans clusterId={clusterId} />

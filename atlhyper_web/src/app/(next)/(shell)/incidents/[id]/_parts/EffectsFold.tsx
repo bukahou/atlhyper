@@ -1,17 +1,15 @@
 "use client";
 
-/** 收起的「影响范围」：影响、被连带的、来源（条件 / 自带检测）、盯着的错误、计划内的那次发布、同时出问题的、前后相接的几起；下面是归到它下面的与同一组的 */
+/** 收起的「影响范围」：断了几个副本、重启几次（请求失败几个、什么事标题那里已经写了）、被连带的、来源（条件 / 自带检测）、盯着的错误、计划内的那次发布、同时出问题的、前后相接的几起；下面是归到它下面的与同一组的 */
 import { subjectNameOf } from "@/lib/incident/object-name";
 import type { ReactNode } from "react";
-import type { ConditionTargetView, IncidentChain, IncidentDetail } from "@/api/aiops";
+import type { ConditionTargetView, IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { labelText } from "@/lib/incident/affected";
 import { coGroupTitle } from "@/lib/incident/cogroup";
 import { neighborLines } from "@/lib/incident/neighbors";
-import { headlineSentence, impactLine, peakText } from "@/lib/incident/view-format";
+import { impactLine, peakText } from "@/lib/incident/view-format";
 import { fill } from "@/ui/format/template";
-import { useReasonTexts } from "@/ui/incidents/reason-texts";
-import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { COGROUP_ANCHOR } from "./IncidentCoGroupCard";
@@ -28,18 +26,15 @@ type Copy = ReturnType<typeof useI18n>["t"];
 /** 被连带的先列几个名字，其余到下面看 */
 const AFFECTED_MAX = 3;
 
-export function EffectsFold({ x, chain, now }: { x: IncidentDetail; chain: IncidentChain | undefined; now: Date }) {
+export function EffectsFold({ x, now }: { x: IncidentDetail; now: Date }) {
   const { t } = useI18n();
   const side = t.ui.incidentPage.side;
   const s = t.ui.incidents;
   const d = t.aiops.detail;
-  const phrase = usePhraseText();
-  const reasonTexts = useReasonTexts();
   const near = neighborLines(x, d, s.duration, now);
-  const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: s.subjectType[x.subjectType] ?? x.subjectType, reasonTexts }, d);
   const release = x.expectedRelease;
   const rows: [string, ReactNode][] = [
-    [side.impact, <Impact key="i" lines={chain?.brief.impact.map(phrase) ?? []} rest={[sentence, impactLine(x.impact, peakText(x, s.severity[x.severity] ?? x.severity, d), d)]} />],
+    [side.impact, impactLine(x.impact, peakText(x, s.severity[x.severity] ?? x.severity, d), d)],
     [side.affected, affected(x, t, side.affectedAll)],
     [side.release, release?.to && <span className="mono">{`${release.from || "—"} → ${release.to}`}</span>],
     [side.source, source(x, t)],
@@ -62,15 +57,6 @@ export function EffectsFold({ x, chain, now }: { x: IncidentDetail; chain: Incid
       <IncidentCoGroupCard detail={x} />
       <IncidentMembersCard detail={x} />
     </Fold>
-  );
-}
-
-function Impact({ lines, rest }: { lines: string[]; rest: string[] }) {
-  return (
-    <>
-      {lines.map((l) => <span key={l} className="if-line">{l}</span>)}
-      {rest.filter(Boolean).map((l) => <span key={l} className={lines.length > 0 ? "if-line mut2 sm" : "if-line"}>{l}</span>)}
-    </>
   );
 }
 

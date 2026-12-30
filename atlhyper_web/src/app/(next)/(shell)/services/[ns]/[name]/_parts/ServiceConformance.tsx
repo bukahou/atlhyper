@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 服务详情「接入体检」卡：Agent 每 10 分钟自查一次这个服务按 OpenTelemetry 语义约定报了哪些属性与指标，后端判定每一项。
+ * 服务详情「接入体检」：平时收成一行写几项报了、几项缺，点开看每一项。Agent 每 10 分钟自查一次这个服务按 OpenTelemetry 语义约定报了哪些属性与指标，后端判定每一项。
  * 状态、受影响的功能、说明都按后端给的代码取文案；说明分「标准」与「AtlHyper 的约定（不是标准）」两种标。
  * 「收到了但不认识的名字」后端按权限裁剪（hidden），这里只照着显示。
  */
@@ -17,8 +17,10 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useScrollToHash } from "@/ui/hooks/useScrollToHash";
 import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
-import { Card, CardBody, Empty } from "@/ui/primitives/layout";
+import { FoldCard } from "@/ui/primitives/FoldCard";
+import { Card, CardBody } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 import { LockedAction, NeedText } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
@@ -69,22 +71,20 @@ export function ServiceConformance({ namespace, name, env }: { namespace: string
   const { clusterId } = useCurrentCluster();
   const query = useQuery(serviceConformanceQuery(clusterId, namespace, name, env));
   useScrollToHash(CARD_ID, query.isSuccess || query.isError);
+  const v = query.data;
+  const say = !v ? "" : v.status !== "ok" ? fill(c.status[v.status] ?? v.status, { minutes: v.limits.intervalMinutes })
+    : fill(c.summary, { present: v.summary.present, legacy: v.summary.legacy, missing: v.summary.missing, na: v.summary.notApplicable });
+  if (!v && query.isError) return <Card id={CARD_ID} title={c.title} className="c12"><LoadFailed query={query} /></Card>;
   return (
-    <Card
-      id={CARD_ID}
-      title={c.title}
-      aside={
-        <span className="row wrap">
-          {query.data && <CheckedAside view={query.data} />}
-          <RecheckButton namespace={namespace} name={name} env={env} />
-        </span>
-      }
-      className="c12"
-    >
+    <FoldCard id={CARD_ID} title={c.title} summary={<span>{say}</span>}>
+      <CardBody className="row wrap">
+        {v && <CheckedAside view={v} />}
+        <RecheckButton namespace={namespace} name={name} env={env} />
+      </CardBody>
       <QueryBlock query={query} requireCluster>
-        {(v) => (v.status === "ok" ? <ConformanceBody view={v} /> : <Empty>{fill(c.status[v.status] ?? v.status, { minutes: v.limits.intervalMinutes })}</Empty>)}
+        {(d) => (d.status === "ok" ? <ConformanceBody view={d} /> : null)}
       </QueryBlock>
-    </Card>
+    </FoldCard>
   );
 }
 
@@ -123,7 +123,6 @@ function CheckedAside({ view }: { view: ConformanceView }) {
 
 function ConformanceBody({ view: v }: { view: ConformanceView }) {
   const { c, label } = useConformanceText();
-  const s = v.summary;
   const rows = v.items.map((it) => ({
     key: it.key,
     cells: {
@@ -152,10 +151,7 @@ function ConformanceBody({ view: v }: { view: ConformanceView }) {
   }));
   return (
     <>
-      <CardBody>
-        <p>{fill(c.summary, { present: s.present, legacy: s.legacy, missing: s.missing, na: s.notApplicable })}</p>
-        {v.truncated && <p className="mut">{fill(c.truncated, { limit: v.limits.keysLimit })}</p>}
-      </CardBody>
+      {v.truncated && <CardBody><p className="mut">{fill(c.truncated, { limit: v.limits.keysLimit })}</p></CardBody>}
       <Table
         label={c.title}
         columns={[

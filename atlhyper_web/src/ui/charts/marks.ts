@@ -56,3 +56,12 @@ export function mergeMarks(marks: TimeMark[], xAt: (t: number) => number | null,
     };
   });
 }
+
+/** 画在图上的几条：给了 merged 的图把挤在一起的合成一条；时间轴以外的不画 */
+export function drawMarks(marks: TimeMark[], xAt: (t: number) => number | null, merged: MergedMarkText | undefined, right: number): DrawnMark[] {
+  if (merged) return mergeMarks(marks, xAt, merged, right);
+  return marks.flatMap((m) => {
+    const x = xAt(m.t);
+    return x === null ? [] : [{ ...m, x, count: 1 }];
+  });
+}

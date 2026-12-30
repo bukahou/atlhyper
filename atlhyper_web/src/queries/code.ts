@@ -45,7 +45,7 @@ export function codeSourcesQuery(clusterId: string, enabled = true) {
 export function codeSourceQuery(clusterId: string, namespace: string, name: string, env: string, enabled = true) {
   return queryOptions({
     queryKey: codeSourceKeys.detail(clusterId, namespace, name, env),
-    queryFn: ({ signal }) => getCodeSource(clusterId, namespace, name, env, signal),
+    queryFn: async ({ signal }) => withFields(await getCodeSource(clusterId, namespace, name, env, signal), "source", "evidence"),
     staleTime: REFRESH.standard,
     enabled: enabled && clusterId !== "" && name !== "",
   });

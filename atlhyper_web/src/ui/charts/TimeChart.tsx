@@ -9,7 +9,8 @@ import type { FreshnessSignal } from "@/types/observe";
 import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { StaleMark } from "@/ui/states/Stale";
 import { nearestIndex, timeChartGeometry, type AxisScale, type TimeSpan, type TimeChartGeometry, type TimePoint, type UsualBand } from "./timechart";
-import { mergeMarks, type DrawnMark, type MergedMarkText, type TimeMark } from "./marks";
+import { MarkLine } from "./MarkLine";
+import { drawMarks, type DrawnMark, type MergedMarkText, type TimeMark } from "./marks";
 import { useMeasuredWidth } from "./useMeasuredWidth";
 
 const HEIGHT = 170;
@@ -42,11 +43,7 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
   // 带日期的刻度长：图窄时四个写不下，改三个
   const xTicks = !g ? [] : withDate && g.plot.right - g.plot.left < DATED_TICKS_WIDTH ? threeTicks(g) : g.xTicks;
 
-  // 给了 mergedMark 的图：挤在一起的竖标记合成一条
-  const drawnMarks: DrawnMark[] = !g ? [] : mergedMark ? mergeMarks(marks, g.xAt, mergedMark, g.plot.right) : marks.flatMap((m) => {
-    const x = g.xAt(m.t);
-    return x === null ? [] : [{ ...m, x, count: 1 }];
-  });
+  const drawnMarks: DrawnMark[] = g ? drawMarks(marks, g.xAt, mergedMark, g.plot.right) : [];
 
   return (
     <div className={`chart${hover !== null ? " hov" : ""}`} ref={box} role="img" aria-label={label}>
@@ -87,31 +84,7 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
             )}
             <rect className="hit" x={g.plot.left} y={g.plot.top} width={g.plot.right - g.plot.left} height={g.plot.bottom - g.plot.top} />
             {/* 竖标记画在悬停层上面：点得到 */}
-            {drawnMarks.map((m, i) => {
-              const mx = m.x;
-              return (
-                <g
-                  key={i}
-                  className={`rel${m.on ? " on" : ""}`}
-                  role={m.onSelect ? "button" : undefined}
-                  tabIndex={m.onSelect ? 0 : undefined}
-                  aria-label={m.label}
-                  onClick={m.onSelect}
-                  onKeyDown={(e) => {
-                    if (m.onSelect && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      m.onSelect();
-                    }
-                  }}
-                >
-                  <title>{m.label}</title>
-                  <line x1={mx} x2={mx} y1={g.plot.top} y2={g.plot.bottom} />
-                  <path d={`M${mx - 5},${g.plot.top - 2}L${mx + 5},${g.plot.top - 2}L${mx},${g.plot.top + 5}Z`} />
-                  {m.count > 1 && <text className="rel-n" x={mx + 7} y={g.plot.top + 5}>{m.text}</text>}
-                  <rect className="rh" x={mx - 6} y={g.plot.top - 4} width={12} height={g.plot.bottom - g.plot.top + 4} />
-                </g>
-              );
-            })}
+            {drawnMarks.map((m, i) => <MarkLine key={i} mark={m} top={g.plot.top} bottom={g.plot.bottom} />)}
             {/* 线旁边的字：靠哪边写得下就写哪边 */}
             {[...drawnMarks.flatMap((m) => (m.text && m.count === 1 ? [{ x: m.x as number | null, y: g.plot.top + 10, text: m.text, cls: " rel-t" }] : [])),
               ...(callout ? [{ x: g.xAt(callout.t), y: g.plot.top + 26, text: callout.text, cls: "" }] : [])].map((n) => n.x !== null && (

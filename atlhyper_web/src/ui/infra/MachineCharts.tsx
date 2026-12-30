@@ -85,6 +85,7 @@ function ChartTile({ chart: c, drops, note }: { chart: ChartSeries; drops: NicDr
   };
   const marks = c.key === "network" ? drops.map((d) => ({ t: Date.parse(d.at), label: fill(t.ui.infra.nic.mark, { nic: d.nic, n: d.times }) })) : [];
   const split = c.layers.length > 1;
+  const peak = useMemo(() => [{ key: "peak", points: c.line }], [c.line]);
   return (
     <Tile className={`plot m-${c.key}`} title={s.titles[c.key]} aside={<strong>{say(c.total)}</strong>}>
       <p className="lg">
@@ -94,7 +95,7 @@ function ChartTile({ chart: c, drops, note }: { chart: ChartSeries; drops: NicDr
         {marks.length > 0 && <span>{s.networkMarks}</span>}
         {note && <span>{note}</span>}
       </p>
-      <AreaChart layers={c.layers} line={c.line} label={s.titles[c.key]} format={(v) => figureText(format(v))} {...axis} span={span} marks={marks} empty={t.ui.states.loading} />
+      <AreaChart layers={c.layers} lines={peak} label={s.titles[c.key]} format={(v) => figureText(format(v))} {...axis} span={span} marks={marks} empty={t.ui.states.loading} />
     </Tile>
   );
 }

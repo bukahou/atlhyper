@@ -12,7 +12,7 @@ import { ErrorBars } from "@/ui/errors/ErrorBars";
 import { bucketTimes } from "@/ui/errors/format";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { paths } from "@/ui/paths";
 import { MeterValue, UiLink } from "@/ui/primitives/basic";
@@ -25,7 +25,7 @@ export function NowCard({ d }: { d: ErrorGroupDetail }) {
   const versions = shareRows(d.dimensions, d.dimensionsOnly, g.count).filter((r) => r.field === "version");
   const share = g.affectedRequests.count === g.count ? fill(x.share, { pct: g.affectedRequests.pct }) : fill(x.shareCount, { n: grouped(g.affectedRequests.count), pct: g.affectedRequests.pct });
   // 百分比是 0 = 不知道这个服务的请求数，或不到 0.1%：不写
-  const facts = [fill(x.last, { at: shortDateTime(g.lastSeen, now) }), !d.quiet && g.affectedRequests.pct > 0 && share].filter(Boolean).join(" · ");
+  const facts = [fill(x.last, { ago: ago(g.lastSeen, now, t.ui.time.ago), at: shortDateTime(g.lastSeen, now) }), !d.quiet && g.affectedRequests.pct > 0 && share].filter(Boolean).join(" · ");
   return (
     <aside className="card ed-side">
       <div className="ed-now">

@@ -16,6 +16,9 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
+// seriesPoints 清单上的小曲线最多几个点
+const seriesPoints = 60
+
 // ServicesQuery 服务列表（满足 service.QueryServices）
 type ServicesQuery struct {
 	store       datahub.Store
@@ -133,6 +136,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		out.Items[i].DistinguishBy = by
 	}
 	out.Facets.Health = model.ServiceHealthOf(out.Items)
+	out.Apps = serviceApps(snap, out.Items, series)
 	for _, g := range groupByWorkload(snap, untracedServices(snap)) {
 		if scope.EnvGroup != "" && apm.EnvGroupOf(g.namespace, "") != scope.EnvGroup {
 			continue
@@ -184,8 +188,8 @@ func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSe
 	}
 	if ts != nil {
 		pts := ts.Points
-		if len(pts) > 60 {
-			pts = pts[len(pts)-60:]
+		if len(pts) > seriesPoints {
+			pts = pts[len(pts)-seriesPoints:]
 		}
 		for _, p := range pts {
 			row.Series.RPS = append(row.Series.RPS, p.RPS)

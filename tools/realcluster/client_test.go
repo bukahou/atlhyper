@@ -21,6 +21,14 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
+// tracedServices 服务清单里有链路数据的几个：接口按应用分块给（view.Items 只在主控里用，接口里没有）
+func tracedServices(view model.ServiceListView) (rows []model.ServiceRow) {
+	for _, app := range view.Apps {
+		rows = append(rows, app.Services...)
+	}
+	return rows
+}
+
 const (
 	pollEvery = 10 * time.Second
 	perSecond = 10 // 每个域名每秒发几个

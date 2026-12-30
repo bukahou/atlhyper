@@ -22,7 +22,7 @@ export function serviceRowsQuery(clusterId: string, range: TimeRangeParams, envG
   const window = toWindow(range);
   return queryOptions({
     queryKey: [...serviceKeys.list(clusterId), window, { envGroup }] as const,
-    queryFn: async ({ signal }) => withFields((await getServiceRows(clusterId, window, envGroup ?? "", signal)).data, "items", "untraced", "facets"),
+    queryFn: async ({ signal }) => withFields((await getServiceRows(clusterId, window, envGroup ?? "", signal)).data, "apps", "untraced", "facets"),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "" && envGroup !== null,

@@ -1,5 +1,6 @@
-/** 错误详情的四种情况：新引入、旧问题、定位不到行、没有看代码的权限 */
-import { CLIENT_ERROR, groups, NEW_ERROR, OLD_ERROR, UNLOCATED_ERROR } from "./data/errors";
+/** 错误：清单一种一行；详情的四种情况（新引入、旧问题、定位不到行、没有看代码的权限） */
+import { CLIENT_ERROR, errorsData, groups, NEW_ERROR, OLD_ERROR, UNLOCATED_ERROR } from "./data/errors";
+import { expectOnFirstScreen } from "./layout/support";
 import { expect, test } from "./support/test";
 import { sentence } from "./support/wording";
 import { paths } from "@/ui/paths";
@@ -52,4 +53,44 @@ test.describe("没登录", () => {
     await expect(page.getByText(/r\.db\.QueryContext\(ctx/)).toHaveCount(0);
     expect(backend.callsTo("GET /api/v2/errors/{fingerprint}/code")).toEqual([]);
   });
+});
+
+test("清单：一种一行，写着谁、什么错、它说的头一句；怎么算的收在「？」里", async ({ page, app, t }) => {
+  const s = t.ui.errors;
+  await app.open(paths.errors());
+  const rows = page.getByRole("table", { name: s.table.title }).getByRole("link");
+  await expect(rows.first()).toContainText("context deadline exceeded");
+  for (const row of await rows.all()) expect((await row.boundingBox())!.height).toBeLessThan(56);
+  await expect(page.getByText(s.howSame)).toBeHidden();
+  await page.getByLabel(t.ui.states.explain).click();
+  await expect(page.getByText(s.howSame)).toBeVisible();
+});
+
+test("清单在手机上不横着滚：谁、什么错、几次、从什么时候起都看得到", async ({ page, app, t }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open(paths.errors());
+  const table = page.getByRole("table", { name: t.ui.errors.table.title });
+  expect(await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBe(0);
+  const row = table.getByRole("link").first();
+  for (const text of ["checkout", "context.DeadlineExceeded", t.ui.errors.states.new, "1,043", `${t.ui.errors.table.since} 02-01 11:19`]) await expect(row.getByText(text).first()).toBeVisible();
+});
+
+test("这段时间没有出错：没有空的柱图，只说没有", async ({ page, app, backend, t }) => {
+  const KEY = "GET /api/v2/errors";
+  const list = errorsData[KEY];
+  const none = { new: 0, back: 0, rising: 0, ongoing: 0, known: 0 };
+  backend.on(KEY, { ...list, items: [], services: [], perStep: { old: list.perStep.old.map(() => 0), fresh: list.perStep.old.map(() => 0) }, summary: { ...list.summary, kinds: 0, occurrences: 0, errorRequestPct: 0, topService: "", topServiceCount: 0, topServicePct: 0, byState: none } });
+  await app.open(paths.errors());
+  await expect(page.getByText(t.ui.errors.table.empty)).toBeVisible();
+  await expect(page.locator(".err-bars")).toHaveCount(0);
+});
+
+test("一种错误：是什么、最近一次是多久以前、在哪几条请求里，都在第一屏", async ({ page, app, t }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await app.open(paths.error(NEW_ERROR));
+  const d = t.ui.errors.detail;
+  await expectOnFirstScreen(page, page.getByRole("heading", { level: 1 }));
+  await expectOnFirstScreen(page, page.getByText(/最近一次 \d+ 分钟前（02-01 11:5\d）/));
+  const requests = page.locator(".card", { has: page.getByRole("heading", { name: d.requests.title, exact: true }) });
+  await expectOnFirstScreen(page, requests.getByRole("link", { name: d.requests.open }).first());
 });

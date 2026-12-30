@@ -29,7 +29,7 @@ test("能认：弹窗写明认下的几项，点了把看到的几项带上；�
   await dialog.getByRole("button", { name: s.accept }).click();
   expect((await sent).postDataJSON()).toEqual({ items: [{ entityKey: "shop/service/checkout", metric: "sustained_latency", now: 480 }] });
   await expect(page.getByRole("button", { name: s.undo, exact: true })).toBeVisible();
-  await expect(page.getByText("alice", { exact: false }).first()).toBeVisible();
+  await expect(page.locator(".g-todo").getByText("alice", { exact: false }).first()).toBeVisible();
 });
 
 test("没有处理事件的权限：看得到谁认的，没有按钮", async ({ page, app, backend, t }) => {

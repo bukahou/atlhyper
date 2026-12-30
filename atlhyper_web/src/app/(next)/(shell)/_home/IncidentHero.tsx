@@ -22,6 +22,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { useLockText } from "@/ui/hooks/useLockText";
 import { durationLabel } from "@/ui/incidents/format";
 import { OwnerActs } from "@/ui/incidents/OwnerActs";
+import { useSpreadIdentity } from "@/ui/incidents/useSpreadIdentity";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";
@@ -128,6 +129,7 @@ function Figure({ chain, brief: b, now }: { chain: IncidentChain; brief: Overvie
   const { t } = useI18n();
   const c = t.ui.home.now;
   const lines = useRowText(now);
+  const identity = useSpreadIdentity();
   const row = chain.spread.rows[0];
   if (!row) return <div className="empty">{t.ui.glance.spread.empty}</div>;
   const text = lines(row);
@@ -140,7 +142,7 @@ function Figure({ chain, brief: b, now }: { chain: IncidentChain; brief: Overvie
         <span>{label}</span>
         <strong>{current || text.value}{current && <small>{c.now}</small>}</strong>
       </div>
-      <SpreadLane row={row} times={chain.timestamps} window={chain.window} marks={marksOnAxis(chain, t.ui.glance.spread.marks)} label={label} height={FIGURE_HEIGHT} />
+      <SpreadLane row={row} times={chain.timestamps} window={chain.window} marks={marksOnAxis(chain, t.ui.glance.spread.marks)} label={label} hue={identity(row)?.color} height={FIGURE_HEIGHT} />
       <div className="g-fig-ax">{[from, to].map((v) => <span key={v}>{clockText(v, seriesCrossesDays([from, to]))}</span>)}</div>
     </>
   );

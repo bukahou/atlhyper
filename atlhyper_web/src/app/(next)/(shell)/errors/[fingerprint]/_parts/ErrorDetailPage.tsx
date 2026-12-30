@@ -2,7 +2,7 @@
 
 /**
  * 一种错误（/errors/{fingerprint}）：主卡先说结论（新引入还是旧问题、出错在哪一行、报的什么错），侧卡是现在怎么样；
- * 下面是从哪调过来的与出错的请求；怎么判断的默认收起。
+ * 下面是出错的请求与从哪调过来的；怎么判断的默认收起。
  * 次数、趋势、出在哪访客也能看；代码要 code.read，调用栈与样例要 traces.read，日志要 logs.read（后端按权限给）。
  */
 import { useParams } from "next/navigation";
@@ -53,7 +53,7 @@ export function ErrorDetailPage() {
     );
   }
   return (
-    <main className="content">
+    <main className="content wide">
       {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.error(fingerprint)} />}
       <QueryBlock query={query} range={range} requireCluster>
         {(detail) => <ErrorDetailBody d={detail} clusterId={clusterId} range={uiRangeParams(range)} keepRange={keepRange} />}
@@ -86,8 +86,8 @@ function ErrorDetailBody({ d, clusterId, range, keepRange }: { d: ErrorGroupDeta
         <MainCard d={d} code={code} />
       )}
       <NowCard d={d} />
-      {stack && <CallPathCard stack={stack} view={v} wide={shortMain} />}
       {!shortMain && requests}
+      {stack && <CallPathCard stack={stack} view={v} wide={shortMain} />}
       {v && <HowCard d={d} v={v} code={code} />}
     </>
   );

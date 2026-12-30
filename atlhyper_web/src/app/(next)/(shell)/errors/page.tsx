@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 错误（/errors）：同一种错误合成一条。状态标签筛选（后端筛）、结论、四个数、每个时段的次数（服务端新出现的标红）、全部错误。
+ * 错误（/errors）：同一种错误合成一条。一句结论、按状态与类别筛（后端筛）、细细一条每个时段的次数（服务端新出现的标红）、清单（新出现的在前）；怎么算的收在「？」里。
  * 访客也能看（apm.summary.read）；错误信息原文要 traces.read，没有时后端置空。地址里的 ?service= 只看一个服务，
  * ?from=&to= 只看那一段（不跟顶栏，见 usePageRange），?class= 先选服务端的 / 调用方的。
  */
@@ -23,8 +23,8 @@ import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
 import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
 import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Btn } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
 import { Icon } from "@/ui/primitives/icons";
-import { PageHeader, Stat } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths, type PathRange } from "@/ui/paths";
@@ -50,7 +50,7 @@ export default function ErrorsPage() {
     errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service, namespace } : {}), ...(cls ? { class: cls } : {}), envGroup: envGroup ?? "" }, envGroup !== null),
   );
   const options = list.data?.services ?? [];
-  // 结论与下面的四个数、列表同一个范围：同样按服务（及命名空间）、类别、环境筛（状态标签不筛，四个数也不随它变）
+  // 结论与下面的汇总、列表同一个范围：同样按服务（及命名空间）、类别、环境筛（状态标签不筛，汇总也不随它变）
   const insight = useQuery(
     insightQuery("errors", clusterId, "", envGroup !== null, uiRangeParams(range), {
       ...(service ? { service, ...(namespace !== undefined ? { namespace } : {}) } : {}),
@@ -67,8 +67,11 @@ export default function ErrorsPage() {
   const byClass = list.data?.summary.byClass;
 
   return (
-    <main className="content">
-      <PageHeader className="c12" title={s.title} desc={s.desc} />
+    <main className="content wide">
+      <div className="c12 log-head">
+        <h1>{s.title}</h1>
+        {list.data && <ErrorsHint rules={list.data.rules} />}
+      </div>
       {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.errors(service ? { name: service, namespace, env: null } : undefined)} />}
       <InsightLine query={insight} />
       <FilterBar
@@ -111,14 +114,29 @@ export default function ErrorsPage() {
   );
 }
 
+/** 「？」里的几段：这一页看什么、怎么算同一种、怎么分两类、几个标签是什么意思 */
+function ErrorsHint({ rules }: { rules: ErrorGroupList["rules"] }) {
+  const { t } = useI18n();
+  const s = t.ui.errors;
+  return (
+    <Hint>
+      <p>{s.desc}</p>
+      <p>{s.howSame}</p>
+      <p>{s.howClass}</p>
+      <p>
+        {fill(s.rules.fresh, { hours: rules.freshHours })}
+        {t.ui.join.sentence}
+        {fill(s.rules.back, { hours: rules.quietHours })}
+        {t.ui.join.sentence}
+        {rules.risingApplies ? fill(s.rules.rising, { days: rules.baselineDays, factor: rules.risingFactor }) : s.rules.noRising}
+      </p>
+    </Hint>
+  );
+}
+
 function ErrorsBody({ list, onClearFilters, keepRange, onShowClient }: { list: ErrorGroupList; onClearFilters?: () => void; keepRange: PathRange; onShowClient?: () => void }) {
   const { t } = useI18n();
   const s = t.ui.errors;
-  const sm = list.summary;
-  const changed = sm.byState.new + sm.byState.back + sm.byState.rising > 0;
-  // 标红只看服务端的：调用方的问题（4xx、被退回）新出现、变多不算出事
-  const srv = sm.byClass.server.byState;
-  const serverChanged = srv.new + srv.back + srv.rising > 0;
   const cr = list.clientRising;
   return (
     <>
@@ -132,33 +150,8 @@ function ErrorsBody({ list, onClearFilters, keepRange, onShowClient }: { list: E
           {onShowClient && <Btn small onClick={onShowClient}>{s.clientRisingShow}</Btn>}
         </div>
       )}
-      <Stat
-        label={s.stats.kinds}
-        value={grouped(sm.kinds)}
-        unit={s.stats.kindsUnit}
-        note={sm.kinds === 0 ? "" : changed ? fill(s.stats.kindsChanged, { fresh: sm.byState.new, back: sm.byState.back, rising: sm.byState.rising }) : s.stats.kindsCalm}
-        tone={serverChanged ? "crit" : ""}
-      />
-      <Stat label={s.stats.occurrences} value={grouped(sm.occurrences)} unit={s.stats.occurrencesUnit} note={s.stats.occurrencesNote} />
-      <Stat label={s.stats.requests} value={sm.errorRequestPct} unit="%" note={s.stats.requestsNote} />
-      <Stat
-        label={s.stats.top}
-        value={sm.topService || s.stats.none}
-        note={sm.topService ? fill(s.stats.topNote, { n: grouped(sm.topServiceCount), pct: sm.topServicePct }) : ""}
-      />
       <ErrorsChart list={list} />
       <ErrorsTable list={list} onClearFilters={onClearFilters} keepRange={keepRange} />
-      <div className="c12 xs mut2 stack">
-        <p>{s.howSame}</p>
-        <p>{s.howClass}</p>
-        <p>
-          {fill(s.rules.fresh, { hours: list.rules.freshHours })}
-          {t.ui.join.sentence}
-          {fill(s.rules.back, { hours: list.rules.quietHours })}
-          {t.ui.join.sentence}
-          {list.rules.risingApplies ? fill(s.rules.rising, { days: list.rules.baselineDays, factor: list.rules.risingFactor }) : s.rules.noRising}
-        </p>
-      </div>
     </>
   );
 }

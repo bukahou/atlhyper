@@ -52,6 +52,25 @@ func TestGetIncidents_CoGroupFolded(t *testing.T) {
 	}
 }
 
+// 事件页要的「还没好的在前」传得到库：早开了几天、还没好的排在后来已经好了的前面
+func TestGetIncidents_ActiveFirst(t *testing.T) {
+	s, repo := openSQLiteStore(t)
+	ctx := context.Background()
+	at := time.Date(2026, 12, 7, 13, 0, 0, 0, time.UTC)
+	for i, state := range []string{"incident", "stable"} {
+		id, began := "inc-"+state, at.Add(time.Duration(i)*48*time.Hour)
+		if err := repo.CreateIncident(ctx, &database.AIOpsIncident{ID: id, ClusterID: "c1", State: state, Severity: "high", Subject: "shop/service/" + id, StartedAt: began, CreatedAt: began}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for first, want := range map[bool]string{true: "inc-incident", false: "inc-stable"} {
+		list, _, err := s.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: "c1", Limit: 10, ActiveFirst: first})
+		if err != nil || len(list) != 2 || list[0].ID != want {
+			t.Errorf("还没好的在前 %v：%v %+v", first, err, list)
+		}
+	}
+}
+
 // 一个原因弄坏一片的：同一个应用的工作负载、服务算一个，入口算它背后坏了的那个；各处毛病一不一样一起给出
 func TestCoGroup_AppsAndAlike(t *testing.T) {
 	happened := func(h aiops.Happened) string { return aiops.HappenedRecord{Latest: &h}.JSON() }

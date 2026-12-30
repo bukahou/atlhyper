@@ -83,6 +83,8 @@ type IncidentQueryOpts struct {
 	ExcludeSubjectNamespaces []string
 	// Among 不为 nil 时只要这几起
 	Among []string
+	// ActiveFirst 还没好的排在前面（事件页）；不给时只按最近一次出问题的时刻
+	ActiveFirst bool
 	// Unclear 只要查完了但没查清的（查询层据结论定 Among）
 	Unclear bool
 	// Repeated 只要反复出现的，一个对象的一种事只给最近的一起（查询层据规则定 Among，见 RepeatedOf）

@@ -21,6 +21,8 @@ type ChangeListQuery struct {
 	Limit   int
 	// Offset 跳过最新的多少条（翻页：调用方固定时间窗往前取）
 	Offset int
+	// Zone 按天分段用的时区（看的人的）；nil = 不分段
+	Zone *time.Location
 	// WithActor 调用方能不能看到操作人（指令历史的权限）；不能时 actor 置空
 	WithActor bool
 	// WithAudit 调用方有审计权限：设置的修改给出谁改的、前后的值、告警条件的名字
@@ -41,7 +43,9 @@ type ChangeListResponse struct {
 
 // ChangeRowsResponse GET /api/v2/changes：一次发布的几个组件合成一行
 type ChangeRowsResponse struct {
-	Rows  []ChangeRow `json:"rows"`  // 按时间倒序，最多 limit 行
+	Rows []ChangeRow `json:"rows"` // 按时间倒序，最多 limit 行；按天分段时为空，看 Days
+	// Days 按天分段要的：最近的一天在前，一页到某一天完为止（可以多过 limit 行）；没要分段时没有
+	Days  []ChangeDay `json:"days,omitempty"`
 	Total int64       `json:"total"` // 时间窗内满足条件的变更共多少条（合成一行的按条数算）
 	// NextOffset 还有更早的：用同一个时间窗与这个 offset（按行数）取下一页；没有了为 null
 	NextOffset *int `json:"nextOffset"`
@@ -51,6 +55,22 @@ type ChangeRowsResponse struct {
 	RecordedSince *string `json:"recordedSince,omitempty"`
 	// Window 这一页取的哪段时间（没给时间窗时是默认的最近 24 小时；按对象看时是整个保留期）
 	Window DataWindow `json:"window"`
+}
+
+// ChangeDay 一天的变更
+type ChangeDay struct {
+	Date string `json:"date"` // 2026-02-01，按看的人的时区
+	// Rows 之后变差了、还没好的在前，其余最新的在前
+	Rows []ChangeRow `json:"rows"`
+	// Routine 平常事：作业跑成了、CronJob 按时开始、HPA 自己调的副本数。页面平时收着，写明各几条；筛了种类、来源、对象时不分出来
+	Routine []ChangeRow   `json:"routine"`
+	Kinds   []ChangeCount `json:"routineKinds"` // 平常事各种几条，多的在前
+}
+
+// ChangeCount 一种变更几条
+type ChangeCount struct {
+	Kind  string `json:"kind"`
+	Count int    `json:"count"`
 }
 
 // ChangeRow 变更列表的一行：一条变更，或同一次发布的几个组件

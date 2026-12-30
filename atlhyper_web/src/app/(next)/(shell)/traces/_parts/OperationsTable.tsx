@@ -33,13 +33,17 @@ interface OperationsTableProps {
   sort: OperationSort;
   onSort: (by: OperationSort) => void;
   onClear: () => void;
+  /** 一进来就开着的接口（名字）；点过之后听点的 */
+  first: string;
 }
 
-export function OperationsTable({ clusterId, data, rows, params, range, withEnv, sort, onSort, onClear }: OperationsTableProps) {
+export function OperationsTable({ clusterId, data, rows, params, range, withEnv, sort, onSort, onClear, first }: OperationsTableProps) {
   const { t } = useI18n();
   const s = t.ui.traces.operations;
   const units = t.ui.services.units;
-  const [open, setOpen] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
+  const named = first ? rows.find((o) => o.name === first) : undefined;
+  const open = picked ?? (named ? operationKey(named) : "");
   const { shown, more } = useFirstRows(rows, FIRST);
   if (rows.length === 0) return <NoMatch onClear={onClear} />;
   const head = (by: OperationSort, column: string) => <SortHeader label={column} sortKey={by} current={sort} onSort={onSort} hint={fill(s.sort, { column })} />;
@@ -63,7 +67,7 @@ export function OperationsTable({ clusterId, data, rows, params, range, withEnv,
           return {
             key,
             open: isOpen,
-            onClick: () => setOpen(isOpen ? "" : key),
+            onClick: () => setPicked(isOpen ? "" : key),
             after: <OperationPanel key={key} clusterId={clusterId} operation={o} params={params} range={range} />,
             cells: {
               service: <ServiceName name={o.service} namespace={o.namespace} environment={o.environment} small withEnv={withEnv} />,

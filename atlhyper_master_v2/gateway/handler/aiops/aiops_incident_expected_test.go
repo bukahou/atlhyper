@@ -128,3 +128,15 @@ func listAs(t *testing.T, q *stubIncidentQuery, level int, query string) map[str
 	}
 	return body
 }
+
+// 事件页要还没好的排在前面；不给时照旧按时刻（AI、别的调用方不变）
+func TestIncidentList_ActiveFirstIsPassedOn(t *testing.T) {
+	q := &expectedQuery{}
+	h := NewAIOpsIncidentHandler(q)
+	for _, query := range []string{"&active_first=true", ""} {
+		h.List(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents?cluster_id=c1"+query, nil))
+	}
+	if len(q.asked) != 2 || !q.asked[0].ActiveFirst || q.asked[1].ActiveFirst {
+		t.Errorf("%+v", q.asked)
+	}
+}

@@ -179,3 +179,33 @@ func TestSpread_UsualFromIncident(t *testing.T) {
 		t.Errorf("源头用标题的，别的用自己的：%+v", r)
 	}
 }
+
+// 每一处写明是哪个服务：服务、它的运行时、跑它的工作负载都写；节点、副本、数据库、网址不是服务
+func TestSpread_SaysWhichService(t *testing.T) {
+	node := model.ChainLane{Key: "lane-node-1", Type: "node", Entity: model.ChainEntity{Key: "_cluster/node/node-1", Kind: "node", Name: "node-1"}, Role: model.ChainRolePropagated, Health: model.ChainHealthProblem, Status: "ok"}
+	runtime := serviceLane("cart", model.ChainRolePropagated, model.ChainHealthProblem, curve(20, 45, 9, 400, 500, 510))
+	runtime.Type, runtime.Entity.Kind, runtime.Entity.Namespace, runtime.Entity.Environment = "runtime", "runtime", "shop", "staging"
+	c := spreadChain(20, serviceLane("user", model.ChainRoleRoot, model.ChainHealthProblem, curve(20, 45, 8, 400, 500, 510)), runtime, node)
+	WithSpread(c, &aiops.IncidentDetail{Incident: aiops.Incident{State: aiops.StateIncident, StartedAt: spreadStart, CreatedAt: spreadStart, What: &aiops.IncidentWhat{Kind: aiops.WhatSlow}}}, SpreadFacts{Now: spreadStart.Add(11 * time.Minute)})
+	got := map[string]*model.SpreadService{}
+	for _, r := range c.Spread.Rows {
+		got[r.Name] = r.Service
+	}
+	if s := got["user"]; s == nil || *s != (model.SpreadService{Name: "user"}) {
+		t.Errorf("服务：%+v", s)
+	}
+	if s := got["cart"]; s == nil || *s != (model.SpreadService{Namespace: "shop", Name: "cart", Environment: "staging"}) {
+		t.Errorf("运行时是那个服务自己的：%+v", s)
+	}
+	if s, ok := got["node-1"]; !ok || s != nil {
+		t.Errorf("节点不是服务：%v %+v", ok, s)
+	}
+
+	// 坏的是工作负载的副本：照工作负载的名字认
+	down := spreadChain(20)
+	WithSpread(down, &aiops.IncidentDetail{Incident: aiops.Incident{State: aiops.StateIncident, StartedAt: spreadStart, CreatedAt: spreadStart, SubjectType: "deployment", SubjectNamespace: "shop", SubjectName: "web",
+		What: &aiops.IncidentWhat{Kind: aiops.WhatContainer, Replicas: &aiops.WhatReplicas{Desired: 2, Down: 1}}}}, SpreadFacts{Now: spreadStart.Add(11 * time.Minute)})
+	if s := down.Spread.Rows[0].Service; s == nil || *s != (model.SpreadService{Namespace: "shop", Name: "web"}) {
+		t.Errorf("工作负载：%+v", s)
+	}
+}

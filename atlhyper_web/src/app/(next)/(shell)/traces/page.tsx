@@ -39,6 +39,10 @@ export default function TracesPage() {
   useInitialParam("service", setService);
   const [namespace, setNamespace] = useState("");
   useInitialParam("namespace", setNamespace);
+  // 从服务详情点一个接口过来时（?operation=）：只留下它，并且开着
+  const [operation, setOperation] = useState("");
+  useInitialParam("operation", setOperation);
+  useInitialParam("operation", setText);
   const query = useQuery(traceOperationsQuery(clusterId, envGroup, sort, params));
   const clear = () => { setText(""); setOnly(""); setService(""); setNamespace(""); };
   return (
@@ -66,6 +70,7 @@ export default function TracesPage() {
               sort={sort}
               onSort={setSort}
               onClear={clear}
+              first={operation}
             />
           )}
         </QueryBlock>

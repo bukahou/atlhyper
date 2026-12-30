@@ -86,15 +86,17 @@ export const test = base.extend<Fixtures & Options>({
   },
 });
 
-/** 页面画好了：没有还在取的块，字体就位，图按现在的宽度画过，连着一小段时间没有再变 */
+/** 页面画好了：没有还在取的块，字体就位，图按现在的宽度画过，滑进来、变清楚这种会结束的动画做完了，连着一小段时间没有再变 */
 function untilSteady(showsLoading: boolean): Promise<void> {
   const QUIET_MS = 80;
-  // 图按像素画（SVG 的 width 就是量到的宽度）：字体后到、内容变长冒出滚动条，框变窄了而图还没重画时不能量。最多等这么久
+  // 图按像素画（SVG 的 width 就是量到的宽度）：字体后到、内容变长冒出滚动条，框变窄了而图还没重画时不能量；动画做到一半，字还是半透明的，也不能量。最多等这么久
   const FIT_MS = 3000;
   const started = performance.now();
   const chartsFit = () =>
     [...document.querySelectorAll(".chart > svg[width]")].every((svg) => Math.abs(Number(svg.getAttribute("width")) - svg.parentElement!.clientWidth) <= 1);
-  const drawn = () => document.fonts.status === "loaded" && (chartsFit() || performance.now() - started > FIT_MS);
+  // 一直转的（骨架、实时的那个点）没有尽头，不等
+  const moving = () => document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
+  const drawn = () => document.fonts.status === "loaded" && ((chartsFit() && !moving()) || performance.now() - started > FIT_MS);
   const loading = () => (!showsLoading && document.querySelector("[aria-busy=true], .skel") !== null) || document.body.innerText.trim() === "";
   return document.fonts.ready.then(
     () =>

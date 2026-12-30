@@ -1,6 +1,7 @@
 /**
  * K8s 资源清单（基础设施 · 20 类）的中文文案。日文在 ui-resources-ja.ts。
  */
+import { changesPageZh } from "./ui-changes-zh";
 import { planChangeKindsZh } from "./plan-change-kinds";
 
 export const resourcesZh = {
@@ -288,6 +289,8 @@ export const resourcesZh = {
     rollout: "发布",
     rolloutVersion: "发布 {from} → {to}",
     rolloutTo: "发布 {to}",
+    /** 换版的同时还改了别的：一行里只写几处，点开看是什么 */
+    rolloutAlso: "还改了 {n} 处设置",
     listSeparator: "、",
     image: "{container} 的镜像从 {from} 换成 {to}",
     resources: "改了资源申请或上限",
@@ -351,30 +354,5 @@ export const resourcesZh = {
   durationM: "{n} 分钟",
   durationH: "{n} 小时",
   // 全集群的变更时间线（/changes）
-  changesPage: {
-    crumb: "变更",
-    title: "变更",
-    desc: "集群里的发布、扩缩容、改配置、定时任务、AtlHyper 下发的操作与 AtlHyper 自己的设置修改，最新的在前。每条写明来源。",
-    allOf: "全部变更 →",
-    allNamespaces: "全部命名空间",
-    namespace: "命名空间",
-    allKinds: "全部种类",
-    kind: "种类",
-    origin: "来源",
-    allOrigins: "全部来源",
-    entity: "只看：{entity}",
-    clearEntity: "看全部对象",
-    total: "这段时间共 {n} 条，同一次发布的合成一行",
-    windowFixed: "{from} 到 {to}（事件的时间轴）",
-    windowRange: "{from} 到 {to}",
-    windowEntity: "这个对象最近 30 天",
-    more: "往前再看 {n} 行",
-    refresh: "刷新",
-    empty: "这段时间没有变更。",
-    kinds: {
-      rollout: "发布", scale: "扩缩容", config_changed: "改了 ConfigMap / Secret", cronjob_started: "定时任务开始", job_finished: "Job 结束",
-      node_cordoned: "节点封锁", node_uncordoned: "节点解除封锁", node_rebooted: "节点重启", node_nic_down: "节点网卡断开", command: "AtlHyper 下发的操作", plan_executed: "方案执行", plan_rolled_back: "方案改回",
-      setting_changed: "AtlHyper 的设置", pod_image_changed: "Pod 镜像就地改动",
-    } as Record<string, string>,
-  },
+  changesPage: changesPageZh,
 };

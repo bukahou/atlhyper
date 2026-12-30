@@ -63,7 +63,7 @@ func WithSpread(c *model.IncidentChain, detail *aiops.IncidentDetail, facts Spre
 		s.Rows = append(s.Rows, laneRow(l, detail, facts.Signals, times, step, start, end, live))
 	}
 	if len(s.Rows) == 0 && detail.What != nil { // 画不成曲线的（Job、集群日志等）：至少画出从几点坏到几点
-		row := model.SpreadRow{Name: detail.SubjectName, Type: detail.SubjectType, Role: model.SpreadSource, Shape: model.SpreadBand, Values: []*float64{}}
+		row := model.SpreadRow{Name: detail.SubjectName, Type: detail.SubjectType, Service: subjectService(detail), Role: model.SpreadSource, Shape: model.SpreadBand, Values: []*float64{}}
 		(rowSpan{&row}).setParts(ownParts(detail, nil, end), live)
 		s.Rows = append(s.Rows, row)
 	}
@@ -114,7 +114,7 @@ func subjectRow(c *model.IncidentChain, detail *aiops.IncidentDetail) *rowSpan {
 	if w == nil || w.Replicas == nil || !replicaKinds[w.Kind] {
 		return nil
 	}
-	row := &model.SpreadRow{Name: detail.SubjectName, Type: detail.SubjectType, Role: model.SpreadSource, Shape: model.SpreadBand, Values: []*float64{},
+	row := &model.SpreadRow{Name: detail.SubjectName, Type: detail.SubjectType, Service: subjectService(detail), Role: model.SpreadSource, Shape: model.SpreadBand, Values: []*float64{},
 		Replicas: &model.SpreadReplicas{Desired: w.Replicas.Desired, Down: w.Replicas.Down, NewVersionDown: w.Kind == aiops.WhatNewVersion}}
 	for i := range c.Lanes {
 		if l := &c.Lanes[i]; l.Linked == nil && (l.Role == model.ChainRoleRoot || l.Role == model.ChainRoleLocalRoot) {
@@ -126,7 +126,7 @@ func subjectRow(c *model.IncidentChain, detail *aiops.IncidentDetail) *rowSpan {
 }
 
 func laneRow(l *model.ChainLane, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, times []time.Time, step time.Duration, start, end time.Time, live bool) model.SpreadRow {
-	row := model.SpreadRow{Lane: l.Key, Name: laneName(l), Type: l.Type, Role: spreadRole(l), Shape: model.SpreadBand, Metric: l.Metric, Values: []*float64{}, Failures: l.ProbeFailures}
+	row := model.SpreadRow{Lane: l.Key, Name: laneName(l), Type: l.Type, Service: laneService(&l.Entity), Role: spreadRole(l), Shape: model.SpreadBand, Metric: l.Metric, Values: []*float64{}, Failures: l.ProbeFailures}
 	recorded, going := laneParts(l, detail, signals, times, start, end, live)
 	from, to := recorded[0].from, recorded[len(recorded)-1].to
 	if linked := l.Linked; linked != nil {

@@ -30,12 +30,12 @@ import { ServiceCalls } from "./ServiceCalls";
 import { ServiceChartsWithReleases } from "./ServiceReleases";
 import { ServiceConfig } from "./ServiceConfig";
 import { ServiceEvents } from "./ServiceEvents";
-import { ServiceOperations } from "./ServiceOperations";
+import { ServiceOperations, TopOperations } from "./ServiceOperations";
 import { ServiceNoTracesNote, ServicePodResources } from "./ServicePodResources";
 import { ServiceProfiles } from "./ServiceProfiles";
 import { ServiceRuntimeTab } from "./ServiceRuntime";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
-import { ServiceAbnormal } from "./ServiceAbnormal";
+import { ServiceAbnormal, UsualRanges } from "./ServiceAbnormal";
 import { ServiceSlowTraces } from "./ServiceSlowTraces";
 import { SamplingTag } from "@/ui/services/SamplingTag";
 import { ServiceEnvironments } from "./ServiceEnvironments";
@@ -100,7 +100,7 @@ export function ServiceDetailPage() {
     </span>
   );
   return (
-    <main className="content">
+    <main className="content wide">
       <PageHeader
         className="c12"
         title={title}
@@ -150,62 +150,57 @@ export function ServiceDetailPage() {
           <Empty>{s.env.required}</Empty>
         </Card>
       ) : (
-        <ServiceBody detail={detail} tab={tab} />
+        <ServiceBody detail={detail} tab={tab} env={env} />
       )}
     </main>
   );
 }
 
-/** 跑在外面的机器上的：没有 Pod、发布、K8s 事件这几块，⛔ 不画成 0 或空的 */
-function OutsideOverview({ detail: v }: { detail: ServiceDetailView }) {
-  const env = currentEnv(v);
-  return (
-    <>
-      <ServiceAbnormal items={v.abnormal} ranges={v.ranges} />
-      {v.service.traced ? <ServiceChartsWithReleases detail={v} /> : <ServiceNoTracesNote namespace="" workload={null} seenInTraces={v.seenInTraces} />}
-      <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />
-      <ServiceOperations operations={v.operations} limit={8} className="c12" />
-      <ServiceSlowTraces service={v.service.name} namespace={v.service.namespace} env={env} />
-      <ServiceConformance namespace={v.service.namespace} name={v.service.name} env={env} />
-    </>
-  );
+/** 页签下面的内容（数据都在详情接口里；最近的变更按服务的工作负载另取） */
+function ServiceBody({ detail: v, tab, env }: { detail: ServiceDetailView; tab: ServiceTab; /** 地址里带的环境 */ env: string | undefined }) {
+  const ns = v.service.namespace;
+  if (tab === "operations") return <ServiceOperations service={{ name: v.service.name, namespace: ns, env: currentEnv(v) }} operations={v.operations} />;
+  if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} />;
+  if (!v.service.outside && tab === "events") return <ServiceEvents detail={v} />;
+  if (!v.service.outside && tab === "config") return <ServiceConfig detail={v} />;
+  if (!v.service.outside && tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} env={currentEnv(v)} />;
+  return <Overview detail={v} operationsHref={paths.service(ns, v.service.name, "operations", env)} />;
 }
 
-/** 页签下面的内容（数据都在详情接口里；最近的变更按服务的工作负载另取，认不出工作负载时照样占位） */
-function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: ServiceTab }) {
+/**
+ * 概览：先是现在好不好（不正常的指标、三张图与发布），再是谁调它与它调谁、哪个接口慢、最近改了什么，最后才是 Pod、代码来源、接入体检。
+ * 没有内容的不出现：跑在外面的机器上的没有 Pod、变更、代码来源；认不出工作负载的没有 Pod 与变更。
+ */
+function Overview({ detail: v, operationsHref }: { detail: ServiceDetailView; operationsHref: string }) {
   const { t } = useI18n();
   const d = t.ui.services.detail;
-  const ns = v.service.namespace;
+  const { namespace: ns, name, traced, outside } = v.service;
+  const env = currentEnv(v);
   // 工作负载在落点的 K8s 命名空间里（与服务的命名空间是两回事；后端按对应规则认）
   const k8sNs = v.service.k8s?.namespace ?? ns;
-  if (tab === "operations") return <ServiceOperations operations={v.operations} />;
-  if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} />;
-  if (v.service.outside) return <OutsideOverview detail={v} />;
-  if (tab === "events") return <ServiceEvents detail={v} />;
-  if (tab === "config") return <ServiceConfig detail={v} />;
-  if (tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} env={currentEnv(v)} />;
+  const workload = outside ? null : v.workload;
+  const calls = v.callers.length + v.callees.length + v.entryHosts.length + v.calleesUnresolved.peers > 0;
   return (
     <>
       <ServiceAbnormal items={v.abnormal} ranges={v.ranges} />
-      {v.service.traced ? (
-        <ServiceChartsWithReleases detail={v} />
-      ) : (
+      {traced ? <ServiceChartsWithReleases detail={v} /> : (
         // 没有统计：三张空图收成一行说明
-        <ServiceNoTracesNote namespace={k8sNs} workload={v.workload} seenInTraces={v.seenInTraces} />
+        <>
+          <ServiceNoTracesNote namespace={outside ? "" : k8sNs} workload={workload} seenInTraces={v.seenInTraces} />
+          <div className="c12"><UsualRanges items={v.abnormal} ranges={v.ranges} onCharts={false} /></div>
+        </>
       )}
-      <ServicePodResources namespace={k8sNs} workload={v.workload} />
-      <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />
-      <ServiceOperations operations={v.operations} limit={8} className="c7" />
-      <ServiceSlowTraces service={v.service.name} namespace={ns} env={currentEnv(v)} />
-      <Card title={d.changes} aside={<span>{d.changesWindow}</span>} className="c5">
-        {v.workload ? (
-          <RecentChanges entity={v.workload.entity} inCard />
-        ) : (
-          <Empty>{d.changesNoWorkload}</Empty>
-        )}
-      </Card>
-      <ServiceCodeSource namespace={ns} name={v.service.name} env={currentEnv(v)} />
-      <ServiceConformance namespace={ns} name={v.service.name} env={currentEnv(v)} />
+      {calls && <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />}
+      {traced && <TopOperations service={{ name, namespace: ns, env }} operations={v.operations} failing={v.failingOperations} href={operationsHref} className={calls ? "c7" : "c12"} />}
+      {workload && (
+        <Card title={d.changes} aside={<span>{d.changesWindow}</span>} className={traced ? "c5" : "c12"}>
+          <RecentChanges entity={workload.entity} inCard />
+        </Card>
+      )}
+      {traced && <ServiceSlowTraces service={name} namespace={ns} env={env} className={workload ? "c7" : "c12"} />}
+      {!outside && <ServicePodResources namespace={k8sNs} workload={workload} />}
+      {!outside && <ServiceCodeSource namespace={ns} name={name} env={env} />}
+      <ServiceConformance namespace={ns} name={name} env={env} />
     </>
   );
 }

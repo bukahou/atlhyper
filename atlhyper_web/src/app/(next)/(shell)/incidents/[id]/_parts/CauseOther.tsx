@@ -13,9 +13,8 @@ import { useLockText } from "@/ui/hooks/useLockText";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { AccessPending } from "@/ui/states/Connection";
 import { StartInvestigation } from "./PendingBody";
-import { MomentLine } from "./MomentLine";
 
-/** 计划内：为什么断、怎么处理、来龙去脉；是维护时段、看的人能管通知设置时可以去看那一条 */
+/** 计划内：为什么断、怎么处理；是维护时段、看的人能管通知设置时可以去看那一条 */
 export function Planned({ x, now }: { x: IncidentDetail; now: Date }) {
   const { t } = useI18n();
   const m = t.ui.incidentPage.main;
@@ -45,13 +44,12 @@ export function Planned({ x, now }: { x: IncidentDetail; now: Date }) {
           {can("ai.analyze") && <StartInvestigation id={x.id} label={t.ui.incidents.investigation.start} />}
         </span>
       )}
-      <MomentLine moments={x.moments} planned now={now} />
     </div>
   );
 }
 
 /** 没有权限：一处说清，不在每张卡上各锁一次 */
-export function LockedCause({ x, now }: { x: IncidentDetail; now: Date }) {
+export function LockedCause({ x }: { x: IncidentDetail }) {
   const { t } = useI18n();
   const c = t.ui.incidentPage.locked;
   const lock = useLockText("ai.analyze", "see");
@@ -62,9 +60,9 @@ export function LockedCause({ x, now }: { x: IncidentDetail; now: Date }) {
     <div className="if-cause">
       <h2>{c.title[x.investigationState ?? "none"]}</h2>
       <p className="mut">{c.body}</p>
+      <p className="mut">{t.ui.glance.todo.locked}</p>
       <p className="mut2 sm">{`${lock.title}${c.sep}${lock.hint}`}</p>
       {!lock.loggedIn && <span><Btn small href={login}>{t.ui.common.login}</Btn></span>}
-      <MomentLine moments={x.moments} planned={false} now={now} />
     </div>
   );
 }

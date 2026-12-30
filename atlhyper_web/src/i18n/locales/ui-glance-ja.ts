@@ -30,12 +30,10 @@ export const glanceJa: typeof glanceZh = {
     copy: "コピー",
     copied: "コピーしました",
     copyFailed: "コピーできませんでした",
-    seePlan: "プランを見る",
     planWaiting: { "": "承認待ちのプランが 1 件あります", git: "git での変更が必要なプランが 1 件あります", hpa: "HPA の変更が必要なプランが 1 件あります" },
     plansWaiting: { "": "承認待ちのプランが {n} 件あります", git: "git での変更が必要なプランが {n} 件あります", hpa: "HPA の変更が必要なプランが {n} 件あります", mixed: "対応待ちのプランが {n} 件あります" },
     seeCode: "変更する行を見る",
     none: "提案はありません。",
-    pending: "提案は調査が終わると表示されます。",
     locked: "提案は原因と同じ権限で見られます。",
   },
   spread: {

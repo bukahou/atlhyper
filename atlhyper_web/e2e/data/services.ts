@@ -28,6 +28,13 @@ export const healthOf = (rows: Row[]): Schemas["ServiceListView"]["facets"]["hea
   return { ok: count("ok"), bad: count("warn", "crit"), unknown: count("unknown") };
 };
 
+/** 这几行合成应用 shop 的一块（合计取 web 收的） */
+export const appsOf = (rows: Row[]): Schemas["ServiceApp"][] => rows.length === 0 ? [] : [{
+  app: "shop", outside: false, envGroup: "production", environments: [...new Set(rows.map((r) => r.environment))].sort(), namespaces: [...new Set(rows.map((r) => r.namespace))].sort(), singles: false,
+  tone: rows.some((r) => r.status.tone === "crit") ? "crit" : rows.some((r) => r.status.tone === "warn") ? "warn" : "ok", troubled: healthOf(rows).bad, unknown: healthOf(rows).unknown,
+  total: { rps: 128.4, errorPct: 1.12, p95Ms: 690, entries: ["web"], series: wave(30, 128, 12) }, services: rows,
+}];
+
 const untraced = service("legacy-mailer", 0, 0, 0, "unknown", "unknown", { traced: false, environment: "", series: { rps: [], p95Ms: [] }, pods: { ready: 1, total: 1 }, alsoServices: ["legacy-mailer-metrics"] });
 
 const range = (metric: string, unit: Schemas["MetricRange"]["unit"], baseline: number, low: number, high: number): Schemas["MetricRange"] => ({ metric, unit, baseline, low, high, learning: false, samples: 400, learnAfter: 100 });
@@ -50,11 +57,15 @@ export const checkoutDetail: Schemas["ServiceDetailView"] = {
     kind: "deployment", name: "checkout", entity: "shop/deployment/checkout", ready: 3, desired: 3, configMaps: ["checkout-config"], envCount: 14,
     containers: [{ name: "checkout", image: image("checkout", "3.5.6-abc1234"), cpuRequest: "250m", cpuLimit: "1", memoryRequest: "256Mi", memoryLimit: "512Mi", envFromSecrets: ["checkout-secrets"], envs: [{ name: "ORDERS_DB_HOST", value: "orders-db.data.svc.cluster.local" }, { name: "PAYMENT_API_KEY", valueFrom: "secret:checkout-secrets/payment-api-key" }, { name: "LOG_LEVEL", value: "info" }], sidecar: false }, { name: "tls-proxy", sidecar: true, image: "registry.example.com/platform/tls-proxy:1.8.2", cpuRequest: "50m", cpuLimit: "", memoryRequest: "64Mi", memoryLimit: "128Mi", envFromSecrets: [], envs: [] }],
   },
-  series: { stepSeconds: 120, at: steps, rps: wave(30, 42, 4), errorPct: rise(30, 0.3, 2.3, 10), p50Ms: rise(30, 90, 480, 10), p95Ms: rise(30, 230, 1200, 10), p99Ms: rise(30, 280, 1950, 10), p99Band: range("apm_p99_latency", "ms", 280, 240, 305) },
+  series: { stepSeconds: 120, at: steps, rps: wave(30, 42, 4), errorPct: rise(30, 0.3, 2.3, 10), p50Ms: rise(30, 90, 480, 10), p95Ms: rise(30, 230, 1200, 10), p99Ms: rise(30, 280, 1950, 10), rpsBand: range("apm_rps", "rps", 41, 30, 55), errorBand: range("apm_error_rate", "pct", 0.3, 0, 0.9), p99Band: range("apm_p99_latency", "ms", 280, 240, 305) },
   operations: [
-    { name: "POST /api/v1/orders/{orderId}/payments", rps: 21.3, errorPct: 4.6, p50Ms: 620, p95Ms: 1310, p99Ms: 2100 },
-    { name: "GET /api/v1/orders/{orderId}", rps: 18.8, errorPct: 0.1, p50Ms: 38, p95Ms: 92, p99Ms: 160 },
-    { name: "GET /healthz", rps: 2.4, errorPct: 0, p50Ms: 1, p95Ms: 2, p99Ms: 4 },
+    { name: "POST /api/v1/orders/{orderId}/payments", requests: 76_680, failed: 3527, rps: 21.3, errorPct: 4.6, p50Ms: 620, p95Ms: 1310, p99Ms: 2100 },
+    { name: "GET /api/v1/orders/{orderId}", requests: 67_680, failed: 68, rps: 18.8, errorPct: 0.1, p50Ms: 38, p95Ms: 92, p99Ms: 160 },
+    { name: "GET /healthz", requests: 8640, failed: 0, rps: 2.4, errorPct: 0, p50Ms: 1, p95Ms: 2, p99Ms: 4 },
+  ],
+  failingOperations: [
+    { name: "POST /api/v1/orders/{orderId}/payments", requests: 76_680, failed: 3527, rps: 21.3, errorPct: 4.6, p50Ms: 620, p95Ms: 1310, p99Ms: 2100 },
+    { name: "GET /api/v1/orders/{orderId}", requests: 67_680, failed: 68, rps: 18.8, errorPct: 0.1, p50Ms: 38, p95Ms: 92, p99Ms: 160 },
   ],
   callers: [call("web", "service", 100, 1240)], callees: [call("orders-db", "database", 71, 980), call("cart", "service", 9, 48)],
   events: [event("BackOff", "Pod", "shop", "checkout-7d9f8b6c5-x2k4j", "warning", "Back-off restarting failed container checkout in pod checkout-7d9f8b6c5-x2k4j", 12)],
@@ -128,7 +139,7 @@ export const graph: Schemas["ServiceMapView"] = {
 };
 
 export const servicesData = {
-  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { health: healthOf(services), namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
+  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, apps: appsOf(services), untraced: [untraced], facets: { health: healthOf(services), namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
   "GET /api/v2/observe/services/directory": {
     production: "production", environments: [{ group: "production", names: ["prod"], services: 5, openIncidents: 2 }],
     services: [...COLORED.map((name) => identityOf(name)), identityOf("ledger", { namespace: "_outside.shop", outside: true }), identityOf(untraced.name, { namespace: untraced.namespace, environment: "", app: untraced.namespace })],

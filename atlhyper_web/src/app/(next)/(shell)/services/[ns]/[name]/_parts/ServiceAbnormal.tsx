@@ -1,9 +1,6 @@
 "use client";
 
-/**
- * 概览「不正常的指标」：引擎按基线判出的异常（后端给指标名、单位、现在的值与平时的值）。没有异常时只占一行。
- * 其余有基线的指标平时的范围（后端按引擎判异常的同一个阈值算好；还在学习的标出来）点开看。
- */
+/** 「不正常的指标」：引擎按基线判出的异常（后端给指标名、单位、现在的值与平时的值）。没有异常时不占地方 */
 import { useState } from "react";
 import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
@@ -16,16 +13,12 @@ export function ServiceAbnormal({ items, ranges }: { items: ServiceDetailView["a
   const { t } = useI18n();
   const s = t.ui.services;
   const a = s.detail.abnormal;
-  const [open, setOpen] = useState(false);
   const fmt = (unit: string, v: number) => metricValueText(unit, v, s.units);
-  const rangeOf = (metric: string) => ranges.find((r) => r.metric === metric);
-  const abnormal = new Set(items.map((m) => m.metric));
-  const usual = ranges.filter((r) => !abnormal.has(r.metric));
-  const none = items.length === 0;
+  if (items.length === 0) return null;
   return (
-    <Card title={none ? undefined : a.title} aside={<span>{a.aside}</span>} className="c12">
+    <Card title={a.title} aside={<span>{a.aside}</span>} className="c12">
       {items.map((m) => {
-        const r = rangeOf(m.metric);
+        const r = ranges.find((x) => x.metric === m.metric);
         return (
           <div key={m.metric} className="inc">
             <Dot tone="warn" />
@@ -37,23 +30,29 @@ export function ServiceAbnormal({ items, ranges }: { items: ServiceDetailView["a
           </div>
         );
       })}
-      {(none || usual.length > 0) && (
-        <div className={none ? "card-ln" : "card-ln more"}>
-          {none && (
-            <span>
-              <Dot tone="ok" /> {a.none}
-            </span>
-          )}
-          {usual.length > 0 && (
-            <button type="button" className="ed-link" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-              {open ? a.rangesHide : fill(none ? a.rangesShow : a.rangesShowRest, { n: usual.length })}
-            </button>
-          )}
-        </div>
-      )}
+    </Card>
+  );
+}
+
+/** 三张图上画着平时的范围的几项（引擎的指标名） */
+const ON_CHARTS = ["apm_rps", "apm_error_rate", "apm_p99_latency"];
+
+/** 图上没画、也没列在「不正常的指标」里的，平时在什么范围：平时只有一个链接，点开看 */
+export function UsualRanges({ items, ranges, onCharts }: { items: ServiceDetailView["abnormal"]; ranges: ServiceDetailView["ranges"]; /** 三张图画出来了 */ onCharts: boolean }) {
+  const { t } = useI18n();
+  const s = t.ui.services;
+  const a = s.detail.abnormal;
+  const [open, setOpen] = useState(false);
+  const rest = ranges.filter((r) => !items.some((m) => m.metric === r.metric) && !(onCharts && ON_CHARTS.includes(r.metric)));
+  if (rest.length === 0) return null;
+  return (
+    <div className="usual-rest">
+      <button type="button" className="ed-link" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {open ? a.rangesHide : fill(a.rangesShow, { n: rest.length })}
+      </button>
       {open && (
         <dl className="usual">
-          {usual.map((r) => (
+          {rest.map((r) => (
             <div key={r.metric}>
               <dt>{a.metrics[r.metric] ?? r.metric}</dt>
               <dd>
@@ -64,6 +63,6 @@ export function ServiceAbnormal({ items, ranges }: { items: ServiceDetailView["a
           ))}
         </dl>
       )}
-    </Card>
+    </div>
   );
 }

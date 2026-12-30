@@ -123,8 +123,9 @@ func (m *outsideMachine) appsArrive(t *testing.T) {
 		}
 	}()
 	find := func(view model.ServiceListView, namespace, name string) *model.ServiceRow {
-		if i := slices.IndexFunc(view.Items, func(r model.ServiceRow) bool { return r.Namespace == namespace && r.Name == name }); i >= 0 {
-			return &view.Items[i]
+		rows := tracedServices(view)
+		if i := slices.IndexFunc(rows, func(r model.ServiceRow) bool { return r.Namespace == namespace && r.Name == name }); i >= 0 {
+			return &rows[i]
 		}
 		return nil
 	}

@@ -35,7 +35,7 @@ func TestWebFixtures(t *testing.T) {
 		"machine-gauges": fixtureGauges(), "machine-rows": fixtureRows(t),
 		"slo-page": sloPage, "slo-line": sloLine, "slo-page-calm": sloCalm, "slo-line-calm": sloCalmLine,
 		"trace-operations": operations, "operation-latency": latency, "operation-requests": requests,
-		"directory": calm.directory, "map": calm.graph, "home-apps": homeAppsOf(t, calm), "home-apps-trouble": homeAppsOf(t, trouble), "services": calm.list, "directory-trouble": trouble.directory, "map-trouble": trouble.graph,
+		"directory": calm.directory, "map": calm.graph, "home-apps": homeAppsOf(t, calm), "home-apps-trouble": homeAppsOf(t, trouble), "services": calm.list, "services-trouble": trouble.list, "directory-trouble": trouble.directory, "map-trouble": trouble.graph,
 		"trace": map[string]any{"traceId": trace.TraceId, "durationMs": trace.DurationMs, "serviceCount": 7, "spanCount": len(trace.Spans), "spans": trace.Spans, "hasError": false, "focusSpanId": trace.Spans[0].SpanId, "flow": tracesteps.Of(trace)},
 	} {
 		got, err := json.Marshal(view)

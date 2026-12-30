@@ -375,7 +375,9 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 	m.told(t, func(i incident) bool {
 		return i.State == string(aiops.StateRecovery) || i.State == string(aiops.StateStable)
 	})
-	m.complete(t, cut, back, 35) // 重启它的那一下会晚一次
+	// 重启它的那一下最多隔这么久：离上一次量最多 15 秒，旧的停下时手里那一批连不上、最多等 40 秒才算完，
+	// 新的起来、量第一次再几秒（先照记在盘上的收，不等主控回答）
+	m.complete(t, cut, back, 60)
 	t.Logf("存着没送的那几分钟补传完之后，用了 %s", memory(t, agentUnit))
 }
 

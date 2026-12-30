@@ -31,7 +31,7 @@ export function MoreFolds({ x, investigation, chain, now }: { x: IncidentDetail;
       {investigation?.status === "done" && <InvestigationProcess id={x.id} x={investigation} />}
       {/* 以前几次已经直接放出来的，这里不再列一遍 */}
       {!x.showcase?.includes("repeats") && <IncidentSimilarCard detail={x} />}
-      <EffectsFold x={x} chain={chain.data} now={now} />
+      <EffectsFold x={x} now={now} />
       <IncidentEvidenceCard detail={x} />
       <PostmortemCard incident={{ id: x.id, shownName: subjectNameOf(x, t.ui.what), severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt, planned: isPlanned(x) }} />
     </section>

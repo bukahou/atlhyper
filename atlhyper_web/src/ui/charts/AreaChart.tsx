@@ -7,9 +7,10 @@
 import { useMemo, type PointerEvent, type ReactNode } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import { areaGeometry } from "./area";
-import type { TimeMark } from "./marks";
+import { MarkLine } from "./MarkLine";
+import { drawMarks, type MergedMarkText, type TimeMark } from "./marks";
 import { useMoment } from "./shared-moment";
-import { nearestIndex, type AxisScale, type TimePoint, type TimeSpan } from "./timechart";
+import { nearestIndex, type AxisScale, type TimePoint, type TimeSpan, type UsualBand } from "./timechart";
 import { useMeasuredWidth } from "./useMeasuredWidth";
 
 export interface AreaLayer {
@@ -17,11 +18,33 @@ export interface AreaLayer {
   points: TimePoint[];
 }
 
-export function AreaChart({ layers, line, label, format, yMax, scale, span, marks = [], height = 132, empty }: { layers: AreaLayer[]; line?: TimePoint[]; label: string; format: (v: number) => string; yMax?: number; scale?: AxisScale; span?: TimeSpan; marks?: TimeMark[]; height?: number; empty: ReactNode }) {
+interface AreaChartProps {
+  layers: AreaLayer[];
+  /** 另画的细线（如每格的最高、别的分位） */
+  lines?: AreaLayer[];
+  label: string;
+  format: (v: number) => string;
+  yMax?: number;
+  scale?: AxisScale;
+  span?: TimeSpan;
+  /** 平时的范围，画成一条横带；参考线（如目标），画成虚线。是什么写在图例里 */
+  band?: UsualBand;
+  refValue?: number;
+  marks?: TimeMark[];
+  mergedMark?: MergedMarkText;
+  height?: number;
+  empty: ReactNode;
+}
+
+export function AreaChart({ layers, lines, label, format, yMax, scale, span, band, refValue, marks = [], mergedMark, height = 132, empty }: AreaChartProps) {
   const [box, width] = useMeasuredWidth();
   const { at, setAt } = useMoment();
   const [from, to] = [span?.from, span?.to];
-  const g = useMemo(() => areaGeometry(layers.map((l) => l.points), width, height, { yMax, scale, line, span: from === undefined || to === undefined ? undefined : { from, to } }), [layers, line, width, height, yMax, scale, from, to]);
+  const [low, high] = [band?.low, band?.high];
+  const g = useMemo(() => areaGeometry(layers.map((l) => l.points), width, height, {
+    yMax, scale, lines: lines?.map((l) => l.points), span: from === undefined || to === undefined ? undefined : { from, to },
+    band: low === undefined || high === undefined ? undefined : { low, high }, ref: refValue,
+  }), [layers, lines, width, height, yMax, scale, from, to, low, high, refValue]);
   const withDate = seriesCrossesDays(g ? [Math.min(from ?? Infinity, g.times[0]), Math.max(to ?? -Infinity, g.times[g.times.length - 1])] : []);
   const x = g && at !== null ? g.xAt(at) : null;
   const point = (e: PointerEvent<SVGSVGElement>) => g && setAt(g.times[nearestIndex(g.xs.map((v) => ({ x: v })), e.nativeEvent.offsetX)]);
@@ -31,9 +54,11 @@ export function AreaChart({ layers, line, label, format, yMax, scale, span, mark
         width > 0 && <div className="empty">{empty}</div>
       ) : (
         <svg width={width} height={height} onPointerDown={point} onPointerMove={point} onPointerLeave={() => setAt(null)}>
+          {g.band && <rect className="ar-band" x={0} y={g.band.top} width={width} height={Math.max(g.band.bottom - g.band.top, 1)} />}
           {layers.map((l, i) => <path key={l.key} className={`ar lay-${l.key}`} d={g.areas[i]} />)}
           <path className={`ar-top lay-${layers[layers.length - 1].key}`} d={g.top} />
-          {g.line && <path className="ar-line" d={g.line} />}
+          {g.lines.map((d, i) => d && <path key={lines![i].key} className={`ar-line ln-${lines![i].key}`} d={d} />)}
+          {g.refY !== null && <line className="th" x1={0} x2={width} y1={g.refY} y2={g.refY} />}
           {g.yTicks.map((k) => (
             <g key={k.v}>
               <line className="gl" x1={0} x2={width} y1={k.y} y2={k.y} />
@@ -44,17 +69,7 @@ export function AreaChart({ layers, line, label, format, yMax, scale, span, mark
           {g.xTicks.map((k) => (
             <text key={k.t} className="xl" x={k.x} y={height - 5} textAnchor="middle">{clockText(k.t, withDate)}</text>
           ))}
-          {marks.map((m) => {
-            const mx = g.xAt(m.t);
-            return mx === null ? null : (
-              <g key={`${m.t}/${m.label}`} className="rel" aria-label={m.label}>
-                <title>{m.label}</title>
-                <line x1={mx} x2={mx} y1={4} y2={g.bottom} />
-                <path d={`M${mx - 5},2L${mx + 5},2L${mx},9Z`} />
-                <rect className="rh" x={mx - 6} y={0} width={12} height={g.bottom} />
-              </g>
-            );
-          })}
+          {drawMarks(marks, g.xAt, mergedMark, width).map((m, i) => <MarkLine key={i} mark={m} top={4} bottom={g.bottom} />)}
           {x !== null && at !== null && (
             <g className="ar-at">
               <line x1={x} x2={x} y1={0} y2={g.bottom} />

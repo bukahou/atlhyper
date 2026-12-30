@@ -21,9 +21,17 @@ describe("叠加面积图", () => {
     expect(areaGeometry([pts(1, 2)], 300, 128)!.xs).toEqual([0, 300]);
     expect(areaGeometry([pts(1, 2)], 300, 128, { span: { from: -60_000, to: 120_000 } })!.xs).toEqual([100, 200]);
   });
+  it("平时的范围与参考线都画得进图里", () => {
+    const g = areaGeometry([pts(10, 20)], 200, 128, { band: { low: 0, high: 71 }, ref: 50 })!;
+    expect(g.yTicks[1].v).toBe(100);
+    expect(g.band).toEqual({ top: 37, bottom: 108 });
+    expect(g.refY).toBe(58);
+    expect(areaGeometry([pts(10, 20)], 200, 128)).toMatchObject({ band: null, refY: null });
+  });
   it("另画的细线也算进纵轴的上限；不足两个点不画图", () => {
-    expect(areaGeometry([pts(50, 50)], 200, 128, { line: pts(71, 60) })!.yTicks[1].v).toBe(100);
+    expect(areaGeometry([pts(50, 50)], 200, 128, { lines: [pts(71, 60)] })!.yTicks[1].v).toBe(100);
     expect(areaGeometry([pts(50)], 200, 128)).toBeNull();
+    expect(areaGeometry([pts(1, 2)], 200, 128, { lines: [pts(1), pts(1, 2)] })!.lines.map((l) => l === "")).toEqual([true, false]);
     expect(areaGeometry([[], []], 200, 128)).toBeNull();
   });
 });

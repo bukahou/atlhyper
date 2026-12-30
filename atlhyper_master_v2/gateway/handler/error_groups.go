@@ -109,7 +109,7 @@ func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := h.svc.List(r.Context(), errorgroups.ListQuery{
 		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), Namespace: ns, State: state, Class: class, Env: env, EnvGroup: group,
-		CanReadContent: callerCan(r, middleware.PermTracesRead),
+		CanReadContent: callerCan(r, middleware.PermTracesRead), FreshFirst: true,
 	})
 	if err != nil {
 		writeErrorGroupsError(w, err)

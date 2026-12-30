@@ -30,13 +30,11 @@ export const glanceZh = {
     copy: "复制",
     copied: "已复制",
     copyFailed: "没能复制",
-    seePlan: "看方案",
     /** 按要人做什么：等批准（空串）、去 git 里改、去改 HPA；几份要做的不一样时用 mixed */
     planWaiting: { "": "有一个方案等你批准", git: "有一个方案要你去 git 里改", hpa: "有一个方案要你去改 HPA" },
     plansWaiting: { "": "有 {n} 个方案等你批准", git: "有 {n} 个方案要你去 git 里改", hpa: "有 {n} 个方案要你去改 HPA", mixed: "有 {n} 个方案等你处理" },
     seeCode: "看改哪一行",
     none: "没有给出建议。",
-    pending: "查完才有建议。",
     locked: "建议和原因一起，要同样的权限才能看。",
   },
   spread: {

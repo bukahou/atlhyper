@@ -13,7 +13,8 @@ import (
 const changeRowsSlack = 40
 
 // ListChangeRows 变更列表的行（同一次发布的几个组件合成一行）；offset 与 limit 都按行数。
-// 每次都从时间窗里最新的一条合起，同一个时间窗往前翻页时一次发布不会被切成两行
+// 每次都从时间窗里最新的一条合起，同一个时间窗往前翻页时一次发布不会被切成两行。
+// 要按天分段时（in.Zone）一页到某一天完为止：一天的不分在两页里，变差的才排得到那一天的最前面
 func (q *ChangeQuery) ListChangeRows(ctx context.Context, in model.ChangeListQuery) (*model.ChangeRowsResponse, error) {
 	want := in.Offset + in.Limit
 	flat := in
@@ -24,15 +25,23 @@ func (q *ChangeQuery) ListChangeRows(ctx context.Context, in model.ChangeListQue
 			return nil, err
 		}
 		rows := changes.ReleaseRows(res.Items)
-		if res.NextOffset != nil && !rowsSettled(rows, want, res.Items) {
+		end := want
+		if in.Zone != nil {
+			end = dayEnd(rows, want, in.Zone)
+		}
+		if res.NextOffset != nil && !rowsSettled(rows, end, res.Items) {
 			continue
 		}
-		out := &model.ChangeRowsResponse{Rows: rows[min(in.Offset, len(rows)):min(want, len(rows))], Total: res.Total, Filters: res.Filters, RecordedSince: res.RecordedSince}
-		if len(rows) > want {
-			out.NextOffset = &want
+		page := rows[min(in.Offset, len(rows)):min(end, len(rows))]
+		out := &model.ChangeRowsResponse{Rows: page, Total: res.Total, Filters: res.Filters, RecordedSince: res.RecordedSince}
+		if len(rows) > end {
+			out.NextOffset = &end
 		}
-		for i := range out.Rows {
-			out.Rows[i].After = releasecompare.AfterOf(out.Rows[i].Items, q.clock())
+		for i := range page {
+			page[i].After = releasecompare.AfterOf(page[i].Items, q.clock())
+		}
+		if in.Zone != nil {
+			out.Rows, out.Days = []model.ChangeRow{}, changeDays(page, in.Zone, len(in.Kinds) == 0 && len(in.Origins) == 0 && in.EntityKey == "")
 		}
 		return out, nil
 	}
