@@ -236,9 +236,9 @@ func TestGetHardwareHealth_SensorsListed(t *testing.T) {
 	if c, ok := byLabel["nvme0/temp1"]; !ok || c.Class != "disk" || c.Max != 82.85 || c.Status != model.HardwareGood {
 		t.Errorf("nvme0/temp1 = %+v", c)
 	}
-	// 无自报阈值的 NVMe temp2 → 退回磁盘档 70/80
-	if c, ok := byLabel["nvme0/temp2"]; !ok || c.Max != 70 || c.Crit != 80 {
-		t.Errorf("nvme0/temp2 应退回磁盘档 70/80，得到 %+v", c)
+	// 盘里的点没有自己的上限 → 用整盘（temp1）自报的
+	if c, ok := byLabel["nvme0/temp2"]; !ok || c.Max != 82.85 || c.Crit != 84.85 {
+		t.Errorf("nvme0/temp2 应用整盘的 82.85/84.85，得到 %+v", c)
 	}
 	// SoC 温度走 CPU 档
 	if c, ok := byLabel["cpu_thermal/temp1"]; !ok || c.Class != "cpu" || c.Max != 80 || c.Crit != 85 {
