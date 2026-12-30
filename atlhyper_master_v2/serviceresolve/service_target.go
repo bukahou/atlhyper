@@ -3,6 +3,7 @@ package serviceresolve
 import (
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/machine"
 )
 
 // ServiceTarget 一个服务按对应规则认到的 Pod 与工作负载
@@ -61,6 +62,9 @@ func (s Resolver) ResolveService(namespace, name string) ServiceTarget {
 // 前面某一步认出的工作负载名下没有 Pod（副本为 0）时接着看后面几步；都没有 Pod 时给出最先认出的工作负载、Pods 为 nil。
 // 服务列表、依赖图、服务详情、运行时、剖析、错误、代码改动都按这一个规则认，不另写按同名找
 func (s Resolver) ResolveServiceEnv(namespace, name string, env *string) ServiceTarget {
+	if machine.IsOutside(namespace) { // 跑在外面的机器上：集群里没有它的 Pod 与工作负载，同名的是另一个
+		return ServiceTarget{}
+	}
 	p := s.placementOf(namespace, name, env)
 	t := s.resolveAt(p, namespace, name)
 	if p.known && t.K8sNamespace == "" {

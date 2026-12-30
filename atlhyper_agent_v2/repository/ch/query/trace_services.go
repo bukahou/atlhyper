@@ -47,7 +47,8 @@ func servicesQuery(sec int64, whereClause, minutes string) string {
 		       `+estimatedCount("")+` AS estimated,
 		       estimated / %d AS rps,
 		       max(Timestamp) AS latestSpan,
-		       maxIf(Timestamp, Duration > %d) AS latestSlow%s
+		       maxIf(Timestamp, Duration > %d) AS latestSlow,
+		       `+outsideMachinesExpr()+` AS machines%s
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns, env
@@ -91,7 +92,7 @@ func (r *traceRepository) readServices(ctx context.Context, query string, args [
 		var estimated float64
 		var minutes, minuteErrors, minuteNs, minuteBuckets, minuteCounts []uint64
 		dest := []any{&s.Name, &s.Namespace, &s.Environment, &s.Workload, &s.K8sNamespace, &workloadRef, &s.Pod, &s.SpanCount, &s.ErrorCount,
-			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &estimated, &s.RPS, &latestSpan, &latestSlow}
+			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &estimated, &s.RPS, &latestSpan, &latestSlow, &s.Machines}
 		if byMinute {
 			dest = append(dest, &minutes, &minuteErrors, &minuteNs, &minuteBuckets, &minuteCounts)
 		}

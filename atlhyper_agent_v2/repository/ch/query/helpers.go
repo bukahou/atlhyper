@@ -2,10 +2,12 @@
 package query
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -145,6 +147,15 @@ func k8sNamespaceExpr(alias string) string { return resourceAttrExpr(alias, apm.
 func instanceExpr() string {
 	pod, inst := resourceAttrExpr("", apm.ResAttrK8sPod), resourceAttrExpr("", apm.ResAttrServiceInstance)
 	return "if(" + pod + " != '', " + pod + ", " + inst + ")"
+}
+
+// maxMachinesOfService 一个服务最多列几台机器
+const maxMachinesOfService = 32
+
+// outsideMachinesExpr 这个服务跑在哪几台外面的机器上。集群里的服务也会写 host.name，写的是节点或 Pod，不算
+func outsideMachinesExpr() string {
+	return fmt.Sprintf("arraySort(groupUniqArrayIf(%d)(%s, startsWith(%s, %s)))",
+		maxMachinesOfService, resourceAttrExpr("", apm.ResAttrHostName), serviceNamespaceExpr(""), sqlString(machine.OutsideNamespace))
 }
 
 // workloadRefExpr 资源属性标的工作负载「种类/名字」（按 apm.K8sWorkloadAttrs 的顺序认第一个非空的）；

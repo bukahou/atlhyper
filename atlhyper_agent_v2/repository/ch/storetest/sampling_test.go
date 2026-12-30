@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/machine"
 )
 
 // checkSampling 只送来一成链路的服务按比例乘回去，全送来的一个都不多；应用自己数过请求的，对得出送来了几成
@@ -22,6 +23,9 @@ func checkSampling(t *testing.T, client sdk.ClickHouseClient, now time.Time) {
 	}
 	seen := map[string]apm.APMService{}
 	for _, s := range services {
+		if machine.IsOutside(s.Namespace) {
+			continue
+		}
 		seen[s.Name] = s
 	}
 	for name, want := range map[string]struct{ spans, estimated int64 }{"catalog": {40, 400}, service: {40, 40}, "payment": {40, 40}} {

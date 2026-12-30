@@ -362,7 +362,16 @@ func (r *serviceRows) Err() error                                              {
 func (r *serviceRows) Scan(dest ...any) error {
 	*dest[0].(*string), *dest[7].(*int64) = "checkout", 7
 	for i, v := range r.minutes {
-		*dest[18+i].(*[]uint64) = v.([]uint64)
+		*dest[19+i].(*[]uint64) = v.([]uint64)
 	}
 	return nil
+}
+
+// 在哪台机器上只认外面的服务的：集群里的应用也写 host.name，写的是节点或 Pod
+func TestListServices_MachinesOnlyOfOutsideServices(t *testing.T) {
+	q := listServicesQuery(900, "1")
+	want := `arraySort(groupUniqArrayIf(32)(ResourceAttributes['host.name'], startsWith(` + serviceNamespaceExpr("") + `, '_outside'))) AS machines`
+	if !strings.Contains(q, want) {
+		t.Errorf("没有 %s：\n%s", want, q)
+	}
 }

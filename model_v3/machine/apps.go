@@ -15,12 +15,6 @@ const (
 	maxNamespace     = 63
 )
 
-// 是哪台机器写在资源的这两个属性上（OTel 约定的名字）。⛔ 只有外面的服务的才作数：集群里的应用也会写，写的是节点或 Pod
-const (
-	AttrHostName = "host.name"
-	AttrHostID   = "host.id"
-)
-
 // OutsideNamespaceOf 应用自己写的命名空间 → 库里的。/ 是实体键的分隔，换成 _
 func OutsideNamespaceOf(declared string) string {
 	declared = strings.ReplaceAll(strings.TrimSpace(strings.ToValidUTF8(declared, "_")), "/", "_")

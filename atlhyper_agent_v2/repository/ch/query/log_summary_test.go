@@ -296,6 +296,9 @@ func (r withArrays) Scan(dest ...any) error {
 			n++
 			continue
 		}
+		if _, ok := d.(*[]string); ok { // 一串名字的留空
+			continue
+		}
 		plain = append(plain, d)
 	}
 	return r.Rows.Scan(plain...)

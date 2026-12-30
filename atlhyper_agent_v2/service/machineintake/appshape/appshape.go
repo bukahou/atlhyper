@@ -95,8 +95,8 @@ func identify(in *resource.Resource, from Sender) *resource.Resource {
 		add(key, kept[key])
 	}
 	add(apm.ResAttrServiceNamespace.Name, machine.OutsideNamespaceOf(declared))
-	add(machine.AttrHostName, from.Name)
-	add(machine.AttrHostID, from.ID)
+	add(apm.ResAttrHostName.Name, from.Name)
+	add(apm.ResAttrHostID.Name, from.ID)
 	return out
 }
 
