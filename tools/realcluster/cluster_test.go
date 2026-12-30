@@ -188,12 +188,13 @@ func services(t *testing.T, c *client) {
 		if err := c.get("/api/v2/observe/services", &view, "from", from.UTC().Format(time.RFC3339), "to", to.UTC().Format(time.RFC3339)); err != nil {
 			return err
 		}
+		rows := tracedServices(view)
 		for name, s := range sent {
-			i := slices.IndexFunc(view.Items, func(r model.ServiceRow) bool { return r.Name == name })
+			i := slices.IndexFunc(rows, func(r model.ServiceRow) bool { return r.Name == name })
 			if i < 0 {
 				return fmt.Errorf("没有服务 %s", name)
 			}
-			row := view.Items[i]
+			row := rows[i]
 			want := float64(s.count)
 			if name == "api" { // 没有失败也不慢的那些，web 都再调它一次
 				want += float64(sent["web"].count - sent["web"].slow - sent["web"].fail)
