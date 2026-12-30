@@ -54,7 +54,7 @@ func (h *NodeMetricsHandler) History(w http.ResponseWriter, r *http.Request) {
 	h.getHistory(w, r, r.PathValue("name"))
 }
 
-// getHistory 获取节点历史数据，按时间范围分 3 层取（三层给同一组七项：cpu / memory / disk / temp / memPressure / diskIO / network）:
+// getHistory 获取节点历史数据，按时间范围分 3 层取（三层给同一组，见 nodeHistoryKeys）:
 //   - ≤15min: Ring Buffer（10s 精度）
 //   - ≤60min: Concentrator 预聚合（1min 精度）
 //   - >60min: Command → Agent → ClickHouse
@@ -69,10 +69,7 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 	minutes := windowHoursParamMinutes(r, "hours", 24)
 	end := time.Now()
 	start := end.Add(-time.Duration(minutes) * time.Minute)
-	// 主磁盘是 LVM 卷时读写取不到：三层都写明原因（按最新快照判）
-	otel, _ := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	res := model.NodeMetricsHistoryResponse{NodeName: nodeName, Start: start, End: end, DiskIOUnavailable: diskIOUnavailable(otel, nodeName),
-		NICDrops: nicDropMarks(r.Context(), h.changes, clusterID, nodeName, start, end)}
+	res := model.NodeMetricsHistoryResponse{NodeName: nodeName, Start: start, End: end, NICDrops: nicDropMarks(r.Context(), h.changes, clusterID, nodeName, start, end)}
 
 	// 层 1: Ring Buffer（≤15min）— 10s 精度
 	if minutes <= 15 {
@@ -90,7 +87,7 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 
 	// 层 2: Concentrator 预聚合（≤60min）— 1min 精度
 	if minutes <= 60 {
-		if otel != nil && otel.NodeMetricsSeries != nil {
+		if otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID); err == nil && otel != nil {
 			for _, ns := range otel.NodeMetricsSeries {
 				if ns.NodeName == nodeName {
 					points := filterNodePointsByMinutes(ns.Points, minutes)
@@ -130,66 +127,80 @@ func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Req
 
 // ==================== 历史数据构建辅助函数 ====================
 
+// nodeHistoryKeys 历史里的各条曲线，与 Station 从 ClickHouse 给的同一组（1 小时以内没有 tempMax：每格只有一个读数）。
+// cpu 拆成 cpuUser / cpuSystem / cpuIOWait / cpuOther，diskIO（主磁盘）拆成读与写，network（在用网卡）拆成收与发：合起来就是前面那一条
+var nodeHistoryKeys = []string{"cpu", "cpuUser", "cpuSystem", "cpuIOWait", "cpuOther", "memory", "disk", "temp", "memPressure",
+	"diskIO", "diskRead", "diskWrite", "network", "netRx", "netTx"}
+
+func newNodeHistory(size int) map[string][]model.TimeSeriesPoint {
+	data := make(map[string][]model.TimeSeriesPoint, len(nodeHistoryKeys))
+	for _, key := range nodeHistoryKeys {
+		data[key] = make([]model.TimeSeriesPoint, 0, size)
+	}
+	return data
+}
+
+// appendSplit 一个时刻的 CPU、读写、收发：合计与拆开的
+func appendSplit(add func(key string, v float64), cpu, user, system, iowait, rx, tx float64) {
+	add("cpu", cpu)
+	add("cpuUser", user)
+	add("cpuSystem", system)
+	add("cpuIOWait", iowait)
+	add("cpuOther", metrics.CPUOtherPct(cpu, user, system, iowait))
+	add("network", rx+tx)
+	add("netRx", rx)
+	add("netTx", tx)
+}
+
 // buildNodeHistoryFromTimeline 从 Ring Buffer 时间线构建历史数据
 func buildNodeHistoryFromTimeline(entries []cluster.OTelEntry, nodeName string) map[string][]model.TimeSeriesPoint {
-	data := map[string][]model.TimeSeriesPoint{
-		"cpu":         {},
-		"memory":      {},
-		"disk":        {},
-		"temp":        {},
-		"memPressure": {},
-		"diskIO":      {},
-		"network":     {}, // 在用网卡收 + 发（与预聚合同一口径，NodeMetrics.ActiveBytesPerSec）
-	}
-
+	data := newNodeHistory(0)
 	for _, e := range entries {
-		if e.Snapshot == nil || e.Snapshot.MetricsNodes == nil {
+		if e.Snapshot == nil {
 			continue
 		}
 		for _, node := range e.Snapshot.MetricsNodes {
-			if node.NodeName == nodeName && node.HasRates(metrics.SectionCPU) { // 与预聚合同一个规则：CPU 还不知道的那一份不画成 0
-				ts := e.Timestamp.UTC().Format(time.RFC3339)
-				data["cpu"] = append(data["cpu"], model.TimeSeriesPoint{Timestamp: ts, Value: node.CPU.UsagePct})
-				data["memory"] = append(data["memory"], model.TimeSeriesPoint{Timestamp: ts, Value: node.Memory.UsagePct})
-				if d := node.GetPrimaryDisk(); d != nil {
-					data["disk"] = append(data["disk"], model.TimeSeriesPoint{Timestamp: ts, Value: d.UsagePct})
-					data["diskIO"] = append(data["diskIO"], model.TimeSeriesPoint{Timestamp: ts, Value: d.ReadBytesPerSec + d.WriteBytesPerSec})
-				}
-				data["temp"] = append(data["temp"], model.TimeSeriesPoint{Timestamp: ts, Value: node.Temperature.CPUTempC})
-				data["memPressure"] = append(data["memPressure"], model.TimeSeriesPoint{Timestamp: ts, Value: node.PSI.MemSomePct})
-				rx, tx := node.ActiveBytesPerSec()
-				data["network"] = append(data["network"], model.TimeSeriesPoint{Timestamp: ts, Value: rx + tx})
-				break
+			if node.NodeName != nodeName || !node.HasRates(metrics.SectionCPU) { // 与预聚合同一个规则：CPU 还不知道的那一份不画成 0
+				continue
 			}
+			ts := e.Timestamp.UTC().Format(time.RFC3339)
+			add := func(key string, v float64) {
+				data[key] = append(data[key], model.TimeSeriesPoint{Timestamp: ts, Value: v})
+			}
+			rx, tx := node.ActiveBytesPerSec()
+			appendSplit(add, node.CPU.UsagePct, node.CPU.UserPct, node.CPU.SystemPct, node.CPU.IOWaitPct, rx, tx)
+			add("memory", node.Memory.UsagePct)
+			if d := node.GetPrimaryDisk(); d != nil {
+				add("disk", d.UsagePct)
+				add("diskIO", d.ReadBytesPerSec+d.WriteBytesPerSec)
+				add("diskRead", d.ReadBytesPerSec)
+				add("diskWrite", d.WriteBytesPerSec)
+			}
+			add("temp", node.Temperature.CPUTempC)
+			add("memPressure", node.PSI.MemSomePct)
+			break
 		}
 	}
-
 	return data
 }
 
 // buildNodeHistoryFromConcentrator 从 Concentrator 预聚合时序构建历史数据
 func buildNodeHistoryFromConcentrator(points []cluster.NodeMetricsPoint) map[string][]model.TimeSeriesPoint {
-	data := map[string][]model.TimeSeriesPoint{
-		"cpu":         make([]model.TimeSeriesPoint, 0, len(points)),
-		"memory":      make([]model.TimeSeriesPoint, 0, len(points)),
-		"disk":        make([]model.TimeSeriesPoint, 0, len(points)),
-		"temp":        make([]model.TimeSeriesPoint, 0, len(points)),
-		"memPressure": make([]model.TimeSeriesPoint, 0, len(points)), // 有进程在等内存的时间占比（PSI some）
-		"diskIO":      make([]model.TimeSeriesPoint, 0, len(points)), // 主磁盘读 + 写，字节 / 秒
-		"network":     make([]model.TimeSeriesPoint, 0, len(points)), // 主网卡收 + 发，字节 / 秒
-	}
-
+	data := newNodeHistory(len(points))
 	for _, p := range points {
 		ts := p.Timestamp.UTC().Format(time.RFC3339)
-		data["cpu"] = append(data["cpu"], model.TimeSeriesPoint{Timestamp: ts, Value: p.CPUPct})
-		data["memory"] = append(data["memory"], model.TimeSeriesPoint{Timestamp: ts, Value: p.MemPct})
-		data["disk"] = append(data["disk"], model.TimeSeriesPoint{Timestamp: ts, Value: p.DiskPct})
-		data["temp"] = append(data["temp"], model.TimeSeriesPoint{Timestamp: ts, Value: p.CPUTempC})
-		data["memPressure"] = append(data["memPressure"], model.TimeSeriesPoint{Timestamp: ts, Value: p.MemSomePct})
-		data["diskIO"] = append(data["diskIO"], model.TimeSeriesPoint{Timestamp: ts, Value: p.DiskReadBps + p.DiskWriteBps})
-		data["network"] = append(data["network"], model.TimeSeriesPoint{Timestamp: ts, Value: p.NetRxBps + p.NetTxBps})
+		add := func(key string, v float64) {
+			data[key] = append(data[key], model.TimeSeriesPoint{Timestamp: ts, Value: v})
+		}
+		appendSplit(add, p.CPUPct, p.UserPct, p.SystemPct, p.IOWaitPct, p.NetRxBps, p.NetTxBps)
+		add("memory", p.MemPct)
+		add("disk", p.DiskPct)
+		add("diskIO", p.DiskReadBps+p.DiskWriteBps)
+		add("diskRead", p.DiskReadBps)
+		add("diskWrite", p.DiskWriteBps)
+		add("temp", p.CPUTempC)
+		add("memPressure", p.MemSomePct) // 有进程在等内存的时间占比（PSI some）
 	}
-
 	return data
 }
 
@@ -201,18 +212,4 @@ func hasData(data map[string][]model.TimeSeriesPoint) bool {
 		}
 	}
 	return false
-}
-
-// diskIOUnavailable 按最新快照里这个节点的主磁盘判读写取不取得到（取得到、或没有快照时为空，不下结论）
-func diskIOUnavailable(otel *cluster.OTelSnapshot, nodeName string) string {
-	if otel == nil {
-		return ""
-	}
-	for i := range otel.MetricsNodes {
-		if otel.MetricsNodes[i].NodeName != nodeName {
-			continue
-		}
-		return model.DiskIOUnavailableOf(otel.MetricsNodes[i].GetPrimaryDisk())
-	}
-	return ""
 }

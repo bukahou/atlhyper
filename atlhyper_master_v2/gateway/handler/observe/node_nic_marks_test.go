@@ -56,7 +56,7 @@ func nodeHistory(t *testing.T, src NodeChanges) model.NodeMetricsHistoryResponse
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/node-metrics/{name}/history", http.StatusOK, rec.Body.Bytes(), "diskIOUnavailable", "nicDrops[].at", "nicDrops[].nic", "nicDrops[].times")
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/node-metrics/{name}/history", http.StatusOK, rec.Body.Bytes(), "nicDrops[].at", "nicDrops[].nic", "nicDrops[].times")
 	var out model.NodeMetricsHistoryResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)

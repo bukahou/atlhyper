@@ -8,7 +8,7 @@ import {
   type Machine, type MachineAddInput, type MachineIssued, type MachineItemQuietInput, type MachineLogPage, type MachineLogQuery, type MachineUpdateInput,
 } from "@/api/machines";
 import { withFields } from "@/lib/unreadable";
-import { machineKeys } from "./keys";
+import { infraKeys, machineKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
 /** 一个集群下面的机器 */
@@ -75,7 +75,11 @@ export function machineErrorLogsQuery(id: string, canRead: boolean) {
   });
 }
 
-const refresh = (client: QueryClient) => void client.invalidateQueries({ queryKey: machineKeys.all });
+/** 登记、改、拿掉之后：机器自己的与节点页那张表一起重取 */
+function refresh(client: QueryClient) {
+  void client.invalidateQueries({ queryKey: machineKeys.all });
+  void client.invalidateQueries({ queryKey: infraKeys.all });
+}
 
 /** 令牌明文只交给调用方一次。⛔ 不作为 mutation 的返回值：那会留在 MutationCache 里 */
 type Deliver = { deliver: (issued: MachineIssued) => void };

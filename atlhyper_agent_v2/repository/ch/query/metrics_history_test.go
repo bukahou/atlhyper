@@ -18,9 +18,51 @@ func TestGetNodeMetricsHistory_AllSeries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"cpu", "memory", "disk", "temp", "memPressure", "diskIO", "network"} {
+	for _, key := range []string{"cpu", "cpuUser", "cpuSystem", "cpuIOWait", "cpuOther", "memory", "disk", "temp", "tempMax", "memPressure", "diskIO", "diskRead", "diskWrite", "network", "netRx", "netTx"} {
 		if _, ok := out[key]; !ok {
 			t.Errorf("缺 %s", key)
+		}
+	}
+}
+
+// CPU 用在哪、读与写、收与发：合起来正好是那条总的；查询里各取各的，一条语句带出来
+func TestNodeHistory_SplitAddsUp(t *testing.T) {
+	at := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name  string
+		row   []any
+		run   func(r *metricsRepository) (nodeSeries, error)
+		total string
+		want  map[string]float64
+	}{
+		{"CPU", []any{at, 0.6, 0.4, 0.1, 0.05}, func(r *metricsRepository) (nodeSeries, error) {
+			return r.queryCPUHistory(t.Context(), "node-1", 3600, 60)
+		},
+			"cpu", map[string]float64{"cpu": 60, "cpuUser": 40, "cpuSystem": 10, "cpuIOWait": 5, "cpuOther": 5}},
+		{"网络", []any{at, 1000.0, 200.0}, func(r *metricsRepository) (nodeSeries, error) {
+			return r.queryNetworkHistory(t.Context(), "node-1", 3600, 60)
+		},
+			"network", map[string]float64{"network": 1200, "netRx": 1000, "netTx": 200}},
+	} {
+		series, err := c.run(&metricsRepository{client: &cannedRows{byText: map[string][][]any{"net.host.name": {c.row}}}})
+		if err != nil {
+			t.Fatalf("%s：%v", c.name, err)
+		}
+		if len(series) != len(c.want) {
+			t.Errorf("%s：%v", c.name, series)
+		}
+		for key, want := range c.want {
+			if got := series[key]; len(got) != 1 || got[0].Value != want || !got[0].Timestamp.Equal(at) {
+				t.Errorf("%s 的 %s：%v，要 %v", c.name, key, got, want)
+			}
+		}
+	}
+	for _, q := range []struct{ query, a, b string }{
+		{diskIOHistoryQuery(60, 3600), "sumIf(rate, MetricName = 'node_disk_read_bytes_total') AS read_bps", "sumIf(rate, MetricName = 'node_disk_written_bytes_total') AS write_bps"},
+		{networkHistoryQuery(60, 3600), "sumIf(rate, MetricName = 'node_network_receive_bytes_total') AS rx_bps", "sumIf(rate, MetricName = 'node_network_transmit_bytes_total') AS tx_bps"},
+	} {
+		if !strings.Contains(q.query, q.a+", "+q.b) {
+			t.Errorf("先 %q 后 %q：\n%s", q.a, q.b, q.query)
 		}
 	}
 }

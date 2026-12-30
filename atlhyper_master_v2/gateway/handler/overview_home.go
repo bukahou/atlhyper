@@ -34,6 +34,21 @@ func (h *OverviewHomeHandler) Apps(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// MachineRows GET /api/v2/observe/machines?cluster_id=
+func (h *OverviewHomeHandler) MachineRows(w http.ResponseWriter, r *http.Request) {
+	clusterID := ClusterIDFromQuery(r)
+	if clusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+		return
+	}
+	out, err := h.svc.ListMachineRows(r.Context(), clusterID)
+	if err != nil {
+		writeServicesError(w, err, "读各机器现在怎样失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 // Machines GET /api/v2/overview/machines?cluster_id=
 func (h *OverviewHomeHandler) Machines(w http.ResponseWriter, r *http.Request) {
 	clusterID := ClusterIDFromQuery(r)

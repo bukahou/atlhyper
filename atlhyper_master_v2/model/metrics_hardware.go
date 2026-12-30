@@ -1,4 +1,4 @@
-// metrics_hardware.go 硬件健康 API 响应模型（GET /api/v2/observe/metrics/hardware）
+// metrics_hardware.go 硬件健康的判定结果
 //
 // 与 model_v3/metrics 的上报模型分开：这里是「判定完的结果」，每格自带 status，
 // 前端只渲染 chip 颜色，不再做任何阈值比较（大后端小前端）。
@@ -168,7 +168,7 @@ const (
 )
 
 // ──────────────────────────────────────────────────────────────
-// 节点列表与节点详情（GET /api/v2/observe/metrics/nodes、/nodes/{name}）
+// 节点的读数与节点详情（GET /api/v2/observe/metrics/nodes/{name}）
 // ──────────────────────────────────────────────────────────────
 //
 // 与硬件矩阵的区别：矩阵只看硬件传感器，这里是每台节点各项读数（四大资源、压力、系统）的值与等级。
@@ -215,7 +215,7 @@ type NodeLevels struct {
 	Entropy      HardwareStatus   `json:"entropy"`
 }
 
-// NodeMetricsView 节点指标 + 派生值 + 等级（GET /api/v2/observe/metrics/nodes 的一项）。
+// NodeMetricsView 节点指标 + 派生值 + 等级。
 // 内嵌上报的原始结构，原有字段在 JSON 里保持不变。
 type NodeMetricsView struct {
 	metrics.NodeMetrics
@@ -230,18 +230,11 @@ type NodeMetricsView struct {
 	Levels            NodeLevels `json:"levels"`
 
 	// 以下是基础设施节点表要的（从 K8s 快照与时序补）
-	Role         string           `json:"role"`         // control-plane / worker；K8s 里没有这个节点时为空
-	Pods         int              `json:"pods"`         // 这个节点上还没结束的 Pod
-	FinishedPods int              `json:"finishedPods"` // 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
-	Series       *NodeUsageSeries `json:"series"`       // 最近 1 小时每分钟一点；没有时序时为 null
-	Status       ViewStatus       `json:"status"`       // code：memory_tight / disk / ok / unknown
-	NIC          NodeNICView      `json:"nic"`          // 物理网卡最近断过没有
-}
-
-// NodeUsageSeries 节点 CPU 与内存的使用率时序（百分比，按时间先后）
-type NodeUsageSeries struct {
-	CPU    []float64 `json:"cpu"`
-	Memory []float64 `json:"memory"`
+	Role         string      `json:"role"`         // control-plane / worker；K8s 里没有这个节点时为空
+	Pods         int         `json:"pods"`         // 这个节点上还没结束的 Pod
+	FinishedPods int         `json:"finishedPods"` // 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
+	Status       ViewStatus  `json:"status"`       // code：memory_tight / disk / ok / unknown
+	NIC          NodeNICView `json:"nic"`          // 物理网卡最近断过没有
 }
 
 // 节点状态代码
@@ -249,6 +242,7 @@ const (
 	NodeStatusMemoryTight = "memory_tight"
 	NodeStatusDisk        = "disk"
 	NodeStatusOK          = "ok"
+	NodeStatusOffline     = "offline" // K8s 说它不在线，这一轮也没有读数
 	NodeStatusUnknown     = "unknown" // 内存与主磁盘都没有读数：⛔ 不当成正常
 )
 
@@ -256,6 +250,7 @@ const (
 type NodeDetailView struct {
 	Node   NodeMetricsView `json:"node"`
 	System NodeSystemInfo  `json:"system"`
+	Gauges NodeGauges      `json:"gauges"`
 	// Baselines 节点各张图对应的引擎基线学了多少（只列有基线的图）；引擎没装或还没有基线时为空数组
 	Baselines []NodeChartBaseline `json:"baselines"`
 }

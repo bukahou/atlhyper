@@ -8,13 +8,10 @@ import { machineScriptsEn } from "./ui-machine-scripts-en";
 import type { machinesZh } from "./ui-machines-zh";
 
 export const machinesEn: typeof machinesZh = {
-  title: "Machines outside the cluster",
   count: "{n} {n|machine|machines}",
-  countSilent: "{n} {n|machine|machines} · no data from {silent}",
   add: "Add a machine",
   empty: "Virtual machines, bare metal and workstations can be watched here too: run one command on the machine to see its CPU, memory, disk, network and temperature.",
   noReading: "—",
-  cols: { machine: "Machine", os: "System", cpu: "CPU", memory: "Memory", disk: "Disk", status: "Status" },
   scripts: machineScriptsEn,
   containers: machineContainersEn,
   logs: machineLogsEn,

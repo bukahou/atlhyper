@@ -3,6 +3,7 @@ import "@/ui/styles/app.css";
 import "@/ui/styles/pages.css";
 import "@/ui/styles/programs.css";
 import "@/ui/styles/machines.css";
+import "@/ui/styles/infra.css";
 import "@/ui/styles/identity.css";
 import "@/ui/styles/map.css";
 import "@/ui/styles/traces.css";

@@ -8,13 +8,10 @@ import { machineProgramZh } from "./ui-machine-program-zh";
 import { machineScriptsZh } from "./ui-machine-scripts-zh";
 
 export const machinesZh = {
-  title: "不在集群里的机器",
   count: "{n} 台",
-  countSilent: "{n} 台 · {silent} 台没有声音",
   add: "加一台机器",
   empty: "虚拟机、裸机、开发机也可以放进来一起看：在那台机器上跑一条命令，就有它的 CPU、内存、磁盘、网卡和温度。",
   noReading: "—",
-  cols: { machine: "机器", os: "系统", cpu: "CPU", memory: "内存", disk: "磁盘", status: "状态" },
   scripts: machineScriptsZh,
   containers: machineContainersZh,
   logs: machineLogsZh,

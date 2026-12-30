@@ -25,7 +25,8 @@ func (q *OTelQuery) GetNodeDetail(ctx context.Context, clusterID, nodeName strin
 			continue
 		}
 		views := buildNodeViews(snap, readings[i:i+1])
-		return &model.NodeDetailView{Node: views[0], System: nodeSystem(snap, nodeName, nm.Uptime), Baselines: q.nodeBaselines(clusterID, nodeName)}, nil
+		learned := q.nodeLearned(clusterID, nodeName)
+		return &model.NodeDetailView{Node: views[0], System: nodeSystem(snap, nodeName, nm.Uptime), Gauges: nodeGauges(&views[0], learned), Baselines: nodeBaselines(learned)}, nil
 	}
 	return nil, nil
 }
@@ -41,25 +42,32 @@ var nodeChartMetrics = []struct {
 	{model.NodeChartDisk, "disk_usage"},
 }
 
+// nodeLearned 这个节点在引擎里学过的各项
+func (q *OTelQuery) nodeLearned(clusterID, nodeName string) usualLookup {
+	var states []*aiops.BaselineState
+	if q.baselines != nil {
+		if b := q.baselines.GetBaseline(clusterID, aiops.EntityKey(aiops.ClusterScope, "node", nodeName)); b != nil {
+			states = b.States
+		}
+	}
+	return func(metric string) *aiops.BaselineState {
+		for _, st := range states {
+			if st != nil && st.MetricName == metric {
+				return st
+			}
+		}
+		return nil
+	}
+}
+
 // nodeBaselines 节点各张图对应的基线学了多少（与服务详情同一个判法 aiops.UsualRangeOf：前 ColdStartMinCount 个点只学习）；
 // 引擎没装、或这项还没有基线时不列
-func (q *OTelQuery) nodeBaselines(clusterID, nodeName string) []model.NodeChartBaseline {
+func nodeBaselines(learned usualLookup) []model.NodeChartBaseline {
 	out := []model.NodeChartBaseline{}
-	if q.baselines == nil {
-		return out
-	}
-	b := q.baselines.GetBaseline(clusterID, aiops.EntityKey(aiops.ClusterScope, "node", nodeName))
-	if b == nil {
-		return out
-	}
 	for _, c := range nodeChartMetrics {
-		for _, st := range b.States {
-			if st == nil || st.MetricName != c.metric {
-				continue
-			}
+		if st := learned(c.metric); st != nil {
 			r := aiops.UsualRangeOf(st)
 			out = append(out, model.NodeChartBaseline{Chart: c.chart, Metric: c.metric, Learning: r.Learning, Samples: r.Samples, LearnAfter: aiops.ColdStartMinCount})
-			break
 		}
 	}
 	return out

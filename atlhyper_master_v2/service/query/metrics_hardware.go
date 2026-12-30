@@ -1,4 +1,4 @@
-// metrics_hardware.go 硬件健康判定（GET /api/v2/observe/metrics/hardware）
+// metrics_hardware.go 硬件健康判定：节点页的表、结论、AI 的节点工具都用它
 //
 // 每格只看自己的信号：温度超了标温度，磁盘慢了标磁盘。
 // 跨信号推理（"空转却高温说明散热坏了"）属于 AIOps，不在这里。

@@ -10,13 +10,16 @@ export interface MachineStateText {
   text: string;
 }
 
+/** 看状态要的几样：机器的详情与节点页那张表的一行都有 */
+type Seen = Pick<Machine, "silentSince" | "lastSeenAt" | "status"> & { state: string };
+
 const secondsSince = (iso: string, now: Date) => (now.getTime() - Date.parse(iso)) / 1000;
 
-export function silentSpan(m: Machine, now: Date, t: Translations): string {
+export function silentSpan(m: Pick<Machine, "silentSince">, now: Date, t: Translations): string {
   return m.silentSince ? spanText(secondsSince(m.silentSince, now), t.ui.time.span) : "";
 }
 
-export function machineState(m: Machine, now: Date, t: Translations): MachineStateText {
+export function machineState(m: Seen, now: Date, t: Translations): MachineStateText {
   const s = t.ui.machines.state;
   switch (m.state) {
     case "silent":

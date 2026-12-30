@@ -19,12 +19,24 @@ test("切换页签：整排页签的位置不变，标题在页签下面跟着�
   }
 });
 
-test("硬件都正常：只占一行", async ({ page: p, app, backend }) => {
-  const h = infraData["GET /api/v2/observe/metrics/hardware"];
-  backend.on("GET /api/v2/observe/metrics/hardware", { ...h, data: { ...h.data, issues: [] } });
+const MACHINES = "GET /api/v2/observe/machines";
+type Rows = (typeof infraData)[typeof MACHINES];
+const rowsOf = (change: (r: Rows["rows"][number]) => Partial<Rows["rows"][number]>): Rows => ({ ...infraData[MACHINES], rows: infraData[MACHINES].rows.map((r) => ({ ...r, ...change(r) })) });
+
+test("节点与机器一张表：有事的在前，每一样事写在那一行；最满的盘不是系统盘时写是哪一块；不占一屏的说明", async ({ page: p, app, t }) => {
   await app.open(paths.infra());
-  const card = p.locator(".card", { hasText: "21" }).filter({ has: p.locator(".card-ln") });
-  expect((await card.boundingBox())!.height).toBeLessThan(50);
+  const s = t.ui.infra;
+  const rows = p.getByRole("table", { name: s.nodes.title }).getByRole("link");
+  await expect(rows).toHaveCount(infraData[MACHINES].rows.length);
+  expect(await rows.locator(".nm b").allTextContents()).toEqual(infraData[MACHINES].rows.map((r) => r.name));
+  await expect(p.getByText(fill(s.nodes.someTroubled, { n: 9, bad: 4 }))).toBeVisible();
+  const row = (name: string) => rows.filter({ hasText: name });
+  for (const text of [s.nodes.status.memory_tight, s.hardware.parts.disk_await, fill(t.ui.machines.scripts.failed, { n: 1 })]) await expect(row("report-vm")).toContainText(text);
+  await expect(row("node-2")).toContainText(fill(s.nic.tags.dropped, { n: 2 }));
+  await expect(row("node-3")).toContainText("/mnt/data");
+  await expect(row("node-3")).toContainText(s.nodes.status.ok);
+  // 第一屏就是它：表头在标题与结论下面，不隔着别的卡片
+  expect((await p.getByRole("table", { name: s.nodes.title }).boundingBox())!.y).toBeLessThan(420);
 });
 
 /** 装了遥测、一台节点都没有读数时后端给的样子：平均与最高为空，有几台照 K8s 的 */
@@ -35,9 +47,8 @@ function noNodeReadings(total: number | null, online: number | null) {
 
 for (const [name, total, online] of [["K8s 知道有几台", 4, 3], ["有几台也不知道", null, null]] as const) {
   test(`没有节点读数、${name}：写「—」，不写 0%，也不写 0 台在线`, async ({ page: p, app, backend, t }) => {
-    const nodes = infraData["GET /api/v2/observe/metrics/nodes"];
     backend.on("GET /api/v2/observe/metrics/summary", noNodeReadings(total, online));
-    backend.on("GET /api/v2/observe/metrics/nodes", { ...nodes, data: [] });
+    backend.on(MACHINES, { rows: [], troubled: 0, hardwareChecks: 0, nodesMissing: false });
     await app.open(paths.infra());
     const s = t.ui.infra;
     for (const label of [s.stats.cpu, s.stats.memory, s.stats.disk]) {
@@ -45,34 +56,35 @@ for (const [name, total, online] of [["K8s 知道有几台", 4, 3], ["有几台�
       await expect(stat).toContainText("—");
       await expect(stat).not.toContainText("0%");
     }
-    const card = p.locator(".card", { has: p.getByRole("heading", { name: s.nodes.title, exact: true }) }).first();
-    await expect(card.getByText(s.nodes.empty)).toBeVisible();
-    const counted = card.getByText(/在线/);
-    if (total === null) await expect(counted).toHaveCount(0);
-    else await expect(counted).toHaveText(fill(s.nodes.someOffline, { total, online: online! }));
+    await expect(p.locator(".fleet").getByText(s.nodes.empty)).toBeVisible();
   });
 }
 
-test("各台节点上装着 Agent、却一直没送到：节点表空着的地方说多半是连不到 Station", async ({ page: p, app, backend, t }) => {
-  const summary = noNodeReadings(4, 4);
+test("K8s 里有、却没有读数的节点照列：不在线的说不在线，⛔ 不写成 0%；都没送到时说多半是连不到 Station", async ({ page: p, app, backend, t }) => {
+  const summary = noNodeReadings(2, 1);
+  const s = t.ui.infra.nodes;
   backend.on("GET /api/v2/observe/metrics/summary", { ...summary, data: { ...summary.data, nodeMetricsOverdue: true } });
-  backend.on("GET /api/v2/observe/metrics/nodes", { ...infraData["GET /api/v2/observe/metrics/nodes"], data: [] });
+  const none = { gauges: { items: [], absent: [] }, tempC: null, nic: null, pods: null, issues: [] };
+  const [a, b] = infraData[MACHINES].rows.filter((r) => !r.outside);
+  backend.on(MACHINES, { ...infraData[MACHINES], troubled: 1, rows: [{ ...a, ...none, tone: "crit", status: { tone: "crit", code: "offline" } }, { ...b, ...none, tone: "unknown", status: { tone: "unknown", code: "unknown" } }] } as Rows);
   await app.open(paths.infra());
-  await expect(p.getByText(t.ui.infra.nodes.emptyUnheard)).toBeVisible();
+  const rows = p.getByRole("table", { name: s.title }).getByRole("link");
+  await expect(rows.nth(0)).toContainText(s.status.offline);
+  await expect(rows.nth(1)).toContainText(s.status.unknown);
+  await expect(rows.filter({ hasText: "0%" })).toHaveCount(0);
+  await expect(p.getByText(s.emptyUnheard)).toBeVisible();
 });
 
 test("刚装好的头一分钟：CPU 写还没有数，不写 0%；内存、磁盘照常", async ({ page: p, app, backend, t }) => {
   const summary = infraData["GET /api/v2/observe/metrics/summary"];
-  const nodes = infraData["GET /api/v2/observe/metrics/nodes"];
   backend.on("GET /api/v2/observe/metrics/summary", { ...summary, data: { ...summary.data, avgCpuPct: null, maxCpuPct: null, cpuPending: true } });
-  backend.on("GET /api/v2/observe/metrics/nodes", { ...nodes, data: nodes.data.map((n) => ({ ...n, cpu: { ...n.cpu, usagePct: 0 }, pending: ["cpu", "disks", "networks"] })) });
+  backend.on(MACHINES, rowsOf((r) => ({ gauges: { items: r.gauges.items.filter((g) => g.key !== "cpu"), absent: [{ key: "cpu", reason: "pending" }] } })));
   await app.open(paths.infra());
   const s = t.ui.infra;
   const cpu = p.locator(".card.stat", { hasText: s.stats.cpu }).first();
   await expect(cpu).toContainText(s.stats.cpuNotYet);
   await expect(cpu).not.toContainText("0%");
-  const card = p.locator(".card", { has: p.getByRole("heading", { name: s.nodes.title, exact: true }) }).first();
-  await expect(card.getByText(s.nodes.notYet, { exact: true })).toHaveCount(nodes.data.length);
+  await expect(p.locator(".fleet").getByText(s.nodes.notYet, { exact: true })).toHaveCount(infraData[MACHINES].rows.length);
 });
 
 test("命名空间很多：先列 12 个，另外的点开", async ({ page: p, app, backend, t }) => {

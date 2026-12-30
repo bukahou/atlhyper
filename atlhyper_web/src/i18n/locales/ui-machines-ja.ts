@@ -8,13 +8,10 @@ import { machineScriptsJa } from "./ui-machine-scripts-ja";
 import type { machinesZh } from "./ui-machines-zh";
 
 export const machinesJa: typeof machinesZh = {
-  title: "クラスター外のマシン",
   count: "{n} 台",
-  countSilent: "{n} 台 · {silent} 台からデータが届いていません",
   add: "マシンを追加",
   empty: "仮想マシン、物理マシン、開発機もここで一緒に見られます。そのマシンでコマンドを 1 つ実行すると、CPU、メモリ、ディスク、ネットワーク、温度が出ます。",
   noReading: "—",
-  cols: { machine: "マシン", os: "システム", cpu: "CPU", memory: "メモリ", disk: "ディスク", status: "状態" },
   scripts: machineScriptsJa,
   containers: machineContainersJa,
   logs: machineLogsJa,

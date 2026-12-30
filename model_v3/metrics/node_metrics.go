@@ -84,6 +84,11 @@ type NodeCPU struct {
 	FreqMaxHz float64   `json:"freqMaxHz,omitempty"` // 标称最高频率（node_cpu_scaling_frequency_max_hertz）
 }
 
+// CPUOtherPct 用了的里面，除了程序（user）、系统（system）、等磁盘（iowait）还有多少：低优先级的程序、中断、被宿主机拿走的
+func CPUOtherPct(used, user, system, iowait float64) float64 {
+	return roundTo(max(used-user-system-iowait, 0), 2)
+}
+
 type NodeMemory struct {
 	TotalBytes     int64   `json:"totalBytes"`
 	AvailableBytes int64   `json:"availableBytes"`

@@ -1,26 +1,13 @@
 /**
  * 指标页的取数描述（直接调 api/ 并解包）
  *
- * - 快照（汇总 + 各节点当前读数）与硬件健康矩阵：两个独立的查询并行取，硬件失败不拖垮快照
  * - 节点历史：每个「节点 + 时间范围」一个查询，各自缓存。
  *   集群趋势图（top 节点）与节点展开面板用同一个工厂，同一个节点只请求一份
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getMetricsHardware } from "@/api/observe-metrics";
 import { getNodeMetricsHistory } from "@/api/node-metrics";
 import { metricsKeys } from "./keys";
 import { REFRESH } from "./refresh";
-
-/** 硬件健康矩阵（实时；阈值判定在后端完成） */
-export function hardwareHealthQuery(clusterId: string) {
-  return queryOptions({
-    queryKey: metricsKeys.hardware(clusterId),
-    queryFn: async ({ signal }) => (await getMetricsHardware(clusterId, signal)).data.data,
-    refetchInterval: REFRESH.fast,
-    staleTime: REFRESH.fast,
-    enabled: clusterId !== "",
-  });
-}
 
 /**
  * 单个节点最近 hours 小时的历史时序。
@@ -33,7 +20,7 @@ export function nodeMetricsHistoryQuery(clusterId: string, nodeName: string, hou
     queryKey: metricsKeys.nodeHistory(clusterId, nodeName, hours),
     queryFn: async ({ signal }) => {
       const r = await getNodeMetricsHistory(clusterId, nodeName, hours, signal);
-      return { series: r.data, diskIOUnavailable: r.diskIOUnavailable ?? null, nicDrops: r.nicDrops };
+      return { series: r.data, nicDrops: r.nicDrops };
     },
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,

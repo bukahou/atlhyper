@@ -1,4 +1,4 @@
-// node_levels.go 节点指标列表（GET /api/v2/observe/metrics/nodes）：原始读数 + 派生值 + 各读数的等级
+// node_levels.go 各节点的读数：原始读数 + 派生值 + 各读数的等级
 package query
 
 import (

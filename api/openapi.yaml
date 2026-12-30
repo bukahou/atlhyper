@@ -596,38 +596,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/observe/metrics/nodes:
-    get:
-      operationId: listNodeMetrics
-      summary: 各节点指标（每项带后端判定的等级）
-      x-permission: metrics.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/NodeMetricsListResponse'
-        '400':
-          description: 缺少或错误的参数
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '500':
-          description: 服务端错误
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '404':
-          description: 数据尚未就绪
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/metrics/nodes/{name}:
     get:
       operationId: getNodeDetail
@@ -661,38 +629,6 @@ paths:
                 $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/observe/metrics/hardware:
-    get:
-      operationId: getHardwareHealth
-      summary: 硬件健康矩阵（阈值判定在后端完成）
-      x-permission: metrics.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HardwareHealthEnvelope'
-        '400':
-          description: 缺少或错误的参数
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '500':
-          description: 服务端错误
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '404':
-          description: 数据尚未就绪
           content:
             application/json:
               schema:
@@ -6727,6 +6663,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/machines:
+    get:
+      operationId: listMachineRows
+      summary: 节点页那张表：K8s 节点与不在 K8s 里的机器一起，有事的在前
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineRows'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/overview/machines:
     get:
       operationId: getHomeMachines
@@ -7123,7 +7079,7 @@ paths:
   /api/v2/node-metrics/{name}/history:
     get:
       operationId: getNodeMetricsHistory
-      summary: 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，长短时间范围都是这七项）
+      summary: 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，CPU、读写、收发另给拆开的，长短时间范围都是这一组）
       x-permission: metrics.read
       parameters:
       - {name: name, in: path, required: true, schema: {type: string}}
@@ -12090,25 +12046,7 @@ components:
           - unknown
         code:
           type: string
-          description: 各列表自己的枚举（节点：memory_tight / disk / ok / unknown）
-    NodeUsageSeries:
-      type: object
-      additionalProperties: false
-      required:
-      - cpu
-      - memory
-      description: 节点 CPU 与内存的使用率时序（百分比，按时间先后）
-      properties:
-        cpu:
-          type: array
-          items:
-            type: number
-            format: double
-        memory:
-          type: array
-          items:
-            type: number
-            format: double
+          description: 各列表自己的枚举（节点：memory_tight / disk / offline / ok / unknown）
     FreshnessEnvelope:
       type: object
       additionalProperties: false
@@ -12558,7 +12496,7 @@ components:
     MachineDetail:
       type: object
       additionalProperties: false
-      required: [machine, clusterId, node, hardware, silences, scripts, containers, logDrop, apps]
+      required: [machine, clusterId, node, gauges, hardware, silences, scripts, containers, logDrop, apps]
       properties:
         machine:
           $ref: '#/components/schemas/MachineView'
@@ -12567,6 +12505,11 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/NodeMetricsView'
+        gauges:
+          nullable: true
+          description: 最上面那一排仪表；没有读数为 null
+          allOf:
+          - $ref: '#/components/schemas/NodeGauges'
         hardware:
           $ref: '#/components/schemas/HardwareFindings'
         silences:
@@ -23234,17 +23177,12 @@ components:
           type: object
           description: >-
             按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）；
+            cpu 另拆成 cpuUser / cpuSystem / cpuIOWait / cpuOther，diskIO 拆成 diskRead / diskWrite，network 拆成 netRx / netTx，合起来就是前面那一条；
             1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给
           additionalProperties:
             type: array
             items:
               $ref: '#/components/schemas/NMTimeSeriesPoint'
-        diskIOUnavailable:
-          type: string
-          enum: [lvm_volume, root_device]
-          description: >-
-            主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：root_device = 系统盘只写着 /dev/root、认不出是哪块盘；lvm_volume = 系统盘是 LVM 等 device-mapper 卷，
-            读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
         nicDrops:
           type: array
           description: 这一段里物理网卡断开过的时刻（变更记录里的 node_nic_down），按时间先后；网络曲线上的标记
@@ -24713,6 +24651,99 @@ components:
         unknown:
           type: integer
           description: 还说不准的几个
+    MachineRows:
+      type: object
+      additionalProperties: false
+      description: 节点页那张表：K8s 节点与不在 K8s 里的机器一起列，有事的在前，登记了还没装上的在最后
+      required: [rows, troubled, hardwareChecks, nodesMissing]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineRow'
+        troubled:
+          type: integer
+          description: 有事的几台
+        hardwareChecks:
+          type: integer
+          description: 各台的硬件一共查了几项（磁盘、温度、供电、风扇、降频）
+        nodesMissing:
+          type: boolean
+          description: K8s 节点的指标没取到：没有列出来不等于没有
+    MachineRow:
+      type: object
+      additionalProperties: false
+      required: [name, outside, role, tone, status, state, silentSince, lastSeenAt, gauges, tempC, issues, nic, pods, scripts, containers, docker]
+      properties:
+        name:
+          type: string
+        outside:
+          type: boolean
+          description: 不在 K8s 里的机器
+        role:
+          type: string
+          description: control-plane / worker；不在 K8s 里的为空串
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 这一台上最要紧的一样（没有声音、状态、硬件、网卡、脚本、容器），表按它排
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        state:
+          type: string
+          enum: ['', waiting, ok, silent, 'off', unknown]
+          description: 不在 K8s 里的机器有没有声音；K8s 节点为空串
+        silentSince:
+          type: string
+          format: date-time
+          nullable: true
+        lastSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+        gauges:
+          $ref: '#/components/schemas/NodeGauges'
+        tempC:
+          type: number
+          nullable: true
+        issues:
+          type: array
+          description: 要注意的硬件
+          items:
+            $ref: '#/components/schemas/HardwareIssue'
+        nic:
+          nullable: true
+          description: 物理网卡最近断过没有；没有读数为 null
+          allOf:
+          - $ref: '#/components/schemas/MachineRowNIC'
+        pods:
+          type: integer
+          nullable: true
+          description: 还没结束的 Pod；不是 K8s 节点、没有读数为 null
+        scripts:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MachineScriptCounts'
+        containers:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MachineContainerCounts'
+        docker:
+          type: string
+          enum: ['', ok, 'off', missing, denied, waiting, gone]
+          description: 看不看得到它的 Docker（见 MachineView）；K8s 节点为空串
+    MachineRowNIC:
+      type: object
+      additionalProperties: false
+      required: [state, tone, drops]
+      properties:
+        state:
+          $ref: '#/components/schemas/NICState'
+        tone:
+          type: string
+          enum: [ok, warn, unknown]
+        drops:
+          type: integer
     HomeMachines:
       type: object
       additionalProperties: false
@@ -24748,7 +24779,7 @@ components:
         diskPct:
           type: number
           nullable: true
-          description: 主磁盘的用量
+          description: 最满的盘的用量
         status:
           $ref: '#/components/schemas/ViewStatus'
         state:
@@ -29558,17 +29589,102 @@ components:
           required:
           - node
           - system
+          - gauges
           - baselines
           properties:
             node:
               $ref: '#/components/schemas/NodeMetricsView'
             system:
               $ref: '#/components/schemas/NodeSystemInfo'
+            gauges:
+              $ref: '#/components/schemas/NodeGauges'
             baselines:
               type: array
               description: 节点各张图对应的引擎基线学了多少（只列有基线的图）；引擎没装或还没有基线时为空数组
               items:
                 $ref: '#/components/schemas/NodeChartBaseline'
+    NodeGauges:
+      type: object
+      additionalProperties: false
+      description: 一台机器现在怎样：详情最上面那一排仪表，K8s 节点与不在 K8s 里的机器同一套
+      required: [items, absent]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeGauge'
+        absent:
+          type: array
+          description: 这台机器上取不到的几样，各写为什么
+          items:
+            $ref: '#/components/schemas/NodeGaugeAbsent'
+    NodeGauge:
+      type: object
+      additionalProperties: false
+      required: [key, value, fill, tone, of, free, mount, usual]
+      properties:
+        key:
+          type: string
+          enum: [cpu, memory, disk, diskIO, network, temp]
+          description: disk 是最满的盘，diskIO 是主磁盘的读写，network 是在用网卡的收发，temp 是 CPU 最热的一个传感器
+        value:
+          type: number
+          description: cpu / memory / disk 是百分比，temp 是 °C，diskIO 是读 + 写、network 是收 + 发（字节 / 秒）
+        fill:
+          type: number
+          nullable: true
+          description: 画到几成（0–100）：百分比的就是它自己，temp 是占危险线的几成，diskIO 是盘忙着的时间，network 是占网卡速率（收与发里忙的那一头）；说不出为 null
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+        of:
+          type: number
+          description: 一共多少：cpu 是核数，memory / disk 是字节，network 是网卡速率（字节 / 秒），temp 是危险线（°C）；不知道、没有这一说的为 0
+        free:
+          type: integer
+          format: int64
+          description: 还剩多少字节（memory / disk），其余为 0
+        mount:
+          type: string
+          description: 是哪块盘（挂载点），只有 disk 有，其余为空串
+        usual:
+          nullable: true
+          description: 与平时比；没有学过这一项为 null
+          allOf:
+          - $ref: '#/components/schemas/NodeUsual'
+    NodeUsual:
+      type: object
+      additionalProperties: false
+      description: 与平时比，平时的范围与判异常的同一个
+      required: [against, value, delta, samples, learnAfter]
+      properties:
+        against:
+          type: string
+          enum: [learning, same, higher, lower]
+          description: learning 是还在学平时的样子，same 是在平时的范围里
+        value:
+          type: number
+          description: 平时是多少
+        delta:
+          type: number
+          description: 现在比平时高（正）、低（负）多少
+        samples:
+          type: integer
+          format: int64
+        learnAfter:
+          type: integer
+    NodeGaugeAbsent:
+      type: object
+      additionalProperties: false
+      required: [key, reason]
+      properties:
+        key:
+          type: string
+          enum: [cpu, memory, disk, diskIO, network, temp]
+        reason:
+          type: string
+          enum: [pending, unavailable, lvm_volume, root_device]
+          description: pending 是刚接上、要两次采样才算得出，unavailable 是这台机器没有给，另两种是主磁盘的读写对不上是哪块盘
     NodeChartBaseline:
       type: object
       additionalProperties: false
@@ -30309,118 +30425,6 @@ components:
       - rpm
       - sensor
       type: object
-    HardwareAwaitCell:
-      additionalProperties: false
-      description: 磁盘延迟格（该节点最差的块设备）
-      properties:
-        device:
-          type: string
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        valueMs:
-          format: double
-          type: number
-      required:
-      - device
-      - status
-      - valueMs
-      type: object
-    HardwareFanCell:
-      additionalProperties: false
-      description: 风扇格。RPM 为 nil = 没有转速传感器（只有 cooling state）。
-      properties:
-        maxState:
-          type: integer
-        rpm:
-          format: double
-          nullable: true
-          type: number
-        state:
-          type: integer
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-      required:
-      - maxState
-      - rpm
-      - state
-      - status
-      type: object
-    HardwareFreqCell:
-      additionalProperties: false
-      description: CPU 频率格（热降频判定）
-      properties:
-        currentGHz:
-          format: double
-          type: number
-        maxGHz:
-          format: double
-          type: number
-        ratioPct:
-          format: double
-          type: number
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-      required:
-      - currentGHz
-      - maxGHz
-      - ratioPct
-      - status
-      type: object
-    HardwareHealthEnvelope:
-      type: object
-      additionalProperties: false
-      required:
-      - message
-      - data
-      properties:
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/HardwareHealthResponse'
-    HardwareHealthResponse:
-      additionalProperties: false
-      description: 硬件健康矩阵：每个节点一行，外加速览
-      properties:
-        rows:
-          items:
-            $ref: '#/components/schemas/HardwareRow'
-          type: array
-        summary:
-          $ref: '#/components/schemas/HardwareSummary'
-        issues:
-          description: 要注意的硬件项（crit 在前，其余按节点顺序）
-          items:
-            $ref: '#/components/schemas/HardwareIssue'
-          type: array
-        checks:
-          description: 一共判定了多少项硬件（各节点有读数的硬件格之和）
-          type: integer
-        machines:
-          description: 不在 K8s 里的机器的，单独列；上面几项只说集群的节点
-          allOf:
-          - $ref: '#/components/schemas/HardwareFindings'
-      required:
-      - rows
-      - summary
-      - issues
-      - checks
-      - machines
-      type: object
     HardwareFindings:
       type: object
       additionalProperties: false
@@ -30470,278 +30474,6 @@ components:
         device:
           type: string
           description: 磁盘设备名或传感器名；没有时为空串
-    HardwareMaxAwait:
-      additionalProperties: false
-      description: 速览：集群最差磁盘延迟
-      properties:
-        device:
-          type: string
-        nodeName:
-          type: string
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        valueMs:
-          format: double
-          type: number
-      required:
-      - device
-      - nodeName
-      - status
-      - valueMs
-      type: object
-    HardwareMaxTemp:
-      additionalProperties: false
-      description: 速览：集群最高温（含来源）
-      properties:
-        nodeName:
-          type: string
-        sensor:
-          type: string
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        value:
-          format: double
-          type: number
-      required:
-      - nodeName
-      - sensor
-      - status
-      - value
-      type: object
-    HardwareRow:
-      additionalProperties: false
-      description: 矩阵一行 = 一个节点
-      properties:
-        cpuFreq:
-          allOf:
-          - $ref: '#/components/schemas/HardwareFreqCell'
-          nullable: true
-        cpuTemp:
-          allOf:
-          - $ref: '#/components/schemas/HardwareTempCell'
-          nullable: true
-        cpuUsage:
-          allOf:
-          - $ref: '#/components/schemas/HardwareUsageCell'
-          nullable: true
-        diskAwait:
-          allOf:
-          - $ref: '#/components/schemas/HardwareAwaitCell'
-          nullable: true
-        diskTemp:
-          allOf:
-          - $ref: '#/components/schemas/HardwareTempCell'
-          nullable: true
-        diskUsage:
-          allOf:
-          - $ref: '#/components/schemas/HardwareUsageCell'
-          nullable: true
-        fan:
-          allOf:
-          - $ref: '#/components/schemas/HardwareFanCell'
-          nullable: true
-        kernel:
-          type: string
-        memUsage:
-          allOf:
-          - $ref: '#/components/schemas/HardwareUsageCell'
-          nullable: true
-        nodeIP:
-          type: string
-        nodeName:
-          type: string
-        otherTemp:
-          allOf:
-          - $ref: '#/components/schemas/HardwareTempCell'
-          nullable: true
-        overall:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        profile:
-          type: string
-        profileLabel:
-          type: string
-        sensors:
-          description: 全部温度传感器逐个判定，供节点详情的温度卡渲染；无传感器时为空数组
-          items:
-            $ref: '#/components/schemas/HardwareSensorCell'
-          type: array
-        undervolt:
-          allOf:
-          - $ref: '#/components/schemas/HardwareUndervoltCell'
-          nullable: true
-        uptime:
-          description: 秒
-          format: int64
-          type: integer
-      required:
-      - cpuFreq
-      - cpuTemp
-      - cpuUsage
-      - diskAwait
-      - diskTemp
-      - diskUsage
-      - fan
-      - memUsage
-      - nodeName
-      - otherTemp
-      - overall
-      - profile
-      - profileLabel
-      - sensors
-      - undervolt
-      type: object
-    HardwareSensorCell:
-      additionalProperties: false
-      description: 单个温度传感器的判定结果（节点详情的温度卡用）。 与矩阵里的三个温度格不同：那三格是每类取最热的一个，这里是逐个列出。
-      properties:
-        class:
-          type: string
-          enum:
-          - cpu
-          - disk
-          - other
-        crit:
-          format: double
-          type: number
-        label:
-          description: chip 可读名（coretemp / nvme0 / rp1_adc）
-          type: string
-        max:
-          format: double
-          type: number
-        sensor:
-          description: temp1 / temp2 ...
-          type: string
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        value:
-          format: double
-          type: number
-      required:
-      - class
-      - crit
-      - label
-      - max
-      - sensor
-      - status
-      - value
-      type: object
-    HardwareSummary:
-      additionalProperties: false
-      description: 速览 tile 数据
-      properties:
-        maxDiskAwait:
-          allOf:
-          - $ref: '#/components/schemas/HardwareMaxAwait'
-          nullable: true
-        maxDiskTemp:
-          allOf:
-          - $ref: '#/components/schemas/HardwareMaxTemp'
-          nullable: true
-        maxTemp:
-          allOf:
-          - $ref: '#/components/schemas/HardwareMaxTemp'
-          nullable: true
-        throttledNodes:
-          type: integer
-        undervoltNodes:
-          type: integer
-        warningNodes:
-          description: 整行结论（overall）为 warn / crit 的节点数
-          type: integer
-      required:
-      - maxDiskAwait
-      - maxDiskTemp
-      - maxTemp
-      - throttledNodes
-      - undervoltNodes
-      - warningNodes
-      type: object
-    HardwareTempCell:
-      additionalProperties: false
-      description: 温度格（CPU / 磁盘 / 其他）
-      properties:
-        crit:
-          description: crit 阈值
-          format: double
-          type: number
-        label:
-          type: string
-        max:
-          description: warn 阈值（传感器自带或画像表）
-          format: double
-          type: number
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        value:
-          format: double
-          type: number
-      required:
-      - crit
-      - max
-      - status
-      - value
-      type: object
-    HardwareUndervoltCell:
-      additionalProperties: false
-      description: 欠压格（树莓派）
-      properties:
-        alarm:
-          type: boolean
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-      required:
-      - alarm
-      - status
-      type: object
-    HardwareUsageCell:
-      additionalProperties: false
-      description: 资源使用率格（CPU / 内存 / 磁盘）
-      properties:
-        status:
-          enum:
-          - good
-          - warn
-          - crit
-          - unknown
-          type: string
-        value:
-          format: double
-          type: number
-      required:
-      - status
-      - value
-      type: object
     NodeCPU:
       additionalProperties: false
       properties:
@@ -31079,22 +30811,6 @@ components:
       - totalBytes
       - usagePct
       type: object
-    NodeMetricsListResponse:
-      type: object
-      additionalProperties: false
-      required:
-      - message
-      - data
-      - window
-      properties:
-        message:
-          type: string
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/NodeMetricsView'
-        window:
-          $ref: '#/components/schemas/DataWindow'
     NodeMetricsView:
       additionalProperties: false
       description: 节点指标 + 派生值 + 等级（listNodeMetrics 的一项）
@@ -31191,11 +30907,6 @@ components:
         finishedPods:
           type: integer
           description: 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
-        series:
-          allOf:
-          - $ref: '#/components/schemas/NodeUsageSeries'
-          nullable: true
-          description: 最近 1 小时每分钟一点；没有时序时为 null
         status:
           $ref: '#/components/schemas/ViewStatus'
         nic:
@@ -31223,7 +30934,6 @@ components:
       - role
       - pods
       - finishedPods
-      - series
       - status
       type: object
     NICState:

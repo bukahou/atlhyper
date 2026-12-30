@@ -31,11 +31,9 @@ function withoutTelemetry(backend: FakeBackend) {
   for (const key of ["GET /api/v2/observe/logs/summary", "GET /api/v2/observe/traces/operations"] as RouteKey[]) backend.on(key, failing(404, "no_snapshot"));
   backend.on("GET /api/v2/errors", failing(502, "upstream_unavailable"));
 
-  const nodes = infraData["GET /api/v2/observe/metrics/nodes"];
-  const hardware = infraData["GET /api/v2/observe/metrics/hardware"];
-  const missing = ["disks", "networks", "temperature", "hardware", "psi", "vmstat", "tcp", "system", "systeminfo"];
-  backend.on("GET /api/v2/observe/metrics/nodes", { ...nodes, data: nodes.data.map((n) => ({ ...n, series: null, disks: [], primaryDiskIndex: null, unavailable: missing })) });
-  backend.on("GET /api/v2/observe/metrics/hardware", { ...hardware, data: { ...hardware.data, checks: 0, issues: [], rows: [] } });
+  const machines = infraData["GET /api/v2/observe/machines"];
+  const only = (g: { key: string }) => g.key !== "disk";
+  backend.on("GET /api/v2/observe/machines", { ...machines, hardwareChecks: 0, rows: machines.rows.filter((r) => !r.outside).map((r) => ({ ...r, tempC: null, nic: { state: "unknown" as const, tone: "unknown" as const, drops: 0 }, gauges: { items: r.gauges.items.filter(only), absent: [{ key: "disk" as const, reason: "unavailable" as const }] } })) });
 }
 
 test.afterEach(({ consoleErrors }) => {

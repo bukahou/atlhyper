@@ -18,7 +18,7 @@ export function SilencesCard({ query }: { query: UseQueryResult<MachineDetail> }
   const n = query.data?.silences.length ?? 0;
   return (
     <Card title={s.silencesTitle} className="c8" aside={n > 0 ? <span>{fill(s.silencesAside, { n })}</span> : undefined}>
-      <QueryBlock query={query} isEmpty={(d) => d.silences.length === 0} empty={s.silencesEmpty}>
+      <QueryBlock query={query}>
         {({ silences }) => (
           <Table
             label={s.silencesTitle}

@@ -69,10 +69,10 @@ func memPressureHistoryQuery(intervalSec int, sinceSec int64) string {
 		LIMIT %d`, intervalSec, sinceSec, maxNodeHistoryPoints)
 }
 
-// diskIOHistoryQuery 每桶一块盘的读 + 写字节速率（device 是整盘的块设备名）
+// diskIOHistoryQuery 每桶一块盘读与写各自的字节速率（device 是整盘的块设备名）
 func diskIOHistoryQuery(intervalSec int, sinceSec int64) string {
 	return fmt.Sprintf(`
-		SELECT ts, sum(rate) AS bps
+		SELECT ts, sumIf(rate, MetricName = 'node_disk_read_bytes_total') AS read_bps, sumIf(rate, MetricName = 'node_disk_written_bytes_total') AS write_bps
 		FROM (
 			SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, MetricName, `+CounterRateExpr+` AS rate
 			FROM otel_metrics_sum
@@ -88,10 +88,10 @@ func diskIOHistoryQuery(intervalSec int, sinceSec int64) string {
 		LIMIT %d`, intervalSec, sinceSec, maxNodeHistoryPoints)
 }
 
-// networkHistoryQuery 每桶各网卡（不算 lo）收 + 发字节速率之和；没在用的网卡没有流量，不另判
+// networkHistoryQuery 每桶各网卡（不算 lo）收与发各自的字节速率之和；没在用的网卡没有流量，不另判
 func networkHistoryQuery(intervalSec int, sinceSec int64) string {
 	return fmt.Sprintf(`
-		SELECT ts, sum(rate) AS bps
+		SELECT ts, sumIf(rate, MetricName = 'node_network_receive_bytes_total') AS rx_bps, sumIf(rate, MetricName = 'node_network_transmit_bytes_total') AS tx_bps
 		FROM (
 			SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, Attributes['device'] AS dev, MetricName, `+CounterRateExpr+` AS rate
 			FROM otel_metrics_sum
@@ -120,6 +120,12 @@ const primaryDiskDeviceQuery = `
 
 // scanHistoryPoints 读 (时间, 值) 两列，值经 conv 换算
 func (r *metricsRepository) scanHistoryPoints(ctx context.Context, name, query string, conv func(float64) float64, args ...any) ([]metrics.Point, error) {
+	series, err := r.scanHistoryColumns(ctx, name, query, []string{name}, conv, args...)
+	return series[name], err
+}
+
+// scanHistoryColumns 读一列时间、几列值（与 keys 一一对应），值经 conv 换算：各条曲线的点数与时刻都一样
+func (r *metricsRepository) scanHistoryColumns(ctx context.Context, name, query string, keys []string, conv func(float64) float64, args ...any) (nodeSeries, error) {
 	skips := newScanSkips(name)
 	defer skips.report()
 	rows, err := r.client.Query(ctx, query, args...)
@@ -127,17 +133,36 @@ func (r *metricsRepository) scanHistoryPoints(ctx context.Context, name, query s
 		return nil, err
 	}
 	defer rows.Close()
-	points := []metrics.Point{}
+	series := nodeSeries{}
+	for _, key := range keys {
+		series[key] = []metrics.Point{}
+	}
 	for rows.Next() {
-		var p metrics.Point
-		if err := rows.Scan(&p.Timestamp, &p.Value); err != nil {
+		var at time.Time
+		values := make([]float64, len(keys))
+		into := []any{&at}
+		for i := range values {
+			into = append(into, &values[i])
+		}
+		if err := rows.Scan(into...); err != nil {
 			skips.add(err)
 			continue
 		}
-		p.Value = conv(p.Value)
-		points = append(points, p)
+		for i, key := range keys {
+			series[key] = append(series[key], metrics.Point{Timestamp: at, Value: conv(values[i])})
+		}
 	}
-	return points, rows.Err()
+	return series, rows.Err()
+}
+
+// withTotal 补上两条曲线之和
+func withTotal(series nodeSeries, total, a, b string) nodeSeries {
+	sum := make([]metrics.Point, len(series[a]))
+	for i, p := range series[a] {
+		sum[i] = metrics.Point{Timestamp: p.Timestamp, Value: roundTo(p.Value+series[b][i].Value, 2)}
+	}
+	series[total] = sum
+	return series
 }
 
 // queryMemPressureHistory 内存压力（百分比，与 fillPSI 的 MemSomePct 同一算法）
@@ -146,15 +171,19 @@ func (r *metricsRepository) queryMemPressureHistory(ctx context.Context, ip stri
 		func(v float64) float64 { return roundTo(clamp(v*100, 0, 100), 2) }, ip)
 }
 
-// queryNetworkHistory 网络（字节 / 秒，收 + 发）
-func (r *metricsRepository) queryNetworkHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) ([]metrics.Point, error) {
-	return r.scanHistoryPoints(ctx, "queryNetworkHistory", networkHistoryQuery(intervalSec, sinceSec),
+// queryNetworkHistory 网络（字节 / 秒）：收、发与合计
+func (r *metricsRepository) queryNetworkHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) (nodeSeries, error) {
+	series, err := r.scanHistoryColumns(ctx, "queryNetworkHistory", networkHistoryQuery(intervalSec, sinceSec), []string{"netRx", "netTx"},
 		func(v float64) float64 { return roundTo(v, 2) }, ip)
+	if err != nil {
+		return nil, err
+	}
+	return withTotal(series, "network", "netRx", "netTx"), nil
 }
 
-// queryDiskIOHistory 主磁盘读 + 写（字节 / 秒）：主磁盘按 metrics.NodeMetrics.PrimaryDiskIndex 挑（根分区优先），
+// queryDiskIOHistory 主磁盘的读、写与合计（字节 / 秒）：主磁盘按 metrics.NodeMetrics.PrimaryDiskIndex 挑（根分区优先），
 // IO 计数在整盘的块设备上；这段时间里没有挂着的文件系统时为空
-func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) ([]metrics.Point, error) {
+func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) (nodeSeries, error) {
 	rows, err := r.client.Query(ctx, fmt.Sprintf(primaryDiskDeviceQuery, sinceSec), ip)
 	if err != nil {
 		return nil, err
@@ -176,7 +205,7 @@ func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, ip string, s
 	primary := disks.GetPrimaryDisk()
 	if primary == nil || primary.DeviceMapperVolume() {
 		// LVM 等卷：读写计数在 dm-N 上，对不上这块盘（Master 写明原因），不白查
-		return []metrics.Point{}, nil
+		return nil, nil
 	}
 	device := normalizeBlockDevice(primary.Device)
 	if primary.RootAlias() {
@@ -185,11 +214,15 @@ func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, ip string, s
 			return nil, err
 		}
 		if device = metrics.RootBlockDevice(disks.Disks, whole); device == "" {
-			return []metrics.Point{}, nil // 认不出是哪块盘（Master 写明原因）
+			return nil, nil // 认不出是哪块盘（Master 写明原因）
 		}
 	}
-	return r.scanHistoryPoints(ctx, "queryDiskIOHistory", diskIOHistoryQuery(intervalSec, sinceSec),
+	series, err := r.scanHistoryColumns(ctx, "queryDiskIOHistory", diskIOHistoryQuery(intervalSec, sinceSec), []string{"diskRead", "diskWrite"},
 		func(v float64) float64 { return roundTo(v, 2) }, ip, device)
+	if err != nil {
+		return nil, err
+	}
+	return withTotal(series, "diskIO", "diskRead", "diskWrite"), nil
 }
 
 // wholeDisksQuery 这段时间里读写计数里出现过的设备

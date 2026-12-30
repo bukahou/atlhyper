@@ -1,8 +1,8 @@
 /** 不在 K8s 里的机器：正常的、有要看的、没有声音的、平时会关机的、登记了还没装的 */
 import type { Handlers, Schemas } from "../support/routes";
 import { Failure } from "../support/routes";
-import { nodes } from "./infra";
-import { ago, DAY, HOUR, MINUTE, NOW, wave } from "./time";
+import { machineCurves, machineGauges, nodes } from "./infra";
+import { ago, DAY, HOUR, MINUTE, NOW } from "./time";
 
 const GIB = 1024 ** 3;
 export const MACHINE_TOKEN = "atlm_placeholder-not-a-real-token-000000000000";
@@ -34,7 +34,6 @@ export const machineList = (rows: Schemas["MachineView"][], over: Partial<Schema
   updates: { carried: "dev-2b7c1d0", signed: true, builtAt: ago(2 * HOUR), auto: false, updatable: rows.filter((m) => m.program.canUpdate).length, running: 0, stoppedBy: [] }, ...over,
 });
 
-const curve = (base: number, swing: number) => wave(60, base, swing).map((value, i) => ({ timestamp: ago((59 - i) * MINUTE), value }));
 
 const script = (name: string, over: Partial<Schemas["MachineScript"]> = {}): Schemas["MachineScript"] => ({
   kind: "cron", name, user: "root", builtin: false, quiet: false, state: "ok", lastStartAt: ago(5 * HOUR), seconds: 728, exitCode: 0, usualSeconds: 720, everySeconds: DAY, judging: "on",
@@ -98,6 +97,7 @@ export const machineApps: Schemas["MachineApps"] = {
 export const machineDetail = (m: Schemas["MachineView"]): Schemas["MachineDetail"] => ({
   machine: m, clusterId: "demo", apps: m.name === WITH_DOCKER ? machineApps : { receiver: null, services: [], drops: [], spansPerMinute: 10_000 },
   node: m.state === "ok" ? { ...nodes[0], nodeName: `machine/${m.name}`, nodeIP: "", role: "", pods: 0, finishedPods: 0 } : null,
+  gauges: m.state === "ok" ? machineGauges("vm") : null,
   hardware: m.name === "report-vm" ? { checks: 5, issues: [{ nodeName: m.name, part: "disk_await", status: "warn", value: 124, unit: "ms", device: "vda", aboveOthers: null }] } : { checks: m.state === "ok" ? 4 : 0, issues: [] },
   silences: m.state === "silent"
     ? [{ startedAt: m.silentSince!, endedAt: null, seconds: 18 * MINUTE }, { startedAt: ago(3 * DAY), endedAt: ago(3 * DAY - 23 * MINUTE), seconds: 23 * MINUTE }]
@@ -116,6 +116,6 @@ export const machinesData = {
   "POST /api/v2/machines/{id}/logs/query": ({ body }) => machineLogs((body as Schemas["MachineLogQuery"]).offset ? { logs: logEntries.slice(0, 1), nextOffset: null, points: [], origins: [] } : {}),
   "GET /api/v2/machines/{id}/history": ({ params }) => ({
     nodeName: params.id.replace("m-", "machine/"), start: ago(HOUR), end: NOW, nicDrops: [],
-    data: { cpu: curve(12, 4), memory: curve(38, 1), memPressure: curve(0.2, 0.1), diskIO: curve(90000, 40000), network: curve(150000, 60000), temp: curve(47, 2), disk: curve(61, 0.2) },
+    data: machineCurves({ cpu: [12, 4], memory: [38, 1], disk: 61, diskIO: 90000, network: 150000 }),
   }),
 } satisfies Handlers;

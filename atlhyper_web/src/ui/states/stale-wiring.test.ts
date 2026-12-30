@@ -50,10 +50,12 @@ describe("数据旧了接到各块", () => {
     expect(signalAttrs(errors, read(errors), "QueryBlock")).toEqual([1, 0]);
   });
 
-  it("服务详情三张图、节点详情六张图", () => {
+  it("服务详情三张图、节点与机器详情的仪表与图", () => {
     const svc = path.join(SHELL, "services", "[ns]", "[name]", "_parts", "ServiceCharts.tsx");
     expect(signalAttrs(svc, read(svc), "ChartCard")[1]).toBe(0);
-    const node = path.join(SRC, "ui", "infra", "NodeCharts.tsx");
-    expect(signalAttrs(node, read(node), "ChartCard")[1]).toBe(0);
+    for (const file of ["MachineGauges.tsx", "MachineCharts.tsx"]) {
+      const machine = path.join(SRC, "ui", "infra", file);
+      expect(signalAttrs(machine, read(machine), "StaleMark")).toEqual([1, 0]);
+    }
   });
 });

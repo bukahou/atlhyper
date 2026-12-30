@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * 节点详情：标题（状态、角色、大小）、结论、七张图（CPU、内存、内存压力、磁盘读写、网络、温度、磁盘空间）、
- * 这个节点上的 Pod（按内存排序）、硬件与系统。都是 0 级数据。
+ * 节点详情：标题（状态、角色、大小）、结论、一排仪表（现在怎样、与平时比）、几张叠加面积图、
+ * 这个节点上的 Pod（按内存排序）、硬件与系统。都是 0 级数据。仪表与图与不在 K8s 里的机器同一套。
  */
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +11,10 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { nodeDetailQuery } from "@/queries/infra";
 import { insightQuery } from "@/queries/insight";
 import { nodeMetricsHistoryQuery } from "@/queries/observe-metrics";
-import { NodeCharts, useRangeHours } from "@/ui/infra/NodeCharts";
+import { SharedMoment } from "@/ui/charts/shared-moment";
+import { toPoints } from "@/ui/infra/chart-series";
+import { MachineCharts, useRangeHours } from "@/ui/infra/MachineCharts";
+import { MachineGauges } from "@/ui/infra/MachineGauges";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
@@ -54,10 +57,13 @@ export function NodePage() {
     );
   }
   return (
-    <main className="content">
+    <main className="content wide">
       <NodeHeader name={name} detail={detail.data} />
       <InsightLine query={insight} />
-      <NodeCharts history={history} size={detail.data?.system} baselines={detail.data?.baselines} nic={detail.data?.node.nic} />
+      {detail.data && <MachineGauges gauges={detail.data.gauges} points={(key) => toPoints(history.data?.series[key])} nic={detail.data.node.nic} />}
+      <SharedMoment>
+        <MachineCharts history={history} baselines={detail.data?.baselines} absent={detail.data?.gauges.absent} />
+      </SharedMoment>
       <NodePodsCard clusterId={clusterId} name={name} counts={detail.data?.node} />
       <NodeSystemCard query={detail} />
     </main>

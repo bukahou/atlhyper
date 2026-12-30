@@ -371,6 +371,7 @@ type Query interface {
 type QueryHome interface {
 	// GetHomeApps 各应用（按应用与环境各一行）；还没有快照时返回 (nil, nil)，没查到时 model.ErrSnapshotNotReady
 	GetHomeApps(ctx context.Context, clusterID string) (*model.HomeApps, error)
+	ListMachineRows(ctx context.Context, clusterID string) (*model.MachineRows, error) // 节点页那张表：节点与外面的机器一起，有事的在前
 	// GetHomeMachines K8s 节点与不在 K8s 里的机器
 	GetHomeMachines(ctx context.Context, clusterID string) (*model.HomeMachines, error)
 }

@@ -64,6 +64,9 @@ type MachineView struct {
 	// Reads 要收的各样，那台机器上现在读不读得了（早先那种装法的，是装的时候）；从来没有送回来过时是空的
 	Reads []MachineRead `json:"reads"`
 
+	// Reading 现在的指标，只给后端的别的查询用；没有读数为 nil
+	Reading *NodeMetricsView `json:"-"`
+
 	CreatedAt     string `json:"createdAt"`
 	CreatedBy     string `json:"createdBy"` // 看不了「谁做的」的人为空
 	TokenIssuedAt string `json:"tokenIssuedAt"`
@@ -93,6 +96,8 @@ type MachineDetail struct {
 	ClusterID string      `json:"clusterId"`
 	// Node 现在的指标，与节点同一个样子；没有读数为 null
 	Node *NodeMetricsView `json:"node"`
+	// Gauges 最上面那一排仪表；没有读数为 null
+	Gauges *NodeGauges `json:"gauges"`
 	// Hardware 硬件有没有要注意的；没有读数时 checks 为 0
 	Hardware HardwareFindings `json:"hardware"`
 	Silences []MachineSilence `json:"silences"` // 最近几次没有声音，新的在前
