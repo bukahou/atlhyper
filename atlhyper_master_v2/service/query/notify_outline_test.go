@@ -153,6 +153,8 @@ func TestNotifyOutline(t *testing.T) {
 		{"几个集群去处不同：点名的一条、其余的一条；没登记的不写", outlineCase{receivers: []database.NotifyReceiver{onCall, slackTo("开发")}, clusters: []string{"prod", "dev", "lab"},
 			rules: []database.NotifyRule{rule("生产", "high", []string{"prod", "gone"}, nil, 1), rule("都不发", "low", nil, nil)}}, "ok",
 			[]string{"critical,high prod 生产 sends [值班]", all + " +其余 都不发 muted []", "medium,low prod 都不发 muted []"}, "值班"},
+		{"两个集群各有一条规则、发给同一个人：合成一条，两条规则都写上", outlineCase{receivers: []database.NotifyReceiver{onCall}, clusters: []string{"prod", "dev"},
+			rules: []database.NotifyRule{rule("甲", "low", []string{"dev"}, nil, 1), rule("乙", "low", []string{"prod"}, nil, 1)}}, "ok", []string{all + " 全部 甲+乙 sends [值班]"}, "值班"},
 		{"停用着的规则不算，也不因为它点了名就分开写", outlineCase{receivers: []database.NotifyReceiver{onCall}, clusters: []string{"prod", "dev"},
 			rules: []database.NotifyRule{{Name: "停用的规则", MinSeverity: "low", ClusterIDs: []string{"prod"}, ReceiverIDs: []int64{1}}}}, "ok", []string{all + " 全部 策略 sends [值班]"}, "值班"},
 		{"接收人停用了：收不到；还有别人收得到就不算有问题", outlineCase{receivers: []database.NotifyReceiver{onCall, off}, rules: []database.NotifyRule{rule("都发", "low", nil, nil, 2, 1)}}, "ok",
@@ -250,7 +252,7 @@ func TestNotifyOutline_QuietAndLast(t *testing.T) {
 	q, db := newNotifyQueryService(t)
 	q.notify.SMTP, q.notify.Windows, q.notify.Clusters = db.NotifySMTP, db.MaintenanceWindows, db.Cluster
 	id := seedReceiver(t, db, "值班", true)
-	for _, d := range []time.Duration{-time.Hour, time.Hour} { // 一条生效着、一条还没开始
+	for _, d := range []time.Duration{-2 * time.Hour, -time.Hour, time.Hour} { // 两条生效着、一条还没开始
 		if err := db.NotifySilence.Create(ctx, &database.NotifySilence{StartsAt: notifyQueryNow.Add(d), EndsAt: notifyQueryNow.Add(3 * time.Hour), CreatedBy: "admin"}); err != nil {
 			t.Fatal(err)
 		}
@@ -261,14 +263,18 @@ func TestNotifyOutline_QuietAndLast(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	later, at := seedReceiver(t, db, "邮件", true), notifyQueryNow.Add(-time.Minute)
+	if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: "later", Fingerprint: "f", ReceiverID: later, ReceiverName: "邮件", Kind: "firing", Status: database.NotifyDeliverySuccess, CreatedAt: at, UpdatedAt: at}); err != nil {
+		t.Fatal(err)
+	}
 	o, err := q.GetNotifyOutline(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.ActiveSilences != 1 || o.ActiveWindows != 0 || o.State != model.NotifyOutlineOK {
+	if o.ActiveSilences != 2 || o.ActiveWindows != 0 || o.State != model.NotifyOutlineOK {
 		t.Errorf("静默 %d、时段 %d、结论 %s", o.ActiveSilences, o.ActiveWindows, o.State)
 	}
-	if o.LastDelivery == nil || *o.LastDelivery != (model.NotifyOutlineDelivery{At: "2026-11-15T09:56:00Z", ReceiverName: "值班", Status: "success"}) {
+	if o.LastDelivery == nil || *o.LastDelivery != (model.NotifyOutlineDelivery{At: "2026-11-15T09:59:00Z", ReceiverName: "邮件", Status: "success"}) {
 		t.Errorf("最近一次 %+v", o.LastDelivery)
 	}
 }

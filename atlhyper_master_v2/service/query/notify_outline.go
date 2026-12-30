@@ -60,7 +60,7 @@ func (q *NotifyQuery) GetNotifyOutline(ctx context.Context) (*model.NotifyOutlin
 	return outline, nil
 }
 
-// clustersToAsk 要分开问的集群：启用的规则里提到、又登记着的，各问一次；还有别的集群（或一个都没登记）时再加「其余」
+// clustersToAsk 要分开问的集群：规则里提到、又登记着的，各问一次；还有别的集群（或一个都没登记）时再加「其余」
 func (q *NotifyQuery) clustersToAsk(ctx context.Context, rules []*database.NotifyRule) ([]string, error) {
 	registered, err := q.notify.Clusters.List(ctx)
 	if err != nil {
@@ -68,7 +68,7 @@ func (q *NotifyQuery) clustersToAsk(ctx context.Context, rules []*database.Notif
 	}
 	named, others := []string{}, len(registered) == 0
 	for _, c := range registered {
-		if slices.ContainsFunc(rules, func(r *database.NotifyRule) bool { return r.Enabled && slices.Contains(r.ClusterIDs, c.ClusterID) }) {
+		if slices.ContainsFunc(rules, func(r *database.NotifyRule) bool { return slices.Contains(r.ClusterIDs, c.ClusterID) }) {
 			named = append(named, c.ClusterID)
 		} else {
 			others = true
