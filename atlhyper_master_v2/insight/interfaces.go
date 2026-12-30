@@ -24,13 +24,12 @@ type Request struct {
 	Namespace *string
 	// service 用：与详情同一个环境；errors 用：与错误页同一个环境筛选（nil = 没指定；指向空串 = 未标环境）
 	Env *string
-	// EnvGroup services / map / errors / traces / slo 用：与页面最上面选的同一组环境（apm.EnvGroupOf）；空 = 全部
+	// EnvGroup services / map / errors / slo 用：与页面最上面选的同一组环境（apm.EnvGroupOf）；空 = 全部
 	EnvGroup string
 	// Loc 看的人的时区：事件页那句的「最近 7 天」按它的日历切（与事件页的汇总同一个 tz）；nil = UTC
 	Loc *time.Location
 	// 顶栏选了「最近 15 分钟」以外的时间窗时，网关按窗口现查的数据（为 nil = 用快照）
-	APM  *model.APMWindow  // traces 用
-	Logs *model.LogsWindow // logs 用
+	APM *model.APMWindow
 }
 
 // Builder 生成结论（Service 满足；网关只认它）

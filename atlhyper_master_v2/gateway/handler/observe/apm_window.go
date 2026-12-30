@@ -2,7 +2,6 @@ package observe
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,7 +16,6 @@ import (
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
 )
 
 // FetchAPMWindow 服务页跟顶栏的时间：选了别的时间窗（time_range / start_time+end_time）时，按窗口从 Agent 现查服务统计与
@@ -102,34 +100,6 @@ func (h *ObserveHandler) APMIn(ctx context.Context, clusterID string, w command.
 		return nil, nil
 	}
 	return h.apmWindow(ctx, clusterID, *window, ttl, parts)
-}
-
-// LogsIn 结论接口用：按时间窗与页面的筛选统计日志条数与错误条数（与日志页柱图同一个查询、同一种窗口写法与筛选；错误按级别类别表）
-func (h *ObserveHandler) LogsIn(ctx context.Context, clusterID string, w command.TimeWindow, f model.LogsFilter) (*model.LogsWindow, error) {
-	params, minutes, msg := histogramWindow(w.Since, w.StartTime, w.EndTime)
-	if msg != "" {
-		return nil, &handler.WindowError{Status: http.StatusBadRequest, Code: string(handler.CodeInvalidParams), Message: msg}
-	}
-	params.SubAction = command.LogsHistogram
-	applyLogsFilter(&params, f)
-	if err := params.Validate(); err != nil {
-		return nil, &handler.WindowError{Status: http.StatusBadRequest, Code: string(handler.CodeInvalidParams), Message: err.Error()}
-	}
-	raw, err := h.queries.run(ctx, clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
-	if err != nil {
-		return nil, windowError(err)
-	}
-	var hist logmodel.HistogramResult
-	if err := json.Unmarshal(raw, &hist); err != nil {
-		return nil, &handler.WindowError{Status: http.StatusBadGateway, Code: string(handler.CodeUpstreamUnavailable), Message: "Station 返回的日志统计解析不了"}
-	}
-	var c logmodel.LevelCounts
-	var total int64
-	for _, b := range hist.Buckets {
-		c.Add(b.Severity, b.Count)
-		total += b.Count
-	}
-	return &model.LogsWindow{Total: total, Errors: c.Error}, nil
 }
 
 // apmWindow 按一个时间窗查服务统计与 parts 里要的：与 AI 的 query_service 同一处（apmwindow）

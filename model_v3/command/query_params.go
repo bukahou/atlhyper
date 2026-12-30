@@ -27,11 +27,15 @@ const (
 	TraceRequestBreakdown = "request_breakdown"
 	TraceTopology         = "get_topology"
 	TraceListOperations   = "list_operations"
-	TraceHTTPStats        = "http_stats"
-	TraceDBStats          = "db_stats"
-	TraceServiceSeries    = "service_series"
-	TraceServicesSeries   = "services_series" // 各服务按时间桶的统计（服务列表的迷你曲线）
-	TraceErrorGroups      = "error_groups"    // 错误合并：按服务（命名空间、服务名、环境）+ 错误类型 + 出错的操作分组计数
+	// TraceOperationLatency 一个接口收到的请求的次数与耗时分布（[]apm.RequestStats，加起来就是整段）；
+	// TraceOperationRequests 它的一个个请求，慢的在前（[]apm.OperationRequest）。旧版 Station 不认这两个，按参数不对拒绝
+	TraceOperationLatency  = "operation_latency"
+	TraceOperationRequests = "operation_requests"
+	TraceHTTPStats         = "http_stats"
+	TraceDBStats           = "db_stats"
+	TraceServiceSeries     = "service_series"
+	TraceServicesSeries    = "services_series" // 各服务按时间桶的统计（服务列表的迷你曲线）
+	TraceErrorGroups       = "error_groups"    // 错误合并：按服务（命名空间、服务名、环境）+ 错误类型 + 出错的操作分组计数
 	// 调用大模型的链路（大模型约定的 span）
 	TraceGenAIUses    = "genai_uses"    // 每天每个用途的用量
 	TraceGenAICalls   = "genai_calls"   // 时间范围里的每次调用
@@ -103,8 +107,8 @@ const (
 )
 
 var (
-	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceRequestBreakdown, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceServicesSeries, TraceEdgeSeries, TraceErrorGroups, TraceHourStats, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
-	tracesNeedService = setOf(TraceRequestBreakdown, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
+	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceRequestBreakdown, TraceTopology, TraceListOperations, TraceOperationLatency, TraceOperationRequests, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceServicesSeries, TraceEdgeSeries, TraceErrorGroups, TraceHourStats, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
+	tracesNeedService = setOf(TraceRequestBreakdown, TraceOperationLatency, TraceOperationRequests, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,
 		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries, MetricsNodeDiskFullest)

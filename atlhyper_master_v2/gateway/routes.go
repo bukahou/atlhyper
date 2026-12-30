@@ -259,7 +259,8 @@ func (r *Router) registerRoutes() {
 	r.agentRoute(mPost, pTracesRead, "/api/v2/observe/services/{namespace}/{name}/conformance/recheck", conformanceH.Recheck)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/conformance", conformanceH.List)
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/{name}/series", observeH.APMServiceSeries)
-	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", handler.WithFromTo(observeH.TracesOverview))
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations", handler.WithFromTo(observeH.TracesOperations))
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations/latency", handler.WithFromTo(observeH.OperationLatency))
 	// AI 应用（S5）：汇总是聚合（0 级）；单次调用的步骤与 token 是链路内容（1 级）；提示词和回答要 genai.content.read 并记审计
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/genai/uses", observeH.GenAIUses)
 	// 服务的运行时（S2）：服务自己上报的运行时指标，聚合值（0 级）
@@ -306,7 +307,8 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mGet, pGenAIContent, "/api/v2/genai/calls/{traceId}/{spanId}/content", "read", "genai_content", observeH.GenAIContent)
 	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces", handler.WithFromTo(observeH.TracesList))
 	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces/{id}", observeH.TracesDetail)
-	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces/correlations", handler.WithFromTo(observeH.TracesCorrelations)) // 返回属性值
+	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces/operations/requests", handler.WithFromTo(observeH.OperationRequests)) // 返回链路编号
+	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces/correlations", handler.WithFromTo(observeH.TracesCorrelations))       // 返回属性值
 
 	r.route(mGet, pCommandsRead, "/api/v2/commands/{id}", commandH.GetStatus)
 
@@ -363,8 +365,6 @@ func (r *Router) registerRoutes() {
 		{insight.ScopeServices, pAPMSummaryRead},
 		{insight.ScopeService, pAPMSummaryRead},
 		{insight.ScopeMap, pAPMSummaryRead},
-		{insight.ScopeLogs, pLogsStatsRead},
-		{insight.ScopeTraces, pAPMSummaryRead},
 		{insight.ScopeSLO, pSLORead},
 		{insight.ScopeSLODomain, pSLORead},
 		{insight.ScopeIncidents, pAIOpsRead},

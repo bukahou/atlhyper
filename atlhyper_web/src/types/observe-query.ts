@@ -1,6 +1,7 @@
 // 观测查询的条件（链路、日志）：查询工厂、缓存键与取数函数共用
 
 import type { TimeRangeParams } from "@/lib/time-range";
+import type { components, operations } from "@/types/api.gen";
 import type { CorrelationMode } from "@/types/model/apm";
 
 /** 链路列表的筛选条件 */
@@ -21,8 +22,18 @@ export interface TraceFilter {
   method?: string;
   /** 排序：不给按时间倒序；duration_desc 按耗时倒序（后端按允许名单核对） */
   sort?: "duration_desc";
-  /** 不选服务时用：先列有问题的（失败的、比平时慢的），都没有时列最慢的 */
-  problems?: true;
+}
+
+/** 接口清单按哪一列排（大的在前）；空串 = 一共占了多少时间 */
+export type OperationSort = "" | NonNullable<NonNullable<operations["listTraceOperations"]["parameters"]["query"]>["sort"]>;
+
+/** 点开的是哪个接口：清单那一行 */
+export type OperationSubject = Pick<components["schemas"]["TraceOperation"], "service" | "namespace" | "environment" | "name">;
+
+/** 一段耗时（毫秒）：不短于 fromMs、比 toMs 短 */
+export interface DurationSlice {
+  fromMs: number;
+  toMs: number;
 }
 
 /** 相关性分析的对象：哪个服务（可选到某个操作）、分析失败还是延迟 */

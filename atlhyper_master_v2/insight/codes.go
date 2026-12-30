@@ -12,9 +12,6 @@ const (
 	ScopeServices = "services"
 	ScopeService  = "service"
 	ScopeMap      = "map"
-	// ScopeLogs 日志页；ScopeTraces 链路页（key = 服务名，空 = 请求最多的）
-	ScopeLogs   = "logs"
-	ScopeTraces = "traces"
 	// ScopeIncidents 事件页
 	ScopeIncidents = "incidents"
 	// ScopeSLO SLO 页（默认窗口）；ScopeSLODomain SLO 页选中的一个入口（key = 域名，window 与页面相同）
@@ -137,15 +134,6 @@ const (
 	CodeMapNone              = "map.none"      // {}：最近 15 分钟没有拓扑数据
 	CodeMapRoot              = "map.root"      // {name}：有进行中的事件，源头是 name，从入口到它的调用已标出
 	CodeMapRootPath          = "map.root_path" // {source, target, pct}：出事的那条路上时间花得最多的一段
-	// 日志
-	CodeLogsNone       = "logs.none"        // {}：最近 5 分钟没有日志
-	CodeLogsOK         = "logs.ok"          // {total}
-	CodeLogsErrors     = "logs.errors"      // {count, total}
-	CodeLogsTopService = "logs.top_service" // {service, count}
-	// 链路
-	CodeTracesNone   = "traces.none"   // {}
-	CodeTracesOK     = "traces.ok"     // {service, total, p95Ms}
-	CodeTracesErrors = "traces.errors" // {service, total, errorPct}
 	// 链路详情
 	CodeTraceFailed  = "trace.failed"  // {service, operation}：最早出错的那一段
 	CodeTraceMessage = "trace.message" // {message}：那一段的错误说明（有才出）
@@ -443,7 +431,7 @@ func AllCodes() []string {
 		CodeServiceFailing, CodeServiceSlow, CodeServiceAbnormal, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceOpenIncident, CodeServiceReleaseSlower, CodeServiceReleaseSlowerUsual, CodeServiceReleaseErrors, CodeServiceReleaseGone, CodeServiceReleaseRecovered, CodeServiceReleaseUnclear, CodeServiceReleaseWatching, CodeServiceReleaseUnread, CodeServiceReleaseAlready, CodeServiceReleaseFixed, CodeServiceNoRequests, CodeServiceEnvRequired, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeServiceVsUsual, CodeServiceCPUTight, CodeServiceMemoryTight, CodeServiceUsageOK, CodeServiceCPUOK, CodeServiceMemoryOK,
 		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapEntriesOverTarget, CodeMapAffected, CodeMapReleaseWorse, CodeMapBusiest, CodeServicesOKSome, CodeServicesUnsure, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
-		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
+
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsCalmNewUsual, CodeIncidentsCalmRecovering, CodeIncidentsQuietWeek, CodeIncidentsQuietSince, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
 		CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmLearning, CodeBriefIncidentsUnknown, CodeBriefDataUnknown, CodeBriefUnknownThen,

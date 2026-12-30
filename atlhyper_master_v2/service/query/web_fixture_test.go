@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/serviceidentity"
 	"AtlHyper/atlhyper_master_v2/tracesteps"
 	"AtlHyper/model_v3/apm"
@@ -27,7 +28,9 @@ const fixtureDir = "../../../atlhyper_web/e2e/data/generated/"
 func TestWebFixtures(t *testing.T) {
 	calm, trouble := fixtureViews(t, false), fixtureViews(t, true)
 	trace := fixtureTrace()
+	operations, latency, requests := fixtureOperations(t)
 	for name, view := range map[string]any{
+		"trace-operations": operations, "operation-latency": latency, "operation-requests": requests,
 		"directory": calm.directory, "map": calm.graph, "home-apps": homeAppsOf(t, calm), "home-apps-trouble": homeAppsOf(t, trouble), "services": calm.list, "directory-trouble": trouble.directory, "map-trouble": trouble.graph,
 		"trace": map[string]any{"traceId": trace.TraceId, "durationMs": trace.DurationMs, "serviceCount": 7, "spanCount": len(trace.Spans), "spans": trace.Spans, "hasError": false, "focusSpanId": trace.Spans[0].SpanId, "flow": tracesteps.Of(trace)},
 	} {
@@ -50,6 +53,52 @@ func TestWebFixtures(t *testing.T) {
 			t.Errorf("%s.json 不是现在的代码算出来的：确认改动没错之后用 UPDATE_WEB_FIXTURES=1 重写，再跑网页的测试", name)
 		}
 	}
+}
+
+// fixtureOperations 链路页：几个服务的接口清单（有失败的、有比平时慢的、有只送来一部分链路的），与点开其中一个看到的
+func fixtureOperations(t *testing.T) (*model.TraceOperations, *model.OperationLatency, model.OperationRequests) {
+	t.Helper()
+	at := time.Date(2027, 2, 1, 2, 58, 0, 0, time.UTC)
+	row := func(service, name string, count, failed int64, avg, p50, p95 float64) apm.OperationStats {
+		return apm.OperationStats{ServiceName: service, Namespace: "shop", Environment: "prod", OperationName: name, SpanCount: count, ErrorCount: failed, SuccessRate: 1 - float64(failed)/float64(count), AvgDurationMs: avg, P50Ms: p50, P95Ms: p95}
+	}
+	sampled := row("recommendation-engine-worker", "GET /api/v1/recommendations/{customerId}/products/{productId}/related", 9, 0, 88, 71, 240)
+	sampled.Weight = 10
+	rows := []apm.OperationStats{
+		row("checkout", "POST /api/v1/orders/{orderId}/payments", 107, 4, 236, 203, 1240), row("web", "GET /products/{productId}/recommendations", 214, 0, 48, 34, 61), sampled,
+		row("catalog", "GET /api/v1/catalog/items/{itemId}", 412, 0, 9, 6, 31), row("cart", "GET /cart", 380, 0, 4, 3, 9), row("payments", "POST /api/v1/authorize", 107, 0, 31, 28, 58),
+		row("inventory", "GET /stock/{sku}", 90, 0, 7, 5, 18), row("search", "GET /search", 61, 0, 52, 40, 130), row("web", "GET /healthz", 90, 0, 0.4, 0.3, 0.9),
+	}
+	operations := convert.TraceOperations(rows, apm.ServiceScope{}, nil, map[apm.ServiceRef]float64{{Namespace: "shop", Name: "checkout", Environment: "prod"}: 900, {Namespace: "shop", Name: "web", Environment: "prod"}: 400}, "")
+	operations.Window = model.WindowBetween(at.Add(-13*time.Minute), at.Add(2*time.Minute))
+	var parts []apm.RequestStats
+	for _, one := range []struct {
+		ms float64
+		n  int
+	}{{104, 6}, {128, 14}, {160, 25}, {198, 22}, {240, 15}, {300, 9}, {390, 5}, {520, 3}, {700, 2}, {1240, 4}, {2100, 1}, {5002, 1}} {
+		ns := uint64(one.ms * 1e6)
+		encoded, err := apm.EncodeLatencyCounts([]uint16{apm.LatencyBucketOf(ns)}, []uint64{uint64(one.n)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts = append(parts, apm.RequestStats{Count: int64(one.n), SumNs: ns * uint64(one.n), MinNs: ns, MaxNs: ns, Latency: encoded})
+	}
+	spread, err := convert.OperationSpreadOf(parts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requests := func(failed bool, ms ...float64) []model.OperationRequest {
+		var out []apm.OperationRequest
+		for i, v := range ms {
+			status := "200"
+			if failed {
+				status = "504"
+			}
+			out = append(out, apm.OperationRequest{TraceID: fmt.Sprintf("0af7651916cd43dd8448eb211c8031%02x", 0x9c+i), Timestamp: at.Add(-time.Duration(i) * 97 * time.Second), DurationMs: v, Failed: failed, Status: status})
+		}
+		return convert.OperationRequests(out, spread)
+	}
+	return operations, convert.OperationLatency(spread, nil), model.OperationRequests{Slowest: requests(false, 2100, 1240, 1240, 1240, 700), Failed: requests(true, 5002, 1240, 300, 128)}
 }
 
 func homeAppsOf(t *testing.T, f fixture) *model.HomeApps {

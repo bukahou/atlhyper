@@ -5,7 +5,7 @@ import type { TraceDetailView, APMTimePoint, CorrelationResult } from "@/types/m
 import * as observeApi from "@/api/observe-apm";
 import type { TraceListPayload, TraceTimeRangeQuery } from "@/api/observe-apm";
 import type { TimeRangeParams } from "@/lib/time-range";
-import type { CorrelationSubject, TraceFilter } from "@/types/observe-query";
+import type { CorrelationSubject, DurationSlice, OperationSort, OperationSubject, TraceFilter } from "@/types/observe-query";
 import { withFields } from "@/lib/unreadable";
 
 /** 「最近 15 分钟」：快照覆盖的默认窗口，也是没有相对范围时趋势图退回的窗口 */
@@ -51,7 +51,6 @@ export async function queryTraces(
       status_code: filter.statusCode,
       method: filter.method,
       sort: filter.sort,
-      problems: filter.problems,
       ...toTimeRangeQuery(range),
     },
     signal,
@@ -104,7 +103,25 @@ export async function getCorrelations(
 // 客户端计算函数 — 从已加载的真实数据派生
 // ============================================================
 
-/** 链路页顶上的四个数；service 为空时后端取请求最多的服务 */
-export async function getTracesOverview(clusterId: string, service: string, envGroup: string, range: TimeRangeParams, signal?: AbortSignal) {
-  return (await observeApi.getTracesOverview(clusterId, service, envGroup, toTimeRangeQuery(range), signal)).data;
+/** 接口清单；sort 不给时按一共占用的时间 */
+export async function getTraceOperations(clusterId: string, envGroup: string, sort: OperationSort, range: TimeRangeParams, signal?: AbortSignal) {
+  return (await observeApi.getTraceOperations(clusterId, { ...(envGroup ? { env_group: envGroup } : {}), ...(sort ? { sort } : {}), ...toTimeRangeQuery(range) }, signal)).data;
+}
+
+const operationParams = (o: OperationSubject, range: TimeRangeParams) => ({
+  service: o.service,
+  ...(o.namespace ? { namespace: o.namespace } : {}),
+  env: o.environment,
+  operation: o.name,
+  ...toTimeRangeQuery(range),
+});
+
+/** 一个接口的请求各花了多久 */
+export async function getOperationLatency(clusterId: string, operation: OperationSubject, range: TimeRangeParams, signal?: AbortSignal) {
+  return (await observeApi.getOperationLatency(clusterId, operationParams(operation, range), signal)).data;
+}
+
+/** 一个接口最慢的、失败的几个请求；给了 slice 时只要那一段耗时的 */
+export async function getOperationRequests(clusterId: string, operation: OperationSubject, slice: DurationSlice | null, range: TimeRangeParams, signal?: AbortSignal) {
+  return (await observeApi.getOperationRequests(clusterId, { ...operationParams(operation, range), ...(slice ? { min_ms: slice.fromMs, max_ms: slice.toMs } : {}) }, signal)).data;
 }

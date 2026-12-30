@@ -63,7 +63,7 @@ test.describe("400 宽", () => {
   });
 
   test("第一屏先看到结论：那句结论排在筛选前面，分区导航只占一行", async ({ page: p, app }) => {
-    for (const path of [paths.services(), paths.errors(), paths.traces(), paths.aiApps()]) {
+    for (const path of [paths.services(), paths.errors(), paths.aiApps()]) {
       await app.open(path);
       const line = (await p.locator(".ai-line").first().boundingBox())!;
       const bar = (await p.locator(".fbar").boundingBox())!;

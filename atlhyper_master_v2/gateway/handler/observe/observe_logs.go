@@ -146,13 +146,11 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	filter := model.LogsFilter{Service: q.Get("service"), Namespace: q.Get("namespace"), Level: q.Get("level"), Query: q.Get("query"), EnvGroup: q.Get("env_group")}
+	params.Service, params.Namespace, params.Level, params.Query, params.EnvGroup, params.Kind = q.Get("service"), q.Get("namespace"), q.Get("level"), q.Get("query"), q.Get("env_group"), kind
 	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
 		env := q.Get("env")
-		filter.Env = &env
+		params.Env = &env
 	}
-	filter.Kind = kind
-	applyLogsFilter(&params, filter)
 	params.Scope = q.Get("scope")
 	if err := params.Validate(); err != nil {
 		writeInvalidQuery(w, err.Error())
@@ -186,11 +184,6 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		view.Window = model.WindowLast(minutes, asOf) // 都没给：默认的 15 分钟
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": view})
-}
-
-// applyLogsFilter 柱图的筛选条件写进指令：柱图与日志页那句结论走这同一处（参数相同，落到同一份缓存）
-func applyLogsFilter(p *command.QueryLogsParams, f model.LogsFilter) {
-	p.Service, p.Namespace, p.Level, p.Query, p.Env, p.EnvGroup, p.Kind = f.Service, f.Namespace, f.Level, f.Query, f.Env, f.EnvGroup, f.Kind
 }
 
 // defaultLogsSince 不给时间时的 since（logmodel.DefaultWindow）

@@ -5,7 +5,6 @@ import { infraData } from "./data/infra";
 import { servicesData } from "./data/services";
 import { CLUSTER } from "./data/session";
 import { sloData } from "./data/slo";
-import { telemetryData } from "./data/telemetry";
 import { expectFits } from "./support/fits";
 import { addProbe } from "./support/page-checks";
 import { expect, test } from "./support/test";
@@ -35,10 +34,11 @@ test.describe("应用只送来一部分链路", () => {
     await expectFits(page);
   });
 
-  test("链路页：请求数旁边写着送来百分之几", async ({ page, app, t, backend }) => {
-    backend.on("GET /api/v2/observe/traces/overview", { ...telemetryData["GET /api/v2/observe/traces/overview"], sampling: SCALED });
-    await app.open(paths.traces({ name: "checkout", namespace: "shop", env: undefined }));
-    await expect(page.getByText(fill(t.ui.services.sampling.tag, { pct: 10 })).first()).toBeVisible();
+  test("链路页：只送来一部分链路的接口旁边写着送来百分之几", async ({ page, app, t }) => {
+    await app.open(paths.traces({ name: "recommendation-engine-worker", namespace: "shop", env: undefined }));
+    const row = page.locator(".op-table .tr-btn");
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText(fill(t.ui.services.sampling.tag, { pct: 10 }))).toBeVisible();
   });
 });
 

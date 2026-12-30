@@ -45,9 +45,6 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		if limit == 0 {
 			limit = 50
 		}
-		if p.Problem != "" {
-			return s.traceQueryRepo.ListProblemTraces(ctx, p, limit, p.SinceOr(5*time.Minute))
-		}
 		status := p.StatusCode
 		if p.StatusClass != "" { // 与 StatusCode 二选一（Validate 已核对）
 			status = p.StatusClass
@@ -74,6 +71,16 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 
 	case command.TraceListOperations:
 		return s.traceQueryRepo.ListOperations(ctx, p.SinceOr(15*time.Minute), start, end)
+
+	case command.TraceOperationLatency:
+		return s.traceQueryRepo.OperationLatency(ctx, p, p.SinceOr(15*time.Minute))
+
+	case command.TraceOperationRequests:
+		limit := p.Limit
+		if limit == 0 {
+			limit = 20
+		}
+		return s.traceQueryRepo.OperationRequests(ctx, p, limit, p.SinceOr(15*time.Minute))
 
 	case command.TraceHTTPStats:
 		return s.traceQueryRepo.GetHTTPStats(ctx, p.Service, p.Scope(), p.SinceOr(15*time.Minute), start, end)

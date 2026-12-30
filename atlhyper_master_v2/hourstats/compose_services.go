@@ -143,6 +143,19 @@ func operationsOf(g *gathered, w span) ([]apm.OperationStats, error) {
 	return out[:min(len(out), apm.MaxListOperations)], nil
 }
 
+// operationLatencyOf 一个接口各小时的统计，原样给（各份可以相加，由要的人合）
+func operationLatencyOf(g *gathered, p command.QueryTracesParams) []apm.RequestStats {
+	out, scope := []apm.RequestStats{}, p.Scope()
+	for _, h := range g.traces {
+		for i := range h.Operations {
+			if o := &h.Operations[i]; o.Service == p.Service && o.Operation == p.Operation && scope.Matches(o.Namespace, o.Environment) {
+				out = append(out, o.RequestStats)
+			}
+		}
+	}
+	return out
+}
+
 // bucketOf 一个整点落在哪一格（格从纪元算起，与 Agent 现查时的切法相同）
 func bucketOf(hour, step int64) int64 { return hour - hour%step }
 

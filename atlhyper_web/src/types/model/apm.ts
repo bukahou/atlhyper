@@ -117,8 +117,6 @@ export interface TraceSummary {
   hasError: boolean;
   /** 出的错全是调用方的问题（4xx、AI 调工具被退回重来的） */
   errorClass?: "client";
-  /** 经过的服务里有一个比它平时最慢的时候还慢（只在没选服务的列表里判） */
-  slowerThanUsual: boolean;
   errorType?: string;
   errorMessage?: string;
   timestamp: string; // ISO 8601

@@ -93,6 +93,9 @@ func traceQuestion(p command.QueryTracesParams, now time.Time) *question {
 	case command.TraceListOperations:
 		q.parts = []string{apm.HourPartOperations}
 		q.answer = func(h *gathered) (any, error) { return operationsOf(h, w) }
+	case command.TraceOperationLatency:
+		q.parts = []string{apm.HourPartOperations}
+		q.answer = func(h *gathered) (any, error) { return operationLatencyOf(h, p), nil }
 	case command.TraceTopology:
 		q.parts = []string{apm.HourPartServices, apm.HourPartCalls}
 		q.answer = func(h *gathered) (any, error) { return topologyOf(h, w) }

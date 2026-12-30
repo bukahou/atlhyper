@@ -185,16 +185,22 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 				return anyOf(trace.ListTraces(ctx, service, apm.ServiceScope{EnvGroup: group}, "", 0, 50, lastHour, "", "", "", "", ""))
 			}},
 		},
-		"NewTraceQueryRepository.ListProblemTraces": {
+		"NewTraceQueryRepository.OperationLatency": {
 			{run: func(ctx context.Context) (any, error) {
-				return anyOf(trace.ListProblemTraces(ctx, command.QueryTracesParams{Env: &prod, MinDurationMs: 1, TraceProblemParams: command.TraceProblemParams{Problem: command.TraceProblemFailed}}, 10, lastHour))
+				return anyOf(trace.OperationLatency(ctx, command.QueryTracesParams{Service: service, Namespace: namespace, Env: &prod, Operation: "POST /orders"}, lastHour))
 			}},
 			{run: func(ctx context.Context) (any, error) {
-				slow := []command.TraceSlowLine{{Namespace: namespace, Service: service, Env: environment, Ms: 1}}
-				return anyOf(trace.ListProblemTraces(ctx, command.QueryTracesParams{TraceProblemParams: command.TraceProblemParams{Problem: command.TraceProblemSlow, SlowOver: slow}}, 10, lastHour))
+				return anyOf(trace.OperationLatency(ctx, command.QueryTracesParams{Service: service, EnvGroup: group, Operation: "POST /orders", TimeWindow: command.TimeWindow{StartTime: start, EndTime: end}}, lastHour))
+			}},
+		},
+		"NewTraceQueryRepository.OperationRequests": {
+			{run: func(ctx context.Context) (any, error) {
+				return anyOf(trace.OperationRequests(ctx, command.QueryTracesParams{Service: service, Namespace: namespace, Env: &prod, Operation: "POST /orders", MinDurationMs: 1,
+					TraceOperationParams: command.TraceOperationParams{MaxDurationMs: 3_600_000}}, 10, lastHour))
 			}},
 			{run: func(ctx context.Context) (any, error) {
-				return anyOf(trace.ListProblemTraces(ctx, command.QueryTracesParams{EnvGroup: group, TraceProblemParams: command.TraceProblemParams{Problem: command.TraceProblemFailed}}, 10, lastHour))
+				return anyOf(trace.OperationRequests(ctx, command.QueryTracesParams{Service: service, EnvGroup: group, Operation: "POST /orders", TimeWindow: command.TimeWindow{StartTime: start, EndTime: end},
+					TraceOperationParams: command.TraceOperationParams{FailedOnly: true}}, 10, lastHour))
 			}},
 		},
 		"NewTraceQueryRepository.GetTraceDetail": one(func(ctx context.Context) (any, error) { return anyOf(trace.GetTraceDetail(ctx, traceID)) }),
@@ -266,6 +272,9 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 			{run: func(ctx context.Context) (any, error) {
 				return anyOf(logs.QueryLogs(ctx, repository.LogQueryOptions{EnvGroup: group, Limit: 20, Since: lastHour}))
 			}},
+			{run: func(ctx context.Context) (any, error) { // 只看容器输出：没有服务名的那些
+				return anyOf(logs.QueryLogs(ctx, repository.LogQueryOptions{ContainerOnly: true, Limit: 20, Since: lastHour}))
+			}},
 		},
 		"NewLogQueryRepository.QueryHistogram": {
 			{run: func(ctx context.Context) (any, error) {
@@ -276,6 +285,9 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 			}},
 			{run: func(ctx context.Context) (any, error) {
 				return anyOf(logs.QueryHistogram(ctx, repository.LogQueryOptions{EnvGroup: group, Since: lastHour}))
+			}},
+			{run: func(ctx context.Context) (any, error) {
+				return anyOf(logs.QueryHistogram(ctx, repository.LogQueryOptions{ContainerOnly: true, Since: lastHour}))
 			}},
 		},
 		"NewLogQueryRepository.GetSummary": one(func(ctx context.Context) (any, error) { return anyOf(logs.GetSummary(ctx)) }),

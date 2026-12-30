@@ -24,3 +24,14 @@ func sharesServiceName(rows []apm.APMService, service string, scope apm.ServiceS
 	}
 	return false
 }
+
+// traceList 链路列表：快照直读与经指令通道同一种形状
+type traceList struct {
+	Traces []apm.TraceSummary `json:"traces"`
+	Total  int                `json:"total"`
+}
+
+type traceListResponse struct {
+	Message string    `json:"message"`
+	Data    traceList `json:"data"`
+}

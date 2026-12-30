@@ -2,7 +2,6 @@ package observe
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +14,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -55,36 +53,6 @@ func TestInsightWindow_SameParamsAsPage(t *testing.T) {
 		t.Errorf("服务统计：页面 %v\n结论 %v", page.sent, ins.sent)
 	}
 
-	page = &paramsOps{}
-	req := httptest.NewRequest(http.MethodGet, "/x?cluster_id=c1&since=7d", nil)
-	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{}))
-	NewObserveHandler(page, nil).LogsHistogram(httptest.NewRecorder(), req)
-	ins = &paramsOps{}
-	if _, err := NewObserveHandler(ins, nil).LogsIn(context.Background(), "c1", command.TimeWindow{Since: "7d"}, model.LogsFilter{}); err != nil {
-		t.Fatal(err)
-	}
-	pj, _ := json.Marshal(page.sent)
-	ij, _ := json.Marshal(ins.sent)
-	if len(page.sent) != 1 || string(pj) != string(ij) {
-		t.Errorf("日志条数：页面 %s\n结论 %s", pj, ij)
-	}
-
-	// 带了筛选（服务、命名空间、级别、关键词、环境）：同样与柱图一组参数
-	page = &paramsOps{}
-	req = httptest.NewRequest(http.MethodGet, "/x?cluster_id=c1&since=7d&service=checkout&namespace=shop&level=ERROR&query=timeout&env=prod", nil)
-	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleViewer}))
-	NewObserveHandler(page, nil).LogsHistogram(httptest.NewRecorder(), req)
-	ins = &paramsOps{}
-	prod := "prod"
-	f := model.LogsFilter{Service: "checkout", Namespace: "shop", Level: "ERROR", Query: "timeout", Env: &prod, Kind: command.LogKindApp} // 网关按 1 级的权限给的
-	if _, err := NewObserveHandler(ins, nil).LogsIn(context.Background(), "c1", command.TimeWindow{Since: "7d"}, f); err != nil {
-		t.Fatal(err)
-	}
-	pj, _ = json.Marshal(page.sent)
-	ij, _ = json.Marshal(ins.sent)
-	if len(page.sent) != 1 || string(pj) != string(ij) {
-		t.Errorf("带筛选的日志条数：页面 %s\n结论 %s", pj, ij)
-	}
 }
 
 // subActions 发出的查询的子动作与窗口

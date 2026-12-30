@@ -28,7 +28,7 @@ function withoutTelemetry(backend: FakeBackend) {
   signals(backend, "not_installed");
   const failing = (status: number, code: string) => (() => new Failure(status, { error: "no telemetry", code } as never)) as never;
   for (const key of ["GET /api/v2/observe/services", "GET /api/v2/observe/services/{namespace}/{name}", "GET /api/v2/observe/logs/histogram", "POST /api/v2/observe/logs/query"] as RouteKey[]) backend.on(key, failing(409, "not_configured"));
-  for (const key of ["GET /api/v2/observe/logs/summary", "GET /api/v2/observe/traces/overview"] as RouteKey[]) backend.on(key, failing(404, "no_snapshot"));
+  for (const key of ["GET /api/v2/observe/logs/summary", "GET /api/v2/observe/traces/operations"] as RouteKey[]) backend.on(key, failing(404, "no_snapshot"));
   backend.on("GET /api/v2/errors", failing(502, "upstream_unavailable"));
 
   const nodes = infraData["GET /api/v2/observe/metrics/nodes"];

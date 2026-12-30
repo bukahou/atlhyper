@@ -27,7 +27,8 @@ type QueryTracesParams struct {
 	Env *string `json:"env,omitempty"`
 	// EnvGroup list_traces / correlations：只看这一组环境的（apm.EnvGroupOf，production 也管着 prod 与没有写环境的）；空 = 不按组筛。
 	// 旧版 Station 不认这一项（按全部环境查）
-	EnvGroup      string  `json:"env_group,omitempty"`
+	EnvGroup string `json:"env_group,omitempty"`
+	// Operation 接口（操作名）；operation_latency / operation_requests 必填
 	Operation     string  `json:"operation,omitempty"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty"`
 	Limit         int     `json:"limit,omitempty"`
@@ -63,8 +64,8 @@ type QueryTracesParams struct {
 	Entry string `json:"entry,omitempty"`
 	// NoRequests error_groups：不要各服务的入口请求数（主控自己有）；旧版 Agent 不认，照样带
 	NoRequests bool `json:"no_requests,omitempty"`
-	// 以下只给 list_traces 用：只要有问题的那几条
-	TraceProblemParams
+	// 以下只给 operation_requests 用
+	TraceOperationParams
 	// 以下只给 hour_stats 用
 	HourStatsParams
 }
@@ -127,7 +128,7 @@ func (p QueryTracesParams) Validate() error {
 	if err := p.TimeWindow.validate(); err != nil {
 		return err
 	}
-	if err := p.TraceProblemParams.validate(action); err != nil {
+	if err := p.validateOperation(action); err != nil {
 		return err
 	}
 	if action == TraceHourStats {
