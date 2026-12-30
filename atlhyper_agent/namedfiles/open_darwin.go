@@ -1,7 +1,6 @@
 package namedfiles
 
 import (
-	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,8 +15,7 @@ import (
 //
 //	O_NOFOLLOW_ANY  open(2)：路径里有一层是软链接就打不开。先把软链接解析掉，再照解析好的打开，中间被换成软链接的打不开
 //	F_GETPATH       fcntl(2)：打开着的真的是哪一个，由内核说
-//	/dev/fd/N       fd(4)：打开它就是 dup 已经打开的那一个，不再按路径去找。读到哪了两边共用，所以每次读都要自己从头指好位置，接收器就是这样读的。
-//	                同一个 N 在内核里是全机器共用的一个节点，别的程序也在看自己的那个 N 时会互相打不开：换到没有人用的大号码上，还打不开的再换
+//	/dev/fd/N       fd(4)：打开它就是 dup 已经打开的那一个，不再按路径去找。读到哪了两边共用，所以每次读都要自己从头指好位置，接收器就是这样读的
 
 // openChecked 设备、管道只看一眼，不打开：打开了才知道是不是的话，已经碰到它们了
 func openChecked(path string) (*held, error) {
@@ -57,36 +55,6 @@ func openReal(real string, mode int) (*os.File, error) {
 
 // byNumber 顺着它打开的一定是已经打开的那一个
 func byNumber(file *os.File) string { return "/dev/fd/" + strconv.Itoa(int(file.Fd())) }
-
-// 给接收器的号码从这一段里随便挑：平常的程序用的都是很小的号码
-const lowestNumber, numbers = 1000, 8000
-
-// renumber 换成一个大号码；换不了的（同时开几个文件的上限太低）照用原来的
-func renumber(file *os.File) *os.File {
-	number, err := unix.FcntlInt(file.Fd(), unix.F_DUPFD_CLOEXEC, lowestNumber+rand.IntN(numbers))
-	if err != nil {
-		return file
-	}
-	_ = unix.SetNonblock(number, false) // 只在打开的那一下有用；留着的话文件每长一点都会来叫醒我们
-	defer file.Close()
-	return os.NewFile(uintptr(number), file.Name())
-}
-
-// reaches 接收器顺着 link 打不打得开 h
-func reaches(link string, h *held) bool {
-	for range 5 {
-		file, err := os.Open(link)
-		if err != nil {
-			continue
-		}
-		info, err := file.Stat()
-		_ = file.Close()
-		if err == nil && os.SameFile(info, h.info) {
-			return true
-		}
-	}
-	return false
-}
 
 // nameBuffer 内核把名字写在这里。放在全局：地址是当成整数交出去的，不能在栈上
 var nameBuffer struct {

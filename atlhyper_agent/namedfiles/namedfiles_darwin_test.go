@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -99,7 +100,7 @@ func TestMac_NoLinkAnywhere(t *testing.T) {
 }
 
 // contend 另起一个程序，一直看它自己的同一个号码的 /dev/fd/N（里面是一个管道）
-func contend(t *testing.T, number int) (stop func()) {
+func contend(t *testing.T, number int) *exec.Cmd {
 	t.Helper()
 	const program = `pipe(R, W); dup2(fileno(R), $ARGV[0]) or die; print "ready\n"; close(STDOUT); while (1) { stat("/dev/fd/$ARGV[0]") }`
 	other := exec.CommandContext(t.Context(), "/bin/sh", "-c", `ulimit -n 10240; exec /usr/bin/perl -MPOSIX -e "$0" "$1"`, program, strconv.Itoa(number))
@@ -113,7 +114,7 @@ func contend(t *testing.T, number int) (stop func()) {
 	if text, err := io.ReadAll(said); err != nil || string(text) != "ready\n" {
 		t.Fatalf("另一个程序没有跑起来：%q %v", text, err)
 	}
-	return func() { _ = other.Process.Kill(); _ = other.Wait() }
+	return other
 }
 
 // openFor 一直打开，过了 wait 停；内容不对当场算失败
@@ -130,58 +131,21 @@ func openFor(t *testing.T, path, want string, wait time.Duration) (tried, refuse
 	return tried, refused
 }
 
-// 接收器顺着给它的那条路打不开了：放开，下一次看的时候换一个号码，又打得开
-func TestMac_ChangesTheNumber(t *testing.T) {
-	root := tree(t, "app/a.log")
-	path := root + "/app/a.log"
-	g := gateFor(t, Draw([]string{path}))
-	g.Want([]string{path})
-	before, given := int(g.held[path].file.Fd()), filepath.Join(g.dir, path)
-	if before < lowestNumber {
-		t.Errorf("还在用 %d 这个小号码", before)
-	}
-	link(t, "/dev/fd/9999", given) // 那个号码现在打不开
-	if g.look(); g.held[path] != nil || g.states[0].State != machine.ReadDenied {
-		t.Errorf("打不开也当成好好的：%v", g.states)
-	}
-	g.look()
-	if content, err := fromStart(given); err != nil || content != "app/a.log" || g.states[0].State != machine.ReadOK || int(g.held[path].file.Fd()) == before {
-		t.Errorf("没有换号码：%q %v %v", content, err, g.states)
-	}
-}
-
-// 别的程序一直在看同一个号码，两边会互相打不开（先在一个平常的小号码上抢到过才算试了）：给接收器的读得到，内容始终是我们自己的那一个
+// 同一个号码的 /dev/fd/N 在内核里是全机器共用的一个节点。别的程序一直在看它自己的那一个：我们的照样打得开，内容始终是自己的
 func TestMac_OthersUseTheSameNumber(t *testing.T) {
 	root := tree(t, "app/a.log")
 	path := root + "/app/a.log"
-	plain, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer plain.Close()
-	stop := contend(t, int(plain.Fd()))
-	tried, refused := openFor(t, byNumber(plain), "app/a.log", 2*time.Second)
-	stop()
-	t.Logf("小号码 %d：打开 %d 次，打不开 %d 次", plain.Fd(), tried, refused)
-	if refused == 0 {
-		t.Skip("没有抢到，等于没有试")
-	}
 	g := gateFor(t, Draw([]string{path}))
 	g.Want([]string{path})
-	before := int(g.held[path].file.Fd())
-	defer contend(t, before)()
-	given := filepath.Join(g.dir, path)
-	tried, refused = openFor(t, given, "app/a.log", 2*time.Second)
-	t.Logf("给接收器的 %d：打开 %d 次，打不开 %d 次", before, tried, refused)
-	for range 20 {
-		g.look()
+	number := int(g.held[path].file.Fd())
+	other := contend(t, number)
+	defer func() { _ = other.Process.Kill(); _ = other.Wait() }()
+	tried, refused := openFor(t, filepath.Join(g.dir, path), "app/a.log", 3*time.Second)
+	t.Logf("抢着 %d 的时候，打开 %d 次，打不开 %d 次", number, tried, refused)
+	if err := other.Process.Signal(syscall.Signal(0)); err != nil {
+		t.Errorf("另一个程序早就停了，等于没有试：%v", err)
 	}
-	if g.held[path] == nil {
-		t.Fatalf("一直给不出去：%v", g.states)
-	}
-	tried, refused = openFor(t, given, "app/a.log", 2*time.Second)
-	t.Logf("看过二十次以后是 %d：打开 %d 次，打不开 %d 次", g.held[path].file.Fd(), tried, refused)
-	if refused > tried/100 {
-		t.Error("还是常常打不开")
+	if refused > tried/100 || int(g.held[path].file.Fd()) != number { // 后一半让 g 活到这里：它被回收时会关掉占着的文件
+		t.Error("常常打不开")
 	}
 }
