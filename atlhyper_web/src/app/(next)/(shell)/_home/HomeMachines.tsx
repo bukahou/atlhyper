@@ -42,7 +42,7 @@ export function HomeMachines({ clusterId, className }: { clusterId: string; clas
                   { key: "name", header: h.machine, width: "minmax(120px,1.3fr)" },
                   { key: "cpu", header: "CPU", width: "minmax(76px,1fr)" },
                   { key: "memory", header: h.memory, width: "minmax(76px,1fr)" },
-                  { key: "disk", header: h.disk, width: "minmax(76px,1fr)" },
+                  { key: "disk", header: t.ui.infra.node.gauges.names.disk, width: "minmax(76px,1fr)" },
                 ]}
                 rows={d.machines.slice(0, SHOWN).map((m) => ({
                   key: `${m.outside}/${m.name}`,
