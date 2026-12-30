@@ -1,6 +1,9 @@
-// AtlHyper Agent 入口程序：每台机器一个，读这台机器的情况推给 Station。
+// AtlHyper Agent 入口程序：每台机器一个，读这台机器的情况往外送。
 //
-// 没有参数，配置都来自环境变量，见 atlhyper_station/config/agent_collector.go。
+//	atlhyper-agent          集群里的一台节点，推给 Station；配置都来自环境变量，见 atlhyper_station/config/agent_collector.go
+//	atlhyper-agent machine  不在 K8s 里的一台机器，送给主控；由安装脚本装成 systemd 的服务，见 atlhyper_agent/outside
+//	atlhyper-agent version  是哪一版
+//
 // 和 atlhyper_agent_v2 不是一回事：那是 Station 的壳。
 package main
 
@@ -8,17 +11,39 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	agent "AtlHyper/atlhyper_agent"
+	"AtlHyper/atlhyper_agent/outside"
+	"AtlHyper/common/buildinfo"
 )
 
 func main() {
-	if len(os.Args) > 1 {
-		fmt.Fprintf(os.Stderr, "不认识的参数 %q：atlhyper-agent 没有参数，配置都来自环境变量\n", os.Args[1])
+	var err error
+	switch args := os.Args[1:]; {
+	case len(args) == 0:
+		err = agent.RunFromEnv(context.Background())
+	case len(args) == 1 && args[0] == "machine":
+		err = runOutside()
+	case len(args) == 1 && args[0] == "version":
+		fmt.Println(buildinfo.Version())
+	default:
+		fmt.Fprintf(os.Stderr, "不认识的参数 %q：只有 machine 与 version，配置都来自环境变量\n", args)
 		os.Exit(2)
 	}
-	if err := agent.RunFromEnv(context.Background()); err != nil {
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "Agent 退出：", err)
 		os.Exit(1)
 	}
+}
+
+func runOutside() error {
+	settings, err := outside.LoadSettings()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	return outside.Run(ctx, settings)
 }

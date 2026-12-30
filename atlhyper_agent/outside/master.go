@@ -1,0 +1,68 @@
+package outside
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"AtlHyper/common/buildinfo"
+	"AtlHyper/model_v3/machine"
+)
+
+const (
+	askTimeout = 20 * time.Second
+	maxAnswer  = 64 << 10
+)
+
+// master 主控：问收什么，报现在怎样。数据由采集器自己送
+type master struct {
+	address, token string
+	client         *http.Client
+}
+
+func newMaster(address, token string) *master {
+	return &master{address: strings.TrimRight(address, "/"), token: token, client: &http.Client{Timeout: askTimeout}}
+}
+
+// plan 现在要收什么
+func (m *master) plan(ctx context.Context) (machine.Plan, error) {
+	answer, err := m.do(ctx, http.MethodGet, machine.PlanPath, nil)
+	if err != nil {
+		return machine.Plan{}, err
+	}
+	return machine.ParsePlan(answer)
+}
+
+// report 报现在怎样
+func (m *master) report(ctx context.Context, report string) error {
+	_, err := m.do(ctx, http.MethodPost, machine.ReportPath, strings.NewReader(report))
+	return err
+}
+
+func (m *master) do(ctx context.Context, method, path string, body io.Reader) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, method, m.address+path, body)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+m.token)
+	req.Header.Set("User-Agent", "atlhyper-agent/"+buildinfo.Version())
+	if body != nil {
+		req.Header.Set("Content-Type", "text/plain")
+	}
+	resp, err := m.client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+	if err != nil {
+		return "", err
+	}
+	if resp.StatusCode/100 != 2 {
+		return "", fmt.Errorf("主控对 %s 回了 %s", path, resp.Status)
+	}
+	return string(answer), nil
+}
