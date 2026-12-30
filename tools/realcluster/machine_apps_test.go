@@ -97,6 +97,15 @@ func (m *outsideMachine) sendToApps() {
 }
 
 func (m *outsideMachine) appsArrive(t *testing.T) {
+	defer func() {
+		if !t.Failed() {
+			return
+		}
+		for _, args := range [][]string{{"get", "pods", "--output", "wide"}, {"describe", "pods", "--selector", "app=orders"}, {"logs", "--selector", "app=orders", "--all-containers", "--prefix", "--tail=200"}} {
+			out, _ := exec.Command("kubectl", append([]string{"--namespace", "shop"}, args...)...).CombinedOutput()
+			t.Logf("集群里的 orders：kubectl %s\n%s", args[0], out)
+		}
+	}()
 	find := func(view model.ServiceListView, namespace, name string) *model.ServiceRow {
 		if i := slices.IndexFunc(view.Items, func(r model.ServiceRow) bool { return r.Namespace == namespace && r.Name == name }); i >= 0 {
 			return &view.Items[i]
