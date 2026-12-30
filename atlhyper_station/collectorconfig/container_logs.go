@@ -12,7 +12,7 @@ import (
 const containerLogsDir = "/var/log/pods"
 
 const (
-	// containerLogPoll 多久看一次有没有新的行。Station 攒批本来就等 5 秒，看得再勤也不会早入库；
+	// containerLogPoll 多久看一次有没有新的行。Station 攒批本来就等 15 秒（flushEvery），看得再勤也不会早入库；
 	// 每看一次都要把各个文件打开一遍、把读到哪了写一遍
 	containerLogPoll = time.Second
 

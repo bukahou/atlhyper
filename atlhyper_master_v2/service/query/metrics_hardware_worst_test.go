@@ -100,3 +100,42 @@ func TestResolveTempLimits_MaxOnlyKeepsWarnBand(t *testing.T) {
 		}
 	}
 }
+
+// 一块 NVMe 会报好几个温度：temp1 是整盘的，后面几个是盘里某个点的，更热、也不报自己的上限。
+// 有几个由型号决定，拿它们比就是拿不同的东西比
+func nvmeWithInnerPoints(whole, inner float64) []metrics.TempSensor {
+	return []metrics.TempSensor{
+		{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp1", CurrentC: whole, MaxC: 81, CritC: 82},
+		{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp2", CurrentC: whole},
+		{Chip: "nvme_nvme0", ChipName: "nvme", Sensor: "temp3", CurrentC: inner},
+	}
+}
+
+func TestTempCell_NVMeUsesWholeDisk(t *testing.T) {
+	cell := tempCell(nvmeWithInnerPoints(62, 72), metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk)
+	if cell == nil || cell.Value != 62 || cell.Max != 81 || cell.Status != model.HardwareGood {
+		t.Errorf("要整盘的 62°C、上限 81，得到 %+v", cell)
+	}
+	hot := tempCell(nvmeWithInnerPoints(81.5, 90), metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk)
+	if hot == nil || hot.Value != 81.5 || hot.Status != model.HardwareWarn {
+		t.Errorf("整盘过了它自己的上限要提醒，得到 %+v", hot)
+	}
+}
+
+// 没有整盘那一个时，有什么用什么；两块盘各看各的
+func TestTempCell_NVMeWithoutWholeDisk(t *testing.T) {
+	sensors := append(nvmeWithInnerPoints(50, 60), metrics.TempSensor{Chip: "nvme_nvme1", ChipName: "nvme", Sensor: "temp2", CurrentC: 55})
+	cell := tempCell(sensors, metrics.TempClassDisk, thresholdsFor(metrics.ProfileDesk).disk)
+	if cell == nil || cell.Value != 55 || cell.Label != "nvme1" {
+		t.Errorf("要 nvme1 的 55°C，得到 %+v", cell)
+	}
+}
+
+// 节点详情里逐个列出来的，盘里的点照这块盘自己的上限判，不照通用的
+func TestSensorCells_InnerPointsUseDiskLimits(t *testing.T) {
+	for _, c := range sensorCells(nvmeWithInnerPoints(62, 72), thresholdsFor(metrics.ProfileDesk)) {
+		if c.Max != 81 || c.Crit != 82 || c.Status != model.HardwareGood {
+			t.Errorf("%s：上限 %v/%v、%s，要 81/82、正常", c.Sensor, c.Max, c.Crit, c.Status)
+		}
+	}
+}

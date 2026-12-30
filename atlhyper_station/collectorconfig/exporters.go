@@ -52,17 +52,20 @@ type writingBatch struct {
 const passwordFromEnv = "${env:CLICKHOUSE_PASSWORD}"
 
 const (
-	// eventBatch / eventFlush 链路与日志攒成多大一批、最多等多久
-	eventBatch = 512
-	eventFlush = 5 * time.Second
-
-	// metricBatch / metricFlush 指标与抓取的间隔（15 秒）对齐：批的大小写到一个周期装不满，完全由时间决定，每 15 秒写一批。
+	// flushEvery 多久写一次库，与抓取的间隔（15 秒）对齐。eventBatch / metricBatch 一批攒够多少条就不等了：
+	// 写到平时一个周期装不满，由时间决定。
 	//
-	// 和链路、日志一样攒（512 条、5 秒）时，一个周期的指标会被切成好几个很小的写入，ClickHouse 每次都要拿它与已有的
-	// 大块重新合并：合并的选择对远小于 5 MiB 的块不设防，写进几百行就把几十万行重写一遍，CPU 长期被合并占着。
-	// 代价是数据晚到最多约 30 秒；Agent 最短的查询窗口是 2 分钟，不受影响。
+	// 写得碎，ClickHouse 每次都要拿这几行与已有的大块重新合并：合并的选择对远小于 5 MiB 的块不设防，
+	// 写进几百行就把几十万行重写一遍，盘与 CPU 长期被合并占着。每 5 秒写一次链路时，盘上写的是数据本身的几十倍。
+	// 代价是数据晚到最多约 30 秒；Agent 最短的查询窗口是 2 分钟，检测给的到齐时限是 1 分钟（arrivesWithin），不受影响。
+	//
+	// 链路与日志的一批比指标小：一行日志最长 48 KiB（containerLogLine），8192 行一次写进去太大
+	flushEvery  = 15 * time.Second
+	eventBatch  = 2048
 	metricBatch = 8192
-	metricFlush = 15 * time.Second
+
+	// queuedPerBatch 设置里排队的长度按批给，一批算这么多条。与一次写多少条无关：改写库的攒法 ⛔ 不能连着改掉排队占的内存
+	queuedPerBatch = 512
 
 	// metricPointsPerSpan 队列里指标的条数放宽到几倍：一个数据点比一条链路、一条日志小得多
 	metricPointsPerSpan = 4
@@ -76,12 +79,11 @@ const (
 
 // storeEvents 链路与日志；storeMetrics 指标。分成两个导出：攒批的大小不一样，各排各的队
 func storeEvents(p ClickHouseParams, q QueueParams) clickhouseExporter {
-	return storeInClickHouse(p, q, q.Size*eventBatch, writingBatch{FlushTimeout: shortDuration(eventFlush), MinSize: eventBatch})
+	return storeInClickHouse(p, q, q.Size*queuedPerBatch, eventBatch)
 }
 
 func storeMetrics(p ClickHouseParams, q QueueParams) clickhouseExporter {
-	items := max(q.Size*eventBatch*metricPointsPerSpan, metricBatch) // 队列要装得下一批，否则采集器拒绝启动
-	return storeInClickHouse(p, q, items, writingBatch{FlushTimeout: shortDuration(metricFlush), MinSize: metricBatch})
+	return storeInClickHouse(p, q, q.Size*queuedPerBatch*metricPointsPerSpan, metricBatch)
 }
 
 // storeInClickHouse 写进 ClickHouse。表由它自己建，表名是 Agent 的查询里写着的。
@@ -90,7 +92,7 @@ func storeMetrics(p ClickHouseParams, q QueueParams) clickhouseExporter {
 //   - 队列满了就挡住：发送方等着，到了它自己的时限算这次没送成，由它重发。每台机器上的采集器据此把节点指标攒着、
 //     把日志停在文件里；收下再丢的话它们以为送到了。应用那边等的是 SDK 的后台线程，不是应用的请求，见 README。
 //   - 攒批也在这里做、不在前面单独一步：单独一步收下就算完，后面写没写进去不会告诉发送方。
-func storeInClickHouse(p ClickHouseParams, q QueueParams, items int, batch writingBatch) clickhouseExporter {
+func storeInClickHouse(p ClickHouseParams, q QueueParams, queued, batch int) clickhouseExporter {
 	options := url.Values{"dial_timeout": {"10s"}, "compress": {"lz4"}}
 	address := url.URL{Scheme: "tcp", Host: p.Address, RawQuery: options.Encode()}
 	exporter := clickhouseExporter{
@@ -101,8 +103,12 @@ func storeInClickHouse(p ClickHouseParams, q QueueParams, items int, batch writi
 		LogsTable:    "otel_logs",
 		TTL:          shortDuration(p.Retention),
 		Retry:        retryPolicy{Enabled: true, InitialInterval: "5s", MaxInterval: "30s", MaxElapsedTime: shortDuration(writeRetryLimit)},
-		Queue:        writingQueue{Sizer: "items", Size: items, Consumers: q.Consumers, BlockOnOverflow: true, Batch: batch},
-		Timeout:      "10s",
+		Queue: writingQueue{
+			Sizer: "items", Size: max(queued, batch), // 队列要装得下一批，否则采集器拒绝启动
+			Consumers: q.Consumers, BlockOnOverflow: true,
+			Batch: writingBatch{FlushTimeout: shortDuration(flushEvery), MinSize: batch},
+		},
+		Timeout: "10s",
 	}
 	if p.Username != "" {
 		exporter.Username, exporter.Password = literal(p.Username), passwordFromEnv

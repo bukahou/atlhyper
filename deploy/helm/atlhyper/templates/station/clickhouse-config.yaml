@@ -29,12 +29,14 @@ data:
       <uncompressed_cache_size>0</uncompressed_cache_size>
 
       <!-- ClickHouse 自己的日志表默认没有保留期、按每条查询写多行，占的盘会远超业务数据。
-           关掉不看的；metric_log 每秒一行近千列，占地不大，合并时的写盘量却是最大的一项。
+           关掉不看的；metric_log 每秒一行近千列、asynchronous_insert_log 每写一次库记一行，
+           占地不大，每 7.5 秒落一次盘、再合并，写盘的量却排在最前面。
            ⚠️ 同一张表 ⛔ 不能既 remove 又在下面定义：后者会把它重新开回来 -->
       <processors_profile_log remove="remove"/>
       <trace_log remove="remove"/>
       <metric_log remove="remove"/>
       <asynchronous_metric_log remove="remove"/>
+      <asynchronous_insert_log remove="remove"/>
       <!-- 排查问题要用的留三天 -->
       <query_log>
         <database>system</database>
@@ -46,7 +48,8 @@ data:
         <database>system</database>
         <table>part_log</table>
         <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
-        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+        <!-- 每新增、合并一次都记一行：落得勤，它自己就成了写得最多的几张表之一 -->
+        <flush_interval_milliseconds>60000</flush_interval_milliseconds>
       </part_log>
 
       <mysql_port remove="remove"/>

@@ -105,11 +105,16 @@ func usageCell(pct float64) *model.HardwareUsageCell {
 //
 // 不能只取最热：同一类里各传感器的健康线可以相差 30°C 以上（机械盘 50 / NVMe 84），
 // 55°C 已超线的机械盘会藏在 58°C 仍正常的 NVMe 后面，格子和 overall 一起显示绿色。
+//
+// 一块 NVMe 只看整盘的那一个（wholeDisk）：盘里各点报几个、热多少由型号决定，也不报自己的上限，几台放在一起比不出什么。
 func tempCell(sensors []metrics.TempSensor, class metrics.TempSensorClass, fallback tempThreshold) *model.HardwareTempCell {
 	var pick *model.HardwareTempCell
 	for i := range sensors {
 		s := sensors[i]
 		if s.Class() != class {
+			continue
+		}
+		if whole := wholeDisk(sensors, s); whole != nil && whole.Sensor != s.Sensor {
 			continue
 		}
 		max, crit := resolveTempLimits(s.MaxC, s.CritC, fallback)
@@ -125,6 +130,22 @@ func tempCell(sensors []metrics.TempSensor, class metrics.TempSensorClass, fallb
 		}
 	}
 	return pick
+}
+
+// wholeDiskSensor NVMe 的几个温度里表示整盘的那一个（规范里的 Composite Temperature），其余是盘里各点的
+const wholeDiskSensor = "temp1"
+
+// wholeDisk s 所在的那块盘整盘的温度；不是盘、或者这块盘没报整盘的 → nil
+func wholeDisk(sensors []metrics.TempSensor, s metrics.TempSensor) *metrics.TempSensor {
+	if s.Class() != metrics.TempClassDisk {
+		return nil
+	}
+	for i := range sensors {
+		if sensors[i].Chip == s.Chip && sensors[i].Sensor == wholeDiskSensor {
+			return &sensors[i]
+		}
+	}
+	return nil
 }
 
 // moreConcerning a 是否比 b 更需要关注：状态更差优先，同档比温度
@@ -181,6 +202,9 @@ func sensorCells(sensors []metrics.TempSensor, th profileThresholds) []model.Har
 	for _, s := range sensors {
 		class := s.Class()
 		max, crit := resolveTempLimits(s.MaxC, s.CritC, fallbackFor(class, th))
+		if whole := wholeDisk(sensors, s); whole != nil && s.MaxC <= 0 && s.CritC <= 0 { // 盘里的点没有自己的上限，用整盘的
+			max, crit = resolveTempLimits(whole.MaxC, whole.CritC, fallbackFor(class, th))
+		}
 		cell := model.HardwareSensorCell{
 			Label:  sensorLabel(s, class),
 			Sensor: s.Sensor,

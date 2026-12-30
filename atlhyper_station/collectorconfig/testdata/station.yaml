@@ -640,8 +640,8 @@ exporters:
       max_interval: 30s
     sending_queue:
       batch:
-        flush_timeout: 5s
-        min_size: 512
+        flush_timeout: 15s
+        min_size: 2048
       block_on_overflow: true
       num_consumers: 2
       queue_size: 20480
@@ -682,8 +682,8 @@ exporters:
       max_interval: 30s
     sending_queue:
       batch:
-        flush_timeout: 5s
-        min_size: 512
+        flush_timeout: 15s
+        min_size: 2048
       block_on_overflow: true
       num_consumers: 2
       queue_size: 20480
@@ -709,8 +709,8 @@ exporters:
       num_consumers: 20
       block_on_overflow: true
       batch:
-        flush_timeout: 5s
-        min_size: 512
+        flush_timeout: 15s
+        min_size: 2048
     timeout: 10s
   clickhouse/metrics:
     endpoint: tcp://127.0.0.1:9000?dial_timeout=10s&compress=lz4

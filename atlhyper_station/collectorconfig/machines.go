@@ -91,7 +91,7 @@ func addMachineLogs(c *config, p StationParams) {
 		{Key: "host.id", FromContext: fromHeader(machineintake.HeaderID), Action: "upsert"},
 	}}
 	c.Processors[processorMachineLogLevel] = transform{ErrorMode: silentErrors, Logs: []statementsGroup{{Context: "log", Statements: recognizeLogLevel()}}}
-	exporter := storeInClickHouse(p.ClickHouse, QueueParams{Consumers: machineLogConsumers}, machineLogBatches*eventBatch, writingBatch{FlushTimeout: shortDuration(eventFlush), MinSize: eventBatch})
+	exporter := storeInClickHouse(p.ClickHouse, QueueParams{Consumers: machineLogConsumers}, machineLogBatches*queuedPerBatch, eventBatch)
 	exporter.LogsTable = machine.LogsTable
 	c.Exporters[exporterMachineLogs] = exporter
 	c.Service.Pipelines["logs/machines"] = pipeline{
