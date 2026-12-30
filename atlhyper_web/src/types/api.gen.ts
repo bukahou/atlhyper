@@ -11156,10 +11156,10 @@ export interface components {
                 [key: string]: components["schemas"]["NMTimeSeriesPoint"][];
             };
             /**
-             * @description 主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：lvm_volume = 系统盘是 LVM 等 device-mapper 卷， 读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
+             * @description 主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：root_device = 系统盘只写着 /dev/root、认不出是哪块盘；lvm_volume = 系统盘是 LVM 等 device-mapper 卷， 读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
              * @enum {string}
              */
-            diskIOUnavailable?: "lvm_volume";
+            diskIOUnavailable?: "lvm_volume" | "root_device";
             /** @description 这一段里物理网卡断开过的时刻（变更记录里的 node_nic_down），按时间先后；网络曲线上的标记 */
             nicDrops: {
                 /** Format: date-time */
@@ -14573,6 +14573,8 @@ export interface components {
                 perMinute: number;
             };
             fsType: string;
+            /** @description 对不上读写计数（只写着 /dev/root，又认不出是哪块盘）：几个读写数都是 0，不是真的 0；对得上的没有这一项 */
+            ioUnknown?: boolean;
             /**
              * Format: double
              * @description inode 用尽同样会让写入失败，且容量还很空

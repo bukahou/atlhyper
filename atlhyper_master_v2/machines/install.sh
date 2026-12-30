@@ -87,7 +87,7 @@ check_system() {
 
 check_tools() {
   missing=''
-  for tool in awk cat curl cut df grep head mktemp sed sha256sum systemctl tar tr uname; do
+  for tool in awk cat curl cut df grep head mktemp readlink sed sha256sum systemctl tar tr uname; do
     command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
   done
   [ -z "$missing" ] || fail "these commands are missing:$missing"
@@ -333,6 +333,15 @@ get_programs() {
   collector=$work/new/bin/$distribution
 }
 
+# root_device: kernels that were started without an initial RAM disk call the partition of / just /dev/root, while what is read from
+# it and written to it is counted under its real name
+root_device() {
+  numbers=$(awk '$5 == "/" { found = $3 } END { print found }' /proc/self/mountinfo 2>/dev/null || true)
+  real=$(readlink "/sys/dev/block/${numbers:-none}" 2>/dev/null || true)
+  real=${real##*/}
+  say "/dev/${real:-root}"
+}
+
 port_taken() {
   cat /proc/net/tcp /proc/net/tcp6 2>/dev/null |
     awk -v port=":$(printf '%04X' "$1")" '$4 == "0A" && substr($2, length($2) - 4) == port { taken = 1 } END { exit !taken }'
@@ -354,14 +363,14 @@ fetch_settings() {
   ask "/ingest/v1/config$1" "$work/settings/$2"
   [ "$code" = 200 ] || fail "$to did not give the settings of this machine ($code)" "Try again in a few minutes."
   sed "s|$DOCKER_STATE|$work|g; s|$APPS_STATE|$work|g; s|$STATE|$work|g" "$work/settings/$2" >"$work/trial.yaml"
-  NODE_EXPORTER_PORT=$port DOCKER_ROOT=${docker_root:-/var/lib/docker} APPS_HTTP_PORT=${apps_http:-4318} APPS_GRPC_PORT=${apps_grpc:-4317} APPS_DOCKER=${apps_docker:-127.0.0.1} ATLHYPER_TO=$to ATLHYPER_TOKEN=trial \
+  NODE_EXPORTER_PORT=$port ROOT_DEVICE=$(root_device) DOCKER_ROOT=${docker_root:-/var/lib/docker} APPS_HTTP_PORT=${apps_http:-4318} APPS_GRPC_PORT=${apps_grpc:-4317} APPS_DOCKER=${apps_docker:-127.0.0.1} ATLHYPER_TO=$to ATLHYPER_TOKEN=trial \
     "$collector" validate --config="$work/trial.yaml" >"$work/error" 2>&1 || fail "the Collector does not accept its settings" "$(cat "$work/error")"
 }
 
 write_settings() {
   mkdir -p "$work/settings"
   if [ "${logs_state:-ok}" = ok ]; then fetch_settings '' collector.yaml; else fetch_settings '?without=journal' collector.yaml; fi
-  say "NODE_EXPORTER_PORT=$port" >"$work/settings/port.env"
+  printf 'NODE_EXPORTER_PORT=%s\nROOT_DEVICE=%s\n' "$port" "$(root_device)" >"$work/settings/port.env"
   (umask 077; printf 'ATLHYPER_TO=%s\nATLHYPER_TOKEN=%s\n' "$to" "$token" >"$work/settings/connection.env")
   if [ -n "$watch_docker" ]; then
     fetch_settings '?part=docker' docker.yaml

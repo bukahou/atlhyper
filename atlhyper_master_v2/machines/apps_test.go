@@ -2,11 +2,15 @@ package machines
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/machine"
 )
 
 // 外面的服务跑在哪几台上：两台上的是一个服务；挪走了的一小时后不再算；机器一停就算在它头上，回来了就不算
@@ -59,5 +63,16 @@ func TestOutsideServices(t *testing.T) {
 	r.s.EnrichSnapshot("c1", snap)
 	if got := snap.OTel.OutsideServiceOf(apm.ServiceRef{Namespace: "_outside.shop", Name: "ledger", Environment: "prod"}); got == nil || !got.MachineQuiet || len(snap.OTel.OutsideServices) != 1 {
 		t.Errorf("主控重启之后不知道在哪一台上，有机器没有声音时宁可不说：%+v", snap.OTel.OutsideServices)
+	}
+}
+
+// 网页上认外面的服务用的那个写法，与这里的是同一个
+func TestOutsideNamespace_SameInWebUI(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "..", "atlhyper_web", "src", "ui", "services", "outside.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(source), `OUTSIDE_NAMESPACE = "`+machine.OutsideNamespace+`"`) || !strings.Contains(string(source), "${OUTSIDE_NAMESPACE}.") || machine.OutsideNamespaceOf("shop") != machine.OutsideNamespace+".shop" {
+		t.Error("网页与主控认外面的服务，写法不一样了")
 	}
 }

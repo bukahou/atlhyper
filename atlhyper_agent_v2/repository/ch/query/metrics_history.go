@@ -178,8 +178,46 @@ func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, ip string, s
 		// LVM 等卷：读写计数在 dm-N 上，对不上这块盘（Master 写明原因），不白查
 		return []metrics.Point{}, nil
 	}
+	device := normalizeBlockDevice(primary.Device)
+	if primary.RootAlias() {
+		whole, err := r.wholeDisks(ctx, ip, sinceSec)
+		if err != nil {
+			return nil, err
+		}
+		if device = metrics.RootBlockDevice(disks.Disks, whole); device == "" {
+			return []metrics.Point{}, nil // 认不出是哪块盘（Master 写明原因）
+		}
+	}
 	return r.scanHistoryPoints(ctx, "queryDiskIOHistory", diskIOHistoryQuery(intervalSec, sinceSec),
-		func(v float64) float64 { return roundTo(v, 2) }, ip, normalizeBlockDevice(primary.Device))
+		func(v float64) float64 { return roundTo(v, 2) }, ip, device)
+}
+
+// wholeDisksQuery 这段时间里读写计数里出现过的设备
+const wholeDisksQuery = `
+		SELECT DISTINCT Attributes['device'] AS device
+		FROM otel_metrics_sum
+		WHERE MetricName = 'node_disk_written_bytes_total'
+		  AND ResourceAttributes['net.host.name'] = ?
+		  AND TimeUnix >= now() - INTERVAL %d SECOND
+		LIMIT 200`
+
+func (r *metricsRepository) wholeDisks(ctx context.Context, ip string, sinceSec int64) ([]string, error) {
+	rows, err := r.client.Query(ctx, fmt.Sprintf(wholeDisksQuery, sinceSec), ip)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var dev string
+		if err := rows.Scan(&dev); err != nil {
+			return nil, err
+		}
+		if isWholeBlockDevice(dev) {
+			out = append(out, dev)
+		}
+	}
+	return out, rows.Err()
 }
 
 // GetNodeDiskFullestHistory 告警条件「磁盘」回放：每格最满的已挂载分区的用量（百分比）。

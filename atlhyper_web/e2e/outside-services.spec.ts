@@ -20,7 +20,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         backend.on(LIST, () => ({ ...list, items: [outsideService, ...list.items] }));
         backend.on(ONE, () => outsideDetail);
         await app.open(paths.services());
-        const row = page.getByRole("table").first().getByRole("row").filter({ hasText: "ledger" });
+        const row = page.getByRole("table").first().locator(".tr").filter({ hasText: "ledger" });
         await expect(row).toContainText(fill(s.outside.namespaceOf, { namespace: "shop" }));
         await expect(row).toContainText("shop-docker");
 

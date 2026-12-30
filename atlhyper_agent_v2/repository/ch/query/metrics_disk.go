@@ -4,6 +4,8 @@ package query
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"AtlHyper/model_v3/metrics"
 )
@@ -129,6 +131,7 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 		}
 	}
 
+	placeRootAlias(byBlockDev, slices.Collect(maps.Keys(blockIOs)))
 	flushes := r.diskFlushOf(ctx, ip)
 	// 回填：同一块盘的所有分区行共享该盘的 IO 读数
 	for dev, b := range blockIOs {
@@ -159,6 +162,28 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 		nm.Disks = append(nm.Disks, *d)
 	}
 	return rated, nil
+}
+
+// placeRootAlias 只写着 /dev/root 的几行归到真的那块盘上；认不出是哪块的标成取不到
+func placeRootAlias(byBlockDev map[string][]*metrics.NodeDisk, whole []string) {
+	rows := byBlockDev["root"]
+	if len(rows) == 0 || len(whole) == 0 {
+		return
+	}
+	var mounted []metrics.NodeDisk
+	for _, list := range byBlockDev {
+		for _, d := range list {
+			mounted = append(mounted, *d)
+		}
+	}
+	if dev := metrics.RootBlockDevice(mounted, whole); dev != "" {
+		delete(byBlockDev, "root")
+		byBlockDev[dev] = append(byBlockDev[dev], rows...)
+		return
+	}
+	for _, d := range rows {
+		d.IOUnknown = true
+	}
 }
 
 // normalizeBlockDevice 把文件系统的设备名归一到 diskstats 用的块设备名。

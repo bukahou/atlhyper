@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -136,5 +137,24 @@ remove_everything
 	}
 	if !strings.Contains(said, "Removed the AtlHyper Agent") || !strings.Contains(said, "is as it was") {
 		t.Errorf("没有说清只拿掉我们装的：%s", said)
+	}
+}
+
+// 根分区真的设备名：从挂载表里的编号认；认不出的照原样
+func TestInstallScript_RootDevice(t *testing.T) {
+	for name, tc := range map[string]struct{ awk, readlink, want string }{
+		"认得出":    {"echo 8:1", "echo ../../devices/pci0000:00/block/sda/sda1", "/dev/sda1"},
+		"没有这个编号": {"echo 0:35", "return 1", "/dev/root"},
+		"读不到挂载表": {"return 1", "return 1", "/dev/root"},
+	} {
+		if said := runPart(t, string(InstallScript()), "awk() { "+tc.awk+"; }\nreadlink() { "+tc.readlink+"; }\nroot_device\n"); said != tc.want+"\n" {
+			t.Errorf("%s：%q，要 %q", name, said, tc.want)
+		}
+	}
+	job := scrapeJobs(t)[0]
+	if !slices.ContainsFunc(job.MetricRelabel, func(r relabel) bool {
+		return r.TargetLabel == "device" && r.Replacement == "${env:ROOT_DEVICE}" && relabelMatches(r, "/dev/root") && !relabelMatches(r, "/dev/sda1")
+	}) {
+		t.Errorf("没有把 /dev/root 换成真的：%+v", job.MetricRelabel)
 	}
 }

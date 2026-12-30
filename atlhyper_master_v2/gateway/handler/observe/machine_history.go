@@ -18,9 +18,7 @@ func (h *NodeMetricsHandler) MachineHistory(w http.ResponseWriter, r *http.Reque
 	minutes, end := windowHoursParamMinutes(r, "hours", 24), time.Now()
 	res := model.NodeMetricsHistoryResponse{NodeName: machine.HostID(detail.Machine.Name), Start: end.Add(-time.Duration(minutes) * time.Minute), End: end, NICDrops: []model.NICDropMark{}}
 	if node := detail.Node; node != nil {
-		if d := node.GetPrimaryDisk(); d != nil && d.DeviceMapperVolume() {
-			res.DiskIOUnavailable = model.DiskIOUnavailableLVM
-		}
+		res.DiskIOUnavailable = model.DiskIOUnavailableOf(node.GetPrimaryDisk())
 	}
 	h.getHistoryFromCH(w, r, detail.ClusterID, res, minutes)
 }

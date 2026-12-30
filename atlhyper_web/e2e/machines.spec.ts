@@ -54,7 +54,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await dialog.getByLabel(s.form.sometimesOff).check();
         await dialog.getByRole("button", { name: s.form.next }).click();
         await expect(dialog).toContainText(fill(s.install.title, { name: "backup-02" }));
-        expect(backend.callsTo(ADD).at(-1)?.body).toEqual({ clusterId: "demo", name: "backup-02", sometimesOff: true, collect: { logs: "all", docker: true, files: ["/var/log/a.log", "/srv/*/b.log"] } });
+        expect(backend.callsTo(ADD).at(-1)?.body).toEqual({ clusterId: "demo", name: "backup-02", sometimesOff: true, collect: { logs: "all", docker: true, apps: false, files: ["/var/log/a.log", "/srv/*/b.log"] } });
         // 地址是打开网页用的这个；测试的网页开在 127.0.0.1 上，正好是别的机器连不到的那一种
         const origin = new URL(page.url()).origin;
         await expect(command(page)).toHaveText(installCommand(origin, MACHINE_TOKEN));
@@ -130,7 +130,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await dialog.locator("textarea").fill("/var/log/a.log");
         await dialog.getByRole("button", { name: s.collect.save, exact: true }).click();
         await expect(command(page)).toHaveText(updateCommand(new URL(page.url()).origin));
-        expect(backend.callsTo(UPDATE).at(-1)?.body).toEqual({ collect: { logs: "warning", docker: true, files: ["/var/log/a.log"] } });
+        expect(backend.callsTo(UPDATE).at(-1)?.body).toEqual({ collect: { logs: "warning", docker: true, apps: false, files: ["/var/log/a.log"] } });
         expect(await layoutOf(page)).toEqual(CLEAN);
         await dialog.locator("footer").getByRole("button", { name: t.ui.common.close }).click();
 
@@ -195,7 +195,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         const s = t.ui.machines.apps;
         await app.open(paths.machine(WITH_DOCKER));
         const card = page.locator("#apps");
-        const row = (name: string) => card.getByRole("row").filter({ hasText: name });
+        const row = (name: string) => card.locator(".tr").filter({ hasText: name });
         await expect(row("ledger")).toContainText("2.1%");
         await expect(row("ledger")).toContainText(fill(s.alsoOn, { machines: "backup-01" }));
         await expect(row("stock-sync")).not.toContainText("0%");
@@ -229,7 +229,8 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(page).toHaveURL(/origin=redis/);
 
         await app.open(paths.machine("report-vm"));
-        await expect(page.locator("#scripts").getByRole("link", { name: /^nightly-report/ }).first()).toHaveAttribute("href", /source=journal&origin=nightly-report[\w-]*\.service/);
+        await expect(page.locator("#scripts").getByRole("link", { name: "tidy", exact: true })).toHaveAttribute("href", /source=journal&origin=tidy\.service/);
+        await expect(page.locator("#scripts").getByRole("link", { name: "db-backup", exact: true })).toHaveCount(0);
       });
 
       test("日志页按机器看：换到一台机器，按来源、级别筛，往前翻时停在同一段时间；没有存下来的写明", async ({ page, app, backend, t }) => {
