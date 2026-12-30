@@ -400,6 +400,7 @@ jobs:
       - name: Build
         run: |
           go build -o "$RUNNER_TEMP/atlhyper-agent" ./cmd/atlhyper_agent
+          ls -l "$RUNNER_TEMP/atlhyper-agent"
           file "$RUNNER_TEMP/atlhyper-agent" | grep arm64
           otool -l "$RUNNER_TEMP/atlhyper-agent" | grep "minos $MACOSX_DEPLOYMENT_TARGET"
           "$RUNNER_TEMP/atlhyper-agent" version
@@ -407,12 +408,16 @@ jobs:
       - name: Vet
         run: go vet ./atlhyper_agent/... ./cmd/atlhyper_agent
 
-      # 总内存、可用内存、磁盘、网卡、负载、开机时刻、核数，与 sysctl、vm_stat、df、netstat、iostat 说的对一遍；两边的数都在日志里
+      # 只有 Mac 上才测得了的：总内存、可用内存、磁盘、网卡、负载、开机时刻、核数，与 sysctl、vm_stat、df、netstat、iostat 说的对一遍，
+      # 两边的数都在日志里；点名的文件怎么打开
       - name: Compare with what the system says
-        run: go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics
+        run: go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics/... ./atlhyper_agent/namedfiles
 
+      # 外面的机器上那种跑法用到的包；集群里的节点只有 Linux
       - name: Test
-        run: go test -count=1 -timeout 20m ./atlhyper_agent/... ./cmd/atlhyper_agent ./model_v3/machine
+        run: >-
+          go test -count=1 -timeout 20m ./atlhyper_agent/embedded/... ./atlhyper_agent/machineconfig ./atlhyper_agent/namedfiles
+          ./atlhyper_agent/nodemetrics/... ./atlhyper_agent/outside ./atlhyper_agent/replace ./cmd/atlhyper_agent ./model_v3/machine
 
   web:
     name: web types, lint & unit tests

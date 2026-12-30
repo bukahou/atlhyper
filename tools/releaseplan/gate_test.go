@@ -92,7 +92,7 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		"store":          {store, []string{"go test -tags realstore -count=1 "}},
 		"cluster-images": {clusters, nil},
 		"clusters":       {clusters, []string{"tools/realcluster/up.sh ${{ matrix.entry }} ", "go test -tags realcluster -count=1 "}},
-		"mac":            {mac, []string{"go build -o ", "go vet ./atlhyper_agent/... ./cmd/atlhyper_agent", "go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics", "go test -count=1 -timeout 20m ./atlhyper_agent/... "}},
+		"mac":            {mac, []string{"go build -o ", "go vet ./atlhyper_agent/... ./cmd/atlhyper_agent", "go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics/... ./atlhyper_agent/namedfiles", "go test -count=1 -timeout 20m ./atlhyper_agent/embedded/... "}},
 		"seeds":          {"${{ inputs.seeds }}", []string{"go test ./atlhyper_master_v2 "}},
 	}
 	if len(jobs) != len(want) {
