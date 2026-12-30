@@ -307,19 +307,21 @@ func restOfThePages(t *testing.T, c *client) {
 			return fmt.Errorf("shop 的日志 %d 条，至少该有 %d 条", logs.Data.Total, want)
 		}
 
-		var probes struct {
-			Items []struct{ Host, State string } `json:"items"`
-		}
-		if err := c.get("/api/v2/probes", &probes); err != nil {
+		var entries model.SLODomainsResponseV2
+		if err := c.get("/api/v2/slo/domains/v2", &entries); err != nil {
 			return err
 		}
-		if len(probes.Items) != len(sent) {
-			return fmt.Errorf("探测 %+v", probes.Items)
-		}
-		for _, p := range probes.Items {
-			if p.State != "ok" {
-				return fmt.Errorf("%s 探测是 %s", p.Host, p.State)
+		probed := 0
+		for _, d := range entries.Domains {
+			if d.Probe == nil {
+				continue
 			}
+			if probed++; d.Probe.State != model.ProbeStateOK {
+				return fmt.Errorf("%s 探测是 %s", d.Domain, d.Probe.State)
+			}
+		}
+		if probed != len(sent) {
+			return fmt.Errorf("探测了 %d 个网址，%+v", probed, entries.Probes)
 		}
 
 		var platform model.PlatformHealth

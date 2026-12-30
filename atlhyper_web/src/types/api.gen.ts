@@ -956,23 +956,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/probes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 从外面看：每个对外域名现在打不打得开、最近 24 小时每半小时的状态、最近一次的耗时与证书（状态与标签由后端判） */
-        get: operations["listProbes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/probes/config": {
         parameters: {
             query?: never;
@@ -4208,25 +4191,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** SLO 页顶上那句结论（没达标 / 告警几个入口、最差的是谁、预算最紧与 P95 最慢的入口） */
+        /** SLO 页最上面那一句（几个网址达标、没达标的最差是谁、从外面打不开的、照现在的速度谁最先用完、证书快到期的） */
         get: operations["getSLOInsight"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/insights/slo.domain": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** SLO 页选中的一个入口下方那句说明（哪一项没达标、错误预算还剩多少或多久用完、请求太少时提醒百分比失真） */
-        get: operations["getSLODomainInsight"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7900,7 +7866,6 @@ export interface components {
             status: "healthy" | "warning" | "critical" | "unknown";
             /** @description 目标窗口里剩余的错误预算（百分比，超支时为负、下限 -100）；targetSummary 为 null 时为 null */
             errorBudgetRemaining: number | null;
-            bars24h: components["schemas"]["SLOV2Bar"][];
             bars7d: components["schemas"]["SLOV2Bar"][];
             /** @description 查看窗口的读数（summary）纳入了哪几个后端；Agent 没带样本情况（旧版）、这一档没采到或读数退回了最近 5 分钟时为 null（不知道） */
             coverage: components["schemas"]["SLOV2SLOBackendCoverage"] | null;
@@ -7908,6 +7873,50 @@ export interface components {
             targetCoverage: components["schemas"]["SLOV2SLOBackendCoverage"] | null;
             /** @description 各档燃烧率（budget.burnRates）纳入了哪几个后端，按档从短到长；只列知道的档（旧版 Agent 时为空） */
             burnCoverage: components["schemas"]["SLOV2SLOBackendCoverage"][];
+            /** @description 没达标的是哪几项（按目标窗口，与 status 同一个判法）；都在目标内、或还不下结论时为空 */
+            missed: ("availability" | "latency")[];
+            /** @description 合起来两项都在目标内、入口却没达标时，是背后的哪几个服务没达标；其余时候为空 */
+            missedBackends: string[];
+            outlook: components["schemas"]["SLOOutlook"];
+            /** @description 目标窗口里出错的请求大半来自一个后端服务时给（有两个以上后端才说得上），否则为 null */
+            errorsFrom: components["schemas"]["SLOErrorsFrom"] | null;
+            /** @description 目标窗口里的请求太少，百分比容易失真 */
+            lowTraffic: boolean;
+            /** @description 从集群外面打开它的结果；没有探测它（通配的网址）、或这一次没取到（见 probes.unread）时为 null */
+            probe: components["schemas"]["ProbeItem"] | null;
+        };
+        /** @description 还能错几次、照现在的速度多久用完，都按目标窗口 */
+        SLOOutlook: {
+            /**
+             * @description lasts = 没在烧，照现在的速度目标窗口里用不完；exhausts = 在烧，seconds 之后用完；exhausted = 已经用完； no_room = 请求还少，一次都不能错；pace_unknown = 还有剩余，但这一轮没读到最近出错的快慢； too_early = 数据还太少；no_requests = 目标窗口里没有请求；not_collected = 这一轮没读到目标窗口的数据
+             * @enum {string}
+             */
+            code: "lasts" | "exhausts" | "exhausted" | "no_room" | "pace_unknown" | "too_early" | "no_requests" | "not_collected";
+            /**
+             * Format: int64
+             * @description 还能错几次；说不出来时为 0（看 code）
+             */
+            left: number;
+            /**
+             * Format: int64
+             * @description 已经用完时比允许的多错了几次
+             */
+            over: number;
+            /**
+             * Format: int64
+             * @description 只有 exhausts 才有，其余为 0
+             */
+            seconds: number;
+            /**
+             * @description 剩得多不多；说不出来时为 unknown
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "crit" | "unknown";
+        };
+        SLOErrorsFrom: {
+            namespace: string;
+            service: string;
+            pct: number;
         };
         /** @description 一档窗口里入口的读数纳入了几个后端。计算规则不变（某个后端没有请求时按出现的后端合起来算），这里只说明算进了谁； basis = observed_backends 时有后端这段时间一个样本都没有，读数只是已观测的后端的 */
         SLOV2SLOBackendCoverage: {
@@ -7955,10 +7964,24 @@ export interface components {
              * @enum {string}
              */
             windowNote: "" | "rounded" | "custom";
-            /** @description 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的 */
+            /** @description 要紧的在前：从外面打不开的、没达标的、达标的（各按错误预算剩得少的在前）、数据还太少的、这一轮没采到的、目标窗口里没有请求的。只有探测、没有请求的网址也各占一行 */
             domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
             summary: components["schemas"]["SLOV2SLOSummary"];
             windowOptions: number[];
+            probes: components["schemas"]["SLOProbes"];
+        };
+        /** @description 各行的 probe 从哪来 */
+        SLOProbes: {
+            /**
+             * @description 这一次没取到探测结果的原因（入口照列，各行的 probe 为 null）；取到了为空串
+             * @enum {string}
+             */
+            unread: "" | "offline" | "timeout" | "failed";
+            /**
+             * @description 探测结果为什么没有：no_otlp_endpoint = Station 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
+             * @enum {string}
+             */
+            reason: "" | "no_otlp_endpoint";
         };
         SLOV2SLOHostValue: {
             host: string;
@@ -8028,6 +8051,10 @@ export interface components {
             namespace: string;
             paths: string[];
             ingressName: string;
+            /** @description 服务页认的命名空间；说不出来时为空串 */
+            pageNamespace: string;
+            /** @description 服务页认的名字（与链路里的服务是同一个时是链路里的）；说不出来时为空串 */
+            pageService: string;
             /** @description 查看窗口里的指标；这段时间没有请求时为 null */
             current: components["schemas"]["SLOV2SLOMetrics"] | null;
             previous?: components["schemas"]["SLOV2SLOMetrics"] | null;
@@ -9965,16 +9992,6 @@ export interface components {
             contentTypeMatch: "same" | "different" | "unknown";
             /** @description 正常时的媒体类型；没有可比的为空串 */
             usualContentType: string;
-        };
-        ProbeList: {
-            items: components["schemas"]["ProbeItem"][];
-            barSeconds: number;
-            certWarnDays: number;
-            /**
-             * @description 探测结果为什么没有：no_otlp_endpoint = Agent 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
-             * @enum {string}
-             */
-            reason: "" | "no_otlp_endpoint";
         };
         ProbeSeriesPoint: {
             at: string;
@@ -14427,10 +14444,10 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.known_error_rate" | "incident.known_error_rate_at" | "incident.known_latency" | "incident.known_latency_at" | "incident.known_deploy" | "incident.known_deploy_plain" | "incident.nic_down" | "incident.nic_dropped" | "incident.nic_dropped_nodes" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.attention" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_temp" | "infra.hardware_temp_above" | "infra.platform" | "infra.hardware_more" | "infra.nodes_no_reading" | "infra.no_readings" | "infra.agents_unheard" | "infra.cpu_pending" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.usage_cpu_pending" | "node.memory_usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.failing" | "service.slow" | "service.abnormal" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.open_incident" | "service.release_slower" | "service.release_slower_usual" | "service.release_errors" | "service.release_gone" | "service.release_recovered" | "service.release_unread" | "service.release_unclear" | "service.release_already" | "service.release_fixed" | "service.release_watching" | "map.release_worse" | "watch.release_slower" | "watch.release_slower_usual" | "watch.release_errors" | "watch.release_gone" | "brief.scope_but" | "brief.release_slower" | "brief.release_errors" | "brief.release_gone" | "brief.release_worse" | "brief.unsure" | "services.ok_some" | "services.unsure" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.affected" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_new_usual" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.quiet_since" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.slowest_service" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.incident_plain" | "brief.calm" | "watch.anomaly" | "watch.goroutines" | "watch.heap" | "watch.pool" | "watch.node_usage" | "watch.node_usage_high" | "watch.node_condition" | "watch.memory_near" | "watch.memory_near_more" | "watch.memory_near_rising" | "watch.slo_below" | "watch.slo_budget" | "watch.slo_slow" | "brief.scope" | "brief.scope_except" | "brief.scope_watched" | "brief.scope_k8s" | "brief.lost" | "brief.lost_then" | "brief.blind" | "brief.blind_never" | "brief.blind_then" | "brief.data_unknown" | "brief.unknown_then" | "brief.incident_restarts" | "brief.incident_clearing" | "brief.incidents_unknown" | "kpi.same" | "kpi.hour_rps" | "kpi.hour_ms" | "kpi.pulled_by" | "kpi.failed_of" | "kpi.too_short" | "kpi.no_data" | "brief.calm_learning" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_direct" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.blamed_slow" | "why.blamed_slow_only" | "why.blamed_failing" | "why.blamed_failing_only" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_unverified" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_window_unverified" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_unverified" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.cert_plain_http" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.recording_started" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.too_early" | "slo.partial_data" | "slo.domain_too_early" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.exhaust" | "slo.cert_expiring" | "slo.budget_exhausted" | "slo.domain_none" | "slo.domain_not_collected" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_budget_exhausted" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "slo.domain_errors_from" | "capacity.none" | "capacity.nothing_soon" | "capacity.not_enough_data" | "capacity.just_jumped" | "capacity.not_counted" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.first_machine" | "capacity.full_machine" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.fresh_client" | "errors.back" | "errors.rising" | "errors.calm" | "errors.old" | "errors.top" | "errors.client";
+        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.known_error_rate" | "incident.known_error_rate_at" | "incident.known_latency" | "incident.known_latency_at" | "incident.known_deploy" | "incident.known_deploy_plain" | "incident.nic_down" | "incident.nic_dropped" | "incident.nic_dropped_nodes" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.attention" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_temp" | "infra.hardware_temp_above" | "infra.platform" | "infra.hardware_more" | "infra.nodes_no_reading" | "infra.no_readings" | "infra.agents_unheard" | "infra.cpu_pending" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.usage_cpu_pending" | "node.memory_usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.failing" | "service.slow" | "service.abnormal" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.open_incident" | "service.release_slower" | "service.release_slower_usual" | "service.release_errors" | "service.release_gone" | "service.release_recovered" | "service.release_unread" | "service.release_unclear" | "service.release_already" | "service.release_fixed" | "service.release_watching" | "map.release_worse" | "watch.release_slower" | "watch.release_slower_usual" | "watch.release_errors" | "watch.release_gone" | "brief.scope_but" | "brief.release_slower" | "brief.release_errors" | "brief.release_gone" | "brief.release_worse" | "brief.unsure" | "services.ok_some" | "services.unsure" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.affected" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_new_usual" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.quiet_since" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.slowest_service" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.incident_plain" | "brief.calm" | "watch.anomaly" | "watch.goroutines" | "watch.heap" | "watch.pool" | "watch.node_usage" | "watch.node_usage_high" | "watch.node_condition" | "watch.memory_near" | "watch.memory_near_more" | "watch.memory_near_rising" | "watch.slo_below" | "watch.slo_budget" | "watch.slo_slow" | "brief.scope" | "brief.scope_except" | "brief.scope_watched" | "brief.scope_k8s" | "brief.lost" | "brief.lost_then" | "brief.blind" | "brief.blind_never" | "brief.blind_then" | "brief.data_unknown" | "brief.unknown_then" | "brief.incident_restarts" | "brief.incident_clearing" | "brief.incidents_unknown" | "kpi.same" | "kpi.hour_rps" | "kpi.hour_ms" | "kpi.pulled_by" | "kpi.failed_of" | "kpi.too_short" | "kpi.no_data" | "brief.calm_learning" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_direct" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.blamed_slow" | "why.blamed_slow_only" | "why.blamed_failing" | "why.blamed_failing_only" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_unverified" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_window_unverified" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_unverified" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.cert_plain_http" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.recording_started" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.too_early" | "slo.partial_data" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.outside_down" | "slo.exhaust" | "slo.cert_expiring" | "capacity.none" | "capacity.nothing_soon" | "capacity.not_enough_data" | "capacity.just_jumped" | "capacity.not_counted" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.first_machine" | "capacity.full_machine" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.fresh_client" | "errors.back" | "errors.rising" | "errors.calm" | "errors.old" | "errors.top" | "errors.client";
         InsightAction: {
             /** @enum {string} */
-            code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_slo" | "view_error" | "view_ai_call";
+            code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_error" | "view_ai_call";
             target: {
                 kind: string;
                 ref: string;
@@ -18401,46 +18418,6 @@ export interface operations {
             };
             /** @description 没有这次剖析 */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    listProbes: {
-        parameters: {
-            query: {
-                cluster_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProbeList"];
-                };
-            };
-            /** @description 缺 cluster_id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description Agent 查不到探测结果 */
-            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28296,51 +28273,6 @@ export interface operations {
                 };
             };
             /** @description 数据还没有就绪 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    getSLODomainInsight: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-                /** @description 入口域名 */
-                key: string;
-                /** @description 统计窗口，与 SLO 页相同；不给时 24h */
-                window?: "1h" | "6h" | "24h" | "3d" | "7d";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Insight"];
-                };
-            };
-            /** @description 参数不对（缺入口、不认识的窗口） */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 没有这个入口，或数据还没有就绪 */
             404: {
                 headers: {
                     [name: string]: unknown;

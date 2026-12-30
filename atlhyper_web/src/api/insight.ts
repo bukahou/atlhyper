@@ -20,11 +20,9 @@ export type InsightScope =
   | "trace"
   | "incidents"
   | "slo"
-  | "slo.domain"
   | "capacity"
   | "errors";
 
-/** window 只有 slo.domain 用（与 SLO 页同一个统计窗口） */
 /** 顶栏的时间（服务、依赖图、错误几页的结论用）：相对范围 since，或绝对范围 from / to */
 export interface InsightRange {
   since?: string;
@@ -47,13 +45,12 @@ export function getInsight(
   clusterId: string,
   key?: string,
   signal?: AbortSignal,
-  window?: string,
   range?: InsightRange,
   filter?: InsightFilter,
 ) {
   return get<Insight>(
     `/api/v2/insights/${scope}`,
-    { cluster_id: clusterId, ...(key ? { key } : {}), ...(window ? { window } : {}), ...(range ?? {}), ...withoutEmptyGroup(filter) },
+    { cluster_id: clusterId, ...(key ? { key } : {}), ...(range ?? {}), ...withoutEmptyGroup(filter) },
     signal,
   );
 }

@@ -89,6 +89,7 @@ func NewOTelQuery(store datahub.Store, baselines baselineReader) *OTelQuery {
 // SLOQuery SLO 服务网格与路由映射查询（满足 service.QuerySLO）
 type SLOQuery struct {
 	sloRepo database.SLORepository
+	probes  ProbeListReader // 从外面打不打得开（SLO 页）；nil = 没接
 }
 
 // NewSLOQuery 创建 SLOQuery
@@ -304,6 +305,7 @@ type QueryServiceDeps struct {
 	EntryPaths       entrypath.IncidentPaths               // 可选（入口事件路径上组件的变更算有关），nil = 按原来的规则
 	History          chain.HistoryReader                   // 可选（快照盖不住时间轴时的历史曲线），nil = 这些行只写「只有最近 1 小时」
 	ProbeStatus      ProbeStatusReader                     // 可选（Ingress 抽屉的证书），nil = 证书都是「探测里没有」
+	ProbeList        ProbeListReader                       // 可选（SLO 页各个网址从外面打不打得开），nil = 没有探测那一段
 	RuntimeSeries    chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
 	ErrorGroups      ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
 	ErrorGroupNames  ErrorGroupNamer                       // 可选（调查步骤里按指纹查错误时写名字），nil = 写指纹的前 8 位
@@ -343,7 +345,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.plans = deps.ActionPlanRepo
 	q.AIOpsQuery.planTitles = deps.ActionPlanRepo
 	q.ResourceDetailQuery = NewResourceDetailQuery(deps.Store, q.ChangeQuery)
-	q.ResourceDetailQuery.probes = deps.ProbeStatus
+	q.ResourceDetailQuery.probes, q.SLOQuery.probes = deps.ProbeStatus, deps.ProbeList
 	q.ResourceDetailQuery.sloDomains = q.SLOQuery
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.ServicesQuery.sloTargets = q.SLOQuery

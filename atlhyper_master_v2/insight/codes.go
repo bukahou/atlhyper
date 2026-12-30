@@ -14,9 +14,8 @@ const (
 	ScopeMap      = "map"
 	// ScopeIncidents 事件页
 	ScopeIncidents = "incidents"
-	// ScopeSLO SLO 页（默认窗口）；ScopeSLODomain SLO 页选中的一个入口（key = 域名，window 与页面相同）
-	ScopeSLO       = "slo"
-	ScopeSLODomain = "slo.domain"
+	// ScopeSLO SLO 页（都按各入口的目标窗口）
+	ScopeSLO = "slo"
 	// ScopeTrace 链路详情（key = traceId）
 	ScopeTrace = "trace"
 
@@ -326,29 +325,10 @@ const (
 	CodeSLONoTraffic    = "slo.no_traffic"    // {total, span}：所有读到的入口在目标窗口里都没有请求
 	CodeSLOQuietDomains = "slo.quiet_domains" // {count, span}：另有几个入口在目标窗口里没有请求
 	CodeSLONotCollected = "slo.not_collected" // {count}：几个入口这一轮没读到目标窗口的数据，判断不了达没达标
-	CodeSLOBreaching    = "slo.breaching"     // {count, total, host, span}：没达标几个、最差的入口
-	CodeSLOAtRisk       = "slo.at_risk"       // {count, total, host, span}：告警几个、最差的入口
-	CodeSLOTightest     = "slo.tightest"      // {host, pct}：错误预算剩得最少的入口
-	CodeSLOSlowest      = "slo.slowest"       // {host, p95Ms}：P95 最慢的入口
+	CodeSLOBreaching    = "slo.breaching"     // {count, total, host, span}：没达标几个、最差的入口（total 是判得出的）
+	CodeSLOOutsideDown  = "slo.outside_down"  // {host, count}：从外面打不开的网址，一共几个
 	CodeSLOExhaust      = "slo.exhaust"       // {host, exhaustSeconds}：按现在的速度最先用完错误预算的入口与多久
 	CodeSLOCertExpiring = "slo.cert_expiring" // {host, daysLeft, count}：证书快到期的入口个数与最早到期的那个
-	// CodeSLOBudgetExhausted {host, count}：错误预算剩得最少的入口已经用完（剩余 ≤ 0），与用完的一共几个；此时不说 slo.tightest
-	CodeSLOBudgetExhausted = "slo.budget_exhausted"
-
-	// SLO 的一个入口
-	// 入口的句子都按它的目标窗口（span，秒），与页面的查看窗口无关
-	CodeSLODomainNone         = "slo.domain_none"          // {span}：目标窗口里没有请求
-	CodeSLODomainNotCollected = "slo.domain_not_collected" // {span}：这一轮没读到目标窗口的数据
-	CodeSLODomainOK           = "slo.domain_ok"            // {availability, target, p95Ms, targetMs, span}：两项都在目标内
-	CodeSLODomainBelow        = "slo.domain_below"         // {availability, target, span}：可用性低于目标
-	CodeSLODomainSlow         = "slo.domain_slow"          // {p95Ms, targetMs, span}：P95 超过目标
-	CodeSLODomainBurning      = "slo.domain_burning"       // {}：两项都在目标内，但错误预算烧得快
-	CodeSLODomainBudgetLeft   = "slo.domain_budget_left"   // {pct}：错误预算还剩多少
-	// CodeSLODomainBudgetExhausted {}：错误预算已经用完（剩余 ≤ 0，超支时是负数）；此时不说还剩多少
-	CodeSLODomainBudgetExhausted = "slo.domain_budget_exhausted"
-	CodeSLODomainExhaust         = "slo.domain_exhaust"     // {pct, exhaustSeconds}：还剩多少、按现在的速度多久用完
-	CodeSLODomainLowTraffic      = "slo.domain_low_traffic" // {total, bad, span}：目标窗口里请求太少，百分比容易失真
-	CodeSLODomainErrorsFrom      = "slo.domain_errors_from" // {service, pct}：目标窗口里出错的请求大半来自一个后端服务（有两个以上后端时）
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -371,7 +351,6 @@ const (
 	ActionViewMap      = "view_map"      // 依赖图
 	ActionViewService  = "view_service"  // target.ref = namespace/name
 	ActionViewIncident = "view_incident" // target.ref = 事件编号
-	ActionViewSLO      = "view_slo"      // target.ref = 入口域名
 	ActionViewError    = "view_error"    // target.ref = 错误的指纹
 	ActionViewAICall   = "view_ai_call"  // target.ref = 服务/traceId/spanId（AI 应用的一次调用）
 )
@@ -466,10 +445,8 @@ func AllCodes() []string {
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap, CodeChangesRecordingStarted, CodeChangesOwnerUnrecorded,
 		CodeChangesRelatedEntryDeclared, CodeChangesRelatedEntryDeclaredNote, CodeChangesRelatedEntryGateway,
 		CodeChangesRelatedEntryGatewayWorkload, CodeChangesRelatedEntryRoute,
-		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLONotCollected, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
-		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOBudgetExhausted, CodeSLOTooEarly, CodeSLOPartialData, CodeSLODomainTooEarly,
-		CodeSLODomainNone, CodeSLODomainNotCollected, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
-		CodeSLODomainBudgetLeft, CodeSLODomainBudgetExhausted, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
+		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLONotCollected, CodeSLOBreaching, CodeSLOOutsideDown,
+		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOTooEarly, CodeSLOPartialData,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityNotEnoughData, CodeCapacityJustJumped, CodeCapacityNotCounted, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 		CodeCapacityFirstDisk, CodeCapacityFullDisk, CodeCapacityFirstMachine, CodeCapacityFullMachine,

@@ -1,9 +1,10 @@
 /**
- * 入口表里目标窗口没有请求的那几个：排在最后（后端排好），收成一行。没采到（这一轮快照里没有目标窗口的数据）的不算，照常列。
+ * 表里什么都没有的那几行：目标窗口里没有请求、也没有从外面探测（带通配符的网址），收成最后一行。
+ * 有探测的、这一次没读到的不算，照常列。
  */
 import type { DomainSLOV2 } from "@/types/slo";
 
 export function splitQuiet(domains: DomainSLOV2[]): { busy: DomainSLOV2[]; quiet: DomainSLOV2[] } {
-  const isQuiet = (d: DomainSLOV2) => d.targetSummary === null && d.targetWindowCollected;
+  const isQuiet = (d: DomainSLOV2) => d.outlook.code === "no_requests" && d.probe === null;
   return { busy: domains.filter((d) => !isQuiet(d)), quiet: domains.filter(isQuiet) };
 }

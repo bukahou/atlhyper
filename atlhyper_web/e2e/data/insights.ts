@@ -1,6 +1,7 @@
 /** 总览的简报与每页顶上那句结论 */
 import type { OverviewBrief } from "@/api/insight";
 import type { Handlers, Schemas } from "../support/routes";
+import sloLine from "./generated/slo-line.json";
 import { activeIncident } from "./incidents";
 import { ago, HOUR, MINUTE, NOW } from "./time";
 
@@ -39,8 +40,7 @@ export const insightsData = {
   "GET /api/v2/insights/node": insight("node", "warn", { code: "node.memory_tight", params: { pct: 87.4 } }, [{ code: "node.pressure_from", params: { pod: "orders-db-0" } }]),
   "GET /api/v2/insights/resource": insight("resource", "crit", { code: "resource.pod_oom", params: { container: "checkout", restarts: 4 } }),
   "GET /api/v2/insights/capacity": insight("capacity", "warn", { code: "capacity.first_volume", params: { namespace: "data", name: "orders-db-data", pct: 81.5, days: 12 } }, [{ code: "capacity.under_requested", params: { count: 2 } }]),
-  "GET /api/v2/insights/slo": insight("slo", "crit", { code: "slo.breaching", params: { span: 7 * 24 * HOUR, total: 3, count: 1, host: "shop.example.com" } }, [{ code: "slo.tightest", params: { host: "shop.example.com", pct: 0 } }]),
-  "GET /api/v2/insights/slo.domain": insight("slo.domain", "crit", { code: "slo.domain_below", params: { span: 7 * 24 * HOUR, availability: 99.41, target: 99.9 } }, [{ code: "slo.domain_errors_from", params: { pct: 92.1, service: "checkout" } }]),
+  "GET /api/v2/insights/slo": sloLine as Schemas["Insight"],
 } satisfies Handlers;
 
 /** 平时的简报：没有出事 */

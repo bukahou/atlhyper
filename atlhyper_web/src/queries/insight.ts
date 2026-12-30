@@ -18,7 +18,7 @@ export function insightQuery(scope: InsightScope, clusterId: string, key = "", e
       : r
         ? ([...insightKeys.scope(scope, clusterId, key), r] as const)
         : insightKeys.scope(scope, clusterId, key),
-    queryFn: async ({ signal }) => (await getInsight(scope, clusterId, key || undefined, signal, undefined, r, f)).data,
+    queryFn: async ({ signal }) => (await getInsight(scope, clusterId, key || undefined, signal, r, f)).data,
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: enabled && clusterId !== "",
@@ -29,21 +29,10 @@ export function insightQuery(scope: InsightScope, clusterId: string, key = "", e
 export function sloInsightQuery(clusterId: string, envGroup: string | null) {
   return queryOptions({
     queryKey: [...insightKeys.scope("slo", clusterId, ""), { envGroup }] as const,
-    queryFn: async ({ signal }) => (await getInsight("slo", clusterId, undefined, signal, undefined, undefined, { env_group: envGroup ?? "" })).data,
+    queryFn: async ({ signal }) => (await getInsight("slo", clusterId, undefined, signal, undefined, { env_group: envGroup ?? "" })).data,
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "" && envGroup !== null,
-  });
-}
-
-/** SLO 页选中的一个入口下方那句说明：窗口与页面相同（进缓存键） */
-export function sloDomainInsightQuery(clusterId: string, host: string, window: string) {
-  return queryOptions({
-    queryKey: insightKeys.scope("slo.domain", clusterId, `${host}@${window}`),
-    queryFn: async ({ signal }) => (await getInsight("slo.domain", clusterId, host, signal, window)).data,
-    refetchInterval: REFRESH.slow,
-    staleTime: REFRESH.slow,
-    enabled: clusterId !== "" && host !== "",
   });
 }
 

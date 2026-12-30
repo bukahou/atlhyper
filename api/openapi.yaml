@@ -2210,36 +2210,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/probes:
-    get:
-      operationId: listProbes
-      summary: 从外面看：每个对外域名现在打不打得开、最近 24 小时每半小时的状态、最近一次的耗时与证书（状态与标签由后端判）
-      x-permission: slo.read
-      parameters:
-      - name: cluster_id
-        in: query
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProbeList'
-        '400':
-          description: 缺 cluster_id
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '502':
-          description: Agent 查不到探测结果
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
   /api/v2/probes/config:
     get:
       operationId: listProbeConfig
@@ -10088,7 +10058,7 @@ paths:
   /api/v2/insights/slo:
     get:
       operationId: getSLOInsight
-      summary: SLO 页顶上那句结论（没达标 / 告警几个入口、最差的是谁、预算最紧与 P95 最慢的入口）
+      summary: SLO 页最上面那一句（几个网址达标、没达标的最差是谁、从外面打不开的、照现在的速度谁最先用完、证书快到期的）
       x-permission: slo.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -10110,45 +10080,6 @@ paths:
                 $ref: '#/components/schemas/ViewError'
         '404':
           description: 数据还没有就绪
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/insights/slo.domain:
-    get:
-      operationId: getSLODomainInsight
-      summary: SLO 页选中的一个入口下方那句说明（哪一项没达标、错误预算还剩多少或多久用完、请求太少时提醒百分比失真）
-      x-permission: slo.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      - name: key
-        in: query
-        required: true
-        schema:
-          type: string
-        description: 入口域名
-      - name: window
-        in: query
-        required: false
-        schema:
-          type: string
-          enum: ['1h', '6h', '24h', '3d', '7d']
-        description: 统计窗口，与 SLO 页相同；不给时 24h
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Insight'
-        '400':
-          description: 参数不对（缺入口、不认识的窗口）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '404':
-          description: 没有这个入口，或数据还没有就绪
           content:
             application/json:
               schema:
@@ -16574,7 +16505,7 @@ components:
     SLOV2DomainSLOResponseV2:
       type: object
       additionalProperties: false
-      required: [domain, tls, envGroup, services, summary, targetSummary, targetWindowCollected, partialData, target, status, errorBudgetRemaining, bars24h, bars7d, coverage, targetCoverage, burnCoverage]
+      required: [domain, tls, envGroup, services, summary, targetSummary, targetWindowCollected, partialData, target, status, errorBudgetRemaining, bars7d, coverage, targetCoverage, burnCoverage, missed, missedBackends, outlook, errorsFrom, lowTraffic, probe]
       properties:
         domain:
           type: string
@@ -16626,10 +16557,6 @@ components:
           type: number
           nullable: true
           description: 目标窗口里剩余的错误预算（百分比，超支时为负、下限 -100）；targetSummary 为 null 时为 null
-        bars24h:
-          type: array
-          items:
-            $ref: '#/components/schemas/SLOV2Bar'
         bars7d:
           type: array
           items:
@@ -16649,6 +16576,72 @@ components:
           description: 各档燃烧率（budget.burnRates）纳入了哪几个后端，按档从短到长；只列知道的档（旧版 Agent 时为空）
           items:
             $ref: '#/components/schemas/SLOV2SLOBackendCoverage'
+        missed:
+          type: array
+          description: 没达标的是哪几项（按目标窗口，与 status 同一个判法）；都在目标内、或还不下结论时为空
+          items:
+            type: string
+            enum: [availability, latency]
+        missedBackends:
+          type: array
+          description: 合起来两项都在目标内、入口却没达标时，是背后的哪几个服务没达标；其余时候为空
+          items:
+            type: string
+        outlook:
+          $ref: '#/components/schemas/SLOOutlook'
+        errorsFrom:
+          description: 目标窗口里出错的请求大半来自一个后端服务时给（有两个以上后端才说得上），否则为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/SLOErrorsFrom'
+        lowTraffic:
+          type: boolean
+          description: 目标窗口里的请求太少，百分比容易失真
+        probe:
+          description: 从集群外面打开它的结果；没有探测它（通配的网址）、或这一次没取到（见 probes.unread）时为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ProbeItem'
+    SLOOutlook:
+      type: object
+      additionalProperties: false
+      description: 还能错几次、照现在的速度多久用完，都按目标窗口
+      required: [code, left, over, seconds, tone]
+      properties:
+        code:
+          type: string
+          enum: [lasts, exhausts, exhausted, no_room, pace_unknown, too_early, no_requests, not_collected]
+          description: >-
+            lasts = 没在烧，照现在的速度目标窗口里用不完；exhausts = 在烧，seconds 之后用完；exhausted = 已经用完；
+            no_room = 请求还少，一次都不能错；pace_unknown = 还有剩余，但这一轮没读到最近出错的快慢；
+            too_early = 数据还太少；no_requests = 目标窗口里没有请求；not_collected = 这一轮没读到目标窗口的数据
+        left:
+          type: integer
+          format: int64
+          description: 还能错几次；说不出来时为 0（看 code）
+        over:
+          type: integer
+          format: int64
+          description: 已经用完时比允许的多错了几次
+        seconds:
+          type: integer
+          format: int64
+          description: 只有 exhausts 才有，其余为 0
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 剩得多不多；说不出来时为 unknown
+    SLOErrorsFrom:
+      type: object
+      additionalProperties: false
+      required: [namespace, service, pct]
+      properties:
+        namespace:
+          type: string
+        service:
+          type: string
+        pct:
+          type: number
     SLOV2SLOBackendCoverage:
       type: object
       additionalProperties: false
@@ -16712,7 +16705,7 @@ components:
     SLOV2SLODomainsResponseV2:
       type: object
       additionalProperties: false
-      required: [domains, summary, windowOptions, window, windowNote]
+      required: [domains, summary, windowOptions, window, windowNote, probes]
       properties:
         window:
           type: string
@@ -16724,7 +16717,7 @@ components:
           description: 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；custom = 终点不在现在的时段用不了，用默认窗口；对得上为空串
         domains:
           type: array
-          description: 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的
+          description: 要紧的在前：从外面打不开的、没达标的、达标的（各按错误预算剩得少的在前）、数据还太少的、这一轮没采到的、目标窗口里没有请求的。只有探测、没有请求的网址也各占一行
           items:
             $ref: '#/components/schemas/SLOV2DomainSLOResponseV2'
         summary:
@@ -16733,6 +16726,22 @@ components:
           type: array
           items:
             type: integer
+        probes:
+          $ref: '#/components/schemas/SLOProbes'
+    SLOProbes:
+      type: object
+      additionalProperties: false
+      description: 各行的 probe 从哪来
+      required: [unread, reason]
+      properties:
+        unread:
+          type: string
+          enum: ['', offline, timeout, failed]
+          description: 这一次没取到探测结果的原因（入口照列，各行的 probe 为 null）；取到了为空串
+        reason:
+          type: string
+          enum: ['', no_otlp_endpoint]
+          description: 探测结果为什么没有：no_otlp_endpoint = Station 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
     SLOV2SLOHostValue:
       type: object
       additionalProperties: false
@@ -16849,7 +16858,7 @@ components:
     SLOV2ServiceSLO:
       type: object
       additionalProperties: false
-      required: [serviceKey, serviceName, servicePort, namespace, paths, ingressName, current, targetSummary, target, status, errorBudgetRemaining]
+      required: [serviceKey, serviceName, servicePort, namespace, paths, ingressName, pageNamespace, pageService, current, targetSummary, target, status, errorBudgetRemaining]
       properties:
         serviceKey:
           type: string
@@ -16865,6 +16874,12 @@ components:
             type: string
         ingressName:
           type: string
+        pageNamespace:
+          type: string
+          description: 服务页认的命名空间；说不出来时为空串
+        pageService:
+          type: string
+          description: 服务页认的名字（与链路里的服务是同一个时是链路里的）；说不出来时为空串
         current:
           description: 查看窗口里的指标；这段时间没有请求时为 null
           nullable: true
@@ -20419,23 +20434,6 @@ components:
         usualContentType:
           type: string
           description: 正常时的媒体类型；没有可比的为空串
-    ProbeList:
-      type: object
-      additionalProperties: false
-      required: [items, barSeconds, certWarnDays, reason]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProbeItem'
-        barSeconds:
-          type: integer
-        certWarnDays:
-          type: integer
-        reason:
-          type: string
-          enum: ['', no_otlp_endpoint]
-          description: 探测结果为什么没有：no_otlp_endpoint = Agent 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
     ProbeSeriesPoint:
       type: object
       additionalProperties: false
@@ -29480,27 +29478,12 @@ components:
       - slo.no_traffic
       - slo.too_early
       - slo.partial_data
-      - slo.domain_too_early
       - slo.quiet_domains
       - slo.not_collected
       - slo.breaching
-      - slo.at_risk
-      - slo.tightest
-      - slo.slowest
+      - slo.outside_down
       - slo.exhaust
       - slo.cert_expiring
-      - slo.budget_exhausted
-      - slo.domain_none
-      - slo.domain_not_collected
-      - slo.domain_ok
-      - slo.domain_below
-      - slo.domain_slow
-      - slo.domain_burning
-      - slo.domain_budget_left
-      - slo.domain_budget_exhausted
-      - slo.domain_exhaust
-      - slo.domain_low_traffic
-      - slo.domain_errors_from
       - capacity.none
       - capacity.nothing_soon
       - capacity.not_enough_data
@@ -29544,7 +29527,6 @@ components:
           - view_map
           - view_service
           - view_incident
-          - view_slo
           - view_error
           - view_ai_call
         target:

@@ -304,7 +304,7 @@ export const insightZh = {
   /** {span}：结论句说的那段时间（后端给秒数） */
   span: { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" },
   /** {span} 是 mixed 时（各入口的目标窗口不一样） */
-  spanMixed: "各入口不同",
+  spanMixed: "各自的目标窗口",
   /** 抓剖析的理由里 CPU 按什么比：上限 / 申请 */
   nodeMetrics: watchNodeMetricsZh,
   cpuOf: { limit: "上限", request: "申请" } as Record<string, string>,
@@ -335,7 +335,6 @@ export const insightZh = {
     view_incident: "查看",
     /** 按钮带对象名时（target.name） */
     view_incident_named: "查看 {name}",
-    view_slo: "看这个入口",
     view_error: "看最多的一种",
     view_ai_call: "看这一次",
   },

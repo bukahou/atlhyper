@@ -81,7 +81,7 @@ describe("观测信号的键", () => {
     expect(metricsKeys.nodeHistory("c1", "node-1", 1).slice(0, 1)).toEqual(metricsKeys.all);
     expect(logsKeys.histogram("c1", { since: "1h" }).slice(0, 1)).toEqual(logsKeys.all);
     expect(apmKeys.traceDetail("c1", "t1").slice(0, 1)).toEqual(apmKeys.all);
-    expect(sloKeys.domains("c1", "1h").slice(0, 1)).toEqual(sloKeys.all);
+    expect(sloKeys.domainsForRange("c1", { since: "1h" }).slice(0, 1)).toEqual(sloKeys.all);
   });
 
   it("键的形状与集群资源一致：[域, 资源, { clusterId, ...参数 }]", () => {

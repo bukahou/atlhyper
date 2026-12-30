@@ -25,11 +25,9 @@ type Sources struct {
 	Services  ServicesSource
 	Incidents IncidentsSource
 	SLO       SLOSource
-	// Probes SLO 页结论里证书那句的来源；nil 时不说证书
-	Probes   ProbeListSource
-	Trace    TraceSource
-	Capacity CapacitySource
-	Errors   ErrorsSource
+	Trace     TraceSource
+	Capacity  CapacitySource
+	Errors    ErrorsSource
 }
 
 // Service 按 scope 分派到对应的规则
@@ -48,10 +46,7 @@ func NewInsightService(src Sources) *Service {
 	}
 	if src.SLO != nil {
 		s.rules[ScopeSLO] = func(ctx context.Context, req Request) (*model.Insight, error) {
-			return buildSLO(ctx, src.SLO, src.Probes, req)
-		}
-		s.rules[ScopeSLODomain] = func(ctx context.Context, req Request) (*model.Insight, error) {
-			return buildSLODomain(ctx, src.SLO, req)
+			return buildSLO(ctx, src.SLO, req)
 		}
 	}
 	if src.Capacity != nil {

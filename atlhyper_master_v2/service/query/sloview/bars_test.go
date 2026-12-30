@@ -12,20 +12,18 @@ import (
 func TestWithBars(t *testing.T) {
 	now := time.Date(2026, 12, 1, 10, 20, 0, 0, time.UTC)
 	otel := &cluster.OTelSnapshot{SLOWindows: map[string]*slomodel.SLOWindowData{
-		"24h": {History: []slomodel.SLOHistoryPoint{{Timestamp: now.Truncate(time.Hour), ServiceKey: "k1", Availability: 99.9, TotalRequests: 100}}},
+		"7d": {History: []slomodel.SLOHistoryPoint{{Timestamp: now.Truncate(6 * time.Hour), ServiceKey: "k1", Availability: 99.9, TotalRequests: 100}}},
 	}}
 	domains := []model.DomainSLOResponseV2{{Domain: "a.example.com", Services: []model.ServiceSLO{{ServiceKey: "k1"}}, Target: &model.SLOTargetSpec{Availability: 99.5}}}
 	withBars(domains, otel, now)
 	d := domains[0]
-	if len(d.Bars24h) != 24 || d.Bars24h[23].State != "ok" || d.Bars24h[0].State != "none" {
-		t.Errorf("24 小时：%+v", d.Bars24h)
+	if len(d.Bars7d) != 28 || d.Bars7d[27].State != "ok" || d.Bars7d[0].State != "none" {
+		t.Errorf("7 天 28 格，有请求的那格写好不好：%+v", d.Bars7d)
 	}
-	if len(d.Bars7d) != 28 {
-		t.Fatalf("7 天 28 格：%d", len(d.Bars7d))
-	}
-	for _, b := range d.Bars7d {
+	withBars(domains, &cluster.OTelSnapshot{}, now)
+	for _, b := range domains[0].Bars7d {
 		if b.State != "none" {
-			t.Fatalf("没有 7d 历史时全是 none，不是 ok：%+v", d.Bars7d)
+			t.Fatalf("没有历史时全是 none，不是 ok：%+v", domains[0].Bars7d)
 		}
 	}
 }

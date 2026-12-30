@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 入口详情：出错的请求都在什么时候。5xx 按格的个数（查看窗口那一档的格，后端给），4xx 单独一条（调用方的问题，不算进错误预算）；
+ * 右边「失败的请求」：都在什么时候。5xx 按格的个数（查看窗口那一档的格，后端给），4xx 单独一条（调用方的问题，不算失败）；
  * 默认选中 5xx 最多的那一格，点一根柱子换一格，下面给带着那一段时间跳到错误页 / 链路页的链接（SloErrorsDrill）。
  */
 import { useState } from "react";
@@ -13,25 +13,22 @@ import { sloDomainErrorsQuery } from "@/queries/observe-slo";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { rangeText, spanText } from "@/ui/format/time";
-import { Card, CardBody } from "@/ui/primitives/layout";
+import { rangeText } from "@/ui/format/time";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { SloErrorsDrill, targetNote } from "./SloErrorsDrill";
 
-export function SloErrorsCard({ domain, window, windowName }: { domain: string; window: string; windowName: string }) {
+export function SloErrors({ domain, window }: { domain: string; window: string }) {
   const { t } = useI18n();
   const e = t.ui.slo.errors;
   const { clusterId } = useCurrentCluster();
   const errors = useQuery(sloDomainErrorsQuery(clusterId, domain, window));
-  const step = errors.data?.stepSeconds ?? 0;
   return (
-    <Card title={e.title} aside={step > 0 ? <span>{fill(e.sub, { window: windowName, step: spanText(step, t.ui.time.span) })}</span> : undefined} className="c12">
-      <CardBody>
-        <QueryBlock query={errors} requireCluster isEmpty={(d) => !d.collected || d.buckets.length === 0} empty={t.ui.slo.detail.empty}>
-          {(d) => <ErrorsBody key={`${d.host}|${d.window}`} d={d} />}
-        </QueryBlock>
-      </CardBody>
-    </Card>
+    <section>
+      <h3>{e.title}</h3>
+      <QueryBlock query={errors} requireCluster isEmpty={(d) => !d.collected || d.buckets.length === 0} empty={t.ui.slo.detail.empty}>
+        {(d) => <ErrorsBody key={`${d.host}|${d.window}`} d={d} />}
+      </QueryBlock>
+    </section>
   );
 }
 

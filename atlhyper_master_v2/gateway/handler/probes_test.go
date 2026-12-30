@@ -24,19 +24,8 @@ type fakeProbes struct {
 	reachable bool
 }
 
-func (f *fakeProbes) List(context.Context, string) (*model.ProbeList, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	return &model.ProbeList{BarSeconds: 1800, CertWarnDays: 7, Items: []model.ProbeItem{
-		{Host: "shop.example.com", Path: "/", Expect: probe.Expect2xx, State: model.ProbeStateOK, FailAfter: 3,
-			Bars: []model.ProbeBar{{From: "2026-12-01T12:00:00Z", State: model.ProbeBarOK}},
-			Last: &model.ProbeLast{Scheme: "https", At: "2026-12-01T12:09:30Z", StatusCode: 200, PhasesMs: probe.Phases{DNS: 12, Connect: 38, TLS: 54, TTFB: 78}, TotalMs: 182},
-			Cert: &model.ProbeCert{NotAfter: "2027-01-31T00:00:00Z", DaysLeft: 61, Renewing: true}, Tag: model.ProbeTagReachable},
-		{Host: "api.example.com", Path: "/healthz", Expect: probe.Expect2xx3xx, State: model.ProbeStateUnknown, FailAfter: 3,
-			Bars: []model.ProbeBar{}, Tag: model.ProbeTagNoData},
-	}}, nil
-}
+func (f *fakeProbes) List(context.Context, string) (*model.ProbeList, error) { return nil, f.err }
+
 func (f *fakeProbes) Series(_ context.Context, _, host, window string) (*model.ProbeSeries, error) {
 	if f.err != nil {
 		return nil, f.err
@@ -100,7 +89,6 @@ func TestProbes_Responses(t *testing.T) {
 	serve := func(svc probes.Probes, method, path, body string) *httptest.ResponseRecorder {
 		h := NewProbesHandler(svc)
 		mux := http.NewServeMux()
-		mux.HandleFunc("GET /api/v2/probes", h.List)
 		mux.HandleFunc("GET /api/v2/probes/config", h.Config)
 		mux.HandleFunc("GET /api/v2/probes/{host}/series", h.Series)
 		mux.HandleFunc("PUT /api/v2/probes/config/{host}", h.SetConfig)
@@ -110,7 +98,6 @@ func TestProbes_Responses(t *testing.T) {
 	}
 	ok := &fakeProbes{}
 	for _, c := range []struct{ method, path, spec string }{
-		{http.MethodGet, "/api/v2/probes?cluster_id=c1", "/api/v2/probes"},
 		{http.MethodGet, "/api/v2/probes/config?cluster_id=c1", "/api/v2/probes/config"},
 		{http.MethodGet, "/api/v2/probes/shop.example.com/series?cluster_id=c1&window=24h", "/api/v2/probes/{host}/series"},
 	} {
@@ -136,12 +123,12 @@ func TestProbes_Responses(t *testing.T) {
 		want   int
 		spec   string
 	}{
-		"缺 cluster_id": {&fakeProbes{}, http.MethodGet, "/api/v2/probes", "", 400, "/api/v2/probes"},
+		"缺 cluster_id": {&fakeProbes{}, http.MethodGet, "/api/v2/probes/config", "", 400, "/api/v2/probes/config"},
 		"多了字段":         {&fakeProbes{}, http.MethodPut, "/api/v2/probes/config/a.example.com", `{"clusterId":"c1","x":1}`, 400, "/api/v2/probes/config/{host}"},
 		"服务说不合格":       {&fakeProbes{err: probes.ErrInvalidParams}, http.MethodPut, "/api/v2/probes/config/a.example.com", body, 400, "/api/v2/probes/config/{host}"},
 		"某一项不合格":       {&fakeProbes{err: fmt.Errorf("%w：%w", probes.ErrInvalidParams, &probe.TargetProblem{Field: "intervalSeconds", Problem: probe.ProblemOutOfRange, Params: map[string]any{"min": 30, "max": 3600}})}, http.MethodPut, "/api/v2/probes/config/a.example.com", body, 400, "/api/v2/probes/config/{host}"},
 		"路由里没有":        {&fakeProbes{err: model.ErrProbeHostUnknown}, http.MethodPut, "/api/v2/probes/config/a.example.com", body, 404, "/api/v2/probes/config/{host}"},
-		"Agent 查不到":    {&fakeProbes{err: &probes.AgentQueryError{Code: command.CodeNotConfigured}}, http.MethodGet, "/api/v2/probes?cluster_id=c1", "", 502, "/api/v2/probes"},
+		"Agent 查不到":    {&fakeProbes{err: &probes.AgentQueryError{Code: command.CodeNotConfigured}}, http.MethodGet, "/api/v2/probes/a.example.com/series?cluster_id=c1&window=24h", "", 502, "/api/v2/probes/{host}/series"},
 		"窗口不合格":        {&fakeProbes{err: probes.ErrInvalidParams}, http.MethodGet, "/api/v2/probes/a.example.com/series?cluster_id=c1&window=24h", "", 400, "/api/v2/probes/{host}/series"},
 	} {
 		rec := serve(c.svc, c.method, c.path, c.body)
@@ -151,7 +138,7 @@ func TestProbes_Responses(t *testing.T) {
 		}
 		contract.AssertResponse(t, c.method, c.spec, c.want, rec.Body.Bytes())
 	}
-	if rec := serve(nil, http.MethodGet, "/api/v2/probes?cluster_id=c1", ""); rec.Code != http.StatusNotFound {
+	if rec := serve(nil, http.MethodGet, "/api/v2/probes/config?cluster_id=c1", ""); rec.Code != http.StatusNotFound {
 		t.Errorf("没接上：%d", rec.Code)
 	}
 }

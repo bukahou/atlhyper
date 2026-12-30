@@ -22,8 +22,8 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 
 const int = (raw: string): number | null => (/^\d+$/.test(raw.trim()) ? Number(raw.trim()) : null);
 
-/** initialHost 打开时先选中哪个入口；不给时是第一个 */
-export function ProbeConfigModal({ initialHost = "", onClose }: { initialHost?: string; onClose: () => void }) {
+/** initialHost 打开时先选中哪个网址；它不在能改的里面（集群的路由里没有它）时照实说，不换成别的网址 */
+export function ProbeConfigModal({ initialHost, onClose }: { initialHost: string; onClose: () => void }) {
   const { t } = useI18n();
   const m = t.ui.slo.probes.modal;
   const { clusterId } = useCurrentCluster();
@@ -35,6 +35,13 @@ export function ProbeConfigModal({ initialHost = "", onClose }: { initialHost?: 
         <QueryBlock query={config} requireCluster isEmpty={(d) => d.items.length === 0} empty={m.empty}>
           {() => null}
         </QueryBlock>
+      </Modal>
+    );
+  }
+  if (!config.data.items.some((it) => it.host === initialHost)) {
+    return (
+      <Modal title={m.title} onClose={onClose}>
+        <Note>{fill(m.notListed, { host: initialHost })}</Note>
       </Modal>
     );
   }

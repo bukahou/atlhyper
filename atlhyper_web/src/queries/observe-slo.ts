@@ -18,31 +18,20 @@ import { insightKeys } from "./keys-ui";
 import { REFRESH } from "./refresh";
 import { withFields } from "@/lib/unreadable";
 
-/** 域名 SLO 清单 + 汇总 */
-export function sloDomainsQuery(clusterId: string, window: string) {
-  return queryOptions({
-    queryKey: sloKeys.domains(clusterId, window),
-    queryFn: async ({ signal }) => withFields(await getSLODomains({ clusterId, timeRange: window }, signal), "domains", "summary"),
-    refetchInterval: REFRESH.slow,
-    staleTime: REFRESH.slow,
-    enabled: clusterId !== "",
-  });
-}
-
 /** SLO 页：按顶栏的时间范围取，后端换成预先算好的一档（响应里 window、windowNote 说用了哪档、怎么换的） */
 /** envGroup：看哪一组环境（空串 = 全部；null = 还不知道，先不取） */
 export function sloDomainsForRangeQuery(clusterId: string, range: TimeRangeParams, envGroup: string | null) {
   return queryOptions({
     queryKey: [...sloKeys.domainsForRange(clusterId, range), { envGroup }] as const,
-    queryFn: ({ signal }) =>
-      getSLODomains({ clusterId, ...(range.since ? { since: range.since } : { from: range.startTime, to: range.endTime }), envGroup: envGroup ?? "" }, signal),
+    queryFn: async ({ signal }) =>
+      withFields(await getSLODomains({ clusterId, ...(range.since ? { since: range.since } : { from: range.startTime, to: range.endTime }), envGroup: envGroup ?? "" }, signal), "domains", "summary", "probes"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "" && envGroup !== null,
   });
 }
 
-/** 某个域名的 SLO 历史点（展开行的「预算」标签页用；只在标签页打开时取） */
+/** 某个域名的 SLO 历史点（右边「依据」点开时才取） */
 export function sloDomainHistoryQuery(clusterId: string, host: string, window: string) {
   return queryOptions({
     queryKey: sloKeys.domainHistory(clusterId, host, window),
@@ -51,7 +40,7 @@ export function sloDomainHistoryQuery(clusterId: string, host: string, window: s
   });
 }
 
-/** 某个域名的延迟分布（展开行的「延迟」标签页用；只在标签页打开时取） */
+/** 某个域名的延迟分布（右边「依据」点开时才取） */
 export function sloLatencyDistributionQuery(clusterId: string, domain: string, window: string) {
   return queryOptions({
     queryKey: sloKeys.latency(clusterId, domain, window),
@@ -60,7 +49,7 @@ export function sloLatencyDistributionQuery(clusterId: string, domain: string, w
   });
 }
 
-/** 某个域名在查看窗口里的 5xx 按时间的分布（入口详情；取快照，与页面一起按 slow 刷新） */
+/** 某个域名在查看窗口里的 5xx 按时间的分布（右边「失败的请求」点开时才取；取快照，与页面一起按 slow 刷新） */
 export function sloDomainErrorsQuery(clusterId: string, host: string, window: string) {
   return queryOptions({
     queryKey: sloKeys.errors(clusterId, host, window),
@@ -92,7 +81,6 @@ export function upsertSLOTargetMutation(clusterId: string) {
       void context.client.invalidateQueries({ queryKey: sloKeys.all });
       // 结论句按目标判（「在目标内」「目标 300 毫秒」），目标改了要一起重取
       void context.client.invalidateQueries({ queryKey: [...insightKeys.all, "slo"] });
-      void context.client.invalidateQueries({ queryKey: [...insightKeys.all, "slo.domain"] });
     },
   });
 }

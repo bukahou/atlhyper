@@ -199,7 +199,7 @@ export const insightEn: typeof insightZh = {
     "errors.client": "{kinds} of these ({occurrences} {occurrences|occurrence|occurrences}) {kinds|is a caller error|are caller errors} (4xx, or sent back for another try), not service failures.",
   },
   span: { minutes: "{n} min", hours: "{n} {n|hour|hours}", days: "{n} {n|day|days}" },
-  spanMixed: "varies by domain",
+  spanMixed: "each domain’s SLO window",
   nodeMetrics: watchNodeMetricsEn,
   cpuOf: { limit: "limit", request: "request" },
   parts: {
@@ -228,7 +228,6 @@ export const insightEn: typeof insightZh = {
     view_service: "View {ref}",
     view_incident: "View",
     view_incident_named: "View {name}",
-    view_slo: "View domain",
     view_error: "View top error",
     view_ai_call: "View call",
   },

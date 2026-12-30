@@ -435,6 +435,7 @@ func NewMaster() (*Master, error) {
 		EntryPaths:         entryPaths,
 		History:            agentEvidence,
 		ProbeStatus:        probeSvc,
+		ProbeList:          probeSvc,
 		RuntimeSeries:      runtimeview.NewRuntimeReader(agentQueries),
 		ErrorGroups:        errorGroups,
 		ErrorGroupNames:    errorGroups,

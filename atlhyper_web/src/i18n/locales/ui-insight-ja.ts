@@ -302,7 +302,7 @@ export const insightJa: typeof insightZh = {
   },
   /** {span}：结论句说的那段时间（后端给秒数） */
   span: { minutes: "{n} 分間", hours: "{n} 時間", days: "{n} 日間" },
-  spanMixed: "入口ごとに異なる",
+  spanMixed: "それぞれの目標期間",
   nodeMetrics: watchNodeMetricsJa,
   cpuOf: { limit: "上限", request: "要求" } as Record<string, string>,
   parts: {
@@ -331,7 +331,6 @@ export const insightJa: typeof insightZh = {
     view_service: "{ref} を見る",
     view_incident: "見る",
     view_incident_named: "{name} を見る",
-    view_slo: "この入口を見る",
     view_error: "最も多いものを見る",
     view_ai_call: "この呼び出しを見る",
   },

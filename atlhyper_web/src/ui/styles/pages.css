@@ -229,7 +229,6 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 @media(max-width:900px){.logrow{grid-template-columns:max-content max-content minmax(0,1fr)}.logrow > :nth-child(3){display:none}.logdetail{padding-left:16px}.ruler{display:none}}
 
 /* ---------- SLO ---------- */
-.subh{margin-top:14px;padding-top:22px;border-top:1px solid var(--line)}
 
 /* ---------- 设置 / 登录 ---------- */
 .setnav a .ic{color:var(--fg3)}
@@ -359,8 +358,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .segtrack{flex:1;min-width:48px;display:block}
 .segbar{display:flex;gap:2px;height:8px;min-width:24px}
 .segbar u{display:block;background:var(--series);min-width:2px;border-radius:2px}
-.segbar u:nth-child(1),.legend i.g1{opacity:.3}.segbar u:nth-child(2),.legend i.g2{opacity:.5}.segbar u:nth-child(3),.legend i.g3{opacity:.72}
-.legend i.g1,.legend i.g2,.legend i.g3{background:var(--series)}
+.segbar u:nth-child(1){opacity:.3}.segbar u:nth-child(2){opacity:.5}.segbar u:nth-child(3){opacity:.72}
 .legend i.dash{background:none;height:0;width:14px;border-top:2px dashed var(--series);border-radius:0}
 .chain-ft .legend{font-size:11.5px}
 .chain-ft .btn{flex:none}

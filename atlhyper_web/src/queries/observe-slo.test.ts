@@ -13,7 +13,7 @@ vi.mock("./slo-fetch", () => datasource);
 import { sloKeys } from "./keys";
 import {
   sloDomainHistoryQuery,
-  sloDomainsQuery,
+  sloDomainsForRangeQuery,
   sloLatencyDistributionQuery,
   upsertSLOTargetMutation,
 } from "./observe-slo";
@@ -23,32 +23,35 @@ beforeEach(() => {
   for (const reader of Object.values(datasource)) reader.mockReset();
 });
 
-describe("sloDomainsQuery", () => {
-  it("用传入的集群取数；没有选定集群时不启用", () => {
-    expect(sloDomainsQuery("", "1h").enabled).toBe(false);
-    expect(sloDomainsQuery("c1", "1h").enabled).toBe(true);
+describe("sloDomainsForRangeQuery", () => {
+  const lastHour = { since: "1h" };
+
+  it("没有选定集群、还不知道看哪一组环境时不启用", () => {
+    expect(sloDomainsForRangeQuery("", lastHour, "").enabled).toBe(false);
+    expect(sloDomainsForRangeQuery("c1", lastHour, null).enabled).toBe(false);
+    expect(sloDomainsForRangeQuery("c1", lastHour, "").enabled).toBe(true);
   });
 
-  it("键里带集群与窗口：换集群、换窗口都是另一份数据", () => {
-    expect(sloDomainsQuery("c1", "1h").queryKey).toEqual(["slo", "domains", { clusterId: "c1", window: "1h" }]);
-    expect(sloDomainsQuery("c1", "1h").queryKey).not.toEqual(sloDomainsQuery("c2", "1h").queryKey);
-    expect(sloDomainsQuery("c1", "1h").queryKey).not.toEqual(sloDomainsQuery("c1", "6h").queryKey);
-    expect(sloDomainsQuery("c1", "1h").queryKey).toEqual(sloDomainsQuery("c1", "1h").queryKey);
+  it("键里带集群、时间范围与环境：换一样就是另一份数据", () => {
+    const key = (...args: Parameters<typeof sloDomainsForRangeQuery>) => sloDomainsForRangeQuery(...args).queryKey;
+    expect(key("c1", lastHour, "production")).toEqual(key("c1", lastHour, "production"));
+    for (const other of [key("c2", lastHour, "production"), key("c1", { since: "6h" }, "production"), key("c1", lastHour, "dev")]) expect(other).not.toEqual(key("c1", lastHour, "production"));
   });
 
-  it("把集群、窗口与取消信号交给数据源", async () => {
-    const list = { domains: [], summary: null };
+  it("把集群、时间范围、环境与取消信号交给数据源；缺了页面要用的字段时报错，不当成没有", async () => {
+    const list = { domains: [], summary: {}, probes: {} };
     datasource.getSLODomains.mockResolvedValue(list);
-
-    expect(await new QueryClient().fetchQuery(sloDomainsQuery("c1", "6h"))).toBe(list);
-
+    expect(await new QueryClient().fetchQuery(sloDomainsForRangeQuery("c1", lastHour, "dev"))).toBe(list);
     const [params, signal] = datasource.getSLODomains.mock.calls[0];
-    expect(params).toEqual({ clusterId: "c1", timeRange: "6h" });
+    expect(params).toEqual({ clusterId: "c1", since: "1h", envGroup: "dev" });
     expect(signal).toBeInstanceOf(AbortSignal);
+
+    datasource.getSLODomains.mockResolvedValue({ domains: [], summary: {} });
+    await expect(new QueryClient().fetchQuery({ ...sloDomainsForRangeQuery("c1", lastHour, ""), retry: false })).rejects.toThrow();
   });
 
   it("30 秒轮询，保鲜时间等长", () => {
-    const options = sloDomainsQuery("c1", "1h");
+    const options = sloDomainsForRangeQuery("c1", lastHour, "");
     expect(options.refetchInterval).toBe(REFRESH.slow);
     expect(options.staleTime).toBe(REFRESH.slow);
   });

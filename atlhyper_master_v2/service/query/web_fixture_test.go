@@ -29,7 +29,10 @@ func TestWebFixtures(t *testing.T) {
 	calm, trouble := fixtureViews(t, false), fixtureViews(t, true)
 	trace := fixtureTrace()
 	operations, latency, requests := fixtureOperations(t)
+	sloPage, sloLine := fixtureSLO(t, true)
+	sloCalm, sloCalmLine := fixtureSLO(t, false)
 	for name, view := range map[string]any{
+		"slo-page": sloPage, "slo-line": sloLine, "slo-page-calm": sloCalm, "slo-line-calm": sloCalmLine,
 		"trace-operations": operations, "operation-latency": latency, "operation-requests": requests,
 		"directory": calm.directory, "map": calm.graph, "home-apps": homeAppsOf(t, calm), "home-apps-trouble": homeAppsOf(t, trouble), "services": calm.list, "directory-trouble": trouble.directory, "map-trouble": trouble.graph,
 		"trace": map[string]any{"traceId": trace.TraceId, "durationMs": trace.DurationMs, "serviceCount": 7, "spanCount": len(trace.Spans), "spans": trace.Spans, "hasError": false, "focusSpanId": trace.Spans[0].SpanId, "flow": tracesteps.Of(trace)},

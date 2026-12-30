@@ -9,10 +9,10 @@ import (
 	slomodel "AtlHyper/model_v3/slo"
 )
 
-// withBars 给每个入口填上状态条：24 小时（每小时一格，取快照的 24h 窗口历史）与 7 天（每 6 小时一格，取 7d 窗口）。
-// 某个窗口没有历史时那一条全是 none（还没采到），不是 ok
+// withBars 给每个入口填上最近 7 天的状态条（每 6 小时一格，取快照的 7d 窗口历史）。
+// 没有历史时全是 none（还没采到），不是 ok
 func withBars(domains []model.DomainSLOResponseV2, otel *cluster.OTelSnapshot, now time.Time) {
-	var h24, h7 = historyOf(otel, "24h"), historyOf(otel, "7d")
+	h7 := historyOf(otel, "7d")
 	for i := range domains {
 		d := &domains[i]
 		keys := map[string]bool{}
@@ -23,7 +23,6 @@ func withBars(domains []model.DomainSLOResponseV2, otel *cluster.OTelSnapshot, n
 		if d.Target != nil {
 			target = d.Target.Availability
 		}
-		d.Bars24h = slo.DomainBars(h24, keys, target, now, time.Hour, 24)
 		d.Bars7d = slo.DomainBars(h7, keys, target, now, 6*time.Hour, 28)
 	}
 }
