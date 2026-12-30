@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"testing"
 	"time"
 
@@ -168,5 +169,24 @@ func TestDirectory_SevenDaysAndK8sNames(t *testing.T) {
 	}
 	if len(got.Environments) != 1 || got.Environments[0].Services != 3 {
 		t.Errorf("环境 %+v，want 正式一组三个服务", got.Environments)
+	}
+}
+
+// 刚启动的那份快照里还没有请求数：说不出谁忙，先都是灰的，等有数的那一份再分；分好的不再动
+func TestColors_WaitsForRequestCounts(t *testing.T) {
+	c := NewColors(newFakeStore())
+	quiet := []Seen{{Namespace: "shop", Name: "shop-auth", Traced: true}, {Namespace: "shop", Name: "shop-web", Traced: true}}
+	if write, _ := c.observe("c1", quiet); len(write) != 0 || len(c.Of("c1")) != 0 {
+		t.Fatalf("没有请求数就分了：%v", c.Of("c1"))
+	}
+	busy := []Seen{{Namespace: "shop", Name: "shop-web", Traced: true, RPS: 9}, {Namespace: "shop", Name: "shop-auth", Traced: true}}
+	c.observe("c1", busy)
+	first := c.Of("c1")
+	if first[ColorKey{App: "shop", Service: "shop-web"}] != 1 || first[ColorKey{App: "shop", Service: "shop-auth"}] != 2 {
+		t.Errorf("忙的先取：%v", first)
+	}
+	c.observe("c1", quiet)
+	if again := c.Of("c1"); !maps.Equal(first, again) {
+		t.Errorf("分好的动了：%v → %v", first, again)
 	}
 }

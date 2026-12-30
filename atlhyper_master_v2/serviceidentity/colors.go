@@ -2,6 +2,7 @@ package serviceidentity
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -123,13 +124,15 @@ func (c *Colors) isLoaded() bool {
 	return c.loaded
 }
 
-// observe 记下这一次见到的：新的取空着的号；返回要写库的与要从库里删的
+// observe 记下这一次见到的：新的取空着的号，忙的先取；一个请求数都没有的快照（刚启动）说不出谁忙，新的等下一份再分。
+// 返回要写库的与要从库里删的
 func (c *Colors) observe(clusterID string, seen []Seen) (write, forget []database.ServiceColor) {
 	now := c.now().UTC()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	known := c.cluster(clusterID)
 	services := nameAll(seen) // 忙的在前（SeenIn）
+	counted := slices.ContainsFunc(seen, func(s Seen) bool { return s.RPS > 0 })
 	for _, n := range services {
 		if e := known[n.colorKey()]; e != nil {
 			e.lastSeen = now
@@ -146,7 +149,7 @@ func (c *Colors) observe(clusterID string, seen []Seen) (write, forget []databas
 	}
 	for _, n := range services {
 		k := n.colorKey()
-		if known[k] == nil {
+		if counted && known[k] == nil {
 			known[k] = &colorEntry{color: freeColor(used[k.App]), lastSeen: now}
 			take(used, k.App, known[k].color)
 		}
