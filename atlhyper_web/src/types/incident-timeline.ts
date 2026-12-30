@@ -84,7 +84,7 @@ export interface IncidentTimelineItem {
   /** condition_matched：看的人没有通知设置权限，条件名不给（condition 为空） */
   conditionHidden?: boolean;
   /** condition_matched：自带检测并进来时是哪一项、哪个域名 */
-  detector?: { key: "probe_unreachable" | "cert_expiring" | "machine_silent"; target: string } | null;
+  detector?: { key: "probe_unreachable" | "cert_expiring" | "machine_silent" | "machine_script_failed" | "machine_script_late" | "machine_container_stopped"; target: string } | null;
   /** plan_*：哪个方案、改什么、改哪个对象、结果的说明代码 */
   plan?: IncidentTimelinePlan | null;
   /** investigation_skipped：为什么没有（重新）自动调查（距上次太近 / 24 小时内次数够了 / 归成一组 / 额度用完）、上次在几点、当时的间隔与上限（结构见规格） */

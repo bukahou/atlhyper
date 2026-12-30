@@ -119,7 +119,7 @@ func TestRender_ClickHouseAccount(t *testing.T) {
 	p := sampleParams()
 	p.ClickHouse.Username = "team$otel"
 	want := stationSample(t)
-	for _, id := range []string{"clickhouse", "clickhouse/metrics"} {
+	for _, id := range []string{"clickhouse", "clickhouse/metrics", "clickhouse/machines"} {
 		exporter := at(t, want, "exporters", id)
 		exporter["username"] = "team$$otel" // 采集器会展开 $，两个才是一个
 		exporter["password"] = "${env:CLICKHOUSE_PASSWORD}"

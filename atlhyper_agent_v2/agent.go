@@ -126,6 +126,7 @@ func New() (*Agent, error) {
 	var probeQueryRepo repository.ProbeQueryRepository
 	var chClient sdkpkg.ClickHouseClient
 	var store *chquery.StoreGate
+	var machineIntake *machineintake.Forwarder // 不在 K8s 里的机器送来的
 	if cfg.ClickHouse.Endpoint != "" {
 		chClient, err = chpkg.NewClient(cfg.ClickHouse.Endpoint, cfg.ClickHouse.Database, cfg.ClickHouse.Timeout, int64(cfg.ClickHouse.QueryMemoryMiB)<<20)
 		if err != nil {
@@ -137,7 +138,9 @@ func New() (*Agent, error) {
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
-			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithMachines(metricsQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
+			machineIntake = machineintake.NewForwarder(machineintake.CollectorAddress)
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithMachines(machineSources(chClient, metricsQueryRepo, machineIntake)))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient, routeRepo)
 			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
 			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
@@ -149,7 +152,7 @@ func New() (*Agent, error) {
 				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
 				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)),
 				commandsvc.WithIngressSeriesQuery(sloQueryRepo),
-				commandsvc.WithConformanceRecheck(conformance))
+				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(chquery.NewMachineLogRepository(chClient)))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
 			probeQueryRepo = chquery.NewProbeQueryRepository(chClient)
@@ -230,10 +233,9 @@ func New() (*Agent, error) {
 	sched := scheduler.New(schedCfg, snapshotSvc, commandSvc, masterGw)
 	sched.SetProbeService(probeSvc)
 	sched.SetPlatformCheckService(platformSvc)
-	if chClient != nil {
-		sched.SetMachineIntake(masterGw, machineintake.NewForwarder(machineintake.CollectorAddress))
+	if machineIntake != nil {
+		sched.SetMachineIntake(masterGw, machineIntake)
 	}
-
 	return &Agent{
 		scheduler:     sched,
 		chClient:      chClient,

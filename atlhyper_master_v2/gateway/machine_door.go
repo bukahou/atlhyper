@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,7 +21,9 @@ import (
 //
 //	GET  /machines/install.sh  安装脚本；不用登录，里面没有凭证，也没有这一套的信息
 //	POST /ingest/v1/metrics    送指标（OTLP/HTTP）；/ingest/v1/logs 送日志
-//	GET  /ingest/v1/config     这台机器上采集器的配置
+//	GET  /ingest/v1/plan       这台机器上收什么（安装脚本据此看读不读得了）
+//	GET  /ingest/v1/config     这台机器上采集器的配置；part=docker 是看 Docker 的那一份，without=journal 是读不了系统日志时的
+//	POST /ingest/v1/installed  装好之后送回来：照哪一份装的、哪些读不了
 //	GET  /ingest/v1/status     令牌是哪一台的、Station 在不在取、收到过没有（安装脚本用）
 //
 // 除了脚本，都凭这台机器自己的令牌，只能送、只看得到它自己的这几样。给网页与接口用的中间件一样都不经过：
@@ -35,7 +38,7 @@ const installScriptPath = "/machines/install.sh"
 // 认出是哪台之后按机器限：平时一分钟 4 次，断开之后补传时最多这么快
 const (
 	ingestPerSource  = 6000
-	ingestPerMachine = 300
+	ingestPerMachine = 300 // 指标与日志各算各的：日志再多也不能让指标送不进来
 	scriptPerSource  = 60
 )
 
@@ -63,6 +66,9 @@ func isMachinePath(path string) bool {
 	return false
 }
 
+// askingItself 限次时安装脚本问的那几处算一类
+const askingItself = "self"
+
 type machineDoor struct {
 	machines   machines.Intake
 	perMachine *httprate.RateLimiter
@@ -78,7 +84,9 @@ func newMachineDoor(cfg MachineDoorConfig) http.Handler {
 	ingest := http.NewServeMux()
 	ingest.HandleFunc("POST "+machines.IngestPrefix+"/v1/metrics", d.upload(agentproto.SignalMetrics))
 	ingest.HandleFunc("POST "+machines.IngestPrefix+"/v1/logs", d.upload(agentproto.SignalLogs))
+	ingest.HandleFunc("GET "+machines.IngestPrefix+"/v1/plan", d.plan)
 	ingest.HandleFunc("GET "+machines.IngestPrefix+"/v1/config", d.config)
+	ingest.HandleFunc("POST "+machines.IngestPrefix+"/v1/installed", d.installed)
 	ingest.HandleFunc("GET "+machines.IngestPrefix+"/v1/status", d.status)
 
 	mux := http.NewServeMux()
@@ -91,20 +99,20 @@ func newMachineDoor(cfg MachineDoorConfig) http.Handler {
 	})
 }
 
-// identify 核对令牌、按机器限次；不行时已经回答了，ok 为假
-func (d *machineDoor) identify(w http.ResponseWriter, r *http.Request) (m machines.Machine, ok bool) {
+// identify 核对令牌、按机器与来做什么限次；不行时已经回答了，ok 为假
+func (d *machineDoor) identify(w http.ResponseWriter, r *http.Request, what string) (m machines.Machine, ok bool) {
 	m, ok = d.machines.Identify(clustertoken.FromBearerHeader(r.Header.Get("Authorization")))
 	if !ok {
 		http.Error(w, "unknown token: it was replaced, or this machine was removed", http.StatusUnauthorized)
 		return m, false
 	}
-	return m, !d.perMachine.RespondOnLimit(w, r, m.ID)
+	return m, !d.perMachine.RespondOnLimit(w, r, m.ID+"/"+what)
 }
 
 // upload 收一批。Station 说存下了才回 200
 func (d *machineDoor) upload(signal string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		m, ok := d.identify(w, r)
+		m, ok := d.identify(w, r, signal)
 		if !ok {
 			return
 		}
@@ -128,13 +136,45 @@ func (d *machineDoor) upload(signal string) http.HandlerFunc {
 
 func seconds(d time.Duration) string { return strconv.Itoa(int(d.Seconds())) }
 
-// config 这台机器上采集器的配置
-func (d *machineDoor) config(w http.ResponseWriter, r *http.Request) {
-	m, ok := d.identify(w, r)
+// plan 这台机器上收什么，几行「键=值」
+func (d *machineDoor) plan(w http.ResponseWriter, r *http.Request) {
+	m, ok := d.identify(w, r, askingItself)
 	if !ok {
 		return
 	}
-	content, err := d.machines.CollectorConfig(m)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = io.WriteString(w, d.machines.CollectPlan(m))
+}
+
+// maxInstalled 安装脚本送回来的几行最多多大
+const maxInstalled = 16 << 10
+
+// installed 安装脚本装完之后送回来的几行
+func (d *machineDoor) installed(w http.ResponseWriter, r *http.Request) {
+	m, ok := d.identify(w, r, askingItself)
+	if !ok {
+		return
+	}
+	report, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxInstalled))
+	if err == nil {
+		err = d.machines.NoteInstalled(r.Context(), m, string(report))
+	}
+	if err != nil {
+		machineDoorLog.Warn("没记下机器上装的是什么", "machine", m.Name, "err", err)
+		http.Error(w, "cannot take this report", http.StatusBadRequest)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// config 这台机器上采集器的配置
+func (d *machineDoor) config(w http.ResponseWriter, r *http.Request) {
+	m, ok := d.identify(w, r, askingItself)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	content, err := d.machines.CollectorConfig(m, machines.ConfigPart{Docker: q.Get("part") == "docker", NoJournal: q.Get("without") == "journal"})
 	if err != nil {
 		machineDoorLog.Error("生成机器的采集器配置失败", "machine", m.Name, "err", err)
 		http.Error(w, "cannot render the configuration", http.StatusServiceUnavailable)
@@ -146,7 +186,7 @@ func (d *machineDoor) config(w http.ResponseWriter, r *http.Request) {
 
 // status 给安装脚本看的几行「键=值」
 func (d *machineDoor) status(w http.ResponseWriter, r *http.Request) {
-	m, ok := d.identify(w, r)
+	m, ok := d.identify(w, r, askingItself)
 	if !ok {
 		return
 	}

@@ -13,8 +13,10 @@ func (r *Router) registerMachineRoutes(nodeMetricsH *observeHandler.NodeMetricsH
 	r.route(mGet, pMetricsRead, "/api/v2/machines", h.List)
 	r.route(mGet, pMetricsRead, "/api/v2/machines/{id}", h.Get)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/machines/{id}/history", nodeMetricsH.MachineHistory)
+	r.agentRouteAudited(mPost, pPodLogsRead, "/api/v2/machines/{id}/logs/query", "read", database.AuditResourceMachineLogs, nodeMetricsH.MachineLogs) // 与 Pod 日志同一级；查询条件放请求体
 	r.routeAudited(mPost, pClustersManage, "/api/v2/machines", "create", database.AuditResourceMachine, h.Add)
 	r.routeAudited(mPut, pClustersManage, "/api/v2/machines/{id}", "update", database.AuditResourceMachine, h.Update)
+	r.routeAudited(mPut, pClustersManage, "/api/v2/machines/{id}/items/quiet", "update", database.AuditResourceMachine, h.SetItemQuiet)
 	r.routeAudited(mPost, pClustersManage, "/api/v2/machines/{id}/token", "create", database.AuditResourceMachineToken, h.RotateToken)
 	r.routeAudited(mDelete, pClustersManage, "/api/v2/machines/{id}", "delete", database.AuditResourceMachine, h.Remove)
 }

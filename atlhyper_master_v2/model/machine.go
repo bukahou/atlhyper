@@ -36,12 +36,24 @@ type MachineView struct {
 	MemoryPct *float64 `json:"memoryPct"`
 	DiskPct   *float64 `json:"diskPct"`
 
+	// Scripts 上面的脚本几个、几个有事；还没有看到过为 null
+	Scripts *MachineScriptCounts `json:"scripts"`
+	// Containers 上面的 Docker 容器几个；还没有看到过为 null。Docker 看不看得到
+	Containers *MachineContainerCounts `json:"containers"`
+	Docker     MachineDockerState      `json:"docker"`
+
 	State MachineState `json:"state"`
 	// Status 有数据时与节点同一套：memory_tight / disk / ok / unknown
 	Status       ViewStatus `json:"status"`
 	LastSeenAt   *string    `json:"lastSeenAt"`  // 最近一次收到数据；从来没有为 null
 	SilentSince  *string    `json:"silentSince"` // 从什么时候起没有声音；有声音为 null
 	SometimesOff bool       `json:"sometimesOff"`
+
+	// Collect 收什么；Outdated 改过之后那台机器上还没有再跑一次命令
+	Collect  MachineCollect `json:"collect"`
+	Outdated bool           `json:"outdated"`
+	// Reads 最近一次装的时候，要收的各样读不读得了；从来没有送回来过时是空的
+	Reads []MachineRead `json:"reads"`
 
 	CreatedAt     string `json:"createdAt"`
 	CreatedBy     string `json:"createdBy"` // 看不了「谁做的」的人为空
@@ -73,6 +85,10 @@ type MachineDetail struct {
 	// Hardware 硬件有没有要注意的；没有读数时 checks 为 0
 	Hardware HardwareFindings `json:"hardware"`
 	Silences []MachineSilence `json:"silences"` // 最近几次没有声音，新的在前
+	Scripts  []MachineScript  `json:"scripts"`  // 自己加的在前，系统自带的在后
+	// Containers 算出了事的在前；删掉了的不在里面
+	Containers []MachineContainer `json:"containers"`
+	LogDrop    *MachineLogDrop    `json:"logDrop"` // 最近一小时没有存下来的日志；没有的为 null
 }
 
 // MachineSilence 一次没有声音
@@ -84,12 +100,14 @@ type MachineSilence struct {
 
 // MachineAddInput 登记一台
 type MachineAddInput struct {
-	ClusterID    string `json:"clusterId"`
-	Name         string `json:"name"`
-	SometimesOff bool   `json:"sometimesOff"`
+	ClusterID    string         `json:"clusterId"`
+	Name         string         `json:"name"`
+	SometimesOff bool           `json:"sometimesOff"`
+	Collect      MachineCollect `json:"collect"`
 }
 
-// MachineUpdateInput 改一台；必填，缺了不当成关
+// MachineUpdateInput 改一台；一次正好改一样
 type MachineUpdateInput struct {
-	SometimesOff *bool `json:"sometimesOff"`
+	SometimesOff *bool           `json:"sometimesOff"`
+	Collect      *MachineCollect `json:"collect"`
 }

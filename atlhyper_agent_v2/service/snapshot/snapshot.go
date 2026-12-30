@@ -82,7 +82,7 @@ type snapshotService struct {
 	argoApps        repository.ArgoAppRepository         // 可选：Argo CD 应用的同步策略
 	hpas            repository.HPARepository             // 可选：集群里的 HPA
 	volumesNow      repository.VolumeNowRepository       // 可选：各 PVC 现在的用量（没配 ClickHouse 时为 nil）
-	machines        repository.MachineMetricsRepository  // 可选：不在 K8s 里的机器（没配 ClickHouse 时为 nil）
+	machines        MachineSources                       // 可选：不在 K8s 里的机器（没配 ClickHouse 时都是空的）
 	packetDrops     repository.PacketDropRepository      // 可选：各节点的丢包（没配 ClickHouse 时为 nil）
 	intake          repository.TelemetryIntakeRepository // 可选：采集器收与写的情况（没配 ClickHouse 时为 nil）
 	nodeAgents      bool                                 // 各台节点上装了 Agent

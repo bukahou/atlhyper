@@ -25,6 +25,14 @@ func (fakeMachineReader) ListMachines(context.Context, string) (*model.MachineLi
 func (f fakeMachineReader) GetMachine(_ context.Context, id string) (*model.MachineDetail, error) {
 	list, _ := f.ListMachines(context.Background(), "")
 	out := &model.MachineDetail{Machine: list.Machines[0], Silences: []model.MachineSilence{{StartedAt: "2026-12-28T00:00:00Z", Seconds: 600}}, Hardware: model.HardwareFindings{Checks: 3, Issues: []model.HardwareIssue{}}}
+	code := 1
+	out.Scripts = []model.MachineScript{
+		{Kind: "cron", Name: "backup", User: "root", State: model.ScriptFailed, ExitCode: &code, Runs: 3, Failures: 1},
+		{Kind: "timer", Name: "logrotate", Builtin: true, State: model.ScriptOK},
+		{Kind: "timer", Name: "fwupd-refresh", Builtin: true, State: model.ScriptFailed},
+	}
+	out.Containers = []model.MachineContainer{{Name: "shop-worker", State: model.ContainerStopped, Alerting: true}, {Name: "redis", State: model.ContainerRunning, CPUPct: new(float64)}}
+	out.LogDrop = &model.MachineLogDrop{Lines: 9}
 	out.Node = &model.NodeMetricsView{NodeMetrics: metrics.NodeMetrics{Disks: []metrics.NodeDisk{{MountPoint: "/", UsagePct: 61}, {MountPoint: "/data", UsagePct: 12}}}, NIC: model.NodeNICView{State: model.NICSteady}}
 	return out, nil
 }
@@ -49,6 +57,12 @@ func TestQueryMachines(t *testing.T) {
 	}
 	if out, err = queryMachines(ctx, fakeMachineReader{}, "c1", "backup-01"); err != nil || !strings.Contains(out, `"/data"`) || !strings.Contains(out, `"seconds":600`) || strings.Contains(out, "cpuTempC") {
 		t.Errorf("%v %s", err, out)
+	}
+	if !strings.Contains(out, `"exitCode":1`) || !strings.Contains(out, "fwupd-refresh") || strings.Contains(out, "logrotate") {
+		t.Errorf("脚本：自己的都列，系统自带的只列有事的：%s", out)
+	}
+	if !strings.Contains(out, `"name":"shop-worker","state":"stopped","restarts":0,"alerting":true`) || !strings.Contains(out, `"cpuPct":0`) || !strings.Contains(out, `"lines":9`) {
+		t.Errorf("容器、没有存下来的日志：%s", out)
 	}
 	if _, err = queryMachines(ctx, fakeMachineReader{}, "c1", "node-1"); !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("没有这一台：%v", err)

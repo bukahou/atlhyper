@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master_v2/machines/items/itemstest"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/machine"
 )
@@ -34,7 +35,7 @@ func openMachineRepo(t *testing.T) database.MachineRepository {
 
 func newService(t *testing.T, repo database.MachineRepository) *Service {
 	t.Helper()
-	s, err := NewMachineService(t.Context(), repo, fakeClusters{}, nil)
+	s, err := NewMachineService(t.Context(), repo, &itemstest.Memory{}, fakeClusters{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +44,7 @@ func newService(t *testing.T, repo database.MachineRepository) *Service {
 
 func mustAdd(t *testing.T, s *Service, cluster, name string) (Machine, string) {
 	t.Helper()
-	m, token, err := s.Add(t.Context(), cluster, name, false, "alice")
+	m, token, err := s.Add(t.Context(), cluster, name, false, NothingMore(), "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestAdd_Names(t *testing.T) {
 	}{
 		{"c1", "backup-01", ErrNameTaken}, {"c1", "node-1", ErrNameTaken}, {"c1", "Backup 02", machine.ErrInvalidName}, {"c9", "backup-02", ErrNoCluster},
 	} {
-		if _, token, err := s.Add(t.Context(), tc.cluster, tc.name, false, "alice"); !errors.Is(err, tc.want) || token != "" {
+		if _, token, err := s.Add(t.Context(), tc.cluster, tc.name, false, NothingMore(), "alice"); !errors.Is(err, tc.want) || token != "" {
 			t.Errorf("%s %s：%v，要 %v", tc.cluster, tc.name, err, tc.want)
 		}
 	}
@@ -189,7 +190,7 @@ func TestReceive(t *testing.T) {
 		if last.MachineID != m.ID || last.MachineName != "backup-01" || last.Signal != agentproto.SignalMetrics || last.ContentEncoding != "gzip" || string(last.Body) != "stored" {
 			t.Errorf("交给 Station 的：%+v", last)
 		}
-		if held := s.intake.relay.held; held != 0 {
+		if held := s.intake.relay.held; held.all != 0 {
 			t.Errorf("都回答完了还占着 %d 字节", held)
 		}
 	})
@@ -230,7 +231,7 @@ func TestReceive_Limits(t *testing.T) {
 			t.Errorf("同时来的太多：%v，记着 %d 个", got, s.intake.active.Load())
 		}
 		s.intake.active.Store(0)
-		if held := s.intake.relay.held; held != 0 {
+		if held := s.intake.relay.held; held.all != 0 {
 			t.Errorf("都回答完了还占着 %d 字节", held)
 		}
 	})

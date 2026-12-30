@@ -76,7 +76,7 @@ func (p StationParams) layout() config {
 		addIngress(&c, kinds)
 	}
 	addSelf(&c)
-	addMachines(&c)
+	addMachines(&c, p)
 	if p.Scrape.Kubelet {
 		addKubeletUsage(&c)
 		addKubeletVolumes(&c)

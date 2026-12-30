@@ -17,18 +17,23 @@ const metricMachineSilent = "machine.silent"
 // machineBackHold 又有数据之后多久算恢复：一批到了就说明它回来了，留一会儿免得刚回来又断
 const machineBackHold = time.Minute
 
-var machineSpec = builtinSpec{key: model.DetectorMachineSilent, metric: metricMachineSilent, severity: severity.High}
+var machineSpec = builtinSpec{key: model.DetectorMachineSilent, metric: metricMachineSilent, severity: severity.High, outside: true}
 
-// SilentMachineSource 现在没有声音的几起（machines.Service 满足）
-type SilentMachineSource interface {
+// machineSpecs 说外面的机器的几项
+var machineSpecs = []builtinSpec{machineSpec, scriptFailedSpec, scriptLateSpec, containerStoppedSpec}
+
+// MachineSource 外面的机器现在的事（machines.Service 满足）
+type MachineSource interface {
+	// SilentMachines 现在没有声音的几起
 	SilentMachines() []aiops.MachineSilence
+	MachineItemSource
 }
 
 // SetMachines 接上不在 K8s 里的机器；没接上时不判
-func (s *Service) SetMachines(m SilentMachineSource) { s.machines = m }
+func (s *Service) SetMachines(m MachineSource) { s.machines = m }
 
-// machineItems 这一轮要判的：现在没有声音的几起（开关开着时）∪ 还有进度的
-func (s *Service) machineItems(out map[string]builtinItem) {
+// silentMachines 这一轮要判的：现在没有声音的几起（开关开着时）∪ 还有进度的
+func (s *Service) silentMachines(out map[string]builtinItem) {
 	if s.gate == nil || s.machines == nil {
 		return
 	}

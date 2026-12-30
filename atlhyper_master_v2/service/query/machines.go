@@ -8,9 +8,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master_v2/machines/containers"
+	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -24,6 +27,9 @@ type MachineRegistry interface {
 	StationReady(clusterID string) bool
 	Silences(ctx context.Context, id string, limit int) ([]database.MachineSilence, error)
 	LastReading(m machines.Machine) *metrics.NodeMetrics
+	Scripts(ctx context.Context, m machines.Machine) []scripts.Script
+	Containers(m machines.Machine) (list []containers.Container, at time.Time, fresh bool)
+	LogDrop(m machines.Machine) *machine.LogDrop
 }
 
 // MachineDeps MachineQuery 要的
@@ -46,7 +52,7 @@ func NewMachineQuery(store datahub.Store, registry MachineRegistry, publicURL st
 }
 
 // ListMachines 一个集群下面的机器，按名字排
-func (q *MachineQuery) ListMachines(_ context.Context, clusterID string) (*model.MachineList, error) {
+func (q *MachineQuery) ListMachines(ctx context.Context, clusterID string) (*model.MachineList, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
 		return nil, err
@@ -58,6 +64,12 @@ func (q *MachineQuery) ListMachines(_ context.Context, clusterID string) (*model
 	out := &model.MachineList{Machines: []model.MachineView{}, Intake: intake, PublicURL: q.publicURL, SilentAfterSeconds: int(machines.SilentAfter.Seconds())}
 	for _, m := range q.registry.List(clusterID) {
 		view, _ := q.view(m, snap)
+		_, containers, docker := q.dockerView(m, view.CPUCores)
+		view.Docker = docker
+		if m.SilentSince.IsZero() { // 没有声音的说不出脚本、容器现在怎样
+			_, view.Scripts = scriptViews(q.registry.Scripts(ctx, m))
+			view.Containers = containers
+		}
 		if view.State == model.MachineSilent {
 			out.Silent++
 		}
@@ -82,6 +94,9 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 	}
 	out := &model.MachineDetail{ClusterID: m.ClusterID, Silences: []model.MachineSilence{}, Hardware: machineHardware(nil)}
 	out.Machine, out.Node = q.view(m, snap)
+	out.Scripts, out.Machine.Scripts = scriptViews(q.registry.Scripts(ctx, m))
+	out.Containers, out.Machine.Containers, out.Machine.Docker = q.dockerView(m, out.Machine.CPUCores)
+	out.LogDrop = logDropView(q.registry.LogDrop(m))
 	if out.Node != nil {
 		out.Hardware = machineHardware([]metrics.NodeMetrics{out.Node.NodeMetrics})
 	}
@@ -99,6 +114,7 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (view model.MachineView, node *model.NodeMetricsView) {
 	view = model.MachineView{ID: m.ID, Name: m.Name, SometimesOff: m.SometimesOff, State: q.state(m), Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.NodeStatusUnknown},
 		CreatedAt: stampOf(m.CreatedAt), CreatedBy: m.CreatedBy, TokenIssuedAt: stampOf(m.TokenIssuedAt)}
+	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files}, m.Outdated(), readsOf(m.Installed)
 	if !m.LastSeenAt.IsZero() {
 		view.LastSeenAt = optionalStamp(&m.LastSeenAt)
 	}
@@ -128,6 +144,33 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 		view.DiskPct = &used
 	}
 	return view, node
+}
+
+// readsOf 装的时候要收的各样读不读得了
+func readsOf(in *machines.Installed) []model.MachineRead {
+	out := []model.MachineRead{}
+	if in == nil {
+		return out
+	}
+	add := func(what, path string, state machines.ReadState) {
+		if state != "" {
+			out = append(out, model.MachineRead{What: what, Path: path, State: model.MachineReadState(state)})
+		}
+	}
+	add(model.MachineReadsTimers, "", in.Timers)
+	add(model.MachineReadsLogs, "", in.Logs)
+	add(model.MachineReadsDocker, "", in.Docker)
+	if in.Docker == machines.ReadOK {
+		state := machines.ReadOK
+		if in.DockerLogs != machines.DockerWritesFiles {
+			state = machines.ReadState(model.MachineReadDriver)
+		}
+		add(model.MachineReadsContainerLogs, "", state)
+	}
+	for _, f := range in.Files {
+		add(model.MachineReadsFile, f.Path, f.State)
+	}
+	return out
 }
 
 func (q *MachineQuery) state(m machines.Machine) model.MachineState {

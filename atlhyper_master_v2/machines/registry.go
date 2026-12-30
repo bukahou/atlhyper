@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -42,6 +43,8 @@ type Clusters interface {
 type Machine struct {
 	ID, ClusterID, Name string
 	SometimesOff        bool // 平时会关机：没有声音只记，不通知
+	Collect             Collect
+	Installed           *Installed // 那台机器上装的是哪一份；还没送回来过为 nil
 	CreatedBy           string
 	CreatedAt           time.Time
 	TokenIssuedAt       time.Time
@@ -80,7 +83,10 @@ func (r *registry) load(ctx context.Context) error {
 	defer r.mu.Unlock()
 	for _, row := range rows {
 		m := &Machine{ID: row.ID, ClusterID: row.ClusterID, Name: row.Name, SometimesOff: row.SometimesOff, CreatedBy: row.CreatedBy,
-			CreatedAt: row.CreatedAt, TokenIssuedAt: row.TokenIssuedAt}
+			CreatedAt: row.CreatedAt, TokenIssuedAt: row.TokenIssuedAt, Collect: NothingMore()}
+		if err := m.readCollect(row); err != nil {
+			return err
+		}
 		if row.LastSeenAt != nil {
 			m.LastSeenAt = *row.LastSeenAt
 		}
@@ -137,8 +143,16 @@ func (r *registry) list(clusterID string) []Machine {
 }
 
 // add 登记一台，返回只给这一次的令牌
-func (r *registry) add(ctx context.Context, clusterID, name string, sometimesOff bool, by string) (Machine, string, error) {
+func (r *registry) add(ctx context.Context, clusterID, name string, sometimesOff bool, collect Collect, by string) (Machine, string, error) {
 	if err := machine.ValidateName(name); err != nil {
+		return Machine{}, "", err
+	}
+	collect, wrong, err := collect.normalize()
+	if err != nil {
+		return Machine{}, "", &CollectError{Path: wrong, Err: err}
+	}
+	kept, err := json.Marshal(collect)
+	if err != nil {
 		return Machine{}, "", err
 	}
 	nodes, known, err := r.clusters.NodeNames(ctx, clusterID)
@@ -159,13 +173,13 @@ func (r *registry) add(ctx context.Context, clusterID, name string, sometimesOff
 		return Machine{}, "", err
 	}
 	now := r.now().UTC().Truncate(time.Second)
-	row := &database.Machine{ID: id, ClusterID: clusterID, Name: name, TokenHash: token.Hash, TokenIssuedAt: now, SometimesOff: sometimesOff, CreatedBy: by, CreatedAt: now}
+	row := &database.Machine{ID: id, ClusterID: clusterID, Name: name, TokenHash: token.Hash, TokenIssuedAt: now, SometimesOff: sometimesOff, Collect: string(kept), CreatedBy: by, CreatedAt: now}
 	if err := r.repo.Create(ctx, row, maxPerCluster); errors.Is(err, database.ErrMachineExists) {
 		return Machine{}, "", ErrNameTaken
 	} else if err != nil {
 		return Machine{}, "", err
 	}
-	m := &Machine{ID: id, ClusterID: clusterID, Name: name, SometimesOff: sometimesOff, CreatedBy: by, CreatedAt: now, TokenIssuedAt: now}
+	m := &Machine{ID: id, ClusterID: clusterID, Name: name, SometimesOff: sometimesOff, Collect: collect, CreatedBy: by, CreatedAt: now, TokenIssuedAt: now}
 	r.mu.Lock()
 	r.put(m, token.Hash)
 	r.mu.Unlock()

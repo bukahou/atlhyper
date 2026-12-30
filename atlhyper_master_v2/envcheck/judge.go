@@ -25,6 +25,10 @@ type Facts struct {
 type Machines struct {
 	Total, Waiting int
 	Silent         []string
+	// Logs、Docker 收着日志的、看得到 Docker 的各几台
+	Logs, Docker int
+	// Unread 选了要收、却读不了的；Dropped 日志写得太多、最近一小时有没存下来的
+	Unread, Dropped []string
 }
 
 // reach 监控数据那一层现在怎么样：它不好时，某一样没收到说明不了什么

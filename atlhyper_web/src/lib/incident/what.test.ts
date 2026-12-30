@@ -15,7 +15,7 @@ describe("出了什么事：页面与通知说的是同一句", () => {
       it(`${sample.name} · ${lang}`, () => {
         const notice = sample.notice[lang as keyof typeof sample.notice];
         const said = sayWhat(sample.what as IncidentWhat | null, "checkout", false, texts(t as typeof zh));
-        if (!sample.what?.machines?.all) expect(said.title).toContain("checkout"); // 全都没有声音的不点名
+        if (!sample.what?.machines?.all && !sample.what?.script && !sample.what?.machineContainer) expect(said.title).toContain("checkout"); // 全都没有声音的不点名，脚本、容器的写自己的名字
         if (sample.what) expect(said.clauses.length).toBeGreaterThan(0);
         // 页面上的每一段都能在通知的那一句里原样找到：字、数、位数都一样
         for (const clause of said.clauses) expect(notice.toLowerCase()).toContain(clause.replace(" · ", lang === "zh" ? "（" : lang === "ja" ? "（" : " (").toLowerCase());
@@ -44,6 +44,12 @@ describe("标题", () => {
   });
   it("容器出问题的写断了几个副本", () => {
     expect(sayWhat(by("13 "), "checkout", false, texts(zh)).title).toBe("checkout 容器反复被终止，2 个副本全断了");
+  });
+  it("外面的机器上的脚本：写在哪台机器、哪个脚本，定时器的不带 .timer", () => {
+    expect(sayWhat(by("34 "), "x", true, texts(zh)).title).toBe("机器 report-vm 的脚本 nightly-report 失败了，退出码 1");
+    expect(sayWhat(by("34 "), "x", true, texts(zh)).notes).toEqual(["用了 4 秒，平时约 6 分钟", "最近 30 次里第一次失败"]);
+    expect(sayWhat(by("35 "), "x", true, texts(zh)).title).toBe("机器 report-vm 的脚本 tidy 失败了");
+    expect(sayWhat(by("36 "), "x", true, texts(zh)).title).toBe("机器 report-vm 的脚本 sync-orders@app 没有按时跑");
   });
   it("什么都没记下的旧事件不编", () => {
     expect(sayWhat(null, "checkout", false, texts(zh)).title).toBe("checkout 出了问题");

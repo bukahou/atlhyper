@@ -8,6 +8,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	collogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
+	common "go.opentelemetry.io/proto/otlp/common/v1"
+	logs "go.opentelemetry.io/proto/otlp/logs/v1"
+	"google.golang.org/protobuf/proto"
 
 	"AtlHyper/model_v3/agentproto"
 )
@@ -16,6 +22,8 @@ import (
 type collector struct {
 	mu  sync.Mutex
 	got []string
+	// answer 不为 0 时一律回这个
+	answer int
 }
 
 func (c *collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -27,6 +35,9 @@ func (c *collector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusOK
 	if code, ok := strings.CutPrefix(string(body), "answer "); ok {
 		_, _ = fmt.Sscan(code, &status)
+	}
+	if c.answer != 0 {
+		status = c.answer
 	}
 	w.WriteHeader(status)
 }
@@ -64,11 +75,60 @@ func TestForward(t *testing.T) {
 	if !strings.Contains(strings.Join(c.got, "\n"), want) {
 		t.Errorf("交过去的不是原样：\n%s", strings.Join(c.got, "\n"))
 	}
-	logs := batch("l", "x")
-	logs.Signal = agentproto.SignalLogs
-	f.Forward(t.Context(), []agentproto.MachineBatch{logs})
-	if !strings.HasPrefix(c.got[len(c.got)-1], "/v1/logs ") {
-		t.Errorf("日志交到了 %s", c.got[len(c.got)-1])
+}
+
+func logBatch(t *testing.T, id string, lines int) agentproto.MachineBatch {
+	t.Helper()
+	req := &collogs.ExportLogsServiceRequest{ResourceLogs: []*logs.ResourceLogs{{ScopeLogs: []*logs.ScopeLogs{{}}}}}
+	for i := range lines {
+		req.ResourceLogs[0].ScopeLogs[0].LogRecords = append(req.ResourceLogs[0].ScopeLogs[0].LogRecords, &logs.LogRecord{ObservedTimeUnixNano: uint64(time.Now().UnixNano()),
+			Body:       &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: fmt.Sprintf("%d %s", i, strings.Repeat("x", 1000))}},
+			Attributes: []*common.KeyValue{{Key: "log.file.path", Value: &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: "/var/log/a.log"}}}}})
+	}
+	body, err := proto.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := batch(id, string(body))
+	b.Signal, b.ContentEncoding = agentproto.SignalLogs, ""
+	return b
+}
+
+// 日志整理过再交到日志的那一处；读不懂的不交；超过上限的不收、数得出来；没有交成的退回去，再送来不算两遍
+func TestForward_Logs(t *testing.T) {
+	c, f := startCollector(t)
+	send := func(b agentproto.MachineBatch) string {
+		return f.Forward(t.Context(), []agentproto.MachineBatch{b})[0].Outcome
+	}
+	if got := send(logBatch(t, "a", 1)); got != agentproto.OutcomeStored || !strings.HasPrefix(c.got[0], "/v1/logs application/x-protobuf  machine/backup-01|backup-01|m1 ") {
+		t.Errorf("%s，交到了 %.80s", got, c.got)
+	}
+	garbage := batch("g", "x")
+	garbage.Signal = agentproto.SignalLogs
+	other := logBatch(t, "j", 1)
+	other.ContentType = "application/json"
+	for _, b := range []agentproto.MachineBatch{garbage, other} {
+		if got := send(b); got != agentproto.OutcomeRefused || len(c.got) != 1 {
+			t.Errorf("读不懂的：%s，交了 %d 批", got, len(c.got))
+		}
+	}
+	c.answer = http.StatusServiceUnavailable
+	big := logBatch(t, "b", 900)
+	for range 3 {
+		if got := send(big); got != agentproto.OutcomeLater {
+			t.Errorf("采集器忙：%s", got)
+		}
+	}
+	if drops := f.MachineLogDrops(); len(drops) != 0 {
+		t.Errorf("没有交成的算进了上限：%+v", drops)
+	}
+	c.answer = 0
+	if got := send(big); got != agentproto.OutcomeStored || len(f.MachineLogDrops()) != 0 {
+		t.Errorf("再送来：%s，没收的 %+v", got, f.MachineLogDrops())
+	}
+	send(logBatch(t, "c", 901))
+	if drops := f.MachineLogDrops(); len(drops) != 1 || drops[0].Machine != "backup-01" || drops[0].Lines < 700 || drops[0].Lines > 900 {
+		t.Errorf("超过上限的：%+v", drops)
 	}
 }
 

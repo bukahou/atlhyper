@@ -28,6 +28,8 @@ type whatSample struct {
 
 func f64(v float64) *float64 { return &v }
 
+func ptr[T any](v T) *T { return &v }
+
 func whatCases() map[string]aiops.Happened {
 	at := time.Date(2026, 1, 8, 4, 40, 0, 0, time.UTC)
 	problem := func(p aiops.IncidentProblem) aiops.Happened { return aiops.Happened{At: at, Problem: &p} }
@@ -83,6 +85,14 @@ func whatCases() map[string]aiops.Happened {
 			Silent: &aiops.SilentMachines{Names: []string{"backup-01", "edge-02", "report-vm"}, Count: 5, Since: at.Add(-7 * time.Minute)}}},
 		"33 all machines silent": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorMachineSilent, Target: "backup-01", Value: 3,
 			Silent: &aiops.SilentMachines{Names: []string{"backup-01", "edge-02", "report-vm"}, Count: 3, All: true, Since: at.Add(-7 * time.Minute)}}},
+		"34 script failed": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorScriptFailed, Target: "report-vm/nightly-report", Value: 1,
+			Script: &aiops.ScriptTrouble{Machine: "report-vm", Script: "nightly-report", Since: at.Add(-3 * time.Minute), LastAt: at.Add(-3 * time.Minute), ExitCode: ptr(1), Seconds: ptr[int64](4), UsualSeconds: ptr[int64](360), Failures: 1, Runs: 30}}},
+		"35 script of a timer failed": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorScriptFailed, Target: "report-vm/tidy.timer", Value: 4,
+			Script: &aiops.ScriptTrouble{Machine: "report-vm", Script: "tidy.timer", Since: at.Add(-50 * time.Hour), LastAt: at.Add(-2 * time.Hour), Failures: 4, Runs: 9}}},
+		"36 script late": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorScriptLate, Target: "report-vm/sync-orders@app", Value: 1,
+			Script: &aiops.ScriptTrouble{Machine: "report-vm", Script: "sync-orders@app", Since: at.Add(-100 * time.Minute), LastAt: at.Add(-160 * time.Minute), EverySeconds: 3600}}},
+		"37 container stopped": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorContainerStopped, Target: "shop-docker/shop-worker", Value: 1,
+			Container: &aiops.ContainerTrouble{Machine: "shop-docker", Container: "shop-worker", Image: "shop/worker:2.4.1", Since: at.Add(-11 * time.Minute), RanFor: 9 * 86400}}},
 		"26 other signal": problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
 	}
 }

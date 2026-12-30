@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -45,9 +46,17 @@ func TestOutsideMachine(t *testing.T) {
 		{"照页面给的命令装上", m.install},
 		{"指标到了，名字对，没有混进集群的节点", m.arrived},
 		{"低权限，令牌别的用户看不到", m.unprivileged},
+		{"系统日志：警告以上的到了，别的不收", m.journalArrives},
+		{"起几个容器，先不看 Docker", m.startContainers},
+		{"脚本：定时器与 cron 的都认得出来，失败的各说一件，跑成功了就好了", m.scriptsRun},
 		{"断网之后说没有声音，放开之后补传的到了、没有算两遍", m.cutOff},
 		{"主控重启一次，数据不断", m.masterRestart},
 		{"再跑一次命令也行", m.again},
+		{"改了收什么，再跑一次命令就照新的来；读不了的说得出来", m.collectMore},
+		{"三种日志都到了，机器对，没有混进集群的日志", m.logsArrive},
+		{"容器：在跑的看得到，停下来的几个各是哪一种", m.containersRun},
+		{"没按时跑的说得出来，又跑了就好了，没有说错的", m.scriptLate},
+		{"平时开着的容器停了说得出来，别的不说；又起来了就好了", m.containerStopped},
 		{"吊销之后送不进来", m.revoked},
 		{"拿掉之后什么都不剩", m.removed},
 	}
@@ -93,22 +102,34 @@ func (m *outsideMachine) detail(t *testing.T) model.MachineDetail {
 	return out
 }
 
+// addMachine 登记一台；先只多收系统日志，Docker 与文件后面改收什么时再加
+func (m *outsideMachine) addMachine(name string, out any) error {
+	return m.post("/api/v2/machines", model.MachineAddInput{ClusterID: m.cluster, Name: name, Collect: model.MachineCollect{Logs: "warning", Files: []string{}}}, out)
+}
+
 func (m *outsideMachine) register(t *testing.T) {
+	node := kubectl(t, "get", "node", "--output", "jsonpath={.items[0].metadata.name}")
 	eventually(t, 5*time.Minute, func() error {
 		list, err := m.list()
 		if err == nil && list.Intake != model.MachineIntakeReady {
 			err = fmt.Errorf("Station 还没有来取：%s", list.Intake)
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		var pods json.RawMessage // 快照比开始取晚一点到；没到之前认不出与节点重名
+		if err := m.get("/api/v2/pods", &pods); err != nil || !strings.Contains(string(pods), `"`+node+`"`) {
+			return fmt.Errorf("集群的快照还没有到：%v", err)
+		}
+		return nil
 	})
 	var issued model.MachineIssued
-	if err := m.post("/api/v2/machines", model.MachineAddInput{ClusterID: m.cluster, Name: outside}, &issued); err != nil {
+	if err := m.addMachine(outside, &issued); err != nil {
 		t.Fatal(err)
 	}
 	m.id, m.token = issued.Machine.ID, issued.Token
-	node := kubectl(t, "get", "node", "--output", "jsonpath={.items[0].metadata.name}")
 	for _, taken := range []string{outside, node} {
-		if err := m.post("/api/v2/machines", model.MachineAddInput{ClusterID: m.cluster, Name: taken}, nil); err == nil || !strings.Contains(err.Error(), "409") {
+		if err := m.addMachine(taken, nil); err == nil || !strings.Contains(err.Error(), "409") {
 			t.Errorf("名字 %s 已经有了：%v", taken, err)
 		}
 	}
@@ -142,7 +163,7 @@ func (m *outsideMachine) refused(t *testing.T) {
 // leftovers 这台机器上不能有它的东西（下载下来的脚本除外）
 func leftovers(t *testing.T) {
 	t.Helper()
-	out, err := exec.Command("sudo", "find", "/etc", "/opt", "/var/lib", "/usr/local", "/run/systemd", "-name", "*atlhyper-machine*").CombinedOutput()
+	out, err := exec.Command("sudo", "find", "/etc", "/opt", "/var/lib", "/usr/local", "/run/systemd", "-name", "*atlhyper-machine*", "-o", "-name", "atlhyper-run*").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
@@ -151,6 +172,9 @@ func leftovers(t *testing.T) {
 	}
 	if out, _ := exec.Command("systemctl", "list-units", "--all", "--no-legend", "atlhyper-machine-*").Output(); len(bytes.TrimSpace(out)) > 0 {
 		t.Errorf("服务还在：%s", out)
+	}
+	if out, _ := exec.Command("getent", "passwd", "atlhyper-machine").Output(); len(out) > 0 {
+		t.Errorf("用户还在：%s", out)
 	}
 }
 
@@ -341,19 +365,24 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 func (m *outsideMachine) told(t *testing.T, state func(incident) bool) {
 	t.Helper()
 	eventually(t, 4*time.Minute, func() error {
-		list := m.incidents(t)
+		list := slices.DeleteFunc(m.incidents(t), func(i incident) bool { // 说脚本的另看，见 scriptLate
+			_, kind, _ := aiops.SplitEntityKey(i.Subject)
+			return kind == aiops.EntityMachineScript || kind == aiops.EntityMachineContainer
+		})
 		if len(list) != 1 || list[0].Subject != aiops.MachineEntityKey(outside) || list[0].Severity != string(severity.High) || !state(list[0]) {
 			return fmt.Errorf("现在的事件 %+v", list)
 		}
 		return nil
 	})
 	// 事件页要的几样：主体不是节点、也不是应用，都要答得出来
-	for _, part := range []string{"", "/chain", "/investigation", "/postmortem"} {
-		var got json.RawMessage
-		if err := m.get("/api/v2/aiops/incidents/"+m.incidents(t)[0].ID+part, &got); err != nil {
-			t.Errorf("事件%s：%v", part, err)
-		} else if part != "/postmortem" {
-			t.Logf("事件%s：%.1500s", part, got)
+	for _, i := range m.incidents(t) {
+		for _, part := range []string{"", "/chain", "/investigation", "/postmortem"} {
+			var got json.RawMessage
+			if err := m.get("/api/v2/aiops/incidents/"+i.ID+part, &got); err != nil {
+				t.Errorf("事件 %s%s：%v", i.Subject, part, err)
+			} else if part != "/postmortem" {
+				t.Logf("事件 %s%s：%.1500s", i.Subject, part, got)
+			}
 		}
 	}
 }
@@ -406,6 +435,10 @@ func (m *outsideMachine) revoked(t *testing.T) {
 }
 
 func (m *outsideMachine) removed(t *testing.T) {
+	defer shell(t, "docker rm --force $(docker ps --all --quiet --filter label=atlhyper-demo) >/dev/null; sudo rm -rf "+demoLogs)
+	said := shell(t, "sudo sh "+m.script+" --remove")
+	t.Log(said)
+	m.scriptsLeft(t, said)
 	t.Log(shell(t, "sudo sh "+m.script+" --remove"))
 	leftovers(t)
 	if out := shell(t, "sudo sh "+m.script+" --remove"); !strings.Contains(out, "Nothing of it is installed") {

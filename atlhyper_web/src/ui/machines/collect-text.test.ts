@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import type { Machine } from "@/api/machines";
+import { getTranslations } from "@/i18n";
+import { collectText, DEFAULT_COLLECT, filesOf, unreadTexts } from "./collect-text";
+
+describe("收什么", () => {
+  const t = getTranslations("zh");
+  it("写成一句：指标与脚本一直在，不收的不写", () => {
+    expect(collectText(DEFAULT_COLLECT, t)).toBe("指标、脚本、系统日志（警告以上）、Docker 容器");
+    expect(collectText({ logs: "off", docker: false, files: [] }, t)).toBe("指标、脚本");
+    expect(collectText({ logs: "all", docker: false, files: ["/a/b", "/a/c"] }, t)).toBe("指标、脚本、系统日志（全部）、2 条日志文件");
+  });
+  it("读不了的各写一句，读得了的不写；改过还没再跑一次命令的不说旧的", () => {
+    const m = { outdated: false, reads: [{ what: "logs", path: "", state: "ok" }, { what: "container_logs", path: "", state: "driver" }, { what: "file", path: "/srv/a.log", state: "denied" }] } as unknown as Machine;
+    const said = unreadTexts(m, t);
+    expect(said).toHaveLength(2);
+    expect(said[1]).toContain("/srv/a.log：没有权限读");
+    expect(unreadTexts({ ...m, outdated: true }, t)).toEqual([]);
+  });
+  it("输入框里的空行、空白不算", () => expect(filesOf(" /a/b \n\n/a/c\n")).toEqual(["/a/b", "/a/c"]));
+});

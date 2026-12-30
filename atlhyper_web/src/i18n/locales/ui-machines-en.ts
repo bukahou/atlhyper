@@ -1,4 +1,8 @@
 /** 不在 K8s 里的机器的英文文案。形状与 ui-machines-zh.ts 相同。 */
+import { machineCollectEn } from "./ui-machine-collect-en";
+import { machineContainersEn } from "./ui-machine-containers-en";
+import { machineLogsEn } from "./ui-machine-logs-en";
+import { machineScriptsEn } from "./ui-machine-scripts-en";
 import type { machinesZh } from "./ui-machines-zh";
 
 export const machinesEn: typeof machinesZh = {
@@ -9,6 +13,10 @@ export const machinesEn: typeof machinesZh = {
   empty: "Virtual machines, bare metal and workstations can be watched here too: run one command on the machine to see its CPU, memory, disk, network and temperature.",
   noReading: "—",
   cols: { machine: "Machine", os: "System", cpu: "CPU", memory: "Memory", disk: "Disk", status: "Status" },
+  scripts: machineScriptsEn,
+  containers: machineContainersEn,
+  logs: machineLogsEn,
+  collect: machineCollectEn,
   state: {
     waiting: "No data received yet",
     ok: "OK · {ago}",
@@ -94,6 +102,7 @@ export const machinesEn: typeof machinesZh = {
     back: "Back to infrastructure",
     silent: "No data for {span}; the last came at {at}. It may be switched off, cut off from the network, or its monitoring programs stopped; that can’t be told from here.",
     lastDisk: "Its disk was {pct}% full at that time.",
+    attention: { failed: "Script {name} failed", failedCode: "Script {name} failed (exit code {code})", late: "Script {name} did not run on time", stopped: "Container {name} stopped", more: "{n} more" },
     off: "No data for {span}; the last came at {at}. This machine is sometimes off, so this is only recorded and nobody is notified.",
     waiting: "Nothing received from it yet. Data comes within a minute after the install command has been run on the machine. If you no longer have the token, issue a new one.",
     machineTitle: "Machine",

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 不在 K8s 里的机器：名字、系统、CPU、内存、磁盘、现在有没有声音。点一行进详情。一台都没有时说能放进来，与「加一台机器」。
+ * 不在 K8s 里的机器：名字、系统、CPU、内存、磁盘、上面的脚本与容器、现在有没有声音。点一行进详情。一台都没有时说能放进来，与「加一台机器」。
  * 没有声音的 CPU、内存不写，磁盘写最后一次的（后端给）。
  */
 import { useState } from "react";
@@ -15,6 +15,8 @@ import { fill } from "@/ui/format/template";
 import { useNow } from "@/ui/hooks/useNow";
 import { AddMachine } from "@/ui/machines/AddMachine";
 import { machineState } from "@/ui/machines/state-text";
+import { containersSummary } from "@/ui/machines/container-text";
+import { scriptsSummary } from "@/ui/machines/script-text";
 import { paths } from "@/ui/paths";
 import { Btn, Dot, MeterValue, Tag } from "@/ui/primitives/basic";
 import { Card, Note } from "@/ui/primitives/layout";
@@ -67,10 +69,13 @@ function Machines({ list }: { list: MachineList }) {
             { key: "cpu", header: s.cols.cpu, width: "minmax(100px,1fr)" },
             { key: "memory", header: s.cols.memory, width: "minmax(100px,1fr)" },
             { key: "disk", header: s.cols.disk, width: "minmax(100px,1fr)" },
+            { key: "scripts", header: s.scripts.title, width: "minmax(110px,1fr)" },
+            { key: "containers", header: s.containers.title, width: "minmax(96px,1fr)" },
             { key: "status", header: s.cols.status, width: "minmax(170px,auto)", align: "right" },
           ]}
           rows={list.machines.map((m) => {
             const state = machineState(m, now, t);
+            const short = (said: ReturnType<typeof scriptsSummary>) => (said === null ? s.noReading : said.tone === "" ? <span className="mut2">{said.text}</span> : <Tag tone={said.tone}>{said.text}</Tag>);
             const look = state.tone === "warn" || state.tone === "crit" ? state.tone : "";
             return {
               key: m.id,
@@ -81,6 +86,8 @@ function Machines({ list }: { list: MachineList }) {
                 cpu: usage(m.cpuPct),
                 memory: usage(m.memoryPct, m.status.code === "memory_tight" ? look : ""),
                 disk: usage(m.diskPct, m.status.code === "disk" ? look : ""),
+                scripts: short(scriptsSummary(m, t)),
+                containers: short(containersSummary(m, t)),
                 status: <Tag tone={state.tone === "ok" ? "" : state.tone}>{state.text}</Tag>,
               },
             };

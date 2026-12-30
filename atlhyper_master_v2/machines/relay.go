@@ -14,7 +14,8 @@ import (
 const (
 	// maxBatchBytes 一批最大多少（压缩之后）：一次抓取约 10 KB，留足余量
 	maxBatchBytes = 4 << 20
-	// 合计、一个集群、一台机器最多占多少。一个集群的 Station 慢了，占不满别的集群的
+	// 合计、一个集群、一台机器的一种（指标、日志）最多占多少。一个集群的 Station 慢了，占不满别的集群的。
+	// 日志只用得到合计与一个集群的一半，写得再多，指标也收得下
 	maxHeldBytes        = 32 << 20
 	maxHeldPerCluster   = 16 << 20
 	maxHeldPerMachine   = maxBatchBytes
@@ -39,14 +40,31 @@ type relay struct {
 	draining     chan struct{} // 关掉 = 主控要停了：等着的都当场让机器晚点再送
 
 	mu       sync.Mutex
-	held     int64
+	held     holding
 	clusters map[string]*clusterRelay
 }
 
+// holding 占着多少字节，其中日志多少
+type holding struct{ all, logs int64 }
+
+func (h *holding) add(signal string, size int64) {
+	h.all += size
+	if signal == agentproto.SignalLogs {
+		h.logs += size
+	}
+}
+
+func (h *holding) fits(signal string, size, limit int64) bool {
+	return h.all+size <= limit && (signal != agentproto.SignalLogs || h.logs+size <= limit/2)
+}
+
+// source 一台机器的一种数据
+type source struct{ machineID, signal string }
+
 type clusterRelay struct {
-	held       int64
-	perMachine map[string]int64
-	waiting    []*parcel          // 等着被取走，先来的在前
+	held       holding
+	perMachine map[source]int64
+	waiting    []*parcel          // 等着被取走：指标在前、日志在后，同一种的先来的在前
 	taken      map[string]*parcel // 取走了、还没有回音，按编号
 	arrived    chan struct{}      // 有新的来时关掉，换一个新的
 
@@ -68,7 +86,7 @@ func newRelay(now func() time.Time) *relay {
 func (r *relay) cluster(id string) *clusterRelay {
 	c := r.clusters[id]
 	if c == nil {
-		c = &clusterRelay{perMachine: map[string]int64{}, taken: map[string]*parcel{}, arrived: make(chan struct{})}
+		c = &clusterRelay{perMachine: map[source]int64{}, taken: map[string]*parcel{}, arrived: make(chan struct{})}
 		r.clusters[id] = c
 	}
 	return c
@@ -90,29 +108,30 @@ func (r *relay) openSince(clusterID string) (since time.Time, ok bool) {
 }
 
 // reserve 收请求体之前先占住 size 字节；没有 Station 在取、占不下时不收。用完要 release
-func (r *relay) reserve(clusterID, machineID string, size int64) (release func(), err error) {
+func (r *relay) reserve(clusterID, machineID, signal string, size int64) (release func(), err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c := r.clusters[clusterID]
 	if c == nil || !c.open(r.now()) {
 		return nil, errNoStation
 	}
-	if r.held+size > maxHeldBytes || c.held+size > maxHeldPerCluster || c.perMachine[machineID]+size > maxHeldPerMachine {
+	from := source{machineID, signal}
+	if !r.held.fits(signal, size, maxHeldBytes) || !c.held.fits(signal, size, maxHeldPerCluster) || c.perMachine[from]+size > maxHeldPerMachine {
 		return nil, errTooMuchHeld
 	}
-	r.add(c, machineID, size)
+	r.add(c, from, size)
 	return sync.OnceFunc(func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		r.add(c, machineID, -size)
+		r.add(c, from, -size)
 	}), nil
 }
 
-func (r *relay) add(c *clusterRelay, machineID string, size int64) {
-	r.held += size
-	c.held += size
-	if c.perMachine[machineID] += size; c.perMachine[machineID] <= 0 {
-		delete(c.perMachine, machineID)
+func (r *relay) add(c *clusterRelay, from source, size int64) {
+	r.held.add(from.signal, size)
+	c.held.add(from.signal, size)
+	if c.perMachine[from] += size; c.perMachine[from] <= 0 {
+		delete(c.perMachine, from)
 	}
 }
 
@@ -121,7 +140,7 @@ func (r *relay) send(ctx context.Context, clusterID string, batch agentproto.Mac
 	p := &parcel{batch: batch, outcome: make(chan string, 1)}
 	r.mu.Lock()
 	c := r.cluster(clusterID)
-	c.waiting = append(c.waiting, p)
+	c.enqueue(p)
 	close(c.arrived)
 	c.arrived = make(chan struct{})
 	r.mu.Unlock()
@@ -137,6 +156,16 @@ func (r *relay) send(ctx context.Context, clusterID string, batch agentproto.Mac
 	case <-r.draining:
 	}
 	return agentproto.OutcomeLater
+}
+
+func (c *clusterRelay) enqueue(p *parcel) {
+	at := len(c.waiting)
+	if p.batch.Signal != agentproto.SignalLogs {
+		if i := slices.IndexFunc(c.waiting, func(other *parcel) bool { return other.batch.Signal == agentproto.SignalLogs }); i >= 0 {
+			at = i
+		}
+	}
+	c.waiting = slices.Insert(c.waiting, at, p)
 }
 
 func (r *relay) forget(c *clusterRelay, p *parcel) {

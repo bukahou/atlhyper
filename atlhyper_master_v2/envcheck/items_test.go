@@ -420,8 +420,10 @@ func TestMachines(t *testing.T) {
 	}
 	runItems(t, []string{"machines"}, []itemCase{
 		{"一台都没有", plain, with(Machines{}, true), ""},
-		{"都有数据", plain, with(Machines{Total: 3}, true), `正常 machines machines.ok{"count":3}`},
-		{"有一台还没装", plain, with(Machines{Total: 3, Waiting: 1}, true), `正常 machines machines.waiting{"count":3,"waiting":1}`},
+		{"都有数据", plain, with(Machines{Total: 3, Logs: 2, Docker: 1}, true), `正常 machines machines.ok{"count":3,"docker":1,"logs":2}`},
+		{"有一台还没装", plain, with(Machines{Total: 3, Waiting: 1}, true), `正常 machines machines.waiting{"count":3,"docker":0,"logs":0,"waiting":1}`},
+		{"选了却读不了的", plain, with(Machines{Total: 3, Unread: []string{"report-vm"}, Dropped: []string{"edge-02"}}, true), `留意 machines [state.look] machines.unread{"count":3,"names":["report-vm"],"unread":1}`},
+		{"日志没存全的", plain, with(Machines{Total: 3, Dropped: []string{"edge-02"}}, true), `留意 machines [state.look] machines.dropped{"count":3,"dropped":1,"names":["edge-02"]}`},
 		{"有没有声音的", plain, with(Machines{Total: 3, Waiting: 1, Silent: []string{"backup-01"}}, true), `留意 machines [state.look] machines.silent{"count":3,"names":["backup-01"],"silent":1}`},
 		{"Station 不在", plain, with(Machines{Total: 3, Silent: []string{"backup-01"}}, false), ""},
 	})

@@ -42,6 +42,11 @@ func WithRuntimeQuery(repo repository.RuntimeQueryRepository) Option {
 	return func(s *commandService) { s.runtimeQueryRepo = repo }
 }
 
+// WithMachineLogsQuery 外面的机器的日志（query_machine_logs）
+func WithMachineLogsQuery(repo repository.MachineLogRepository) Option {
+	return func(s *commandService) { s.machineLogs = repo }
+}
+
 // WithGenAIQuery 调用大模型的链路查询（query_traces 的 genai_* 子动作）
 func WithGenAIQuery(repo repository.GenAIQueryRepository) Option {
 	return func(s *commandService) { s.genaiQueryRepo = repo }

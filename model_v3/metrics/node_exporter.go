@@ -1,6 +1,9 @@
 package metrics
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // 抓 node-exporter 时丢掉的序列，写成「指标名;device 标签」的正则
 const (
@@ -120,7 +123,53 @@ func NodeExporterKeepRegex() string { return strings.Join(NodeExporterMetrics, "
 // MetricOSInfo 是哪个系统：节点的由 K8s 报，不在 K8s 里的机器靠它
 const MetricOSInfo = "node_os_info"
 
-// MachineMetrics 不在 K8s 里的机器送来的只收这些：在 NodeExporterMetrics 之外多一样系统名
-func MachineMetrics() []string {
+// MachineHardwareMetrics 不在 K8s 里的机器自己怎样：在 NodeExporterMetrics 之外多一样系统名
+func MachineHardwareMetrics() []string {
 	return append(append([]string{}, NodeExporterMetrics...), MetricOSInfo)
+}
+
+// 脚本跑没跑、成没成
+const (
+	// systemd 的定时器：node-exporter 的 systemd 采集项。每个单元、每种状态各一条，现在是那种状态的为 1
+	MetricTimerLastTrigger = "node_systemd_timer_last_trigger_seconds" // 标签 name；开机之后没有触发过为 0
+	MetricUnitState        = "node_systemd_unit_state"                 // 标签 name、state、type
+	// cron 的：机器上的小命令 atlhyper-run 写的（atlhyper_master_v2/machines/atlhyper-run.sh）；标签 script、user
+	MetricScriptStarted  = "atlhyper_script_started_timestamp_seconds"   // 最近一次什么时候开始
+	MetricScriptFinished = "atlhyper_script_finished_timestamp_seconds"  // 最近跑完的那一次什么时候跑完；下面三样都是它的
+	MetricScriptRunStart = "atlhyper_script_run_start_timestamp_seconds" // 什么时候开始
+	MetricScriptDuration = "atlhyper_script_run_duration_seconds"
+	MetricScriptExitCode = "atlhyper_script_run_exit_code"
+)
+
+// ScriptMetrics 看脚本用的几样
+func ScriptMetrics() []string {
+	return []string{MetricTimerLastTrigger, MetricUnitState, MetricScriptStarted, MetricScriptFinished, MetricScriptRunStart, MetricScriptDuration, MetricScriptExitCode}
+}
+
+// Docker 容器：采集器的 docker_stats 接收器，只给在跑的。是哪个容器写在资源属性里
+const (
+	MetricContainerCPU      = "container.cpu.utilization"    // 百分比，一个核跑满是 100
+	MetricContainerMemory   = "container.memory.usage.total" // 字节，不含文件缓存（与 docker stats 一样）
+	MetricContainerRestarts = "container.restarts"
+	MetricContainerUptime   = "container.uptime" // 秒
+	// compose 起的容器带着的两个标签，同样在资源属性里
+	LabelComposeProject = "compose.project"
+	LabelComposeOneOff  = "compose.oneoff"
+)
+
+// 停着的容器 docker_stats 不给，看 Docker 放容器的目录：一个容器一个，删掉了就没有了。采集器的 file_stats 接收器
+const (
+	MetricFileCount   = "file.count" // 一共几个目录；一个都没有时也有这一条
+	MetricFileChanged = "file.mtime" // 目录最近一次变过的时刻（秒）
+	AttrFileName      = "file.name"  // 目录的名字，写在资源属性里
+)
+
+// DockerMetrics 看容器用的几样
+func DockerMetrics() []string {
+	return []string{MetricContainerCPU, MetricContainerMemory, MetricContainerRestarts, MetricContainerUptime, MetricFileCount, MetricFileChanged}
+}
+
+// MachineMetrics 不在 K8s 里的机器送来的指标只收这些
+func MachineMetrics() []string {
+	return slices.Concat(MachineHardwareMetrics(), ScriptMetrics(), DockerMetrics())
 }

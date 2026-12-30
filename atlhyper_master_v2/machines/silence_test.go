@@ -9,7 +9,10 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/machines/items/itemstest"
 	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/machine"
 )
 
 // silenceRig 时间由测试推：每一步先让说得出话的机器说一句、Station 来取一次，再判一遍
@@ -17,6 +20,7 @@ type silenceRig struct {
 	t     *testing.T
 	s     *Service
 	repo  database.MachineRepository
+	items itemstest.Memory
 	now   time.Time
 	ids   map[string]string
 	quiet map[string]bool // 不出声的
@@ -28,7 +32,7 @@ func newSilenceRig(t *testing.T, names ...string) *silenceRig {
 	r := &silenceRig{t: t, repo: openMachineRepo(t), now: time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC), ids: map[string]string{}, quiet: map[string]bool{}}
 	r.restart()
 	for _, name := range names {
-		m, _, err := r.s.Add(t.Context(), "c1", strings.Trim(name, "?!"), strings.HasSuffix(name, "?"), "alice") // 带问号的平时会关机，带叹号的从来没有装上
+		m, _, err := r.s.Add(t.Context(), "c1", strings.Trim(name, "?!"), strings.HasSuffix(name, "?"), NothingMore(), "alice") // 带问号的平时会关机，带叹号的从来没有装上
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,7 +43,7 @@ func newSilenceRig(t *testing.T, names ...string) *silenceRig {
 }
 
 func (r *silenceRig) restart() {
-	s, err := NewMachineService(r.t.Context(), r.repo, fakeClusters{}, func() time.Time { return r.now })
+	s, err := NewMachineService(r.t.Context(), r.repo, &r.items, fakeClusters{}, func() time.Time { return r.now })
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -195,4 +199,53 @@ func TestStart_JudgesAndSaves(t *testing.T) {
 		}
 		s.Stop()
 	})
+}
+
+// 没有声音的那一段记成机器关着，判脚本时不算；吊销之后不留
+func TestOffSpans(t *testing.T) {
+	r := newSilenceRig(t, "a", "b")
+	if off, _ := r.s.OffSpans(t.Context(), r.ids["a"]); len(off) != 0 {
+		t.Fatalf("还没有停过：%+v", off)
+	}
+	stopped := r.now
+	r.quiet["a"] = true
+	r.run(20 * time.Minute)
+	if off, _ := r.s.OffSpans(t.Context(), r.ids["a"]); len(off) != 0 {
+		t.Errorf("还没有回来，不知道到什么时候：%+v", off)
+	}
+	r.quiet["a"] = false
+	r.run(time.Minute)
+	off, _ := r.s.OffSpans(t.Context(), r.ids["a"])
+	if len(off) != 1 || off[0].From.Sub(stopped).Abs() > time.Minute || off[0].To.Sub(stopped.Add(20*time.Minute)).Abs() > time.Minute {
+		t.Errorf("停了 20 分钟：%+v，从 %s 起", off, stopped)
+	}
+	if off, _ := r.s.OffSpans(t.Context(), r.ids["b"]); len(off) != 0 {
+		t.Errorf("另一台没有停过：%+v", off)
+	}
+}
+
+// 快照里的脚本记到登记着的那一台头上；没登记的、别的集群的不记；吊销之后不留
+func TestEnrichSnapshot_Scripts(t *testing.T) {
+	r := newSilenceRig(t, "a", "b")
+	script := func(host string) machine.Script {
+		return machine.Script{Machine: host, Kind: machine.ScriptCron, Name: "backup", User: "root", At: r.now, Runs: []machine.ScriptRun{{Start: r.now, Result: machine.RunOK}}}
+	}
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{MachineScripts: []machine.Script{script("a"), script("stranger")}}}
+	r.s.EnrichSnapshot("c2", snap)
+	count := func(name string) int {
+		return len(r.s.Scripts(t.Context(), Machine{ID: r.ids[name]}))
+	}
+	if count("a") != 0 {
+		t.Error("别的集群送来的记到了它头上")
+	}
+	r.s.EnrichSnapshot("c1", snap)
+	if count("a") != 1 || count("b") != 0 {
+		t.Errorf("a 有 %d 个，b 有 %d 个", count("a"), count("b"))
+	}
+	if _, err := r.s.Revoke(t.Context(), r.ids["a"]); err != nil {
+		t.Fatal(err)
+	}
+	if count("a") != 0 {
+		t.Error("吊销之后还留着")
+	}
 }

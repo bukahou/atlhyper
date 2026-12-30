@@ -60,6 +60,14 @@ export const whatZh = {
     together: "{names} 差不多同时停的", togetherAll: "一共 {n} 台，差不多同时停的", more: "{names} 等 {n} 台",
     sharedCause: "多半是它们那边的网络，或到 AtlHyper 的入口", commonCause: "多半是网络或入口，不是机器自己",
   },
+  /** 外面的机器上的脚本失败了、没按时跑（与通知同样的几段，不写什么时候） */
+  script: {
+    failed: "机器 {machine} 的脚本 {script} 失败了", failedCode: "机器 {machine} 的脚本 {script} 失败了，退出码 {code}", late: "机器 {machine} 的脚本 {script} 没有按时跑",
+    took: "用了 {time}", tookUsual: "用了 {time}，平时约 {usual}", firstTime: "最近 {n} 次里第一次失败", often: "最近 {n} 次里失败了 {k} 次", every: "平时约每 {time}一次",
+    duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时", d: "{d} 天 {h} 小时", dOnly: "{d} 天" },
+  },
+  /** 外面的机器上的容器停了、没有再起来 */
+  machineContainer: { stopped: "机器 {machine} 的容器 {container} 停了，没有再起来", ran: "停之前一直开了 {time}" },
   condition: "「{name}」过线：现在 {v}",
   conditionHidden: "过了一条自定的告警线",
   conditionLine: { gt: "高于 {v}", lt: "低于 {v}" } as Record<string, string>,
@@ -91,6 +99,6 @@ export const whatZh = {
   draggedMore: "牵连 {names} 等 {n} 个",
   kinds: {
     new_version: "新版本起不来", failing: "请求失败", slow: "变慢", no_requests: "没有请求", few_requests: "请求少了", requests_off: "请求量不对", error_logs: "错误日志多了", container: "容器出问题", restarted: "容器重启",
-    event: "K8s 报的问题", node: "节点出问题", unavailable: "副本断了", no_pods: "没有 Pod", memory_killed: "内存到上限", memory_filling: "内存快满", unreachable: "从外面打不开", machine_silent: "机器没有声音", cert_expiring: "证书快到期", condition: "告警条件过线", release: "发布时出的", together: "同一分钟一起坏的", entry: "进来的路断了", dependency: "数据库或外部地址带的",
+    event: "K8s 报的问题", node: "节点出问题", unavailable: "副本断了", no_pods: "没有 Pod", memory_killed: "内存到上限", memory_filling: "内存快满", unreachable: "从外面打不开", machine_silent: "机器没有声音", script_failed: "脚本失败", script_late: "脚本没按时跑", machine_container_stopped: "容器停了", cert_expiring: "证书快到期", condition: "告警条件过线", release: "发布时出的", together: "同一分钟一起坏的", entry: "进来的路断了", dependency: "数据库或外部地址带的",
   } as Record<string, string>,
 };

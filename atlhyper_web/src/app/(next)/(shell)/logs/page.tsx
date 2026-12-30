@@ -11,6 +11,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -30,12 +31,14 @@ import { PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { LEVEL_PARAM, LogFacets } from "./_parts/LogFacets";
 import { LogHistogram } from "@/ui/logs/LogHistogram";
+import { LogsOf } from "@/ui/logs/LogsOf";
 import { apmServiceSeriesQuery } from "@/queries/observe-apm";
 import { Sparkline } from "@/ui/charts/Sparkline";
 import { fill } from "@/ui/format/template";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { viewErrorCode, notFetched } from "@/lib/view-error";
 import { LogList } from "./_parts/LogList";
+import { MachineLogs } from "./_parts/MachineLogs";
 import { TopErrors } from "./_parts/TopErrors";
 import { AskButton } from "@/ui/ask/AskButton";
 import { activePin, keptPin, listSpan, logListView, moreAfterPinStep, pauseStep, pinScope, type LogPin, type PauseStep } from "@/ui/logs/log-pause";
@@ -43,7 +46,13 @@ import { useLockText } from "@/ui/hooks/useLockText";
 
 const PAGE = 50;
 
+/** 地址里带着 ?machine= 的看那台外面的机器的，别的看集群里应用的 */
 export default function LogsPage() {
+  const machine = useSearchParams().get("machine") ?? "";
+  return machine ? <MachineLogs key={machine} name={machine} /> : <ClusterLogs />;
+}
+
+function ClusterLogs() {
   const { t } = useI18n();
   const s = t.ui.logs;
   useCrumbs([{ label: s.crumb }]);
@@ -142,7 +151,7 @@ export default function LogsPage() {
   const se = t.ui.services.env;
   return (
     <main className="content">
-      <PageHeader className="c12" title={s.title} desc={s.desc} />
+      <PageHeader className="c12" title={s.title} desc={s.desc} actions={<LogsOf machine="" />} />
       {pageRange && <FixedRangeBar from={pageRange.from} to={pageRange.to} backHref={paths.logs(service ? { name: service, namespace: namespace || undefined, env } : undefined)} />}
       <InsightLine query={insight} />
       <TopErrors clusterId={clusterId} range={range} keepRange={pageRange ? { from: pageRange.from, to: pageRange.to } : {}} service={service} namespace={namespace} env={env} />

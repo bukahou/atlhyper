@@ -16,7 +16,7 @@ import (
 
 var machinesLog = logger.Module("MachinesHandler")
 
-const maxMachineBody = 4 << 10
+const maxMachineBody = 16 << 10
 
 // 名字不行的几种（出错响应的 problem）
 const (
@@ -24,6 +24,19 @@ const (
 	machineNameTaken   = "taken"
 	machineTooMany     = "too_many"
 )
+
+// collectProblem 收什么写得不对的几种（出错响应的 problem；是哪一条路径在 params.path）
+func collectProblem(err error) string {
+	switch {
+	case errors.Is(err, machines.ErrFilePath):
+		return "file_path"
+	case errors.Is(err, machines.ErrFileNotForLog):
+		return "file_not_log"
+	case errors.Is(err, machines.ErrTooManyFiles):
+		return "too_many_files"
+	}
+	return "log_level"
+}
 
 // MachineQuery 看：列表与详情
 type MachineQuery interface {
@@ -33,10 +46,13 @@ type MachineQuery interface {
 
 // MachineOps 登记、改、换令牌、吊销（machines.Service 满足）
 type MachineOps interface {
-	Add(ctx context.Context, clusterID, name string, sometimesOff bool, by string) (machines.Machine, string, error)
+	Add(ctx context.Context, clusterID, name string, sometimesOff bool, collect machines.Collect, by string) (machines.Machine, string, error)
 	SetSometimesOff(ctx context.Context, id string, sometimesOff bool) (machines.Machine, error)
+	SetCollect(ctx context.Context, id string, collect machines.Collect) (machines.Machine, error)
 	RotateToken(ctx context.Context, id string) (machines.Machine, string, error)
 	Revoke(ctx context.Context, id string) (machines.Machine, error)
+	// SetItemQuiet 机器上的一样东西不提醒，或重新提醒
+	SetItemQuiet(ctx context.Context, id string, item database.MachineItemRef, quiet bool) (machines.Machine, error)
 }
 
 // MachinesHandler 不在 K8s 里的机器
@@ -48,6 +64,10 @@ type MachinesHandler struct {
 // NewMachinesHandler 创建 MachinesHandler
 func NewMachinesHandler(query MachineQuery, ops MachineOps) *MachinesHandler {
 	return &MachinesHandler{query: query, ops: ops}
+}
+
+func collectOf(c model.MachineCollect) machines.Collect {
+	return machines.Collect{Logs: machines.LogLevel(c.Logs), Docker: c.Docker, Files: c.Files}
 }
 
 // List GET /api/v2/machines?cluster_id=
@@ -96,7 +116,7 @@ func (h *MachinesHandler) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by, _ := middleware.GetActorName(r.Context())
-	m, token, err := h.ops.Add(r.Context(), in.ClusterID, in.Name, in.SometimesOff, by)
+	m, token, err := h.ops.Add(r.Context(), in.ClusterID, in.Name, in.SometimesOff, collectOf(in.Collect), by)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -106,17 +126,33 @@ func (h *MachinesHandler) Add(w http.ResponseWriter, r *http.Request) {
 	h.writeIssued(w, r, http.StatusCreated, m, token)
 }
 
-// Update PUT /api/v2/machines/{id}
+// Update PUT /api/v2/machines/{id}：一次改一样，平时会不会关机，或收什么
 func (h *MachinesHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var in model.MachineUpdateInput
 	if !decodeMachine(w, r, &in) {
 		return
 	}
-	if in.SometimesOff == nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 sometimesOff")
+	switch id := r.PathValue("id"); {
+	case (in.SometimesOff == nil) == (in.Collect == nil):
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "sometimesOff 与 collect 要正好写一样")
+	case in.Collect != nil:
+		h.done(w, r)(h.ops.SetCollect(r.Context(), id, collectOf(*in.Collect)))
+	default:
+		h.done(w, r)(h.ops.SetSometimesOff(r.Context(), id, *in.SometimesOff))
+	}
+}
+
+// SetItemQuiet PUT /api/v2/machines/{id}/items/quiet：机器上的一个脚本不提醒，或重新提醒
+func (h *MachinesHandler) SetItemQuiet(w http.ResponseWriter, r *http.Request) {
+	var in model.MachineItemQuietInput
+	if !decodeMachine(w, r, &in) {
 		return
 	}
-	h.done(w, r)(h.ops.SetSometimesOff(r.Context(), r.PathValue("id"), *in.SometimesOff))
+	if in.Quiet == nil || in.Kind == "" || in.Name == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 kind、name 或 quiet")
+		return
+	}
+	h.done(w, r)(h.ops.SetItemQuiet(r.Context(), r.PathValue("id"), database.MachineItemRef{Kind: in.Kind, Name: in.Name, Owner: in.User}, *in.Quiet))
 }
 
 // RotateToken POST /api/v2/machines/{id}/token：换一枚令牌，旧的当场作废
@@ -173,7 +209,10 @@ func (h *MachinesHandler) fail(w http.ResponseWriter, err error) {
 	name := func(problem string, status int) {
 		WriteJSON(w, status, FieldError{Error: err.Error(), Code: CodeInvalidParams, Field: "name", Problem: problem})
 	}
+	var collect *machines.CollectError
 	switch {
+	case errors.As(err, &collect):
+		WriteJSON(w, http.StatusBadRequest, FieldError{Error: err.Error(), Code: CodeInvalidParams, Field: "collect", Problem: collectProblem(collect.Err), Params: map[string]any{"path": collect.Path}})
 	case errors.Is(err, machine.ErrInvalidName):
 		name(machineNameInvalid, http.StatusBadRequest)
 	case errors.Is(err, machines.ErrNameTaken):
@@ -182,6 +221,8 @@ func (h *MachinesHandler) fail(w http.ResponseWriter, err error) {
 		name(machineTooMany, http.StatusConflict)
 	case errors.Is(err, machines.ErrNoCluster):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这个集群")
+	case errors.Is(err, database.ErrMachineItemNotFound):
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这台机器上没有这一样")
 	case errors.Is(err, database.ErrMachineNotFound):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这台机器")
 	default:

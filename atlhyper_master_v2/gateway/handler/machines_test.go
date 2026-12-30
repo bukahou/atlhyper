@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,6 +15,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master_v2/machines/containers"
+	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
@@ -39,11 +43,15 @@ func (f *fakeMachinesAPI) done(asked string) (machines.Machine, string, error) {
 	f.asked = asked
 	return machines.Machine{ID: "m1", ClusterID: "c1", Name: "backup-01"}, placeholderToken, f.err
 }
-func (f *fakeMachinesAPI) Add(_ context.Context, clusterID, name string, sometimesOff bool, by string) (machines.Machine, string, error) {
-	return f.done(strings.Join([]string{"add", clusterID, name, map[bool]string{true: "off", false: "on"}[sometimesOff], by}, " "))
+func (f *fakeMachinesAPI) Add(_ context.Context, clusterID, name string, sometimesOff bool, collect machines.Collect, by string) (machines.Machine, string, error) {
+	return f.done(strings.Join([]string{"add", clusterID, name, map[bool]string{true: "off", false: "on"}[sometimesOff], fmt.Sprint(collect), by}, " "))
 }
 func (f *fakeMachinesAPI) SetSometimesOff(_ context.Context, id string, sometimesOff bool) (machines.Machine, error) {
 	m, _, err := f.done("set " + id + map[bool]string{true: " off", false: " on"}[sometimesOff])
+	return m, err
+}
+func (f *fakeMachinesAPI) SetCollect(_ context.Context, id string, collect machines.Collect) (machines.Machine, error) {
+	m, _, err := f.done("collect " + id + " " + fmt.Sprint(collect))
 	return m, err
 }
 func (f *fakeMachinesAPI) RotateToken(_ context.Context, id string) (machines.Machine, string, error) {
@@ -54,16 +62,24 @@ func (f *fakeMachinesAPI) Revoke(_ context.Context, id string) (machines.Machine
 	return m, err
 }
 
+func (f *fakeMachinesAPI) SetItemQuiet(_ context.Context, id string, item database.MachineItemRef, quiet bool) (machines.Machine, error) {
+	m, _, err := f.done(strings.Join([]string{"quiet", id, item.Kind, item.Name, item.Owner, strconv.FormatBool(quiet)}, " "))
+	return m, err
+}
+
 func filledMachines(t *testing.T) *fakeMachinesAPI {
 	t.Helper()
 	f := &fakeMachinesAPI{detail: &model.MachineDetail{}}
-	samples := []any{model.MachineOK, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped}
+	samples := []any{model.MachineOK, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped, model.ScriptFailed, model.MachineReadOK, model.MachineDockerOK, model.ContainerStopped}
 	contract.Fill(&f.list, samples...)
 	contract.Fill(f.detail, samples...)
 	at := "2026-12-29T05:59:48Z"
 	for _, m := range []*model.MachineView{&f.list.Machines[0], &f.detail.Machine} {
+		m.Collect.Logs, m.Reads[0].What = "warning", model.MachineReadsFile
 		m.CreatedAt, m.TokenIssuedAt, m.LastSeenAt, m.SilentSince = at, at, &at, &at
 	}
+	f.detail.Scripts[0].Kind, f.detail.Scripts[0].Judging, f.detail.Scripts[0].LastStartAt, f.detail.Scripts[0].ExpectedAt = "timer", string(scripts.JudgingOn), &at, &at
+	f.detail.Containers[0].StoppedAt, f.detail.Containers[0].WhyQuiet, f.detail.LogDrop.LastAt = &at, string(containers.WhyTogether), at
 	f.detail.Silences[0].StartedAt, f.detail.Silences[0].EndedAt = at, &at
 	return f
 }
@@ -76,6 +92,7 @@ func serveMachines(f *fakeMachinesAPI, level int, method, path, body string) *ht
 	mux.HandleFunc("PUT /api/v2/machines/{id}", h.Update)
 	mux.HandleFunc("DELETE /api/v2/machines/{id}", h.Remove)
 	mux.HandleFunc("POST /api/v2/machines/{id}/token", h.RotateToken)
+	mux.HandleFunc("PUT /api/v2/machines/{id}/items/quiet", h.SetItemQuiet)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	mux.ServeHTTP(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{Level: level})))
@@ -91,8 +108,14 @@ func TestMachines_MatchSpec(t *testing.T) {
 	}{
 		{"GET", "/api/v2/machines?cluster_id=c1", "", 200, "c1"},
 		{"GET", "/api/v2/machines/m1", "", 200, ""},
-		{"POST", "/api/v2/machines", `{"clusterId":"c1","name":"backup-01","sometimesOff":true}`, 201, "add c1 backup-01 off "},
+		{"POST", "/api/v2/machines", `{"clusterId":"c1","name":"backup-01","sometimesOff":true,"collect":{"logs":"warning","docker":true,"files":["/var/log/a.log"]}}`, 201, "add c1 backup-01 off {warning true [/var/log/a.log]} "},
 		{"PUT", "/api/v2/machines/m1", `{"sometimesOff":false}`, 204, "set m1 on"},
+		{"PUT", "/api/v2/machines/m1", `{"collect":{"logs":"off","docker":false,"files":[]}}`, 204, "collect m1 {off false []}"},
+		{"PUT", "/api/v2/machines/m1", `{}`, 400, ""},
+		{"PUT", "/api/v2/machines/m1", `{"sometimesOff":false,"collect":{"logs":"off","docker":false,"files":[]}}`, 400, ""},
+		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"cron","name":"backup","user":"root","quiet":true}`, 204, "quiet m1 cron backup root true"},
+		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"container","name":"shop-web","user":"","quiet":false}`, 204, "quiet m1 container shop-web  false"},
+		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"cron","name":"backup"}`, 400, ""},
 		{"POST", "/api/v2/machines/m1/token", "", 200, "rotate m1"},
 		{"DELETE", "/api/v2/machines/m1", "", 204, "revoke m1"},
 	} {
@@ -130,6 +153,8 @@ func TestMachines_Refusals(t *testing.T) {
 		{"没有这个集群", "POST", "/api/v2/machines", add, machines.ErrNoCluster, 404, ""},
 		{"多了不认识的字段", "POST", "/api/v2/machines", `{"clusterId":"c1","name":"x","token":"y"}`, nil, 400, ""},
 		{"缺 sometimesOff", "PUT", "/api/v2/machines/m1", `{}`, nil, 400, ""},
+		{"登记时收什么写得不对", "POST", "/api/v2/machines", add, &machines.CollectError{Path: "/proc/1/environ", Err: machines.ErrFileNotForLog}, 400, "file_not_log"},
+		{"改的收什么写得不对", "PUT", "/api/v2/machines/m1", `{"collect":{"logs":"off","docker":false,"files":["a.log"]}}`, &machines.CollectError{Path: "a.log", Err: machines.ErrFilePath}, 400, "file_path"},
 		{"没有这一台", "PUT", "/api/v2/machines/m1", `{"sometimesOff":true}`, database.ErrMachineNotFound, 404, ""},
 		{"吊销没有的", "DELETE", "/api/v2/machines/m1", "", database.ErrMachineNotFound, 404, ""},
 		{"库坏了", "POST", "/api/v2/machines", add, errors.New("disk I/O error"), 500, ""},
@@ -144,6 +169,9 @@ func TestMachines_Refusals(t *testing.T) {
 		}
 		if c.err == nil && f.asked != "" {
 			t.Errorf("%s：还是去做了 %q", c.name, f.asked)
+		}
+		if collect := (*machines.CollectError)(nil); errors.As(c.err, &collect) { // 页面要知道是哪一条
+			contract.AssertResponse(t, c.method, strings.Replace(c.path, "/m1", "/{id}", 1), c.status, rec.Body.Bytes())
 		}
 	}
 	f := filledMachines(t)

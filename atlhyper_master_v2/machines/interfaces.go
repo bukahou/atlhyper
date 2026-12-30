@@ -15,8 +15,12 @@ type Intake interface {
 	Receive(ctx context.Context, m Machine, up Upload) UploadResult
 	// StationReady 这个集群的 Station 现在在不在取
 	StationReady(clusterID string) bool
+	// CollectPlan 这台机器上收什么，几行「键=值」，给安装脚本看
+	CollectPlan(m Machine) string
 	// CollectorConfig 这台机器上采集器的配置（YAML），里面没有令牌
-	CollectorConfig(m Machine) ([]byte, error)
+	CollectorConfig(m Machine, part ConfigPart) ([]byte, error)
+	// NoteInstalled 安装脚本装完之后送回来的几行
+	NoteInstalled(ctx context.Context, m Machine, report string) error
 }
 
 // Handover Station 来取的那一侧用（主控给 Station 的口）

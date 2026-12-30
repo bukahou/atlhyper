@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 设置 · 集群 · 外面的机器：每台一行，谁什么时候登记的、令牌换过没有、最近一次数据，右边「⋯」管理。
+ * 设置 · 集群 · 外面的机器：每台一行，谁什么时候登记的、令牌换过没有、收什么、最近一次数据，右边「⋯」管理。
  * 与本页其余部分同一个权限（clusters.manage）：没有时用演示数据，按钮锁定。集群默认顶栏当前的那一个。
  */
 import { useState } from "react";
@@ -15,6 +15,7 @@ import { machinesQuery } from "@/queries/machines";
 import { fill } from "@/ui/format/template";
 import { ago, shortDate } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
+import { collectText } from "@/ui/machines/collect-text";
 import { AddMachine } from "@/ui/machines/AddMachine";
 import { useMachineMenu } from "@/ui/machines/MachineMenu";
 import { Btn, Tag } from "@/ui/primitives/basic";
@@ -75,6 +76,7 @@ function Machines({ machines, clusterId, real }: { machines: Machine[]; clusterI
         columns={[
           { key: "machine", header: s.cols.machine, width: "minmax(140px,1.2fr)" },
           { key: "token", header: s.cols.token, width: "minmax(170px,1.4fr)" },
+          { key: "collect", header: t.ui.machines.collect.title, width: "minmax(170px,1.4fr)", wrap: true },
           { key: "last", header: s.cols.last, width: "minmax(110px,1fr)" },
           { key: "more", header: s.cols.more, width: "44px", align: "right" },
         ]}
@@ -88,6 +90,12 @@ function Machines({ machines, clusterId, real }: { machines: Machine[]; clusterI
                 <span className="two">
                   <span>{m.createdBy ? fill(s.addedBy, { date, who: m.createdBy }) : fill(s.added, { date })}</span>
                   {m.tokenIssuedAt !== m.createdAt && <small>{fill(s.rotated, { date: shortDate(m.tokenIssuedAt, now) })}</small>}
+                </span>
+              ),
+              collect: (
+                <span className="two">
+                  <span>{collectText(m.collect, t)}</span>
+                  {m.outdated && <small className="t-warn">{t.ui.machines.collect.outdated}</small>}
                 </span>
               ),
               last: <span className="mut2">{ago(m.lastSeenAt, now, t.ui.time.ago) || s.never}</span>,

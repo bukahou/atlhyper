@@ -19,7 +19,7 @@ import { CopyLine } from "@/ui/primitives/CopyLine";
 import { Field, Note } from "@/ui/primitives/layout";
 
 /** 装在机器上的两个程序实际占多少（MB） */
-const TAKES = { memory: 30, disk: 230 };
+const TAKES = { memory: 35, disk: 230 };
 
 export interface Issued extends MachineIssued {
   clusterId: string;

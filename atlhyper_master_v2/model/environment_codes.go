@@ -122,8 +122,10 @@ const (
 	EnvVolumesSome     = "environment.volumes.some"       // {got, total}
 	EnvVolumesHost     = "environment.volumes.host"       // {count}：机器上的目录，K8s 不报
 	EnvVolumesDisk     = "environment.volumes.whole_disk" // {count}：K8s 报的是它们所在的整块盘的用量
-	EnvMachinesOK      = "environment.machines.ok"        // {count}
-	EnvMachinesWaiting = "environment.machines.waiting"   // {count, waiting}
+	EnvMachinesOK      = "environment.machines.ok"        // {count, logs, docker}：几台、收着日志的几台、看得到 Docker 的几台
+	EnvMachinesWaiting = "environment.machines.waiting"   // {count, waiting, logs, docker}
+	EnvMachinesUnread  = "environment.machines.unread"    // {count, unread, names}：选了要收、却读不了的
+	EnvMachinesDropped = "environment.machines.dropped"   // {count, dropped, names}：日志写得太多、没存全的
 	EnvMachinesSilent  = "environment.machines.silent"    // {count, silent, names}
 	EnvNodesOK         = "environment.nodes.ok"           // {got, total}
 	EnvNodesPartly     = "environment.nodes.partly"       // {nodes, count}
@@ -190,7 +192,7 @@ func EnvironmentCodes() []string {
 		EnvIngressCiliumOnly, EnvIngressNotYet, EnvIngressUnknownKind, EnvIngressMixed, EnvIngressNone, EnvIngressUnread, EnvIngressOK, EnvIngressOKPlain, EnvIngressMissing,
 		EnvLogsOff, EnvLogsIdle, EnvLogsQuiet, EnvLogsNoSuch, EnvLogsUnread, EnvLogsContainers, EnvLogsApps, EnvLogsBoth, EnvLogsMissing, EnvLogsTwiceWhy,
 		EnvTracesNone, EnvTracesOK, EnvTracesQuiet, EnvTracesMissing, EnvSampledWhy, EnvSampledRawWhy, EnvNoPodInfoWhy,
-		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesSome, EnvVolumesHost, EnvVolumesDisk, EnvMachinesOK, EnvMachinesWaiting, EnvMachinesSilent,
+		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesSome, EnvVolumesHost, EnvVolumesDisk, EnvMachinesOK, EnvMachinesWaiting, EnvMachinesSilent, EnvMachinesUnread, EnvMachinesDropped,
 		EnvNodesOK, EnvNodesPartly, EnvNodesNone, EnvNodesMissing, EnvWindowsWhy, EnvVirtualWhy, EnvTemperatureWhy, EnvTemperatureFew,
 		EnvProbesOK, EnvProbesNone, EnvProbesNoExport, EnvProbesUnread, EnvInsideWhy,
 		EnvDropsOK, EnvDropsOff, EnvDropsNothing, EnvDropsMissing, EnvDropsOther, EnvDropsUnknown, EnvDropsUnread,

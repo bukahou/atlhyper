@@ -10,7 +10,16 @@ import { del, get, post, put } from "./request";
 export type Machine = components["schemas"]["MachineView"];
 export type MachineList = components["schemas"]["MachineList"];
 export type MachineDetail = components["schemas"]["MachineDetail"];
+export type MachineCollect = components["schemas"]["MachineCollect"];
+export type MachineRead = components["schemas"]["MachineRead"];
+export type MachineScript = components["schemas"]["MachineScript"];
+export type MachineContainer = components["schemas"]["MachineContainer"];
+export type MachineLogQuery = components["schemas"]["MachineLogQuery"];
+export type MachineLogPage = components["schemas"]["MachineLogPage"];
+export type MachineLogEntry = components["schemas"]["MachineLogEntry"];
+export type MachineItemQuietInput = components["schemas"]["MachineItemQuietInput"];
 export type MachineSilence = components["schemas"]["MachineSilence"];
+export type MachineUpdateInput = components["schemas"]["MachineUpdateInput"];
 export type MachineAddInput = components["schemas"]["MachineAddInput"];
 
 /**
@@ -45,14 +54,19 @@ export async function getMachineHistory(id: string, hours: number, signal?: Abor
   return { series: got.data ?? {}, diskIOUnavailable: got.diskIOUnavailable ?? null, nicDrops: got.nicDrops ?? [] };
 }
 
+/** POST /api/v2/machines/{id}/logs/query */
+export function queryMachineLogs(id: string, query: MachineLogQuery, signal?: AbortSignal) {
+  return post<MachineLogPage>(`${machinePath(id)}/logs/query`, query, signal);
+}
+
 /** POST /api/v2/machines（名字不行时 400，带 problem） */
 export function addMachine(input: MachineAddInput) {
   return post<MachineIssued>("/api/v2/machines", input);
 }
 
-/** PUT /api/v2/machines/{id} */
-export function updateMachine(id: string, sometimesOff: boolean) {
-  return put<void>(machinePath(id), { sometimesOff });
+/** PUT /api/v2/machines/{id}：一次改一样（收什么写得不对时 400，带 problem） */
+export function updateMachine(id: string, change: MachineUpdateInput) {
+  return put<void>(machinePath(id), change);
 }
 
 /** POST /api/v2/machines/{id}/token：旧的当场作废 */
@@ -63,4 +77,9 @@ export function rotateMachineToken(id: string) {
 /** DELETE /api/v2/machines/{id} */
 export function removeMachine(id: string) {
   return del<void>(machinePath(id));
+}
+
+/** PUT /api/v2/machines/{id}/items/quiet：上面的一个脚本、一个容器不提醒，或重新提醒 */
+export function setMachineItemQuiet(id: string, item: MachineItemQuietInput) {
+  return put<void>(`${machinePath(id)}/items/quiet`, item);
 }

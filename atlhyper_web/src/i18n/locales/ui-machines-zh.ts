@@ -1,5 +1,9 @@
 /** 不在 K8s 里的机器（基础设施里的表、加一台、一台的详情、设置里的登记）的中文文案。日文在 ui-machines-ja.ts，英文在 ui-machines-en.ts。 */
 import type { MachineList } from "@/api/machines";
+import { machineCollectZh } from "./ui-machine-collect-zh";
+import { machineContainersZh } from "./ui-machine-containers-zh";
+import { machineLogsZh } from "./ui-machine-logs-zh";
+import { machineScriptsZh } from "./ui-machine-scripts-zh";
 
 export const machinesZh = {
   title: "不在集群里的机器",
@@ -9,6 +13,10 @@ export const machinesZh = {
   empty: "虚拟机、裸机、开发机也可以放进来一起看：在那台机器上跑一条命令，就有它的 CPU、内存、磁盘、网卡和温度。",
   noReading: "—",
   cols: { machine: "机器", os: "系统", cpu: "CPU", memory: "内存", disk: "磁盘", status: "状态" },
+  scripts: machineScriptsZh,
+  containers: machineContainersZh,
+  logs: machineLogsZh,
+  collect: machineCollectZh,
   state: {
     waiting: "还没有收到过数据",
     ok: "正常 · {ago}",
@@ -97,6 +105,8 @@ export const machinesZh = {
     back: "回到基础设施",
     silent: "{span}没有声音了，最近一次数据在 {at}。可能关机了、断网了，或监控程序停了，从这里分不出来。",
     lastDisk: "磁盘上一次是 {pct}%。",
+    /** 有数据时，要看的几样写成一句 */
+    attention: { failed: "脚本 {name} 失败了", failedCode: "脚本 {name} 失败了（退出码 {code}）", late: "脚本 {name} 该跑没跑", stopped: "容器 {name} 停了", more: "还有 {n} 样" },
     off: "{span}没有数据，最近一次在 {at}。它平时会关机，所以只记下来，不通知。",
     waiting: "还没有收到过它的数据。在那台机器上跑过安装的命令以后，一分钟内会有；命令里的令牌找不到了，就换一枚。",
     machineTitle: "机器",

@@ -88,8 +88,15 @@ const (
 	DetailMachine        = "machine"        // 没有声音的机器：领头的那一台
 	DetailMachineCount   = "machineCount"   // 一共几台；只有一台时不写
 	DetailMachineAll     = "machineAll"     // 有这一项 = 外面的机器全都没有声音
-	DetailCertDaysLeft   = "certDaysLeft"   // 证书还剩几天
-	DetailCertNotAfter   = "certNotAfter"   // 证书到期时间（RFC 3339）
+	DetailScriptCheck    = "scriptCheck"    // 脚本失败了、没按时跑：哪一项检测
+	DetailScriptMachine  = "scriptMachine"  // 在哪台机器上
+	DetailScript         = "script"         // 哪个脚本
+	DetailScriptExit     = "scriptExit"     // 失败的：退出码；不知道时不写
+	// 外面的机器上的容器停了：哪个容器、在哪台机器上
+	DetailStoppedContainer = "stoppedContainer"
+	DetailStoppedOn        = "stoppedOn"
+	DetailCertDaysLeft     = "certDaysLeft" // 证书还剩几天
+	DetailCertNotAfter     = "certNotAfter" // 证书到期时间（RFC 3339）
 	// 事件告警的问题（标题按它写）：系统发现的是主证据的信号类型与原因码，告警条件开立 / 推进的是条件名
 	DetailProblemSignal = "problemSignal"
 	DetailProblemReason = "problemReason"

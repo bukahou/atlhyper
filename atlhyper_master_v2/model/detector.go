@@ -31,6 +31,11 @@ const (
 	DetectorCertExpiring DetectorKey = "cert_expiring"
 	// DetectorMachineSilent 机器没有声音了：一台不在 K8s 里的机器一段时间没有数据（告警条件模块的自带条件，开事件）；几台同时停的算一起
 	DetectorMachineSilent DetectorKey = aiops.DetectorMachineSilent
+	// DetectorScriptFailed、DetectorScriptLate 外面的机器上的脚本：最近一次跑失败了、过了该跑的时刻还没有跑（同上，开事件）
+	DetectorScriptFailed DetectorKey = aiops.DetectorScriptFailed
+	DetectorScriptLate   DetectorKey = aiops.DetectorScriptLate
+	// DetectorContainerStopped 外面的机器上的 Docker 容器停了、没有再起来（同上，开事件）
+	DetectorContainerStopped DetectorKey = aiops.DetectorContainerStopped
 	// DetectorPlatformHealth 集群底层：节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常（经 AIOps 引擎，开在节点等对象上）
 	DetectorPlatformHealth DetectorKey = "platform_health"
 	// DetectorPlanWaiting 方案等你处理：建好了方案、要人批准或要人去别处改（不是检测，只是一样能关的通知；通知模块在管道里判）
@@ -51,6 +56,9 @@ var detectorLabels = map[DetectorKey]string{
 	DetectorProbeUnreachable: "从外面打不开",
 	DetectorCertExpiring:     "证书快到期",
 	DetectorMachineSilent:    "机器没有声音了",
+	DetectorScriptFailed:     "脚本失败了",
+	DetectorScriptLate:       "脚本没按时跑",
+	DetectorContainerStopped: "容器停了",
 	DetectorPlatformHealth:   "集群底层",
 	DetectorPlanWaiting:      "方案等你处理",
 }
@@ -64,7 +72,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorMachineSilent, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorMachineSilent, DetectorScriptFailed, DetectorScriptLate, DetectorContainerStopped, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -81,7 +89,7 @@ const (
 )
 
 // DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了、节点的监控断了、方案等你处理只发通知（不是业务故障，在通知模块里判），其余开事件
-// （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期、机器没有声音了经告警条件模块的自带条件）
+// （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期、说外面的机器的几项经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
 	if key == DetectorAgentOffline || key == DetectorTelemetryGap || key == DetectorNodeAgentGone || key == DetectorPlanWaiting {
 		return DetectorOpensAlert
@@ -148,6 +156,14 @@ type DetectorParams struct {
 	NodeAgentGoneSeconds int `json:"nodeAgentGoneSeconds,omitempty"` // 一台节点断满这么久才通知
 	// 机器没有声音了
 	MachineSilentSeconds int `json:"machineSilentSeconds,omitempty"` // 多久没有数据才算
+	// 脚本没按时跑：跑过几次才判；过了该跑的时刻再等平时间隔的一半，最少、最多各多久
+	ScriptRuns            int `json:"scriptRuns,omitempty"`
+	ScriptGraceMinSeconds int `json:"scriptGraceMinSeconds,omitempty"`
+	ScriptGraceMaxSeconds int `json:"scriptGraceMaxSeconds,omitempty"`
+	// 容器停了：停多久没有起来才算；停之前开满多久才当成平时开着的，compose 的与单独起的各多久
+	ContainerGoneSeconds       int `json:"containerGoneSeconds,omitempty"`
+	ContainerComposeRanSeconds int `json:"containerComposeRanSeconds,omitempty"`
+	ContainerRanSeconds        int `json:"containerRanSeconds,omitempty"`
 	// 从外面打不开
 	FailAfter            int `json:"failAfter,omitempty"`            // 默认连续失败几次（每个入口可以单独改）
 	ProbeIntervalSeconds int `json:"probeIntervalSeconds,omitempty"` // 默认多久打一次

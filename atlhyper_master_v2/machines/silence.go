@@ -133,6 +133,7 @@ func (s *Service) beginSilences(ctx context.Context, cluster string, list []Mach
 			continue
 		}
 		_, _ = s.registry.change(m.ID, func(kept *Machine) { kept.SilentSince, kept.lead, kept.backAt = m.SilentSince, lead, time.Time{} })
+		s.silences.forget(m.ID)
 		log.Info("外面的机器没有声音了", "cluster", cluster, "machine", m.Name, "since", m.SilentSince, "sometimesOff", m.SometimesOff)
 	}
 }
@@ -143,5 +144,6 @@ func (s *Service) endSilence(ctx context.Context, m Machine) {
 		return
 	}
 	_, _ = s.registry.change(m.ID, func(kept *Machine) { kept.SilentSince, kept.lead, kept.backAt = time.Time{}, "", time.Time{} })
+	s.silences.forget(m.ID)
 	log.Info("外面的机器又有声音了", "cluster", m.ClusterID, "machine", m.Name, "silentFor", m.backAt.Sub(m.SilentSince).Round(time.Second))
 }

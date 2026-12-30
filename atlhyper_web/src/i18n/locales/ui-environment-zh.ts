@@ -152,9 +152,11 @@ export const environmentZh = {
     "environment.volumes.some": "{total} 个里有 {got} 个",
     "environment.volumes.host": "{count} 个卷是机器上的目录，K8s 不报它的用量，看机器的磁盘就行",
     "environment.volumes.whole_disk": "{count} 个卷在机器自己的盘上，K8s 报的是整块盘的用量，看那台机器的磁盘就行",
-    "environment.machines.ok": "{count} 台都有数据",
-    "environment.machines.waiting": "{count} 台，其中 {waiting} 台还没有收到过数据",
+    "environment.machines.ok": "{count} 台都有数据，{logs} 台收日志，{docker} 台看得到 Docker",
+    "environment.machines.waiting": "{count} 台，其中 {waiting} 台还没有收到过数据；{logs} 台收日志，{docker} 台看得到 Docker",
     "environment.machines.silent": "一共 {count} 台，{silent} 台没有声音：{names}",
+    "environment.machines.unread": "一共 {count} 台，{unread} 台有选了要收、却读不了的：{names}。机器页上写着是哪一样",
+    "environment.machines.dropped": "一共 {count} 台，{dropped} 台的日志写得太多，最近一小时有没存下来的：{names}",
 
     "environment.nodes.ok": "{got} / {total} 台",
     "environment.nodes.partly": "{nodes}没有送来。先看它上面 AtlHyper 的 Agent 在不在跑。",

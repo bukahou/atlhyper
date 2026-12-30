@@ -27,18 +27,20 @@ import (
 
 // 送进去的数据里用的名字，查询按它们筛
 const (
-	clusterName  = "storetest"
-	nodeName     = "node-1"
-	nodeIP       = "192.0.2.10"
-	namespace    = "shop"
-	service      = "checkout"
-	podName      = "checkout-5d8f7c9b6-abcde"
-	container    = "app"
-	claim        = "data"
-	probedHost   = "shop.example.com"
-	environment  = "prod"
-	traceID      = "0af7651916cd43dd8448eb211c80319c"
-	genAITraceID = "4bf92f3577b34da6a3ce929d0e0e4736"
+	clusterName = "storetest"
+	nodeName    = "node-1"
+	nodeIP      = "192.0.2.10"
+	namespace   = "shop"
+	service     = "checkout"
+	podName     = "checkout-5d8f7c9b6-abcde"
+	container   = "app"
+	claim       = "data"
+	probedHost  = "shop.example.com"
+	// machineOnceName 外面的机器（见 machines_test.go）
+	machineOnceName = "backup-01"
+	environment     = "prod"
+	traceID         = "0af7651916cd43dd8448eb211c80319c"
+	genAITraceID    = "4bf92f3577b34da6a3ce929d0e0e4736"
 )
 
 // call 一种调法
@@ -78,25 +80,28 @@ func as[T any](v T) repo { return repo{v, reflect.TypeFor[T]()} }
 // constructors 查 ClickHouse 的各个仓库，名字是它的构造函数
 func constructors(client sdk.ClickHouseClient) map[string]repo {
 	return map[string]repo{
-		"NewSLOQueryRepository":        as(query.NewSLOQueryRepository(client, traefikBackends{})),
-		"NewServiceWorkloadRepository": as(query.NewServiceWorkloadRepository(client)),
-		"NewMetricsQueryRepository":    as(query.NewMetricsQueryRepository(client, nodes())),
-		"NewConformanceRepository":     as(query.NewConformanceRepository(client)),
-		"NewLogQueryRepository":        as(query.NewLogQueryRepository(client)),
-		"NewRuntimeQueryRepository":    as(query.NewRuntimeQueryRepository(client)),
-		"NewPodSeriesQueryRepository":  as(query.NewPodSeriesQueryRepository(client)),
-		"NewCollectorIntakeRepository": as(query.NewCollectorIntakeRepository(client)),
-		"NewCapacityQueryRepository":   as(query.NewCapacityQueryRepository(client, nodes())),
-		"NewPacketDropRepository":      as(query.NewPacketDropRepository(client)),
-		"NewStoredDataRepository":      as(query.NewStoredDataRepository(client)),
-		"NewTraceQueryRepository":      as(query.NewTraceQueryRepository(client)),
-		"NewSiteHistoryRepository":     as(query.NewSiteHistoryRepository(client)),
-		"NewGenAIQueryRepository":      as(query.NewGenAIQueryRepository(client)),
-		"NewFreshnessQueryRepository":  as(query.NewFreshnessQueryRepository(client)),
-		"NewProbeQueryRepository":      as(query.NewProbeQueryRepository(client)),
-		"NewStoreGate":                 as(query.NewStoreGate(client)),
-		"NewHourStatsRepository":       as(query.NewHourStatsRepository(client)),
-		"NewOTelSummaryRepository":     as(ch.NewOTelSummaryRepository(client)),
+		"NewSLOQueryRepository":         as(query.NewSLOQueryRepository(client, traefikBackends{})),
+		"NewServiceWorkloadRepository":  as(query.NewServiceWorkloadRepository(client)),
+		"NewMachineLogRepository":       as(query.NewMachineLogRepository(client)),
+		"NewMachineContainerRepository": as(query.NewMachineContainerRepository(client)),
+		"NewMachineScriptRepository":    as(query.NewMachineScriptRepository(client)),
+		"NewMetricsQueryRepository":     as(query.NewMetricsQueryRepository(client, nodes())),
+		"NewConformanceRepository":      as(query.NewConformanceRepository(client)),
+		"NewLogQueryRepository":         as(query.NewLogQueryRepository(client)),
+		"NewRuntimeQueryRepository":     as(query.NewRuntimeQueryRepository(client)),
+		"NewPodSeriesQueryRepository":   as(query.NewPodSeriesQueryRepository(client)),
+		"NewCollectorIntakeRepository":  as(query.NewCollectorIntakeRepository(client)),
+		"NewCapacityQueryRepository":    as(query.NewCapacityQueryRepository(client, nodes())),
+		"NewPacketDropRepository":       as(query.NewPacketDropRepository(client)),
+		"NewStoredDataRepository":       as(query.NewStoredDataRepository(client)),
+		"NewTraceQueryRepository":       as(query.NewTraceQueryRepository(client)),
+		"NewSiteHistoryRepository":      as(query.NewSiteHistoryRepository(client)),
+		"NewGenAIQueryRepository":       as(query.NewGenAIQueryRepository(client)),
+		"NewFreshnessQueryRepository":   as(query.NewFreshnessQueryRepository(client)),
+		"NewProbeQueryRepository":       as(query.NewProbeQueryRepository(client)),
+		"NewStoreGate":                  as(query.NewStoreGate(client)),
+		"NewHourStatsRepository":        as(query.NewHourStatsRepository(client)),
+		"NewOTelSummaryRepository":      as(ch.NewOTelSummaryRepository(client)),
 	}
 }
 
@@ -291,7 +296,25 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 
 		"NewMetricsQueryRepository.ListAllNodeMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.ListAllNodeMetrics(ctx)) }),
 		"NewMetricsQueryRepository.ListMachineMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.ListMachineMetrics(ctx)) }),
-		"NewMetricsQueryRepository.GetNodeMetrics":     one(func(ctx context.Context) (any, error) { return anyOf(metric.GetNodeMetrics(ctx, nodeName)) }),
+		"NewMachineContainerRepository.ListMachineContainers": one(func(ctx context.Context) (any, error) {
+			return anyOf(query.NewMachineContainerRepository(client).ListMachineContainers(ctx))
+		}),
+		"NewMachineLogRepository.QueryMachineLogs": {
+			{run: func(ctx context.Context) (any, error) {
+				return anyOf(query.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, TimeWindow: command.TimeWindow{Since: "1h"}, Overview: true}))
+			}},
+			{run: func(ctx context.Context) (any, error) {
+				return anyOf(query.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, Source: "container", Origin: "shop-web", Level: "error", Query: "refused", Limit: 5, Offset: 0,
+					TimeWindow: command.TimeWindow{StartTime: now.Add(-time.Hour).Format(time.RFC3339), EndTime: now.Add(time.Hour).Format(time.RFC3339)}}))
+			}},
+			{run: func(ctx context.Context) (any, error) {
+				return anyOf(query.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, Level: "other", TimeWindow: command.TimeWindow{Since: "1h"}}))
+			}},
+		},
+		"NewMachineScriptRepository.ListMachineScripts": one(func(ctx context.Context) (any, error) {
+			return anyOf(query.NewMachineScriptRepository(client).ListMachineScripts(ctx))
+		}),
+		"NewMetricsQueryRepository.GetNodeMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.GetNodeMetrics(ctx, nodeName)) }),
 		"NewMetricsQueryRepository.GetNodeMetricsSeries": {
 			{run: func(ctx context.Context) (any, error) {
 				return anyOf(metric.GetNodeMetricsSeries(ctx, nodeName, "node_load1", lastHour))

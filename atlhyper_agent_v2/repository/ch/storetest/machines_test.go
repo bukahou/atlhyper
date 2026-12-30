@@ -5,17 +5,26 @@ package storetest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	collogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
+	common "go.opentelemetry.io/proto/otlp/common/v1"
+	otlplogs "go.opentelemetry.io/proto/otlp/logs/v1"
+	resource "go.opentelemetry.io/proto/otlp/resource/v1"
+	"google.golang.org/protobuf/proto"
+
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/atlhyper_agent_v2/service/machineintake"
 	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
@@ -23,7 +32,7 @@ import (
 // 两台机器送的数一样，twice 的每一批都送了两遍（回执没送到、Station 又重启过的那种重送）。
 // 都自称是集群里的那台节点、那个 Pod，还夹带入口的请求数
 const (
-	machineOnce  = "backup-01"
+	machineOnce  = machineOnceName
 	machineTwice = "backup-02"
 	forgedLoad   = 987
 )
@@ -53,17 +62,153 @@ func sendMachines(t *testing.T, now time.Time) {
 			sum("traefik_service_requests_total", 1e6*n, at, map[string]any{"service": "shop-checkout-80@kubernetes", "code": "500"}),
 			sum("ingress_requests_total", 1e6*n, at, map[string]any{"service": "shop/checkout", "status": "500"}),
 		}
+		if i%4 == 0 { // 脚本的一分钟抓一次
+			list = append(list, scriptSamples(now, at, i)...)
+		}
 		body, err := json.Marshal(object{"resourceMetrics": []object{metricsOf(claims, list)}})
 		if err != nil {
 			t.Fatal(err)
 		}
+		containers := containerSamples(t, claims, at, i)
 		for name, times := range map[string]int{machineOnce: 1, machineTwice: 2} {
 			for range times { // 每次换一个转交的，不认得上一次的：两遍都进了库
-				b := agentproto.MachineBatch{ID: "b", MachineID: name, MachineName: name, Signal: agentproto.SignalMetrics, ContentType: "application/json", Body: body}
-				if got := machineintake.NewForwarder(machineintake.CollectorAddress).Forward(context.Background(), []agentproto.MachineBatch{b})[0].Outcome; got != agentproto.OutcomeStored {
-					t.Fatalf("采集器没有收下 %s 的：%s", name, got)
+				for _, body := range [][]byte{body, containers} {
+					handOver(t, agentproto.MachineBatch{ID: "b", MachineID: name, MachineName: name, Signal: agentproto.SignalMetrics, ContentType: "application/json", Body: body})
 				}
 			}
+		}
+	}
+	handOver(t, agentproto.MachineBatch{ID: "l", MachineID: machineOnce, MachineName: machineOnce, Signal: agentproto.SignalLogs, ContentType: "application/x-protobuf", Body: machineLogs(t, now)})
+}
+
+func handOver(t *testing.T, b agentproto.MachineBatch) {
+	t.Helper()
+	if got := machineintake.NewForwarder(machineintake.CollectorAddress).Forward(context.Background(), []agentproto.MachineBatch{b})[0].Outcome; got != agentproto.OutcomeStored {
+		t.Fatalf("采集器没有收下 %s 的 %s：%s", b.MachineName, b.Signal, got)
+	}
+}
+
+const webID, workerID = "3f2a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718", "aa2a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+
+// workerStops 第几次采样时 shop-worker 停了
+const workerStops = 8
+
+// containerSamples 第 i 次看到的容器：shop-web 一直在，shop-worker 后来停了。自称是集群里那个 Pod 的
+func containerSamples(t *testing.T, claims object, at time.Time, i int) []byte {
+	t.Helper()
+	var list []object
+	for id, name := range map[string]string{webID: "shop-web", workerID: "shop-worker"} {
+		if name == "shop-worker" && i >= workerStops {
+			continue
+		}
+		own := maps.Clone(claims)
+		own["container.id"], own["container.name"], own["container.image.name"], own["container.runtime"] = id, name, "shop/web:2.4.1", "docker"
+		own[metrics.LabelComposeProject], own[metrics.LabelComposeOneOff] = "shop", "False" // 官方的接收器把标签也写在资源上
+		list = append(list, metricsOf(own, []object{gauge(metrics.MetricContainerCPU, 12.5, at, nil), gauge(metrics.MetricContainerUptime, float64(3600+15*i), at, nil),
+			sum(metrics.MetricContainerMemory, 182<<20, at, nil), sum(metrics.MetricContainerRestarts, 2, at, nil)}))
+	}
+	stopped := at.Add(-time.Duration(max(i-workerStops, -240)) * 15 * time.Second) // 停下来时目录变了一次，之后不再变
+	for id, changed := range map[string]time.Time{webID: at.Add(-time.Hour), workerID: stopped} {
+		own := maps.Clone(claims)
+		own[metrics.AttrFileName] = id
+		list = append(list, metricsOf(own, []object{sum(metrics.MetricFileChanged, float64(changed.Unix()), at, nil)}))
+	}
+	list = append(list, metricsOf(claims, []object{gauge(metrics.MetricFileCount, 2, at, nil)}))
+	body, err := json.Marshal(object{"resourceMetrics": list})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// machineLogs 三种来源各两条，都自称是集群里的那个应用
+func machineLogs(t *testing.T, now time.Time) []byte {
+	t.Helper()
+	text := func(s string) *common.AnyValue {
+		return &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: s}}
+	}
+	pairs := func(list ...string) (out []*common.KeyValue) {
+		for i := 0; i < len(list); i += 2 {
+			out = append(out, &common.KeyValue{Key: list[i], Value: text(list[i+1])})
+		}
+		return out
+	}
+	journal := func(message, priority string) *common.AnyValue {
+		return &common.AnyValue{Value: &common.AnyValue_KvlistValue{KvlistValue: &common.KeyValueList{Values: pairs("MESSAGE", message, "PRIORITY", priority, "SYSLOG_IDENTIFIER", "report", "_SYSTEMD_UNIT", "report.service")}}}
+	}
+	container := "/var/lib/docker/containers/" + webID + "/" + webID + "-json.log"
+	var records []*otlplogs.LogRecord
+	for i, r := range []*otlplogs.LogRecord{
+		{Body: journal("cannot connect to db-replica", "3")}, {Body: journal("disk is getting full", "4")},
+		{Body: text(`level=error msg="connection refused"`), Attributes: pairs("log.file.path", container, "log.iostream", "stderr")}, {Body: text("listening"), Attributes: pairs("log.file.path", container)},
+		{Body: text("copied 12 files"), Attributes: pairs("log.file.path", "/var/log/backup/today.log")}, {Body: text("done"), Attributes: pairs("log.file.path", "/var/log/backup/today.log", "service.name", service)},
+	} {
+		r.TimeUnixNano = uint64(now.Add(time.Duration(i-10) * time.Second).UnixNano())
+		records = append(records, r)
+	}
+	body, err := proto.Marshal(&collogs.ExportLogsServiceRequest{ResourceLogs: []*otlplogs.ResourceLogs{{Resource: &resource.Resource{Attributes: pairs("service.name", service, "k8s.pod.name", podName)},
+		ScopeLogs: []*otlplogs.ScopeLogs{{LogRecords: records}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// checkMachineLogs 日志只在自己那张表里，集群里那个应用的一条都没有多；级别认得出，容器写的是名字
+func checkMachineLogs(t *testing.T, client sdk.ClickHouseClient) {
+	t.Helper()
+	ctx := context.Background()
+	var stray uint64
+	if err := client.QueryRow(ctx, `SELECT count() FROM otel_logs WHERE startsWith(ServiceName, 'machine/') OR Body IN ('copied 12 files', 'done', 'listening')`).Scan(&stray); err != nil || stray != 0 {
+		t.Errorf("混进了集群的日志：%d 条 %v", stray, err)
+	}
+	var claimed uint64
+	if err := client.QueryRow(ctx, `SELECT count() FROM `+machine.LogsTable+` WHERE ServiceName != 'machine/`+machineOnce+`' OR mapContains(ResourceAttributes, 'k8s.pod.name') OR mapContains(LogAttributes, 'service.name')`).Scan(&claimed); err != nil || claimed != 0 {
+		t.Errorf("还带着自称的：%d 条 %v", claimed, err)
+	}
+	repo := query.NewMachineLogRepository(client)
+	got, err := repo.QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnce, TimeWindow: command.TimeWindow{Since: "1h"}, Overview: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, e := range got.Logs {
+		lines = append(lines, strings.Join([]string{e.Level, e.Source, e.Origin, e.Stream, e.Body}, "|"))
+	}
+	want := []string{"other|file|/var/log/backup/today.log||done", "other|file|/var/log/backup/today.log||copied 12 files", "other|container|shop-web||listening",
+		`error|container|shop-web|stderr|level=error msg="connection refused"`, "warn|journal|report.service||disk is getting full", "error|journal|report.service||cannot connect to db-replica"}
+	if !slices.Equal(lines, want) {
+		t.Errorf("日志\n%s\n要\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
+	if got.Total != 6 || got.Levels.Error != 2 || len(got.Points) == 0 || len(got.Origins) != 3 || got.Origins[0].Count != 2 {
+		t.Errorf("共 %d 条，%+v，来源 %+v", got.Total, got.Levels, got.Origins)
+	}
+	one, err := repo.QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnce, Source: machine.LogSourceContainer, Origin: "shop-web", Level: "error", TimeWindow: command.TimeWindow{Since: "1h"}})
+	if err != nil || one.Total != 1 || len(one.Logs) != 1 {
+		t.Errorf("按容器的名字筛：%+v %v", one, err)
+	}
+	if other, err := repo.QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineTwice, TimeWindow: command.TimeWindow{Since: "1h"}}); err != nil || other.Total != 0 {
+		t.Errorf("另一台的：%+v %v", other, err)
+	}
+}
+
+// checkContainers 只列最近一次看到的；进了两遍的那台与进一遍的一样
+func checkContainers(t *testing.T, client sdk.ClickHouseClient) {
+	t.Helper()
+	list, err := query.NewMachineContainerRepository(client).ListMachineContainers(context.Background())
+	if err != nil || len(list) != 2 || list[0].Machine != machineOnce || list[1].Machine != machineTwice {
+		t.Fatalf("%+v %v", list, err)
+	}
+	for _, m := range list {
+		if len(m.List) != 1 || m.At.IsZero() {
+			t.Fatalf("%+v", m)
+		}
+		if len(m.Stopped) != 1 || m.Stopped[0].ID != workerID || m.At.Sub(m.Stopped[0].ChangedAt) != 2*time.Minute || m.Partial || !m.SeenAt.Equal(m.At) {
+			t.Errorf("%s 停着的 %+v", m.Machine, m)
+		}
+		c := m.List[0]
+		if c.ID != webID || c.Name != "shop-web" || c.Image != "shop/web:2.4.1" || c.Project != "shop" || c.OneOff || c.CPUPct == nil || *c.CPUPct != 12.5 || c.MemoryBytes != 182<<20 || c.Restarts != 2 || c.UptimeSeconds < 3600 {
+			t.Errorf("%s 的 %+v", m.Machine, c)
 		}
 	}
 }
@@ -113,6 +258,9 @@ func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 		t.Errorf("进了两遍的算出来不一样：\n%+v\n%+v", once, twice)
 	}
 	sameHistory(t, repo)
+	checkScripts(t, client)
+	checkContainers(t, client)
+	checkMachineLogs(t, client)
 
 	daily, err := query.NewCapacityQueryRepository(client, nodes()).CapacityDaily(ctx, 24*time.Hour)
 	if err != nil {
@@ -127,6 +275,68 @@ func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 	}
 	if len(disks)%2 != 0 || len(disks) == 0 || !slices.Equal(disks[:len(disks)/2], disks[len(disks)/2:]) || disks[0].MaxPct != 60 {
 		t.Errorf("容量的原料：%+v", disks)
+	}
+}
+
+// scriptSamples 第 i 次抓取时脚本的几样。report 每天 26 小时前跑过一次、两分半前又触发了一次并失败；tidy 停着；fresh 还没有触发过；
+// backup 由 cron 跑，前一次失败、最近一次成功；stuck 还没有跑完
+func scriptSamples(now, at time.Time, i int) []object {
+	unit := func(name, kind, state string) object {
+		return gauge(metrics.MetricUnitState, 1, at, map[string]any{"name": name, "state": state, "type": kind})
+	}
+	second := i >= 8 // 从第 8 次抓取起是后一次
+	trigger, state, start, code := now.Add(-25*time.Hour), "inactive", now.Add(-20*time.Minute), 3.0
+	if second {
+		trigger, state, start, code = now.Add(-150*time.Second), "failed", now.Add(-3*time.Minute), 0
+	}
+	cron := map[string]any{"script": "backup", "user": "root"}
+	stuck := map[string]any{"script": "stuck", "user": "app"}
+	return []object{
+		gauge(metrics.MetricTimerLastTrigger, float64(trigger.Unix()), at, map[string]any{"name": "report.timer"}),
+		gauge(metrics.MetricTimerLastTrigger, float64(now.Add(-time.Hour).Unix()), at, map[string]any{"name": "tidy.timer"}),
+		gauge(metrics.MetricTimerLastTrigger, 0, at, map[string]any{"name": "fresh.timer"}),
+		unit("report.timer", "", "active"), unit("report.service", "oneshot", state),
+		unit("tidy.timer", "", "inactive"), unit("tidy.service", "oneshot", "inactive"),
+		unit("fresh.timer", "", "active"), unit("fresh.service", "oneshot", "inactive"), unit("sshd.service", "notify", "active"),
+		gauge(metrics.MetricScriptStarted, float64(start.Unix()), at, cron), gauge(metrics.MetricScriptRunStart, float64(start.Unix()), at, cron),
+		gauge(metrics.MetricScriptFinished, float64(start.Add(12*time.Second).Unix()), at, cron),
+		gauge(metrics.MetricScriptDuration, 12, at, cron), gauge(metrics.MetricScriptExitCode, code, at, cron),
+		gauge(metrics.MetricScriptStarted, float64(now.Add(-30*time.Minute).Unix()), at, stuck),
+	}
+}
+
+func checkScripts(t *testing.T, client sdk.ClickHouseClient) {
+	t.Helper()
+	list, err := query.NewMachineScriptRepository(client).ListMachineScripts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, s := range list {
+		if s.Machine != machineTwice { // 每一批都进了两遍的那台，要与进一遍的一样
+			continue
+		}
+		line := string(s.Kind) + " " + s.Name + " " + s.User
+		if s.Paused {
+			line += " paused"
+		}
+		for _, run := range s.Runs {
+			line += " " + string(run.Result)
+			if run.ExitCode != nil {
+				line += fmt.Sprintf("(%d,%ds)", *run.ExitCode, *run.Seconds)
+			}
+		}
+		if s.At.IsZero() || slices.ContainsFunc(s.Runs, func(r machine.ScriptRun) bool { return r.Start.IsZero() }) {
+			t.Errorf("%s 少了时刻：%+v", s.Name, s)
+		}
+		got = append(got, line)
+	}
+	want := []string{"cron backup root failed(3,12s) ok(0,12s)", "cron stuck app running", "timer fresh ", "timer report  ok failed", "timer tidy  paused ok"}
+	if !slices.Equal(got, want) {
+		t.Errorf("脚本\n%q\n要\n%q", got, want)
+	}
+	if once := slices.DeleteFunc(slices.Clone(list), func(s machine.Script) bool { return s.Machine != machineOnce }); len(once) != len(want) {
+		t.Errorf("另一台 %d 个", len(once))
 	}
 }
 

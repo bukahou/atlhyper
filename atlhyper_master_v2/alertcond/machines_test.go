@@ -11,7 +11,22 @@ import (
 	agentmodel "AtlHyper/model_v3/agent"
 )
 
-type fakeMachines struct{ silent []aiops.MachineSilence }
+type fakeMachines struct {
+	silent   []aiops.MachineSilence
+	troubles fakeTroubles
+}
+
+func (f *fakeMachines) MachineTroubles() MachineTroubles { return &f.troubles }
+
+// fakeTroubles 之前有、现在没有了的那件怎样：over 说为什么，blind 为真时说不出
+type fakeTroubles struct {
+	now   []aiops.MachineTrouble
+	over  string
+	blind bool
+}
+
+func (f *fakeTroubles) All() []aiops.MachineTrouble                { return f.now }
+func (f *fakeTroubles) Over(string, string, string) (string, bool) { return f.over, !f.blind }
 
 func (f *fakeMachines) SilentMachines() []aiops.MachineSilence { return f.silent }
 

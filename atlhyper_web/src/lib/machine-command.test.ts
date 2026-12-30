@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installCommand, readMasterAddress } from "./machine-command";
+import { installCommand, readMasterAddress, updateCommand } from "./machine-command";
 
 describe("命令里的地址", () => {
   it.each([
@@ -27,6 +27,9 @@ describe("命令", () => {
     expect(installCommand("https://atlhyper.example.com", "atlm_placeholder")).toBe(
       "curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh && sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_placeholder",
     );
+  });
+  it("再跑一次的不带令牌", () => {
+    expect(updateCommand("https://atlhyper.example.com")).toBe("curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh && sudo sh atlhyper-machine.sh --update");
   });
   it("IPv6 的地址加引号", () => {
     expect(installCommand("http://[2001:db8::1]:8080", "atlm_placeholder")).toContain("'http://[2001:db8::1]:8080/machines/install.sh'");

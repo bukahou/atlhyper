@@ -113,7 +113,8 @@ const (
 	// AuditResourceMachine 一台不在 K8s 里的机器（登记、改、吊销）；AuditResourceMachineToken 它的令牌（换一枚）
 	AuditResourceMachine      = "machine"
 	AuditResourceMachineToken = "machine_token"
-	AuditResourceAIAutonomy   = "ai_autonomy" // AI 能做到哪一步（不分集群）
+	AuditResourceMachineLogs  = "machine_logs" // 看它的日志
+	AuditResourceAIAutonomy   = "ai_autonomy"  // AI 能做到哪一步（不分集群）
 	// AuditResourceAIWritingLanguage 后台调查与复盘的写作语言（不分集群）
 	AuditResourceAIWritingLanguage = "ai_writing_language"
 	// AuditResourceCodeRegistration 代码来源的人工登记（不分集群；旧的按仓库登记记作 github_repo_services，审计里照留）

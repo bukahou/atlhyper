@@ -1,4 +1,8 @@
 /** K8s の外のマシンの日本語文言。形は ui-machines-zh.ts と同じ。 */
+import { machineCollectJa } from "./ui-machine-collect-ja";
+import { machineContainersJa } from "./ui-machine-containers-ja";
+import { machineLogsJa } from "./ui-machine-logs-ja";
+import { machineScriptsJa } from "./ui-machine-scripts-ja";
 import type { machinesZh } from "./ui-machines-zh";
 
 export const machinesJa: typeof machinesZh = {
@@ -9,6 +13,10 @@ export const machinesJa: typeof machinesZh = {
   empty: "仮想マシン、物理マシン、開発機もここで一緒に見られます。そのマシンでコマンドを 1 つ実行すると、CPU、メモリ、ディスク、ネットワーク、温度が出ます。",
   noReading: "—",
   cols: { machine: "マシン", os: "システム", cpu: "CPU", memory: "メモリ", disk: "ディスク", status: "状態" },
+  scripts: machineScriptsJa,
+  containers: machineContainersJa,
+  logs: machineLogsJa,
+  collect: machineCollectJa,
   state: {
     waiting: "データをまだ受け取っていません",
     ok: "正常 · {ago}",
@@ -94,6 +102,7 @@ export const machinesJa: typeof machinesZh = {
     back: "インフラへ戻る",
     silent: "{span}データが届いていません。最後のデータは {at} でした。停止、ネットワークの切断、監視プログラムの停止のどれかですが、ここからは区別できません。",
     lastDisk: "ディスクは最後の時点で {pct}% でした。",
+    attention: { failed: "スクリプト {name} が失敗しました", failedCode: "スクリプト {name} が失敗しました（終了コード {code}）", late: "スクリプト {name} が予定どおりに実行されていません", stopped: "コンテナ {name} が停止しています", more: "ほか {n} 件" },
     off: "{span}データがありません。最後は {at} でした。ふだん電源を切るマシンなので、記録だけして通知しません。",
     waiting: "データをまだ受け取っていません。そのマシンでインストールのコマンドを実行すると、1 分以内に届きます。トークンが分からなくなったら、新しく発行してください。",
     machineTitle: "マシン",

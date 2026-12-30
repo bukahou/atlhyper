@@ -24,6 +24,18 @@ func (c machineCounter) CountForEnvironment(clusterID string) envcheck.Machines 
 		case !m.SilentSince.IsZero() && !m.SometimesOff:
 			out.Silent = append(out.Silent, m.Name)
 		}
+		if m.CollectsLogs() {
+			out.Logs++
+		}
+		if _, _, seen := c.outside.Containers(m); seen {
+			out.Docker++
+		}
+		if m.Unreadable() {
+			out.Unread = append(out.Unread, m.Name)
+		}
+		if c.outside.LogDrop(m) != nil {
+			out.Dropped = append(out.Dropped, m.Name)
+		}
 	}
 	return out
 }

@@ -3,11 +3,11 @@
  */
 import type { Page } from "@playwright/test";
 import type { getTranslations } from "@/i18n";
-import { installCommand, REMOVE_COMMAND } from "@/lib/machine-command";
+import { installCommand, REMOVE_COMMAND, RUN_PREFIX, updateCommand } from "@/lib/machine-command";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { infraData } from "./data/infra";
-import { machine, machineDetail, machineList, machines, MACHINE_TOKEN, SILENT } from "./data/machines";
+import { machine, machineDetail, machineList, machines, MACHINE_TOKEN, SILENT, WITH_DOCKER } from "./data/machines";
 import { ago, NOW } from "./data/time";
 import { addProbe } from "./support/page-checks";
 import { Failure } from "./support/routes";
@@ -49,10 +49,12 @@ for (const language of ["zh", "ja", "en"] as const) {
         backend.on(ADD, { machine: added, token: MACHINE_TOKEN });
         await dialog.locator("input.mono").fill("backup-02");
         await expect(dialog).not.toContainText(s.form.problems.taken);
-        await dialog.getByRole("checkbox").check();
+        await dialog.getByRole("button", { name: s.collect.level.all, exact: true }).click();
+        await dialog.locator("textarea").fill("/var/log/a.log\n\n /srv/*/b.log ");
+        await dialog.getByLabel(s.form.sometimesOff).check();
         await dialog.getByRole("button", { name: s.form.next }).click();
         await expect(dialog).toContainText(fill(s.install.title, { name: "backup-02" }));
-        expect(backend.callsTo(ADD).at(-1)?.body).toEqual({ clusterId: "demo", name: "backup-02", sometimesOff: true });
+        expect(backend.callsTo(ADD).at(-1)?.body).toEqual({ clusterId: "demo", name: "backup-02", sometimesOff: true, collect: { logs: "all", docker: true, files: ["/var/log/a.log", "/srv/*/b.log"] } });
         // 地址是打开网页用的这个；测试的网页开在 127.0.0.1 上，正好是别的机器连不到的那一种
         const origin = new URL(page.url()).origin;
         await expect(command(page)).toHaveText(installCommand(origin, MACHINE_TOKEN));
@@ -82,7 +84,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         consoleErrors.length = 0;
       });
 
-      test("设置：谁登记的、令牌换过没有、最近一次；「⋯」里换令牌、标平时会关机、吊销", async ({ page, app, backend, t }) => {
+      test("设置：谁登记的、令牌换过没有、最近一次；「⋯」里换令牌、标平时会关机、吊销", async ({ page, app, backend, consoleErrors, t }) => {
         const s = t.ui.machines;
         await app.open(paths.settings("clusters"));
         const rows = table(page, s.settings.title).getByRole("row");
@@ -113,11 +115,104 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(rows).toHaveCount(machines.length);
         expect(backend.callsTo("DELETE /api/v2/machines/{id}").map((c) => c.params.id)).toEqual(["m-old-vm"]);
 
-        backend.on("PUT /api/v2/machines/{id}", () => undefined as never);
+        // 改收什么：写得不对的说是哪一条，存好以后给一条不带令牌的命令
+        const UPDATE = "PUT /api/v2/machines/{id}";
+        backend.on(UPDATE, () => new Failure(400, { error: "x", code: "invalid_params", field: "collect", problem: "file_path", params: { path: "a.log" } }));
+        await openMenu(page, t, "backup-01");
+        await page.getByRole("button", { name: s.collect.menu, exact: true }).click();
+        await dialog.locator("textarea").fill("a.log");
+        await dialog.getByRole("button", { name: s.collect.save, exact: true }).click();
+        await expect(dialog).toContainText(fill(s.collect.problems.file_path, { path: "a.log" }));
+        await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 8_000 }); // 上一步的提示还盖着一块
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        consoleErrors.length = 0;
+        backend.on(UPDATE, () => undefined as never);
+        await dialog.locator("textarea").fill("/var/log/a.log");
+        await dialog.getByRole("button", { name: s.collect.save, exact: true }).click();
+        await expect(command(page)).toHaveText(updateCommand(new URL(page.url()).origin));
+        expect(backend.callsTo(UPDATE).at(-1)?.body).toEqual({ collect: { logs: "warning", docker: true, files: ["/var/log/a.log"] } });
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        await dialog.locator("footer").getByRole("button", { name: t.ui.common.close }).click();
+
         await openMenu(page, t, "backup-01");
         await page.getByRole("button", { name: s.menu.markOff, exact: true }).click();
         await expect(page.getByText(fill(s.marked.on, { name: "backup-01" }))).toBeVisible();
         expect(backend.callsTo("PUT /api/v2/machines/{id}").at(-1)).toMatchObject({ params: { id: "m-backup-01" }, body: { sometimesOff: true } });
+      });
+
+      test("脚本：失败的写退出码、没按时跑的写晚了多久；系统自带的收起来；能让一个不提醒", async ({ page, app, backend, t }) => {
+        const s = t.ui.machines.scripts;
+        await app.open(paths.machine("report-vm"));
+        const card = page.locator("#scripts");
+        const row = (name: string) => card.getByRole("row").filter({ hasText: name });
+        await expect(row("nightly-report")).toContainText(fill(s.failedCode, { code: 1 }));
+        await expect(row("sync-orders")).toContainText(fill(s.asUser, { user: "app" }));
+        await expect(row("sync-orders")).toContainText(/1 *(小时|時間|h) *40/);
+        await expect(row("cleanup-tmp")).toContainText(s.judging.few_runs);
+        await expect(row("cleanup-tmp")).toContainText(s.quiet);
+        await expect(row("fwupd-refresh")).toContainText(s.builtinTag);
+        await expect(row("logrotate")).toBeHidden();
+        await expect(card).toContainText(RUN_PREFIX);
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        await card.locator("summary").click();
+        await expect(row("logrotate")).toBeVisible();
+        expect(await layoutOf(page)).toEqual(CLEAN);
+
+        const QUIET = "PUT /api/v2/machines/{id}/items/quiet";
+        backend.on(QUIET, () => undefined as never);
+        await page.getByRole("button", { name: fill(s.menu, { name: "sync-orders" }), exact: true }).click();
+        await page.getByRole("button", { name: s.turnQuiet, exact: true }).click();
+        await expect(page.getByText(fill(s.nowQuiet, { name: "sync-orders" }))).toBeVisible();
+        expect(backend.callsTo(QUIET).at(-1)).toMatchObject({ params: { id: "m-report-vm" }, body: { kind: "cron", name: "sync-orders", user: "app", quiet: true } });
+      });
+
+      test("容器与最近的错误日志：停了的在前，停着却不提醒的写为什么；能让一个不提醒；日志展开看得到从哪来", async ({ page, app, backend, t }) => {
+        const s = t.ui.machines;
+        await app.open(paths.machine(WITH_DOCKER));
+        await expect(page.locator(".ai-line")).toContainText(fill(s.page.attention.stopped, { name: "shop-worker-with-a-rather-long-name-1" }));
+        const card = page.locator("#containers");
+        const row = (name: string) => card.getByRole("row").filter({ hasText: name });
+        await expect(card.getByRole("row").nth(1)).toContainText("shop-worker"); // 第一行是表头
+        await expect(row("shop-web-1")).toContainText("3.1%");
+        await expect(row("redis")).toContainText(s.containers.quiet);
+        await expect(row("shop-migrate-1")).toContainText(s.containers.why.short);
+        const logs = page.locator("#logs");
+        await expect(logs.locator(".logrow")).toHaveCount(4);
+        await logs.locator(".logrow").nth(2).click();
+        await expect(logs.locator(".logdetail")).toContainText(s.logs.sources.container);
+        await expect(logs.locator(".logdetail")).toContainText("order=10023");
+        expect(await layoutOf(page)).toEqual(CLEAN);
+
+        const QUIET = "PUT /api/v2/machines/{id}/items/quiet";
+        backend.on(QUIET, () => undefined as never);
+        await page.getByRole("button", { name: fill(s.containers.menu, { name: "redis" }), exact: true }).click();
+        await page.getByRole("button", { name: s.containers.turnLoud, exact: true }).click();
+        await expect(page.getByText(fill(s.containers.nowLoud, { name: "redis" }))).toBeVisible();
+        expect(backend.callsTo(QUIET).at(-1)).toMatchObject({ params: { id: `m-${WITH_DOCKER}` }, body: { kind: "container", name: "redis", quiet: false } });
+      });
+
+      test("日志页按机器看：换到一台机器，按来源、级别筛，往前翻时停在同一段时间；没有存下来的写明", async ({ page, app, backend, t }) => {
+        const s = t.ui.machines.logs;
+        const LOGS = "POST /api/v2/machines/{id}/logs/query";
+        await app.open(paths.logs());
+        await page.getByLabel(s.of.label).selectOption("report-vm");
+        await expect(page.locator(".logrow")).toHaveCount(4);
+        await expect(page).toHaveURL(/machine=report-vm/);
+        await expect(page.getByText(/48,210/)).toBeVisible();
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        expect(backend.callsTo(LOGS).at(-1)).toMatchObject({ params: { id: "m-report-vm" } });
+        await page.getByRole("button", { name: t.ui.logs.list.more, exact: true }).click();
+        await expect(page.locator(".logrow")).toHaveCount(5);
+        expect(backend.callsTo(LOGS).at(-1)?.body).toMatchObject({ offset: 50, startTime: expect.any(String), endTime: NOW });
+        expect(backend.callsTo(LOGS).at(-1)?.body).not.toHaveProperty("since");
+
+        await page.locator(".facets").getByRole("button", { name: /nightly-report\.service/ }).click();
+        await expect.poll(() => backend.callsTo(LOGS).at(-1)?.body).toMatchObject({ source: "journal", origin: "nightly-report.service" });
+        await page.locator(".facets").getByRole("button", { name: new RegExp(`^${t.ui.logs.levels.error}`) }).click();
+        await expect.poll(() => backend.callsTo(LOGS).at(-1)?.body).toMatchObject({ level: "error", origin: "nightly-report.service" });
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        await page.getByLabel(s.of.label).selectOption("");
+        await expect(page).not.toHaveURL(/machine=/);
       });
     });
   }
@@ -127,10 +222,14 @@ test("表里：没有声音的写多久了、不写 CPU 与内存；平时会关
   const s = t.ui.machines;
   await app.open(paths.infra());
   const row = (name: string) => table(page, s.title).getByRole("link").filter({ hasText: name });
-  await expect(page.getByText(fill(s.countSilent, { n: 5, silent: 1 }))).toBeVisible();
+  await expect(page.getByText(fill(s.countSilent, { n: machines.length, silent: 1 }))).toBeVisible();
   await expect(row(SILENT)).toContainText(fill(s.state.silent, { span: "18 分钟" }));
   await expect(row(SILENT)).toContainText("72%");
-  await expect(row(SILENT).getByText(s.noReading, { exact: true })).toHaveCount(2);
+  await expect(row(SILENT).getByText(s.noReading, { exact: true })).toHaveCount(4); // CPU、内存、脚本、容器
+  await expect(row("report-vm")).toContainText(`${fill(s.scripts.failed, { n: 1 })}、${fill(s.scripts.late, { n: 1 })}`);
+  await expect(row("backup-01")).toContainText(fill(s.scripts.allGood, { n: 4 }));
+  await expect(row("backup-01")).toContainText(s.containers.short.missing);
+  await expect(row(WITH_DOCKER)).toContainText(fill(s.containers.stopped, { n: 1 }));
   await expect(row("dev-desktop")).toContainText(s.state.off);
   await expect(row("report-vm")).toContainText(t.ui.infra.nodes.status.memory_tight);
   await expect(row("old-vm")).toContainText(s.state.waiting);
@@ -157,6 +256,13 @@ test("详情：没有声音时说清楚，没有封锁这一类节点的操作�
   await expect(table(page, s.page.silencesTitle)).toContainText(s.page.ongoing);
   await expect(table(page, s.page.silencesTitle)).toContainText("23 分钟");
   await expect(page.getByText(/封锁|排空|驱逐/)).toHaveCount(0);
+  // 改过收什么、还没再跑一次命令：给出命令；读不了的写清是哪一样
+  await expect(page.getByText(fill(s.collect.outdatedLine, { name: SILENT }))).toBeVisible();
+  await expect(page.locator("code.token").filter({ hasText: "--update" })).toBeVisible();
+  await app.open(paths.machine("report-vm"));
+  await expect(page.getByText(s.collect.unread.docker.missing)).toBeVisible();
+  await expect(page.getByText(fill(s.collect.unread.file.denied, { path: "/srv/report/run.log" }))).toBeVisible();
+  await expect(page.getByText(/48,210/)).toBeVisible(); // 日志写得太多、没存下来的
   await app.open(paths.machine("nobody"));
   await expect(page.getByText(fill(s.page.notFound, { name: "nobody" }))).toBeVisible();
 });

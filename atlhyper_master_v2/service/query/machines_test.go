@@ -9,9 +9,12 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master_v2/machines/containers"
+	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/atlhyper_master_v2/model"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -22,7 +25,15 @@ type fakeRegistry struct {
 	ready    bool
 	last     map[string]*metrics.NodeMetrics
 	silences []database.MachineSilence
+	scripts  []scripts.Script
+
+	containers  []containers.Container
+	dockerAt    time.Time
+	dockerFresh bool
+	logDrop     *machine.LogDrop
 }
+
+func (f *fakeRegistry) Scripts(context.Context, machines.Machine) []scripts.Script { return f.scripts }
 
 func (f *fakeRegistry) List(string) []machines.Machine { return f.machines }
 func (f *fakeRegistry) Get(id string) (machines.Machine, bool) {

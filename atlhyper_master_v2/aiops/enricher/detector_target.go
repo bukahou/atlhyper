@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/probe"
@@ -69,6 +70,17 @@ func describeDetectorTarget(v *detectorTargetView, subject string) string {
 	case model.DetectorMachineSilent:
 		return fmt.Sprintf("%s：不在这个集群里的机器 %s（或与它同时停下来的几台）没有数据送来了。它不是 K8s 的节点，上面没有 Pod。"+
 			"可能是关机、断网，或它上面的监控程序停了，从这里分不出来；看得到的只有它停下来之前的指标。", head, v.host)
+	case model.DetectorScriptFailed, model.DetectorScriptLate:
+		machine, script := aiops.SplitMachineItem(v.host)
+		text = fmt.Sprintf("%s：说的是机器 %s 上的脚本 %s。那台机器不在这个集群里，不是 K8s 的节点，上面没有 Pod。", head, machine, script)
+		if v.key == model.DetectorScriptFailed {
+			return text + "判定口径：最近跑完的那一次失败了（systemd 说服务失败，或退出码不是 0）；再跑成功一次就算恢复。"
+		}
+		return text + "判定口径：平时多久跑一次是从最近几次推出来的，过了该跑的时刻、再等平时间隔的一半（最少 10 分钟、最多 6 小时）还没有跑。"
+	case model.DetectorContainerStopped:
+		machine, container := aiops.SplitMachineItem(v.host)
+		return fmt.Sprintf("%s：说的是机器 %s 上的 Docker 容器 %s。那台机器不在这个集群里，它不是 K8s 的 Pod。"+
+			"判定口径：平时一直开着的，停下来 5 分钟没有起来、也没有删掉；是自己退出的还是有人停的，从这里分不出来。", head, machine, container)
 	default:
 		return fmt.Sprintf("%s，检测目标是 %s。", head, v.host)
 	}

@@ -2,10 +2,13 @@ package machines
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/machines/containers"
+	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/model_v3/agentproto"
 )
 
@@ -14,16 +17,20 @@ const saveSeenEvery = 30 * time.Second
 
 // Service 不在 K8s 里的机器：登记、收、转交
 type Service struct {
-	registry *registry
-	intake   *intake
-	readings readings
-	now      func() time.Time
-	cancel   context.CancelFunc
-	done     chan struct{}
+	registry   *registry
+	intake     *intake
+	readings   readings
+	silences   silenceCache
+	scripts    *scripts.Book
+	containers *containers.Book
+	drops      logDrops
+	now        func() time.Time
+	cancel     context.CancelFunc
+	done       chan struct{}
 }
 
 // NewMachineService 读回登记着的机器；读不出来时返回错误
-func NewMachineService(ctx context.Context, repo database.MachineRepository, clusters Clusters, now func() time.Time) (*Service, error) {
+func NewMachineService(ctx context.Context, repo database.MachineRepository, items database.MachineItemRepository, clusters Clusters, now func() time.Time) (*Service, error) {
 	if now == nil {
 		now = time.Now
 	}
@@ -35,7 +42,12 @@ func NewMachineService(ctx context.Context, repo database.MachineRepository, clu
 	if err := reg.load(ctx); err != nil {
 		return nil, err
 	}
-	return &Service{registry: reg, now: now, intake: &intake{registry: reg, relay: newRelay(now), bootID: bootID}}, nil
+	s := &Service{registry: reg, now: now, intake: &intake{registry: reg, relay: newRelay(now), bootID: bootID}}
+	s.scripts, s.containers = scripts.NewBook(items, s, now), containers.NewBook(items, s, now)
+	if err := errors.Join(s.scripts.Load(ctx), s.containers.Load(ctx)); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // Start 开始定时看有没有声音，并把最近一次收到的时刻写库
@@ -54,7 +66,7 @@ func (s *Service) Start() {
 			case <-judge.C:
 				s.judgeSilences(ctx)
 			case <-save.C:
-				s.registry.saveSeen(ctx)
+				s.save(ctx)
 			}
 		}
 	}()
@@ -72,7 +84,13 @@ func (s *Service) Stop() {
 	<-s.done
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	s.save(ctx)
+}
+
+func (s *Service) save(ctx context.Context) {
 	s.registry.saveSeen(ctx)
+	s.scripts.Save(ctx)
+	s.containers.Save(ctx)
 }
 
 // ==================== 登记（设置页） ====================
@@ -94,9 +112,14 @@ func (s *Service) Silences(ctx context.Context, id string, limit int) ([]databas
 func (s *Service) Get(id string) (Machine, bool) { return s.registry.get(id) }
 
 // Add 登记一台，返回只给这一次的令牌。名字不合规矩返回 machine.ErrInvalidName，已经有了返回 ErrNameTaken，
-// 没有这个集群返回 ErrNoCluster，到上限返回 database.ErrMachineLimitReached
-func (s *Service) Add(ctx context.Context, clusterID, name string, sometimesOff bool, by string) (Machine, string, error) {
-	return s.registry.add(ctx, clusterID, name, sometimesOff, by)
+// 没有这个集群返回 ErrNoCluster，到上限返回 database.ErrMachineLimitReached，收什么写得不对返回 *CollectError
+func (s *Service) Add(ctx context.Context, clusterID, name string, sometimesOff bool, collect Collect, by string) (Machine, string, error) {
+	return s.registry.add(ctx, clusterID, name, sometimesOff, collect, by)
+}
+
+// SetCollect 改收什么：那台机器上要再跑一次命令才照新的来（Machine.Outdated）
+func (s *Service) SetCollect(ctx context.Context, id string, collect Collect) (Machine, error) {
+	return s.registry.setCollect(ctx, id, collect)
 }
 
 // SetSometimesOff、RotateToken、Revoke 没有这台时返回 database.ErrMachineNotFound
@@ -114,6 +137,9 @@ func (s *Service) Revoke(ctx context.Context, id string) (Machine, error) {
 	m, err := s.registry.revoke(ctx, id)
 	if err == nil {
 		s.forgetReading(m) // 再登记一台同名的，不拿这一台的数说
+		s.scripts.ForgetMachine(id)
+		s.containers.ForgetMachine(id)
+		s.silences.forget(id)
 	}
 	return m, err
 }
@@ -134,8 +160,22 @@ func (s *Service) StationReady(clusterID string) bool {
 	return ok
 }
 
+// CollectPlan 这台机器上收什么，给安装脚本看
+func (s *Service) CollectPlan(m Machine) string { return m.Collect.plan() }
+
 // CollectorConfig 这台机器上采集器的配置
-func (s *Service) CollectorConfig(Machine) ([]byte, error) { return renderCollectorConfig() }
+func (s *Service) CollectorConfig(m Machine, part ConfigPart) ([]byte, error) {
+	return renderCollectorConfig(m.Collect, part)
+}
+
+// NoteInstalled 安装脚本装完之后送回来的：照哪一份装的、哪些读不了
+func (s *Service) NoteInstalled(ctx context.Context, m Machine, report string) error {
+	installed, err := parseInstalled(report, m.Collect, s.now())
+	if err != nil {
+		return err
+	}
+	return s.registry.setInstalled(ctx, m.ID, installed)
+}
 
 // ==================== Station 来（主控给 Station 的口） ====================
 

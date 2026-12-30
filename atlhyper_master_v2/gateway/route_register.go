@@ -118,6 +118,12 @@ func (r *Router) routeAudited(method string, p perm, path, action, resource stri
 		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, NeedsLogin: true})(middleware.RequirePermission(p, h)))
 }
 
+// agentRouteAudited 注册需要权限、审计、处理时会向 Agent 现查的路由：先按调用者限频
+func (r *Router) agentRouteAudited(method string, p perm, path, action, resource string, h http.HandlerFunc) {
+	audited := r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, NeedsLogin: true})(middleware.RequirePermission(p, h))
+	r.handle(routeSpec{method: method, path: path, perm: p, agentQuery: true, audited: true, auditAction: action, auditResource: resource}, r.agentLimit(audited).ServeHTTP)
+}
+
 // handle 以「方法 路径」模式注册（Go 1.22 起的 ServeMux 语法），并登记路由声明
 func (r *Router) handle(spec routeSpec, h http.HandlerFunc) {
 	r.specs = append(r.specs, spec)

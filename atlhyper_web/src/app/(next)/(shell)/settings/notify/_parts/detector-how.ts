@@ -88,6 +88,12 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
       });
     case "machine_silent":
       return fill(b.how.machine_silent, { d: span(p.machineSilentSeconds ?? 0) });
+    case "machine_script_failed":
+      return b.how.machine_script_failed;
+    case "machine_script_late":
+      return fill(b.how.machine_script_late, { n: p.scriptRuns ?? 0, min: span(p.scriptGraceMinSeconds ?? 0), max: span(p.scriptGraceMaxSeconds ?? 0) });
+    case "machine_container_stopped":
+      return fill(b.how.machine_container_stopped, { gone: span(p.containerGoneSeconds ?? 0), compose: span(p.containerComposeRanSeconds ?? 0), other: span(p.containerRanSeconds ?? 0) });
     case "probe_unreachable":
       return fill(b.how.probe_unreachable, { n: p.failAfter ?? 0, d: span(p.probeIntervalSeconds ?? 0), r: span(p.recoverSeconds ?? 0) });
     case "cert_expiring":
