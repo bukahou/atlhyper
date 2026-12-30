@@ -68,6 +68,7 @@ export const PAGES: PageEntry[] = [
   { name: "SLO：选中一个入口", path: paths.slo(HOST) },
   { name: "提问", path: paths.ask() },
   { name: "一次对话", path: paths.askConversation(conversations[0].id) },
+  { name: "设置：现在会通知什么", path: paths.notify() },
   { name: "设置：接收人", path: paths.notify("recv") },
   { name: "设置：路由规则", path: paths.notify("rule") },
   { name: "设置：告警条件", path: paths.notify("cond") },

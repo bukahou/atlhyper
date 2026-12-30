@@ -1,0 +1,30 @@
+/** 通知设置「现在会通知什么」的中文文案 */
+export const notifyOutlineZh = {
+  /** 一句话：按后端给的 state 选；{names} 是收得到的接收人 */
+  say: {
+    ok: "出了事会通知 {names}",
+    partly: "出了事会通知 {names}，但有的去处有问题",
+    none: "出了事现在谁也收不到通知",
+    off: "事件的通知关着：出了事不会发",
+  },
+  fix: { none: "去看接收人", off: "去打开" },
+  quiet: "正在生效：{list}。盖住的不通知。",
+  quietSilences: "{n} 条静默",
+  quietWindows: "{n} 个维护时段",
+  title: "什么事发给谁",
+  what: "什么事",
+  to: "发给",
+  why: "按什么",
+  topics: { incident: "出了事（事件）", heartbeat: "Station 失联", telemetry: "监控数据断了", k8s_event: "逐条的 K8s 事件" },
+  everySeverity: "每一档严重度",
+  severities: "严重度 {list}",
+  otherClusters: "其余集群",
+  off: "关着，不发",
+  outcome: { muted: "规则写明不发给任何人", below_min: "不到策略的最低严重度，不发", nobody: "该发，但没有接收人", cannot: "谁也收不到" },
+  problem: { disabled: "停用了", no_webhook: "没填 Webhook", no_recipients: "没填收件人", no_smtp: "发件设置没配", unsupported: "类型不认识", last_failed: "上一次没发成" },
+  byRule: "规则「{name}」",
+  byPolicy: "没有规则管到的，照策略",
+  last: "最近一次发送：{when} → {name}，{status}",
+  never: "还没有发过通知",
+  allSent: "全部发送记录",
+};

@@ -6,6 +6,7 @@
  */
 
 import { del, get, post, put } from "./request";
+import type { components } from "@/types/api.gen";
 import type { NotifyAlertStatus, NotifyDelivery, NotifyDeliveryMessage, NotifyDeliveryStatus, NotifyPolicy, NotifyReceiver, NotifyReceiverBody, NotifyRule, NotifyRuleBody, NotifyRuleMatchRequest, NotifyRuleMatchResult, NotifySilence, NotifySilenceBody, NotifySilenceState, NotifySMTP, NotifySMTPBody } from "@/types/notify";
 
 // ============================================================
@@ -54,6 +55,13 @@ function idSegment(id: number): string {
 // ============================================================
 // 策略
 // ============================================================
+
+export type NotifyOutline = components["schemas"]["NotifyOutline"];
+
+/** 现在什么事会通知、发到哪里（后端照分发时用的规则算） */
+export function getNotifyOutline(signal?: AbortSignal) {
+  return get<ItemResponse<NotifyOutline>>("/api/v2/notify/outline", undefined, signal);
+}
 
 /** GET /api/v2/notify/policy */
 export function getNotifyPolicy(signal?: AbortSignal) {

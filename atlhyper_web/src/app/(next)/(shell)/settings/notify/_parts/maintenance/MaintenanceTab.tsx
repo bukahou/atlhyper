@@ -13,6 +13,7 @@ import { fill } from "@/ui/format/template";
 import { deviceTimeZone } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn } from "@/ui/primitives/basic";
+import { FoldCard } from "@/ui/primitives/FoldCard";
 import { Card, Note } from "@/ui/primitives/layout";
 import { LockedAction } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -81,7 +82,7 @@ function Rules() {
   const { t } = useI18n();
   const { title, items } = t.ui.maintenance.rules;
   return (
-    <Card title={title}>
+    <FoldCard title={title}>
       <dl className="mw-rules">
         {items.map((x) => (
           <div key={x.when}>
@@ -90,6 +91,6 @@ function Rules() {
           </div>
         ))}
       </dl>
-    </Card>
+    </FoldCard>
   );
 }

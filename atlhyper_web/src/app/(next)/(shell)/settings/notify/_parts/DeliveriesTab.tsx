@@ -79,13 +79,14 @@ function List({ items, withMessage = false }: { items: NotifyDelivery[]; withMes
     <>
       {items.map((d) => {
         const bad = d.status === "failed" || d.status === "abandoned" || d.status === "no-receiver";
+        const title = d.receiverName ? `${titleOf(d)} → ${d.receiverName}` : titleOf(d);
         const parts = [shortDateTime(d.createdAt, now), `${deliveryKindText(d, n.kind, u.kindNth)} · ${n.deliveries.statusLabel[d.status]}`];
         if (d.attempts > 1) parts.push(fill(u.attempts, { n: d.attempts }));
         if (d.errorKind) parts.push(u.errorKinds[d.errorKind]);
         return (
           <div className={`inc${bad ? "" : " done"}`} key={d.id}>
             <Dot tone={bad ? "warn" : ""} />
-            <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)}>{`${titleOf(d)} → ${d.receiverName}`}</UiLink> : `${titleOf(d)} → ${d.receiverName}`}</b>
+            <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)}>{title}</UiLink> : title}</b>
             <span>
               {parts.join(" · ")}
               {d.lastError && hasRawReason(d.errorKind) && (

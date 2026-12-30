@@ -200,6 +200,8 @@ type OpsServiceAccounts interface {
 type QueryNotify interface {
 	GetNotifyPolicy(ctx context.Context) (*model.NotifyPolicy, error)
 	GetNotifySMTP(ctx context.Context) (*model.NotifySMTP, error)
+	// GetNotifyOutline 现在什么事会通知、发到哪里（照分发时用的规则算）
+	GetNotifyOutline(ctx context.Context) (*model.NotifyOutline, error)
 	ListNotifyDeliveries(ctx context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error)
 	// GetNotifyDeliveryMessage 一条送达记录发出去的消息；没有这条记录时返回 (nil, nil)
 	GetNotifyDeliveryMessage(ctx context.Context, id int64) (*model.NotifyDeliveryMessage, error)

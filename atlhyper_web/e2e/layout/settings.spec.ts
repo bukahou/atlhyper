@@ -17,6 +17,9 @@ test("入口路径的域名一个一格、排成列，不连成一段", async ({
   expect(lefts.size).toBeGreaterThan(1);
 });
 
+/** 手机上一行分几行写的几页 */
+const STACKED = [paths.notify(), paths.notify("recv"), paths.notify("rule"), paths.notify("cond"), paths.notify("silence")];
+
 /** 表格里每一行最右边的那一格都在卡片里：不用横着滚就看得到、点得到 */
 const cutOffRight = (page: Page) =>
   page.locator("main .tblwrap").evaluateAll((wraps) =>
@@ -45,6 +48,23 @@ for (const language of LANGUAGES) {
       await app.open(paths.settings("ai"));
       const tall = await page.locator("main .card-hd h2").evaluateAll((hs) => hs.filter((h) => h.getBoundingClientRect().height > 24).map((h) => h.textContent));
       expect(tall).toEqual([]);
+    });
+  });
+}
+
+for (const language of LANGUAGES) {
+  test.describe(`${LANGUAGE_NAMES[language]}，手机`, () => {
+    test.use({ language, viewport: { width: 390, height: 844 } });
+
+    test("设置各页的表不横着滚：一行分几行写，每个值前面写着是什么，按钮都在屏幕里", async ({ page, app, t }) => {
+      for (const path of STACKED) {
+        await app.open(path);
+        expect(await cutOffRight(page), path).toEqual([]);
+        const outside = await page.locator("main .tbl .tr:not(.th) :is(button, a, select)").evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > window.innerWidth).map((el) => el.textContent));
+        expect(outside, path).toEqual([]);
+      }
+      await app.open(paths.notify("recv"));
+      await expect(page.getByRole("table", { name: t.ui.notify.receivers }).locator(".tr:not(.th)").first().getByText(t.ui.notify.lastDelivery, { exact: true })).toBeVisible();
     });
   });
 }

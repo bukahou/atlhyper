@@ -74,7 +74,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         const r = t.ui.account.reauth;
         backend.on(SAVE, reauth());
         await app.open(paths.notify("recv"));
-        await page.getByRole("button", { name: t.ui.notify.modify, exact: true }).first().click();
+        await page.locator("section.card", { has: page.getByRole("heading", { name: n.title }) }).getByRole("button", { name: t.ui.notify.modify, exact: true }).click();
         const form = page.getByRole("dialog", { name: n.title });
         await form.locator("input[type=password]").fill("placeholder-password");
         await form.getByRole("button", { name: t.ui.common.save }).click();
@@ -148,7 +148,7 @@ test("用外部账号登录的管理员：去那边再登录一次，回来填�
   );
   backend.on(SAVE, reauth({ method: "external", provider: "google" }));
   await app.open(paths.notify("recv"));
-  await page.getByRole("button", { name: t.ui.notify.modify, exact: true }).first().click();
+  await page.locator("section.card", { has: page.getByRole("heading", { name: n.title }) }).getByRole("button", { name: t.ui.notify.modify, exact: true }).click();
   const form = page.getByRole("dialog", { name: n.title });
   await form.getByRole("spinbutton").fill("2525");
   await form.locator("input[type=password]").fill("placeholder-password");

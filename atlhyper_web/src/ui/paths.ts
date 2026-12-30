@@ -36,8 +36,8 @@ export const CODE_SETTINGS_TABS: CodeSettingsTab[] = ["services", "github"];
 export type ServiceTab = "overview" | "operations" | "runtime" | "profiles" | "events" | "config";
 export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "runtime", "profiles", "events", "config"];
 
-export type NotifyTab = "recv" | "rule" | "cond" | "silence" | "maintenance" | "sent" | "policy";
-export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "maintenance", "sent", "policy"];
+export type NotifyTab = "now" | "recv" | "rule" | "cond" | "silence" | "maintenance" | "sent" | "policy";
+export const NOTIFY_TABS: NotifyTab[] = ["now", "recv", "rule", "cond", "silence", "maintenance", "sent", "policy"];
 
 export const paths = {
   root: () => ui(),
@@ -107,7 +107,7 @@ export const paths = {
   /** 设置区的根（判断当前页在不在设置里用；页面是各分区） */
   settingsRoot: () => ui("/settings"),
   settings: (section: SettingsSection = "notify") => ui(`/settings/${section}`),
-  notify: (tab: NotifyTab = "recv") => ui(`/settings/notify?tab=${tab}`),
+  notify: (tab: NotifyTab = "now") => ui(`/settings/notify?tab=${tab}`),
   /** 设置 · 通知的维护时段，标出其中一条 */
   maintenanceWindow: (id: number) => ui(`/settings/notify?tab=maintenance&window=${encodeURIComponent(String(id))}`),
   /** 设置 · 代码来源；tab 不给时是「服务」；service 给了时打开登记对话框并预选这个服务（命名空间、服务名、环境） */

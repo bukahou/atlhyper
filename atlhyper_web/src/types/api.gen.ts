@@ -605,6 +605,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notify/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 现在什么事会通知、发到哪里（照分发时用的规则算） */
+        get: operations["getNotifyOutline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/policy": {
         parameters: {
             query?: never;
@@ -8303,6 +8320,67 @@ export interface components {
         };
         NotifyEmailInput: {
             toAddresses: string[];
+        };
+        NotifyOutline: {
+            /**
+             * @description ok 出了事有人收得到 / partly 有人收得到，但有的去处送不到 / none 出了事谁也收不到 / off 事件的通知关着
+             * @enum {string}
+             */
+            state: "ok" | "partly" | "none" | "off";
+            topics: components["schemas"]["NotifyOutlineTopic"][];
+            /** @description 出了事（事件）会送到的接收人，不重复 */
+            reaches: components["schemas"]["NotifyReceiverRef"][];
+            /** @description 此刻生效的静默有几条 */
+            activeSilences: number;
+            /** @description 此刻正在里面的维护时段有几条 */
+            activeWindows: number;
+            /** @description 最近一次发出去的；从没发过为 null */
+            lastDelivery: components["schemas"]["NotifyOutlineDelivery"] | null;
+        };
+        NotifyOutlineTopic: {
+            /** @enum {string} */
+            source: "incident" | "heartbeat" | "telemetry" | "k8s_event";
+            /** @description 策略里关着的为 false，paths 为空 */
+            on: boolean;
+            /** @description 重的在前；每一档严重度、每个集群只落在其中一条里 */
+            paths: components["schemas"]["NotifyOutlinePath"][];
+        };
+        NotifyOutlinePath: {
+            /** @description 从重到轻 */
+            severities: ("critical" | "high" | "medium" | "low")[];
+            /** @description 指明的集群；与 otherClusters 都空 = 全部集群 */
+            clusterIds: string[];
+            /** @description 含规则里没有单独提到的集群 */
+            otherClusters: boolean;
+            /** @description 是哪几条规则定的 */
+            rules: components["schemas"]["NotifyRuleRef"][];
+            /** @description 里面有没有规则命中、照策略发的 */
+            byPolicy: boolean;
+            /**
+             * @description sends 会发 / muted 规则写明不发给任何人 / below_min 没有规则命中、严重度又不到门槛 / nobody 该发但没有接收人 / cannot 该发但接收人都停用了或没配好
+             * @enum {string}
+             */
+            outcome: "sends" | "muted" | "below_min" | "nobody" | "cannot";
+            receivers: components["schemas"]["NotifyOutlineReceiver"][];
+        };
+        NotifyOutlineReceiver: {
+            id: number;
+            name: string;
+            /** @enum {string} */
+            type: "slack" | "email";
+            /** @description 现在收得到 */
+            gets: boolean;
+            /**
+             * @description 收不到（或上次没收到）的原因；last_failed 照样会发，只是上一次没发成
+             * @enum {string}
+             */
+            problem: "" | "disabled" | "no_webhook" | "no_recipients" | "no_smtp" | "unsupported" | "last_failed";
+        };
+        NotifyOutlineDelivery: {
+            at: string;
+            receiverName: string;
+            /** @enum {string} */
+            status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
         };
         NotifyPolicy: {
             incidentAlertsEnabled: boolean;
@@ -17274,6 +17352,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FieldError"];
+                };
+            };
+        };
+    };
+    getNotifyOutline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NotifyOutline"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

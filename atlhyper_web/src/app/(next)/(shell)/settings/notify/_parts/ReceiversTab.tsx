@@ -53,7 +53,6 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
 
   return (
     <>
-      <SmtpCard smtp={smtp} real={real} onEdit={onEditSmtp} />
       <Card title={u.receivers} aside={<span>{fill(u.count, { n: receivers.length })}</span>}>
         {receivers.length === 0 ? (
           <div className="empty">{n.receivers.empty}{t.ui.join.stop + t.ui.join.sentence}{n.receivers.emptyHint}</div>
@@ -61,6 +60,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
           <Table
             label={u.receivers}
             dense
+            stack
             columns={[
               // 类型写在名字下面：单独一列时最右边的按钮要横着滚才看得到
               { key: "name", header: `${n.receivers.name} · ${n.receivers.type}`, width: "minmax(110px,1fr)", wrap: true },
@@ -109,6 +109,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
           />
         )}
       </Card>
+      <SmtpCard smtp={smtp} real={real} onEdit={onEditSmtp} />
     </>
   );
 }

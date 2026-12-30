@@ -67,6 +67,7 @@ function PolicyForm({ saved, receivers, real }: { saved: NotifyPolicy; receivers
     setForm({ ...form, defaultReceiverIds: form.defaultReceiverIds.includes(id) ? form.defaultReceiverIds.filter((x) => x !== id) : [...form.defaultReceiverIds, id] });
   return (
     <>
+      <div className="pol-cards">
       <Card title={p.incidentSection}>
         <div className="card-bd pol">
           {row(p.incidentAlertsEnabled, p.incidentAlertsEnabledHint, sw("incidentAlertsEnabled"))}
@@ -102,6 +103,7 @@ function PolicyForm({ saved, receivers, real }: { saved: NotifyPolicy; receivers
           )}
         </div>
       </Card>
+      </div>
       {touched && problems.length > 0 && (
         <Note tone="crit">{problems.map((f) => `${p[f]}${t.ui.join.colon}${fill(n.rangeError, NOTIFY_POLICY_RANGES[f])}`).join(t.ui.join.clause)}</Note>
       )}

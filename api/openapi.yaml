@@ -1278,6 +1278,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FieldError'
+  /api/v2/notify/outline:
+    get:
+      operationId: getNotifyOutline
+      summary: 现在什么事会通知、发到哪里（照分发时用的规则算）
+      x-permission: notify.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifyOutline'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/notify/policy:
     get:
       operationId: getNotifyPolicy
@@ -17387,6 +17412,117 @@ components:
           type: array
           items:
             type: string
+    NotifyOutline:
+      type: object
+      additionalProperties: false
+      required: [state, topics, reaches, activeSilences, activeWindows, lastDelivery]
+      properties:
+        state:
+          type: string
+          enum: [ok, partly, none, 'off']
+          description: ok 出了事有人收得到 / partly 有人收得到，但有的去处送不到 / none 出了事谁也收不到 / off 事件的通知关着
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotifyOutlineTopic'
+        reaches:
+          type: array
+          description: 出了事（事件）会送到的接收人，不重复
+          items:
+            $ref: '#/components/schemas/NotifyReceiverRef'
+        activeSilences:
+          type: integer
+          description: 此刻生效的静默有几条
+        activeWindows:
+          type: integer
+          description: 此刻正在里面的维护时段有几条
+        lastDelivery:
+          nullable: true
+          description: 最近一次发出去的；从没发过为 null
+          allOf:
+          - $ref: '#/components/schemas/NotifyOutlineDelivery'
+    NotifyOutlineTopic:
+      type: object
+      additionalProperties: false
+      required: [source, 'on', paths]
+      properties:
+        source:
+          type: string
+          enum: [incident, heartbeat, telemetry, k8s_event]
+        'on':
+          type: boolean
+          description: 策略里关着的为 false，paths 为空
+        paths:
+          type: array
+          description: 重的在前；每一档严重度、每个集群只落在其中一条里
+          items:
+            $ref: '#/components/schemas/NotifyOutlinePath'
+    NotifyOutlinePath:
+      type: object
+      additionalProperties: false
+      required: [severities, clusterIds, otherClusters, rules, byPolicy, outcome, receivers]
+      properties:
+        severities:
+          type: array
+          description: 从重到轻
+          items:
+            type: string
+            enum: [critical, high, medium, low]
+        clusterIds:
+          type: array
+          description: 指明的集群；与 otherClusters 都空 = 全部集群
+          items:
+            type: string
+        otherClusters:
+          type: boolean
+          description: 含规则里没有单独提到的集群
+        rules:
+          type: array
+          description: 是哪几条规则定的
+          items:
+            $ref: '#/components/schemas/NotifyRuleRef'
+        byPolicy:
+          type: boolean
+          description: 里面有没有规则命中、照策略发的
+        outcome:
+          type: string
+          enum: [sends, muted, below_min, nobody, cannot]
+          description: sends 会发 / muted 规则写明不发给任何人 / below_min 没有规则命中、严重度又不到门槛 / nobody 该发但没有接收人 / cannot 该发但接收人都停用了或没配好
+        receivers:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotifyOutlineReceiver'
+    NotifyOutlineReceiver:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, gets, problem]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [slack, email]
+        gets:
+          type: boolean
+          description: 现在收得到
+        problem:
+          type: string
+          enum: ['', disabled, no_webhook, no_recipients, no_smtp, unsupported, last_failed]
+          description: 收不到（或上次没收到）的原因；last_failed 照样会发，只是上一次没发成
+    NotifyOutlineDelivery:
+      type: object
+      additionalProperties: false
+      required: [at, receiverName, status]
+      properties:
+        at:
+          type: string
+        receiverName:
+          type: string
+        status:
+          type: string
+          enum: [pending, success, failed, abandoned, no-receiver]
     NotifyPolicy:
       type: object
       additionalProperties: false
