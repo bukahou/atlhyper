@@ -67,7 +67,8 @@ func (m *outsideMachine) installOld(t *testing.T) {
 // takenOver 换过来之后：原来攒着的都到了，一条不少、不重；旧的服务与程序没有了
 func (m *outsideMachine) takenOver(t *testing.T) {
 	t.Helper()
-	m.complete(t, m.cut, m.started, 45) // 停下旧的、起来新的那一下会晚一两次
+	// 旧的正连不上主控：停的时候先不采了，再等手里的两个请求（指标、日志）各自超时，最多各四十秒
+	m.complete(t, m.cut, m.started, 95)
 	eventually(t, 3*time.Minute, func() error {
 		if page := m.machineLogs(t, map[string]any{"query": heldWord, "source": "journal", "limit": 100}); page.Total != int64(m.held) {
 			return fmt.Errorf("写了 %d 条，到了 %d 条：%s", m.held, page.Total, asJSON(page.MachineLogs))
