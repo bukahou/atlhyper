@@ -12,8 +12,12 @@ import (
 	"AtlHyper/model_v3/agentproto"
 )
 
-// IngestPrefix 机器送数据与要配置的地址都在它下面；机器上的采集器自己在后面接 /v1/metrics（OTLP/HTTP 的标准路径）
-const IngestPrefix = "/ingest"
+// IngestPrefix 机器送数据与要配置的地址都在它下面；机器上的采集器自己在后面接 /v1/metrics（OTLP/HTTP 的标准路径）。
+// 机器上的应用送来的在 IngestAppsPrefix 下面，也是标准的三个路径：混在一起就分不出哪些是机器自己的
+const (
+	IngestPrefix     = "/ingest"
+	IngestAppsPrefix = IngestPrefix + "/apps"
+)
 
 // Upload 机器的一次上传
 type Upload struct {
@@ -59,7 +63,8 @@ func (in *intake) receive(ctx context.Context, m Machine, up Upload) UploadResul
 	if !supported(up) {
 		return UploadUnsupported
 	}
-	if up.Size > maxBatchBytes {
+	largest := batchLimit(up.Signal)
+	if up.Size > largest {
 		return UploadTooLarge
 	}
 	if in.active.Add(1) > maxUploadsAtOnce {
@@ -70,7 +75,7 @@ func (in *intake) receive(ctx context.Context, m Machine, up Upload) UploadResul
 
 	size := up.Size
 	if size < 0 {
-		size = maxBatchBytes // 没写多大：先按最大的占着，读完就知道了
+		size = largest // 没写多大：先按最大的占着，读完就知道了
 	}
 	release, err := in.relay.reserve(m.ClusterID, m.ID, up.Signal, size)
 	if errors.Is(err, errNoStation) {

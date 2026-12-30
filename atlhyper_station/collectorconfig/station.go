@@ -77,6 +77,7 @@ func (p StationParams) layout() config {
 	}
 	addSelf(&c)
 	addMachines(&c, p)
+	addMachineApps(&c, p)
 	if p.Scrape.Kubelet {
 		addKubeletUsage(&c)
 		addKubeletVolumes(&c)

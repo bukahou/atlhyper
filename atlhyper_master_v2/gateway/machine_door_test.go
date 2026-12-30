@@ -122,9 +122,11 @@ func TestMachineDoor_Upload(t *testing.T) {
 	if up.Signal != "metrics" || up.ContentType != "application/x-protobuf" || up.ContentEncoding != "gzip" || up.Size != 4 || intake.body != "body" {
 		t.Errorf("交过去的：%+v %q", up, intake.body)
 	}
-	answer(h, machineRequest("POST", "/ingest/v1/logs", machineToken, "body"))
-	if got := intake.got[len(intake.got)-1].Signal; got != "logs" {
-		t.Errorf("日志的那一处当成了 %s", got)
+	for path, want := range map[string]string{"/ingest/v1/logs": "logs", "/ingest/apps/v1/traces": "app_traces", "/ingest/apps/v1/metrics": "app_metrics", "/ingest/apps/v1/logs": "app_logs"} {
+		answer(h, machineRequest("POST", path, machineToken, "body"))
+		if got := intake.got[len(intake.got)-1].Signal; got != want {
+			t.Errorf("%s 当成了 %s", path, got)
+		}
 	}
 }
 
@@ -141,8 +143,10 @@ func TestMachineDoor_Limits(t *testing.T) {
 			t.Fatalf("还没到上限：%d", rec.Code)
 		}
 	}
-	if rec := answer(h, machineRequest("POST", "/ingest/v1/logs", machineToken, "x")); rec.Code != http.StatusOK {
-		t.Errorf("指标与日志各算各的：%d", rec.Code)
+	for _, path := range []string{"/ingest/v1/logs", "/ingest/apps/v1/traces", "/ingest/apps/v1/metrics"} {
+		if rec := answer(h, machineRequest("POST", path, machineToken, "x")); rec.Code != http.StatusOK {
+			t.Errorf("每一种各算各的，%s：%d", path, rec.Code)
+		}
 	}
 	if rec := send("192.0.2.2", machineToken); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("一台送得太密，换个地址也一样：%d %v", rec.Code, rec.Header())
@@ -165,7 +169,8 @@ func TestMachineDoor_ScriptAndSettings(t *testing.T) {
 	if script.Code != http.StatusOK || !strings.HasPrefix(script.Body.String(), "#!/bin/sh\n") || !strings.HasPrefix(script.Header().Get("Content-Type"), "text/x-shellscript") {
 		t.Errorf("脚本：%d %v", script.Code, script.Header())
 	}
-	for query, want := range map[string]string{"": "{Docker:false NoJournal:false}", "?part=docker": "{Docker:true NoJournal:false}", "?without=journal": "{Docker:false NoJournal:true}"} {
+	for query, want := range map[string]string{"": "{Docker:false Apps:false NoJournal:false}", "?part=docker": "{Docker:true Apps:false NoJournal:false}",
+		"?part=apps": "{Docker:false Apps:true NoJournal:false}", "?without=journal": "{Docker:false Apps:false NoJournal:true}"} {
 		if got := answer(h, machineRequest("GET", "/ingest/v1/config"+query, machineToken, "")).Body.String(); got != "receivers: {} # backup-01 "+want {
 			t.Errorf("配置 %s：%q", query, got)
 		}

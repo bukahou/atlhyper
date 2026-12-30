@@ -62,12 +62,13 @@ type MachineSources struct {
 	Metrics    repository.MachineMetricsRepository
 	Scripts    repository.MachineScriptRepository
 	Containers repository.MachineContainerRepository
-	Logs       MachineLogDrops
+	Drops      MachineDrops
 }
 
-// MachineLogDrops 最近一小时里各台机器有多少日志超过上限、没有收
-type MachineLogDrops interface {
+// MachineDrops 最近一小时里各台机器有多少超过上限、没有收：日志，与它上面的应用送来的
+type MachineDrops interface {
 	MachineLogDrops() []machine.LogDrop
+	MachineAppDrops() []machine.AppDrop
 }
 
 // WithMachines 每轮带上不在 K8s 里的机器现在的指标、上面的脚本与容器

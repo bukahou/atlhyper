@@ -97,6 +97,8 @@ const otherStates = `metric.name == "` + metrics.MetricUnitState + `" and datapo
 type ConfigPart struct {
 	// Docker 看 Docker 的那一个采集器的；否则是读指标、系统日志与文件的那一个
 	Docker bool
+	// Apps 收这台机器上的应用送来的
+	Apps bool
 	// NoJournal 那台机器上没有 journalctl，或读不了系统日志：不写这一项，写了采集器会起不来
 	NoJournal bool
 }

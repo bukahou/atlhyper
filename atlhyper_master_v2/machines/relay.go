@@ -14,8 +14,10 @@ import (
 const (
 	// maxBatchBytes 一批最大多少（压缩之后）：一次抓取约 10 KB，留足余量
 	maxBatchBytes = 4 << 20
-	// 合计、一个集群、一台机器的一种（指标、日志）最多占多少。一个集群的 Station 慢了，占不满别的集群的。
-	// 日志只用得到合计与一个集群的一半，写得再多，指标也收得下
+	// maxAppBatchBytes 应用送来的一次最大多少：512 段链路压缩后几十 KB
+	maxAppBatchBytes = 1 << 20
+	// 合计、一个集群、一台机器的一种最多占多少。一个集群的 Station 慢了，占不满别的集群的。
+	// 合计与一个集群里：日志与应用的合起来只用得到一半，应用的只用得到四分之一。应用狂打，机器的指标与日志也收得下
 	maxHeldBytes        = 32 << 20
 	maxHeldPerCluster   = 16 << 20
 	maxHeldPerMachine   = maxBatchBytes
@@ -44,18 +46,42 @@ type relay struct {
 	clusters map[string]*clusterRelay
 }
 
-// holding 占着多少字节，其中日志多少
-type holding struct{ all, logs int64 }
-
-func (h *holding) add(signal string, size int64) {
-	h.all += size
-	if signal == agentproto.SignalLogs {
-		h.logs += size
+// batchLimit 一批最大多少；heldPerMachine 一台机器的这一种最多占多少
+func batchLimit(signal string) int64 {
+	if agentproto.SignalRank(signal) == agentproto.RankApps {
+		return maxAppBatchBytes
 	}
+	return maxBatchBytes
 }
 
+func heldPerMachine(signal string) int64 {
+	if agentproto.SignalRank(signal) == agentproto.RankApps {
+		return maxAppBatchBytes
+	}
+	return maxHeldPerMachine
+}
+
+// holding 占着多少字节，按谁先谁后分（agentproto.SignalRank）
+type holding [agentproto.RankApps + 1]int64
+
+func (h *holding) add(signal string, size int64) { h[agentproto.SignalRank(signal)] += size }
+
+// of 排在 rank 与它后面的一共占着多少
+func (h *holding) of(rank int) (held int64) {
+	for _, size := range h[rank:] {
+		held += size
+	}
+	return held
+}
+
+// fits 每往后一种，用得到的少一半：前面的总有地方
 func (h *holding) fits(signal string, size, limit int64) bool {
-	return h.all+size <= limit && (signal != agentproto.SignalLogs || h.logs+size <= limit/2)
+	for rank := range agentproto.SignalRank(signal) + 1 {
+		if h.of(rank)+size > limit>>rank {
+			return false
+		}
+	}
+	return true
 }
 
 // source 一台机器的一种数据
@@ -64,7 +90,7 @@ type source struct{ machineID, signal string }
 type clusterRelay struct {
 	held       holding
 	perMachine map[source]int64
-	waiting    []*parcel          // 等着被取走：指标在前、日志在后，同一种的先来的在前
+	waiting    []*parcel          // 等着被取走：按 agentproto.SignalRank 排，同一种的先来的在前
 	taken      map[string]*parcel // 取走了、还没有回音，按编号
 	arrived    chan struct{}      // 有新的来时关掉，换一个新的
 
@@ -116,7 +142,7 @@ func (r *relay) reserve(clusterID, machineID, signal string, size int64) (releas
 		return nil, errNoStation
 	}
 	from := source{machineID, signal}
-	if !r.held.fits(signal, size, maxHeldBytes) || !c.held.fits(signal, size, maxHeldPerCluster) || c.perMachine[from]+size > maxHeldPerMachine {
+	if !r.held.fits(signal, size, maxHeldBytes) || !c.held.fits(signal, size, maxHeldPerCluster) || c.perMachine[from]+size > heldPerMachine(signal) {
 		return nil, errTooMuchHeld
 	}
 	r.add(c, from, size)
@@ -159,11 +185,10 @@ func (r *relay) send(ctx context.Context, clusterID string, batch agentproto.Mac
 }
 
 func (c *clusterRelay) enqueue(p *parcel) {
-	at := len(c.waiting)
-	if p.batch.Signal != agentproto.SignalLogs {
-		if i := slices.IndexFunc(c.waiting, func(other *parcel) bool { return other.batch.Signal == agentproto.SignalLogs }); i >= 0 {
-			at = i
-		}
+	rank := agentproto.SignalRank(p.batch.Signal)
+	at := slices.IndexFunc(c.waiting, func(other *parcel) bool { return agentproto.SignalRank(other.batch.Signal) > rank })
+	if at < 0 {
+		at = len(c.waiting)
 	}
 	c.waiting = slices.Insert(c.waiting, at, p)
 }

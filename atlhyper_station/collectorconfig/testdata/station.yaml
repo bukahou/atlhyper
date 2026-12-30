@@ -172,6 +172,12 @@ receivers:
       http:
         endpoint: 127.0.0.1:4319
         include_metadata: true
+  # 它们上面的应用送来的：壳整理过，另一个口
+  otlp/machine_apps:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4320
+        include_metadata: false
 processors:
   memory_limiter:
     check_interval: 1s
@@ -622,6 +628,48 @@ processors:
         "^(?i:f|fatal|critical|emerg|emergency)$$")
       - set(severity_text, "FATAL") where severity_number == SEVERITY_NUMBER_FATAL
 exporters:
+  clickhouse/machine_apps:
+    database: atlhyper
+    endpoint: tcp://127.0.0.1:9000?compress=lz4&dial_timeout=10s
+    logs_table_name: otel_logs
+    metrics_table_name: otel_metrics
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 24h
+      max_interval: 30s
+    sending_queue:
+      batch:
+        flush_timeout: 5s
+        min_size: 512
+      block_on_overflow: true
+      num_consumers: 2
+      queue_size: 20480
+      sizer: items
+    timeout: 10s
+    traces_table_name: otel_traces
+    ttl: 168h
+  clickhouse/machine_app_metrics:
+    database: atlhyper
+    endpoint: tcp://127.0.0.1:9000?compress=lz4&dial_timeout=10s
+    logs_table_name: otel_logs
+    metrics_table_name: otel_metrics
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 24h
+      max_interval: 30s
+    sending_queue:
+      batch:
+        flush_timeout: 15s
+        min_size: 8192
+      block_on_overflow: true
+      num_consumers: 2
+      queue_size: 81920
+      sizer: items
+    timeout: 10s
+    traces_table_name: otel_traces
+    ttl: 168h
   clickhouse/machines:
     database: atlhyper
     endpoint: tcp://127.0.0.1:9000?compress=lz4&dial_timeout=10s
@@ -777,6 +825,34 @@ service:
       - resource
       exporters:
       - clickhouse
+    traces/machine_apps:
+      receivers:
+      - otlp/machine_apps
+      processors:
+      - memory_limiter
+      - filter/unwritable
+      - resource
+      - filter/traces-health
+      exporters:
+      - clickhouse/machine_apps
+    logs/machine_apps:
+      receivers:
+      - otlp/machine_apps
+      processors:
+      - memory_limiter
+      - filter/unwritable
+      - resource
+      exporters:
+      - clickhouse/machine_apps
+    metrics/machine_apps:
+      receivers:
+      - otlp/machine_apps
+      processors:
+      - memory_limiter
+      - filter/unwritable
+      - resource
+      exporters:
+      - clickhouse/machine_app_metrics
     logs/machines:
       exporters:
       - clickhouse/machines

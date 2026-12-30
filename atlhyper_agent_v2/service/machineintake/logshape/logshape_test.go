@@ -17,6 +17,7 @@ import (
 	resource "go.opentelemetry.io/proto/otlp/resource/v1"
 	"google.golang.org/protobuf/proto"
 
+	"AtlHyper/atlhyper_agent_v2/service/machineintake/otlpbody"
 	"AtlHyper/model_v3/machine"
 )
 
@@ -146,11 +147,11 @@ func TestRead_Bounds(t *testing.T) {
 		if name != "不是 OTLP" {
 			encoding = "gzip"
 		}
-		if _, err := Read(body, encoding, now); !errors.Is(err, ErrUnreadable) {
+		if _, err := Read(body, encoding, now); !errors.Is(err, otlpbody.ErrUnreadable) {
 			t.Errorf("%s：%v", name, err)
 		}
 	}
-	if _, err := Read([]byte("not gzip"), "gzip", now); !errors.Is(err, ErrUnreadable) {
+	if _, err := Read([]byte("not gzip"), "gzip", now); !errors.Is(err, otlpbody.ErrUnreadable) {
 		t.Errorf("不是压缩包：%v", err)
 	}
 }
@@ -158,7 +159,7 @@ func TestRead_Bounds(t *testing.T) {
 // bomb 写得都对，只是解开之后太大
 func bomb(t *testing.T) []byte {
 	t.Helper()
-	records := make([]*logs.LogRecord, maxUnpacked>>20+1)
+	records := make([]*logs.LogRecord, otlpbody.MaxUnpacked>>20+1)
 	for i := range records {
 		records[i] = fileRecord(strings.Repeat("x", 1<<20), "/var/log/a.log")
 	}

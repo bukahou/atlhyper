@@ -1,7 +1,7 @@
 // Package machineintake 把不在 K8s 里的机器送来的数据交给同一个 Pod 里的采集器。
 //
-// 采集器为它单独开一个只听本机的接收口（配置见 atlhyper_station/collectorconfig 的 machines.go）；是哪台机器写在请求头里，
-// 由采集器写进每条数据。指标原样转交，不解析；日志先整理过（logshape）。
+// 采集器为它单独开两个只听本机的接收口（配置见 atlhyper_station/collectorconfig 的 machines.go、machine_apps.go）：机器自己的一个，
+// 机器上的应用的一个。是哪台机器写在请求头里，由采集器写进每条数据。机器的指标原样转交，不解析；日志（logshape）与应用的（appshape）先整理过。
 package machineintake
 
 import (
@@ -34,7 +34,9 @@ const (
 const (
 	// forwardTimeout 一批最多等采集器多久。它的队列满了会挡住；主控那边最多等 25 秒
 	forwardTimeout = 10 * time.Second
-	readyTimeout   = time.Second
+	// appForwardTimeout 应用的等得短：它的队满了，不能让一起取来的机器指标迟迟没有回执
+	appForwardTimeout = 3 * time.Second
+	readyTimeout      = time.Second
 	// forwardAtOnce 同时交几批
 	forwardAtOnce = 4
 	// rememberedBatches 每台机器记住最近交出去的几批。机器一次只送一批，重送的一定是最近的那一两批
@@ -47,24 +49,26 @@ type digest = [sha256.Size]byte
 
 // Forwarder 交给采集器，并认出重送的
 type Forwarder struct {
-	base   string
-	client *http.Client
+	machines string // 采集器的两个口（主机:端口）：收机器自己的、收应用的
+	fromApps string
+	client   *http.Client
 
 	logs *logshape.Limits
+	apps map[string]appKind // agentproto.SignalApp* →
 
 	mu     sync.Mutex
 	recent map[string][]digest // 机器编号 → 最近收下的几批，新的在后
 }
 
-// NewForwarder address 是采集器收机器数据的口（主机:端口）
-func NewForwarder(address string) *Forwarder {
-	return &Forwarder{base: "http://" + address, client: &http.Client{Timeout: forwardTimeout}, logs: logshape.NewLimits(), recent: map[string][]digest{}}
+// NewForwarder machines、apps 是采集器的两个口（主机:端口）：收机器自己的、收机器上的应用的
+func NewForwarder(machines, apps string) *Forwarder {
+	return &Forwarder{machines: machines, fromApps: apps, client: &http.Client{}, logs: logshape.NewLimits(), apps: newAppKinds(), recent: map[string][]digest{}}
 }
 
 // Ready 采集器的那个口开着没有。没装遥测、采集器是旧的、正在重启时没有：这时不去取，Master 就知道现在接不了
 func (f *Forwarder) Ready(ctx context.Context) bool {
 	dialer := net.Dialer{Timeout: readyTimeout}
-	conn, err := dialer.DialContext(ctx, "tcp", f.base[len("http://"):])
+	conn, err := dialer.DialContext(ctx, "tcp", f.machines)
 	if err != nil {
 		return false
 	}
@@ -98,8 +102,15 @@ func (f *Forwarder) forward(ctx context.Context, b agentproto.MachineBatch) stri
 		return agentproto.OutcomeStored
 	}
 	stored := func() { f.remember(b.MachineID, key) }
-	if b.Signal == agentproto.SignalLogs {
-		undo, outcome := f.shapeLogs(&b)
+	address, path, patience := f.machines, b.Signal, forwardTimeout
+	shape := f.shapeLogs
+	kind, fromApp := f.apps[b.Signal]
+	if fromApp {
+		address, path, patience = f.fromApps, kind.name, appForwardTimeout
+		shape = func(b *agentproto.MachineBatch) (func(), string) { return f.shapeApps(kind, b) }
+	}
+	if fromApp || b.Signal == agentproto.SignalLogs {
+		undo, outcome := shape(&b)
 		switch outcome {
 		case agentproto.OutcomeStored: // 一条要收的都没有
 			stored()
@@ -114,7 +125,9 @@ func (f *Forwarder) forward(ctx context.Context, b agentproto.MachineBatch) stri
 			}
 		}()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.base+"/v1/"+b.Signal, bytes.NewReader(b.Body))
+	ctx, cancel := context.WithTimeout(ctx, patience)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+address+"/v1/"+path, bytes.NewReader(b.Body))
 	if err != nil {
 		return agentproto.OutcomeRefused // 种类写得不成样子
 	}

@@ -47,7 +47,7 @@ func startCollector(t *testing.T) (*collector, *Forwarder) {
 	c := &collector{}
 	srv := httptest.NewServer(c)
 	t.Cleanup(srv.Close)
-	return c, NewForwarder(srv.Listener.Addr().String())
+	return c, NewForwarder(srv.Listener.Addr().String(), srv.Listener.Addr().String())
 }
 
 func batch(id, body string) agentproto.MachineBatch {
@@ -177,7 +177,7 @@ func TestReady(t *testing.T) {
 	closed := httptest.NewServer(nil)
 	address := closed.Listener.Addr().String()
 	closed.Close()
-	gone := NewForwarder(address)
+	gone := NewForwarder(address, address)
 	if gone.Ready(t.Context()) {
 		t.Error("没有这个口却说开着")
 	}
