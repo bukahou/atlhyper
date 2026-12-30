@@ -16,12 +16,6 @@ export interface IncidentDetailTranslations {
   ongoingFor: string;
   /** 风险已回落、正在确认：{duration} 持续了多久（到回落为止），{remaining} 还要稳多久（后端给） */
   clearingFor: string;
-  /** 服务实际恢复：{time} */
-  actualRecovery: string;
-  /** 拿不到服务恢复的时刻时：改说风险回落的时刻 {time}，并说明为什么（{kind} = 主体的类型） */
-  riskFell: { no_ready_state: string; not_observed: string };
-  /** 失联关闭：两个时刻都没有 */
-  actualRecoveryLost: string;
   /** 这一项证据不足（后端给哪一路 source、沿用还是没采到 state、最后可信时间）：line 带 {source} {state} {time}，不知道时间用 lineNoTime */
   evidenceGaps: {
     line: string;
@@ -175,20 +169,6 @@ export interface IncidentDetailTranslations {
  * 拓扑归并（事件列表的按组折叠、详情的源头与影响范围）的翻译类型，挂在 t.aiops.grouping 下。
  */
 export interface IncidentGroupingTranslations {
-  // 列表
-  groupedView: string;
-  flatView: string;
-  viewToggleHint: string;
-  /** 源头行的「关联 N 个」：{count} */
-  linkedCount: string;
-  linkedCountHint: string;
-  /** 平铺时源头行的「关联 N 个」不能展开（受影响事件各自单独列出） */
-  linkedCountFlatHint: string;
-  /** 展开后受影响事件行前的小标签 */
-  impactedBadge: string;
-  /** 平铺时受影响事件的小标签：{subject} */
-  rootTag: string;
-  rootTagHint: string;
 
   // 详情：受影响事件
   rootLabel: string;
@@ -198,14 +178,11 @@ export interface IncidentGroupingTranslations {
   rootNote: Record<"under" | "root_recovered" | "was_under", string>;
   /** 那一行右边的按钮 */
   rootNoteView: string;
-  /** 归入时刻：{time} */
-  linkedAt: string;
 
   // 详情：源头事件
   /** {count} */
   impactTitle: string;
   impactHint: string;
-  impactOpenHint: string;
 
   // 详情：被连带、自己没开事件的对象（码由后端给）
   /** {count} */
@@ -231,11 +208,6 @@ export interface IncidentGroupingTranslations {
   // 依赖路径
   /** 边类型的文案；起点（空串）没有边 */
   edge: Record<"calls" | "selects" | "runs_on" | "routes_to" | "logs_from" | "serves", string>;
-  /** 折叠起来的中间实体：{count} */
-  pathGap: string;
-  pathExpand: string;
-  pathCollapse: string;
-  pathEmpty: string;
 
   // 归到源头下的事件：时间线「调查与复盘见源头」后面、复盘卡片里指向源头的链接
   viewRoot: string;

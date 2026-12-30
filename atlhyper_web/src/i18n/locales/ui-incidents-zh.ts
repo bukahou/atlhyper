@@ -12,7 +12,6 @@ type Schemas = components["schemas"];
 export const incidentsZh = {
   crumb: "事件",
   title: "事件",
-  desc: "系统发现的异常，同一个主体的合并成一起。每起事件一页讲清楚。",
   stats: {
     active: "进行中",
     activeNone: "没有",
@@ -63,11 +62,9 @@ export const incidentsZh = {
     onsetAt: "{time} 开始",
     metric: { "service.error_rate": "错误率", "runtime.goroutines": "协程 / 线程数", "runtime.heap_bytes": "堆内存", "db.pool.used": "连接池在用", "external.total_ms": "从外面打开", "ingress.error_rate": "错误率", "service.p95": "P95 延迟", "dependency.p95": "调用 P95", "call.error_rate": "调它失败的比例", "node.memory": "内存使用率", "pod.memory_limit": "内存占上限", "pod.memory": "内存" } as Record<string, string>,
     reason: { no_pod_metrics: "这段时间里没有这个 Pod 的资源数据", query_failed: "取曲线失败（查询出错）", no_series: "这段时间里没有它的数据", no_history: "只保留最近 1 小时的曲线，事件那一段已经不在了", too_long: "时间轴太长（约 5 天以上），曲线一次取不完", beyond_retention: "事件那一段早于数据的保留期（约 7 天），曲线取不到了", timeout: "取曲线超时，稍后再看", agent_offline: "集群的 Station 不在线，取不了曲线" } as Record<string, string>,
-    legend: { onset: "开始出问题之后", prop: "按时间连起各环的起点", mark: "K8s 事件" },
+    legend: { onset: "开始出问题之后", mark: "K8s 事件" },
     mark: { oom_killed: "内存超限被终止", killed: "被终止", backoff: "退避重启", unhealthy: "健康检查失败" } as Record<string, string>,
     empty: "这起事件没有可以排进链里的成员（服务、Pod、节点）。",
-    emptyNoDrawable: "这类事件（如 Job 失败）没有可以画成曲线的成员，失败原因与各容器怎么结束的在下面的「关键证据」里。",
-    toEvidence: "看下面的关键证据 ↓",
     pickHint: "点一行，下面换成这一环的证据",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时" },
     // 拓扑归并带出来的行（哪些行、角色、合掉几个由后端定）
@@ -444,7 +441,6 @@ export const incidentsZh = {
   viewConditions: "看告警条件",
   fromDetector: "这起事件来自自带检测「{name}」（{host}）：过了线就开立，不看和平时比。",
   viewDetectors: "看自带检测",
-  fromDetectorShort: "自带检测 · {name}",
   postmortem: {
     title: "复盘",
     aside: "事件恢复后起草，处理人改完确认",

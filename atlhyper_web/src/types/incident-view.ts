@@ -136,9 +136,7 @@ type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
 
 /** 处理人那一栏的一个动作：claim / handoff / release；locked = 没有权限，出带锁的按钮 */
 /** 「就当新的平时」一栏与其中一项 */
-export type IncidentNewUsual = components["schemas"]["IncidentNewUsual"];
-export type NewUsualItem = components["schemas"]["NewUsualItem"];
-export type IncidentOwnerAction = components["schemas"]["AIOpsIncidentOwnerAction"];
+export type IncidentNewUsual = components["schemas"]["IncidentNewUsual"];export type IncidentOwnerAction = components["schemas"]["AIOpsIncidentOwnerAction"];
 
 /** 详情响应在原有字段之外新增的几项 */
 export interface IncidentDetailView {

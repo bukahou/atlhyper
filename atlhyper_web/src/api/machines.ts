@@ -17,9 +17,7 @@ export type MachineContainer = components["schemas"]["MachineContainer"];
 export type MachineLogQuery = components["schemas"]["MachineLogQuery"];
 export type MachineLogPage = components["schemas"]["MachineLogPage"];
 export type MachineLogEntry = components["schemas"]["MachineLogEntry"];
-export type MachineItemQuietInput = components["schemas"]["MachineItemQuietInput"];
-export type MachineSilence = components["schemas"]["MachineSilence"];
-export type MachineUpdateInput = components["schemas"]["MachineUpdateInput"];
+export type MachineItemQuietInput = components["schemas"]["MachineItemQuietInput"];export type MachineUpdateInput = components["schemas"]["MachineUpdateInput"];
 export type MachineAddInput = components["schemas"]["MachineAddInput"];
 
 /**

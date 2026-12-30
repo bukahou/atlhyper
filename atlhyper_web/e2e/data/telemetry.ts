@@ -5,7 +5,7 @@ import operations from "./generated/trace-operations.json";
 import { flowOf } from "./flow";
 import type { Handlers, Schemas } from "../support/routes";
 import { Failure } from "../support/routes";
-import { ago, HOUR, lastDay, lastHour, MINUTE, NOW, wave } from "./time";
+import { ago, HOUR, lastHour, MINUTE, NOW, wave } from "./time";
 
 export const TRACE_ID = "0af7651916cd43dd8448eb211c80319c";
 
@@ -80,7 +80,6 @@ export const longTrace: Schemas["APMTraceDetailView"] = (() => {
 })();
 
 export const telemetryData = {
-  "GET /api/v2/observe/logs/summary": { message: "ok", data: { window: lastDay, totalEntries: total, severityCounts: { ERROR: 1290, WARN: 1200, INFO: 558667 }, topServices: [{ service: "web", count: 3012200 }, { service: "checkout", count: 141003 }], latestAt: ago(8), serviceErrors: [{ namespace: "shop", service: "checkout", environment: "prod", count: 1102 }], byNamespace: [{ namespace: "shop", count: total }] } },
   "GET /api/v2/observe/logs/histogram": {
     message: "ok",
     data: { window: lastHour, sources: { app: total - containerLogs, container: containerLogs }, environments: [{ environment: "prod", count: total }], services: [{ service: "web", environment: "prod", count: 3012200, distinguishBy: "" }, { service: "checkout", environment: "prod", count: 141003, distinguishBy: "" }, { service: "recommendation-engine-worker", environment: "prod", count: 88034, distinguishBy: "" }], namespaces: [{ namespace: "shop", count: total }], buckets: [], intervalMs: 120000, points, total, levels: { error: 1290, warn: 1200, info: 558667, other: 0 } },

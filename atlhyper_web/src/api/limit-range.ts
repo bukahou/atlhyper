@@ -28,16 +28,6 @@ export interface LimitRangeItem {
   age: string;
 }
 
-export interface LimitRangeDetail {
-  name: string;
-  namespace: string;
-  items: LimitRangeItemEntry[];
-  createdAt: string;
-  age: string;
-  labels?: Record<string, string>;
-  annotations?: Record<string, string>;
-}
-
 // ============================================================
 // 响应类型（内部使用）
 // ============================================================

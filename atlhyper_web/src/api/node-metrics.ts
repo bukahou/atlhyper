@@ -5,17 +5,12 @@
  */
 
 import { get } from "./request";
-import type { NodeMetrics, Point, Summary } from "@/types/node-metrics";
+import type { Point } from "@/types/node-metrics";
 import { withFields } from "@/lib/unreadable";
 
 // ============================================================================
 // API 响应类型
 // ============================================================================
-
-export interface ClusterNodeMetricsResult {
-  summary: Summary;
-  nodes: NodeMetrics[];
-}
 
 export interface NodeMetricsHistoryResult {
   nodeName: string;

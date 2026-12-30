@@ -213,39 +213,3 @@ func histogramWindow(since, start, end string) (command.QueryLogsParams, int, st
 	}
 	return params, minutes, ""
 }
-
-type logsSummaryResponse struct {
-	Message string           `json:"message"`
-	Data    *logsSummaryView `json:"data"`
-}
-
-// logsSummaryView 快照里的日志摘要，带上它数的是哪段时间（Agent 每轮数最近 SummaryWindow）
-type logsSummaryView struct {
-	logmodel.Summary
-	Window model.DataWindow `json:"window"`
-}
-
-// LogsSummary GET /api/v2/observe/logs/summary (Dashboard: 快照直读)
-func (h *ObserveHandler) LogsSummary(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-	clusterID, ok := requireClusterID(r)
-	if !ok {
-		writeInvalidQuery(w, "cluster_id is required")
-		return
-	}
-
-	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	if err != nil || otel == nil || otel.LogsSummary == nil {
-		writeSnapshotMissing(w, err)
-		return
-	}
-	out := *otel.LogsSummary // 快照共用，不改原件
-	if out.LatestAt != nil && out.LatestAt.Unix() <= 0 {
-		out.LatestAt = nil // 旧版 Agent 在没有日志时给纪元起点
-	}
-	view := &logsSummaryView{Summary: out, Window: model.WindowLast(int(logmodel.SummaryWindow/time.Minute), time.Now())}
-	handler.WriteJSON(w, http.StatusOK, logsSummaryResponse{Message: "获取成功", Data: view})
-}

@@ -5,9 +5,7 @@ import type { components } from "@/types/api.gen";
 import type { TimeRangeParams } from "@/lib/time-range";
 import { get, post } from "./request";
 
-export type ErrorGroupList = components["schemas"]["ErrorGroupList"];
-export type ErrorGroupItem = components["schemas"]["ErrorGroupItem"];
-export type ErrorGroupState = components["schemas"]["ErrorGroupState"];
+export type ErrorGroupList = components["schemas"]["ErrorGroupList"];export type ErrorGroupState = components["schemas"]["ErrorGroupState"];
 export type ErrorGroupClass = components["schemas"]["ErrorGroupClass"];
 export type ErrorGroupDetail = components["schemas"]["ErrorGroupDetail"];
 export type ErrorStackFrame = components["schemas"]["ErrorStackFrame"];

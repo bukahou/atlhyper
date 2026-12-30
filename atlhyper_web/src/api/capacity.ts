@@ -12,8 +12,6 @@ export type CapacityRightsizing = components["schemas"]["CapacityRightsizing"];
 export type RightsizingItem = components["schemas"]["RightsizingItem"];
 export type ResourceUse = components["schemas"]["ResourceUse"];
 export type CapacityWorkload = components["schemas"]["CapacityWorkload"];
-export type CapacityParams = components["schemas"]["CapacityParams"];
-
 export async function listCapacityForecasts(clusterId: string, signal?: AbortSignal): Promise<CapacityForecastList> {
   return (await get<CapacityForecastList>("/api/v2/capacity/forecasts", { cluster_id: clusterId }, signal)).data;
 }

@@ -2889,23 +2889,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/observe/logs/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 日志摘要（快照里最近 5 分钟；只有计数，0 级可看） */
-        get: operations["getLogsSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/observe/logs/histogram": {
         parameters: {
             query?: never;
@@ -14899,38 +14882,6 @@ export interface components {
              */
             distinguishBy: "" | "environment" | "namespace" | "both";
         };
-        LogServiceCount: {
-            service: string;
-            count: number;
-        };
-        LogServiceErrorCount: {
-            namespace: string;
-            service: string;
-            /** @description 日志带的环境；没报环境、或旧版 Agent 时不给 */
-            environment?: string;
-            count: number;
-        };
-        LogSummary: {
-            window: components["schemas"]["DataWindow"];
-            totalEntries: number;
-            severityCounts: {
-                [key: string]: number;
-            };
-            topServices: components["schemas"]["LogServiceCount"][];
-            /**
-             * Format: date-time
-             * @description 最新一条日志的时间；这 5 分钟里没有日志时为 null
-             */
-            latestAt: string | null;
-            serviceErrors: components["schemas"]["LogServiceErrorCount"][];
-            byNamespace: components["schemas"]["LogNamespaceCount"][];
-            /** @description 这 5 分钟里打过日志的各服务最新一条的时间（按服务名，最多 500 个；没有服务名的不在其中）；旧版 Agent 不给 */
-            serviceLatest?: {
-                service: string;
-                /** Format: date-time */
-                latestAt: string;
-            }[];
-        };
         APMTraceSummary: {
             traceId: string;
             rootService: string;
@@ -15005,10 +14956,6 @@ export interface components {
         LogHistogramResponse: {
             message: string;
             data: components["schemas"]["LogHistogramResult"];
-        };
-        LogSummaryResponse: {
-            message: string;
-            data: components["schemas"]["LogSummary"];
         };
         APMTraceList: {
             traces: components["schemas"]["APMTraceSummary"][];
@@ -24356,56 +24303,6 @@ export interface operations {
             };
             /** @description 编号不对 */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    getLogsSummary: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LogSummaryResponse"];
-                };
-            };
-            /** @description 缺 cluster_id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObserveFailureResponse"];
-                };
-            };
-            /** @description 还没有快照（code = no_snapshot） */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 读快照失败 */
-            500: {
                 headers: {
                     [name: string]: unknown;
                 };

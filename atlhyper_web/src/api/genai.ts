@@ -5,15 +5,8 @@ import type { components } from "@/types/api.gen";
 import { get } from "./request";
 
 export type GenAIUses = components["schemas"]["GenAIUses"];
-export type GenAIUse = components["schemas"]["GenAIUse"];
-export type GenAIUseItem = components["schemas"]["GenAIUseItem"];
-export type GenAITools = components["schemas"]["GenAITools"];
-export type GenAIToolItem = components["schemas"]["GenAIToolItem"];
-export type GenAITokenSum = components["schemas"]["GenAITokenSum"];
-export type GenAIReasonCode = components["schemas"]["GenAIReasonCode"];
-export type GenAICallList = components["schemas"]["GenAICallList"];
-export type GenAICallItem = components["schemas"]["GenAICallItem"];
-export type GenAICall = components["schemas"]["GenAICall"];
+export type GenAIUse = components["schemas"]["GenAIUse"];export type GenAITools = components["schemas"]["GenAITools"];
+export type GenAIToolItem = components["schemas"]["GenAIToolItem"];export type GenAICallList = components["schemas"]["GenAICallList"];export type GenAICall = components["schemas"]["GenAICall"];
 export type GenAIStep = components["schemas"]["GenAIStep"];
 export type GenAIContent = components["schemas"]["GenAIContent"];
 

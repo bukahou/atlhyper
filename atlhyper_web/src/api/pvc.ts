@@ -26,23 +26,6 @@ export interface PVCItem {
   age: string;
 }
 
-export interface PVCDetail {
-  name: string;
-  namespace: string;
-  uid: string;
-  phase: string;
-  volumeName: string;
-  storageClass: string;
-  accessModes: string[];
-  requestedCapacity: string;
-  actualCapacity: string;
-  volumeMode?: string;
-  createdAt: string;
-  age: string;
-  labels?: Record<string, string>;
-  annotations?: Record<string, string>;
-}
-
 // ============================================================
 // 响应类型（内部使用）
 // ============================================================

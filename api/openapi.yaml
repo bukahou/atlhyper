@@ -6810,38 +6810,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/observe/logs/summary:
-    get:
-      operationId: getLogsSummary
-      summary: 日志摘要（快照里最近 5 分钟；只有计数，0 级可看）
-      x-permission: logs.stats.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LogSummaryResponse'
-        '400':
-          description: 缺 cluster_id
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ObserveFailureResponse'
-        '404':
-          description: 还没有快照（code = no_snapshot）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '500':
-          description: 读快照失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/logs/histogram:
     get:
       operationId: getLogsHistogram
@@ -30342,72 +30310,6 @@ components:
           type: string
           enum: ['', environment, namespace, both]
           description: 同名的服务在几个环境各一行时靠什么分开（名字唯一为空串；日志分布不分命名空间，只会是 environment）
-    LogServiceCount:
-      type: object
-      additionalProperties: false
-      required: [service, count]
-      properties:
-        service:
-          type: string
-        count:
-          type: integer
-    LogServiceErrorCount:
-      type: object
-      additionalProperties: false
-      required: [namespace, service, count]
-      properties:
-        namespace:
-          type: string
-        service:
-          type: string
-        environment:
-          type: string
-          description: 日志带的环境；没报环境、或旧版 Agent 时不给
-        count:
-          type: integer
-    LogSummary:
-      type: object
-      additionalProperties: false
-      required: [totalEntries, severityCounts, topServices, latestAt, serviceErrors, byNamespace, window]
-      properties:
-        window:
-          $ref: '#/components/schemas/DataWindow'
-        totalEntries:
-          type: integer
-        severityCounts:
-          type: object
-          additionalProperties:
-            type: integer
-        topServices:
-          type: array
-          items:
-            $ref: '#/components/schemas/LogServiceCount'
-        latestAt:
-          type: string
-          format: date-time
-          nullable: true
-          description: 最新一条日志的时间；这 5 分钟里没有日志时为 null
-        serviceErrors:
-          type: array
-          items:
-            $ref: '#/components/schemas/LogServiceErrorCount'
-        byNamespace:
-          type: array
-          items:
-            $ref: '#/components/schemas/LogNamespaceCount'
-        serviceLatest:
-          type: array
-          description: 这 5 分钟里打过日志的各服务最新一条的时间（按服务名，最多 500 个；没有服务名的不在其中）；旧版 Agent 不给
-          items:
-            type: object
-            additionalProperties: false
-            required: [service, latestAt]
-            properties:
-              service:
-                type: string
-              latestAt:
-                type: string
-                format: date-time
     APMTraceSummary:
       type: object
       additionalProperties: false
@@ -30553,15 +30455,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/LogHistogramResult'
-    LogSummaryResponse:
-      type: object
-      additionalProperties: false
-      required: [message, data]
-      properties:
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/LogSummary'
     APMTraceList:
       type: object
       additionalProperties: false

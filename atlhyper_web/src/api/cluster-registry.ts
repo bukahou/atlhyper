@@ -11,9 +11,6 @@ import { del, get, post, put } from "./request";
 // 类型
 // ============================================================
 
-/** 集群的在线状态：正在上报 / 上报过但现在离线 / 登记了但从未上报 */
-export type ClusterRegistryStatus = "online" | "offline" | "never";
-
 /** 集群管理页的一行：登记信息 + 在线状态 + 认证状态 + 节点数与 Pod 数（由 api/openapi.yaml 生成） */
 export type ClusterRegistryItem = components["schemas"]["ClusterRegistryItem"];
 
@@ -22,14 +19,6 @@ export type ClusterRegistration = components["schemas"]["ClusterRegistration"];
 
 /** 集群的显示名与描述 */
 export type ClusterProfile = components["schemas"]["ClusterProfile"];
-
-/**
- * 一次令牌签发的结果。
- *
- * token 是明文，只在签发的这一次响应里出现，之后任何接口都取不回它。
- * ⛔ 不得写进查询缓存、localStorage 或日志。
- */
-export type ClusterTokenIssued = components["schemas"]["ClusterTokenIssued"];
 
 type ClusterRegistryListResponse = components["schemas"]["ClusterRegistryList"];
 

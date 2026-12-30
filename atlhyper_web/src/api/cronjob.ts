@@ -5,7 +5,6 @@
  */
 
 import { get } from "./request";
-import type { JobPodTemplate } from "./job";
 import type { CollectedList } from "./list-collection";
 
 // ============================================================
@@ -14,29 +13,6 @@ import type { CollectedList } from "./list-collection";
 
 /** CronJobItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
 export type CronJobItem = import("@/types/api.gen").components["schemas"]["K8sCronJobItem"];
-
-export interface CronJobDetail {
-  name: string;
-  namespace: string;
-  uid: string;
-  ownerKind?: string;
-  ownerName?: string;
-  createdAt: string;
-  age: string;
-  schedule: string;
-  suspend: boolean;
-  concurrencyPolicy?: string;
-  activeJobs: number;
-  successfulJobsHistoryLimit?: number;
-  failedJobsHistoryLimit?: number;
-  lastScheduleTime: string;
-  lastSuccessfulTime: string;
-  lastScheduleAgo: string;
-  lastSuccessAgo: string;
-  template?: JobPodTemplate;
-  labels?: Record<string, string>;
-  annotations?: Record<string, string>;
-}
 
 // ============================================================
 // 响应类型（内部使用）

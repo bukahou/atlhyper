@@ -4,9 +4,7 @@
 import type { components } from "@/types/api.gen";
 import { get } from "./request";
 
-export type PodSeriesView = components["schemas"]["PodSeriesView"];
-export type PodSeriesPoint = components["schemas"]["PodSeriesPoint"];
-export type PodThrottling = components["schemas"]["PodThrottling"];
+export type PodSeriesView = components["schemas"]["PodSeriesView"];export type PodThrottling = components["schemas"]["PodThrottling"];
 export type PodSeriesMetric = components["schemas"]["PodSeriesMetric"];
 export type WorkloadKind = "deployment" | "statefulset" | "daemonset";
 

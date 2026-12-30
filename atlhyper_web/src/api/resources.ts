@@ -4,9 +4,7 @@
 import type { components } from "@/types/api.gen";
 import { get } from "./request";
 
-export type ResourceCounts = components["schemas"]["ResourceCounts"];
-export type ResourceKind = components["schemas"]["ResourceKind"];
-export type ResourceGroup = components["schemas"]["ResourceGroup"];
+export type ResourceCounts = components["schemas"]["ResourceCounts"];export type ResourceGroup = components["schemas"]["ResourceGroup"];
 /** 页签里不是这一轮采到的一类（后端给，页签据它标「数不全」） */
 export type ResourceGroupGap = ResourceCounts["groups"][number]["incomplete"][number];
 

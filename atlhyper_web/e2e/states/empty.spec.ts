@@ -65,7 +65,7 @@ test.describe("一个集群都没接", () => {
 
 test("集群接上了、还没报上来：写还没有上报，不说成没有、找不到、没取到", async ({ page, app, backend, t }) => {
   for (const key of Object.keys(defaultData) as RouteKey[]) {
-    if (/\/(overview\/(brief|apps|machines)|resources\/counts|namespaces|pods|deployments|events|observe\/(metrics|traces\/overview|logs\/summary|services|conformance))/.test(key) && key.startsWith("GET")) backend.on(key, (() => new Failure(404, { error: "no snapshot", code: "no_snapshot" })) as never);
+    if (/\/(overview\/(brief|apps|machines)|resources\/counts|namespaces|pods|deployments|events|observe\/(metrics|traces\/overview|services|conformance))/.test(key) && key.startsWith("GET")) backend.on(key, (() => new Failure(404, { error: "no snapshot", code: "no_snapshot" })) as never);
   }
   const wrong = [t.ui.states.loadFailed, t.ui.services.detail.notFound, t.ui.infra.node.notFound, t.ui.resources.empty];
   for (const path of [paths.home(), paths.infra(), paths.node("node-2"), paths.resources("pod"), paths.traces(), paths.services(), service]) {

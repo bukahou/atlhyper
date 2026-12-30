@@ -176,7 +176,6 @@ export const resourcesJa: typeof resourcesZh = {
     nobody: "現在使用しているものはありません。",
     requested: "要求",
     actual: "実際",
-    volumeMode: "ボリュームモード",
     keys: "キー",
     keysN: "{n} 個",
     noKeys: "キーはありません。",

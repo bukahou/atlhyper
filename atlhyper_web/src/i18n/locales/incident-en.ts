@@ -12,12 +12,6 @@ export const enIncidentDetail: IncidentDetailTranslations = {
 
   ongoingFor: "Ongoing for {duration}",
   clearingFor: "Lasted {duration}, then cleared. Stable for {remaining} more and it moves to observation",
-  actualRecovery: "Service recovered: {time}",
-  riskFell: {
-    no_ready_state: "Cleared: {time} (when metrics went back to usual; {kind} has no ready state, so there is no separate recovery time)",
-    not_observed: "Cleared: {time} (when metrics went back to usual; it wasn’t seen becoming ready, so the recovery time is unknown)",
-  },
-  actualRecoveryLost: "Service recovered: unknown (no data while contact was lost)",
   evidenceGaps: {
     line: "Not enough evidence here: “{source}” {state}. Last reliable data: {time}.",
     lineNoTime: "Not enough evidence here: “{source}” {state}.",
@@ -211,15 +205,6 @@ export const enIncidentDetail: IncidentDetailTranslations = {
 
 /** 拓扑归并（列表按组折叠、详情的源头与影响范围） */
 export const enIncidentGrouping: IncidentGroupingTranslations = {
-  groupedView: "Grouped",
-  flatView: "Flat",
-  viewToggleHint: "Grouped: incidents affected by the same failure fold under their source incident. Flat: one row per incident.",
-  linkedCount: "{count} linked",
-  linkedCountHint: "Incidents it affected along the dependency chain. Click to expand or collapse.",
-  linkedCountFlatHint: "Number of incidents it affected along the dependency chain (each has its own row in the flat view)",
-  impactedBadge: "Affected",
-  rootTag: "Source: {subject}",
-  rootTagHint: "This incident is attached to a source incident upstream in the dependency chain. Click to view the source.",
 
   rootLabel: "Source: ",
   via: "via",
@@ -230,11 +215,9 @@ export const enIncidentGrouping: IncidentGroupingTranslations = {
     was_under: "This incident was attached to {root} along the dependency path (affected by it). See the source for the investigation and postmortem.",
   },
   rootNoteView: "View source",
-  linkedAt: "attached {time}",
 
   impactTitle: "Affected incidents ({count})",
   impactHint: "Incidents it affected along the dependency chain; the path shows why each one is attached",
-  impactOpenHint: "Click to view this incident",
 
   affectedTitle: "Also affected ({count})",
   affectedHint: "Objects past the threshold for failed calls to it, ingress 5xx or failed external probes, without an incident of their own. They don’t send their own notifications; the source’s notification lists them.",
@@ -256,10 +239,6 @@ export const enIncidentGrouping: IncidentGroupingTranslations = {
     logs_from: "logs from",
     serves: "serves",
   },
-  pathGap: "({count} left out)",
-  pathExpand: "Show path",
-  pathCollapse: "Hide path",
-  pathEmpty: "No path recorded",
 
   viewRoot: "View source incident",
   postmortemAtRoot: "This incident is attached to its source along the dependency path. Only the source’s postmortem is drafted automatically: ",

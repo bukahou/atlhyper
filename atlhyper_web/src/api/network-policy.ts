@@ -22,39 +22,6 @@ export interface NetworkPolicyItem {
   age: string;
 }
 
-export interface NetworkPolicyPeer {
-  type: string;
-  selector?: string;
-  cidr?: string;
-  except?: string[];
-}
-
-export interface NetworkPolicyPort {
-  protocol: string;
-  port: string;
-  endPort?: number;
-}
-
-export interface NetworkPolicyRule {
-  peers?: NetworkPolicyPeer[];
-  ports?: NetworkPolicyPort[];
-}
-
-export interface NetworkPolicyDetail {
-  name: string;
-  namespace: string;
-  podSelector: string;
-  policyTypes: string[];
-  ingressRuleCount: number;
-  egressRuleCount: number;
-  ingressRules?: NetworkPolicyRule[];
-  egressRules?: NetworkPolicyRule[];
-  createdAt: string;
-  age: string;
-  labels?: Record<string, string>;
-  annotations?: Record<string, string>;
-}
-
 // ============================================================
 // 响应类型（内部使用）
 // ============================================================

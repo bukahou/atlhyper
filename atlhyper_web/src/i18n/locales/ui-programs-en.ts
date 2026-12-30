@@ -23,7 +23,6 @@ export const programsEn: typeof programsZh = {
     leavingBack: "Returning to the program…",
     signingIn: "Sign in first. The connection continues after that…",
     retry: "Try again",
-    toAccount: "Go to My account",
     failedTitle: "Not connected",
     failures: {
       expired: "This connection has expired, or the address is incomplete. Go back to the program and connect again.",

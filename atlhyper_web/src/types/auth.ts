@@ -45,11 +45,5 @@ export const UserRole = {
 // 权限（类型由 api/openapi.yaml 生成；规格与后端 middleware/permission.go 由测试核对一致，由 /api/v2/auth/me 下发）
 export type Permission = components["schemas"]["Permission"];
 
-// 当前主体（GET /api/v2/auth/me）：访客与身份无效者 user、account = null，level = 0
-export type AuthMe = components["schemas"]["AuthMe"];
-
-// 完整权限表（GET /api/v2/auth/permissions）：某一级拥有 minLevel <= 该级的全部权限
-export type PermissionTable = components["schemas"]["PermissionTable"];
-
 // 外部登录方式（GET /api/v2/auth/providers；未启用时为空列表）
 export type AuthProvider = components["schemas"]["AuthProvider"];

@@ -10,12 +10,6 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
 
   ongoingFor: "{duration} 継続中",
   clearingFor: "{duration} 継続後にリスク低下、あと {remaining} 安定すれば回復観察へ",
-  actualRecovery: "サービス回復：{time}",
-  riskFell: {
-    no_ready_state: "リスク低下：{time}（指標が普段の範囲に戻った時刻。{kind}には準備完了の状態がないため、サービス回復の時刻は別にありません）",
-    not_observed: "リスク低下：{time}（指標が普段の範囲に戻った時刻。再び準備完了になるのを確認できず、サービス回復の時刻は示せません）",
-  },
-  actualRecoveryLost: "サービス回復：不明（途絶中のデータがありません）",
   evidenceGaps: {
     line: "この証拠が不足しています：「{source}」{state}。最後に信頼できる時刻 {time}",
     lineNoTime: "この証拠が不足しています：「{source}」{state}",
@@ -210,15 +204,6 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
 
 /** トポロジー集約（一覧のグループ折りたたみ、詳細の発生源と影響範囲）の日本語文言 */
 export const jaIncidentGrouping: IncidentGroupingTranslations = {
-  groupedView: "グループ表示",
-  flatView: "すべて表示",
-  viewToggleHint: "グループ表示：依存チェーン上の同じ障害で影響を受けたインシデントを発生源の下にまとめます。すべて表示：インシデントごとに 1 行",
-  linkedCount: "関連 {count} 件",
-  linkedCountHint: "依存チェーン上でこのインシデントの影響を受け、配下にまとめられたインシデント。クリックで展開 / 折りたたみ",
-  linkedCountFlatHint: "依存チェーン上でこのインシデントの影響を受け、配下にまとめられたインシデントの数（すべて表示ではそれぞれ別の行）",
-  impactedBadge: "影響先",
-  rootTag: "発生源：{subject}",
-  rootTagHint: "このインシデントは依存チェーン上流の発生源インシデントの配下にまとめられています。クリックで発生源を表示",
 
   rootLabel: "発生源：",
   via: "経路",
@@ -229,11 +214,9 @@ export const jaIncidentGrouping: IncidentGroupingTranslations = {
     was_under: "このインシデントは依存経路により {root} の配下にまとめられていました（その影響を受けていました）。調査と振り返りは発生源を見てください",
   },
   rootNoteView: "発生源を見る",
-  linkedAt: "{time} に集約",
 
   impactTitle: "影響範囲（{count}）",
   impactHint: "依存チェーン上でこのインシデントの影響を受け、配下にまとめられたインシデント。経路がまとめた根拠です",
-  impactOpenHint: "クリックでこのインシデントを表示",
 
   affectedTitle: "巻き込まれた対象（{count}）",
   affectedHint: "呼び出し失敗・入口の 5xx・外部プローブの失敗がしきい値を超え、自身はインシデントになっていない対象。インシデントではなく、個別の通知もしない（発生源の通知の影響範囲に記載）",
@@ -255,10 +238,6 @@ export const jaIncidentGrouping: IncidentGroupingTranslations = {
     logs_from: "ログの発生元",
     serves: "経由",
   },
-  pathGap: "（{count} 個省略）",
-  pathExpand: "経路を展開",
-  pathCollapse: "経路を折りたたむ",
-  pathEmpty: "経路の記録なし",
 
   viewRoot: "発生源のインシデントを表示",
   postmortemAtRoot: "このインシデントは依存経路で発生源の配下にまとめられたため、振り返りは発生源のものだけ自動で起草します：",

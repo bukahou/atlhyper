@@ -15,23 +15,11 @@ import { del, get, post, put } from "./request";
 type Schemas = components["schemas"];
 
 /** 服务账号管理页的一行：账号 + 它的令牌元数据（不含明文与哈希） */
-export type ServiceAccountView = Schemas["ServiceAccountView"];
-export type APITokenView = Schemas["APITokenView"];
-/** 令牌状态由后端按当前时间判定（吊销优先于过期） */
-export type APITokenStatus = Schemas["APITokenStatus"];
-/** 业务参数：可选等级、每账号令牌上限、有效期上限（后端下发，前端不另写一份） */
+export type ServiceAccountView = Schemas["ServiceAccountView"];/** 业务参数：可选等级、每账号令牌上限、有效期上限（后端下发，前端不另写一份） */
 export type ServiceAccountLimits = Schemas["ServiceAccountLimits"];
 export type CreateServiceAccountRequest = Schemas["CreateServiceAccountRequest"];
 export type UpdateServiceAccountRequest = Schemas["UpdateServiceAccountRequest"];
 export type IssueAPITokenRequest = Schemas["IssueAPITokenRequest"];
-/**
- * 一次签发的结果。
- *
- * token 是明文，只在签发的这一次响应里出现，之后任何接口都取不回它。
- * ⛔ 不得写进查询缓存、localStorage 或日志。
- */
-export type APITokenIssued = Schemas["APITokenIssued"];
-
 type ServiceAccountListResponse = Schemas["ServiceAccountListResponse"];
 type ServiceAccountResponse = Schemas["ServiceAccountResponse"];
 type APITokenIssuedResponse = Schemas["APITokenIssuedResponse"];
