@@ -4,18 +4,17 @@
 import type { sloZh } from "./ui-slo-zh";
 
 export const sloProbesEn: (typeof sloZh)["probes"] = {
-  seriesTitle: "{host} · load time from outside",
-  seriesSub: "Average time per interval. Select another row in the table to switch domains.",
+  seriesTitle: "Load time from outside",
+  seriesSub: "Average per interval",
   seriesFailed: "failed to open {n} {n|time|times}, {window}",
   unverified: {
-    note: "{n} {n|domain responds|domains respond}, but it’s unclear whether {n|it is|they are} healthy: nobody set a check address, the default home page returns 4xx, and it never opened successfully. That is common for API services, so {n|it isn’t|they aren’t} treated as down and no incident is opened. Set a check address (such as /healthz) and you’ll be told when it stops opening:",
-    entry: "{host} ({path} returns {code})",
-    fill: "Set check address for {host}",
+    note: "It responds, but it’s unclear whether it is healthy: {path} returns {code}, nobody set a check address, and it never opened successfully. That is common for API services, so it isn’t treated as down and no incident is opened. Set a check address (such as /healthz) to be told when it stops opening.",
+    fill: "Set check address",
     hint: "The application responds, but {path} returns {code}, so its health is unknown. Set a check address.",
   },
   inside: {
-    note: "{n} {n|domain|domains} can’t be reached from inside the cluster, so it’s unclear whether {n|it opens|they open} from outside. Your router may not support loopback from inside, or {n|it|they} may really be down. Try it once over mobile data. If it opens, select it and it won’t open incidents again:",
-    confirm: "{host} opens from outside",
+    note: "It can’t be reached from inside the cluster, so it’s unclear whether it opens from outside. Your router may not support loopback from inside, or it may really be down. Try it once over mobile data. If it opens, use the button below and it won’t open incidents again.",
+    confirm: "It opens from outside",
     failed: "Couldn’t save it. Try again later.",
     hint: "Can’t be reached from inside the cluster and never answered from there. Not treated as down, and no incident is opened",
     confirmedHint: "Someone confirmed that it opens from outside. Failing to reach it from inside the cluster is no longer reported",
@@ -23,14 +22,10 @@ export const sloProbesEn: (typeof sloZh)["probes"] = {
   },
   awaitingHint: "The check address was just changed and hasn’t been probed yet, or the earlier results couldn’t be read this time",
   windows: { "15m": "last 15 minutes", "1h": "last hour", "6h": "last 6 hours", "24h": "last 24 hours", "7d": "last 7 days" },
-  title: "Seen from outside",
-  aside: "Opens each domain from outside on a schedule, to check DNS, certificates and the way into the cluster",
-  empty: "No public domains to probe yet.",
+  title: "From outside",
   reasons: {
     no_otlp_endpoint: "The Station has no OTLP endpoint (environment variable OTEL_EXPORTER_OTLP_ENDPOINT). Probes still run, but their results can’t reach the collector, so there is no data below. Set it and restart the Station; data shows up within minutes.",
   },
-  colEntry: "Domain",
-  colPath: "Request",
   colBars: "Last 24 hours",
   colPhases: "Where the time goes",
   colCert: "Cert expires in",
@@ -66,7 +61,9 @@ export const sloProbesEn: (typeof sloZh)["probes"] = {
   redirectedHint: "The last response was {code} (a redirect). This domain counts both 2xx and 3xx as open, so it passes. To count only 2xx, select Edit probe.",
   tags: { reachable: "Opens", unreachable: "Won’t open", cert_expiring: "Cert expiring", unverified: "Unclear", inside_blocked: "Not reachable from inside", confirmed_outside: "Opens from outside", awaiting: "Waiting for next probe", no_data: "No data" },
   legend: { dns: "DNS lookup", connect: "Connect", tls: "TLS handshake", ttfb: "Wait for response" },
-  note: "Probes start from the cluster’s own network and come back over the public internet. If that whole network is down, they can’t get out either.",
+  unread: { offline: "The cluster can’t be reached, so there are no outside results.", timeout: "Timed out waiting for the results. The next refresh tries again.", failed: "Couldn’t get the outside results this time. The next refresh tries again." },
+  notProbed: "It was never opened from outside (wildcard domains can’t be probed).",
+  series: "Load time over time",
   edit: "Edit probe",
   modal: {
     title: "Edit probe",
@@ -93,5 +90,6 @@ export const sloProbesEn: (typeof sloZh)["probes"] = {
       out_of_range: "“{field}” must be between {min} and {max}",
     },
     empty: "No domains to edit yet.",
+    notListed: "{host} isn’t in this cluster’s routes, so its probe can’t be changed.",
   },
 };

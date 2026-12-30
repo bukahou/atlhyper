@@ -1,0 +1,25 @@
+/* SLO：左边一张表，右边是点中的那个网址（窄屏时从下面滑上来，.mside 见 map.css） */
+.log-head.slo-head{flex-wrap:nowrap;align-items:flex-start;gap:10px} .slo-head > button,.slo-head > .dot{flex:none;margin-top:1px} .slo-head > .dot{margin:9px 0 0 6px} .slo-head .ai-line{flex:1 1 0;margin-top:2px;min-width:0;padding:0;border:0;background:none} .slo-head .ai-line > .ic{display:none}
+.help{width:24px;height:24px;border-color:var(--line2);border-radius:50%;font:500 12.5px/1 var(--f-ui)}
+.slo-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,27%);gap:14px;align-items:start} .slo-grid.alone{grid-template-columns:minmax(0,1fr)}
+.slo-entry{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 10px;align-items:center;padding-block:7px}
+.slo-entry b{font:500 13px var(--f-mono);overflow:hidden;text-overflow:ellipsis} .slo-entry > span{grid-column:2;display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;font-size:12px;color:var(--fg3)}
+.slo-table .meter{flex:1 1 0} .meter.ok u{background:var(--ok)} .slo-table .sp em{min-width:40px;text-align:right} .slo-table .meter.crit + em{color:var(--crit-ink)!important} .slo-entry .tag:not(.warn):not(.crit):first-child{padding-left:0}
+.slo-side h2{font-family:var(--f-mono);font-size:14.5px} .slo-side h3{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:500;line-height:1.3;color:var(--fg)}
+.slo-by{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12.5px;color:var(--fg2)}
+.slo-now{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0} .slo-now dt,.slo-now dd + dd{font-size:12px;color:var(--fg3)} .slo-now dd{margin:0} .slo-now dt + dd{font:600 20px/1.35 var(--f-ui);letter-spacing:-.01em}
+.slo-outlook{font-size:13.5px;line-height:1.5}
+.slo-side > section{padding-top:12px;border-top:1px solid var(--line);min-width:0} .slo-probe{display:grid;gap:10px} .slo-probe h3{margin-bottom:0} .slo-probe h3 small{margin-left:auto;min-width:0;overflow-wrap:anywhere;font-size:12px;color:var(--fg3)}
+.slo-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;align-items:center;margin:0;font-size:12.5px} .slo-facts dt{color:var(--fg3)} .slo-facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+@media(max-width:1100px){
+  .slo-grid{grid-template-columns:minmax(0,1fr)} .slo-side.picked{max-height:72vh}
+  @media(prefers-reduced-motion:no-preference){.slo-side.picked{animation:side-up .18s ease-out}}
+}
+@keyframes side-up{from{transform:translateY(24px);opacity:0}}
+/* 右边占着地方、表放不下时，先收起 7 天的状态条，再收起 P95（右边都看得到），不让最后一列被切掉 */
+@media(min-width:1101px) and (max-width:1400px),(min-width:641px) and (max-width:800px){.slo-table .tbl{min-width:0;--cols:minmax(176px,1.5fr) 84px 148px minmax(112px,1fr)!important} .slo-table .tr > :nth-child(2){display:none}}
+@media(min-width:1101px) and (max-width:1270px),(min-width:641px) and (max-width:700px){.slo-table .tbl{--cols:minmax(170px,1.5fr) 84px minmax(104px,1fr)!important} .slo-table .tr > :nth-child(4){display:none}}
+/* 手机上只列网址、成功率、还能错多少 */
+@media(max-width:640px){.log-head.slo-head{flex-wrap:wrap} .slo-head > .dot{order:-1;margin:10px -2px 0 0} .slo-head .ai-line{flex:1 0 100%}
+  .slo-table .tbl{min-width:0;--cols:minmax(0,1fr) 72px 74px!important} .slo-table .tr{gap:10px;padding:0 12px} .slo-table .tr.th > span{white-space:normal;padding-block:6px;line-height:1.3} .slo-table .tr > :nth-child(2),.slo-table .tr > :nth-child(4),.slo-table .sp .meter{display:none}
+  .slo-table .tr > :nth-child(5){text-align:right;white-space:normal} .slo-table .sp{justify-content:flex-end} .slo-entry{column-gap:8px} .slo-entry b{font-size:12.5px;white-space:normal;overflow-wrap:anywhere}}

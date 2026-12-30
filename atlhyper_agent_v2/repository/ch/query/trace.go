@@ -121,7 +121,7 @@ func buildListTracesQuery(where, orderBy string, limit int) string {
 		FROM otel_traces
 		WHERE TraceId IN (
 		    SELECT TraceId FROM (
-		        SELECT TraceId, min(Timestamp) AS ts, max(Duration) / 1e6 AS durationMs%s
+		        SELECT TraceId, min(Timestamp) AS ts, max(Duration) / 1e6 AS durationMs
 		        FROM otel_traces
 		        WHERE TraceId IN (
 		            SELECT DISTINCT TraceId FROM otel_traces WHERE %s
@@ -134,22 +134,11 @@ func buildListTracesQuery(where, orderBy string, limit int) string {
 		GROUP BY TraceId
 		ORDER BY %s
 		LIMIT %d
-	`, rootCandidateCols(), sortedByClass(orderBy), where, orderBy, limit, orderBy, limit)
+	`, rootCandidateCols(), where, orderBy, limit, orderBy, limit)
 }
 
 // onlyClientErrorsCol 出错的那几段全是调用方的问题（1 / 0；没有出错的也是 0）
 var onlyClientErrorsCol = "countIf(StatusCode = " + apm.SQLStatusCodeError + ") > 0 AND countIf(" + serverFailureCond() + ") = 0 AS onlyClientErrors"
-
-// serverErrorsFirst 服务端的错在前，调用方的问题在后（错误页同一个规矩），各自慢的在前
-const serverErrorsFirst = "onlyClientErrors, durationMs DESC"
-
-// sortedByClass 挑前几条的那一步按类别排时才算类别：要读每一段的属性，别的排法不用
-func sortedByClass(orderBy string) string {
-	if orderBy == serverErrorsFirst {
-		return ", " + onlyClientErrorsCol
-	}
-	return ""
-}
 
 // traceStatusCondition 状态码条件：statusCode 是具体的码（如 503）时按原值比；
 // 是一类（如 5xx，见 command.TraceStatusClasses）时比首位、且是三位数

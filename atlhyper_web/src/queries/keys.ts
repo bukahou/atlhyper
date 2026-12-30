@@ -5,7 +5,7 @@
  * - clusterId 进键：切换集群即切换缓存，旧集群的数据不会显示在新集群下
  * - 演示数据不经过查询（页面直接取 mock/），所以键里不分真实与演示
  */
-import type { CorrelationSubject, LogHistogramParams, LogQueryParams, TraceFilter } from "@/types/observe-query";
+import type { CorrelationSubject, DurationSlice, LogHistogramParams, LogQueryParams, OperationSort, OperationSubject, TraceFilter } from "@/types/observe-query";
 import type { TimeRangeParams } from "@/lib/time-range";
 import type { ServiceSeriesScope } from "@/api/observe-apm";
 
@@ -168,16 +168,21 @@ export const logsKeys = {
     ["logs", "trace-logs", { clusterId, traceId, limit }] as const,
 };
 
+/** 只要认得出是哪个接口的几项：清单那一行的数每次刷新都在变，不进键 */
+const subjectOf = ({ service, namespace, environment, name }: OperationSubject) => ({ service, namespace, environment, name });
+
 export const apmKeys = {
   all: ["apm"] as const,
   services: (clusterId: string, range: TimeRangeParams) =>
     ["apm", "services", { clusterId, ...range }] as const,
   topology: (clusterId: string, range: TimeRangeParams) =>
     ["apm", "topology", { clusterId, ...range }] as const,
-  operations: (clusterId: string, range: TimeRangeParams) =>
-    ["apm", "operations", { clusterId, ...range }] as const,
-  overview: (clusterId: string, service: string, envGroup: string | null, range: TimeRangeParams) =>
-    ["apm", "overview", { clusterId, service, envGroup, ...range }] as const,
+  operations: (clusterId: string, envGroup: string | null, sort: OperationSort, range: TimeRangeParams) =>
+    ["apm", "operations", { clusterId, envGroup, sort, ...range }] as const,
+  operationLatency: (clusterId: string, operation: OperationSubject, range: TimeRangeParams) =>
+    ["apm", "operation-latency", { clusterId, ...subjectOf(operation), ...range }] as const,
+  operationRequests: (clusterId: string, operation: OperationSubject, slice: DurationSlice | null, range: TimeRangeParams) =>
+    ["apm", "operation-requests", { clusterId, ...subjectOf(operation), ...slice, ...range }] as const,
   traces: (clusterId: string, filter: TraceFilter, range: TimeRangeParams) =>
     ["apm", "traces", { clusterId, ...filter, ...range }] as const,
   /** 某个操作的链路样本序列（链路详情里前后翻样本用） */
@@ -217,8 +222,6 @@ export const environmentKeys = {
 export const sloKeys = {
   all: ["slo"] as const,
   /** window 是 SLO 的预聚合窗口（1h / 6h / 24h / 3d / 7d），不是任意时间范围 */
-  domains: (clusterId: string, window: string) =>
-    ["slo", "domains", { clusterId, window }] as const,
   /** 按顶栏的时间范围取（后端选窗口） */
   domainsForRange: (clusterId: string, range: TimeRangeParams) => ["slo", "domains-range", { clusterId, ...range }] as const,
   domainHistory: (clusterId: string, host: string, window: string) =>

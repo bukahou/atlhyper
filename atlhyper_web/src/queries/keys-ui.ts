@@ -16,6 +16,13 @@ export const infraKeys = {
   nodePods: (clusterId: string, nodeName: string, sort: string) => ["infra", "node-pods", { clusterId, nodeName, sort }] as const,
 };
 
+/** 总览上的应用与机器 */
+export const overviewKeys = {
+  all: ["overview"] as const,
+  apps: (clusterId: string) => ["overview", "apps", { clusterId }] as const,
+  machines: (clusterId: string) => ["overview", "machines", { clusterId }] as const,
+};
+
 /** 不在 K8s 里的机器 */
 export const machineKeys = {
   all: ["machines"] as const,

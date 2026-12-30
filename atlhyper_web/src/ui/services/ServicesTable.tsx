@@ -23,13 +23,12 @@ import { OutsideTag } from "./OutsideTag";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 
-/** compact：总览那张卡片（约半屏宽）里用：不单列命名空间（写在名字下面）、不列 P50，曲线列窄一些，免得出横向滚动条 */
-export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; compact?: boolean }) {
+export function ServicesTable({ rows }: { rows: ServiceRow[] }) {
   const { t } = useI18n();
   const s = t.ui.services;
   const now = useNow(60_000);
   const ms = (v: number) => msText(v, s.units);
-  const full = [
+  const columns = [
     { key: "status", header: s.cols.status, width: "78px" },
     { key: "name", header: s.cols.service, width: "minmax(150px,1.6fr)" },
     { key: "namespace", header: s.cols.namespace, width: "96px" },
@@ -41,10 +40,6 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
     { key: "p99", header: s.cols.p99, width: "80px", align: "right" as const },
     { key: "pods", header: s.cols.pods, width: "56px", align: "right" as const },
   ];
-  const narrow: Record<string, string> = { status: "72px", name: "minmax(126px,1.2fr)", rps: "minmax(88px,1fr)", error: "56px", p95: "minmax(92px,1fr)", p99: "64px", pods: "44px" };
-  const columns = compact
-    ? full.filter((c) => c.key !== "namespace" && c.key !== "env" && c.key !== "p50").map((c) => ({ ...c, width: narrow[c.key] ?? c.width }))
-    : full;
   return (
     <Table
       dense
@@ -69,18 +64,10 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
             ),
             name: (
               <span className="nm">
-                {/* 窄表没有命名空间与环境两列：写在名字下面 */}
-                {compact ? (
-                  <span className="two">
-                    <ServiceName name={r.name} namespace={r.namespace} environment={r.traced ? r.environment : undefined} small />
-                    <small>{[namespaceText(r.namespace, s), r.environment].filter(Boolean).join(" · ")}</small>
-                  </span>
-                ) : (
-                  <ServiceName name={r.name} namespace={r.namespace} environment={r.traced ? r.environment : undefined} />
-                )}
+                <ServiceName name={r.name} namespace={r.namespace} environment={r.traced ? r.environment : undefined} />
                 {r.incidentId && <Tag tone="crit">{s.root}</Tag>}
                 <SamplingTag sampling={r.sampling} />
-                {!compact && <OutsideTag outside={r.outside} plain />}
+                <OutsideTag outside={r.outside} plain />
               </span>
             ),
             namespace: <span className="mut2" title={namespaceText(r.namespace, s)}>{namespaceText(r.namespace, s)}</span>,

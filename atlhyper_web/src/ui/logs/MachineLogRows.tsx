@@ -39,7 +39,7 @@ function Row({ e, withDate, open, onToggle }: { e: MachineLogEntry; withDate: bo
   if (e.stream) rows.push([s.stream, mono(e.stream)]);
   return (
     <>
-      <button type="button" className={`logrow${open ? " open" : ""}${withDate ? " dated" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
+      <button type="button" className={`logrow${open ? " open" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
         <span className="num">{rowTime(e.timestamp, withDate, true)}</span>
         <Tag tone={logLevelTone(e.level)}>{t.ui.logs.levels[e.level]}</Tag>
         <span className="mono mut">{e.origin}</span>

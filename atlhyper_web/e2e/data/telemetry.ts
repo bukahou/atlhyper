@@ -1,4 +1,7 @@
 /** 日志与链路 */
+import latency from "./generated/operation-latency.json";
+import requests from "./generated/operation-requests.json";
+import operations from "./generated/trace-operations.json";
 import { flowOf } from "./flow";
 import type { Handlers, Schemas } from "../support/routes";
 import { Failure } from "../support/routes";
@@ -17,7 +20,7 @@ const log = (level: Schemas["LogLevel"], serviceName: string, body: string, seco
 export const logs = [
   log("error", "checkout", "payment failed: context deadline exceeded while reading order history", 8),
   log("warn", "recommendation-engine-worker", "model cache is 91% full, evicting the least recently used entries before the next refresh of the ranking features", 14),
-  log("info", "web", "GET /products/42 200 38ms", 20),
+  { ...log("info", "web", "request completed", 20), attributes: { method: "GET", path: "/products/42", status: "200", duration_ms: "38" }, request: { method: "GET", path: "/products/42", status: 200, failed: false, durationMs: 38 } },
   log("info", "catalog", '{"msg":"cache refreshed","entries":1204,"took_ms":18}', 31),
 ];
 
@@ -48,7 +51,7 @@ const trace: Schemas["APMTraceDetailView"] = {
 };
 
 const summaryOf = (i: number): Schemas["APMTraceSummary"] => ({
-  traceId: i === 0 ? TRACE_ID : `0af7651916cd43dd8448eb211c8032${String(i).padStart(2, "0")}`, rootService: "web", rootOperation: i % 3 === 0 ? "POST /checkout" : "GET /products/{productId}/recommendations", services: ["web", "checkout", "cart"], durationMs: 1312 - i * 61, spanCount: 6 + i, serviceCount: 3, hasError: i % 4 === 0, slowerThanUsual: false, ...(i % 4 === 0 ? { errorType: "context.DeadlineExceeded", errorMessage: "context deadline exceeded while reading order history" } : {}), timestamp: ago(i * 97 + 8),
+  traceId: i === 0 ? TRACE_ID : `0af7651916cd43dd8448eb211c8032${String(i).padStart(2, "0")}`, rootService: "web", rootOperation: i % 3 === 0 ? "POST /checkout" : "GET /products/{productId}/recommendations", services: ["web", "checkout", "cart"], durationMs: 1312 - i * 61, spanCount: 6 + i, serviceCount: 3, hasError: i % 4 === 0, ...(i % 4 === 0 ? { errorType: "context.DeadlineExceeded", errorMessage: "context deadline exceeded while reading order history" } : {}), timestamp: ago(i * 97 + 8),
 });
 
 /** 一条查得很碎的链路：同一条查询连着查了 24 次（后端找好、页面合成一行），前后各有别的段 */
@@ -80,16 +83,13 @@ export const telemetryData = {
   "GET /api/v2/observe/logs/summary": { message: "ok", data: { window: lastDay, totalEntries: total, severityCounts: { ERROR: 1290, WARN: 1200, INFO: 558667 }, topServices: [{ service: "web", count: 3012200 }, { service: "checkout", count: 141003 }], latestAt: ago(8), serviceErrors: [{ namespace: "shop", service: "checkout", environment: "prod", count: 1102 }], byNamespace: [{ namespace: "shop", count: total }] } },
   "GET /api/v2/observe/logs/histogram": {
     message: "ok",
-    data: { window: lastHour, environments: [{ environment: "prod", count: total }], services: [{ service: "web", environment: "prod", count: 3012200, distinguishBy: "" }, { service: "checkout", environment: "prod", count: 141003, distinguishBy: "" }, { service: "recommendation-engine-worker", environment: "prod", count: 88034, distinguishBy: "" }], namespaces: [{ namespace: "shop", count: total }], buckets: [], intervalMs: 120000, points, total, levels: { error: 1290, warn: 1200, info: 558667, other: 0 } },
+    data: { window: lastHour, sources: { app: total - containerLogs, container: containerLogs }, environments: [{ environment: "prod", count: total }], services: [{ service: "web", environment: "prod", count: 3012200, distinguishBy: "" }, { service: "checkout", environment: "prod", count: 141003, distinguishBy: "" }, { service: "recommendation-engine-worker", environment: "prod", count: 88034, distinguishBy: "" }], namespaces: [{ namespace: "shop", count: total }], buckets: [], intervalMs: 120000, points, total, levels: { error: 1290, warn: 1200, info: 558667, other: 0 } },
   },
   "POST /api/v2/observe/logs/query": { message: "ok", data: { logs: [...logs, containerLog], total, facets: { services: [facet("web", 3012200), facet("checkout", 141003)], severities: [facet("INFO", 558667), facet("ERROR", 1290)], scopes: [facet("app", total)] }, window: { from: ago(HOUR), to: NOW }, nextOffset: 50, maxRows: 10000 } },
-  "GET /api/v2/observe/traces/overview": { service: "checkout", namespace: "shop", environment: "prod", requests: 45210, errorPct: 2.3, p95Ms: 1240, sampling: null, slowest: { name: "orders-db", type: "database", sharePct: 71 }, services: ["checkout", "web", "catalog", "cart", "recommendation-engine-worker"], environments: [{ name: "prod", count: 45210 }] },
-  "GET /api/v2/observe/traces": ({ query }) => {
-    const traces = Array.from({ length: 12 }, (_, i) => summaryOf(i));
-    if (query.get("problems") !== "true") return { message: "ok", data: { traces, total: 45210, pick: "" } };
-    const problems = [...traces.filter((x) => x.hasError), ...traces.filter((x) => !x.hasError).slice(0, 4).map((x) => ({ ...x, slowerThanUsual: true }))];
-    return { message: "ok", data: { traces: problems, total: problems.length, pick: "problems" } };
-  },
+  "GET /api/v2/observe/traces/operations": operations as Schemas["TraceOperations"],
+  "GET /api/v2/observe/traces/operations/latency": latency as Schemas["OperationLatency"],
+  "GET /api/v2/observe/traces/operations/requests": ({ query }) => (query.has("min_ms") ? { slowest: requests.slowest.slice(0, 2), failed: [] } : requests) as Schemas["OperationRequests"],
+  "GET /api/v2/observe/traces": { message: "ok", data: { traces: Array.from({ length: 12 }, (_, i) => summaryOf(i)), total: 45210 } },
   "GET /api/v2/observe/traces/correlations": { message: "ok", data: { mode: "latency", foregroundCount: 620, backgroundCount: 11800, lowSample: false, thresholdMs: 1000, items: [{ field: "k8s.pod.name", value: "checkout-7d9f8b6c5-x2k4j", fgCount: 570, bgCount: 3900, fgRatio: 0.92, bgRatio: 0.33, lift: 2.8, score: 0.71, impact: "high" }, { field: "service.version", value: "3.5.6-abc1234", fgCount: 612, bgCount: 6100, fgRatio: 0.98, bgRatio: 0.52, lift: 1.9, score: 0.42, impact: "medium" }] } },
   "GET /api/v2/observe/traces/{id}": ({ params }) => (params.id === TRACE_ID ? { message: "ok", data: trace } : new Failure(404, { error: "not found", code: "not_found" })),
 } satisfies Handlers;

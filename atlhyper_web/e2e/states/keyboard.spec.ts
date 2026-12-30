@@ -61,7 +61,7 @@ test("抽屉：从清单里打开，关掉后回到那一行", async ({ page, ap
   await expectFocusStaysInside(page, page.getByRole("table").getByRole("button").first(), page.getByRole("dialog"));
 });
 
-test("点一行才能选的：故障链的一环、大模型调用的一步、柱图的一段，键盘也能选", async ({ page, app }) => {
+test("点一行才能选的：故障链的一环、大模型调用的一步、柱图的一段，键盘也能选", async ({ page, app, t }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const lane = page.locator("button.g-lane").first();
   await expect(lane).toHaveAttribute("aria-expanded", "false");
@@ -77,6 +77,7 @@ test("点一行才能选的：故障链的一环、大模型调用的一步、�
   await expect(page.locator(".wf [role=button][aria-pressed=true]")).toHaveAttribute("title", label!);
 
   await app.open(paths.slo(HOST));
+  await page.getByRole("button", { name: t.ui.slo.side.failed }).click();
   const bars = page.locator("svg[tabindex='0']").first();
   await bars.focus();
   const before = await page.locator("main").innerText();

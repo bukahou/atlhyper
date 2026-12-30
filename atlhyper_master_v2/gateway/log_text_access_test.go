@@ -44,17 +44,6 @@ func TestLogText_ContainerLogsNeedPodLogsRead(t *testing.T) {
 		_ = json.Unmarshal([]byte(body), &out)
 		return out.Data.Total, out.Data.ContainerLogs != nil && *out.Data.ContainerLogs == 1
 	}
-	headline := func(body string) (int64, bool) {
-		var out struct {
-			Headline struct {
-				Params struct {
-					Total int64 `json:"total"`
-				} `json:"params"`
-			} `json:"headline"`
-		}
-		_ = json.Unmarshal([]byte(body), &out)
-		return out.Headline.Params.Total, true
-	}
 	const query = "cluster_id=c1&since=1h&query=" + logstation.Word
 	entries := []struct {
 		name, method, path, body string
@@ -65,9 +54,7 @@ func TestLogText_ContainerLogsNeedPodLogsRead(t *testing.T) {
 		{"日志列表", http.MethodPost, "/api/v2/observe/logs/query", `{"cluster_id":"c1","since":"1h"}`, list, http.StatusForbidden},
 		{"日志列表按关键词", http.MethodPost, "/api/v2/observe/logs/query", `{"cluster_id":"c1","since":"1h","query":"` + logstation.Word + `"}`, list, http.StatusForbidden},
 		{"柱图按关键词", http.MethodGet, "/api/v2/observe/logs/histogram?" + query, "", list, http.StatusForbidden},
-		{"日志页那句结论按关键词", http.MethodGet, "/api/v2/insights/logs?" + query, "", headline, http.StatusForbidden},
 		{"柱图", http.MethodGet, "/api/v2/observe/logs/histogram?cluster_id=c1&since=1h", "", list, 0},
-		{"日志页那句结论", http.MethodGet, "/api/v2/insights/logs?cluster_id=c1&since=1h", "", headline, 0},
 	}
 	for _, e := range entries {
 		for level := middleware.RoleMember; level <= middleware.RoleAdmin; level++ {

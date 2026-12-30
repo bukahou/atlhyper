@@ -24,6 +24,7 @@ export interface Row {
   after?: ReactNode; // 展开在这一行下面的内容
   note?: ReactNode; // 各列下面另起一行的一句话，从第二列写起
   dim?: boolean; // 停用着的：字暗一点
+  selected?: boolean; // 点一行在旁边看它的表：现在看的是不是这一行（不给 = 这张表不选行）
 }
 
 /** dense：列多、放在半宽卡片里时收紧列距，免得最后几列被挤到要横着滚才看得到 */
@@ -42,10 +43,10 @@ export function Table({ columns, rows, label, dense }: { columns: Column[]; rows
         </div>
         {rows.map((r) => {
           const cells = [...columns.map((c) => cell(c, r.cells[c.key])), r.note ? <span key="note" className="tr-note">{r.note}</span> : null];
-          const cls = `tr${r.open ? " open" : ""}${r.dim ? " dim" : ""}`;
+          const cls = `tr${r.open || r.selected ? " open" : ""}${r.dim ? " dim" : ""}`;
           let line: ReactNode;
           if (r.href) line = <UiLink href={r.href} className={cls}>{cells}</UiLink>;
-          else if (r.onClick) line = <button type="button" className={`${cls} tr-btn`} onClick={r.onClick} aria-expanded={r.after !== undefined ? !!r.open : undefined}>{cells}</button>;
+          else if (r.onClick) line = <button type="button" className={`${cls} tr-btn`} onClick={r.onClick} aria-expanded={r.after !== undefined ? !!r.open : undefined} aria-pressed={r.selected}>{cells}</button>;
           else line = <div className={cls} role="row">{cells}</div>;
           return (
             <div key={r.key} style={{ display: "contents" }}>

@@ -51,48 +51,25 @@ type DomainSLOResponseV2 struct {
 	Status      string          `json:"status"`           // healthy / warning / critical / unknown（按目标窗口）
 	// ErrorBudgetRemaining 目标窗口里剩余的错误预算（百分比，超支时为负、下限 -100）；TargetSummary 为 null 时为 null
 	ErrorBudgetRemaining *float64 `json:"errorBudgetRemaining"`
-	// 状态条（按目标判）：最近 24 小时每小时一格、最近 7 天每 6 小时一格（ClickHouse 只留 7 天）
-	Bars24h []slo.Bar `json:"bars24h"`
-	Bars7d  []slo.Bar `json:"bars7d"`
+	// Bars7d 状态条（按目标判）：最近 7 天每 6 小时一格（ClickHouse 只留 7 天）
+	Bars7d []slo.Bar `json:"bars7d"`
 	// Coverage 查看窗口的读数（Summary）纳入了哪几个后端；Agent 没带样本情况（旧版）或这一档没采到时为 null（不知道）
 	Coverage *SLOBackendCoverage `json:"coverage"`
 	// TargetCoverage 目标窗口的读数（TargetSummary、达标与否、预算）纳入了哪几个后端；不知道时为 null
 	TargetCoverage *SLOBackendCoverage `json:"targetCoverage"`
 	// BurnCoverage 各档燃烧率（Budget.BurnRates）纳入了哪几个后端，按档从短到长；只列知道的档
 	BurnCoverage []SLOBackendCoverage `json:"burnCoverage"`
-}
-
-// 后端没算进读数的原因（SLOMissingBackend.Reason）
-const (
-	SLOBackendZeroTraffic = "zero_traffic" // 这段时间有它的样本，请求数没有增加（看到了零流量）
-	SLOBackendNoSamples   = "no_samples"   // 这段时间一个样本都没有（没采到）
-)
-
-// 读数的口径（SLOBackendCoverage.Basis）
-const (
-	SLOBasisAllBackends      = "all_backends"      // 应有的后端都看到了（没算进的只是没有请求）：读数就是整个入口的
-	SLOBasisObservedBackends = "observed_backends" // 有后端一个样本都没有：读数只是已观测的后端的，⛔ 不能当成整个入口安全
-)
-
-// SLOBackendCoverage 一档窗口里入口的读数纳入了几个后端（计算规则不变：按出现的后端合起来算，这里只说明算进了谁）
-type SLOBackendCoverage struct {
-	Window string `json:"window"` // 1h / 6h / 24h / 3d / 7d
-	// Included 这段时间有请求、算进读数的后端个数
-	Included int `json:"included"`
-	// Expected 入口背后应有的后端个数（路由映射里这个域名的后端，与入口读数合并的是同一组）
-	Expected int `json:"expected"`
-	// Missing 没算进读数的后端与原因（没有时为空）
-	Missing []SLOMissingBackend `json:"missing"`
-	// Basis 读数的口径（SLOBasis*）
-	Basis string `json:"basis"`
-	// Unattributed 这段时间有请求、但不在任何入口路由里的后端个数（归不到域名，不算进任何入口）
-	Unattributed int `json:"unattributed"`
-}
-
-// SLOMissingBackend 一个没算进读数的后端
-type SLOMissingBackend struct {
-	ServiceKey string `json:"serviceKey"`
-	Reason     string `json:"reason"` // SLOBackend*
+	// Missed 没达标的是哪几项（SLOMissed*）；都在目标内、或还不下结论时为空
+	Missed []string `json:"missed"`
+	// MissedBackends 合起来都在目标内、入口却没达标时：是背后的哪几个服务没达标
+	MissedBackends []string   `json:"missedBackends"`
+	Outlook        SLOOutlook `json:"outlook"`
+	// ErrorsFrom 目标窗口里出错的请求大半来自一个后端服务时给（有两个以上后端才说得上）
+	ErrorsFrom *SLOErrorsFrom `json:"errorsFrom"`
+	// LowTraffic 目标窗口里的请求太少，百分比容易失真
+	LowTraffic bool `json:"lowTraffic"`
+	// Probe 从集群外面打开它的结果；没有探测它（通配的网址）、或这一次没取到时为 null（见 SLODomainsResponseV2.Probes）
+	Probe *ProbeItem `json:"probe"`
 }
 
 // SLOHostValue 某个入口的一个数（预算最紧、最慢的入口）
@@ -103,14 +80,17 @@ type SLOHostValue struct {
 
 // ServiceSLO 后端服务级别的 SLO 数据（Metrics 的实际数据来源）
 type ServiceSLO struct {
-	ServiceKey  string      `json:"serviceKey"`         // Traefik service key (namespace-name-port@kubernetes)
-	ServiceName string      `json:"serviceName"`        // 服务名称
-	ServicePort int         `json:"servicePort"`        // 服务端口
-	Namespace   string      `json:"namespace"`          // 命名空间
-	Paths       []string    `json:"paths"`              // 使用该服务的路径列表
-	IngressName string      `json:"ingressName"`        // IngressRoute/Ingress 名称
-	Current     *SLOMetrics `json:"current"`            // 查看窗口里的指标；这段时间没有请求时为 null
-	Previous    *SLOMetrics `json:"previous,omitempty"` // 查看窗口的上一周期（用于对比）
+	ServiceKey  string   `json:"serviceKey"`  // Traefik service key (namespace-name-port@kubernetes)
+	ServiceName string   `json:"serviceName"` // 服务名称
+	ServicePort int      `json:"servicePort"` // 服务端口
+	Namespace   string   `json:"namespace"`   // 命名空间
+	Paths       []string `json:"paths"`       // 使用该服务的路径列表
+	IngressName string   `json:"ingressName"` // IngressRoute/Ingress 名称
+	// PageNamespace / PageService 服务页认的名字（与链路里的服务是同一个时是链路里的）；只有 SLO 页的响应才填
+	PageNamespace string      `json:"pageNamespace"`
+	PageService   string      `json:"pageService"`
+	Current       *SLOMetrics `json:"current"`            // 查看窗口里的指标；这段时间没有请求时为 null
+	Previous      *SLOMetrics `json:"previous,omitempty"` // 查看窗口的上一周期（用于对比）
 	// TargetSummary 目标窗口里的指标（达标与否、预算按它算）；没有请求或没采到时为 null
 	TargetSummary *SLOMetrics    `json:"targetSummary"`
 	Target        *SLOTargetSpec `json:"target"`           // 该服务的 SLO 目标（就是所在域名的目标）
@@ -127,8 +107,9 @@ type SLODomainsResponseV2 struct {
 	// WindowOptions 改目标时可选的滚动窗口天数（与保存时的校验同一份）
 	WindowOptions []int `json:"windowOptions"`
 	// Window 这次统计用的那一档窗口；WindowNote 顶栏的时间范围对不上时怎么换的（slo.WindowRounded / WindowCustom，对得上为空串）
-	Window     string `json:"window"`
-	WindowNote string `json:"windowNote"`
+	Window     string    `json:"window"`
+	WindowNote string    `json:"windowNote"`
+	Probes     SLOProbes `json:"probes"`
 }
 
 // SLOWindowOptions 允许的滚动窗口天数（每一项都要有 Agent 预先算好的同样长的一档，见 slomodel.TargetWindow）

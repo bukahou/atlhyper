@@ -104,8 +104,8 @@ test.describe("英文", () => {
         ["加成员", paths.settings("members"), (t) => t.ui.members.addMembers],
         ["新建服务账号", paths.settings("members"), (t) => t.ui.members.newServiceAccount],
         ["登记集群", paths.settings("clusters"), (t) => t.ui.clusters.register],
-        ["改 SLO 目标", paths.slo(), (t) => t.ui.slo.target.edit],
-        ["改探测", paths.slo(), (t) => t.ui.slo.probes.edit],
+        ["改 SLO 目标", paths.slo(HOST), (t) => t.ui.slo.target.edit],
+        ["改探测", paths.slo(HOST), (t) => t.ui.slo.probes.edit],
       ] as [string, string, (t: ReturnType<typeof getTranslations>) => string][]) {
         test(`弹窗：${name}`, async ({ page, app, backend, t }) => {
           backend.on("GET /api/v2/probes/config", { items: [{ host: HOST, path: "/", expect: "2xx", intervalSeconds: 60, failAfter: 3, configured: true, updatedBy: "alice", updatedAt: ago(HOUR) }], options: { expects: ["2xx", "2xx_3xx"], intervalMin: 30, intervalMax: 3600, failAfterMin: 1, failAfterMax: 10 } });

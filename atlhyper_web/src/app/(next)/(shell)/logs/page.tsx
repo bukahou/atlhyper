@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 日志（/logs）：出现最多的几种错误、搜索与筛选、每个时段的条数（按级别叠）、左侧的分布、日志正文（要 logs.read）。
+ * 日志（/logs）：搜索在最上面，级别的条数就是筛选，一条细柱图（拖一段只看那一段），左边按服务、来源筛，日志正文（要 logs.read）从第一屏就开始。
+ * 出现最多的错误只有一行，没有错误时不出现。
  * 时间范围跟顶栏；地址里带了 ?from=&to= 时只看那一段（不跟顶栏，见 usePageRange）：列表不刷新，展开与往前翻都在这一段里，没有暂停。
  * 筛选只在后端做（后端一次只接受一个级别、一个服务）。
  * 列表实时刷新；展开一行或往前翻时暂停：时间窗固定成后端给的这一页的起止，往前翻的页都在同一段时间里，集群、筛选或时间范围一变就回到实时
@@ -11,14 +12,12 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
-import { insightQuery } from "@/queries/insight";
 import { logHistogramQuery, logPagesQuery } from "@/queries/observe-logs";
-import { InsightLine } from "@/ui/insight/InsightLine";
 import { uiRangeParams, uiRangeWindow } from "@/ui/hooks/useUiRange";
 import { useNow } from "@/ui/hooks/useNow";
 import { usePageRange } from "@/ui/hooks/usePageRange";
@@ -26,22 +25,19 @@ import { crossesDays } from "@/ui/format/time";
 import { paths } from "@/ui/paths";
 import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
 import { Chip } from "@/ui/primitives/basic";
-import { Icon } from "@/ui/primitives/icons";
-import { PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { LEVEL_PARAM, LogFacets } from "./_parts/LogFacets";
-import { LogHistogram } from "@/ui/logs/LogHistogram";
-import { LogsOf } from "@/ui/logs/LogsOf";
+import { LEVEL_PARAM, LogFacets, type LogSource } from "./_parts/LogFacets";
+import { LogLevels, LogSearch } from "./_parts/LogFilters";
+import { LogStrip } from "@/ui/logs/LogStrip";
 import { apmServiceSeriesQuery } from "@/queries/observe-apm";
 import { Sparkline } from "@/ui/charts/Sparkline";
 import { fill } from "@/ui/format/template";
 import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
-import { viewErrorCode, notFetched } from "@/lib/view-error";
+import { notFetched } from "@/lib/view-error";
 import { LogList } from "./_parts/LogList";
 import { MachineLogs } from "./_parts/MachineLogs";
 import { TopErrors } from "./_parts/TopErrors";
-import { AskButton } from "@/ui/ask/AskButton";
 import { activePin, keptPin, listSpan, logListView, moreAfterPinStep, pauseStep, pinScope, type LogPin, type PauseStep } from "@/ui/logs/log-pause";
 import { useLockText } from "@/ui/hooks/useLockText";
 
@@ -66,6 +62,8 @@ function ClusterLogs() {
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
+  const [kind, setKind] = useState<LogSource>("");
+  const router = useRouter();
   const [service, setService] = useState("");
   // 从服务详情点「看日志」过来时（?service=）先按那个服务筛
   useInitialParam("service", setService);
@@ -83,6 +81,7 @@ function ClusterLogs() {
     ...(level ? { severities: [LEVEL_PARAM[level]] } : {}),
     ...(service ? { services: [service] } : {}),
     ...(namespace ? { namespace } : {}),
+    ...(kind ? { kind } : {}),
     ...(env !== null ? { env } : {}),
     ...(envGroup ? { envGroup } : {}),
   };
@@ -127,93 +126,53 @@ function ClusterLogs() {
   const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
   const compareScope = { ...(namespace ? { namespace } : {}), ...(env !== null ? { env } : {}) };
   const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams, compareScope), enabled: compareOn && clusterId !== "" });
-  // 那句结论与柱图同一组筛选（后端按同一组参数现查，落到同一份缓存）；跟着柱图一起刷新，两处的条数才对得上
-  const insightFilter = {
-    ...(search && canSearch ? { query: search } : {}),
-    ...(level ? { level: LEVEL_PARAM[level] } : {}),
-    ...(service ? { service } : {}),
-    ...(namespace ? { namespace } : {}),
-    ...(env !== null ? { env } : {}),
-    env_group: envGroup ?? "",
-  };
-  const insight = useQuery({ ...insightQuery("logs", clusterId, "", !histogram.isPending, uiRangeParams(range), insightFilter), refetchInterval: false, staleTime: 0 });
-  const { refetch: refetchInsight } = insight;
-  const chartAt = histogram.dataUpdatedAt;
-  const lastChartAt = useRef(0);
-  useEffect(() => {
-    // 第一份由上面的 enabled 取；之后柱图每换一份，结论跟着取一次
-    if (chartAt > 0 && lastChartAt.current > 0 && chartAt !== lastChartAt.current) void refetchInsight();
-    lastChartAt.current = chartAt;
-  }, [chartAt, refetchInsight]);
+  // 说不出来、这段时间没有请求的不占地方
+  const p95 = compareOn && compare.data?.some((p) => p.p95Ms > 0) ? compare.data.map((p) => p.p95Ms) : undefined;
   const reset = (fn: () => void) => {
     fn();
     setPinned(null);
     moreAfterPin.current = null;
   };
-  const filtered = search !== "" || level !== "" || service !== "" || namespace !== "" || env !== null;
+  const filtered = search !== "" || level !== "" || kind !== "" || service !== "" || namespace !== "" || env !== null;
   const se = t.ui.services.env;
   return (
-    <main className="content">
-      <PageHeader className="c12" title={s.title} desc={s.desc} actions={<LogsOf machine="" />} />
+    <main className="content wide">
+      <LogSearch draft={draft} onDraft={setDraft} onSearch={() => reset(() => setSearch(draft.trim()))} label={searchLabel} disabled={!canSearch} />
       {pageRange && <FixedRangeBar from={pageRange.from} to={pageRange.to} backHref={paths.logs(service ? { name: service, namespace: namespace || undefined, env: null } : undefined)} />}
-      <InsightLine query={insight} />
+      <LogLevels histogram={histogram.data} level={level} onLevel={(v) => reset(() => setLevel(v))}>
+        {search && <Chip on onClick={() => reset(() => { setSearch(""); setDraft(""); })}>{fill(s.filters.searchChip, { q: search })} ✕</Chip>}
+        {service && <Chip on onClick={() => reset(() => setService(""))}>{fill(s.filters.chip, { label: s.filters.service, value: service })} ✕</Chip>}
+        {kind && <Chip on onClick={() => reset(() => setKind(""))}>{fill(s.filters.chip, { label: s.facets.sources, value: s.sources[kind] })} ✕</Chip>}
+        {namespace && <Chip on onClick={() => reset(() => setNamespace(""))}>{fill(s.filters.chip, { label: s.filters.namespace, value: namespace })} ✕</Chip>}
+        {env !== null && <Chip on onClick={() => reset(() => setEnv(null))}>{fill(s.filters.chip, { label: se.switchLabel, value: env || se.unlabeled })} ✕</Chip>}
+      </LogLevels>
+      <LogStrip query={histogram} withDate={withDate} onPick={({ from, to }) => router.push(paths.logs(service ? { name: service, namespace: namespace || undefined, env: null } : undefined, { from, to }))} />
+      {p95 && <CompareRow service={service} p95={p95} />}
       <TopErrors clusterId={clusterId} range={range} keepRange={pageRange ? { from: pageRange.from, to: pageRange.to } : {}} service={service} namespace={namespace} env={env} envGroup={envGroup} />
-      <section className="card pad c12 qbar">
-        <label className="ask-box">
-          <Icon name="search" />
-          <input
-            type="text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && reset(() => setSearch(draft.trim()))}
-            placeholder={searchLabel}
-            aria-label={searchLabel}
-            disabled={!canSearch}
-            autoComplete="off"
-          />
-          <AskButton>{s.ask}</AskButton>
-        </label>
-        {filtered && (
-          <div className="chips">
-            {search && <Chip on onClick={() => reset(() => { setSearch(""); setDraft(""); })}>{fill(s.filters.searchChip, { q: search })} ✕</Chip>}
-            {level && <Chip on onClick={() => reset(() => setLevel(""))}>{fill(s.filters.chip, { label: s.filters.level, value: s.levels[level] })} ✕</Chip>}
-            {service && <Chip on onClick={() => reset(() => setService(""))}>{fill(s.filters.chip, { label: s.filters.service, value: service })} ✕</Chip>}
-            {namespace && <Chip on onClick={() => reset(() => setNamespace(""))}>{fill(s.filters.chip, { label: s.filters.namespace, value: namespace })} ✕</Chip>}
-            {env !== null && <Chip on onClick={() => reset(() => setEnv(null))}>{fill(s.filters.chip, { label: se.switchLabel, value: env || se.unlabeled })} ✕</Chip>}
-          </div>
-        )}
-      </section>
-      <LogHistogram query={histogram} after={<CompareRow service={service} custom={!rangeParams.since} noTraces={compareOn && viewErrorCode(compare.error) === "not_found"} p95={compareOn ? compare.data?.map((p) => p.p95Ms) : undefined} />} />
       <LogFacets
         histogram={histogram.data}
         failed={histogram.isError ? (notFetched(histogram) ? t.ui.states.loadFailed : t.ui.states.noSnapshotShort) : ""}
-        level={level}
+        kind={kind}
         service={service}
         namespace={namespace}
         env={env}
-        onLevel={(v) => reset(() => setLevel(v))}
+        onKind={(v) => reset(() => setKind(v))}
         onService={(v) => reset(() => setService(v))}
         onNamespace={(v) => reset(() => setNamespace(v))}
         onServiceEnv={(svc, v) => reset(() => { setService(svc); setEnv(v); })}
       />
-      <LogList query={list} range={range} searching={search !== "" && canSearch} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} onClearFilters={filtered ? () => reset(() => { setSearch(""); setDraft(""); setLevel(""); setService(""); setNamespace(""); setEnv(null); }) : undefined} />
+      <LogList query={list} range={range} searching={search !== "" && canSearch} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} onClearFilters={filtered ? () => reset(() => { setSearch(""); setDraft(""); setLevel(""); setKind(""); setService(""); setNamespace(""); setEnv(null); }) : undefined} />
     </main>
   );
 }
 
-/** 对照：选了服务时画它的 P95，和上面的直方图同一段时间（只是并排对照，不合并数据） */
-function CompareRow({ service, custom, noTraces, p95 }: { service: string; custom: boolean; noTraces: boolean; p95: number[] | undefined }) {
+/** 选了服务时对照它的 P95，和上面的柱图同一段时间（只是并排对照，不合并数据） */
+function CompareRow({ service, p95 }: { service: string; p95: number[] }) {
   const { t } = useI18n();
-  const c = t.ui.logs.compare;
-  let body: string | null = null;
-  if (!service) body = c.pick;
-  else if (custom) body = c.custom;
-  else if (noTraces) body = fill(c.noTraces, { service });
-  else if (p95 && p95.every((v) => v === 0)) body = fill(c.empty, { service });
   return (
-    <div className="alignrow">
-      <span>{body ?? fill(c.title, { service })}</span>
-      {body === null && p95 && <Sparkline values={p95} />}
+    <div className="c12 alignrow">
+      <span>{fill(t.ui.logs.compare, { service })}</span>
+      <Sparkline values={p95} />
     </div>
   );
 }

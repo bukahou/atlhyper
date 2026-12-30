@@ -13,8 +13,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"net/http"
 
-	"AtlHyper/atlhyper_master_v2/probes"
-
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -229,7 +227,7 @@ func (r *Router) registerRoutes() {
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/metrics/pods/{namespace}/{name}/series", podSeriesH.Pod)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series", podSeriesH.Workload)
 
-	r.route(mGet, pSLORead, "/api/v2/slo/domains/v2", sloH.DomainsV2) // V2: 按真实域名
+	r.agentRoute(mGet, pSLORead, "/api/v2/slo/domains/v2", sloH.DomainsV2) // 按真实域名，带着从外面打开的结果
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/history", sloH.DomainHistory)
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/errors", sloH.DomainErrors)
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/latency", sloH.LatencyDistribution)
@@ -237,7 +235,6 @@ func (r *Router) registerRoutes() {
 	r.registerEnvironmentRoutes()
 	r.registerMachineRoutes(nodeMetricsH)
 	probesH := handler.NewProbesHandler(r.probes)
-	r.agentRoute(mGet, pSLORead, "/api/v2/probes", probesH.List)
 	r.route(mGet, pSLORead, "/api/v2/probes/config", probesH.Config)
 	r.agentRoute(mGet, pSLORead, "/api/v2/probes/{host}/series", probesH.Series)
 	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/config/{host}", "update", database.AuditResourceProbeTarget, probesH.SetConfig)
@@ -259,7 +256,8 @@ func (r *Router) registerRoutes() {
 	r.agentRoute(mPost, pTracesRead, "/api/v2/observe/services/{namespace}/{name}/conformance/recheck", conformanceH.Recheck)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/conformance", conformanceH.List)
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/{name}/series", observeH.APMServiceSeries)
-	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", handler.WithFromTo(observeH.TracesOverview))
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations", handler.WithFromTo(observeH.TracesOperations))
+	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations/latency", handler.WithFromTo(observeH.OperationLatency))
 	// AI 应用（S5）：汇总是聚合（0 级）；单次调用的步骤与 token 是链路内容（1 级）；提示词和回答要 genai.content.read 并记审计
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/genai/uses", observeH.GenAIUses)
 	// 服务的运行时（S2）：服务自己上报的运行时指标，聚合值（0 级）
@@ -306,7 +304,8 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mGet, pGenAIContent, "/api/v2/genai/calls/{traceId}/{spanId}/content", "read", "genai_content", observeH.GenAIContent)
 	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces", handler.WithFromTo(observeH.TracesList))
 	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces/{id}", observeH.TracesDetail)
-	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces/correlations", handler.WithFromTo(observeH.TracesCorrelations)) // 返回属性值
+	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces/operations/requests", handler.WithFromTo(observeH.OperationRequests)) // 返回链路编号
+	r.agentRoute(mGet, pTracesRead, "/api/v2/observe/traces/correlations", handler.WithFromTo(observeH.TracesCorrelations))       // 返回属性值
 
 	r.route(mGet, pCommandsRead, "/api/v2/commands/{id}", commandH.GetStatus)
 
@@ -347,8 +346,11 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pClusterRead, "/api/v2/resources/counts", handler.NewResourceCountsHandler(r.service).Get)
 
 	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同
-	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Platform: r.platform, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups, Probes: probeListSource(r.probes)}), observeH)
+	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Platform: r.platform, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups}), observeH)
 	r.route(mGet, pClusterRead, "/api/v2/overview/brief", handler.NewOverviewBriefHandler(insight.NewBriefer(r.service)).Brief)
+	homeH := handler.NewOverviewHomeHandler(r.service)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/overview/apps", homeH.Apps)
+	r.route(mGet, pMetricsRead, "/api/v2/overview/machines", homeH.Machines)
 	r.route(mGet, pClusterRead, "/api/v2/search", handler.NewSearchHandler(r.service).Search)
 	for _, ir := range []struct {
 		scope string
@@ -360,10 +362,7 @@ func (r *Router) registerRoutes() {
 		{insight.ScopeServices, pAPMSummaryRead},
 		{insight.ScopeService, pAPMSummaryRead},
 		{insight.ScopeMap, pAPMSummaryRead},
-		{insight.ScopeLogs, pLogsStatsRead},
-		{insight.ScopeTraces, pAPMSummaryRead},
 		{insight.ScopeSLO, pSLORead},
-		{insight.ScopeSLODomain, pSLORead},
 		{insight.ScopeIncidents, pAIOpsRead},
 		{insight.ScopeTrace, pTracesRead},
 		{insight.ScopeCapacity, pMetricsRead},
@@ -492,12 +491,4 @@ func (r *Router) registerRoutes() {
 	} else {
 		r.route(mGet, pGitHubStatusRead, "/api/github/connection", settingsHandler.GitHubNotConfigured)
 	}
-}
-
-// probeListSource 没接探测时为 nil（SLO 结论不说证书），不把空的 probes.Probes 包成非空接口
-func probeListSource(p probes.Probes) insight.ProbeListSource {
-	if p == nil {
-		return nil
-	}
-	return p
 }

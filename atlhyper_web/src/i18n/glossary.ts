@@ -130,6 +130,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "代码来源", en: "code source", strict: true },
   { zh: "容量", en: "capacity" },
   { zh: "错误预算", en: "error budget", strict: true },
+  { zh: "还能错多少", en: "error budget left", also: ["error budget"], strict: true, note: "SLO 页的中文叫法；英文、日文用各自习惯的说法" },
   { zh: "目标窗口", en: "SLO window", also: ["window"], avoid: ["target window"], strict: true },
   { zh: "对外入口 / 对外的域名", en: "public domain" },
   { zh: "从外面打不开", en: "won’t open from outside" },

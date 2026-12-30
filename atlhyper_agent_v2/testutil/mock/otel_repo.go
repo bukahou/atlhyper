@@ -43,7 +43,8 @@ func (m *OTelSummaryRepository) GetMetricsSummary(ctx context.Context) (monitore
 // TraceQueryRepository mock
 type TraceQueryRepository struct {
 	ListTracesFn             func(ctx context.Context, service string, scope apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
-	ListProblemTracesFn      func(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.TraceSummary, error)
+	OperationLatencyFn       func(ctx context.Context, p command.QueryTracesParams, since time.Duration) ([]apm.RequestStats, error)
+	OperationRequestsFn      func(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.OperationRequest, error)
 	GetTraceDetailFn         func(ctx context.Context, traceID string) (*apm.TraceDetail, error)
 	ListServicesFn           func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error)
 	GetTopologyFn            func(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error)
@@ -71,11 +72,18 @@ func (m *TraceQueryRepository) ListTraces(ctx context.Context, service string, s
 	return []apm.TraceSummary{}, nil
 }
 
-func (m *TraceQueryRepository) ListProblemTraces(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.TraceSummary, error) {
-	if m.ListProblemTracesFn != nil {
-		return m.ListProblemTracesFn(ctx, p, limit, since)
+func (m *TraceQueryRepository) OperationLatency(ctx context.Context, p command.QueryTracesParams, since time.Duration) ([]apm.RequestStats, error) {
+	if m.OperationLatencyFn != nil {
+		return m.OperationLatencyFn(ctx, p, since)
 	}
-	return []apm.TraceSummary{}, nil
+	return []apm.RequestStats{}, nil
+}
+
+func (m *TraceQueryRepository) OperationRequests(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.OperationRequest, error) {
+	if m.OperationRequestsFn != nil {
+		return m.OperationRequestsFn(ctx, p, limit, since)
+	}
+	return []apm.OperationRequest{}, nil
 }
 
 func (m *TraceQueryRepository) GetTraceDetail(ctx context.Context, traceID string) (*apm.TraceDetail, error) {

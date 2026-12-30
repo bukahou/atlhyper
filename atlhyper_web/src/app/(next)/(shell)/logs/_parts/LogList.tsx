@@ -16,7 +16,7 @@ import type { LogEntry, LogQueryResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { fill } from "@/ui/format/template";
-import { grouped } from "@/ui/format/number";
+import { grouped, msText } from "@/ui/format/number";
 import { Btn, Skeleton, Tag } from "@/ui/primitives/basic";
 import { containerLogsNote, listHint, rowTimes } from "@/ui/logs/list-hint";
 import { logLevelTone } from "@/ui/logs/log-level";
@@ -26,6 +26,9 @@ import { Locked, NeedText } from "@/ui/states/Locked";
 import type { UiRange } from "@/ui/hooks/useUiRange";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
+/** 正文里已经写着路径的不再写一遍 */
+const pathToAdd = (e: LogEntry) => (e.request?.path && !e.body.includes(e.request.path) ? e.request.path : "");
+
 function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onToggle: () => void; withDate: boolean }) {
   const { t } = useI18n();
   const s = t.ui.logs;
@@ -33,11 +36,13 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
   const attrs = Object.entries(e.attributes ?? {});
   return (
     <>
-      <button type="button" className={`logrow${open ? " open" : ""}${withDate ? " dated" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
+      <button type="button" className={`logrow lv-${e.level}${open ? " open" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
+        <i role="img" aria-label={s.levels[e.level] ?? e.severity} title={s.levels[e.level] ?? e.severity} />
         <span className="num">{rowTime(e.timestamp, withDate, true)}</span>
-        <Tag tone={logLevelTone(e.level)}>{s.levels[e.level] ?? e.severity}</Tag>
         {e.serviceName ? <ServiceName name={e.serviceName} namespace={logNamespace(e)} environment={logEnvironment(e)} small /> : <span className="mono mut">{logSource(e)}</span>}
-        <code>{e.body}</code>
+        <code>{e.body}{pathToAdd(e) && <small> {pathToAdd(e)}</small>}</code>
+        <span className={`req${e.request?.failed ? " crit" : ""}`}>{e.request && [e.request.method, e.request.status].filter(Boolean).join(" ")}</span>
+        <span className="took">{e.request?.durationMs != null && msText(e.request.durationMs, t.ui.services.units)}</span>
       </button>
       {open && (
         <div className="logdetail">
@@ -45,6 +50,7 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
             rows={[
               [s.fields.time, <span key="t" className="mono">{times.local}</span>],
               [s.fields.timeUtc, <span key="u" className="mono mut2">{times.utc}</span>],
+              [s.fields.level, <Tag key="l" tone={logLevelTone(e.level)}>{s.levels[e.level] ?? e.severity}</Tag>],
               [s.fields.service, <span key="s" className="mono">{e.serviceName || "—"}</span>],
               ...logOrigin(e).map(([field, value]): [string, React.ReactNode] => [s.fields[field], <span key={field} className="mono">{value}</span>]),
               [s.fields.scope, <span key="c" className="mono">{e.scopeName || "—"}</span>],
@@ -121,7 +127,7 @@ export function LogList({
   // 后端不再给下一页、而这段时间里还有更多：到了能翻的上限
   const capped = last !== undefined && last.nextOffset == null && rows.length < total;
   return (
-    <section className="card c9" style={{ "--svc": `${serviceColumn(rows, identityOf)}ch` } as CSSProperties}>
+    <section className={`card c9 loglist${rows.some((e) => e.request) ? "" : " plain"}`} style={{ "--svc": `${serviceColumn(rows, identityOf)}ch` } as CSSProperties}>
       <header className="card-hd">
         <h2>{s.list.title}</h2>
         <span>{listHint({ total, shown: rows.length, pausedTo: paused === null ? null : rowTime(paused, withDate) }, s.list)}</span>

@@ -23,3 +23,18 @@
   .step-name{padding-left:calc(var(--depth,0)*8px)} .step-detail{padding-left:16px}
 }
 .op{display:flex;align-items:center;gap:10px;min-width:0} .op .svc{flex:none;max-width:45%} .op .mono{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 接口清单与点开的一行 */
+.op-desc{flex:0 1 auto;font-size:13px;color:var(--fg2)} .op-filters{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 20px} .op-filters select{width:auto;height:28px;font-size:12.5px}
+.op-cut{padding:10px 16px;border-top:1px solid var(--line)}
+.op-open{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px 32px;align-items:start;padding:14px 16px 16px;background:var(--raised)} .op-open > div{min-width:0} .op-open .btn{margin-top:12px}
+.op-open h3{display:flex;flex-wrap:wrap;gap:2px 12px;margin-bottom:6px;font-size:12.5px;font-weight:400;color:var(--fg2)} .op-open h3 button{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer} .op-open h3 small{font-size:12px;color:var(--fg3)}
+.spread{display:flex;gap:4px;height:92px;max-width:760px} .spread button{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;padding:0;background:none;border:0;border-radius:3px;cursor:pointer} .spread button:disabled{cursor:default}
+.spread u{display:block;width:100%;min-height:3px;border-radius:3px;background:var(--fg3);opacity:.6} .spread button:disabled u{min-height:0} .spread .slow u{background:var(--warn);opacity:.9} .spread button:not(:disabled):hover,.spread .on{background:var(--hover)} .spread .on u{opacity:1}
+.spread-ax{display:flex;justify-content:space-between;gap:12px;max-width:760px;margin-top:5px;font:400 11.5px var(--f-mono);color:var(--fg3)}
+.op-requests{list-style:none;margin:0 0 12px;padding:0} .op-requests a{display:grid;grid-template-columns:max-content minmax(72px,max-content) minmax(0,1fr) max-content;align-items:center;gap:14px;min-height:28px;padding:0 6px;border-radius:6px} .op-requests a:hover{background:var(--hover)} .op-requests a > :nth-child(2){text-align:right} .op-requests em{font-style:normal;font-size:12.5px;color:var(--accent)}
+.op-compare{max-width:760px;margin-top:14px} .op-compare .legend{margin-bottom:8px} .op-compare div > .mono{display:block;margin-top:10px;overflow-wrap:anywhere}
+@media(max-width:1100px){.op-open{grid-template-columns:minmax(0,1fr)}}
+/* 手机上一个接口占两行：上面是谁、慢的、失败，下面是接口名；别的几列点开看 */
+@media(max-width:640px){.op-table .tbl{min-width:0;--cols:minmax(0,1fr) minmax(84px,max-content) minmax(48px,max-content)!important} .op-table .tr{gap:2px 12px;padding:8px 12px}
+  .op-table .tr > :nth-child(3),.op-table .tr > :nth-child(4),.op-table .tr > :nth-child(7),.op-table .tr > :nth-child(8),.op-table .tr.th > :nth-child(2){display:none}
+  .op-table .tr > :nth-child(2){grid-row:2;grid-column:1/-1} .op-table .tr .op{flex-wrap:wrap} .op-table .tr .op .mono{white-space:normal;overflow-wrap:anywhere} .op-open{padding:12px}}

@@ -26,7 +26,7 @@ export function MachineLogFacets({ page, level, origin, onLevel, onOrigin }: {
   const digits = longestNumber([...counts, ...(page?.origins ?? []).map((o) => o.count)]);
   return (
     <section className="card pad c3 facets" style={{ "--digits": digits } as CSSProperties}>
-      <h3>{s.facets.levels}</h3>
+      <h3>{s.filters.level}</h3>
       {!page && <Skeleton width="60%" />}
       {page && LEVELS.map((k, i) => <Facet key={k} label={s.levels[k]} count={counts[i]} max={Math.max(...counts)} tone={logLevelTone(k)} on={level === k} onClick={() => onLevel(level === k ? "" : k)} />)}
       {page && LOG_SOURCES.map((source) => <Origins key={source} source={source} page={page} origin={origin} onOrigin={onOrigin} />)}

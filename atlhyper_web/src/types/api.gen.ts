@@ -956,23 +956,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/probes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 从外面看：每个对外域名现在打不打得开、最近 24 小时每半小时的状态、最近一次的耗时与证书（状态与标签由后端判） */
-        get: operations["listProbes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/probes/config": {
         parameters: {
             query?: never;
@@ -2828,8 +2811,42 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 总览简报（状态、标题与正文、建议的问题、请求量 / 错误率 / P95 / 风险分四个数与最近 1 小时的曲线），按规则生成 */
+        /** 总览简报（状态、标题与正文、建议的问题、对外请求 / 失败 / P95 三个数、值得看一眼的），按规则生成 */
         get: operations["getOverviewBrief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/overview/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 总览上的应用：一个应用在一组环境里一行，每秒请求、P95、好不好（快照里最近几分钟的） */
+        get: operations["getHomeApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/overview/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 总览上的机器：K8s 节点与不在 K8s 里的机器一起，CPU、内存、主磁盘的用量 */
+        get: operations["getHomeMachines"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3042,15 +3059,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/observe/traces/overview": {
+    "/api/v2/observe/traces/operations": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 链路页顶上的四个数（某个服务在这个时间窗的请求数、出错占比、P95、最慢的一段）；默认 15 分钟读快照，其余经指令通道 */
-        get: operations["getTracesOverview"];
+        /** 链路页的接口清单：每个接口几次、一般多久、慢的多久、失败占比、一共占了多少时间，占用时间多的在前；与服务详情的接口表是同一批数 */
+        get: operations["listTraceOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/traces/operations/latency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个接口的请求各花了多久：十几根柱子，P95 起的标慢 */
+        get: operations["getOperationLatency"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/traces/operations/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个接口最慢的几个请求与失败的几个；给了 min_ms 与 max_ms 时只给那一段耗时里最慢的几个。耗时是它自己那一段的，不是整条链路的 */
+        get: operations["listOperationRequests"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4099,23 +4150,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/insights/logs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗也不带筛选时用快照的日志摘要（只数应用日志；错误最多的服务按全部环境算），给了时间窗或带了任何一项筛选时按窗口与筛选统计（与柱图同一组参数）、不点名服务；标题带 span） */
-        get: operations["getLogsInsight"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/insights/incidents": {
         parameters: {
             query?: never;
@@ -4157,25 +4191,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** SLO 页顶上那句结论（没达标 / 告警几个入口、最差的是谁、预算最紧与 P95 最慢的入口） */
+        /** SLO 页最上面那一句（几个网址达标、没达标的最差是谁、从外面打不开的、照现在的速度谁最先用完、证书快到期的） */
         get: operations["getSLOInsight"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/insights/slo.domain": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** SLO 页选中的一个入口下方那句说明（哪一项没达标、错误预算还剩多少或多久用完、请求太少时提醒百分比失真） */
-        get: operations["getSLODomainInsight"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4210,23 +4227,6 @@ export interface paths {
         };
         /** 链路详情顶上那句结论（出错就说最早出错的那一段，否则说自身耗时最长的一段；与详情同一个查询、同一份缓存） */
         get: operations["getTraceInsight"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/insights/traces": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 链路页顶上那句结论（这个服务的请求有没有出错、P95、时间主要花在哪；不给时间窗时用快照，给了时按窗口现查；标题带 span） */
-        get: operations["getTracesInsight"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7866,7 +7866,6 @@ export interface components {
             status: "healthy" | "warning" | "critical" | "unknown";
             /** @description 目标窗口里剩余的错误预算（百分比，超支时为负、下限 -100）；targetSummary 为 null 时为 null */
             errorBudgetRemaining: number | null;
-            bars24h: components["schemas"]["SLOV2Bar"][];
             bars7d: components["schemas"]["SLOV2Bar"][];
             /** @description 查看窗口的读数（summary）纳入了哪几个后端；Agent 没带样本情况（旧版）、这一档没采到或读数退回了最近 5 分钟时为 null（不知道） */
             coverage: components["schemas"]["SLOV2SLOBackendCoverage"] | null;
@@ -7874,6 +7873,50 @@ export interface components {
             targetCoverage: components["schemas"]["SLOV2SLOBackendCoverage"] | null;
             /** @description 各档燃烧率（budget.burnRates）纳入了哪几个后端，按档从短到长；只列知道的档（旧版 Agent 时为空） */
             burnCoverage: components["schemas"]["SLOV2SLOBackendCoverage"][];
+            /** @description 没达标的是哪几项（按目标窗口，与 status 同一个判法）；都在目标内、或还不下结论时为空 */
+            missed: ("availability" | "latency")[];
+            /** @description 合起来两项都在目标内、入口却没达标时，是背后的哪几个服务没达标；其余时候为空 */
+            missedBackends: string[];
+            outlook: components["schemas"]["SLOOutlook"];
+            /** @description 目标窗口里出错的请求大半来自一个后端服务时给（有两个以上后端才说得上），否则为 null */
+            errorsFrom: components["schemas"]["SLOErrorsFrom"] | null;
+            /** @description 目标窗口里的请求太少，百分比容易失真 */
+            lowTraffic: boolean;
+            /** @description 从集群外面打开它的结果；没有探测它（通配的网址）、或这一次没取到（见 probes.unread）时为 null */
+            probe: components["schemas"]["ProbeItem"] | null;
+        };
+        /** @description 还能错几次、照现在的速度多久用完，都按目标窗口 */
+        SLOOutlook: {
+            /**
+             * @description lasts = 没在烧，照现在的速度目标窗口里用不完；exhausts = 在烧，seconds 之后用完；exhausted = 已经用完； no_room = 请求还少，一次都不能错；pace_unknown = 还有剩余，但这一轮没读到最近出错的快慢； too_early = 数据还太少；no_requests = 目标窗口里没有请求；not_collected = 这一轮没读到目标窗口的数据
+             * @enum {string}
+             */
+            code: "lasts" | "exhausts" | "exhausted" | "no_room" | "pace_unknown" | "too_early" | "no_requests" | "not_collected";
+            /**
+             * Format: int64
+             * @description 还能错几次；说不出来时为 0（看 code）
+             */
+            left: number;
+            /**
+             * Format: int64
+             * @description 已经用完时比允许的多错了几次
+             */
+            over: number;
+            /**
+             * Format: int64
+             * @description 只有 exhausts 才有，其余为 0
+             */
+            seconds: number;
+            /**
+             * @description 剩得多不多；说不出来时为 unknown
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "crit" | "unknown";
+        };
+        SLOErrorsFrom: {
+            namespace: string;
+            service: string;
+            pct: number;
         };
         /** @description 一档窗口里入口的读数纳入了几个后端。计算规则不变（某个后端没有请求时按出现的后端合起来算），这里只说明算进了谁； basis = observed_backends 时有后端这段时间一个样本都没有，读数只是已观测的后端的 */
         SLOV2SLOBackendCoverage: {
@@ -7921,10 +7964,24 @@ export interface components {
              * @enum {string}
              */
             windowNote: "" | "rounded" | "custom";
-            /** @description 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的 */
+            /** @description 要紧的在前：从外面打不开的、没达标的、达标的（各按错误预算剩得少的在前）、数据还太少的、这一轮没采到的、目标窗口里没有请求的。只有探测、没有请求的网址也各占一行 */
             domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
             summary: components["schemas"]["SLOV2SLOSummary"];
             windowOptions: number[];
+            probes: components["schemas"]["SLOProbes"];
+        };
+        /** @description 各行的 probe 从哪来 */
+        SLOProbes: {
+            /**
+             * @description 这一次没取到探测结果的原因（入口照列，各行的 probe 为 null）；取到了为空串
+             * @enum {string}
+             */
+            unread: "" | "offline" | "timeout" | "failed";
+            /**
+             * @description 探测结果为什么没有：no_otlp_endpoint = Station 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
+             * @enum {string}
+             */
+            reason: "" | "no_otlp_endpoint";
         };
         SLOV2SLOHostValue: {
             host: string;
@@ -7994,6 +8051,10 @@ export interface components {
             namespace: string;
             paths: string[];
             ingressName: string;
+            /** @description 服务页认的命名空间；说不出来时为空串 */
+            pageNamespace: string;
+            /** @description 服务页认的名字（与链路里的服务是同一个时是链路里的）；说不出来时为空串 */
+            pageService: string;
             /** @description 查看窗口里的指标；这段时间没有请求时为 null */
             current: components["schemas"]["SLOV2SLOMetrics"] | null;
             previous?: components["schemas"]["SLOV2SLOMetrics"] | null;
@@ -9931,16 +9992,6 @@ export interface components {
             contentTypeMatch: "same" | "different" | "unknown";
             /** @description 正常时的媒体类型；没有可比的为空串 */
             usualContentType: string;
-        };
-        ProbeList: {
-            items: components["schemas"]["ProbeItem"][];
-            barSeconds: number;
-            certWarnDays: number;
-            /**
-             * @description 探测结果为什么没有：no_otlp_endpoint = Agent 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
-             * @enum {string}
-             */
-            reason: "" | "no_otlp_endpoint";
         };
         ProbeSeriesPoint: {
             at: string;
@@ -12018,10 +12069,10 @@ export interface components {
             othersMore: number;
             /** @description 建议的问题（点了等于在提问框里问这句） */
             suggestions: components["schemas"]["InsightPhrase"][];
-            /** @description 平时那一块（四个数、对外 P95 的曲线）；有事件时为 null */
+            /** @description 平时那一块（三个数、值得看一眼的）；有事件时为 null */
             calm: components["schemas"]["BriefCalm"] | null;
             /** @description 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总） */
-            unavailable: ("signals" | "incidents" | "risk" | "incident_detail" | "investigation" | "slo" | "freshness" | "nodes" | "releases" | "services")[];
+            unavailable: ("signals" | "incidents" | "risk" | "incident_detail" | "investigation" | "slo" | "freshness" | "services")[];
         };
         BriefLead: {
             incident: components["schemas"]["AIOpsIncident"];
@@ -12036,9 +12087,8 @@ export interface components {
         BriefCalm: {
             /** @description 最近 7 天开始的事件几起（计划内的不算，与事件页同一个数）；没读到为 null */
             last7d: number | null;
-            /** @description 对外请求、失败的请求、对外的 P95、节点最高用量 */
+            /** @description 对外请求、失败的请求、对外的 P95 */
             kpis: components["schemas"]["BriefKPI"][];
-            curve: components["schemas"]["BriefCurve"];
             watch: components["schemas"]["BriefWatch"];
         };
         /** @description 不急但值得看一眼的几件：发布之后变差了还没好的服务、内存一直贴着上限的容器、有异常信号还没到开事件的对象、没达标的入口 */
@@ -12062,47 +12112,81 @@ export interface components {
         };
         BriefKPI: {
             /** @enum {string} */
-            key: "rps" | "failed" | "p95" | "node";
+            key: "rps" | "failed" | "p95";
             /** @description 没有数据为 null */
             value: number | null;
             /** @enum {string} */
-            unit: "rps" | "count" | "ms" | "percent";
-            /**
-             * @description 节点最高用量是哪一样；别的为空串
-             * @enum {string}
-             */
-            of: "" | "memory" | "disk";
+            unit: "rps" | "count" | "ms";
             /** @enum {string} */
             tone: "ok" | "warn" | "crit";
             note: components["schemas"]["InsightPhrase"];
         };
-        /** @description 对外的 P95 最近 1 小时 */
-        BriefCurve: {
+        /** @description 总览「应用」那张表：一个应用在一组环境里一行。有问题的在前，其次正式的，再按忙不忙 */
+        HomeApps: {
             window: components["schemas"]["DataWindow"];
-            minutes: string[];
-            /** @description 与 minutes 一一对应，缺的为 null */
-            p95Ms: (number | null)[];
-            /** @description 这一小时多在的范围（去掉两头）；点太少为 null */
-            usual: {
-                lowMs: number;
-                highMs: number;
-            } | null;
-            /** @description 明显高出去的那一处；没有为 null */
-            peak: {
-                /** Format: date-time */
-                at: string;
-                ms: number;
-                /** @description 高出范围几分钟 */
-                minutes: number;
-                /** @description 后来回到范围里了 */
-                back: boolean;
-            } | null;
-            /** @description 这一小时里的发布，最近的在前 */
-            releases: {
-                /** Format: date-time */
-                at: string;
+            /** @description 正常的服务一共几个（还说不准的不算） */
+            fine: number;
+            apps: components["schemas"]["HomeApp"][];
+        };
+        HomeApp: {
+            /** @description 应用名；说不出是哪个应用时为空串 */
+            app: string;
+            /** @description 跑在不在 K8s 里的机器上 */
+            outside: boolean;
+            /** @description 哪一组环境 */
+            envGroup: string;
+            /** @description 里面的服务写的环境名（空串 = 没有写） */
+            environments: string[];
+            /** @description 从收外面请求的排到被调的 */
+            services: {
+                namespace: string;
                 name: string;
+                environment: string;
+                status: components["schemas"]["ViewStatus"];
             }[];
+            /** @description 每秒从外面进来多少请求（同一个应用里互相调用的不算） */
+            rps: number;
+            /** @description 从外面进来的请求的 P95；几个服务都收外面的时取最慢的那个 */
+            p95Ms: number;
+            /** @description 收外面请求的是哪几个服务 */
+            entries: string[];
+            /**
+             * @description 最要紧的那个服务的颜色；全都还说不准时为 unknown
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 状态不正常的几个 */
+            troubled: number;
+            /** @description 还说不准的几个 */
+            unknown: number;
+        };
+        /** @description 总览「机器」那张表：K8s 节点与不在 K8s 里的机器一起列，有问题的在前 */
+        HomeMachines: {
+            machines: components["schemas"]["HomeMachine"][];
+            /** @description K8s 节点的指标没取到：没有列出来不等于没有 */
+            nodesMissing: boolean;
+        };
+        HomeMachine: {
+            name: string;
+            /** @description 不在 K8s 里的机器 */
+            outside: boolean;
+            /** @description 刚接上：CPU 要两次采样才算得出 */
+            cpuPending: boolean;
+            cpuPct: number | null;
+            memoryPct: number | null;
+            /** @description 主磁盘的用量 */
+            diskPct: number | null;
+            status: components["schemas"]["ViewStatus"];
+            /**
+             * @description 不在 K8s 里的机器有没有声音；K8s 节点为空串
+             * @enum {string}
+             */
+            state: "" | "ok" | "silent" | "off" | "unknown";
+            /**
+             * Format: date-time
+             * @description 从什么时候起没有声音
+             */
+            silentSince: string | null;
         };
         /** @description 来龙去脉里的一个时刻 */
         IncidentMoment: {
@@ -12644,32 +12728,84 @@ export interface components {
             /** @description 比例写在链路里，请求数、失败数已经按比例乘回去；为假时是与应用自己数的请求对出来的，请求数是收到的，比真的少 */
             scaled: boolean;
         };
-        TraceOverview: {
-            /** @description 应用只送来一部分链路时的说明；全送的、看不出来的为 null */
-            sampling: components["schemas"]["TraceSampling"] | null;
+        TraceOperations: {
+            /** @description 一共占用时间多的在前；多到列不完时只有前面的（total 是全部的个数） */
+            operations: components["schemas"]["TraceOperation"][];
+            total: number;
+            /** @description 有失败的几个 */
+            failed: number;
+            /** @description 比平时慢的几个 */
+            slow: number;
+            /** @description 这些接口是哪几个服务的，占用时间多的在前（一个服务的几个环境算一个） */
+            services: {
+                name: string;
+                namespace: string;
+                operations: number;
+            }[];
+            window: components["schemas"]["DataWindow"];
+        };
+        /** @description 一个服务的一个接口，只算它收到请求的那一段 */
+        TraceOperation: {
             service: string;
             namespace: string;
-            /** @description 汇总的是哪个环境的那一行（没报环境为空串） */
+            /** @description 没报环境为空串 */
             environment: string;
+            name: string;
+            /** @description 开着采样的服务按比例折算过 */
             requests: number;
-            /** @description 0–100 */
+            /** @description 0–100；调用方的问题不算 */
             errorPct: number;
+            p50Ms: number;
             p95Ms: number;
-            /** @description 时间占比最大的下游；没有下游时为 null */
-            slowest: {
-                name: string;
-                /** @enum {string} */
-                type: "service" | "database";
-                sharePct: number;
-            } | null;
-            /** @description 这个时间窗里（选了环境时只是这个环境里）有链路的服务（筛选用），按请求数从多到少、名字不重复 */
-            services: string[];
-            /** @description 环境筛选的选项（按全部服务数；选了一个之后别的还在）。两个以上时页面给环境筛选 */
-            environments: {
-                /** @description 空串 = 未标环境 */
-                name: string;
+            /** @description 这些请求的耗时加起来 */
+            totalMs: number;
+            /** @description 占清单里全部接口合计的百分之几 */
+            sharePct: number;
+            /** @description 相对占得最多的那个接口，画条用 */
+            barPct: number;
+            /** @description p95Ms 比 usualMs 还大 */
+            slow: boolean;
+            /** @description 这个服务平时最慢到多少；还没学好时为 null，那时不分快慢 */
+            usualMs: number | null;
+            /** @description 应用只送来一部分链路时的说明；全送的、看不出来的为 null */
+            sampling: components["schemas"]["TraceSampling"] | null;
+        };
+        OperationLatency: {
+            /** @description 折算过的，与柱子的个数同一种 */
+            requests: number;
+            minMs: number;
+            maxMs: number;
+            /** @description 从快到慢；每根宽的比例相同，不是一样多毫秒。一个请求都没有时为空 */
+            bars: {
+                fromMs: number;
+                /** @description 不含 */
+                toMs: number;
                 count: number;
+                /** @description 相对最高的那根，画图用 */
+                heightPct: number;
+                /** @description P95 起的那几根 */
+                slow: boolean;
             }[];
+            /** @description 应用只送来一部分链路时的说明；全送的、看不出来的为 null */
+            sampling: components["schemas"]["TraceSampling"] | null;
+        };
+        OperationRequests: {
+            /** @description 最慢的几个，慢的在前；圈了一段耗时时是那一段里最慢的几个 */
+            slowest: components["schemas"]["OperationRequest"][];
+            /** @description 失败的几个，慢的在前；圈了一段耗时时为空 */
+            failed: components["schemas"]["OperationRequest"][];
+        };
+        OperationRequest: {
+            traceId: string;
+            /** Format: date-time */
+            timestamp: string;
+            /** @description 这个接口自己那一段的，不是整条链路的 */
+            durationMs: number;
+            failed: boolean;
+            /** @description 与柱子标慢的同一条线 */
+            slow: boolean;
+            /** @description HTTP 状态码；没有写的为空串 */
+            status: string;
         };
         ServiceListView: {
             /** @description 数与曲线取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻 */
@@ -14308,10 +14444,10 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.known_error_rate" | "incident.known_error_rate_at" | "incident.known_latency" | "incident.known_latency_at" | "incident.known_deploy" | "incident.known_deploy_plain" | "incident.nic_down" | "incident.nic_dropped" | "incident.nic_dropped_nodes" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.attention" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_temp" | "infra.hardware_temp_above" | "infra.platform" | "infra.hardware_more" | "infra.nodes_no_reading" | "infra.no_readings" | "infra.agents_unheard" | "infra.cpu_pending" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.usage_cpu_pending" | "node.memory_usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.failing" | "service.slow" | "service.abnormal" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.open_incident" | "service.release_slower" | "service.release_slower_usual" | "service.release_errors" | "service.release_gone" | "service.release_recovered" | "service.release_unread" | "service.release_unclear" | "service.release_already" | "service.release_fixed" | "service.release_watching" | "map.release_worse" | "watch.release_slower" | "watch.release_slower_usual" | "watch.release_errors" | "watch.release_gone" | "brief.scope_but" | "brief.release_slower" | "brief.release_errors" | "brief.release_gone" | "brief.release_worse" | "brief.unsure" | "services.ok_some" | "services.unsure" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.affected" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_new_usual" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.quiet_since" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.incident_plain" | "brief.calm" | "watch.anomaly" | "watch.goroutines" | "watch.heap" | "watch.pool" | "watch.node_usage" | "watch.node_usage_high" | "watch.node_condition" | "watch.memory_near" | "watch.memory_near_more" | "watch.memory_near_rising" | "watch.slo_below" | "watch.slo_budget" | "watch.slo_slow" | "brief.scope" | "brief.scope_except" | "brief.scope_watched" | "brief.scope_k8s" | "brief.lost" | "brief.lost_then" | "brief.blind" | "brief.blind_never" | "brief.blind_then" | "brief.data_unknown" | "brief.unknown_then" | "brief.incident_restarts" | "brief.incident_clearing" | "brief.incidents_unknown" | "kpi.same" | "kpi.hour_rps" | "kpi.hour_ms" | "kpi.pulled_by" | "kpi.failed_of" | "kpi.node_ok" | "kpi.node_tight" | "kpi.too_short" | "kpi.no_data" | "brief.calm_learning" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_direct" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.blamed_slow" | "why.blamed_slow_only" | "why.blamed_failing" | "why.blamed_failing_only" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_unverified" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_window_unverified" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_unverified" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.cert_plain_http" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.recording_started" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.too_early" | "slo.partial_data" | "slo.domain_too_early" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.exhaust" | "slo.cert_expiring" | "slo.budget_exhausted" | "slo.domain_none" | "slo.domain_not_collected" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_budget_exhausted" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "slo.domain_errors_from" | "capacity.none" | "capacity.nothing_soon" | "capacity.not_enough_data" | "capacity.just_jumped" | "capacity.not_counted" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.first_machine" | "capacity.full_machine" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.fresh_client" | "errors.back" | "errors.rising" | "errors.calm" | "errors.old" | "errors.top" | "errors.client";
+        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.known_error_rate" | "incident.known_error_rate_at" | "incident.known_latency" | "incident.known_latency_at" | "incident.known_deploy" | "incident.known_deploy_plain" | "incident.nic_down" | "incident.nic_dropped" | "incident.nic_dropped_nodes" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.attention" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_temp" | "infra.hardware_temp_above" | "infra.platform" | "infra.hardware_more" | "infra.nodes_no_reading" | "infra.no_readings" | "infra.agents_unheard" | "infra.cpu_pending" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.usage_cpu_pending" | "node.memory_usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.failing" | "service.slow" | "service.abnormal" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.open_incident" | "service.release_slower" | "service.release_slower_usual" | "service.release_errors" | "service.release_gone" | "service.release_recovered" | "service.release_unread" | "service.release_unclear" | "service.release_already" | "service.release_fixed" | "service.release_watching" | "map.release_worse" | "watch.release_slower" | "watch.release_slower_usual" | "watch.release_errors" | "watch.release_gone" | "brief.scope_but" | "brief.release_slower" | "brief.release_errors" | "brief.release_gone" | "brief.release_worse" | "brief.unsure" | "services.ok_some" | "services.unsure" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.affected" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_new_usual" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.quiet_since" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.slowest_service" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.incident_plain" | "brief.calm" | "watch.anomaly" | "watch.goroutines" | "watch.heap" | "watch.pool" | "watch.node_usage" | "watch.node_usage_high" | "watch.node_condition" | "watch.memory_near" | "watch.memory_near_more" | "watch.memory_near_rising" | "watch.slo_below" | "watch.slo_budget" | "watch.slo_slow" | "brief.scope" | "brief.scope_except" | "brief.scope_watched" | "brief.scope_k8s" | "brief.lost" | "brief.lost_then" | "brief.blind" | "brief.blind_never" | "brief.blind_then" | "brief.data_unknown" | "brief.unknown_then" | "brief.incident_restarts" | "brief.incident_clearing" | "brief.incidents_unknown" | "kpi.same" | "kpi.hour_rps" | "kpi.hour_ms" | "kpi.pulled_by" | "kpi.failed_of" | "kpi.too_short" | "kpi.no_data" | "brief.calm_learning" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_direct" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.blamed_slow" | "why.blamed_slow_only" | "why.blamed_failing" | "why.blamed_failing_only" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_unverified" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_window_unverified" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_unverified" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.cert_plain_http" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.recording_started" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.too_early" | "slo.partial_data" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.outside_down" | "slo.exhaust" | "slo.cert_expiring" | "capacity.none" | "capacity.nothing_soon" | "capacity.not_enough_data" | "capacity.just_jumped" | "capacity.not_counted" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.first_machine" | "capacity.full_machine" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.fresh_client" | "errors.back" | "errors.rising" | "errors.calm" | "errors.old" | "errors.top" | "errors.client";
         InsightAction: {
             /** @enum {string} */
-            code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_slo" | "view_error" | "view_ai_call";
+            code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_error" | "view_ai_call";
             target: {
                 kind: string;
                 ref: string;
@@ -14383,6 +14519,19 @@ export interface components {
             resource: {
                 [key: string]: string;
             };
+            request?: components["schemas"]["LogRequest"];
+        };
+        /** @description 这条日志说的是哪次请求，取自字段（OpenTelemetry 的标准名与常见的几种写法）；字段里没有方法、状态码、耗时的日志不带这一项 */
+        LogRequest: {
+            /** @description HTTP 方法；没有写时为空串 */
+            method: string;
+            path: string;
+            /** @description 状态码 */
+            status: number | null;
+            /** @description 状态码是 5xx */
+            failed: boolean;
+            /** @description 用了多久（毫秒） */
+            durationMs: number | null;
         };
         /**
          * @description 日志的级别类别（ERROR / SEVERE / FATAL / CRITICAL 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other，大小写不论）；页面按它配色
@@ -14433,6 +14582,13 @@ export interface components {
             other: number;
         };
         LogHistogramResult: {
+            /** @description 两种来源各有几条；正按另一种筛着、说不出来时为 null */
+            sources: {
+                /** @description 应用自己报的 */
+                app: number | null;
+                /** @description 容器输出（没有服务名的） */
+                container: number | null;
+            };
             window: components["schemas"]["DataWindow"];
             /** @description 同一个时间窗、同样筛选条件下按环境的条数（从多到少；没报环境的是 environment 为空串的一项）。页面在有两个以上时给环境筛选；旧版 Agent 时为空 */
             environments: components["schemas"]["LogEnvironmentCount"][];
@@ -14507,8 +14663,6 @@ export interface components {
             }[];
         };
         APMTraceSummary: {
-            /** @description 经过的服务里有一个比它平时最慢的时候还慢（只在 problems=true 时判，别的时候一律为 false） */
-            slowerThanUsual: boolean;
             traceId: string;
             rootService: string;
             rootOperation: string;
@@ -14560,6 +14714,11 @@ export interface components {
             /** @description 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity */
             level?: string;
             scope?: string;
+            /**
+             * @description 只看哪一种来源：app = 应用自己报的，container = 容器输出（没有服务名的，要 pod.logs.read）；不给 = 看得到的都要
+             * @enum {string}
+             */
+            kind?: "app" | "container";
             trace_id?: string;
             span_id?: string;
             limit?: number;
@@ -14583,11 +14742,6 @@ export interface components {
             data: components["schemas"]["LogSummary"];
         };
         APMTraceList: {
-            /**
-             * @description problems=true 时列的是哪一种：problems 失败的在前、然后是比平时慢的；slowest 没有这两种，列最慢的。别的时候为空串
-             * @enum {string}
-             */
-            pick: "" | "problems" | "slowest";
             traces: components["schemas"]["APMTraceSummary"][];
             total: number;
         };
@@ -18264,46 +18418,6 @@ export interface operations {
             };
             /** @description 没有这次剖析 */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    listProbes: {
-        parameters: {
-            query: {
-                cluster_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProbeList"];
-                };
-            };
-            /** @description 缺 cluster_id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description Agent 查不到探测结果 */
-            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24008,6 +24122,88 @@ export interface operations {
             };
         };
     };
+    getHomeApps: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeApps"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群还没有上报数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getHomeMachines: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeMachines"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群还没有上报数据，也没有外面的机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     getIncidentChain: {
         parameters: {
             query?: never;
@@ -24150,8 +24346,8 @@ export interface operations {
                 scope?: string;
                 /** @description 关键词（要 logs.read） */
                 query?: string;
-                /** @description app = 只数应用日志，不数容器日志（没有服务名的）；containerLogs 给没数进来的有几条。不带 = 两类都数 */
-                kind?: "app";
+                /** @description 只数哪一种来源：app = 应用自己报的（containerLogs 给没数进来的容器日志有几条），container = 容器输出（没有服务名的；同时给 query 时要 pod.logs.read）。不带 = 两类都数 */
+                kind?: "app" | "container";
             };
             header?: never;
             path?: never;
@@ -24315,8 +24511,6 @@ export interface operations {
                 status_code?: string;
                 method?: string;
                 sort?: "duration_desc";
-                /** @description 为 true 时先列有问题的（失败的、比平时慢的，各最多 limit 的一半），都没有时列最慢的；只在不给 service 时用 */
-                problems?: boolean;
                 limit?: number;
                 offset?: number;
             };
@@ -24816,22 +25010,20 @@ export interface operations {
             };
         };
     };
-    getTracesOverview: {
+    listTraceOperations: {
         parameters: {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
                 env_group?: components["parameters"]["EnvGroup"];
-                /** @description 不给时取请求最多的服务 */
-                service?: string;
-                /** @description 只看这个环境的服务（带空值 env= 为未标环境）；不带 = 全部环境 */
-                env?: string;
+                /** @description 按哪一列排（大的在前）；不给 = 一共占了多少时间 */
+                sort?: "requests" | "p50" | "p95" | "errors";
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
-                /** @description 相对时间窗（如 1h、24h），不给或 15m 读快照；给了 from / to 时作废 */
+                /** @description 相对时间窗（如 1h、24h），不给时最近 15 分钟；给了 from / to 时作废 */
                 time_range?: string;
                 start_time?: string;
                 end_time?: string;
@@ -24848,7 +25040,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TraceOverview"];
+                    "application/json": components["schemas"]["TraceOperations"];
                 };
             };
             /** @description 参数不对 */
@@ -24860,8 +25052,106 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 指定的服务不在这个时间窗里（没指定服务且一个服务都没有时是 200、service 为空串） */
+            /** @description 这个集群还没有数据 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getOperationLatency: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                service: string;
+                /** @description 这个服务的命名空间（清单那一行的）；不给 = 不分 */
+                namespace?: string;
+                /** @description 这个服务的环境（带空值 env= 为未标环境）；不带 = 全部环境 */
+                env?: string;
+                /** @description 接口名（清单那一行的 name） */
+                operation: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+                /** @description 相对时间窗（如 1h、24h），不给时最近 15 分钟；给了 from / to 时作废 */
+                time_range?: string;
+                start_time?: string;
+                end_time?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationLatency"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listOperationRequests: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                service: string;
+                /** @description 这个服务的命名空间（清单那一行的）；不给 = 不分 */
+                namespace?: string;
+                /** @description 这个服务的环境（带空值 env= 为未标环境）；不带 = 全部环境 */
+                env?: string;
+                /** @description 接口名（清单那一行的 name） */
+                operation: string;
+                /** @description 只要不短于它的（毫秒），与 max_ms 一起给 */
+                min_ms?: number;
+                /** @description 只要比它短的（毫秒） */
+                max_ms?: number;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+                /** @description 相对时间窗（如 1h、24h），不给时最近 15 分钟；给了 from / to 时作废 */
+                time_range?: string;
+                start_time?: string;
+                end_time?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationRequests"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27858,74 +28148,6 @@ export interface operations {
             };
         };
     };
-    getLogsInsight: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
-                env_group?: components["parameters"]["EnvGroup"];
-                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
-                from?: components["parameters"]["From"];
-                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
-                to?: components["parameters"]["To"];
-                /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
-                since?: components["parameters"]["InsightSince"];
-                /** @description 与柱图的 service 同样筛 */
-                service?: string;
-                /** @description 与柱图的 namespace 同样筛 */
-                namespace?: string;
-                /** @description 与柱图的 level 同样筛 */
-                level?: string;
-                /** @description 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403；容器日志另要 pod.logs.read 才数进来） */
-                query?: string;
-                /** @description 与柱图的 env 同样筛（带空值为未标环境；不带 = 全部环境） */
-                env?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Insight"];
-                };
-            };
-            /** @description 参数不对 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 按关键词统计而没有 logs.read */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 数据还没有就绪 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
     getIncidentsInsight: {
         parameters: {
             query: {
@@ -28061,51 +28283,6 @@ export interface operations {
             };
         };
     };
-    getSLODomainInsight: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-                /** @description 入口域名 */
-                key: string;
-                /** @description 统计窗口，与 SLO 页相同；不给时 24h */
-                window?: "1h" | "6h" | "24h" | "3d" | "7d";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Insight"];
-                };
-            };
-            /** @description 参数不对（缺入口、不认识的窗口） */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 没有这个入口，或数据还没有就绪 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
     getErrorsInsight: {
         parameters: {
             query: {
@@ -28200,59 +28377,6 @@ export interface operations {
                 };
             };
             /** @description 没有这条链路 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    getTracesInsight: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
-                env_group?: components["parameters"]["EnvGroup"];
-                /** @description 服务名；不给时取请求最多的 */
-                key?: string;
-                /** @description 只说这个环境的（带空值 env= 为未标环境）；不带 = 不分环境 */
-                env?: string;
-                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
-                from?: components["parameters"]["From"];
-                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
-                to?: components["parameters"]["To"];
-                /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
-                since?: components["parameters"]["InsightSince"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Insight"];
-                };
-            };
-            /** @description 参数不对 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 数据还没有就绪，或这个服务不在里面 */
             404: {
                 headers: {
                     [name: string]: unknown;

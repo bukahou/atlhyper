@@ -2,7 +2,7 @@
 
 /**
  * 出事时最上面那一块：谁坏成什么样（与事件页、通知同一句）、为什么、怎么办；右边画坏掉的那个数，只有坏着的一段是红的；
- * 下面横着几步是怎么传开的，再下面是同时还有的几件。数与判断都由后端给
+ * 紧跟着是提问框，问的是这一件；下面横着几步是怎么传开的，再下面是同时还有的几件。数与判断都由后端给
  */
 import { useQuery } from "@tanstack/react-query";
 import type { IncidentChain } from "@/api/aiops";
@@ -13,8 +13,8 @@ import { homeSteps, nowAmount, splitAmount } from "@/lib/incident/home";
 import { causeText, rowText } from "@/lib/incident/list-row";
 import { marksOnAxis, rowLines, rowName } from "@/lib/incident/spread";
 import { incidentChainQuery, incidentDetailQuery } from "@/queries/aiops";
+import { homeAppsQuery } from "@/queries/overview";
 import { plansQuery } from "@/queries/plans";
-import { setAskDraft } from "@/ui/ask/pending";
 import { SpreadLane } from "@/ui/charts/SpreadLane";
 import { fill } from "@/ui/format/template";
 import { clockText, seriesCrossesDays, shortDateTime } from "@/ui/format/time";
@@ -28,10 +28,11 @@ import { paths } from "@/ui/paths";
 import { plansWaitingText } from "@/ui/plans/waiting-text";
 import { Btn, Dot, Pill, Skeleton, UiLink } from "@/ui/primitives/basic";
 import { LoadFailed } from "@/ui/states/LoadFailed";
+import { HomeAsk } from "./HomeAsk";
 
 const FIGURE_HEIGHT = 210;
 
-export function IncidentHero({ brief: b, clusterId, id, fine }: { brief: OverviewBrief; clusterId: string; id: string; fine: number | null }) {
+export function IncidentHero({ brief: b, clusterId, id }: { brief: OverviewBrief; clusterId: string; id: string }) {
   const { t } = useI18n();
   const h = t.ui.home;
   const c = h.now;
@@ -45,6 +46,8 @@ export function IncidentHero({ brief: b, clusterId, id, fine }: { brief: Overvie
   const since = b.since ? durationLabel((now.getTime() - Date.parse(b.since)) / 1000, t.ui.incidents.duration) : "";
   const detail = useQuery(incidentDetailQuery(id));
   const chain = useQuery(incidentChainQuery(id));
+  const apps = useQuery(homeAppsQuery(clusterId));
+  const fine = apps.data?.fine ?? null;
   return (
     <section className="card g-now bad c12">
       <div className="g-now-top">
@@ -57,13 +60,13 @@ export function IncidentHero({ brief: b, clusterId, id, fine }: { brief: Overvie
           <div className="hero-act">
             <Btn variant="primary" href={paths.incident(id)}>{c.see}</Btn>
             {detail.data ? <OwnerActs incidentId={id} actions={detail.data.ownerActions} ownerVersion={detail.data.ownerVersion} /> : detail.isError && <LoadFailed query={detail} line />}
-            <Btn href={paths.ask()} icon="spark" onClick={() => setAskDraft(fill(t.ui.incidents.investigation.followUpQ, { id, subject: said.title }))}>{c.ask}</Btn>
           </div>
         </div>
         <div className="g-now-fig">
           {chain.data ? <Figure chain={chain.data} brief={b} now={now} /> : chain.isError ? <LoadFailed query={chain} /> : <Skeleton width="100%" />}
         </div>
       </div>
+      <HomeAsk brief={b} about={{ id, subject: said.title }} />
       {chain.data && <Steps chain={chain.data} fine={fine} now={now} />}
       {b.others.length > 0 && (
         <div className="g-now-more">

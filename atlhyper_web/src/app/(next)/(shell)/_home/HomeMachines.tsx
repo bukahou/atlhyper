@@ -1,0 +1,64 @@
+"use client";
+
+/** 总览上的机器：K8s 节点与不在 K8s 里的机器一张表，有问题的在前（后端排）。没有读数的写短横，不写 0 */
+import { useQuery } from "@tanstack/react-query";
+import type { HomeMachine } from "@/api/overview";
+import { useI18n } from "@/i18n/context";
+import { homeMachinesQuery } from "@/queries/overview";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { paths } from "@/ui/paths";
+import { Meter, UiLink, type Tone } from "@/ui/primitives/basic";
+import { Card } from "@/ui/primitives/layout";
+import { Table } from "@/ui/primitives/table";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+
+/** 最多列几台：有问题的在前，其余到节点页看 */
+const SHOWN = 10;
+
+export function HomeMachines({ clusterId, className }: { clusterId: string; className: string }) {
+  const { t } = useI18n();
+  const h = t.ui.home.machines;
+  const now = useNow(60_000);
+  const query = useQuery(homeMachinesQuery(clusterId));
+  const total = query.data?.machines.length ?? 0;
+  // 哪一样吃紧，颜色标在哪一样上
+  const toneFor = (m: HomeMachine, code: string): Tone => (m.status.code === code && (m.status.tone === "warn" || m.status.tone === "crit") ? m.status.tone : "");
+  const meter = (pct: number | null, tone: Tone = "", none = "—") => (pct === null ? <span className="mut2">{none}</span> : <span className="home-m"><Meter value={pct} tone={tone} /><em className={tone || undefined}>{Math.round(pct)}%</em></span>);
+  return (
+    <Card title={h.title} aside={<UiLink href={paths.infra()}>{total > SHOWN ? fill(h.some, { shown: SHOWN, n: total }) : h.all}</UiLink>} className={className}>
+      <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.machines.length === 0 && !d.nodesMissing} empty={h.empty}>
+        {(d) => (
+          <>
+            {d.nodesMissing && <p className="g-li"><LoadFailed query={query} line what={h.nodesMissing} /></p>}
+            {total > 0 && (
+              <Table
+                label={h.title}
+                dense
+                columns={[
+                  { key: "name", header: h.machine, width: "minmax(120px,1.3fr)" },
+                  { key: "cpu", header: "CPU", width: "minmax(76px,1fr)" },
+                  { key: "memory", header: h.memory, width: "minmax(76px,1fr)" },
+                  { key: "disk", header: h.disk, width: "minmax(76px,1fr)" },
+                ]}
+                rows={d.machines.slice(0, SHOWN).map((m) => ({
+                  key: `${m.outside}/${m.name}`,
+                  href: m.outside ? paths.machine(m.name) : paths.node(m.name),
+                  note: m.silentSince ? <span className={m.state === "silent" ? "warn" : "mut2"}>{fill(m.state === "off" ? h.off : h.silent, { at: shortDateTime(m.silentSince, now) })}</span> : undefined,
+                  cells: {
+                    name: <span className="home-app"><b>{m.name}</b>{m.outside && <span className="env">{h.outside}</span>}</span>,
+                    cpu: meter(m.cpuPct, "", m.cpuPending ? t.ui.infra.nodes.notYet : undefined),
+                    memory: meter(m.memoryPct, toneFor(m, "memory_tight")),
+                    disk: meter(m.diskPct, toneFor(m, "disk")),
+                  },
+                }))}
+              />
+            )}
+          </>
+        )}
+      </QueryBlock>
+    </Card>
+  );
+}

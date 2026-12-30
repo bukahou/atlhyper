@@ -364,6 +364,15 @@ type Query interface {
 	QuerySLOView
 	QueryConformance
 	QueryMachines
+	QueryHome
+}
+
+// QueryHome 总览上的两张表
+type QueryHome interface {
+	// GetHomeApps 各应用（按应用与环境各一行）；还没有快照时返回 (nil, nil)，没查到时 model.ErrSnapshotNotReady
+	GetHomeApps(ctx context.Context, clusterID string) (*model.HomeApps, error)
+	// GetHomeMachines K8s 节点与不在 K8s 里的机器
+	GetHomeMachines(ctx context.Context, clusterID string) (*model.HomeMachines, error)
 }
 
 // QueryMachines 不在 K8s 里的机器
@@ -378,6 +387,8 @@ type QueryMachines interface {
 type QuerySLOView interface {
 	// GetSLODomains 入口列表；timeRange 须是预先算好的窗口（网关校验）
 	GetSLODomains(ctx context.Context, clusterID, timeRange, envGroup string) (*model.SLODomainsResponseV2, error)
+	// GetSLOPage SLO 页：入口列表加上从外面打开各个网址的结果（只有探测、没有请求的也各占一行）
+	GetSLOPage(ctx context.Context, clusterID, timeRange, envGroup string) (*model.SLODomainsResponseV2, error)
 	GetSLODomainHistory(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error)
 	// GetSLODomainErrors 入口在查看窗口里的 5xx（与 4xx）按时间的分布（入口详情与 AI 的 query_slo 共用）
 	GetSLODomainErrors(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainErrorsResponse, error)

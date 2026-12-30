@@ -73,8 +73,6 @@ test("刚装好的头一分钟：CPU 写还没有数，不写 0%；内存、磁�
   await expect(cpu).not.toContainText("0%");
   const card = p.locator(".card", { has: p.getByRole("heading", { name: s.nodes.title, exact: true }) }).first();
   await expect(card.getByText(s.nodes.notYet, { exact: true })).toHaveCount(nodes.data.length);
-  await app.open(paths.home());
-  await expect(p.locator(".node-grid").getByText(s.nodes.notYet, { exact: true }).first()).toBeVisible();
 });
 
 test("命名空间很多：先列 12 个，另外的点开", async ({ page: p, app, backend, t }) => {

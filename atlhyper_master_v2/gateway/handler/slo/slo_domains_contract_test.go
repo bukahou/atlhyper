@@ -16,18 +16,23 @@ type domainsQuery struct {
 	resp *model.SLODomainsResponseV2
 }
 
-func (q domainsQuery) GetSLODomains(context.Context, string, string, string) (*model.SLODomainsResponseV2, error) {
+func (q domainsQuery) GetSLOPage(context.Context, string, string, string) (*model.SLODomainsResponseV2, error) {
 	return q.resp, nil
 }
 
 // 入口列表：每个字段都填上（状态取合法值），响应与规格逐项一致
 func TestDomainsV2_MatchesSpec(t *testing.T) {
 	var resp model.SLODomainsResponseV2
-	contract.Fill(&resp)
-	resp.Window = "24h"
+	contract.Fill(&resp, model.ToneWarn)
+	resp.Window, resp.Probes = "24h", model.SLOProbes{Unread: "timeout", Reason: model.ProbeReasonNoOTLPEndpoint}
 	for i := range resp.Domains {
 		d := &resp.Domains[i]
-		d.Status = "warning"
+		d.Status, d.Missed, d.Outlook.Code, d.Outlook.Tone = "warning", []string{model.SLOMissedLatency}, model.SLOOutlookExhausts, model.ToneWarn
+		d.Probe.State, d.Probe.Tag, d.Probe.Expect = model.ProbeStateDown, model.ProbeTagUnreachable, "2xx"
+		d.Probe.Last.Scheme, d.Probe.Last.ErrorType = "https", "timeout"
+		for j := range d.Probe.Bars {
+			d.Probe.Bars[j].State = model.ProbeBarDown
+		}
 		for j := range d.Services {
 			d.Services[j].Status = "healthy"
 			if b := d.Services[j].Budget; b != nil {
@@ -35,9 +40,6 @@ func TestDomainsV2_MatchesSpec(t *testing.T) {
 					b.BurnRates[k].Status = "warn"
 				}
 			}
-		}
-		for j := range d.Bars24h {
-			d.Bars24h[j].State = "ok"
 		}
 		for j := range d.Bars7d {
 			d.Bars7d[j].State = "crit"

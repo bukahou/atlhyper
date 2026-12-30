@@ -29,7 +29,7 @@ func TestEnvGroupCond(t *testing.T) {
 	}
 }
 
-// 链路清单（选没选服务都算）、有问题的链路、日志都按组筛
+// 链路清单（选没选服务都算）、一个接口的、日志都按组筛
 func TestQueries_FilterByEnvGroup(t *testing.T) {
 	ctx := context.Background()
 	want, _ := envGroupCond("dev")
@@ -41,8 +41,8 @@ func TestQueries_FilterByEnvGroup(t *testing.T) {
 		"一个服务的链路": func(r *traceRepository) {
 			_, _ = r.ListTraces(ctx, "checkout", scope, "", 0, 50, time.Hour, "", "", "", "", "")
 		},
-		"有问题的链路": func(r *traceRepository) {
-			_, _ = r.ListProblemTraces(ctx, command.QueryTracesParams{EnvGroup: "dev", TraceProblemParams: command.TraceProblemParams{Problem: command.TraceProblemFailed}}, 50, time.Hour)
+		"一个接口的耗时分布": func(r *traceRepository) {
+			_, _ = r.OperationLatency(ctx, command.QueryTracesParams{Service: "checkout", Operation: "POST /orders", EnvGroup: "dev"}, time.Hour)
 		},
 	} {
 		c := newSQLCapture(t)

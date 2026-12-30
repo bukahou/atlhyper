@@ -9,7 +9,7 @@ import (
 	slomodel "AtlHyper/model_v3/slo"
 )
 
-// 没达标的在最前（预算剩得少的在前），达标的里预算快用完的在前；没有数据的在最后，其中没采到的在没有请求的前面
+// 从外面打不开的、没达标的在最前（预算剩得少的在前），达标的里预算快用完的在前；数据还太少的不混在没达标的里；没有数据的在最后，其中没采到的在没有请求的前面
 func TestSortDomains_WorstFirst(t *testing.T) {
 	left := func(v float64) *float64 { return &v }
 	seen := &model.SLOMetrics{TotalRequests: 10}
@@ -25,13 +25,17 @@ func TestSortDomains_WorstFirst(t *testing.T) {
 		entry("f-warning", "warning", seen, true, left(12)),
 		entry("g-slow", "critical", seen, true, left(80)), // 预算还多，延迟没达标
 		entry("h-full", "healthy", seen, true, left(100)),
+		entry("i-early", statusUnknown, seen, true, nil), // 数据还太少，不下结论
+		entry("j-down", "healthy", seen, true, left(100)),
 	}
+	domains[len(domains)-1].Probe = &model.ProbeItem{State: model.ProbeStateDown} // 从外面打不开
+	domains[0].Probe = &model.ProbeItem{State: model.ProbeStateFailing}           // 刚失败一次，还不算
 	sortDomains(domains)
 	got := []string{}
 	for _, d := range domains {
 		got = append(got, d.Domain)
 	}
-	if want := []string{"e-over", "f-warning", "g-slow", "d-tight", "b-full", "h-full", "c-missing", "a-quiet"}; !slices.Equal(got, want) {
+	if want := []string{"j-down", "e-over", "f-warning", "g-slow", "d-tight", "b-full", "h-full", "i-early", "c-missing", "a-quiet"}; !slices.Equal(got, want) {
 		t.Errorf("顺序 %v\nwant %v", got, want)
 	}
 }

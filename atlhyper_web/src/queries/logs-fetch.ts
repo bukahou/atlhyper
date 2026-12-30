@@ -28,6 +28,7 @@ export async function queryLogs(
       env: params.env,
       env_group: params.envGroup || undefined,
       scope: singleSelected(params.scopes),
+      kind: params.kind,
       limit: params.limit,
       offset: params.offset,
       since: params.since,
@@ -89,6 +90,7 @@ export async function queryLogHistogram(
     namespaces: histogram?.namespaces,
     environments: histogram?.environments,
     containerLogs: histogram?.containerLogs,
+    sources: histogram?.sources,
     window: histogram?.window,
   };
 }

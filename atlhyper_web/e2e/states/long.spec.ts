@@ -4,7 +4,7 @@ import { paths } from "@/ui/paths";
 import { AI_CALL } from "../data/ai";
 import { NEW_ERROR } from "../data/errors";
 import { ACTIVE_INCIDENT } from "../data/incidents";
-import { infraData } from "../data/infra";
+import { overviewData } from "../data/overview";
 import { HOST } from "../data/slo";
 import { TRACE_ID } from "../data/telemetry";
 import { defaultData } from "../data";
@@ -80,15 +80,12 @@ test("错误的信息好几屏：列表里只露两行，一屏照样看得到�
   expect(Math.max(...heights)).toBeLessThan(120);
 });
 
-test("总览的节点上百个：只列九个，有问题的在前，写明一共几个", async ({ page, app, backend, t }) => {
-  const nodes = infraData["GET /api/v2/observe/metrics/nodes"].data;
-  const calm = nodes.find((x) => x.status.tone === "ok")!;
-  const tight = nodes.find((x) => x.status.tone !== "ok")!;
-  const many = Array.from({ length: 100 }, (_, i) => ({ ...calm, nodeName: `node-${i}` })).concat({ ...tight, nodeName: "node-tight" });
-  backend.on("GET /api/v2/observe/metrics/nodes", { ...infraData["GET /api/v2/observe/metrics/nodes"], data: many });
+test("总览的机器上百台：只列前几台，有问题的在前（后端排），写明一共几台", async ({ page, app, backend, t }) => {
+  const [tight, calm] = overviewData["GET /api/v2/overview/machines"].machines;
+  const machines = [tight, ...Array.from({ length: 100 }, (_, i) => ({ ...calm, name: `node-${i}` }))];
+  backend.on("GET /api/v2/overview/machines", { machines, nodesMissing: false });
   await app.open(paths.home());
-  const cards = page.locator(".node-grid").getByRole("link");
-  await expect(cards).toHaveCount(9);
-  await expect(cards.first()).toContainText("node-tight");
-  await expect(page.getByText(t.ui.home.nodes.asideTop.replace("{shown}", "9").replace("{n}", "101"))).toBeVisible();
+  const h = t.ui.home.machines;
+  await expect(page.getByRole("table", { name: h.title }).getByRole("link")).toHaveCount(10);
+  await expect(page.getByText(h.some.replace("{shown}", "10").replace("{n}", "101"))).toBeVisible();
 });

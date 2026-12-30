@@ -24,6 +24,8 @@ type Entry struct {
 	ScopeName   string            `json:"scopeName"`
 	Attributes  map[string]string `json:"attributes"`
 	Resource    map[string]string `json:"resource"`
+	// Request 这条说的是哪次请求（RequestOf）：主控给页面时填，Station 不带
+	Request *Request `json:"request,omitempty"`
 }
 
 func (l *Entry) HasTrace() bool { return l.TraceId != "" }

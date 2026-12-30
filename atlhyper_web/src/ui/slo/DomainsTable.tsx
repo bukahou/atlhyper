@@ -1,111 +1,110 @@
 "use client";
 
 /**
- * 对外入口表：状态点 + 域名、状态条（后端按目标判）、可用性、P95、错误预算还剩、达标与否。
- * 可用性、P95、预算、达标都是目标窗口里的（后端给 targetSummary），表头写明窗口；没有数据的写「—」。
- * 目标窗口的读数只是已观测的后端的（后端给 targetCoverage.basis）时，入口名后面写「已观测 N/M 个后端」，悬停看缺的后端与原因。
+ * SLO 页的表：网址（下面写是哪个应用、哪个环境，有要紧的标签时也写在这里）、最近 7 天、成功率、P95 / 目标、还能错多少。
+ * 成功率、P95、还能错多少都是目标窗口里的，先后也由后端排；没有请求的只有从外面打开的结果。点一行在右边看它。
  */
-import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
-import { useEnvChoice } from "@/ui/hooks/useEnvGroup";
 import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
-import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
+import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
+import { EnvTag } from "@/ui/identity/ServiceName";
+import { useIdentity } from "@/ui/identity/useIdentity";
 import { Dot, MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
-import { budgetLeftText, targetSpanText } from "@/ui/slo/budget";
+import { availabilityText, budgetLeftText, msPair, targetSpanText } from "@/ui/slo/budget";
 import { coverageNote } from "@/ui/slo/coverage";
+import { ProbeTag, probeNeedsAttention } from "@/ui/slo/probe-tag";
 
-const TONE: Record<string, Tone> = { healthy: "ok", warning: "warn", critical: "crit" };
+const STATUS_TONE: Record<string, Tone> = { healthy: "ok", warning: "warn", critical: "crit" };
+/** 一行最前面那个点：从外面打不开的一律红，其余看达没达标 */
+export const domainTone = (d: DomainSLOV2): Tone => (d.probe?.state === "down" ? "crit" : (STATUS_TONE[d.status] ?? ""));
 
-export function DomainsTable({
-  domains,
-  windowDays,
-  selected,
-  onSelect,
-  compact = false,
-}: {
-  domains: DomainSLOV2[];
-  /** 各入口的目标窗口（天），后端汇总给；不一样时为 0 */
-  windowDays: number;
-  selected: string;
-  onSelect: (host: string) => void;
-  /** 总览里的窄版：只有入口、最近 24 小时的状态格（每小时一格）、可用性、P95 */
-  compact?: boolean;
-}) {
+const LEFT_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", crit: "crit" };
+
+export function DomainsTable({ domains, selected, onSelect }: { domains: DomainSLOV2[]; selected: string; onSelect: (host: string) => void }) {
   const { t } = useI18n();
   const s = t.ui.slo;
   const units = t.ui.services.units;
-  // 几个环境的混在一起列时才写明是哪个
-  const showEnv = [useEnvChoice().group === "", compact].some(Boolean);
-  const target = targetSpanText(windowDays, s.targetSpan);
-  const columns = compact
-    ? [
-        // 状态格写在入口名下面：分成两列时最右边的 P95 会被切掉
-        { key: "name", header: `${s.table.entry} · ${s.table.bars24h}`, width: "minmax(170px,1fr)" },
-        { key: "availability", header: fill(s.table.availability, { target }), width: "118px", align: "right" as const },
-        { key: "p95", header: fill(s.table.p95, { target }), width: "78px", align: "right" as const },
-      ]
-    : [
-        { key: "name", header: s.table.entry, width: "minmax(170px,1.2fr)" },
-        { key: "bars", header: s.table.bars, width: "minmax(160px,1.8fr)" },
-        { key: "availability", header: fill(s.table.availability, { target }), width: "118px", align: "right" as const },
-        { key: "p95", header: fill(s.table.p95, { target }), width: "100px", align: "right" as const },
-        { key: "budget", header: fill(s.table.budget, { target }), width: "minmax(150px,1.2fr)" },
-        { key: "status", header: "", width: "84px", align: "right" as const },
-      ];
   return (
     <Table
       label={s.table.title}
-      dense={compact}
-      columns={columns}
+      columns={[
+        { key: "name", header: s.table.entry, width: "minmax(190px,1.5fr)" },
+        { key: "bars", header: s.table.bars, width: "minmax(96px,1.2fr)" },
+        { key: "availability", header: s.table.availability, width: "84px", align: "right" },
+        { key: "p95", header: s.table.p95, width: "148px", align: "right", wrap: true },
+        { key: "left", header: s.table.left, width: "minmax(120px,1fr)" },
+      ]}
       rows={domains.map((d) => {
-        const tone = TONE[d.status] ?? "";
-        const budgetTone: Tone = d.status === "healthy" ? "" : tone;
         const m = d.targetSummary;
-        const bars = (
-          <span className="bars" role="img" aria-label={fill(compact ? s.barsAria24h : s.barsAria, { host: d.domain })}>
-            {((compact ? d.bars24h : d.bars7d) ?? []).map((b) => (
-              <i key={b.from} className={b.state === "ok" ? undefined : b.state} title={new Date(b.from).toLocaleString()} />
-            ))}
-          </span>
-        );
-        const name = (
-          <span className="nm">
-            <Dot tone={tone} />
-            <b className={d.domain === selected ? "mono" : undefined}>{d.domain}</b>
-            {!compact && d.targetCoverage?.basis === "observed_backends" && (
-              <small className="mut2" title={coverageNote(d.targetCoverage, fill(s.coverage.scopeTarget, { days: d.target.windowDays }), s.coverage)}>
-                {fill(s.coverage.tableMark, { included: d.targetCoverage.included, expected: d.targetCoverage.expected })}
-              </small>
-            )}
-            {showEnv && <EnvGroupTag group={d.envGroup} />}
-          </span>
-        );
+        const p95 = m && msPair(m.p95Latency, d.target.p95Latency, units);
+        // 失败太多是红的，只是慢是黄的
+        const reading = (what: DomainSLOV2["missed"][number], tone: string) => (d.missed.includes(what) ? `num over ${tone}` : "num");
         return {
           key: d.domain,
+          selected: d.domain === selected,
           onClick: () => onSelect(d.domain),
           cells: {
-            name: compact ? <span className="stack">{name}{bars}</span> : name,
-            bars,
-            availability: <span className="num">{m ? `${Number(m.availability.toFixed(2))}%` : "—"}</span>,
-            p95: (
-              <span className="num" title={m?.p95Estimated ? s.estimated.note : undefined}>
-                {m ? (m.p95Estimated ? fill(s.estimated.value, { ms: msText(m.p95Latency, units) }) : msText(m.p95Latency, units)) : "—"}
+            name: <Entry d={d} />,
+            bars: m && (
+              <span className="bars" role="img" aria-label={fill(s.barsAria, { host: d.domain })}>
+                {d.bars7d.map((b) => <i key={b.from} className={b.state === "ok" ? undefined : b.state} title={new Date(b.from).toLocaleString()} />)}
               </span>
             ),
-            budget:
-              d.errorBudgetRemaining === null ? (
-                <span className="num">—</span>
-              ) : (
-                <MeterValue value={Math.max(0, d.errorBudgetRemaining)} tone={budgetTone}>
-                  {budgetLeftText(d.errorBudgetRemaining, s.budgetExhausted)}
-                </MeterValue>
-              ),
-            status: <Tag tone={d.status === "healthy" ? "" : tone}>{m && d.partialData?.enough === false ? s.tooEarly : (s.status[d.status] ?? d.status)}</Tag>,
+            availability: <span className={reading("availability", "crit")}>{m ? availabilityText(m.availability) : "—"}</span>,
+            p95: p95 ? (
+              <span className={reading("latency", "warn")} title={m.p95Estimated ? s.estimated.note : undefined}>
+                {m.p95Estimated ? fill(s.estimated.value, { ms: p95.now }) : p95.now} <small className="mut2">/ {p95.target}</small>
+              </span>
+            ) : (
+              <span className="num">—</span>
+            ),
+            left: <Left d={d} />,
           },
         };
       })}
     />
+  );
+}
+
+function Entry({ d }: { d: DomainSLOV2 }) {
+  const { t } = useI18n();
+  const s = t.ui.slo;
+  const identify = useIdentity();
+  const service = d.services.find((x) => x.namespace);
+  const of = service && identify({ name: service.serviceName, namespace: service.namespace });
+  const coverage = d.targetCoverage?.basis === "observed_backends" ? d.targetCoverage : null;
+  return (
+    <span className="slo-entry">
+      <Dot tone={domainTone(d)} />
+      <b>{d.domain}</b>
+      <span>
+        {of && (of.app || service.namespace)}
+        {of?.known ? <EnvTag of={of} /> : <EnvGroupTag group={d.envGroup} />}
+        {(d.status === "warning" || d.status === "critical") && <Tag tone={STATUS_TONE[d.status]}>{s.status[d.status]}</Tag>}
+        {probeNeedsAttention(d.probe) && <ProbeTag of={d.probe} />}
+        {coverage && (
+          <small title={coverageNote(coverage, fill(s.coverage.scopeTarget, { days: d.target.windowDays }), s.coverage)}>
+            {fill(s.coverage.tableMark, { included: coverage.included, expected: coverage.expected })}
+          </small>
+        )}
+      </span>
+    </span>
+  );
+}
+
+/** 还能错多少：颜色按后端判的剩得多不多；说不出来的写为什么 */
+function Left({ d }: { d: DomainSLOV2 }) {
+  const { t } = useI18n();
+  const s = t.ui.slo;
+  if (d.errorBudgetRemaining === null) {
+    const why = d.outlook.code === "too_early" ? s.tooEarly : d.outlook.code === "not_collected" ? s.table.notCollected : s.table.noRequests;
+    return <span className="mut2" title={targetSpanText(d.target.windowDays, s.targetSpan)}>{why}</span>;
+  }
+  return (
+    <MeterValue value={Math.max(0, d.errorBudgetRemaining)} tone={LEFT_TONE[d.outlook.tone] ?? ""}>
+      {budgetLeftText(d.errorBudgetRemaining, s.budgetExhausted)}
+    </MeterValue>
   );
 }

@@ -69,24 +69,3 @@ func (win *APMWindow) Apply(snap *cluster.ClusterSnapshot) *cluster.ClusterSnaps
 	out.OTel = &otel
 	return &out
 }
-
-// LogsWindow 按顶栏时间窗统计的日志条数（日志页那句结论用；与柱图同一个查询）
-type LogsWindow struct {
-	Total  int64
-	Errors int64 // 按级别类别表算的错误条数
-}
-
-// LogsFilter 日志页柱图的筛选条件（那句结论与柱图同一组）：空串 = 不筛；Env nil = 全部环境，指向空串 = 只要没报环境的
-type LogsFilter struct {
-	Service, Namespace, Level, Query string
-	Env                              *string
-	// EnvGroup 只要这一组环境的（apm.EnvGroupOf）；空 = 不按组筛
-	EnvGroup string
-	// Kind 要哪一类日志（command.LogKind*；空 = 都数）：按关键词数时按看的人的权限给（LogKindFor），不是页面上的筛选
-	Kind string
-}
-
-// Any 有没有任何一项筛选
-func (f LogsFilter) Any() bool {
-	return f.Service != "" || f.Namespace != "" || f.Level != "" || f.Query != "" || f.Env != nil || f.EnvGroup != ""
-}

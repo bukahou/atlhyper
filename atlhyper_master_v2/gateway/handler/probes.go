@@ -16,7 +16,7 @@ import (
 // 请求体只有几个短字段
 const maxProbeConfigBody = 4 << 10
 
-// ProbesHandler SLO 页「从外面看」与探测配置（S1）
+// ProbesHandler 一个网址从外面打开的曲线与探测配置（各网址现在的状态在 SLO 页那张表里，见 sloview.Page）
 type ProbesHandler struct {
 	svc probes.Probes // nil = 没有接上（返回 404）
 }
@@ -41,23 +41,6 @@ func clusterParam(w http.ResponseWriter, r *http.Request) (string, bool) {
 		return "", false
 	}
 	return id, true
-}
-
-// List GET /api/v2/probes?cluster_id
-func (h *ProbesHandler) List(w http.ResponseWriter, r *http.Request) {
-	if !h.ready(w) {
-		return
-	}
-	clusterID, ok := clusterParam(w, r)
-	if !ok {
-		return
-	}
-	out, err := h.svc.List(r.Context(), clusterID)
-	if err != nil {
-		writeProbeError(w, err)
-		return
-	}
-	WriteJSON(w, http.StatusOK, out)
 }
 
 // Series GET /api/v2/probes/{host}/series?cluster_id&window

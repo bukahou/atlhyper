@@ -4,6 +4,7 @@
  * 读函数的最后一个参数是可选的 AbortSignal，用于取消请求。
  */
 
+import type { components, operations } from "@/types/api.gen";
 import { get } from "./request";
 import type { ObserveResponse } from "./observe-common";
 import type { TraceSummary, TraceDetailView, APMServiceSeriesResponse, CorrelationResult } from "@/types/model/apm";
@@ -19,8 +20,6 @@ export interface TraceTimeRangeQuery {
 export interface TraceListPayload {
   traces: TraceSummary[];
   total: number;
-  /** 没选服务时列的是哪一种：有问题的 / 都没有问题时最慢的；别的时候为空串 */
-  pick: "" | "problems" | "slowest";
 }
 
 /** 查询 Trace 列表 */
@@ -39,7 +38,6 @@ export function getTracesList(
     status_code?: string;
     method?: string;
     sort?: string;
-    problems?: boolean;
   },
   signal?: AbortSignal,
 ) {
@@ -95,9 +93,23 @@ export function getTraceDetail(clusterId: string, traceId: string, signal?: Abor
   );
 }
 
-/** 链路页顶上的四个数（某个服务在这个时间窗的请求数、出错占比、P95、最慢的一段）。类型由 api/openapi.yaml 生成 */
-export type TraceOverview = import("@/types/api.gen").components["schemas"]["TraceOverview"];
+type Query<K extends keyof operations> = Omit<NonNullable<operations[K]["parameters"]["query"]>, "cluster_id">;
 
-export function getTracesOverview(clusterId: string, service: string, envGroup: string, range: TraceTimeRangeQuery, signal?: AbortSignal) {
-  return get<TraceOverview>("/api/v2/observe/traces/overview", { cluster_id: clusterId, ...(service ? { service } : {}), ...(envGroup ? { env_group: envGroup } : {}), ...range }, signal);
+/** 链路页的接口清单、一个接口的耗时分布与它的几个请求。类型由 api/openapi.yaml 生成 */
+export type TraceOperations = components["schemas"]["TraceOperations"];
+export type TraceOperation = components["schemas"]["TraceOperation"];
+export type OperationLatency = components["schemas"]["OperationLatency"];
+export type OperationRequests = components["schemas"]["OperationRequests"];
+export type OperationRequest = components["schemas"]["OperationRequest"];
+
+export function getTraceOperations(clusterId: string, params: Query<"listTraceOperations">, signal?: AbortSignal) {
+  return get<TraceOperations>("/api/v2/observe/traces/operations", { cluster_id: clusterId, ...params }, signal);
+}
+
+export function getOperationLatency(clusterId: string, params: Query<"getOperationLatency">, signal?: AbortSignal) {
+  return get<OperationLatency>("/api/v2/observe/traces/operations/latency", { cluster_id: clusterId, ...params }, signal);
+}
+
+export function getOperationRequests(clusterId: string, params: Query<"listOperationRequests">, signal?: AbortSignal) {
+  return get<OperationRequests>("/api/v2/observe/traces/operations/requests", { cluster_id: clusterId, ...params }, signal);
 }

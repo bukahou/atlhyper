@@ -42,7 +42,7 @@ func sloWindowParam(r *http.Request) (window, note string, err error) {
 	return slomodel.DefaultWindow, slomodel.WindowExact, nil
 }
 
-// DomainsV2 GET /api/v2/slo/domains/v2
+// DomainsV2 GET /api/v2/slo/domains/v2：入口列表与从外面打开的结果，一张表
 func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -62,7 +62,7 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, handler.EnvGroupInvalid)
 		return
 	}
-	resp, err := h.querySvc.GetSLODomains(r.Context(), clusterID, timeRange, group)
+	resp, err := h.querySvc.GetSLOPage(r.Context(), clusterID, timeRange, group)
 	if err != nil {
 		sloLog.Error("组装 SLO 入口列表失败", "err", err)
 		handler.WriteError(w, http.StatusInternalServerError, "读取 SLO 入口失败")

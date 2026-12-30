@@ -25,7 +25,8 @@
 .big em i{width:7px;height:7px;border-radius:50%;background:var(--fg4)}
 .big em.crit i{background:var(--crit)} .big em.ok i{background:var(--ok)}
 .hero-r .chart{height:262px;margin-top:6px}
-.hero-ask{grid-column:1/-1;border-top:1px solid var(--line);padding:14px 20px 16px;background:color-mix(in srgb,var(--bg) 35%,transparent)} .hero-ask .chips{margin-top:12px}
+.hero-ask{grid-column:1/-1;border-top:1px solid var(--line);padding:14px 20px 16px;background:color-mix(in srgb,var(--bg) 35%,transparent)} .hero-ask .chips{margin-top:12px} .hero-ask .ask-box{border-color:var(--accent)}
+.hero-ask.off{display:flex;align-items:center;gap:8px;padding:10px 20px;color:var(--fg3);font-size:13px} .hero-ask.off .ic{flex:none;width:14px;height:14px}
 .kpi{position:relative;padding:14px 16px 62px;overflow:hidden}
 .kpi-t{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--fg2)}
 .kpi-v{display:flex;align-items:baseline;gap:5px;margin-top:6px}
@@ -34,8 +35,6 @@
 .kpi p{font-size:12px;color:var(--fg3);margin-top:2px}
 .kpi .spark{position:absolute;left:0;right:0;bottom:0;height:52px}
 .ing-ft{display:flex;justify-content:space-between;padding:10px 16px 12px;border-top:1px solid var(--line);font:400 11px var(--f-mono);color:var(--fg3)}
-.node-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:4px 16px 16px}
-.node-grid.two-col{grid-template-columns:repeat(2,minmax(0,1fr))}
 .node{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 11px 9px;background:var(--bg);min-width:0}
 .node:hover{border-color:var(--line2)}
 .node.warn{border-color:rgba(245,165,36,.45)}
@@ -62,7 +61,6 @@ html:is(:lang(ja),:lang(en)) .mt{grid-template-columns:46px 1fr 34px} html:is(:l
 .inc span{grid-column:2;font-size:12px;color:var(--fg3)}
 .inc.done b{color:var(--fg2);font-weight:400}
 @media(max-width:1080px){.hero{grid-template-columns:minmax(0,1fr)}.hero-l{padding:22px 20px 8px}.hero-r{padding:8px 16px 6px 4px}}
-@media(max-width:640px){.node-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---------- 调查 ---------- */
 .askn{max-width:780px;width:100%;justify-self:center;padding-top:6vh;display:flex;flex-direction:column;gap:14px}
@@ -214,10 +212,13 @@ a.facet:hover span{color:var(--fg)}
 button.facet{background:none;border:0;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:0 4px}
 button.facet:hover span,.facet.on span{color:var(--fg)} .facet.on{background:var(--raised)}
 button.logrow{background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}
-.logrow{display:grid;grid-template-columns:104px 44px var(--svc,104px) minmax(0,1fr);align-items:center;gap:12px;padding:0 16px;min-height:36px;border-top:1px solid var(--line);font-size:12.5px}
-.logrow.dated{grid-template-columns:146px 44px var(--svc,104px) minmax(0,1fr)} /* 跨天的时间窗：时间前带月-日 */
+/* 时间、级别、方法与状态、耗时几列都照里面的字给宽：同一种字体在别的机器上每个字可能宽半个像素，写死像素会截掉最后一位。
+   时间每行一样多个字，各行自然对得齐；长短不一的几列给个最小的宽 */
+.logrow{display:grid;grid-template-columns:max-content max-content var(--svc,104px) minmax(0,1fr);align-items:center;gap:12px;padding:0 16px;min-height:36px;border-top:1px solid var(--line);font-size:12.5px}
+.logrow > :nth-child(2){min-width:44px}
 .logrow:hover,.logrow.open{background:var(--raised)}
 .logrow code{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg)}
+.loglist .logrow{grid-template-columns:4px max-content var(--svc,104px) minmax(0,1fr) max-content max-content;padding-left:0;min-height:32px}
 .logrow .tag{height:20px;padding:0 6px;font-size:11.5px}
 .logrow > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .logdetail{padding:12px 16px 14px 132px;background:var(--raised);border-top:1px dashed var(--line)}
@@ -225,10 +226,9 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .ruler{display:flex;justify-content:space-between;margin:0 80px 0 258px;padding:2px 16px 0 0;font:400 11px var(--f-mono);color:var(--fg3);border-bottom:1px solid var(--line)}
 .wfull{padding:8px 16px 16px;margin:0}
 .wfull > div{grid-template-columns:230px 1fr 64px;padding:3px 0}
-@media(max-width:900px){.logrow{grid-template-columns:104px 44px minmax(0,1fr)}.logrow.dated{grid-template-columns:146px 44px minmax(0,1fr)}.logrow > :nth-child(3){display:none}.logdetail{padding-left:16px}.ruler{display:none}}
+@media(max-width:900px){.logrow{grid-template-columns:max-content max-content minmax(0,1fr)}.logrow > :nth-child(3){display:none}.logdetail{padding-left:16px}.ruler{display:none}}
 
 /* ---------- SLO ---------- */
-.subh{margin-top:14px;padding-top:22px;border-top:1px solid var(--line)}
 
 /* ---------- 设置 / 登录 ---------- */
 .setnav a .ic{color:var(--fg3)}
@@ -358,8 +358,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .segtrack{flex:1;min-width:48px;display:block}
 .segbar{display:flex;gap:2px;height:8px;min-width:24px}
 .segbar u{display:block;background:var(--series);min-width:2px;border-radius:2px}
-.segbar u:nth-child(1),.legend i.g1{opacity:.3}.segbar u:nth-child(2),.legend i.g2{opacity:.5}.segbar u:nth-child(3),.legend i.g3{opacity:.72}
-.legend i.g1,.legend i.g2,.legend i.g3{background:var(--series)}
+.segbar u:nth-child(1){opacity:.3}.segbar u:nth-child(2){opacity:.5}.segbar u:nth-child(3){opacity:.72}
 .legend i.dash{background:none;height:0;width:14px;border-top:2px dashed var(--series);border-radius:0}
 .chain-ft .legend{font-size:11.5px}
 .chain-ft .btn{flex:none}

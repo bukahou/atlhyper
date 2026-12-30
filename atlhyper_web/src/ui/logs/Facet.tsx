@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 import { grouped } from "@/ui/format/number";
 import { Meter, type Tone } from "@/ui/primitives/basic";
 
-export function Facet({ label, count, max, tone = "", on, onClick }: { label: ReactNode; count: number; max: number; tone?: Tone; on?: boolean; onClick?: () => void }) {
+export function Facet({ label, count, max, tone = "", on, onClick }: { label: ReactNode; count: number | null; max: number; tone?: Tone; on?: boolean; onClick?: () => void }) {
   const body = (
     <>
       <span>{label}</span>
-      <Meter value={max > 0 ? (count / max) * 100 : 0} tone={tone} />
-      <em>{grouped(count)}</em>
+      <Meter value={max > 0 ? ((count ?? 0) / max) * 100 : 0} tone={tone} />
+      <em>{count === null ? "" : grouped(count)}</em>
     </>
   );
   return onClick ? (

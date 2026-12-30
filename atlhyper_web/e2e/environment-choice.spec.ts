@@ -13,8 +13,8 @@ const asked = (backend: FakeBackend, key: string) => [...new Set(backend.calls.f
 const PAGES: [string, string, string[]][] = [
   ["服务", paths.services(), ["GET /api/v2/observe/services", "GET /api/v2/insights/services"]],
   ["依赖图", paths.serviceMap(), ["GET /api/v2/insights/map"]],
-  ["链路", paths.traces(), ["GET /api/v2/observe/traces/overview", "GET /api/v2/observe/traces", "GET /api/v2/insights/traces"]],
-  ["日志", paths.logs(), ["GET /api/v2/observe/logs/histogram", "POST /api/v2/observe/logs/query", "GET /api/v2/insights/logs", "GET /api/v2/errors"]],
+  ["链路", paths.traces(), ["GET /api/v2/observe/traces/operations"]],
+  ["日志", paths.logs(), ["GET /api/v2/observe/logs/histogram", "POST /api/v2/observe/logs/query", "GET /api/v2/errors"]],
   ["错误", paths.errors(), ["GET /api/v2/errors", "GET /api/v2/insights/errors"]],
   ["SLO", paths.slo(), ["GET /api/v2/slo/domains/v2", "GET /api/v2/insights/slo"]],
 ];
@@ -62,10 +62,10 @@ test("在页面里点带着环境的链接：当场就按它查，不先按记�
   // 服务详情的「看链路」带着这个服务的环境（正式）
   await page.locator("main").getByRole("link", { name: t.ui.services.detail.traces }).first().click();
   await expect(pick.getByRole("button", { name: s.groups.production })).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => asked(backend, "GET /api/v2/observe/traces/overview")).toEqual(["production"]);
+  await expect.poll(() => asked(backend, "GET /api/v2/observe/traces/operations")).toEqual(["production"]);
   // 之后自己点的算数，哪怕地址里还带着
   await pick.getByRole("button", { name: s.groups.dev }).click();
-  await expect.poll(() => asked(backend, "GET /api/v2/observe/traces/overview")).toEqual(["production", "dev"]);
+  await expect.poll(() => asked(backend, "GET /api/v2/observe/traces/operations")).toEqual(["production", "dev"]);
 });
 
 test("事件一直列全部环境、写明是哪个环境的；那一排变灰、说一句；别的环境有没好的，按钮上标着", async ({ page, app, backend, t }) => {

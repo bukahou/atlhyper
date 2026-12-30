@@ -25,9 +25,11 @@ type logsQueryBody struct {
 	// Env 不带 = 全部环境；带了（含空串 = 未标环境）只要这个环境的
 	Env *string `json:"env,omitempty"`
 	// EnvGroup 只要这一组环境的（apm.EnvGroupOf）；不带 = 不按组筛
-	EnvGroup  string `json:"env_group,omitempty"`
-	Level     string `json:"level,omitempty"`
-	Scope     string `json:"scope,omitempty"`
+	EnvGroup string `json:"env_group,omitempty"`
+	Level    string `json:"level,omitempty"`
+	Scope    string `json:"scope,omitempty"`
+	// Kind 只看哪一种来源（command.LogKindApp / LogKindContainer）；不带 = 看得到的都要
+	Kind      string `json:"kind,omitempty"`
 	TraceID   string `json:"trace_id,omitempty"`
 	SpanID    string `json:"span_id,omitempty"`
 	Limit     int    `json:"limit,omitempty"`
@@ -79,7 +81,11 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params := body.params()
-	params.Kind = handler.LogKindOf(r)
+	kind, ok := logSourceOf(w, r, body.Kind, true)
+	if !ok {
+		return
+	}
+	params.Kind = kind
 	window, msg := pinLogsWindow(&params, time.Now())
 	if msg != "" {
 		writeInvalidQuery(w, msg)
@@ -99,61 +105,14 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的日志无法解析")
 		return
 	}
+	for i := range page.Logs {
+		page.Logs[i].Request = logmodel.RequestOf(page.Logs[i].Attributes)
+	}
 	page.Window, page.MaxRows = window, command.MaxLogRows
 	if next := params.Offset + len(page.Logs); len(page.Logs) > 0 && int64(next) < page.Total && next < command.MaxLogRows {
 		page.NextOffset = &next
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": page})
-}
-
-// logsPage 日志列表的一页：Agent 的结果，加上这一页取的哪段时间、下一页从第几条起
-type logsPage struct {
-	logmodel.QueryResult
-	// Window 这一页取的哪段时间（绝对时刻）：页面暂停刷新、往前翻时按它固定住；按链路查、不带时间窗时为 null
-	Window *logsWindow `json:"window"`
-	// NextOffset 下一页的 offset；没有更早的、或已到 MaxRows 时为 null
-	NextOffset *int `json:"nextOffset"`
-	// MaxRows 最多往前翻到第几条
-	MaxRows int `json:"maxRows"`
-}
-
-type logsWindow struct {
-	From time.Time `json:"from"`
-	To   time.Time `json:"to"`
-}
-
-// pinLogsWindow 日志列表的时间窗定成绝对的起止：给了起止照用；给了 since（或都没给、默认 logmodel.DefaultWindow）换成「now 往前多久 → now」；
-// 按链路查、不带时间窗时不加时间条件（返回 nil）
-func pinLogsWindow(p *command.QueryLogsParams, now time.Time) (*logsWindow, string) {
-	if p.TraceID != "" && p.Since == "" && p.StartTime == "" && p.EndTime == "" {
-		return nil, ""
-	}
-	return pinWindow(&p.TimeWindow, now)
-}
-
-// pinWindow 同上，一定有时间窗的
-func pinWindow(p *command.TimeWindow, now time.Time) (*logsWindow, string) {
-	if p.StartTime != "" || p.EndTime != "" {
-		from, err1 := time.Parse(time.RFC3339Nano, p.StartTime)
-		to, err2 := time.Parse(time.RFC3339Nano, p.EndTime)
-		if err1 != nil || err2 != nil || to.Before(from) {
-			return nil, "start_time / end_time 要成对、是 RFC 3339 时间，且起点不晚于终点"
-		}
-		p.Since = ""
-		return &logsWindow{From: from.UTC(), To: to.UTC()}, ""
-	}
-	since := p.Since
-	if since == "" {
-		since = defaultLogsSince()
-	}
-	m, ok := parseTimeRangeMinutes(since)
-	if !ok {
-		return nil, "since 格式不合法（如 15m、1h、24h）"
-	}
-	to := now.UTC().Truncate(time.Millisecond)
-	from := to.Add(-time.Duration(m) * time.Minute)
-	p.Since, p.StartTime, p.EndTime = "", from.Format(time.RFC3339Nano), to.Format(time.RFC3339Nano)
-	return &logsWindow{From: from, To: to}, ""
 }
 
 // LogsHistogram GET /api/v2/observe/logs/histogram
@@ -182,20 +141,16 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params.SubAction = command.LogsHistogram
-	kind := q.Get("kind")
-	if kind != "" && kind != command.LogKindApp {
-		writeInvalidQuery(w, "kind 只能是 app（只数应用日志）；不带时两类都数")
+	// 按关键词数：容器日志要 pod.logs.read 才数进来
+	kind, ok := logSourceOf(w, r, q.Get("kind"), q.Get("query") != "")
+	if !ok {
 		return
 	}
-	filter := model.LogsFilter{Service: q.Get("service"), Namespace: q.Get("namespace"), Level: q.Get("level"), Query: q.Get("query"), EnvGroup: q.Get("env_group")}
+	params.Service, params.Namespace, params.Level, params.Query, params.EnvGroup, params.Kind = q.Get("service"), q.Get("namespace"), q.Get("level"), q.Get("query"), q.Get("env_group"), kind
 	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
 		env := q.Get("env")
-		filter.Env = &env
+		params.Env = &env
 	}
-	if filter.Kind = kind; kind == "" && filter.Query != "" {
-		filter.Kind = handler.LogKindOf(r) // 按关键词数：容器日志要 pod.logs.read 才数进来
-	}
-	applyLogsFilter(&params, filter)
 	params.Scope = q.Get("scope")
 	if err := params.Validate(); err != nil {
 		writeInvalidQuery(w, err.Error())
@@ -213,6 +168,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		// Services 盖过 Agent 给的那一项：按（服务，环境）一行，带上同名时靠什么分开
 		Services []model.LogServiceFacet `json:"services"`
 		Window   model.DataWindow        `json:"window"`
+		Sources  logSources              `json:"sources"`
 	}
 	if err := json.Unmarshal(raw, &view.HistogramResult); err != nil {
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的柱图无法解析")
@@ -221,18 +177,13 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	if view.Environments == nil {
 		view.Environments = []logmodel.EnvironmentCount{} // 旧版 Agent 不带：没有环境选项
 	}
-	view.Services = model.LogServiceFacetsOf(view.HistogramResult.Services)
+	view.Services, view.Sources = model.LogServiceFacetsOf(view.HistogramResult.Services), logSourcesOf(params.Kind, &view.HistogramResult)
 	asOf := age.Or(time.Now()) // 这份结果是几点查的
 	view.Window = dataWindowOf(params.TimeWindow, asOf)
 	if params.Since == "" && params.StartTime == "" {
 		view.Window = model.WindowLast(minutes, asOf) // 都没给：默认的 15 分钟
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": view})
-}
-
-// applyLogsFilter 柱图的筛选条件写进指令：柱图与日志页那句结论走这同一处（参数相同，落到同一份缓存）
-func applyLogsFilter(p *command.QueryLogsParams, f model.LogsFilter) {
-	p.Service, p.Namespace, p.Level, p.Query, p.Env, p.EnvGroup, p.Kind = f.Service, f.Namespace, f.Level, f.Query, f.Env, f.EnvGroup, f.Kind
 }
 
 // defaultLogsSince 不给时间时的 since（logmodel.DefaultWindow）
