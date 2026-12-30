@@ -333,6 +333,15 @@ func restOfThePages(t *testing.T, c *client) {
 		}
 		return nil
 	})
+
+	// 节点的文件系统只有真的盘：给每个 Pod、每个容器挂的不在里面
+	const mounts = "SELECT uniqExact(Attributes['mountpoint']) FROM otel_metrics_gauge WHERE MetricName = 'node_filesystem_readonly' AND "
+	if root := askStore(t, mounts+"Attributes['mountpoint'] = '/'"); root != 1 {
+		t.Errorf("根目录有 %d 个", root)
+	}
+	if extra := askStore(t, mounts+"(Attributes['mountpoint'] LIKE '%/kubelet/%' OR Attributes['mountpoint'] LIKE '%/io.containerd.%')"); extra != 0 {
+		t.Errorf("多看了给 Pod、容器挂的 %d 个", extra)
+	}
 }
 
 // failing api 从现在起每个请求都失败：几分钟内要有它的事件，别的对象上不能跟着有
