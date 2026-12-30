@@ -57,6 +57,10 @@ on:
         type: choice
         options: ["", clickhouse, clusters, traefik, ingress-nginx, cilium, machine]
         default: ""
+      steps:
+        description: '只和 real=machine 一起用：外面的机器只跑名字对得上的几步（正则，如 登记|从网页更新），前面要靠的几步也要写上；空 = 每一步都跑'
+        type: string
+        default: ""
 
 env:
   # PR 总是全部；被调用与手动触发时看给的 full。整个 job 只在全部里或只在轻的里跑的写不了 env，照抄这一句
@@ -64,7 +68,7 @@ env:
 
 concurrency:
   # 被 release.yml 调用时 github.workflow 是调用方的名字，与单独触发的门禁分成两组，互不取消；只跑轻的与全部都跑也各算各的
-  group: test-${{ github.workflow }}-${{ github.ref }}-${{ inputs.full }}-${{ inputs.seeds }}-${{ inputs.real }}
+  group: test-${{ github.workflow }}-${{ github.ref }}-${{ inputs.full }}-${{ inputs.seeds }}-${{ inputs.real }}-${{ inputs.steps }}
   cancel-in-progress: true # 门禁可以取消：只关心最后一次的结果
 
 jobs:
@@ -366,7 +370,8 @@ jobs:
       - name: Compare with what was sent
         env:
           KUBECONFIG: /etc/rancher/k3s/k3s.yaml
-        run: go test -tags realcluster -count=1 -timeout 80m -v ./tools/realcluster -entry ${{ matrix.entry }}
+          STEPS: ${{ inputs.steps }}
+        run: go test -tags realcluster -count=1 -timeout 80m -v ./tools/realcluster -run "${STEPS:+TestOutsideMachine/($STEPS)}" -entry ${{ matrix.entry }}
 
       - name: State of the cluster
         if: failure()

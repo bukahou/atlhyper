@@ -23,6 +23,10 @@ func (m *outsideMachine) carry(t *testing.T, tag string) {
 	t.Helper()
 	kubectl(t, "set", "image", "deployment/atlhyper-controller", "controller=example.test/atlhyper-controller:"+tag, "--namespace", "atlhyper")
 	kubectl(t, "rollout", "status", "deployment", "atlhyper-controller", "--namespace", "atlhyper", "--timeout=180s")
+	eventually(t, time.Minute, func() error { // Pod 好了，ClusterIP 指过去还要晚一点
+		_, err := m.list()
+		return err
+	})
 }
 
 func (m *outsideMachine) program(t *testing.T) model.MachineProgram {
