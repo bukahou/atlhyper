@@ -43,7 +43,6 @@ export function ServiceSourcesCard({ list, canManage, onRegister, onRemove }: {
         <Table
           label={c.tabs.services}
           dense
-          stack
           columns={[
             { key: "service", header: c.colService, width: "minmax(140px,1.1fr)", wrap: true },
             { key: "state", header: c.colState, width: "112px" },
@@ -101,9 +100,9 @@ export function ServiceSourcesCard({ list, canManage, onRegister, onRemove }: {
         <span className="stack">
           {r.live.rolling && <Tag line>{c.rolling}</Tag>}
           {r.live.revisions.map((v) => (
-            <span key={v.revision}>
+            <span key={v.revision} className="rev">
               <span className="mono">{r.live.pods > 0 ? fill(c.revisionPods, { rev: v.short, pods: v.pods }) : v.short}</span>
-              {v.basis && <span className="xs mut2"> · {c.basis[v.basis]}</span>}
+              {v.basis && <span className="xs mut2">{c.basis[v.basis]}</span>}
             </span>
           ))}
         </span>

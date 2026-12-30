@@ -56,7 +56,6 @@ function OutlineView({ outline: o }: { outline: NotifyOutline }) {
       <Card title={s.title} aside={<Hint>{t.notifications.policy.incidentAlertsEnabledHint}</Hint>}>
         <Table
           label={s.title}
-          stack
           columns={[
             { key: "what", header: s.what, width: "minmax(170px,1.1fr)", wrap: true },
             { key: "to", header: s.to, width: "minmax(220px,1.8fr)", wrap: true },

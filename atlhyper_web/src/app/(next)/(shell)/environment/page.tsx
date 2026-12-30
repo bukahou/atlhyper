@@ -29,7 +29,7 @@ export default function EnvironmentPage() {
   const query = useQuery(environmentCheckQuery(clusterId));
   const check = query.data;
   return (
-    <main className="content wide">
+    <main className="content">
       <PageHeader
         className="c12"
         title={fill(e.titleOf, { cluster: clusterId })}

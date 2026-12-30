@@ -62,7 +62,6 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
           <Table
             label={u.rules}
             dense
-            stack
             columns={[
               { key: "name", header: n.rules.name, width: "minmax(110px,1fr)", wrap: true },
               { key: "what", header: u.ruleWhat, width: "minmax(150px,1.4fr)", wrap: true },

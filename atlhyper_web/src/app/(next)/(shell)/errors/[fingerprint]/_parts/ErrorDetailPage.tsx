@@ -53,7 +53,7 @@ export function ErrorDetailPage() {
     );
   }
   return (
-    <main className="content wide">
+    <main className="content">
       {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.error(fingerprint)} />}
       <QueryBlock query={query} range={range} requireCluster>
         {(detail) => <ErrorDetailBody d={detail} clusterId={clusterId} range={uiRangeParams(range)} keepRange={keepRange} />}

@@ -33,6 +33,7 @@ export function ErrorsTable({ list, onClearFilters, keepRange }: { list: ErrorGr
         onClearFilters ? <NoMatch onClear={onClearFilters} /> : <div className="empty">{c.empty}</div>
       ) : (
         <Table
+          ownPhone
           label={c.title}
           dense
           columns={[

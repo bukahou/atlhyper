@@ -50,7 +50,7 @@ export function SettingsFrame({ section, mode, actions, children }: { section: S
           {banner.showLogin && <UiLink href={loginHref}>{t.ui.common.login}</UiLink>}
         </div>
       )}
-      <main className="content wide">
+      <main className="content">
         <div className="set-lay c12">
           <nav ref={strip} className="card kinds setnav" aria-label={s.title}>
             <h3>{s.title}</h3>

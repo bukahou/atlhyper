@@ -28,7 +28,7 @@ export default function InfraPage() {
   const insight = useQuery(insightQuery("infra", clusterId));
 
   return (
-    <main className="content wide">
+    <main className="content">
       <InfraTabs on="nodes" />
       <PageHeader className="c12" title={s.nodesTitle} desc={s.nodesDesc} />
       <InsightLine query={insight} />

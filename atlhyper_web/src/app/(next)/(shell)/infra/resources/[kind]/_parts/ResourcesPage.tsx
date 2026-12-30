@@ -91,7 +91,7 @@ function KindPage({ kind }: { kind: string }) {
   const List = LISTS[kind];
   const strip = useSelectedInView<HTMLElement>(`${kind}/${counts.data?.sections.length ?? 0}`);
   return (
-    <main className="content wide">
+    <main className="content">
       <InfraTabs on={group ?? "workloads"} />
       <div className="c12 log-head">
         <h1>{name}</h1>

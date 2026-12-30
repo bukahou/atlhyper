@@ -23,7 +23,7 @@ export default function AccountPage() {
   const loginHref = useLoginHref();
   const hydrated = useHydrated(); // 登录态在 localStorage 里，水合之前不知道是谁
   return (
-    <main className="content wide acct">
+    <main className="content acct">
       <PageHeader className="c12" title={a.title} />
       {hydrated &&
         (user ? (

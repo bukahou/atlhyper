@@ -60,7 +60,6 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
           <Table
             label={u.receivers}
             dense
-            stack
             columns={[
               // 类型写在名字下面：单独一列时最右边的按钮要横着滚才看得到
               { key: "name", header: `${n.receivers.name} · ${n.receivers.type}`, width: "minmax(110px,1fr)", wrap: true },

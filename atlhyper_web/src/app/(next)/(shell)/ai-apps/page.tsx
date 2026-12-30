@@ -79,7 +79,7 @@ export default function AIAppsPage() {
     // 只有一个可选的筛了也一样，不占地方；正筛着的一直留着，好放开
   ].filter((g) => g.picked || g.options.length > 2);
   return (
-    <main className="content wide">
+    <main className="content">
       <div className="c12 log-head">
         <h1>{a.title}</h1>
         <Hint>

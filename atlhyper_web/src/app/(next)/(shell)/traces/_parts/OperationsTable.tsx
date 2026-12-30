@@ -50,6 +50,7 @@ export function OperationsTable({ clusterId, data, rows, params, range, withEnv,
   return (
     <>
       <Table
+        ownPhone
         label={s.title}
         columns={[
           { key: "service", header: s.service, width: withEnv ? "minmax(180px,1fr)" : "minmax(120px,.8fr)" },

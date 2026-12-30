@@ -33,6 +33,23 @@ function installProbe() {
     return [`整页比窗口宽 ${extra}px：${widest.map(describe).join("、")}`];
   };
 
+  /** 要横着滚才看得全的表：手机上一行分几行写，电脑上列放得下 */
+  const sidewaysTables = () =>
+    [...document.querySelectorAll(".tblwrap")]
+      .filter((el) => shown(el) && el.scrollWidth > el.clientWidth + 1)
+      .map((el) => `「${el.querySelector("[role=table]")?.getAttribute("aria-label") ?? ""}」宽 ${el.scrollWidth}px，只看得到 ${el.clientWidth}px`);
+
+  /** 宽屏上正文没有铺满：最靠右的一块离正文的右边还有多远 */
+  const unfilled = () => {
+    const main = document.querySelector<HTMLElement>("main.content");
+    if (!main) return [];
+    const edge = main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight);
+    const right = Math.max(0, ...[...main.querySelectorAll(".card, .mg-cell, .tblwrap")].filter(shown).map((el) => el.getBoundingClientRect().right));
+    const found = right > 0 && edge - right > 8 ? [`右边空着 ${Math.round(edge - right)}px`] : [];
+    const width = main.getBoundingClientRect().width;
+    return width < 2000 ? [...found, `正文只有 ${Math.round(width)}px 宽`] : found;
+  };
+
   /** 把指针移上去看不看得到全文：自己或外面几层有 title（移上去才加的也算） */
   const hinted = (el: Element) => {
     el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
@@ -202,11 +219,13 @@ function installProbe() {
 
   const words = () => [...texts()].map(({ text }) => text);
 
-  Object.assign(window, { pageProbe: { sideways, cut, spilling, overlapping, stretched, switchesWithoutText, mouseOnly, faint, words } });
+  Object.assign(window, { pageProbe: { sideways, sidewaysTables, unfilled, cut, spilling, overlapping, stretched, switchesWithoutText, mouseOnly, faint, words } });
 }
 
 export interface PageProbe {
   sideways: () => string[];
+  sidewaysTables: () => string[];
+  unfilled: () => string[];
   cut: () => string[];
   spilling: () => string[];
   overlapping: () => string[];

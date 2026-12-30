@@ -175,7 +175,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(page.locator(".ai-line")).toContainText(fill(s.page.attention.stopped, { name: "shop-worker-with-a-rather-long-name-1" }));
         const card = page.locator("#containers");
         const row = (name: string) => card.getByRole("row").filter({ hasText: name });
-        await expect(card.getByRole("row").nth(1)).toContainText("shop-worker"); // 第一行是表头
+        await expect(card.locator(".tr:not(.th)").first()).toContainText("shop-worker");
         await expect(row("shop-web-1")).toContainText("3.1%");
         await expect(row("redis")).toContainText(s.containers.quiet);
         await expect(row("shop-migrate-1")).toContainText(s.containers.why.short);

@@ -57,7 +57,7 @@ export function NodePage() {
     );
   }
   return (
-    <main className="content wide">
+    <main className="content">
       <NodeHeader name={name} detail={detail.data} />
       <InsightLine query={insight} />
       {detail.data && <MachineGauges gauges={detail.data.gauges} points={(key) => toPoints(history.data?.series[key])} nic={detail.data.node.nic} />}

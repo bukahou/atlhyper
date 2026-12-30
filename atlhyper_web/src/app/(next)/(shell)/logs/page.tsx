@@ -136,7 +136,7 @@ function ClusterLogs() {
   const filtered = search !== "" || level !== "" || kind !== "" || service !== "" || namespace !== "" || env !== null;
   const se = t.ui.services.env;
   return (
-    <main className="content wide">
+    <main className="content">
       <LogSearch draft={draft} onDraft={setDraft} onSearch={() => reset(() => setSearch(draft.trim()))} label={searchLabel} disabled={!canSearch} />
       {pageRange && <FixedRangeBar from={pageRange.from} to={pageRange.to} backHref={paths.logs(service ? { name: service, namespace: namespace || undefined, env: null } : undefined)} />}
       <LogLevels histogram={histogram.data} level={level} onLevel={(v) => reset(() => setLevel(v))}>

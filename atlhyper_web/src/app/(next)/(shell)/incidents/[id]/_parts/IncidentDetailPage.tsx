@@ -95,7 +95,7 @@ function IncidentBody({ id, x }: { id: string; x: IncidentDetail }) {
     document.getElementById(SPREAD_ANCHOR)?.scrollIntoView({ block: "start" });
   };
   return (
-    <main className="content wide">
+    <main className="content">
       <IncidentHead x={x} chain={chain.data} now={now} />
       <EvidenceGapsBar detail={x} now={now} />
       <IncidentRootBar detail={x} />

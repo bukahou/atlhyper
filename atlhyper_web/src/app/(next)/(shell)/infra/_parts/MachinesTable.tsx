@@ -81,6 +81,7 @@ export function MachinesTable({ clusterId, unheard }: { clusterId: string; unhea
             {list && list.intake !== "ready" && list.machines.length > 0 && <div className="card-bd"><Note tone="warn">{m.intake[list.intake]}</Note></div>}
             {x.rows.length > 0 && (
               <Table
+                ownPhone
                 label={s.title}
                 columns={[
                   { key: "machine", header: s.cols.machine, width: "minmax(170px,1.4fr)" },

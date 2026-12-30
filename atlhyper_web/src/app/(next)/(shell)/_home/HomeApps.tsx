@@ -39,6 +39,7 @@ export function HomeApps({ clusterId, className }: { clusterId: string; classNam
       <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.apps.length === 0} empty={fill(h.empty, { window: win })}>
         {(d) => (
           <Table
+            ownPhone
             label={h.title}
             dense
             columns={[

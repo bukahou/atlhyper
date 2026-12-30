@@ -46,7 +46,7 @@ export default function TracesPage() {
   const query = useQuery(traceOperationsQuery(clusterId, envGroup, sort, params));
   const clear = () => { setText(""); setOnly(""); setService(""); setNamespace(""); };
   return (
-    <main className="content wide">
+    <main className="content">
       <TraceSearch text={text} onText={setText} />
       {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.traces(service ? { name: service, namespace: namespace || undefined, env: null } : undefined)} />}
       <TraceFilters

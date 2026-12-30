@@ -25,6 +25,7 @@ export function ForecastsTable({ list, picked, onPick }: { list: CapacityForecas
         <div className="empty">{f.empty}</div>
       ) : (
         <Table
+          ownPhone
           label={f.title}
           columns={[
             // 卡片只占五列宽：标签放在「多久用完」那一格里（不单独占一列），窄的列允许换行，整张表在卡片里放得下

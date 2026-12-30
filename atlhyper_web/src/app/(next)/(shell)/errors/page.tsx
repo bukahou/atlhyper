@@ -67,7 +67,7 @@ export default function ErrorsPage() {
   const byClass = list.data?.summary.byClass;
 
   return (
-    <main className="content wide">
+    <main className="content">
       <div className="c12 log-head">
         <h1>{s.title}</h1>
         {list.data && <ErrorsHint rules={list.data.rules} />}

@@ -23,31 +23,34 @@ export function TraceTable({ traces, withDate }: { traces: TraceSummary[]; withD
   const max = Math.max(1, ...traces.map((x) => x.durationMs));
   const dated = withDate ?? seriesCrossesDays(traces.map((x) => Date.parse(x.timestamp)));
   return (
-    <Table
-      label={s.title}
-      dense
-      columns={[
-        { key: "time", header: s.time, width: dated ? "128px" : "90px" },
-        { key: "operation", header: s.operation, width: "minmax(110px,1.3fr)" },
-        { key: "through", header: s.through, width: "minmax(104px,1fr)" },
-        { key: "duration", header: s.duration, width: "minmax(120px,1.5fr)" },
-        { key: "result", header: "", width: traces.some((x) => x.errorClass) ? "112px" : "60px", align: "right" },
-      ]}
-      rows={traces.map((x) => ({
-        key: x.traceId,
-        href: paths.trace(x.traceId),
-        cells: {
-          time: <span className="num">{rowTime(x.timestamp, dated)}</span>,
-          operation: <span className="mono">{x.rootOperation}</span>,
-          through: <span className="mut2">{fill(s.throughText, { services: x.serviceCount, spans: x.spanCount })}</span>,
-          duration: (
-            <MeterValue value={(x.durationMs / max) * 100} tone={toneOf(x)}>
-              {msText(x.durationMs, units)}
-            </MeterValue>
-          ),
-          result: <Tag tone={toneOf(x)}>{x.errorClass === "client" ? t.ui.errors.classes.client : x.hasError ? s.error : s.ok}</Tag>,
-        },
-      }))}
-    />
+    <div className="trace-list">
+      <Table
+        ownPhone
+        label={s.title}
+        dense
+        columns={[
+          { key: "time", header: s.time, width: dated ? "128px" : "90px" },
+          { key: "operation", header: s.operation, width: "minmax(110px,1.3fr)" },
+          { key: "through", header: s.through, width: "minmax(104px,1fr)" },
+          { key: "duration", header: s.duration, width: "minmax(120px,1.5fr)" },
+          { key: "result", header: "", width: traces.some((x) => x.errorClass) ? "112px" : "60px", align: "right" },
+        ]}
+        rows={traces.map((x) => ({
+          key: x.traceId,
+          href: paths.trace(x.traceId),
+          cells: {
+            time: <span className="num">{rowTime(x.timestamp, dated)}</span>,
+            operation: <span className="mono">{x.rootOperation}</span>,
+            through: <span className="mut2">{fill(s.throughText, { services: x.serviceCount, spans: x.spanCount })}</span>,
+            duration: (
+              <MeterValue value={(x.durationMs / max) * 100} tone={toneOf(x)}>
+                {msText(x.durationMs, units)}
+              </MeterValue>
+            ),
+            result: <Tag tone={toneOf(x)}>{x.errorClass === "client" ? t.ui.errors.classes.client : x.hasError ? s.error : s.ok}</Tag>,
+          },
+        }))}
+      />
+    </div>
   );
 }

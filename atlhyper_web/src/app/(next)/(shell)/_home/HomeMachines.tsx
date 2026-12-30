@@ -35,6 +35,7 @@ export function HomeMachines({ clusterId, className }: { clusterId: string; clas
             {d.nodesMissing && <p className="g-li"><LoadFailed query={query} line what={h.nodesMissing} /></p>}
             {total > 0 && (
               <Table
+                ownPhone
                 label={h.title}
                 dense
                 columns={[

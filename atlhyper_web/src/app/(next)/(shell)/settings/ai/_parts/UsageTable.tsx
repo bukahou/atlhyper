@@ -38,7 +38,6 @@ export function UsageTable({ budgets, canWrite, onEdit }: { budgets: RoleBudget[
     >
       <Table
         label={a.usage}
-        stack
         columns={[
           { key: "role", header: a.role, width: "minmax(190px,2.2fr)", wrap: true },
           { key: "model", header: a.model, width: "minmax(130px,1.1fr)" },

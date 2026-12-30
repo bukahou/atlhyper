@@ -28,6 +28,7 @@ export function DomainsTable({ domains, selected, onSelect }: { domains: DomainS
   const units = t.ui.services.units;
   return (
     <Table
+      ownPhone
       label={s.table.title}
       columns={[
         { key: "name", header: s.table.entry, width: "minmax(190px,1.5fr)" },

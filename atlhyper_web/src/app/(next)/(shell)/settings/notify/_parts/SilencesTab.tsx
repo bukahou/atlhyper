@@ -52,7 +52,6 @@ function SilencesView({ live, ended, real, onExpire }: { live: NotifySilence[]; 
           <div className="empty">{n.empty.active}</div>
         ) : (
           <Table
-            stack
             label={n.stateLabel.active}
             columns={[
               { key: "scope", header: n.scope, width: "minmax(180px,1.4fr)", wrap: true },
@@ -79,7 +78,6 @@ function SilencesView({ live, ended, real, onExpire }: { live: NotifySilence[]; 
           <div className="empty">{n.empty.expired}</div>
         ) : (
           <Table
-            stack
             label={u.silenceEnded}
             columns={[
               { key: "scope", header: n.scope, width: "minmax(180px,1.4fr)", wrap: true },

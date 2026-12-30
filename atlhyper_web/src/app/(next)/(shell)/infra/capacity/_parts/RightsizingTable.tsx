@@ -130,6 +130,7 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
         <div className="empty">{empty}</div>
       ) : (
         <Table
+          ownPhone
           label={r.title}
           columns={[
             { key: "workload", header: r.colWorkload, width: "minmax(130px,1.1fr)", wrap: true },

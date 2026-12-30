@@ -58,7 +58,7 @@ export default function CapacityPage() {
 
   if (ready && !real) {
     return (
-      <main className="content wide">
+      <main className="content">
         <InfraTabs on="capacity" />
         <div className="c12 log-head"><h1>{s.title}</h1></div>
         <div className="c12">
@@ -68,7 +68,7 @@ export default function CapacityPage() {
     );
   }
   return (
-    <main className="content wide">
+    <main className="content">
       <InfraTabs on="capacity" />
       <div className="c12 log-head">
         <h1>{s.title}</h1>

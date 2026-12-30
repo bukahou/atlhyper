@@ -113,7 +113,6 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
   return (
     <Table
       label={a.title}
-      stack
       columns={[
         { key: "time", header: a.colTime, width: "110px" },
         { key: "who", header: a.colWho, width: "minmax(90px,.8fr)" },

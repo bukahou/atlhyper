@@ -43,7 +43,7 @@ export function AICallPage() {
 
   if (ready && !can("traces.read")) {
     return (
-      <main className="content wide">
+      <main className="content">
         <div className="c12">
           <Locked need="traces.read" note={c.lockNote} />
         </div>
@@ -52,7 +52,7 @@ export function AICallPage() {
   }
   if (!call.data) {
     return (
-      <main className="content wide">
+      <main className="content">
         <section className="card c12">
           {isNotFound(call.error) ? (
             <div className="empty">{c.notFound}</div>
@@ -70,7 +70,7 @@ export function AICallPage() {
   // 多了 / 少了 / 差不多由后端判（roundsVs），这里只按它说
   const vs = d.usual ? (d.usual.roundsVs === "more" ? fill(c.vsMore, { n: d.usual.roundsDiff }) : d.usual.roundsVs === "less" ? fill(c.vsLess, { n: -d.usual.roundsDiff }) : c.vsSame) : "";
   return (
-    <main className="content wide">
+    <main className="content">
       <div className="ph c12">
         <div>
           <div className="row wrap">
