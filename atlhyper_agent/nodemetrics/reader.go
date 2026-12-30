@@ -5,7 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"sync"
 	"time"
+
+	"AtlHyper/atlhyper_agent/nodemetrics/readset"
 
 	"github.com/alecthomas/kingpin/v2"
 	"github.com/prometheus/client_golang/prometheus"
@@ -20,7 +24,7 @@ type Paths struct {
 	Root string `mapstructure:"root"`
 }
 
-// collectorNames 打开 node_exporter 的哪几项：metrics.NodeExporterMetrics 里的每一个都由其中一项给，别的都不开
+// collectorNames 集群里的节点打开 node_exporter 的哪几项：metrics.NodeExporterMetrics 里的每一个都由其中一项给，别的都不开
 var collectorNames = []string{
 	"arp", "conntrack", "cpu", "cpufreq", "diskstats", "entropy", "filefd", "filesystem", "hwmon", "loadavg", "meminfo",
 	"netclass", "netdev", "netstat", "pressure", "sockstat", "softnet", "stat", "thermal_zone", "timex", "uname", "vmstat",
@@ -32,30 +36,80 @@ const (
 	hiddenFSTypes     = `^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$`
 )
 
+// 外面的机器上另开的几项
+var (
+	machineNames = append([]string{"os"}, collectorNames...)
+	scriptNames  = []string{"systemd", "textfile"}
+)
+
+// systemdUnits 只看服务与定时器
+const systemdUnits = `.+[.](service|timer)`
+
 // libraryFlags node_exporter 的库只认命令行参数，这里就是原来写在清单里的那几个
-func libraryFlags(paths Paths) []string {
+func (c *Config) libraryFlags() []string {
 	flags := []string{
-		"--path.procfs=" + paths.Proc,
-		"--path.sysfs=" + paths.Sys,
-		"--path.rootfs=" + paths.Root,
+		"--path.procfs=" + c.Paths.Proc,
+		"--path.sysfs=" + c.Paths.Sys,
+		"--path.rootfs=" + c.Paths.Root,
 		// udev 的资料（磁盘的型号、序列号）用不到。目录不存在时库会记一条错误，给一个一定有的
 		"--path.udev.data=/",
 		"--collector.filesystem.mount-points-exclude=" + hiddenMountPoints,
 		"--collector.filesystem.fs-types-exclude=" + hiddenFSTypes,
 	}
-	for _, name := range collectorNames {
+	names := collectorNames
+	if c.Read != readset.Node { // 两种读法在同一个进程里，参数要一样
+		names = append(slices.Clone(machineNames), scriptNames...)
+		flags = append(flags, "--collector.systemd.unit-include="+systemdUnits, "--collector.textfile.directory="+c.Runs)
+	}
+	for _, name := range names {
 		flags = append(flags, "--collector."+name)
 	}
 	return flags
 }
 
-// openNode 打开这台机器的读数。库把参数与各项的状态放在全局变量里：一个进程只能读一台机器，第二次打开时目录不会换
-func openNode(paths Paths, log *slog.Logger) (prometheus.Gatherer, error) {
-	if _, err := kingpin.CommandLine.Parse(libraryFlags(paths)); err != nil {
-		return nil, fmt.Errorf("设置 node_exporter 的库：%w", err)
+// names 这一种读法读哪几项
+func (c *Config) names() []string {
+	switch c.Read {
+	case readset.Machine:
+		return machineNames
+	case readset.Scripts:
+		return scriptNames
+	default:
+		return collectorNames
+	}
+}
+
+// library 库把参数与各项的状态放在全局变量里：一个进程只能读一台机器，参数只能给一次
+var library struct {
+	mu    sync.Mutex
+	flags []string
+}
+
+var errOtherMachine = errors.New("这个进程已经在用另一组参数读机器了，一个进程只能读一台")
+
+func setLibrary(flags []string) error {
+	library.mu.Lock()
+	defer library.mu.Unlock()
+	if library.flags != nil {
+		if !slices.Equal(library.flags, flags) {
+			return errOtherMachine
+		}
+		return nil
+	}
+	if _, err := kingpin.CommandLine.Parse(flags); err != nil {
+		return fmt.Errorf("设置 node_exporter 的库：%w", err)
 	}
 	collector.DisableDefaultCollectors() // 上面点了名的不受影响
-	node, err := collector.NewNodeCollector(log)
+	library.flags = flags
+	return nil
+}
+
+// openNode 打开这台机器的读数
+func openNode(c *Config, log *slog.Logger) (prometheus.Gatherer, error) {
+	if err := setLibrary(c.libraryFlags()); err != nil {
+		return nil, err
+	}
+	node, err := collector.NewNodeCollector(log, c.names()...)
 	if err != nil {
 		return nil, fmt.Errorf("打开节点的读数：%w", err)
 	}

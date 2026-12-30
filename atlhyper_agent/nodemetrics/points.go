@@ -21,22 +21,23 @@ const labelNodeName = "nodename"
 // addedLabels 抓取给每个目标加的标签；读到的里面有同名的，前面加 exported_（node_uname_info 自己就有 nodename）
 var addedLabels = []string{"instance", "job", labelNodeName}
 
-// 留哪些、丢哪些与「抓已有的 node_exporter」那条路用同一份（model_v3/metrics）
-var (
-	wanted   = map[string]bool{}
-	unwanted = regexp.MustCompile("^(?:" + metrics.NodeExporterContainerNICs + "|" + metrics.NodeExporterEmptyDisks + ")$") // 指标名;device
-)
+// unwanted 丢哪些与「抓已有的 node_exporter」那条路用同一份（model_v3/metrics）
+var unwanted = regexp.MustCompile("^(?:" + metrics.NodeExporterContainerNICs + "|" + metrics.NodeExporterEmptyDisks + ")$") // 指标名;device
 
-func init() {
-	for _, name := range metrics.NodeExporterMetrics {
-		wanted[name] = true
+func setOf(names []string) map[string]bool {
+	set := map[string]bool{}
+	for _, name := range names {
+		set[name] = true
 	}
+	return set
 }
 
 // writer 把读到的写成指标，写法照着 prometheus 接收器（contrib v0.151.0，internal/transaction.go 与 metricfamily.go）
 type writer struct {
-	job, nodeName string
+	job, nodeName string // 外面的机器没有 nodeName
 	version       string // 采集器的库是哪一版
+	wanted        map[string]bool
+	rootDevice    string // 不为空时，/dev/root 换成它
 }
 
 func (w writer) write(families []*dto.MetricFamily, original map[string]string, at time.Time) pmetric.Metrics {
@@ -44,23 +45,25 @@ func (w writer) write(families []*dto.MetricFamily, original map[string]string, 
 	resource := out.ResourceMetrics().AppendEmpty()
 	attrs := resource.Resource().Attributes()
 	attrs.PutStr("service.name", w.job)
-	attrs.PutStr("server.address", w.nodeName)
-	attrs.PutStr("service.instance.id", w.nodeName)
-	attrs.PutStr("server.port", "") // 机器名里没有端口
-	attrs.PutStr("url.scheme", "http")
+	if w.nodeName != "" { // 外面的机器在资源上写的，Station 一样都不留
+		attrs.PutStr("server.address", w.nodeName)
+		attrs.PutStr("service.instance.id", w.nodeName)
+		attrs.PutStr("server.port", "") // 机器名里没有端口
+		attrs.PutStr("url.scheme", "http")
+	}
 	group := resource.ScopeMetrics().AppendEmpty()
 	group.Scope().SetName(scope)
 	group.Scope().SetVersion(w.version)
 
 	stamp := pcommon.NewTimestampFromTime(at.Truncate(time.Millisecond)) // 抓取的时刻只精确到毫秒
 	for _, family := range families {
-		if !wanted[family.GetName()] {
+		if !w.wanted[family.GetName()] {
 			continue
 		}
 		restoreChipNames(family, original)
 		points := pmetric.NewNumberDataPointSlice()
 		for _, m := range family.Metric {
-			if value, ok := reading(m); ok && !unwanted.MatchString(family.GetName()+";"+labelValue(m, "device")) {
+			if value, ok := reading(m); ok && !unwanted.MatchString(family.GetName()+";"+labelValue(m, labelDevice)) {
 				point := points.AppendEmpty()
 				point.SetTimestamp(stamp)
 				point.SetDoubleValue(value)
@@ -110,14 +113,20 @@ func labelValue(m *dto.Metric, name string) string {
 // labels 按名字排好先后：库里一条序列认的是标签与它们的先后。空的不写，Prometheus 里空的就是没有
 func (w writer) labels(m *dto.Metric, to pcommon.Map) {
 	type label struct{ name, value string }
-	all := []label{{labelNodeName, w.nodeName}}
+	var all []label
+	if w.nodeName != "" {
+		all = append(all, label{labelNodeName, w.nodeName})
+	}
 	for _, l := range m.Label {
-		name := l.GetName()
-		if slices.Contains(addedLabels, name) {
+		name, value := l.GetName(), l.GetValue()
+		if slices.Contains(addedLabels, name) && (name != labelNodeName || w.nodeName != "") {
 			name = "exported_" + name
 		}
-		if l.GetValue() != "" {
-			all = append(all, label{name, l.GetValue()})
+		if name == labelDevice && value == kernelRootName && w.rootDevice != "" {
+			value = w.rootDevice
+		}
+		if value != "" {
+			all = append(all, label{name, value})
 		}
 	}
 	slices.SortFunc(all, func(a, b label) int { return strings.Compare(a.name, b.name) })

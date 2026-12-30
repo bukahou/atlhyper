@@ -15,7 +15,9 @@ import (
 	"go.opentelemetry.io/collector/scraper/scrapererror"
 	"go.opentelemetry.io/collector/scraper/scraperhelper"
 
+	"AtlHyper/atlhyper_agent/nodemetrics/readset"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/metrics"
 )
 
 // receiverType 与 collectorconfig 生成的配置里写的一样
@@ -26,13 +28,25 @@ type Config struct {
 	scraperhelper.ControllerConfig `mapstructure:",squash"`
 
 	Job      string `mapstructure:"job"`       // 写进 service.name
-	NodeName string `mapstructure:"node_name"` // 查询按它认是哪台机器
+	NodeName string `mapstructure:"node_name"` // 查询按它认是哪台机器；外面的机器不写，是哪台由主控按令牌认
 	Paths    Paths  `mapstructure:"paths"`
+
+	Read readset.Set `mapstructure:"read"` // 读哪几样
+	Runs string      `mapstructure:"runs"` // atlhyper-run 记下的在哪几个目录，可以带 *；外面的机器才有
 }
 
 func (c *Config) Validate() error {
 	var problems []error
-	for name, value := range map[string]string{"job": c.Job, "node_name": c.NodeName, "paths.proc": c.Paths.Proc, "paths.sys": c.Paths.Sys, "paths.root": c.Paths.Root} {
+	needed := map[string]string{"job": c.Job, "paths.proc": c.Paths.Proc, "paths.sys": c.Paths.Sys, "paths.root": c.Paths.Root}
+	switch c.Read {
+	case readset.Node:
+		needed["node_name"] = c.NodeName
+	case readset.Machine, readset.Scripts:
+		needed["runs"] = c.Runs
+	default:
+		problems = append(problems, fmt.Errorf("不认得的读法 %q", c.Read))
+	}
+	for name, value := range needed {
 		if value == "" {
 			problems = append(problems, fmt.Errorf("没有写 %s", name))
 		}
@@ -53,12 +67,25 @@ func defaultConfig() component.Config {
 
 func newReceiver(_ context.Context, set receiver.Settings, cfg component.Config, next consumer.Metrics) (receiver.Metrics, error) {
 	c := cfg.(*Config)
-	node := &node{config: c, writer: writer{job: c.Job, nodeName: c.NodeName, version: set.BuildInfo.Version}, log: logger.Module("NodeMetrics").Slog()}
+	node := &node{config: c, writer: c.writer(set.BuildInfo.Version), log: logger.Module("NodeMetrics").Slog()}
 	scrape, err := scraper.NewMetrics(node.scrape, scraper.WithStart(node.start))
 	if err != nil {
 		return nil, err
 	}
 	return scraperhelper.NewMetricsController(&c.ControllerConfig, set, next, scraperhelper.AddMetricsScraper(receiverType, scrape))
+}
+
+func (c *Config) writer(version string) writer {
+	w := writer{job: c.Job, nodeName: c.NodeName, version: version}
+	switch c.Read {
+	case readset.Machine:
+		w.wanted = setOf(metrics.MachineHardwareMetrics())
+	case readset.Scripts:
+		w.wanted = setOf(metrics.ScriptMetrics())
+	default:
+		w.wanted = setOf(metrics.NodeExporterMetrics)
+	}
+	return w
 }
 
 type node struct {
@@ -69,7 +96,7 @@ type node struct {
 }
 
 func (n *node) start(context.Context, component.Host) error {
-	source, err := openNode(n.config.Paths, n.log)
+	source, err := openNode(n.config, n.log)
 	if err != nil {
 		return err
 	}
@@ -82,6 +109,12 @@ func (n *node) scrape(ctx context.Context) (pmetric.Metrics, error) {
 	result, err := n.reader.read(ctx)
 	if err != nil {
 		return pmetric.NewMetrics(), err
+	}
+	if n.config.Read == readset.Machine {
+		n.writer.rootDevice = rootDevice(n.config.Paths) // 每次现看：接着跑的时候也可能换
+	}
+	if n.config.Read == readset.Scripts {
+		noteTimers(result.families)
 	}
 	out := n.writer.write(result.families, originalChips(n.config.Paths.Sys), result.at)
 	if result.err != nil {
