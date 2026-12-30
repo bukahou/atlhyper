@@ -4,37 +4,99 @@ import { paths } from "@/ui/paths";
 import { changes, single } from "../data/changes";
 import { checkoutDetail, checkoutReleases, usageSeries } from "../data/services";
 import { ago, DAY, HOUR } from "../data/time";
+import type { Page } from "@playwright/test";
 import { expect, test } from "../support/test";
 import { contentHeights, expectOnFirstScreen, tops } from "./support";
 
 const page = paths.service("shop", "checkout");
 const RELEASES = "GET /api/v2/observe/services/{namespace}/{name}/releases";
 
-test("没有异常：收成一行，请求量、错误率、延迟在第一屏；点开看平时的范围", async ({ page: p, app, backend, t }) => {
+/** 一张图：标题里有它的那一格 */
+const plot = (p: Page, title: string) => p.locator(".plot", { has: p.getByRole("heading", { name: title, exact: true }) });
+
+test("没有异常：不占地方，请求、失败、耗时在第一屏；平时的范围写在图上，另外几项点开看", async ({ page: p, app, backend, t }) => {
   const s = t.ui.services.detail;
-  backend.on("GET /api/v2/observe/services/{namespace}/{name}", { ...checkoutDetail, abnormal: [] });
+  const heap = { metric: "log_error_count", unit: "count" as const, baseline: 2, low: 0, high: 7, learning: false, samples: 400, learnAfter: 100 };
+  backend.on("GET /api/v2/observe/services/{namespace}/{name}", { ...checkoutDetail, abnormal: [], ranges: [...checkoutDetail.ranges, heap] });
   await app.open(page);
-  for (const title of [s.charts.rps, s.charts.error, s.charts.latency]) await expectOnFirstScreen(p, p.locator(".card.cc", { hasText: title }).first());
-  const line = p.locator(".card", { hasText: s.abnormal.none });
-  expect((await line.boundingBox())!.height).toBeLessThan(50);
-  await line.getByRole("button").click();
-  await expect(line.getByText("240 毫秒 – 305 毫秒")).toBeVisible();
+  await expect(p.getByText(s.abnormal.title)).toHaveCount(0);
+  for (const title of [s.charts.rps, s.charts.error, s.charts.latency]) await expectOnFirstScreen(p, plot(p, title));
+  await expect(plot(p, s.charts.rps)).toContainText("平时在 30/秒 – 55/秒");
+  await expect(plot(p, s.charts.latency)).toContainText("P99 平时在 240 毫秒 – 305 毫秒");
+  await expect(p.locator(".svc-plots .ar-band")).toHaveCount(3);
+  // 图上写过的不再说一遍
+  await p.getByRole("button", { name: fill(s.abnormal.rangesShow, { n: 1 }) }).click();
+  await expect(p.locator(".usual")).toHaveText(`${s.abnormal.metrics.log_error_count}平时在 0 – 7`);
+});
+
+test("还在学平时的样子：图上不画横带，写明还在学；没有失败过的图不是红的", async ({ page: p, app, backend, t }) => {
+  const s = t.ui.services.detail;
+  const learning = { ...checkoutDetail.series.rpsBand!, learning: true, samples: 12 };
+  backend.on("GET /api/v2/observe/services/{namespace}/{name}", { ...checkoutDetail, service: { ...checkoutDetail.service, errorPct: 0 }, series: { ...checkoutDetail.series, rpsBand: learning } });
+  await app.open(page);
+  await expect(plot(p, s.charts.rps)).toContainText(fill(s.abnormal.learning, { n: 12, of: 100 }));
+  await expect(p.locator(".svc-plots .ar-band")).toHaveCount(2);
+  await expect(p.locator(".svc-error")).toHaveCount(0);
 });
 
 test("有异常：排在三张图前面", async ({ page: p, app, t }) => {
   const s = t.ui.services.detail;
   await app.open(page);
   const [abnormal] = await tops(p.locator(".card", { hasText: s.abnormal.title }));
-  const [chart] = await tops(p.locator(".card.cc", { hasText: s.charts.rps }));
+  const [chart] = await tops(plot(p, s.charts.rps));
   expect(abnormal).toBeLessThan(chart);
+  await expect(p.locator(".svc-error")).toHaveCount(1);
 });
 
-test("这段时间没有发布：写一行，不占一张卡", async ({ page: p, app, backend, t }) => {
-  const r = t.ui.services.detail.releases;
+test("指着一张图：三张一起看那一刻，移开换回整段时间的", async ({ page: p, app, t }) => {
+  const c = t.ui.services.detail.charts;
+  await app.open(page);
+  const rps = plot(p, c.rps);
+  await expect(rps.locator("header")).toContainText(c.overall);
+  await plot(p, c.latency).locator("svg").hover({ position: { x: 60, y: 60 } });
+  await expect(p.locator(".svc-plots .ar-at")).toHaveCount(3);
+  await expect(rps.locator("header")).not.toContainText(c.overall);
+  await p.mouse.move(2, 2);
+  await expect(rps.locator("header")).toContainText(c.overall);
+});
+
+test("这段时间没有发布：不占地方", async ({ page: p, app, backend }) => {
   backend.on(RELEASES, { workload: "shop/deployment/checkout", sideMinutes: 30, verdictMinRequests: 100, verdictMinMinutes: 5, releases: [] });
   await app.open(page);
-  await expect(p.getByText(r.none)).toBeVisible();
-  await expect(p.locator(".card", { hasText: r.none })).toHaveCount(0);
+  await expect(p.locator(".svc-rel")).toHaveCount(0);
+});
+
+test("先后：现在好不好、谁调它与它调谁、接口、最近的变更，Pod、代码来源、接入体检在最后", async ({ page: p, app, t }) => {
+  const s = t.ui.services.detail;
+  await app.open(page);
+  const heading = (name: string) => p.getByRole("heading", { name, exact: true });
+  const at: number[] = [];
+  for (const item of [p.locator(".svc-plots"), heading(s.calls.title), heading(s.changes), p.locator(".card", { hasText: t.ui.podSeries.cpu }).first(), p.getByRole("button", { name: t.ui.codeSources.card.title }), p.getByRole("button", { name: t.ui.conformance.title })]) at.push(...(await tops(item)));
+  expect(at).toEqual([...at].sort((a, b) => a - b));
+  const [calls] = await tops(heading(s.calls.title));
+  const [operations] = await tops(heading(s.operations.title));
+  expect(calls).toBe(operations);
+});
+
+test("认不出工作负载、没有调用关系：这几块不出现，不写「没有」", async ({ page: p, app, backend, t }) => {
+  const s = t.ui.services.detail;
+  backend.on("GET /api/v2/observe/services/{namespace}/{name}", { ...checkoutDetail, workload: null, callers: [], callees: [], entryHosts: [], failingOperations: [] });
+  await app.open(page);
+  await expect(p.getByRole("table", { name: s.operations.slowest })).toBeVisible();
+  for (const title of [s.calls.title, s.changes]) await expect(p.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
+  await expect(p.getByText(t.ui.podSeries.cpu)).toHaveCount(0);
+  await expect(p.getByText(s.operations.failing)).toHaveCount(0);
+});
+
+test("点一个接口：到链路页，只留下它并且开着", async ({ page: p, app, backend, t }) => {
+  backend.on("GET /api/v2/observe/services/{namespace}/{name}", { ...checkoutDetail, failingOperations: [{ ...checkoutDetail.failingOperations[0], name: "POST /api/v1/orders/{orderId}/payments" }] });
+  await app.open(page);
+  await p.getByRole("table", { name: t.ui.services.detail.operations.failing }).getByRole("link").first().click();
+  const rows = p.locator(".op-table .tr-btn");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveAttribute("aria-expanded", "true");
+  await rows.click();
+  await expect(rows).toHaveAttribute("aria-expanded", "false");
 });
 
 test("调用的服务很多：先列几个，另外的点开；左右两张卡差不多高", async ({ page: p, app, backend, t }) => {
@@ -72,14 +134,14 @@ const manyReleases = {
 };
 
 test("一周发布了 31 次：时刻先列 5 个，其余收着；图上挤在一起的合成几条", async ({ page: p, app, backend, t }) => {
-  const r = t.ui.services.detail.releases;
   backend.on(RELEASES, manyReleases);
   await app.open(page);
   await p.getByRole("button", { name: t.ui.shell.ranges["7d"] }).click();
   await app.settled();
-  const card = p.locator(".card", { hasText: r.title });
+  const card = p.locator(".svc-rel");
   await expect(card.locator(".chip")).toHaveCount(5);
-  const chart = p.locator(".card.cc", { hasText: t.ui.services.detail.charts.latency });
+  await expect(card.locator(".chip.on")).toHaveCount(0); // 点了才在图下面打开
+  const chart = plot(p, t.ui.services.detail.charts.latency);
   const lines = await chart.locator(".rel").count();
   expect(lines).toBeGreaterThan(1);
   expect(lines).toBeLessThanOrEqual(14);
@@ -87,6 +149,7 @@ test("一周发布了 31 次：时刻先列 5 个，其余收着；图上挤在�
   await chart.locator(".rel .rh").first().click();
   await expect(card.locator(".chip")).toHaveCount(6);
   await expect(card.locator(".chip.on")).toHaveCount(1);
+  await expect(card.getByRole("table")).toBeVisible();
   await card.locator(".more-rows").click();
   await expect(card.locator(".chip")).toHaveCount(31);
 });
@@ -101,7 +164,7 @@ test("顶上那句说发布后变慢了：标题旁不标「正常」；图头�
   await app.open(page);
   await expect(p.locator(".ai-line, .ai").first()).toContainText("52 毫秒");
   await expect(p.getByRole("heading", { level: 1 }).getByText(s.status.ok, { exact: true })).toHaveCount(0);
-  await expect(p.locator(".card.cc", { hasText: s.detail.charts.latency }).locator(".cc-hd strong")).toHaveText(`75 毫秒${s.detail.charts.overall}`);
+  await expect(plot(p, s.detail.charts.latency).locator("header")).toHaveText(`${s.detail.charts.latency}75 毫秒${s.detail.charts.overall}`);
 });
 
 test("最慢的请求：选 7 天、时间带日期时，最右边的成功 / 出错也露在外面", async ({ page: p, app, t }) => {

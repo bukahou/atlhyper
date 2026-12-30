@@ -13,9 +13,10 @@ import { useIdentityTitle } from "@/ui/identity/ServiceName";
 import { ServiceTile } from "@/ui/identity/Tile";
 import { useIdentity } from "@/ui/identity/useIdentity";
 import { paths } from "@/ui/paths";
-import { Dot, UiLink } from "@/ui/primitives/basic";
+import { UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
+import { AppHealth, inTrouble } from "@/ui/services/AppHealth";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 /** 一行里最多画几个图标；再多时少画两个，给后面的个数留地方，不换行 */
@@ -55,7 +56,7 @@ export function HomeApps({ clusterId, className }: { clusterId: string; classNam
                 services: <Tiles app={a} />,
                 rps: <span className="num" title={fill(h.counted, { names: a.entries.join(t.ui.join.list), window: win })}>{rpsText(a.rps, units.perSec)}</span>,
                 p95: <span className="num">{msText(a.p95Ms, units)}</span>,
-                status: <Health app={a} />,
+                status: <AppHealth app={a} />,
               },
             }))}
           />
@@ -69,29 +70,14 @@ function Tiles({ app: a }: { app: HomeApp }) {
   const identify = useIdentity();
   const title = useIdentityTitle();
   // 出问题的一定画出来；放得下时照后端给的先后
-  const bad = (x: HomeApp["services"][number]) => x.status.tone === "crit" || x.status.tone === "warn";
-  const shown = a.services.length <= TILES ? a.services : [...a.services.filter(bad), ...a.services.filter((x) => !bad(x))].slice(0, TILES_WITH_COUNT);
+  const shown = a.services.length <= TILES ? a.services : [...a.services.filter(inTrouble), ...a.services.filter((x) => !inTrouble(x))].slice(0, TILES_WITH_COUNT);
   return (
     <span className="home-tiles">
       {shown.map((x) => {
         const of = identify(x);
-        return <span key={`${x.namespace}/${x.name}@${x.environment}`} className={bad(x) ? x.status.tone : undefined} title={title(of)}><ServiceTile of={of} small /></span>;
+        return <span key={`${x.namespace}/${x.name}@${x.environment}`} className={inTrouble(x) ? x.status.tone : undefined} title={title(of)}><ServiceTile of={of} small /></span>;
       })}
       {a.services.length > shown.length && <small>+{a.services.length - shown.length}</small>}
-    </span>
-  );
-}
-
-function Health({ app: a }: { app: HomeApp }) {
-  const { t } = useI18n();
-  const h = t.ui.home.apps;
-  const identify = useIdentity();
-  const bad = a.services.filter((x) => x.status.tone === "crit" || x.status.tone === "warn");
-  const text = a.troubled === 1 && bad[0] ? fill(h.one, { name: identify(bad[0]).short }) : a.troubled > 0 ? fill(h.troubled, { n: a.troubled }) : a.tone === "unknown" ? h.unknown : h.fine;
-  return (
-    <span className={`home-st ${a.tone}`} title={a.unknown > 0 && a.tone !== "unknown" ? fill(h.unsure, { n: a.unknown }) : undefined}>
-      <Dot tone={a.tone === "unknown" ? "" : a.tone} />
-      {text}
     </span>
   );
 }

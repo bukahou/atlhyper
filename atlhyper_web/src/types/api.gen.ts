@@ -12840,8 +12840,8 @@ export interface components {
             window: components["schemas"]["DataWindow"];
             /** @description 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求 */
             seriesStepSeconds: number;
-            /** @description 链路数据里的服务，按影响排序 */
-            items: components["schemas"]["ServiceRow"][];
+            /** @description 链路数据里的服务按应用与环境分块：有问题的在前，其余正式的在前、忙的在前；只有一个服务的应用合成一块 */
+            apps: components["schemas"]["ServiceApp"][];
             /** @description 没有链路数据的服务：带选择器、链路里没有的 K8s Service（按服务名对应规则与链路里的服务认成同一个的不另列），按命名空间、名字排序 */
             untraced: components["schemas"]["ServiceRow"][];
             facets: {
@@ -12853,7 +12853,7 @@ export interface components {
                     /** @description 还没有它的风险数据（刚看到不久、刚改名），说不准 */
                     unknown: number;
                 };
-                /** @description 按服务个数从多到少（只数 items，即所选环境里的行） */
+                /** @description 按服务个数从多到少（只数 apps 里的，即所选环境里的） */
                 namespaces: {
                     name: string;
                     count: number;
@@ -12864,6 +12864,64 @@ export interface components {
                     count: number;
                 }[];
             };
+        };
+        ServiceOperation: {
+            name: string;
+            /**
+             * Format: int64
+             * @description 几次；开着采样的服务按比例折算过
+             */
+            requests: number;
+            /**
+             * Format: int64
+             * @description 其中失败的几次
+             */
+            failed: number;
+            rps: number;
+            /** @description 0–100 */
+            errorPct: number;
+            p50Ms: number;
+            p95Ms: number;
+            p99Ms: number;
+        };
+        ServiceApp: {
+            /** @description 应用名；说不出是哪个应用、或几个应用合成的那一块为空串 */
+            app: string;
+            /** @description 跑在不在 K8s 里的机器上 */
+            outside: boolean;
+            /** @description 哪一组环境；几个应用合成的那一块为空串 */
+            envGroup: string;
+            /** @description 里面的服务写的环境名（空串 = 没有写）；不止一个时每行要写上自己的 */
+            environments: string[];
+            /** @description 里面的服务在哪几个命名空间；不止一个时每行要写上自己的 */
+            namespaces: string[];
+            /** @description 几个只有一个服务的应用合在一起的：没有合计，每行要写上是哪一组环境 */
+            singles: boolean;
+            /**
+             * @description 最要紧的那个服务的颜色；全都还说不准时为 unknown
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 状态不正常的几个 */
+            troubled: number;
+            /** @description 还说不准的几个 */
+            unknown: number;
+            /** @description 整个应用的数，只算从外面进来的请求（与总览的应用同一个算法）；合成的那一块为 null */
+            total: components["schemas"]["ServiceAppTotal"] | null;
+            /** @description 有问题的在前，按影响排序 */
+            services: components["schemas"]["ServiceRow"][];
+        };
+        ServiceAppTotal: {
+            /** @description 每秒从外面进来多少请求（同一个应用里互相调用的不算） */
+            rps: number;
+            /** @description 从外面进来的请求失败了百分之几（0–100） */
+            errorPct: number;
+            /** @description 从外面进来的请求的 P95；几个服务都收外面的时取最慢的那个 */
+            p95Ms: number;
+            /** @description 收外面请求的是哪几个服务 */
+            entries: string[];
+            /** @description 每秒请求的曲线，每点多长见 seriesStepSeconds；没有时为空数组 */
+            series: number[];
         };
         ServiceOutside: {
             /** @description 登记的名字，按名字排；闲着、主控刚重启时可能不知道，为空数组 */
@@ -13033,18 +13091,17 @@ export interface components {
                 p50Ms: number[];
                 p95Ms: number[];
                 p99Ms: number[];
+                /** @description 请求图上平时的范围；learning 时页面不画带；没有基线时为 null */
+                rpsBand: components["schemas"]["MetricRange"] | null;
+                /** @description 失败图上平时的范围；同上 */
+                errorBand: components["schemas"]["MetricRange"] | null;
                 /** @description 延迟图上 P99 平时的范围（基线里只有 P99）；learning 时页面不画带；没有基线时为 null */
                 p99Band: components["schemas"]["MetricRange"] | null;
             };
-            /** @description 接口，按 P95 从慢到快 */
-            operations: {
-                name: string;
-                rps: number;
-                errorPct: number;
-                p50Ms: number;
-                p95Ms: number;
-                p99Ms: number;
-            }[];
+            /** @description 接口，按 P95 从慢到快（与链路页的接口清单同一份统计） */
+            operations: components["schemas"]["ServiceOperation"][];
+            /** @description 失败次数最多的几个接口，多的在前；没有失败的为空数组 */
+            failingOperations: components["schemas"]["ServiceOperation"][];
             /** @description 谁调用它，按每秒调用数 */
             callers: components["schemas"]["ServiceCall"][];
             /** @description 它调用谁，按时间占比 */

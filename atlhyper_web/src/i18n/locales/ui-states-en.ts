@@ -7,6 +7,7 @@ export const statesEn: typeof statesZh = {
   filter: "Filter",
   statusLabel: "Status",
   filterChip: "{label}: {value}",
+  explain: "About these numbers",
   moreRows: "{n} more",
   fewerRows: "Show less",
   loading: "Loading",

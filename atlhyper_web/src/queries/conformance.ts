@@ -10,7 +10,7 @@ import { withFields } from "@/lib/unreadable";
 export function serviceConformanceQuery(clusterId: string, namespace: string, name: string, env?: string) {
   return queryOptions({
     queryKey: conformanceKeys.service(clusterId, namespace, name, env),
-    queryFn: ({ signal }) => getServiceConformance(clusterId, namespace, name, env, signal),
+    queryFn: async ({ signal }) => withFields(await getServiceConformance(clusterId, namespace, name, env, signal), "status", "limits"),
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: clusterId !== "" && namespace !== "" && name !== "",

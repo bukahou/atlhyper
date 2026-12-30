@@ -8,6 +8,7 @@ import troubledDirectory from "./generated/directory-trouble.json";
 import graph from "./generated/map.json";
 import troubledGraph from "./generated/map-trouble.json";
 import services from "./generated/services.json";
+import troubledServices from "./generated/services-trouble.json";
 import trace from "./generated/trace.json";
 import { ago, lastHour } from "./time";
 import { TRACE_ID } from "./telemetry";
@@ -25,6 +26,7 @@ export const devInTrouble = {
   ...manyApps,
   "GET /api/v2/observe/services/directory": troubledDirectory as Schemas["ServiceDirectoryView"],
   "GET /api/v2/observe/services/map": graphOf(troubledGraph),
+  "GET /api/v2/observe/services": { ...(troubledServices as unknown as Schemas["ServiceListView"]), window: lastHour },
 } satisfies Handlers;
 
 /** 一条经过七个服务的链路 */

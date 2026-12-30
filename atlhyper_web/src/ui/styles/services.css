@@ -1,0 +1,23 @@
+/* 服务清单：一个应用一块，宽屏时两列；标题那一行是整个应用的数 */
+.svc-head select{width:auto;max-width:240px;height:34px;font-size:12.5px} .svc-head .seg{flex:none} .svc-head > small{color:var(--fg3);font-size:12px;white-space:nowrap}
+.app-blocks{columns:900px;column-gap:16px} .app-blocks:has(> :only-child){columns:auto} .app-blocks > .card{break-inside:avoid} .app-blocks > .card + .card{margin-top:16px}
+.app-block .card-hd{flex-wrap:wrap;gap:6px 18px} .app-block .card-hd h2{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;font-size:15px;min-width:0;overflow-wrap:anywhere} .app-block .card-hd h2 small{font:400 12.5px var(--f-ui);color:var(--fg3)}
+.app-total{display:flex;align-items:center;flex-wrap:wrap;gap:4px 18px;font-size:12.5px;color:var(--fg3)} .app-total > svg{width:92px;height:22px} .app-total b{font:500 13px var(--f-mono);color:var(--fg)} .app-total b.t-crit{color:var(--crit-ink)}
+.app-ns{flex:none;font-size:12px} .ell{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* 平时收成一行、点开才列的一段 */
+.fold-ln{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;width:100%;padding:13px 18px;border:0;background:none;color:var(--fg3);font-size:12.5px;text-align:left} .fold-ln b{font:500 14px var(--f-ui);color:var(--fg)} .fold-ln i{margin-left:auto;font-style:normal} .fold-ln:hover{background:var(--hover)}
+/* 「？」：点开写在下面，占满一行 */
+.hint{color:var(--fg2);font-size:12.5px} .hint summary{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line2);border-radius:50%;color:var(--fg3);cursor:pointer;list-style:none} .hint summary::-webkit-details-marker{display:none} .hint summary:hover,.hint[open] summary{color:var(--fg);border-color:var(--fg3)}
+.hint[open]{flex:1 0 100%;order:9;display:flex;gap:10px} .hint[open] summary{flex:none} .hint > div{line-height:1.6;max-width:92ch;overflow-wrap:anywhere}
+/* 手机：一行放名字、好不好、请求、P95、失败，不横着滚 */
+@media(max-width:760px){.app-block .tbl{min-width:0;--cols:repeat(3,minmax(0,1fr))!important} .app-block .tr > :nth-child(n+6):not(.tr-note),.app-block .tr.th > :nth-child(-n+2){display:none} .app-block .tr:not(.th){height:auto;row-gap:5px;padding-block:11px} .app-block .tr:not(.th) > :first-child{grid-column:1/3} .app-block .tr.th > *{text-align:right} .app-block .tr > .tr-note{grid-column:1/-1}}
+/* 服务详情的三张图：线是这个服务自己的颜色，失败过的那张是红的。横带是平时的范围，虚线是目标 */
+.svc-plots{--m:var(--svc)} .svc-plots.hue0{--m:var(--series)} .svc-error{--m:var(--crit)} .svc-plots .ar{opacity:.34} .svc-plots .plot > header > span{font-size:12px} .svc-plots > .mg-no{margin-bottom:0}
+.lay-rps,.lay-error,.lay-p95{--m:inherit} .ar-band{fill:var(--fg2);opacity:.11} .ar-line.ln-p50,.plot .lg .ln-p50 i{opacity:.55} .plot .lg .ln-p50 i,.plot .lg .ln-p99 i,.plot .lg .target-key i{height:0;width:12px;border-radius:0;background:none;border-top:1.5px dashed var(--fg2);vertical-align:3px} .plot .lg .target-key i{border-top-style:dotted} .plot .lg .usual-key i{background:var(--fg2);opacity:.35}
+/* 图下面一行：发布的时刻 */
+.svc-rel{margin-top:8px;border-radius:8px} .svc-rel-ln{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:8px 13px} .svc-rel-ln b{font:500 12.5px var(--f-ui);color:var(--fg2);margin-right:4px} .svc-rel-ln .more-rows{width:auto;padding:0 6px;border:0}
+.usual-rest{margin-top:8px;font-size:12.5px} .usual-rest .usual{border-top:0;padding-inline:2px}
+.top-ops h3{font:500 12px var(--f-ui);color:var(--fg3);padding:12px 16px 0} .top-ops .card-hd + h3{padding-top:0}
+/* 手机上接口两张小表只留名字与最要紧的两个数，慢请求不写经过几个服务：不横着滚就看得到 */
+@media(max-width:640px){.top-ops .tbl{min-width:0;--cols:minmax(0,1fr) 82px 64px!important} .top-ops .tr > :nth-child(2){display:none}
+.svc-slow .tbl{min-width:0;--cols:minmax(0,72px) minmax(0,1fr) minmax(0,76px) 48px!important} .svc-slow .tr > :nth-child(3),.svc-slow .meter{display:none}}

@@ -9,6 +9,7 @@ export const statesZh = {
   filter: "筛选",
   statusLabel: "状态",
   filterChip: "{label}：{value}",
+  explain: "这些数怎么来的",
   moreRows: "另外 {n} 个",
   fewerRows: "收起",
   loading: "加载中",

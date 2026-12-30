@@ -11,8 +11,10 @@ const (
 
 // ServiceListView 服务列表
 type ServiceListView struct {
-	// Items 链路数据里的服务，按影响排序
-	Items []ServiceRow `json:"items"`
+	// Items 链路数据里的服务，按影响排序（结论那句与总览用；页面看 Apps）
+	Items []ServiceRow `json:"-"`
+	// Apps 同样这些服务按应用与环境分块：有问题的在前，其余正式的在前、忙的在前；只有一个服务的应用合成一块
+	Apps []ServiceApp `json:"apps"`
 	// Untraced 没有链路数据的服务：带选择器、链路里没有的 K8s Service，背后是同一个工作负载的并成一行，按命名空间、名字排序
 	Untraced []ServiceRow `json:"untraced"`
 	// Facets 只数 Items
@@ -98,8 +100,10 @@ type ServiceDetailView struct {
 	// Workload 服务的 Deployment / StatefulSet / DaemonSet（按 serviceresolve.Resolver.ResolveService 认，Name 是 K8s 里的名字）；认不出时为 null
 	Workload *ServiceWorkload    `json:"workload"`
 	Series   ServiceDetailSeries `json:"series"`
-	// Operations 接口，按 P95 从慢到快
+	// Operations 接口，按 P95 从慢到快（与链路页的接口清单同一份统计）
 	Operations []ServiceOperation `json:"operations"`
+	// FailingOperations 失败次数最多的几个接口，多的在前；没有失败的为空数组
+	FailingOperations []ServiceOperation `json:"failingOperations"`
 	// Callers 谁调用它（按每秒调用数）；Callees 它调用谁（按时间占比）
 	Callers []ServiceCall `json:"callers"`
 	Callees []ServiceCall `json:"callees"`
@@ -159,8 +163,10 @@ type ServiceDetailSeries struct {
 	P50Ms       []float64 `json:"p50Ms"`
 	P95Ms       []float64 `json:"p95Ms"`
 	P99Ms       []float64 `json:"p99Ms"`
-	// P99Band 延迟图上 P99 平时的范围（基线里只有 P99）；冷启动时 Learning（页面不画带）；没有基线时为 null
-	P99Band *ServiceMetricRange `json:"p99Band"`
+	// RPSBand、ErrorBand、P99Band 三张图上平时的范围（延迟的基线里只有 P99）；冷启动时 Learning（页面不画带）；没有基线时为 null
+	RPSBand   *ServiceMetricRange `json:"rpsBand"`
+	ErrorBand *ServiceMetricRange `json:"errorBand"`
+	P99Band   *ServiceMetricRange `json:"p99Band"`
 }
 
 // ServiceUsage 这个服务的 Pod 现在的用量占上限的比例（快照里的 metrics-server 用量，按服务名对应规则认 Pod）
@@ -189,16 +195,6 @@ type ServiceWorkload struct {
 	Containers []ServiceContainerSpec `json:"containers"`
 	ConfigMaps []string               `json:"configMaps"` // 挂载或引用的 ConfigMap 名字
 	EnvCount   int                    `json:"envCount"`
-}
-
-// ServiceOperation 一个接口（最近 15 分钟）
-type ServiceOperation struct {
-	Name     string  `json:"name"`
-	RPS      float64 `json:"rps"`
-	ErrorPct float64 `json:"errorPct"`
-	P50Ms    float64 `json:"p50Ms"`
-	P95Ms    float64 `json:"p95Ms"`
-	P99Ms    float64 `json:"p99Ms"`
 }
 
 // ServiceCall 一条调用关系的另一端

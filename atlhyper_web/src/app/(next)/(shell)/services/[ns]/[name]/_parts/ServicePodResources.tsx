@@ -2,7 +2,7 @@
 
 /**
  * 概览的「Pod 资源」：服务的工作负载（后端按服务名对应规则认）所有 Pod 在顶栏时间范围里的 CPU 与内存。线是最高的 Pod，虚线是每个 Pod 的上限，
- * 平均值写在标题下。数据经 Agent 取 kubelet 统计；认不出工作负载、没有数据时照样占位并写明原因。
+ * 平均值写在标题下。数据经 Agent 取 kubelet 统计；认不出工作负载时不出现（标题旁标着没对上 K8s 对象）。
  */
 import { useQuery } from "@tanstack/react-query";
 import type { ServiceDetailView } from "@/api/observe-services";
@@ -43,14 +43,7 @@ function PodsOkClause({ namespace, workload }: { namespace: string; workload: Wo
 }
 
 export function ServicePodResources({ namespace, workload }: { namespace: string; workload: ServiceDetailView["workload"] }) {
-  const { t } = useI18n();
-  if (!workload) {
-    return (
-      <Card className="c12">
-        <Empty>{t.ui.podSeries.noWorkload}</Empty>
-      </Card>
-    );
-  }
+  if (!workload) return null;
   return (
     <>
       <PodResourceChart namespace={namespace} workload={workload} metric="cpu" />

@@ -4,7 +4,7 @@ import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { after, changesData, checkoutRelease, releaseRow, releaseRows, single } from "./data/changes";
 import { calmBrief } from "./data/insights";
-import { cartRelease, checkoutReleases, healthOf, services, servicesData } from "./data/services";
+import { appsOf, cartRelease, checkoutReleases, healthOf, services, servicesData } from "./data/services";
 import { ago, MINUTE } from "./data/time";
 import { OtherVersion } from "./support/routes";
 import { expect, test } from "./support/test";
@@ -24,10 +24,10 @@ test("服务清单：变差了、还没好的写出什么时候发布、从多�
 });
 
 test("换版那一会儿主控还是旧的：清单上没有这一项，照旧显示", async ({ page: p, app, backend, t }) => {
-  backend.on("GET /api/v2/observe/services", () => new OtherVersion({ ...servicesData["GET /api/v2/observe/services"], items: services.map(({ release: _release, ...rest }) => rest) }));
+  backend.on("GET /api/v2/observe/services", () => new OtherVersion({ ...servicesData["GET /api/v2/observe/services"], apps: appsOf(services).map((a) => ({ ...a, services: services.map(({ release: _release, ...rest }) => rest) })) }));
   await app.open(paths.services());
   await expect(p.locator(".tr-note")).toHaveCount(0);
-  await expect(p.getByText(t.ui.services.tableTitle)).toBeVisible();
+  await expect(p.getByRole("table", { name: "shop", exact: true })).toBeVisible();
 });
 
 test("总览与变更页：每条发布下面写几个服务、之后有没有变差；还没好的是黄的，好了的不是；手机宽不横着滚", async ({ page: p, app, backend, t }) => {
@@ -65,7 +65,7 @@ test("总览：最上面点名发布后变差的，下面列在值得看一眼�
   const items = [...services.slice(2), unsure]; // cart 变差了、两个正常、一个还说不准
   const health = healthOf(items);
   expect(health).toEqual({ ok: 2, bad: 1, unknown: 1 });
-  backend.on("GET /api/v2/observe/services", { ...list, items, facets: { ...list.facets, health } });
+  backend.on("GET /api/v2/observe/services", { ...list, apps: appsOf(items), facets: { ...list.facets, health } });
   const slower = { code: "watch.release_slower" as const, params: { at: cartRelease.at, minutes: 30, metric: "P95", beforeMs: 52, afterMs: 193 } };
   backend.on("GET /api/v2/overview/brief", {
     ...calmBrief,
@@ -81,6 +81,7 @@ test("总览：最上面点名发布后变差的，下面列在值得看一眼�
 test("发布卡片：查过发布前最后几分钟的多一行，看得出是不是发布前就那样", async ({ page: p, app, t }) => {
   const r = t.ui.services.detail.releases;
   await app.open(paths.service("shop", "checkout"));
+  await p.locator(".svc-rel .chip").first().click();
   const row = p.locator(".tr", { hasText: fill(r.lately, { m: 5 }) });
   await expect(row).toContainText("276 毫秒");
 });
@@ -92,6 +93,7 @@ test("发布卡片：只在换版那几分钟出过错的写失败了几个，�
   const compare = { ...one.compare!, settled: { ...one.compare!.after!, from: ago(48 * MINUTE), requests: 520, errorPct: 0 }, switching: { minutes: 4, requests: 80, failed: 12 }, verdict: { status: "blip" as const, metrics } };
   backend.on("GET /api/v2/observe/services/{namespace}/{name}/releases", { ...checkoutReleases, releases: [{ ...one, compare }] });
   await app.open(paths.service("shop", "checkout"));
+  await p.locator(".svc-rel .chip").first().click();
   await expect(p.locator(".tr", { hasText: fill(r.settled, { m: 26 }) })).toContainText("520");
   const said = p.getByText("换版那 4 分钟出过错：80 个请求失败了 12 个。换完之后没有变差。");
   await expect(said).toBeVisible();

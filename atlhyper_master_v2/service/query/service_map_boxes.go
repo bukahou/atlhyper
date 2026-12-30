@@ -55,30 +55,52 @@ func boxServices(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, colors 
 
 // identifyNodes 每个服务方块的身份，返回它在哪个框里
 func identifyNodes(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, colors map[serviceidentity.ColorKey]int) map[string]boxAt {
-	seen := serviceidentity.SeenIn(snap)
-	at := map[apm.ServiceRef]int{}
-	for i, s := range seen {
-		at[apm.ServiceRef{Namespace: s.Namespace, Name: s.Name, Environment: s.Environment}] = i
+	refOf := func(n *model.ServiceMapNode) apm.ServiceRef {
+		return apm.ServiceRef{Namespace: n.Namespace, Name: n.Name, Environment: n.Environment}
 	}
-	for _, n := range m.Nodes { // 只被别人调过、自己没有记录的，也要有身份
-		ref := apm.ServiceRef{Namespace: n.Namespace, Name: n.Name, Environment: n.Environment}
-		if _, ok := at[ref]; n.Kind == "service" && !ok {
-			at[ref] = len(seen)
-			seen = append(seen, serviceidentity.Seen{Namespace: n.Namespace, Name: n.Name, Environment: n.Environment, Traced: true})
+	var refs []apm.ServiceRef
+	for i := range m.Nodes {
+		if m.Nodes[i].Kind == "service" {
+			refs = append(refs, refOf(&m.Nodes[i]))
 		}
 	}
-	ids := serviceidentity.Identities(seen, colors)
+	ids := identitiesOf(snap, refs, colors)
 	home := map[string]boxAt{}
 	for i := range m.Nodes {
 		n := &m.Nodes[i]
 		if n.Kind != "service" {
 			continue
 		}
-		id := ids[at[apm.ServiceRef{Namespace: n.Namespace, Name: n.Name, Environment: n.Environment}]]
+		id := ids[refOf(n)]
 		n.Identity = &id
-		home[n.ID] = boxAt{app: id.App, outside: id.Outside, envGroup: id.EnvGroup}
+		home[n.ID] = boxOf(id)
 	}
 	return home
+}
+
+// identitiesOf 这几个服务的身份；快照里没有自己的记录的（只被别人调过）也要有
+func identitiesOf(snap *cluster.ClusterSnapshot, refs []apm.ServiceRef, colors map[serviceidentity.ColorKey]int) map[apm.ServiceRef]model.ServiceIdentityView {
+	seen := serviceidentity.SeenIn(snap)
+	at := map[apm.ServiceRef]int{}
+	for i, s := range seen {
+		at[apm.ServiceRef{Namespace: s.Namespace, Name: s.Name, Environment: s.Environment}] = i
+	}
+	for _, ref := range refs {
+		if _, ok := at[ref]; !ok {
+			at[ref] = len(seen)
+			seen = append(seen, serviceidentity.Seen{Namespace: ref.Namespace, Name: ref.Name, Environment: ref.Environment, Traced: true})
+		}
+	}
+	ids := serviceidentity.Identities(seen, colors)
+	out := make(map[apm.ServiceRef]model.ServiceIdentityView, len(refs))
+	for _, ref := range refs {
+		out[ref] = ids[at[ref]]
+	}
+	return out
+}
+
+func boxOf(id model.ServiceIdentityView) boxAt {
+	return boxAt{app: id.App, outside: id.Outside, envGroup: id.EnvGroup}
 }
 
 func slotOf(n model.ServiceMapNode) int {

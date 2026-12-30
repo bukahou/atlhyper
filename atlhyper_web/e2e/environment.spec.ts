@@ -152,7 +152,7 @@ test.describe("几页空着时直接说原因", () => {
   test("日志、服务：从来没有过数据时说为什么没有、去哪里开", async ({ page, app, t, backend }) => {
     const fresh = sessionData["GET /api/v2/observe/freshness"];
     backend.on("GET /api/v2/observe/freshness", { ...fresh, data: { ...fresh.data, signals: fresh.data.signals.map((s) => (s.signal === "logs" || s.signal === "traces" ? { ...s, status: "absent" as const, lastDataAt: undefined } : s)) } });
-    backend.on("GET /api/v2/observe/services", { ...servicesData["GET /api/v2/observe/services"], items: [], untraced: [] });
+    backend.on("GET /api/v2/observe/services", { ...servicesData["GET /api/v2/observe/services"], apps: [], untraced: [] });
     await app.open(paths.services());
     await expect(page.locator(".env-why").first()).toContainText(t.ui.environment.words["environment.traces.none"]);
     await expect(page.locator(".env-why a").first()).toHaveText(t.ui.environment.reasonOpen);

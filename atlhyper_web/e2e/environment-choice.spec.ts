@@ -58,7 +58,7 @@ test("在页面里点带着环境的链接：当场就按它查，不先按记�
   const pick = page.getByRole("group", { name: s.pick });
   await app.open(paths.services());
   await pick.getByRole("button", { name: s.groups.dev }).click();
-  await page.getByRole("table", { name: t.ui.services.tableTitle }).getByRole("link").first().click();
+  await page.locator(".app-block").getByRole("link").first().click();
   // 服务详情的「看链路」带着这个服务的环境（正式）
   await page.locator("main").getByRole("link", { name: t.ui.services.detail.traces }).first().click();
   await expect(pick.getByRole("button", { name: s.groups.production })).toHaveAttribute("aria-pressed", "true");
@@ -89,7 +89,7 @@ test("事件一直列全部环境、写明是哪个环境的；那一排变灰�
 
 test("只有一组环境的集群：没有这一排，也不筛", async ({ page, app, backend, t }) => {
   await app.open(paths.services());
-  await expect(page.getByRole("table", { name: t.ui.services.tableTitle })).toBeVisible();
+  await expect(page.getByRole("table", { name: "shop", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: t.ui.identity.pick })).toHaveCount(0);
   expect(asked(backend, "GET /api/v2/observe/services")).toEqual(["全部"]);
 });

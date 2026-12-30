@@ -97,6 +97,8 @@ export const paths = {
   machineLogs: (name: string, of?: { source: string; origin: string }) => withQuery("/logs", { machine: name, ...(of ? { source: of.source, origin: of.origin } : {}) }),
   /** from / to：只看这一段（不跟顶栏） */
   traces: (service?: ServiceRef, q: PathRange = {}) => withService("/traces", service, { from: q.from, to: q.to }),
+  /** 链路页，打开这个服务的一个接口 */
+  traceOperation: (service: ServiceRef, operation: string) => withService("/traces", service, { operation }),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),
   /** host：选中某个入口（下面的详情） */
   slo: (host?: string) => ui(`/slo${host ? `?host=${encodeURIComponent(host)}` : ""}`),

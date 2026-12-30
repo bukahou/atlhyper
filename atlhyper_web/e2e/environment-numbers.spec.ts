@@ -15,7 +15,7 @@ test.describe("应用只送来一部分链路", () => {
 
   test.beforeEach(({ backend }) => {
     const list = servicesData["GET /api/v2/observe/services"];
-    backend.on("GET /api/v2/observe/services", { ...list, items: list.items.map((s, i) => ({ ...s, sampling: i === 0 ? SCALED : i === 1 ? RECEIVED : null })) });
+    backend.on("GET /api/v2/observe/services", { ...list, apps: list.apps.map((a) => ({ ...a, services: a.services.map((s, i) => ({ ...s, sampling: i === 0 ? SCALED : i === 1 ? RECEIVED : null })) })) });
   });
 
   test("服务清单：乘回去的与只是收到的各说各的，全送的不多说", async ({ page, app, t }) => {

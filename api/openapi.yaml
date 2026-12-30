@@ -25841,7 +25841,7 @@ components:
     ServiceListView:
       type: object
       additionalProperties: false
-      required: [items, untraced, facets, seriesStepSeconds, window]
+      required: [apps, untraced, facets, seriesStepSeconds, window]
       properties:
         window:
           description: 数与曲线取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻
@@ -25850,11 +25850,11 @@ components:
         seriesStepSeconds:
           type: integer
           description: 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求
-        items:
+        apps:
           type: array
-          description: 链路数据里的服务，按影响排序
+          description: 链路数据里的服务按应用与环境分块：有问题的在前，其余正式的在前、忙的在前；只有一个服务的应用合成一块
           items:
-            $ref: '#/components/schemas/ServiceRow'
+            $ref: '#/components/schemas/ServiceApp'
         untraced:
           type: array
           description: 没有链路数据的服务：带选择器、链路里没有的 K8s Service（按服务名对应规则与链路里的服务认成同一个的不另列），按命名空间、名字排序
@@ -25881,7 +25881,7 @@ components:
                   description: 还没有它的风险数据（刚看到不久、刚改名），说不准
             namespaces:
               type: array
-              description: 按服务个数从多到少（只数 items，即所选环境里的行）
+              description: 按服务个数从多到少（只数 apps 里的，即所选环境里的）
               items:
                 type: object
                 additionalProperties: false
@@ -25903,6 +25903,98 @@ components:
                     type: string
                   count:
                     type: integer
+    ServiceOperation:
+      type: object
+      additionalProperties: false
+      required: [name, requests, failed, rps, errorPct, p50Ms, p95Ms, p99Ms]
+      properties:
+        name:
+          type: string
+        requests:
+          type: integer
+          format: int64
+          description: 几次；开着采样的服务按比例折算过
+        failed:
+          type: integer
+          format: int64
+          description: 其中失败的几次
+        rps:
+          type: number
+        errorPct:
+          type: number
+          description: 0–100
+        p50Ms:
+          type: number
+        p95Ms:
+          type: number
+        p99Ms:
+          type: number
+    ServiceApp:
+      type: object
+      additionalProperties: false
+      required: [app, outside, envGroup, environments, namespaces, singles, tone, troubled, unknown, total, services]
+      properties:
+        app:
+          type: string
+          description: 应用名；说不出是哪个应用、或几个应用合成的那一块为空串
+        outside:
+          type: boolean
+          description: 跑在不在 K8s 里的机器上
+        envGroup:
+          type: string
+          description: 哪一组环境；几个应用合成的那一块为空串
+        environments:
+          type: array
+          description: 里面的服务写的环境名（空串 = 没有写）；不止一个时每行要写上自己的
+          items: { type: string }
+        namespaces:
+          type: array
+          description: 里面的服务在哪几个命名空间；不止一个时每行要写上自己的
+          items: { type: string }
+        singles:
+          type: boolean
+          description: 几个只有一个服务的应用合在一起的：没有合计，每行要写上是哪一组环境
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 最要紧的那个服务的颜色；全都还说不准时为 unknown
+        troubled:
+          type: integer
+          description: 状态不正常的几个
+        unknown:
+          type: integer
+          description: 还说不准的几个
+        total:
+          description: 整个应用的数，只算从外面进来的请求（与总览的应用同一个算法）；合成的那一块为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ServiceAppTotal'}]
+        services:
+          type: array
+          description: 有问题的在前，按影响排序
+          items:
+            $ref: '#/components/schemas/ServiceRow'
+    ServiceAppTotal:
+      type: object
+      additionalProperties: false
+      required: [rps, errorPct, p95Ms, entries, series]
+      properties:
+        rps:
+          type: number
+          description: 每秒从外面进来多少请求（同一个应用里互相调用的不算）
+        errorPct:
+          type: number
+          description: 从外面进来的请求失败了百分之几（0–100）
+        p95Ms:
+          type: number
+          description: 从外面进来的请求的 P95；几个服务都收外面的时取最慢的那个
+        entries:
+          type: array
+          description: 收外面请求的是哪几个服务
+          items: { type: string }
+        series:
+          type: array
+          description: 每秒请求的曲线，每点多长见 seriesStepSeconds；没有时为空数组
+          items: { type: number }
     ServiceOutside:
       type: object
       additionalProperties: false
@@ -26053,7 +26145,7 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, viaK8sService, seenInTraces, window, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, release, usage]
+      required: [service, viaK8sService, seenInTraces, window, environments, environmentRequired, workload, series, operations, failingOperations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, release, usage]
       properties:
         release:
           description: 最近 24 小时里最近一次发布之后怎么样（与变更、服务列表同一份）；没有发布、以前没算过、这段时间没有链路数据时为 null
@@ -26221,7 +26313,7 @@ components:
         series:
           type: object
           additionalProperties: false
-          required: [stepSeconds, at, rps, errorPct, p50Ms, p95Ms, p99Ms, p99Band]
+          required: [stepSeconds, at, rps, errorPct, p50Ms, p95Ms, p99Ms, rpsBand, errorBand, p99Band]
           description: 与详情同一个时间窗的分桶曲线，每点是那一桶里的请求；at 是桶的起点（UTC 的 RFC 3339），桶长 stepSeconds 随范围变粗（60–180 点）
           properties:
             stepSeconds:
@@ -26251,6 +26343,16 @@ components:
               type: array
               items:
                 type: number
+            rpsBand:
+              nullable: true
+              description: 请求图上平时的范围；learning 时页面不画带；没有基线时为 null
+              allOf:
+              - $ref: '#/components/schemas/MetricRange'
+            errorBand:
+              nullable: true
+              description: 失败图上平时的范围；同上
+              allOf:
+              - $ref: '#/components/schemas/MetricRange'
             p99Band:
               nullable: true
               description: 延迟图上 P99 平时的范围（基线里只有 P99）；learning 时页面不画带；没有基线时为 null
@@ -26258,24 +26360,14 @@ components:
               - $ref: '#/components/schemas/MetricRange'
         operations:
           type: array
-          description: 接口，按 P95 从慢到快
+          description: 接口，按 P95 从慢到快（与链路页的接口清单同一份统计）
           items:
-            type: object
-            additionalProperties: false
-            required: [name, rps, errorPct, p50Ms, p95Ms, p99Ms]
-            properties:
-              name:
-                type: string
-              rps:
-                type: number
-              errorPct:
-                type: number
-              p50Ms:
-                type: number
-              p95Ms:
-                type: number
-              p99Ms:
-                type: number
+            $ref: '#/components/schemas/ServiceOperation'
+        failingOperations:
+          type: array
+          description: 失败次数最多的几个接口，多的在前；没有失败的为空数组
+          items:
+            $ref: '#/components/schemas/ServiceOperation'
         callers:
           type: array
           description: 谁调用它，按每秒调用数
