@@ -1,11 +1,13 @@
 // shop 真的集群里用的小应用：收 HTTP 请求、按要求慢一点或失败、可以再调下一个服务，每个请求往标准输出打一行，
 // 用 OpenTelemetry 发链路（发到哪里、叫什么名字按标准的环境变量）。设了 LOAD_LISTEN 时它是发请求的那一个。
 //
+//	LISTEN        听在哪，不设是 :8080
 //	NEXT          收到请求后再用同样的路径调它一次，如 http://api:8080
 //	SAMPLE_ONE_IN 几个请求里留一个的链路，并按标准写明留下的比例；不设就全留
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -47,7 +49,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	serve(ctx, listen, otelhttp.NewHandler(shop(os.Getenv("NEXT")), "request", otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" })))
+	serve(ctx, cmp.Or(os.Getenv("LISTEN"), listen), otelhttp.NewHandler(shop(os.Getenv("NEXT")), "request", otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" })))
 	flush, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := shutdown(flush); err != nil {

@@ -42,6 +42,7 @@ func TestOutsideMachine(t *testing.T) {
 		run  func(t *testing.T)
 	}{
 		{"登记", m.register},
+		{"机器上本来就有一个别人的 node-exporter 在跑", m.installOthers},
 		{"连不上、令牌不对时说清卡在哪，什么都没有留下", m.refused},
 		{"照页面给的命令装上", m.install},
 		{"指标到了，名字对，没有混进集群的节点", m.arrived},
@@ -53,7 +54,9 @@ func TestOutsideMachine(t *testing.T) {
 		{"主控重启一次，数据不断", m.masterRestart},
 		{"再跑一次命令也行", m.again},
 		{"改了收什么，再跑一次命令就照新的来；读不了的说得出来", m.collectMore},
+		{"应用：容器里、裸机上各跑一个，互相调用，也调集群里同名的那个", m.startApps},
 		{"三种日志都到了，机器对，没有混进集群的日志", m.logsArrive},
+		{"应用：服务、错误、依赖图对得上，写着在哪台机器上；冒充不了集群里的", m.appsArrive},
 		{"容器：在跑的看得到，停下来的几个各是哪一种", m.containersRun},
 		{"没按时跑的说得出来，又跑了就好了，没有说错的", m.scriptLate},
 		{"平时开着的容器停了说得出来，别的不说；又起来了就好了", m.containerStopped},
@@ -85,6 +88,8 @@ type outsideMachine struct {
 	*client
 	script, id, token string
 	started           time.Time // 装好、第一批到了的时刻
+	bare              *exec.Cmd // 直接跑在机器上的那个应用
+	others            string    // 别人的 node-exporter 一开始的样子
 }
 
 func (m *outsideMachine) list() (model.MachineList, error) {
@@ -186,7 +191,7 @@ func (m *outsideMachine) install(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.started = time.Now()
-	if !strings.Contains(out, `Done: "`+outside+`" is sending its metrics`) || !strings.Contains(out, "is not encrypted") {
+	if !strings.Contains(out, `"`+outside+`" is sending its metrics`) || !strings.Contains(out, "is not encrypted") {
 		t.Error("没有说成了，或没有提醒没有加密")
 	}
 }
@@ -425,9 +430,13 @@ func (m *outsideMachine) revoked(t *testing.T) {
 	}
 	time.Sleep(20 * time.Second) // 已经收下的写完
 	from := time.Now()
-	time.Sleep(time.Minute)
+	m.sendToApps()
+	time.Sleep(45 * time.Second)
 	if rows, _, _ := m.stored(t, from.Add(-5*time.Second), time.Now()); rows != 0 {
 		t.Errorf("吊销之后又进了 %d 行", rows)
+	}
+	if rows := m.count(t, "otel_traces", fmt.Sprintf("startsWith(ResourceAttributes['service.namespace'], '_outside') AND Timestamp >= fromUnixTimestamp(%d)", from.Unix())); rows != 0 {
+		t.Errorf("吊销之后应用的链路又进了 %d 段", rows)
 	}
 	if list, err := m.list(); err != nil || len(list.Machines) != 0 {
 		t.Errorf("还列着 %+v %v", list, err)
@@ -435,6 +444,12 @@ func (m *outsideMachine) revoked(t *testing.T) {
 }
 
 func (m *outsideMachine) removed(t *testing.T) {
+	if m.bare != nil {
+		_ = m.bare.Process.Kill()
+		_ = m.bare.Wait()
+	}
+	defer shell(t, "sudo systemctl disable --quiet --now "+othersExporter+"; sudo rm -rf /etc/systemd/system/"+othersExporter+" /usr/local/bin/node_exporter /var/lib/node_exporter")
+	defer m.othersUntouched(t)
 	defer shell(t, "docker rm --force $(docker ps --all --quiet --filter label=atlhyper-demo) >/dev/null; sudo rm -rf "+demoLogs)
 	said := shell(t, "sudo sh "+m.script+" --remove")
 	t.Log(said)
