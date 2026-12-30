@@ -11,6 +11,8 @@ import "@/ui/styles/traces.css";
 import "@/ui/styles/slo.css";
 import "@/ui/styles/environment.css";
 import "@/ui/styles/glance.css";
+import "@/ui/styles/stack.css";
+import "@/ui/styles/settings.css";
 import "@/ui/styles/logs.css";
 import "@/ui/styles/members.css";
 import { uiFontVariables } from "@/ui/fonts";

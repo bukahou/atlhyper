@@ -90,7 +90,7 @@ export const machinesJa: typeof machinesZh = {
     lead: "K8s の外のマシンです。1 台に 1 つのトークンがあり、そのマシンのデータを送ることしかできず、何も読めません。",
     empty: "まだありません。",
     cluster: "クラスター",
-    cols: { machine: "マシン", token: "登録とトークン", last: "最後のデータ", more: "" },
+    cols: { machine: "マシン", last: "最後のデータ", more: "" },
     added: "{date} に登録",
     addedBy: "{who} が {date} に登録",
     rotated: "トークンは {date} に更新",

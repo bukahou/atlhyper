@@ -9,7 +9,7 @@ export function EntryPathDerived({ derived }: { derived: EntryPathView["derived"
   const { t } = useI18n();
   const e = t.ui.clusters.entryPath;
   return (
-    <div>
+    <div className="entry-part">
       <p className="sm">
         <b>{e.derivedTitle}</b>
       </p>

@@ -34,6 +34,7 @@ const (
 type NotifyQuery interface {
 	GetNotifyPolicy(ctx context.Context) (*model.NotifyPolicy, error)
 	GetNotifySMTP(ctx context.Context) (*model.NotifySMTP, error)
+	GetNotifyOutline(ctx context.Context) (*model.NotifyOutline, error)
 	ListNotifyDeliveries(ctx context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error)
 	GetNotifyDeliveryMessage(ctx context.Context, id int64) (*model.NotifyDeliveryMessage, error)
 	ListNotifyReceivers(ctx context.Context) ([]model.NotifyReceiver, error)
@@ -81,6 +82,17 @@ func NewNotifyHandler(querySvc NotifyQuery, opsSvc NotifyOps) *NotifyHandler {
 func (h *NotifyHandler) SetTester(t NotifyTester) { h.tester = t }
 
 // ==================== 策略 ====================
+
+// GetOutline 现在什么事会通知、发到哪里
+// GET /api/v2/notify/outline
+func (h *NotifyHandler) GetOutline(w http.ResponseWriter, r *http.Request) {
+	outline, err := h.querySvc.GetNotifyOutline(r.Context())
+	if err != nil {
+		h.writeError(w, "获取通知去处失败", err)
+		return
+	}
+	writeNotifyData(w, http.StatusOK, "获取成功", outline)
+}
 
 // GetPolicy 当前的通知策略
 // GET /api/v2/notify/policy

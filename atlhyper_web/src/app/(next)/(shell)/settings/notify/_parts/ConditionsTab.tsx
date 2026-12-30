@@ -18,7 +18,7 @@ import { spanText } from "@/ui/format/time";
 import { SEVERITY_TONE } from "@/ui/incidents/format";
 import { paths } from "@/ui/paths";
 import { Btn, MeterValue, Switch, Tag } from "@/ui/primitives/basic";
-import { Icon } from "@/ui/primitives/icons";
+import { Hint } from "@/ui/primitives/Hint";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -74,21 +74,14 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
 
   return (
     <>
-      <div className="ai-line">
-        <Icon name="spark" className="ic" />
-        <p>
-          <b>{c.intro}</b>
-          {t.ui.join.sentence}
-          {c.introBody}
-        </p>
-      </div>
-      <Card title={c.title} aside={<span>{fill(c.aside, { n: list.conditions.length })}</span>}>
+      <Card title={c.title} aside={<><span>{fill(c.aside, { n: list.conditions.length })}</span><Hint><b className="w5">{c.intro}</b>{t.ui.join.sentence}{c.introBody}</Hint></>}>
         {list.conditions.length === 0 ? (
           <div className="empty">{c.empty}</div>
         ) : (
           <Table
             label={c.title}
             dense
+            stack
             columns={[
               // 看谁写在名字下面：分成两列时最右边的按钮要横着滚才看得到
               { key: "name", header: `${c.colName} · ${c.colTarget}`, width: "minmax(150px,1.3fr)", wrap: true },
@@ -115,7 +108,7 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
                 ops: real ? (
                   <span className="row" style={{ justifyContent: "flex-end" }}>
                     <Btn small onClick={() => onEdit(cond)}>{c.edit}</Btn>
-                    <Btn small onClick={() => onDelete(cond)}>{t.ui.common.delete}</Btn>
+                    <Btn small variant="ghost" onClick={() => onDelete(cond)}>{t.ui.common.delete}</Btn>
                   </span>
                 ) : (
                   <LockedAction need="notify.manage">{c.edit}</LockedAction>

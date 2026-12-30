@@ -192,16 +192,9 @@ func (s *settings) route(a *alert.Alert) routing.Decision {
 	return routing.Route(s.policy, s.rules, s.receivers, routing.TargetOf(a))
 }
 
-// sourceEnabled 这个来源的告警此刻是否允许通知。事件与旧的 K8s 事件告警各有开关；心跳与监控数据断了没有开关
+// sourceEnabled 这个来源的告警此刻是否允许通知
 func (s *settings) sourceEnabled(source alert.Source) bool {
-	switch source {
-	case alert.SourceIncident:
-		return s.policy.IncidentAlertsEnabled
-	case alert.SourceK8sEvent:
-		return s.policy.K8sEventAlertsEnabled
-	default:
-		return true
-	}
+	return routing.SourceEnabled(s.policy, source)
 }
 
 // loadSettings 读出当前的策略、规则、接收人、静默与维护时段

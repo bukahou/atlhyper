@@ -62,6 +62,7 @@ export const aiSettingsKeys = {
 export const notifyKeys = {
   /** 整个通知域的前缀：页头的手动刷新按它匹配 */
   all: ["notify"] as const,
+  outline: () => ["notify", "outline"] as const,
   policy: () => ["notify", "policy"] as const,
   alerts: (filter: NotifyAlertListParams) => ["notify", "alerts", { ...filter }] as const,
   deliveries: (filter: NotifyDeliveryListParams) => ["notify", "deliveries", { ...filter }] as const,

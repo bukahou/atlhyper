@@ -64,7 +64,7 @@ for (const [name, path] of [
   ["日志", paths.logs()],
   ["AI 应用", paths.aiApps()],
   ["提问", paths.ask()],
-  ["设置：接收人", paths.notify()],
+  ["设置：接收人", paths.notify("recv")],
 ]) {
   test(`打开时就断着：${name}`, async ({ page, backend, t }) => {
     backend.stop();

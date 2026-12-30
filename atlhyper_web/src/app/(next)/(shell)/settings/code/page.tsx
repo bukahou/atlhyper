@@ -15,7 +15,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { codeSourcesQuery, unregisterCodeSourceMutation } from "@/queries/code";
 import { MOCK_CODE_SOURCES } from "@/mock/code/data";
 import { fill } from "@/ui/format/template";
-import { AiLine, Tabs } from "@/ui/primitives/layout";
+import { Tabs } from "@/ui/primitives/layout";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
@@ -55,11 +55,6 @@ function CodeSettings() {
 
   const services = (list: typeof MOCK_CODE_SOURCES) => (
     <>
-      <AiLine>
-        <b>{c.lead}</b>
-        {t.ui.join.sentence}
-        {c.leadBody}
-      </AiLine>
       <ServiceSourcesCard list={list} canManage={real && canManage} onRegister={(r) => setDialog({ kind: "register", preset: r })} onRemove={(r) => setDialog({ kind: "remove", target: r })} />
       {dialog?.kind === "register" && <RegisterModal options={list.data} preset={dialog.preset} onClose={close} />}
     </>

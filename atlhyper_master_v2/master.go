@@ -467,7 +467,7 @@ func NewMaster() (*Master, error) {
 		NotifyRepos: query.NotifyRepos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
-			SMTP: db.NotifySMTP, AccountMails: db.AccountMail, Windows: db.MaintenanceWindows,
+			SMTP: db.NotifySMTP, AccountMails: db.AccountMail, Windows: db.MaintenanceWindows, Clusters: db.Cluster,
 		},
 
 		ServiceAccountRepo: db.ServiceAccount,

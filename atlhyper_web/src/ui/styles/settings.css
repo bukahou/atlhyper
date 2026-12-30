@@ -1,0 +1,26 @@
+/* 设置：左边的分区一样宽，右边铺满。中等宽度分区就排成一条：留在旁边的话，表格最右边的按钮要横着滚才看得到 */
+.set-lay{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start} .set-lay > *{min-width:0} .set-lay > .setnav{position:sticky;top:68px}
+@media(max-width:1380px){.set-lay{grid-template-columns:minmax(0,1fr)} .set-lay > .setnav{position:static;display:flex;gap:2px;overflow-x:auto;padding:6px;scrollbar-width:none} .setnav h3{display:none} .setnav a{flex:none}}
+/* 说明的文字不拉得太长；卡片右上角的「？」点开后写在标题下面一整行 */
+.set-body .card-bd > p,.set-body .ai-line p,.set-body .empty{max-width:96ch} .set-body .card-hd{flex-wrap:wrap} .set-body .card-hd h2{margin-right:auto}
+/* 现在会通知什么 */
+.now-say{display:flex;align-items:center;gap:12px} .now-say h2{font:600 16px/1.45 var(--f-ui);overflow-wrap:anywhere;min-width:0} .now-say .dot,.now-say .btn{flex:none}
+.now-say + p{margin-top:6px;font-size:13px;color:var(--fg2);max-width:96ch}
+.now-to{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center} .now-to > span{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere} .now-to .no b{color:var(--fg3);font-weight:400}
+.now-ft{display:flex;flex-wrap:wrap;gap:4px 22px}
+/* 长说明平时一行，点开看全 */
+.long-text{display:flex;align-items:baseline;gap:8px;width:100%;min-width:0;padding:0;border:0;background:none;color:var(--fg2);font:inherit;text-align:left;cursor:pointer} .long-text span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.long-text i{flex:none;font-style:normal;color:var(--fg3)} .long-text:hover{color:var(--fg)} .long-text[aria-expanded=true] span{white-space:pre-line;max-width:96ch}
+/* 策略两块：宽屏并排，开关不会离它的名字太远 */
+.pol-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px;align-items:start}
+.rule-nm{display:inline-flex;align-items:baseline;gap:10px;min-width:0}
+/* 入口路径：每一段、每个网关之间隔开 */
+.entry,.entry-part{display:grid;gap:18px} .entry-part{gap:8px} .entry .input.sel{justify-self:start} .entry-part > div + div{margin-top:4px} .entry .hosts{margin-bottom:0}
+.tbl .two small.t-warn{color:var(--warn);white-space:normal}
+/* AI：能自己动手的操作写在四档下面；后台语言的几个按钮不撑满一行 */
+.allow-ln{padding:0 16px 14px;font-size:13px} .allow-ln .btn{margin-left:4px} .lvls.langs{grid-template-columns:repeat(auto-fill,minmax(150px,200px))}
+.two .long-text{font-size:12px;color:var(--fg3)}
+@media(max-width:760px){.set-body .card-hd > :not(h2){order:2} .set-body .card-hd > .hint{order:1} .set-body .card-hd > .hint[open]{order:9}}
+/* 我的账号：很宽的屏上，每一块占一半 */
+@media(min-width:1700px){.acct > .c12:not(.ph){grid-column:span 6}}
+.gh-end{margin-top:6px}

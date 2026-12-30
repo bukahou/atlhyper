@@ -110,10 +110,10 @@ export default function MembersPage() {
       })
       .catch(memberFail);
 
-  const actions = real ? (
-    <Btn small icon="plus" onClick={() => setDialog({ kind: "account", editing: null })} disabled={!accounts.data}>{m.newServiceAccount}</Btn>
+  const addMembers = real ? (
+    <Btn variant="primary" small icon="plus" disabled={!roster.data} onClick={() => setMemberDialog({ kind: "add", draft: { text: "", role: roster.data?.defaultRole ?? 0 } })}>{m.addMembers}</Btn>
   ) : (
-    <LockedAction need="user.manage">{m.newServiceAccount}</LockedAction>
+    <LockedAction need="user.manage">{m.addMembers}</LockedAction>
   );
 
   const accountsView = (list: ServiceAccountView[], limits: typeof MOCK_SERVICE_ACCOUNT_LIMITS) => (
@@ -122,6 +122,7 @@ export default function MembersPage() {
       maxLevel={Math.max(...limits.assignableRoles)}
       maxActiveTokens={limits.maxActiveTokens}
       real={real}
+      onAdd={() => setDialog({ kind: "account", editing: null })}
       onIssue={(a) => setDialog({ kind: "issue", accountId: a.id })}
       onEdit={(a) => setDialog({ kind: "account", editing: a })}
       onEnabled={(a, enabled) =>
@@ -131,13 +132,12 @@ export default function MembersPage() {
       onRevoke={(a, tokenId) => setDialog({ kind: "revoke", account: a, tokenId })}
     />
   );
-  const membersView = (members: MemberListItem[], onlyExternalAdmins: boolean, defaultRole: number) => (
+  const membersView = (members: MemberListItem[], onlyExternalAdmins: boolean) => (
     <MembersCard
       members={members}
       onlyExternalAdmins={onlyExternalAdmins}
       levels={levels}
       real={real}
-      onAdd={() => setMemberDialog({ kind: "add", draft: { text: "", role: defaultRole } })}
       onRole={(member, role) => setMemberDialog({ kind: "role", member, role })}
       onEnabled={setEnabled}
       onAction={(member, action) =>
@@ -147,8 +147,8 @@ export default function MembersPage() {
   );
 
   return (
-    <SettingsFrame section="members" mode={mode} actions={actions}>
-      {real ? <QueryBlock query={roster}>{(d) => membersView(d.members, d.onlyExternalAdmins, d.defaultRole)}</QueryBlock> : membersView(MOCK_MEMBERS, false, 0)}
+    <SettingsFrame section="members" mode={mode} actions={addMembers}>
+      {real ? <QueryBlock query={roster}>{(d) => membersView(d.members, d.onlyExternalAdmins)}</QueryBlock> : membersView(MOCK_MEMBERS, false)}
       {real ? <QueryBlock query={accounts}>{(d) => accountsView(d.accounts, d.limits)}</QueryBlock> : accountsView(MOCK_SERVICE_ACCOUNTS, MOCK_SERVICE_ACCOUNT_LIMITS)}
       <LevelsCard />
 

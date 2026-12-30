@@ -84,6 +84,7 @@ func TestRoutes_NotifyRequiresOperator(t *testing.T) {
 	h := testRouter(t)
 	requests := []struct{ method, path string }{
 		{"GET", "/api/v2/notify/policy"},
+		{"GET", "/api/v2/notify/outline"},
 		{"PUT", "/api/v2/notify/policy"},
 		{"GET", "/api/v2/notify/deliveries"},
 		{"GET", "/api/v2/notify/receivers"},

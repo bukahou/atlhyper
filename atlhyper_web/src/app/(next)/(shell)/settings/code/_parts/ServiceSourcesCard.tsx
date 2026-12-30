@@ -10,6 +10,8 @@ import { useI18n } from "@/i18n/context";
 import { filterSources, serviceKey } from "@/lib/code-sources";
 import { fill } from "@/ui/format/template";
 import { Btn, SwitchField, Tag } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
+import { LongText } from "@/ui/primitives/LongText";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
@@ -28,7 +30,7 @@ export function ServiceSourcesCard({ list, canManage, onRegister, onRemove }: {
   const s = list.summary;
   const aside = fill(c.summary, { services: s.services, found: s.found, partial: s.partial, none: s.none }) + (s.conflicts > 0 ? fill(c.conflicts, { n: s.conflicts }) : "");
   return (
-    <Card title={c.tabs.services} aside={<span>{aside}</span>}>
+    <Card title={c.tabs.services} aside={<><span>{aside}</span><Hint><b className="w5">{c.lead}</b>{t.ui.join.sentence}{c.leadBody}</Hint></>}>
       <div className="card-bd row wrap">
         <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={c.search} aria-label={c.search} />
         <SwitchField on={onlyMissing} onChange={setOnlyMissing} label={c.onlyMissing} />
@@ -41,6 +43,7 @@ export function ServiceSourcesCard({ list, canManage, onRegister, onRemove }: {
         <Table
           label={c.tabs.services}
           dense
+          stack
           columns={[
             { key: "service", header: c.colService, width: "minmax(140px,1.1fr)", wrap: true },
             { key: "state", header: c.colState, width: "112px" },
@@ -55,7 +58,7 @@ export function ServiceSourcesCard({ list, canManage, onRegister, onRemove }: {
   );
 
   function cellsOf(r: ServiceCodeSource) {
-    const tone = r.state === "found" ? "ok" : r.state === "partial" ? "warn" : "crit";
+    const tone = r.state === "found" ? "" : r.state === "partial" ? "warn" : "crit";
     return {
       service: (
         <span>
@@ -89,7 +92,7 @@ export function ServiceSourcesCard({ list, canManage, onRegister, onRemove }: {
                 basis: r.conflict.discovered.basis ? c.basis[r.conflict.discovered.basis] : "" })}
             </span>
           )}
-          {r.hints.map((h) => <span key={h} className="xs mut2">{c.hints[h]}</span>)}
+          {r.hints.length > 0 && <LongText>{r.hints.map((h) => c.hints[h]).join("\n")}</LongText>}
         </span>
       ),
       live: r.live.revisions.length === 0 ? (
@@ -110,7 +113,7 @@ export function ServiceSourcesCard({ list, canManage, onRegister, onRemove }: {
       ) : r.registration ? (
         <span className="row" style={{ justifyContent: "flex-end" }}>
           <Btn small onClick={() => onRegister(r)}>{c.editRegistration}</Btn>
-          <Btn small onClick={() => onRemove(r)}>{c.removeRegistration}</Btn>
+          <Btn small variant="ghost" onClick={() => onRemove(r)}>{c.removeRegistration}</Btn>
         </span>
       ) : (
         <Btn small onClick={() => onRegister(r)}>{c.register}</Btn>

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 设置 · 通知：接收人、规则、告警条件、静默、维护时段、发送记录、策略。
+ * 设置 · 通知：先是现在什么事会通知、发到哪里，再是改：接收人、规则、告警条件、静默、维护时段、发送记录、策略。
  * 页签写在地址里（?tab=），可分享、可后退；从事件点过来看一条维护时段的带 &window=编号。没有 notify.manage 时整页演示数据 + 横幅。
  */
 import { Suspense, useEffect, useState } from "react";
@@ -26,6 +26,7 @@ import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { LockedAction } from "@/ui/states/Locked";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
 import { NOTIFY_TABS, paths, type NotifyTab } from "@/ui/paths";
+import { OutlineTab } from "./_parts/OutlineTab";
 import { ReceiversTab } from "./_parts/ReceiversTab";
 import { ReceiverModal } from "./_parts/ReceiverModal";
 import { SmtpModal, type SmtpDraft } from "./_parts/SmtpModal";
@@ -70,7 +71,7 @@ function NotifySettings() {
   const router = useRouter();
   const params = useSearchParams();
   const raw = params.get("tab");
-  const tab: NotifyTab = NOTIFY_TABS.includes(raw as NotifyTab) ? (raw as NotifyTab) : "recv";
+  const tab: NotifyTab = NOTIFY_TABS.includes(raw as NotifyTab) ? (raw as NotifyTab) : "now";
   const mode = useSettingsMode("notify");
   const [resumed] = useState(() => resumedSmtp(resumeStore.take(useAuthStore.getState().user?.id ?? 0, paths.notify("recv"))));
   const [dialog, setDialog] = useState<Dialog | null>(resumed);
@@ -107,6 +108,7 @@ function NotifySettings() {
         onChange={(next) => router.replace(paths.notify(next), { scroll: false })}
         tabs={NOTIFY_TABS.map((value) => ({ value, label: u.tabs[value] }))}
       />
+      {tab === "now" && <OutlineTab mode={mode} />}
       {tab === "recv" && <ReceiversTab mode={mode} onEdit={(r) => setDialog({ kind: "receiver", editing: r })} onEditSmtp={(s) => setDialog({ kind: "smtp", saved: s })} onDelete={(r) => setDialog({ kind: "deleteReceiver", target: r })} />}
       {tab === "rule" && <RulesTab mode={mode} onEdit={(r) => setDialog({ kind: "rule", editing: r })} onDelete={(r) => setDialog({ kind: "deleteRule", target: r })} onTest={() => setDialog({ kind: "ruleTest" })} />}
       {tab === "cond" && <ConditionsTab mode={mode} onEdit={(c) => setDialog({ kind: "condition", editing: c })} onDelete={(c) => setDialog({ kind: "deleteCondition", target: c })} />}

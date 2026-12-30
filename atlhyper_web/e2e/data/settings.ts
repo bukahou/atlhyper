@@ -5,7 +5,7 @@ import { MOCK_ENTRY_PATH } from "@/mock/entry-path/data";
 import { MOCK_AUTHORIZED_REPOS } from "@/mock/github/data";
 import { MOCK_CONDITIONS } from "@/mock/notify/conditions";
 import { MOCK_DETECTORS } from "@/mock/notify/detectors";
-import { MOCK_NOTIFY_POLICY, MOCK_NOTIFY_RECEIVERS, MOCK_NOTIFY_RULES, MOCK_NOTIFY_SMTP } from "@/mock/notify/routing";
+import { MOCK_NOTIFY_OUTLINE, MOCK_NOTIFY_POLICY, MOCK_NOTIFY_RECEIVERS, MOCK_NOTIFY_RULES, MOCK_NOTIFY_SMTP } from "@/mock/notify/routing";
 import type { Handlers, Schemas } from "../support/routes";
 import { admin, CLUSTER } from "./session";
 import { ago, DAY, HOUR, MINUTE } from "./time";
@@ -72,6 +72,7 @@ export const settingsData = {
   "GET /api/v2/notify/silences": ({ query }) => { const data = silences.filter((s) => s.state === query.get("state")); return { message: "ok", data, total: data.length }; },
   "GET /api/v2/maintenance-windows": { message: "ok", data: maintenanceWindows, total: maintenanceWindows.length, limits: maintenanceLimits },
   "GET /api/v2/notify/deliveries": { message: "ok", data: [delivery(1, "firing", "success"), delivery(2, "escalated", "abandoned", { receiverId: 2, receiverName: "Ops mail", receiverType: "email", attempts: 4, lastError: "dial tcp smtp.example.com:587: i/o timeout", errorKind: "timeout" }), delivery(3, "resolved", "no-receiver", { errorKind: "silenced", receiverId: 0, receiverName: "", receiverType: "" })], total: 3 },
+  "GET /api/v2/notify/outline": { message: "ok", data: MOCK_NOTIFY_OUTLINE },
   "GET /api/v2/notify/policy": { message: "ok", data: MOCK_NOTIFY_POLICY },
   "GET /api/v2/ai/autonomy": mockAutonomy,
   "GET /api/v2/ai/budgets": { message: "ok", data: mockBudgets },

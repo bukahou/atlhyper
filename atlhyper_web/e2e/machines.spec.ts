@@ -88,8 +88,8 @@ for (const language of ["zh", "ja", "en"] as const) {
       test("设置：谁登记的、令牌换过没有、最近一次；「⋯」里换令牌、标平时会关机、吊销", async ({ page, app, backend, consoleErrors, t }) => {
         const s = t.ui.machines;
         await app.open(paths.settings("clusters"));
-        const rows = table(page, s.settings.title).getByRole("row");
-        await expect(rows).toHaveCount(machines.length + 1);
+        const rows = table(page, s.settings.title).locator(".tr:not(.th)");
+        await expect(rows).toHaveCount(machines.length);
         await expect(rows.filter({ hasText: "report-vm" })).toContainText("01-30"); // 令牌换过的那一天
         await expect(rows.filter({ hasText: "old-vm" })).toContainText(s.settings.never);
         expect(await layoutOf(page)).toEqual(CLEAN);

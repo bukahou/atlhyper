@@ -31,7 +31,7 @@ export function EntryPathDeclared({ view, clusterId, real }: { view: EntryPathVi
     </Btn>
   );
   return (
-    <div>
+    <div className="entry-part">
       <div className="row">
         <p className="sm">
           <b>{e.declaredTitle}</b>
@@ -49,7 +49,7 @@ export function EntryPathDeclared({ view, clusterId, real }: { view: EntryPathVi
           </span>
           <span className="end">
             {real ? (
-              <Btn small onClick={() => setRemoving(d)}>
+              <Btn small variant="ghost" onClick={() => setRemoving(d)}>
                 {e.remove}
               </Btn>
             ) : (

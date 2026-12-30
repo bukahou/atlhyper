@@ -18,7 +18,7 @@ var sloFields = []struct{ key, text string }{
 	{"status", "达标与否（healthy 达标 / warning 告警 / critical 没达标 / unknown 判断不了）"},
 	{"target", "目标：可用性（%）、P95 延迟（毫秒）、目标窗口（天）"},
 	{"inTargetWindow", "目标窗口里的可用性、错误率、P95 与 P99 延迟（毫秒）、每秒请求、好 / 坏请求数"},
-	{"budget", "错误预算：还剩多少（%，超支为负）、允许出错几次、已经出错几次、按现在的燃烧率多少小时用完（不在烧或已用完时为空）、各档燃烧率"},
+	{"budget", "错误预算（页面上叫「还能错多少」）：还剩多少（%，超支为负）、允许出错几次、已经出错几次、按现在的燃烧率多少小时用完（不在烧或已用完时为空）、各档燃烧率"},
 	{"backends", "这个入口背后的各个后端在目标窗口里的读数"},
 	{"backendCoverage", "各组读数纳入了几个后端（inTargetWindow 目标窗口、burnRates 各档燃烧率、inViewWindow 这段时间）：included 算进了几个、expected 应有几个、" +
 		"missing 没算进的后端与原因（zero_traffic 这段时间有样本、没有请求；no_samples 一个样本都没有，没采到）、unattributed 这段时间有请求但归不到任何域名的后端个数；" +
@@ -31,7 +31,7 @@ func sloDescription() string {
 		parts = append(parts, f.key+"："+f.text)
 	}
 	return "查询对外入口（域名）的 SLO，与 SLO 页同一份：" + strings.Join(parts, "；") + "。" +
-		"达标与否与错误预算按每个入口自己的目标窗口算（「本周还剩多少预算」就看它）；结果的 summary 是全部入口的汇总（达标几个、预算最紧的入口、P95 最慢的入口）。" +
+		"达标与否与错误预算按每个入口自己的目标窗口算（「本周还能错多少」「还剩多少预算」就看它）；结果的 summary 是全部入口的汇总（达标几个、预算最紧的入口、P95 最慢的入口）。" +
 		"给了 window 时另带这段时间的读数（inViewWindow），只作走势参考，不改变达标与预算。" +
 		"domain 可以写域名，也可以写入口背后的服务（命名空间/服务名、事件主体的写法 命名空间/ingress/名字、只有名字）：按服务对上时给它服务的全部域名，结果的 resolvedFrom 是给的写法；" +
 		"只有名字且不止一个命名空间里有时不给读数，ambiguous 为 true、candidates 列出候选（域名与后端），换成其中的域名再查；什么都对不上时查不到（不是请求数为 0）。" +

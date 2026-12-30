@@ -11,14 +11,13 @@ import { useProviderName } from "@/ui/account/useProviderName";
 import { fill } from "@/ui/format/template";
 import { ago, shortDate, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Btn, Switch, Tag } from "@/ui/primitives/basic";
+import { Switch, Tag } from "@/ui/primitives/basic";
 import { Card, CardBody, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
 import { MemberMenu, type MenuAction } from "./MemberMenu";
 
 export interface MemberHandlers {
-  onAdd: () => void;
   onRole: (m: MemberListItem, role: UserRoleValue) => void;
   onEnabled: (m: MemberListItem, enabled: boolean) => void;
   onAction: (m: MemberListItem, action: MenuAction) => void;
@@ -31,7 +30,7 @@ interface Props extends MemberHandlers {
   real: boolean;
 }
 
-export function MembersCard({ members, onlyExternalAdmins, levels, real, onAdd, onRole, onEnabled, onAction }: Props) {
+export function MembersCard({ members, onlyExternalAdmins, levels, real, onRole, onEnabled, onAction }: Props) {
   const { t } = useI18n();
   const m = t.ui.members;
   const names = t.ui.levels.names as Record<number, string>;
@@ -42,18 +41,14 @@ export function MembersCard({ members, onlyExternalAdmins, levels, real, onAdd, 
     <Card
       className="members"
       title={m.members}
-      aside={
-        <span className="row">
-          <span>{fill(m.membersAside, { n: members.length })}</span>
-          {real ? <Btn small variant="primary" icon="plus" onClick={onAdd}>{m.addMembers}</Btn> : <LockedAction need="user.manage">{m.addMembers}</LockedAction>}
-        </span>
-      }
+      aside={<span>{fill(m.membersAside, { n: members.length })}</span>}
     >
       {onlyExternalAdmins && <CardBody><Note tone="warn" icon="alert">{m.onlyExternalAdmins}</Note></CardBody>}
       <Table
         label={m.members}
+        stack
         columns={[
-          { key: "member", header: m.colMember, width: "minmax(170px,1.5fr)" },
+          { key: "member", header: m.colMember, width: "minmax(170px,1.5fr)", wrap: true },
           { key: "login", header: m.colLogin, width: "minmax(130px,1.1fr)" },
           { key: "level", header: m.colLevel, width: "minmax(112px,.7fr)" },
           { key: "enabled", header: m.colEnabled, width: "50px" },

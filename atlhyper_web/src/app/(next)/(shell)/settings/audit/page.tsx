@@ -16,6 +16,7 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
+import { Hint } from "@/ui/primitives/Hint";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -69,7 +70,7 @@ export default function AuditPage() {
   );
 
   const records = (items: AuditLogItem[], total: number, retentionDays: number) => (
-    <Card title={a.title} aside={<span>{retentionDays > 0 ? fill(a.asideRetention, { days: retentionDays }) : a.aside}</span>}>
+    <Card title={a.title} aside={<Hint>{retentionDays > 0 ? fill(a.asideRetention, { days: retentionDays }) : a.aside}</Hint>}>
       {items.length === 0 ? (
         <div className="empty">{a.empty}</div>
       ) : (
@@ -112,11 +113,12 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
   return (
     <Table
       label={a.title}
+      stack
       columns={[
         { key: "time", header: a.colTime, width: "110px" },
         { key: "who", header: a.colWho, width: "minmax(90px,.8fr)" },
-        { key: "what", header: a.colWhat, width: "minmax(140px,1.2fr)" },
-        { key: "target", header: a.colTarget, width: "minmax(140px,1.2fr)" },
+        { key: "what", header: a.colWhat, width: "minmax(160px,1.5fr)", wrap: true },
+        { key: "target", header: a.colTarget, width: "minmax(160px,1.5fr)", wrap: true },
         { key: "result", header: a.colResult, width: "90px" },
         { key: "from", header: a.colFrom, width: "64px", align: "right" },
       ]}

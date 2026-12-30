@@ -224,7 +224,7 @@ func noteAlert(clusterID, fingerprint, signal string, facts alert.SummaryFacts) 
 		Fingerprint: fingerprint,
 		Source:      alert.SourceTelemetry,
 		ClusterID:   clusterID,
-		Severity:    alert.SeverityMedium,
+		Severity:    alert.TelemetryNoteSeverity,
 		Status:      alert.StatusFiring,
 		Kind:        alert.KindFiring,
 		Details:     map[string]string{alert.DetailProblemSignal: signal, alert.DetailOnce: signal},
