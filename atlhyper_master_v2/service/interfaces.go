@@ -200,16 +200,14 @@ type OpsServiceAccounts interface {
 type QueryNotify interface {
 	GetNotifyPolicy(ctx context.Context) (*model.NotifyPolicy, error)
 	GetNotifySMTP(ctx context.Context) (*model.NotifySMTP, error)
-	// GetNotifyOutline 现在什么事会通知、发到哪里（照分发时用的规则算）
-	GetNotifyOutline(ctx context.Context) (*model.NotifyOutline, error)
+	GetNotifyOutline(ctx context.Context) (*model.NotifyOutline, error) // 现在什么事会通知、发到哪里（照分发时用的规则算）
 	ListNotifyDeliveries(ctx context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error)
 	// GetNotifyDeliveryMessage 一条送达记录发出去的消息；没有这条记录时返回 (nil, nil)
 	GetNotifyDeliveryMessage(ctx context.Context, id int64) (*model.NotifyDeliveryMessage, error)
 	ListNotifyReceivers(ctx context.Context) ([]model.NotifyReceiver, error)
 	// GetNotifyReceiver / GetNotifyRule / GetNotifySilence 不存在时返回 (nil, nil)
 	GetNotifyReceiver(ctx context.Context, id int64) (*model.NotifyReceiver, error)
-	// ListNotifyRules 按 position 从小到大
-	ListNotifyRules(ctx context.Context) ([]model.NotifyRule, error)
+	ListNotifyRules(ctx context.Context) ([]model.NotifyRule, error) // 按 position 从小到大
 	GetNotifyRule(ctx context.Context, id int64) (*model.NotifyRule, error)
 	// ListNotifySilences state 为 pending / active / expired，空 = 全部
 	ListNotifySilences(ctx context.Context, state string) ([]model.NotifySilence, error)

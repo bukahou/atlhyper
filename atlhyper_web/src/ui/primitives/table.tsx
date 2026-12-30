@@ -36,7 +36,7 @@ export function Table({ columns, rows, label, dense, stack }: { columns: Column[
   const cell = (c: Column, content: ReactNode, named = false) => (
     <span key={c.key} className={`${c.align === "right" ? "r " : ""}${c.wrap ? "wrapc" : ""}`}>
       {named && c.header && <i className="kl">{c.header}</i>}
-      {content}
+      {named && typeof content === "string" ? <span>{content}</span> : content}
     </span>
   );
   return (
