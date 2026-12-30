@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * K8s 资源清单（/infra/resources/{kind}）：页签、左侧分类与个数（后端给）、按名字筛与只看不正常的、这一类的清单。
+ * K8s 资源清单（/infra/resources/{kind}）：页签、左侧分类与个数（后端给）、按名字筛与只看不正常的、这一类的清单（不正常的在前，后端排）。
  * 21 类都有清单；地址里的类型不在其中（写错了）时与别的不存在的地址一样，写「没有这个页面」。
  */
 import { useState } from "react";
@@ -16,7 +16,7 @@ import { InfraTabs } from "@/ui/infra/InfraTabs";
 import { FilterBar } from "@/ui/primitives/FilterBar";
 import { UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
-import { PageHeader } from "@/ui/primitives/layout";
+import { Hint } from "@/ui/primitives/Hint";
 import type { KindFilter } from "@/ui/resources/KindTable";
 import { CronJobList, DaemonSetList, DeploymentList, JobList, StatefulSetList } from "@/ui/resources/lists/workloads";
 import { PodList, ServiceList } from "@/ui/resources/lists/pods-services";
@@ -91,53 +91,58 @@ function KindPage({ kind }: { kind: string }) {
   const List = LISTS[kind];
   const strip = useSelectedInView<HTMLElement>(`${kind}/${counts.data?.sections.length ?? 0}`);
   return (
-    <main className="content">
+    <main className="content wide">
       <InfraTabs on={group ?? "workloads"} />
-      <PageHeader className="c12" title={name} desc={s.hints[kind] ?? ""} />
-      <section ref={strip} className="card c3 kinds" aria-label={s.title}>
-        {counts.isError && !counts.data && <LoadFailed query={counts} />}
-        {(counts.data?.sections ?? []).map((sec) => (
-          <div key={sec.key} style={{ display: "contents" }}>
-            <h3>{s.sections[sec.key] ?? sec.key}</h3>
-            {sec.kinds.map((k) => (
-              <UiLink key={k.kind} href={paths.resources(k.kind)} className={k.kind === kind ? "on" : undefined}>
-                <span>{s.kinds[k.kind] ?? k.kind}</span>
-                <KindCount count={k.count} collection={k.collection} />
-              </UiLink>
-            ))}
-          </div>
-        ))}
-      </section>
-      <div className="col c9">
-        <FilterBar
-          className=""
-          groups={[
-            namespaced && {
-              key: "namespace",
-              label: s.namespaceFilter,
-              value: namespace,
-              options: [{ value: "", label: notFetched(namespaces) ? fill(t.ui.states.optionsFailed, { all: s.allNamespaces }) : s.allNamespaces }, ...(namespaces.data?.items ?? []).map((n) => ({ value: n.name, label: n.name }))],
-              onChange: setNamespace,
-              as: "select" as const,
-            },
-            {
-              key: "state",
-              label: t.ui.states.statusLabel,
-              value: abnormal && judged ? "abnormal" : "",
-              options: [
-                { value: "", label: s.all },
-                { value: "abnormal", label: kind === "event" ? s.warningsOnly : s.abnormal, count: judged ? (current?.abnormal ?? undefined) : undefined, disabled: current !== undefined && !judged, title: current !== undefined && !judged ? s.abnormalNone : undefined },
-              ],
-              onChange: (v) => setAbnormal(v !== ""),
-            },
-          ]}
-        >
-          <label className="ask-box filterbox">
-            <Icon name="search" />
-            <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={s.filter} autoComplete="off" aria-label={s.filter} />
-          </label>
-        </FilterBar>
-        {List && <List clusterId={clusterId} filter={{ text, abnormal: abnormal && judged, namespace: namespaced ? namespace : "" }} />}
+      <div className="c12 log-head">
+        <h1>{name}</h1>
+        {s.hints[kind] && <Hint>{s.hints[kind]}</Hint>}
+      </div>
+      <div className="res-lay c12">
+        <section ref={strip} className="card kinds" aria-label={s.title}>
+          {counts.isError && !counts.data && <LoadFailed query={counts} />}
+          {(counts.data?.sections ?? []).map((sec) => (
+            <div key={sec.key} style={{ display: "contents" }}>
+              <h3>{s.sections[sec.key] ?? sec.key}</h3>
+              {sec.kinds.map((k) => (
+                <UiLink key={k.kind} href={paths.resources(k.kind)} className={k.kind === kind ? "on" : undefined}>
+                  <span>{s.kinds[k.kind] ?? k.kind}</span>
+                  <KindCount count={k.count} collection={k.collection} />
+                </UiLink>
+              ))}
+            </div>
+          ))}
+        </section>
+        <div className="col">
+          <FilterBar
+            className=""
+            groups={[
+              namespaced && {
+                key: "namespace",
+                label: s.namespaceFilter,
+                value: namespace,
+                options: [{ value: "", label: notFetched(namespaces) ? fill(t.ui.states.optionsFailed, { all: s.allNamespaces }) : s.allNamespaces }, ...(namespaces.data?.items ?? []).map((n) => ({ value: n.name, label: n.name }))],
+                onChange: setNamespace,
+                as: "select" as const,
+              },
+              {
+                key: "state",
+                label: t.ui.states.statusLabel,
+                value: abnormal && judged ? "abnormal" : "",
+                options: [
+                  { value: "", label: s.all },
+                  { value: "abnormal", label: kind === "event" ? s.warningsOnly : s.abnormal, count: judged ? (current?.abnormal ?? undefined) : undefined, disabled: current !== undefined && !judged, title: current !== undefined && !judged ? s.abnormalNone : undefined },
+                ],
+                onChange: (v) => setAbnormal(v !== ""),
+              },
+            ]}
+          >
+            <label className="ask-box filterbox">
+              <Icon name="search" />
+              <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={s.filter} autoComplete="off" aria-label={s.filter} />
+            </label>
+          </FilterBar>
+          {List && <List clusterId={clusterId} filter={{ text, abnormal: abnormal && judged, namespace: namespaced ? namespace : "" }} />}
+        </div>
       </div>
     </main>
   );

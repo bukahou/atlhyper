@@ -1,17 +1,18 @@
 "use client";
 
 /**
- * 一次调用的左半边：每一步花了多久（瀑布图，点一步看右边的详情）与「这次和平时比」。
- * 位置与宽度（startPct / widthPct）、轮次、平时都由后端算好。
+ * 一次调用的每一步：样子与一条链路的一样（等模型与工具各一种颜色，最长的一轮标黄、真的失败标红），点一行在它下面展开这一步的详情。
+ * 位置与宽度（startPct / widthPct）、轮次、哪一轮最长都由后端算好。
  */
+import { useState, type CSSProperties } from "react";
 import type { GenAICall, GenAIStep } from "@/api/genai";
-import { compactNumber, grouped } from "@/ui/format/number";
+import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { Card } from "@/ui/primitives/layout";
+import { Tag } from "@/ui/primitives/basic";
+import { Kv } from "@/ui/primitives/layout";
 import { useGenAIText } from "./text";
-import { pickable } from "@/ui/primitives/pickable";
 
-export function stepLabel(step: GenAIStep, t: ReturnType<typeof useGenAIText>): string {
+function stepLabel(step: GenAIStep, t: ReturnType<typeof useGenAIText>): string {
   const c = t.a.call;
   switch (step.kind) {
     case "agent":
@@ -27,80 +28,67 @@ export function stepLabel(step: GenAIStep, t: ReturnType<typeof useGenAIText>): 
   return step.name;
 }
 
-export function StepsCard({ call, selected, onSelect }: { call: GenAICall; selected: string; onSelect: (spanId: string) => void }) {
+export function StepsCard({ call }: { call: GenAICall }) {
   const text = useGenAIText();
   const c = text.a.call;
-  const quarters = [0, 0.25, 0.5, 0.75, 1].map((q) => text.duration(call.durationMs * q));
+  const [picked, setPicked] = useState("");
   return (
-    <Card
-      title={c.steps.title}
-      aside={
-        <div className="legend">
-          <span>
-            <i className="s2" />
-            {c.steps.waiting}
-          </span>
-          <span>
-            <i className="s1" />
-            {c.steps.tool}
+    <section className="card c12 call-steps" aria-label={c.steps.title}>
+      <div className="steps-hd">
+        <div>
+          <h2>{c.steps.title}</h2>
+          <span className="legend">
+            <span><i className="s2" />{c.steps.waiting}</span>
+            <span><i className="s1" />{c.steps.tool}</span>
           </span>
         </div>
-      }
-    >
-      <div className="ruler">
-        {quarters.map((q, i) => (
-          <span key={i}>{q}</span>
-        ))}
+        <div className="steps-ruler" aria-hidden="true">
+          {[0, 0.5, 1].map((f) => <span key={f}>{text.duration(call.durationMs * f)}</span>)}
+        </div>
       </div>
-      <div className="wf wfull" role="group" aria-label={c.steps.title}>
-        {call.steps.map((s) => {
-          const cls = [s.kind === "chat" ? "llm" : "", s.failed && !s.returned ? "slow" : "", s.spanId === selected ? "sel" : ""].filter(Boolean).join(" ");
-          return (
-            <div key={s.spanId} className={cls} {...pickable(() => onSelect(s.spanId), s.spanId === selected)} style={{ cursor: "pointer" }} title={stepLabel(s, text)}>
-              <span style={{ paddingLeft: s.depth * 14 }}>{stepLabel(s, text)}</span>
-              <i>
-                <u style={{ left: `${s.startPct}%`, width: `${Math.max(s.widthPct, 0.3)}%` }} />
-              </i>
-              <em>{text.duration(s.durationMs)}</em>
-            </div>
-          );
-        })}
-      </div>
+      {call.steps.map((s) => {
+        const open = picked === s.spanId;
+        const broken = s.failed && !s.returned;
+        return (
+          <div key={s.spanId} className={`trace-step${broken ? " failed" : ""}${open ? " open" : ""}`}>
+            <button type="button" className={s.kind} aria-expanded={open} onClick={() => setPicked(open ? "" : s.spanId)} title={stepLabel(s, text)}>
+              <span className="step-name" style={{ "--depth": s.depth } as CSSProperties}>
+                <small>{stepLabel(s, text)}</small>
+              </span>
+              <span className="step-track">
+                <u style={{ left: `${s.startPct}%`, width: `${Math.max(s.widthPct, 0.35)}%` }} />
+              </span>
+              <span className="step-ms">
+                {broken && <Tag tone="crit">{c.failed}</Tag>}
+                {s.spanId === call.longestRound?.spanId && <Tag tone="warn">{c.steps.longest}</Tag>}
+                <i>{text.duration(s.durationMs)}</i>
+              </span>
+            </button>
+            {open && <div className="step-detail"><StepFacts step={s} /></div>}
+          </div>
+        );
+      })}
       {call.stepsTruncated && <div className="card-ft">{c.steps.truncated}</div>}
-    </Card>
+    </section>
   );
 }
 
-export function UsualCard({ call }: { call: GenAICall }) {
+/** 这一步的模型、用量、为什么停 */
+function StepFacts({ step }: { step: GenAIStep }) {
   const text = useGenAIText();
-  const u = text.a.call.usual;
-  const usual = call.usual;
-  return (
-    <Card title={u.title} aside={usual && <span>{fill(u.aside, { n: usual.basis })}</span>}>
-      {!usual ? (
-        <div className="empty">{u.none}</div>
-      ) : (
-        <div className="pm-t three">
-          <div>
-            <span>{u.rounds}</span>
-            <strong>
-              {call.rounds}
-              <small>{fill(u.roundsUnit, { n: call.rounds })}</small>
-            </strong>
-            <p>{fill(u.usualRounds, { n: usual.rounds })}</p>
-          </div>
-          <div>
-            <span>{u.tokens}</span>
-            <strong>{grouped(call.tokens.total)}</strong>
-            <p>{fill(u.usualTokens, { n: compactNumber(usual.tokens) })}</p>
-          </div>
-          <div>
-            <span>{u.duration}</span>
-            <strong>{text.duration(call.durationMs)}</strong>
-            <p>{fill(u.usualDuration, { d: text.duration(usual.durationMs) })}</p>
-          </div>
-        </div>
-      )}
-    </Card>
-  );
+  const c = text.a.call;
+  const s = c.selected;
+  const rows: [React.ReactNode, React.ReactNode][] = [[s.kind, c.kinds[step.kind] ?? step.kind]];
+  if (step.model) rows.push([s.model, <span key="m" className="mono">{step.model}</span>]);
+  if (step.tokens) {
+    rows.push([s.input, fill(s.inputVal, { n: grouped(step.tokens.input), cache: grouped(step.tokens.cacheRead) })]);
+    rows.push([s.output, step.tokens.reasoning > 0 ? fill(s.outputVal, { n: grouped(step.tokens.output), r: grouped(step.tokens.reasoning) }) : fill(s.outputPlain, { n: grouped(step.tokens.output) })]);
+  }
+  rows.push([s.duration, <b key="d">{text.duration(step.durationMs)}</b>]);
+  // 首个 token 时间：服务在段上记了第一块回答的时刻才有
+  if (step.firstTokenMs !== null) rows.push([s.firstToken, text.duration(step.firstTokenMs)]);
+  if (step.finishReason) rows.push([s.finish, c.finish[step.finishReason] ?? step.finishReason]);
+  if (step.failed && step.returned) rows.push([s.returned, `${c.toolError[step.errorType] ?? step.errorType} · ${s.returnedNote}`]);
+  else if (step.failed) rows.push([s.reason, step.errorType ? (c.toolError[step.errorType] ?? text.reason(step.reason || "other")) : text.reason(step.reason || "other")]);
+  return <Kv rows={rows} />;
 }

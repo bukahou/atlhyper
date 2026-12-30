@@ -24,10 +24,10 @@ const message = (id: number, role: "user" | "assistant", content: string, over: 
 
 export const aiData = {
   "GET /api/v2/genai/uses": {
-    services: [{ name: "assistant", namespace: "shop", environment: "prod", calls: 214, distinguishBy: "", selected: false }], models: [{ name: "example-model", namespace: "", environment: "", calls: 214, distinguishBy: "", selected: false }],
-    insight: { scope: "ai_apps", tone: "warn", headline: { code: "aiapps.total", params: { calls: 214, tokens: 4120000, service: "assistant", useKey: "order-assistant", heavyTokens: 98000 } }, detail: [{ code: "aiapps.errors", params: { count: 3, reasonCode: "rate_limited" } }], actions: [] },
-    from: ago(HOUR), to: NOW, bucketSeconds: 120, summary: { calls: 214, services: 1, uses: 2, tokens: tokens(4000000, 120000), errors: 3, heaviest: { use: chat, tokens: 98000, traceId: AI_CALL.traceId, spanId: AI_CALL.spanId } },
-    buckets: Array.from({ length: 30 }, (_, i) => ({ at: ago((29 - i) * 2 * MINUTE), cacheRead: 80000 + (i % 5) * 9000, inputNew: 42000 + (i % 7) * 3000, output: 4100, calls: 7 })),
+    services: [{ name: "assistant", namespace: "shop", environment: "prod", calls: 214, distinguishBy: "", selected: false }], models: [{ name: "example-model", namespace: "", environment: "", calls: 210, distinguishBy: "", selected: false }, { name: "example-model-mini", namespace: "", environment: "", calls: 4, distinguishBy: "", selected: false }],
+    insight: { scope: "ai_apps", tone: "warn", headline: { code: "aiapps.errors", params: { calls: 214, count: 3, reasonCode: "rate_limited" } }, detail: [], actions: [] },
+    from: ago(HOUR), to: NOW, bucketSeconds: 300, summary: { calls: 214, services: 1, uses: 2, tokens: tokens(4000000, 120000), errors: 3, p50Ms: 6800, p95Ms: 21400, heaviest: { use: chat, tokens: 98000, traceId: AI_CALL.traceId, spanId: AI_CALL.spanId } },
+    buckets: Array.from({ length: 12 }, (_, i) => ({ at: ago((12 - i) * 5 * MINUTE), cacheRead: 80000 + (i % 5) * 9000, inputNew: 42000 + (i % 7) * 3000, output: 4100, calls: 16 + (i % 4), failed: i === 8 ? 3 : 0, p95Ms: 9000 + (i % 5) * 3100 })),
     daily: { tz: "Asia/Tokyo", days: Array.from({ length: 7 }, (_, i) => ago((6 - i) * DAY).slice(0, 10)), series: [{ use: chat, tokens: [31, 28, 40, 38, 29, 35, 41].map((n) => n * 100000) }, { use: digest, tokens: [0, 0, 0, 900000, 0, 0, 0] }] },
     items: [
       { use: chat, models: ["example-model"], calls: 210, callsSeries: Array.from({ length: 30 }, (_, i) => 5 + (i % 4)), roundsAvg: 2.4, tokensPerCall: 19200, p95Ms: 21400, errorPct: 1.4, toolReturned: 402, toolErrors: 6, reasons: [{ code: "rate_limited", count: 3 }], last: AI_CALL },
@@ -37,8 +37,8 @@ export const aiData = {
       traces: "ok", mcpCounted: true, mcpUnavailable: false, reusedConclusions: { count: 2, tokens: 268000 },
       items: [
         tool("find_orders", { calls: 402, errors: [{ code: "timeout", count: 4, returned: false }, { code: "invalid_params", count: 2, returned: true }], errorCount: 6, p50Ms: 820, p95Ms: 3700, avgResultChars: 12840, uses: [{ use: chat, calls: 402 }], perInvestigation: 1.9, usedIn: 188 }),
-        tool("query_recommendation_engine_history", { kind: "current", mcp: true }),
       ],
+      unused: [tool("query_recommendation_engine_history", { kind: "current", mcp: true }), tool("draw_figure", { kind: "current" })],
     },
     errorReasons: [{ code: "rate_limited", count: 3 }], truncated: false, instrumented: true, reason: "",
   },

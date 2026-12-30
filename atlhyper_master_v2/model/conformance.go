@@ -121,8 +121,10 @@ type ConformanceListView struct {
 	CheckedAt  string            `json:"checkedAt"`
 	Window     ConformanceWindow `json:"window"`
 	Convention string            `json:"convention"`
-	// Rows 每个服务一行：缺的项多的在前，再按旧名多少、命名空间、服务名、环境
+	// Rows 有缺的、或有只报了旧名的服务，一个一行：缺的项多的在前，再按旧名多少、命名空间、服务名、环境
 	Rows []ConformanceRow `json:"rows"`
+	// Complete 该报的都报了的服务（没有缺，也没有旧名）
+	Complete []ConformanceRow `json:"complete"`
 	// Keys 各检查项缺了或只有旧名的服务数（「哪些服务还没报环境 / 版本」）；没有缺也没有旧名的项不列
 	Keys []ConformanceKeyCount `json:"keys"`
 	// Limits 页面说法里的几个数

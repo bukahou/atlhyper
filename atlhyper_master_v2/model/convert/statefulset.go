@@ -33,6 +33,7 @@ func StatefulSetItemAt(src *cluster.StatefulSet, latest map[string]time.Time) mo
 		UpdatedAt:   updatedAt(latest, aiops.EntityKey(src.Summary.Namespace, "statefulset", src.Summary.Name), src.Summary.CreatedAt),
 		Status:      counts.Status,
 		Image:       firstImage(src.Template),
+		ImageText:   imageText(firstImage(src.Template)),
 		Storage:     claimStorage(src.Spec.VolumeClaimTemplates),
 	}
 }

@@ -1,6 +1,7 @@
 package conformance
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -98,13 +99,13 @@ func TestListView_SortedAndConsistent(t *testing.T) {
 	otel := &cluster.OTelSnapshot{Conformance: fullReport(full, noEnv, legacyEnv)}
 
 	list := ListView(otel, nil, nil)
-	if list.Status != model.ConformanceStatusOK || len(list.Rows) != 3 {
+	if list.Status != model.ConformanceStatusOK || len(list.Rows) != 2 || len(list.Complete) != 1 {
 		t.Fatalf("%+v", list)
 	}
-	if list.Rows[0].Name != "gateway" || list.Rows[1].Name != "cart" || list.Rows[2].Name != "checkout" {
-		t.Errorf("顺序 = %s, %s, %s", list.Rows[0].Name, list.Rows[1].Name, list.Rows[2].Name)
+	if list.Rows[0].Name != "gateway" || list.Rows[1].Name != "cart" || list.Complete[0].Name != "checkout" {
+		t.Errorf("顺序 = %s, %s；报齐的 %s", list.Rows[0].Name, list.Rows[1].Name, list.Complete[0].Name)
 	}
-	for _, row := range list.Rows {
+	for _, row := range slices.Concat(list.Rows, list.Complete) {
 		d := ServiceView(otel, row.Namespace, row.Name, &row.Environment, false, nil)
 		if d.Summary != row.Summary {
 			t.Errorf("%s：一览 %+v，明细 %+v", row.Name, row.Summary, d.Summary)
@@ -129,7 +130,7 @@ func TestListView_SortedAndConsistent(t *testing.T) {
 	if only := ListView(otel, strp("dev"), nil); len(only.Rows) != 0 || only.Status != model.ConformanceStatusOK {
 		t.Errorf("按环境筛：%+v", only)
 	}
-	if old := ListView(&cluster.OTelSnapshot{}, nil, nil); old.Status != model.ConformanceStatusUnsupported || old.Rows == nil || len(old.Rows) != 0 {
+	if old := ListView(&cluster.OTelSnapshot{}, nil, nil); old.Status != model.ConformanceStatusUnsupported || old.Rows == nil || old.Complete == nil || len(old.Rows) != 0 {
 		t.Errorf("旧版 Agent：%+v", old)
 	}
 }

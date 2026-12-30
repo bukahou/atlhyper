@@ -24,6 +24,8 @@ export interface ChangeListParams {
   /** "true" = 按天分段（回 days）；tz 是看的人的时区 */
   by_day?: "true";
   tz?: string;
+  /** "true" = 平常事不列，total 照样算上 */
+  without_routine?: "true";
 }
 
 export function getChanges(clusterId: string, params: ChangeListParams = {}, signal?: AbortSignal) {

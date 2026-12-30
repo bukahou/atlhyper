@@ -164,7 +164,11 @@ export const servicesData = {
       { namespace: "shop", name: "checkout", environment: "prod", summary, missing: ["exception", "messaging", "runtime"], legacy: ["db", "deployment.environment.name"], unrecognized: 1 },
       { namespace: "shop", name: "recommendation-engine-worker", environment: "prod", summary: { present: 5, legacy: 4, missing: 6, notApplicable: 1 }, missing: ["exception", "db", "http", "peer", "logs", "runtime"], legacy: ["service.version", "rpc", "k8s", "code_source"], unrecognized: 7 },
     ],
-    keys: [{ key: "exception", missing: 2, legacy: 0 }, { key: "db", missing: 1, legacy: 1 }],
+    complete: [
+      { namespace: "shop", name: "gateway", environment: "prod", summary: { present: 12, legacy: 0, missing: 0, notApplicable: 4 }, missing: [], legacy: [], unrecognized: 0 },
+      { namespace: "shop", name: "cart", environment: "prod", summary: { present: 13, legacy: 0, missing: 0, notApplicable: 3 }, missing: [], legacy: [], unrecognized: 2 },
+    ],
+    keys: [{ key: "deployment.environment.name", missing: 0, legacy: 1 }, { key: "db", missing: 1, legacy: 1 }, { key: "exception", missing: 2, legacy: 0 }],
   },
   "GET /api/v2/observe/runtime/{namespace}/{service}": {
     truncatedFrom: null, insight: { scope: "runtime", tone: "ok", headline: { code: "runtime.ok", params: {} }, detail: [{ code: "runtime.goroutines", params: { count: 410 } }, { code: "runtime.pools_ok", params: {} }], actions: [] },

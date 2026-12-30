@@ -70,11 +70,11 @@ test("点一行才能选的：故障链的一环、大模型调用的一步、�
   await expect(lane).toHaveAttribute("aria-expanded", "true");
 
   await app.open(paths.aiCall(AI_CALL.traceId, AI_CALL.spanId, AI_CALL.service));
-  const step = page.locator(".wf [role=button][aria-pressed=false]").first();
-  const label = await step.getAttribute("title");
+  const step = page.locator(".trace-step > button").first();
+  await expect(step).toHaveAttribute("aria-expanded", "false");
   await step.focus();
   await page.keyboard.press(" ");
-  await expect(page.locator(".wf [role=button][aria-pressed=true]")).toHaveAttribute("title", label!);
+  await expect(step).toHaveAttribute("aria-expanded", "true");
 
   await app.open(paths.slo(HOST));
   await page.getByRole("button", { name: t.ui.slo.side.failed }).click();

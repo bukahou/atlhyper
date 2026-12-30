@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -98,5 +99,22 @@ func TestK8sLists_MatchSpec(t *testing.T) {
 	for _, c := range cases {
 		contract.AssertResponse(t, http.MethodGet, c.path, http.StatusOK, listBody(t, c.list(full), c.path))
 		contract.AssertValid(t, http.MethodGet, c.path, http.StatusOK, listBody(t, c.list(listStub{}), c.path))
+	}
+}
+
+// 清单里不正常的在前（排的规则在 convert.TroubledFirst，这里看的是接口真的排了）
+func TestK8sLists_TroubledFirst(t *testing.T) {
+	deployment := func(name string, ready int32) cluster.Deployment {
+		return cluster.Deployment{Summary: cluster.DeploymentSummary{Name: name, Namespace: "shop", Replicas: 2, Ready: ready, Available: ready, Updated: 2}}
+	}
+	svc := listStub{deployments: []cluster.Deployment{deployment("fine", 2), deployment("bad", 0)}}
+	var body struct {
+		Data []model.DeploymentItem `json:"data"`
+	}
+	if err := json.Unmarshal(listBody(t, NewDeploymentHandler(svc).List, "/api/v2/deployments"), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Data) != 2 || body.Data[0].Name != "bad" {
+		t.Errorf("不正常的没有排在前面：%+v", body.Data)
 	}
 }

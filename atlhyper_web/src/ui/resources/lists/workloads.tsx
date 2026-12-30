@@ -56,8 +56,9 @@ export function DeploymentList({ clusterId, filter }: Props) {
         key: `${d.namespace}/${d.name}`,
         ref: { namespace: d.namespace, name: d.name },
         name: d.name,
+        service: true,
         tone: toneOf(d.status.tone),
-        cells: { namespace: mut(d.namespace), ready: <span className="num">{d.readyText}</span>, image: mono(d.image), updated: since(d.updatedAt), status: <Tag tone={d.status.code === "ready" ? "" : toneOf(d.status.tone)}>{s.workload[d.status.code] ?? d.status.code}</Tag> },
+        cells: { namespace: mut(d.namespace), ready: <span className="num">{d.readyText}</span>, image: <span className="mono clip" title={d.image || undefined}>{d.imageText || "—"}</span>, updated: since(d.updatedAt), status: <Tag tone={d.status.code === "ready" ? "" : toneOf(d.status.tone)}>{s.workload[d.status.code] ?? d.status.code}</Tag> },
       })}
     />
   );
@@ -84,8 +85,9 @@ export function StatefulSetList({ clusterId, filter }: Props) {
         key: `${d.namespace}/${d.name}`,
         ref: { namespace: d.namespace, name: d.name },
         name: d.name,
+        service: true,
         tone: toneOf(d.status.tone),
-        cells: { namespace: mut(d.namespace), ready: <span className="num">{d.readyText}</span>, image: mono(d.image), storage: d.storage || s.none, status: <Tag tone={d.status.code === "ready" ? "" : toneOf(d.status.tone)}>{s.workload[d.status.code] ?? d.status.code}</Tag> },
+        cells: { namespace: mut(d.namespace), ready: <span className="num">{d.readyText}</span>, image: <span className="mono clip" title={d.image || undefined}>{d.imageText || "—"}</span>, storage: d.storage || s.none, status: <Tag tone={d.status.code === "ready" ? "" : toneOf(d.status.tone)}>{s.workload[d.status.code] ?? d.status.code}</Tag> },
       })}
     />
   );
@@ -112,8 +114,9 @@ export function DaemonSetList({ clusterId, filter }: Props) {
         key: `${d.namespace}/${d.name}`,
         ref: { namespace: d.namespace, name: d.name },
         name: d.name,
+        service: true,
         tone: toneOf(d.status.tone),
-        cells: { namespace: mut(d.namespace), desired: <span className="num">{d.desired}</span>, ready: <span className="num">{d.readyText}</span>, image: mono(d.image), status: <Tag tone={d.status.code === "ready" ? "" : toneOf(d.status.tone)}>{s.workload[d.status.code] ?? d.status.code}</Tag> },
+        cells: { namespace: mut(d.namespace), desired: <span className="num">{d.desired}</span>, ready: <span className="num">{d.readyText}</span>, image: <span className="mono clip" title={d.image || undefined}>{d.imageText || "—"}</span>, status: <Tag tone={d.status.code === "ready" ? "" : toneOf(d.status.tone)}>{s.workload[d.status.code] ?? d.status.code}</Tag> },
       })}
     />
   );

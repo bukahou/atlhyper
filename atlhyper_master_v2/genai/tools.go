@@ -105,7 +105,7 @@ func (a *toolAgg) use(u model.GenAIUse, calls int) {
 // BuildTools 每个工具在这段时间里用得怎样。list 是汇总用的那一份调用（按 filter 筛）；selfSeen 链路里见过 AtlHyper 自己；
 // own 是 AtlHyper 现在的工具清单（筛选含它自己时，没被用过的也列）；mcp 经 MCP 的调用
 func BuildTools(list *apm.GenAICallList, selfSeen bool, filter model.GenAIUsesFilter, self model.ServiceIdentity, own []model.GenAIOwnTool, mcp []model.GenAIMCPCall) *model.GenAITools {
-	out := &model.GenAITools{Items: []model.GenAIToolItem{}, Traces: model.GenAIToolTracesOK, MCPCounted: includesMCP(self, filter)}
+	out := &model.GenAITools{Items: []model.GenAIToolItem{}, Unused: []model.GenAIToolItem{}, Traces: model.GenAIToolTracesOK, MCPCounted: includesMCP(self, filter)}
 	ownByName := map[string]model.GenAIOwnTool{}
 	for _, t := range own {
 		ownByName[t.Name] = t
@@ -197,6 +197,9 @@ func BuildTools(list *apm.GenAICallList, selfSeen bool, filter model.GenAIUsesFi
 	slices.SortFunc(out.Items, func(a, b model.GenAIToolItem) int {
 		return cmp.Or(cmp.Compare(b.Calls, a.Calls), cmp.Compare(a.Name, b.Name), cmp.Compare(a.Service+"/"+a.Namespace+"/"+a.Environment, b.Service+"/"+b.Namespace+"/"+b.Environment))
 	})
+	if i := slices.IndexFunc(out.Items, func(it model.GenAIToolItem) bool { return it.Calls == 0 }); i >= 0 {
+		out.Items, out.Unused = out.Items[:i], append(out.Unused, out.Items[i:]...)
+	}
 	return out
 }
 

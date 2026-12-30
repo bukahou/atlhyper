@@ -23,9 +23,13 @@ import { Icon } from "@/ui/primitives/icons";
 import { amountText, resourceBar } from "@/ui/capacity/capacity-text";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
+import { useFirstRows } from "@/ui/primitives/MoreRows";
 import { Table } from "@/ui/primitives/table";
 import { planAnchor } from "@/ui/plans/plan-anchor";
 import { LockedAction } from "@/ui/states/Locked";
+
+/** 先列最要紧的几个（先后由后端排：有危险的在前，再是省得多的），其余点开 */
+const SHOWN = 12;
 
 const VERDICT_TONE: Record<string, Tone> = { tight: "crit", under: "warn" };
 
@@ -111,6 +115,7 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
     );
   };
 
+  const { shown, more } = useFirstRows(data.items, SHOWN);
   const noneYet = data.rest.tooShort > 0 ? fill(r.tooShort, { hours: data.params.minUsageHours }) : r.noUsage;
   const empty = !data.computedAt ? r.empty : data.rest.fine === 0 && data.items.length === 0 ? noneYet : r.nothing;
   return (
@@ -134,7 +139,7 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
             { key: "tag", header: "", width: "64px", align: "right" },
             { key: "plan", header: "", width: "minmax(96px,auto)", align: "right" },
           ]}
-          rows={data.items.map((it) => {
+          rows={shown.map((it) => {
             const c = it.containers.find((x) => x.name === it.suggestion?.container) ?? it.containers[0];
             return {
               key: `${it.workload.namespace}/${it.workload.kind}/${it.workload.name}`,
@@ -155,6 +160,7 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
           })}
         />
       )}
+      {more}
       {(data.rest.fine > 0 || data.rest.noData > 0) && <div className="card-ft">{fill(r.rest, { fine: data.rest.fine, noData: data.rest.noData })}</div>}
       {confirming && (
         <ConfirmModal

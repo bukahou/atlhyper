@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 内存一直贴着上限的容器：哪个、用了多少还差多少、上限、多久了、还在涨还是平的。列哪几个、先后都由后端定（现在的情况，不是几小时算一次的）。
+ * 内存一直贴着上限的容器（一个都没有时整块不出现）：哪个、用了多少还差多少、上限、多久了、还在涨还是平的。列哪几个、先后都由后端定（现在的情况，不是几小时算一次的）。
  */
 import type { CapacityForecastList } from "@/api/capacity";
 import { useI18n } from "@/i18n/context";
@@ -11,16 +11,16 @@ import { shortDateTime, spanText } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { objectHref } from "@/ui/incidents/links";
 import { MeterValue, Tag, UiLink } from "@/ui/primitives/basic";
-import { Empty } from "@/ui/primitives/layout";
+import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 
-export function NearLimitTable({ data }: { data: CapacityForecastList["nearLimit"] }) {
+export function NearLimitCard({ data }: { data: CapacityForecastList["nearLimit"] }) {
   const { t } = useI18n();
   const s = t.ui.capacity.nearLimit;
   const now = useNow(60_000);
-  if (data.items.length === 0) return <Empty>{s.none}</Empty>;
+  if (data.items.length === 0) return null;
   return (
-    <>
+    <Card title={s.title} aside={<span>{fill(s.aside, { percent: data.percent, hours: data.hours })}</span>} className="c12 cap-near">
       <Table
         label={s.title}
         columns={[
@@ -60,6 +60,6 @@ export function NearLimitTable({ data }: { data: CapacityForecastList["nearLimit
         })}
       />
       <div className="card-ft">{[data.total > data.items.length && fill(s.more, { n: data.total }), s.note].filter(Boolean).join(t.ui.join.sentence)}</div>
-    </>
+    </Card>
   );
 }

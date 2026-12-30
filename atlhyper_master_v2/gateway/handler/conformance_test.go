@@ -93,16 +93,20 @@ func TestConformance_OldAgentNotAllMissing(t *testing.T) {
 	if json.Unmarshal(rec.Body.Bytes(), &list) != nil || list.Status != model.ConformanceStatusUnsupported || len(list.Rows) != 0 {
 		t.Errorf("一览：%s", rec.Body)
 	}
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/conformance", http.StatusOK, rec.Body.Bytes(),
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/conformance", http.StatusOK, rec.Body.Bytes(), append(completeRowPaths,
 		"rows[].namespace", "rows[].name", "rows[].environment", "rows[].summary", "rows[].summary.present", "rows[].summary.legacy",
 		"rows[].summary.missing", "rows[].summary.notApplicable", "rows[].missing", "rows[].legacy", "rows[].unrecognized",
-		"keys[].key", "keys[].missing", "keys[].legacy")
+		"keys[].key", "keys[].missing", "keys[].legacy")...)
 	rec = serveConformance(t, conformanceOTel(), middleware.RoleMember, "/api/v2/observe/conformance?cluster_id=c1")
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/conformance", http.StatusOK, rec.Body.Bytes())
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/conformance", http.StatusOK, rec.Body.Bytes(), completeRowPaths...)
 	if rec := serveConformance(t, old, middleware.RoleMember, "/api/v2/observe/conformance"); rec.Code != http.StatusBadRequest {
 		t.Errorf("缺 cluster_id：%d", rec.Code)
 	}
 }
+
+// 测试里的服务没有都报齐的（与 rows 同一个形状，切开的规则在 conformance 包里测）
+var completeRowPaths = []string{"complete[].namespace", "complete[].name", "complete[].environment", "complete[].summary", "complete[].summary.present", "complete[].summary.legacy",
+	"complete[].summary.missing", "complete[].summary.notApplicable", "complete[].missing", "complete[].legacy", "complete[].unrecognized"}
 
 // 没有结果时（旧版 Agent 等）响应里不会出现的检查项字段
 var conformanceItemPaths = []string{"items[].affects", "items[].grade", "items[].group", "items[].key", "items[].notes", "items[].notes[].basis",

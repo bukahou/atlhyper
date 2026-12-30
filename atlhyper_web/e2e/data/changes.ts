@@ -56,7 +56,7 @@ export const releaseRows: Row[] = [
 ];
 
 /** 平常事：作业跑成了、定时任务开始、HPA 自己伸缩 */
-const isRoutine = ({ items: [x] }: Row) => x.kind === "cronjob_started" || (x.kind === "job_finished" && x.detail.result === "succeeded") || (x.kind === "scale" && x.detail.scaledBy === "hpa");
+export const isRoutine = ({ items: [x] }: Row) => x.kind === "cronjob_started" || (x.kind === "job_finished" && x.detail.result === "succeeded") || (x.kind === "scale" && x.detail.scaledBy === "hpa");
 /** 与假的「现在」同一个时区（测试进程与浏览器用同一个，见 playwright.config.ts） */
 const localDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE");
 

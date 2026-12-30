@@ -21,6 +21,8 @@ type ChangeListQuery struct {
 	Limit   int
 	// Offset 跳过最新的多少条（翻页：调用方固定时间窗往前取）
 	Offset int
+	// WithoutRoutine 平常事不列（changes.Routine）；条数照样算在总数里
+	WithoutRoutine bool
 	// Zone 按天分段用的时区（看的人的）；nil = 不分段
 	Zone *time.Location
 	// WithActor 调用方能不能看到操作人（指令历史的权限）；不能时 actor 置空

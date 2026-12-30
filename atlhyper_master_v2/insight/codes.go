@@ -370,9 +370,9 @@ const (
 
 	CodeAIAppsNone            = "aiapps.none"             // {}
 	CodeAIAppsNotInstrumented = "aiapps.not_instrumented" // {}：最近 7 天集群里没有服务上报大模型段
-	CodeAIAppsTotal           = "aiapps.total"            // {calls, tokens, service, useKey, heavyTokens}
-	CodeAIAppsErrors          = "aiapps.errors"           // {count, reasonCode}
-	CodeAIAppsOK              = "aiapps.ok"               // {}
+	CodeAIAppsLast            = "aiapps.last"             // {at, service, useKey}：这段时间没有调用时，最近一次是什么时候、谁
+	CodeAIAppsErrors          = "aiapps.errors"           // {calls, count, reasonCode}
+	CodeAIAppsOK              = "aiapps.ok"               // {calls}
 	CodeAIAppsTruncated       = "aiapps.truncated"        // {calls}
 )
 
@@ -447,6 +447,6 @@ func AllCodes() []string {
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsFreshClient, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsOld, CodeErrorsTop, CodeErrorsClient,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,
-		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
+		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsLast, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
 	}
 }

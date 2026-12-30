@@ -30,6 +30,7 @@ func DaemonSetItemAt(src *cluster.DaemonSet, latest map[string]time.Time) model.
 		UpdatedAt:    updatedAt(latest, aiops.EntityKey(sm.Namespace, "daemonset", sm.Name), sm.CreatedAt),
 		Status:       DaemonSetCounts(src).Status,
 		Image:        firstImage(src.Template),
+		ImageText:    imageText(firstImage(src.Template)),
 	}
 }
 

@@ -128,3 +128,33 @@ func TestChangeDays_WorseFirstWithinTheDay(t *testing.T) {
 		t.Errorf("%d 天：%v", len(days), got)
 	}
 }
+
+// 平常事不列：往前取到够数为止，总数照样算上它们；全是平常事时一行都没有、总数不是 0
+func TestListChangeRows_WithoutRoutine(t *testing.T) {
+	f := &limitedChangeEvents{}
+	for i := range 300 {
+		f.rows = append(f.rows, dayEvent(fmt.Sprintf("job-%d", i), "job_finished", `{"result":"succeeded"}`, i+1))
+	}
+	f.rows = append(f.rows, dayEvent("by-hand", "scale", `{"scaledBy":"manual","replicas":{"from":2,"to":3}}`, 400), dayEvent("config", "config_changed", `{}`, 500))
+	f.total = int64(len(f.rows))
+	q := NewChangeQuery(f, &fakeCommands{}, &fakeUsers{})
+	in := model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-24 * time.Hour), To: tq.Add(time.Hour), Limit: 1, WithoutRoutine: true}
+	page, err := q.ListChangeRows(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Rows) != 1 || page.Rows[0].Items[0].Entity.Name != "by-hand" || page.Total != 302 || page.NextOffset == nil {
+		t.Fatalf("%d 行、共 %d 条、下一页 %v：%+v", len(page.Rows), page.Total, page.NextOffset, page.Rows)
+	}
+	in.Offset = *page.NextOffset
+	if page, err = q.ListChangeRows(context.Background(), in); err != nil || len(page.Rows) != 1 || page.Rows[0].Items[0].Entity.Name != "config" || page.NextOffset != nil {
+		t.Fatalf("第二页 %+v（%v）", page, err)
+	}
+
+	f.rows = f.rows[:300]
+	f.total = 300
+	in.Offset = 0
+	if page, err = q.ListChangeRows(context.Background(), in); err != nil || len(page.Rows) != 0 || page.Total != 300 || page.NextOffset != nil {
+		t.Errorf("全是平常事：%d 行、共 %d 条、下一页 %v（%v）", len(page.Rows), page.Total, page.NextOffset, err)
+	}
+}

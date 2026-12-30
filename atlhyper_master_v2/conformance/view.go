@@ -94,11 +94,11 @@ func ServiceView(otel *cluster.OTelSnapshot, namespace, name string, env *string
 	return v
 }
 
-// ListView 全部服务的一览（env 不为 nil 时只列这个环境的）：缺的项多的在前；各检查项缺了、只有旧名的服务数
+// ListView 全部服务的一览（env 不为 nil 时只列这个环境的）：缺的项多的在前，都报齐了的另放；各检查项缺了、只有旧名的服务数
 func ListView(otel *cluster.OTelSnapshot, env *string, code CodeLookup) *model.ConformanceListView {
 	report, status := reportOf(otel)
-	v := &model.ConformanceListView{Status: status, Convention: Convention, Rows: []model.ConformanceRow{}, Keys: []model.ConformanceKeyCount{},
-		Limits: limits()}
+	v := &model.ConformanceListView{Status: status, Convention: Convention, Rows: []model.ConformanceRow{}, Complete: []model.ConformanceRow{},
+		Keys: []model.ConformanceKeyCount{}, Limits: limits()}
 	v.CheckedAt, v.Window = header(report)
 	if status != model.ConformanceStatusOK {
 		return v
@@ -149,6 +149,9 @@ func ListView(otel *cluster.OTelSnapshot, env *string, code CodeLookup) *model.C
 		}
 		return a.Environment < b.Environment
 	})
+	// 缺的、旧名的项都是 0 的排在最后，从那里切开
+	gaps := sort.Search(len(v.Rows), func(i int) bool { return v.Rows[i].Summary.Missing == 0 && v.Rows[i].Summary.Legacy == 0 })
+	v.Rows, v.Complete = v.Rows[:gaps], append(v.Complete, v.Rows[gaps:]...)
 	// 检查项按判定表的顺序（第一次出现的先后即表里的先后）
 	for _, k := range itemOrder(order) {
 		v.Keys = append(v.Keys, *counts[k])

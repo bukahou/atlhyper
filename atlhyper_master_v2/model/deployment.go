@@ -7,6 +7,7 @@ type DeploymentItem struct {
 	Name       string `json:"name"`
 	Namespace  string `json:"namespace"`
 	Image      string `json:"image"`
+	ImageText  string `json:"imageText"` // 镜像的最后一段（不带仓库与目录）：checkout:3.5.7
 	Replicas   string `json:"replicas"`
 	LabelCount int    `json:"labelCount"`
 	AnnoCount  int    `json:"annoCount"`
