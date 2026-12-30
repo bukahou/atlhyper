@@ -17,32 +17,16 @@ import (
 	"testing"
 	"time"
 
-	"go.opentelemetry.io/collector/confmap/xconfmap"
-	"go.opentelemetry.io/collector/otelcol"
 	"go.opentelemetry.io/collector/pdata/pmetric"
 	"go.opentelemetry.io/collector/pdata/pmetric/pmetricotlp"
 
+	"AtlHyper/atlhyper_agent/embedded"
+	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/model_v3/machine"
 )
 
 var thisMachine = collectorconfig.NodeFiles{Proc: "/proc", Sys: "/sys", Root: "/"}
-
-// checkSettings 生成的配置原样交给各部件，按它们自己的规矩核对
-func checkSettings(ctx context.Context, content []byte) error {
-	factories, err := components()
-	if err != nil {
-		return err
-	}
-	provider, err := otelcol.NewConfigProvider(configFrom(content))
-	if err != nil {
-		return err
-	}
-	cfg, err := provider.Get(ctx, factories)
-	if err != nil {
-		return err
-	}
-	return xconfmap.Validate(cfg)
-}
 
 const podToken = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 
@@ -79,18 +63,40 @@ func TestComponents_KnowEveryGeneratedConfig(t *testing.T) {
 	if err := os.WriteFile(token, []byte("placeholder"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	used := map[string]bool{}
+	used, configs := map[string]bool{}, map[string][]byte{}
 	for name, p := range map[string]collectorconfig.AgentParams{"都收": full, "用已有的 node-exporter": existing, "只收日志": logsOnly} {
 		content, err := collectorconfig.Render(p)
 		if err != nil {
 			t.Fatal(err)
 		}
+		configs[name] = content
+	}
+	here := machineconfig.Here{Master: "http://192.0.2.10:8080", Token: "atlm_x", StateRoot: t.TempDir(), Runs: "/runs/*", Journal: true,
+		DockerRoot: "/var/lib/docker", DockerSocket: "/var/run/docker.sock", AppsHTTP: 4318, AppsGRPC: 4317, Bridge: "172.17.0.1"}
+	for _, dir := range []string{machineconfig.StateDir, machineconfig.DockerStateDir, machineconfig.AppsStateDir} { // 部件核对设置时就要目录在
+		if err := os.Mkdir(filepath.Join(here.StateRoot, filepath.Base(dir)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, render := range map[string]func() ([]byte, error){
+		"外面的机器": func() ([]byte, error) {
+			return here.Machine(machine.Plan{Revision: "r1", Logs: machine.LogsAll, Files: []string{"/var/log/$x/*.log"}})
+		},
+		"外面的机器，看 Docker": here.Docker, "外面的机器，收应用的": here.Apps,
+	} {
+		content, err := render()
+		if err != nil {
+			t.Fatal(err)
+		}
+		configs[name] = content
+	}
+	for name, content := range configs {
 		content = bytes.ReplaceAll(content, []byte(podToken), []byte(token)) // 这台机器上没有那个文件，部件核对设置时就要它在
-		if err := checkSettings(t.Context(), content); err != nil {
+		if err := embedded.Check(t.Context(), content); err != nil {
 			t.Errorf("%s，核对设置：%v", name, err)
 		}
 		// 再真的建一遍各条管道。只有 kubeletstats 换成不登录：它一建就读 Pod 里的证书，路径写死在库里，这里给不了
-		collector, err := newCollector(bytes.ReplaceAll(content, []byte("auth_type: serviceAccount"), []byte("auth_type: none")))
+		collector, err := embedded.NewCollector(bytes.ReplaceAll(content, []byte("auth_type: serviceAccount"), []byte("auth_type: none")), embedded.StopOnSignals)
 		if err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
@@ -101,7 +107,7 @@ func TestComponents_KnowEveryGeneratedConfig(t *testing.T) {
 			used[id[1]] = true
 		}
 	}
-	factories, err := components()
+	factories, err := embedded.Components()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,13 +140,13 @@ func TestCheckSettings_SeesMistakes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := checkSettings(t.Context(), content); err != nil {
+	if err := embedded.Check(t.Context(), content); err != nil {
 		t.Fatalf("原样的：%v", err)
 	}
 	for name, change := range map[string][2]string{
-		"没有编进来": {"node_metrics:", "journald:"}, "写错了名字": {"node_name:", "nodename:"}, "少一项": {"job: node-exporter", `job: ""`},
+		"没有编进来": {"node_metrics:", "hostmetrics:"}, "写错了名字": {"node_name:", "nodename:"}, "少一项": {"job: node-exporter", `job: ""`},
 	} {
-		if err := checkSettings(t.Context(), bytes.ReplaceAll(content, []byte(change[0]), []byte(change[1]))); err == nil {
+		if err := embedded.Check(t.Context(), bytes.ReplaceAll(content, []byte(change[0]), []byte(change[1]))); err == nil {
 			t.Errorf("%s：没有查出来", name)
 		}
 	}
@@ -189,7 +195,7 @@ func TestAgent_SendsThisMachineAndStopsCleanly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	collector, err := newCollector(content)
+	collector, err := embedded.NewCollector(content, embedded.StopOnSignals)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +272,7 @@ func get(t *testing.T, url string) string {
 
 // 写进指标来源的是采集器的库的版本，不是我们的：与用官方程序时存下的一样
 func TestLibraryVersion_FromGoMod(t *testing.T) {
-	if got := libraryVersion(); !regexp.MustCompile(`^0\.\d+\.\d+$`).MatchString(got) {
+	if got := embedded.LibraryVersion(); !regexp.MustCompile(`^0\.\d+\.\d+$`).MatchString(got) {
 		t.Errorf("读到 %q", got)
 	}
 }
