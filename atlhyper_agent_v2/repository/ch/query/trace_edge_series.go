@@ -26,7 +26,7 @@ func edgeSeriesServiceQuery(step int64, t1Conds, t2Conds []string) string {
 		       quantile(0.95)(t2.Duration) / 1e6 AS p95Ms
 		FROM otel_traces t1
 		JOIN otel_traces t2 ON t1.SpanId = t2.ParentSpanId AND t1.TraceId = t2.TraceId
-		WHERE t1.ServiceName != t2.ServiceName AND %s AND %s
+		WHERE `+betweenServices("t1", "t2")+` AND %s AND %s
 		  AND (? = '' OR `+serviceNamespaceExpr("t1")+` = ?)
 		GROUP BY srcNs, srcName, srcEnv, dstNs, dstName, dstEnv, bucket
 		ORDER BY srcNs, srcName, srcEnv, dstNs, dstName, dstEnv, bucket

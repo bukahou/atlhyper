@@ -42,7 +42,6 @@ const PAGES: { name: string; path: string; /** 整页都靠它：坏了没有别
   { name: "链路", path: paths.traces() },
   { name: "一条链路", path: paths.trace(TRACE_ID), whole: /traces\/\{id\}/ },
   { name: "SLO", path: paths.slo(HOST) },
-  { name: "提问", path: paths.ask() },
   { name: "一次对话", path: paths.askConversation(conversations[0].id), whole: /messages/ },
   { name: "设置：AI", path: paths.settings("ai") },
   { name: "设置：通知策略", path: paths.notify("policy") },
@@ -58,19 +57,26 @@ test.afterEach(({ consoleErrors }) => {
 /** 界面里说「没有…」的话：接口坏了时不许新冒出来 */
 const NOTHING = /^(没有|还没有|暂无|找不到|这个服务没有|现在没有|这段时间没有|最近没有)/;
 
-for (const { name, path, whole, only, malformed } of PAGES) {
-  test(name, async ({ page, app, backend, t }) => {
-    test.setTimeout(40_000);
-    const lines = async () => (await page.locator("body").innerText()).split("\n").map((s) => s.trim()).filter(Boolean);
-    await app.open(path);
-    const normal = await lines();
-    const keys = [...new Set(backend.calls.map((c) => c.key))].filter((k) => k.startsWith("GET") && !SHELL.test(k) && (only?.test(k) ?? true)) as RouteKey[];
-    const retry = page.getByRole("button", { name: t.ui.common.retry, exact: true });
+/** 坏法各跑一条：接口多的页把两种放在一条里，机器慢一点就超时 */
+const KINDS = [
+  { kind: "500", suffix: "", answer: () => new Broken() },
+  { kind: "内容不完整", suffix: "：内容不完整", answer: () => new OtherVersion({}) },
+];
 
-    for (const key of keys) {
-      for (const kind of malformed ? ["500", "内容不完整"] : ["500"]) {
+for (const { name, path, whole, only, malformed } of PAGES) {
+  for (const { kind, suffix, answer } of malformed ? KINDS : KINDS.slice(0, 1)) {
+    test(name + suffix, async ({ page, app, backend, t }) => {
+      test.setTimeout(40_000);
+      const lines = async () => (await page.locator("body").innerText()).split("\n").map((s) => s.trim()).filter(Boolean);
+      await app.open(path);
+      const normal = await lines();
+      const keys = [...new Set(backend.calls.map((c) => c.key))].filter((k) => k.startsWith("GET") && !SHELL.test(k) && (only?.test(k) ?? true)) as RouteKey[];
+      const retry = page.getByRole("button", { name: t.ui.common.retry, exact: true });
+      expect(keys.length, "这一页要了哪些接口").toBeGreaterThan(0);
+
+      for (const key of keys) {
         const what = `${key} ${kind}`;
-        backend.on(key, (() => (kind === "500" ? new Broken() : new OtherVersion({}))) as never);
+        backend.on(key, answer as never);
         await app.open(path);
         const now = await lines();
         expect.soft(now.filter((l) => NOTHING.test(l) && !normal.includes(l)), `${what}：没有说成没有`).toEqual([]);
@@ -88,8 +94,8 @@ for (const { name, path, whole, only, malformed } of PAGES) {
           }, `${what}：好了之后点重试就回来`)
           .toBe(0);
       }
-    }
-  });
+    });
+  }
 }
 
 test("外壳要的几样坏了：说没取到，不装成没有对话、没有进行中的事件；正文照常", async ({ page, app, backend, t }) => {
@@ -98,6 +104,15 @@ test("外壳要的几样坏了：说没取到，不装成没有对话、没有�
   await expect(page.getByText(t.ui.shell.threadsFailed)).toBeVisible();
   await expect(page.getByLabel(t.ui.shell.activeUnknown)).toBeVisible();
   await expect(page.getByRole("table").first()).toBeVisible();
+});
+
+test("提问页的对话列表坏了：照常给问，不说成没分配模型", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/ai/conversations", () => new Broken());
+  await app.open(paths.ask());
+  await expect(page.getByText(t.ui.shell.threadsFailed)).toBeVisible();
+  await expect(page.getByPlaceholder(t.ui.ask.placeholder)).toBeEditable();
+  await expect(page.getByText(t.ui.ask.notReady)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: t.ui.ask.suggestions[0].q })).toBeEnabled();
 });
 
 test("服务端等超时了：写明原因是超时，不只说没取到", async ({ page, app, backend, t }) => {

@@ -7,8 +7,8 @@ describe("收什么", () => {
   const t = getTranslations("zh");
   it("写成一句：指标与脚本一直在，不收的不写", () => {
     expect(collectText(DEFAULT_COLLECT, t)).toBe("指标、脚本、系统日志（警告以上）、Docker 容器");
-    expect(collectText({ logs: "off", docker: false, files: [] }, t)).toBe("指标、脚本");
-    expect(collectText({ logs: "all", docker: false, files: ["/a/b", "/a/c"] }, t)).toBe("指标、脚本、系统日志（全部）、2 条日志文件");
+    expect(collectText({ logs: "off", docker: false, files: [], apps: false }, t)).toBe("指标、脚本");
+    expect(collectText({ logs: "all", docker: false, files: ["/a/b", "/a/c"], apps: false }, t)).toBe("指标、脚本、系统日志（全部）、2 条日志文件");
   });
   it("读不了的各写一句，读得了的不写；改过还没再跑一次命令的不说旧的", () => {
     const m = { outdated: false, reads: [{ what: "logs", path: "", state: "ok" }, { what: "container_logs", path: "", state: "driver" }, { what: "file", path: "/srv/a.log", state: "denied" }] } as unknown as Machine;

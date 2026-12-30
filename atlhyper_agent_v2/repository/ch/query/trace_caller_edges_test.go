@@ -19,7 +19,7 @@ func TestTopologyClientQuery_Shape(t *testing.T) {
 		"SpanKind = " + apm.SQLSpanKindClient,
 		"Timestamp >= now() - INTERVAL 900 SECOND",
 		"GROUP BY ServiceName, ns, env, k8sNs, dbSystem, dbName, peerService, peerHost, peerPort",
-		"ORDER BY calls DESC",
+		"ORDER BY startsWith(ns, '_outside'), calls DESC",
 		envExpr(""), k8sNamespaceExpr(""),
 		"LIMIT 2001",
 		serviceNamespaceExpr(""),
@@ -76,7 +76,7 @@ func TestGetTopology_CallerEdges(t *testing.T) {
 	svcWhere := "SpanKind = " + apm.SQLSpanKindServer + " AND " + strings.Join(timeConds, " AND ")
 	c1, _ := traceTimeCondition("t1.Timestamp", 15*time.Minute, "", "")
 	c2, _ := traceTimeCondition("t2.Timestamp", 15*time.Minute, "", "")
-	edgeWhere := "t1.ServiceName != t2.ServiceName AND " + c1[0] + " AND " + c2[0]
+	edgeWhere := betweenServices("t1", "t2") + " AND " + c1[0] + " AND " + c2[0]
 	base := map[string]string{
 		topologyNodesQuery(sec, svcWhere): `SELECT 'gateway', 'shop', '', 1.0, 1.0, 0, 1.0, 2.0, 1.0 WHERE 0`,
 		topologyEdgesQuery(edgeWhere):     `SELECT 'shop', 'a', '', 'shop', 'b', '', 1, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0 WHERE 0`,
@@ -191,7 +191,7 @@ func TestGetTopology_ByEnvironment(t *testing.T) {
 	svcWhere := "SpanKind = " + apm.SQLSpanKindServer + " AND " + strings.Join(timeConds, " AND ")
 	c1, _ := traceTimeCondition("t1.Timestamp", 15*time.Minute, "", "")
 	c2, _ := traceTimeCondition("t2.Timestamp", 15*time.Minute, "", "")
-	edgeWhere := "t1.ServiceName != t2.ServiceName AND " + c1[0] + " AND " + c2[0]
+	edgeWhere := betweenServices("t1", "t2") + " AND " + c1[0] + " AND " + c2[0]
 	nodesQ, edgesQ := topologyNodesQuery(sec, svcWhere), topologyEdgesQuery(edgeWhere)
 	for _, must := range []string{"GROUP BY ServiceName, ns, env", envExpr(""), "LIMIT 5000", "Timestamp >= now() - INTERVAL 900 SECOND"} {
 		if !strings.Contains(nodesQ+svcWhere, must) {

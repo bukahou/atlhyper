@@ -190,7 +190,7 @@ func TestReceive(t *testing.T) {
 		if last.MachineID != m.ID || last.MachineName != "backup-01" || last.Signal != agentproto.SignalMetrics || last.ContentEncoding != "gzip" || string(last.Body) != "stored" {
 			t.Errorf("交给 Station 的：%+v", last)
 		}
-		if held := s.intake.relay.held; held.all != 0 {
+		if held := s.intake.relay.held; held.of(agentproto.RankMetrics) != 0 {
 			t.Errorf("都回答完了还占着 %d 字节", held)
 		}
 	})
@@ -222,6 +222,7 @@ func TestReceive_Limits(t *testing.T) {
 			"没写多大":    {Upload{ContentType: "application/json", Size: -1, Body: bytes.NewReader(big[:maxBatchBytes])}, UploadStored},
 			"传到一半断了":  {Upload{ContentType: "application/json", Size: 9, Body: readerFunc(func([]byte) (int, error) { return 0, io.ErrUnexpectedEOF })}, UploadLater},
 		} {
+			tc.up.Signal = agentproto.SignalMetrics
 			if got := s.Receive(t.Context(), m, tc.up); got != tc.want {
 				t.Errorf("%s：%v，要 %v", name, got, tc.want)
 			}
@@ -231,7 +232,7 @@ func TestReceive_Limits(t *testing.T) {
 			t.Errorf("同时来的太多：%v，记着 %d 个", got, s.intake.active.Load())
 		}
 		s.intake.active.Store(0)
-		if held := s.intake.relay.held; held.all != 0 {
+		if held := s.intake.relay.held; held.of(agentproto.RankMetrics) != 0 {
 			t.Errorf("都回答完了还占着 %d 字节", held)
 		}
 	})

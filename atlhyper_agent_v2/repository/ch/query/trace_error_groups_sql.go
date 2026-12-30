@@ -43,7 +43,7 @@ func errorGroupsSQL(e errorSQL) string {
 		FROM ` + e.from + `
 		WHERE ` + e.where + `
 		GROUP BY ` + errorGroupByCol + `
-		ORDER BY n DESC
+		ORDER BY ` + outsideLast("ns") + `, n DESC
 		LIMIT ?
 	`
 }

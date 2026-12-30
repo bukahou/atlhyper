@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "@/ui/styles/app.css";
 import "@/ui/styles/pages.css";
 import "@/ui/styles/programs.css";
+import "@/ui/styles/machines.css";
 import "@/ui/styles/environment.css";
 import "@/ui/styles/glance.css";
 import "@/ui/styles/members.css";

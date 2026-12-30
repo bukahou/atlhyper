@@ -9,6 +9,8 @@ import { useI18n } from "@/i18n/context";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Card, Kv } from "@/ui/primitives/layout";
+import { paths } from "@/ui/paths";
+import { UiLink } from "@/ui/primitives/basic";
 
 const mono = (key: string, text: string) => <span key={key} className="mono">{text}</span>;
 
@@ -22,6 +24,8 @@ export function SpanCard({ span }: { span?: Span }) {
   const rows: [string, React.ReactNode][] = [[f.operation, mono("o", operation)]];
   if (operation !== span.spanName) rows.push([f.spanName, mono("n", span.spanName)]);
   rows.push([f.kind, d.kinds[span.spanKind] ?? span.spanKind], [f.service, mono("s", span.serviceName)]);
+  const machine = span.resource?.machineName;
+  if (machine) rows.push([t.ui.services.outside.machine, <UiLink key="mc" className="mono" href={paths.machine(machine)}>{machine}</UiLink>]);
   if (span.peer) rows.push([f.peer, mono("p", [span.peer.service, span.peer.address].filter(Boolean).join(" · "))]);
   if (span.offsetMs !== undefined) rows.push([f.start, fill(f.startText, { ms: msText(span.offsetMs, units) })]);
   rows.push([f.duration, <b key="d">{msText(span.durationMs, units)}</b>]);

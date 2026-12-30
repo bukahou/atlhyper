@@ -41,7 +41,7 @@ var (
 	setFlag    = regexp.MustCompile(`--set (\S+)=`)
 	fromSecret = regexp.MustCompile(`--from-literal=(\w+)=`)
 	valueName  = regexp.MustCompile("`((?:[a-z][A-Za-z]+)(?:\\.[a-z][A-Za-z]+)+)`")
-	shComment  = regexp.MustCompile(`\s+#.*`)
+	shComment  = regexp.MustCompile(`(?:^|\s+)#.*`)
 )
 
 // otherCharts 说明书里提到的别人安装包的设置

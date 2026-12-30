@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/machine"
 )
 
 // GetTraceDetail 查询 Trace 详情（所有 Span）
@@ -76,6 +77,9 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 			DeploymentName: apm.ResAttrK8sDeployment.From(resAttrs),
 			NamespaceName:  apm.ResAttrK8sNamespace.From(resAttrs),
 			ClusterName:    apm.ResAttrK8sCluster.From(resAttrs),
+		}
+		if machine.IsOutside(apm.ResAttrServiceNamespace.From(resAttrs)) {
+			s.Resource.MachineName = apm.ResAttrHostName.From(resAttrs)
 		}
 
 		// 解析 Events

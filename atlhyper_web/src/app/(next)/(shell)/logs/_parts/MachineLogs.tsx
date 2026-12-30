@@ -28,7 +28,11 @@ import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { MachineLogFacets, type Origin } from "./MachineLogFacets";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { Machine } from "@/api/machines";
+import { NotCollected } from "@/ui/machines/ChangeCollect";
+import { LOG_SOURCES, noLogsFrom, type Origin } from "@/ui/logs/log-origin";
+import { MachineLogFacets } from "./MachineLogFacets";
 
 export function MachineLogs({ name }: { name: string }) {
   const { t } = useI18n();
@@ -47,26 +51,47 @@ export function MachineLogs({ name }: { name: string }) {
       ) : ready && !canRead ? (
         <Card className="c12"><div className="card-bd"><Locked need="pod.logs.read" /></div></Card>
       ) : (
-        <Logs id={found.id} canRead={ready && canRead} />
+        <Logs machine={found} canRead={ready && canRead} />
       )}
     </main>
   );
 }
 
-function Logs({ id, canRead }: { id: string; canRead: boolean }) {
+/** 现在只看哪一个的写在地址里：可以分享，也可以后退 */
+function useOrigin(): [Origin | null, (next: Origin | null) => void] {
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const source = LOG_SOURCES.find((x) => x === search.get("source"));
+  const set = (next: Origin | null) => {
+    const q = new URLSearchParams(search);
+    for (const key of ["source", "origin"] as const) q.delete(key);
+    if (next) {
+      q.set("source", next.source);
+      if (next.origin) q.set("origin", next.origin);
+    }
+    router.push(`${pathname}?${q}`, { scroll: false });
+  };
+  return [source ? { source, origin: search.get("origin") ?? "" } : null, set];
+}
+
+function Logs({ machine: m, canRead }: { machine: Machine; canRead: boolean }) {
   const { t } = useI18n();
   const s = t.ui.machines.logs;
+  const id = m.id;
   const { range } = usePageRange();
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState<MachineLogEntry["level"] | "">("");
-  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [origin, setOrigin] = useOrigin();
   const filter = { ...uiRangeParams(range), ...(search ? { query: search } : {}), ...(level ? { level } : {}), ...(origin ? { source: origin.source, ...(origin.origin ? { origin: origin.origin } : {}) } : {}) };
   const query = useInfiniteQuery(machineLogPagesQuery(id, filter, canRead));
   const drop = useQuery(machineQuery(id)).data?.logDrop;
   const first = query.data?.pages[0];
-  const clear = () => { setSearch(""); setDraft(""); setLevel(""); setOrigin(null); };
-  const filtered = search !== "" || level !== "" || origin !== null;
+  const clear = () => { setSearch(""); setDraft(""); setLevel(""); if (origin) setOrigin(null); };
+  // 只按来源筛、什么都没有时说清为什么没有；另外还搜着、筛着级别的，多半是条件太窄
+  const narrowed = search !== "" || level !== "";
+  const filtered = narrowed || origin !== null;
   return (
     <>
       <section className="card pad c12 qbar">
@@ -95,13 +120,19 @@ function Logs({ id, canRead }: { id: string; canRead: boolean }) {
       </Card>
       <MachineLogFacets page={first} level={level} origin={origin} onLevel={setLevel} onOrigin={setOrigin} />
       <Card className="c9" title={t.ui.logs.list.title} aside={first && <span>{fill(s.shown, { to: rowTime(first.window.to, false), n: grouped(first.total) })}</span>}>
-        <QueryBlock signal="logs" query={query} range={range} isEmpty={(d) => d.pages[0].logs.length === 0} empty={t.ui.logs.list.empty} onClearFilters={filtered ? clear : undefined}>
+        <QueryBlock signal="logs" query={query} range={range} isEmpty={(d) => d.pages[0].logs.length === 0} empty={origin ? <NoneFrom machine={m} origin={origin} /> : t.ui.logs.list.empty} onClearFilters={narrowed ? clear : undefined}>
           {(d) => <Rows pages={d.pages} />}
         </QueryBlock>
         {query.hasNextPage && <div className="card-bd"><Btn small onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>{t.ui.logs.list.more}</Btn></div>}
       </Card>
     </>
   );
+}
+
+function NoneFrom({ machine, origin }: { machine: Machine; origin: Origin }) {
+  const { t } = useI18n();
+  const why = noLogsFrom(machine, origin, t);
+  return why.canAdd ? <NotCollected machine={machine}>{why.text}</NotCollected> : <span>{why.text}</span>;
 }
 
 function Rows({ pages }: { pages: MachineLogPage[] }) {

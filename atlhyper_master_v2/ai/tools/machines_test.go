@@ -33,6 +33,8 @@ func (f fakeMachineReader) GetMachine(_ context.Context, id string) (*model.Mach
 	}
 	out.Containers = []model.MachineContainer{{Name: "shop-worker", State: model.ContainerStopped, Alerting: true}, {Name: "redis", State: model.ContainerRunning, CPUPct: new(float64)}}
 	out.LogDrop = &model.MachineLogDrop{Lines: 9}
+	out.Apps.Services = []model.MachineService{{Namespace: "_outside.shop", Name: "ledger", Traced: true, RPS: 2, ErrorPct: 1.5}, {Namespace: "_outside", Name: "stock"}}
+	out.Apps.Drops = []model.MachineAppDrop{{Kind: "traces", Items: 77}}
 	out.Node = &model.NodeMetricsView{NodeMetrics: metrics.NodeMetrics{Disks: []metrics.NodeDisk{{MountPoint: "/", UsagePct: 61}, {MountPoint: "/data", UsagePct: 12}}}, NIC: model.NodeNICView{State: model.NICSteady}}
 	return out, nil
 }
@@ -64,7 +66,23 @@ func TestQueryMachines(t *testing.T) {
 	if !strings.Contains(out, `"name":"shop-worker","state":"stopped","restarts":0,"alerting":true`) || !strings.Contains(out, `"cpuPct":0`) || !strings.Contains(out, `"lines":9`) {
 		t.Errorf("容器、没有存下来的日志：%s", out)
 	}
+	if !strings.Contains(out, `"namespace":"_outside.shop","name":"ledger","rps":2,"errorPct":1.5,"p95Ms":0`) || !strings.Contains(out, `"namespace":"_outside","name":"stock","lastSeenAt"`) || !strings.Contains(out, `"items":77`) {
+		t.Errorf("上面的服务：闲着的不写成 0；丢了多少：%s", out)
+	}
 	if _, err = queryMachines(ctx, fakeMachineReader{}, "c1", "node-1"); !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("没有这一台：%v", err)
+	}
+}
+
+// 跑在外面的机器上的服务：说清在哪台上，不带工作负载那一项（空着的会被当成没起来）；集群里的不带这一项
+func TestServiceForModel_Outside(t *testing.T) {
+	d := &model.ServiceDetailView{Service: model.ServiceRow{Name: "ledger", Namespace: "_outside.shop", Traced: true, RPS: 2, Outside: &model.ServiceOutside{Machines: []string{"docker-01"}}}}
+	out, err := marshal(serviceForModel(d, "15 分钟"))
+	if err != nil || !strings.Contains(out, `"outsideMachines":["docker-01"]`) || !strings.Contains(out, "不在集群里的机器上") || strings.Contains(out, `"workload"`) {
+		t.Errorf("%v %s", err, out)
+	}
+	d.Service.Outside = nil
+	if out, _ := marshal(serviceForModel(d, "15 分钟")); strings.Contains(out, "outsideMachines") || !strings.Contains(out, `"workload"`) {
+		t.Errorf("集群里的：%s", out)
 	}
 }

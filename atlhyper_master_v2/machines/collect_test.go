@@ -74,13 +74,16 @@ func TestCollect_InstalledOrNot(t *testing.T) {
 			t.Errorf("%.40q 也收下了", bad)
 		}
 	}
-	// 加这一项之前登记的只收指标，没有什么要再跑一次的
+	// 数据来着，却从来没有报过装的是什么：最早那一版装的，上面没有脚本这几样
 	old := Machine{Collect: NothingMore(), LastSeenAt: time.Unix(1, 0)}
-	if old.Outdated() {
-		t.Error("以前登记的说成要再跑一次")
+	if !old.Outdated() || !old.InstalledByOlder() {
+		t.Error("最早那一版装的，认不出来")
 	}
-	if old.Collect.Docker = true; !old.Outdated() {
-		t.Error("以前登记的改了收什么，要再跑一次")
+	if waiting := (Machine{Collect: NothingMore()}); waiting.Outdated() || waiting.InstalledByOlder() {
+		t.Error("还没有装过的说成要再跑一次")
+	}
+	if got := now(); got.InstalledByOlder() {
+		t.Error("报过装的是什么的，说成最早那一版装的")
 	}
 }
 
@@ -105,6 +108,32 @@ func TestUnreadableAndCollectsLogs(t *testing.T) {
 		m := Machine{Collect: collect, Installed: tc.in}
 		if m.Unreadable() != tc.unread || m.CollectsLogs() != tc.logs {
 			t.Errorf("%s：读不了 %v，收日志 %v", name, m.Unreadable(), m.CollectsLogs())
+		}
+	}
+}
+
+// 收应用的数据：没有选的指纹与以前一样（装着的机器不用再跑一次），选了才变；端口与网桥地址认得才记
+func TestCollect_Apps(t *testing.T) {
+	without := Collect{Logs: LogsWarning, Docker: true, Files: []string{"/a"}}
+	if without.revision() != "d96fa224226d2d70" {
+		t.Errorf("没有选的，指纹变成了 %s", without.revision())
+	}
+	with := without
+	with.Apps = true
+	if with.revision() == without.revision() || !strings.Contains(with.plan(), "\napps=true\n") || strings.Contains(without.plan(), "apps") {
+		t.Errorf("选了的：%q", with.plan())
+	}
+	report := "revision=" + with.revision() + "\n"
+	in, err := parseInstalled(report+"apps=ok\napps_http=4318\napps_grpc=14317\napps_docker=172.17.0.1\n", with, time.Now())
+	if err != nil || in.Apps != ReadOK || in.AppsHTTP != 4318 || in.AppsGRPC != 14317 || in.AppsDocker != "172.17.0.1" {
+		t.Errorf("%+v %v", in, err)
+	}
+	if in, err := parseInstalled(report+"apps=ok\napps_http=1\napps_grpc=2\napps_docker=203.0.113.7\n", with, time.Now()); err != nil || in.AppsDocker != "" {
+		t.Errorf("网桥的地址只能是内网的：%+v %v", in, err)
+	}
+	for _, bad := range []string{"apps=ok\n", "apps=ok\napps_http=4318\n", "apps_http=0\n", "apps_http=70000\n", "apps_http=x\n"} {
+		if _, err := parseInstalled(report+bad, with, time.Now()); err == nil {
+			t.Errorf("%q 也收下了", bad)
 		}
 	}
 }

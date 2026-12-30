@@ -5181,12 +5181,14 @@ export interface components {
             logs: "warning" | "all" | "off";
             /** @description 机器上有 Docker 时，容器与它们的日志 */
             docker: boolean;
+            /** @description 在本机开一个口，收这台机器上的应用用 OpenTelemetry 送来的链路、指标、日志 */
+            apps: boolean;
             /** @description 另外的日志文件：绝对路径，可以带 * */
             files: string[];
         };
         MachineRead: {
             /** @enum {string} */
-            what: "timers" | "logs" | "docker" | "container_logs" | "file";
+            what: "timers" | "logs" | "docker" | "container_logs" | "file" | "apps";
             /** @description 文件的；其余为空 */
             path: string;
             /**
@@ -5423,8 +5425,10 @@ export interface components {
             /** @description 平时会关机：没有声音只记，不通知 */
             sometimesOff: boolean;
             collect: components["schemas"]["MachineCollect"];
-            /** @description 收什么改过，那台机器上还没有再跑一次命令 */
+            /** @description 那台机器上要再跑一次命令：收什么改过了，或是最早那一版装的 */
             outdated: boolean;
+            /** @description 是最早那一版装的：上面还没有脚本、容器、日志这几样，再跑一次命令才有 */
+            oldInstall: boolean;
             /** @description 最近一次装的时候，要收的各样读不读得了；从来没有送回来过时是空的 */
             reads: components["schemas"]["MachineRead"][];
             /** Format: date-time */
@@ -5452,6 +5456,59 @@ export interface components {
             /** @description 只给这一次 */
             token: string;
         };
+        MachineApps: {
+            /** @description 应用往哪里送；没有选、还没有装上为 null */
+            receiver: {
+                /** @description OTLP/HTTP，本机上的端口 */
+                httpPort: number;
+                /** @description OTLP/gRPC */
+                grpcPort: number;
+                /** @description 容器里的应用连得到的地址（Docker 的网桥）；没有 Docker 为空串 */
+                dockerAddress: string;
+            } | null;
+            /** @description 最近一天跑在上面的服务，请求多的在前 */
+            services: components["schemas"]["MachineService"][];
+            /** @description 最近一小时超过上限、没有存下来的，一种一条；没有的为空数组 */
+            drops: components["schemas"]["MachineAppDrop"][];
+            /**
+             * Format: int64
+             * @description 一台机器每分钟大约最多存多少段链路
+             */
+            spansPerMinute: number;
+        };
+        /** @description 跑在这台机器上的一个服务。数是这个服务的（几台机器合起来），与服务列表一样 */
+        MachineService: {
+            name: string;
+            namespace: string;
+            environment: string;
+            /** @description 最近 15 分钟有没有请求；没有时后面三个数都是 0，页面不显示 */
+            traced: boolean;
+            rps: number;
+            errorPct: number;
+            p95Ms: number;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** @description 同一个服务另外还跑在哪几台机器上 */
+            alsoOn: string[];
+        };
+        MachineAppDrop: {
+            /** @enum {string} */
+            kind: "traces" | "metrics" | "logs";
+            /**
+             * Format: int64
+             * @description 几段链路、几个指标、几条日志
+             */
+            items: number;
+            /** Format: int64 */
+            bytes: number;
+            /** Format: date-time */
+            lastAt: string;
+            /**
+             * Format: int64
+             * @description 一台机器每分钟最多存多少
+             */
+            bytesPerMinute: number;
+        };
         MachineDetail: {
             machine: components["schemas"]["MachineView"];
             clusterId: string;
@@ -5464,6 +5521,7 @@ export interface components {
             containers: components["schemas"]["MachineContainer"][];
             /** @description 最近一小时超过上限、没有存下来的日志；没有的为 null */
             logDrop: components["schemas"]["MachineLogDrop"] | null;
+            apps: components["schemas"]["MachineApps"];
         };
         MachineSilence: {
             /** Format: date-time */
@@ -9344,6 +9402,8 @@ export interface components {
             logs: boolean;
         };
         ErrorGroupDetail: {
+            /** @description 出错的服务跑在不在 K8s 里的哪几台机器上；集群里的为 null */
+            outside: components["schemas"]["ServiceOutside"] | null;
             group: components["schemas"]["ErrorGroupItem"];
             /** @description 这一种现在分成的几种（最近出现的在前），怎么分的见 splitBy。打开的是分法加命名空间与环境之前的指纹（旧链接、告警条件）时，详情里的数是它们合起来的；打开的是异常类型为空的那一种时，是按同一段日志记录里的异常类型分出去的几种，详情里的数只算还留在这一种里的；都不是时为空数组 */
             splitInto: {
@@ -10248,7 +10308,7 @@ export interface components {
          * @description 说明的代码（页面按代码出说法）
          * @enum {string}
          */
-        ConformanceNoteCode: "sdk_default_name" | "namespace_fallback_k8s" | "version_from_image" | "instance_in_k8s" | "route_folding" | "mq_not_drawn" | "no_http" | "no_outgoing_calls" | "no_rpc" | "no_db_spans" | "no_messaging" | "no_errors" | "no_otlp_logs" | "no_trace_context" | "code_registered" | "revision_from_version" | "type_mismatch";
+        ConformanceNoteCode: "sdk_default_name" | "namespace_fallback_k8s" | "version_from_image" | "instance_in_k8s" | "route_folding" | "mq_not_drawn" | "no_http" | "outside_machine" | "no_outgoing_calls" | "no_rpc" | "no_db_spans" | "no_messaging" | "no_errors" | "no_otlp_logs" | "no_trace_context" | "code_registered" | "revision_from_version" | "type_mismatch";
         ConformanceNote: {
             code: components["schemas"]["ConformanceNoteCode"];
             /**
@@ -11096,10 +11156,10 @@ export interface components {
                 [key: string]: components["schemas"]["NMTimeSeriesPoint"][];
             };
             /**
-             * @description 主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：lvm_volume = 系统盘是 LVM 等 device-mapper 卷， 读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
+             * @description 主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：root_device = 系统盘只写着 /dev/root、认不出是哪块盘；lvm_volume = 系统盘是 LVM 等 device-mapper 卷， 读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
              * @enum {string}
              */
-            diskIOUnavailable?: "lvm_volume";
+            diskIOUnavailable?: "lvm_volume" | "root_device";
             /** @description 这一段里物理网卡断开过的时刻（变更记录里的 node_nic_down），按时间先后；网络曲线上的标记 */
             nicDrops: {
                 /** Format: date-time */
@@ -11195,6 +11255,8 @@ export interface components {
             deploymentName?: string;
             namespaceName?: string;
             clusterName?: string;
+            /** @description 跑在哪台不在 K8s 里的机器上（登记的名字）；集群里的没有 */
+            machineName?: string;
         };
         APMTraceDetail: {
             traceId: string;
@@ -12408,7 +12470,13 @@ export interface components {
                 }[];
             };
         };
+        ServiceOutside: {
+            /** @description 登记的名字，按名字排；闲着、主控刚重启时可能不知道，为空数组 */
+            machines: string[];
+        };
         ServiceRow: {
+            /** @description 跑在不在 K8s 里的机器上的服务：在哪几台；集群里的为 null */
+            outside: components["schemas"]["ServiceOutside"] | null;
             /** @description 应用只送来一部分链路时的说明；全送的、看不出来的为 null */
             sampling: components["schemas"]["TraceSampling"] | null;
             /** @description 最近 24 小时里最近一次发布之后变差了、现在还没好（state 为 still_worse）；没有变差、已经好了、看不出的为 null */
@@ -12620,6 +12688,8 @@ export interface components {
                     /** @description 编号的前 8 位 */
                     short: string;
                 };
+                /** @description 跑在不在 K8s 里的机器上的服务：在哪几台；其余为 null */
+                outside: components["schemas"]["ServiceOutside"] | null;
                 /** @description 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组 */
                 nodeNames: string[];
                 /** @description 它是某起进行中事件的源头时为那起事件的编号，否则为空串 */
@@ -14503,6 +14573,8 @@ export interface components {
                 perMinute: number;
             };
             fsType: string;
+            /** @description 对不上读写计数（只写着 /dev/root，又认不出是哪块盘）：几个读写数都是 0，不是真的 0；对得上的没有这一项 */
+            ioUnknown?: boolean;
             /**
              * Format: double
              * @description inode 用尽同样会让写入失败，且容量还很空

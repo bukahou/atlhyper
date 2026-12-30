@@ -14,15 +14,17 @@ import { useNow } from "@/ui/hooks/useNow";
 import { durationLabel } from "@/ui/incidents/format";
 import { ItemMenu } from "@/ui/machines/ItemMenu";
 import { scriptState, scriptUsual } from "@/ui/machines/script-text";
-import { Tag } from "@/ui/primitives/basic";
+import { Tag, UiLink } from "@/ui/primitives/basic";
 import { CopyLine } from "@/ui/primitives/CopyLine";
 import { Card, CardBody } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { paths } from "@/ui/paths";
 
 export function ScriptsCard({ query }: { query: UseQueryResult<MachineDetail> }) {
   const { t } = useI18n();
   const s = t.ui.machines.scripts;
+  const canManage = useCan()("clusters.manage");
   const counts = query.data?.machine.scripts;
   const aside = counts
     ? [fillCount(s.count, counts.own), counts.failed > 0 ? fill(s.failed, { n: counts.failed }) : "", counts.late > 0 ? fill(s.late, { n: counts.late }) : ""].filter(Boolean).join(" · ")
@@ -35,13 +37,13 @@ export function ScriptsCard({ query }: { query: UseQueryResult<MachineDetail> })
           const builtin = d.scripts.filter((x) => x.builtin && x.state !== "failed");
           return (
             <>
-              {shown.length > 0 && <Scripts machineId={d.machine.id} list={shown} />}
+              {shown.length > 0 && <Scripts machine={d.machine} list={shown} />}
               <CardBody>
-                {shown.length === 0 && <p className="sm mut">{s.empty}</p>}
+                {shown.length === 0 && <p className="sm mut">{!d.machine.oldInstall ? s.empty : canManage ? s.oldInstall : s.oldInstallAsk}</p>}
                 {builtin.length > 0 && (
                   <details className="ed-more">
                     <summary>{fillCount(s.builtin, builtin.length)}</summary>
-                    <Scripts machineId={d.machine.id} list={builtin} />
+                    <Scripts machine={d.machine} list={builtin} />
                   </details>
                 )}
                 <p className="sm mut">{s.how}</p>
@@ -57,16 +59,19 @@ export function ScriptsCard({ query }: { query: UseQueryResult<MachineDetail> })
   );
 }
 
-function Scripts({ machineId, list }: { machineId: string; list: MachineScript[] }) {
+function Scripts({ machine: m, list }: { machine: MachineDetail["machine"]; list: MachineScript[] }) {
   const { t } = useI18n();
   const s = t.ui.machines.scripts;
   const now = useNow();
-  const canManage = useCan()("clusters.manage");
+  const can = useCan();
+  const canManage = can("clusters.manage");
+  // 定时器跑的是同名的 .service，系统日志按它记；cron 的没有自己的单元
+  const hasLogs = (x: MachineScript) => x.kind === "timer" && m.collect.logs !== "off" && can("pod.logs.read");
   return (
     <Table
       label={s.title}
       columns={[
-        { key: "script", header: s.cols.script, width: "minmax(150px,1.4fr)" },
+        { key: "script", header: s.cols.script, width: "minmax(150px,1.4fr)", wrap: true },
         { key: "how", header: s.cols.how, width: "minmax(110px,1fr)" },
         { key: "last", header: s.cols.last, width: "minmax(96px,auto)" },
         { key: "took", header: s.cols.took, width: "minmax(70px,auto)" },
@@ -82,7 +87,7 @@ function Scripts({ machineId, list }: { machineId: string; list: MachineScript[]
           cells: {
             script: (
               <span className="row wrap">
-                <span className="mono">{x.name}</span>
+                {hasLogs(x) ? <UiLink className="mono brk" title={s.openLogs} href={paths.machineLogs(m.name, { source: "journal", origin: `${x.name}.service` })}>{x.name}</UiLink> : <span className="mono brk">{x.name}</span>}
                 {x.user !== "" && x.user !== "root" && <Tag line>{fill(s.asUser, { user: x.user })}</Tag>}
                 {x.builtin && x.state === "failed" && <Tag line>{s.builtinTag}</Tag>}
                 {x.quiet && <Tag line>{s.quiet}</Tag>}
@@ -93,7 +98,7 @@ function Scripts({ machineId, list }: { machineId: string; list: MachineScript[]
             took: <span className="num">{x.seconds === null ? t.ui.machines.noReading : durationLabel(x.seconds, t.ui.incidents.duration)}</span>,
             usual: <span className="mut2">{scriptUsual(x, t) || t.ui.machines.noReading}</span>,
             state: <Tag tone={state.tone === "ok" ? "" : state.tone}>{state.text}</Tag>,
-            more: canManage ? <ItemMenu machineId={machineId} item={{ kind: x.kind, name: x.name, user: x.user, quiet: x.quiet }} /> : null,
+            more: canManage ? <ItemMenu machineId={m.id} item={{ kind: x.kind, name: x.name, user: x.user, quiet: x.quiet }} /> : null,
           },
         };
       })}

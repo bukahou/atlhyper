@@ -45,9 +45,11 @@ type ServiceRow struct {
 	// Pods 服务的 Pod（按 serviceresolve.Resolver.ResolveServiceEnv 认，有环境时只看这个环境）；认不出时为 null
 	Pods *ServicePods `json:"pods"`
 	// K8s 服务对到的 K8s 对象（落点，与服务的命名空间是两回事）；没对上 K8s 对象时为 null
-	K8s    *ServiceK8sRef `json:"k8s"`
-	Series ServiceSeries  `json:"series"`
-	Status ViewStatus     `json:"status"`
+	K8s *ServiceK8sRef `json:"k8s"`
+	// Outside 跑在不在 K8s 里的机器上的服务：在哪几台。集群里的为 null；为 null 时才谈得上 Pod、发布、重启
+	Outside *ServiceOutside `json:"outside"`
+	Series  ServiceSeries   `json:"series"`
+	Status  ViewStatus      `json:"status"`
 	// ErrorsHigh、LatencyHigh 是不是它的错误率、延迟偏高：页面把哪一个数标出来看它，⛔ 不按状态猜
 	ErrorsHigh  bool `json:"errorsHigh"`
 	LatencyHigh bool `json:"latencyHigh"`
@@ -307,6 +309,8 @@ type ServiceMapNode struct {
 	IncidentID string `json:"incidentId"`
 	// NodeNames 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组
 	NodeNames []string `json:"nodeNames"`
+	// Outside 跑在不在 K8s 里的机器上的服务：在哪几台；其余为 null
+	Outside *ServiceOutside `json:"outside"`
 	// Depth 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算），
 	// 最多 4 列；其余层为 0
 	Depth int `json:"depth"`

@@ -112,6 +112,8 @@ type SpanResource struct {
 	DeploymentName string `json:"deploymentName,omitempty"`
 	NamespaceName  string `json:"namespaceName,omitempty"`
 	ClusterName    string `json:"clusterName,omitempty"`
+	// MachineName 跑在哪台外面的机器上；集群里的为空
+	MachineName string `json:"machineName,omitempty"`
 }
 
 type SpanEvent struct {

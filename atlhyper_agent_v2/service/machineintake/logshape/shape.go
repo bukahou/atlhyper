@@ -5,37 +5,26 @@
 package logshape
 
 import (
-	"bytes"
-	"compress/gzip"
-	"errors"
-	"io"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	collogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	common "go.opentelemetry.io/proto/otlp/common/v1"
 	logs "go.opentelemetry.io/proto/otlp/logs/v1"
 	"google.golang.org/protobuf/proto"
 
+	"AtlHyper/atlhyper_agent_v2/service/machineintake/otlpbody"
+	"AtlHyper/atlhyper_agent_v2/service/machineintake/quota"
 	"AtlHyper/model_v3/machine"
 )
 
 const (
-	// maxUnpacked 一批解开之后最多多大：压缩包可以解出几千倍
-	maxUnpacked = 16 << 20
 	// maxText 一条的正文最长多少字节，maxWord 名字、路径最长多少
 	maxText = 16 << 10
 	maxWord = 256
-	// maxAge、maxAhead 太早的、时钟快得离谱的不收
-	maxAge   = 7 * 24 * time.Hour
-	maxAhead = 10 * time.Minute
 )
-
-// ErrUnreadable 不是 OTLP 的日志，或大得离谱：再送也一样
-var ErrUnreadable = errors.New("送来的日志读不懂")
 
 // Batch 整理好的一批
 type Batch struct {
@@ -51,13 +40,9 @@ type Record struct {
 
 // Read 解开并整理 body；认不出是什么的那几条不要
 func Read(body []byte, encoding string, now time.Time) (Batch, error) {
-	raw, err := unpack(body, encoding)
-	if err != nil {
-		return Batch{}, err
-	}
 	var req collogs.ExportLogsServiceRequest
-	if proto.Unmarshal(raw, &req) != nil {
-		return Batch{}, ErrUnreadable
+	if err := otlpbody.Decode(body, encoding, &req); err != nil {
+		return Batch{}, err
 	}
 	var out Batch
 	for _, resource := range req.ResourceLogs {
@@ -70,25 +55,6 @@ func Read(body []byte, encoding string, now time.Time) (Batch, error) {
 		}
 	}
 	return out, nil
-}
-
-func unpack(body []byte, encoding string) ([]byte, error) {
-	if encoding == "" {
-		if len(body) > maxUnpacked {
-			return nil, ErrUnreadable
-		}
-		return body, nil
-	}
-	zr, err := gzip.NewReader(bytes.NewReader(body))
-	if err != nil {
-		return nil, ErrUnreadable
-	}
-	defer zr.Close()
-	raw, err := io.ReadAll(io.LimitReader(zr, maxUnpacked+1))
-	if err != nil || len(raw) > maxUnpacked {
-		return nil, ErrUnreadable
-	}
-	return raw, nil
 }
 
 // Encode 写回 OTLP；不压缩，只送给同一个 Pod 里的采集器
@@ -114,7 +80,7 @@ func shape(in *logs.LogRecord, now time.Time) (Record, bool) {
 	if in.TimeUnixNano == 0 {
 		at = time.Unix(0, int64(in.ObservedTimeUnixNano)) // 从文件里读来的不认里面写的时刻，用读到它的
 	}
-	if at.Before(now.Add(-maxAge)) || at.After(now.Add(maxAhead)) {
+	if at.Before(now.Add(-quota.MaxAge)) || at.After(now.Add(quota.MaxAhead)) {
 		return Record{}, false
 	}
 	out := &logs.LogRecord{TimeUnixNano: uint64(at.UnixNano()), ObservedTimeUnixNano: uint64(now.UnixNano())}
@@ -124,13 +90,13 @@ func shape(in *logs.LogRecord, now time.Time) (Record, bool) {
 	} else {
 		text = fromFile(in, attrs)
 	}
-	text = tidy(strings.TrimRight(text, "\r\n"), maxText)
+	text = otlpbody.Tidy(strings.TrimRight(text, "\r\n"), maxText)
 	if text == "" || attrs[machine.AttrLogOrigin] == "" {
 		return Record{}, false
 	}
 	out.Body = &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: text}}
 	for _, key := range []string{machine.AttrLogSource, machine.AttrLogOrigin, machine.AttrLogIdentifier, machine.AttrLogStream} { // 次序固定：重送的写出来要一样
-		if value := tidy(attrs[key], maxWord); value != "" {
+		if value := otlpbody.Tidy(attrs[key], maxWord); value != "" {
 			out.Attributes = append(out.Attributes, &common.KeyValue{Key: key, Value: &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: value}}})
 		}
 	}
@@ -212,16 +178,4 @@ func fromFile(in *logs.LogRecord, attrs map[string]string) string {
 		return strconv.FormatInt(v.IntValue, 10)
 	}
 	return ""
-}
-
-// tidy 合法的文字、最长 limit 字节，不从半个字中间断开
-func tidy(s string, limit int) string {
-	s = strings.ToValidUTF8(s, "\uFFFD")
-	if len(s) <= limit {
-		return s
-	}
-	for limit > 0 && !utf8.RuneStart(s[limit]) {
-		limit--
-	}
-	return s[:limit]
 }

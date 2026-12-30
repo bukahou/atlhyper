@@ -91,7 +91,8 @@ export const paths = {
   /** service：打开时先按这个服务筛；from / to：只看这一段（不跟顶栏） */
   logs: (service?: ServiceRef, q: PathRange = {}) => withService("/logs", service, { from: q.from, to: q.to }),
   /** 一台不在 K8s 里的机器的日志 */
-  machineLogs: (name: string) => withQuery("/logs", { machine: name }),
+  /** of：只看哪一个的（source 是哪一种来源，origin 是容器的名字、系统日志的单元、文件的路径） */
+  machineLogs: (name: string, of?: { source: string; origin: string }) => withQuery("/logs", { machine: name, ...(of ? { source: of.source, origin: of.origin } : {}) }),
   /** from / to：只看这一段（不跟顶栏） */
   traces: (service?: ServiceRef, q: PathRange = {}) => withService("/traces", service, { from: q.from, to: q.to }),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),

@@ -26,6 +26,19 @@ func TestServiceNamespaceExpr_Unchanged(t *testing.T) {
 	}
 }
 
+// 同名、不同命名空间或不同环境的是两个服务：两处连线的查询都按完整的身份判断
+func TestBetweenServices_FullIdentity(t *testing.T) {
+	cond := betweenServices("t1", "t2")
+	for _, must := range []string{"t1.ServiceName != t2.ServiceName", serviceNamespaceExpr("t1") + " != " + serviceNamespaceExpr("t2"), envExpr("t1") + " != " + envExpr("t2")} {
+		if !strings.Contains(cond, must) {
+			t.Errorf("没有比 %s", must)
+		}
+	}
+	if q := edgeSeriesServiceQuery(60, []string{"1"}, []string{"1"}); !strings.Contains(q, "WHERE "+cond+" AND") {
+		t.Errorf("曲线的查询没有用它：%s", q)
+	}
+}
+
 func TestResourceAttrExprs(t *testing.T) {
 	if got, want := envExpr(""), "if(ResourceAttributes['deployment.environment.name'] != '', ResourceAttributes['deployment.environment.name'], ResourceAttributes['deployment.environment'])"; got != want {
 		t.Errorf("环境：先新后旧\n got %s\nwant %s", got, want)
@@ -319,7 +332,7 @@ func TestServicesByMinute_SameQuerySameScan(t *testing.T) {
 	if n := strings.Count(q, "SELECT"); n != 1 || strings.Contains(q, "GROUP BY ServiceName, ns, env,") {
 		t.Errorf("应只扫一遍、还是一个服务一行：\n%s", q)
 	}
-	for _, want := range []string{"AS minutes", "AS minuteErrors", "AS minuteNs", "AS minuteBuckets", "AS minuteCounts", serverFailureCond() + ")], [toUInt64(Duration)]", "ORDER BY spanCount DESC"} {
+	for _, want := range []string{"AS minutes", "AS minuteErrors", "AS minuteNs", "AS minuteBuckets", "AS minuteCounts", serverFailureCond() + ")], [toUInt64(Duration)]", "ORDER BY startsWith(ns, '_outside'), spanCount DESC"} {
 		if !strings.Contains(q, want) {
 			t.Errorf("缺 %q：\n%s", want, q)
 		}
@@ -362,7 +375,16 @@ func (r *serviceRows) Err() error                                              {
 func (r *serviceRows) Scan(dest ...any) error {
 	*dest[0].(*string), *dest[7].(*int64) = "checkout", 7
 	for i, v := range r.minutes {
-		*dest[18+i].(*[]uint64) = v.([]uint64)
+		*dest[19+i].(*[]uint64) = v.([]uint64)
 	}
 	return nil
+}
+
+// 在哪台机器上只认外面的服务的：集群里的应用也写 host.name，写的是节点或 Pod
+func TestListServices_MachinesOnlyOfOutsideServices(t *testing.T) {
+	q := listServicesQuery(900, "1")
+	want := `arraySort(groupUniqArrayIf(32)(ResourceAttributes['host.name'], startsWith(` + serviceNamespaceExpr("") + `, '_outside'))) AS machines`
+	if !strings.Contains(q, want) {
+		t.Errorf("没有 %s：\n%s", want, q)
+	}
 }

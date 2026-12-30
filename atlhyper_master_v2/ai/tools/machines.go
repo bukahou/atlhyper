@@ -33,8 +33,9 @@ func machineTool(d Deps) *toolkit.Tool {
 			"脚本的 state：failed 最近一次失败了 / late 过了该跑的时刻还没有跑 / running 正在跑 / ok / paused 定时器停着 / unknown 不知道成没成 / never 还没有看到它跑过；" +
 			"定时器的没有 seconds、exitCode（不知道，⛔ 不当成 0）；everySeconds 平时隔多久跑一次，是从最近几次推出来的。系统自带的只列有事的。" +
 			"还有上面的 Docker 容器：state running / stopped（停着，还没有删掉）/ unknown；alerting = 平时一直开着的停了、算出了事，是自己退出的还是有人停的分不出来；whyQuiet 是停了却不算出了事的原因。" +
-			"docker 说看不看得到它的 Docker：ok / off 没有选要收 / missing 没有 Docker / denied 用不了 / waiting 还没有数据 / gone 有过、现在没有了（多半是 Docker 停了）。",
-		Mentions:    []toolkit.Mention{{Tools: []string{"query_nodes"}, Text: "集群自己的节点用 %s。"}, {Tools: []string{"query_logs"}, Text: "它的日志用 %s，填 machine。"}},
+			"docker 说看不看得到它的 Docker：ok / off 没有选要收 / missing 没有 Docker / denied 用不了 / waiting 还没有数据 / gone 有过、现在没有了（多半是 Docker 停了）。" +
+			"还有跑在上面的服务（应用用 OpenTelemetry 送来链路的），最近一天的；namespace 以 _outside 开头，与集群里同名的服务是两个。",
+		Mentions:    []toolkit.Mention{{Tools: []string{"query_nodes"}, Text: "集群自己的节点用 %s。"}, {Tools: []string{"query_logs"}, Text: "它的日志用 %s，填 machine。"}, {Tools: []string{"query_service"}, Text: "上面某个服务的详情用 %s，namespace 与 name 照这里写的填。"}},
 		Permission:  toolkit.PermMetricsRead,
 		Sensitivity: toolkit.S0Shape,
 		Handler: func(ctx context.Context, clusterID string, p queryMachinesParams) (string, error) {
@@ -77,6 +78,33 @@ type machineDetailForModel struct {
 	ContainerList []containerForModel `json:"containerList"`
 	// LogDrop 最近一小时超过每分钟的上限、没有存下来的日志；没有的不带
 	LogDrop *model.MachineLogDrop `json:"logDrop,omitempty"`
+	// Services 跑在上面的服务；AppDrops 应用送来的最近一小时超过上限、没有存下来的，有它时请求数比真的少
+	Services []machineServiceForModel `json:"services"`
+	AppDrops []model.MachineAppDrop   `json:"appDrops,omitempty"`
+}
+
+type machineServiceForModel struct {
+	Namespace   string   `json:"namespace"`
+	Name        string   `json:"name"`
+	Environment string   `json:"environment,omitempty"`
+	RPS         *float64 `json:"rps,omitempty"` // 最近 15 分钟没有请求时不带，⛔ 不当成 0
+	ErrorPct    *float64 `json:"errorPct,omitempty"`
+	P95Ms       *float64 `json:"p95Ms,omitempty"`
+	LastSeenAt  string   `json:"lastSeenAt"`
+	AlsoOn      []string `json:"alsoOn,omitempty"` // 同一个服务另外还跑在哪几台上：数是合起来的
+}
+
+func machineServicesOf(list []model.MachineService) []machineServiceForModel {
+	out := []machineServiceForModel{}
+	for i := range list {
+		s := &list[i]
+		one := machineServiceForModel{Namespace: s.Namespace, Name: s.Name, Environment: s.Environment, LastSeenAt: s.LastSeenAt, AlsoOn: s.AlsoOn}
+		if s.Traced {
+			one.RPS, one.ErrorPct, one.P95Ms = &s.RPS, &s.ErrorPct, &s.P95Ms
+		}
+		out = append(out, one)
+	}
+	return out
 }
 
 // maxContainersForModel 容器最多列几个：算出了事的在前
@@ -156,7 +184,8 @@ func queryMachines(ctx context.Context, src MachineReader, clusterID, name strin
 	if detail == nil {
 		return "", fmt.Errorf("%w：没有不在集群里的机器 %s", toolkit.ErrInvalidParams, name)
 	}
-	out := machineDetailForModel{machineForModel: machineOf(&detail.Machine), Hardware: detail.Hardware, Silences: detail.Silences, ScriptList: scriptsOf(detail.Scripts), ContainerList: containersOf(detail.Containers), LogDrop: detail.LogDrop}
+	out := machineDetailForModel{machineForModel: machineOf(&detail.Machine), Hardware: detail.Hardware, Silences: detail.Silences, ScriptList: scriptsOf(detail.Scripts), ContainerList: containersOf(detail.Containers), LogDrop: detail.LogDrop,
+		Services: machineServicesOf(detail.Apps.Services), AppDrops: detail.Apps.Drops}
 	if n := detail.Node; n != nil {
 		for _, disk := range n.Disks {
 			out.Disks = append(out.Disks, nodeDisk{Mount: disk.MountPoint, UsagePct: disk.UsagePct, TotalBytes: disk.TotalBytes, AvailBytes: disk.AvailBytes})

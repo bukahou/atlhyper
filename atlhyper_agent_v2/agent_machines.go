@@ -1,4 +1,4 @@
-// agent_machines.go 不在 K8s 里的机器：指标、脚本、容器从哪里查，日志没有存下来的有多少问谁。
+// agent_machines.go 不在 K8s 里的机器：指标、脚本、容器从哪里查，超过上限没有存下来的有多少问谁。
 
 package atlhyper_agent_v2
 
@@ -9,11 +9,11 @@ import (
 	snapshotsvc "AtlHyper/atlhyper_agent_v2/service/snapshot"
 )
 
-func machineSources(client sdkpkg.ClickHouseClient, metrics repository.MetricsQueryRepository, drops snapshotsvc.MachineLogDrops) snapshotsvc.MachineSources {
+func machineSources(client sdkpkg.ClickHouseClient, metrics repository.MetricsQueryRepository, drops snapshotsvc.MachineDrops) snapshotsvc.MachineSources {
 	return snapshotsvc.MachineSources{
 		Metrics:    metrics,
 		Scripts:    chquery.NewMachineScriptRepository(client),
 		Containers: chquery.NewMachineContainerRepository(client),
-		Logs:       drops,
+		Drops:      drops,
 	}
 }

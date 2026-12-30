@@ -2,10 +2,12 @@
 package query
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -138,6 +140,14 @@ func serviceNamespaceExpr(alias string) string {
 // envExpr 服务的环境（deployment.environment.name，旧名 deployment.environment）；没报时为空串（未标环境）
 func envExpr(alias string) string { return resourceAttrExpr(alias, apm.ResAttrEnvironment) }
 
+// betweenServices 父段与子段（JOIN 里的两个别名）属于不同的服务。与节点同一个身份（apm.ServiceNodeID）：
+// 只比名字的话，两个命名空间里同名的服务互相调用时，图上没有这条线
+func betweenServices(parent, child string) string {
+	differ := func(of func(alias string) string) string { return of(parent) + " != " + of(child) }
+	name := func(alias string) string { return alias + ".ServiceName" }
+	return "(" + differ(name) + " OR " + differ(serviceNamespaceExpr) + " OR " + differ(envExpr) + ")"
+}
+
 // k8sNamespaceExpr 数据实际来自哪个 K8s 命名空间（K8s 落点；与服务的命名空间是两回事）；没有为空串
 func k8sNamespaceExpr(alias string) string { return resourceAttrExpr(alias, apm.ResAttrK8sNamespace) }
 
@@ -145,6 +155,21 @@ func k8sNamespaceExpr(alias string) string { return resourceAttrExpr(alias, apm.
 func instanceExpr() string {
 	pod, inst := resourceAttrExpr("", apm.ResAttrK8sPod), resourceAttrExpr("", apm.ResAttrServiceInstance)
 	return "if(" + pod + " != '', " + pod + ", " + inst + ")"
+}
+
+// outsideLast 列得有限的地方，外面的服务排在集群自己的后面：它们的名字与接口是机器上的应用随便写的，写得再多也不能把集群的挤出去。
+// namespace 是查询里命名空间那一列的名字
+func outsideLast(namespace string) string {
+	return "startsWith(" + namespace + ", " + sqlString(machine.OutsideNamespace) + ")"
+}
+
+// maxMachinesOfService 一个服务最多列几台机器
+const maxMachinesOfService = 32
+
+// outsideMachinesExpr 这个服务跑在哪几台外面的机器上。集群里的服务也会写 host.name，写的是节点或 Pod，不算
+func outsideMachinesExpr() string {
+	return fmt.Sprintf("arraySort(groupUniqArrayIf(%d)(%s, startsWith(%s, %s)))",
+		maxMachinesOfService, resourceAttrExpr("", apm.ResAttrHostName), serviceNamespaceExpr(""), sqlString(machine.OutsideNamespace))
 }
 
 // workloadRefExpr 资源属性标的工作负载「种类/名字」（按 apm.K8sWorkloadAttrs 的顺序认第一个非空的）；

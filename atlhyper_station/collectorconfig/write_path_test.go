@@ -43,6 +43,9 @@ func TestStation_MetricsAreWrittenTogether(t *testing.T) {
 		if id == "logs/machines" { // 外面的机器的日志另写一张表
 			want = exporterMachineLogs
 		}
+		if strings.HasSuffix(id, "/machine_apps") { // 外面的应用另排一队，见 machine_apps_test.go
+			continue
+		}
 		if !slices.Equal(pl.Exporters, []string{want}) {
 			t.Errorf("%s 走的是 %v，要 %s", id, pl.Exporters, want)
 		}

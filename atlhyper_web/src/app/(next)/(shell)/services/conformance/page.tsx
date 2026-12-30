@@ -18,6 +18,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { ServicesViewSwitch } from "@/ui/services/ServicesViewSwitch";
+import { namespaceText } from "@/ui/services/outside";
 
 export default function ServiceConformancePage() {
   const { t } = useI18n();
@@ -70,7 +71,7 @@ function ConformanceTable({ view }: { view: ConformanceListView }) {
       service: (
         <span className="stack">
           <b>{r.name}</b>
-          <small className="mut2">{r.namespace}</small>
+          <small className="mut2">{namespaceText(r.namespace, t.ui.services)}</small>
         </span>
       ),
       env: r.environment ? <Tag line>{r.environment}</Tag> : <span className="mut2">{t.ui.services.env.unlabeled}</span>,

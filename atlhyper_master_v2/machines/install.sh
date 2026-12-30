@@ -1,16 +1,19 @@
 #!/bin/sh
-# Sends to AtlHyper: the metrics of this machine, which of its scripts ran, and the logs and containers chosen in the web UI.
+# Installs the AtlHyper Agent on this machine. It sends to AtlHyper: the metrics of the machine, which of its scripts ran, and what
+# was chosen in the web UI of logs, containers and what the applications on it report.
 #
 #   install:                  sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_...
 #   update, or fetch changed settings, with the address and token it has:  sudo sh atlhyper-machine.sh --update
 #   remove everything again:  sudo sh atlhyper-machine.sh --remove
 #
-# Two official programs are installed as systemd services, each under a user of its own without any privileges:
+# The Agent is made of two official programs, run as systemd services, each under a user of its own without any privileges:
 #   node_exporter                 reads CPU, memory, disks, network, temperatures and the timers of systemd; listens on 127.0.0.1 only
 #   the OpenTelemetry Collector   reads the logs, sends everything to the address above, and keeps it on disk while that cannot be reached
 # With containers chosen, a second Collector watches Docker. That one may use the socket of Docker and read its log files,
-# which is as much as root may do. Nothing can connect to this machine because of any of them.
-# A small command, atlhyper-run, notes the runs of scripts started by cron. Everything is in the places below.
+# which is as much as root may do. With applications chosen, a third one takes what they send with OpenTelemetry; it listens on
+# 127.0.0.1 and on the address Docker gives to this machine, for the containers. Nothing is opened to the outside.
+# A small command, atlhyper-run, notes the runs of scripts started by cron. Everything is in the places below, under names of its
+# own: a node_exporter or a Collector that is on this machine already is neither used nor touched, not when removing either.
 set -eu
 umask 022
 
@@ -18,6 +21,7 @@ PROGRAMS=/opt/atlhyper-machine
 SETTINGS=/etc/atlhyper-machine
 STATE=/var/lib/atlhyper-machine # what has not been sent yet
 DOCKER_STATE=/var/lib/atlhyper-machine-docker
+APPS_STATE=/var/lib/atlhyper-machine-apps
 RUNS=/var/lib/atlhyper-machine-runs # what atlhyper-run notes, one directory per user
 RUN_COMMAND=/usr/local/bin/atlhyper-run
 UNITS=/etc/systemd/system
@@ -25,7 +29,8 @@ EXPORTER_USER=atlhyper-machine # a system user that owns nothing and cannot log 
 EXPORTER_UNIT=atlhyper-machine-node-exporter.service
 COLLECTOR_UNIT=atlhyper-machine-collector.service
 DOCKER_UNIT=atlhyper-machine-docker.service
-ALL_UNITS="$DOCKER_UNIT $COLLECTOR_UNIT $EXPORTER_UNIT"
+APPS_UNIT=atlhyper-machine-apps.service
+ALL_UNITS="$APPS_UNIT $DOCKER_UNIT $COLLECTOR_UNIT $EXPORTER_UNIT"
 
 # Versions are fixed, downloads are compared with the checksums of the official releases
 NODE_EXPORTER_VERSION=1.8.2
@@ -41,6 +46,7 @@ COLLECTOR_SHA256_arm64_contrib=d21c712ead236860c38c5a2b8d1cc2fcaf1435231188bfc49
 
 NEEDED_MB=900         # programs, their download, and up to 300 MB that has not been sent
 NEEDED_DOCKER_MB=1600 # the same with containers
+NEEDED_APPS_MB=200    # more with applications
 FIRST_PORT=19110  # of node_exporter, on 127.0.0.1; the next free one is used when it is taken
 
 to='' token='' update='' remove='' work=''
@@ -54,7 +60,7 @@ fail() {
   exit 1
 }
 
-usage() { sed -n '2,14s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '2,19s/^# \{0,1\}//p' "$0"; }
 
 parse_arguments() {
   while [ $# -gt 0 ]; do
@@ -81,7 +87,7 @@ check_system() {
 
 check_tools() {
   missing=''
-  for tool in awk cat curl cut df grep mktemp sed sha256sum systemctl tar uname; do
+  for tool in awk cat curl cut df grep head mktemp readlink sed sha256sum systemctl tar tr uname; do
     command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
   done
   [ -z "$missing" ] || fail "these commands are missing:$missing"
@@ -101,6 +107,7 @@ check_tools() {
 check_space() {
   needed=$NEEDED_MB
   if [ -n "$watch_docker" ]; then needed=$NEEDED_DOCKER_MB; fi
+  if [ -n "$take_apps" ]; then needed=$((needed + NEEDED_APPS_MB)); fi
   free=$(df -Pm "${PROGRAMS%/*}" | awk 'NR == 2 { print $4 }')
   [ "$free" -ge "$needed" ] || fail "$free MB free on ${PROGRAMS%/*}; $needed MB are needed"
 }
@@ -172,11 +179,12 @@ plan() { sed -n "s/^$1=//p" "$work/plan"; }
 read_plan() {
   ask /ingest/v1/plan "$work/plan"
   [ "$code" = 200 ] || fail "$to did not say what to collect on this machine ($code)" "Try again in a few minutes."
-  watch_docker='' journal_groups='' file_groups='' docker_state='' docker_logs='' logs_state=''
+  watch_docker='' take_apps='' apps_state='' apps_docker='' journal_groups='' file_groups='' docker_state='' docker_logs='' logs_state=''
   plan file >"$work/files"
   check_journal
   check_files
   check_docker
+  check_apps
 }
 
 # as_service <groups> <command>: runs it the way the Collector will run: a user of its own, no privileges, only these groups
@@ -266,6 +274,31 @@ check_docker() {
   [ "$docker_logs" = json-file ] || say "Not their logs: Docker hands them to \"$docker_logs\" on this machine, not to files that can be read."
 }
 
+# The standard ports of OpenTelemetry when they are free, otherwise the same ones with a digit in front
+check_apps() {
+  [ "$(plan apps)" = true ] || return 0
+  apps_http=$(sed -n 's/^APPS_HTTP_PORT=//p' "$SETTINGS/apps.env" 2>/dev/null || true)
+  apps_grpc=$(sed -n 's/^APPS_GRPC_PORT=//p' "$SETTINGS/apps.env" 2>/dev/null || true)
+  if [ -z "$apps_http" ] || [ -z "$apps_grpc" ] || ! systemctl is-active --quiet $APPS_UNIT; then
+    for digit in '' 1 2; do
+      apps_http=${digit}4318 apps_grpc=${digit}4317
+      if ! port_taken "$apps_http" && ! port_taken "$apps_grpc"; then break; fi
+      apps_http=''
+    done
+  fi
+  if [ -z "$apps_http" ]; then
+    apps_state=denied
+    say "What the applications send is not taken: the ports 4318, 14318 and 24318 (or 4317, 14317 and 24317) are all in use."
+    return 0
+  fi
+  take_apps=yes
+  if command -v docker >/dev/null 2>&1; then # what host-gateway stands for in containers
+    apps_docker=$(docker network inspect bridge --format '{{range .IPAM.Config}}{{.Gateway}} {{end}}' 2>/dev/null |
+      tr ' ' '\n' | grep -E '^(10|172|192)(\.[0-9]{1,3}){3}$' | head -n 1 || true)
+  fi
+  say "Taking what applications send with OpenTelemetry, on 127.0.0.1${apps_docker:+ and, for containers, on $apps_docker}: port $apps_http (HTTP) and $apps_grpc (gRPC)."
+}
+
 # ---------- getting everything ready next to the old one ----------
 
 # fetch <address> <sha256> <file>
@@ -300,6 +333,15 @@ get_programs() {
   collector=$work/new/bin/$distribution
 }
 
+# root_device: kernels that were started without an initial RAM disk call the partition of / just /dev/root, while what is read from
+# it and written to it is counted under its real name
+root_device() {
+  numbers=$(awk '$5 == "/" { found = $3 } END { print found }' /proc/self/mountinfo 2>/dev/null || true)
+  real=$(readlink "/sys/dev/block/${numbers:-none}" 2>/dev/null || true)
+  real=${real##*/}
+  say "/dev/${real:-root}"
+}
+
 port_taken() {
   cat /proc/net/tcp /proc/net/tcp6 2>/dev/null |
     awk -v port=":$(printf '%04X' "$1")" '$4 == "0A" && substr($2, length($2) - 4) == port { taken = 1 } END { exit !taken }'
@@ -320,20 +362,26 @@ choose_port() {
 fetch_settings() {
   ask "/ingest/v1/config$1" "$work/settings/$2"
   [ "$code" = 200 ] || fail "$to did not give the settings of this machine ($code)" "Try again in a few minutes."
-  sed "s|$DOCKER_STATE|$work|g; s|$STATE|$work|g" "$work/settings/$2" >"$work/trial.yaml"
-  NODE_EXPORTER_PORT=$port DOCKER_ROOT=${docker_root:-/var/lib/docker} ATLHYPER_TO=$to ATLHYPER_TOKEN=trial \
+  sed "s|$DOCKER_STATE|$work|g; s|$APPS_STATE|$work|g; s|$STATE|$work|g" "$work/settings/$2" >"$work/trial.yaml"
+  NODE_EXPORTER_PORT=$port ROOT_DEVICE=$(root_device) DOCKER_ROOT=${docker_root:-/var/lib/docker} APPS_HTTP_PORT=${apps_http:-4318} APPS_GRPC_PORT=${apps_grpc:-4317} APPS_DOCKER=${apps_docker:-127.0.0.1} ATLHYPER_TO=$to ATLHYPER_TOKEN=trial \
     "$collector" validate --config="$work/trial.yaml" >"$work/error" 2>&1 || fail "the Collector does not accept its settings" "$(cat "$work/error")"
 }
 
 write_settings() {
   mkdir -p "$work/settings"
   if [ "${logs_state:-ok}" = ok ]; then fetch_settings '' collector.yaml; else fetch_settings '?without=journal' collector.yaml; fi
-  say "NODE_EXPORTER_PORT=$port" >"$work/settings/port.env"
+  printf 'NODE_EXPORTER_PORT=%s\nROOT_DEVICE=%s\n' "$port" "$(root_device)" >"$work/settings/port.env"
   (umask 077; printf 'ATLHYPER_TO=%s\nATLHYPER_TOKEN=%s\n' "$to" "$token" >"$work/settings/connection.env")
   if [ -n "$watch_docker" ]; then
     fetch_settings '?part=docker' docker.yaml
     say "DOCKER_ROOT=$docker_root" >"$work/settings/docker.env"
     write_docker_unit
+  fi
+  if [ -n "$take_apps" ]; then
+    fetch_settings '?part=apps' apps.yaml
+    if [ -n "$apps_docker" ]; then fetch_settings '?part=apps-docker' apps-docker.yaml; fi
+    printf 'APPS_HTTP_PORT=%s\nAPPS_GRPC_PORT=%s\nAPPS_DOCKER=%s\n' "$apps_http" "$apps_grpc" "$apps_docker" >"$work/settings/apps.env"
+    write_apps_unit
   fi
 
   cat >"$work/$EXPORTER_UNIT" <<UNIT
@@ -419,6 +467,44 @@ WantedBy=multi-user.target $bound
 UNIT
 }
 
+# Taking what the applications send is a service of its own: however much they send, the metrics of the machine do not wait for it
+write_apps_unit() {
+  cat >"$work/settings/start-apps.sh" <<'START'
+# Started by systemd with the Collector as its argument. The address Docker gives to this machine is there only once Docker has
+# run: without it the Collector could not start at all. So it listens on this machine alone then, and looks again in five minutes
+settings=${0%/*}
+if [ -z "$APPS_DOCKER" ]; then exec "$1" --config="$settings/apps.yaml"; fi
+if grep -qF -- "|-- $APPS_DOCKER" /proc/net/fib_trie; then exec "$1" --config="$settings/apps-docker.yaml"; fi
+exec timeout 300 "$1" --config="$settings/apps.yaml"
+START
+  cat >"$work/$APPS_UNIT" <<UNIT
+[Unit]
+Description=AtlHyper: takes what the applications on this machine send (OpenTelemetry Collector)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+ExecStart=/bin/sh $SETTINGS/start-apps.sh $PROGRAMS/bin/$distribution
+EnvironmentFile=$SETTINGS/connection.env
+EnvironmentFile=$SETTINGS/apps.env
+Environment=GOMEMLIMIT=180MiB
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+StateDirectory=${APPS_STATE##*/}
+StateDirectoryMode=0700
+Restart=always
+RestartSec=10
+SuccessExitStatus=124
+MemoryMax=400M
+CPUQuota=100%
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+}
+
 write_run_command() {
   cat >"$work/atlhyper-run" <<'ATLHYPER_RUN'
 @atlhyper-run.sh@
@@ -447,11 +533,11 @@ add_user() {
 }
 
 put_in_place() {
-  say "Installing ..."
+  say "Installing the AtlHyper Agent ..."
   set_modes
   add_user
-  systemctl disable --now $DOCKER_UNIT >/dev/null 2>&1 || true # comes back below when containers are still chosen
-  rm -f "$UNITS/$DOCKER_UNIT"
+  systemctl disable --now $DOCKER_UNIT $APPS_UNIT >/dev/null 2>&1 || true # come back below when they are still chosen
+  rm -f "$UNITS/$DOCKER_UNIT" "$UNITS/$APPS_UNIT"
   systemctl stop $COLLECTOR_UNIT $EXPORTER_UNIT 2>/dev/null || true
   if [ -f "$work/new/versions" ]; then
     rm -rf "$PROGRAMS"
@@ -474,6 +560,11 @@ put_in_place() {
   else
     rm -rf "$DOCKER_STATE" "${DOCKER_STATE%/*}/private/${DOCKER_STATE##*/}"
   fi
+  if [ -n "$take_apps" ]; then
+    installed="$installed $APPS_UNIT"
+  else
+    rm -rf "$APPS_STATE" "${APPS_STATE%/*}/private/${APPS_STATE##*/}"
+  fi
   # shellcheck disable=SC2086
   systemctl enable --quiet $installed
   # shellcheck disable=SC2086
@@ -495,6 +586,29 @@ check_timers() {
   done
 }
 
+# check_apps_port sends it nothing at all, which it has to accept
+check_apps_port() {
+  [ -n "$take_apps" ] || return 0
+  apps_state=denied tries=0
+  while [ $tries -lt 15 ]; do
+    tries=$((tries + 1))
+    sleep 1
+    if curl --silent --fail --noproxy 127.0.0.1 --max-time 5 --output /dev/null --header 'Content-Type: application/json' --data '{}' \
+      "http://127.0.0.1:$apps_http/v1/traces" 2>/dev/null; then
+      apps_state=ok
+      break
+    fi
+  done
+  if [ $apps_state != ok ]; then
+    say "What the applications send is not taken: nothing listens on 127.0.0.1:$apps_http. The reason is in: journalctl -u $APPS_UNIT"
+    return 0
+  fi
+  if [ -n "$apps_docker" ] && command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
+    say "Note: the firewall ufw is on and may keep containers from reaching $apps_docker. This lets them:"
+    say "  sudo ufw allow proto tcp from 172.16.0.0/12 to $apps_docker port $apps_grpc,$apps_http"
+  fi
+}
+
 # tell_installed: so that the web UI can say what is collected here and what cannot be read
 tell_installed() {
   {
@@ -503,6 +617,8 @@ tell_installed() {
     say "logs=$logs_state"
     say "docker=$docker_state"
     say "docker_logs=$docker_logs"
+    say "apps=$apps_state"
+    if [ "$apps_state" = ok ]; then printf 'apps_http=%s\napps_grpc=%s\napps_docker=%s\n' "$apps_http" "$apps_grpc" "$apps_docker"; fi
     cat "$work/file-states"
   } >"$work/report"
   curl --silent --fail --max-time 20 --header "@$work/authorization" --header 'Content-Type: text/plain' --data-binary "@$work/report" \
@@ -519,7 +635,11 @@ wait_for_first() {
     received=$(sed -n 's/^received=//p' "$work/status")
     if [ -n "$received" ] && [ "$received" != never ] && [ "$received" != "$before" ]; then
       say ""
-      say "Done: \"$name\" is sending its metrics. Remove everything again with: sudo sh $0 --remove"
+      say "Done: the AtlHyper Agent is installed, \"$name\" is sending its metrics. Remove it again with: sudo sh $0 --remove"
+      if [ "$apps_state" = ok ]; then
+        say "Applications on this machine send to  OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:$apps_http"
+        [ -z "$apps_docker" ] || say "Applications in containers send to    OTEL_EXPORTER_OTLP_ENDPOINT=http://$apps_docker:$apps_http"
+      fi
       return
     fi
   done
@@ -560,12 +680,13 @@ remove_everything() {
     rm -f "${UNITS:?}/$unit"
   done
   rm -rf "$PROGRAMS" "$SETTINGS" "$RUNS"
-  for state in "$STATE" "$DOCKER_STATE"; do rm -rf "$state" "${state%/*}/private/${state##*/}"; done
+  for state in "$STATE" "$DOCKER_STATE" "$APPS_STATE"; do rm -rf "$state" "${state%/*}/private/${state##*/}"; done
   systemctl daemon-reload
   for unit in $ALL_UNITS; do systemctl reset-failed "$unit" >/dev/null 2>&1 || true; done
   userdel "$EXPORTER_USER" >/dev/null 2>&1 || true
   groupdel "$EXPORTER_USER" >/dev/null 2>&1 || true # where removing a user leaves its group
-  say "Removed: the two programs, their settings, and what had not been sent yet."
+  say "Removed the AtlHyper Agent: its programs, their settings, and what had not been sent yet."
+  say "Only what this script had installed. A node_exporter or Collector that was here on its own is as it was."
   say "The machine stays in the list of AtlHyper until it is removed there as well."
   remove_run_command
 }
@@ -591,6 +712,7 @@ main() {
   write_run_command
   put_in_place
   check_timers
+  check_apps_port
   tell_installed
   wait_for_first
 }

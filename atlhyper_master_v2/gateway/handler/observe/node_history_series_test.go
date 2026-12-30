@@ -61,6 +61,10 @@ func TestDiskIOUnavailable_LVMVolume(t *testing.T) {
 	if got := diskIOUnavailable(otel, "n2"); got != "" {
 		t.Errorf("普通分区：%q", got)
 	}
+	plain.Disks[0].Device, plain.Disks[0].IOUnknown = "/dev/root", true
+	if got := diskIOUnavailable(otel, "n2"); got != model.DiskIOUnavailableRoot {
+		t.Errorf("只写着 /dev/root、认不出是哪块盘：%q", got)
+	}
 	if got := diskIOUnavailable(nil, "n1"); got != "" {
 		t.Errorf("没有快照：不下结论 %q", got)
 	}

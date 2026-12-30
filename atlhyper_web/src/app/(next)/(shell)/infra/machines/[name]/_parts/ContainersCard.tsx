@@ -10,10 +10,12 @@ import { percentText } from "@/ui/format/number";
 import { useNow } from "@/ui/hooks/useNow";
 import { containersAside, containerState } from "@/ui/machines/container-text";
 import { ItemMenu } from "@/ui/machines/ItemMenu";
-import { Tag } from "@/ui/primitives/basic";
+import { Tag, UiLink } from "@/ui/primitives/basic";
 import { Card, CardBody, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { NotCollected } from "@/ui/machines/ChangeCollect";
+import { paths } from "@/ui/paths";
 
 export function ContainersCard({ query }: { query: UseQueryResult<MachineDetail> }) {
   const { t } = useI18n();
@@ -27,9 +29,10 @@ export function ContainersCard({ query }: { query: UseQueryResult<MachineDetail>
           return (
             <>
               {m.docker === "gone" && <CardBody><Note tone="warn">{line}</Note></CardBody>}
-              {list.length > 0 && <Containers machineId={m.id} list={list} />}
+              {list.length > 0 && <Containers machine={m} list={list} />}
               <CardBody>
-                {list.length === 0 && m.docker !== "gone" && <p className="sm mut">{line || s.empty}</p>}
+                {list.length === 0 && m.docker === "off" && <NotCollected machine={m}>{line}</NotCollected>}
+                {list.length === 0 && m.docker !== "gone" && m.docker !== "off" && <p className="sm mut">{line || s.empty}</p>}
                 {list.length > 0 && <p className="sm mut">{s.hint}</p>}
               </CardBody>
             </>
@@ -40,18 +43,19 @@ export function ContainersCard({ query }: { query: UseQueryResult<MachineDetail>
   );
 }
 
-function Containers({ machineId, list }: { machineId: string; list: MachineContainer[] }) {
+function Containers({ machine: m, list }: { machine: MachineDetail["machine"]; list: MachineContainer[] }) {
   const { t } = useI18n();
   const s = t.ui.machines.containers;
   const none = t.ui.machines.noReading;
   const now = useNow();
-  const canManage = useCan()("clusters.manage");
+  const can = useCan();
+  const canManage = can("clusters.manage");
   return (
     <Table
       label={s.title}
       columns={[
-        { key: "container", header: s.cols.container, width: "minmax(150px,1.2fr)" },
-        { key: "image", header: s.cols.image, width: "minmax(150px,1.4fr)" },
+        { key: "container", header: s.cols.container, width: "minmax(150px,1.2fr)", wrap: true },
+        { key: "image", header: s.cols.image, width: "minmax(150px,1.4fr)", wrap: true },
         { key: "cpu", header: s.cols.cpu, width: "minmax(60px,auto)", align: "right" },
         { key: "memory", header: s.cols.memory, width: "minmax(76px,auto)", align: "right" },
         { key: "restarts", header: s.cols.restarts, width: "minmax(56px,auto)", align: "right" },
@@ -66,7 +70,7 @@ function Containers({ machineId, list }: { machineId: string; list: MachineConta
           cells: {
             container: (
               <span className="row wrap">
-                <span className="mono">{x.name}</span>
+                {can("pod.logs.read") ? <UiLink className="mono brk" title={s.openLogs} href={paths.machineLogs(m.name, { source: "container", origin: x.name })}>{x.name}</UiLink> : <span className="mono brk">{x.name}</span>}
                 {x.project !== "" && <Tag line>{x.project}</Tag>}
                 {x.quiet && <Tag line>{s.quiet}</Tag>}
               </span>
@@ -76,7 +80,7 @@ function Containers({ machineId, list }: { machineId: string; list: MachineConta
             memory: <span className="num">{x.memoryBytes === null ? none : formatBytes(x.memoryBytes, 0)}</span>,
             restarts: <span className="num">{x.state === "running" ? x.restarts : none}</span>,
             state: <Tag tone={state.tone === "ok" ? "" : state.tone}>{state.text}</Tag>,
-            more: canManage ? <ItemMenu machineId={machineId} item={{ kind: "container", name: x.name, user: "", quiet: x.quiet }} /> : null,
+            more: canManage ? <ItemMenu machineId={m.id} item={{ kind: "container", name: x.name, user: "", quiet: x.quiet }} /> : null,
           },
         };
       })}

@@ -62,29 +62,43 @@ func (s *Service) Containers(m Machine) (list []containers.Container, at time.Ti
 	return s.containers.Of(m.ID)
 }
 
-// logDrops 各台机器最近一小时超过上限、没有收的日志：Station 随快照送来，只在内存里
-type logDrops struct {
+// drops 各台机器最近一小时超过上限、没有收的：Station 随快照送来，只在内存里
+type drops struct {
 	mu   sync.RWMutex
-	last map[string][]machine.LogDrop // 按集群
+	logs map[string][]machine.LogDrop // 按集群
+	apps map[string][]machine.AppDrop
 }
 
-func (s *Service) noteLogDrops(clusterID string, list []machine.LogDrop) {
+func (s *Service) noteDrops(clusterID string, logs []machine.LogDrop, apps []machine.AppDrop) {
 	s.drops.mu.Lock()
 	defer s.drops.mu.Unlock()
-	if s.drops.last == nil {
-		s.drops.last = map[string][]machine.LogDrop{}
+	if s.drops.logs == nil {
+		s.drops.logs, s.drops.apps = map[string][]machine.LogDrop{}, map[string][]machine.AppDrop{}
 	}
-	s.drops.last[clusterID] = list
+	s.drops.logs[clusterID], s.drops.apps[clusterID] = logs, apps
 }
 
 // LogDrop 这台机器最近一小时没有收的日志；没有的为 nil
 func (s *Service) LogDrop(m Machine) *machine.LogDrop {
 	s.drops.mu.RLock()
 	defer s.drops.mu.RUnlock()
-	for _, one := range s.drops.last[m.ClusterID] {
+	for _, one := range s.drops.logs[m.ClusterID] {
 		if one.Machine == m.Name {
 			return &one
 		}
 	}
 	return nil
+}
+
+// AppDrops 这台机器上的应用最近一小时没有收的，一种一条
+func (s *Service) AppDrops(m Machine) []machine.AppDrop {
+	s.drops.mu.RLock()
+	defer s.drops.mu.RUnlock()
+	var out []machine.AppDrop
+	for _, one := range s.drops.apps[m.ClusterID] {
+		if one.Machine == m.Name {
+			out = append(out, one)
+		}
+	}
+	return out
 }

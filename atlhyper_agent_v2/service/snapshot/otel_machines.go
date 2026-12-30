@@ -19,10 +19,10 @@ func (s *snapshotService) queryMachines(ctx context.Context, snapshot *cluster.O
 	if src.Containers != nil {
 		queryInto(ctx, wg, mu, "MachineContainers", src.Containers.ListMachineContainers, &snapshot.MachineContainers)
 	}
-	if src.Logs != nil {
-		drops := src.Logs.MachineLogDrops()
+	if src.Drops != nil {
+		logs, apps := src.Drops.MachineLogDrops(), src.Drops.MachineAppDrops()
 		mu.Lock()
-		snapshot.MachineLogDrops = drops
+		snapshot.MachineLogDrops, snapshot.MachineAppDrops = logs, apps
 		mu.Unlock()
 	}
 }

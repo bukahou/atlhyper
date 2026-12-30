@@ -12133,11 +12133,12 @@ components:
     MachineCollect:
       type: object
       additionalProperties: false
-      required: [logs, docker, files]
+      required: [logs, docker, files, apps]
       description: 收什么；指标与脚本一直收，不在里面
       properties:
         logs: { type: string, enum: [warning, all, 'off'], description: 系统日志：警告以上、全部、不收 }
         docker: { type: boolean, description: 机器上有 Docker 时，容器与它们的日志 }
+        apps: { type: boolean, description: 在本机开一个口，收这台机器上的应用用 OpenTelemetry 送来的链路、指标、日志 }
         files:
           type: array
           items: { type: string, maxLength: 256 }
@@ -12148,7 +12149,7 @@ components:
       additionalProperties: false
       required: [what, path, state]
       properties:
-        what: { type: string, enum: [timers, logs, docker, container_logs, file] }
+        what: { type: string, enum: [timers, logs, docker, container_logs, file, apps] }
         path: { type: string, description: 文件的；其余为空 }
         state:
           type: string
@@ -12305,7 +12306,7 @@ components:
     MachineView:
       type: object
       additionalProperties: false
-      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, scripts, containers, docker, state, status, lastSeenAt, silentSince, sometimesOff, collect, outdated, reads, createdAt, createdBy, tokenIssuedAt]
+      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, scripts, containers, docker, state, status, lastSeenAt, silentSince, sometimesOff, collect, outdated, oldInstall, reads, createdAt, createdBy, tokenIssuedAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -12340,7 +12341,8 @@ components:
         sometimesOff: { type: boolean, description: 平时会关机：没有声音只记，不通知 }
         collect:
           $ref: '#/components/schemas/MachineCollect'
-        outdated: { type: boolean, description: 收什么改过，那台机器上还没有再跑一次命令 }
+        outdated: { type: boolean, description: 那台机器上要再跑一次命令：收什么改过了，或是最早那一版装的 }
+        oldInstall: { type: boolean, description: 是最早那一版装的：上面还没有脚本、容器、日志这几样，再跑一次命令才有 }
         reads:
           type: array
           items:
@@ -12373,10 +12375,64 @@ components:
         machine:
           $ref: '#/components/schemas/MachineView'
         token: { type: string, description: 只给这一次 }
+    MachineApps:
+      type: object
+      additionalProperties: false
+      required: [receiver, services, drops, spansPerMinute]
+      properties:
+        receiver:
+          nullable: true
+          description: 应用往哪里送；没有选、还没有装上为 null
+          type: object
+          additionalProperties: false
+          required: [httpPort, grpcPort, dockerAddress]
+          properties:
+            httpPort: { type: integer, description: OTLP/HTTP，本机上的端口 }
+            grpcPort: { type: integer, description: OTLP/gRPC }
+            dockerAddress: { type: string, description: 容器里的应用连得到的地址（Docker 的网桥）；没有 Docker 为空串 }
+        services:
+          type: array
+          description: 最近一天跑在上面的服务，请求多的在前
+          items:
+            $ref: '#/components/schemas/MachineService'
+        drops:
+          type: array
+          description: 最近一小时超过上限、没有存下来的，一种一条；没有的为空数组
+          items:
+            $ref: '#/components/schemas/MachineAppDrop'
+        spansPerMinute: { type: integer, format: int64, description: 一台机器每分钟大约最多存多少段链路 }
+    MachineService:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, environment, traced, rps, errorPct, p95Ms, lastSeenAt, alsoOn]
+      description: 跑在这台机器上的一个服务。数是这个服务的（几台机器合起来），与服务列表一样
+      properties:
+        name: { type: string }
+        namespace: { type: string }
+        environment: { type: string }
+        traced: { type: boolean, description: 最近 15 分钟有没有请求；没有时后面三个数都是 0，页面不显示 }
+        rps: { type: number }
+        errorPct: { type: number }
+        p95Ms: { type: number }
+        lastSeenAt: { type: string, format: date-time }
+        alsoOn:
+          type: array
+          items: { type: string }
+          description: 同一个服务另外还跑在哪几台机器上
+    MachineAppDrop:
+      type: object
+      additionalProperties: false
+      required: [kind, items, bytes, lastAt, bytesPerMinute]
+      properties:
+        kind: { type: string, enum: [traces, metrics, logs] }
+        items: { type: integer, format: int64, description: 几段链路、几个指标、几条日志 }
+        bytes: { type: integer, format: int64 }
+        lastAt: { type: string, format: date-time }
+        bytesPerMinute: { type: integer, format: int64, description: 一台机器每分钟最多存多少 }
     MachineDetail:
       type: object
       additionalProperties: false
-      required: [machine, clusterId, node, hardware, silences, scripts, containers, logDrop]
+      required: [machine, clusterId, node, hardware, silences, scripts, containers, logDrop, apps]
       properties:
         machine:
           $ref: '#/components/schemas/MachineView'
@@ -12406,6 +12462,8 @@ components:
           description: 最近一小时超过上限、没有存下来的日志；没有的为 null
           allOf:
           - $ref: '#/components/schemas/MachineLogDrop'
+        apps:
+          $ref: '#/components/schemas/MachineApps'
     MachineSilence:
       type: object
       additionalProperties: false
@@ -19499,8 +19557,12 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, quiet, regrouped, splitInto, splitBy, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, codeLocation, samples, logs, episodes, locks, codeWindow, concentration, recurrence, sampleCommon, incident]
+      required: [group, outside, quiet, regrouped, splitInto, splitBy, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, codeLocation, samples, logs, episodes, locks, codeWindow, concentration, recurrence, sampleCommon, incident]
       properties:
+        outside:
+          description: 出错的服务跑在不在 K8s 里的哪几台机器上；集群里的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ServiceOutside'}]
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
         splitInto:
@@ -21146,6 +21208,7 @@ components:
       - route_folding
       - mq_not_drawn
       - no_http
+      - outside_machine
       - no_outgoing_calls
       - no_rpc
       - no_db_spans
@@ -22974,9 +23037,9 @@ components:
               $ref: '#/components/schemas/NMTimeSeriesPoint'
         diskIOUnavailable:
           type: string
-          enum: [lvm_volume]
+          enum: [lvm_volume, root_device]
           description: >-
-            主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：lvm_volume = 系统盘是 LVM 等 device-mapper 卷，
+            主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：root_device = 系统盘只写着 /dev/root、认不出是哪块盘；lvm_volume = 系统盘是 LVM 等 device-mapper 卷，
             读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
         nicDrops:
           type: array
@@ -23161,6 +23224,9 @@ components:
           type: string
         clusterName:
           type: string
+        machineName:
+          type: string
+          description: 跑在哪台不在 K8s 里的机器上（登记的名字）；集群里的没有
     APMTraceDetail:
       type: object
       additionalProperties: false
@@ -25321,11 +25387,24 @@ components:
                     type: string
                   count:
                     type: integer
+    ServiceOutside:
+      type: object
+      additionalProperties: false
+      required: [machines]
+      properties:
+        machines:
+          type: array
+          items: { type: string }
+          description: 登记的名字，按名字排；闲着、主控刚重启时可能不知道，为空数组
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, sampling, pods, k8s, series, status, errorsHigh, latencyHigh, incidentId, release, alsoServices]
+      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, sampling, pods, k8s, outside, series, status, errorsHigh, latencyHigh, incidentId, release, alsoServices]
       properties:
+        outside:
+          description: 跑在不在 K8s 里的机器上的服务：在哪几台；集群里的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ServiceOutside'}]
         sampling:
           description: 应用只送来一部分链路时的说明；全送的、看不出来的为 null
           nullable: true
@@ -25734,7 +25813,7 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, kind, tier, name, namespace, environment, distinguishBy, rps, errorPct, p95Ms, status, incidentId, nodeNames, depth]
+            required: [id, kind, tier, name, namespace, environment, distinguishBy, rps, errorPct, p95Ms, status, incidentId, nodeNames, outside, depth]
             properties:
               environment:
                 type: string
@@ -25759,6 +25838,10 @@ components:
                   short:
                     type: string
                     description: 编号的前 8 位
+              outside:
+                description: 跑在不在 K8s 里的机器上的服务：在哪几台；其余为 null
+                nullable: true
+                allOf: [{$ref: '#/components/schemas/ServiceOutside'}]
               nodeNames:
                 type: array
                 description: 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组
@@ -30079,6 +30162,9 @@ components:
           type: object
         fsType:
           type: string
+        ioUnknown:
+          description: 对不上读写计数（只写着 /dev/root，又认不出是哪块盘）：几个读写数都是 0，不是真的 0；对得上的没有这一项
+          type: boolean
         inodeUsagePct:
           description: inode 用尽同样会让写入失败，且容量还很空
           format: double

@@ -23,6 +23,8 @@ type APMService struct {
 	WorkloadName string `json:"workloadName,omitempty"`
 	// Pod 这个服务的任一个 Pod（k8s.pod.name）：没标工作负载时按 Pod 的所有者认
 	Pod string `json:"pod,omitempty"`
+	// Machines 跑在不在 K8s 里的哪几台机器上（登记的名字，按名字排）；集群里的服务没有
+	Machines []string `json:"machines,omitempty"`
 	// SpanCount / ErrorCount 收到的个数：应用只送一部分链路时比真的少，判断「够不够多、是不是碰巧」用它；
 	// 给人看的用 EstimatedRequests / EstimatedErrors。RPS 已经按比例乘回去了
 	SpanCount     int64   `json:"spanCount"`

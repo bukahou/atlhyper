@@ -15,6 +15,7 @@ import { Btn } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { NotCollected } from "@/ui/machines/ChangeCollect";
 
 export function ErrorLogsCard({ machine: m }: { machine: Machine }) {
   const { t } = useI18n();
@@ -28,7 +29,7 @@ export function ErrorLogsCard({ machine: m }: { machine: Machine }) {
       {ready && !canRead ? (
         <div className="card-bd"><Locked need="pod.logs.read" /></div>
       ) : (
-        <QueryBlock signal="logs" query={query} isEmpty={(d) => d.logs.length === 0} empty={collected ? s.empty : s.off}>
+        <QueryBlock signal="logs" query={query} isEmpty={(d) => d.logs.length === 0} empty={collected ? s.empty : <NotCollected machine={m}>{s.off}</NotCollected>}>
           {(d) => <MachineLogRows rows={d.logs} withDate />}
         </QueryBlock>
       )}

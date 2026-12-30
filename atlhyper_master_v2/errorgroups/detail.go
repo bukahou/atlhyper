@@ -12,6 +12,7 @@ import (
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model_v3/machine"
 )
 
 // detailBudget 一次详情最多等多久（可能连查三次 Agent；要短于页面请求的超时）：到期先返回，
@@ -70,6 +71,7 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 		Samples: []model.ErrorSampleView{}, Logs: []model.ErrorLogLine{}, Episodes: []model.ErrorEpisodeView{},
 		Locks: model.ErrorDetailLocks{Content: !q.CanReadContent, Logs: !q.CanReadLogs},
 	}
+	out.Outside = s.outsideOf(q.ClusterID, apm.ServiceRef{Namespace: stat.Namespace, Name: stat.Service, Environment: stat.Environment})
 	out.SplitInto, out.SplitBy = s.splitInto(ctx, q.ClusterID, ref)
 	out.Quiet = out.Group.Count == 0
 	out.Regrouped = out.Quiet && Regrouped(stored)
@@ -189,4 +191,16 @@ func (s *Service) killsIn(clusterID, namespace, service string, from, to time.Ti
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].At < out[j].At })
 	return out
+}
+
+// outsideOf 出错的服务跑在外面的哪几台机器上；集群里的、取不到快照的为 nil
+func (s *Service) outsideOf(clusterID string, ref apm.ServiceRef) *model.ServiceOutside {
+	if s.snaps == nil || !machine.IsOutside(ref.Namespace) {
+		return nil
+	}
+	snap, err := s.snaps.GetSnapshot(clusterID)
+	if err != nil || snap == nil {
+		return nil
+	}
+	return model.OutsideInSnapshot(snap.OTel, nil, ref)
 }

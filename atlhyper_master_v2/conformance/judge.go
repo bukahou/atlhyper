@@ -5,11 +5,11 @@
 package conformance
 
 import (
-	"sort"
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/machine"
 )
 
 // Result 一个服务的判定：检查项、收到了但不认识的名字（全部，未按权限裁剪）与汇总
@@ -164,7 +164,7 @@ func JudgeWithCode(sc *apm.ServiceConformance, code *model.ServiceCodeSource) Re
 		judgeResource(res, apm.ResAttrEnvironment, "environment_split"),
 		judgeVersion(sc, res),
 		judgeInstance(res),
-		judgeK8s(res),
+		judgeK8s(res, machine.IsOutside(sc.Namespace)),
 		judgeHTTP(server, calls),
 		judgePeer(client),
 		judgeRPC(calls),
@@ -249,9 +249,12 @@ func judgeInstance(res keySet) model.ConformanceItem {
 	return b.done()
 }
 
-// judgeK8s K8s 落点：命名空间与 Pod 名都要有
-func judgeK8s(res keySet) model.ConformanceItem {
+// judgeK8s K8s 落点：命名空间与 Pod 名都要有；跑在外面的机器上的没有这回事
+func judgeK8s(res keySet, outside bool) model.ConformanceItem {
 	b := newItem("k8s", groupResource)
+	if outside {
+		return b.notApplicable("outside_machine")
+	}
 	for _, a := range []apm.ResourceAttr{apm.ResAttrK8sNamespace, apm.ResAttrK8sPod} {
 		grade, seen := res.attrGrade(asSpanAttr(a))
 		b.sub(asSpanAttr(a), grade, seen, "k8s_mapping", "change_correlation", "profiling")
@@ -465,80 +468,6 @@ func namesOf(ms []apm.ConformanceMetric) []string {
 	out := make([]string, len(ms))
 	for i, m := range ms {
 		out[i] = m.Name
-	}
-	return out
-}
-
-// knownNames 对照表里的全部名字（现行名与旧名）与异常属性：这些都认得
-func knownNames() keySet {
-	s := keySet{}
-	for _, a := range apm.SpanAttrs() {
-		for _, n := range a.Names() {
-			s[n] = true
-		}
-	}
-	for _, a := range apm.ResourceAttrs() {
-		for _, n := range a.Names() {
-			s[n] = true
-		}
-	}
-	return s
-}
-
-var (
-	known      = knownNames()
-	deprecated = setOf(apm.DeprecatedAttrNames)
-	namespaces = setOf(apm.SemconvNamespaces)
-)
-
-// unrecognized 资源属性与段属性里对照表外的旧名、不在约定命名空间里的名字，加上类型不对的指标；按名字排
-func unrecognized(res, spans keySet, mismatches []apm.ConformanceMetric) []model.ConformanceName {
-	out := []model.ConformanceName{}
-	seen := keySet{}
-	for _, set := range []keySet{res, spans} {
-		for n := range set {
-			if seen[n] || known[n] {
-				continue
-			}
-			seen[n] = true
-			switch {
-			case deprecated[n]:
-				out = append(out, model.ConformanceName{Name: n, Reason: reasonDeprecated})
-			case !namespaces[apm.AttrNamespaceOf(n)]:
-				out = append(out, model.ConformanceName{Name: n, Reason: reasonCustom})
-			}
-		}
-	}
-	for _, m := range mismatches {
-		out = append(out, model.ConformanceName{Name: m.Name, Reason: reasonTypeMismatch})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Name != out[j].Name {
-			return out[i].Name < out[j].Name
-		}
-		return out[i].Reason < out[j].Reason
-	})
-	return out
-}
-
-func uniqSorted(in []string) []string {
-	s := setOf(in)
-	out := make([]string, 0, len(s))
-	for k := range s {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
-}
-
-func uniqKeepOrder(in []string) []string {
-	out := make([]string, 0, len(in))
-	seen := keySet{}
-	for _, k := range in {
-		if !seen[k] {
-			seen[k] = true
-			out = append(out, k)
-		}
 	}
 	return out
 }

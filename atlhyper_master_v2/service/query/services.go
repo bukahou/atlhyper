@@ -164,7 +164,7 @@ func seriesByRef(all []cluster.APMServiceTimeSeries) map[apm.ServiceRef]*cluster
 
 func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSeries, pods *model.ServicePods, risk *aiops.EntityRisk) model.ServiceRow {
 	row := model.ServiceRow{
-		Name: name, Namespace: ns, Pods: pods, AlsoServices: []string{},
+		Name: name, Namespace: ns, Pods: pods, AlsoServices: []string{}, Outside: model.OutsideOf(a, ns),
 		Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}},
 		Status: ServiceStatus(risk),
 	}

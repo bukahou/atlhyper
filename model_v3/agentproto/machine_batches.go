@@ -10,11 +10,33 @@ const (
 	PathMachineReceipts = "/agent/ingest/ack"
 )
 
-// 一批数据是哪一种，也是 OTLP/HTTP 路径 /v1/ 后面的那一段
+// 一批数据是哪一种。机器自己的与它上面的应用的分开：不能让应用的数据当成机器的，也不能让应用多了把机器的挤掉
 const (
-	SignalMetrics = "metrics"
+	SignalMetrics = "metrics" // 机器自己的
 	SignalLogs    = "logs"
+
+	SignalAppTraces  = "app_traces" // 那台机器上的应用送给本机采集器的
+	SignalAppMetrics = "app_metrics"
+	SignalAppLogs    = "app_logs"
 )
+
+// 几种数据谁先谁后（SignalRank）：小的先交，占的地方也留给它
+const (
+	RankMetrics = iota
+	RankLogs
+	RankApps
+)
+
+// SignalRank 机器的指标 > 日志 > 应用的
+func SignalRank(signal string) int {
+	switch signal {
+	case SignalMetrics:
+		return RankMetrics
+	case SignalLogs:
+		return RankLogs
+	}
+	return RankApps
+}
 
 // MachineBatch 一台机器一次送来的，原样转交：Body 是 OTLP/HTTP 的请求体，压没压缩照 ContentEncoding
 type MachineBatch struct {

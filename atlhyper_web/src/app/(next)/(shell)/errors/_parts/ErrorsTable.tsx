@@ -17,6 +17,7 @@ import { Table } from "@/ui/primitives/table";
 import { paths, type PathRange } from "@/ui/paths";
 import { NeedText } from "@/ui/states/Locked";
 import { NoMatch } from "@/ui/states/NoMatch";
+import { isOutside } from "@/ui/services/outside";
 
 /** keepRange：列表按固定的一段时间显示时，点进详情也带着这一段 */
 export function ErrorsTable({ list, onClearFilters, keepRange }: { list: ErrorGroupList; /** 现在筛着时给 */ onClearFilters?: () => void; keepRange: PathRange }) {
@@ -68,6 +69,7 @@ export function ErrorsTable({ list, onClearFilters, keepRange }: { list: ErrorGr
               service: (
                 <span className="mono mut">
                   {it.service}
+                  {isOutside(it.namespace) && <Tag line>{t.ui.services.outside.unknown}</Tag>}
                   {/* 这段时间出过错的环境有两个以上时标出这一种的环境（同名服务的几个环境是几种） */}
                   {showEnv && <Tag line>{it.environment || t.ui.services.env.unlabeled}</Tag>}
                 </span>

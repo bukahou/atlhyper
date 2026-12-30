@@ -18,6 +18,7 @@ import { Btn, UiLink } from "@/ui/primitives/basic";
 import { parseResourceRef, paths } from "@/ui/paths";
 import { ScaleModal } from "@/ui/resources/ops/DeploymentOps";
 import { LockedAction } from "@/ui/states/Locked";
+import { namespaceText } from "@/ui/services/outside";
 
 /** 卡片点开去哪儿；没有页面的返回 null */
 function refHref(r: ChatRef): string | null {
@@ -72,7 +73,7 @@ export function RefsAside({ refs }: { refs: ChatRefs | null }) {
       <h2 title={s.refsNote}>{s.refs}</h2>
       {refs.refs.map((r) => {
         const href = refHref(r);
-        const name = r.kind === "service" || r.kind === "pod" || r.kind === "deployment" ? `${r.namespace}/${r.name}` : r.name;
+        const name = r.kind === "service" || r.kind === "pod" || r.kind === "deployment" ? `${namespaceText(r.namespace, t.ui.services)}/${r.name}` : r.name;
         const body = (
           <>
             <div>

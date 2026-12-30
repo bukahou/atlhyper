@@ -139,7 +139,7 @@ func New() (*Agent, error) {
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
-			machineIntake = machineintake.NewForwarder(machineintake.CollectorAddress)
+			machineIntake = machineintake.NewForwarder(machineintake.CollectorAddress, machineintake.AppsAddress)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithMachines(machineSources(chClient, metricsQueryRepo, machineIntake)))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient, routeRepo)
 			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)

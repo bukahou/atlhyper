@@ -21,8 +21,9 @@ import (
 //
 //	GET  /machines/install.sh  安装脚本；不用登录，里面没有凭证，也没有这一套的信息
 //	POST /ingest/v1/metrics    送指标（OTLP/HTTP）；/ingest/v1/logs 送日志
+//	POST /ingest/apps/v1/traces（/metrics、/logs）  那台机器上的应用送给本机采集器的，由它转来
 //	GET  /ingest/v1/plan       这台机器上收什么（安装脚本据此看读不读得了）
-//	GET  /ingest/v1/config     这台机器上采集器的配置；part=docker 是看 Docker 的那一份，without=journal 是读不了系统日志时的
+//	GET  /ingest/v1/config     这台机器上采集器的配置；part=docker 是看 Docker 的那一份，part=apps 是收应用的那一份（part=apps-docker 另开在 Docker 的网桥上），without=journal 是读不了系统日志时的
 //	POST /ingest/v1/installed  装好之后送回来：照哪一份装的、哪些读不了
 //	GET  /ingest/v1/status     令牌是哪一台的、Station 在不在取、收到过没有（安装脚本用）
 //
@@ -38,7 +39,7 @@ const installScriptPath = "/machines/install.sh"
 // 认出是哪台之后按机器限：平时一分钟 4 次，断开之后补传时最多这么快
 const (
 	ingestPerSource  = 6000
-	ingestPerMachine = 300 // 指标与日志各算各的：日志再多也不能让指标送不进来
+	ingestPerMachine = 300 // 每一种各算各的：日志、应用的再多，也不能让指标送不进来
 	scriptPerSource  = 60
 )
 
@@ -84,6 +85,9 @@ func newMachineDoor(cfg MachineDoorConfig) http.Handler {
 	ingest := http.NewServeMux()
 	ingest.HandleFunc("POST "+machines.IngestPrefix+"/v1/metrics", d.upload(agentproto.SignalMetrics))
 	ingest.HandleFunc("POST "+machines.IngestPrefix+"/v1/logs", d.upload(agentproto.SignalLogs))
+	ingest.HandleFunc("POST "+machines.IngestAppsPrefix+"/v1/traces", d.upload(agentproto.SignalAppTraces))
+	ingest.HandleFunc("POST "+machines.IngestAppsPrefix+"/v1/metrics", d.upload(agentproto.SignalAppMetrics))
+	ingest.HandleFunc("POST "+machines.IngestAppsPrefix+"/v1/logs", d.upload(agentproto.SignalAppLogs))
 	ingest.HandleFunc("GET "+machines.IngestPrefix+"/v1/plan", d.plan)
 	ingest.HandleFunc("GET "+machines.IngestPrefix+"/v1/config", d.config)
 	ingest.HandleFunc("POST "+machines.IngestPrefix+"/v1/installed", d.installed)
@@ -174,7 +178,7 @@ func (d *machineDoor) config(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	content, err := d.machines.CollectorConfig(m, machines.ConfigPart{Docker: q.Get("part") == "docker", NoJournal: q.Get("without") == "journal"})
+	content, err := d.machines.CollectorConfig(m, machines.ConfigPart{Docker: q.Get("part") == "docker", Apps: q.Get("part") == "apps" || q.Get("part") == "apps-docker", Bridge: q.Get("part") == "apps-docker", NoJournal: q.Get("without") == "journal"})
 	if err != nil {
 		machineDoorLog.Error("生成机器的采集器配置失败", "machine", m.Name, "err", err)
 		http.Error(w, "cannot render the configuration", http.StatusServiceUnavailable)

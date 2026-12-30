@@ -39,7 +39,7 @@ export const detailOf = (fingerprint: string): Schemas["ErrorGroupDetail"] => {
   const g = groups[fingerprint];
   const located = fingerprint !== UNLOCATED_ERROR;
   return {
-    group: g, splitInto: [], splitBy: "", quiet: false, regrouped: false, from: ago(HOUR), to: NOW, stepSeconds: 120, rules, kills: [],
+    group: g, outside: null, splitInto: [], splitBy: "", quiet: false, regrouped: false, from: ago(HOUR), to: NOW, stepSeconds: 120, rules, kills: [],
     dimensions: [{ field: "pod", value: pod, count: Math.round(g.count * 0.92), pct: 92 }, { field: "pod", value: "checkout-7d9f8b6c5-m8t2c", count: Math.round(g.count * 0.08), pct: 8 }],
     dimensionsOnly: [{ field: "version", value: "3.5.6-abc1234" }, { field: "node", value: "node-2" }],
     stack: located

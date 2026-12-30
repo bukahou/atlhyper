@@ -3,7 +3,9 @@ package machines
 import (
 	"bufio"
 	"errors"
+	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -27,6 +29,11 @@ type Installed struct {
 	Files    []FileState `json:"files,omitempty"`
 	// DockerLogs Docker 把容器的日志写成什么；不是 json-file 的读不了
 	DockerLogs string `json:"dockerLogs,omitempty"`
+	// Apps 收应用数据的口开了没有；没有选的为空。开在本机的哪两个端口，与容器里连得到的地址（Docker 的网桥，没有 Docker 为空）
+	Apps       ReadState `json:"apps,omitempty"`
+	AppsHTTP   int       `json:"appsHttp,omitempty"`
+	AppsGRPC   int       `json:"appsGrpc,omitempty"`
+	AppsDocker string    `json:"appsDocker,omitempty"`
 }
 
 // FileState 一条日志文件的路径
@@ -69,6 +76,24 @@ func parseInstalled(text string, wanted Collect, now time.Time) (Installed, erro
 			if known {
 				out.Docker = state
 			}
+		case "apps":
+			if known {
+				out.Apps = state
+			}
+		case "apps_http", "apps_grpc":
+			port, err := strconv.Atoi(value)
+			if err != nil || port < 1 || port > 65535 {
+				return out, errReport
+			}
+			if key == "apps_http" {
+				out.AppsHTTP = port
+			} else {
+				out.AppsGRPC = port
+			}
+		case "apps_docker":
+			if ip, err := netip.ParseAddr(value); err == nil && ip.IsPrivate() {
+				out.AppsDocker = ip.String()
+			}
 		case "docker_logs":
 			if len(value) <= 32 && !strings.ContainsFunc(value, func(r rune) bool { return r != '-' && (r < 'a' || r > 'z') }) {
 				out.DockerLogs = value
@@ -81,18 +106,18 @@ func parseInstalled(text string, wanted Collect, now time.Time) (Installed, erro
 			}
 		}
 	}
-	if out.Revision == "" {
+	if out.Revision == "" || out.Apps == ReadOK && (out.AppsHTTP == 0 || out.AppsGRPC == 0) {
 		return out, errReport
 	}
 	return out, nil
 }
 
-// Outdated 「收什么」改过之后那台机器上还没有再跑一次命令
+// InstalledByOlder 数据来着，却从来没有报过装的是什么：是最早那一版装的，上面没有脚本、容器、日志这几样
+func (m Machine) InstalledByOlder() bool { return m.Installed == nil && !m.LastSeenAt.IsZero() }
+
+// Outdated 那台机器上要再跑一次命令：「收什么」改过了，或是最早那一版装的
 func (m Machine) Outdated() bool {
-	if m.Installed == nil {
-		return !m.LastSeenAt.IsZero() && m.Collect.anything()
-	}
-	return m.Installed.Revision != m.Collect.revision()
+	return m.InstalledByOlder() || m.Installed != nil && m.Installed.Revision != m.Collect.revision()
 }
 
 // DockerWritesFiles Docker 把容器的日志写成文件的那一种；别的读不了

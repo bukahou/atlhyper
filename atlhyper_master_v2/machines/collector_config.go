@@ -16,6 +16,7 @@ const (
 	envToken            = "ATLHYPER_TOKEN"     // 这台机器的令牌
 	envNodeExporterPort = "NODE_EXPORTER_PORT" // node-exporter 听在本机哪个端口
 	envDockerRoot       = "DOCKER_ROOT"        // Docker 把东西放在哪个目录
+	envRootDevice       = "ROOT_DEVICE"        // 根分区真的设备名
 )
 
 // 攒着没送的、日志读到哪了放在哪（systemd 的 StateDirectory）。看 Docker 的那一个另有自己的
@@ -50,7 +51,9 @@ type collectorConfig struct {
 type relabel struct {
 	SourceLabels []string `json:"source_labels"`
 	Regex        string   `json:"regex"`
-	Action       string   `json:"action"`
+	Action       string   `json:"action,omitempty"`
+	TargetLabel  string   `json:"target_label,omitempty"`
+	Replacement  string   `json:"replacement,omitempty"`
 }
 
 type scrapeJob struct {
@@ -80,12 +83,14 @@ func scrapeNodeExporter() []scrapeJob {
 	job := func(name, interval string, collectors, keep []string, drop ...relabel) scrapeJob {
 		return scrapeJob{Name: name, Interval: interval, Params: map[string][]string{"collect[]": collectors},
 			Static:        []scrapeTargets{{Targets: []string{"127.0.0.1:" + fromEnv(envNodeExporterPort)}}},
-			MetricRelabel: append(drop, relabel{[]string{labelName}, strings.Join(keep, "|"), "keep"})}
+			MetricRelabel: append(drop, relabel{SourceLabels: []string{labelName}, Regex: strings.Join(keep, "|"), Action: "keep"})}
 	}
 	return []scrapeJob{
 		job("node-exporter", "15s", hardwareCollectors, metrics.MachineHardwareMetrics(), // 与集群里的节点一样密
-			relabel{[]string{labelName, labelDevice}, metrics.NodeExporterContainerNICs, "drop"},
-			relabel{[]string{labelName, labelDevice}, metrics.NodeExporterEmptyDisks, "drop"}),
+			relabel{SourceLabels: []string{labelName, labelDevice}, Regex: metrics.NodeExporterContainerNICs, Action: "drop"},
+			relabel{SourceLabels: []string{labelName, labelDevice}, Regex: metrics.NodeExporterEmptyDisks, Action: "drop"},
+			// 有的内核把根分区只叫 /dev/root，读写却记在真的设备名上：换成真的，两边才对得上
+			relabel{SourceLabels: []string{labelDevice}, Regex: "/dev/root", TargetLabel: labelDevice, Replacement: fromEnv(envRootDevice)}),
 		job("scripts", "60s", []string{"systemd", "textfile"}, metrics.ScriptMetrics()),
 	}
 }
@@ -97,14 +102,21 @@ const otherStates = `metric.name == "` + metrics.MetricUnitState + `" and datapo
 type ConfigPart struct {
 	// Docker 看 Docker 的那一个采集器的；否则是读指标、系统日志与文件的那一个
 	Docker bool
+	// Apps 收这台机器上的应用送来的
+	Apps bool
+	// Bridge 收应用的那一份另开在 Docker 的网桥上
+	Bridge bool
 	// NoJournal 那台机器上没有 journalctl，或读不了系统日志：不写这一项，写了采集器会起不来
 	NoJournal bool
 }
 
-// renderCollectorConfig 机器上采集器的配置。看 Docker 的另起一个：它要的权限大得多，Docker 停了它就起不来，不能连累机器自己的指标
+// renderCollectorConfig 机器上采集器的配置。看 Docker 的另起一个：它要的权限大得多，Docker 停了它就起不来，不能连累机器自己的指标。收应用的也另起一个（collector_apps.go）
 func renderCollectorConfig(collect Collect, part ConfigPart) ([]byte, error) {
 	if part.Docker {
 		return yaml.Marshal(dockerCollector())
+	}
+	if part.Apps {
+		return yaml.Marshal(appsCollector(part.Bridge))
 	}
 	return yaml.Marshal(machineCollector(collect, !part.NoJournal))
 }

@@ -35,5 +35,5 @@ export const logsEn: typeof logsZh = {
     resume: "Back to latest",
     capped: "You can go back {max} logs at most. For older ones, narrow the time range or add filters.",
   },
-  fields: { service: "Service", namespace: "Namespace", pod: "Pod", container: "Container", time: "Time", timeUtc: "Time (original, UTC)", scope: "Source", trace: "Request", attributes: "Attributes" },
+  fields: { machine: "Outside machine", service: "Service", namespace: "Namespace", pod: "Pod", container: "Container", time: "Time", timeUtc: "Time (original, UTC)", scope: "Source", trace: "Request", attributes: "Attributes" },
 };

@@ -417,9 +417,9 @@ If a NetworkPolicy protects the namespace of the ingress, let the Pods of the St
 
 #### Machines outside the cluster
 
-Virtual machines, bare metal and workstations can be watched next to a cluster. For each of them you see CPU, memory, disks, network and temperature, what is wrong with its hardware and when its disk will be full, whether its scripts ran, its Docker containers and its logs. You are told when no data comes from it any more, when a script fails or does not run, and when a container stops. Traces and metrics of the applications on it are not covered yet.
+Virtual machines, bare metal and workstations can be watched next to a cluster. For each of them you see CPU, memory, disks, network and temperature, what is wrong with its hardware and when its disk will be full, whether its scripts ran, its Docker containers and its logs. You are told when no data comes from it any more, when a script fails or does not run, and when a container stops. Applications on it that use OpenTelemetry show up as services, with their traces and errors, when you choose so.
 
-1. On the page Infrastructure, choose "Add a machine". This needs an Admin. Give it a name, the cluster it is shown under, and choose what to collect: the system log, Docker containers, more log files.
+1. On the page Infrastructure, choose "Add a machine". This needs an Admin. Give it a name, the cluster it is shown under, and choose what to collect: the system log, Docker containers, traces of applications, more log files.
 2. Sign in to the machine and run the command you are given:
 
 ```bash
@@ -432,8 +432,8 @@ The address in the command is the one AtlHyper is open at in your browser, or `M
 
 | | |
 |---|---|
-| What is installed | node_exporter 1.8.2 and the OpenTelemetry Collector 0.151.0 (its `otelcol-k8s` build), downloaded from their official releases on GitHub and compared with fixed checksums. Both are systemd services, each under a user of its own without any privileges; node_exporter gets the system user `atlhyper-machine`. A small command, `atlhyper-run`, is for scripts started by cron. When you choose containers and Docker runs on the machine, the larger `otelcol-contrib` build is used instead, and it runs a second time for Docker |
-| What it takes | About 65 MB of download, 230 MB of disk and, shortly after the installation, 35 MB of memory; with containers 110 MB, 380 MB and 80 MB. More while it sends what waited, but never over 500 MB, with containers 900 MB. While the Master cannot be reached, up to 300 MB more for what waits: 200 MB of metrics, enough for about half a day, and 100 MB of logs; with containers twice that. The machine must have 900 MB free for the installation, with containers 1600 MB |
+| What is installed | The AtlHyper Agent. It is made of two official programs: node_exporter 1.8.2 and the OpenTelemetry Collector 0.151.0 (its `otelcol-k8s` build), downloaded from their official releases on GitHub and compared with fixed checksums. Both are systemd services, each under a user of its own without any privileges; node_exporter gets the system user `atlhyper-machine`. A small command, `atlhyper-run`, is for scripts started by cron. When you choose containers and Docker runs on the machine, the larger `otelcol-contrib` build is used instead, and it runs a second time for Docker. With traces of applications it runs once more. A node_exporter or Collector that is on the machine already is neither used nor changed |
+| What it takes | About 65 MB of download, 230 MB of disk and, shortly after the installation, 35 MB of memory; with containers 110 MB, 380 MB and 80 MB. More while it sends what waited, but never over 500 MB, with containers 900 MB. While the Master cannot be reached, up to 300 MB more for what waits: 200 MB of metrics, enough for about half a day, and 100 MB of logs; with containers twice that. The machine must have 900 MB free for the installation, with containers 1600 MB. Traces of applications take about 40 MB more memory, up to 150 MB more disk for what waits, and 200 MB more free space for the installation |
 | What is sent | Every 15 seconds what node_exporter reads: figures, and the names of the system, disks and network cards. Every minute when the timers of systemd last ran and how that went. The rest is what you choose: the system log (warnings and above, everything, or nothing), the containers of Docker and their logs, and log files you name. At most 1 MB of logs per machine and minute is kept; the page of the machine says how much was not |
 | What it may read | For the system log the Collector is in the group `systemd-journal`. A log file you name has to be readable by other users; on Debian and Ubuntu, one that only the group `adm` may read works as well. What cannot be read is shown on the page of the machine. **Containers need much more:** the second Collector may use the socket of Docker and read any file, which is as much as root may do. If you do not want that, take the tick off "Docker containers" |
 | What it needs | Linux with systemd 235 or later on amd64 or arm64, access to GitHub for the installation, and a clock that is right |
@@ -441,7 +441,7 @@ The address in the command is the one AtlHyper is open at in your browser, or `M
 
 - **No data any more.** After 5 minutes you get a notification, also when the machine was only switched off or cut off from the network: from outside these look the same. Machines that stop together make one notification. For a machine that is off at times, tick "This machine is sometimes off": it is then only recorded. Time in which the Master or the Station was away does not count.
 - **The Master cannot be reached for a while.** The machine keeps its data and sends it afterwards. There is one exception: a proxy in front of the Master that answers by itself with a code other than 429, 502, 503 or 504, such as the 530 of Cloudflare when its tunnel is down. The Collector takes such an answer as final, and the data of that time is lost.
-- **Change what is collected.** Under Settings, Clusters, open the menu of the machine and choose "Change what is collected". Then run `sudo sh atlhyper-machine.sh --update` on the machine; it uses the address and the token it has.
+- **Change what is collected.** On the page of the machine, or in its menu under Settings, Clusters, choose "Change what is collected". Then run `sudo sh atlhyper-machine.sh --update` on the machine; it uses the address and the token it has.
 - **Scripts started by systemd timers** show up by themselves, with when they last ran and whether that succeeded. How long they took and the exit code are not known. The timers that come with the system are folded away and only shown when they fail.
 - **Scripts started by cron** show up when you put `/usr/local/bin/atlhyper-run`, a name and `--` in front of the command. The script itself stays as it is, and so do its output and its exit code. For scripts of a user other than root, run `sudo atlhyper-run --allow <user>` once.
 
@@ -454,7 +454,40 @@ The address in the command is the one AtlHyper is open at in your browser, or `M
 - **Logs.** On the page Logs, choose the machine at the top right. This needs an Operator, like the logs of Pods, and is noted in the audit log. The detection of more error logs than usual does not look at machines.
 - **A new token.** Under Settings, Clusters, open the menu of the machine and choose "Issue a new token", then run the new command on the machine. The old token stops working right away. The token can only send the data of this one machine and cannot read anything.
 - **The address of the Master has changed.** Run the command with the new address; issuing a new token gives you one. Nothing is downloaded again, and what still waits is sent to the new address.
-- **Remove it.** On the machine run `sudo sh atlhyper-machine.sh --remove`, which leaves nothing behind. Only `atlhyper-run` stays while a crontab still uses it, because those scripts would stop running without it; the command lists the files. In AtlHyper choose "Revoke and remove" in the menu of the machine. Metrics and logs already stored are kept as long as all others.
+- **Remove it.** On the machine run `sudo sh atlhyper-machine.sh --remove`, which removes the AtlHyper Agent and nothing else: a node_exporter or Collector you installed yourself keeps running, and none of its files are touched. Only `atlhyper-run` stays while a crontab still uses it, because those scripts would stop running without it; the command lists the files. In AtlHyper choose "Revoke and remove" in the menu of the machine. Metrics and logs already stored are kept as long as all others.
+
+**Applications on the machine.** Tick "Traces of applications (OpenTelemetry)" and run the command, or the one with `--update` on a machine that is installed already. The machine then takes OpenTelemetry on port 4318 (HTTP) and 4317 (gRPC). When one of them is in use it takes 14318 and 14317, or 24318 and 24317; the command and the page of the machine show the right ones. It listens on 127.0.0.1 and on the address Docker gives to the machine, not on the network. An application needs three environment variables, no address of AtlHyper and no token:
+
+```bash
+# running directly on the machine
+export OTEL_SERVICE_NAME=orders
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+
+# started with docker run
+docker run --add-host=host.docker.internal:host-gateway \
+  -e OTEL_SERVICE_NAME=orders \
+  -e OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318 \
+  -e OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
+  your-image
+```
+
+```yaml
+# started with Compose
+services:
+  orders:
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      OTEL_SERVICE_NAME: orders
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://host.docker.internal:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+```
+
+- **When containers cannot connect,** a firewall on the machine may be in the way. With ufw: `sudo ufw allow proto tcp from 172.16.0.0/12 to 172.17.0.1 port 4317,4318`.
+- **What you see.** The service is in the list of services, on the dependency map, in traces, errors and logs, with the machines it runs on. On several machines it is one service. Calls between it and services in the cluster are followed in both directions. It has no Pods, releases or restarts. Everybody sees its numbers; traces and logs need a Viewer, like those of services in the cluster.
+- **It never mixes with the cluster.** A service on a machine is always a different one from a service of the same name in the cluster, whatever the application says about itself. Its namespace starts with `_outside`.
+- **How much.** Of each machine and minute, at most 5 MB of traces (about 10,000 spans), 1 MB of metrics and 1 MB of logs sent by applications are kept, before compression, and at most 50 different services. The page of the machine says how much was not kept. Of the metrics only those of applications are taken: requests, database pools, the runtime, calls to AI models.
+- **Alerts.** Failing and slow requests are noticed like in the cluster. When the machine itself sends nothing any more there is one notification, for the machine, and none for the services on it.
 
 A machine is not a node: it does not count in the totals of the cluster. Nodes need none of this, because the Agent is on them already.
 
@@ -486,7 +519,7 @@ Measured on a simulated cluster without telemetry, one to two minutes per size, 
 
 **What the Station may do.** It can read every object it shows, including the contents of Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. `station.rbac.readOnly=true` takes away the changes, `station.rbac.readSecrets=false` the Secrets. The permissions belong to the Pod: its Collector has the same ones, ClickHouse gets none. The Agents have an account of their own that can read the usage figures of the kubelet and nothing else; only their Collector gets its token, and it connects only to the kubelet of its own node.
 
-**What can be reached.** The port of the Master with the web UI and the API (8080) can be reached by every Pod of the cluster, and from outside once you publish it; what a request may see and do depends on who is signed in. On the same port, under `/ingest`, [machines outside the cluster](#machines-outside-the-cluster) send their metrics and logs, each with a token of its own that allows nothing else. Network policies allow only the Station to reach the port that receives its reports (8081). On the Station they leave open only the two ports that receive telemetry (4317 and 4318), to every Pod of the cluster and without a sign-in. They take effect only if the cluster's network plugin enforces NetworkPolicy.
+**What can be reached.** The port of the Master with the web UI and the API (8080) can be reached by every Pod of the cluster, and from outside once you publish it; what a request may see and do depends on who is signed in. On the same port, under `/ingest`, [machines outside the cluster](#machines-outside-the-cluster) send their metrics, their logs and what the applications on them report, each with a token of its own that allows nothing else. Network policies allow only the Station to reach the port that receives its reports (8081). On the Station they leave open only the two ports that receive telemetry (4317 and 4318), to every Pod of the cluster and without a sign-in. They take effect only if the cluster's network plugin enforces NetworkPolicy.
 
 **ClickHouse** has no password and listens only inside the Pod of the Station. Whoever may run `kubectl exec` there can read all traces, logs and metrics.
 

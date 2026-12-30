@@ -19,7 +19,7 @@ export const machineContainersEn: typeof machineContainersZh = {
   short: { ok: "None running", off: "Not collected", missing: "No Docker", denied: "Not readable", waiting: "—", gone: "Docker not seen" },
   line: {
     ok: "",
-    off: "Docker is not collected on this machine. Add it under “Change what is collected”, then run the command again.",
+    off: "Docker is not collected on this machine.",
     missing: "Docker was not running, or not installed, when the command ran. Run the command again once it is up.",
     denied: "The Docker socket of this machine cannot be used, so its containers cannot be seen.",
     waiting: "No container data yet. It arrives a minute or two after installing.",
@@ -27,6 +27,7 @@ export const machineContainersEn: typeof machineContainersZh = {
   },
   empty: "Docker is running, but there are no containers right now.",
   hint: "Only containers that usually stay up are reported: stopped for 5 minutes, not started again and not removed. Whether one exited on its own or was stopped by someone cannot be told from here.",
+  openLogs: "See its logs",
   quiet: "No alerts",
   menu: "Manage container {name}",
   turnQuiet: "Stop alerting for this container",

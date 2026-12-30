@@ -36,7 +36,7 @@ export function useRangeHours(): number {
 /** 一段历史：各条曲线、主磁盘的读写为什么取不到、网卡断开过的时刻 */
 export interface NodeHistory {
   series: Record<string, Point[]>;
-  diskIOUnavailable: "lvm_volume" | null;
+  diskIOUnavailable: "lvm_volume" | "root_device" | null;
   nicDrops: NicDropMark[];
 }
 
@@ -81,12 +81,12 @@ export function NodeCharts({ history, size, baselines, nic }: { history: UseQuer
   const cores = size?.cpuCores ?? 0;
   // 温度：每格的平均画主线，每格里的最高值另画一条细线（短时冲高不被平均抹平）；1 小时以内每格一个读数，只有一条
   const temp = tempLines(data ?? {});
-  // 系统盘是 LVM 卷时读写取不到（后端写明原因）：写一句，不留一张空图让人以为没有读写
+  // 系统盘是 LVM 卷、或认不出是哪块盘时读写取不到（后端写明原因）：写一句，不留一张空图让人以为没有读写
   const diskIOCard =
-    history.data?.diskIOUnavailable === "lvm_volume" ? (
+    history.data?.diskIOUnavailable ? (
       <ChartCard key="diskIO" signal="metrics" title={s.diskIO} sub={s.diskIOSub}>
         <div className="chart">
-          <div className="empty">{s.diskIOLvm}</div>
+          <div className="empty">{history.data.diskIOUnavailable === "root_device" ? s.diskIORoot : s.diskIOLvm}</div>
         </div>
       </ChartCard>
     ) : (

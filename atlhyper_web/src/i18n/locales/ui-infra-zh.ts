@@ -114,6 +114,7 @@ export const infraZh = {
       diskSub: "系统盘（/）用了多少，与节点表、容量页同一块盘",
       diskIO: "磁盘读写",
       diskIOSub: "主磁盘，读 + 写",
+      diskIORoot: "这台机器的系统把根分区只叫 /dev/root，机器上又不止一块盘，认不出读写记在哪一块上，所以取不到。不在集群里的机器，再跑一次安装的命令就认得出。",
       diskIOLvm: "这块盘是 LVM 卷，暂时取不到读写（读写计数记在卷的内核设备名上，对不上这块盘）。",
       network: "网络",
       networkSub: "主网卡，收 + 发",

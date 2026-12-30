@@ -85,6 +85,7 @@ export const conformanceJa: typeof conformanceZh = {
     route_folding: "http.route がない場合、AtlHyper はパス中の番号を {id} にまとめて集約します。",
     mq_not_drawn: "送信されていますが、AtlHyper はまだメッセージキューの呼び出し関係を描きません。",
     no_http: "HTTP の span がありません。",
+    outside_machine: "クラスター外のマシンで動いているため、Pod はありません。",
     no_outgoing_calls: "他サービスを呼び出す span がありません。",
     no_rpc: "RPC の span がありません。",
     no_db_spans: "データベース呼び出しの span がありません。",

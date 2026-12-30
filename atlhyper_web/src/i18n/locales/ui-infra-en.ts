@@ -112,6 +112,7 @@ export const infraEn: typeof infraZh = {
       diskSub: "How full the system disk (/) is, the same disk as in the node table and on the Capacity page",
       diskIO: "Disk I/O",
       diskIOSub: "Main disk, read + write",
+      diskIORoot: "This system calls its root partition just /dev/root and has more than one disk, so the disk its I/O is counted on can’t be told. On a machine outside the cluster, running the install command again settles it.",
       diskIOLvm: "This disk is an LVM volume, so its I/O can’t be read yet (the counters are under the volume’s kernel device name, which doesn’t match this disk).",
       network: "Network",
       networkSub: "Main network interface, in + out",

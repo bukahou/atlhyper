@@ -123,6 +123,15 @@ func (e *engine) aroundServices(clusterID string, snap *cluster.ClusterSnapshot,
 		return any
 	}
 	around.Stopped = func(entity string) bool { return stopped[entity] }
+	onQuiet := map[string]bool{}
+	if snap.OTel != nil {
+		for _, s := range snap.OTel.OutsideServices {
+			if s.MachineQuiet {
+				onQuiet[targets.TargetOf(aiops.ServiceKey(s.Namespace, s.Name, s.Environment))] = true
+			}
+		}
+	}
+	around.OnQuietMachine = func(entity string) bool { return onQuiet[entity] }
 	around.NewPods = func(entity string, from, to time.Time) bool {
 		return slices.ContainsFunc(pods[entity], func(key string) bool {
 			p := byKey[key]

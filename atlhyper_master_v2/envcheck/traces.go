@@ -5,6 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/machine"
 )
 
 // traces 应用的链路：有没有应用把数据发过来
@@ -95,7 +96,8 @@ func (c *check) withoutPods() {
 	}
 	var names []string
 	for i := range c.otel.APMServices {
-		if s := &c.otel.APMServices[i]; !hasPlacement(s) && !slices.Contains(names, s.Name) {
+		// 跑在外面的机器上的本来就没有 Pod
+		if s := &c.otel.APMServices[i]; !hasPlacement(s) && !machine.IsOutside(s.Namespace) && !slices.Contains(names, s.Name) {
 			names = append(names, s.Name)
 		}
 	}

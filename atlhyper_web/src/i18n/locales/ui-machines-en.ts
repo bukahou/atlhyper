@@ -1,4 +1,5 @@
 /** 不在 K8s 里的机器的英文文案。形状与 ui-machines-zh.ts 相同。 */
+import { machineAppsEn } from "./ui-machine-apps-en";
 import { machineCollectEn } from "./ui-machine-collect-en";
 import { machineContainersEn } from "./ui-machine-containers-en";
 import { machineLogsEn } from "./ui-machine-logs-en";
@@ -17,6 +18,7 @@ export const machinesEn: typeof machinesZh = {
   containers: machineContainersEn,
   logs: machineLogsEn,
   collect: machineCollectEn,
+  apps: machineAppsEn,
   state: {
     waiting: "No data received yet",
     ok: "OK · {ago}",
@@ -54,13 +56,13 @@ export const machinesEn: typeof machinesZh = {
     addressInvalid: "It should look like https://atlhyper.example.com or http://192.0.2.10:8080.",
     ownComputer: "On that machine, {address} means the machine itself, so it can’t reach this page. Use an address it can reach: the Master’s IP and port on your network, or a domain name.",
     plain: "This address isn’t encrypted: the token and the metrics can be read on the way. Use it only on a network you trust, or switch to one starting with https://.",
-    run: "Sign in to {name} and run this (it needs sudo). The token in it is shown only once; after you close this you can only issue a new one.",
+    run: "Sign in to {name} and run this to install the AtlHyper Agent (it needs sudo). The token in it is shown only once; after you close this you can only issue a new one.",
     copyFailed: "Couldn’t copy. Select the text and copy it yourself.",
     waiting: "Nothing received from {name} yet. This changes within a minute after the install.",
     waitingAgain: "Data from {name} continues once the new command has been run.",
     received: "Received: {os}, {cores} {cores|core|cores}, {memory}.",
     receivedFirst: "Received. Reading its system and size now.",
-    what: "It installs two official programs (node-exporter and the OpenTelemetry Collector) that take about {memory} MB of memory and {disk} MB of disk. They only send data out and open no port on the network. The machine needs Linux with systemd, on x86_64 or arm64.",
+    what: "This installs the AtlHyper Agent. It is made of two official programs: node-exporter reads the metrics, the OpenTelemetry Collector sends them. It takes about {memory} MB of memory and {disk} MB of disk and opens no port to the outside. A node-exporter or Collector already on the machine is neither used nor touched. The machine needs Linux with systemd, on x86_64 or arm64.",
     remove: "To remove it, run this on the machine:",
     open: "Open this machine",
   },
@@ -78,7 +80,7 @@ export const machinesEn: typeof machinesZh = {
   },
   revoke: {
     title: "Revoke and remove {name}",
-    body: "Its token stops working right away, its data is no longer accepted, and it’s no longer listed here. Metrics already stored are kept for as long as usual. The programs on the machine stay there; to remove them, run this on the machine:",
+    body: "Its token stops working right away, its data is no longer accepted, and it’s no longer listed here. Metrics already stored are kept for as long as usual. The AtlHyper Agent stays on the machine; to remove it, and nothing else, run this there:",
     confirm: "Revoke and remove",
   },
   marked: { on: "Saved: {name} is sometimes off, so nobody is notified when its data stops", off: "Saved: you’ll be notified when data from {name} stops" },

@@ -49,7 +49,7 @@ func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string,
 
 func TestServices_Responses(t *testing.T) {
 	ok := &model.ServiceListView{
-		Items: []model.ServiceRow{{Release: slowerAfterRelease(), Name: "checkout", Namespace: "shop", Traced: true, RPS: 12.5, ErrorPct: 0.4, P50Ms: 20, P95Ms: 80, P99Ms: 120,
+		Items: []model.ServiceRow{{Outside: &model.ServiceOutside{Machines: []string{"docker-01"}}, Release: slowerAfterRelease(), Name: "checkout", Namespace: "shop", Traced: true, RPS: 12.5, ErrorPct: 0.4, P50Ms: 20, P95Ms: 80, P99Ms: 120,
 			Pods:   &model.ServicePods{Ready: 2, Total: 3},
 			K8s:    &model.ServiceK8sRef{Namespace: "shop-dev", Kind: "Deployment", Workload: "checkout", Basis: "pod"},
 			Series: model.ServiceSeries{RPS: []float64{1, 2}, P95Ms: []float64{70, 80}},
@@ -77,7 +77,7 @@ func TestServices_Responses(t *testing.T) {
 		}
 		if c.code == http.StatusOK {
 			// 没有链路的服务说不上采样
-			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services", http.StatusOK, rec.Body.Bytes(), "untraced[].sampling.percent", "untraced[].sampling.scaled")
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services", http.StatusOK, rec.Body.Bytes(), "untraced[].sampling.percent", "untraced[].sampling.scaled", "untraced[].outside.machines")
 		}
 	}
 }
@@ -119,7 +119,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 		Abnormal:      []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 5, Baseline: 0.1}},
 		Ranges:        []model.ServiceMetricRange{{Metric: "apm_error_rate", Unit: "pct", Baseline: 0.1, Low: 0, High: 0.4, Samples: 500, LearnAfter: 100}},
 		Release:       slowerAfterRelease(),
-		Service:       model.ServiceRow{Release: slowerAfterRelease(), Sampling: &model.TraceSampling{Percent: 25}, Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, K8s: &model.ServiceK8sRef{Namespace: "shop", Kind: "StatefulSet", Workload: "checkout", Basis: "workload"}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, AlsoServices: []string{}},
+		Service:       model.ServiceRow{Outside: &model.ServiceOutside{Machines: []string{"docker-01"}}, Release: slowerAfterRelease(), Sampling: &model.TraceSampling{Percent: 25}, Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, K8s: &model.ServiceK8sRef{Namespace: "shop", Kind: "StatefulSet", Workload: "checkout", Basis: "workload"}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, AlsoServices: []string{}},
 		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
 			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi", Envs: []model.DetailEnv{{Name: "MODE", Value: "prod"}, {Name: "PASS", ValueFrom: "secret:db"}, {Name: "OWN", Withheld: true}}, EnvFromSecrets: []string{"checkout-secret"}}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
 		Series: model.ServiceDetailSeries{At: []string{"2026-12-01T00:00:00Z"}, RPS: []float64{1}, ErrorPct: []float64{0}, P50Ms: []float64{10}, P95Ms: []float64{20}, P99Ms: []float64{30},
@@ -159,7 +159,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 func TestServiceMap_Responses(t *testing.T) {
 	g := &model.ServiceMapView{
 		Nodes: []model.ServiceMapNode{
-			{ID: "entry:shop.example.com", Kind: "entry", Tier: model.MapTierEntry, Name: "shop.example.com", Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, NodeNames: []string{}},
+			{Outside: &model.ServiceOutside{Machines: []string{"docker-01"}}, ID: "entry:shop.example.com", Kind: "entry", Tier: model.MapTierEntry, Name: "shop.example.com", Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, NodeNames: []string{}},
 			{ID: "shop/gateway", Kind: "service", Tier: model.MapTierEdge, Name: "gateway", Namespace: "shop", RPS: 10, ErrorPct: 0.1, P95Ms: 80, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{"worker-1"}},
 			{ID: "h2:0a1b2c3d-0000-4000-8000-000000000001", Kind: "database", Tier: model.MapTierData, Name: "h2:0a1b2c3d-0000-4000-8000-000000000001", Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{},
 				RandomDatabase: &model.RandomDatabase{System: "h2", Short: "0a1b2c3d"}},

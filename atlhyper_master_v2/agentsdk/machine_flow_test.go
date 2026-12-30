@@ -55,7 +55,7 @@ func TestMachineData_EndToEnd(t *testing.T) {
 	}))
 	defer collector.Close()
 	client := gateway.NewMasterGateway(master.URL, "c1", tokens["c1"], 5*time.Second)
-	forwarder := machineintake.NewForwarder(collector.Listener.Addr().String())
+	forwarder := machineintake.NewForwarder(collector.Listener.Addr().String(), collector.Listener.Addr().String())
 	round := func() error {
 		batches, err := client.TakeMachineBatches(t.Context())
 		if err != nil {

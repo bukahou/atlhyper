@@ -41,6 +41,8 @@ import { ServiceK8sTag } from "./ServiceK8sTag";
 import { ServiceConformance } from "./ServiceConformance";
 import { ServiceCodeSource } from "./ServiceCodeSource";
 import { AskButton } from "@/ui/ask/AskButton";
+import { isOutside, namespaceText } from "@/ui/services/outside";
+import { OutsideTag } from "@/ui/services/OutsideTag";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 /** 详情现在看的环境（后端标的 current）；这段时间没有链路数据、不知道是哪个时为 undefined（运行时、慢请求不按环境筛） */
@@ -82,7 +84,8 @@ export function ServiceDetailPage() {
       <span className="mono">{shownName}</span>
       {status && !doubted && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
       {detail && !detail.service.traced && !detail.environmentRequired && <Tag>{detail.seenInTraces ? s.untraced.idleTag : s.untraced.tag}</Tag>}
-      <Tag line>{shownNs}</Tag>
+      <Tag line>{namespaceText(shownNs, s)}</Tag>
+      {detail && <OutsideTag outside={detail.service.outside} />}
       {detail?.viaK8sService && <Tag line>{fill(s.k8s.via, { name: `${detail.viaK8sService.namespace}/${detail.viaK8sService.name}` })}</Tag>}
       {detail && <SamplingTag sampling={detail.service.sampling} />}
       {detail && <ServiceEnvironments detail={detail} tab={tab} />}
@@ -113,9 +116,14 @@ export function ServiceDetailPage() {
           { value: "overview", label: d.tabs.overview },
           { value: "operations", label: d.tabs.operations, count: detail?.operations.length },
           { value: "runtime", label: d.tabs.runtime },
-          { value: "profiles", label: d.tabs.profiles },
-          { value: "events", label: d.tabs.events, count: detail?.events.length },
-          { value: "config", label: d.tabs.config },
+          // 抓剖析、K8s 事件、配置都要有 Pod 与工作负载：跑在外面的机器上的没有
+          ...(isOutside(shownNs)
+            ? []
+            : [
+                { value: "profiles" as const, label: d.tabs.profiles },
+                { value: "events" as const, label: d.tabs.events, count: detail?.events.length },
+                { value: "config" as const, label: d.tabs.config },
+              ]),
         ]}
       />
       {notFound ? (
@@ -142,6 +150,21 @@ export function ServiceDetailPage() {
   );
 }
 
+/** 跑在外面的机器上的：没有 Pod、发布、K8s 事件这几块，⛔ 不画成 0 或空的 */
+function OutsideOverview({ detail: v }: { detail: ServiceDetailView }) {
+  const env = currentEnv(v);
+  return (
+    <>
+      <ServiceAbnormal items={v.abnormal} ranges={v.ranges} />
+      {v.service.traced ? <ServiceChartsWithReleases detail={v} /> : <ServiceNoTracesNote namespace="" workload={null} seenInTraces={v.seenInTraces} />}
+      <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />
+      <ServiceOperations operations={v.operations} limit={8} className="c12" />
+      <ServiceSlowTraces service={v.service.name} namespace={v.service.namespace} env={env} />
+      <ServiceConformance namespace={v.service.namespace} name={v.service.name} env={env} />
+    </>
+  );
+}
+
 /** 页签下面的内容（数据都在详情接口里；最近的变更按服务的工作负载另取，认不出工作负载时照样占位） */
 function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: ServiceTab }) {
   const { t } = useI18n();
@@ -151,6 +174,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   const k8sNs = v.service.k8s?.namespace ?? ns;
   if (tab === "operations") return <ServiceOperations operations={v.operations} />;
   if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} />;
+  if (v.service.outside) return <OutsideOverview detail={v} />;
   if (tab === "events") return <ServiceEvents detail={v} />;
   if (tab === "config") return <ServiceConfig detail={v} />;
   if (tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} env={currentEnv(v)} />;

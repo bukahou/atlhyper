@@ -13,7 +13,7 @@ func TestForwardedServices_HaveNoPlace(t *testing.T) {
 	at := testHour
 	var services, workloads [][]any
 	for _, name := range []string{"cart", "checkout", "orders"} {
-		services = append(services, []any{name, "shop", "", "relay", "observability", "Deployment/relay", "relay-1", int64(9), int64(0), 1.0, 1.0, 1.0, 1.0, 1.0, 9.0, 0.01, at, time.Unix(0, 0)})
+		services = append(services, []any{name, "shop", "", "relay", "observability", "Deployment/relay", "relay-1", int64(9), int64(0), 1.0, 1.0, 1.0, 1.0, 1.0, 9.0, 0.01, at, time.Unix(0, 0), []string{}})
 		workloads = append(workloads, []any{name, "shop", "", "observability", "relay", at})
 	}
 	r := &traceRepository{client: &cannedRows{byText: map[string][][]any{"AS latestSpan": services, "argMax": workloads}}}

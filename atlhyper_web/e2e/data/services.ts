@@ -6,7 +6,7 @@ import { ago, DAY, HOUR, lastHour, MINUTE, NOW, rise, timeline, wave } from "./t
 type Row = Schemas["ServiceRow"];
 
 const service = (name: string, rps: number, p95Ms: number, errorPct: number, code: string, tone: Schemas["ViewStatus"]["tone"], over: Partial<Row> = {}): Row => ({
-  environment: "prod", distinguishBy: "", incidentId: "", release: null, alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6, sampling: null,
+  environment: "prod", distinguishBy: "", incidentId: "", release: null, alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6, sampling: null, outside: null,
   k8s: { namespace: "shop", kind: "Deployment", workload: name, basis: "pod" }, pods: { ready: 3, total: 3 }, series: { rps: wave(30, rps, rps * 0.1), p95Ms: code === "slow" ? rise(30, 230, p95Ms, 10) : wave(30, p95Ms, p95Ms * 0.1) }, status: { tone, code },
   errorsHigh: code === "failing", latencyHigh: code === "slow", ...over,
 });
@@ -61,7 +61,7 @@ export const checkoutDetail: Schemas["ServiceDetailView"] = {
 };
 
 const node = (id: string, kind: Schemas["ServiceMapView"]["nodes"][number]["kind"], tier: Schemas["ServiceMapView"]["nodes"][number]["tier"], depth: number, tone: Schemas["ViewStatus"]["tone"], code: string, over: object = {}): Schemas["ServiceMapView"]["nodes"][number] => ({
-  id, kind, tier, depth, name: id, namespace: kind === "database" ? "data" : "shop", environment: "prod", distinguishBy: "", nodeNames: ["node-1", "node-2"], incidentId: "", rps: 40, errorPct: 0.3, p95Ms: 120, status: { tone, code }, ...over,
+  id, kind, tier, depth, name: id, namespace: kind === "database" ? "data" : "shop", environment: "prod", distinguishBy: "", nodeNames: ["node-1", "node-2"], outside: null, incidentId: "", rps: 40, errorPct: 0.3, p95Ms: 120, status: { tone, code }, ...over,
 });
 const edge = (source: string, target: string, tone: Schemas["ViewStatus"]["tone"], over: object = {}): Schemas["ServiceMapView"]["edges"][number] => ({ source, target, rps: 30, timeSharePct: 20, tone, onIncidentPath: false, idle: false, ...over });
 
@@ -93,6 +93,14 @@ const profileSummary: Schemas["ProfileSummary"] = { id: "prof-1", kind: "gorouti
 export const checkoutReleases: Schemas["ServiceReleases"] = {
   workload: "shop/deployment/checkout", sideMinutes: 30, verdictMinRequests: 100, verdictMinMinutes: 5,
   releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", lately: { from: ago(57 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 6800, errorPct: 0.2, p50Ms: 90, p95Ms: 228, p99Ms: 276 }, before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p50Ms: 90, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p50Ms: 90, p95Ms: 1180, p99Ms: 1950 }, settled: { from: ago(47 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 59170, errorPct: 2.3, p50Ms: 90, p95Ms: 1190, p99Ms: 1960 }, switching: { minutes: 5, requests: 11834, failed: 201 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true, already: false, blip: false, byChance: false, slight: false, daily: false, mix: false }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true, already: false, blip: false, byChance: false, slight: false, daily: false, mix: false }] } } }],
+};
+
+/** 跑在外面的机器上的一个服务：没有 Pod、工作负载、K8s 事件 */
+export const outsideService: Row = service("ledger", 3.4, 84, 2.1, "ok", "ok", { namespace: "_outside.shop", pods: null, k8s: null, outside: { machines: ["backup-01", "shop-docker"] } });
+
+export const outsideDetail: Schemas["ServiceDetailView"] = {
+  ...checkoutDetail, service: outsideService, workload: null, usage: { cpu: null, memory: null, tightPct: 85 }, events: [], abnormal: [], entryHosts: [], latencyTarget: null,
+  environments: [{ name: "prod", current: true }], callers: checkoutDetail.callers.slice(0, 1), callees: [],
 };
 
 export const servicesData = {

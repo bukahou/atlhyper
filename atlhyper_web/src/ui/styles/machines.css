@@ -1,0 +1,2 @@
+/* 说明下面跟着一条命令：命令离自己的说明近、离下一段远，不挤在一起 */
+.card-bd > p + .row:has(> .token),.stack > p + .row:has(> .token){margin-top:8px} .card-bd > .row:has(> .token) + p,.stack > .row:has(> .token) + p{margin-top:16px}

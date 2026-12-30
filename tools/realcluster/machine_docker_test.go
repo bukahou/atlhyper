@@ -77,7 +77,7 @@ func (m *outsideMachine) collectMore(t *testing.T) {
 		shell(t, fmt.Sprintf("sudo touch %[1]s/%[2]s && sudo chmod %[3]s %[1]s/%[2]s && sudo chown %[4]s %[1]s/%[2]s", demoLogs, file, bits, owner))
 	}
 	files := []string{demoLogs + "/open.log", demoLogs + "/group.log", demoLogs + "/secret.log", demoLogs + "/later/*.log"}
-	change, _ := json.Marshal(model.MachineUpdateInput{Collect: &model.MachineCollect{Logs: "all", Docker: true, Files: files}})
+	change, _ := json.Marshal(model.MachineUpdateInput{Collect: &model.MachineCollect{Logs: "all", Docker: true, Files: files, Apps: true}})
 	if err := m.call(http.MethodPut, "/api/v2/machines/"+m.id, change, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func (m *outsideMachine) collectMore(t *testing.T) {
 		}
 	}
 	one := m.detail(t).Machine
-	want := []model.MachineRead{{What: "timers", State: "ok"}, {What: "logs", State: "ok"}, {What: "docker", State: "ok"}, {What: "container_logs", State: "ok"},
+	want := []model.MachineRead{{What: "timers", State: "ok"}, {What: "logs", State: "ok"}, {What: "docker", State: "ok"}, {What: "container_logs", State: "ok"}, {What: "apps", State: "ok"},
 		{What: "file", Path: files[0], State: "ok"}, {What: "file", Path: files[1], State: "ok"}, {What: "file", Path: files[2], State: "denied"}, {What: "file", Path: files[3], State: "missing"}}
 	if one.Outdated || !slices.Equal(one.Reads, want) {
 		t.Errorf("装完报回来的 %s", asJSON(one))
@@ -110,7 +110,7 @@ func (m *outsideMachine) collectMore(t *testing.T) {
 	if capabilities := shell(t, "grep CapEff /proc/"+pid+"/status"); !strings.HasSuffix(capabilities, "0000000000000004") {
 		t.Errorf("看 Docker 的特权：%s", capabilities)
 	}
-	for _, unit := range []string{collectorUnit, dockerUnit} {
+	for _, unit := range []string{collectorUnit, dockerUnit, appsUnit} {
 		environ := "/proc/" + shell(t, "systemctl show --property=MainPID --value "+unit) + "/environ"
 		if out, err := exec.Command("sudo", "-u", "nobody", "cat", environ).CombinedOutput(); err == nil {
 			t.Errorf("别的用户读得到 %s 的环境变量（%d 字节）", unit, len(out))

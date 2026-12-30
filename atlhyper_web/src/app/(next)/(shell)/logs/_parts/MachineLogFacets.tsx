@@ -9,12 +9,9 @@ import { Facet } from "@/ui/logs/Facet";
 import { logLevelTone } from "@/ui/logs/log-level";
 import { Skeleton } from "@/ui/primitives/basic";
 import { useFirstRows } from "@/ui/primitives/MoreRows";
-
-/** origin 为空 = 这一种来源的全部 */
-export type Origin = { source: MachineLogEntry["source"]; origin: string };
+import { LOG_SOURCES, type Origin } from "@/ui/logs/log-origin";
 
 const LEVELS = ["error", "warn", "info", "other"] as const;
-const SOURCES = ["journal", "container", "file"] as const;
 
 export function MachineLogFacets({ page, level, origin, onLevel, onOrigin }: {
   page: MachineLogPage | undefined;
@@ -32,7 +29,7 @@ export function MachineLogFacets({ page, level, origin, onLevel, onOrigin }: {
       <h3>{s.facets.levels}</h3>
       {!page && <Skeleton width="60%" />}
       {page && LEVELS.map((k, i) => <Facet key={k} label={s.levels[k]} count={counts[i]} max={Math.max(...counts)} tone={logLevelTone(k)} on={level === k} onClick={() => onLevel(level === k ? "" : k)} />)}
-      {page && SOURCES.map((source) => <Origins key={source} source={source} page={page} origin={origin} onOrigin={onOrigin} />)}
+      {page && LOG_SOURCES.map((source) => <Origins key={source} source={source} page={page} origin={origin} onOrigin={onOrigin} />)}
       {page && page.origins.length === 0 && <p className="sm mut2">{s.facets.none}</p>}
     </section>
   );

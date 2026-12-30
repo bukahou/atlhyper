@@ -212,10 +212,7 @@ func diskIOUnavailable(otel *cluster.OTelSnapshot, nodeName string) string {
 		if otel.MetricsNodes[i].NodeName != nodeName {
 			continue
 		}
-		if d := otel.MetricsNodes[i].GetPrimaryDisk(); d != nil && d.DeviceMapperVolume() {
-			return model.DiskIOUnavailableLVM
-		}
-		return ""
+		return model.DiskIOUnavailableOf(otel.MetricsNodes[i].GetPrimaryDisk())
 	}
 	return ""
 }

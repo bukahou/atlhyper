@@ -42,6 +42,11 @@ var (
 	// ResAttrK8sContainer 数据来自 Pod 里的哪个容器（采集器的 k8sattributes 或 OTel Operator 打的）：认线上提交时按它选容器
 	ResAttrK8sContainer = resourceAttr("k8s.container.name")
 
+	// ResAttrHostName、ResAttrHostID 在哪台机器上。⛔ 只有外面的机器上的服务（machine.IsOutside）的才作数，是我们按令牌写的；
+	// 集群里的应用也会写，写的是节点或 Pod
+	ResAttrHostName = resourceAttr("host.name")
+	ResAttrHostID   = resourceAttr("host.id")
+
 	// 代码来源（OTel vcs 属性，Release Candidate）：仓库地址与线上的提交。
 	// vcs.repository.ref.revision 是改名为 vcs.ref.head.revision 之前的旧名
 	ResAttrVCSRepositoryURL = resourceAttr("vcs.repository.url.full")
@@ -67,7 +72,7 @@ func ResourceAttrs() []ResourceAttr {
 		ResAttrEnvironment, ResAttrServiceNamespace, ResAttrServiceVersion, ResAttrServiceInstance,
 		ResAttrK8sCluster, ResAttrK8sNamespace, ResAttrK8sPod, ResAttrK8sNode,
 		ResAttrK8sDeployment, ResAttrK8sStatefulSet, ResAttrK8sDaemonSet, ResAttrContainerImageTag,
-		ResAttrK8sContainer, ResAttrVCSRepositoryURL, ResAttrVCSRevision,
+		ResAttrK8sContainer, ResAttrHostName, ResAttrHostID, ResAttrVCSRepositoryURL, ResAttrVCSRevision,
 	}
 }
 

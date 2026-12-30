@@ -158,7 +158,9 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 			}
 			node.Environment = n.Environment
 			node.Status = ServiceStatus(riskOf.of(n.Namespace, n.Name, &n.Environment))
+			node.Outside = model.OutsideInSnapshot(snap.OTel, nil, apm.ServiceRef{Namespace: n.Namespace, Name: n.Name, Environment: n.Environment})
 			if i, ok := apmByID[n.Id]; ok {
+				node.Outside = model.OutsideOf(&snap.OTel.APMServices[i], n.Namespace)
 				node.P95Ms = snap.OTel.APMServices[i].P95Ms // 与服务列表同一个口径（15 分钟窗口）
 			}
 			node.NodeNames = serviceNodeNames(snap, n.Namespace, n.Name)
@@ -178,8 +180,8 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 			}
 			inTopo[e.Target] = true
 			node := model.ServiceMapNode{ID: e.Target, Kind: "service", Tier: model.MapTierApp, Name: e.TargetName, Namespace: e.TargetNamespace,
-				Environment: e.TargetEnv,
-				Status:      ServiceStatus(riskOf.of(e.TargetNamespace, e.TargetName, envOrUnknown(e.TargetEnv))), NodeNames: serviceNodeNames(snap, e.TargetNamespace, e.TargetName)}
+				Environment: e.TargetEnv, Outside: model.OutsideInSnapshot(snap.OTel, nil, apm.ServiceRef{Namespace: e.TargetNamespace, Name: e.TargetName, Environment: e.TargetEnv}),
+				Status: ServiceStatus(riskOf.of(e.TargetNamespace, e.TargetName, envOrUnknown(e.TargetEnv))), NodeNames: serviceNodeNames(snap, e.TargetNamespace, e.TargetName)}
 			status[e.Target] = node.Status
 			out.Nodes = append(out.Nodes, node)
 		}
@@ -244,37 +246,6 @@ func serviceNodeNames(snap *cluster.ClusterSnapshot, namespace, name string) []s
 		}
 	}
 	sort.Strings(out)
-	return out
-}
-
-// mapHosts 按节点归组：每个节点上的服务方块（按名字），有异常（warn / crit）的服务多的节点在前，再按节点名
-func mapHosts(nodes []model.ServiceMapNode) []model.ServiceMapHost {
-	byNode := map[string]*model.ServiceMapHost{}
-	for _, n := range nodes {
-		troubled := n.Status.Tone == model.ToneWarn || n.Status.Tone == model.ToneCrit
-		for _, host := range n.NodeNames {
-			h := byNode[host]
-			if h == nil {
-				h = &model.ServiceMapHost{Node: host, ServiceIDs: []string{}}
-				byNode[host] = h
-			}
-			h.ServiceIDs = append(h.ServiceIDs, n.ID)
-			if troubled {
-				h.Troubled++
-			}
-		}
-	}
-	out := make([]model.ServiceMapHost, 0, len(byNode))
-	for _, h := range byNode {
-		sort.Strings(h.ServiceIDs)
-		out = append(out, *h)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Troubled != out[j].Troubled {
-			return out[i].Troubled > out[j].Troubled
-		}
-		return out[i].Node < out[j].Node
-	})
 	return out
 }
 

@@ -149,6 +149,18 @@ func TestAround_RequestsGone(t *testing.T) {
 			w.rate[n] = 0
 		}
 	}), "map[]")
+	want(t, "集群里的全都没了，外面的机器上的还在来：说明不了集群里的还在不在来", gone(func(w *steadyWorld) {
+		for _, n := range w.names {
+			w.rate[n] = 0
+		}
+		w.also = func(otel *cluster.OTelSnapshot) {
+			for _, name := range []string{"ledger", "stock"} {
+				otel.APMServices = append(otel.APMServices, apm.APMService{Namespace: "_outside.shop", Name: name, SpanCount: 900, AvgDurationMs: 9, P95Ms: 9, P99Ms: 9, LatestSpanUnixNano: w.at.Add(-time.Second).UnixNano()})
+			}
+		}
+	}), "map[]")
+	want(t, "跑着的机器没有声音了：另有机器自己的事件", gone(func(w *steadyWorld) { w.around.OnQuietMachine = func(e string) bool { return e == keyOf("orders") } }), "map[]")
+	want(t, "那台机器上只跑着别的服务", gone(func(w *steadyWorld) { w.around.OnQuietMachine = func(e string) bool { return e == keyOf("front") } }), "map[orders:[2]]")
 	released := func(w *steadyWorld) {
 		w.around.NewPods = func(e string, _, _ time.Time) bool { return e == keyOf("orders") }
 	}

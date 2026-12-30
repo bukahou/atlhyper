@@ -120,6 +120,9 @@ func eachRowCases() []eachRowCase {
 		{"K8s 落点：有", nil, "k8s", "present", "ok", "k8s.namespace.name,k8s.pod.name", "", "", ""},
 		{"K8s 落点：少了 Pod 名", func(s *apm.ServiceConformance) { s.ResourceKeys = withKeys(s.ResourceKeys, []string{"k8s.pod.name"}) },
 			"k8s", "missing", "missing", "k8s.namespace.name", "k8s.pod.name", "k8s_mapping,change_correlation,profiling", ""},
+		{"K8s 落点：跑在外面的机器上，不适用", func(s *apm.ServiceConformance) {
+			s.Namespace, s.ResourceKeys = "_outside.shop", withKeys(s.ResourceKeys, []string{"k8s.pod.name", "k8s.namespace.name"})
+		}, "k8s", "not_applicable", "not_applicable", "", "", "", "outside_machine"},
 		{"HTTP：现行名", nil, "http", "present", "ok", "-", "", "", ""},
 		{"HTTP：旧名", func(s *apm.ServiceConformance) {
 			setKind(s, apm.SpanKindServer, []string{"http.method", "http.status_code", "http.route", "http.target"})

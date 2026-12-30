@@ -1,4 +1,5 @@
 /** K8s の外のマシンの日本語文言。形は ui-machines-zh.ts と同じ。 */
+import { machineAppsJa } from "./ui-machine-apps-ja";
 import { machineCollectJa } from "./ui-machine-collect-ja";
 import { machineContainersJa } from "./ui-machine-containers-ja";
 import { machineLogsJa } from "./ui-machine-logs-ja";
@@ -17,6 +18,7 @@ export const machinesJa: typeof machinesZh = {
   containers: machineContainersJa,
   logs: machineLogsJa,
   collect: machineCollectJa,
+  apps: machineAppsJa,
   state: {
     waiting: "データをまだ受け取っていません",
     ok: "正常 · {ago}",
@@ -54,13 +56,13 @@ export const machinesJa: typeof machinesZh = {
     addressInvalid: "https://atlhyper.example.com や http://192.0.2.10:8080 のように書いてください。",
     ownComputer: "{address} はそのマシンでは自分自身を指すため、ここには届きません。マスターの社内ネットワークでの IP とポート、またはドメイン名など、届くアドレスに変えてください。",
     plain: "このアドレスは暗号化されません。トークンとメトリクスが途中で読めてしまいます。信頼できるネットワークの中だけで使うか、https:// で始まるものに変えてください。",
-    run: "{name} にログインして、これを実行してください（sudo が必要です）。中のトークンが表示されるのは今回だけで、閉じると見られません。新しく発行することはできます。",
+    run: "{name} にログインしてこれを実行し、AtlHyper Agent を入れてください（sudo が必要です）。中のトークンが表示されるのは今回だけで、閉じると見られません。新しく発行することはできます。",
     copyFailed: "コピーできませんでした。選択してコピーしてください。",
     waiting: "{name} のデータはまだ届いていません。インストール後 1 分以内に変わります。",
     waitingAgain: "新しいコマンドを実行すると、{name} のデータがまた届くようになります。",
     received: "受け取りました：{os}、{cores} コア {memory}。",
     receivedFirst: "受け取りました。システムと容量を読み取っています。",
-    what: "公式のプログラムを 2 つ（node-exporter と OpenTelemetry Collector）入れます。メモリは約 {memory} MB、ディスクは約 {disk} MB です。外へ送るだけで、ネットワークにポートは開きません。systemd のある Linux、x86_64 か arm64 が必要です。",
+    what: "入れるのは AtlHyper Agent です。公式のプログラム 2 つ、メトリクスを読む node-exporter と、外へ送る OpenTelemetry Collector でできています。メモリは約 {memory} MB、ディスクは約 {disk} MB です。外部にポートは開きません。もとからある node-exporter や Collector は使わず、変更もしません。systemd のある Linux、x86_64 か arm64 が必要です。",
     remove: "取り除くときは、そのマシンで実行してください：",
     open: "このマシンを開く",
   },
@@ -78,7 +80,7 @@ export const machinesJa: typeof machinesZh = {
   },
   revoke: {
     title: "{name} を取り消して外す",
-    body: "トークンはすぐに使えなくなり、データは届かず、ここにも出なくなります。保存済みのメトリクスは通常の期限まで残ります。そのマシンに入れたプログラムは残るので、取り除くにはそのマシンで実行してください：",
+    body: "トークンはすぐに使えなくなり、データは届かず、ここにも出なくなります。保存済みのメトリクスは通常の期限まで残ります。そのマシンの AtlHyper Agent は残るので、取り除くにはそのマシンで実行してください：",
     confirm: "取り消して外す",
   },
   marked: { on: "保存しました：{name} はふだん電源を切るので、データが途絶えても通知しません", off: "保存しました：{name} のデータが途絶えたら通知します" },
