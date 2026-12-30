@@ -432,7 +432,7 @@ curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh
 | | |
 |---|---|
 | 装了什么 | AtlHyper Agent，由两个官方程序组成：node_exporter 1.8.2 与 OpenTelemetry Collector 0.151.0（`otelcol-k8s` 那一种），从它们在 GitHub 的官方发布下载，核对写死的校验和。两个都是 systemd 服务，各用一个没有任何特权的用户，其中 node_exporter 用系统用户 `atlhyper-machine`。另有一个小命令 `atlhyper-run`，给 cron 里的脚本用。选了容器、机器上 Docker 也在跑的，改用大一些的 `otelcol-contrib`，并为 Docker 另起一个。选了应用的链路，再多起一个。机器上原来就有的 node_exporter、Collector 不用，也不改 |
-| 占多少 | 下载约 65 MB，磁盘约 230 MB，刚装好时内存约 35 MB；选了容器的约 110 MB、380 MB、80 MB。补传时会多一些，最多不超过 500 MB，选了容器的 900 MB。连不上主控时，等着送的最多再占 300 MB：指标 200 MB，约够半天；日志 100 MB。选了容器的再多一倍。装的时候那台机器要有 900 MB 空闲，选了容器的要 1600 MB。选了应用的链路，内存再多约 40 MB，等着送的最多再占 150 MB，装的时候再多要 200 MB 空闲 |
+| 占多少 | 下载约 65 MB，磁盘约 230 MB，刚装好时内存约 35 MB；选了容器的约 110 MB、380 MB、80 MB。查容器时 Docker 自己也会多用内存：一台 1 GB 的机器上，选了容器和全部日志之后一共多占约 150 MB，其中 100 MB 在交换区。补传时会多一些，最多不超过 500 MB，选了容器的 900 MB。连不上主控时，等着送的最多再占 300 MB：指标 200 MB，约够半天；日志 100 MB。选了容器的再多一倍。装的时候那台机器要有 900 MB 空闲，选了容器的要 1600 MB。选了应用的链路，内存再多约 40 MB，等着送的最多再占 150 MB，装的时候再多要 200 MB 空闲 |
 | 送什么 | 每 15 秒一次 node_exporter 读到的：都是数字，和系统、磁盘、网卡的名字。每分钟一次 systemd 定时器上一次什么时候跑的、成没成。其余的由你选：系统日志（警告以上、全部，或不收），Docker 的容器和它们的日志，你点名的日志文件。一台机器每分钟最多存 1 MB 日志，没存下来的有多少，机器页上写着 |
 | 能读到什么 | 收系统日志，Collector 在 `systemd-journal` 组里。点名的日志文件要让别的用户也读得到；在 Debian、Ubuntu 上，只给 `adm` 组读的也行。读不了的，机器页上写着是哪一个。**看容器要的权限大得多：** 为 Docker 另起的那一个能用 Docker 的套接字、能读任何文件，和 root 一样大。不放心就把「Docker 容器」的勾去掉 |
 | 要什么 | 带 systemd 235 或更新的 Linux，amd64 或 arm64；安装时连得到 GitHub；时钟要准 |

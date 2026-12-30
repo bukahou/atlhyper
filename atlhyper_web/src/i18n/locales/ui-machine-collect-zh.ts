@@ -9,7 +9,7 @@ export const machineCollectZh = {
   logsHint: "systemd 收着的那一份（journalctl 看到的）。",
   level: { warning: "警告以上", all: "全部", off: "不收" } satisfies Record<MachineCollect["logs"], string>,
   docker: "Docker 容器（机器上有的话）",
-  dockerHint: "有哪些、用了多少、停没停、它们的日志。要读 Docker 的套接字和日志文件，等于给了它和 root 一样大的权限，不放心就去掉。会换成大一些的程序、多跑一个，多占约 {memory} MB 内存、{disk} MB 磁盘。",
+  dockerHint: "有哪些、用了多少、停没停、它们的日志。要读 Docker 的套接字和日志文件，等于给了它和 root 一样大的权限，不放心就去掉。会换成大一些的程序、多跑一个，连 Docker 自己多用的一起，多占约 {memory} MB 内存、{disk} MB 磁盘。",
   apps: "应用的链路（OpenTelemetry）",
   appsHint: "应用接了 OpenTelemetry 的才用得上：在这台机器上开一个口（4318 与 4317，让人占了会换一个），应用往那里送，服务、链路、错误和应用自己的日志就看得到。只有这台机器和它上面的容器连得到，不对外。会多跑一个程序，约 {memory} MB 内存。",
   files: "另外的日志文件",
