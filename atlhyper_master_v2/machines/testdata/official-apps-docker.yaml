@@ -1,0 +1,145 @@
+exporters:
+  otlp_http/logs:
+    endpoint: ${env:ATLHYPER_TO}/ingest/apps
+    headers:
+      Authorization: Bearer ${env:ATLHYPER_TOKEN}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 24h
+      max_interval: 30s
+    sending_queue:
+      num_consumers: 1
+      queue_size: 31457280
+      sizer: bytes
+      storage: file_storage
+    timeout: 40s
+  otlp_http/metrics:
+    endpoint: ${env:ATLHYPER_TO}/ingest/apps
+    headers:
+      Authorization: Bearer ${env:ATLHYPER_TOKEN}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 24h
+      max_interval: 30s
+    sending_queue:
+      num_consumers: 1
+      queue_size: 20971520
+      sizer: bytes
+      storage: file_storage
+    timeout: 40s
+  otlp_http/traces:
+    endpoint: ${env:ATLHYPER_TO}/ingest/apps
+    headers:
+      Authorization: Bearer ${env:ATLHYPER_TOKEN}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 24h
+      max_interval: 30s
+    sending_queue:
+      num_consumers: 1
+      queue_size: 104857600
+      sizer: bytes
+      storage: file_storage
+    timeout: 40s
+extensions:
+  file_storage:
+    compaction:
+      cleanup_on_start: true
+      directory: /var/lib/atlhyper-machine-apps
+      on_rebound: true
+      on_start: true
+      rebound_needed_threshold_mib: 50
+      rebound_trigger_threshold_mib: 10
+    directory: /var/lib/atlhyper-machine-apps
+    recreate: true
+processors:
+  batch/logs:
+    send_batch_max_size: 512
+    send_batch_size: 512
+    timeout: 5s
+  batch/metrics:
+    send_batch_max_size: 512
+    send_batch_size: 512
+    timeout: 5s
+  batch/traces:
+    send_batch_max_size: 512
+    send_batch_size: 512
+    timeout: 5s
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+    spike_limit_mib: 40
+  transform/apps:
+    error_mode: ignore
+    log_statements:
+    - context: log
+      statements:
+      - truncate_all(attributes, 16384)
+      - set(cache["body"], body) where IsString(body) and Len(body) > 16384
+      - truncate_all(cache, 16384)
+      - set(body, cache["body"]) where cache["body"] != nil
+    trace_statements:
+    - context: span
+      statements:
+      - truncate_all(attributes, 16384)
+    - context: spanevent
+      statements:
+      - truncate_all(attributes, 16384)
+receivers:
+  otlp/containers:
+    protocols:
+      grpc:
+        endpoint: ${env:APPS_DOCKER}:${env:APPS_GRPC_PORT}
+        max_recv_msg_size_mib: 8
+      http:
+        endpoint: ${env:APPS_DOCKER}:${env:APPS_HTTP_PORT}
+        max_request_body_size: 8388608
+  otlp/machine:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:${env:APPS_GRPC_PORT}
+        max_recv_msg_size_mib: 8
+      http:
+        endpoint: 127.0.0.1:${env:APPS_HTTP_PORT}
+        max_request_body_size: 8388608
+service:
+  extensions:
+  - file_storage
+  pipelines:
+    logs:
+      exporters:
+      - otlp_http/logs
+      processors:
+      - memory_limiter
+      - transform/apps
+      - batch/logs
+      receivers:
+      - otlp/machine
+      - otlp/containers
+    metrics:
+      exporters:
+      - otlp_http/metrics
+      processors:
+      - memory_limiter
+      - batch/metrics
+      receivers:
+      - otlp/machine
+      - otlp/containers
+    traces:
+      exporters:
+      - otlp_http/traces
+      processors:
+      - memory_limiter
+      - transform/apps
+      - batch/traces
+      receivers:
+      - otlp/machine
+      - otlp/containers
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      level: none

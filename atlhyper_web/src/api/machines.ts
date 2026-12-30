@@ -79,6 +79,21 @@ export function removeMachine(id: string) {
   return del<void>(machinePath(id));
 }
 
+/** POST /api/v2/machines/{id}/program/update：叫它换成主控带着的那一版（现在不能换时 409，code = cannot_update） */
+export function updateMachineProgram(id: string) {
+  return post<void>(`${machinePath(id)}/program/update`);
+}
+
+/** POST /api/v2/machines/programs/update：这个集群里能换的全部，一台成了再换下一台 */
+export function updateAllMachinePrograms(clusterId: string) {
+  return post<{ queued: number }>("/api/v2/machines/programs/update", { clusterId });
+}
+
+/** PUT /api/v2/machines/programs/auto-update：主控升级之后，机器自己一台一台换 */
+export function setMachineAutoUpdate(clusterId: string, enabled: boolean) {
+  return put<void>("/api/v2/machines/programs/auto-update", { clusterId, enabled });
+}
+
 /** PUT /api/v2/machines/{id}/items/quiet：上面的一个脚本、一个容器不提醒，或重新提醒 */
 export function setMachineItemQuiet(id: string, item: MachineItemQuietInput) {
   return put<void>(`${machinePath(id)}/items/quiet`, item);

@@ -8,10 +8,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/common/logger"
 )
@@ -30,7 +33,7 @@ func (f *fakeIntake) Identify(token string) (machines.Machine, bool) {
 	if token != machineToken {
 		return machines.Machine{}, false
 	}
-	return machines.Machine{ID: "m1", ClusterID: "c1", Name: "backup-01", LastSeenAt: time.Unix(1700000000, 0)}, true
+	return machines.Machine{ID: "m1", ClusterID: "c1", Name: "backup-01", LastSeenAt: time.Unix(1700000000, 0), MetricsAt: time.Unix(1700000005, 0)}, true
 }
 
 func (f *fakeIntake) Receive(_ context.Context, _ machines.Machine, up machines.Upload) machines.UploadResult {
@@ -41,7 +44,7 @@ func (f *fakeIntake) Receive(_ context.Context, _ machines.Machine, up machines.
 
 func (f *fakeIntake) StationReady(cluster string) bool { return cluster == "c1" }
 
-func (f *fakeIntake) CollectorConfig(m machines.Machine, part machines.ConfigPart) ([]byte, error) {
+func (f *fakeIntake) CollectorConfig(m machines.Machine, part machineconfig.OfficialPart) ([]byte, error) {
 	return fmt.Appendf(nil, "receivers: {} # %s %+v", m.Name, part), nil
 }
 
@@ -169,7 +172,7 @@ func TestMachineDoor_ScriptAndSettings(t *testing.T) {
 	if script.Code != http.StatusOK || !strings.HasPrefix(script.Body.String(), "#!/bin/sh\n") || !strings.HasPrefix(script.Header().Get("Content-Type"), "text/x-shellscript") {
 		t.Errorf("脚本：%d %v", script.Code, script.Header())
 	}
-	for query, want := range map[string]machines.ConfigPart{"": {}, "?part=docker": {Docker: true}, "?part=apps": {Apps: true}, "?part=apps-docker": {Apps: true, Bridge: true}, "?without=journal": {NoJournal: true}} {
+	for query, want := range map[string]machineconfig.OfficialPart{"": {}, "?part=docker": {Docker: true}, "?part=apps": {Apps: true}, "?part=apps-docker": {Apps: true, Bridge: true}, "?without=journal": {NoJournal: true}} {
 		if got := answer(h, machineRequest("GET", "/ingest/v1/config"+query, machineToken, "")).Body.String(); got != fmt.Sprintf("receivers: {} # backup-01 %+v", want) {
 			t.Errorf("配置 %s：%q", query, got)
 		}
@@ -185,7 +188,7 @@ func TestMachineDoor_ScriptAndSettings(t *testing.T) {
 	if intake.report != "backup-01 bad" && intake.report != "backup-01 revision=ab\n" {
 		t.Errorf("太大的也交过去了：%.40q", intake.report)
 	}
-	if got := answer(h, machineRequest("GET", "/ingest/v1/status", machineToken, "")).Body.String(); got != "machine=backup-01\nstation=true\nreceived=1700000000\n" {
+	if got := answer(h, machineRequest("GET", "/ingest/v1/status", machineToken, "")).Body.String(); got != "machine=backup-01\nstation=true\nreceived=1700000000\nmetrics=1700000005\n" {
 		t.Errorf("状态：%q", got)
 	}
 }
@@ -207,5 +210,38 @@ func TestMachineDoor_TokenStaysOut(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "backup-01") {
 		t.Error("一条日志都没有接到，上面等于没查")
+	}
+}
+
+// 机器用的程序：不用登录，能接着上次断的地方下载；没有带的说没有，⛔ 不给一页网页
+func TestMachineDoor_Program(t *testing.T) {
+	dir := t.TempDir()
+	h := newMachineDoor(MachineDoorConfig{Machines: &fakeIntake{}, ProgramPath: func(arch string) string { return filepath.Join(dir, arch) }, ReleasePath: func(arch string) string { return filepath.Join(dir, arch+".release") }})
+	if err := os.WriteFile(filepath.Join(dir, "amd64.release"), []byte("version=x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if rec := answer(h, httptest.NewRequest(http.MethodGet, "/machines/atlhyper-agent-linux-amd64.release", nil)); rec.Code != http.StatusOK || rec.Body.String() != "version=x\n" {
+		t.Errorf("发布说明：%d %q", rec.Code, rec.Body)
+	}
+	if rec := answer(h, httptest.NewRequest(http.MethodGet, "/machines/atlhyper-agent-linux-arm64.release", nil)); rec.Code != http.StatusNotFound {
+		t.Errorf("没有带的说明：%d", rec.Code)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "arm64"), []byte("0123456789"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := "/machines/" + machines.ProgramFile("arm64")
+	if !isMachinePath(path) {
+		t.Errorf("%s 归了网页", path)
+	}
+	if rec := answer(h, httptest.NewRequest(http.MethodGet, path, nil)); rec.Code != http.StatusOK || rec.Body.String() != "0123456789" || rec.Header().Get("Content-Type") != "application/gzip" {
+		t.Errorf("%d %v %q", rec.Code, rec.Header(), rec.Body)
+	}
+	rest := httptest.NewRequest(http.MethodGet, path, nil)
+	rest.Header.Set("Range", "bytes=6-")
+	if rec := answer(h, rest); rec.Code != http.StatusPartialContent || rec.Body.String() != "6789" {
+		t.Errorf("接着下载：%d %q", rec.Code, rec.Body)
+	}
+	if rec := answer(h, httptest.NewRequest(http.MethodGet, "/machines/"+machines.ProgramFile("amd64"), nil)); rec.Code != http.StatusNotFound {
+		t.Errorf("没有带的：%d", rec.Code)
 	}
 }

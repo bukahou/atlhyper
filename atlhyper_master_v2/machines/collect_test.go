@@ -62,7 +62,7 @@ func TestCollect_InstalledOrNot(t *testing.T) {
 	for when, s := range map[string]*Service{"当场": s, "重启之后": newService(t, repo)} {
 		got, _ := s.Get(m.ID)
 		in := got.Installed
-		if got.Outdated() || in == nil || in.Timers != ReadDenied || in.Logs != ReadOK || in.Docker != ReadOK || in.DockerLogs != "json-file" || !slices.Equal(in.Files, []FileState{{"/var/log/a.log", ReadOK}, {"/var/log/b c.log", ReadDenied}}) || got.Collect.Logs != LogsWarning {
+		if got.Outdated() || in == nil || in.Timers != ReadDenied || in.Logs != ReadOK || in.Docker != ReadOK || in.DockerLogs != "json-file" || !slices.Equal(in.Files, []FileState{{Path: "/var/log/a.log", State: ReadOK}, {Path: "/var/log/b c.log", State: ReadDenied}}) || got.Collect.Logs != LogsWarning {
 			t.Errorf("%s：%+v %+v", when, got, in)
 		}
 	}
@@ -96,9 +96,9 @@ func TestUnreadableAndCollectsLogs(t *testing.T) {
 		unread, logs bool
 	}{
 		"还没有装过":           {nil, false, false},
-		"都读得了":            {fresh(Installed{Timers: ReadOK, Logs: ReadOK, Docker: ReadOK, DockerLogs: "json-file", Files: []FileState{{"/a", ReadOK}}}), false, true},
-		"没有 Docker、文件还没有": {fresh(Installed{Logs: ReadOK, Docker: ReadMissing, Files: []FileState{{"/a", ReadMissing}}}), false, true},
-		"文件没有权限":          {fresh(Installed{Files: []FileState{{"/a", ReadDenied}}}), true, false},
+		"都读得了":            {fresh(Installed{Timers: ReadOK, Logs: ReadOK, Docker: ReadOK, DockerLogs: "json-file", Files: []FileState{{Path: "/a", State: ReadOK}}}), false, true},
+		"没有 Docker、文件还没有": {fresh(Installed{Logs: ReadOK, Docker: ReadMissing, Files: []FileState{{Path: "/a", State: ReadMissing}}}), false, true},
+		"文件没有权限":          {fresh(Installed{Files: []FileState{{Path: "/a", State: ReadDenied}}}), true, false},
 		"定时器看不到":          {fresh(Installed{Timers: ReadDenied}), true, false},
 		"没有 journalctl":   {fresh(Installed{Logs: ReadMissing}), true, false},
 		"Docker 用不了":      {fresh(Installed{Docker: ReadDenied}), true, false},
@@ -120,8 +120,8 @@ func TestCollect_Apps(t *testing.T) {
 	}
 	with := without
 	with.Apps = true
-	if with.revision() == without.revision() || !strings.Contains(with.plan(), "\napps=true\n") || strings.Contains(without.plan(), "apps") {
-		t.Errorf("选了的：%q", with.plan())
+	if with.revision() == without.revision() || !strings.Contains(with.plan().Encode(), "\napps=true\n") || strings.Contains(without.plan().Encode(), "apps") {
+		t.Errorf("选了的：%q", with.plan().Encode())
 	}
 	report := "revision=" + with.revision() + "\n"
 	in, err := parseInstalled(report+"apps=ok\napps_http=4318\napps_grpc=14317\napps_docker=172.17.0.1\n", with, time.Now())

@@ -23,7 +23,7 @@ export const machineContainersZh = {
   line: {
     ok: "",
     off: "这台机器没有选要看 Docker。",
-    missing: "装的时候 Docker 没有在跑，或没有装。起来以后再跑一次命令。",
+    missing: "Docker 没有在跑，或没有装。",
     denied: "用不了这台机器上 Docker 的套接字，看不了容器。",
     waiting: "还没有收到容器的数据，装好以后一两分钟就有。",
     gone: "好几分钟没有收到 Docker 的数据了，多半是 Docker 停了。下面是最后一次看到的。",

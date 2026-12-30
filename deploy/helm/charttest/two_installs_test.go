@@ -45,7 +45,7 @@ func clash(first, second manifests) (out []string) {
 }
 
 // 同一个集群装两套：对象的名字与节点上的目录本来就不重（没有命名空间的对象，名字里带着命名空间与安装名），
-// 每台节点上的三个端口要改。什么都不改时正好撞在这三个上
+// 每台节点上的几个端口要改。什么都不改时正好撞在这几个上
 func TestTwoInstalls_OnlyPortsNeedChanging(t *testing.T) {
 	common := []string{"secrets.existingSecret=s", "agent.containerLogs.namespaces={shop}"} // 收日志时才在节点上写东西
 	first := mustRender(t, render{set: common})
@@ -61,10 +61,10 @@ func TestTwoInstalls_OnlyPortsNeedChanging(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			second.set = common
-			if got, want := clash(first, mustRender(t, second)), []string{"节点的端口 19100", "节点的端口 19133", "节点的端口 19888"}; !slices.Equal(got, want) {
+			if got, want := clash(first, mustRender(t, second)), []string{"节点的端口 19133", "节点的端口 19317", "节点的端口 19318", "节点的端口 19888"}; !slices.Equal(got, want) {
 				t.Errorf("什么都不改时撞在 %v，want %v", got, want)
 			}
-			second.set = append(slices.Clone(common), "agent.ports.nodeExporter=19200", "agent.ports.health=19233", "agent.ports.selfMetrics=19988")
+			second.set = append(slices.Clone(common), "agent.ports.health=19233", "agent.ports.selfMetrics=19988", "agent.ports.applicationsGrpc=19417", "agent.ports.applicationsHttp=19418")
 			if got := clash(first, mustRender(t, second)); len(got) > 0 {
 				t.Errorf("改了端口仍撞在 %v", got)
 			}
@@ -74,7 +74,7 @@ func TestTwoInstalls_OnlyPortsNeedChanging(t *testing.T) {
 
 // 命名空间与安装名里都可以有连字符：shop 里装 dev、shop-dev 里装 atlhyper，集群级对象的名字也不许一样
 func TestTwoInstalls_ClusterNamesKeepNamespaceApart(t *testing.T) {
-	ports := []string{"secrets.existingSecret=s", "agent.ports.nodeExporter=19200", "agent.ports.health=19233", "agent.ports.selfMetrics=19988"}
+	ports := []string{"secrets.existingSecret=s", "agent.ports.health=19233", "agent.ports.selfMetrics=19988", "agent.ports.applicationsGrpc=19417", "agent.ports.applicationsHttp=19418"}
 	first := mustRender(t, render{namespace: "shop", release: "dev", set: []string{"secrets.existingSecret=s"}})
 	second := mustRender(t, render{namespace: "shop-dev", release: "atlhyper", set: ports})
 	if got := clash(first, second); len(got) > 0 {

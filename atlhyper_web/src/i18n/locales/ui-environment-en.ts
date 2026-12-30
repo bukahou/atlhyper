@@ -62,6 +62,7 @@ export const environmentEn: typeof environmentZh = {
     sampled_raw: "Request counts of {services} are lower than the real ones",
     logs_twice: "Some logs are collected twice",
     no_pod_info: "Can’t tell which Pod {services} runs in",
+    apps_stranded: "Applications on {nodes} can’t send their data",
   },
   words: {
     "environment.summary.ok": "Everything that should be here has arrived.",
@@ -135,6 +136,8 @@ export const environmentEn: typeof environmentZh = {
     "environment.traces.missing": "Without it: no calls between services, and no latency per endpoint",
     "environment.sampled.scaled": "Only a share of the traces arrives. Requests per second and error counts are scaled back up, so endpoints with few requests are imprecise. The error rate is not affected.",
     "environment.sampled.raw": "Compared with the application’s own count, only a share of the traces arrives. The traces don’t say what the share is, so the request counts shown are only what arrived. The error rate is not affected.",
+    "environment.apps_stranded.why":
+      "Applications send traces, logs and metrics to the Agent on their own node, and no Agent runs on these. It can’t run on Windows and virtual nodes: change one setting as the README describes, and applications send straight to the Station. On other nodes find out why the Agent has not started; usually another program uses one of its ports.",
     "environment.no_pod_info.why":
       "The traces don’t name the Pod, so logs and changes can’t be matched to it. If the application sends through a Collector of your own, add k8sattributes to that Collector. If it runs outside the cluster, there is nothing to do.",
 

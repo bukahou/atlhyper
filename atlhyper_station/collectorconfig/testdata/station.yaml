@@ -226,6 +226,7 @@ processors:
         != nil
       - set(attributes["_atl.own.5"], attributes["container.image.tag"]) where attributes["_atl.unplaced"]
         != nil
+      - set(attributes["k8s.pod.ip"], attributes["_atl.pod_ip"]) where attributes["_atl.unplaced"] != nil
     metric_statements:
     - context: resource
       statements:
@@ -246,6 +247,7 @@ processors:
         != nil
       - set(attributes["_atl.own.5"], attributes["container.image.tag"]) where attributes["_atl.unplaced"]
         != nil
+      - set(attributes["k8s.pod.ip"], attributes["_atl.pod_ip"]) where attributes["_atl.unplaced"] != nil
     trace_statements:
     - context: resource
       statements:
@@ -266,7 +268,10 @@ processors:
         != nil
       - set(attributes["_atl.own.5"], attributes["container.image.tag"]) where attributes["_atl.unplaced"]
         != nil
+      - set(attributes["k8s.pod.ip"], attributes["_atl.pod_ip"]) where attributes["_atl.unplaced"] != nil
   k8sattributes:
+    wait_for_metadata: true
+    wait_for_metadata_timeout: 1m
     auth_type: serviceAccount
     extract:
       metadata:
@@ -320,6 +325,7 @@ processors:
         nil and IsMatch(attributes["_atl.label.1"], "^((otel|opentelemetry)-collector.*|alloy|vector|fluent-bit|fluentd)$")
       - set(attributes["_atl.forwarded"], "yes") where attributes["_atl.unplaced"] !=
         nil and IsMatch(attributes["_atl.label.2"], "^((otel|opentelemetry)-collector.*|alloy|vector|fluent-bit|fluentd)$")
+      - set(attributes["_atl.forwarded"], "yes") where attributes["_atl.unplaced"] != nil and attributes["k8s.pod.start_time"] > attributes["_atl.pod_created_before"] and IsMatch(attributes["k8s.pod.start_time"], "Z$")
       - delete_key(attributes, "k8s.pod.name") where attributes["_atl.forwarded"] !=
         nil
       - delete_key(attributes, "k8s.pod.uid") where attributes["_atl.forwarded"] !=
@@ -350,6 +356,7 @@ processors:
         != nil
       - set(attributes["container.image.tag"], attributes["_atl.own.5"]) where attributes["_atl.forwarded"]
         != nil
+      - delete_key(attributes, "k8s.pod.ip") where attributes["_atl.unplaced"] != nil
       - delete_key(attributes, "container.image.name")
       - set(attributes["container.image.name"], attributes["_atl.image"])
       - delete_matching_keys(attributes, "^_atl[.]")
@@ -364,6 +371,7 @@ processors:
         nil and IsMatch(attributes["_atl.label.1"], "^((otel|opentelemetry)-collector.*|alloy|vector|fluent-bit|fluentd)$")
       - set(attributes["_atl.forwarded"], "yes") where attributes["_atl.unplaced"] !=
         nil and IsMatch(attributes["_atl.label.2"], "^((otel|opentelemetry)-collector.*|alloy|vector|fluent-bit|fluentd)$")
+      - set(attributes["_atl.forwarded"], "yes") where attributes["_atl.unplaced"] != nil and attributes["k8s.pod.start_time"] > attributes["_atl.pod_created_before"] and IsMatch(attributes["k8s.pod.start_time"], "Z$")
       - delete_key(attributes, "k8s.pod.name") where attributes["_atl.forwarded"] !=
         nil
       - delete_key(attributes, "k8s.pod.uid") where attributes["_atl.forwarded"] !=
@@ -394,6 +402,7 @@ processors:
         != nil
       - set(attributes["container.image.tag"], attributes["_atl.own.5"]) where attributes["_atl.forwarded"]
         != nil
+      - delete_key(attributes, "k8s.pod.ip") where attributes["_atl.unplaced"] != nil
       - delete_key(attributes, "container.image.name")
       - set(attributes["container.image.name"], attributes["_atl.image"])
       - delete_matching_keys(attributes, "^_atl[.]")
@@ -408,6 +417,7 @@ processors:
         nil and IsMatch(attributes["_atl.label.1"], "^((otel|opentelemetry)-collector.*|alloy|vector|fluent-bit|fluentd)$")
       - set(attributes["_atl.forwarded"], "yes") where attributes["_atl.unplaced"] !=
         nil and IsMatch(attributes["_atl.label.2"], "^((otel|opentelemetry)-collector.*|alloy|vector|fluent-bit|fluentd)$")
+      - set(attributes["_atl.forwarded"], "yes") where attributes["_atl.unplaced"] != nil and attributes["k8s.pod.start_time"] > attributes["_atl.pod_created_before"] and IsMatch(attributes["k8s.pod.start_time"], "Z$")
       - delete_key(attributes, "k8s.pod.name") where attributes["_atl.forwarded"] !=
         nil
       - delete_key(attributes, "k8s.pod.uid") where attributes["_atl.forwarded"] !=
@@ -438,6 +448,7 @@ processors:
         != nil
       - set(attributes["container.image.tag"], attributes["_atl.own.5"]) where attributes["_atl.forwarded"]
         != nil
+      - delete_key(attributes, "k8s.pod.ip") where attributes["_atl.unplaced"] != nil
       - delete_key(attributes, "container.image.name")
       - set(attributes["container.image.name"], attributes["_atl.image"])
       - delete_matching_keys(attributes, "^_atl[.]")

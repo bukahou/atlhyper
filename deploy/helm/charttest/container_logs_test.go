@@ -39,8 +39,8 @@ func mountedFrom(spec corev1.PodSpec, c corev1.Container, inside string) (host s
 // 读到哪了记在节点上自己的目录里（换一个 Pod 还在），写得进去
 func TestContainerLogs_CollectorCanReadAndRemember(t *testing.T) {
 	spec, c := logsOf(t, variants(t)["container-logs"])
-	i := slices.IndexFunc(spec.Containers, func(c corev1.Container) bool { return c.Name == "collector" })
-	collector := spec.Containers[i]
+	i := slices.IndexFunc(spec.Containers, func(c corev1.Container) bool { return c.Name == "agent" })
+	agent := spec.Containers[i]
 	files, _ := c.Receivers["file_log/containers"]["include"].([]any)
 	for _, namespace := range []string{"shop", "billing"} {
 		if !slices.ContainsFunc(files, func(f any) bool { return strings.Contains(fmt.Sprint(f), "/"+namespace+"_") }) {
@@ -48,25 +48,25 @@ func TestContainerLogs_CollectorCanReadAndRemember(t *testing.T) {
 		}
 	}
 	for _, f := range files {
-		if host, _, readOnly := mountedFrom(spec, collector, path.Dir(fmt.Sprint(f))); host != path.Dir(fmt.Sprint(f)) || !readOnly {
+		if host, _, readOnly := mountedFrom(spec, agent, path.Dir(fmt.Sprint(f))); host != path.Dir(fmt.Sprint(f)) || !readOnly {
 			t.Errorf("%v 在节点上是 %q（只读 = %v）：要原样、只读地挂进来", f, host, readOnly)
 		}
 	}
 	positions := fmt.Sprint(c.Extensions["file_storage/log_positions"]["directory"])
-	host, hostType, readOnly := mountedFrom(spec, collector, positions)
+	host, hostType, readOnly := mountedFrom(spec, agent, positions)
 	if host == "" || hostType != corev1.HostPathDirectoryOrCreate || readOnly {
 		t.Errorf("读到哪了记在 %s，在节点上是 %q（%s，只读 = %v）：要是节点上能写的目录，没有时建出来", positions, host, hostType, readOnly)
 	}
 
 	// 日志文件是 0640 root:root：采集器的用户不变，组换成 root；只有它换
-	if user, group := runsAs(spec, collector); user != identities["collector"] || group != 0 {
+	if user, group := runsAs(spec, agent); user != identities["agent"] || group != 0 {
 		t.Errorf("采集器的身份是 %d:%d", user, group)
 	}
-	if sc := collector.SecurityContext; sc.AllowPrivilegeEscalation == nil || *sc.AllowPrivilegeEscalation || !*sc.ReadOnlyRootFilesystem || !slices.Equal(sc.Capabilities.Drop, []corev1.Capability{"ALL"}) {
+	if sc := agent.SecurityContext; sc.AllowPrivilegeEscalation == nil || *sc.AllowPrivilegeEscalation || !*sc.ReadOnlyRootFilesystem || !slices.Equal(sc.Capabilities.Drop, []corev1.Capability{"ALL"}) {
 		t.Errorf("别的限制要照旧：%+v", sc)
 	}
 	for _, other := range spec.Containers {
-		if user, group := runsAs(spec, other); other.Name != "collector" && (user != identities[other.Name] || group != user) {
+		if user, group := runsAs(spec, other); other.Name != "agent" && (user != identities[other.Name] || group != user) {
 			t.Errorf("%s 的身份不该变：%d:%d", other.Name, user, group)
 		}
 	}
@@ -139,9 +139,9 @@ func TestContainerLogs_OffByDefault(t *testing.T) {
 // 没有 node-exporter 可抓、只收容器日志：照样装 Agent，里面只有采集器，不看节点的进程与别的文件；
 // 装完的说明仍然要说没有节点指标
 func TestContainerLogs_WithoutNodeExporter(t *testing.T) {
-	r := render{set: []string{"secrets.existingSecret=s", "agent.nodeExporter.enabled=false", "agent.kubelet.enabled=false", "agent.containerLogs.namespaces={shop}"}}
+	r := render{set: []string{"secrets.existingSecret=s", "agent.nodeExporter.enabled=false", "agent.kubelet.enabled=false", "agent.containerLogs.namespaces={shop}", "agent.applications.route=station"}}
 	spec, c := logsOf(t, r)
-	if got := containerNames(spec.Containers); !slices.Equal(got, []string{"collector"}) {
+	if got := containerNames(spec.Containers); !slices.Equal(got, []string{"agent"}) {
 		t.Errorf("容器是 %v", got)
 	}
 	var fromNode []string

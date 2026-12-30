@@ -1,6 +1,7 @@
 # =============================================================================
 # AtlHyper Controller Dockerfile
-# 主控 (Master)：接口与网页都由它给，网页编在程序里
+# 主控 (Master)：接口与网页都由它给，网页编在程序里。
+# 另外带着外面的机器用的程序 atlhyper-agent，两种架构各一份：机器从主控下载
 # =============================================================================
 
 ARG GO_VERSION=1.26
@@ -32,7 +33,58 @@ ENV NEXT_PUBLIC_APP_VERSION=$VERSION
 RUN npm run build && rm -rf .next out
 
 # -----------------------------------------------------------------------------
-# Stage 2: 主控
+# Stage 2: 外面的机器用的程序
+# -----------------------------------------------------------------------------
+# 与上面、下面两个阶段同时进行。两种架构都编：外面的机器可以与主控跑在不同的架构上。
+# 只拿它用得到的几个目录：改了主控、改了网页时不用重新编译它
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS machine-agent
+
+LABEL stage=machine-agent
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+# 与主控那一阶段同一步，两边只下载一次
+RUN for attempt in 1 2 3; do \
+      go mod download && exit 0; \
+      echo "go mod download 失败（第 ${attempt} 次），10 秒后重试" >&2; \
+      sleep 10; \
+    done; \
+    exit 1
+
+COPY common/ common/
+COPY model_v3/ model_v3/
+COPY atlhyper_agent/ atlhyper_agent/
+COPY atlhyper_agent_v2/ atlhyper_agent_v2/
+COPY atlhyper_station/ atlhyper_station/
+COPY cmd/atlhyper_agent/ cmd/atlhyper_agent/
+COPY tools/agentrelease/ tools/agentrelease/
+
+ENV CGO_ENABLED=0
+ENV GOOS=linux
+
+RUN --mount=type=cache,target=/root/.cache/go-build go build -o /agentrelease ./tools/agentrelease
+
+ARG VERSION=local
+ARG COMMIT=
+# 这一版的时刻（秒数）：构建所用的那个提交的。机器只换成更新的一版，新旧就看它；不传时（本地构建）说不出新旧，也不写发布说明
+ARG BUILT=
+# remove_all_sd 见 Dockerfile.station；没压缩的那一份不留在这一层里（gzip 压完就没有了）
+ENV GOARCH=amd64
+RUN --mount=type=cache,target=/root/.cache/go-build go build -tags remove_all_sd -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT} -X AtlHyper/common/buildinfo.built=${BUILT}" -o /machine-agent/atlhyper-agent-linux-amd64 ./cmd/atlhyper_agent && gzip -9 /machine-agent/atlhyper-agent-linux-amd64
+ENV GOARCH=arm64
+RUN --mount=type=cache,target=/root/.cache/go-build go build -tags remove_all_sd -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT} -X AtlHyper/common/buildinfo.built=${BUILT}" -o /machine-agent/atlhyper-agent-linux-arm64 ./cmd/atlhyper_agent && gzip -9 /machine-agent/atlhyper-agent-linux-arm64
+
+# 发布说明：哪一版、什么时候的、校验和，有私钥就签上名。私钥只在这一步看得到，不进镜像层；没有给时照常写，只是没有签名。
+# SIGNED 只为了让构建缓存认得出「有没有私钥」变了：私钥本身不算在缓存的依据里
+ARG SIGNED=
+RUN --mount=type=secret,id=agent_signing_key if [ -n "$BUILT" ]; then for arch in amd64 arm64; do \
+      gzip -dc /machine-agent/atlhyper-agent-linux-$arch.gz > /tmp/program && \
+      /agentrelease describe -version "$VERSION" -built "$BUILT" -arch $arch -key-file /run/secrets/agent_signing_key /tmp/program > /machine-agent/atlhyper-agent-linux-$arch.release || exit 1; \
+    done; rm /tmp/program; fi
+
+# -----------------------------------------------------------------------------
+# Stage 3: 主控
 # -----------------------------------------------------------------------------
 # --platform=$BUILDPLATFORM：构建阶段固定本机架构(x86)，不进 QEMU。
 # 2026-08-29 驱动由 mattn/go-sqlite3(CGO) 换为 modernc.org/sqlite(纯 Go) 后，
@@ -76,7 +128,7 @@ ARG COMMIT=
 RUN --mount=type=cache,target=/root/.cache/go-build go build -tags webui -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT}" -o atlhyper-controller ./cmd/atlhyper_master_v2
 
 # -----------------------------------------------------------------------------
-# Stage 3: Runtime
+# Stage 4: Runtime
 # -----------------------------------------------------------------------------
 FROM alpine:3.24
 
@@ -95,6 +147,8 @@ WORKDIR /app
 
 # 从构建阶段复制二进制
 COPY --from=builder /app/atlhyper-controller .
+# 外面的机器用的程序，主控从这个目录给它们下载（atlhyper_master_v2/machines/programs.go）
+COPY --from=machine-agent /machine-agent ./machine-agent
 
 # 数据目录：主控默认库路径 data/master.db（相对工作目录）落在这里，持久卷挂到这里（与 config.DefaultDBPath 一致，config 包的测试核对）
 RUN mkdir -p /app/data && chown 10001:10001 /app/data && chmod +x ./atlhyper-controller

@@ -5,6 +5,7 @@ package storetest
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"sync"
 	"sync/atomic"
@@ -136,22 +137,37 @@ func TestMemoryTables(t *testing.T) {
 		docker(t, "start", clickhouseContainer)
 		ready()
 	}
+	// 照 K8s 停 Pod 的先后：ClickHouse 的停前钩子与采集器的停同时开始，两样都完了 ClickHouse 才停
 	t.Run("正常关停不丢", func(t *testing.T) {
+		script, err := os.ReadFile("../../../../deploy/helm/atlhyper/files/clickhouse-before-stop.sh")
+		if err != nil {
+			t.Fatal(err)
+		}
 		sendBatch(t, "stopped", 80)
 		arrives("stopped", 80)
 		if n := onDisk("stopped"); n != 0 {
 			t.Fatalf("已经在盘上了：%d", n)
 		}
+		sendBatch(t, "stopping", 60) // 采集器说收下了，还没有写进库
 		began := time.Now()
-		limited, cancel := context.WithTimeout(ctx, 40*time.Second)
-		defer cancel()
-		if err := memorytables.Drain(limited, store); err != nil { // 清单里的停前钩子做的
-			t.Fatal(err)
+		var hook sync.WaitGroup
+		hook.Go(func() {
+			if out, err := exec.Command("docker", "exec", clickhouseContainer, "bash", "-c", string(script)).CombinedOutput(); err != nil {
+				t.Errorf("停前钩子：%v\n%s", err, out)
+			}
+		})
+		docker(t, "stop", "-t", "60", stationContainer)
+		hook.Wait()
+		if took := time.Since(began); took > 30*time.Second {
+			t.Errorf("用了 %s：没有认出采集器已经退了", took.Round(time.Second))
 		}
-		t.Logf("落完用了 %s", time.Since(began).Round(time.Second))
 		stopAndStart()
-		if n := number(t, store, batchOf("stopped")); n != 80 {
-			t.Errorf("剩 %d，要 80", n)
+		docker(t, "start", stationContainer)
+		waitFor(t, "采集器没有再起来", 90*time.Second, answers("http://127.0.0.1:13133/"))
+		for name, want := range map[string]int64{"stopped": 80, "stopping": 60} {
+			if n := number(t, store, batchOf(name)); n != want {
+				t.Errorf("%s 剩 %d，要 %d", name, n, want)
+			}
 		}
 	})
 

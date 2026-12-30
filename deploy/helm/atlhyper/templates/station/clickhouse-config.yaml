@@ -66,4 +66,6 @@ data:
         </default>
       </profiles>
     </clickhouse>
+  before-stop.sh: |
+    {{- .Files.Get "files/clickhouse-before-stop.sh" | nindent 4 }}
 {{- end }}

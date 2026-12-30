@@ -159,7 +159,14 @@ func (s *Scheduler) reportResult(result *command.Result) error {
 		return s.ctx.Err() == nil && !errors.Is(err, gateway.ErrMasterRejectedIdentity) && !gateway.IsProtocolRejection(err) &&
 			!gateway.ResultRefusedForGood(err)
 	}
-	return retry.OnError(backoff, retriable, func() error { return s.reportOnce(s.ctx, result) })
+	// 看最后一次的结果，不看 OnError 回的：client-go 0.35 起，不重试的那个错是 context 取消或超时的话它回 nil，
+	// 停机时打断的回报就成了「报成了」，结果不会留着再报
+	var last error
+	_ = retry.OnError(backoff, retriable, func() error {
+		last = s.reportOnce(s.ctx, result)
+		return last
+	})
+	return last
 }
 
 // reportOnce 回报一次，有自己的超时

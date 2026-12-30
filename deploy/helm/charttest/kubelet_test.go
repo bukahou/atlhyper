@@ -111,7 +111,7 @@ func TestKubelet_OnlyCollectorHasTheToken(t *testing.T) {
 		mounted := slices.ContainsFunc(c.VolumeMounts, func(m corev1.VolumeMount) bool {
 			return m.Name == spec.Volumes[i].Name && m.MountPath == tokenDir && m.ReadOnly
 		})
-		if mounted != (c.Name == "collector") {
+		if mounted != (c.Name == "agent") {
 			t.Errorf("%s 有没有令牌 = %v", c.Name, mounted)
 		}
 	}

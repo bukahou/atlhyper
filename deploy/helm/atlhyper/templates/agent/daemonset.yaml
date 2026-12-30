@@ -5,18 +5,28 @@
 {{- $logNamespaces := .Values.agent.containerLogs.namespaces }}
 {{- $logPositions := "/var/lib/atlhyper-agent" }}
 {{- $kubelet := include "atlhyper.agentReadsKubelet" . }}
-# 每台节点一个，只采这台机器才有的数据，推给 Station：
+{{- $takesApps := include "atlhyper.agentTakesApps" . }}
+# 每台节点一个，采这台机器才有的数据{{ if $takesApps }}、收它上面的应用送来的{{ end }}，推给 Station：
 #
-#   node-exporter <──抓── collector ──OTLP/HTTP──> Station
+{{- if $nodeExporter.enabled }}
+#   节点的 /proc、/sys、文件系统 ──读──> agent ──OTLP/HTTP──> Station
+{{- else if $nodeExporter.existingAddress }}
+#   节点上已有的 node-exporter ──抓──> agent ──OTLP/HTTP──> Station
+{{- else }}
+#   agent ──OTLP/HTTP──> Station
+{{- end }}
 {{- if $kubelet }}
-#   本机的 kubelet <──抓────┘
+#   本机的 kubelet ──抓──> agent
 {{- end }}
 {{- if $logNamespaces }}
-#   容器的标准输出 <──读────┘
+#   容器的标准输出 ──读──> agent
+{{- end }}
+{{- if $takesApps }}
+#   本节点上的应用 ──OTLP──> agent（只收这台机器上来的）
 {{- end }}
 #
 {{- if $kubelet }}
-# 令牌只给 collector，只能读 kubelet 的用量（见 rbac.yaml），只连自己这台节点的。节点名与 Pod 名由 K8s 填进环境变量
+# 令牌只能读 kubelet 的用量（见 rbac.yaml），只连自己这台节点的。节点名与 Pod 名由 K8s 填进环境变量
 {{- else }}
 # 没有集群权限：不挂账号凭据，节点名与 Pod 名由 K8s 填进环境变量
 {{- end }}
@@ -31,7 +41,11 @@ spec:
     matchLabels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 8 }}
+      labels:
+        {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 8 }}
+        {{- if $takesApps }}
+        {{- include "atlhyper.takesAppsLabel" . | nindent 8 }}
+        {{- end }}
     spec:
       {{- if $kubelet }}
       serviceAccountName: {{ $name }}
@@ -43,62 +57,15 @@ spec:
       # 每台节点都要有，控制面也在内
       tolerations:
         - operator: Exists
-      # 用节点的网络与进程号空间：否则读到的是容器自己的网卡。节点上已有的 node-exporter 也要从节点的网络里才连得到
+      # 用节点的网络与进程号空间：否则读到的是容器自己的网卡。节点上已有的 node-exporter、kubelet 也要从节点的网络里才连得到
       hostNetwork: true
       {{- if $nodeExporter.enabled }}
       hostPID: true
       {{- end }}
       dnsPolicy: ClusterFirstWithHostNet # 用节点的网络时，要写明才认得集群里的 Service 名
       securityContext: {{- include "atlhyper.podSecurity" 10001 | nindent 8 }}
+      {{- if $logNamespaces }}
       initContainers:
-        - name: render-collector-config
-          image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: [render-collector-config, --role, agent, --output, /conf/collector.yaml]
-          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
-          env:
-            - name: NODE_NAME
-              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
-            {{- include "atlhyper.podIdentityEnv" . | nindent 12 }}
-            - name: POD_UID
-              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
-            - name: NODE_IP # existingAddress 里可以写 $(NODE_IP)，由 K8s 换掉；要排在用它的前面
-              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
-            {{- if $kubelet }}
-            - name: AGENT_KUBELET_PORT
-              value: {{ .Values.agent.kubelet.port | quote }}
-            {{- end }}
-            {{- if $nodeExporter.enabled }}
-            - name: AGENT_NODE_EXPORTER_ADDRESS
-              value: 127.0.0.1:{{ $ports.nodeExporter }}
-            - name: AGENT_NODE_EXPORTER_CONTAINER
-              value: node-exporter
-            {{- else if $nodeExporter.existingAddress }}
-            - name: AGENT_NODE_EXPORTER_ADDRESS
-              value: {{ $nodeExporter.existingAddress | quote }}
-            {{- end }}
-            {{- with $logNamespaces }}
-            - name: AGENT_LOG_NAMESPACES
-              value: {{ join "," . | quote }}
-            - name: AGENT_LOG_POSITION_DIR
-              value: {{ $logPositions }}
-            {{- end }}
-            - name: AGENT_COLLECTOR_HEALTH_ADDRESS
-              value: 127.0.0.1:{{ $ports.health }}
-            - name: AGENT_COLLECTOR_METRICS_ADDRESS
-              value: 127.0.0.1:{{ $ports.selfMetrics }}
-            - name: AGENT_STATION_URL
-              value: {{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}
-            # Station 收不了时节点指标与 kubelet 的用量最多攒这么久，在内存里：节点指标一次约 0.5 MiB，15 分钟约 30 MiB，kubelet 的只有几 MiB
-            - name: AGENT_BUFFER
-              value: 15m
-            {{- include "atlhyper.memoryLimiterEnv" (dict "name" "agent.collector" "values" .Values.agent.collector "default" "256Mi" "variable" "AGENT_COLLECTOR" "limit" 0.6 "spike" 0.12) | nindent 12 }}
-          volumeMounts:
-            - { name: collector-config, mountPath: /conf }
-          resources:
-            requests: { cpu: 10m, memory: 32Mi }
-            limits: { memory: 128Mi }
-        {{- if $logNamespaces }}
         # 节点上的这个目录第一次由 kubelet 建出来，归 root、别人写不进（fsGroup 对 hostPath 不起作用）：放开给采集器的组
         - name: log-position-dir
           image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
@@ -113,35 +80,14 @@ spec:
           resources:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { memory: 128Mi }
-        {{- end }}
-      # 下面的端口都在节点上，只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
+      {{- end }}
+      # 下面的端口都在节点上，{{ if $takesApps }}前两个{{ else }}都{{ end }}只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
       # 选在 30000 以下：NodePort 从 30000 起，内核给连接临时用的从 32768 起
       containers:
-        {{- if $nodeExporter.enabled }}
-        - name: node-exporter
-          image: {{ $nodeExporter.image }}
-          securityContext:
-            runAsUser: 65534
-            runAsGroup: 65534
-            {{- include "atlhyper.containerSecurity" . | nindent 12 }}
-          args:
-            - --path.procfs=/host/proc
-            - --path.sysfs=/host/sys
-            - --path.rootfs=/host/root
-            - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
-            - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
-            - --web.listen-address=127.0.0.1:{{ $ports.nodeExporter }}
-          ports:
-            - { name: metrics, containerPort: {{ $ports.nodeExporter }}, hostPort: {{ $ports.nodeExporter }}, hostIP: 127.0.0.1 }
-          volumeMounts:
-            - { name: proc, mountPath: /host/proc, readOnly: true }
-            - { name: sys, mountPath: /host/sys, readOnly: true }
-            - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
-          resources: {{- toYaml $nodeExporter.resources | nindent 12 }}
-        {{- end }}
-        - name: collector
-          image: {{ .Values.station.collector.image }}
-          args: [--config=/conf/collector.yaml]
+        - name: agent
+          image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/app/atlhyper-agent] # 与 Station 同一个镜像，里面的另一个程序
           securityContext:
             {{- if $logNamespaces }}
             runAsUser: 10001
@@ -151,7 +97,58 @@ spec:
           ports:
             - { name: health, containerPort: {{ $ports.health }}, hostPort: {{ $ports.health }}, hostIP: 127.0.0.1 }
             - { name: self-metrics, containerPort: {{ $ports.selfMetrics }}, hostPort: {{ $ports.selfMetrics }}, hostIP: 127.0.0.1 }
+            {{- if $takesApps }}
+            # 这两个听在节点的地址上：Service 要连得到。同一个局域网里别的机器也连得到，刚连上就被断开；NetworkPolicy 管不到用节点网络的 Pod
+            - { name: apps-grpc, containerPort: {{ $ports.applicationsGrpc }}, hostPort: {{ $ports.applicationsGrpc }} }
+            - { name: apps-http, containerPort: {{ $ports.applicationsHttp }}, hostPort: {{ $ports.applicationsHttp }} }
+            {{- end }}
           env:
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+            {{- include "atlhyper.podIdentityEnv" . | nindent 12 }}
+            - name: POD_UID
+              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+            - name: NODE_IP # existingAddress 里可以写 $(NODE_IP)，由 K8s 换掉；要排在用它的前面
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            {{- if $kubelet }}
+            - name: AGENT_KUBELET_PORT
+              value: {{ .Values.agent.kubelet.port | quote }}
+            {{- end }}
+            {{- if $nodeExporter.enabled }}
+            - name: AGENT_NODE_PROC
+              value: /host/proc
+            - name: AGENT_NODE_SYS
+              value: /host/sys
+            - name: AGENT_NODE_ROOT
+              value: /host/root
+            - name: AGENT_NODE_EXPORTER_CONTAINER # Station 按它找镜像标签，当成这份数据的版本
+              value: agent
+            {{- else if $nodeExporter.existingAddress }}
+            - name: AGENT_NODE_EXPORTER_ADDRESS
+              value: {{ $nodeExporter.existingAddress | quote }}
+            {{- end }}
+            {{- with $logNamespaces }}
+            - name: AGENT_LOG_NAMESPACES
+              value: {{ join "," . | quote }}
+            - name: AGENT_LOG_POSITION_DIR
+              value: {{ $logPositions }}
+            {{- end }}
+            {{- if $takesApps }}
+            - name: AGENT_APPS_GRPC_PORT
+              value: {{ $ports.applicationsGrpc | quote }}
+            - name: AGENT_APPS_HTTP_PORT
+              value: {{ $ports.applicationsHttp | quote }}
+            {{- end }}
+            - name: AGENT_COLLECTOR_HEALTH_ADDRESS
+              value: 127.0.0.1:{{ $ports.health }}
+            - name: AGENT_COLLECTOR_METRICS_ADDRESS
+              value: 127.0.0.1:{{ $ports.selfMetrics }}
+            - name: AGENT_STATION_URL
+              value: {{ include "atlhyper.stationIntake" . }}
+            # Station 收不了时节点指标与 kubelet 的用量最多攒这么久，在内存里：节点指标一次约 0.5 MiB，15 分钟约 30 MiB，kubelet 的只有几 MiB
+            - name: AGENT_BUFFER
+              value: 15m
+            {{- include "atlhyper.memoryLimiterEnv" (dict "name" "agent.collector" "values" .Values.agent.collector "default" "512Mi" "variable" "AGENT_COLLECTOR" "limit" 0.6 "spike" 0.12) | nindent 12 }}
             {{- /* 比别处的九成低：上限小，Go 堆以外的部分占得多 */}}
             {{- with ((.Values.agent.collector.resources).limits).memory }}
             - name: GOMEMLIMIT
@@ -159,8 +156,13 @@ spec:
             {{- end }}
             - name: GOMAXPROCS
               valueFrom: { resourceFieldRef: { resource: limits.cpu } }
+          {{- if or $nodeExporter.enabled $kubelet $logNamespaces }}
           volumeMounts:
-            - { name: collector-config, mountPath: /conf, readOnly: true }
+            {{- if $nodeExporter.enabled }}
+            - { name: proc, mountPath: /host/proc, readOnly: true }
+            - { name: sys, mountPath: /host/sys, readOnly: true }
+            - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
+            {{- end }}
             {{- if $kubelet }}
             - { name: kubelet-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
             {{- end }}
@@ -168,6 +170,7 @@ spec:
             - { name: pod-logs, mountPath: /var/log/pods, readOnly: true }
             - { name: log-positions, mountPath: {{ $logPositions }} }
             {{- end }}
+          {{- end }}
           # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
           livenessProbe:
             httpGet: { host: 127.0.0.1, path: /, port: {{ $ports.health }} }
@@ -177,11 +180,10 @@ spec:
             httpGet: { host: 127.0.0.1, path: /, port: {{ $ports.health }} }
             periodSeconds: 10
           resources: {{- toYaml .Values.agent.collector.resources | nindent 12 }}
+      {{- if or $nodeExporter.enabled $kubelet $logNamespaces }}
       volumes:
-        - name: collector-config
-          emptyDir: {}
         {{- if $kubelet }}
-        # 自动挂载会给每个容器都挂一份，所以关掉，这里只写采集器要的：令牌与集群的 CA
+        # 自动挂载会给每个容器都挂一份（准备步骤也有），所以关掉，这里只写 agent 要的：令牌与集群的 CA
         - name: kubelet-token
           projected:
             sources:
@@ -200,4 +202,5 @@ spec:
         - name: log-positions
           hostPath: { path: {{ $logPositions }}/{{ .Release.Namespace }}_{{ .Release.Name }}, type: DirectoryOrCreate }
         {{- end }}
+      {{- end }}
 {{- end }}

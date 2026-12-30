@@ -110,18 +110,25 @@ jobs:
               - 'model_v3/**'
               - 'deploy/docker/**'
               - '.github/workflows/release.yml'
-            # Station 的壳就是 atlhyper_agent_v2，它改了 Station 也要重新构建
+            # Station 的壳就是 atlhyper_agent_v2，每台节点上的 Agent（atlhyper_agent）也装在这个镜像里：它们改了 Station 也要重新构建
             station:
               - *shared
               - 'atlhyper_station/**'
               - 'cmd/atlhyper_station/**'
+              - 'atlhyper_agent/**'
+              - 'cmd/atlhyper_agent/**'
               - 'atlhyper_agent_v2/**'
               - 'cmd/atlhyper_agent_v2/**'
+            # 主控的镜像里带着外面的机器用的程序（cmd/atlhyper_agent）：它用到的改了，主控也要重新构建
             controller:
               - *shared
               - 'atlhyper_master_v2/**'
               - 'cmd/atlhyper_master_v2/**'
               - 'atlhyper_web/**'
+              - 'atlhyper_agent/**'
+              - 'cmd/atlhyper_agent/**'
+              - 'atlhyper_station/**'
+              - 'atlhyper_agent_v2/**'
 
       - name: Decide components & tags
         id: pack
@@ -177,11 +184,26 @@ jobs:
 
       - name: Short SHA
         id: sha
-        run: echo "sha7=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "sha7=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "built=$(git show --no-patch --format=%ct "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
+      # 外面的机器用的 Agent 由主控的镜像带着，构建时签名：机器只换成签过的。没有这枚 secret 时照常构建、发布，只是这一版不能从网页更新。
+      # 怎么生成、放哪里见 tools/agentrelease
+      - name: Signing key of the Agent for machines
+        if: matrix.service == 'controller'
+        env:
+          HAS_KEY: ${{ secrets.AGENT_SIGNING_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != true ]; then
+            echo "::notice::没有 AGENT_SIGNING_KEY：这一版的 Agent 没有签名，外面的机器不能从网页更新。生成钥匙的办法见 tools/agentrelease/main.go"
+          fi
 
       - name: Build & push by digest
         id: build
         uses: docker/build-push-action@v6
+        env:
+          AGENT_SIGNING_KEY: ${{ matrix.service == 'controller' && secrets.AGENT_SIGNING_KEY || '' }}
         with:
           context: . # 构建上下文是仓库根（Dockerfile 里 COPY 的路径都相对仓库根）
           file: deploy/docker/Dockerfile.${{ matrix.service }}
@@ -189,6 +211,9 @@ jobs:
           build-args: |
             VERSION=${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
             COMMIT=${{ github.sha }}
+            ${{ matrix.service == 'controller' && format('BUILT={0}', steps.sha.outputs.built) || '' }}
+            ${{ matrix.service == 'controller' && format('SIGNED={0}', secrets.AGENT_SIGNING_KEY != '') || '' }}
+          secret-envs: ${{ matrix.service == 'controller' && 'agent_signing_key=AGENT_SIGNING_KEY' || '' }}
           platforms: linux/${{ matrix.arch }}
           provenance: false # 关掉 attestation，否则 manifest 里会混进非架构条目
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

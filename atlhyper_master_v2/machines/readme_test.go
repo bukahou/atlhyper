@@ -8,10 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/model_v3/machine"
 )
 
-// 说明书里说装了什么版本、要多少空闲、多久算没有声音、几条命令怎么写，与脚本、与这里的一样
+// 说明书里说内存最多多少、要多少空闲、多久算没有声音、几条命令怎么写，与脚本、与这里的一样
 func TestREADME_MatchesInstaller(t *testing.T) {
 	script := string(InstallScript())
 	setting := func(name string) string {
@@ -22,11 +23,11 @@ func TestREADME_MatchesInstaller(t *testing.T) {
 		return m[1]
 	}
 	facts := []string{
-		"node_exporter " + setting("NODE_EXPORTER_VERSION"), "OpenTelemetry Collector " + setting("COLLECTOR_VERSION"), setting("NEEDED_MB") + " MB", setting("NEEDED_DOCKER_MB") + " MB",
+		setting("NEEDED_MB") + " MB", setting("NEEDED_DOCKER_MB") + " MB", setting("NEEDED_APPS_MB") + " MB", fmt.Sprintf("%d MB", machineconfig.ServiceMemoryMiB), "`" + setting("AGENT_USER") + "`",
 		"curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh && sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_",
-		"sudo sh atlhyper-machine.sh --remove", "sudo sh atlhyper-machine.sh --update", setting("RUN_COMMAND") + " sync-orders -- ", "sudo atlhyper-run --allow <",
+		"sudo sh atlhyper-machine.sh --remove", "sudo sh atlhyper-machine.sh --update", "`--no-remote-updates`", "`--remote-updates`", setting("RUN_COMMAND") + " sync-orders -- ", "sudo atlhyper-run --allow <",
 		// 接应用：端口、每分钟的上限、最多几个服务、存多少
-		"OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318", "http://host.docker.internal:4318", "14318", "24317", fmt.Sprintf("%d MB", machine.MaxAppTraceBytesPerMinute>>20), "50", fmt.Sprintf("%d MB", maxStoredApps>>20), machine.OutsideNamespace,
+		"OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318", "http://host.docker.internal:4318", "14318", "24317", fmt.Sprintf("%d MB", machine.MaxAppTraceBytesPerMinute>>20), "50", fmt.Sprintf("%d MB", machineconfig.MaxStoredApps>>20), machine.OutsideNamespace,
 	}
 	minutes := map[string]string{"README.md": "After %d minutes", "docs/static/readme/README_zh.md": "满 %d 分钟", "docs/static/readme/README_ja.md": "%d 分たつと"}
 	for path, silent := range minutes {

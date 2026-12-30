@@ -8,7 +8,7 @@ import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { infraData } from "./data/infra";
 import { machine, machineDetail, machineList, machineLogs, machines, MACHINE_TOKEN, SILENT, WITH_DOCKER } from "./data/machines";
-import { ago, NOW } from "./data/time";
+import { ago, MINUTE, NOW } from "./data/time";
 import { addProbe } from "./support/page-checks";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
@@ -129,7 +129,8 @@ for (const language of ["zh", "ja", "en"] as const) {
         backend.on(UPDATE, () => undefined as never);
         await dialog.locator("textarea").fill("/var/log/a.log");
         await dialog.getByRole("button", { name: s.collect.save, exact: true }).click();
-        await expect(command(page)).toHaveText(updateCommand(new URL(page.url()).origin));
+        await expect(dialog).toContainText(fill(s.collect.switching, { name: "backup-01" })); // 它自己会换上，不给命令
+        await expect(command(page)).toHaveCount(0);
         expect(backend.callsTo(UPDATE).at(-1)?.body).toEqual({ collect: { logs: "warning", docker: true, apps: false, files: ["/var/log/a.log"] } });
         expect(await layoutOf(page)).toEqual(CLEAN);
         await dialog.locator("footer").getByRole("button", { name: t.ui.common.close }).click();
@@ -298,8 +299,8 @@ test("详情：没有声音时说清楚，没有封锁这一类节点的操作�
   await expect(table(page, s.page.silencesTitle)).toContainText(s.page.ongoing);
   await expect(table(page, s.page.silencesTitle)).toContainText("23 分钟");
   await expect(page.getByText(/封锁|排空|驱逐/)).toHaveCount(0);
-  // 改过收什么、还没再跑一次命令：给出命令；读不了的写清是哪一样
-  await expect(page.getByText(fill(s.collect.outdatedLine, { name: SILENT }))).toBeVisible();
+  // 要多给权限的：给出命令；读不了的写清是哪一样
+  await expect(page.getByText(fill(s.collect.permission, { name: SILENT }))).toBeVisible();
   await expect(page.locator("code.token").filter({ hasText: "--update" })).toBeVisible();
   await app.open(paths.machine("report-vm"));
   await expect(page.getByText(s.collect.unread.docker.missing)).toBeVisible();
@@ -307,6 +308,95 @@ test("详情：没有声音时说清楚，没有封锁这一类节点的操作�
   await expect(page.getByText(/48,210/)).toBeVisible(); // 日志写得太多、没存下来的
   await app.open(paths.machine("nobody"));
   await expect(page.getByText(fill(s.page.notFound, { name: "nobody" }))).toBeVisible();
+});
+
+test("改收什么：装着现在的程序的自己换上，不给命令；早先那种装法的给一条命令，换过来的好处也说清", async ({ page, app, backend, t }) => {
+  const s = t.ui.machines.collect;
+  const NAME = "backup-01";
+  await addProbe(page);
+  const command = page.locator("code.token").filter({ hasText: "--update" });
+  const show = async (over: Parameters<typeof machine>[1]) => {
+    const one = machine(NAME, over);
+    backend.on(LIST, () => machineList([one]));
+    backend.on(ONE, () => machineDetail(one));
+    await app.open(paths.machine(NAME));
+  };
+  const change = async () => {
+    await page.getByRole("button", { name: s.menu }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: s.save }).click();
+  };
+  backend.on("PUT /api/v2/machines/{id}", () => undefined);
+
+  await show({});
+  await change();
+  await expect(page.getByRole("dialog").getByText(fill(s.switching, { name: NAME }))).toBeVisible();
+  await expect(command).toHaveCount(0);
+
+  await show({ switching: true });
+  await expect(page.getByText(fill(s.switchingLine, { name: NAME }))).toBeVisible();
+  await expect(command).toHaveCount(0);
+
+  await show({ officialPrograms: true, followsChanges: false });
+  await expect(page.getByText(fill(s.officialPrograms, { name: NAME }))).toBeVisible();
+  await expect(command).toHaveText(updateCommand(new URL(page.url()).origin));
+  expect(await layoutOf(page)).toEqual(CLEAN);
+  await change();
+  await expect(page.getByRole("dialog").getByText(fill(s.rerun, { name: NAME }))).toBeVisible();
+
+  await show({ officialPrograms: true, followsChanges: false, outdated: true });
+  await expect(page.getByText(fill(s.outdatedLine, { name: NAME }))).toBeVisible();
+  await expect(page.getByText(fill(s.officialPrograms, { name: NAME }))).toHaveCount(0);
+});
+
+test("上面的 Agent：是哪一版、有没有新的；更新一台、更新全部、自动更新；没有换成的说为什么", async ({ page, app, backend, t }) => {
+  const p = t.ui.machines.program;
+  const old = (over: object = {}) => ({ version: "dev-1111111", state: "web" as const, why: "" as const, canUpdate: true, update: null, ...over });
+  const attempt = (phase: "replacing" | "failed", reason: "" | "not_reaching") => ({ version: "dev-2b7c1d0", from: "dev-1111111", phase, reason, by: "Admin", auto: false, askedAt: ago(5 * MINUTE), phaseAt: ago(4 * MINUTE) });
+  let rows = [machine("backup-01", { program: old() }), machine("report-vm", { program: old({ canUpdate: false, update: attempt("failed", "not_reaching") }) }), machine("build-box"), machine("edge-vm", { program: old({ state: "by_command", why: "turned_off", canUpdate: false }) })];
+  const asked: string[] = [];
+  let auto = false;
+  backend.on(LIST, () => machineList(rows, { updates: { ...machineList(rows).updates, auto, stoppedBy: ["report-vm"] } }));
+  backend.on(ONE, ({ params }) => machineDetail(rows.find((m) => m.id === params.id) ?? rows[0]));
+  backend.on("POST /api/v2/machines/{id}/program/update", ({ params }) => {
+    asked.push(params.id);
+    rows = rows.map((m) => (m.id === params.id ? { ...m, program: old({ canUpdate: false, update: attempt("replacing", "") }) } : m));
+    return undefined;
+  });
+  backend.on("POST /api/v2/machines/programs/update", () => {
+    asked.push("all");
+    return { queued: 1 };
+  });
+  backend.on("PUT /api/v2/machines/programs/auto-update", ({ body }) => {
+    auto = body.enabled;
+    return undefined;
+  });
+  await addProbe(page);
+  await app.open(paths.settings("clusters"));
+  const card = page.locator(".card").filter({ has: table(page, t.ui.machines.settings.title) });
+  const row = (name: string) => table(page, t.ui.machines.settings.title).getByRole("row").filter({ hasText: name });
+  await expect(card).toContainText("dev-2b7c1d0");
+  await expect(row("build-box")).toContainText(p.state.current);
+  await expect(row("report-vm")).toContainText(fill(p.phase.failed, { version: "dev-2b7c1d0", from: "dev-1111111" }));
+  await expect(card).toContainText(fill(p.stopped, { names: "report-vm" }));
+  expect(await layoutOf(page)).toEqual(CLEAN);
+  await card.getByRole("switch", { name: p.auto }).click();
+  await expect(card.getByRole("switch", { name: p.auto })).toHaveAttribute("aria-checked", "true");
+  await card.getByRole("button", { name: fill(p.updateAll, { n: 1 }) }).click();
+  await page.getByRole("dialog").getByRole("button", { name: p.all.confirm }).click();
+  await expect.poll(() => asked).toEqual(["all"]);
+
+  await app.open(paths.machine("backup-01"));
+  await page.getByRole("button", { name: p.update, exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText(p.body);
+  await page.getByRole("dialog").getByRole("button", { name: p.one.confirm }).click();
+  await expect.poll(() => asked).toEqual(["all", "m-backup-01"]);
+  await expect(page.locator("main")).toContainText(fill(p.phase.replacing, { version: "dev-2b7c1d0" }));
+
+  await app.open(paths.machine("report-vm"));
+  await expect(page.locator("main")).toContainText(p.reason.not_reaching);
+  await app.open(paths.machine("edge-vm"));
+  await expect(page.locator("main")).toContainText(fill(p.why.turned_off, { name: "edge-vm", version: "dev-2b7c1d0" }));
+  await expect(page.locator("main")).toContainText("--update");
 });
 
 test("最早那一版装的：说清要再跑一次命令才看得到脚本，命令给出来", async ({ page, app, backend, t }) => {

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// layout 节点指标、kubelet 的用量、容器日志各有各的管道，给了哪样就有哪样，至少有一样；集群名由 Station 统一写
+// layout 节点指标、kubelet 的用量、容器日志、应用送来的各有各的管道，给了哪样就有哪样，至少有一样；集群名由 Station 统一写
 func (p AgentParams) layout() config {
 	metricsHost, metricsPort := splitAddress(p.MetricsAddress)
 	c := config{
@@ -21,7 +21,7 @@ func (p AgentParams) layout() config {
 		},
 	}
 	var scrapes int // Station 收不了的这段时间里一共抓几次，每次是一批
-	if p.NodeExporter.Address != "" {
+	if p.NodeExporter.given() {
 		addNodeMetrics(&c, p)
 		scrapes += scrapesWithin(p.Buffer, nodeScrapeInterval)
 	}
@@ -29,25 +29,53 @@ func (p AgentParams) layout() config {
 		addOwnKubelet(&c, p)
 		scrapes += kubeletScrapes(p.Buffer)
 	}
-	logMemory := p.Memory
+	memory := p.memory()
 	if scrapes > 0 {
-		c.Processors[processorMemory] = limitMemory(p.Memory)
+		c.Processors[processorMemory] = limitMemory(memory.node)
 		c.Exporters[exporterStation] = sendToStation(p.StationURL, scrapes)
-		logMemory = logMemory.twoThirds()
 	}
 	if len(p.Logs.Namespaces) > 0 {
-		c.Processors[processorMemoryLogs] = limitMemory(logMemory)
+		c.Processors[processorMemoryLogs] = limitMemory(memory.logs)
 		addContainerLogs(&c, p)
+	}
+	if p.Apps.given() {
+		addApps(&c, p, memory)
 	}
 	return c
 }
 
-// addNodeMetrics 抓一次就是一批，不用再攒
+// receiverNodeMetrics 在进程里读这台机器，只有我们自己的 Agent 里有这个部件（atlhyper_agent/nodemetrics），官方的采集器不认识
+const receiverNodeMetrics = "node_metrics"
+
+// readNode 它的设置。读到的由它写成与抓 node_exporter（nodeExporterScrape）一样的样子
+type readNode struct {
+	Interval string        `json:"collection_interval"`
+	Job      string        `json:"job"`
+	NodeName string        `json:"node_name"`
+	Paths    readNodePaths `json:"paths"`
+}
+
+type readNodePaths struct {
+	Proc string `json:"proc"`
+	Sys  string `json:"sys"`
+	Root string `json:"root"`
+}
+
+// addNodeMetrics 读一次、抓一次都是一批，不用再攒
 func addNodeMetrics(c *config, p AgentParams) {
-	c.Receivers[receiverPrometheus] = scrape(nodeExporterScrape(p.NodeExporter.Address, p.NodeName))
+	receiver := receiverPrometheus
+	if files := p.NodeExporter.Files; files.given() {
+		receiver = receiverNodeMetrics
+		c.Receivers[receiver] = readNode{
+			Interval: shortDuration(nodeScrapeInterval), Job: nodeExporterJob, NodeName: literal(p.NodeName),
+			Paths: readNodePaths{Proc: literal(files.Proc), Sys: literal(files.Sys), Root: literal(files.Root)},
+		}
+	} else {
+		c.Receivers[receiver] = scrape(nodeExporterScrape(p.NodeExporter.Address, p.NodeName))
+	}
 	c.Processors[processorOwnPod] = stampOwnPod(p)
 	c.Service.Pipelines["metrics"] = pipeline{
-		Receivers:  []string{receiverPrometheus},
+		Receivers:  []string{receiver},
 		Processors: []string{processorMemory, processorOwnPod},
 		Exporters:  []string{exporterStation},
 	}

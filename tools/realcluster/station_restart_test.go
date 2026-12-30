@@ -31,7 +31,7 @@ func askStore(t *testing.T, query string) int {
 }
 
 // stationRestart 正常重启 Station 的 Pod：重启之前收到的一条不少。新到的先在 ClickHouse 的内存里，
-// 各容器的停前钩子与先后都对，才来得及落盘
+// ClickHouse 停之前要先落完（安装包的 files/clickhouse-before-stop.sh）
 func stationRestart(t *testing.T) {
 	held := memorytables.HeldRowsQuery
 	eventually(t, 2*time.Minute, func() error {
@@ -50,11 +50,14 @@ func stationRestart(t *testing.T) {
 	stopping := time.Now()
 	kubectl(t, "delete", "pod", "--namespace", "atlhyper", "--selector", stationPods, "--wait=true")
 	stopped := time.Since(stopping)
-	if stopped > 35*time.Second { // 停前钩子等满了才放弃：没有认出已经落完了
+	if stopped > 35*time.Second { // 停前钩子等满了才放弃：没有认出采集器已经退了
 		t.Errorf("停下来用了 %s", stopped.Round(time.Second))
 	}
 	kubectl(t, "wait", "pod", "--namespace", "atlhyper", "--selector", stationPods, "--for=condition=Ready", "--timeout=5m")
 	t.Logf("重启之前内存里有 %d 行，停下来用了 %s", inMemory, stopped.Round(time.Second))
+	if failed := kubectl(t, "get", "events", "--namespace", "atlhyper", "--field-selector", "reason=FailedPreStopHook", "--output", "jsonpath={.items[*].message}"); failed != "" {
+		t.Errorf("停前钩子没有做完：%s", failed)
+	}
 	for query, before := range counts {
 		if after := askStore(t, query); before == 0 || after < before {
 			t.Errorf("重启之前 %d，之后 %d：%s", before, after, query)

@@ -69,6 +69,11 @@ func reported(err error) map[string]string {
 // 每一个旧名字：要么现在还是这个名字，要么写了就失败、说出新名字，而且新名字真的有；去掉了的（页面单独一份时的那几项）说不用写了。⛔ 不能当没写
 func TestRenamed_EveryOldNameSaysTheNewOne(t *testing.T) {
 	current := readValues(t, filepath.Join(chartDir, "values.yaml"))
+	gone := [][2]string{ // 去掉了的，与说的原因
+		{"web.", "the web UI is part of the Master now"},
+		{"nodeExporter.image.", "the Agent reads the node itself"},
+		{"nodeExporter.resources.", "use agent.collector.resources for all of it"},
+	}
 	renamed := 0
 	for _, old := range leafPaths("", readValues(t, oldDefaults)) {
 		if hasValue(current, strings.Split(old, ".")) {
@@ -81,8 +86,8 @@ func TestRenamed_EveryOldNameSaysTheNewOne(t *testing.T) {
 			continue
 		}
 		now := reported(err)[old]
-		if strings.HasPrefix(old, "web.") {
-			if now != "none" || !strings.Contains(err.Error(), "the web UI is part of the Master now") {
+		if i := slices.IndexFunc(gone, func(g [2]string) bool { return strings.HasPrefix(old+".", g[0]) }); i >= 0 {
+			if now != "none" || !strings.Contains(err.Error(), gone[i][1]) {
 				t.Errorf("%s 不用了，应当说清楚：%v", old, err)
 			}
 			continue
@@ -150,9 +155,27 @@ func TestRenamed_ReuseValuesFromOldVersion(t *testing.T) {
 	if err == nil {
 		t.Fatal("应当失败")
 	}
-	for _, want := range []string{"controller.timezone -> master.timezone", "nodeExporter.image -> agent.nodeExporter.image", "nodeExporter.existingService.name -> agent.nodeExporter.existingAddress", "web.imageTag -> none", "--reuse-values", "helm get values", "-o yaml"} {
+	for _, want := range []string{"controller.timezone -> master.timezone", "nodeExporter.image -> none", "nodeExporter.existingService.name -> agent.nodeExporter.existingAddress", "web.imageTag -> none", "--reuse-values", "helm get values", "-o yaml"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("没有说 %q：%v", want, err)
 		}
 	}
+}
+
+// v3 之后又去掉的：自带的 node_exporter 没有了，带着它的镜像、端口、上限升级时说清楚；同一段里还在用的照常
+func TestRemoved_BundledNodeExporter(t *testing.T) {
+	for old, why := range map[string]string{
+		"agent.nodeExporter.image=example.com/node-exporter:v1": "the Agent reads the node itself",
+		"agent.nodeExporter.resources.limits.memory=64Mi":       "use agent.collector.resources for all of it",
+		"agent.ports.nodeExporter=19200":                        "without opening a port",
+	} {
+		_, err := render{set: []string{"secrets.existingSecret=s", old}}.run(t)
+		name, _, _ := strings.Cut(old, "=")
+		if err == nil {
+			t.Errorf("%s 不用了，写了却没有失败", name)
+		} else if reported(err)[name] != "none" || !strings.Contains(err.Error(), why) {
+			t.Errorf("%s 没有说清楚：%v", name, err)
+		}
+	}
+	mustRender(t, render{set: []string{"secrets.existingSecret=s", "agent.nodeExporter.enabled=false", "agent.nodeExporter.existingAddress=127.0.0.1:9100", "agent.ports.health=19233"}})
 }

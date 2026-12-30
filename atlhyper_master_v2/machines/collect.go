@@ -9,15 +9,17 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"AtlHyper/model_v3/machine"
 )
 
 // LogLevel 系统日志收到哪一级
 type LogLevel string
 
 const (
-	LogsWarning LogLevel = "warning" // 警告以上
-	LogsAll     LogLevel = "all"
-	LogsOff     LogLevel = "off"
+	LogsWarning LogLevel = machine.LogsWarning // 警告以上
+	LogsAll     LogLevel = machine.LogsAll
+	LogsOff     LogLevel = machine.LogsOff
 )
 
 // 另外的日志文件：最多几条、每条最多多长。一条可以是一批文件（带 *）
@@ -116,18 +118,7 @@ func (c Collect) revision() string {
 	return hex.EncodeToString(h.Sum(nil)[:8])
 }
 
-// plan 给安装脚本看的几行「键=值」
-func (c Collect) plan() string {
-	var b strings.Builder
-	b.WriteString("revision=" + c.revision() + "\nlogs=" + string(c.Logs) + "\n")
-	if c.Docker {
-		b.WriteString("docker=true\n")
-	}
-	if c.Apps {
-		b.WriteString("apps=true\n")
-	}
-	for _, f := range c.Files {
-		b.WriteString("file=" + f + "\n")
-	}
-	return b.String()
+// plan 给安装脚本与机器上的 Agent 看的
+func (c Collect) plan() machine.Plan {
+	return machine.Plan{Revision: c.revision(), Logs: string(c.Logs), Docker: c.Docker, Apps: c.Apps, Files: c.Files}
 }

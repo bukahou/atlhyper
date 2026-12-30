@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/model_v3/agentproto"
 )
 
@@ -15,11 +16,11 @@ type Intake interface {
 	Receive(ctx context.Context, m Machine, up Upload) UploadResult
 	// StationReady 这个集群的 Station 现在在不在取
 	StationReady(clusterID string) bool
-	// CollectPlan 这台机器上收什么，几行「键=值」，给安装脚本看
+	// CollectPlan 这台机器上收什么（machine.Plan），给安装脚本与机器上的 Agent 看
 	CollectPlan(m Machine) string
-	// CollectorConfig 这台机器上采集器的配置（YAML），里面没有令牌
-	CollectorConfig(m Machine, part ConfigPart) ([]byte, error)
-	// NoteInstalled 安装脚本装完之后送回来的几行
+	// CollectorConfig 早先装着官方采集器的机器要的配置（YAML），里面没有令牌
+	CollectorConfig(m Machine, part machineconfig.OfficialPart) ([]byte, error)
+	// NoteInstalled 机器上现在怎样（machine.Report）
 	NoteInstalled(ctx context.Context, m Machine, report string) error
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-/** 改一台收什么；存好之后给一条要在那台机器上再跑一次的命令（不带令牌：它用自己存着的） */
+/** 改一台收什么；存好之后说它自己会换上；早先那种装法的，给一条要在那台机器上再跑一次的命令（不带令牌：它用自己存着的） */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Machine } from "@/api/machines";
@@ -25,8 +25,8 @@ export function CollectModal({ machine: m, clusterId, onClose }: { machine: Mach
   if (save.isSuccess) {
     return (
       <Modal title={fill(s.savedTitle, { name: m.name })} onClose={onClose} footer={<Btn onClick={onClose}>{t.ui.common.close}</Btn>}>
-        <p className="sm">{fill(s.rerun, { name: m.name })}</p>
-        <RerunCommand publicUrl={publicUrl ?? ""} />
+        <p className="sm">{fill(m.followsChanges ? s.switching : s.rerun, { name: m.name })}</p>
+        {!m.followsChanges && <RerunCommand publicUrl={publicUrl ?? ""} />}
       </Modal>
     );
   }

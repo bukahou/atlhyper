@@ -146,7 +146,7 @@ func TestSize_OwnValuesWin(t *testing.T) {
 	}
 	standard := mustRender(t, render{set: []string{"secrets.existingSecret=own"}})
 	small := mustRender(t, render{set: []string{"secrets.existingSecret=own", "size=small"}})
-	for _, c := range [][2]string{{"controller", "controller"}, {"station", "station"}, {"station", "collector"}, {"station", "clickhouse"}, {"agent", "node-exporter"}, {"agent", "collector"}} {
+	for _, c := range [][2]string{{"controller", "controller"}, {"station", "station"}, {"station", "collector"}, {"station", "clickhouse"}, {"agent", "agent"}} {
 		a, b := containerOf(t, standard, c[0], c[1]).Resources, containerOf(t, small, c[0], c[1]).Resources
 		if a.Requests.Memory().Cmp(*b.Requests.Memory()) < 0 || a.Limits.Memory().Cmp(*b.Limits.Memory()) <= 0 {
 			t.Errorf("%s/%s 没有变小（模板里标准那一档与 values.yaml 不一样时就认不出是没改过）：%+v → %+v", c[0], c[1], a, b)

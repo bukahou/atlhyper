@@ -65,11 +65,10 @@ func (c *check) appNamespaces() []string {
 
 // otlpEndpoint 应用把数据发到哪里：我们自己命名空间里开着 4317 的那个 Service
 func (c *check) otlpEndpoint() string {
-	const port = 4317
 	for i := range c.Snapshot.Services {
 		s := &c.Snapshot.Services[i]
-		if s.Summary.Namespace == c.Snapshot.AgentNamespace && slices.ContainsFunc(s.Ports, func(p cluster.ServicePort) bool { return p.Port == port }) {
-			return fmt.Sprintf("OTEL_EXPORTER_OTLP_ENDPOINT=http://%s.%s.svc:%d", s.Summary.Name, s.Summary.Namespace, port)
+		if s.Summary.Namespace == c.Snapshot.AgentNamespace && takesOTLP(s) {
+			return fmt.Sprintf("OTEL_EXPORTER_OTLP_ENDPOINT=http://%s.%s.svc:%d", s.Summary.Name, s.Summary.Namespace, otlpPort)
 		}
 	}
 	return ""

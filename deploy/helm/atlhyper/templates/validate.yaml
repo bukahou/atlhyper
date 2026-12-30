@@ -15,13 +15,13 @@
 {{- if and .Values.agent.nodeExporter.enabled .Values.agent.nodeExporter.existingAddress }}
 {{- fail "agent.nodeExporter.existingAddress is set while agent.nodeExporter.enabled is true: set agent.nodeExporter.enabled=false to use the existing one" }}
 {{- end }}
-{{- /* 只比用得上的端口：自带的 node-exporter 不装时，给它的那个空着 */}}
 {{- if include "atlhyper.hasAgent" . }}
 {{- $ports := .Values.agent.ports }}
 {{- $used := list (list "agent.ports.health" $ports.health) (list "agent.ports.selfMetrics" $ports.selfMetrics) }}
-{{- if .Values.agent.nodeExporter.enabled }}
-{{- $used = prepend $used (list "agent.ports.nodeExporter" $ports.nodeExporter) }}
-{{- else if .Values.agent.nodeExporter.existingAddress }}
+{{- if include "atlhyper.agentTakesApps" . }}
+{{- $used = concat $used (list (list "agent.ports.applicationsGrpc" $ports.applicationsGrpc) (list "agent.ports.applicationsHttp" $ports.applicationsHttp)) }}
+{{- end }}
+{{- if .Values.agent.nodeExporter.existingAddress }}
 {{- $used = prepend $used (list "agent.nodeExporter.existingAddress" (regexFind "[0-9]+$" .Values.agent.nodeExporter.existingAddress)) }}
 {{- end }}
 {{- $taken := dict }}

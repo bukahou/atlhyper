@@ -19,6 +19,8 @@ type k8sAttributes struct {
 	AuthType       string           `json:"auth_type"`
 	Extract        k8sExtract       `json:"extract"`
 	PodAssociation []podAssociation `json:"pod_association"`
+	WaitForPods    bool             `json:"wait_for_metadata"`
+	WaitAtMost     string           `json:"wait_for_metadata_timeout"`
 }
 
 type k8sExtract struct {
@@ -37,11 +39,17 @@ type associationSource struct {
 
 const attributeImageTag = "container.image.tag"
 
+// waitForPods 比采集器的启动探针肯等的（安装包里 2 秒一次、60 次）短
+const waitForPods = time.Minute
+
 // attachPodInfo 按来源的 Pod 给数据带上 K8s 的名字。
 //
 //   - 对 Pod 的办法依次是：数据自己带的 Pod UID、命名空间加 Pod 名、只有 Pod 名、Pod IP、连过来的地址。哪一种的几项都有值就按它对，
 //     对不上也不再试下一种。只有名字的排在后面：两个命名空间里可以有同名的 Pod（StatefulSet 常见）。
+//     经本节点的 Agent 转来的，由 rememberOwnPlace 把送来的那个地址放在 Pod IP 上。
 //     最后一种要在排队攒批（见 storeInClickHouse）之前，之后就没有连接了；认出来的可能是客户自己的采集器，见 forwarded.go。
+//   - 刚启动时先等 Pod 的名单读完再收数据：Station 重启之后，各台 Agent 替应用攒着的会一下子涌进来，而不等的话，
+//     名单读完之前到的都说不出是哪个 Pod。等不到（K8s 的接口连不上）就退出、由 K8s 再起，那段时间数据还在 Agent 手里。
 //   - ⛔ 不加 filter.node_from_env_var：那是每台节点一个采集器时的写法，只有一个时加了就只认得自己那台节点上的 Pod。
 //   - 三种工作负载的名字都要：Agent 认服务落在哪，是按工作负载对 K8s 对象的。
 func attachPodInfo() k8sAttributes {
@@ -60,6 +68,8 @@ func attachPodInfo() k8sAttributes {
 			byAttributes("k8s.pod.ip"),
 			{Sources: []associationSource{{From: "connection"}}},
 		},
+		WaitForPods: true,
+		WaitAtMost:  shortDuration(waitForPods),
 	}
 }
 

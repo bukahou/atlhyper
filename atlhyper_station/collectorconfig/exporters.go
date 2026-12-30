@@ -27,10 +27,11 @@ type retryPolicy struct {
 	MaxElapsedTime  string `json:"max_elapsed_time"`
 }
 
-// sendingQueue 排队的单位是批：收到几批就占几格
+// sendingQueue 排队的单位不写时是批：收到几批就占几格
 type sendingQueue struct {
-	Size      int `json:"queue_size"`
-	Consumers int `json:"num_consumers"`
+	Sizer     string `json:"sizer,omitempty"`
+	Size      int    `json:"queue_size"`
+	Consumers int    `json:"num_consumers"`
 }
 
 // writingQueue 等着写进库的：先排队，再从队里攒成批。排队按条数算，因为应用一次发来的有多有少

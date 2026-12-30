@@ -1,6 +1,6 @@
 "use client";
 
-/** 要收却没有收到的，都在这里说：改过收什么还没再跑一次命令（管得了的人给出命令），装的时候读不了的各样，与日志写得太多没存下来的；都好时不占地方 */
+/** 要收却没有收到的，都在这里说：要再跑一次命令的（管得了的人给出命令），刚改过、它还没有换上的，读不了的各样，与日志写得太多没存下来的；都好时不占地方 */
 import type { Machine, MachineDetail, MachineList } from "@/api/machines";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
@@ -15,14 +15,22 @@ export function CollectNotes({ machine: m, list, drop }: { machine: Machine; lis
   const s = t.ui.machines.collect;
   const canManage = useCan()("clusters.manage");
   const unread = unreadTexts(m, t);
-  if (!m.outdated && unread.length === 0 && !drop) return null;
+  if (!m.outdated && !m.switching && !m.officialPrograms && unread.length === 0 && !drop) return null;
+  const why = m.oldInstall ? s.oldInstall : m.officialPrograms ? s.outdatedLine : s.permission;
   return (
     <Card className="c12">
       <CardBody>
         {m.outdated && (
           <>
-            <Note tone="warn">{fill(m.oldInstall ? s.oldInstall : s.outdatedLine, { name: m.name })}</Note>
+            <Note tone="warn">{fill(why, { name: m.name })}</Note>
             {canManage ? <RerunCommand publicUrl={list?.publicUrl ?? ""} /> : <p className="sm mut">{s.askCommand}</p>}
+          </>
+        )}
+        {m.switching && <Note>{fill(s.switchingLine, { name: m.name })}</Note>}
+        {m.officialPrograms && !m.outdated && canManage && (
+          <>
+            <Note>{fill(s.officialPrograms, { name: m.name })}</Note>
+            <RerunCommand publicUrl={list?.publicUrl ?? ""} />
           </>
         )}
         {unread.map((text) => <Note key={text} tone="warn">{text}</Note>)}

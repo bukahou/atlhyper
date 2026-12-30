@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
@@ -27,8 +28,11 @@ func (c *slowRows) Query(ctx context.Context, q string, args ...any) (sdk.Rows, 
 	return c.cannedRows.Query(ctx, q, args...)
 }
 
-// 分组之后的几条两条两条地跑；主控自己有请求数时不查那一条（它要把这段时间的全部请求数一遍）
-func TestGetErrorGroups_AfterGrouping(t *testing.T) {
+// 分组之后的几条两条两条地跑；主控自己有请求数时不查那一条（它要把这段时间的全部请求数一遍）。
+// 时间是 synctest 里的，机器再忙也一样
+func TestGetErrorGroups_AfterGrouping(t *testing.T) { synctest.Test(t, afterGrouping) }
+
+func afterGrouping(t *testing.T) {
 	at := testHour
 	group := []any{"checkout", "shop", "", "TimeoutError", "POST /pay", "", "", uint64(3), uint64(3), at, at, int32(504), "POST", uint64(0)}
 	run := func(noRequests bool) (*slowRows, time.Duration) {
@@ -54,8 +58,8 @@ func TestGetErrorGroups_AfterGrouping(t *testing.T) {
 			t.Errorf("还在数请求：%s", q)
 		}
 	}
-	t.Logf("每条 30 毫秒：5 条用了 %v，省掉请求数用了 %v（一条接一条要 150 毫秒）", took.Round(time.Millisecond), tookFewer.Round(time.Millisecond))
-	if took > 130*time.Millisecond {
-		t.Errorf("5 条用了 %v", took)
+	// 先分组，之后四条（省掉请求数是三条）两条两条地跑：都是三轮。一条接一条的话是五轮、四轮
+	if want := 3 * all.cost; took != want || tookFewer != want {
+		t.Errorf("用了 %v，省掉请求数用了 %v，要 %v", took, tookFewer, want)
 	}
 }

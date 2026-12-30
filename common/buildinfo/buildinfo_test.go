@@ -20,3 +20,16 @@ func TestVersion_NeverEmpty(t *testing.T) {
 		t.Error("Version() 不应为空")
 	}
 }
+
+// 没有注入时说不出新旧，⛔ 不当成很旧的一版
+func TestBuilt(t *testing.T) {
+	if !Built().IsZero() {
+		t.Error("没有注入也说得出时刻")
+	}
+	t.Cleanup(func() { built = "" })
+	for text, want := range map[string]int64{"1767088800": 1767088800, "": 0, "0": 0, "-5": 0, "2026-12-30": 0} {
+		if built = text; Built().IsZero() != (want == 0) || want != 0 && Built().Unix() != want {
+			t.Errorf("注入 %q，说成 %s", text, Built())
+		}
+	}
+}

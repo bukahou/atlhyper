@@ -1,0 +1,165 @@
+package nodemetrics
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
+
+	"AtlHyper/atlhyper_agent/nodemetrics/readset"
+
+	"github.com/alecthomas/kingpin/v2"
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
+	"github.com/prometheus/node_exporter/collector"
+)
+
+// Paths 节点的 /proc、/sys 与根目录在哪。在容器里是挂进来的目录
+type Paths struct {
+	Proc string `mapstructure:"proc"`
+	Sys  string `mapstructure:"sys"`
+	Root string `mapstructure:"root"`
+}
+
+// collectorNames 集群里的节点打开 node_exporter 的哪几项：metrics.NodeExporterMetrics 里的每一个都由其中一项给，别的都不开
+var collectorNames = []string{
+	"arp", "conntrack", "cpu", "cpufreq", "diskstats", "entropy", "filefd", "filesystem", "hwmon", "loadavg", "meminfo",
+	"netclass", "netdev", "netstat", "pressure", "sockstat", "softnet", "stat", "thermal_zone", "timex", "uname", "vmstat",
+}
+
+// 哪些文件系统不看。写明而不用库的默认：默认会跟着版本变
+const (
+	hiddenMountPoints = `^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)`
+	hiddenFSTypes     = `^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$`
+)
+
+// 外面的机器上另开的几项
+var (
+	machineNames = append([]string{"os"}, collectorNames...)
+	scriptNames  = []string{"systemd", "textfile"}
+)
+
+// systemdUnits 只看服务与定时器
+const systemdUnits = `.+[.](service|timer)`
+
+// libraryFlags node_exporter 的库只认命令行参数，这里就是原来写在清单里的那几个
+func (c *Config) libraryFlags() []string {
+	flags := []string{
+		"--path.procfs=" + c.Paths.Proc,
+		"--path.sysfs=" + c.Paths.Sys,
+		"--path.rootfs=" + c.Paths.Root,
+		// udev 的资料（磁盘的型号、序列号）用不到。目录不存在时库会记一条错误，给一个一定有的
+		"--path.udev.data=/",
+		"--collector.filesystem.mount-points-exclude=" + hiddenMountPoints,
+		"--collector.filesystem.fs-types-exclude=" + hiddenFSTypes,
+	}
+	names := collectorNames
+	if c.Read != readset.Node { // 两种读法在同一个进程里，参数要一样
+		names = append(slices.Clone(machineNames), scriptNames...)
+		flags = append(flags, "--collector.systemd.unit-include="+systemdUnits, "--collector.textfile.directory="+c.Runs)
+	}
+	for _, name := range names {
+		flags = append(flags, "--collector."+name)
+	}
+	return flags
+}
+
+// names 这一种读法读哪几项
+func (c *Config) names() []string {
+	switch c.Read {
+	case readset.Machine:
+		return machineNames
+	case readset.Scripts:
+		return scriptNames
+	default:
+		return collectorNames
+	}
+}
+
+// library 库把参数与各项的状态放在全局变量里：一个进程只能读一台机器，参数只能给一次
+var library struct {
+	mu    sync.Mutex
+	flags []string
+}
+
+var errOtherMachine = errors.New("这个进程已经在用另一组参数读机器了，一个进程只能读一台")
+
+func setLibrary(flags []string) error {
+	library.mu.Lock()
+	defer library.mu.Unlock()
+	if library.flags != nil {
+		if !slices.Equal(library.flags, flags) {
+			return errOtherMachine
+		}
+		return nil
+	}
+	if _, err := kingpin.CommandLine.Parse(flags); err != nil {
+		return fmt.Errorf("设置 node_exporter 的库：%w", err)
+	}
+	collector.DisableDefaultCollectors() // 上面点了名的不受影响
+	library.flags = flags
+	return nil
+}
+
+// openNode 打开这台机器的读数
+func openNode(c *Config, log *slog.Logger) (prometheus.Gatherer, error) {
+	if err := setLibrary(c.libraryFlags()); err != nil {
+		return nil, err
+	}
+	node, err := collector.NewNodeCollector(log, c.names()...)
+	if err != nil {
+		return nil, fmt.Errorf("打开节点的读数：%w", err)
+	}
+	registry := prometheus.NewRegistry()
+	if err := registry.Register(node); err != nil {
+		return nil, fmt.Errorf("登记节点的读数：%w", err)
+	}
+	return registry, nil
+}
+
+// maxStuckReads 最多留几次还没有回来的读。node_exporter 自己的上限是同时 40 个请求
+const maxStuckReads = 40
+
+var errTooManyStuck = fmt.Errorf("已经有 %d 次读节点没有回来，先不再读", maxStuckReads)
+
+// reader 一次一次地读。一次读可能永远不回来（断了的网络盘，statfs 停在内核里），这时到时限就不等它，下一次照样读：
+// 库会记住卡住的那个挂载点，之后跳过它
+type reader struct {
+	source prometheus.Gatherer
+	stuck  chan struct{} // 每次读占一格，读完让出来
+}
+
+func newReader(source prometheus.Gatherer) *reader {
+	return &reader{source: source, stuck: make(chan struct{}, maxStuckReads)}
+}
+
+type gathered struct {
+	at       time.Time // 开始读的时刻
+	families []*dto.MetricFamily
+	err      error // 有几项没读成；families 里是读成了的
+}
+
+// read 读一次；ctx 到时限还没读完时回 ctx 的错
+func (r *reader) read(ctx context.Context) (gathered, error) {
+	select {
+	case r.stuck <- struct{}{}:
+	default:
+		return gathered{}, errTooManyStuck
+	}
+	done := make(chan gathered, 1)
+	go func() {
+		defer func() { <-r.stuck }()
+		at := time.Now()
+		families, err := r.source.Gather()
+		done <- gathered{at: at, families: families, err: err}
+	}()
+	select {
+	case result := <-done:
+		return result, nil
+	case <-ctx.Done():
+		return gathered{}, errors.Join(errors.New("读节点的指标没有在时限内读完"), ctx.Err())
+	}
+}

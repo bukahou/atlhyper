@@ -48,7 +48,7 @@ func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient, du
 		}
 		if !ever && due {
 			logger.Warn("[契约自检] 各台节点上装了 Agent，却一次节点指标都没有收到，多半是它们送不到这里", "影响", "节点的读数、曲线与硬件一栏显示「暂无数据」",
-				"处理", "看任意一台节点上 Agent 的 collector 日志：地址写错、集群里的名字解析不了、网络策略没放行收数据的端口（4318）")
+				"处理", "看任意一台节点上 Agent 的日志：地址写错、集群里的名字解析不了、网络策略没放行收数据的端口（4318）")
 			return
 		}
 		if !ever {
@@ -69,7 +69,7 @@ func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient, du
 		logger.Error("[契约漂移] Station 查询的 node-exporter 指标未被采集，对应卡片将空白",
 			"缺失数", len(missing),
 			"缺失", strings.Join(missing, ","),
-			"处理", "看各台机器上抓 node-exporter 的采集器在不在；在的话它的配置是旧的，用这个版本的 render-collector-config 重新生成")
+			"处理", "看各台节点上的 Agent 在不在、日志里哪一项没有读成；用的是你自己的 node-exporter 时，看它开了哪几项")
 		return
 	}
 	logger.Info("[契约自检] 通过", "table", "otel_metrics", "column", "MetricName",

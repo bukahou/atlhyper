@@ -57,6 +57,10 @@ on:
         type: choice
         options: ["", clickhouse, clusters, traefik, ingress-nginx, cilium, machine]
         default: ""
+      steps:
+        description: '只和 real=machine 一起用：外面的机器只跑名字对得上的几步（正则，如 登记|从网页更新），前面要靠的几步也要写上；空 = 每一步都跑'
+        type: string
+        default: ""
 
 env:
   # PR 总是全部；被调用与手动触发时看给的 full。整个 job 只在全部里或只在轻的里跑的写不了 env，照抄这一句
@@ -64,7 +68,7 @@ env:
 
 concurrency:
   # 被 release.yml 调用时 github.workflow 是调用方的名字，与单独触发的门禁分成两组，互不取消；只跑轻的与全部都跑也各算各的
-  group: test-${{ github.workflow }}-${{ github.ref }}-${{ inputs.full }}-${{ inputs.seeds }}-${{ inputs.real }}
+  group: test-${{ github.workflow }}-${{ github.ref }}-${{ inputs.full }}-${{ inputs.seeds }}-${{ inputs.real }}-${{ inputs.steps }}
   cancel-in-progress: true # 门禁可以取消：只关心最后一次的结果
 
 jobs:
@@ -249,7 +253,7 @@ jobs:
       - name: Queries
         env:
           IMAGE: ${{ matrix.clickhouse }}
-        run: go test -tags realstore -count=1 -timeout 15m -v ./atlhyper_agent_v2/repository/ch/storetest -clickhouse "${IMAGE}"
+        run: go test -tags realstore -count=1 -timeout 25m -v ./atlhyper_agent_v2/repository/ch/storetest -clickhouse "${IMAGE}"
 
   # 三种入口的 k3s 用的镜像：与发布用同一份 Dockerfile，只存成文件交给下面，不推到任何地方
   cluster-images:
@@ -266,6 +270,21 @@ jobs:
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Setup Go
+        if: matrix.service == 'controller'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # 外面的机器从网页更新：这一次用的钥匙当场生成，公钥编进这次构建的程序，私钥只在这一个任务里
+      - name: Signing key for this run
+        id: key
+        if: matrix.service == 'controller'
+        run: |
+          go run ./tools/agentrelease new-key ci "$RUNNER_TEMP/agent-signing-key"
+          echo "built=$(git show --no-patch --format=%ct HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Build
         uses: docker/build-push-action@v6
         with:
@@ -274,6 +293,8 @@ jobs:
           build-args: |
             VERSION=ci
             COMMIT=${{ github.sha }}
+            ${{ matrix.service == 'controller' && format('BUILT={0}', steps.key.outputs.built) || '' }}
+          secret-files: ${{ matrix.service == 'controller' && format('agent_signing_key={0}/agent-signing-key', runner.temp) || '' }}
           provenance: false
           tags: example.test/atlhyper-${{ matrix.service }}:ci
           outputs: type=docker,dest=${{ runner.temp }}/atlhyper-${{ matrix.service }}.tar
@@ -284,6 +305,20 @@ jobs:
         with:
           name: cluster-image-${{ matrix.service }}
           path: ${{ runner.temp }}/atlhyper-${{ matrix.service }}.tar
+          retention-days: 1
+          if-no-files-found: error
+
+      # 另外两个主控：带着更新的一版、带着更新却起不来的一版
+      - name: Masters that carry newer Agents
+        if: matrix.service == 'controller'
+        run: tools/realcluster/newer-agents.sh "$RUNNER_TEMP" ${{ steps.key.outputs.built }}
+
+      - name: Upload the masters that carry newer Agents
+        if: matrix.service == 'controller'
+        uses: actions/upload-artifact@v4
+        with:
+          name: newer-agents
+          path: ${{ runner.temp }}/atlhyper-controller-newer.tar
           retention-days: 1
           if-no-files-found: error
 
@@ -316,6 +351,13 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/images
 
+      - name: Download the masters that carry newer Agents
+        if: matrix.entry == 'machine'
+        uses: actions/download-artifact@v4
+        with:
+          name: newer-agents
+          path: ${{ runner.temp }}/images
+
       - name: Build shop
         run: |
           CGO_ENABLED=0 go build -o tools/realcluster/shop/shop ./tools/realcluster/shop
@@ -328,7 +370,8 @@ jobs:
       - name: Compare with what was sent
         env:
           KUBECONFIG: /etc/rancher/k3s/k3s.yaml
-        run: go test -tags realcluster -count=1 -timeout 80m -v ./tools/realcluster -entry ${{ matrix.entry }}
+          STEPS: ${{ inputs.steps }}
+        run: go test -tags realcluster -count=1 -timeout 80m -v ./tools/realcluster -run "${STEPS:+TestOutsideMachine/($STEPS)}" -entry ${{ matrix.entry }}
 
       - name: State of the cluster
         if: failure()

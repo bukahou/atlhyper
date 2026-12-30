@@ -1,6 +1,6 @@
 "use client";
 
-/** 机器自己的情况：大小、系统、内核、硬件有没有要注意的、开机多久、最近一次数据、收什么、什么时候登记的、平时会不会关机。取不到的写「—」 */
+/** 机器自己的情况：大小、系统、内核、硬件有没有要注意的、开机多久、最近一次数据、收什么、什么时候登记的、平时会不会关机，上面的 Agent 是哪一版。取不到的写「—」 */
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { MachineDetail } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
@@ -13,9 +13,11 @@ import { collectText } from "@/ui/machines/collect-text";
 import { Card, Kv } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { ChangeCollect } from "@/ui/machines/ChangeCollect";
+import { programText } from "@/ui/machines/program-text";
+import { useUpdateProgram } from "@/ui/machines/UpdateProgram";
 import { useCan } from "@/hooks/useCan";
 
-export function MachineAbout({ query }: { query: UseQueryResult<MachineDetail> }) {
+export function MachineAbout({ query, carried }: { query: UseQueryResult<MachineDetail>; carried: string }) {
   const { t } = useI18n();
   const s = t.ui.machines;
   const now = useNow();
@@ -35,6 +37,7 @@ export function MachineAbout({ query }: { query: UseQueryResult<MachineDetail> }
                 [s.page.rows.uptime, node?.uptime ? spanText(node.uptime, t.ui.about.duration) : none],
                 [s.page.rows.last, ago(m.lastSeenAt, now, t.ui.time.ago) || none],
                 [s.collect.title, <Collected key="c" machine={m} />],
+                [s.program.title, <Program key="p" machine={m} carried={carried} />],
                 [s.page.rows.added, shortDate(m.createdAt, now)],
                 [s.page.rows.sometimesOff, m.sometimesOff ? s.page.yes : s.page.no],
               ]}
@@ -54,6 +57,22 @@ function Collected({ machine: m }: { machine: MachineDetail["machine"] }) {
     <span className="two">
       <span>{collectText(m.collect, t)}</span>
       {canManage && <span><ChangeCollect machine={m} /></span>}
+    </span>
+  );
+}
+
+/** 上面的 Agent 是哪一版、要不要更新；管得了的人点得了 */
+function Program({ machine: m, carried }: { machine: MachineDetail["machine"]; carried: string }) {
+  const { t } = useI18n();
+  const canManage = useCan()("clusters.manage");
+  const text = programText(m, carried, useNow(), t);
+  const { button, dialog } = useUpdateProgram(carried);
+  return (
+    <span className="two">
+      <span className="mono">{text.version}</span>
+      {text.line && <small className={text.tone === "warn" ? "t-warn" : undefined}>{text.line}</small>}
+      {canManage && m.program.canUpdate && <span>{button(m)}</span>}
+      {dialog}
     </span>
   );
 }

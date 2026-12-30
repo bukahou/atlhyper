@@ -1,23 +1,27 @@
 package machines
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
+	"regexp"
 	"strings"
 	"testing"
+
+	"AtlHyper/atlhyper_agent/machineconfig"
+	"AtlHyper/atlhyper_agent/replace"
 )
 
 // planRun 只跑安装脚本里「看要收的读不读得了」那一段：问主控、起临时服务的两处换成假的，别的照原样跑
 type planRun struct {
-	plan   string
-	groups string            // 这台机器上有哪几个组
-	stubs  map[string]string // 假的命令 → 内容
-	lacks  string            // 没有的那个命令
+	plan    string
+	groups  string // 机器上有哪几个组
+	withAdm string // 加上 adm 组之后，每条路径读不读得了
 }
 
-func (p planRun) run(t *testing.T, shell string) (states []string, said string) {
+// permissions 照这一份「收什么」，脚本给服务哪几个组、哪一样特权
+func (p planRun) permissions(t *testing.T, shell string) string {
 	t.Helper()
 	dir := t.TempDir()
 	bin, work := filepath.Join(dir, "bin"), filepath.Join(dir, "work")
@@ -26,11 +30,13 @@ func (p planRun) run(t *testing.T, shell string) (states []string, said string) 
 			t.Fatal(err)
 		}
 	}
-	p.stubs["systemd-run"] = `while [ "$1" != /bin/sh ]; do case $1 in --property=SupplementaryGroups=*) export AS_GROUPS="${1##*=}" ;; esac; shift; done; exec "$@"`
-	for name, content := range p.stubs {
-		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+content+"\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	// 假的 systemd-run 照原样跑；带着 adm 组的当成什么都读得了
+	stub := `#!/bin/sh
+while [ "$1" != /bin/sh ]; do case $1 in --property=SupplementaryGroups=adm) all=yes ;; esac; shift; done
+if [ -n "$all" ]; then sed 's/.*/` + p.withAdm + `/'; else exec "$@"; fi
+`
+	if err := os.WriteFile(filepath.Join(bin, "systemd-run"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "plan"), []byte(p.plan), 0o644); err != nil {
 		t.Fatal(err)
@@ -43,12 +49,9 @@ func (p planRun) run(t *testing.T, shell string) (states []string, said string) 
 work=` + work + ` to=http://192.0.2.10:8080
 ask() { cat ` + dir + `/plan >"$2"; code=200; }
 has_group() { case " ` + p.groups + ` " in *" $1 "*) return 0 ;; esac; return 1; }
-command() { if [ "$2" = "` + p.lacks + `" ]; then return 1; fi; builtin_command "$@"; }
-builtin_command() { type "$2" >/dev/null 2>&1; }
-curl() { :; }
 read_plan
-printf -- '---\nlogs=%s groups=%s|%s docker=%s watch=%s driver=%s\n' "$logs_state" "$journal_groups" "$file_groups" "$docker_state" "$watch_docker" "$docker_logs"
-cat "$work/file-states"
+give_permissions
+printf 'granted=%s groups=%s privilege=%s\n' "$granted" "$(echo $groups)" "$privilege"
 `
 	file := filepath.Join(dir, "script.sh")
 	if err := os.WriteFile(file, []byte(script), 0o644); err != nil {
@@ -60,94 +63,120 @@ cat "$work/file-states"
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	said, rest, _ := strings.Cut(string(out), "---\n")
-	return strings.Split(strings.TrimRight(rest, "\n"), "\n"), said
+	return strings.TrimSpace(string(out))
 }
 
-// 各样读不读得了，按采集器将来的那个用户说；说不清的不当成读得了，也不拖着装不上
-func TestInstallScript_WhatCanBeRead(t *testing.T) {
+// 没有选的什么都不给；只有选了 Docker 才有一样特权；adm 组只在它真的帮得上时给
+func TestInstallScript_Permissions(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root 什么都读得到")
 	}
 	logs := t.TempDir()
-	write := func(name string, mode os.FileMode) string {
-		file := filepath.Join(logs, name)
-		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	open, secret := filepath.Join(logs, "open x.log"), filepath.Join(logs, "secret.log")
+	for file, mode := range map[string]os.FileMode{open: 0o644, secret: 0} {
 		if err := os.WriteFile(file, nil, mode); err != nil {
 			t.Fatal(err)
 		}
-		return file
 	}
-	open, secret := write("open.log", 0o644), write("secret.log", 0)
-	write("mixed/a.log", 0o644)
-	write("mixed/b c.log", 0)
-	write("spaces in/x.log", 0o644)
-	files := []string{open, secret, logs + "/mixed/*.log", logs + "/spaces in/*.log", logs + "/later/*.log", logs + "/mixed"}
-	want := []string{"file=ok " + files[0], "file=denied " + files[1], "file=denied " + files[2], "file=ok " + files[3], "file=missing " + files[4], "file=missing " + files[5]}
-	docker := func(root, driver string) string {
-		return `case $3 in *RootDir*) echo ` + root + ` ;; *) echo ` + driver + ` ;; esac`
-	}
-	root := filepath.Join(t.TempDir(), "docker")
-	if err := os.MkdirAll(root+"/containers", 0o755); err != nil {
-		t.Fatal(err)
-	}
+	const all = "systemd-journal docker adm"
 	for name, tc := range map[string]struct {
 		planRun
-		want []string
-		says string
+		want string
 	}{
-		"只收指标": {planRun{plan: "revision=ab\nlogs=off\n", stubs: map[string]string{}}, []string{"logs= groups=| docker= watch= driver="}, ""},
-		"都要，都读得了": {planRun{plan: "revision=ab\nlogs=warning\ndocker=true\n", groups: "systemd-journal docker", stubs: map[string]string{"journalctl": `[ "$AS_GROUPS" = systemd-journal ]`, "docker": docker(root, "json-file")}},
-			[]string{"logs=ok groups=systemd-journal| docker=ok watch=yes driver=json-file"}, "warnings and above"},
-		"系统日志那个组也读不了":   {planRun{plan: "revision=ab\nlogs=all\n", groups: "systemd-journal", stubs: map[string]string{"journalctl": "exit 1"}}, []string{"logs=denied groups=| docker= watch= driver="}, "not collected"},
-		"没有 journalctl": {planRun{plan: "revision=ab\nlogs=all\n", groups: "systemd-journal", lacks: "journalctl", stubs: map[string]string{}}, []string{"logs=missing groups=| docker= watch= driver="}, "no journalctl"},
-		"Docker 没有在跑":   {planRun{plan: "revision=ab\nlogs=off\ndocker=true\n", groups: "docker", stubs: map[string]string{"docker": "exit 1"}}, []string{"logs= groups=| docker=missing watch= driver="}, "Docker is not running"},
-		"没有 docker 组":   {planRun{plan: "revision=ab\nlogs=off\ndocker=true\n", stubs: map[string]string{"docker": docker(root, "json-file")}}, []string{"logs= groups=| docker=denied watch= driver="}, "no group docker"},
-		"容器的日志不写成文件":    {planRun{plan: "revision=ab\nlogs=off\ndocker=true\n", groups: "docker", stubs: map[string]string{"docker": docker(root, "journald")}}, []string{"logs= groups=| docker=ok watch=yes driver=journald"}, `hands them to "journald"`},
-		"点名的文件":         {planRun{plan: "revision=ab\nlogs=off\nfile=" + strings.Join(files, "\nfile=") + "\n", stubs: map[string]string{}}, append([]string{"logs= groups=| docker= watch= driver="}, want...), "Not allowed to read " + secret},
+		"只收指标，应用的也收": {planRun{plan: "revision=ab\nlogs=off\napps=true\n", groups: all}, "granted= groups= privilege="},
+		"系统日志":       {planRun{plan: "revision=ab\nlogs=warning\n", groups: all}, "granted=journal groups=systemd-journal privilege="},
+		"没有那个组":      {planRun{plan: "revision=ab\nlogs=all\ndocker=true\n"}, "granted= groups= privilege="},
+		"Docker":     {planRun{plan: "revision=ab\nlogs=all\ndocker=true\nfile=" + secret + "\n", groups: all, withAdm: "yes"}, "granted=journal,docker groups=systemd-journal docker privilege=CAP_DAC_READ_SEARCH"},
+		"文件谁都读得了":    {planRun{plan: "revision=ab\nlogs=off\nfile=" + open + "\n", groups: all, withAdm: "yes"}, "granted= groups= privilege="},
+		"adm 组读得了":   {planRun{plan: "revision=ab\nlogs=off\nfile=" + open + "\nfile=" + logs + "/*.log\n", groups: all, withAdm: "yes"}, "granted= groups=adm privilege="},
+		"adm 组也读不了":  {planRun{plan: "revision=ab\nlogs=off\nfile=" + secret + "\n", groups: all, withAdm: "no"}, "granted= groups= privilege="},
 	} {
 		for _, shell := range []string{"dash", "bash"} {
-			got, said := tc.run(t, shell)
-			if !slices.Equal(got, tc.want) || !strings.Contains(said, tc.says) {
-				t.Errorf("%s（%s）：\n%s\n要\n%s\n说的是 %s", name, shell, strings.Join(got, "\n"), strings.Join(tc.want, "\n"), said)
+			if got := tc.permissions(t, shell); got != tc.want {
+				t.Errorf("%s（%s）：%s，要 %s", name, shell, got, tc.want)
 			}
 		}
 	}
 }
 
-// 装完问一次读指标的那个程序：定时器看不到的说出来，别的照样装完；它没有答的不猜
-func TestInstallScript_TimersCanBeRead(t *testing.T) {
-	script, _ := strings.CutSuffix(string(InstallScript()), "\nmain \"$@\"\n")
-	for name, tc := range map[string]struct{ answer, state, says string }{
-		"看得到":     {`node_scrape_collector_success{collector="systemd"} 1`, "ok", ""},
-		"系统总线不让读": {`node_scrape_collector_success{collector="systemd"} 0`, "denied", "timers of systemd are not collected"},
-		"没有答":     {"", "", ""},
-	} {
-		file := filepath.Join(t.TempDir(), "script.sh")
-		stubs := "\nwork=" + filepath.Dir(file) + " port=19110\nsleep() { :; }\ncurl() { [ -n '" + tc.answer + "' ] || return 7; echo '" + tc.answer + `' >"$work/timers"; }` +
-			"\ncheck_timers\nprintf -- '---%s' \"$timers_state\"\n"
-		if err := os.WriteFile(file, []byte(script+stubs), 0o644); err != nil {
-			t.Fatal(err)
+// 服务怎么写：一个低权限的真用户，令牌只经 systemd 交过去，内存有上限；Docker 没有起来不等它
+func TestInstallScript_Unit(t *testing.T) {
+	script := string(InstallScript())
+	unit := between(t, script, `cat >"$work/$AGENT_UNIT" <<UNIT`, "\nUNIT\n")
+	for _, line := range []string{"ExecStart=$PROGRAMS/bin/atlhyper-agent machine", "User=$AGENT_USER\nDynamicUser=yes", "NoNewPrivileges=yes", "AmbientCapabilities=$privilege\nCapabilityBoundingSet=$privilege",
+		"EnvironmentFile=$SETTINGS/connection.env", "Restart=always", "CPUQuota=100%",
+		fmt.Sprintf("MemoryMax=%dM", machineconfig.ServiceMemoryMiB), fmt.Sprintf("Environment=GOMEMLIMIT=%dMiB", machineconfig.GoMemoryMiB),
+		"StateDirectory=${STATE##*/} ${DOCKER_STATE##*/} ${APPS_STATE##*/}"} {
+		if !strings.Contains(unit, "\n"+line+"\n") {
+			t.Errorf("服务里没有 %s", line)
 		}
-		out, err := exec.Command("sh", file).CombinedOutput()
-		said, state, _ := strings.Cut(string(out), "---")
-		if err != nil || state != tc.state || (tc.says == "") != (said == "") || !strings.Contains(said, tc.says) {
-			t.Errorf("%s：%v %q %q", name, err, state, said)
+	}
+	if strings.Contains(unit, "docker.service") || strings.Contains(unit, "ATLHYPER_TOKEN") {
+		t.Error("不能等 Docker，也不能把令牌写在谁都看得到的服务文件里")
+	}
+	for variable, dir := range map[string]string{"STATE": machineconfig.StateDir, "DOCKER_STATE": machineconfig.DockerStateDir, "APPS_STATE": machineconfig.AppsStateDir} {
+		if !regexp.MustCompile(`(?m)^` + variable + `=` + dir + `( |$)`).MatchString(script) {
+			t.Errorf("脚本与程序说的不是同一个目录：%s", dir)
 		}
+	}
+	if !strings.Contains(between(t, script, "add_user() {", "\n}\n"), `useradd --system `) || !strings.Contains(between(t, script, "remove_everything() {", "\n}\n"), `userdel "$AGENT_USER"`) {
+		t.Error("加了用户要有拿掉的那一步")
 	}
 }
 
-// 系统总线只跟查得到的用户说话：读指标的那个服务要有一个真的系统用户，拿掉时一起拿掉
-func TestInstallScript_ExporterUser(t *testing.T) {
+// 换程序的那个服务是 root 的：没有网络、不给参数与环境变量，只有放程序的地方写得了；平时不跑，有请求、换到一半停过才起
+func TestInstallScript_UpdateUnits(t *testing.T) {
 	script := string(InstallScript())
-	unit := between(t, script, `cat >"$work/$EXPORTER_UNIT" <<UNIT`, "\nUNIT\n")
-	if !strings.Contains(unit, "\nUser=$EXPORTER_USER\nDynamicUser=yes\nNoNewPrivileges=yes\nCapabilityBoundingSet=\n") {
-		t.Errorf("%s", unit)
+	service := between(t, script, `cat >"$work/$UPDATE_UNIT" <<UNIT`, "\nUNIT\n")
+	for _, line := range []string{"Type=oneshot", "ExecStart=$PROGRAMS/bin/atlhyper-agent replace", "NoNewPrivileges=yes", "ProtectSystem=strict", "ReadWritePaths=$PROGRAMS -$RUNTIME", "PrivateNetwork=yes", "RestrictAddressFamilies=AF_UNIX"} {
+		if !strings.Contains(service, "\n"+line+"\n") && !strings.HasSuffix(service, "\n"+line) {
+			t.Errorf("服务里没有 %s", line)
+		}
 	}
-	if !strings.Contains(between(t, script, "add_user() {", "\n}\n"), `useradd --system `) || !strings.Contains(between(t, script, "remove_everything() {", "\n}\n"), `userdel "$EXPORTER_USER"`) {
-		t.Error("加了用户要有拿掉的那一步")
+	for _, no := range []string{"Environment", "User=", "WantedBy"} {
+		if strings.Contains(service, no) {
+			t.Errorf("服务里不该有 %s", no)
+		}
+	}
+	places := replace.Installed
+	path := strings.NewReplacer("$RUNTIME", places.Runtime, "$PROGRAMS", places.Programs).Replace(between(t, script, `cat >"$work/$UPDATE_PATH" <<UNIT`, "\nUNIT\n"))
+	for _, line := range []string{"PathExists=" + places.Request(), "PathExists=" + places.Trying(), "Unit=$UPDATE_UNIT"} {
+		if !strings.Contains(path, "\n"+line+"\n") {
+			t.Errorf("等着的那一个没有 %s：%s", line, path)
+		}
+	}
+	for variable, want := range map[string]string{"PROGRAMS": places.Programs, "STATE": places.State, "RUNTIME": places.Runtime, "AGENT_UNIT": replace.AgentUnit} {
+		if !regexp.MustCompile(`(?m)^` + variable + `=` + regexp.QuoteMeta(want) + `( |$)`).MatchString(script) {
+			t.Errorf("脚本与程序说的不是同一个：%s", want)
+		}
+	}
+	if places.Program() != places.Programs+"/bin/atlhyper-agent" {
+		t.Errorf("程序在 %s", places.Program())
+	}
+}
+
+// 不想从网页更新的：关掉以后不装那个服务，以后再更新也记得；要再打开得明说
+func TestInstallScript_RemoteUpdatesCanBeTurnedOff(t *testing.T) {
+	for name, tc := range map[string]struct{ before, args, want string }{
+		"平常":     {"", "", "ready 2"},
+		"关掉":     {"ATLHYPER_UPDATES=ready", "--no-remote-updates", "off 0"},
+		"以前关掉过":  {"ATLHYPER_GRANTED=\nATLHYPER_UPDATES=off", "", "off 0"},
+		"再打开":    {"ATLHYPER_UPDATES=off", "--remote-updates", "ready 2"},
+		"早先的没有写": {"ATLHYPER_GRANTED=", "", "ready 2"},
+	} {
+		root := t.TempDir()
+		if err := os.WriteFile(filepath.Join(root, "agent.env"), []byte(tc.before+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		said := runPart(t, string(InstallScript()), "SETTINGS="+root+"\nwork=$(mktemp -d "+root+"/work.XXXX)\nplan() { :; }\ndocker_address() { :; }\ngranted='' to=x token=y\nparse_arguments "+tc.args+`
+decide_updates
+write_settings
+write_update_units
+echo "$(sed -n 's/^ATLHYPER_UPDATES=//p' "$work/settings/agent.env") $(ls "$work" | grep -c atlhyper-machine-update || true)"
+`)
+		if strings.TrimSpace(said) != tc.want {
+			t.Errorf("%s：%q，要 %q", name, said, tc.want)
+		}
 	}
 }
 

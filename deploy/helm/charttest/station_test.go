@@ -1,6 +1,7 @@
 package charttest
 
 import (
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -99,15 +100,10 @@ func TestStation_SwitchingOptionsCanUpgrade(t *testing.T) {
 	}
 }
 
-// 两处采集器都一样：各生成各的，写到哪就从哪读；中间那个目录是同一个卷，采集器那边只读
+// 写到哪就从哪读；中间那个目录是同一个卷，采集器那边只读
 func TestCollector_ReadsGeneratedConfig(t *testing.T) {
+	const component = "station"
 	ms := mustRender(t, render{cluster: newFakeCluster(t)})
-	for _, component := range []string{"station", "agent"} {
-		t.Run(component, func(t *testing.T) { checkGeneratedConfigIsRead(t, ms, component) })
-	}
-}
-
-func checkGeneratedConfigIsRead(t *testing.T, ms manifests, component string) {
 	t.Helper()
 	generate, collector := containerOf(t, ms, component, "render-collector-config"), containerOf(t, ms, component, "collector")
 	if len(generate.Args) != 5 || !slices.Equal(generate.Args[:4], []string{"render-collector-config", "--role", component, "--output"}) {
@@ -209,5 +205,33 @@ func TestStation_ReceivesWhileNotReady(t *testing.T) {
 	}
 	if grace := stationOf(t, ms).Spec.Template.Spec.TerminationGracePeriodSeconds; grace == nil || *grace < 60 {
 		t.Errorf("四个容器共用这段停止时间，默认的 30 秒不够：%v", grace)
+	}
+}
+
+// 内存里的数据由 ClickHouse 自己的停前钩子写到盘上：它只等采集器退出，不等别的容器的钩子。外接的 ClickHouse 没有这个容器，谁也不用等
+func TestStation_ClickhouseWritesDownBeforeItStops(t *testing.T) {
+	ms := mustRender(t, render{cluster: newFakeCluster(t)})
+	script := get[*corev1.ConfigMap](t, ms, "ConfigMap", releaseName+"-clickhouse").Data["before-stop.sh"]
+	file, err := os.ReadFile("../atlhyper/files/clickhouse-before-stop.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(script) != strings.TrimSpace(string(file)) {
+		t.Errorf("放进去的脚本不是那一份：\n%s", script)
+	}
+	for _, c := range longRunning(stationOf(t, ms).Spec.Template.Spec) {
+		if c.Name != "clickhouse" {
+			if c.Lifecycle != nil {
+				t.Errorf("%s 也有钩子：ClickHouse 不等它", c.Name)
+			}
+			continue
+		}
+		if c.Lifecycle == nil || c.Lifecycle.PreStop == nil || c.Lifecycle.PreStop.Exec == nil {
+			t.Fatal("ClickHouse 停之前没有写到盘上")
+		}
+		at := c.Lifecycle.PreStop.Exec.Command[len(c.Lifecycle.PreStop.Exec.Command)-1]
+		if !slices.ContainsFunc(c.VolumeMounts, func(m corev1.VolumeMount) bool { return m.MountPath == at && m.SubPath == "before-stop.sh" }) {
+			t.Errorf("%s 没有挂进来", at)
+		}
 	}
 }

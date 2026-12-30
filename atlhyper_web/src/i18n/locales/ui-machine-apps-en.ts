@@ -8,6 +8,7 @@ export const machineAppsEn: typeof machineAppsZh = {
   alsoOn: "Also runs on {machines}; the numbers are for all of them",
   off: "Traces of applications are not collected on this machine. With applications that use OpenTelemetry, adding this shows their services, traces and errors.",
   rerun: "It is chosen; run the command on this machine again to start.",
+  switching: "It is chosen and starts within a minute, without a command.",
   notListening: "The ports are not open, so applications cannot send anything.",
   empty: "Nothing has arrived yet. Set up an application as below; it shows up here a minute or two after its first requests.",
   dropped: {
@@ -22,7 +23,7 @@ export const machineAppsEn: typeof machineAppsZh = {
     dockerRun: "Started with docker run",
     compose: "Started with Compose",
     firewall: "If containers cannot connect and the firewall ufw is on, allow this ({address} is the address Docker gives to this machine, not one on your network):",
-    noDocker: "Docker was not there when this was installed. For applications in containers, start Docker and run the command again.",
+    noDocker: "Docker was not found, so applications in containers cannot send yet.",
     grpc: "With gRPC, the port is {port}.",
     limit: "About {n} {n|span|spans} of traces per minute are kept for one machine; more are dropped, and how many is shown here. While disconnected, up to 150 MB are kept on the machine.",
   },

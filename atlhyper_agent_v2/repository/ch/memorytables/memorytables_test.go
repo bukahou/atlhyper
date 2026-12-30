@@ -20,22 +20,6 @@ type fakeStore struct {
 	refuse  string // 带这几个字的语句执行不了
 	inside  bool   // 在 Alone 里
 	outside []string
-	held    []int64 // 每问一次内存里还有多少行，给下一个；给完了是 0
-}
-
-func (f *fakeStore) QueryRow(context.Context, string, ...any) sdk.Row {
-	var rows int64
-	if len(f.held) > 0 {
-		rows, f.held = f.held[0], f.held[1:]
-	}
-	return oneNumber(rows)
-}
-
-type oneNumber int64
-
-func (n oneNumber) Scan(dest ...any) error {
-	*dest[0].(*int64) = int64(n)
-	return nil
 }
 
 func (f *fakeStore) Query(context.Context, string, ...any) (sdk.Rows, error) {
@@ -245,28 +229,5 @@ func TestRound_TablesAppearLater(t *testing.T) {
 	k.round(context.Background())
 	if len(k.flushed) != len(tables) {
 		t.Errorf("搭好了 %d 张", len(k.flushed))
-	}
-}
-
-// ClickHouse 停之前：采集器还在往里写就接着落，连着两次是空的才算落完；没有内存表时什么都不做
-func TestDrain(t *testing.T) {
-	store := &fakeStore{engines: collectorTables()}
-	arranged(t, store, time.Minute)
-	store.ran, store.held = nil, []int64{40, 0, 7, 0, 0}
-	if err := Drain(context.Background(), store); err != nil {
-		t.Fatal(err)
-	}
-	if len(store.held) != 0 || len(store.ran) != 2*len(tables) {
-		t.Errorf("还剩 %v 没问，落了 %d 次，要 %d", store.held, len(store.ran), 2*len(tables))
-	}
-	store.held = []int64{5, 5, 5, 5}
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-	defer cancel()
-	if err := Drain(ctx, store); err == nil {
-		t.Error("一直落不完也说落完了")
-	}
-	plain := &fakeStore{engines: collectorTables(), held: []int64{9}}
-	if err := Drain(context.Background(), plain); err != nil || len(plain.ran) != 0 {
-		t.Errorf("没有内存表：%v %q", err, plain.ran)
 	}
 }

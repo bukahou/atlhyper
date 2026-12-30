@@ -67,6 +67,7 @@ export const environmentZh = {
     sampled_raw: "{services}的请求数比真的少",
     logs_twice: "有日志收了两遍",
     no_pod_info: "说不出{services}跑在哪个 Pod",
+    apps_stranded: "{nodes} 上的应用发不出监控数据",
   } satisfies Record<EnvironmentKey, string> as Record<EnvironmentKey, string>,
   words: {
     "environment.summary.ok": "该有的都收到了。",
@@ -140,6 +141,8 @@ export const environmentZh = {
     "environment.traces.missing": "缺了它：看不到服务之间的调用、每个接口多慢",
     "environment.sampled.scaled": "只送来一部分链路。每秒请求数、错误数按比例乘回去了，请求很少的接口会不准。错误率不受影响。",
     "environment.sampled.raw": "和应用自己数的对过，链路只送来一部分，而链路里没写比例，乘不回去：页面上的请求数是收到的那些。错误率不受影响。",
+    "environment.apps_stranded.why":
+      "应用把链路、日志、指标发给自己那台节点上的 Agent，这几台上没有在跑的 Agent。Windows 与虚拟节点装不了它：照说明书改一项设置，让应用直接发给 Station。别的节点看它的 Agent 为什么没有起来，多半是端口被别的程序占了。",
     "environment.no_pod_info.why":
       "链路里没有 Pod 的名字，日志和变更对不上它。应用先发给你自己的采集器再转过来的，在那个采集器里加上 k8sattributes；应用跑在集群外面的，不用管。",
 

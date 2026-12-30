@@ -2,6 +2,7 @@ package collectorconfig
 
 import (
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -74,6 +75,29 @@ func TestRender_AgentBuffer(t *testing.T) {
 	}
 }
 
+var nodeFiles = NodeFiles{Proc: "/host/proc", Sys: "/host/sys", Root: "/host/root"}
+
+// 自己读这台机器：与去抓 node-exporter 只差从哪来这一处，多久一次、任务名、写明来自哪个 Pod、怎么送都一样
+func TestRender_AgentReadsTheNodeItself(t *testing.T) {
+	p := agentParams()
+	want := p.layout()
+	p.NodeExporter = NodeExporterParams{Files: nodeFiles, Container: "node-exporter"}
+	got := p.layout()
+
+	job := want.Receivers[receiverPrometheus].(prometheusReceiver).Config.ScrapeConfigs[0]
+	read := readNode{Interval: job.Interval, Job: job.JobName, NodeName: job.Static[0].Labels["instance"], Paths: readNodePaths{"/host/proc", "/host/sys", "/host/root"}}
+	want.Receivers = components{receiverNodeMetrics: read}
+	metrics := want.Service.Pipelines["metrics"]
+	metrics.Receivers = []string{receiverNodeMetrics}
+	want.Service.Pipelines["metrics"] = metrics
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("得到 %+v\n要   %+v", got, want)
+	}
+	if _, err := Render(p); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestAgentParams_Validate(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -87,7 +111,10 @@ func TestAgentParams_Validate(t *testing.T) {
 		{"机器名只有空白", func(p *AgentParams) { p.NodeName = " " }, []string{"机器名"}},
 		{"没有 node-exporter、不采 kubelet、也不收日志", func(p *AgentParams) { p.NodeExporter = NodeExporterParams{} }, []string{"node-exporter 的地址", "kubelet 的地址", "收日志的命名空间", "至少"}},
 		{"kubelet 的地址没有端口", func(p *AgentParams) { p.Kubelet.Address = "192.0.2.10" }, []string{"kubelet 的地址", "主机:端口"}},
-		{"说了是哪个容器、没说去哪抓", func(p *AgentParams) { *p = logParams(); p.NodeExporter.Address = "" }, []string{"node-exporter", `"node-exporter"`, "去哪抓"}},
+		{"说了是哪个容器、没说去哪抓", func(p *AgentParams) { *p = logParams(); p.NodeExporter.Address = "" }, []string{`"node-exporter"`, "没有写从哪来"}},
+		{"既自己读又抓已有的", func(p *AgentParams) { p.NodeExporter.Files = nodeFiles }, []string{"127.0.0.1:19100", "两样都给了"}},
+		{"机器的目录只给了一个", func(p *AgentParams) { p.NodeExporter = NodeExporterParams{Files: NodeFiles{Proc: "/host/proc"}} }, []string{"一起给", `"/host/proc"`}},
+		{"机器的目录不是绝对路径", func(p *AgentParams) { p.NodeExporter = NodeExporterParams{Files: NodeFiles{"proc", "/sys", "/"}} }, []string{"绝对路径"}},
 		{"没有 Pod 的 UID", func(p *AgentParams) { p.Pod.UID = "" }, []string{"Pod"}},
 		{"Station 的地址没有协议", func(p *AgentParams) { p.StationURL = "station.example.com:4318" }, []string{"Station 的地址"}},
 		{"Station 的地址没有端口", func(p *AgentParams) { p.StationURL = "http://station.example.com" }, []string{"Station 的地址", "端口"}},

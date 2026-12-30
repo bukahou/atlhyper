@@ -37,7 +37,7 @@ func TestValues_Rejected(t *testing.T) {
 		{"Agent 的端口要特权才能听", render{set: []string{"agent.ports.health=80", secret}}, "/agent/ports/health"},
 		{"Agent 的端口没有这么大的", render{set: []string{"agent.ports.selfMetrics=65536", secret}}, "/agent/ports/selfMetrics"},
 		{"Agent 的两个端口一样", render{set: []string{"agent.ports.health=19888", secret}}, "agent.ports.health and agent.ports.selfMetrics are both 19888"},
-		{"Agent 的端口与自带的 node-exporter 的一样", render{set: []string{"agent.ports.selfMetrics=19100", secret}}, "agent.ports.nodeExporter and agent.ports.selfMetrics are both 19100"},
+		{"Agent 的两个端口一样", render{set: []string{"agent.ports.selfMetrics=19133", secret}}, "agent.ports.health and agent.ports.selfMetrics are both 19133"},
 		{"Agent 的端口与已有的 node-exporter 的一样", render{set: []string{"agent.nodeExporter.enabled=false", "agent.nodeExporter.existingAddress=$(NODE_IP):19133", secret}}, "agent.nodeExporter.existingAddress and agent.ports.health are both 19133"},
 		{"收日志的命名空间不是合规的名字", render{set: []string{"agent.containerLogs.namespaces={Shop_1}", secret}}, "/agent/containerLogs/namespaces/0"},
 		{"收日志的命名空间写了两次", render{set: []string{"agent.containerLogs.namespaces={shop,shop}", secret}}, "/agent/containerLogs/namespaces"},

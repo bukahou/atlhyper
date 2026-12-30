@@ -8,7 +8,7 @@ type MachineCollect struct {
 	Apps   bool     `json:"apps"`   // 这台机器上的应用用 OpenTelemetry 送来的链路、指标、日志
 }
 
-// MachineReadState 装的时候那台机器上读不读得了
+// MachineReadState 那台机器上读不读得了
 type MachineReadState string
 
 const (
@@ -28,7 +28,7 @@ const (
 	MachineReadsApps          = "apps"
 )
 
-// MachineRead 要收的一样，装的时候读不读得了
+// MachineRead 要收的一样，读不读得了
 type MachineRead struct {
 	What  string           `json:"what"`
 	Path  string           `json:"path"` // 文件的；其余为空

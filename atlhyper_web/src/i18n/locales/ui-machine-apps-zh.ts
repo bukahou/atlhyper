@@ -8,6 +8,7 @@ export const machineAppsZh = {
   alsoOn: "也跑在 {machines} 上，数是合起来的",
   off: "这台机器没有选要收应用的链路。应用接了 OpenTelemetry 的，加上以后看得到服务、链路、错误。",
   rerun: "已经选了，在这台机器上再跑一次命令就开始收。",
+  switching: "已经选了，一分钟内开始收，不用跑命令。",
   notListening: "口没有开起来，应用送不进来。",
   empty: "还没有收到过。照下面写，应用有了请求，一两分钟后出现在这里。",
   dropped: {
@@ -22,7 +23,7 @@ export const machineAppsZh = {
     dockerRun: "docker run 起的",
     compose: "Compose 起的",
     firewall: "容器里连不上、而且这台机器开着 ufw 防火墙的，放行这一条（{address} 是 Docker 给这台机器的地址，不对外）：",
-    noDocker: "装的时候没有看到 Docker。容器里的应用要送，Docker 起来以后再跑一次命令。",
+    noDocker: "没有看到 Docker，容器里的应用还送不了。",
     grpc: "用 gRPC 的，端口写 {port}。",
     limit: "一台机器每分钟最多存约 {n} 段链路，多的丢掉，丢了多少写在这里。断网时先存在这台机器上，最多 150 MB。",
   },

@@ -23,9 +23,14 @@ nodeExporter.existingService.namespace: agent.nodeExporter.existingAddress (host
 nodeExporter.existingService.name: agent.nodeExporter.existingAddress (host:port seen from each node, instead of a Service)
 {{- end }}
 
-{{/* 去掉了的设置：旧的一段 → 为什么不用了。这一段下面写了什么都不用搬 */}}
+{{/* 去掉了的设置：旧的一段 → 为什么不用了。这一段下面写了什么都不用搬；比改名的那份更细的一段也写在这里（对得更长的算） */}}
 {{- define "atlhyper.removedValues" -}}
 web: the web UI is part of the Master now, leave it out
+nodeExporter.image: the Agent reads the node itself, there is no such image any more
+nodeExporter.resources: the Agent is one container now, use agent.collector.resources for all of it
+agent.nodeExporter.image: the Agent reads the node itself, there is no such image any more
+agent.nodeExporter.resources: the Agent is one container now, use agent.collector.resources for all of it
+agent.ports.nodeExporter: the Agent reads the node without opening a port
 {{- end }}
 
 {{/* 一份设置里写了的每一项，一行一个 a.b.c；null 不算写了。参数：list 前缀 设置 */}}
@@ -57,8 +62,15 @@ web: the web UI is part of the Master now, leave it out
 {{- $match = $from -}}
 {{- end -}}
 {{- end -}}
-{{- $gone := get $removed (first (splitList "." $path)) -}}
-{{- if $gone -}}
+{{- $gone := "" -}}
+{{- $goneLength := 0 -}}
+{{- range $from, $why := $removed -}}
+{{- if and (hasPrefix (printf "%s." $from) (printf "%s." $path)) (gt (len $from) $goneLength) -}}
+{{- $gone = $why -}}
+{{- $goneLength = len $from -}}
+{{- end -}}
+{{- end -}}
+{{- if gt $goneLength (len $match) -}}
 {{- $found = append $found (printf "  %s -> none (%s)" $path $gone) -}}
 {{- else if $match -}}
 {{- $found = append $found (printf "  %s -> %s%s" $path (get $renamed $match) (trimPrefix $match $path)) -}}

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -124,10 +125,22 @@ func (c *client) call(method, path string, body []byte, out any) error {
 // send 让集群里的那个 Pod 发请求，发完才回：各种状态码各几个
 func (c *client) send(t *testing.T, target string, count, slow, fail int) map[string]int {
 	t.Helper()
+	statuses, err := c.trySend(target, count, slow, fail)
+	if statuses == nil {
+		t.Fatal(err)
+	}
+	if err != nil {
+		t.Logf("%s：%v", target, err)
+	}
+	return statuses
+}
+
+// trySend 发完才回。statuses 是各种回应各几个；有几个没有收到回应时 err 说最后一次是为什么
+func (c *client) trySend(target string, count, slow, fail int) (statuses map[string]int, err error) {
 	form := url.Values{"url": {target}, "perSecond": {strconv.Itoa(perSecond)}, "count": {strconv.Itoa(count)}, "slow": {strconv.Itoa(slow)}, "fail": {strconv.Itoa(fail)}}
 	resp, err := c.http.PostForm(c.load+"/send", form)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	defer resp.Body.Close()
 	var out struct {
@@ -135,12 +148,12 @@ func (c *client) send(t *testing.T, target string, count, slow, fail int) map[st
 		Error    string         `json:"error"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	if out.Error != "" {
-		t.Logf("%s：%s", target, out.Error)
+		err = errors.New(out.Error)
 	}
-	return out.Statuses
+	return out.Statuses, err
 }
 
 // sendUntilClosed 一直发失败的请求，发完或测试结束（连接断开）为止；不看结果

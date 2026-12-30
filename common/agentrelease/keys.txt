@@ -1,0 +1,3 @@
+# 信得过的公钥，一行一把：「名字 公钥」。外面的机器只换成用其中一把签过的程序。
+# 一把都没有时照常构建、发布，只是不能从网页更新。怎么生成、怎么换新的一把见 tools/agentrelease。
+2027 ADklriC5mqbsO56kwbR5G2D0AgLPnk3/m2efFL5Uqxk=

@@ -69,6 +69,7 @@ const VIEW_ERROR_CODES = [
   "connect_invalid",
   "connect_program_unavailable",
   "session_replaced",
+  "cannot_update",
 ] as const satisfies readonly ViewErrorCode[];
 
 // 规格里新增的代码没加进上面的清单时编译不过（否则页面认不出它，出错时不说原因）

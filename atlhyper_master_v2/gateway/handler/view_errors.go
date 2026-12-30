@@ -133,6 +133,8 @@ const (
 	// CodeSessionReplaced 续期用的那张刷新令牌属于刚换掉的登录（同一个浏览器里又确认了一次身份）：
 	// 新的 Cookie 已经给出，页面稍等再续一次
 	CodeSessionReplaced ViewErrorCode = "session_replaced"
+	// CodeCannotUpdate 外面的机器上的程序现在不能从网页更新：已经是新的、没有在送数据、已经在换，或这个集群里没有能换的
+	CodeCannotUpdate ViewErrorCode = "cannot_update"
 )
 
 // ViewError 出错响应：{"error": "…", "code": "…"}

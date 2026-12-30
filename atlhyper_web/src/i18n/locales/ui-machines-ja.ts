@@ -3,6 +3,7 @@ import { machineAppsJa } from "./ui-machine-apps-ja";
 import { machineCollectJa } from "./ui-machine-collect-ja";
 import { machineContainersJa } from "./ui-machine-containers-ja";
 import { machineLogsJa } from "./ui-machine-logs-ja";
+import { machineProgramJa } from "./ui-machine-program-ja";
 import { machineScriptsJa } from "./ui-machine-scripts-ja";
 import type { machinesZh } from "./ui-machines-zh";
 
@@ -19,6 +20,7 @@ export const machinesJa: typeof machinesZh = {
   logs: machineLogsJa,
   collect: machineCollectJa,
   apps: machineAppsJa,
+  program: machineProgramJa,
   state: {
     waiting: "データをまだ受け取っていません",
     ok: "正常 · {ago}",
@@ -62,7 +64,7 @@ export const machinesJa: typeof machinesZh = {
     waitingAgain: "新しいコマンドを実行すると、{name} のデータがまた届くようになります。",
     received: "受け取りました：{os}、{cores} コア {memory}。",
     receivedFirst: "受け取りました。システムと容量を読み取っています。",
-    what: "入れるのは AtlHyper Agent です。公式のプログラム 2 つ、メトリクスを読む node-exporter と、外へ送る OpenTelemetry Collector でできています。メモリは約 {memory} MB、ディスクは約 {disk} MB です。外部にポートは開きません。もとからある node-exporter や Collector は使わず、変更もしません。systemd のある Linux、x86_64 か arm64 が必要です。",
+    what: "入れるのは AtlHyper Agent です。プログラム 1 つ、サービス 1 つで、上のアドレスからダウンロードします（約 {download} MB）。メモリは約 {memory} MB、ディスクは約 {disk} MB です。外部にポートは開きません。もとからある node-exporter や Collector は使わず、変更もしません。systemd のある Linux、x86_64 か arm64 が必要です。",
     remove: "取り除くときは、そのマシンで実行してください：",
     open: "このマシンを開く",
   },

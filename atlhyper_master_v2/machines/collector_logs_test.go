@@ -1,10 +1,11 @@
 package machines
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"AtlHyper/atlhyper_agent/machineconfig"
 
 	"sigs.k8s.io/yaml"
 )
@@ -22,9 +23,9 @@ type collectorSettings struct {
 	} `json:"service"`
 }
 
-func settingsOf(t *testing.T, c Collect, part ConfigPart) (collectorSettings, string) {
+func settingsOf(t *testing.T, c Collect, part machineconfig.OfficialPart) (collectorSettings, string) {
 	t.Helper()
-	content, err := renderCollectorConfig(c, part)
+	content, err := machineconfig.RenderOfficial(c.plan(), part)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func settingsOf(t *testing.T, c Collect, part ConfigPart) (collectorSettings, st
 
 // 只收指标的，与加日志之前一样：没有日志这一条
 func TestCollectorConfig_MetricsOnly(t *testing.T) {
-	c, _ := settingsOf(t, NothingMore(), ConfigPart{})
+	c, _ := settingsOf(t, NothingMore(), machineconfig.OfficialPart{})
 	if len(c.Receivers) != 1 || len(c.Exporters) != 1 || len(c.Service.Pipelines) != 1 {
 		t.Errorf("多了东西：%v", c)
 	}
@@ -58,7 +59,7 @@ func TestCollectorConfig_MetricsOnly(t *testing.T) {
 // 日志另走一条、另排一队，攒成批再排；一批不会大过主控收得下的
 func TestCollectorConfig_Logs(t *testing.T) {
 	collect := Collect{Logs: LogsWarning, Docker: true, Files: []string{"/var/log/backup/*.log", "/var/log/$HOME.log"}}
-	c, _ := settingsOf(t, collect, ConfigPart{})
+	c, _ := settingsOf(t, collect, machineconfig.OfficialPart{})
 	logs, metrics := c.Service.Pipelines["logs"], c.Service.Pipelines["metrics"]
 	if !slices.Equal(logs.Receivers, []string{"journald", "file_log/files"}) || slices.Contains(metrics.Exporters, logs.Exporters[0]) || !slices.Equal(metrics.Receivers, []string{"prometheus"}) {
 		t.Errorf("%+v", c.Service.Pipelines)
@@ -71,8 +72,8 @@ func TestCollectorConfig_Logs(t *testing.T) {
 	if c.Exporters["otlp_http"].Queue["queue_size"] != 200.0*(1<<20) || c.Exporters["otlp_http/logs"].Queue["queue_size"] != 100.0*(1<<20) {
 		t.Error("各自最多存多少与说明书写的不一样")
 	}
-	if logs.Processors[len(logs.Processors)-1] != "batch/logs" || c.Processors["batch/logs"]["send_batch_max_size"] != float64(logsPerBatch) || logsPerBatch*maxLogLine > maxBatchBytes {
-		t.Errorf("一批最多 %d 字节，主控只收 %d", logsPerBatch*maxLogLine, maxBatchBytes)
+	if logs.Processors[len(logs.Processors)-1] != "batch/logs" || c.Processors["batch/logs"]["send_batch_max_size"] != float64(machineconfig.LogsPerBatch) || machineconfig.LogsPerBatch*machineconfig.MaxLogLine > maxBatchBytes {
+		t.Errorf("一批最多 %d 字节，主控只收 %d", machineconfig.LogsPerBatch*machineconfig.MaxLogLine, maxBatchBytes)
 	}
 	if got := c.Receivers["journald"]["priority"]; got != "warning" {
 		t.Errorf("系统日志收到 %v", got)
@@ -85,35 +86,24 @@ func TestCollectorConfig_Logs(t *testing.T) {
 	if include := c.Receivers["file_log/files"]["include"].([]any); include[1] != "/var/log/$$HOME.log" {
 		t.Errorf("路径里的 $ 会被采集器当成变量：%v", include)
 	}
-	if _, content := settingsOf(t, collect, ConfigPart{NoJournal: true}); strings.Contains(content, "journald") {
+	if _, content := settingsOf(t, collect, machineconfig.OfficialPart{NoJournal: true}); strings.Contains(content, "journald") {
 		t.Error("没有 journalctl 的机器上写了这一项，采集器起不来")
 	}
-	if c, _ := settingsOf(t, Collect{Logs: LogsAll}, ConfigPart{}); c.Receivers["journald"]["priority"] != "debug" {
+	if c, _ := settingsOf(t, Collect{Logs: LogsAll}, machineconfig.OfficialPart{}); c.Receivers["journald"]["priority"] != "debug" {
 		t.Errorf("全部：%v", c.Receivers["journald"])
 	}
 }
 
-// 看 Docker 的那一个只看 Docker，自己有自己的目录；脚本给得了它要的
+// 看 Docker 的那一个只看 Docker，自己有自己的目录
 func TestCollectorConfig_Docker(t *testing.T) {
-	c, content := settingsOf(t, NothingMore(), ConfigPart{Docker: true})
+	c, _ := settingsOf(t, NothingMore(), machineconfig.OfficialPart{Docker: true})
 	if len(c.Receivers) != 3 || c.Receivers["docker_stats"] == nil || c.Receivers["file_stats"]["include"] != "${env:DOCKER_ROOT}/containers/*" || c.Receivers["file_log/docker"] == nil {
 		t.Errorf("%v", c.Receivers)
 	}
-	if c.Extensions["file_storage"]["directory"] != dockerStateDir {
+	if c.Extensions["file_storage"]["directory"] != machineconfig.DockerStateDir {
 		t.Errorf("两个采集器用了同一个目录：%v", c.Extensions)
 	}
 	if version, written := c.Receivers["docker_stats"]["api_version"]; !written || version != "" {
 		t.Errorf("要与那台机器上的 Docker 商量用哪一版：%v", version)
-	}
-	script := string(InstallScript())
-	for _, name := range regexp.MustCompile(`\$\{env:(\w+)\}`).FindAllStringSubmatch(content, -1) {
-		if !strings.Contains(script, name[1]+"=") {
-			t.Errorf("脚本没有给 %s", name[1])
-		}
-	}
-	for _, line := range []string{"\nDOCKER_STATE=" + dockerStateDir + "\n", "\nStateDirectory=${DOCKER_STATE##*/}\n"} {
-		if !strings.Contains(script, line) {
-			t.Errorf("脚本里没有 %q", line)
-		}
 	}
 }

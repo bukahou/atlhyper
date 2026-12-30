@@ -18,8 +18,8 @@ import { Btn, Spinner } from "@/ui/primitives/basic";
 import { CopyLine } from "@/ui/primitives/CopyLine";
 import { Field, Note } from "@/ui/primitives/layout";
 
-/** 装在机器上的两个程序实际占多少（MB） */
-const TAKES = { memory: 35, disk: 230 };
+/** 装在机器上的程序实际占多少、下载多大（MB） */
+const TAKES = { memory: 25, disk: 100, download: 29 };
 
 export interface Issued extends MachineIssued {
   clusterId: string;

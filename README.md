@@ -14,7 +14,7 @@ It has three parts:
 
 - **Master** — Holds the state, decides what is a problem, and serves the API and the web UI. There is one.
 - **Station** — One per cluster. It receives and stores the traces, logs and metrics of the cluster, reads Kubernetes, and runs commands. It connects to the Master, so the cluster needs no open inbound port.
-- **Agent** — One per node. It sends what only that node knows to the Station: CPU, memory, disks, network, how much each Pod uses and, if you turn it on, the logs of its containers.
+- **Agent** — One per node. It sends what only that node knows to the Station: CPU, memory, disks, network, how much each Pod uses and, if you turn it on, the logs of its containers. It also takes the traces, logs and metrics of the applications on its node and passes them on.
 
 The variables that configure the Station are still named `AGENT_*`.
 
@@ -94,7 +94,7 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 |-----------|------------|-------------|
 | **Master** | Go 1.26 + net/http + SQLite | Serves the web UI and the API; state, AIOps engine, AI, plans, notifications, MCP endpoint |
 | **Station** | Go 1.26 + client-go; OpenTelemetry Collector; ClickHouse | Cluster snapshots, commands and external probes; receives, stores and queries traces, logs and metrics |
-| **Agent** | node_exporter + OpenTelemetry Collector | Metrics of one node and its Pods and, if turned on, container logs |
+| **Agent** | One program, with the libraries of node_exporter and the OpenTelemetry Collector in it | Metrics of one node and its Pods and, if turned on, container logs; passes on the telemetry of the applications on the node |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web UI, exported to static files that are built into the Master; charts and the dependency map are drawn in SVG |
 | **AI** | OpenAI (and compatible) / Anthropic / Gemini / Ollama / AWS Bedrock | Investigation, chat, summaries and postmortem drafts |
 
@@ -132,14 +132,16 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 │ ClickHouse ◀── Collector    │ │                     │ │                     │
 └────────────────────▲────────┘ └─────────────────────┘ └─────────────────────┘
                      │ OTLP
+             ┌───────┴───────┐
+             │ Agent         │
+             │ (every node)  │ also: CPU, disks, Pods, logs
+             └───────▲───────┘
+                     │ OTLP, on the same node
          ┌───────────┴────────────┐
-         │                        │
-┌────────┴────────┐  ┌────────────┴───────────┐
-│ Agent           │  │ Applications           │
-│ (every node)    │  │ (OpenTelemetry SDK)    │
-│ node_exporter,  │  │ traces, logs, metrics  │
-│ Collector       │  │                        │
-└─────────────────┘  └────────────────────────┘
+         │ Applications           │
+         │ (OpenTelemetry SDK)    │
+         │ traces, logs, metrics  │
+         └────────────────────────┘
 ```
 
 ---
@@ -235,9 +237,9 @@ Data that only exists in ClickHouse (single traces, log entries, long time range
 ### Telemetry pipeline
 
 ```
-[Traces, logs, metrics]  Applications (OTLP) ───────▶ Collector ──▶ ClickHouse
-[Node metrics]           node_exporter ──▶ Agent ───▶ Collector ──▶ ClickHouse
-[Machines outside]       Collector ──▶ Master ──────▶ Collector ──▶ ClickHouse
+[Traces, logs, metrics]  Applications ──▶ Agent ────▶ Collector ──▶ ClickHouse
+[Node metrics]           Agent on the node ──────────▶ Collector ──▶ ClickHouse
+[Machines outside]       Agent ──▶ Master ─────────▶ Collector ──▶ ClickHouse
 [Container logs]         log files ──▶ Agent ───────▶ Collector ──▶ ClickHouse
 [Pod metrics]            kubelet ────────▶ Agent ───▶ Collector ──▶ ClickHouse
 [Ingress metrics]        ingress or gateway ────────▶ Collector ──▶ ClickHouse
@@ -301,6 +303,14 @@ By default the web UI and the API are reachable only inside the cluster: no Ingr
 
 Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP). Traces of health checks are not kept: `/actuator/health`, `/healthz`, `/livez`, `/readyz`, `/health` and `/-/healthy`, `/-/ready`.
 
+- **The Agent on the node of the application takes the data** and passes it on to the Station. While the Station restarts, it keeps in memory what it has taken; when it is full it refuses more, and the SDK sends again later. The Station still knows which Pod sent what, so there is nothing to set in the applications.
+- **A network policy that limits what applications can reach** must allow TCP ports 19317 (gRPC) and 19318 (HTTP) on the addresses of the nodes, with Cilium the entity `host`: the Agent uses the network of its node.
+- **When the Agents cannot be used, applications send straight to the Station.** This is needed when applications run on nodes without an Agent (Windows, virtual nodes), and when the Agents do not recognise the network of the cluster. An Agent lets in only its own node and the Pods on it. It recognises them with flannel (k3s) and Cilium, where this is tested, and with Calico and the networks of EKS, GKE, AKS and kind, which connect Pods in the same way. It does not with OVN-Kubernetes (OpenShift), Antrea, Weave, and Pods attached with macvlan or ipvlan: there it refuses the applications too, and its log says so. The address stays the same:
+
+  ```bash
+  helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+    --set agent.applications.route=station
+  ```
 - **If applications send only a share of their traces**, requests per second and request counts are scaled back up as long as the traces say what the share is (the `ot=th:` entry of `tracestate`, which the Collector's `probabilistic_sampler` writes). The samplers the SDKs use by default do not write it. If the application also sends the metric `http.server.request.duration`, AtlHyper compares the two and marks the service; the counts then cover only what arrived. Error rate and latency are right in both cases.
 - **If they send through a Collector of your own**, add its `k8sattributes` processor. Without the names of the Pods in the data, AtlHyper cannot tell where a service runs.
 
@@ -310,7 +320,7 @@ Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-colle
 |-----|--------------|------------|--------|
 | `atlhyper-controller-…` | The Master, with the web UI and the API | `controller` | `atlhyper-controller-data` 1 GiB |
 | `atlhyper-station-0` | The Station: receives telemetry (`collector`), stores it (`clickhouse`), reads Kubernetes and runs commands (`station`) | `clickhouse`, `collector`, `station` | `atlhyper-station-data` 20 GiB |
-| `atlhyper-agent-…` | The Agent, one Pod per node | `node-exporter`, `collector` | - |
+| `atlhyper-agent-…` | The Agent, one Pod per node | `agent` | - |
 
 The chart always installs a Master together with one Station. It cannot yet install a Station alone that reports to a Master in another cluster.
 
@@ -319,8 +329,8 @@ The chart always installs a Master together with one Station. It cannot yet inst
 | | Environments | What to know |
 |---|---|---|
 | **Supported** | Kubernetes you run yourself and k3s, 1.29 or later; Linux nodes on amd64 and arm64; applications that send OpenTelemetry, and applications that send nothing; Linux machines outside the cluster, see [Machines outside the cluster](#machines-outside-the-cluster) | A problem here is a bug, please report it. Requests, error rate and latency of the ingress come from the community ingress-nginx, Traefik and the Cilium Gateway API, see [Requests at the ingress](#requests-at-the-ingress) |
-| **Works, with gaps** | EKS, GKE and AKS with ordinary nodes; Envoy Gateway, Istio, Linkerd; OpenShift; applications that only have Prometheus metrics | The control plane of a managed cluster cannot be seen. Other gateways and service meshes: external probes only. OpenShift must allow the Agents (host network, file system of the node), and its Routes are not read. Prometheus metrics of applications are not collected |
-| **Not supported** | Windows nodes; GKE Autopilot and EKS Fargate; clusters with IPv6 only; request figures of F5's NGINX Ingress Controller; ingress that is not HTTP | Windows nodes in a mixed cluster are left alone, the rest works. Autopilot and Fargate do not allow the Agents. The telemetry ports listen on IPv4 |
+| **Works, with gaps** | EKS, GKE and AKS with ordinary nodes; Envoy Gateway, Istio, Linkerd; OpenShift; applications that only have Prometheus metrics | The control plane of a managed cluster cannot be seen. Other gateways and service meshes: external probes only. OpenShift must allow the Agents (host network, file system of the node), needs `agent.applications.route=station`, and its Routes are not read. Prometheus metrics of applications are not collected |
+| **Not supported** | Windows nodes; GKE Autopilot and EKS Fargate; clusters with IPv6 only; request figures of F5's NGINX Ingress Controller; ingress that is not HTTP | Windows nodes in a mixed cluster are left alone, the rest works; applications on them can send telemetry with `agent.applications.route=station`. Autopilot and Fargate do not allow the Agents. The telemetry ports listen on IPv4 |
 
 So far AtlHyper has run for longer only on Kubernetes 1.32 with Cilium. In addition, before each release three single-node k3s 1.35 clusters are started on GitHub's machines, with Traefik, the community ingress-nginx and Cilium's Gateway API as the ingress; AtlHyper is installed with `size=small`, a batch of requests is sent, and the figures it shows are compared with what was sent. A fourth one takes in a machine from outside, cuts its connection for a while and checks that nothing is lost or counted twice, and that its scripts, containers and logs are seen. The rest of this table comes from the documentation of those products and from tests without a real cluster, so tell us when something differs.
 
@@ -339,6 +349,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `station.clickhouse.holdInMemory` | `60s` | How long new data stays in the memory of ClickHouse before it is written to the volume, `10s` to `5m`; `0s` writes it at once. It can be queried all the time, and a normal restart loses nothing. When ClickHouse is killed or the node loses power, this much is lost. Writing at once rewrites the same data again and again, which wears out small SSDs. Not used with an external ClickHouse |
 | `station.clickhouse.enabled`, `station.clickhouse.externalEndpoint`, `station.clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
 | `agent.nodeExporter.enabled`, `agent.nodeExporter.existingAddress` | `true`, - | Use the node_exporter you already have, see [below](#use-the-node_exporter-you-already-have) |
+| `agent.applications.route` | `agent` | `agent`: applications send to the Agent on their node. `station`: straight to the Station, see [when that is needed](#send-data-from-your-applications). `prepare`: for [changing from `station` to `agent`](#upgrade) without a gap |
 | `agent.containerLogs.namespaces` | `[]` | Namespaces whose containers' output is collected as logs, see [below](#collect-the-logs-of-containers) |
 | `agent.kubelet.enabled` | `true` | How much CPU and memory Pods and containers use and how full volumes are, read by each Agent from the kubelet of its own node; `false` turns this off, and the Agents have no Kubernetes account at all |
 | `station.collector.scrape.ingress` | `true` | Requests, error rate and latency at the ingress, for SLO. What is recognised and what you have to turn on: [below](#requests-at-the-ingress) |
@@ -348,7 +359,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 
 #### Use the node_exporter you already have
 
-The Agent brings its own node_exporter. It listens on another port (19100) than the usual one, so both can run side by side. To use yours instead, give its address as seen from the node itself:
+The Agent reads the node itself, under the same names as node_exporter. It opens no port for this, so your node_exporter can stay as it is. To use yours instead, give its address as seen from the node itself:
 
 ```bash
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
@@ -433,16 +444,18 @@ The address in the command is the one AtlHyper is open at in your browser, or `M
 
 | | |
 |---|---|
-| What is installed | The AtlHyper Agent. It is made of two official programs: node_exporter 1.8.2 and the OpenTelemetry Collector 0.151.0 (its `otelcol-k8s` build), downloaded from their official releases on GitHub and compared with fixed checksums. Both are systemd services, each under a user of its own without any privileges; node_exporter gets the system user `atlhyper-machine`. A small command, `atlhyper-run`, is for scripts started by cron. When you choose containers and Docker runs on the machine, the larger `otelcol-contrib` build is used instead, and it runs a second time for Docker. With traces of applications it runs once more. A node_exporter or Collector that is on the machine already is neither used nor changed |
-| What it takes | About 65 MB of download, 230 MB of disk and, shortly after the installation, 35 MB of memory; with containers 110 MB, 380 MB and 80 MB. Docker itself also uses more memory while it is asked about containers: on a machine with 1 GB, choosing containers and all logs took about 150 MB more in total, 100 MB of it in swap. More while it sends what waited, but never over 500 MB, with containers 900 MB. While the Master cannot be reached, up to 300 MB more for what waits: 200 MB of metrics, enough for about half a day, and 100 MB of logs; with containers twice that. The machine must have 900 MB free for the installation, with containers 1600 MB. Traces of applications take about 40 MB more memory, up to 150 MB more disk for what waits, and 200 MB more free space for the installation |
-| What is sent | Every 15 seconds what node_exporter reads: figures, and the names of the system, disks and network cards. Every minute when the timers of systemd last ran and how that went. The rest is what you choose: the system log (warnings and above, everything, or nothing), the containers of Docker and their logs, and log files you name. At most 1 MB of logs per machine and minute is kept; the page of the machine says how much was not |
-| What it may read | For the system log the Collector is in the group `systemd-journal`. A log file you name has to be readable by other users; on Debian and Ubuntu, one that only the group `adm` may read works as well. What cannot be read is shown on the page of the machine. **Containers need much more:** the second Collector may use the socket of Docker and read any file, which is as much as root may do. If you do not want that, take the tick off "Docker containers" |
-| What it needs | Linux with systemd 235 or later on amd64 or arm64, access to GitHub for the installation, and a clock that is right |
+| What is installed | The AtlHyper Agent: one program and one systemd service. It is downloaded from the Master, not from the internet, and compared with a checksum; it has the libraries of node_exporter and the OpenTelemetry Collector in it. The service runs as the system user `atlhyper-machine`, without any privileges unless you choose containers. A second service, which is not running otherwise, replaces the program when it is updated, see [Permissions and ports](#permissions-and-ports). A small command, `atlhyper-run`, is for scripts started by cron. A node_exporter or Collector that is on the machine already is neither used nor changed |
+| What it takes | About 29 MB of download, 100 MB of disk and 25 MB of memory. Never more than 250 MB of memory, whatever applications send and however much is waiting: before it gets there it first stops taking what applications send, and the metrics of the machine come last. With containers, Docker itself also uses more memory while it is asked about them, about 110 MB on a machine with 1 GB, most of it in swap. While the Master cannot be reached, up to 300 MB more disk for what waits: 200 MB of metrics, enough for about half a day, and 100 MB of logs; the same again with containers, and 150 MB with traces of applications. The machine must have 800 MB free for the installation, with containers 400 MB more, with traces of applications 200 MB more |
+| What is sent | Every 15 seconds the metrics of the machine: figures, and the names of the system, disks and network cards. Every minute when the timers of systemd last ran and how that went. The rest is what you choose: the system log (warnings and above, everything, or nothing), the containers of Docker and their logs, and log files you name. At most 1 MB of logs per machine and minute is kept; the page of the machine says how much was not |
+| What it may read | For the system log the service is in the group `systemd-journal`. A log file you name has to be readable by other users; on Debian and Ubuntu, one that only the group `adm` may read works as well. What cannot be read is shown on the page of the machine. **Containers need much more:** the service may then use the socket of Docker and read any file, which is as much as root may do. If you do not want that, take the tick off "Docker containers", and run the command once more if they were chosen before |
+| What it needs | Linux with systemd 235 or later on amd64 or arm64, a connection to the Master, and a clock that is right |
 | Not supported | Windows, macOS, and Linux without systemd, such as Alpine |
 
 - **No data any more.** After 5 minutes you get a notification, also when the machine was only switched off or cut off from the network: from outside these look the same. Machines that stop together make one notification. For a machine that is off at times, tick "This machine is sometimes off": it is then only recorded. Time in which the Master or the Station was away does not count.
-- **The Master cannot be reached for a while.** The machine keeps its data and sends it afterwards. There is one exception: a proxy in front of the Master that answers by itself with a code other than 429, 502, 503 or 504, such as the 530 of Cloudflare when its tunnel is down. The Collector takes such an answer as final, and the data of that time is lost.
-- **Change what is collected.** On the page of the machine, or in its menu under Settings, Clusters, choose "Change what is collected". Then run `sudo sh atlhyper-machine.sh --update` on the machine; it uses the address and the token it has.
+- **The Master cannot be reached for a while.** The machine keeps its data and sends it afterwards. There is one exception: a proxy in front of the Master that answers by itself with a code other than 429, 502, 503 or 504, such as the 530 of Cloudflare when its tunnel is down. The Agent takes such an answer as final, and the data of that time is lost.
+- **Change what is collected.** On the page of the machine, or in its menu under Settings, Clusters, choose "Change what is collected". The machine picks it up by itself within a minute. Only when something needs more access than the service was given, such as containers, does the page ask you to run `sudo sh atlhyper-machine.sh --update` on the machine; it uses the address and the token it has.
+- **Update.** After the Master is upgraded, the page of each machine, and "Clusters" under "Settings", say which version it runs and whether there is a newer one. When an administrator presses "Update", the machine downloads it, checks the signature and puts it in place. That takes a few seconds, and nothing that has not been sent yet is lost. If no metrics arrive from the new one within three minutes, the machine goes back to the previous one by itself, and the page says why. "Update all" goes from one machine to the next and stops at the first that fails. With "Update automatically" the machines do this themselves after every upgrade of the Master; it is off by default. If the version that the Master carries is not signed, as in images you build yourself, run `sudo sh atlhyper-machine.sh --update` on the machine instead; that always works. Machines that were installed before this existed have to run it once to get it.
+- **Machines set up with an earlier version** run several programs and services instead of one. They keep working. Run the command shown on the page of the machine once to switch: what has not been sent yet and how far the logs were read is taken over, nothing is lost or sent twice, and the old services and programs are removed.
 - **Scripts started by systemd timers** show up by themselves, with when they last ran and whether that succeeded. How long they took and the exit code are not known. The timers that come with the system are folded away and only shown when they fail.
 - **Scripts started by cron** show up when you put `/usr/local/bin/atlhyper-run`, a name and `--` in front of the command. The script itself stays as it is, and so do its output and its exit code. For scripts of a user other than root, run `sudo atlhyper-run --allow <user>` once.
 
@@ -457,7 +470,7 @@ The address in the command is the one AtlHyper is open at in your browser, or `M
 - **The address of the Master has changed.** Run the command with the new address; issuing a new token gives you one. Nothing is downloaded again, and what still waits is sent to the new address.
 - **Remove it.** On the machine run `sudo sh atlhyper-machine.sh --remove`, which removes the AtlHyper Agent and nothing else: a node_exporter or Collector you installed yourself keeps running, and none of its files are touched. Only `atlhyper-run` stays while a crontab still uses it, because those scripts would stop running without it; the command lists the files. In AtlHyper choose "Revoke and remove" in the menu of the machine. Metrics and logs already stored are kept as long as all others.
 
-**Applications on the machine.** Tick "Traces of applications (OpenTelemetry)" and run the command, or the one with `--update` on a machine that is installed already. The machine then takes OpenTelemetry on port 4318 (HTTP) and 4317 (gRPC). When one of them is in use it takes 14318 and 14317, or 24318 and 24317; the command and the page of the machine show the right ones. It listens on 127.0.0.1 and on the address Docker gives to the machine, not on the network. An application needs three environment variables, no address of AtlHyper and no token:
+**Applications on the machine.** Tick "Traces of applications (OpenTelemetry)" when you add the machine or later. The machine then takes OpenTelemetry on port 4318 (HTTP) and 4317 (gRPC). When one of them is in use it takes 14318 and 14317, or 24318 and 24317; the command and the page of the machine show the right ones. It listens on 127.0.0.1 and on the address Docker gives to the machine, not on the network. An application needs three environment variables, no address of AtlHyper and no token:
 
 ```bash
 # running directly on the machine
@@ -504,7 +517,7 @@ The full installation requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128
 
 Machines with 2 GB are too small. On a simulated cluster with 120 Pods and 20 services that send traces, the Master peaked at 87 MB and the `station` container at 43 MB; with 500 Pods and 50 services at 90 and 107 MB. ClickHouse and the Collector have not been measured on such a small machine yet. `size=small` replaces only the values you have not changed, and `--set size=` returns to the default.
 
-How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, shortly after the installation and before any application sent data, the programs held this much memory: Master 38 MiB (it did not serve the web UI yet, which adds about 4 MiB), Station 306 MiB and each Agent 42 MiB. Later, with 9 application services sending data, a single reading of `kubectl top`, which also counts cached files, showed about 620 MiB for the Station (`station` 56, `collector` 194, `clickhouse` 373) and 50 to 70 MiB for each Agent, which also collected the container logs of one namespace. Take these as rough figures: the Agents have read the kubelet only since then, which adds an estimated 10 MiB each. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
+How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, shortly after the installation and before any application sent data, the programs held this much memory: Master 38 MiB (it did not serve the web UI yet, which adds about 4 MiB), Station 306 MiB and each Agent 42 MiB. Later, with 9 application services sending data, a single reading of `kubectl top`, which also counts cached files, showed about 620 MiB for the Station (`station` 56, `collector` 194, `clickhouse` 373) and 50 to 70 MiB for each Agent, which also collected the container logs of one namespace. Take these as rough figures: the Agents have read the kubelet only since then, which adds an estimated 10 MiB each. Passing on the data of applications costs the Agent little: 5,000 spans per second took about 5% of one CPU core and 90 MiB in all, measured once on one machine. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
 
 Memory of the `station` container and the Master by cluster size:
 
@@ -520,11 +533,15 @@ Measured on a simulated cluster without telemetry, one to two minutes per size, 
 
 **What the Station may do.** It can read every object it shows, including the contents of Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. `station.rbac.readOnly=true` takes away the changes, `station.rbac.readSecrets=false` the Secrets. The permissions belong to the Pod: its Collector has the same ones, ClickHouse gets none. The Agents have an account of their own that can read the usage figures of the kubelet and nothing else; only their Collector gets its token, and it connects only to the kubelet of its own node.
 
-**What can be reached.** The port of the Master with the web UI and the API (8080) can be reached by every Pod of the cluster, and from outside once you publish it; what a request may see and do depends on who is signed in. On the same port, under `/ingest`, [machines outside the cluster](#machines-outside-the-cluster) send their metrics, their logs and what the applications on them report, each with a token of its own that allows nothing else. Network policies allow only the Station to reach the port that receives its reports (8081). On the Station they leave open only the two ports that receive telemetry (4317 and 4318), to every Pod of the cluster and without a sign-in. They take effect only if the cluster's network plugin enforces NetworkPolicy.
+**What the Master can make a machine outside the cluster do.** It says what to collect: the system log, containers, the log files you named, what applications send, and only within the permissions given at installation. It can also ask the machine to replace the AtlHyper Agent with a newer version. Nothing else: there is no way to send commands, or to make the machine run any other program. A second service on the machine replaces the program. It is root, is not running otherwise, has no network and takes no arguments. It goes by the signature alone: the public key is built into the program, and the private key is only in the pipeline that makes our releases. It first copies the downloaded program to a place that only root can write to, and then checks that copy. It refuses what is not signed, was changed, is for another kind of machine, or is not newer than what is installed. So whoever takes over the Master, or the unprivileged service on the machine, can at most make the machine install a newer version that we have released. If you do not want this, add `--no-remote-updates` to the command when installing: that service is then not installed, and updates need the command on the machine. Running it once with `--remote-updates` allows them again. When you run the installation command with `sudo`, the script comes from the Master, and you are trusting it at that moment.
+
+**What can be reached.** The port of the Master with the web UI and the API (8080) can be reached by every Pod of the cluster, and from outside once you publish it; what a request may see and do depends on who is signed in. On the same port, under `/ingest`, [machines outside the cluster](#machines-outside-the-cluster) send their metrics, their logs and what the applications on them report, each with a token of its own that allows nothing else. What applications send goes to the Agents, see below. Network policies allow only the Station to reach the port that receives its reports (8081). On the Station they leave open only the two ports that receive telemetry (4317 and 4318), to every Pod of the cluster and without a sign-in. They take effect only if the cluster's network plugin enforces NetworkPolicy.
 
 **ClickHouse** has no password and listens only inside the Pod of the Station. Whoever may run `kubectl exec` there can read all traces, logs and metrics.
 
-**The Agents** use the network of their node but listen only on its loopback address (ports 19100, 19133 and 19888, which `agent.ports` changes), so other machines cannot reach them. The file system of the node is mounted read-only, for node_exporter. Collecting container logs needs a little more, see [above](#collect-the-logs-of-containers).
+**The Agents** use the network of their node. Two of their ports listen only on its loopback address (19133 and 19888). The two that take the data of applications (19317 and 19318) listen on the address of the node, where every machine in the same network can try to connect, and a network policy cannot protect them. So the Agent looks at where each connection comes from: only the node itself and the Pods on it are let in, without a sign-in. Everything else, other nodes included, is disconnected before a single byte is read. `agent.ports` changes the numbers, and `agent.applications.route=station` closes these two.
+
+`/proc`, `/sys` and the file system of the node are mounted read-only, and the Agent does not run as root. [Collecting container logs](#collect-the-logs-of-containers) needs the group root, which the log files belong to. While this is on, the Agent could read every other file of the node that this group may read; it only opens the logs of the namespaces you listed. With `agent.nodeExporter.enabled=false` and your own node_exporter the file system of the node is not mounted at all.
 
 #### Back up
 
@@ -547,11 +564,15 @@ git pull
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
 ```
 
+Applications keep the same address in every version. To change `agent.applications.route` from `station` to `agent` without a gap, do it in two steps: first set it to `prepare` and wait until `kubectl -n atlhyper rollout status daemonset atlhyper-agent` is done, then set it to `agent`. The first step opens the ports on every node, the second changes only the Service. In one step the change also works, but applications on a node cannot send until its Agent has been replaced. The way back to `station` is one step.
+
 After `git pull` the chart installs the newer version. If you set `image.tag` yourself, it is kept: add `--set image.tag=<new-tag>`, or `--set image.tag=` to return to the version of the chart.
 
-**No telemetry is received while the Station restarts**, which an upgrade usually makes it do. Deleting its Pod on a cluster with 4 nodes, so that it started again on another node, took about 13 seconds; it takes longer when the images have to be pulled first. The Agents keep the metrics of nodes and Pods in memory for up to 15 minutes and send them afterwards; an Agent that is itself restarted in that time loses what it holds. Container logs, if you collect them, wait in the files on the nodes. Whether the data of your applications arrives depends on whether their SDK sends it again.
+**While the Station restarts, nothing is lost as long as the Agents have room.** An upgrade usually restarts it. Deleting its Pod on a cluster with 4 nodes, so that it started again on another node, took about 13 seconds; it takes longer when the images have to be pulled first. The Agents keep the metrics of nodes and Pods in memory for up to 15 minutes and send them afterwards. What applications send they keep too, about 50,000 spans per node with the default limit of 512 MiB, less with `size=small`; when that is full, the SDK has to send again. Container logs, if you collect them, wait in the files on the nodes.
 
-**When ClickHouse cannot store anything**, for example because its volume is full, the Station holds what it receives in memory and tries again for up to a day. Once its queue is full it takes in nothing more, and every sender has to send again: the Agents hold the metrics of nodes and Pods for up to 15 minutes, container logs wait in the files on the nodes, and applications send again for as long as their SDK does. An SDK sends in the background, so requests to your applications do not become slower; only stopping an application can take some seconds longer. Open the freshness display at the top of the web UI to see since when data is missing and, once ClickHouse stores data again, what was lost in the last day.
+**While an Agent restarts**, applications on its node cannot send for a few seconds, and what arrives depends on whether their SDK sends again. An Agent that restarts while the Station is away loses what it holds.
+
+**When ClickHouse cannot store anything**, for example because its volume is full, the Station holds what it receives in memory and tries again for up to a day. Once its queue is full it takes in nothing more, and every sender has to send again: the Agents hold the metrics of nodes and Pods for up to 15 minutes, container logs wait in the files on the nodes, and what applications send stays in the Agents until they are full; from then on the SDKs send again for as long as they do. An SDK sends in the background, so requests to your applications do not become slower; only stopping an application can take some seconds longer. Open the freshness display at the top of the web UI to see since when data is missing and, once ClickHouse stores data again, what was lost in the last day.
 
 **The web UI cannot be opened while the Master restarts.** Its database allows only one Master, so the old one stops before the new one starts. Pages that are already open say that the connection is lost and continue by themselves.
 
@@ -612,6 +633,7 @@ Take out `image.tag` and every `imageTag`: there is no Station image with a v3 t
 | `clickhouse.nodeSelector`, `clickhouse.tolerations`, `clickhouse.affinity` | `station.nodeSelector`, `station.tolerations`, `station.affinity` |
 | `collector.nodeSelector`, `collector.tolerations`, `collector.affinity` | `station.nodeSelector`, `station.tolerations`, `station.affinity` |
 | `nodeExporter.*` | `agent.nodeExporter.*` |
+| `nodeExporter.image`, `nodeExporter.resources` | `none`: the Agent is one container and reads the node itself; its limits are under agent.collector.resources |
 | `nodeExporter.existingService.namespace`, `nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`: an address instead of a Service, see [above](#use-the-node_exporter-you-already-have) |
 | `web` and everything below it | `none`: the web UI is part of the Master, leave these out |
 
@@ -723,9 +745,10 @@ For example to try a new version next to the one you use. Give it a namespace an
 helm install atlhyper ./deploy/helm/atlhyper \
   --namespace atlhyper-two --create-namespace \
   --set clusterId=my-cluster-two \
-  --set agent.ports.nodeExporter=19200 \
   --set agent.ports.health=19233 \
-  --set agent.ports.selfMetrics=19988
+  --set agent.ports.selfMetrics=19988 \
+  --set agent.ports.applicationsGrpc=19417 \
+  --set agent.ports.applicationsHttp=19418
 ```
 
 The two run independently: each has its own Master, users, keys and data, and both see the whole cluster. The second one needs the resources under [Size](#size) once more, and receives only the telemetry sent to its own address, `http://atlhyper-otel-collector.atlhyper-two.svc:4317`. With an external ClickHouse, `station.clickhouse.database` must differ as well.
@@ -740,7 +763,7 @@ kubectl -n atlhyper describe pod <pod>                           # why it does n
 kubectl -n atlhyper logs atlhyper-station-0 -c station           # reading Kubernetes, reporting to the Master
 kubectl -n atlhyper logs atlhyper-station-0 -c collector         # receiving and storing telemetry
 kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
-kubectl -n atlhyper logs <agent-pod> -c collector                # node metrics, container logs
+kubectl -n atlhyper logs <agent-pod>                             # node metrics, container logs
 kubectl -n atlhyper logs deployment/atlhyper-controller
 ```
 
@@ -750,7 +773,8 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | Resources are shown, but for traces, logs and metrics the page says that the data source (ClickHouse) is unreachable | ClickHouse in the Station. The status of the Pod is `Init:3/4` while ClickHouse starts, and `Init:CrashLoopBackOff` when it cannot, for example because its volume is full: see "A larger volume" under [Upgrade](#upgrade). With `Running` and `2/3` ready, look at the log of `collector` |
 | The Pod of the Station stays in `Init:CrashLoopBackOff` and the log of `check-clickhouse-cpu` names AVX2 | The CPU of that node is too old for the ClickHouse image you set. The official images from 26.6 on need AVX2, which processors from before 2013 and many small ones (Celeron, Atom) do not have. The default, 24.8, runs without it; the newest long-term support version that does is 26.3: `--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`. There is no official image of newer versions for such machines, only a program to download. The rest of AtlHyper keeps working meanwhile |
 | Traces, logs or metrics of an application are missing | The address the application sends to, then the log of `collector` in the Station |
-| The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node; choose others with `agent.ports`, as for a [second installation](#a-second-installation-in-the-same-cluster). Restarting again and again: its log |
+| The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19133, 19888, 19317, 19318) on that node; choose others with `agent.ports`, as for a [second installation](#a-second-installation-in-the-same-cluster). Restarting again and again: its log |
+| Applications send, but nothing arrives | The log of the Agent on the node of the application. A line with `agent.applications.route=station` and the address of the Pod: the Agent does not recognise the network of the cluster, see [above](#send-data-from-your-applications). Nothing in the log, and the application reports timeouts: there is no Agent on that node, or a network policy is in the way |
 | Nodes have metrics, but not how much their Pods use | The log of `collector` in the Agents, lines with `kubeletstats`. The kubelet must accept service account tokens (the default) and listen on `agent.kubelet.port` |
 | Data is missing for a while, or the freshness display says data was lost | ClickHouse could not store it, or the Station was restarted. Look at the log of `clickhouse` in the Station and at how full its volume is; see [Upgrade](#upgrade) |
 | The use of a volume is not shown | A hostPath volume is a directory on the disk of a node. It has no size of its own, and Kubernetes does not report it; a local-path you installed yourself creates such volumes too. Watch the disk of the node instead. For the local-path that comes with k3s there is a figure, but it is the use of the whole disk, not of the one volume; AtlHyper counts it with that disk and does not list it separately |
@@ -857,7 +881,7 @@ docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   #
 docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 ```
 
-The Agent has no image of its own: it runs the official images of node_exporter and the OpenTelemetry Collector. The Station image also writes the configuration of the Collectors before they start (`render-collector-config`).
+The Agent has no image of its own: it is a second program in the Station image (`atlhyper-agent`), so an upgrade replaces both with one image. The Station image also writes the configuration of its Collector before it starts (`render-collector-config`).
 
 Only one Master replica can run at a time, because its database is a single SQLite file. In the Master image the database is `/app/data/master.db` by default: mount a persistent volume at `/app/data`, otherwise the data is lost when the container is replaced (the startup log says so).
 

@@ -131,30 +131,38 @@ station:
       requests: { cpu: 500m, memory: 2Gi }
       limits: { cpu: "6", memory: 8Gi }
 
-# The Agent: one Pod per node, sends what only that node knows (CPU, memory, disks, network, the usage of its Pods) to the Station.
+# The Agent: one Pod per node, sends what only that node knows (CPU, memory, disks, network, the usage of its Pods) to the Station, and passes on
+# the telemetry of the applications on its node.
 agent:
-  # Ports each Agent uses on its node, on the loopback address only: they cannot be reached from outside the node.
+  applications:
+    # Where applications send their traces, logs and metrics. Their address stays the same.
+    # agent: to the Agent on their own node. It keeps what it has taken while the Station restarts and passes it on.
+    # station: straight to the Station; the Agent opens no port for them. For a cluster network the Agent does not recognise (see the README),
+    #   and for clusters with nodes where the Agent cannot run (Windows, virtual nodes) and applications on them.
+    # prepare: still to the Station, with the Agents ready to take over. Use it once, before changing station to agent, so that nothing is lost.
+    # Without an Agent (nothing for it to collect), applications always send to the Station.
+    route: agent
+  # Ports each Agent uses on its node. health and selfMetrics are on the loopback address only and cannot be reached from outside the node. The two for
+  # applications are on the address of the node, and only connections from that node and its Pods are taken: others are closed before anything is read.
   # Change them when something else on the nodes uses one, or to install AtlHyper a second time in the same cluster.
   # Stay below 30000: above are the NodePorts of Services and the ports the node uses for its own connections.
   ports:
-    # Of the node_exporter brought along. Not used when agent.nodeExporter.enabled is false.
-    nodeExporter: 19100
-    # Health check of the Agent's Collector, asked by the kubelet.
+    # Health check of the Agent, asked by the kubelet.
     health: 19133
-    # What the Agent's Collector reports about itself, to look at on the node when something is wrong.
+    # What the Agent reports about itself, to look at on the node when something is wrong.
     selfMetrics: 19888
+    # Telemetry of the applications on the node, over gRPC and over HTTP. Applications do not use these numbers: they keep sending to 4317 and 4318
+    # of the Service. A network policy that limits what applications can reach must allow them on the address of the node.
+    applicationsGrpc: 19317
+    applicationsHttp: 19318
   nodeExporter:
+    # The Agent reads the node itself, with the library of node_exporter: the names and labels are those of node_exporter.
+    # For this /proc, /sys and the file system of the node are mounted read-only.
     # false: use the node_exporter already running on every node, at existingAddress. Without an address node metrics are not collected.
     enabled: true
-    image: quay.io/prometheus/node-exporter:v1.8.2
     # host:port as seen from the node itself: 127.0.0.1:9100, or $(NODE_IP):9100 when it listens only on the node's address
     # (IPv6: [$(NODE_IP)]:9100). Plain HTTP, without sign-in. One that runs in the Pod network without a port on the node cannot be used.
     existingAddress: ""
-    # One reading takes a short burst of CPU. With a limit of 200m it is throttled more than half of the time and takes 0.5 s instead of 0.06 s;
-    # the average use is the same.
-    resources:
-      requests: { cpu: 50m, memory: 32Mi }
-      limits: { cpu: "1", memory: 128Mi }
   kubelet:
     # CPU and memory of Pods and containers, volume usage: each Agent reads them from the kubelet of its own node. For this it has an account
     # that can only get nodes/stats and nodes/metrics. false: no account, and no such data.
@@ -163,15 +171,18 @@ agent:
   # Collects what containers write to standard output and standard error, for the namespaces listed here, e.g. [shop, billing]. Empty: nothing.
   # Leave out namespaces whose applications already send their logs with OpenTelemetry: every line would be stored twice.
   # The namespace AtlHyper is installed in cannot be listed. Reading these logs needs Operator access, the same as the logs of a Pod.
-  # When it is on, /var/log/pods of every node is mounted read-only, the Collector gets the group root to read it, and how far each file
+  # When it is on, /var/log/pods of every node is mounted read-only, the Agent gets the group root to read it, and how far each file
   # has been read is remembered on the node under /var/lib/atlhyper-agent.
   containerLogs:
     namespaces: []
-  # Keeps up to 15 minutes of the metrics of the node and its Pods in memory while the Station cannot be reached or does not take them in. Its own limits (memory_limiter, GOMEMLIMIT) follow the limit here.
+  # Of the whole Agent, one container. While the Station cannot be reached or does not take them in, it keeps in memory up to 15 minutes of the metrics
+  # of the node and its Pods, and what applications send: about 50,000 spans with the limit below. When that is full, applications are told to
+  # send again later; the metrics of the node go on. Its own limits (memory_limiter, GOMEMLIMIT) follow the limit here.
+  # Reading the node takes a short burst of CPU: with a limit of 200m it is throttled more than half of the time, the average use is the same.
   collector:
     resources:
-      requests: { cpu: 20m, memory: 96Mi }
-      limits: { cpu: 500m, memory: 256Mi }
+      requests: { cpu: 70m, memory: 128Mi }
+      limits: { cpu: "1", memory: 512Mi }
 
 networkPolicy:
   # Only the Station can reach the port of the Master that receives its reports; the port of the web UI and the API is open, sign-in protects it.

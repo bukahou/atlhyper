@@ -23,7 +23,7 @@ func (m *Machine) readCollect(row *database.Machine) error {
 	return nil
 }
 
-// setCollect 改收什么；机器上要再跑一次命令才照新的来
+// setCollect 改收什么；机器上什么时候照新的来见 Service.SetCollect
 func (r *registry) setCollect(ctx context.Context, id string, collect Collect) (Machine, error) {
 	collect, wrong, err := collect.normalize()
 	if err != nil {

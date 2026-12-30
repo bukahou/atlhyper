@@ -114,7 +114,10 @@ const (
 	AuditResourceMachine      = "machine"
 	AuditResourceMachineToken = "machine_token"
 	AuditResourceMachineLogs  = "machine_logs" // 看它的日志
-	AuditResourceAIAutonomy   = "ai_autonomy"  // AI 能做到哪一步（不分集群）
+	// AuditResourceMachineProgram 叫它换成新的一版程序；AuditResourceMachineAutoUpdate 主控升级之后自己换（按集群）
+	AuditResourceMachineProgram    = "machine_program"
+	AuditResourceMachineAutoUpdate = "machine_auto_update"
+	AuditResourceAIAutonomy        = "ai_autonomy" // AI 能做到哪一步（不分集群）
 	// AuditResourceAIWritingLanguage 后台调查与复盘的写作语言（不分集群）
 	AuditResourceAIWritingLanguage = "ai_writing_language"
 	// AuditResourceCodeRegistration 代码来源的人工登记（不分集群；旧的按仓库登记记作 github_repo_services，审计里照留）
