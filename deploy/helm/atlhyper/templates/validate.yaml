@@ -18,6 +18,9 @@
 {{- if include "atlhyper.hasAgent" . }}
 {{- $ports := .Values.agent.ports }}
 {{- $used := list (list "agent.ports.health" $ports.health) (list "agent.ports.selfMetrics" $ports.selfMetrics) }}
+{{- if include "atlhyper.agentTakesApps" . }}
+{{- $used = concat $used (list (list "agent.ports.applicationsGrpc" $ports.applicationsGrpc) (list "agent.ports.applicationsHttp" $ports.applicationsHttp)) }}
+{{- end }}
 {{- if .Values.agent.nodeExporter.existingAddress }}
 {{- $used = prepend $used (list "agent.nodeExporter.existingAddress" (regexFind "[0-9]+$" .Values.agent.nodeExporter.existingAddress)) }}
 {{- end }}

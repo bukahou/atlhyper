@@ -188,7 +188,7 @@ func TestREADME_AgentPortsAndBuffer(t *testing.T) {
 		}
 	}
 	minutes, ok := strings.CutSuffix(containerEnv(t, ms, "agent", "agent")["AGENT_BUFFER"], "m")
-	if !ok || len(ports) != 2 {
+	if !ok || len(ports) != 4 {
 		t.Fatalf("攒多久 %q、端口 %v：这条测试的认法过时了", minutes, ports)
 	}
 	for path, buffer := range map[string]string{readmes[0]: minutes + " minutes", readmes[1]: minutes + " 分钟", readmes[2]: minutes + " 分"} {

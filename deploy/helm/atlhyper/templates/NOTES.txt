@@ -27,6 +27,23 @@ Send traces, logs and metrics of your applications with OpenTelemetry to:
 
    OTEL_EXPORTER_OTLP_ENDPOINT={{ include "atlhyper.otlpEndpoint" . }}        (gRPC)
    OTEL_EXPORTER_OTLP_ENDPOINT={{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}        (HTTP)
+{{- if include "atlhyper.appsViaAgent" . }}
+
+They go to the Agent on the node the application runs on, which passes them on to the Station.
+{{- with include "atlhyper.nodesWithoutAgent" . }}
+
+The Agent cannot run on these nodes: {{ . }}
+Applications on them cannot send anything. If there are any, let all applications send straight to the Station:
+helm upgrade once more with --set agent.applications.route=station
+{{- end }}
+{{- else if include "atlhyper.agentTakesApps" . }}
+
+They still go straight to the Station. The Agents are being made ready to take over (agent.applications.route=prepare):
+
+   kubectl -n {{ .Release.Namespace }} rollout status daemonset {{ $name }}-agent
+
+When this is done, run helm upgrade once more with --set agent.applications.route=agent
+{{- end }}
 {{- if not (include "atlhyper.hasNodeExporter" .) }}
 
 Node metrics are not collected: agent.nodeExporter.enabled is false and agent.nodeExporter.existingAddress is empty.

@@ -14,7 +14,7 @@ AtlHyper は Kubernetes 向けの SRE プラットフォームです。1 つま�
 
 - **Master** — 状態を持ち、どこに問題があるかを判断し、API と Web 画面を提供します。1 つだけです。
 - **Station** — クラスターごとに 1 つ。そのクラスターのトレース・ログ・メトリクスを受け取って保存し、Kubernetes を読み、コマンドを実行します。Station から Master に接続するので、クラスターでインバウンドのポートを開く必要はありません。
-- **Agent** — ノードごとに 1 つ。そのノードにしか分からないデータを Station に送ります。CPU、メモリ、ディスク、ネットワーク、各 Pod の使用量と、有効にした場合はコンテナのログです。
+- **Agent** — ノードごとに 1 つ。そのノードにしか分からないデータを Station に送ります。CPU、メモリ、ディスク、ネットワーク、各 Pod の使用量と、有効にした場合はコンテナのログです。同じノードのアプリケーションが送るトレース・ログ・メトリクスも受け取り、Station に渡します。
 
 Station を設定する変数の名前は、いまも `AGENT_*` です。
 
@@ -94,7 +94,7 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 |----------------|------|------|
 | **Master** | Go 1.26 + net/http + SQLite | Web UI と API の提供、状態、AIOps エンジン、AI、プラン、通知、MCP エンドポイント |
 | **Station** | Go 1.26 + client-go、OpenTelemetry Collector、ClickHouse | クラスターのスナップショット、コマンド実行、外形監視。トレース・ログ・メトリクスの受信、保存、クエリ |
-| **Agent** | 1 つのプログラム。node_exporter と OpenTelemetry Collector のライブラリを組み込んでいます | 1 つのノードとその Pod のメトリクス。有効にした場合はコンテナのログも |
+| **Agent** | 1 つのプログラム。node_exporter と OpenTelemetry Collector のライブラリを組み込んでいます | 1 つのノードとその Pod のメトリクス。有効にした場合はコンテナのログも。同じノードのアプリケーションが送るデータも渡します |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web 画面。静的ファイルに書き出して Master に組み込みます。グラフと依存グラフは SVG で描画 |
 | **AI** | OpenAI（と互換）/ Anthropic / Gemini / Ollama / AWS Bedrock | 調査、対話、要約、振り返りの下書き |
 
@@ -132,14 +132,16 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 │ ClickHouse ◀── Collector    │ │                     │ │                     │
 └────────────────────▲────────┘ └─────────────────────┘ └─────────────────────┘
                      │ OTLP
+             ┌───────┴───────┐
+             │ Agent         │
+             │ (every node)  │ also: CPU, disks, Pods, logs
+             └───────▲───────┘
+                     │ OTLP, on the same node
          ┌───────────┴────────────┐
-         │                        │
-┌────────┴────────┐  ┌────────────┴───────────┐
-│ Agent           │  │ Applications           │
-│ (every node)    │  │ (OpenTelemetry SDK)    │
-│ CPU, disks,     │  │ traces, logs, metrics  │
-│ Pods, logs      │  │                        │
-└─────────────────┘  └────────────────────────┘
+         │ Applications           │
+         │ (OpenTelemetry SDK)    │
+         │ traces, logs, metrics  │
+         └────────────────────────┘
 ```
 
 ---
@@ -235,7 +237,7 @@ ClickHouse にしかないデータ（個々のトレース、ログ本文、長
 ### テレメトリパイプライン
 
 ```
-[トレース・ログ・メトリクス]  アプリケーション（OTLP） ─────▶ Collector ──▶ ClickHouse
+[トレース・ログ・メトリクス]  アプリケーション ──▶ Agent ───▶ Collector ──▶ ClickHouse
 [ノードメトリクス]            ノード上の Agent ─────────────▶ Collector ──▶ ClickHouse
 [クラスター外のマシン]        Agent ──────▶ Master ─────────▶ Collector ──▶ ClickHouse
 [コンテナのログ]              ログファイル ──▶ Agent ───────▶ Collector ──▶ ClickHouse
@@ -301,6 +303,14 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 
 アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。ヘルスチェックのトレースは保存しません：`/actuator/health`、`/healthz`、`/livez`、`/readyz`、`/health`、`/-/healthy`、`/-/ready`。
 
+- **アプリケーションと同じノードの Agent がデータを受け取り**、Station に渡します。Station が再起動する間は、受け取ったデータをメモリにためておきます。いっぱいになると受け取りを断り、SDK があとで送り直します。どの Pod が送ったかは Station がこれまでどおり見分けるので、アプリケーション側の設定は要りません。
+- **アプリケーションの接続先を制限しているネットワークポリシー**では、ノードのアドレスの TCP ポート 19317（gRPC）と 19318（HTTP）を許可してください。Cilium では `host` エンティティです。Agent はノードのネットワークを使うためです。
+- **Agent を使えない場合は、アプリケーションから Station に直接送ります。** Agent のないノード（Windows、仮想ノード）でアプリケーションが動いている場合と、Agent がクラスターのネットワークを見分けられない場合です。Agent は自分のノードとその上の Pod からの接続だけを受け付けます。flannel（k3s）と Cilium は見分けられ、テストもしています。Calico と、EKS・GKE・AKS・kind のネットワークは Pod のつなぎ方が同じなので見分けられます。OVN-Kubernetes（OpenShift）、Antrea、Weave と、macvlan や ipvlan でつないだ Pod は見分けられません。その場合はアプリケーションの接続も断り、Agent のログに書きます。アドレスは同じままです。
+
+  ```bash
+  helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+    --set agent.applications.route=station
+  ```
 - **アプリケーションがトレースの一部だけを送る場合**、その割合がトレースに書かれていれば（`tracestate` の `ot=th:`。Collector の `probabilistic_sampler` が書きます）、毎秒のリクエスト数と件数を割合で戻して表示します。各言語の SDK が既定で使うサンプラーは割合を書きません。アプリケーションが `http.server.request.duration` メトリクスも送っていれば、AtlHyper が両者を比べてサービスに印を付けます。このときの件数は届いた分だけです。エラー率とレイテンシはどちらの場合も正しく出ます。
 - **自前の Collector を経由して送る場合**は、その Collector に `k8sattributes` プロセッサーを追加してください。データに Pod の名前がないと、AtlHyper はサービスがどこで動いているか判断できません。
 
@@ -319,8 +329,8 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 | | 環境 | 知っておくこと |
 |---|---|---|
 | **正式対応** | 自分で運用する Kubernetes と k3s（1.29 以降）。amd64・arm64 の Linux ノード。OpenTelemetry を送るアプリケーションと、何も送らないアプリケーション。クラスター外の Linux マシン（[クラスター外のマシン](#クラスター外のマシン)を参照） | ここでの問題は不具合です。ご報告ください。入口のリクエスト数・エラー率・レイテンシは、コミュニティ版の ingress-nginx、Traefik、Cilium の Gateway API から取得します。[入口のリクエスト](#入口のリクエスト)を参照してください |
-| **使えるが一部は見られない** | 通常ノードの EKS・GKE・AKS。Envoy Gateway、Istio、Linkerd。OpenShift。Prometheus メトリクスしかないアプリケーション | マネージドクラスターのコントロールプレーンは見えません。ほかのゲートウェイとサービスメッシュは外部プローブだけです。OpenShift では Agent（ノードのネットワークとファイルシステムを使います）を許可する必要があり、Route は読みません。アプリケーションの Prometheus メトリクスは収集しません |
-| **非対応** | Windows ノード。GKE Autopilot と EKS Fargate。IPv6 のみのクラスター。F5 の NGINX Ingress Controller のリクエスト数。HTTP 以外の入口 | Windows ノードが混ざったクラスターでは、そのノードには何も置かず、ほかは普段どおり動きます。Autopilot と Fargate では Agent を動かせません。テレメトリーを受け取るポートは IPv4 で待ち受けます |
+| **使えるが一部は見られない** | 通常ノードの EKS・GKE・AKS。Envoy Gateway、Istio、Linkerd。OpenShift。Prometheus メトリクスしかないアプリケーション | マネージドクラスターのコントロールプレーンは見えません。ほかのゲートウェイとサービスメッシュは外部プローブだけです。OpenShift では Agent（ノードのネットワークとファイルシステムを使います）を許可し、`agent.applications.route=station` を設定する必要があります。Route は読みません。アプリケーションの Prometheus メトリクスは収集しません |
+| **非対応** | Windows ノード。GKE Autopilot と EKS Fargate。IPv6 のみのクラスター。F5 の NGINX Ingress Controller のリクエスト数。HTTP 以外の入口 | Windows ノードが混ざったクラスターでは、そのノードには何も置かず、ほかは普段どおり動きます。その上のアプリケーションからは `agent.applications.route=station` で送れます。Autopilot と Fargate では Agent を動かせません。テレメトリーを受け取るポートは IPv4 で待ち受けます |
 
 これまで AtlHyper を長く動かしたのは、Kubernetes 1.32 と Cilium の組み合わせだけです。このほか、リリースの前には毎回、GitHub のマシンで 1 ノードの k3s 1.35 を 3 つ起動し（入口はそれぞれ Traefik、コミュニティ版 ingress-nginx、Cilium の Gateway API）、`size=small` で入れてリクエストを送り、画面の数字が送った数と合うかを確かめています。4 つ目ではクラスター外のマシンを 1 台つなぎ、しばらく通信を切って、欠けも二重計上もないこと、スクリプト・コンテナ・ログが見えることを確かめます。表のほかの部分は、各製品のドキュメントと、実際のクラスターを使わないテストに基づきます。違いがあればお知らせください。
 
@@ -339,6 +349,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 | `station.clickhouse.holdInMemory` | `60s` | 新しいデータをボリュームに書く前に ClickHouse のメモリに置いておく時間です。`10s` から `5m` まで、`0s` ならすぐに書きます。置いている間も検索でき、通常の再起動では失われません。ClickHouse が強制終了されたときやノードの電源が落ちたときは、最大でこの時間分が失われます。すぐに書くと同じデータを何度も書き直すため、小容量の SSD が早く消耗します。外部の ClickHouse では使いません |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
 | `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | すでにある node_exporter を使います（[下](#すでにある-node_exporter-を使う)を参照） |
+| `agent.applications.route` | `agent` | `agent`：アプリケーションは自分のノードの Agent に送ります。`station`：Station に直接送ります。[必要になる場合](#アプリからデータを送る)を参照。`prepare`：[`station` から `agent` への切り替え](#アップグレード)を途切れずに行うためのものです |
 | `agent.containerLogs.namespaces` | `[]` | コンテナの出力をログとして集める Namespace（[下](#コンテナのログを集める)を参照） |
 | `agent.kubelet.enabled` | `true` | Pod とコンテナの CPU・メモリの使用量、ボリュームの使用量。各 Agent が自分のノードの kubelet から読み取ります。`false` にすると収集せず、Agent は Kubernetes のアカウントを一切持ちません |
 | `station.collector.scrape.ingress` | `true` | SLO に使う入口のリクエスト数・エラー率・レイテンシ。認識できるものと、有効にする必要があるものは[下記](#入口のリクエスト)を参照 |
@@ -506,7 +517,7 @@ services:
 
 2 GB のマシンでは足りません。模擬クラスターで測ったところ、Pod 120・トレースを送るサービス 20 のとき、Master は最大 87 MB、`station` コンテナーは 43 MB でした。Pod 500・サービス 50 では 90 MB と 107 MB です。ClickHouse と Collector は、これほど小さなマシンではまだ測っていません。`size=small` が置き換えるのは、変更していない値だけです。`--set size=` で既定に戻ります。
 
-実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、インストールして間もなく、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB（当時はまだ Web UI を提供しておらず、いまは約 4 MiB 増えます）、Station 306 MiB、Agent は 1 つにつき 42 MiB でした。その後 9 つのアプリケーションのサービスをつないだ状態で `kubectl top`（ファイルのキャッシュも数えます）を 1 回見たところ、Station は約 620 MiB（`station` 56、`collector` 194、`clickhouse` 373）、Agent は 1 つの名前空間のコンテナのログも集めていて 50〜70 MiB でした。おおよその値と考えてください。Agent が kubelet を読むようになったのはこのあとで、1 つにつき 10 MiB ほど増える見込みです。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
+実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、インストールして間もなく、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB（当時はまだ Web UI を提供しておらず、いまは約 4 MiB 増えます）、Station 306 MiB、Agent は 1 つにつき 42 MiB でした。その後 9 つのアプリケーションのサービスをつないだ状態で `kubectl top`（ファイルのキャッシュも数えます）を 1 回見たところ、Station は約 620 MiB（`station` 56、`collector` 194、`clickhouse` 373）、Agent は 1 つの名前空間のコンテナのログも集めていて 50〜70 MiB でした。おおよその値と考えてください。Agent が kubelet を読むようになったのはこのあとで、1 つにつき 10 MiB ほど増える見込みです。アプリケーションのデータを渡すのにかかる負荷は小さく、毎秒 5,000 スパンで CPU 1 コアの約 5%、メモリは全体で 90 MiB でした（1 台のマシンで 1 回測ったものです）。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
 
 クラスターの規模ごとの `station` コンテナと Master のメモリ：
 
@@ -522,11 +533,13 @@ v3（`station` コンテナのプログラムは、v3 では Agent でした）�
 
 **Station にできること。** 表示するすべてのオブジェクトを Secret の中身も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。`station.rbac.readOnly=true` で変更の権限を、`station.rbac.readSecrets=false` で Secret を読む権限を外せます。権限は Pod 全体に付くので、中の Collector も同じ権限を持ちます。ClickHouse は持ちません。Agent は専用のアカウントを持ち、kubelet の使用量だけを読み取れます。トークンを受け取るのは Agent の Collector だけで、接続先も自分のノードの kubelet だけです。
 
-**接続できる場所。** Web UI と API を提供する Master のポート（8080）には、クラスター内のどの Pod からも、公開したあとは外からも接続できます。何を見られ、何をできるかは、サインインしている人によって決まります。[クラスター外のマシン](#クラスター外のマシン)も、同じポートの `/ingest` にメトリクスとログを送ります。1 台ごとに専用のトークンがあり、それ以外のことはできません。Station の報告を受け取るポート（8081）に接続できるのは、NetworkPolicy により Station だけです。Station で開いているのはテレメトリーを受け取る 2 つのポート（4317 と 4318）だけで、クラスター内のどの Pod からも認証なしで送れます。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。
+**接続できる場所。** Web UI と API を提供する Master のポート（8080）には、クラスター内のどの Pod からも、公開したあとは外からも接続できます。何を見られ、何をできるかは、サインインしている人によって決まります。[クラスター外のマシン](#クラスター外のマシン)も、同じポートの `/ingest` にメトリクスとログを送ります。1 台ごとに専用のトークンがあり、それ以外のことはできません。Station の報告を受け取るポート（8081）に接続できるのは、NetworkPolicy により Station だけです。アプリケーションのデータは Agent に送られます（下を参照）。Station で開いているのはテレメトリーを受け取る 2 つのポート（4317 と 4318）だけで、クラスター内のどの Pod からも認証なしで送れます。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。
 
 **ClickHouse** にはパスワードがなく、Station の Pod の中だけで待ち受けます。この Pod に `kubectl exec` を実行できる人は、すべてのトレース・ログ・メトリクスを読めます。
 
-**Agent** はノードのネットワークを使いますが、ループバックアドレスだけで待ち受けるので（ポート 19133、19888。`agent.ports` で変更できます）、ほかのマシンからは接続できません。ノードの `/proc`、`/sys` とファイルシステムは読み取り専用でマウントし、Agent は root では動きません。コンテナのログを集める場合に増える権限は[上](#コンテナのログを集める)にあります。
+**Agent** はノードのネットワークを使います。2 つのポート（19133、19888、19317、19318）はループバックアドレスだけで待ち受けます。アプリケーションのデータを受け取る 2 つ（19317、19318）はノードのアドレスで待ち受けるので、同じネットワークのマシンならどれでも接続を試せます。ネットワークポリシーでは守れないため、Agent 自身が接続元を確かめます。受け付けるのはそのノード自身とその上の Pod だけで、サインインはありません。ほかのノードを含め、それ以外からの接続は 1 バイトも読まずに切ります。ポートは `agent.ports` で変更でき、`agent.applications.route=station` にするとこの 2 つは開きません。
+
+ノードの `/proc`、`/sys` とファイルシステムは読み取り専用でマウントし、Agent は root では動きません。[コンテナのログを集める](#コンテナのログを集める)場合は、ログファイルが属する root グループに入ります。その間は、このグループが読めるノード上のほかのファイルも Agent から読める状態になります。実際に開くのは、指定した Namespace のログだけです。`agent.nodeExporter.enabled=false` にして自分の node_exporter を使う場合、ノードのファイルシステムはまったくマウントしません。
 
 #### バックアップ
 
@@ -549,11 +562,15 @@ git pull
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
 ```
 
+アプリケーションの送り先のアドレスは、バージョンが変わっても同じです。`agent.applications.route` を `station` から `agent` に途切れずに切り替えるには、2 回に分けます。まず `prepare` にして、`kubectl -n atlhyper rollout status daemonset atlhyper-agent` が完了するまで待ち、次に `agent` にします。1 回目で各ノードのポートを開き、2 回目は Service だけを変えます。1 回で切り替えることもできますが、ノードの Agent が入れ替わるまで、そのノードのアプリケーションは送れません。`station` に戻すのは 1 回で済みます。
+
 `git pull` のあとは、チャートが新しいバージョンを使います。自分で `image.tag` を指定した場合はその値が残るため、`--set image.tag=<new-tag>` を付けるか、`--set image.tag=` でチャートのバージョンに戻してください。
 
-**Station が再起動する間はテレメトリーを受け取れません。** アップグレードでは普通、Station が再起動します。4 ノードのクラスターで Station の Pod を削除し、別のノードで起動し直したときは約 13 秒でした。イメージの取得から始まる場合はもっとかかります。ノードと Pod のメトリクスは Agent がメモリに最大 15 分ためておき、あとで送ります。その間に Agent 自身も再起動すると、ためていた分は失われます。コンテナのログを集めている場合、ログはノードのファイルの中で待っています。アプリケーションがその間に送ったデータが届くかどうかは、SDK が送り直すかどうかによります。
+**Station が再起動する間も、Agent に空きがあるうちは失われません。** アップグレードでは普通、Station が再起動します。4 ノードのクラスターで Station の Pod を削除し、別のノードで起動し直したときは約 13 秒でした。イメージの取得から始まる場合はもっとかかります。ノードと Pod のメトリクスは Agent がメモリに最大 15 分ためておき、あとで送ります。アプリケーションのデータもためておきます。メモリの上限が既定の 512 MiB の場合で 1 ノードあたり約 5 万スパン、`size=small` ではそれより少なくなります。いっぱいになると、SDK が送り直すことになります。コンテナのログを集めている場合、ログはノードのファイルの中で待っています。
 
-**ClickHouse に書き込めないとき**（ボリュームがいっぱいのときなど）、Station は受け取ったデータをメモリに置き、最大 1 日のあいだ書き込みを試み続けます。待ち行列がいっぱいになると、それ以上は受け取らず、送信元が送り直すことになります。ノードと Pod のメトリクスは Agent が最大 15 分ためておき、コンテナのログはノードのファイルの中で待ち、アプリケーションのデータは SDK が送り直す間だけ待ちます。SDK はバックグラウンドで送るので、アプリケーションのリクエストは遅くなりません。アプリケーションを止めるときに数秒長くかかることがあるだけです。いつからデータがないかは、Web UI の上部にある、データの新しさの表示で分かります。ClickHouse が復旧すると、直近 1 日に失われた量もそこに出ます。
+**Agent が再起動する数秒の間**、そのノードのアプリケーションは送れません。届くかどうかは、SDK が送り直すかどうかによります。Station がない間に Agent も再起動すると、ためていた分は失われます。
+
+**ClickHouse に書き込めないとき**（ボリュームがいっぱいのときなど）、Station は受け取ったデータをメモリに置き、最大 1 日のあいだ書き込みを試み続けます。待ち行列がいっぱいになると、それ以上は受け取らず、送信元が送り直すことになります。ノードと Pod のメトリクスは Agent が最大 15 分ためておき、コンテナのログはノードのファイルの中で待ち、アプリケーションのデータは Agent がいっぱいになるまでためておき、そのあとは SDK が送り直す間だけ待ちます。SDK はバックグラウンドで送るので、アプリケーションのリクエストは遅くなりません。アプリケーションを止めるときに数秒長くかかることがあるだけです。いつからデータがないかは、Web UI の上部にある、データの新しさの表示で分かります。ClickHouse が復旧すると、直近 1 日に失われた量もそこに出ます。
 
 **Master の再起動中は Web UI を開けません。** データベースの都合で Master は 1 つしか動かせないため、古い Master を止めてから新しい Master を起動します。すでに開いている画面は接続が切れたことを表示し、つながると自動で元に戻ります。
 
@@ -727,7 +744,9 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --namespace atlhyper-two --create-namespace \
   --set clusterId=my-cluster-two \
   --set agent.ports.health=19233 \
-  --set agent.ports.selfMetrics=19988
+  --set agent.ports.selfMetrics=19988 \
+  --set agent.ports.applicationsGrpc=19417 \
+  --set agent.ports.applicationsHttp=19418
 ```
 
 2 つは独立して動きます。Master、ユーザー、キー、データは別々で、どちらもクラスター全体を見ます。2 つ目には[サイズ](#サイズ)に書いたリソースがもう 1 つ分必要で、受け取るのは自分のアドレス `http://atlhyper-otel-collector.atlhyper-two.svc:4317` に送られたテレメトリーだけです。外部の ClickHouse を使う場合は、`station.clickhouse.database` も別にする必要があります。
@@ -753,6 +772,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | Station の Pod が `Init:CrashLoopBackOff` のままで、`check-clickhouse-cpu` のログに AVX2 と出ている | そのノードの CPU が、指定した ClickHouse のイメージには古すぎます。公式イメージは 26.6 から AVX2 が必要ですが、2013 年より前のプロセッサーや小型機の多く（Celeron、Atom）にはありません。既定の 24.8 は AVX2 なしで動きます。AVX2 なしで動く最新の長期サポート版は 26.3 です：`--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`。それより新しい版には、こうしたマシン向けの公式イメージはなく、単体でダウンロードするプログラムだけがあります。その間も AtlHyper のほかの部分は動き続けます |
 | あるアプリケーションのトレース・ログ・メトリクスがない | アプリケーションが送っている先のアドレス、次に Station の `collector` のログ |
 | あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19133、19888）を使っています。`agent.ports` で別のポートにしてください（書き方は[もう 1 つインストールする](#同じクラスターにもう-1-つインストールする)を参照）。再起動を繰り返す場合はログを見ます |
+| アプリケーションは送っているのに、何も届かない | アプリケーションのノードにある Agent のログ。`agent.applications.route=station` と Pod のアドレスのある行が出ていれば、Agent がクラスターのネットワークを見分けられていません。[上](#アプリからデータを送る)を参照。ログに何もなく、アプリケーションがタイムアウトする場合は、そのノードに Agent がないか、ネットワークポリシーに止められています |
 | ノードのメトリクスはあるのに、Pod の使用量がない | Agent の `collector` のログで `kubeletstats` を含む行を見ます。kubelet がサービスアカウントのトークンを受け付け（デフォルト）、`agent.kubelet.port` で待ち受けている必要があります |
 | しばらくデータがない、またはデータの新しさの表示に「失われた」と出る | ClickHouse が書き込めなかったか、Station が再起動しています。Station の `clickhouse` のログと、ボリュームの空きを確認します（[アップグレード](#アップグレード)を参照） |
 | ボリュームの使用量が出ない | hostPath のボリュームはノードのディスク上のディレクトリで、自分のサイズがなく、Kubernetes は使用量を報告しません。自分で入れた local-path が作るボリュームも、既定ではこれです。代わりにそのノードのディスクを見てください。k3s 付属の local-path では数字が出ますが、そのボリュームだけでなくディスク全体の使用量です。AtlHyper はそのディスクの使用量として扱い、個別には表示しません |

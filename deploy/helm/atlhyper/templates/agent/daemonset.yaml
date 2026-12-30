@@ -5,7 +5,8 @@
 {{- $logNamespaces := .Values.agent.containerLogs.namespaces }}
 {{- $logPositions := "/var/lib/atlhyper-agent" }}
 {{- $kubelet := include "atlhyper.agentReadsKubelet" . }}
-# 每台节点一个，只采这台机器才有的数据，推给 Station：
+{{- $takesApps := include "atlhyper.agentTakesApps" . }}
+# 每台节点一个，采这台机器才有的数据{{ if $takesApps }}、收它上面的应用送来的{{ end }}，推给 Station：
 #
 {{- if $nodeExporter.enabled }}
 #   节点的 /proc、/sys、文件系统 ──读──> agent ──OTLP/HTTP──> Station
@@ -19,6 +20,9 @@
 {{- end }}
 {{- if $logNamespaces }}
 #   容器的标准输出 ──读──> agent
+{{- end }}
+{{- if $takesApps }}
+#   本节点上的应用 ──OTLP──> agent（只收这台机器上来的）
 {{- end }}
 #
 {{- if $kubelet }}
@@ -37,7 +41,11 @@ spec:
     matchLabels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 6 }}
   template:
     metadata:
-      labels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 8 }}
+      labels:
+        {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 8 }}
+        {{- if $takesApps }}
+        {{- include "atlhyper.takesAppsLabel" . | nindent 8 }}
+        {{- end }}
     spec:
       {{- if $kubelet }}
       serviceAccountName: {{ $name }}
@@ -73,7 +81,7 @@ spec:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { memory: 128Mi }
       {{- end }}
-      # 下面的端口都在节点上，只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
+      # 下面的端口都在节点上，{{ if $takesApps }}前两个{{ else }}都{{ end }}只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
       # 选在 30000 以下：NodePort 从 30000 起，内核给连接临时用的从 32768 起
       containers:
         - name: agent
@@ -89,6 +97,11 @@ spec:
           ports:
             - { name: health, containerPort: {{ $ports.health }}, hostPort: {{ $ports.health }}, hostIP: 127.0.0.1 }
             - { name: self-metrics, containerPort: {{ $ports.selfMetrics }}, hostPort: {{ $ports.selfMetrics }}, hostIP: 127.0.0.1 }
+            {{- if $takesApps }}
+            # 这两个听在节点的地址上：Service 要连得到。同一个局域网里别的机器也连得到，刚连上就被断开；NetworkPolicy 管不到用节点网络的 Pod
+            - { name: apps-grpc, containerPort: {{ $ports.applicationsGrpc }}, hostPort: {{ $ports.applicationsGrpc }} }
+            - { name: apps-http, containerPort: {{ $ports.applicationsHttp }}, hostPort: {{ $ports.applicationsHttp }} }
+            {{- end }}
           env:
             - name: NODE_NAME
               valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
@@ -120,16 +133,22 @@ spec:
             - name: AGENT_LOG_POSITION_DIR
               value: {{ $logPositions }}
             {{- end }}
+            {{- if $takesApps }}
+            - name: AGENT_APPS_GRPC_PORT
+              value: {{ $ports.applicationsGrpc | quote }}
+            - name: AGENT_APPS_HTTP_PORT
+              value: {{ $ports.applicationsHttp | quote }}
+            {{- end }}
             - name: AGENT_COLLECTOR_HEALTH_ADDRESS
               value: 127.0.0.1:{{ $ports.health }}
             - name: AGENT_COLLECTOR_METRICS_ADDRESS
               value: 127.0.0.1:{{ $ports.selfMetrics }}
             - name: AGENT_STATION_URL
-              value: {{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}
+              value: {{ include "atlhyper.stationIntake" . }}
             # Station 收不了时节点指标与 kubelet 的用量最多攒这么久，在内存里：节点指标一次约 0.5 MiB，15 分钟约 30 MiB，kubelet 的只有几 MiB
             - name: AGENT_BUFFER
               value: 15m
-            {{- include "atlhyper.memoryLimiterEnv" (dict "name" "agent.collector" "values" .Values.agent.collector "default" "320Mi" "variable" "AGENT_COLLECTOR" "limit" 0.6 "spike" 0.12) | nindent 12 }}
+            {{- include "atlhyper.memoryLimiterEnv" (dict "name" "agent.collector" "values" .Values.agent.collector "default" "512Mi" "variable" "AGENT_COLLECTOR" "limit" 0.6 "spike" 0.12) | nindent 12 }}
             {{- /* 比别处的九成低：上限小，Go 堆以外的部分占得多 */}}
             {{- with ((.Values.agent.collector.resources).limits).memory }}
             - name: GOMEMLIMIT

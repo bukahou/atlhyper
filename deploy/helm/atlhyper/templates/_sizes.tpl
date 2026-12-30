@@ -23,7 +23,7 @@ agent:
   collector:
     resources:
       requests: { cpu: 70m, memory: 128Mi }
-      limits: { cpu: "1", memory: 320Mi }
+      limits: { cpu: "1", memory: 512Mi }
 {{- end }}
 
 {{- define "atlhyper.smallSize" -}}
@@ -47,7 +47,7 @@ agent:
   collector:
     resources:
       requests: { cpu: 20m, memory: 88Mi }
-      limits: { cpu: "1", memory: 256Mi }
+      limits: { cpu: "1", memory: 384Mi }
 {{- end }}
 
 {{/* 换成 small 那一档。改的是 .Values 本身，每个模板开头都会经过这里；换过一次之后与标准的不一样，再来一次什么都不改 */}}

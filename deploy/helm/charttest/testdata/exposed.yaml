@@ -95,10 +95,13 @@ rules:
 ---
 # 与 full 相同：Service/atlhyper-otel-collector
 ---
+# 与 full 相同：Service/atlhyper-station
+---
 # Source: atlhyper/templates/agent/daemonset.yaml
-# 每台节点一个，只采这台机器才有的数据，推给 Station：
+# 每台节点一个，采这台机器才有的数据、收它上面的应用送来的，推给 Station：
 #
 #   节点上已有的 node-exporter ──抓──> agent ──OTLP/HTTP──> Station
+#   本节点上的应用 ──OTLP──> agent（只收这台机器上来的）
 #
 # 没有集群权限：不挂账号凭据，节点名与 Pod 名由 K8s 填进环境变量
 apiVersion: apps/v1
@@ -124,6 +127,7 @@ spec:
         app.kubernetes.io/name: atlhyper
         app.kubernetes.io/instance: atlhyper
         app.kubernetes.io/component: agent
+        atlhyper.io/takes-applications: "true"
     spec:
       automountServiceAccountToken: false
       
@@ -143,7 +147,7 @@ spec:
         runAsUser: 10001
         runAsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
-      # 下面的端口都在节点上，只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
+      # 下面的端口都在节点上，前两个只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
       # 选在 30000 以下：NodePort 从 30000 起，内核给连接临时用的从 32768 起
       containers:
         - name: agent
@@ -157,6 +161,9 @@ spec:
           ports:
             - { name: health, containerPort: 19133, hostPort: 19133, hostIP: 127.0.0.1 }
             - { name: self-metrics, containerPort: 19888, hostPort: 19888, hostIP: 127.0.0.1 }
+            # 这两个听在节点的地址上：Service 要连得到。同一个局域网里别的机器也连得到，刚连上就被断开；NetworkPolicy 管不到用节点网络的 Pod
+            - { name: apps-grpc, containerPort: 19317, hostPort: 19317 }
+            - { name: apps-http, containerPort: 19318, hostPort: 19318 }
           env:
             - name: NODE_NAME
               valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
@@ -170,21 +177,25 @@ spec:
               valueFrom: { fieldRef: { fieldPath: status.hostIP } }
             - name: AGENT_NODE_EXPORTER_ADDRESS
               value: "$(NODE_IP):9100"
+            - name: AGENT_APPS_GRPC_PORT
+              value: "19317"
+            - name: AGENT_APPS_HTTP_PORT
+              value: "19318"
             - name: AGENT_COLLECTOR_HEALTH_ADDRESS
               value: 127.0.0.1:19133
             - name: AGENT_COLLECTOR_METRICS_ADDRESS
               value: 127.0.0.1:19888
             - name: AGENT_STATION_URL
-              value: http://atlhyper-otel-collector.observability.svc:4318
+              value: http://atlhyper-station.observability.svc:4318
             # Station 收不了时节点指标与 kubelet 的用量最多攒这么久，在内存里：节点指标一次约 0.5 MiB，15 分钟约 30 MiB，kubelet 的只有几 MiB
             - name: AGENT_BUFFER
               value: 15m
             - name: AGENT_COLLECTOR_MEMORY_LIMIT_MIB
-              value: "192"
+              value: "307"
             - name: AGENT_COLLECTOR_MEMORY_SPIKE_MIB
-              value: "38"
+              value: "61"
             - name: GOMEMLIMIT
-              value: 256MiB
+              value: 409MiB
             - name: GOMAXPROCS
               valueFrom: { resourceFieldRef: { resource: limits.cpu } }
           # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
@@ -198,7 +209,7 @@ spec:
           resources:
             limits:
               cpu: "1"
-              memory: 320Mi
+              memory: 512Mi
             requests:
               cpu: 70m
               memory: 128Mi

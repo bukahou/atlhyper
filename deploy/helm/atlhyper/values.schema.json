@@ -118,7 +118,16 @@
           "properties": {
             "nodeExporter": { "$ref": "#/definitions/renamed" },
             "health": { "$ref": "#/definitions/portOnNode" },
-            "selfMetrics": { "$ref": "#/definitions/portOnNode" }
+            "selfMetrics": { "$ref": "#/definitions/portOnNode" },
+            "applicationsGrpc": { "$ref": "#/definitions/portOnNode" },
+            "applicationsHttp": { "$ref": "#/definitions/portOnNode" }
+          }
+        },
+        "applications": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "route": { "type": "string", "enum": ["agent", "station", "prepare"] }
           }
         },
         "nodeExporter": {

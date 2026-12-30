@@ -230,7 +230,7 @@ func TestWiring_InternalAddresses(t *testing.T) {
 		{"station", "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317"},
 		{"station", "AGENT_CLICKHOUSE_ENDPOINT=clickhouse://127.0.0.1:9000"},
 		{"render-collector-config", "AGENT_CLICKHOUSE_ENDPOINT=clickhouse://127.0.0.1:9000"},
-		{"agent", "AGENT_STATION_URL=http://" + prefix + "-otel-collector." + releaseNS + ".svc:4318"},
+		{"agent", "AGENT_STATION_URL=http://" + prefix + "-station." + releaseNS + ".svc:4318"},
 	} {
 		if !slices.Contains(env[want.container], want.variable) {
 			t.Errorf("%s 没有 %s：%v", want.container, want.variable, env[want.container])

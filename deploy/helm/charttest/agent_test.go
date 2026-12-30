@@ -89,13 +89,17 @@ func TestAgent_ReadsOwnNodeAndPushesToStation(t *testing.T) {
 
 // 它用节点的网络：开的端口都只听本机，从别处连不到；几个端口不重复，在 K8s 里登记了（同一台上撞了时 Pod 说得出原因）；
 // 探针连的就是采集器的健康检查。端口改了，用到它的地方都跟着改
+// 自己用的两个只听本机；收应用数据的两个听在节点的地址上（只收本节点来的，由程序自己拦），让应用直接送 Station 时不开
 func TestAgent_ListensOnlyOnLoopback(t *testing.T) {
 	for name, tc := range map[string]struct {
 		set  []string
 		want []string
 	}{
-		"默认":  {nil, []string{"19133", "19888"}},
-		"都改了": {[]string{"agent.ports.health=19233", "agent.ports.selfMetrics=19988"}, []string{"19233", "19988"}},
+		"默认":    {nil, []string{"19133", "19888", "19317", "19318"}},
+		"准备换过来": {[]string{"agent.applications.route=prepare"}, []string{"19133", "19888", "19317", "19318"}},
+		"直接送":   {[]string{"agent.applications.route=station"}, []string{"19133", "19888"}},
+		"都改了": {[]string{"agent.ports.health=19233", "agent.ports.selfMetrics=19988", "agent.ports.applicationsGrpc=19417", "agent.ports.applicationsHttp=19418"},
+			[]string{"19233", "19988", "19417", "19418"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ms := mustRender(t, render{cluster: newFakeCluster(t), set: tc.set})
@@ -111,10 +115,19 @@ func TestAgent_ListensOnlyOnLoopback(t *testing.T) {
 				}
 				ports = append(ports, port)
 			}
+			if apps := c.Receivers["pod_intake"]; apps != nil {
+				for _, protocol := range []string{"grpc", "http"} {
+					host, port, err := net.SplitHostPort(fmt.Sprint(apps[protocol]))
+					if err != nil || host != env["NODE_IP"] {
+						t.Errorf("应用的 %s 听在 %v，要听在节点的地址上", protocol, apps[protocol])
+					}
+					ports = append(ports, port)
+				}
+			}
 			var registered []string
 			for _, container := range agentOf(t, ms).Containers {
 				for _, p := range container.Ports {
-					if p.HostIP != "127.0.0.1" || p.HostPort != p.ContainerPort {
+					if (p.HostIP != "127.0.0.1") != strings.HasPrefix(p.Name, "apps-") || p.HostPort != p.ContainerPort {
 						t.Errorf("%s 的端口登记得不对：%+v", container.Name, p)
 					}
 					registered = append(registered, fmt.Sprint(p.ContainerPort))
@@ -187,9 +200,9 @@ func TestAgent_MemoryFollowsLimit(t *testing.T) {
 		limit, spike float64
 		goMemLimit   string
 	}{
-		{"", 192, 38, "256MiB"},
-		{"agent.collector.resources.limits.memory=512Mi", 307, 61, "409MiB"},
-		{"agent.collector.resources.limits.memory=null", 192, 38, ""},
+		{"", 307, 61, "409MiB"},
+		{"agent.collector.resources.limits.memory=320Mi", 192, 38, "256MiB"},
+		{"agent.collector.resources.limits.memory=null", 307, 61, ""},
 	} {
 		r := render{set: []string{"secrets.existingSecret=own"}}
 		if tc.set != "" {

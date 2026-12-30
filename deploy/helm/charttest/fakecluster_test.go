@@ -20,6 +20,7 @@ type fakeCluster struct {
 	server *httptest.Server
 	secret *corev1.Secret // releaseNS 里的
 	claims map[string]*corev1.PersistentVolumeClaim
+	nodes  []corev1.Node
 	// forbidSecrets 装的人没有读 Secret 的权限
 	forbidSecrets bool
 }
@@ -27,7 +28,7 @@ type fakeCluster struct {
 // discovered 假 API 说自己有哪些种类
 var discovered = []metav1.APIResourceList{
 	{GroupVersion: "v1", APIResources: []metav1.APIResource{
-		clusterKind("namespaces", "Namespace"), namespacedKind("secrets", "Secret"), namespacedKind("persistentvolumeclaims", "PersistentVolumeClaim"),
+		clusterKind("namespaces", "Namespace"), clusterKind("nodes", "Node"), namespacedKind("secrets", "Secret"), namespacedKind("persistentvolumeclaims", "PersistentVolumeClaim"),
 		namespacedKind("configmaps", "ConfigMap"), namespacedKind("services", "Service"), namespacedKind("serviceaccounts", "ServiceAccount"),
 	}},
 	{GroupVersion: "apps/v1", APIResources: []metav1.APIResource{
@@ -74,6 +75,9 @@ func newFakeCluster(t *testing.T) *fakeCluster {
 	}
 	answer("/apis", groups)
 	answer("/api/v1/namespaces/kube-system", corev1.Namespace{TypeMeta: metav1.TypeMeta{Kind: "Namespace", APIVersion: "v1"}, ObjectMeta: metav1.ObjectMeta{Name: "kube-system"}})
+	mux.HandleFunc("GET /api/v1/nodes", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, corev1.NodeList{TypeMeta: metav1.TypeMeta{Kind: "NodeList", APIVersion: "v1"}, Items: c.nodes})
+	})
 	mux.HandleFunc("GET /api/v1/namespaces/"+releaseNS+"/secrets/{name}", func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case c.forbidSecrets:
@@ -114,6 +118,12 @@ func (c *fakeCluster) withSecret(name string, data map[string]string) *fakeClust
 
 func (c *fakeCluster) withClaim(name string) *fakeCluster {
 	c.claims[name] = &corev1.PersistentVolumeClaim{TypeMeta: metav1.TypeMeta{Kind: "PersistentVolumeClaim", APIVersion: "v1"}, ObjectMeta: leftBehind(name)}
+	return c
+}
+
+// withNode 集群里有这样一台节点
+func (c *fakeCluster) withNode(name string, labels map[string]string) *fakeCluster {
+	c.nodes = append(c.nodes, corev1.Node{TypeMeta: metav1.TypeMeta{Kind: "Node", APIVersion: "v1"}, ObjectMeta: metav1.ObjectMeta{Name: name, Labels: labels}})
 	return c
 }
 

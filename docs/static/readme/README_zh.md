@@ -14,7 +14,7 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 - **Master（主控）** — 保存状态、判断哪里有问题，提供 API 和网页界面。只有一个。
 - **Station** — 每个集群一个。接收并存放这个集群的链路、日志和指标，读 Kubernetes，执行指令。由它去连主控，所以集群不用开放入站端口。
-- **Agent** — 每台节点一个。把只有那台节点自己知道的数据发给 Station：CPU、内存、磁盘、网络、各个 Pod 用了多少，打开之后还有容器打印的日志。
+- **Agent** — 每台节点一个。把只有那台节点自己知道的数据发给 Station：CPU、内存、磁盘、网络、各个 Pod 用了多少，打开之后还有容器打印的日志。它上面的应用发的链路、日志、指标也先交给它，由它转给 Station。
 
 配置 Station 的变量仍然叫 `AGENT_*`。
 
@@ -94,7 +94,7 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 |------|------|------|
 | **Master** | Go 1.26 + net/http + SQLite | 给网页与 API；状态、AIOps 引擎、AI、方案、通知、MCP 入口 |
 | **Station** | Go 1.26 + client-go；OpenTelemetry Collector；ClickHouse | 集群快照、指令执行、外部探测；接收、存放、查询链路、日志和指标 |
-| **Agent** | 一个程序，里面编进了 node_exporter 与 OpenTelemetry Collector 的库 | 一台节点与上面的 Pod 的指标；打开之后还有容器日志 |
+| **Agent** | 一个程序，里面编进了 node_exporter 与 OpenTelemetry Collector 的库 | 一台节点与上面的 Pod 的指标；打开之后还有容器日志；转交这台节点上的应用发的数据 |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | 网页界面，导成静态文件编进主控；图表与依赖图用 SVG 绘制 |
 | **AI** | OpenAI（及兼容）/ Anthropic / Gemini / Ollama / AWS Bedrock | 调查、对话、摘要和复盘初稿 |
 
@@ -132,14 +132,16 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 │ ClickHouse ◀── Collector    │ │                     │ │                     │
 └────────────────────▲────────┘ └─────────────────────┘ └─────────────────────┘
                      │ OTLP
+             ┌───────┴───────┐
+             │ Agent         │
+             │ (every node)  │ also: CPU, disks, Pods, logs
+             └───────▲───────┘
+                     │ OTLP, on the same node
          ┌───────────┴────────────┐
-         │                        │
-┌────────┴────────┐  ┌────────────┴───────────┐
-│ Agent           │  │ Applications           │
-│ (every node)    │  │ (OpenTelemetry SDK)    │
-│ CPU, disks,     │  │ traces, logs, metrics  │
-│ Pods, logs      │  │                        │
-└─────────────────┘  └────────────────────────┘
+         │ Applications           │
+         │ (OpenTelemetry SDK)    │
+         │ traces, logs, metrics  │
+         └────────────────────────┘
 ```
 
 ---
@@ -234,7 +236,7 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 ### 遥测管道
 
 ```
-[链路、日志、指标]  应用（OTLP） ──────────────▶ Collector ──▶ ClickHouse
+[链路、日志、指标]  应用 ──▶ Agent ───────────▶ Collector ──▶ ClickHouse
 [节点指标]          节点上的 Agent ───────────▶ Collector ──▶ ClickHouse
 [外面的机器]        Agent ──────▶ 主控 ────────▶ Collector ──▶ ClickHouse
 [容器日志]          日志文件 ──▶ Agent ────────▶ Collector ──▶ ClickHouse
@@ -300,6 +302,14 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 
 应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。健康检查的链路不收：`/actuator/health`、`/healthz`、`/livez`、`/readyz`、`/health`，以及 `/-/healthy`、`/-/ready`。
 
+- **应用那台节点上的 Agent 先收下**，再转给 Station。Station 重启的那一会儿，收下的由它攒在内存里；装满了就不再收，由 SDK 隔一会儿重发。哪些数据是哪个 Pod 发的，Station 照样认得出，应用里什么都不用设。
+- **限制应用能连到哪里的网络策略**，要放行节点地址上的 TCP 端口 19317（gRPC）与 19318（HTTP），Cilium 里是 `host` 这个实体：Agent 用的是节点的网络。
+- **用不了 Agent 的时候，让应用直接发给 Station。** 有两种情况：应用跑在没有 Agent 的节点上（Windows、虚拟节点）；Agent 认不出这个集群的网络。Agent 只放自己那台节点和它上面的 Pod 进来。flannel（k3s）与 Cilium 认得出，有测试；Calico 以及 EKS、GKE、AKS、kind 自带的网络接 Pod 的办法一样，也认得出。OVN-Kubernetes（OpenShift）、Antrea、Weave，以及用 macvlan、ipvlan 接出去的 Pod 认不出：应用的连接也会被拒绝，Agent 的日志里会写。地址还是同一个：
+
+  ```bash
+  helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+    --set agent.applications.route=station
+  ```
 - **应用只送一部分链路时**，只要链路里写着送了几成（`tracestate` 里的 `ot=th:`，采集器的 `probabilistic_sampler` 会写），每秒请求数与次数就按比例乘回去。各语言 SDK 默认的采样不写它。应用同时发 `http.server.request.duration` 这个指标的话，AtlHyper 拿两边对一对、在服务上标出来，这时的次数只是收到的。错误率与延迟两种情况都是对的。
 - **应用先发给你自己的采集器再转过来时**，给那个采集器加上 `k8sattributes` 处理器。数据里没有 Pod 的名字，AtlHyper 就说不出服务跑在哪。
 
@@ -318,8 +328,8 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | | 环境 | 要知道的 |
 |---|---|---|
 | **正式支持** | 自己装的 Kubernetes 与 k3s，1.29 或更新；amd64、arm64 的 Linux 节点；应用发 OpenTelemetry 的，或什么都不发的；集群外面的 Linux 机器，见[接外面的机器](#接外面的机器) | 这里出的问题算缺陷，请报给我们。入口的请求数、错误率、延迟从社区版 ingress-nginx、Traefik 与 Cilium 的 Gateway API 取，见[入口的请求](#入口的请求) |
-| **能用，会少几样** | EKS、GKE、AKS 的普通节点；Envoy Gateway、Istio、Linkerd；OpenShift；应用只有 Prometheus 指标的 | 托管集群的控制面看不到。别的网关与服务网格只有外部探测。OpenShift 要放行 Agent（用节点的网络与文件系统），它的 Route 不读。应用的 Prometheus 指标不收 |
-| **不支持** | Windows 节点；GKE Autopilot、EKS Fargate；只有 IPv6 的集群；F5 的 NGINX Ingress Controller 的请求数；不是 HTTP 的入口 | 混着 Windows 节点的集群里，那几台不装，别的照常。Autopilot 与 Fargate 不许装 Agent。接收数据的端口只听 IPv4 |
+| **能用，会少几样** | EKS、GKE、AKS 的普通节点；Envoy Gateway、Istio、Linkerd；OpenShift；应用只有 Prometheus 指标的 | 托管集群的控制面看不到。别的网关与服务网格只有外部探测。OpenShift 要放行 Agent（用节点的网络与文件系统），要设 `agent.applications.route=station`，它的 Route 不读。应用的 Prometheus 指标不收 |
+| **不支持** | Windows 节点；GKE Autopilot、EKS Fargate；只有 IPv6 的集群；F5 的 NGINX Ingress Controller 的请求数；不是 HTTP 的入口 | 混着 Windows 节点的集群里，那几台不装，别的照常；上面的应用要发数据的话，设 `agent.applications.route=station`。Autopilot 与 Fargate 不许装 Agent。接收数据的端口只听 IPv4 |
 
 到现在为止，AtlHyper 只在 Kubernetes 1.32 加 Cilium 上跑过比较久。另外，每次发布正式版之前，会在 GitHub 的机器上起三个单节点的 k3s 1.35，入口分别是 Traefik、社区版 ingress-nginx 与 Cilium 的 Gateway API，用 `size=small` 装上，发一批请求，核对页面上的数与发出去的一样。第四个接一台外面的机器，中间断一阵网，核对没有丢、也没有算两遍，脚本、容器和日志都看得到。表里别的来自那些产品的文档，与不连真实集群的测试，和你看到的不一样时请告诉我们。
 
@@ -338,6 +348,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `station.clickhouse.holdInMemory` | `60s` | 新到的数据先在 ClickHouse 的内存里留多久再写到卷上，`10s` 到 `5m`；`0s` 当场就写。留着的时候照样查得到，正常重启不丢；ClickHouse 被强行结束、节点断电时，最多丢这么久的。当场就写会把同样的数据反复重写，很磨小容量的固态盘。外接的 ClickHouse 不用它 |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库），必须给密码 |
 | `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 用已有的 node_exporter，见[下面](#用已有的-node_exporter) |
+| `agent.applications.route` | `agent` | `agent`：应用发给自己那台节点上的 Agent。`station`：直接发给 Station，见[什么时候要这样](#接上应用)。`prepare`：[从 `station` 换到 `agent`](#升级) 时用，中间不断 |
 | `agent.containerLogs.namespaces` | `[]` | 收哪些命名空间里容器打印的日志，见[下面](#收容器的日志) |
 | `agent.kubelet.enabled` | `true` | Pod 与容器用了多少 CPU、内存，存储卷用了多少，由每个 Agent 向自己那台节点的 kubelet 读；`false` 时不采，Agent 也就没有任何 Kubernetes 账号 |
 | `station.collector.scrape.ingress` | `true` | SLO 用的入口请求数、错误率与延迟。认得出哪几种、哪种要自己开，见[下面](#入口的请求) |
@@ -505,7 +516,7 @@ services:
 
 2 GB 的机器太小。在模拟的集群上，120 个 Pod、20 个服务在发链路时，主控最多用到 87 MB，`station` 容器 43 MB；500 个 Pod、50 个服务时是 90 与 107 MB。ClickHouse 与采集器还没有在这么小的机器上量过。`size=small` 只换你没有改过的那几项，`--set size=` 换回默认的。
 
-实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，刚装好、还没有应用发数据时，各程序占的内存是：主控 38 MiB（那时网页还不由它给，现在约多 4 MiB）、Station 306 MiB、每个 Agent 42 MiB。后来接上 9 个应用服务，用 `kubectl top`（它把缓存的文件也算进去）看过一次：Station 约 620 MiB（`station` 56、`collector` 194、`clickhouse` 373），每个 Agent 50 到 70 MiB，其中还收着一个命名空间的容器日志。这些只是大概的数：Agent 读 kubelet 是在那之后才加的，估计每个再多 10 MiB。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
+实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，刚装好、还没有应用发数据时，各程序占的内存是：主控 38 MiB（那时网页还不由它给，现在约多 4 MiB）、Station 306 MiB、每个 Agent 42 MiB。后来接上 9 个应用服务，用 `kubectl top`（它把缓存的文件也算进去）看过一次：Station 约 620 MiB（`station` 56、`collector` 194、`clickhouse` 373），每个 Agent 50 到 70 MiB，其中还收着一个命名空间的容器日志。这些只是大概的数：Agent 读 kubelet 是在那之后才加的，估计每个再多 10 MiB。转交应用的数据，Agent 花得不多：每秒 5000 个 span，约用一个 CPU 核的 5%，一共 90 MiB 内存，在一台机器上量过一次。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
 
 多大的集群给 `station` 容器与主控多少内存：
 
@@ -521,11 +532,13 @@ services:
 
 **Station 能做什么。** 它能读它展示的所有对象，包括 Secret 的内容；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。`station.rbac.readOnly=true` 去掉改动的权限，`station.rbac.readSecrets=false` 去掉读 Secret 的权限。权限是给整个 Pod 的：里面的 Collector 有同样的权限，ClickHouse 没有。Agent 有一个自己的账号，只能读 kubelet 的用量，别的什么都读不了；令牌只给它的 Collector，而且只连自己那台节点的 kubelet。
 
-**哪些地方连得到。** 主控给网页与接口的端口（8080）集群里的任何 Pod 都能连，对外提供之后外面也能连；看得到什么、能做什么由登录的人决定。[外面的机器](#接外面的机器)也从这个端口的 `/ingest` 送指标和日志，每台一枚令牌，别的什么都做不了。网络策略只让 Station 连它收上报的端口（8081）；Station 只开着接收遥测数据的两个端口（4317 与 4318），集群里的任何 Pod 都能连，不用登录。要集群的网络插件执行 NetworkPolicy 才生效。
+**哪些地方连得到。** 主控给网页与接口的端口（8080）集群里的任何 Pod 都能连，对外提供之后外面也能连；看得到什么、能做什么由登录的人决定。[外面的机器](#接外面的机器)也从这个端口的 `/ingest` 送指标和日志，每台一枚令牌，别的什么都做不了。应用发的数据交给 Agent，见下面。网络策略只让 Station 连它收上报的端口（8081）；Station 只开着接收遥测数据的两个端口（4317 与 4318），集群里的任何 Pod 都能连，不用登录。要集群的网络插件执行 NetworkPolicy 才生效。
 
 **ClickHouse** 没有密码，只在 Station 的 Pod 里面听。谁能对这个 Pod 执行 `kubectl exec`，谁就能读到全部链路、日志和指标。
 
-**Agent** 用节点的网络，但只听节点的本机地址（端口 19133、19888，用 `agent.ports` 改），从别的机器连不到。节点的 `/proc`、`/sys` 与文件系统以只读方式挂给它，它不用 root 跑。收容器日志时要多一点权限，见[上面](#收容器的日志)。
+**Agent** 用节点的网络。它的两个端口只听节点的本机地址（19133、19888、19317、19318）。收应用数据的两个（19317、19318）听在节点的地址上，同一个网络里的机器都可以来连，而网络策略管不到它们，所以由 Agent 自己看每条连接是从哪来的：只放这台节点自己和它上面的 Pod 进来，不用登录；别处来的，包括别的节点，一个字节都不读就断开。端口用 `agent.ports` 改，设成 `agent.applications.route=station` 就不开这两个。
+
+节点的 `/proc`、`/sys` 与文件系统以只读方式挂给它，它不用 root 跑。[收容器日志](#收容器的日志)时它要加入 root 组，因为日志文件归这个组。打开之后，节点上别的、这个组能读的文件它也读得到；它只打开你点名的命名空间的日志。设 `agent.nodeExporter.enabled=false`、改用自己的 node_exporter 时，节点的文件系统完全不挂。
 
 #### 备份
 
@@ -548,11 +561,15 @@ git pull
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
 ```
 
+换了版本，应用发数据的地址不变。要把 `agent.applications.route` 从 `station` 换成 `agent`、中间又不断，分两步：先设成 `prepare`，等 `kubectl -n atlhyper rollout status daemonset atlhyper-agent` 说好了，再设成 `agent`。第一步把每台节点上的端口开好，第二步只动那个 Service。一步换过去也行，只是一台节点上的 Agent 换好之前，那台上的应用送不出去。换回 `station` 只要一步。
+
 `git pull` 之后，安装包用的就是新版本。自己设过 `image.tag` 的会原样保留：加上 `--set image.tag=<new-tag>`，或用 `--set image.tag=` 改回安装包的版本。
 
-**Station 重启的那一会儿收不到遥测数据**，而升级一般都会让它重启。在一个 4 台节点的集群上删掉它的 Pod、让它换到另一台节点重新起来，断了约 13 秒；镜像要现拉时会更久。节点与 Pod 的指标由 Agent 攒在内存里，最多 15 分钟，之后补发；这段时间里 Agent 自己也重启了的话，它攒的就没了。收容器日志的，日志在节点的文件里等着。应用在这段时间发的数据到不到得了，要看它的 SDK 会不会重发。
+**Station 重启的那一会儿，Agent 装得下就不丢。** 升级一般都会让 Station 重启。在一个 4 台节点的集群上删掉它的 Pod、让它换到另一台节点重新起来，断了约 13 秒；镜像要现拉时会更久。节点与 Pod 的指标由 Agent 攒在内存里，最多 15 分钟，之后补发。应用发的也由它攒着：内存上限是默认的 512 MiB 时，每台节点约 5 万条 span，`size=small` 时少一些；装满了就要靠 SDK 重发。收容器日志的，日志在节点的文件里等着。
 
-**ClickHouse 写不进去的时候**，比如卷满了，Station 把收到的先放在内存里，一直重试，最多一天。队列满了就不再收，发送方要自己重发：节点与 Pod 的指标由 Agent 攒着，最多 15 分钟；容器日志在节点的文件里等着；应用的数据看它的 SDK 重发多久。SDK 在后台发，应用的请求不会因此变慢，只是停掉应用时可能多等几秒。网页顶上「数据有多新」那里看得到数据从什么时候起没有了；ClickHouse 恢复之后，还看得到最近一天丢了多少。
+**Agent 重启的那几秒**，它那台节点上的应用送不出去，到不到得了要看 SDK 会不会重发。Station 不在的时候 Agent 又重启了的话，它攒着的就没了。
+
+**ClickHouse 写不进去的时候**，比如卷满了，Station 把收到的先放在内存里，一直重试，最多一天。队列满了就不再收，发送方要自己重发：节点与 Pod 的指标由 Agent 攒着，最多 15 分钟；容器日志在节点的文件里等着；应用发的由 Agent 攒着，装满之后看 SDK 重发多久。SDK 在后台发，应用的请求不会因此变慢，只是停掉应用时可能多等几秒。网页顶上「数据有多新」那里看得到数据从什么时候起没有了；ClickHouse 恢复之后，还看得到最近一天丢了多少。
 
 **主控重启的那一会儿网页打不开。** 它的数据库只允许一个主控，所以先停旧的、再起新的。已经打开的页面会写明连不上，连上之后自己接着用。
 
@@ -726,7 +743,9 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --namespace atlhyper-two --create-namespace \
   --set clusterId=my-cluster-two \
   --set agent.ports.health=19233 \
-  --set agent.ports.selfMetrics=19988
+  --set agent.ports.selfMetrics=19988 \
+  --set agent.ports.applicationsGrpc=19417 \
+  --set agent.ports.applicationsHttp=19418
 ```
 
 两套各跑各的：主控、用户、密钥、数据都是分开的，看到的都是整个集群。第二套要再占一份[大小](#大小)里写的资源，而且只收得到发给它自己地址的遥测数据：`http://atlhyper-otel-collector.atlhyper-two.svc:4317`。用外接的 ClickHouse 时，两套的 `station.clickhouse.database` 也要不同。
@@ -752,6 +771,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | Station 的 Pod 一直是 `Init:CrashLoopBackOff`，`check-clickhouse-cpu` 的日志里写着 AVX2 | 那台机器的 CPU 对你设的 ClickHouse 镜像来说太旧。官方镜像从 26.6 起要 AVX2，2013 年以前的处理器与不少小主机用的（Celeron、Atom）没有。默认的 24.8 不要它；不要它的最新一个长期支持版是 26.3：`--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`。更新的版本没有给这种机器的官方镜像，只有单独下载的程序。这期间 AtlHyper 别的部分照常工作 |
 | 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
 | 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19133、19888），用 `agent.ports` 换成别的，写法见[装第二套](#同一个集群装第二套)。反复重启：看它的日志 |
+| 应用在发，却什么都没收到 | 看应用那台节点上的 Agent 的日志。有一行带着 `agent.applications.route=station` 与那个 Pod 的地址：它认不出这个集群的网络，见[上面](#接上应用)。日志里什么都没有、应用报超时：那台节点上没有 Agent，或被网络策略挡住了 |
 | 节点有指标，上面的 Pod 用了多少却没有 | 看 Agent 里 `collector` 的日志，找带 `kubeletstats` 的行。kubelet 要认服务账号的令牌（默认就认），并且听在 `agent.kubelet.port` 上 |
 | 有一段时间没有数据，或「数据有多新」说丢过数据 | ClickHouse 那时写不进去，或 Station 重启过。看 Station 里 `clickhouse` 的日志、它的卷用了多少，见[升级](#升级) |
 | 看不到某个存储卷用了多少 | hostPath 的卷是节点磁盘上的一个目录，没有自己的大小，Kubernetes 不报它的用量；自己装的 local-path 默认建的也是这种。改看那台节点的磁盘。k3s 自带的 local-path 有数，但那是整块盘用了多少，不是这一个卷用了多少；AtlHyper 把它算在那块盘上，不单独列 |

@@ -1,18 +1,50 @@
 {{- if .Values.telemetry.enabled }}
-# 应用把链路、日志、指标发到这里（OTLP）
+{{- $viaAgent := include "atlhyper.appsViaAgent" . }}
+{{- $component := ternary "agent" "station" (not (empty $viaAgent)) }}
+# 应用把链路、日志、指标发到这里（OTLP）。应用只认这个地址，后面是谁由 agent.applications.route 定
+{{- if $viaAgent }}
+# 后面是每台节点上的 Agent，只走应用自己那台节点上的
+{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
   name: {{ include "atlhyper.fullname" . }}-otel-collector
   namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . $component) | nindent 4 }}
+spec:
+  type: ClusterIP
+  # 收数据不看后面的 Pod 自己好没好：Station 没就绪或正在停的时候，采集器是能收的；
+  # Agent 重启的那几秒里，连不上马上知道、马上再送，比包被丢掉、等到超时要快
+  publishNotReadyAddresses: true
+  internalTrafficPolicy: {{ ternary "Local" "Cluster" (not (empty $viaAgent)) }}
+  selector:
+    {{- include "atlhyper.selectorLabels" (list . $component) | nindent 4 }}
+    {{- if $viaAgent }}
+    {{- include "atlhyper.takesAppsLabel" . | nindent 4 }}
+    {{- end }}
+  # 目标端口写数字：采集器是 sidecar，它的端口名不是每个版本的 K8s 都找得到
+  ports:
+    {{- if $viaAgent }}
+    - { name: otlp-grpc, port: 4317, targetPort: {{ .Values.agent.ports.applicationsGrpc }}, appProtocol: grpc }
+    - { name: otlp-http, port: 4318, targetPort: {{ .Values.agent.ports.applicationsHttp }} }
+    {{- else }}
+    - { name: otlp-grpc, port: 4317, targetPort: 4317, appProtocol: grpc }
+    - { name: otlp-http, port: 4318, targetPort: 4318 }
+    {{- end }}
+{{- if include "atlhyper.hasAgent" . }}
+---
+# Agent 往 Station 送的地址，只给 Agent 用。与应用的那个分开：那个换来换去时，Agent 不用跟着重启
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "atlhyper.fullname" . }}-station
+  namespace: {{ .Release.Namespace }}
   labels: {{- include "atlhyper.labels" (list . "station") | nindent 4 }}
 spec:
   type: ClusterIP
-  # 收数据不看 Station 自己好没好：它没就绪或正在停的时候，采集器是能收的
   publishNotReadyAddresses: true
   selector: {{- include "atlhyper.selectorLabels" (list . "station") | nindent 4 }}
-  # 目标端口写数字：采集器是 sidecar，它的端口名不是每个版本的 K8s 都找得到
   ports:
-    - { name: otlp-grpc, port: 4317, targetPort: 4317, appProtocol: grpc }
     - { name: otlp-http, port: 4318, targetPort: 4318 }
+{{- end }}
 {{- end }}
