@@ -44,12 +44,27 @@ func (u *RouteUpdater) Sync(store datahub.Store, clusterID string) error {
 	return nil
 }
 
-// syncSnapshot 按快照里的路由（Gateway API 的集群只有这一份）与 Ingress 规则算出这一轮该有的映射（见 desiredMappings），逐条写入；
+// syncSnapshot 按快照里的路由（Gateway API 的集群只有这一份）与 Ingress 规则算出这一轮该有的映射（见 desiredMappings），与表里的不一样的才写：
+// 每收一份快照来一次，几秒一次，内容几乎不变；都写的话，主控的库写得最多的就是它。
 // 之后删掉表里这一轮没出现的（域名或后端从路由、Ingress 里删掉了）；路由或 Ingress 这一轮没采到时不删
 func (u *RouteUpdater) syncSnapshot(ctx context.Context, clusterID string, snapshot *cluster.ClusterSnapshot) {
+	stored, err := u.sloRepo.GetAllRouteMappings(ctx, clusterID)
+	if err != nil {
+		routeLog.Error("读路由映射失败，这一轮不更新", "cluster", clusterID, "err", err)
+		return
+	}
+	known := make(map[routeKey]*database.SLORouteMapping, len(stored))
+	for _, m := range stored {
+		if m != nil {
+			known[keyOf(m)] = m
+		}
+	}
 	seen := map[routeKey]bool{}
 	for _, m := range desiredMappings(clusterID, snapshot, time.Now()) {
 		seen[keyOf(m)] = true // 写失败也留着：这一条还在路由里
+		if sameMapping(known[keyOf(m)], m) {
+			continue
+		}
 		if err := u.sloRepo.UpsertRouteMapping(ctx, m); err != nil {
 			routeLog.Error("更新路由映射失败", "cluster", clusterID, "domain", m.Domain, "err", err)
 		}
@@ -57,7 +72,17 @@ func (u *RouteUpdater) syncSnapshot(ctx context.Context, clusterID string, snaps
 	if routesStale(snapshot) {
 		return
 	}
-	u.removeUnseen(ctx, clusterID, seen)
+	u.removeUnseen(ctx, clusterID, stored, seen)
+}
+
+// sameMapping 除了编号与时间，两条说的是不是一回事
+func sameMapping(stored, wanted *database.SLORouteMapping) bool {
+	if stored == nil {
+		return false
+	}
+	a, b := *stored, *wanted
+	a.ID, a.CreatedAt, a.UpdatedAt = b.ID, b.CreatedAt, b.UpdatedAt
+	return a == b
 }
 
 // routeKey 路由映射表的一条（集群内按域名 + 路径 + 后端唯一）
@@ -84,13 +109,8 @@ const (
 )
 
 // removeUnseen 删掉这个集群里本轮没写到的映射
-func (u *RouteUpdater) removeUnseen(ctx context.Context, clusterID string, seen map[routeKey]bool) {
-	all, err := u.sloRepo.GetAllRouteMappings(ctx, clusterID)
-	if err != nil {
-		routeLog.Error("读路由映射失败", "cluster", clusterID, "err", err)
-		return
-	}
-	for _, m := range all {
+func (u *RouteUpdater) removeUnseen(ctx context.Context, clusterID string, stored []*database.SLORouteMapping, seen map[routeKey]bool) {
+	for _, m := range stored {
 		if m == nil || seen[keyOf(m)] {
 			continue
 		}
