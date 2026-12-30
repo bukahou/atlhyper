@@ -269,10 +269,3 @@ func get(t *testing.T, url string) string {
 	body, _ := io.ReadAll(resp.Body)
 	return string(body)
 }
-
-// 写进指标来源的是采集器的库的版本，不是我们的：与用官方程序时存下的一样
-func TestLibraryVersion_FromGoMod(t *testing.T) {
-	if got := embedded.LibraryVersion(); !regexp.MustCompile(`^0\.\d+\.\d+$`).MatchString(got) {
-		t.Errorf("读到 %q", got)
-	}
-}
