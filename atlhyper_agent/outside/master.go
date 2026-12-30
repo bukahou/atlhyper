@@ -42,6 +42,20 @@ func (m *master) report(ctx context.Context, report string) error {
 	return err
 }
 
+// status 主控现在怎样看这台机器：几行「键=值」（主控的 machine_door.go）
+func (m *master) status(ctx context.Context) (map[string]string, error) {
+	answer, err := m.do(ctx, http.MethodGet, machine.StatusPath, nil)
+	if err != nil {
+		return nil, err
+	}
+	values := map[string]string{}
+	for line := range strings.Lines(answer) {
+		key, value, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
+		values[key] = value
+	}
+	return values, nil
+}
+
 func (m *master) do(ctx context.Context, method, path string, body io.Reader) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, method, m.address+path, body)
 	if err != nil {

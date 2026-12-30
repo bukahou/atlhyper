@@ -49,6 +49,24 @@ type fakeMaster struct {
 	metrics map[string][]time.Time // 指标名 → 各次的时刻
 	logs    []string
 	spans   int
+
+	files       map[string][]byte // 给机器下载的
+	downloads   []string
+	stationAway bool
+}
+
+func (m *fakeMaster) download(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimPrefix(r.URL.Path, machine.ProgramsPath)
+	m.downloads = append(m.downloads, name)
+	if r.Header.Get("Authorization") != "" {
+		http.Error(w, "下载不该带着令牌", http.StatusBadRequest)
+		return
+	}
+	if content, ok := m.files[name]; ok {
+		_, _ = w.Write(content)
+		return
+	}
+	http.NotFound(w, r)
 }
 
 func newFakeMaster(t *testing.T, plan machine.Plan) *fakeMaster {
@@ -74,6 +92,10 @@ func (m *fakeMaster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if strings.HasPrefix(r.URL.Path, machine.ProgramsPath) {
+		m.download(w, r)
+		return
+	}
 	if r.Header.Get("Authorization") != "Bearer "+testToken {
 		http.Error(w, "unknown token", http.StatusUnauthorized)
 		return
@@ -87,6 +109,8 @@ func (m *fakeMaster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, m.plan.Encode()+m.extra)
 	case machine.ReportPath:
 		m.report = string(body)
+	case machine.StatusPath:
+		_, _ = fmt.Fprintf(w, "machine=test\nstation=%t\nmetrics=%d\n", !m.stationAway, len(m.metrics["node_load1"]))
 	case "/ingest/v1/metrics":
 		request := pmetricotlp.NewExportRequest()
 		_ = request.UnmarshalProto(body)

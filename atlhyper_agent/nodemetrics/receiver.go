@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"go.opentelemetry.io/collector/component"
@@ -88,6 +89,11 @@ func (c *Config) writer(version string) writer {
 	return w
 }
 
+var machineRead atomic.Bool
+
+// MachineRead 这个进程起来以后，读到过这台机器的指标没有
+func MachineRead() bool { return machineRead.Load() }
+
 type node struct {
 	config *Config
 	writer writer
@@ -117,6 +123,9 @@ func (n *node) scrape(ctx context.Context) (pmetric.Metrics, error) {
 		noteTimers(result.families)
 	}
 	out := n.writer.write(result.families, originalChips(n.config.Paths.Sys), result.at)
+	if n.config.Read == readset.Machine && out.DataPointCount() > 0 {
+		machineRead.Store(true)
+	}
 	if result.err != nil {
 		return out, scrapererror.NewPartialScrapeError(result.err, 1)
 	}

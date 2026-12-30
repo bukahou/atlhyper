@@ -8,6 +8,7 @@ import (
 	"github.com/caarlos0/env/v11"
 
 	"AtlHyper/common/envkeys"
+	"AtlHyper/model_v3/machine"
 )
 
 // Settings 安装脚本写好、由 systemd 交过来的
@@ -22,12 +23,16 @@ type Settings struct {
 	// 早先那种装法用着的两个端口：应用已经在往那里送，换过来以后不变。没有的为 0
 	AppsHTTP int `env:"APPS_HTTP_PORT"`
 	AppsGRPC int `env:"APPS_GRPC_PORT"`
+	// Updater 安装脚本装没装负责换程序的那个服务：ready，或安装时关掉了（off）；早先的脚本没有写，为空
+	Updater machine.Updater `env:"ATLHYPER_UPDATES"`
+
 	// Bridge 装的时候 Docker 说的网桥地址；网桥改过名字的机器自己认不出来
 	Bridge string `env:"APPS_DOCKER"`
 
 	StateRoot  string `env:"ATLHYPER_STATE_ROOT" envDefault:"/var/lib"`                   // 三个存东西的目录在哪下面
 	Runs       string `env:"ATLHYPER_RUNS" envDefault:"/var/lib/atlhyper-machine-runs/*"` // atlhyper-run 记下的
 	RuntimeDir string `env:"ATLHYPER_RUNTIME_DIR" envDefault:"/run/atlhyper-machine"`     // 现在怎样写在这下面的 report 里，给安装脚本看
+	Programs   string `env:"ATLHYPER_PROGRAMS" envDefault:"/opt/atlhyper-machine"`        // 程序在哪；换得怎样了也写在那里
 	// MetricsEvery 多久读一次这台机器；不写照平时的（machineconfig）
 	MetricsEvery time.Duration `env:"ATLHYPER_METRICS_EVERY"`
 	Docker       string        `env:"ATLHYPER_DOCKER_SOCKET" envDefault:"/var/run/docker.sock"`

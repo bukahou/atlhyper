@@ -49,6 +49,7 @@ type Agent struct {
 	files   []machine.FileState
 	ports   ports
 	told    string // 主控已经收下的那一份报告
+	updates *updates
 }
 
 // Run 跑到 ctx 取消、各块手里的都停好
@@ -56,6 +57,7 @@ func Run(ctx context.Context, s Settings) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	a := &Agent{settings: s, master: newMaster(s.Master, s.Token), docker: newDockerGate(s.Docker, filepath.Join(s.inState(machineconfig.DockerStateDir), "docker.sock"))}
+	a.updates = newUpdates(s, a.master)
 	stuck := func(err error) { cancel(err) }
 	a.machine, a.dockerPart, a.apps = newPart("machine", stuck), newPart("docker", stuck), newPart("apps", stuck)
 	log.Info("Agent 启动", "version", buildinfo.Version(), "collector", embedded.LibraryVersion(), "master", s.Master)
@@ -93,7 +95,8 @@ func (a *Agent) look(ctx context.Context) {
 		return // 一次都没有问到过，不知道要收什么
 	}
 	here := machineconfig.Here{Master: a.master.address, Token: a.settings.Token, StateRoot: a.settings.StateRoot, Runs: a.settings.Runs, MetricsEvery: a.settings.MetricsEvery, Journal: a.journal == machine.ReadOK}
-	report := machine.Report{Revision: a.plan.Revision, Program: buildinfo.Version(), Arch: runtime.GOARCH, Files: a.files}
+	report := machine.Report{Revision: a.plan.Revision, Program: buildinfo.Version(), Built: buildinfo.Built(), Arch: runtime.GOARCH, Files: a.files,
+		Updater: a.updates.mode, Update: a.updates.look(ctx, a.plan.Update)}
 	if a.plan.Logs != machine.LogsOff {
 		report.Logs = a.journal
 	}
@@ -107,7 +110,9 @@ func (a *Agent) look(ctx context.Context) {
 	a.setDocker(ctx, here, &report)
 	a.setApps(here, &report)
 	report.Rerun = a.needsRerun(report)
-	a.tell(ctx, report)
+	told := a.tell(ctx, report)
+	a.updates.handOver(ctx, told && !a.lost)
+	a.updates.prove(ctx, a.machine.state() == partRunning && nodemetrics.MachineRead())
 }
 
 // ask 问主控收什么；日志读不读得了也在这时再看一遍
@@ -265,15 +270,15 @@ func (a *Agent) needsRerun(r machine.Report) bool {
 		len(a.plan.Unknown) > 0
 }
 
-// tell 现在怎样写在本机一份（安装脚本看），变了的报给主控。刚起来、刚换过的先等各块跑起来
-func (a *Agent) tell(ctx context.Context, report machine.Report) {
+// tell 现在怎样写在本机一份（安装脚本看），变了的报给主控。刚起来、刚换过的先等各块跑起来。返回主控知不知道现在这一份
+func (a *Agent) tell(ctx context.Context, report machine.Report) bool {
 	settled := report.Timers != "" && a.machine.state() == partRunning && a.dockerPart.state() != partStarting && a.apps.state() != partStarting
 	if !settled && time.Since(a.settling) < settleWithin {
-		return
+		return false
 	}
 	text := report.Encode()
 	if text == a.told {
-		return
+		return true
 	}
 	file := filepath.Join(a.settings.RuntimeDir, "report")
 	if before, _ := os.ReadFile(file); !bytes.Equal(before, []byte(text)) {
@@ -283,7 +288,8 @@ func (a *Agent) tell(ctx context.Context, report machine.Report) {
 	}
 	if err := a.master.report(ctx, text); err != nil {
 		log.Debug("没有报给主控，一会儿再报", "err", err)
-		return
+		return false
 	}
 	a.told = text
+	return true
 }
