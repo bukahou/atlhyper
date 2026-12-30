@@ -69,7 +69,8 @@ test("应用：正式的在前，写得出几个服务、只算从外面进来�
   // 手机上不用横着滚就看得到好不好
   await p.setViewportSize({ width: 390, height: 844 });
   const table = p.getByRole("table", { name: t.ui.home.apps.title });
-  await expect(dev.getByText(t.ui.home.apps.fine)).toBeInViewport();
+  const status = (await dev.getByText(t.ui.home.apps.fine).boundingBox())!;
+  expect(status.x + status.width).toBeLessThanOrEqual(390);
   expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await p.setViewportSize({ width: 1440, height: 900 });
 
