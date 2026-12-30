@@ -254,7 +254,7 @@ func TestAgent_FloodDoesNotTouchTheNode(t *testing.T) {
 					taken.Add(1)
 				case status.Code(err) == codes.Unavailable:
 					later.Add(1)
-				case ctx.Err() == nil:
+				case status.Code(err) != codes.DeadlineExceeded && ctx.Err() == nil: // 到点了：两边的钟差一点点
 					t.Errorf("gRPC 回 %v", err)
 				}
 			}

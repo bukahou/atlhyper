@@ -130,23 +130,43 @@ func TestLimit_RefusesWhenMemoryIsHigh(t *testing.T) {
 	}
 }
 
-// 大的多占几份：几个大的不会同时在内存里
-func TestPlacesFor(t *testing.T) {
-	l := &limit{Config: Config{MaxRequests: 4, MiBPerPlace: 5}}
+// 还没有过线，但再收一个解开之后会过的，先不收；手里的做完、让出来之后又收
+func TestTake_CountsWhatIsComing(t *testing.T) {
+	l := newLimit(t)
+	l.RefuseAboveMiB, l.CeilingMiB, l.heap = 100, 200, func() uint64 { return 90 << 20 }
+	small, ok := l.take(6 << 20) // 48
+	if !ok {
+		t.Fatal("装得下的不收")
+	}
+	if _, ok := l.take(8 << 20); ok { // 90+48+64 > 200
+		t.Error("两个加起来装不下的也收了")
+	}
+	small()
+	again, ok := l.take(8 << 20)
+	if !ok {
+		t.Fatal("让出来之后还不收")
+	}
+	again()
+	if left := l.coming.Load(); left != 0 {
+		t.Errorf("做完之后还记着 %d", left)
+	}
+	if _, ok := newLimit(t).take(1 << 40); !ok {
+		t.Error("没有写上限的不该看内存")
+	}
+}
+
+func TestSizeOf(t *testing.T) {
 	for _, c := range []struct {
 		size     int64
 		encoding string
 		want     int64
-	}{{0, "", 1}, {4 << 20, "", 1}, {6 << 20, "", 2}, {20 << 20, "", 4}, {60 << 10, "gzip", 1}, {1 << 20, "gzip", 4}, {4 << 20, "identity", 1}, {-1, "", 4}} {
+	}{{4 << 20, "", 4 << 20}, {60 << 10, "gzip", 600 << 10}, {4 << 20, "gzip", 20 << 20}, {4 << 20, "identity", 4 << 20}, {30 << 20, "", 20 << 20}, {-1, "", 20 << 20}} {
 		r := httptest.NewRequest(http.MethodPost, "/", nil)
 		r.ContentLength = c.size
 		r.Header.Set("Content-Encoding", c.encoding)
-		if got := l.placesFor(r); got != c.want {
-			t.Errorf("%+v：占 %d 份", c, got)
+		if got := sizeOf(r); got != c.want {
+			t.Errorf("%+v：按 %d 算", c, got)
 		}
-	}
-	if got := (&limit{Config: Config{MaxRequests: 4}}).placesFor(httptest.NewRequest(http.MethodPost, "/", nil)); got != 1 {
-		t.Errorf("没有写每份多大：占 %d 份", got)
 	}
 }
 

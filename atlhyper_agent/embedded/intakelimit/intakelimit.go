@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"runtime/metrics"
+	"sync/atomic"
 	"time"
 
 	"go.opentelemetry.io/collector/component"
@@ -27,18 +28,18 @@ var extensionType = component.MustNewType("intake_limit")
 // Config 由 atlhyper_agent/machineconfig 与 atlhyper_station/collectorconfig 生成
 type Config struct {
 	MaxRequests int `mapstructure:"max_requests"`
-	// MiBPerPlace HTTP 的一个请求每这么大占一份，最大的把几份全占了；不写就每个请求一份。gRPC 的不知道多大，都是一份
-	MiBPerPlace int `mapstructure:"mib_per_place"`
 	// RefuseAboveMiB 程序的内存（Go 的堆）用到这么多就先不收；不写就不看
 	RefuseAboveMiB int `mapstructure:"refuse_above_mib"`
+	// CeilingMiB 正在收的几个解开之后，内存也不能过这么多：再收一个会过的，先不收。不写就不算
+	CeilingMiB int `mapstructure:"ceiling_mib"`
 }
 
 func (c *Config) Validate() error {
 	if c.MaxRequests < 1 {
 		return errors.New("max_requests 要大于 0")
 	}
-	if c.MiBPerPlace < 0 || c.RefuseAboveMiB < 0 {
-		return errors.New("mib_per_place 与 refuse_above_mib 不能是负的")
+	if c.RefuseAboveMiB < 0 || c.CeilingMiB < 0 {
+		return errors.New("refuse_above_mib 与 ceiling_mib 不能是负的")
 	}
 	return nil
 }
@@ -65,6 +66,7 @@ type limit struct {
 	Config
 	places *semaphore.Weighted
 	heap   func() uint64
+	coming atomic.Int64 // 正在收的几个，解开之后一共估计要占多少
 }
 
 var (
@@ -72,9 +74,39 @@ var (
 	_ extensionmiddleware.GRPCServer = (*limit)(nil)
 )
 
-// tooMuch 内存用到线了：再收下去，解开的、排着队的都在内存里。让出来由 memory_limiter 催着回收
-func (l *limit) tooMuch() bool {
-	return l.RefuseAboveMiB > 0 && l.heap() > uint64(l.RefuseAboveMiB)<<20
+const (
+	// inMemory 一个请求解开之后在内存里是它的几倍：正文、解开的样子都在。量过一两百字节一条的链路，约七倍
+	inMemory = 8
+	// commonRatio 压缩过的请求按解开之后是几倍算。链路、日志里重复的多，十倍上下是常有的
+	commonRatio = 10
+	// largest 一个请求最多多大：HTTP 是官方的接收器收的上限，gRPC 不知道多大，按它的上限算
+	largestHTTP, largestGRPC = 20 << 20, 4 << 20
+)
+
+// take 收不收这么大的一个；收的话做完要调 release。内存让出来靠 memory_limiter 催着回收
+func (l *limit) take(size int64) (release func(), ok bool) {
+	used := int64(l.heap())
+	if l.RefuseAboveMiB > 0 && used > int64(l.RefuseAboveMiB)<<20 {
+		return nil, false
+	}
+	needs := size * inMemory
+	if coming := l.coming.Add(needs); l.CeilingMiB > 0 && used+coming > int64(l.CeilingMiB)<<20 {
+		l.coming.Add(-needs)
+		return nil, false
+	}
+	return func() { l.coming.Add(-needs) }, true
+}
+
+// sizeOf 这个请求解压之后大约多大
+func sizeOf(r *http.Request) int64 {
+	size := r.ContentLength
+	if size < 0 { // 没有说
+		return largestHTTP
+	}
+	if encoding := r.Header.Get("Content-Encoding"); encoding != "" && encoding != "identity" {
+		size *= commonRatio
+	}
+	return min(size, largestHTTP)
 }
 
 const heapObjects = "/memory/classes/heap/objects:bytes"
@@ -86,42 +118,31 @@ func heapInUse() uint64 {
 	return sample[0].Value.Uint64()
 }
 
-// commonRatio 压缩过的请求按解开之后是几倍算。链路、日志里重复的多，十几倍是常有的
-const commonRatio = 20
-
-// placesFor 这个请求占几份
-func (l *limit) placesFor(r *http.Request) int64 {
-	if l.MiBPerPlace == 0 {
-		return 1
-	}
-	size := r.ContentLength
-	if size < 0 { // 没有说多大
-		return int64(l.MaxRequests)
-	}
-	if encoding := r.Header.Get("Content-Encoding"); encoding != "" && encoding != "identity" {
-		size *= commonRatio
-	}
-	return min(1+size/(int64(l.MiBPerPlace)<<20), int64(l.MaxRequests))
-}
-
 const notNow = "too much at once, send it again a little later"
 
 // GetHTTPHandler 满了时等一会儿，还是满的回 503：OTLP 的客户端会隔一会儿再送
 func (l *limit) GetHTTPHandler(context.Context) (extensionmiddleware.WrapHTTPHandlerFunc, error) {
 	return func(_ context.Context, next http.Handler) (http.Handler, error) {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			places := l.placesFor(r)
-			waiting, cancel := context.WithTimeout(r.Context(), waitForPlace)
-			defer cancel()
-			if l.tooMuch() || l.places.Acquire(waiting, places) != nil {
-				if r.Context().Err() != nil {
-					return // 对方不等了
-				}
+			refuse := func() {
 				w.Header().Set("Retry-After", "1")
 				http.Error(w, notNow, http.StatusServiceUnavailable)
+			}
+			waiting, cancel := context.WithTimeout(r.Context(), waitForPlace)
+			defer cancel()
+			if l.places.Acquire(waiting, 1) != nil {
+				if r.Context().Err() == nil { // 不是对方不等了
+					refuse()
+				}
 				return
 			}
-			defer l.places.Release(places)
+			defer l.places.Release(1)
+			release, ok := l.take(sizeOf(r))
+			if !ok {
+				refuse()
+				return
+			}
+			defer release()
 			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(holdAtMost))
 			next.ServeHTTP(w, r)
 		}), nil
@@ -131,12 +152,18 @@ func (l *limit) GetHTTPHandler(context.Context) (extensionmiddleware.WrapHTTPHan
 // GetGRPCServerOptions 在读正文之前看：满了当场回 UNAVAILABLE，客户端同样会再送。这里不能等，等的是整条连接
 func (l *limit) GetGRPCServerOptions(context.Context) ([]grpc.ServerOption, error) {
 	return []grpc.ServerOption{grpc.InTapHandle(func(ctx context.Context, _ *tap.Info) (context.Context, error) {
-		if l.tooMuch() || !l.places.TryAcquire(1) {
+		if !l.places.TryAcquire(1) {
+			return nil, status.Error(codes.Unavailable, notNow)
+		}
+		release, ok := l.take(largestGRPC)
+		if !ok {
+			l.places.Release(1)
 			return nil, status.Error(codes.Unavailable, notNow)
 		}
 		ctx, cancel := context.WithTimeout(ctx, holdAtMost)
 		context.AfterFunc(ctx, func() { // 这一次调用完了，它的 ctx 就取消
 			cancel()
+			release()
 			l.places.Release(1)
 		})
 		return ctx, nil

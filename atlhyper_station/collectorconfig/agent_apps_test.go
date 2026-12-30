@@ -19,7 +19,7 @@ func TestRender_AgentTakesApps(t *testing.T) {
 	without, with := agentParams().layout(), appParams().layout()
 	want := map[string]any{
 		"receivers.pod_intake":           podIntake{GRPC: "192.0.2.10:19317", HTTP: "192.0.2.10:19318", Limit: "intake_limit"},
-		"extensions.intake_limit":        intakeLimit{MaxRequests: 4, MiBPerPlace: 5, RefuseAboveMiB: 80},
+		"extensions.intake_limit":        intakeLimit{MaxRequests: 4, RefuseAboveMiB: 80, CeilingMiB: 120},
 		"processors.memory_limiter/apps": memoryLimiter{CheckInterval: "100ms", LimitMiB: 100, SpikeLimitMiB: 20},
 		"exporters.otlp_http/apps": otlpHTTPExporter{Endpoint: "http://station.example.com:4318", Timeout: "10s", Retry: retryForever(),
 			Queue: sendingQueue{Sizer: "bytes", Size: 24 << 20, Consumers: 4}},
@@ -59,7 +59,7 @@ func TestRender_AgentTakesApps(t *testing.T) {
 
 // 几样都做时，内存用上去先停应用的，再停日志，读机器的最后；只做一样的用满
 func TestAgentMemory_AppsGiveWayFirst(t *testing.T) {
-	refusesFrom := func(m MemoryParams) int { return m.LimitMiB - m.SpikeLimitMiB }
+	refusesFrom := MemoryParams.refusesFrom
 	all := appParams()
 	all.Logs = LogParams{Namespaces: []string{"shop"}, PositionDir: "/var/lib/agent"}
 	m := all.memory()

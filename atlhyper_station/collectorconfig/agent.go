@@ -39,7 +39,7 @@ func (p AgentParams) layout() config {
 		addContainerLogs(&c, p)
 	}
 	if p.Apps.given() {
-		addApps(&c, p, memory.apps)
+		addApps(&c, p, memory)
 	}
 	return c
 }

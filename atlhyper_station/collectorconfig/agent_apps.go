@@ -13,10 +13,8 @@ const (
 )
 
 const (
-	// appRequests 同一刻最多收几个请求，HTTP 的每 appRequestMiB 多算一个：一次最多 20 MiB，解开之后还要大几倍，
-	// 而内存那条线隔一会儿才看一次，挡不住一下子涌进来的。平常的一个一毫秒上下就收完，满了的等一等或晚点再送
-	appRequests   = 4
-	appRequestMiB = 5
+	// appRequests 同一刻最多收几个请求。平常的一个一毫秒上下就收完，满了的等一等或晚点再送
+	appRequests = 4
 
 	// appQueueMiB Station 收不了时，链路、日志、指标各最多攒多少（按送的时候的大小算）。要装得下最大的一个请求，不然它永远送不出去。
 	// 内存里要占好几倍，多半先到内存那条线
@@ -54,18 +52,22 @@ type podIntake struct {
 
 type intakeLimit struct {
 	MaxRequests    int `json:"max_requests"`
-	MiBPerPlace    int `json:"mib_per_place"`
 	RefuseAboveMiB int `json:"refuse_above_mib"`
+	CeilingMiB     int `json:"ceiling_mib"`
 }
+
+// refusesFrom 从用到多少起不收新的
+func (p MemoryParams) refusesFrom() int { return p.LimitMiB - p.SpikeLimitMiB }
 
 // addApps 收下就算 Agent 的了，所以排队在回「收下了」之前：排不进去当场说没收，发送方会再送。
 // ⛔ 中间不攒批：攒批的那一步先回「收下了」，后面排不进去就丢了。收到几个就送几个，也不会合成一个大得 Station 不收的
-func addApps(c *config, p AgentParams, memory MemoryParams) {
+func addApps(c *config, p AgentParams, memory agentMemory) {
 	c.Receivers[receiverApps] = podIntake{GRPC: literal(p.Apps.GRPC), HTTP: literal(p.Apps.HTTP), Limit: extensionLimit}
-	// 内存过了同一条线时，在口上就不收：等 memory_limiter 来拒绝的话，正文已经读进来、解开了
-	c.Extensions[extensionLimit] = intakeLimit{MaxRequests: appRequests, MiBPerPlace: appRequestMiB, RefuseAboveMiB: memory.LimitMiB - memory.SpikeLimitMiB}
+	// 内存过了应用那条线时，在口上就不收：等 memory_limiter 来拒绝的话，正文已经读进来、解开了，几 MiB 的一个解开要占几十 MiB。
+	// 没有过线、但再收一个会顶到机器自己的指标那条线的，也不收
+	c.Extensions[extensionLimit] = intakeLimit{MaxRequests: appRequests, RefuseAboveMiB: memory.apps.refusesFrom(), CeilingMiB: memory.node.refusesFrom()}
 	c.Service.Extensions = append(c.Service.Extensions, extensionLimit)
-	limiter := limitMemory(memory)
+	limiter := limitMemory(memory.apps)
 	limiter.CheckInterval = "100ms" // 一秒能进来几百个
 	c.Processors[processorMemoryApps] = limiter
 	c.Exporters[exporterStationApps] = otlpHTTPExporter{
