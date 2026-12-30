@@ -7,6 +7,7 @@
 //   - ingress.go    — 入口的请求；ingress_install.go — 入口自己的指标怎么开（按它怎么装的给命令）
 //   - logs.go       — 日志
 //   - traces.go     — 链路、只送来一部分的、没有说是哪个 Pod 的
+//   - apps.go      — 应用发给本节点的 Agent 时，哪几台节点上没有它
 //   - usage.go      — 机器、容器、卷
 //   - rest.go       — 探测、丢包、存储、Station、K8s、etcd、温度、网格
 //   - howto.go      — 怎么开：能复制的一行按这套装法给

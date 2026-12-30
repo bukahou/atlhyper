@@ -62,6 +62,7 @@ export const environmentJa: typeof environmentZh = {
     sampled_raw: "{services}のリクエスト数は実際より少なく出ています",
     logs_twice: "二重に集めているログがあります",
     no_pod_info: "{services}がどの Pod で動いているか分かりません",
+    apps_stranded: "{nodes} 上のアプリケーションはデータを送れません",
   },
   words: {
     "environment.summary.ok": "届くはずのデータはすべて届いています。",
@@ -135,6 +136,8 @@ export const environmentJa: typeof environmentZh = {
     "environment.traces.missing": "ないと：サービス間の呼び出しと、API ごとの応答時間が見えません",
     "environment.sampled.scaled": "トレースの一部だけが届いています。毎秒のリクエスト数とエラー数は割合で戻しているので、リクエストの少ない API は正確ではありません。エラー率には影響しません。",
     "environment.sampled.raw": "アプリ自身が数えた数と比べると、トレースは一部だけ届いています。トレースに割合が書かれていないため戻せず、画面のリクエスト数は届いた分だけです。エラー率には影響しません。",
+    "environment.apps_stranded.why":
+      "アプリケーションはトレース・ログ・メトリクスを自分のノードの Agent に送りますが、このノードでは Agent が動いていません。Windows と仮想ノードには置けないので、README の手順で設定を 1 つ変え、Station に直接送ってください。ほかのノードでは、Agent が起動していない理由を確認してください。多くの場合、ポートがほかのプログラムに使われています。",
     "environment.no_pod_info.why":
       "トレースに Pod の名前がないため、ログや変更と結び付けられません。自前の Collector を経由しているなら、その Collector に k8sattributes を加えてください。クラスタの外で動いているアプリなら、対応は不要です。",
 

@@ -26,6 +26,7 @@ const PER_NODE: Record<string, string> = {
   "ui.environment.names.station": "同上：和 Station 并列的那个",
   "ui.environment.words.environment.nodes.partly": "同上：没有送来的那几台上的",
   "ui.environment.words.environment.nodes.none": "同上",
+  "ui.environment.words.environment.apps_stranded.why": "同上：收这台节点上的应用发来的",
   "ui.environment.words.environment.windows.why": "同上：只装在 Linux 上",
   "ui.environment.words.environment.virtual.why": "同上",
   "ui.machines.install.what": "装在外面的机器上的那个：和节点上的一样，只采本机的",

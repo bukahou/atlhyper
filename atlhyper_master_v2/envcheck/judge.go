@@ -69,6 +69,7 @@ func Judge(f Facts) model.EnvironmentCheck {
 	c.ingress()
 	c.logs()
 	c.traces()
+	c.stranded()
 	c.nodes()
 	c.containers()
 	c.volumes()

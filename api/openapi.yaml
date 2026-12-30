@@ -12706,6 +12706,7 @@ components:
       - sampled_raw
       - logs_twice
       - no_pod_info
+      - apps_stranded
     EnvironmentCode:
       type: string
       description: 环境体检说的话，句子模板在页面
@@ -12776,6 +12777,7 @@ components:
       - environment.sampled.scaled
       - environment.sampled.raw
       - environment.no_pod_info.why
+      - environment.apps_stranded.why
       - environment.usage.no_server
       - environment.usage.empty
       - environment.usage.unread

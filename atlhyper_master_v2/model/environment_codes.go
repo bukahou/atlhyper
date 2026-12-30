@@ -30,6 +30,7 @@ const (
 	EnvironmentSampledRaw      = "sampled_raw"
 	EnvironmentLogsTwice       = "logs_twice"
 	EnvironmentNoPodInfo       = "no_pod_info"
+	EnvironmentAppsStranded    = "apps_stranded"
 )
 
 // EnvironmentKeys 全部（核对规格用；页面的名字表按规格生成的类型写全）
@@ -37,7 +38,7 @@ func EnvironmentKeys() []string {
 	return []string{EnvironmentIngress, EnvironmentIngressOther, EnvironmentIngressBackends, EnvironmentIngressCoarse, EnvironmentLogs, EnvironmentTraces, EnvironmentContainerUsage, EnvironmentVolumes,
 		EnvironmentNodeMetrics, EnvironmentProbes, EnvironmentDrops, EnvironmentMachines, EnvironmentStore, EnvironmentStation, EnvironmentK8s, EnvironmentTelemetry,
 		EnvironmentTemperature, EnvironmentEtcd, EnvironmentMesh, EnvironmentWindowsNodes, EnvironmentVirtualNodes, EnvironmentIngressRetired,
-		EnvironmentInsideBlocked, EnvironmentSampled, EnvironmentSampledRaw, EnvironmentLogsTwice, EnvironmentNoPodInfo}
+		EnvironmentInsideBlocked, EnvironmentSampled, EnvironmentSampledRaw, EnvironmentLogsTwice, EnvironmentNoPodInfo, EnvironmentAppsStranded}
 }
 
 // 环境体检说的话；{} 里是参数。句子模板在页面
@@ -113,6 +114,7 @@ const (
 	EnvSampledWhy      = "environment.sampled.scaled"     // {services, count}
 	EnvSampledRawWhy   = "environment.sampled.raw"        // {services, count}
 	EnvNoPodInfoWhy    = "environment.no_pod_info.why"    // {services, count}
+	EnvAppsStrandedWhy = "environment.apps_stranded.why"  // {nodes, count}
 	EnvUsageNoServer   = "environment.usage.no_server"    // {}：没装 metrics-server
 	EnvUsageEmpty      = "environment.usage.empty"        // {}：装着，但没有给出数
 	EnvUsageUnread     = "environment.usage.unread"       // {}
@@ -191,7 +193,7 @@ func EnvironmentCodes() []string {
 		EnvIngressOff, EnvIngressNoMetrics, EnvIngressBlocked, EnvIngressNoPods, EnvIngressWaiting, EnvIngressQuiet, EnvIngressScrapesUnread, EnvIngressBackendsWhy, EnvIngressCoarseWhy,
 		EnvIngressCiliumOnly, EnvIngressNotYet, EnvIngressUnknownKind, EnvIngressMixed, EnvIngressNone, EnvIngressUnread, EnvIngressOK, EnvIngressOKPlain, EnvIngressMissing,
 		EnvLogsOff, EnvLogsIdle, EnvLogsQuiet, EnvLogsNoSuch, EnvLogsUnread, EnvLogsContainers, EnvLogsApps, EnvLogsBoth, EnvLogsMissing, EnvLogsTwiceWhy,
-		EnvTracesNone, EnvTracesOK, EnvTracesQuiet, EnvTracesMissing, EnvSampledWhy, EnvSampledRawWhy, EnvNoPodInfoWhy,
+		EnvTracesNone, EnvTracesOK, EnvTracesQuiet, EnvTracesMissing, EnvSampledWhy, EnvSampledRawWhy, EnvNoPodInfoWhy, EnvAppsStrandedWhy,
 		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesSome, EnvVolumesHost, EnvVolumesDisk, EnvMachinesOK, EnvMachinesWaiting, EnvMachinesSilent, EnvMachinesUnread, EnvMachinesDropped,
 		EnvNodesOK, EnvNodesPartly, EnvNodesNone, EnvNodesMissing, EnvWindowsWhy, EnvVirtualWhy, EnvTemperatureWhy, EnvTemperatureFew,
 		EnvProbesOK, EnvProbesNone, EnvProbesNoExport, EnvProbesUnread, EnvInsideWhy,
