@@ -36,7 +36,7 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
   const attrs = Object.entries(e.attributes ?? {});
   return (
     <>
-      <button type="button" className={`logrow lv-${e.level}${open ? " open" : ""}${withDate ? " dated" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
+      <button type="button" className={`logrow lv-${e.level}${open ? " open" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
         <i role="img" aria-label={s.levels[e.level] ?? e.severity} title={s.levels[e.level] ?? e.severity} />
         <span className="num">{rowTime(e.timestamp, withDate, true)}</span>
         {e.serviceName ? <ServiceName name={e.serviceName} namespace={logNamespace(e)} environment={logEnvironment(e)} small /> : <span className="mono mut">{logSource(e)}</span>}

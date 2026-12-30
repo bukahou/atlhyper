@@ -2,6 +2,8 @@
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { containerLogs, logs, telemetryData } from "../data/telemetry";
+import { machines } from "../data/machines";
+import { ago, DAY } from "../data/time";
 import { expect, test } from "../support/test";
 
 const LIST = "POST /api/v2/observe/logs/query" as const;
@@ -109,3 +111,29 @@ test("出现最多的错误只有一行，点了去那一种；没有错误时�
   await expect(p.locator(".log-top")).toHaveCount(0);
   expect(fill(s.all, { n: 0 })).not.toBe("");
 });
+
+for (const width of [1440, 390]) {
+  test(`每个字宽一点的机器上，时间、方法与状态、耗时也不截掉一截（${width}）`, async ({ page: p, app, backend }) => {
+    test.slow();
+    await p.setViewportSize({ width, height: 900 });
+    const list = telemetryData[LIST];
+    const asked = { method: "DELETE", path: "/orders", status: 504, failed: true, durationMs: 5002 };
+    const days = { from: ago(2 * DAY), to: ago(0) };
+    const machine = paths.machineLogs(machines[0].name);
+    for (const request of [asked, undefined]) {
+      backend.on(LIST, { ...list, data: { ...list.data, logs: logs.map((x) => ({ ...x, request })) } });
+      for (const path of [paths.logs(), paths.logs(undefined, days), machine, `${machine}&${new URLSearchParams(days)}`]) {
+        await app.open(path);
+        await expect(p.locator(".logrow").first()).toBeVisible();
+        // 有的机器上等宽字的每个字取整到整像素，比这里宽半个
+        await p.evaluate(() => {
+          const wider = new CSSStyleSheet();
+          wider.replaceSync(".logrow *{letter-spacing:.5px!important}");
+          document.adoptedStyleSheets = [wider];
+        });
+        const short = () => p.locator(".logrow :is(.num,.req,.took,.tag)").evaluateAll((all) => all.filter((x) => x.clientWidth > 0 && x.scrollWidth > x.clientWidth).map((x) => `${x.className} ${x.textContent}`));
+        await expect.configure({ soft: true }).poll(short, { message: `${request ? "带着请求的" : "没有请求的"} ${path}` }).toEqual([]);
+      }
+    }
+  });
+}

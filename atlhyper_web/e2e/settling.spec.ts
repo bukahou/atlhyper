@@ -16,7 +16,7 @@ function slowFrames(): void {
 
 test("改了视口宽度，等图按新宽度画完才算画好", async ({ page, app }) => {
   await page.addInitScript(slowFrames);
-  await app.open(paths.home());
+  await app.open(paths.service("shop", "checkout"));
   await page.setViewportSize({ width: 400, height: 900 });
   await app.settled();
   // 按像素画的图（SVG 的 width 就是量到的宽度）与装它的那一层一样宽；小图标的 width 是固定的，不算
