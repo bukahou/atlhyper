@@ -1,6 +1,7 @@
 "use client";
 
-/** 机器自己的情况：大小、系统、内核、硬件有没有要注意的、开机多久、最近一次数据、收什么、什么时候登记的、平时会不会关机，上面的 Agent 是哪一版。取不到的写「—」 */
+/** 机器自己的情况：大小、系统、内核、硬件有没有要注意的、开机多久、最近一次数据、收什么、什么时候登记的、平时会不会关机，上面的 Agent 是哪一版。取不到的不写 */
+import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { MachineDetail } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
@@ -30,7 +31,7 @@ export function MachineAbout({ query, carried, wide }: { query: UseQueryResult<M
         {({ machine: m, node, hardware }) => (
           <div className="card-bd">
             <Kv
-              rows={[
+              rows={([
                 [s.page.rows.cpu, m.cpuCores > 0 ? fill(s.page.cpuValue, { cores: m.cpuCores }) : none],
                 [s.page.rows.memory, m.memoryBytes > 0 ? formatBytes(m.memoryBytes, 0) : none],
                 [s.page.rows.os, m.os || none],
@@ -42,9 +43,9 @@ export function MachineAbout({ query, carried, wide }: { query: UseQueryResult<M
                 [s.collect.title, <Collected key="c" machine={m} />],
                 [s.program.title, <Program key="p" machine={m} carried={carried} />],
                 [s.page.rows.added, shortDate(m.createdAt, now)],
-                ...(wide ? [[s.page.silencesTitle, s.page.silencesEmpty] as [string, string]] : []),
+                ...(wide ? [[s.page.silencesTitle, s.page.silencesEmpty] as const] : []),
                 [s.page.rows.sometimesOff, m.sometimesOff ? s.page.yes : s.page.no],
-              ]}
+              ] as [string, ReactNode][]).filter(([, value]) => value !== none)}
             />
           </div>
         )}

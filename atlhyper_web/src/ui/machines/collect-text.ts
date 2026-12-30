@@ -16,10 +16,10 @@ export function collectText(c: MachineCollect, t: Translations): string {
 
 const unreadText = (r: MachineRead, t: Translations) => fill(t.ui.machines.collect.unread[r.what][r.state], { path: r.path });
 
-/** 要收却读不了的；改过、还没有换上的不说：说的是旧的那一份。要再跑一次命令时只说等着准许的那几个：别的跑过之后多半就好了 */
-export function unreadTexts(m: Machine, t: Translations): string[] {
+/** 要收却读不了的（what：只要这一样）；改过、还没有换上的不说：说的是旧的那一份。要再跑一次命令时只说等着准许的那几个：别的跑过之后多半就好了 */
+export function unreadTexts(m: Machine, t: Translations, what?: MachineRead["what"]): string[] {
   if (m.switching) return [];
-  return m.reads.filter((r) => !m.outdated || r.state === "not_allowed").map((r) => unreadText(r, t)).filter(Boolean);
+  return m.reads.filter((r) => (!what || r.what === what) && (!m.outdated || r.state === "not_allowed")).map((r) => unreadText(r, t)).filter(Boolean);
 }
 
 /** 新加了文件：那台机器只读装的时候点名的，要再跑一次命令 */

@@ -5,6 +5,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { MachineDetail } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
+import type { Translations } from "@/types/i18n";
 import { fill } from "@/ui/format/template";
 import { grouped, msText, percentText, rpsText } from "@/ui/format/number";
 import { ago } from "@/ui/format/time";
@@ -18,6 +19,13 @@ import { Card, CardBody, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { namespaceText } from "@/ui/services/outside";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+
+/** 现在为什么没有在收：没有选要收、正在换、要再跑一次命令、开口没有开起来 */
+export function notReceivingText(m: MachineDetail["machine"], t: Translations): string {
+  const s = t.ui.machines.apps;
+  if (!m.collect.apps) return s.off;
+  return m.switching ? s.switching : m.outdated ? s.rerun : s.notListening;
+}
 
 export function AppsCard({ query }: { query: UseQueryResult<MachineDetail> }) {
   const { t } = useI18n();
@@ -34,9 +42,9 @@ export function AppsCard({ query }: { query: UseQueryResult<MachineDetail> }) {
                 <Note key={d.kind} tone="warn">{fill(s.dropped[d.kind], { n: grouped(d.items), size: formatBytes(d.bytes, 1), limit: formatBytes(d.bytesPerMinute, 0) })}</Note>
               ))}
               {!m.collect.apps ? (
-                <NotCollected machine={m}>{s.off}</NotCollected>
+                <NotCollected machine={m}>{notReceivingText(m, t)}</NotCollected>
               ) : !apps.receiver ? (
-                <p className="sm mut">{m.switching ? s.switching : m.outdated ? s.rerun : s.notListening}</p>
+                <p className="sm mut">{notReceivingText(m, t)}</p>
               ) : (
                 <>
                   {apps.services.length === 0 && <p className="sm mut">{s.empty}</p>}

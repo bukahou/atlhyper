@@ -7,6 +7,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { MachineDetail, MachineScript } from "@/api/machines";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
+import type { Translations } from "@/types/i18n";
 import { ALLOW_USER_COMMAND, RUN_PREFIX } from "@/lib/machine-command";
 import { fill, fillCount } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -24,7 +25,6 @@ import { paths } from "@/ui/paths";
 export function ScriptsCard({ query }: { query: UseQueryResult<MachineDetail> }) {
   const { t } = useI18n();
   const s = t.ui.machines.scripts;
-  const canManage = useCan()("clusters.manage");
   const counts = query.data?.machine.scripts;
   const aside = counts
     ? [fillCount(s.count, counts.own), counts.failed > 0 ? fill(s.failed, { n: counts.failed }) : "", counts.late > 0 ? fill(s.late, { n: counts.late }) : ""].filter(Boolean).join(" · ")
@@ -32,30 +32,41 @@ export function ScriptsCard({ query }: { query: UseQueryResult<MachineDetail> })
   return (
     <Card id="scripts" title={s.title} className="c12" aside={aside ? <span>{aside}</span> : undefined}>
       <QueryBlock query={query}>
-        {(d) => {
-          const shown = d.scripts.filter((x) => !x.builtin || x.state === "failed");
-          const builtin = d.scripts.filter((x) => x.builtin && x.state !== "failed");
-          return (
-            <>
-              {shown.length > 0 && <Scripts machine={d.machine} list={shown} />}
-              <CardBody>
-                {shown.length === 0 && <p className="sm mut">{!d.machine.oldInstall ? s.empty : canManage ? s.oldInstall : s.oldInstallAsk}</p>}
-                {builtin.length > 0 && (
-                  <details className="ed-more">
-                    <summary>{fillCount(s.builtin, builtin.length)}</summary>
-                    <Scripts machine={d.machine} list={builtin} />
-                  </details>
-                )}
-                <p className="sm mut">{s.how}</p>
-                <CopyLine text={RUN_PREFIX} failed={t.ui.machines.install.copyFailed} />
-                <p className="sm mut">{s.howUser}</p>
-                <CopyLine text={ALLOW_USER_COMMAND} failed={t.ui.machines.install.copyFailed} />
-              </CardBody>
-            </>
-          );
-        }}
+        {(d) => (
+          <>
+            <Scripts machine={d.machine} list={d.scripts.filter((x) => !x.builtin || x.state === "failed")} />
+            <ScriptsMore detail={d} />
+          </>
+        )}
       </QueryBlock>
     </Card>
+  );
+}
+
+/** 一个自己的脚本都没有时的那一句 */
+export const noScriptsText = (m: MachineDetail["machine"], t: Translations, canManage: boolean) => {
+  const s = t.ui.machines.scripts;
+  return !m.oldInstall ? s.empty : canManage ? s.oldInstall : s.oldInstallAsk;
+};
+
+/** 系统自带的（没出事的不占表里的一行）、怎么把自己的脚本写进来 */
+export function ScriptsMore({ detail: d }: { detail: MachineDetail }) {
+  const { t } = useI18n();
+  const s = t.ui.machines.scripts;
+  const builtin = d.scripts.filter((x) => x.builtin && x.state !== "failed");
+  return (
+    <CardBody>
+      {builtin.length > 0 && (
+        <details className="ed-more">
+          <summary>{fillCount(s.builtin, builtin.length)}</summary>
+          <Scripts machine={d.machine} list={builtin} />
+        </details>
+      )}
+      <p className="sm mut">{s.how}</p>
+      <CopyLine text={RUN_PREFIX} failed={t.ui.machines.install.copyFailed} />
+      <p className="sm mut">{s.howUser}</p>
+      <CopyLine text={ALLOW_USER_COMMAND} failed={t.ui.machines.install.copyFailed} />
+    </CardBody>
   );
 }
 

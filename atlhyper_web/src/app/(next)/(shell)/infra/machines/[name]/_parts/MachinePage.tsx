@@ -14,6 +14,7 @@ import { SharedMoment } from "@/ui/charts/shared-moment";
 import { toPoints } from "@/ui/infra/chart-series";
 import { MachineCharts, useRangeHours } from "@/ui/infra/MachineCharts";
 import { MachineGauges } from "@/ui/infra/MachineGauges";
+import { unreadTexts } from "@/ui/machines/collect-text";
 import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
@@ -21,6 +22,7 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { CollectNotes } from "./CollectNotes";
 import { ContainersCard } from "./ContainersCard";
+import { emptyParts, EmptyParts } from "./EmptyParts";
 import { ErrorLogsCard } from "./ErrorLogsCard";
 import { MachineAbout } from "./MachineAbout";
 import { MachineHeader } from "./MachineHeader";
@@ -59,8 +61,9 @@ export function MachinePage() {
   }
   const machine = detail.data?.machine ?? listed;
   const neverSilent = detail.data?.silences.length === 0;
+  const empty = detail.data && emptyParts(detail.data);
   return (
-    <main className="content wide">
+    <main className="content">
       <MachineHeader machine={machine} clusterId={clusterId} onRemoved={() => router.push(paths.infra())} />
       <MachineLine machine={machine} intake={list.data?.intake ?? "ready"} detail={detail.data} />
       <CollectNotes machine={machine} list={list.data} drop={detail.data?.logDrop} />
@@ -69,10 +72,11 @@ export function MachinePage() {
       <SharedMoment>
         <MachineCharts history={history} absent={detail.data?.gauges?.absent} />
       </SharedMoment>
-      <AppsCard query={detail} />
-      <ScriptsCard query={detail} />
+      {!empty?.apps && <AppsCard query={detail} />}
+      {!empty?.scripts && <ScriptsCard query={detail} />}
       <ErrorLogsCard machine={machine} />
-      <ContainersCard query={detail} />
+      {!empty?.containers && <ContainersCard query={detail} />}
+      {detail.data && <EmptyParts detail={detail.data} dockerSaid={unreadTexts(machine, t, "docker").length > 0} />}
       <MachineAbout query={detail} carried={list.data?.updates.carried ?? ""} wide={neverSilent} />
       {!neverSilent && <SilencesCard query={detail} />}
     </main>

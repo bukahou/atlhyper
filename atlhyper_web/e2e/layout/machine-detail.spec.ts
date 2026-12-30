@@ -2,6 +2,7 @@
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { infraData, machineGauges } from "../data/infra";
+import { SILENT } from "../data/machines";
 import { expect, test } from "../support/test";
 
 const NODE = "GET /api/v2/observe/metrics/nodes/{name}";
@@ -70,3 +71,41 @@ for (const [name, path] of [["节点与机器", paths.infra()], ["节点详情",
     expect(await page.locator("main.content").evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(2100);
   });
 }
+
+test("没有内容的几块各一行：说为什么没有，要改的后面跟着按钮，脚本怎么写进来点开看；最上面说过看不到 Docker 的不再说", async ({ page, app, t }) => {
+  const s = t.ui.machines;
+  await app.open(paths.machine(SILENT));
+  for (const id of ["scripts", "apps", "containers"]) expect((await page.locator(`#${id}`).boundingBox())!.height, id).toBeLessThan(60);
+  await expect(page.locator("#apps").getByRole("button", { name: s.collect.menu, exact: true })).toBeVisible();
+  await expect(page.locator("#scripts")).not.toContainText(s.scripts.how);
+  await page.locator("#scripts").getByRole("button").click();
+  await expect(page.locator("#scripts")).toContainText(s.scripts.how);
+
+  await app.open(paths.machine("report-vm"));
+  await expect(page.getByText(s.containers.line.missing)).toHaveCount(0);
+  await expect(page.locator("#containers")).toHaveCount(0);
+  await expect(page.locator("#scripts").getByRole("table")).toBeVisible();
+});
+
+test("几张图排成几行：1440、1920、2560 宽都不留一格独占一行", async ({ page, app }) => {
+  for (const path of [paths.node("node-2"), paths.machine("backup-01"), paths.service("shop", "checkout", "runtime")]) {
+    await app.open(path);
+    for (const width of [1440, 1920, 2560]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await app.settled();
+      const rows = new Map<number, number>();
+      for (const box of await page.locator(".plot").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))) rows.set(box, (rows.get(box) ?? 0) + 1);
+      if (rows.size > 1) expect(Math.min(...rows.values()), `${path} ${width}`).toBeGreaterThan(1);
+    }
+  }
+});
+
+test("手机上表里能点着排序的列留着，每个值前面只写列名", async ({ page, app, t }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.open(paths.node("node-2"));
+  const s = t.ui.infra.node.pods;
+  const table = page.getByRole("table", { name: s.title });
+  await expect(table.locator(".thsort:visible")).toHaveCount(4);
+  await expect(table.locator(".tr:not(.th)").first().getByRole("button")).toHaveCount(0);
+  await expect(table.locator(".tr:not(.th)").first()).toContainText(s.cols.memory);
+});
