@@ -117,7 +117,7 @@ func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (
 		return "", errNotWired("SLO")
 	}
 	window := orDefaultString(p.Window, slomodel.DefaultWindow)
-	page, err := d.SLOView.GetSLODomains(ctx, clusterID, window)
+	page, err := d.SLOView.GetSLODomains(ctx, clusterID, window, "")
 	if err != nil {
 		return "", fmt.Errorf("读 SLO 失败: %w", err)
 	}

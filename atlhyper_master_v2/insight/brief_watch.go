@@ -107,7 +107,7 @@ func (b *Briefer) belowTarget(ctx context.Context, clusterID string, sum *model.
 	if sum == nil || sum.Passing >= sum.Judged {
 		return nil, nil
 	}
-	resp, err := b.src.GetSLODomains(ctx, clusterID, slo.DefaultWindow)
+	resp, err := b.src.GetSLODomains(ctx, clusterID, slo.DefaultWindow, "")
 	if err != nil {
 		return nil, err
 	}

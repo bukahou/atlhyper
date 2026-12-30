@@ -17,7 +17,7 @@ func TestTraces_FewErrorsAreNotNone(t *testing.T) {
 		pct           float64
 	}{{72456, 9, CodeTracesErrors, 0.01}, {1_000_000, 14, CodeTracesErrors, 0.0014}, {200, 3, CodeTracesErrors, 1.5}, {1_000_000, 0, CodeTracesOK, 0}} {
 		snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", SpanCount: c.total, SuccessRate: 1 - float64(c.failed)/float64(c.total)}}}}
-		got, err := tracesInsight(snap, "checkout", nil)
+		got, err := tracesInsight(snap, "checkout", apm.ServiceScope{})
 		if err != nil {
 			t.Fatal(err)
 		}

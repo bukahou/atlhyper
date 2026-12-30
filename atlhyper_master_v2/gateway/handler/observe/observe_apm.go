@@ -217,6 +217,7 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 		Namespace:  q.Get("namespace"),
 		Operation:  q.Get("operation"),
 		Mode:       q.Get("mode"),
+		EnvGroup:   q.Get("env_group"),
 		TimeWindow: command.TimeWindow{StartTime: q.Get("start_time"), EndTime: q.Get("end_time")},
 	}
 	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
@@ -335,6 +336,7 @@ func traceListParams(r *http.Request) command.QueryTracesParams {
 		StatusCode: q.Get("status_code"),
 		Method:     q.Get("method"),
 		Sort:       q.Get("sort"),
+		EnvGroup:   q.Get("env_group"),
 	}
 	if v, err := strconv.Atoi(q.Get("limit")); err == nil && v > 0 {
 		p.Limit = v

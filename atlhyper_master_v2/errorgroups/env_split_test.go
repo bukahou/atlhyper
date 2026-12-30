@@ -116,6 +116,10 @@ func TestEnvSplit_TwoKindsInheritKnown(t *testing.T) {
 	if len(only.Items) != 1 || only.Items[0].Environment != "prod" || len(only.Environments) != 3 || only.Summary.Kinds != 1 {
 		t.Errorf("按环境筛：%+v / %+v", only.Items, only.Environments)
 	}
+	group, _ := s.List(ctx, ListQuery{ClusterID: "c1", From: t0.Add(-time.Hour), To: t0, EnvGroup: apm.EnvGroupProduction})
+	if len(group.Items) != 2 || group.Summary.Kinds != 2 {
+		t.Errorf("正式：写了 prod 的与没写环境的各一种：%+v", group.Items)
+	}
 }
 
 // 盯着旧指纹的告警条件：几个环境合起来算（读数与分法改之前一样）；条件开的事件在新的几种上照样标出

@@ -137,12 +137,38 @@ func ServiceKeysForDomain(host string, ingress []slomodel.IngressSLO, mappings [
 
 // ==================== 域名列表 ====================
 
+// Environments 入口属于哪一组环境（Of：按它背后的服务认，说不出来时为空串）；Only 非空时只要这一组的
+type Environments struct {
+	Of   func(d model.DomainSLOResponseV2) string
+	Only string
+}
+
+func (e Environments) label(domains []model.DomainSLOResponseV2) []model.DomainSLOResponseV2 {
+	out := make([]model.DomainSLOResponseV2, 0, len(domains))
+	for _, d := range domains {
+		if e.Of != nil {
+			d.EnvGroup = e.Of(d)
+		}
+		if e.Only == "" || d.EnvGroup == e.Only {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 // Domains GET /api/v2/slo/domains/v2 的入口列表：达标与否、错误预算、和目标比的读数按各入口的目标窗口（见 assess，与汇总同一份）；
 // 查看窗口 timeRange（预先算好的一档，网关已校验）只决定「这段时间」的读数（Summary / Previous / 各后端的 Current）。状态条固定是最近 24 小时与 7 天
-func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*model.SLODomainsResponseV2, error) {
+func Domains(ctx context.Context, src Source, clusterID, timeRange string, envs Environments) (*model.SLODomainsResponseV2, error) {
 	a, err := assess(ctx, src, clusterID)
 	if err != nil {
 		return nil, err
+	}
+	a.domains = envs.label(a.domains)
+	if envs.Only != "" {
+		a.summary = summarize(a.domains, nil)
+		for _, d := range a.domains {
+			a.summary.TotalServices += len(d.Services)
+		}
 	}
 	current, previous := viewIngress(a.otel, timeRange)
 	for i := range a.domains {

@@ -165,7 +165,7 @@ func (f *questionFixture) registry() *toolkit.Registry {
 // fixturePages 页面接口用的那几个函数（返回夹具里页面的那一份）
 type fixturePages struct{ f *questionFixture }
 
-func (p fixturePages) GetSLODomains(context.Context, string, string) (*model.SLODomainsResponseV2, error) {
+func (p fixturePages) GetSLODomains(context.Context, string, string, string) (*model.SLODomainsResponseV2, error) {
 	return p.f.slo, nil
 }
 func (p fixturePages) GetSLODomainErrors(_ context.Context, _, host, window string) (*model.SLODomainErrorsResponse, error) {

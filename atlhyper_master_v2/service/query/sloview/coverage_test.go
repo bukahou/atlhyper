@@ -31,7 +31,7 @@ func withAgentCoverage(src multiBackendSource, idle map[string][]string) multiBa
 func TestBackendCoverage_MissingBackendNoSamples(t *testing.T) {
 	src := withAgentCoverage(twoBackendDomain(), nil)
 	src.otel.SLOWindows["1h"].Current = []slomodel.IngressSLO{ingressOf("shop/gateway", 800, 0, 50)}
-	resp, err := Domains(context.Background(), src, "c1", "1h")
+	resp, err := Domains(context.Background(), src, "c1", "1h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestBackendCoverage_MissingBackendNoSamples(t *testing.T) {
 
 // 阳性对照：两个后端都有行时没有缺的说法
 func TestBackendCoverage_AllBackendsPresent(t *testing.T) {
-	resp, err := Domains(context.Background(), withAgentCoverage(twoBackendDomain(), nil), "c1", "1h")
+	resp, err := Domains(context.Background(), withAgentCoverage(twoBackendDomain(), nil), "c1", "1h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestBackendCoverage_AllBackendsPresent(t *testing.T) {
 func TestBackendCoverage_ZeroTrafficIsComplete(t *testing.T) {
 	src := withAgentCoverage(twoBackendDomain(), map[string][]string{"1h": {"shop/checkout"}})
 	src.otel.SLOWindows["1h"].Current = []slomodel.IngressSLO{ingressOf("shop/gateway", 800, 0, 50)}
-	resp, err := Domains(context.Background(), src, "c1", "1h")
+	resp, err := Domains(context.Background(), src, "c1", "1h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestBackendCoverage_ZeroTrafficIsComplete(t *testing.T) {
 func TestBackendCoverage_OldAgentUnknown(t *testing.T) {
 	src := twoBackendDomain()
 	src.otel.SLOWindows["1h"].Current = []slomodel.IngressSLO{ingressOf("shop/gateway", 800, 0, 50)}
-	resp, err := Domains(context.Background(), src, "c1", "1h")
+	resp, err := Domains(context.Background(), src, "c1", "1h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestBackendCoverage_OldAgentUnknown(t *testing.T) {
 func TestBackendCoverage_UnattributedBackends(t *testing.T) {
 	src := withAgentCoverage(twoBackendDomain(), nil)
 	src.otel.SLOWindows["1h"].Current = []slomodel.IngressSLO{ingressOf("shop/gateway", 800, 0, 50), ingressOf("shop/legacy", 30, 0, 50)}
-	resp, err := Domains(context.Background(), src, "c1", "1h")
+	resp, err := Domains(context.Background(), src, "c1", "1h", Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -240,7 +240,9 @@ type LogQueryOptions struct {
 	Service   string // ServiceName 过滤
 	Namespace string // 服务所在命名空间过滤（与概要里按命名空间的计数同一取法）
 	// Env 只要这个环境的（与链路同一个取法）；nil = 全部环境，指向空串 = 只要没报环境的
-	Env       *string
+	Env *string
+	// EnvGroup 只要这一组环境的（apm.EnvGroupOf）；空 = 不按组筛
+	EnvGroup  string
 	Level     string        // SeverityText 过滤
 	Scope     string        // ScopeName 过滤
 	TraceId   string        // TraceId 精确匹配（跨信号关联）

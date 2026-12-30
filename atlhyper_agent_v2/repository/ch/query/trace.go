@@ -176,9 +176,13 @@ func (r *traceRepository) ListTraces(ctx context.Context, service string, scope 
 	args := timeArgs
 
 	if service != "" {
-		svcConds, svcArgs := serviceEnvCond(service, scope.Namespace, scope.Env)
+		svcConds, svcArgs := serviceCond(service, scope)
 		conditions = append(conditions, svcConds...)
 		args = append(args, svcArgs...)
+	} else if scope.EnvGroup != "" {
+		cond, condArgs := envGroupCond(scope.EnvGroup)
+		conditions = append(conditions, cond)
+		args = append(args, condArgs...)
 	}
 	if operation != "" {
 		conditions = append(conditions, operationExpr()+" = ?") // 操作名与接口统计同一条规则

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 )
 
 func traced(k8sNamespace, namespace, name, env string) Seen {
@@ -96,6 +97,14 @@ func TestIdentities_ColorOnlyWithCompany(t *testing.T) {
 	}
 	if got := Identities(seen, colors)[1].Initial; got != "M" {
 		t.Errorf("图标里的字是 %q，want M（短名字的头一个）", got)
+	}
+}
+
+func TestEnvIndex_OfHosts(t *testing.T) {
+	x := NewEnvIndex([]Seen{traced("shop", "shop", "shop-api", "staging"), traced("bots", "bots", "bots-server", "")})
+	got := x.OfHosts([]cluster.HostRoute{{Host: "shop.example.com", Backends: []string{"shop/web", "bots/bots-server"}}, {Host: "bots.example.com", Backends: []string{"bots/bots-server"}}, {Host: "none.example.com"}})
+	if want := "map[bots.example.com:production shop.example.com:staging]"; fmt.Sprint(got) != want {
+		t.Errorf("%v\nwant %s", got, want)
 	}
 }
 

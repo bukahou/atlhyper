@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceidentity"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -178,10 +179,25 @@ func (s *Service) List(ctx context.Context, clusterID string) (*model.ProbeList,
 	now := s.now()
 	rules := s.rules(ctx, clusterID, stored, latest)
 	out := &model.ProbeList{Items: []model.ProbeItem{}, BarSeconds: model.ProbeBarSeconds, CertWarnDays: model.ProbeCertWarnDays, Reason: s.noDataReason(clusterID)}
+	envs := s.envGroups(clusterID)
 	for _, h := range sortedHosts(hosts) {
-		out.Items = append(out.Items, buildItem(rules.of(h), latest[h], bars[h], now))
+		item := buildItem(rules.of(h), latest[h], bars[h], now)
+		item.EnvGroup = envs[h]
+		out.Items = append(out.Items, item)
 	}
 	return out, nil
+}
+
+// envGroups 每个域名属于哪一组环境；读不到快照时都说不出来
+func (s *Service) envGroups(clusterID string) map[string]string {
+	if s.snaps == nil {
+		return nil
+	}
+	snap, err := s.snaps.GetSnapshot(clusterID)
+	if err != nil || snap == nil {
+		return nil
+	}
+	return serviceidentity.NewEnvIndex(serviceidentity.SeenIn(snap)).OfHosts(snap.EntryRoutes())
 }
 
 // noDataReason Agent 自报探测结果发不出去时给原因；旧版 Agent 不报或读不到快照时不下结论

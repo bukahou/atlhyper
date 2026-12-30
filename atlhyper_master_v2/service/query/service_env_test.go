@@ -1,6 +1,7 @@
 package query
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ func strp(s string) *string { return &s }
 
 // 列表：一行 =（命名空间，服务名，环境），曲线按环境对行；环境的个数数全部行，命名空间的个数只数所选环境
 func TestServiceList_PerEnvironment(t *testing.T) {
-	v := serviceListView(envSnap(), nil, nil, recentReleases{}, nil)
+	v := serviceListView(envSnap(), nil, nil, recentReleases{}, apm.ServiceScope{})
 	if len(v.Items) != 3 {
 		t.Fatalf("三行：%+v", v.Items)
 	}
@@ -52,14 +53,14 @@ func TestServiceList_PerEnvironment(t *testing.T) {
 		t.Errorf("环境的个数（未标环境排最后）：%+v", v.Facets.Environments)
 	}
 
-	only := serviceListView(envSnap(), nil, nil, recentReleases{}, strp("prod"))
+	only := serviceListView(envSnap(), nil, nil, recentReleases{}, apm.ServiceScope{Env: strp("prod")})
 	if len(only.Items) != 1 || only.Items[0].Environment != "prod" {
 		t.Errorf("只列 prod：%+v", only.Items)
 	}
 	if len(only.Facets.Environments) != 3 || len(only.Facets.Namespaces) != 1 || only.Facets.Namespaces[0].Count != 1 {
 		t.Errorf("环境的个数照样数全部，命名空间只数所选环境：%+v", only.Facets)
 	}
-	unlabeled := serviceListView(envSnap(), nil, nil, recentReleases{}, strp(""))
+	unlabeled := serviceListView(envSnap(), nil, nil, recentReleases{}, apm.ServiceScope{Env: strp("")})
 	if len(unlabeled.Items) != 1 || unlabeled.Items[0].Namespace != "shop-b" {
 		t.Errorf("只列未标环境：%+v", unlabeled.Items)
 	}
@@ -71,7 +72,7 @@ func TestServiceList_UnlabeledLikeBefore(t *testing.T) {
 		APMServices:   []apm.APMService{{Name: "gateway", Namespace: "shop", RPS: 3, SpanCount: 9, SuccessRate: 1}},
 		APMTimeSeries: []cluster.APMServiceTimeSeries{{ServiceName: "gateway", Namespace: "shop", Points: []cluster.APMTimePoint{{RPS: 3}}}},
 	}}
-	v := serviceListView(snap, nil, nil, recentReleases{}, nil)
+	v := serviceListView(snap, nil, nil, recentReleases{}, apm.ServiceScope{})
 	if len(v.Items) != 1 || v.Items[0].Environment != "" || v.Items[0].RPS != 3 || len(v.Items[0].Series.RPS) != 1 {
 		t.Errorf("%+v", v.Items)
 	}
@@ -136,5 +137,31 @@ func TestDetailSeriesOf_WindowSingleService(t *testing.T) {
 	snapOnly := []cluster.APMServiceTimeSeries{{ServiceName: "checkout", Namespace: "shop", Environment: "prod", Points: []cluster.APMTimePoint{{RPS: 2}}}}
 	if ts := detailSeriesOf(snapOnly, "shop", "checkout", "dev"); ts != nil {
 		t.Error("快照里别的环境的曲线不拿来用")
+	}
+}
+
+// 按组看：正式里有写了 prod 的，也有没写环境的（不能因为没写就不见）；没有链路数据的按命名空间的结尾分
+func TestServiceList_EnvGroup(t *testing.T) {
+	snap := envSnap()
+	for _, ns := range []string{"blog", "blog-dev"} {
+		svc := cluster.Service{Selector: map[string]string{"app": "blog"}}
+		svc.Summary.Namespace, svc.Summary.Name = ns, "blog-web"
+		snap.Services = append(snap.Services, svc)
+	}
+	names := func(group string) string {
+		v, out := serviceListView(snap, nil, nil, recentReleases{}, apm.ServiceScope{EnvGroup: group}), ""
+		for _, r := range v.Items {
+			out += r.Namespace + "/" + r.Name + "@" + r.Environment + " "
+		}
+		for _, r := range v.Untraced {
+			out += "+" + r.Namespace + " "
+		}
+		return out
+	}
+	if got := names("production"); !strings.Contains(got, "@prod ") || !strings.Contains(got, "@ ") || strings.Contains(got, "@dev") || !strings.Contains(got, "+blog ") || strings.Contains(got, "+blog-dev") {
+		t.Errorf("正式：%s", got)
+	}
+	if got := names("dev"); !strings.Contains(got, "@dev ") || strings.Contains(got, "@prod") || !strings.HasSuffix(got, "+blog-dev ") {
+		t.Errorf("开发：%s", got)
 	}
 }

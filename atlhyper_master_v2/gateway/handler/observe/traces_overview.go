@@ -45,6 +45,11 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	group, ok := handler.EnvGroupParam(r)
+	if !ok {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, handler.EnvGroupInvalid)
+		return
+	}
 	window, ttl, msg := traceWindow(q.Get("time_range"), q.Get("start_time"), q.Get("end_time"))
 	if msg != "" {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, msg)
@@ -85,7 +90,7 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 			log.Warn("链路汇总取不到拓扑，最慢的一段留空", "cluster", clusterID, "err", topoErr)
 		}
 	}
-	out := convert.TraceOverview(snap, services, topo, service, env)
+	out := convert.TraceOverview(snap, services, topo, service, apm.ServiceScope{Env: env, EnvGroup: group})
 	if out == nil {
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个时间窗里没有这个服务的链路")
 		return

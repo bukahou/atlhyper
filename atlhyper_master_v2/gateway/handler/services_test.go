@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 )
 
 type fakeServiceList struct {
@@ -35,7 +36,7 @@ func (f fakeServiceList) GetServiceMap(context.Context, string, *model.APMWindow
 	return f.graph, nil
 }
 
-func (f fakeServiceList) ListServiceRows(context.Context, string, *model.APMWindow, *string) (*model.ServiceListView, error) {
+func (f fakeServiceList) ListServiceRows(context.Context, string, *model.APMWindow, apm.ServiceScope) (*model.ServiceListView, error) {
 	return f.out, nil
 }
 
@@ -90,7 +91,7 @@ func TestServices_Responses(t *testing.T) {
 
 type unreadServices struct{ fakeServiceList }
 
-func (unreadServices) ListServiceRows(context.Context, string, *model.APMWindow, *string) (*model.ServiceListView, error) {
+func (unreadServices) ListServiceRows(context.Context, string, *model.APMWindow, apm.ServiceScope) (*model.ServiceListView, error) {
 	return nil, model.ErrSnapshotNotReady
 }
 func (unreadServices) GetServiceDetail(context.Context, string, string, string, *model.APMWindow, *string) (*model.ServiceDetailView, error) {
@@ -198,7 +199,7 @@ type windowList struct {
 	got *model.APMWindow
 }
 
-func (f *windowList) ListServiceRows(_ context.Context, _ string, win *model.APMWindow, _ *string) (*model.ServiceListView, error) {
+func (f *windowList) ListServiceRows(_ context.Context, _ string, win *model.APMWindow, _ apm.ServiceScope) (*model.ServiceListView, error) {
 	f.got = win
 	return &model.ServiceListView{Items: []model.ServiceRow{}}, nil
 }
@@ -287,5 +288,15 @@ func TestServicesHandler_Directory(t *testing.T) {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
 		contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/directory", c.code, rec.Body.Bytes())
+	}
+}
+
+func TestEnvGroupParam(t *testing.T) {
+	for query, want := range map[string]int{"": http.StatusOK, "&env_group=production": http.StatusOK, "&env_group=prod": http.StatusBadRequest, "&env_group=Dev": http.StatusBadRequest} {
+		rec := httptest.NewRecorder()
+		NewServicesHandler(fakeServiceList{out: &model.ServiceListView{}}, nil).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1"+query, nil))
+		if rec.Code != want {
+			t.Errorf("%q：%d，want %d", query, rec.Code, want)
+		}
 	}
 }

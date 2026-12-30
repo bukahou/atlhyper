@@ -1,8 +1,11 @@
 package serviceidentity
 
 import (
+	"strings"
+
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 )
 
 // EnvIndex 一个对象属于哪一组环境：服务按它自己的，别的 K8s 对象按同一个命名空间里的服务写的，都说不出来时看命名空间的结尾
@@ -58,4 +61,17 @@ func (x EnvIndex) OfIncident(inc *aiops.Incident) string {
 		return x.OfEntity(inc.RootCause)
 	}
 	return x.OfEntity(inc.Subject)
+}
+
+// OfHosts 每个对外域名属于哪一组：按它转给的第一个后端服务
+func (x EnvIndex) OfHosts(routes []cluster.HostRoute) map[string]string {
+	out := map[string]string{}
+	for _, r := range routes {
+		for _, backend := range r.Backends {
+			if namespace, name, ok := strings.Cut(backend, "/"); ok && out[r.Host] == "" {
+				out[r.Host] = x.OfEntity(aiops.EntityKey(namespace, "service", name))
+			}
+		}
+	}
+	return out
 }

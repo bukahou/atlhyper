@@ -7842,6 +7842,8 @@ export interface components {
         SLOV2DomainSLOResponseV2: {
             domain: string;
             tls: boolean;
+            /** @description 属于哪一组环境（按背后的服务认）；说不出来时为空串 */
+            envGroup: string;
             services: components["schemas"]["SLOV2ServiceSLO"][];
             /** @description 查看窗口（这段时间）里的汇总；这段时间没有请求时为 null */
             summary: components["schemas"]["SLOV2SLOMetrics"] | null;
@@ -9886,6 +9888,8 @@ export interface components {
         };
         ProbeItem: {
             host: string;
+            /** @description 属于哪一组环境（按它转给的服务认）；说不出来时为空串 */
+            envGroup: string;
             path: string;
             /** @enum {string} */
             expect: "2xx" | "2xx_3xx";
@@ -14427,6 +14431,8 @@ export interface components {
             namespace?: string;
             /** @description 只要这个环境的（空串 = 未标环境）；不给 = 全部环境 */
             env?: string;
+            /** @description 只要这一组环境的（写法同 ServiceDirectoryView 的 environments）；不给 = 全部环境 */
+            env_group?: string;
             /** @description 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity */
             level?: string;
             scope?: string;
@@ -15255,6 +15261,8 @@ export interface components {
         /** @description 上游名（MASTER_OIDC_PROVIDERS 里的一个，或 MASTER_OIDC_PROVIDER_ID；见 listAuthProviders 的 id） */
         ExternalLoginProvider: string;
         MachineId: string;
+        /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+        EnvGroup: string;
         /** @description 集群 ID */
         ClusterId: string;
         /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
@@ -19216,6 +19224,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 最近多久（Go 时长，如 1h，最多 168h）；给了就不看 from / to */
                 since?: string;
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
@@ -23067,6 +23077,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h） */
                 time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
                 /** @description 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档（响应里 window、windowNote 说明用了哪档、怎么换的） */
@@ -24000,6 +24012,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 相对时间窗（如 15m、1h、24h） */
                 since?: string;
                 start_time?: string;
@@ -24160,6 +24174,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 相对时间窗（如 1h）；不给或 15m 时从快照读 */
                 time_range?: string;
                 start_time?: string;
@@ -24265,6 +24281,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 service: string;
                 /** @description 只看这个命名空间里的这个服务（两个命名空间里同名的服务分开）；不给 = 不分 */
                 namespace?: string;
@@ -24679,6 +24697,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 不给时取请求最多的服务 */
                 service?: string;
                 /** @description 只看这个环境的服务（带空值 env= 为未标环境）；不带 = 全部环境 */
@@ -25247,6 +25267,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 相对时间窗（如 1h、24h、7d）；不给或 15m 时用快照（最近 15 分钟） */
                 time_range?: components["parameters"]["TraceTimeRange"];
                 /** @description 绝对时间窗的起点（RFC 3339，与 end_time 一起给；优先于 time_range） */
@@ -27568,6 +27590,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -27666,6 +27690,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -27713,6 +27739,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -27867,6 +27895,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -27957,6 +27987,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
@@ -28059,6 +28091,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
+                env_group?: components["parameters"]["EnvGroup"];
                 /** @description 服务名；不给时取请求最多的 */
                 key?: string;
                 /** @description 只说这个环境的（带空值 env= 为未标环境）；不带 = 不分环境 */

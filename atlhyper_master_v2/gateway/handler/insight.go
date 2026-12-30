@@ -122,6 +122,11 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 			return
 		}
+		group, ok := EnvGroupParam(r)
+		if !ok {
+			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, EnvGroupInvalid)
+			return
+		}
 		ns, ok := namespaceParam(r)
 		if !ok {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "namespace 太长")
@@ -134,7 +139,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 		}
 		req := insight.Request{
 			Scope: scope, ClusterID: clusterID, Key: r.URL.Query().Get("key"), From: rng.from, To: rng.to, Loc: loc,
-			Window: r.URL.Query().Get("window"), Service: r.URL.Query().Get("service"), Namespace: ns, ErrorClass: r.URL.Query().Get("class"), Env: env,
+			Window: r.URL.Query().Get("window"), Service: r.URL.Query().Get("service"), Namespace: ns, ErrorClass: r.URL.Query().Get("class"), Env: env, EnvGroup: group,
 		}
 		logsFilter := model.LogsFilter{}
 		if scope == insight.ScopeLogs {
@@ -182,7 +187,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 // 没有时 msg 非空；容器日志要 pod.logs.read 才数进来
 func logsInsightFilter(r *http.Request, ns, env *string) (model.LogsFilter, string) {
 	q := r.URL.Query()
-	f := model.LogsFilter{Service: q.Get("service"), Level: q.Get("level"), Query: q.Get("query"), Env: env}
+	f := model.LogsFilter{Service: q.Get("service"), Level: q.Get("level"), Query: q.Get("query"), Env: env, EnvGroup: q.Get("env_group")}
 	if ns != nil {
 		f.Namespace = *ns
 	}

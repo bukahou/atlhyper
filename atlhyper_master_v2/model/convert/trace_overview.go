@@ -29,12 +29,12 @@ func otelOf(snap *cluster.ClusterSnapshot) *cluster.OTelSnapshot {
 
 // TraceOverview 链路页的四个数：service 为空时取请求最多的服务（这个时间窗里一个服务都没有时，service 为空串、各数为 0）；
 // 指定的服务不在这个时间窗里时返回 nil。snap 用来认调用方记的对端（为 nil 时只有数据库与被调方记的边）
-func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, topo *apm.Topology, service string, env *string) *model.TraceOverview {
+func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, topo *apm.Topology, service string, scope apm.ServiceScope) *model.TraceOverview {
 	envCount := map[string]int{}
 	ordered := make([]apm.APMService, 0, len(services))
 	for _, s := range services {
 		envCount[s.Environment]++
-		if env == nil || *env == s.Environment {
+		if scope.Matches(s.Namespace, s.Environment) {
 			ordered = append(ordered, s)
 		}
 	}

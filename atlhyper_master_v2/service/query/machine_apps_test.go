@@ -53,7 +53,7 @@ func TestServiceOutside(t *testing.T) {
 	}
 	snap := &cluster.ClusterSnapshot{OTel: otel, Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout", Type: "ClusterIP"}, Selector: map[string]string{"app": "checkout"}}},
 		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-1"}, Labels: map[string]string{"app": "checkout"}}}}
-	for _, r := range serviceListView(snap, nil, nil, recentReleases{}, nil).Items {
+	for _, r := range serviceListView(snap, nil, nil, recentReleases{}, apm.ServiceScope{}).Items {
 		if outside := r.Namespace == "_outside"; outside != (r.Outside != nil) || outside && (r.Outside.Machines[0] != "docker-01" || r.Pods != nil || r.K8s != nil) || !outside && r.Pods == nil {
 			t.Errorf("服务列表：%+v", r)
 		}

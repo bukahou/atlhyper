@@ -82,7 +82,7 @@ func (r *traceRepository) GetRequestBreakdown(ctx context.Context, q repository.
 	ctx, cancel := context.WithTimeout(ctx, breakdownTimeout)
 	defer cancel()
 	conds, args := traceTimeCondition("Timestamp", q.Since, q.StartTime, q.EndTime)
-	svcConds, svcArgs := serviceEnvCond(q.Service, q.Scope.Namespace, q.Scope.Env)
+	svcConds, svcArgs := serviceCond(q.Service, q.Scope)
 	conds, args = append(conds, svcConds...), append(args, svcArgs...)
 	if q.Operation != "" {
 		conds, args = append(conds, operationExpr()+" = ?"), append(args, q.Operation)

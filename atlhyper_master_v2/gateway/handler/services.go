@@ -8,12 +8,13 @@ import (
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/telemetry"
+	"AtlHyper/model_v3/apm"
 )
 
 // serviceListReader 只用这几个方法（service.Query 满足）
 type serviceListReader interface {
 	TracedServiceNamed(ctx context.Context, clusterID, namespace, name string, env *string) (tracedNamespace, tracedName string, tracedEnv *string, err error)
-	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
+	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, scope apm.ServiceScope) (*model.ServiceListView, error)
 	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow, env *string) (*model.ServiceDetailView, error)
 	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
 	GetServiceDirectory(ctx context.Context, clusterID string) (*model.ServiceDirectoryView, error)
@@ -51,6 +52,15 @@ const maxEnvParamLen = 128
 // envParam 查询参数 env：不带 = nil（全部环境）；带了（含空值 env=，表示未标环境）= 指向它。超长时 ok 为假
 func envParam(r *http.Request) (env *string, ok bool) {
 	return optionalParam(r, "env", maxEnvParamLen)
+}
+
+// EnvGroupInvalid env_group 写得不对时给看的人的一句
+const EnvGroupInvalid = "env_group 要写成 production、dev 这样的一组"
+
+// EnvGroupParam 查询参数 env_group：只看这一组环境的（apm.EnvGroupOf）；不带 = 空串（全部）。不认识的写法时 ok 为假
+func EnvGroupParam(r *http.Request) (group string, ok bool) {
+	group = r.URL.Query().Get("env_group")
+	return group, group == "" || apm.ValidEnvGroup(group)
 }
 
 // namespaceParam 可选的 namespace 参数（与 env 同一种写法：没有 = 不分命名空间，namespace= 是没有命名空间的）
@@ -110,12 +120,17 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 		return
 	}
+	group, ok := EnvGroupParam(r)
+	if !ok {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, EnvGroupInvalid)
+		return
+	}
 	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Series: true})
 	if !ok {
 		return
 	}
 	ctx, done := telemetry.Step(r.Context(), "assemble services.list")
-	out, err := h.svc.ListServiceRows(ctx, clusterID, win, env)
+	out, err := h.svc.ListServiceRows(ctx, clusterID, win, apm.ServiceScope{Env: env, EnvGroup: group})
 	done(err)
 	if err != nil {
 		writeServicesError(w, err, "读取服务列表失败")

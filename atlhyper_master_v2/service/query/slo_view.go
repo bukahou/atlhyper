@@ -3,13 +3,28 @@ package query
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
+	"AtlHyper/atlhyper_master_v2/serviceidentity"
 )
 
 // GetSLODomains SLO 入口列表（组装见 sloview；数据来自本门面的 OTel 与 SLO 两个小服务）
-func (q *QueryService) GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error) {
-	return sloview.Domains(ctx, q, clusterID, timeRange)
+// envGroup 非空时只列这一组环境的（汇总也只算它们）
+func (q *QueryService) GetSLODomains(ctx context.Context, clusterID, timeRange, envGroup string) (*model.SLODomainsResponseV2, error) {
+	snap, err := q.K8sQuery.store.GetSnapshot(clusterID)
+	if err != nil {
+		return nil, err
+	}
+	envs := serviceidentity.NewEnvIndex(serviceidentity.SeenIn(snap))
+	return sloview.Domains(ctx, q, clusterID, timeRange, sloview.Environments{Only: envGroup, Of: func(d model.DomainSLOResponseV2) string {
+		for _, s := range d.Services {
+			if g := envs.OfEntity(aiops.EntityKey(s.Namespace, "service", s.ServiceName)); s.Namespace != "" {
+				return g
+			}
+		}
+		return ""
+	}})
 }
 
 // GetSLODomainHistory SLO 入口的历史

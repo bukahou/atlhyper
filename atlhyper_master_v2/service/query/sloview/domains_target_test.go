@@ -61,7 +61,7 @@ func domainOf(t *testing.T, resp *model.SLODomainsResponseV2, host string) model
 
 // 没有路由映射时也按域名取目标：改过的目标要在入口列表里生效
 func TestDomains_FallbackUsesTargetByDomain(t *testing.T) {
-	resp, err := Domains(context.Background(), fallbackSource(), "c1", slomodel.DefaultWindow)
+	resp, err := Domains(context.Background(), fallbackSource(), "c1", slomodel.DefaultWindow, Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestDomains_FallbackUsesTargetByDomain(t *testing.T) {
 
 // 没有请求的入口：没有现状数据（不是可用性 0%）、没有预算（不是 100%），不进汇总的平均、预算最紧与最慢
 func TestDomains_NoRequestsNotCounted(t *testing.T) {
-	resp, err := Domains(context.Background(), fallbackSource(), "c1", slomodel.DefaultWindow)
+	resp, err := Domains(context.Background(), fallbackSource(), "c1", slomodel.DefaultWindow, Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func (m mappedSource) GetSLORouteMappingsByDomain(context.Context, string, strin
 
 // 有路由映射时，入口下每个服务的达标判断也按这个域名的目标（目标按域名存，不按服务键）
 func TestDomains_MappedServicesUseDomainTarget(t *testing.T) {
-	resp, err := Domains(context.Background(), mappedSource{fallbackSource()}, "c1", slomodel.DefaultWindow)
+	resp, err := Domains(context.Background(), mappedSource{fallbackSource()}, "c1", slomodel.DefaultWindow, Environments{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,5 +118,22 @@ func TestDomains_MappedServicesUseDomainTarget(t *testing.T) {
 	}
 	if svc.Status != statusHealthy || shop.Status != statusHealthy {
 		t.Errorf("P95 350 毫秒在目标 400 以内，服务与入口都应达标：%s / %s", svc.Status, shop.Status)
+	}
+}
+
+// 只看一组环境：列表与汇总都只算这一组的；每个入口写明是哪一组
+func TestDomains_OnlyOneEnvironment(t *testing.T) {
+	envs := Environments{Only: "dev", Of: func(d model.DomainSLOResponseV2) string {
+		if d.Domain == "quiet.example.com" {
+			return "production"
+		}
+		return "dev"
+	}}
+	resp, err := Domains(context.Background(), fallbackSource(), "c1", slomodel.DefaultWindow, envs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Domains) != 1 || resp.Domains[0].EnvGroup != "dev" || resp.Summary.TotalDomains != 1 || resp.Summary.TotalServices != 1 {
+		t.Errorf("只看 dev：%d 个入口，汇总 %+v", len(resp.Domains), resp.Summary)
 	}
 }

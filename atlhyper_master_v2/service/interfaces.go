@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -277,7 +278,7 @@ type QueryAbout interface {
 // QueryServices 新界面的服务列表
 type QueryServices interface {
 	// ListServiceRows 服务列表（按影响排序，带曲线、Pod 与状态）；还没有快照时返回 (nil, nil)，没有链路数据时是空列表
-	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
+	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, scope apm.ServiceScope) (*model.ServiceListView, error)
 	// TracedServiceNamed 按名字（链路里的服务名或 K8s Service 名）查服务时查的是链路里的哪一个；没给环境而落点认得出时补上环境，对不上时原样
 	TracedServiceNamed(ctx context.Context, clusterID, namespace, name string, env *string) (tracedNamespace, tracedName string, tracedEnv *string, err error)
 	// GetServiceDetail 一个服务的详情，名字给链路里的服务名或 K8s Service 名都行；还没有链路数据或链路里没有这个服务时返回 (nil, nil)
@@ -376,7 +377,7 @@ type QueryMachines interface {
 // QuerySLOView SLO 入口页的组装（门面上组合 OTel 与 SLO 两个小服务）
 type QuerySLOView interface {
 	// GetSLODomains 入口列表；timeRange 须是预先算好的窗口（网关校验）
-	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
+	GetSLODomains(ctx context.Context, clusterID, timeRange, envGroup string) (*model.SLODomainsResponseV2, error)
 	GetSLODomainHistory(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error)
 	// GetSLODomainErrors 入口在查看窗口里的 5xx（与 4xx）按时间的分布（入口详情与 AI 的 query_slo 共用）
 	GetSLODomainErrors(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainErrorsResponse, error)

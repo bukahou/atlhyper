@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -62,7 +63,7 @@ func (s *calmStub) ListChangeRows(context.Context, model.ChangeListQuery) (*mode
 	return &model.ChangeRowsResponse{Rows: s.releases}, nil
 }
 
-func (s *calmStub) ListServiceRows(context.Context, string, *model.APMWindow, *string) (*model.ServiceListView, error) {
+func (s *calmStub) ListServiceRows(context.Context, string, *model.APMWindow, apm.ServiceScope) (*model.ServiceListView, error) {
 	rows := s.services
 	for i := len(rows); i < 18 && s.services == nil; i++ {
 		rows = append(rows, model.ServiceRow{Name: fmt.Sprintf("svc-%d", i), Namespace: "shop", Status: stOK})
@@ -72,7 +73,7 @@ func (s *calmStub) ListServiceRows(context.Context, string, *model.APMWindow, *s
 
 func (s *calmStub) MemoryNearLimit(string) []aiops.MemoryNearLimit { return s.nearLimit }
 
-func (s *calmStub) GetSLODomains(context.Context, string, string) (*model.SLODomainsResponseV2, error) {
+func (s *calmStub) GetSLODomains(context.Context, string, string, string) (*model.SLODomainsResponseV2, error) {
 	return &model.SLODomainsResponseV2{Domains: s.domains}, s.domainsErr
 }
 

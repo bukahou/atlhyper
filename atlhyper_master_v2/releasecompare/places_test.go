@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/service/query"
+	"AtlHyper/model_v3/apm"
 )
 
 // calmEngine 引擎看着各个服务，风险分都不高
@@ -41,7 +42,7 @@ type place struct {
 }
 
 func (p *play) list() *model.ServiceListView {
-	v, err := p.q.ListServiceRows(context.Background(), playCluster, nil, nil)
+	v, err := p.q.ListServiceRows(context.Background(), playCluster, nil, apm.ServiceScope{})
 	if err != nil {
 		p.t.Fatal(err)
 	}

@@ -40,7 +40,7 @@ func TestServiceList_EnvironmentsCountedSeparately(t *testing.T) {
 		"shop/service/checkout@dev":  {EntityKey: "shop/service/checkout@dev", RiskLevel: "low"},
 	}
 	roots := rootsOf([]*aiops.Incident{{ID: "inc-1", RootCause: "shop/service/checkout@prod", Subject: "shop/service/checkout@prod"}})
-	out := serviceListView(snap, risks, roots, recentReleases{}, nil)
+	out := serviceListView(snap, risks, roots, recentReleases{}, apm.ServiceScope{})
 	byEnv := map[string]model.ServiceRow{}
 	for _, r := range out.Items {
 		byEnv[r.Environment] = r
@@ -70,7 +70,7 @@ func TestServiceList_EnvironmentsCountedSeparately(t *testing.T) {
 func TestServiceList_LegacyRootMarksAllEnvironments(t *testing.T) {
 	snap := twoEnvServiceSnap()
 	roots := rootsOf([]*aiops.Incident{{ID: "inc-old", RootCause: "shop/service/checkout", Subject: "shop/service/checkout"}})
-	for _, r := range serviceListView(snap, nil, roots, recentReleases{}, nil).Items {
+	for _, r := range serviceListView(snap, nil, roots, recentReleases{}, apm.ServiceScope{}).Items {
 		if r.IncidentID != "inc-old" {
 			t.Errorf("%s 行：%q", r.Environment, r.IncidentID)
 		}
@@ -80,7 +80,7 @@ func TestServiceList_LegacyRootMarksAllEnvironments(t *testing.T) {
 // 认不出 K8s 对象时 k8s 为 null（不猜）
 func TestServiceList_NoK8sObject(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Namespace: "batch", Name: "importer", SpanCount: 1, SuccessRate: 1}}}}
-	out := serviceListView(snap, nil, nil, recentReleases{}, nil)
+	out := serviceListView(snap, nil, nil, recentReleases{}, apm.ServiceScope{})
 	if len(out.Items) != 1 || out.Items[0].K8s != nil || out.Items[0].Pods != nil {
 		t.Errorf("没对上 K8s 对象：%+v", out.Items)
 	}

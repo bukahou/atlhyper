@@ -63,7 +63,7 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 		if q.Class == "" || q.Class == it.Class {
 			envKinds[it.Environment]++ // 环境筛选的选项：按类别筛、不按环境筛
 		}
-		if q.Env != nil && *q.Env != it.Environment {
+		if !(apm.ServiceScope{Env: q.Env, EnvGroup: q.EnvGroup}).Matches(it.Namespace, it.Environment) {
 			continue // 概况的每一项（两类各几种、调用方变多、汇总、按服务计数、每格次数）都只算这个环境
 		}
 		countClass(&out.Summary.ByClass, it)

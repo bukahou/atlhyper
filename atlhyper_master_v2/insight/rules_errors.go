@@ -37,7 +37,7 @@ func buildErrors(ctx context.Context, src ErrorsSource, req Request) (*model.Ins
 		return nil, fmt.Errorf("%w: class 只能是 server 或 client", ErrInvalidParams)
 	}
 	from, to := errorsWindow(req)
-	l, err := src.List(ctx, errorgroups.ListQuery{ClusterID: req.ClusterID, From: from, To: to, Service: req.Service, Namespace: req.Namespace, Class: req.ErrorClass, Env: req.Env})
+	l, err := src.List(ctx, errorgroups.ListQuery{ClusterID: req.ClusterID, From: from, To: to, Service: req.Service, Namespace: req.Namespace, Class: req.ErrorClass, Env: req.Env, EnvGroup: req.EnvGroup})
 	if err != nil {
 		return nil, err
 	}

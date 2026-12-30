@@ -183,19 +183,49 @@ func workloadRefExpr() string {
 	return "multiIf(" + strings.Join(append(parts, "''"), ", ") + ")"
 }
 
-// serviceEnvCond 按服务（服务名、可选的命名空间与环境）筛的条件。namespace 为空 = 不分命名空间；
-// env 为 nil = 不分环境（全部），指向空串 = 只要没报环境的
-func serviceEnvCond(service, namespace string, env *string) ([]string, []any) {
-	conds, args := []string{"ServiceName = ?"}, []any{service}
-	if namespace != "" {
+// serviceCond 按服务（服务名与范围）筛的条件
+func serviceCond(service string, scope apm.ServiceScope) ([]string, []any) {
+	conds, args := scopeConds(scope)
+	return append([]string{"ServiceName = ?"}, conds...), append([]any{service}, args...)
+}
+
+// scopeConds 只要这个范围里的（apm.ServiceScope.Matches 的查询写法）：命名空间为空 = 不分命名空间；
+// Env 为 nil = 不分环境（全部），指向空串 = 只要没报环境的
+func scopeConds(scope apm.ServiceScope) ([]string, []any) {
+	var conds []string
+	var args []any
+	if scope.Namespace != "" {
 		conds = append(conds, serviceNamespaceExpr("")+" = ?")
-		args = append(args, namespace)
+		args = append(args, scope.Namespace)
 	}
-	if env != nil {
+	if scope.Env != nil {
 		conds = append(conds, envExpr("")+" = ?")
-		args = append(args, *env)
+		args = append(args, *scope.Env)
+	}
+	if scope.EnvGroup != "" {
+		cond, condArgs := envGroupCond(scope.EnvGroup)
+		conds = append(conds, cond)
+		args = append(args, condArgs...)
 	}
 	return conds, args
+}
+
+// envGroupCond 只要这一组环境的，判法与 apm.EnvGroupOf 同一份（apm.EnvGroupPatternOf）
+func envGroupCond(group string) (string, []any) {
+	p := apm.EnvGroupPatternOf(group)
+	args := make([]any, 0, len(p.Names)+1)
+	for _, n := range p.Names {
+		args = append(args, n)
+	}
+	named := "lower(" + envExpr("") + ") IN (" + strings.TrimSuffix(strings.Repeat("?, ", len(p.Names)), ", ") + ")"
+	if p.Unlabeled == "" {
+		return named, args
+	}
+	not := ""
+	if p.Negate {
+		not = "NOT "
+	}
+	return "(" + named + " OR (" + envExpr("") + " = '' AND " + not + "match(lower(" + serviceNamespaceExpr("") + "), ?)))", append(args, p.Unlabeled)
 }
 
 // hasKey 属性里有没有这个键。与「取值不为空」一起写：单写后者时 ClickHouse 要读出每一行的整份属性才知道有没有，

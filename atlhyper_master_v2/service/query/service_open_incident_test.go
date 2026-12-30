@@ -30,7 +30,7 @@ func TestOpenIncident_ListDetailMapAgree(t *testing.T) {
 	}}
 	q := NewServicesQuery(&snapStore{snap: snap}, openIncidentEngine{})
 	want := model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceOpenIncident}
-	list, err := q.ListServiceRows(context.Background(), "c1", nil, nil)
+	list, err := q.ListServiceRows(context.Background(), "c1", nil, apm.ServiceScope{})
 	if err != nil || list.Items[0].Status != want {
 		t.Fatalf("清单：%+v %v", list, err)
 	}

@@ -3143,6 +3143,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - name: since
         in: query
         schema:
@@ -6034,6 +6035,7 @@ paths:
       x-permission: slo.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - {name: time_range, in: query, description: SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
       - {name: since, in: query, description: 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档（响应里 window、windowNote 说明用了哪档、怎么换的）, schema: {type: string}}
       - $ref: '#/components/parameters/From'
@@ -6826,6 +6828,7 @@ paths:
       x-permission: logs.stats.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - {name: since, in: query, description: 相对时间窗（如 15m、1h、24h）, schema: {type: string}}
       - {name: start_time, in: query, schema: {type: string}}
       - {name: end_time, in: query, schema: {type: string}}
@@ -6942,6 +6945,7 @@ paths:
       x-permission: traces.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - {name: time_range, in: query, description: 相对时间窗（如 1h）；不给或 15m 时从快照读, schema: {type: string}}
       - {name: start_time, in: query, schema: {type: string}}
       - {name: end_time, in: query, schema: {type: string}}
@@ -7016,6 +7020,7 @@ paths:
       x-permission: traces.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - {name: service, in: query, required: true, schema: {type: string}}
       - {name: namespace, in: query, description: 只看这个命名空间里的这个服务（两个命名空间里同名的服务分开）；不给 = 不分, schema: {type: string}}
       - {name: env, in: query, description: 只看这个环境的（带空值 env= 为未标环境）；不带 = 全部环境, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
@@ -7301,6 +7306,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - name: service
         in: query
         description: 不给时取请求最多的服务
@@ -7786,6 +7792,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/TraceTimeRange'
       - $ref: '#/components/parameters/TraceStartTime'
       - $ref: '#/components/parameters/TraceEndTime'
@@ -9827,6 +9834,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
@@ -9899,6 +9907,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
@@ -9928,6 +9937,7 @@ paths:
       x-permission: logs.stats.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
@@ -10052,6 +10062,7 @@ paths:
       x-permission: slo.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       responses:
@@ -10119,6 +10130,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
@@ -10208,6 +10220,7 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/EnvGroup'
       - name: key
         in: query
         schema:
@@ -10642,6 +10655,14 @@ components:
       required: true
       schema:
         type: string
+    EnvGroup:
+      name: env_group
+      in: query
+      required: false
+      description: 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境
+      schema:
+        type: string
+        maxLength: 128
     ClusterId:
       name: cluster_id
       in: query
@@ -16566,12 +16587,15 @@ components:
     SLOV2DomainSLOResponseV2:
       type: object
       additionalProperties: false
-      required: [domain, tls, services, summary, targetSummary, targetWindowCollected, partialData, target, status, errorBudgetRemaining, bars24h, bars7d, coverage, targetCoverage, burnCoverage]
+      required: [domain, tls, envGroup, services, summary, targetSummary, targetWindowCollected, partialData, target, status, errorBudgetRemaining, bars24h, bars7d, coverage, targetCoverage, burnCoverage]
       properties:
         domain:
           type: string
         tls:
           type: boolean
+        envGroup:
+          type: string
+          description: 属于哪一组环境（按背后的服务认）；说不出来时为空串
         services:
           type: array
           items:
@@ -20335,10 +20359,13 @@ components:
     ProbeItem:
       type: object
       additionalProperties: false
-      required: [host, path, expect, state, consecutiveFailures, failAfter, bars, last, cert, tag]
+      required: [host, envGroup, path, expect, state, consecutiveFailures, failAfter, bars, last, cert, tag]
       properties:
         host:
           type: string
+        envGroup:
+          type: string
+          description: 属于哪一组环境（按它转给的服务认）；说不出来时为空串
         path:
           type: string
         expect:
@@ -29670,6 +29697,10 @@ components:
           type: string
           maxLength: 128
           description: 只要这个环境的（空串 = 未标环境）；不给 = 全部环境
+        env_group:
+          type: string
+          maxLength: 128
+          description: 只要这一组环境的（写法同 ServiceDirectoryView 的 environments）；不给 = 全部环境
         level:
           type: string
           description: 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity

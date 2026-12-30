@@ -92,6 +92,11 @@ func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 		return
 	}
+	group, ok := EnvGroupParam(r)
+	if !ok {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, EnvGroupInvalid)
+		return
+	}
 	ns, ok := namespaceParam(r)
 	if !ok {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "namespace 太长")
@@ -103,7 +108,7 @@ func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	list, err := h.svc.List(r.Context(), errorgroups.ListQuery{
-		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), Namespace: ns, State: state, Class: class, Env: env,
+		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), Namespace: ns, State: state, Class: class, Env: env, EnvGroup: group,
 		CanReadContent: callerCan(r, middleware.PermTracesRead),
 	})
 	if err != nil {

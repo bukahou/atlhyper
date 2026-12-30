@@ -57,7 +57,7 @@ func (r *traceRepository) GetHTTPStats(ctx context.Context, service string, scop
 	defer skips.report()
 	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
 
-	svcConds, args := serviceEnvCond(service, scope.Namespace, scope.Env)
+	svcConds, args := serviceCond(service, scope)
 	whereClause := strings.Join(append([]string{"SpanKind = " + apm.SQLSpanKindServer, httpStatusExpr() + " != ''"}, append(svcConds, timeConds...)...), " AND ")
 	args = append(args, timeArgs...)
 	query := httpStatsQuery(whereClause)
@@ -88,7 +88,7 @@ func (r *traceRepository) GetDBStats(ctx context.Context, service string, scope 
 	defer skips.report()
 	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
 
-	svcConds, args := serviceEnvCond(service, scope.Namespace, scope.Env)
+	svcConds, args := serviceCond(service, scope)
 	whereClause := strings.Join(append([]string{"SpanKind = " + apm.SQLSpanKindClient, spanAttrExpr(apm.AttrDBSystem) + " != ''"}, append(svcConds, timeConds...)...), " AND ")
 	args = append(args, timeArgs...)
 	query := dbStatsQuery(whereClause)

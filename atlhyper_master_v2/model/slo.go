@@ -33,8 +33,10 @@ type SLOBudget struct {
 // 以真实域名为单位，包含该域名下的所有后端服务。
 // 达标与否、错误预算、TargetSummary 按目标窗口算（与查看窗口无关）；Summary / Previous 是查看窗口（这段时间）的读数
 type DomainSLOResponseV2 struct {
-	Domain   string       `json:"domain"`             // 真实域名（如 example.com）
-	TLS      bool         `json:"tls"`                // 是否启用 TLS
+	Domain string `json:"domain"` // 真实域名（如 example.com）
+	TLS    bool   `json:"tls"`    // 是否启用 TLS
+	// EnvGroup 属于哪一组环境（apm.EnvGroupOf，按背后的服务认）；说不出来时为空串
+	EnvGroup string       `json:"envGroup"`
 	Services []ServiceSLO `json:"services"`           // 该域名下的所有后端服务
 	Summary  *SLOMetrics  `json:"summary"`            // 查看窗口里的汇总；这段时间没有请求时为 null
 	Previous *SLOMetrics  `json:"previous,omitempty"` // 查看窗口的上一周期
