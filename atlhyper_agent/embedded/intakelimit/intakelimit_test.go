@@ -84,16 +84,69 @@ func TestLimit(t *testing.T) {
 			}
 		}
 	}
-	l.places <- struct{}{}
+	l.RefuseAboveMiB, l.heap = 1, func() uint64 { return 2 << 20 }
+	if err := call(); status.Code(err) != codes.Unavailable {
+		t.Errorf("内存过线了 gRPC 回 %v", err)
+	}
+	l.RefuseAboveMiB = 0
+	if !l.places.TryAcquire(1) {
+		t.Fatal("空着的时候占不到")
+	}
 	if err := call(); status.Code(err) != codes.Unavailable {
 		t.Errorf("满的时候 gRPC 回 %v", err)
 	}
 	if resp := post(); resp.StatusCode != http.StatusServiceUnavailable || resp.Header.Get("Retry-After") == "" {
 		t.Errorf("一直满着 HTTP 回 %s", resp.Status)
 	}
-	time.AfterFunc(200*time.Millisecond, func() { <-l.places })
+	time.AfterFunc(200*time.Millisecond, func() { l.places.Release(1) })
 	if resp := post(); resp.StatusCode != http.StatusNoContent {
 		t.Errorf("等一会儿就空出来的 %s", resp.Status)
+	}
+}
+
+// 内存到线了两个口都当场不收，不等；下来了接着收
+func TestLimit_RefusesWhenMemoryIsHigh(t *testing.T) {
+	l := newLimit(t)
+	l.RefuseAboveMiB = 100
+	used := uint64(100 << 20)
+	l.heap = func() uint64 { return used }
+	wrap, _ := l.GetHTTPHandler(t.Context())
+	handler, _ := wrap(t.Context(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	post := func() int {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/", nil))
+		return w.Code
+	}
+	if got := post(); got != http.StatusNoContent {
+		t.Errorf("没有过线：%d", got)
+	}
+	used++
+	start := time.Now()
+	if got := post(); got != http.StatusServiceUnavailable || time.Since(start) > waitForPlace/2 {
+		t.Errorf("过线了：%d，等了 %s", got, time.Since(start))
+	}
+	if real := heapInUse(); real < 100<<10 || real > 10<<30 {
+		t.Errorf("量到的 %d 不像是堆的大小", real)
+	}
+}
+
+// 大的多占几份：几个大的不会同时在内存里
+func TestPlacesFor(t *testing.T) {
+	l := &limit{Config: Config{MaxRequests: 4, MiBPerPlace: 5}}
+	for _, c := range []struct {
+		size     int64
+		encoding string
+		want     int64
+	}{{0, "", 1}, {4 << 20, "", 1}, {6 << 20, "", 2}, {20 << 20, "", 4}, {60 << 10, "gzip", 1}, {1 << 20, "gzip", 4}, {4 << 20, "identity", 1}, {-1, "", 4}} {
+		r := httptest.NewRequest(http.MethodPost, "/", nil)
+		r.ContentLength = c.size
+		r.Header.Set("Content-Encoding", c.encoding)
+		if got := l.placesFor(r); got != c.want {
+			t.Errorf("%+v：占 %d 份", c, got)
+		}
+	}
+	if got := (&limit{Config: Config{MaxRequests: 4}}).placesFor(httptest.NewRequest(http.MethodPost, "/", nil)); got != 1 {
+		t.Errorf("没有写每份多大：占 %d 份", got)
 	}
 }
 

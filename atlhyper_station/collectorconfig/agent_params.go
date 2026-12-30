@@ -9,14 +9,15 @@ import (
 	"time"
 )
 
-// AgentParams 每台机器上的那一个采集器：读这台机器（或抓机器上已有的 node-exporter）、抓本机的 kubelet、读本机容器的标准输出，推给 Station。
-// 这三样至少有一样；除了写明可以空着的，其余都要给
+// AgentParams 每台机器上的那一个采集器：读这台机器（或抓机器上已有的 node-exporter）、抓本机的 kubelet、读本机容器的标准输出，
+// 收本机上的应用送来的，推给 Station。这几样至少有一样；除了写明可以空着的，其余都要给
 type AgentParams struct {
 	// NodeName 这台机器的名字，在 K8s 里是节点名。查询按它认是哪台机器
 	NodeName     string
 	NodeExporter NodeExporterParams
 	Kubelet      KubeletParams
 	Logs         LogParams
+	Apps         AppParams
 	Pod          PodParams
 	// StationURL Station 收数据的地址：http://主机:端口，OTLP/HTTP 的端口（一般是 4318）
 	StationURL string
@@ -92,8 +93,8 @@ func (p AgentParams) Validate() error {
 		found.check(checkAddress("node-exporter 的地址", p.NodeExporter.Address))
 	case p.NodeExporter.Container != "":
 		found.add("写了节点指标由容器 %q 给，没有写从哪来：要给机器的目录或 node-exporter 的地址；不采的话都不写", p.NodeExporter.Container)
-	case p.Kubelet.Address == "" && len(p.Logs.Namespaces) == 0:
-		found.add("没有可做的事：机器的目录或 node-exporter 的地址、kubelet 的地址、收日志的命名空间至少给一样")
+	case p.Kubelet.Address == "" && len(p.Logs.Namespaces) == 0 && !p.Apps.given():
+		found.add("没有可做的事：机器的目录或 node-exporter 的地址、kubelet 的地址、收日志的命名空间、收应用数据的地址至少给一样")
 	}
 	if p.Kubelet.Address != "" {
 		found.check(checkAddress("kubelet 的地址", p.Kubelet.Address))
@@ -102,6 +103,7 @@ func (p AgentParams) Validate() error {
 		found.add("采集器所在的 Pod 要给全：名字 %q、命名空间 %q、UID %q", p.Pod.Name, p.Pod.Namespace, p.Pod.UID)
 	}
 	found.check(p.Logs.check(p.Pod.Namespace))
+	found.check(p.Apps.check())
 	found.check(checkStationURL(p.StationURL))
 	if p.Buffer < nodeScrapeInterval {
 		found.add("Station 收不了时攒多久 %s 太短，至少是抓一次的间隔 %s", p.Buffer, nodeScrapeInterval)

@@ -41,6 +41,7 @@ const attributeImageTag = "container.image.tag"
 //
 //   - 对 Pod 的办法依次是：数据自己带的 Pod UID、命名空间加 Pod 名、只有 Pod 名、Pod IP、连过来的地址。哪一种的几项都有值就按它对，
 //     对不上也不再试下一种。只有名字的排在后面：两个命名空间里可以有同名的 Pod（StatefulSet 常见）。
+//     经本节点的 Agent 转来的，由 rememberOwnPlace 把送来的那个地址放在 Pod IP 上。
 //     最后一种要在排队攒批（见 storeInClickHouse）之前，之后就没有连接了；认出来的可能是客户自己的采集器，见 forwarded.go。
 //   - ⛔ 不加 filter.node_from_env_var：那是每台节点一个采集器时的写法，只有一个时加了就只认得自己那台节点上的 Pod。
 //   - 三种工作负载的名字都要：Agent 认服务落在哪，是按工作负载对 K8s 对象的。

@@ -12,10 +12,12 @@ var (
 	deleteAny    = regexp.MustCompile(`^delete_key\(attributes, "([^"]+)"\)$`)
 	deleteMatch  = regexp.MustCompile(`^delete_matching_keys\(attributes, "((?:\\.|[^"\\])*)"\)$`)
 	isNil        = regexp.MustCompile(`^attributes\["([^"]+)"\] (==|!=) nil$`)
+	isLater      = regexp.MustCompile(`^attributes\["([^"]+)"\] > attributes\["([^"]+)"\]$`)
 	matchesRegex = regexp.MustCompile(`^IsMatch\(attributes\["([^"]+)"\], "((?:\\.|[^"\\])*)"\)$`)
 )
 
-// resourceStatement 资源上的一条语句照 pkg/ottl 做：set 的值取不到时什么都不做，IsMatch 对没有的属性为假。不认识的写法返回假
+// resourceStatement 资源上的一条语句照 pkg/ottl 做：set 的值取不到时什么都不做，IsMatch 与比大小对没有的属性为假。不认识的写法返回假。
+// 与真的部件一不一样由 TestEmulator_SameAsRealProcessor 核对
 func resourceStatement(t *testing.T, statement string, attrs map[string]string) bool {
 	t.Helper()
 	action, where, conditional := strings.Cut(statement, " where ")
@@ -46,6 +48,12 @@ func resourceStatement(t *testing.T, statement string, attrs map[string]string) 
 		for _, condition := range strings.Split(where, " and ") {
 			if m := isNil.FindStringSubmatch(condition); m != nil {
 				if _, ok := attrs[m[1]]; ok != (m[2] == "!=") {
+					return true
+				}
+			} else if m := isLater.FindStringSubmatch(condition); m != nil {
+				left, ok := attrs[m[1]]
+				right, also := attrs[m[2]]
+				if !ok || !also || left <= right {
 					return true
 				}
 			} else if m := matchesRegex.FindStringSubmatch(condition); m != nil {

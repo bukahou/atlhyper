@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// layout 节点指标、kubelet 的用量、容器日志各有各的管道，给了哪样就有哪样，至少有一样；集群名由 Station 统一写
+// layout 节点指标、kubelet 的用量、容器日志、应用送来的各有各的管道，给了哪样就有哪样，至少有一样；集群名由 Station 统一写
 func (p AgentParams) layout() config {
 	metricsHost, metricsPort := splitAddress(p.MetricsAddress)
 	c := config{
@@ -29,15 +29,17 @@ func (p AgentParams) layout() config {
 		addOwnKubelet(&c, p)
 		scrapes += kubeletScrapes(p.Buffer)
 	}
-	logMemory := p.Memory
+	memory := p.memory()
 	if scrapes > 0 {
-		c.Processors[processorMemory] = limitMemory(p.Memory)
+		c.Processors[processorMemory] = limitMemory(memory.node)
 		c.Exporters[exporterStation] = sendToStation(p.StationURL, scrapes)
-		logMemory = logMemory.twoThirds()
 	}
 	if len(p.Logs.Namespaces) > 0 {
-		c.Processors[processorMemoryLogs] = limitMemory(logMemory)
+		c.Processors[processorMemoryLogs] = limitMemory(memory.logs)
 		addContainerLogs(&c, p)
+	}
+	if p.Apps.given() {
+		addApps(&c, p, memory.apps)
 	}
 	return c
 }

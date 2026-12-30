@@ -55,6 +55,7 @@ func TestComponents_KnowEveryGeneratedConfig(t *testing.T) {
 	full := params(t)
 	full.Kubelet.Address = "192.0.2.10:10250"
 	full.Logs = collectorconfig.LogParams{Namespaces: []string{"shop"}, PositionDir: t.TempDir()}
+	full.Apps = collectorconfig.AppParams{GRPC: freeAddress(t), HTTP: freeAddress(t)}
 	existing := full
 	existing.NodeExporter = collectorconfig.NodeExporterParams{Address: "127.0.0.1:9100"}
 	logsOnly := full

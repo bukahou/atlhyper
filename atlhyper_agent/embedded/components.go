@@ -25,8 +25,8 @@ import (
 	"go.opentelemetry.io/collector/service/telemetry/otelconftelemetry"
 
 	"AtlHyper/atlhyper_agent/embedded/intakelimit"
-
 	"AtlHyper/atlhyper_agent/nodemetrics"
+	"AtlHyper/atlhyper_agent/podintake"
 )
 
 // Components 采集器里编进哪些部件：给集群里的节点（collectorconfig）与外面的机器（machineconfig）生成的配置用到哪些就是哪些，别的不编
@@ -38,6 +38,7 @@ func Components() (otelcol.Factories, error) {
 		prometheusreceiver.NewFactory(), // 机器上已有的 node_exporter，与 kubelet 的存储卷、限流
 		kubeletstatsreceiver.NewFactory(),
 		filelogreceiver.NewFactory(),
+		podintake.NewFactory(), // 只有集群里的节点用
 		// 下面几个只有外面的机器用
 		journaldreceiver.NewFactory(),
 		dockerstatsreceiver.NewFactory(),
