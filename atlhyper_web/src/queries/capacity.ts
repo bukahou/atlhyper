@@ -13,7 +13,7 @@ const RUNNING = new Set(["executing", "watching", "rolling_back"]);
 export function capacityForecastsQuery(clusterId: string, canRead: boolean) {
   return queryOptions({
     queryKey: capacityKeys.forecasts(clusterId),
-    queryFn: async ({ signal }) => withFields(await listCapacityForecasts(clusterId, signal), "summary", "items", "params"),
+    queryFn: async ({ signal }) => withFields(await listCapacityForecasts(clusterId, signal), "summary", "items", "params", "nearLimit"),
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: canRead && clusterId !== "",
