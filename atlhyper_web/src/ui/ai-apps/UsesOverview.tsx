@@ -49,7 +49,7 @@ export function UsesFigures({ uses }: { uses: GenAIUses }) {
   return (
     <>
       <ChartCard
-        className="c4 fig"
+        className="c4 ai-fig"
         title={f.tokens}
         sub={heavy && <UiLink href={paths.aiCall(heavy.traceId, heavy.spanId, heavy.use.service)}>{fill(f.heaviest, { n: compactNumber(heavy.tokens), use: fullLabelOf(heavy.use) })}</UiLink>}
         value={compactNumber(s.tokens.total)}
@@ -58,11 +58,11 @@ export function UsesFigures({ uses }: { uses: GenAIUses }) {
         <StackedBars {...chart} label={f.tokens} points={uses.buckets.map((b) => ({ cacheRead: b.cacheRead, inputNew: b.inputNew, output: b.output }))} layers={tokens} format={compactNumber} />
         <Legend layers={tokens} />
       </ChartCard>
-      <ChartCard className="c4 fig" title={f.failed} sub={fill(f.failedNote, { calls: s.calls, services: s.services, uses: s.uses })} value={s.errors} unit={f.timesUnit}>
+      <ChartCard className="c4 ai-fig" title={f.failed} sub={fill(f.failedNote, { calls: s.calls, services: s.services, uses: s.uses })} value={s.errors} unit={f.timesUnit}>
         <StackedBars {...chart} label={f.failed} points={uses.buckets.map((b) => ({ failed: b.failed, done: b.calls - b.failed }))} layers={outcomes} format={String} />
         <Legend layers={outcomes} />
       </ChartCard>
-      <ChartCard className="c4 fig" title={f.slow} sub={s.p50Ms == null ? "" : fill(f.slowNote, { p50: duration(s.p50Ms) })} value={s.p95Ms == null ? "—" : duration(s.p95Ms)} unit="P95">
+      <ChartCard className="c4 ai-fig" title={f.slow} sub={s.p50Ms == null ? "" : fill(f.slowNote, { p50: duration(s.p50Ms) })} value={s.p95Ms == null ? "—" : duration(s.p95Ms)} unit="P95">
         <StackedBars {...chart} label={f.slow} points={uses.buckets.map((b) => ({ p95: b.p95Ms ?? 0 }))} layers={slow} format={(ms) => (ms > 0 ? duration(ms) : "—")} />
       </ChartCard>
     </>
