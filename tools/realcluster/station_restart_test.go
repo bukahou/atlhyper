@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/atlhyper_agent_v2/repository/ch/memorytables"
 )
 
 const stationPods = "app.kubernetes.io/component=station"
@@ -31,7 +33,7 @@ func askStore(t *testing.T, query string) int {
 // stationRestart 正常重启 Station 的 Pod：重启之前收到的一条不少。新到的先在 ClickHouse 的内存里，
 // 各容器的停前钩子与先后都对，才来得及落盘
 func stationRestart(t *testing.T) {
-	const held = "SELECT toUInt64(ifNull(sum(total_rows), 0)) FROM system.tables WHERE database = 'atlhyper' AND engine = 'Buffer'"
+	held := memorytables.HeldRowsQuery
 	eventually(t, 2*time.Minute, func() error {
 		if askStore(t, held) < 100 {
 			return fmt.Errorf("内存里没有数据，重启了也看不出什么")
@@ -45,9 +47,14 @@ func stationRestart(t *testing.T) {
 		counts[query] = askStore(t, query)
 	}
 	inMemory := askStore(t, held)
+	stopping := time.Now()
 	kubectl(t, "delete", "pod", "--namespace", "atlhyper", "--selector", stationPods, "--wait=true")
+	stopped := time.Since(stopping)
+	if stopped > 35*time.Second { // 停前钩子等满了才放弃：没有认出已经落完了
+		t.Errorf("停下来用了 %s", stopped.Round(time.Second))
+	}
 	kubectl(t, "wait", "pod", "--namespace", "atlhyper", "--selector", stationPods, "--for=condition=Ready", "--timeout=5m")
-	t.Logf("重启之前内存里有 %d 行", inMemory)
+	t.Logf("重启之前内存里有 %d 行，停下来用了 %s", inMemory, stopped.Round(time.Second))
 	for query, before := range counts {
 		if after := askStore(t, query); before == 0 || after < before {
 			t.Errorf("重启之前 %d，之后 %d：%s", before, after, query)

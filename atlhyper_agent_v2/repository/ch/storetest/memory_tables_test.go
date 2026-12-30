@@ -94,6 +94,9 @@ func TestMemoryTables(t *testing.T) {
 		if n := onDisk("held"); n != 0 {
 			t.Errorf("还没到点，盘上已经有 %d", n)
 		}
+		if n := number(t, store, memorytables.HeldRowsQuery); n < 100 {
+			t.Errorf("数出来内存里只有 %d 行", n)
+		}
 		if n := number(t, store, `SELECT count() FROM otel_traces_trace_id_ts WHERE TraceId IN (SELECT TraceId FROM otel_traces WHERE SpanName = 'held')`); n != 100 {
 			t.Errorf("按编号找得到 %d 条，要 100", n)
 		}
@@ -139,9 +142,13 @@ func TestMemoryTables(t *testing.T) {
 		if n := onDisk("stopped"); n != 0 {
 			t.Fatalf("已经在盘上了：%d", n)
 		}
-		if err := memorytables.Drain(ctx, store); err != nil { // 清单里的停前钩子做的
+		began := time.Now()
+		limited, cancel := context.WithTimeout(ctx, 40*time.Second)
+		defer cancel()
+		if err := memorytables.Drain(limited, store); err != nil { // 清单里的停前钩子做的
 			t.Fatal(err)
 		}
+		t.Logf("落完用了 %s", time.Since(began).Round(time.Second))
 		stopAndStart()
 		if n := number(t, store, batchOf("stopped")); n != 80 {
 			t.Errorf("剩 %d，要 80", n)

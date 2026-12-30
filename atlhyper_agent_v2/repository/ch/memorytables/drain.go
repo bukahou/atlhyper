@@ -50,10 +50,14 @@ func Drain(ctx context.Context, store sdk.ClickHouseStore) error {
 	return nil
 }
 
-// rowsHeld 内存里现在一共多少行
-func rowsHeld(ctx context.Context, store sdk.ClickHouseStore) (rows uint64, err error) {
-	err = store.QueryRow(ctx, "SELECT toUInt64(ifNull(sum(total_rows), 0)) FROM system.tables WHERE database = currentDatabase() AND engine = '"+memoryEngine+"'").Scan(&rows)
-	if err != nil {
+// HeldRowsQuery 内存里现在一共多少行（不在盘上的）。
+// ⚠️ ClickHouse 报的内存表的 total_rows 把后面那张盘上的也算在内，要减掉
+const HeldRowsQuery = "SELECT ifNull(toInt64(sumIf(total_rows, engine = '" + memoryEngine + "')) - toInt64(sumIf(total_rows, engine != '" + memoryEngine + "')), 0)" +
+	" FROM system.tables WHERE database = currentDatabase() AND (engine = '" + memoryEngine + "' OR name IN" +
+	" (SELECT concat(name, '" + StoreSuffix + "') FROM system.tables WHERE database = currentDatabase() AND engine = '" + memoryEngine + "'))"
+
+func rowsHeld(ctx context.Context, store sdk.ClickHouseClient) (rows int64, err error) {
+	if err := store.QueryRow(ctx, HeldRowsQuery).Scan(&rows); err != nil {
 		return 0, fmt.Errorf("看内存里还有多少: %w", err)
 	}
 	return rows, nil
