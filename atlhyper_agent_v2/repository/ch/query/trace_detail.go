@@ -70,13 +70,15 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 
 		// 解析 Resource 属性
 		s.Resource = apm.SpanResource{
-			ServiceVersion: apm.ResAttrServiceVersion.From(resAttrs),
-			InstanceId:     apm.ResAttrServiceInstance.From(resAttrs),
-			PodName:        apm.ResAttrK8sPod.From(resAttrs),
-			NodeName:       apm.ResAttrK8sNode.From(resAttrs),
-			DeploymentName: apm.ResAttrK8sDeployment.From(resAttrs),
-			NamespaceName:  apm.ResAttrK8sNamespace.From(resAttrs),
-			ClusterName:    apm.ResAttrK8sCluster.From(resAttrs),
+			ServiceVersion:   apm.ResAttrServiceVersion.From(resAttrs),
+			InstanceId:       apm.ResAttrServiceInstance.From(resAttrs),
+			PodName:          apm.ResAttrK8sPod.From(resAttrs),
+			NodeName:         apm.ResAttrK8sNode.From(resAttrs),
+			DeploymentName:   apm.ResAttrK8sDeployment.From(resAttrs),
+			NamespaceName:    apm.ResAttrK8sNamespace.From(resAttrs),
+			ClusterName:      apm.ResAttrK8sCluster.From(resAttrs),
+			ServiceNamespace: apm.ResAttrServiceNamespace.From(resAttrs),
+			Environment:      apm.ResAttrEnvironment.From(resAttrs),
 		}
 		if machine.IsOutside(apm.ResAttrServiceNamespace.From(resAttrs)) {
 			s.Resource.MachineName = apm.ResAttrHostName.From(resAttrs)

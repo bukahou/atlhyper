@@ -50,7 +50,7 @@ func repeatKeyOf(spans []Span, i int) (repeatKey, bool) {
 	}
 	k := repeatKey{parent: s.ParentSpanId, service: s.ServiceName, kind: s.SpanKind, operation: s.Operation}
 	if s.DB != nil {
-		k.statement = statementShape(s.DB.Statement)
+		k.statement = StatementShape(s.DB.Statement)
 	}
 	return k, true
 }
@@ -70,8 +70,8 @@ var (
 	statementList  = regexp.MustCompile(`\?(?:\s*,\s*\?)+`)
 )
 
-// statementShape 语句去掉值之后的样子，只用来比两段是不是同一种查询
-func statementShape(statement string) string {
+// StatementShape 语句去掉值之后的样子，只用来比两段是不是同一种查询
+func StatementShape(statement string) string {
 	shape := statementValue.ReplaceAllString(statement, "?")
 	shape = statementList.ReplaceAllString(shape, "?")
 	return strings.Join(strings.Fields(shape), " ")

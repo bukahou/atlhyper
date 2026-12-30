@@ -11408,6 +11408,10 @@ export interface components {
             nodeName?: string;
             deploymentName?: string;
             namespaceName?: string;
+            /** @description 服务自己写的命名空间；没写、旧版 Station 没有这一项 */
+            serviceNamespace?: string;
+            /** @description 服务写的环境名；没写、旧版 Station 没有这一项 */
+            environment?: string;
             clusterName?: string;
             /** @description 跑在哪台不在 K8s 里的机器上（登记的名字）；集群里的没有 */
             machineName?: string;
@@ -11492,6 +11496,8 @@ export interface components {
             chain?: components["schemas"]["IncidentChain"];
             series?: components["schemas"]["AIChatFigureSeries"];
             trace?: components["schemas"]["APMTraceDetail"];
+            /** @description 与 trace 一起：画给人看的每一步（同链路详情页）；以前存下的没有 */
+            flow?: components["schemas"]["APMTraceFlow"];
         };
         AIChatFigureSeries: {
             /** @description node.memory / node.cpu / service.p95 / pod.memory / slo.error_rate */
@@ -11611,6 +11617,98 @@ export interface components {
             message: string;
             data: components["schemas"]["APMTraceDetailView"];
         };
+        /** @description 一条链路画给人看的样子：每一步是谁做的、花了多久，时间花在哪几个服务，请求经过了谁 */
+        APMTraceFlow: {
+            /** @description 这条链路里的服务，花时间多的在前 */
+            services: {
+                name: string;
+                namespace: string;
+                /** @description 服务写的环境名；没写、旧版 Station 为空串 */
+                environment: string;
+                /** @description 它的各步自己花的时间（减去里面各步盖住的），等数据库、等外面的也算它的 */
+                ms: number;
+                /** @description 占各服务加起来的百分之几（同时进行的各算各的） */
+                pct: number;
+                /**
+                 * @description 主要花在哪（等数据库、等外面、自己算）；没有哪一样过半时为空串
+                 * @enum {string}
+                 */
+                mostly: "" | "database" | "external" | "own";
+            }[];
+            /** @description 瀑布图的各行，父在前、同一层按开始时间 */
+            steps: {
+                /** @description 这一步的段；同一次调用在两边各记了一段的，是被调方那一段 */
+                id: string;
+                /** @description 同一次调用在调用方记的那一段；没有为空串 */
+                callerId: string;
+                depth: number;
+                /**
+                 * @description 服务收下的请求 / 服务自己里面的一段 / 查数据库、读写缓存 / 调了没有自己记录的对方
+                 * @enum {string}
+                 */
+                kind: "service" | "internal" | "database" | "external";
+                /** @description 是谁做的（services 里的第几个）；查数据库、调外面的是发起它的那个服务 */
+                service: number;
+                /** @description 数据库的种类，或外面的对方；其余为空串 */
+                target: string;
+                /** @description 数据库图标里的字；其余为空串 */
+                mark: string;
+                /** @description 做了什么，写短的 */
+                text: string;
+                /** @description 做了什么，完整的 */
+                fullText: string;
+                /** @description 从整条链路开始过了多久；两边各记了一段的按调用方 */
+                offsetMs: number;
+                /** @description 花了多久；两边各记了一段的按调用方等了多久 */
+                durationMs: number;
+                /** @description 两边各记了一段时，被调方自己记的耗时；其余为 null */
+                calleeMs: number | null;
+                failed: boolean;
+                /** @description 自己花的时间（减去里面各步）最多的那一步；没有哪一步特别突出时都为 false */
+                slowest: boolean;
+                /** @description 在最费时的那条路上（从入口到自己花时间最多的那一步）；事件页默认只画它们 */
+                onSlowPath: boolean;
+            }[];
+            /** @description 同一层挨着的、同一种小调用，页面收成一行「×N」；里面有别的步的、出错的不收 */
+            runs: {
+                /** @description 从 steps 里的这一步起 */
+                first: string;
+                /** @description 连着的几步 */
+                count: number;
+                text: string;
+                /** @description 从第一步开始到最后结束的那一步结束 */
+                elapsedMs: number;
+            }[];
+            /** @description 不在最费时的那条路上的有几步、自己一共花了多久 */
+            others: {
+                steps: number;
+                ms: number;
+            };
+            /** @description 这条请求经过了谁，从左到右按调用的先后分列 */
+            path: {
+                columns: number;
+                nodes: {
+                    key: string;
+                    /** @enum {string} */
+                    kind: "service" | "database" | "external";
+                    /** @description 服务时是 services 里的第几个；其余为 -1 */
+                    service: number;
+                    target: string;
+                    mark: string;
+                    column: number;
+                    failed: boolean;
+                    slowest: boolean;
+                }[];
+                links: {
+                    source: string;
+                    target: string;
+                    /** @description 几次 */
+                    count: number;
+                    /** @description 一共等了多久 */
+                    ms: number;
+                }[];
+            };
+        };
         /** @description 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端） */
         APMTraceDetailView: {
             traceId: string;
@@ -11620,28 +11718,7 @@ export interface components {
             spans: components["schemas"]["APMSpan"][];
             /** @description 有任一段出错（与链路列表的 hasError 同一判法） */
             hasError: boolean;
-            /** @description 最费时的一条路：从入口到自己花时间最多的那一段（或连着重复的那一组）；事件页默认只画它 */
-            slowPath: {
-                /** @description 按链路里的先后 */
-                spanIds: string[];
-                /** @description 不在这条路上的有几段 */
-                otherSpans: number;
-                /** @description 不在这条路上的各段自己花的时间（减去里面各段）加起来 */
-                otherMs: number;
-            };
-            /** @description 自己花的时间（减去里面各段）最多的那一段；没有哪一段特别突出时为空串 */
-            slowestSpanId: string;
-            /** @description spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行 */
-            repeats: {
-                firstSpanId: string;
-                /** @description 从第一段起连着的几段（spans 的顺序） */
-                count: number;
-                /** @description 第一段从整条链路开始过了多久（毫秒） */
-                offsetMs: number;
-                /** @description 从第一段开始到最后结束的那段结束（毫秒） */
-                elapsedMs: number;
-                slowestMs: number;
-            }[];
+            flow: components["schemas"]["APMTraceFlow"];
             /** @description 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串 */
             focusSpanId: string;
         };
