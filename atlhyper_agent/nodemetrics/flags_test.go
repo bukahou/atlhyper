@@ -1,6 +1,7 @@
 package nodemetrics
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -12,7 +13,7 @@ import (
 // 不一样的话，同一块盘在两张表里会是两个数
 func TestLibraryFlags_MachinesSeeWhatNodesSee(t *testing.T) {
 	paths := Paths{Proc: "/proc", Sys: "/sys", Root: "/"}
-	node := (&Config{Paths: paths}).libraryFlags()
+	node := (&Config{Paths: paths}).libraryFlags("linux")
 	hidden := 0
 	for _, flag := range node {
 		if strings.HasPrefix(flag, "--collector.filesystem.mount-points-exclude=^/(") || strings.HasPrefix(flag, "--collector.filesystem.fs-types-exclude=^(") {
@@ -22,8 +23,8 @@ func TestLibraryFlags_MachinesSeeWhatNodesSee(t *testing.T) {
 	if hidden != 2 {
 		t.Fatalf("哪些文件系统不看没有写明：%q", node)
 	}
-	machine := (&Config{Paths: paths, Read: readset.Machine, Runs: "/runs/*"}).libraryFlags()
-	if scripts := (&Config{Paths: paths, Read: readset.Scripts, Runs: "/runs/*"}).libraryFlags(); !slices.Equal(machine, scripts) {
+	machine := (&Config{Paths: paths, Read: readset.Machine, Runs: "/runs/*"}).libraryFlags("linux")
+	if scripts := (&Config{Paths: paths, Read: readset.Scripts, Runs: "/runs/*"}).libraryFlags("linux"); !slices.Equal(machine, scripts) {
 		t.Errorf("同一个进程里的两种读法，参数要一样：\n%q\n%q", machine, scripts)
 	}
 	for _, flag := range node {
@@ -34,5 +35,40 @@ func TestLibraryFlags_MachinesSeeWhatNodesSee(t *testing.T) {
 	more := slices.DeleteFunc(slices.Clone(machine), func(flag string) bool { return slices.Contains(node, flag) })
 	if want := []string{"--collector.systemd.unit-include=.+[.](service|timer)", "--collector.textfile.directory=/runs/*", "--collector.os", "--collector.systemd", "--collector.textfile"}; !slices.Equal(more, want) {
 		t.Errorf("多出来的 %q", more)
+	}
+}
+
+// Mac 上只开有东西可读的几项，看哪些文件系统另有一份
+func TestLibraryFlags_Mac(t *testing.T) {
+	c := &Config{Read: readset.Machine}
+	flags := c.libraryFlags("darwin")
+	for _, name := range c.names("darwin") {
+		if !slices.Contains(flags, "--collector."+name) {
+			t.Errorf("%s 没有打开", name)
+		}
+	}
+	for _, flag := range flags {
+		for _, linux := range []string{"systemd", "procfs", "sysfs", "hwmon", "/var/lib/docker"} {
+			if strings.Contains(flag, linux) {
+				t.Errorf("Mac 上没有 %s：%s", linux, flag)
+			}
+		}
+	}
+	excluded := ""
+	for _, flag := range flags {
+		if rest, ok := strings.CutPrefix(flag, "--collector.filesystem.mount-points-exclude="); ok {
+			excluded = rest
+		}
+	}
+	hidden := regexp.MustCompile(excluded)
+	for mount, want := range map[string]bool{
+		"/": false, "/System/Volumes/Data": false, "/Volumes/Camera": false, "/Volumes/development": false,
+		"/dev": true, "/System/Volumes/VM": true, "/System/Volumes/Preboot": true, "/System/Volumes/iSCPreboot": true,
+		"/Library/Developer/CoreSimulator/Volumes/iOS_23G80": true, "/Library/Developer/CoreSimulator/Cryptex/Images/bundle/SimRuntimeBundle-1": true,
+		"/private/var/run/com.apple.security.cryptexd/mnt/x": true, "/Volumes/com.apple.TimeMachine.localsnapshots/Backups.backupdb/mini/2026/Data": true,
+	} {
+		if got := hidden.MatchString(mount); got != want {
+			t.Errorf("%s 不看：%t", mount, got)
+		}
 	}
 }

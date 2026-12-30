@@ -48,10 +48,10 @@ func (o only) Collect(ch chan<- prometheus.Metric) { _ = o.Update(ch) }
 // readChips 真的让库去读这个 /sys：芯片的名字 → 温度
 func readChips(t *testing.T, sys string, original map[string]string) map[string][]float64 {
 	t.Helper()
-	if _, err := kingpin.CommandLine.Parse((&Config{Paths: Paths{Proc: "/proc", Sys: sys, Root: "/"}}).libraryFlags()); err != nil {
+	if _, err := kingpin.CommandLine.Parse((&Config{Paths: Paths{Proc: "/proc", Sys: sys, Root: "/"}}).libraryFlags("linux")); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = kingpin.CommandLine.Parse((&Config{Paths: thisMachine}).libraryFlags()) })
+	t.Cleanup(func() { _, _ = kingpin.CommandLine.Parse((&Config{Paths: thisMachine}).libraryFlags("linux")) })
 	hwmon, err := collector.NewHwMonCollector(logger.Module("test").Slog())
 	if err != nil {
 		t.Fatal(err)

@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_agent/nodemetrics/mac"
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
 
 	"github.com/alecthomas/kingpin/v2"
@@ -42,11 +44,23 @@ var (
 	scriptNames  = []string{"systemd", "textfile"}
 )
 
+// macNames Mac 上打开哪几项。读出来的在 mac 包里换成 Linux 的名字
+var macNames = []string{"boottime", "cpu", "diskstats", "filesystem", "loadavg", "meminfo", "netdev", "os", "thermal", "uname"}
+
+const onMac = "darwin"
+
 // systemdUnits 只看服务与定时器
 const systemdUnits = `.+[.](service|timer)`
 
 // libraryFlags node_exporter 的库只认命令行参数，这里就是原来写在清单里的那几个
-func (c *Config) libraryFlags() []string {
+func (c *Config) libraryFlags(system string) []string {
+	if system == onMac {
+		flags := []string{"--collector.filesystem.mount-points-exclude=" + mac.HiddenMountPoints, "--collector.filesystem.fs-types-exclude=" + mac.HiddenFSTypes}
+		for _, name := range macNames {
+			flags = append(flags, "--collector."+name)
+		}
+		return flags
+	}
 	flags := []string{
 		"--path.procfs=" + c.Paths.Proc,
 		"--path.sysfs=" + c.Paths.Sys,
@@ -68,11 +82,13 @@ func (c *Config) libraryFlags() []string {
 }
 
 // names 这一种读法读哪几项
-func (c *Config) names() []string {
-	switch c.Read {
-	case readset.Machine:
+func (c *Config) names(system string) []string {
+	switch {
+	case system == onMac:
+		return macNames
+	case c.Read == readset.Machine:
 		return machineNames
-	case readset.Scripts:
+	case c.Read == readset.Scripts:
 		return scriptNames
 	default:
 		return collectorNames
@@ -106,16 +122,19 @@ func setLibrary(flags []string) error {
 
 // openNode 打开这台机器的读数
 func openNode(c *Config, log *slog.Logger) (prometheus.Gatherer, error) {
-	if err := setLibrary(c.libraryFlags()); err != nil {
+	if err := setLibrary(c.libraryFlags(runtime.GOOS)); err != nil {
 		return nil, err
 	}
-	node, err := collector.NewNodeCollector(log, c.names()...)
+	node, err := collector.NewNodeCollector(log, c.names(runtime.GOOS)...)
 	if err != nil {
 		return nil, fmt.Errorf("打开节点的读数：%w", err)
 	}
 	registry := prometheus.NewRegistry()
 	if err := registry.Register(node); err != nil {
 		return nil, fmt.Errorf("登记节点的读数：%w", err)
+	}
+	if runtime.GOOS == onMac {
+		return mac.AsLinux(registry), nil
 	}
 	return registry, nil
 }

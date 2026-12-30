@@ -54,7 +54,7 @@ func TestTimers(t *testing.T) {
 func TestMachineCollectors_CoverWhatWeUse(t *testing.T) {
 	c := Config{Read: "machine"}
 	names := map[string]bool{}
-	for _, name := range c.names() {
+	for _, name := range c.names("linux") {
 		names[name] = true
 	}
 	if !names["os"] || len(names) != len(collectorNames)+1 {
