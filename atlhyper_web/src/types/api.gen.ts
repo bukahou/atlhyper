@@ -1269,7 +1269,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 错误合并：同一种错误（服务 + 错误类型 + 出错的操作）合成一条，带状态、分桶次数与影响的请求；样例信息要 traces.read（没有时为空串） */
+        /** 错误合并：同一种错误（服务 + 错误类型 + 出错的操作）合成一条，带状态、分桶次数与影响的请求；服务端的在前，里面新出现、又出现、变多的在前，其余按次数；样例信息要 traces.read（没有时为空串） */
         get: operations["listErrorGroups"];
         put?: never;
         post?: never;

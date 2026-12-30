@@ -23,7 +23,7 @@ test("服务清单：变差了、还没好的写出什么时候发布、从多�
   expect(box.x + box.width).toBeLessThanOrEqual(390);
 });
 
-test("换版那一会儿主控还是旧的：清单上没有这一项，照旧显示", async ({ page: p, app, backend, t }) => {
+test("换版那一会儿主控还是旧的：清单上没有这一项，照旧显示", async ({ page: p, app, backend }) => {
   backend.on("GET /api/v2/observe/services", () => new OtherVersion({ ...servicesData["GET /api/v2/observe/services"], apps: appsOf(services).map((a) => ({ ...a, services: services.map(({ release: _release, ...rest }) => rest) })) }));
   await app.open(paths.services());
   await expect(p.locator(".tr-note")).toHaveCount(0);

@@ -109,8 +109,8 @@ func TestErrorGroups_Responses(t *testing.T) {
 		t.Fatalf("列表：%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/errors", http.StatusOK, rec.Body.Bytes())
-	if !f.list.To.Equal(time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)) || f.list.To.Sub(f.list.From) != time.Hour || f.list.State != "back" || f.list.Service != "checkout" || f.list.CanReadContent {
-		t.Errorf("since 的终点对齐到 30 秒；访客不给内容：%+v", f.list)
+	if !f.list.To.Equal(time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)) || f.list.To.Sub(f.list.From) != time.Hour || f.list.State != "back" || f.list.Service != "checkout" || f.list.CanReadContent || !f.list.FreshFirst {
+		t.Errorf("since 的终点对齐到 30 秒；访客不给内容；页面的清单新出现的在前：%+v", f.list)
 	}
 	if f.list.Env != nil {
 		t.Errorf("不带 env = 全部环境：%v", *f.list.Env)

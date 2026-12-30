@@ -42,6 +42,8 @@ type ListQuery struct {
 	CanReadContent bool
 	// Hidden 测试工具名单：名单命名空间里的错误不列、不算进任何计数（交给 AtlHyper 自己的 AI 时带；空 = 都算）
 	Hidden testtools.List
+	// FreshFirst 新出现、又出现、变多的在前（页面的清单）；不给时同类里按次数
+	FreshFirst bool
 }
 
 // DetailQuery 详情的条件
