@@ -3,6 +3,7 @@
 /**
  * 请求清单（链路页与服务详情的慢请求共用；顺序是后端给的：按耗时倒序）。耗时条的长短相对这一页最慢的一条（只是显示比例）。
  */
+import { ServiceName } from "@/ui/identity/ServiceName";
 import type { TraceSummary } from "@/types/model/apm";
 import { useI18n } from "@/i18n/context";
 import { msText } from "@/ui/format/number";
@@ -38,7 +39,7 @@ export function TraceTable({ traces, withDate, showService }: { traces: TraceSum
         href: paths.trace(x.traceId),
         cells: {
           time: <span className="num">{rowTime(x.timestamp, dated)}</span>,
-          operation: <span className="mono">{showService && <span className="mut2">{x.rootService} · </span>}{x.rootOperation}</span>,
+          operation: <span className="op">{showService && <ServiceName name={x.rootService} small />}<span className="mono">{x.rootOperation}</span></span>,
           through: <span className="mut2">{fill(s.throughText, { services: x.serviceCount, spans: x.spanCount })}</span>,
           duration: (
             <MeterValue value={(x.durationMs / max) * 100} tone={toneOf(x)}>

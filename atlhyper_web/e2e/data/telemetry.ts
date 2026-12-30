@@ -1,4 +1,5 @@
 /** 日志与链路 */
+import { flowOf } from "./flow";
 import type { Handlers, Schemas } from "../support/routes";
 import { Failure } from "../support/routes";
 import { ago, HOUR, lastDay, lastHour, MINUTE, NOW, wave } from "./time";
@@ -33,16 +34,17 @@ const span = (spanId: string, parentSpanId: string, serviceName: string, operati
   timestamp: ago(8), traceId: TRACE_ID, spanId, parentSpanId, spanName: operation, operation, spanKind: "SPAN_KIND_SERVER", serviceName, duration: durationMs * 1e6, durationMs, statusCode: "STATUS_CODE_UNSET", statusMessage: "", resource: { serviceVersion: "3.5.6-abc1234", podName: `${serviceName}-7d9f8b6c5-x2k4j`, nodeName: "node-2", namespaceName: "shop" }, events: [], depth, offsetMs, ...over,
 });
 
+const traceSpans: Schemas["APMSpan"][] = [
+  span("s1", "", "web", "POST /checkout", 0, 1312, 0, { http: { method: "POST", route: "/checkout", statusCode: 500 } }),
+  span("s2", "s1", "cart", "GET /api/v1/carts/{cartId}", 12, 46, 1),
+  span("s3", "s1", "checkout", "POST /api/v1/orders/{orderId}/payments", 64, 1230, 1, { http: { method: "POST", route: "/api/v1/orders/{orderId}/payments", statusCode: 500 } }),
+  span("s4", "s3", "checkout", "authorize payment", 70, 1220, 2, { spanKind: "SPAN_KIND_INTERNAL" }),
+  span("s5", "s4", "checkout", "SELECT orders", 78, 1001, 3, { spanKind: "SPAN_KIND_CLIENT", statusCode: "STATUS_CODE_ERROR", statusMessage: "context deadline exceeded", db: { system: "postgresql", name: "orders", operation: "SELECT", table: "orders", statement: "SELECT id, total, currency, created_at, updated_at FROM orders WHERE customer_id = $1 ORDER BY created_at DESC" }, error: { type: "context.DeadlineExceeded", message: "context deadline exceeded while reading order history", source: "span_event", stacktrace: "github.com/example-org/checkout/internal/orders.(*Repository).ListOrderHistory\n\t/src/internal/orders/history.go:44" }, events: [{ timestamp: ago(7), name: "exception", attributes: { "exception.type": "context.DeadlineExceeded" } }] }),
+  span("s6", "s3", "catalog", "GET /api/v1/catalog/items/{itemId}", 1120, 88, 2),
+];
+
 const trace: Schemas["APMTraceDetailView"] = {
-  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5", slowestSpanId: "s5", repeats: [], slowPath: { spanIds: ["s1", "s3", "s4", "s5"], otherSpans: 2, otherMs: 134 },
-  spans: [
-    span("s1", "", "web", "POST /checkout", 0, 1312, 0, { http: { method: "POST", route: "/checkout", statusCode: 500 } }),
-    span("s2", "s1", "cart", "GET /api/v1/carts/{cartId}", 12, 46, 1),
-    span("s3", "s1", "checkout", "POST /api/v1/orders/{orderId}/payments", 64, 1230, 1, { http: { method: "POST", route: "/api/v1/orders/{orderId}/payments", statusCode: 500 } }),
-    span("s4", "s3", "checkout", "authorize payment", 70, 1220, 2, { spanKind: "SPAN_KIND_INTERNAL" }),
-    span("s5", "s4", "checkout", "SELECT orders", 78, 1001, 3, { spanKind: "SPAN_KIND_CLIENT", statusCode: "STATUS_CODE_ERROR", statusMessage: "context deadline exceeded", db: { system: "postgresql", name: "orders", operation: "SELECT", table: "orders", statement: "SELECT id, total, currency, created_at, updated_at FROM orders WHERE customer_id = $1 ORDER BY created_at DESC" }, error: { type: "context.DeadlineExceeded", message: "context deadline exceeded while reading order history", source: "span_event", stacktrace: "github.com/example-org/checkout/internal/orders.(*Repository).ListOrderHistory\n\t/src/internal/orders/history.go:44" }, events: [{ timestamp: ago(7), name: "exception", attributes: { "exception.type": "context.DeadlineExceeded" } }] }),
-    span("s6", "s3", "catalog", "GET /api/v1/catalog/items/{itemId}", 1120, 88, 2),
-  ],
+  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5", spans: traceSpans, flow: flowOf(traceSpans, { slowest: "s5", onPath: ["s1", "s3", "s4", "s5"], othersMs: 134 }),
 };
 
 const summaryOf = (i: number): Schemas["APMTraceSummary"] => ({
@@ -61,7 +63,7 @@ export const chattyTrace: Schemas["APMTraceDetailView"] = (() => {
     ...repeated,
     query("q2", "catalog_items", "SELECT id, title, price FROM catalog_items WHERE id IN ($1, $2, $3)", 940, 62),
   ];
-  return { traceId: TRACE_ID, durationMs: 1040, serviceCount: 2, spanCount: spans.length, hasError: false, focusSpanId: "h1", slowestSpanId: "", slowPath: { spanIds: ["h1", "h2", ...repeated.map((x) => x.spanId)], otherSpans: 2, otherMs: 96 }, spans, repeats: [{ firstSpanId: "r0", count: 24, offsetMs: 60, elapsedMs: 864, slowestMs: 36 }] };
+  return { traceId: TRACE_ID, durationMs: 1040, serviceCount: 2, spanCount: spans.length, hasError: false, focusSpanId: "h1", spans, flow: flowOf(spans, { onPath: ["h1", "h2", ...repeated.map((x) => x.spanId)], othersMs: 96, runs: [{ first: "r0", count: 24, text: "SELECT recommendation_candidates_by_customer_segment", elapsedMs: 864 }] }) };
 })();
 
 /** 一条四十多段的请求：真正慢的在第三层，前面是一串各不相同的小步骤 */
@@ -71,7 +73,7 @@ export const longTrace: Schemas["APMTraceDetailView"] = (() => {
     span("l1", "", "web", "POST /checkout", 0, 2000, 0), span("l2", "l1", "checkout", "POST /api/v1/orders/{orderId}/payments", 10, 1980, 1), ...steps,
     span("l3", "l2", "payments", "POST /api/v1/authorize", 300, 1600, 2), span("l4", "l3", "payments", "SELECT ledger_entries", 320, 1500, 3, { spanKind: "SPAN_KIND_CLIENT" }), span("l5", "l2", "checkout", "publish order.paid", 1950, 20, 2),
   ];
-  return { traceId: TRACE_ID, durationMs: 2000, serviceCount: 3, spanCount: spans.length, hasError: false, focusSpanId: "l1", slowestSpanId: "l4", slowPath: { spanIds: ["l1", "l2", "l3", "l4"], otherSpans: 41, otherMs: 180 }, spans, repeats: [] };
+  return { traceId: TRACE_ID, durationMs: 2000, serviceCount: 3, spanCount: spans.length, hasError: false, focusSpanId: "l1", spans, flow: flowOf(spans, { slowest: "l4", onPath: ["l1", "l2", "l3", "l4"], othersMs: 180 }) };
 })();
 
 export const telemetryData = {

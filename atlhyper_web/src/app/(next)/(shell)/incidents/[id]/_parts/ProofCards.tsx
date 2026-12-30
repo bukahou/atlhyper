@@ -4,7 +4,6 @@
  * 最说明问题的一两块证据（挑哪几块由后端给）：报错的放出的什么错与样例，变慢的放最慢那条请求每一段花了多久、慢的差在哪，
  * 内存的放走势，反复的放以前几次的时刻。改代码的建议排在最前
  */
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { IncidentChain, IncidentDetail, IncidentInvestigation } from "@/api/aiops";
 import { useCan } from "@/hooks/useCan";
@@ -22,7 +21,7 @@ import { UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { Waterfall } from "@/ui/traces/Waterfall";
+import { TraceSteps } from "@/ui/traces/TraceSteps";
 import { FixSection } from "./FixSection";
 import { MemoryFillingCard } from "./MemoryFillingCard";
 import { RepeatsCard } from "./RepeatsCard";
@@ -86,7 +85,6 @@ function SlowRequest({ x, chain, lane, now }: { x: IncidentDetail; chain: Incide
   });
   const top = slowest.data?.traces[0];
   const trace = useQuery({ ...apmTraceDetailQuery(x.clusterId, top?.traceId ?? "", ready && allowed), enabled: ready && allowed && !!top });
-  const [picked, setPicked] = useState("");
   if (ready && !allowed) {
     return (
       <Card title={c.slow} className="c12">
@@ -108,7 +106,7 @@ function SlowRequest({ x, chain, lane, now }: { x: IncidentDetail; chain: Incide
       <QueryBlock query={slowest} isEmpty={(d) => d.traces.length === 0} empty={c.slowEmpty}>
         {() => (
           <QueryBlock query={trace}>
-            {(d) => d && <Waterfall spans={d.spans} only={d.slowPath} repeats={d.repeats} totalMs={d.durationMs} selected={picked} slowest={d.slowestSpanId} onSelect={setPicked} />}
+            {(d) => d && <TraceSteps flow={d.flow} totalMs={d.durationMs} onlySlowPath />}
           </QueryBlock>
         )}
       </QueryBlock>
