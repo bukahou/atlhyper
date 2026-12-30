@@ -49,6 +49,8 @@ type Machine struct {
 	CreatedAt           time.Time
 	TokenIssuedAt       time.Time
 	LastSeenAt          time.Time // 最近一次收下它的数据；零值 = 从来没有
+	// MetricsAt 最近一次收下它自己的指标，⛔ 不算日志与应用的；主控起来之后还没有收到过为零值，不存库。刚换上新程序的机器看它证明自己成了
+	MetricsAt time.Time
 	// SilentSince 从什么时候起没有声音（见 silence.go）；零值 = 有声音，或还没到算没有声音的时候
 	SilentSince time.Time
 	lead        string    // 与哪一台一起没有声音的（编号；自己一台时是它自己）
@@ -262,6 +264,15 @@ func (r *registry) seen(id string) {
 		if !m.SilentSince.IsZero() && m.backAt.IsZero() {
 			m.backAt = m.LastSeenAt
 		}
+	}
+}
+
+// seenMetrics 收下的那一批是它自己的指标
+func (r *registry) seenMetrics(id string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if m := r.byID[id]; m != nil {
+		m.MetricsAt = r.now().UTC()
 	}
 }
 

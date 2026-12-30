@@ -53,6 +53,10 @@ type MachineOps interface {
 	Revoke(ctx context.Context, id string) (machines.Machine, error)
 	// SetItemQuiet 机器上的一样东西不提醒，或重新提醒
 	SetItemQuiet(ctx context.Context, id string, item database.MachineItemRef, quiet bool) (machines.Machine, error)
+	// UpdateProgram、UpdateAllPrograms 叫一台、一个集群下面的全部换成主控带着的那一版，一台一台来；SetAutoUpdate 主控升级之后自己换
+	UpdateProgram(ctx context.Context, id, by string) (machines.Machine, error)
+	UpdateAllPrograms(ctx context.Context, clusterID, by string) (int, error)
+	SetAutoUpdate(ctx context.Context, clusterID string, on bool) error
 }
 
 // MachinesHandler 不在 K8s 里的机器
@@ -106,6 +110,9 @@ func (h *MachinesHandler) Get(w http.ResponseWriter, r *http.Request) {
 func hideMaker(r *http.Request, m *model.MachineView) {
 	if !CanSeeOperators(r) {
 		m.CreatedBy = ""
+		if m.Program.Update != nil {
+			m.Program.Update.By = ""
+		}
 	}
 }
 
@@ -172,6 +179,50 @@ func (h *MachinesHandler) Remove(w http.ResponseWriter, r *http.Request) {
 	h.done(w, r)(h.ops.Revoke(r.Context(), r.PathValue("id")))
 }
 
+// UpdateProgram POST /api/v2/machines/{id}/program/update：叫这一台换成主控带着的那一版
+func (h *MachinesHandler) UpdateProgram(w http.ResponseWriter, r *http.Request) {
+	by, _ := middleware.GetActorName(r.Context())
+	h.done(w, r)(h.ops.UpdateProgram(r.Context(), r.PathValue("id"), by))
+}
+
+// UpdateAllPrograms POST /api/v2/machines/programs/update：一个集群下面能换的全部，一台成了再换下一台
+func (h *MachinesHandler) UpdateAllPrograms(w http.ResponseWriter, r *http.Request) {
+	var in model.MachineUpdateAllInput
+	if !decodeMachine(w, r, &in) {
+		return
+	}
+	if in.ClusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 clusterId")
+		return
+	}
+	by, _ := middleware.GetActorName(r.Context())
+	n, err := h.ops.UpdateAllPrograms(r.Context(), in.ClusterID, by)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
+	WriteJSON(w, http.StatusOK, model.MachineUpdateAllResult{Queued: n})
+}
+
+// SetAutoUpdate PUT /api/v2/machines/programs/auto-update
+func (h *MachinesHandler) SetAutoUpdate(w http.ResponseWriter, r *http.Request) {
+	var in model.MachineAutoUpdateInput
+	if !decodeMachine(w, r, &in) {
+		return
+	}
+	if in.ClusterID == "" || in.Enabled == nil {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 clusterId 或 enabled")
+		return
+	}
+	if err := h.ops.SetAutoUpdate(r.Context(), in.ClusterID, *in.Enabled); err != nil {
+		h.fail(w, err)
+		return
+	}
+	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *MachinesHandler) done(w http.ResponseWriter, r *http.Request) func(machines.Machine, error) {
 	return func(m machines.Machine, err error) {
 		if err != nil {
@@ -221,6 +272,8 @@ func (h *MachinesHandler) fail(w http.ResponseWriter, err error) {
 		name(machineTooMany, http.StatusConflict)
 	case errors.Is(err, machines.ErrNoCluster):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这个集群")
+	case errors.Is(err, machines.ErrCannotUpdate), errors.Is(err, machines.ErrNothingToUpdate):
+		WriteViewError(w, http.StatusConflict, CodeCannotUpdate, err.Error())
 	case errors.Is(err, database.ErrMachineItemNotFound):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这台机器上没有这一样")
 	case errors.Is(err, database.ErrMachineNotFound):

@@ -369,6 +369,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/machines/{id}/program/update:
+    parameters:
+    - $ref: '#/components/parameters/MachineId'
+    post:
+      operationId: updateMachineProgram
+      summary: 叫这一台把上面的程序换成主控带着的那一版。同一个集群里前面还有在换的就排着；没有换成的，用着的还是原来那一版
+      x-permission: clusters.manage
+      responses:
+        '204':
+          description: 排上了，到哪一步了在这台机器的 program.update 里
+        '404':
+          description: 没有这台机器
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 现在不能从网页更新（code = cannot_update）：已经是新的、没有在送数据、已经在排在换，或要到那台机器上跑命令
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/machines/programs/update:
+    post:
+      operationId: updateAllMachinePrograms
+      summary: 一个集群下面能换的机器全部换成主控带着的那一版。一台成了再换下一台，有一台没有换成就停下
+      x-permission: clusters.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MachineUpdateAllInput'
+      responses:
+        '200':
+          description: 排上了几台
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineUpdateAllResult'
+        '400':
+          description: 请求体读不懂，或缺少 clusterId
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 没有能从网页更新的（code = cannot_update）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/machines/programs/auto-update:
+    put:
+      operationId: setMachineAutoUpdate
+      summary: 开、关一个集群的自动更新：主控升级之后，机器自己一台一台换，规矩与手点的一样。没有换成的停在那一版。默认关着
+      x-permission: clusters.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MachineAutoUpdateInput'
+      responses:
+        '204':
+          description: 改了
+        '400':
+          description: 请求体读不懂，或缺少 clusterId、enabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这个集群
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/machines/{id}/history:
     parameters:
     - $ref: '#/components/parameters/MachineId'
@@ -10658,7 +10736,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, environment_notice, machine, machine_token, machine_logs, application, preapproved_email, guest_write, password, setup_code, mail_code, session, program, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, environment_notice, machine, machine_token, machine_logs, machine_program, machine_auto_update, application, preapproved_email, guest_write, password, setup_code, mail_code, session, program, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -11205,6 +11283,7 @@ components:
       - login_required
       - session_expired
       - session_replaced
+      - cannot_update
     ChangeKind:
       type: string
       enum:
@@ -12306,7 +12385,7 @@ components:
     MachineView:
       type: object
       additionalProperties: false
-      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, scripts, containers, docker, state, status, lastSeenAt, silentSince, sometimesOff, collect, outdated, switching, oldInstall, officialPrograms, followsChanges, reads, createdAt, createdBy, tokenIssuedAt]
+      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, scripts, containers, docker, state, status, lastSeenAt, silentSince, sometimesOff, collect, outdated, switching, oldInstall, officialPrograms, followsChanges, program, reads, createdAt, createdBy, tokenIssuedAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -12346,6 +12425,8 @@ components:
         oldInstall: { type: boolean, description: 是最早那一版装的：上面还没有脚本、容器、日志这几样，再跑一次命令才有 }
         officialPrograms: { type: boolean, description: 还是早先那种装法：几个官方程序、几个服务。照样能用，再跑一次命令就换成现在的一个程序 }
         followsChanges: { type: boolean, description: 装着现在的程序：改了收什么它自己换上，不用跑命令 }
+        program:
+          $ref: '#/components/schemas/MachineProgram'
         reads:
           type: array
           items:
@@ -12357,7 +12438,7 @@ components:
     MachineList:
       type: object
       additionalProperties: false
-      required: [machines, silent, intake, publicUrl, silentAfterSeconds]
+      required: [machines, silent, intake, publicUrl, silentAfterSeconds, updates]
       properties:
         machines:
           type: array
@@ -12370,6 +12451,83 @@ components:
           description: 这个集群现在接不接得了：ready 可以；station_offline Station 没连着；station_outdated Station 是旧版，要升级；no_telemetry 没有装遥测，没有地方存
         publicUrl: { type: string, description: 主控配置里写着的对外地址；没写为空，命令里用打开网页的那个 }
         silentAfterSeconds: { type: integer }
+        updates:
+          $ref: '#/components/schemas/MachineUpdates'
+    MachineProgram:
+      type: object
+      additionalProperties: false
+      description: 一台机器上的程序：是哪一版、要不要更新、更新到哪一步了
+      required: [version, state, why, canUpdate, update]
+      properties:
+        version: { type: string, description: 早先的几个官方程序、还没有说过的为空 }
+        state:
+          type: string
+          enum: [current, web, by_command, newer, unknown]
+          description: 与主控带着的比：current 就是那一版；web 旧了，能从网页更新；by_command 旧了，要到那台机器上跑命令；newer 比主控带着的还新；unknown 说不出新旧（还没有说过，或有一边是本地构建的）
+        why:
+          type: string
+          enum: ['', unsigned, no_updater, turned_off]
+          description: by_command 时为什么：unsigned 主控这一版没有签名；no_updater 装的时候还没有负责换程序的那个服务，再跑一次命令就有了；turned_off 安装时关掉了。别的为空
+        canUpdate: { type: boolean, description: 现在点得了：能从网页更新、在送数据、没有在排在换 }
+        update:
+          nullable: true
+          description: 最近的一次；从来没有过为 null
+          allOf:
+          - $ref: '#/components/schemas/MachineUpdate'
+    MachineUpdate:
+      type: object
+      additionalProperties: false
+      required: [version, from, phase, reason, by, auto, askedAt, phaseAt]
+      properties:
+        version: { type: string }
+        from: { type: string }
+        phase:
+          type: string
+          enum: [queued, asked, downloading, replacing, done, failed]
+          description: queued 等前面的；asked 等它来问（一分钟一次）；downloading 在下载；replacing 换上了，正在看成不成；done 换好了；failed 没有换成，用着的还是原来那一版
+        reason:
+          type: string
+          enum: ['', download, no_space, unsigned, signature, older, platform, damaged, unproven, updater_silent, replace, exited, not_reaching, interrupted, no_answer]
+          description: 没有换成时为什么，别的为空。download 下载不下来；no_space 磁盘不够；unsigned 没有签名；signature 签名对不上；older 不比装着的新；platform 不是给这种机器的；damaged 与校验和对不上；unproven 装着的说不出自己是什么时候的；updater_silent 负责换的那个服务没有动；replace 换上去的那一下没有做成；exited 新的起来就退出了；not_reaching 新的在时限内没有把指标送到；interrupted 换到一半机器停了；no_answer 等不到那台机器说怎样了
+        by: { type: string, description: 谁点的；自动的、看不了「谁做的」的人为空 }
+        auto: { type: boolean }
+        askedAt: { type: string, format: date-time }
+        phaseAt: { type: string, format: date-time }
+    MachineUpdates:
+      type: object
+      additionalProperties: false
+      description: 一个集群里各台机器上的程序怎样更新
+      required: [carried, signed, builtAt, auto, updatable, running, stoppedBy]
+      properties:
+        carried: { type: string, description: 主控带着的是哪一版；没有带着的为空 }
+        signed: { type: boolean, description: 签过名，能从网页更新 }
+        builtAt: { type: string, format: date-time, nullable: true, description: 那一版是什么时候的；本地构建的说不出，为 null }
+        auto: { type: boolean, description: 主控升级之后，机器自己一台一台换 }
+        updatable: { type: integer, description: 现在点「全部」会排上几台 }
+        running: { type: integer, description: 在排、在换的几台 }
+        stoppedBy:
+          type: array
+          items: { type: string }
+          description: 换成现在这一版没有换成的几台（名字）：后面的没有接着换，自动更新也停在这一版
+    MachineUpdateAllInput:
+      type: object
+      additionalProperties: false
+      required: [clusterId]
+      properties:
+        clusterId: { type: string }
+    MachineUpdateAllResult:
+      type: object
+      additionalProperties: false
+      required: [queued]
+      properties:
+        queued: { type: integer }
+    MachineAutoUpdateInput:
+      type: object
+      additionalProperties: false
+      required: [clusterId, enabled]
+      properties:
+        clusterId: { type: string }
+        enabled: { type: boolean }
     MachineIssued:
       type: object
       additionalProperties: false

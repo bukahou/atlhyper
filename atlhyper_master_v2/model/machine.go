@@ -59,6 +59,8 @@ type MachineView struct {
 	OfficialPrograms bool `json:"officialPrograms"`
 	// FollowsChanges 装着现在的程序：改了收什么它自己换上
 	FollowsChanges bool `json:"followsChanges"`
+	// Program 上面的程序是哪一版，要不要更新
+	Program MachineProgram `json:"program"`
 	// Reads 要收的各样，那台机器上现在读不读得了（早先那种装法的，是装的时候）；从来没有送回来过时是空的
 	Reads []MachineRead `json:"reads"`
 
@@ -75,6 +77,8 @@ type MachineList struct {
 	// PublicURL 主控配置里写着的对外地址；没写为空，命令里用打开网页的那个
 	PublicURL          string `json:"publicUrl"`
 	SilentAfterSeconds int    `json:"silentAfterSeconds"` // 多久没有数据算没有声音
+	// Updates 这个集群里各台机器上的程序怎样更新
+	Updates MachineUpdates `json:"updates"`
 }
 
 // MachineIssued 登记一台、换一枚令牌的结果

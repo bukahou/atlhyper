@@ -17,18 +17,20 @@ import (
 	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model_v3/machine"
 )
 
 // 不在 K8s 里的机器来的几处：安装脚本，与装好之后送数据、要配置、问收到没有。
 //
 //	GET  /machines/install.sh  安装脚本；不用登录，里面没有凭证，也没有这一套的信息
 //	GET  /machines/atlhyper-agent-linux-amd64.gz（-arm64.gz）  机器上跑的程序；同样不用登录
+//	GET  /machines/atlhyper-agent-linux-amd64.release（-arm64.release）  它的发布说明：哪一版、校验和、签名
 //	POST /ingest/v1/metrics    送指标（OTLP/HTTP）；/ingest/v1/logs 送日志
 //	POST /ingest/apps/v1/traces（/metrics、/logs）  那台机器上的应用送给本机采集器的，由它转来
 //	GET  /ingest/v1/plan       这台机器上收什么（安装脚本据此给权限，机器上的 Agent 隔一会儿来看一次）
 //	GET  /ingest/v1/config     早先装着官方采集器的机器要的配置；part=docker 是看 Docker 的那一份，part=apps 是收应用的那一份（part=apps-docker 另开在 Docker 的网桥上），without=journal 是读不了系统日志时的
 //	POST /ingest/v1/installed  机器上现在怎样：照哪一份收的、哪些读不了、程序是哪一版
-//	GET  /ingest/v1/status     令牌是哪一台的、Station 在不在取、收到过没有（安装脚本用）
+//	GET  /ingest/v1/status     令牌是哪一台的、Station 在不在取、什么时候收到过（安装脚本用；刚换上新程序的 Agent 看自己的指标到没到）
 //
 // 除了脚本与程序，都凭这台机器自己的令牌，只能送、只看得到它自己的这几样。给网页与接口用的中间件一样都不经过：
 //
@@ -58,6 +60,8 @@ type MachineDoorConfig struct {
 	ClientIPHeader string
 	// ProgramPath 一种架构的程序放在哪；没有给用主控带着的
 	ProgramPath func(arch string) string
+	// ReleasePath 它的发布说明放在哪；没有给用主控带着的
+	ReleasePath func(arch string) string
 }
 
 var machineDoorLog = logger.Module("MachineDoor")
@@ -84,6 +88,9 @@ func newMachineDoor(cfg MachineDoorConfig) http.Handler {
 	if cfg.ProgramPath == nil {
 		cfg.ProgramPath = machines.Programs.Path
 	}
+	if cfg.ReleasePath == nil {
+		cfg.ReleasePath = machines.Programs.ReleasePath
+	}
 	d := &machineDoor{machines: cfg.Machines, perMachine: httprate.NewRateLimiter(ingestPerMachine, time.Minute)}
 	bySource := func(perMinute int) func(http.Handler) http.Handler {
 		return httprate.Limit(perMinute, time.Minute, httprate.WithKeyFuncs(func(r *http.Request) (string, error) {
@@ -106,7 +113,8 @@ func newMachineDoor(cfg MachineDoorConfig) http.Handler {
 	mux.Handle(machines.IngestPrefix+"/", bySource(ingestPerSource)(ingest))
 	mux.Handle("GET "+installScriptPath, bySource(scriptPerSource)(http.HandlerFunc(installScript)))
 	for _, arch := range machines.ProgramArchs {
-		mux.Handle("GET /machines/"+machines.ProgramFile(arch), bySource(scriptPerSource)(downloadProgram(cfg.ProgramPath(arch))))
+		mux.Handle("GET "+machine.ProgramsPath+machine.ProgramFile(arch), bySource(scriptPerSource)(download(cfg.ProgramPath(arch), "application/gzip")))
+		mux.Handle("GET "+machine.ProgramsPath+machine.ReleaseFile(arch), bySource(scriptPerSource)(download(cfg.ReleasePath(arch), "text/plain; charset=utf-8")))
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -205,12 +213,14 @@ func (d *machineDoor) status(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	received := "never"
-	if !m.LastSeenAt.IsZero() {
-		received = strconv.FormatInt(m.LastSeenAt.Unix(), 10)
+	at := func(t time.Time) string {
+		if t.IsZero() {
+			return "never"
+		}
+		return strconv.FormatInt(t.Unix(), 10)
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	fmt.Fprintf(w, "machine=%s\nstation=%t\nreceived=%s\n", m.Name, d.machines.StationReady(m.ClusterID), received)
+	fmt.Fprintf(w, "machine=%s\nstation=%t\nreceived=%s\nmetrics=%s\n", m.Name, d.machines.StationReady(m.ClusterID), at(m.LastSeenAt), at(m.MetricsAt))
 }
 
 // installScript 安装脚本
@@ -222,18 +232,18 @@ func installScript(w http.ResponseWriter, _ *http.Request) {
 // downloadTime 下载程序最多给多久：几十 MB，网关平常的写时限在慢的线路上不够
 const downloadTime = 15 * time.Minute
 
-// downloadProgram 机器上跑的程序，压缩着；可以接着上次断的地方下载
-func downloadProgram(file string) http.HandlerFunc {
+// download 机器上跑的程序（压缩着，可以接着上次断的地方下载）与它的发布说明
+func download(file, contentType string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		f, err := os.Open(file)
 		if err != nil {
-			machineDoorLog.Warn("有机器来要程序，这个主控没有带", "file", file, "err", err)
+			machineDoorLog.Warn("有机器来下载，这个主控没有带", "file", file, "err", err)
 			http.Error(w, "this AtlHyper does not carry the program for machines", http.StatusNotFound)
 			return
 		}
 		defer f.Close()
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(downloadTime)) // 不支持时按网关的
-		w.Header().Set("Content-Type", "application/gzip")
+		w.Header().Set("Content-Type", contentType)
 		http.ServeContent(w, r, "", time.Time{}, f)
 	}
 }

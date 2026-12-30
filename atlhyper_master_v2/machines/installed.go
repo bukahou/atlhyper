@@ -31,6 +31,11 @@ type Installed struct {
 	// Program 装着的 Agent 是哪一版；早先那种装法（几个官方程序、几个服务）的为空
 	Program string `json:"program,omitempty"`
 	Arch    string `json:"arch,omitempty"`
+	// Built 那一版的时刻（秒数）；说不出的为 0。Updater 能不能从网页更新；没有写的是装的时候还没有这一样
+	Built   int64           `json:"built,omitempty"`
+	Updater machine.Updater `json:"updater,omitempty"`
+	// Update 主控要的那一次更新到哪一步了：另记在 updates 里，不在这一份里存
+	Update machine.UpdateReport `json:"-"`
 	// Rerun 要在那台机器上再跑一次命令，见 machine.Report
 	Rerun  bool        `json:"rerun,omitempty"`
 	At     time.Time   `json:"at"`
@@ -80,6 +85,16 @@ func parseInstalled(text string, wanted Collect, now time.Time) (Installed, erro
 			} else {
 				out.Arch = value
 			}
+		case "built":
+			if seconds, err := strconv.ParseInt(value, 10, 64); err == nil && seconds > 0 {
+				out.Built = seconds
+			}
+		case "updater":
+			if updater := machine.Updater(value); updater == machine.UpdaterReady || updater == machine.UpdaterOff {
+				out.Updater = updater
+			}
+		case "update":
+			out.Update, _ = machine.ParseUpdateReport(value)
 		case "rerun":
 			out.Rerun = value == "true"
 		case "timers":

@@ -29,7 +29,7 @@ func (oneCluster) NodeNames(context.Context, string) ([]string, bool, error) { r
 func TestMachineData_EndToEnd(t *testing.T) {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
-	svc, err := machines.NewMachineService(t.Context(), db.Machine, db.MachineItem, oneCluster{}, nil)
+	svc, err := machines.NewMachineService(t.Context(), db.Machine, db.MachineItem, db.MachineUpdate, oneCluster{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

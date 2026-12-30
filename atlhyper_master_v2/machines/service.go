@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
+	"AtlHyper/atlhyper_master_v2/machines/updates"
 	"AtlHyper/model_v3/agentproto"
 )
 
@@ -26,13 +27,15 @@ type Service struct {
 	containers *containers.Book
 	drops      drops
 	apps       apps
+	updates    *updates.Book
+	programs   *programStore
 	now        func() time.Time
 	cancel     context.CancelFunc
 	done       chan struct{}
 }
 
 // NewMachineService 读回登记着的机器；读不出来时返回错误
-func NewMachineService(ctx context.Context, repo database.MachineRepository, items database.MachineItemRepository, clusters Clusters, now func() time.Time) (*Service, error) {
+func NewMachineService(ctx context.Context, repo database.MachineRepository, items database.MachineItemRepository, updating database.MachineUpdateRepository, clusters Clusters, now func() time.Time) (*Service, error) {
 	if now == nil {
 		now = time.Now
 	}
@@ -44,9 +47,10 @@ func NewMachineService(ctx context.Context, repo database.MachineRepository, ite
 	if err := reg.load(ctx); err != nil {
 		return nil, err
 	}
-	s := &Service{registry: reg, now: now, intake: &intake{registry: reg, relay: newRelay(now), bootID: bootID}}
+	s := &Service{registry: reg, now: now, programs: Programs, intake: &intake{registry: reg, relay: newRelay(now), bootID: bootID}}
 	s.scripts, s.containers = scripts.NewBook(items, s, now), containers.NewBook(items, s, now)
-	if err := errors.Join(s.scripts.Load(ctx), s.containers.Load(ctx)); err != nil {
+	s.updates = updates.NewBook(updating, fleet{s}, now)
+	if err := errors.Join(s.scripts.Load(ctx), s.containers.Load(ctx), s.updates.Load(ctx)); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -67,6 +71,7 @@ func (s *Service) Start() {
 				return
 			case <-judge.C:
 				s.judgeSilences(ctx)
+				s.updates.Step(ctx)
 			case <-save.C:
 				s.save(ctx)
 			}
@@ -142,6 +147,7 @@ func (s *Service) Revoke(ctx context.Context, id string) (Machine, error) {
 		s.scripts.ForgetMachine(id)
 		s.containers.ForgetMachine(id)
 		s.silences.forget(id)
+		s.updates.ForgetMachine(id)
 	}
 	return m, err
 }
@@ -165,7 +171,7 @@ func (s *Service) StationReady(clusterID string) bool {
 // CollectPlan 这台机器上收什么，给安装脚本与机器上的 Agent 看
 func (s *Service) CollectPlan(m Machine) string {
 	plan := m.Collect.plan()
-	plan.Program = Programs.Version()
+	plan.Program, plan.Update = s.programs.Version(), s.updates.Wanted(m.ID)
 	return plan.Encode()
 }
 
@@ -180,7 +186,10 @@ func (s *Service) NoteInstalled(ctx context.Context, m Machine, report string) e
 	if err != nil {
 		return err
 	}
-	return s.registry.setInstalled(ctx, m.ID, installed)
+	if err := s.registry.setInstalled(ctx, m.ID, installed); err != nil {
+		return err
+	}
+	return s.updates.Report(ctx, m.ID, installed.Update)
 }
 
 // ==================== Station 来（主控给 Station 的口） ====================

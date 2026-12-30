@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/machines/items/itemstest"
+	"AtlHyper/atlhyper_master_v2/machines/updates/updatestest"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/machine"
 )
@@ -35,7 +36,7 @@ func openMachineRepo(t *testing.T) database.MachineRepository {
 
 func newService(t *testing.T, repo database.MachineRepository) *Service {
 	t.Helper()
-	s, err := NewMachineService(t.Context(), repo, &itemstest.Memory{}, fakeClusters{}, nil)
+	s, err := NewMachineService(t.Context(), repo, &itemstest.Memory{}, &updatestest.Memory{}, fakeClusters{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,10 +184,20 @@ func TestReceive(t *testing.T) {
 		if got := s.Receive(t.Context(), m, upload("stored")); got != UploadStored {
 			t.Errorf("存下了：%v", got)
 		}
-		if now, _ := s.Get(m.ID); !now.LastSeenAt.Equal(time.Now()) {
-			t.Errorf("最近一次收到：%v", now.LastSeenAt)
+		now, _ := s.Get(m.ID)
+		if !now.LastSeenAt.Equal(time.Now()) || !now.MetricsAt.Equal(time.Now()) {
+			t.Errorf("最近一次收到：%v，指标 %v", now.LastSeenAt, now.MetricsAt)
 		}
-		last := (*taken)[len(*taken)-1]
+		time.Sleep(time.Minute)
+		logs := upload("stored")
+		logs.Signal = agentproto.SignalLogs
+		if got := s.Receive(t.Context(), m, logs); got != UploadStored {
+			t.Errorf("日志：%v", got)
+		}
+		if after, _ := s.Get(m.ID); !after.LastSeenAt.Equal(time.Now()) || !after.MetricsAt.Equal(now.MetricsAt) {
+			t.Errorf("收到日志算成了收到指标：%v", after.MetricsAt)
+		}
+		last := (*taken)[len(*taken)-2]
 		if last.MachineID != m.ID || last.MachineName != "backup-01" || last.Signal != agentproto.SignalMetrics || last.ContentEncoding != "gzip" || string(last.Body) != "stored" {
 			t.Errorf("交给 Station 的：%+v", last)
 		}

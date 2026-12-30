@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
+	"AtlHyper/atlhyper_master_v2/machines/updates"
 	"AtlHyper/atlhyper_master_v2/model"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
@@ -21,6 +22,10 @@ import (
 var machineNow = time.Date(2026, 12, 29, 6, 0, 0, 0, time.UTC)
 
 type fakeRegistry struct {
+	carried  machines.Carried
+	updates  map[string]updates.Update
+	auto     bool
+	stopped  []string
 	machines []machines.Machine
 	ready    bool
 	last     map[string]*metrics.NodeMetrics
@@ -45,6 +50,23 @@ func (f *fakeRegistry) Get(id string) (machines.Machine, bool) {
 	return machines.Machine{}, false
 }
 func (f *fakeRegistry) StationReady(string) bool { return f.ready }
+
+func (f *fakeRegistry) CompareProgram(m machines.Machine) (machines.ProgramState, machines.ProgramWhy) {
+	if m.Installed == nil {
+		return machines.ProgramUnknown, ""
+	}
+	return machines.ProgramWeb, ""
+}
+func (f *fakeRegistry) CanUpdate(m machines.Machine) bool { return m.Installed != nil }
+func (f *fakeRegistry) CarriedProgram() (machines.Carried, bool) {
+	return f.carried, f.carried.Version != ""
+}
+func (f *fakeRegistry) LatestUpdate(m machines.Machine) (updates.Update, bool) {
+	u, ok := f.updates[m.ID]
+	return u, ok
+}
+func (f *fakeRegistry) AutoUpdate(string) bool           { return f.auto }
+func (f *fakeRegistry) UpdatesStoppedAt(string) []string { return f.stopped }
 func (f *fakeRegistry) Silences(context.Context, string, int) ([]database.MachineSilence, error) {
 	return f.silences, nil
 }

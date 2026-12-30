@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/machines/items/itemstest"
+	"AtlHyper/atlhyper_master_v2/machines/updates/updatestest"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/machine"
@@ -43,7 +44,7 @@ func newSilenceRig(t *testing.T, names ...string) *silenceRig {
 }
 
 func (r *silenceRig) restart() {
-	s, err := NewMachineService(r.t.Context(), r.repo, &r.items, fakeClusters{}, func() time.Time { return r.now })
+	s, err := NewMachineService(r.t.Context(), r.repo, &r.items, &updatestest.Memory{}, fakeClusters{}, func() time.Time { return r.now })
 	if err != nil {
 		r.t.Fatal(err)
 	}

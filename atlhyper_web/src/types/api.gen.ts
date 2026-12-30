@@ -183,6 +183,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/machines/{id}/program/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 叫这一台把上面的程序换成主控带着的那一版。同一个集群里前面还有在换的就排着；没有换成的，用着的还是原来那一版 */
+        post: operations["updateMachineProgram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/machines/programs/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 一个集群下面能换的机器全部换成主控带着的那一版。一台成了再换下一台，有一台没有换成就停下 */
+        post: operations["updateAllMachinePrograms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/machines/programs/auto-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 开、关一个集群的自动更新：主控升级之后，机器自己一台一台换，规矩与手点的一样。没有换成的停在那一版。默认关着 */
+        put: operations["setMachineAutoUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/machines/{id}/history": {
         parameters: {
             query?: never;
@@ -4376,7 +4429,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "environment_notice" | "machine" | "machine_token" | "machine_logs" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "mail_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "environment_notice" | "machine" | "machine_token" | "machine_logs" | "machine_program" | "machine_auto_update" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "mail_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -4622,7 +4675,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "mail_code_invalid" | "mail_not_configured" | "mail_server_deployed" | "password_proof_changed" | "email_already_set" | "reauth_required" | "member_protected" | "last_admin" | "email_taken" | "username_taken" | "setup_codes_kept" | "sessions_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "mail_code_invalid" | "mail_not_configured" | "mail_server_deployed" | "password_proof_changed" | "email_already_set" | "reauth_required" | "member_protected" | "last_admin" | "email_taken" | "username_taken" | "setup_codes_kept" | "sessions_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced" | "cannot_update";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -5435,6 +5488,7 @@ export interface components {
             officialPrograms: boolean;
             /** @description 装着现在的程序：改了收什么它自己换上，不用跑命令 */
             followsChanges: boolean;
+            program: components["schemas"]["MachineProgram"];
             /** @description 要收的各样，那台机器上现在读不读得了（早先那种装法的，是装的时候）；从来没有送回来过时是空的 */
             reads: components["schemas"]["MachineRead"][];
             /** Format: date-time */
@@ -5456,6 +5510,77 @@ export interface components {
             /** @description 主控配置里写着的对外地址；没写为空，命令里用打开网页的那个 */
             publicUrl: string;
             silentAfterSeconds: number;
+            updates: components["schemas"]["MachineUpdates"];
+        };
+        /** @description 一台机器上的程序：是哪一版、要不要更新、更新到哪一步了 */
+        MachineProgram: {
+            /** @description 早先的几个官方程序、还没有说过的为空 */
+            version: string;
+            /**
+             * @description 与主控带着的比：current 就是那一版；web 旧了，能从网页更新；by_command 旧了，要到那台机器上跑命令；newer 比主控带着的还新；unknown 说不出新旧（还没有说过，或有一边是本地构建的）
+             * @enum {string}
+             */
+            state: "current" | "web" | "by_command" | "newer" | "unknown";
+            /**
+             * @description by_command 时为什么：unsigned 主控这一版没有签名；no_updater 装的时候还没有负责换程序的那个服务，再跑一次命令就有了；turned_off 安装时关掉了。别的为空
+             * @enum {string}
+             */
+            why: "" | "unsigned" | "no_updater" | "turned_off";
+            /** @description 现在点得了：能从网页更新、在送数据、没有在排在换 */
+            canUpdate: boolean;
+            /** @description 最近的一次；从来没有过为 null */
+            update: components["schemas"]["MachineUpdate"] | null;
+        };
+        MachineUpdate: {
+            version: string;
+            from: string;
+            /**
+             * @description queued 等前面的；asked 等它来问（一分钟一次）；downloading 在下载；replacing 换上了，正在看成不成；done 换好了；failed 没有换成，用着的还是原来那一版
+             * @enum {string}
+             */
+            phase: "queued" | "asked" | "downloading" | "replacing" | "done" | "failed";
+            /**
+             * @description 没有换成时为什么，别的为空。download 下载不下来；no_space 磁盘不够；unsigned 没有签名；signature 签名对不上；older 不比装着的新；platform 不是给这种机器的；damaged 与校验和对不上；unproven 装着的说不出自己是什么时候的；updater_silent 负责换的那个服务没有动；replace 换上去的那一下没有做成；exited 新的起来就退出了；not_reaching 新的在时限内没有把指标送到；interrupted 换到一半机器停了；no_answer 等不到那台机器说怎样了
+             * @enum {string}
+             */
+            reason: "" | "download" | "no_space" | "unsigned" | "signature" | "older" | "platform" | "damaged" | "unproven" | "updater_silent" | "replace" | "exited" | "not_reaching" | "interrupted" | "no_answer";
+            /** @description 谁点的；自动的、看不了「谁做的」的人为空 */
+            by: string;
+            auto: boolean;
+            /** Format: date-time */
+            askedAt: string;
+            /** Format: date-time */
+            phaseAt: string;
+        };
+        /** @description 一个集群里各台机器上的程序怎样更新 */
+        MachineUpdates: {
+            /** @description 主控带着的是哪一版；没有带着的为空 */
+            carried: string;
+            /** @description 签过名，能从网页更新 */
+            signed: boolean;
+            /**
+             * Format: date-time
+             * @description 那一版是什么时候的；本地构建的说不出，为 null
+             */
+            builtAt: string | null;
+            /** @description 主控升级之后，机器自己一台一台换 */
+            auto: boolean;
+            /** @description 现在点「全部」会排上几台 */
+            updatable: number;
+            /** @description 在排、在换的几台 */
+            running: number;
+            /** @description 换成现在这一版没有换成的几台（名字）：后面的没有接着换，自动更新也停在这一版 */
+            stoppedBy: string[];
+        };
+        MachineUpdateAllInput: {
+            clusterId: string;
+        };
+        MachineUpdateAllResult: {
+            queued: number;
+        };
+        MachineAutoUpdateInput: {
+            clusterId: string;
+            enabled: boolean;
         };
         MachineIssued: {
             machine: components["schemas"]["MachineView"];
@@ -15608,6 +15733,126 @@ export interface operations {
                 };
             };
             /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateMachineProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 排上了，到哪一步了在这台机器的 program.update 里 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 现在不能从网页更新（code = cannot_update）：已经是新的、没有在送数据、已经在排在换，或要到那台机器上跑命令 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateAllMachinePrograms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineUpdateAllInput"];
+            };
+        };
+        responses: {
+            /** @description 排上了几台 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineUpdateAllResult"];
+                };
+            };
+            /** @description 请求体读不懂，或缺少 clusterId */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有能从网页更新的（code = cannot_update） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    setMachineAutoUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineAutoUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description 改了 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 请求体读不懂，或缺少 clusterId、enabled */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个集群 */
             404: {
                 headers: {
                     [name: string]: unknown;

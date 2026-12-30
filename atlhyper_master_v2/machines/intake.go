@@ -99,6 +99,9 @@ func (in *intake) receive(ctx context.Context, m Machine, up Upload) UploadResul
 	switch outcome {
 	case agentproto.OutcomeStored:
 		in.registry.seen(m.ID)
+		if up.Signal == agentproto.SignalMetrics {
+			in.registry.seenMetrics(m.ID)
+		}
 		return UploadStored
 	case agentproto.OutcomeRefused:
 		log.Warn("机器送来的一批 Station 的采集器不收，已让它丢掉", "cluster", m.ClusterID, "machine", m.Name, "signal", up.Signal, "bytes", len(body))

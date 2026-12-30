@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
+	"AtlHyper/atlhyper_master_v2/machines/updates"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
@@ -31,6 +32,13 @@ type MachineRegistry interface {
 	Containers(m machines.Machine) (list []containers.Container, at time.Time, fresh bool)
 	LogDrop(m machines.Machine) *machine.LogDrop
 	AppDrops(m machines.Machine) []machine.AppDrop
+
+	CompareProgram(m machines.Machine) (machines.ProgramState, machines.ProgramWhy)
+	CanUpdate(m machines.Machine) bool
+	CarriedProgram() (machines.Carried, bool)
+	LatestUpdate(m machines.Machine) (updates.Update, bool)
+	AutoUpdate(clusterID string) bool
+	UpdatesStoppedAt(clusterID string) []string
 }
 
 // MachineDeps MachineQuery 要的
@@ -76,6 +84,7 @@ func (q *MachineQuery) ListMachines(ctx context.Context, clusterID string) (*mod
 		}
 		out.Machines = append(out.Machines, view)
 	}
+	out.Updates = q.updates(clusterID, out.Machines)
 	return out, nil
 }
 
@@ -118,6 +127,7 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 		CreatedAt: stampOf(m.CreatedAt), CreatedBy: m.CreatedBy, TokenIssuedAt: stampOf(m.TokenIssuedAt)}
 	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files, Apps: m.Collect.Apps}, m.Outdated(), readsOf(m.Installed)
 	view.OldInstall, view.Switching, view.OfficialPrograms, view.FollowsChanges = m.InstalledByOlder(), m.Switching(), m.OfficialPrograms(), m.FollowsChanges()
+	view.Program = q.program(m)
 	if !m.LastSeenAt.IsZero() {
 		view.LastSeenAt = optionalStamp(&m.LastSeenAt)
 	}
