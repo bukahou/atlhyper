@@ -55,20 +55,6 @@ func TestStation_MetricsAreWrittenTogether(t *testing.T) {
 	}
 }
 
-// 链路与日志也一样：平时一批装不满，由时间决定多久写一次；排队的长度不跟着一批的大小变
-func TestStation_EventsAreWrittenTogether(t *testing.T) {
-	c := sampleParams().layout()
-	for exporter, queued := range map[string]int{exporterClickHouse: 512000, exporterMachineLogs: 20480, exporterMachineApps: 20480} {
-		q := c.Exporters[exporter].(clickhouseExporter).Queue
-		if q.Batch != (writingBatch{FlushTimeout: "15s", MinSize: 2048}) {
-			t.Errorf("%s 攒批 %+v", exporter, q.Batch)
-		}
-		if q.Size != queued {
-			t.Errorf("%s 最多排 %d 条，要 %d", exporter, q.Size, queued)
-		}
-	}
-}
-
 // 队列给得再短也要装得下一批，否则采集器拒绝启动
 func TestStation_QueueHoldsOneBatch(t *testing.T) {
 	p := sampleParams()

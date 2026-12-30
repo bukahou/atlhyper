@@ -17,7 +17,7 @@ const (
 	// 至少 silentFor：Agent 半分钟查一次，各服务送链路也不是同一刻，差几秒说明不了什么
 	silentCalls = 10
 	silentFor   = 30 * time.Second
-	// storedWithin 一个请求从发生到写进库不超过这么久：应用的 SDK 攒 5 秒，采集器再攒 15 秒
+	// storedWithin 一个请求从发生到写进库不超过这么久：应用的 SDK 与采集器各攒几秒再送
 	storedWithin = 30 * time.Second
 	// arrivesWithin 从发生到查得到：再加上 Agent 半分钟才查一次
 	arrivesWithin = storedWithin + 30*time.Second

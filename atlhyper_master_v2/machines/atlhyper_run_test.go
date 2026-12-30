@@ -281,6 +281,39 @@ func TestAtlhyperRun_Killed(t *testing.T) {
 	})
 }
 
+// 转告之后命令马上就结束了、还没来得及再等它：退出码仍是命令自己的，不是信号的号。
+// 让转告慢一拍，命令就一定先结束
+func TestAtlhyperRun_EndsAtOnceWhenKilled(t *testing.T) {
+	eachShell(t, func(t *testing.T, n *noted) {
+		script, err := os.ReadFile(n.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		slow := strings.Replace(string(script), `2>/dev/null" "$_ar_signal"`, `2>/dev/null; sleep 0.2" "$_ar_signal"`, 1)
+		if slow == string(script) {
+			t.Fatal("脚本里转告信号的那一句换了写法")
+		}
+		if err := os.WriteFile(n.path, []byte(slow), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cmd := n.command("job", "--", "sh", "-c", "trap 'kill $!; exit 9' HUP; sleep 30 >/dev/null 2>&1 & echo $$; wait")
+		var out safeBuffer
+		cmd.Stdout = &out
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		waitUntil(t, "脚本起来", func() bool { return strings.HasSuffix(out.String(), "\n") })
+		time.Sleep(50 * time.Millisecond) // 等它自己的 trap 装好
+		if err := cmd.Process.Signal(syscall.SIGHUP); err != nil {
+			t.Fatal(err)
+		}
+		_ = cmd.Wait()
+		if got := cmd.ProcessState.ExitCode(); got != 9 || n.exitCode("job") != 9 {
+			t.Errorf("退出码 %d，记下 %d，要 9", got, n.exitCode("job"))
+		}
+	})
+}
+
 // 在终端里手工试：输入送得到脚本，Ctrl-C 按不加它时一样结束脚本，也记得下来
 func TestAtlhyperRun_Terminal(t *testing.T) {
 	if _, err := exec.LookPath("script"); err != nil {
