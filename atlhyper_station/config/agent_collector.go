@@ -23,8 +23,12 @@ type agentCollectorEnv struct {
 	PodUID       string `env:"POD_UID,required,notEmpty"`
 
 	// 节点指标、kubelet 的用量、容器日志，至少有一样
-	NodeExporterAddress   string `env:"AGENT_NODE_EXPORTER_ADDRESS"`   // 去哪抓 node-exporter，主机:端口；没有可抓的、只收日志时不写
-	NodeExporterContainer string `env:"AGENT_NODE_EXPORTER_CONTAINER"` // node-exporter 是这个 Pod 里的哪个容器；用机器上已有的那一个时不写
+	// 自己读这台机器：它的 /proc、/sys 与根目录挂在哪，三个一起给。改抓机器上已有的 node-exporter 时不写这三个，写它的地址；都不写 = 不采
+	NodeProc              string `env:"AGENT_NODE_PROC"`
+	NodeSys               string `env:"AGENT_NODE_SYS"`
+	NodeRoot              string `env:"AGENT_NODE_ROOT"`
+	NodeExporterAddress   string `env:"AGENT_NODE_EXPORTER_ADDRESS"`   // 去哪抓已有的 node-exporter，主机:端口
+	NodeExporterContainer string `env:"AGENT_NODE_EXPORTER_CONTAINER"` // 给出节点指标的是这个 Pod 里的哪个容器：自己读时是自己；用机器上已有的那一个时不写
 	// 本机 kubelet 的端口，一般是 10250；不写 = 不采 Pod、容器与存储卷的用量（由 Station 去抓的那种装法）。
 	// 采的话要写 NODE_IP，还要给采集器一个能读 nodes/stats 与 nodes/metrics 的账号
 	KubeletPort uint16 `env:"AGENT_KUBELET_PORT"`
@@ -47,8 +51,10 @@ type agentCollectorEnv struct {
 func LoadAgentCollectorParams() (collectorconfig.AgentParams, error) {
 	cfg, err := env.ParseAs[agentCollectorEnv]()
 	problems := []error{envkeys.Named(err, agentCollectorEnv{})}
-	if cfg.NodeExporterAddress == "" && cfg.KubeletPort == 0 && len(cfg.LogNamespaces) == 0 {
-		problems = append(problems, errors.New("AGENT_NODE_EXPORTER_ADDRESS（去哪抓 node-exporter，主机:端口）、AGENT_KUBELET_PORT（本机 kubelet 的端口）"+
+	files := collectorconfig.NodeFiles{Proc: cfg.NodeProc, Sys: cfg.NodeSys, Root: cfg.NodeRoot}
+	if files == (collectorconfig.NodeFiles{}) && cfg.NodeExporterAddress == "" && cfg.KubeletPort == 0 && len(cfg.LogNamespaces) == 0 {
+		problems = append(problems, errors.New("AGENT_NODE_PROC、AGENT_NODE_SYS、AGENT_NODE_ROOT（这台机器的 /proc、/sys 与根目录挂在哪）、"+
+			"AGENT_NODE_EXPORTER_ADDRESS（去哪抓 node-exporter，主机:端口）、AGENT_KUBELET_PORT（本机 kubelet 的端口）"+
 			"与 AGENT_LOG_NAMESPACES（收哪些命名空间的容器日志，逗号分隔）都没有配：至少要有一样"))
 	}
 	if cfg.KubeletPort != 0 && cfg.NodeIP == "" {
@@ -66,7 +72,7 @@ func LoadAgentCollectorParams() (collectorconfig.AgentParams, error) {
 	}
 	return collectorconfig.AgentParams{
 		NodeName:       cfg.NodeName,
-		NodeExporter:   collectorconfig.NodeExporterParams{Address: cfg.NodeExporterAddress, Container: cfg.NodeExporterContainer},
+		NodeExporter:   collectorconfig.NodeExporterParams{Files: files, Address: cfg.NodeExporterAddress, Container: cfg.NodeExporterContainer},
 		Kubelet:        kubelet,
 		Logs:           collectorconfig.LogParams{Namespaces: cfg.LogNamespaces, PositionDir: cfg.LogPositionDir},
 		Pod:            collectorconfig.PodParams{Name: cfg.PodName, Namespace: cfg.PodNamespace, UID: cfg.PodUID},

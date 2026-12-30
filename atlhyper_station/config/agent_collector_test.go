@@ -51,6 +51,18 @@ func TestLoadAgentCollectorParams(t *testing.T) {
 	}
 }
 
+// 自己读这台机器：三个目录一起给
+func TestLoadAgentCollectorParams_ReadsTheNodeItself(t *testing.T) {
+	files := map[string]string{"AGENT_NODE_EXPORTER_ADDRESS": "", "AGENT_NODE_EXPORTER_CONTAINER": "agent",
+		"AGENT_NODE_PROC": "/host/proc", "AGENT_NODE_SYS": "/host/sys", "AGENT_NODE_ROOT": "/host/root"}
+	setAgentCollectorEnv(t, files)
+	got, err := LoadAgentCollectorParams()
+	want := collectorconfig.NodeExporterParams{Files: collectorconfig.NodeFiles{Proc: "/host/proc", Sys: "/host/sys", Root: "/host/root"}, Container: "agent"}
+	if err != nil || got.NodeExporter != want {
+		t.Errorf("err = %v，得到 %+v，要 %+v", err, got.NodeExporter, want)
+	}
+}
+
 // 收哪些命名空间的容器日志：逗号分隔，两边的空格不算；空的与不写一样
 func TestLoadAgentCollectorParams_LogNamespaces(t *testing.T) {
 	for value, want := range map[string][]string{
@@ -128,7 +140,7 @@ func TestLoadAgentCollectorParams_Problems(t *testing.T) {
 		want    []string
 	}{
 		{"一个都没写", none, append(required, "AGENT_LOG_NAMESPACES")},
-		{"哪样都没有", map[string]string{"AGENT_NODE_EXPORTER_ADDRESS": ""}, []string{"AGENT_NODE_EXPORTER_ADDRESS（", "AGENT_KUBELET_PORT（", "AGENT_LOG_NAMESPACES（", "主机:端口", "命名空间"}},
+		{"哪样都没有", map[string]string{"AGENT_NODE_EXPORTER_ADDRESS": ""}, []string{"AGENT_NODE_PROC、", "AGENT_NODE_EXPORTER_ADDRESS（", "AGENT_KUBELET_PORT（", "AGENT_LOG_NAMESPACES（", "主机:端口", "命名空间"}},
 		{"时长写错", map[string]string{"AGENT_BUFFER": "fifteen minutes"}, []string{"AGENT_BUFFER"}},
 		{"内存写错", map[string]string{"AGENT_COLLECTOR_MEMORY_LIMIT_MIB": "150Mi"}, []string{"AGENT_COLLECTOR_MEMORY_LIMIT_MIB"}},
 	} {
