@@ -21,16 +21,15 @@ import (
 	"AtlHyper/atlhyper_station/collectorconfig"
 )
 
-// 几个镜像的版本：ClickHouse 由流水线给（安装包默认的与准备换成的各一次），别的两个取安装包里写着的
+// 几个镜像的版本：ClickHouse 由流水线给（安装包默认的与准备换成的各一次），采集器的取安装包里写着的
 var (
 	clickhouseImage = flag.String("clickhouse", "", "ClickHouse 的镜像；不给用安装包里写着的")
 	chartValues     = flag.String("values", "../../../../deploy/helm/atlhyper/values.yaml", "安装包的默认设置")
 )
 
 const (
-	stationURL       = "http://127.0.0.1:4318"
-	nodeExporterPort = "19100"
-	scrapeEvery      = 2 * time.Second // 抓假的入口多久一次；真的配置里是 15 秒
+	stationURL  = "http://127.0.0.1:4318"
+	scrapeEvery = 2 * time.Second // 抓假的入口多久一次；真的配置里是 15 秒
 )
 
 // images 安装包里写着的几个镜像
@@ -38,7 +37,6 @@ type images struct {
 	Station struct {
 		Collector, ClickHouse struct{ Image string }
 	}
-	Agent struct{ NodeExporter struct{ Image string } }
 }
 
 func chartImages(t testing.TB) images {
@@ -54,7 +52,7 @@ func chartImages(t testing.TB) images {
 	if *clickhouseImage != "" {
 		out.Station.ClickHouse.Image = *clickhouseImage
 	}
-	if out.Station.Collector.Image == "" || out.Station.ClickHouse.Image == "" || out.Agent.NodeExporter.Image == "" {
+	if out.Station.Collector.Image == "" || out.Station.ClickHouse.Image == "" {
 		t.Fatalf("安装包里没有读出镜像：%+v", out)
 	}
 	return out
@@ -99,7 +97,7 @@ func answers(url string) func() bool {
 	}
 }
 
-// startStack 起 ClickHouse、Station 的采集器、node-exporter 与机器上的采集器，回一个连着库的客户端。
+// startStack 起 ClickHouse、Station 的采集器与机器上的 Agent，回一个连着库的客户端。
 // 库里的表由采集器自己建；targets 是假的入口，任务名 → 地址
 func startStack(t testing.TB, targets map[string]string) sdk.ClickHouseStore {
 	t.Helper()
@@ -122,17 +120,7 @@ func startStack(t testing.TB, targets map[string]string) sdk.ClickHouseStore {
 	startCollector(t, dir, "station", image.Station.Collector.Image, withoutCluster(t, station, targets))
 	waitFor(t, "Station 的采集器没有起来", 90*time.Second, answers("http://127.0.0.1:13133/"))
 
-	runContainer(t, "node-exporter", image.Agent.NodeExporter.Image, "--web.listen-address=127.0.0.1:"+nodeExporterPort)
-	agent, err := collectorconfig.Render(collectorconfig.AgentParams{
-		NodeName: nodeName, NodeExporter: collectorconfig.NodeExporterParams{Address: "127.0.0.1:" + nodeExporterPort, Container: "node-exporter"},
-		Pod:        collectorconfig.PodParams{Name: "agent-1", Namespace: "atlhyper", UID: "00000000-0000-0000-0000-000000000001"},
-		StationURL: stationURL, Buffer: time.Minute, Memory: collectorconfig.MemoryParams{LimitMiB: 150, SpikeLimitMiB: 30},
-		HealthAddress: "127.0.0.1:19133", MetricsAddress: "127.0.0.1:19888",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	startCollector(t, dir, "agent", image.Station.Collector.Image, agent)
+	startAgent(t, stationURL)
 
 	client, err := chclient.NewClient("clickhouse://127.0.0.1:9000", "atlhyper", 30*time.Second, 0)
 	if err != nil {

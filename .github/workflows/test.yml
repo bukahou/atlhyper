@@ -249,7 +249,7 @@ jobs:
       - name: Queries
         env:
           IMAGE: ${{ matrix.clickhouse }}
-        run: go test -tags realstore -count=1 -timeout 15m -v ./atlhyper_agent_v2/repository/ch/storetest -clickhouse "${IMAGE}"
+        run: go test -tags realstore -count=1 -timeout 25m -v ./atlhyper_agent_v2/repository/ch/storetest -clickhouse "${IMAGE}"
 
   # 三种入口的 k3s 用的镜像：与发布用同一份 Dockerfile，只存成文件交给下面，不推到任何地方
   cluster-images:
