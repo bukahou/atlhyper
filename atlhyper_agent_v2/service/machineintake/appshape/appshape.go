@@ -52,18 +52,6 @@ func (b Batch) Items() []quota.Item { return b.items }
 // Encode 把收得下的写回 OTLP；不压缩，只送给同一个 Pod 里的采集器
 func (b Batch) Encode(keep []bool) ([]byte, error) { return proto.Marshal(b.encode(keep)) }
 
-// decode 解开并读进 into
-func decode(body []byte, encoding string, into proto.Message) error {
-	raw, err := otlpbody.Unpack(body, encoding)
-	if err != nil {
-		return err
-	}
-	if proto.Unmarshal(raw, into) != nil {
-		return otlpbody.ErrUnreadable
-	}
-	return nil
-}
-
 // 资源属性里留下的：应用说自己是谁、哪一版、用什么写的。⛔ 不留 host.*、k8s.*、container.*，也不留命令行（里面可能有密码）
 var (
 	keptResource         = append(append(append(apm.ResAttrServiceVersion.Names(), apm.ResAttrServiceInstance.Names()...), apm.ResAttrEnvironment.Names()...), apm.ResAttrServiceName.Names()...)

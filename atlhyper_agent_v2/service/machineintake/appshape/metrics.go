@@ -19,7 +19,7 @@ const maxBuckets = 256
 // Metrics 整理一批指标；一个指标是一份
 func Metrics(body []byte, encoding string, from Sender, now time.Time) (Batch, error) {
 	var req colmetrics.ExportMetricsServiceRequest
-	if err := decode(body, encoding, &req); err != nil {
+	if err := otlpbody.Decode(body, encoding, &req); err != nil {
 		return Batch{}, err
 	}
 	type group struct {

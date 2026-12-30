@@ -160,6 +160,20 @@ func TestTraces_Bounds(t *testing.T) {
 	}
 }
 
+// 一段里有一个不合法的字，换掉它，不把整批丢掉
+func TestTraces_BrokenText(t *testing.T) {
+	broken := traceBody(t, impostor(), span(1, now, 0, text("note", "bad XX word")), span(2, now, 0))
+	at := bytes.Index(broken, []byte("bad XX word"))
+	broken[at+4], broken[at+5] = 0xff, 0xfe
+	b, err := Traces(broken, "", from, now)
+	if err != nil || len(b.Items()) != 2 {
+		t.Fatalf("%v，留下 %d 条", err, len(b.Items()))
+	}
+	if note := values(readSpans(t, b)[0].ScopeSpans[0].Spans[0].Attributes)["note"]; note != "bad ?? word" {
+		t.Errorf("%q", note)
+	}
+}
+
 // 一条链路要么整条收、要么整条不收；哪一条收不下就只少那一条
 func TestTraces_WholeTraceOrNone(t *testing.T) {
 	b, _ := Traces(traceBody(t, impostor(), span(1, now, 0), span(2, now, 0), span(1, now.Add(time.Second), 0)), "", from, now)

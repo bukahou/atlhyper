@@ -30,7 +30,7 @@ type scopeSpans struct {
 // Traces 整理一批链路。同一条链路在这一批里的几段是一份
 func Traces(body []byte, encoding string, from Sender, now time.Time) (Batch, error) {
 	var req coltrace.ExportTraceServiceRequest
-	if err := decode(body, encoding, &req); err != nil {
+	if err := otlpbody.Decode(body, encoding, &req); err != nil {
 		return Batch{}, err
 	}
 	var groups []scopeSpans

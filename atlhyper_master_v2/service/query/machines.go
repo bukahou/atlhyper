@@ -30,6 +30,7 @@ type MachineRegistry interface {
 	Scripts(ctx context.Context, m machines.Machine) []scripts.Script
 	Containers(m machines.Machine) (list []containers.Container, at time.Time, fresh bool)
 	LogDrop(m machines.Machine) *machine.LogDrop
+	AppDrops(m machines.Machine) []machine.AppDrop
 }
 
 // MachineDeps MachineQuery 要的
@@ -97,6 +98,7 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 	out.Scripts, out.Machine.Scripts = scriptViews(q.registry.Scripts(ctx, m))
 	out.Containers, out.Machine.Containers, out.Machine.Docker = q.dockerView(m, out.Machine.CPUCores)
 	out.LogDrop = logDropView(q.registry.LogDrop(m))
+	out.Apps = machineApps(m, snap, q.registry.AppDrops(m), q.clock())
 	if out.Node != nil {
 		out.Hardware = machineHardware([]metrics.NodeMetrics{out.Node.NodeMetrics})
 	}
@@ -114,7 +116,8 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (view model.MachineView, node *model.NodeMetricsView) {
 	view = model.MachineView{ID: m.ID, Name: m.Name, SometimesOff: m.SometimesOff, State: q.state(m), Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.NodeStatusUnknown},
 		CreatedAt: stampOf(m.CreatedAt), CreatedBy: m.CreatedBy, TokenIssuedAt: stampOf(m.TokenIssuedAt)}
-	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files}, m.Outdated(), readsOf(m.Installed)
+	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files, Apps: m.Collect.Apps}, m.Outdated(), readsOf(m.Installed)
+	view.OldInstall = m.InstalledByOlder()
 	if !m.LastSeenAt.IsZero() {
 		view.LastSeenAt = optionalStamp(&m.LastSeenAt)
 	}
@@ -167,6 +170,7 @@ func readsOf(in *machines.Installed) []model.MachineRead {
 		}
 		add(model.MachineReadsContainerLogs, "", state)
 	}
+	add(model.MachineReadsApps, "", in.Apps)
 	for _, f := range in.Files {
 		add(model.MachineReadsFile, f.Path, f.State)
 	}

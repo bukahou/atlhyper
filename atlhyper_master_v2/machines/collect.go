@@ -31,6 +31,8 @@ type Collect struct {
 	Logs   LogLevel `json:"logs"`
 	Docker bool     `json:"docker"` // 机器上有 Docker 时，容器与它们的日志
 	Files  []string `json:"files"`  // 另外的日志文件：绝对路径，可以带 *
+	// Apps 在本机开一个口，收这台机器上的应用用 OpenTelemetry 送来的
+	Apps bool `json:"apps,omitempty"`
 }
 
 // NothingMore 只收指标与脚本；加这一项之前登记的机器就是这样
@@ -104,14 +106,15 @@ func (c Collect) revision() string {
 	if c.Docker {
 		docker = "docker=true"
 	}
-	for _, part := range append([]string{string(c.Logs), docker}, c.Files...) {
+	parts := append([]string{string(c.Logs), docker}, c.Files...)
+	if c.Apps { // 没有选的，与加这一项之前是同一个指纹：装着的机器不用再跑一次
+		parts = append(parts, "apps=true")
+	}
+	for _, part := range parts {
 		_, _ = h.Write([]byte(part + "\n"))
 	}
 	return hex.EncodeToString(h.Sum(nil)[:8])
 }
-
-// anything 除了指标与脚本还收不收别的
-func (c Collect) anything() bool { return c.Logs != LogsOff || c.Docker || len(c.Files) > 0 }
 
 // plan 给安装脚本看的几行「键=值」
 func (c Collect) plan() string {
@@ -119,6 +122,9 @@ func (c Collect) plan() string {
 	b.WriteString("revision=" + c.revision() + "\nlogs=" + string(c.Logs) + "\n")
 	if c.Docker {
 		b.WriteString("docker=true\n")
+	}
+	if c.Apps {
+		b.WriteString("apps=true\n")
 	}
 	for _, f := range c.Files {
 		b.WriteString("file=" + f + "\n")

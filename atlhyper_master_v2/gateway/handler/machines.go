@@ -67,7 +67,7 @@ func NewMachinesHandler(query MachineQuery, ops MachineOps) *MachinesHandler {
 }
 
 func collectOf(c model.MachineCollect) machines.Collect {
-	return machines.Collect{Logs: machines.LogLevel(c.Logs), Docker: c.Docker, Files: c.Files}
+	return machines.Collect{Logs: machines.LogLevel(c.Logs), Docker: c.Docker, Files: c.Files, Apps: c.Apps}
 }
 
 // List GET /api/v2/machines?cluster_id=

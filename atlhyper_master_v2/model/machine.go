@@ -49,9 +49,11 @@ type MachineView struct {
 	SilentSince  *string    `json:"silentSince"` // 从什么时候起没有声音；有声音为 null
 	SometimesOff bool       `json:"sometimesOff"`
 
-	// Collect 收什么；Outdated 改过之后那台机器上还没有再跑一次命令
+	// Collect 收什么；Outdated 那台机器上要再跑一次命令
 	Collect  MachineCollect `json:"collect"`
 	Outdated bool           `json:"outdated"`
+	// OldInstall 是最早那一版装的：上面还没有脚本、容器、日志这几样，再跑一次命令才有
+	OldInstall bool `json:"oldInstall"`
 	// Reads 最近一次装的时候，要收的各样读不读得了；从来没有送回来过时是空的
 	Reads []MachineRead `json:"reads"`
 
@@ -89,6 +91,7 @@ type MachineDetail struct {
 	// Containers 算出了事的在前；删掉了的不在里面
 	Containers []MachineContainer `json:"containers"`
 	LogDrop    *MachineLogDrop    `json:"logDrop"` // 最近一小时没有存下来的日志；没有的为 null
+	Apps       MachineApps        `json:"apps"`
 }
 
 // MachineSilence 一次没有声音

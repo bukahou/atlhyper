@@ -40,13 +40,9 @@ type Record struct {
 
 // Read 解开并整理 body；认不出是什么的那几条不要
 func Read(body []byte, encoding string, now time.Time) (Batch, error) {
-	raw, err := otlpbody.Unpack(body, encoding)
-	if err != nil {
-		return Batch{}, err
-	}
 	var req collogs.ExportLogsServiceRequest
-	if proto.Unmarshal(raw, &req) != nil {
-		return Batch{}, otlpbody.ErrUnreadable
+	if err := otlpbody.Decode(body, encoding, &req); err != nil {
+		return Batch{}, err
 	}
 	var out Batch
 	for _, resource := range req.ResourceLogs {

@@ -16,7 +16,8 @@ import (
 func (f *fakeRegistry) Containers(machines.Machine) ([]containers.Container, time.Time, bool) {
 	return f.containers, f.dockerAt, f.dockerFresh
 }
-func (f *fakeRegistry) LogDrop(machines.Machine) *machine.LogDrop { return f.logDrop }
+func (f *fakeRegistry) AppDrops(machines.Machine) []machine.AppDrop { return nil }
+func (f *fakeRegistry) LogDrop(machines.Machine) *machine.LogDrop   { return f.logDrop }
 
 func dockerContainer(name string, now containers.State, stopped *containers.Stopped) containers.Container {
 	cpu := 50.0

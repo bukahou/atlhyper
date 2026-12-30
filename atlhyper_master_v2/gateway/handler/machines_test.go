@@ -80,6 +80,7 @@ func filledMachines(t *testing.T) *fakeMachinesAPI {
 	}
 	f.detail.Scripts[0].Kind, f.detail.Scripts[0].Judging, f.detail.Scripts[0].LastStartAt, f.detail.Scripts[0].ExpectedAt = "timer", string(scripts.JudgingOn), &at, &at
 	f.detail.Containers[0].StoppedAt, f.detail.Containers[0].WhyQuiet, f.detail.LogDrop.LastAt = &at, string(containers.WhyTogether), at
+	f.detail.Apps.Services[0].LastSeenAt, f.detail.Apps.Drops[0].LastAt, f.detail.Apps.Drops[0].Kind = at, at, machine.AppTraces
 	f.detail.Silences[0].StartedAt, f.detail.Silences[0].EndedAt = at, &at
 	return f
 }
@@ -108,9 +109,9 @@ func TestMachines_MatchSpec(t *testing.T) {
 	}{
 		{"GET", "/api/v2/machines?cluster_id=c1", "", 200, "c1"},
 		{"GET", "/api/v2/machines/m1", "", 200, ""},
-		{"POST", "/api/v2/machines", `{"clusterId":"c1","name":"backup-01","sometimesOff":true,"collect":{"logs":"warning","docker":true,"files":["/var/log/a.log"]}}`, 201, "add c1 backup-01 off {warning true [/var/log/a.log]} "},
+		{"POST", "/api/v2/machines", `{"clusterId":"c1","name":"backup-01","sometimesOff":true,"collect":{"logs":"warning","docker":true,"files":["/var/log/a.log"],"apps":true}}`, 201, "add c1 backup-01 off {warning true [/var/log/a.log] true} "},
 		{"PUT", "/api/v2/machines/m1", `{"sometimesOff":false}`, 204, "set m1 on"},
-		{"PUT", "/api/v2/machines/m1", `{"collect":{"logs":"off","docker":false,"files":[]}}`, 204, "collect m1 {off false []}"},
+		{"PUT", "/api/v2/machines/m1", `{"collect":{"logs":"off","docker":false,"files":[]}}`, 204, "collect m1 {off false [] false}"},
 		{"PUT", "/api/v2/machines/m1", `{}`, 400, ""},
 		{"PUT", "/api/v2/machines/m1", `{"sometimesOff":false,"collect":{"logs":"off","docker":false,"files":[]}}`, 400, ""},
 		{"PUT", "/api/v2/machines/m1/items/quiet", `{"kind":"cron","name":"backup","user":"root","quiet":true}`, 204, "quiet m1 cron backup root true"},

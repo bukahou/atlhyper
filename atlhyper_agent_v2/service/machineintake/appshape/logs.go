@@ -17,7 +17,7 @@ const maxSeverity = 16
 // Logs 整理应用自己送来的日志；一条是一份
 func Logs(body []byte, encoding string, from Sender, now time.Time) (Batch, error) {
 	var req collogs.ExportLogsServiceRequest
-	if err := decode(body, encoding, &req); err != nil {
+	if err := otlpbody.Decode(body, encoding, &req); err != nil {
 		return Batch{}, err
 	}
 	type group struct {

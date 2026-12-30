@@ -5,6 +5,7 @@ type MachineCollect struct {
 	Logs   string   `json:"logs"`   // 系统日志：warning 警告以上 / all 全部 / off 不收
 	Docker bool     `json:"docker"` // 机器上有 Docker 时，容器与它们的日志
 	Files  []string `json:"files"`  // 另外的日志文件：绝对路径，可以带 *
+	Apps   bool     `json:"apps"`   // 这台机器上的应用用 OpenTelemetry 送来的链路、指标、日志
 }
 
 // MachineReadState 装的时候那台机器上读不读得了
@@ -24,6 +25,7 @@ const (
 	MachineReadsDocker        = "docker"
 	MachineReadsContainerLogs = "container_logs"
 	MachineReadsFile          = "file"
+	MachineReadsApps          = "apps"
 )
 
 // MachineRead 要收的一样，装的时候读不读得了
