@@ -191,6 +191,7 @@ func (m *LogQueryRepository) GetSummary(ctx context.Context) (*log.Summary, erro
 // MetricsQueryRepository mock
 type MetricsQueryRepository struct {
 	ListAllNodeMetricsFn        func(ctx context.Context) ([]metrics.NodeMetrics, error)
+	ListMachineMetricsFn        func(ctx context.Context) ([]metrics.NodeMetrics, error)
 	GetNodeMetricsFn            func(ctx context.Context, nodeName string) (*metrics.NodeMetrics, error)
 	GetNodeMetricsSeriesFn      func(ctx context.Context, nodeName string, metric string, since time.Duration) ([]metrics.Point, error)
 	GetMetricsSummaryFn         func(ctx context.Context) (*metrics.Summary, error)
@@ -201,6 +202,13 @@ type MetricsQueryRepository struct {
 func (m *MetricsQueryRepository) ListAllNodeMetrics(ctx context.Context) ([]metrics.NodeMetrics, error) {
 	if m.ListAllNodeMetricsFn != nil {
 		return m.ListAllNodeMetricsFn(ctx)
+	}
+	return []metrics.NodeMetrics{}, nil
+}
+
+func (m *MetricsQueryRepository) ListMachineMetrics(ctx context.Context) ([]metrics.NodeMetrics, error) {
+	if m.ListMachineMetricsFn != nil {
+		return m.ListMachineMetricsFn(ctx)
 	}
 	return []metrics.NodeMetrics{}, nil
 }

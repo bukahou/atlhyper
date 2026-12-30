@@ -1,0 +1,165 @@
+package gateway
+
+import (
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/httprate"
+
+	"AtlHyper/atlhyper_master_v2/agentsdk/clustertoken"
+	"AtlHyper/atlhyper_master_v2/gateway/clientip"
+	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/agentproto"
+)
+
+// 不在 K8s 里的机器来的几处：安装脚本，与装好之后送数据、要配置、问收到没有。
+//
+//	GET  /machines/install.sh  安装脚本；不用登录，里面没有凭证，也没有这一套的信息
+//	POST /ingest/v1/metrics    送指标（OTLP/HTTP）；/ingest/v1/logs 送日志
+//	GET  /ingest/v1/config     这台机器上采集器的配置
+//	GET  /ingest/v1/status     令牌是哪一台的、Station 在不在取、收到过没有（安装脚本用）
+//
+// 除了脚本，都凭这台机器自己的令牌，只能送、只看得到它自己的这几样。给网页与接口用的中间件一样都不经过：
+//
+//	来源地址 → 按地址限次 → 核对令牌（在内存里认，不查库）→ 按机器限次 → 占位 → 读请求体
+//
+// 机器上的官方采集器只在 429、502、503、504 时留着重送，别的当场丢掉：⛔ 暂时的问题不能回 500、404
+
+const installScriptPath = "/machines/install.sh"
+
+// 限次（每分钟）。很多台机器可能从同一个地址来（入口的代理、公司的出口），按地址的只挡乱来的；
+// 认出是哪台之后按机器限：平时一分钟 4 次，断开之后补传时最多这么快
+const (
+	ingestPerSource  = 6000
+	ingestPerMachine = 300
+	scriptPerSource  = 60
+)
+
+// 收不了时让机器隔多久再来
+const (
+	retryAfterNoStation = 20 * time.Second
+	retryAfterBusy      = 5 * time.Second
+)
+
+// MachineDoorConfig 机器那一侧要的
+type MachineDoorConfig struct {
+	Machines       machines.Intake
+	ClientIPHeader string
+}
+
+var machineDoorLog = logger.Module("MachineDoor")
+
+// isMachinePath 归机器那一侧的地址：下面认不出的也归它，⛔ 不能让网页接走，采集器会把一页 HTML 当成收下了
+func isMachinePath(path string) bool {
+	for _, own := range []string{machines.IngestPrefix, "/machines"} {
+		if path == own || strings.HasPrefix(path, own+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+type machineDoor struct {
+	machines   machines.Intake
+	perMachine *httprate.RateLimiter
+}
+
+func newMachineDoor(cfg MachineDoorConfig) http.Handler {
+	d := &machineDoor{machines: cfg.Machines, perMachine: httprate.NewRateLimiter(ingestPerMachine, time.Minute)}
+	bySource := func(perMinute int) func(http.Handler) http.Handler {
+		return httprate.Limit(perMinute, time.Minute, httprate.WithKeyFuncs(func(r *http.Request) (string, error) {
+			return clientip.RateKey(r, cfg.ClientIPHeader), nil
+		}))
+	}
+	ingest := http.NewServeMux()
+	ingest.HandleFunc("POST "+machines.IngestPrefix+"/v1/metrics", d.upload(agentproto.SignalMetrics))
+	ingest.HandleFunc("POST "+machines.IngestPrefix+"/v1/logs", d.upload(agentproto.SignalLogs))
+	ingest.HandleFunc("GET "+machines.IngestPrefix+"/v1/config", d.config)
+	ingest.HandleFunc("GET "+machines.IngestPrefix+"/v1/status", d.status)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc(machines.IngestPrefix, http.NotFound) // 不写时它会转到后面带斜杠的
+	mux.Handle(machines.IngestPrefix+"/", bySource(ingestPerSource)(ingest))
+	mux.Handle("GET "+installScriptPath, bySource(scriptPerSource)(http.HandlerFunc(installScript)))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// identify 核对令牌、按机器限次；不行时已经回答了，ok 为假
+func (d *machineDoor) identify(w http.ResponseWriter, r *http.Request) (m machines.Machine, ok bool) {
+	m, ok = d.machines.Identify(clustertoken.FromBearerHeader(r.Header.Get("Authorization")))
+	if !ok {
+		http.Error(w, "unknown token: it was replaced, or this machine was removed", http.StatusUnauthorized)
+		return m, false
+	}
+	return m, !d.perMachine.RespondOnLimit(w, r, m.ID)
+}
+
+// upload 收一批。Station 说存下了才回 200
+func (d *machineDoor) upload(signal string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		m, ok := d.identify(w, r)
+		if !ok {
+			return
+		}
+		result := d.machines.Receive(r.Context(), m, machines.Upload{
+			Signal: signal, ContentType: r.Header.Get("Content-Type"), ContentEncoding: r.Header.Get("Content-Encoding"), Size: r.ContentLength, Body: r.Body,
+		})
+		switch result {
+		case machines.UploadStored:
+			w.Header().Set("Content-Type", r.Header.Get("Content-Type"))
+			w.WriteHeader(result.StatusCode()) // 空的回答就是「全部收下」（OTLP/HTTP）
+			return
+		case machines.UploadNoStation:
+			w.Header().Set("Retry-After", seconds(retryAfterNoStation))
+		case machines.UploadLater:
+			w.Header().Set("Retry-After", seconds(retryAfterBusy))
+		}
+		machineDoorLog.Debug("这一批没有收下", "machine", m.Name, "cluster", m.ClusterID, "signal", signal, "bytes", r.ContentLength, "status", result.StatusCode())
+		http.Error(w, http.StatusText(result.StatusCode()), result.StatusCode())
+	}
+}
+
+func seconds(d time.Duration) string { return strconv.Itoa(int(d.Seconds())) }
+
+// config 这台机器上采集器的配置
+func (d *machineDoor) config(w http.ResponseWriter, r *http.Request) {
+	m, ok := d.identify(w, r)
+	if !ok {
+		return
+	}
+	content, err := d.machines.CollectorConfig(m)
+	if err != nil {
+		machineDoorLog.Error("生成机器的采集器配置失败", "machine", m.Name, "err", err)
+		http.Error(w, "cannot render the configuration", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/yaml")
+	_, _ = w.Write(content)
+}
+
+// status 给安装脚本看的几行「键=值」
+func (d *machineDoor) status(w http.ResponseWriter, r *http.Request) {
+	m, ok := d.identify(w, r)
+	if !ok {
+		return
+	}
+	received := "never"
+	if !m.LastSeenAt.IsZero() {
+		received = strconv.FormatInt(m.LastSeenAt.Unix(), 10)
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	fmt.Fprintf(w, "machine=%s\nstation=%t\nreceived=%s\n", m.Name, d.machines.StationReady(m.ClusterID), received)
+}
+
+// installScript 安装脚本
+func installScript(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
+	_, _ = w.Write(machines.InstallScript())
+}

@@ -11,6 +11,8 @@ const (
 	CodeCapacityFirstNode      = "capacity.first_node"      // {name, pct, days}：最先用完的是这个节点的内存
 	CodeCapacityFirstPods      = "capacity.first_pods"      // {pct, days}：最先用完的是集群可分配的内存（按申请量）
 	CodeCapacityFirstDisk      = "capacity.first_disk"      // {name, mount, pct, days}：最先用完的是这个节点的系统盘
+	CodeCapacityFirstMachine   = "capacity.first_machine"   // {name, mount, pct, days}：最先用完的是一台不在 K8s 里的机器的磁盘
+	CodeCapacityFullMachine    = "capacity.full_machine"    // {name, mount}：这台机器的磁盘已经写满
 	CodeCapacityFullVolume     = "capacity.full_volume"     // {namespace, name}：这个存储卷已经满了
 	CodeCapacityFullNode       = "capacity.full_node"       // {name}：这个节点的内存已经满了
 	CodeCapacityFullPods       = "capacity.full_pods"       // {}：集群可分配的内存已经被申请满了

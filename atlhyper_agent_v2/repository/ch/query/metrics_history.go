@@ -64,7 +64,7 @@ func memPressureHistoryQuery(intervalSec int, sinceSec int64) string {
 		  AND ResourceAttributes['net.host.name'] = ?
 		  AND TimeUnix >= now() - INTERVAL %d SECOND
 		GROUP BY ts
-		HAVING count() >= 2
+		HAVING `+TwoSamples+`
 		ORDER BY ts
 		LIMIT %d`, intervalSec, sinceSec, maxNodeHistoryPoints)
 }
@@ -81,7 +81,7 @@ func diskIOHistoryQuery(intervalSec int, sinceSec int64) string {
 			  AND Attributes['device'] = ?
 			  AND TimeUnix >= now() - INTERVAL %d SECOND
 			GROUP BY ts, MetricName
-			HAVING count() >= 2
+			HAVING `+TwoSamples+`
 		)
 		GROUP BY ts
 		ORDER BY ts
@@ -100,7 +100,7 @@ func networkHistoryQuery(intervalSec int, sinceSec int64) string {
 			  AND Attributes['device'] != 'lo'
 			  AND TimeUnix >= now() - INTERVAL %d SECOND
 			GROUP BY ts, dev, MetricName
-			HAVING count() >= 2
+			HAVING `+TwoSamples+`
 		)
 		GROUP BY ts
 		ORDER BY ts

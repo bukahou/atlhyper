@@ -106,6 +106,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 不在 K8s 里、归在这个集群下面看的机器：现在的用量、有没有声音 */
+        get: operations["listMachines"];
+        put?: never;
+        /** 登记一台机器。令牌只在这一次响应里，只能送它自己的数据 */
+        post: operations["addMachine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/machines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        /** 一台机器：现在的指标（与节点同一个样子）、最近几次没有声音 */
+        get: operations["getMachine"];
+        /** 改它平时会不会关机 */
+        put: operations["updateMachine"];
+        post?: never;
+        /** 吊销它的令牌并从列表拿掉；已经存下的数据留到过期 */
+        delete: operations["removeMachine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/machines/{id}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 换一枚令牌，旧的当场作废；新的只在这一次响应里 */
+        post: operations["rotateMachineToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/machines/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        /** 一台机器的指标历史，与节点的同一个样子 */
+        get: operations["getMachineHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/platform": {
         parameters: {
             query?: never;
@@ -4261,7 +4338,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "environment_notice" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "mail_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "environment_notice" | "machine" | "machine_token" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "mail_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -4982,6 +5059,102 @@ export interface components {
             message: string;
             data: components["schemas"]["PlatformHealth"];
         };
+        SilentMachines: {
+            /** @description 按名字排的前几台 */
+            names: string[];
+            count: number;
+            /** @description 这个集群外面的机器全都没有声音，而且不止一台 */
+            all: boolean;
+            /** Format: date-time */
+            since: string;
+            /**
+             * Format: date-time
+             * @description 最近一次收到数据；只有一台时有
+             */
+            lastSeenAt?: string;
+            /** @description 磁盘最后用了多少；只有一台、而且知道时有 */
+            diskPct?: number;
+        };
+        MachineView: {
+            id: string;
+            name: string;
+            /** @description 如 Ubuntu 24.04.1 LTS；不知道为空 */
+            os: string;
+            /** @description 0 = 不知道 */
+            cpuCores: number;
+            /** Format: int64 */
+            memoryBytes: number;
+            cpuPct: number | null;
+            memoryPct: number | null;
+            /** @description 没有声音时是最后一次的 */
+            diskPct: number | null;
+            /**
+             * @description waiting 登记了还没有收到过；ok 有数据；silent 没有声音；off 没有声音，但它平时就会关机；unknown 这个集群的 Station 没有来取，说不出来
+             * @enum {string}
+             */
+            state: "waiting" | "ok" | "silent" | "off" | "unknown";
+            status: components["schemas"]["ViewStatus"];
+            /** Format: date-time */
+            lastSeenAt: string | null;
+            /** Format: date-time */
+            silentSince: string | null;
+            /** @description 平时会关机：没有声音只记，不通知 */
+            sometimesOff: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description 看不了「谁做的」的人为空 */
+            createdBy: string;
+            /** Format: date-time */
+            tokenIssuedAt: string;
+        };
+        MachineList: {
+            machines: components["schemas"]["MachineView"][];
+            /** @description 几台没有声音；平时会关机的不算 */
+            silent: number;
+            /**
+             * @description 这个集群现在接不接得了：ready 可以；station_offline Station 没连着；station_outdated Station 是旧版，要升级；no_telemetry 没有装遥测，没有地方存
+             * @enum {string}
+             */
+            intake: "ready" | "station_offline" | "station_outdated" | "no_telemetry";
+            /** @description 主控配置里写着的对外地址；没写为空，命令里用打开网页的那个 */
+            publicUrl: string;
+            silentAfterSeconds: number;
+        };
+        MachineIssued: {
+            machine: components["schemas"]["MachineView"];
+            /** @description 只给这一次 */
+            token: string;
+        };
+        MachineDetail: {
+            machine: components["schemas"]["MachineView"];
+            clusterId: string;
+            node: components["schemas"]["NodeMetricsView"] | null;
+            hardware: components["schemas"]["HardwareFindings"];
+            silences: components["schemas"]["MachineSilence"][];
+        };
+        MachineSilence: {
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description 还没有声音为 null
+             */
+            endedAt: string | null;
+            /**
+             * Format: int64
+             * @description 一共多久；还没有声音的到现在为止
+             */
+            seconds: number;
+        };
+        MachineAddInput: {
+            clusterId: string;
+            /** @description 小写字母、数字、- 和 .，最长 63 个字符 */
+            name: string;
+            sometimesOff: boolean;
+        };
+        MachineUpdateInput: {
+            sometimesOff: boolean;
+        };
         EnvironmentCheck: {
             clusterId: string;
             /**
@@ -5081,12 +5254,12 @@ export interface components {
          * @description 环境体检里的一样东西
          * @enum {string}
          */
-        EnvironmentKey: "ingress_requests" | "ingress_requests_other" | "ingress_backends" | "ingress_coarse" | "logs" | "traces" | "container_usage" | "volumes" | "node_metrics" | "probes" | "packet_drops" | "store" | "station" | "k8s" | "telemetry" | "temperature" | "etcd" | "mesh" | "windows_nodes" | "virtual_nodes" | "ingress_nginx_retired" | "inside_blocked" | "sampled" | "sampled_raw" | "logs_twice" | "no_pod_info";
+        EnvironmentKey: "ingress_requests" | "ingress_requests_other" | "ingress_backends" | "ingress_coarse" | "logs" | "traces" | "container_usage" | "volumes" | "node_metrics" | "probes" | "packet_drops" | "store" | "station" | "k8s" | "telemetry" | "temperature" | "etcd" | "mesh" | "windows_nodes" | "virtual_nodes" | "ingress_nginx_retired" | "inside_blocked" | "machines" | "sampled" | "sampled_raw" | "logs_twice" | "no_pod_info";
         /**
          * @description 环境体检说的话，句子模板在页面
          * @enum {string}
          */
-        EnvironmentCode: "environment.summary.ok" | "environment.summary.attention" | "environment.summary.todo" | "environment.summary.both" | "environment.summary.unknown" | "environment.summary.offline" | "environment.summary.waiting" | "environment.tag.version" | "environment.tag.nodes" | "environment.tag.ingress" | "environment.tag.ingress_unknown" | "environment.tag.no_ingress" | "environment.tag.mesh" | "environment.tag.mesh_unknown" | "environment.tag.no_mesh" | "environment.tag.network" | "environment.tag.apps" | "environment.tag.no_apps" | "environment.tag.argocd" | "environment.state.missing" | "environment.state.off" | "environment.state.not_yet" | "environment.state.partly" | "environment.state.look" | "environment.state.harmless" | "environment.state.sampled" | "environment.state.twice" | "environment.state.full" | "environment.state.stopped" | "environment.state.unreadable" | "environment.state.estimated" | "environment.ingress.off" | "environment.ingress.no_metrics" | "environment.ingress.blocked" | "environment.ingress.no_pods" | "environment.ingress.waiting" | "environment.ingress.quiet" | "environment.ingress.scrapes_unread" | "environment.ingress.backends" | "environment.ingress.coarse" | "environment.ingress.cilium_class" | "environment.ingress.not_yet" | "environment.ingress.unknown_kind" | "environment.ingress.mixed" | "environment.ingress.none" | "environment.ingress.unread" | "environment.ingress.ok" | "environment.ingress.ok_plain" | "environment.ingress.missing" | "environment.logs.off" | "environment.logs.idle" | "environment.logs.quiet" | "environment.logs.no_such" | "environment.logs.unread" | "environment.logs.containers" | "environment.logs.apps" | "environment.logs.both" | "environment.logs.missing" | "environment.logs.twice" | "environment.traces.none" | "environment.traces.ok" | "environment.traces.quiet" | "environment.traces.missing" | "environment.sampled.scaled" | "environment.sampled.raw" | "environment.no_pod_info.why" | "environment.usage.no_server" | "environment.usage.empty" | "environment.usage.unread" | "environment.usage.ok" | "environment.usage.missing" | "environment.volumes.ok" | "environment.volumes.some" | "environment.volumes.host" | "environment.nodes.ok" | "environment.nodes.partly" | "environment.nodes.none" | "environment.nodes.missing" | "environment.windows.why" | "environment.virtual.why" | "environment.temperature.why" | "environment.temperature.some" | "environment.probes.ok" | "environment.probes.none" | "environment.probes.no_export" | "environment.probes.unread" | "environment.inside.why" | "environment.drops.ok" | "environment.drops.off" | "environment.drops.nothing" | "environment.drops.missing" | "environment.drops.other" | "environment.drops.unknown" | "environment.drops.unread" | "environment.store.ok" | "environment.store.steady" | "environment.store.new" | "environment.store.full" | "environment.store.unread" | "environment.station.ok" | "environment.station.alone" | "environment.station.old" | "environment.k8s.ok" | "environment.k8s.unread" | "environment.starting" | "environment.telemetry.none" | "environment.telemetry.down" | "environment.telemetry.unavailable" | "environment.telemetry.after" | "environment.etcd.datastore" | "environment.mesh.why" | "environment.mesh.unknown" | "environment.retired.why" | "environment.row.ok" | "environment.row.attention" | "environment.row.todo" | "environment.row.both" | "environment.row.waiting" | "environment.row.offline";
+        EnvironmentCode: "environment.summary.ok" | "environment.summary.attention" | "environment.summary.todo" | "environment.summary.both" | "environment.summary.unknown" | "environment.summary.offline" | "environment.summary.waiting" | "environment.tag.version" | "environment.tag.nodes" | "environment.tag.ingress" | "environment.tag.ingress_unknown" | "environment.tag.no_ingress" | "environment.tag.mesh" | "environment.tag.mesh_unknown" | "environment.tag.no_mesh" | "environment.tag.network" | "environment.tag.apps" | "environment.tag.no_apps" | "environment.tag.argocd" | "environment.state.missing" | "environment.state.off" | "environment.state.not_yet" | "environment.state.partly" | "environment.state.look" | "environment.state.harmless" | "environment.state.sampled" | "environment.state.twice" | "environment.state.full" | "environment.state.stopped" | "environment.state.unreadable" | "environment.state.estimated" | "environment.ingress.off" | "environment.ingress.no_metrics" | "environment.ingress.blocked" | "environment.ingress.no_pods" | "environment.ingress.waiting" | "environment.ingress.quiet" | "environment.ingress.scrapes_unread" | "environment.ingress.backends" | "environment.ingress.coarse" | "environment.ingress.cilium_class" | "environment.ingress.not_yet" | "environment.ingress.unknown_kind" | "environment.ingress.mixed" | "environment.ingress.none" | "environment.ingress.unread" | "environment.ingress.ok" | "environment.ingress.ok_plain" | "environment.ingress.missing" | "environment.logs.off" | "environment.logs.idle" | "environment.logs.quiet" | "environment.logs.no_such" | "environment.logs.unread" | "environment.logs.containers" | "environment.logs.apps" | "environment.logs.both" | "environment.logs.missing" | "environment.logs.twice" | "environment.traces.none" | "environment.traces.ok" | "environment.traces.quiet" | "environment.traces.missing" | "environment.sampled.scaled" | "environment.sampled.raw" | "environment.no_pod_info.why" | "environment.usage.no_server" | "environment.usage.empty" | "environment.usage.unread" | "environment.usage.ok" | "environment.usage.missing" | "environment.volumes.ok" | "environment.volumes.some" | "environment.volumes.host" | "environment.volumes.whole_disk" | "environment.machines.ok" | "environment.machines.waiting" | "environment.machines.silent" | "environment.nodes.ok" | "environment.nodes.partly" | "environment.nodes.none" | "environment.nodes.missing" | "environment.windows.why" | "environment.virtual.why" | "environment.temperature.why" | "environment.temperature.some" | "environment.probes.ok" | "environment.probes.none" | "environment.probes.no_export" | "environment.probes.unread" | "environment.inside.why" | "environment.drops.ok" | "environment.drops.off" | "environment.drops.nothing" | "environment.drops.missing" | "environment.drops.other" | "environment.drops.unknown" | "environment.drops.unread" | "environment.store.ok" | "environment.store.steady" | "environment.store.new" | "environment.store.full" | "environment.store.unread" | "environment.station.ok" | "environment.station.alone" | "environment.station.old" | "environment.k8s.ok" | "environment.k8s.unread" | "environment.starting" | "environment.telemetry.none" | "environment.telemetry.down" | "environment.telemetry.unavailable" | "environment.telemetry.after" | "environment.etcd.datastore" | "environment.mesh.why" | "environment.mesh.unknown" | "environment.retired.why" | "environment.row.ok" | "environment.row.attention" | "environment.row.todo" | "environment.row.both" | "environment.row.waiting" | "environment.row.offline";
         PlatformHealth: {
             /** @description Agent 最近一轮检查的时刻（RFC 3339，UTC）；旧版 Agent、还没查完第一轮时为 null */
             checkedAt: string | null;
@@ -5513,10 +5686,10 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / machine_silent {name, count, all}（不在 K8s 里的机器没有声音了：name 是领头的那一台，count 几台、只有一台时为空，all 为 1 = 外面的机器全都没有声音） / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
              * @enum {string}
              */
-            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "telemetry_gap" | "clock_off" | "node_clock_off" | "node_agent_gone" | "node_agents_gone" | "traces_sampled" | "requests_fewer" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release" | "cogroup_together" | "cogroup_entry" | "cogroup_dependency";
+            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "telemetry_gap" | "clock_off" | "node_clock_off" | "node_agent_gone" | "node_agents_gone" | "traces_sampled" | "requests_fewer" | "probe_unreachable" | "cert_expiring" | "machine_silent" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release" | "cogroup_together" | "cogroup_entry" | "cogroup_dependency";
             params: {
                 [key: string]: string;
             };
@@ -6048,7 +6221,7 @@ export interface components {
         /** @description 「出了什么事」：用哪一种说法与要填的几个数，字在页面的语言文件里 */
         IncidentWhat: {
             /** @enum {string} */
-            kind: "failing" | "slow" | "no_requests" | "few_requests" | "requests_off" | "error_logs" | "container" | "restarted" | "new_version" | "event" | "node" | "unavailable" | "no_pods" | "memory_killed" | "memory_filling" | "rollout" | "unreachable" | "cert_expiring" | "condition" | "signal" | "no_own_signal";
+            kind: "failing" | "slow" | "no_requests" | "few_requests" | "requests_off" | "error_logs" | "container" | "restarted" | "new_version" | "event" | "node" | "unavailable" | "no_pods" | "memory_killed" | "memory_filling" | "rollout" | "unreachable" | "cert_expiring" | "machine_silent" | "condition" | "signal" | "no_own_signal";
             /** @description 是哪一类信号（同证据的 signal）；没有为空串 */
             signal: string;
             /** @description 原因码；没有为空串。从外面打不开的，探测说得清为什么时是 cert_expired（证书过期） */
@@ -6107,6 +6280,8 @@ export interface components {
                 /** Format: date-time */
                 fullFrom: string | null;
             } | null;
+            /** @description 没有声音的是哪几台机器；别的事没有这一项 */
+            machines?: components["schemas"]["SilentMachines"];
             /** @description 告警条件过的线；不是条件开的、看的人没有权限看条件时为 null */
             condition: {
                 name: string;
@@ -6929,8 +7104,8 @@ export interface components {
         };
         IncidentDetector: {
             /** @enum {string} */
-            key: "probe_unreachable" | "cert_expiring";
-            /** @description 域名 */
+            key: "probe_unreachable" | "cert_expiring" | "machine_silent";
+            /** @description 域名；machine_silent 的是领头那一台机器的名字 */
             target: string;
         };
         AIOpsLinkPathStep: {
@@ -8984,10 +9159,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；node_agent_gone 节点的监控断了（一台节点上的 Agent 没有读数了，上面的应用照常）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
+         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；node_agent_gone 节点的监控断了（一台节点上的 Agent 没有读数了，上面的应用照常）；machine_silent 机器没有声音了（一台不在 K8s 里的机器一段时间没有数据，几台同时停的算一起）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
          * @enum {string}
          */
-        DetectorKey: "baseline" | "sustained" | "container" | "memory_filling" | "rollout_stuck" | "job_failed" | "agent_offline" | "telemetry_gap" | "node_agent_gone" | "platform_health" | "probe_unreachable" | "cert_expiring" | "plan_waiting";
+        DetectorKey: "baseline" | "sustained" | "container" | "memory_filling" | "rollout_stuck" | "job_failed" | "agent_offline" | "telemetry_gap" | "node_agent_gone" | "machine_silent" | "platform_health" | "probe_unreachable" | "cert_expiring" | "plan_waiting";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -9075,6 +9250,8 @@ export interface components {
             probeIntervalSeconds?: number;
             /** @description 从外面打不开：之后多久里每一次都打得开才算恢复（中间失败一次重新计时） */
             recoverSeconds?: number;
+            /** @description 机器没有声音了：多久没有数据才算 */
+            machineSilentSeconds?: number;
             /** @description 证书快到期：剩余不到几天 */
             certWarnDays?: number;
             /** @description 证书快到期：回看几天有没有续期 */
@@ -9325,10 +9502,12 @@ export interface components {
         CapacityForecast: {
             key: string;
             /** @enum {string} */
-            kind: "volume" | "node_memory" | "node_disk" | "pod_slots";
+            kind: "volume" | "node_memory" | "node_disk" | "machine_disk" | "pod_slots";
             subject: components["schemas"]["CapacitySubject"];
-            /** @description 节点系统盘的挂载点（主磁盘：根分区，没有时取最大的已挂载分区，与节点表同一块）；其余种类为空串 */
+            /** @description 节点、机器系统盘的挂载点（主磁盘：根分区，没有时取最大的已挂载分区，与节点表同一块）；其余种类为空串 */
             mount: string;
+            /** @description 这块盘上的卷（「命名空间/名字」）：K8s 给它们报的是整块盘的用量，不单独列；kind 是 volume 时含它自己。没有时没有这一项；只有列表里给，单看一项时没有 */
+            diskVolumes?: string[];
             /** Format: int64 */
             capacityBytes: number;
             /** Format: int64 */
@@ -13390,7 +13569,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.known_error_rate" | "incident.known_error_rate_at" | "incident.known_latency" | "incident.known_latency_at" | "incident.known_deploy" | "incident.known_deploy_plain" | "incident.nic_down" | "incident.nic_dropped" | "incident.nic_dropped_nodes" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.attention" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_temp" | "infra.hardware_temp_above" | "infra.platform" | "infra.hardware_more" | "infra.nodes_no_reading" | "infra.no_readings" | "infra.agents_unheard" | "infra.cpu_pending" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.usage_cpu_pending" | "node.memory_usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.failing" | "service.slow" | "service.abnormal" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.open_incident" | "service.release_slower" | "service.release_slower_usual" | "service.release_errors" | "service.release_gone" | "service.release_recovered" | "service.release_unread" | "service.release_unclear" | "service.release_already" | "service.release_fixed" | "service.release_watching" | "map.release_worse" | "watch.release_slower" | "watch.release_slower_usual" | "watch.release_errors" | "watch.release_gone" | "brief.scope_but" | "brief.release_slower" | "brief.release_errors" | "brief.release_gone" | "brief.release_worse" | "brief.unsure" | "services.ok_some" | "services.unsure" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.affected" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_new_usual" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.quiet_since" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.incident_plain" | "brief.calm" | "watch.anomaly" | "watch.goroutines" | "watch.heap" | "watch.pool" | "watch.node_usage" | "watch.node_usage_high" | "watch.node_condition" | "watch.memory_near" | "watch.memory_near_more" | "watch.memory_near_rising" | "watch.slo_below" | "watch.slo_budget" | "watch.slo_slow" | "brief.scope" | "brief.scope_except" | "brief.scope_watched" | "brief.scope_k8s" | "brief.lost" | "brief.lost_then" | "brief.blind" | "brief.blind_never" | "brief.blind_then" | "brief.data_unknown" | "brief.unknown_then" | "brief.incident_restarts" | "brief.incident_clearing" | "brief.incidents_unknown" | "kpi.same" | "kpi.hour_rps" | "kpi.hour_ms" | "kpi.pulled_by" | "kpi.failed_of" | "kpi.node_ok" | "kpi.node_tight" | "kpi.too_short" | "kpi.no_data" | "brief.calm_learning" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_direct" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.blamed_slow" | "why.blamed_slow_only" | "why.blamed_failing" | "why.blamed_failing_only" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_unverified" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_window_unverified" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_unverified" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.cert_plain_http" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.recording_started" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.too_early" | "slo.partial_data" | "slo.domain_too_early" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.exhaust" | "slo.cert_expiring" | "slo.budget_exhausted" | "slo.domain_none" | "slo.domain_not_collected" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_budget_exhausted" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "slo.domain_errors_from" | "capacity.none" | "capacity.nothing_soon" | "capacity.not_enough_data" | "capacity.just_jumped" | "capacity.not_counted" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.fresh_client" | "errors.back" | "errors.rising" | "errors.calm" | "errors.old" | "errors.top" | "errors.client";
+        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.known_error_rate" | "incident.known_error_rate_at" | "incident.known_latency" | "incident.known_latency_at" | "incident.known_deploy" | "incident.known_deploy_plain" | "incident.nic_down" | "incident.nic_dropped" | "incident.nic_dropped_nodes" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.attention" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_temp" | "infra.hardware_temp_above" | "infra.platform" | "infra.hardware_more" | "infra.nodes_no_reading" | "infra.no_readings" | "infra.agents_unheard" | "infra.cpu_pending" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.usage_cpu_pending" | "node.memory_usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.failing" | "service.slow" | "service.abnormal" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.open_incident" | "service.release_slower" | "service.release_slower_usual" | "service.release_errors" | "service.release_gone" | "service.release_recovered" | "service.release_unread" | "service.release_unclear" | "service.release_already" | "service.release_fixed" | "service.release_watching" | "map.release_worse" | "watch.release_slower" | "watch.release_slower_usual" | "watch.release_errors" | "watch.release_gone" | "brief.scope_but" | "brief.release_slower" | "brief.release_errors" | "brief.release_gone" | "brief.release_worse" | "brief.unsure" | "services.ok_some" | "services.unsure" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.affected" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_new_usual" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.quiet_since" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.incident_plain" | "brief.calm" | "watch.anomaly" | "watch.goroutines" | "watch.heap" | "watch.pool" | "watch.node_usage" | "watch.node_usage_high" | "watch.node_condition" | "watch.memory_near" | "watch.memory_near_more" | "watch.memory_near_rising" | "watch.slo_below" | "watch.slo_budget" | "watch.slo_slow" | "brief.scope" | "brief.scope_except" | "brief.scope_watched" | "brief.scope_k8s" | "brief.lost" | "brief.lost_then" | "brief.blind" | "brief.blind_never" | "brief.blind_then" | "brief.data_unknown" | "brief.unknown_then" | "brief.incident_restarts" | "brief.incident_clearing" | "brief.incidents_unknown" | "kpi.same" | "kpi.hour_rps" | "kpi.hour_ms" | "kpi.pulled_by" | "kpi.failed_of" | "kpi.node_ok" | "kpi.node_tight" | "kpi.too_short" | "kpi.no_data" | "brief.calm_learning" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_direct" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.blamed_slow" | "why.blamed_slow_only" | "why.blamed_failing" | "why.blamed_failing_only" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_unverified" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_window_unverified" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_unverified" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.cert_plain_http" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.recording_started" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.too_early" | "slo.partial_data" | "slo.domain_too_early" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.exhaust" | "slo.cert_expiring" | "slo.budget_exhausted" | "slo.domain_none" | "slo.domain_not_collected" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_budget_exhausted" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "slo.domain_errors_from" | "capacity.none" | "capacity.nothing_soon" | "capacity.not_enough_data" | "capacity.just_jumped" | "capacity.not_counted" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.first_machine" | "capacity.full_machine" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.fresh_client" | "errors.back" | "errors.rising" | "errors.calm" | "errors.old" | "errors.top" | "errors.client";
         InsightAction: {
             /** @enum {string} */
             code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_slo" | "view_error" | "view_ai_call";
@@ -13787,6 +13966,14 @@ export interface components {
             issues: components["schemas"]["HardwareIssue"][];
             /** @description 一共判定了多少项硬件（各节点有读数的硬件格之和） */
             checks: number;
+            /** @description 不在 K8s 里的机器的，单独列；上面几项只说集群的节点 */
+            machines: components["schemas"]["HardwareFindings"];
+        };
+        HardwareFindings: {
+            /** @description 判定了多少项；没有读数时为 0 */
+            checks: number;
+            /** @description 要注意的项（crit 在前）；nodeName 是机器的名字 */
+            issues: components["schemas"]["HardwareIssue"][];
         };
         HardwareIssue: {
             /**
@@ -14105,6 +14292,8 @@ export interface components {
             networks: components["schemas"]["NodeNetwork"][];
             nodeIP: string;
             nodeName: string;
+            /** @description 是哪个系统；只有不在 K8s 里的机器带，节点的看 K8s 报的 */
+            os?: string;
             /** @description 主磁盘在 disks 里的下标（根分区所在的盘，否则取最大的已挂载盘）；没有可用的盘为 null */
             primaryDiskIndex: number | null;
             psi: components["schemas"]["NodePSI"];
@@ -14452,6 +14641,7 @@ export interface components {
     parameters: {
         /** @description 上游名（MASTER_OIDC_PROVIDERS 里的一个，或 MASTER_OIDC_PROVIDER_ID；见 listAuthProviders 的 id） */
         ExternalLoginProvider: string;
+        MachineId: string;
         /** @description 集群 ID */
         ClusterId: string;
         /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
@@ -14731,6 +14921,264 @@ export interface operations {
             };
             /** @description 没有这个集群，或环境体检没有接上 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listMachines: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineList"];
+                };
+            };
+            /** @description 缺少 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    addMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineAddInput"];
+            };
+        };
+        responses: {
+            /** @description 已登记 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineIssued"];
+                };
+            };
+            /** @description 请求体读不懂，或名字不合规矩（problem = invalid） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 没有这个集群 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 名字已经有了（problem = taken，别的机器或集群里的节点），或到了上限（too_many） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+        };
+    };
+    getMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineDetail"];
+                };
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description 已改 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 请求体读不懂，或缺字段 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    removeMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已吊销 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    rotateMachineToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已换 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineIssued"];
+                };
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getMachineHistory: {
+        parameters: {
+            query?: {
+                hours?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NMNodeMetricsHistoryResponse"];
+                };
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Station 没有答上来 */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17161,7 +17609,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / pod_slots） */
+                /** @description 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / machine_disk:<机器> / pod_slots） */
                 key: string;
             };
             cookie?: never;
@@ -17205,7 +17653,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / pod_slots） */
+                /** @description 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / machine_disk:<机器> / pod_slots） */
                 key: string;
             };
             cookie?: never;

@@ -1,6 +1,6 @@
 /**
  * 事件成员 → 新界面里能打开它的页面：入口有域名时到域名详情（SLO），否则 Pod / Service / Ingress 到资源页的抽屉，
- * 节点到节点页；其余类型没有页面。域名由后端对好（成员与故障链的 host）。
+ * 节点、外面的机器到各自的页；其余类型没有页面。域名由后端对好（成员与故障链的 host）。
  */
 import { paths } from "@/ui/paths";
 
@@ -18,6 +18,8 @@ export function memberHref(type: string, namespace: string, name: string, host?:
       return namespace ? paths.resources(type, { namespace, name }) : null;
     case "node":
       return paths.node(name);
+    case "machine":
+      return paths.machine(name);
   }
   return null;
 }

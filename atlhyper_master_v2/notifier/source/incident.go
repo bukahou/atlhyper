@@ -259,6 +259,10 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 
 // withDetector 自带检测开立的事件：记下哪一项、哪个域名（标题按它写）与这一次的值（关闭类不写，保留上一次的）
 func withDetector(details map[string]string, transition aiops.IncidentTransition, d *aiops.DetectorTrigger) {
+	if d.Key == aiops.DetectorMachineSilent {
+		withSilentMachines(details, d)
+		return
+	}
 	details[alert.DetailProbeHost] = d.Target
 	closing := transition.Kind == aiops.TransitionRecoveryStarted || transition.Kind == aiops.TransitionClosed || transition.Kind == aiops.TransitionClosedStale
 	if model.DetectorKey(d.Key) == model.DetectorCertExpiring {

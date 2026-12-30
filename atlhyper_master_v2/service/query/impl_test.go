@@ -139,7 +139,7 @@ func (m *mockAIOpsEngine) GetIncidentPatterns(ctx context.Context, clusterID, en
 }
 func (m *mockAIOpsEngine) SubscribeTransitions(func(aiops.IncidentTransition))  {}
 func (m *mockAIOpsEngine) MemoryFillingNow(string, string) *aiops.MemoryFilling { return nil }
-func (m *mockAIOpsEngine) MemoryNearLimit(string) []aiops.MemoryNearLimit        { return nil }
+func (m *mockAIOpsEngine) MemoryNearLimit(string) []aiops.MemoryNearLimit       { return nil }
 func (m *mockAIOpsEngine) IncidentClearingSince(string, string, string) (time.Time, bool) {
 	return time.Time{}, false
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CapacityForecast } from "@/api/capacity";
 import { capacityZh } from "@/i18n/locales/ui-capacity-zh";
-import { amountText, etaReason, etaText, forecastLabel, forecastSub, forecastTag, jumpsText, resourceBar, weeklyText } from "./capacity-text";
+import { amountText, diskVolumesText, etaReason, etaText, forecastLabel, forecastSub, forecastTag, jumpsText, resourceBar, weeklyText } from "./capacity-text";
 
 const base: CapacityForecast = {
   key: "volume:data:db", kind: "volume", subject: { namespace: "data", name: "db" }, mount: "", capacityBytes: 20 * 1024 ** 3, usedBytes: 0,
@@ -57,5 +57,19 @@ describe("容量的显示格式", () => {
     expect(bar).toEqual({ usePct: 25, reqPct: 50, tone: "" });
     expect(resourceBar({ request: null, limit: null, p95: 100, max: 100, verdict: "no_request", throttledPct: null }).reqPct).toBeNull();
     expect(resourceBar({ request: 500, limit: 512, p95: 498, max: 510, verdict: "tight", throttledPct: null }).tone).toBe("crit");
+  });
+});
+
+describe("K8s 报的是整块盘用量的卷", () => {
+  const disk: CapacityForecast = { ...base, key: "node_disk:node-06", kind: "node_disk", subject: { namespace: "", name: "node-06" }, mount: "/" };
+  it("写在它们所在的那块盘上", () => {
+    expect(diskVolumesText({ ...disk, diskVolumes: ["data/cache", "data/db"] }, s, "、")).toBe("同一块盘上有 2 个卷（data/cache、data/db），K8s 给它们报的都是整块盘的用量，不单独算");
+    expect(diskVolumesText(disk, s, "、")).toBeNull();
+    expect(diskVolumesText({ ...disk, diskVolumes: ["a/1", "a/2", "a/3", "a/4", "a/5"] }, s, "、")).toContain("5 个卷（a/1、a/2、a/3、a/4…）");
+  });
+  it("那块盘没有自己的一项时写在列着的卷上；自己有大小的卷不写", () => {
+    expect(diskVolumesText({ ...base, diskVolumes: ["data/db"] }, s, "、")).toBe("这是整块盘的用量，K8s 没有报这个卷自己用了多少");
+    expect(diskVolumesText({ ...base, diskVolumes: ["data/db", "data/media"] }, s, "、")).toContain("同一块盘上有 1 个卷（data/media）");
+    expect(diskVolumesText(base, s, "、")).toBeNull();
   });
 });

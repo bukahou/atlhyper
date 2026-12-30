@@ -85,8 +85,9 @@ func TestMigrate_EveryVersionWithData(t *testing.T) {
 // seedOverrides 带 CHECK 约束、又没有默认值的列：填一个合法的值（表.列 → 值）
 var seedOverrides = map[string]any{
 	"auth_sessions.method": "password", // CHECK 只认 password / oidc，又没有默认值
-	"account_mails.status": "success", // CHECK 只认 sending / success / failed，没有默认值
+	"account_mails.status": "success",  // CHECK 只认 sending / success / failed，没有默认值
 	"users.kind":           "social",   // 种类没有默认值；另外两种不许有稳定键
+	"machines.token_hash":  "",         // 可空的列都填上，所以是吊销过的：散列必须是空的
 	// 种类只认 once / weekly；一次性的要有先后对的起止
 	"maintenance_windows.kind":      "once",
 	"maintenance_windows.starts_at": "2026-01-05T03:00:00Z",
@@ -115,7 +116,7 @@ func seedEveryTable(t *testing.T, db *sql.DB) []string {
 	rows.Close()
 	var seeded []string
 	for _, table := range tables {
-		cols, err := db.Query(`SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info(?)`, table)
+		cols, err := db.Query(`SELECT name, type, "notnull", dflt_value, pk = 1 AND (SELECT max(pk) FROM pragma_table_info(?1)) = 1 FROM pragma_table_info(?1)`, table)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,7 +129,7 @@ func seedEveryTable(t *testing.T, db *sql.DB) []string {
 			if err := cols.Scan(&name, &typ, &notNull, &dflt, &pk); err != nil {
 				t.Fatal(err)
 			}
-			// INTEGER PRIMARY KEY 自增；有默认值的列用默认值（带 CHECK 的枚举列多半有默认值）；
+			// 单独一列的 INTEGER PRIMARY KEY 自增（几列合起来的不会）；有默认值的列用默认值（带 CHECK 的枚举列多半有默认值）；
 			// 可空的列也填上，好让改这些列的数据修正有数据可跑
 			if (pk == 1 && strings.EqualFold(typ, "INTEGER")) || dflt.Valid {
 				continue

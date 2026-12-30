@@ -23,6 +23,7 @@
 //	ServicesQuery         services.go
 //	SearchQuery           search.go
 //	ConformanceQuery      conformance.go
+//	MachineQuery          machines.go
 package query
 
 import (
@@ -58,6 +59,7 @@ type QueryService struct {
 	*ServicesQuery
 	*SearchQuery
 	*ConformanceQuery
+	*MachineQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -257,6 +259,7 @@ type GitHubRepos struct {
 // QueryServiceDeps QueryService 全部依赖
 // 严格限定：每个字段都被某个功能域小服务用到，禁止新增未使用的依赖
 type QueryServiceDeps struct {
+	Machines     MachineDeps                     // 不在 K8s 里的机器
 	Store        datahub.Store                   // 必需
 	Bus          mq.Producer                     // 必需
 	EventRepo    database.ClusterEventRepository // 必需（Alert Trends）
@@ -323,6 +326,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
+	q.MachineQuery = NewMachineQuery(deps.Store, deps.Machines.Registry, deps.Machines.PublicURL)
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo

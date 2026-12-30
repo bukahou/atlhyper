@@ -47,7 +47,7 @@ const maxErrorBodyBytes = 256
 //   - httpTimeout: HTTP 客户端超时时间 (长轮询需要较长超时)
 //
 // 返回的网关带协议版本被拒后的统一暂停（见 protocolHoldGateway）
-func NewMasterGateway(masterURL, clusterID, masterToken string, httpTimeout time.Duration) MasterGateway {
+func NewMasterGateway(masterURL, clusterID, masterToken string, httpTimeout time.Duration) MasterClient {
 	return withProtocolHold(&masterGateway{
 		masterURL:   masterURL,
 		clusterID:   clusterID,

@@ -7,6 +7,7 @@ import { AI_CALL } from "./data/ai";
 import { CLIENT_ERROR, NEW_ERROR, OLD_ERROR, UNLOCATED_ERROR } from "./data/errors";
 import { ACTIVE_INCIDENT, plannedIncident } from "./data/incidents";
 import { OWN_SECRET, OWN_WORKLOAD, PROBLEM_POD } from "./data/infra";
+import { SILENT } from "./data/machines";
 import { conversations } from "./data/session";
 import { HOST } from "./data/slo";
 import { TRACE_ID } from "./data/telemetry";
@@ -50,6 +51,9 @@ export const PAGES: PageEntry[] = [
   { name: "一次大模型调用", path: paths.aiCall(AI_CALL.traceId, AI_CALL.spanId, AI_CALL.service) },
   { name: "基础设施", path: paths.infra() },
   { name: "节点详情", path: paths.node("node-2") },
+  { name: "外面的机器：有数据", path: paths.machine("report-vm") },
+  { name: "外面的机器：没有声音", path: paths.machine(SILENT) },
+  guest("外面的机器", paths.machine(SILENT)),
   { name: "容量", path: paths.capacity() },
   { name: "资源：Pod", path: paths.resources("pod") },
   { name: "资源：Pod 抽屉", path: paths.resources("pod", { namespace: "shop", name: PROBLEM_POD }) },

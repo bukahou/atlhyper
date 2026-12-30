@@ -51,7 +51,7 @@ describe("数据旧了接到各块", () => {
   it("服务详情三张图、节点详情六张图", () => {
     const svc = path.join(SHELL, "services", "[ns]", "[name]", "_parts", "ServiceCharts.tsx");
     expect(signalAttrs(svc, read(svc), "ChartCard")[1]).toBe(0);
-    const node = path.join(SHELL, "infra", "nodes", "[name]", "_parts", "NodeCharts.tsx");
+    const node = path.join(SRC, "ui", "infra", "NodeCharts.tsx");
     expect(signalAttrs(node, read(node), "ChartCard")[1]).toBe(0);
   });
 });

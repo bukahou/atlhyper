@@ -533,6 +533,7 @@ func deliveredWhat() *aiops.IncidentWhat {
 		Replicas:  &aiops.WhatReplicas{Desired: 2, Down: 1},
 		Behind:    &aiops.WhatObject{Type: "service", Namespace: "shop", Name: "pay"},
 		Memory:    &aiops.WhatMemory{Container: "app", Limit: "512Mi", NowBytes: 1, LimitBytes: 2, FullFrom: &at},
+		Machines:  &aiops.SilentMachines{Names: []string{"build-box"}, Count: 1, Since: at, LastSeenAt: at, DiskPct: &value},
 		Condition: &aiops.WhatCondition{Name: "Checkout errors", Value: value, Threshold: 3, Op: "gt", Unit: "%"}}
 }
 

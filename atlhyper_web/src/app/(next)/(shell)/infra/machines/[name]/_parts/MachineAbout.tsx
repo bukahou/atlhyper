@@ -1,0 +1,55 @@
+"use client";
+
+/** 机器自己的情况：大小、系统、内核、硬件有没有要注意的、开机多久、最近一次数据、什么时候登记的、平时会不会关机。取不到的写「—」 */
+import type { UseQueryResult } from "@tanstack/react-query";
+import type { MachineDetail } from "@/api/machines";
+import { useI18n } from "@/i18n/context";
+import { formatBytes } from "@/lib/format";
+import { fill } from "@/ui/format/template";
+import { hardwarePart, hardwareSymptom } from "@/ui/infra/hardware-text";
+import { ago, shortDate, spanText } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { Card, Kv } from "@/ui/primitives/layout";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+
+export function MachineAbout({ query }: { query: UseQueryResult<MachineDetail> }) {
+  const { t } = useI18n();
+  const s = t.ui.machines;
+  const now = useNow();
+  const none = s.noReading;
+  return (
+    <Card title={s.page.machineTitle} className="c4">
+      <QueryBlock query={query}>
+        {({ machine: m, node, hardware }) => (
+          <div className="card-bd">
+            <Kv
+              rows={[
+                [s.page.rows.cpu, m.cpuCores > 0 ? fill(s.page.cpuValue, { cores: m.cpuCores }) : none],
+                [s.page.rows.memory, m.memoryBytes > 0 ? formatBytes(m.memoryBytes, 0) : none],
+                [s.page.rows.os, m.os || none],
+                [s.page.rows.kernel, node?.kernel || none],
+                [s.page.rows.hardware, hardware.checks === 0 ? none : hardware.issues.length === 0 ? fill(s.page.hardwareGood, { checks: hardware.checks }) : <HardwareIssues key="h" issues={hardware.issues} />],
+                [s.page.rows.uptime, node?.uptime ? spanText(node.uptime, t.ui.about.duration) : none],
+                [s.page.rows.last, ago(m.lastSeenAt, now, t.ui.time.ago) || none],
+                [s.page.rows.added, shortDate(m.createdAt, now)],
+                [s.page.rows.sometimesOff, m.sometimesOff ? s.page.yes : s.page.no],
+              ]}
+            />
+          </div>
+        )}
+      </QueryBlock>
+    </Card>
+  );
+}
+
+function HardwareIssues({ issues }: { issues: MachineDetail["hardware"]["issues"] }) {
+  const { t } = useI18n();
+  const s = t.ui.infra.hardware;
+  return (
+    <span className="two t-warn">
+      {issues.map((x, i) => (
+        <span key={i}>{hardwarePart(x, s) + t.ui.join.colon + hardwareSymptom(x, s)}</span>
+      ))}
+    </span>
+  );
+}

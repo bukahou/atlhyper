@@ -32,6 +32,8 @@ type NodeMetrics struct {
 
 	Kernel string `json:"kernel,omitempty"`
 	Uptime int64  `json:"uptime,omitempty"`
+	// OS 是哪个系统（如 Ubuntu 24.04.1 LTS）；只有不在 K8s 里的机器带，节点的看 K8s 报的
+	OS string `json:"os,omitempty"`
 
 	// 硬件健康（Phase 1a）。Hardware 为 nil 表示上报方（旧版 Agent）不采集，
 	// Master 判定时按「无数据」处理，不得视为正常。
@@ -260,32 +262,6 @@ func (m *NodeMetrics) GetPrimaryDisk() *NodeDisk {
 func (d *NodeDisk) DeviceMapperVolume() bool {
 	dev := strings.TrimPrefix(d.Device, "/dev/")
 	return strings.HasPrefix(dev, "mapper/") || strings.HasPrefix(dev, "dm-")
-}
-
-// Active 在用、不是回环的网卡：节点的网络吞吐只算这些
-func (n NodeNetwork) Active() bool { return n.Up && n.Interface != "lo" }
-
-// ActiveBytesPerSec 在用网卡收 + 发之和（字节 / 秒）
-func (m *NodeMetrics) ActiveBytesPerSec() (rx, tx float64) {
-	for _, n := range m.Networks {
-		if n.Active() {
-			rx += n.RxBytesPerSec
-			tx += n.TxBytesPerSec
-		}
-	}
-	return rx, tx
-}
-
-func (m *NodeMetrics) GetPrimaryNetwork() *NodeNetwork {
-	for i := range m.Networks {
-		if m.Networks[i].Active() {
-			return &m.Networks[i]
-		}
-	}
-	if len(m.Networks) > 0 {
-		return &m.Networks[0]
-	}
-	return nil
 }
 
 // MostMemoryUsed 内存用得最多的节点下标（总览「最吃紧的节点」与 AI 的节点工具同一个取法：同为最大时取前面的）；没有节点为 -1

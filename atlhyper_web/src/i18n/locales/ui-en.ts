@@ -42,6 +42,7 @@ import { maintenanceEn } from "./ui-maintenance-en";
 import { askEn } from "./ui-ask-en";
 import { notifyEn } from "./ui-notify-en";
 import { aiEn } from "./ui-ai-en";
+import { machinesEn } from "./ui-machines-en";
 import { membersEn } from "./ui-members-en";
 import { clustersEn } from "./ui-clusters-en";
 import { githubEn } from "./ui-github-en";
@@ -90,6 +91,7 @@ export const uiEn: UiTranslations = {
   ask: askEn,
   notify: notifyEn,
   ai: aiEn,
+  machines: machinesEn,
   members: membersEn,
   clusters: clustersEn,
   github: githubEn,

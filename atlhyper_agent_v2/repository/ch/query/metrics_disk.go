@@ -79,7 +79,7 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 		AND ResourceAttributes['net.host.name'] = ?
 		AND TimeUnix >= now() - INTERVAL 5 MINUTE
 		GROUP BY device, MetricName
-		HAVING count() >= 2
+		HAVING ` + TwoSamples + `
 	`
 	ioRows, err := r.client.Query(ctx, ioQuery, ip)
 	if err != nil {

@@ -17,7 +17,8 @@
 ## 跑多少（FULL）：
 ##   - 轻的：编译、vet、go test -short、接口对账、类型与 lint、前端单测、页面导出并编得进主控
 ##   - 全部：Go 测试改成带竞态检测，另加重的 Go 测试（模拟集群、数据库一版一版升级）与浏览器测试，都拆成几份同时跑；
-##     再加真的环境里跑的：查询在真的 ClickHouse 上各跑一遍；三种入口各起一个真的 k3s，装上现在这份代码，对数
+##     再加真的环境里跑的：查询在真的 ClickHouse 上各跑一遍；三种入口各起一个真的 k3s，装上现在这份代码，对数；
+##     再起一个，把流水线那台机器自己当成外面的机器，照页面给的命令装上、断网、吊销、拿掉
 ##   go test -short 跳过的正好是 tools/checkplan heavy 跑的那些，没有哪个两边都不跑（tools/checkplan 的测试核对）
 ##
 ## Go 的缓存只由 go 那个 job 存（它编的最全）；别的 job 用 setup-go 时键相同，已经有了就不再存。
@@ -52,9 +53,9 @@ on:
         type: string
         default: ""
       real:
-        description: 只在真的环境里跑这一种（clusters = 三种入口的 k3s 都跑）；空 = 照常跑测试
+        description: 只在真的环境里跑这一种（clusters = 每一种 k3s 都跑；machine = 外面的机器）；空 = 照常跑测试
         type: choice
-        options: ["", clickhouse, clusters, traefik, ingress-nginx, cilium]
+        options: ["", clickhouse, clusters, traefik, ingress-nginx, cilium, machine]
         default: ""
 
 env:
@@ -286,7 +287,8 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # 真的 k3s 上装一遍：发一批请求，从主控的接口核对请求数、错误率、耗时、后端、环境体检、有没有误报（说明见 tools/realcluster）
+  # 真的 k3s 上装一遍：发一批请求，从主控的接口核对请求数、错误率、耗时、后端、环境体检、有没有误报（说明见 tools/realcluster）。
+  # machine 那一种不看入口，看外面的机器接不接得进来
   clusters:
     name: real k3s with ${{ matrix.entry }}
     needs: cluster-images
@@ -296,7 +298,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        entry: ${{ fromJSON((!inputs.real || inputs.real == 'clusters') && '["traefik","ingress-nginx","cilium"]' || format('["{0}"]', inputs.real)) }}
+        entry: ${{ fromJSON((!inputs.real || inputs.real == 'clusters') && '["traefik","ingress-nginx","cilium","machine"]' || format('["{0}"]', inputs.real)) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

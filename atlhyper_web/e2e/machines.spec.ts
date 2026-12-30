@@ -1,0 +1,199 @@
+/**
+ * 不在 K8s 里的机器：基础设施里的那张表、加一台、一台的详情、设置里的登记与「⋯」。
+ */
+import type { Page } from "@playwright/test";
+import type { getTranslations } from "@/i18n";
+import { installCommand, REMOVE_COMMAND } from "@/lib/machine-command";
+import { fill } from "@/ui/format/template";
+import { paths } from "@/ui/paths";
+import { infraData } from "./data/infra";
+import { machine, machineDetail, machineList, machines, MACHINE_TOKEN, SILENT } from "./data/machines";
+import { ago, NOW } from "./data/time";
+import { addProbe } from "./support/page-checks";
+import { Failure } from "./support/routes";
+import { expect, test } from "./support/test";
+
+type Texts = ReturnType<typeof getTranslations>;
+
+const LIST = "GET /api/v2/machines";
+const ONE = "GET /api/v2/machines/{id}";
+const ADD = "POST /api/v2/machines";
+const ROTATE = "POST /api/v2/machines/{id}/token";
+
+const table = (page: Page, name: string) => page.getByRole("table", { name });
+const openMenu = (page: Page, t: Texts, name: string) => page.getByRole("button", { name: fill(t.ui.machines.menu.open, { name }), exact: true }).click();
+const command = (page: Page) => page.locator(".modal code.token").first();
+const layoutOf = (page: Page) => page.evaluate(() => ({ sideways: window.pageProbe.sideways(), cut: window.pageProbe.cut(), overlapping: window.pageProbe.overlapping() }));
+const CLEAN = { sideways: [], cut: [], overlapping: [] };
+
+for (const language of ["zh", "ja", "en"] as const) {
+  for (const width of [1440, 400]) {
+    test.describe(`${language} · ${width} 宽`, () => {
+      test.use({ language, viewport: { width, height: 1000 } });
+      test.beforeEach(({ page }) => addProbe(page));
+
+      test("加一台：填名字、给命令、装好了自己变成收到了", async ({ page, app, backend, consoleErrors, t }) => {
+        const s = t.ui.machines;
+        const added = machine("backup-02", { state: "waiting", lastSeenAt: null, os: "", cpuCores: 0, memoryBytes: 0, cpuPct: null, memoryPct: null, diskPct: null, createdAt: NOW, tokenIssuedAt: ago(1) });
+        let now = added;
+        backend.on(ONE, ({ params }) => machineDetail(params.id === now.id ? now : machines[0]));
+        backend.on(ADD, () => new Failure(409, { error: "x", code: "invalid_params", field: "name", problem: "taken" }));
+        await app.open(paths.infra());
+        await page.getByRole("button", { name: s.add }).click();
+        const dialog = page.locator(".modal");
+        await dialog.locator("input.mono").fill("backup-01");
+        await dialog.getByRole("button", { name: s.form.next }).click();
+        await expect(dialog).toContainText(s.form.problems.taken);
+        expect(await layoutOf(page)).toEqual(CLEAN);
+
+        backend.on(ADD, { machine: added, token: MACHINE_TOKEN });
+        await dialog.locator("input.mono").fill("backup-02");
+        await expect(dialog).not.toContainText(s.form.problems.taken);
+        await dialog.getByRole("checkbox").check();
+        await dialog.getByRole("button", { name: s.form.next }).click();
+        await expect(dialog).toContainText(fill(s.install.title, { name: "backup-02" }));
+        expect(backend.callsTo(ADD).at(-1)?.body).toEqual({ clusterId: "demo", name: "backup-02", sometimesOff: true });
+        // 地址是打开网页用的这个；测试的网页开在 127.0.0.1 上，正好是别的机器连不到的那一种
+        const origin = new URL(page.url()).origin;
+        await expect(command(page)).toHaveText(installCommand(origin, MACHINE_TOKEN));
+        await expect(dialog).toContainText(fill(s.install.ownComputer, { address: origin }));
+        const address = dialog.locator("input.mono");
+        await address.fill("http://192.0.2.10:8080/");
+        await expect(command(page)).toHaveText(installCommand("http://192.0.2.10:8080", MACHINE_TOKEN));
+        await expect(dialog).toContainText(s.install.plain);
+        await address.fill("example");
+        await expect(dialog).toContainText(s.install.addressInvalid);
+        await expect(dialog).not.toContainText(MACHINE_TOKEN);
+        await address.fill("https://atlhyper.example.com");
+        await expect(command(page)).toHaveText(installCommand("https://atlhyper.example.com", MACHINE_TOKEN));
+        await expect(dialog.locator(".mnote")).toHaveCount(0);
+        await expect(dialog).toContainText(fill(s.install.waiting, { name: "backup-02" }));
+        expect(await layoutOf(page)).toEqual(CLEAN);
+
+        // 数据到了，这里自己变
+        now = { ...added, state: "ok", os: "Ubuntu 24.04.1 LTS", cpuCores: 4, memoryBytes: 8 * 1024 ** 3, lastSeenAt: NOW, tokenIssuedAt: added.tokenIssuedAt };
+        await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+        await expect(dialog.getByRole("status")).toContainText(fill(s.install.received, { os: "Ubuntu 24.04.1 LTS", cores: 4, memory: "8 GiB" }), { timeout: 20_000 });
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        // 令牌没有留在别处
+        await dialog.getByRole("button", { name: t.ui.common.close }).click();
+        await expect(dialog).toHaveCount(0);
+        expect(await page.evaluate((token) => document.documentElement.outerHTML.includes(token) || Object.values(localStorage).some((v) => v.includes(token)), MACHINE_TOKEN)).toBe(false);
+        consoleErrors.length = 0;
+      });
+
+      test("设置：谁登记的、令牌换过没有、最近一次；「⋯」里换令牌、标平时会关机、吊销", async ({ page, app, backend, t }) => {
+        const s = t.ui.machines;
+        await app.open(paths.settings("clusters"));
+        const rows = table(page, s.settings.title).getByRole("row");
+        await expect(rows).toHaveCount(machines.length + 1);
+        await expect(rows.filter({ hasText: "report-vm" })).toContainText("01-30"); // 令牌换过的那一天
+        await expect(rows.filter({ hasText: "old-vm" })).toContainText(s.settings.never);
+        expect(await layoutOf(page)).toEqual(CLEAN);
+
+        backend.on(ROTATE, { machine: { ...machines[0], tokenIssuedAt: NOW }, token: MACHINE_TOKEN });
+        await openMenu(page, t, "backup-01");
+        await page.getByRole("button", { name: s.menu.rotate, exact: true }).click();
+        const dialog = page.locator(".modal");
+        await expect(dialog).toContainText(fill(s.rotate.body, { name: "backup-01" }));
+        await dialog.getByRole("button", { name: s.rotate.confirm }).click();
+        await expect(command(page)).toContainText(MACHINE_TOKEN);
+        // 换之前就有数据：不能马上说收到了
+        await expect(dialog.getByRole("status")).toContainText(fill(s.install.waitingAgain, { name: "backup-01" }));
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        await dialog.getByRole("button", { name: t.ui.common.close }).click();
+
+        backend.on("DELETE /api/v2/machines/{id}", () => undefined as never);
+        await openMenu(page, t, "old-vm");
+        await page.getByRole("button", { name: s.menu.revoke, exact: true }).click();
+        await expect(dialog).toContainText(REMOVE_COMMAND);
+        expect(await layoutOf(page)).toEqual(CLEAN);
+        backend.on(LIST, machineList(machines.filter((m) => m.name !== "old-vm")));
+        await dialog.getByRole("button", { name: s.revoke.confirm }).click();
+        await expect(rows).toHaveCount(machines.length);
+        expect(backend.callsTo("DELETE /api/v2/machines/{id}").map((c) => c.params.id)).toEqual(["m-old-vm"]);
+
+        backend.on("PUT /api/v2/machines/{id}", () => undefined as never);
+        await openMenu(page, t, "backup-01");
+        await page.getByRole("button", { name: s.menu.markOff, exact: true }).click();
+        await expect(page.getByText(fill(s.marked.on, { name: "backup-01" }))).toBeVisible();
+        expect(backend.callsTo("PUT /api/v2/machines/{id}").at(-1)).toMatchObject({ params: { id: "m-backup-01" }, body: { sometimesOff: true } });
+      });
+    });
+  }
+}
+
+test("表里：没有声音的写多久了、不写 CPU 与内存；平时会关机的不当成出事；集群的合计不变", async ({ page, app, t }) => {
+  const s = t.ui.machines;
+  await app.open(paths.infra());
+  const row = (name: string) => table(page, s.title).getByRole("link").filter({ hasText: name });
+  await expect(page.getByText(fill(s.countSilent, { n: 5, silent: 1 }))).toBeVisible();
+  await expect(row(SILENT)).toContainText(fill(s.state.silent, { span: "18 分钟" }));
+  await expect(row(SILENT)).toContainText("72%");
+  await expect(row(SILENT).getByText(s.noReading, { exact: true })).toHaveCount(2);
+  await expect(row("dev-desktop")).toContainText(s.state.off);
+  await expect(row("report-vm")).toContainText(t.ui.infra.nodes.status.memory_tight);
+  await expect(row("old-vm")).toContainText(s.state.waiting);
+  // 节点表里没有它们，三台节点还是三台
+  await expect(table(page, t.ui.infra.nodes.title).getByRole("link")).toHaveCount(3);
+});
+
+test("硬件健康：外面的机器要注意的也列出来，项数一起算", async ({ page, app, backend, t }) => {
+  const HARDWARE = "GET /api/v2/observe/metrics/hardware";
+  const given = infraData[HARDWARE];
+  backend.on(HARDWARE, { ...given, data: { ...given.data, machines: { checks: 5, issues: [{ nodeName: "report-vm", part: "disk_await", status: "warn", value: 124, unit: "ms", device: "vda", aboveOthers: null }] } } });
+  await app.open(paths.infra());
+  const h = t.ui.infra.hardware;
+  await expect(page.getByText(fill(h.aside, { checks: 26, count: 2 }))).toBeVisible();
+  await expect(table(page, h.title).getByRole("row").filter({ hasText: "report-vm" })).toContainText(h.parts.disk_await);
+  await app.open(paths.machine("report-vm"));
+  await expect(page.locator("dl.kv")).toContainText(h.parts.disk_await);
+});
+
+test("详情：没有声音时说清楚，没有封锁这一类节点的操作；几次没有声音列得出来", async ({ page, app, t }) => {
+  const s = t.ui.machines;
+  await app.open(paths.machine(SILENT));
+  await expect(page.locator(".ai-line")).toContainText(fill(s.page.lastDisk, { pct: 72 }));
+  await expect(table(page, s.page.silencesTitle)).toContainText(s.page.ongoing);
+  await expect(table(page, s.page.silencesTitle)).toContainText("23 分钟");
+  await expect(page.getByText(/封锁|排空|驱逐/)).toHaveCount(0);
+  await app.open(paths.machine("nobody"));
+  await expect(page.getByText(fill(s.page.notFound, { name: "nobody" }))).toBeVisible();
+});
+
+test("配置里写着对外地址的，命令用它", async ({ page, app, backend, t }) => {
+  const s = t.ui.machines;
+  backend.on(LIST, machineList([], { publicUrl: "https://atlhyper.example.com" }));
+  const added = machine("backup-02", { state: "waiting", lastSeenAt: null });
+  backend.on(ADD, { machine: added, token: MACHINE_TOKEN });
+  backend.on(ONE, machineDetail(added));
+  await app.open(paths.infra());
+  await expect(page.getByText(s.empty)).toBeVisible();
+  await page.getByRole("button", { name: s.add }).click();
+  await page.locator(".modal input.mono").fill("backup-02");
+  await page.keyboard.press("Enter");
+  await expect(command(page)).toHaveText(installCommand("https://atlhyper.example.com", MACHINE_TOKEN));
+  await expect(page.locator(".modal")).toContainText(s.install.addressSet);
+});
+
+test("Station 接不了时写明原因", async ({ page, app, backend, t }) => {
+  for (const intake of ["station_offline", "station_outdated", "no_telemetry"] as const) {
+    backend.on(LIST, machineList([], { intake }));
+    await app.open(paths.infra());
+    await expect(page.getByText(t.ui.machines.intake[intake])).toBeVisible();
+  }
+});
+
+for (const viewer of ["guest", "viewer", "operator"] as const) {
+  test.describe(viewer, () => {
+    test.use({ viewer });
+    test("看得到机器，加不了、管不了", async ({ page, app, t }) => {
+      const s = t.ui.machines;
+      await app.open(paths.infra());
+      await expect(table(page, s.title)).toContainText("backup-01");
+      await expect(page.getByRole("button", { name: s.add })).toHaveCount(0);
+      await app.open(paths.machine("backup-01"));
+      await expect(page.getByRole("button", { name: fill(s.menu.open, { name: "backup-01" }) })).toHaveCount(0);
+    });
+  });
+}

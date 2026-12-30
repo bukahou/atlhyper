@@ -112,7 +112,7 @@ func (r *Router) registerRoutes() {
 	serviceAccountH := k8sHandler.NewServiceAccountHandler(r.service)
 
 	// 创建 Handlers — 可观测性 (package observe)
-	nodeMetricsH := observeHandler.NewNodeMetricsHandler(r.service, r.service, r.service)
+	nodeMetricsH := observeHandler.NewNodeMetricsHandler(r.service, r.service, r.service, r.service)
 	observeH := observeHandler.NewObserveHandler(r.service, r.service)
 	if r.agentQueries != nil {
 		observeH.ShareQueries(r.agentQueries)
@@ -235,6 +235,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/latency", sloH.LatencyDistribution)
 
 	r.registerEnvironmentRoutes()
+	r.registerMachineRoutes(nodeMetricsH)
 	probesH := handler.NewProbesHandler(r.probes)
 	r.agentRoute(mGet, pSLORead, "/api/v2/probes", probesH.List)
 	r.route(mGet, pSLORead, "/api/v2/probes/config", probesH.Config)

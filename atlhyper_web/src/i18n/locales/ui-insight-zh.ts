@@ -3,6 +3,7 @@
  */
 import type { InsightCode } from "@/api/insight";
 import { causePhrasesZh } from "./ui-cause-zh";
+import { capacityCodesZh } from "./ui-insight-capacity-zh";
 import { sloCodesZh } from "./ui-insight-slo-zh";
 import { externalCodesZh } from "./ui-insight-external-zh";
 import { releaseCodesZh } from "./ui-release-after-zh";
@@ -297,21 +298,7 @@ export const insightZh = {
     "changes.related_entry_gateway": "这个入口挂的网关 {namespace}/{name}",
     "changes.related_entry_gateway_workload": "这个入口挂的网关 {namespace}/{name} 背后的工作负载",
     "changes.related_entry_route": "这个入口的路由对象（{kind} {namespace}/{name}）",
-    "capacity.none": "容量还没算过，或者节点内存和存储卷的用量都还没采到。",
-    "capacity.nothing_soon": "照现在的涨法，没有会用完的。",
-    "capacity.not_enough_data": "数据还不够，估不出多久会用完：最多的只有 {days} 天，满 {minDays} 天才估，再过 {left} 天就能看到第一批。",
-    "capacity.just_jumped": "用量都是刚跳上去的，看不出会不会接着涨，先不估多久用完；明天有了之后的数据再看。",
-    "capacity.not_counted": "另有 {count} 项数据还不够，没算进来。",
-    "capacity.first_volume": "最先用完的是 {namespace}/{name} 这个存储卷：现在 {pct}%，照现在的涨法约 {days} 天后满。",
-    "capacity.first_node": "最先用完的是 {name} 的内存：现在 {pct}%，照现在的涨法约 {days} 天后满。",
-    "capacity.first_pods": "最先用完的是集群可分配的内存：已申请 {pct}%，照现在的涨法约 {days} 天后申请满。",
-    "capacity.full_volume": "{namespace}/{name} 这个存储卷已经满了。",
-    "capacity.full_node": "{name} 的内存已经用满了。",
-    "capacity.full_pods": "集群可分配的内存已经被申请满了，新的 Pod 放不下。",
-    "capacity.first_disk": "最先用完的是 {name} 的系统盘（{mount}）：现在 {pct}%，照现在的涨法约 {days} 天后用到满线。",
-    "capacity.full_disk": "{name} 的系统盘（{mount}）已经用到满线，节点会开始驱逐 Pod。",
-    "capacity.over_requested": "另一头，有 {services} 个服务申请的内存比实际用的多一倍以上，合计多占 {memBytes}。",
-    "capacity.under_requested": "有 {count} 个工作负载申请不够或顶着上限在用。",
+    ...capacityCodesZh,
     "errors.none": "这 {span}没有出错。",
     "errors.some": "这 {span}有 {kinds} 种错误，共出现 {occurrences} 次。",
     "errors.fresh": "{n} 种是新出现的。",

@@ -92,7 +92,7 @@ func TestDiskFlush_Absent(t *testing.T) {
 func TestDiskFlushQuery(t *testing.T) {
 	q := diskFlushQuery()
 	for _, must := range []string{"FROM otel_metrics_sum", "'node_disk_flush_requests_total'", "'node_disk_flush_requests_time_seconds_total'",
-		"TimeUnix >= now() - INTERVAL 180 SECOND", "PARTITION BY host, device, MetricName", "last_at - INTERVAL 61 SECOND", "count() >= 2", "LIMIT "} {
+		"TimeUnix >= now() - INTERVAL 180 SECOND", "PARTITION BY host, device, MetricName", "last_at - INTERVAL 61 SECOND", "max(TimeUnix) > min(TimeUnix)", "LIMIT "} {
 		if !strings.Contains(q, must) {
 			t.Errorf("缺 %q：\n%s", must, q)
 		}

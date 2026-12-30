@@ -13,10 +13,12 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/processor"
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/probe"
 )
 
@@ -43,7 +45,8 @@ type Server struct {
 	maxSnapshotBytes int64 // 快照压缩前后的大小上限
 	probeTargets     ProbeTargetSource
 	protocolStatus   *ProtocolStatusTracker
-	minProtocol      int // 接受的最低代理协议版本；0 用 MinAgentProtocol
+	minProtocol      int               // 接受的最低代理协议版本；0 用 MinAgentProtocol
+	machines         machines.Handover // 不在 K8s 里的机器送来的；nil = 没有接上
 
 	// draining 开始停止了：等着下一条指令的长轮询当场空手回去，停止不用等它们
 	draining   context.Context
@@ -95,6 +98,8 @@ type Config struct {
 	ProbeTargets ProbeTargetSource
 	// ProtocolStatus 记录各集群代理的协议版本与被拒情况（可选，供管理页显示）
 	ProtocolStatus *ProtocolStatusTracker
+	// Machines 不在 K8s 里的机器送来的数据，等 Station 来取（可选；nil 时回 404，与旧版一样）
+	Machines machines.Handover
 }
 
 // NewServer 创建 Server
@@ -125,12 +130,13 @@ func NewServer(cfg Config) *Server {
 		maxSnapshotBytes: maxSnapshotBytes,
 		probeTargets:     cfg.ProbeTargets,
 		protocolStatus:   cfg.ProtocolStatus,
+		machines:         cfg.Machines,
 	}
 }
 
-// untracedAgentPaths Agent 通道不记段的路径：心跳（每 15 秒一次、没有信息量）、取指令（长轮询，一次最长一分钟，
-// 记成段会让延迟统计只剩它）、健康检查。快照、指令结果、探测配置照记
-var untracedAgentPaths = []string{"/agent/heartbeat", "/agent/commands", "/health"}
+// untracedAgentPaths Agent 通道不记段的路径：心跳（每 15 秒一次、没有信息量）、取指令与取机器的数据（长轮询，一次最长一分钟，
+// 记成段会让延迟统计只剩它）、它的回执（每批一次）、健康检查。快照、指令结果、探测配置照记
+var untracedAgentPaths = []string{"/agent/heartbeat", "/agent/commands", agentproto.PathMachineBatches, agentproto.PathMachineReceipts, "/health"}
 
 // routes 注册全部入口。Agent 通道都先经过认证、再核对协议版本；健康检查不需要令牌。收请求一侧的段见 telemetry.HTTPServer
 func (s *Server) routes() http.Handler {
@@ -141,6 +147,8 @@ func (s *Server) routes() http.Handler {
 	handle("/agent/commands", s.authenticateAgent(s.requireProtocol(s.handleCommands)))
 	handle("/agent/result", s.authenticateAgent(s.requireProtocol(s.handleResult)))
 	handle("/agent/probe-targets", s.authenticateAgent(s.requireProtocol(s.handleProbeTargets)))
+	handle(agentproto.PathMachineBatches, s.authenticateAgent(s.requireProtocol(s.handleMachineBatches)))
+	handle(agentproto.PathMachineReceipts, s.authenticateAgent(s.requireProtocol(s.handleMachineReceipts)))
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("ok"))

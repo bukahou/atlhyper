@@ -1,0 +1,178 @@
+package gateway
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/common/logger"
+)
+
+const machineToken = "atlm_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+// fakeIntake 只认一枚令牌；结果由测试给，记下收到的
+type fakeIntake struct {
+	result machines.UploadResult
+	got    []machines.Upload
+	body   string
+}
+
+func (f *fakeIntake) Identify(token string) (machines.Machine, bool) {
+	if token != machineToken {
+		return machines.Machine{}, false
+	}
+	return machines.Machine{ID: "m1", ClusterID: "c1", Name: "backup-01", LastSeenAt: time.Unix(1700000000, 0)}, true
+}
+
+func (f *fakeIntake) Receive(_ context.Context, _ machines.Machine, up machines.Upload) machines.UploadResult {
+	body, _ := io.ReadAll(up.Body)
+	f.got, f.body = append(f.got, up), string(body)
+	return f.result
+}
+
+func (f *fakeIntake) StationReady(cluster string) bool { return cluster == "c1" }
+
+func (f *fakeIntake) CollectorConfig(m machines.Machine) ([]byte, error) {
+	return []byte("receivers: {} # " + m.Name), nil
+}
+
+func machineRequest(method, path, token, body string) *http.Request {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	r.Header.Set("Content-Type", "application/x-protobuf")
+	r.Header.Set("Content-Encoding", "gzip")
+	return r
+}
+
+func answer(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	return rec
+}
+
+// 除了脚本，没有这台机器的令牌什么都做不了；有令牌也只有这几处
+func TestMachineDoor_Token(t *testing.T) {
+	intake := &fakeIntake{}
+	h := newMachineDoor(MachineDoorConfig{Machines: intake})
+	for _, c := range []struct{ method, path string }{{"POST", "/ingest/v1/metrics"}, {"POST", "/ingest/v1/logs"}, {"GET", "/ingest/v1/config"}, {"GET", "/ingest/v1/status"}} {
+		for name, token := range map[string]string{"没带": "", "不对的": machineToken + "x", "集群的": "atlk_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"} {
+			if rec := answer(h, machineRequest(c.method, c.path, token, "x")); rec.Code != http.StatusUnauthorized {
+				t.Errorf("%s %s，令牌%s：%d", c.method, c.path, name, rec.Code)
+			}
+		}
+		if rec := answer(h, machineRequest(c.method, c.path, machineToken, "x")); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s %s：%d %v", c.method, c.path, rec.Code, rec.Header())
+		}
+	}
+	if len(intake.got) != 2 {
+		t.Errorf("令牌不对的也读了请求体：收了 %d 批", len(intake.got))
+	}
+	// 读不到别的：没有这个地址、不是这个方法
+	for _, c := range []struct {
+		method, path string
+		want         int
+	}{{"GET", "/ingest/v1/metrics", 405}, {"POST", "/ingest/v1/traces", 404}, {"GET", "/ingest/v1/machines", 404}, {"GET", "/ingest", 404}, {"GET", "/machines", 404}, {"POST", "/machines/install.sh", 405}} {
+		if rec := answer(h, machineRequest(c.method, c.path, machineToken, "")); rec.Code != c.want {
+			t.Errorf("%s %s：%d，要 %d", c.method, c.path, rec.Code, c.want)
+		}
+	}
+}
+
+// 一批怎样了，照实回；收不了的说多久再来
+func TestMachineDoor_Upload(t *testing.T) {
+	intake := &fakeIntake{}
+	h := newMachineDoor(MachineDoorConfig{Machines: intake})
+	for result, want := range map[machines.UploadResult]struct {
+		code  int
+		retry string
+	}{
+		machines.UploadStored: {200, ""}, machines.UploadRefused: {400, ""}, machines.UploadTooLarge: {413, ""}, machines.UploadUnsupported: {415, ""},
+		machines.UploadNoStation: {503, "20"}, machines.UploadLater: {503, "5"},
+	} {
+		intake.result = result
+		rec := answer(h, machineRequest("POST", "/ingest/v1/metrics", machineToken, "body"))
+		if rec.Code != want.code || rec.Header().Get("Retry-After") != want.retry {
+			t.Errorf("%v：%d，隔 %q 秒，要 %+v", result, rec.Code, rec.Header().Get("Retry-After"), want)
+		}
+		if result == machines.UploadStored && (rec.Body.Len() != 0 || rec.Header().Get("Content-Type") != "application/x-protobuf") {
+			t.Errorf("收下了要回空的、同一种写法：%q %v", rec.Body, rec.Header())
+		}
+	}
+	up := intake.got[0]
+	if up.Signal != "metrics" || up.ContentType != "application/x-protobuf" || up.ContentEncoding != "gzip" || up.Size != 4 || intake.body != "body" {
+		t.Errorf("交过去的：%+v %q", up, intake.body)
+	}
+	answer(h, machineRequest("POST", "/ingest/v1/logs", machineToken, "body"))
+	if got := intake.got[len(intake.got)-1].Signal; got != "logs" {
+		t.Errorf("日志的那一处当成了 %s", got)
+	}
+}
+
+// 一台送得太密只挡它自己，回的是采集器会重送的状态码；别的来源、别的机器不受影响
+func TestMachineDoor_Limits(t *testing.T) {
+	h := newMachineDoor(MachineDoorConfig{Machines: &fakeIntake{}, ClientIPHeader: "CF-Connecting-IP"})
+	send := func(ip, token string) *httptest.ResponseRecorder {
+		r := machineRequest("POST", "/ingest/v1/metrics", token, "x")
+		r.Header.Set("CF-Connecting-IP", ip)
+		return answer(h, r)
+	}
+	for range ingestPerMachine {
+		if rec := send("192.0.2.1", machineToken); rec.Code != http.StatusOK {
+			t.Fatalf("还没到上限：%d", rec.Code)
+		}
+	}
+	if rec := send("192.0.2.2", machineToken); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+		t.Errorf("一台送得太密，换个地址也一样：%d %v", rec.Code, rec.Header())
+	}
+	for range ingestPerSource {
+		send("192.0.2.3", "atlm_wrong")
+	}
+	if rec := send("192.0.2.3", "atlm_wrong"); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("一个地址乱来：%d", rec.Code)
+	}
+	if rec := send("192.0.2.4", "atlm_wrong"); rec.Code != http.StatusUnauthorized {
+		t.Errorf("别的地址：%d", rec.Code)
+	}
+}
+
+func TestMachineDoor_ScriptAndSettings(t *testing.T) {
+	h := newMachineDoor(MachineDoorConfig{Machines: &fakeIntake{}})
+	script := answer(h, httptest.NewRequest("GET", installScriptPath, nil))
+	if script.Code != http.StatusOK || !strings.HasPrefix(script.Body.String(), "#!/bin/sh\n") || !strings.HasPrefix(script.Header().Get("Content-Type"), "text/x-shellscript") {
+		t.Errorf("脚本：%d %v", script.Code, script.Header())
+	}
+	if got := answer(h, machineRequest("GET", "/ingest/v1/config", machineToken, "")).Body.String(); got != "receivers: {} # backup-01" {
+		t.Errorf("配置：%q", got)
+	}
+	if got := answer(h, machineRequest("GET", "/ingest/v1/status", machineToken, "")).Body.String(); got != "machine=backup-01\nstation=true\nreceived=1700000000\n" {
+		t.Errorf("状态：%q", got)
+	}
+}
+
+// 令牌不进日志、不进回答
+func TestMachineDoor_TokenStaysOut(t *testing.T) {
+	var logs bytes.Buffer
+	logger.Init(logger.Config{Level: "debug", Output: &logs})
+	t.Cleanup(func() { logger.Init(logger.Config{}) })
+	h := newMachineDoor(MachineDoorConfig{Machines: &fakeIntake{result: machines.UploadLater}})
+	const wrong = "atlm_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+	for _, token := range []string{machineToken, wrong} {
+		for _, r := range []*http.Request{machineRequest("POST", "/ingest/v1/metrics", token, "x"), machineRequest("GET", "/ingest/v1/status", token, ""), machineRequest("GET", "/ingest/v1/config", token, "")} {
+			rec := answer(h, r)
+			if strings.Contains(rec.Body.String()+logs.String(), token) {
+				t.Errorf("%s 带出了令牌", r.URL.Path)
+			}
+		}
+	}
+	if !strings.Contains(logs.String(), "backup-01") {
+		t.Error("一条日志都没有接到，上面等于没查")
+	}
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# up.sh <traefik|ingress-nginx|cilium> <镜像目录>
+# up.sh <traefik|ingress-nginx|cilium|machine> <镜像目录>
 #
-# 在这台机器上起一个 k3s，装上这一种入口、几个小应用和仓里的 AtlHyper（size=small）。只在流水线的机器上用：要 root，会改网络。
+# 在这台机器上起一个 k3s，装上这一种入口、几个小应用和仓里的 AtlHyper（size=small）；machine 只装 AtlHyper，留给「外面的机器」那一份测试。只在流水线的机器上用：要 root，会改网络。
 # 镜像目录里是 docker save 出来的三个：atlhyper-controller、atlhyper-station、shop，标签都是 ci（仓库写 example.test）。
 # 从外面下载的都钉住版本、核对校验和；别的镜像由 k3s 照安装包写着的去拉。
 set -euo pipefail
@@ -46,6 +46,7 @@ wait_for() {
 
 case $entry in
   traefik) k3s_args=() ;;
+  machine) k3s_args=(--disable=traefik) ;;
   ingress-nginx) k3s_args=(--disable=traefik) ;;
   cilium) k3s_args=(--disable=traefik --flannel-backend=none --disable-network-policy --disable-kube-proxy) ;;
   *) echo "不认得的入口：$entry" >&2; exit 2 ;;
@@ -65,6 +66,7 @@ node_ip=$(kubectl get node --output 'jsonpath={.items[0].status.addresses[?(@.ty
 
 step "入口：$entry"
 case $entry in
+  machine) ;;
   traefik)
     wait_for 300 kubectl --namespace kube-system get deployment traefik
     kubectl --namespace kube-system rollout status deployment traefik --timeout=300s
@@ -87,21 +89,22 @@ case $entry in
 esac
 kubectl wait node --all --for=condition=Ready --timeout=180s
 
-step "应用"
-collector=$(sed -n 's|^ *image: \(.*opentelemetry-collector-contrib:.*\)$|\1|p' "$chart/values.yaml" | head -1)
-kubectl apply --filename "$here/manifests/shop.yaml"
-sed "s|COLLECTOR_IMAGE|$collector|" "$here/manifests/relay.yaml" | kubectl apply --filename -
-wait_for 60 kubectl apply --filename "$here/manifests/entry-$entry.yaml"
+install_shop() {
+  step "应用"
+  collector=$(sed -n 's|^ *image: \(.*opentelemetry-collector-contrib:.*\)$|\1|p' "$chart/values.yaml" | head -1)
+  kubectl apply --filename "$here/manifests/shop.yaml"
+  sed "s|COLLECTOR_IMAGE|$collector|" "$here/manifests/relay.yaml" | kubectl apply --filename -
+  wait_for 60 kubectl apply --filename "$here/manifests/entry-$entry.yaml"
 
-step "*.shop.test 在集群里解析到入口"
-case $entry in
-  traefik) service=(--namespace kube-system traefik) ;;
-  ingress-nginx) service=(--namespace ingress-nginx ingress-nginx-controller) ;;
-  cilium) service=(--namespace shop cilium-gateway-shop) ;;
-esac
-wait_for 120 kubectl get service "${service[@]}"
-entry_ip=$(kubectl get service "${service[@]}" --output 'jsonpath={.spec.clusterIP}')
-kubectl apply --filename - <<YAML
+  step "*.shop.test 在集群里解析到入口"
+  case $entry in
+    traefik) service=(--namespace kube-system traefik) ;;
+    ingress-nginx) service=(--namespace ingress-nginx ingress-nginx-controller) ;;
+    cilium) service=(--namespace shop cilium-gateway-shop) ;;
+  esac
+  wait_for 120 kubectl get service "${service[@]}"
+  entry_ip=$(kubectl get service "${service[@]}" --output 'jsonpath={.spec.clusterIP}')
+  kubectl apply --filename - <<YAML
 apiVersion: v1
 kind: ConfigMap
 metadata: { name: coredns-custom, namespace: kube-system }
@@ -117,15 +120,17 @@ data:
       }
     }
 YAML
-kubectl --namespace kube-system rollout restart deployment coredns
-kubectl --namespace kube-system rollout status deployment coredns --timeout=180s
-kubectl --namespace shop wait deployment --all --for=condition=Available --timeout=180s
-kubectl --namespace relay wait deployment --all --for=condition=Available --timeout=300s
+  kubectl --namespace kube-system rollout restart deployment coredns
+  kubectl --namespace kube-system rollout status deployment coredns --timeout=180s
+  kubectl --namespace shop wait deployment --all --for=condition=Available --timeout=180s
+  kubectl --namespace relay wait deployment --all --for=condition=Available --timeout=300s
+}
+[ "$entry" = machine ] || install_shop
 
 step "AtlHyper"
 helm install atlhyper "$chart" --namespace atlhyper --create-namespace --wait --timeout 10m \
   --set clusterId="real-$entry" --set size=small \
   --set image.registry=example.test --set image.repository=atlhyper --set image.tag=ci \
-  --set agent.containerLogs.namespaces='{shop}'
+  $([ "$entry" = machine ] || echo --set agent.containerLogs.namespaces='{shop}')
 kubectl get pod --all-namespaces --output wide
 step "好了"

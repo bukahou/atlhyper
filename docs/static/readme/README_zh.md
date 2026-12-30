@@ -236,6 +236,7 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 ```
 [链路、日志、指标]  应用（OTLP） ──────────────▶ Collector ──▶ ClickHouse
 [节点指标]          node_exporter ──▶ Agent ───▶ Collector ──▶ ClickHouse
+[外面的机器]        Collector ──▶ 主控 ────────▶ Collector ──▶ ClickHouse
 [容器日志]          日志文件 ──▶ Agent ────────▶ Collector ──▶ ClickHouse
 [Pod 指标]          kubelet ────────▶ Agent ───▶ Collector ──▶ ClickHouse
 [入口指标]          Ingress 或网关 ────────────▶ Collector ──▶ ClickHouse
@@ -316,11 +317,11 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 
 | | 环境 | 要知道的 |
 |---|---|---|
-| **正式支持** | 自己装的 Kubernetes 与 k3s，1.29 或更新；amd64、arm64 的 Linux 节点；应用发 OpenTelemetry 的，或什么都不发的 | 这里出的问题算缺陷，请报给我们。入口的请求数、错误率、延迟从社区版 ingress-nginx、Traefik 与 Cilium 的 Gateway API 取，见[入口的请求](#入口的请求) |
+| **正式支持** | 自己装的 Kubernetes 与 k3s，1.29 或更新；amd64、arm64 的 Linux 节点；应用发 OpenTelemetry 的，或什么都不发的；集群外面的 Linux 机器，见[接外面的机器](#接外面的机器) | 这里出的问题算缺陷，请报给我们。入口的请求数、错误率、延迟从社区版 ingress-nginx、Traefik 与 Cilium 的 Gateway API 取，见[入口的请求](#入口的请求) |
 | **能用，会少几样** | EKS、GKE、AKS 的普通节点；Envoy Gateway、Istio、Linkerd；OpenShift；应用只有 Prometheus 指标的 | 托管集群的控制面看不到。别的网关与服务网格只有外部探测。OpenShift 要放行 Agent（用节点的网络与文件系统），它的 Route 不读。应用的 Prometheus 指标不收 |
-| **不支持** | Windows 节点；GKE Autopilot、EKS Fargate；只有 IPv6 的集群；F5 的 NGINX Ingress Controller 的请求数；不是 HTTP 的入口；集群外面的机器 | 混着 Windows 节点的集群里，那几台不装，别的照常。Autopilot 与 Fargate 不许装 Agent。接收数据的端口只听 IPv4 |
+| **不支持** | Windows 节点；GKE Autopilot、EKS Fargate；只有 IPv6 的集群；F5 的 NGINX Ingress Controller 的请求数；不是 HTTP 的入口 | 混着 Windows 节点的集群里，那几台不装，别的照常。Autopilot 与 Fargate 不许装 Agent。接收数据的端口只听 IPv4 |
 
-到现在为止，AtlHyper 只在 Kubernetes 1.32 加 Cilium 上跑过比较久。另外，每次发布正式版之前，会在 GitHub 的机器上起三个单节点的 k3s 1.35，入口分别是 Traefik、社区版 ingress-nginx 与 Cilium 的 Gateway API，用 `size=small` 装上，发一批请求，核对页面上的数与发出去的一样。表里别的来自那些产品的文档，与不连真实集群的测试，和你看到的不一样时请告诉我们。
+到现在为止，AtlHyper 只在 Kubernetes 1.32 加 Cilium 上跑过比较久。另外，每次发布正式版之前，会在 GitHub 的机器上起三个单节点的 k3s 1.35，入口分别是 Traefik、社区版 ingress-nginx 与 Cilium 的 Gateway API，用 `size=small` 装上，发一批请求，核对页面上的数与发出去的一样。第四个接一台外面的机器，中间断一阵网，核对没有丢、也没有算两遍。表里别的来自那些产品的文档，与不连真实集群的测试，和你看到的不一样时请告诉我们。
 
 #### 常用设置
 
@@ -413,6 +414,37 @@ spec:
 
 入口所在的命名空间有 NetworkPolicy 时，要放行 Station 的 Pod 访问它的指标端口。
 
+#### 接外面的机器
+
+虚拟机、裸机、开发机可以和一个集群放在一起看。每台都看得到 CPU、内存、磁盘、网卡、温度，硬件有没有问题，磁盘多久会写满；它不再送数据时会通知你。上面的应用、脚本、容器和日志文件现在还不收。
+
+1. 在「基础设施」页点「加一台机器」，要管理员。填名字，选归在哪个集群下面看。
+2. 登进那台机器，跑给你的那条命令：
+
+```bash
+curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh && sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_...
+```
+
+3. 第一批数据到了，那个小窗自己会变成「收到了」，一般在一分钟内。
+
+命令里的地址就是你现在打开网页用的那个；配了 `MASTER_PUBLIC_URL` 的用它。可以在小窗里改：要写那台机器连得到的，所以不能是 `localhost`。是机器去连主控，没有谁去连机器：它不用开端口，在路由器后面也行。IP 加端口和域名一样能用。`http://` 开头的，令牌和指标在路上看得到，只在信得过的内网里这样用。
+
+| | |
+|---|---|
+| 装了什么 | node_exporter 1.8.2 与 OpenTelemetry Collector 0.151.0（`otelcol-k8s` 那一种），从它们在 GitHub 的官方发布下载，核对写死的校验和。两个都是 systemd 服务，各用一个没有任何特权的用户 |
+| 占多少 | 下载约 65 MB，磁盘约 230 MB，刚装好时内存约 30 MB，补传时会多一些，最多不超过 500 MB。连不上主控时，等着送的最多再占 200 MB，约够半天。装的时候那台机器要有 800 MB 空闲 |
+| 送什么 | node_exporter 读到的，每 15 秒一次：都是数字，和系统、磁盘、网卡的名字。没有进程、没有文件、没有日志 |
+| 要什么 | 带 systemd 235 或更新的 Linux，amd64 或 arm64；安装时连得到 GitHub；时钟要准 |
+| 不支持 | Windows、macOS，和没有 systemd 的 Linux，如 Alpine |
+
+- **没有数据了。** 满 5 分钟通知你，只是关机了、断网了也会：从外面看它们是一样的。几台一起停的合成一条。平时会关机的机器，勾上「这台机器平时会关机」，就只记下来。主控或 Station 自己不在的那段时间不算。
+- **一段时间连不上主控。** 机器把数据存着，连上以后补传。有一个例外：主控前面的代理自己回了 429、502、503、504 以外的代码，比如 Cloudflare 的隧道断了时回的 530。Collector 把这种回答当成最终的，那段时间的数据就没有了。
+- **换令牌。** 在「设置」的「集群」里，打开那台机器的菜单，选「换一枚令牌」，再到机器上跑新的命令。旧的当场作废。令牌只能送这一台的数据，读不到任何东西。
+- **主控的地址变了。** 用新地址再跑一次命令；换一枚令牌就会给你一条。不会重新下载，还没送的会送到新地址。
+- **拿掉。** 在那台机器上跑 `sudo sh atlhyper-machine.sh --remove`，什么都不会留下。在 AtlHyper 里，从那台机器的菜单选「吊销并拿掉」。已经存下的指标和别的一样，到期才删。
+
+机器不是节点：集群的合计里不算它。节点不用做这些，上面已经有 Agent。
+
 #### 大小
 
 全套申请 1 核 CPU、2.7 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.3 核、192 MiB、1 GiB。加上 `size=small` 时申请 0.23 核、0.7 GiB 内存，每台节点再加 20m CPU、88 MiB；存储卷不变。
@@ -441,7 +473,7 @@ spec:
 
 **Station 能做什么。** 它能读它展示的所有对象，包括 Secret 的内容；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。`station.rbac.readOnly=true` 去掉改动的权限，`station.rbac.readSecrets=false` 去掉读 Secret 的权限。权限是给整个 Pod 的：里面的 Collector 有同样的权限，ClickHouse 没有。Agent 有一个自己的账号，只能读 kubelet 的用量，别的什么都读不了；令牌只给它的 Collector，而且只连自己那台节点的 kubelet。
 
-**哪些地方连得到。** 主控给网页与接口的端口（8080）集群里的任何 Pod 都能连，对外提供之后外面也能连；看得到什么、能做什么由登录的人决定。网络策略只让 Station 连它收上报的端口（8081）；Station 只开着接收遥测数据的两个端口（4317 与 4318），集群里的任何 Pod 都能连，不用登录。要集群的网络插件执行 NetworkPolicy 才生效。
+**哪些地方连得到。** 主控给网页与接口的端口（8080）集群里的任何 Pod 都能连，对外提供之后外面也能连；看得到什么、能做什么由登录的人决定。[外面的机器](#接外面的机器)也从这个端口的 `/ingest` 送指标，每台一枚令牌，别的什么都做不了。网络策略只让 Station 连它收上报的端口（8081）；Station 只开着接收遥测数据的两个端口（4317 与 4318），集群里的任何 Pod 都能连，不用登录。要集群的网络插件执行 NetworkPolicy 才生效。
 
 **ClickHouse** 没有密码，只在 Station 的 Pod 里面听。谁能对这个 Pod 执行 `kubectl exec`，谁就能读到全部链路、日志和指标。
 
@@ -674,7 +706,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888），用 `agent.ports` 换成别的，写法见[装第二套](#同一个集群装第二套)。反复重启：看它的日志 |
 | 节点有指标，上面的 Pod 用了多少却没有 | 看 Agent 里 `collector` 的日志，找带 `kubeletstats` 的行。kubelet 要认服务账号的令牌（默认就认），并且听在 `agent.kubelet.port` 上 |
 | 有一段时间没有数据，或「数据有多新」说丢过数据 | ClickHouse 那时写不进去，或 Station 重启过。看 Station 里 `clickhouse` 的日志、它的卷用了多少，见[升级](#升级) |
-| 看不到某个存储卷用了多少 | hostPath 的卷是节点磁盘上的一个目录，没有自己的大小，Kubernetes 不报它的用量；自己装的 local-path 默认建的也是这种。改看那台节点的磁盘。k3s 自带的 local-path 有数，但那是整块盘用了多少，不是这一个卷用了多少 |
+| 看不到某个存储卷用了多少 | hostPath 的卷是节点磁盘上的一个目录，没有自己的大小，Kubernetes 不报它的用量；自己装的 local-path 默认建的也是这种。改看那台节点的磁盘。k3s 自带的 local-path 有数，但那是整块盘用了多少，不是这一个卷用了多少；AtlHyper 把它算在那块盘上，不单独列 |
 | SLO 页是空的 | 「环境体检」写着认出了哪种入口、缺什么；见[入口的请求](#入口的请求) |
 
 **Station 所在的节点坏了。** Station 带着一个同一时间只能给一台节点用的卷。节点断电或断网时，Kubernetes 不知道 Station 是不是还在那边跑，所以不会在别处再起一个。在节点恢复或有人处理之前，这个集群显示离线，也收不到遥测数据。
@@ -801,7 +833,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Station 连接用的端口 |
 | `MASTER_DB_PATH` | 否 | `data/master.db` | SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
-| `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接、在寄给成员的信里写明是哪一个 AtlHyper，以及算出[外部登录](#用外部账号登录)的重定向 URI 和 [MCP 入口](#连接-claudemcp)的地址 |
+| `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接、在寄给成员的信里写明是哪一个 AtlHyper，以及算出[外部登录](#用外部账号登录)的重定向 URI 和 [MCP 入口](#连接-claudemcp)的地址，也写进接[外面的机器](#接外面的机器)的命令里 |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知里显示时间用的 IANA 时区；存储和接口一律用 UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | 否 | - | 最外层入口（如 CDN）写入真实客户端地址的头名。为空时取 TCP 对端地址。不要用 `X-Forwarded-For`，客户端可以伪造。不设时连续输错只锁账号、不锁来源地址，而且下面按地址算的请求限制由经同一个代理进来的所有人共用 |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | 否 | `3000`、`20`、见配置 | Web API 的请求限制。前两项按客户端地址算，IPv6 一段 /64 算一个地址。登录超过限制时，密码对也要等这一分钟过去。没设 `MASTER_GATEWAY_CLIENT_IP_HEADER` 时，同一个代理后面的所有人共用这两个数：登录合计一分钟 20 次 |

@@ -1,0 +1,39 @@
+package machines
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// 说明书里说装了什么版本、要多少空闲、多久算没有声音、命令怎么写，与脚本、与这里的一样
+func TestREADME_MatchesInstaller(t *testing.T) {
+	script := string(InstallScript())
+	setting := func(name string) string {
+		m := regexp.MustCompile(`(?m)^` + name + `=(\S+)`).FindStringSubmatch(script)
+		if m == nil {
+			t.Fatalf("脚本里没有 %s", name)
+		}
+		return m[1]
+	}
+	facts := []string{
+		"node_exporter " + setting("NODE_EXPORTER_VERSION"), "OpenTelemetry Collector " + setting("COLLECTOR_VERSION"), setting("NEEDED_MB") + " MB",
+		"curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh && sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_",
+		"sudo sh atlhyper-machine.sh --remove",
+	}
+	minutes := map[string]string{"README.md": "After %d minutes", "docs/static/readme/README_zh.md": "满 %d 分钟", "docs/static/readme/README_ja.md": "%d 分たつと"}
+	for path, silent := range minutes {
+		content, err := os.ReadFile(filepath.Join("..", "..", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, fact := range append(facts, fmt.Sprintf(silent, int(SilentAfter.Minutes()))) {
+			if !strings.Contains(string(content), fact) {
+				t.Errorf("%s 里没有「%s」", path, fact)
+			}
+		}
+	}
+}

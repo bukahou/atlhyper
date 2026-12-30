@@ -30,6 +30,7 @@ import (
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model_v3/machine"
 )
 
 // enumContract 描述一张表的一列及其预期取值。
@@ -212,6 +213,7 @@ func VerifyNodeHostIDs(ctx context.Context, client sdk.ClickHouseClient, nodes r
 		logger.Warn("[契约自检] 节点标识核对：查询失败", "table", "otel_metrics_gauge", "column", hostIDColumn, "err", err)
 		return
 	}
+	hostIDs = slices.DeleteFunc(hostIDs, func(id string) bool { _, outside := machine.NameOfHost(id); return outside })
 	if len(list) == 0 || len(hostIDs) == 0 {
 		logger.Info("[契约自检] 跳过：暂无数据", "table", "otel_metrics_gauge", "column", hostIDColumn)
 		return

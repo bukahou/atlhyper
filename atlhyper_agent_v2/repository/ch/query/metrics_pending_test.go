@@ -10,7 +10,7 @@ import (
 	"AtlHyper/model_v3/metrics"
 )
 
-// oneSample 每个指标只有一次采样的一台节点：瞬时值查得到，要两次采样才算得出的（count() >= 2）一行都没有。
+// oneSample 每个指标只有一次采样的一台节点：瞬时值查得到，要两次采样才算得出的（max(TimeUnix) > min(TimeUnix)）一行都没有。
 // two 为真时已经有两次了：CPU 空闲八成，盘在写、网卡在收、压力与缺页都是真的 0
 type oneSample struct {
 	cannedRows
@@ -27,7 +27,7 @@ func (c *oneSample) Query(_ context.Context, q string, _ ...any) (sdk.Rows, erro
 	switch {
 	case strings.Contains(q, "node_load1") && !strings.Contains(q, "count()"):
 		return &rowSet{rows: [][]any{{"node_load1", 1.5}}}, nil
-	case !strings.Contains(q, "HAVING count() >= 2") || !c.two:
+	case !strings.Contains(q, "HAVING max(TimeUnix) > min(TimeUnix)") || !c.two:
 		return &rowSet{}, nil
 	case strings.Contains(q, "node_cpu_seconds_total"):
 		return &rowSet{rows: [][]any{{"idle", 0.8}, {"user", 0.2}}}, nil

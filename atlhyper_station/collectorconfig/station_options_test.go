@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"AtlHyper/model_v3/metrics"
 )
 
 // remove 从配置里去掉一处；没有这一处时测试失败，免得写错路径还照样通过
@@ -133,7 +135,7 @@ func stationSample(t *testing.T) map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return parseTree(t, content)
+	return parseTree(t, []byte(strings.Replace(string(content), "MACHINE_METRICS", strings.Join(metrics.MachineMetrics(), "|"), 1)))
 }
 
 // everyScrape 抓或不抓的全部组合

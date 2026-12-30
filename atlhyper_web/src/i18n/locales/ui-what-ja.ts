@@ -11,6 +11,7 @@ export const whatJa: typeof whatZh = {
     error_logs: "{who} のエラーログが増えました：{clause}",
     rollout: "{who} のロールアウトが止まっています：{clause}",
     cert_expiring: "{who} の証明書：{clause}",
+    machine_silent: "マシン {who} {clause}",
     plain: "{who}：{clause}",
     unknown: "{who} に問題が起きました",
   },
@@ -50,6 +51,12 @@ export const whatJa: typeof whatZh = {
   certExpired: "証明書の期限が切れています",
   behind: "背後の {name} に準備のできたレプリカが 1 件もありません",
   cert: "残りは {n} 日",
+  machine: {
+    silent: "からデータが届いていません", some: "{who} など {n} 台のマシンから同時にデータが届かなくなりました", all: "クラスター外のすべてのマシンからデータが届いていません",
+    why: "停止、ネットワークの切断、監視プログラムの停止のどれかですが、ここからは区別できません", disk: "最後に届いたディスク使用率は {n}%",
+    together: "{names} がほぼ同時に途絶", togetherAll: "全 {n} 台がほぼ同時に途絶", more: "{names} など {n} 台",
+    sharedCause: "それらのネットワークか、AtlHyper への入口が原因の可能性が高いです", commonCause: "マシン自体ではなく、ネットワークか入口が原因の可能性が高いです",
+  },
   condition: "「{name}」のしきい値超過：現在 {v}",
   conditionHidden: "カスタムのアラート条件を超えました",
   conditionLine: { gt: "しきい値 {v} より高い", lt: "しきい値 {v} より低い" },
@@ -80,6 +87,6 @@ export const whatJa: typeof whatZh = {
   draggedMore: "巻き込まれた対象：{names} など {n} 件",
   kinds: {
     new_version: "新バージョンの起動失敗", failing: "リクエストの失敗", slow: "遅延", no_requests: "リクエストなし", few_requests: "リクエスト減少", requests_off: "リクエスト数の異変", error_logs: "エラーログの増加", container: "コンテナの問題", restarted: "コンテナの再起動",
-    event: "K8s が報告した問題", node: "ノードの問題", unavailable: "レプリカの停止", no_pods: "Pod なし", memory_killed: "メモリ上限到達", memory_filling: "メモリ逼迫", unreachable: "外部から接続不可", cert_expiring: "証明書の期限切れ間近", condition: "アラート条件の超過", release: "リリース時の問題", together: "同時に起きた問題", entry: "入口の経路の停止", dependency: "データベース・外部の問題",
+    event: "K8s が報告した問題", node: "ノードの問題", unavailable: "レプリカの停止", no_pods: "Pod なし", memory_killed: "メモリ上限到達", memory_filling: "メモリ逼迫", unreachable: "外部から接続不可", machine_silent: "マシンのデータ途絶", cert_expiring: "証明書の期限切れ間近", condition: "アラート条件の超過", release: "リリース時の問題", together: "同時に起きた問題", entry: "入口の経路の停止", dependency: "データベース・外部の問題",
   },
 };

@@ -126,6 +126,9 @@ type OTelSnapshot struct {
 	// Metrics Dashboard
 	MetricsSummary *metrics.Summary      `json:"metricsSummary,omitempty"`
 	MetricsNodes   []metrics.NodeMetrics `json:"metricsNodes,omitempty"`
+	// Machines 不在 K8s 里、归在这个集群下面看的机器，NodeName 是它登记的名字。⛔ 不混进 MetricsNodes：那里的都是集群的节点，
+	// 算进集群的合计；没有这样的机器时不带
+	Machines []metrics.NodeMetrics `json:"machines,omitempty"`
 	// VolumesNow 各 PVC 现在的用量（kubelet 统计，最近几分钟），告警条件按它判存储卷用量；旧版 Agent 不带
 	VolumesNow []metrics.VolumeUsageNow `json:"volumesNow,omitempty"`
 	// PacketDrops 各节点的网络层最近丢了多少包、为什么（只作证据，不进检测）；nil = 还没查到过，或旧版 Agent

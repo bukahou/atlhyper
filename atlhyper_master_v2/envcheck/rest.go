@@ -108,6 +108,20 @@ func (c *check) drops() {
 	}
 }
 
+// machines 不在集群里的机器：接了几台、几台没有声音；一台都没有就不提。Station 不在时说不出，也不提
+func (c *check) machines() {
+	switch n := c.Machines; {
+	case n.Total == 0 || !c.Online:
+	case len(n.Silent) > 0:
+		c.attention(item(model.EnvironmentMachines, model.ToneWarn, say(model.EnvStateLook),
+			say(model.EnvMachinesSilent, "count", n.Total, "silent", len(n.Silent), "names", firstFew(n.Silent)), nil, ""))
+	case n.Waiting > 0:
+		c.fine(model.EnvironmentMachines, say(model.EnvMachinesWaiting, "count", n.Total, "waiting", n.Waiting))
+	default:
+		c.fine(model.EnvironmentMachines, say(model.EnvMachinesOK, "count", n.Total))
+	}
+}
+
 // store 存监控数据的地方：占了多少，照现在的速度等不等得到开始删旧的
 func (c *check) store() {
 	if c.reach != reachOK || c.env == nil {

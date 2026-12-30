@@ -49,7 +49,7 @@ func infraTools(d Deps) []*toolkit.Tool {
 		}),
 		toolkit.MustDefine(toolkit.Spec[queryCapacityParams]{
 			Name: "query_capacity",
-			Description: "容量预测，与容量页同一份：存储卷、节点内存、节点系统盘、集群按内存申请量还能放多少，各自现在用了多少、每周涨几个百分点、" +
+			Description: "容量预测，与容量页同一份：存储卷、节点内存、节点系统盘、不在 K8s 里的机器的磁盘（machine_disk）、集群按内存申请量还能放多少，各自现在用了多少、每周涨几个百分点、" +
 				"照现在的涨法多久用满（eta：days 若干天后满 / already 已经满 / never 不涨或在降 / insufficient_data 数据不够、不预测 / " +
 				"after_jump 最后一天刚跳上去、看不出是一次性的还是持续在涨，先不估）以及依据几天的数据（dataDays）；" +
 				"nowPct 是现在的实时读数（nowSource=live，与节点页同一个；daily_max 是没有实时读数时今天的最大值）；" +

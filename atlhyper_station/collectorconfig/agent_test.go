@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/model_v3/metrics"
 )
 
 // agentParams 与 testdata/agent.yaml 对应的参数
@@ -29,7 +29,7 @@ func agentSample(t *testing.T) map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	withList := strings.Replace(string(content), "regex: KEEP_LIST", "regex: "+query.NodeExporterKeepRegex(), 1)
+	withList := strings.Replace(string(content), "regex: KEEP_LIST", "regex: "+metrics.NodeExporterKeepRegex(), 1)
 	if withList == string(content) {
 		t.Fatal("样本里没有保留名单的占位")
 	}

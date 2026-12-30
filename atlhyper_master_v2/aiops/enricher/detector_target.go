@@ -66,6 +66,9 @@ func describeDetectorTarget(v *detectorTargetView, subject string) string {
 		text = fmt.Sprintf("%s，检测目标是对外域名 %s 的 TLS 证书（从集群外面探测时取到的）。"+
 			"判定口径：剩余不到 %d 天、且最近 %d 天里到期时间没有往后推（没有续期迹象）算快到期。",
 			head, v.host, model.ProbeCertWarnDays, model.ProbeCertRenewLookbackDays)
+	case model.DetectorMachineSilent:
+		return fmt.Sprintf("%s：不在这个集群里的机器 %s（或与它同时停下来的几台）没有数据送来了。它不是 K8s 的节点，上面没有 Pod。"+
+			"可能是关机、断网，或它上面的监控程序停了，从这里分不出来；看得到的只有它停下来之前的指标。", head, v.host)
 	default:
 		return fmt.Sprintf("%s，检测目标是 %s。", head, v.host)
 	}

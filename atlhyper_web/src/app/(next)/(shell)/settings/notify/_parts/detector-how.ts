@@ -86,6 +86,8 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
         critical: msText(p.diskWriteCriticalMs ?? 0, msUnits),
         criticalFor: span(p.diskWriteCriticalSeconds ?? 0),
       });
+    case "machine_silent":
+      return fill(b.how.machine_silent, { d: span(p.machineSilentSeconds ?? 0) });
     case "probe_unreachable":
       return fill(b.how.probe_unreachable, { n: p.failAfter ?? 0, d: span(p.probeIntervalSeconds ?? 0), r: span(p.recoverSeconds ?? 0) });
     case "cert_expiring":

@@ -80,6 +80,7 @@ type attributeAction struct {
 	Key           string `json:"key"`
 	Value         string `json:"value,omitempty"`
 	FromAttribute string `json:"from_attribute,omitempty"`
+	FromContext   string `json:"from_context,omitempty"` // 从收下它的那次请求的头里取，写成 metadata.<头名>
 	Action        string `json:"action"`
 }
 

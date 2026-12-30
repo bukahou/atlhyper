@@ -2,10 +2,10 @@ package wording
 
 // english 英文。用词与页面的词表（atlhyper_web/src/i18n/glossary.ts）一致：短句、现在时、句子式大小写
 var english = Copy{
-	Language: English, Memory: enMemory, NoPods: enNoPods, Clock: enClock, NodeAgent: enNodeAgent, Timed: enTimed, Now: enNow,
+	Language: English, Memory: enMemory, NoPods: enNoPods, Clock: enClock, NodeAgent: enNodeAgent, Machine: enMachine, Timed: enTimed, Now: enNow,
 	Words: Words{
 		EntityTypes: map[string]string{
-			"pod": "Pod", "node": "Node", "service": "Service", "ingress": "Ingress",
+			"pod": "Pod", "node": "Node", "machine": "Machine", "service": "Service", "ingress": "Ingress",
 			"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job", "cronjob": "CronJob",
 			"configmap": "ConfigMap", "secret": "Secret", "logs": "Cluster-wide error logs",
 			"host": "Public domain", "database": "Database", "external": "External address", "alert_condition": "Alert condition", "detector": "Built-in detector", "setting": "Setting",

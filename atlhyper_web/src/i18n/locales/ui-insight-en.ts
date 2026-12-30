@@ -192,6 +192,8 @@ export const insightEn: typeof insightZh = {
     "capacity.full_pods": "All schedulable memory in the cluster is requested. New Pods don’t fit.",
     "capacity.first_disk": "The system disk of {name} ({mount}) runs out first: {pct}% now, at its limit in about {days} {days|day|days} at the current growth.",
     "capacity.full_disk": "The system disk of {name} ({mount}) reached its limit. The node will start evicting Pods.",
+    "capacity.first_machine": "The disk of machine {name} ({mount}) runs out first: {pct}% now, full in about {days} {days|day|days} at the current growth.",
+    "capacity.full_machine": "The disk of machine {name} ({mount}) is full.",
     "capacity.over_requested": "On the other hand, {services} {services|service requests|services request} more than twice the memory {services|it uses|they use}, {memBytes} too much in total.",
     "capacity.under_requested": "{count} {count|workload requests|workloads request} too little or {count|runs|run} at the limit.",
     "errors.none": "No errors in the selected range ({span}).",

@@ -56,6 +56,11 @@ func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
 	return func(s *snapshotService) { s.volumesNow = repo }
 }
 
+// WithMachines 每轮带上不在 K8s 里的机器现在的指标
+func WithMachines(repo repository.MachineMetricsRepository) SnapshotOption {
+	return func(s *snapshotService) { s.machines = repo }
+}
+
 // WithPacketDrops 每轮带上各节点的网络层丢了多少包、为什么（只给事件与调查作证据）
 func WithPacketDrops(repo repository.PacketDropRepository) SnapshotOption {
 	return func(s *snapshotService) { s.packetDrops = repo }

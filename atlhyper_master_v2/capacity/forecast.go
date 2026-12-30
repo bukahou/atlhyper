@@ -214,7 +214,7 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 			item.UsedBytes, item.CapacityBytes = live.usedBytes, live.capacityBytes
 		}
 	}
-	tr := trendOf(history, live, p, item.Kind == model.CapacityKindNodeDisk || item.Kind == model.CapacityKindVolume)
+	tr := trendOf(history, live, p, item.Kind == model.CapacityKindNodeDisk || item.Kind == model.CapacityKindMachineDisk || item.Kind == model.CapacityKindVolume)
 	item.Jumps = tr.jumps
 	item.Eta = model.CapacityEta{State: model.CapacityEtaInsufficient}
 	item.Tone = ""

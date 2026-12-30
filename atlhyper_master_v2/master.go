@@ -34,6 +34,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/hourstats"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
+	"AtlHyper/atlhyper_master_v2/machines"
 	"context"
 	"fmt"
 	"time"
@@ -109,6 +110,7 @@ type Master struct {
 	externalLogin *externallogin.ExternalLogin
 	localAccounts *localaccounts.LocalAccounts
 	programs      *programaccess.ProgramAccess // 成员连着的外部程序（经 MCP）
+	machines      *machines.Service            // 不在 K8s 里的机器
 	selfProfile   *selfprofile.Server          // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
 	eventPersist  *sync.EventPersistService
 	alertManager  notifier.AlertManager
@@ -185,6 +187,10 @@ func NewMaster() (*Master, error) {
 	log.Info("登录会话初始化完成", "accessTTL", cfg.Session.AccessTTL.String(),
 		"idleTimeout", cfg.Session.IdleTimeout.String(), "maxLifetime", cfg.Session.MaxLifetime.String())
 	programs, err := newProgramAccess(context.Background(), cfg, db, programaccess.DocumentTransport{})
+	if err != nil {
+		return nil, err
+	}
+	outside, err := newMachines(context.Background(), db, store)
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +278,7 @@ func NewMaster() (*Master, error) {
 	proc := processor.NewProcessor(processor.Config{
 		Store: store,
 		// 链路服务名对应、接入体检的完整结果（只带摘要的那几份补成记下的）
-		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory, logGaps, clocks, nodeAgents),
+		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory, logGaps, clocks, nodeAgents, outside),
 		OnSnapshotReceived: func(clusterID string) {
 			// 同步事件到数据库
 			if err := eventPersist.Sync(clusterID); err != nil {
@@ -367,9 +373,11 @@ func NewMaster() (*Master, error) {
 	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
 	conditions.SetProbes(probeSvc)                         // 探测条件：各域名的最新状态与回放用的分桶结果
 	conditions.SetExpected(aiopsEngine)                    // 要开事件时，先问是不是计划内的中断
+	conditions.SetMachines(outside)                        // 自带检测「机器没有声音了」
 	conditions.SetDetectors(detectors, store)              // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, aiopsEngine, capacity.Config{Params: model.DefaultCapacityParams()})
+	capacitySvc.SetMachines(outside) // 吊销了的机器不再列
 	// 7.3.2 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
 	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
 	errorGroups.ShareQueries(agentQueries)
@@ -400,6 +408,7 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
+		Machines:   query.MachineDeps{Registry: outside, PublicURL: cfg.Server.PublicURL},
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
 		About:      query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		LogGaps:    logGaps, Clocks: clocks, Telemetry: telemetryGaps, ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,
@@ -500,6 +509,7 @@ func NewMaster() (*Master, error) {
 		MaxSnapshotBytes: agentEntry.maxSnapshotBytes,
 		ProbeTargets:     probeSvc,
 		ProtocolStatus:   agentProtocolStatus,
+		Machines:         outside,
 	})
 	log.Info("AgentSDK 初始化完成",
 		"port", cfg.Server.AgentSDKPort,
@@ -558,7 +568,7 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 11.1 注册 AI 工具（定义都在 ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
-	environmentCheck := newEnvironmentCheck(db, store, q, probeSvc) // 页面与 AI 的 query_environment 同一份
+	environmentCheck := newEnvironmentCheck(db, store, q, probeSvc, outside) // 页面与 AI 的 query_environment 同一份
 	toolDeps := aitools.Deps{
 		EntryPaths:  entryPaths,
 		Clusters:    svc,
@@ -581,7 +591,7 @@ func NewMaster() (*Master, error) {
 		SLOView:  svc,
 		Errors:   errorGroups,
 		Capacity: capacitySvc,
-		Nodes:    svc, Platform: platformHealth, Environment: environmentCheck,
+		Nodes:    svc, Machines: svc, Platform: platformHealth, Environment: environmentCheck,
 		Services: svc, ServiceHours: hourStats,
 		Incidents:         svc,
 		IncidentsOverview: svc,
@@ -649,6 +659,7 @@ func NewMaster() (*Master, error) {
 	gw := gateway.NewServer(gateway.Config{
 		MCP:                mcpEntry,
 		Programs:           programs,
+		Machines:           outside,
 		Port:               cfg.Server.GatewayPort,
 		Service:            svc,
 		Sessions:           sessions,
@@ -699,6 +710,7 @@ func NewMaster() (*Master, error) {
 		externalLogin: externalLogin,
 		localAccounts: localAccounts,
 		programs:      programs,
+		machines:      outside,
 		selfProfile:   selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
 		eventPersist:  eventPersist,
 		alertManager:  alertMgr,
@@ -740,24 +752,4 @@ func NewMaster() (*Master, error) {
 			{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
 		},
 	}, nil
-}
-
-// Store 获取 Store 实例（供测试使用）
-func (m *Master) Store() datahub.Store {
-	return m.store
-}
-
-// Bus 获取 CommandBus 实例（供测试使用）
-func (m *Master) Bus() mq.CommandBus {
-	return m.bus
-}
-
-// Database 获取 Database 实例（供测试使用）
-func (m *Master) Database() *database.DB {
-	return m.database
-}
-
-// Service 获取 Service 实例（供测试使用）
-func (m *Master) Service() service.Service {
-	return m.service
 }

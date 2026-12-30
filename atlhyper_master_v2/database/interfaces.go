@@ -49,6 +49,7 @@ type DB struct {
 	// EntryComponents 入口路径上的共用组件（按集群的清单，接口定义见 interfaces_entry_component.go）
 	EntryComponents EntryComponentRepository
 	Cluster         ClusterRepository
+	Machine         MachineRepository // 不在 K8s 里的机器，接口定义见 interfaces_machine.go
 	Command         CommandHistoryRepository
 	Settings        SettingsRepository
 	AIConversation  AIConversationRepository
@@ -155,6 +156,7 @@ type Dialect interface {
 	HourStats() HourStatsDialect
 	ErrorGroup() ErrorGroupDialect
 	Cluster() ClusterDialect
+	Machine() MachineDialect
 	Command() CommandDialect
 	Settings() SettingsDialect
 	AIConversation() AIConversationDialect

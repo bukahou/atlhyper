@@ -14,6 +14,7 @@ const (
 	EnvironmentNodeMetrics     = "node_metrics"
 	EnvironmentProbes          = "probes"
 	EnvironmentDrops           = "packet_drops"
+	EnvironmentMachines        = "machines"
 	EnvironmentStore           = "store"
 	EnvironmentStation         = "station"
 	EnvironmentK8s             = "k8s"
@@ -34,7 +35,7 @@ const (
 // EnvironmentKeys 全部（核对规格用；页面的名字表按规格生成的类型写全）
 func EnvironmentKeys() []string {
 	return []string{EnvironmentIngress, EnvironmentIngressOther, EnvironmentIngressBackends, EnvironmentIngressCoarse, EnvironmentLogs, EnvironmentTraces, EnvironmentContainerUsage, EnvironmentVolumes,
-		EnvironmentNodeMetrics, EnvironmentProbes, EnvironmentDrops, EnvironmentStore, EnvironmentStation, EnvironmentK8s, EnvironmentTelemetry,
+		EnvironmentNodeMetrics, EnvironmentProbes, EnvironmentDrops, EnvironmentMachines, EnvironmentStore, EnvironmentStation, EnvironmentK8s, EnvironmentTelemetry,
 		EnvironmentTemperature, EnvironmentEtcd, EnvironmentMesh, EnvironmentWindowsNodes, EnvironmentVirtualNodes, EnvironmentIngressRetired,
 		EnvironmentInsideBlocked, EnvironmentSampled, EnvironmentSampledRaw, EnvironmentLogsTwice, EnvironmentNoPodInfo}
 }
@@ -95,39 +96,43 @@ const (
 	EnvIngressOKPlain       = "environment.ingress.ok_plain"       // {backends}：到了，说不出从哪一种来
 	EnvIngressMissing       = "environment.ingress.missing"        // {}：缺了影响什么
 
-	EnvLogsIdle       = "environment.logs.idle"        // {at}：应用自己发，最近没有新的
-	EnvLogsOff        = "environment.logs.off"         // {}
-	EnvLogsQuiet      = "environment.logs.quiet"       // {namespaces}：设了，最近没有收到
-	EnvLogsNoSuch     = "environment.logs.no_such"     // {namespaces}：设的命名空间不存在
-	EnvLogsUnread     = "environment.logs.unread"      // {}
-	EnvLogsContainers = "environment.logs.containers"  // {namespaces}
-	EnvLogsApps       = "environment.logs.apps"        // {count}
-	EnvLogsBoth       = "environment.logs.both"        // {namespaces, count}
-	EnvLogsMissing    = "environment.logs.missing"     // {}
-	EnvLogsTwiceWhy   = "environment.logs.twice"       // {workloads, count}
-	EnvTracesNone     = "environment.traces.none"      // {}
-	EnvTracesOK       = "environment.traces.ok"        // {count, known}：最近 15 分钟几个；七天里见过几个
-	EnvTracesQuiet    = "environment.traces.quiet"     // {count}：最近没有请求
-	EnvTracesMissing  = "environment.traces.missing"   // {}
-	EnvSampledWhy     = "environment.sampled.scaled"   // {services, count}
-	EnvSampledRawWhy  = "environment.sampled.raw"      // {services, count}
-	EnvNoPodInfoWhy   = "environment.no_pod_info.why"  // {services, count}
-	EnvUsageNoServer  = "environment.usage.no_server"  // {}：没装 metrics-server
-	EnvUsageEmpty     = "environment.usage.empty"      // {}：装着，但没有给出数
-	EnvUsageUnread    = "environment.usage.unread"     // {}
-	EnvUsageOK        = "environment.usage.ok"         // {got, total}
-	EnvUsageMissing   = "environment.usage.missing"    // {}
-	EnvVolumesOK      = "environment.volumes.ok"       // {count}
-	EnvVolumesSome    = "environment.volumes.some"     // {got, total}
-	EnvVolumesHost    = "environment.volumes.host"     // {count}：机器上的目录，K8s 不报
-	EnvNodesOK        = "environment.nodes.ok"         // {got, total}
-	EnvNodesPartly    = "environment.nodes.partly"     // {nodes, count}
-	EnvNodesNone      = "environment.nodes.none"       // {}
-	EnvNodesMissing   = "environment.nodes.missing"    // {}
-	EnvWindowsWhy     = "environment.windows.why"      // {nodes, count}
-	EnvVirtualWhy     = "environment.virtual.why"      // {nodes, count}
-	EnvTemperatureWhy = "environment.temperature.why"  // {}：一台都没有给出
-	EnvTemperatureFew = "environment.temperature.some" // {nodes, count}
+	EnvLogsIdle        = "environment.logs.idle"          // {at}：应用自己发，最近没有新的
+	EnvLogsOff         = "environment.logs.off"           // {}
+	EnvLogsQuiet       = "environment.logs.quiet"         // {namespaces}：设了，最近没有收到
+	EnvLogsNoSuch      = "environment.logs.no_such"       // {namespaces}：设的命名空间不存在
+	EnvLogsUnread      = "environment.logs.unread"        // {}
+	EnvLogsContainers  = "environment.logs.containers"    // {namespaces}
+	EnvLogsApps        = "environment.logs.apps"          // {count}
+	EnvLogsBoth        = "environment.logs.both"          // {namespaces, count}
+	EnvLogsMissing     = "environment.logs.missing"       // {}
+	EnvLogsTwiceWhy    = "environment.logs.twice"         // {workloads, count}
+	EnvTracesNone      = "environment.traces.none"        // {}
+	EnvTracesOK        = "environment.traces.ok"          // {count, known}：最近 15 分钟几个；七天里见过几个
+	EnvTracesQuiet     = "environment.traces.quiet"       // {count}：最近没有请求
+	EnvTracesMissing   = "environment.traces.missing"     // {}
+	EnvSampledWhy      = "environment.sampled.scaled"     // {services, count}
+	EnvSampledRawWhy   = "environment.sampled.raw"        // {services, count}
+	EnvNoPodInfoWhy    = "environment.no_pod_info.why"    // {services, count}
+	EnvUsageNoServer   = "environment.usage.no_server"    // {}：没装 metrics-server
+	EnvUsageEmpty      = "environment.usage.empty"        // {}：装着，但没有给出数
+	EnvUsageUnread     = "environment.usage.unread"       // {}
+	EnvUsageOK         = "environment.usage.ok"           // {got, total}
+	EnvUsageMissing    = "environment.usage.missing"      // {}
+	EnvVolumesOK       = "environment.volumes.ok"         // {count}
+	EnvVolumesSome     = "environment.volumes.some"       // {got, total}
+	EnvVolumesHost     = "environment.volumes.host"       // {count}：机器上的目录，K8s 不报
+	EnvVolumesDisk     = "environment.volumes.whole_disk" // {count}：K8s 报的是它们所在的整块盘的用量
+	EnvMachinesOK      = "environment.machines.ok"        // {count}
+	EnvMachinesWaiting = "environment.machines.waiting"   // {count, waiting}
+	EnvMachinesSilent  = "environment.machines.silent"    // {count, silent, names}
+	EnvNodesOK         = "environment.nodes.ok"           // {got, total}
+	EnvNodesPartly     = "environment.nodes.partly"       // {nodes, count}
+	EnvNodesNone       = "environment.nodes.none"         // {}
+	EnvNodesMissing    = "environment.nodes.missing"      // {}
+	EnvWindowsWhy      = "environment.windows.why"        // {nodes, count}
+	EnvVirtualWhy      = "environment.virtual.why"        // {nodes, count}
+	EnvTemperatureWhy  = "environment.temperature.why"    // {}：一台都没有给出
+	EnvTemperatureFew  = "environment.temperature.some"   // {nodes, count}
 
 	EnvProbesOK       = "environment.probes.ok"        // {count}
 	EnvProbesNone     = "environment.probes.none"      // {}：没有对外的域名
@@ -185,7 +190,7 @@ func EnvironmentCodes() []string {
 		EnvIngressCiliumOnly, EnvIngressNotYet, EnvIngressUnknownKind, EnvIngressMixed, EnvIngressNone, EnvIngressUnread, EnvIngressOK, EnvIngressOKPlain, EnvIngressMissing,
 		EnvLogsOff, EnvLogsIdle, EnvLogsQuiet, EnvLogsNoSuch, EnvLogsUnread, EnvLogsContainers, EnvLogsApps, EnvLogsBoth, EnvLogsMissing, EnvLogsTwiceWhy,
 		EnvTracesNone, EnvTracesOK, EnvTracesQuiet, EnvTracesMissing, EnvSampledWhy, EnvSampledRawWhy, EnvNoPodInfoWhy,
-		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesSome, EnvVolumesHost,
+		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesSome, EnvVolumesHost, EnvVolumesDisk, EnvMachinesOK, EnvMachinesWaiting, EnvMachinesSilent,
 		EnvNodesOK, EnvNodesPartly, EnvNodesNone, EnvNodesMissing, EnvWindowsWhy, EnvVirtualWhy, EnvTemperatureWhy, EnvTemperatureFew,
 		EnvProbesOK, EnvProbesNone, EnvProbesNoExport, EnvProbesUnread, EnvInsideWhy,
 		EnvDropsOK, EnvDropsOff, EnvDropsNothing, EnvDropsMissing, EnvDropsOther, EnvDropsUnknown, EnvDropsUnread,

@@ -412,3 +412,29 @@ func TestJudge_OnlyListedCodes(t *testing.T) {
 		}
 	}
 }
+
+// 不在集群里的机器：一台都没有就不提；有没有声音的要人看一眼；Station 不在时说不出，不提
+func TestMachines(t *testing.T) {
+	with := func(m Machines, online bool) func(f Facts) Facts {
+		return func(f Facts) Facts { f.Machines, f.Online = m, online; return f }
+	}
+	runItems(t, []string{"machines"}, []itemCase{
+		{"一台都没有", plain, with(Machines{}, true), ""},
+		{"都有数据", plain, with(Machines{Total: 3}, true), `正常 machines machines.ok{"count":3}`},
+		{"有一台还没装", plain, with(Machines{Total: 3, Waiting: 1}, true), `正常 machines machines.waiting{"count":3,"waiting":1}`},
+		{"有没有声音的", plain, with(Machines{Total: 3, Waiting: 1, Silent: []string{"backup-01"}}, true), `留意 machines [state.look] machines.silent{"count":3,"names":["backup-01"],"silent":1}`},
+		{"Station 不在", plain, with(Machines{Total: 3, Silent: []string{"backup-01"}}, false), ""},
+	})
+}
+
+// K8s 给 local 类型的卷报的是整块盘的用量：说一声
+func TestVolumes_WholeDisk(t *testing.T) {
+	local := change(func(s *cluster.ClusterSnapshot) {
+		pv, pvc := cluster.PersistentVolume{VolumeSourceType: cluster.VolumeSourceLocal}, cluster.PersistentVolumeClaim{VolumeName: "pv-1"}
+		pv.Name, pvc.Namespace, pvc.Name = "pv-1", "shop", "data"
+		s.PersistentVolumes, s.PersistentVolumeClaims = []cluster.PersistentVolume{pv}, []cluster.PersistentVolumeClaim{pvc}
+		s.OTel.VolumesNow = []metrics.VolumeUsageNow{{Namespace: "shop", PVC: "data", UsedBytes: 1, CapacityBytes: 2}}
+	})
+	runItems(t, []string{"volumes"}, []itemCase{{"k3s 自带的本地存储", plain, local, `正常 volumes volumes.ok{"count":1}
+		没有 volumes volumes.whole_disk{"count":1}`}})
+}

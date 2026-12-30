@@ -34,7 +34,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/aiops/statemachine/trigger.go":          545,
 	"atlhyper_master_v2/alertcond/lifecycle.go":                 396,
 	"atlhyper_master_v2/alertcond/preview.go":                   366,
-	"atlhyper_master_v2/alertcond/readings.go":                  339,
 	"atlhyper_master_v2/capacity/forecast.go":                   315,
 	"atlhyper_master_v2/changes/describe.go":                    333,
 	"atlhyper_master_v2/conformance/judge.go":                   544,

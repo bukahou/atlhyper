@@ -15,6 +15,8 @@ func (f *SummaryFacts) now(c *wording.Copy) string {
 	switch {
 	case f.Condition != nil:
 		return aiops.AsOfThen(c, conditionCrossed(c, f.Condition), f.numbersAt)
+	case f.silentMachines() != nil:
+		return f.machinesQuiet(c, f.silentMachines())
 	case f.Detector != nil:
 		return joined(c, f.detected(c), f.whyUnreachable(c), f.behind(c))
 	case f.saysMemoryKill():

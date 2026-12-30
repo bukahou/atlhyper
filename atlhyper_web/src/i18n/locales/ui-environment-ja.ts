@@ -46,6 +46,7 @@ export const environmentJa: typeof environmentZh = {
     node_metrics: "マシンのメトリクス",
     probes: "外部からの確認",
     packet_drops: "パケット破棄",
+    machines: "クラスター外のマシン",
     store: "ストレージ",
     station: "Station と Agent",
     k8s: "K8s の状態",
@@ -145,6 +146,10 @@ export const environmentJa: typeof environmentZh = {
     "environment.volumes.ok": "{count} 個すべて",
     "environment.volumes.some": "{total} 個のうち {got} 個",
     "environment.volumes.host": "{count} 個のボリュームはマシン上のディレクトリです。K8s は使用量を出さないので、マシンのディスクを見てください",
+    "environment.volumes.whole_disk": "{count} 個のボリュームはマシン自身のディスク上にあります。K8s はディスク全体の使用量を出すので、マシンのディスクを見てください",
+    "environment.machines.ok": "{count} 台すべてデータあり",
+    "environment.machines.waiting": "{count} 台のうち {waiting} 台はまだデータが届いていません",
+    "environment.machines.silent": "{count} 台のうち {silent} 台からデータが届いていません：{names}",
 
     "environment.nodes.ok": "{got} / {total} 台",
     "environment.nodes.partly": "{nodes}から届いていません。まずそこで AtlHyper の Agent が動いているか確認してください。",

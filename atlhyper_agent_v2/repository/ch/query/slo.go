@@ -29,6 +29,9 @@ const gaugeCounterDelta = `if(max(Value) > argMax(Value, TimeUnix),
 const CounterRateExpr = gaugeCounterDelta + ` /
     (toUnixTimestamp(argMax(TimeUnix, TimeUnix)) - toUnixTimestamp(argMin(TimeUnix, TimeUnix)))`
 
+// TwoSamples 有两次采样才算得出速率。按时刻数，不按行数：同一次采样可能重送而存了两行
+const TwoSamples = "max(TimeUnix) > min(TimeUnix)"
+
 // sloRepository SLO 查询仓库
 type sloRepository struct {
 	client   sdk.ClickHouseClient

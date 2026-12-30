@@ -206,6 +206,170 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/machines:
+    get:
+      operationId: listMachines
+      summary: 不在 K8s 里、归在这个集群下面看的机器：现在的用量、有没有声音
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineList'
+        '400':
+          description: 缺少 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    post:
+      operationId: addMachine
+      summary: 登记一台机器。令牌只在这一次响应里，只能送它自己的数据
+      x-permission: clusters.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MachineAddInput'
+      responses:
+        '201':
+          description: 已登记
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineIssued'
+        '400':
+          description: 请求体读不懂，或名字不合规矩（problem = invalid）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '404':
+          description: 没有这个集群
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 名字已经有了（problem = taken，别的机器或集群里的节点），或到了上限（too_many）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+  /api/v2/machines/{id}:
+    parameters:
+    - $ref: '#/components/parameters/MachineId'
+    get:
+      operationId: getMachine
+      summary: 一台机器：现在的指标（与节点同一个样子）、最近几次没有声音
+      x-permission: metrics.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineDetail'
+        '404':
+          description: 没有这台机器
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    put:
+      operationId: updateMachine
+      summary: 改它平时会不会关机
+      x-permission: clusters.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MachineUpdateInput'
+      responses:
+        '204':
+          description: 已改
+        '400':
+          description: 请求体读不懂，或缺字段
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这台机器
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    delete:
+      operationId: removeMachine
+      summary: 吊销它的令牌并从列表拿掉；已经存下的数据留到过期
+      x-permission: clusters.manage
+      responses:
+        '204':
+          description: 已吊销
+        '404':
+          description: 没有这台机器
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/machines/{id}/token:
+    parameters:
+    - $ref: '#/components/parameters/MachineId'
+    post:
+      operationId: rotateMachineToken
+      summary: 换一枚令牌，旧的当场作废；新的只在这一次响应里
+      x-permission: clusters.manage
+      responses:
+        '200':
+          description: 已换
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachineIssued'
+        '404':
+          description: 没有这台机器
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/machines/{id}/history:
+    parameters:
+    - $ref: '#/components/parameters/MachineId'
+    get:
+      operationId: getMachineHistory
+      summary: 一台机器的指标历史，与节点的同一个样子
+      x-permission: metrics.read
+      parameters:
+      - name: hours
+        in: query
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NMNodeMetricsHistoryResponse'
+        '404':
+          description: 没有这台机器
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Station 没有答上来
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/platform:
     get:
       operationId: getPlatformHealth
@@ -2137,7 +2301,7 @@ paths:
       - name: key
         in: path
         required: true
-        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / pod_slots）
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / machine_disk:<机器> / pod_slots）
         schema:
           type: string
           maxLength: 300
@@ -2170,7 +2334,7 @@ paths:
       - name: key
         in: path
         required: true
-        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / pod_slots）
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / machine_disk:<机器> / pod_slots）
         schema:
           type: string
           maxLength: 300
@@ -10278,6 +10442,12 @@ components:
       description: 上游名（MASTER_OIDC_PROVIDERS 里的一个，或 MASTER_OIDC_PROVIDER_ID；见 listAuthProviders 的 id）
       schema:
         type: string
+    MachineId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
     ClusterId:
       name: cluster_id
       in: query
@@ -10398,7 +10568,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, environment_notice, application, preapproved_email, guest_write, password, setup_code, mail_code, session, program, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, environment_notice, machine, machine_token, application, preapproved_email, guest_write, password, setup_code, mail_code, session, program, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -11829,6 +11999,109 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/PlatformHealth'
+    SilentMachines:
+      type: object
+      additionalProperties: false
+      required: [names, count, all, since]
+      properties:
+        names:
+          type: array
+          items: { type: string }
+          description: 按名字排的前几台
+        count: { type: integer }
+        all: { type: boolean, description: 这个集群外面的机器全都没有声音，而且不止一台 }
+        since: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time, description: 最近一次收到数据；只有一台时有 }
+        diskPct: { type: number, description: 磁盘最后用了多少；只有一台、而且知道时有 }
+    MachineView:
+      type: object
+      additionalProperties: false
+      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, state, status, lastSeenAt, silentSince, sometimesOff, createdAt, createdBy, tokenIssuedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        os: { type: string, description: 如 Ubuntu 24.04.1 LTS；不知道为空 }
+        cpuCores: { type: integer, description: 0 = 不知道 }
+        memoryBytes: { type: integer, format: int64 }
+        cpuPct: { type: number, nullable: true }
+        memoryPct: { type: number, nullable: true }
+        diskPct: { type: number, nullable: true, description: 没有声音时是最后一次的 }
+        state:
+          type: string
+          enum: [waiting, ok, silent, 'off', unknown]
+          description: waiting 登记了还没有收到过；ok 有数据；silent 没有声音；off 没有声音，但它平时就会关机；unknown 这个集群的 Station 没有来取，说不出来
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        lastSeenAt: { type: string, format: date-time, nullable: true }
+        silentSince: { type: string, format: date-time, nullable: true }
+        sometimesOff: { type: boolean, description: 平时会关机：没有声音只记，不通知 }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string, description: 看不了「谁做的」的人为空 }
+        tokenIssuedAt: { type: string, format: date-time }
+    MachineList:
+      type: object
+      additionalProperties: false
+      required: [machines, silent, intake, publicUrl, silentAfterSeconds]
+      properties:
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineView'
+        silent: { type: integer, description: 几台没有声音；平时会关机的不算 }
+        intake:
+          type: string
+          enum: [ready, station_offline, station_outdated, no_telemetry]
+          description: 这个集群现在接不接得了：ready 可以；station_offline Station 没连着；station_outdated Station 是旧版，要升级；no_telemetry 没有装遥测，没有地方存
+        publicUrl: { type: string, description: 主控配置里写着的对外地址；没写为空，命令里用打开网页的那个 }
+        silentAfterSeconds: { type: integer }
+    MachineIssued:
+      type: object
+      additionalProperties: false
+      required: [machine, token]
+      properties:
+        machine:
+          $ref: '#/components/schemas/MachineView'
+        token: { type: string, description: 只给这一次 }
+    MachineDetail:
+      type: object
+      additionalProperties: false
+      required: [machine, clusterId, node, hardware, silences]
+      properties:
+        machine:
+          $ref: '#/components/schemas/MachineView'
+        clusterId: { type: string }
+        node:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/NodeMetricsView'
+        hardware:
+          $ref: '#/components/schemas/HardwareFindings'
+        silences:
+          type: array
+          items:
+            $ref: '#/components/schemas/MachineSilence'
+    MachineSilence:
+      type: object
+      additionalProperties: false
+      required: [startedAt, endedAt, seconds]
+      properties:
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time, nullable: true, description: 还没有声音为 null }
+        seconds: { type: integer, format: int64, description: 一共多久；还没有声音的到现在为止 }
+    MachineAddInput:
+      type: object
+      additionalProperties: false
+      required: [clusterId, name, sometimesOff]
+      properties:
+        clusterId: { type: string }
+        name: { type: string, description: 小写字母、数字、- 和 .，最长 63 个字符 }
+        sometimesOff: { type: boolean }
+    MachineUpdateInput:
+      type: object
+      additionalProperties: false
+      required: [sometimesOff]
+      properties:
+        sometimesOff: { type: boolean }
     EnvironmentCheck:
       type: object
       additionalProperties: false
@@ -12035,6 +12308,7 @@ components:
       - virtual_nodes
       - ingress_nginx_retired
       - inside_blocked
+      - machines
       - sampled
       - sampled_raw
       - logs_twice
@@ -12117,6 +12391,10 @@ components:
       - environment.volumes.ok
       - environment.volumes.some
       - environment.volumes.host
+      - environment.volumes.whole_disk
+      - environment.machines.ok
+      - environment.machines.waiting
+      - environment.machines.silent
       - environment.nodes.ok
       - environment.nodes.partly
       - environment.nodes.none
@@ -13037,8 +13315,8 @@ components:
       properties:
         code:
           type: string
-          enum: [incident_risk, incident_problem, incident_condition, agent_offline, telemetry_gap, clock_off, node_clock_off, node_agent_gone, node_agents_gone, traces_sampled, requests_fewer, probe_unreachable, cert_expiring, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node, cogroup_platform, cogroup_release, cogroup_together, cogroup_entry, cogroup_dependency]
-          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+          enum: [incident_risk, incident_problem, incident_condition, agent_offline, telemetry_gap, clock_off, node_clock_off, node_agent_gone, node_agents_gone, traces_sampled, requests_fewer, probe_unreachable, cert_expiring, machine_silent, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node, cogroup_platform, cogroup_release, cogroup_together, cogroup_entry, cogroup_dependency]
+          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / machine_silent {name, count, all}（不在 K8s 里的机器没有声音了：name 是领头的那一台，count 几台、只有一台时为空，all 为 1 = 外面的机器全都没有声音） / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
         params:
           type: object
           additionalProperties:
@@ -13900,7 +14178,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, new_version, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, condition, signal, no_own_signal]
+          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, new_version, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, machine_silent, condition, signal, no_own_signal]
         signal:
           type: string
           description: 是哪一类信号（同证据的 signal）；没有为空串
@@ -14011,6 +14289,10 @@ components:
               type: string
               format: date-time
               nullable: true
+        machines:
+          description: 没有声音的是哪几台机器；别的事没有这一项
+          allOf:
+          - $ref: '#/components/schemas/SilentMachines'
         condition:
           description: 告警条件过的线；不是条件开的、看的人没有权限看条件时为 null
           nullable: true
@@ -15366,10 +15648,10 @@ components:
       properties:
         key:
           type: string
-          enum: [probe_unreachable, cert_expiring]
+          enum: [probe_unreachable, cert_expiring, machine_silent]
         target:
           type: string
-          description: 域名
+          description: 域名；machine_silent 的是领头那一台机器的名字
     AIOpsLinkPathStep:
       type: object
       additionalProperties: false
@@ -19178,8 +19460,8 @@ components:
           description: 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0
     DetectorKey:
       type: string
-      enum: [baseline, sustained, container, memory_filling, rollout_stuck, job_failed, agent_offline, telemetry_gap, node_agent_gone, platform_health, probe_unreachable, cert_expiring, plan_waiting]
-      description: baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；node_agent_gone 节点的监控断了（一台节点上的 Agent 没有读数了，上面的应用照常）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
+      enum: [baseline, sustained, container, memory_filling, rollout_stuck, job_failed, agent_offline, telemetry_gap, node_agent_gone, machine_silent, platform_health, probe_unreachable, cert_expiring, plan_waiting]
+      description: baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；node_agent_gone 节点的监控断了（一台节点上的 Agent 没有读数了，上面的应用照常）；machine_silent 机器没有声音了（一台不在 K8s 里的机器一段时间没有数据，几台同时停的算一起）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
     DetectorParams:
       type: object
       additionalProperties: false
@@ -19316,6 +19598,9 @@ components:
         recoverSeconds:
           type: integer
           description: 从外面打不开：之后多久里每一次都打得开才算恢复（中间失败一次重新计时）
+        machineSilentSeconds:
+          type: integer
+          description: 机器没有声音了：多久没有数据才算
         certWarnDays:
           type: integer
           description: 证书快到期：剩余不到几天
@@ -19746,12 +20031,16 @@ components:
           type: string
         kind:
           type: string
-          enum: [volume, node_memory, node_disk, pod_slots]
+          enum: [volume, node_memory, node_disk, machine_disk, pod_slots]
         subject:
           $ref: '#/components/schemas/CapacitySubject'
         mount:
           type: string
-          description: 节点系统盘的挂载点（主磁盘：根分区，没有时取最大的已挂载分区，与节点表同一块）；其余种类为空串
+          description: 节点、机器系统盘的挂载点（主磁盘：根分区，没有时取最大的已挂载分区，与节点表同一块）；其余种类为空串
+        diskVolumes:
+          type: array
+          items: { type: string }
+          description: 这块盘上的卷（「命名空间/名字」）：K8s 给它们报的是整块盘的用量，不单独列；kind 是 volume 时含它自己。没有时没有这一项；只有列表里给，单看一项时没有
         capacityBytes:
           type: integer
           format: int64
@@ -28144,6 +28433,8 @@ components:
       - capacity.full_node
       - capacity.full_pods
       - capacity.first_disk
+      - capacity.first_machine
+      - capacity.full_machine
       - capacity.full_disk
       - capacity.over_requested
       - capacity.under_requested
@@ -29018,12 +29309,28 @@ components:
         checks:
           description: 一共判定了多少项硬件（各节点有读数的硬件格之和）
           type: integer
+        machines:
+          description: 不在 K8s 里的机器的，单独列；上面几项只说集群的节点
+          allOf:
+          - $ref: '#/components/schemas/HardwareFindings'
       required:
       - rows
       - summary
       - issues
       - checks
+      - machines
       type: object
+    HardwareFindings:
+      type: object
+      additionalProperties: false
+      required: [checks, issues]
+      properties:
+        checks: { type: integer, description: 判定了多少项；没有读数时为 0 }
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/HardwareIssue'
+          description: 要注意的项（crit 在前）；nodeName 是机器的名字
     HardwareIssue:
       type: object
       additionalProperties: false
@@ -29735,6 +30042,9 @@ components:
         nodeIP:
           type: string
         nodeName:
+          type: string
+        os:
+          description: 是哪个系统；只有不在 K8s 里的机器带，节点的看 K8s 报的
           type: string
         primaryDiskIndex:
           description: 主磁盘在 disks 里的下标（根分区所在的盘，否则取最大的已挂载盘）；没有可用的盘为 null

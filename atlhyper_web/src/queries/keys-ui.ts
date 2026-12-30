@@ -16,6 +16,14 @@ export const infraKeys = {
   nodePods: (clusterId: string, nodeName: string, sort: string) => ["infra", "node-pods", { clusterId, nodeName, sort }] as const,
 };
 
+/** 不在 K8s 里的机器 */
+export const machineKeys = {
+  all: ["machines"] as const,
+  list: (clusterId: string) => ["machines", "list", { clusterId }] as const,
+  detail: (id: string) => ["machines", "detail", id] as const,
+  history: (id: string, hours: number) => ["machines", "history", { id, hours }] as const,
+};
+
 export const insightKeys = {
   all: ["insight"] as const,
   scope: (scope: InsightScope, clusterId: string, key: string) => ["insight", scope, { clusterId, key }] as const,

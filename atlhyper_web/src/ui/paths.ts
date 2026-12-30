@@ -80,6 +80,8 @@ export const paths = {
     ui(`/ai-apps/calls/${encodeURIComponent(traceId)}/${encodeURIComponent(spanId)}?service=${encodeURIComponent(service)}`),
   infra: () => ui("/infra"),
   node: (name: string) => ui(`/infra/nodes/${encodeURIComponent(name)}`),
+  /** 一台不在 K8s 里的机器（名字在当前集群里不重） */
+  machine: (name: string) => ui(`/infra/machines/${encodeURIComponent(name)}`),
   /** K8s 资源清单（18 类，kind 为小写的 K8s 类型） */
   /** open：打开这一个对象的详情抽屉（集群级对象 namespace 为空）；地址里写成 namespace/name，读回用 parseResourceRef */
   resources: (kind: string, open?: { namespace: string; name: string }) =>

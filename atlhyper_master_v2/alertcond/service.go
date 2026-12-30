@@ -37,6 +37,7 @@ type Service struct {
 	briefs     ErrorGroupBriefReader       // 错误条件盯的是哪一种（服务、类型、操作）；nil = 只写指纹
 	gate       DetectorGate                // 两项自带检测的开关；nil = 自带检测不开事件
 	agents     AgentLister                 // 自带检测看哪些集群的路由
+	machines   SilentMachineSource         // 可选：不在 K8s 里的机器
 	expected   aiops.ExpectedInterruptions // 计划内的中断；nil = 一律按正常故障
 
 	ctx    context.Context

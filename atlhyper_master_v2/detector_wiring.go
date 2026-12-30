@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/nodeagents"
 	"AtlHyper/atlhyper_master_v2/notifier/source"
@@ -55,6 +56,7 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 		model.DetectorAgentOffline:     {OfflineSeconds: int(heartbeatExpire.Seconds())},
 		model.DetectorTelemetryGap:     {TelemetryGapSeconds: int(source.TelemetryGapNotifyAfter.Seconds()), TelemetrySteadySeconds: int(source.TelemetryGapSteady.Seconds())},
 		model.DetectorNodeAgentGone:    {NodeAgentGoneSeconds: int(nodeagents.TellAfter.Seconds())},
+		model.DetectorMachineSilent:    {MachineSilentSeconds: int(machines.SilentAfter.Seconds())},
 		model.DetectorProbeUnreachable: {FailAfter: probe.DefaultFail, ProbeIntervalSeconds: probe.DefaultInterval, RecoverSeconds: model.ProbeRecoverSeconds},
 		model.DetectorCertExpiring:     {CertWarnDays: model.ProbeCertWarnDays, CertRenewLookbackDays: model.ProbeCertRenewLookbackDays},
 		model.DetectorPlatformHealth: {

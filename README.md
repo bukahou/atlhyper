@@ -237,6 +237,7 @@ Data that only exists in ClickHouse (single traces, log entries, long time range
 ```
 [Traces, logs, metrics]  Applications (OTLP) ───────▶ Collector ──▶ ClickHouse
 [Node metrics]           node_exporter ──▶ Agent ───▶ Collector ──▶ ClickHouse
+[Machines outside]       Collector ──▶ Master ──────▶ Collector ──▶ ClickHouse
 [Container logs]         log files ──▶ Agent ───────▶ Collector ──▶ ClickHouse
 [Pod metrics]            kubelet ────────▶ Agent ───▶ Collector ──▶ ClickHouse
 [Ingress metrics]        ingress or gateway ────────▶ Collector ──▶ ClickHouse
@@ -317,11 +318,11 @@ The chart always installs a Master together with one Station. It cannot yet inst
 
 | | Environments | What to know |
 |---|---|---|
-| **Supported** | Kubernetes you run yourself and k3s, 1.29 or later; Linux nodes on amd64 and arm64; applications that send OpenTelemetry, and applications that send nothing | A problem here is a bug, please report it. Requests, error rate and latency of the ingress come from the community ingress-nginx, Traefik and the Cilium Gateway API, see [Requests at the ingress](#requests-at-the-ingress) |
+| **Supported** | Kubernetes you run yourself and k3s, 1.29 or later; Linux nodes on amd64 and arm64; applications that send OpenTelemetry, and applications that send nothing; Linux machines outside the cluster, see [Machines outside the cluster](#machines-outside-the-cluster) | A problem here is a bug, please report it. Requests, error rate and latency of the ingress come from the community ingress-nginx, Traefik and the Cilium Gateway API, see [Requests at the ingress](#requests-at-the-ingress) |
 | **Works, with gaps** | EKS, GKE and AKS with ordinary nodes; Envoy Gateway, Istio, Linkerd; OpenShift; applications that only have Prometheus metrics | The control plane of a managed cluster cannot be seen. Other gateways and service meshes: external probes only. OpenShift must allow the Agents (host network, file system of the node), and its Routes are not read. Prometheus metrics of applications are not collected |
-| **Not supported** | Windows nodes; GKE Autopilot and EKS Fargate; clusters with IPv6 only; request figures of F5's NGINX Ingress Controller; ingress that is not HTTP; machines outside a cluster | Windows nodes in a mixed cluster are left alone, the rest works. Autopilot and Fargate do not allow the Agents. The telemetry ports listen on IPv4 |
+| **Not supported** | Windows nodes; GKE Autopilot and EKS Fargate; clusters with IPv6 only; request figures of F5's NGINX Ingress Controller; ingress that is not HTTP | Windows nodes in a mixed cluster are left alone, the rest works. Autopilot and Fargate do not allow the Agents. The telemetry ports listen on IPv4 |
 
-So far AtlHyper has run for longer only on Kubernetes 1.32 with Cilium. In addition, before each release three single-node k3s 1.35 clusters are started on GitHub's machines, with Traefik, the community ingress-nginx and Cilium's Gateway API as the ingress; AtlHyper is installed with `size=small`, a batch of requests is sent, and the figures it shows are compared with what was sent. The rest of this table comes from the documentation of those products and from tests without a real cluster, so tell us when something differs.
+So far AtlHyper has run for longer only on Kubernetes 1.32 with Cilium. In addition, before each release three single-node k3s 1.35 clusters are started on GitHub's machines, with Traefik, the community ingress-nginx and Cilium's Gateway API as the ingress; AtlHyper is installed with `size=small`, a batch of requests is sent, and the figures it shows are compared with what was sent. A fourth one takes in a machine from outside, cuts its connection for a while and checks that nothing is lost or counted twice. The rest of this table comes from the documentation of those products and from tests without a real cluster, so tell us when something differs.
 
 #### Common settings
 
@@ -414,6 +415,37 @@ spec:
 
 If a NetworkPolicy protects the namespace of the ingress, let the Pods of the Station reach its metrics port.
 
+#### Machines outside the cluster
+
+Virtual machines, bare metal and workstations can be watched next to a cluster. For each of them you see CPU, memory, disks, network and temperature, what is wrong with its hardware and when its disk will be full, and you are told when no data comes from it any more. Its applications, scripts, containers and log files are not covered yet.
+
+1. On the page Infrastructure, choose "Add a machine". This needs an Admin. Give it a name and the cluster it is shown under.
+2. Sign in to the machine and run the command you are given:
+
+```bash
+curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh && sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_...
+```
+
+3. The dialog says so when the first data has arrived, normally within a minute.
+
+The address in the command is the one AtlHyper is open at in your browser, or `MASTER_PUBLIC_URL` when that is set. You can change it in the dialog: it has to be one the machine can reach, so not `localhost`. The machine connects to the Master, and nothing connects to the machine: it needs no open port and can be behind a router. An IP address with a port works as well as a domain name. With `http://`, the token and the metrics can be read on the way, so use that only on a network you trust.
+
+| | |
+|---|---|
+| What is installed | node_exporter 1.8.2 and the OpenTelemetry Collector 0.151.0 (its `otelcol-k8s` build), downloaded from their official releases on GitHub and compared with fixed checksums. Both are systemd services, each under a user of its own without any privileges |
+| What it takes | About 65 MB of download, 230 MB of disk and, shortly after the installation, 30 MB of memory; more while it sends what waited, but never over 500 MB. While the Master cannot be reached, up to 200 MB more for what waits, enough for about half a day. The machine must have 800 MB free for the installation |
+| What is sent | What node_exporter reads, every 15 seconds: figures, and the names of the system, disks and network cards. No processes, no files, no logs |
+| What it needs | Linux with systemd 235 or later on amd64 or arm64, access to GitHub for the installation, and a clock that is right |
+| Not supported | Windows, macOS, and Linux without systemd, such as Alpine |
+
+- **No data any more.** After 5 minutes you get a notification, also when the machine was only switched off or cut off from the network: from outside these look the same. Machines that stop together make one notification. For a machine that is off at times, tick "This machine is sometimes off": it is then only recorded. Time in which the Master or the Station was away does not count.
+- **The Master cannot be reached for a while.** The machine keeps its data and sends it afterwards. There is one exception: a proxy in front of the Master that answers by itself with a code other than 429, 502, 503 or 504, such as the 530 of Cloudflare when its tunnel is down. The Collector takes such an answer as final, and the data of that time is lost.
+- **A new token.** Under Settings, Clusters, open the menu of the machine and choose "Issue a new token", then run the new command on the machine. The old token stops working right away. The token can only send the data of this one machine and cannot read anything.
+- **The address of the Master has changed.** Run the command with the new address; issuing a new token gives you one. Nothing is downloaded again, and what still waits is sent to the new address.
+- **Remove it.** On the machine run `sudo sh atlhyper-machine.sh --remove`, which leaves nothing behind. In AtlHyper choose "Revoke and remove" in the menu of the machine. Metrics already stored are kept as long as all others.
+
+A machine is not a node: it does not count in the totals of the cluster. Nodes need none of this, because the Agent is on them already.
+
 #### Size
 
 The full installation requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.3 CPU, 192 MiB and 1 GiB. With `size=small` it requests 0.23 CPU and 0.7 GiB of memory, plus 20m CPU and 88 MiB per node; the volumes stay the same.
@@ -442,7 +474,7 @@ Measured on a simulated cluster without telemetry, one to two minutes per size, 
 
 **What the Station may do.** It can read every object it shows, including the contents of Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. `station.rbac.readOnly=true` takes away the changes, `station.rbac.readSecrets=false` the Secrets. The permissions belong to the Pod: its Collector has the same ones, ClickHouse gets none. The Agents have an account of their own that can read the usage figures of the kubelet and nothing else; only their Collector gets its token, and it connects only to the kubelet of its own node.
 
-**What can be reached.** The port of the Master with the web UI and the API (8080) can be reached by every Pod of the cluster, and from outside once you publish it; what a request may see and do depends on who is signed in. Network policies allow only the Station to reach the port that receives its reports (8081). On the Station they leave open only the two ports that receive telemetry (4317 and 4318), to every Pod of the cluster and without a sign-in. They take effect only if the cluster's network plugin enforces NetworkPolicy.
+**What can be reached.** The port of the Master with the web UI and the API (8080) can be reached by every Pod of the cluster, and from outside once you publish it; what a request may see and do depends on who is signed in. On the same port, under `/ingest`, [machines outside the cluster](#machines-outside-the-cluster) send their metrics, each with a token of its own that allows nothing else. Network policies allow only the Station to reach the port that receives its reports (8081). On the Station they leave open only the two ports that receive telemetry (4317 and 4318), to every Pod of the cluster and without a sign-in. They take effect only if the cluster's network plugin enforces NetworkPolicy.
 
 **ClickHouse** has no password and listens only inside the Pod of the Station. Whoever may run `kubectl exec` there can read all traces, logs and metrics.
 
@@ -675,7 +707,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node; choose others with `agent.ports`, as for a [second installation](#a-second-installation-in-the-same-cluster). Restarting again and again: its log |
 | Nodes have metrics, but not how much their Pods use | The log of `collector` in the Agents, lines with `kubeletstats`. The kubelet must accept service account tokens (the default) and listen on `agent.kubelet.port` |
 | Data is missing for a while, or the freshness display says data was lost | ClickHouse could not store it, or the Station was restarted. Look at the log of `clickhouse` in the Station and at how full its volume is; see [Upgrade](#upgrade) |
-| The use of a volume is not shown | A hostPath volume is a directory on the disk of a node. It has no size of its own, and Kubernetes does not report it; a local-path you installed yourself creates such volumes too. Watch the disk of the node instead. For the local-path that comes with k3s there is a figure, but it is the use of the whole disk, not of the one volume |
+| The use of a volume is not shown | A hostPath volume is a directory on the disk of a node. It has no size of its own, and Kubernetes does not report it; a local-path you installed yourself creates such volumes too. Watch the disk of the node instead. For the local-path that comes with k3s there is a figure, but it is the use of the whole disk, not of the one volume; AtlHyper counts it with that disk and does not list it separately |
 | The SLO page is empty | The page Environment says which ingress was recognised and what is missing; see [Requests at the ingress](#requests-at-the-ingress) |
 
 **The node of the Station has failed.** The Station has a volume that only one node can use at a time. When its node loses power or the network, Kubernetes cannot know whether the Station still runs there, so it does not start it anywhere else. Until the node is back or you step in, the cluster is shown as offline and no telemetry is received.
@@ -802,7 +834,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
 | `MASTER_AGENTSDK_PORT` | No | `8081` | Port the Stations connect to |
 | `MASTER_DB_PATH` | No | `data/master.db` | SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
-| `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications, in mails to members, for the redirect URI of [external sign-in](#sign-in-with-an-external-account) and for the address of the [MCP endpoint](#connect-claude-mcp) |
+| `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications, in mails to members, for the redirect URI of [external sign-in](#sign-in-with-an-external-account) for the address of the [MCP endpoint](#connect-claude-mcp) and in the command for [machines outside the cluster](#machines-outside-the-cluster) |
 | `MASTER_TIMEZONE` | No | `UTC` | IANA time zone used to display times in notifications; storage and APIs always use UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it. When it is not set, wrong passwords lock only the account, not the address, and the per-address request limits below are shared by everybody who comes through the same proxy |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_MAX_BODY_KB` | No | `3000`, `20`, see config | Request limits of the web API. The first two count per client address; an IPv6 /64 network counts as one address. Above the sign-in limit even a correct password is refused until the minute is over. Without `MASTER_GATEWAY_CLIENT_IP_HEADER`, all people behind the same proxy share these numbers: 20 sign-in attempts a minute for everybody together |

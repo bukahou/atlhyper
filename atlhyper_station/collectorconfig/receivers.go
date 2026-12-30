@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/model_v3/metrics"
 )
 
 // 应用把链路、日志、指标发到这两个端口；K8s 的 Service 与各应用的环境变量都写着它们
@@ -141,11 +142,9 @@ func nodeExporterScrape(address, nodeName string) scrapeJob {
 		Interval: shortDuration(nodeScrapeInterval),
 		Static:   []staticTarget{{Targets: []string{literal(address)}, Labels: map[string]string{labelInstance: node, "nodename": node}}},
 		MetricRelabel: []relabelRule{
-			// 容器的虚拟网卡：每个 Pod 一块，数量跟着 Pod 涨，节点的网络只看物理网卡
-			dropMatching("node_network_.*;(lxc.*|cilium_.*|veth.*|docker.*|flannel.*|cali.*|tunl.*|vxlan.*|lo)", labelMetricName, "device"),
-			// nbd 是空设备：内核模块一加载就是 16 个，每个都有全套磁盘指标
-			dropMatching("node_disk_.*;nbd[0-9]+", labelMetricName, "device"),
-			keepMatching(query.NodeExporterKeepRegex(), labelMetricName),
+			dropMatching(metrics.NodeExporterContainerNICs, labelMetricName, "device"),
+			dropMatching(metrics.NodeExporterEmptyDisks, labelMetricName, "device"),
+			keepMatching(metrics.NodeExporterKeepRegex(), labelMetricName),
 		},
 	}
 }

@@ -26,7 +26,7 @@ func (r *metricsRepository) fillPSI(ctx context.Context, ip string, nm *metrics.
 		AND ResourceAttributes['net.host.name'] = ?
 		AND TimeUnix >= now() - INTERVAL 5 MINUTE
 		GROUP BY MetricName
-		HAVING count() >= 2
+		HAVING ` + TwoSamples + `
 	`
 	rows, err := r.client.Query(ctx, query, ip)
 	if err != nil {
@@ -71,7 +71,7 @@ func (r *metricsRepository) fillVMStat(ctx context.Context, ip string, nm *metri
 		AND ResourceAttributes['net.host.name'] = ?
 		AND TimeUnix >= now() - INTERVAL 5 MINUTE
 		GROUP BY MetricName
-		HAVING count() >= 2
+		HAVING ` + TwoSamples + `
 	`
 
 	// vmstat: gauge 表

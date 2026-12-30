@@ -71,6 +71,7 @@ export const notifyEn: typeof notifyZh = {
     probe_unreachable: "{host} won’t open from outside",
     cert_expiring: "Certificate of {host} expires soon",
     k8s_event: "{kind} {resource} {reason}",
+    machine_silent: "No data from machine {name}",
     cogroup_probe_unreachable: "{count} public domains won’t open from outside at the same time ({targets})",
     cogroup_cert_expiring: "Certificates of {count} domains expire soon ({targets})",
     cogroup_condition: "{count} objects crossed alert condition “{condition}” at the same time ({targets})",

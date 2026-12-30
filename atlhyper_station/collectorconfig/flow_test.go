@@ -26,6 +26,12 @@ type flowPoint struct {
 // runPipeline 一批数据点从头到尾走一条管道，得到送出去的
 func runPipeline(t *testing.T, c config, pipelineID string, points []flowPoint) []flowPoint {
 	t.Helper()
+	return runPipelineFrom(t, c, pipelineID, nil, points)
+}
+
+// runPipelineFrom 同 runPipeline；headers 是送来这一批的那次请求的头
+func runPipelineFrom(t *testing.T, c config, pipelineID string, headers map[string]string, points []flowPoint) []flowPoint {
+	t.Helper()
 	pl, ok := c.Service.Pipelines[pipelineID]
 	if !ok {
 		t.Fatalf("没有管道 %s", pipelineID)
@@ -53,16 +59,34 @@ func runPipeline(t *testing.T, c config, pipelineID string, points []flowPoint) 
 			}
 		case resourceProcessor:
 			for i := range out {
-				applyResource(p, out[i].resource)
+				applyResource(withHeaders(p, headers), out[i].resource)
 			}
 		case k8sAttributes:
 			for i := range out {
 				attachPod(p, out[i].resource, out[i].connection)
 			}
-		case memoryLimiter, unwritableFilter: // 不改数据；这里的数据点都有类型、都是刚采的
+		case unwritableFilter: // 这里的数据点都有类型、都是刚采的，只剩没有读数的
+			out = slices.DeleteFunc(out, func(point flowPoint) bool { return point.noValue })
+		case memoryLimiter: // 不改数据
 		default:
 			t.Fatalf("不认识的处理 %s（%T），这里的模拟要跟着改", id, p)
 		}
+	}
+	return out
+}
+
+// withHeaders 把从请求头里取的换成取到的值；头里没有的那一条什么也不做
+func withHeaders(p resourceProcessor, headers map[string]string) resourceProcessor {
+	var out resourceProcessor
+	for _, a := range p.Attributes {
+		if a.FromContext != "" {
+			value, ok := headers[strings.TrimPrefix(a.FromContext, "metadata.")]
+			if !ok {
+				continue
+			}
+			a.Value = value
+		}
+		out.Attributes = append(out.Attributes, a)
 	}
 	return out
 }
@@ -134,6 +158,8 @@ func attachPod(p k8sAttributes, resource map[string]string, connection string) {
 }
 
 var (
+	onlyNamed  = regexp.MustCompile(`^not IsMatch\(metric\.name, ("(?:\\.|[^"\\])*")\)$`)
+	deleteKeys = regexp.MustCompile(`^delete_matching_keys\(attributes, ("(?:\\.|[^"\\])*")\)$`)
 	notNamed   = regexp.MustCompile(`metric\.name != "([^"]+)"`)
 	copyAttr   = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], attributes\["([^"]+)"\]\)$`)
 	deleteAttr = regexp.MustCompile(`^delete_key\(attributes, "([^"]+)"\)$`)
@@ -153,6 +179,11 @@ func dropped(t *testing.T, f metricFilter, p flowPoint) bool {
 			if !slices.ContainsFunc(names, func(m []string) bool { return m[1] == p.name }) {
 				return true
 			}
+		} else if m := onlyNamed.FindStringSubmatch(condition); m != nil {
+			if !regexp.MustCompile(ottlString(t, m[1])).MatchString(p.name) {
+				return true
+			}
+		} else if strings.HasPrefix(condition, "datapoint.time > ") { // 这里的都是刚采的
 		} else if condition != "datapoint.flags == FLAG_NO_RECORDED_VALUE" {
 			t.Fatalf("不认识的条件，这里的模拟要跟着改：%s", condition)
 		} else if p.noValue {
@@ -199,6 +230,9 @@ func transformedBy(t *testing.T, groups []statementsGroup, p flowPoint) flowPoin
 					attrs[m[1]] = found[pattern.SubexpIndex(m[4])]
 				}
 			} else if scales.MatchString(statement) && group.Context == "metric" {
+			} else if m := deleteKeys.FindStringSubmatch(statement); m != nil {
+				pattern := regexp.MustCompile(ottlString(t, m[1]))
+				maps.DeleteFunc(attrs, func(key, _ string) bool { return pattern.MatchString(key) })
 			} else if m := deleteAttr.FindStringSubmatch(statement); m != nil {
 				delete(attrs, m[1])
 			} else if m := rename.FindStringSubmatch(statement); m != nil && group.Context == "metric" {

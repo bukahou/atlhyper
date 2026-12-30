@@ -25,6 +25,8 @@ type IncidentWhat struct {
 	Behind *WhatObject `json:"behind"`
 	// Memory 内存到了上限、快到上限的几个数；其余为 null
 	Memory *WhatMemory `json:"memory"`
+	// Machines 没有声音的是哪几台机器；别的事不带
+	Machines *SilentMachines `json:"machines,omitempty"`
 	// Condition 告警条件过的线；其余与看的人没有权限看条件的为 null
 	Condition *WhatCondition `json:"condition"`
 	// Days 证书还剩几天；其余为 0
@@ -53,6 +55,7 @@ const (
 	WhatRollout       = "rollout"        // 发布卡住
 	WhatUnreachable   = "unreachable"    // 从外面打不开
 	WhatCertExpiring  = "cert_expiring"  // 证书快到期
+	WhatMachineSilent = "machine_silent" // 不在 K8s 里的机器没有声音了
 	WhatConditionLine = "condition"      // 告警条件过线
 	WhatSignal        = "signal"         // 其余：写是哪一类信号与原因
 	WhatNoOwnSignal   = "no_own_signal"  // 自己没有异常，是依赖的对象带的
@@ -134,6 +137,8 @@ func WhatOf(h *Happened) *IncidentWhat {
 	case h.Condition != nil:
 		c := h.Condition
 		w.Kind, w.Condition = WhatConditionLine, &WhatCondition{Name: c.Name, Value: c.Value, Threshold: c.Threshold, Op: c.Op, Unit: c.Unit}
+	case h.Detector != nil && h.Detector.Key == DetectorMachineSilent:
+		w.Kind, w.Machines = WhatMachineSilent, h.Detector.Silent.In(time.UTC)
 	case h.Detector != nil:
 		w.Kind, w.Host, w.Reason = WhatUnreachable, h.Detector.Target, h.Detector.Reason
 		if h.Detector.Key == detectorCertExpiring {
@@ -263,37 +268,4 @@ func (w *IncidentWhat) fromProblem(p *IncidentProblem) {
 	default:
 		w.Kind = kindOfSignal(p, w.Replicas != nil)
 	}
-}
-
-func kindOfUnit(unit UsualUnit, now *float64) string {
-	switch unit {
-	case UsualPercent:
-		return WhatFailing
-	case UsualPerMinute:
-		if now != nil && *now == 0 {
-			return WhatNoRequests
-		}
-		return WhatFewRequests
-	case UsualPerSecond:
-		return WhatRequestsOff
-	case UsualPer5Min:
-		return WhatErrorLogs
-	}
-	return WhatSlow
-}
-
-func kindOfSignal(p *IncidentProblem, knowsReplicas bool) string {
-	switch {
-	case p.Signal == SignalContainerCrash && p.Reason != "":
-		return WhatContainer
-	case p.Signal == SignalRestarts:
-		return WhatRestarted
-	case p.Signal == SignalK8sEvent && p.Reason != "":
-		return WhatEvent
-	case p.Signal == SignalNodeDown && p.Reason != "":
-		return WhatNode
-	case p.Signal == SignalWorkloadUnavailable && knowsReplicas:
-		return WhatUnavailable
-	}
-	return WhatSignal
 }

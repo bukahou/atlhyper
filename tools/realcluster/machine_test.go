@@ -1,0 +1,414 @@
+//go:build realcluster
+
+package realcluster
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// 外面的机器：把流水线这一台自己当成不在集群里的机器，照页面给的命令装。
+// 它同时又是这个 k3s 的节点，所以也看得出两边有没有混在一起、装在一台上时端口撞不撞
+const (
+	outside       = "outside-1"
+	collectorUnit = "atlhyper-machine-collector.service"
+	exporterUnit  = "atlhyper-machine-node-exporter.service"
+)
+
+func TestOutsideMachine(t *testing.T) {
+	if *entry != "machine" {
+		t.Skip("这一个集群给 TestRealCluster 用")
+	}
+	c := connect(t, "real-machine")
+	m := &outsideMachine{client: c, script: filepath.Join(t.TempDir(), "atlhyper-machine.sh")}
+	steps := []struct {
+		name string
+		run  func(t *testing.T)
+	}{
+		{"登记", m.register},
+		{"连不上、令牌不对时说清卡在哪，什么都没有留下", m.refused},
+		{"照页面给的命令装上", m.install},
+		{"指标到了，名字对，没有混进集群的节点", m.arrived},
+		{"低权限，令牌别的用户看不到", m.unprivileged},
+		{"断网之后说没有声音，放开之后补传的到了、没有算两遍", m.cutOff},
+		{"主控重启一次，数据不断", m.masterRestart},
+		{"再跑一次命令也行", m.again},
+		{"吊销之后送不进来", m.revoked},
+		{"拿掉之后什么都不剩", m.removed},
+	}
+	for _, step := range steps {
+		if !t.Run(step.name, step.run) {
+			return
+		}
+	}
+	t.Run("AtlHyper 自己没有重启，用了多少内存", func(t *testing.T) {
+		t.Logf("\n%s", kubectl(t, "top", "pod", "--namespace", "atlhyper", "--containers"))
+	})
+}
+
+// memory 一个服务现在用了多少
+func memory(t *testing.T, unit string) string {
+	t.Helper()
+	return shell(t, `printf '%d MB 内存（其中文件缓存以外的 %d MB，最多时 %d MB）' $(($(systemctl show --property=MemoryCurrent --value `+unit+`) / 1048576)) $(($(awk '/^(anon|kernel) /{s+=$2} END{print s}' /sys/fs/cgroup/system.slice/`+unit+`/memory.stat) / 1048576)) $(($(cat /sys/fs/cgroup/system.slice/`+unit+`/memory.peak) / 1048576))`)
+}
+
+func asJSON(v any) string {
+	raw, _ := json.Marshal(v)
+	return string(raw)
+}
+
+type outsideMachine struct {
+	*client
+	script, id, token string
+	started           time.Time // 装好、第一批到了的时刻
+}
+
+func (m *outsideMachine) list() (model.MachineList, error) {
+	var out model.MachineList
+	err := m.get("/api/v2/machines", &out)
+	return out, err
+}
+
+func (m *outsideMachine) detail(t *testing.T) model.MachineDetail {
+	t.Helper()
+	var out model.MachineDetail
+	if err := m.get("/api/v2/machines/"+m.id, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func (m *outsideMachine) register(t *testing.T) {
+	eventually(t, 5*time.Minute, func() error {
+		list, err := m.list()
+		if err == nil && list.Intake != model.MachineIntakeReady {
+			err = fmt.Errorf("Station 还没有来取：%s", list.Intake)
+		}
+		return err
+	})
+	var issued model.MachineIssued
+	if err := m.post("/api/v2/machines", model.MachineAddInput{ClusterID: m.cluster, Name: outside}, &issued); err != nil {
+		t.Fatal(err)
+	}
+	m.id, m.token = issued.Machine.ID, issued.Token
+	node := kubectl(t, "get", "node", "--output", "jsonpath={.items[0].metadata.name}")
+	for _, taken := range []string{outside, node} {
+		if err := m.post("/api/v2/machines", model.MachineAddInput{ClusterID: m.cluster, Name: taken}, nil); err == nil || !strings.Contains(err.Error(), "409") {
+			t.Errorf("名字 %s 已经有了：%v", taken, err)
+		}
+	}
+}
+
+// run 照页面给的命令：先下载脚本，再用 sudo 跑
+func (m *outsideMachine) run(to, token string) (string, error) {
+	command := fmt.Sprintf("curl -fsSLo %[1]s %[2]s/machines/install.sh && sudo sh %[1]s --to %[3]s --token %[4]s", m.script, m.master, to, token)
+	out, err := exec.Command("bash", "-c", command).CombinedOutput()
+	return strings.ReplaceAll(string(out), token, "<token>"), err
+}
+
+func (m *outsideMachine) refused(t *testing.T) {
+	wrong := "atlm_" + strings.Repeat("A", 43)
+	for name, tc := range map[string]struct{ to, token, says string }{
+		"令牌不对":   {m.master, wrong, "the token is not accepted"},
+		"名字解析不了": {"http://atlhyper.invalid", m.token, "cannot be resolved"},
+		"连不上":    {"http://127.0.0.1:9", m.token, "cannot be reached"},
+		"不是它":    {"http://" + kubectl(t, "get", "service", "kube-dns", "--namespace", "kube-system", "--output", "jsonpath={.spec.clusterIP}") + ":9153", m.token, "does not take in machines"},
+		"不像地址":   {"atlhyper.example.com", m.token, "is not an address"},
+		"不像令牌":   {m.master, "secret", "not a token of a machine"},
+	} {
+		out, err := m.run(tc.to, tc.token)
+		if err == nil || !strings.Contains(out, "Not installed: ") || !strings.Contains(out, tc.says) {
+			t.Errorf("%s：%v\n%s", name, err, out)
+		}
+	}
+	leftovers(t)
+}
+
+// leftovers 这台机器上不能有它的东西（下载下来的脚本除外）
+func leftovers(t *testing.T) {
+	t.Helper()
+	out, err := exec.Command("sudo", "find", "/etc", "/opt", "/var/lib", "/usr/local", "/run/systemd", "-name", "*atlhyper-machine*").CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	if len(bytes.TrimSpace(out)) > 0 {
+		t.Errorf("还留着：\n%s", out)
+	}
+	if out, _ := exec.Command("systemctl", "list-units", "--all", "--no-legend", "atlhyper-machine-*").Output(); len(bytes.TrimSpace(out)) > 0 {
+		t.Errorf("服务还在：%s", out)
+	}
+}
+
+func (m *outsideMachine) install(t *testing.T) {
+	began := time.Now()
+	out, err := m.run(m.master, m.token)
+	t.Logf("用了 %s\n%s", time.Since(began).Round(time.Second), out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.started = time.Now()
+	if !strings.Contains(out, `Done: "`+outside+`" is sending its metrics`) || !strings.Contains(out, "is not encrypted") {
+		t.Error("没有说成了，或没有提醒没有加密")
+	}
+}
+
+func (m *outsideMachine) arrived(t *testing.T) {
+	eventually(t, 5*time.Minute, func() error {
+		list, err := m.list()
+		if err != nil {
+			return err
+		}
+		if len(list.Machines) != 1 || list.Silent != 0 {
+			return fmt.Errorf("列出来 %+v", list)
+		}
+		one := list.Machines[0]
+		if one.Name != outside || one.State != model.MachineOK || !strings.HasPrefix(one.OS, "Ubuntu ") || one.CPUCores != runtime.NumCPU() || one.CPUPct == nil || one.MemoryPct == nil ||
+			*one.MemoryPct <= 0 || one.DiskPct == nil || *one.DiskPct <= 0 {
+			return fmt.Errorf("这一行 %s", asJSON(one))
+		}
+		return nil
+	})
+	var nodes struct {
+		Data []struct {
+			NodeName string `json:"nodeName"`
+		} `json:"data"`
+	}
+	var summary struct {
+		Data model.InfraSummary `json:"data"`
+	}
+	if err := m.get("/api/v2/observe/metrics/nodes", &nodes); err != nil {
+		t.Fatal(err)
+	}
+	if len(nodes.Data) != 1 || nodes.Data[0].NodeName == outside {
+		t.Errorf("集群里的节点 %+v", nodes.Data)
+	}
+	if err := m.get("/api/v2/observe/metrics/summary", &summary); err != nil {
+		t.Fatal(err)
+	}
+	if total := summary.Data.TotalNodes; total == nil || *total != 1 || summary.Data.Capacity.CPUCores != float64(runtime.NumCPU()) {
+		t.Errorf("集群的合计把外面的机器算进去了：%+v", summary.Data)
+	}
+	eventually(t, 3*time.Minute, func() error {
+		var history struct {
+			Data map[string][]struct{ Value float64 } `json:"data"`
+		}
+		if err := m.get("/api/v2/machines/"+m.id+"/history", &history, "hours", "1"); err != nil {
+			return err
+		}
+		if len(history.Data["cpu"]) < 2 || len(history.Data["memory"]) < 2 || len(history.Data["disk"]) < 2 {
+			return fmt.Errorf("曲线 %+v", history.Data)
+		}
+		return nil
+	})
+	node := m.detail(t).Node
+	if node == nil || node.Kernel == "" || len(node.Disks) == 0 {
+		t.Errorf("详情 %+v", node)
+	}
+}
+
+func shell(t *testing.T, command string) string {
+	t.Helper()
+	out, err := exec.Command("bash", "-c", command).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s：%v\n%s", command, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func (m *outsideMachine) unprivileged(t *testing.T) {
+	for _, unit := range []string{collectorUnit, exporterUnit} {
+		pid := shell(t, "systemctl show --property=MainPID --value "+unit)
+		if uid := shell(t, "stat --format=%u /proc/"+pid); uid == "0" || uid == strconv.Itoa(os.Getuid()) {
+			t.Errorf("%s 用的是用户 %s", unit, uid)
+		}
+		if capabilities := shell(t, "grep CapEff /proc/"+pid+"/status"); !strings.HasSuffix(capabilities, "0000000000000000") {
+			t.Errorf("%s 还有特权：%s", unit, capabilities)
+		}
+		t.Logf("%s 用了 %s", unit, memory(t, unit))
+	}
+	t.Logf("磁盘：\n%s", shell(t, "sudo du -sh /opt/atlhyper-machine /etc/atlhyper-machine /var/lib/private/atlhyper-machine"))
+	if mode := shell(t, "stat --format='%a %U' /etc/atlhyper-machine/connection.env"); mode != "600 root" {
+		t.Errorf("写着令牌的文件是 %s", mode)
+	}
+	if writable := shell(t, "sudo find /opt/atlhyper-machine /etc/atlhyper-machine /etc/systemd/system/atlhyper-machine-*.service -perm /022"); writable != "" {
+		t.Errorf("别的用户改得了：\n%s", writable)
+	}
+	t.Logf("放程序的上一层目录带不带默认 ACL：\n%s", shell(t, "getfacl --absolute-names /opt || true"))
+	for _, where := range []string{"systemctl show " + collectorUnit + " " + exporterUnit, "sudo journalctl --no-pager --unit='atlhyper-machine-*'", "cat /etc/atlhyper-machine/collector.yaml /etc/systemd/system/atlhyper-machine-*", "ps -eo args"} {
+		if strings.Contains(shell(t, where), m.token) {
+			t.Errorf("%s 里看得到令牌", where)
+		}
+	}
+	listening := shell(t, "sudo ss --listening --tcp --numeric --processes | grep -E 'node_exporter|otelcol-k8s'")
+	own := regexp.MustCompile(`(?m)^\S+\s+\S+\s+\S+\s+(\S+):191[1-5]\d\s`).FindAllStringSubmatch(listening, -1)
+	if len(own) != 1 || own[0][1] != "127.0.0.1" {
+		t.Errorf("听着的端口：\n%s", listening)
+	}
+}
+
+// stored 库里从 from 起、到 to 止有几行、几个不同的时刻，相邻两个最多隔几秒
+func (m *outsideMachine) stored(t *testing.T, from, to time.Time) (rows, moments, gap int) {
+	t.Helper()
+	query := fmt.Sprintf(`SELECT count(), uniqExact(TimeUnix), max(gap) FROM (SELECT TimeUnix, dateDiff('second', lagInFrame(TimeUnix, 1, TimeUnix) OVER (ORDER BY TimeUnix), TimeUnix) AS gap
+		FROM atlhyper.otel_metrics_gauge WHERE MetricName = 'node_load1' AND ResourceAttributes['net.host.name'] = 'machine/%s' AND TimeUnix BETWEEN fromUnixTimestamp(%d) AND fromUnixTimestamp(%d))`, outside, from.Unix(), to.Unix())
+	pod := kubectl(t, "get", "pod", "--namespace", "atlhyper", "--selector", "app.kubernetes.io/component=station", "--output", "jsonpath={.items[0].metadata.name}")
+	out := kubectl(t, "exec", "--namespace", "atlhyper", pod, "--container", "clickhouse", "--", "clickhouse-client", "--query", query)
+	if _, err := fmt.Sscan(out, &rows, &moments, &gap); err != nil {
+		t.Fatalf("%q：%v", out, err)
+	}
+	return rows, moments, gap
+}
+
+// complete 这一段里每 15 秒一份，一份不少、一份不多
+func (m *outsideMachine) complete(t *testing.T, from, to time.Time, allowedGap int) {
+	t.Helper()
+	eventually(t, 5*time.Minute, func() error {
+		rows, moments, gap := m.stored(t, from, to)
+		if want := int(to.Sub(from).Seconds()) / 15; rows != moments || moments < want-3 || gap > allowedGap {
+			return fmt.Errorf("库里 %d 行、%d 个时刻，应有约 %d 个；最多隔 %d 秒", rows, moments, want, gap)
+		}
+		return nil
+	})
+}
+
+func (m *outsideMachine) cutOff(t *testing.T) {
+	owner := func() string { return shell(t, "systemctl show --property=UID --value "+collectorUnit) }
+	uid := owner()
+	// 放在 raw 表里：filter 表的 OUTPUT 由 k3s 的网络策略隔一阵就重排一次，它放行的排到这一条前面去
+	rule := "OUTPUT --protocol tcp --dport 8080 --match owner --uid-owner " + uid + " --jump DROP"
+	shell(t, "sudo iptables --table raw --insert "+rule)
+	unblock := func() { _ = exec.Command("bash", "-c", "sudo iptables --table raw --delete "+rule).Run() }
+	defer unblock()
+	cut := time.Now()
+	eventually(t, 8*time.Minute, func() error {
+		list, err := m.list()
+		if err == nil && (list.Machines[0].State != model.MachineSilent || list.Silent != 1) {
+			err = fmt.Errorf("现在 %s", asJSON(list.Machines[0]))
+		}
+		return err
+	})
+	if quiet := time.Since(cut); quiet < 5*time.Minute-20*time.Second {
+		t.Errorf("才 %s 就说没有声音", quiet)
+	}
+	if one := m.detail(t).Machine; one.DiskPct == nil || one.CPUPct != nil {
+		t.Errorf("没有声音时磁盘要写最后一次的，CPU 不写：%s", asJSON(one))
+	}
+	t.Logf("挡掉的：\n%s", shell(t, "sudo iptables --table raw --list OUTPUT --verbose --numeric"))
+	m.told(t, func(i incident) bool {
+		return i.State == string(aiops.StateWarning) || i.State == string(aiops.StateIncident)
+	})
+	shell(t, "sudo systemctl restart "+collectorUnit) // 存着没送的不能丢
+	if now := owner(); now != uid {
+		t.Fatalf("重启之后换了用户（%s → %s），挡不住了", uid, now)
+	}
+	time.Sleep(30 * time.Second)
+	unblock()
+	back := time.Now()
+	eventually(t, 3*time.Minute, func() error {
+		list, err := m.list()
+		if err == nil && list.Machines[0].State != model.MachineOK {
+			err = fmt.Errorf("现在 %s", asJSON(list.Machines[0]))
+		}
+		return err
+	})
+	silences := m.detail(t).Silences
+	if len(silences) != 1 || silences[0].EndedAt == nil || silences[0].Seconds < int64(back.Sub(cut).Seconds())-30 || silences[0].Seconds > int64(back.Sub(cut).Seconds())+90 {
+		t.Errorf("断了 %s，记下的 %s", back.Sub(cut), asJSON(silences))
+	}
+	m.told(t, func(i incident) bool {
+		return i.State == string(aiops.StateRecovery) || i.State == string(aiops.StateStable)
+	})
+	m.complete(t, cut, back, 35) // 重启采集器的那一下会晚一次
+	t.Logf("存着没送的那几分钟补传完之后，采集器用了 %s", memory(t, collectorUnit))
+}
+
+// told 没有声音开一件事，说的是这一台，别的什么都不报
+func (m *outsideMachine) told(t *testing.T, state func(incident) bool) {
+	t.Helper()
+	eventually(t, 4*time.Minute, func() error {
+		list := m.incidents(t)
+		if len(list) != 1 || list[0].Subject != aiops.MachineEntityKey(outside) || list[0].Severity != string(severity.High) || !state(list[0]) {
+			return fmt.Errorf("现在的事件 %+v", list)
+		}
+		return nil
+	})
+	// 事件页要的几样：主体不是节点、也不是应用，都要答得出来
+	for _, part := range []string{"", "/chain", "/investigation", "/postmortem"} {
+		var got json.RawMessage
+		if err := m.get("/api/v2/aiops/incidents/"+m.incidents(t)[0].ID+part, &got); err != nil {
+			t.Errorf("事件%s：%v", part, err)
+		} else if part != "/postmortem" {
+			t.Logf("事件%s：%.1500s", part, got)
+		}
+	}
+}
+
+func (m *outsideMachine) masterRestart(t *testing.T) {
+	began := time.Now()
+	kubectl(t, "rollout", "restart", "deployment", "atlhyper-controller", "--namespace", "atlhyper")
+	kubectl(t, "rollout", "status", "deployment", "atlhyper-controller", "--namespace", "atlhyper", "--timeout=180s")
+	time.Sleep(time.Minute)
+	m.complete(t, began.Add(-time.Minute), time.Now().Add(-20*time.Second), 20)
+	eventually(t, 3*time.Minute, func() error {
+		list, err := m.list()
+		if err == nil && list.Machines[0].State != model.MachineOK {
+			err = fmt.Errorf("现在 %s", asJSON(list.Machines[0]))
+		}
+		return err
+	})
+}
+
+func (m *outsideMachine) again(t *testing.T) {
+	var issued model.MachineIssued
+	if err := m.post("/api/v2/machines/"+m.id+"/token", struct{}{}, &issued); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := m.run(m.master, m.token); err == nil || !strings.Contains(out, "the token is not accepted") {
+		t.Errorf("换掉的令牌：%v\n%s", err, out)
+	}
+	m.token = issued.Token
+	began := time.Now()
+	out, err := m.run(m.master, m.token)
+	t.Logf("用了 %s\n%s", time.Since(began).Round(time.Second), out)
+	if err != nil || strings.Contains(out, "Downloading") {
+		t.Errorf("再跑一次：%v", err)
+	}
+}
+
+func (m *outsideMachine) revoked(t *testing.T) {
+	if err := m.call(http.MethodDelete, "/api/v2/machines/"+m.id, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(20 * time.Second) // 已经收下的写完
+	from := time.Now()
+	time.Sleep(time.Minute)
+	if rows, _, _ := m.stored(t, from.Add(-5*time.Second), time.Now()); rows != 0 {
+		t.Errorf("吊销之后又进了 %d 行", rows)
+	}
+	if list, err := m.list(); err != nil || len(list.Machines) != 0 {
+		t.Errorf("还列着 %+v %v", list, err)
+	}
+}
+
+func (m *outsideMachine) removed(t *testing.T) {
+	t.Log(shell(t, "sudo sh "+m.script+" --remove"))
+	leftovers(t)
+	if out := shell(t, "sudo sh "+m.script+" --remove"); !strings.Contains(out, "Nothing of it is installed") {
+		t.Errorf("再拿掉一次：%s", out)
+	}
+}

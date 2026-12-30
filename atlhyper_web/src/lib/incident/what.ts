@@ -99,6 +99,7 @@ function brokenClauses(w: IncidentWhat, t: WhatTexts): string[] {
     case "no_pods": return [fill(c.noPods, { n: w.replicas?.desired ?? 0 })];
     case "unreachable": return [c.unreachable];
     case "cert_expiring": return [fill(c.cert, { n: w.days })];
+    case "machine_silent": return [c.machine.silent];
     case "rollout": return [signalReasonText("rollout_stuck", w.reason, t.reasons)];
     case "no_own_signal": return [c.noOwnSignal];
     case "memory_killed":
@@ -113,12 +114,26 @@ function brokenClauses(w: IncidentWhat, t: WhatTexts): string[] {
   }
 }
 
+/** 没有声音的机器：一台说说不出是哪一种、磁盘最后多少；几台一起停的说是哪几台、多半为什么 */
+function sayMachines(m: NonNullable<IncidentWhat["machines"]>, who: string, c: WhatCopy): SaidWhat {
+  const s = c.machine;
+  if (m.count > 1) {
+    const listed = m.names.join(c.listSep);
+    const names = m.count > m.names.length ? fill(s.more, { names: listed, n: m.count }) : listed;
+    const notes = m.all ? [fill(s.togetherAll, { n: m.count }), s.commonCause] : [fill(s.together, { names }), s.sharedCause];
+    return { title: m.all ? s.all : fill(s.some, { who, n: m.count }), notes, clauses: notes };
+  }
+  const notes = [s.why, m.diskPct === undefined ? "" : fill(s.disk, { n: Math.round(m.diskPct) })].filter(Boolean);
+  return { title: fill(c.title.machine_silent, { who, clause: s.silent }), notes, clauses: notes };
+}
+
 const NUMBER_TITLES = new Set(["failing", "slow", "few_requests", "requests_off", "error_logs"]);
 
 /** 谁出了什么事；live 是还没好。who 由调用方给（主体名，从外面打不开的写域名） */
 export function sayWhat(w: IncidentWhat | null | undefined, who: string, live: boolean, t: WhatTexts): SaidWhat {
   const c = t.copy;
   if (!w) return { title: fill(c.title.unknown, { who }), notes: [], clauses: [] };
+  if (w.machines) return sayMachines(w.machines, who, c);
   const usual = usualText(w, c);
   const down = downText(w.replicas, c);
   const extra = [operationText(w, c), w.services.length > 0 ? fill(c.services, { list: w.services.join(c.listSep) }) : ""];

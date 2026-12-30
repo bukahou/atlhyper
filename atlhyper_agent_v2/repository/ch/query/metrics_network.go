@@ -57,7 +57,7 @@ func (r *metricsRepository) fillNetworks(ctx context.Context, ip string, nm *met
 		AND ResourceAttributes['net.host.name'] = ?
 		AND TimeUnix >= now() - INTERVAL 5 MINUTE
 		GROUP BY iface, MetricName
-		HAVING count() >= 2
+		HAVING ` + TwoSamples + `
 	`
 	rateRows, err := r.client.Query(ctx, rateQuery, ip)
 	if err != nil {
