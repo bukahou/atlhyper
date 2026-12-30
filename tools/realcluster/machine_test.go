@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -26,9 +25,8 @@ import (
 // 外面的机器：把流水线这一台自己当成不在集群里的机器，照页面给的命令装。
 // 它同时又是这个 k3s 的节点，所以也看得出两边有没有混在一起、装在一台上时端口撞不撞
 const (
-	outside       = "outside-1"
-	collectorUnit = "atlhyper-machine-collector.service"
-	exporterUnit  = "atlhyper-machine-node-exporter.service"
+	outside   = "outside-1"
+	agentUnit = "atlhyper-machine-agent.service"
 )
 
 func TestOutsideMachine(t *testing.T) {
@@ -44,7 +42,8 @@ func TestOutsideMachine(t *testing.T) {
 		{"登记", m.register},
 		{"机器上本来就有一个别人的 node-exporter 在跑", m.installOthers},
 		{"连不上、令牌不对时说清卡在哪，什么都没有留下", m.refused},
-		{"照页面给的命令装上", m.install},
+		{"先照早先的装法装上，连不上主控、攒着没送的", m.installOld},
+		{"照页面给的命令再装一次：几个服务换成一个，攒着的一条不少、不重", m.install},
 		{"指标到了，名字对，没有混进集群的节点", m.arrived},
 		{"低权限，令牌别的用户看不到", m.unprivileged},
 		{"系统日志：警告以上的到了，别的不收", m.journalArrives},
@@ -53,13 +52,14 @@ func TestOutsideMachine(t *testing.T) {
 		{"断网之后说没有声音，放开之后补传的到了、没有算两遍", m.cutOff},
 		{"主控重启一次，数据不断", m.masterRestart},
 		{"再跑一次命令也行", m.again},
-		{"改了收什么，再跑一次命令就照新的来；读不了的说得出来", m.collectMore},
+		{"改了收什么，不跑命令就照新的来；要多给权限的说得出来，再跑一次命令就有了", m.collectMore},
 		{"应用：容器里、裸机上各跑一个，互相调用，也调集群里同名的那个", m.startApps},
 		{"三种日志都到了，机器对，没有混进集群的日志", m.logsArrive},
 		{"应用：服务、错误、依赖图对得上，写着在哪台机器上；冒充不了集群里的", m.appsArrive},
 		{"容器：在跑的看得到，停下来的几个各是哪一种", m.containersRun},
 		{"没按时跑的说得出来，又跑了就好了，没有说错的", m.scriptLate},
 		{"平时开着的容器停了说得出来，别的不说；又起来了就好了", m.containerStopped},
+		{"停掉 Docker 不会被叫起来，机器自己的指标不断；起来以后又看得到容器", m.dockerRestart},
 		{"吊销之后送不进来", m.revoked},
 		{"拿掉之后什么都不剩", m.removed},
 	}
@@ -90,6 +90,9 @@ type outsideMachine struct {
 	started           time.Time // 装好、第一批到了的时刻
 	bare              *exec.Cmd // 直接跑在机器上的那个应用
 	others            string    // 别人的 node-exporter 一开始的样子
+	cut               time.Time // 早先的装法从什么时候起送不出去
+	held              int       // 那时候起写了几条系统日志
+	unblock           func()
 }
 
 func (m *outsideMachine) list() (model.MachineList, error) {
@@ -191,9 +194,11 @@ func (m *outsideMachine) install(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.started = time.Now()
-	if !strings.Contains(out, `"`+outside+`" is sending its metrics`) || !strings.Contains(out, "is not encrypted") {
-		t.Error("没有说成了，或没有提醒没有加密")
+	if !strings.Contains(out, `"`+outside+`" is sending its metrics`) || !strings.Contains(out, "is not encrypted") || !strings.Contains(out, "Collecting the system log, warnings and above.") {
+		t.Error("没有说成了、没有提醒没有加密，或没有说收不收得到系统日志")
 	}
+	m.unblock()
+	m.takenOver(t)
 }
 
 func (m *outsideMachine) arrived(t *testing.T) {
@@ -260,7 +265,7 @@ func shell(t *testing.T, command string) string {
 }
 
 func (m *outsideMachine) unprivileged(t *testing.T) {
-	for _, unit := range []string{collectorUnit, exporterUnit} {
+	for _, unit := range []string{agentUnit} {
 		pid := shell(t, "systemctl show --property=MainPID --value "+unit)
 		if uid := shell(t, "stat --format=%u /proc/"+pid); uid == "0" || uid == strconv.Itoa(os.Getuid()) {
 			t.Errorf("%s 用的是用户 %s", unit, uid)
@@ -278,15 +283,13 @@ func (m *outsideMachine) unprivileged(t *testing.T) {
 		t.Errorf("别的用户改得了：\n%s", writable)
 	}
 	t.Logf("放程序的上一层目录带不带默认 ACL：\n%s", shell(t, "getfacl --absolute-names /opt || true"))
-	for _, where := range []string{"systemctl show " + collectorUnit + " " + exporterUnit, "sudo journalctl --no-pager --unit='atlhyper-machine-*'", "cat /etc/atlhyper-machine/collector.yaml /etc/systemd/system/atlhyper-machine-*", "ps -eo args"} {
+	for _, where := range []string{"systemctl show " + agentUnit, "sudo journalctl --no-pager --unit='atlhyper-machine-*'", "cat /etc/atlhyper-machine/agent.env /etc/systemd/system/atlhyper-machine-*", "ps -eo args"} {
 		if strings.Contains(shell(t, where), m.token) {
 			t.Errorf("%s 里看得到令牌", where)
 		}
 	}
-	listening := shell(t, "sudo ss --listening --tcp --numeric --processes | grep -E 'node_exporter|otelcol-k8s'")
-	own := regexp.MustCompile(`(?m)^\S+\s+\S+\s+\S+\s+(\S+):191[1-5]\d\s`).FindAllStringSubmatch(listening, -1)
-	if len(own) != 1 || own[0][1] != "127.0.0.1" {
-		t.Errorf("听着的端口：\n%s", listening)
+	if listening := shell(t, "sudo ss --listening --tcp --numeric --processes | grep atlhyper-agent || true"); listening != "" {
+		t.Errorf("没有选收应用的，不该听着：\n%s", listening)
 	}
 }
 
@@ -316,7 +319,7 @@ func (m *outsideMachine) complete(t *testing.T, from, to time.Time, allowedGap i
 }
 
 func (m *outsideMachine) cutOff(t *testing.T) {
-	owner := func() string { return shell(t, "systemctl show --property=UID --value "+collectorUnit) }
+	owner := func() string { return shell(t, "systemctl show --property=UID --value "+agentUnit) }
 	uid := owner()
 	// 放在 raw 表里：filter 表的 OUTPUT 由 k3s 的网络策略隔一阵就重排一次，它放行的排到这一条前面去
 	rule := "OUTPUT --protocol tcp --dport 8080 --match owner --uid-owner " + uid + " --jump DROP"
@@ -341,7 +344,7 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 	m.told(t, func(i incident) bool {
 		return i.State == string(aiops.StateWarning) || i.State == string(aiops.StateIncident)
 	})
-	shell(t, "sudo systemctl restart "+collectorUnit) // 存着没送的不能丢
+	shell(t, "sudo systemctl restart "+agentUnit) // 存着没送的不能丢
 	if now := owner(); now != uid {
 		t.Fatalf("重启之后换了用户（%s → %s），挡不住了", uid, now)
 	}
@@ -362,8 +365,8 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 	m.told(t, func(i incident) bool {
 		return i.State == string(aiops.StateRecovery) || i.State == string(aiops.StateStable)
 	})
-	m.complete(t, cut, back, 35) // 重启采集器的那一下会晚一次
-	t.Logf("存着没送的那几分钟补传完之后，采集器用了 %s", memory(t, collectorUnit))
+	m.complete(t, cut, back, 35) // 重启它的那一下会晚一次
+	t.Logf("存着没送的那几分钟补传完之后，用了 %s", memory(t, agentUnit))
 }
 
 // told 没有声音开一件事，说的是这一台，别的什么都不报

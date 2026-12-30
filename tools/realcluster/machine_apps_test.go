@@ -19,7 +19,6 @@ import (
 // 外面的机器上的应用：容器里的 front 调裸机上的 orders，它再调集群里同名的那个 orders。
 // 裸机上的那个自称就是集群里的那一个：命名空间、Pod、节点都照它的写
 const (
-	appsUnit   = "atlhyper-machine-apps.service"
 	barePort   = "18080"
 	frontPort  = "18081"
 	outsideApp = "_outside.shop"
@@ -165,7 +164,7 @@ func (m *outsideMachine) appsArrive(t *testing.T) {
 	if len(apps.Services) != 2 || len(apps.Drops) != 0 {
 		t.Errorf("机器页上的应用 %s", asJSON(apps))
 	}
-	t.Logf("%s 用了 %s", appsUnit, memory(t, appsUnit))
+	t.Logf("%s 用了 %s", agentUnit, memory(t, agentUnit))
 	m.othersUntouched(t)
 }
 

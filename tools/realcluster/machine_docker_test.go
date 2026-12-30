@@ -20,9 +20,8 @@ import (
 )
 
 const (
-	dockerUnit = "atlhyper-machine-docker.service"
-	demoLogs   = "/var/log/atlhyper-demo"
-	demoImage  = "example.test/shop:ci"
+	demoLogs  = "/var/log/atlhyper-demo"
+	demoImage = "example.test/shop:ci"
 	// 三种日志各写一句，正文里都有这个词，别处没有
 	demoWord = "atlhyper-demo-line"
 )
@@ -81,36 +80,46 @@ func (m *outsideMachine) collectMore(t *testing.T) {
 	if err := m.call(http.MethodPut, "/api/v2/machines/"+m.id, change, nil); err != nil {
 		t.Fatal(err)
 	}
-	if one := m.detail(t).Machine; !one.Outdated {
-		t.Errorf("改了以后要说再跑一次命令：%s", asJSON(one))
+	// 不用多给权限的，它自己换上；要多给的说要再跑一次命令
+	reads := func(docker, containerLogs, group, secret string) []model.MachineRead {
+		out := []model.MachineRead{{What: "timers", State: "ok"}, {What: "logs", State: "ok"}, {What: "docker", State: model.MachineReadState(docker)}}
+		if containerLogs != "" {
+			out = append(out, model.MachineRead{What: "container_logs", State: model.MachineReadState(containerLogs)})
+		}
+		return append(out, model.MachineRead{What: "apps", State: "ok"}, model.MachineRead{What: "file", Path: files[0], State: "ok"}, model.MachineRead{What: "file", Path: files[1], State: model.MachineReadState(group)},
+			model.MachineRead{What: "file", Path: files[2], State: model.MachineReadState(secret)}, model.MachineRead{What: "file", Path: files[3], State: "missing"})
 	}
+	eventually(t, 3*time.Minute, func() error {
+		if one := m.detail(t).Machine; one.Switching || !one.Outdated || !slices.Equal(one.Reads, reads("denied", "", "denied", "denied")) {
+			return fmt.Errorf("还没有自己换上：%s", asJSON(one))
+		}
+		return nil
+	})
 	began := time.Now()
 	out, err := exec.Command("bash", "-c", fmt.Sprintf("curl -fsSLo %[1]s %[2]s/machines/install.sh && sudo sh %[1]s --update", m.script, m.master)).CombinedOutput()
-	t.Logf("换成完整版用了 %s\n%s", time.Since(began).Round(time.Second), out)
+	t.Logf("再跑一次命令用了 %s\n%s", time.Since(began).Round(time.Second), out)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, said := range []string{"Collecting the containers of Docker.", "Collecting " + files[0], "Collecting " + files[1], "Not allowed to read " + files[2], "No such file yet: " + files[3]} {
+	for _, said := range []string{"Collecting the containers of Docker.", "Collecting " + files[0], "Collecting " + files[1], "Collecting " + files[2], "No such file yet: " + files[3]} {
 		if !strings.Contains(string(out), said) {
 			t.Errorf("没有说 %q", said)
 		}
 	}
 	one := m.detail(t).Machine
-	want := []model.MachineRead{{What: "timers", State: "ok"}, {What: "logs", State: "ok"}, {What: "docker", State: "ok"}, {What: "container_logs", State: "ok"}, {What: "apps", State: "ok"},
-		{What: "file", Path: files[0], State: "ok"}, {What: "file", Path: files[1], State: "ok"}, {What: "file", Path: files[2], State: "denied"}, {What: "file", Path: files[3], State: "missing"}}
-	if one.Outdated || !slices.Equal(one.Reads, want) {
+	if one.Outdated || !slices.Equal(one.Reads, reads("ok", "ok", "ok", "ok")) { // 选了 Docker 的什么文件都读得了
 		t.Errorf("装完报回来的 %s", asJSON(one))
 	}
 
-	// 看 Docker 的那一个：不是 root，只多一样「读得到任何文件」；令牌别的用户照样读不到
-	pid := shell(t, "systemctl show --property=MainPID --value "+dockerUnit)
+	// 选了 Docker 的：不是 root，只多一样「读得到任何文件」；令牌别的用户照样读不到
+	pid := shell(t, "systemctl show --property=MainPID --value "+agentUnit)
 	if uid := shell(t, "stat --format=%u /proc/"+pid); uid == "0" {
-		t.Error("看 Docker 的用了 root")
+		t.Error("用了 root")
 	}
 	if capabilities := shell(t, "grep CapEff /proc/"+pid+"/status"); !strings.HasSuffix(capabilities, "0000000000000004") {
-		t.Errorf("看 Docker 的特权：%s", capabilities)
+		t.Errorf("特权：%s", capabilities)
 	}
-	for _, unit := range []string{collectorUnit, dockerUnit, appsUnit} {
+	for _, unit := range []string{agentUnit} {
 		environ := "/proc/" + shell(t, "systemctl show --property=MainPID --value "+unit) + "/environ"
 		if out, err := exec.Command("sudo", "-u", "nobody", "cat", environ).CombinedOutput(); err == nil {
 			t.Errorf("别的用户读得到 %s 的环境变量（%d 字节）", unit, len(out))
@@ -135,7 +144,7 @@ func (m *outsideMachine) logsArrive(t *testing.T) {
 		}
 		slices.Sort(got)
 		want := []string{"container demo-web-1 error level=error msg=\"" + demoWord + " container\"",
-			"file " + demoLogs + "/group.log other " + demoWord + " group", "file " + demoLogs + "/open.log other " + demoWord + " open"}
+			"file " + demoLogs + "/group.log other " + demoWord + " group", "file " + demoLogs + "/open.log other " + demoWord + " open", "file " + demoLogs + "/secret.log other " + demoWord + " secret"}
 		journal := slices.DeleteFunc(slices.Clone(got), func(line string) bool { return !strings.HasPrefix(line, "journal ") })
 		others := slices.DeleteFunc(slices.Clone(got), func(line string) bool { return strings.HasPrefix(line, "journal ") })
 		// logger 写完就退，系统日志有时来得及认出它是哪个单元的，有时来不及：从哪来的不核对
@@ -157,10 +166,10 @@ func (m *outsideMachine) logsArrive(t *testing.T) {
 	if err := m.post("/api/v2/observe/logs/query", map[string]any{"cluster_id": m.cluster, "query": demoWord, "since": "1h"}, &cluster); err != nil || cluster.Data.Total != 0 {
 		t.Errorf("集群的日志里多了 %d 条：%v", cluster.Data.Total, err)
 	}
-	for _, unit := range []string{collectorUnit, exporterUnit, dockerUnit} {
+	for _, unit := range []string{agentUnit} {
 		t.Logf("%s 用了 %s", unit, memory(t, unit))
 	}
-	t.Logf("带着完整版的磁盘：\n%s", shell(t, "sudo du -sh /opt/atlhyper-machine /etc/atlhyper-machine /var/lib/private/atlhyper-machine /var/lib/private/atlhyper-machine-docker"))
+	t.Logf("磁盘：\n%s", shell(t, "sudo du -sh /opt/atlhyper-machine /etc/atlhyper-machine /var/lib/private/atlhyper-machine /var/lib/private/atlhyper-machine-docker"))
 }
 
 func (m *outsideMachine) container(t *testing.T, name string) *model.MachineContainer {
