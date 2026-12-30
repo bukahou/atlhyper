@@ -73,7 +73,9 @@ func TestMac_BuiltProgram(t *testing.T) {
 		t.Fatalf("%q %v", usage, err)
 	}
 	kib, _ := strconv.Atoi(f[0])
-	t.Logf("内存 %d MB，跑了 %s，用了处理器 %s", kib>>10, f[2], f[1])
+	// 活动监视器里写的「内存」是 footprint 那个数：ps 的把程序文件里读进来的也算上，系统要用时随时收回
+	footprint, _ := exec.CommandContext(t.Context(), "sh", "-c", "vmmap -summary "+strconv.Itoa(run.Process.Pid)+" | grep 'Physical footprint'").Output()
+	t.Logf("内存 %d MB（ps），%s，跑了 %s，用了处理器 %s", kib>>10, strings.Join(strings.Fields(string(footprint)), " "), f[2], f[1])
 	if kib == 0 || kib>>10 > machineconfig.ServiceMemoryMiB/2 {
 		t.Errorf("内存 %d MB", kib>>10)
 	}
