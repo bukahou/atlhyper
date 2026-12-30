@@ -14,13 +14,12 @@ import { isSameFilterOtherPage } from "./previous-data";
 import { REFRESH } from "./refresh";
 import { listField } from "@/lib/unreadable";
 
-/** 现在什么事会通知、发到哪里。规则、接收人、策略、静默哪一样改了它都变：每次打开这个页签都重新取 */
+/** 现在什么事会通知、发到哪里。规则、接收人、策略、静默哪一样改了它都变：不长留，每次打开这个页签都重新取（默认就是这样） */
 export function notifyOutlineQuery(canManageNotifications: boolean) {
   return queryOptions({
     queryKey: notifyKeys.outline(),
     queryFn: async ({ signal }) => (await getNotifyOutline(signal)).data.data,
     enabled: canManageNotifications,
-    staleTime: 0,
   });
 }
 
