@@ -1,4 +1,4 @@
-// metrics_hardware.go 硬件健康 API 响应模型（GET /api/v2/observe/metrics/hardware）
+// metrics_hardware.go 硬件健康的判定结果
 //
 // 与 model_v3/metrics 的上报模型分开：这里是「判定完的结果」，每格自带 status，
 // 前端只渲染 chip 颜色，不再做任何阈值比较（大后端小前端）。
@@ -168,7 +168,7 @@ const (
 )
 
 // ──────────────────────────────────────────────────────────────
-// 节点列表与节点详情（GET /api/v2/observe/metrics/nodes、/nodes/{name}）
+// 节点的读数与节点详情（GET /api/v2/observe/metrics/nodes/{name}）
 // ──────────────────────────────────────────────────────────────
 //
 // 与硬件矩阵的区别：矩阵只看硬件传感器，这里是每台节点各项读数（四大资源、压力、系统）的值与等级。
@@ -215,7 +215,7 @@ type NodeLevels struct {
 	Entropy      HardwareStatus   `json:"entropy"`
 }
 
-// NodeMetricsView 节点指标 + 派生值 + 等级（GET /api/v2/observe/metrics/nodes 的一项）。
+// NodeMetricsView 节点指标 + 派生值 + 等级。
 // 内嵌上报的原始结构，原有字段在 JSON 里保持不变。
 type NodeMetricsView struct {
 	metrics.NodeMetrics
