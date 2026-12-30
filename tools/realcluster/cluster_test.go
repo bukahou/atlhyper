@@ -87,6 +87,7 @@ func TestRealCluster(t *testing.T) {
 	})
 	t.Run("一个入口全在失败时报得出来，只报它", func(t *testing.T) { failing(t, c) })
 	t.Run("AtlHyper 自己没有重启，用了多少内存", func(t *testing.T) { ownPods(t) })
+	t.Run("正常重启 Station，收到的一条不少", func(t *testing.T) { stationRestart(t) })
 }
 
 // turnOnNginx ingress-nginx 默认不开指标：体检要说出来，给的那一行要真的跑得通、跑完就有数

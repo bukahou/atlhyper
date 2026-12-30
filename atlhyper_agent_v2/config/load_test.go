@@ -156,3 +156,36 @@ func TestLoad_CollectorSettings(t *testing.T) {
 		})
 	}
 }
+
+// 新数据在内存里留多久：没有给时只对自带的 ClickHouse（经本机地址连）留；给了按给的，太短太长不收
+func TestClickHouse_HoldInMemory(t *testing.T) {
+	for _, c := range []struct {
+		endpoint, hold string
+		want           time.Duration
+		refused        bool
+	}{
+		{"clickhouse://127.0.0.1:9000", "", time.Minute, false},
+		{"clickhouse://localhost:9000", "", time.Minute, false},
+		{"clickhouse://[::1]:9000", "", time.Minute, false},
+		{"clickhouse://reader:placeholder@ch.example.com:9000", "", 0, false},
+		{"clickhouse://ch.example.com:9000", "30s", 30 * time.Second, false},
+		{"clickhouse://127.0.0.1:9000", "0s", 0, false},
+		{"clickhouse://127.0.0.1:9000", "5s", 0, true},
+		{"clickhouse://127.0.0.1:9000", "10m", 0, true},
+		{"clickhouse://127.0.0.1:9000", "-1m", 0, true},
+	} {
+		clearAgentEnv(t)
+		t.Setenv("AGENT_MASTER_URL", "http://master.example.com:8081")
+		t.Setenv("AGENT_MASTER_TOKEN", "atlk_placeholder-not-a-real-token")
+		t.Setenv("AGENT_CLICKHOUSE_ENDPOINT", c.endpoint)
+		if c.hold != "" {
+			t.Setenv("AGENT_CLICKHOUSE_HOLD", c.hold)
+		}
+		cfg, err := Load()
+		if (err != nil) != c.refused {
+			t.Errorf("%s %q：%v", c.endpoint, c.hold, err)
+		} else if err == nil && cfg.ClickHouse.HoldInMemory() != c.want {
+			t.Errorf("%s %q：留 %s，要 %s", c.endpoint, c.hold, cfg.ClickHouse.HoldInMemory(), c.want)
+		}
+	}
+}

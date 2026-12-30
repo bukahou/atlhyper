@@ -101,6 +101,7 @@
             "externalUsername": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" },
             "externalPassword": { "type": "string", "pattern": "^[A-Za-z0-9]*$" },
             "database": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+            "holdInMemory": { "type": "string", "pattern": "^[0-9]+(s|m)$", "description": "0s, or between 10s and 5m" },
             "persistence": { "$ref": "#/definitions/volume" },
             "resources": { "type": "object" }
           }

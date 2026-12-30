@@ -445,6 +445,10 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
+          # Pod 要停时各容器的停前钩子先一起跑，再按顺序停：采集器、ClickHouse、本容器。在这里等 ClickHouse 内存里的数据落完
+          lifecycle:
+            preStop:
+              exec: { command: [/app/atlhyper-station, drain-memory] }
           ports:
             - { name: health, containerPort: 8082 }
           env:
@@ -458,6 +462,9 @@ spec:
               value: clickhouse://127.0.0.1:9000
             - name: AGENT_CLICKHOUSE_DATABASE
               value: "atlhyper"
+            # 新到的数据先在 ClickHouse 的内存里留多久再写到盘上。外接的 ClickHouse 不改它的表
+            - name: AGENT_CLICKHOUSE_HOLD
+              value: "60s"
             - name: AGENT_CLICKHOUSE_QUERY_MEMORY_MIB
               value: "4096"
             # 隔这么久才第一次核对该采的采到了没有：每台节点上的 Agent 一台一台换，一启动就查会把还没送到的报成没有采

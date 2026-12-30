@@ -36,6 +36,9 @@ func Load() (AppConfig, error) {
 	if cfg.ClickHouse.QueryMemoryMiB <= 0 {
 		return AppConfig{}, errors.New("AGENT_CLICKHOUSE_QUERY_MEMORY_MIB 须大于 0")
 	}
+	if err := cfg.ClickHouse.checkHold(); err != nil {
+		return AppConfig{}, err
+	}
 	return cfg, nil
 }
 
