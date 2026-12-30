@@ -250,6 +250,10 @@ func TestSpeedIn(t *testing.T) {
 	if got := speedIn(message[:50]); got != 0 {
 		t.Errorf("读不全时 %d", got)
 	}
+	binary.LittleEndian.PutUint64(message[48:], 1<<32-1) // 说不出多快的驱动写成这个数
+	if got := speedIn(message); got != 0 {
+		t.Errorf("说不出多快的，说成了 %d", got)
+	}
 }
 
 func TestAsLinux_TemperatureAndSystem(t *testing.T) {

@@ -2,6 +2,7 @@ package mac
 
 import (
 	"encoding/binary"
+	"math"
 	"regexp"
 
 	dto "github.com/prometheus/client_model/go"
@@ -59,5 +60,8 @@ func speedIn(message []byte) uint64 {
 	if len(message) < at+8 {
 		return 0
 	}
-	return binary.LittleEndian.Uint64(message[at:])
+	if speed := binary.LittleEndian.Uint64(message[at:]); speed != math.MaxUint32 { // 有的驱动（虚拟机的、比它快的）写成 32 位最大的那个数：不是真的速率
+		return speed
+	}
+	return 0
 }
