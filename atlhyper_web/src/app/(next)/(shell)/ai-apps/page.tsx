@@ -98,6 +98,8 @@ export default function AIAppsPage() {
           </QueryBlock>
         </section>
       )}
+      {/* 汇总没取到时，最近的调用照列 */}
+      {!d && uses.isError && <CallsCard calls={calls} />}
       {d && !d.instrumented && <NotInstrumented />}
       {d && !quiet && (
         <>
