@@ -25,6 +25,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/model_v3/machine"
+	"AtlHyper/model_v3/metrics"
 )
 
 // runs 读机器的库一个进程只能设一次：这个包里的测试都用同一个目录
@@ -236,7 +237,7 @@ func TestRun_FollowsTheMasterAndSurvivesWithoutIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	stop := start(t, s)
-	names := []string{"node_load1", "node_os_info", "node_filesystem_avail_bytes", "node_memory_MemAvailable_bytes"}
+	names := []string{"node_load1", "node_os_info", "node_filesystem_avail_bytes", "node_memory_MemAvailable_bytes", metrics.MetricAgentMemory}
 	if !thisSystem().ownOnly {
 		names = append(names, "atlhyper_script_run_exit_code")
 	}

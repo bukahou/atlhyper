@@ -125,6 +125,7 @@ func (n *node) scrape(ctx context.Context) (pmetric.Metrics, error) {
 	out := n.writer.write(result.families, originalChips(n.config.Paths.Sys), result.at)
 	if n.config.Read == readset.Machine && out.DataPointCount() > 0 {
 		machineRead.Store(true)
+		addOwnMemory(out, stampOf(result.at)) // 算过有没有读到之后再加：它不是这台机器的读数
 	}
 	if result.err != nil {
 		return out, scrapererror.NewPartialScrapeError(result.err, 1)

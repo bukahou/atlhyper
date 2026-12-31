@@ -354,7 +354,11 @@ test("上面的 Agent：是哪一版、有没有新的；更新一台、更新�
   const asked: string[] = [];
   let auto = false;
   backend.on(LIST, () => machineList(rows, { updates: { ...machineList(rows).updates, auto, stoppedBy: ["report-vm"] } }));
-  backend.on(ONE, ({ params }) => machineDetail(rows.find((m) => m.id === params.id) ?? rows[0]));
+  backend.on(ONE, ({ params }) => {
+    const one = machineDetail(rows.find((m) => m.id === params.id) ?? rows[0]);
+    if (params.id === "m-report-vm" && one.node) delete one.node.agentMemoryBytes; // 旧版的 Agent 没有报
+    return one;
+  });
   backend.on("POST /api/v2/machines/{id}/program/update", ({ params }) => {
     asked.push(params.id);
     rows = rows.map((m) => (m.id === params.id ? { ...m, program: old({ canUpdate: false, update: attempt("replacing", "") }) } : m));
@@ -384,6 +388,7 @@ test("上面的 Agent：是哪一版、有没有新的；更新一台、更新�
   await expect.poll(() => asked).toEqual(["all"]);
 
   await app.open(paths.machine("backup-01"));
+  await expect(page.locator("main")).toContainText(fill(p.memory, { size: "62 MiB" }));
   await page.getByRole("button", { name: p.update, exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText(p.body);
   await page.getByRole("dialog").getByRole("button", { name: p.one.confirm }).click();
@@ -392,6 +397,7 @@ test("上面的 Agent：是哪一版、有没有新的；更新一台、更新�
 
   await app.open(paths.machine("report-vm"));
   await expect(page.locator("main")).toContainText(p.reason.not_reaching);
+  await expect(page.locator("main")).not.toContainText(new RegExp(p.memory.replace("{size}", "\\d\\S* \\S*B"))); // 没有报的不写，不是 0
   await app.open(paths.machine("edge-vm"));
   await expect(page.locator("main")).toContainText(fill(p.why.turned_off, { name: "edge-vm", version: "dev-2b7c1d0" }));
   await expect(page.locator("main")).toContainText("--update");

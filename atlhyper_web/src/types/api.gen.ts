@@ -15344,6 +15344,11 @@ export interface components {
         /** @description 节点指标 + 派生值 + 等级（listNodeMetrics 的一项） */
         NodeMetricsView: {
             /**
+             * Format: int64
+             * @description 上面的 Agent 自己用着多少内存；只有不在 K8s 里的机器带，旧版的 Agent 或 Station 没有报时没有这一项
+             */
+            agentMemoryBytes?: number;
+            /**
              * Format: double
              * @description 连接跟踪表占用率；取不到上限时为 null
              */

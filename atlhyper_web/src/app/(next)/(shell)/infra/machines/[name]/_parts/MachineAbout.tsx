@@ -42,7 +42,7 @@ export function MachineAbout({ query, carried, wide }: { query: UseQueryResult<M
                 [s.page.rows.uptime, node?.uptime ? spanText(node.uptime, t.ui.about.duration) : none],
                 [s.page.rows.last, ago(m.lastSeenAt, now, t.ui.time.ago) || none],
                 [s.collect.title, <Collected key="c" machine={m} />],
-                [s.program.title, <Program key="p" machine={m} carried={carried} />],
+                [s.program.title, <Program key="p" machine={m} memory={node?.agentMemoryBytes} carried={carried} />],
                 [s.page.rows.added, shortDate(m.createdAt, now)],
                 ...(wide ? [[s.page.silencesTitle, s.page.silencesEmpty] as const] : []),
                 [s.page.rows.sometimesOff, m.sometimesOff ? s.page.yes : s.page.no],
@@ -67,8 +67,8 @@ function Collected({ machine: m }: { machine: MachineDetail["machine"] }) {
   );
 }
 
-/** 上面的 Agent 是哪一版、要不要更新；管得了的人点得了 */
-function Program({ machine: m, carried }: { machine: MachineDetail["machine"]; carried: string }) {
+/** 上面的 Agent 是哪一版、要不要更新、自己用着多少内存；管得了的人点得了 */
+function Program({ machine: m, memory, carried }: { machine: MachineDetail["machine"]; memory?: number; carried: string }) {
   const { t } = useI18n();
   const canManage = useCan()("clusters.manage");
   const text = programText(m, carried, useNow(), t);
@@ -77,6 +77,7 @@ function Program({ machine: m, carried }: { machine: MachineDetail["machine"]; c
     <span className="two">
       <span className="mono">{text.version}</span>
       {text.line && <small className={text.tone === "warn" ? "t-warn" : undefined}>{text.line}</small>}
+      {memory !== undefined && <small>{fill(t.ui.machines.program.memory, { size: formatBytes(memory, 0) })}</small>}
       {canManage && m.program.canUpdate && <span>{button(m)}</span>}
       {dialog}
     </span>

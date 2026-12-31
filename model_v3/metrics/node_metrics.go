@@ -35,6 +35,9 @@ type NodeMetrics struct {
 	// OS 是哪个系统（如 Ubuntu 24.04.1 LTS）；只有不在 K8s 里的机器带，节点的看 K8s 报的
 	OS string `json:"os,omitempty"`
 
+	// AgentMemoryBytes 那台机器上的 Agent 自己用着多少内存；只有不在 K8s 里的机器带，旧版 Agent、旧版 Station 没有（为 0）
+	AgentMemoryBytes int64 `json:"agentMemoryBytes,omitempty"`
+
 	// 硬件健康（Phase 1a）。Hardware 为 nil 表示上报方（旧版 Agent）不采集，
 	// Master 判定时按「无数据」处理，不得视为正常。
 	HardwareProfile HardwareProfile `json:"hardwareProfile,omitempty"`

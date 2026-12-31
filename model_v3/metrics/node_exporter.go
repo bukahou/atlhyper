@@ -123,6 +123,10 @@ func NodeExporterKeepRegex() string { return strings.Join(NodeExporterMetrics, "
 // MetricOSInfo 是哪个系统：节点的由 K8s 报，不在 K8s 里的机器靠它
 const MetricOSInfo = "node_os_info"
 
+// MetricAgentMemory 外面的机器上，Agent 这个程序自己用着多少内存：Go 的运行时向系统要了、还没有还的。
+// 名字与意思照 OpenTelemetry 的 go.memory.used；集群里的有 K8s 的用量可看，不送
+const MetricAgentMemory = "go_memory_used_bytes"
+
 // MachineHardwareMetrics 不在 K8s 里的机器自己怎样：在 NodeExporterMetrics 之外多一样系统名
 func MachineHardwareMetrics() []string {
 	return append(append([]string{}, NodeExporterMetrics...), MetricOSInfo)
@@ -171,5 +175,5 @@ func DockerMetrics() []string {
 
 // MachineMetrics 不在 K8s 里的机器送来的指标只收这些
 func MachineMetrics() []string {
-	return slices.Concat(MachineHardwareMetrics(), ScriptMetrics(), DockerMetrics())
+	return slices.Concat(MachineHardwareMetrics(), []string{MetricAgentMemory}, ScriptMetrics(), DockerMetrics())
 }

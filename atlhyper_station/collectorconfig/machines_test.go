@@ -24,11 +24,12 @@ func TestMachines_ClaimsAreIgnored(t *testing.T) {
 	got := runPipelineFrom(t, c, "metrics/machines", headers, []flowPoint{
 		{name: "node_load1", resource: claims, attrs: map[string]string{"k8s.node.name": "node-1"}, connection: "checkout-0"},
 		{name: "node_os_info", resource: claims, attrs: map[string]string{"pretty_name": "Ubuntu 24.04"}},
+		{name: metrics.MetricAgentMemory, resource: claims},
 		{name: "ingress_requests_total", resource: claims, attrs: map[string]string{"service": "shop/checkout"}},
 		{name: "node_load1_evil", resource: claims},
 		{name: "node_load1", resource: claims, noValue: true},
 	})
-	if len(got) != 2 || got[0].name != "node_load1" || got[1].name != "node_os_info" {
+	if len(got) != 3 || got[0].name != "node_load1" || got[1].name != "node_os_info" || got[2].name != metrics.MetricAgentMemory {
 		t.Fatalf("留下的 %+v", got)
 	}
 	want := map[string]string{"service.name": "machine", "net.host.name": "machine/backup-01", "host.name": "backup-01", "host.id": "m1",

@@ -13,6 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/model_v3/machine"
+	"AtlHyper/model_v3/metrics"
 )
 
 // 编出来的程序自己跑起来：名单由它写，指标与点名的文件到得了主控，停得干净；用多少内存与处理器写在日志里
@@ -95,7 +96,7 @@ func TestMac_BuiltProgram(t *testing.T) {
 	m.with(func(m *fakeMaster) {
 		t.Logf("报上来的：\n%s", m.report)
 		for name := range m.metrics {
-			if !strings.HasPrefix(name, "node_") {
+			if !strings.HasPrefix(name, "node_") && name != metrics.MetricAgentMemory {
 				t.Errorf("多送了 %s", name)
 			}
 		}

@@ -3,6 +3,7 @@ import type { machineProgramZh } from "./ui-machine-program-zh";
 
 export const machineProgramJa: typeof machineProgramZh = {
   title: "AtlHyper Agent",
+  memory: "メモリを {size} 使用中",
   official: "以前の入れ方",
   state: {
     current: "Master が持つものと同じ",

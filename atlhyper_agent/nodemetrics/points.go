@@ -55,7 +55,7 @@ func (w writer) write(families []*dto.MetricFamily, original map[string]string, 
 	group.Scope().SetName(scope)
 	group.Scope().SetVersion(w.version)
 
-	stamp := pcommon.NewTimestampFromTime(at.Truncate(time.Millisecond)) // 抓取的时刻只精确到毫秒
+	stamp := stampOf(at)
 	for _, family := range families {
 		if !w.wanted[family.GetName()] {
 			continue
@@ -86,6 +86,11 @@ func (w writer) write(families []*dto.MetricFamily, original map[string]string, 
 		points.MoveAndAppendTo(sum.DataPoints())
 	}
 	return out
+}
+
+// stampOf 抓取的时刻只精确到毫秒
+func stampOf(at time.Time) pcommon.Timestamp {
+	return pcommon.NewTimestampFromTime(at.Truncate(time.Millisecond))
 }
 
 // reading 直方图与分位数不要：节点的指标里没有
