@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 )
@@ -12,12 +13,16 @@ const MaxTimeWindow = 30 * 24 * time.Hour
 var (
 	errBadTime       = errors.New("from / to 要用 RFC 3339 时间")
 	errWindowReverse = errors.New("from 要早于 to")
-	errWindowTooLong = errors.New("时间范围最多 30 天")
 )
 
 // ParseTimeWindow 读查询参数 from / to（RFC 3339）。都不给时取 [now-defaultWindow, now)；
 // 只给 from 时 to = now；只给 to 时 from = to-defaultWindow。返回的时间都是 UTC。
 func ParseTimeWindow(r *http.Request, defaultWindow time.Duration, now time.Time) (from, to time.Time, err error) {
+	return ParseTimeWindowUpTo(r, defaultWindow, MaxTimeWindow, now)
+}
+
+// ParseTimeWindowUpTo 同 ParseTimeWindow，最长到 longest：由主控存着的历史回答的能看得更久
+func ParseTimeWindowUpTo(r *http.Request, defaultWindow, longest time.Duration, now time.Time) (from, to time.Time, err error) {
 	q := r.URL.Query()
 	to = now.UTC()
 	if s := q.Get("to"); s != "" {
@@ -36,8 +41,8 @@ func ParseTimeWindow(r *http.Request, defaultWindow time.Duration, now time.Time
 	if !from.Before(to) {
 		return time.Time{}, time.Time{}, errWindowReverse
 	}
-	if to.Sub(from) > MaxTimeWindow {
-		return time.Time{}, time.Time{}, errWindowTooLong
+	if to.Sub(from) > longest {
+		return time.Time{}, time.Time{}, fmt.Errorf("时间范围最多 %d 天", longest/(24*time.Hour))
 	}
 	return from, to, nil
 }

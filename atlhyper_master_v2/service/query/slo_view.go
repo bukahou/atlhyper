@@ -58,6 +58,11 @@ func (q *QueryService) GetSLODomainErrors(ctx context.Context, clusterID, host, 
 	return sloview.ErrorsOverTime(ctx, q, clusterID, host, timeRange, q.traceLookup(clusterID))
 }
 
+// GetSLODomainLatency 入口在查看窗口里的延迟、状态码分布与按后端拆开的 5xx
+func (q *QueryService) GetSLODomainLatency(ctx context.Context, clusterID, host, timeRange string) (*model.LatencyDistributionResponse, error) {
+	return sloview.Latency(ctx, q, clusterID, host, timeRange, func(ref string) string { return q.ServicePageRef(ctx, clusterID, ref) })
+}
+
 // GetSLOSummary 各入口按目标窗口达标与否的汇总（与 SLO 页同一份）
 func (q *QueryService) GetSLOSummary(ctx context.Context, clusterID string) (*model.SLOSummary, error) {
 	return sloview.Summary(ctx, q, clusterID)

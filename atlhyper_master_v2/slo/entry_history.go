@@ -86,22 +86,40 @@ func NewEntryHistory(to time.Time, hours, days []EntryCell) *EntryHistory {
 // HasDay 这一天（0 点 UTC）有没有数：装上之前、主控停过又过期了的没有，⛔ 不当成没有请求
 func (h *EntryHistory) HasDay(day time.Time) bool { return h.days[day.Unix()] > 0 }
 
-// Window 一个域名看到的一档：现在的后端 backends 各一份，见 assign。上一段不够长时不给
-func (h *EntryHistory) Window(window, host string, backends []string) *slomodel.SLOWindowData {
+// Entry 一个入口：域名、现在的后端。Elsewhere 是同一个域名列在别的行里的后端（没有路由映射时一个后端一行），不当成换掉的
+type Entry struct {
+	Host      string
+	Backends  []string
+	Elsewhere []string
+}
+
+// HeldIn 一档窗口里有数的有多久，从哪一刻开始；一个小时都没有时 from 为 nil
+func (h *EntryHistory) HeldIn(window string) (held time.Duration, from *time.Time) {
+	span := h.spans[window]
+	if span == nil || span.hours == 0 {
+		return 0, nil
+	}
+	first := time.Unix(span.first, 0).UTC()
+	return hoursLong(span.hours), &first
+}
+
+// Window 一个入口看到的一档：现在的后端各一份，见 assign。上一段不够长时不给
+func (h *EntryHistory) Window(window string, entry Entry) *slomodel.SLOWindowData {
 	span := h.spans[window]
 	if span == nil {
 		return nil
 	}
-	out := &slomodel.SLOWindowData{Current: []slomodel.IngressSLO{}, Coverage: &slomodel.SLOWindowCoverage{IdleBackends: []string{}, Held: hoursLong(span.hours)}}
-	if span.hours > 0 {
-		first, last := time.Unix(span.first, 0).UTC(), time.Unix(span.last, 0).UTC().Add(time.Hour)
-		out.Coverage.FirstAt, out.Coverage.LastAt = &first, &last
+	held, from := h.HeldIn(window)
+	out := &slomodel.SLOWindowData{Current: []slomodel.IngressSLO{}, Coverage: &slomodel.SLOWindowCoverage{IdleBackends: []string{}, Held: held, FirstAt: from}}
+	if from != nil {
+		last := time.Unix(span.last, 0).UTC().Add(time.Hour)
+		out.Coverage.LastAt = &last
 	}
 	withPrevious := hoursLong(span.previous) >= slomodel.WindowDuration(window)-FullSpanSlack
-	for _, own := range h.assign(host, backends) {
+	for _, own := range h.assign(entry) {
 		name := own.backend
-		if slices.Contains(backends, own.backend) {
-			name = host
+		if slices.Contains(entry.Backends, own.backend) {
+			name = entry.Host
 		}
 		var current, previous siteSum
 		for _, e := range own.entries {
@@ -114,7 +132,7 @@ func (h *EntryHistory) Window(window, host string, backends []string) *slomodel.
 			out.History = append(out.History, renamed(w.points, own.backend)...)
 		}
 		if current.requests > 0 {
-			out.Current = append(out.Current, current.ingress(own.backend, name, hoursLong(span.hours)))
+			out.Current = append(out.Current, current.ingress(own.backend, name, held))
 		}
 		if withPrevious && previous.requests > 0 {
 			out.Previous = append(out.Previous, previous.ingress(own.backend, name, hoursLong(span.previous)))
@@ -123,11 +141,11 @@ func (h *EntryHistory) Window(window, host string, backends []string) *slomodel.
 	return out
 }
 
-// Curve 一个域名的错误预算曲线要的各格：看长窗口时一天一格；看 7 天以内时最近几天 6 小时一格，更早的（只为往回看一个目标窗口）仍是一天一格
-func (h *EntryHistory) Curve(host string, backends []string, view string) []slomodel.SLOHistoryPoint {
+// Curve 一个入口的错误预算曲线要的各格：看长窗口时一天一格；看 7 天以内时最近几天 6 小时一格，更早的（只为往回看一个目标窗口）仍是一天一格
+func (h *EntryHistory) Curve(entry Entry, view string) []slomodel.SLOHistoryPoint {
 	var out []slomodel.SLOHistoryPoint
-	for _, own := range h.assign(host, backends) {
-		if !slices.Contains(backends, own.backend) {
+	for _, own := range h.assign(entry) {
+		if !slices.Contains(entry.Backends, own.backend) {
 			continue
 		}
 		for _, e := range own.entries {
@@ -167,24 +185,25 @@ type ownEntries struct {
 	entries []*entrySums
 }
 
-// assign 哪几份算这个域名的、算在哪个后端名下，按后端排。
+// assign 哪几份算这个入口的、算在哪个后端名下，按后端排。
 //   - 那时候这个域名转到的后端：现在还是它的后端就算自己的；换掉了的算在接手它的后端名下（successorOf）
 //   - 那时候没有域名转到的后端（没记下域名）：按现在的路由认；也不是现在的后端的照样列出来，页面写有几个归不到域名
 //   - 那时候只转别的域名的：不是这个域名的
-func (h *EntryHistory) assign(host string, backends []string) []ownEntries {
+func (h *EntryHistory) assign(entry Entry) []ownEntries {
 	own := map[string][]*entrySums{}
 	var former []*entrySums
 	for _, e := range h.entries {
-		mine := slices.Contains(e.hosts, host)
+		mine := slices.Contains(e.hosts, entry.Host)
 		switch {
-		case mine && !slices.Contains(backends, e.backend):
+		case mine && slices.Contains(entry.Elsewhere, e.backend):
+		case mine && !slices.Contains(entry.Backends, e.backend):
 			former = append(former, e)
-		case mine, len(e.hosts) == 0, e.backend == host:
+		case mine, len(e.hosts) == 0, e.backend == entry.Host:
 			own[e.backend] = append(own[e.backend], e)
 		}
 	}
-	if len(former) > 0 && len(backends) > 0 {
-		heir := successorOf(backends, own)
+	if len(former) > 0 && len(entry.Backends) > 0 {
+		heir := successorOf(entry.Backends, own)
 		own[heir] = append(own[heir], former...)
 	}
 	out := make([]ownEntries, 0, len(own))

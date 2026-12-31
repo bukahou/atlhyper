@@ -48,7 +48,7 @@ func TestEntryHistory_FromStoredHours(t *testing.T) {
 			requests, errors = requests+v.requests, errors+v.errors
 		}
 	}
-	got := entryHistory(t, s).Window("30d", "www.example.com", []string{"shop/web"})
+	got := entryHistory(t, s).Window("30d", slo.Entry{Host: "www.example.com", Backends: []string{"shop/web"}})
 	if len(got.Current) != 1 || got.Current[0].TotalRequests != requests || got.Current[0].TotalErrors != errors || requests == 0 {
 		t.Errorf("%+v，逐个加是 %d / %d", got.Current, requests, errors)
 	}
@@ -65,7 +65,7 @@ func TestEntryHistory_OlderDays(t *testing.T) {
 	for at := daysFrom.Add(-3 * dayStep); at.Before(hoursFrom); at = at.Add(dayStep) {
 		saveDay(t, s, history.PartSites, at, 24, history.DayStats{Sites: []history.SiteHour{{Hour: at.Unix(), Backend: "shop/web", Hosts: []string{"www.example.com"}, Requests: 100, Errors: 5}}})
 	}
-	got := entryHistory(t, s).Window("90d", "www.example.com", []string{"shop/web"})
+	got := entryHistory(t, s).Window("90d", slo.Entry{Host: "www.example.com", Backends: []string{"shop/web"}})
 	if len(got.Current) != 0 || len(got.Previous) != 1 || got.Previous[0].TotalRequests != 9000 || got.Previous[0].TotalErrors != 450 {
 		t.Errorf("现在 %+v，上一段 %+v", got.Current, got.Previous)
 	}

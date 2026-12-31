@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -176,4 +177,8 @@ func fixtureSLO(t *testing.T, trouble bool) (*model.SLODomainsResponseV2, *model
 		t.Fatal(err)
 	}
 	return page, line
+}
+
+func (f fixtureSLOSource) GetSLOEntryHistory(context.Context, string) (*slo.EntryHistory, error) {
+	return nil, errors.New("都是 7 天以内的，不该来读更长的历史")
 }

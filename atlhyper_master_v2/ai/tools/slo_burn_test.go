@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -136,4 +137,8 @@ func TestQuerySLO_BackendCoverageWhenBackendMissing(t *testing.T) {
 	if t7 := d.BackendCoverage.InTargetWindow; t7 == nil || t7.Included != 2 || t7.Basis != model.SLOBasisAllBackends {
 		t.Fatalf("目标窗口两个后端都在：%+v", t7)
 	}
+}
+
+func (twoBackendSLO) GetSLOEntryHistory(context.Context, string) (*slo.EntryHistory, error) {
+	return nil, errors.New("都是 7 天以内的，不该来读更长的历史")
 }

@@ -142,7 +142,7 @@ func LatencyDistribution(domain string, ingressList []slomodel.IngressSLO, servi
 		P50LatencyMs:  p50,
 		P95LatencyMs:  p95,
 		P99LatencyMs:  p99,
-		AvgLatencyMs:  avg,
+		AvgLatencyMs:  &avg,
 		Buckets:       buckets,
 		Methods:       methods,
 		StatusCodes:   statusCodes,

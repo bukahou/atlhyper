@@ -56,7 +56,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/notifier/template/alert_renderer.go":    409,
 	"atlhyper_master_v2/postmortem/service.go":                  331,
 	"atlhyper_master_v2/profiles/parse.go":                      321,
-	"atlhyper_master_v2/service/interfaces.go":                  384,
+	"atlhyper_master_v2/service/interfaces.go":                  371,
 	"atlhyper_master_v2/service/operations/command.go":          346,
 	"atlhyper_master_v2/service/query/chain/builder.go":         308,
 	"atlhyper_master_v2/service/query/chain/evidence.go":        320,

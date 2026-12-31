@@ -35,7 +35,7 @@ func steady(sites ...history.SiteHour) func(time.Time) []history.SiteHour {
 func TestEntryHistory_Window(t *testing.T) {
 	h := NewEntryHistory(historyTo, hoursOf(historyTo.Add(-70*testDay), historyTo, steady(visits("shop/web", 100, 2, "www.example.com"))), nil)
 	for window, days := range map[string]int64{"30d": 30, "90d": 70} {
-		w := h.Window(window, "www.example.com", []string{"shop/web"})
+		w := h.Window(window, Entry{Host: "www.example.com", Backends: []string{"shop/web"}})
 		if len(w.Current) != 1 {
 			t.Fatalf("%s：%+v", window, w.Current)
 		}
@@ -77,7 +77,7 @@ func TestEntryHistory_Previous(t *testing.T) {
 	sites := steady(visits("shop/web", 10, 0, "www.example.com"))
 	for days, want := range map[int]int{45: 0, 61: 1} {
 		h := NewEntryHistory(historyTo, hoursOf(historyTo.Add(-time.Duration(days)*testDay), historyTo, sites), nil)
-		prev := h.Window("30d", "www.example.com", []string{"shop/web"}).Previous
+		prev := h.Window("30d", Entry{Host: "www.example.com", Backends: []string{"shop/web"}}).Previous
 		if len(prev) != want || (want == 1 && prev[0].TotalRequests != 7200) {
 			t.Errorf("存了 %d 天，30 天档的上一段 %+v", days, prev)
 		}
@@ -93,10 +93,10 @@ func TestEntryHistory_Previous(t *testing.T) {
 	if n := int(hoursFrom.Sub(daysFrom) / testDay); n != 90 {
 		t.Fatalf("按天的要往前读 %d 天，应为 90", n)
 	}
-	if prev := NewEntryHistory(historyTo, hours, days(90)).Window("90d", "www.example.com", []string{"shop/web"}).Previous; len(prev) != 1 || prev[0].TotalRequests != 21600 || prev[0].SuccessRate != 90 {
+	if prev := NewEntryHistory(historyTo, hours, days(90)).Window("90d", Entry{Host: "www.example.com", Backends: []string{"shop/web"}}).Previous; len(prev) != 1 || prev[0].TotalRequests != 21600 || prev[0].SuccessRate != 90 {
 		t.Errorf("90 天档的上一段由按天的合：%+v", prev)
 	}
-	if prev := NewEntryHistory(historyTo, hours, days(40)).Window("90d", "www.example.com", []string{"shop/web"}).Previous; len(prev) != 0 {
+	if prev := NewEntryHistory(historyTo, hours, days(40)).Window("90d", Entry{Host: "www.example.com", Backends: []string{"shop/web"}}).Previous; len(prev) != 0 {
 		t.Errorf("上一段只有 40 天，不给：%+v", prev)
 	}
 }
@@ -108,7 +108,7 @@ func TestEntryHistory_Gap(t *testing.T) {
 		return c.At >= gapFrom.Unix() && c.At < gapTo.Unix()
 	})
 	h := NewEntryHistory(historyTo, cells, nil)
-	w := h.Window("30d", "shop/web", []string{"shop/web"})
+	w := h.Window("30d", Entry{Host: "shop/web", Backends: []string{"shop/web"}})
 	if w.Coverage.Held != 25*testDay {
 		t.Errorf("有数的 %v，应为 25 天", w.Coverage.Held)
 	}
@@ -131,7 +131,7 @@ func TestEntryHistory_MovedHost(t *testing.T) {
 		}
 		return []history.SiteHour{visits("shop/new", 100, 0, "www.example.com"), visits("shop/old", 7, 7, "api.example.com"), visits("shop/bare", 1, 0)}
 	}), nil)
-	w := h.Window("30d", "www.example.com", []string{"shop/new"})
+	w := h.Window("30d", Entry{Host: "www.example.com", Backends: []string{"shop/new"}})
 	got := map[string]slomodel.IngressSLO{}
 	for _, c := range w.Current {
 		got[c.ServiceKey] = c
@@ -145,7 +145,7 @@ func TestEntryHistory_MovedHost(t *testing.T) {
 	if c, had := got["shop/bare"]; !had || c.MatchesHost("www.example.com") {
 		t.Errorf("没有域名转到、也不是这个域名的后端要留着（页面写几个归不到域名），不写成这个域名的：%+v", c)
 	}
-	if c := h.Window("30d", "api.example.com", []string{"shop/old"}).Current; len(c) != 2 || c[1].ServiceKey != "shop/old" || c[1].TotalRequests != 10*168 {
+	if c := h.Window("30d", Entry{Host: "api.example.com", Backends: []string{"shop/old"}}).Current; len(c) != 2 || c[1].ServiceKey != "shop/old" || c[1].TotalRequests != 10*168 {
 		t.Errorf("接手旧后端的域名只算自己的那一段：%+v", c)
 	}
 	var requests int64
@@ -170,7 +170,7 @@ func TestEntryHistory_MovedOneOfTwo(t *testing.T) {
 		return []history.SiteHour{visits("shop/api", 50, 0, "www.example.com"), visits(one, 10, 1, "www.example.com")}
 	}), nil)
 	got := map[string]int64{}
-	for _, c := range h.Window("30d", "www.example.com", []string{"shop/api", "shop/pay-v2"}).Current {
+	for _, c := range h.Window("30d", Entry{Host: "www.example.com", Backends: []string{"shop/api", "shop/pay-v2"}}).Current {
 		got[c.ServiceKey] = c.TotalRequests
 	}
 	if len(got) != 2 || got["shop/api"] != 30*1200 || got["shop/pay-v2"] != 30*240 {
@@ -181,10 +181,10 @@ func TestEntryHistory_MovedOneOfTwo(t *testing.T) {
 // 那时候没有域名转到它（没有记下域名）的按现在的路由认；域名换到这个后端之前别的域名的请求不算
 func TestEntryHistory_HostRules(t *testing.T) {
 	h := NewEntryHistory(historyTo, hoursOf(historyTo.Add(-30*testDay), historyTo, steady(visits("shop/web", 10, 0), visits("shop/other", 5, 0, "other.example.com"))), nil)
-	if c := h.Window("30d", "www.example.com", []string{"shop/web"}).Current; len(c) != 1 || c[0].TotalRequests != 7200 {
+	if c := h.Window("30d", Entry{Host: "www.example.com", Backends: []string{"shop/web"}}).Current; len(c) != 1 || c[0].TotalRequests != 7200 {
 		t.Errorf("没有记下域名的按现在的路由认：%+v", c)
 	}
-	if c := h.Window("30d", "www.example.com", []string{"shop/other"}).Current; slices.ContainsFunc(c, func(i slomodel.IngressSLO) bool { return i.ServiceKey == "shop/other" }) {
+	if c := h.Window("30d", Entry{Host: "www.example.com", Backends: []string{"shop/other"}}).Current; slices.ContainsFunc(c, func(i slomodel.IngressSLO) bool { return i.ServiceKey == "shop/other" }) {
 		t.Errorf("它这段时间只转别的域名，不算进来：%+v", c)
 	}
 }
@@ -194,14 +194,14 @@ func TestEntryHistory_Curve(t *testing.T) {
 	hoursFrom, daysFrom := EntryHistoryRange(historyTo)
 	days := []EntryCell{{At: daysFrom.Unix(), Hours: 24, Sites: []history.SiteHour{visits("shop/web", 240, 0, "www.example.com")}}}
 	h := NewEntryHistory(historyTo, hoursOf(hoursFrom, historyTo, steady(visits("shop/web", 10, 1, "www.example.com"))), days)
-	long := h.Curve("www.example.com", []string{"shop/web"}, "90d")
+	long := h.Curve(Entry{Host: "www.example.com", Backends: []string{"shop/web"}}, "90d")
 	if len(long) != 92 || !long[0].Timestamp.Equal(daysFrom) || long[1].TotalRequests != 240 || long[91].TotalRequests != 50 {
 		t.Fatalf("一天一格：%d 格，头 %+v 尾 %+v", len(long), long[0], long[len(long)-1])
 	}
 	if p := long[91]; p.Availability != 90 || p.RPS < 0.0027 || p.RPS > 0.0028 {
 		t.Errorf("今天只过了 5 个小时，每秒按 5 个小时平均：%+v", p)
 	}
-	short := h.Curve("www.example.com", []string{"shop/web"}, "7d")
+	short := h.Curve(Entry{Host: "www.example.com", Backends: []string{"shop/web"}}, "7d")
 	var total int64
 	for i, p := range short {
 		total += p.TotalRequests
@@ -217,5 +217,14 @@ func TestEntryHistory_Curve(t *testing.T) {
 		return p.Timestamp.Before(from) && from.Sub(p.Timestamp) < 6*time.Hour
 	}) {
 		t.Error("7 天的开头也要按 6 小时一格")
+	}
+}
+
+// 同一个域名的几个后端各占一行时（没有路由映射）：别的行里的后端不当成换掉的，不算两遍
+func TestEntryHistory_Elsewhere(t *testing.T) {
+	h := NewEntryHistory(historyTo, hoursOf(historyTo.Add(-30*testDay), historyTo, steady(visits("shop/a", 10, 0, "www.example.com"), visits("shop/b", 5, 0, "www.example.com"))), nil)
+	c := h.Window("30d", Entry{Host: "www.example.com", Backends: []string{"shop/a"}, Elsewhere: []string{"shop/b"}}).Current
+	if len(c) != 1 || c[0].TotalRequests != 7200 {
+		t.Errorf("%+v", c)
 	}
 }

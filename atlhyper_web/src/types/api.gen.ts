@@ -8348,17 +8348,17 @@ export interface components {
             history: components["schemas"]["SLOV2SLODomainHistoryItem"][];
             /** @description 目标窗口（天）：每一点往回看这么长 */
             windowDays: number;
-            /** @description 一格多长（秒）；没有点时为 0 */
+            /** @description 一格多长（秒）：看 7 天以内时 6 小时，看 30 天、90 天时一天；没有点时为 0 */
             stepSeconds: number;
         };
-        /** @description 入口在查看窗口里的 5xx（与 4xx）按时间的分布。格从查看窗口开头所在的整格到现在（没有请求的格是 0）；查看窗口就是目标窗口时各格的 5xx 相加等于 target.bad */
+        /** @description 入口在查看窗口里的 5xx（与 4xx）按时间的分布。格从查看窗口开头所在的整格到现在（没有请求的格是 0；看 30 天、90 天时一天一格，从 0 点 UTC 起，没有数的日子不出格）；查看窗口就是目标窗口时各格的 5xx 相加等于 target.bad */
         SLODomainErrorsResponse: {
             host: string;
             /**
              * @description 查看窗口
              * @enum {string}
              */
-            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            window: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             /**
              * Format: date-time
              * @description 这段时间的开头（现在减查看窗口）
@@ -8371,6 +8371,11 @@ export interface components {
             to: string;
             /** @description 一格多长（秒） */
             stepSeconds: number;
+            /**
+             * Format: date-time
+             * @description 看 30 天、90 天时，从哪一刻起有数；7 天以内的、一点都没有的为 null
+             */
+            dataFrom: string | null;
             /** @description 这一档这一轮快照里有没有；没有时 buckets 为空（不是「没有 5xx」） */
             collected: boolean;
             buckets: components["schemas"]["SLOErrorBucket"][];
@@ -8412,7 +8417,7 @@ export interface components {
         /** @description 错误预算按的目标窗口 */
         SLOErrorsTarget: {
             windowDays: number;
-            /** @description 目标窗口对应的那一档（7d 等）；没有同样长的一档时为空串 */
+            /** @description 目标窗口对应的那一档（7d、30d 等）；没有同样长的一档时为空串 */
             window: string;
             /**
              * Format: int64
@@ -8449,7 +8454,8 @@ export interface components {
             p50LatencyMs: number;
             p95LatencyMs: number;
             p99LatencyMs: number;
-            avgLatencyMs: number;
+            /** @description 看 30 天、90 天时没存着，为 null */
+            avgLatencyMs: number | null;
             /** @description 入口的耗时只分很少几档：分位数是估的，平均不受影响 */
             estimated: boolean;
             buckets: components["schemas"]["SLOV2LatencyBucket"][];
@@ -8473,6 +8479,7 @@ export interface components {
             count: number;
         };
         SLOV2StatusCodeBreakdown: {
+            /** @description 2xx / 3xx / 4xx / 5xx；看 30 天、90 天时只存了 4xx 与 5xx 各几个，其余的合在一起写作 2xx/3xx */
             code: string;
             count: number;
         };
@@ -8586,7 +8593,7 @@ export interface components {
         /** @description 一档窗口里入口的读数纳入了几个后端。计算规则不变（某个后端没有请求时按出现的后端合起来算），这里只说明算进了谁； basis = observed_backends 时有后端这段时间一个样本都没有，读数只是已观测的后端的 */
         SLOV2SLOBackendCoverage: {
             /** @enum {string} */
-            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            window: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             /** @description 这段时间有请求、算进读数的后端个数 */
             included: number;
             /** @description 入口背后应有的后端个数（路由映射里这个域名的后端，与入口读数合并的是同一组） */
@@ -8624,10 +8631,10 @@ export interface components {
         };
         SLOV2SLODomainsResponseV2: {
             /**
-             * @description 这次统计用的那一档窗口（页面其余 SLO 查询都用它）
+             * @description 这次统计用的那一档窗口（页面其余 SLO 查询都用它）；30d、90d 由主控存着的各小时合出来，一小时变一次
              * @enum {string}
              */
-            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            window: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             /**
              * @description 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；custom = 终点不在现在的时段用不了，用默认窗口；对得上为空串
              * @enum {string}
@@ -8637,6 +8644,16 @@ export interface components {
             domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
             summary: components["schemas"]["SLOV2SLOSummary"];
             windowOptions: number[];
+            /**
+             * Format: int64
+             * @description 看 30 天、90 天而存着的不满这么久时，实际有多久的数（秒，中间断过的不算；一点都没有时是 0）；满了、7 天以内的为 null
+             */
+            heldSeconds: number | null;
+            /**
+             * Format: date-time
+             * @description heldSeconds 有值时，从哪一刻起有数；一点都没有时为 null
+             */
+            dataFrom: string | null;
             probes: components["schemas"]["SLOProbes"];
         };
         /** @description 各行的 probe 从哪来 */
@@ -24488,8 +24505,8 @@ export interface operations {
                 /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
                 env_group?: components["parameters"]["EnvGroup"];
                 /** @description SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h） */
-                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
-                /** @description 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档（响应里 window、windowNote 说明用了哪档、怎么换的） */
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
+                /** @description 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档，比 90 天还长时用 90d（响应里 window、windowNote 说明用了哪档、怎么换的） */
                 since?: string;
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
@@ -24529,7 +24546,7 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 host: string;
                 /** @description SLO 窗口（不给 = 24h） */
-                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             };
             header?: never;
             path?: never;
@@ -24573,7 +24590,7 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 host: string;
                 /** @description SLO 窗口（不给 = 24h） */
-                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             };
             header?: never;
             path?: never;
@@ -24617,7 +24634,7 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 domain: string;
                 /** @description SLO 窗口（不给 = 24h） */
-                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             };
             header?: never;
             path?: never;

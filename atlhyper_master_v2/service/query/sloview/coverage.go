@@ -85,9 +85,10 @@ func backendCoverage(window string, win *slomodel.SLOWindowData, keys []string, 
 }
 
 // withTargetCoverage 目标窗口与各档燃烧率的读数纳入了哪几个后端（assess 用；查看窗口的由 withViewCoverage 填）
-func withTargetCoverage(domains []model.DomainSLOResponseV2, otel *cluster.OTelSnapshot, attributed map[string]bool) {
+func (a *assessment) withTargetCoverage(domains []model.DomainSLOResponseV2) {
 	for i := range domains {
 		d := &domains[i]
+		otel, attributed := a.snapshotOf(d), a.attributed
 		d.BurnCoverage = []model.SLOBackendCoverage{}
 		if otel == nil || otel.SLOWindows == nil {
 			continue

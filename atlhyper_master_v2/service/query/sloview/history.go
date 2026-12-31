@@ -1,13 +1,73 @@
 package sloview
 
 import (
+	"context"
 	"math"
 	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/slo"
+	slomodel "AtlHyper/model_v3/slo"
 )
+
+// History GET /api/v2/slo/domains/history：入口的错误预算曲线。每一点是到那一刻为止、目标窗口里的剩余预算（滚动，与表里同一个口径），
+// 查看窗口只决定看哪一段；最后一点（现在）就是表里那个数。看的与目标都在 7 天以内时取 Agent 预先算好的最长一档的历史
+// （7d，6 小时一格；没有时取目标窗口那一档），有一个更长时取主控存着的（见 slo.EntryHistory.Curve）
+func History(ctx context.Context, src Source, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error) {
+	e, err := view{src: src}.oneEntry(ctx, clusterID, host, timeRange)
+	if err != nil {
+		return nil, err
+	}
+	target := e.target
+	out := &model.SLODomainHistoryResponse{Host: host, History: []model.SLODomainHistoryItem{}, WindowDays: target.WindowDays}
+	targetKey, ok := slomodel.TargetWindow(target.WindowDays)
+	if !ok || e.snap == nil || e.snap.SLOWindows == nil {
+		return out, nil
+	}
+	var points []historyPoint
+	for _, p := range e.budgetPoints(timeRange, targetKey) {
+		if e.keys[p.ServiceKey] {
+			points = append(points, historyPoint{at: p.Timestamp, total: float64(p.TotalRequests), avail: p.Availability,
+				errorRate: p.ErrorRate, p95: p.P95Ms, p99: p.P99Ms, rps: p.RPS})
+		}
+	}
+	now := time.Now()
+	out.History = rollingBudget(points, slomodel.WindowDuration(targetKey), target.Availability, now.Add(-slomodel.WindowDuration(timeRange)), now, e.budgetNow())
+	out.StepSeconds = int(stepOf(mergeByTime(points)) / time.Second)
+	return out, nil
+}
+
+// budgetPoints 曲线要的各格
+func (e *oneEntry) budgetPoints(timeRange, targetKey string) []slomodel.SLOHistoryPoint {
+	if e.long != nil {
+		return e.long.history.Curve(e.entry, timeRange)
+	}
+	for _, key := range []string{slomodel.Windows[len(slomodel.Windows)-1], targetKey} {
+		if w := e.snap.SLOWindows[key]; w != nil && len(w.History) > 0 {
+			return w.History
+		}
+	}
+	return nil
+}
+
+// budgetNow 现在这一点：表里按目标窗口算的那个数（与 assessDomain 同一个算法）
+func (e *oneEntry) budgetNow() *float64 {
+	win, collected := newTargetWindows(e.snap).lookup(e.target.WindowDays)
+	if !collected {
+		return nil
+	}
+	var items []slomodel.IngressSLO
+	for key := range e.keys {
+		if ing, ok := win[key]; ok && ing.TotalRequests > 0 {
+			items = append(items, ing)
+		}
+	}
+	if merged := mergeIngress(items); merged != nil {
+		return budgetLeft(merged, e.target)
+	}
+	return nil
+}
 
 // historyPoint 一个时刻、一个后端服务的统计（合并前）
 type historyPoint struct {

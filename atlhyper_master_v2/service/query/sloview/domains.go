@@ -4,11 +4,11 @@ package sloview
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/common/logger"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
@@ -23,6 +23,8 @@ type Source interface {
 	GetSLORouteMappingByServiceKey(ctx context.Context, clusterID, serviceKey string) (*model.SLORouteMapping, error)
 	GetSLORouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*model.SLORouteMapping, error)
 	GetSLOTargets(ctx context.Context, clusterID string) ([]model.SLOTargetResponse, error)
+	// GetSLOEntryHistory 主控存着的各小时合出来的 30 天、90 天（只在用得到时读）
+	GetSLOEntryHistory(ctx context.Context, clusterID string) (*slo.EntryHistory, error)
 }
 
 // SLO 状态常量（来源: model_v3.HealthStatus，避免裸字符串硬编码）
@@ -67,7 +69,7 @@ func (v view) loadTargetMap(ctx context.Context, clusterID string) (map[string]m
 }
 
 // defaultTarget 未配置目标时的兜底。
-// 99% / 300ms / 7 天窗口 —— 7 天对齐 ClickHouse 的 TTL，更长的窗口没有数据。
+// 99% / 300ms / 7 天窗口 —— 7 天对齐 ClickHouse 的 TTL，刚装好也很快就满；更长的要自己选。
 func defaultTarget() *model.SLOTargetSpec {
 	return &model.SLOTargetSpec{Availability: 99.0, P95Latency: 300, WindowDays: 7}
 }
@@ -137,9 +139,9 @@ func ServiceKeysForDomain(host string, ingress []slomodel.IngressSLO, mappings [
 // ==================== 域名列表 ====================
 
 // Domains GET /api/v2/slo/domains/v2 的入口列表：达标与否、错误预算、和目标比的读数按各入口的目标窗口（见 assess，与汇总同一份）；
-// 查看窗口 timeRange（预先算好的一档，网关已校验）只决定「这段时间」的读数（Summary / Previous / 各后端的 Current）。状态条固定是最近 24 小时与 7 天
+// 查看窗口 timeRange（slomodel.ViewWindows 里的一档，网关已校验）只决定「这段时间」的读数（Summary / Previous / 各后端的 Current）。状态条固定是最近 24 小时与 7 天
 func Domains(ctx context.Context, src Source, clusterID, timeRange string, envs Environments) (*model.SLODomainsResponseV2, error) {
-	a, err := assess(ctx, src, clusterID)
+	a, err := assess(ctx, src, clusterID, timeRange)
 	if err != nil {
 		return nil, err
 	}
@@ -151,15 +153,22 @@ func (a *assessment) response(timeRange string, envs Environments) *model.SLODom
 	envs.apply(a)
 	current, previous := viewIngress(a.otel, timeRange)
 	for i := range a.domains {
-		withViewReadings(&a.domains[i], current, previous)
-		withViewCoverage(&a.domains[i], a.otel, timeRange, a.attributed)
+		d, own := &a.domains[i], a.otel
+		if a.long != nil {
+			own = a.snapshotOf(d)
+			current, previous = viewIngress(own, timeRange)
+		}
+		withViewReadings(d, current, previous)
+		withViewCoverage(d, own, timeRange, a.attributed)
 	}
 	withBars(a.domains, a.otel, time.Now())
 	sortDomains(a.domains)
-	return &model.SLODomainsResponseV2{Window: timeRange, WindowOptions: model.SLOWindowOptions, Domains: a.domains, Summary: a.summary}
+	resp := &model.SLODomainsResponseV2{Window: timeRange, WindowOptions: model.SLOWindowOptions, Domains: a.domains, Summary: a.summary}
+	a.long.withHeld(resp, timeRange)
+	return resp
 }
 
-// viewIngress 查看窗口的入口数据（按后端）：这一档没有数据时退回最近 5 分钟（SLOIngress）
+// viewIngress 查看窗口的入口数据（按后端）：7 天以内的这一档没有数据时退回最近 5 分钟（SLOIngress）
 func viewIngress(otel *cluster.OTelSnapshot, timeRange string) (current, previous map[string]slomodel.IngressSLO) {
 	var cur, prev []slomodel.IngressSLO
 	if otel != nil && otel.SLOWindows != nil {
@@ -167,7 +176,7 @@ func viewIngress(otel *cluster.OTelSnapshot, timeRange string) (current, previou
 			cur, prev = w.Current, w.Previous
 		}
 	}
-	if len(cur) == 0 && otel != nil {
+	if len(cur) == 0 && otel != nil && !slomodel.IsLongWindow(timeRange) {
 		cur = otel.SLOIngress
 	}
 	current = make(map[string]slomodel.IngressSLO, len(cur))
@@ -209,73 +218,6 @@ func fallbackDomainName(ing slomodel.IngressSLO) string {
 		return ing.DisplayName
 	}
 	return ing.ServiceKey
-}
-
-// ==================== 域名历史 ====================
-
-// DomainHistory GET /api/v2/slo/domains/history
-// History 入口的错误预算曲线：每一点是到那一刻为止、目标窗口里的剩余预算（滚动，与表里同一个口径），查看窗口只决定看哪一段。
-// 历史取 Agent 预先算好的最长一档（7d，6 小时一格；没有时取目标窗口那一档），最后一点（现在）就是表里那个数
-func History(ctx context.Context, src Source, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error) {
-	v := view{src: src}
-	targetMap, err := v.loadTargetMap(ctx, clusterID)
-	if err != nil {
-		return nil, fmt.Errorf("读 SLO 目标: %w", err)
-	}
-	target := resolveTarget(targetMap, host)
-
-	// 域名 → ServiceKey 映射（与 LatencyDistribution 一致）
-	mappings, err := v.src.GetSLORouteMappingsByDomain(ctx, clusterID, host)
-	if err != nil {
-		return nil, fmt.Errorf("读路由映射: %w", err)
-	}
-	snap, err := v.src.GetOTelSnapshot(ctx, clusterID)
-	if err != nil {
-		return nil, fmt.Errorf("读 OTel 快照: %w", err)
-	}
-	out := &model.SLODomainHistoryResponse{Host: host, History: []model.SLODomainHistoryItem{}, WindowDays: target.WindowDays}
-	targetKey, ok := slomodel.TargetWindow(target.WindowDays)
-	if !ok || snap == nil || snap.SLOWindows == nil {
-		return out, nil
-	}
-	var windowed []slomodel.IngressSLO
-	if w := snap.SLOWindows[timeRange]; w != nil {
-		windowed = w.Current
-	}
-	serviceKeys := ServiceKeysForDomain(host, IngressForLookup(windowed, snap.SLOIngress), mappings)
-
-	// 现在这一点：表里按目标窗口算的那个数（与 assessDomain 同一个算法）
-	var nowBudget *float64
-	if win, collected := newTargetWindows(snap).lookup(target.WindowDays); collected {
-		var items []slomodel.IngressSLO
-		for key := range serviceKeys {
-			if ing, ok := win[key]; ok && ing.TotalRequests > 0 {
-				items = append(items, ing)
-			}
-		}
-		if merged := mergeIngress(items); merged != nil {
-			nowBudget = budgetLeft(merged, target)
-		}
-	}
-
-	var points []historyPoint
-	for _, key := range []string{slomodel.Windows[len(slomodel.Windows)-1], targetKey} {
-		w := snap.SLOWindows[key]
-		if w == nil || len(w.History) == 0 {
-			continue
-		}
-		for _, p := range w.History {
-			if serviceKeys[p.ServiceKey] {
-				points = append(points, historyPoint{at: p.Timestamp, total: float64(p.TotalRequests), avail: p.Availability,
-					errorRate: p.ErrorRate, p95: p.P95Ms, p99: p.P99Ms, rps: p.RPS})
-			}
-		}
-		break
-	}
-	now := time.Now()
-	out.History = rollingBudget(points, slomodel.WindowDuration(targetKey), target.Availability, now.Add(-slomodel.WindowDuration(timeRange)), now, nowBudget)
-	out.StepSeconds = int(stepOf(mergeByTime(points)) / time.Second)
-	return out, nil
 }
 
 // ==================== 域名辅助函数 ====================

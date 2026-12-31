@@ -10,8 +10,8 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
 	slomodel "AtlHyper/model_v3/slo"
 )
 
@@ -19,7 +19,7 @@ type sloMoreQuery struct {
 	service.Query
 	history *model.SLODomainHistoryResponse
 	errors  *model.SLODomainErrorsResponse
-	otel    *cluster.OTelSnapshot
+	ingress []slomodel.IngressSLO
 }
 
 func (q sloMoreQuery) GetSLODomainHistory(context.Context, string, string, string) (*model.SLODomainHistoryResponse, error) {
@@ -28,11 +28,9 @@ func (q sloMoreQuery) GetSLODomainHistory(context.Context, string, string, strin
 func (q sloMoreQuery) GetSLODomainErrors(context.Context, string, string, string) (*model.SLODomainErrorsResponse, error) {
 	return q.errors, nil
 }
-func (q sloMoreQuery) GetOTelSnapshot(context.Context, string) (*cluster.OTelSnapshot, error) {
-	return q.otel, nil
-}
-func (q sloMoreQuery) GetSLORouteMappingsByDomain(context.Context, string, string) ([]*model.SLORouteMapping, error) {
-	return nil, nil
+func (q sloMoreQuery) GetSLODomainLatency(_ context.Context, _, host, _ string) (*model.LatencyDistributionResponse, error) {
+	resp := sloview.LatencyDistribution(host, q.ingress, map[string]bool{"shop-web": true}, nil)
+	return &resp, nil
 }
 func (q sloMoreQuery) ListClusters(context.Context) ([]agent.ClusterInfo, error) {
 	return []agent.ClusterInfo{{ClusterID: "c1"}}, nil
@@ -52,12 +50,12 @@ func (o *sloTargetOps) UpsertSLOTarget(_ context.Context, req *model.UpdateSLOTa
 func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 	var history model.SLODomainHistoryResponse
 	contract.Fill(&history)
-	otel := &cluster.OTelSnapshot{SLOIngress: []slomodel.IngressSLO{{
+	ingress := []slomodel.IngressSLO{{
 		ServiceKey: "shop-web", TotalRequests: 10, RPS: 1, P50Ms: 5, P95Ms: 20, P99Ms: 40, AvgMs: 8,
 		StatusCodes:    []slomodel.StatusCodeCount{{Code: "200", Count: 10}},
 		Methods:        []slomodel.MethodCount{{Method: "GET", Count: 10}},
 		LatencyBuckets: []slomodel.LatencyBucket{{LE: 10, Count: 6}, {LE: 50, Count: 3}, {Inf: true, Count: 1}},
-	}}}
+	}}
 	var errorsResp model.SLODomainErrorsResponse
 	contract.Fill(&errorsResp)
 	ts := contract.FixedTime.Format("2006-01-02T15:04:05Z07:00")
@@ -67,7 +65,7 @@ func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 			b[i].From, b[i].To = ts, ts
 		}
 	}
-	q := sloMoreQuery{history: &history, errors: &errorsResp, otel: otel}
+	q := sloMoreQuery{history: &history, errors: &errorsResp, ingress: ingress}
 	ops := &sloTargetOps{}
 	h := NewSLOHandler(q, ops)
 

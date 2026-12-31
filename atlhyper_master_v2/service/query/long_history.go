@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -17,6 +18,8 @@ type LongHistoryReader interface {
 	ServiceHistory(ctx context.Context, clusterID, service string, scope apm.ServiceScope, from, to time.Time) (*model.ServiceHistory, error)
 	// OperationsFrom 从 from 看起时，接口与调用从哪一刻起才有数（服务的统计留得更久）；从 from 起就有、与服务一起开始的为 nil
 	OperationsFrom(clusterID string, from time.Time) *time.Time
+	// EntryHistory 对外入口的 30 天、90 天（SLO 用）：各小时、各天合好的一份，一小时变一次
+	EntryHistory(ctx context.Context, clusterID string) (*slo.EntryHistory, error)
 }
 
 // HistoryQuery 更长的历史（满足 service.QueryHistory）
@@ -43,4 +46,12 @@ func (q *HistoryQuery) ServiceHistory(ctx context.Context, clusterID, service st
 		return nil, errNoLongHistory
 	}
 	return q.stored.ServiceHistory(ctx, clusterID, service, scope, from, to)
+}
+
+// GetSLOEntryHistory 见 sloview.Source
+func (q *HistoryQuery) GetSLOEntryHistory(ctx context.Context, clusterID string) (*slo.EntryHistory, error) {
+	if q.stored == nil {
+		return nil, errNoLongHistory
+	}
+	return q.stored.EntryHistory(ctx, clusterID)
 }

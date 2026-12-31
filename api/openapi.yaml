@@ -6058,8 +6058,8 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - $ref: '#/components/parameters/EnvGroup'
-      - {name: time_range, in: query, description: SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
-      - {name: since, in: query, description: 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档（响应里 window、windowNote 说明用了哪档、怎么换的）, schema: {type: string}}
+      - {name: time_range, in: query, description: SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d, 30d, 90d]}}
+      - {name: since, in: query, description: 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档，比 90 天还长时用 90d（响应里 window、windowNote 说明用了哪档、怎么换的）, schema: {type: string}}
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       responses:
@@ -6083,7 +6083,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - {name: host, in: query, required: true, schema: {type: string}}
-      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
+      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d, 30d, 90d]}}
       responses:
         '200':
           description: 成功
@@ -6111,7 +6111,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - {name: host, in: query, required: true, schema: {type: string}}
-      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
+      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d, 30d, 90d]}}
       responses:
         '200':
           description: 成功
@@ -6139,7 +6139,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - {name: domain, in: query, required: true, schema: {type: string}}
-      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
+      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d, 30d, 90d]}}
       responses:
         '200':
           description: 成功
@@ -17059,18 +17059,18 @@ components:
           description: 目标窗口（天）：每一点往回看这么长
         stepSeconds:
           type: integer
-          description: 一格多长（秒）；没有点时为 0
+          description: 一格多长（秒）：看 7 天以内时 6 小时，看 30 天、90 天时一天；没有点时为 0
     SLODomainErrorsResponse:
       type: object
       additionalProperties: false
-      description: 入口在查看窗口里的 5xx（与 4xx）按时间的分布。格从查看窗口开头所在的整格到现在（没有请求的格是 0）；查看窗口就是目标窗口时各格的 5xx 相加等于 target.bad
-      required: [host, window, from, to, stepSeconds, collected, buckets, total5xx, total4xx, requests, peaks, target, backends]
+      description: 入口在查看窗口里的 5xx（与 4xx）按时间的分布。格从查看窗口开头所在的整格到现在（没有请求的格是 0；看 30 天、90 天时一天一格，从 0 点 UTC 起，没有数的日子不出格）；查看窗口就是目标窗口时各格的 5xx 相加等于 target.bad
+      required: [host, window, from, to, stepSeconds, dataFrom, collected, buckets, total5xx, total4xx, requests, peaks, target, backends]
       properties:
         host:
           type: string
         window:
           type: string
-          enum: [1h, 6h, 24h, 3d, 7d]
+          enum: [1h, 6h, 24h, 3d, 7d, 30d, 90d]
           description: 查看窗口
         from:
           type: string
@@ -17083,6 +17083,11 @@ components:
         stepSeconds:
           type: integer
           description: 一格多长（秒）
+        dataFrom:
+          type: string
+          format: date-time
+          nullable: true
+          description: 看 30 天、90 天时，从哪一刻起有数；7 天以内的、一点都没有的为 null
         collected:
           type: boolean
           description: 这一档这一轮快照里有没有；没有时 buckets 为空（不是「没有 5xx」）
@@ -17147,7 +17152,7 @@ components:
           type: integer
         window:
           type: string
-          description: 目标窗口对应的那一档（7d 等）；没有同样长的一档时为空串
+          description: 目标窗口对应的那一档（7d、30d 等）；没有同样长的一档时为空串
         bad:
           type: integer
           format: int64
@@ -17206,6 +17211,8 @@ components:
           type: integer
         avgLatencyMs:
           type: integer
+          nullable: true
+          description: 看 30 天、90 天时没存着，为 null
         estimated:
           type: boolean
           description: 入口的耗时只分很少几档：分位数是估的，平均不受影响
@@ -17261,6 +17268,7 @@ components:
       properties:
         code:
           type: string
+          description: 2xx / 3xx / 4xx / 5xx；看 30 天、90 天时只存了 4xx 与 5xx 各几个，其余的合在一起写作 2xx/3xx
         count:
           type: integer
     SLOV2UpdateSLOTargetRequest:
@@ -17468,7 +17476,7 @@ components:
       properties:
         window:
           type: string
-          enum: [1h, 6h, 24h, 3d, 7d]
+          enum: [1h, 6h, 24h, 3d, 7d, 30d, 90d]
         included:
           type: integer
           description: 这段时间有请求、算进读数的后端个数
@@ -17527,12 +17535,12 @@ components:
     SLOV2SLODomainsResponseV2:
       type: object
       additionalProperties: false
-      required: [domains, summary, windowOptions, window, windowNote, probes]
+      required: [domains, summary, windowOptions, window, windowNote, probes, heldSeconds, dataFrom]
       properties:
         window:
           type: string
-          enum: [1h, 6h, 24h, 3d, 7d]
-          description: 这次统计用的那一档窗口（页面其余 SLO 查询都用它）
+          enum: [1h, 6h, 24h, 3d, 7d, 30d, 90d]
+          description: 这次统计用的那一档窗口（页面其余 SLO 查询都用它）；30d、90d 由主控存着的各小时合出来，一小时变一次
         windowNote:
           type: string
           enum: ['', rounded, custom]
@@ -17548,6 +17556,16 @@ components:
           type: array
           items:
             type: integer
+        heldSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: 看 30 天、90 天而存着的不满这么久时，实际有多久的数（秒，中间断过的不算；一点都没有时是 0）；满了、7 天以内的为 null
+        dataFrom:
+          type: string
+          format: date-time
+          nullable: true
+          description: heldSeconds 有值时，从哪一刻起有数；一点都没有时为 null
         probes:
           $ref: '#/components/schemas/SLOProbes'
     SLOProbes:

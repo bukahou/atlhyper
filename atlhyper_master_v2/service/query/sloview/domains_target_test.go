@@ -2,10 +2,12 @@ package sloview
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/model_v3/cluster"
 	slomodel "AtlHyper/model_v3/slo"
 )
@@ -136,4 +138,8 @@ func TestDomains_OnlyOneEnvironment(t *testing.T) {
 	if len(resp.Domains) != 1 || resp.Domains[0].EnvGroup != "dev" || resp.Summary.TotalDomains != 1 || resp.Summary.TotalServices != 1 {
 		t.Errorf("只看 dev：%d 个入口，汇总 %+v", len(resp.Domains), resp.Summary)
 	}
+}
+
+func (f *fakeSource) GetSLOEntryHistory(context.Context, string) (*slo.EntryHistory, error) {
+	return nil, errors.New("这份数据用不到 30 天、90 天，不该来读")
 }
