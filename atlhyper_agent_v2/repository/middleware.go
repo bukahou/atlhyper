@@ -1,0 +1,19 @@
+package repository
+
+import (
+	"context"
+
+	"AtlHyper/model_v3/middleware"
+)
+
+// MiddlewareRepository 采集器收来的中间件指标
+type MiddlewareRepository interface {
+	// RecentSamples 最近几分钟里每个 Pod 的每条序列；没有收到过的 Pod 不在里面
+	RecentSamples(ctx context.Context) (map[middleware.PodRef][]middleware.Sample, error)
+}
+
+// RedisInfoRepository 直接问一个 Redis 或哨兵：没有数时说得出为什么，另有几样官方接收器不给的（淘汰策略、主从断没断）
+type RedisInfoRepository interface {
+	// AskRedis address 是 主机:端口；连不上、要密码也是一种回答，写在 State 里
+	AskRedis(ctx context.Context, address string) middleware.RedisAnswer
+}

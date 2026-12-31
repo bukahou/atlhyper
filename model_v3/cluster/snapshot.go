@@ -7,6 +7,7 @@ import (
 	"AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model_v3/middleware"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -58,6 +59,8 @@ type ClusterSnapshot struct {
 	Telemetry string `json:"telemetry,omitempty"`
 	// Platform 集群底层的检查（节点之间、etcd、DNS）；旧版 Agent 不带为 nil（不知道，不是正常）
 	Platform *PlatformChecks `json:"platform,omitempty"`
+	// Middleware 认得出的数据库与缓存、各自现在怎样；nil = 还没有看过，或旧版 Station（不知道，不是没有）
+	Middleware *middleware.Report `json:"middleware,omitempty"`
 	// Environment 这个集群是什么样（版本、入口、日志从哪来……）；旧版 Agent 不带为 nil
 	Environment *Environment `json:"environment,omitempty"`
 

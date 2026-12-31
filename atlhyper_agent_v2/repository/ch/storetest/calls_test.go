@@ -93,6 +93,7 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 		"NewCollectorIntakeRepository":  as(query.NewCollectorIntakeRepository(client)),
 		"NewCapacityQueryRepository":    as(query.NewCapacityQueryRepository(client, nodes())),
 		"NewPacketDropRepository":       as(query.NewPacketDropRepository(client)),
+		"NewMiddlewareRepository":       as(query.NewMiddlewareRepository(client)),
 		"NewStoredDataRepository":       as(query.NewStoredDataRepository(client)),
 		"NewTraceQueryRepository":       as(query.NewTraceQueryRepository(client)),
 		"NewSiteHistoryRepository":      as(query.NewSiteHistoryRepository(client)),
@@ -381,6 +382,9 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"NewPodSeriesQueryRepository.WorkloadSeries": one(func(ctx context.Context) (any, error) {
 			return anyOf(pods.WorkloadSeries(ctx, namespace, owners, metrics.PodMetricCPU, from, now.Add(time.Minute), time.Minute))
 		}),
+		"NewMiddlewareRepository.RecentSamples": {{run: func(ctx context.Context) (any, error) {
+			return anyOf(repos["NewMiddlewareRepository"].value.(repository.MiddlewareRepository).RecentSamples(ctx))
+		}}},
 		"NewPacketDropRepository.RecentPacketDrops": {{run: func(ctx context.Context) (any, error) {
 			return anyOf(repos["NewPacketDropRepository"].value.(repository.PacketDropRepository).RecentPacketDrops(ctx))
 		}, empty: "这里没有 Cilium 的丢包可抓"}},

@@ -4,19 +4,17 @@ import (
 	"testing"
 
 	"github.com/expr-lang/expr"
-
-	"AtlHyper/model_v3/cluster"
 )
 
-func ports(name string, number int32) []cluster.ContainerPort {
-	return []cluster.ContainerPort{{Name: name, ContainerPort: number}}
+func ports(name string, number int32) []Port {
+	return []Port{{Name: name, Number: number}}
 }
 
 // 官方镜像、Bitnami、各家 Operator 的、私有镜像站里转存的都认；名字只是开头一样的、出口程序、备份程序不认
 var identifyCases = []struct {
 	name  string
 	image string
-	ports []cluster.ContainerPort
+	ports []Port
 	role  string // 空 = 不是
 	port  int32
 }{
@@ -77,12 +75,12 @@ func TestExpression_SameAsIdentify(t *testing.T) {
 		hits := 0
 		for _, tc := range identifyCases {
 			for _, p := range tc.ports {
-				got, err := expr.Run(program, map[string]any{"type": "port", "port": uint16(p.ContainerPort), "name": p.Name, "container_image": tc.image})
+				got, err := expr.Run(program, map[string]any{"type": "port", "port": uint16(p.Number), "name": p.Name, "container_image": tc.image})
 				if err != nil {
 					t.Fatalf("%s（%s）：%v", tc.name, role, err)
 				}
-				if want := tc.role == role && p.ContainerPort == tc.port; got != want {
-					t.Errorf("%s 的端口 %d：采集器按 %s 收 = %v，Station 认的是 %q", tc.name, p.ContainerPort, role, got, tc.role)
+				if want := tc.role == role && p.Number == tc.port; got != want {
+					t.Errorf("%s 的端口 %d：采集器按 %s 收 = %v，Station 认的是 %q", tc.name, p.Number, role, got, tc.role)
 				} else if want {
 					hits++
 				}

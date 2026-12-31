@@ -125,6 +125,9 @@ type snapshotService struct {
 	telemetry string
 	// platform 集群底层的检查（可选）
 	platform service.PlatformCheckService
+
+	// middleware 认得出的数据库与缓存（可选）
+	middleware service.MiddlewareWatcher
 }
 
 // sloWindowCache SLO 窗口数据缓存

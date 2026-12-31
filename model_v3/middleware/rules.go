@@ -5,9 +5,13 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"AtlHyper/model_v3/cluster"
 )
+
+// Port 容器声明的一个端口
+type Port struct {
+	Name   string
+	Number int32
+}
 
 // Rule 一种实例怎么认：什么镜像、在哪个端口上报自己的状态。
 //
@@ -57,17 +61,17 @@ func (r Rule) Expression() string {
 		r.imagePattern(), r.port, strings.Join(r.portNames, `", "`))
 }
 
-func (r Rule) portIn(ports []cluster.ContainerPort) (int32, bool) {
+func (r Rule) portIn(ports []Port) (int32, bool) {
 	for _, p := range ports {
-		if p.ContainerPort == r.port || slices.Contains(r.portNames, p.Name) {
-			return p.ContainerPort, true
+		if p.Number == r.port || slices.Contains(r.portNames, p.Name) {
+			return p.Number, true
 		}
 	}
 	return 0, false
 }
 
 // Identify 这个容器是哪一种，与它在哪个端口上；不是中间件时 ok 为假，没有声明端口时 port 为 0
-func Identify(image string, ports []cluster.ContainerPort) (rule Rule, port int32, ok bool) {
+func Identify(image string, ports []Port) (rule Rule, port int32, ok bool) {
 	for i, r := range rules {
 		if !imagePatterns[i].MatchString(image) {
 			continue

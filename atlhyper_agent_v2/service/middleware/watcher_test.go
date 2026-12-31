@@ -1,0 +1,196 @@
+package middleware
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/middleware"
+)
+
+var testNow = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+type fakeNumbers struct {
+	samples map[middleware.PodRef][]middleware.Sample
+	err     error
+}
+
+func (f fakeNumbers) RecentSamples(context.Context) (map[middleware.PodRef][]middleware.Sample, error) {
+	return f.samples, f.err
+}
+
+type fakeRedis map[string]middleware.RedisAnswer
+
+func (f fakeRedis) AskRedis(_ context.Context, address string) middleware.RedisAnswer {
+	if answer, ok := f[address]; ok {
+		return answer
+	}
+	return middleware.RedisAnswer{State: middleware.StateUnreachable}
+}
+
+func pod(name, owner, image, ip string, portName string, port int32, labels map[string]string) cluster.Pod {
+	p := cluster.Pod{
+		Summary:    cluster.PodSummary{Name: name, Namespace: "shop", OwnerKind: "StatefulSet", OwnerName: owner},
+		Status:     cluster.PodStatus{Phase: "Running", PodIP: ip},
+		Containers: []cluster.PodContainerDetail{{Name: "main", SpecImage: image, State: "running"}},
+		Labels:     labels,
+	}
+	if port > 0 {
+		p.Containers[0].Ports = []cluster.ContainerPort{{Name: portName, ContainerPort: port}}
+	}
+	return p
+}
+
+func gauge(metric, label string, value float64) middleware.Sample {
+	return middleware.Sample{Metric: metric, Label: label, Last: value, At: testNow.Add(-30 * time.Second), Over: 5 * time.Minute}
+}
+
+func counter(metric, label string, grown float64) middleware.Sample {
+	s := gauge(metric, label, 1e6)
+	s.Grown = grown
+	return s
+}
+
+func look(numbers fakeNumbers, redis fakeRedis, collecting bool, pods ...cluster.Pod) *middleware.Report {
+	w := NewWatcher(numbers, redis, collecting)
+	w.now = func() time.Time { return testNow }
+	return w.Look(context.Background(), pods)
+}
+
+// summary 每一套写成一行：名字=状态[实例:状态 …]
+func summary(r *middleware.Report) string {
+	var lines []string
+	for _, s := range r.Systems {
+		var instances []string
+		for _, i := range s.Instances {
+			instances = append(instances, i.Pod+":"+i.Role+":"+i.State)
+		}
+		lines = append(lines, fmt.Sprintf("%s=%s%v", s.ID, s.State, instances))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func ref(name string) middleware.PodRef { return middleware.PodRef{Namespace: "shop", Name: name} }
+
+func redisNumbers() []middleware.Sample {
+	return []middleware.Sample{
+		gauge(middleware.MetricRedisConnections, "", 12), gauge(middleware.MetricRedisMemory, "", 100), gauge(middleware.MetricRedisMaxMemory, "", 400),
+		counter(middleware.MetricRedisHits, "", 90), counter(middleware.MetricRedisMisses, "", 10), counter(middleware.MetricRedisEvicted, "", 50), counter(middleware.MetricRedisCommands, "", 3000),
+	}
+}
+
+// 三个 Redis 加三个哨兵分在两个工作负载里：按哨兵自己说的看着谁合成一套，主在最前，落后多少由主说
+func TestLook_RedisWithSentinels(t *testing.T) {
+	var pods []cluster.Pod
+	answers := fakeRedis{}
+	numbers := map[middleware.PodRef][]middleware.Sample{}
+	for i := range 3 {
+		name, ip := fmt.Sprintf("cache-%d", i), fmt.Sprintf("10.0.0.%d", i+1)
+		pods = append(pods, pod(name, "cache", "redis:8.0-alpine", ip, "redis", 6379, nil))
+		answers[ip+":6379"] = middleware.RedisAnswer{State: "ok", Version: "8.0.1", EvictionPolicy: "allkeys-lru", LinkUp: true, Follows: []string{"cache-1.cache-headless.shop.svc:6379"}}
+		numbers[ref(name)] = redisNumbers()
+		ip = fmt.Sprintf("10.0.1.%d", i+1)
+		pods = append(pods, pod(fmt.Sprintf("watch-%d", i), "watch", "redis:8.0-alpine", ip, "sentinel", 26379, nil))
+		answers[ip+":26379"] = middleware.RedisAnswer{State: "ok", Follows: []string{"10.0.0.2:6379"}}
+	}
+	answers["10.0.0.2:6379"] = middleware.RedisAnswer{State: "ok", Version: "8.0.1", EvictionPolicy: "allkeys-lru", Primary: true, Offset: 1000, Replicas: map[string]int64{"10.0.0.1:6379": 1000, "10.0.0.3:6379": 940}}
+	slices.Reverse(pods)
+
+	r := look(fakeNumbers{samples: numbers}, answers, true, pods...)
+	want := "redis/shop/cache=ok[cache-1:redis:ok cache-0:redis:ok cache-2:redis:ok watch-0:sentinel:ok watch-1:sentinel:ok watch-2:sentinel:ok]"
+	if got := summary(r); got != want {
+		t.Fatalf("得到 %s\n要   %s", got, want)
+	}
+	primary, behind := r.Systems[0].Instances[0].Redis, r.Systems[0].Instances[2].Redis
+	if !*primary.Primary || *primary.HitPct != 90 || *primary.EvictedPerMinute != 10 || *primary.CommandsPerSecond != 10 || *primary.MaxMemoryBytes != 400 || primary.EvictionPolicy != "allkeys-lru" || primary.Replication != nil {
+		t.Errorf("主的读数 %+v", primary)
+	}
+	if behind.Replication == nil || !behind.Replication.LinkUp || *behind.Replication.LagBytes != 60 {
+		t.Errorf("从的复制 %+v", behind.Replication)
+	}
+}
+
+func TestLook_WhyThereAreNoNumbers(t *testing.T) {
+	one := pod("cache-0", "cache", "redis:7", "10.0.0.1", "", 6379, nil)
+	ok := fakeRedis{"10.0.0.1:6379": {State: "ok", Primary: true}}
+	stopped, noPort := one, pod("cache-0", "cache", "redis:7", "10.0.0.1", "", 0, nil)
+	stopped.Containers = slices.Clone(one.Containers)
+	stopped.Containers[0].State = "waiting"
+	tidb := pod("db-0", "db", "pingcap/tidb:v8.5.3", "10.0.0.9", "status", 10080, nil)
+	up := func(value float64) fakeNumbers {
+		return fakeNumbers{samples: map[middleware.PodRef][]middleware.Sample{ref("db-0"): {gauge(middleware.MetricUp, "", value)}}}
+	}
+	old := redisNumbers()
+	for i := range old {
+		old[i].At = testNow.Add(-5 * time.Minute)
+	}
+	for name, tc := range map[string]struct {
+		pod        cluster.Pod
+		numbers    fakeNumbers
+		redis      fakeRedis
+		collecting bool
+		want       string
+	}{
+		"有数":              {one, fakeNumbers{samples: map[middleware.PodRef][]middleware.Sample{ref("cache-0"): redisNumbers()}}, ok, true, "ok"},
+		"连得上，没有收到数":       {one, fakeNumbers{}, ok, true, "no_data"},
+		"数停在五分钟前":         {one, fakeNumbers{samples: map[middleware.PodRef][]middleware.Sample{ref("cache-0"): old}}, ok, true, "no_data"},
+		"连不上":             {one, fakeNumbers{}, fakeRedis{}, true, "unreachable"},
+		"要密码":             {one, fakeNumbers{}, fakeRedis{"10.0.0.1:6379": {State: "needs_password"}}, true, "needs_password"},
+		"库查不了":            {one, fakeNumbers{err: errors.New("down")}, ok, true, "unknown"},
+		"采集关着":            {one, fakeNumbers{}, fakeRedis{}, false, "not_collected"},
+		"没有在跑":            {stopped, fakeNumbers{}, ok, true, "not_running"},
+		"没有声明端口":          {noPort, fakeNumbers{}, ok, true, "no_port"},
+		"TiDB 抓不到":        {tidb, up(0), nil, true, "unreachable"},
+		"TiDB 抓到了，没有要的指标": {tidb, up(1), nil, true, "no_data"},
+		"PostgreSQL":      {pod("pg-0", "pg", "postgres:17", "10.0.0.5", "", 5432, nil), fakeNumbers{}, nil, true, "needs_account"},
+	} {
+		r := look(tc.numbers, tc.redis, tc.collecting, tc.pod)
+		if len(r.Systems) != 1 || r.Systems[0].State != tc.want {
+			t.Errorf("%s：得到 %s，要 %s", name, summary(r), tc.want)
+			continue
+		}
+		if i := r.Systems[0].Instances[0]; tc.want != "ok" && (i.Connections != nil || i.MemoryBytes != nil) {
+			t.Errorf("%s：没有数却写着 %+v", name, i)
+		}
+	}
+}
+
+// Operator 的 Pod 各归各的，按集群标签合成一套；跑完的备份、一次性任务不算；整个集群的容量只有当主的 PD 有
+func TestLook_TiDBCluster(t *testing.T) {
+	labels := map[string]string{"pingcap.com/cluster": "main"}
+	backup := pod("backup-1", "backup-1", "pingcap/tidb-backup-manager:v2.0.1", "10.0.0.7", "", 0, map[string]string{"pingcap.com/managed-by": "tidb-operator"})
+	dump := pod("dump-1", "dump", "mysql:8.4", "10.0.0.8", "mysql", 3306, nil)
+	dump.Summary.OwnerKind = "Job"
+	seen := gauge(middleware.MetricMemory, "", 5)
+	numbers := map[middleware.PodRef][]middleware.Sample{
+		ref("main-tidb-a"): {seen, gauge(middleware.MetricTiDBConnections, "", 14), counter(middleware.MetricTiDBQueries, "OK", 270), counter(middleware.MetricTiDBQueries, "Error", 30),
+			counter(middleware.DurationCount, "", 300), counter(middleware.DurationSum, "", 3), counter(middleware.MetricTiDBErrors, "kv", 1), counter(middleware.MetricTiDBErrors, "planner", 29), counter(middleware.MetricTiDBErrors, "schema", 0)},
+		ref("pd-a"): {seen, gauge(middleware.MetricPDRegions, middleware.PDRegionsMissingPeer, 0)},
+		ref("pd-b"): {seen, gauge(middleware.MetricPDCluster, middleware.PDCapacity, 1000), gauge(middleware.MetricPDCluster, middleware.PDUsed, 40), gauge(middleware.MetricPDCluster, middleware.PDStoresUp, 3), gauge(middleware.MetricPDRegions, middleware.PDRegionsMissingPeer, 2)},
+		ref("kv-a"): {seen, gauge(middleware.MetricTiKVStore, "capacity", 300), gauge(middleware.MetricTiKVStore, "available", 200), gauge(middleware.MetricTiKVStore, "used", 20)},
+	}
+	r := look(fakeNumbers{samples: numbers}, nil, true, backup, dump,
+		pod("kv-a", "kv-a", "pingcap/tikv:v8.5.3", "10.0.0.4", "status", 20180, labels),
+		pod("pd-a", "pd-a", "pingcap/pd:v8.5.3", "10.0.0.2", "client", 2379, labels),
+		pod("pd-b", "pd-b", "pingcap/pd:v8.5.3", "10.0.0.3", "client", 2379, labels),
+		pod("main-tidb-a", "main-tidb-a", "pingcap/tidb:v8.5.3", "10.0.0.1", "status", 10080, labels))
+	if got, want := summary(r), "tidb/shop/main=ok[main-tidb-a:tidb:ok pd-a:pd:ok pd-b:pd:ok kv-a:tikv:ok]"; got != want {
+		t.Fatalf("得到 %s\n要   %s", got, want)
+	}
+	s := r.Systems[0]
+	if s.Storage == nil || s.Storage.CapacityBytes != 1000 || s.Storage.StoresUp != 3 || s.Storage.RegionsMissingPeer != 2 || s.Version != "v8.5.3" {
+		t.Errorf("整个集群：%+v", s.Storage)
+	}
+	q := s.Instances[0].Queries
+	if q == nil || *q.PerSecond != 1 || *q.FailedPerSecond != 0.1 || *q.AvgMs != 10 || fmt.Sprint(q.Errors) != "[{planner 29} {kv 1}]" {
+		t.Errorf("语句：%+v", q)
+	}
+	if d := s.Instances[3].Disk; d == nil || d.AvailableBytes != 200 {
+		t.Errorf("盘：%+v", d)
+	}
+}

@@ -1,0 +1,136 @@
+package middleware
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"sync"
+	"time"
+
+	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/middleware"
+)
+
+const (
+	// lookEvery 多久看一遍，与采集器收一次的间隔一样
+	lookEvery   = time.Minute
+	lookTimeout = 30 * time.Second
+	// freshWithin 最后一个数早于这么久，不再算是「现在」
+	freshWithin = 3 * time.Minute
+	// askAtOnce 同时问几个 Redis
+	askAtOnce = 8
+)
+
+// Watcher 每分钟看一遍，结果随快照上报。另起一路看，不拖住快照
+type Watcher struct {
+	numbers    repository.MiddlewareRepository
+	redis      repository.RedisInfoRepository
+	collecting bool
+	now        func() time.Time
+
+	mu       sync.Mutex
+	latest   *middleware.Report
+	busy     bool
+	lookedAt time.Time
+}
+
+// NewWatcher collecting 是采集器收不收中间件的指标。关着时只认，不去连任何一个
+func NewWatcher(numbers repository.MiddlewareRepository, redis repository.RedisInfoRepository, collecting bool) *Watcher {
+	return &Watcher{numbers: numbers, redis: redis, collecting: collecting, now: time.Now}
+}
+
+// Latest 最近一次看到的；还没有看过时是 nil
+func (w *Watcher) Latest() *middleware.Report {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.latest
+}
+
+// Observe 到时候了就按这一批 Pod 再看一遍，不等它看完
+func (w *Watcher) Observe(pods []cluster.Pod) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if now := w.now(); w.busy || now.Sub(w.lookedAt) < lookEvery {
+		return
+	} else {
+		w.busy, w.lookedAt = true, now
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), lookTimeout)
+		defer cancel()
+		report := w.Look(ctx, pods)
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.latest, w.busy = report, false
+	}()
+}
+
+// Look 看一遍
+func (w *Watcher) Look(ctx context.Context, pods []cluster.Pod) *middleware.Report {
+	all := find(pods)
+	var samples map[middleware.PodRef][]middleware.Sample
+	var queryFailed bool
+	if w.collecting && slices.ContainsFunc(all, func(one *found) bool { return one.address != "" }) {
+		w.ask(ctx, all)
+		var err error
+		if samples, err = w.numbers.RecentSamples(ctx); err != nil {
+			queryFailed = true
+			logger.Warn("中间件的指标没有查成", "err", err)
+		}
+	}
+	now := w.now()
+	for _, one := range all {
+		one.read(samples[one.pod], now)
+		if one.State == "" {
+			one.State = w.stateOf(one, samples[one.pod], queryFailed, now)
+		}
+	}
+	report := &middleware.Report{CheckedAt: now.UTC(), Systems: []middleware.System{}}
+	for _, members := range grouped(all) {
+		report.Systems = append(report.Systems, systemOf(members, samples, now))
+	}
+	slices.SortFunc(report.Systems, func(a, b middleware.System) int { return cmp.Compare(a.ID, b.ID) })
+	return report
+}
+
+func (w *Watcher) ask(ctx context.Context, all []*found) {
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, askAtOnce)
+	for _, one := range all {
+		if one.kind != middleware.KindRedis || one.address == "" {
+			continue
+		}
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			answer := w.redis.AskRedis(ctx, one.address)
+			one.answer = &answer
+		})
+	}
+	wg.Wait()
+}
+
+// stateOf 在跑、有地址的那些现在怎样。先看它自己答了什么，再看收没收到数
+func (w *Watcher) stateOf(one *found, samples []middleware.Sample, queryFailed bool, now time.Time) string {
+	switch {
+	case one.kind == middleware.KindPostgreSQL || one.kind == middleware.KindMySQL:
+		return middleware.StateNeedsAccount
+	case !w.collecting:
+		return middleware.StateNotCollected
+	case one.answer != nil && one.answer.State != middleware.StateOK:
+		return one.answer.State
+	case one.Role == middleware.RoleSentinel:
+		return middleware.StateOK // 哨兵没有要收的数，答了就是好的
+	case queryFailed:
+		return middleware.StateUnknown
+	}
+	if up := latest(samples, middleware.MetricUp, ""); up != nil && now.Sub(up.At) <= freshWithin && up.Last == 0 {
+		return middleware.StateUnreachable
+	}
+	if one.LastSeenAt == nil || now.Sub(*one.LastSeenAt) > freshWithin {
+		return middleware.StateNoData
+	}
+	return middleware.StateOK
+}
