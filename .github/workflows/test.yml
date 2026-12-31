@@ -131,7 +131,7 @@ jobs:
           - part: master
             groups: master storage aiops
           - part: rest
-            groups: rest
+            groups: agent gateway rest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -168,6 +168,10 @@ jobs:
             groups: storage
           - part: aiops
             groups: aiops
+          - part: agent
+            groups: agent
+          - part: gateway
+            groups: gateway
           - part: rest
             groups: rest
     steps:
