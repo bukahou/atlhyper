@@ -4,6 +4,7 @@ import { newUsualEn } from "./new-usual";
 /** 事件详情页第一屏的英文文案。形状与 ui-incident-page-zh.ts 相同 */
 export const incidentPageEn: IncidentPageTranslations = {
   ask: "Ask AtlHyper",
+  noteNotIncluded: "An investigation is already running, so your note was not included. Your text is kept: send it again when this one finishes",
   span: { unknownEnd: "Started {at}, end time unknown" },
   quickLook: { title: "First look", likely: "Most likely: {s}", unclear: "Took a quick look, no likely cause yet", missing: "Still missing: {s}", old: "Took a quick look. Open what was written", note: "AtlHyper wrote this from a quick look when the incident began (as of {time}). It hasn’t been checked step by step and isn’t the result of an investigation." },
   main: {

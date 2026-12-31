@@ -6,6 +6,8 @@ import { newUsualZh } from "./new-usual";
 
 export const incidentPageZh = {
   ask: "问 AtlHyper",
+  /** 写了补充说明点「重新调查」，后台正好在查 */
+  noteNotIncluded: "已经在查了，这次的说明没有带上。写的字还留着，查完可以再交一次",
   /** 名字下面那一行：出问题的起止与多久 */
   span: { unknownEnd: "{at} 开始，不知道何时结束" },
   /** 没有深入查过时，自动写的初步看法 */
