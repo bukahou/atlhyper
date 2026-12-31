@@ -306,7 +306,7 @@ jobs:
           provenance: false # 关掉 attestation，否则 manifest 里会混进非架构条目
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/atlhyper-${{ matrix.service }},push-by-digest=true,name-canonical=true,push=true
-          # ⛔ 不存镜像层的缓存：一次要存几十秒、几个 GB，把 Go 的缓存挤掉（一个仓一共 10 GB），下一次发布要用时它自己多半也已经被挤掉；
+          # ⛔ 不存镜像层的缓存：一次要存几十秒、占几个 GB，Go 的缓存也要用那块地方（一个仓一共 10 GB）；
           #    最大的一层是下载来的模块，取回来不比重新下载快
 
       # digest 要传给 ③ 才能合 manifest。用文件名承载，内容为空即可。
