@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FORECAST_LABEL_GAP, forecastGeometry, nearestForecastPoint } from "./forecast";
+import { FORECAST_LABEL_GAP, forecastGeometry, nearestForecastPoint, tickText } from "./forecast";
 
 const hist = [
   { day: "2026-11-29", value: 70 },
@@ -65,5 +65,39 @@ describe("forecastGeometry", () => {
   it("悬停找最近的点", () => {
     const g = forecastGeometry(hist, proj, 85, 600, 230)!;
     expect(nearestForecastPoint(g.points, g.points[3].x + 1)).toBe(3);
+  });
+});
+
+describe("更早的：接在预测用的那一段左边", () => {
+  const earlier = [
+    { day: "2026-11-24", value: 50 },
+    { day: "2026-11-25", value: 52 },
+    { day: "2026-11-28", value: 60 },
+  ];
+  const g = forecastGeometry(hist, proj, 85, 600, 230, 100, earlier)!;
+  it("横轴从更早的第一天画起；预测用的那一段从哪里开始记着，它的线不连到更早的上面", () => {
+    expect(g.xTicks[0].day).toBe("2026-11-24");
+    expect(g.points.map((p) => p.day).slice(0, 4)).toEqual(["2026-11-24", "2026-11-25", "2026-11-28", "2026-11-29"]);
+    expect(g.points.map((p) => p.earlier ?? false)).toEqual([true, true, true, false, false, false, false, false]);
+    expect(g.usedFrom).toBeCloseTo(g.points[3].x);
+    expect(g.histLine.startsWith(`M${g.points[3].x.toFixed(1)},`)).toBe(true);
+  });
+  it("中间没有数的几天断开；前一天紧挨着的接到预测用的第一天", () => {
+    const runs = g.earlierLine.split("M").filter(Boolean).map((r) => r.split("L"));
+    expect(runs.map((r) => r.length)).toEqual([2, 2]);
+    expect(Number(runs[1][1].split(",")[0])).toBeCloseTo(g.points[3].x, 1);
+    const apart = forecastGeometry(hist, proj, 85, 600, 230, 100, earlier.slice(0, 2))!;
+    expect(apart.earlierLine.split("M").filter(Boolean).map((r) => r.split("L").length)).toEqual([2]);
+  });
+  it("没有更早的：与原来一样，没有分界", () => {
+    const plain = forecastGeometry(hist, proj, 85, 600, 230)!;
+    expect([plain.earlierLine, plain.usedFrom]).toEqual(["", null]);
+    expect(forecastGeometry(hist, proj, 85, 600, 230, 100, [])).toEqual(plain);
+  });
+});
+
+describe("tickText：横轴上的日期", () => {
+  it("与今天同一年的写月日，不同年的带上年", () => {
+    expect([tickText("2026-12-03", "2026-12-31"), tickText("2025-12-03", "2026-12-31"), tickText("2027-01-20", "2026-12-31")]).toEqual(["12-03", "2025-12-03", "2027-01-20"]);
   });
 });

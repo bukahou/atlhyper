@@ -25,6 +25,14 @@ export const capacityZh = {
     range: "可能的范围 {low}% 到 {high}%",
     filled: "满了",
     fullAt: "约 {date} 满",
+    /** 更早的每天最大值，接在预测用的那一段左边 */
+    earlier: {
+      name: "更早的",
+      usedFrom: "预测从这里用起",
+      note: "左边淡的是更早的，预测没有用它，只用最近 {days} 天。更早的按每分钟取最高，会略高一点。",
+      all: "从 {day} 起全画出来",
+      unread: "更早的这一次没读出来。",
+    },
     noProjection: "数据还不够、刚跳上去或不会满，只画实际的。",
     nowSource: { live: "现在 {pct}%（实时读数，与节点页同一个）", daily_max: "现在 {pct}%（没有实时读数，是当天的最大值）" } as Record<string, string>,
     empty: "这一项还没有每天的数据。",

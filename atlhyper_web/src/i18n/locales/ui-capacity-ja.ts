@@ -23,6 +23,13 @@ export const capacityJa: typeof capacityZh = {
     range: "ありうる範囲 {low}% 〜 {high}%",
     filled: "満杯",
     fullAt: "{date} ごろ満杯",
+    earlier: {
+      name: "それ以前",
+      usedFrom: "予測はここから",
+      note: "左の薄い線はそれ以前の値です。予測には使わず、直近 {days} 日だけを使います。それ以前の値は 1 分ごとの最大のため、少し高めに出ます。",
+      all: "{day} からすべて表示",
+      unread: "それ以前の値は今回読み取れませんでした。",
+    },
     noProjection: "データがまだ足りない、跳ね上がった直後、または満杯にならないため、実際の値だけを表示します。",
     nowSource: { live: "現在 {pct}%（リアルタイムの値。ノードのページと同じ）", daily_max: "現在 {pct}%（リアルタイムの値がないため、その日の最大値）" } as Record<string, string>,
     empty: "この項目にはまだ日ごとのデータがありません。",

@@ -23,6 +23,13 @@ export const capacityEn: typeof capacityZh = {
     range: "Likely range {low}% to {high}%",
     filled: "Full",
     fullAt: "Full around {date}",
+    earlier: {
+      name: "Earlier",
+      usedFrom: "Forecast uses data from here",
+      note: "The faint line on the left is older. The forecast doesn’t use it, only the last {days} {days|day|days}. Older values are per-minute peaks, so they read slightly higher.",
+      all: "Show everything from {day}",
+      unread: "The older values couldn’t be read this time.",
+    },
     noProjection: "Only actual values are drawn: there isn’t enough data, it just jumped, or it won’t fill up.",
     nowSource: { live: "Now {pct}% (live reading, same as on the node page)", daily_max: "Now {pct}% (no live reading, so this is today’s maximum)" },
     empty: "No daily data for this one yet.",

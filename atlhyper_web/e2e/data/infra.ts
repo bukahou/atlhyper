@@ -203,6 +203,8 @@ export const infraData = {
   "GET /api/v2/capacity/forecasts": { nearLimit: { percent: 95, hours: 3, total: 1, items: [{ type: "statefulset", namespace: "data", name: "orders-db", pod: "orders-db-0", container: "postgres", pods: 1, limitBytes: GIB, nowBytes: GIB - 31 * 2 ** 20, leftBytes: 31 * 2 ** 20, usedPct: 97, since: ago(17 * HOUR), atLeast: false, rising: false }] }, items: forecasts, summary: { first: { key: forecasts[0].key, days: 12 }, requestedPct: 58.7, requestedBytes: 56 * GIB, allocatableBytes: 96 * GIB, overRequested: { bytes: 6 * GIB, services: 3 }, underRequested: { count: 2, items: [{ kind: "StatefulSet", namespace: "data", name: "orders-db", label: "orders-db" }, { kind: "Deployment", namespace: "shop", name: "checkout", label: "checkout" }] }, compared: 9, tooShort: 0 }, computedAt: ago(20 * MINUTE), dataDays: 30, params },
   "GET /api/v2/capacity/forecasts/{key}": ({ params: p }) => ({
     item: forecasts.find((f) => f.key === p.key) ?? forecasts[0], history: Array.from({ length: 30 }, (_, i) => ({ day: day(i - 29), value: 41 + i * 1.4 })), projection: Array.from({ length: 14 }, (_, i) => ({ day: day(i + 1), value: 82 + i * 1.4, low: 81 + i, high: 83 + i * 1.8 })), fullAt: day(12), alertLine: 80, computedAt: ago(20 * MINUTE),
+    // 主控存着更早的只有节点内存与各分区；中间关过几天机
+    ...(/^(node|machine)/.test(forecasts.find((f) => f.key === p.key)?.kind ?? "") && { earlier: { points: Array.from({ length: 200 }, (_, i) => ({ day: day(i - 229), value: 22 + i * 0.09 + 2 * Math.sin(i * 0.8) })).filter((_, i) => i < 150 || i > 157), dataFrom: ago(230 * DAY), unread: false } }),
   }),
   "GET /api/v2/capacity/rightsizing": {
     computedAt: ago(20 * MINUTE), params, plans: [], rest: { fine: 6, noData: 1, tooShort: 0 }, suggestionsUnavailable: null,
