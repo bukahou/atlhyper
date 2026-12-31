@@ -53,7 +53,6 @@ type Store interface {
 
 // Config Store 配置
 type Config struct {
-	EventRetention    time.Duration // Event 保留时间
 	HeartbeatExpire   time.Duration // 心跳过期时间
 	SnapshotRetention time.Duration // OTel 快照时间线保留时间（默认 15min）
 }

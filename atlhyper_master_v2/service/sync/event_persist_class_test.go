@@ -101,7 +101,7 @@ func TestSync_PersistedRowsByMessageClass(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	store := memory.NewMemoryStore(time.Minute, time.Hour)
 	svc := NewEventPersistService(store, db.Event, EventPersistConfig{})
 	for i, count := range []int32{2, 3, 6} {
 		setEvents(t, store,

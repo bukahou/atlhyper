@@ -30,7 +30,6 @@ type Config struct {
 	AppID          int64
 	AppSlug        string // GitHub App URL slug (e.g. "atlhyper")
 	PrivateKeyPath string
-	CallbackURL    string
 }
 
 // Installation GitHub App 安装记录

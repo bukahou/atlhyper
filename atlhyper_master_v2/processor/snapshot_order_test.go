@@ -43,7 +43,7 @@ func (r *orderRig) EnrichSnapshot(clusterID string, s *cluster.ClusterSnapshot) 
 }
 
 func newOrderRig() *orderRig {
-	r := &orderRig{store: memory.NewMemoryStore(time.Hour, time.Minute, time.Hour), clock: orderBase}
+	r := &orderRig{store: memory.NewMemoryStore(time.Minute, time.Hour), clock: orderBase}
 	r.proc = NewProcessor(Config{Store: r.store, Enricher: r, Now: func() time.Time { return r.clock },
 		OnSnapshotReceived: func(clusterID string) {
 			s, _ := r.store.GetSnapshot(clusterID)
@@ -236,7 +236,7 @@ func TestProcessSnapshot_RejectsMalformedVersion(t *testing.T) {
 
 // 同一集群的补全、写入、回调一份一份来：回调还在跑时下一份收下了但不写进去，回调读到的是触发它的那一份；别的集群不等
 func TestProcessSnapshot_SerializedPerCluster(t *testing.T) {
-	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	store := memory.NewMemoryStore(time.Minute, time.Hour)
 	entered, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	var sawInFirst int

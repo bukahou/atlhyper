@@ -51,7 +51,7 @@ func newReleaseWorld(t *testing.T) *releaseWorld {
 func (w *releaseWorld) start() {
 	w.t.Helper()
 	e := core.NewEngine(core.EngineConfig{
-		Store: memory.NewMemoryStore(time.Hour, time.Hour, time.Hour), GraphRepo: w.h.db.AIOpsGraph, BaselineRepo: w.h.db.AIOpsBaseline,
+		Store: memory.NewMemoryStore(time.Hour, time.Hour), GraphRepo: w.h.db.AIOpsGraph, BaselineRepo: w.h.db.AIOpsBaseline,
 		IncidentRepo: w.h.db.AIOpsIncident, Expected: expected.Judges{expected.NewWindowJudge(&w.windows), expected.NewRolloutJudge(w.h.snaps, nil)},
 	})
 	if err := e.Start(context.Background()); err != nil {

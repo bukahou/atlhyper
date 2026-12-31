@@ -29,7 +29,7 @@ func TestEngine_RecordsRecoveryWhenRecoveryStarts(t *testing.T) {
 	ctx := context.Background()
 	t0 := time.Date(2026, 1, 1, 11, 0, 0, 0, time.UTC)
 	ready := t0.Add(15 * time.Minute)
-	store := memory.NewMemoryStore(time.Hour, time.Hour, time.Hour)
+	store := memory.NewMemoryStore(time.Hour, time.Hour)
 	e := newIncidentEngine(openIncidentRepo(t))
 	e.store = store
 

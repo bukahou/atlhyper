@@ -1050,7 +1050,7 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | いいえ | `3` | 自動の詳細調査を同時に実行する上限。超えた分は順番待ちになります。人が始めた調査は待たず、件数にも含めません |
 | `MASTER_AI_BEDROCK_REGION` | いいえ | 設定を参照 | Bedrock プロバイダーが使う AWS リージョン |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | いいえ | - | AI の GitHub ツールが読めるプライベートリポジトリ（`owner/repo`、カンマ区切り）。空なら公開リポジトリのみ。認証情報を置いているリポジトリは入れないでください |
-| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | いいえ | 設定を参照 | GitHub 接続に使う GitHub App。コールバックは `<Web のアドレス>/auth/github/callback` |
+| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH` | いいえ | - | GitHub 接続に使う GitHub App。コールバック `<Web のアドレス>/auth/github/callback` は GitHub 側の App の設定に入力します。ここでの設定は不要です |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | AtlHyper 自身のトレース、ランタイムメトリクスとログを送る OTLP エンドポイント。未設定のときは、AtlHyper 自身は AI アプリにもサービスのランタイムタブにも出ません |
 | `MASTER_PPROF_PORT` | いいえ | `0` | `/debug/pprof/` だけを提供するポート。Station が Master をプロファイルできるようにします。`0` で無効 |
 | `MASTER_LOG_LEVEL`、`MASTER_LOG_FORMAT` | いいえ | `info`、`text` | ログレベルと形式（`text` / `json`） |

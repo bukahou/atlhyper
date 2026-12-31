@@ -100,7 +100,7 @@ func newRebootWorld(t *testing.T, start time.Time) *rebootWorld {
 	t.Helper()
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
-	w := &rebootWorld{t: t, db: db, clock: start, store: memory.NewMemoryStore(time.Hour, time.Hour, time.Hour), hostsDown: map[string]time.Time{}}
+	w := &rebootWorld{t: t, db: db, clock: start, store: memory.NewMemoryStore(time.Hour, time.Hour), hostsDown: map[string]time.Time{}}
 	now := func() time.Time { return w.clock }
 	w.engine = core.NewEngine(core.EngineConfig{Store: w.store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: db.AIOpsIncident,
 		Now: now, Expected: expected.Judges{expected.NewWindowJudge(db.MaintenanceWindows), expected.NewRolloutJudge(w.store, nil)}})

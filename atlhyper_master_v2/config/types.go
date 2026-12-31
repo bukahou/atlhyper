@@ -41,7 +41,6 @@ type AgentSDKConfig struct {
 
 // DataHubConfig DataHub 配置
 type DataHubConfig struct {
-	EventRetention    time.Duration `env:"MASTER_DATAHUB_EVENT_RETENTION" envDefault:"30m"`    // Event 保留时间
 	HeartbeatExpire   time.Duration `env:"MASTER_DATAHUB_HEARTBEAT_EXPIRE" envDefault:"45s"`   // 心跳过期时间
 	SnapshotRetention time.Duration `env:"MASTER_DATAHUB_SNAPSHOT_RETENTION" envDefault:"15m"` // OTel 快照时间线保留时间
 }
@@ -176,10 +175,9 @@ type LogConfig struct {
 
 // GitHubConfig GitHub App 配置
 type GitHubConfig struct {
-	AppID          int64  `env:"GITHUB_APP_ID" envDefault:"0"`                                                // GitHub App ID
-	AppSlug        string `env:"GITHUB_APP_SLUG"`                                                             // GitHub App URL slug (e.g. "atlhyper")
-	PrivateKeyPath string `env:"GITHUB_PRIVATE_KEY_PATH"`                                                     // Private Key PEM 文件路径
-	CallbackURL    string `env:"GITHUB_CALLBACK_URL" envDefault:"http://localhost:3000/auth/github/callback"` // App 安装回调 URL
+	AppID          int64  `env:"GITHUB_APP_ID" envDefault:"0"` // GitHub App ID
+	AppSlug        string `env:"GITHUB_APP_SLUG"`              // GitHub App URL slug (e.g. "atlhyper")
+	PrivateKeyPath string `env:"GITHUB_PRIVATE_KEY_PATH"`      // Private Key PEM 文件路径
 }
 
 // AppConfig Master 顶层配置结构体

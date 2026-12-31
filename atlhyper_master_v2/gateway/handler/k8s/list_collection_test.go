@@ -153,7 +153,7 @@ func (storeQuery) LatestChangeAt(context.Context, string, string) (map[string]ti
 // Agent 上报的快照里 Deployment 这一轮没采到 → 存进仓库 → 列表接口：沿用的照常给出、标沿用；留空的标没采到（不是「采到、0 个」）；
 // 下一轮采到了就回到「采到」
 func TestDeploymentList_FromStoredSnapshot(t *testing.T) {
-	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	store := memory.NewMemoryStore(time.Minute, time.Hour)
 	q := storeQuery{k8s: query.NewK8sQuery(store)}
 	now := time.Now().UTC().Truncate(time.Second)
 	last := now.Add(-20 * time.Second)

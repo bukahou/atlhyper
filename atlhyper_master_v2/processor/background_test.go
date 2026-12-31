@@ -26,7 +26,7 @@ type slowRig struct {
 
 func newSlowRig() *slowRig {
 	r := &slowRig{orderRig: newOrderRig(), entered: make(chan int, 16), release: make(chan struct{}, 16), reader: metric.NewManualReader()}
-	r.store = memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	r.store = memory.NewMemoryStore(time.Minute, time.Hour)
 	r.proc = NewProcessor(Config{Store: r.store, Enricher: r, Now: func() time.Time { return r.clock },
 		Meter: metric.NewMeterProvider(metric.WithReader(r.reader)).Meter("test"),
 		OnSnapshotReceived: func(clusterID string) {
@@ -174,7 +174,7 @@ func TestBackground_StopFinishesAccepted(t *testing.T) {
 
 // 处理时崩了一次：只丢这一份，主控不退出，后面的照常处理
 func TestBackground_PanicLosesOnlyThatSnapshot(t *testing.T) {
-	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	store := memory.NewMemoryStore(time.Minute, time.Hour)
 	var mu sync.Mutex
 	var handled []uint64
 	proc := NewProcessor(Config{Store: store, OnSnapshotReceived: func(clusterID string) {

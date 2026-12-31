@@ -27,7 +27,7 @@ func TestClusterRegistryFlow(t *testing.T) {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 
-	store := datahub.NewStore(datahub.Config{EventRetention: time.Minute, HeartbeatExpire: time.Minute, SnapshotRetention: time.Minute})
+	store := datahub.NewStore(datahub.Config{HeartbeatExpire: time.Minute, SnapshotRetention: time.Minute})
 	registryOps := operations.NewClusterRegistryService(db.Cluster)
 	registryQuery := query.NewQueryService(query.QueryServiceDeps{
 		Store:             store,

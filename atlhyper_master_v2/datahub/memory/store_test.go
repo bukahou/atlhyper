@@ -40,7 +40,7 @@ func makeSnapshotWithEvents(clusterID string, events []cluster.Event) *cluster.C
 
 // helper: 创建 MemoryStore（短超时便于测试）
 func newTestStore() *MemoryStore {
-	return NewMemoryStore(5*time.Minute, 30*time.Second, 1*time.Minute)
+	return NewMemoryStore(30*time.Second, 1*time.Minute)
 }
 
 // ==================== 快照存取 ====================

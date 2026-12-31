@@ -1049,7 +1049,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | 否 | `3` | 自动深度调查同时最多几起，多出来的排队；人点的不排队、不占名额 |
 | `MASTER_AI_BEDROCK_REGION` | 否 | 见配置 | Bedrock 提供方使用的 AWS 区域 |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | 否 | - | AI 的 GitHub 工具可以读取的私有仓库（`owner/repo`，逗号分隔）；为空时只读公开仓库。不要放存有凭据的仓库 |
-| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | 否 | 见配置 | 用于 GitHub 连接的 GitHub App；回调地址是 `<网页地址>/auth/github/callback` |
+| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH` | 否 | - | 用于 GitHub 连接的 GitHub App。回调地址 `<网页地址>/auth/github/callback` 在 GitHub 上那个 App 自己的设置里填，这里不用填 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | AtlHyper 自身链路、运行时指标与日志的 OTLP 地址。不设时，AtlHyper 自己不会出现在 AI 应用和服务的运行时页签里 |
 | `MASTER_PPROF_PORT` | 否 | `0` | 只提供 `/debug/pprof/` 的端口，让 Station 可以对 Master 做剖析；`0` 表示不开 |
 | `MASTER_LOG_LEVEL`、`MASTER_LOG_FORMAT` | 否 | `info`、`text` | 日志级别与格式（`text` / `json`） |

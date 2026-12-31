@@ -45,7 +45,7 @@ func TestSnapshotStress_ManyClustersWhilePagesRead(t *testing.T) {
 	start := time.Now().Add(-6 * time.Hour).Truncate(time.Second)
 	now := func() time.Time { return start.Add(time.Duration(ticks.Load()) * 20 * time.Second) }
 
-	store := datahub.NewStore(datahub.Config{EventRetention: 30 * time.Minute, HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
+	store := datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	recorder := changes.NewChangeRecorder(store, db.ChangeEvents)
 	events := eventsync.NewEventPersistService(store, db.Event, eventsync.EventPersistConfig{RetentionDays: 30, MaxCount: 1000, CleanupInterval: time.Hour})
 	engine := aiopscore.NewEngine(aiopscore.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: incidents, SLORepo: db.SLO,

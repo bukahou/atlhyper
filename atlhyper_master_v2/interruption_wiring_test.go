@@ -25,7 +25,7 @@ func TestInterruptionWiring(t *testing.T) {
 		StartsAt: &start, EndsAt: &end, Enabled: true, CreatedBy: "alice"}, 10); err != nil {
 		t.Fatal(err)
 	}
-	store := memory.NewMemoryStore(time.Hour, time.Hour, time.Hour)
+	store := memory.NewMemoryStore(time.Hour, time.Hour)
 	sources := interruptionSources(db, store, nil)
 	got, err := sources.Expect(context.Background(), aiops.InterruptionQuery{ClusterID: "c1", Subject: "shop/service/checkout",
 		Signal: aiops.SignalAnyOther, BrokeAt: now, State: aiops.InterruptionDown, Now: now})

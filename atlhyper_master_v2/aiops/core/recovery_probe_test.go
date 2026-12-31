@@ -16,7 +16,7 @@ func TestEngine_RecordsProbeRecoveryForIngressSubject(t *testing.T) {
 	t0 := time.Date(2026, 1, 1, 8, 5, 0, 0, time.UTC)
 	probeOK := t0.Add(30 * time.Second)
 	e := newIncidentEngine(openIncidentRepo(t))
-	e.store = memory.NewMemoryStore(time.Hour, time.Hour, time.Hour) // 这个集群没有快照
+	e.store = memory.NewMemoryStore(time.Hour, time.Hour) // 这个集群没有快照
 
 	subject := aiops.IngressEntityKey("shop/gateway")
 	tr := func(kind aiops.TransitionKind, from, to aiops.EntityState, at time.Time) aiops.IncidentTransition {

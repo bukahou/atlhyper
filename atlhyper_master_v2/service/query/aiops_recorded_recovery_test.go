@@ -41,7 +41,7 @@ func TestIncidentDetail_ActualRecoveryPrefersRecorded(t *testing.T) {
 		d.RoundStartedAt = start
 		return d
 	}
-	store := memory.NewMemoryStore(time.Hour, time.Hour, time.Hour)
+	store := memory.NewMemoryStore(time.Hour, time.Hour)
 	if err := store.SetSnapshot("c1", &cluster.ClusterSnapshot{ClusterID: "c1",
 		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "web-8g", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
 		Pods:        []cluster.Pod{readyPod("shop", "web-8g-b", "ReplicaSet", "web-8g", true, replacedReady)},

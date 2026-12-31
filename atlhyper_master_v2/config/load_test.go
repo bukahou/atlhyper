@@ -67,7 +67,6 @@ func TestLoad_Defaults(t *testing.T) {
 		{"Server.LoginRateLimitPerMinute", c.Server.LoginRateLimitPerMinute, 20},
 		{"AgentSDK.AuthMode", c.AgentSDK.AuthMode, "enforce"},
 		{"AgentSDK.MaxSnapshotMB", c.AgentSDK.MaxSnapshotMB, 256},
-		{"DataHub.EventRetention", c.DataHub.EventRetention, 30 * time.Minute},
 		{"DataHub.HeartbeatExpire", c.DataHub.HeartbeatExpire, 45 * time.Second},
 		{"DataHub.SnapshotRetention", c.DataHub.SnapshotRetention, 15 * time.Minute},
 		{"Database.Type", c.Database.Type, "sqlite"},
@@ -105,7 +104,6 @@ func TestLoad_Defaults(t *testing.T) {
 		{"GitHub.AppID", c.GitHub.AppID, int64(0)},
 		{"GitHub.AppSlug", c.GitHub.AppSlug, ""},
 		{"GitHub.PrivateKeyPath", c.GitHub.PrivateKeyPath, ""},
-		{"GitHub.CallbackURL", c.GitHub.CallbackURL, "http://localhost:3000/auth/github/callback"},
 		{"OIDC.Issuer", c.OIDC.Issuer, ""},
 		{"OIDC.ProviderID", c.OIDC.ProviderID, "sso"},
 		{"OIDC.IdentityKey", c.OIDC.IdentityKey, ""},
@@ -130,7 +128,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_GATEWAY_CLIENT_IP_HEADER": "X-Real-IP", "MASTER_GATEWAY_MAX_BODY_KB": "64",
 		"MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE": "100", "MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE": "5",
 		"MASTER_AGENT_AUTH_MODE": "enforce", "MASTER_AGENTSDK_MAX_SNAPSHOT_MB": "64",
-		"MASTER_DATAHUB_EVENT_RETENTION": "5m", "MASTER_DATAHUB_HEARTBEAT_EXPIRE": "1m", "MASTER_DATAHUB_SNAPSHOT_RETENTION": "2m",
+		"MASTER_DATAHUB_HEARTBEAT_EXPIRE": "1m", "MASTER_DATAHUB_SNAPSHOT_RETENTION": "2m",
 		"MASTER_DB_TYPE": "sqlite", "MASTER_DB_PATH": "/data/master.db",
 		"MASTER_COMMAND_HISTORY_RETENTION": "1h", "MASTER_AUDIT_RETENTION": "2h",
 		"MASTER_AIOPS_INCIDENT_RETENTION": "3h", "MASTER_AI_REPORT_RETENTION": "4h", "MASTER_AI_TOOL_RESULT_RETENTION": "5h",
@@ -145,8 +143,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_AI_SEED_PROVIDER":        "ollama", "MASTER_AI_SEED_NAME": "local", "MASTER_AI_SEED_API_KEY": "key-placeholder",
 		"MASTER_AI_SEED_MODEL": "m", "MASTER_AI_SEED_BASE_URL": "http://ollama.example.com",
 		"GITHUB_APP_ID": "42", "GITHUB_APP_SLUG": "slug", "GITHUB_PRIVATE_KEY_PATH": "/k.pem",
-		"GITHUB_CALLBACK_URL": "https://example.com/cb",
-		"MASTER_OIDC_ISSUER":  "https://id.example.com", "MASTER_OIDC_CLIENT_ID": "cid",
+		"MASTER_OIDC_ISSUER": "https://id.example.com", "MASTER_OIDC_CLIENT_ID": "cid",
 		"MASTER_OIDC_CLIENT_SECRET": "secret-placeholder", "MASTER_OIDC_COOKIE_SECRET": "cookie-secret-placeholder-32-bytes-long",
 		"MASTER_OIDC_PROVIDER_ID": "example", "MASTER_OIDC_DISPLAY_NAME": "Example ID", "MASTER_OIDC_IDENTITY_KEY": "https://old.example.com/",
 		"MASTER_MCP_ENABLED": "true", "MASTER_MCP_TRUSTED_PROGRAMS": "https://a.example.com/oauth/, https://b.example.com/", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
@@ -176,7 +173,6 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE": {c.Server.LoginRateLimitPerMinute, 5},
 		"MASTER_AGENT_AUTH_MODE":                     {c.AgentSDK.AuthMode, "enforce"},
 		"MASTER_AGENTSDK_MAX_SNAPSHOT_MB":            {c.AgentSDK.MaxSnapshotMB, 64},
-		"MASTER_DATAHUB_EVENT_RETENTION":             {c.DataHub.EventRetention, 5 * time.Minute},
 		"MASTER_DATAHUB_HEARTBEAT_EXPIRE":            {c.DataHub.HeartbeatExpire, time.Minute},
 		"MASTER_DATAHUB_SNAPSHOT_RETENTION":          {c.DataHub.SnapshotRetention, 2 * time.Minute},
 		"MASTER_DB_PATH":                             {c.Database.Path, "/data/master.db"},
@@ -205,7 +201,6 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"GITHUB_APP_ID":                              {c.GitHub.AppID, int64(42)},
 		"GITHUB_APP_SLUG":                            {c.GitHub.AppSlug, "slug"},
 		"GITHUB_PRIVATE_KEY_PATH":                    {c.GitHub.PrivateKeyPath, "/k.pem"},
-		"GITHUB_CALLBACK_URL":                        {c.GitHub.CallbackURL, "https://example.com/cb"},
 		"MASTER_OIDC_*": {c.OIDC, OIDCConfig{Issuer: "https://id.example.com", ClientID: "cid", ClientSecret: "secret-placeholder",
 			CookieSecret: "cookie-secret-placeholder-32-bytes-long", ProviderID: "example", DisplayName: "Example ID", IdentityKey: "https://old.example.com/"}},
 	}
@@ -295,9 +290,11 @@ func TestLoadConfig_MentionsRetiredVariables(t *testing.T) {
 	t.Setenv("MASTER_MCP_OAUTH_RESOURCE", "https://mcp.example.com/mcp")
 	t.Setenv("MASTER_OIDC_ALLOWED_EMAILS", "/old@example.com")
 	t.Setenv("MASTER_OIDC_ALLOWED_DOMAINS", " , ") // 以前写成这样起不来，现在不看它
+	t.Setenv("GITHUB_CALLBACK_URL", "https://atlhyper.example.com/auth/github/callback")
+	t.Setenv("MASTER_DATAHUB_EVENT_RETENTION", "half an hour") // 同上：写成读不懂的样子也照常启动
 	LoadConfig()
 	for _, want := range []string{"MASTER_OIDC_REDIRECT_URL", "MASTER_OIDC_PROVIDER_ID", "MASTER_OIDC_COOKIE_SECURE",
-		"variable=MASTER_OIDC_ALLOWED_EMAILS", "variable=MASTER_OIDC_ALLOWED_DOMAINS", "成员名单", "variable=MASTER_MCP_PORT", "MASTER_MCP_ENABLED=true", "variable=MASTER_MCP_OAUTH_RESOURCE"} {
+		"variable=GITHUB_CALLBACK_URL", "variable=MASTER_DATAHUB_EVENT_RETENTION", "variable=MASTER_OIDC_ALLOWED_EMAILS", "variable=MASTER_OIDC_ALLOWED_DOMAINS", "成员名单", "variable=MASTER_MCP_PORT", "MASTER_MCP_ENABLED=true", "variable=MASTER_MCP_OAUTH_RESOURCE"} {
 		if !strings.Contains(records.String(), want) {
 			t.Errorf("日志里应提到 %s：%s", want, records.String())
 		}
