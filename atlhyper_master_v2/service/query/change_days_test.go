@@ -2,7 +2,9 @@ package query
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -156,5 +158,25 @@ func TestListChangeRows_WithoutRoutine(t *testing.T) {
 	in.Offset = 0
 	if page, err = q.ListChangeRows(context.Background(), in); err != nil || len(page.Rows) != 0 || page.Total != 300 || page.NextOffset != nil {
 		t.Errorf("全是平常事：%d 行、共 %d 条、下一页 %v（%v）", len(page.Rows), page.Total, page.NextOffset, err)
+	}
+}
+
+// 要了按天分段、那段时间一条变更都没有：给的是空的 days，不是没有这一项 —— 页面靠它分得清「没有变更」与「主控没有给」。没要分段的没有这一项
+func TestListChangeRows_ByDayWithNothing(t *testing.T) {
+	q := NewChangeQuery(releaseEvents(0, 3), &fakeCommands{}, &fakeUsers{})
+	in := model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq, Limit: 7}
+	for name, zone := range map[string]*time.Location{"按天分段": tokyo, "没要分段": nil} {
+		in.Zone = zone
+		page, err := q.ListChangeRows(context.Background(), in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if has := strings.Contains(string(raw), `"days":[]`); has != (zone != nil) || strings.Contains(string(raw), `"days"`) != (zone != nil) {
+			t.Errorf("%s：%s", name, raw)
+		}
 	}
 }
