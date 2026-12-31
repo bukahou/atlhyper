@@ -92,8 +92,7 @@ export function historyGeometry(series: HistoryCell[][], width: number, height: 
     xAt: (t) => (t + stepMs <= span.from || t >= span.to ? null : (x(t) + x(t + stepMs)) / 2),
     cellAtX: (px) => {
       const t = span.from + (px / width) * (span.to - span.from);
-      // 先看落在哪一格里：今天那一格只有几小时宽，按离正中间多远算会总是归到昨天
-      return starts.find((s) => s <= t && t < s + stepMs) ?? starts.reduce((best, s) => (Math.abs(s + stepMs / 2 - t) < Math.abs(best + stepMs / 2 - t) ? s : best));
+      return starts.reduce((best, s) => (Math.abs(s + stepMs / 2 - t) < Math.abs(best + stepMs / 2 - t) ? s : best));
     },
   };
 }
