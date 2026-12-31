@@ -54,6 +54,9 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		if top != "" {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeNodePressureFrom, map[string]any{"pod": top}))
 		}
+		if i := node.NamedVolume; i != nil && *i < len(node.Volumes) { // 内存先说，快满了的盘也说
+			out.Detail = append(out.Detail, volumePhrase(&node.Volumes[*i]))
+		}
 	case model.NodeStatusDisk:
 		out.Tone = node.Status.Tone
 		phrases := diskPhrases(node)

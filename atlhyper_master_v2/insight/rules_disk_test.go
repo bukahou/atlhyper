@@ -46,6 +46,10 @@ func TestDiskPhrases(t *testing.T) {
 		if got := nodeInsight(c.node, nil, nil, time.Now()); asJSON(t, got.Headline) != asJSON(t, diskPhrases(c.node)[0]) || got.Tone != model.ToneWarn {
 			t.Errorf("%s：第一句说的不是这块盘：%+v", name, got)
 		}
+		c.node.Status.Code = model.NodeStatusMemoryTight
+		if got := nodeInsight(c.node, nil, nil, time.Now()); (c.node.NamedVolume != nil) != strings.Contains(asJSON(t, got.Detail), `"mount"`) {
+			t.Errorf("%s：内存吃紧时，快满了的盘也说一句：%s", name, asJSON(t, got.Detail))
+		}
 	}
 }
 

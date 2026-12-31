@@ -40,8 +40,8 @@ describe("每块盘那一格", () => {
   const of = (name: keyof typeof volumes) => volumes[name] as NodeVolume[];
   it("大约什么时候满：在涨的写几天后与哪天，太远的只写到月，其余写明为什么没有", () => {
     const outlook = (state: NodeVolume["outlook"]["state"], days: number | null = null, fullAt = "") => outlookText({ ...of("node-1")[0], outlook: { state, days, fullAt } }, s);
-    expect(outlook("days", 12.4, "2027-02-14")).toBe("约 12 天后（2027-02-14）");
-    expect(outlook("days", 0.3, "2027-02-02")).toBe("约 1 天后（2027-02-02）");
+    expect(outlook("days", 12.4, "2027-02-14")).toBe("约 12 天后（02-14）");
+    expect(outlook("days", 0.3, "2027-02-02")).toBe("约 1 天后（02-02）");
     expect(outlook("days", 400, "2028-03-08")).toBe("2028-03 前后");
     expect([outlook("never"), outlook("insufficient_data"), outlook("after_jump"), outlook("already")]).toEqual(["没有在涨", "历史不到一周，说不准", "刚涨了一截，再看一天", "已经满了"]);
   });

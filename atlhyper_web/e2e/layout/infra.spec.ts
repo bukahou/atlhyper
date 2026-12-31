@@ -25,7 +25,7 @@ const MACHINES = "GET /api/v2/observe/machines";
 type Rows = (typeof infraData)[typeof MACHINES];
 const rowsOf = (change: (r: Rows["rows"][number]) => Partial<Rows["rows"][number]>): Rows => ({ ...infraData[MACHINES], rows: infraData[MACHINES].rows.map((r) => ({ ...r, ...change(r) })) });
 
-test("节点与机器一张表：有事的在前，每一样事写在那一行；最满的盘不是系统盘时写是哪一块；不占一屏的说明", async ({ page: p, app, t }) => {
+test("节点与机器一张表：有事的在前，每一样事写在那一行；系统盘之外的盘有事才点名写；不占一屏的说明", async ({ page: p, app, t }) => {
   await app.open(paths.infra());
   const s = t.ui.infra;
   const rows = p.getByRole("table", { name: s.nodes.title }).getByRole("link");
@@ -35,7 +35,8 @@ test("节点与机器一张表：有事的在前，每一样事写在那一行�
   const row = (name: string) => rows.filter({ hasText: name });
   for (const text of [s.nodes.status.memory_tight, s.hardware.parts.disk_await, fill(t.ui.machines.scripts.failed, { n: 1 })]) await expect(row("report-vm")).toContainText(text);
   await expect(row("node-2")).toContainText(fill(s.nic.tags.dropped, { n: 2 }));
-  await expect(row("node-3")).toContainText("/mnt/data");
+  await expect(row("node-2")).toContainText("/data"); // 在涨的数据盘点名写
+  await expect(row("node-3")).not.toContainText("/mnt/data"); // 用了七成、没有在涨的不写
   await expect(row("node-3")).toContainText(s.nodes.status.ok);
   // 第一屏就是它：表头在标题与结论下面，不隔着别的卡片
   expect((await p.getByRole("table", { name: s.nodes.title }).boundingBox())!.y).toBeLessThan(420);
@@ -240,3 +241,24 @@ for (const language of ["zh", "ja", "en"] as const) {
     });
   });
 }
+
+test("每块盘一格：挂在两处的只有一格，快满了的标出来；手机上不横着滚", async ({ page: p, app, t }) => {
+  const s = t.ui.infra.node.disks;
+  await app.open("/infra/nodes/node-2");
+  const tiles = p.locator(".disks .disk");
+  await expect(tiles).toHaveCount(2);
+  await expect(tiles.nth(0)).toContainText(s.outlook.never);
+  await expect(tiles.nth(1)).toHaveClass(/warn/);
+  await expect(tiles.nth(1)).toContainText(s.roles.data);
+  await expect(tiles.nth(1)).toContainText("02-14");
+  await app.open("/infra/nodes/node-3");
+  await expect(tiles).toHaveCount(2);
+  await expect(tiles.nth(1)).toContainText("/mnt/data");
+  await expect(tiles.nth(1)).not.toHaveClass(/warn|crit/);
+  await tiles.nth(1).locator("summary").click();
+  await expect(tiles.nth(1).getByText("/srv/share/data", { exact: false })).toBeVisible();
+  const box = (await tiles.nth(1).boundingBox())!;
+  const hint = (await tiles.nth(1).locator(".hint > div").boundingBox())!;
+  expect(hint.x).toBeGreaterThanOrEqual(0);
+  expect(box.width).toBeGreaterThan(200);
+});

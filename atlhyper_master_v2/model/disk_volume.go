@@ -72,7 +72,7 @@ type NodeVolume struct {
 	ReadBytesPerSec  *float64          `json:"readBytesPerSec"`
 	WriteBytesPerSec *float64          `json:"writeBytesPerSec"`
 	IOAbsent         GaugeAbsentReason `json:"ioAbsent,omitempty"`
-	// SharesDevice 同一块盘上还有别的分区：读写是几个分区一起的
+	// SharesDevice 同一块盘上还有别的分区（启动分区不算）：读写是几个分区一起的
 	SharesDevice bool        `json:"sharesDevice"`
 	Outlook      DiskOutlook `json:"outlook"`
 
@@ -93,7 +93,7 @@ func NodeVolumesOf(nm *metrics.NodeMetrics, outlook DiskOutlookOf) []NodeVolume 
 	volumes := nm.Volumes()
 	onDevice := map[string]int{}
 	for i := range volumes {
-		if d := &nm.Disks[volumes[i].Row]; d.IOReadable() {
+		if d := &nm.Disks[volumes[i].Row]; d.IOReadable() && !volumes[i].Boot { // 启动分区平时没有读写
 			onDevice[metrics.BlockDevice(d.Device)]++
 		}
 	}

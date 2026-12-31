@@ -16,7 +16,7 @@ export const wholeDays = (days: number) => Math.max(1, Math.round(days));
 export function outlookText(v: NodeVolume, s: DiskText): string {
   const { state, days, fullAt } = v.outlook;
   if (state !== "days" || days === null) return s.outlook[state] ?? "";
-  return days > FAR_DAYS ? fill(s.outlook.far, { at: fullAt.slice(0, 7) }) : fill(s.outlook.days, { n: wholeDays(days), at: fullAt });
+  return days > FAR_DAYS ? fill(s.outlook.far, { at: fullAt.slice(0, 7) }) : fill(s.outlook.days, { n: wholeDays(days), at: fullAt.slice(5) });
 }
 
 /** 清单、首页点名写的一句：是哪一块、还剩多少、大约几天满 */
