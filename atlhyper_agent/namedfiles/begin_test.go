@@ -18,7 +18,7 @@ func begin(t *testing.T, g *Gate) map[string]Existing {
 	out := map[string]Existing{}
 	g.Begin(4, func(files []Existing) error {
 		for _, f := range files {
-			out[f.Path] = Existing{Head: f.Head, Size: f.Size}
+			out[f.Path] = Existing{Head: f.Head, Size: f.Size, Again: f.Again}
 		}
 		return nil
 	})
@@ -99,6 +99,73 @@ func TestBegin_SameFileUnderAnotherName(t *testing.T) {
 	write(t, one, "轮转出来的")
 	if got := begin(t, g); len(got) != 0 || given(t, g)[one] != "轮转出来的" {
 		t.Errorf("跳过了 %v，看得到 %v", got, given(t, g))
+	}
+}
+
+// 主控去掉过又点名的说得出来，中间重新起来过也一样；去掉的那一阵里别的条目一直在读的（换了个名字也算）不在内
+func TestBegin_NamedAgain(t *testing.T) {
+	root := tree(t, "app/a.log", "app/b.log", "app/c.log")
+	link(t, "c.log", root+"/app/current")
+	a, b, c, all, current := root+"/app/a.log", root+"/app/b.log", root+"/app/c.log", root+"/app/*.log", root+"/app/current"
+	dir, record, list := filepath.Join(t.TempDir(), "named"), filepath.Join(t.TempDir(), "reading"), Draw([]string{a, b, all, current})
+	again := func(t *testing.T) *Gate {
+		g, err := NewGate(dir, record, list)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	for name, restart := range map[string]bool{"一直跑着": false, "去掉之后重新起来过": true} {
+		t.Run(name, func(t *testing.T) {
+			_ = os.Remove(record)
+			g := again(t)
+			g.Want([]string{all, a, current})
+			for path, one := range begin(t, g) {
+				if one.Again {
+					t.Errorf("第一次点名的也算去掉过：%s", path)
+				}
+			}
+			g.Want([]string{a, current})
+			if restart {
+				g = again(t)
+				if _, fresh := g.Want([]string{a, current}); len(fresh) != 0 {
+					t.Fatalf("在读的当成了刚点名的：%v", fresh)
+				}
+			}
+			g.Want([]string{all, a, current, b}) // b.log 自己的那一条没有去掉过，可是这一阵没有人在读
+			got := begin(t, g)
+			if len(got) != 2 || !got[b].Again || got[c].Again {
+				t.Errorf("又点名时说的 %v", got)
+			}
+			g = again(t)
+			if _, fresh := g.Want([]string{all, a, current, b}); len(fresh) != 0 || len(given(t, g)) != 4 {
+				t.Errorf("开始读了之后还当成刚点名的：%v", fresh)
+			}
+			g.Want([]string{b}) // 换了一条写法：* 去掉了，b.log 还在读
+			g.Want([]string{all})
+			if got := begin(t, g); len(got) != 2 || !got[a].Again || !got[c].Again {
+				t.Errorf("再去掉、再点名一次 %v", got)
+			}
+		})
+	}
+}
+
+// 早先的记录只有在读的几条：照样认得，去掉、又点名的也说得出来。没有记录的不算去掉过
+func TestBegin_OldRecord(t *testing.T) {
+	root := tree(t, "a.log")
+	file, record := root+"/a.log", filepath.Join(t.TempDir(), "reading")
+	write(t, record, `["`+file+`"]`)
+	g, err := NewGate(filepath.Join(t.TempDir(), "named"), record, Draw([]string{file}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, fresh := g.Want([]string{file}); len(fresh) != 0 {
+		t.Fatalf("在读的当成了刚点名的：%v", fresh)
+	}
+	g.Want(nil)
+	g.Want([]string{file})
+	if got := begin(t, g); !got[file].Again {
+		t.Errorf("又点名时说的 %v", got)
 	}
 }
 

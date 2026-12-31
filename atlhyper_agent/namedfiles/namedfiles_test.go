@@ -210,7 +210,7 @@ func TestGate_SwappedWhileLooking(t *testing.T) {
 	pattern := root + "/app/*.log"
 	link(t, "a.log", named)
 	g := gateFor(t, Draw([]string{pattern}))
-	g.begun.patterns = []string{pattern}
+	g.begun.Reading = []string{pattern}
 	stop := make(chan struct{})
 	done := make(chan struct{})
 	go func() {

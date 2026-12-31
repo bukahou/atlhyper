@@ -2,7 +2,7 @@
 //
 // 它自己分不出「刚点名的」与「轮转出来的」：以前读过任何一个文件的话，新认识的都从头读。所以配置里一律写从头读，
 // 刚点名的那几个原来就有的内容，趁它停着的时候添进它记「读到哪了」的地方。它按开头那一段内容认文件，不看路径，
-// 这里也一样：已经认得的（换了一条写法来点名的、停了又起来的）不动，照它自己记的接着读。
+// 这里也一样：已经认得的（换了一条写法来点名的、停了又起来的）不动，照它自己记的接着读；去掉过又点名的才改。
 package filemarks
 
 import (
@@ -24,6 +24,7 @@ import (
 type Mark struct {
 	Head   []byte
 	Offset int64
+	Again  bool // 去掉过又点名的：已经认得的也改到 Offset
 }
 
 // knownFiles 部件把认得的文件记在哪一项里
@@ -97,7 +98,8 @@ func add(known []byte, marks []Mark) ([]byte, error) {
 		}
 	}
 	for _, mark := range marks {
-		if slices.ContainsFunc(heads, func(head []byte) bool { return len(head) > 0 && bytes.HasPrefix(mark.Head, head) }) {
+		at := slices.IndexFunc(heads, func(head []byte) bool { return len(head) > 0 && bytes.HasPrefix(mark.Head, head) }) // 它也是从头找、用第一个对得上的
+		if at >= 0 && !mark.Again {
 			continue
 		}
 		one := record{Offset: mark.Offset}
@@ -105,6 +107,10 @@ func add(known []byte, marks []Mark) ([]byte, error) {
 		raw, err := json.Marshal(one)
 		if err != nil {
 			return nil, err
+		}
+		if at >= 0 {
+			records[at], heads[at] = raw, mark.Head
+			continue
 		}
 		records = append(records, raw)
 	}

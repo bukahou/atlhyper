@@ -28,7 +28,7 @@ func skipExisting(dir string, files []namedfiles.Existing) error {
 	marks := make([]filemarks.Mark, len(files))
 	for i, f := range files {
 		log.Info("从现在起读刚点名的文件，原有的内容不送", "path", f.Path, "bytes", f.Size)
-		marks[i] = filemarks.Mark{Head: f.Head, Offset: f.Size}
+		marks[i] = filemarks.Mark{Head: f.Head, Offset: f.Size, Again: f.Again}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

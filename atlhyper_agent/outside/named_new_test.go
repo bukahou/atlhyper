@@ -127,11 +127,15 @@ func TestRun_FirstWrittenWhileStopped(t *testing.T) {
 	m.logsArrive(t, "空的里面的第一行", "后来才有的第一行")
 }
 
-// 网页上去掉、过一阵又点名的（机器上早就准许了，不用再跑命令）：又点名那一刻起，中间写的不补。只剩它一个时也一样
+// 网页上去掉、又点名的（机器上早就准许了，不用再跑命令）：又点名那一刻起，中间写的不补。只剩它一个时也一样，
+// 接收器还没有忘掉它读到哪了时也一样；一直在读的那一个，停着时写的照补
 func TestRun_NamedAgain(t *testing.T) {
-	for name, others := range map[string][]string{"还在读别的": {"other.log"}, "只有它一个": nil} {
+	for name, test := range map[string]struct {
+		others []string
+		atOnce bool
+	}{"还在读别的": {others: []string{"other.log"}}, "只有它一个": {}, "接收器还没有忘": {others: []string{"other.log"}, atOnce: true}} {
 		t.Run(name, func(t *testing.T) {
-			_, files := filesIn(t, append([]string{"app.log"}, others...)...)
+			_, files := filesIn(t, append([]string{"app.log"}, test.others...)...)
 			app := files[0]
 			for _, file := range files {
 				appendLine(t, file, "装好之前的 "+filepath.Base(file))
@@ -151,16 +155,28 @@ func TestRun_NamedAgain(t *testing.T) {
 			m.with(func(m *fakeMaster) { m.plan = named("r2", files[1:]) })
 			stop = start(t, s)
 			m.reported(t, "revision=r2")
-			appendLine(t, app, "去掉之后写的")
-			time.Sleep(5 * time.Second)
+			if !test.atOnce { // 接收器手里开着的还会再读一轮，去掉之后一秒之内写的当场就送，不是又点名时补的：等它放手了再写
+				time.Sleep(5 * time.Second)
+				appendLine(t, app, "去掉之后写的，跑着时")
+			}
 			stop()
+			appendLine(t, app, "去掉之后写的，停着时")
 
-			m.with(func(m *fakeMaster) { m.plan = named("r3", files) })
+			again := named("r3", files)
+			m.with(func(m *fakeMaster) { m.plan = again })
+			if test.atOnce { // 问到了、记下了，还没有开始读就停了：起来就照它收，接收器没有再跑几轮的工夫
+				(&Agent{settings: s, plan: again}).remember()
+			}
+			var wanted []string
+			for _, file := range files[1:] {
+				wanted = append(wanted, "停着时写的 "+filepath.Base(file))
+				appendLine(t, file, wanted[len(wanted)-1])
+			}
 			start(t, s)
 			m.reported(t, "revision=r3", "file=ok "+app)
 			time.Sleep(3 * time.Second)
 			appendLine(t, app, "又点名之后写的")
-			m.logsArrive(t, "又点名之后写的")
+			m.logsArrive(t, append(wanted, "又点名之后写的")...)
 			m.noLogs(t, "装好之前的", "去掉之后写的")
 		})
 	}

@@ -94,22 +94,28 @@ func read(t *testing.T, state, include string, enough int) []string {
 	return lines
 }
 
-// 记的是采集器自己的格式：换了一版采集器、格式变了，这里先红。记过的从那里接着读，没有记的从头读，早就认得的照它自己记的
+// 记的是采集器自己的格式：换了一版采集器、格式变了，这里先红。记过的从那里接着读，没有记的从头读，早就认得的照它自己记的；
+// 去掉过又点名的，认得也从现在起
 func TestAdd_TheReceiverUnderstands(t *testing.T) {
 	logs, state := t.TempDir(), t.TempDir()
-	old, named, rotated := filepath.Join(logs, "old.log"), filepath.Join(logs, "named.log"), filepath.Join(logs, "rotated.log")
+	old, named, rotated, again := filepath.Join(logs, "old.log"), filepath.Join(logs, "named.log"), filepath.Join(logs, "rotated.log"), filepath.Join(logs, "again.log")
 	appendTo(t, old, "老的 1\n")
-	if got := read(t, state, logs+"/*.log", 1); !slices.Equal(got, []string{"老的 1"}) {
+	appendTo(t, again, "去掉之前的\n")
+	if got := read(t, state, logs+"/*.log", 2); !slices.Equal(got, []string{"去掉之前的", "老的 1"}) {
 		t.Fatalf("第一次 %q", got)
 	}
 	appendTo(t, old, "老的 2\n") // 停着时写的：它认得这个文件，记成读过了也不算
 	appendTo(t, named, strings.Repeat("点名之前的\n", 500))
 	appendTo(t, rotated, "新来的 1\n")
-	if err := Add(t.Context(), state, machineconfig.ReceiverFiles, []Mark{markOf(t, old), markOf(t, named)}); err != nil {
+	appendTo(t, again, "去掉之后的\n")
+	dropped := markOf(t, again)
+	dropped.Again = true
+	if err := Add(t.Context(), state, machineconfig.ReceiverFiles, []Mark{markOf(t, old), markOf(t, named), dropped}); err != nil {
 		t.Fatal(err)
 	}
 	appendTo(t, named, "点名之后的\n")
-	if got, want := read(t, state, logs+"/*.log", 3), []string{"新来的 1", "点名之后的", "老的 2"}; !slices.Equal(got, want) {
+	appendTo(t, again, "又点名之后的\n")
+	if got, want := read(t, state, logs+"/*.log", 4), []string{"又点名之后的", "新来的 1", "点名之后的", "老的 2"}; !slices.Equal(got, want) {
 		t.Errorf("收到 %q，要 %q", got, want)
 	}
 }
@@ -122,6 +128,12 @@ func TestAdd_Records(t *testing.T) {
 	}
 	kept := "1\n" + `{"Fingerprint":{"first_bytes":"YWI="},"Offset":7,"FileAttributes":{"x":"y"}}` + "\n"
 	if got, err := add([]byte(kept), []Mark{{Head: []byte("abc"), Offset: 3}, {Head: []byte("b"), Offset: 1}}); err != nil || string(got) != "2"+kept[1:]+`{"Fingerprint":{"first_bytes":"Yg=="},"Offset":1}`+"\n" {
+		t.Errorf("%s %v", got, err)
+	}
+	// 去掉过又点名的：换掉它自己的那一条，别的不动；一条只换一次，开头一样的第二个另外添
+	other := `{"Fingerprint":{"first_bytes":"eg=="},"Offset":5}` + "\n"
+	again := []Mark{{Head: []byte("abc"), Offset: 9, Again: true}, {Head: []byte("abd"), Offset: 8, Again: true}}
+	if got, err := add([]byte("2"+kept[1:]+other), again); err != nil || string(got) != "3\n"+`{"Fingerprint":{"first_bytes":"YWJj"},"Offset":9}`+"\n"+other+`{"Fingerprint":{"first_bytes":"YWJk"},"Offset":8}`+"\n" {
 		t.Errorf("%s %v", got, err)
 	}
 	for _, broken := range []string{"x", "2\n{}\n", "1\n[]\n"} {
