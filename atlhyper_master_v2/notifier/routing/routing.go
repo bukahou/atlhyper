@@ -64,13 +64,14 @@ func (d Decision) Deliverable() []*database.NotifyReceiver {
 }
 
 // Route 按 Position 从小到大匹配规则，第一条启用且条件全部满足的生效；都不命中用默认策略。
+// 读不出来的规则（Unreadable）跳过：不当成「全部集群」，由后面的规则或默认策略接住，不会漏
 func Route(policy *database.NotifyPolicy, rules []*database.NotifyRule, receivers []*database.NotifyReceiver, target Target) Decision {
 	ordered := make([]*database.NotifyRule, len(rules))
 	copy(ordered, rules)
 	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].Position < ordered[j].Position })
 
 	for _, rule := range ordered {
-		if rule.Enabled && MatchesRule(rule, target) {
+		if rule.Enabled && !rule.Unreadable && MatchesRule(rule, target) {
 			return Decision{
 				Rule:      rule,
 				Receivers: pickReceivers(receivers, rule.ReceiverIDs),
@@ -157,7 +158,7 @@ func ruleTiming(policy *database.NotifyPolicy, rule *database.NotifyRule) Timing
 
 func seconds(value int) time.Duration { return time.Duration(value) * time.Second }
 
-// ReceiversForRule 一条规则此刻会发给哪些接收人（只含已启用的）；ruleID 为 0、或规则已不存在时取默认策略的接收人。
+// ReceiversForRule 一条规则此刻会发给哪些接收人（只含已启用的）；ruleID 为 0、规则已不存在或读不出来时取默认策略的接收人。
 //
 // 供管道在分组发出时使用：从告警入组到发出之间配置可能改过，以发出时的配置为准
 func ReceiversForRule(policy *database.NotifyPolicy, rules []*database.NotifyRule, receivers []*database.NotifyReceiver, ruleID int64) []*database.NotifyReceiver {
@@ -165,7 +166,7 @@ func ReceiversForRule(policy *database.NotifyPolicy, rules []*database.NotifyRul
 	matched := false
 	if ruleID != 0 {
 		for _, rule := range rules {
-			if rule.ID == ruleID {
+			if rule.ID == ruleID && !rule.Unreadable {
 				decision.Receivers = pickReceivers(receivers, rule.ReceiverIDs)
 				matched = true
 				break

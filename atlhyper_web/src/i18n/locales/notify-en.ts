@@ -164,6 +164,7 @@ export const enNotifications: NotificationsTranslations = {
     noReceivers: "No receiver selected",
     noReceiversHint: "No receiver selected, so notifications that match this rule go nowhere.",
     unknownReceiver: "#{id}",
+    unreadable: "What was saved can’t be read, so this rule isn’t used for now. Later rules or the default policy handle its notifications. Choose Edit, pick everything again and save.",
     timing: "Timing",
     timingHint: "Empty means the global value from the policy, with the same allowed range.",
     timingUseGlobal: "Global value",

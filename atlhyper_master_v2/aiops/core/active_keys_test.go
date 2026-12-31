@@ -48,7 +48,7 @@ func TestExtractActiveEntityKeys_LogServices(t *testing.T) {
 // 否则 log_error_count 每轮从头学起，永远停在冷启动
 func TestOnSnapshot_LogOnlyServiceKeepsBaseline(t *testing.T) {
 	const clusterID = "c1"
-	store := memory.NewMemoryStore(time.Hour, time.Hour, time.Hour)
+	store := memory.NewMemoryStore(time.Hour, time.Hour)
 	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{LogsSummary: &logmodel.Summary{
 		ServiceErrors: []logmodel.ServiceErrorCount{{Namespace: "jobs", Service: "worker", Count: 5}},
 	}}}

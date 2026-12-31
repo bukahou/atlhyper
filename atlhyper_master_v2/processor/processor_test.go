@@ -15,7 +15,7 @@ import (
 // 上报方即使没有清理，清单副本注解也不得进入存储。
 func TestProcessSnapshot_DropsManifestCopyAnnotations(t *testing.T) {
 	const lastApplied = "kubectl.kubernetes.io/last-applied-configuration"
-	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	store := memory.NewMemoryStore(time.Minute, time.Hour)
 	proc := NewProcessor(Config{Store: store})
 
 	snapshot := &cluster.ClusterSnapshot{
@@ -48,7 +48,7 @@ func TestProcessSnapshot_DropsManifestCopyAnnotations(t *testing.T) {
 
 // 直接写在环境变量上的 AtlHyper 自己的凭据不进存储；别的字面值照留
 func TestProcessSnapshot_HidesOwnCredentials(t *testing.T) {
-	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	store := memory.NewMemoryStore(time.Minute, time.Hour)
 	proc := NewProcessor(Config{Store: store})
 	envs := func() []cluster.EnvVar {
 		return []cluster.EnvVar{{Name: "MASTER_JWT_SECRET", Value: "placeholder-value"}, {Name: "MASTER_TIMEZONE", Value: "UTC"}}
@@ -100,7 +100,7 @@ func (r *enrichRecorder) EnrichSnapshot(clusterID string, snap *cluster.ClusterS
 
 // 补对应在写入存储之前：存进去、读出来的快照就带着补上的
 func TestProcessSnapshot_EnrichesBeforeStoring(t *testing.T) {
-	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	store := memory.NewMemoryStore(time.Minute, time.Hour)
 	rec := &enrichRecorder{store: store}
 	proc := NewProcessor(Config{Store: store, Enricher: rec})
 	if err := proc.ProcessSnapshot(context.Background(), "c1", &cluster.ClusterSnapshot{ClusterID: "c1"}); err != nil {

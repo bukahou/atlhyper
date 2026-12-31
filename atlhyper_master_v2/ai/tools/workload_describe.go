@@ -19,6 +19,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -64,7 +65,7 @@ type workloadBrief struct {
 type workloadPods struct {
 	AsOf         time.Time `json:"asOf"` // 快照的时刻
 	Total        int       `json:"total"`
-	WithProblems int       `json:"withProblems"` // 没就绪、近 24 小时重启过、正在被删除或容器停在某个原因上
+	WithProblems int       `json:"withProblems"` // 没就绪、近 24 小时重启过、正在被删除或容器停在某个原因上；被赶走、替它的已经在跑的不算
 	Items        []podLine `json:"items"`
 	// NotListed 没列明细的个数；NotListedWithProblems 其中有问题的
 	NotListed             int               `json:"notListed"`
@@ -221,13 +222,13 @@ func prependFields(brief workloadBrief, object string) (string, error) {
 
 func podsOfWorkload(snap *cluster.ClusterSnapshot, p queryClusterParams, pods []*cluster.Pod, now time.Time) *workloadPods {
 	out := &workloadPods{AsOf: snap.FetchedAt.UTC(), Total: len(pods), Items: []podLine{}, Probes: probesOf(snap, p)}
-	sorted := slices.Clone(pods)
+	sorted, replaced := slices.Clone(pods), convert.FindReplacedPods(snap)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		a, b := sorted[i], sorted[j]
 		if ra, rb := recentlyRestarted(a, now), recentlyRestarted(b, now); ra != rb {
 			return ra
 		}
-		if pa, pb := podHasProblem(a, now), podHasProblem(b, now); pa != pb {
+		if pa, pb := podHasProblem(a, replaced, now), podHasProblem(b, replaced, now); pa != pb {
 			return pa
 		}
 		if a.Status.Restarts != b.Status.Restarts {
@@ -236,7 +237,7 @@ func podsOfWorkload(snap *cluster.ClusterSnapshot, p queryClusterParams, pods []
 		return a.Summary.Name < b.Summary.Name
 	})
 	for _, pod := range sorted {
-		problem := podHasProblem(pod, now)
+		problem := podHasProblem(pod, replaced, now)
 		if problem {
 			out.WithProblems++
 		}
@@ -255,17 +256,6 @@ func podsOfWorkload(snap *cluster.ClusterSnapshot, p queryClusterParams, pods []
 func recentlyRestarted(p *cluster.Pod, now time.Time) bool {
 	_, ok := p.RecentRestart(now.Add(-workloadRecentWindow))
 	return ok
-}
-
-// podHasProblem 没就绪（正常结束的不算）、近 24 小时重启过、正在被删除、或有容器停在某个原因上
-func podHasProblem(p *cluster.Pod, now time.Time) bool {
-	if p.IsSucceeded() {
-		return false
-	}
-	if !p.IsRunning() || p.Summary.DeletionTimestamp != nil || recentlyRestarted(p, now) {
-		return true
-	}
-	return slices.ContainsFunc(p.Containers, func(c cluster.PodContainerDetail) bool { return !c.Ready || c.StateReason != "" })
 }
 
 func podLineOf(p *cluster.Pod, now time.Time) podLine {

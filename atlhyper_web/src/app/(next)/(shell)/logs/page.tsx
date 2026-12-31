@@ -28,9 +28,9 @@ import { Chip } from "@/ui/primitives/basic";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { LEVEL_PARAM, LogFacets, type LogSource } from "./_parts/LogFacets";
 import { LogLevels, LogSearch } from "./_parts/LogFilters";
+import { CompareRow } from "@/ui/logs/CompareRow";
 import { LogStrip } from "@/ui/logs/LogStrip";
 import { apmServiceSeriesQuery } from "@/queries/observe-apm";
-import { Sparkline } from "@/ui/charts/Sparkline";
 import { fill } from "@/ui/format/template";
 import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
@@ -126,8 +126,6 @@ function ClusterLogs() {
   const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
   const compareScope = { ...(namespace ? { namespace } : {}), ...(env !== null ? { env } : {}) };
   const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams, compareScope), enabled: compareOn && clusterId !== "" });
-  // 说不出来、这段时间没有请求的不占地方
-  const p95 = compareOn && compare.data?.some((p) => (p.p95Ms ?? 0) > 0) ? compare.data.map((p) => p.p95Ms ?? 0) : undefined;
   const reset = (fn: () => void) => {
     fn();
     setPinned(null);
@@ -147,7 +145,7 @@ function ClusterLogs() {
         {env !== null && <Chip on onClick={() => reset(() => setEnv(null))}>{fill(s.filters.chip, { label: se.switchLabel, value: env || se.unlabeled })} ✕</Chip>}
       </LogLevels>
       <LogStrip query={histogram} withDate={withDate} onPick={({ from, to }) => router.push(paths.logs(service ? { name: service, namespace: namespace || undefined, env: null } : undefined, { from, to }))} />
-      {p95 && <CompareRow service={service} p95={p95} />}
+      {compareOn && <CompareRow service={service} points={compare.data} histogram={histogram.data} />}
       <TopErrors clusterId={clusterId} range={range} keepRange={pageRange ? { from: pageRange.from, to: pageRange.to } : {}} service={service} namespace={namespace} env={env} envGroup={envGroup} />
       <LogFacets
         histogram={histogram.data}
@@ -163,16 +161,5 @@ function ClusterLogs() {
       />
       <LogList query={list} range={range} searching={search !== "" && canSearch} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} onClearFilters={filtered ? () => reset(() => { setSearch(""); setDraft(""); setLevel(""); setKind(""); setService(""); setNamespace(""); setEnv(null); }) : undefined} />
     </main>
-  );
-}
-
-/** 选了服务时对照它的 P95，和上面的柱图同一段时间（只是并排对照，不合并数据） */
-function CompareRow({ service, p95 }: { service: string; p95: number[] }) {
-  const { t } = useI18n();
-  return (
-    <div className="c12 alignrow">
-      <span>{fill(t.ui.logs.compare, { service })}</span>
-      <Sparkline values={p95} />
-    </div>
   );
 }

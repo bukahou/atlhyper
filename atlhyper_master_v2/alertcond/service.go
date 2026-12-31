@@ -25,8 +25,10 @@ type Service struct {
 	snaps   SnapshotReader
 	now     func() time.Time
 
-	mu     sync.Mutex
-	states map[string]*condState // 条件 ID → 判断进度（每轮之后存进库，重启时读回）
+	// states 条件 ID → 判断进度（每轮之后存进库，重启时读回）。只有判断的那个循环（与它开始之前的恢复）读写，不加锁：
+	// 一轮里要读写库、等 Station，别处要看的在 shown 里
+	states map[string]*condState
+	shown  shownStates
 
 	savedNone bool // 上一次存进库的是空的（都没有进度时不重复写）
 
@@ -190,11 +192,7 @@ func (s *Service) decorate(c *model.AlertCondition, views *readingViews) {
 				Entity: v.worst.entityKey, Matched: v.matched}
 		}
 	}
-	s.mu.Lock()
-	if st := s.states[c.ID]; st != nil && st.phase != phaseIdle {
-		c.IncidentID = st.incidentID
-	}
-	s.mu.Unlock()
+	c.IncidentID = s.shown.incidentOf(c.ID)
 	if key := model.ConditionOverlapDetector(c.Metric); key != "" && s.gate != nil {
 		c.Overlap = &model.ConditionOverlap{Detector: key, Enabled: s.gate.Enabled(key)}
 	}

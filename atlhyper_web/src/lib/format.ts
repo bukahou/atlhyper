@@ -6,6 +6,6 @@ export function formatBytes(bytes: number, decimals = 2): string {
   const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;
   const sizes = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  const i = Math.min(Math.max(Math.floor(Math.log(Math.abs(bytes)) / Math.log(k)), 0), sizes.length - 1);
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + " " + sizes[i];
 }

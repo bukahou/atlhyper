@@ -9098,6 +9098,8 @@ export interface components {
             receivers: components["schemas"]["NotifyReceiverRef"][];
             /** @description 规则里指向、但已被删除的接收人 */
             missingReceiverIds: number[];
+            /** @description 存下的集群、来源或接收人读不出来（那几项空着不是「全部」）：现在不用这条规则，该它管的由后面的规则或默认策略发；重新保存一次就好 */
+            unreadable: boolean;
             receiverIds: number[];
             groupWaitSeconds: number | null;
             groupIntervalSeconds: number | null;

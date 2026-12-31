@@ -38,7 +38,7 @@ func newMergeEngine(t *testing.T) *mergeEngine {
 // newMergeEngineOn 同 newMergeEngine，事件存到给定的库（模拟主控重启：同一个库、新的引擎）
 func newMergeEngineOn(t *testing.T, incidentRepo database.AIOpsIncidentRepository) *mergeEngine {
 	t.Helper()
-	m := &mergeEngine{store: memory.NewMemoryStore(time.Hour, time.Hour, time.Hour), clock: time.Now()}
+	m := &mergeEngine{store: memory.NewMemoryStore(time.Hour, time.Hour), clock: time.Now()}
 	m.engine = &engine{
 		store:         m.store,
 		corr:          correlator.NewCorrelator(),

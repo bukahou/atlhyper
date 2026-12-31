@@ -54,7 +54,7 @@ func scanNotifyNotice(row interface{ Scan(...any) error }) (*database.NotifyNoti
 	if err := row.Scan(&n.ID, &n.Kind, &n.ClusterID, &n.IncidentID, &n.Severity, &n.Subject, &n.Title, &details, &createdAt); err != nil {
 		return nil, err
 	}
-	n.Details, n.CreatedAt = decodeStringMap(details), parseStamp(createdAt)
+	n.Details, n.CreatedAt = jsonColumn{"notify_notices", n.ID, "details"}.stringMap(details), parseStamp(createdAt)
 	return n, nil
 }
 

@@ -1050,7 +1050,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | No | `3` | How many automatic deep investigations may run at the same time; the rest wait in a queue. Investigations started by a person never wait and do not count |
 | `MASTER_AI_BEDROCK_REGION` | No | see config | AWS region for Bedrock providers |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | No | - | Private repositories (`owner/repo`, comma-separated) the AI's GitHub tools may read; empty means public repositories only. Do not list repositories that hold credentials |
-| `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_PRIVATE_KEY_PATH`, `GITHUB_CALLBACK_URL` | No | see config | GitHub App used for the GitHub connection; the callback is `<web-address>/auth/github/callback` |
+| `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_PRIVATE_KEY_PATH` | No | - | GitHub App used for the GitHub connection. In the app's own settings on GitHub, set the callback to `<web-address>/auth/github/callback`; there is nothing to set here for it |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | - | OTLP endpoint for AtlHyper's own traces, runtime metrics and logs. When unset, AtlHyper itself does not appear under AI apps or in a service's runtime tab |
 | `MASTER_PPROF_PORT` | No | `0` | Port that serves only `/debug/pprof/`, so the Station can profile the Master; `0` disables it |
 | `MASTER_LOG_LEVEL`, `MASTER_LOG_FORMAT` | No | `info`, `text` | Log level and format (`text` / `json`) |

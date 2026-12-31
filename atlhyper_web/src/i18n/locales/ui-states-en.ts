@@ -21,6 +21,13 @@ export const statesEn: typeof statesZh = {
     reloaded: "AtlHyper was updated and the page reloaded itself",
   },
   optionsFailed: "{all} (couldn’t load the other options)",
+  notFetched: {
+    checks: "Couldn’t load the environment checks",
+    plans: "Couldn’t load whether any plans are waiting for you",
+    receivers: "Couldn’t load the receivers",
+    errors: "Couldn’t load recent errors",
+    people: "Couldn’t load the list of people",
+  },
   refreshFailed: "Refresh failed, showing data from {time}",
   noMatch: "Nothing matches the current filters.",
   clearFilters: "Clear filters",

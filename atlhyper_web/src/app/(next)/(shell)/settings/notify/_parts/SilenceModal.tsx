@@ -9,8 +9,10 @@ import { createNotifySilenceMutation } from "@/queries/notify";
 import { clusterListQuery } from "@/queries/session";
 import { newSilenceDraft, silenceBodyFromDraft, silenceDraftProblems } from "@/lib/notify-silence-input";
 import { notifyFailureText } from "@/lib/notify-failure";
+import { notFetched } from "@/lib/view-error";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 export function SilenceModal({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
@@ -41,6 +43,7 @@ export function SilenceModal({ onClose }: { onClose: () => void }) {
             <option value="">{n.allClusters}</option>
             {(clusters.data ?? []).map((c) => <option key={c.clusterId} value={c.clusterId}>{c.clusterId}</option>)}
           </select>
+          {notFetched(clusters) && <LoadFailed query={clusters} line what={t.ui.states.connection.clusterUnknown} />}
         </Field>
         <Field label={n.namespace}>
           <input className="input" value={draft.namespace} placeholder={n.namespacePlaceholder} onChange={(e) => setDraft({ ...draft, namespace: e.target.value })} />

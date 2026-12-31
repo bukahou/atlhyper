@@ -36,6 +36,7 @@ func (s *snapshotService) queryOptionalLists(ctx context.Context, snapshot *clus
 			result, err := s.volumesNow.LatestVolumeUsage(ctx)
 			if err != nil {
 				log.Warn("Dashboard VolumesNow 查询失败", "err", err)
+				markFailed(listVolumes)
 				return
 			}
 			mu.Lock()
@@ -44,7 +45,7 @@ func (s *snapshotService) queryOptionalLists(ctx context.Context, snapshot *clus
 		}()
 	}
 
-	s.queryMachines(ctx, snapshot, wg, mu)
+	s.queryMachines(ctx, snapshot, wg, mu, markFailed)
 
 	// 采集器收与写的情况
 	if s.intake != nil {
@@ -54,6 +55,7 @@ func (s *snapshotService) queryOptionalLists(ctx context.Context, snapshot *clus
 			result, err := s.intake.RecentTelemetryIntake(ctx)
 			if err != nil {
 				log.Warn("Dashboard Intake 查询失败", "err", err)
+				markFailed(listIntake)
 				return
 			}
 			mu.Lock()
@@ -70,6 +72,7 @@ func (s *snapshotService) queryOptionalLists(ctx context.Context, snapshot *clus
 			result, err := s.packetDrops.RecentPacketDrops(ctx)
 			if err != nil {
 				log.Warn("Dashboard PacketDrops 查询失败", "err", err)
+				markFailed(listPacketDrops)
 				return
 			}
 			mu.Lock()

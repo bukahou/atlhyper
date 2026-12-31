@@ -9,7 +9,6 @@ import (
 
 func TestNewStore_DefaultMemory(t *testing.T) {
 	store := NewStore(Config{
-		EventRetention:    5 * time.Minute,
 		HeartbeatExpire:   30 * time.Second,
 		SnapshotRetention: 1 * time.Minute,
 	})

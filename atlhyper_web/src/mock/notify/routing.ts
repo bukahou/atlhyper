@@ -87,6 +87,7 @@ export const MOCK_NOTIFY_SMTP: NotifySMTP = {
 const receiversOf = (ids: number[]) => ({
   receivers: MOCK_NOTIFY_RECEIVERS.filter((r) => ids.includes(r.id)).map(({ id, name, type, enabled }) => ({ id, name, type, enabled })),
   missingReceiverIds: ids.filter((id) => !MOCK_NOTIFY_RECEIVERS.some((r) => r.id === id)),
+  unreadable: false,
 });
 
 export const MOCK_NOTIFY_RULES: NotifyRule[] = [

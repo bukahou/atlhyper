@@ -32,7 +32,6 @@ type MemoryStore struct {
 	agentsMu sync.RWMutex
 
 	// 配置
-	eventRetention    time.Duration
 	heartbeatExpire   time.Duration
 	snapshotRetention time.Duration
 
@@ -43,7 +42,7 @@ type MemoryStore struct {
 }
 
 // NewMemoryStore 创建 MemoryStore
-func NewMemoryStore(eventRetention, heartbeatExpire, snapshotRetention time.Duration) *MemoryStore {
+func NewMemoryStore(heartbeatExpire, snapshotRetention time.Duration) *MemoryStore {
 	if snapshotRetention <= 0 {
 		snapshotRetention = 15 * time.Minute
 	}
@@ -51,7 +50,6 @@ func NewMemoryStore(eventRetention, heartbeatExpire, snapshotRetention time.Dura
 		snapshots:         make(map[string]*cluster.ClusterSnapshot),
 		otelTimeline:      make(map[string]*OTelRing),
 		agents:            make(map[string]*agentmodel.AgentInfo),
-		eventRetention:    eventRetention,
 		heartbeatExpire:   heartbeatExpire,
 		snapshotRetention: snapshotRetention,
 		stopCh:            make(chan struct{}),

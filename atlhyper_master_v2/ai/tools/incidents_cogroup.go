@@ -37,7 +37,7 @@ func peersAllowed(ctx context.Context) bool {
 }
 
 // blamedFieldText 事件的 blamed 是什么
-const blamedFieldText = "blamed 不为 null 的，这一起多出来的时间或失败大半花在同一个数据库或集群外面的地址上（kind、name，address 只在光看名字分不出是哪一个时才有，外部地址的 name 为空是没有权限看主机名；failing 是出错还是变慢，nowMs / usualMs、nowErrorPct / usualErrorPct 现在与平时，" +
+const blamedFieldText = "blamed 不为 null 的，这一起多出来的时间或失败大半花在同一个数据库或集群外面的地址上（kind、name，address 只在光看名字分不出是哪一个时才有，外部地址的 name 为空是没有权限看主机名；failing 是出错还是变慢，since 从哪一刻起，sharePct 占多出来的百分之几、说不出为 0，nowMs / usualMs、nowErrorPct / usualErrorPct 现在与平时，" +
 	"callers 看得到几个服务在调它、worse 其中几个一起变坏）：源头多半是那一处，它自己没有单独的检测；callers 为 1 时也可能是这个服务自己的查询。"
 
 // coGroupOf 归成的那一组（与事件接口的 coGroup 同一份）：组编号（= 代表的事件号）、这一起是不是代表、组里几起、种类（同一次发布的带是哪一次）；

@@ -209,6 +209,8 @@ export interface NotifyRule extends NotifyRuleBody {
   /** 这些接收人的名字与类型（后端补上，直接显示）；已删除的在 missingReceiverIds */
   receivers: NotifyReceiverRef[];
   missingReceiverIds: number[];
+  /** 存下的内容读不出来：现在不用这条，重新保存一次就好；这时 clusterIds、sources、receiverIds 空着不是「全部」 */
+  unreadable: boolean;
   /** 匹配顺序：从小到大，第一条命中的生效 */
   position: number;
   createdAt: string;

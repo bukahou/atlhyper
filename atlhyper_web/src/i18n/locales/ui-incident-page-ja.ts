@@ -4,6 +4,7 @@ import { newUsualJa } from "./new-usual";
 /** 事件详情页第一屏的文案（日文） */
 export const incidentPageJa: IncidentPageTranslations = {
   ask: "AtlHyper に聞く",
+  noteNotIncluded: "すでに調査中のため、今回の補足は渡していません。書いた内容は残してあるので、終わったらもう一度送れます",
   span: { unknownEnd: "{at} から、いつ終わったかは不明" },
   quickLook: { title: "初見", likely: "最も可能性が高い：{s}", unclear: "ざっと確認したが、原因はまだ不明", missing: "不足：{s}", old: "ざっと確認済み。当時の記録を開く", note: "インシデントの開始時に AtlHyper がざっと見て書いたものです（{time} 時点）。一つずつ裏付けを取ったものではなく、調査の結論ではありません。" },
   main: {

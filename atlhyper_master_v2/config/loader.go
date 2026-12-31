@@ -120,14 +120,16 @@ const (
 
 // retiredVariables 不再读的变量 → 现在怎么做；还填着时启动日志里说一句
 var retiredVariables = map[string]string{
-	"MASTER_OIDC_ALLOWED_EMAILS":  retiredAllowed,
-	"MASTER_OIDC_ALLOWED_DOMAINS": retiredAllowed,
-	"MASTER_OIDC_REDIRECT_URL":    "回调地址由 MASTER_PUBLIC_URL 与上游名（MASTER_OIDC_PROVIDER_ID，或 MASTER_OIDC_PROVIDERS 里的）算出",
-	"MASTER_OIDC_COOKIE_SECURE":   "由 MASTER_PUBLIC_URL 是不是 https 决定",
-	"MASTER_MCP_PORT":             retiredMCPPort,
-	"MASTER_MCP_OAUTH_ISSUER":     retiredMCPOAuth,
-	"MASTER_MCP_OAUTH_JWKS_URL":   retiredMCPOAuth,
-	"MASTER_MCP_OAUTH_RESOURCE":   retiredMCPOAuth,
+	"MASTER_OIDC_ALLOWED_EMAILS":     retiredAllowed,
+	"MASTER_OIDC_ALLOWED_DOMAINS":    retiredAllowed,
+	"MASTER_OIDC_REDIRECT_URL":       "回调地址由 MASTER_PUBLIC_URL 与上游名（MASTER_OIDC_PROVIDER_ID，或 MASTER_OIDC_PROVIDERS 里的）算出",
+	"MASTER_OIDC_COOKIE_SECURE":      "由 MASTER_PUBLIC_URL 是不是 https 决定",
+	"MASTER_DATAHUB_EVENT_RETENTION": "库里的 K8s 事件留多久由 MASTER_EVENT_RETENTION_DAYS 定，内存里只有最近一份快照里的",
+	"GITHUB_CALLBACK_URL":            "回调地址在 GitHub 上那个 App 自己的设置里填：网页地址加上 /auth/github/callback",
+	"MASTER_MCP_PORT":                retiredMCPPort,
+	"MASTER_MCP_OAUTH_ISSUER":        retiredMCPOAuth,
+	"MASTER_MCP_OAUTH_JWKS_URL":      retiredMCPOAuth,
+	"MASTER_MCP_OAUTH_RESOURCE":      retiredMCPOAuth,
 }
 
 func warnRetiredVariables() {

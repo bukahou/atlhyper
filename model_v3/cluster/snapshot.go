@@ -170,8 +170,9 @@ type OTelSnapshot struct {
 	APMTopology *apm.Topology           `json:"apmTopology,omitempty"`
 
 	// SLO Dashboard
-	SLOSummary *slo.SLOSummary  `json:"sloSummary,omitempty"`
-	SLOIngress []slo.IngressSLO `json:"sloIngress,omitempty"`
+	SLOSummary *slo.SLOSummary `json:"sloSummary,omitempty"`
+	// SLOIngress 最近几分钟各入口的请求；空的一份 = 入口的指标在来、只是没有请求；nil = 不知道（没查到、没有入口的指标、旧版 Station）
+	SLOIngress []slo.IngressSLO `json:"sloIngress,omitzero"`
 
 	// ===== 扩展数据（内存时间线 + Dashboard 首屏） =====
 

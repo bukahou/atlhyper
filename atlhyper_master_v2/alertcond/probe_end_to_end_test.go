@@ -129,7 +129,7 @@ func newProbedWorld(t *testing.T, agent *probedAgent) *probedWorld {
 // start 一个主控进程（按 NewMaster 的接法接这几个模块）
 func (w *probedWorld) start() {
 	w.t.Helper()
-	w.store = memory.NewMemoryStore(time.Hour, time.Hour, time.Hour)
+	w.store = memory.NewMemoryStore(time.Hour, time.Hour)
 	w.engine = core.NewEngine(core.EngineConfig{Store: w.store, GraphRepo: w.db.AIOpsGraph, BaselineRepo: w.db.AIOpsBaseline, IncidentRepo: w.db.AIOpsIncident})
 	w.engine.SubscribeTransitions(source.NewIncidentSource(w).OnTransition)
 	probeSvc := probes.NewProbeService(w.db.ProbeTarget, w.db.ProbeOpened, w.db.SLO, w.agent, w.store).WithReach(w.db.ProbeAnswered, w.db.ProbeOutside)

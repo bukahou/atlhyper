@@ -61,7 +61,8 @@ func (d *notifyPolicyDialect) ScanRow(rows *sql.Rows) (*database.NotifyPolicy, e
 	policy.IncidentAlertsEnabled = incidentEnabled == 1
 	policy.NotifyResolved = notifyResolved == 1
 	policy.K8sEventAlertsEnabled = k8sEnabled == 1
-	policy.DefaultReceiverIDs = decodeInt64s(receiverIDs)
+	// 读不出来时照空的算：发给全部接收人，不会漏掉通知
+	policy.DefaultReceiverIDs, _ = listColumn[int64](jsonColumn{"notify_policy", 1, "default_receiver_ids"}, receiverIDs)
 	policy.UpdatedAt = parseStamp(updatedAt)
 	return policy, nil
 }

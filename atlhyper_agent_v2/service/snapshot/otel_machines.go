@@ -8,16 +8,16 @@ import (
 )
 
 // queryMachines 不在 K8s 里的机器：指标、脚本、容器各查各的，一路没查到不影响别的
-func (s *snapshotService) queryMachines(ctx context.Context, snapshot *cluster.OTelSnapshot, wg *sync.WaitGroup, mu *sync.Mutex) {
+func (s *snapshotService) queryMachines(ctx context.Context, snapshot *cluster.OTelSnapshot, wg *sync.WaitGroup, mu *sync.Mutex, markFailed func(list string)) {
 	src := s.machines
 	if src.Metrics != nil {
-		queryInto(ctx, wg, mu, "Machines", src.Metrics.ListMachineMetrics, &snapshot.Machines)
+		queryInto(ctx, wg, mu, markFailed, listMachines, src.Metrics.ListMachineMetrics, &snapshot.Machines)
 	}
 	if src.Scripts != nil {
-		queryInto(ctx, wg, mu, "MachineScripts", src.Scripts.ListMachineScripts, &snapshot.MachineScripts)
+		queryInto(ctx, wg, mu, markFailed, listMachineScripts, src.Scripts.ListMachineScripts, &snapshot.MachineScripts)
 	}
 	if src.Containers != nil {
-		queryInto(ctx, wg, mu, "MachineContainers", src.Containers.ListMachineContainers, &snapshot.MachineContainers)
+		queryInto(ctx, wg, mu, markFailed, listMachineContainers, src.Containers.ListMachineContainers, &snapshot.MachineContainers)
 	}
 	if src.Drops != nil {
 		logs, apps := src.Drops.MachineLogDrops(), src.Drops.MachineAppDrops()
@@ -27,12 +27,13 @@ func (s *snapshotService) queryMachines(ctx context.Context, snapshot *cluster.O
 	}
 }
 
-// queryInto 另起一条查，查到了写进 into（经 mu）；没查到记一行日志，留着空的
-func queryInto[T any](ctx context.Context, wg *sync.WaitGroup, mu *sync.Mutex, name string, query func(context.Context) (T, error), into *T) {
+// queryInto 另起一条查，查到了写进 into（经 mu）；没查到记一行日志，记成这一路（list）没查到
+func queryInto[T any](ctx context.Context, wg *sync.WaitGroup, mu *sync.Mutex, markFailed func(list string), list string, query func(context.Context) (T, error), into *T) {
 	wg.Go(func() {
 		result, err := query(ctx)
 		if err != nil {
-			log.Warn("Dashboard "+name+" 查询失败", "err", err)
+			log.Warn("Dashboard "+list+" 查询失败", "err", err)
+			markFailed(list)
 			return
 		}
 		mu.Lock()

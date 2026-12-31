@@ -8,11 +8,13 @@ import { matchNotifyRulesMutation } from "@/queries/notify-routing";
 import { clusterListQuery } from "@/queries/session";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { notifyFailureText } from "@/lib/notify-failure";
+import { notFetched } from "@/lib/view-error";
 import { NOTIFY_ALERT_SOURCES, NOTIFY_SEVERITIES, type NotifyAlertSource, type NotifySeverity } from "@/types/notify";
 import { fill } from "@/ui/format/template";
 import { Btn, Seg } from "@/ui/primitives/basic";
 import { AiLine, Field, Note } from "@/ui/primitives/layout";
 import { Modal } from "@/ui/overlays/Modal";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 export function RuleTestModal({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
@@ -20,7 +22,8 @@ export function RuleTestModal({ onClose }: { onClose: () => void }) {
   const u = t.ui.notify;
   const { clusterId: current } = useCurrentCluster();
   const clusters = useQuery(clusterListQuery());
-  const [clusterId, setClusterId] = useState(current);
+  const [picked, setPicked] = useState("");
+  const clusterId = picked || current; // 打开时集群可能还没取到：取到了再选上现在这个
   const [source, setSource] = useState<NotifyAlertSource>("incident");
   const [severity, setSeverity] = useState<NotifySeverity>("critical");
   const match = useMutation(matchNotifyRulesMutation());
@@ -29,9 +32,10 @@ export function RuleTestModal({ onClose }: { onClose: () => void }) {
     <Modal title={u.tryTitle} onClose={onClose} footer={<button type="button" className="btn" onClick={onClose}>{t.ui.common.close}</button>}>
       <p className="sm mut">{n.rules.matchHint}</p>
       <Field label={n.rules.matchCluster}>
-        <select className="input" value={clusterId} onChange={(e) => setClusterId(e.target.value)}>
+        <select className="input" value={clusterId} onChange={(e) => setPicked(e.target.value)}>
           {(clusters.data ?? []).map((c) => <option key={c.clusterId} value={c.clusterId}>{c.clusterId}</option>)}
         </select>
+        {notFetched(clusters) && <LoadFailed query={clusters} line what={t.ui.states.connection.clusterUnknown} />}
       </Field>
       <Field label={n.rules.matchSource}>
         <Seg label={n.rules.matchSource} value={source} onChange={setSource} options={NOTIFY_ALERT_SOURCES.map((s) => ({ value: s, label: u.sources[s] }))} />

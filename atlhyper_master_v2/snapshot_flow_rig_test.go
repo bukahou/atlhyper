@@ -186,7 +186,7 @@ func (r *flowRig) seed() {
 func (r *flowRig) assemble() {
 	m, ctx := r.flowMaster, context.Background()
 	db := m.db
-	m.store = datahub.NewStore(datahub.Config{EventRetention: 30 * time.Minute, HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
+	m.store = datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	m.bus = mq.NewCommandBus()
 	m.events = eventsync.NewEventPersistService(m.store, db.Event, eventsync.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
 	routes := slo.NewRouteUpdater(db.SLO)

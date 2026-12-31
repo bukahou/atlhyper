@@ -158,6 +158,7 @@ type NotifyRule struct {
 	// Receivers 这些接收人的名字与类型（查询层补上，页面直接显示，不再拿接收人清单自己对）；已删除的不在这里，在 MissingReceiverIDs
 	Receivers             []NotifyReceiverRef `json:"receivers"`
 	MissingReceiverIDs    []int64             `json:"missingReceiverIds"`
+	Unreadable            bool                `json:"unreadable"`            // 存下的集群、来源或接收人读不出来：现在不用这条，重新保存一次就好
 	GroupWaitSeconds      *int                `json:"groupWaitSeconds"`      // null = 用策略里的全局值
 	GroupIntervalSeconds  *int                `json:"groupIntervalSeconds"`  // null = 用策略里的全局值
 	RepeatIntervalSeconds *int                `json:"repeatIntervalSeconds"` // null = 用策略里的全局值

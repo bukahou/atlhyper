@@ -23,6 +23,13 @@ export const statesJa: typeof statesZh = {
     reloaded: "AtlHyper が更新されたため、ページを自動で再読み込みしました",
   },
   optionsFailed: "{all}（他の選択肢を取得できませんでした）",
+  notFetched: {
+    checks: "各クラスターの環境チェックを取得できませんでした",
+    plans: "対応待ちのプランがあるかどうかを取得できませんでした",
+    receivers: "受信者を取得できませんでした",
+    errors: "最近のエラーを取得できませんでした",
+    people: "選べる担当者を取得できませんでした",
+  },
   refreshFailed: "更新に失敗しました。{time} に取得したデータを表示しています",
   noMatch: "現在の絞り込みに合うものはありません。",
   clearFilters: "絞り込みを解除",

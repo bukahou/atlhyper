@@ -26,7 +26,7 @@ func sizedCluster(t testing.TB) (next func() (time.Duration, uint64)) {
 	t.Helper()
 	db := sqlitetest.OpenAt(t, filepath.Join(t.TempDir(), "main.db"))
 	repo.Init(db, sqlite.NewDialect())
-	store := datahub.NewStore(datahub.Config{EventRetention: 30 * time.Minute, HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
+	store := datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	recorder := changes.NewChangeRecorder(store, db.ChangeEvents)
 	events := eventsync.NewEventPersistService(store, db.Event, eventsync.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
 	engine := aiopscore.NewEngine(aiopscore.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: db.AIOpsIncident, SLORepo: db.SLO,

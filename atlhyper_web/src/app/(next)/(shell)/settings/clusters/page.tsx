@@ -12,12 +12,14 @@ import { useI18n } from "@/i18n/context";
 import { clusterRegistryQuery, issueClusterTokenMutation, unregisterClusterMutation } from "@/queries/cluster-registry";
 import { environmentClustersQuery } from "@/queries/environment";
 import { clusterWriteFailure } from "@/lib/cluster-registry-input";
+import { notFetched } from "@/lib/view-error";
 import { MOCK_CLUSTER_REGISTRY } from "@/mock/cluster-registry";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { FoldCard } from "@/ui/primitives/FoldCard";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { TokenOnceModal } from "@/ui/overlays/TokenOnceModal";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
@@ -70,6 +72,8 @@ export default function ClustersPage() {
     );
   return (
     <SettingsFrame section="clusters" mode={mode} actions={actions}>
+      {/* 一次取回所有集群的体检：没取到时在清单上面说一次，不在每张卡片上重复 */}
+      {notFetched(checks) && <p className="sm mut2"><LoadFailed query={checks} line what={t.ui.states.notFetched.checks} /></p>}
       {real ? <QueryBlock query={registry}>{cards}</QueryBlock> : cards(MOCK_CLUSTER_REGISTRY)}
       <MachinesSection clusters={real ? (registry.data ?? []) : MOCK_CLUSTER_REGISTRY} real={real} />
       {/* 入口路径：选中的集群从外面进来经过哪些组件（自动推的 + 声明的） */}

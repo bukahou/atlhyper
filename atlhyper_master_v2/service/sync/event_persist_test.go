@@ -38,7 +38,7 @@ func backOffEvent(name string, count int32, last time.Time, message string) clus
 
 func newSyncFixture(t *testing.T) (*EventPersistService, *memory.MemoryStore, *fakeEventRepo) {
 	t.Helper()
-	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	store := memory.NewMemoryStore(time.Minute, time.Hour)
 	repo := &fakeEventRepo{}
 	return NewEventPersistService(store, repo, EventPersistConfig{}), store, repo
 }
@@ -178,7 +178,7 @@ func TestSync_SkipsTestToolEventSources(t *testing.T) {
 	plain := backOffEvent("nginx.1", 3, last, "back-off")
 	plain.InvolvedObject.APIVersion = "v1"
 
-	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	store := memory.NewMemoryStore(time.Minute, time.Hour)
 	repo := &fakeEventRepo{}
 	svc := NewEventPersistService(store, repo, EventPersistConfig{TestTools: testtools.List{EventAPIPrefixes: testtools.EventAPIPrefixes{"testing.example.com/"}}})
 	setEvents(t, store, tool, plain)
@@ -215,7 +215,7 @@ func (f *slowEventRepo) UpsertBatch(_ context.Context, events []*database.Cluste
 
 // 一个集群的事件写库卡住时，别的集群照常写
 func TestSync_SlowClusterDoesNotBlockOthers(t *testing.T) {
-	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	store := memory.NewMemoryStore(time.Minute, time.Hour)
 	repo := &slowEventRepo{entered: make(chan struct{}), release: make(chan struct{})}
 	svc := NewEventPersistService(store, repo, EventPersistConfig{})
 	events := []cluster.Event{backOffEvent("nginx.1", 3, time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC), "back-off")}

@@ -12,6 +12,7 @@ import { useI18n } from "@/i18n/context";
 import { homeSteps, nowAmount, splitAmount } from "@/lib/incident/home";
 import { causeText, rowText } from "@/lib/incident/list-row";
 import { marksOnAxis, rowLines, rowName } from "@/lib/incident/spread";
+import { notFetched } from "@/lib/view-error";
 import { incidentChainQuery, incidentDetailQuery } from "@/queries/aiops";
 import { homeAppsQuery } from "@/queries/overview";
 import { plansQuery } from "@/queries/plans";
@@ -82,7 +83,7 @@ export function IncidentHero({ brief: b, clusterId, id }: { brief: OverviewBrief
   );
 }
 
-/** 为什么、怎么办各一行；没有权限看结论的只写查到哪一步，锁住的说法只写一处 */
+/** 为什么、怎么办各一行；没有权限看结论的只写查到哪一步，锁住的说法只写一处。方案没取到时写不知道有没有在等的 */
 function WhyAndTodo({ brief: b, clusterId, id, now }: { brief: OverviewBrief; clusterId: string; id: string; now: Date }) {
   const { t } = useI18n();
   const c = t.ui.home.now;
@@ -93,6 +94,7 @@ function WhyAndTodo({ brief: b, clusterId, id, now }: { brief: OverviewBrief; cl
   const allowed = can("commands.read");
   const plans = useQuery({ ...plansQuery(clusterId, id), enabled: allowed });
   const waiting = plansWaitingText(allowed ? (plans.data?.plans ?? []).filter((p) => p.status === "proposed") : [], g.todo);
+  const plansUnknown = allowed && notFetched(plans);
   const cause = b.lead?.incident.cause;
   // 没查清的先说最可能的，还差什么在事件页看
   const why = readable && cause?.state === "unclear" && cause.statement ? { text: fill(g.why.likely, { s: cause.statement }), gap: "", dim: false } : causeText({ cause }, !readable, false, t.ui.incidentList);
@@ -108,10 +110,13 @@ function WhyAndTodo({ brief: b, clusterId, id, now }: { brief: OverviewBrief; cl
         {why.text || c.causeNone}
         {readable ? small && <small>{small}</small> : <small>{lock.title}</small>}
       </dd>
-      {(readable || waiting) && (
+      {(readable || waiting || plansUnknown) && (
         <>
           <dt>{c.todo}</dt>
-          <dd>{waiting ? <UiLink className="ed-link" href={`${paths.incident(id)}#incident-plans`}>{waiting}</UiLink> : advice}</dd>
+          <dd>
+            {waiting ? <UiLink className="ed-link" href={`${paths.incident(id)}#incident-plans`}>{waiting}</UiLink> : readable && advice}
+            {plansUnknown && <small><LoadFailed query={plans} line what={t.ui.states.notFetched.plans} /></small>}
+          </dd>
         </>
       )}
     </dl>

@@ -137,7 +137,7 @@ type play struct {
 
 func newPlay(t testing.TB, apps ...*playApp) *play {
 	t.Helper()
-	p := &play{t: t, history: 8, t0: time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC), apps: apps, db: sqlitetest.Open(t), store: memory.NewMemoryStore(1000*time.Hour, 1000*time.Hour, 1000*time.Hour)}
+	p := &play{t: t, history: 8, t0: time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC), apps: apps, db: sqlitetest.Open(t), store: memory.NewMemoryStore(1000*time.Hour, 1000*time.Hour)}
 	repo.Init(p.db, sqlite.NewDialect())
 	if err := p.store.UpdateHeartbeat(playCluster, "test"); err != nil {
 		t.Fatal(err)

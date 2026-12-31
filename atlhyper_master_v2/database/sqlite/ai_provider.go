@@ -95,7 +95,7 @@ func (d *aiProviderDialect) ScanRow(rows *sql.Rows) (*database.AIProvider, error
 		p.UpdatedAt = t
 	}
 	if rolesJSON.Valid && rolesJSON.String != "" {
-		_ = json.Unmarshal([]byte(rolesJSON.String), &p.Roles)
+		p.Roles, _ = listColumn[string](jsonColumn{"ai_providers", p.ID, "roles"}, rolesJSON.String)
 	}
 	if p.Roles == nil {
 		p.Roles = []string{}

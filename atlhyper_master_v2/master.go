@@ -169,7 +169,6 @@ func NewMaster() (*Master, error) {
 
 	// 1. 初始化 Store (数据存储)
 	store := datahub.NewStore(datahub.Config{
-		EventRetention:    cfg.DataHub.EventRetention,
 		HeartbeatExpire:   cfg.DataHub.HeartbeatExpire,
 		SnapshotRetention: cfg.DataHub.SnapshotRetention,
 	})
@@ -551,7 +550,6 @@ func NewMaster() (*Master, error) {
 			AppID:          cfg.GitHub.AppID,
 			AppSlug:        cfg.GitHub.AppSlug,
 			PrivateKeyPath: cfg.GitHub.PrivateKeyPath,
-			CallbackURL:    cfg.GitHub.CallbackURL,
 		})
 		if err != nil {
 			log.Warn("GitHub Client 初始化失败，GitHub 集成不可用", "err", err)

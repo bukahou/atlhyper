@@ -11,18 +11,7 @@ func (s *Service) ClearingOf(clusterID, subjectKey, incidentID string) (since, c
 	if incidentID == "" {
 		return time.Time{}, time.Time{}, false
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, st := range s.states {
-		if st.incidentID != incidentID || st.clusterID != clusterID || st.subject != subjectKey {
-			continue
-		}
-		if st.phase != phaseFiring || st.clearSince.IsZero() || st.exitHold <= 0 {
-			return time.Time{}, time.Time{}, false
-		}
-		return st.clearSince, st.clearSince.Add(st.exitHold), true
-	}
-	return time.Time{}, time.Time{}, false
+	return s.shown.clearingOf(clusterID, subjectKey, incidentID)
 }
 
 // MetricProbeFailures 盯外部探测连续失败次数的指标（恢复的规则与别的指标不同，见 RecoveryHoldOf）
