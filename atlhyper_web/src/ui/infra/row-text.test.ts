@@ -7,7 +7,7 @@ import { rowTroubles, type MachineRow } from "./row-text";
 const now = new Date("2026-12-31T00:20:00Z");
 const row = (over: Partial<MachineRow>): MachineRow => ({
   name: "vm-1", outside: true, role: "", tone: "ok", status: { tone: "ok", code: "ok" }, state: "ok", silentSince: null, lastSeenAt: "2026-12-31T00:19:50Z",
-  gauges: { items: [], absent: [] }, namedVolume: null, tempC: null, issues: [], nic: null, pods: null, scripts: null, containers: null, docker: "off", ...over,
+  gauges: { items: [], absent: [] }, namedVolume: null, health: null, tempC: null, issues: [], nic: null, pods: null, scripts: null, containers: null, docker: "off", ...over,
 });
 const said = (over: Partial<MachineRow>) => rowTroubles(row(over), now, zh).map((x) => `${x.tone} ${x.text}`);
 

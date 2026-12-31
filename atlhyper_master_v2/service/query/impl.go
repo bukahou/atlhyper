@@ -377,5 +377,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.toolView = deps.AIToolView
 	q.AIOpsQuery.errorNames = deps.ErrorGroupNames
 	q.OTelQuery.logGaps, q.OTelQuery.clocks, q.OTelQuery.telemetry, q.OTelQuery.disks = deps.LogGaps, deps.Clocks, deps.Telemetry, deps.Machines.Disks
+	q.OTelQuery.health = deps.Machines.Health
 	return q
 }

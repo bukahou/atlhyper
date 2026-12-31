@@ -141,6 +141,7 @@ func readRow(row *model.MachineRow, v *model.NodeMetricsView) {
 			row.Gauges.Absent = append(row.Gauges.Absent, a)
 		}
 	}
+	row.Health = v.Health.Worst
 	if i := v.NamedVolume; i != nil {
 		row.NamedVolume = &v.Volumes[*i]
 	}
@@ -158,6 +159,9 @@ func rowTone(r *model.MachineRow) model.Tone {
 	tones := []model.Tone{r.Status.Tone}
 	for _, is := range r.Issues {
 		tones = append(tones, model.ToneOfLevel(is.Status))
+	}
+	if r.Health != nil {
+		tones = append(tones, r.Health.Finding.Tone)
 	}
 	if r.NIC != nil {
 		tones = append(tones, r.NIC.Tone)

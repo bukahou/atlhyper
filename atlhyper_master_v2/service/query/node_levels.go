@@ -4,6 +4,7 @@ package query
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master_v2/hosthealth"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
@@ -29,6 +30,11 @@ type DiskForecaster interface {
 	DiskOutlook(clusterID, host string, v *metrics.DiskVolume) model.DiskOutlook
 }
 
+// HealthSource 每块盘的健康、软 RAID、ZFS、内存纠错（hosthealth.Book 满足）
+type HealthSource interface {
+	View(clusterID string, nm *metrics.NodeMetrics, volumes []model.NodeVolume, outside bool) model.HostHealth
+}
+
 // outlookOf 一台机器上各块盘的预测；没接上预测时为 nil
 func outlookOf(f DiskForecaster, clusterID, host string) model.DiskOutlookOf {
 	if f == nil {
@@ -41,6 +47,7 @@ func outlookOf(f DiskForecaster, clusterID, host string) model.DiskOutlookOf {
 func nodeMetricsView(nm *metrics.NodeMetrics, outlook model.DiskOutlookOf) model.NodeMetricsView {
 	un := unavailableSections(nm)
 	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm), NIC: nodeNICView(nm), Volumes: model.NodeVolumesOf(nm, outlook)}
+	view.Health = (*hosthealth.Book)(nil).View("", nm, view.Volumes, false)
 	if i := model.VolumeToName(view.Volumes); i >= 0 {
 		view.NamedVolume = &i
 	}

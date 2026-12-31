@@ -25,10 +25,13 @@ const nicOf = (dropped: boolean): Schemas["NodeNICView"] => ({
 });
 
 /** 各块盘，由主控的代码算（同上） */
-const disksOf = (name: string): Pick<Schemas["NodeMetricsView"], "volumes" | "namedVolume"> => {
+/** 读盘的小程序没有打开 */
+const noHealth: Schemas["HostHealth"] = { reader: { state: "no_data", fix: "enable_chart" }, restUnread: false, tone: "unknown", worst: null, disks: [], arrays: [], pools: [], memory: null };
+
+const disksOf = (name: string): Pick<Schemas["NodeMetricsView"], "volumes" | "namedVolume" | "health"> => {
   const list = volumes[(name in volumes ? name : "node-1") as keyof typeof volumes] as Schemas["NodeVolume"][];
   const named = list.findIndex((v) => !v.primary && (v.tone === "warn" || v.tone === "crit"));
-  return { volumes: list, namedVolume: named < 0 ? null : named };
+  return { volumes: list, namedVolume: named < 0 ? null : named, health: noHealth };
 };
 
 const node = (nodeName: string, cpuPct: number, memPct: number, status: Schemas["ViewStatus"], role = ""): Schemas["NodeMetricsView"] => ({

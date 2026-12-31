@@ -12913,6 +12913,192 @@ export interface components {
             /** @description K8s 节点的指标没取到：没有列出来不等于没有 */
             nodesMissing: boolean;
         };
+        /** @description 一台机器上会坏的东西：每块盘自己记着的健康（SMART），软 RAID、ZFS 的池、内存纠错有的才有 */
+        HostHealth: {
+            reader: components["schemas"]["HealthReader"];
+            /** @description 软 RAID、ZFS、内存纠错这一次没有查到 */
+            restUnread: boolean;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 要点名的那一样 */
+            worst: components["schemas"]["HealthNote"] | null;
+            disks: components["schemas"]["DiskHealth"][];
+            arrays: components["schemas"]["SoftArrayHealth"][];
+            pools: components["schemas"]["PoolHealth"][];
+            /** @description 没有纠错功能的机器为 null */
+            memory: components["schemas"]["MemoryHealth"] | null;
+        };
+        /** @description 每块盘的健康读到没有、怎么才有 */
+        HealthReader: {
+            /** @enum {string} */
+            state: "ok" | "not_installed" | "stopped" | "no_data" | "query_failed" | "old_station" | "not_linux";
+            /** @enum {string} */
+            fix: "" | "rerun_install" | "check_timer" | "enable_chart" | "check_reader" | "update_station";
+        };
+        /** @description 一样不对；known 是从第一次看见就这样，只标在页面上 */
+        HealthFinding: {
+            /** @enum {string} */
+            code: "read_only" | "failing" | "sectors_growing" | "array_inactive" | "array_missing" | "pool_failed" | "pool_degraded" | "memory_uncorrected" | "spare_low" | "wearing_out" | "wear_high" | "memory_corrected" | "sectors_bad";
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /**
+             * Format: double
+             * @description 现在多少
+             */
+            value: number | null;
+            /**
+             * Format: double
+             * @description 原来多少、线在哪
+             */
+            from: number | null;
+            known: boolean;
+        };
+        /** @description 一台机器上最要紧的那一样 */
+        HealthNote: {
+            /** @enum {string} */
+            part: "disk" | "array" | "pool" | "memory";
+            name: string;
+            model: string;
+            finding: components["schemas"]["HealthFinding"];
+            /** @description 另外还有几样东西也要点名 */
+            more: number;
+        };
+        /** @description 寿命；at_least 只说得出至少，estimated 是照这样还能用几天 */
+        DiskWear: {
+            /** @enum {string} */
+            state: "none" | "not_given" | "too_early" | "at_least" | "estimated" | "past";
+            /**
+             * Format: double
+             * @description 用掉百分之几，会超过 100
+             */
+            usedPct: number | null;
+            /**
+             * Format: double
+             * @description 还能用几天
+             */
+            days: number | null;
+            /** Format: double */
+            watchedDays: number;
+        };
+        /** @description 一块盘；没有给的为 null，不是 0 */
+        DiskHealth: {
+            device: string;
+            model: string;
+            /** @description hdd / ssd / nvme */
+            kind: string;
+            /**
+             * Format: int64
+             * @description 一共多大
+             */
+            sizeBytes: number;
+            /** @description 上面挂着的几处，与 volumes 里的 mount 同一个写法 */
+            mounts: string[];
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            findings: components["schemas"]["HealthFinding"][];
+            /**
+             * @description 读不到的是为什么
+             * @enum {string}
+             */
+            unread: "" | "usb" | "network" | "unsupported" | "smart_off" | "refused" | "no_answer" | "power_unknown" | "asleep";
+            /**
+             * Format: date-time
+             * @description 盘是什么时候读的
+             */
+            readAt: string | null;
+            /** @description 沿用上一次读到的 */
+            reused: boolean;
+            wear: components["schemas"]["DiskWear"];
+            /**
+             * Format: double
+             * @description 出厂以来写了多少
+             */
+            writtenBytes: number | null;
+            /**
+             * Format: double
+             * @description 最近一天写了多少
+             */
+            writtenDayBytes: number | null;
+            /**
+             * Format: double
+             * @description 出厂以来读了多少
+             */
+            readBytes: number | null;
+            /**
+             * Format: double
+             * @description 温度
+             */
+            celsius: number | null;
+            /**
+             * Format: int64
+             * @description 换掉了的扇区
+             */
+            reallocated: number | null;
+            /**
+             * Format: int64
+             * @description 读不出、等着换的扇区
+             */
+            pending: number | null;
+            /**
+             * Format: int64
+             * @description 救不回来的
+             */
+            uncorrectable: number | null;
+            /**
+             * Format: double
+             * @description 备用块还剩
+             */
+            spareLeftPct: number | null;
+            /**
+             * Format: double
+             * @description 盘自己定的线
+             */
+            spareLimitPct: number | null;
+            /**
+             * Format: int64
+             * @description 通电多久
+             */
+            powerOnHours: number | null;
+        };
+        /** @description 一组软 RAID */
+        SoftArrayHealth: {
+            name: string;
+            /** @description active / inactive / recovering / resync / check */
+            state: string;
+            active: number;
+            required: number;
+            failed?: number;
+            spare?: number;
+            /** Format: double */
+            syncedPct?: number;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            findings: components["schemas"]["HealthFinding"][];
+        };
+        /** @description ZFS 的一个池 */
+        PoolHealth: {
+            name: string;
+            state: string;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            findings: components["schemas"]["HealthFinding"][];
+        };
+        /** @description 内存纠错，开机以来几次 */
+        MemoryHealth: {
+            /**
+             * Format: int64
+             * @description 纠回来的
+             */
+            corrected: number;
+            /**
+             * Format: int64
+             * @description 纠不回来的
+             */
+            uncorrected: number;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            findings: components["schemas"]["HealthFinding"][];
+        };
         /** @description 一块盘：同一个分区挂在几处只算一块，网络盘不算 */
         NodeVolume: {
             /** @description 用哪个挂载点叫它：有 / 用 /，否则最短的 */
@@ -12977,6 +13163,8 @@ export interface components {
             silentSince: string | null;
             /** Format: date-time */
             lastSeenAt: string | null;
+            /** @description 盘、软 RAID、ZFS、内存里最要紧的那一样；都没有事、没有读数为 null */
+            health: components["schemas"]["HealthNote"] | null;
             /** @description 系统盘之外要注意的那块盘（几块时最要紧的），点名写出来；都没有事、没有读数为 null */
             namedVolume: components["schemas"]["NodeVolume"] | null;
             gauges: components["schemas"]["NodeGauges"];
@@ -13022,6 +13210,8 @@ export interface components {
              * @enum {string}
              */
             diskTone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 盘、软 RAID、ZFS、内存里最要紧的那一样；都没有事、没有读数为 null */
+            health: components["schemas"]["HealthNote"] | null;
             /** @description 系统盘之外要注意的那块盘（几块时最要紧的），点名写出来；都没有事为 null */
             namedVolume: components["schemas"]["NodeVolume"] | null;
             status: components["schemas"]["ViewStatus"];
@@ -15991,6 +16181,7 @@ export interface components {
             primaryDiskIndex: number | null;
             /** @description 各块盘，系统盘在前 */
             volumes: components["schemas"]["NodeVolume"][];
+            health: components["schemas"]["HostHealth"];
             /** @description 系统盘之外要注意的那块盘在 volumes 里的下标（几块时最要紧的），都没有事为 null */
             namedVolume: number | null;
             psi: components["schemas"]["NodePSI"];

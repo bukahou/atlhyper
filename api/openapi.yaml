@@ -25685,6 +25685,113 @@ components:
         nodesMissing:
           type: boolean
           description: K8s 节点的指标没取到：没有列出来不等于没有
+    HostHealth:
+      description: 一台机器上会坏的东西：每块盘自己记着的健康（SMART），软 RAID、ZFS 的池、内存纠错有的才有
+      type: object
+      required: [reader, restUnread, tone, worst, disks, arrays, pools, memory]
+      properties:
+        reader: {$ref: '#/components/schemas/HealthReader'}
+        restUnread: {type: boolean, description: 软 RAID、ZFS、内存纠错这一次没有查到}
+        tone: {type: string, enum: [ok, warn, crit, unknown]}
+        worst: {nullable: true, allOf: [{$ref: '#/components/schemas/HealthNote'}], description: 要点名的那一样}
+        disks: {type: array, items: {$ref: '#/components/schemas/DiskHealth'}}
+        arrays: {type: array, items: {$ref: '#/components/schemas/SoftArrayHealth'}}
+        pools: {type: array, items: {$ref: '#/components/schemas/PoolHealth'}}
+        memory: {nullable: true, allOf: [{$ref: '#/components/schemas/MemoryHealth'}], description: 没有纠错功能的机器为 null}
+    HealthReader:
+      description: 每块盘的健康读到没有、怎么才有
+      type: object
+      required: [state, fix]
+      properties:
+        state: {type: string, enum: [ok, not_installed, stopped, no_data, query_failed, old_station, not_linux]}
+        fix: {type: string, enum: ['', rerun_install, check_timer, enable_chart, check_reader, update_station]}
+    HealthFinding:
+      description: 一样不对；known 是从第一次看见就这样，只标在页面上
+      type: object
+      required: [code, tone, value, from, known]
+      properties:
+        code: {type: string, enum: [read_only, failing, sectors_growing, array_inactive, array_missing, pool_failed, pool_degraded, memory_uncorrected, spare_low, wearing_out, wear_high, memory_corrected, sectors_bad]}
+        tone: {type: string, enum: [ok, warn, crit, unknown]}
+        value: {type: number, format: double, nullable: true, description: 现在多少}
+        from: {type: number, format: double, nullable: true, description: 原来多少、线在哪}
+        known: {type: boolean}
+    HealthNote:
+      description: 一台机器上最要紧的那一样
+      type: object
+      required: [part, name, model, finding, more]
+      properties:
+        part: {type: string, enum: [disk, array, pool, memory]}
+        name: {type: string}
+        model: {type: string}
+        finding: {$ref: '#/components/schemas/HealthFinding'}
+        more: {type: integer, description: 另外还有几样东西也要点名}
+    DiskWear:
+      description: 寿命；at_least 只说得出至少，estimated 是照这样还能用几天
+      type: object
+      required: [state, usedPct, days, watchedDays]
+      properties:
+        state: {type: string, enum: [none, not_given, too_early, at_least, estimated, past]}
+        usedPct: {type: number, format: double, nullable: true, description: 用掉百分之几，会超过 100}
+        days: {type: number, format: double, nullable: true, description: 还能用几天}
+        watchedDays: {type: number, format: double}
+    DiskHealth:
+      description: 一块盘；没有给的为 null，不是 0
+      type: object
+      required: [device, model, kind, sizeBytes, mounts, tone, findings, unread, readAt, reused, wear, writtenBytes, writtenDayBytes, readBytes, celsius, reallocated, pending, uncorrectable, spareLeftPct, spareLimitPct, powerOnHours]
+      properties:
+        device: {type: string}
+        model: {type: string}
+        kind: {type: string, description: hdd / ssd / nvme}
+        sizeBytes: {type: integer, format: int64, description: 一共多大}
+        mounts: {type: array, items: {type: string}, description: 上面挂着的几处，与 volumes 里的 mount 同一个写法}
+        tone: {type: string, enum: [ok, warn, crit, unknown]}
+        findings: {type: array, items: {$ref: '#/components/schemas/HealthFinding'}}
+        unread: {type: string, enum: ['', usb, network, unsupported, smart_off, refused, no_answer, power_unknown, asleep], description: 读不到的是为什么}
+        readAt: {type: string, format: date-time, nullable: true, description: 盘是什么时候读的}
+        reused: {type: boolean, description: 沿用上一次读到的}
+        wear: {$ref: '#/components/schemas/DiskWear'}
+        writtenBytes: {type: number, format: double, nullable: true, description: 出厂以来写了多少}
+        writtenDayBytes: {type: number, format: double, nullable: true, description: 最近一天写了多少}
+        readBytes: {type: number, format: double, nullable: true, description: 出厂以来读了多少}
+        celsius: {type: number, format: double, nullable: true, description: 温度}
+        reallocated: {type: integer, format: int64, nullable: true, description: 换掉了的扇区}
+        pending: {type: integer, format: int64, nullable: true, description: 读不出、等着换的扇区}
+        uncorrectable: {type: integer, format: int64, nullable: true, description: 救不回来的}
+        spareLeftPct: {type: number, format: double, nullable: true, description: 备用块还剩}
+        spareLimitPct: {type: number, format: double, nullable: true, description: 盘自己定的线}
+        powerOnHours: {type: integer, format: int64, nullable: true, description: 通电多久}
+    SoftArrayHealth:
+      description: 一组软 RAID
+      type: object
+      required: [name, state, active, required, tone, findings]
+      properties:
+        name: {type: string}
+        state: {type: string, description: active / inactive / recovering / resync / check}
+        active: {type: integer}
+        required: {type: integer}
+        failed: {type: integer}
+        spare: {type: integer}
+        syncedPct: {type: number, format: double}
+        tone: {type: string, enum: [ok, warn, crit, unknown]}
+        findings: {type: array, items: {$ref: '#/components/schemas/HealthFinding'}}
+    PoolHealth:
+      description: ZFS 的一个池
+      type: object
+      required: [name, state, tone, findings]
+      properties:
+        name: {type: string}
+        state: {type: string}
+        tone: {type: string, enum: [ok, warn, crit, unknown]}
+        findings: {type: array, items: {$ref: '#/components/schemas/HealthFinding'}}
+    MemoryHealth:
+      description: 内存纠错，开机以来几次
+      type: object
+      required: [corrected, uncorrected, tone, findings]
+      properties:
+        corrected: {type: integer, format: int64, description: 纠回来的}
+        uncorrected: {type: integer, format: int64, description: 纠不回来的}
+        tone: {type: string, enum: [ok, warn, crit, unknown]}
+        findings: {type: array, items: {$ref: '#/components/schemas/HealthFinding'}}
     NodeVolume:
       type: object
       additionalProperties: false
@@ -25721,7 +25828,7 @@ components:
     MachineRow:
       type: object
       additionalProperties: false
-      required: [name, outside, role, tone, status, state, silentSince, lastSeenAt, gauges, namedVolume, tempC, issues, nic, pods, scripts, containers, docker]
+      required: [name, outside, role, tone, status, state, silentSince, lastSeenAt, gauges, namedVolume, health, tempC, issues, nic, pods, scripts, containers, docker]
       properties:
         name:
           type: string
@@ -25749,6 +25856,11 @@ components:
           type: string
           format: date-time
           nullable: true
+        health:
+          description: 盘、软 RAID、ZFS、内存里最要紧的那一样；都没有事、没有读数为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/HealthNote'
         namedVolume:
           description: 系统盘之外要注意的那块盘（几块时最要紧的），点名写出来；都没有事、没有读数为 null
           nullable: true
@@ -25813,7 +25925,7 @@ components:
     HomeMachine:
       type: object
       additionalProperties: false
-      required: [name, outside, cpuPending, cpuPct, memoryPct, diskPct, diskTone, namedVolume, status, state, silentSince]
+      required: [name, outside, cpuPending, cpuPct, memoryPct, diskPct, diskTone, namedVolume, health, status, state, silentSince]
       properties:
         name:
           type: string
@@ -25837,6 +25949,11 @@ components:
           type: string
           enum: [ok, warn, crit, unknown]
           description: 系统盘的颜色；没有读数、没有声音的为 unknown
+        health:
+          description: 盘、软 RAID、ZFS、内存里最要紧的那一样；都没有事、没有读数为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/HealthNote'
         namedVolume:
           description: 系统盘之外要注意的那块盘（几块时最要紧的），点名写出来；都没有事为 null
           nullable: true
@@ -32000,6 +32117,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NodeVolume'
+        health:
+          $ref: '#/components/schemas/HostHealth'
         namedVolume:
           description: 系统盘之外要注意的那块盘在 volumes 里的下标（几块时最要紧的），都没有事为 null
           nullable: true
@@ -32059,6 +32178,7 @@ components:
       - nodeName
       - primaryDiskIndex
       - volumes
+      - health
       - namedVolume
       - psi
       - softnet
