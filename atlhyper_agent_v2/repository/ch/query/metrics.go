@@ -36,6 +36,9 @@ type metricsRepository struct {
 
 	// 各盘的刷写（metrics_disk_flush.go），所有节点共用一次查询
 	flushes diskFlushes
+
+	// 盘的健康、软 RAID、ZFS、内存纠错（metrics_host_health.go），所有节点共用一次查询
+	healths hostHealths
 }
 
 // hostIDsTTL 主机标识缓存的有效期。标识只随 Collector 配置变化，全节点采集每轮也会刷新。

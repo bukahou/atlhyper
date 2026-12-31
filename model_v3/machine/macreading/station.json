@@ -110,6 +110,9 @@
     "fans": [],
     "cooling": []
   },
+  "health": {
+    "reader": "no_data"
+  },
   "pending": [
     "psi",
     "vmstat"
