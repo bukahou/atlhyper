@@ -1,8 +1,10 @@
 package model
 
 import (
+	"slices"
 	"time"
 
+	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/middleware"
 )
 
@@ -20,6 +22,17 @@ type MiddlewareCurve struct {
 	Role   string            `json:"role"`
 	Key    string            `json:"key"`
 	Points []TimeSeriesPoint `json:"points"`
+}
+
+// HistoryParams 问 Station 要这一套各实例最近 window 的曲线；同一个 Pod 里的几个实例只问一次
+func (s *MiddlewareSystem) HistoryParams(window time.Duration) command.QueryMetricsParams {
+	params := command.QueryMetricsParams{SubAction: command.MetricsMiddlewareHistory, Namespace: s.Namespace, Since: window.String()}
+	for i := range s.Instances {
+		if pod := s.Instances[i].Pod; !slices.Contains(params.Pods, pod) {
+			params.Pods = append(params.Pods, pod)
+		}
+	}
+	return params
 }
 
 // MiddlewareCurvesOf 按清单里实例的先后（主在前）排，整套的在最前

@@ -51,13 +51,7 @@ func (h *MiddlewareHistoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 	end := time.Now().UTC()
 	out := model.MiddlewareHistory{ID: id, Start: end.Add(-time.Duration(minutes) * time.Minute).Format(time.RFC3339), End: end.Format(time.RFC3339), Curves: []model.MiddlewareCurve{}}
 	if len(system.Instances) > 0 { // 只从链路里看到的没有自己的数，不去问
-		params := command.QueryMetricsParams{SubAction: command.MetricsMiddlewareHistory, Namespace: system.Namespace, Since: (time.Duration(minutes) * time.Minute).String()}
-		for _, i := range system.Instances {
-			if !slices.Contains(params.Pods, i.Pod) {
-				params.Pods = append(params.Pods, i.Pod)
-			}
-		}
-		raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryMetrics, params, cacheTTLForMinutes(minutes))
+		raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryMetrics, system.HistoryParams(time.Duration(minutes)*time.Minute), cacheTTLForMinutes(minutes))
 		if err != nil {
 			writeQueryError(w, err)
 			return

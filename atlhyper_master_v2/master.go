@@ -599,7 +599,7 @@ func NewMaster() (*Master, error) {
 		SLOView:  svc,
 		Errors:   errorGroups,
 		Capacity: capacitySvc,
-		Nodes:    svc, Machines: svc, Platform: platformHealth, Environment: environmentCheck,
+		Nodes:    svc, Machines: svc, Middleware: svc, Platform: platformHealth, Environment: environmentCheck,
 		Services: svc, ServiceHours: hourStats,
 		Incidents:         svc,
 		IncidentsOverview: svc,

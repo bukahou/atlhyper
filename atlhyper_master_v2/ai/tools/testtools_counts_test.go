@@ -17,6 +17,7 @@ var hiddenNamedCalls = map[string]string{
 	"get_event_history/pod":   `{"namespace":"` + hiddenNS + `","involved_name":"tool-a"}`,
 	"query_errors":            `{"action":"list","namespace":"` + hiddenNS + `"}`,
 	"query_cluster/get_event": `{"action":"get_events","kind":"Event","namespace":"` + hiddenNS + `"}`,
+	"query_middleware":        `{"name":"redis/` + hiddenNS + `/tool-a"}`,
 	"list_changes":            `{"entity":"` + hiddenNS + `/deployment/tool-a"}`,
 }
 
