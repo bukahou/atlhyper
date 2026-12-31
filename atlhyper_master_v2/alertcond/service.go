@@ -38,6 +38,7 @@ type Service struct {
 	gate       DetectorGate                // 两项自带检测的开关；nil = 自带检测不开事件
 	agents     AgentLister                 // 自带检测看哪些集群的路由
 	machines   MachineSource               // 可选：不在 K8s 里的机器
+	disks      DiskSource                  // 可选：各台节点与机器的盘
 	expected   aiops.ExpectedInterruptions // 计划内的中断；nil = 一律按正常故障
 
 	ctx    context.Context

@@ -19,8 +19,8 @@ const coGroupRestoreSince = 2 * time.Duration(max(model.CoGroupWindowSeconds, mo
 // ruleOfTransition 开立这起事件的检测（自带检测 / 告警条件）；系统自己发现的为空串
 func ruleOfTransition(t aiops.IncidentTransition) string {
 	switch {
-	case t.Detector != nil && aiops.IsOutsideDetector(t.Detector.Key):
-		return "" // 几台一起停的在检测里已经合成一起；机器上的脚本各是各的事
+	case t.Detector != nil && aiops.IsMachineDetector(t.Detector.Key):
+		return "" // 几台一起停的在检测里已经合成一起；机器上的脚本、盘各是各的事
 	case t.Detector != nil:
 		return cogroup.RuleOf(database.IncidentSourceDetector, "", t.Detector.Key)
 	case t.Condition != nil:

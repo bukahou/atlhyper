@@ -48,6 +48,10 @@ func withSilentMachines(details map[string]string, d *aiops.DetectorTrigger) {
 // withMachineItem 机器上的一样东西：哪台机器、哪一个；脚本失败了的写退出码（标题按它写）
 func withMachineItem(details map[string]string, d *aiops.DetectorTrigger) {
 	machine, item := aiops.SplitMachineItem(d.Target)
+	if v := d.DiskOf(); v != nil {
+		details[alert.DetailDiskHost], details[alert.DetailDiskMount] = v.Host, v.Mount
+		return
+	}
 	if d.ContainerOf() != nil {
 		details[alert.DetailStoppedOn], details[alert.DetailStoppedContainer] = machine, item
 		return

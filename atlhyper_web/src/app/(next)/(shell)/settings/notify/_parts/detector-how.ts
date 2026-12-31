@@ -94,6 +94,14 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
       return fill(b.how.machine_script_late, { n: p.scriptRuns ?? 0, min: span(p.scriptGraceMinSeconds ?? 0), max: span(p.scriptGraceMaxSeconds ?? 0) });
     case "machine_container_stopped":
       return fill(b.how.machine_container_stopped, { gone: span(p.containerGoneSeconds ?? 0), compose: span(p.containerComposeRanSeconds ?? 0), other: span(p.containerRanSeconds ?? 0) });
+    case "disk_filling":
+      return fill(b.how.disk_filling, {
+        warnDays: p.diskFillWarnDays ?? 0,
+        critDays: p.diskFillCritDays ?? 0,
+        warnLeft: p.diskFillWarnLeftPercent ?? 0,
+        critLeft: p.diskFillCritLeftPercent ?? 0,
+        system: p.diskFillSystemPercent ?? 0,
+      });
     case "probe_unreachable":
       return fill(b.how.probe_unreachable, { n: p.failAfter ?? 0, d: span(p.probeIntervalSeconds ?? 0), r: span(p.recoverSeconds ?? 0) });
     case "cert_expiring":

@@ -64,6 +64,8 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 		model.DetectorContainerStopped: {ContainerGoneSeconds: int(containers.GoneAfter.Seconds()), ContainerComposeRanSeconds: int(containers.ComposeRan.Seconds()), ContainerRanSeconds: int(containers.OtherRan.Seconds())},
 		model.DetectorProbeUnreachable: {FailAfter: probe.DefaultFail, ProbeIntervalSeconds: probe.DefaultInterval, RecoverSeconds: model.ProbeRecoverSeconds},
 		model.DetectorCertExpiring:     {CertWarnDays: model.ProbeCertWarnDays, CertRenewLookbackDays: model.ProbeCertRenewLookbackDays},
+		model.DetectorDiskFilling: {DiskFillWarnDays: model.DataDiskWarnDays, DiskFillCritDays: model.DataDiskCritDays, DiskFillWarnLeftPercent: model.DataDiskWarnLeftPct,
+			DiskFillCritLeftPercent: model.DataDiskCritLeftPct, DiskFillSystemPercent: model.ResourceCritPct},
 		model.DetectorPlatformHealth: {
 			PlatformIntervalSeconds: int(cluster.PlatformCheckInterval.Seconds()), PlatformBadRounds: cluster.PlatformBadRounds, PlatformSlowMs: cluster.PlatformSlowMs,
 			DiskWriteHighMs: model.DiskWriteHighMs, DiskWriteHighSeconds: int(model.DiskWriteHighFor.Seconds()),

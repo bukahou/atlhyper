@@ -31,6 +31,8 @@ type IncidentWhat struct {
 	Script *ScriptTrouble `json:"script,omitempty"`
 	// Container 停了、没有再起来的是哪台机器上的哪个容器；别的事不带
 	Container *ContainerTrouble `json:"machineContainer,omitempty"`
+	// Disk 快满了的是哪台机器上的哪块盘；别的事没有
+	Disk *DiskTrouble `json:"disk,omitempty"`
 	// Condition 告警条件过的线；其余与看的人没有权限看条件的为 null
 	Condition *WhatCondition `json:"condition"`
 	// Days 证书还剩几天；其余为 0
@@ -64,9 +66,11 @@ const (
 	WhatScriptLate    = "script_late"    // 外面的机器上的脚本没按时跑
 	// WhatContainerStopped 外面的机器上的容器停了、没有再起来
 	WhatContainerStopped = "machine_container_stopped"
-	WhatConditionLine    = "condition"     // 告警条件过线
-	WhatSignal           = "signal"        // 其余：写是哪一类信号与原因
-	WhatNoOwnSignal      = "no_own_signal" // 自己没有异常，是依赖的对象带的
+	// WhatDiskFilling 一台节点或机器上的一块盘快满了
+	WhatDiskFilling   = "disk_filling"
+	WhatConditionLine = "condition"     // 告警条件过线
+	WhatSignal        = "signal"        // 其余：写是哪一类信号与原因
+	WhatNoOwnSignal   = "no_own_signal" // 自己没有异常，是依赖的对象带的
 )
 
 // WhatNumber 现在多少、平时多少

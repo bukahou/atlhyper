@@ -191,7 +191,7 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 			st = &condState{clusterID: it.clusterID, detector: &aiops.DetectorTrigger{Key: string(it.spec.key), Target: it.host}}
 			s.states[id] = st
 		}
-		st.severity = it.spec.severity
+		before, raised := st.raise(it)
 		var v verdict
 		if it.item != nil {
 			v = it.item.verdict(it.host)
@@ -223,10 +223,15 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		}
 		c := &model.AlertCondition{ID: id, ClusterID: it.clusterID, Source: model.ConditionSourceProbe,
 			Target: model.ConditionTarget{Kind: model.ConditionTargetHost, Name: it.host}, Metric: it.spec.metric,
-			Severity: it.spec.severity, Enabled: it.routed}
+			Severity: st.severity, Enabled: it.routed}
 		s.refreshExpected(st)
 		st.hostGone = hosts.ended(st)
 		emits, drop := st.step(now, c, v, nil, hosts.lookup(st, id, c, v, now), s.planFor(ctx, st, c, now))
+		if raised && len(emits) == 0 && st.phase == phaseFiring {
+			up := st.emit(aiops.TransitionSeverityRaised, now, c, v, nil)
+			up.transition.PreviousSeverity = before
+			emits = []emit{up}
+		}
 		out = append(out, emits...)
 		if drop {
 			delete(s.states, id)
@@ -238,6 +243,23 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		kept = append(kept, id)
 	}
 	return out, kept, rest
+}
+
+// raise 这一轮多重：照那一项检测的，那样东西自己说得出时按它的。开着的一起只升不降；升了一档 raised 为真，before 是原来的
+func (st *condState) raise(it builtinItem) (before string, raised bool) {
+	now := it.spec.severity
+	if it.item != nil && it.item.now != nil && it.item.now.Severity != "" {
+		now = it.item.now.Severity
+	}
+	if st.phase == phaseIdle || st.severity == "" {
+		st.severity = now
+		return "", false
+	}
+	if before = st.severity; severity.AtLeast(before, now) {
+		return before, false
+	}
+	st.severity = now
+	return before, true
 }
 
 // entryExcused 从外面连着 failures 次打不开，是不是应该的：背后的服务全被人缩到了 0，或按人认下的错误率碰巧也会连着这么多次。
@@ -271,6 +293,8 @@ func detectorSignalDetail(key string, value int) string {
 		return "自带检测「脚本没按时跑」：过了该跑的时刻还没有跑"
 	case model.DetectorContainerStopped:
 		return "自带检测「容器停了」：停下来之后没有再起来"
+	case model.DetectorDiskFilling:
+		return "自带检测「盘快满了」：用到 " + strconv.Itoa(value) + "%"
 	case model.DetectorCertExpiring:
 		return "自带检测「证书快到期」：证书还剩 " + strconv.Itoa(value) + " 天，没有续期的迹象"
 	}
