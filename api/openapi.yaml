@@ -26197,7 +26197,7 @@ components:
     ServiceOperation:
       type: object
       additionalProperties: false
-      required: [name, requests, failed, rps, errorPct, p50Ms, p95Ms, p99Ms]
+      required: [name, requests, failed, rps, errorPct, p50Ms, p95Ms, p99Ms, fewRequests]
       properties:
         name:
           type: string
@@ -26205,6 +26205,9 @@ components:
           type: integer
           format: int64
           description: 几次；开着采样的服务按比例折算过
+        fewRequests:
+          type: boolean
+          description: 收到的请求太少，P95 差不多就是最慢的那一两个：不参与「最慢的接口」，排在后面
         failed:
           type: integer
           format: int64

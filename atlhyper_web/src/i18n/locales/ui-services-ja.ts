@@ -166,7 +166,7 @@ export const servicesJa: typeof servicesZh = {
       unresolved: "ほかに、どのサービスか特定できない宛先が {peers} 個あります（{calls} 回、エラー {err}%）。上には含めていません。",
       truncated: "呼び出し関係が多いため、今回は呼び出し回数の多いものだけを取得しました。",
     },
-    operations: { title: "エンドポイント", count: "{count} 個 · P95 の遅い順", all: "全 {count} 個", slowest: "遅いもの", failing: "失敗の多いもの", name: "エンドポイント", requests: "回数", failed: "失敗回数", empty: "この期間にエンドポイントのデータはありません。" },
+    operations: { title: "エンドポイント", count: "{count} 個 · P95 の遅い順", few: "{n} 回だけ", fewWhy: "リクエストが少なすぎて、P95 はほぼ最も遅い 1、2 回そのものなので、後ろに並べています", all: "全 {count} 個", slowest: "遅いもの", failing: "失敗の多いもの", name: "エンドポイント", requests: "回数", failed: "失敗回数", empty: "この期間にエンドポイントのデータはありません。" },
     events: { title: "K8s イベント", all: "すべての K8s イベント", empty: "このサービスのイベントは今はありません。", noWorkload: "このサービスのワークロードを特定できないため、イベントを取得できません。" },
     changes: "最近の変更",
     changesWindow: "直近 30 日",

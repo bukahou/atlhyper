@@ -83,6 +83,8 @@ test("认不出工作负载、没有调用关系：这几块不出现，不写�
   backend.on("GET /api/v2/observe/services/{namespace}/{name}", { ...checkoutDetail, workload: null, callers: [], callees: [], entryHosts: [], failingOperations: [] });
   await app.open(page);
   await expect(p.getByRole("table", { name: s.operations.slowest })).toBeVisible();
+  const slowest = p.getByRole("table", { name: s.operations.slowest }).getByRole("row");
+  await expect(slowest.last()).toContainText(fill(s.operations.few, { n: 1 })); // 只请求过一次的排在后面、写明只有几次
   for (const title of [s.calls.title, s.changes]) await expect(p.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
   await expect(p.getByText(t.ui.podSeries.cpu)).toHaveCount(0);
   await expect(p.getByText(s.operations.failing)).toHaveCount(0);

@@ -13070,6 +13070,8 @@ export interface components {
              * @description 几次；开着采样的服务按比例折算过
              */
             requests: number;
+            /** @description 收到的请求太少，P95 差不多就是最慢的那一两个：不参与「最慢的接口」，排在后面 */
+            fewRequests: boolean;
             /**
              * Format: int64
              * @description 其中失败的几次
