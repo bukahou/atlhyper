@@ -20,6 +20,9 @@ const programSecret = "s3cretPassw0rd"
 // whoUses 吃 CPU 的脚本写着脚本的文件名，写盘的写着服务的名字；命令行里别的参数没有送出来。
 // 同一台上的 K8s 节点看得到 k3s，Pod 只有合起来的一行
 func (m *outsideMachine) whoUses(t *testing.T) {
+	if m.id == "" {
+		t.Fatal("这台还没有登记：只挑这一步跑时，前面的「登记」与「照页面给的命令装上」也要挑上")
+	}
 	shell(t, `sudo mkdir -p /opt/shop && printf 'import time\nend = time.time() + 400\nwhile time.time() < end: pass\n' | sudo tee /opt/shop/shop-report.py >/dev/null
 		sudo systemd-run --quiet --collect --unit=shop-night --property=Nice=10 sh -c 'python3 /opt/shop/shop-report.py --password `+programSecret+`; true'
 		sudo systemd-run --quiet --collect --unit=shop-writer --property=RuntimeMaxSec=400 sh -c 'while :; do dd if=/dev/zero of=/var/tmp/shop-writer bs=1M count=32 conv=fsync 2>/dev/null; sleep 2; done'`)

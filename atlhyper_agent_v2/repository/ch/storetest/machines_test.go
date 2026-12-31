@@ -406,9 +406,14 @@ func programSamples(at time.Time) []object {
 func checkPrograms(t *testing.T, repo repository.MetricsQueryRepository) {
 	t.Helper()
 	for _, name := range []string{machineOnce, machineTwice} { // 送过两遍的也一样
-		usage, err := repo.ProgramUsage(context.Background(), machine.HostID(name), time.Now().Add(-time.Hour), time.Now())
+		// 正好一小时：CPU 与别的几样一格不一样宽（多出一点点就都换成更宽的那一档）
+		now := time.Now()
+		usage, err := repo.ProgramUsage(context.Background(), machine.HostID(name), now.Add(-time.Hour), now)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if len(usage.Lists) < 2 || usage.Lists[0].StepSeconds == usage.Lists[1].StepSeconds {
+			t.Fatalf("%s：要两种不一样宽的格子一起查：%+v", name, usage.Lists)
 		}
 		text := ""
 		for _, list := range usage.Lists {

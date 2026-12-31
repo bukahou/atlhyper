@@ -34,7 +34,7 @@ func programStep(window, every time.Duration) int {
 	return programSteps[len(programSteps)-1]
 }
 
-// programUsageQuery 各行每格的和、读过几次；读写换成每秒
+// programUsageQuery 各行每格的和、读过几次；读写换成每秒。间隔要是常量：两种宽度各写一遍，不写成 toIntervalSecond(if(…))
 func programUsageQuery(cpuStep, restStep int) string {
 	from := func(table, value string, names ...string) string {
 		return fmt.Sprintf(`
@@ -44,7 +44,7 @@ func programUsageQuery(cpuStep, restStep int) string {
 	}
 	return fmt.Sprintf(`
 		SELECT metric, a['%s'] AS direction, a['%s'] AS kind, a['%s'] AS unit, a['%s'] AS program, a['%s'] AS container,
-		       toStartOfInterval(t, toIntervalSecond(if(metric = '%s', %d, %d))) AS ts, sum(value) AS value, count() AS times
+		       if(metric = '%s', toStartOfInterval(t, toIntervalSecond(%d)), toStartOfInterval(t, toIntervalSecond(%d))) AS ts, sum(value) AS value, count() AS times
 		FROM (%s
 			UNION ALL%s
 		)
