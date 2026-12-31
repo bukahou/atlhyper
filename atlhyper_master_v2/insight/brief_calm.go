@@ -112,8 +112,8 @@ func scopePhrases(in calmInput, telemetry model.SignalFreshnessItem, learning bo
 	case odd > 0:
 		params["count"] = odd
 		code = CodeBriefScopeExcept
-	case len(but) > 0:
-		code = CodeBriefScopeBut
+	case len(but) > 0: // 先说是哪几个，再说「其余的都和平时一样」：不让人往下找
+		return append(but, model.NewPhrase(CodeBriefScopeBut, params))
 	}
 	return append([]model.Phrase{model.NewPhrase(code, params)}, but...)
 }

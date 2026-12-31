@@ -42,7 +42,7 @@ export const releaseCodesEn: typeof releaseCodesZh = {
   "watch.release_slower_usual": "Slower since the {at} release: P99 reached {afterMs}, usually {usualMs} at most, not enough to alert",
   "watch.release_gone": "Almost no requests since the {at} release: {afterPerMin} per minute, down from {beforePerMin}. Check whether the new version can receive requests",
   "watch.release_errors": "More errors since the {at} release: the error rate reached {afterPct}%, usually {usualPct}% at most, not enough to alert",
-  "brief.scope_but": "{services} {services|service|services}, {hosts} public {hosts|domain|domains} and {nodes} {nodes|node|nodes} look as usual, except for the following.",
+  "brief.scope_but": "Everything else looks as usual, across {services} {services|service|services}, {hosts} public {hosts|domain|domains} and {nodes} {nodes|node|nodes}.",
   "brief.release_slower": "{name} got slower after a release, see below.",
   "brief.release_gone": "{name} has had almost no requests since a release, see below.",
   "brief.release_errors": "{name} has had more errors since a release, see below.",

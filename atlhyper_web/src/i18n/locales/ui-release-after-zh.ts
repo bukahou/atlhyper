@@ -56,7 +56,7 @@ export const releaseCodesZh = {
   "watch.release_slower_usual": "{at} 发布后变慢了：P99 到了 {afterMs}，平时最多 {usualMs}，还没到报警的程度",
   "watch.release_gone": "{at} 发布后请求几乎没了：每分钟从 {beforePerMin} 个变成 {afterPerMin} 个，看新版接不接得到请求",
   "watch.release_errors": "{at} 发布后错误变多了：错误率到了 {afterPct}%，平时最多 {usualPct}%，还没到报警的程度",
-  "brief.scope_but": "{services} 个服务、{hosts} 个对外网址、{nodes} 台节点，除了下面说的都和平时一样。",
+  "brief.scope_but": "其余的都和平时一样，一共看着 {services} 个服务、{hosts} 个对外网址、{nodes} 台节点。",
   "brief.release_slower": "{name} 发布后变慢了，见下面。",
   "brief.release_gone": "{name} 发布后请求几乎没了，见下面。",
   "brief.release_errors": "{name} 发布后错误变多了，见下面。",
