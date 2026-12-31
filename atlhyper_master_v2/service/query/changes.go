@@ -299,7 +299,7 @@ func eventItem(e database.ChangeEvent, withActor bool, now time.Time) model.Chan
 		item.Detail = json.RawMessage("{}")
 	}
 	if item.Kind == changes.KindRollout {
-		item.Version = changes.VersionOf(item.Detail)
+		changes.SetVersions(&item)
 		item.Check = releaseCheckOf(e)
 		item.After = releasecompare.AfterOf([]model.ChangeItem{item}, now)
 	}

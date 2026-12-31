@@ -4821,12 +4821,20 @@ export interface components {
             /** @description Argo 应用；不是 Argo 同步的是命名空间 */
             app: string;
             version: components["schemas"]["ChangeVersion"];
+            /** @description 只换了 sidecar 的镜像、而且都是同一个时：是哪个容器（版本是它的，不是应用的）；否则为空串 */
+            container: string;
             /** @description 工作负载的名字，几个共有的开头不写（shop-web、shop-api → web、api） */
             components: string[];
         };
         /** @description 换镜像的前后两版：标签（两版都带提交号时去掉共有的开头，如 dev-2d63177 → 2d63177），没有标签时是摘要的前 12 位 */
         ChangeVersion: {
             /** @description 几个组件从不同的版本换过来时为空串 */
+            from: string;
+            to: string;
+        };
+        /** @description 主容器没换镜像、只有一个 sidecar 换了时：是哪个容器、从哪版到哪版（写法同 ChangeVersion） */
+        ChangeSidecarVersion: {
+            container: string;
             from: string;
             to: string;
         };
@@ -4839,6 +4847,8 @@ export interface components {
             detail: components["schemas"]["ChangeDetail"];
             /** @description 只在 rollout：换了镜像时的前后两版；没换镜像、只换了镜像仓库时不给 */
             version?: components["schemas"]["ChangeVersion"];
+            /** @description 只在 rollout：主容器没换镜像、只有一个 sidecar 换了时才给（那时没有 version） */
+            sidecarVersion?: components["schemas"]["ChangeSidecarVersion"];
             /** @description 只在 rollout：这一条之后有没有变差；以前没算过的、背后没有看得到请求的服务时不给 */
             after?: components["schemas"]["ReleaseAfter"];
             /** @description 操作人（经 AtlHyper 下发的人、Argo 手动同步时 Argo 记下的发起人；设置的修改要 audit.read）；认不出、或调用方无权看时为空串 */

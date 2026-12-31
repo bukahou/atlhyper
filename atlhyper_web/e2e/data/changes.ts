@@ -42,7 +42,7 @@ export const releaseRow = (minutesAgo: number, names: string[], from: string, to
     const detail = { images: [{ container: name, from: image(name, `dev-${from}`), to: image(name, `dev-${to}`) }], argoApp: "shop-dev", argoRevision: "0000002", argoAutomated: true };
     return { id: `rel-${to}-${name}`, at: ago((minutesAgo + i) * MINUTE), kind: "rollout", entity: workload("deployment", "shop-dev", `shop-${name}`), detail, version: { from, to }, actor: "", source: "k8s", origin: "argocd" };
   });
-  return { id: items[0].id, at: items[0].at, items, release: { app: "shop-dev", version: { from, to }, components: [...names].sort() }, ...(after ? { after } : {}) };
+  return { id: items[0].id, at: items[0].at, items, release: { app: "shop-dev", version: { from, to }, container: "", components: [...names].sort() }, ...(after ? { after } : {}) };
 };
 
 type AfterPart = NonNullable<Row["after"]>["parts"][number];

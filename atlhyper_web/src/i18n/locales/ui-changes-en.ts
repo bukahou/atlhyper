@@ -9,6 +9,7 @@ export const changeEn: (typeof resourcesZh)["change"] = {
   rollout: "Release",
   rolloutVersion: "Release {from} → {to}",
   rolloutTo: "Release {to}",
+  rolloutSidecar: "in container {container}",
   rolloutAlso: "{n} other {n|setting|settings} changed",
   listSeparator: ", ",
   image: "{container} image changed from {from} to {to}",

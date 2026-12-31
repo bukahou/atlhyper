@@ -11472,13 +11472,16 @@ components:
       type: object
       additionalProperties: false
       description: 几个组件合成一行时才有：同一个应用的几个组件 10 分钟内换到同一个版本
-      required: [app, version, components]
+      required: [app, version, container, components]
       properties:
         app:
           type: string
           description: Argo 应用；不是 Argo 同步的是命名空间
         version:
           $ref: '#/components/schemas/ChangeVersion'
+        container:
+          type: string
+          description: 只换了 sidecar 的镜像、而且都是同一个时：是哪个容器（版本是它的，不是应用的）；否则为空串
         components:
           type: array
           description: 工作负载的名字，几个共有的开头不写（shop-web、shop-api → web、api）
@@ -11493,6 +11496,18 @@ components:
         from:
           type: string
           description: 几个组件从不同的版本换过来时为空串
+        to:
+          type: string
+    ChangeSidecarVersion:
+      type: object
+      additionalProperties: false
+      description: 主容器没换镜像、只有一个 sidecar 换了时：是哪个容器、从哪版到哪版（写法同 ChangeVersion）
+      required: [container, from, to]
+      properties:
+        container:
+          type: string
+        from:
+          type: string
         to:
           type: string
     ChangeItem:
@@ -11522,6 +11537,9 @@ components:
         version:
           description: 只在 rollout：换了镜像时的前后两版；没换镜像、只换了镜像仓库时不给
           allOf: [{$ref: '#/components/schemas/ChangeVersion'}]
+        sidecarVersion:
+          description: 只在 rollout：主容器没换镜像、只有一个 sidecar 换了时才给（那时没有 version）
+          allOf: [{$ref: '#/components/schemas/ChangeSidecarVersion'}]
         after:
           description: 只在 rollout：这一条之后有没有变差；以前没算过的、背后没有看得到请求的服务时不给
           allOf: [{$ref: '#/components/schemas/ReleaseAfter'}]

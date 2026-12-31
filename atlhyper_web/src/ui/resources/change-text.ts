@@ -41,8 +41,12 @@ interface ChangeParts {
   title: string;
   /** 换了哪个镜像（完整地址） */
   images: string[];
+  /** 其中主容器的：一行里只写这几个，sidecar 的在 notes 里写了是哪几个，地址点开看 */
+  mainImages: string[];
   /** 其余的补充 */
   notes: string[];
+  /** notes 里「改到了哪几个 sidecar」那一句；没有时为空串 */
+  sidecarNote: string;
   /** 来源那一行；没有时为空串 */
   origin: string;
 }
@@ -59,12 +63,20 @@ export function changeLine(row: ChangeRow, s: Text): { entity: string; title: st
   const item = row.items[0];
   const origin = item.origin === "none" ? "" : (c.origin[item.origin] ?? "");
   const versioned = (v: { from: string; to: string }) => (v.from ? fill(c.rolloutVersion, v) : fill(c.rolloutTo, v));
-  if (row.release) return { entity: row.release.app, title: versioned(row.release.version), notes: row.release.components.join(c.listSeparator), origin };
+  const inSidecar = (container: string) => fill(c.rolloutSidecar, { container });
+  if (row.release) {
+    const { app, version, container, components } = row.release;
+    return { entity: app, title: versioned(version), notes: [components.join(c.listSeparator), container && inSidecar(container)].filter(Boolean).join(" · "), origin };
+  }
   const p = changeParts(item, s);
+  // 换的不是主容器时写明是哪个容器；这一句已经说了改到哪个 sidecar，不算进「还改了几处」
+  const side = item.version ? undefined : item.sidecarVersion;
+  const version = item.version ?? side;
+  const others = side ? p.notes.filter((n) => n !== p.sidecarNote) : p.notes;
   return {
     entity: changeEntityLabel(item),
-    title: item.version ? versioned(item.version) : p.title,
-    notes: item.version ? (p.notes.length > 0 ? fill(c.rolloutAlso, { n: p.notes.length }) : "") : [...p.images, ...p.notes].join(" · "),
+    title: version ? versioned(version) : p.title,
+    notes: version ? [side && inSidecar(side.container), others.length > 0 && fill(c.rolloutAlso, { n: others.length })].filter(Boolean).join(" · ") : [...p.mainImages, ...p.notes].join(" · "),
     origin: item.actor && SELF_EVIDENT_ORIGIN.has(item.kind) ? fill(s.drawer.by, { actor: item.actor }) : origin,
   };
 }
@@ -82,18 +94,27 @@ function changeParts(item: ChangeItem, s: Text): ChangeParts {
   const c = s.change;
   const d = item.detail;
   const images: string[] = [];
+  const mainImages: string[] = [];
+  let sidecarNote = "";
   const sub: string[] = [];
   let title: string;
   switch (item.kind) {
     case "rollout":
       title = c.rollout;
       if (d.restarted) sub.push(c.restarted);
-      for (const img of d.images ?? []) images.push(fill(c.image, { container: img.container, from: img.from, to: img.to }));
+      for (const img of d.images ?? []) {
+        const text = fill(c.image, { container: img.container, from: img.from, to: img.to });
+        images.push(text);
+        if (!d.sidecars?.includes(img.container)) mainImages.push(text);
+      }
       if (d.resourcesChanged) sub.push(c.resources);
       if (d.envCount) sub.push(fill(c.env, { from: d.envCount.from, to: d.envCount.to }));
       if (d.envChanged) sub.push(c.envChanged);
       for (const p of d.parts ?? []) sub.push(c.part[p] ?? p);
-      if (d.sidecars?.length) sub.push(fill(c.sidecars, { names: [...new Set(d.sidecars)].sort().join(c.listSeparator) }));
+      if (d.sidecars?.length) {
+        sidecarNote = fill(c.sidecars, { names: [...new Set(d.sidecars)].sort().join(c.listSeparator) });
+        sub.push(sidecarNote);
+      }
       // 后端没认出改了什么（包括更早记下的发布）：写明镜像没变，不留空
       if (sub.length === 0 && images.length === 0) sub.push(c.otherSettings);
       break;
@@ -156,5 +177,5 @@ function changeParts(item: ChangeItem, s: Text): ChangeParts {
       title = c[item.kind];
   }
   const origin = originText(item, s) || (item.actor ? fill(s.drawer.by, { actor: item.actor }) : "");
-  return { title, images, notes: sub, origin };
+  return { title, images, mainImages, notes: sub, sidecarNote, origin };
 }

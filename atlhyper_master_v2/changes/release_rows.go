@@ -20,7 +20,20 @@ const digestShown = 12
 // VersionOf 一次发布换镜像的前后两版：几个容器一起换时看第一个（sidecar 不算：它的版本不是服务的版本），同一个容器连着换了几版时从第一版到最后一版。
 // 没换镜像、或两版写出来一样（只换了镜像仓库）时为 nil
 func VersionOf(detail json.RawMessage) *model.ChangeVersion {
-	from, to := FirstImageChange(detail)
+	return versionBetween(FirstImageChange(detail))
+}
+
+// SetVersions 一次发布从哪版到哪版：主容器换了镜像的写进 Version；主容器没换、只有一个 sidecar 换了的写进 SidecarVersion
+func SetVersions(it *model.ChangeItem) {
+	it.Version, it.SidecarVersion = VersionOf(it.Detail), nil
+	if name, from, to := onlySidecarImage(it.Detail); name != "" {
+		if v := versionBetween(from, to); v != nil {
+			it.SidecarVersion = &model.ChangeSidecarVersion{Container: name, From: v.From, To: v.To}
+		}
+	}
+}
+
+func versionBetween(from, to string) *model.ChangeVersion {
 	a, b := versionLabel(from), versionLabel(to)
 	if a == "" || b == "" || a == b {
 		return nil
@@ -31,26 +44,52 @@ func VersionOf(detail json.RawMessage) *model.ChangeVersion {
 	return &model.ChangeVersion{From: a, To: b}
 }
 
-// FirstImageChange 第一个换了镜像的主容器：最早的旧镜像与最后的新镜像
-func FirstImageChange(detail json.RawMessage) (from, to string) {
+// imagesOf 发布详情里换过的镜像：主容器的与 sidecar 的分开
+func imagesOf(detail json.RawMessage) (main, sidecars []imageChange) {
 	var d struct {
 		Images   []imageChange `json:"images"`
 		Sidecars []string      `json:"sidecars"`
 	}
 	if json.Unmarshal(detail, &d) != nil {
-		return "", ""
+		return nil, nil
 	}
-	d.Images = slices.DeleteFunc(d.Images, func(c imageChange) bool { return slices.Contains(d.Sidecars, c.Container) })
-	if len(d.Images) == 0 {
-		return "", ""
+	for _, c := range d.Images {
+		if slices.Contains(d.Sidecars, c.Container) {
+			sidecars = append(sidecars, c)
+		} else {
+			main = append(main, c)
+		}
 	}
-	from = d.Images[0].From
-	for _, img := range d.Images {
-		if img.Container == d.Images[0].Container {
+	return main, sidecars
+}
+
+// firstToLast 第一个容器最早的旧镜像与最后的新镜像（同一个容器连着换了几版）
+func firstToLast(images []imageChange) (from, to string) {
+	for _, img := range images {
+		if img.Container == images[0].Container {
 			to = img.To
 		}
 	}
+	if len(images) > 0 {
+		from = images[0].From
+	}
 	return from, to
+}
+
+// FirstImageChange 第一个换了镜像的主容器：最早的旧镜像与最后的新镜像
+func FirstImageChange(detail json.RawMessage) (from, to string) {
+	main, _ := imagesOf(detail)
+	return firstToLast(main)
+}
+
+// onlySidecarImage 主容器没换镜像、只有一个 sidecar 换了：是哪个容器、最早的旧镜像与最后的新镜像；否则 name 为空
+func onlySidecarImage(detail json.RawMessage) (name, from, to string) {
+	main, sidecars := imagesOf(detail)
+	if len(main) > 0 || len(sidecars) == 0 || slices.ContainsFunc(sidecars, func(c imageChange) bool { return c.Container != sidecars[0].Container }) {
+		return "", "", ""
+	}
+	from, to = firstToLast(sidecars)
+	return sidecars[0].Container, from, to
 }
 
 // versionLabel 镜像的版本：标签；没有标签时是摘要的前几位
@@ -104,10 +143,13 @@ func ReleaseRows(items []model.ChangeItem) []model.ChangeRow {
 type releaseKey struct{ app, version string }
 
 func releaseKeyOf(it model.ChangeItem) (releaseKey, bool) {
-	if it.Kind != KindRollout || it.Version == nil {
+	if it.Kind != KindRollout || it.Version == nil && it.SidecarVersion == nil {
 		return releaseKey{}, false
 	}
 	_, to := FirstImageChange(it.Detail)
+	if it.Version == nil {
+		_, _, to = onlySidecarImage(it.Detail)
+	}
 	return releaseKey{app: releaseApp(it), version: versionLabel(to)}, true
 }
 
@@ -138,12 +180,22 @@ func joinsRelease(row model.ChangeRow, it model.ChangeItem) bool {
 }
 
 func releaseOf(items []model.ChangeItem) *model.ChangeRelease {
-	out := &model.ChangeRelease{App: releaseApp(items[0]), Version: *items[0].Version, Components: make([]string, 0, len(items))}
-	for _, it := range items {
-		out.Components = append(out.Components, it.Entity.Name)
-		if it.Version.From != out.Version.From {
+	out := &model.ChangeRelease{App: releaseApp(items[0]), Components: make([]string, 0, len(items))}
+	for i, it := range items {
+		version, container := it.Version, ""
+		if s := it.SidecarVersion; version == nil {
+			version, container = &model.ChangeVersion{From: s.From, To: s.To}, s.Container
+		}
+		if i == 0 {
+			out.Version, out.Container = *version, container
+		}
+		if version.From != out.Version.From {
 			out.Version.From = ""
 		}
+		if container != out.Container {
+			out.Container = ""
+		}
+		out.Components = append(out.Components, it.Entity.Name)
 	}
 	sort.Strings(out.Components)
 	trimSharedName(out.Components)
