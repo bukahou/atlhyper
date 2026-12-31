@@ -80,10 +80,8 @@ test("事件一直列全部环境、写明是哪个环境的；那一排变灰�
   await expect(rows.nth(0).locator(".env")).toHaveText(t.ui.identity.groups.dev);
   await expect(rows.nth(1).locator(".env")).toHaveText(t.ui.identity.groups.production);
   const s = t.ui.identity;
-  const pick = page.getByRole("group", { name: s.pick });
-  await expect(pick.getByRole("button", { name: s.groups.dev })).toBeDisabled();
-  await expect(page.getByText(s.everyEnv)).toBeVisible();
-  await expect(pick.getByRole("button", { name: s.groups.dev })).toHaveAttribute("title", fill(s.open, { env: s.groups.dev, n: 1 }));
+  await expect(page.getByRole("group", { name: s.pick }), "选不了环境：不列一排按不动的按钮").toHaveCount(0);
+  await expect(page.locator(".top").getByText(s.every, { exact: true })).toBeVisible();
   expect(backend.calls.filter((c) => c.key.includes("incidents")).every((c) => c.query.env_group === undefined)).toBe(true);
 });
 
@@ -94,10 +92,17 @@ test("只有一组环境的集群：没有这一排，也不筛", async ({ page,
   expect(asked(backend, "GET /api/v2/observe/services")).toEqual(["全部"]);
 });
 
-test("节点、K8s 资源不分环境：变灰并说一句，不影响列什么", async ({ page, app, backend, t }) => {
+test("不分环境的页：顶栏没有这一排，也不写一句", async ({ page, app, backend, t }) => {
   all(backend, manyApps);
-  await app.open(paths.infra());
-  await expect(page.getByText(t.ui.identity.notHere)).toBeVisible();
+  const s = t.ui.identity;
+  await app.open(paths.services());
+  await expect(page.getByRole("group", { name: s.pick }), "这个集群有几组环境").toBeVisible();
+  for (const path of [paths.infra(), paths.environment(), paths.service("shop", "checkout")]) {
+    await app.open(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator(".top").getByRole("group", { name: s.pick })).toHaveCount(0);
+    await expect(page.locator(".top .env-every")).toHaveCount(0);
+  }
 });
 
 test.describe("手机宽度", () => {

@@ -14,7 +14,7 @@ export const identityEn: typeof identityZh = {
   all: "All",
   pick: "Environment",
   open: "{n} open in {env}",
-  notHere: "This page isn’t split by environment",
+  every: "All environments",
   everyEnv: "This page always lists every environment",
   failed: "Couldn’t load environments; showing all",
 };

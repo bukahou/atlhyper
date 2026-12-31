@@ -14,7 +14,7 @@ export const identityJa: typeof identityZh = {
   all: "すべて",
   pick: "表示する環境",
   open: "{env}で未解決のインシデントが {n} 件",
-  notHere: "このページは環境で分かれません",
+  every: "すべての環境",
   everyEnv: "このページは常にすべての環境を表示します",
   failed: "環境を取得できないため、すべて表示しています",
 };

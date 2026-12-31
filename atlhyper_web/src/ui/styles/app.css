@@ -283,13 +283,12 @@ textarea.input{height:auto;padding-block:8px;line-height:1.5;resize:vertical} .i
   .app{grid-template-columns:minmax(0,1fr)}.side{display:none}
   .c8,.c9,.c6,.c4{grid-column:1/-1}
   .live,.proto{display:none}
-  .envs > small{display:none}
 }
 @media(max-width:640px){
   .c3{grid-column:1/-1}
   /* 改动：窄屏不显示面包屑里的集群名（侧栏抽屉里有），把位置留给当前页 */
   .crumb-cluster,.crumb-cluster + span > .crumb-sep{display:none}
-  .top .seg,.top .envs{display:none}.kbtn span{display:none}.kbtn{margin-left:auto}
+  .top .seg,.top .envs,.top .env-every{display:none}.kbtn span{display:none}.kbtn{margin-left:auto}
   .card-hd{flex-wrap:wrap;gap:2px 12px} .card-hd h2{max-width:100%}
   .tbl{min-width:620px}
   .demo{left:16px}
