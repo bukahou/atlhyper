@@ -19,6 +19,9 @@ import (
 	"AtlHyper/model_v3/machine"
 )
 
+// thisPlatform 这台是哪一种机器
+var thisPlatform = machine.Platform{OS: runtime.GOOS, Arch: runtime.GOARCH}
+
 // fetch 从主控下载程序与它的发布说明，放在自己的目录里；reason 不为空就是没有下载好。
 // 这里也核对一遍，省得白下载、白请求：换不换只以有 root 的那一段的为准
 func (u *updates) fetch(ctx context.Context) machine.UpdateReason {
@@ -39,7 +42,7 @@ func (u *updates) fetch(ctx context.Context) machine.UpdateReason {
 func (u *updates) fetchOnce(ctx context.Context) (reason machine.UpdateReason, again bool) {
 	ctx, cancel := context.WithTimeout(ctx, downloadWithin)
 	defer cancel()
-	described, err := u.get(ctx, machine.ReleaseFile(runtime.GOARCH))
+	described, err := u.get(ctx, thisPlatform.ReleaseFile())
 	if err != nil {
 		return u.failed(err), true
 	}
@@ -52,11 +55,11 @@ func (u *updates) fetchOnce(ctx context.Context) (reason machine.UpdateReason, a
 	if err != nil {
 		return u.damaged(err), true
 	}
-	if reason := replace.Judge(u.keys, release, runtime.GOOS, runtime.GOARCH, u.built); reason != "" {
+	if reason := replace.Judge(u.keys, release, thisPlatform.OS, thisPlatform.Arch, u.built); reason != "" {
 		log.Warn("主控给的这一版不能换", "reason", reason)
 		return reason, false
 	}
-	packed, err := u.get(ctx, machine.ProgramFile(runtime.GOARCH))
+	packed, err := u.get(ctx, thisPlatform.ProgramFile())
 	if err != nil {
 		return u.failed(err), true
 	}

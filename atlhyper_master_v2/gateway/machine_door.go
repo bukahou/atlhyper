@@ -23,8 +23,8 @@ import (
 // 不在 K8s 里的机器来的几处：安装脚本，与装好之后送数据、要配置、问收到没有。
 //
 //	GET  /machines/install.sh  安装脚本；不用登录，里面没有凭证，也没有这一套的信息
-//	GET  /machines/atlhyper-agent-linux-amd64.gz（-arm64.gz）  机器上跑的程序；同样不用登录
-//	GET  /machines/atlhyper-agent-linux-amd64.release（-arm64.release）  它的发布说明：哪一版、校验和、签名
+//	GET  /machines/atlhyper-agent-linux-amd64.gz（-linux-arm64、-darwin-arm64）  机器上跑的程序；同样不用登录
+//	GET  /machines/atlhyper-agent-linux-amd64.release（另两种一样）  它的发布说明：哪一版、校验和、签名
 //	POST /ingest/v1/metrics    送指标（OTLP/HTTP）；/ingest/v1/logs 送日志
 //	POST /ingest/apps/v1/traces（/metrics、/logs）  那台机器上的应用送给本机采集器的，由它转来
 //	GET  /ingest/v1/plan       这台机器上收什么（安装脚本据此给权限，机器上的 Agent 隔一会儿来看一次）
@@ -58,10 +58,10 @@ const (
 type MachineDoorConfig struct {
 	Machines       machines.Intake
 	ClientIPHeader string
-	// ProgramPath 一种架构的程序放在哪；没有给用主控带着的
-	ProgramPath func(arch string) string
+	// ProgramPath 给一种机器用的程序放在哪；没有给用主控带着的
+	ProgramPath func(machine.Platform) string
 	// ReleasePath 它的发布说明放在哪；没有给用主控带着的
-	ReleasePath func(arch string) string
+	ReleasePath func(machine.Platform) string
 }
 
 var machineDoorLog = logger.Module("MachineDoor")
@@ -112,9 +112,9 @@ func newMachineDoor(cfg MachineDoorConfig) http.Handler {
 	mux.HandleFunc(machines.IngestPrefix, http.NotFound) // 不写时它会转到后面带斜杠的
 	mux.Handle(machines.IngestPrefix+"/", bySource(ingestPerSource)(ingest))
 	mux.Handle("GET "+installScriptPath, bySource(scriptPerSource)(http.HandlerFunc(installScript)))
-	for _, arch := range machines.ProgramArchs {
-		mux.Handle("GET "+machine.ProgramsPath+machine.ProgramFile(arch), bySource(scriptPerSource)(download(cfg.ProgramPath(arch), "application/gzip")))
-		mux.Handle("GET "+machine.ProgramsPath+machine.ReleaseFile(arch), bySource(scriptPerSource)(download(cfg.ReleasePath(arch), "text/plain; charset=utf-8")))
+	for _, platform := range machines.ProgramPlatforms {
+		mux.Handle("GET "+machine.ProgramsPath+platform.ProgramFile(), bySource(scriptPerSource)(download(cfg.ProgramPath(platform), "application/gzip")))
+		mux.Handle("GET "+machine.ProgramsPath+platform.ReleaseFile(), bySource(scriptPerSource)(download(cfg.ReleasePath(platform), "text/plain; charset=utf-8")))
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

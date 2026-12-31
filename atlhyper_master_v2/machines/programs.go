@@ -16,26 +16,23 @@ import (
 	"AtlHyper/model_v3/machine"
 )
 
-// 主控带着外面的机器用的程序（atlhyper-agent），机器从主控下载，不用连外网。每种架构一份，gzip 压缩着，与主控同一次编译、同一个版本，
+// 主控带着外面的机器用的程序（atlhyper-agent），机器从主控下载，不用连外网。每种机器一份（系统与架构），gzip 压缩着，与主控同一次发布、同一个版本，
 // 旁边放着它的发布说明（common/agentrelease）：什么时候的、签过名没有。
 // 放在主控镜像里（deploy/docker/Dockerfile.controller）；直接 go run 起来的主控没有带，安装脚本会说清楚。
 
-// ProgramArchs 带着哪几种架构的：外面的机器可以与主控跑在不同的架构上
-var ProgramArchs = []string{"amd64", "arm64"}
+// ProgramPlatforms 给哪几种机器带着：外面的机器可以与主控跑在不同的系统、架构上。Mac 的只在流水线里带得上，编它要有 Mac
+var ProgramPlatforms = []machine.Platform{{OS: "linux", Arch: "amd64"}, {OS: "linux", Arch: "arm64"}, {OS: machine.SystemMac, Arch: "arm64"}}
 
 // programsDir 放在哪，相对工作目录（与 data/ 一样）
 const programsDir = "machine-agent"
-
-// ProgramFile 一种架构的那一份叫什么；下载的地址是 /machines/ 加上它
-func ProgramFile(arch string) string { return machine.ProgramFile(arch) }
 
 // Programs 这个主控带着的那几份
 var Programs = newProgramStore(programsDir)
 
 type programStore struct {
 	dir      string
-	sums     func() map[string]string  // 架构 → 压缩包的 sha256；没有带的不在里面
-	releases func() map[string]Carried // 架构 → 它的发布说明；没有带的不在里面
+	sums     func() map[machine.Platform]string  // 压缩包的 sha256；没有带的不在里面
+	releases func() map[machine.Platform]Carried // 它的发布说明；没有带的不在里面
 }
 
 // Carried 主控带着的一份程序
@@ -51,20 +48,20 @@ func newProgramStore(dir string) *programStore {
 
 func newProgramStoreWith(dir string, trusted func() agentrelease.Keys) *programStore {
 	p := &programStore{dir: dir}
-	p.releases = sync.OnceValue(func() map[string]Carried {
-		out := map[string]Carried{}
-		for arch := range p.sums() {
-			out[arch] = readCarried(p.ReleasePath(arch), trusted())
+	p.releases = sync.OnceValue(func() map[machine.Platform]Carried {
+		out := map[machine.Platform]Carried{}
+		for platform := range p.sums() {
+			out[platform] = readCarried(p.ReleasePath(platform), trusted())
 		}
 		return out
 	})
-	p.sums = sync.OnceValue(func() map[string]string {
-		sums := map[string]string{}
-		for _, arch := range ProgramArchs {
-			if sum, err := sha256Of(p.Path(arch)); err == nil {
-				sums[arch] = sum
+	p.sums = sync.OnceValue(func() map[machine.Platform]string {
+		sums := map[machine.Platform]string{}
+		for _, platform := range ProgramPlatforms {
+			if sum, err := sha256Of(p.Path(platform)); err == nil {
+				sums[platform] = sum
 			} else {
-				log.Warn("没有带外面的机器用的程序，这种架构的机器装不上", "arch", arch, "err", err)
+				log.Warn("没有带外面的机器用的程序，这种机器装不上", "platform", platform, "err", err)
 			}
 		}
 		return sums
@@ -106,24 +103,26 @@ func sha256Of(file string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// Path 一种架构的那一份在哪
-func (p *programStore) Path(arch string) string { return filepath.Join(p.dir, ProgramFile(arch)) }
-
-// ReleasePath 一种架构的那一份的发布说明在哪；可以没有
-func (p *programStore) ReleasePath(arch string) string {
-	return filepath.Join(p.dir, machine.ReleaseFile(arch))
+// Path 给一种机器用的那一份在哪
+func (p *programStore) Path(platform machine.Platform) string {
+	return filepath.Join(p.dir, platform.ProgramFile())
 }
 
-// Carried 带着的一种架构的那一份；没有带时 ok 为假
-func (p *programStore) Carried(arch string) (c Carried, ok bool) {
-	c, ok = p.releases()[arch]
+// ReleasePath 它的发布说明在哪；可以没有
+func (p *programStore) ReleasePath(platform machine.Platform) string {
+	return filepath.Join(p.dir, platform.ReleaseFile())
+}
+
+// Carried 带着的、给一种机器用的那一份；没有带时 ok 为假
+func (p *programStore) Carried(platform machine.Platform) (c Carried, ok bool) {
+	c, ok = p.releases()[platform]
 	return c, ok
 }
 
-// Any 随便哪一种架构的：几种是一起构建的，哪一版、签没签都一样
+// Any 随便给哪一种机器的：几种是一起构建的，哪一版、签没签都一样
 func (p *programStore) Any() (c Carried, ok bool) {
-	for _, arch := range ProgramArchs {
-		if c, ok = p.Carried(arch); ok {
+	for _, platform := range ProgramPlatforms {
+		if c, ok = p.Carried(platform); ok {
 			return c, true
 		}
 	}

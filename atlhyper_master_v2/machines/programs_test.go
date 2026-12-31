@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"AtlHyper/model_v3/machine"
 )
 
 // 带着哪几种架构的就有哪几个校验和；一份都没有带时不说自己带着哪一版
@@ -20,11 +22,11 @@ func TestPrograms(t *testing.T) {
 		t.Errorf("没有带：%v %q", p.sums(), p.Version())
 	}
 	p := newProgramStore(dir)
-	if err := os.WriteFile(p.Path("arm64"), []byte("程序"), 0o644); err != nil {
+	if err := os.WriteFile(p.Path(machine.PlatformOf("", "arm64")), []byte("程序"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256([]byte("程序"))
-	if got := p.sums(); len(got) != 1 || got["arm64"] != hex.EncodeToString(sum[:]) || p.Version() == "" {
+	if got := p.sums(); len(got) != 1 || got[machine.PlatformOf("", "arm64")] != hex.EncodeToString(sum[:]) || p.Version() == "" {
 		t.Errorf("%v %q", got, p.Version())
 	}
 }
@@ -37,7 +39,7 @@ func TestInstallScript_GetsTheProgram(t *testing.T) {
 	_ = zip.Close()
 	sum := sha256.Sum256(packed.Bytes())
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/machines/"+ProgramFile("amd64") || r.Header.Get("Authorization") != "" {
+		if r.URL.Path != "/machines/"+onAMD64.ProgramFile() || r.Header.Get("Authorization") != "" {
 			http.NotFound(w, r)
 			return
 		}
@@ -54,7 +56,7 @@ func TestInstallScript_GetsTheProgram(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "versions"), []byte(tc.before+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		script := string(installScript("4.1.0", map[string]string{tc.arch: tc.sum}))
+		script := string(installScript("4.1.0", map[machine.Platform]string{machine.PlatformOf("", tc.arch): tc.sum}))
 		said := runPart(t, script, "PROGRAMS="+dir+" arch="+tc.arch+" to="+server.URL+"\nwork=$(mktemp -d "+dir+"/work.XXXX)\n(get_program; [ ! -d \"$work/new\" ] || echo \"装上 $(\"$work/new/bin/atlhyper-agent\")\") 2>&1 | sed \"s|$work||\" || true\n")
 		if !strings.Contains(said, tc.want) || strings.Contains(said, "装上") != strings.Contains(tc.want, "装上") {
 			t.Errorf("%s：%s", name, said)

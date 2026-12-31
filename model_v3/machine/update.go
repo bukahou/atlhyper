@@ -8,11 +8,24 @@ import (
 // 从网页更新一台机器上的 Agent：主控在 Plan 里说要换（只有一个编号，换成什么由发布说明与签名定，见 common/agentrelease），
 // 机器在 Report 里说到哪一步了。
 
-// ReleaseFile 一种架构的程序的发布说明叫什么；与程序（ProgramFile）放在一起，下载的地址都是 ProgramsPath 加上它
-func ReleaseFile(arch string) string { return "atlhyper-agent-linux-" + arch + ".release" }
+// Platform 程序给哪一种机器用：系统与架构，写法与 runtime.GOOS、GOARCH 一样
+type Platform struct{ OS, Arch string }
 
-// ProgramFile 一种架构的程序，gzip 压缩着
-func ProgramFile(arch string) string { return "atlhyper-agent-linux-" + arch + ".gz" }
+// PlatformOf 报告里写着的系统与架构（Report.System、Arch）；没有写系统的是 Linux
+func PlatformOf(system, arch string) Platform {
+	if system == "" {
+		system = "linux"
+	}
+	return Platform{OS: system, Arch: arch}
+}
+
+func (p Platform) String() string { return p.OS + "-" + p.Arch }
+
+// ReleaseFile 这一种机器用的程序的发布说明叫什么；与程序（ProgramFile）放在一起，下载的地址都是 ProgramsPath 加上它
+func (p Platform) ReleaseFile() string { return "atlhyper-agent-" + p.String() + ".release" }
+
+// ProgramFile 这一种机器用的程序，gzip 压缩着
+func (p Platform) ProgramFile() string { return "atlhyper-agent-" + p.String() + ".gz" }
 
 // ProgramsPath 从主控下载程序与安装脚本的地方；不用令牌
 const ProgramsPath = "/machines/"

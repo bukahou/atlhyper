@@ -16,6 +16,8 @@ import (
 
 const carriedBuilt = 1767088800
 
+var onAMD64, onMac = machine.PlatformOf("", "amd64"), machine.PlatformOf(machine.SystemMac, "arm64")
+
 // carrying 主控带着 v2（amd64），可以签过名
 func carrying(t *testing.T, signed bool) *programStore {
 	t.Helper()
@@ -37,7 +39,7 @@ func carrying(t *testing.T, signed bool) *programStore {
 			t.Fatal(err)
 		}
 	}
-	if err := errors.Join(os.WriteFile(p.Path("amd64"), []byte("x"), 0o644), os.WriteFile(p.ReleasePath("amd64"), release.Encode(), 0o644)); err != nil {
+	if err := errors.Join(os.WriteFile(p.Path(onAMD64), []byte("x"), 0o644), os.WriteFile(p.ReleasePath(onAMD64), release.Encode(), 0o644)); err != nil {
 		t.Fatal(err)
 	}
 	return p
@@ -58,19 +60,19 @@ func TestCompareProgram(t *testing.T) {
 		state  ProgramState
 		why    ProgramWhy
 	}{
-		"旧了":              {ready(func(*Installed) {}), seen, true, ProgramWeb, ""},
-		"旧了，主控这一版没有签名":    {ready(func(*Installed) {}), seen, false, ProgramByCommand, WhyUnsigned},
-		"旧了，安装时关掉了":       {ready(func(in *Installed) { in.Updater = machine.UpdaterOff }), seen, true, ProgramByCommand, WhyTurnedOff},
-		"旧了，装的时候还没有那个服务":  {ready(func(in *Installed) { in.Updater = "" }), seen, true, ProgramByCommand, WhyNoUpdater},
-		"就是这一版":           {ready(func(in *Installed) { in.Program = "v2" }), seen, true, ProgramCurrent, ""},
-		"同一个提交，名字不一样":     {ready(func(in *Installed) { in.Built = carriedBuilt }), seen, true, ProgramCurrent, ""},
-		"比主控带着的还新":        {ready(func(in *Installed) { in.Built = carriedBuilt + 1 }), seen, true, ProgramNewer, ""},
-		"本地编的":            {ready(func(in *Installed) { in.Built = 0 }), seen, true, ProgramUnknown, ""},
-		"主控没有带这种架构":       {ready(func(in *Installed) { in.Arch = "arm64" }), seen, true, ProgramUnknown, ""},
-		"不是 Linux，带着的用不了": {ready(func(in *Installed) { in.System = machine.SystemMac }), seen, true, ProgramUnknown, ""},
-		"早先的几个官方程序":       {&Installed{Revision: "ab"}, seen, true, ProgramByCommand, WhyNoUpdater},
-		"最早那一版":           {nil, seen, true, ProgramByCommand, WhyNoUpdater},
-		"登记了还没装":          {nil, time.Time{}, true, ProgramUnknown, ""},
+		"旧了":             {ready(func(*Installed) {}), seen, true, ProgramWeb, ""},
+		"旧了，主控这一版没有签名":   {ready(func(*Installed) {}), seen, false, ProgramByCommand, WhyUnsigned},
+		"旧了，安装时关掉了":      {ready(func(in *Installed) { in.Updater = machine.UpdaterOff }), seen, true, ProgramByCommand, WhyTurnedOff},
+		"旧了，装的时候还没有那个服务": {ready(func(in *Installed) { in.Updater = "" }), seen, true, ProgramByCommand, WhyNoUpdater},
+		"就是这一版":          {ready(func(in *Installed) { in.Program = "v2" }), seen, true, ProgramCurrent, ""},
+		"同一个提交，名字不一样":    {ready(func(in *Installed) { in.Built = carriedBuilt }), seen, true, ProgramCurrent, ""},
+		"比主控带着的还新":       {ready(func(in *Installed) { in.Built = carriedBuilt + 1 }), seen, true, ProgramNewer, ""},
+		"本地编的":           {ready(func(in *Installed) { in.Built = 0 }), seen, true, ProgramUnknown, ""},
+		"主控没有带这种架构":      {ready(func(in *Installed) { in.Arch = "arm64" }), seen, true, ProgramUnknown, ""},
+		"Mac，主控没有带它用的":   {ready(func(in *Installed) { in.System, in.Arch = onMac.OS, onMac.Arch }), seen, true, ProgramUnknown, ""},
+		"早先的几个官方程序":      {&Installed{Revision: "ab"}, seen, true, ProgramByCommand, WhyNoUpdater},
+		"最早那一版":          {nil, seen, true, ProgramByCommand, WhyNoUpdater},
+		"登记了还没装":         {nil, time.Time{}, true, ProgramUnknown, ""},
 	} {
 		s := &Service{programs: carrying(t, tc.signed), now: time.Now}
 		m := Machine{Installed: tc.in, LastSeenAt: tc.seen}
@@ -88,6 +90,17 @@ func TestCompareProgram(t *testing.T) {
 			t.Errorf("%s的也叫它换", name)
 		}
 	}
+	forMac := carrying(t, true) // 带着 Mac 用的那一份：Mac 照它比，别的照旧
+	content, _ := os.ReadFile(forMac.ReleasePath(onAMD64))
+	if err := errors.Join(os.WriteFile(forMac.Path(onMac), []byte("x"), 0o644), os.WriteFile(forMac.ReleasePath(onMac), content, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	s.programs = forMac
+	for arch, want := range map[string]ProgramState{"arm64": ProgramWeb, "amd64": ProgramUnknown} {
+		if state, _ := s.CompareProgram(Machine{Installed: ready(func(in *Installed) { in.System, in.Arch = onMac.OS, arch }), LastSeenAt: seen}); state != want {
+			t.Errorf("%s 的 Mac：%s，要 %s", arch, state, want)
+		}
+	}
 	bare := &Service{programs: newProgramStore(t.TempDir()), now: time.Now}
 	if state, _ := bare.CompareProgram(Machine{Installed: &Installed{Revision: "ab"}, LastSeenAt: seen}); state != ProgramUnknown {
 		t.Errorf("主控什么都没有带：%s", state)
@@ -100,10 +113,10 @@ func TestPrograms_ReleaseFile(t *testing.T) {
 	if c, ok := good.Any(); !ok || !c.Signed || c.Version != "v2" || good.Version() != "v2" {
 		t.Errorf("%+v", c)
 	}
-	content, _ := os.ReadFile(good.ReleasePath("amd64"))
+	content, _ := os.ReadFile(good.ReleasePath(onAMD64))
 	for name, text := range map[string]string{"改过": strings.Replace(string(content), "version=v2", "version=v3", 1), "写坏了": "hello"} {
 		p := carrying(t, true)
-		if err := os.WriteFile(p.ReleasePath("amd64"), []byte(text), 0o644); err != nil {
+		if err := os.WriteFile(p.ReleasePath(onAMD64), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		if c, ok := p.Any(); !ok || c.Signed || c.Version == "" {
@@ -111,7 +124,7 @@ func TestPrograms_ReleaseFile(t *testing.T) {
 		}
 	}
 	bare := carrying(t, true)
-	_ = os.Remove(bare.ReleasePath("amd64"))
+	_ = os.Remove(bare.ReleasePath(onAMD64))
 	if c, ok := bare.Any(); !ok || c.Signed || !c.Built.IsZero() || c.Version == "" {
 		t.Errorf("没有说明：%+v", c)
 	}

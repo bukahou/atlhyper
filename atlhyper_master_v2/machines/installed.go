@@ -60,6 +60,9 @@ type Installed struct {
 	AppsDocker string    `json:"appsDocker,omitempty"`
 }
 
+// platform 装着的是给哪一种机器用的程序
+func (in *Installed) platform() machine.Platform { return machine.PlatformOf(in.System, in.Arch) }
+
 // maxModel 是哪一款最多写多长
 const maxModel = 120
 

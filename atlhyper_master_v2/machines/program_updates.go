@@ -47,10 +47,7 @@ func (s *Service) CompareProgram(m Machine) (ProgramState, ProgramWhy) {
 		}
 		return ProgramByCommand, WhyNoUpdater
 	}
-	carried, ok := s.programs.Carried(in.Arch)
-	if in.System != "" { // 带着的都是 Linux 用的
-		return ProgramUnknown, ""
-	}
+	carried, ok := s.programs.Carried(in.platform())
 	switch built := carried.Built.Unix(); {
 	case !ok:
 		return ProgramUnknown, ""
@@ -152,7 +149,7 @@ func (f fleet) Updatable(clusterID string) []updates.Target {
 	var out []updates.Target
 	for _, m := range f.s.List(clusterID) {
 		if f.s.CanUpdate(m) {
-			carried, _ := f.s.programs.Carried(m.Installed.Arch)
+			carried, _ := f.s.programs.Carried(m.Installed.platform())
 			out = append(out, updates.Target{MachineID: m.ID, Name: m.Name, Version: carried.Version, From: m.Installed.Program})
 		}
 	}
