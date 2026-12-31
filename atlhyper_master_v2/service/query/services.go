@@ -26,6 +26,7 @@ type ServicesQuery struct {
 	sloTargets  sloTargetsReader // 可选：延迟图的目标线；nil 时没有
 	releases    recentReleaseReader
 	colors      ServiceColorReader // 可选；nil 时服务都是灰的
+	stored      LongHistoryReader  // 可选；nil 时详情不写接口从哪一刻起才有数
 }
 
 // sloTargetsReader 读集群的 SLO 目标（服务的延迟目标线用）

@@ -2,6 +2,8 @@
 // 新界面的服务列表（GET /api/v2/observe/services）：每行是前端可直接渲染的形态，按影响排序
 package model
 
+import "time"
+
 // 依赖图入口（域名）节点的状态代码：最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标；
 // 达标为 ServiceOK，这 5 分钟没有请求或目标没读到为 ServiceUnknown
 const (
@@ -93,6 +95,8 @@ type ServiceDetailView struct {
 	SeenInTraces bool `json:"seenInTraces"`
 	// Window 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻
 	Window DataWindow `json:"window"`
+	// OperationsFrom 接口与调用从哪一刻起才有数：所选时段更早，那之前只有服务的统计（曲线、请求数），两边加起来对不上。都有数时为 null
+	OperationsFrom *time.Time `json:"operationsFrom"`
 	// Environments 同一个（命名空间，服务名）在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上）
 	Environments []ServiceEnvironment `json:"environments"`
 	// EnvironmentRequired 没指定环境而这个服务有几个环境：链路那几部分（统计、曲线、接口）不合在一起算、为空，页面先让人选环境

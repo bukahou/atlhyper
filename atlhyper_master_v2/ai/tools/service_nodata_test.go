@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -86,5 +87,18 @@ func TestQueryService_LastRelease(t *testing.T) {
 	view.Release = nil
 	if v, ok := queryServiceOf(t, view)["lastRelease"]; ok {
 		t.Errorf("没有发布：%+v", v)
+	}
+}
+
+// 问得比 ClickHouse 留的更早时，写明接口与调用从哪一刻起才有数；都有数时不写
+func TestQueryService_OperationsKeptShorter(t *testing.T) {
+	from := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+	v := &model.ServiceDetailView{SeenInTraces: true, Service: model.ServiceRow{Name: "gateway", Namespace: "shop", Traced: true, RPS: 2}, OperationsFrom: &from}
+	if note, _ := queryServiceOf(t, v)["note"].(string); !strings.Contains(note, "2026-12-13T09:00:00Z") {
+		t.Errorf("note：%q", note)
+	}
+	v.OperationsFrom = nil
+	if note, _ := queryServiceOf(t, v)["note"].(string); strings.Contains(note, "接口与调用关系从") {
+		t.Errorf("都有数：%q", note)
 	}
 }

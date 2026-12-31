@@ -15,6 +15,8 @@ import (
 type LongHistoryReader interface {
 	MachineHistory(ctx context.Context, clusterID, node string, from, to time.Time) (*model.NodeMetricsHistoryResponse, error)
 	ServiceHistory(ctx context.Context, clusterID, service string, scope apm.ServiceScope, from, to time.Time) (*model.ServiceHistory, error)
+	// OperationsFrom 从 from 看起时，接口与调用从哪一刻起才有数（服务的统计留得更久）；从 from 起就有、与服务一起开始的为 nil
+	OperationsFrom(clusterID string, from time.Time) *time.Time
 }
 
 // HistoryQuery 更长的历史（满足 service.QueryHistory）

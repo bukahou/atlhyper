@@ -158,6 +158,9 @@ func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 		out["k8sService"] = v.Namespace + "/" + v.Name
 		notes = append(notes, fmt.Sprintf("按 K8s Service %s/%s 认到链路里的服务 %s/%s，下面都是这个链路服务的数；查链路、日志、错误时用链路里的名字", v.Namespace, v.Name, s.Namespace, s.Name))
 	}
+	if at := d.OperationsFrom; at != nil {
+		notes = append(notes, fmt.Sprintf("接口与调用关系从 %s 起才有数，更早的只留着服务一级的统计：两边的个数加起来对不上", at.Format(time.RFC3339)))
+	}
 	switch {
 	case s.Traced:
 		out["rps"], out["errorPct"], out["p50Ms"], out["p95Ms"], out["p99Ms"] = s.RPS, s.ErrorPct, s.P50Ms, s.P95Ms, s.P99Ms

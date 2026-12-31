@@ -190,3 +190,30 @@ func TestServiceHistory_ByHour(t *testing.T) {
 		}
 	}
 }
+
+// ClickHouse 过期之后服务的数还留着、接口没有了：从更早看起时写明接口从哪一刻起才有；一起开始的、只差一两个小时的不写
+func TestOperationsFrom(t *testing.T) {
+	w := newWorld(testNow.Add(-12*day), testNow, 8)
+	db := openDB(t)
+	s := newService(t, db, w, testNow)
+	fillAll(t, s)
+	if at := s.OperationsFrom("c1", testNow.Add(-20*day)); at != nil {
+		t.Errorf("装上不久，服务与接口从同一刻起：%s", at)
+	}
+	w.expire(testNow.Add(-7 * day))
+	later := newService(t, db, w, testNow.Add(2*time.Hour))
+	fillAll(t, later)
+	at := later.OperationsFrom("c1", testNow.Add(-10*day))
+	if at == nil || at.Before(testNow.Add(-7*day-time.Hour)) || at.After(testNow.Add(-7*day)) {
+		t.Fatalf("接口从 %v 起才有数", at)
+	}
+	if again := later.OperationsFrom("c1", testNow.Add(-7*day-2*time.Hour)); again != nil {
+		t.Errorf("只差两个小时：%s", again)
+	}
+	if again := later.OperationsFrom("c1", testNow.Add(-day)); again != nil {
+		t.Errorf("看最近一天：%s", again)
+	}
+	if again := later.OperationsFrom("nobody", testNow.Add(-10*day)); again != nil {
+		t.Errorf("没有这个集群：%s", again)
+	}
+}

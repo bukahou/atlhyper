@@ -149,3 +149,18 @@ func (s *Service) seenInDays(ctx context.Context, q serviceQuery, from, to time.
 	}
 	return false, nil
 }
+
+// barelyLater 差这么多以内不算晚：看「7 天」时 ClickHouse 正好清掉头上的一两个小时
+const barelyLater = 3 * time.Hour
+
+// OperationsFrom 见 query.LongHistoryReader。接口、调用跟着 ClickHouse 走，过期就没有；服务的留得更久
+func (s *Service) OperationsFrom(clusterID string, from time.Time) *time.Time {
+	services, operations := s.dataFrom(clusterID, apm.HourPartServices), s.dataFrom(clusterID, apm.HourPartOperations)
+	if services == nil || operations == nil {
+		return nil
+	}
+	if later := operations.Add(-barelyLater); !services.Before(later) || !from.Before(later) {
+		return nil
+	}
+	return operations
+}

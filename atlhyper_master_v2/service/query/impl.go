@@ -266,7 +266,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.ServicesQuery.sloTargets = q.SLOQuery
 	q.ServicesQuery.releases = q.ChangeQuery
-	q.ServicesQuery.colors = deps.ServiceColors
+	q.ServicesQuery.colors, q.ServicesQuery.stored = deps.ServiceColors, deps.LongHistory
 	q.HomeQuery = &HomeQuery{graph: q.ServicesQuery, nodes: q.OTelQuery, outside: q.MachineQuery}
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
 	q.ConformanceQuery = NewConformanceQuery(deps.Store)
