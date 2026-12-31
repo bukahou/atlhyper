@@ -29,7 +29,7 @@ func programsTool(d Deps) *toolkit.Tool {
 			"cpu 是占整台机器的百分之几，memory 是字节，disk（读写合起来）、read、write 是字节每秒。" +
 			"每一样里 programs 按整段平均从多到少：average 平均、peak 最高的一格、sharePct 占用掉的全部的百分之几；highest 是整台最高的那一格：什么时候、一共多少、当时用得最多的几个。" +
 			"kind：service 服务 / timer 定时任务 / session 有人登录之后跑的 / container 不归 K8s 管的容器 / pods 这台节点上所有的 Pod 合起来（是哪个 Pod 另查） / other 没有列出来的合起来；inside 是在哪个服务里跑的。" +
-			"state 不是 ok 时说不出是谁，⛔ 不当成没有程序在用：agent_old 是这台的 Agent 要更新，not_on_mac 是 Mac 上还没有，no_data 是这段时间什么都没有报。notCounted 是这台的系统不按程序记的几样。",
+			"state 不是 ok 时说不出是谁，⛔ 不当成没有程序在用：off 是这台关着、没有去读，agent_old 是这台的 Agent 要更新，not_on_mac 是 Mac 上还没有，no_data 是这段时间什么都没有报。notCounted 是这台的系统不按程序记的几样。",
 		Permission:  toolkit.PermProgramsRead,
 		Sensitivity: toolkit.S1Content,
 		Label:       toolkit.LabelPrograms,

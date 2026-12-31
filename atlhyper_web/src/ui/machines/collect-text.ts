@@ -3,8 +3,8 @@ import type { Machine, MachineCollect, MachineLack, MachineRead } from "@/api/ma
 import type { Translations } from "@/types/i18n";
 import { fill, fillCount } from "@/ui/format/template";
 
-/** 新加一台时先选好的：系统日志警告以上、Docker 开着；应用的链路不收：没接 OpenTelemetry 的用不上，又要在本机开口 */
-export const DEFAULT_COLLECT: MachineCollect = { logs: "warning", docker: true, files: [], apps: false };
+/** 新加一台时先选好的：每个程序的用量、系统日志警告以上、Docker 开着；应用的链路不收：没接 OpenTelemetry 的用不上，又要在本机开口 */
+export const DEFAULT_COLLECT: MachineCollect = { logs: "warning", docker: true, files: [], apps: false, programs: true };
 
 /** 看 Docker 时整台机器一共多用多少内存（MB）：绝大部分是 Docker 回答它时用的 */
 export const DOCKER_TAKES = { memory: 120 };
@@ -13,7 +13,7 @@ export const DOCKER_TAKES = { memory: 120 };
 export function collectText({ collect: c, lacks }: Pick<Machine, "collect" | "lacks">, t: Translations): string {
   const s = t.ui.machines.collect.said;
   const no = lacks.collect;
-  return [no.includes("scripts") ? s.metricsOnly : s.metrics, no.includes("logs") ? "" : s.logs[c.logs], c.docker && !no.includes("docker") ? s.docker : "", c.apps && !no.includes("apps") ? s.apps : "", c.files.length > 0 ? fillCount(s.files, c.files.length) : ""].filter(Boolean).join(t.ui.join.list);
+  return [no.includes("scripts") ? s.metricsOnly : s.metrics, c.programs ? s.programs : "", no.includes("logs") ? "" : s.logs[c.logs], c.docker && !no.includes("docker") ? s.docker : "", c.apps && !no.includes("apps") ? s.apps : "", c.files.length > 0 ? fillCount(s.files, c.files.length) : ""].filter(Boolean).join(t.ui.join.list);
 }
 
 const unreadText = (r: MachineRead, why: Machine["lacks"]["why"], t: Translations) => {

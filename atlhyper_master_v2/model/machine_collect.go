@@ -6,6 +6,8 @@ type MachineCollect struct {
 	Docker bool     `json:"docker"` // 机器上有 Docker 时，容器与它们的日志
 	Files  []string `json:"files"`  // 另外的日志文件：绝对路径，可以带 *
 	Apps   bool     `json:"apps"`   // 这台机器上的应用用 OpenTelemetry 送来的链路、指标、日志
+	// Programs 每个程序用了多少；答的时候一直有。加一台时没有写是开着，改的时候一定要写：⛔ 不当成关或开，那是替人改了没有说的一样
+	Programs *bool `json:"programs"`
 }
 
 // MachineReadState 那台机器上读不读得了

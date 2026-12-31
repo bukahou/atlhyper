@@ -53,6 +53,8 @@ type readNode struct {
 	Job      string        `json:"job"`
 	NodeName string        `json:"node_name"`
 	Paths    readNodePaths `json:"paths"`
+	// SkipPrograms 不读每个程序用了多少
+	SkipPrograms bool `json:"skip_programs,omitempty"`
 }
 
 type readNodePaths struct {
@@ -68,7 +70,8 @@ func addNodeMetrics(c *config, p AgentParams) {
 		receiver = receiverNodeMetrics
 		c.Receivers[receiver] = readNode{
 			Interval: shortDuration(nodeScrapeInterval), Job: nodeExporterJob, NodeName: literal(p.NodeName),
-			Paths: readNodePaths{Proc: literal(files.Proc), Sys: literal(files.Sys), Root: literal(files.Root)},
+			Paths:        readNodePaths{Proc: literal(files.Proc), Sys: literal(files.Sys), Root: literal(files.Root)},
+			SkipPrograms: p.NodeExporter.SkipPrograms,
 		}
 	} else {
 		c.Receivers[receiver] = scrape(nodeExporterScrape(p.NodeExporter.Address, p.NodeName))

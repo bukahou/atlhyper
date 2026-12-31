@@ -29,8 +29,10 @@ type Plan struct {
 	Logs     string
 	Docker   bool
 	Apps     bool
-	Files    []string
-	Program  string // 主控带着的 Agent 是哪一版；没有带着的为空
+	// NoPrograms 不读每个程序用了多少。没有说就是读：以前的主控不会说，没有改过的也不写
+	NoPrograms bool
+	Files      []string
+	Program    string // 主控带着的 Agent 是哪一版；没有带着的为空
 	// Update 要这台机器上的 Agent 换成主控带着的那一版：这一次更新的编号，没有要换为空。只写给说得出自己能换的（Report.Updater）
 	Update string
 
@@ -47,6 +49,9 @@ func (p Plan) Encode() string {
 	}
 	if p.Apps {
 		b.WriteString("apps=true\n")
+	}
+	if p.NoPrograms {
+		b.WriteString("programs=off\n")
 	}
 	for _, f := range p.Files {
 		b.WriteString("file=" + f + "\n")
@@ -81,6 +86,10 @@ func ParsePlan(text string) (Plan, error) {
 			p.Docker = value == "true"
 		case "apps":
 			p.Apps = value == "true"
+		case "programs":
+			if p.NoPrograms = value == "off"; !p.NoPrograms {
+				p.Unknown = append(p.Unknown, key+"="+value)
+			}
 		case "file":
 			p.Files = append(p.Files, value)
 		case "program":

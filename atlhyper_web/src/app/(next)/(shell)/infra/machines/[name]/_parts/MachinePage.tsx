@@ -20,6 +20,7 @@ import { MachineCharts } from "@/ui/infra/MachineCharts";
 import { MachineDisks } from "@/ui/infra/MachineDisks";
 import { MachineGauges } from "@/ui/infra/MachineGauges";
 import { WhoUses } from "@/ui/infra/usage/WhoUses";
+import { ChangeCollect } from "@/ui/machines/ChangeCollect";
 import { unreadTexts } from "@/ui/machines/collect-text";
 import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
@@ -84,7 +85,7 @@ export function MachinePage() {
       <MachineDisks volumes={detail.data?.node?.volumes} />
       <SharedMoment hold>
         <MachineCharts history={history} absent={detail.data?.gauges?.absent} lacks={machine.lacks.measures} />
-        {machine.state !== "waiting" && <WhoUses query={programs} />}
+        {machine.state !== "waiting" && <WhoUses query={programs} turnOn={<ChangeCollect machine={machine} />} />}
       </SharedMoment>
       {!empty?.apps && <AppsCard query={detail} />}
       {!empty?.scripts && <ScriptsCard query={detail} />}

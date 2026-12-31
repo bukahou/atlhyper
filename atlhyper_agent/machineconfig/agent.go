@@ -89,7 +89,11 @@ func (h Here) Machine(plan machine.Plan) ([]byte, error) {
 	}
 	p := h.place(StateDir, memoryMetrics)
 	p.namedFiles = h.NamedFiles
-	readers := map[string]any{ReceiverHardware: read(readset.Machine, every, "node-exporter")}
+	hardware := read(readset.Machine, every, "node-exporter")
+	if plan.NoPrograms {
+		hardware["skip_programs"] = true
+	}
+	readers := map[string]any{ReceiverHardware: hardware}
 	if !h.NoScripts {
 		readers[ReceiverScripts] = read(readset.Scripts, scriptsInterval, "scripts")
 	}

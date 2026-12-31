@@ -36,6 +36,8 @@ type NodeExporterParams struct {
 	Address string // 主机:端口
 	// Container 给出节点指标的是这个 Pod 里的哪个容器；用机器上已有的那一个时空着
 	Container string
+	// SkipPrograms 自己读时，不读每个程序用了多少；抓已有的那一个时本来就没有
+	SkipPrograms bool
 }
 
 func (p NodeExporterParams) given() bool { return p.Files.given() || p.Address != "" }

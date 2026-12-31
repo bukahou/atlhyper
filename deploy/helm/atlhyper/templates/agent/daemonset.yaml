@@ -123,6 +123,10 @@ spec:
               value: /host/root
             - name: AGENT_NODE_EXPORTER_CONTAINER # Station 按它找镜像标签，当成这份数据的版本
               value: agent
+            {{- if not .Values.agent.programUsage.enabled }}
+            - name: AGENT_PROGRAM_USAGE
+              value: "false"
+            {{- end }}
             {{- else if $nodeExporter.existingAddress }}
             - name: AGENT_NODE_EXPORTER_ADDRESS
               value: {{ $nodeExporter.existingAddress | quote }}

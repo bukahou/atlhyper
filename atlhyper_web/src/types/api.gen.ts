@@ -5395,6 +5395,8 @@ export interface components {
             logs: "warning" | "all" | "off";
             /** @description 机器上有 Docker 时，容器与它们的日志 */
             docker: boolean;
+            /** @description 每个程序用了多少 CPU、内存、磁盘，只取程序的名字；关着时机器上不读。加一台时没有写是开着，改的时候没有写不收 */
+            programs: boolean;
             /** @description 在本机开一个口，收这台机器上的应用用 OpenTelemetry 送来的链路、指标、日志 */
             apps: boolean;
             /** @description 另外的日志文件：绝对路径，可以带 * */
@@ -6131,10 +6133,10 @@ export interface components {
         /** @description 一台节点或机器一段时间里每个程序用了多少 */
         MachinePrograms: {
             /**
-             * @description ok；agent_old 这台的 Agent 更新之后才有；station_old 这个环境的 Station 更新之后才有；not_on_mac Mac 上还没有；no_data 这段时间这台什么都没有报
+             * @description ok；off 这台关着（外面的机器见 MachineCollect.programs，节点在安装包里）；agent_old 这台的 Agent 更新之后才有；station_old 这个环境的 Station 更新之后才有；not_on_mac Mac 上还没有；no_data 这段时间这台什么都没有报
              * @enum {string}
              */
-            state: "ok" | "agent_old" | "station_old" | "not_on_mac" | "no_data";
+            state: "ok" | "off" | "agent_old" | "station_old" | "not_on_mac" | "no_data";
             /** Format: date-time */
             start: string;
             /** Format: date-time */

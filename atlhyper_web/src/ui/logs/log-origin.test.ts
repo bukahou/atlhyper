@@ -4,7 +4,7 @@ import { getTranslations } from "@/i18n";
 import { noLogsFrom } from "./log-origin";
 
 const t = getTranslations("zh");
-const machine = (over: object) => ({ outdated: false, lacks: { why: "", collect: [], measures: [] }, reads: [], docker: "ok", collect: { logs: "warning", docker: true, files: ["/var/log/a.log"], apps: false }, ...over }) as unknown as Machine;
+const machine = (over: object) => ({ outdated: false, lacks: { why: "", collect: [], measures: [] }, reads: [], docker: "ok", collect: { logs: "warning", docker: true, files: ["/var/log/a.log"], apps: false, programs: true }, ...over }) as unknown as Machine;
 const web = { source: "container", origin: "shop-web" } as const;
 
 describe("只看一个来源、一条都没有时，分得开是哪一种", () => {
@@ -15,7 +15,7 @@ describe("只看一个来源、一条都没有时，分得开是哪一种", () =
     expect(canAdd).toBe(false);
   });
   it("没有选收 Docker：给按钮去加", () => {
-    const got = noLogsFrom(machine({ docker: "off", collect: { logs: "all", docker: false, files: [], apps: false } }), web, t);
+    const got = noLogsFrom(machine({ docker: "off", collect: { logs: "all", docker: false, files: [], apps: false, programs: true } }), web, t);
     expect(got).toEqual({ text: "这台机器没有选要看 Docker，容器的日志没有收。", canAdd: true });
   });
   it("读不了、看不到 Docker 的各说各的", () => {
@@ -26,7 +26,7 @@ describe("只看一个来源、一条都没有时，分得开是哪一种", () =
   it("系统日志只收警告以上的，说出来：正常跑完的脚本不会有", () => {
     const unit = { source: "journal", origin: "backup.service" } as const;
     expect(noLogsFrom(machine({}), unit, t).text).toContain("只收警告以上");
-    expect(noLogsFrom(machine({ collect: { logs: "off", docker: true, files: [], apps: false } }), unit, t).canAdd).toBe(true);
+    expect(noLogsFrom(machine({ collect: { logs: "off", docker: true, files: [], apps: false, programs: true } }), unit, t).canAdd).toBe(true);
   });
 
   it("Mac 收不了系统日志：不叫人去改收什么", () => {

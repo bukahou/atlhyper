@@ -1,6 +1,8 @@
 package nodemetrics
 
 import (
+	"bytes"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -62,6 +64,29 @@ func TestReadsPrograms(t *testing.T) {
 	}{{readset.Node, "linux", true}, {readset.Machine, "linux", true}, {readset.Scripts, "linux", false}, {readset.Machine, onMac, false}} {
 		if got := (&Config{Read: c.read}).readsPrograms(c.system); got != c.want {
 			t.Errorf("%s %s：%v", c.read, c.system, got)
+		}
+	}
+}
+
+// 关着的一样都不读：读的部件没有打开，连它要的目录都不看；隔一分钟说一声
+func TestProgramUsage_Off(t *testing.T) {
+	c := &Config{Job: "node", Read: readset.Machine, SkipPrograms: true, Paths: Paths{Proc: "/nonexistent/proc", Sys: "/nonexistent/sys", Root: "/"}}
+	var said bytes.Buffer
+	p := &programUsage{config: c, writer: c.writer(testVersion), log: slog.New(slog.NewTextHandler(&said, nil))}
+	if err := p.start(t.Context(), nil); err != nil || p.reader != nil || said.Len() > 0 {
+		t.Fatalf("关着时不该去打开：%v %q", err, said.String())
+	}
+	out, err := p.scrape(t.Context())
+	if err != nil || out.MetricCount() != 1 || out.DataPointCount() != 1 {
+		t.Fatalf("只说一声：%d %v", out.DataPointCount(), err)
+	}
+	if off := named(out, metrics.MetricProgramsOff); len(off) != 1 || off[0].Gauge().DataPoints().At(0).DoubleValue() != 1 {
+		t.Errorf("%v", off)
+	}
+	at := p.saidAt
+	for after, want := range map[time.Duration]int{15 * time.Second: 0, 45 * time.Second: 0, 59900 * time.Millisecond: 1} {
+		if p.saidAt = at; p.sayOff(at.Add(after)).DataPointCount() != want {
+			t.Errorf("过了 %s：要 %d 个点", after, want)
 		}
 	}
 }

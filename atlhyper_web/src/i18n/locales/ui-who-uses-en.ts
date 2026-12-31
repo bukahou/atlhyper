@@ -35,6 +35,8 @@ export const whoUsesEn: typeof whoUsesZh = {
     see: "See {host} at that time",
   },
   states: {
+    off: "Turned off on this machine: how much each program uses is not being read.",
+    off_node: "Turned off in the install package ({setting}): how much each program uses is not being read on the nodes.",
     agent_old: "The Agent on this machine is an older one. Update it to see how much each program uses.",
     agent_old_node: "The Agent on this node is an older one. Upgrade the install package of this environment to see how much each program uses.",
     station_old: "The Station of this environment is an older one. Upgrade the install package to see how much each program uses.",

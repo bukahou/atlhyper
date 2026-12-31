@@ -84,6 +84,12 @@ func TestAgent_WhoGivesWayFirst(t *testing.T) {
 		t.Errorf("从用到多少起不收：%v", order)
 	}
 	c := read2(t, func() ([]byte, error) { return here.Machine(machine.Plan{Revision: "r1", Logs: machine.LogsAll}) })
+	off := read2(t, func() ([]byte, error) { return here.Machine(machine.Plan{Revision: "r1", NoPrograms: true}) })
+	for id, want := range map[string]any{ReceiverHardware: true, ReceiverScripts: nil} {
+		if got := off.Receivers[id].(map[string]any)["skip_programs"]; got != want || c.Receivers[id].(map[string]any)["skip_programs"] != nil {
+			t.Errorf("%s：关着时 %v，要 %v；开着时不写", id, got, want)
+		}
+	}
 	first := func(pipeline string) any {
 		return c.Service["pipelines"].(map[string]any)[pipeline].(map[string]any)["processors"].([]any)[0]
 	}

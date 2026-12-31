@@ -4,7 +4,7 @@
  * 谁在用：CPU、内存、磁盘读写各一张排行，下面一整幅每个程序叠起来的图；指着图上哪一刻，排行就是那一刻的，点一下停在那里。
  * 节点与不在 K8s 里的机器同一套，各自的页取了给进来。没有权限的给锁；说不出时写为什么、该做什么。
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { MachinePrograms } from "@/api/machines";
 import { useCan } from "@/hooks/useCan";
@@ -29,7 +29,18 @@ type DiskPart = (typeof DISK)[number];
 type Shown = "cpu" | "memory" | "disk";
 const SHOWN: Shown[] = ["cpu", "memory", "disk"];
 
-export function WhoUses({ query, node = false }: { query: UseQueryResult<MachinePrograms>; /** K8s 的节点：Agent 随安装包升级 */ node?: boolean }) {
+/** 安装包里关着它的那个设置 */
+const CHART_SETTING = "agent.programUsage.enabled";
+
+interface Props {
+  query: UseQueryResult<MachinePrograms>;
+  /** K8s 的节点：Agent 随安装包升级，关也在安装包里关 */
+  node?: boolean;
+  /** 外面的机器关着时，在哪里打开 */
+  turnOn?: ReactNode;
+}
+
+export function WhoUses({ query, node = false, turnOn }: Props) {
   const { t } = useI18n();
   const s = t.ui.whoUses;
   const can = useCan()("programs.read");
@@ -39,8 +50,9 @@ export function WhoUses({ query, node = false }: { query: UseQueryResult<Machine
   }
   if (data.state !== "ok") {
     const old = data.state === "agent_old" || data.state === "station_old";
-    const why = data.state === "agent_old" && node ? s.states.agent_old_node : s.states[data.state];
-    return <Card className="c12"><PlainLine title={s.title} action={old && <Btn small href={paths.settings("clusters")}>{s.update}</Btn>}>{why}</PlainLine></Card>;
+    const why = fill(node && (data.state === "agent_old" || data.state === "off") ? s.states[`${data.state}_node`] : s.states[data.state], { setting: CHART_SETTING });
+    const action = old ? <Btn small href={paths.settings("clusters")}>{s.update}</Btn> : data.state === "off" && turnOn;
+    return <Card className="c12"><PlainLine title={s.title} action={action}>{why}</PlainLine></Card>;
   }
   return <Usage data={data} />;
 }

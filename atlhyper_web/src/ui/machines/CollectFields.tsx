@@ -1,6 +1,6 @@
 "use client";
 
-/** 收什么：指标与脚本一直收，系统日志选到哪一级，Docker 要不要，应用的链路要不要，另外的日志文件一行一条。加一台与改收什么共用 */
+/** 收什么：指标与脚本一直收，每个程序的用量读不读，系统日志选到哪一级，Docker 要不要，应用的链路要不要，另外的日志文件一行一条。加一台与改收什么共用 */
 import type { MachineCollect, MachineLacks } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
 import type { FieldProblem } from "@/lib/field-problem";
@@ -14,6 +14,7 @@ export interface CollectDraft {
   logs: MachineCollect["logs"];
   docker: boolean;
   apps: boolean;
+  programs: boolean;
   files: string;
 }
 
@@ -29,6 +30,15 @@ export function CollectFields({ value, onChange, problem, lacks }: { value: Coll
     <Field label={s.files} hint={hint}>
       <textarea className="input mono" rows={2} value={value.files} spellCheck={false} placeholder={lacks?.why === "mac" ? "/Users/Shared/backup/*.log" : "/var/log/backup/*.log"} onChange={(e) => onChange({ ...value, files: e.target.value })} />
     </Field>
+  );
+  const programs = (
+    <label className="row sm">
+      <input type="checkbox" checked={value.programs} onChange={(e) => onChange({ ...value, programs: e.target.checked })} />
+      <span>
+        {s.programs}
+        <small className="mut2" style={{ display: "block" }}>{s.programsHint}</small>
+      </span>
+    </label>
   );
   const bad = wrong && <Note tone="crit">{fill(wrong, { path: String(problem?.params.path ?? "") })}</Note>;
   if (lacks?.why === "mac") {
@@ -46,6 +56,7 @@ export function CollectFields({ value, onChange, problem, lacks }: { value: Coll
       <Field label={s.title} hint={s.alwaysHint}>
         <span className="sm">{s.always}</span>
       </Field>
+      {programs}
       <Field label={<>{s.logs} {noMac}</>} hint={s.logsHint}>
         <Seg label={s.logs} value={value.logs} options={(["warning", "all", "off"] as const).map((v) => ({ value: v, label: s.level[v] }))} onChange={(logs) => onChange({ ...value, logs })} />
       </Field>

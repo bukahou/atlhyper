@@ -24,7 +24,8 @@ type programUsage struct {
 	config *Config
 	writer writer
 	log    *slog.Logger
-	reader *programs.Reader // 看不到 cgroup 的为 nil
+	reader *programs.Reader // 看不到 cgroup 的、关着的为 nil
+	saidAt time.Time        // 上一次说关着是什么时候
 }
 
 // readsPrograms Mac 上没有 cgroup，读法另说
@@ -33,6 +34,9 @@ func (c *Config) readsPrograms(system string) bool {
 }
 
 func (p *programUsage) start(context.Context, component.Host) error {
+	if p.config.SkipPrograms { // 一样都不读，只隔一会儿说一声
+		return nil
+	}
 	reader, err := programs.Open(p.config.Paths.Proc, p.config.Paths.Sys, timedServices)
 	if err != nil { // 别的照样读
 		p.log.Warn("这台机器说不出每个程序用了多少", "err", err)
@@ -43,10 +47,13 @@ func (p *programUsage) start(context.Context, component.Host) error {
 }
 
 func (p *programUsage) scrape(context.Context) (pmetric.Metrics, error) {
+	at := time.Now()
+	if p.config.SkipPrograms {
+		return p.sayOff(at), nil
+	}
 	if p.reader == nil {
 		return pmetric.NewMetrics(), nil
 	}
-	at := time.Now()
 	readings, err := p.reader.Read(at)
 	if err != nil {
 		return pmetric.NewMetrics(), errors.Join(errors.New("读每个程序的用量"), err)
@@ -54,17 +61,38 @@ func (p *programUsage) scrape(context.Context) (pmetric.Metrics, error) {
 	return p.writer.writePrograms(readings, at), nil
 }
 
-// writePrograms 类型照 OpenTelemetry 的约定：占用率是当前值，内存是可增可减的累计值，读写是这一段的增量
-func (w writer) writePrograms(readings []programs.Reading, at time.Time) pmetric.Metrics {
-	out := pmetric.NewMetrics()
-	if len(readings) == 0 {
-		return out
+// sayOff 说一声这台关着
+func (p *programUsage) sayOff(at time.Time) pmetric.Metrics {
+	if !p.saidAt.IsZero() && at.Sub(p.saidAt) <= metrics.ProgramRestEvery-metrics.ProgramCPUEvery/2 {
+		return pmetric.NewMetrics()
 	}
+	p.saidAt = at
+	out, group := p.writer.programsOut()
+	metric := group.Metrics().AppendEmpty()
+	metric.SetName(metrics.MetricProgramsOff)
+	metric.SetUnit("1")
+	point := metric.SetEmptyGauge().DataPoints().AppendEmpty()
+	point.SetTimestamp(stampOf(at))
+	point.SetDoubleValue(1)
+	return out
+}
+
+func (w writer) programsOut() (pmetric.Metrics, pmetric.ScopeMetrics) {
+	out := pmetric.NewMetrics()
 	resource := out.ResourceMetrics().AppendEmpty()
 	w.resource(resource.Resource().Attributes())
 	group := resource.ScopeMetrics().AppendEmpty()
 	group.Scope().SetName(programScope)
 	group.Scope().SetVersion(w.version)
+	return out, group
+}
+
+// writePrograms 类型照 OpenTelemetry 的约定：占用率是当前值，内存是可增可减的累计值，读写是这一段的增量
+func (w writer) writePrograms(readings []programs.Reading, at time.Time) pmetric.Metrics {
+	if len(readings) == 0 {
+		return pmetric.NewMetrics()
+	}
+	out, group := w.programsOut()
 	for _, reading := range readings {
 		metric := group.Metrics().AppendEmpty()
 		metric.SetName(reading.Metric)

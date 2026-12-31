@@ -13,6 +13,9 @@ const (
 	MetricProgramMemory = "process.memory.usage"    // 可增可减的累计值，字节：不含随时能腾出来的文件缓存
 	MetricProgramDiskIO = "process.disk.io"         // 增量，字节：从 StartTimeUnix 到 TimeUnix 之间读写了多少，按 AttrDiskDirection 分
 
+	// MetricProgramsOff 这台机器上关着、没有去读：值一直是 1，隔 ProgramRestEvery 说一次。有了它，关着与 Agent 旧才分得开
+	MetricProgramsOff = "atlhyper.program.off"
+
 	AttrProgramName   = "process.executable.name" // 程序名，或脚本的文件名。一个服务、容器合起来的一行没有这一项
 	AttrProgramUnit   = "systemd.unit.name"       // 哪个服务，带 .service
 	AttrContainerID   = "container.id"            // 哪个容器
@@ -30,9 +33,9 @@ const (
 	ProgramRestEvery = time.Minute // 内存与读写
 )
 
-// ProgramUsageMetrics 每个程序用了多少的那几个指标
+// ProgramUsageMetrics 每个程序用了多少的那几个指标，连同说关着的那一个
 func ProgramUsageMetrics() []string {
-	return []string{MetricProgramCPU, MetricProgramMemory, MetricProgramDiskIO}
+	return []string{MetricProgramCPU, MetricProgramMemory, MetricProgramDiskIO, MetricProgramsOff}
 }
 
 // ProgramKind 一行说的是什么
@@ -63,6 +66,8 @@ type ProgramUsage struct {
 	// Reported 这段时间里收到过每个程序的用量；Alive 收到过这台机器别的指标
 	Reported bool `json:"reported"`
 	Alive    bool `json:"alive"`
+	// Off 这段时间里它的 Agent 说过关着。中途关的、打开的，Reported 也是真的
+	Off bool `json:"off,omitempty"`
 	// Lists 按 ProgramResources 的先后；没有收到的那一样不在里面
 	Lists []ProgramList `json:"lists"`
 }

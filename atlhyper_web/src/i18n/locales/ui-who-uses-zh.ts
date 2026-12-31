@@ -34,6 +34,8 @@ export const whoUsesZh = {
     see: "看 {host} 那一段",
   },
   states: {
+    off: "这台关着，没有去读每个程序用了多少。",
+    off_node: "安装包里关着（{setting}），节点上没有去读每个程序用了多少。",
     agent_old: "这台机器上的 Agent 还是旧的，更新之后才看得到每个程序用了多少。",
     agent_old_node: "这个节点上的 Agent 还是旧的，把这个环境的安装包升级之后才看得到每个程序用了多少。",
     station_old: "这个环境的 Station 还是旧的，把安装包升级之后才看得到每个程序用了多少。",

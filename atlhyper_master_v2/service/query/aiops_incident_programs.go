@@ -85,7 +85,9 @@ func (q *AIOpsQuery) GetIncidentPrograms(ctx context.Context, incidentID string,
 	wg.Wait()
 	out := &model.IncidentPrograms{Items: []model.IncidentUsage{}}
 	for _, ask := range asks {
-		out.Items = append(out.Items, ask.item)
+		if ask.item.State != model.ProgramsOff { // 自己关掉的，不用在事件里再说
+			out.Items = append(out.Items, ask.item)
+		}
 	}
 	return out, nil
 }

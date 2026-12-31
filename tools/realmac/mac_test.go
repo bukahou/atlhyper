@@ -356,7 +356,7 @@ func (m *outsideMac) again(t *testing.T) {
 	m.token = issued.Token
 	later := demo + "/later.log"
 	appendLine(t, later, "点名之前的")
-	if err := m.call(http.MethodPut, "/api/v2/machines/"+m.id, model.MachineUpdateInput{Collect: &model.MachineCollect{Logs: "warning", Docker: true, Apps: true, Files: []string{demo + "/app.log", demo + "/closed.log", later}}}, nil); err != nil {
+	if err := m.call(http.MethodPut, "/api/v2/machines/"+m.id, model.MachineUpdateInput{Collect: &model.MachineCollect{Logs: "warning", Docker: true, Apps: true, Programs: new(true), Files: []string{demo + "/app.log", demo + "/closed.log", later}}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	began := time.Now()

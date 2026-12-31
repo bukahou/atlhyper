@@ -6,7 +6,7 @@ import { machineState } from "./state-text";
 const now = new Date("2026-12-29T06:00:00Z");
 const machine = (over: Partial<Machine>): Machine => ({
   id: "m1", name: "build-box", os: "", cpuCores: 0, memoryBytes: 0, cpuPct: null, memoryPct: null, diskPct: null, scripts: null, containers: null, docker: "waiting", state: "ok", status: { tone: "ok", code: "ok" },
-  lastSeenAt: "2026-12-29T05:59:48Z", silentSince: null, model: "", lacks: { why: "", collect: [], measures: [] }, sometimesOff: false, collect: { logs: "warning", docker: true, files: [], apps: false }, outdated: false, switching: false, oldInstall: false, officialPrograms: false, followsChanges: true, rerunCommand: "", program: { version: "v1", state: "current", why: "", canUpdate: false, update: null }, reads: [], createdAt: "", createdBy: "", tokenIssuedAt: "", ...over,
+  lastSeenAt: "2026-12-29T05:59:48Z", silentSince: null, model: "", lacks: { why: "", collect: [], measures: [] }, sometimesOff: false, collect: { logs: "warning", docker: true, files: [], apps: false, programs: true }, outdated: false, switching: false, oldInstall: false, officialPrograms: false, followsChanges: true, rerunCommand: "", program: { version: "v1", state: "current", why: "", canUpdate: false, update: null }, reads: [], createdAt: "", createdBy: "", tokenIssuedAt: "", ...over,
 });
 
 describe("机器现在怎样", () => {

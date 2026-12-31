@@ -73,6 +73,7 @@ func TestGetIncidentPrograms(t *testing.T) {
 		by: map[string]metrics.ProgramUsage{
 			"node-1":         usageOf(start, metrics.ProgramCPU, metrics.ProgramMemory, metrics.ProgramWrite),
 			"node-old":       {Alive: true},
+			"node-off":       {Alive: true, Off: true},
 			"node-gone":      {},
 			"node-v1":        usageOf(start, metrics.ProgramCPU, metrics.ProgramMemory),
 			"machine/nas-1":  usageOf(start, metrics.ProgramWrite),
@@ -111,6 +112,7 @@ func TestGetIncidentPrograms(t *testing.T) {
 			want: []string{"node-old cpu agent_old peak 0 [] 04:45–05:15", "node-gone cpu no_data peak 0 [] 04:45–05:15",
 				"node-v1 disk not_counted peak 0 [] 04:45–05:15", "node-slow cpu failed peak 0 [] 04:45–05:15"},
 		},
+		"自己关掉的不说": {signals: []aiops.MemberSignal{node("node-off", "cpu_usage", start)}, asked: []string{"node-off 04:55–05:05"}},
 		"Station 还不认得": {signals: []aiops.MemberSignal{node("node-far", "cpu_usage", start)}, want: []string{"node-far cpu station_old peak 0 [] 04:45–05:15"}},
 		"外面的 Mac":      {detail: filling(aiops.EntityMachineDisk, "mac-1/"), want: []string{"mac-1 write not_on_mac before 0 [] 04:00–05:15"}, asked: []string{}},
 		"与用量无关的不问": {

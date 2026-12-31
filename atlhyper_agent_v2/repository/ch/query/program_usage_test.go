@@ -72,6 +72,18 @@ func TestProgramUsageOf(t *testing.T) {
 }
 
 // 平时不多、有一格冲到前几名的也要；一直排不上的不要
+// 关着的只有一声「关着」；中途才关的，之前的照样有
+func TestProgramUsageOf_Off(t *testing.T) {
+	at := time.Unix(0, 0).UTC()
+	off := []programCell{{metric: metrics.MetricProgramsOff, at: at.Add(time.Minute), value: 1, times: 1}}
+	if got := programUsageOf(off, nil, 30, 60); !got.Off || got.Reported || len(got.Lists) != 0 {
+		t.Errorf("%+v", got)
+	}
+	if got := programUsageOf(slices.Concat(programCells(at, 1, metrics.MetricProgramCPU, "", 1, service("shop", 1)), off), nil, 30, 60); !got.Off || !got.Reported || len(got.Lists) != 1 {
+		t.Errorf("%+v", got)
+	}
+}
+
 func TestProgramUsageOf_Peaks(t *testing.T) {
 	first, second := time.Unix(0, 0).UTC(), time.Unix(60, 0).UTC()
 	var usual, burst []programCell

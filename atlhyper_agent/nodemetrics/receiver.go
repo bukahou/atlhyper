@@ -37,6 +37,8 @@ type Config struct {
 
 	Read readset.Set `mapstructure:"read"` // 读哪几样
 	Runs string      `mapstructure:"runs"` // atlhyper-run 记下的在哪几个目录，可以带 *；外面的机器才有
+
+	SkipPrograms bool `mapstructure:"skip_programs"` // 不读每个程序用了多少
 }
 
 func (c *Config) Validate() error {
