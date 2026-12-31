@@ -38,6 +38,8 @@ func (f *fakeDetectors) List() model.DetectorList {
 		{Key: model.DetectorScriptLate, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{ScriptRuns: 3, ScriptGraceMinSeconds: 600, ScriptGraceMaxSeconds: 21600}},
 		{Key: model.DetectorContainerStopped, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{ContainerGoneSeconds: 300, ContainerComposeRanSeconds: 600, ContainerRanSeconds: 86400}},
 		{Key: model.DetectorDiskFilling, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{DiskFillWarnDays: 30, DiskFillCritDays: 7, DiskFillWarnLeftPercent: 5, DiskFillCritLeftPercent: 2, DiskFillSystemPercent: 90}},
+		{Key: model.DetectorMiddlewareTrouble, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{MiddlewareTellSeconds: 300, MiddlewareBackSeconds: 600, MiddlewareFullPercent: 80,
+			MiddlewareCritPercent: 95, MiddlewareLagMiB: 64, MiddlewareSilentSeconds: 30, MiddlewareEvictTimes: 5}},
 		{Key: model.DetectorPlatformHealth, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{PlatformIntervalSeconds: 30, PlatformBadRounds: 3, PlatformSlowMs: 1000,
 			DiskWriteHighMs: 100, DiskWriteHighSeconds: 120, DiskWriteCriticalMs: 1000, DiskWriteCriticalSeconds: 60}},
 		{Key: model.DetectorProbeUnreachable, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600}},
