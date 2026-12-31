@@ -1,10 +1,12 @@
 package insight
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -44,5 +46,23 @@ func TestDiskPhrases(t *testing.T) {
 		if got := nodeInsight(c.node, nil, nil, time.Now()); asJSON(t, got.Headline) != asJSON(t, diskPhrases(c.node)[0]) || got.Tone != model.ToneWarn {
 			t.Errorf("%s：第一句说的不是这块盘：%+v", name, got)
 		}
+	}
+}
+
+// 被赶走的、跑完的早就不在跑了：不拿它的重启次数说话，也不数进「其余几个」
+func TestNodeInsight_FinishedPodsDoNotRestart(t *testing.T) {
+	now := time.Now()
+	pod := func(name, phase string, restarts int32) cluster.Pod {
+		return cluster.Pod{Summary: cluster.PodSummary{Name: name}, Status: cluster.PodStatus{Phase: phase, Restarts: restarts},
+			Containers: []cluster.PodContainerDetail{{Name: "app", RestartCount: restarts, LastTerminationTime: now.Add(-time.Hour).UTC().Format(time.RFC3339)}}}
+	}
+	node := &model.NodeMetricsView{NodeMetrics: metrics.NodeMetrics{NodeName: "node-1"}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.NodeStatusOK}}
+	gone := nodeInsight(node, []cluster.Pod{pod("metrics-7d9", "Failed", 5), pod("job-x", "Succeeded", 2), pod("web-1", "Running", 0)}, nil, now)
+	if s := asJSON(t, gone.Detail); strings.Contains(s, "metrics-7d9") || strings.Contains(s, "job-x") {
+		t.Errorf("已经不在跑的：%s", s)
+	}
+	alive := nodeInsight(node, []cluster.Pod{pod("metrics-7d9", "Failed", 5), pod("web-1", "Running", 1), pod("web-2", "Running", 0)}, nil, now)
+	if s := asJSON(t, alive.Detail); strings.Contains(s, "metrics-7d9") || !strings.Contains(s, `"pod":"web-1"`) || !strings.Contains(s, `"count":1`) {
+		t.Errorf("还在跑的照说，其余只数还在跑的：%s", s)
 	}
 }

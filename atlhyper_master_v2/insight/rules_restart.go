@@ -30,6 +30,9 @@ func recentRestartOf(p *cluster.Pod, cutoff time.Time) (podRestart, bool) {
 func mostRestartedRecently(pods []cluster.Pod, cutoff time.Time) *podRestart {
 	var top *podRestart
 	for i := range pods {
+		if pods[i].IsFinished() { // 被赶走的、跑完的早就不在跑了，替它的那个另算
+			continue
+		}
 		if r, ok := recentRestartOf(&pods[i], cutoff); ok && (top == nil || r.restarts > top.restarts) {
 			top = &r
 		}
