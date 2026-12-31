@@ -32,6 +32,7 @@ export const whoUsesZh = {
     idle: { peak: "开始那会儿，{host} 上几乎没有程序在用。", before: "开始前一小时，{host} 上几乎没有程序写过盘。" },
     unknown: "说不出开始那会儿 {host} 上是谁在用：{why}",
     failed: "这一次没有查到，过一会儿再看。",
+    notLoaded: "没取到那会儿是谁在用。",
     see: "看 {host} 那一段",
   },
   states: {

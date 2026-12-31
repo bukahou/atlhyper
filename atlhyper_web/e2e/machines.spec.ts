@@ -498,6 +498,7 @@ test("是 Mac 的：收不了的与没有的各收成一行，不当成读不了
   await page.getByRole("button", { name: t.ui.machines.collect.menu }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText(mac.filesHint)).toBeVisible();
-  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+  await expect(dialog.getByRole("checkbox", { name: t.ui.machines.collect.programs })).toBeVisible();
   await expect(dialog.getByRole("textbox")).toHaveCount(1);
 });

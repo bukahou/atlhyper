@@ -33,6 +33,7 @@ export const whoUsesJa: typeof whoUsesZh = {
     idle: { peak: "始まったころ、{host} ではほとんど何も使われていませんでした。", before: "始まる前の 1 時間、{host} ではディスクへの書き込みがほとんどありませんでした。" },
     unknown: "始まったころに {host} で何が使っていたかはわかりません。{why}",
     failed: "今回は取得できませんでした。しばらくしてからもう一度見てください。",
+    notLoaded: "そのとき何が使っていたかを取得できませんでした。",
     see: "そのときの {host} を見る",
   },
   states: {
