@@ -13002,7 +13002,7 @@ export interface components {
         /** @description 寿命；at_least 只说得出至少，estimated 是照这样还能用几天 */
         DiskWear: {
             /** @enum {string} */
-            state: "none" | "not_given" | "too_early" | "at_least" | "estimated" | "past";
+            state: "none" | "not_given" | "too_early" | "barely_used" | "rough" | "at_least" | "estimated" | "past";
             /**
              * Format: double
              * @description 用掉百分之几，会超过 100

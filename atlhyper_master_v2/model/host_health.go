@@ -91,6 +91,7 @@ const (
 	HealthWearOutDays     = 90 // 照这样三个月内到头
 	HealthGrowingDays     = 7  // 变多之后这么久没有再多，就不再说在变多
 	HealthMemoryPerDay    = 10 // 一天里纠了这么多次才算变多（mcelog 的默认也是一天十次）
+	HealthWearRoughPct    = 5  // 寿命用掉这么多才估大概还能用多久
 	HealthWearWatchDays   = 7  // 至少看这么久才说还能用多久
 	HealthReadingOldHours = 36 // 读数旧过这么久，说不出最近一天写了多少
 )
@@ -169,9 +170,13 @@ func DiskUnreads() []DiskUnread {
 type DiskWearState string
 
 const (
-	WearNone      DiskWearState = "none"      // 机械盘没有这一说
-	WearNotGiven  DiskWearState = "not_given" // 盘没有给：未知
-	WearTooEarly  DiskWearState = "too_early" // 还说不准：看的时间不够长，或还没有变过
+	WearNone     DiskWearState = "none"      // 机械盘没有这一说
+	WearNotGiven DiskWearState = "not_given" // 盘没有给：未知
+	WearTooEarly DiskWearState = "too_early" // 还说不准：看的时间不够长，或还没有变过
+	// WearBarelyUsed 用得很少，还说不准：不到 HealthWearRoughPct，照它推差得太多
+	WearBarelyUsed DiskWearState = "barely_used"
+	// WearRough 估的：照用掉百分之几时一共写了多少、平均每天写多少推，大约 days 天
+	WearRough     DiskWearState = "rough"
 	WearAtLeast   DiskWearState = "at_least"  // 只变过一次：至少还能用 days 天
 	WearEstimated DiskWearState = "estimated" // 照这样还能用 days 天
 	WearPast      DiskWearState = "past"      // 过了厂家说的
@@ -179,14 +184,14 @@ const (
 
 // DiskWearStates 全部取值
 func DiskWearStates() []DiskWearState {
-	return []DiskWearState{WearNone, WearNotGiven, WearTooEarly, WearAtLeast, WearEstimated, WearPast}
+	return []DiskWearState{WearNone, WearNotGiven, WearTooEarly, WearBarelyUsed, WearRough, WearAtLeast, WearEstimated, WearPast}
 }
 
 // DiskWear 寿命
 type DiskWear struct {
 	State       DiskWearState `json:"state"`
 	UsedPct     *float64      `json:"usedPct"` // 用掉百分之几，会超过 100；没有给为 null
-	Days        *float64      `json:"days"`    // at_least、estimated 才有
+	Days        *float64      `json:"days"`    // rough、at_least、estimated 才有
 	WatchedDays float64       `json:"watchedDays"`
 }
 

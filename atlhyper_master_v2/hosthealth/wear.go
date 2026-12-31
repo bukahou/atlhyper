@@ -69,7 +69,21 @@ func writtenPerDay(points []point, p point, now time.Time) *float64 {
 	return nil
 }
 
-// wearOf 还能用多久：看寿命隔多久变一格。一格都没有变过、看的时间不够长都说不准；只变过一格的只说得出至少多久
+// roughDays 估的：用掉百分之几时一共写了多少，推出总共能写多少，再除看着它以来平均每天写的。
+// 寿命是整数的百分比，用得很少时差得太多，不估
+func roughDays(points []point, d *metrics.DiskHealth) *float64 {
+	if *d.EnduranceUsed < model.HealthWearRoughPct/100.0 || d.WrittenBytes == nil || d.ReadAt == nil || len(points) == 0 || points[0].Written == nil {
+		return nil
+	}
+	watched, written := d.ReadAt.Sub(points[0].At), *d.WrittenBytes-*points[0].Written
+	if watched < day || written <= 0 {
+		return nil
+	}
+	left := *d.WrittenBytes / *d.EnduranceUsed * (1 - *d.EnduranceUsed)
+	return new(round1(left / (written / (watched.Hours() / 24))))
+}
+
+// wearOf 还能用多久：看寿命隔多久变一格。变过两格之前先给一个估的；估不了的，变过一格的说得出至少多久，别的说不准
 func wearOf(kind string, points []point, d *metrics.DiskHealth) model.DiskWear {
 	if d.EnduranceUsed == nil {
 		if kind == "hdd" {
@@ -92,8 +106,17 @@ func wearOf(kind string, points []point, d *metrics.DiskHealth) model.DiskWear {
 	case used >= 1:
 		out.State = model.WearPast
 		return out
-	case out.WatchedDays < model.HealthWearWatchDays || len(ups) == 0:
-		return out
+	case out.WatchedDays < model.HealthWearWatchDays || len(ups) < 2:
+		if days := roughDays(points, d); days != nil {
+			out.State, out.Days = model.WearRough, days
+			return out
+		}
+		if out.WatchedDays < model.HealthWearWatchDays || len(ups) == 0 {
+			if used < model.HealthWearRoughPct/100.0 {
+				out.State = model.WearBarelyUsed
+			}
+			return out
+		}
 	}
 	// 每天用掉多少的上限：下一格随时会变，算它已经变了
 	atMost := func(from *float64, since time.Time) float64 {

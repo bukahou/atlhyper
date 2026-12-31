@@ -110,6 +110,33 @@ func TestWear_NeedsStepsBeforeItSaysANumber(t *testing.T) {
 	}
 }
 
+// 变过两格之前先给一个估的：用掉一半时写了 100 TB，还能写 100 TB，每天写 100 GB ⇒ 1000 天。用得很少的不估，估的不拿来判好坏
+func TestWear_RoughBeforeItMoves(t *testing.T) {
+	for name, one := range map[string]struct {
+		used, written, perDay float64
+		state                 model.DiskWearState
+		days                  float64
+	}{
+		"用掉一半":     {0.5, 100e12, 100e9, model.WearRough, 1001},
+		"用得很少":     {0.04, 8e12, 100e9, model.WearBarelyUsed, 0},
+		"最近没有写过":   {0.5, 100e12, 0, model.WearTooEarly, 0},
+		"到线上了就开始估": {0.05, 5e12, 50e9, model.WearRough, 1919},
+	} {
+		w := newWorld()
+		if got := w.see(0, w.ssd("sda", one.used, one.written)).Disks[0].Wear; got.Days != nil {
+			t.Errorf("%s：才看见，不给数：%+v", name, got)
+		}
+		w.now = w.now.Add(day)
+		got := w.see(0, w.ssd("sda", one.used, one.written+one.perDay)).Disks[0]
+		if got.Wear.State != one.state || (got.Wear.Days == nil) != (one.days == 0) || got.Wear.Days != nil && (*got.Wear.Days < one.days-1 || *got.Wear.Days > one.days+1) {
+			t.Errorf("%s：%+v %v", name, got.Wear, got.Wear.Days)
+		}
+		if got.Tone != model.ToneOK {
+			t.Errorf("%s：%s", name, got.Tone)
+		}
+	}
+}
+
 // 在睡的盘照送旧数：不当成新读的，不算看了多久，也不说最近一天写了多少
 func TestAsleep_OldNumbersAreNotNew(t *testing.T) {
 	w := newWorld()

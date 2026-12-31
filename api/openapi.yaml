@@ -25771,7 +25771,7 @@ components:
       type: object
       required: [state, usedPct, days, watchedDays]
       properties:
-        state: {type: string, enum: [none, not_given, too_early, at_least, estimated, past]}
+        state: {type: string, enum: [none, not_given, too_early, barely_used, rough, at_least, estimated, past]}
         usedPct: {type: number, format: double, nullable: true, description: 用掉百分之几，会超过 100}
         days: {type: number, format: double, nullable: true, description: 还能用几天}
         watchedDays: {type: number, format: double}
