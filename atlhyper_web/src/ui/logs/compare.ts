@@ -6,10 +6,16 @@ export interface ComparePoint {
   v: number;
 }
 
-/** 一格多宽：挨得最近的两格差多少；只有一格时用柱图一格的宽度 */
-function stepOf(points: ComparePoint[], fallback: number): number {
+/** 曲线最细一分钟一格；柱子可以更窄（看最近 15 分钟时半分钟一根） */
+const FINEST_STEP = 60_000;
+
+/**
+ * 曲线一格多宽：取挨得最近的两格差多少，不宽过一根柱子（曲线的格不比柱子粗）。
+ * 请求隔几个小时才有一次时，挨得最近的两格也差几个小时：那是没有请求，不是一格那么宽。
+ */
+function stepOf(points: ComparePoint[], barMs: number): number {
   const gaps = points.slice(1).map((p, i) => p.t - points[i].t).filter((d) => d > 0);
-  return gaps.length > 0 ? Math.min(...gaps) : fallback;
+  return Math.min(...gaps, Math.max(barMs, FINEST_STEP));
 }
 
 /** 一段连着的一条线；只有一格的一段画那一格那么宽。这段时间之外的不画，一格都没有时为空 */

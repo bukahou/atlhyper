@@ -16,6 +16,14 @@ describe("compareLines", () => {
     expect(lines).toHaveLength(1);
     expect(xs(lines[0])).toHaveLength(24);
   });
+  it("每三个小时才有一次请求：各画各的，不当成一格三小时连成一条", () => {
+    const lines = compareLines([3, 6, 9].map((h) => ({ t: h * HOUR, v: 10 })), day, HOUR, 240);
+    expect(lines.map(xs)).toEqual([[30, 40], [60, 70], [90, 100]]);
+  });
+  it("柱子半分钟一根、曲线一分钟一格（最近 15 分钟）：一直有请求的照样连着", () => {
+    const minutes = Array.from({ length: 15 }, (_, i) => ({ t: i * 60_000, v: 10 }));
+    expect(compareLines(minutes, { from: 0, to: 15 * 60_000 }, 30_000, 150)).toHaveLength(1);
+  });
   it("只有一格：画柱图一格那么宽；一格都没有：不画", () => {
     expect(compareLines([{ t: 12 * HOUR, v: 9 }], day, HOUR, 240).map(xs)).toEqual([[120, 130]]);
     expect(compareLines([], day, HOUR)).toEqual([]);
