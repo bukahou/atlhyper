@@ -12,8 +12,7 @@
   --crit-bg:rgba(229,72,77,.14); --warn-bg:rgba(245,165,36,.13); --ok-bg:rgba(48,164,108,.14); --acc-bg:rgba(127,162,255,.12);
   --f-cjk:"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC";
   --f-ui:var(--font-geist-sans),var(--f-cjk),system-ui,sans-serif;
-  /* 直接写字体名，⛔ 不用字体包的 --font-geist-mono：它自带一串后备，里面有笼统的 monospace，中文 Windows 上那是点阵的宋体，会排在中文字体前面 */
-  --f-mono:GeistMono,var(--f-cjk),ui-monospace,monospace;
+  --f-mono:GeistMono,var(--f-cjk),ui-monospace,monospace; /* 直接写字体名，⛔ 不用字体包的 --font-geist-mono：它自带一串后备，里面有笼统的 monospace，中文 Windows 上那是点阵的宋体，会排在中文字体前面 */
 }
 /* 改动：中文字体里的日文汉字是中文字形，日文界面换成日文的系统字体（同一元素上改 --f-cjk，--f-ui / --f-mono 随之变） */
 :root:lang(ja){--f-cjk:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans CJK JP","Source Han Sans JP"}
