@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -42,6 +43,9 @@ func buildHardwareRow(nm *metrics.NodeMetrics) model.HardwareRow {
 	profile := nm.HardwareProfile
 	if profile == "" {
 		profile = metrics.ProfileUnknown
+	}
+	if nm.Platform == machine.SystemMac {
+		profile = metrics.ProfileMac
 	}
 	th := thresholdsFor(profile)
 

@@ -12,7 +12,7 @@ import "AtlHyper/model_v3/metrics"
 
 // tempThreshold 一类传感器的告警 / 危险温度
 type tempThreshold struct {
-	max  float64 // warn 线
+	max  float64 // warn 线；两样都是 0 = 没有可靠的线，不判
 	crit float64 // crit 线
 }
 
@@ -40,6 +40,12 @@ var hardwareProfiles = map[metrics.HardwareProfile]profileThresholds{
 		// Intel Tj 通常 100°C，但小机箱持续 85°C 已经不健康
 		cpu:   tempThreshold{max: 85, crit: 100},
 		disk:  tempThreshold{max: 60, crit: 70}, // SATA SSD 正常工作在 30–50°C
+		other: tempThreshold{max: 85, crit: 95},
+	},
+	metrics.ProfileMac: {
+		label: "Mac",
+		// 处理器没有线：Apple 不公布，满载时一直在 100 °C 上下、由系统自己降频，只写读数不判
+		disk:  tempThreshold{max: 70, crit: 80},
 		other: tempThreshold{max: 85, crit: 95},
 	},
 	metrics.ProfileRaspi5: {

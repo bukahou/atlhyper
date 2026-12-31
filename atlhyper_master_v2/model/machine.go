@@ -63,6 +63,9 @@ type MachineView struct {
 	Program MachineProgram `json:"program"`
 	// Reads 要收的各样，那台机器上现在读不读得了（早先那种装法的，是装的时候）；从来没有送回来过时是空的
 	Reads []MachineRead `json:"reads"`
+	// Model 是哪一款，如 Mac mini (2024)；只有 Mac 报，别的为空
+	Model string       `json:"model"`
+	Lacks MachineLacks `json:"lacks"`
 
 	// Reading 现在的指标，只给后端的别的查询用；没有读数为 nil
 	Reading *NodeMetricsView `json:"-"`

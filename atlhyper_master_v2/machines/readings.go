@@ -24,11 +24,29 @@ func (s *Service) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot
 	if snap == nil || snap.OTel == nil {
 		return
 	}
+	s.nameSystems(clusterID, snap.OTel.Machines)
 	s.noteReadings(clusterID, snap.OTel.Machines)
 	s.noteScripts(clusterID, snap.OTel.MachineScripts)
 	s.noteContainers(clusterID, snap.OTel.MachineContainers)
 	s.noteDrops(clusterID, snap.OTel.MachineLogDrops, snap.OTel.MachineAppDrops)
 	snap.OTel.OutsideServices = s.noteApps(clusterID, snap.OTel)
+}
+
+// nameSystems 每台是什么系统写进它的指标：Station 不知道，那台机器上的 Agent 报给主控的
+func (s *Service) nameSystems(clusterID string, list []metrics.NodeMetrics) {
+	if len(list) == 0 {
+		return
+	}
+	for _, m := range s.registry.list(clusterID) {
+		if m.Installed == nil || m.Installed.System == "" {
+			continue
+		}
+		for i := range list {
+			if list[i].NodeName == m.Name {
+				list[i].Platform = m.Installed.System
+			}
+		}
+	}
 }
 
 func (s *Service) noteReadings(clusterID string, list []metrics.NodeMetrics) {

@@ -55,7 +55,7 @@ func dockerState(m machines.Machine, at time.Time, fresh bool) model.MachineDock
 		return model.MachineDockerOK
 	case !at.IsZero() && m.SilentSince.IsZero():
 		return model.MachineDockerGone
-	case !m.Collect.Docker:
+	case !m.Collect.Docker, installed == machines.ReadUnsupported: // 收不了的见 MachineView.Lacks
 		return model.MachineDockerOff
 	case installed == machines.ReadMissing:
 		return model.MachineDockerMissing

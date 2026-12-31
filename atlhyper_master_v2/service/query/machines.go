@@ -133,7 +133,10 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 		CreatedAt: stampOf(m.CreatedAt), CreatedBy: m.CreatedBy, TokenIssuedAt: stampOf(m.TokenIssuedAt)}
 	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files, Apps: m.Collect.Apps}, m.Outdated(), readsOf(m.Installed)
 	view.OldInstall, view.Switching, view.OfficialPrograms, view.FollowsChanges = m.InstalledByOlder(), m.Switching(), m.OfficialPrograms(), m.FollowsChanges()
-	view.Program = q.program(m)
+	view.Program, view.Lacks = q.program(m), lacksOf(m.Installed)
+	if m.Installed != nil {
+		view.Model = m.Installed.Model
+	}
 	if !m.LastSeenAt.IsZero() {
 		view.LastSeenAt = optionalStamp(&m.LastSeenAt)
 	}
@@ -172,7 +175,7 @@ func readsOf(in *machines.Installed) []model.MachineRead {
 		return out
 	}
 	add := func(what, path string, state machines.ReadState) {
-		if state != "" && state != machines.ReadUnsupported { // 接口上还没有「这种系统上收不了」这一种
+		if state != "" {
 			out = append(out, model.MachineRead{What: what, Path: path, State: model.MachineReadState(state)})
 		}
 	}

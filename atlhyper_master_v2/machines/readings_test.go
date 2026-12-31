@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -52,5 +53,19 @@ func TestLastReading_KeptWhenTheDataRunsOut(t *testing.T) {
 	enrich(full(75))
 	if got := disk(); got != 75 {
 		t.Errorf("回来之后又跟着最新的：%v", got)
+	}
+}
+
+// 指标是 Station 送来的，是什么系统只有那台机器上的 Agent 说过：填进快照，也留在最后一次的读数里
+func TestEnrichSnapshot_SaysWhichSystem(t *testing.T) {
+	r := newSilenceRig(t, "backup-01", "mini")
+	m, _ := r.s.Get(r.ids["mini"])
+	if err := r.s.NoteInstalled(t.Context(), m, "revision="+m.Collect.revision()+"\nprogram=v1\narch=arm64\nsystem=darwin\n"); err != nil {
+		t.Fatal(err)
+	}
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{Machines: []metrics.NodeMetrics{{NodeName: "backup-01"}, {NodeName: "mini"}}}}
+	r.s.EnrichSnapshot("c1", snap)
+	if got := snap.OTel.Machines; !got[0].OnLinux() || got[1].Platform != machine.SystemMac {
+		t.Errorf("%q、%q", got[0].Platform, got[1].Platform)
 	}
 }

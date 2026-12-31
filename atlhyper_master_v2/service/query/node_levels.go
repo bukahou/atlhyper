@@ -64,7 +64,9 @@ func nodeMetricsView(nm *metrics.NodeMetrics, outlook model.DiskOutlookOf) model
 	}
 	if nm.HasRates(metrics.SectionCPU) {
 		lv.CPU = model.ResourceLevel(nm.CPU.UsagePct)
-		lv.IOWait = model.WarnWhen(nm.CPU.IOWaitPct > iowaitWarnPct)
+		if nm.OnLinux() {
+			lv.IOWait = model.WarnWhen(nm.CPU.IOWaitPct > iowaitWarnPct)
+		}
 	}
 	if !un[metrics.SectionCPU] {
 		if nm.CPU.Cores > 0 {
@@ -73,7 +75,8 @@ func nodeMetricsView(nm *metrics.NodeMetrics, outlook model.DiskOutlookOf) model
 			lv.CPULoad = model.LevelByThreshold(perCore, cpuLoadWarnPerCore, cpuLoadCritPerCore)
 		}
 	}
-	if !un[metrics.SectionMemory] {
+	// macOS 把内存用到九成、交换区按需要才变大都是平常的样子，按占了多少判会一直说吃紧
+	if !un[metrics.SectionMemory] && nm.OnLinux() {
 		lv.Memory = model.ResourceLevel(nm.Memory.UsagePct)
 		lv.Swap = model.ResourceLevel(nm.Memory.SwapUsagePct)
 		// OOM 是累计次数：发生过就留痕，使用率回落后这是唯一的现场
@@ -87,9 +90,13 @@ func nodeMetricsView(nm *metrics.NodeMetrics, outlook model.DiskOutlookOf) model
 		d := &nm.Disks[i]
 		lv.Disks[i] = model.NodeDiskLevels{
 			Usage:  model.ResourceLevel(d.UsagePct),
-			Inode:  model.ResourceLevel(d.InodeUsagePct),
+			Inode:  model.HardwareUnknown,
 			IOUtil: model.HardwareUnknown,
 		}
+		if !nm.OnLinux() {
+			continue // 没有文件数的上限，也不说忙着多久
+		}
+		lv.Disks[i].Inode = model.ResourceLevel(d.InodeUsagePct)
 		if nm.HasRates(metrics.SectionDisks) {
 			lv.Disks[i].IOUtil = model.ResourceLevel(d.IOUtilPct)
 		}
@@ -114,7 +121,7 @@ func nodeMetricsView(nm *metrics.NodeMetrics, outlook model.DiskOutlookOf) model
 			SwapOut:     model.WarnWhen(nm.VMStat.PswpOutPerSec > 0),
 		}
 	}
-	if !un[metrics.SectionSystem] {
+	if !un[metrics.SectionSystem] && nm.OnLinux() {
 		systemLevels(&nm.System, &view, &lv)
 	}
 	view.Levels = lv

@@ -53,7 +53,14 @@ type NodeMetrics struct {
 	// 刚装好、刚接上的头一分钟就是这样。那几个字段是零值，⛔ 不当真的 0；同一类里的瞬时值（负载、磁盘占用）照常。
 	// 旧版 Station 不带
 	Pending []string `json:"pending,omitempty"`
+
+	// Platform 不是 Linux 的写是什么系统（machine.SystemMac）：那台机器上的 Agent 自己报的，由主控填。
+	// 上面有几样是 Linux 才有的（校时、熵、换页……），别的系统上是零值，⛔ 不当真的 0
+	Platform string `json:"-"`
 }
+
+// OnLinux 是 Linux 的：没有说是什么系统的都是
+func (m *NodeMetrics) OnLinux() bool { return m.Platform == "" }
 
 // 采集 section 键 —— Agent 声明失败与 Master 判定共用，禁止散写字符串。
 // （契约层纪律：底层替换致静默失效已发生三次，查询只认统一名）

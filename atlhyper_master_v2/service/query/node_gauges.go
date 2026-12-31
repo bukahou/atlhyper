@@ -91,7 +91,11 @@ func (b *gaugeBuilder) diskIO() {
 		b.absent(model.GaugeDiskIO, why)
 		return
 	}
-	b.add(model.NodeGauge{Key: model.GaugeDiskIO, Value: d.ReadBytesPerSec + d.WriteBytesPerSec, Fill: share(d.IOUtilPct, 100), Tone: model.ToneOfLevel(b.v.Levels.Disks[*p].IOUtil)})
+	g := model.NodeGauge{Key: model.GaugeDiskIO, Value: d.ReadBytesPerSec + d.WriteBytesPerSec, Tone: model.ToneOfLevel(b.v.Levels.Disks[*p].IOUtil)}
+	if b.v.OnLinux() { // 别的系统不说盘忙着多久
+		g.Fill = share(d.IOUtilPct, 100)
+	}
+	b.add(g)
 }
 
 func (b *gaugeBuilder) network() {

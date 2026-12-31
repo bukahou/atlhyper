@@ -5289,10 +5289,22 @@ export interface components {
             /** @description 文件的；其余为空 */
             path: string;
             /**
-             * @description missing 没有这个文件、没有 journalctl、没有 Docker 或那时没有在跑；denied 采集器的用户没有权限；not_allowed 这个文件没有去读，在那台机器上跑安装命令的时候没有点名，要再跑一次；driver 那台机器的 Docker 不把容器的日志写成文件
+             * @description unsupported 那台机器的系统上收不了，见 MachineView.lacks；missing 没有这个文件、没有 journalctl、没有 Docker 或那时没有在跑；denied 采集器的用户没有权限；not_allowed 这个文件没有去读，在那台机器上跑安装命令的时候没有点名，要再跑一次；driver 那台机器的 Docker 不把容器的日志写成文件
              * @enum {string}
              */
-            state: "ok" | "missing" | "denied" | "not_allowed" | "driver";
+            state: "ok" | "missing" | "denied" | "not_allowed" | "driver" | "unsupported";
+        };
+        /** @description 因为是什么系统而没有的：不是断了，也不是没有权限 */
+        MachineLacks: {
+            /**
+             * @description 都有的为空
+             * @enum {string}
+             */
+            why: "" | "mac";
+            /** @description 收不了的，不管选没选；logs 是系统日志，点名的文件照收 */
+            collect: ("scripts" | "logs" | "docker" | "apps")[];
+            /** @description 没有的读数 */
+            measures: ("memPressure" | "diskBusy" | "ioWait" | "nicDrops")[];
         };
         MachineScriptCounts: {
             /** @description 自己加的几个，不含系统自带的 */
@@ -5490,6 +5502,9 @@ export interface components {
         MachineView: {
             id: string;
             name: string;
+            /** @description 是哪一款，如 Mac mini (2024)；只有 Mac 报，别的为空 */
+            model: string;
+            lacks: components["schemas"]["MachineLacks"];
             /** @description 如 Ubuntu 24.04.1 LTS；不知道为空 */
             os: string;
             /** @description 0 = 不知道 */

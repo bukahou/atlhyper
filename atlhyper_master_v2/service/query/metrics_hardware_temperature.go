@@ -77,6 +77,8 @@ func resolveTempLimits(sensorMax, sensorCrit float64, fallback tempThreshold) (m
 
 func tempStatus(value, max, crit float64) model.HardwareStatus {
 	switch {
+	case crit <= 0:
+		return model.HardwareUnknown
 	case value >= crit:
 		return model.HardwareCrit
 	case value >= max:
