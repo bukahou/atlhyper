@@ -27,7 +27,13 @@ type record struct {
 }
 
 // changes 说的本来就是和平时、和之前比：头一次看见时已经这样的也不算「一直就这样」
-var changes = []string{middleware.StateUnreachable, model.MiddlewareStatusEvicting}
+var changes = []string{middleware.StateUnreachable, model.MiddlewareStatusEvicting, model.MiddlewareStatusAccountStopped}
+
+// onPageOnly 只标在页面上、不提醒的：从的落后几分钟多半是在补一大笔写入，自己会跟上
+var onPageOnly = []string{middleware.StateNotRunning, model.MiddlewareStatusBehind}
+
+// withoutAccount 不用账号、还没有给账号的几种状态：到了这里就谈不上账号对不对
+var withoutAccount = []string{middleware.StateNeedsAccount, middleware.StateNeedsPassword}
 
 func levelKey(code string, tone model.Tone) string { return code + "/" + string(tone) }
 
@@ -149,6 +155,9 @@ func unreadable(src *middleware.System, code string) bool {
 		if one.State == middleware.StateOK || one.LastSeenAt == nil {
 			continue
 		}
+		if code == model.MiddlewareStatusAccountStopped && slices.Contains(withoutAccount, one.State) {
+			continue
+		}
 		answers := slices.Contains(connectable, one.State)
 		if code != middleware.StateUnreachable || !answers { // 要密码也是连得上了
 			return true
@@ -158,13 +167,19 @@ func unreadable(src *middleware.System, code string) bool {
 }
 
 // factsOf 会提醒的几样，每样一条，写最要紧的那个实例。Pod 没有在跑由容器、工作负载的检测说；从来没有连上过的不说，除非已经在说它连不上了
-func factsOf(src *middleware.System, toldUnreachable bool) (out []aiops.MiddlewareFact) {
+func factsOf(src *middleware.System, told func(code string) bool) (out []aiops.MiddlewareFact) {
 	seen := map[string]bool{}
+	findings := middlewarehealth.Judge(src).Findings
 	for i := range src.Instances {
-		seen[src.Instances[i].Pod] = src.Instances[i].LastSeenAt != nil
+		one := &src.Instances[i]
+		seen[one.Pod] = one.LastSeenAt != nil
+		// Station 重启过，不记得它原来收得到了：在说的接着说
+		if one.State == middleware.StateAccountRejected && one.LastSeenAt == nil && told(model.MiddlewareStatusAccountStopped) {
+			findings = append(findings, model.MiddlewareFinding{Code: model.MiddlewareStatusAccountStopped, Tone: model.ToneWarn, Pod: one.Pod})
+		}
 	}
-	for _, f := range middlewarehealth.Judge(src).Findings {
-		if f.Code == middleware.StateNotRunning || f.Code == middleware.StateUnreachable && !seen[f.Pod] && !toldUnreachable {
+	for _, f := range findings {
+		if slices.Contains(onPageOnly, f.Code) || f.Code == middleware.StateUnreachable && !seen[f.Pod] && !told(middleware.StateUnreachable) {
 			continue
 		}
 		if at := slices.IndexFunc(out, func(o aiops.MiddlewareFact) bool { return o.Code == f.Code }); at >= 0 {

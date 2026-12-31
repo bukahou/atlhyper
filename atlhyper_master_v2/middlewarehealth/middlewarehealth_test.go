@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/model_v3/middleware"
 )
@@ -58,6 +59,11 @@ func TestJudge(t *testing.T) {
 	account := func(state string) middleware.Instance {
 		return middleware.Instance{Pod: "p", Role: middleware.RolePostgreSQL, State: state}
 	}
+	worked := account(middleware.StateAccountRejected)
+	worked.LastSeenAt = new(time.Time)
+	behind := func(lag, lasted int64) middleware.Instance {
+		return database(1, &middleware.Replication{LinkUp: true, LagSeconds: n(lag), BehindFor: n(lasted)})
+	}
 	for name, c := range map[string]struct {
 		one     middleware.Instance
 		storage *middleware.TiDBStorage
@@ -68,6 +74,10 @@ func TestJudge(t *testing.T) {
 		"数据库说连接满了":      {account(middleware.StateFull), nil, "crit:connections_full crit:connections_full"},
 		"数据库的复制断了":      {database(1, &middleware.Replication{}), nil, "crit:link_down crit:link_down"},
 		"账号不对不是连不上":     {account(middleware.StateAccountRejected), nil, "unknown:account_rejected "},
+		"原来收得到的账号不对了":   {worked, nil, "warn:account_stopped warn:account_stopped"},
+		"落后很多、不到十分钟":    {behind(5000, 599), nil, "ok:ok "},
+		"落后了十分钟":        {behind(60, 600), nil, "warn:behind warn:behind"},
+		"落后不多":          {database(1, &middleware.Replication{LinkUp: true, LagSeconds: n(59)}), nil, "ok:ok "},
 		"不会淘汰，占 79%":    {full("noeviction", 79), nil, "ok:ok "},
 		"不会淘汰，占 80%":    {full("noeviction", 80), nil, "warn:memory_full warn:memory_full"},
 		"不会淘汰，占 95%":    {full("noeviction", 95), nil, "crit:memory_full crit:memory_full"},

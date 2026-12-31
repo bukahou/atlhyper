@@ -15,7 +15,10 @@ func Judge(src *middleware.System) model.MiddlewareSystem {
 	var states []model.ViewStatus
 	for i := range out.Instances {
 		one := &out.Instances[i]
-		found := ofInstance(one, src.Instances[i].Redis)
+		if src.Instances[i].State == middleware.StateAccountRejected && src.Instances[i].LastSeenAt != nil {
+			one.Status = model.MiddlewareStatusOf(model.MiddlewareStatusAccountStopped)
+		}
+		found := ofInstance(one, &src.Instances[i])
 		status := []model.ViewStatus{one.Status}
 		for _, f := range found {
 			status = append(status, model.ViewStatus{Tone: f.Tone, Code: f.Code})
@@ -41,12 +44,12 @@ func Judge(src *middleware.System) model.MiddlewareSystem {
 	return out
 }
 
-func ofInstance(one *model.MiddlewareInstance, redis *middleware.RedisReading) (out []model.MiddlewareFinding) {
+func ofInstance(one *model.MiddlewareInstance, src *middleware.Instance) (out []model.MiddlewareFinding) {
 	add := func(tone model.Tone, code string, f model.MiddlewareFinding) {
 		f.Pod, f.Tone, f.Code = one.Pod, tone, code
 		out = append(out, f)
 	}
-	if one.Status.Tone == model.ToneCrit || one.Status.Tone == model.ToneWarn { // 没有在跑、连不上：Station 报的
+	if one.Status.Tone == model.ToneCrit || one.Status.Tone == model.ToneWarn { // 没有在跑、连不上、账号不认了：Station 报的
 		add(one.Status.Tone, one.Status.Code, model.MiddlewareFinding{})
 	}
 	full := func(code string, u *model.MiddlewareUsage) {
@@ -67,8 +70,8 @@ func ofInstance(one *model.MiddlewareInstance, redis *middleware.RedisReading) (
 		if n := r.RejectedConnections; n != nil && *n > 0 {
 			add(model.ToneWarn, model.MiddlewareStatusConnectionsRejected, model.MiddlewareFinding{Value: n})
 		}
-		if n := r.EvictedPerMinute; n != nil && redis.EvictedUsual != nil && evictsALot(*n, redis.EvictedUsual) {
-			add(model.ToneWarn, model.MiddlewareStatusEvicting, model.MiddlewareFinding{Value: n, Limit: &redis.EvictedUsual.PerMinute})
+		if n := r.EvictedPerMinute; n != nil && src.Redis.EvictedUsual != nil && evictsALot(*n, src.Redis.EvictedUsual) {
+			add(model.ToneWarn, model.MiddlewareStatusEvicting, model.MiddlewareFinding{Value: n, Limit: &src.Redis.EvictedUsual.PerMinute})
 		}
 	}
 	if rep := one.Replication; rep != nil {
@@ -81,6 +84,8 @@ func ofInstance(one *model.MiddlewareInstance, redis *middleware.RedisReading) (
 				f.Value = number(float64(*rep.LagBytes))
 			}
 			add(model.ToneWarn, model.MiddlewareStatusLagging, f)
+		case src.Database != nil && src.Database.Replication.BehindFor != nil && *src.Database.Replication.BehindFor >= model.MiddlewareBehindFor:
+			add(model.ToneWarn, model.MiddlewareStatusBehind, model.MiddlewareFinding{Seconds: rep.LagSeconds})
 		}
 	}
 	return out
