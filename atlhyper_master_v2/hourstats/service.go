@@ -37,7 +37,8 @@ type Service struct {
 	// unsupported 哪个集群的 Agent 不认哪一组按小时的查询，到什么时候再问
 	unsupported map[asker]time.Time
 
-	fill filler
+	entries entryMerges
+	fill    filler
 }
 
 // stored 一份存着的统计是哪一版取法、照多少行算的
