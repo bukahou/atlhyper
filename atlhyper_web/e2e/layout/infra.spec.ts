@@ -215,6 +215,23 @@ test("K8s 资源：说明收进「？」；正常的不标绿，认得出是哪�
   await expect(p.locator("main .ph")).toHaveCount(0);
 });
 
+for (const language of ["zh", "ja", "en"] as const) {
+  test.describe(`被赶走的 Pod（${language}）`, () => {
+    test.use({ language });
+    test("写得出缺的是哪样，字再长也不把这一行的列挤歪", async ({ page: p, app, backend, t }) => {
+      const list = infraData["GET /api/v2/pods"];
+      const gone = { ...list.data[1], name: "catalog-5c8d7f9b4-aaaaa", phase: "Failed", statusLevel: "info" as const, statusReason: "EvictedDisk", ready: "0/1", restarts: 5 };
+      backend.on("GET /api/v2/pods", { ...list, data: [...list.data, gone], total: list.data.length + 1 });
+      await app.open(paths.resources("pod"));
+      const table = p.getByRole("table", { name: t.ui.resources.kinds.pod });
+      const row = table.locator(".tr", { hasText: gone.name });
+      await expect(row).toContainText(new RegExp(t.ui.infra.node.pods.reasons.EvictedDisk.replace(/[()]/g, "\\$&"), "i"));
+      const lefts = await table.locator(".tr").evaluateAll((rows) => rows.map((r) => Math.round(r.children[r.children.length - 2].getBoundingClientRect().left)));
+      expect(new Set(lefts).size, `各行「节点」那一列从同一处开始：${lefts}`).toBe(1);
+    });
+  });
+}
+
 test("K8s 资源：2560 宽时左边的分类不跟着变宽，表铺满", async ({ page: p, app }) => {
   await p.setViewportSize({ width: 2560, height: 1200 });
   await app.open(paths.resources("deployment"));

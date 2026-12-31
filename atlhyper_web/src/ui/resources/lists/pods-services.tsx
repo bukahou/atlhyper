@@ -33,7 +33,7 @@ export function PodList({ clusterId, filter }: Props) {
       columns={[
         { key: "name", header: s.cols.name, width: "minmax(170px,1.5fr)" },
         { key: "namespace", header: s.cols.namespace, width: "110px" },
-        { key: "status", header: s.cols.status, width: "minmax(100px,auto)" },
+        { key: "status", header: s.cols.status, width: "minmax(100px,.9fr)", wrap: true },
         { key: "restarts", header: s.cols.restarts, width: "48px", align: "right" },
         { key: "cpu", header: s.cols.cpu, width: "56px", align: "right" },
         { key: "memory", header: s.cols.memory, width: "84px", align: "right" },
