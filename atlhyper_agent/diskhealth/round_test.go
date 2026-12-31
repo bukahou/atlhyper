@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -72,11 +73,19 @@ func newMachine(t *testing.T) (machine, Places) {
 // fakeDisks 记着问了谁什么
 type fakeDisks struct {
 	asleep, unsure, hang map[string]bool
-	asked                []string
+
+	mu    sync.Mutex // 不答的那一块一直占着一路，别的盘在另外几路上问
+	asked []string
+}
+
+func (f *fakeDisks) note(what string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked = append(f.asked, what)
 }
 
 func (f *fakeDisks) awake(path string) (bool, error) {
-	f.asked = append(f.asked, "睡没睡 "+path)
+	f.note("睡没睡 " + path)
 	if f.unsure[path] {
 		return false, errors.New("说不清")
 	}
@@ -84,7 +93,7 @@ func (f *fakeDisks) awake(path string) (bool, error) {
 }
 
 func (f *fakeDisks) ata(d drive) (*Health, string, Reason) {
-	f.asked = append(f.asked, "读 "+d.path)
+	f.note("读 " + d.path)
 	if f.hang[d.path] {
 		select {}
 	}
@@ -93,14 +102,16 @@ func (f *fakeDisks) ata(d drive) (*Health, string, Reason) {
 }
 
 func (f *fakeDisks) nvme(d drive) (*Health, Reason) {
-	f.asked = append(f.asked, "读 "+d.path)
+	f.note("读 " + d.path)
 	return &Health{}, ""
 }
 
 // 一遍，回报写下的与这一遍问了谁
 func (f *fakeDisks) read(t *testing.T, r *round, at time.Time) (map[string]Disk, []string) {
 	t.Helper()
+	f.mu.Lock()
 	f.asked = nil
+	f.mu.Unlock()
 	if err := r.once(at); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +123,9 @@ func (f *fakeDisks) read(t *testing.T, r *round, at time.Time) (map[string]Disk,
 	for _, disk := range report.Disks {
 		disks[disk.Device] = disk
 	}
-	return disks, f.asked
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return disks, slices.Clone(f.asked)
 }
 
 func TestRound_ASleepingDiskIsNotWoken(t *testing.T) {

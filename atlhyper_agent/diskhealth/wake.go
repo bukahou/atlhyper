@@ -99,7 +99,7 @@ func (r *round) lookWithin(d drive, before Disk, now time.Time) Disk {
 	answer := r.stuck[d.Device]
 	if answer == nil {
 		answer = make(chan Disk, 1)
-		go func() { answer <- look(d, before, r.ask, now) }()
+		go func(d drive) { answer <- look(d, before, r.ask, now) }(d) // 自己的一份：不等它之后，这边还要写 d
 	}
 	select {
 	case disk := <-answer:
