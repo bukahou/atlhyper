@@ -12,17 +12,14 @@ import (
 	"AtlHyper/atlhyper_station/config"
 )
 
-// 采集器放在哪：--role 的两个值
-const (
-	roleStation = "station" // Station 里的那一个
-	roleAgent   = "agent"   // 每台机器上的那一个
-)
+// onlyRole --role 唯一认的值。以前每台机器上的那一个也由这里生成，用它分开；现在不用写，写了的清单照样跑
+const onlyRole = "station"
 
 // renderCollectorConfig 子命令 render-collector-config：返回退出码，意思同 run
 func renderCollectorConfig(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("render-collector-config", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	role := flags.String("role", roleStation, "采集器放在哪："+roleStation+"（Station 里的那一个）或 "+roleAgent+"（每台机器上的那一个）")
+	role := flags.String("role", onlyRole, "不用写，只有 "+onlyRole+" 这一个")
 	output := flags.String("output", "", "写到哪个文件（目录要已经有）")
 	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
 		return 0
@@ -38,12 +35,11 @@ func renderCollectorConfig(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	load := paramsLoader(*role)
-	if load == nil {
-		fmt.Fprintf(stderr, "不认识的 --role %q：只有 %s 和 %s\n", *role, roleStation, roleAgent)
+	if *role != onlyRole {
+		fmt.Fprintf(stderr, "不认识的 --role %q：只有 %s。每台机器上的那一个采集器是单独的程序 atlhyper-agent，自己生成自己的配置\n", *role, onlyRole)
 		return 2
 	}
-	params, err := load()
+	params, err := config.LoadCollectorParams()
 	if err != nil {
 		fmt.Fprintf(stderr, "生成采集器的配置要的环境变量不对：\n%v\n", err)
 		return 1
@@ -59,17 +55,6 @@ func renderCollectorConfig(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "采集器的配置写好了：%s（%d 字节）\n", *output, len(content))
 	return 0
-}
-
-// paramsLoader 放在 role 的那一个采集器从哪读参数；不认识的是 nil
-func paramsLoader(role string) func() (collectorconfig.Params, error) {
-	switch role {
-	case roleStation:
-		return func() (collectorconfig.Params, error) { return config.LoadCollectorParams() }
-	case roleAgent:
-		return func() (collectorconfig.Params, error) { return config.LoadAgentCollectorParams() }
-	}
-	return nil
 }
 
 // replaceFile 先写在旁边再改名：中途失败时原来的文件不动，采集器也读不到写了一半的

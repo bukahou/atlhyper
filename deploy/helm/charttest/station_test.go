@@ -106,10 +106,10 @@ func TestCollector_ReadsGeneratedConfig(t *testing.T) {
 	ms := mustRender(t, render{cluster: newFakeCluster(t)})
 	t.Helper()
 	generate, collector := containerOf(t, ms, component, "render-collector-config"), containerOf(t, ms, component, "collector")
-	if len(generate.Args) != 5 || !slices.Equal(generate.Args[:4], []string{"render-collector-config", "--role", component, "--output"}) {
+	if len(generate.Args) != 3 || !slices.Equal(generate.Args[:2], []string{"render-collector-config", "--output"}) {
 		t.Fatalf("生成配置的命令不对：%v", generate.Args)
 	}
-	path := generate.Args[4]
+	path := generate.Args[2]
 	if !slices.Equal(collector.Args, []string{"--config=" + path}) {
 		t.Errorf("写到 %s，采集器读的是 %v", path, collector.Args)
 	}
