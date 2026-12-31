@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -96,7 +97,7 @@ func TestMac_BuiltProgram(t *testing.T) {
 	m.with(func(m *fakeMaster) {
 		t.Logf("报上来的：\n%s", m.report)
 		for name := range m.metrics {
-			if !strings.HasPrefix(name, "node_") && name != metrics.MetricAgentMemory {
+			if !strings.HasPrefix(name, "node_") && name != metrics.MetricAgentMemory && !slices.Contains(metrics.ProgramUsageMetrics(), name) {
 				t.Errorf("多送了 %s", name)
 			}
 		}
