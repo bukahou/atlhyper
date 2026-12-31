@@ -5,6 +5,7 @@ package realcluster
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -356,10 +357,13 @@ func (d *databases) rows(t *testing.T) {
 // digits 像 000123 这样的在时刻、编号里会碰巧出现，前后不是数字的才算
 var digits = regexp.MustCompile(`(^|[^0-9.])000123([^0-9]|$)`)
 
+// encoded 抄给采集器的那一份里的写法
+func encoded(password string) string { return base64.StdEncoding.EncodeToString([]byte(password)) }
+
 // leaked 里面有哪一套的密码；没有为空
 func leaked(text string) string {
 	for id, password := range accounts {
-		if password == "000123" && digits.MatchString(text) || password != "000123" && strings.Contains(text, password) {
+		if password == "000123" && digits.MatchString(text) || password != "000123" && strings.Contains(text, password) || strings.Contains(text, encoded(password)) {
 			return id
 		}
 	}
@@ -393,7 +397,7 @@ func (d *databases) passwordsHidden(t *testing.T) {
 	if !strings.Contains(logs, "atlhyper") || !strings.Contains(config, "postgresql/data.orders-db") {
 		t.Error("日志或配置没有读到")
 	}
-	if copied := volume(t, "collector-accounts"); !strings.Contains(copied, "000123") {
+	if copied := volume(t, "collector-accounts"); !strings.Contains(copied, encoded("000123")) {
 		t.Error("抄给采集器的那一份里找不到密码：找的办法不对")
 	}
 }

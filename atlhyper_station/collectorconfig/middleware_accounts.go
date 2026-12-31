@@ -1,6 +1,7 @@
 package collectorconfig
 
 import (
+	"encoding/base64"
 	"strings"
 
 	"AtlHyper/model_v3/middleware"
@@ -20,16 +21,15 @@ func accountFiles(a middleware.Account) (username, password string) {
 	return a.Key() + ".username", a.Key() + ".password"
 }
 
-// forReceiverCreator 采集器读进来之后还会展开两遍：先是自己的 $，再是 receiver_creator 的反引号与反斜杠。
-// 密码里什么字符都可能有，抄的时候先转好，展开完还是原样
-var forReceiverCreator = strings.NewReplacer(`\`, `\\`, "`", "\\`", `$`, `$$`)
-
-// AccountFiles 要抄到 Dir 里的各个文件与内容；写得不对的那几份不抄
+// AccountFiles 要抄到 Dir 里的各个文件与内容；写得不对的那几份不抄。
+//
+// 内容用 base64 写，读的时候再解开（见 fromFile）：采集器读进来之后还会展开两遍，先是自己的 $，再是 receiver_creator 的反引号；
+// 后一遍里反斜杠转义不了自己，末尾带一个反斜杠的密码写不出来，展开失败还会把整个值写进日志
 func AccountFiles(accounts []middleware.Account) map[string]string {
 	files := map[string]string{}
 	for _, a := range usable(accounts) {
 		username, password := accountFiles(a)
-		files[username], files[password] = forReceiverCreator.Replace(a.Username), forReceiverCreator.Replace(string(a.Password))
+		files[username], files[password] = base64.StdEncoding.EncodeToString([]byte(a.Username)), base64.StdEncoding.EncodeToString([]byte(a.Password))
 	}
 	return files
 }
@@ -43,9 +43,9 @@ func usable(accounts []middleware.Account) (out []middleware.Account) {
 	return out
 }
 
-// fromFile 采集器把整个值都是 ${file:…} 的照 YAML 认类型，000123 会变成数字；前面加一个空的表达式，它就当成文字拼起来
+// fromFile 反引号里的由 receiver_creator 算出来，算出来是文字，000123 这样的也不会变成数字
 func (m MiddlewareAccounts) fromFile(name string) string {
-	return "`\"\"`${file:" + strings.TrimRight(m.Dir, "/") + "/" + name + "}"
+	return "`fromBase64(\"${file:" + strings.TrimRight(m.Dir, "/") + "/" + name + "}\")`"
 }
 
 // databaseReceive 官方的 postgresql、mysql、redis 接收器共用的几项

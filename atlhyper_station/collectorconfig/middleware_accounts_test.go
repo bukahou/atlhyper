@@ -2,8 +2,10 @@ package collectorconfig
 
 import (
 	"context"
+	"encoding/base64"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -13,9 +15,9 @@ import (
 )
 
 // oddPasswords 用户已经有的密码什么样都可能
-var oddPasswords = []string{"000123", "true", "1e5", "null", "a$b", "a$$b$", "${env:HOME}", "a${b}c$${d}", `a\b\\`, "a`b`", `#x: "y'`, "[1,2]", "{a: b}", "密码 中间有空格"}
+var oddPasswords = []string{"000123", "true", "1e5", "null", "a$b", "a$$b$", "${env:HOME}", "a${b}c$${d}", `a\b\\`, "a`b`", `#x: "y'`, "[1,2]", "{a: b}", "密码 中间有空格", `末尾\`, `\`, `1234`}
 
-// asCollectorReads 像采集器那样读：展开 ${file:…}（采集器自己的读法），再照 receiver_creator 展开反引号与反斜杠
+// asCollectorReads 像采集器那样读：展开 ${file:…}（采集器自己的读法）
 func asCollectorReads(t *testing.T, rendered []byte) *confmap.Conf {
 	t.Helper()
 	dir := t.TempDir()
@@ -58,23 +60,40 @@ func (fromNowhere) Retrieve(context.Context, string, confmap.WatcherFunc) (*conf
 func (fromNowhere) Scheme() string                 { return "env" }
 func (fromNowhere) Shutdown(context.Context) error { return nil }
 
-// unquoted receiver_creator 展开一个值：反引号里的是表达式（这里只有空字符串与地址），反斜杠后面的那一个字符原样
-func unquoted(value string) string {
+var decoded = regexp.MustCompile(`^fromBase64\("([^"]*)"\)$`)
+
+// evaluated receiver_creator 怎么展开一个值（照 receivercreator v0.151.0 的 config_expansion.go）：反引号里的是表达式，
+// 反斜杠只有后面跟着反引号时才是转义，末尾带一个反斜杠的当成写错了。认得的表达式只有解 base64 这一种
+func evaluated(t *testing.T, value string) string {
+	t.Helper()
 	var out strings.Builder
+	start := -1
 	for i := 0; i < len(value); i++ {
-		switch value[i] {
-		case '\\':
+		switch c := value[i]; {
+		case c == '\\' && i+1 == len(value):
+			t.Fatalf("末尾带反斜杠，展开不了：%q", value)
+		case c == '\\' && value[i+1] == '`':
+			out.WriteByte('`')
 			i++
-			out.WriteByte(value[i])
-		case '`':
-			end := i + 1 + strings.IndexByte(value[i+1:], '`')
-			if expression := value[i+1 : end]; expression != `""` {
-				out.WriteString("<" + expression + ">")
+		case c == '`' && start < 0:
+			start = i + 1
+		case c == '`':
+			match := decoded.FindStringSubmatch(value[start:i])
+			if match == nil {
+				t.Fatalf("不认得的表达式 %q", value[start:i])
 			}
-			i = end
-		default:
-			out.WriteByte(value[i])
+			text, err := base64.StdEncoding.DecodeString(match[1])
+			if err != nil {
+				t.Fatal(err)
+			}
+			out.Write(text)
+			start = -1
+		case start < 0:
+			out.WriteByte(c)
 		}
+	}
+	if start >= 0 {
+		t.Fatalf("反引号没有配成对：%q", value)
 	}
 	return out.String()
 }
@@ -109,10 +128,10 @@ func TestMiddlewareAccounts_ArriveAsWritten(t *testing.T) {
 			template, _ := receivers[name].(map[string]any)
 			config, _ := template["config"].(map[string]any)
 			got, isText := config["password"].(string)
-			if !isText || unquoted(got) != password {
+			if !isText || evaluated(t, got) != password {
 				t.Errorf("%s 的密码 %q 到采集器那里成了 %#v", name, password, config["password"])
 			}
-			if text, _ := config["username"].(string); user != nil && unquoted(text) != user || user == nil && config["username"] != nil {
+			if text, _ := config["username"].(string); user != nil && evaluated(t, text) != user || user == nil && config["username"] != nil {
 				t.Errorf("%s 的用户名是 %#v", name, config["username"])
 			}
 		}
