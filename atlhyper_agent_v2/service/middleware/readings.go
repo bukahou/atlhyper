@@ -177,9 +177,11 @@ func (one *found) lag(members []*found) {
 		if primary.answer == nil {
 			continue
 		}
-		if at, ok := primary.answer.Replicas[one.address]; ok {
-			behind := max(primary.answer.Offset-at, 0)
-			one.Redis.Replication.LagBytes = &behind
+		for address, offset := range primary.answer.Replicas {
+			if at(members, primary, address) == one {
+				behind := max(primary.answer.Offset-offset, 0)
+				one.Redis.Replication.LagBytes = &behind
+			}
 		}
 	}
 }

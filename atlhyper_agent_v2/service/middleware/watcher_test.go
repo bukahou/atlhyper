@@ -96,7 +96,7 @@ func redisNumbers() []middleware.Sample {
 	}
 }
 
-// 三个 Redis 加三个哨兵分在两个工作负载里：按哨兵自己说的看着谁合成一套，主在最前，落后多少由主说
+// 三个 Redis 加三个哨兵分在两个工作负载里：按哨兵自己说的看着谁合成一套，主在最前，落后多少由主说；从在主那里登记的可能是地址，也可能是名字
 func TestLook_RedisWithSentinels(t *testing.T) {
 	var pods []cluster.Pod
 	answers := fakeRedis{}
@@ -110,7 +110,7 @@ func TestLook_RedisWithSentinels(t *testing.T) {
 		pods = append(pods, pod(fmt.Sprintf("watch-%d", i), "watch", "redis:8.0-alpine", ip, "sentinel", 26379, nil))
 		answers[ip+":26379"] = middleware.RedisAnswer{State: "ok", Follows: []string{"10.0.0.2:6379"}}
 	}
-	answers["10.0.0.2:6379"] = middleware.RedisAnswer{State: "ok", Version: "8.0.1", EvictionPolicy: "allkeys-lru", MaxClients: 10000, Primary: true, Offset: 1000, Replicas: map[string]int64{"10.0.0.1:6379": 1000, "10.0.0.3:6379": 940}}
+	answers["10.0.0.2:6379"] = middleware.RedisAnswer{State: "ok", Version: "8.0.1", EvictionPolicy: "allkeys-lru", MaxClients: 10000, Primary: true, Offset: 1000, Replicas: map[string]int64{"10.0.0.1:6379": 1000, "cache-2.cache-headless.shop.svc.cluster.local:6379": 940}}
 	slices.Reverse(pods)
 
 	r := look(fakeNumbers{samples: numbers}, answers, true, pods...)
@@ -125,8 +125,11 @@ func TestLook_RedisWithSentinels(t *testing.T) {
 	if behind.MaxConnections != nil {
 		t.Errorf("它没有说最多接几个连接，却写着 %v", *behind.MaxConnections)
 	}
-	if behind.Replication == nil || !behind.Replication.LinkUp || *behind.Replication.LagBytes != 60 {
+	if behind.Replication == nil || !behind.Replication.LinkUp || behind.Replication.LagBytes == nil || *behind.Replication.LagBytes != 60 {
 		t.Errorf("从的复制 %+v", behind.Replication)
+	}
+	if other := r.Systems[0].Instances[1].Redis.Replication; other == nil || other.LagBytes == nil || *other.LagBytes != 0 {
+		t.Errorf("另一个从的复制 %+v", other)
 	}
 }
 
