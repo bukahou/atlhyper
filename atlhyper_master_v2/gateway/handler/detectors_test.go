@@ -60,6 +60,7 @@ func (f *fakeDetectors) Set(_ context.Context, key model.DetectorKey, enabled bo
 		PlatformIntervalSeconds: 30, PlatformBadRounds: 3, PlatformSlowMs: 1000,
 		DiskWriteHighMs: 100, DiskWriteHighSeconds: 120, DiskWriteCriticalMs: 1000, DiskWriteCriticalSeconds: 60,
 		DiskFillWarnDays: 30, DiskFillCritDays: 7, DiskFillWarnLeftPercent: 5, DiskFillCritLeftPercent: 2, DiskFillSystemPercent: 90,
+		MiddlewareTellSeconds: 300, MiddlewareBackSeconds: 600, MiddlewareFullPercent: 80, MiddlewareCritPercent: 95, MiddlewareLagMiB: 64, MiddlewareSilentSeconds: 30, MiddlewareEvictTimes: 5,
 	}}, nil
 }
 
