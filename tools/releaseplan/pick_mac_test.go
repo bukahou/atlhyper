@@ -194,17 +194,17 @@ func TestPickMac_OnlyOurOwn(t *testing.T) {
 	s := newMacShelf(t)
 	good := s.git("rev-parse", "HEAD")
 	packed := s.build(good)
-	s.git("checkout", "-q", "-b", "other")
-	s.write("common/b.go", "package common\n")
-	elsewhere := s.commit("别处的")
-	fromElsewhere := s.build(elsewhere)
-	s.git("checkout", "-q", "dev")
 	s.write("common/c.go", "package common\n")
 	last := s.commit("又改了")
 	lastPacked := s.build(last)
 	s.write("common/c.go", "package common // 没有提交的改动\n")
 	dirty := s.build(last)
 	s.git("checkout", "-q", ".")
+	s.git("checkout", "-q", "-b", "other") // 比这次发布的还新，但还没有合进来
+	s.write("common/b.go", "package common\n")
+	elsewhere := s.commit("别处的")
+	fromElsewhere := s.build(elsewhere)
+	s.git("checkout", "-q", "dev")
 
 	s.keep(good, packed, nil)
 	for name, tc := range map[string]struct {

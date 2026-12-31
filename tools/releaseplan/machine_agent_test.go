@@ -163,3 +163,23 @@ func TestGate_KeepsTheMacAgent(t *testing.T) {
 		t.Errorf("要留的那一份要最先编，仓里还什么都没有改：%q", first)
 	}
 }
+
+// 给 Mac 的那一份放进镜像：先对校验和、看程序自己写着的，对了才写说明、签名；说明里的版本与时刻是它自己的
+func TestControllerImage_ChecksTheMacAgentBeforeSigning(t *testing.T) {
+	b, err := os.ReadFile("../../deploy/docker/Dockerfile.controller")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, step, ok := strings.Cut(string(b), "\nARG MAC_COMMIT=\nARG MAC_SHA256=\nRUN --mount=type=bind,from=mac-agent,")
+	if !ok || !strings.Contains(string(b), "\nFROM scratch AS mac-agent\n") {
+		t.Fatal("放给 Mac 的那一份的那一步换了写法")
+	}
+	last := -1
+	for _, want := range []string{"|| exit 0;", `echo "$MAC_SHA256  /mac-agent/$name.gz" | sha256sum -c -;`, `"vcs.revision=$MAC_COMMIT" vcs.modified=false;`, `describe -version "$(said version)" -built "$(said built)" -os darwin -arch arm64 -key-file `} {
+		at := strings.Index(step, want)
+		if at <= last {
+			t.Errorf("缺这一样，或先后不对：%s", want)
+		}
+		last = max(at, last)
+	}
+}
