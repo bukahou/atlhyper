@@ -33,7 +33,7 @@ func TestLibraryFlags_MachinesSeeWhatNodesSee(t *testing.T) {
 		}
 	}
 	more := slices.DeleteFunc(slices.Clone(machine), func(flag string) bool { return slices.Contains(node, flag) })
-	if want := []string{"--collector.systemd.unit-include=.+[.](service|timer)", "--collector.textfile.directory=/runs/*", "--collector.os", "--collector.systemd", "--collector.textfile"}; !slices.Equal(more, want) {
+	if want := []string{"--collector.systemd.unit-include=.+[.](service|timer)", "--collector.systemd.unit-exclude=atlhyper-machine-disks[.](service|timer)", "--collector.textfile.directory=/runs/*", "--collector.os", "--collector.systemd", "--collector.textfile"}; !slices.Equal(more, want) {
 		t.Errorf("多出来的 %q", more)
 	}
 }

@@ -40,6 +40,7 @@ type Service struct {
 	machines   MachineSource               // 可选：不在 K8s 里的机器
 	disks      DiskSource                  // 可选：各台节点与机器的盘
 	middleware MiddlewareSource            // 可选：各套数据库、缓存
+	hardware   HardwareSource              // 可选：各台节点与机器的盘、内存
 	expected   aiops.ExpectedInterruptions // 计划内的中断；nil = 一律按正常故障
 
 	ctx    context.Context

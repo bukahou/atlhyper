@@ -18,6 +18,10 @@ export function memberHref(type: string, namespace: string, name: string, host?:
       return namespace ? paths.resources(type, { namespace, name }) : null;
     case "node":
       return paths.node(name);
+    case "node_hardware":
+      return paths.node(name);
+    case "machine_hardware":
+      return paths.machine(name);
     case "node_disk": // 「节点/挂载点」
       return paths.node(name.split("/")[0]);
     case "middleware": { // 名字写成「种类/名字」

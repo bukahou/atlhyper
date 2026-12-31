@@ -30,6 +30,40 @@ export function sayDisk(d: DiskTrouble, copy: WhatCopy): SaidWhat {
   return { title: fill(c.filling, { host: d.host, mount: d.mount }), notes, clauses: notes };
 }
 
+type HardwareTrouble = NonNullable<IncidentWhat["hardware"]>;
+type HardwareCopy = WhatCopy["hardware"];
+
+/** 最要紧的那一样之外，最多再说几样；与通知相同 */
+const hardwareMore = 2;
+
+/** 哪一样东西：盘 sda、软 RAID md0、内存 */
+export function hardwareItem(part: string, name: string | undefined, c: HardwareCopy): string {
+  return fill(c.items[part] ?? "", { name: name ?? "" }).trim();
+}
+
+/** 哪一台、哪一样东西、怎样了；不记得是哪一样时只写哪一台 */
+export function hardwareTitle(host: string, part: string, name: string | undefined, code: string, c: HardwareCopy): string {
+  if (!c.items[part] || !c.problems[code]) return fill(c.unknown, { host });
+  return fill(c.titled, { host, item: hardwareItem(part, name, c), problem: c.problems[code] });
+}
+
+/** 一台机器的盘或内存要坏了：标题写最要紧的那一样，后面写型号、多少、该做什么，另外还有哪几样 */
+export function sayHardware(h: HardwareTrouble, copy: WhatCopy): SaidWhat {
+  const c = copy.hardware;
+  const [first, ...rest] = h.findings;
+  const whole = (v?: number) => (v === undefined ? "?" : v.toFixed(0));
+  const notes = first
+    ? [
+        first.model ? fill(c.model, { model: first.model }) : "",
+        fill(c.notes[first.code] ?? "", { n: whole(first.value), from: whole(first.from) }),
+        c.todo[first.code] ?? "",
+        ...rest.slice(0, hardwareMore).map((f) => fill(c.also, { item: hardwareItem(f.part, f.name, c), problem: c.problems[f.code] ?? "" })),
+        rest.length > hardwareMore ? fill(c.more, { n: rest.length - hardwareMore }) : "",
+      ].filter(Boolean)
+    : [];
+  return { title: hardwareTitle(h.host, first?.part ?? "", first?.name, first?.code ?? "", c), notes, clauses: notes };
+}
+
 type MiddlewareTrouble = NonNullable<IncidentWhat["middleware"]>;
 
 /** 最要紧的那一样之外，最多再说几样；与通知相同 */

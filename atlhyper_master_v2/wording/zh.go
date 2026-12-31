@@ -2,10 +2,10 @@ package wording
 
 // chinese 中文。给模型看的上下文里同样的叫法也取这一份
 var chinese = Copy{
-	Language: Chinese, Memory: zhMemory, NoPods: zhNoPods, Clock: zhClock, NodeAgent: zhNodeAgent, Machine: zhMachine, Script: zhScript, MachineContainer: zhMachineContainer, Disk: zhDisk, Middleware: zhMiddleware, Timed: zhTimed, Now: zhNow,
+	Language: Chinese, Memory: zhMemory, NoPods: zhNoPods, Clock: zhClock, NodeAgent: zhNodeAgent, Machine: zhMachine, Script: zhScript, MachineContainer: zhMachineContainer, Disk: zhDisk, Middleware: zhMiddleware, Hardware: zhHardware, Timed: zhTimed, Now: zhNow,
 	Words: Words{
 		EntityTypes: map[string]string{
-			"pod": "Pod", "node": "节点", "machine": "机器", "machine_script": "脚本", "machine_container": "容器", "node_disk": "盘", "middleware": "数据库、缓存", "machine_disk": "盘", "service": "服务", "ingress": "入口",
+			"pod": "Pod", "node": "节点", "machine": "机器", "machine_script": "脚本", "machine_container": "容器", "node_disk": "盘", "node_hardware": "盘与内存", "machine_hardware": "盘与内存", "middleware": "数据库、缓存", "machine_disk": "盘", "service": "服务", "ingress": "入口",
 			"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job", "cronjob": "CronJob",
 			"configmap": "ConfigMap", "secret": "Secret", "logs": "全集群的错误日志",
 			// 变更时间线里设置的修改关联的对象

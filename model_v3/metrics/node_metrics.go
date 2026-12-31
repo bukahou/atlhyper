@@ -43,6 +43,9 @@ type NodeMetrics struct {
 	HardwareProfile HardwareProfile `json:"hardwareProfile,omitempty"`
 	Hardware        *NodeHardware   `json:"hardware,omitempty"`
 
+	// Health 盘的健康、软 RAID、ZFS、内存纠错；旧版 Station 不带（nil）
+	Health *HostHealth `json:"health,omitempty"`
+
 	// Unavailable 列出本次采集中查询失败的 section（取值见 Section* 常量）。
 	//
 	// 背景（2026-08-29 压测缺陷 ①，同类事故 2026-08-24 已发生过）：

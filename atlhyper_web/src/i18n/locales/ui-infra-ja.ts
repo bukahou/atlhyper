@@ -3,6 +3,7 @@
  */
 import type { infraZh } from "./ui-infra-zh";
 import { podReasonsJa } from "./pod-reasons";
+import { infraHealthJa } from "./ui-infra-health-ja";
 
 export const infraJa: typeof infraZh = {
   nodesTitle: "ノードとマシン",
@@ -112,6 +113,7 @@ export const infraJa: typeof infraZh = {
         lvm_volume: "{what}：システムディスクが LVM ボリュームのため、今は取得できません（計数はボリュームのカーネルデバイス名で記録され、このディスクと対応付けられません）",
       } as Record<string, string>,
     },
+    health: infraHealthJa,
     disks: {
       roles: { system: "システムディスク", data: "データディスク", boot: "起動パーティション" } as Record<string, string>,
       used: "使用",

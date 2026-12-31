@@ -8,5 +8,6 @@
 //	points.go   读到的写成指标
 //	receiver.go 接收器与它的设置
 //	program_usage.go 每个程序用了多少，与机器的指标同一批送；怎么读在 programs/
+//	disk_health.go 盘的健康：读另一个小程序写下的文件，见 atlhyper_agent/diskhealth
 //	mac/        Mac 上读出来的换成 Linux 的名字与意思
 package nodemetrics

@@ -90,6 +90,9 @@ func (h Here) Machine(plan machine.Plan) ([]byte, error) {
 	p := h.place(StateDir, memoryMetrics)
 	p.namedFiles = h.NamedFiles
 	hardware := read(readset.Machine, every, "node-exporter")
+	if !h.NoScripts { // 有 systemd 的才有每小时读盘的那个小程序
+		hardware["disks"] = readset.MachineDisks
+	}
 	if plan.NoPrograms {
 		hardware["skip_programs"] = true
 	}

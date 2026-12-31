@@ -6,6 +6,7 @@ import { containersSummary } from "@/ui/machines/container-text";
 import { scriptsSummary } from "@/ui/machines/script-text";
 import { machineState, type MachineStateText } from "@/ui/machines/state-text";
 import { volumeText } from "./disk-text";
+import { healthNoteText } from "./health-text";
 import { hardwarePart, hardwareSymptom } from "./hardware-text";
 import { nicTag } from "./nic-text";
 
@@ -20,6 +21,7 @@ export function rowTroubles(r: MachineRow, now: Date, t: Translations): MachineS
   const nic = r.nic ? nicTag(r.nic, s.nic) : null;
   return [
     ...statusTroubles(r, t),
+    ...(r.health && bad(r.health.finding.tone) ? [{ tone: r.health.finding.tone, text: healthNoteText(r.health, t) }] : []),
     ...r.issues.flatMap((x) => about(hardwarePart(x, s.hardware), { tone: x.status === "crit" ? "crit" : "warn", text: hardwareSymptom(x, s.hardware) })),
     ...about(s.nodes.cols.nic, nic && { tone: nic.warn ? "warn" : "", text: nic.text }),
     ...about(t.ui.machines.scripts.title, scriptsSummary(r, t)),

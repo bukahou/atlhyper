@@ -13,7 +13,7 @@ import type { components } from "@/types/api.gen";
 // 事件相关
 /** 开立事件的自带检测：哪一项、哪个域名 */
 export interface IncidentDetector {
-  key: "probe_unreachable" | "cert_expiring" | "machine_silent" | "machine_script_failed" | "machine_script_late" | "machine_container_stopped" | "disk_filling" | "middleware_trouble";
+  key: "probe_unreachable" | "cert_expiring" | "machine_silent" | "machine_script_failed" | "machine_script_late" | "machine_container_stopped" | "disk_filling" | "hardware_failing" | "middleware_trouble";
   target: string;
 }
 

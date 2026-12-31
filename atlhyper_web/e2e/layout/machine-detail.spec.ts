@@ -5,6 +5,21 @@ import { infraData, machineGauges } from "../data/infra";
 import { SILENT } from "../data/machines";
 import { expect, test } from "../support/test";
 
+test("盘的健康：和空间写在同一格；读不到的写为什么；没有打开时写怎么才有", async ({ page, app, t }) => {
+  const s = t.ui.infra.node.health;
+  await app.open(paths.node("node-2"));
+  const tiles = page.locator(".disks .disk");
+  const data = tiles.filter({ hasText: "/data" });
+  await expect(data).toContainText(t.ui.what.hardware.problems.sectors_growing);
+  await expect(data).toContainText("16");
+  await expect(data).toContainText(fill(s.span.years, { n: 4.1 }));
+  await expect(tiles.filter({ hasText: "nvme0n1" })).toContainText(s.known);
+  await expect(tiles.filter({ hasText: "md0" })).toContainText(fill(s.raidOf, { n: 1, all: 2 }));
+  await expect(page.locator(".fold-ln").filter({ hasText: s.unread })).toContainText(`sdc${t.ui.join.colon}${s.why.usb}`);
+  await app.open(paths.node("node-3"));
+  await expect(page.locator(".fold-ln").filter({ hasText: s.title })).toContainText("agent.diskHealth.enabled");
+});
+
 const NODE = "GET /api/v2/observe/metrics/nodes/{name}";
 
 /** 机器自己的那几张图；「谁在用」的那一幅本来就独占一行 */

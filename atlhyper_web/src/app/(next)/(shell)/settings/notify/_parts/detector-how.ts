@@ -102,6 +102,8 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
         critLeft: p.diskFillCritLeftPercent ?? 0,
         system: p.diskFillSystemPercent ?? 0,
       });
+    case "hardware_failing":
+      return fill(b.how.hardware_failing, { wear: p.hardwareWearPercent ?? 0, days: p.hardwareWearOutDays ?? 0, memory: p.hardwareMemoryPerDay ?? 0, growing: p.hardwareGrowingDays ?? 0 });
     case "middleware_trouble":
       return fill(b.how.middleware_trouble, {
         full: p.middlewareFullPercent ?? 0,

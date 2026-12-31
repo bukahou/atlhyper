@@ -70,11 +70,31 @@ func Build(w *world.World, services int, now time.Time) *cluster.OTelSnapshot {
 
 func nodeMetrics(i int, now time.Time) metrics.NodeMetrics {
 	v := wave(i, now)
-	return metrics.NodeMetrics{NodeName: world.NodeName(i), Timestamp: now, Kernel: "6.8.0-45-generic", Uptime: 5000000,
+	return metrics.NodeMetrics{Health: hostHealth(i, now), NodeName: world.NodeName(i), Timestamp: now, Kernel: "6.8.0-45-generic", Uptime: 5000000,
 		CPU:      metrics.NodeCPU{UsagePct: 30 * v, UserPct: 20 * v, SystemPct: 8 * v, Load1: 2 * v, Load5: 2 * v, Load15: 2 * v, Cores: 8},
 		Memory:   metrics.NodeMemory{TotalBytes: 32 << 30, AvailableBytes: 14 << 30, FreeBytes: 6 << 30, UsagePct: 55 * v},
 		Disks:    []metrics.NodeDisk{{Device: "nvme0n1", MountPoint: "/", FSType: "ext4", TotalBytes: 200 << 30, AvailBytes: 117 << 30, UsagePct: 41.5, ReadIOPS: 12 * v, WriteIOPS: 90 * v, IOUtilPct: 4 * v}},
 		Networks: []metrics.NodeNetwork{{Interface: "eth0", Up: true, SpeedBps: 1e10, MTU: 1500}}}
+}
+
+const usbEvery = 10 // 每这么多台有一台另外接着读不到的盘
+
+// hostHealth 每台三块盘，都好好的，每小时读一次，写得越来越多
+func hostHealth(i int, now time.Time) *metrics.HostHealth {
+	at := now.Truncate(time.Hour)
+	hours := at.Unix()/3600 - 480000 + int64(i)
+	written := func(perHour float64) *float64 { return new(perHour * float64(hours)) }
+	ssd := func(device, model, kind string, size int64, used float64) metrics.DiskHealth {
+		return metrics.DiskHealth{Device: device, Model: model, Kind: kind, SizeBytes: size, ReadAt: &at, State: metrics.HardwareOK, EnduranceUsed: &used, WrittenBytes: written(4e9), ReadBytes: written(1e9), Celsius: new(41.0),
+			PowerOnHours: &hours, SpareLeft: new(1.0), SpareLimit: new(0.1), Uncorrectable: new(int64)}
+	}
+	out := &metrics.HostHealth{Reader: metrics.DiskReaderOK, Disks: []metrics.DiskHealth{
+		ssd("nvme0n1", "Example NVMe 256G", "nvme", 256e9, 0.12), ssd("sda", "Example SSD 1T", "ssd", 1e12, 0.03),
+		{Device: "sdb", Model: "Example HDD 8T", Kind: "hdd", SizeBytes: 8e12, ReadAt: &at, State: metrics.HardwareOK, Celsius: new(36.0), PowerOnHours: &hours, Reallocated: new(int64), Pending: new(int64), Uncorrectable: new(int64)}}}
+	if i%usbEvery == 0 {
+		out.Disks = append(out.Disks, metrics.DiskHealth{Device: "sdc", Model: "Example USB 2T", Kind: "hdd", SizeBytes: 2e12, Unread: "usb"})
+	}
+	return out
 }
 
 // wave 每个服务自己的起伏（±20%），不会被判成异常

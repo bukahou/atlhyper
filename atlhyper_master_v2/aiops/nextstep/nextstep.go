@@ -81,6 +81,8 @@ func recoveryRule(inc *aiops.Incident) string {
 		return "这块盘腾出了地方，照现在的速度也不会很快又满。"
 	case inc.Source == database.IncidentSourceDetector && inc.Detector != nil && inc.Detector.Key == aiops.DetectorMiddlewareTrouble:
 		return fmt.Sprintf("说的那几样都没有了，并保持 %s。", span(model.MiddlewareBackAfter))
+	case inc.Source == database.IncidentSourceDetector && inc.Detector != nil && inc.Detector.Key == aiops.DetectorHardwareFailing:
+		return fmt.Sprintf("说的那几样都没有了：坏的盘换掉、少的盘补上；读不出的扇区 %d 天没有再变多，内存满一天没有再出错。", model.HealthGrowingDays)
 	case inc.Source == database.IncidentSourceDetector:
 		return fmt.Sprintf("检测的数回到线内并保持 %s。", span(line))
 	case inc.Source == database.IncidentSourceCondition:

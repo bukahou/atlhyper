@@ -17,23 +17,24 @@ var givenBy = []struct{ prefix, collector string }{
 	{"node_netstat_", "netstat"}, {"node_sockstat_", "sockstat"}, {"node_softnet_", "softnet"}, {"node_nf_conntrack_", "conntrack"},
 	{"node_filefd_", "filefd"}, {"node_entropy_", "entropy"}, {"node_arp_", "arp"},
 	{"node_procs_", "stat"}, {"node_boot_time_", "stat"}, {"node_timex_", "timex"}, {"node_vmstat_", "vmstat"}, {"node_uname_", "uname"},
+	{"node_md_", "mdadm"}, {"node_zfs_", "zfs"}, {"node_edac_", "edac"},
 }
 
 // 我们用到的每个指标都有打开的一项给它；打开的每一项都有我们用到的指标，多的不开
 func TestCollectors_ExactlyWhatWeUse(t *testing.T) {
 	used := map[string]bool{}
-	for _, name := range metrics.NodeExporterMetrics {
+	for _, name := range slices.Concat(metrics.NodeExporterMetrics, metrics.RedundancyMetrics()) {
 		i := slices.IndexFunc(givenBy, func(g struct{ prefix, collector string }) bool { return strings.HasPrefix(name, g.prefix) })
 		if i < 0 {
 			t.Errorf("%s 由哪一项给？登记到 givenBy，并在 collectorNames 里打开", name)
 			continue
 		}
-		if !slices.Contains(collectorNames, givenBy[i].collector) {
+		if !slices.Contains(nodeNames, givenBy[i].collector) {
 			t.Errorf("%s 由 %s 给，它没有打开", name, givenBy[i].collector)
 		}
 		used[givenBy[i].collector] = true
 	}
-	for _, name := range collectorNames {
+	for _, name := range nodeNames {
 		if !used[name] {
 			t.Errorf("打开了 %s，没有用到它的指标", name)
 		}

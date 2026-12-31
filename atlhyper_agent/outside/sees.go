@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_agent/namedfiles"
+	"AtlHyper/atlhyper_agent/nodemetrics/readset"
 	"AtlHyper/atlhyper_agent/sight"
 )
 
@@ -34,7 +35,7 @@ func (s Settings) seen(allowed []namedfiles.Allowed, dockerRoot string) []sight.
 	}
 	return sight.OfMachine(sight.Machine{
 		State:   []string{s.inState(machineconfig.StateDir), s.inState(machineconfig.DockerStateDir), s.inState(machineconfig.AppsStateDir)},
-		Runtime: s.RuntimeDir, Programs: s.Programs, Runs: s.Runs, LogFile: s.LogFile, List: s.NamedFiles, Files: allowed, Docker: filepath.Clean(dockerRoot),
+		Runtime: s.RuntimeDir, Programs: s.Programs, Runs: s.Runs, LogFile: s.LogFile, List: s.NamedFiles, Files: allowed, Disks: readset.MachineDisks, Docker: filepath.Clean(dockerRoot),
 	})
 }
 

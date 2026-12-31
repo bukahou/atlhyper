@@ -1,0 +1,61 @@
+{{- if include "atlhyper.readsDiskHealth" . }}
+{{- $name := printf "%s-agent-disks" (include "atlhyper.fullname" .) }}
+# 每台节点一个，每小时问一次各块盘的健康（SMART），写成一个文件给同一台上的 agent 去送：
+#
+#   节点的盘 ──读──> disks ──文件──> agent ──OTLP/HTTP──> Station
+#
+# 只有特权容器打得开盘，所以单独一个，⛔ 不并进 agent：它没有任何特权，要保持。这一个没有网络可用、没有账号、不听端口、不收设置
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "agent-disks") | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "atlhyper.selectorLabels" (list . "agent-disks") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "atlhyper.selectorLabels" (list . "agent-disks") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}
+      {{- include "atlhyper.nodeSelector" dict | nindent 6 }}
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: disks
+          image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [/app/atlhyper-agent, node-disks]
+          securityContext:
+            privileged: true
+            runAsUser: 0
+            runAsNonRoot: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - { name: dev, mountPath: /host/dev, readOnly: true }
+            - { name: disk-health, mountPath: /var/lib/atlhyper-disks }
+          resources: {{- toYaml .Values.agent.diskHealth.resources | nindent 12 }}
+      volumes:
+        # 建容器那一刻有的盘才在它自己的 /dev 里，后来插上的只有这里看得到
+        - { name: dev, hostPath: { path: /dev } }
+        # 路径带上命名空间与安装名：同一台上装了两套时各写各的
+        - name: disk-health
+          hostPath: { path: {{ include "atlhyper.diskHealthDir" . }}, type: DirectoryOrCreate }
+{{- if .Values.networkPolicy.enabled }}
+---
+# 进出都不许
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "agent-disks") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "atlhyper.selectorLabels" (list . "agent-disks") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+{{- end }}
+{{- end }}

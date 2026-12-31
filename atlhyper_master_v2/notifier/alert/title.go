@@ -28,6 +28,7 @@ const (
 	TitleScriptLate        = "script_late"               // {machine, script}
 	TitleContainerStopped  = "machine_container_stopped" // {machine, container}
 	TitleDiskFilling       = "disk_filling"              // {host, mount}
+	TitleHardwareFailing   = "hardware_failing"          // {host, part, name, health}：health 是哪一样不对的代号；不记得时后三样为空
 	TitleMiddlewareTrouble = "middleware_trouble"        // {system, problem}：problem 是哪一样不对的代号，不记得时为空
 	TitleK8sEvent          = "k8s_event"                 // {kind} {resource} {reason}
 	// 同一时刻一起出问题的一组合成的那一条：{count} 几起，{targets} 前几个对象（逗号分隔，多于几个时末尾是 …），
@@ -52,7 +53,7 @@ const (
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
-var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleTelemetryGap, TitleClockOff, TitleNodeClockOff, TitleNodeAgentGone, TitleNodeAgentsGone, TitleTracesSampled, TitleRequestsFewer, TitleProbeUnreachable, TitleCertExpiring, TitleMachineSilent, TitleScriptFailed, TitleScriptLate, TitleContainerStopped, TitleDiskFilling, TitleMiddlewareTrouble, TitleK8sEvent,
+var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleTelemetryGap, TitleClockOff, TitleNodeClockOff, TitleNodeAgentGone, TitleNodeAgentsGone, TitleTracesSampled, TitleRequestsFewer, TitleProbeUnreachable, TitleCertExpiring, TitleMachineSilent, TitleScriptFailed, TitleScriptLate, TitleContainerStopped, TitleDiskFilling, TitleHardwareFailing, TitleMiddlewareTrouble, TitleK8sEvent,
 	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode, TitleCoGroupPlatform, TitleCoGroupRelease, TitleCoGroupTogether, TitleCoGroupEntry, TitleCoGroupDependency}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
@@ -73,6 +74,9 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 		}
 		if mount := a.Details[DetailDiskMount]; mount != "" {
 			return TitleDiskFilling, map[string]string{"host": a.Details[DetailDiskHost], "mount": mount}
+		}
+		if host := a.Details[DetailHardwareHost]; host != "" {
+			return TitleHardwareFailing, map[string]string{"host": host, "part": a.Details[DetailHardwarePart], "name": a.Details[DetailHardwareName], "health": a.Details[DetailHardwareProblem]}
 		}
 		if system := a.Details[DetailMiddleware]; system != "" {
 			return TitleMiddlewareTrouble, map[string]string{"system": system, "problem": a.Details[DetailMiddlewareProblem]}

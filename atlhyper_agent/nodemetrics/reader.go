@@ -48,9 +48,15 @@ const (
 	hiddenFSTypes = `^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$`
 )
 
+// presentOnly 软 RAID、ZFS、内存纠错：没有的机器上，库自己说没有，一行都不给
+var presentOnly = []string{"mdadm", "zfs", "edac"}
+
+// nodeNames 集群里的节点打开的全部
+var nodeNames = slices.Concat(collectorNames, presentOnly)
+
 // 外面的机器上另开的几项
 var (
-	machineNames = append([]string{"os"}, collectorNames...)
+	machineNames = append([]string{"os"}, nodeNames...)
 	scriptNames  = []string{"systemd", "textfile"}
 )
 
@@ -61,6 +67,9 @@ const onMac = "darwin"
 
 // systemdUnits 只看服务与定时器
 const systemdUnits = `.+[.](service|timer)`
+
+// ownUnits 我们自己每小时读一次盘的那一对，不是这台机器上的脚本；它读没读成看它写下的文件
+const ownUnits = `atlhyper-machine-disks[.](service|timer)`
 
 // libraryFlags node_exporter 的库只认命令行参数，这里就是原来写在清单里的那几个
 func (c *Config) libraryFlags(system string) []string {
@@ -80,10 +89,10 @@ func (c *Config) libraryFlags(system string) []string {
 		"--collector.filesystem.mount-points-exclude=" + hiddenMountPoints,
 		"--collector.filesystem.fs-types-exclude=" + hiddenFSTypes,
 	}
-	names := collectorNames
+	names := nodeNames
 	if c.Read != readset.Node { // 两种读法在同一个进程里，参数要一样
 		names = append(slices.Clone(machineNames), scriptNames...)
-		flags = append(flags, "--collector.systemd.unit-include="+systemdUnits, "--collector.textfile.directory="+c.Runs)
+		flags = append(flags, "--collector.systemd.unit-include="+systemdUnits, "--collector.systemd.unit-exclude="+ownUnits, "--collector.textfile.directory="+c.Runs)
 	}
 	for _, name := range names {
 		flags = append(flags, "--collector."+name)
@@ -101,7 +110,7 @@ func (c *Config) names(system string) []string {
 	case c.Read == readset.Scripts:
 		return scriptNames
 	default:
-		return collectorNames
+		return nodeNames
 	}
 }
 

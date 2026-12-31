@@ -250,15 +250,15 @@ func TestCollector_IngressNamesMatchAgent(t *testing.T) {
 // 应用的链路、日志、指标带上 Agent 认工作负载要的属性
 func TestCollector_ResourceAttributesForAgent(t *testing.T) {
 	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t)}))
-	metadata := fmt.Sprint(c.Processors["k8sattributes"]["extract"])
+	metadata := fmt.Sprint(c.Processors["k8s_attributes"]["extract"])
 	for _, attr := range []apm.ResourceAttr{apm.ResAttrK8sNamespace, apm.ResAttrK8sPod, apm.ResAttrK8sNode, apm.ResAttrK8sDeployment, apm.ResAttrK8sStatefulSet, apm.ResAttrK8sDaemonSet, apm.ResAttrContainerImageTag} {
 		if !regexp.MustCompile(`[ \[]` + regexp.QuoteMeta(attr.Name) + `[ \]]`).MatchString(metadata) {
-			t.Errorf("k8sattributes 没有取 %s", attr.Name)
+			t.Errorf("k8s_attributes 没有取 %s", attr.Name)
 		}
 	}
 	for _, signal := range []string{"traces", "logs", "metrics"} {
-		if !slices.Contains(c.Service.Pipelines[signal].Processors, "k8sattributes") {
-			t.Errorf("%s 没有经过 k8sattributes", signal)
+		if !slices.Contains(c.Service.Pipelines[signal].Processors, "k8s_attributes") {
+			t.Errorf("%s 没有经过 k8s_attributes", signal)
 		}
 	}
 }

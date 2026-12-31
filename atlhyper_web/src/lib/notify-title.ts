@@ -1,4 +1,5 @@
 import type { NotifyDelivery } from "@/types/notify";
+import { hardwareTitle } from "@/lib/incident/script-text";
 import { sayWhat, type WhatTexts } from "@/lib/incident/what";
 import { fill } from "@/ui/format/template";
 
@@ -55,6 +56,7 @@ export function deliveryTitleText(
     const who = d.what.host || (raw.type === "logs" ? extras.what.copy.wholeCluster : (raw.target ?? ""));
     return sayWhat(d.what, who, d.kind !== "resolved", extras.what).title;
   }
+  if (d.title.code === "hardware_failing" && extras.what) return hardwareTitle(raw.host ?? "", raw.part ?? "", raw.name, raw.health ?? "", extras.what.copy.hardware);
   const params: Record<string, string> = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, paramTexts[k]?.[v] ?? v]));
   if (raw.objects) params.targets = groupObjectsText(raw.objects, Number(raw.count), paramTexts.type ?? {});
   if (raw.sharedName) params.shared = fill(extras.shared?.[raw.shared ?? ""] ?? "{name}", { name: raw.sharedName });

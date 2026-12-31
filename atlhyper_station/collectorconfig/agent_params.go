@@ -38,6 +38,8 @@ type NodeExporterParams struct {
 	Container string
 	// SkipPrograms 自己读时，不读每个程序用了多少；抓已有的那一个时本来就没有
 	SkipPrograms bool
+	// Disks 自己读时，盘的健康由另一个小程序写在哪个文件；没有装它的为空
+	Disks string
 }
 
 func (p NodeExporterParams) given() bool { return p.Files.given() || p.Address != "" }

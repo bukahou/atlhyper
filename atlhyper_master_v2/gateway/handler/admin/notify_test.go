@@ -540,6 +540,7 @@ func deliveredWhat() *aiops.IncidentWhat {
 		Memory:    &aiops.WhatMemory{Container: "app", Limit: "512Mi", NowBytes: 1, LimitBytes: 2, FullFrom: &at},
 		Script:    &aiops.ScriptTrouble{Machine: "report-vm", Script: "backup", Since: at, LastAt: at, ExitCode: new(int), Seconds: new(int64), UsualSeconds: new(int64), Failures: 1, Runs: 3, EverySeconds: 60, Over: aiops.ItemOverGone},
 		Disk:      &aiops.DiskTrouble{Host: "backup-01", Outside: true, Mount: "/data", Role: "data", TotalBytes: 100, LeftBytes: 3, LeftPct: 3, Days: new(float64), Over: aiops.ItemOverGone},
+		Hardware:  &aiops.HardwareTrouble{Host: "node-1", Over: aiops.ItemOverGone, Findings: []aiops.HardwareFact{{Part: "disk", Name: "sda", Model: "EXAMPLE HDD", Code: "failing", Tone: "crit", Value: &value, From: &value}}},
 		Middleware: &aiops.MiddlewareTrouble{ID: "redis/shop/cache", Kind: "redis", Namespace: "shop", Name: "cache", Label: "Redis shop/cache", Over: aiops.ItemOverGone,
 			Findings: []aiops.MiddlewareFact{{Code: "memory_full", Tone: "warn", Pod: "cache-0", Instances: 2, Value: &value, Limit: &value, Pct: &value, Seconds: new(int64)}}},
 		Container: &aiops.ContainerTrouble{Machine: "shop-docker", Container: "shop-worker", Image: "shop/worker:2", Since: at, RanFor: 60, Over: aiops.ItemOverGone},

@@ -19,6 +19,7 @@ type Copy struct {
 	MachineContainer MachineContainerCopy // 外面的机器上的容器停了
 	Disk             DiskCopy             // 一块盘快满了
 	Middleware       MiddlewareCopy       // 一套数据库、缓存出了问题
+	Hardware         HardwareCopy         // 一台机器的盘或内存要坏了
 	Timed            TimedCopy            // 写得出多久、什么时候的几句（timed.go）
 	Now              NowCopy
 	OneCause         OneCauseCopy

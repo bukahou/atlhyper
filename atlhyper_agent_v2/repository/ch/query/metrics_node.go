@@ -62,7 +62,7 @@ func (r *metricsRepository) buildNodeMetrics(ctx context.Context, ip, nodeName s
 		}
 	}
 
-	wg.Add(9) // TCP / System 已并入 fillScalarGauges
+	wg.Add(10) // TCP / System 已并入 fillScalarGauges
 
 	// CPU
 	go func() {
@@ -125,6 +125,12 @@ func (r *metricsRepository) buildNodeMetrics(ctx context.Context, ip, nodeName s
 		m, err := r.fillSystemInfo(ctx, ip, nm)
 		machine = m
 		markFailed(err, metrics.SectionSystemInfo)
+	}()
+
+	// 盘的健康、软 RAID、ZFS、内存纠错：没查到的写在它自己的 Reader 里
+	go func() {
+		defer wg.Done()
+		nm.Health = r.hostHealthOf(ctx, ip)
 	}()
 
 	wg.Wait()

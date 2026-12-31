@@ -11,7 +11,7 @@ const (
 
 	processorMemory          = "memory_limiter"
 	processorMemoryLogs      = "memory_limiter/logs"
-	processorPodInfo         = "k8sattributes"
+	processorPodInfo         = "k8s_attributes"
 	processorResource        = "resource"
 	processorUnwritable      = "filter/unwritable"
 	processorKubelet         = "filter/kubeletstats"

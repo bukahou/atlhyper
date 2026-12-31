@@ -81,11 +81,12 @@ type Node struct {
 	Token     string // 抓 kubelet 用的令牌与集群的证书在哪个目录
 	Logs      string // 容器日志的目录
 	Positions string // 日志读到哪了记在哪个目录
+	Disks     string // 盘的健康写在哪个目录，只读
 }
 
 // OfNode 集群里的一台节点。节点的根目录不在里面：只问它上面各个磁盘用了多少，不读文件
 func OfNode(n Node) []Place {
-	out := append(anywhere(), places(Read, n.Proc, n.Sys, n.Token, n.Logs)...)
+	out := append(anywhere(), places(Read, n.Proc, n.Sys, n.Token, n.Logs, n.Disks)...)
 	if n.Logs != "" {
 		// 容器运行时是 Docker 时 /var/log/pods 里的是软链接，指着这里；安装包不挂它，自己写清单挂了的才有
 		out = append(out, places(Read, "/var/lib/docker/containers")...)
@@ -101,6 +102,7 @@ type Machine struct {
 	Runs     string   // atlhyper-run 记下的在哪几个目录，可以带 *
 	LogFile  string   // 自己说的话写在哪个文件；归 journald 的没有
 	List     string   // 准许读哪些文件的名单
+	Disks    string   // 盘的健康写在哪个文件
 	Files    []namedfiles.Allowed
 	Docker   string // Docker 把东西放在哪个目录
 }
@@ -116,6 +118,9 @@ func OfMachine(m Machine) []Place {
 		places(Write, os.DevNull),
 		places(Read, "/etc/group"), // 有没有 docker 这个组：要不要再跑一次安装的命令
 	)
+	if m.Disks != "" {
+		out = append(out, places(Read, filepath.Dir(m.Disks))...)
+	}
 	if m.Runs != "" {
 		out = append(out, places(Read, fixedPart(m.Runs))...)
 	}

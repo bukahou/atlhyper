@@ -48,6 +48,8 @@ type MachineDeps struct {
 	PublicURL string // 配置里写着的对外地址；没写为空
 	// Disks 各块盘大约哪天满，节点页也用它；nil = 没接，数据盘只看还剩多少
 	Disks DiskForecaster
+	// Health 每块盘的健康等，节点页也用它；nil = 没接，没有以前的可比
+	Health HealthSource
 }
 
 // MachineQuery 不在 K8s 里的机器（满足 service.QueryMachines）
@@ -55,13 +57,14 @@ type MachineQuery struct {
 	store     datahub.Store
 	registry  MachineRegistry
 	publicURL string
+	health    HealthSource
 	disks     DiskForecaster // 各块盘大约哪天满；nil = 没接
 	clock     func() time.Time
 }
 
 // NewMachineQuery 见 MachineDeps
 func NewMachineQuery(store datahub.Store, deps MachineDeps) *MachineQuery {
-	return &MachineQuery{store: store, registry: deps.Registry, publicURL: deps.PublicURL, disks: deps.Disks, clock: time.Now}
+	return &MachineQuery{store: store, registry: deps.Registry, publicURL: deps.PublicURL, disks: deps.Disks, health: deps.Health, clock: time.Now}
 }
 
 // ListMachines 一个集群下面的机器，按名字排
@@ -147,6 +150,9 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 	reading := machineReading(snap, m.Name)
 	if reading != nil && m.SilentSince.IsZero() {
 		v := nodeMetricsView(reading, outlookOf(q.disks, m.ClusterID, m.Name))
+		if q.health != nil {
+			v.Health = q.health.View(m.ClusterID, reading, v.Volumes, true)
+		}
 		v.Status = nodeStatus(&v)
 		node, view.Status = &v, v.Status
 		if reading.HasRates(metrics.SectionCPU) {

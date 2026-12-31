@@ -68,9 +68,9 @@ func ItemEntityKey(kind, target string) string {
 	return EntityKey("", kind, target)
 }
 
-// IsItemDetector 这一项检测说的是一样东西：机器上的，或集群里的一套中间件
+// IsItemDetector 这一项检测说的是一样东西：机器上的、一台机器的盘与内存，或集群里的一套中间件
 func IsItemDetector(key string) bool {
-	return IsMachineItemDetector(key) || key == DetectorMiddlewareTrouble
+	return IsMachineItemDetector(key) || key == DetectorMiddlewareTrouble || key == DetectorHardwareFailing
 }
 
 // MiddlewareOf 说的是一套中间件时给出是哪一套、怎样了；别的为 nil

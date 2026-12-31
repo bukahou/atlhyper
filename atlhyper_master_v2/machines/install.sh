@@ -24,6 +24,10 @@
 # it takes no commands and no addresses, only a newer program that the AtlHyper project has signed, and goes back to the one before
 # when the new one does not work. AtlHyper cannot make this machine run anything else, whoever controls it.
 #
+# Only root may ask a disk how it is (SMART): how much of its life is used, sectors that cannot be read. A third service does it once
+# an hour and ends. It can open the disks for reading only, has no network and takes no commands, does not wake a disk that sleeps,
+# and leaves out the serial numbers. To stop it: systemctl disable --now atlhyper-machine-disks.timer
+#
 # This script comes from AtlHyper as well, and runs as root. "atlhyper-agent update" gets it, checks the signature of the AtlHyper
 # project, and runs it only when that is right. Downloading it yourself, as the first time, checks nothing: whoever controls AtlHyper
 # at that moment controls this machine.
@@ -49,6 +53,9 @@ AGENT_USER=atlhyper-machine # a system user that owns nothing and cannot log in
 AGENT_UNIT=atlhyper-machine-agent.service
 UPDATE_UNIT=atlhyper-machine-update.service # replaces the program; started by the next one, when there is something to do
 UPDATE_PATH=atlhyper-machine-update.path
+DISKS_UNIT=atlhyper-machine-disks.service # reads the health of the disks and ends; started every hour by the next one
+DISKS_TIMER=atlhyper-machine-disks.timer
+DISKS_STATE=/var/lib/atlhyper-machine-disks # what it read last
 # Before there was one program, the Agent was made of these services. They are replaced; what they had not sent yet is taken over
 OLD_UNITS="atlhyper-machine-apps.service atlhyper-machine-docker.service atlhyper-machine-collector.service atlhyper-machine-node-exporter.service"
 
@@ -77,7 +84,7 @@ fail() {
   exit 1
 }
 
-usage() { sed -n '2,35s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '2,39s/^# \{0,1\}//p' "$0"; }
 
 parse_arguments() {
   while [ $# -gt 0 ]; do
@@ -384,6 +391,51 @@ WantedBy=paths.target
 UNIT
 }
 
+# The service that asks the disks how they are is root as well: nobody else may. It has no network, takes no settings, can open the
+# disks for reading only, and writes one file, which the Agent reads. A disk that sleeps is not woken
+write_disks_units() {
+  cat >"$work/$DISKS_UNIT" <<UNIT
+[Unit]
+Description=AtlHyper Agent: reads the health of the disks (SMART) and ends
+
+[Service]
+Type=oneshot
+ExecStart=$PROGRAMS/bin/atlhyper-agent disks
+TimeoutStartSec=30min
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN
+DevicePolicy=closed
+DeviceAllow=block-sd r
+DeviceAllow=char-nvme r
+ProtectSystem=strict
+StateDirectory=${DISKS_STATE##*/}
+StateDirectoryMode=0755
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+SystemCallFilter=~@mount @swap @reboot @module @debug @raw-io @clock
+SystemCallErrorNumber=EPERM
+MemoryMax=250M
+Nice=19
+UNIT
+  cat >"$work/$DISKS_TIMER" <<UNIT
+[Unit]
+Description=AtlHyper Agent: reads the health of the disks every hour
+
+[Timer]
+OnActiveSec=5
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target
+UNIT
+}
+
 write_run_command() {
   cat >"$work/atlhyper-run" <<'ATLHYPER_RUN'
 @atlhyper-run.sh@
@@ -397,6 +449,7 @@ ATLHYPER_RUN
 set_modes() {
   chmod 755 "$work/settings"
   chmod 644 "$work/settings/"* "$work/$AGENT_UNIT"
+  chmod 644 "$work/$DISKS_UNIT" "$work/$DISKS_TIMER"
   if [ "$updates" = ready ]; then chmod 644 "$work/$UPDATE_UNIT" "$work/$UPDATE_PATH"; fi
   chmod 600 "$work/settings/connection.env"
   chmod 755 "$work/atlhyper-run"
@@ -439,6 +492,7 @@ put_in_place() {
   set_modes
   add_user
   stop_updates
+  systemctl stop $DISKS_TIMER $DISKS_UNIT 2>/dev/null || true
   systemctl stop $AGENT_UNIT 2>/dev/null || true
   stop_old_services
   before=$(received_last)
@@ -448,10 +502,10 @@ put_in_place() {
   fi
   rm -rf "${SETTINGS:?}"
   mv "$work/settings" "$SETTINGS"
-  mv "$work/$AGENT_UNIT" "$UNITS/"
+  mv "$work/$AGENT_UNIT" "$work/$DISKS_UNIT" "$work/$DISKS_TIMER" "$UNITS/"
   if [ "$updates" = ready ]; then mv "$work/$UPDATE_UNIT" "$work/$UPDATE_PATH" "$UNITS/"; fi
-  mkdir -p "$RUNS/root" "${RUN_COMMAND%/*}"
-  chmod 755 "$RUNS" "$RUNS/root"
+  mkdir -p "$RUNS/root" "${RUN_COMMAND%/*}" "$DISKS_STATE" # the Agent can read only what is there when it starts
+  chmod 755 "$RUNS" "$RUNS/root" "$DISKS_STATE"
   mv "$work/atlhyper-run" "$RUN_COMMAND"
   # with SELinux, what was moved here keeps the label of where it was made
   if command -v restorecon >/dev/null 2>&1; then
@@ -460,6 +514,7 @@ put_in_place() {
   systemctl daemon-reload
   systemctl enable --quiet $AGENT_UNIT
   systemctl restart $AGENT_UNIT
+  systemctl enable --quiet --now $DISKS_TIMER
   if [ "$updates" = ready ]; then systemctl enable --quiet --now $UPDATE_PATH; fi
 }
 
@@ -574,14 +629,14 @@ remove_everything() {
     if [ ! -e "$RUN_COMMAND" ]; then say "Nothing of it is installed on this machine."; else remove_run_command; fi
     return
   fi
-  for unit in $UPDATE_PATH $UPDATE_UNIT $AGENT_UNIT $OLD_UNITS; do
+  for unit in $UPDATE_PATH $UPDATE_UNIT $DISKS_TIMER $DISKS_UNIT $AGENT_UNIT $OLD_UNITS; do
     systemctl disable --now "$unit" >/dev/null 2>&1 || true
     rm -f "${UNITS:?}/${unit:?}"
   done
-  rm -rf "${PROGRAMS:?}" "${SETTINGS:?}" "${RUNS:?}"
+  rm -rf "${PROGRAMS:?}" "${SETTINGS:?}" "${RUNS:?}" "${DISKS_STATE:?}"
   for state in "$STATE" "$DOCKER_STATE" "$APPS_STATE"; do rm -rf "${state:?}" "${state%/*}/private/${state##*/}"; done
   systemctl daemon-reload
-  for unit in $UPDATE_PATH $UPDATE_UNIT $AGENT_UNIT $OLD_UNITS; do systemctl reset-failed "$unit" >/dev/null 2>&1 || true; done
+  for unit in $UPDATE_PATH $UPDATE_UNIT $DISKS_TIMER $DISKS_UNIT $AGENT_UNIT $OLD_UNITS; do systemctl reset-failed "$unit" >/dev/null 2>&1 || true; done
   userdel "$AGENT_USER" >/dev/null 2>&1 || true
   groupdel "$AGENT_USER" >/dev/null 2>&1 || true # where removing a user leaves its group
   say "Removed the AtlHyper Agent: its program, its settings, and what had not been sent yet."
@@ -620,6 +675,7 @@ main() {
   write_settings
   write_unit
   write_update_units
+  write_disks_units
   write_run_command
   put_in_place
   say_what_is_collected

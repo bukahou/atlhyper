@@ -40,6 +40,8 @@ const (
 	DetectorDiskFilling DetectorKey = aiops.DetectorDiskFilling
 	// DetectorMiddlewareTrouble 数据库、缓存出问题：集群里认得出的一套 TiDB、Redis（同上，开事件）；一直就这样的只在页面上说
 	DetectorMiddlewareTrouble DetectorKey = aiops.DetectorMiddlewareTrouble
+	// DetectorHardwareFailing 盘或内存要坏了：节点与外面的机器（同上，开事件）；第一次看见时就这样的只在页面上标
+	DetectorHardwareFailing DetectorKey = aiops.DetectorHardwareFailing
 	// DetectorPlatformHealth 集群底层：节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常（经 AIOps 引擎，开在节点等对象上）
 	DetectorPlatformHealth DetectorKey = "platform_health"
 	// DetectorPlanWaiting 方案等你处理：建好了方案、要人批准或要人去别处改（不是检测，只是一样能关的通知；通知模块在管道里判）
@@ -65,6 +67,7 @@ var detectorLabels = map[DetectorKey]string{
 	DetectorContainerStopped:  "容器停了",
 	DetectorDiskFilling:       "盘快满了",
 	DetectorMiddlewareTrouble: "数据库、缓存出问题",
+	DetectorHardwareFailing:   "盘或内存要坏了",
 	DetectorPlatformHealth:    "集群底层",
 	DetectorPlanWaiting:       "方案等你处理",
 }
@@ -78,7 +81,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorMachineSilent, DetectorScriptFailed, DetectorScriptLate, DetectorContainerStopped, DetectorDiskFilling, DetectorMiddlewareTrouble, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorMachineSilent, DetectorScriptFailed, DetectorScriptLate, DetectorContainerStopped, DetectorDiskFilling, DetectorHardwareFailing, DetectorMiddlewareTrouble, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -95,7 +98,7 @@ const (
 )
 
 // DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了、节点的监控断了、方案等你处理只发通知（不是业务故障，在通知模块里判），其余开事件
-// （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期、说外面的机器的几项、盘快满了、数据库、缓存出问题经告警条件模块的自带条件）
+// （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期、说外面的机器的几项、盘快满了、盘或内存要坏了、数据库、缓存出问题经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
 	if key == DetectorAgentOffline || key == DetectorTelemetryGap || key == DetectorNodeAgentGone || key == DetectorPlanWaiting {
 		return DetectorOpensAlert
@@ -200,6 +203,11 @@ type DetectorParams struct {
 	MiddlewareLagMiB        int     `json:"middlewareLagMiB,omitempty"`
 	MiddlewareSilentSeconds int     `json:"middlewareSilentSeconds,omitempty"`
 	MiddlewareEvictTimes    float64 `json:"middlewareEvictTimes,omitempty"`
+	// 盘或内存要坏了：寿命用掉百分之几、照这样几天内到头、内存一天纠了几次；读不出的扇区几天没有再变多才算好
+	HardwareWearPercent  int `json:"hardwareWearPercent,omitempty"`
+	HardwareWearOutDays  int `json:"hardwareWearOutDays,omitempty"`
+	HardwareMemoryPerDay int `json:"hardwareMemoryPerDay,omitempty"`
+	HardwareGrowingDays  int `json:"hardwareGrowingDays,omitempty"`
 }
 
 // DetectorList 自带检测的列表

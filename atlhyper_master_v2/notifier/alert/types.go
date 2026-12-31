@@ -101,8 +101,13 @@ const (
 	// 数据库、缓存出问题的：是哪一套、最要紧的那一样（model.MiddlewareStatus* 的代号，不记得时没有）
 	DetailMiddleware        = "middleware"
 	DetailMiddlewareProblem = "middlewareProblem"
-	DetailCertDaysLeft      = "certDaysLeft" // 证书还剩几天
-	DetailCertNotAfter      = "certNotAfter" // 证书到期时间（RFC 3339）
+	// 盘或内存要坏了的：哪一台、最要紧的那一样是哪一种东西、叫什么、怎样了（model.HealthPart、HealthCode 的代号，不记得时没有）
+	DetailHardwareHost    = "hardwareHost"
+	DetailHardwarePart    = "hardwarePart"
+	DetailHardwareName    = "hardwareName"
+	DetailHardwareProblem = "hardwareProblem"
+	DetailCertDaysLeft    = "certDaysLeft" // 证书还剩几天
+	DetailCertNotAfter    = "certNotAfter" // 证书到期时间（RFC 3339）
 	// 事件告警的问题（标题按它写）：系统发现的是主证据的信号类型与原因码，告警条件开立 / 推进的是条件名
 	DetailProblemSignal = "problemSignal"
 	DetailProblemReason = "problemReason"

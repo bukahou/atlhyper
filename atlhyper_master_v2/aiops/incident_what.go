@@ -35,6 +35,8 @@ type IncidentWhat struct {
 	Disk *DiskTrouble `json:"disk,omitempty"`
 	// Middleware 出问题的是哪一套数据库、缓存，哪几样不对；别的事没有
 	Middleware *MiddlewareTrouble `json:"middleware,omitempty"`
+	// Hardware 哪一台的盘或内存要坏了，哪几样不对；别的事没有
+	Hardware *HardwareTrouble `json:"hardware,omitempty"`
 	// Condition 告警条件过的线；其余与看的人没有权限看条件的为 null
 	Condition *WhatCondition `json:"condition"`
 	// Days 证书还剩几天；其余为 0
@@ -72,6 +74,8 @@ const (
 	WhatDiskFilling = "disk_filling"
 	// WhatMiddlewareTrouble 集群里的一套数据库、缓存出问题了
 	WhatMiddlewareTrouble = "middleware_trouble"
+	// WhatHardwareFailing 一台节点或机器的盘、内存要坏了
+	WhatHardwareFailing = "hardware_failing"
 
 	WhatConditionLine = "condition"     // 告警条件过线
 	WhatSignal        = "signal"        // 其余：写是哪一类信号与原因

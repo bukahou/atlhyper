@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -28,6 +29,9 @@ var receiverType = component.MustNewType("node_metrics")
 // programsType 同一个接收器里读每个程序用量的那一半，出错时写在日志里的名字
 var programsType = component.MustNewType("program_usage")
 
+// disksType 送盘的健康的那一部分
+var disksType = component.MustNewType("disk_health")
+
 // Config 接收器的设置，由 atlhyper_station/collectorconfig 生成
 type Config struct {
 	scraperhelper.ControllerConfig `mapstructure:",squash"`
@@ -39,7 +43,8 @@ type Config struct {
 	Read readset.Set `mapstructure:"read"` // 读哪几样
 	Runs string      `mapstructure:"runs"` // atlhyper-run 记下的在哪几个目录，可以带 *；外面的机器才有
 
-	SkipPrograms bool `mapstructure:"skip_programs"` // 不读每个程序用了多少
+	SkipPrograms bool   `mapstructure:"skip_programs"` // 不读每个程序用了多少
+	Disks        string `mapstructure:"disks"`         // 盘的健康由另一个小程序写在哪个文件；空的不看
 }
 
 func (c *Config) Validate() error {
@@ -87,6 +92,13 @@ func newReceiver(_ context.Context, set receiver.Settings, cfg component.Config,
 		}
 		scrapers = append(scrapers, scraperhelper.AddMetricsScraper(programsType, programs))
 	}
+	if disks := newDiskHealth(c, node.writer, node.log); disks != nil {
+		health, err := scraper.NewMetrics(disks.scrape)
+		if err != nil {
+			return nil, err
+		}
+		scrapers = append(scrapers, scraperhelper.AddMetricsScraper(disksType, health))
+	}
 	return scraperhelper.NewMetricsController(&c.ControllerConfig, set, next, scrapers...)
 }
 
@@ -94,11 +106,11 @@ func (c *Config) writer(version string) writer {
 	w := writer{job: c.Job, nodeName: c.NodeName, version: version}
 	switch c.Read {
 	case readset.Machine:
-		w.wanted = setOf(metrics.MachineHardwareMetrics())
+		w.wanted = setOf(slices.Concat(metrics.MachineHardwareMetrics(), metrics.RedundancyMetrics()))
 	case readset.Scripts:
 		w.wanted = setOf(metrics.ScriptMetrics())
 	default:
-		w.wanted = setOf(metrics.NodeExporterMetrics)
+		w.wanted = setOf(slices.Concat(metrics.NodeExporterMetrics, metrics.RedundancyMetrics()))
 	}
 	return w
 }

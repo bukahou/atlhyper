@@ -41,6 +41,8 @@ func (f *SummaryFacts) machineItemOver(c *wording.Copy) string {
 		return pick(over, c.MachineContainer.Quiet, c.MachineContainer.Gone, c.MachineContainer.Again)
 	case f.Detector.DiskOf() != nil:
 		return pick(over, c.Disk.Freed, c.Disk.Gone, c.Disk.Freed)
+	case f.Detector.HardwareOf() != nil:
+		return pick(over, c.Hardware.Off, c.Hardware.Gone, c.Hardware.Back)
 	case f.Detector.MiddlewareOf() != nil:
 		return pick(over, c.Middleware.Off, c.Middleware.Gone, c.Middleware.Back)
 	case f.Detector.ScriptOf() == nil:

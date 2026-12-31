@@ -225,6 +225,8 @@ type NodeMetricsView struct {
 	Volumes []NodeVolume `json:"volumes"`
 	// NamedVolume 系统盘之外要注意的那块盘在 volumes 里的下标（几块时是最要紧的），都没有事为 null：节点表、首页点名写它
 	NamedVolume *int `json:"namedVolume"`
+	// Health 每块盘自己记着的健康、软 RAID、ZFS、内存纠错（盖住读数里原样的那一份）
+	Health HostHealth `json:"health"`
 	// CPULoadPerCore 1 分钟负载 ÷ 核数（跨机型可比）；取不到核数为 null
 	CPULoadPerCore *float64 `json:"cpuLoadPerCore"`
 	// FileFDUsagePct 文件句柄占用率；内核不设上限或取不到上限时为 null

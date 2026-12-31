@@ -49,7 +49,7 @@ func IsMachineItemDetector(key string) bool {
 
 // IsMachineDetector 这一项检测说的是一台机器，或它上面的一样东西
 func IsMachineDetector(key string) bool {
-	return key == DetectorMachineSilent || IsMachineItemDetector(key)
+	return key == DetectorMachineSilent || key == DetectorHardwareFailing || IsMachineItemDetector(key)
 }
 
 // MachineItemKind 这一项检测说的那样东西的类型（主体键里的）
@@ -61,6 +61,8 @@ func MachineItemKind(detector string) string {
 		return EntityNodeDisk
 	case DetectorMiddlewareTrouble:
 		return EntityMiddleware
+	case DetectorHardwareFailing:
+		return EntityNodeHardware
 	}
 	return EntityMachineScript
 }
@@ -165,6 +167,9 @@ func (d *DetectorTrigger) MachineItemOver() string {
 	if m := d.MiddlewareOf(); m != nil {
 		return m.Over
 	}
+	if h := d.HardwareOf(); h != nil {
+		return h.Over
+	}
 	if s := d.ScriptOf(); s != nil {
 		return s.Over
 	}
@@ -172,7 +177,8 @@ func (d *DetectorTrigger) MachineItemOver() string {
 }
 
 func (w *IncidentWhat) fromMachineItem(d *DetectorTrigger) {
-	w.Script, w.Container, w.Disk, w.Middleware = d.ScriptOf().In(time.UTC), d.ContainerOf().In(time.UTC), d.DiskOf(), d.MiddlewareOf()
+	w.Script, w.Container, w.Disk = d.ScriptOf().In(time.UTC), d.ContainerOf().In(time.UTC), d.DiskOf()
+	w.Middleware, w.Hardware = d.MiddlewareOf(), d.HardwareOf()
 	switch d.Key {
 	case DetectorScriptLate:
 		w.Kind = WhatScriptLate
@@ -182,6 +188,8 @@ func (w *IncidentWhat) fromMachineItem(d *DetectorTrigger) {
 		w.Kind = WhatDiskFilling
 	case DetectorMiddlewareTrouble:
 		w.Kind = WhatMiddlewareTrouble
+	case DetectorHardwareFailing:
+		w.Kind = WhatHardwareFailing
 	default:
 		w.Kind = WhatScriptFailed
 	}
@@ -201,6 +209,8 @@ type MachineTrouble struct {
 	Disk      *DiskTrouble
 	// Middleware 说的是一套中间件时才有
 	Middleware *MiddlewareTrouble
+	// Hardware 说的是一台机器的盘与内存时才有
+	Hardware *HardwareTrouble
 }
 
 // endMachineItem 这件事没有了：留着最后知道的样子，写上是为什么（跑好了的 over 为空）。主控重启之后只记得是哪一样
@@ -223,6 +233,12 @@ func (d *DetectorTrigger) endMachineItem(over string) {
 		d.Middleware = &last
 		return
 	}
+	if h := d.HardwareOf(); h != nil {
+		last := *h
+		last.Over = over
+		d.Hardware = &last
+		return
+	}
 	last := *d.ScriptOf()
 	last.Over = over
 	d.Script = &last
@@ -234,5 +250,5 @@ func (d *DetectorTrigger) NoteMachineItem(t *MachineTrouble, over string) {
 		d.endMachineItem(over)
 		return
 	}
-	d.Script, d.Container, d.Disk, d.Middleware = t.Script, t.Container, t.Disk, t.Middleware
+	d.Script, d.Container, d.Disk, d.Middleware, d.Hardware = t.Script, t.Container, t.Disk, t.Middleware, t.Hardware
 }

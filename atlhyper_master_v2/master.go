@@ -32,6 +32,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master_v2/codelocate/live"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/hosthealth"
 	"AtlHyper/atlhyper_master_v2/hourstats"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/machines"
@@ -126,6 +127,7 @@ type Master struct {
 	conditions    *alertcond.Service
 	postmortems   *postmortem.Service
 	capacity      *capacity.Service
+	health        *hosthealth.Book
 	errorGroups   *errorgroups.Service
 	hourStats     *hourstats.Service
 	releaseWatch  *releasecompare.Watcher
@@ -382,8 +384,9 @@ func NewMaster() (*Master, error) {
 	conditions.SetMachines(outside)                        // 自带检测「机器没有声音了」
 	conditions.SetDetectors(detectors, store)              // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
+	health := hosthealth.NewBook(store, db.CapacityResult)
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, aiopsEngine, capacity.Config{Params: model.DefaultCapacityParams()})
-	wireObjectDetectors(conditions, capacitySvc, outside, store, db.Settings)
+	wireObjectDetectors(conditions, capacitySvc, health, outside, store, db.Settings)
 	// 7.3.2 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
 	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
 	errorGroups.ShareQueries(agentQueries)
@@ -414,7 +417,7 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
-		Machines:   query.MachineDeps{Registry: outside, PublicURL: cfg.Server.PublicURL, Disks: capacitySvc},
+		Machines:   query.MachineDeps{Registry: outside, PublicURL: cfg.Server.PublicURL, Disks: capacitySvc, Health: health},
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
 		About:      query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		LogGaps:    logGaps, Clocks: clocks, Telemetry: telemetryGaps, ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,
@@ -729,6 +732,7 @@ func NewMaster() (*Master, error) {
 		conditions:    conditions,
 		postmortems:   postmortems,
 		capacity:      capacitySvc,
+		health:        health,
 		errorGroups:   errorGroups,
 		hourStats:     hourStats,
 		releaseWatch:  releaseWatch,

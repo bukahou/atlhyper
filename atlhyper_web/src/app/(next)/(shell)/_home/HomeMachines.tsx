@@ -9,6 +9,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { volumeText } from "@/ui/infra/disk-text";
+import { healthNoteText } from "@/ui/infra/health-text";
 import { paths } from "@/ui/paths";
 import { Meter, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
@@ -28,9 +29,11 @@ export function HomeMachines({ clusterId, className }: { clusterId: string; clas
   // 哪一样吃紧，颜色标在哪一样上
   const toneFor = (m: HomeMachine, code: string): Tone => (m.status.code === code && (m.status.tone === "warn" || m.status.tone === "crit") ? m.status.tone : "");
   const meter = (pct: number | null, tone: Tone = "", none = "—") => (pct === null ? <span className="mut2">{none}</span> : <span className="home-m"><Meter value={pct} tone={tone} /><em className={tone || undefined}>{Math.round(pct)}%</em></span>);
-  // 名字下面那一行：没有声音了，或系统盘之外的哪一块盘要注意
+  // 名字下面那一行：没有声音了，盘或内存要坏了，或系统盘之外的哪一块盘要注意
   const noteOf = (m: HomeMachine) => {
     if (m.silentSince) return <span className={m.state === "silent" ? "warn" : "mut2"}>{fill(m.state === "off" ? h.off : h.silent, { at: shortDateTime(m.silentSince, now) })}</span>;
+    const volume = m.namedVolume;
+    if (m.health && !(volume?.tone === "crit" && m.health.finding.tone !== "crit")) return <span className={m.health.finding.tone === "crit" ? "crit" : "warn"}>{healthNoteText(m.health, t)}</span>;
     if (m.namedVolume) return <span className={m.namedVolume.tone === "crit" ? "crit" : "warn"}>{volumeText(m.namedVolume, t.ui.infra.node.disks)}</span>;
     return undefined;
   };

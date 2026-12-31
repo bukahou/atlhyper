@@ -63,9 +63,13 @@ func (q *OTelQuery) buildNodeViews(clusterID string, snap *cluster.ClusterSnapsh
 	views := make([]model.NodeMetricsView, 0, len(readings))
 	for i := range readings {
 		view := nodeMetricsView(&readings[i], outlookOf(q.disks, clusterID, readings[i].NodeName))
+		if q.health != nil {
+			view.Health = q.health.View(clusterID, &readings[i], view.Volumes, false)
+		}
 		if snap.TelemetryNotInstalled() {
 			// metrics-server 只有用量：同在 CPU、内存两类里的负载、IO 等待、交换区、OOM 都没有量
 			view.CPULoadPerCore = nil
+			view.Health.Reader = model.HealthReader{State: model.HealthReaderSilent} // 没有装遥测：不是 Station 旧
 			view.Levels.CPULoad, view.Levels.IOWait = model.HardwareUnknown, model.HardwareUnknown
 			view.Levels.Swap, view.Levels.OOMKill = model.HardwareUnknown, model.HardwareUnknown
 		}

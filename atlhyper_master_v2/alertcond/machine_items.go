@@ -6,8 +6,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// 自带检测「脚本失败了」「脚本没按时跑」「容器停了」「盘快满了」：说的是一台机器上的一样东西；「数据库、缓存出问题」说的是集群里的一套中间件。
-// 各开各的事件。有没有事由 machines 包、盘由 capacity 包、中间件由 middlewaretroubles 包判，
+// 自带检测「脚本失败了」「脚本没按时跑」「容器停了」「盘快满了」：说的是一台机器上的一样东西；「盘或内存要坏了」说的是一台机器；「数据库、缓存出问题」说的是集群里的一套中间件。
+// 各开各的事件。有没有事由 machines 包、盘满不满由 capacity 包、坏没坏由 hosthealth 包、中间件由 middlewaretroubles 包判，
 // 这里与别的自带检测同一个推进函数
 
 const (
@@ -16,6 +16,7 @@ const (
 	metricContainerStopped = "machine.container_stopped"
 	metricDiskFilling      = "disk.filling"
 	metricMiddleware       = "middleware.trouble"
+	metricHardware         = "hardware.failing"
 )
 
 var (
@@ -24,6 +25,7 @@ var (
 
 	containerStoppedSpec = builtinSpec{key: model.DetectorContainerStopped, metric: metricContainerStopped, severity: severity.Medium, outside: true}
 	diskFillingSpec      = builtinSpec{key: model.DetectorDiskFilling, metric: metricDiskFilling, severity: severity.Medium, outside: true}
+	hardwareSpec         = builtinSpec{key: model.DetectorHardwareFailing, metric: metricHardware, severity: severity.Medium, outside: true}
 	middlewareSpec       = builtinSpec{key: model.DetectorMiddlewareTrouble, metric: metricMiddleware, severity: severity.Medium, outside: true}
 )
 
@@ -51,6 +53,14 @@ type MiddlewareSource interface {
 	MiddlewareTroubles() MachineTroubles
 }
 
+// HardwareSource 各台节点与机器的盘、软 RAID、ZFS、内存现在的事（hosthealth.Book 满足）
+type HardwareSource interface {
+	HardwareTroubles() MachineTroubles
+}
+
+// SetHardware 接上各台的盘与内存；没接上时不判
+func (s *Service) SetHardware(h HardwareSource) { s.hardware = h }
+
 // SetMiddleware 接上各套数据库、缓存；没接上时不判
 func (s *Service) SetMiddleware(m MiddlewareSource) { s.middleware = m }
 
@@ -72,8 +82,11 @@ func (s *Service) machineItems(out map[string]builtinItem) {
 	}
 	if s.machines != nil {
 		s.itemsOf(s.machines.MachineTroubles(), func(detector string) bool {
-			return detector != aiops.DetectorDiskFilling && detector != aiops.DetectorMiddlewareTrouble
+			return detector != aiops.DetectorDiskFilling && detector != aiops.DetectorHardwareFailing && detector != aiops.DetectorMiddlewareTrouble
 		}, out)
+	}
+	if s.hardware != nil {
+		s.itemsOf(s.hardware.HardwareTroubles(), func(detector string) bool { return detector == aiops.DetectorHardwareFailing }, out)
 	}
 	if s.middleware != nil {
 		s.itemsOf(s.middleware.MiddlewareTroubles(), func(detector string) bool { return detector == aiops.DetectorMiddlewareTrouble }, out)

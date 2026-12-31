@@ -53,6 +53,7 @@ func (m *Master) Run(ctx context.Context) error {
 	}
 	// 容量：启动后等一会儿算第一次
 	m.capacity.Start()
+	m.health.Start()
 	// 错误合并：每分钟刷新在线集群，每小时清理过了保留期的
 	m.errorGroups.Start()
 	// 按小时的统计：读回存着的，等一会儿再在后台接着备
@@ -149,6 +150,7 @@ func (m *Master) Stop() error {
 	// 下游先停的话，停机那几秒里进入恢复的事件补不上复盘记录、分析交回的建议落到已停的方案服务上
 	m.conditions.Stop()
 	m.capacity.Stop()
+	m.health.Stop()
 	m.errorGroups.Stop()
 	m.hourStats.Stop()
 	m.releaseWatch.Stop()

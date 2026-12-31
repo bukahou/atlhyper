@@ -28,7 +28,9 @@ type MachineRow struct {
 	Gauges NodeGauges `json:"gauges"`
 	// NamedVolume 系统盘之外要注意的那块盘（几块时最要紧的），写出是哪一块；都没有事、没有读数为 null
 	NamedVolume *NodeVolume `json:"namedVolume"`
-	TempC       *float64    `json:"tempC"`
+	// Health 盘、软 RAID、ZFS、内存里最要紧的那一样；都没有事、没有读数为 null
+	Health *HealthNote `json:"health"`
+	TempC  *float64    `json:"tempC"`
 	// Issues 要注意的硬件
 	Issues []HardwareIssue `json:"issues"`
 	NIC    *MachineRowNIC  `json:"nic"`  // 没有读数为 null

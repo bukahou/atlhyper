@@ -40,9 +40,9 @@ func Components() (otelcol.Factories, error) {
 		prometheusreceiver.NewFactory(),
 		receivercreator.NewFactory(), // 发现了才起的那几种由它按下面这张表建
 		kubeletstatsreceiver.NewFactory(),
-		redisreceiver.NewFactory(),
-		postgresqlreceiver.NewFactory(),
-		mysqlreceiver.NewFactory(),
+		withoutRepeats(redisreceiver.NewFactory()),
+		withoutRepeats(postgresqlreceiver.NewFactory()),
+		withoutRepeats(mysqlreceiver.NewFactory()),
 	); err != nil {
 		return factories, err
 	}

@@ -30,8 +30,9 @@ func infraTools(d Deps) []*toolkit.Tool {
 				"nic 是物理网卡最近 windowHours 小时断过没有（state：steady 没断过 / dropped 断过、现在连着 / down 断开还没连回来 / unlinked 没在用 / " +
 				"unknown 不知道——没有数据，不等于没断过；drops 断开几次，lastDropAt 最近一次的时刻，countedFrom 有值时更早的没有数据；节点重启不算断线）。" +
 				"网卡断几秒又连上时 CPU、内存与节点就绪都看不出来，排查连不上、超时、丢连接时要看它；" +
+				hostHealthNote + "点名看一个节点时每块盘另给型号、写了多少、温度、坏扇区等读到的数。" +
 				"节点按内存使用率从高到低排，mostMemoryUsed 是内存用得最多的那个（总览「最吃紧的节点」同一个取法）；summary 是整个集群的平均与合计。" +
-				"问「哪个节点最吃紧」「节点的磁盘、温度」「节点的网络断过没有」时用它。",
+				"问「哪个节点最吃紧」「节点的磁盘、温度」「节点的网络断过没有」「哪块盘要坏了、还能用多久」时用它。",
 			Mentions:    []toolkit.Mention{{Tools: []string{"query_capacity"}, Text: "磁盘多久会满用 %s。"}},
 			Permission:  toolkit.PermMetricsRead,
 			Sensitivity: toolkit.S0Shape,
@@ -108,7 +109,8 @@ type nodeForModel struct {
 	CPUTempC         float64    `json:"cpuTempC"`
 	Pods             int        `json:"pods"`
 	// NIC 物理网卡最近断过没有（与节点页同一份）
-	NIC nicForModel `json:"nic"`
+	NIC    nicForModel         `json:"nic"`
+	Health *hostHealthForModel `json:"health"`
 	// Unavailable 这一轮没采到的部分（cpu / memory / disk …）：对应的数不是真实读数
 	Unavailable []string `json:"unavailable,omitempty"`
 	// CPUPending CPU 用量还没有数（刚接上，要两次采样才算得出）：过一会儿再查就有
@@ -172,7 +174,9 @@ func queryNodes(ctx context.Context, src NodeMetricsReader, clusterID, name stri
 		if name != "" && views[i].NodeName != name {
 			continue
 		}
-		nodes = append(nodes, nodeOf(&views[i]))
+		one := nodeOf(&views[i])
+		one.Health = hostHealthOf(&views[i].Health, name != "")
+		nodes = append(nodes, one)
 	}
 	if name != "" && len(nodes) == 0 {
 		return "", fmt.Errorf("%w：没有节点 %s", toolkit.ErrInvalidParams, name)

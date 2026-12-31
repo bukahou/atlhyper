@@ -66,6 +66,7 @@ func sendMachines(t *testing.T, now time.Time) {
 		if i%4 == 0 { // 脚本的一分钟抓一次
 			list = append(list, scriptSamples(now, at, i)...)
 		}
+		list = append(list, healthSamples(at, i)...)
 		body, err := json.Marshal(object{"resourceMetrics": []object{metricsOf(claims, list)}})
 		if err != nil {
 			t.Fatal(err)
@@ -286,6 +287,7 @@ func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 		once.Networks[0].RxBytesPerSec != 1000 || once.Networks[0].Carrier == nil || once.Networks[0].Carrier.Drops != 0 {
 		t.Errorf("算出来的不对：%+v", once)
 	}
+	checkHealth(t, once.Health)
 	for _, m := range []*metrics.NodeMetrics{&once, &twice} {
 		m.NodeName, m.Timestamp, m.Uptime = "", time.Time{}, 0
 	}

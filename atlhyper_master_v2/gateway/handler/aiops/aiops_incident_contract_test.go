@@ -25,7 +25,10 @@ func (s *statsQuery) GetAIOpsIncidentStats(context.Context, string, time.Time) (
 func fillWhat(w *aiops.IncidentWhat) {
 	w.Kind, w.Number.Bound, w.Condition.Op, w.Script.Over, w.Container.Over = aiops.WhatFailing, aiops.UsualMost, aiops.ConditionOpAbove, aiops.ItemOverQuiet, aiops.ItemOverGone
 	w.Disk.Role, w.Disk.Over = string(model.DiskRoleData), aiops.ItemOverGone
-	w.Middleware.Over = aiops.ItemOverGone
+	w.Middleware.Over, w.Hardware.Over = aiops.ItemOverGone, aiops.ItemOverGone
+	for i := range w.Hardware.Findings {
+		w.Hardware.Findings[i].Part, w.Hardware.Findings[i].Tone = "disk", "warn"
+	}
 	for i := range w.Middleware.Findings {
 		w.Middleware.Findings[i].Tone = "warn"
 	}

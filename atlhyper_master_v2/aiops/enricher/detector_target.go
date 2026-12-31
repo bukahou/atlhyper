@@ -83,6 +83,12 @@ func describeDetectorTarget(v *detectorTargetView, subject string) string {
 			"判定口径：数据盘照现在的速度 %d 天内会满、或只剩不到 %g%% 算要注意，%d 天内、不到 %g%% 算要紧；外面的机器的系统盘用到 %g%%。"+
 			"用了多少、照现在的速度哪天满，用节点（query_nodes）、机器（query_machines）与容量（query_capacity）的工具查；盘里是什么文件从这里看不到。",
 			head, host, mount, model.DataDiskWarnDays, model.DataDiskWarnLeftPct, model.DataDiskCritDays, model.DataDiskCritLeftPct, model.ResourceCritPct)
+	case model.DetectorHardwareFailing:
+		return fmt.Sprintf("%s：说的是 %s 这台机器自己的盘、软 RAID、ZFS 的池、内存。它可以是集群的节点，也可以是不在集群里的机器。"+
+			"判定口径：盘自己说要坏了、已经只能读、读不出的扇区在变多、软 RAID 或 ZFS 的池少了盘、内存有纠不回来的错算要紧；"+
+			"寿命用掉 %d%%、照这样 %d 天内到头、备用块低过盘自己的线、内存一天纠了 %d 次以上算要注意。第一次看见时就这样的不提醒。"+
+			"现在每块盘怎样，用节点（query_nodes）、机器（query_machines）的工具查；盘每小时读一次，睡着的机械盘不叫醒。",
+			head, v.host, model.HealthWearWarnPct, model.HealthWearOutDays, model.HealthMemoryPerDay)
 	case model.DetectorMiddlewareTrouble:
 		return fmt.Sprintf("%s：说的是集群里的一套数据库或缓存 %s（编号 %s）。判定口径：不会淘汰的内存、连接用到上限的 %g%%（%g%% 算要紧）、拒绝过连接、从的断了或落后很多、"+
 			"原来连得上的连不上了、TiDB 的存储节点不在或空间低、少副本、淘汰得比平时多很多，连着 %s才算；都没有了满 %s算恢复。头一次看见时就这样的不提醒。"+

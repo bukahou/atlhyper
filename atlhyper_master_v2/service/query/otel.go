@@ -23,6 +23,8 @@ type OTelQuery struct {
 	telemetry TelemetryGapReader
 	// disks 各块盘大约哪天满；nil = 没接，数据盘只看还剩多少
 	disks DiskForecaster
+	// health 每块盘的健康等；nil = 没接
+	health HealthSource
 }
 
 // GetOTelSnapshot 从内存快照中读取 OTel 数据
