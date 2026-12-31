@@ -58,6 +58,20 @@ func gateFor(t *testing.T, allowed []Allowed) *Gate {
 	return g
 }
 
+// fromStart 与接收器一样：打开之后自己指到要读的地方。Mac 上几次打开的是同一个，读到哪了是共用的
+func fromStart(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return "", err
+	}
+	content, err := io.ReadAll(f)
+	return string(content), err
+}
+
 // given 接收器在它的目录里看得到什么：原来的路径 → 内容
 func given(t *testing.T, g *Gate) map[string]string {
 	t.Helper()
@@ -66,8 +80,7 @@ func given(t *testing.T, g *Gate) map[string]string {
 		if err != nil || entry.IsDir() {
 			return err
 		}
-		content, err := os.ReadFile(path)
-		out[strings.TrimPrefix(path, g.dir)] = string(content)
+		out[strings.TrimPrefix(path, g.dir)], err = fromStart(path)
 		return err
 	})
 	if err != nil {
@@ -212,14 +225,12 @@ func TestGate_SwappedWhileLooking(t *testing.T) {
 		g.wanted = []string{pattern}
 		g.look()
 		g.mu.Unlock()
-		f, err := os.Open(filepath.Join(g.dir, named))
+		content, err := fromStart(filepath.Join(g.dir, named))
 		if err != nil {
 			continue
 		}
-		content, _ := io.ReadAll(f)
-		_ = f.Close()
 		seen++
-		if string(content) != "app/a.log" {
+		if content != "app/a.log" {
 			t.Fatalf("交出了 %q", content)
 		}
 	}

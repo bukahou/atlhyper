@@ -242,6 +242,9 @@ func TestUpdates_ChecksWhatItDownloaded(t *testing.T) {
 }
 
 func TestUpdates_NoSpace(t *testing.T) {
+	if _, err := os.Stat("/dev/full"); err != nil {
+		t.Skip("这种系统上没有 /dev/full")
+	}
 	b := newUpdating(t)
 	if err := os.Symlink("/dev/full", b.places.DownloadedProgram()); err != nil {
 		t.Fatal(err)

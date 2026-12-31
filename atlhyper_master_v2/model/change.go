@@ -46,8 +46,8 @@ type ChangeListResponse struct {
 // ChangeRowsResponse GET /api/v2/changes：一次发布的几个组件合成一行
 type ChangeRowsResponse struct {
 	Rows []ChangeRow `json:"rows"` // 按时间倒序，最多 limit 行；按天分段时为空，看 Days
-	// Days 按天分段要的：最近的一天在前，一页到某一天完为止（可以多过 limit 行）；没要分段时没有
-	Days  []ChangeDay `json:"days,omitempty"`
+	// Days 按天分段要的：最近的一天在前，一页到某一天完为止（可以多过 limit 行）。要了分段的一定有，一条变更都没有时是空的；没要分段时没有
+	Days  []ChangeDay `json:"days,omitzero"`
 	Total int64       `json:"total"` // 时间窗内满足条件的变更共多少条（合成一行的按条数算）
 	// NextOffset 还有更早的：用同一个时间窗与这个 offset（按行数）取下一页；没有了为 null
 	NextOffset *int `json:"nextOffset"`

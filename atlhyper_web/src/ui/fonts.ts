@@ -6,5 +6,5 @@
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 
-/** 放在 <html> 上的类名：两个字体变量（--font-geist-sans、--font-geist-mono） */
+/** 放在 <html> 上的类名：两个字体变量。等宽的那个变量不用，样式里直接写字体名 GeistMono（为什么见 styles/app.css 的 --f-mono） */
 export const uiFontVariables = `${GeistSans.variable} ${GeistMono.variable}`;

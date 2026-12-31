@@ -1,3 +1,5 @@
+//go:build linux
+
 package outside
 
 import (
@@ -24,16 +26,6 @@ import (
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/model_v3/machine"
 )
-
-func freePort(t *testing.T) (net.Listener, int) {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = l.Close() })
-	return l, l.Addr().(*net.TCPAddr).Port
-}
 
 // 开在哪一对：先用原来的；两个里有一个让人占了就两个一起换；都有人占说不行；记在盘上的读得回来
 func TestChoosePorts(t *testing.T) {

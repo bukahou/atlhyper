@@ -68,3 +68,28 @@ func TestParseInstalled_NotAllowed(t *testing.T) {
 		t.Errorf("要再跑一次 %t，收着日志 %t，读不了 %t", m.Outdated(), m.CollectsLogs(), m.Unreadable())
 	}
 }
+
+// 系统写着的不是 Linux 的：收不了的记成收不了，不算读不了、不叫人再跑命令；写得不像样的那几样当成没有写
+func TestParseInstalled_OtherSystem(t *testing.T) {
+	wanted := Collect{Logs: LogsWarning, Docker: true, Apps: true, Files: []string{"/srv/a.log"}}
+	report := machine.Report{Revision: wanted.revision(), Program: "v1", Arch: "arm64", System: machine.SystemMac, Model: "Mac mini (Mac16,10),\n Apple M4", Timers: ReadUnsupported, Logs: ReadUnsupported, Docker: ReadUnsupported, Apps: ReadUnsupported,
+		Files: []FileState{{Path: "/srv/a.log", State: ReadOK}}}
+	in, err := parseInstalled(report.Encode(), wanted, time.Now())
+	if err != nil || in.System != "darwin" || in.Model != "Mac mini (Mac16,10), Apple M4" || in.Timers != ReadUnsupported || in.Logs != ReadUnsupported || in.Docker != ReadUnsupported || in.Apps != ReadUnsupported {
+		t.Fatalf("%+v %v", in, err)
+	}
+	if m := (Machine{Collect: wanted, Installed: &in}); m.Outdated() || m.Unreadable() || !m.CollectsLogs() {
+		t.Errorf("要再跑一次 %t，读不了 %t，收着日志 %t", m.Outdated(), m.Unreadable(), m.CollectsLogs())
+	}
+	for _, line := range []string{"model=" + strings.Repeat("a", maxModel+1), "model=a\x1b[31m", "model=\xff"} {
+		if in, err := parseInstalled("revision=ab\n"+line+"\n", wanted, time.Now()); err != nil || in.Model != "" {
+			t.Errorf("%q 记成了 %q，%v", line, in.Model, err)
+		}
+	}
+	if _, err := parseInstalled("revision=ab\nsystem=<script>\n", wanted, time.Now()); err == nil {
+		t.Error("系统写得不像样的也收下了")
+	}
+	if in, err := parseInstalled("revision=ab\nsystem=\n", wanted, time.Now()); err != nil || in.System != "" {
+		t.Errorf("没有写系统的 %+v %v", in, err)
+	}
+}

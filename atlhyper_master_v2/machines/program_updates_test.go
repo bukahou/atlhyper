@@ -58,18 +58,19 @@ func TestCompareProgram(t *testing.T) {
 		state  ProgramState
 		why    ProgramWhy
 	}{
-		"旧了":             {ready(func(*Installed) {}), seen, true, ProgramWeb, ""},
-		"旧了，主控这一版没有签名":   {ready(func(*Installed) {}), seen, false, ProgramByCommand, WhyUnsigned},
-		"旧了，安装时关掉了":      {ready(func(in *Installed) { in.Updater = machine.UpdaterOff }), seen, true, ProgramByCommand, WhyTurnedOff},
-		"旧了，装的时候还没有那个服务": {ready(func(in *Installed) { in.Updater = "" }), seen, true, ProgramByCommand, WhyNoUpdater},
-		"就是这一版":          {ready(func(in *Installed) { in.Program = "v2" }), seen, true, ProgramCurrent, ""},
-		"同一个提交，名字不一样":    {ready(func(in *Installed) { in.Built = carriedBuilt }), seen, true, ProgramCurrent, ""},
-		"比主控带着的还新":       {ready(func(in *Installed) { in.Built = carriedBuilt + 1 }), seen, true, ProgramNewer, ""},
-		"本地编的":           {ready(func(in *Installed) { in.Built = 0 }), seen, true, ProgramUnknown, ""},
-		"主控没有带这种架构":      {ready(func(in *Installed) { in.Arch = "arm64" }), seen, true, ProgramUnknown, ""},
-		"早先的几个官方程序":      {&Installed{Revision: "ab"}, seen, true, ProgramByCommand, WhyNoUpdater},
-		"最早那一版":          {nil, seen, true, ProgramByCommand, WhyNoUpdater},
-		"登记了还没装":         {nil, time.Time{}, true, ProgramUnknown, ""},
+		"旧了":              {ready(func(*Installed) {}), seen, true, ProgramWeb, ""},
+		"旧了，主控这一版没有签名":    {ready(func(*Installed) {}), seen, false, ProgramByCommand, WhyUnsigned},
+		"旧了，安装时关掉了":       {ready(func(in *Installed) { in.Updater = machine.UpdaterOff }), seen, true, ProgramByCommand, WhyTurnedOff},
+		"旧了，装的时候还没有那个服务":  {ready(func(in *Installed) { in.Updater = "" }), seen, true, ProgramByCommand, WhyNoUpdater},
+		"就是这一版":           {ready(func(in *Installed) { in.Program = "v2" }), seen, true, ProgramCurrent, ""},
+		"同一个提交，名字不一样":     {ready(func(in *Installed) { in.Built = carriedBuilt }), seen, true, ProgramCurrent, ""},
+		"比主控带着的还新":        {ready(func(in *Installed) { in.Built = carriedBuilt + 1 }), seen, true, ProgramNewer, ""},
+		"本地编的":            {ready(func(in *Installed) { in.Built = 0 }), seen, true, ProgramUnknown, ""},
+		"主控没有带这种架构":       {ready(func(in *Installed) { in.Arch = "arm64" }), seen, true, ProgramUnknown, ""},
+		"不是 Linux，带着的用不了": {ready(func(in *Installed) { in.System = machine.SystemMac }), seen, true, ProgramUnknown, ""},
+		"早先的几个官方程序":       {&Installed{Revision: "ab"}, seen, true, ProgramByCommand, WhyNoUpdater},
+		"最早那一版":           {nil, seen, true, ProgramByCommand, WhyNoUpdater},
+		"登记了还没装":          {nil, time.Time{}, true, ProgramUnknown, ""},
 	} {
 		s := &Service{programs: carrying(t, tc.signed), now: time.Now}
 		m := Machine{Installed: tc.in, LastSeenAt: tc.seen}

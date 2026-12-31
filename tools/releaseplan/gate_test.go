@@ -14,6 +14,7 @@ import (
 // gateJob 流水线里的一个 job，只读这里要核对的几样
 type gateJob struct {
 	If       string         `json:"if"`
+	RunsOn   string         `json:"runs-on"`
 	Uses     string         `json:"uses"`
 	Needs    any            `json:"needs"`
 	With     map[string]any `json:"with"`
@@ -63,7 +64,8 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		light  = "${{ !inputs.seeds && !inputs.real && github.event_name != 'pull_request' && inputs.full != true }}"
 		// 真的环境里跑的：全部都跑时跑，也能单独选
 		store    = "${{ !inputs.seeds && (inputs.real == 'clickhouse' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
-		clusters = "${{ !inputs.seeds && inputs.real != 'clickhouse' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}"
+		mac      = "${{ !inputs.seeds && (inputs.real == 'mac' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
+		clusters = "${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mac' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}"
 	)
 	release, _, _ := readGate(t, "release.yml")
 	if test := release["test"]; test.Uses != "./.github/workflows/test.yml" || test.With["full"] != "${{ github.ref == 'refs/heads/main' }}" {
@@ -90,12 +92,16 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		"store":          {store, []string{"go test -tags realstore -count=1 "}},
 		"cluster-images": {clusters, nil},
 		"clusters":       {clusters, []string{"tools/realcluster/up.sh ${{ matrix.entry }} ", "go test -tags realcluster -count=1 "}},
+		"mac":            {mac, []string{"go build -o ", "go vet ./atlhyper_agent/... ./cmd/atlhyper_agent", "go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics/... ./atlhyper_agent/namedfiles ./atlhyper_agent/outside", "go test -count=1 -timeout 20m -skip '^TestMac_' ./atlhyper_agent/embedded/... "}},
 		"seeds":          {"${{ inputs.seeds }}", []string{"go test ./atlhyper_master_v2 "}},
 	}
 	if len(jobs) != len(want) {
 		t.Errorf("门禁有 %d 个 job，这里核对了 %d 个", len(jobs), len(want))
 	}
 	for name, w := range want {
+		if on := jobs[name].RunsOn; on != "ubuntu-latest" && (name != "mac" || on != "macos-26") { // 名字带 -large、-xlarge 的要收费
+			t.Errorf("%s 用的是 %q 这种机器", name, on)
+		}
 		if jobs[name].If != w.when {
 			t.Errorf("%s 什么时候跑变了：%q", name, jobs[name].If)
 		}

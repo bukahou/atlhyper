@@ -77,12 +77,13 @@ func TestForward(t *testing.T) {
 	}
 }
 
-func logBatch(t *testing.T, id string, lines int) agentproto.MachineBatch {
+// logBatch 这几条都是 at 那一刻的：上限按数据自己的时刻算在哪一分钟里
+func logBatch(t *testing.T, id string, at time.Time, lines int) agentproto.MachineBatch {
 	t.Helper()
 	req := &collogs.ExportLogsServiceRequest{ResourceLogs: []*logs.ResourceLogs{{ScopeLogs: []*logs.ScopeLogs{{}}}}}
 	for i := range lines {
-		req.ResourceLogs[0].ScopeLogs[0].LogRecords = append(req.ResourceLogs[0].ScopeLogs[0].LogRecords, &logs.LogRecord{ObservedTimeUnixNano: uint64(time.Now().UnixNano()),
-			Body:       &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: fmt.Sprintf("%d %s", i, strings.Repeat("x", 1000))}},
+		req.ResourceLogs[0].ScopeLogs[0].LogRecords = append(req.ResourceLogs[0].ScopeLogs[0].LogRecords, &logs.LogRecord{ObservedTimeUnixNano: uint64(at.UnixNano()),
+			Body:       &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: fmt.Sprintf("%s %d %s", id, i, strings.Repeat("x", 1000))}},
 			Attributes: []*common.KeyValue{{Key: "log.file.path", Value: &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: "/var/log/a.log"}}}}})
 	}
 	body, err := proto.Marshal(req)
@@ -97,15 +98,17 @@ func logBatch(t *testing.T, id string, lines int) agentproto.MachineBatch {
 // 日志整理过再交到日志的那一处；读不懂的不交；超过上限的不收、数得出来；没有交成的退回去，再送来不算两遍
 func TestForward_Logs(t *testing.T) {
 	c, f := startCollector(t)
+	now := clockAt
+	f.now = func() time.Time { return now }
 	send := func(b agentproto.MachineBatch) string {
 		return f.Forward(t.Context(), []agentproto.MachineBatch{b})[0].Outcome
 	}
-	if got := send(logBatch(t, "a", 1)); got != agentproto.OutcomeStored || !strings.HasPrefix(c.got[0], "/v1/logs application/x-protobuf  machine/backup-01|backup-01|m1 ") {
+	if got := send(logBatch(t, "a", now, 1)); got != agentproto.OutcomeStored || !strings.HasPrefix(c.got[0], "/v1/logs application/x-protobuf  machine/backup-01|backup-01|m1 ") {
 		t.Errorf("%s，交到了 %.80s", got, c.got)
 	}
 	garbage := batch("g", "x")
 	garbage.Signal = agentproto.SignalLogs
-	other := logBatch(t, "j", 1)
+	other := logBatch(t, "j", now, 1)
 	other.ContentType = "application/json"
 	for _, b := range []agentproto.MachineBatch{garbage, other} {
 		if got := send(b); got != agentproto.OutcomeRefused || len(c.got) != 1 {
@@ -113,7 +116,7 @@ func TestForward_Logs(t *testing.T) {
 		}
 	}
 	c.answer = http.StatusServiceUnavailable
-	big := logBatch(t, "b", 900)
+	big := logBatch(t, "b", now, 900)
 	for range 3 {
 		if got := send(big); got != agentproto.OutcomeLater {
 			t.Errorf("采集器忙：%s", got)
@@ -126,9 +129,15 @@ func TestForward_Logs(t *testing.T) {
 	if got := send(big); got != agentproto.OutcomeStored || len(f.MachineLogDrops()) != 0 {
 		t.Errorf("再送来：%s，没收的 %+v", got, f.MachineLogDrops())
 	}
-	send(logBatch(t, "c", 901))
-	if drops := f.MachineLogDrops(); len(drops) != 1 || drops[0].Machine != "backup-01" || drops[0].Lines < 700 || drops[0].Lines > 900 {
-		t.Errorf("超过上限的：%+v", drops)
+	send(logBatch(t, "c", now, 901))
+	drops := f.MachineLogDrops()
+	if len(drops) != 1 || drops[0].Machine != "backup-01" || drops[0].Lines < 700 || drops[0].Lines > 900 {
+		t.Fatalf("超过上限的：%+v", drops)
+	}
+	dropped := drops[0].Lines
+	now = now.Add(time.Minute)
+	if got := send(logBatch(t, "d", now, 900)); got != agentproto.OutcomeStored || f.MachineLogDrops()[0].Lines != dropped {
+		t.Errorf("过了一分钟再送：%s，没收的 %+v", got, f.MachineLogDrops())
 	}
 }
 

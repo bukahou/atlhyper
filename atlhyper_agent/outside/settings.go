@@ -2,6 +2,7 @@ package outside
 
 import (
 	"path/filepath"
+	"runtime"
 	"slices"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 	"AtlHyper/model_v3/machine"
 )
 
-// Settings 安装脚本写好、由 systemd 交过来的
+// Settings 安装脚本写好、由 systemd（Mac 上是 launchd）交过来的
 type Settings struct {
 	Master string `env:"ATLHYPER_TO,required,notEmpty"`    // 主控的地址
 	Token  string `env:"ATLHYPER_TOKEN,required,notEmpty"` // 这台机器的令牌
@@ -31,15 +32,15 @@ type Settings struct {
 	Bridge string `env:"APPS_DOCKER"`
 
 	// NamedFiles 准许读哪些日志文件的名单，安装脚本写的，只有 root 改得了；没有的一个文件都不读
-	NamedFiles string `env:"ATLHYPER_NAMED_FILES" envDefault:"/etc/atlhyper-machine/files"`
+	NamedFiles string `env:"ATLHYPER_NAMED_FILES" envDefault:"/etc/atlhyper-machine/files" macDefault:"/etc/atlhyper-machine/files"`
 
-	StateRoot  string `env:"ATLHYPER_STATE_ROOT" envDefault:"/var/lib"`                   // 三个存东西的目录在哪下面
-	Runs       string `env:"ATLHYPER_RUNS" envDefault:"/var/lib/atlhyper-machine-runs/*"` // atlhyper-run 记下的
-	RuntimeDir string `env:"ATLHYPER_RUNTIME_DIR" envDefault:"/run/atlhyper-machine"`     // 现在怎样写在这下面的 report 里，给安装脚本看
-	Programs   string `env:"ATLHYPER_PROGRAMS" envDefault:"/opt/atlhyper-machine"`        // 程序在哪；换得怎样了也写在那里
+	StateRoot  string `env:"ATLHYPER_STATE_ROOT" envDefault:"/var/lib" macDefault:"/var/db"`                                           // 三个存东西的目录在哪下面
+	Runs       string `env:"ATLHYPER_RUNS" envDefault:"/var/lib/atlhyper-machine-runs/*" macDefault:"/var/db/atlhyper-machine-runs/*"` // atlhyper-run 记下的
+	RuntimeDir string `env:"ATLHYPER_RUNTIME_DIR" envDefault:"/run/atlhyper-machine" macDefault:"/var/db/atlhyper-machine-run"`        // 现在怎样写在这下面的 report 里，给安装脚本看
+	Programs   string `env:"ATLHYPER_PROGRAMS" envDefault:"/opt/atlhyper-machine" macDefault:"/opt/atlhyper-machine"`                  // 程序在哪；换得怎样了也写在那里
 	// MetricsEvery 多久读一次这台机器；不写照平时的（machineconfig）
 	MetricsEvery time.Duration `env:"ATLHYPER_METRICS_EVERY"`
-	Docker       string        `env:"ATLHYPER_DOCKER_SOCKET" envDefault:"/var/run/docker.sock"`
+	Docker       string        `env:"ATLHYPER_DOCKER_SOCKET" envDefault:"/var/run/docker.sock"` // Mac 上不看 Docker
 }
 
 // 安装脚本给得了的两样权限
@@ -51,8 +52,15 @@ const (
 func (s Settings) has(grant string) bool { return slices.Contains(s.Granted, grant) }
 
 // LoadSettings 从环境变量读；缺了、写错的一次说全
-func LoadSettings() (Settings, error) {
-	s, err := env.ParseAs[Settings]()
+func LoadSettings() (Settings, error) { return loadSettings(runtime.GOOS) }
+
+// loadSettings 没有写的那几样，Mac 与 Linux 平时放的地方不一样（macDefault、envDefault）
+func loadSettings(system string) (Settings, error) {
+	var options env.Options
+	if system == machine.SystemMac {
+		options.DefaultValueTagName = "macDefault"
+	}
+	s, err := env.ParseAsWithOptions[Settings](options)
 	return s, envkeys.Named(err, Settings{})
 }
 
