@@ -85,7 +85,8 @@
               "properties": {
                 "ingress": { "type": "boolean" },
                 "ciliumEnvoy": { "enum": ["auto", true, false] },
-                "ciliumDrops": { "type": "boolean" }
+                "ciliumDrops": { "type": "boolean" },
+                "middleware": { "type": "boolean" }
               }
             },
             "resources": { "type": "object" }

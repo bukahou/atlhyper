@@ -3,6 +3,7 @@
 //
 //	LISTEN        听在哪，不设是 :8080
 //	NEXT          收到请求后再用同样的路径调它一次，如 http://api:8080
+//	REDIS         收到请求后问它一次，如 single.data:6379
 //	SAMPLE_ONE_IN 几个请求里留一个的链路，并按标准写明留下的比例；不设就全留
 package main
 
@@ -49,7 +50,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	serve(ctx, cmp.Or(os.Getenv("LISTEN"), listen), otelhttp.NewHandler(shop(os.Getenv("NEXT")), "request", otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" })))
+	serve(ctx, cmp.Or(os.Getenv("LISTEN"), listen), otelhttp.NewHandler(shop(os.Getenv("NEXT"), os.Getenv("REDIS")), "request", otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" })))
 	flush, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := shutdown(flush); err != nil {
@@ -82,7 +83,7 @@ func serve(ctx context.Context, addr string, h http.Handler) {
 	}
 }
 
-func shop(next string) http.Handler {
+func shop(next, redis string) http.Handler {
 	client := &http.Client{Timeout: 5 * time.Second, Transport: otelhttp.NewTransport(http.DefaultTransport)}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/healthz" {
@@ -98,6 +99,11 @@ func shop(next string) http.Handler {
 			if next != "" {
 				if err := callNext(r.Context(), client, next+r.URL.Path); err != nil {
 					status = http.StatusBadGateway
+					log.Printf("level=ERROR msg=%q", err)
+				}
+			}
+			if redis != "" { // 问不成不算这个请求失败：发出去多少、成了多少是别的几步在数的
+				if err := pingRedis(r.Context(), redis); err != nil {
 					log.Printf("level=ERROR msg=%q", err)
 				}
 			}

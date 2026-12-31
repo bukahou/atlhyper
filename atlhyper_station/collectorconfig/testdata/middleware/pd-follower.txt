@@ -1,0 +1,21 @@
+# HELP pd_regions_status Status of the regions.
+# TYPE pd_regions_status gauge
+pd_regions_status{type="down-peer-region-count"} 0
+pd_regions_status{type="empty-region-count"} 0
+pd_regions_status{type="extra-peer-region-count"} 0
+pd_regions_status{type="learner-peer-region-count"} 0
+pd_regions_status{type="miss-peer-region-count"} 0
+pd_regions_status{type="offline-peer-region-count"} 0
+pd_regions_status{type="oversized-region-count"} 0
+pd_regions_status{type="pending-peer-region-count"} 0
+pd_regions_status{type="undersized-region-count"} 0
+pd_regions_status{type="witness-leader-region-count"} 0
+# HELP pd_server_info Indicate the pd server info, and the value is the start timestamp (s).
+# TYPE pd_server_info gauge
+pd_server_info{hash="65e429d26e81db93c590890ddacf18c4b970f299",version="v8.5.3"} 1.796862783e+09
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 1.98619136e+08
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1.79686278171e+09

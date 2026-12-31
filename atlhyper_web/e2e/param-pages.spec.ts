@@ -5,6 +5,7 @@
 import { AI_CALL } from "./data/ai";
 import { NEW_ERROR } from "./data/errors";
 import { ACTIVE_INCIDENT } from "./data/incidents";
+import { CACHE } from "./data/middleware";
 import { conversations } from "./data/session";
 import { TRACE_ID } from "./data/telemetry";
 import type { RouteKey } from "./support/routes";
@@ -28,6 +29,7 @@ const PAGES: ParamPage[] = [
   { name: "事件详情", path: paths.incident(ACTIVE_INCIDENT), from: paths.incidents(), asks: ["GET /api/v2/aiops/incidents/{id}", { id: ACTIVE_INCIDENT }] },
   { name: "服务详情", path: paths.service("shop", "checkout"), from: paths.services(), asks: ["GET /api/v2/observe/services/{namespace}/{name}", { namespace: "shop", name: "checkout" }] },
   { name: "错误详情", path: paths.error(NEW_ERROR), from: paths.errors(), asks: ["GET /api/v2/errors/{fingerprint}", { fingerprint: NEW_ERROR }] },
+  { name: "中间件的一套", path: paths.middleware(CACHE), from: paths.middleware(), asks: ["GET /api/v2/observe/middleware/history", {}] },
   { name: "节点详情", path: paths.node("node-2"), from: paths.infra(), asks: ["GET /api/v2/observe/metrics/nodes/{name}", { name: "node-2" }] },
   { name: "外面的机器", path: paths.machine("backup-01"), from: paths.infra(), asks: ["GET /api/v2/machines/{id}", { id: "m-backup-01" }] },
   { name: "资源清单", path: paths.resources("pod"), from: paths.infra(), asks: ["GET /api/v2/pods", {}] },

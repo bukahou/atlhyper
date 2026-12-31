@@ -204,3 +204,13 @@ export const aiAppsEn: typeof aiAppsZh = {
     lockNote: "Guests see the totals on the AI apps page.",
   },
 };
+
+/** The sentence on top of the AI apps page */
+export const aiAppsCodesEn = {
+  "aiapps.none": "No service called an LLM in this period.",
+  "aiapps.not_instrumented": "No service in this cluster sends traces that follow the GenAI conventions yet, so this page is empty.",
+  "aiapps.last": "The latest call was at {at}: {service} · {useKey}.",
+  "aiapps.errors": "{count} of {calls} {calls|call|calls} failed, most often because of “{reasonCode}”.",
+  "aiapps.ok": "{calls} {calls|call|calls}, none failed.",
+  "aiapps.truncated": "Too many calls. Only the latest {calls} are counted.",
+};

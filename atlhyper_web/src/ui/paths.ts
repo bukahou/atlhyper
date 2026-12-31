@@ -79,6 +79,8 @@ export const paths = {
   /** 一次大模型调用的每一步（service：调模型的服务，查询要它） */
   aiCall: (traceId: string, spanId: string, service: string) =>
     ui(`/ai-apps/calls/${encodeURIComponent(traceId)}/${encodeURIComponent(spanId)}?service=${encodeURIComponent(service)}`),
+  /** 数据库与缓存；id 是清单里的编号（种类/命名空间/名字，只从链路里看到的是 traces/种类/摘要），三段照着写进地址 */
+  middleware: (id?: string) => ui(`/middleware${id ? `/${id.split("/").map(encodeURIComponent).join("/")}` : ""}`),
   infra: () => ui("/infra"),
   node: (name: string) => ui(`/infra/nodes/${encodeURIComponent(name)}`),
   /** 一台不在 K8s 里的机器（名字在当前集群里不重） */

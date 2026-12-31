@@ -92,7 +92,7 @@ kubectl wait node --all --for=condition=Ready --timeout=180s
 install_shop() {
   step "应用"
   collector=$(sed -n 's|^ *image: \(.*opentelemetry-collector-contrib:.*\)$|\1|p' "$chart/values.yaml" | head -1)
-  kubectl apply --filename "$here/manifests/shop.yaml"
+  kubectl apply --filename "$here/manifests/shop.yaml" --filename "$here/manifests/middleware.yaml"
   sed "s|COLLECTOR_IMAGE|$collector|" "$here/manifests/relay.yaml" | kubectl apply --filename -
   wait_for 60 kubectl apply --filename "$here/manifests/entry-$entry.yaml"
 

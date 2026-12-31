@@ -350,18 +350,21 @@ const (
 const (
 	ActionViewNode     = "view_node"
 	ActionViewCapacity = "view_capacity"
-	ActionViewPod      = "view_pod"      // target.ref = namespace/name
-	ActionViewMap      = "view_map"      // 依赖图
-	ActionViewService  = "view_service"  // target.ref = namespace/name
-	ActionViewIncident = "view_incident" // target.ref = 事件编号
-	ActionViewError    = "view_error"    // target.ref = 错误的指纹
-	ActionViewAICall   = "view_ai_call"  // target.ref = 服务/traceId/spanId（AI 应用的一次调用）
+	// ActionViewMiddleware 中间件的一套（ref 是清单里的编号）
+	ActionViewMiddleware = "view_middleware"
+	ActionViewPod        = "view_pod"      // target.ref = namespace/name
+	ActionViewMap        = "view_map"      // 依赖图
+	ActionViewService    = "view_service"  // target.ref = namespace/name
+	ActionViewIncident   = "view_incident" // target.ref = 事件编号
+	ActionViewError      = "view_error"    // target.ref = 错误的指纹
+	ActionViewAICall     = "view_ai_call"  // target.ref = 服务/traceId/spanId（AI 应用的一次调用）
 )
 
-// 运行时页签（S2）与 AI 应用（S5）：结论随各自的接口给（ServiceRuntime.insight、GenAIUses.insight）
+// 运行时页签（S2）、AI 应用（S5）、中间件：结论随各自的接口给（ServiceRuntime.insight、GenAIUses.insight、MiddlewareList.insight）
 const (
-	ScopeRuntime = "service.runtime"
-	ScopeAIApps  = "aiapps"
+	ScopeRuntime    = "service.runtime"
+	ScopeAIApps     = "aiapps"
+	ScopeMiddleware = "middleware"
 
 	CodeRuntimePoolSaturated  = "runtime.pool_saturated"  // {pool, pending}
 	CodeRuntimeSaturatedSince = "runtime.saturated_since" // {at}
@@ -450,6 +453,8 @@ func AllCodes() []string {
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsFreshClient, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsOld, CodeErrorsTop, CodeErrorsClient,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,
+		CodeMiddlewareNone, CodeMiddlewareNotReported, CodeMiddlewareOff, CodeMiddlewareTrouble, CodeMiddlewareMore, CodeMiddlewareFine, CodeMiddlewareNoneRead, CodeMiddlewareUnread,
+		CodeMiddlewareOnlyTraces, CodeMiddlewareMoreTraces,
 		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsLast, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
 	}
 }

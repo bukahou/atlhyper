@@ -137,10 +137,11 @@ func TestServiceDetail_Responses(t *testing.T) {
 		Usage:             model.ServiceUsage{CPU: &model.ServiceUsageTop{Pod: "checkout-0", Pct: 20}, Memory: &model.ServiceUsageTop{Pod: "checkout-1", Pct: 97.7}, TightPct: 95},
 		Operations:        []model.ServiceOperation{{Name: "POST /checkout", RPS: 3, P95Ms: 410}},
 		FailingOperations: []model.ServiceOperation{{Name: "POST /checkout", Requests: 900, Failed: 4, RPS: 3, ErrorPct: 0.44, P95Ms: 410}},
-		Callers: []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3, ErrorPct: 30, P95Ms: 10004, Basis: model.CallBasisCaller,
+		Callers: []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3, ErrorPct: 30, P95Ms: 10004, Basis: model.CallBasisCaller, Middleware: []model.MiddlewareRef{{ID: "x"}}, // 与 callees 同一个结构，服务一侧实际不带
+
 			CalleeCalls: int64Ptr(98), CalleeErrorPct: fptr(0), CalleeP95Ms: fptr(27.1), Mismatch: model.CallMismatchResponseLost}},
 		EntryHosts:        []string{"shop.example.com"},
-		Callees:           []model.ServiceCall{{Name: "postgresql:inventory", Type: "database", RPS: 9, AvgMs: 4, TimeSharePct: 38, Basis: model.CallBasisCaller}},
+		Callees:           []model.ServiceCall{{Name: "postgresql:inventory", Type: "database", RPS: 9, AvgMs: 4, TimeSharePct: 38, Basis: model.CallBasisCaller, Middleware: []model.MiddlewareRef{{ID: "postgresql/shop/inventory", Kind: "postgresql", Namespace: "shop", Name: "inventory"}}}},
 		CalleesUnresolved: model.ServiceCallsUnresolved{Peers: 2, Calls: 40, ErrorPct: 7.5},
 		Events: []model.EventLog{{ClusterID: "c1", Category: "Warning", EventTime: "2026-12-01T00:00:00Z", Kind: "Pod", Message: "Readiness probe failed",
 			Name: "checkout-1", Namespace: "shop", Node: "node-a", Source: "kubelet", Count: 3, Reason: "Unhealthy", Severity: model.EventSeverityWarning, Time: "2026-12-01T00:00:00Z"}},
@@ -175,7 +176,7 @@ func TestServiceMap_Responses(t *testing.T) {
 			{ID: "shop/gateway", Kind: "service", Tier: model.MapTierEdge, Name: "gateway", Namespace: "shop", RPS: 10, ErrorPct: 0.1, P95Ms: 80, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{"worker-1"},
 				Identity: &model.ServiceIdentityView{Namespace: "shop", Name: "gateway", App: "shop", Short: "gateway", Initial: "G", Color: 1, EnvGroup: "production"}},
 			{ID: "h2:0a1b2c3d-0000-4000-8000-000000000001", Kind: "database", Tier: model.MapTierData, Name: "h2:0a1b2c3d-0000-4000-8000-000000000001", Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{},
-				RandomDatabase: &model.RandomDatabase{System: "h2", Short: "0a1b2c3d"}},
+				RandomDatabase: &model.RandomDatabase{System: "h2", Short: "0a1b2c3d"}, Middleware: []model.MiddlewareRef{{ID: "postgresql/shop/inventory", Kind: "postgresql", Namespace: "shop", Name: "inventory"}}},
 		},
 		Edges: []model.ServiceMapEdge{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: 10, TimeSharePct: 0, Tone: model.ToneOK}},
 		Hosts: []model.ServiceMapHost{{Node: "worker-1", ServiceIDs: []string{"shop/gateway"}}},

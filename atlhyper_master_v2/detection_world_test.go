@@ -72,6 +72,8 @@ type sceneWorld struct {
 	syncs      map[string][]cluster.ArgoSync
 	// cutOff 从外面进不来（1 = 断着）；集群里照常
 	cutOff change
+	// redis 集群里认得出的 Redis
+	redis []*sceneRedis
 	// sampled 链路只采了几成（nil = 全采）：服务的统计只看得到这么多，入口与错误日志照全部算
 	sampled change
 	// road 快照送到主控的路（nil = 当场送到、时钟一致）；twin 同时还有的另一个集群
@@ -321,6 +323,7 @@ func (w *sceneWorld) attach(snap *cluster.ClusterSnapshot, now time.Time) {
 	otel := *w.otel
 	otel.APMServices = slices.Clone(otel.APMServices)
 	snap.OTel = &otel
+	snap.Middleware = w.middlewareReport(now)
 }
 
 // evict 失联太久的节点：上面的 Pod 赶走，由各自的控制器在别处重建

@@ -230,6 +230,16 @@ func TestRoutes_LevelBoundaries(t *testing.T) {
 	}
 }
 
+// 中间件的状态与机器的状态一样，谁都能看（没有写集群的请求过了权限才会得到 400）
+func TestRoutes_MiddlewareIsClusterShape(t *testing.T) {
+	h := testRouter(t)
+	for userID := range int64(5) {
+		if got := call(t, h, http.MethodGet, "/api/v2/observe/middleware", userID); got != http.StatusBadRequest {
+			t.Errorf("用户 %d = %d", userID, got)
+		}
+	}
+}
+
 // 同一路径上，写方法按自己声明的权限把关，不继承读方法的权限。
 func TestRoutes_WritePermissionIndependentOfRead(t *testing.T) {
 	h := testRouter(t)

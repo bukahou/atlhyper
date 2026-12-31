@@ -43,6 +43,8 @@ func TestQueriesOnRealStore(t *testing.T) {
 	sendMetrics(t, time.Now().Add(time.Minute)) // 只看最近一两分钟的那几个查询：再送一份刚采的
 	sendMachines(t, time.Now().Add(time.Minute))
 	sendMachineApps(t, began)
+	sendMiddleware(t, began)
+	sendUsualEvicted(t, began)
 	time.Sleep(20 * time.Second)
 	now := time.Now()
 	t.Run("入口", func(t *testing.T) {
@@ -51,6 +53,10 @@ func TestQueriesOnRealStore(t *testing.T) {
 	})
 	t.Run("不在 K8s 里的机器", func(t *testing.T) { checkMachines(t, noted) })
 	t.Run("外面的机器上的应用", func(t *testing.T) { checkMachineApps(t, noted) })
+	t.Run("中间件", func(t *testing.T) { checkMiddleware(t, noted) })
+	t.Run("中间件的曲线", func(t *testing.T) { checkMiddlewareHistory(t, noted) })
+	t.Run("Redis 平时淘汰多少", func(t *testing.T) { checkUsualEvicted(t, noted) })
+	t.Run("谁在用中间件", func(t *testing.T) { checkMiddlewareCalls(t, noted) })
 	t.Run("采样与转发", func(t *testing.T) { checkSampling(t, noted, now) })
 
 	listed := calls(noted, now)

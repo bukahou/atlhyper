@@ -28,6 +28,7 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     // 资源的状态：state 是各类自己的代码，按资源清单的状态文字
     if (typeof params.state === "string" && typeof params.kind === "string") params.state = t.ui.resources.status[params.kind]?.[params.state] ?? params.state;
     if (typeof params.signal === "string") params.signal = (t.aiops.detail.signalPhrase as Record<string, string>)[params.signal] ?? params.signal;
+    if (typeof params.middlewareStatus === "string") params.middlewareStatus = t.ui.middleware.status[params.middlewareStatus] ?? params.middlewareStatus;
     // 连接池没报名字；AI 应用的用途键与出错原因代码 → 显示名
     if (params.pool === "") params.pool = t.ui.services.runtime.pools.unnamed;
     if (typeof params.useKey === "string") params.useKey = (t.ui.aiApps.kinds as Record<string, string>)[params.useKey] ?? params.useKey;

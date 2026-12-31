@@ -224,6 +224,7 @@ func (r *flowRig) assemble() {
 		m.conditions.SetProbes(probeSvc)
 		m.conditions.SetExpected(m.engine)
 		m.conditions.SetDetectors(detectors, m.store)
+		wireSceneMiddleware(m.conditions, m.store, db.Settings)
 		if disks, ok := r.probed.(dailyDisks); ok && disks.hasDataDisks() { // 假集群给得出各块盘每天的用量
 			m.capacity = capacity.NewCapacityService(db.CapacityResult, dailyDiskRunner{disks}, m.store, m.store, nil, nil, capacity.Config{Params: model.DefaultCapacityParams(), RefreshEvery: 10 * time.Minute})
 			m.conditions.SetDisks(m.capacity)

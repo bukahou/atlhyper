@@ -56,17 +56,13 @@ func PlaceOf(m *apm.CallMinutes) (p Place, ok bool) {
 		}
 	case private:
 		p.Within = self
-	case embedded[m.DBSystem]:
+	case apm.EmbeddedDatabase(m.DBSystem): // 它慢就是这个服务自己慢；库名还常是每次启动随机起的
 		return Place{}, false
 	default:
 		p.Within = around
 	}
 	return p, true
 }
-
-// embedded 跑在应用进程里的数据库（OpenTelemetry 的 db.system 取值，新旧两种写法）：没报地址时就是它自己进程里的那一个。
-// 它慢就是这个服务自己慢；库名还常是每次启动随机起的
-var embedded = map[string]bool{"h2": true, "h2database": true, "hsqldb": true, "derby": true, "sqlite": true}
 
 // 一个地址在多大范围里说的是同一处
 type reach int

@@ -149,7 +149,7 @@ func New() (*Agent, error) {
 				snapshotsvc.WithConformance(conformance), snapshotsvc.WithTelemetryIntake(chquery.NewCollectorIntakeRepository(chClient)))
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
-				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
+				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithMiddlewareHistory(chquery.NewMiddlewareHistoryRepository(chClient)), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
 				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)),
 				commandsvc.WithIngressSeriesQuery(sloQueryRepo),
 				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(chquery.NewMachineLogRepository(chClient)))
@@ -161,7 +161,7 @@ func New() (*Agent, error) {
 	}
 
 	environment := newEnvironmentWatcher(cfg, k8sClient, chClient)
-	snapshotOpts = append(snapshotOpts, snapshotsvc.WithEnvironment(environment))
+	snapshotOpts = append(snapshotOpts, snapshotsvc.WithEnvironment(environment), snapshotsvc.WithMiddleware(watchMiddleware(chClient, cfg.ClickHouse.ScrapeMiddleware)))
 
 	// 3.2 初始化 Concentrator（预聚合时序）
 	var conc concentrator.TimeSeriesAggregator

@@ -82,6 +82,9 @@ func (p StationParams) layout() config {
 		addKubeletUsage(&c)
 		addKubeletVolumes(&c)
 	}
+	if p.Scrape.Middleware {
+		addMiddleware(&c)
+	}
 	return c
 }
 

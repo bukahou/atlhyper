@@ -204,3 +204,13 @@ export const aiAppsZh = {
     lockNote: "访客能看到 AI 应用页汇总的数字。",
   },
 };
+
+/** AI 应用页顶上那句结论（代码见主控的 insight） */
+export const aiAppsCodesZh = {
+  "aiapps.none": "这段时间没有服务调用大模型。",
+  "aiapps.not_instrumented": "集群里还没有服务按大模型约定上报链路，这一页还没有数据。",
+  "aiapps.last": "最近一次在 {at}：{service} · {useKey}。",
+  "aiapps.errors": "{calls} 次调用里有 {count} 次没做完，最多的原因是「{reasonCode}」。",
+  "aiapps.ok": "{calls} 次调用都做完了，没有失败的。",
+  "aiapps.truncated": "调用太多，只统计了最新的 {calls} 次。",
+};

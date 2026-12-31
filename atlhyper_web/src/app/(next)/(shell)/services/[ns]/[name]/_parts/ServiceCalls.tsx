@@ -4,10 +4,11 @@
  * 调用关系：谁调用它（每秒调用数）、它调用谁（时间花在哪：下游时长占它处理时间的比例）。
  * 每一行下面一行小字：错误率与 P95 以调用方记的为准，被调方自己记的另一小格，两边对不上时一句说明（码由后端判）；
  * 只有被调方的记录时（旧版 Agent）写明依据。认不出是哪个服务的对端只给个数。
- * 服务点进去是那个服务的详情；数据库等没有详情页的只显示名字。入口背后的服务（后端给 entryHosts）写出来自哪些入口，点了到 SLO 页那一行。
+ * 服务点进去是那个服务的详情，数据库点进去是中间件里的那一套（几套里有同名的库时下面各写一个）；认不出是哪一套的只显示名字。入口背后的服务（后端给 entryHosts）写出来自哪些入口，点了到 SLO 页那一行。
  */
 import { ServiceName } from "@/ui/identity/ServiceName";
 import { OtherTile } from "@/ui/identity/Tile";
+import { MiddlewareLinks } from "@/ui/middleware/MiddlewareLinks";
 import type { ServiceCall, ServiceCallsUnresolved } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { rpsText } from "@/ui/format/number";
@@ -26,6 +27,7 @@ function CallName({ c }: { c: ServiceCall }) {
       {c.type === "service" ? <ServiceName name={c.name} namespace={c.namespace || undefined} small /> : <span className="svc"><OtherTile mark={c.type === "database" ? "DB" : undefined} small /><b>{c.name}</b></span>}
     </span>
   );
+  if (c.middleware?.length === 1) return <UiLink href={paths.middleware(c.middleware[0].id)}>{body}</UiLink>;
   return c.type === "service" && c.namespace ? <UiLink href={paths.service(c.namespace, c.name)}>{body}</UiLink> : body;
 }
 
@@ -39,6 +41,7 @@ function CallFactsLine({ c }: { c: ServiceCall }) {
       <span>{f.figures}</span>
       {f.callee && <span className="dep-callee">{f.callee}</span>}
       {f.note && <p className={c.mismatch ? "dep-note warn" : "dep-note"}>{f.note}</p>}
+      {c.middleware && c.middleware.length > 1 && <p className="dep-note"><MiddlewareLinks refs={c.middleware} /></p>}
     </div>
   );
 }

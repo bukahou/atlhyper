@@ -24,6 +24,7 @@ type ScrapeParams struct {
 	Ingress     bool // 入口的请求数与耗时，认得出的几种都抓（见 ingressKinds）
 	CiliumEnvoy bool // Ingress 开着时有用：其中 Cilium Gateway 的那一种抓不抓
 	CiliumDrops bool // 丢包（Cilium 的 Hubble）
+	Middleware  bool // 认得出的 TiDB 与没有设密码的 Redis 自己的状态
 }
 
 // ClickHouseParams 数据写到哪里、留多久

@@ -76,6 +76,8 @@ type ClickHouseConfig struct {
 	ScrapeIngress     *bool `env:"STATION_SCRAPE_INGRESS"`
 	ScrapeCiliumEnvoy *bool `env:"STATION_SCRAPE_CILIUM_ENVOY"`
 	ScrapeCiliumDrops *bool `env:"STATION_SCRAPE_CILIUM_DROPS"`
+	// ScrapeMiddleware 采集器收不收中间件自己的状态。没有写就是收，与生成采集器配置的那一步一样
+	ScrapeMiddleware bool `env:"STATION_SCRAPE_MIDDLEWARE" envDefault:"true"`
 	// NodeAgents 各台节点上装了往这里送节点指标的 Agent，由安装包告诉本程序：一直没收到时才说得出是送不到，而不是没有装
 	NodeAgents bool `env:"AGENT_NODE_AGENTS_INSTALLED" envDefault:"false"`
 	// Hold 新到的数据在 ClickHouse 的内存里留多久再写到盘上，0 = 不留。没有给时见 HoldInMemory

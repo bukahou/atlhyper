@@ -2,6 +2,8 @@
  * 「出了什么事」：标题、列表、总览共用。每一段与通知里的字相同（后端 wording 的 NowCopy），由 lib/incident/what.test.ts 按同一份样例核对。
  * {who} 是谁，{clause} 是下面拼好的一段，{v} 是带单位的数。日文在 ui-what-ja.ts，英文在 ui-what-en.ts。
  */
+import { middlewareSaidZh } from "./ui-middleware-said-zh";
+
 export const whatZh = {
   title: {
     failing: "{who} 有 {clause}",
@@ -69,6 +71,7 @@ export const whatZh = {
   /** 外面的机器上的容器停了、没有再起来 */
   machineContainer: { stopped: "机器 {machine} 的容器 {container} 停了，没有再起来", ran: "停之前一直开了 {time}" },
   /** 与通知里的同一组句子 */
+  middleware: middlewareSaidZh,
   disk: { filling: "{host} 的盘 {mount} 快满了", left: "还剩 {left}（{pct}%）", days: "照现在的速度约 {n} 天后写满" },
   condition: "「{name}」过线：现在 {v}",
   conditionHidden: "过了一条自定的告警线",
@@ -101,6 +104,6 @@ export const whatZh = {
   draggedMore: "牵连 {names} 等 {n} 个",
   kinds: {
     new_version: "新版本起不来", failing: "请求失败", slow: "变慢", no_requests: "没有请求", few_requests: "请求少了", requests_off: "请求量不对", error_logs: "错误日志多了", container: "容器出问题", restarted: "容器重启",
-    event: "K8s 报的问题", node: "节点出问题", unavailable: "副本断了", no_pods: "没有 Pod", memory_killed: "内存到上限", memory_filling: "内存快满", unreachable: "从外面打不开", machine_silent: "机器没有声音", script_failed: "脚本失败", script_late: "脚本没按时跑", machine_container_stopped: "容器停了", disk_filling: "盘快满了", cert_expiring: "证书快到期", condition: "告警条件过线", release: "发布时出的", together: "同一分钟一起坏的", entry: "进来的路断了", dependency: "数据库或外部地址带的",
+    event: "K8s 报的问题", node: "节点出问题", unavailable: "副本断了", no_pods: "没有 Pod", memory_killed: "内存到上限", memory_filling: "内存快满", unreachable: "从外面打不开", machine_silent: "机器没有声音", script_failed: "脚本失败", script_late: "脚本没按时跑", machine_container_stopped: "容器停了", disk_filling: "盘快满了", middleware_trouble: "数据库、缓存出问题", cert_expiring: "证书快到期", condition: "告警条件过线", release: "发布时出的", together: "同一分钟一起坏的", entry: "进来的路断了", dependency: "数据库或外部地址带的",
   } as Record<string, string>,
 };

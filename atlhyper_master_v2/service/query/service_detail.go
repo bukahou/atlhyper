@@ -173,6 +173,12 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 	}
 	// 调用关系两头都带命名空间（callgraph）：被调方没起来、这段时间没有它自己的段时，调用方记的照样列出
 	out.Callers, out.Callees, out.CalleesUnresolved, out.CallsTruncated = serviceCalls(callgraph.Build(snap, otel.APMTopology), apm.ServiceNodeID(ns, name, pick.env))
+	behind := databasesBehind(snap)
+	for i := range out.Callees {
+		if c := &out.Callees[i]; c.Type == callgraph.KindDatabase {
+			c.Middleware = behind(apm.ServiceNodeID(ns, name, pick.env), c.Name)
+		}
+	}
 	out.Usage = serviceUsage(target.Pods)
 	wl, refs := serviceWorkload(snap, target)
 	out.Workload = wl

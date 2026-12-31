@@ -185,6 +185,7 @@ func searchSnapshot(snap *cluster.ClusterSnapshot, add func(string, model.Search
 	for _, route := range snap.EntryRoutes() {
 		add(route.Host, model.SearchHit{Kind: model.SearchIngress, Entity: model.SearchEntity{Name: route.Host}, Label: route.Host, Subtitle: subtitle("ingress")})
 	}
+	searchMiddleware(snap, add)
 }
 
 // matchScore 3 完全相同 / 2 前缀 / 1 包含 / 0 不匹配
@@ -203,7 +204,7 @@ func matchScore(name, needle string) int {
 var toneRank = map[string]int{"crit": 0, "warn": 1, "": 2}
 
 // kindRank 同分同状态时的种类顺序：活着的对象在前，事件在后（进行中的事件有 tone，已经靠状态排到前面）
-var kindRank = map[string]int{model.SearchService: 0, model.SearchWorkload: 1, model.SearchPod: 2, model.SearchNode: 3, model.SearchIngress: 4, model.SearchIncident: 5, model.SearchError: 6}
+var kindRank = map[string]int{model.SearchService: 0, model.SearchWorkload: 1, model.SearchPod: 2, model.SearchNode: 3, model.SearchIngress: 4, model.SearchMiddleware: 5, model.SearchIncident: 6, model.SearchError: 7}
 
 // rankHits 同一对象匹配多次（事件按编号和名字）只留分高的；排序后截到 limit
 func rankHits(hits []scoredHit, limit int) *model.SearchResult {

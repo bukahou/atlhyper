@@ -54,6 +54,10 @@ func (s *snapshotService) attachWatched(snapshot *cluster.ClusterSnapshot) {
 		s.platform.UpdateTargets(snapshot)
 		snapshot.Platform = s.platform.Latest()
 	}
+	if s.middleware != nil {
+		s.middleware.Observe(snapshot.Pods)
+		snapshot.Middleware = s.middleware.Latest()
+	}
 }
 
 // Run 立即看一次，之后每 cluster.EnvironmentEvery 一次，直到 ctx 结束

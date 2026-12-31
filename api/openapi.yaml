@@ -6726,6 +6726,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/middleware:
+    get:
+      operationId: listMiddleware
+      summary: 集群里认得出的数据库与缓存（TiDB、Redis、PostgreSQL、MySQL）各自现在怎样，有事的在前；没有数的说得出为什么
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MiddlewareList'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 集群还没有上报数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/middleware/history:
+    get:
+      operationId: getMiddlewareHistory
+      summary: 一套数据库、缓存最近一段时间的曲线
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - { name: id, in: query, required: true, schema: { type: string }, description: 清单里的编号 }
+      - { name: hours, in: query, schema: { type: integer, default: 24 }, description: 回看几小时 }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MiddlewareHistory'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 集群还没有上报数据（no_snapshot），或清单里没有这一套（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Station 没有答成：旧的版本没有这一种查询也是这样
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/overview/machines:
     get:
       operationId: getHomeMachines
@@ -12177,6 +12237,35 @@ components:
         since: { type: string, format: date-time, description: 什么时候停的 }
         ranSeconds: { type: integer, format: int64, description: 停下来之前一直开了多久 }
         over: { type: string, enum: [quiet, gone], description: 不是因为又跑起来了才结束的：quiet 有人让它不提醒，gone 机器上没有它了 }
+    MiddlewareTrouble:
+      type: object
+      additionalProperties: false
+      required: [id, kind, namespace, name, label, findings]
+      properties:
+        id: { type: string, description: 中间件清单里的编号 }
+        kind: { type: string }
+        namespace: { type: string }
+        name: { type: string }
+        label: { type: string, description: 给人看的名字，如 Redis shop/cache }
+        findings:
+          type: array
+          description: 哪几样不对，要紧的在前；主控重启之后只记得是哪一套时为空
+          items:
+            $ref: '#/components/schemas/MiddlewareFact'
+        over: { type: string, enum: [quiet, gone], description: 不是因为好了才结束的：quiet 自动采集关了，gone 集群里没有这一套了 }
+    MiddlewareFact:
+      type: object
+      additionalProperties: false
+      required: [code, tone]
+      properties:
+        code: { type: string, description: 与 MiddlewareFinding 的 code 同一套，几个数的意思也同它 }
+        tone: { type: string, enum: [warn, crit] }
+        pod: { type: string, description: 最要紧的那一个实例；说的是整套的没有 }
+        instances: { type: integer, description: 几个实例都这样；说的是整套的没有 }
+        value: { type: number }
+        limit: { type: number }
+        pct: { type: number }
+        seconds: { type: integer }
     DiskTrouble:
       type: object
       additionalProperties: false
@@ -13002,6 +13091,362 @@ components:
       - environment.row.both
       - environment.row.waiting
       - environment.row.offline
+    MiddlewareList:
+      type: object
+      additionalProperties: false
+      description: 集群里认得出的数据库与缓存，有事的在前、没有数的在最后
+      required: [state, insight, checkedAt, systems, troubled, addressHidden]
+      properties:
+        insight:
+          description: 页面最上面那句结论；代码是 middleware. 开头的几种，参数 middlewareStatus 是 MiddlewareStatus 的 code
+          allOf:
+          - $ref: '#/components/schemas/Insight'
+        state:
+          type: string
+          enum: [ok, none, 'off', not_reported]
+          description: ok 有；none 在看、集群里一个都没有认出来；off 自动采集关着（只认、不连，列出来的都没有数）；not_reported Station 没有报这一项（旧的版本，或刚起来还没有看过一遍）
+        checkedAt: { type: string, format: date-time, nullable: true, description: Station 最近一次看是什么时候；没有报过为 null }
+        systems:
+          type: array
+          items:
+            $ref: '#/components/schemas/MiddlewareSystem'
+        addressHidden: { type: boolean, description: 看的人没有 traces.read，应用写的地址没有给 }
+        troubled: { type: integer, description: 有事的几套（状态是 warn 或 crit 的） }
+    MiddlewareStatus:
+      type: object
+      additionalProperties: false
+      required: [tone, code]
+      properties:
+        tone: { type: string, enum: [ok, warn, crit, unknown], description: 没有数但看不出有事的是 unknown }
+        code:
+          type: string
+          enum: [not_running, link_down, stores_down, memory_full, connections_full, unreachable, stores_disconnected, connections_rejected, lagging, low_space, replicas_missing, evicting, no_data, refused, needs_password, needs_account, no_port, not_collected, unknown, only_in_traces, ok]
+          description: 'ok 有最近几分钟的数，没有事；其余都说明有什么事或为什么没有数（memory_full 到 evicting 的意思见 MiddlewareFinding）：only_in_traces 只从链路里看到，没有它自己的数；not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成'
+    MiddlewareSystem:
+      type: object
+      additionalProperties: false
+      description: 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个
+      required: [id, kind, kindLabel, mark, namespace, name, version, status, findings, users, usersKnown, load, tracesOnly, roles, primaries, lastSeenAt, instances, storage, gauges, main, incidents]
+      properties:
+        id: { type: string, description: 种类/命名空间/名字；只从链路里看到的是 traces/ 开头的一个编号 }
+        kind: { type: string, description: tidb、redis、postgresql、mysql；更新的 Station 可能认得更多种；只从链路里看到的照应用写的种类 }
+        kindLabel: { type: string, description: 种类写给人看的样子（TiDB、Redis）；不认识的原样 }
+        mark: { type: string, description: 图标里的字（DB、Rd），与依赖图的数据库同一个 }
+        namespace: { type: string }
+        name: { type: string }
+        version: { type: string, description: 说不出为空串 }
+        status:
+          description: 各个实例、整个集群的容量里最要紧的那一种
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareStatus'
+        findings:
+          type: array
+          description: 判出来的各样不对，要紧的在前；没有为空
+          items:
+            $ref: '#/components/schemas/MiddlewareFinding'
+        users:
+          type: array
+          description: 哪几个服务在用（链路里调用方记的，最近 15 分钟），用得多的在前
+          items:
+            $ref: '#/components/schemas/MiddlewareUser'
+        usersKnown: { type: boolean, description: 为假是 Station 没有报谁在用，不等于没有人用 }
+        load:
+          description: 几个服务合起来怎么用它；没有人用、不知道谁在用为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareLoad'
+        gauges:
+          type: array
+          description: 详情最上面的几个仪表：TiDB 的空间，Redis 的内存、命中率，连接；没有它自己的数为空
+          items:
+            $ref: '#/components/schemas/MiddlewareGauge'
+        main:
+          description: 清单上只写一个数时写的那一个：有事的那个，否则 TiDB 的空间、Redis 的内存；没有它自己的数为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareGauge'
+        incidents:
+          type: array
+          nullable: true
+          description: 它最近出过的几起事件，还没好的在前；没有出过为空，没有查成为 null
+          items:
+            $ref: '#/components/schemas/MiddlewareIncident'
+        tracesOnly:
+          description: 只从链路里看到的一处：没有它自己的数（instances 为空）；认出来的一套为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareTracesOnly'
+        roles:
+          type: array
+          description: 各种角色各几个
+          items:
+            $ref: '#/components/schemas/MiddlewareRole'
+        primaries:
+          type: array
+          items: { type: string }
+          description: 现在是主的那几个 Pod；不分主从、没有问到为空
+        lastSeenAt: { type: string, format: date-time, nullable: true, description: 最近一次收到数；最近十分钟里没有收到过为 null }
+        instances:
+          type: array
+          description: 主在前，从、哨兵在后；TiDB 照 tidb、pd、tikv 的先后
+          items:
+            $ref: '#/components/schemas/MiddlewareInstance'
+        storage:
+          description: 整个集群的容量；TiDB 才有，没有数为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareStorage'
+    MiddlewareLoad:
+      type: object
+      additionalProperties: false
+      description: 应用一共怎么用这一套，最近 15 分钟的
+      required: [perSecond, errorPct, slowestP95Ms]
+      properties:
+        perSecond: { type: number, description: 几个服务的次数相加 }
+        errorPct: { type: number, description: 照次数算 }
+        slowestP95Ms: { type: number, description: 最慢的那个服务的 P95 }
+    MiddlewareGauge:
+      type: object
+      additionalProperties: false
+      required: [key, pod, value, limit, fill, tone, note]
+      properties:
+        key: { type: string, enum: [storage, memory, connections, hitPct], description: 与曲线同一个叫法 }
+        pod: { type: string, description: 哪个实例的（几个里占得最满的、命中率最低的那一个）；说的是整套的为空串 }
+        value: { type: number, description: storage、memory 字节；connections 个；hitPct 百分比 }
+        limit: { type: number, nullable: true, description: 没有上限、说不出上限为 null }
+        fill: { type: number, nullable: true, description: 画到几成（0–100）；没有上限为 null }
+        tone: { type: string, enum: [ok, warn, crit, unknown], description: 与 findings 同一次判断：占得满不等于有事 }
+        note: { type: string, enum: ['', evicts, refuses], description: evicts 内存满了会自己淘汰旧的；refuses 满了再写就报错；没有要说的为空串 }
+    MiddlewareIncident:
+      type: object
+      additionalProperties: false
+      required: [id, problem, startedAt, resolvedAt]
+      properties:
+        id: { type: string }
+        problem: { type: string, description: 最要紧的那一样，与 MiddlewareFinding 的 code 同一套；不记得为空串 }
+        startedAt: { type: string, format: date-time }
+        resolvedAt: { type: string, format: date-time, nullable: true, description: 还没好为 null }
+    MiddlewareHistory:
+      type: object
+      additionalProperties: false
+      required: [id, start, end, curves]
+      properties:
+        id: { type: string }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        curves:
+          type: array
+          description: 整套的在前，再照清单里实例的先后；只从链路里看到的、没有收到过数的为空
+          items:
+            type: object
+            additionalProperties: false
+            required: [pod, role, key, points]
+            properties:
+              pod: { type: string, description: 哪一个实例；说的是整套的为空串 }
+              role: { type: string }
+              key:
+                type: string
+                description: memory 字节；connections 个；commands Redis 每秒几条命令；hitPct 命中率；evicted 每分钟淘汰几个；queries TiDB 每秒几条语句；avgMs 平均耗时；failedPct 失败的占比；storage TiDB 整套用了多少字节
+              points:
+                type: array
+                description: 没有数的那几格没有点；6 小时以内一分钟一格，24 小时以内五分钟，再长十五分钟
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [timestamp, value]
+                  properties:
+                    timestamp: { type: string, format: date-time }
+                    value: { type: number }
+    MiddlewareFinding:
+      type: object
+      additionalProperties: false
+      description: |
+        判出来的一样不对。用不上的几个数为 null：
+        memory_full（设了上限、不会淘汰的）、connections_full：value 用了多少，limit 上限，pct 占几成；80% 起黄，95% 起红。
+        connections_rejected：value 最近十分钟因为连接满了拒绝了几个。
+        lagging：从的落后主的，value 多少字节，seconds 多少秒没有收到主的话。
+        evicting：淘汰得比平时多很多，value 每分钟几个，limit 平时最忙的那些小时每分钟几个。
+        stores_down、stores_disconnected、low_space：value 几个存储节点；replicas_missing：value 几块数据少了副本或副本坏了。
+        not_running、link_down、unreachable 没有数
+      required: [code, tone, pod, value, limit, pct, seconds]
+      properties:
+        code: { type: string, enum: [not_running, link_down, stores_down, memory_full, connections_full, unreachable, stores_disconnected, connections_rejected, lagging, low_space, replicas_missing, evicting] }
+        tone: { type: string, enum: [warn, crit] }
+        pod: { type: string, description: 哪一个实例；说的是整套的为空串 }
+        value: { type: number, nullable: true }
+        limit: { type: number, nullable: true }
+        pct: { type: number, nullable: true }
+        seconds: { type: integer, format: int64, nullable: true }
+    MiddlewareUser:
+      type: object
+      additionalProperties: false
+      description: 一个服务用着这一套；数是调用方看到的，最近 15 分钟的。身份照（namespace，service，environment）查
+      required: [namespace, service, environment, perSecond, errorPct, avgMs, p95Ms, databases, addresses]
+      properties:
+        namespace: { type: string }
+        service: { type: string }
+        environment: { type: string, description: 没有标环境为空串 }
+        perSecond: { type: number }
+        errorPct: { type: number }
+        avgMs: { type: number }
+        p95Ms: { type: number, description: 连着同一套的几个地址时取大的 }
+        databases: { type: array, items: { type: string }, description: 用到的库名；应用没有写为空 }
+        addresses: { type: array, items: { type: string }, description: 应用写的地址；没有 traces.read 的为空 }
+    MiddlewareTracesOnly:
+      type: object
+      additionalProperties: false
+      required: [why, address, candidates]
+      properties:
+        why:
+          type: string
+          enum: [outside, not_recognized, ambiguous, own_machine, no_address]
+          description: 为什么没有它自己的数：outside 地址在集群里找不到，多半在外面；not_recognized 在集群里，但不是认得出的那几种；ambiguous 一个地址对上了不止一套；own_machine 应用写的是它自己那台机器；no_address 应用没有写地址
+        address: { type: string, description: 应用写的地址；没有写、没有 traces.read 的为空串 }
+        candidates:
+          type: array
+          description: ambiguous 时是哪几套；其余为空
+          items:
+            $ref: '#/components/schemas/MiddlewareRef'
+    MiddlewareRef:
+      type: object
+      additionalProperties: false
+      description: 说的是哪一套；只从链路里看到的没有名字
+      required: [id, kind, kindLabel, namespace, name]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        kindLabel: { type: string, description: 种类写给人看的样子 }
+        namespace: { type: string }
+        name: { type: string }
+    MiddlewareRole:
+      type: object
+      additionalProperties: false
+      required: [role, total, ok]
+      properties:
+        role: { type: string, description: tidb、pd、tikv、redis、sentinel、postgresql、mysql；更新的 Station 可能认得更多种 }
+        total: { type: integer }
+        ok: { type: integer, description: 其中没有事、也有数的几个 }
+    MiddlewareInstance:
+      type: object
+      additionalProperties: false
+      description: 一个实例。没有的读数是 null，不是 0
+      required: [pod, role, version, status, lastSeenAt, startedAt, memory, connections, disk, redis, queries, replication]
+      properties:
+        pod: { type: string }
+        role: { type: string, description: 与 MiddlewareRole 的 role 相同 }
+        version: { type: string, description: 说不出为空串 }
+        status:
+          $ref: '#/components/schemas/MiddlewareStatus'
+        lastSeenAt: { type: string, format: date-time, nullable: true }
+        startedAt: { type: string, format: date-time, nullable: true }
+        memory:
+          description: 进程自己说用着多少字节；上限只有 Redis 说得出
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareUsage'
+        connections:
+          description: 现在几个连接；最多接几个只有 Redis 7 起说得出
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareUsage'
+        disk:
+          description: TiKV 才有
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareDisk'
+        redis:
+          description: Redis 才有
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareRedis'
+        queries:
+          description: TiDB 才有
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareQueries'
+        replication:
+          description: 从的才有
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareReplication'
+    MiddlewareUsage:
+      type: object
+      additionalProperties: false
+      required: [used, limit, pct]
+      properties:
+        used: { type: number }
+        limit: { type: number, nullable: true, description: 没有设上限、说不出上限为 null }
+        pct: { type: number, nullable: true, description: 占上限的百分之几；没有上限为 null }
+    MiddlewareDisk:
+      type: object
+      additionalProperties: false
+      description: TiKV 放数据的那块盘
+      required: [capacityBytes, availableBytes, ownBytes, pct]
+      properties:
+        capacityBytes: { type: number }
+        availableBytes: { type: number, description: 还能写多少 }
+        ownBytes: { type: number, description: 它自己的数据占多少 }
+        pct: { type: number, nullable: true, description: 不能再写的占百分之几；同一块盘上别的东西占着的也算 }
+    MiddlewareRedis:
+      type: object
+      additionalProperties: false
+      description: 每秒、每分钟的是最近几分钟的平均
+      required: [primary, evictionPolicy, evicts, commandsPerSecond, hitPct, evictedPerMinute, rejectedConnections]
+      properties:
+        primary: { type: boolean, nullable: true, description: 是不是主；没有问到为 null }
+        evictionPolicy: { type: string, description: 内存满了怎么办，maxmemory-policy 的原样；没有问到为空串 }
+        evicts: { type: boolean, description: 满了会自己淘汰旧的：这时内存占得满不等于有事；没有设内存上限的不会淘汰 }
+        commandsPerSecond: { type: number, nullable: true }
+        hitPct: { type: number, nullable: true, description: 命中的占百分之几；这几分钟没有人读过为 null }
+        evictedPerMinute: { type: number, nullable: true }
+        rejectedConnections: { type: number, nullable: true, description: 最近十分钟因为连接满了没有接的 }
+    MiddlewareReplication:
+      type: object
+      additionalProperties: false
+      description: 一个从与主之间
+      required: [linkUp, lagBytes, silentSeconds]
+      properties:
+        linkUp: { type: boolean }
+        lagBytes: { type: integer, format: int64, nullable: true, description: 落后多少字节，主说的；主没有说到它为 null }
+        silentSeconds: { type: integer, format: int64, nullable: true, description: 多少秒没有收到主的话；断着为 null }
+    MiddlewareQueries:
+      type: object
+      additionalProperties: false
+      description: TiDB 的语句，最近几分钟的平均；它自己内部执行的不算
+      required: [perSecond, failedPct, avgMs, errors]
+      properties:
+        perSecond: { type: number, nullable: true }
+        failedPct: { type: number, nullable: true, description: 失败的占百分之几；一条都没有时为 null }
+        avgMs: { type: number, nullable: true }
+        errors:
+          type: array
+          description: 最近十分钟报过的错，多的在前
+          items:
+            $ref: '#/components/schemas/MiddlewareErrorCount'
+    MiddlewareErrorCount:
+      type: object
+      additionalProperties: false
+      required: [class, count]
+      properties:
+        class: { type: string, description: 照 TiDB 自己分的（planner、kv、schema） }
+        count: { type: number }
+    MiddlewareStorage:
+      type: object
+      additionalProperties: false
+      description: 当主的 PD 说的整个 TiDB 集群
+      required: [space, storesUp, storesDown, storesDisconnected, storesUnhealthy, storesLowSpace, regionsMissingPeer, regionsDownPeer]
+      properties:
+        space:
+          description: 字节
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareUsage'
+        storesUp: { type: integer }
+        storesDown: { type: integer }
+        storesDisconnected: { type: integer }
+        storesUnhealthy: { type: integer }
+        storesLowSpace: { type: integer }
+        regionsMissingPeer: { type: integer, description: 几块数据少了副本 }
+        regionsDownPeer: { type: integer, description: 几块数据有副本坏了 }
     PlatformHealth:
       type: object
       additionalProperties: false
@@ -13877,8 +14322,8 @@ components:
       properties:
         code:
           type: string
-          enum: [incident_risk, incident_problem, incident_condition, agent_offline, telemetry_gap, clock_off, node_clock_off, node_agent_gone, node_agents_gone, traces_sampled, requests_fewer, probe_unreachable, cert_expiring, machine_silent, script_failed, script_late, machine_container_stopped, disk_filling, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node, cogroup_platform, cogroup_release, cogroup_together, cogroup_entry, cogroup_dependency]
-          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / machine_silent {name, count, all}（不在 K8s 里的机器没有声音了：name 是领头的那一台，count 几台、只有一台时为空，all 为 1 = 外面的机器全都没有声音） / script_failed {machine, script, exitCode}、script_late {machine, script}（外面的机器上的脚本失败了、没按时跑；exitCode 不知道时为空） / machine_container_stopped {machine, container}（外面的机器上的容器停了、没有再起来） / disk_filling {host, mount}（节点或机器上的一块盘快满了） / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+          enum: [incident_risk, incident_problem, incident_condition, agent_offline, telemetry_gap, clock_off, node_clock_off, node_agent_gone, node_agents_gone, traces_sampled, requests_fewer, probe_unreachable, cert_expiring, machine_silent, script_failed, script_late, machine_container_stopped, disk_filling, middleware_trouble, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node, cogroup_platform, cogroup_release, cogroup_together, cogroup_entry, cogroup_dependency]
+          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / machine_silent {name, count, all}（不在 K8s 里的机器没有声音了：name 是领头的那一台，count 几台、只有一台时为空，all 为 1 = 外面的机器全都没有声音） / script_failed {machine, script, exitCode}、script_late {machine, script}（外面的机器上的脚本失败了、没按时跑；exitCode 不知道时为空） / machine_container_stopped {machine, container}（外面的机器上的容器停了、没有再起来） / disk_filling {host, mount}（节点或机器上的一块盘快满了） / middleware_trouble {system, problem}（集群里的一套数据库、缓存出问题了：system 是给人看的名字，problem 是最要紧的那一样，与 MiddlewareFinding 的 code 同一套，不记得时为空） / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
         params:
           type: object
           additionalProperties:
@@ -14743,7 +15188,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, new_version, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, machine_silent, script_failed, script_late, machine_container_stopped, disk_filling, condition, signal, no_own_signal]
+          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, new_version, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, machine_silent, script_failed, script_late, machine_container_stopped, disk_filling, middleware_trouble, condition, signal, no_own_signal]
         signal:
           type: string
           description: 是哪一类信号（同证据的 signal）；没有为空串
@@ -14866,6 +15311,10 @@ components:
           description: 快满了的是哪台机器上的哪块盘；别的事没有这一项
           allOf:
           - $ref: '#/components/schemas/DiskTrouble'
+        middleware:
+          description: 出问题的是哪一套数据库、缓存，哪几样不对；别的事没有这一项
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareTrouble'
         machineContainer:
           description: 停了、没有再起来的是哪台机器上的哪个容器；别的事没有这一项
           allOf:
@@ -16225,10 +16674,10 @@ components:
       properties:
         key:
           type: string
-          enum: [probe_unreachable, cert_expiring, machine_silent, machine_script_failed, machine_script_late, machine_container_stopped, disk_filling]
+          enum: [probe_unreachable, cert_expiring, machine_silent, machine_script_failed, machine_script_late, machine_container_stopped, disk_filling, middleware_trouble]
         target:
           type: string
-          description: 域名；machine_silent 的是领头那一台机器的名字，machine_script_*、machine_container_stopped 的是「机器/脚本」「机器/容器」，disk_filling 的是节点或机器的名字接着挂载点
+          description: 域名；machine_silent 的是领头那一台机器的名字，machine_script_*、machine_container_stopped 的是「机器/脚本」「机器/容器」，disk_filling 的是节点或机器的名字接着挂载点，middleware_trouble 的是中间件清单里的编号（种类/命名空间/名字）
     AIOpsLinkPathStep:
       type: object
       additionalProperties: false
@@ -19308,7 +19757,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: [service, pod, node, workload, ingress, incident, error]
+                enum: [service, pod, node, workload, ingress, middleware, incident, error]
               entity:
                 type: object
                 additionalProperties: false
@@ -19323,7 +19772,7 @@ components:
                     type: string
                   id:
                     type: string
-                    description: 事件编号；其它为空串
+                    description: 事件、错误、中间件的编号；其它为空串
               label:
                 type: string
               subtitle:
@@ -19333,7 +19782,7 @@ components:
                 properties:
                   code:
                     type: string
-                    enum: [service, pod, node, workload, ingress, incident, error, errorCall]
+                    enum: [service, pod, node, workload, ingress, middleware, incident, error, errorCall]
                     description: errorCall = 调用别人出的错、调用者没有 traces.read：只带 service，不带被调的路径
                   params:
                     type: object
@@ -20248,8 +20697,8 @@ components:
           description: 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0
     DetectorKey:
       type: string
-      enum: [baseline, sustained, container, memory_filling, rollout_stuck, job_failed, agent_offline, telemetry_gap, node_agent_gone, machine_silent, machine_script_failed, machine_script_late, machine_container_stopped, disk_filling, platform_health, probe_unreachable, cert_expiring, plan_waiting]
-      description: baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；node_agent_gone 节点的监控断了（一台节点上的 Agent 没有读数了，上面的应用照常）；machine_silent 机器没有声音了（一台不在 K8s 里的机器一段时间没有数据，几台同时停的算一起）；machine_script_failed 脚本失败了、machine_script_late 脚本没按时跑（外面的机器上的 systemd 定时器，与 cron 里加了 atlhyper-run 的）；machine_container_stopped 容器停了（外面的机器上的 Docker 容器，平时一直开着的停下来没有再起来）；disk_filling 盘快满了（节点的数据盘，与外面的机器的各块盘；节点的系统盘由「和平时比」看）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
+      enum: [baseline, sustained, container, memory_filling, rollout_stuck, job_failed, agent_offline, telemetry_gap, node_agent_gone, machine_silent, machine_script_failed, machine_script_late, machine_container_stopped, disk_filling, middleware_trouble, platform_health, probe_unreachable, cert_expiring, plan_waiting]
+      description: baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；node_agent_gone 节点的监控断了（一台节点上的 Agent 没有读数了，上面的应用照常）；machine_silent 机器没有声音了（一台不在 K8s 里的机器一段时间没有数据，几台同时停的算一起）；machine_script_failed 脚本失败了、machine_script_late 脚本没按时跑（外面的机器上的 systemd 定时器，与 cron 里加了 atlhyper-run 的）；machine_container_stopped 容器停了（外面的机器上的 Docker 容器，平时一直开着的停下来没有再起来）；disk_filling 盘快满了（节点的数据盘，与外面的机器的各块盘；节点的系统盘由「和平时比」看）；middleware_trouble 数据库、缓存出问题（集群里认得出的一套 TiDB、Redis；头一次看见时就这样的只在页面上说）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
     DetectorParams:
       type: object
       additionalProperties: false
@@ -20445,6 +20894,27 @@ components:
         diskFillSystemPercent:
           type: number
           description: 盘快满了：系统盘（外面的机器的，与节点上根分区之外的）用到百分之几
+        middlewareTellSeconds:
+          type: integer
+          description: 数据库、缓存出问题：一样不对连着多久才说
+        middlewareBackSeconds:
+          type: integer
+          description: 数据库、缓存出问题：都没有了多久才算好
+        middlewareFullPercent:
+          type: number
+          description: 数据库、缓存出问题：不会淘汰的内存、连接用到上限的百分之几算要注意
+        middlewareCritPercent:
+          type: number
+          description: 数据库、缓存出问题：同上，算要紧
+        middlewareLagMiB:
+          type: integer
+          description: 数据库、缓存出问题：从的落后主多少 MiB
+        middlewareSilentSeconds:
+          type: integer
+          description: 数据库、缓存出问题：从的多久没有收到主的数据
+        middlewareEvictTimes:
+          type: number
+          description: 数据库、缓存出问题：每分钟淘汰的到平时最忙的那些小时的几倍
     Detector:
       type: object
       additionalProperties: false
@@ -26926,6 +27396,10 @@ components:
                 minimum: 0
                 maximum: 4
                 description: 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算；没有业务服务调用它的为 1），最多 4 列；其余层为 0
+              middleware:
+                type: array
+                description: 数据库是哪一套（id 对 /api/v2/observe/middleware 里的）；几套里有同名的库时不止一个，认不出、旧版 Station 没有报时不带
+                items: { $ref: '#/components/schemas/MiddlewareRef' }
               randomDatabase:
                 type: object
                 additionalProperties: false
@@ -27042,6 +27516,10 @@ components:
           description: 被调方自己记的 P95；calleeCalls 为 null 或 0 时为 null
         mismatch:
           $ref: '#/components/schemas/CallMismatch'
+        middleware:
+          type: array
+          description: 数据库是哪一套（id 对 /api/v2/observe/middleware 里的）；几套里有同名的库时不止一个，认不出、旧版 Station 没有报时不带
+          items: { $ref: '#/components/schemas/MiddlewareRef' }
     CallBasis:
       type: string
       enum: [caller, callee]
@@ -29824,6 +30302,16 @@ components:
       - runtime.goroutines
       - runtime.pools_ok
       - runtime.pools_none
+      - middleware.none
+      - middleware.not_reported
+      - middleware.off
+      - middleware.trouble
+      - middleware.more
+      - middleware.fine
+      - middleware.none_read
+      - middleware.unread
+      - middleware.only_traces
+      - middleware.more_traces
       - aiapps.none
       - aiapps.not_instrumented
       - aiapps.last
@@ -29986,6 +30474,7 @@ components:
           enum:
           - view_node
           - view_capacity
+          - view_middleware
           - view_pod
           - view_map
           - view_service

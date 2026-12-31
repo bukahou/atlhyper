@@ -24,6 +24,7 @@ export const paletteJa: typeof paletteZh = {
     node: "ノード",
     nodeNotReady: "ノード · 準備完了ではありません",
     workload: "{kind} · {namespace}",
+    middleware: "{kind} · {namespace}",
     ingress: "入口ドメイン",
     incident: "インシデント · {state}",
     incidentPlanned: "インシデント · {state} · 計画内",

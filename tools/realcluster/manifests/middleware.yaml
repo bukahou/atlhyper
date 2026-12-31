@@ -1,0 +1,70 @@
+# 三套 Redis：单个的、要密码的（密码是假的，测试里用同一个）、一主一从的。
+# 不进应用的命名空间：它们不发链路，也不是要看的应用
+apiVersion: v1
+kind: Namespace
+metadata: { name: data }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: single, namespace: data }
+spec:
+  selector: { matchLabels: { app: single } }
+  template:
+    metadata: { labels: { app: single } }
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.0.5-alpine@sha256:6c8e66693fa71bad36ae06c75c990446ad01dbd4b081dd847eb9869f20d7c6ee
+          args: [--maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+          ports: [{ name: redis, containerPort: 6379 }]
+          readinessProbe: { exec: { command: [redis-cli, ping] } }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: single, namespace: data }
+spec:
+  selector: { app: single }
+  ports: [{ name: redis, port: 6379 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: locked, namespace: data }
+spec:
+  selector: { matchLabels: { app: locked } }
+  template:
+    metadata: { labels: { app: locked } }
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.0.5-alpine@sha256:6c8e66693fa71bad36ae06c75c990446ad01dbd4b081dd847eb9869f20d7c6ee
+          args: [--requirepass, placeholder-password]
+          ports: [{ name: redis, containerPort: 6379 }]
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 128Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: pair, namespace: data }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: pair }
+  ports: [{ name: redis, port: 6379 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: pair, namespace: data }
+spec:
+  serviceName: pair
+  replicas: 2 # pair-0 是主，pair-1 跟着它
+  selector: { matchLabels: { app: pair } }
+  template:
+    metadata: { labels: { app: pair } }
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/library/redis:8.0.5-alpine@sha256:6c8e66693fa71bad36ae06c75c990446ad01dbd4b081dd847eb9869f20d7c6ee
+          command: [sh, -c, 'if [ "$HOSTNAME" = pair-0 ]; then exec redis-server; fi; exec redis-server --replicaof pair-0.pair.data.svc.cluster.local 6379']
+          ports: [{ name: redis, containerPort: 6379 }]
+          readinessProbe: { exec: { command: [redis-cli, ping] } }
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 128Mi } }

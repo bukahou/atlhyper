@@ -7,6 +7,8 @@
   value: {{ ne (toString .ciliumEnvoy) "false" | quote }}
 - name: STATION_SCRAPE_CILIUM_DROPS
   value: {{ .ciliumDrops | quote }}
+- name: STATION_SCRAPE_MIDDLEWARE
+  value: {{ ne (toString .middleware) "false" | quote }}
 {{- end -}}
 {{- end }}
 

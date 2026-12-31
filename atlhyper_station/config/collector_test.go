@@ -14,7 +14,7 @@ func setCollectorEnv(t *testing.T, changes map[string]string) {
 		"AGENT_CLUSTER_ID": "cluster-1", "AGENT_CLICKHOUSE_ENDPOINT": "clickhouse://127.0.0.1:9000", "AGENT_CLICKHOUSE_DATABASE": "",
 		"STATION_DATA_RETENTION": "168h", "STATION_COLLECTOR_MEMORY_LIMIT_MIB": "2200", "STATION_COLLECTOR_MEMORY_SPIKE_MIB": "500",
 		"STATION_COLLECTOR_QUEUE_SIZE": "1000", "STATION_COLLECTOR_QUEUE_CONSUMERS": "20",
-		"STATION_SCRAPE_KUBELET": "", "STATION_SCRAPE_INGRESS": "", "STATION_SCRAPE_CILIUM_ENVOY": "", "STATION_SCRAPE_CILIUM_DROPS": "", "STATION_CLICKHOUSE_USERNAME": "",
+		"STATION_SCRAPE_KUBELET": "", "STATION_SCRAPE_INGRESS": "", "STATION_SCRAPE_CILIUM_ENVOY": "", "STATION_SCRAPE_CILIUM_DROPS": "", "STATION_SCRAPE_MIDDLEWARE": "", "STATION_CLICKHOUSE_USERNAME": "",
 	}
 	for k, v := range changes {
 		values[k] = v
@@ -33,7 +33,7 @@ func TestLoadCollectorParams(t *testing.T) {
 	want := collectorconfig.StationParams{
 		ClusterName: "cluster-1",
 		ClickHouse:  collectorconfig.ClickHouseParams{Address: "127.0.0.1:9000", Database: "atlhyper", Retention: 168 * time.Hour},
-		Scrape:      collectorconfig.ScrapeParams{Kubelet: true, Ingress: true, CiliumEnvoy: true, CiliumDrops: true}, // 没写就都抓
+		Scrape:      collectorconfig.ScrapeParams{Kubelet: true, Ingress: true, CiliumEnvoy: true, CiliumDrops: true, Middleware: true}, // 没写就都抓
 		Memory:      collectorconfig.MemoryParams{LimitMiB: 2200, SpikeLimitMiB: 500},
 		Queue:       collectorconfig.QueueParams{Size: 1000, Consumers: 20},
 	}
@@ -44,7 +44,9 @@ func TestLoadCollectorParams(t *testing.T) {
 
 // 可以不写的几项：抓不抓各有各的开关，ClickHouse 的账号
 func TestLoadCollectorParams_Options(t *testing.T) {
-	all := collectorconfig.ScrapeParams{Kubelet: true, Ingress: true, CiliumEnvoy: true, CiliumDrops: true}
+	all := collectorconfig.ScrapeParams{Kubelet: true, Ingress: true, CiliumEnvoy: true, CiliumDrops: true, Middleware: true}
+	noMiddleware := all
+	noMiddleware.Middleware = false
 	noKubelet, noIngress, noEnvoy, noDrops := all, all, all, all
 	noKubelet.Kubelet, noIngress.Ingress, noEnvoy.CiliumEnvoy, noDrops.CiliumDrops = false, false, false, false
 	for _, tc := range []struct {
@@ -58,6 +60,7 @@ func TestLoadCollectorParams_Options(t *testing.T) {
 		{"不抓入口", map[string]string{"STATION_SCRAPE_INGRESS": "false"}, noIngress, ""},
 		{"入口里不抓 Cilium 的", map[string]string{"STATION_SCRAPE_CILIUM_ENVOY": "false"}, noEnvoy, ""},
 		{"不抓丢包", map[string]string{"STATION_SCRAPE_CILIUM_DROPS": "false"}, noDrops, ""},
+		{"不收中间件", map[string]string{"STATION_SCRAPE_MIDDLEWARE": "false"}, noMiddleware, ""},
 		{"有账号", map[string]string{"STATION_CLICKHOUSE_USERNAME": "writer"}, all, "writer"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

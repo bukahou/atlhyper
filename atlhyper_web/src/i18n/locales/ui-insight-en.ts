@@ -2,6 +2,8 @@
  * 各页那句结论与总览简报的英文说法。形状与 ui-insight-zh.ts 相同；证据、SLO、外部探测、原因几段在各自的文件里。
  */
 import type { insightZh } from "./ui-insight-zh";
+import { aiAppsCodesEn } from "./ui-aiapps-en";
+import { middlewareCodesEn } from "./ui-middleware-en";
 import { evidenceCodesEn } from "./ui-insight-evidence-en";
 import { externalCodesEn } from "./ui-insight-external-en";
 import { releaseCodesEn } from "./ui-release-after-en";
@@ -20,12 +22,8 @@ export const insightEn: typeof insightZh = {
     "runtime.goroutines": "About {count} {count|goroutine (thread)|goroutines (threads)}.",
     "runtime.pools_ok": "All connection pools have room.",
     "runtime.pools_none": "No connection pools reported.",
-    "aiapps.none": "No service called an LLM in this period.",
-    "aiapps.not_instrumented": "No service in this cluster sends traces that follow the GenAI conventions yet, so this page is empty.",
-    "aiapps.last": "The latest call was at {at}: {service} · {useKey}.",
-    "aiapps.errors": "{count} of {calls} {calls|call|calls} failed, most often because of “{reasonCode}”.",
-    "aiapps.ok": "{calls} {calls|call|calls}, none failed.",
-    "aiapps.truncated": "Too many calls. Only the latest {calls} are counted.",
+    ...middlewareCodesEn,
+    ...aiAppsCodesEn,
     "infra.offline": "{offline} of {total} {total|node|nodes} {offline|is|are} offline.",
     "infra.memory_tight": "All {total} {total|node is|nodes are} online, but {node} is short on memory.",
     "infra.disk": "All {total} {total|node is|nodes are} online, but check the disk of {node}.",
@@ -227,6 +225,7 @@ export const insightEn: typeof insightZh = {
   },
   actions: {
     view_node: "View {ref}",
+    view_middleware: "View it",
     view_capacity: "View capacity",
     view_pod: "View Pod",
     view_map: "View dependency map",

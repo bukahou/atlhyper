@@ -218,6 +218,8 @@ type ServiceCall struct {
 	CalleeP95Ms    *float64 `json:"calleeP95Ms"`
 	// Mismatch 两边对不上时的说法码（CallMismatch*）；对得上或没法对照时为空串
 	Mismatch string `json:"mismatch"`
+	// Middleware 另一端是数据库、缓存时是哪一套；连着几套里同名的库时不止一个，认不出、旧版 Station 没有报时不带
+	Middleware []MiddlewareRef `json:"middleware,omitempty"`
 }
 
 // 一条调用边的数按谁的记录算
@@ -311,6 +313,8 @@ type ServiceMapNode struct {
 	Identity *ServiceIdentityView `json:"identity"`
 	// Mark 数据库图标里的字（DB、Rd……）；其余为空串
 	Mark string `json:"mark"`
+	// Middleware 数据库节点是哪一套，同 ServiceCall.Middleware
+	Middleware []MiddlewareRef `json:"middleware,omitempty"`
 }
 
 // RandomDatabase 库名是随机起的数据库：是哪种数据库、编号的前 8 位

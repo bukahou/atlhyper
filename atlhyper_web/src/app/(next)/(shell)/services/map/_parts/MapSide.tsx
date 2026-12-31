@@ -13,6 +13,7 @@ import { EnvTag } from "@/ui/identity/ServiceName";
 import { OtherTile, ServiceTile } from "@/ui/identity/Tile";
 import { Btn, Dot, type Tone } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
+import { MiddlewareLinks } from "@/ui/middleware/MiddlewareLinks";
 import { paths } from "@/ui/paths";
 import { mapNodeName } from "@/ui/services/map-name";
 import { mapNodeTone } from "@/ui/services/map-tone";
@@ -70,6 +71,7 @@ export function MapSide({ graph, box, selection, onSelect, onClose }: { graph: S
       </p>
       {n.kind === "entry" && <p className="sm mut2">{fill(g.side.entryNote, { span: spanText(graph.entryWindowSeconds, t.ui.time.span) })}</p>}
       <OutsideTag outside={n.outside} />
+      {n.middleware && n.middleware.length > 0 && <p className="sm"><MiddlewareLinks refs={n.middleware} /></p>}
       {(n.kind === "service" || n.kind === "entry") && (
         <div className="row wrap">
           {n.incidentId && <Btn small variant="danger" href={paths.incident(n.incidentId)}>{g.side.incident}</Btn>}

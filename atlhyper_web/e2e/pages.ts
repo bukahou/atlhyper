@@ -8,6 +8,7 @@ import { CLIENT_ERROR, NEW_ERROR, OLD_ERROR, UNLOCATED_ERROR } from "./data/erro
 import { ACTIVE_INCIDENT, plannedIncident } from "./data/incidents";
 import { OWN_SECRET, OWN_WORKLOAD, PROBLEM_POD } from "./data/infra";
 import { SILENT } from "./data/machines";
+import { CACHE, ORDERS, OUTSIDE, TIDB } from "./data/middleware";
 import { conversations } from "./data/session";
 import { HOST } from "./data/slo";
 import { TRACE_ID } from "./data/telemetry";
@@ -36,6 +37,12 @@ export const PAGES: PageEntry[] = [
   { name: "变更", path: paths.changes() },
   { name: "服务", path: paths.services() },
   { name: "服务依赖图", path: paths.serviceMap() },
+  { name: "中间件", path: paths.middleware() },
+  guest("中间件", paths.middleware()),
+  { name: "中间件详情：Redis", path: paths.middleware(CACHE) },
+  { name: "中间件详情：TiDB", path: paths.middleware(TIDB) },
+  { name: "中间件详情：没有它自己的数", path: paths.middleware(ORDERS) },
+  { name: "中间件详情：只从链路里看得到", path: paths.middleware(OUTSIDE) },
   { name: "接入体检", path: paths.serviceConformance() },
   { name: "环境体检", path: paths.environment() },
   { name: "服务详情", path: paths.service("shop", "checkout") },

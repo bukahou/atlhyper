@@ -83,6 +83,12 @@ func describeDetectorTarget(v *detectorTargetView, subject string) string {
 			"判定口径：数据盘照现在的速度 %d 天内会满、或只剩不到 %g%% 算要注意，%d 天内、不到 %g%% 算要紧；外面的机器的系统盘用到 %g%%。"+
 			"用了多少、照现在的速度哪天满，用节点（query_nodes）、机器（query_machines）与容量（query_capacity）的工具查；盘里是什么文件从这里看不到。",
 			head, host, mount, model.DataDiskWarnDays, model.DataDiskWarnLeftPct, model.DataDiskCritDays, model.DataDiskCritLeftPct, model.ResourceCritPct)
+	case model.DetectorMiddlewareTrouble:
+		return fmt.Sprintf("%s：说的是集群里的一套数据库或缓存 %s（编号 %s）。判定口径：不会淘汰的内存、连接用到上限的 %g%%（%g%% 算要紧）、拒绝过连接、从的断了或落后很多、"+
+			"原来连得上的连不上了、TiDB 的存储节点不在或空间低、少副本、淘汰得比平时多很多，连着 %s才算；都没有了满 %s算恢复。头一次看见时就这样的不提醒。"+
+			"它现在怎样、各实例的数、谁在用，用中间件的工具（query_middleware）查。",
+			head, aiops.NewMiddlewareTrouble(v.host).Label, v.host, model.MiddlewareFullWarnPct, model.MiddlewareFullCritPct,
+			secondsText(int(model.MiddlewareTellAfter.Seconds())), secondsText(int(model.MiddlewareBackAfter.Seconds())))
 	case model.DetectorContainerStopped:
 		machine, container := aiops.SplitMachineItem(v.host)
 		return fmt.Sprintf("%s：说的是机器 %s 上的 Docker 容器 %s。那台机器不在这个集群里，它不是 K8s 的 Pod。"+

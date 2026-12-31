@@ -25,6 +25,8 @@ export function insightActionHref(action: InsightAction): string | null {
       return paths.node(action.target.ref);
     case "view_capacity":
       return paths.capacity();
+    case "view_middleware":
+      return paths.middleware(action.target.ref);
     case "view_pod": {
       const open = parseResourceRef(action.target.ref);
       return open ? paths.resources("pod", open) : null;

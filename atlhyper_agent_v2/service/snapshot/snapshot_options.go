@@ -52,6 +52,11 @@ func WithTelemetry(installed bool) SnapshotOption {
 	}
 }
 
+// WithMiddleware 每轮带上认得出的数据库与缓存、各自现在怎样
+func WithMiddleware(watcher service.MiddlewareWatcher) SnapshotOption {
+	return func(s *snapshotService) { s.middleware = watcher }
+}
+
 // WithVolumesNow 每轮带上各 PVC 现在的用量（告警条件判存储卷用量）
 func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
 	return func(s *snapshotService) { s.volumesNow = repo }

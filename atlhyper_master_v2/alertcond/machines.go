@@ -19,8 +19,8 @@ const machineBackHold = time.Minute
 
 var machineSpec = builtinSpec{key: model.DetectorMachineSilent, metric: metricMachineSilent, severity: severity.High, outside: true}
 
-// machineSpecs 说一台机器、它上面一样东西的几项
-var machineSpecs = []builtinSpec{machineSpec, scriptFailedSpec, scriptLateSpec, containerStoppedSpec, diskFillingSpec}
+// machineSpecs 说一台机器、它上面一样东西的几项，与说一套中间件的
+var machineSpecs = []builtinSpec{machineSpec, scriptFailedSpec, scriptLateSpec, containerStoppedSpec, diskFillingSpec, middlewareSpec}
 
 // MachineSource 外面的机器现在的事（machines.Service 满足）
 type MachineSource interface {

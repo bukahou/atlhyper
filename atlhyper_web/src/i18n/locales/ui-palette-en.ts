@@ -24,6 +24,7 @@ export const paletteEn: typeof paletteZh = {
     node: "Node",
     nodeNotReady: "Node · not ready",
     workload: "{kind} · {namespace}",
+    middleware: "{kind} · {namespace}",
     ingress: "Public domain",
     incident: "Incident · {state}",
     incidentPlanned: "Incident · {state} · planned",

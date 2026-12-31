@@ -180,8 +180,8 @@ type receiverCreator struct {
 }
 
 type receiverTemplate struct {
-	Rule   string              `json:"rule"`
-	Config kubeletStatsReceive `json:"config"`
+	Rule   string `json:"rule"`
+	Config any    `json:"config"`
 }
 
 type kubeletStatsReceive struct {

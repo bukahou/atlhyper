@@ -27,6 +27,11 @@ func WithOwnNamespace(namespace string) Option {
 	return func(s *commandService) { s.ownNamespace = namespace }
 }
 
+// WithMiddlewareHistory 数据库、缓存的曲线查询（query_metrics 的 middleware_history 子动作）
+func WithMiddlewareHistory(repo repository.MiddlewareHistoryRepository) Option {
+	return func(s *commandService) { s.middlewareHistoryRepo = repo }
+}
+
 // WithPodSeriesQuery Pod 的资源曲线查询（query_metrics 的 get_pod_series / get_workload_series 子动作）
 func WithPodSeriesQuery(repo repository.PodSeriesQueryRepository) Option {
 	return func(s *commandService) { s.podSeriesQueryRepo = repo }

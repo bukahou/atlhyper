@@ -2,6 +2,8 @@
  * 每页顶上那句结论的句子模板（代码 → 句子）。代码清单与后端一致（规格里的 InsightCode），日文在 ui-insight-ja.ts。
  */
 import type { InsightCode } from "@/api/insight";
+import { aiAppsCodesZh } from "./ui-aiapps-zh";
+import { middlewareCodesZh } from "./ui-middleware-zh";
 import { causePhrasesZh } from "./ui-cause-zh";
 import { capacityCodesZh } from "./ui-insight-capacity-zh";
 import { sloCodesZh } from "./ui-insight-slo-zh";
@@ -23,12 +25,8 @@ export const insightZh = {
     "runtime.goroutines": "协程（线程）{count} 个左右，",
     "runtime.pools_ok": "连接池都有余量。",
     "runtime.pools_none": "没有报连接池。",
-    "aiapps.none": "这段时间没有服务调用大模型。",
-    "aiapps.not_instrumented": "集群里还没有服务按大模型约定上报链路，这一页还没有数据。",
-    "aiapps.last": "最近一次在 {at}：{service} · {useKey}。",
-    "aiapps.errors": "{calls} 次调用里有 {count} 次没做完，最多的原因是「{reasonCode}」。",
-    "aiapps.ok": "{calls} 次调用都做完了，没有失败的。",
-    "aiapps.truncated": "调用太多，只统计了最新的 {calls} 次。",
+    ...middlewareCodesZh,
+    ...aiAppsCodesZh,
     "infra.offline": "{offline} 个节点离线（共 {total} 个）。",
     "infra.memory_tight": "{total} 个节点都在线，{node} 内存吃紧。",
     "infra.disk": "{total} 个节点都在线，{node} 的磁盘要注意。",
@@ -328,6 +326,7 @@ export const insightZh = {
   } as Record<string, string>,
   actions: {
     view_node: "看 {ref}",
+    view_middleware: "看这一套",
     view_capacity: "看容量",
     view_pod: "看这个 Pod",
     view_map: "看依赖图",

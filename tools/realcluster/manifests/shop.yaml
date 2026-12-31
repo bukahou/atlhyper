@@ -1,4 +1,4 @@
-# 五个小应用。web 调 api；search 的链路十个里只送一个，并写明比例；relayed 的链路先发给 relay 里的采集器再转过来；
+# 五个小应用。web 调 api，api 问 Redis（middleware.yaml 里单个的那个）；search 的链路十个里只送一个，并写明比例；relayed 的链路先发给 relay 里的采集器再转过来；
 # load 发请求（tools/realcluster 的测试让它发）
 apiVersion: v1
 kind: Namespace
@@ -50,6 +50,7 @@ spec:
           env:
             - { name: OTEL_SERVICE_NAME, value: api }
             - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://atlhyper-otel-collector.atlhyper:4317" }
+            - { name: REDIS, value: "single.data:6379" }
 ---
 apiVersion: v1
 kind: Service

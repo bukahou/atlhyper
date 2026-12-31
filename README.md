@@ -355,6 +355,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `station.collector.scrape.ingress` | `true` | Requests, error rate and latency at the ingress, for SLO. What is recognised and what you have to turn on: [below](#requests-at-the-ingress) |
 | `station.collector.scrape.ciliumEnvoy` | `auto` | Only the Cilium Gateway API among these; `false` leaves it out |
 | `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
+| `station.collector.scrape.middleware` | `true` | The state of databases and caches in the cluster, recognised by their container images: TiDB (with PD and TiKV), and Redis or Valkey without a password. The Station and its Collector connect to their Pods once a minute and only read; they never try a password. Redis with a password, PostgreSQL and MySQL are listed with what is missing. `false`: they are still listed, but nothing connects to them |
 | `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as [sign-in with an external account](#sign-in-with-an-external-account) or the [mail server](#members-and-passwords). Take passwords from a Secret of your own with `valueFrom` |
 
 #### Use the node_exporter you already have

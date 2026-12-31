@@ -349,6 +349,8 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAPMSummaryRead, "/api/v2/overview/apps", homeH.Apps)
 	r.route(mGet, pMetricsRead, "/api/v2/overview/machines", homeH.Machines)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/machines", homeH.MachineRows)
+	r.route(mGet, pMetricsRead, "/api/v2/observe/middleware", handler.NewMiddlewareSystemsHandler(r.service).List)
+	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/middleware/history", observeHandler.NewMiddlewareHistoryHandler(r.service, r.service).Get)
 	r.route(mGet, pClusterRead, "/api/v2/search", handler.NewSearchHandler(r.service).Search)
 	for _, ir := range []struct {
 		scope string

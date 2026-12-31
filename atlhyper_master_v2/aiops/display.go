@@ -3,7 +3,9 @@
 // 读的人（与把它写进正文的模型）看到的是「节点 node-1」「容器异常」「运行在」，不是实体键与代码名
 package aiops
 
-import "AtlHyper/atlhyper_master_v2/wording"
+import (
+	"AtlHyper/atlhyper_master_v2/wording"
+)
 
 // IsKnownEntityType 实体键里的类型是不是 AtlHyper 认得的那几种（K8s 内置的工作负载、配置与 AtlHyper 自己的对象）；
 // 不是的多半是自定义资源
@@ -29,6 +31,11 @@ func DescribeEntityIn(c *wording.Copy, entityKey string) string {
 	}
 	if typ == logsType { // 整个集群只有一份，名字（global）没有意义
 		return label
+	}
+	if typ == EntityMiddleware {
+		if id := MiddlewareID(ns, name); id != "" {
+			return NewMiddlewareTrouble(id).Label
+		}
 	}
 	if ns == "" {
 		return label + " " + name

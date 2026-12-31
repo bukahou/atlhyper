@@ -13,6 +13,7 @@ export interface SearchCopy {
   nodeNotReady: string;
   workload: string;
   ingress: string;
+  middleware: string;
   incident: string;
   incidentPlanned: string;
   error: string;
@@ -20,7 +21,7 @@ export interface SearchCopy {
   errorCall: string;
 }
 
-const ICON: Record<SearchHit["kind"], IconName> = { service: "svc", pod: "chip", node: "server", workload: "graph", ingress: "globe", incident: "alert", error: "err" };
+const ICON: Record<SearchHit["kind"], IconName> = { service: "svc", pod: "chip", node: "server", workload: "graph", ingress: "globe", middleware: "database", incident: "alert", error: "err" };
 
 export function hitHref(h: SearchHit): string {
   const e = h.entity;
@@ -34,6 +35,8 @@ export function hitHref(h: SearchHit): string {
       return paths.node(e.name);
     case "ingress":
       return paths.slo(e.name);
+    case "middleware":
+      return paths.middleware(e.id);
     case "incident":
       return paths.incident(e.id);
     case "error":
@@ -75,7 +78,7 @@ export function defaultPage(q: string, pages: { key: string; names: string[] }[]
 }
 
 /** 名字就是对象自己的那几种；事件、错误的名字是它的主体的，只按编号认 */
-const NAMED_KINDS: ReadonlySet<SearchHit["kind"]> = new Set(["service", "workload", "pod", "node", "ingress"]);
+const NAMED_KINDS: ReadonlySet<SearchHit["kind"]> = new Set(["service", "workload", "pod", "node", "ingress", "middleware"]);
 
 /**
  * 按输入的字默认选中哪个对象：编号或名字完全相同的优先，其次名字以它开头的第一个；都没有时为 null（照旧选「问 AtlHyper」）。

@@ -1,0 +1,18 @@
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 4443930624
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1796862773
+# HELP tikv_server_info Indicate the tikv server info, and the value is the server startup timestamp(s).
+# TYPE tikv_server_info gauge
+tikv_server_info{hash="13b9af5c34ad0dd62b5ae5ee02e05806e6d31e0b",version="v8.5.3"} 1796862783
+# HELP tikv_store_size_bytes Size of storage.
+# TYPE tikv_store_size_bytes gauge
+tikv_store_size_bytes{type="available"} 366635454464
+tikv_store_size_bytes{type="capacity"} 487880318976
+tikv_store_size_bytes{type="import_size"} 0
+tikv_store_size_bytes{type="kv_size"} 558985916
+tikv_store_size_bytes{type="raft_size"} 9663676416
+tikv_store_size_bytes{type="snap_size"} 0
+tikv_store_size_bytes{type="used"} 15101465521

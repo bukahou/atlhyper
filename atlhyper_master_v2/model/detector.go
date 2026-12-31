@@ -38,6 +38,8 @@ const (
 	DetectorContainerStopped DetectorKey = aiops.DetectorContainerStopped
 	// DetectorDiskFilling 盘快满了：节点的数据盘，与外面的机器的各块盘（同上，开事件）；节点的系统盘由「和平时比」看
 	DetectorDiskFilling DetectorKey = aiops.DetectorDiskFilling
+	// DetectorMiddlewareTrouble 数据库、缓存出问题：集群里认得出的一套 TiDB、Redis（同上，开事件）；一直就这样的只在页面上说
+	DetectorMiddlewareTrouble DetectorKey = aiops.DetectorMiddlewareTrouble
 	// DetectorPlatformHealth 集群底层：节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常（经 AIOps 引擎，开在节点等对象上）
 	DetectorPlatformHealth DetectorKey = "platform_health"
 	// DetectorPlanWaiting 方案等你处理：建好了方案、要人批准或要人去别处改（不是检测，只是一样能关的通知；通知模块在管道里判）
@@ -46,24 +48,25 @@ const (
 
 // detectorLabels 各项的叫法（给模型读的上下文、发出的消息用）；与前端设置页的叫法一致
 var detectorLabels = map[DetectorKey]string{
-	DetectorBaseline:         "和平时比",
-	DetectorSustained:        "持续变差",
-	DetectorContainer:        "容器出问题",
-	DetectorJobFailed:        "Job 失败",
-	DetectorRolloutStuck:     "发布卡住",
-	DetectorMemoryFilling:    "内存快到上限",
-	DetectorAgentOffline:     "Station 失联",
-	DetectorTelemetryGap:     "监控数据断了",
-	DetectorNodeAgentGone:    "节点的监控断了",
-	DetectorProbeUnreachable: "从外面打不开",
-	DetectorCertExpiring:     "证书快到期",
-	DetectorMachineSilent:    "机器没有声音了",
-	DetectorScriptFailed:     "脚本失败了",
-	DetectorScriptLate:       "脚本没按时跑",
-	DetectorContainerStopped: "容器停了",
-	DetectorDiskFilling:      "盘快满了",
-	DetectorPlatformHealth:   "集群底层",
-	DetectorPlanWaiting:      "方案等你处理",
+	DetectorBaseline:          "和平时比",
+	DetectorSustained:         "持续变差",
+	DetectorContainer:         "容器出问题",
+	DetectorJobFailed:         "Job 失败",
+	DetectorRolloutStuck:      "发布卡住",
+	DetectorMemoryFilling:     "内存快到上限",
+	DetectorAgentOffline:      "Station 失联",
+	DetectorTelemetryGap:      "监控数据断了",
+	DetectorNodeAgentGone:     "节点的监控断了",
+	DetectorProbeUnreachable:  "从外面打不开",
+	DetectorCertExpiring:      "证书快到期",
+	DetectorMachineSilent:     "机器没有声音了",
+	DetectorScriptFailed:      "脚本失败了",
+	DetectorScriptLate:        "脚本没按时跑",
+	DetectorContainerStopped:  "容器停了",
+	DetectorDiskFilling:       "盘快满了",
+	DetectorMiddlewareTrouble: "数据库、缓存出问题",
+	DetectorPlatformHealth:    "集群底层",
+	DetectorPlanWaiting:       "方案等你处理",
 }
 
 // DetectorLabel 一项自带检测的叫法；没登记的原样
@@ -75,7 +78,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorMachineSilent, DetectorScriptFailed, DetectorScriptLate, DetectorContainerStopped, DetectorDiskFilling, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorMachineSilent, DetectorScriptFailed, DetectorScriptLate, DetectorContainerStopped, DetectorDiskFilling, DetectorMiddlewareTrouble, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -92,7 +95,7 @@ const (
 )
 
 // DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了、节点的监控断了、方案等你处理只发通知（不是业务故障，在通知模块里判），其余开事件
-// （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期、说外面的机器的几项、盘快满了经告警条件模块的自带条件）
+// （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期、说外面的机器的几项、盘快满了、数据库、缓存出问题经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
 	if key == DetectorAgentOffline || key == DetectorTelemetryGap || key == DetectorNodeAgentGone || key == DetectorPlanWaiting {
 		return DetectorOpensAlert
@@ -188,6 +191,15 @@ type DetectorParams struct {
 	DiskFillWarnLeftPercent float64 `json:"diskFillWarnLeftPercent,omitempty"`
 	DiskFillCritLeftPercent float64 `json:"diskFillCritLeftPercent,omitempty"`
 	DiskFillSystemPercent   float64 `json:"diskFillSystemPercent,omitempty"`
+	// 数据库、缓存出问题：连着多久才说、都没有了多久才算好；内存（不会淘汰的）、连接用到上限的百分之几（要注意与要紧）；
+	// 从的落后多少 MiB 或多久没有收到主的数据；淘汰到平时的几倍
+	MiddlewareTellSeconds   int     `json:"middlewareTellSeconds,omitempty"`
+	MiddlewareBackSeconds   int     `json:"middlewareBackSeconds,omitempty"`
+	MiddlewareFullPercent   float64 `json:"middlewareFullPercent,omitempty"`
+	MiddlewareCritPercent   float64 `json:"middlewareCritPercent,omitempty"`
+	MiddlewareLagMiB        int     `json:"middlewareLagMiB,omitempty"`
+	MiddlewareSilentSeconds int     `json:"middlewareSilentSeconds,omitempty"`
+	MiddlewareEvictTimes    float64 `json:"middlewareEvictTimes,omitempty"`
 }
 
 // DetectorList 自带检测的列表

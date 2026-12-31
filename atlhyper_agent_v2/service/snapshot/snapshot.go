@@ -124,7 +124,8 @@ type snapshotService struct {
 	// telemetry 接没接遥测的存储（cluster.Telemetry*）；没给时为空串
 	telemetry string
 	// platform 集群底层的检查（可选）
-	platform service.PlatformCheckService
+	platform   service.PlatformCheckService
+	middleware service.MiddlewareWatcher // 认得出的数据库与缓存（可选）
 }
 
 // sloWindowCache SLO 窗口数据缓存

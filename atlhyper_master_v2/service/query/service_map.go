@@ -142,13 +142,13 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 
 	status := map[string]model.ViewStatus{}
 	riskOf := newServiceRiskIndex(snap, risks)
-	calls := callgraph.Build(snap, topo).Edges
+	calls, behind := callgraph.Build(snap, topo).Edges, databasesBehind(snap)
 	for _, n := range topo.Nodes {
 		node := model.ServiceMapNode{ID: n.Id, Name: n.Name, Namespace: n.Namespace, RPS: n.RPS, ErrorPct: round2((1 - n.SuccessRate) * 100), P95Ms: n.P95Ms,
 			NodeNames: []string{}}
 		if n.Type == "database" {
 			node.Kind, node.Tier, node.Namespace = "database", model.MapTierData, ""
-			node.Status, node.Mark = databaseStatus(n, calls), model.DatabaseMark(n.Name)
+			node.Status, node.Mark, node.Middleware = databaseStatus(n, calls), model.DatabaseMark(n.Name), behind("", n.Id)
 			if system, short, ok := apm.RandomDatabase(n.Name); ok {
 				node.RandomDatabase = &model.RandomDatabase{System: system, Short: short}
 			}

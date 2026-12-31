@@ -6,8 +6,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// 自带检测「脚本失败了」「脚本没按时跑」「容器停了」「盘快满了」：说的是一台机器上的一样东西，各开各的事件。有没有事由 machines 包、
-// 盘由 capacity 包判，
+// 自带检测「脚本失败了」「脚本没按时跑」「容器停了」「盘快满了」：说的是一台机器上的一样东西；「数据库、缓存出问题」说的是集群里的一套中间件。
+// 各开各的事件。有没有事由 machines 包、盘由 capacity 包、中间件由 middlewaretroubles 包判，
 // 这里与别的自带检测同一个推进函数
 
 const (
@@ -15,6 +15,7 @@ const (
 	metricScriptLate       = "machine.script_late"
 	metricContainerStopped = "machine.container_stopped"
 	metricDiskFilling      = "disk.filling"
+	metricMiddleware       = "middleware.trouble"
 )
 
 var (
@@ -23,6 +24,7 @@ var (
 
 	containerStoppedSpec = builtinSpec{key: model.DetectorContainerStopped, metric: metricContainerStopped, severity: severity.Medium, outside: true}
 	diskFillingSpec      = builtinSpec{key: model.DetectorDiskFilling, metric: metricDiskFilling, severity: severity.Medium, outside: true}
+	middlewareSpec       = builtinSpec{key: model.DetectorMiddlewareTrouble, metric: metricMiddleware, severity: severity.Medium, outside: true}
 )
 
 // MachineItemSource 机器上的东西现在的事
@@ -44,6 +46,14 @@ type DiskSource interface {
 	DiskTroubles(told func(clusterID, target string) bool) MachineTroubles
 }
 
+// MiddlewareSource 各套数据库、缓存现在的事（middlewaretroubles.Watcher 满足）
+type MiddlewareSource interface {
+	MiddlewareTroubles() MachineTroubles
+}
+
+// SetMiddleware 接上各套数据库、缓存；没接上时不判
+func (s *Service) SetMiddleware(m MiddlewareSource) { s.middleware = m }
+
 // SetDisks 接上各块盘；没接上时不判
 func (s *Service) SetDisks(d DiskSource) { s.disks = d }
 
@@ -61,7 +71,12 @@ func (s *Service) machineItems(out map[string]builtinItem) {
 		return
 	}
 	if s.machines != nil {
-		s.itemsOf(s.machines.MachineTroubles(), func(detector string) bool { return detector != aiops.DetectorDiskFilling }, out)
+		s.itemsOf(s.machines.MachineTroubles(), func(detector string) bool {
+			return detector != aiops.DetectorDiskFilling && detector != aiops.DetectorMiddlewareTrouble
+		}, out)
+	}
+	if s.middleware != nil {
+		s.itemsOf(s.middleware.MiddlewareTroubles(), func(detector string) bool { return detector == aiops.DetectorMiddlewareTrouble }, out)
 	}
 	if s.disks != nil {
 		s.itemsOf(s.disks.DiskTroubles(func(clusterID, target string) bool {
@@ -83,7 +98,7 @@ func (s *Service) itemsOf(round MachineTroubles, about func(detector string) boo
 		}
 	}
 	for id, st := range s.states {
-		if _, judged := out[id]; judged || st.detector == nil || !aiops.IsMachineItemDetector(st.detector.Key) || !about(st.detector.Key) {
+		if _, judged := out[id]; judged || st.detector == nil || !aiops.IsItemDetector(st.detector.Key) || !about(st.detector.Key) {
 			continue
 		}
 		spec, _ := specOf(st.detector.Key)
@@ -98,7 +113,7 @@ func (m *machineItem) verdict(target string) verdict {
 	if !m.known {
 		return verdict{}
 	}
-	r := reading{entityKey: aiops.EntityKey("", m.kind, target), kind: m.kind, name: target}
+	r := reading{entityKey: aiops.ItemEntityKey(m.kind, target), kind: m.kind, name: target}
 	v := verdict{has: true, matched: 1, subjectKey: r.entityKey}
 	if m.now != nil {
 		r.value, r.failing, r.failingSince = float64(m.now.Value), true, m.now.Since
