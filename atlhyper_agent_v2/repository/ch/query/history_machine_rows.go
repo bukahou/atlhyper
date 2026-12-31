@@ -37,17 +37,19 @@ func (m *machineRows) hour(at int64, node string, facts *machineFacts) history.M
 	if facts == nil {
 		facts = &machineFacts{}
 	}
-	return history.MachineHour{
+	out := history.MachineHour{
 		Hour: at, Node: node, MemoryBytes: facts.memoryBytes,
-		CPU: percentBand(m.single[machineCPU]), Memory: percentBand(m.single[machineMemory]), Load: m.single[machineLoad].Rounded(2),
+		CPU: percentBand(m.single[machineCPU]), Memory: percentBand(m.single[machineMemory]), Load: m.single[machineLoad],
 		Temp:  hottestCPUBand(m.named[machineTemp], facts.chips),
-		NetRx: m.single[machineRx].Rounded(0), NetTx: m.single[machineTx].Rounded(0),
+		NetRx: m.single[machineRx], NetTx: m.single[machineTx],
 		Mounts: m.mounts(facts), Disks: m.disks(facts),
 	}
+	out.Round()
+	return out
 }
 
 func percentBand(b history.Band) history.Band {
-	return history.Band{Lo: clamp(b.Lo, 0, 100), Avg: clamp(b.Avg, 0, 100), Hi: clamp(b.Hi, 0, 100), N: b.N}.Rounded(1)
+	return history.Band{Lo: clamp(b.Lo, 0, 100), Avg: clamp(b.Avg, 0, 100), Hi: clamp(b.Hi, 0, 100), N: b.N}
 }
 
 // hottestCPUBand CPU 类传感器里最热的一个：平均、最高各取各传感器里最高的（同 cpuTempSeries），最低取平均最高的那一个的
@@ -64,7 +66,7 @@ func hottestCPUBand(sensors map[string]history.Band, chips map[string]string) hi
 		}
 		out.Hi = peak
 	}
-	return out.Rounded(1)
+	return out
 }
 
 // mounts 各块已挂载的盘：同一个设备挂在几处时只留路径最短的（一样长时按字母）
@@ -105,7 +107,7 @@ func (m *machineRows) disks(facts *machineFacts) []history.DiskHour {
 	primary := primaryIODevice(facts.disks, func() []string { return whole })
 	out := make([]history.DiskHour, 0, len(whole))
 	for _, dev := range whole {
-		out = append(out, history.DiskHour{Device: dev, Read: m.named[machineRead][dev].Rounded(0), Write: m.named[machineWrite][dev].Rounded(0), Primary: dev == primary})
+		out = append(out, history.DiskHour{Device: dev, Read: m.named[machineRead][dev], Write: m.named[machineWrite][dev], Primary: dev == primary})
 	}
 	return out
 }

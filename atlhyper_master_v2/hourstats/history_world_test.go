@@ -115,7 +115,7 @@ func hourRows(t testing.TB, db *database.DB, part string) map[int64]database.Hou
 // historyOf 解开一行存着的机器与网址
 func historyOf(t testing.TB, payload []byte) *history.HourStats {
 	t.Helper()
-	p, err := unpack(payload)
+	p, err := unpack[hourPayload](payload)
 	if err != nil {
 		t.Fatal(err)
 	}

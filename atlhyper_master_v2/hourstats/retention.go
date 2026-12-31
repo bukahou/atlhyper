@@ -26,6 +26,7 @@ func (s *Service) Retentions() []Retention {
 	return []Retention{
 		{"按小时的统计（接口、调用、日志）", maxWindow + spareDay, s.purgeHours([]string{apm.HourPartOperations, apm.HourPartCalls, partLogs})},
 		{"按小时的统计（服务、机器、网址）", history.KeepHours + spareDay, s.purgeHours(longParts)},
+		{"按天的统计", history.KeepDays + spareDay, s.purgeDays},
 	}
 }
 
@@ -45,4 +46,16 @@ func (s *Service) purgeHours(parts []string) func(ctx context.Context, before ti
 		}
 		return n, nil
 	}
+}
+
+// purgeDays 删掉早于 before 的天
+func (s *Service) purgeDays(ctx context.Context, before time.Time) (int64, error) {
+	n, err := s.days.DeleteBefore(ctx, before)
+	if err != nil {
+		return 0, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.DeleteFunc(s.dayIndex, func(k storedDay, _ stored) bool { return k.day < before.Unix() })
+	return n, nil
 }

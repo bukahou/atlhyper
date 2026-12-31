@@ -104,7 +104,7 @@ func (s *Service) loadStored(ctx context.Context, clusterID string, q *question,
 			if len(rows[i].Payload) == 0 {
 				continue
 			}
-			p, err := unpack(rows[i].Payload)
+			p, err := unpack[hourPayload](rows[i].Payload)
 			if err != nil || rows[i].Scheme != schemeOf(part) {
 				log.Warn("存着的按小时的统计读不了，改为整段现查", "cluster", clusterID, "part", part, "hour", hour, "err", err)
 				return errUseDirect
@@ -243,9 +243,9 @@ func decodeAnswer(action string, raw []byte) (hourPayload, error) {
 	return p, nil
 }
 
-// pack / unpack 存进库里的写法：JSON 再压缩
-func pack(p hourPayload) ([]byte, error) {
-	raw, err := json.Marshal(p)
+// pack / unpack 存进库里的写法（一小时的 hourPayload、一天的 history.DayStats）：JSON 再压缩
+func pack(payload any) ([]byte, error) {
+	raw, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
 	}
@@ -260,8 +260,8 @@ func pack(p hourPayload) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func unpack(b []byte) (hourPayload, error) {
-	var p hourPayload
+func unpack[T any](b []byte) (T, error) {
+	var p T
 	zr, err := gzip.NewReader(bytes.NewReader(b))
 	if err != nil {
 		return p, err

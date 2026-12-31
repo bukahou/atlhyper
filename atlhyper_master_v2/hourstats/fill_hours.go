@@ -72,7 +72,7 @@ func (s *Service) check(ctx context.Context, clusterID string, sig signal, c *cl
 		return err
 	}
 	counts := countsOf(p)
-	done := &check{at: now, until: settled, need: map[int64]bool{}, skip: map[int64]bool{}}
+	done := &check{at: now, until: settled, need: map[int64]bool{}, skip: map[int64]bool{}, stuck: map[int64]bool{}}
 	if before := c.checked[sig.name]; before != nil {
 		done.skip, done.ready = before.skip, before.ready
 	}

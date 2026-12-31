@@ -10,7 +10,7 @@ import (
 
 // newHourStats 按整点存下的服务统计，并告诉引擎从哪里取
 func newHourStats(db *database.DB, cmds *operations.CommandService, store datahub.Store, engine aiops.Engine) *hourstats.Service {
-	hours := hourstats.NewHourStatsService(db.HourStats, cmds, store)
+	hours := hourstats.NewHourStatsService(db.HourStats, db.DayStats, cmds, store)
 	engine.SetServiceHours(hours)
 	return hours
 }

@@ -34,15 +34,15 @@ func (r *hourStatsRepo) Save(ctx context.Context, rows []database.HourStatsRow) 
 
 func (r *hourStatsRepo) Load(ctx context.Context, clusterID, part string, from, to time.Time) ([]database.HourStatsRow, error) {
 	q, args := r.dialect.Load(clusterID, part, from, to)
-	return queryHourStats(ctx, r.db, q, args, r.dialect.ScanRow)
+	return queryStats(ctx, r.db, q, args, r.dialect.ScanRow)
 }
 
 func (r *hourStatsRepo) Keys(ctx context.Context) ([]database.HourStatsKey, error) {
 	q, args := r.dialect.Keys()
-	return queryHourStats(ctx, r.db, q, args, r.dialect.ScanKey)
+	return queryStats(ctx, r.db, q, args, r.dialect.ScanKey)
 }
 
-func queryHourStats[T any](ctx context.Context, db *sql.DB, q string, args []any, scan func(row interface{ Scan(...any) error }) (T, error)) ([]T, error) {
+func queryStats[T any](ctx context.Context, db *sql.DB, q string, args []any, scan func(row interface{ Scan(...any) error }) (T, error)) ([]T, error) {
 	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err

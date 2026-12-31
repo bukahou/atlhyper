@@ -74,6 +74,7 @@ type check struct {
 	until time.Time      // 核对到哪个整点为止
 	need  map[int64]bool // 要（重新）算的整点
 	skip  map[int64]bool // 一个小时的行数就到了上限，合不了
+	stuck map[int64]bool // 没合成的那几天：下一次核对之后再试
 	ready bool           // 备齐过（只记一次日志）
 }
 
@@ -172,6 +173,7 @@ func (s *Service) fillCluster(ctx context.Context, clusterID string) bool {
 		switch {
 		case done == nil || now.Sub(done.at) >= checkEvery:
 			err = s.check(ctx, clusterID, sig, c, now, settled)
+		case s.mergeNextDay(ctx, clusterID, sig, done):
 		default:
 			hours := done.next(settled, c.chunk(sig))
 			if len(hours) == 0 {

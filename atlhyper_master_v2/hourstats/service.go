@@ -23,6 +23,7 @@ type Service struct {
 	cmds   CommandRunner
 	agents AgentLister
 	repo   database.HourStatsRepository
+	days   database.DayStatsRepository
 	now    func() time.Time
 	// live 现查没存下的那几段；一页同时来的几个查询要同一段时只查一次
 	live *agentquery.Runner
@@ -31,6 +32,8 @@ type Service struct {
 
 	mu    sync.Mutex
 	index map[string]map[string]map[int64]stored // 集群 → 哪一份 → 整点 → 存着的
+	// dayIndex 按天的存着哪些
+	dayIndex map[storedDay]stored
 	// unsupported 哪个集群的 Agent 不认哪一组按小时的查询，到什么时候再问
 	unsupported map[asker]time.Time
 
@@ -44,8 +47,9 @@ type stored struct {
 }
 
 // NewHourStatsService 创建按整点小时的统计；cmds 是真正下发指令的那一层
-func NewHourStatsService(repo database.HourStatsRepository, cmds CommandRunner, agents AgentLister) *Service {
-	s := &Service{cmds: cmds, agents: agents, repo: repo, now: time.Now, index: map[string]map[string]map[int64]stored{}, unsupported: map[asker]time.Time{}}
+func NewHourStatsService(hours database.HourStatsRepository, days database.DayStatsRepository, cmds CommandRunner, agents AgentLister) *Service {
+	s := &Service{cmds: cmds, agents: agents, repo: hours, days: days, now: time.Now,
+		index: map[string]map[string]map[int64]stored{}, dayIndex: map[storedDay]stored{}, unsupported: map[asker]time.Time{}}
 	s.live = agentquery.NewAgentQueryRunner(counted{s})
 	s.fill = newFiller()
 	return s
@@ -96,16 +100,23 @@ func (s *Service) fromHours(ctx context.Context, req *model.CreateCommandRequest
 	return nil, nil, false
 }
 
-// load 读回各集群存着哪些小时（不读内容）
+// load 读回各集群存着哪些小时、哪些天（不读内容）
 func (s *Service) load(ctx context.Context) error {
 	keys, err := s.repo.Keys(ctx)
 	if err != nil {
 		return fmt.Errorf("读按小时的统计存着哪些: %w", err)
 	}
+	days, err := s.days.Keys(ctx)
+	if err != nil {
+		return fmt.Errorf("读按天的统计存着哪些: %w", err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, k := range keys {
 		s.remember(k)
+	}
+	for _, k := range days {
+		s.rememberDay(k)
 	}
 	return nil
 }

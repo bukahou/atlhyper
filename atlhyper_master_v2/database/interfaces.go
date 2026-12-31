@@ -38,6 +38,7 @@ type DB struct {
 	CapacityResult     CapacityResultRepository    // 容量的计算结果，接口定义见 interfaces_capacity.go
 	ConformanceReport  ConformanceReportRepository // 接入体检的结果，接口定义见 interfaces_conformance.go
 	HourStats          HourStatsRepository         // 按整点小时算好的统计，接口定义见 interfaces_hour_stats.go
+	DayStats           DayStatsRepository          // 按天的统计，接口定义见 interfaces_day_stats.go
 	ErrorGroups        ErrorGroupRepository        // 错误合并的种类与每一回，接口定义见 interfaces_error_group.go
 	ProbeTarget        ProbeTargetRepository       // 外部探测的配置，接口定义见 interfaces_probe_target.go
 	ClusterWatch       ClusterWatchRepository      // 从什么时候开始看各个集群，接口定义见 interfaces_cluster_watch.go
@@ -158,6 +159,7 @@ type Dialect interface {
 	CapacityResult() CapacityResultDialect
 	ConformanceReport() ConformanceReportDialect
 	HourStats() HourStatsDialect
+	DayStats() DayStatsDialect
 	ErrorGroup() ErrorGroupDialect
 	Cluster() ClusterDialect
 	Machine() MachineDialect
