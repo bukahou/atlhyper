@@ -117,7 +117,7 @@ func (m *outsideMac) updateThatFails(t *testing.T) {
 func (m *outsideMac) refusesOthers(t *testing.T) {
 	given := t.TempDir()
 	for _, set := range []string{"ci", "ci-broken"} { // 更旧的；签过名、比装着的新的
-		shell(t, fmt.Sprintf("mkdir %[1]s/%[3]s; gzip -dc %[2]s/carried/%[3]s/*.gz >%[1]s/%[3]s/program; cp %[2]s/carried/%[3]s/*.release %[1]s/%[3]s/release", given, *built, set))
+		shell(t, fmt.Sprintf("mkdir %[1]s/%[3]s; gzip -dc %[2]s/carried/%[3]s/*.gz >%[1]s/%[3]s/program; cp %[2]s/carried/%[3]s/atlhyper-agent-*.release %[1]s/%[3]s/release", given, *built, set))
 	}
 	before, running := shell(t, "shasum -a 256 "+program), shell(t, findAgent)
 	for _, c := range []struct{ name, change, reason string }{

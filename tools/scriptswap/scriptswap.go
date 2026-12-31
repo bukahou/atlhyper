@@ -61,7 +61,10 @@ func Between(t testing.TB, master string, swap Swap) string {
 	}
 	change := map[string]func([]byte) []byte{scriptPath: swap.Script, releasePath: swap.Release}
 	proxy := &httputil.ReverseProxy{
-		Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target) },
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(target)
+			r.Out.Header.Del("Accept-Encoding") // 机器要的是压缩的；去掉之后由这里解开，改的才是里面的内容
+		},
 		ModifyResponse: func(resp *http.Response) error {
 			swapped := change[resp.Request.URL.Path]
 			if swapped == nil || resp.StatusCode != http.StatusOK {

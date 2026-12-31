@@ -1,6 +1,7 @@
 package scriptswap
 
 import (
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,13 @@ func TestBetween(t *testing.T) {
 	master := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case scriptPath:
+			if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") { // 主控对大一点的回答就是这样
+				w.Header().Set("Content-Encoding", "gzip")
+				packed := gzip.NewWriter(w)
+				defer packed.Close()
+				_, _ = io.WriteString(packed, "#!/bin/sh\necho real\n")
+				return
+			}
 			_, _ = io.WriteString(w, "#!/bin/sh\necho real\n")
 		case releasePath:
 			_, _ = io.WriteString(w, "title\nversion=v2\nsignature=abc\n")
