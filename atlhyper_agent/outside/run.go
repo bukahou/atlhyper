@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_agent/namedfiles"
 	"AtlHyper/atlhyper_agent/nodemetrics"
+	"AtlHyper/atlhyper_agent/reinstall"
 	"AtlHyper/atlhyper_agent/sight"
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/logger"
@@ -126,7 +127,7 @@ func (a *Agent) look(ctx context.Context) {
 		Journal: a.journal == machine.ReadOK, NoScripts: a.system.ownOnly}
 	a.files, a.fresh = a.named.Want(a.plan.Files)
 	report := machine.Report{Revision: a.plan.Revision, Program: buildinfo.Version(), Built: buildinfo.Built(), Arch: runtime.GOARCH, System: a.system.name, Model: a.system.model, Files: a.files,
-		Updater: a.updates.mode, Update: a.updates.look(ctx, a.plan.Update)}
+		Updater: a.updates.mode, Update: a.updates.look(ctx, a.plan.Update), ScriptKeys: reinstall.Knows()}
 	if a.plan.Logs != machine.LogsOff {
 		report.Logs = a.journal
 	}
