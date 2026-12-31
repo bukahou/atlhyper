@@ -84,6 +84,7 @@ func TestRealCluster(t *testing.T) {
 	if used { // 与下面一步等的是同一段时间
 		t.Run("中间件：Redis 的数与它自己说的一样，要密码的说要密码，一主一从合成一套", func(t *testing.T) { middlewareNumbers(t, c) })
 	}
+	t.Run("中间件：说得出谁在用单个的 Redis", func(t *testing.T) { middlewareUsers(t, c) })
 	t.Run("入口的请求数、失败、耗时与发出去的一样，后端认得出", func(t *testing.T) { entryNumbers(t, c, kind.coarse) })
 	t.Run("服务：按比例送的乘得回来，转过来的不记成采集器", func(t *testing.T) { services(t, c) })
 	t.Run("环境体检", func(t *testing.T) { environment(t, c, kind.name, kind.coarse) })

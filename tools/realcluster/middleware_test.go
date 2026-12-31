@@ -15,12 +15,15 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/middleware"
 )
 
 const (
 	redisOfTest = "deployment/single"
 	// heldConnections 另外一直开着几个连接
 	heldConnections = 5
+	// redisAddress api 写的地址（manifests/shop.yaml 的 REDIS）
+	redisAddress = "single.data:6379"
 )
 
 // redisSystems 主控说的各套，按编号；原文里不能有密码
@@ -145,6 +148,34 @@ func middlewareNumbers(t *testing.T, c *client) {
 		primary, replica := pair.Instances[0], pair.Instances[1]
 		if primary.Pod != "pair-0" || primary.Replication != nil || replica.Replication == nil || !replica.Replication.LinkUp || replica.Replication.LagBytes == nil || *replica.Replication.LagBytes > 1<<20 {
 			return fmt.Errorf("主 %+v，从 %+v", primary, replica.Replication)
+		}
+		return nil
+	})
+}
+
+// middlewareUsers 单个的那个只有 api 在用：每个没有失败的请求问它一次，写的是 Service 的名字；另外两套没有人用
+func middlewareUsers(t *testing.T, c *client) {
+	want := float64(sent["api"].count + sent["web"].count - sent["web"].slow - sent["web"].fail)
+	eventually(t, 3*time.Minute, func() error {
+		all, err := redisSystems(c)
+		if err != nil {
+			return err
+		}
+		single := all["redis/data/single"]
+		if !single.UsersKnown || len(single.Users) != 1 {
+			return fmt.Errorf("在用的：%v %+v", single.UsersKnown, single.Users)
+		}
+		user := single.Users[0]
+		if user.Namespace != "shop" || user.Service != "api" || user.ErrorPct != 0 || user.P95Ms <= 0 || !slices.Equal(user.Databases, []string{"0"}) || !slices.Equal(user.Addresses, []string{redisAddress}) {
+			return fmt.Errorf("在用的：%+v", user)
+		}
+		if got := user.PerSecond * middleware.CallWindow.Seconds(); math.Abs(got-want) > want*0.05+10 {
+			return fmt.Errorf("约 %.0f 次，该有 %.0f 次", got, want)
+		}
+		for _, id := range []string{"redis/data/locked", "redis/data/pair"} {
+			if one := all[id]; !one.UsersKnown || len(one.Users) != 0 {
+				return fmt.Errorf("%s 没有人用，写的是 %v %+v", id, one.UsersKnown, one.Users)
+			}
 		}
 		return nil
 	})
