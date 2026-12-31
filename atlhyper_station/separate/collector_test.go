@@ -92,8 +92,11 @@ func TestKeep_RestartsOnlyWhenTheConfigChanges(t *testing.T) {
 		time.Sleep(time.Hour)
 		expect(t, f, "没有换过", "一")
 		f.set("二", errors.New("少读了一个文件"))
-		time.Sleep(time.Minute)
+		time.Sleep(10 * time.Minute)
 		expect(t, f, "没有读全的先照旧", "一")
+		if f.running != 1 {
+			t.Error("没有读全时把正在跑的停了")
+		}
 		f.set("二", nil)
 		time.Sleep(2 * time.Minute)
 		expect(t, f, "前一份没有停完不起下一份", "一")
