@@ -354,6 +354,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `station.collector.scrape.ingress` | `true` | SLO 用的入口请求数、错误率与延迟。认得出哪几种、哪种要自己开，见[下面](#入口的请求) |
 | `station.collector.scrape.ciliumEnvoy` | `auto` | 只管其中 Cilium 的 Gateway API；`false` 是不要它 |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
+| `station.collector.scrape.middleware` | `true` | 集群里数据库与缓存自己的状态，按容器镜像认：TiDB（连同 PD、TiKV），与没有设密码的 Redis、Valkey。Station 与它的采集器每分钟连一次它们的 Pod，只读，不去试密码；设了密码的 Redis、PostgreSQL、MySQL 也列出来，写明缺什么。写 `false` 时照样列出来，但一个都不连 |
 | `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如[用外部账号登录](#用外部账号登录)、[发件服务器](#成员与密码)。密码用 `valueFrom` 从自己的 Secret 里取 |
 
 #### 用已有的 node_exporter

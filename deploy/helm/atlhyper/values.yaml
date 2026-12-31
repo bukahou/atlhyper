@@ -98,6 +98,10 @@ station:
       ciliumEnvoy: auto
       # Packets dropped on each node and why, from Cilium's Hubble (its "drop" metric must be on). Shown with node and ingress incidents.
       ciliumDrops: false
+      # The state of databases and caches in the cluster, recognised by their container images: TiDB (with PD and TiKV) and Redis or Valkey
+      # without a password. Connects to their Pods once a minute, read only, and never tries a password; those that need one, PostgreSQL and
+      # MySQL are listed with what is missing. false: they are listed, nothing connects to them.
+      middleware: true
     # The Collector's own limits (memory_limiter, GOMEMLIMIT, GOMAXPROCS) follow the limits here.
     resources:
       requests: { cpu: 200m, memory: 512Mi }

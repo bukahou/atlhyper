@@ -159,6 +159,32 @@ func TestCollector_SettingsReachTheConfig(t *testing.T) {
 	}
 }
 
+// 中间件自己的状态默认就收，旧版的默认值里没有这一项时也收；关掉时采集器不收，Station 也知道关着（只认、不连）
+func TestCollector_Middleware(t *testing.T) {
+	const key, receiver = "STATION_SCRAPE_MIDDLEWARE", "receiver_creator/middleware"
+	const value = "station.collector.scrape.middleware="
+	for name, tc := range map[string]struct {
+		set  []string
+		want string
+	}{
+		"默认":     {nil, "true"},
+		"没有这一项":  {[]string{value + "null"}, "true"},
+		"关掉":     {[]string{value + "false"}, "false"},
+		"写明要收":   {[]string{value + "true"}, "true"},
+		"其余的都关着": {[]string{"station.collector.scrape.ingress=false"}, "true"},
+	} {
+		ms := mustRender(t, render{cluster: newFakeCluster(t), set: tc.set})
+		if _, collected := collectorOf(t, ms).Receivers[receiver]; collected != (tc.want == "true") {
+			t.Errorf("%s：采集器收不收 = %v", name, collected)
+		}
+		for _, container := range []string{"render-collector-config", "station"} {
+			if got := containerEnv(t, ms, "station", container)[key]; got != tc.want {
+				t.Errorf("%s：%s 的 %s = %q，要 %q", name, container, key, got, tc.want)
+			}
+		}
+	}
+}
+
 // 采集器自己限的内存跟着容器的上限走，改了上限不用再改第二处；没有上限时用默认上限算出来的
 func TestCollector_MemoryFollowsLimit(t *testing.T) {
 	for _, tc := range []struct {

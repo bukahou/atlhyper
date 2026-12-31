@@ -355,6 +355,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 | `station.collector.scrape.ingress` | `true` | SLO に使う入口のリクエスト数・エラー率・レイテンシ。認識できるものと、有効にする必要があるものは[下記](#入口のリクエスト)を参照 |
 | `station.collector.scrape.ciliumEnvoy` | `auto` | そのうち Cilium の Gateway API だけの設定。`false` で除外します |
 | `station.collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
+| `station.collector.scrape.middleware` | `true` | クラスター内のデータベースとキャッシュ自身の状態。コンテナイメージから見分けます：TiDB（PD・TiKV を含む）と、パスワードのない Redis・Valkey。Station とその Collector が 1 分ごとに各 Pod へ接続し、読み取りだけを行います。パスワードを試すことはありません。パスワード付きの Redis、PostgreSQL、MySQL も一覧に出し、何が足りないかを示します。`false` にすると一覧には出ますが、どこにも接続しません |
 | `master.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（[外部アカウントでのログイン](#外部アカウントでのログイン)や[メールサーバー](#メンバーとパスワード)など）。パスワードは `valueFrom` で自分の Secret から渡します |
 
 #### すでにある node_exporter を使う

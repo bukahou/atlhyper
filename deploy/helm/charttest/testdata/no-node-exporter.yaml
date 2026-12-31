@@ -244,6 +244,8 @@ spec:
               value: "true"
             - name: STATION_SCRAPE_CILIUM_DROPS
               value: "false"
+            - name: STATION_SCRAPE_MIDDLEWARE
+              value: "true"
           volumeMounts:
             - { name: collector-config, mountPath: /conf }
             - { name: no-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
@@ -289,6 +291,8 @@ spec:
               value: "true"
             - name: STATION_SCRAPE_CILIUM_DROPS
               value: "false"
+            - name: STATION_SCRAPE_MIDDLEWARE
+              value: "true"
             # 外部探测的结果发给同一个 Pod 里的采集器
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://127.0.0.1:4317
