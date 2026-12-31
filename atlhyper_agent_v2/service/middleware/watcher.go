@@ -16,6 +16,7 @@ import (
 const (
 	// lookEvery 多久看一遍，与采集器收一次的间隔一样
 	lookEvery   = time.Minute
+	lookSoon    = 15 * time.Second // 有刚换了账号、在等第一个数的
 	lookTimeout = 30 * time.Second
 	// freshWithin 最后一个数早于这么久，不再算是「现在」
 	freshWithin = 3 * time.Minute
@@ -37,6 +38,8 @@ type Watcher struct {
 	latest   *middleware.Report
 	busy     bool
 	lookedAt time.Time
+	every    time.Duration
+	stamp    time.Time // 上一次看的时候账号的目录是哪一份
 
 	// 只有看的那一路用，不用锁
 	accounts *accountBook
@@ -48,7 +51,7 @@ type Watcher struct {
 
 // NewWatcher collecting 是采集器收不收中间件的指标。关着时只认，不去连任何一个；numbers 为 nil 是没有接存监控数据的库
 func NewWatcher(numbers repository.MiddlewareRepository, redis repository.RedisInfoRepository, databases repository.DatabaseStatusRepository, accounts AccountsAt, collecting bool) *Watcher {
-	return &Watcher{numbers: numbers, redis: redis, databases: databases, accounts: openAccounts(accounts), collecting: collecting, now: time.Now}
+	return &Watcher{numbers: numbers, redis: redis, databases: databases, accounts: openAccounts(accounts), collecting: collecting, now: time.Now, every: lookEvery}
 }
 
 // Latest 最近一次看到的；还没有看过时是 nil
@@ -58,29 +61,34 @@ func (w *Watcher) Latest() *middleware.Report {
 	return w.latest
 }
 
-// Observe 到时候了就按这一批 Pod 再看一遍，不等它看完
+// Observe 到时候了、账号换了，就按这一批 Pod 再看一遍，不等它看完
 func (w *Watcher) Observe(pods []cluster.Pod) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if now := w.now(); w.busy || now.Sub(w.lookedAt) < lookEvery {
+	now, stamp := w.now(), w.accounts.stamp()
+	if w.busy || now.Sub(w.lookedAt) < w.every && stamp.Equal(w.stamp) {
 		return
-	} else {
-		w.busy, w.lookedAt = true, now
 	}
+	w.busy, w.lookedAt, w.stamp = true, now, stamp
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), lookTimeout)
 		defer cancel()
 		report := w.Look(ctx, pods)
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		w.latest, w.busy = report, false
+		w.latest, w.busy, w.every = report, false, lookEvery
+		if slices.ContainsFunc(report.Systems, func(s middleware.System) bool {
+			return slices.ContainsFunc(s.Instances, func(i middleware.Instance) bool { return i.State == middleware.StateAccountPending })
+		}) {
+			w.every = lookSoon
+		}
 	}()
 }
 
 // Look 看一遍
 func (w *Watcher) Look(ctx context.Context, pods []cluster.Pod) *middleware.Report {
 	all := find(pods)
-	w.accounts.read()
+	w.accounts.read(w.now())
 	for _, one := range all {
 		one.account = w.accounts.of(one)
 	}
@@ -257,8 +265,8 @@ func (w *Watcher) stateOf(one *found, samples []middleware.Sample, queryFailed b
 		return middleware.StateUnreachable
 	}
 	if one.LastSeenAt == nil || now.Sub(*one.LastSeenAt) > freshWithin {
-		if one.account != nil && w.accounts.changed(one.account) {
-			return middleware.StateNeedsRestart
+		if one.account != nil {
+			return w.accounts.withoutNumbers(one.account, now)
 		}
 		return middleware.StateNoData
 	}

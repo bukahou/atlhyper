@@ -253,6 +253,9 @@ spec:
               value: "true"
             - name: STATION_MIDDLEWARE_ACCOUNTS_DIR
               value: /middleware-accounts
+            # 采集器自己会重读那些账号：换了不用重启，页面上就不写那一步
+            - name: STATION_COLLECTOR_RELOADS_ACCOUNTS
+              value: "true"
             # 外部探测的结果发给同一个 Pod 里的采集器
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://127.0.0.1:4317

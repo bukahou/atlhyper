@@ -212,5 +212,5 @@ func worse(f model.MiddlewareFinding, than *aiops.MiddlewareFact) bool {
 // connectable 没有数、但答了话的：不是连不上
 var connectable = []string{
 	middleware.StateRefused, middleware.StateFull, middleware.StateNeedsPassword, middleware.StateNeedsAccount,
-	middleware.StateAccountRejected, middleware.StateAccountInvalid, middleware.StateNeedsRestart,
+	middleware.StateAccountRejected, middleware.StateAccountInvalid, middleware.StateNeedsRestart, middleware.StateAccountPending,
 }

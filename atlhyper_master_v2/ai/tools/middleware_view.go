@@ -127,6 +127,7 @@ var middlewareStateText = map[string]string{
 	middleware.StateAccountRejected:    "给了只读账号，它说用户名或密码不对，没有它自己的数",
 	middleware.StateAccountInvalid:     "给的只读账号写得不全或不能用，没有它自己的数",
 	middleware.StateNeedsRestart:       "只读账号放好了，Station 重启一次之后才有它自己的数",
+	middleware.StateAccountPending:     "只读账号刚放好，登录得上，正等第一个数",
 	middleware.StateNeedsAccount:       "要给一个只读账号才采得到，没有它自己的数",
 	middleware.StateNotRunning:         "Pod 没有在跑",
 	middleware.StateNoPort:             "容器没有声明端口，不知道往哪连",

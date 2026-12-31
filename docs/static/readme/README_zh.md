@@ -475,17 +475,13 @@ kubectl create secret generic atlhyper-middleware -n atlhyper \
 
 每一套用自己的 `--field-manager`，以后加第二套时第一套的几项还在。
 
-3. 重启 Station，它的采集器只在起来时读账号。过两三分钟就有数。
-
-```bash
-kubectl rollout restart statefulset/atlhyper-station -n atlhyper
-```
+放好就行，不用重启什么：两分钟左右就有数，别的数据不断。以后换账号也一样。
 
 - **看得到什么**：几句都只给看状态的权限，没有读表、读键的权限。`pg_monitor` 与 `PROCESS` 看得到别人正在执行的语句，AtlHyper 不收它们
 - **账号在哪**：只在那个 Secret 里，挂进 Station 的 Pod，Station 不需要读 Secret 的权限；不经过主控，不进数据库、接口与日志
-- **换密码**：在它里面改好之后，用新的密码再做一遍第 2、3 步。忘了改 Secret 时，原来有数的那一套会提醒一次
+- **换密码**：在它里面改好之后，用新的密码再做一遍第 2 步。忘了改 Secret 时，原来有数的那一套会提醒一次
 - **放错了**：命名空间或名字写错、还是占位的密码、头尾带了空格的，「中间件」页说得出是哪一份；放错的不影响 Station 起来
-- **不要了**：从 Secret 里去掉那几项（全都不要时 `kubectl delete secret atlhyper-middleware -n atlhyper`），重启 Station，再在它里面 `DROP USER`（Redis 是 `ACL DELUSER atlhyper`）。卸载 AtlHyper 不会删这个 Secret
+- **不要了**：从 Secret 里去掉那几项（全都不要时 `kubectl delete secret atlhyper-middleware -n atlhyper`），再在它里面 `DROP USER`（Redis 是 `ACL DELUSER atlhyper`）。卸载 AtlHyper 不会删这个 Secret
 
 ```bash
 kubectl patch secret atlhyper-middleware -n atlhyper --type=json -p '[

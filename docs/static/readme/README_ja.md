@@ -476,17 +476,13 @@ kubectl create secret generic atlhyper-middleware -n atlhyper \
 
 それぞれ自分の `--field-manager` を使うので、あとで 2 つ目を足しても 1 つ目は残ります。
 
-3. Station を再起動します。コレクターは起動時にだけアカウントを読みます。2〜3 分でデータが出ます。
-
-```bash
-kubectl rollout restart statefulset/atlhyper-station -n atlhyper
-```
+これで完了です。再起動は不要で、2 分ほどでデータが出ます。ほかのデータは途切れません。あとでアカウントを変えるときも同じです。
 
 - **見えるもの**：どの文も状態を見る権限だけで、テーブルやキーを読む権限はありません。`pg_monitor` と `PROCESS` では実行中の文が見えますが、AtlHyper は収集しません
 - **アカウントの置き場所**：その Secret の中だけです。Station の Pod にマウントされるので、Station に Secret を読む権限は要りません。Master、データベース、API、ログには渡りません
-- **パスワードの変更**：データベース側で変更したら、新しいパスワードで手順 2 と 3 をもう一度行います。Secret の更新を忘れると、それまでデータが出ていたものについて一度だけ通知します
+- **パスワードの変更**：データベース側で変更したら、新しいパスワードで手順 2 をもう一度行います。Secret の更新を忘れると、それまでデータが出ていたものについて一度だけ通知します
 - **書き間違い**：ネームスペースや名前の間違い、仮のパスワードのまま、前後の空白は「ミドルウェア」ページに出ます。間違っていても Station は起動します
-- **やめるとき**：Secret からその項目を消し（すべてやめるなら `kubectl delete secret atlhyper-middleware -n atlhyper`）、Station を再起動してから、データベースで `DROP USER` を実行します（Redis は `ACL DELUSER atlhyper`）。AtlHyper をアンインストールしてもこの Secret は残ります
+- **やめるとき**：Secret からその項目を消し（すべてやめるなら `kubectl delete secret atlhyper-middleware -n atlhyper`）、データベースで `DROP USER` を実行します（Redis は `ACL DELUSER atlhyper`）。AtlHyper をアンインストールしてもこの Secret は残ります
 
 ```bash
 kubectl patch secret atlhyper-middleware -n atlhyper --type=json -p '[

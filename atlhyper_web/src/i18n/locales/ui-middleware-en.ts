@@ -20,6 +20,7 @@ export const middlewareEn: typeof middlewareZh = {
     account_rejected: "The account was rejected: wrong username or password",
     account_invalid: "The account is incomplete, or still has the placeholder password",
     needs_restart: "The account is in place; restart the Station to start collecting",
+    account_pending: "The account works; waiting for the first reading, about a minute",
     needs_password: "Needs a password, so it has no data of its own",
     needs_account: "Needs a read-only account to show its own data",
     no_port: "The container declares no port, so there is nowhere to connect",
@@ -141,6 +142,7 @@ export const middlewareEn: typeof middlewareZh = {
     createRedis: "Run this once on every instance and replace {word} with a password of your own; unless it is also in its config file, it is gone after a restart. You can skip this and use the password it already has: leave out the username line in the next step.",
     put: "Put it in the Secret in the namespace of the Station, with the same password. If it only accepts encrypted connections, add {encrypted} to the command.",
     restart: "Restart the Station: it reads accounts only when it starts. This page has data two or three minutes later.",
+    noRestart: "That is all: nothing needs a restart, and this page has data in about two minutes.",
     problems: {
       no_username: "There is no username in it.",
       no_password: "There is no password in it.",

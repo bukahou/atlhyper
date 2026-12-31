@@ -54,14 +54,15 @@ const (
 	StateNotRunning      = "not_running"      // Pod 没有在跑
 	StateAccountRejected = "account_rejected" // 给了账号，对方说用户名或密码不对
 	StateAccountInvalid  = "account_invalid"  // 给的账号写得不全、不能用，哪里不对见 Instance.AccountProblem
-	StateNeedsRestart    = "needs_restart"    // 账号是 Station 起来之后才放好、改过的，重启一次才用得上
+	StateNeedsRestart    = "needs_restart"    // 账号是 Station 起来之后才放好、改过的，重启一次才用得上（采集器不会自己重读的旧写法，见 AccountPlace.Reloads）
+	StateAccountPending  = "account_pending"  // 账号刚放好、改过，登录得上，采集器正要去收第一次
 	StateNoPort          = "no_port"          // 容器没有声明端口，不知道往哪连
 	StateNotCollected    = "not_collected"    // 自动采集关着
 	StateUnknown         = "unknown"          // 这一次没查成：存监控数据的库查不了
 )
 
 // statesByWeight 从要紧到不要紧
-var statesByWeight = []string{StateUnreachable, StateFull, StateNotRunning, StateNoData, StateRefused, StateAccountRejected, StateAccountInvalid, StateNeedsRestart, StateNeedsPassword, StateNeedsAccount, StateNoPort, StateNotCollected, StateUnknown, StateOK}
+var statesByWeight = []string{StateUnreachable, StateFull, StateNotRunning, StateNoData, StateRefused, StateAccountRejected, StateAccountInvalid, StateNeedsRestart, StateAccountPending, StateNeedsPassword, StateNeedsAccount, StateNoPort, StateNotCollected, StateUnknown, StateOK}
 
 // States 全部的状态，从要紧到不要紧
 func States() []string { return slices.Clone(statesByWeight) }
@@ -96,6 +97,8 @@ type AccountPlace struct {
 	Secret    string `json:"secret"`
 	// Workload Station 归哪个 StatefulSet：账号放好之后要重启它
 	Workload string `json:"workload"`
+	// Reloads 采集器自己会重读账号，不用重启。以前的 Station 与以前的清单没有这一项
+	Reloads bool `json:"reloads,omitempty"`
 	// Unmatched 认得出是哪一套的写法、集群里却没有这一套：命名空间或名字写错了
 	Unmatched []string `json:"unmatched,omitempty"`
 	// Unrecognized 有几项的键认不出是哪一套

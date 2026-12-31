@@ -70,6 +70,7 @@ var middlewareStatuses = []ViewStatus{
 	{ToneUnknown, middleware.StateAccountRejected},
 	{ToneUnknown, middleware.StateAccountInvalid},
 	{ToneUnknown, middleware.StateNeedsRestart},
+	{ToneUnknown, middleware.StateAccountPending},
 	{ToneUnknown, middleware.StateNeedsPassword},
 	{ToneUnknown, middleware.StateNeedsAccount},
 	{ToneUnknown, middleware.StateNoPort},

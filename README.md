@@ -476,17 +476,13 @@ kubectl create secret generic atlhyper-middleware -n atlhyper \
 
 Each one has its own `--field-manager`, so adding a second one later keeps the first.
 
-3. Restart the Station: its Collector reads accounts only when it starts. The numbers are there two or three minutes later.
-
-```bash
-kubectl rollout restart statefulset/atlhyper-station -n atlhyper
-```
+Nothing needs a restart: the numbers are there in about two minutes, and other data keeps flowing. The same goes for changing an account later.
 
 - **What it can see**: only status; nothing above lets it read tables or keys. `pg_monitor` and `PROCESS` can see the statements others are running; AtlHyper does not collect them
 - **Where the account lives**: only in that Secret, mounted into the Station Pod, so the Station needs no permission to read Secrets. It never reaches the Master, a database, the API or a log
-- **Changing the password**: change it in the database, then repeat steps 2 and 3 with the new one. If you forget the Secret, you are told once about any that used to report
+- **Changing the password**: change it in the database, then repeat step 2 with the new one. If you forget the Secret, you are told once about any that used to report
 - **Mistakes**: a wrong namespace or name, a placeholder password or stray spaces are pointed out on the Middleware page; they never keep the Station from starting
-- **Removing it**: take the entries out of the Secret (or `kubectl delete secret atlhyper-middleware -n atlhyper` for all of them), restart the Station, then `DROP USER` in the database (`ACL DELUSER atlhyper` in Redis). Uninstalling AtlHyper leaves this Secret in place
+- **Removing it**: take the entries out of the Secret (or `kubectl delete secret atlhyper-middleware -n atlhyper` for all of them), then `DROP USER` in the database (`ACL DELUSER atlhyper` in Redis). Uninstalling AtlHyper leaves this Secret in place
 
 ```bash
 kubectl patch secret atlhyper-middleware -n atlhyper --type=json -p '[

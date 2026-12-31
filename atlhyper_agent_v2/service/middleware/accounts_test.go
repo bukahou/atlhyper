@@ -101,6 +101,52 @@ func TestLook_Accounts(t *testing.T) {
 	}
 }
 
+// 采集器自己会重读的：没有「要重启」。刚换的说正等第一个数，等久了还没有才说没有数；换的那一刻就看，不等满一分钟
+func TestLook_CollectorReloadsByItself(t *testing.T) {
+	const key = "postgresql.shop.db"
+	dir := t.TempDir()
+	database := pod("db-0", "db", "docker.io/library/postgres:17.2", "10.0.0.1", "", 5432, nil)
+	w := NewWatcher(fakeNumbers{}, fakeRedis{}, fakeDatabases{"10.0.0.1:5432": {State: middleware.StateOK}}, AccountsAt{Dir: dir, Reloads: true}, true)
+	at := testNow
+	w.now = func() time.Time { return at }
+	look := func(after time.Duration) string {
+		at = at.Add(after)
+		before := w.Latest()
+		w.Observe([]cluster.Pod{database})
+		for range 200 {
+			if r := w.Latest(); r != before {
+				if !r.Accounts.Reloads {
+					t.Error("没有说采集器自己会重读")
+				}
+				return stateOf(r, "postgresql/shop/db")
+			}
+			time.Sleep(time.Millisecond)
+		}
+		return "没有看"
+	}
+	if got := look(time.Minute); got != "needs_account|"+key+"|" {
+		t.Fatalf("没有给：%s", got)
+	}
+	if got := look(5 * time.Second); got != "没有看" {
+		t.Errorf("没有换过，5 秒之后又看了一遍：%s", got)
+	}
+	put(t, dir, account(key, fakePassword))
+	for i, step := range []struct {
+		after time.Duration
+		want  string
+	}{{time.Second, "account_pending||"}, {5 * time.Second, "没有看"}, {10 * time.Second, "account_pending||"}, {2 * time.Minute, "no_data||"}, {15 * time.Second, "没有看"}} {
+		if got := look(step.after); got != step.want {
+			t.Errorf("放好之后第 %d 次：%s，应当是 %s", i+1, got, step.want)
+		}
+	}
+	if err := os.Remove(filepath.Join(dir, key+".password")); err != nil {
+		t.Fatal(err)
+	}
+	if got := look(time.Second); !strings.HasPrefix(got, "account_invalid|") {
+		t.Errorf("少了密码：%s", got)
+	}
+}
+
 // 落后得多的连着多久：中间跟上过、问不到的从头算
 func TestLook_HowLongBehind(t *testing.T) {
 	dir := t.TempDir()

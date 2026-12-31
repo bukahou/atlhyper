@@ -5943,10 +5943,10 @@ export interface components {
              */
             tone: "ok" | "warn" | "crit" | "unknown";
             /**
-             * @description ok 有最近几分钟的数，没有事；其余都说明有什么事或为什么没有数（memory_full 到 evicting 的意思见 MiddlewareFinding）：only_in_traces 只从链路里看到，没有它自己的数；not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它（从来没有连上过的 tone 是 unknown，多半是网络策略不让连）；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；account_rejected 给了账号，它说用户名或密码不对；account_invalid 给的账号写得不全、不能用（哪里不对见 MiddlewareAccess 的 keys）；needs_restart 账号是 Station 起来之后才放好、改过的；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成
+             * @description ok 有最近几分钟的数，没有事；其余都说明有什么事或为什么没有数（memory_full 到 evicting 的意思见 MiddlewareFinding）：only_in_traces 只从链路里看到，没有它自己的数；not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它（从来没有连上过的 tone 是 unknown，多半是网络策略不让连）；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；account_rejected 给了账号，它说用户名或密码不对；account_invalid 给的账号写得不全、不能用（哪里不对见 MiddlewareAccess 的 keys）；needs_restart 账号是 Station 起来之后才放好、改过的；account_pending 账号刚放好、改过，登录得上，正等第一个数；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成
              * @enum {string}
              */
-            code: "not_running" | "link_down" | "stores_down" | "memory_full" | "connections_full" | "unreachable" | "stores_disconnected" | "connections_rejected" | "lagging" | "behind" | "account_stopped" | "low_space" | "replicas_missing" | "evicting" | "no_data" | "refused" | "account_rejected" | "account_invalid" | "needs_restart" | "needs_password" | "needs_account" | "no_port" | "not_collected" | "unknown" | "only_in_traces" | "ok";
+            code: "not_running" | "link_down" | "stores_down" | "memory_full" | "connections_full" | "unreachable" | "stores_disconnected" | "connections_rejected" | "lagging" | "behind" | "account_stopped" | "low_space" | "replicas_missing" | "evicting" | "no_data" | "refused" | "account_rejected" | "account_invalid" | "needs_restart" | "account_pending" | "needs_password" | "needs_account" | "no_port" | "not_collected" | "unknown" | "only_in_traces" | "ok";
         };
         /** @description 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个 */
         MiddlewareSystem: {

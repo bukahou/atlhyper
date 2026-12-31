@@ -30,6 +30,7 @@ export function AccessCard({ system: x }: { system: MiddlewareSystem }) {
             </li>
           ))}
         </ol>
+        {a.steps.length > 0 && !a.steps.some((step) => step.code === "restart") && <p>{s.noRestart}</p>}
       </CardBody>
     </Card>
   );

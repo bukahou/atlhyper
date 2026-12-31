@@ -20,6 +20,7 @@ export const middlewareZh = {
     account_rejected: "给的账号不对：用户名或密码被它拒绝了",
     account_invalid: "给的账号写得不全，或还是占位的密码",
     needs_restart: "账号放好了，重启 Station 之后才有数",
+    account_pending: "账号可以用，正等第一个数，一分钟左右",
     needs_password: "要密码，看不到它自己的数",
     needs_account: "要给一个只读账号，才看得到它自己的数",
     no_port: "容器没有声明端口，不知道往哪连",
@@ -143,6 +144,7 @@ export const middlewareZh = {
     createRedis: "每个实例都执行一次，{word} 换成你定的密码；没有写进它的配置文件的话，它重启之后要再执行一次。也可以不建，直接用现有的密码：下一步去掉 username 那一行。",
     put: "放进 Station 那个命名空间的 Secret，密码换成同一个。它只接受加密的连接时，命令里再加 {encrypted}。",
     restart: "重启 Station，它只在起来时读账号。过两三分钟这一页就有数了。",
+    noRestart: "放好就行，不用重启什么，两分钟左右这一页就有数了。",
     problems: {
       no_username: "放进去的没有用户名。",
       no_password: "放进去的没有密码。",

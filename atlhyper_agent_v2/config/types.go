@@ -80,6 +80,8 @@ type ClickHouseConfig struct {
 	ScrapeMiddleware bool `env:"STATION_SCRAPE_MIDDLEWARE" envDefault:"true"`
 	// MiddlewareAccountsDir 用户给的只读账号挂在哪，与生成采集器配置的那一步同一处；没有写是清单里没有挂
 	MiddlewareAccountsDir string `env:"STATION_MIDDLEWARE_ACCOUNTS_DIR"`
+	// CollectorReloadsAccounts 同一个 Pod 里的采集器自己会重读那些账号，由安装包告诉本程序；没有写的是以前的清单，账号换了要重启
+	CollectorReloadsAccounts bool `env:"STATION_COLLECTOR_RELOADS_ACCOUNTS" envDefault:"false"`
 	// NodeAgents 各台节点上装了往这里送节点指标的 Agent，由安装包告诉本程序：一直没收到时才说得出是送不到，而不是没有装
 	NodeAgents bool `env:"AGENT_NODE_AGENTS_INSTALLED" envDefault:"false"`
 	// Hold 新到的数据在 ClickHouse 的内存里留多久再写到盘上，0 = 不留。没有给时见 HoldInMemory

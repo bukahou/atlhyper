@@ -20,6 +20,7 @@ export const middlewareJa: typeof middlewareZh = {
     account_rejected: "用意したアカウントが違います（ユーザー名かパスワードが拒否されました）",
     account_invalid: "用意したアカウントの記載が足りないか、仮のパスワードのままです",
     needs_restart: "アカウントは用意済みです。Station を再起動するとデータが見えます",
+    account_pending: "アカウントは使えます。最初のデータを待っています（1 分ほど）",
     needs_password: "パスワードが必要なため、自身のデータは見えません",
     needs_account: "読み取り専用アカウントを用意すると自身のデータが見えます",
     no_port: "コンテナにポートの宣言がなく、接続先が分かりません",
@@ -141,6 +142,7 @@ export const middlewareJa: typeof middlewareZh = {
     createRedis: "すべてのインスタンスで一度ずつ実行し、{word} は決めたパスワードに置き換えてください。設定ファイルに書いていない場合、再起動後にもう一度必要です。作らずに今のパスワードを使うこともできます。その場合は次の手順で username の行を除いてください。",
     put: "Station のネームスペースの Secret に入れます。パスワードは同じものに置き換えてください。暗号化された接続しか受け付けない場合は、コマンドに {encrypted} を足します。",
     restart: "Station を再起動します。アカウントは起動時にだけ読まれます。2〜3 分でこのページにデータが出ます。",
+    noRestart: "これで完了です。再起動は不要で、2 分ほどでこのページにデータが出ます。",
     problems: {
       no_username: "ユーザー名が入っていません。",
       no_password: "パスワードが入っていません。",

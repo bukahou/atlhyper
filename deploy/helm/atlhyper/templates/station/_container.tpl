@@ -76,6 +76,9 @@ Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没�
     # 与采集器同一份：没收到数据时分得清是没有开、还是开了没抓到
     {{- include "atlhyper.scrapeEnv" . | nindent 4 }}
     {{- include "atlhyper.middlewareAccountsEnv" . | nindent 4 }}
+    # 采集器自己会重读那些账号：换了不用重启，页面上就不写那一步
+    - name: STATION_COLLECTOR_RELOADS_ACCOUNTS
+      value: "true"
     {{- if include "atlhyper.hasNodeExporter" . }}
     # 各台节点上的 Agent 会送节点指标来：5 分钟还一次都没收到，就说是送不到，不当成没有装
     - name: AGENT_NODE_AGENTS_INSTALLED
