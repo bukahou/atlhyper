@@ -39,6 +39,7 @@ import { paletteZh } from "./ui-palette-zh";
 import { notifyZh } from "./ui-notify-zh";
 import { aiZh } from "./ui-ai-zh";
 import { machinesZh } from "./ui-machines-zh";
+import { whoUsesZh } from "./ui-who-uses-zh";
 import { middlewareZh } from "./ui-middleware-zh";
 import { membersZh } from "./ui-members-zh";
 import { clustersZh } from "./ui-clusters-zh";
@@ -122,6 +123,7 @@ export const uiZh = {
   ai: aiZh,
   machines: machinesZh,
   middleware: middlewareZh,
+  whoUses: whoUsesZh,
   members: membersZh,
   tokenOnce: {
     warning: "令牌只显示这一次，关掉后就再也看不到了。请现在复制、存好。",

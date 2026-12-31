@@ -54,3 +54,14 @@
 .dk-r{position:relative;flex:none;width:92px} .dk-r svg{display:block;width:100%} .dk-r path{fill:none} .dk-r .ga-trk,.dk-r .ga-arc{stroke-width:11}
 .dk-r strong{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 18px/1.15 var(--f-ui)} .dk-r strong small{font:400 11px var(--f-ui);color:var(--fg3)}
 .dk dl{flex:1;min-width:0;max-width:340px;margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;font-size:12.5px} .dk dt{color:var(--fg3)} .dk dd{margin:0;text-align:right;overflow-wrap:anywhere} .dk dd.warn{color:var(--warn)} .dk dd.crit{color:var(--crit-ink)}
+/* 谁在用：三张排行，每行底下一条是谁的颜色；下面一整幅叠起来的 */
+.use{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-top:6px!important}
+.use-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:0 2px;font-size:12.5px;color:var(--fg3)} .use-hd h2{font:600 15px/1.5 var(--f-ui);color:var(--fg)}
+.ranks{grid-template-columns:repeat(3,minmax(0,1fr))} .use-stack{margin-top:5px}
+.use-rank > header{min-height:46px} .use-rank ol{display:grid;grid-template-columns:minmax(0,1fr);margin:3px 13px 10px;padding:0;list-style:none} .use-rank > p{margin:0;padding:8px 13px 14px;font-size:12.5px;color:var(--fg3)}
+.use-rank li{position:relative;display:flex;align-items:center;gap:10px;height:32px;font-size:13px;box-shadow:inset 0 -2px var(--hover)} .use-rank li.none,.use-rank li.use-more{box-shadow:none}
+.use-rank li > span{display:flex;align-items:center;gap:7px;flex:1;min-width:0} .use-rank li i{flex:none;width:8px;height:8px;border-radius:2px;background:var(--svc)}
+.use-rank li b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .use-rank li small{flex:none;max-width:45%;color:var(--fg3);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.use-rank li em{font:500 12.5px var(--f-mono);font-style:normal;white-space:nowrap} .use-rank li u{position:absolute;left:0;bottom:0;height:2px;border-radius:2px;background:var(--svc)}
+.use-stack .ar{fill:var(--svc);stroke:var(--surface);stroke-width:1;opacity:.78} .use-stack .ar-top{display:none}
+@media(max-width:1000px){.ranks{grid-template-columns:minmax(0,1fr)}}

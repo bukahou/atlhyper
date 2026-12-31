@@ -26,7 +26,7 @@ import { bitsRate, bytesRate, celsius, figureText, percent, type Figure } from "
 const PRESET_HOURS = { "15m": 1, "1h": 1, "24h": 24, "7d": 168 } as const;
 
 /** 顶栏的时间范围 → 历史接口的小时数（自定义范围按跨度取整，最多 7 天） */
-function rangeHours(range: UiRange): number {
+export function rangeHours(range: UiRange): number {
   if (range.kind === "preset") return PRESET_HOURS[range.preset];
   const hours = Math.ceil((Date.parse(range.to) - Date.parse(range.from)) / 3_600_000);
   return Math.min(Math.max(hours, 1), 168);

@@ -29,6 +29,8 @@ const PER_NODE: Record<string, string> = {
   "ui.environment.words.environment.apps_stranded.why": "同上：收这台节点上的应用发来的",
   "ui.environment.words.environment.windows.why": "同上：只装在 Linux 上",
   "ui.environment.words.environment.virtual.why": "同上",
+  "ui.whoUses.states.agent_old": "装在外面的机器上的那个",
+  "ui.whoUses.states.agent_old_node": "每台节点上的那个，跟着安装包升级",
   "ui.machines.install.what": "装在外面的机器上的那个：和节点上的一样，只采本机的",
   "ui.machines.install.run": "同上",
   "ui.machines.revoke.body": "同上",

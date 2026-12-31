@@ -4,7 +4,7 @@
  * 铺满一格的叠加面积图：坐标轴的字在图里。指着哪一刻由 SharedMoment 记着，同一页的几张一起画那条竖线；
  * 那一刻各层是多少写在格子的标题里（见 valueAt），不弹一块盖住图的提示。
  */
-import { useMemo, type PointerEvent, type ReactNode } from "react";
+import { useMemo, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import { areaGeometry } from "./area";
 import { MarkLine } from "./MarkLine";
@@ -16,6 +16,8 @@ import { useMeasuredWidth } from "./useMeasuredWidth";
 export interface AreaLayer {
   key: string;
   points: TimePoint[];
+  /** 颜色由哪个样式定；不给时按 key（lay-…） */
+  className?: string;
 }
 
 export interface AreaChartProps {
@@ -38,7 +40,7 @@ export interface AreaChartProps {
 
 export function AreaChart({ layers, lines, label, format, yMax, scale, span, band, refValue, marks = [], mergedMark, height = 132, empty }: AreaChartProps) {
   const [box, width] = useMeasuredWidth();
-  const { at, setAt } = useMoment();
+  const { at, setAt, hold } = useMoment();
   const [from, to] = [span?.from, span?.to];
   const [low, high] = [band?.low, band?.high];
   const g = useMemo(() => areaGeometry(layers.map((l) => l.points), width, height, {
@@ -47,15 +49,16 @@ export function AreaChart({ layers, lines, label, format, yMax, scale, span, ban
   }), [layers, lines, width, height, yMax, scale, from, to, low, high, refValue]);
   const withDate = seriesCrossesDays(g ? [Math.min(from ?? Infinity, g.times[0]), Math.max(to ?? -Infinity, g.times[g.times.length - 1])] : []);
   const x = g && at !== null ? g.xAt(at) : null;
-  const point = (e: PointerEvent<SVGSVGElement>) => g && setAt(g.times[nearestIndex(g.xs.map((v) => ({ x: v })), e.nativeEvent.offsetX)]);
+  const timeAt = (e: MouseEvent<SVGSVGElement>) => g!.times[nearestIndex(g!.xs.map((v) => ({ x: v })), e.nativeEvent.offsetX)];
+  const point = (e: PointerEvent<SVGSVGElement>) => setAt(timeAt(e));
   return (
     <div className="chart mg-area" ref={box} role="img" aria-label={label} style={{ minHeight: height }}>
       {!g ? (
         width > 0 && <div className="empty">{empty}</div>
       ) : (
-        <svg width={width} height={height} onPointerDown={point} onPointerMove={point} onPointerLeave={() => setAt(null)}>
+        <svg width={width} height={height} onPointerDown={point} onPointerMove={point} onPointerLeave={() => setAt(null)} onClick={hold && ((e) => hold(timeAt(e)))}>
           {g.band && <rect className="ar-band" x={0} y={g.band.top} width={width} height={Math.max(g.band.bottom - g.band.top, 1)} />}
-          {layers.map((l, i) => <path key={l.key} className={`ar lay-${l.key}`} d={g.areas[i]} />)}
+          {layers.map((l, i) => <path key={l.key} className={`ar ${l.className ?? `lay-${l.key}`}`} d={g.areas[i]} />)}
           <path className={`ar-top lay-${layers[layers.length - 1].key}`} d={g.top} />
           {g.lines.map((d, i) => d && <path key={lines![i].key} className={`ar-line ln-${lines![i].key}`} d={d} />)}
           {g.refY !== null && <line className="th" x1={0} x2={width} y1={g.refY} y2={g.refY} />}

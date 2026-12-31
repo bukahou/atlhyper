@@ -1,20 +1,25 @@
 "use client";
 
 /**
- * 一台不在 K8s 里的机器：标题（状态、大小、管理）、没有声音时与有要看的时的一句、与节点同一套的一排仪表与面积图、上面的应用与脚本、最近的错误日志、容器、机器自己的情况、没有声音的时候。
+ * 一台不在 K8s 里的机器：标题（状态、大小、管理）、没有声音时与有要看的时的一句、与节点同一套的一排仪表与面积图、谁在用、上面的应用与脚本、最近的错误日志、容器、机器自己的情况、没有声音的时候。
  * 地址里是名字（在一个集群里不重），先从当前集群的列表里认出是哪一台。
  */
 import { useParams, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useI18n } from "@/i18n/context";
+import { machineProgramsQuery } from "@/queries/machine-programs";
 import { machineHistoryQuery, machineQuery, machinesQuery } from "@/queries/machines";
 import { fill } from "@/ui/format/template";
 import { SharedMoment } from "@/ui/charts/shared-moment";
+import { useUiRange } from "@/ui/hooks/useUiRange";
 import { toPoints } from "@/ui/infra/chart-series";
-import { MachineCharts, useRangeHours } from "@/ui/infra/MachineCharts";
+import { MachineCharts, rangeHours } from "@/ui/infra/MachineCharts";
 import { MachineDisks } from "@/ui/infra/MachineDisks";
 import { MachineGauges } from "@/ui/infra/MachineGauges";
+import { programsSpan } from "@/ui/infra/usage/usage-view";
+import { WhoUses } from "@/ui/infra/usage/WhoUses";
 import { unreadTexts } from "@/ui/machines/collect-text";
 import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
@@ -43,8 +48,11 @@ export function MachinePage() {
   const list = useQuery(machinesQuery(clusterId));
   const listed = list.data?.machines.find((m) => m.name === name);
   const id = listed?.id ?? "";
+  const [range] = useUiRange();
+  const hours = rangeHours(range);
   const detail = useQuery(machineQuery(id));
-  const history = useQuery(machineHistoryQuery(id, useRangeHours()));
+  const history = useQuery(machineHistoryQuery(id, hours));
+  const programs = useQuery(machineProgramsQuery(id, programsSpan(range, hours), useCan()("programs.read")));
 
   if (!listed) {
     return (
@@ -71,8 +79,9 @@ export function MachinePage() {
       <ProgramNotes machine={machine} list={list.data} />
       {detail.data?.gauges && <MachineGauges gauges={detail.data.gauges} points={(key) => toPoints(history.data?.series[key])} nic={detail.data.node?.nic} />}
       <MachineDisks volumes={detail.data?.node?.volumes} />
-      <SharedMoment>
+      <SharedMoment hold>
         <MachineCharts history={history} absent={detail.data?.gauges?.absent} lacks={machine.lacks.measures} />
+        {machine.state !== "waiting" && <WhoUses query={programs} />}
       </SharedMoment>
       {!empty?.apps && <AppsCard query={detail} />}
       {!empty?.scripts && <ScriptsCard query={detail} />}
