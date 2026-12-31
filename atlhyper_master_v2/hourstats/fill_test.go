@@ -121,7 +121,7 @@ func TestAnswers_MissingHours(t *testing.T) {
 	}
 }
 
-// 晚到的数据、过了保留期的数据：下一次核对时按个数认出来，那几个小时重新算
+// 晚到的数据、过了保留期的数据：下一次核对时按个数认出来，那几个小时重新算（过期的只重算接口与调用，服务的留着原来的）
 func TestFill_RecountsChangedHours(t *testing.T) {
 	w := newWorld(testNow.Add(-7*24*time.Hour), testNow, 4)
 	s := newService(t, openDB(t), w, testNow)
@@ -130,6 +130,12 @@ func TestFill_RecountsChangedHours(t *testing.T) {
 	w.spans = append(w.spans, fakeSpan{at: late, service: "checkout", ns: "shop", op: "POST /pay", durNs: 5e6})
 	kept := w.spans[:0:0]
 	gone := testNow.Add(-6 * 24 * time.Hour)
+	before := w.requestsIn(testNow.Add(checkEvery))
+	for _, f := range w.spans { // 最前面不满一小时的那一段是现查的：ClickHouse 里过期了就没有
+		if from := testNow.Add(checkEvery - 7*24*time.Hour).Truncate(anchorStep); !f.client && !f.at.Before(from) && f.at.Before(ceilHour(from)) {
+			before--
+		}
+	}
 	for _, f := range w.spans {
 		if f.at.After(gone) {
 			kept = append(kept, f)
@@ -149,8 +155,15 @@ func TestFill_RecountsChangedHours(t *testing.T) {
 	if refilled != 3 { // 新定下来的一小时、晚到的那一小时、保留期切在中间的那一小时
 		t.Errorf("重新备了 %d 条", refilled)
 	}
-	if got, want := totalOf(ask[[]apm.APMService](t, s, traces(command.TraceListServices))), w.requestsIn(now); got != want {
-		t.Errorf("重新算之后：%d，应为 %d", got, want)
+	if got := totalOf(ask[[]apm.APMService](t, s, traces(command.TraceListServices))); got != before {
+		t.Errorf("重新算之后服务的请求 %d，应为 %d", got, before)
+	}
+	var calls int64
+	for _, o := range ask[[]apm.OperationStats](t, s, traces(command.TraceListOperations)) {
+		calls += int64(o.SpanCount)
+	}
+	if want := w.requestsIn(now); calls != want || want >= before {
+		t.Errorf("重新算之后接口的请求 %d，应为 %d", calls, want)
 	}
 }
 

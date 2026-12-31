@@ -37,8 +37,11 @@ type Service struct {
 	fill filler
 }
 
-// stored 一份存着的统计是照多少行算的
-type stored struct{ sourceRows int64 }
+// stored 一份存着的统计是哪一版取法、照多少行算的
+type stored struct {
+	scheme     int
+	sourceRows int64
+}
 
 // NewHourStatsService 创建按整点小时的统计；cmds 是真正下发指令的那一层
 func NewHourStatsService(repo database.HourStatsRepository, cmds CommandRunner, agents AgentLister) *Service {
@@ -107,11 +110,8 @@ func (s *Service) load(ctx context.Context) error {
 	return nil
 }
 
-// remember 记下存着的一行（调用方持有 s.mu）；旧取法的不算存着，会重新算
+// remember 记下存着的一行（调用方持有 s.mu）
 func (s *Service) remember(k database.HourStatsKey) {
-	if k.Scheme != schemeOf(k.Part) {
-		return
-	}
 	parts := s.index[k.ClusterID]
 	if parts == nil {
 		parts = map[string]map[int64]stored{}
@@ -120,15 +120,15 @@ func (s *Service) remember(k database.HourStatsKey) {
 	if parts[k.Part] == nil {
 		parts[k.Part] = map[int64]stored{}
 	}
-	parts[k.Part][k.Hour.Unix()] = stored{k.SourceRows}
+	parts[k.Part][k.Hour.Unix()] = stored{k.Scheme, k.SourceRows}
 }
 
-// lookup 一个集群的一份、一个整点存着没有
+// lookup 一个集群的一份、一个整点存着没有；旧取法的不算：ClickHouse 里还有的会重新算，过期了的不拿来合
 func (s *Service) lookup(clusterID, part string, hour int64) (stored, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, ok := s.index[clusterID][part][hour]
-	return st, ok
+	return st, ok && st.scheme == schemeOf(part)
 }
 
 func (s *Service) has(clusterID string, parts []string) func(hour int64) bool {
@@ -144,6 +144,9 @@ func (s *Service) has(clusterID string, parts []string) func(hour int64) bool {
 
 // save 存下几行并记进目录
 func (s *Service) save(ctx context.Context, rows []database.HourStatsRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
 	if err := s.repo.Save(ctx, rows); err != nil {
 		return fmt.Errorf("存按小时的统计: %w", err)
 	}

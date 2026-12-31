@@ -82,10 +82,10 @@ func (s *Service) check(ctx context.Context, clusterID string, sig signal, c *cl
 		n := counts[h.Unix()]
 		for _, part := range sig.parts {
 			st, stored := s.lookup(clusterID, part, h.Unix())
-			if stored && st.sourceRows == n {
+			if stored && st.sourceRows == n || s.frozen(clusterID, part, h.Unix(), n) {
 				continue
 			}
-			if sig.sparse && (n == 0 || h.Unix() == first && !stored) {
+			if sig.sparse && (n == 0 || h.Unix() == first && st.sourceRows == 0) {
 				continue
 			}
 			if n > 0 {
@@ -97,10 +97,8 @@ func (s *Service) check(ctx context.Context, clusterID string, sig signal, c *cl
 			empty = append(empty, rowOf(clusterID, part, h.Unix(), 0, nil, now))
 		}
 	}
-	if len(empty) > 0 {
-		if err := s.save(ctx, empty); err != nil {
-			return err
-		}
+	if err := s.save(ctx, empty); err != nil {
+		return err
 	}
 	c.checked[sig.name] = done
 	if len(done.need) > 0 {
@@ -130,7 +128,7 @@ func (s *Service) fillHours(ctx context.Context, clusterID string, sig signal, c
 	if err != nil {
 		return fmt.Errorf("压缩按小时的统计: %w", err)
 	}
-	if err := s.save(ctx, rows); err != nil {
+	if err := s.save(ctx, s.withoutFrozen(rows)); err != nil {
 		return err
 	}
 	for _, h := range hours {
