@@ -47,19 +47,28 @@ type PodSpec struct {
 
 // PodStatus Pod 状态
 type PodStatus struct {
-	Phase       string         `json:"phase"`
-	Ready       string         `json:"ready"`
-	Restarts    int32          `json:"restarts"`
-	QoSClass    string         `json:"qosClass,omitempty"`
-	PodIP       string         `json:"podIP,omitempty"`
-	PodIPs      []string       `json:"podIPs,omitempty"`
-	HostIP      string         `json:"hostIP,omitempty"`
-	Reason      string         `json:"reason,omitempty"`
-	Message     string         `json:"message,omitempty"`
-	Conditions  []PodCondition `json:"conditions,omitempty"`
-	CPUUsage    string         `json:"cpuUsage,omitempty"`
-	MemoryUsage string         `json:"memoryUsage,omitempty"`
+	Phase    string   `json:"phase"`
+	Ready    string   `json:"ready"`
+	Restarts int32    `json:"restarts"`
+	QoSClass string   `json:"qosClass,omitempty"`
+	PodIP    string   `json:"podIP,omitempty"`
+	PodIPs   []string `json:"podIPs,omitempty"`
+	HostIP   string   `json:"hostIP,omitempty"`
+	Reason   string   `json:"reason,omitempty"`
+	Message  string   `json:"message,omitempty"`
+	// StarvedResource 被节点赶走（Reason = PodReasonEvicted）是因为节点缺哪样：memory / ephemeral-storage / inodes / pids（kubelet 自己的叫法）；
+	// 不是因为节点缺（自己超过了上限）、认不出、旧版 Agent 时为空
+	StarvedResource string         `json:"starvedResource,omitempty"`
+	Conditions      []PodCondition `json:"conditions,omitempty"`
+	CPUUsage        string         `json:"cpuUsage,omitempty"`
+	MemoryUsage     string         `json:"memoryUsage,omitempty"`
 }
+
+// PodReasonEvicted 被节点赶走的 Pod 的原因（K8s 写在 Pod 自己身上的）：对象会一直留着，阶段是 Failed
+const PodReasonEvicted = "Evicted"
+
+// IsEvicted 是不是被节点赶走后留下的
+func (p *Pod) IsEvicted() bool { return p.IsFailed() && p.Status.Reason == PodReasonEvicted }
 
 // PodCondition Pod 状态条件
 type PodCondition struct {

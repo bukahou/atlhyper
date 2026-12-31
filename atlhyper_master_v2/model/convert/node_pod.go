@@ -10,14 +10,14 @@ import (
 )
 
 // NodePodRow 节点 Pod 表的一行：用量一列一个单位（CPU 毫核、内存 1024 进位），占上限与 Pod 清单同一个算法（PodUsage）
-func NodePodRow(src *cluster.Pod) model.NodePodRow {
+func NodePodRow(src *cluster.Pod, replaced ReplacedPods) model.NodePodRow {
 	pct := PodUsage(src)
 	return model.NodePodRow{
 		Name:         src.Summary.Name,
 		Namespace:    src.Summary.Namespace,
 		Phase:        src.Status.Phase,
-		StatusLevel:  PodStatusLevel(src),
-		StatusReason: failingContainerReason(src),
+		StatusLevel:  replaced.Level(src),
+		StatusReason: PodStatusReason(src),
 		Restarts:     src.Status.Restarts,
 		CPU:          model.NodePodUsage{Text: CPUMilliText(src.Status.CPUUsage), LimitPct: pct.CPULimitPct},
 		Memory:       model.NodePodUsage{Text: MemoryUsageText(src.Status.MemoryUsage), LimitPct: pct.MemoryLimitPct},

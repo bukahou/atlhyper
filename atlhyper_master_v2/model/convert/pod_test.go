@@ -28,7 +28,7 @@ func TestPodItem_FieldMapping(t *testing.T) {
 		Labels: map[string]string{"app": "web"},
 	}
 
-	result := PodItem(&src)
+	result := PodItem(&src, nil)
 
 	if result.Name != "web-abc-123" {
 		t.Errorf("Name: got %q, want %q", result.Name, "web-abc-123")
@@ -63,7 +63,7 @@ func TestPodItem_EmptyMetrics(t *testing.T) {
 	src := cluster.Pod{
 		Status: cluster.PodStatus{Phase: "Pending"},
 	}
-	result := PodItem(&src)
+	result := PodItem(&src, nil)
 	if result.CPUText != "-" {
 		t.Errorf("CPUText: got %q, want %q", result.CPUText, "-")
 	}
@@ -94,7 +94,7 @@ func TestPodItem_DeploymentInference(t *testing.T) {
 				Summary: cluster.PodSummary{OwnerKind: tt.ownerKind, OwnerName: tt.ownerName},
 				Labels:  tt.labels,
 			}
-			result := PodItem(&src)
+			result := PodItem(&src, nil)
 			if result.Deployment != tt.want {
 				t.Errorf("got %q, want %q", result.Deployment, tt.want)
 			}
@@ -103,7 +103,7 @@ func TestPodItem_DeploymentInference(t *testing.T) {
 }
 
 func TestPodItems_NilInput(t *testing.T) {
-	result := PodItems(nil)
+	result := PodItems(nil, nil)
 	if result == nil {
 		t.Error("should return non-nil empty slice")
 	}

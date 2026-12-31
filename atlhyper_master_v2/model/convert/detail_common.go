@@ -1,7 +1,8 @@
 package convert
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"strings"
 	"time"
 
@@ -73,34 +74,20 @@ func detailContainers(tpl *cluster.PodTemplate) []model.DetailContainer {
 	return out
 }
 
-// detailPods 工作负载下面的 Pod：不正常的在前（出错 → 有问题 → 其余），同档重启多的在前，再按名字
-func detailPods(pods []*cluster.Pod) []model.DetailPod {
-	out := make([]model.DetailPod, 0, len(pods))
-	for _, p := range pods {
+// detailPods 工作负载下面的 Pod：不正常的在前（出错 → 有问题 → 其余 → 被赶走、替它的已经在跑的），同档重启多的在前，再按名字
+func detailPods(pods []*cluster.Pod, replaced ReplacedPods) []model.DetailPod {
+	sorted := slices.Clone(pods)
+	slices.SortStableFunc(sorted, func(a, b *cluster.Pod) int {
+		return cmp.Or(cmp.Compare(replaced.Rank(a), replaced.Rank(b)), cmp.Compare(b.Status.Restarts, a.Status.Restarts), cmp.Compare(a.Summary.Name, b.Summary.Name))
+	})
+	out := make([]model.DetailPod, 0, len(sorted))
+	for _, p := range sorted {
 		out = append(out, model.DetailPod{
 			Name: p.Summary.Name, Namespace: p.Summary.Namespace, Node: p.Summary.NodeName,
-			StatusLevel: PodStatusLevel(p), StatusReason: failingContainerReason(p), Ready: p.IsReady(),
+			StatusLevel: replaced.Level(p), StatusReason: PodStatusReason(p), Ready: p.IsReady(),
 			Restarts: p.Status.Restarts, CreatedAt: p.Summary.CreatedAt.UTC().Format(timeFormat),
 		})
 	}
-	rank := func(l model.StatusLevel) int {
-		switch l {
-		case model.StatusError:
-			return 0
-		case model.StatusWarning:
-			return 1
-		}
-		return 2
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if ri, rj := rank(out[i].StatusLevel), rank(out[j].StatusLevel); ri != rj {
-			return ri < rj
-		}
-		if out[i].Restarts != out[j].Restarts {
-			return out[i].Restarts > out[j].Restarts
-		}
-		return out[i].Name < out[j].Name
-	})
 	return out
 }
 

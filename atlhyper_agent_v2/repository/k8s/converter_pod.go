@@ -103,6 +103,10 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 			}
 		}
 	}
+	starved := ""
+	if k8sPod.Status.Reason == cluster.PodReasonEvicted { // 容器留下的「Error」「ContainerStatusUnknown」只是被赶走的结果
+		reason, message, starved = k8sPod.Status.Reason, k8sPod.Status.Message, starvedResource(k8sPod.Status.Message)
+	}
 
 	pod := cluster.Pod{
 		// Summary
@@ -127,15 +131,16 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 
 		// Status
 		Status: cluster.PodStatus{
-			Phase:    string(k8sPod.Status.Phase),
-			Ready:    readyStr,
-			Restarts: totalRestarts,
-			QoSClass: string(k8sPod.Status.QOSClass),
-			PodIP:    k8sPod.Status.PodIP,
-			PodIPs:   podIPs,
-			HostIP:   k8sPod.Status.HostIP,
-			Reason:   reason,
-			Message:  message,
+			Phase:           string(k8sPod.Status.Phase),
+			Ready:           readyStr,
+			Restarts:        totalRestarts,
+			QoSClass:        string(k8sPod.Status.QOSClass),
+			PodIP:           k8sPod.Status.PodIP,
+			PodIPs:          podIPs,
+			HostIP:          k8sPod.Status.HostIP,
+			Reason:          reason,
+			Message:         message,
+			StarvedResource: starved,
 		},
 
 		// Labels & Annotations
