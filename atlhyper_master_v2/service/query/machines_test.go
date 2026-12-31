@@ -153,7 +153,7 @@ func TestGetMachine(t *testing.T) {
 	began, ended := machineNow.Add(-3*time.Hour), machineNow.Add(-2*time.Hour)
 	registry := &fakeRegistry{ready: true, machines: []machines.Machine{{ID: "1", ClusterID: "c1", Name: "ok", LastSeenAt: machineNow}},
 		silences: []database.MachineSilence{{StartedAt: machineNow.Add(-10 * time.Minute)}, {StartedAt: began, EndedAt: &ended}}}
-	q := NewMachineQuery(&machineStore{snap: &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{Machines: []metrics.NodeMetrics{reading("ok", 3, 28, 61)}}}, status: agentmodel.StatusOnline}, registry, "")
+	q := NewMachineQuery(&machineStore{snap: &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{Machines: []metrics.NodeMetrics{reading("ok", 3, 28, 61)}}}, status: agentmodel.StatusOnline}, MachineDeps{Registry: registry})
 	q.clock = func() time.Time { return machineNow }
 	d, err := q.GetMachine(context.Background(), "1")
 	if err != nil {

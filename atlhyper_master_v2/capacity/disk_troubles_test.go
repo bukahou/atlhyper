@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -105,5 +107,45 @@ func TestDiskTroubles_AlreadyTold(t *testing.T) {
 	s.snaps = fakeSnap{}
 	if got := over(); got != `"" false` {
 		t.Errorf("没有快照：%s", got)
+	}
+}
+
+type offlineCluster struct{}
+
+func (offlineCluster) ListAgents() ([]agentmodel.AgentInfo, error) {
+	return []agentmodel.AgentInfo{{ClusterID: "c1", Status: agentmodel.StatusOffline}}, nil
+}
+
+// 集群离线了：快照是旧的，不开新的，说过的也不当成好了
+func TestDiskTroubles_ClusterOffline(t *testing.T) {
+	s, _ := newTestService(&fakeAgent{fail: true}, nil)
+	s.snaps = fakeSnap{nodeWith(mounted("/dev/sda2", "/", tib, 40), mounted("/dev/sdb1", "/data", tib, 99))}
+	if got := troublesOf(s, nobodyTold); got != "node-1/data high" {
+		t.Fatalf("在线：%s", got)
+	}
+	s.clusters = offlineCluster{}
+	round := s.DiskTroubles(nobodyTold)
+	if _, known := round.Over(aiops.DetectorDiskFilling, "c1", "node-1/data"); len(round.All()) != 0 || known {
+		t.Errorf("离线：%+v，说得出怎样 = %v", round.All(), known)
+	}
+}
+
+// 盘没有了、过期的预测删掉之后，问它哪天满也不再用旧的
+func TestRefresh_DroppedDiskIsForgotten(t *testing.T) {
+	s, _ := newTestService(&fakeAgent{daily: &metrics.CapacityDaily{}}, nil)
+	ctx := context.Background()
+	const key = "node_data_disk:node-1:/old"
+	if err := s.save(ctx, "c1", kindForecast, key, today, model.CapacityForecastDetail{Item: model.CapacityForecast{Key: key, Kind: model.CapacityKindNodeDataDisk, Subject: model.CapacitySubject{Name: "node-1"}, Mount: "/old"},
+		History: []model.CapacityPoint{{Day: today.AddDate(0, 0, -12).Format(dayLayout), Value: 40}}}); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(s.knownDisks(ctx, "c1")); n != 1 {
+		t.Fatalf("存着 %d 块", n)
+	}
+	if err := s.Refresh(ctx, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(s.knownDisks(ctx, "c1")); n != 0 {
+		t.Errorf("删掉之后还记着 %d 块", n)
 	}
 }
