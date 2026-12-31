@@ -72,7 +72,7 @@ func TestOwnKubelet_StoredTheSameAsBefore(t *testing.T) {
 // 抓的间隔、抓哪几组、只留哪些，和原来的逐项相同；连的是本机，⛔ 不要 nodes/proxy 的那种登录方式
 func TestOwnKubelet_CollectsTheSame(t *testing.T) {
 	station, agent := sampleParams().layout(), kubeletParams().layout()
-	want := station.Receivers[receiverKubelet].(receiverCreator).Receivers["kubeletstats"].Config
+	want := station.Receivers[receiverKubelet].(receiverCreator).Receivers["kubeletstats"].Config.(kubeletStatsReceive)
 	want.Endpoint = "192.0.2.10:10250"
 	if got := agent.Receivers[receiverOwnKubelet].(kubeletStatsReceive); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("得到 %+v\n要   %+v", got, want)

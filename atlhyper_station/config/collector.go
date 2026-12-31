@@ -33,6 +33,8 @@ type collectorEnv struct {
 	ScrapeIngress     bool `env:"STATION_SCRAPE_INGRESS" envDefault:"true"`
 	ScrapeCiliumEnvoy bool `env:"STATION_SCRAPE_CILIUM_ENVOY" envDefault:"true"`
 	ScrapeCiliumDrops bool `env:"STATION_SCRAPE_CILIUM_DROPS" envDefault:"true"`
+	// 与壳用的是同一个变量（atlhyper_agent_v2/config）：采集器不收时，壳要说是关着的
+	ScrapeMiddleware bool `env:"STATION_SCRAPE_MIDDLEWARE" envDefault:"true"`
 }
 
 // LoadCollectorParams 从环境变量读出 Station 里那一个采集器的参数；缺了、写错的一次说全，都写着变量名
@@ -53,7 +55,7 @@ func LoadCollectorParams() (collectorconfig.StationParams, error) {
 		ClickHouse: collectorconfig.ClickHouseParams{
 			Address: address, Database: cfg.ClickHouse.Database, Retention: cfg.Retention, Username: cfg.ClickHouseUsername,
 		},
-		Scrape: collectorconfig.ScrapeParams{Kubelet: cfg.ScrapeKubelet, Ingress: cfg.ScrapeIngress, CiliumEnvoy: cfg.ScrapeCiliumEnvoy, CiliumDrops: cfg.ScrapeCiliumDrops},
+		Scrape: collectorconfig.ScrapeParams{Kubelet: cfg.ScrapeKubelet, Ingress: cfg.ScrapeIngress, CiliumEnvoy: cfg.ScrapeCiliumEnvoy, CiliumDrops: cfg.ScrapeCiliumDrops, Middleware: cfg.ScrapeMiddleware},
 		Memory: collectorconfig.MemoryParams{LimitMiB: cfg.MemoryLimitMiB, SpikeLimitMiB: cfg.MemorySpikeMiB},
 		Queue:  collectorconfig.QueueParams{Size: cfg.QueueSize, Consumers: cfg.QueueConsumers},
 	}, nil

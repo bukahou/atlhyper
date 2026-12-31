@@ -1,0 +1,122 @@
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 2.770878464e+09
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1.79686199426e+09
+# HELP tidb_server_connections Number of connections.
+# TYPE tidb_server_connections gauge
+tidb_server_connections{resource_group="default"} 14
+# HELP tidb_server_execute_error_total Counter of execute errors.
+# TYPE tidb_server_execute_error_total counter
+tidb_server_execute_error_total{db="",resource_group="default",type="ddl:1091"} 6
+tidb_server_execute_error_total{db="",resource_group="default",type="executor:1213"} 157
+tidb_server_execute_error_total{db="",resource_group="default",type="expression:1267"} 2
+tidb_server_execute_error_total{db="",resource_group="default",type="kv:1062"} 4151
+tidb_server_execute_error_total{db="",resource_group="default",type="parser:1064"} 15
+tidb_server_execute_error_total{db="",resource_group="default",type="parser:1115"} 12
+tidb_server_execute_error_total{db="",resource_group="default",type="planner:1044"} 2
+tidb_server_execute_error_total{db="",resource_group="default",type="planner:1054"} 5404
+tidb_server_execute_error_total{db="",resource_group="default",type="planner:1142"} 42
+tidb_server_execute_error_total{db="",resource_group="default",type="planner:1227"} 2
+tidb_server_execute_error_total{db="",resource_group="default",type="planner:1288"} 2
+tidb_server_execute_error_total{db="",resource_group="default",type="planner:8121"} 12
+tidb_server_execute_error_total{db="",resource_group="default",type="schema:1007"} 1
+tidb_server_execute_error_total{db="",resource_group="default",type="schema:1050"} 2
+tidb_server_execute_error_total{db="",resource_group="default",type="schema:1051"} 2
+tidb_server_execute_error_total{db="",resource_group="default",type="schema:1060"} 3
+tidb_server_execute_error_total{db="",resource_group="default",type="schema:1146"} 158
+tidb_server_execute_error_total{db="",resource_group="default",type="table:1048"} 1
+tidb_server_execute_error_total{db="",resource_group="default",type="table:1364"} 4
+tidb_server_execute_error_total{db="",resource_group="default",type="types:1264"} 1
+tidb_server_execute_error_total{db="",resource_group="default",type="types:1406"} 35
+tidb_server_execute_error_total{db="",resource_group="default",type="types:1690"} 20
+tidb_server_execute_error_total{db="",resource_group="default",type="unknown"} 29
+tidb_server_execute_error_total{db="",resource_group="default",type="variable:1193"} 25
+# HELP tidb_server_handle_query_duration_seconds Bucketed histogram of processing time (s) of handled queries.
+# TYPE tidb_server_handle_query_duration_seconds histogram
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="AlterTable"} 0.000113368
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="AlterTable"} 11
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="AnalyzeTable"} 2.531839613
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="AnalyzeTable"} 3
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Begin"} 2438.572738841125
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Begin"} 1.582904e+06
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Commit"} 7434.837648129787
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Commit"} 1.617853e+06
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="CreateDatabase"} 0.013016581999999995
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="CreateDatabase"} 1001
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="CreateTable"} 0.006396373999999998
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="CreateTable"} 477
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="CreateUser"} 0.705391448
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="CreateUser"} 29
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="CreateView"} 0.000274452
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="CreateView"} 21
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Delete"} 1189.7683812640369
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Delete"} 287564
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="DropDatabase"} 0.04924072300000003
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="DropDatabase"} 3877
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="DropTable"} 0.0033364199999999997
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="DropTable"} 238
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="DropView"} 4.961e-06
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="DropView"} 1
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="ExplainAnalyzeSQL"} 0.15531878100000002
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="ExplainAnalyzeSQL"} 12
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="ExplainSQL"} 0.011782669999999997
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="ExplainSQL"} 10
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Grant"} 5.306303194999999
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Grant"} 245
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Insert"} 4167.641016192427
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Insert"} 927529
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Replace"} 8.575063463999994
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Replace"} 1345
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Revoke"} 0.122578625
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Revoke"} 5
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Rollback"} 10.59232605100002
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Rollback"} 6568
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Select"} 40048.9100361921
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Select"} 1.2039808e+07
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Set"} 131.57704952299886
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Set"} 520115
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Show"} 2.229194711
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Show"} 603
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Update"} 8787.490870259311
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Update"} 2.846806e+06
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="Use"} 0.3483584859999998
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="Use"} 1479
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="general"} 5737.235110162137
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="general"} 7.651136e+06
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="internal"} 61489.47219625614
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="internal"} 1.0880486e+07
+tidb_server_handle_query_duration_seconds_sum{db="",resource_group="default",sql_type="other"} 130.19054270100008
+tidb_server_handle_query_duration_seconds_count{db="",resource_group="default",sql_type="other"} 7650
+# HELP tidb_server_info Indicate the tidb server info, and the value is the start timestamp (s).
+# TYPE tidb_server_info gauge
+tidb_server_info{hash="dc2548aac79a712265e831cff2a3a896bc0a5a38",version="v8.5.3"} 1.796861997e+09
+# HELP tidb_server_query_total Counter of queries.
+# TYPE tidb_server_query_total counter
+tidb_server_query_total{resource_group="default",result="Error",type="FieldList"} 0
+tidb_server_query_total{resource_group="default",result="Error",type="InitDB"} 0
+tidb_server_query_total{resource_group="default",result="Error",type="Ping"} 0
+tidb_server_query_total{resource_group="default",result="Error",type="Query"} 5526
+tidb_server_query_total{resource_group="default",result="Error",type="Quit"} 0
+tidb_server_query_total{resource_group="default",result="Error",type="SetOption"} 0
+tidb_server_query_total{resource_group="default",result="Error",type="Sleep"} 0
+tidb_server_query_total{resource_group="default",result="Error",type="StmtClose"} 0
+tidb_server_query_total{resource_group="default",result="Error",type="StmtExecute"} 4384
+tidb_server_query_total{resource_group="default",result="Error",type="StmtFetch"} 0
+tidb_server_query_total{resource_group="default",result="Error",type="StmtPrepare"} 163
+tidb_server_query_total{resource_group="default",result="Error",type="StmtReset"} 0
+tidb_server_query_total{resource_group="default",result="Error",type="StmtSendLongData"} 0
+tidb_server_query_total{resource_group="default",result="OK",type="FieldList"} 0
+tidb_server_query_total{resource_group="default",result="OK",type="InitDB"} 38
+tidb_server_query_total{resource_group="default",result="OK",type="Ping"} 204827
+tidb_server_query_total{resource_group="default",result="OK",type="Query"} 4.295028e+06
+tidb_server_query_total{resource_group="default",result="OK",type="Quit"} 86240
+tidb_server_query_total{resource_group="default",result="OK",type="SetOption"} 0
+tidb_server_query_total{resource_group="default",result="OK",type="Sleep"} 0
+tidb_server_query_total{resource_group="default",result="OK",type="StmtClose"} 7.634947e+06
+tidb_server_query_total{resource_group="default",result="OK",type="StmtExecute"} 7.630829e+06
+tidb_server_query_total{resource_group="default",result="OK",type="StmtFetch"} 0
+tidb_server_query_total{resource_group="default",result="OK",type="StmtPrepare"} 7.635308e+06
+tidb_server_query_total{resource_group="default",result="OK",type="StmtReset"} 0
+tidb_server_query_total{resource_group="default",result="OK",type="StmtSendLongData"} 0
