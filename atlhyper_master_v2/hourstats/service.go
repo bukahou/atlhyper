@@ -31,8 +31,8 @@ type Service struct {
 
 	mu    sync.Mutex
 	index map[string]map[string]map[int64]stored // 集群 → 哪一份 → 整点 → 存着的
-	// unsupported 哪些集群的 Agent 不认按小时的查询，到什么时候再问
-	unsupported map[string]time.Time
+	// unsupported 哪个集群的 Agent 不认哪一组按小时的查询，到什么时候再问
+	unsupported map[asker]time.Time
 
 	fill filler
 }
@@ -42,7 +42,7 @@ type stored struct{ sourceRows int64 }
 
 // NewHourStatsService 创建按整点小时的统计；cmds 是真正下发指令的那一层
 func NewHourStatsService(repo database.HourStatsRepository, cmds CommandRunner, agents AgentLister) *Service {
-	s := &Service{cmds: cmds, agents: agents, repo: repo, now: time.Now, index: map[string]map[string]map[int64]stored{}, unsupported: map[string]time.Time{}}
+	s := &Service{cmds: cmds, agents: agents, repo: repo, now: time.Now, index: map[string]map[string]map[int64]stored{}, unsupported: map[asker]time.Time{}}
 	s.live = agentquery.NewAgentQueryRunner(counted{s})
 	s.fill = newFiller()
 	return s
@@ -175,21 +175,25 @@ func (s *Service) DeleteBefore(ctx context.Context, before time.Time) (int64, er
 	return n, nil
 }
 
-// supports 这个集群的 Agent 认不认按小时的查询（没问过的当认得）
-func (s *Service) supports(clusterID string) bool {
+// asker 向哪个集群问哪一组
+type asker struct{ clusterID, group string }
+
+// supports 这个集群的 Agent 认不认这一组按小时的查询（没问过的当认得）
+func (s *Service) supports(clusterID, group string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return !s.now().Before(s.unsupported[clusterID])
+	return !s.now().Before(s.unsupported[asker{clusterID, group}])
 }
 
-func (s *Service) markUnsupported(clusterID string) {
+func (s *Service) markUnsupported(clusterID, group string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.now().Before(s.unsupported[clusterID]) {
+	who := asker{clusterID, group}
+	if s.now().Before(s.unsupported[who]) {
 		return
 	}
-	if s.unsupported[clusterID].IsZero() {
-		log.Info("Station 或 v3 的 Agent 版本较旧，不认按小时的统计，长时间范围照旧整段现查", "cluster", clusterID)
+	if s.unsupported[who].IsZero() {
+		log.Info("Station 或 v3 的 Agent 不认这一组按小时的统计（多半版本较旧）", "cluster", clusterID, "what", group, "effect", unsupportedMeans[group])
 	}
-	s.unsupported[clusterID] = s.now().Add(unsupportedFor)
+	s.unsupported[who] = s.now().Add(unsupportedFor)
 }

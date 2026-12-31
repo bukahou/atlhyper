@@ -207,7 +207,7 @@ func TestAgentFails(t *testing.T) {
 		if !s.fillCluster(context.Background(), "c1") {
 			t.Fatal("到点了没有再试")
 		}
-		wait := s.fill.clusters["c1"].retryAt.Sub(now)
+		wait := s.fill.clusters["c1"].pauses[groupRequests].retryAt.Sub(now)
 		waits = append(waits, wait)
 		if now = now.Add(wait - time.Second); s.fillCluster(context.Background(), "c1") {
 			t.Fatal("没到点就试了")

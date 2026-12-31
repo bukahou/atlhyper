@@ -23,14 +23,19 @@ type world struct {
 	mu    sync.Mutex
 	spans []fakeSpan
 	logs  []fakeLog
+	// readings / visits 机器与网址的读数（见 history_world_test.go）；都没有时当作只管链路与日志的情形
+	readings []fakeReading
+	visits   []fakeVisit
 
 	// perHour 整段现查时每扫一小时的数据要多久；按小时的查询同一个价
 	perHour time.Duration
 	// refuse 按小时的查询回这个失败类别（旧版 Agent、出错）；空 = 照常
 	refuse string
-	asked  []*model.CreateCommandRequest
-	inside int // 正在做的条数
-	most   int
+	// refuseHistory 只有机器与网址的那两类回这个
+	refuseHistory string
+	asked         []*model.CreateCommandRequest
+	inside        int // 正在做的条数
+	most          int
 }
 
 type fakeSpan struct {
@@ -106,6 +111,9 @@ func (w *world) ExecuteCommandSync(ctx context.Context, req *model.CreateCommand
 	w.inside++
 	w.most = max(w.most, w.inside)
 	refuse := w.refuse
+	if req.Action == command.ActionQueryMetrics && refuse == "" {
+		refuse = w.refuseHistory
+	}
 	w.mu.Unlock()
 	defer func() { w.mu.Lock(); w.inside--; w.mu.Unlock() }()
 
@@ -125,9 +133,12 @@ func (w *world) ExecuteCommandSync(ctx context.Context, req *model.CreateCommand
 			}
 		}
 		w.mu.Lock()
-		if req.Action == command.ActionQueryLogs {
+		switch req.Action {
+		case command.ActionQueryLogs:
 			out = w.logHours(p)
-		} else {
+		case command.ActionQueryMetrics:
+			out = w.historyHours(p)
+		default:
 			out = w.traceHours(p)
 		}
 		w.mu.Unlock()

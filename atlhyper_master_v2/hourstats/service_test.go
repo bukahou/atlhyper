@@ -37,6 +37,9 @@ func newService(t testing.TB, db *database.DB, w *world, now time.Time) *Service
 	if err := s.load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	if w.readings == nil {
+		s.unsupported[asker{"c1", groupHistory}] = now.Add(10 * 365 * 24 * time.Hour)
+	}
 	return s
 }
 

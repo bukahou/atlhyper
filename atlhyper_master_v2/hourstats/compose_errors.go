@@ -38,7 +38,7 @@ func (s *Service) errorGroups(ctx context.Context, req *model.CreateCommandReque
 		err error
 	}
 	counts := make(chan gatherResult, 1)
-	if gaps, covered := q.uncovered(s.has(req.ClusterID, q.parts)); !covered || !affordable(gaps) || !s.supports(req.ClusterID) {
+	if gaps, covered := q.uncovered(s.has(req.ClusterID, q.parts)); !covered || !affordable(gaps) || !s.supports(req.ClusterID, groupRequests) {
 		return nil, nil, false
 	}
 	go func() {

@@ -20,6 +20,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/history"
 	logmodel "AtlHyper/model_v3/log"
 )
 
@@ -29,10 +30,11 @@ var errUseDirect = errors.New("按小时的统计不够用")
 // liveTTL 现查的那几段留多久：一页同时来的几个查询用同一份
 const liveTTL = 30 * time.Second
 
-// hourPayload 一份存着的内容：链路的与日志的只有一个有值
+// hourPayload 一份存着的内容：链路的、日志的、机器与网址的只有一个有值
 type hourPayload struct {
-	Traces *apm.HourStats      `json:"traces,omitempty"`
-	Logs   *logmodel.HourStats `json:"logs,omitempty"`
+	Traces  *apm.HourStats      `json:"traces,omitempty"`
+	Logs    *logmodel.HourStats `json:"logs,omitempty"`
+	History *history.HourStats  `json:"history,omitempty"`
 }
 
 // gathered 一次查询凑齐的各份（存着的与现查的不分）
@@ -52,7 +54,7 @@ func (g *gathered) add(p hourPayload) {
 
 // gather 凑齐 q 要的各份；凑不齐时为 errUseDirect
 func (s *Service) gather(ctx context.Context, req *model.CreateCommandRequest, timeout time.Duration, q *question) (*gathered, error) {
-	if !s.supports(req.ClusterID) {
+	if !s.supports(req.ClusterID, groupRequests) {
 		return nil, errUseDirect
 	}
 	gaps, ok := q.uncovered(s.has(req.ClusterID, q.parts))
@@ -162,7 +164,7 @@ func (s *Service) askLive(ctx context.Context, g *errgroup.Group, req *model.Cre
 func (s *Service) liveFailed(clusterID, code string) error {
 	switch code {
 	case command.CodeInvalidParams:
-		s.markUnsupported(clusterID)
+		s.markUnsupported(clusterID, groupRequests)
 	case command.CodeTimeout:
 		return fmt.Errorf("现查没存下的几段: %w", context.DeadlineExceeded)
 	}
@@ -172,9 +174,12 @@ func (s *Service) liveFailed(clusterID, code string) error {
 // hourParams 按小时的查询参数
 func hourParams(action string, parts []string, ranges []command.HourRange, background bool) command.QueryParams {
 	p := command.HourStatsParams{Parts: parts, Ranges: ranges, Background: background}
-	if action == command.ActionQueryLogs {
+	switch action {
+	case command.ActionQueryLogs:
 		p.Parts = logPartsFor(parts)
 		return command.QueryLogsParams{SubAction: command.LogsHourStats, HourStatsParams: p}
+	case command.ActionQueryMetrics:
+		return command.QueryMetricsParams{SubAction: command.MetricsHourStats, HourStatsParams: p}
 	}
 	return command.QueryTracesParams{SubAction: command.TraceHourStats, HourStatsParams: p}
 }
@@ -209,13 +214,20 @@ var (
 func decodeAnswer(action string, raw []byte) (hourPayload, error) {
 	var p hourPayload
 	scheme, want, cut := 0, 0, false
-	if action == command.ActionQueryLogs {
+	switch action {
+	case command.ActionQueryLogs:
 		p.Logs = &logmodel.HourStats{}
 		if err := json.Unmarshal(raw, p.Logs); err != nil {
 			return p, err
 		}
 		scheme, want, cut = p.Logs.Scheme, logmodel.HourStatsScheme, p.Logs.Truncated
-	} else {
+	case command.ActionQueryMetrics:
+		p.History = &history.HourStats{}
+		if err := json.Unmarshal(raw, p.History); err != nil {
+			return p, err
+		}
+		scheme, want, cut = p.History.Scheme, history.Scheme, p.History.Truncated
+	default:
 		p.Traces = &apm.HourStats{}
 		if err := json.Unmarshal(raw, p.Traces); err != nil {
 			return p, err

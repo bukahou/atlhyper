@@ -12,9 +12,6 @@ import (
 	"time"
 
 	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
 )
 
 const (
@@ -40,18 +37,6 @@ const (
 	maxBackoff = 30 * time.Minute
 )
 
-// signal 一类数据：用哪个指令查、存成哪几份、数个数的那份叫什么
-type signal struct {
-	action string
-	parts  []string
-	counts string
-}
-
-var signals = []signal{
-	{command.ActionQueryTraces, traceParts, apm.HourPartCounts},
-	{command.ActionQueryLogs, []string{partLogs}, logmodel.HourPartCounts},
-}
-
 // filler 后台那一个循环的状态（只有它自己用，不加锁；stop 除外）
 type filler struct {
 	clusters map[string]*clusterFill
@@ -66,10 +51,23 @@ func newFiller() filler {
 
 // clusterFill 一个集群备到哪了
 type clusterFill struct {
-	checked map[string]*check // 指令 → 最近一次核对
+	checked map[string]*check // 哪一类 → 最近一次核对
+	pauses  map[string]*pause // 哪一组 → 备不成时隔多久再试
+	single  map[string]bool   // 哪一类一次几小时时行数到过上限：改成一小时一条
+}
+
+func newClusterFill() *clusterFill {
+	c := &clusterFill{checked: map[string]*check{}, pauses: map[string]*pause{}, single: map[string]bool{}}
+	for _, sig := range signals {
+		c.pauses[sig.group] = &pause{}
+	}
+	return c
+}
+
+// pause 一组备不成时隔一会儿再试，越隔越久
+type pause struct {
 	retryAt time.Time
 	backoff time.Duration
-	single  bool // 一次几小时时行数到过上限：改成一小时一条
 }
 
 // check 按个数核对的结果
@@ -162,49 +160,50 @@ func (s *Service) fillCluster(ctx context.Context, clusterID string) bool {
 	now := s.now()
 	c := s.fill.clusters[clusterID]
 	if c == nil {
-		c = &clusterFill{checked: map[string]*check{}}
+		c = newClusterFill()
 		s.fill.clusters[clusterID] = c
-	}
-	if now.Before(c.retryAt) || !s.supports(clusterID) {
-		return false
 	}
 	settled := now.Add(-settleDelay).Truncate(time.Hour)
 	for _, sig := range signals {
-		done := c.checked[sig.action]
+		paused := c.pauses[sig.group]
+		if now.Before(paused.retryAt) || !s.supports(clusterID, sig.group) {
+			continue
+		}
+		done := c.checked[sig.name]
 		var err error
 		switch {
 		case done == nil || now.Sub(done.at) >= checkEvery:
 			err = s.check(ctx, clusterID, sig, c, now, settled)
 		default:
-			hours := done.next(settled, c.chunk())
+			hours := done.next(settled, c.chunk(sig))
 			if len(hours) == 0 {
 				if !done.ready {
 					done.ready = true
-					log.Info("按小时的统计备齐了", "cluster", clusterID, "query", sig.action)
+					log.Info("按小时的统计备齐了", "cluster", clusterID, "what", sig.name)
 				}
 				continue
 			}
 			err = s.fillHours(ctx, clusterID, sig, c, done, hours)
 		}
 		if err != nil {
-			s.backOff(clusterID, sig, c, now, err)
+			paused.backOff(now)
+			log.Warn("备按小时的统计失败，过一会儿再试", "cluster", clusterID, "what", sig.name, "after", paused.backoff.String(), "err", err)
 		} else {
-			c.backoff = 0
+			paused.backoff = 0
 		}
 		return true
 	}
 	return false
 }
 
-func (c *clusterFill) chunk() int {
-	if c.single {
+func (c *clusterFill) chunk(sig signal) int {
+	if c.single[sig.name] {
 		return 1
 	}
 	return fillChunk
 }
 
-func (s *Service) backOff(clusterID string, sig signal, c *clusterFill, now time.Time, err error) {
-	c.backoff = min(max(time.Minute, 2*c.backoff), maxBackoff)
-	c.retryAt = now.Add(c.backoff)
-	log.Warn("备按小时的统计失败，过一会儿再试", "cluster", clusterID, "query", sig.action, "after", c.backoff.String(), "err", err)
+func (p *pause) backOff(now time.Time) {
+	p.backoff = min(max(time.Minute, 2*p.backoff), maxBackoff)
+	p.retryAt = now.Add(p.backoff)
 }
