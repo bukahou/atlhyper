@@ -169,7 +169,7 @@ export const infraData = {
       drops: { tone: "ok", lines: [{ code: "platform.drops.ok", params: {} }] },
     },
   },
-  "GET /api/v2/node-metrics/{name}/history": ({ params: p }) => ({ nodeName: p.name, start: ago(HOUR), end: NOW, nicDrops: p.name === "node-2" ? [{ at: ago(20 * MINUTE), nic: "eth0", times: 1 }] : [], data: machineCurves({ cpu: [48, 6], memory: [86, 2], disk: 54, diskIO: 3500000, network: 6300000, temp: 58 }) }),
+  "GET /api/v2/node-metrics/{name}/history": ({ params: p }) => ({ nodeName: p.name, start: ago(HOUR), end: NOW, source: "live", nicDrops: p.name === "node-2" ? [{ at: ago(20 * MINUTE), nic: "eth0", times: 1 }] : [], data: machineCurves({ cpu: [48, 6], memory: [86, 2], disk: 54, diskIO: 3500000, network: 6300000, temp: 58 }) }),
   "GET /api/v2/pods/on-node": {
     message: "ok", collection,
     data: { sort: "memory", pods: [podRow("orders-db-0", "data", "412m", 41.2, "1023.99 MiB", 92.4), podRow(PROBLEM_POD, "shop", "95m", 9.5, "366.42 MiB", 71.4, 4), podRow("recommendation-engine-worker-66f7d9c8d4-4zv8k", "shop", "1.2", 100, "3.4 GiB", 100), podRow("kube-proxy-8xk2p", "kube-system", "4m", null, "38.1 MiB", null)], finished: [{ ...podRow("nightly-report-29500000-w4c7z", "batch", "", null, "", null), phase: "Succeeded" }] },

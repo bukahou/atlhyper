@@ -121,7 +121,7 @@ export const machinesData = {
   "POST /api/v2/machines/{id}/logs/query": ({ body }) => machineLogs((body as Schemas["MachineLogQuery"]).offset ? { logs: logEntries.slice(0, 1), nextOffset: null, points: [], origins: [] } : {}),
   "GET /api/v2/machines/{id}/programs": machinePrograms.machine,
   "GET /api/v2/machines/{id}/history": ({ params }) => ({
-    nodeName: params.id.replace("m-", "machine/"), start: ago(HOUR), end: NOW, nicDrops: [],
+    nodeName: params.id.replace("m-", "machine/"), start: ago(HOUR), end: NOW, source: "live", nicDrops: [],
     data: machineCurves({ cpu: [12, 4], memory: [38, 1], disk: 61, diskIO: 90000, network: 150000 }),
   }),
 } satisfies Handlers;
