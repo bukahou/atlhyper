@@ -13,11 +13,13 @@ import (
 
 // gateJob 流水线里的一个 job，只读这里要核对的几样
 type gateJob struct {
-	If     string         `json:"if"`
-	RunsOn string         `json:"runs-on"`
-	Uses   string         `json:"uses"`
-	Needs  any            `json:"needs"`
-	With   map[string]any `json:"with"`
+	If     string `json:"if"`
+	RunsOn string `json:"runs-on"`
+	Uses   string `json:"uses"`
+	Needs  any    `json:"needs"`
+	// Outputs 交给后面的任务的
+	Outputs map[string]string `json:"outputs"`
+	With    map[string]any    `json:"with"`
 	// Permissions 没有写时跟着调用方的
 	Permissions map[string]string `json:"permissions"`
 	Strategy    struct {
@@ -30,6 +32,9 @@ type gateJob struct {
 		With map[string]any `json:"with"`
 	} `json:"steps"`
 }
+
+// eachArch 两种架构各用自己的机器，⛔ 不靠模拟
+const eachArch = "${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}"
 
 func (j gateJob) runs(prefix string) bool {
 	for _, s := range j.Steps {
@@ -96,7 +101,7 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		"heavy":          {full, []string{"go run ./tools/checkplan heavy "}},
 		"browser":        {full, []string{"npx playwright test "}},
 		"store":          {store, []string{"go test -tags realstore -count=1 "}},
-		"cluster-images": {clusters, nil},
+		"cluster-images": {clusters, []string{`tools/agentrelease/build-linux.sh "$arch" ci `, "tools/realcluster/newer-agents.sh "}},
 		"clusters":       {clusters, []string{"tools/realcluster/up.sh ${{ matrix.entry }} ", "go test -tags realcluster -count=1 "}},
 		"mac":            {mac, []string{"go build -o ", "go vet ./atlhyper_agent/... ./cmd/atlhyper_agent", "go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics/... ./atlhyper_agent/namedfiles ./atlhyper_agent/outside", "go test -count=1 -timeout 20m -skip '^TestMac_' ./atlhyper_agent/embedded/... "}},
 		"mac-install":    {install, []string{"tools/agentrelease/build-mac.sh ", "tools/realmac/build.sh ", "go test -tags realmac -count=1 "}},
@@ -147,7 +152,7 @@ func TestGate_AsksForNoMoreThanItsCaller(t *testing.T) {
 // 打镜像不等测试，发布等两边：测试没过时镜像没有标签、config 仓不动
 func TestGate_PublishWaitsForTests(t *testing.T) {
 	jobs, _, _ := readGate(t, "release.yml")
-	if got := fmt.Sprint(jobs["build"].Needs); got != "[plan]" {
+	if got := fmt.Sprint(jobs["build"].Needs); got != "[plan agents]" {
 		t.Errorf("构建在等 %s", got)
 	}
 	if got := fmt.Sprint(jobs["publish"].Needs); got != "[plan test build]" || jobs["publish"].If != "" {
@@ -247,5 +252,42 @@ func TestGate_GoTestPartsCoverEverythingOnce(t *testing.T) {
 		if out, _, ok := run(t, nil, "race_packages.sh", bad...); ok {
 			t.Errorf("%v 该失败，得到 %s", bad, out)
 		}
+	}
+}
+
+// Go 的缓存同一个键只存得进一次，先跑完的先存：大家用的那个键只许编得最全的任务存，别的只取；要另存的写明 cache-dependency-path，键不一样
+func TestGate_OnlyOneJobSavesTheGoCache(t *testing.T) {
+	jobs, _, _ := readGate(t, "test.yml")
+	var saves []string
+	own := map[any]string{}
+	takes := 0
+	for name, job := range jobs {
+		for _, s := range job.Steps {
+			switch {
+			case strings.HasPrefix(s.Uses, "actions/setup-go@") && s.With["cache"] != false: // 不写就是存
+				key := s.With["cache-dependency-path"]
+				if key == nil {
+					saves = append(saves, name)
+				} else if own[key] != "" {
+					t.Errorf("%s 与 %s 存的是同一个键", name, own[key])
+				} else {
+					own[key] = name
+				}
+			case strings.HasPrefix(s.Uses, "actions/cache@"), strings.HasPrefix(s.Uses, "actions/cache/save@"):
+				t.Errorf("%s 另存了一份缓存：%s", name, s.Uses)
+			case s.Uses == "./.github/actions/go":
+				takes++
+			}
+		}
+	}
+	if !slices.Equal(saves, []string{"go"}) || takes < 5 {
+		t.Errorf("存 Go 缓存的是 %v，只取的有 %d 个", saves, takes)
+	}
+	b, err := os.ReadFile("../../.github/actions/go/action.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if action := string(b); !strings.Contains(action, "\n        cache: false\n") || !strings.Contains(action, "uses: actions/cache/restore@") || strings.Contains(action, "uses: actions/cache@") {
+		t.Error("只取不存的那个动作也在存")
 	}
 }

@@ -1,0 +1,20 @@
+name: go
+description: 装 Go，取回 test.yml 的 go 那个 job 存的缓存（下载的模块与编译的中间产物）。只取不存
+# 存只由 go 那个 job 存：同一个键只存得进一次，先跑完的先存。别的 job 也存的话，存进去的是最先跑完的那一个的，
+# 它只下载、只编自己用到的，之后每个 job 每次都要把剩下的重新下载、重新编一遍
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod # 跟着 go.mod 走，⛔ 不要写死版本号
+        cache: false
+
+    # 路径要与 setup-go 存的一字不差、次序也一样，不然认不出是同一份；取不到只是编得慢
+    - uses: actions/cache/restore@v4
+      with:
+        path: |
+          /home/runner/go/pkg/mod
+          /home/runner/.cache/go-build
+        key: read-only
+        restore-keys: setup-go-Linux-x64-

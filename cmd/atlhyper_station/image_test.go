@@ -20,9 +20,9 @@ func TestImage_RunsThisProgramAsNonRoot(t *testing.T) {
 	if !strings.Contains(build, "-o atlhyper-station ./cmd/atlhyper_station\n") {
 		t.Error("构建的不是 cmd/atlhyper_station")
 	}
-	// 每台节点上的 Agent 也在这个镜像里；少了编译标签，程序大一倍，每台节点都要拉
-	if !strings.Contains(build, "go build -tags remove_all_sd ") || !strings.Contains(build, "-o atlhyper-agent ./cmd/atlhyper_agent\n") {
-		t.Error("没有照样构建 cmd/atlhyper_agent")
+	// 每台节点上的 Agent 也在这个镜像里，是它自己那种架构的
+	if !strings.Contains(build, ` tools/agentrelease/place-linux.sh "$TARGETARCH" `) || !strings.Contains(build, `/atlhyper-agent-linux-$TARGETARCH.gz" >atlhyper-agent`+"\n") {
+		t.Error("没有放进每台节点上的 Agent")
 	}
 	for _, line := range []string{"USER 10001:10001", "COPY --from=builder /app/atlhyper-agent .", "COPY --from=builder /app/atlhyper-station .", `ENTRYPOINT ["./atlhyper-station"]`} {
 		if !strings.Contains(runtime, "\n"+line+"\n") {

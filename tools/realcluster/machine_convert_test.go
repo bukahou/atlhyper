@@ -64,8 +64,8 @@ func (m *outsideMachine) installOld(t *testing.T) {
 	}
 }
 
-// takenOver 换过来之后：原来攒着的都到了，一条不少、不重；旧的服务与程序没有了
-func (m *outsideMachine) takenOver(t *testing.T) {
+// nothingLost 换过来之后：原来攒着的都到了，一条不少、不重
+func (m *outsideMachine) nothingLost(t *testing.T) {
 	t.Helper()
 	// 旧的正连不上主控：停的时候先不采了，再等手里的两个请求（指标、日志）各自超时，最多各四十秒
 	m.complete(t, m.cut, m.started, 95)
@@ -75,8 +75,13 @@ func (m *outsideMachine) takenOver(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// onlyNew 装好之后只有现在的这一个：早先的服务与程序没有了
+func (m *outsideMachine) onlyNew(t *testing.T) {
+	t.Helper()
 	if one := m.detail(t).Machine; one.OfficialPrograms || !one.FollowsChanges || one.Outdated || one.Switching {
-		t.Errorf("换过来之后：%s", asJSON(one))
+		t.Errorf("装好之后：%s", asJSON(one))
 	}
 	if units := shell(t, "ls /etc/systemd/system | grep atlhyper-machine"); units != agentUnit+"\natlhyper-machine-update.path\natlhyper-machine-update.service" {
 		t.Errorf("服务要只剩一个，加上平时不跑、负责换程序的那一个：%s", units)

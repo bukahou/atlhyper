@@ -285,7 +285,7 @@ func TestImages_CompileCacheStaysOut(t *testing.T) {
 			if strings.HasPrefix(line, "#") || !strings.Contains(line, "go build ") {
 				continue
 			}
-			builds++
+			builds++ // 当场编 Agent 的那几步另在 TestImages_PlaceTheLinuxAgent 里核对
 			if !strings.HasPrefix(line, "RUN --mount=type=cache,target=/root/.cache/go-build go build ") {
 				t.Errorf("%s 编译时没把中间产物放在外面：%s", c, line)
 			}

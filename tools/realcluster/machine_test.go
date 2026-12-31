@@ -29,48 +29,63 @@ const (
 	agentUnit = "atlhyper-machine-agent.service"
 )
 
+// TestOutsideMachine 全部跑一遍要四十多分钟，多半在等真的时间过去，流水线上分几份同时跑（-entry machine-1、machine-2…），每份各起一个集群；
+// -entry machine 从头到尾跑一遍，给 -run 挑着跑用。
+// 下面的表是唯一一处：先后、哪一步在哪几份里、要靠前面哪几步。没有漏掉的、要靠的都在同一份里，由 machine_parts_test.go 核对
 func TestOutsideMachine(t *testing.T) {
-	if *entry != "machine" {
+	part, ok := outsidePart()
+	if !ok {
 		t.Skip("这一个集群给 TestRealCluster 用")
 	}
 	c := connect(t, "real-machine")
 	m := &outsideMachine{client: c, script: filepath.Join(t.TempDir(), "atlhyper-machine.sh")}
 	steps := []struct {
-		name string
-		run  func(t *testing.T)
+		name  string
+		run   func(t *testing.T)
+		parts string // 在第几份里，如 "13"
+		needs string // 要靠前面哪几步，写方法名
 	}{
-		{"登记", m.register},
-		{"机器上本来就有一个别人的 node-exporter 在跑", m.installOthers},
-		{"连不上、令牌不对时说清卡在哪，什么都没有留下", m.refused},
-		{"先照早先的装法装上，连不上主控、攒着没送的", m.installOld},
-		{"照页面给的命令再装一次：几个服务换成一个，攒着的一条不少、不重", m.install},
-		{"指标到了，名字对，没有混进集群的节点", m.arrived},
-		{"低权限，令牌别的用户看不到", m.unprivileged},
-		{"系统日志：警告以上的到了，别的不收", m.journalArrives},
-		{"起几个容器，先不看 Docker", m.startContainers},
-		{"脚本：定时器与 cron 的都认得出来，失败的各说一件，跑成功了就好了", m.scriptsRun},
-		{"断网之后说没有声音，放开之后补传的到了、没有算两遍", m.cutOff},
-		{"主控重启一次，数据不断", m.masterRestart},
-		{"再跑一次命令也行", m.again},
-		{"从网页更新：换成新的一版，指标没断、不重", m.updateFromWeb},
-		{"从网页更新：起不来的一版自动换回来，说得出为什么", m.updateThatFails},
-		{"没有签名的、改过的、更旧的都不换；没有特权的那个用户自己也换不了程序", m.refusesOthers},
-		{"安装时可以关掉从网页更新，也可以再打开", m.updatesOff},
-		{"改了收什么，不跑命令就照新的来；要多给权限的说得出来，再跑一次命令就有了", m.collectMore},
-		{"应用：容器里、裸机上各跑一个，互相调用，也调集群里同名的那个", m.startApps},
-		{"三种日志都到了，机器对，没有混进集群的日志", m.logsArrive},
-		{"应用：服务、错误、依赖图对得上，写着在哪台机器上；冒充不了集群里的", m.appsArrive},
-		{"容器：在跑的看得到，停下来的几个各是哪一种", m.containersRun},
-		{"没按时跑的说得出来，又跑了就好了，没有说错的", m.scriptLate},
-		{"平时开着的容器停了说得出来，别的不说；又起来了就好了", m.containerStopped},
-		{"停掉 Docker 不会被叫起来，机器自己的指标不断；起来以后又看得到容器", m.dockerRestart},
-		{"吊销之后送不进来", m.revoked},
-		{"拿掉之后什么都不剩", m.removed},
+		{"登记", m.register, "123", ""},
+		// 开满十一分钟的容器才当成平时开着的（见 containersRun），早一点起，等的时候别的步骤照样跑
+		{"起几个容器，先不看 Docker", m.startContainers, "23", "register"},
+		{"机器上本来就有一个别人的 node-exporter 在跑", m.installOthers, "123", ""},
+		{"连不上、令牌不对时说清卡在哪，什么都没有留下", m.refused, "1", "register"},
+		{"先照早先的装法装上，连不上主控、攒着没送的", m.installOld, "1", "register"},
+		{"照页面给的命令装上；早先装过的，几个服务换成一个，攒着的一条不少、不重", m.install, "123", "register"},
+		{"指标到了，名字对，没有混进集群的节点", m.arrived, "1", "install"},
+		{"低权限，令牌别的用户看不到", m.unprivileged, "1", "install"},
+		{"系统日志：警告以上的到了，别的不收", m.journalArrives, "3", "install"},
+		{"脚本：定时器与 cron 的都认得出来，失败的各说一件，跑成功了就好了", m.scriptsRun, "2", "install"},
+		{"断网之后说没有声音，放开之后补传的到了、没有算两遍", m.cutOff, "1", "install"},
+		{"主控重启一次，数据不断", m.masterRestart, "1", "install"},
+		{"再跑一次命令也行", m.again, "1", "install"},
+		{"从网页更新：换成新的一版，指标没断、不重", m.updateFromWeb, "1", "install"},
+		{"从网页更新：起不来的一版自动换回来，说得出为什么", m.updateThatFails, "1", "updateFromWeb"},
+		{"没有签名的、改过的、更旧的都不换；没有特权的那个用户自己也换不了程序", m.refusesOthers, "1", "updateThatFails"},
+		{"安装时可以关掉从网页更新，也可以再打开", m.updatesOff, "1", "refusesOthers"},
+		{"改了收什么，不跑命令就照新的来；要多给权限的说得出来，再跑一次命令就有了", m.collectMore, "3", "install"},
+		{"应用：容器里、裸机上各跑一个，互相调用，也调集群里同名的那个", m.startApps, "3", "collectMore"},
+		{"三种日志都到了，机器对，没有混进集群的日志", m.logsArrive, "3", "startContainers journalArrives collectMore"},
+		{"应用：服务、错误、依赖图对得上，写着在哪台机器上；冒充不了集群里的", m.appsArrive, "3", "installOthers startApps"},
+		{"容器：在跑的看得到，停下来的几个各是哪一种", m.containersRun, "3", "startContainers collectMore"},
+		{"没按时跑的说得出来，又跑了就好了，没有说错的", m.scriptLate, "2", "scriptsRun"},
+		{"平时开着的容器停了说得出来，别的不说；又起来了就好了", m.containerStopped, "3", "containersRun"},
+		{"停掉 Docker 不会被叫起来，机器自己的指标不断；起来以后又看得到容器", m.dockerRestart, "3", "startContainers startApps"},
+		{"吊销之后送不进来", m.revoked, "3", "startApps"},
+		{"拿掉之后什么都不剩", m.removed, "2", "startContainers installOthers scriptsRun"},
 	}
+	ran := 0
 	for _, step := range steps {
+		if !strings.Contains(step.parts, part) { // 没有分份的 part 是空的，每一步都算
+			continue
+		}
+		ran++
 		if !t.Run(step.name, step.run) {
 			return
 		}
+	}
+	if ran == 0 {
+		t.Fatalf("没有第 %s 份", part)
 	}
 	t.Run("AtlHyper 自己没有重启，用了多少内存", func(t *testing.T) {
 		t.Logf("\n%s", kubectl(t, "top", "pod", "--namespace", "atlhyper", "--containers"))
@@ -96,8 +111,8 @@ type outsideMachine struct {
 	others            string    // 别人的 node-exporter 一开始的样子
 	cut               time.Time // 早先的装法从什么时候起送不出去
 	held              int       // 那时候起写了几条系统日志
-	unblock           func()
-	kept              string // 一开始装着的那一版程序与它的发布说明
+	unblock           func()    // 只有先照早先的装法装过的才有
+	kept              string    // 一开始装着的那一版程序与它的发布说明
 }
 
 func (m *outsideMachine) list() (model.MachineList, error) {
@@ -202,8 +217,11 @@ func (m *outsideMachine) install(t *testing.T) {
 	if !strings.Contains(out, `"`+outside+`" is sending its metrics`) || !strings.Contains(out, "is not encrypted") || !strings.Contains(out, "Collecting the system log, warnings and above.") {
 		t.Error("没有说成了、没有提醒没有加密，或没有说收不收得到系统日志")
 	}
-	m.unblock()
-	m.takenOver(t)
+	if m.unblock != nil { // 这一份里先照早先的装法装过
+		m.unblock()
+		m.nothingLost(t)
+	}
+	m.onlyNew(t)
 }
 
 func (m *outsideMachine) arrived(t *testing.T) {
