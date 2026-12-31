@@ -17,16 +17,19 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/metrics"
 )
 
 type chainStub struct {
 	service.Query
-	out  *model.IncidentChain
-	ev   *model.LaneEvidence
-	inv  *model.IncidentInvestigation
-	err  error
-	id   string
-	lane string
+	out *model.IncidentChain
+	ev  *model.LaneEvidence
+	inv *model.IncidentInvestigation
+	err error
+	// programs 事件开始那会儿谁在用
+	programs *model.IncidentPrograms
+	id       string
+	lane     string
 	// access 证据接口交下去的调用人权限
 	access model.EvidenceAccess
 	// detail 时间线取自它（故障链接口）
@@ -277,6 +280,44 @@ func TestEvidencePermissions_MatchGateway(t *testing.T) {
 	} {
 		if model != string(gw) {
 			t.Errorf("%q ≠ %q", model, gw)
+		}
+	}
+}
+
+func (s *chainStub) GetIncidentPrograms(_ context.Context, id string, _ time.Time) (*model.IncidentPrograms, error) {
+	s.id = id
+	return s.programs, s.err
+}
+
+func TestIncidentPrograms_Responses(t *testing.T) {
+	at := time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC)
+	named := model.NewIncidentUsage("node-1", false, metrics.ProgramCPU, model.UsageAtPeak, at, at.Add(time.Hour))
+	named.State, named.Total, named.Programs = model.ProgramsOK, 80, []model.IncidentProgram{{Kind: "service", Name: "backup.py", Inside: "cron", Value: 31}, {Kind: "pods", Value: 20}}
+	unknown := model.NewIncidentUsage("nas-1", true, metrics.ProgramWrite, model.UsageBefore, at, at.Add(time.Hour))
+	for name, c := range map[string]struct {
+		stub *chainStub
+		code int
+	}{
+		"说得出与说不出":  {&chainStub{programs: &model.IncidentPrograms{Items: []model.IncidentUsage{named, unknown}}}, http.StatusOK},
+		"与用量无关的事件": {&chainStub{programs: &model.IncidentPrograms{Items: []model.IncidentUsage{}}}, http.StatusOK},
+		"没有这起事件":   {&chainStub{err: model.ErrIncidentNotFound}, http.StatusNotFound},
+		"读取失败":     {&chainStub{err: errors.New("db down")}, http.StatusInternalServerError},
+	} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/programs", NewAIOpsIncidentHandler(c.stub).Programs)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/programs", nil))
+		if rec.Code != c.code || c.stub.id != "inc-7" {
+			t.Errorf("%s：%d %s，编号 %q", name, rec.Code, rec.Body, c.stub.id)
+		}
+		switch {
+		case c.code != http.StatusOK:
+		case len(c.stub.programs.Items) == 0:
+			if got := strings.TrimSpace(rec.Body.String()); got != `{"items":[]}` {
+				t.Errorf("%s：%s", name, got)
+			}
+		default:
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/programs", http.StatusOK, rec.Body.Bytes())
 		}
 	}
 }

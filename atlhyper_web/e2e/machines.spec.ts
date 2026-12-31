@@ -55,7 +55,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await dialog.getByLabel(s.form.sometimesOff).check();
         await dialog.getByRole("button", { name: s.form.next }).click();
         await expect(dialog).toContainText(fill(s.install.title, { name: "backup-02" }));
-        expect(backend.callsTo(ADD).at(-1)?.body).toEqual({ clusterId: "demo", name: "backup-02", sometimesOff: true, collect: { logs: "all", docker: true, apps: false, files: ["/var/log/a.log", "/srv/*/b.log"] } });
+        expect(backend.callsTo(ADD).at(-1)?.body).toEqual({ clusterId: "demo", name: "backup-02", sometimesOff: true, collect: { logs: "all", docker: true, apps: false, programs: true, files: ["/var/log/a.log", "/srv/*/b.log"] } });
         // 地址是打开网页用的这个；测试的网页开在 127.0.0.1 上，正好是别的机器连不到的那一种
         const origin = new URL(page.url()).origin;
         await expect(command(page)).toHaveText(installCommand(origin, MACHINE_TOKEN));
@@ -133,7 +133,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(dialog).toContainText(fill(s.collect.addedFiles, { name: "backup-01" })); // 多读一个文件，要在那台机器上再跑一次命令
         await expect(command(page)).toHaveCount(1);
         await expect(command(page)).toContainText("--update");
-        expect(backend.callsTo(UPDATE).at(-1)?.body).toEqual({ collect: { logs: "warning", docker: true, apps: false, files: ["/var/log/a.log"] } });
+        expect(backend.callsTo(UPDATE).at(-1)?.body).toEqual({ collect: { logs: "warning", docker: true, apps: false, programs: true, files: ["/var/log/a.log"] } });
         expect(await layoutOf(page)).toEqual(CLEAN);
         await dialog.locator("footer").getByRole("button", { name: t.ui.common.close }).click();
 
@@ -325,7 +325,7 @@ test("改收什么：装着现在的程序的自己换上，不给命令；早�
   await expect(page.getByRole("dialog").getByText(fill(s.switching, { name: NAME }))).toBeVisible();
   await expect(command).toHaveCount(0);
 
-  await show({ outdated: true, collect: { logs: "warning", docker: true, files: ["/srv/new.log", "/srv/a.log"], apps: false }, reads: [{ what: "file", path: "/srv/new.log", state: "not_allowed" }, { what: "file", path: "/srv/a.log", state: "ok" }] });
+  await show({ outdated: true, collect: { logs: "warning", docker: true, files: ["/srv/new.log", "/srv/a.log"], apps: false, programs: true }, reads: [{ what: "file", path: "/srv/new.log", state: "not_allowed" }, { what: "file", path: "/srv/a.log", state: "ok" }] });
   await expect(page.getByText(fill(s.permission, { name: NAME }))).toBeVisible();
   await expect(page.getByText(fill(s.unread.file.not_allowed, { path: "/srv/new.log" }))).toBeVisible();
   await expect(command).toHaveCount(1);
@@ -425,7 +425,7 @@ for (const width of [1440, 400]) {
     await page.setViewportSize({ width, height: 1000 });
     await addProbe(page);
     const name = `${"reporting-and-reconciliation.".repeat(2)}x9000`;
-    const long = machine(name, { outdated: true, docker: "ok", containers: { running: 1, stopped: 0, alerting: 0 }, collect: { logs: "all", docker: true, files: [], apps: true } });
+    const long = machine(name, { outdated: true, docker: "ok", containers: { running: 1, stopped: 0, alerting: 0 }, collect: { logs: "all", docker: true, files: [], apps: true, programs: true } });
     const detail = machineDetail(long);
     backend.on(LIST, () => machineList([long]));
     const given = infraData[ROWS];
@@ -498,6 +498,7 @@ test("是 Mac 的：收不了的与没有的各收成一行，不当成读不了
   await page.getByRole("button", { name: t.ui.machines.collect.menu }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText(mac.filesHint)).toBeVisible();
-  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+  await expect(dialog.getByRole("checkbox", { name: t.ui.machines.collect.programs })).toBeVisible();
   await expect(dialog.getByRole("textbox")).toHaveCount(1);
 });

@@ -134,7 +134,7 @@ func (m *middlewareDetailForModel) addLastHour(ctx context.Context, d Deps, clus
 		m.LastHourNote = middlewareCurvesFailed
 		return nil
 	}
-	raw, err := runCommand(ctx, d, &model.CreateCommandRequest{ClusterID: clusterID, Action: command.ActionQueryMetrics, Source: command.SourceAI, Params: system.HistoryParams(middlewareCurveWindow).ToParams()})
+	raw, err := runCommand(ctx, d, &model.CreateCommandRequest{ClusterID: clusterID, Action: command.ActionQueryMetrics, Source: command.SourceAI, Params: system.HistoryParams(command.TimeWindow{Since: middlewareCurveWindow.String()}).ToParams()})
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

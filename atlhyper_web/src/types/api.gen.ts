@@ -435,6 +435,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/aiops/incidents/{id}/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 节点或外面的机器上 CPU、内存、磁盘出事时，开始那会儿谁在用；与用量无关的事件是空的 */
+        get: operations["getIncidentPrograms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/aiops/incidents/{id}/investigation": {
         parameters: {
             query?: never;
@@ -5378,6 +5395,8 @@ export interface components {
             logs: "warning" | "all" | "off";
             /** @description 机器上有 Docker 时，容器与它们的日志 */
             docker: boolean;
+            /** @description 每个程序用了多少 CPU、内存、磁盘，只取程序的名字；关着时机器上不读。加一台时没有写是开着，改的时候没有写不收 */
+            programs: boolean;
             /** @description 在本机开一个口，收这台机器上的应用用 OpenTelemetry 送来的链路、指标、日志 */
             apps: boolean;
             /** @description 另外的日志文件：绝对路径，可以带 * */
@@ -6114,10 +6133,10 @@ export interface components {
         /** @description 一台节点或机器一段时间里每个程序用了多少 */
         MachinePrograms: {
             /**
-             * @description ok；agent_old 这台的 Agent 更新之后才有；station_old 这个环境的 Station 更新之后才有；not_on_mac Mac 上还没有；no_data 这段时间这台什么都没有报
+             * @description ok；off 这台关着（外面的机器见 MachineCollect.programs，节点在安装包里）；agent_old 这台的 Agent 更新之后才有；station_old 这个环境的 Station 更新之后才有；no_data 这段时间这台什么都没有报
              * @enum {string}
              */
-            state: "ok" | "agent_old" | "station_old" | "not_on_mac" | "no_data";
+            state: "ok" | "off" | "agent_old" | "station_old" | "no_data";
             /** Format: date-time */
             start: string;
             /** Format: date-time */
@@ -6143,7 +6162,7 @@ export interface components {
              * @description service 服务；timer 定时器起的；session 登录之后跑的；container 不归 K8s 管的容器；pods 所有的 Pod 合起来；other 没有列出来的合起来
              * @enum {string}
              */
-            kind: "service" | "timer" | "session" | "container" | "pods" | "other";
+            kind: "service" | "timer" | "session" | "container" | "program" | "pods" | "other";
             /** @description 程序、脚本、服务或容器的名字；pods、other，与会话里认不出是哪个程序的为空 */
             name: string;
             /** @description 在哪个服务里跑的；name 就是服务自己时为空 */
@@ -6157,6 +6176,50 @@ export interface components {
             /** @description 占用掉的全部的百分之几（整段） */
             share: number;
             points: number[];
+        };
+        IncidentPrograms: {
+            /** @description 一台机器的一样东西一项，最早出问题的在前，最多 4 项 */
+            items: components["schemas"]["IncidentUsage"][];
+        };
+        IncidentUsage: {
+            /** @description 节点或机器的名字 */
+            host: string;
+            /** @description 不在 K8s 里的机器 */
+            outside: boolean;
+            resource: components["schemas"]["ProgramResource"];
+            /**
+             * @description 与 MachinePrograms 的 state 相同，另有 not_counted 这台机器的系统没有按程序记这一样；failed 这一次没有答上来。不是 ok 时 programs 是空的
+             * @enum {string}
+             */
+            state: "ok" | "agent_old" | "station_old" | "no_data" | "not_counted" | "failed";
+            /**
+             * @description peak 开始前后几分钟里整台用得最多的那一刻；before 开始之前一小时的平均（盘是慢慢写满的）
+             * @enum {string}
+             */
+            span: "peak" | "before";
+            /** @description 整台一共；cpu 是占整台机器的百分之几，memory 是字节，其余是字节每秒 */
+            total: number;
+            /** @description 用得最多的几个，多的在前；没有列出来的那些不在里面，所以加起来可以比 total 少 */
+            programs: components["schemas"]["IncidentProgram"][];
+            /**
+             * Format: date-time
+             * @description 点过去看这台机器的哪一段
+             */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
+        IncidentProgram: {
+            /**
+             * @description 与 ProgramRow 的 kind 相同，没有 other
+             * @enum {string}
+             */
+            kind: "service" | "timer" | "session" | "container" | "program" | "pods";
+            /** @description pods 与会话里认不出是哪个程序的为空 */
+            name: string;
+            /** @description 在哪个服务里跑的；name 就是服务自己时为空 */
+            inside: string;
+            value: number;
         };
         MiddlewareHistory: {
             id: string;
@@ -17485,6 +17548,47 @@ export interface operations {
             };
         };
     };
+    getIncidentPrograms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 事件编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功；说不出的那一样 state 写明为什么 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentPrograms"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这起事件 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     getIncidentInvestigation: {
         parameters: {
             query?: never;
@@ -24977,8 +25081,11 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 清单里的编号 */
                 id: string;
-                /** @description 回看几小时 */
+                /** @description 看最近几小时；写了 start 与 end 时不看它 */
                 hours?: number;
+                /** @description 与 end 一起给，RFC 3339；最多 8 天 */
+                start?: string;
+                end?: string;
             };
             header?: never;
             path?: never;

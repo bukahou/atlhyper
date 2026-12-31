@@ -59,6 +59,8 @@ func askPrograms(ctx context.Context, src AgentQuerySource, clusterID, node stri
 	switch state := model.ProgramsStateOf(usage); state {
 	case model.ProgramsOK:
 		return &nodePrograms{usage: model.MachineProgramsOf(&usage, state, start, end)}
+	case model.ProgramsOff:
+		return &nodePrograms{note: "这台关着，没有去读每个程序的用量"}
 	case model.ProgramsAgentOld:
 		return &nodePrograms{note: "这台的 Agent 还不会报，要更新"}
 	default:
@@ -79,12 +81,7 @@ func (p *nodePrograms) render(loc *time.Location) string {
 	}
 	var parts []string
 	for _, list := range p.usage.Lists {
-		name, highest := programResourceText[list.Resource], -1
-		for i, total := range list.Total {
-			if total > 0 && (highest < 0 || total > list.Total[highest]) {
-				highest = i
-			}
-		}
+		name, highest := programResourceText[list.Resource], list.Highest()
 		if name == "" || highest < 0 {
 			continue
 		}

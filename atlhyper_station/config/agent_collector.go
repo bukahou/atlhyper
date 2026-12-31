@@ -27,8 +27,9 @@ type agentCollectorEnv struct {
 	NodeProc              string `env:"AGENT_NODE_PROC"`
 	NodeSys               string `env:"AGENT_NODE_SYS"`
 	NodeRoot              string `env:"AGENT_NODE_ROOT"`
-	NodeExporterAddress   string `env:"AGENT_NODE_EXPORTER_ADDRESS"`   // 去哪抓已有的 node-exporter，主机:端口
-	NodeExporterContainer string `env:"AGENT_NODE_EXPORTER_CONTAINER"` // 给出节点指标的是这个 Pod 里的哪个容器：自己读时是自己；用机器上已有的那一个时不写
+	NodeExporterAddress   string `env:"AGENT_NODE_EXPORTER_ADDRESS"`           // 去哪抓已有的 node-exporter，主机:端口
+	NodeExporterContainer string `env:"AGENT_NODE_EXPORTER_CONTAINER"`         // 给出节点指标的是这个 Pod 里的哪个容器：自己读时是自己；用机器上已有的那一个时不写
+	ProgramUsage          bool   `env:"AGENT_PROGRAM_USAGE" envDefault:"true"` // 自己读这台机器时，每个程序用了多少读不读
 	// 本机 kubelet 的端口，一般是 10250；不写 = 不采 Pod、容器与存储卷的用量（由 Station 去抓的那种装法）。
 	// 采的话要写 NODE_IP，还要给采集器一个能读 nodes/stats 与 nodes/metrics 的账号
 	KubeletPort uint16 `env:"AGENT_KUBELET_PORT"`
@@ -84,7 +85,7 @@ func LoadAgentCollectorParams() (collectorconfig.AgentParams, error) {
 	}
 	return collectorconfig.AgentParams{
 		NodeName:       cfg.NodeName,
-		NodeExporter:   collectorconfig.NodeExporterParams{Files: files, Address: cfg.NodeExporterAddress, Container: cfg.NodeExporterContainer},
+		NodeExporter:   collectorconfig.NodeExporterParams{Files: files, Address: cfg.NodeExporterAddress, Container: cfg.NodeExporterContainer, SkipPrograms: !cfg.ProgramUsage},
 		Kubelet:        collectorconfig.KubeletParams{Address: onNode(cfg.KubeletPort)},
 		Logs:           collectorconfig.LogParams{Namespaces: cfg.LogNamespaces, PositionDir: cfg.LogPositionDir},
 		Apps:           collectorconfig.AppParams{GRPC: onNode(cfg.AppsGRPCPort), HTTP: onNode(cfg.AppsHTTPPort)},

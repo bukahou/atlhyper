@@ -11,7 +11,7 @@ import { useI18n } from "@/i18n/context";
 import { middlewareHistoryQuery, middlewareQuery } from "@/queries/middleware";
 import { fill } from "@/ui/format/template";
 import { useUiRange } from "@/ui/hooks/useUiRange";
-import { rangeHours } from "@/ui/infra/chart-span";
+import { chartSpan } from "@/ui/infra/chart-span";
 import { systemName } from "@/ui/middleware/texts";
 import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
@@ -37,7 +37,7 @@ export function SystemPage() {
   const list = useQuery(middlewareQuery(clusterId));
   const system = list.data?.systems.find((x) => x.id === `${kind}/${ns}/${name}`);
   const measured = !!system && system.gauges.length > 0;
-  const history = useQuery(middlewareHistoryQuery(clusterId, system?.id ?? "", rangeHours(useUiRange()[0]), measured));
+  const history = useQuery(middlewareHistoryQuery(clusterId, system?.id ?? "", chartSpan(useUiRange()[0]), measured));
   useCrumbs([{ label: t.ui.shell.nav.middleware, href: paths.middleware() }, { label: system ? systemName(system, s) : name }]);
 
   if (!system) {

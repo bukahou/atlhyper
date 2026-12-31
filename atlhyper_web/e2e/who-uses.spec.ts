@@ -68,7 +68,7 @@ test.describe("一台机器", () => {
     await expect(block(page).locator(".use-stack").getByRole("button", { name: s.shows.disk })).toHaveCount(0);
   });
 
-  for (const [state, links] of [["agent_old", 1], ["station_old", 1], ["not_on_mac", 0], ["no_data", 0]] as const) {
+  for (const [state, links] of [["agent_old", 1], ["station_old", 1], ["no_data", 0]] as const) {
     test(`说不出（${state}）：一行写为什么`, async ({ page, app, backend, t }) => {
       backend.on(MACHINE, none(state));
       await app.open(paths.machine("backup-01"));
@@ -80,6 +80,16 @@ test.describe("一台机器", () => {
   }
 });
 
+test("机器上关着：说关着，不说 Agent 旧；点过去就能打开", async ({ page, app, backend, t }) => {
+  const s = t.ui.machines.collect;
+  backend.on(MACHINE, none("off"));
+  await app.open(paths.machine("backup-01"));
+  const line = page.locator("main .fold-ln", { hasText: t.ui.whoUses.title });
+  await expect(line).toContainText(t.ui.whoUses.states.off);
+  await line.getByRole("button", { name: s.menu }).click();
+  await expect(page.getByRole("dialog").getByRole("checkbox", { name: s.programs })).toBeVisible();
+});
+
 test("节点：Pod 合成一行，另有不在 Pod 里的；Agent 旧时说升级安装包", async ({ page, app, backend, t }) => {
   const s = t.ui.whoUses;
   await app.open(paths.node("node-2"));
@@ -87,6 +97,9 @@ test("节点：Pod 合成一行，另有不在 Pod 里的；Agent 旧时说升�
   backend.on(NODE, none("agent_old"));
   await page.reload();
   await expect(page.locator("main .fold-ln", { hasText: s.title })).toContainText(s.states.agent_old_node);
+  backend.on(NODE, none("off"));
+  await page.reload();
+  await expect(page.locator("main .fold-ln", { hasText: s.title })).toContainText(s.states.off_node.replace("{setting}", "agent.programUsage.enabled"));
 });
 
 test("地址带着一段时间：图与谁在用都只问那一段，写整段的平均；顶上写着是哪一段，回得到现在", async ({ page, app, t }) => {

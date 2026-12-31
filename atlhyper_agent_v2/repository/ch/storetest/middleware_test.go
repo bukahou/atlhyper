@@ -135,7 +135,7 @@ func checkMiddlewareCalls(t *testing.T, client sdk.ClickHouseClient) {
 
 // checkMiddlewareHistory 连接数四次都在；命令数的头一次算不出每秒多少，中间重启过的那一次从 0 接着算
 func checkMiddlewareHistory(t *testing.T, client sdk.ClickHouseClient) {
-	curves, err := query.NewMiddlewareHistoryRepository(client).MiddlewareHistory(context.Background(), namespace, []string{redisPod}, time.Hour)
+	curves, err := query.NewMiddlewareHistoryRepository(client).MiddlewareHistory(context.Background(), namespace, []string{redisPod}, time.Now().Add(-time.Hour), time.Now().Add(time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}

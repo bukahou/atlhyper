@@ -38,7 +38,7 @@ export const machineKeys = {
 export const middlewareKeys = {
   all: ["middleware"] as const,
   list: (clusterId: string) => ["middleware", "list", { clusterId }] as const,
-  history: (clusterId: string, id: string, hours: number) => ["middleware", "history", { clusterId, id, hours }] as const,
+  history: (clusterId: string, id: string, span: object) => ["middleware", "history", { clusterId, id, ...span }] as const,
 };
 
 export const insightKeys = {

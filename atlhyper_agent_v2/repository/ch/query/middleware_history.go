@@ -22,12 +22,12 @@ func NewMiddlewareHistoryRepository(client sdk.ClickHouseClient) repository.Midd
 
 // middlewareHistoryQuery 每条序列每格一行：level 是那一格的平均，rate 是每秒涨多少（累计值才用得上，相邻两点的差算在后一点那一格，
 // 变小是重启过、从 0 接着算；隔了三分钟以上的两点之间不算，断了的那段留空）
-func middlewareHistoryQuery(stepSec int, sinceSec int64) string {
+func middlewareHistoryQuery(stepSec int) string {
 	from := func(table, metric, value string) string {
 		return fmt.Sprintf(`SELECT ResourceAttributes['k8s.pod.name'] AS pod, %s AS metric, %s AS label,
 				toUnixTimestamp64Milli(TimeUnix) AS t, toFloat64(%s) AS v
-			FROM %s WHERE ServiceName = '%s' AND ResourceAttributes['k8s.namespace.name'] = ? AND has(?, ResourceAttributes['k8s.pod.name']) AND TimeUnix >= now() - INTERVAL %d SECOND`,
-			metric, middlewareLabel, value, table, middleware.JobName, sinceSec)
+			FROM %s WHERE ServiceName = '%s' AND ResourceAttributes['k8s.namespace.name'] = ? AND has(?, ResourceAttributes['k8s.pod.name']) AND TimeUnix >= ? AND TimeUnix < ?`,
+			metric, middlewareLabel, value, table, middleware.JobName)
 	}
 	return fmt.Sprintf(`
 		SELECT pod, metric, label, intDiv(p.1, %d) * %d AS bucket, avg(p.2) AS level, if(sum(p.4) > 0, sum(p.3) / (sum(p.4) / 1000), -1) AS rate
@@ -59,12 +59,12 @@ type middlewareBucket struct {
 }
 
 // MiddlewareHistory 见 repository.MiddlewareHistoryRepository
-func (r *middlewareHistoryRepository) MiddlewareHistory(ctx context.Context, namespace string, pods []string, since time.Duration) ([]middleware.Curve, error) {
+func (r *middlewareHistoryRepository) MiddlewareHistory(ctx context.Context, namespace string, pods []string, from, to time.Time) ([]middleware.Curve, error) {
 	var args []any
 	for range 4 {
-		args = append(args, namespace, pods)
+		args = append(args, namespace, pods, from, to)
 	}
-	rows, err := r.client.Query(ctx, middlewareHistoryQuery(historyIntervalSec(since), sinceSeconds(since)), args...)
+	rows, err := r.client.Query(ctx, middlewareHistoryQuery(historyIntervalSec(to.Sub(from))), args...)
 	if err != nil {
 		return nil, fmt.Errorf("查中间件的曲线: %w", err)
 	}

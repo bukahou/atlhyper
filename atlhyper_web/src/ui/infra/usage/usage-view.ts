@@ -44,7 +44,7 @@ export function lastIsNow(list: UsageList, end: string): boolean {
 }
 
 /** 一行叫什么，后面小字写它是什么、在哪个服务里 */
-export function rowName(row: UsageRow, s: Texts): { name: string; note: string } {
+export function rowName(row: Pick<UsageRow, "kind" | "name" | "inside">, s: Texts): { name: string; note: string } {
   if (row.kind === "pods" || row.kind === "other") return { name: s.named[row.kind], note: "" };
   if (row.name === "") return { name: s.named.session, note: "" };
   return { name: row.name, note: row.inside ? fill(s.inside, { unit: row.inside }) : s.kinds[row.kind] };

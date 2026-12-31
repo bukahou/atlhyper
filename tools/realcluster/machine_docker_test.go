@@ -79,7 +79,7 @@ func (m *outsideMachine) collectMore(t *testing.T) {
 		shell(t, fmt.Sprintf("sudo touch %[1]s/%[2]s && sudo chmod %[3]s %[1]s/%[2]s && sudo chown %[4]s %[1]s/%[2]s", demoLogs, file, bits, owner))
 	}
 	files := []string{demoLogs + "/open.log", demoLogs + "/group.log", demoLogs + "/secret.log", demoLogs + "/later/*.log"}
-	change, _ := json.Marshal(model.MachineUpdateInput{Collect: &model.MachineCollect{Logs: "all", Docker: true, Files: files, Apps: true}})
+	change, _ := json.Marshal(model.MachineUpdateInput{Collect: &model.MachineCollect{Logs: "all", Docker: true, Files: files, Apps: true, Programs: new(true)}})
 	if err := m.call(http.MethodPut, "/api/v2/machines/"+m.id, change, nil); err != nil {
 		t.Fatal(err)
 	}

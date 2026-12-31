@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -84,12 +83,5 @@ func TestMachinePrograms(t *testing.T) {
 				t.Errorf("%s %s：%s", name, path, rec.Body)
 			}
 		}
-	}
-	mac := &model.MachineDetail{ClusterID: "c1", Machine: model.MachineView{Name: "mini"}, Node: &model.NodeMetricsView{}}
-	mac.Node.Platform = "darwin"
-	rec := httptest.NewRecorder()
-	NewNodeMetricsHandler(nil, &genaiOps{err: errors.New("不该问")}, nil, listedMachine{mac}).MachinePrograms(rec, httptest.NewRequest(http.MethodGet, "/api/v2/machines/m1/programs", nil))
-	if want := string(model.ProgramsNotOnMac); rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {
-		t.Errorf("Mac：%d %s", rec.Code, rec.Body)
 	}
 }

@@ -12,6 +12,8 @@ export const machineCollectZh = {
   dockerHint: "有哪些、用了多少、停没停、它们的日志。要读 Docker 的套接字和日志文件，等于给了它和 root 一样大的权限，不放心就去掉。装好以后才勾上的，要在那台机器上再跑一次命令，权限才给得了。连 Docker 自己多用的一起，多占约 {memory} MB 内存。",
   apps: "应用的链路（OpenTelemetry）",
   appsHint: "应用接了 OpenTelemetry 的才用得上：在这台机器上开一个口（4318 与 4317，让人占了会换一个），应用往那里送，服务、链路、错误和应用自己的日志就看得到。只有这台机器和它上面的容器连得到，不对外。",
+  programs: "每个程序用了多少",
+  programsHint: "看得到是哪些程序在用 CPU、内存、磁盘。只取程序的名字，命令后面的参数一个字都不取；「查看者」以上才看得到。去掉以后，那台机器上就不再读。",
   files: "另外的日志文件",
   filesHint: "写绝对路径，一行一条，可以带 *，例如 /var/log/backup/*.log。它用的是低权限用户，读不了的会在机器页上写出来。装好以后才加的，要在那台机器上再跑一次命令才会读：它只读跑命令时点名的文件。点名之前就在文件里的不送，从那一刻起写的才送。去掉的马上就不读。",
   problems: {
@@ -44,7 +46,7 @@ export const machineCollectZh = {
   /** 最早那一版装的：没有脚本这几样 */
   oldInstall: "{name} 上装的是早先的一版，只有机器的指标。要再跑一次命令，才看得到脚本、容器和日志：",
   /** 一句话写收着什么 */
-  said: { metricsOnly: "指标", metrics: "指标、脚本", logs: { warning: "系统日志（警告以上）", all: "系统日志（全部）", off: "" } satisfies Record<MachineCollect["logs"], string>, docker: "Docker 容器", apps: "应用的链路", files: "{n} 条日志文件" },
+  said: { metricsOnly: "指标", metrics: "指标、脚本", programs: "每个程序用了多少", logs: { warning: "系统日志（警告以上）", all: "系统日志（全部）", off: "" } satisfies Record<MachineCollect["logs"], string>, docker: "Docker 容器", apps: "应用的链路", files: "{n} 条日志文件" },
   /** 那台是 Mac：系统上没有的，不是断了、也不是没有权限 */
   mac: {
     tag: "Mac 上收不了",

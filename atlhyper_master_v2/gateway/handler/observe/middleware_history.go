@@ -47,11 +47,13 @@ func (h *MiddlewareHistoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	system := &list.Systems[at]
-	minutes := windowHoursParamMinutes(r, "hours", 24)
-	end := time.Now().UTC()
-	out := model.MiddlewareHistory{ID: id, Start: end.Add(-time.Duration(minutes) * time.Minute).Format(time.RFC3339), End: end.Format(time.RFC3339), Curves: []model.MiddlewareCurve{}}
+	span, ok := requestedSpan(w, r, 24)
+	if !ok {
+		return
+	}
+	out := model.MiddlewareHistory{ID: id, Start: span.start.UTC().Format(time.RFC3339), End: span.end.UTC().Format(time.RFC3339), Curves: []model.MiddlewareCurve{}}
 	if len(system.Instances) > 0 { // 只从链路里看到的没有自己的数，不去问
-		raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryMetrics, system.HistoryParams(time.Duration(minutes)*time.Minute), cacheTTLForMinutes(minutes))
+		raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryMetrics, system.HistoryParams(span.window()), cacheTTLForMinutes(span.minutes()))
 		if err != nil {
 			writeQueryError(w, err)
 			return
@@ -62,6 +64,11 @@ func (h *MiddlewareHistoryHandler) Get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out.Curves = model.MiddlewareCurvesOf(system.Instances, curves)
+		for i := range out.Curves { // 旧的 Station 不认得起止，给的是到现在为止的
+			points := map[string][]model.TimeSeriesPoint{"": out.Curves[i].Points}
+			span.within(points)
+			out.Curves[i].Points = points[""]
+		}
 	}
 	handler.WriteJSON(w, http.StatusOK, out)
 }

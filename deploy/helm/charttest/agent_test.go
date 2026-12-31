@@ -156,6 +156,16 @@ func TestAgent_GetsNoSecrets(t *testing.T) {
 
 // 节点上已有 node-exporter：抓指定的地址；$(NODE_IP) 换成节点自己的地址。
 // 不再看节点的文件系统与进程，那是自己读节点才要的
+// 每个程序的用量默认读；关着时 Agent 读出来的参数里也关着
+func TestAgent_ProgramUsage(t *testing.T) {
+	for set, want := range map[string]string{"agent.programUsage.enabled=true": "", "agent.programUsage.enabled=false": "false", "agent.programUsage.enabled=false,agent.nodeExporter.enabled=false": ""} {
+		ms := mustRender(t, render{cluster: newFakeCluster(t), set: strings.Split(set, ",")})
+		if got := containerEnv(t, ms, "agent", "agent")["AGENT_PROGRAM_USAGE"]; got != want {
+			t.Errorf("%s：%q，要 %q", set, got, want)
+		}
+	}
+}
+
 func TestAgent_ExistingNodeExporter(t *testing.T) {
 	for address, want := range map[string]string{"127.0.0.1:9100": "127.0.0.1:9100", "$(NODE_IP):9100": "from-status.hostIP:9100", "[$(NODE_IP)]:9100": "[from-status.hostIP]:9100"} {
 		ms := mustRender(t, render{cluster: newFakeCluster(t), values: "agent: { nodeExporter: { enabled: false, existingAddress: \"" + address + "\" } }\n"})

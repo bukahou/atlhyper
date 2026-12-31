@@ -422,7 +422,7 @@ func NewMaster() (*Master, error) {
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
 		Evidence: query.EvidenceSources{ProbeHosts: probeSvc, Agent: agentEvidence, Errors: errorGroups,
-			Profiles: profileSvc, Rightsizing: capacitySvc, PlanProfiles: profileSvc},
+			Profiles: profileSvc, Rightsizing: capacitySvc, PlanProfiles: profileSvc, Programs: agentEvidence},
 
 		ServiceColors:      serviceColors,
 		IncidentOwnerRepo:  db.IncidentOwners,

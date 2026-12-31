@@ -35,9 +35,11 @@ type Collect struct {
 	Files  []string `json:"files"`  // 另外的日志文件：绝对路径，可以带 *
 	// Apps 在本机开一个口，收这台机器上的应用用 OpenTelemetry 送来的
 	Apps bool `json:"apps,omitempty"`
+	// NoPrograms 不读每个程序用了多少。反着记：早先登记的机器没有这一项，是读的
+	NoPrograms bool `json:"noPrograms,omitempty"`
 }
 
-// NothingMore 只收指标与脚本；加这一项之前登记的机器就是这样
+// NothingMore 只收指标（连同每个程序用了多少）与脚本；加这一项之前登记的机器就是这样
 func NothingMore() Collect { return Collect{Logs: LogsOff, Files: []string{}} }
 
 // 收什么写得不对的几种
@@ -112,6 +114,9 @@ func (c Collect) revision() string {
 	if c.Apps { // 没有选的，与加这一项之前是同一个指纹：装着的机器不用再跑一次
 		parts = append(parts, "apps=true")
 	}
+	if c.NoPrograms { // 同上：没有关的指纹不变
+		parts = append(parts, "programs=off")
+	}
 	for _, part := range parts {
 		_, _ = h.Write([]byte(part + "\n"))
 	}
@@ -120,5 +125,5 @@ func (c Collect) revision() string {
 
 // plan 给安装脚本与机器上的 Agent 看的
 func (c Collect) plan() machine.Plan {
-	return machine.Plan{Revision: c.revision(), Logs: string(c.Logs), Docker: c.Docker, Apps: c.Apps, Files: c.Files}
+	return machine.Plan{Revision: c.revision(), Logs: string(c.Logs), Docker: c.Docker, Apps: c.Apps, NoPrograms: c.NoPrograms, Files: c.Files}
 }

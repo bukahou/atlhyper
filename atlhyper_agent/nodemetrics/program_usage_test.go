@@ -1,6 +1,8 @@
 package nodemetrics
 
 import (
+	"bytes"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -53,15 +55,53 @@ func TestWritePrograms(t *testing.T) {
 	}
 }
 
-// 读脚本的那一份不重复读；Mac 上没有 cgroup
 func TestReadsPrograms(t *testing.T) {
-	for _, c := range []struct {
-		read   readset.Set
-		system string
-		want   bool
-	}{{readset.Node, "linux", true}, {readset.Machine, "linux", true}, {readset.Scripts, "linux", false}, {readset.Machine, onMac, false}} {
-		if got := (&Config{Read: c.read}).readsPrograms(c.system); got != c.want {
-			t.Errorf("%s %s：%v", c.read, c.system, got)
+	for read, want := range map[readset.Set]bool{readset.Node: true, readset.Machine: true, readset.Scripts: false} {
+		if got := (&Config{Read: read}).readsPrograms(); got != want {
+			t.Errorf("%s：%v", read, got)
+		}
+	}
+}
+
+func TestNoteMacWhole(t *testing.T) {
+	t.Cleanup(func() { macWhole.Store(nil) })
+	noteMacWhole(parsed(t, "# TYPE node_load1 gauge\nnode_load1 1\n"))
+	if macWhole.Load() != nil {
+		t.Error("没有读到处理器与内存，不当成零")
+	}
+	noteMacWhole(parsed(t, `# TYPE node_cpu_seconds_total counter
+node_cpu_seconds_total{cpu="0",mode="idle"} 900
+node_cpu_seconds_total{cpu="0",mode="user"} 50
+node_cpu_seconds_total{cpu="1",mode="system"} 25
+# TYPE node_memory_MemAvailable_bytes gauge
+node_memory_MemAvailable_bytes 600
+# TYPE node_memory_MemTotal_bytes gauge
+node_memory_MemTotal_bytes 1000
+`))
+	if got, want := *macWhole.Load(), (programs.MacWhole{Busy: 75, Cores: 2, Memory: 400}); got != want {
+		t.Errorf("%+v，要 %+v", got, want)
+	}
+}
+
+// 关着的一样都不读：读的部件没有打开，连它要的目录都不看；隔一分钟说一声
+func TestProgramUsage_Off(t *testing.T) {
+	c := &Config{Job: "node", Read: readset.Machine, SkipPrograms: true, Paths: Paths{Proc: "/nonexistent/proc", Sys: "/nonexistent/sys", Root: "/"}}
+	var said bytes.Buffer
+	p := &programUsage{config: c, writer: c.writer(testVersion), log: slog.New(slog.NewTextHandler(&said, nil))}
+	if err := p.start(t.Context(), nil); err != nil || p.reader != nil || said.Len() > 0 {
+		t.Fatalf("关着时不该去打开：%v %q", err, said.String())
+	}
+	out, err := p.scrape(t.Context())
+	if err != nil || out.MetricCount() != 1 || out.DataPointCount() != 1 {
+		t.Fatalf("只说一声：%d %v", out.DataPointCount(), err)
+	}
+	if off := named(out, metrics.MetricProgramsOff); len(off) != 1 || off[0].Gauge().DataPoints().At(0).DoubleValue() != 1 {
+		t.Errorf("%v", off)
+	}
+	at := p.saidAt
+	for after, want := range map[time.Duration]int{15 * time.Second: 0, 45 * time.Second: 0, 59900 * time.Millisecond: 1} {
+		if p.saidAt = at; p.sayOff(at.Add(after)).DataPointCount() != want {
+			t.Errorf("过了 %s：要 %d 个点", after, want)
 		}
 	}
 }

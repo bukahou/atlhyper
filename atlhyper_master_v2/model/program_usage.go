@@ -14,8 +14,8 @@ type ProgramsState string
 const (
 	ProgramsOK         ProgramsState = "ok"
 	ProgramsAgentOld   ProgramsState = "agent_old"   // 这台机器在报，但它的 Agent 还不会报这个：更新之后才有
+	ProgramsOff        ProgramsState = "off"         // 这台关着：外面的机器在「收什么」里，节点在安装包里
 	ProgramsStationOld ProgramsState = "station_old" // 这个环境的 Station 还不会查：更新之后才有
-	ProgramsNotOnMac   ProgramsState = "not_on_mac"  // Mac 上还没有做
 	ProgramsNoData     ProgramsState = "no_data"     // 这段时间这台机器什么都没有报
 )
 
@@ -64,6 +64,8 @@ func ProgramsStateOf(usage metrics.ProgramUsage) ProgramsState {
 	switch {
 	case !usage.Alive:
 		return ProgramsNoData
+	case !usage.Reported && usage.Off:
+		return ProgramsOff
 	case !usage.Reported:
 		return ProgramsAgentOld
 	}

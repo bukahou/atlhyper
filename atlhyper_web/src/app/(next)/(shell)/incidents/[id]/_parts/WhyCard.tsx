@@ -3,7 +3,7 @@
 /**
  * 「为什么」：一句大字（直接原因），下面「再往前」（根本原因），依据逐条；不确定的打问号列在同一处。
  * 正在查、没查完、没查过说现在知道的与能做的；计划内的说为什么断；没有读结论的权限时一处说清要什么权限。
- * 把握只写查清了 / 多半是这样 / 没查清，不写百分数。原因只在这里说一遍；没查清的可以补充说明再查一次；还没好、又没有什么可做的，最后一行写没有给出建议
+ * 最后一句是「主要是谁」（WhoUsed）。把握只写查清了 / 多半是这样 / 没查清，不写百分数。原因只在这里说一遍；没查清的可以补充说明再查一次；还没好、又没有什么可做的，最后一行写没有给出建议
  */
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { IncidentChain, IncidentDetail, IncidentInvestigation, InvestigationPoint } from "@/api/aiops";
@@ -25,6 +25,7 @@ import { LockedCause, Planned } from "./CauseOther";
 import { PendingBody } from "./PendingBody";
 import { ReinvestigateButton } from "./ReinvestigateButton";
 import { RejectedPoints } from "./RejectedPoints";
+import { WhoUsed } from "./WhoUsed";
 
 interface Props {
   x: IncidentDetail;
@@ -53,6 +54,7 @@ export function WhyCard({ x, kind, investigation, chain, now, nothingToDo, onSee
         // 详情说查到哪一步比调查结果旧（调查结果查的时候 3 秒一刷）：以调查结果为准
         <QueryBlock query={investigation}>{(data) => (data.status === "done" ? <Conclusion inv={data} chain={chain} now={now} onSeeLane={onSeeLane} noAdvice={nothingToDo && isActive(x.state)} id={x.id} /> : <PendingBody x={x} inv={data} chain={chain} now={now} />)}</QueryBlock>
       )}
+      <WhoUsed incidentId={x.id} />
     </Card>
   );
 }

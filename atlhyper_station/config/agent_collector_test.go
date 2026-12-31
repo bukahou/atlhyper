@@ -61,6 +61,16 @@ func TestLoadAgentCollectorParams_ReadsTheNodeItself(t *testing.T) {
 	if err != nil || got.NodeExporter != want {
 		t.Errorf("err = %v，得到 %+v，要 %+v", err, got.NodeExporter, want)
 	}
+	files["AGENT_PROGRAM_USAGE"] = "false"
+	setAgentCollectorEnv(t, files)
+	if got, err := LoadAgentCollectorParams(); err != nil || !got.NodeExporter.SkipPrograms {
+		t.Errorf("关着每个程序的用量：%+v %v", got.NodeExporter, err)
+	}
+	files["AGENT_PROGRAM_USAGE"] = "nope"
+	setAgentCollectorEnv(t, files)
+	if _, err := LoadAgentCollectorParams(); err == nil {
+		t.Error("写错了的不当成开着")
+	}
 }
 
 // 收哪些命名空间的容器日志：逗号分隔，两边的空格不算；空的与不写一样

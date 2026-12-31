@@ -199,6 +199,13 @@ export async function getIncidentsOverview(clusterId: string, tz: string, signal
 export type IncidentChain = import("@/types/api.gen").components["schemas"]["IncidentChain"];
 export type ChainLane = import("@/types/api.gen").components["schemas"]["ChainLane"];
 
+export type IncidentPrograms = import("@/types/api.gen").components["schemas"]["IncidentPrograms"];
+
+/** GET /api/v2/aiops/incidents/{id}/programs（要 programs.read） */
+export async function getIncidentPrograms(id: string, signal?: AbortSignal): Promise<IncidentPrograms> {
+  return (await get<IncidentPrograms>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/programs`, undefined, signal)).data;
+}
+
 export async function getIncidentChain(id: string, signal?: AbortSignal): Promise<IncidentChain> {
   const { data } = await get<IncidentChain>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/chain`, undefined, signal);
   // 换版那一会儿旧版主控的故障链没有归纳与时间线：算没取到，等它换完自动重取

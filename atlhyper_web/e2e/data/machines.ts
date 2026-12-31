@@ -10,7 +10,7 @@ export const MACHINE_TOKEN = "atlm_placeholder-not-a-real-token-000000000000";
 
 export const machine = (name: string, over: Partial<Schemas["MachineView"]> = {}): Schemas["MachineView"] => ({
   id: `m-${name}`, name, os: "Ubuntu 24.04.1 LTS", cpuCores: 4, memoryBytes: 8 * GIB, cpuPct: 3.2, memoryPct: 28.4, diskPct: 61.3, scripts: { own: 4, failed: 0, late: 0 }, containers: null, docker: "missing", state: "ok", status: { tone: "ok", code: "ok" },
-  lastSeenAt: ago(12), silentSince: null, model: "", lacks: { why: "", collect: [], measures: [] }, sometimesOff: false, collect: { logs: "warning", docker: true, files: [], apps: false }, outdated: false, switching: false, oldInstall: false, officialPrograms: false, followsChanges: true, rerunCommand: "", program: { version: "dev-2b7c1d0", state: "current", why: "", canUpdate: false, update: null }, reads: [], createdAt: ago(9 * DAY), createdBy: "Admin", tokenIssuedAt: ago(9 * DAY), ...over,
+  lastSeenAt: ago(12), silentSince: null, model: "", lacks: { why: "", collect: [], measures: [] }, sometimesOff: false, collect: { logs: "warning", docker: true, files: [], apps: false, programs: true }, outdated: false, switching: false, oldInstall: false, officialPrograms: false, followsChanges: true, rerunCommand: "", program: { version: "dev-2b7c1d0", state: "current", why: "", canUpdate: false, update: null }, reads: [], createdAt: ago(9 * DAY), createdBy: "Admin", tokenIssuedAt: ago(9 * DAY), ...over,
 });
 
 const quiet = { cpuPct: null, memoryPct: null, scripts: null, docker: "waiting" } as const;
@@ -19,12 +19,12 @@ export const WITH_DOCKER = "shop-docker";
 export const machines = [
   machine("backup-01"),
   machine("report-vm", { os: "Debian GNU/Linux 12 (bookworm)", cpuCores: 2, memoryBytes: 4 * GIB, cpuPct: 11.6, memoryPct: 91.2, diskPct: 38, scripts: { own: 5, failed: 1, late: 1 }, status: { tone: "warn", code: "memory_tight" }, tokenIssuedAt: ago(2 * DAY),
-    collect: { logs: "all", docker: true, files: ["/var/log/backup/*.log", "/srv/report/run.log"], apps: false },
+    collect: { logs: "all", docker: true, files: ["/var/log/backup/*.log", "/srv/report/run.log"], apps: false, programs: true },
     reads: [
       { what: "logs", path: "", state: "ok" }, { what: "docker", path: "", state: "missing" }, { what: "file", path: "/var/log/backup/*.log", state: "ok" },
       { what: "file", path: "/srv/report/run.log", state: "denied" },
     ] }),
-  machine(WITH_DOCKER, { os: "Ubuntu 26.04 LTS", cpuPct: 22, memoryPct: 64, diskPct: 44, scripts: { own: 0, failed: 0, late: 0 }, containers: { running: 2, stopped: 2, alerting: 1 }, docker: "ok", collect: { logs: "warning", docker: true, files: [], apps: true } }),
+  machine(WITH_DOCKER, { os: "Ubuntu 26.04 LTS", cpuPct: 22, memoryPct: 64, diskPct: 44, scripts: { own: 0, failed: 0, late: 0 }, containers: { running: 2, stopped: 2, alerting: 1 }, docker: "ok", collect: { logs: "warning", docker: true, files: [], apps: true, programs: true } }),
   machine(SILENT, { os: "Rocky Linux 9.4", ...quiet, diskPct: 72, outdated: true, state: "silent", lastSeenAt: ago(18 * MINUTE), silentSince: ago(18 * MINUTE) }),
   machine("dev-desktop", { os: "Ubuntu 26.04 LTS", ...quiet, diskPct: 31, state: "off", lastSeenAt: ago(9 * HOUR), silentSince: ago(9 * HOUR), sometimesOff: true }),
   machine("old-vm", { os: "", cpuCores: 0, memoryBytes: 0, ...quiet, diskPct: null, state: "waiting", lastSeenAt: null, createdAt: ago(27 * DAY), tokenIssuedAt: ago(27 * DAY) }),

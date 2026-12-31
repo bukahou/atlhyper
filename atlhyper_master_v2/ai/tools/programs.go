@@ -28,8 +28,8 @@ func programsTool(d Deps) *toolkit.Tool {
 		Description: "一台节点或不在 K8s 里的机器上，每个程序用了多少 CPU、内存、磁盘读写：这台的 CPU 高、内存紧、盘忙，要知道是谁时用它；事件里的，start / end 给它开始前后的几分钟。" +
 			"cpu 是占整台机器的百分之几，memory 是字节，disk（读写合起来）、read、write 是字节每秒。" +
 			"每一样里 programs 按整段平均从多到少：average 平均、peak 最高的一格、sharePct 占用掉的全部的百分之几；highest 是整台最高的那一格：什么时候、一共多少、当时用得最多的几个。" +
-			"kind：service 服务 / timer 定时任务 / session 有人登录之后跑的 / container 不归 K8s 管的容器 / pods 这台节点上所有的 Pod 合起来（是哪个 Pod 另查） / other 没有列出来的合起来；inside 是在哪个服务里跑的。" +
-			"state 不是 ok 时说不出是谁，⛔ 不当成没有程序在用：agent_old 是这台的 Agent 要更新，not_on_mac 是 Mac 上还没有，no_data 是这段时间什么都没有报。notCounted 是这台的系统不按程序记的几样。",
+			"kind：service 服务 / timer 定时任务 / session 有人登录之后跑的 / container 不归 K8s 管的容器 / pods 这台节点上所有的 Pod 合起来（是哪个 Pod 另查） / program Mac 上的程序，同名的合起来 / other 没有列出来的合起来；inside 是在哪个服务里跑的。" +
+			"state 不是 ok 时说不出是谁，⛔ 不当成没有程序在用：off 是这台关着、没有去读，agent_old 是这台的 Agent 要更新，no_data 是这段时间什么都没有报。notCounted 是这台的系统不按程序记的几样。",
 		Permission:  toolkit.PermProgramsRead,
 		Sensitivity: toolkit.S1Content,
 		Label:       toolkit.LabelPrograms,
@@ -48,12 +48,9 @@ func programsTool(d Deps) *toolkit.Tool {
 
 func queryPrograms(ctx context.Context, d Deps, clusterID, name string, window command.TimeWindow) (string, error) {
 	start, end := window.Range(time.Now(), time.Hour)
-	host, mac, err := programsHost(ctx, d, clusterID, name)
+	host, err := programsHost(ctx, d, clusterID, name)
 	if err != nil {
 		return "", err
-	}
-	if mac {
-		return marshal(programsSaid(name, model.MachineProgramsOf(nil, model.ProgramsNotOnMac, start, end)))
 	}
 	params := command.QueryMetricsParams{SubAction: command.MetricsProgramUsage, NodeName: host, StartTime: start.UTC().Format(time.RFC3339), EndTime: end.UTC().Format(time.RFC3339)}
 	raw, err := runCommand(ctx, d, &model.CreateCommandRequest{ClusterID: clusterID, Action: command.ActionQueryMetrics, Source: command.SourceAI, Params: params.ToParams()})
@@ -68,25 +65,20 @@ func queryPrograms(ctx context.Context, d Deps, clusterID, name string, window c
 }
 
 // programsHost 名字换成指标里的主机：先看是不是登记过的机器，不是就当成节点
-func programsHost(ctx context.Context, d Deps, clusterID, name string) (host string, mac bool, err error) {
+func programsHost(ctx context.Context, d Deps, clusterID, name string) (host string, err error) {
 	if d.Machines == nil {
-		return name, false, nil
+		return name, nil
 	}
 	list, err := d.Machines.ListMachines(ctx, clusterID)
 	if err != nil {
-		return "", false, fmt.Errorf("读机器的清单失败: %w", err)
+		return "", fmt.Errorf("读机器的清单失败: %w", err)
 	}
 	for _, m := range list.Machines {
-		if m.Name != name {
-			continue
+		if m.Name == name {
+			return machine.HostID(name), nil
 		}
-		detail, err := d.Machines.GetMachine(ctx, m.ID)
-		if err != nil {
-			return "", false, fmt.Errorf("读这台机器失败: %w", err)
-		}
-		return machine.HostID(name), detail != nil && detail.Node != nil && detail.Node.Platform == machine.SystemMac, nil
 	}
-	return name, false, nil
+	return name, nil
 }
 
 // maxProgramsAtHighest 最高的那一格写几个

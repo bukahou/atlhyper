@@ -132,7 +132,7 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (view model.MachineView, node *model.NodeMetricsView) {
 	view = model.MachineView{ID: m.ID, Name: m.Name, SometimesOff: m.SometimesOff, State: q.state(m), Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.NodeStatusUnknown},
 		CreatedAt: stampOf(m.CreatedAt), CreatedBy: m.CreatedBy, TokenIssuedAt: stampOf(m.TokenIssuedAt)}
-	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files, Apps: m.Collect.Apps}, m.Outdated(), readsOf(m.Installed)
+	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files, Apps: m.Collect.Apps, Programs: new(!m.Collect.NoPrograms)}, m.Outdated(), readsOf(m.Installed)
 	view.OldInstall, view.Switching, view.OfficialPrograms, view.FollowsChanges = m.InstalledByOlder(), m.Switching(), m.OfficialPrograms(), m.FollowsChanges()
 	view.Program, view.Lacks, view.RerunCommand = q.program(m), lacksOf(m.Installed), q.registry.RerunCommand(m)
 	if m.Installed != nil {

@@ -53,7 +53,7 @@ func programUsageQuery(cpuStep, restStep int) string {
 		LIMIT 200000`,
 		metrics.AttrDiskDirection, metrics.AttrProgramKind, metrics.AttrProgramUnit, metrics.AttrProgramName, metrics.AttrContainerID,
 		metrics.MetricProgramCPU, cpuStep, restStep,
-		from("otel_metrics_gauge", "Value", metrics.MetricProgramCPU),
+		from("otel_metrics_gauge", "Value", metrics.MetricProgramCPU, metrics.MetricProgramsOff),
 		from("otel_metrics_sum", "if(MetricName = '"+metrics.MetricProgramDiskIO+"', Value / greatest(dateDiff('millisecond', StartTimeUnix, TimeUnix) / 1000, 1), Value)",
 			metrics.MetricProgramMemory, metrics.MetricProgramDiskIO))
 }
@@ -107,7 +107,7 @@ func (r *metricsRepository) ProgramUsage(ctx context.Context, nodeName string, f
 		}
 	}
 	out := programUsageOf(cells, names, cpuStep, restStep)
-	if out.Alive = out.Reported; !out.Alive {
+	if out.Alive = out.Reported || out.Off; !out.Alive {
 		var count uint64
 		if err := r.client.QueryRow(ctx, hostAliveQuery, window...).Scan(&count); err != nil {
 			return nil, fmt.Errorf("查这台机器有没有报: %w", err)
@@ -152,7 +152,9 @@ func newProgramTable() *programTable {
 
 func programUsageOf(cells []programCell, containerNames map[string]string, cpuStep, restStep int) *metrics.ProgramUsage {
 	tables := map[metrics.ProgramResource]*programTable{}
+	off := false
 	for _, c := range cells {
+		off = off || c.metric == metrics.MetricProgramsOff
 		for _, resource := range resourcesOf(c.metric, c.direction) {
 			if tables[resource] == nil {
 				tables[resource] = newProgramTable()
@@ -160,7 +162,7 @@ func programUsageOf(cells []programCell, containerNames map[string]string, cpuSt
 			tables[resource].add(c, containerNames, resource == metrics.ProgramDisk && c.direction == metrics.DiskWrite)
 		}
 	}
-	out := &metrics.ProgramUsage{Lists: []metrics.ProgramList{}}
+	out := &metrics.ProgramUsage{Off: off, Lists: []metrics.ProgramList{}}
 	for _, resource := range metrics.ProgramResources {
 		if t := tables[resource]; t != nil && len(t.times) > 0 {
 			step := restStep
@@ -207,6 +209,13 @@ func (t *programTable) add(c programCell, containerNames map[string]string, seco
 			key.Container = c.container[:min(12, len(c.container))]
 		}
 	}
+	if kind == metrics.ProgramPlain {
+		if key.Unit+key.Container != "" || !metrics.ValidPlainProgramName(key.Program) {
+			return
+		}
+		t.line(key, kind).values[c.at] += c.value
+		return
+	}
 	for _, name := range []string{key.Unit, key.Program, key.Container} {
 		if name != "" && !metrics.ValidProgramName(name) {
 			return
@@ -215,13 +224,17 @@ func (t *programTable) add(c programCell, containerNames map[string]string, seco
 	if !metrics.ValidProgramKind(kind) || (kind != metrics.ProgramPods && kind != metrics.ProgramSession && key.Unit+key.Container == "") {
 		return
 	}
+	t.line(key, kind).values[c.at] += c.value
+}
+
+func (t *programTable) line(key metrics.ProgramKey, kind metrics.ProgramKind) *programLine {
 	line := t.rows[key]
 	if line == nil {
 		line = &programLine{values: map[time.Time]float64{}}
 		t.rows[key] = line
 	}
 	line.kind = kind // 一格一格按先后来的：以最近的为准
-	line.values[c.at] += c.value
+	return line
 }
 
 func (t *programTable) list(resource metrics.ProgramResource, step int) metrics.ProgramList {

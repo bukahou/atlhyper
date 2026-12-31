@@ -13,6 +13,9 @@ const (
 	MetricProgramMemory = "process.memory.usage"    // 可增可减的累计值，字节：不含随时能腾出来的文件缓存
 	MetricProgramDiskIO = "process.disk.io"         // 增量，字节：从 StartTimeUnix 到 TimeUnix 之间读写了多少，按 AttrDiskDirection 分
 
+	// MetricProgramsOff 这台机器上关着、没有去读：值一直是 1，隔 ProgramRestEvery 说一次。有了它，关着与 Agent 旧才分得开
+	MetricProgramsOff = "atlhyper.program.off"
+
 	AttrProgramName   = "process.executable.name" // 程序名，或脚本的文件名。一个服务、容器合起来的一行没有这一项
 	AttrProgramUnit   = "systemd.unit.name"       // 哪个服务，带 .service
 	AttrContainerID   = "container.id"            // 哪个容器
@@ -30,9 +33,9 @@ const (
 	ProgramRestEvery = time.Minute // 内存与读写
 )
 
-// ProgramUsageMetrics 每个程序用了多少的那几个指标
+// ProgramUsageMetrics 每个程序用了多少的那几个指标，连同说关着的那一个
 func ProgramUsageMetrics() []string {
-	return []string{MetricProgramCPU, MetricProgramMemory, MetricProgramDiskIO}
+	return []string{MetricProgramCPU, MetricProgramMemory, MetricProgramDiskIO, MetricProgramsOff}
 }
 
 // ProgramKind 一行说的是什么
@@ -44,11 +47,12 @@ const (
 	ProgramSession   ProgramKind = "session"   // 有人登录之后跑的；没有程序名的一行是认不出是哪个程序的那些合起来
 	ProgramContainer ProgramKind = "container" // 不归 K8s 管的容器
 	ProgramPods      ProgramKind = "pods"      // 这台节点上所有的 Pod 合起来
+	ProgramPlain     ProgramKind = "program"   // 只知道是哪个程序（Mac），同名的合起来
 	ProgramTotal     ProgramKind = "total"     // 整台机器一共
 )
 
 // ProgramKinds 一行可以是哪几种（ProgramTotal 不是一行，另放）
-var ProgramKinds = []ProgramKind{ProgramService, ProgramTimer, ProgramSession, ProgramContainer, ProgramPods}
+var ProgramKinds = []ProgramKind{ProgramService, ProgramTimer, ProgramSession, ProgramContainer, ProgramPods, ProgramPlain}
 
 // ProgramKey 是谁：曲线按它接起来。是不是定时器起的不在里面，那是看到定时器之后才知道的
 type ProgramKey struct {
@@ -63,6 +67,8 @@ type ProgramUsage struct {
 	// Reported 这段时间里收到过每个程序的用量；Alive 收到过这台机器别的指标
 	Reported bool `json:"reported"`
 	Alive    bool `json:"alive"`
+	// Off 这段时间里它的 Agent 说过关着。中途关的、打开的，Reported 也是真的
+	Off bool `json:"off,omitempty"`
 	// Lists 按 ProgramResources 的先后；没有收到的那一样不在里面
 	Lists []ProgramList `json:"lists"`
 }
@@ -105,6 +111,12 @@ var programName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9:_.@+\\-]{0,127}$`)
 
 // ValidProgramName 这个名字收不收
 func ValidProgramName(name string) bool { return programName.MatchString(name) }
+
+// plainProgramName Mac 上的程序名里常有空格与括号；系统最多给 16 个字，放得宽的只有这么短
+var plainProgramName = regexp.MustCompile(`^[A-Za-z0-9_.][A-Za-z0-9 :_.@+()\\-]{0,31}$`)
+
+// ValidPlainProgramName ProgramPlain 的名字收不收
+func ValidPlainProgramName(name string) bool { return plainProgramName.MatchString(name) }
 
 // ValidProgramKind 是不是一行可以有的那几种
 func ValidProgramKind(kind ProgramKind) bool { return slices.Contains(ProgramKinds, kind) }

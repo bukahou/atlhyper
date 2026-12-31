@@ -72,6 +72,28 @@ func TestProgramUsageOf(t *testing.T) {
 }
 
 // 平时不多、有一格冲到前几名的也要；一直排不上的不要
+// 关着的只有一声「关着」；中途才关的，之前的照样有
+func TestProgramUsageOf_Off(t *testing.T) {
+	at := time.Unix(0, 0).UTC()
+	off := []programCell{{metric: metrics.MetricProgramsOff, at: at.Add(time.Minute), value: 1, times: 1}}
+	if got := programUsageOf(off, nil, 30, 60); !got.Off || got.Reported || len(got.Lists) != 0 {
+		t.Errorf("%+v", got)
+	}
+	if got := programUsageOf(slices.Concat(programCells(at, 1, metrics.MetricProgramCPU, "", 1, service("shop", 1)), off), nil, 30, 60); !got.Off || !got.Reported || len(got.Lists) != 1 {
+		t.Errorf("%+v", got)
+	}
+}
+
+func TestProgramUsageOf_Mac(t *testing.T) {
+	mac := func(name string) programCell {
+		return programCell{kind: string(metrics.ProgramPlain), program: name, value: 0.1}
+	}
+	list := programUsageOf(programCells(time.Unix(0, 0).UTC(), 1, metrics.MetricProgramCPU, "", 1, mac("Google Chrome He"), mac("<b>"), mac("")), nil, 60, 60).Lists[0]
+	if len(list.Rows) != 1 || list.Rows[0].Program != "Google Chrome He" || list.Rows[0].Kind != metrics.ProgramPlain {
+		t.Errorf("%+v", list.Rows)
+	}
+}
+
 func TestProgramUsageOf_Peaks(t *testing.T) {
 	first, second := time.Unix(0, 0).UTC(), time.Unix(60, 0).UTC()
 	var usual, burst []programCell

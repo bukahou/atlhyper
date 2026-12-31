@@ -71,7 +71,7 @@ func NewMachinesHandler(query MachineQuery, ops MachineOps) *MachinesHandler {
 }
 
 func collectOf(c model.MachineCollect) machines.Collect {
-	return machines.Collect{Logs: machines.LogLevel(c.Logs), Docker: c.Docker, Files: c.Files, Apps: c.Apps}
+	return machines.Collect{Logs: machines.LogLevel(c.Logs), Docker: c.Docker, Files: c.Files, Apps: c.Apps, NoPrograms: c.Programs != nil && !*c.Programs}
 }
 
 // List GET /api/v2/machines?cluster_id=
@@ -142,6 +142,8 @@ func (h *MachinesHandler) Update(w http.ResponseWriter, r *http.Request) {
 	switch id := r.PathValue("id"); {
 	case (in.SometimesOff == nil) == (in.Collect == nil):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "sometimesOff 与 collect 要正好写一样")
+	case in.Collect != nil && in.Collect.Programs == nil:
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "collect 里没有写 programs：要写明每个程序的用量读不读")
 	case in.Collect != nil:
 		h.done(w, r)(h.ops.SetCollect(r.Context(), id, collectOf(*in.Collect)))
 	default:

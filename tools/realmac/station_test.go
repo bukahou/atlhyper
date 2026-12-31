@@ -8,6 +8,7 @@ import (
 	"context"
 	"io"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -28,13 +29,20 @@ type station struct {
 	mu      sync.Mutex
 	metrics map[string][]point
 	logs    []logLine
-	refused []string // 读不懂的
-	last    error    // 最近一次取不到是为什么；主控停着的那一阵也算
+	program []programPoint // 每个程序用了多少
+	refused []string       // 读不懂的
+	last    error          // 最近一次取不到是为什么；主控停着的那一阵也算
 }
 
 type point struct {
 	at    time.Time
 	value float64
+}
+
+type programPoint struct {
+	metric string
+	labels map[string]any
+	value  float64
 }
 
 type logLine struct{ path, text string }
@@ -116,6 +124,11 @@ func (s *station) take(b agentproto.MachineBatch) {
 					value := first.DoubleValue()
 					if first.ValueType() == pmetric.NumberDataPointValueTypeInt {
 						value = float64(first.IntValue())
+					}
+					for i := range points.Len() {
+						if p := points.At(i); strings.HasPrefix(one.Name(), "process.") {
+							s.program = append(s.program, programPoint{one.Name(), p.Attributes().AsRaw(), p.DoubleValue()})
+						}
 					}
 					s.metrics[one.Name()] = append(s.metrics[one.Name()], point{first.Timestamp().AsTime(), value})
 				}

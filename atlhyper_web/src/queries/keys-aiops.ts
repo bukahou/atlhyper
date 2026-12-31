@@ -33,6 +33,7 @@ export const aiopsKeys = {
   /** 一起事件的复盘 */
   postmortem: (incidentId: string) => ["aiops", "postmortem", { incidentId }] as const,
   incidentChain: (incidentId: string) => ["aiops", "incident-chain", { incidentId }] as const,
+  incidentPrograms: (incidentId: string) => ["aiops", "incident-programs", { incidentId }] as const,
   laneEvidence: (incidentId: string, lane: string) => ["aiops", "lane-evidence", { incidentId, lane }] as const,
   codeFixes: (incidentId: string, reportId: number) => [...aiopsKeys.all, "code-fixes", { incidentId, reportId }] as const,
   investigation: (incidentId: string) => ["aiops", "investigation", { incidentId }] as const,

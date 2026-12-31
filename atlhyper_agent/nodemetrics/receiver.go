@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"sync/atomic"
 	"time"
 
@@ -37,6 +38,8 @@ type Config struct {
 
 	Read readset.Set `mapstructure:"read"` // 读哪几样
 	Runs string      `mapstructure:"runs"` // atlhyper-run 记下的在哪几个目录，可以带 *；外面的机器才有
+
+	SkipPrograms bool `mapstructure:"skip_programs"` // 不读每个程序用了多少
 }
 
 func (c *Config) Validate() error {
@@ -129,6 +132,9 @@ func (n *node) scrape(ctx context.Context) (pmetric.Metrics, error) {
 	}
 	if n.config.Read == readset.Machine {
 		n.writer.rootDevice = rootDevice(n.config.Paths) // 每次现看：接着跑的时候也可能换
+	}
+	if n.config.Read == readset.Machine && runtime.GOOS == onMac {
+		noteMacWhole(result.families)
 	}
 	if n.config.Read == readset.Scripts {
 		noteTimers(result.families)

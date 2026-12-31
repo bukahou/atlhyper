@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -53,6 +54,7 @@ func TestMacOutside(t *testing.T) {
 		{"连不上、令牌不对、主控没有带 Mac 用的程序时说清卡在哪，什么都没有留下", m.refused},
 		{"照页面给的命令装上", m.install},
 		{"指标与点名的日志到了，名字与 Linux 的一样，数与系统说的对得上", m.arrived},
+		{"每个程序用了多少：别的用户的也看得到，参数一个字都没有送出来", m.programs},
 		{"跑的那个用户什么都改不了，令牌别的用户看不到", m.unprivileged},
 		{"断开一阵、中间还重启一次，补传的一次不少、不重", m.cutOff},
 		{"关机再开机，自己起来接着送", m.reboot},
@@ -205,7 +207,7 @@ func (m *outsideMac) arrived(t *testing.T) {
 	names := m.names()
 	t.Logf("一共 %d 种指标：%s", len(names), strings.Join(names, " "))
 	for _, name := range names {
-		if !strings.HasPrefix(name, "node_") && name != metrics.MetricAgentMemory {
+		if !strings.HasPrefix(name, "node_") && name != metrics.MetricAgentMemory && !slices.Contains(metrics.ProgramUsageMetrics(), name) {
 			t.Errorf("多送了 %s", name)
 		}
 	}
@@ -356,7 +358,7 @@ func (m *outsideMac) again(t *testing.T) {
 	m.token = issued.Token
 	later := demo + "/later.log"
 	appendLine(t, later, "点名之前的")
-	if err := m.call(http.MethodPut, "/api/v2/machines/"+m.id, model.MachineUpdateInput{Collect: &model.MachineCollect{Logs: "warning", Docker: true, Apps: true, Files: []string{demo + "/app.log", demo + "/closed.log", later}}}, nil); err != nil {
+	if err := m.call(http.MethodPut, "/api/v2/machines/"+m.id, model.MachineUpdateInput{Collect: &model.MachineCollect{Logs: "warning", Docker: true, Apps: true, Programs: new(true), Files: []string{demo + "/app.log", demo + "/closed.log", later}}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	began := time.Now()

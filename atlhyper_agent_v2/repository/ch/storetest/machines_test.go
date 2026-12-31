@@ -393,6 +393,7 @@ func programSamples(at time.Time) []object {
 		return one
 	}
 	return []object{
+		gauge(metrics.MetricProgramsOff, 1, at, map[string]any{}),
 		gauge(metrics.MetricProgramCPU, 0.5, at, who(metrics.ProgramTotal)),
 		gauge(metrics.MetricProgramCPU, 0.3, at, who(metrics.ProgramService, script...)),
 		gauge(metrics.MetricProgramCPU, 0.1, at, who(metrics.ProgramContainer, metrics.AttrContainerID, webID)),
@@ -423,7 +424,7 @@ func checkPrograms(t *testing.T, repo repository.MetricsQueryRepository) {
 			}
 			text += "\n"
 		}
-		if want := "cpu 50: cron/backup.py=30 shop-web/=10 fedcba987654/=5\nmemory 600:\ndisk 200: cron/backup.py=100\nwrite 200: cron/backup.py=100\n"; text != want || !usage.Reported || !usage.Alive {
+		if want := "cpu 50: cron/backup.py=30 shop-web/=10 fedcba987654/=5\nmemory 600:\ndisk 200: cron/backup.py=100\nwrite 200: cron/backup.py=100\n"; text != want || !usage.Reported || !usage.Alive || !usage.Off {
 			t.Errorf("%s 每个程序的用量\n有 %s\n要 %s", name, text, want)
 		}
 	}

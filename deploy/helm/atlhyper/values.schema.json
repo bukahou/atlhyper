@@ -145,6 +145,13 @@
             "resources": { "$ref": "#/definitions/renamed" }
           }
         },
+        "programUsage": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        },
         "kubelet": {
           "type": "object",
           "additionalProperties": false,
