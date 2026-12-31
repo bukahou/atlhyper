@@ -6,7 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/middlewarehealth"
 	"AtlHyper/atlhyper_master_v2/middlewareusers"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -14,13 +16,18 @@ import (
 )
 
 // MiddlewareQuery 集群里的数据库与缓存（满足 service.QueryMiddleware）
-type MiddlewareQuery struct{ store datahub.Store }
+type MiddlewareQuery struct {
+	store  datahub.Store
+	engine aiops.Engine // 没有开 AIOps 时为 nil
+}
 
 // NewMiddlewareQuery 创建 MiddlewareQuery
-func NewMiddlewareQuery(store datahub.Store) *MiddlewareQuery { return &MiddlewareQuery{store: store} }
+func NewMiddlewareQuery(store datahub.Store, engine aiops.Engine) *MiddlewareQuery {
+	return &MiddlewareQuery{store: store, engine: engine}
+}
 
 // ListMiddleware 见 service.QueryMiddleware
-func (q *MiddlewareQuery) ListMiddleware(_ context.Context, clusterID string) (*model.MiddlewareList, error) {
+func (q *MiddlewareQuery) ListMiddleware(ctx context.Context, clusterID string) (*model.MiddlewareList, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
 		return nil, err
@@ -30,7 +37,9 @@ func (q *MiddlewareQuery) ListMiddleware(_ context.Context, clusterID string) (*
 	}
 	report := snap.Middleware
 	if report == nil {
-		return &model.MiddlewareList{State: model.MiddlewareNotReported, Systems: []model.MiddlewareSystem{}}, nil
+		out := &model.MiddlewareList{State: model.MiddlewareNotReported, Systems: []model.MiddlewareSystem{}}
+		out.Insight = insight.OfMiddleware(out)
+		return out, nil
 	}
 	out := &model.MiddlewareList{State: model.MiddlewareListed, CheckedAt: optionalStamp(&report.CheckedAt), Systems: make([]model.MiddlewareSystem, len(report.Systems))}
 	users, known := middlewareusers.Of(snap), middlewareusers.Known(snap)
@@ -41,7 +50,10 @@ func (q *MiddlewareQuery) ListMiddleware(_ context.Context, clusterID string) (*
 		out.State = model.MiddlewareNone
 	}
 	for i := range report.Systems {
-		out.Systems[i] = middlewarehealth.Judge(&report.Systems[i])
+		one := middlewarehealth.Judge(&report.Systems[i])
+		one.Gauges = middlewarehealth.Gauges(&one)
+		one.Main = middlewarehealth.MainGauge(one.Gauges)
+		out.Systems[i] = one
 		if troubleRank(out.Systems[i].Status.Tone) < troubleRank(model.ToneOK) {
 			out.Troubled++
 		}
@@ -51,11 +63,13 @@ func (q *MiddlewareQuery) ListMiddleware(_ context.Context, clusterID string) (*
 	}
 	for i := range out.Systems {
 		one := &out.Systems[i]
-		one.Users, one.UsersKnown = users.View(one.ID), known
+		one.Users, one.UsersKnown, one.Load = users.View(one.ID), known, users.Load(one.ID)
 	}
 	slices.SortStableFunc(out.Systems, func(a, b model.MiddlewareSystem) int {
 		return cmp.Or(cmp.Compare(middlewareRank(a.Status.Tone), middlewareRank(b.Status.Tone)), strings.Compare(a.ID, b.ID))
 	})
+	q.addMiddlewareIncidents(ctx, clusterID, out.Systems)
+	out.Insight = insight.OfMiddleware(out)
 	return out, nil
 }
 

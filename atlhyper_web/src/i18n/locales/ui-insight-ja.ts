@@ -2,6 +2,8 @@
  * ページ上部の一文のテンプレート（コード → 文）。形は ui-insight-zh.ts と同じ。
  */
 import { causePhrasesJa } from "./ui-cause-ja";
+import { aiAppsCodesJa } from "./ui-aiapps-ja";
+import { middlewareCodesJa } from "./ui-middleware-ja";
 import { capacityCodesJa } from "./ui-insight-capacity-ja";
 import { sloCodesJa } from "./ui-insight-slo-ja";
 import { externalCodesJa } from "./ui-insight-external-ja";
@@ -22,12 +24,8 @@ export const insightJa: typeof insightZh = {
     "runtime.goroutines": "ゴルーチン（スレッド）は約 {count} 個、",
     "runtime.pools_ok": "コネクションプールには余裕があります。",
     "runtime.pools_none": "コネクションプールの報告はありません。",
-    "aiapps.none": "この期間に LLM を呼び出したサービスはありません。",
-    "aiapps.not_instrumented": "クラスター内で大規模言語モデル規約に沿ってトレースを送っているサービスがまだないため、このページにはデータがありません。",
-    "aiapps.last": "直近の呼び出しは {at}：{service} · {useKey}。",
-    "aiapps.errors": "{calls} 回のうち {count} 回が失敗。最も多い原因は「{reasonCode}」です。",
-    "aiapps.ok": "{calls} 回の呼び出しはすべて完了し、失敗はありません。",
-    "aiapps.truncated": "呼び出しが多いため、最新の {calls} 回のみ集計しています。",
+    ...middlewareCodesJa,
+    ...aiAppsCodesJa,
     "infra.offline": "{offline} 台のノードがオフラインです（全 {total} 台）。",
     "infra.memory_tight": "{total} 台のノードはすべてオンラインですが、{node} のメモリが逼迫しています。",
     "infra.disk": "{total} 台のノードはすべてオンラインですが、{node} のディスクに注意が必要です。",
@@ -325,6 +323,7 @@ export const insightJa: typeof insightZh = {
   },
   actions: {
     view_node: "{ref} を見る",
+    view_middleware: "詳細を見る",
     view_capacity: "容量を見る",
     view_pod: "この Pod を見る",
     view_map: "依存関係図を見る",

@@ -204,3 +204,13 @@ export const aiAppsJa: typeof aiAppsZh = {
     lockNote: "ゲストは AI アプリページの集計値を見られます。",
   },
 };
+
+/** AI アプリの画面の先頭の一文 */
+export const aiAppsCodesJa = {
+  "aiapps.none": "この期間に LLM を呼び出したサービスはありません。",
+  "aiapps.not_instrumented": "クラスター内で大規模言語モデル規約に沿ってトレースを送っているサービスがまだないため、このページにはデータがありません。",
+  "aiapps.last": "直近の呼び出しは {at}：{service} · {useKey}。",
+  "aiapps.errors": "{calls} 回のうち {count} 回が失敗。最も多い原因は「{reasonCode}」です。",
+  "aiapps.ok": "{calls} 回の呼び出しはすべて完了し、失敗はありません。",
+  "aiapps.truncated": "呼び出しが多いため、最新の {calls} 回のみ集計しています。",
+};

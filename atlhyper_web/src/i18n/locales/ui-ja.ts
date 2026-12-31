@@ -40,6 +40,7 @@ import { paletteJa } from "./ui-palette-ja";
 import { notifyJa } from "./ui-notify-ja";
 import { aiJa } from "./ui-ai-ja";
 import { machinesJa } from "./ui-machines-ja";
+import { middlewareJa } from "./ui-middleware-ja";
 import { membersJa } from "./ui-members-ja";
 import { clustersJa } from "./ui-clusters-ja";
 import { codeJa } from "./ui-code-ja";
@@ -120,6 +121,7 @@ export const uiJa: UiTranslations = {
   notify: notifyJa,
   ai: aiJa,
   machines: machinesJa,
+  middleware: middlewareJa,
   members: membersJa,
   tokenOnce: {
     warning: "トークンが表示されるのはこの一度だけです。閉じると二度と見られません。今すぐコピーして保管してください。",

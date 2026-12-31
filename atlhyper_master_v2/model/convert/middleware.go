@@ -10,7 +10,7 @@ import (
 // MiddlewareSystem 一套中间件：比例、谁是主都算好；没有的读数是 null，不写成 0。好坏与各种角色几个由 middlewarehealth 判
 func MiddlewareSystem(src *middleware.System) model.MiddlewareSystem {
 	out := model.MiddlewareSystem{
-		ID: src.ID, Kind: src.Kind, Namespace: src.Namespace, Name: src.Name, Version: src.Version, LastSeenAt: stampPtr(src.LastSeenAt),
+		ID: src.ID, Kind: src.Kind, KindLabel: middleware.KindLabel(src.Kind), Mark: model.DatabaseMark(src.Kind), Namespace: src.Namespace, Name: src.Name, Version: src.Version, LastSeenAt: stampPtr(src.LastSeenAt),
 		Roles: []model.MiddlewareRole{}, Primaries: []string{}, Findings: []model.MiddlewareFinding{}, Users: []model.MiddlewareUser{}, Instances: make([]model.MiddlewareInstance, len(src.Instances)),
 	}
 	for i := range src.Instances {

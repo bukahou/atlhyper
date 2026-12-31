@@ -334,7 +334,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
 	q.MachineQuery = NewMachineQuery(deps.Store, deps.Machines)
-	q.MiddlewareQuery = NewMiddlewareQuery(deps.Store)
+	q.MiddlewareQuery = NewMiddlewareQuery(deps.Store, deps.AIOpsEngine)
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo

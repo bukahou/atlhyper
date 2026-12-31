@@ -13,6 +13,8 @@ const (
 	SearchIngress  = "ingress"
 	SearchIncident = "incident"
 	SearchError    = "error" // 一种错误（Entity.ID 是指纹）
+	// SearchMiddleware 一套数据库、缓存（Entity.ID 是中间件清单里的编号）
+	SearchMiddleware = "middleware"
 )
 
 // 搜索词长度、条数
@@ -31,7 +33,7 @@ type SearchEntity struct {
 	ResourceKind string `json:"resourceKind"`
 	Namespace    string `json:"namespace"`
 	Name         string `json:"name"`
-	// ID 事件编号；其它种类为空串
+	// ID 事件、错误、中间件的编号；其它种类为空串
 	ID string `json:"id"`
 }
 

@@ -22,6 +22,7 @@ export const paletteZh = {
     node: "节点",
     nodeNotReady: "节点 · 没有就绪",
     workload: "{kind} · {namespace}",
+    middleware: "{kind} · {namespace}",
     ingress: "入口域名",
     incident: "事件 · {state}",
     incidentPlanned: "事件 · {state} · 计划内",

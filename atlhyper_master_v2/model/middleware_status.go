@@ -138,6 +138,7 @@ type MiddlewareTracesOnly struct {
 type MiddlewareRef struct {
 	ID        string `json:"id"`
 	Kind      string `json:"kind"`
+	KindLabel string `json:"kindLabel"`
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
 }

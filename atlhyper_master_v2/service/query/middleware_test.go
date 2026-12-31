@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
@@ -41,9 +42,11 @@ const fullReport = `{"checkedAt":"2026-12-01T00:00:00Z","collecting":true,"syste
 
 // 规格里写的每一个属性都给得出来
 func TestListMiddleware_MatchesSpec(t *testing.T) {
-	got, err := reported(t, `{"services":[{"summary":{"namespace":"shop","name":"cache"},"network":{"loadBalancerIngress":["198.51.100.7"]},"backends":{"summary":{},"endpoints":[
+	q := reported(t, `{"services":[{"summary":{"namespace":"shop","name":"cache"},"network":{"loadBalancerIngress":["198.51.100.7"]},"backends":{"summary":{},"endpoints":[
  {"targetRef":{"name":"cache-1"}},{"targetRef":{"name":"spare-0"}}]}},
- {"summary":{"namespace":"data","name":"main"},"network":{"loadBalancerIngress":["198.51.100.7"]},"backends":{"summary":{},"endpoints":[{"targetRef":{"name":"main-tidb-a"}}]}}],"pods":[{"summary":{"namespace":"shop","name":"cache-1"},"status":{"podIP":"10.0.0.1"}}],"middleware":`+fullReport+`}`).ListMiddleware(t.Context(), "c1")
+ {"summary":{"namespace":"data","name":"main"},"network":{"loadBalancerIngress":["198.51.100.7"]},"backends":{"summary":{},"endpoints":[{"targetRef":{"name":"main-tidb-a"}}]}}],"pods":[{"summary":{"namespace":"shop","name":"cache-1"},"status":{"podIP":"10.0.0.1"}}],"middleware":`+fullReport+`}`)
+	q.engine = incidentsEngine{list: []*aiops.Incident{middlewareIncident("inc-1", "redis/cache", nil)}}
+	got, err := q.ListMiddleware(t.Context(), "c1")
 	if err != nil || got.State != model.MiddlewareListed || len(got.Systems) != 4 {
 		t.Fatalf("%+v %v", got, err)
 	}
@@ -54,7 +57,7 @@ func TestListMiddleware_MatchesSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/middleware", http.StatusOK, body)
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/middleware", http.StatusOK, body, "insight.actions[].target.name") // 按钮上不写名字，前面那句已经写了
 }
 
 const redisOfStation = `{"id":"redis/shop/cache","kind":"redis","namespace":"shop","name":"cache","version":"8.0.1","state":"ok","instances":[

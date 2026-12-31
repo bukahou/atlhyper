@@ -4,8 +4,6 @@
 package aiops
 
 import (
-	"strings"
-
 	"AtlHyper/atlhyper_master_v2/wording"
 )
 
@@ -34,8 +32,10 @@ func DescribeEntityIn(c *wording.Copy, entityKey string) string {
 	if typ == logsType { // 整个集群只有一份，名字（global）没有意义
 		return label
 	}
-	if kind, one, ok := strings.Cut(name, "/"); ok && typ == EntityMiddleware { // 名字是「种类/名字」
-		return NewMiddlewareTrouble(kind + "/" + ns + "/" + one).Label
+	if typ == EntityMiddleware {
+		if id := MiddlewareID(ns, name); id != "" {
+			return NewMiddlewareTrouble(id).Label
+		}
 	}
 	if ns == "" {
 		return label + " " + name

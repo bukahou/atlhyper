@@ -7,7 +7,7 @@ export const shellEn: typeof shellZh = {
   navLabel: "Pages",
   ask: "Ask AtlHyper",
   navGroups: { apps: "Apps", machines: "Machines" },
-  nav: { home: "Overview", incidents: "Incidents", changes: "Changes", map: "Dependency map", services: "Services", errors: "Errors", aiApps: "AI apps", infra: "Nodes and machines", workloads: "Workloads", capacity: "Capacity", logs: "Logs", traces: "Traces", slo: "SLO" },
+  nav: { home: "Overview", incidents: "Incidents", changes: "Changes", map: "Dependency map", services: "Services", middleware: "Databases & caches", errors: "Errors", aiApps: "AI apps", infra: "Nodes and machines", workloads: "Workloads", capacity: "Capacity", logs: "Logs", traces: "Traces", slo: "SLO" },
   threads: "Investigations",
   newThread: "+ New",
   skipToContent: "Skip to content",

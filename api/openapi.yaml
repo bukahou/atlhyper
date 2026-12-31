@@ -13095,8 +13095,12 @@ components:
       type: object
       additionalProperties: false
       description: 集群里认得出的数据库与缓存，有事的在前、没有数的在最后
-      required: [state, checkedAt, systems, troubled, addressHidden]
+      required: [state, insight, checkedAt, systems, troubled, addressHidden]
       properties:
+        insight:
+          description: 页面最上面那句结论；代码是 middleware. 开头的几种，参数 middlewareStatus 是 MiddlewareStatus 的 code
+          allOf:
+          - $ref: '#/components/schemas/Insight'
         state:
           type: string
           enum: [ok, none, 'off', not_reported]
@@ -13122,10 +13126,12 @@ components:
       type: object
       additionalProperties: false
       description: 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个
-      required: [id, kind, namespace, name, version, status, findings, users, usersKnown, tracesOnly, roles, primaries, lastSeenAt, instances, storage]
+      required: [id, kind, kindLabel, mark, namespace, name, version, status, findings, users, usersKnown, load, tracesOnly, roles, primaries, lastSeenAt, instances, storage, gauges, main, incidents]
       properties:
         id: { type: string, description: 种类/命名空间/名字；只从链路里看到的是 traces/ 开头的一个编号 }
         kind: { type: string, description: tidb、redis、postgresql、mysql；更新的 Station 可能认得更多种；只从链路里看到的照应用写的种类 }
+        kindLabel: { type: string, description: 种类写给人看的样子（TiDB、Redis）；不认识的原样 }
+        mark: { type: string, description: 图标里的字（DB、Rd），与依赖图的数据库同一个 }
         namespace: { type: string }
         name: { type: string }
         version: { type: string, description: 说不出为空串 }
@@ -13144,6 +13150,27 @@ components:
           items:
             $ref: '#/components/schemas/MiddlewareUser'
         usersKnown: { type: boolean, description: 为假是 Station 没有报谁在用，不等于没有人用 }
+        load:
+          description: 几个服务合起来怎么用它；没有人用、不知道谁在用为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareLoad'
+        gauges:
+          type: array
+          description: 详情最上面的几个仪表：TiDB 的空间，Redis 的内存、命中率，连接；没有它自己的数为空
+          items:
+            $ref: '#/components/schemas/MiddlewareGauge'
+        main:
+          description: 清单上只写一个数时写的那一个：有事的那个，否则 TiDB 的空间、Redis 的内存；没有它自己的数为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareGauge'
+        incidents:
+          type: array
+          nullable: true
+          description: 它最近出过的几起事件，还没好的在前；没有出过为空，没有查成为 null
+          items:
+            $ref: '#/components/schemas/MiddlewareIncident'
         tracesOnly:
           description: 只从链路里看到的一处：没有它自己的数（instances 为空）；认出来的一套为 null
           nullable: true
@@ -13169,6 +13196,36 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/MiddlewareStorage'
+    MiddlewareLoad:
+      type: object
+      additionalProperties: false
+      description: 应用一共怎么用这一套，最近 15 分钟的
+      required: [perSecond, errorPct, slowestP95Ms]
+      properties:
+        perSecond: { type: number, description: 几个服务的次数相加 }
+        errorPct: { type: number, description: 照次数算 }
+        slowestP95Ms: { type: number, description: 最慢的那个服务的 P95 }
+    MiddlewareGauge:
+      type: object
+      additionalProperties: false
+      required: [key, pod, value, limit, fill, tone, note]
+      properties:
+        key: { type: string, enum: [storage, memory, connections, hitPct], description: 与曲线同一个叫法 }
+        pod: { type: string, description: 哪个实例的（几个里占得最满的、命中率最低的那一个）；说的是整套的为空串 }
+        value: { type: number, description: storage、memory 字节；connections 个；hitPct 百分比 }
+        limit: { type: number, nullable: true, description: 没有上限、说不出上限为 null }
+        fill: { type: number, nullable: true, description: 画到几成（0–100）；没有上限为 null }
+        tone: { type: string, enum: [ok, warn, crit, unknown], description: 与 findings 同一次判断：占得满不等于有事 }
+        note: { type: string, enum: ['', evicts, refuses], description: evicts 内存满了会自己淘汰旧的；refuses 满了再写就报错；没有要说的为空串 }
+    MiddlewareIncident:
+      type: object
+      additionalProperties: false
+      required: [id, problem, startedAt, resolvedAt]
+      properties:
+        id: { type: string }
+        problem: { type: string, description: 最要紧的那一样，与 MiddlewareFinding 的 code 同一套；不记得为空串 }
+        startedAt: { type: string, format: date-time }
+        resolvedAt: { type: string, format: date-time, nullable: true, description: 还没好为 null }
     MiddlewareHistory:
       type: object
       additionalProperties: false
@@ -13254,10 +13311,11 @@ components:
       type: object
       additionalProperties: false
       description: 说的是哪一套；只从链路里看到的没有名字
-      required: [id, kind, namespace, name]
+      required: [id, kind, kindLabel, namespace, name]
       properties:
         id: { type: string }
         kind: { type: string }
+        kindLabel: { type: string, description: 种类写给人看的样子 }
         namespace: { type: string }
         name: { type: string }
     MiddlewareRole:
@@ -19699,7 +19757,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: [service, pod, node, workload, ingress, incident, error]
+                enum: [service, pod, node, workload, ingress, middleware, incident, error]
               entity:
                 type: object
                 additionalProperties: false
@@ -19714,7 +19772,7 @@ components:
                     type: string
                   id:
                     type: string
-                    description: 事件编号；其它为空串
+                    description: 事件、错误、中间件的编号；其它为空串
               label:
                 type: string
               subtitle:
@@ -19724,7 +19782,7 @@ components:
                 properties:
                   code:
                     type: string
-                    enum: [service, pod, node, workload, ingress, incident, error, errorCall]
+                    enum: [service, pod, node, workload, ingress, middleware, incident, error, errorCall]
                     description: errorCall = 调用别人出的错、调用者没有 traces.read：只带 service，不带被调的路径
                   params:
                     type: object
@@ -30244,6 +30302,16 @@ components:
       - runtime.goroutines
       - runtime.pools_ok
       - runtime.pools_none
+      - middleware.none
+      - middleware.not_reported
+      - middleware.off
+      - middleware.trouble
+      - middleware.more
+      - middleware.fine
+      - middleware.none_read
+      - middleware.unread
+      - middleware.only_traces
+      - middleware.more_traces
       - aiapps.none
       - aiapps.not_instrumented
       - aiapps.last
@@ -30406,6 +30474,7 @@ components:
           enum:
           - view_node
           - view_capacity
+          - view_middleware
           - view_pod
           - view_map
           - view_service

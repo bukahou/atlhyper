@@ -41,6 +41,8 @@ func MiddlewareStatusOf(code string) ViewStatus {
 // MiddlewareList 一个集群里认得出的数据库与缓存，有事的在前
 type MiddlewareList struct {
 	State MiddlewareListState `json:"state"`
+	// Insight 页面最上面那句结论（insight.OfMiddleware）
+	Insight *Insight `json:"insight"`
 	// CheckedAt Station 最近一次看是什么时候；没有报过为 null
 	CheckedAt *string            `json:"checkedAt"`
 	Systems   []MiddlewareSystem `json:"systems"`
@@ -68,6 +70,8 @@ func (l *MiddlewareList) HideAddresses() {
 type MiddlewareSystem struct {
 	ID        string `json:"id"` // 种类/命名空间/名字
 	Kind      string `json:"kind"`
+	KindLabel string `json:"kindLabel"` // 种类写给人看的样子：TiDB、Redis；不认识的原样
+	Mark      string `json:"mark"`      // 图标里的字，与依赖图的数据库同一个
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
 	Version   string `json:"version"` // 说不出为空串
@@ -78,6 +82,7 @@ type MiddlewareSystem struct {
 	// Users 哪几个服务在用（链路里调用方记的），用得多的在前。UsersKnown 为假：Station 没有报这一项，不等于没有人用
 	Users      []MiddlewareUser `json:"users"`
 	UsersKnown bool             `json:"usersKnown"`
+	Load       *MiddlewareLoad  `json:"load"` // 几个服务合起来；没有人用、不知道谁在用为 null
 	// TracesOnly 只从链路里看到的一处：没有它自己的数；认出来的一套为 null
 	TracesOnly *MiddlewareTracesOnly `json:"tracesOnly"`
 	// Roles 各种角色各几个，照实例的先后
@@ -87,6 +92,11 @@ type MiddlewareSystem struct {
 	LastSeenAt *string              `json:"lastSeenAt"` // 最近一次收到数；十分钟里没有收到过为 null
 	Instances  []MiddlewareInstance `json:"instances"`
 	Storage    *MiddlewareStorage   `json:"storage"` // 整个集群的容量：TiDB 才有，没有数为 null
+	// Gauges 详情最上面的几个仪表；Main 清单上只写一个数时写的那一个，没有它自己的数为 null
+	Gauges []MiddlewareGauge `json:"gauges"`
+	Main   *MiddlewareGauge  `json:"main"`
+	// Incidents 它最近出过的几起事件，还没好的在前
+	Incidents []MiddlewareIncident `json:"incidents"`
 }
 
 // MiddlewareRole 一种角色有几个、其中没有事的几个

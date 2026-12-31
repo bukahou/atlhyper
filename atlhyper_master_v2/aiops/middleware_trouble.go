@@ -43,6 +43,15 @@ type MiddlewareFact struct {
 	Seconds   *int64   `json:"seconds,omitempty"`
 }
 
+// MiddlewareID 事件的主体（命名空间，「种类/名字」）是清单里的哪一套；不是这种写法的为空串
+func MiddlewareID(namespace, name string) string {
+	kind, one, ok := strings.Cut(name, "/")
+	if !ok {
+		return ""
+	}
+	return kind + "/" + namespace + "/" + one
+}
+
 // NewMiddlewareTrouble 照编号（种类/命名空间/名字）写出是哪一套
 func NewMiddlewareTrouble(id string) *MiddlewareTrouble {
 	kind, rest, _ := strings.Cut(id, "/")
