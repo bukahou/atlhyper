@@ -26,6 +26,9 @@
 #
 # A small command, atlhyper-run, notes the runs of scripts started by cron. Everything is in the places below, under names of its
 # own: a node_exporter or a Collector that is on this machine already is neither used nor touched, not when removing either.
+#
+# On a Mac with Apple silicon (macOS 13 or newer) it is the same, except that launchd runs the services, and that only the metrics and
+# the chosen log files are collected. Where things are there, and what is done differently, is in one part near the end.
 set -eu
 umask 022
 
@@ -47,12 +50,16 @@ OLD_UNITS="atlhyper-machine-apps.service atlhyper-machine-docker.service atlhype
 
 # The program this AtlHyper has for machines, and the checksums of its downloads
 VERSION=@version@
-AGENT_SHA256_amd64=@sha256-amd64@
-AGENT_SHA256_arm64=@sha256-arm64@
+AGENT_SHA256_amd64=@sha256-linux-amd64@
+AGENT_SHA256_arm64=@sha256-linux-arm64@
+SYSTEM=linux
+KIND='' # what else to call the machines it is for; empty: by their processor
 
 NEEDED_MB=800        # the program, two more copies while it is replaced, and up to 300 MB that has not been sent
 NEEDED_DOCKER_MB=400 # more with containers
 NEEDED_APPS_MB=200   # more with applications
+
+OTHERS_READ="Other users have to be able to read it, or on Debian and Ubuntu the group adm."
 
 to='' token='' update='' remove='' updates='' work=''
 script=${ATLHYPER_SCRIPT:-$0} # what the user started; see use_latest_script
@@ -66,7 +73,7 @@ fail() {
   exit 1
 }
 
-usage() { sed -n '2,28s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '2,31s/^# \{0,1\}//p' "$0"; }
 
 parse_arguments() {
   while [ $# -gt 0 ]; do
@@ -87,7 +94,7 @@ parse_arguments() {
 # ---------- before anything is changed ----------
 
 check_system() {
-  [ "$(uname -s)" = Linux ] || fail "this is $(uname -s); only Linux is supported"
+  [ "$(uname -s)" = Linux ] || fail "this is $(uname -s); only Linux and macOS are supported"
   [ -d /run/systemd/system ] || fail "this system does not run systemd" \
     "Systems without it (Alpine, most containers) are not supported."
   [ "$(id -u)" = 0 ] || fail "root is needed" "Run it with sudo."
@@ -112,11 +119,13 @@ check_tools() {
   mkdir -p "${PROGRAMS%/*}"
 }
 
+free_mb() { df -Pm "${PROGRAMS%/*}" | awk 'NR == 2 { print $4 }'; }
+
 check_space() {
   needed=$NEEDED_MB
   if [ "$(plan docker)" = true ]; then needed=$((needed + NEEDED_DOCKER_MB)); fi
   if [ "$(plan apps)" = true ]; then needed=$((needed + NEEDED_APPS_MB)); fi
-  free=$(df -Pm "${PROGRAMS%/*}" | awk 'NR == 2 { print $4 }')
+  free=$(free_mb)
   [ "$free" -ge "$needed" ] || fail "$free MB free on ${PROGRAMS%/*}; $needed MB are needed"
 }
 
@@ -179,8 +188,9 @@ check_connection() {
       *) fail "$to answers with an error ($code)" "Try again in a few minutes." ;;
     esac
     ! grep -q '^station=true' "$work/status" || break
-    tries=$((tries + 1)) # it asks for data all the time; right after a restart it takes a moment
-    [ $tries -lt 10 ] || fail "the Station of this machine's cluster is not taking in data" \
+    tries=$((tries + 1)) # it asks for data all the time; right after a restart of AtlHyper it takes a moment
+    [ $tries -ne 1 ] || say "Connected, but the Station of this machine's cluster is not there yet. After a restart of AtlHyper that takes a moment; waiting up to two minutes ..."
+    [ $tries -lt 40 ] || fail "the Station of this machine's cluster is not taking in data" \
       "It is not connected to AtlHyper, runs an older version, or was installed without telemetry." \
       "The page \"Environment\" of that cluster says which."
     sleep 3
@@ -248,13 +258,13 @@ wanted_version() { say "atlhyper-agent $VERSION $arch $sum"; }
 
 get_program() {
   eval "sum=\$AGENT_SHA256_$arch"
-  [ -n "$sum" ] || fail "this AtlHyper has no program for $arch machines" "It was not started from its image, which carries the program."
+  [ -n "$sum" ] || fail "this AtlHyper has no program for ${KIND:-$arch machines}" "It was not started from its image, which carries the program."
   if [ "$(cat "$PROGRAMS/versions" 2>/dev/null)" = "$(wanted_version)" ]; then
     say "The program is already the right one."
     return
   fi
   mkdir -p "$work/new/bin"
-  address=$to/machines/atlhyper-agent-linux-$arch.gz
+  address=$to/machines/atlhyper-agent-$SYSTEM-$arch.gz
   say "Downloading the program from $to ..."
   curl --fail --silent --show-error --location --retry 3 --connect-timeout 15 --max-time 900 --output "$work/program.gz" "$address" 2>"$work/error" ||
     fail "the download failed: $address" "$(cat "$work/error")"
@@ -453,6 +463,8 @@ put_in_place() {
 
 reported() { sed -n "s/^$1=//p" "$RUNTIME/report"; }
 
+say_what_this_system_lacks() { :; }
+
 say_what_is_collected() {
   tries=0
   while [ ! -s "$RUNTIME/report" ]; do
@@ -460,6 +472,7 @@ say_what_is_collected() {
     [ $tries -le 45 ] || return 0 # wait_for_first says what is wrong
     sleep 1
   done
+  say_what_this_system_lacks
   if [ "$(reported timers)" = denied ]; then
     say "The timers of systemd are not collected: the system bus of this machine does not let the Agent ask for them."
   fi
@@ -483,7 +496,7 @@ say_what_is_collected() {
       ok) say "Collecting $file." ;;
       missing) say "No such file yet: $file. It is read as soon as there is one." ;;
       not_allowed) say "Not read: $file. When this script ran, it was not chosen or led to another place." ;;
-      denied) say "Not allowed to read $file. Other users have to be able to read it, or on Debian and Ubuntu the group adm." ;;
+      denied) say "Not allowed to read $file. $OTHERS_READ" ;;
     esac
   done
   if [ "$updates" = off ]; then say "Updates from the web UI are turned off on this machine: run this script with --update to update it."; fi
@@ -510,6 +523,8 @@ say_where_applications_send() {
   fi
 }
 
+last_messages() { journalctl --unit=$AGENT_UNIT --lines=15 --no-pager --output=cat >&2 || true; }
+
 wait_for_first() {
   say "Waiting for the first metrics to arrive ..."
   tries=0
@@ -524,7 +539,7 @@ wait_for_first() {
     fi
   done
   printf '\nInstalled and running, but nothing has arrived within 90 seconds. The last messages:\n' >&2
-  journalctl --unit=$AGENT_UNIT --lines=15 --no-pager --output=cat >&2 || true
+  last_messages
   exit 1
 }
 
@@ -570,6 +585,12 @@ remove_everything() {
   say "The machine stays in the list of AtlHyper until it is removed there as well."
   remove_run_command
 }
+
+# ---------- macOS ----------
+
+if [ "$(uname -s)" = Darwin ]; then
+@install-mac.sh@
+fi
 
 main() {
   parse_arguments "$@"

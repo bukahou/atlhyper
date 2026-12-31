@@ -47,10 +47,7 @@ func (s *Service) CompareProgram(m Machine) (ProgramState, ProgramWhy) {
 		}
 		return ProgramByCommand, WhyNoUpdater
 	}
-	carried, ok := s.programs.Carried(in.Arch)
-	if in.System != "" { // 带着的都是 Linux 用的
-		return ProgramUnknown, ""
-	}
+	carried, ok := s.programs.Carried(in.platform())
 	switch built := carried.Built.Unix(); {
 	case !ok:
 		return ProgramUnknown, ""
@@ -78,8 +75,18 @@ func (s *Service) CanUpdate(m Machine) bool {
 	return state == ProgramWeb && m.SilentSince.IsZero() && s.now().Sub(m.LastSeenAt) <= onlineWithin
 }
 
-// CarriedProgram 主控带着的程序；没有带时 ok 为假
+// CarriedProgram 主控带着的程序，几种都带着时说的是 Linux 的那一份；没有带时 ok 为假
 func (s *Service) CarriedProgram() (Carried, bool) { return s.programs.Any() }
+
+// versionFor 主控带着的、给这台机器用的是哪一版；还不知道它是什么机器时说 Linux 的
+func (s *Service) versionFor(m Machine) string {
+	if m.Installed != nil {
+		if carried, ok := s.programs.Carried(m.Installed.platform()); ok {
+			return carried.Version
+		}
+	}
+	return s.programs.Version()
+}
 
 // LatestUpdate 一台最近的一次更新；从来没有过时 ok 为假
 func (s *Service) LatestUpdate(m Machine) (updates.Update, bool) { return s.updates.Latest(m.ID) }
@@ -89,11 +96,11 @@ func (s *Service) AutoUpdate(clusterID string) bool { return s.updates.Auto(clus
 
 // UpdatesStoppedAt 这个集群里没有换成主控带着的这一版的几台：开着自动更新的，停在这一版
 func (s *Service) UpdatesStoppedAt(clusterID string) []string {
-	carried, ok := s.programs.Any()
-	if !ok {
-		return nil
+	var versions []string
+	for _, carried := range s.programs.releases() {
+		versions = append(versions, carried.Version)
 	}
-	return s.updates.StoppedAt(clusterID, carried.Version)
+	return s.updates.StoppedAt(clusterID, versions...)
 }
 
 var (
@@ -152,7 +159,7 @@ func (f fleet) Updatable(clusterID string) []updates.Target {
 	var out []updates.Target
 	for _, m := range f.s.List(clusterID) {
 		if f.s.CanUpdate(m) {
-			carried, _ := f.s.programs.Carried(m.Installed.Arch)
+			carried, _ := f.s.programs.Carried(m.Installed.platform())
 			out = append(out, updates.Target{MachineID: m.ID, Name: m.Name, Version: carried.Version, From: m.Installed.Program})
 		}
 	}

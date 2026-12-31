@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/machine"
 )
 
 const machineToken = "atlm_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -216,8 +217,8 @@ func TestMachineDoor_TokenStaysOut(t *testing.T) {
 // 机器用的程序：不用登录，能接着上次断的地方下载；没有带的说没有，⛔ 不给一页网页
 func TestMachineDoor_Program(t *testing.T) {
 	dir := t.TempDir()
-	h := newMachineDoor(MachineDoorConfig{Machines: &fakeIntake{}, ProgramPath: func(arch string) string { return filepath.Join(dir, arch) }, ReleasePath: func(arch string) string { return filepath.Join(dir, arch+".release") }})
-	if err := os.WriteFile(filepath.Join(dir, "amd64.release"), []byte("version=x\n"), 0o644); err != nil {
+	h := newMachineDoor(MachineDoorConfig{Machines: &fakeIntake{}, ProgramPath: func(p machine.Platform) string { return filepath.Join(dir, p.String()) }, ReleasePath: func(p machine.Platform) string { return filepath.Join(dir, p.String()+".release") }})
+	if err := os.WriteFile(filepath.Join(dir, "linux-amd64.release"), []byte("version=x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if rec := answer(h, httptest.NewRequest(http.MethodGet, "/machines/atlhyper-agent-linux-amd64.release", nil)); rec.Code != http.StatusOK || rec.Body.String() != "version=x\n" {
@@ -226,10 +227,10 @@ func TestMachineDoor_Program(t *testing.T) {
 	if rec := answer(h, httptest.NewRequest(http.MethodGet, "/machines/atlhyper-agent-linux-arm64.release", nil)); rec.Code != http.StatusNotFound {
 		t.Errorf("没有带的说明：%d", rec.Code)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "arm64"), []byte("0123456789"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "linux-arm64"), []byte("0123456789"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	path := "/machines/" + machines.ProgramFile("arm64")
+	path := "/machines/" + machine.PlatformOf("", "arm64").ProgramFile()
 	if !isMachinePath(path) {
 		t.Errorf("%s 归了网页", path)
 	}
@@ -241,7 +242,15 @@ func TestMachineDoor_Program(t *testing.T) {
 	if rec := answer(h, rest); rec.Code != http.StatusPartialContent || rec.Body.String() != "6789" {
 		t.Errorf("接着下载：%d %q", rec.Code, rec.Body)
 	}
-	if rec := answer(h, httptest.NewRequest(http.MethodGet, "/machines/"+machines.ProgramFile("amd64"), nil)); rec.Code != http.StatusNotFound {
-		t.Errorf("没有带的：%d", rec.Code)
+	for _, none := range []machine.Platform{{OS: "linux", Arch: "amd64"}, {OS: machine.SystemMac, Arch: "arm64"}, {OS: machine.SystemMac, Arch: "amd64"}} {
+		if rec := answer(h, httptest.NewRequest(http.MethodGet, "/machines/"+none.ProgramFile(), nil)); rec.Code != http.StatusNotFound {
+			t.Errorf("没有带的 %s：%d", none, rec.Code)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "darwin-arm64"), []byte("mac"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if rec := answer(h, httptest.NewRequest(http.MethodGet, "/machines/atlhyper-agent-darwin-arm64.gz", nil)); rec.Code != http.StatusOK || rec.Body.String() != "mac" {
+		t.Errorf("Mac 用的：%d %q", rec.Code, rec.Body)
 	}
 }

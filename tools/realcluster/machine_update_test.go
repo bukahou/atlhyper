@@ -33,7 +33,7 @@ func (m *outsideMachine) carry(t *testing.T, tag string) {
 	m.takenIn(t)
 }
 
-// takenIn 等到主控认得这台机器那个集群的 Station 在收数据：主控换过之后它要重新连上。安装脚本问的是同一处，它只等半分钟
+// takenIn 等到主控认得这台机器那个集群的 Station 在收数据：主控换过之后它要重新连上。安装脚本问的是同一处，它最多等两分钟
 func (m *outsideMachine) takenIn(t *testing.T) {
 	t.Helper()
 	eventually(t, 3*time.Minute, func() error {

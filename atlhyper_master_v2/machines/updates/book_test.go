@@ -20,6 +20,7 @@ type yard struct {
 	carried string
 	on      map[string]string // 机器 → 装着的版本；都比带着的旧，除非一样
 	silent  map[string]bool
+	other   map[string]string // 另一种系统的机器 → 主控带着给它的是哪一版
 	at      time.Time
 }
 
@@ -31,8 +32,12 @@ func (y *yard) ClusterOf(id string) (string, bool) {
 func (y *yard) Updatable(string) []Target {
 	var out []Target
 	for id, version := range y.on {
-		if version != y.carried && !y.silent[id] {
-			out = append(out, Target{MachineID: id, Name: id, Version: y.carried, From: version})
+		carried := y.carried
+		if own, ok := y.other[id]; ok {
+			carried = own
+		}
+		if version != carried && !y.silent[id] {
+			out = append(out, Target{MachineID: id, Name: id, Version: carried, From: version})
 		}
 	}
 	slices.SortFunc(out, func(a, b Target) int { return int(a.Name[0]) - int(b.Name[0]) })
@@ -232,4 +237,29 @@ func TestBook_ForgetsRevoked(t *testing.T) {
 	y.ForgetMachine("a")
 	y.Step(t.Context())
 	y.phases(map[string]Phase{"b": Asked, "c": Queued})
+}
+
+// 给各种系统的程序各有各的版本：一种的没有换成，停的只是它那一版，别的系统的照样自动换
+func TestBook_AutoStopsPerVersion(t *testing.T) {
+	y := newYard(t)
+	y.on = map[string]string{"a": "v1", "b": "v1", "m": "mac-1", "n": "mac-1"}
+	y.other = map[string]string{"m": "mac-2", "n": "mac-2"}
+	if err := y.SetAuto(t.Context(), "c1", true); err != nil {
+		t.Fatal(err)
+	}
+	y.Step(t.Context())
+	y.says("a", machine.UpdateFailed, machine.ReasonExited)
+	y.Step(t.Context())
+	y.phases(map[string]Phase{"a": Failed, "m": Asked, "n": Queued})
+	y.says("m", machine.UpdateDone, "")
+	y.on["m"] = "mac-2"
+	y.says("n", machine.UpdateFailed, machine.ReasonExited)
+	y.Step(t.Context())
+	y.phases(map[string]Phase{"a": Failed, "m": Done, "n": Failed})
+	if got := y.StoppedAt("c1", "v2", "mac-2"); !slices.Equal(got, []string{"a", "n"}) {
+		t.Errorf("停着的是 %q", got)
+	}
+	if got := y.StoppedAt("c1", "v2"); !slices.Equal(got, []string{"a"}) {
+		t.Errorf("停在 v2 的是 %q", got)
+	}
 }

@@ -85,7 +85,7 @@ func (b *updating) serve(r agentrelease.Release, program string) {
 
 func (b *updating) serveRaw(release, program []byte) {
 	b.master.with(func(m *fakeMaster) {
-		m.files = map[string][]byte{machine.ReleaseFile(runtime.GOARCH): release, machine.ProgramFile(runtime.GOARCH): program}
+		m.files = map[string][]byte{thisPlatform.ReleaseFile(): release, thisPlatform.ProgramFile(): program}
 	})
 }
 
@@ -193,7 +193,7 @@ func TestUpdates_DoesNotAskForWhatCannotReplace(t *testing.T) {
 			b.serveRaw(tc.change(b).Encode(), zipped(newProgram))
 			b.until("a1", machine.UpdateFailed, tc.reason)
 			b.master.with(func(m *fakeMaster) {
-				if slices.Contains(m.downloads, machine.ProgramFile(runtime.GOARCH)) {
+				if slices.Contains(m.downloads, thisPlatform.ProgramFile()) {
 					t.Error("还是下载了")
 				}
 			})
@@ -369,7 +369,7 @@ func TestRun_ReportsUpdatesAndProvesItself(t *testing.T) {
 	places := replace.Places{Programs: s.Programs, Runtime: s.RuntimeDir}
 	release := agentrelease.Release{Version: "dev-2222222", OS: runtime.GOOS, Arch: runtime.GOARCH, Built: builtNow, Size: 1, SHA256: strings.Repeat("ab", 32)}
 	m.with(func(m *fakeMaster) {
-		m.files = map[string][]byte{machine.ReleaseFile(runtime.GOARCH): release.Encode()}
+		m.files = map[string][]byte{thisPlatform.ReleaseFile(): release.Encode()}
 	})
 	if err := os.WriteFile(places.Trying(), []byte("result=trying\nreason=\nversion="+buildinfo.Version()+"\nfrom=x\nat=1\n"), 0o644); err != nil {
 		t.Fatal(err)

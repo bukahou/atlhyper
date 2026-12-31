@@ -10,13 +10,14 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
+	"AtlHyper/model_v3/machine"
 )
 
 // 下载的都核对校验和；脚本整个包在函数里，传到一半断掉的不会执行半截
 func TestInstallScript_Shape(t *testing.T) {
 	script := string(InstallScript())
-	filled := string(installScript("4.1.0-abc", map[string]string{"amd64": strings.Repeat("a", 64)}))
-	for _, line := range []string{"VERSION=4.1.0-abc", "AGENT_SHA256_amd64=" + strings.Repeat("a", 64), "AGENT_SHA256_arm64="} { // 没有带的那一种留空，脚本会说
+	filled := string(installScript("4.1.0-abc", "mac-1234567", map[machine.Platform]string{machine.PlatformOf("", "amd64"): strings.Repeat("a", 64), {OS: "darwin", Arch: "arm64"}: strings.Repeat("c", 64)}))
+	for _, line := range []string{"VERSION=4.1.0-abc", "VERSION=mac-1234567 # the one for Macs has a version of its own", "AGENT_SHA256_amd64=" + strings.Repeat("a", 64), "AGENT_SHA256_arm64=", "AGENT_SHA256_arm64=" + strings.Repeat("c", 64)} { // 没有带的那一种留空，脚本会说
 		if !strings.Contains(filled, "\n"+line+"\n") {
 			t.Errorf("没有写上 %s", line)
 		}

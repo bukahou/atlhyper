@@ -13,12 +13,14 @@ import (
 
 // gateJob 流水线里的一个 job，只读这里要核对的几样
 type gateJob struct {
-	If       string         `json:"if"`
-	RunsOn   string         `json:"runs-on"`
-	Uses     string         `json:"uses"`
-	Needs    any            `json:"needs"`
-	With     map[string]any `json:"with"`
-	Strategy struct {
+	If     string         `json:"if"`
+	RunsOn string         `json:"runs-on"`
+	Uses   string         `json:"uses"`
+	Needs  any            `json:"needs"`
+	With   map[string]any `json:"with"`
+	// Permissions 没有写时跟着调用方的
+	Permissions map[string]string `json:"permissions"`
+	Strategy    struct {
 		Matrix map[string]any `json:"matrix"`
 	} `json:"strategy"`
 	Steps []struct {
@@ -65,7 +67,8 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		// 真的环境里跑的：全部都跑时跑，也能单独选
 		store    = "${{ !inputs.seeds && (inputs.real == 'clickhouse' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
 		mac      = "${{ !inputs.seeds && (inputs.real == 'mac' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
-		clusters = "${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mac' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}"
+		install  = "${{ !inputs.seeds && (inputs.real == 'mac' || inputs.real == 'mac-install' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
+		clusters = "${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mac' && inputs.real != 'mac-install' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}"
 	)
 	release, _, _ := readGate(t, "release.yml")
 	if test := release["test"]; test.Uses != "./.github/workflows/test.yml" || test.With["full"] != "${{ github.ref == 'refs/heads/main' }}" {
@@ -78,11 +81,14 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 	if want := "FULL: ${{ github.event_name == 'pull_request' || inputs.full == true }}\n"; !strings.Contains(raw, want) {
 		t.Errorf("test.yml 里没有 %q", want)
 	}
+	if strings.Contains(raw, "(inputs.real, '") { // 按开头认会认错：machine 也是 mac 开头
+		t.Error("单选哪一种要整个比")
+	}
 	want := map[string]struct {
 		when string
 		runs []string
 	}{
-		"go":             {always, []string{"go build ./...", "go vet ./...", "go vet -tags realstore,realcluster ./atlhyper_agent_v2/repository/ch/storetest ./tools/realcluster", "go run ./tools/apireconcile -check"}},
+		"go":             {always, []string{"go build ./...", "go vet ./...", "go vet -tags realstore,realcluster,realmac ./atlhyper_agent_v2/repository/ch/storetest ./tools/realcluster ./tools/realmac", "go run ./tools/apireconcile -check"}},
 		"web":            {always, []string{"npm run api:gen", "npm run lint", "npm test"}},
 		"pages":          {always, []string{"npm run build", "go test -count=1 -tags webui ./atlhyper_master_v2/webui"}},
 		"light":          {light, []string{"go test -short -count=1 "}},
@@ -93,13 +99,16 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		"cluster-images": {clusters, nil},
 		"clusters":       {clusters, []string{"tools/realcluster/up.sh ${{ matrix.entry }} ", "go test -tags realcluster -count=1 "}},
 		"mac":            {mac, []string{"go build -o ", "go vet ./atlhyper_agent/... ./cmd/atlhyper_agent", "go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics/... ./atlhyper_agent/namedfiles ./atlhyper_agent/outside", "go test -count=1 -timeout 20m -skip '^TestMac_' ./atlhyper_agent/embedded/... "}},
+		"mac-install":    {install, []string{"tools/agentrelease/build-mac.sh ", "tools/realmac/build.sh ", "go test -tags realmac -count=1 "}},
+		"mac-image":      {"${{ !inputs.seeds && !inputs.steps && github.event_name != 'pull_request' && (inputs.real == 'mac' || (!inputs.real && inputs.full == true)) }}", []string{"tools/agentrelease/pick-mac.sh ", "tools/realmac/check-image.sh "}},
+		"mac-machines":   {strings.Replace(install, "${{ ", "${{ always() && ", 1), []string{`tools/releaseplan/mac_queue.sh "agent on macOS" "install on macOS"`}},
 		"seeds":          {"${{ inputs.seeds }}", []string{"go test ./atlhyper_master_v2 "}},
 	}
 	if len(jobs) != len(want) {
 		t.Errorf("门禁有 %d 个 job，这里核对了 %d 个", len(jobs), len(want))
 	}
 	for name, w := range want {
-		if on := jobs[name].RunsOn; on != "ubuntu-latest" && (name != "mac" || on != "macos-26") { // 名字带 -large、-xlarge 的要收费
+		if on := jobs[name].RunsOn; on != "ubuntu-latest" && (name != "mac" && name != "mac-install" || on != "macos-26") { // 名字带 -large、-xlarge 的要收费
 			t.Errorf("%s 用的是 %q 这种机器", name, on)
 		}
 		if jobs[name].If != w.when {
@@ -110,6 +119,28 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 				t.Errorf("%s 里没有跑「%s」", name, r)
 			}
 		}
+	}
+}
+
+// 被调用的门禁里，哪个任务要的权限都不比调用它的给的多：多了 GitHub 不让整条发布流水线起来，而且只有推上去才看得到
+func TestGate_AsksForNoMoreThanItsCaller(t *testing.T) {
+	release, _, _ := readGate(t, "release.yml")
+	given := release["test"].Permissions
+	if len(given) == 0 {
+		t.Fatal("调用门禁的那个任务没有写权限：给的是仓库默认的，说不准")
+	}
+	jobs, _, _ := readGate(t, "test.yml")
+	asked := 0
+	for name, job := range jobs {
+		for scope, level := range job.Permissions {
+			asked++
+			if given[scope] != level && given[scope] != "write" {
+				t.Errorf("%s 要 %s: %s，调用方给的是 %q", name, scope, level, given[scope])
+			}
+		}
+	}
+	if asked == 0 {
+		t.Error("一个写了权限的任务都没有，等于没有核对")
 	}
 }
 

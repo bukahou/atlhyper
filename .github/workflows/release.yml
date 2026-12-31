@@ -68,6 +68,8 @@ jobs:
       env_dir: ${{ steps.pack.outputs.env_dir }}
       tag_prefix: ${{ steps.pack.outputs.tag_prefix }}
       release_version: ${{ steps.pack.outputs.release_version }}
+      mac_commit: ${{ steps.mac.outputs.commit }}
+      mac_sha256: ${{ steps.mac.outputs.sha256 }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -141,12 +143,34 @@ jobs:
           echo "${plan}"
           echo "${plan}" >> "$GITHUB_OUTPUT"
 
+      # 主控另带着外面的 Mac 用的 Agent：只有在 Mac 上编得出来，那种机器时常排不到。⛔ 发布不等它、不因为它变红：
+      # 挑一份门禁编好留下的（带不带得上、是不是旧了，在这一次运行的摘要里有一句）。在这里挑一次，两个架构的镜像带的是同一份
+      - name: Pick the agent for Macs
+        id: mac
+        if: contains(steps.pack.outputs.services, 'controller')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/agentrelease/pick-mac.sh "$RUNNER_TEMP/mac-agent"
+
+      - name: Hand over the agent for Macs
+        if: steps.mac.outputs.commit != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: picked-mac-agent
+          path: ${{ runner.temp }}/mac-agent
+          retention-days: 1
+          if-no-files-found: error
+
   # ────────────────────────────────────────────────────────────
   # ①' 门禁：与 PR 用同一份 test.yml
   # ────────────────────────────────────────────────────────────
   test:
     name: test
     uses: ./.github/workflows/test.yml
+    permissions: # 被调用的那份里，哪个任务要的都不能比这里多，多了整条流水线起不来
+      contents: read
+      actions: read
     with:
       full: ${{ github.ref == 'refs/heads/main' }}
 
@@ -199,6 +223,13 @@ jobs:
             echo "::notice::没有 AGENT_SIGNING_KEY：这一版的 Agent 没有签名，外面的机器不能从网页更新。生成钥匙的办法见 tools/agentrelease/main.go"
           fi
 
+      - name: Take the agent for Macs
+        if: matrix.service == 'controller' && needs.plan.outputs.mac_commit != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: picked-mac-agent
+          path: ${{ runner.temp }}/mac-agent
+
       - name: Build & push by digest
         id: build
         uses: docker/build-push-action@v6
@@ -213,6 +244,9 @@ jobs:
             COMMIT=${{ github.sha }}
             ${{ matrix.service == 'controller' && format('BUILT={0}', steps.sha.outputs.built) || '' }}
             ${{ matrix.service == 'controller' && format('SIGNED={0}', secrets.AGENT_SIGNING_KEY != '') || '' }}
+            ${{ matrix.service == 'controller' && format('MAC_COMMIT={0}', needs.plan.outputs.mac_commit) || '' }}
+            ${{ matrix.service == 'controller' && format('MAC_SHA256={0}', needs.plan.outputs.mac_sha256) || '' }}
+          build-contexts: ${{ matrix.service == 'controller' && needs.plan.outputs.mac_commit != '' && format('mac-agent={0}/mac-agent', runner.temp) || '' }}
           secret-envs: ${{ matrix.service == 'controller' && 'agent_signing_key=AGENT_SIGNING_KEY' || '' }}
           platforms: linux/${{ matrix.arch }}
           provenance: false # 关掉 attestation，否则 manifest 里会混进非架构条目

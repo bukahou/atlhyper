@@ -53,11 +53,17 @@ type replacer struct {
 	reached   func(point string) // 测试在各处「断电」用
 }
 
-// Run 由 systemd 起（安装脚本写的 atlhyper-machine-update.path 与 .service）：有请求就换，换到一半停过的换回来，都没有就什么也不做
-func Run(ctx context.Context) error {
+// Run 由 systemd 起（安装脚本写的 atlhyper-machine-update.path 与 .service），Mac 上由 launchd 起（同名的 .plist）：
+// 有请求就换，换到一半停过的换回来，都没有就什么也不做
+func Run(ctx context.Context) error { return newReplacer(runtime.GOOS).run(ctx) }
+
+func newReplacer(system string) *replacer {
 	r := &replacer{places: Installed, keys: agentrelease.TrustedKeys(), service: systemdService{AgentUnit}, within: proveWithin, every: lookEvery,
-		installed: installed{version: buildinfo.Version(), built: buildinfo.Built(), os: runtime.GOOS, arch: runtime.GOARCH}}
-	return r.run(ctx)
+		installed: installed{version: buildinfo.Version(), built: buildinfo.Built(), os: system, arch: runtime.GOARCH}}
+	if system == machine.SystemMac {
+		r.places, r.service = InstalledOnMac, newLaunchdService()
+	}
+	return r
 }
 
 func (r *replacer) at(point string) {
@@ -69,7 +75,7 @@ func (r *replacer) at(point string) {
 func (r *replacer) run(ctx context.Context) error {
 	_, err := os.Lstat(r.places.Request())
 	requested := err == nil
-	if err := os.Remove(r.places.Request()); err != nil && requested { // 先拿掉：留着的话 systemd 会一直起这一段
+	if err := os.Remove(r.places.Request()); err != nil && requested { // 先拿掉：留着的话会一直起这一段
 		return err
 	}
 	if _, err := os.Lstat(r.places.Trying()); err == nil {
@@ -189,6 +195,9 @@ func (r *replacer) swap(ctx context.Context, version string) error {
 		return r.giveUp(ctx, version, failed("换上", err))
 	}
 	r.at("换上了")
+	if err := os.Remove(r.places.Healthy()); err != nil && !errors.Is(err, fs.ErrNotExist) { // 以前换上同一版时说的，不能算成这一次的
+		log.Warn("上一次说成了的没有删掉", "err", err)
+	}
 	if err := r.service.Restart(ctx); err != nil {
 		log.Error("重启不了", "err", err)
 		return r.giveUp(ctx, version, machine.ReasonReplace)

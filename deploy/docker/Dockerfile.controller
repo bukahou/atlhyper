@@ -1,7 +1,7 @@
 # =============================================================================
 # AtlHyper Controller Dockerfile
 # 主控 (Master)：接口与网页都由它给，网页编在程序里。
-# 另外带着外面的机器用的程序 atlhyper-agent，两种架构各一份：机器从主控下载
+# 另外带着外面的机器用的程序 atlhyper-agent，Linux 两种架构各一份、Mac 一份：机器从主控下载
 # =============================================================================
 
 ARG GO_VERSION=1.26
@@ -35,6 +35,10 @@ RUN npm run build && rm -rf .next out
 # -----------------------------------------------------------------------------
 # Stage 2: 外面的机器用的程序
 # -----------------------------------------------------------------------------
+# Mac 用的那一份只有在 Mac 上编得出来：流水线挑一份编好的交进来（tools/agentrelease/pick-mac.sh，--build-context mac-agent=<目录>，
+# 盖过这个空的）。没有交的（本地构建、一份编好的都没有）照样构建得出镜像，那样的主控会说自己没有带 Mac 用的程序
+FROM scratch AS mac-agent
+
 # 与上面、下面两个阶段同时进行。两种架构都编：外面的机器可以与主控跑在不同的架构上。
 # 只拿它用得到的几个目录：改了主控、改了网页时不用重新编译它
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS machine-agent
@@ -82,6 +86,19 @@ RUN --mount=type=secret,id=agent_signing_key if [ -n "$BUILT" ]; then for arch i
       gzip -dc /machine-agent/atlhyper-agent-linux-$arch.gz > /tmp/program && \
       /agentrelease describe -version "$VERSION" -built "$BUILT" -arch $arch -key-file /run/secrets/agent_signing_key /tmp/program > /machine-agent/atlhyper-agent-linux-$arch.release || exit 1; \
     done; rm /tmp/program; fi
+
+# Mac 用的那一份，发布说明与签名在这里写，与上面同一把钥匙。它有自己的版本与时刻：写的是编进程序里的那两样，不是这次发布的。
+# 签之前先看交进来的就是挑中的那一份（校验和），程序自己写着的也对得上；对不上就停
+ARG MAC_COMMIT=
+ARG MAC_SHA256=
+RUN --mount=type=bind,from=mac-agent,target=/mac-agent --mount=type=secret,id=agent_signing_key set -e; \
+    name=atlhyper-agent-darwin-arm64; [ -e /mac-agent/$name.gz ] || exit 0; \
+    echo "$MAC_SHA256  /mac-agent/$name.gz" | sha256sum -c -; \
+    cp /mac-agent/$name.gz /machine-agent/; gzip -dc /machine-agent/$name.gz > /tmp/program; go version -m /tmp/program > /tmp/made; \
+    for want in GOOS=darwin GOARCH=arm64 "vcs.revision=$MAC_COMMIT" vcs.modified=false; do grep -qw -- "$want" /tmp/made || { echo "交进来的程序自己写着的不是 $want" >&2; exit 1; }; done; \
+    said() { sed -n "s/.*buildinfo\.$1=\([^ \"]*\).*/\1/p" /tmp/made; }; \
+    if [ -n "$BUILT" ]; then /agentrelease describe -version "$(said version)" -built "$(said built)" -os darwin -arch arm64 -key-file /run/secrets/agent_signing_key /tmp/program > /machine-agent/$name.release; fi; \
+    rm /tmp/program /tmp/made
 
 # -----------------------------------------------------------------------------
 # Stage 3: 主控
