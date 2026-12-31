@@ -9,7 +9,7 @@ const GIB = 1024 ** 3;
 const gauge = (over: Partial<MiddlewareGauge>): MiddlewareGauge => ({ key: "memory", pod: "cache-0", value: 1.7 * GIB, limit: 2 * GIB, fill: 85, tone: "warn", note: "refuses", ...over });
 const instance = (over: Partial<MiddlewareInstance>): MiddlewareInstance => ({
   pod: "cache-0", role: "redis", version: "", status: { tone: "ok", code: "ok" }, lastSeenAt: null, startedAt: null,
-  memory: null, connections: null, disk: null, redis: null, queries: null, replication: null, ...over,
+  memory: null, connections: null, disk: null, redis: null, queries: null, database: null, replication: null, ...over,
 });
 
 describe("中间件页的字", () => {
@@ -30,6 +30,8 @@ describe("中间件页的字", () => {
     expect(gaugeFigure(open, units)).toEqual({ num: "1.7", unit: "GiB" });
     expect(gaugeLines(open, copy, units)).toEqual(["没有设上限", "cache-0"]);
     expect(gaugeFigure(gauge({ fill: 0.4 }), units).num).toBe("<1");
+    expect(gaugeLines(gauge({ key: "size", limit: null, fill: null, note: "" }), copy, units)).toEqual(["cache-0"]);
+    expect(gaugeLines(gauge({ note: "evicts_full" }), copy, units)[2]).toBe("满了会淘汰旧的，不算事");
     expect(gaugeLines(gauge({ key: "hitPct", value: 91, limit: null, fill: 91, note: "" }), copy, units)).toEqual(["cache-0"]);
   });
   it("清单上那一个数带上是什么", () => {
@@ -51,6 +53,9 @@ describe("中间件页的字", () => {
     expect(workText(instance({ redis: { primary: true, evictionPolicy: "", evicts: false, commandsPerSecond: 35.5, hitPct: 91.25, evictedPerMinute: 0, rejectedConnections: null } }), copy, units)).toEqual(["每秒 36 条命令", "命中 91.3%"]);
     expect(workText(instance({ role: "tidb", queries: { perSecond: 20, failedPct: 0.5, avgMs: 4.2, errors: [] } }), copy, units)).toEqual(["每秒 20 条语句", "平均 4 毫秒", "失败 0.5%"]);
     expect(perSecond(0.01)).toBe("0.01");
+    const database = { primary: true, sizeBytes: null, commitsPerSecond: null, rollbacksPerSecond: null, hitPct: null, deadlocks: null, queriesPerSecond: null, slowPerMinute: null, buffer: null };
+    expect(workText(instance({ database: { ...database, commitsPerSecond: 96, rollbacksPerSecond: 0, hitPct: 99.2, deadlocks: 2 } }), copy, units)).toEqual(["每秒提交 96 次", "命中 99.2%", "最近十分钟死锁 2 次"]);
+    expect(workText(instance({ database: { ...database, queriesPerSecond: 230, slowPerMinute: 1.5 } }), copy, units)).toEqual(["每秒 230 条语句", "慢查询每分钟 1.5 条"]);
   });
   it("主从：没有问到不写；断了、落后多少", () => {
     const redis = { evictionPolicy: "", evicts: false, commandsPerSecond: null, hitPct: null, evictedPerMinute: null, rejectedConnections: null };
@@ -59,5 +64,7 @@ describe("中间件页的字", () => {
     expect(replicationText(instance({ replication: { linkUp: false, lagBytes: null, silentSeconds: null } }), copy)).toBe("断了");
     expect(replicationText(instance({ replication: { linkUp: true, lagBytes: 80 * 1024 ** 2, silentSeconds: 1 } }), copy)).toBe("落后 80 MiB");
     expect(replicationText(instance({ replication: { linkUp: true, lagBytes: 0, silentSeconds: 1 } }), copy)).toBe("跟得上");
+    expect(replicationText(instance({ replication: { linkUp: true, lagBytes: null, silentSeconds: null, lagSeconds: 412 } }), copy)).toBe("落后 412 秒");
+    expect(replicationText(instance({ replication: { linkUp: true, lagBytes: null, silentSeconds: null, lagSeconds: 0 } }), copy)).toBe("跟得上");
   });
 });

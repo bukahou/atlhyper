@@ -354,7 +354,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `station.collector.scrape.ingress` | `true` | SLO 用的入口请求数、错误率与延迟。认得出哪几种、哪种要自己开，见[下面](#入口的请求) |
 | `station.collector.scrape.ciliumEnvoy` | `auto` | 只管其中 Cilium 的 Gateway API；`false` 是不要它 |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
-| `station.collector.scrape.middleware` | `true` | 集群里数据库与缓存自己的状态，按容器镜像认：TiDB（连同 PD、TiKV），与没有设密码的 Redis、Valkey。Station 与它的采集器每分钟连一次它们的 Pod，只读，不去试密码；设了密码的 Redis、PostgreSQL、MySQL 也列出来，写明缺什么。写 `false` 时照样列出来，但一个都不连 |
+| `station.collector.scrape.middleware` | `true` | 集群里数据库与缓存自己的状态，按容器镜像认：TiDB（连同 PD、TiKV），与没有设密码的 Redis、Valkey。Station 与它的采集器每分钟连一次它们的 Pod，只读，不去试密码；设了密码的 Redis、PostgreSQL、MySQL [要给一个只读账号](#数据库与缓存的只读账号)，没有给时也列出来，写明缺什么。写 `false` 时照样列出来，但一个都不连 |
 | `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如[用外部账号登录](#用外部账号登录)、[发件服务器](#成员与密码)。密码用 `valueFrom` 从自己的 Secret 里取 |
 
 #### 用已有的 node_exporter
@@ -426,6 +426,72 @@ spec:
 ```
 
 入口所在的命名空间有 NetworkPolicy 时，要放行 Station 的 Pod 访问它的指标端口。
+
+#### 数据库与缓存的只读账号
+
+集群里的 PostgreSQL、MySQL、MariaDB 与设了密码的 Redis 认得出来，但要给一个只读账号，才看得到它们自己的数（连接、每秒多少、命中率、大小、主从）。「中间件」页点进那一套，三步都写好了，照着抄；下面是同样的内容。没有给的照样列出来，别的数据不受影响。集群外面的数据库不在这里：只从链路里看得到谁在用、多慢。
+
+1. 用管理员登录它（分主从的登录主），建账号。`CHANGE_ME` 换成你定的密码，只用字母与数字最省事。
+
+PostgreSQL：
+
+```sql
+CREATE USER atlhyper WITH PASSWORD 'CHANGE_ME';
+GRANT pg_monitor TO atlhyper;
+```
+
+MySQL：
+
+```sql
+CREATE USER 'atlhyper'@'%' IDENTIFIED BY 'CHANGE_ME';
+GRANT PROCESS, REPLICATION CLIENT ON *.* TO 'atlhyper'@'%';
+GRANT SELECT ON performance_schema.* TO 'atlhyper'@'%';
+```
+
+MariaDB：
+
+```sql
+CREATE USER 'atlhyper'@'%' IDENTIFIED BY 'CHANGE_ME';
+GRANT PROCESS, REPLICA MONITOR ON *.* TO 'atlhyper'@'%';
+GRANT SELECT ON performance_schema.* TO 'atlhyper'@'%';
+```
+
+Redis（每个实例都执行一次；没有写进它的配置文件的话，它重启之后要再执行一次）：
+
+```
+ACL SETUSER atlhyper on '>CHANGE_ME' resetkeys resetchannels -@all +info
+```
+
+Redis 也可以不建，直接用现有的密码：下一步去掉 `username` 那一行。
+
+2. 放进 Station 那个命名空间的 Secret，名字固定是 `atlhyper-middleware`。键是 `<种类>.<命名空间>.<名字>.username` 与 `….password`：种类是 `postgresql`、`mysql`（MariaDB 也是）、`redis`，名字是「中间件」页上那一套的名字。它只接受加密的连接时再加一项 `….tls=true`（只加密，不核对证书）。
+
+```bash
+kubectl create secret generic atlhyper-middleware -n atlhyper \
+  --from-literal='postgresql.shop.orders-db.username=atlhyper' \
+  --from-literal='postgresql.shop.orders-db.password=CHANGE_ME' \
+  --dry-run=client -o yaml | kubectl apply --server-side --field-manager=postgresql.shop.orders-db -f -
+```
+
+每一套用自己的 `--field-manager`，以后加第二套时第一套的几项还在。
+
+3. 重启 Station，它的采集器只在起来时读账号。过两三分钟就有数。
+
+```bash
+kubectl rollout restart statefulset/atlhyper-station -n atlhyper
+```
+
+- **看得到什么**：几句都只给看状态的权限，没有读表、读键的权限。`pg_monitor` 与 `PROCESS` 看得到别人正在执行的语句，AtlHyper 不收它们
+- **账号在哪**：只在那个 Secret 里，挂进 Station 的 Pod，Station 不需要读 Secret 的权限；不经过主控，不进数据库、接口与日志
+- **换密码**：在它里面改好之后，用新的密码再做一遍第 2、3 步。忘了改 Secret 时，原来有数的那一套会提醒一次
+- **放错了**：命名空间或名字写错、还是占位的密码、头尾带了空格的，「中间件」页说得出是哪一份；放错的不影响 Station 起来
+- **不要了**：从 Secret 里去掉那几项（全都不要时 `kubectl delete secret atlhyper-middleware -n atlhyper`），重启 Station，再在它里面 `DROP USER`（Redis 是 `ACL DELUSER atlhyper`）。卸载 AtlHyper 不会删这个 Secret
+
+```bash
+kubectl patch secret atlhyper-middleware -n atlhyper --type=json -p '[
+  {"op": "remove", "path": "/data/postgresql.shop.orders-db.username"},
+  {"op": "remove", "path": "/data/postgresql.shop.orders-db.password"}]'
+```
 
 #### 接外面的机器
 

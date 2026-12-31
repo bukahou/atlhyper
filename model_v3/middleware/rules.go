@@ -93,6 +93,11 @@ var imagePatterns = func() (out []*regexp.Regexp) {
 	return out
 }()
 
+var mariaDBImages = regexp.MustCompile(`(^|/)mariadb(-galera)?([:@]|$)`)
+
+// IsMariaDB 镜像是不是 MariaDB 的
+func IsMariaDB(image string) bool { return mariaDBImages.MatchString(image) }
+
 // VersionOf 镜像的版本：v8.5.3、8.0-alpine；只写了摘要的没有
 func VersionOf(image string) string {
 	name, _, _ := strings.Cut(image[strings.LastIndex(image, "/")+1:], "@")

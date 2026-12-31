@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/middlewarehealth"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/middleware"
@@ -238,6 +239,48 @@ func TestWatch_Unreachable(t *testing.T) {
 	b.systems = []middleware.System{state(middleware.StateNeedsPassword, true)}
 	b.after(time.Minute)
 	expect(t, "连得上了，只是要密码", b.over(cacheID), "好了")
+}
+
+// 换了密码、放在 Secret 里的没有跟着换：原来收得到的才说，从来没有通过的只在页面上写；重启之后收到数了才算好
+func TestWatch_AccountStopped(t *testing.T) {
+	const id = "postgresql/shop/orders"
+	at := time.Date(2026, 1, 8, 3, 59, 0, 0, time.UTC)
+	state := func(s string, seen bool) []middleware.System {
+		one := middleware.System{ID: id, Kind: middleware.KindPostgreSQL, Namespace: "shop", Name: "orders", Instances: []middleware.Instance{{Pod: "orders-0", Role: middleware.RolePostgreSQL, State: s}}}
+		if seen {
+			one.Instances[0].LastSeenAt = &at
+		}
+		return []middleware.System{one}
+	}
+	expect(t, "从来没有通过", newBench(state(middleware.StateAccountRejected, false)...).after(time.Hour), "")
+	b := newBench(state(middleware.StateOK, true)...)
+	b.after(time.Minute)
+	b.systems = state(middleware.StateAccountRejected, true)
+	expect(t, "满五分钟", b.after(6*time.Minute), id+" medium account_stopped")
+	b.systems = state(middleware.StateAccountRejected, false)
+	expect(t, "Station 重启之后不记得它收得到过", b.after(time.Minute), id+" medium account_stopped")
+	b.systems = state(middleware.StateNeedsRestart, true)
+	expect(t, "改对了、还没有重启", b.after(20*time.Minute)+b.over(id), "说不出")
+	b.systems = state(middleware.StateOK, true)
+	expect(t, "有数了", b.after(time.Minute)+b.over(id), "好了")
+	b.systems = state(middleware.StateAccountRejected, true)
+	b.after(6 * time.Minute)
+	b.systems = state(middleware.StateNeedsAccount, true)
+	expect(t, "不给账号了", b.after(time.Minute)+b.over(id), "好了")
+}
+
+// 从的落后很久只标在页面上
+func TestWatch_BehindIsOnPageOnly(t *testing.T) {
+	seconds := func(v int64) *int64 { return &v }
+	one := cache(50)
+	one.Instances[0].Redis = nil
+	b := newBench(one)
+	b.after(time.Minute)
+	one.Instances[0].Database = &middleware.DatabaseReading{Replication: &middleware.Replication{LinkUp: true, LagSeconds: seconds(900), BehindFor: seconds(3000)}}
+	if status := middlewarehealth.Judge(&one).Status.Code; status != "behind" {
+		t.Fatalf("页面上是 %s", status)
+	}
+	expect(t, "落后很久", b.after(time.Hour), "")
 }
 
 // 看不到的时候不当成好了，也不当成坏了；关了自动采集、集群里没有了的写明

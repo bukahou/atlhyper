@@ -64,8 +64,25 @@ func TestAskRedis(t *testing.T) {
 		"没有在听":       {gone.Addr().String(), middleware.RedisAnswer{State: "unreachable"}},
 		"说有很长，读到一半断": {answering(t, "$500\r\nrole:master\r\n"), middleware.RedisAnswer{State: "unreachable"}},
 	} {
-		if got := NewInfoRepository().AskRedis(context.Background(), tc.address); !reflect.DeepEqual(got, tc.want) {
+		if got := NewInfoRepository().AskRedis(context.Background(), tc.address, nil); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s：得到 %+v，要 %+v", name, got, tc.want)
 		}
+	}
+}
+
+// 给了账号的先登录再问；没有写用户名的是默认的那个用户，密码里有空格、换行也不会断成两条
+func TestAskAuth(t *testing.T) {
+	if got := askAuth(&middleware.Account{Password: "a b\r\nc"}); got != "*2\r\n$4\r\nAUTH\r\n$6\r\na b\r\nc\r\n" {
+		t.Errorf("只有密码：%q", got)
+	}
+	if got := askAuth(&middleware.Account{Username: "reader", Password: "x"}); got != "*3\r\n$4\r\nAUTH\r\n$6\r\nreader\r\n$1\r\nx\r\n" {
+		t.Errorf("有用户名：%q", got)
+	}
+	account := &middleware.Account{Password: "x"}
+	if got := NewInfoRepository().AskRedis(context.Background(), answering(t, "-WRONGPASS invalid\r\n"), account); got.State != "account_rejected" {
+		t.Errorf("密码不对：%s", got.State)
+	}
+	if got := NewInfoRepository().AskRedis(context.Background(), answering(t, "+OK\r\n$11\r\nrole:master\r\n"), account); got.State != "ok" || !got.Primary {
+		t.Errorf("密码对：%+v", got)
 	}
 }

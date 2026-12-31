@@ -37,3 +37,16 @@ type RedisAnswer struct {
 	Offset   int64
 	Replicas map[string]int64
 }
+
+// DatabaseAnswer 用只读账号登录一个 PostgreSQL、MySQL，它答的
+type DatabaseAnswer struct {
+	// State 答了是 StateOK；登不上、不给看各是 State* 里的那一种，后面的都没有
+	State   string
+	Version string
+	// Primary 说不准时没有：账号没有看复制的权限
+	Primary        *bool
+	MaxConnections int64
+	BufferBytes    int64 // MySQL 的缓冲池多大。不用接收器报的：同一项 MySQL 报字节、MariaDB 报的是页数
+	StartedAt      *time.Time
+	Replication    *Replication // 从的才有
+}

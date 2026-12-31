@@ -18,7 +18,7 @@ export const ordersRef: Schemas["MiddlewareRef"] = { id: ORDERS, kind: "postgres
 
 const usage = (used: number, limit: number | null): Schemas["MiddlewareUsage"] => ({ used, limit, pct: limit === null ? null : Math.round((used / limit) * 1000) / 10 });
 const instance = (pod: string, role: string, over: Partial<Instance> = {}): Instance => ({
-  pod, role, version: "", status: { tone: "ok", code: "ok" }, lastSeenAt: ago(30), startedAt: ago(9 * DAY), memory: null, connections: null, disk: null, redis: null, queries: null, replication: null, ...over,
+  pod, role, version: "", status: { tone: "ok", code: "ok" }, lastSeenAt: ago(30), startedAt: ago(9 * DAY), memory: null, connections: null, disk: null, redis: null, queries: null, database: null, replication: null, ...over,
 });
 const redis = (primary: boolean | null, over: Partial<NonNullable<Instance["redis"]>> = {}): NonNullable<Instance["redis"]> => ({ primary, evictionPolicy: "noeviction", evicts: false, commandsPerSecond: 840, hitPct: 91.2, evictedPerMinute: 0, rejectedConnections: 0, ...over });
 const user = (service: string, perSecond: number, over: Partial<Schemas["MiddlewareUser"]> = {}): Schemas["MiddlewareUser"] => ({ namespace: "shop", service, environment: "prod", perSecond, errorPct: 0, avgMs: 1.4, p95Ms: 4, databases: [], addresses: [], ...over });
@@ -31,7 +31,7 @@ const system = (id: string, kindLabel: string, over: Partial<System> = {}): Syst
   const gauges = over.gauges ?? [];
   return {
     id, kind, kindLabel, mark: kind === "redis" ? "Rd" : "DB", namespace, name, version: "", status: { tone: "ok", code: "ok" }, findings: [], users: [], usersKnown: true, load: null, tracesOnly: null,
-    roles: [], primaries: [], lastSeenAt: ago(30), instances: [], storage: null, gauges, main: gauges[0] ?? null, incidents: [], ...over,
+    roles: [], primaries: [], lastSeenAt: ago(30), instances: [], storage: null, gauges, main: gauges[0] ?? null, incidents: [], access: null, ...over,
   };
 };
 const traced = (id: string, kind: string, kindLabel: string, why: Schemas["MiddlewareTracesOnly"]["why"], over: Partial<System> & { address?: string; candidates?: Schemas["MiddlewareRef"][] } = {}): System => {
@@ -74,12 +74,38 @@ const full = usage(510 * MIB, 512 * MIB);
 export const evicting = system("redis/shop/session-store-with-a-rather-long-name", "Redis", {
   version: "8.0.1", roles: [{ role: "redis", total: 1, ok: 1 }], primaries: ["session-store-with-a-rather-long-name-0"],
   instances: [instance("session-store-with-a-rather-long-name-0", "redis", { memory: full, connections: usage(80, 10000), redis: redis(true, { evictionPolicy: "allkeys-lru", evicts: true, evictedPerMinute: 14 }) })],
-  gauges: [gauge("memory", "session-store-with-a-rather-long-name-0", full, { note: "evicts" }), gauge("connections", "session-store-with-a-rather-long-name-0", usage(80, 10000)), hit("session-store-with-a-rather-long-name-0", 72.4)],
+  gauges: [gauge("memory", "session-store-with-a-rather-long-name-0", full, { note: "evicts_full" }), gauge("connections", "session-store-with-a-rather-long-name-0", usage(80, 10000)), hit("session-store-with-a-rather-long-name-0", 72.4)],
 });
 
+const database = (primary: boolean, over: Partial<NonNullable<Instance["database"]>> = {}): NonNullable<Instance["database"]> => ({ primary, sizeBytes: null, commitsPerSecond: null, rollbacksPerSecond: null, hitPct: null, deadlocks: null, queriesPerSecond: null, slowPerMinute: null, buffer: null, ...over });
+const pool = usage(127 * MIB, 128 * MIB);
+/** 给了账号、有数的 MySQL：从的落后很久 */
+export const stock = system("mysql/data/stock-db", "MySQL", {
+  version: "8.4.1", status: { tone: "warn", code: "behind" }, findings: [finding("behind", "warn", "stock-db-1", { seconds: 412 })], roles: [{ role: "mysql", total: 2, ok: 1 }], primaries: ["stock-db-0"],
+  instances: [
+    instance("stock-db-0", "mysql", { connections: usage(41, 151), database: database(true, { queriesPerSecond: 230, slowPerMinute: 1.5, buffer: pool }) }),
+    instance("stock-db-1", "mysql", { status: { tone: "warn", code: "behind" }, connections: usage(4, 151), database: database(false, { queriesPerSecond: 12, slowPerMinute: 0, buffer: pool }), replication: { linkUp: true, lagBytes: null, silentSeconds: null, lagSeconds: 412 } }),
+  ],
+  gauges: [gauge("connections", "stock-db-0", usage(41, 151)), gauge("buffer", "stock-db-0", pool, { note: "cache" })],
+});
+/** 给了账号、有数的 PostgreSQL */
+export const ledger = system("postgresql/data/ledger-db", "PostgreSQL", {
+  version: "17.2", roles: [{ role: "postgresql", total: 1, ok: 1 }], primaries: ["ledger-db-0"],
+  instances: [instance("ledger-db-0", "postgresql", { connections: usage(23, 100), database: database(true, { sizeBytes: 3.4 * GIB, commitsPerSecond: 96, rollbacksPerSecond: 0.3, hitPct: 99.2, deadlocks: 1 }) })],
+  gauges: [gauge("connections", "ledger-db-0", usage(23, 100)), gauge("size", "ledger-db-0", usage(3.4 * GIB, null)), hit("ledger-db-0", 99.2)],
+});
+
+const steps = (key: string, create: string): NonNullable<System["access"]>["steps"] => [
+  { code: "create", text: create },
+  { code: "put", text: `kubectl create secret generic atlhyper-middleware -n atlhyper \\\n  --from-literal='${key}.username=atlhyper' \\\n  --from-literal='${key}.password=CHANGE_ME' \\\n  --dry-run=client -o yaml | kubectl apply --server-side --field-manager=${key} -f -` },
+  { code: "restart", text: "kubectl rollout restart statefulset/atlhyper-station -n atlhyper" },
+];
+const access = (key: string, create: string): NonNullable<System["access"]> => ({ mounted: true, keys: [{ key, problem: "" }], placeholder: "CHANGE_ME", encrypted: `--from-literal='${key}.tls=true'`, steps: steps(key, create) });
+export const ORDERS_KEY = "postgresql.data.orders-db";
+
 const without = (code: Schemas["MiddlewareStatus"]["code"], pod: string, role: string): Partial<System> => ({ status: { tone: "unknown", code }, lastSeenAt: null, roles: [{ role, total: 1, ok: 0 }], instances: [instance(pod, role, { status: { tone: "unknown", code }, lastSeenAt: null, startedAt: null })] });
-export const orders = system(ORDERS, "PostgreSQL", { ...without("needs_account", "orders-db-0", "postgresql"), version: "17.2", users: [user("checkout", 96, { avgMs: 14, p95Ms: 980, databases: ["orders"], addresses: ["orders-db.data:5432"] })], load: { perSecond: 96, errorPct: 0, slowestP95Ms: 980 } });
-export const locked = system(LOCKED, "Redis", without("needs_password", "queue-0", "redis"));
+export const orders = system(ORDERS, "PostgreSQL", { ...without("needs_account", "orders-db-0", "postgresql"), version: "17.2", access: access(ORDERS_KEY, "CREATE USER atlhyper WITH PASSWORD 'CHANGE_ME';\nGRANT pg_monitor TO atlhyper;"), users: [user("checkout", 96, { avgMs: 14, p95Ms: 980, databases: ["orders"], addresses: ["orders-db.data:5432"] })], load: { perSecond: 96, errorPct: 0, slowestP95Ms: 980 } });
+export const locked = system(LOCKED, "Redis", { ...without("needs_password", "queue-0", "redis"), access: access("redis.batch.queue", "ACL SETUSER atlhyper on '>CHANGE_ME' resetkeys resetchannels -@all +info") });
 export const outside = traced(OUTSIDE, "mysql", "MySQL", "outside", { address: ADDRESS, users: [user("catalog", 3.1, { avgMs: 21, p95Ms: 64, databases: ["legacy"], addresses: [ADDRESS] })], load: { perSecond: 3.1, errorPct: 0, slowestP95Ms: 64 } });
 const ambiguous = traced(AMBIGUOUS, "redis", "Redis", "ambiguous", { address: "203.0.113.7:6379", candidates: [{ id: CACHE, kind: "redis", kindLabel: "Redis", namespace: "shop", name: "cache" }, { id: LOCKED, kind: "redis", kindLabel: "Redis", namespace: "batch", name: "queue" }], users: [user("web", 0.4)], load: { perSecond: 0.4, errorPct: 0, slowestP95Ms: 4 } });
 
@@ -88,7 +114,7 @@ const phrase = (code: Phrase["code"], params: Phrase["params"] = {}): Phrase => 
 export const middlewareList = (systems: System[], over: Partial<Schemas["MiddlewareList"]> & { say?: [Schemas["Insight"]["tone"], Phrase, ...Phrase[]] } = {}): Schemas["MiddlewareList"] => {
   const { say, ...rest } = over;
   const [tone, headline, ...detail] = say ?? (["ok", phrase("middleware.fine", { count: systems.length })] as const);
-  return { state: systems.length > 0 ? "ok" : "none", insight: { scope: "middleware", tone, headline, detail, actions: [] }, checkedAt: ago(20), systems, troubled: systems.filter((s) => s.findings.length > 0).length, addressHidden: false, ...rest };
+  return { state: systems.length > 0 ? "ok" : "none", insight: { scope: "middleware", tone, headline, detail, actions: [] }, checkedAt: ago(20), systems, troubled: systems.filter((s) => s.findings.length > 0).length, addressHidden: false, unmatchedKeys: [], unrecognizedKeys: 0, ...rest };
 };
 export const saying = phrase;
 
@@ -116,6 +142,8 @@ const curvesOf: Record<string, Curve[]> = {
     ...["cache-0", "cache-1", "cache-2"].flatMap((pod, i) => [curve(pod, "redis", "memory", (1.66 - i * 0.2) * GIB, 0.05 * GIB), curve(pod, "redis", "connections", 214 / (1 + i * 20), 4), curve(pod, "redis", "commands", 840 / (1 + i), 60), curve(pod, "redis", "evicted", 0, 0)]),
     curve("cache-0", "redis", "hitPct", 91, 2),
   ],
+  [stock.id]: ["stock-db-0", "stock-db-1"].flatMap((pod, i) => [curve(pod, "mysql", "connections", 41 - i * 37, 2), curve(pod, "mysql", "queries", 230 - i * 218, 9), curve(pod, "mysql", "buffer", 127 * MIB, 0)]),
+  [ledger.id]: [curve("ledger-db-0", "postgresql", "connections", 23, 3), curve("ledger-db-0", "postgresql", "commits", 96, 8), curve("ledger-db-0", "postgresql", "hitPct", 99, 0.5), curve("ledger-db-0", "postgresql", "size", 3.4 * GIB, 0.01 * GIB)],
   [TIDB]: [
     curve("", "", "storage", 1.1 * TIB, 0.001 * TIB),
     ...["main-tidb-0", "main-tidb-1"].flatMap((pod, i) => [curve(pod, "tidb", "memory", (820 - i * 30) * MIB, 20 * MIB), curve(pod, "tidb", "connections", 38 - i * 16, 3), curve(pod, "tidb", "queries", 31 - i * 20, 4), curve(pod, "tidb", "avgMs", 4.2, 0.6), curve(pod, "tidb", "failedPct", 0.4 - i * 0.4, 0)]),

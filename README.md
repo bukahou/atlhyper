@@ -355,7 +355,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `station.collector.scrape.ingress` | `true` | Requests, error rate and latency at the ingress, for SLO. What is recognised and what you have to turn on: [below](#requests-at-the-ingress) |
 | `station.collector.scrape.ciliumEnvoy` | `auto` | Only the Cilium Gateway API among these; `false` leaves it out |
 | `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
-| `station.collector.scrape.middleware` | `true` | The state of databases and caches in the cluster, recognised by their container images: TiDB (with PD and TiKV), and Redis or Valkey without a password. The Station and its Collector connect to their Pods once a minute and only read; they never try a password. Redis with a password, PostgreSQL and MySQL are listed with what is missing. `false`: they are still listed, but nothing connects to them |
+| `station.collector.scrape.middleware` | `true` | The state of databases and caches in the cluster, recognised by their container images: TiDB (with PD and TiKV), and Redis or Valkey without a password. The Station and its Collector connect to their Pods once a minute and only read; they never try a password. Redis with a password, PostgreSQL and MySQL [need a read-only account](#read-only-accounts-for-databases-and-caches) and are listed with what is missing until then. `false`: they are still listed, but nothing connects to them |
 | `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as [sign-in with an external account](#sign-in-with-an-external-account) or the [mail server](#members-and-passwords). Take passwords from a Secret of your own with `valueFrom` |
 
 #### Use the node_exporter you already have
@@ -427,6 +427,72 @@ spec:
 ```
 
 If a NetworkPolicy protects the namespace of the ingress, let the Pods of the Station reach its metrics port.
+
+#### Read-only accounts for databases and caches
+
+PostgreSQL, MySQL, MariaDB and Redis with a password are recognised in the cluster, but their own numbers (connections, throughput, hit rate, size, replication) need a read-only account. Open one on the Middleware page: the three steps are written out there, ready to paste; this is the same. Without an account they are still listed, and nothing else is affected. Databases outside the cluster are not covered here: traces only show who uses them and how slow they are.
+
+1. Sign in to it as an administrator (to the primary, if it has replicas) and create the account. Replace `CHANGE_ME` with a password of your own; letters and digits only is the least trouble.
+
+PostgreSQL:
+
+```sql
+CREATE USER atlhyper WITH PASSWORD 'CHANGE_ME';
+GRANT pg_monitor TO atlhyper;
+```
+
+MySQL:
+
+```sql
+CREATE USER 'atlhyper'@'%' IDENTIFIED BY 'CHANGE_ME';
+GRANT PROCESS, REPLICATION CLIENT ON *.* TO 'atlhyper'@'%';
+GRANT SELECT ON performance_schema.* TO 'atlhyper'@'%';
+```
+
+MariaDB:
+
+```sql
+CREATE USER 'atlhyper'@'%' IDENTIFIED BY 'CHANGE_ME';
+GRANT PROCESS, REPLICA MONITOR ON *.* TO 'atlhyper'@'%';
+GRANT SELECT ON performance_schema.* TO 'atlhyper'@'%';
+```
+
+Redis (once on every instance; unless it is also in its config file, again after each restart):
+
+```
+ACL SETUSER atlhyper on '>CHANGE_ME' resetkeys resetchannels -@all +info
+```
+
+For Redis you can also use the password it already has: leave out the `username` line in the next step.
+
+2. Put it in the Secret `atlhyper-middleware` (the name is fixed) in the namespace of the Station. The keys are `<kind>.<namespace>.<name>.username` and `….password`: the kind is `postgresql`, `mysql` (MariaDB too) or `redis`, and the name is the one on the Middleware page. If it only accepts encrypted connections, add `….tls=true` (encrypted, but the certificate is not verified).
+
+```bash
+kubectl create secret generic atlhyper-middleware -n atlhyper \
+  --from-literal='postgresql.shop.orders-db.username=atlhyper' \
+  --from-literal='postgresql.shop.orders-db.password=CHANGE_ME' \
+  --dry-run=client -o yaml | kubectl apply --server-side --field-manager=postgresql.shop.orders-db -f -
+```
+
+Each one has its own `--field-manager`, so adding a second one later keeps the first.
+
+3. Restart the Station: its Collector reads accounts only when it starts. The numbers are there two or three minutes later.
+
+```bash
+kubectl rollout restart statefulset/atlhyper-station -n atlhyper
+```
+
+- **What it can see**: only status; nothing above lets it read tables or keys. `pg_monitor` and `PROCESS` can see the statements others are running; AtlHyper does not collect them
+- **Where the account lives**: only in that Secret, mounted into the Station Pod, so the Station needs no permission to read Secrets. It never reaches the Master, a database, the API or a log
+- **Changing the password**: change it in the database, then repeat steps 2 and 3 with the new one. If you forget the Secret, you are told once about any that used to report
+- **Mistakes**: a wrong namespace or name, a placeholder password or stray spaces are pointed out on the Middleware page; they never keep the Station from starting
+- **Removing it**: take the entries out of the Secret (or `kubectl delete secret atlhyper-middleware -n atlhyper` for all of them), restart the Station, then `DROP USER` in the database (`ACL DELUSER atlhyper` in Redis). Uninstalling AtlHyper leaves this Secret in place
+
+```bash
+kubectl patch secret atlhyper-middleware -n atlhyper --type=json -p '[
+  {"op": "remove", "path": "/data/postgresql.shop.orders-db.username"},
+  {"op": "remove", "path": "/data/postgresql.shop.orders-db.password"}]'
+```
 
 #### Machines outside the cluster
 

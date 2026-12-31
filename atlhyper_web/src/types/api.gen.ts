@@ -5931,6 +5931,10 @@ export interface components {
             addressHidden: boolean;
             /** @description 有事的几套（状态是 warn 或 crit 的） */
             troubled: number;
+            /** @description 放只读账号的 Secret 里，写法认得出、集群里却没有这一套的（命名空间或名字写错了）；只有键的前半段 */
+            unmatchedKeys: string[];
+            /** @description 那个 Secret 里认不出是哪一套的有几项 */
+            unrecognizedKeys: number;
         };
         MiddlewareStatus: {
             /**
@@ -5939,10 +5943,10 @@ export interface components {
              */
             tone: "ok" | "warn" | "crit" | "unknown";
             /**
-             * @description ok 有最近几分钟的数，没有事；其余都说明有什么事或为什么没有数（memory_full 到 evicting 的意思见 MiddlewareFinding）：only_in_traces 只从链路里看到，没有它自己的数；not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成
+             * @description ok 有最近几分钟的数，没有事；其余都说明有什么事或为什么没有数（memory_full 到 evicting 的意思见 MiddlewareFinding）：only_in_traces 只从链路里看到，没有它自己的数；not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它（从来没有连上过的 tone 是 unknown，多半是网络策略不让连）；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；account_rejected 给了账号，它说用户名或密码不对；account_invalid 给的账号写得不全、不能用（哪里不对见 MiddlewareAccess 的 keys）；needs_restart 账号是 Station 起来之后才放好、改过的；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成
              * @enum {string}
              */
-            code: "not_running" | "link_down" | "stores_down" | "memory_full" | "connections_full" | "unreachable" | "stores_disconnected" | "connections_rejected" | "lagging" | "low_space" | "replicas_missing" | "evicting" | "no_data" | "refused" | "needs_password" | "needs_account" | "no_port" | "not_collected" | "unknown" | "only_in_traces" | "ok";
+            code: "not_running" | "link_down" | "stores_down" | "memory_full" | "connections_full" | "unreachable" | "stores_disconnected" | "connections_rejected" | "lagging" | "behind" | "account_stopped" | "low_space" | "replicas_missing" | "evicting" | "no_data" | "refused" | "account_rejected" | "account_invalid" | "needs_restart" | "needs_password" | "needs_account" | "no_port" | "not_collected" | "unknown" | "only_in_traces" | "ok";
         };
         /** @description 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个 */
         MiddlewareSystem: {
@@ -5989,6 +5993,36 @@ export interface components {
             instances: components["schemas"]["MiddlewareInstance"][];
             /** @description 整个集群的容量；TiDB 才有，没有数为 null */
             storage: components["schemas"]["MiddlewareStorage"] | null;
+            /** @description 要只读账号才看得到自己的数、账号不对的才有：怎么给；别的为 null */
+            access: components["schemas"]["MiddlewareAccess"] | null;
+        };
+        /** @description 一套要只读账号的怎么给，每一步都写好了，照着抄；里面只有占位的密码 */
+        MiddlewareAccess: {
+            /** @description 为假时 Station 的清单里没有挂放账号的那个 Secret，要先换成新的安装包，steps 是空的 */
+            mounted: boolean;
+            /** @description 在 Secret 里的几份；主从是两个工作负载的一套有两份 */
+            keys: {
+                /** @description 键的前半段（种类.命名空间.名字），后面接 .username、.password、.tls */
+                key: string;
+                /**
+                 * @description 已经放了的哪里不对；placeholder 还是占位的密码，whitespace 头尾有空格或换行，bad_tls 不是 true 也不是 false；没有不对、还没有放为空串
+                 * @enum {string}
+                 */
+                problem: "" | "no_username" | "no_password" | "placeholder" | "whitespace" | "bad_tls";
+            }[];
+            /** @description 几步里占着密码位置的那个词 */
+            placeholder: string;
+            /** @description 它只接受加密的连接时，put 那一步的命令里要多加的参数；steps 里没有 put 时为空串 */
+            encrypted: string;
+            /** @description 照先后 */
+            steps: {
+                /**
+                 * @description create 在它自己里面用管理员执行，建只读账号；put 放进 Station 那个命名空间的 Secret；restart 重启 Station
+                 * @enum {string}
+                 */
+                code: "create" | "put" | "restart";
+                text: string;
+            }[];
         };
         /** @description 应用一共怎么用这一套，最近 15 分钟的 */
         MiddlewareLoad: {
@@ -6004,10 +6038,10 @@ export interface components {
              * @description 与曲线同一个叫法
              * @enum {string}
              */
-            key: "storage" | "memory" | "connections" | "hitPct";
+            key: "storage" | "memory" | "connections" | "size" | "buffer" | "hitPct";
             /** @description 哪个实例的（几个里占得最满的、命中率最低的那一个）；说的是整套的为空串 */
             pod: string;
-            /** @description storage、memory 字节；connections 个；hitPct 百分比 */
+            /** @description storage、memory、size、buffer 字节；connections 个；hitPct 百分比 */
             value: number;
             /** @description 没有上限、说不出上限为 null */
             limit: number | null;
@@ -6019,10 +6053,10 @@ export interface components {
              */
             tone: "ok" | "warn" | "crit" | "unknown";
             /**
-             * @description evicts 内存满了会自己淘汰旧的；refuses 满了再写就报错；没有要说的为空串
+             * @description evicts 内存满了会自己淘汰旧的；evicts_full 会淘汰、现在也占得很满，不算事；refuses 满了再写就报错；cache 放的是缓存，用满是正常的；没有要说的为空串
              * @enum {string}
              */
-            note: "" | "evicts" | "refuses";
+            note: "" | "evicts" | "evicts_full" | "refuses" | "cache";
         };
         MiddlewareIncident: {
             id: string;
@@ -6062,13 +6096,15 @@ export interface components {
          *     memory_full（设了上限、不会淘汰的）、connections_full：value 用了多少，limit 上限，pct 占几成；80% 起黄，95% 起红。
          *     connections_rejected：value 最近十分钟因为连接满了拒绝了几个。
          *     lagging：从的落后主的，value 多少字节，seconds 多少秒没有收到主的话。
+         *     behind：PostgreSQL、MySQL 的从落后主的 60 秒以上、连着十分钟以上，seconds 现在落后多少秒；不提醒。
+         *     account_stopped：原来收得到，现在它不认给的只读账号了，没有数。
          *     evicting：淘汰得比平时多很多，value 每分钟几个，limit 平时最忙的那些小时每分钟几个。
          *     stores_down、stores_disconnected、low_space：value 几个存储节点；replicas_missing：value 几块数据少了副本或副本坏了。
          *     not_running、link_down、unreachable 没有数
          */
         MiddlewareFinding: {
             /** @enum {string} */
-            code: "not_running" | "link_down" | "stores_down" | "memory_full" | "connections_full" | "unreachable" | "stores_disconnected" | "connections_rejected" | "lagging" | "low_space" | "replicas_missing" | "evicting";
+            code: "not_running" | "link_down" | "stores_down" | "memory_full" | "connections_full" | "unreachable" | "stores_disconnected" | "connections_rejected" | "lagging" | "behind" | "account_stopped" | "low_space" | "replicas_missing" | "evicting";
             /** @enum {string} */
             tone: "warn" | "crit";
             /** @description 哪一个实例；说的是整套的为空串 */
@@ -6136,7 +6172,7 @@ export interface components {
             startedAt: string | null;
             /** @description 进程自己说用着多少字节；上限只有 Redis 说得出 */
             memory: components["schemas"]["MiddlewareUsage"] | null;
-            /** @description 现在几个连接；最多接几个只有 Redis 7 起说得出 */
+            /** @description 现在几个连接；最多接几个 Redis 7 起、给了账号的 PostgreSQL 与 MySQL 说得出 */
             connections: components["schemas"]["MiddlewareUsage"] | null;
             /** @description TiKV 才有 */
             disk: components["schemas"]["MiddlewareDisk"] | null;
@@ -6144,6 +6180,8 @@ export interface components {
             redis: components["schemas"]["MiddlewareRedis"] | null;
             /** @description TiDB 才有 */
             queries: components["schemas"]["MiddlewareQueries"] | null;
+            /** @description PostgreSQL、MySQL 才有 */
+            database: components["schemas"]["MiddlewareDatabase"] | null;
             /** @description 从的才有 */
             replication: components["schemas"]["MiddlewareReplication"] | null;
         };
@@ -6179,6 +6217,24 @@ export interface components {
             /** @description 最近十分钟因为连接满了没有接的 */
             rejectedConnections: number | null;
         };
+        /** @description 每秒、每分钟的是最近几分钟的平均，几个库合起来。sizeBytes 到 deadlocks 是 PostgreSQL 的，后三样是 MySQL 的 */
+        MiddlewareDatabase: {
+            /** @description 是不是主；说不准为 null */
+            primary: boolean | null;
+            /** @description 各个库加起来 */
+            sizeBytes: number | null;
+            commitsPerSecond: number | null;
+            rollbacksPerSecond: number | null;
+            /** @description 要的数据在它自己的缓存里的占百分之几；这几分钟没有人读过为 null */
+            hitPct: number | null;
+            /** @description 最近十分钟几次 */
+            deadlocks: number | null;
+            queriesPerSecond: number | null;
+            /** @description 慢查询，多慢算慢照它自己的设置 */
+            slowPerMinute: number | null;
+            /** @description 缓冲池，字节；用满是正常的 */
+            buffer: components["schemas"]["MiddlewareUsage"] | null;
+        };
         /** @description 一个从与主之间 */
         MiddlewareReplication: {
             linkUp: boolean;
@@ -6192,6 +6248,11 @@ export interface components {
              * @description 多少秒没有收到主的话；断着为 null
              */
             silentSeconds: number | null;
+            /**
+             * Format: int64
+             * @description PostgreSQL、MySQL 才有：放到的那一笔是主上多少秒以前的
+             */
+            lagSeconds?: number;
         };
         /** @description TiDB 的语句，最近几分钟的平均；它自己内部执行的不算 */
         MiddlewareQueries: {

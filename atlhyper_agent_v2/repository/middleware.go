@@ -25,6 +25,12 @@ type MiddlewareHistoryRepository interface {
 
 // RedisInfoRepository 直接问一个 Redis 或哨兵：没有数时说得出为什么，另有几样官方接收器不给的（淘汰策略、主从断没断）
 type RedisInfoRepository interface {
-	// AskRedis address 是 主机:端口；连不上、要密码也是一种回答，写在 State 里
-	AskRedis(ctx context.Context, address string) middleware.RedisAnswer
+	// AskRedis address 是 主机:端口；连不上、要密码也是一种回答，写在 State 里。account 是用户给的账号，没有给是 nil
+	AskRedis(ctx context.Context, address string, account *middleware.Account) middleware.RedisAnswer
+}
+
+// DatabaseStatusRepository 用用户给的只读账号问一个 PostgreSQL 或 MySQL：登不上时说得出为什么，另有几样官方接收器不给的
+type DatabaseStatusRepository interface {
+	// AskDatabase address 是 主机:端口；连不上、账号不对也是一种回答，写在 State 里
+	AskDatabase(ctx context.Context, address string, account middleware.Account) middleware.DatabaseAnswer
 }

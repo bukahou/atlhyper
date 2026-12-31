@@ -38,7 +38,7 @@ func (f fakeNumbers) RecentCalls(context.Context) ([]middleware.Call, error) {
 
 type fakeRedis map[string]middleware.RedisAnswer
 
-func (f fakeRedis) AskRedis(_ context.Context, address string) middleware.RedisAnswer {
+func (f fakeRedis) AskRedis(_ context.Context, address string, _ *middleware.Account) middleware.RedisAnswer {
 	if answer, ok := f[address]; ok {
 		return answer
 	}
@@ -69,7 +69,7 @@ func counter(metric, label string, grown float64) middleware.Sample {
 }
 
 func look(numbers fakeNumbers, redis fakeRedis, collecting bool, pods ...cluster.Pod) *middleware.Report {
-	w := NewWatcher(numbers, redis, collecting)
+	w := NewWatcher(numbers, redis, nil, AccountsAt{}, collecting)
 	w.now = func() time.Time { return testNow }
 	return w.Look(context.Background(), pods)
 }
@@ -96,7 +96,7 @@ func redisNumbers() []middleware.Sample {
 	}
 }
 
-// 三个 Redis 加三个哨兵分在两个工作负载里：按哨兵自己说的看着谁合成一套，主在最前，落后多少由主说
+// 三个 Redis 加三个哨兵分在两个工作负载里：按哨兵自己说的看着谁合成一套，主在最前，落后多少由主说；从在主那里登记的可能是地址，也可能是名字
 func TestLook_RedisWithSentinels(t *testing.T) {
 	var pods []cluster.Pod
 	answers := fakeRedis{}
@@ -110,7 +110,7 @@ func TestLook_RedisWithSentinels(t *testing.T) {
 		pods = append(pods, pod(fmt.Sprintf("watch-%d", i), "watch", "redis:8.0-alpine", ip, "sentinel", 26379, nil))
 		answers[ip+":26379"] = middleware.RedisAnswer{State: "ok", Follows: []string{"10.0.0.2:6379"}}
 	}
-	answers["10.0.0.2:6379"] = middleware.RedisAnswer{State: "ok", Version: "8.0.1", EvictionPolicy: "allkeys-lru", MaxClients: 10000, Primary: true, Offset: 1000, Replicas: map[string]int64{"10.0.0.1:6379": 1000, "10.0.0.3:6379": 940}}
+	answers["10.0.0.2:6379"] = middleware.RedisAnswer{State: "ok", Version: "8.0.1", EvictionPolicy: "allkeys-lru", MaxClients: 10000, Primary: true, Offset: 1000, Replicas: map[string]int64{"10.0.0.1:6379": 1000, "cache-2.cache-headless.shop.svc.cluster.local:6379": 940}}
 	slices.Reverse(pods)
 
 	r := look(fakeNumbers{samples: numbers}, answers, true, pods...)
@@ -125,8 +125,11 @@ func TestLook_RedisWithSentinels(t *testing.T) {
 	if behind.MaxConnections != nil {
 		t.Errorf("它没有说最多接几个连接，却写着 %v", *behind.MaxConnections)
 	}
-	if behind.Replication == nil || !behind.Replication.LinkUp || *behind.Replication.LagBytes != 60 {
+	if behind.Replication == nil || !behind.Replication.LinkUp || behind.Replication.LagBytes == nil || *behind.Replication.LagBytes != 60 {
 		t.Errorf("从的复制 %+v", behind.Replication)
+	}
+	if other := r.Systems[0].Instances[1].Redis.Replication; other == nil || other.LagBytes == nil || *other.LagBytes != 0 {
+		t.Errorf("另一个从的复制 %+v", other)
 	}
 }
 
@@ -245,7 +248,7 @@ func TestLook_SaysWhetherItIsCollecting(t *testing.T) {
 
 // 关着时一个都不连，库也不查
 func TestLook_ConnectsToNothingWhenOff(t *testing.T) {
-	r := NewWatcher(touched{t}, touched{t}, false).Look(context.Background(), []cluster.Pod{pod("cache-0", "cache", "redis:7", "10.0.0.1", "", 6379, nil)})
+	r := NewWatcher(touched{t}, touched{t}, nil, AccountsAt{}, false).Look(context.Background(), []cluster.Pod{pod("cache-0", "cache", "redis:7", "10.0.0.1", "", 6379, nil)})
 	if got := summary(r); got != "redis/shop/cache=not_collected[cache-0:redis:not_collected]" {
 		t.Errorf("得到 %s", got)
 	}
@@ -264,7 +267,7 @@ func (f touched) UsualEvicted(context.Context) (map[middleware.PodRef]middleware
 
 func (f touched) RecentCalls(context.Context) ([]middleware.Call, error) { return nil, nil }
 
-func (f touched) AskRedis(_ context.Context, address string) middleware.RedisAnswer {
+func (f touched) AskRedis(_ context.Context, address string, _ *middleware.Account) middleware.RedisAnswer {
 	f.t.Error("关着却去连了 " + address)
 	return middleware.RedisAnswer{}
 }
@@ -308,7 +311,7 @@ func (s slowNumbers) RecentCalls(context.Context) ([]middleware.Call, error) { r
 
 func TestObserve_OnceAMinuteWithoutWaiting(t *testing.T) {
 	numbers := slowNumbers{asked: make(chan struct{}, 9), release: make(chan struct{})}
-	w := NewWatcher(numbers, fakeRedis{"10.0.0.1:6379": {State: "ok"}}, true)
+	w := NewWatcher(numbers, fakeRedis{"10.0.0.1:6379": {State: "ok"}}, nil, AccountsAt{}, true)
 	w.now = func() time.Time { return testNow } // 看的那一路用的；到没到时候由下面的 lookedAt 定
 	pods := []cluster.Pod{pod("cache-0", "cache", "redis:7", "10.0.0.1", "", 6379, nil)}
 	w.Observe(pods) // 库一直不答，也马上回来
@@ -355,7 +358,7 @@ func TestLook_WhoCalls(t *testing.T) {
 	if got := look(fakeNumbers{callsErr: context.DeadlineExceeded}, nil, true); got.CallsAt != nil {
 		t.Errorf("没有查成却写了查的时刻 %v", got.CallsAt)
 	}
-	if got := NewWatcher(nil, fakeRedis{}, false).Look(context.Background(), nil); got.CallsAt != nil {
+	if got := NewWatcher(nil, fakeRedis{}, nil, AccountsAt{}, false).Look(context.Background(), nil); got.CallsAt != nil {
 		t.Errorf("没有接存监控数据的库却写了查的时刻 %v", got.CallsAt)
 	}
 }
@@ -365,7 +368,7 @@ func TestLook_UsualAndLastSeen(t *testing.T) {
 	samples := append([]middleware.Sample{counter(middleware.MetricRedisEvicted, "", 5000)}, redisNumbers()...)
 	one := pod("cache-0", "cache", "redis:8", "10.0.0.1", "", 6379, nil)
 	numbers := fakeNumbers{samples: map[middleware.PodRef][]middleware.Sample{ref("cache-0"): samples}, usual: map[middleware.PodRef]middleware.Usual{ref("cache-0"): {PerMinute: 7, Hours: 48}}}
-	w := NewWatcher(numbers, fakeRedis{"10.0.0.1:6379": {State: middleware.StateOK}}, true)
+	w := NewWatcher(numbers, fakeRedis{"10.0.0.1:6379": {State: middleware.StateOK}}, nil, AccountsAt{}, true)
 	w.now = func() time.Time { return testNow }
 	first := w.Look(context.Background(), []cluster.Pod{one}).Systems[0].Instances[0]
 	if u := first.Redis.EvictedUsual; u == nil || u.PerMinute != 7 || first.LastSeenAt == nil {

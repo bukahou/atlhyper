@@ -16,7 +16,7 @@ func MiddlewareSystem(src *middleware.System) model.MiddlewareSystem {
 	for i := range src.Instances {
 		one := middlewareInstance(&src.Instances[i])
 		out.Instances[i] = one
-		if one.Redis != nil && one.Redis.Primary != nil && *one.Redis.Primary {
+		if one.Redis != nil && one.Redis.Primary != nil && *one.Redis.Primary || one.Database != nil && one.Database.Primary != nil && *one.Database.Primary {
 			out.Primaries = append(out.Primaries, one.Pod)
 		}
 	}
@@ -43,6 +43,16 @@ func middlewareInstance(src *middleware.Instance) model.MiddlewareInstance {
 		out.Queries = &model.MiddlewareQueries{PerSecond: rounded(q.PerSecond), FailedPct: pctOf(q.FailedPerSecond, q.PerSecond), AvgMs: rounded(q.AvgMs), Errors: []model.MiddlewareErrorCount{}}
 		for _, e := range q.Errors {
 			out.Queries.Errors = append(out.Queries.Errors, model.MiddlewareErrorCount(e))
+		}
+	}
+	if d := src.Database; d != nil {
+		out.Connections = usageOf(src.Connections, d.MaxConnections)
+		out.Database = &model.MiddlewareDatabase{
+			Primary: d.Primary, SizeBytes: d.SizeBytes, CommitsPerSecond: rounded(d.CommitsPerSecond), RollbacksPerSecond: rounded(d.RollbacksPerSecond), HitPct: rounded(d.HitPct), Deadlocks: rounded(d.Deadlocks),
+			QueriesPerSecond: rounded(d.QueriesPerSecond), SlowPerMinute: rounded(d.SlowPerMinute), Buffer: usageOf(d.BufferUsedBytes, d.BufferBytes),
+		}
+		if rep := d.Replication; rep != nil {
+			out.Replication = &model.MiddlewareReplication{LinkUp: rep.LinkUp, LagSeconds: rep.LagSeconds}
 		}
 	}
 	r := src.Redis

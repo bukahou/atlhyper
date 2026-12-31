@@ -1331,5 +1331,51 @@
       "ja": "cache-1 は 45 秒間プライマリのデータを受け取っていません",
       "zh": "cache-1 有 45 秒没有收到主的数据"
     }
+  },
+  {
+    "name": "43 account stopped, a replica behind",
+    "what": {
+      "kind": "middleware_trouble",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "middleware": {
+        "id": "postgresql/shop/orders",
+        "kind": "postgresql",
+        "namespace": "shop",
+        "name": "orders",
+        "label": "PostgreSQL shop/orders",
+        "findings": [
+          {
+            "code": "account_stopped",
+            "tone": "warn",
+            "pod": "orders-1",
+            "instances": 1
+          },
+          {
+            "code": "behind",
+            "tone": "warn",
+            "pod": "orders-2",
+            "instances": 1,
+            "seconds": 320
+          }
+        ]
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "orders-1 used to report, but now rejects this account; the password was probably changed and the one in the Secret was not; also a replica has been behind for a while: orders-2 is 320 seconds behind and has been for over 10 minutes",
+      "ja": "orders-1 は以前は取得できていましたが、このアカウントを拒否するようになりました。パスワードを変更し、Secret の中身が古いままの可能性があります。ほかに「レプリカの遅れが続いています」：orders-2 が 320 秒遅れ、10 分以上続いています",
+      "zh": "orders-1 原来收得到，现在它拒绝了这个账号；多半是换过密码，放在 Secret 里的没有跟着换，另外从的落后主的很久：orders-2 落后 320 秒，已经连着十分钟以上"
+    }
   }
 ]

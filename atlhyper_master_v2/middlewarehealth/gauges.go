@@ -20,6 +20,8 @@ func Gauges(s *model.MiddlewareSystem) []model.MiddlewareGauge {
 			g := gaugeOf(middleware.CurveMemory, one.Pod, one.Memory, toneOf(s, one.Pod, model.MiddlewareStatusMemoryFull))
 			if r := one.Redis; r != nil && one.Memory.Limit != nil {
 				switch {
+				case r.Evicts && one.Memory.Pct != nil && *one.Memory.Pct >= model.MiddlewareFullWarnPct:
+					g.Note = model.MiddlewareGaugeEvictsFull
 				case r.Evicts:
 					g.Note = model.MiddlewareGaugeEvicts
 				case r.EvictionPolicy == "noeviction":
@@ -32,8 +34,22 @@ func Gauges(s *model.MiddlewareSystem) []model.MiddlewareGauge {
 	if one := fullest(s.Instances, func(i *model.MiddlewareInstance) *model.MiddlewareUsage { return i.Connections }); one != nil {
 		out = append(out, gaugeOf(middleware.CurveConnections, one.Pod, one.Connections, toneOf(s, one.Pod, model.MiddlewareStatusConnectionsFull, model.MiddlewareStatusConnectionsRejected)))
 	}
+	for _, one := range []struct {
+		key   string
+		note  model.MiddlewareGaugeNote
+		usage func(*model.MiddlewareInstance) *model.MiddlewareUsage
+	}{
+		{middleware.CurveSize, model.MiddlewareGaugePlain, sizeOf},
+		{middleware.CurveBuffer, model.MiddlewareGaugeCache, bufferOf},
+	} {
+		if most := fullest(s.Instances, one.usage); most != nil {
+			g := gaugeOf(one.key, most.Pod, one.usage(most), model.ToneOK)
+			g.Note = one.note
+			out = append(out, g)
+		}
+	}
 	if one := lowestHit(s.Instances); one != nil {
-		hit := *one.Redis.HitPct
+		hit := *hitOf(one)
 		out = append(out, model.MiddlewareGauge{Key: middleware.CurveHitPct, Pod: one.Pod, Value: hit, Fill: &hit, Tone: model.ToneOK})
 	}
 	return out
@@ -86,14 +102,39 @@ func fullest(instances []model.MiddlewareInstance, usage func(*model.MiddlewareI
 	return most
 }
 
+// sizeOf PostgreSQL 各个库加起来多大
+func sizeOf(i *model.MiddlewareInstance) *model.MiddlewareUsage {
+	if i.Database == nil || i.Database.SizeBytes == nil {
+		return nil
+	}
+	return &model.MiddlewareUsage{Used: *i.Database.SizeBytes}
+}
+
+// bufferOf MySQL 的缓冲池
+func bufferOf(i *model.MiddlewareInstance) *model.MiddlewareUsage {
+	if i.Database == nil {
+		return nil
+	}
+	return i.Database.Buffer
+}
+
+// hitOf 主的命中率；从的、没有人读过的为 nil
+func hitOf(i *model.MiddlewareInstance) *float64 {
+	replica := func(primary *bool) bool { return primary != nil && !*primary }
+	switch {
+	case i.Redis != nil && !replica(i.Redis.Primary):
+		return i.Redis.HitPct
+	case i.Database != nil && !replica(i.Database.Primary):
+		return i.Database.HitPct
+	}
+	return nil
+}
+
 // lowestHit 命中率最低的那一个：低才是有事。从的只有复制过来的写，不算
 func lowestHit(instances []model.MiddlewareInstance) (low *model.MiddlewareInstance) {
 	for i := range instances {
 		one := &instances[i]
-		if one.Redis == nil || one.Redis.HitPct == nil || (one.Redis.Primary != nil && !*one.Redis.Primary) {
-			continue
-		}
-		if low == nil || *one.Redis.HitPct < *low.Redis.HitPct {
+		if hit := hitOf(one); hit != nil && (low == nil || *hit < *hitOf(low)) {
 			low = one
 		}
 	}

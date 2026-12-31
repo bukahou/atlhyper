@@ -29,6 +29,7 @@ const (
 type Watcher struct {
 	numbers    repository.MiddlewareRepository
 	redis      repository.RedisInfoRepository
+	databases  repository.DatabaseStatusRepository
 	collecting bool
 	now        func() time.Time
 
@@ -38,14 +39,16 @@ type Watcher struct {
 	lookedAt time.Time
 
 	// 只有看的那一路用，不用锁
+	accounts *accountBook
 	lastSeen map[middleware.PodRef]time.Time
+	behind   map[middleware.PodRef]time.Time // 从什么时候起一直落后得多
 	usual    map[middleware.PodRef]middleware.Usual
 	usualAt  time.Time
 }
 
 // NewWatcher collecting 是采集器收不收中间件的指标。关着时只认，不去连任何一个；numbers 为 nil 是没有接存监控数据的库
-func NewWatcher(numbers repository.MiddlewareRepository, redis repository.RedisInfoRepository, collecting bool) *Watcher {
-	return &Watcher{numbers: numbers, redis: redis, collecting: collecting, now: time.Now}
+func NewWatcher(numbers repository.MiddlewareRepository, redis repository.RedisInfoRepository, databases repository.DatabaseStatusRepository, accounts AccountsAt, collecting bool) *Watcher {
+	return &Watcher{numbers: numbers, redis: redis, databases: databases, accounts: openAccounts(accounts), collecting: collecting, now: time.Now}
 }
 
 // Latest 最近一次看到的；还没有看过时是 nil
@@ -77,6 +80,10 @@ func (w *Watcher) Observe(pods []cluster.Pod) {
 // Look 看一遍
 func (w *Watcher) Look(ctx context.Context, pods []cluster.Pod) *middleware.Report {
 	all := find(pods)
+	w.accounts.read()
+	for _, one := range all {
+		one.account = w.accounts.of(one)
+	}
 	var samples map[middleware.PodRef][]middleware.Sample
 	var queryFailed bool
 	if w.collecting && slices.ContainsFunc(all, func(one *found) bool { return one.address != "" }) {
@@ -93,10 +100,17 @@ func (w *Watcher) Look(ctx context.Context, pods []cluster.Pod) *middleware.Repo
 		if one.State == "" {
 			one.State = w.stateOf(one, samples[one.pod], queryFailed, now)
 		}
+		if slices.Contains(statesAboutAccount, one.State) {
+			one.AccountKey = keyOf(one)
+		}
+		if one.State == middleware.StateAccountInvalid {
+			one.AccountProblem = one.account.Problem
+		}
 	}
 	w.remember(all)
+	w.timeBehind(all, now)
 	w.compareEvicted(ctx, all, now)
-	report := &middleware.Report{CheckedAt: now.UTC(), Collecting: w.collecting, Systems: []middleware.System{}}
+	report := &middleware.Report{CheckedAt: now.UTC(), Collecting: w.collecting, Systems: []middleware.System{}, Accounts: w.accounts.place(all)}
 	for _, members := range grouped(all) {
 		report.Systems = append(report.Systems, systemOf(members, samples, now))
 	}
@@ -119,6 +133,28 @@ func (w *Watcher) remember(all []*found) {
 		}
 	}
 	w.lastSeen = seen
+}
+
+// timeBehind 落后得多的连着多久了。中间有一次跟上了、问不到，就从头算
+func (w *Watcher) timeBehind(all []*found, now time.Time) {
+	behind := map[middleware.PodRef]time.Time{}
+	for _, one := range all {
+		if one.Database == nil || one.Database.Replication == nil {
+			continue
+		}
+		rep := one.Database.Replication
+		if rep.LagSeconds == nil || *rep.LagSeconds < middleware.BehindSeconds {
+			continue
+		}
+		since, waiting := w.behind[one.pod]
+		if !waiting {
+			since = now
+		}
+		behind[one.pod] = since
+		lasted := int64(now.Sub(since) / time.Second)
+		rep.BehindFor = &lasted
+	}
+	w.behind = behind
 }
 
 // compareEvicted 有淘汰得不少的才去查平时是多少，一小时最多一次
@@ -162,26 +198,54 @@ func (w *Watcher) ask(ctx context.Context, all []*found) {
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, askAtOnce)
 	for _, one := range all {
-		if one.kind != middleware.KindRedis || one.address == "" {
+		if one.address == "" || one.account != nil && one.account.Problem != "" {
+			continue
+		}
+		var question func()
+		switch {
+		case one.kind == middleware.KindRedis:
+			question = func() { one.answer = w.askRedis(ctx, one) }
+		case one.isDatabase() && one.account != nil: // 没有账号的不去连：连上又不登录，MySQL 会记成捣乱的，攒多了把这个地址拦掉
+			question = func() {
+				answer := w.databases.AskDatabase(ctx, one.address, *one.account)
+				one.said = &answer
+			}
+		default:
 			continue
 		}
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			answer := w.redis.AskRedis(ctx, one.address)
-			one.answer = &answer
+			question()
 		})
 	}
 	wg.Wait()
 }
 
+// askRedis 哨兵多半没有设密码，先不带着问；Redis 与采集器一样，给了就带着
+func (w *Watcher) askRedis(ctx context.Context, one *found) *middleware.RedisAnswer {
+	account := one.account
+	if one.Role == middleware.RoleSentinel {
+		account = nil
+	}
+	answer := w.redis.AskRedis(ctx, one.address, account)
+	if answer.State == middleware.StateNeedsPassword && account == nil && one.account != nil {
+		answer = w.redis.AskRedis(ctx, one.address, one.account)
+	}
+	return &answer
+}
+
 // stateOf 在跑、有地址的那些现在怎样。先看它自己答了什么，再看收没收到数
 func (w *Watcher) stateOf(one *found, samples []middleware.Sample, queryFailed bool, now time.Time) string {
 	switch {
-	case one.kind == middleware.KindPostgreSQL || one.kind == middleware.KindMySQL:
+	case one.isDatabase() && one.account == nil:
 		return middleware.StateNeedsAccount
 	case !w.collecting:
 		return middleware.StateNotCollected
+	case one.account != nil && one.account.Problem != "":
+		return middleware.StateAccountInvalid
+	case one.said != nil && one.said.State != middleware.StateOK:
+		return one.said.State
 	case one.answer != nil && one.answer.State != middleware.StateOK:
 		return one.answer.State
 	case one.Role == middleware.RoleSentinel:
@@ -193,6 +257,9 @@ func (w *Watcher) stateOf(one *found, samples []middleware.Sample, queryFailed b
 		return middleware.StateUnreachable
 	}
 	if one.LastSeenAt == nil || now.Sub(*one.LastSeenAt) > freshWithin {
+		if one.account != nil && w.accounts.changed(one.account) {
+			return middleware.StateNeedsRestart
+		}
 		return middleware.StateNoData
 	}
 	return middleware.StateOK

@@ -15,7 +15,9 @@ const (
 	MiddlewareStatusMemoryFull          = "memory_full"          // 不会淘汰，内存快到上限
 	MiddlewareStatusConnectionsFull     = "connections_full"     // 连接快到上限
 	MiddlewareStatusConnectionsRejected = "connections_rejected" // 连接满了，拒绝过
-	MiddlewareStatusLagging             = "lagging"              // 从的落后主的很多
+	MiddlewareStatusLagging             = "lagging"              // Redis 从的落后主的很多
+	MiddlewareStatusBehind              = "behind"               // PostgreSQL、MySQL 从的落后主的很久；只在页面上说，不提醒
+	MiddlewareStatusAccountStopped      = "account_stopped"      // 原来收得到，现在它不认给的只读账号了
 	MiddlewareStatusEvicting            = "evicting"             // 淘汰得比平时多很多
 	MiddlewareStatusStoresDisconnected  = "stores_disconnected"  // PD 有一会儿没有收到存储节点的心跳
 	MiddlewareStatusLowSpace            = "low_space"            // PD 说有存储节点空间低
@@ -31,6 +33,8 @@ const (
 	// （client-output-buffer-limit replica）；主每 10 秒说一次话、60 秒没有声音算断（repl-ping-replica-period、repl-timeout），30 秒是连着错过三次
 	MiddlewareLagBytes      = 64 << 20
 	MiddlewareSilentSeconds = middleware.SilentSeconds
+	// MiddlewareBehindFor PostgreSQL、MySQL 的从落后到了 middleware.BehindSeconds、连着这么多秒才算：一笔大的写进来会冒一下
+	MiddlewareBehindFor = 600
 	// MiddlewareEvictTimes 每分钟淘汰的到平时最忙的那些小时的几倍才算多很多；少于 MiddlewareEvictMinPerMinute 个的不算；
 	// 看过的不到 MiddlewareEvictMinHours 个小时时没有「平时」，不判
 	MiddlewareEvictTimes        = 3.0
@@ -42,7 +46,7 @@ const (
 )
 
 // middlewareStatuses 从要紧到不要紧，一套的状态取最前面的那一种。
-// 没有数不等于坏了：要密码、要账号、没有收到数的不标颜色。连不上只标黄——可能是网络策略不让 Station 连，应用照样在用
+// 没有数不等于坏了：要密码、要账号、没有收到数的不标颜色。原来连得上、现在连不上的标黄；从来没有连上过的不标——多半是网络策略不让 Station 连，应用照样在用
 var middlewareStatuses = []ViewStatus{
 	{ToneCrit, middleware.StateNotRunning},
 	{ToneCrit, MiddlewareStatusLinkDown},
@@ -55,11 +59,17 @@ var middlewareStatuses = []ViewStatus{
 	{ToneWarn, MiddlewareStatusConnectionsRejected},
 	{ToneWarn, MiddlewareStatusConnectionsFull},
 	{ToneWarn, MiddlewareStatusLagging},
+	{ToneWarn, MiddlewareStatusBehind},
+	{ToneWarn, MiddlewareStatusAccountStopped},
 	{ToneWarn, MiddlewareStatusLowSpace},
 	{ToneWarn, MiddlewareStatusReplicasMissing},
 	{ToneWarn, MiddlewareStatusEvicting},
+	{ToneUnknown, middleware.StateUnreachable},
 	{ToneUnknown, middleware.StateNoData},
 	{ToneUnknown, middleware.StateRefused},
+	{ToneUnknown, middleware.StateAccountRejected},
+	{ToneUnknown, middleware.StateAccountInvalid},
+	{ToneUnknown, middleware.StateNeedsRestart},
 	{ToneUnknown, middleware.StateNeedsPassword},
 	{ToneUnknown, middleware.StateNeedsAccount},
 	{ToneUnknown, middleware.StateNoPort},
@@ -98,6 +108,7 @@ func WorstMiddlewareStatus(list ...ViewStatus) ViewStatus {
 //	memory_full、connections_full  value 用了多少，limit 上限，pct 占几成
 //	connections_rejected           value 最近十分钟拒绝了几个
 //	lagging                        value 落后多少字节，seconds 多少秒没有收到主的话
+//	behind                         seconds 落后多少秒
 //	evicting                       value 每分钟淘汰几个，limit 平时最忙的那些小时每分钟几个
 //	stores_*、low_space            value 几个存储节点
 //	replicas_missing               value 几块数据

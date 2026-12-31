@@ -116,7 +116,7 @@ func (w *Watcher) look(r *round, clusterID string, report *middleware.Report) {
 			rec = &record{}
 			w.records[key] = rec
 		}
-		facts := factsOf(src, rec.told("unreachable"))
+		facts := factsOf(src, rec.told)
 		r.blind[key] = rec.note(src, facts, w.now())
 		w.save(key, rec)
 		if t := rec.trouble(key, facts); t != nil {

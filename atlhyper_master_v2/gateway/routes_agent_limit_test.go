@@ -32,23 +32,25 @@ func TestRoutes_AgentQueryRoutesDeclared(t *testing.T) {
 // 同一个访客调这些接口超过额度：429（先限频再查权限，没权限的请求也计数）；登录的人另算；
 // 阳性对照：不向 Agent 现查的接口不受这个额度影响
 func TestRoutes_AgentQueryLimitedPerCaller(t *testing.T) {
-	h := testRouter(t)
-	const recheck = "/api/v2/observe/services/shop/checkout/conformance/recheck?cluster_id=c1"
-	for i := range agentQueryRatePerMinute {
-		if got := call(t, h, http.MethodPost, recheck, 0); got != http.StatusUnauthorized {
-			t.Fatalf("第 %d 次：%d，want 401（额度内照常查权限）", i+1, got)
+	atOneMoment(t, func(t *testing.T) {
+		h := testRouter(t)
+		const recheck = "/api/v2/observe/services/shop/checkout/conformance/recheck?cluster_id=c1"
+		for i := range agentQueryRatePerMinute {
+			if got := call(t, h, http.MethodPost, recheck, 0); got != http.StatusUnauthorized {
+				t.Fatalf("第 %d 次：%d，want 401（额度内照常查权限）", i+1, got)
+			}
 		}
-	}
-	if got := call(t, h, http.MethodPost, recheck, 0); got != http.StatusTooManyRequests {
-		t.Fatalf("超过额度：%d，want 429", got)
-	}
-	if got := call(t, h, http.MethodGet, "/api/v2/observe/traces/correlations?cluster_id=c1", 0); got != http.StatusTooManyRequests {
-		t.Errorf("同一访客的额度各接口合计：%d，want 429", got)
-	}
-	if got := call(t, h, http.MethodGet, "/api/v2/audit/logs", 0); got != http.StatusUnauthorized {
-		t.Errorf("不向 Agent 现查的接口不受影响：%d，want 401", got)
-	}
-	if got := call(t, h, http.MethodPost, recheck, 1); got != http.StatusForbidden {
-		t.Errorf("登录的人按用户另算：%d，want 403（成员没有 traces.read）", got)
-	}
+		if got := call(t, h, http.MethodPost, recheck, 0); got != http.StatusTooManyRequests {
+			t.Fatalf("超过额度：%d，want 429", got)
+		}
+		if got := call(t, h, http.MethodGet, "/api/v2/observe/traces/correlations?cluster_id=c1", 0); got != http.StatusTooManyRequests {
+			t.Errorf("同一访客的额度各接口合计：%d，want 429", got)
+		}
+		if got := call(t, h, http.MethodGet, "/api/v2/audit/logs", 0); got != http.StatusUnauthorized {
+			t.Errorf("不向 Agent 现查的接口不受影响：%d，want 401", got)
+		}
+		if got := call(t, h, http.MethodPost, recheck, 1); got != http.StatusForbidden {
+			t.Errorf("登录的人按用户另算：%d，want 403（成员没有 traces.read）", got)
+		}
+	})
 }

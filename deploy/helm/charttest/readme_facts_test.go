@@ -156,7 +156,7 @@ func defaultOf(values map[string]any, setting string) string {
 // 从 v3 升级那一段里还有 v3 的 ClickHouse
 func TestREADME_CommandsNameRealObjects(t *testing.T) {
 	ms := mustRender(t, render{release: "atlhyper", cluster: newFakeCluster(t)})
-	notFromChart := []string{"pod/atlhyper-restore", "secret/atlhyper-keys", "statefulset/atlhyper-clickhouse", "pod/atlhyper-clickhouse-0", "pvc/data-atlhyper-clickhouse-0"}
+	notFromChart := []string{"pod/atlhyper-restore", "secret/atlhyper-keys", "secret/atlhyper-middleware", "statefulset/atlhyper-clickhouse", "pod/atlhyper-clickhouse-0", "pvc/data-atlhyper-clickhouse-0"}
 	kinds := map[string]string{"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "svc": "Service", "secret": "Secret", "pvc": "PersistentVolumeClaim", "pod": "StatefulSet"}
 	for _, block := range codeBlock.FindAllStringSubmatch(installSection(t, readmes[0]), -1) {
 		for _, m := range objectInShell.FindAllStringSubmatch(block[1], -1) {

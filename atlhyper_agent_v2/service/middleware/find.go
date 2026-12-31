@@ -22,6 +22,13 @@ type found struct {
 	address   string // 主机:端口；没有在跑、没有声明端口时为空
 	group     string // 属于哪一套的名字：集群标签写的，或工作负载
 	answer    *middleware.RedisAnswer
+	said      *middleware.DatabaseAnswer
+	account   *middleware.Account // 用户给的；没有给是 nil
+}
+
+// isDatabase 没有账号什么都看不到的几种
+func (one *found) isDatabase() bool {
+	return one.kind == middleware.KindPostgreSQL || one.kind == middleware.KindMySQL
 }
 
 // clusterLabels Operator 给同一套的各个 Pod 写的名字。它们的 Pod 多半不归一个工作负载管，只能按这个合
@@ -41,7 +48,7 @@ func find(pods []cluster.Pod) []*found {
 				continue
 			}
 			one := &found{
-				Instance:  middleware.Instance{Pod: pod.Summary.Name, Role: rule.Role, Version: middleware.VersionOf(image)},
+				Instance:  middleware.Instance{Pod: pod.Summary.Name, Role: rule.Role, Version: middleware.VersionOf(image), MariaDB: middleware.IsMariaDB(image)},
 				kind:      rule.Kind,
 				pod:       middleware.PodRef{Namespace: pod.Summary.Namespace, Name: pod.Summary.Name},
 				podIPs:    append(slices.Clone(pod.Status.PodIPs), pod.Status.PodIP),

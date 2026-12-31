@@ -1,9 +1,10 @@
-// Package redis 向 Redis 要一遍 INFO。只读、不带密码：要密码的只说要密码，⛔ 不猜、不去找别人的。
+// Package redis 向 Redis 要一遍 INFO。只读。用户给了账号就带着，没有给的只说要密码，⛔ 不猜、不去找别人的；⛔ 回答里不带密码。
 package redis
 
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net"
@@ -29,7 +30,7 @@ type infoRepository struct{}
 func NewInfoRepository() repository.RedisInfoRepository { return infoRepository{} }
 
 // AskRedis 见 repository.RedisInfoRepository
-func (infoRepository) AskRedis(ctx context.Context, address string) middleware.RedisAnswer {
+func (infoRepository) AskRedis(ctx context.Context, address string, account *middleware.Account) middleware.RedisAnswer {
 	ctx, cancel := context.WithTimeout(ctx, askTimeout)
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
@@ -41,14 +42,43 @@ func (infoRepository) AskRedis(ctx context.Context, address string) middleware.R
 	if err := conn.SetDeadline(deadline); err != nil {
 		return middleware.RedisAnswer{State: middleware.StateUnreachable}
 	}
-	if _, err := io.WriteString(conn, askInfo); err != nil {
+	question := askInfo
+	if account != nil {
+		if account.TLS { // 按 Pod 的地址连，证书上写的是名字，对不上：只加密，不核对是谁
+			conn = tls.Client(conn, &tls.Config{InsecureSkipVerify: true})
+		}
+		question = askAuth(account) + askInfo
+	}
+	if _, err := io.WriteString(conn, question); err != nil {
 		return middleware.RedisAnswer{State: middleware.StateUnreachable}
 	}
-	text, state := readReply(bufio.NewReader(io.LimitReader(conn, maxReply)))
+	replies := bufio.NewReader(io.LimitReader(conn, maxReply))
+	if account != nil {
+		if line, err := replies.ReadString('\n'); err != nil {
+			return middleware.RedisAnswer{State: middleware.StateUnreachable}
+		} else if !strings.HasPrefix(line, "+") { // 密码不对；它没有设密码时给了密码也这样答
+			return middleware.RedisAnswer{State: middleware.StateAccountRejected}
+		}
+	}
+	text, state := readReply(replies)
 	if state != middleware.StateOK {
 		return middleware.RedisAnswer{State: state}
 	}
 	return parseInfo(text)
+}
+
+// askAuth 没有写用户名的是默认的那个用户
+func askAuth(a *middleware.Account) string {
+	words := []string{"AUTH", a.Username, string(a.Password)}
+	if a.Username == "" {
+		words = []string{"AUTH", string(a.Password)}
+	}
+	var out strings.Builder
+	out.WriteString("*" + strconv.Itoa(len(words)) + "\r\n")
+	for _, word := range words {
+		out.WriteString("$" + strconv.Itoa(len(word)) + "\r\n" + word + "\r\n")
+	}
+	return out.String()
 }
 
 // readReply 一个应答。拒绝时第一个词是协议里定好的代号（NOAUTH、NOPERM、DENIED）

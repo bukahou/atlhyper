@@ -355,7 +355,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 | `station.collector.scrape.ingress` | `true` | SLO に使う入口のリクエスト数・エラー率・レイテンシ。認識できるものと、有効にする必要があるものは[下記](#入口のリクエスト)を参照 |
 | `station.collector.scrape.ciliumEnvoy` | `auto` | そのうち Cilium の Gateway API だけの設定。`false` で除外します |
 | `station.collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
-| `station.collector.scrape.middleware` | `true` | クラスター内のデータベースとキャッシュ自身の状態。コンテナイメージから見分けます：TiDB（PD・TiKV を含む）と、パスワードのない Redis・Valkey。Station とその Collector が 1 分ごとに各 Pod へ接続し、読み取りだけを行います。パスワードを試すことはありません。パスワード付きの Redis、PostgreSQL、MySQL も一覧に出し、何が足りないかを示します。`false` にすると一覧には出ますが、どこにも接続しません |
+| `station.collector.scrape.middleware` | `true` | クラスター内のデータベースとキャッシュ自身の状態。コンテナイメージから見分けます：TiDB（PD・TiKV を含む）と、パスワードのない Redis・Valkey。Station とその Collector が 1 分ごとに各 Pod へ接続し、読み取りだけを行います。パスワードを試すことはありません。パスワード付きの Redis、PostgreSQL、MySQL には[読み取り専用アカウントが必要](#データベースとキャッシュの読み取り専用アカウント)で、用意するまでは何が足りないかを一覧に示します。`false` にすると一覧には出ますが、どこにも接続しません |
 | `master.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（[外部アカウントでのログイン](#外部アカウントでのログイン)や[メールサーバー](#メンバーとパスワード)など）。パスワードは `valueFrom` で自分の Secret から渡します |
 
 #### すでにある node_exporter を使う
@@ -427,6 +427,72 @@ spec:
 ```
 
 入口の名前空間に NetworkPolicy がある場合は、Station の Pod からメトリクスのポートへの通信を許可してください。
+
+#### データベースとキャッシュの読み取り専用アカウント
+
+クラスター内の PostgreSQL、MySQL、MariaDB と、パスワード付きの Redis は自動で見つかりますが、それ自身のデータ（接続数、毎秒の処理数、ヒット率、サイズ、レプリケーション）を見るには読み取り専用アカウントが必要です。「ミドルウェア」ページで対象を開くと、3 つの手順がそのまま貼り付けられる形で表示されます。ここに書くのも同じ内容です。用意しなくても一覧には出て、ほかのデータにも影響しません。クラスター外のデータベースは対象外で、誰が使っているか、どれだけ遅いかをトレースから見られるだけです。
+
+1. 管理者でログインし（レプリケーション構成ならプライマリに）、アカウントを作ります。`CHANGE_ME` は決めたパスワードに置き換えてください。英数字だけにするのが確実です。
+
+PostgreSQL：
+
+```sql
+CREATE USER atlhyper WITH PASSWORD 'CHANGE_ME';
+GRANT pg_monitor TO atlhyper;
+```
+
+MySQL：
+
+```sql
+CREATE USER 'atlhyper'@'%' IDENTIFIED BY 'CHANGE_ME';
+GRANT PROCESS, REPLICATION CLIENT ON *.* TO 'atlhyper'@'%';
+GRANT SELECT ON performance_schema.* TO 'atlhyper'@'%';
+```
+
+MariaDB：
+
+```sql
+CREATE USER 'atlhyper'@'%' IDENTIFIED BY 'CHANGE_ME';
+GRANT PROCESS, REPLICA MONITOR ON *.* TO 'atlhyper'@'%';
+GRANT SELECT ON performance_schema.* TO 'atlhyper'@'%';
+```
+
+Redis（すべてのインスタンスで一度ずつ。設定ファイルに書いていない場合は再起動後にもう一度）：
+
+```
+ACL SETUSER atlhyper on '>CHANGE_ME' resetkeys resetchannels -@all +info
+```
+
+Redis は作らずに今のパスワードを使うこともできます。その場合は次の手順で `username` の行を除きます。
+
+2. Station のネームスペースの Secret に入れます。名前は `atlhyper-middleware` 固定です。キーは `<種類>.<ネームスペース>.<名前>.username` と `….password` で、種類は `postgresql`、`mysql`（MariaDB も同じ）、`redis`、名前は「ミドルウェア」ページに出ている名前です。暗号化された接続しか受け付けない場合は `….tls=true` を足します（暗号化のみで、証明書は検証しません）。
+
+```bash
+kubectl create secret generic atlhyper-middleware -n atlhyper \
+  --from-literal='postgresql.shop.orders-db.username=atlhyper' \
+  --from-literal='postgresql.shop.orders-db.password=CHANGE_ME' \
+  --dry-run=client -o yaml | kubectl apply --server-side --field-manager=postgresql.shop.orders-db -f -
+```
+
+それぞれ自分の `--field-manager` を使うので、あとで 2 つ目を足しても 1 つ目は残ります。
+
+3. Station を再起動します。コレクターは起動時にだけアカウントを読みます。2〜3 分でデータが出ます。
+
+```bash
+kubectl rollout restart statefulset/atlhyper-station -n atlhyper
+```
+
+- **見えるもの**：どの文も状態を見る権限だけで、テーブルやキーを読む権限はありません。`pg_monitor` と `PROCESS` では実行中の文が見えますが、AtlHyper は収集しません
+- **アカウントの置き場所**：その Secret の中だけです。Station の Pod にマウントされるので、Station に Secret を読む権限は要りません。Master、データベース、API、ログには渡りません
+- **パスワードの変更**：データベース側で変更したら、新しいパスワードで手順 2 と 3 をもう一度行います。Secret の更新を忘れると、それまでデータが出ていたものについて一度だけ通知します
+- **書き間違い**：ネームスペースや名前の間違い、仮のパスワードのまま、前後の空白は「ミドルウェア」ページに出ます。間違っていても Station は起動します
+- **やめるとき**：Secret からその項目を消し（すべてやめるなら `kubectl delete secret atlhyper-middleware -n atlhyper`）、Station を再起動してから、データベースで `DROP USER` を実行します（Redis は `ACL DELUSER atlhyper`）。AtlHyper をアンインストールしてもこの Secret は残ります
+
+```bash
+kubectl patch secret atlhyper-middleware -n atlhyper --type=json -p '[
+  {"op": "remove", "path": "/data/postgresql.shop.orders-db.username"},
+  {"op": "remove", "path": "/data/postgresql.shop.orders-db.password"}]'
+```
 
 #### クラスター外のマシン
 

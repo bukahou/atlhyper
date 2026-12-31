@@ -83,80 +83,84 @@ func TestProgramDoor_PathsAndBodies(t *testing.T) {
 // 限次按来源地址：人的浏览器来的授权端点紧；程序来的两处要容得下很多人共用一个地址 —— 一个人量的上限（每分钟 120 次）的十倍也不挡。
 // 几处各算各的，也不占接口的额度；被挡的带 Retry-After
 func TestProgramDoor_Limits(t *testing.T) {
-	h := frontDoor(testRouter(t), door(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})), machinesStub, pagesStub)
-	from := func(address, path string, times int) (last *httptest.ResponseRecorder) {
-		for range times {
-			req := httptest.NewRequest(http.MethodPost, path, nil)
-			req.Header.Set("CF-Connecting-IP", address)
-			last = httptest.NewRecorder()
-			h.ServeHTTP(last, req)
+	atOneMoment(t, func(t *testing.T) {
+		h := frontDoor(testRouter(t), door(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})), machinesStub, pagesStub)
+		from := func(address, path string, times int) (last *httptest.ResponseRecorder) {
+			for range times {
+				req := httptest.NewRequest(http.MethodPost, path, nil)
+				req.Header.Set("CF-Connecting-IP", address)
+				last = httptest.NewRecorder()
+				h.ServeHTTP(last, req)
+			}
+			return last
 		}
-		return last
-	}
-	limited := from("203.0.113.7", "/oauth/authorize", authorizePerMinute+1)
-	if limited.Code != http.StatusTooManyRequests || limited.Header().Get("Retry-After") == "" || !strings.Contains(limited.Body.String(), "temporarily_unavailable") {
-		t.Errorf("授权端点：%d %v %s", limited.Code, limited.Header(), limited.Body)
-	}
-	if got := from("203.0.113.8", "/oauth/authorize", 1); got.Code != http.StatusOK {
-		t.Errorf("别的地址不受影响：%d", got.Code)
-	}
-	for _, path := range []string{"/oauth/token", "/mcp"} {
-		if got := from("203.0.113.7", path, 1200); got.Code != http.StatusOK {
-			t.Errorf("%s：很多人共用一个地址时被挡了（%d）", path, got.Code)
+		limited := from("203.0.113.7", "/oauth/authorize", authorizePerMinute+1)
+		if limited.Code != http.StatusTooManyRequests || limited.Header().Get("Retry-After") == "" || !strings.Contains(limited.Body.String(), "temporarily_unavailable") {
+			t.Errorf("授权端点：%d %v %s", limited.Code, limited.Header(), limited.Body)
 		}
-	}
-	if got := from("203.0.113.7", "/oauth/token", 1); got.Code != http.StatusTooManyRequests {
-		t.Errorf("令牌端点也有上限：%d", got.Code)
-	}
-	if got := from("203.0.113.7", "/mcp", mcpPerMinute); got.Code != http.StatusTooManyRequests {
-		t.Errorf("MCP 地址在认人之前也有上限：%d", got.Code)
-	}
-	req := httptest.NewRequest(http.MethodGet, "/api/v2/auth/me", nil)
-	req.Header.Set("CF-Connecting-IP", "203.0.113.7")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Errorf("程序用掉了接口的额度：%d", rec.Code)
-	}
+		if got := from("203.0.113.8", "/oauth/authorize", 1); got.Code != http.StatusOK {
+			t.Errorf("别的地址不受影响：%d", got.Code)
+		}
+		for _, path := range []string{"/oauth/token", "/mcp"} {
+			if got := from("203.0.113.7", path, 1200); got.Code != http.StatusOK {
+				t.Errorf("%s：很多人共用一个地址时被挡了（%d）", path, got.Code)
+			}
+		}
+		if got := from("203.0.113.7", "/oauth/token", 1); got.Code != http.StatusTooManyRequests {
+			t.Errorf("令牌端点也有上限：%d", got.Code)
+		}
+		if got := from("203.0.113.7", "/mcp", mcpPerMinute); got.Code != http.StatusTooManyRequests {
+			t.Errorf("MCP 地址在认人之前也有上限：%d", got.Code)
+		}
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/auth/me", nil)
+		req.Header.Set("CF-Connecting-IP", "203.0.113.7")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Errorf("程序用掉了接口的额度：%d", rec.Code)
+		}
+	})
 }
 
 // 授权端点不登录就能来，每一次写一行库：同一段 IPv6 /64 换地址算一个来源；很多个来源加在一起另有上限，一个来源用不完合计的
 func TestProgramDoor_AuthorizeFromManyAddresses(t *testing.T) {
-	flood := func(h http.Handler, times int, address func(i int) string) (passed int) {
-		for i := range times {
-			req := httptest.NewRequest(http.MethodGet, "/oauth/authorize", nil)
-			req.Header.Set("CF-Connecting-IP", address(i))
-			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, req)
-			switch rec.Code {
-			case http.StatusOK:
-				passed++
-			case http.StatusTooManyRequests:
-				if rec.Header().Get("Retry-After") == "" {
-					t.Error("被挡的没带 Retry-After")
+	atOneMoment(t, func(t *testing.T) {
+		flood := func(h http.Handler, times int, address func(i int) string) (passed int) {
+			for i := range times {
+				req := httptest.NewRequest(http.MethodGet, "/oauth/authorize", nil)
+				req.Header.Set("CF-Connecting-IP", address(i))
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, req)
+				switch rec.Code {
+				case http.StatusOK:
+					passed++
+				case http.StatusTooManyRequests:
+					if rec.Header().Get("Retry-After") == "" {
+						t.Error("被挡的没带 Retry-After")
+					}
+				default:
+					t.Fatalf("第 %d 次：%d", i, rec.Code)
 				}
-			default:
-				t.Fatalf("第 %d 次：%d", i, rec.Code)
 			}
+			return passed
 		}
-		return passed
-	}
-	h := door(http.NotFoundHandler())
-	if got := flood(h, 1000, func(i int) string { return fmt.Sprintf("2001:db8:1:2::%x", i+1) }); got != authorizePerMinute {
-		t.Errorf("同一段 /64 换着地址来 1000 次，放进 %d 次，应为 %d", got, authorizePerMinute)
-	}
-	if got := flood(h, 10, func(int) string { return "203.0.113.8" }); got != 10 {
-		t.Errorf("一个来源把自己的用完了，别人的 10 次只放进 %d 次", got)
-	}
-	h = door(http.NotFoundHandler())
-	if got := flood(h, 1000, func(i int) string { return fmt.Sprintf("198.51.%d.%d", i/200, i%200+1) }); got != authorizePerMinuteInTotal {
-		t.Errorf("1000 个地址各来一次，放进 %d 次，应为 %d", got, authorizePerMinuteInTotal)
-	}
-	req := httptest.NewRequest(http.MethodPost, "/oauth/token", nil)
-	rec := httptest.NewRecorder()
-	if h.ServeHTTP(rec, req); rec.Code != http.StatusOK {
-		t.Errorf("合计用完之后，已经连着的程序续期也被挡了：%d", rec.Code)
-	}
+		h := door(http.NotFoundHandler())
+		if got := flood(h, 1000, func(i int) string { return fmt.Sprintf("2001:db8:1:2::%x", i+1) }); got != authorizePerMinute {
+			t.Errorf("同一段 /64 换着地址来 1000 次，放进 %d 次，应为 %d", got, authorizePerMinute)
+		}
+		if got := flood(h, 10, func(int) string { return "203.0.113.8" }); got != 10 {
+			t.Errorf("一个来源把自己的用完了，别人的 10 次只放进 %d 次", got)
+		}
+		h = door(http.NotFoundHandler())
+		if got := flood(h, 1000, func(i int) string { return fmt.Sprintf("198.51.%d.%d", i/200, i%200+1) }); got != authorizePerMinuteInTotal {
+			t.Errorf("1000 个地址各来一次，放进 %d 次，应为 %d", got, authorizePerMinuteInTotal)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/oauth/token", nil)
+		rec := httptest.NewRecorder()
+		if h.ServeHTTP(rec, req); rec.Code != http.StatusOK {
+			t.Errorf("合计用完之后，已经连着的程序续期也被挡了：%d", rec.Code)
+		}
+	})
 }
 
 // 整个端口的写超时比一次工具调用短：MCP 入口自己放宽得了（经过固定的响应头、压缩、限次几层，仍拿得到底层连接）

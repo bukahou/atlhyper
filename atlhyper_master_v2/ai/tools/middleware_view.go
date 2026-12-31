@@ -98,6 +98,7 @@ type middlewareInstanceForModel struct {
 	Disk        *model.MiddlewareDisk              `json:"disk,omitempty"`
 	Redis       *model.MiddlewareRedis             `json:"redis,omitempty"`
 	Queries     *model.MiddlewareQueries           `json:"queries,omitempty"`
+	Database    *model.MiddlewareDatabase          `json:"database,omitempty"`
 	Replication *model.MiddlewareReplication       `json:"replication,omitempty"`
 	LastHour    map[string]middlewareCurveForModel `json:"lastHour,omitempty"`
 }
@@ -123,6 +124,9 @@ var middlewareStateText = map[string]string{
 	middleware.StateUnreachable:        "连不上（也可能是网络策略不让 Station 连，应用照样在用）",
 	middleware.StateNeedsPassword:      "连得上，但要密码，没有它自己的数",
 	middleware.StateRefused:            "连得上，但它不给看（受保护模式、账号没有权限，或那个端口要 TLS）",
+	middleware.StateAccountRejected:    "给了只读账号，它说用户名或密码不对，没有它自己的数",
+	middleware.StateAccountInvalid:     "给的只读账号写得不全或不能用，没有它自己的数",
+	middleware.StateNeedsRestart:       "只读账号放好了，Station 重启一次之后才有它自己的数",
 	middleware.StateNeedsAccount:       "要给一个只读账号才采得到，没有它自己的数",
 	middleware.StateNotRunning:         "Pod 没有在跑",
 	middleware.StateNoPort:             "容器没有声明端口，不知道往哪连",
@@ -205,7 +209,7 @@ func middlewareDetailOf(s *model.MiddlewareSystem, addressesHidden bool) *middle
 		LastSeenAt: s.LastSeenAt, Primaries: s.Primaries, Storage: s.Storage}
 	for _, i := range s.Instances[:min(len(s.Instances), maxMiddlewareInstances)] {
 		out.Instances = append(out.Instances, middlewareInstanceForModel{Pod: i.Pod, Role: i.Role, Health: i.Status.Tone, Means: middlewareMeans(i.Status.Code), LastSeenAt: i.LastSeenAt, StartedAt: i.StartedAt,
-			Memory: i.Memory, Connections: i.Connections, Disk: i.Disk, Redis: i.Redis, Queries: i.Queries, Replication: i.Replication})
+			Memory: i.Memory, Connections: i.Connections, Disk: i.Disk, Redis: i.Redis, Queries: i.Queries, Database: i.Database, Replication: i.Replication})
 	}
 	out.MoreInstances = len(s.Instances) - len(out.Instances)
 	return out

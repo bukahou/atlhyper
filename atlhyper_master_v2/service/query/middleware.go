@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/insight"
+	"AtlHyper/atlhyper_master_v2/middlewareaccess"
 	"AtlHyper/atlhyper_master_v2/middlewarehealth"
 	"AtlHyper/atlhyper_master_v2/middlewareusers"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -37,11 +38,14 @@ func (q *MiddlewareQuery) ListMiddleware(ctx context.Context, clusterID string) 
 	}
 	report := snap.Middleware
 	if report == nil {
-		out := &model.MiddlewareList{State: model.MiddlewareNotReported, Systems: []model.MiddlewareSystem{}}
+		out := &model.MiddlewareList{State: model.MiddlewareNotReported, Systems: []model.MiddlewareSystem{}, UnmatchedKeys: []string{}}
 		out.Insight = insight.OfMiddleware(out)
 		return out, nil
 	}
-	out := &model.MiddlewareList{State: model.MiddlewareListed, CheckedAt: optionalStamp(&report.CheckedAt), Systems: make([]model.MiddlewareSystem, len(report.Systems))}
+	out := &model.MiddlewareList{State: model.MiddlewareListed, CheckedAt: optionalStamp(&report.CheckedAt), Systems: make([]model.MiddlewareSystem, len(report.Systems)), UnmatchedKeys: []string{}}
+	if place := report.Accounts; place != nil {
+		out.UnmatchedKeys, out.UnrecognizedKeys = append(out.UnmatchedKeys, place.Unmatched...), place.Unrecognized
+	}
 	users, known := middlewareusers.Of(snap), middlewareusers.Known(snap)
 	switch {
 	case !report.Collecting:
@@ -53,6 +57,7 @@ func (q *MiddlewareQuery) ListMiddleware(ctx context.Context, clusterID string) 
 		one := middlewarehealth.Judge(&report.Systems[i])
 		one.Gauges = middlewarehealth.Gauges(&one)
 		one.Main = middlewarehealth.MainGauge(one.Gauges)
+		one.Access = middlewareaccess.Of(&report.Systems[i], report)
 		out.Systems[i] = one
 		if troubleRank(out.Systems[i].Status.Tone) < troubleRank(model.ToneOK) {
 			out.Troubled++

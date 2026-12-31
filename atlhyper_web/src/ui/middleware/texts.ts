@@ -26,7 +26,7 @@ const cut = (text: string): Figure => {
   return at < 0 ? { num: text, unit: "" } : { num: text.slice(0, at), unit: text.slice(at + 1) };
 };
 
-const isBytes = (key: string) => key === "memory" || key === "storage";
+export const isBytes = (key: string): boolean => ["memory", "storage", "size", "buffer"].includes(key);
 
 /** 一条曲线、一个仪表的数怎么写 */
 export function amountText(key: string, v: number, units: Units): string {
@@ -46,9 +46,8 @@ export function gaugeFigure(g: MiddlewareGauge, units: Units): Figure {
 export function gaugeLines(g: MiddlewareGauge, copy: MiddlewareCopy, units: Units): string[] {
   const c = copy.gauges;
   const value = g.key === "hitPct" || g.fill === null ? "" : amountText(g.key, g.value, units);
-  const limit = g.limit === null ? (g.key === "hitPct" ? "" : c.noLimit) : fill(g.key === "storage" ? c.capacity : c.of, { n: amountText(g.key, g.limit, units) });
-  const note = g.note === "evicts" ? c.evicts : g.note === "refuses" ? c.refuses : "";
-  return [[value, limit].filter(Boolean).join(" · "), g.pod, note].filter(Boolean);
+  const limit = g.limit === null ? (g.key === "hitPct" || g.key === "size" ? "" : c.noLimit) : fill(g.key === "storage" ? c.capacity : c.of, { n: amountText(g.key, g.limit, units) });
+  return [[value, limit].filter(Boolean).join(" · "), g.pod, c.notes[g.note] ?? ""].filter(Boolean);
 }
 
 /** 清单上那一个数：小圆弧旁边写的 */
@@ -75,6 +74,12 @@ export function workText(i: MiddlewareInstance, copy: MiddlewareCopy, units: Uni
     say(i.queries?.perSecond, (n) => fill(c.queries, { n: perSecond(n) })),
     say(i.queries?.avgMs, (n) => fill(c.avg, { ms: msText(n, units) })),
     say(i.queries?.failedPct, (pct) => (pct > 0 ? fill(c.failed, { pct: percentText(pct) }) : "")),
+    say(i.database?.commitsPerSecond, (n) => fill(c.commits, { n: perSecond(n) })),
+    say(i.database?.rollbacksPerSecond, (n) => (n > 0 ? fill(c.rollbacks, { n: perSecond(n) }) : "")),
+    say(i.database?.hitPct, (pct) => fill(c.hit, { pct: percentText(pct) })),
+    say(i.database?.deadlocks, (n) => (n > 0 ? fill(c.deadlocks, { n: grouped(Math.round(n)) }) : "")),
+    say(i.database?.queriesPerSecond, (n) => fill(c.queries, { n: perSecond(n) })),
+    say(i.database?.slowPerMinute, (n) => (n > 0 ? fill(c.slow, { n: perSecond(n) }) : "")),
   ].filter(Boolean);
 }
 
@@ -83,11 +88,15 @@ export function replicationText(i: MiddlewareInstance, copy: MiddlewareCopy): st
   const r = i.replication;
   if (!r) return "";
   if (!r.linkUp) return copy.instances.linkDown;
+  if (r.lagSeconds) return fill(copy.instances.lagSeconds, { n: grouped(r.lagSeconds) });
   return r.lagBytes ? fill(copy.instances.lag, { n: formatBytes(r.lagBytes, 0) }) : copy.instances.inStep;
 }
 
+/** 是不是主；不分主从、没有问到为 null */
+export const isPrimary = (i: MiddlewareInstance): boolean | null => i.redis?.primary ?? i.database?.primary ?? null;
+
 /** 角色后面写主、从；没有问到不写 */
 export function primaryText(i: MiddlewareInstance, copy: MiddlewareCopy): string {
-  const primary = i.redis?.primary;
-  return primary === null || primary === undefined ? "" : primary ? copy.instances.primary : copy.instances.replica;
+  const primary = isPrimary(i);
+  return primary === null ? "" : primary ? copy.instances.primary : copy.instances.replica;
 }

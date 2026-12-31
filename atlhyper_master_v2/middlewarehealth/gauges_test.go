@@ -1,6 +1,7 @@
 package middlewarehealth
 
 import (
+	"fmt"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -54,7 +55,11 @@ func TestGauges_FullestInstanceOfRedis(t *testing.T) {
 // 占满了、会淘汰的不算事；没有设上限的只有一个数，不画几成
 func TestGauges_EvictsAndNoLimit(t *testing.T) {
 	full := model.MiddlewareSystem{Kind: middleware.KindRedis, Instances: []model.MiddlewareInstance{redisOf("a", true, true, usageOf(99, 100), nil, 50)}}
-	if got := Gauges(&full)[0]; got.Tone != model.ToneOK || got.Note != model.MiddlewareGaugeEvicts {
+	if got := Gauges(&full)[0]; got.Tone != model.ToneOK || got.Note != model.MiddlewareGaugeEvictsFull {
+		t.Errorf("%+v", got)
+	}
+	roomy := model.MiddlewareSystem{Kind: middleware.KindRedis, Instances: []model.MiddlewareInstance{redisOf("a", true, true, usageOf(79, 100), nil, 50)}}
+	if got := Gauges(&roomy)[0]; got.Note != model.MiddlewareGaugeEvicts {
 		t.Errorf("%+v", got)
 	}
 	open := model.MiddlewareSystem{Kind: middleware.KindRedis, Instances: []model.MiddlewareInstance{redisOf("a", true, false, usageOf(99, 0), nil, 50)}}
@@ -83,5 +88,31 @@ func TestGauges_ToneOfThatInstance(t *testing.T) {
 	}, Findings: []model.MiddlewareFinding{{Code: model.MiddlewareStatusConnectionsRejected, Tone: model.ToneWarn, Pod: "cache-1"}}}
 	if got := Gauges(&s)[0]; got.Pod != "cache-0" || got.Tone != model.ToneOK {
 		t.Errorf("%+v", got)
+	}
+}
+
+// PostgreSQL、MySQL 的先后：连接、大小、缓冲池、命中率；大小没有上限，缓冲池用满不标颜色
+func TestGauges_Databases(t *testing.T) {
+	primary, replica, number := true, false, func(v float64) *float64 { return &v }
+	said := func(kind string, instances ...model.MiddlewareInstance) string {
+		out := ""
+		for _, g := range Gauges(&model.MiddlewareSystem{Kind: kind, Instances: instances}) {
+			fill := "没有上限"
+			if g.Fill != nil {
+				fill = fmt.Sprint(*g.Fill)
+			}
+			out += fmt.Sprintf("%s %s %v %s %s %s；", g.Key, g.Pod, g.Value, fill, g.Note, g.Tone)
+		}
+		return out
+	}
+	if got, want := said(middleware.KindPostgreSQL,
+		model.MiddlewareInstance{Pod: "db-0", Connections: usageOf(20, 100), Database: &model.MiddlewareDatabase{Primary: &primary, SizeBytes: number(500), HitPct: number(99)}},
+		model.MiddlewareInstance{Pod: "db-1", Connections: usageOf(3, 100), Database: &model.MiddlewareDatabase{Primary: &replica, SizeBytes: number(490), HitPct: number(10)}},
+	), "connections db-0 20 20  ok；size db-0 500 没有上限  ok；hitPct db-0 99 99  ok；"; got != want {
+		t.Errorf("PostgreSQL：%s", got)
+	}
+	if got, want := said(middleware.KindMySQL, model.MiddlewareInstance{Pod: "db-0", Connections: usageOf(20, 100), Database: &model.MiddlewareDatabase{Buffer: usageOf(100, 100)}}),
+		"connections db-0 20 20  ok；buffer db-0 100 100 cache ok；"; got != want {
+		t.Errorf("MySQL：%s", got)
 	}
 }

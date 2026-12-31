@@ -71,7 +71,7 @@ func TestMiddlewareSystem_TiDB(t *testing.T) {
 // 没有数的说得出为什么，读数一样都不写成 0
 func TestMiddlewareSystem_WithoutNumbers(t *testing.T) {
 	for code, tone := range map[string]model.Tone{
-		"not_running": model.ToneCrit, "unreachable": model.ToneWarn, "no_data": model.ToneUnknown, "refused": model.ToneUnknown, "needs_password": model.ToneUnknown,
+		"not_running": model.ToneCrit, "unreachable": model.ToneUnknown, "no_data": model.ToneUnknown, "refused": model.ToneUnknown, "needs_password": model.ToneUnknown,
 		"needs_account": model.ToneUnknown, "no_port": model.ToneUnknown, "not_collected": model.ToneUnknown, "unknown": model.ToneUnknown,
 	} {
 		got := Judge(&middleware.System{Kind: "redis", Instances: []middleware.Instance{{Pod: "a", Role: "redis", State: code}}})

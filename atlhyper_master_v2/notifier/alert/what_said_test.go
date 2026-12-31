@@ -103,7 +103,9 @@ func whatCases() map[string]aiops.Happened {
 			aiops.MiddlewareFact{Code: "lagging", Tone: "warn", Pod: "cache-1", Instances: 1, Value: f64(80 << 20), Seconds: ptr[int64](3)}, aiops.MiddlewareFact{Code: "evicting", Tone: "warn"})},
 		"41 tidb store down":        {At: at, Detector: middlewareTrigger("tidb/shop/orders", aiops.MiddlewareFact{Code: "stores_down", Tone: "crit", Value: f64(1)}, aiops.MiddlewareFact{Code: "replicas_missing", Tone: "warn", Value: f64(120)})},
 		"42 replica has gone quiet": {At: at, Detector: middlewareTrigger("redis/shop/cache", aiops.MiddlewareFact{Code: "lagging", Tone: "warn", Pod: "cache-1", Instances: 1, Value: f64(1 << 20), Seconds: ptr[int64](45)})},
-		"26 other signal":           problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
+		"43 account stopped, a replica behind": {At: at, Detector: middlewareTrigger("postgresql/shop/orders", aiops.MiddlewareFact{Code: "account_stopped", Tone: "warn", Pod: "orders-1", Instances: 1},
+			aiops.MiddlewareFact{Code: "behind", Tone: "warn", Pod: "orders-2", Instances: 1, Seconds: ptr[int64](320)})},
+		"26 other signal": problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
 	}
 }
 

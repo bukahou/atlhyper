@@ -66,7 +66,10 @@ export function SystemsTable({ systems, label }: { systems: MiddlewareSystem[]; 
 function State({ s: x }: { s: MiddlewareSystem }) {
   const { t } = useI18n();
   const s = t.ui.middleware;
-  if (x.findings.length === 0) return <span className={x.status.tone === "ok" ? "mut2" : undefined}>{statusText(x.status.code, s)}</span>;
+  if (x.findings.length === 0) {
+    const though = x.main?.note === "evicts_full" ? s.gauges.notes.evicts_full : ""; // 旁边写着 100%，说清为什么是正常
+    return <span className={x.status.tone === "ok" ? "mut2" : undefined}>{[statusText(x.status.code, s), though].filter(Boolean).join(t.ui.join.clause)}</span>;
+  }
   const said = x.findings.filter((f, i) => x.findings.findIndex((o) => o.code === f.code) === i);
   return (
     <span className="fl-t">

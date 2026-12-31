@@ -17,6 +17,7 @@ import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { AccessCard } from "./AccessCard";
 import { InstancesCard } from "./InstancesCard";
 import { StorageCard } from "./StorageCard";
 import { SystemCharts } from "./SystemCharts";
@@ -56,6 +57,7 @@ export function SystemPage() {
     <main className="content">
       <SystemHeader system={system} />
       <SystemFindings system={system} addressHidden={list.data?.addressHidden ?? false} />
+      <AccessCard system={system} />
       <SystemGauges system={system} />
       <StorageCard system={system} />
       {measured && <SystemCharts history={history} />}

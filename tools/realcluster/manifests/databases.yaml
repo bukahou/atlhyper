@@ -1,0 +1,110 @@
+# 要账号的数据库：PostgreSQL、MySQL 各一主一从，MariaDB 单个的一个。只有 databases_test.go 用，由它装上。
+# 管理员的密码是假的，测试里用同一个。
+# 流水线机器上的 AppArmor 不让进程给自己的进程发信号（kill 回 13），几种数据库都起不来：这几个 Pod 不套
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: orders-db, namespace: data }
+data:
+  allow-replica.sh: echo 'host replication all all scram-sha-256' >> "$PGDATA/pg_hba.conf"
+---
+apiVersion: v1
+kind: Service
+metadata: { name: orders-db, namespace: data }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: orders-db }
+  ports: [{ name: postgresql, port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: orders-db, namespace: data }
+spec:
+  serviceName: orders-db
+  replicas: 2 # orders-db-0 是主，orders-db-1 从它那里抄一份、跟着它
+  podManagementPolicy: Parallel
+  selector: { matchLabels: { app: orders-db } }
+  template:
+    metadata: { labels: { app: orders-db } }
+    spec:
+      securityContext: { runAsUser: 70, runAsGroup: 70, fsGroup: 70, appArmorProfile: { type: Unconfined } }
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+          command:
+            - sh
+            - -c
+            - |
+              if [ "$HOSTNAME" = orders-db-1 ] && [ ! -s "$PGDATA/PG_VERSION" ]; then
+                until pg_basebackup --host=orders-db-0.orders-db --username=postgres --pgdata="$PGDATA" --write-recovery-conf; do sleep 2; done
+              fi
+              exec docker-entrypoint.sh postgres
+          env:
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - { name: POSTGRES_PASSWORD, value: placeholder-password }
+            - { name: PGPASSWORD, value: placeholder-password }
+          ports: [{ name: postgresql, containerPort: 5432 }]
+          # 建库时起的那一个只听 socket，从网络问得到才是真的起来了
+          readinessProbe: { exec: { command: [pg_isready, --host=127.0.0.1, --username=postgres] }, periodSeconds: 3 }
+          resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 512Mi } }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d }
+      volumes:
+        - { name: data, emptyDir: {} }
+        - { name: init, configMap: { name: orders-db } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: stock-db, namespace: data }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: stock-db }
+  ports: [{ name: mysql, port: 3306 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: stock-db, namespace: data }
+spec:
+  serviceName: stock-db
+  replicas: 2 # 起来时各是各的，测试里让 stock-db-1 跟着 stock-db-0
+  podManagementPolicy: Parallel
+  selector: { matchLabels: { app: stock-db } }
+  template:
+    metadata: { labels: { app: stock-db } }
+    spec:
+      securityContext: { appArmorProfile: { type: Unconfined } }
+      containers:
+        - name: mysql
+          image: docker.io/library/mysql:8.4.13@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+          command:
+            - sh
+            - -c
+            - exec docker-entrypoint.sh mysqld --server-id=$((${HOSTNAME##*-} + 1)) --gtid-mode=ON --enforce-gtid-consistency=ON --innodb-buffer-pool-size=64M
+          env:
+            - { name: MYSQL_ROOT_PASSWORD, value: placeholder-password }
+            - { name: MYSQL_INITDB_SKIP_TZINFO, value: "1" }
+          ports: [{ name: mysql, containerPort: 3306 }]
+          readinessProbe: { exec: { command: [mysqladmin, ping, --host=127.0.0.1, --user=root, --password=placeholder-password] }, periodSeconds: 3, timeoutSeconds: 5 }
+          resources: { requests: { cpu: 10m, memory: 128Mi }, limits: { memory: 1Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: notes-db, namespace: data }
+spec:
+  selector: { matchLabels: { app: notes-db } }
+  template:
+    metadata: { labels: { app: notes-db } }
+    spec:
+      securityContext: { appArmorProfile: { type: Unconfined } }
+      containers:
+        - name: mariadb
+          image: docker.io/library/mariadb:11.4.14@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0
+          args: [--innodb-buffer-pool-size=64M]
+          env:
+            - { name: MARIADB_ROOT_PASSWORD, value: placeholder-password }
+            - { name: MARIADB_INITDB_SKIP_TZINFO, value: "1" }
+          ports: [{ name: mysql, containerPort: 3306 }]
+          readinessProbe: { exec: { command: [mariadb-admin, ping, --host=127.0.0.1, --user=root, --password=placeholder-password] }, periodSeconds: 3, timeoutSeconds: 5 }
+          resources: { requests: { cpu: 10m, memory: 128Mi }, limits: { memory: 512Mi } }

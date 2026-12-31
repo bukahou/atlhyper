@@ -1,6 +1,8 @@
 package main
 
 import (
+	"AtlHyper/common/secretdir"
+	"AtlHyper/model_v3/middleware"
 	"errors"
 	"flag"
 	"fmt"
@@ -44,6 +46,7 @@ func renderCollectorConfig(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "生成采集器的配置要的环境变量不对：\n%v\n", err)
 		return 1
 	}
+	params.Accounts = copyMiddlewareAccounts(stderr)
 	content, err := collectorconfig.Render(params)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -70,4 +73,29 @@ func replaceFile(path string, content []byte) error {
 		return err
 	}
 	return os.Rename(temp.Name(), path)
+}
+
+// copyMiddlewareAccounts 把用户放在 Secret 里的只读账号抄给采集器。抄不成只是那几套没有数，⛔ 不拦着别的数据。
+// ⛔ 只说有几份、哪里不对，不打印内容
+func copyMiddlewareAccounts(stderr io.Writer) (out collectorconfig.MiddlewareAccounts) {
+	from, to := config.MiddlewareAccountDirs()
+	values, _, err := secretdir.Read(from)
+	if err != nil {
+		fmt.Fprintf(stderr, "中间件的账号没有读全：%v\n", err)
+	}
+	accounts, _ := middleware.ParseAccounts(values)
+	if len(accounts) == 0 {
+		return out
+	}
+	if to == "" {
+		fmt.Fprintln(stderr, "中间件的账号没有地方抄给采集器：STATION_COLLECTOR_SECRETS_DIR 没有配")
+		return out
+	}
+	for name, content := range collectorconfig.AccountFiles(accounts) {
+		if err := replaceFile(filepath.Join(to, name), []byte(content)); err != nil {
+			fmt.Fprintf(stderr, "中间件的账号没有抄成，这几套收不到：%v\n", err)
+			return out
+		}
+	}
+	return collectorconfig.MiddlewareAccounts{Dir: to, List: accounts}
 }
