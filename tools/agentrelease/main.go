@@ -4,6 +4,8 @@
 //	    生成一把。私钥写进第二个参数那个文件（只有自己读得了，⛔ 不能在仓里），公钥加进 common/agentrelease/keys.txt
 //	go run ./tools/agentrelease describe -version … -built … -os linux -arch amd64 [-key-file …] <程序>
 //	    写出发布说明；给了私钥的签上名。镜像构建时用（deploy/docker/Dockerfile.controller）
+//	go run ./tools/agentrelease script -version … -built … -templates atlhyper_master_v2/machines [-key-file …] <放着几种程序的目录>
+//	    拼出主控会给机器的那一份安装脚本，写出它的说明；给了私钥的签上名。镜像构建时用，程序都放好之后
 //
 // 第一次用：
 //
@@ -49,7 +51,7 @@ func main() {
 
 func run(args []string, out, notes io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("要写 new-key 或 describe，用法见 tools/agentrelease/main.go 开头")
+		return errors.New("要写 new-key、describe 或 script，用法见 tools/agentrelease/main.go 开头")
 	}
 	switch args[0] {
 	case "new-key":
@@ -59,8 +61,10 @@ func run(args []string, out, notes io.Writer) error {
 		return newKey(keysFile, args[1], args[2], notes)
 	case "describe":
 		return describe(args[1:], agentrelease.TrustedKeys(), time.Now(), out, notes)
+	case "script":
+		return describeScript(args[1:], agentrelease.TrustedKeys(), time.Now(), out, notes)
 	}
-	return fmt.Errorf("不认识 %q：只有 new-key 与 describe", args[0])
+	return fmt.Errorf("不认识 %q：只有 new-key、describe 与 script", args[0])
 }
 
 func newKey(keysFile, name, privateFile string, notes io.Writer) error {
@@ -129,11 +133,9 @@ func describe(args []string, trusted agentrelease.Keys, now time.Time, out, note
 	if flags.NArg() != 1 {
 		return errors.New("要写正好一个程序")
 	}
-	if *built <= 0 {
-		return errors.New("没有写 -built：说不出这一版是什么时候的")
-	}
-	if r.Built = time.Unix(*built, 0); r.Built.After(now.Add(24 * time.Hour)) {
-		return fmt.Errorf("这一版的时刻是 %s，还没有到：装上它的机器在那之前换不了更新的", r.Built.UTC().Format(time.RFC3339))
+	var err error
+	if r.Built, err = plausible(*built, now); err != nil {
+		return err
 	}
 	program, err := os.Open(flags.Arg(0))
 	if err != nil {
@@ -145,15 +147,11 @@ func describe(args []string, trusted agentrelease.Keys, now time.Time, out, note
 		return err
 	}
 	r.SHA256 = hex.EncodeToString(sum.Sum(nil))
-	private, err := readKey(*keyFile)
-	switch {
-	case err != nil:
+	private, err := signer(*keyFile, trusted, notes)
+	if err != nil {
 		return err
-	case private == nil:
-		fmt.Fprintln(notes, "没有签名用的私钥：这一版不能从网页更新")
-	case !trusted.Has(private):
-		fmt.Fprintln(notes, "这把私钥的公钥不在 "+keysFile+" 里，签了也没有机器认：这一版没有签名，不能从网页更新")
-	default:
+	}
+	if private != nil {
 		if r, err = r.SignedWith(private); err != nil {
 			return err
 		}
@@ -163,6 +161,34 @@ func describe(args []string, trusted agentrelease.Keys, now time.Time, out, note
 	}
 	_, err = out.Write(r.Encode())
 	return err
+}
+
+// plausible 这一版的时刻说得过去
+func plausible(built int64, now time.Time) (time.Time, error) {
+	if built <= 0 {
+		return time.Time{}, errors.New("没有写 -built：说不出这一版是什么时候的")
+	}
+	at := time.Unix(built, 0)
+	if at.After(now.Add(24 * time.Hour)) {
+		return time.Time{}, fmt.Errorf("这一版的时刻是 %s，还没有到：装上它的机器在那之前换不了更新的", at.UTC().Format(time.RFC3339))
+	}
+	return at, nil
+}
+
+// signer 用哪把私钥签；不签时为空，并说一句
+func signer(keyFile string, trusted agentrelease.Keys, notes io.Writer) (ed25519.PrivateKey, error) {
+	private, err := readKey(keyFile)
+	switch {
+	case err != nil:
+		return nil, err
+	case private == nil:
+		fmt.Fprintln(notes, "没有签名用的私钥：这一版没有签名，不能从网页更新")
+		return nil, nil
+	case !trusted.Has(private):
+		fmt.Fprintln(notes, "这把私钥的公钥不在 "+keysFile+" 里，签了也没有机器认：这一版没有签名，不能从网页更新")
+		return nil, nil
+	}
+	return private, nil
 }
 
 func readKey(file string) (ed25519.PrivateKey, error) {

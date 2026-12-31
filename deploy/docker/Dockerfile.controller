@@ -66,6 +66,8 @@ COPY atlhyper_agent_v2/ atlhyper_agent_v2/
 COPY atlhyper_station/ atlhyper_station/
 COPY cmd/atlhyper_agent/ cmd/atlhyper_agent/
 COPY tools/agentrelease/ tools/agentrelease/
+# 安装脚本的三份：在这里拼成主控会给机器的那一份，签上名
+COPY atlhyper_master_v2/machines/*.sh atlhyper_master_v2/machines/
 
 ENV CGO_ENABLED=0
 ENV GOOS=linux
@@ -102,6 +104,11 @@ RUN --mount=type=bind,from=mac-agent,target=/mac-agent --mount=type=secret,id=ag
     said() { sed -n "s/.*buildinfo\.$1=\([^ \"]*\).*/\1/p" /tmp/made; }; \
     if [ -n "$BUILT" ]; then /agentrelease describe -version "$(said version)" -built "$(said built)" -os darwin -arch arm64 -key-file /run/secrets/agent_signing_key /tmp/program > /machine-agent/$name.release; fi; \
     rm /tmp/program /tmp/made
+
+# 安装脚本的说明与签名，还是同一把钥匙。脚本里写着上面几种程序的校验和，所以放在它们之后；脚本本身由主控照同样的几份再拼一次，拼得不一样时它不给说明
+RUN --mount=type=secret,id=agent_signing_key if [ -n "$BUILT" ]; then \
+      /agentrelease script -version "$VERSION" -built "$BUILT" -templates atlhyper_master_v2/machines -key-file /run/secrets/agent_signing_key /machine-agent > /tmp/install.sh.release && \
+      mv /tmp/install.sh.release /machine-agent/; fi
 
 # -----------------------------------------------------------------------------
 # Stage 3: 主控

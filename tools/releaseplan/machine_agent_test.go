@@ -44,7 +44,7 @@ func TestControllerImage_CarriesTheMachineAgent(t *testing.T) {
 			}
 		}
 	}
-	list := exec.Command("go", "list", "-deps", "-tags", "remove_all_sd", "./cmd/atlhyper_agent")
+	list := exec.Command("go", "list", "-deps", "-tags", "remove_all_sd", "./cmd/atlhyper_agent", "./tools/agentrelease") // 后一个写发布说明、签名
 	list.Dir = "../.."
 	out, err := list.Output()
 	if err != nil {
@@ -58,7 +58,7 @@ func TestControllerImage_CarriesTheMachineAgent(t *testing.T) {
 		}
 		needed++
 		dir, _, _ := strings.Cut(path, "/")
-		if dir == "cmd" {
+		if dir == "cmd" || dir == "tools" {
 			dir = path
 		}
 		if !strings.Contains(stage, "\nCOPY "+dir+"/ "+dir+"/\n") {
@@ -80,9 +80,10 @@ func TestControllerImage_SigningKeyStaysOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	const secret = "--mount=type=secret,id=agent_signing_key"
-	if content := string(b); strings.Count(content, secret) != 2 || !strings.Contains(content, "\nARG SIGNED=\nRUN "+secret+" if [ -n \"$BUILT\" ]; then ") ||
-		!strings.Contains(content, "\nRUN --mount=type=bind,from=mac-agent,target=/mac-agent "+secret+" set -e;") {
-		t.Error("私钥只能交给写发布说明的那两步（Linux 的、Mac 的）；它前面要有 SIGNED，不然加上私钥之后还用着没有签名的缓存")
+	if content := string(b); strings.Count(content, secret) != 3 || !strings.Contains(content, "\nARG SIGNED=\nRUN "+secret+" if [ -n \"$BUILT\" ]; then ") ||
+		!strings.Contains(content, "\nRUN --mount=type=bind,from=mac-agent,target=/mac-agent "+secret+" set -e;") ||
+		!strings.Contains(content, "\nRUN "+secret+" if [ -n \"$BUILT\" ]; then \\\n      /agentrelease script ") {
+		t.Error("私钥只能交给写说明的那三步（Linux 的程序、Mac 的程序、安装脚本）；它前面要有 SIGNED，不然加上私钥之后还用着没有签名的缓存")
 	}
 	w, raw := readWorkflow(t)
 	step := w.step(t, "build", "Build & push by digest")
@@ -166,6 +167,42 @@ func TestGate_KeepsTheMacAgent(t *testing.T) {
 }
 
 // 给 Mac 的那一份放进镜像：先对校验和、看程序自己写着的，对了才写说明、签名；说明里的版本与时刻是它自己的
+// 签的安装脚本与主控起来以后给机器的是同一份：几种程序都放好之后才签，版本与主控自己报的一样，模板是主控编进去的那几份
+func TestControllerImage_SignsTheInstallScript(t *testing.T) {
+	b, err := os.ReadFile("../../deploy/docker/Dockerfile.controller")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(b), " AS machine-agent\n")
+	stage, after, _ := strings.Cut(rest, "\nFROM ")
+	last := -1
+	for _, want := range []string{
+		"\nCOPY atlhyper_master_v2/machines/*.sh atlhyper_master_v2/machines/\n", "place-linux.sh amd64 ", "place-linux.sh arm64 ", "cp /mac-agent/$name.gz /machine-agent/;", "> /machine-agent/$name.release;",
+		`/agentrelease script -version "$VERSION" -built "$BUILT" -templates atlhyper_master_v2/machines -key-file /run/secrets/agent_signing_key /machine-agent > /tmp/install.sh.release && \`, "mv /tmp/install.sh.release /machine-agent/; fi\n",
+	} {
+		at := strings.Index(stage, want)
+		if at <= last {
+			t.Errorf("缺这一样，或先后不对：%s", want)
+		}
+		last = max(at, last)
+	}
+	if strings.Contains(stage[last:], "/machine-agent/atlhyper-agent") {
+		t.Error("签过脚本之后又动了程序：脚本里的校验和就不对了")
+	}
+	if !strings.Contains(after, "buildinfo.version=${VERSION} ") {
+		t.Error("主控自己报的版本不是 VERSION：它拼的脚本与签过的不一样")
+	}
+	embeds, err := os.ReadFile("../../atlhyper_master_v2/machines/install.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range regexp.MustCompile(`(?m)^//go:embed (.*)$`).FindAllStringSubmatch(string(embeds), -1) {
+		if !strings.HasSuffix(name[1], ".sh") || strings.Contains(name[1], "/") {
+			t.Errorf("主控拼脚本用的 %s，构建那一步没有拿", name[1])
+		}
+	}
+}
+
 func TestControllerImage_ChecksTheMacAgentBeforeSigning(t *testing.T) {
 	b, err := os.ReadFile("../../deploy/docker/Dockerfile.controller")
 	if err != nil {

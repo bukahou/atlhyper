@@ -44,6 +44,9 @@ type Report struct {
 	Update  UpdateReport
 	// Rerun 要在那台机器上再跑一次安装的命令：现在收的要多给权限，或给过的权限用不着了
 	Rerun bool
+	// ScriptKeys 装着的程序认得哪几把钥匙签的安装脚本（agentrelease.Keys.IDs）：主控给的是其中一把签的，再跑一次时就用 RerunCommand。
+	// 没有这个本事的程序、本地编的为空
+	ScriptKeys []string
 
 	Timers     ReadState // systemd 定时器；还没有问到的为空
 	Logs       ReadState // 系统日志；没有要收的为空
@@ -71,6 +74,9 @@ func (r Report) Encode() string {
 	}
 	if r.Updater != "" {
 		lines = append(lines, "updater="+string(r.Updater))
+	}
+	if len(r.ScriptKeys) > 0 {
+		lines = append(lines, "script_keys="+strings.Join(r.ScriptKeys, ","))
 	}
 	if r.Update.ID != "" {
 		lines = append(lines, "update="+r.Update.Encode())
