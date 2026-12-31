@@ -84,6 +84,8 @@ export const PAGES: PageEntry[] = [
   { name: "一条链路", path: paths.trace(TRACE_ID) },
   { name: "SLO", path: paths.slo() },
   { name: "SLO：选中一个入口", path: paths.slo(HOST) },
+  { name: "SLO：90 天，刚装上只有 7 天", path: paths.slo(), range: "90d" },
+  { name: "SLO：选了 1 年，最长看 90 天", path: paths.slo(HOST), range: "1y" },
   { name: "提问", path: paths.ask(), narrow: true },
   { name: "一次对话", path: paths.askConversation(conversations[0].id), narrow: true },
   { name: "设置：现在会通知什么", path: paths.notify() },

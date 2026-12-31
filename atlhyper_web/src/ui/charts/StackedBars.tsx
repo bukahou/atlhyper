@@ -48,8 +48,8 @@ export function StackedBars({ points, layers, times, label, empty, format, tickL
       <svg width={width} height={H + 18} role="img" aria-label={label} tabIndex={onPick ? 0 : undefined} onKeyDown={onPick && onKeyDown}>
         {g.bars.map((b, i) => (
           <g key={i} onMouseEnter={() => setHover(i)} onClick={onPick && !missing?.at[i] ? () => onPick(i) : undefined} style={onPick && !missing?.at[i] ? { cursor: "pointer" } : undefined}>
-            {missing?.at[i] && <rect className="hs-blank" x={(i * width) / points.length} y={0} width={width / points.length} height={H} />}
             <rect x={b.x - 1} y={0} width={b.w + 2} height={H} fill={picked === i ? "var(--fg4)" : "transparent"} opacity={picked === i ? 0.18 : 1} />
+            {missing?.at[i] && <rect className="hs-blank" x={(i * width) / points.length} y={0} width={width / points.length} height={H} />}
             {b.segs.map((s) => (
               <rect key={s.key} x={b.x} y={s.y} width={b.w} height={Math.max(0.5, s.h)} rx={1.5} style={{ fill: color.get(s.key), opacity: lit === null || lit === i ? 1 : 0.55 }} />
             ))}

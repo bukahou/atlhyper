@@ -11,14 +11,14 @@ type ServiceHistory = Schemas["APMServiceSeriesResponse"];
 
 export type Kept = "full" | "week" | "gap";
 
-const now = Date.parse(NOW) / 1000;
-const iso = (s: number) => new Date(s * 1000).toISOString().replace(".000Z", "Z");
-const DATA_FROM: Record<Kept, number> = { full: now - 400 * DAY, week: now - 7 * DAY, gap: now - 60 * DAY };
+export const now = Date.parse(NOW) / 1000;
+export const iso = (s: number) => new Date(s * 1000).toISOString().replace(".000Z", "Z");
+export const DATA_FROM: Record<Kept, number> = { full: now - 400 * DAY, week: now - 7 * DAY, gap: now - 60 * DAY };
 /** 关过机的几天：20 到 12 天前 */
 const off = (kept: Kept, day: number) => kept === "gap" && day > now - 20 * DAY && day < now - 12 * DAY;
 
 /** 从选的起点到现在，有数的那几天（UTC 0 点）与每天有几个小时 */
-function daysOf(startIso: string, kept: Kept): { at: number; hours: number }[] {
+export function daysOf(startIso: string, kept: Kept): { at: number; hours: number }[] {
   const from = Math.max(Date.parse(startIso) / 1000, DATA_FROM[kept]);
   const days: { at: number; hours: number }[] = [];
   for (let at = Math.floor(from / DAY) * DAY; at < now; at += DAY) {

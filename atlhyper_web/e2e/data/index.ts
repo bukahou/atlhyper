@@ -14,6 +14,7 @@ import { servicesData } from "./services";
 import { sessionData } from "./session";
 import { settingsData } from "./settings";
 import { sloData } from "./slo";
+import { sloKept } from "./slo-long";
 import { telemetryData } from "./telemetry";
 
 export const defaultData: Handlers = {
@@ -30,6 +31,7 @@ export const defaultData: Handlers = {
   ...machinesData,
   ...middlewareData,
   ...sloData,
+  ...sloKept("week"),
   ...aiData,
   ...settingsData,
 };
