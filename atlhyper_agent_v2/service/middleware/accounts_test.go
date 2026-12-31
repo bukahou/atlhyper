@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -97,6 +98,36 @@ func TestLook_Accounts(t *testing.T) {
 	// 清单没有换：没有地方放，照旧写缺账号
 	if r := look(numbers, fakeRedis{}, true, postgres); r.Accounts != nil || r.Systems[0].State != "needs_account" {
 		t.Errorf("没有挂 Secret 的：%+v", r)
+	}
+}
+
+// 落后得多的连着多久：中间跟上过、问不到的从头算
+func TestLook_HowLongBehind(t *testing.T) {
+	dir := t.TempDir()
+	put(t, dir, account("mysql.shop.db", fakePassword))
+	databases := fakeDatabases{}
+	w := NewWatcher(fakeNumbers{}, fakeRedis{}, databases, AccountsAt{Dir: dir}, true)
+	replica := pod("db-1", "db", "docker.io/library/mariadb:11.4", "10.0.0.2", "", 3306, nil)
+	at := testNow
+	w.now = func() time.Time { return at }
+	for i, step := range []struct {
+		lag  int64 // 负的是没有问到
+		want string
+	}{{59, "没有"}, {60, "0"}, {300, "60"}, {61, "120"}, {5, "没有"}, {90, "0"}, {-1, "没有"}, {90, "0"}} {
+		answer := middleware.DatabaseAnswer{State: middleware.StateOK, Replication: &middleware.Replication{LinkUp: true, LagSeconds: &step.lag}}
+		if step.lag < 0 {
+			answer = middleware.DatabaseAnswer{State: middleware.StateUnreachable}
+		}
+		databases["10.0.0.2:3306"] = answer
+		one := w.Look(context.Background(), []cluster.Pod{replica}).Systems[0].Instances[0]
+		got := "没有"
+		if one.Database != nil && one.Database.Replication.BehindFor != nil {
+			got = strconv.FormatInt(*one.Database.Replication.BehindFor, 10)
+		}
+		if got != step.want || !one.MariaDB {
+			t.Errorf("第 %d 次落后 %d 秒：连着 %s 秒，应当是 %s；是 MariaDB %v", i, step.lag, got, step.want, one.MariaDB)
+		}
+		at = at.Add(time.Minute)
 	}
 }
 

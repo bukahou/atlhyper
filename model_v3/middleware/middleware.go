@@ -28,6 +28,9 @@ func KindLabel(kind string) string {
 // SilentSeconds 从的这么久没有收到主的话算落后：主每 10 秒说一次话、60 秒没有声音算断，30 秒是连着错过三次
 const SilentSeconds = 30
 
+// BehindSeconds PostgreSQL、MySQL 的从放到的那一笔早于主上这么多秒，算落后得多；一笔大的写进来会冒一下，连着多久另记（Replication.BehindFor）
+const BehindSeconds = 60
+
 // 实例的角色
 const (
 	RoleTiDB       = "tidb"
@@ -123,6 +126,8 @@ type Instance struct {
 	State      string     `json:"state"`
 	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
 	StartedAt  *time.Time `json:"startedAt,omitempty"`
+	// MariaDB 种类记作 MySQL 的里面，镜像是 MariaDB 的：建账号的语句不一样
+	MariaDB bool `json:"mariaDB,omitempty"`
 	// MemoryBytes 进程自己说用着多少
 	MemoryBytes *float64         `json:"memoryBytes,omitempty"`
 	Connections *float64         `json:"connections,omitempty"`
@@ -179,6 +184,8 @@ type Replication struct {
 	SilentSeconds *int64 `json:"silentSeconds,omitempty"`
 	// LagSeconds PostgreSQL、MySQL 的：放到的那一笔是主上多少秒以前的
 	LagSeconds *int64 `json:"lagSeconds,omitempty"`
+	// BehindFor 落后到了 BehindSeconds、已经连着几秒；没有到的没有。Station 重启后从头算
+	BehindFor *int64 `json:"behindFor,omitempty"`
 }
 
 // QueryReading TiDB 的语句，最近几分钟的平均；它自己内部执行的不算

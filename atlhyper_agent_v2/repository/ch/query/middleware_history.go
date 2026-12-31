@@ -87,6 +87,7 @@ func middlewareCurves(list []middlewareBucket) []middleware.Curve {
 		at  int64
 	}
 	sums, seen := map[spot]map[string]float64{}, []spot{}
+	counted := map[string]bool{} // 说得出几条失败的：TiDB
 	for _, b := range list {
 		at := spot{b.pod, b.at}
 		if sums[at] == nil {
@@ -105,10 +106,25 @@ func middlewareCurves(list []middlewareBucket) []middleware.Curve {
 			add(middleware.CurveConnections, b.level)
 		case middleware.MetricRedisCommands:
 			rate(middleware.CurveCommands)
+		case middleware.MetricPostgresBackends:
+			add(middleware.CurveConnections, b.level)
+		case middleware.MetricMySQLThreads:
+			if b.label == middleware.ThreadsConnected {
+				add(middleware.CurveConnections, b.level)
+			}
+		case middleware.MetricPostgresCommits:
+			rate(middleware.CurveCommits)
+		case middleware.MetricMySQLQueries:
+			rate(middleware.CurveQueries)
+		case middleware.MetricPostgresSize:
+			add(middleware.CurveSize, b.level)
+		case middleware.MetricMySQLBufferUsed:
+			add(middleware.CurveBuffer, b.level)
 		case middleware.MetricRedisEvicted:
 			b.rate *= 60
 			rate(middleware.CurveEvicted)
 		case middleware.MetricTiDBQueries:
+			counted[b.pod] = true
 			if rate(middleware.CurveQueries); b.label == middleware.ResultError {
 				rate("failed")
 			}
@@ -116,7 +132,11 @@ func middlewareCurves(list []middlewareBucket) []middleware.Curve {
 			if b.label == middleware.PDUsed {
 				add(middleware.CurveStorage, b.level)
 			}
-		case middleware.MetricRedisHits, middleware.MetricRedisMisses, middleware.DurationCount, middleware.DurationSum:
+		case middleware.MetricRedisHits, middleware.MetricPostgresBlocksHit:
+			rate("hit")
+		case middleware.MetricRedisMisses, middleware.MetricPostgresBlocksRead:
+			rate("missed")
+		case middleware.DurationCount, middleware.DurationSum:
 			rate(b.metric)
 		}
 	}
@@ -132,19 +152,20 @@ func middlewareCurves(list []middlewareBucket) []middleware.Curve {
 	storage := map[int64]float64{}
 	for _, at := range seen {
 		got := sums[at]
-		for _, key := range []string{middleware.CurveMemory, middleware.CurveConnections, middleware.CurveCommands, middleware.CurveEvicted, middleware.CurveQueries} {
+		for _, key := range []string{middleware.CurveMemory, middleware.CurveConnections, middleware.CurveCommands, middleware.CurveEvicted, middleware.CurveQueries,
+			middleware.CurveCommits, middleware.CurveSize, middleware.CurveBuffer} {
 			if v, ok := got[key]; ok {
 				put(at.pod, key, at.at, v)
 			}
 		}
 		// 一次都没有的那一格，占比与平均算不出来，留空
-		if read := got[middleware.MetricRedisHits] + got[middleware.MetricRedisMisses]; read > 0 {
-			put(at.pod, middleware.CurveHitPct, at.at, 100*got[middleware.MetricRedisHits]/read)
+		if read := got["hit"] + got["missed"]; read > 0 {
+			put(at.pod, middleware.CurveHitPct, at.at, 100*got["hit"]/read)
 		}
 		if n := got[middleware.DurationCount]; n > 0 {
 			put(at.pod, middleware.CurveAvgMs, at.at, 1000*got[middleware.DurationSum]/n)
 		}
-		if n := got[middleware.CurveQueries]; n > 0 {
+		if n := got[middleware.CurveQueries]; n > 0 && counted[at.pod] {
 			put(at.pod, middleware.CurveFailedPct, at.at, 100*got["failed"]/n)
 		}
 		if v, ok := got[middleware.CurveStorage]; ok { // 换主的那一格两个 PD 都说过，说的是同一套，取大的

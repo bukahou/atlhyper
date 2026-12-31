@@ -48,7 +48,7 @@ func find(pods []cluster.Pod) []*found {
 				continue
 			}
 			one := &found{
-				Instance:  middleware.Instance{Pod: pod.Summary.Name, Role: rule.Role, Version: middleware.VersionOf(image)},
+				Instance:  middleware.Instance{Pod: pod.Summary.Name, Role: rule.Role, Version: middleware.VersionOf(image), MariaDB: middleware.IsMariaDB(image)},
 				kind:      rule.Kind,
 				pod:       middleware.PodRef{Namespace: pod.Summary.Namespace, Name: pod.Summary.Name},
 				podIPs:    append(slices.Clone(pod.Status.PodIPs), pod.Status.PodIP),

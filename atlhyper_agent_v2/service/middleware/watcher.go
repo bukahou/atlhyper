@@ -41,6 +41,7 @@ type Watcher struct {
 	// 只有看的那一路用，不用锁
 	accounts *accountBook
 	lastSeen map[middleware.PodRef]time.Time
+	behind   map[middleware.PodRef]time.Time // 从什么时候起一直落后得多
 	usual    map[middleware.PodRef]middleware.Usual
 	usualAt  time.Time
 }
@@ -107,6 +108,7 @@ func (w *Watcher) Look(ctx context.Context, pods []cluster.Pod) *middleware.Repo
 		}
 	}
 	w.remember(all)
+	w.timeBehind(all, now)
 	w.compareEvicted(ctx, all, now)
 	report := &middleware.Report{CheckedAt: now.UTC(), Collecting: w.collecting, Systems: []middleware.System{}, Accounts: w.accounts.place(all)}
 	for _, members := range grouped(all) {
@@ -131,6 +133,28 @@ func (w *Watcher) remember(all []*found) {
 		}
 	}
 	w.lastSeen = seen
+}
+
+// timeBehind 落后得多的连着多久了。中间有一次跟上了、问不到，就从头算
+func (w *Watcher) timeBehind(all []*found, now time.Time) {
+	behind := map[middleware.PodRef]time.Time{}
+	for _, one := range all {
+		if one.Database == nil || one.Database.Replication == nil {
+			continue
+		}
+		rep := one.Database.Replication
+		if rep.LagSeconds == nil || *rep.LagSeconds < middleware.BehindSeconds {
+			continue
+		}
+		since, waiting := w.behind[one.pod]
+		if !waiting {
+			since = now
+		}
+		behind[one.pod] = since
+		lasted := int64(now.Sub(since) / time.Second)
+		rep.BehindFor = &lasted
+	}
+	w.behind = behind
 }
 
 // compareEvicted 有淘汰得不少的才去查平时是多少，一小时最多一次
