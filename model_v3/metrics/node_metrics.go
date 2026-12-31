@@ -241,7 +241,7 @@ type Summary struct {
 //
 // 主磁盘 = 根分区；没有根分区时取容量最大的已挂载分区。
 // 不取「最满的分区」：/boot/firmware 只有 512MB，用掉 37% 毫无意义，却会盖住真正的根分区。
-// 没有挂载点的块设备没有用量可言，不参与。全项目（Agent 的趋势点、Master 的判定、前端排序）只认这一份。
+// 没有挂载点的块设备没有用量可言，网络盘不是这台机器的，都不参与。全项目（Agent 的趋势点、Master 的判定、前端排序）只认这一份。
 func (m *NodeMetrics) PrimaryDiskIndex() int {
 	primary := -1
 	for i := range m.Disks {
@@ -249,7 +249,7 @@ func (m *NodeMetrics) PrimaryDiskIndex() int {
 		if d.MountPoint == "/" {
 			return i
 		}
-		if d.MountPoint != "" && (primary < 0 || d.TotalBytes > m.Disks[primary].TotalBytes) {
+		if d.Local() && (primary < 0 || d.TotalBytes > m.Disks[primary].TotalBytes) {
 			primary = i
 		}
 	}
