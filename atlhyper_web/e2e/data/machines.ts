@@ -1,4 +1,5 @@
 /** 不在 K8s 里的机器：正常的、有要看的、没有声音的、平时会关机的、登记了还没装的 */
+import { isStoredStart, storedHardware } from "./long-history";
 import type { Handlers, Schemas } from "../support/routes";
 import { Failure } from "../support/routes";
 import programs from "./generated/machine-programs.json";
@@ -120,8 +121,9 @@ export const machinesData = {
   },
   "POST /api/v2/machines/{id}/logs/query": ({ body }) => machineLogs((body as Schemas["MachineLogQuery"]).offset ? { logs: logEntries.slice(0, 1), nextOffset: null, points: [], origins: [] } : {}),
   "GET /api/v2/machines/{id}/programs": machinePrograms.machine,
-  "GET /api/v2/machines/{id}/history": ({ params }) => ({
-    nodeName: params.id.replace("m-", "machine/"), start: ago(HOUR), end: NOW, source: "live", nicDrops: [],
-    data: machineCurves({ cpu: [12, 4], memory: [38, 1], disk: 61, diskIO: 90000, network: 150000 }),
-  }),
+  "GET /api/v2/machines/{id}/history": ({ params, query }) => {
+    const [nodeName, start] = [params.id.replace("m-", "machine/"), query.get("start")];
+    if (isStoredStart(start)) return storedHardware(nodeName, start, "gap"); // 关过几天机
+    return { nodeName, start: ago(HOUR), end: NOW, source: "live", nicDrops: [], data: machineCurves({ cpu: [12, 4], memory: [38, 1], disk: 61, diskIO: 90000, network: 150000 }) };
+  },
 } satisfies Handlers;

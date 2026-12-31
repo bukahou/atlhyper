@@ -1,4 +1,5 @@
 /** 服务：列表、依赖图、详情各页签、接入体检 */
+import { storedService } from "./long-history";
 import type { Handlers, Schemas } from "../support/routes";
 import { ordersRef } from "./middleware";
 import { checkoutRelease, image } from "./changes";
@@ -148,6 +149,7 @@ export const servicesData = {
   },
   "GET /api/v2/observe/services/map": graph,
   "GET /api/v2/observe/services/{namespace}/{name}": checkoutDetail,
+  "GET /api/v2/observe/traces/services/{name}/series": ({ params, query }) => storedService(params.name, query.get("namespace") ?? "", query.get("start") ?? ago(90 * DAY), "full"),
   "GET /api/v2/observe/services/{namespace}/{name}/releases": checkoutReleases,
   "GET /api/v2/observe/services/{namespace}/{name}/conformance": {
     ...conformanceBase, service: { namespace: "shop", name: "checkout", environment: "prod" }, environments: ["prod"], summary, truncated: false,

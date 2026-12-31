@@ -2,6 +2,7 @@
  * 全部页面的清单：每一条都会在深浅两种主题、桌面、宽屏与手机、中、日、英文下打开检查一遍（all-pages.spec.ts）。
  * 加了新页面、新页签，在这里加一行。
  */
+import type { Page } from "@playwright/test";
 import { paths } from "@/ui/paths";
 import { AI_CALL } from "./data/ai";
 import { CLIENT_ERROR, NEW_ERROR, OLD_ERROR, UNLOCATED_ERROR } from "./data/errors";
@@ -19,6 +20,8 @@ export interface PageEntry {
   path: string;
   /** 不给时以管理员打开 */
   viewer?: Viewer;
+  /** 顶栏的时间范围先选好哪一档；不给时是默认的 1 小时 */
+  range?: "90d" | "1y";
   /** 陈列各种样子的页（设计规范）：加载中、没取到、数据旧了的样子本来就在上面 */
   specimen?: boolean;
   /** 一段对话、一张表单：在宽屏上放中间，不铺满 */
@@ -46,6 +49,8 @@ export const PAGES: PageEntry[] = [
   { name: "接入体检", path: paths.serviceConformance() },
   { name: "环境体检", path: paths.environment() },
   { name: "服务详情", path: paths.service("shop", "checkout") },
+  { name: "服务详情：90 天", path: paths.service("shop", "checkout"), range: "90d" },
+  { name: "服务详情：接口，选了 1 年", path: paths.service("shop", "checkout", "operations"), range: "1y" },
   { name: "服务详情：接口", path: paths.service("shop", "checkout", "operations") },
   { name: "服务详情：运行时", path: paths.service("shop", "checkout", "runtime") },
   { name: "服务详情：剖析", path: paths.service("shop", "checkout", "profiles") },
@@ -60,6 +65,9 @@ export const PAGES: PageEntry[] = [
   { name: "一次大模型调用", path: paths.aiCall(AI_CALL.traceId, AI_CALL.spanId, AI_CALL.service) },
   { name: "基础设施", path: paths.infra() },
   { name: "节点详情", path: paths.node("node-2") },
+  { name: "节点详情：1 年，存满了", path: paths.node("node-2"), range: "1y" },
+  { name: "节点详情：90 天，刚装上只有 7 天", path: paths.node("node-1"), range: "90d" },
+  { name: "外面的机器：90 天，中间关过几天", path: paths.machine("report-vm"), range: "90d" },
   { name: "外面的机器：有数据", path: paths.machine("report-vm") },
   { name: "外面的机器：没有声音", path: paths.machine(SILENT) },
   guest("外面的机器", paths.machine(SILENT)),
@@ -71,6 +79,7 @@ export const PAGES: PageEntry[] = [
   { name: "资源：Secret 抽屉，内容不给看", path: paths.resources("secret", { namespace: "platform", name: OWN_SECRET }) },
   { name: "资源：K8s 事件", path: paths.resources("event") },
   { name: "日志", path: paths.logs() },
+  { name: "日志：选了 90 天，只留 7 天", path: paths.logs(), range: "90d" },
   { name: "链路", path: paths.traces() },
   { name: "一条链路", path: paths.trace(TRACE_ID) },
   { name: "SLO", path: paths.slo() },
@@ -110,3 +119,6 @@ export const PAGES: PageEntry[] = [
   guest("设置：集群", paths.settings("clusters")),
   guest("设置：审计", paths.settings("audit")),
 ];
+
+/** 打开之前先把顶栏的时间范围选好 */
+export const chooseRange = (page: Page, range: string | undefined) => (range ? page.addInitScript((value) => localStorage.setItem("atlhyper-ui-range", value), range) : Promise.resolve());

@@ -2,7 +2,7 @@
 import type { Page } from "@playwright/test";
 import { getTranslations } from "@/i18n";
 import { LANGUAGES } from "@/i18n/language-preference";
-import { PAGES } from "./pages";
+import { chooseRange, PAGES } from "./pages";
 import { addProbe, unnamedControls } from "./support/page-checks";
 import { gluedSentences, leakedCodes, leftoverChinese, leftoverCjk } from "./support/wording";
 import { expect, test } from "./support/test";
@@ -37,7 +37,7 @@ async function expectReadable(page: Page, specimen: boolean) {
   if (!specimen) expect.soft(found.faint, "字看得清").toEqual([]);
 }
 
-for (const { name, path, viewer = "admin", specimen = false, narrow = false } of PAGES) {
+for (const { name, path, range, viewer = "admin", specimen = false, narrow = false } of PAGES) {
   test.describe(name, () => {
     test.use({ viewer });
 
@@ -46,6 +46,7 @@ for (const { name, path, viewer = "admin", specimen = false, narrow = false } of
         test.use({ viewport });
         test("深浅两种主题下都显示正常", async ({ page, app }) => {
           await addProbe(page);
+          await chooseRange(page, range);
           await app.open(path, { showsLoading: specimen });
           await expectReadable(page, specimen);
           expect.soft(await unnamedControls(page), "按钮、链接、输入框都有名字").toEqual([]);
@@ -67,6 +68,7 @@ for (const { name, path, viewer = "admin", specimen = false, narrow = false } of
       test.use({ language: "ja" });
       test("文案齐全、放得下", async ({ page, app }) => {
         await addProbe(page);
+        await chooseRange(page, range);
         await app.open(path, { showsLoading: specimen });
         const words = await page.evaluate(() => window.pageProbe.words());
         expect.soft(leakedCodes(words), "没有露出代码或没填的占位").toEqual([]);
@@ -80,6 +82,7 @@ for (const { name, path, viewer = "admin", specimen = false, narrow = false } of
       // 同一次打开量两种宽度：英文比中文长，窄屏最容易放不下
       test("文案齐全，桌面与手机都放得下", async ({ page, app, backend }) => {
         await addProbe(page);
+        await chooseRange(page, range);
         await app.open(path, { showsLoading: specimen });
         const words = await page.evaluate(() => window.pageProbe.words());
         expect.soft(leakedCodes(words, { inEnglish: true }), "没有露出代码或没填的占位").toEqual([]);
