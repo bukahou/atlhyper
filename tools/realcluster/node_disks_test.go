@@ -20,10 +20,10 @@ func nodeDisksRead(t *testing.T, c *client) {
 	node := kubectl(t, "get", "node", "--output", "jsonpath={.items[0].metadata.name}")
 	health := func() (model.HostHealth, error) {
 		var got struct {
-			Data model.NodeMetricsView `json:"data"`
+			Data model.NodeDetailView `json:"data"`
 		}
 		err := c.get("/api/v2/observe/metrics/nodes/"+node, &got)
-		return got.Data.Health, err
+		return got.Data.Node.Health, err
 	}
 	if before, err := health(); err != nil || before.Reader != (model.HealthReader{State: model.HealthReaderSilent, Fix: model.HealthFixEnableChart}) {
 		t.Errorf("还没有打开时：%+v %v", before.Reader, err)
