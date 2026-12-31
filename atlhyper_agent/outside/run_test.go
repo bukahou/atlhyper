@@ -24,6 +24,7 @@ import (
 	"go.opentelemetry.io/collector/pdata/ptrace/ptraceotlp"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
+	"AtlHyper/atlhyper_agent/sight"
 	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
@@ -181,7 +182,7 @@ func start(t *testing.T, s Settings) (stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- Run(ctx, s) }()
+	go func() { done <- Run(ctx, s, sight.View{}) }()
 	stop = sync.OnceFunc(func() {
 		cancel()
 		select {

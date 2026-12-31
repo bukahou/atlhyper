@@ -14,6 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/machine"
+	"AtlHyper/tools/scriptswap"
 )
 
 // 从网页更新：主控换成带着更新的一版的（newer-agents.sh），在接口上点；换成新的、换回来、不该换的都不换
@@ -110,6 +111,7 @@ func (m *outsideMachine) updateFromWeb(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.download(t, m.kept)
+	m.downloadScript(t, m.kept)
 	m.carry(t, "ci-newer")
 	const settings = "sudo sha256sum /etc/atlhyper-machine/connection.env /etc/atlhyper-machine/agent.env /etc/atlhyper-machine/files"
 	before := shell(t, settings)
@@ -198,10 +200,66 @@ sudo chown -h atlhyper-machine $state/update-program $state/update-release; rm -
 	m.carry(t, "ci-newer") // 后面几步还要照页面的命令再装
 }
 
+// downloadScript 主控现在给的安装脚本与它的说明
+func (m *outsideMachine) downloadScript(t *testing.T, dir string) {
+	t.Helper()
+	for _, file := range []string{machine.InstallScriptFile, machine.InstallScriptRelease} {
+		shell(t, fmt.Sprintf("curl -fsS -o %s/%s %s%s%s", dir, file, m.master, machine.ProgramsPath, file))
+	}
+}
+
+// rerun 页面给装过的机器的那一条，照着跑：由装着的程序核对过安装脚本再跑
+func (m *outsideMachine) rerun(t *testing.T, options string) (string, error) {
+	t.Helper()
+	var command string
+	eventually(t, 3*time.Minute, func() error { // 装上、换过主控之后它再报一次
+		if command = m.detail(t).Machine.RerunCommand; command != machine.RerunCommand {
+			return fmt.Errorf("页面给的是 %q", command)
+		}
+		return nil
+	})
+	out, err := exec.Command("bash", "-c", command+" "+options).CombinedOutput()
+	return string(out), err
+}
+
+// refusesOtherScripts 当成主控已经让人控制了：它给什么脚本、说什么，跑不跑只看签名
+func (m *outsideMachine) refusesOtherScripts(t *testing.T) {
+	read := func(file string) []byte {
+		content, err := os.ReadFile(m.kept + "/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return content
+	}
+	const connection = "/etc/atlhyper-machine/connection.env"
+	const state = "sudo sha256sum /etc/atlhyper-machine/* " + installedProgram + "; sudo ls -a /opt /opt/atlhyper-machine; systemctl show --property=ActiveEnterTimestampMonotonic " + agentUnit
+	mark := t.TempDir() + "/ran"
+	before := shell(t, state)
+	for _, swap := range scriptswap.Swaps(mark, scriptswap.Given{ProgramRelease: read("release"), OlderScript: read(machine.InstallScriptFile), OlderSign: read(machine.InstallScriptRelease)}) {
+		to := scriptswap.Between(t, m.master, swap)
+		shell(t, fmt.Sprintf(`sudo cp -p %[1]s /root/connection.kept; sudo sh -c 'sed "s|^ATLHYPER_TO=.*|ATLHYPER_TO=%[2]s|" /root/connection.kept >%[1]s'`, connection, to))
+		out, err := exec.Command("bash", "-c", machine.RerunCommand).CombinedOutput()
+		shell(t, "sudo mv /root/connection.kept "+connection)
+		if err == nil || !strings.Contains(string(out), swap.Says) || !strings.Contains(string(out), "Nothing on this machine was changed.") {
+			t.Errorf("%s：%v\n%s", swap.Name, err, out)
+		}
+		if _, err := os.Lstat(mark); err == nil {
+			t.Fatalf("%s：跑了\n%s", swap.Name, out)
+		}
+	}
+	if after := shell(t, state); after != before {
+		t.Errorf("机器上变了：\n%s\n%s", before, after)
+	}
+}
+
 // updatesOff 安装时关掉从网页更新：那个服务没有了，页面说得出要到机器上跑；再打开又有了
 func (m *outsideMachine) updatesOff(t *testing.T) {
 	units := func() string { return shell(t, "ls /etc/systemd/system | grep atlhyper-machine-update || true") }
-	shell(t, "sudo sh "+m.script+" --update --no-remote-updates")
+	out, err := m.rerun(t, "--no-remote-updates")
+	t.Logf("%s", out)
+	if err != nil || !strings.Contains(out, "It is signed by the AtlHyper project") { // 刚从网页更新过，程序会再下载一次
+		t.Fatalf("用装着的程序再跑一次：%v", err)
+	}
 	if left := units(); left != "" {
 		t.Errorf("关掉了还留着 %s", left)
 	}

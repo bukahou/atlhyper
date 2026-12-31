@@ -13,13 +13,12 @@
 //
 // 子命令：
 //
-//	render-collector-config [--role station|agent] --output <路径>
-//	    按环境变量生成采集器的配置文件，写完就退出（采集器启动之前跑一次）。
-//	    station（不写时）是 Station 里的那一个采集器，agent 是每台机器上的那一个。
+//	render-collector-config --output <路径>
+//	    按环境变量生成 Station 里那一个采集器的配置文件，写完就退出（采集器启动之前跑一次）。
 //	check-clickhouse-cpu --image <镜像>
 //	    ClickHouse 启动之前跑一次：这台机器的 CPU 跑不了这一版时退出码是 1，写清换哪个镜像。
 //
-// 生成配置要的环境变量见 atlhyper_station/config：collector.go（station）、agent_collector.go（agent）。
+// 生成配置要的环境变量见 atlhyper_station/config 的 collector.go。每台机器上的那一个采集器是单独的程序（cmd/atlhyper_agent）。
 package main
 
 import (
@@ -37,8 +36,8 @@ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 const usage = `用法：
   atlhyper-station
       跑 Station 的壳（配置都来自环境变量）
-  atlhyper-station render-collector-config [--role station|agent] --output <路径>
-      按环境变量生成采集器的配置文件：station（不写时）是 Station 里的那一个，agent 是每台机器上的那一个
+  atlhyper-station render-collector-config --output <路径>
+      按环境变量生成 Station 里那一个采集器的配置文件
   atlhyper-station check-clickhouse-cpu --image <镜像>
       这台机器的 CPU 跑不跑得了这一版 ClickHouse
 `

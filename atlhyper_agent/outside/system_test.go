@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
+	"AtlHyper/atlhyper_agent/sight"
 	"AtlHyper/model_v3/machine"
 )
 
@@ -38,7 +39,7 @@ func TestRun_SystemThatReadsLess(t *testing.T) {
 	on := ownOnlySystem()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, s, on) }()
+	go func() { done <- run(ctx, s, on, sight.View{}) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {

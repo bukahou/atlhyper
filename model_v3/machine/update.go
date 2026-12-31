@@ -30,6 +30,15 @@ func (p Platform) ProgramFile() string { return "atlhyper-agent-" + p.String() +
 // ProgramsPath 从主控下载程序与安装脚本的地方；不用令牌
 const ProgramsPath = "/machines/"
 
+// InstallScriptFile 安装脚本；InstallScriptRelease 它的说明（agentrelease.Script），主控带着的脚本签过名才有
+const (
+	InstallScriptFile    = "install.sh"
+	InstallScriptRelease = InstallScriptFile + ".release"
+)
+
+// RerunCommand 装过的机器上再跑一次安装脚本：装着的程序从主控拿来，核对过签名再跑（atlhyper_agent/reinstall）
+const RerunCommand = "sudo /opt/atlhyper-machine/bin/atlhyper-agent update"
+
 // Updater 那台机器上能不能从网页更新
 type Updater string
 

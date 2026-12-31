@@ -24,8 +24,8 @@ const (
 	kubeletLabelClaim     = "persistentvolumeclaim"
 )
 
-// serviceAccountToken 服务账号的令牌，K8s 会定期换，采集器每次抓都重新读
-const serviceAccountToken = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+// ServiceAccountToken 服务账号的令牌，K8s 会定期换，采集器每次抓都重新读
+const ServiceAccountToken = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 
 // kubeletVolumesJob 抓谁由调用的一方填；不核对证书的理由同 kubeletStats
 func kubeletVolumesJob() scrapeJob {
@@ -33,7 +33,7 @@ func kubeletVolumesJob() scrapeJob {
 		JobName:       "kubelet-volumes",
 		Interval:      shortDuration(kubeletVolumesInterval),
 		Scheme:        "https",
-		Authorization: &scrapeAuthorization{CredentialsFile: serviceAccountToken},
+		Authorization: &scrapeAuthorization{CredentialsFile: ServiceAccountToken},
 		TLS:           &scrapeTLS{InsecureSkipVerify: true},
 		MetricRelabel: []relabelRule{keepMatching(anyOf(kubeletNames(query.KubeletVolumeMetrics)), labelMetricName)},
 	}

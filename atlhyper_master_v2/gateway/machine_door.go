@@ -23,6 +23,7 @@ import (
 // 不在 K8s 里的机器来的几处：安装脚本，与装好之后送数据、要配置、问收到没有。
 //
 //	GET  /machines/install.sh  安装脚本；不用登录，里面没有凭证，也没有这一套的信息
+//	GET  /machines/install.sh.release  它的说明：什么时候的、校验和、签名；这个主控的脚本没有签名时没有。装着的程序核对过再跑
 //	GET  /machines/atlhyper-agent-linux-amd64.gz（-linux-arm64、-darwin-arm64）  机器上跑的程序；同样不用登录
 //	GET  /machines/atlhyper-agent-linux-amd64.release（另两种一样）  它的发布说明：哪一版、校验和、签名
 //	POST /ingest/v1/metrics    送指标（OTLP/HTTP）；/ingest/v1/logs 送日志
@@ -38,7 +39,10 @@ import (
 //
 // 机器上的采集器只在 429、502、503、504 时留着重送，别的当场丢掉：⛔ 暂时的问题不能回 500、404
 
-const installScriptPath = "/machines/install.sh"
+const (
+	installScriptPath        = machine.ProgramsPath + machine.InstallScriptFile
+	installScriptReleasePath = machine.ProgramsPath + machine.InstallScriptRelease
+)
 
 // 限次（每分钟）。很多台机器可能从同一个地址来（入口的代理、公司的出口），按地址的只挡乱来的；
 // 认出是哪台之后按机器限：平时一分钟 4 次，断开之后补传时最多这么快
@@ -62,6 +66,8 @@ type MachineDoorConfig struct {
 	ProgramPath func(machine.Platform) string
 	// ReleasePath 它的发布说明放在哪；没有给用主控带着的
 	ReleasePath func(machine.Platform) string
+	// ScriptRelease 安装脚本的说明，没有签名的为空；没有给用主控带着的
+	ScriptRelease func() []byte
 }
 
 var machineDoorLog = logger.Module("MachineDoor")
@@ -91,6 +97,9 @@ func newMachineDoor(cfg MachineDoorConfig) http.Handler {
 	if cfg.ReleasePath == nil {
 		cfg.ReleasePath = machines.Programs.ReleasePath
 	}
+	if cfg.ScriptRelease == nil {
+		cfg.ScriptRelease = machines.InstallScriptRelease
+	}
 	d := &machineDoor{machines: cfg.Machines, perMachine: httprate.NewRateLimiter(ingestPerMachine, time.Minute)}
 	bySource := func(perMinute int) func(http.Handler) http.Handler {
 		return httprate.Limit(perMinute, time.Minute, httprate.WithKeyFuncs(func(r *http.Request) (string, error) {
@@ -112,6 +121,7 @@ func newMachineDoor(cfg MachineDoorConfig) http.Handler {
 	mux.HandleFunc(machines.IngestPrefix, http.NotFound) // 不写时它会转到后面带斜杠的
 	mux.Handle(machines.IngestPrefix+"/", bySource(ingestPerSource)(ingest))
 	mux.Handle("GET "+installScriptPath, bySource(scriptPerSource)(http.HandlerFunc(installScript)))
+	mux.Handle("GET "+installScriptReleasePath, bySource(scriptPerSource)(installScriptRelease(cfg.ScriptRelease)))
 	for _, platform := range machines.ProgramPlatforms {
 		mux.Handle("GET "+machine.ProgramsPath+platform.ProgramFile(), bySource(scriptPerSource)(download(cfg.ProgramPath(platform), "application/gzip")))
 		mux.Handle("GET "+machine.ProgramsPath+platform.ReleaseFile(), bySource(scriptPerSource)(download(cfg.ReleasePath(platform), "text/plain; charset=utf-8")))
@@ -227,6 +237,19 @@ func (d *machineDoor) status(w http.ResponseWriter, r *http.Request) {
 func installScript(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 	_, _ = w.Write(machines.InstallScript())
+}
+
+// installScriptRelease 安装脚本的说明
+func installScriptRelease(release func() []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		content := release()
+		if len(content) == 0 {
+			http.Error(w, "the installation script of this AtlHyper is not signed", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write(content)
+	}
 }
 
 // downloadTime 下载程序最多给多久：几十 MB，网关平常的写时限在慢的线路上不够

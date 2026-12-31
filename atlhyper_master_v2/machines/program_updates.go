@@ -75,6 +75,16 @@ func (s *Service) CanUpdate(m Machine) bool {
 	return state == ProgramWeb && m.SilentSince.IsZero() && s.now().Sub(m.LastSeenAt) <= onlineWithin
 }
 
+// RerunCommand 要在那台机器上再跑一次安装脚本时的那条短命令：由装着的程序核对过再跑。
+// 程序没有这个本事、不认得签脚本的那把钥匙（换过了）、主控的脚本没有签名、或主控退回过旧的一版（它不跑比自己旧的）时为空，用下载脚本的那条
+func (s *Service) RerunCommand(m Machine) string {
+	script, in := s.programs.script(), m.Installed
+	if script.release == nil || in == nil || !slices.Contains(in.ScriptKeys, script.signer) || in.Built == 0 || in.Built > script.built.Unix() {
+		return ""
+	}
+	return machine.RerunCommand
+}
+
 // CarriedProgram 主控带着的程序，几种都带着时说的是 Linux 的那一份；没有带时 ok 为假
 func (s *Service) CarriedProgram() (Carried, bool) { return s.programs.Any() }
 

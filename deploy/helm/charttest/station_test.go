@@ -106,10 +106,10 @@ func TestCollector_ReadsGeneratedConfig(t *testing.T) {
 	ms := mustRender(t, render{cluster: newFakeCluster(t)})
 	t.Helper()
 	generate, collector := containerOf(t, ms, component, "render-collector-config"), containerOf(t, ms, component, "collector")
-	if len(generate.Args) != 5 || !slices.Equal(generate.Args[:4], []string{"render-collector-config", "--role", component, "--output"}) {
+	if len(generate.Args) != 3 || !slices.Equal(generate.Args[:2], []string{"render-collector-config", "--output"}) {
 		t.Fatalf("生成配置的命令不对：%v", generate.Args)
 	}
-	path := generate.Args[4]
+	path := generate.Args[2]
 	if !slices.Equal(collector.Args, []string{"--config=" + path}) {
 		t.Errorf("写到 %s，采集器读的是 %v", path, collector.Args)
 	}
@@ -205,6 +205,10 @@ func TestStation_ReceivesWhileNotReady(t *testing.T) {
 	}
 	if grace := stationOf(t, ms).Spec.Template.Spec.TerminationGracePeriodSeconds; grace == nil || *grace < 60 {
 		t.Errorf("四个容器共用这段停止时间，默认的 30 秒不够：%v", grace)
+	}
+	// Agent 攒得住，要等采集器的几路都准备好了才送：早送的认不出是哪个 Pod
+	if get[*corev1.Service](t, ms, "Service", releaseName+"-station").Spec.PublishNotReadyAddresses {
+		t.Error("Agent 往 Station 送的那个地址，没就绪也接着送")
 	}
 }
 

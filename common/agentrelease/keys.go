@@ -3,8 +3,10 @@ package agentrelease
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -48,15 +50,38 @@ func ParseKeys(text string) (Keys, error) {
 }
 
 // Verify 是其中一把签的、签过之后没有改过
-func (k Keys) Verify(r Release) error {
-	if !r.Signed() {
-		return ErrUnsigned
+func (k Keys) Verify(s Statement) error {
+	_, err := k.Signer(s)
+	return err
+}
+
+// Signer 是其中哪一把签的（IDs 里的一个）；哪一把都不是、没有签名的返回错误
+func (k Keys) Signer(s Statement) (string, error) {
+	signature := s.signedBy()
+	if len(signature) == 0 {
+		return "", ErrUnsigned
 	}
-	statement := []byte(r.statement())
-	if !slices.ContainsFunc(k, func(key ed25519.PublicKey) bool { return ed25519.Verify(key, statement, r.signature) }) {
-		return ErrSignature
+	statement := []byte(s.statement())
+	for _, key := range k {
+		if ed25519.Verify(key, statement, signature) {
+			return idOf(key), nil
+		}
 	}
-	return nil
+	return "", ErrSignature
+}
+
+// IDs 各把的短名字，只用来说「认得哪几把」；核对签名用的是整把公钥
+func (k Keys) IDs() []string {
+	ids := make([]string, len(k))
+	for i, key := range k {
+		ids[i] = idOf(key)
+	}
+	return ids
+}
+
+func idOf(key ed25519.PublicKey) string {
+	sum := sha256.Sum256(key)
+	return hex.EncodeToString(sum[:8])
 }
 
 // Has 认不认这把私钥签的

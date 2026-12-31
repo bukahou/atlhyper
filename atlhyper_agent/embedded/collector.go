@@ -30,6 +30,9 @@ func NewCollector(content []byte, stop StopWhen) (*otelcol.Collector, error) {
 		// 版本写采集器的库的：它会写进指标的来源（scope），与用官方程序时一样；我们自己的版本在启动那条日志里
 		BuildInfo:              component.BuildInfo{Command: "atlhyper-agent", Description: "AtlHyper Agent", Version: LibraryVersion()},
 		ConfigProviderSettings: configFrom(content),
+		// gRPC 的日志设置整个程序只有一份，又不许在用着 gRPC 时改：外面的机器上几块采集器各自起停，后起的那块会在前一块收着数据时去改它。
+		// 不改的话 gRPC 自己把错误写到标准错误，那里就是我们的日志
+		SkipSettingGRPCLogger: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("建采集器：%w", err)

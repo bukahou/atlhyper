@@ -58,6 +58,12 @@ func (f *fakeRegistry) CompareProgram(m machines.Machine) (machines.ProgramState
 	return machines.ProgramWeb, ""
 }
 func (f *fakeRegistry) CanUpdate(m machines.Machine) bool { return m.Installed != nil }
+func (f *fakeRegistry) RerunCommand(m machines.Machine) string {
+	if m.Installed == nil {
+		return ""
+	}
+	return "sudo rerun " + m.Installed.Program
+}
 func (f *fakeRegistry) CarriedProgram() (machines.Carried, bool) {
 	return f.carried, f.carried.Version != ""
 }

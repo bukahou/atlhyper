@@ -49,7 +49,7 @@ spec:
         - name: render-collector-config
           image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: [render-collector-config, --role, station, --output, /conf/collector.yaml]
+          args: [render-collector-config, --output, /conf/collector.yaml]
           securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
           env:
             - name: AGENT_CLUSTER_ID

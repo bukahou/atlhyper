@@ -5547,6 +5547,8 @@ export interface components {
             officialPrograms: boolean;
             /** @description 装着现在的程序：改了收什么它自己换上，不用跑命令 */
             followsChanges: boolean;
+            /** @description 要在那台机器上再跑一次时的命令：由装着的程序核对过安装脚本的签名再跑。它没有这个本事、不认得签脚本的那把钥匙，或主控带着的脚本没有签名、比它旧时为空，用下载脚本的那条 */
+            rerunCommand: string;
             program: components["schemas"]["MachineProgram"];
             /** @description 要收的各样，那台机器上现在读不读得了（早先那种装法的，是装的时候）；从来没有送回来过时是空的 */
             reads: components["schemas"]["MachineRead"][];

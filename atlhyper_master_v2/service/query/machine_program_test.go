@@ -38,6 +38,9 @@ func TestListMachines_Programs(t *testing.T) {
 			t.Errorf("%s 点得了：%v", list.Machines[i].Name, got)
 		}
 	}
+	if was, can := list.Machines[3].RerunCommand, list.Machines[0].RerunCommand; was != "" || can != "sudo rerun v1" { // 给哪一条由 machines 定，这里照样交出去
+		t.Errorf("再跑一次的命令：%q %q", was, can)
+	}
 	if got := list.Machines[3].Program; got != (model.MachineProgram{State: "unknown"}) {
 		t.Errorf("没有说过装的是哪一版：%+v", got)
 	}

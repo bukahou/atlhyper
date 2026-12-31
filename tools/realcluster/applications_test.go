@@ -177,6 +177,7 @@ sudo ip netns exec lan ip route add default via 198.18.7.1`)
 	if said := kubectl(t, "logs", "--namespace", "atlhyper", "daemonset/atlhyper-agent", "--container", "agent"); !strings.Contains(said, "198.18.7.2") || !strings.Contains(said, "lan-card") {
 		t.Error("Agent 的日志里没有写拒绝了谁、为什么")
 	}
+	agentOnlySees(t)
 }
 
 const whileRestarting = "/while-restarting"

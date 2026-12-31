@@ -8,12 +8,14 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"AtlHyper/common/agentrelease"
 )
 
 // 装到机器上的 atlhyper-run 与仓里这一份一字不差：放在安装脚本里时，引号、变量都不能被那一层先解释掉
 func TestInstallScript_CarriesRunCommand(t *testing.T) {
 	script := string(InstallScript())
-	if strings.Contains(script, runCommandHere) {
+	if strings.Contains(script, agentrelease.RunCommandHere) {
 		t.Fatal("没有换上 atlhyper-run 的内容")
 	}
 	begin, end := strings.Index(script, "\nwrite_run_command() {\n"), strings.Index(script, "\nATLHYPER_RUN\n}\n")

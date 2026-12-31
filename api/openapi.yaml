@@ -12382,7 +12382,7 @@ components:
     MachineView:
       type: object
       additionalProperties: false
-      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, scripts, containers, docker, state, status, lastSeenAt, silentSince, sometimesOff, collect, outdated, switching, oldInstall, officialPrograms, followsChanges, program, reads, model, lacks, createdAt, createdBy, tokenIssuedAt]
+      required: [id, name, os, cpuCores, memoryBytes, cpuPct, memoryPct, diskPct, scripts, containers, docker, state, status, lastSeenAt, silentSince, sometimesOff, collect, outdated, switching, oldInstall, officialPrograms, followsChanges, rerunCommand, program, reads, model, lacks, createdAt, createdBy, tokenIssuedAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -12424,6 +12424,7 @@ components:
         oldInstall: { type: boolean, description: 是最早那一版装的：上面还没有脚本、容器、日志这几样，再跑一次命令才有 }
         officialPrograms: { type: boolean, description: 还是早先那种装法：几个官方程序、几个服务。照样能用，再跑一次命令就换成现在的一个程序 }
         followsChanges: { type: boolean, description: 装着现在的程序：改了收什么它自己换上，不用跑命令 }
+        rerunCommand: { type: string, description: 要在那台机器上再跑一次时的命令：由装着的程序核对过安装脚本的签名再跑。它没有这个本事、不认得签脚本的那把钥匙，或主控带着的脚本没有签名、比它旧时为空，用下载脚本的那条 }
         program:
           $ref: '#/components/schemas/MachineProgram'
         reads:

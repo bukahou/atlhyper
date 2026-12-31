@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -45,7 +46,10 @@ type Installed struct {
 	// Update 主控要的那一次更新到哪一步了：另记在 updates 里，不在这一份里存
 	Update machine.UpdateReport `json:"-"`
 	// Rerun 要在那台机器上再跑一次命令，见 machine.Report
-	Rerun  bool        `json:"rerun,omitempty"`
+	Rerun bool `json:"rerun,omitempty"`
+	// ScriptKeys 装着的程序认得哪几把钥匙签的安装脚本，见 Service.RerunCommand；核对不了的为空
+	ScriptKeys []string `json:"scriptKeys,omitempty"`
+
 	At     time.Time   `json:"at"`
 	Timers ReadState   `json:"timers,omitempty"` // systemd 定时器；那时读指标的程序还没有答的为空
 	Logs   ReadState   `json:"logs,omitempty"`   // 没有要收的为空
@@ -65,6 +69,11 @@ func (in *Installed) platform() machine.Platform { return machine.PlatformOf(in.
 
 // maxModel 是哪一款最多写多长
 const maxModel = 120
+
+// maxScriptKeys 认得的钥匙那一行最多写多长：平时一两把
+const maxScriptKeys = 256
+
+var scriptKey = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 // maxInstalledReport 安装脚本送回来的最多多大
 const maxInstalledReport = 16 << 10
@@ -118,6 +127,10 @@ func parseInstalled(text string, wanted Collect, now time.Time) (Installed, erro
 			out.Update, _ = machine.ParseUpdateReport(value)
 		case "rerun":
 			out.Rerun = value == "true"
+		case "script_keys":
+			if len(value) <= maxScriptKeys {
+				out.ScriptKeys = slices.DeleteFunc(strings.Split(value, ","), func(id string) bool { return !scriptKey.MatchString(id) })
+			}
 		case "timers":
 			if known {
 				out.Timers = state

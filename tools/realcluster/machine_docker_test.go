@@ -113,7 +113,7 @@ func (m *outsideMachine) collectMore(t *testing.T) {
 		t.Fatalf("没有在机器上点过名就读了：%s", asJSON(page.MachineLogs))
 	}
 	began := time.Now()
-	out, err := exec.Command("bash", "-c", fmt.Sprintf("curl -fsSLo %[1]s %[2]s/machines/install.sh && sudo sh %[1]s --update", m.script, m.master)).CombinedOutput()
+	out, err := m.rerun(t, "") // 照页面给的：不再下载脚本，由装着的程序核对过再跑
 	t.Logf("再跑一次命令用了 %s\n%s", time.Since(began).Round(time.Second), out)
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func (m *outsideMachine) collectMore(t *testing.T) {
 		t.Errorf("名单谁改得了：%s", list)
 	}
 	for _, said := range []string{"These log files may be read from now on, and no others.", "\n  " + files[2] + "\n", "Collecting the containers of Docker.", "Collecting " + files[0], "Collecting " + files[1], "Collecting " + files[2], "No such file yet: " + files[3]} {
-		if !strings.Contains(string(out), said) {
+		if !strings.Contains(out, said) {
 			t.Errorf("没有说 %q", said)
 		}
 	}
@@ -177,6 +177,9 @@ func (m *outsideMachine) logsArrive(t *testing.T) {
 		}
 		return nil
 	})
+	if page := m.machineLogs(t, map[string]any{"query": notNamed}); page.Total != 0 {
+		t.Errorf("点名之前就在文件里的也送来了：%s", asJSON(page.MachineLogs))
+	}
 	page := m.machineLogs(t, map[string]any{"level": "error", "source": "container", "origin": "demo-web-1", "limit": 5})
 	if page.Total == 0 || len(page.Points) == 0 || !slices.ContainsFunc(page.Origins, func(o machine.LogOrigin) bool { return o.Source == "journal" }) { // 从哪来的不受来源的筛选影响
 		t.Errorf("按容器的名字筛：%s", asJSON(page.MachineLogs))

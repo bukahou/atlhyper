@@ -24,8 +24,12 @@ carry() { # 哪一版 晚几秒 哪个程序
   "$dir/agentrelease" describe -version "$1" -built "$at" -os darwin -arch arm64 -key-file "$dir/agent-signing-key" "$dir/program" >"$dir/carried/$1/$name.release"
   grep -q '^signature=' "$dir/carried/$1/$name.release"
   rm "$dir/program"
+  # 安装脚本的说明：版本是主控自己报的那个（下面编主控时写进去）
+  "$dir/agentrelease" script -version ci -built "$at" -templates atlhyper_master_v2/machines -key-file "$dir/agent-signing-key" "$dir/carried/$1" >"$dir/install.sh.release"
+  grep -q '^signature=' "$dir/install.sh.release"
+  mv "$dir/install.sh.release" "$dir/carried/$1/"
 }
 carry ci 0 ./cmd/atlhyper_agent
 carry ci-newer 60 ./cmd/atlhyper_agent
 carry ci-broken 120 ./tools/realcluster/brokenagent
-go build -o "$dir/master" ./cmd/atlhyper_master_v2
+go build -ldflags "-X AtlHyper/common/buildinfo.version=ci" -o "$dir/master" ./cmd/atlhyper_master_v2

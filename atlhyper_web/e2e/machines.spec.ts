@@ -329,6 +329,13 @@ test("改收什么：装着现在的程序的自己换上，不给命令；早�
   await expect(page.getByText(fill(s.permission, { name: NAME }))).toBeVisible();
   await expect(page.getByText(fill(s.unread.file.not_allowed, { path: "/srv/new.log" }))).toBeVisible();
   await expect(command).toHaveCount(1);
+  await expect(command).toHaveText(updateCommand(new URL(page.url()).origin));
+
+  // 装着的程序核对得了安装脚本：给它自己的那条，不再下载脚本
+  const checked = "sudo /opt/atlhyper-machine/bin/atlhyper-agent update";
+  await show({ outdated: true, rerunCommand: checked });
+  await expect(page.locator("code.token").filter({ hasText: "atlhyper-agent" })).toHaveText(checked);
+  await expect(command).toHaveCount(0);
 
   await show({ switching: true });
   await expect(page.getByText(fill(s.switchingLine, { name: NAME }))).toBeVisible();

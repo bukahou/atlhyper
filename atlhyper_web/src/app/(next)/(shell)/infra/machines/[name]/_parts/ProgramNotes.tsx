@@ -26,7 +26,7 @@ export function ProgramNotes({ machine: m, list }: { machine: Machine; list: Mac
         {byCommand && (
           <>
             <Note>{fill(s.why[m.program.why], { name: m.name, version: list?.updates.carried ?? "" })}</Note>
-            {canManage ? <RerunCommand publicUrl={list?.publicUrl ?? ""} /> : <p className="sm mut">{s.askCommand}</p>}
+            {canManage ? <RerunCommand machine={m} publicUrl={list?.publicUrl ?? ""} /> : <p className="sm mut">{s.askCommand}</p>}
           </>
         )}
       </CardBody>

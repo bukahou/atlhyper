@@ -37,7 +37,9 @@ const maxAppRequests = 1
 
 const (
 	metricsInterval = 15 * time.Second // 与集群里的节点一样密
-	scriptsInterval = time.Minute      // 读一遍要向 systemd 逐个单元地问
+	// 读一遍要向 systemd 逐个单元地问，不能太密。也不能正好一分钟：定时器多半落在整点上，起来的那一秒撞上它正在跑的话，
+	// 往后每一次都撞上，看不到它跑完。53 是质数，与常见的间隔都合不上拍子，又比一分钟短，一分钟一次的一次都不漏
+	scriptsInterval = 53 * time.Second
 )
 
 // Here 这台机器上现在是什么样，由程序自己看出来

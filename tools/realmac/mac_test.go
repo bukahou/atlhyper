@@ -56,10 +56,11 @@ func TestMacOutside(t *testing.T) {
 		{"跑的那个用户什么都改不了，令牌别的用户看不到", m.unprivileged},
 		{"断开一阵、中间还重启一次，补传的一次不少、不重", m.cutOff},
 		{"关机再开机，自己起来接着送", m.reboot},
-		{"再跑一次命令也行，换掉的令牌不认", m.again},
+		{"再跑一次命令也行，换掉的令牌不认；多点名的文件从那一刻起送", m.again},
 		{"从网页更新，换到一半关机：起来以后换回原来的", m.interrupted},
 		{"从网页更新：换成新的一版，指标没断、不重", m.updateFromWeb},
 		{"从网页更新：起不来的一版自动换回来，说得出为什么", m.updateThatFails},
+		{"再跑一次的命令：安装脚本改过的、冒充的、更旧的都不跑，什么都没有变", m.refusesOtherScripts},
 		{"没有签名的、改过的、更旧的都不换；没有特权的那个用户自己也换不了程序", m.refusesOthers},
 		{"安装时可以关掉从网页更新，也可以再打开", m.updatesOff},
 		{"自己说的话那个文件不会一直变大", m.logStaysSmall},
@@ -353,10 +354,30 @@ func (m *outsideMac) again(t *testing.T) {
 		t.Errorf("换掉的令牌：%v\n%s", err, out)
 	}
 	m.token = issued.Token
+	later := demo + "/later.log"
+	appendLine(t, later, "点名之前的")
+	if err := m.call(http.MethodPut, "/api/v2/machines/"+m.id, model.MachineUpdateInput{Collect: &model.MachineCollect{Logs: "warning", Docker: true, Apps: true, Files: []string{demo + "/app.log", demo + "/closed.log", later}}}, nil); err != nil {
+		t.Fatal(err)
+	}
 	began := time.Now()
 	out, err := m.run(m.url(), m.token)
 	t.Logf("用了 %s\n%s", time.Since(began).Round(time.Second), out)
 	if err != nil || strings.Contains(out, "Downloading") {
 		t.Errorf("再跑一次：%v", err)
+	}
+	appendLine(t, later, "点名之后的")
+	appendLine(t, demo+"/app.log", "再跑过一次之后的")
+	eventually(t, time.Minute, func() error {
+		for _, line := range []string{"点名之后的", "再跑过一次之后的"} {
+			if n, _ := m.times(line); n != 1 {
+				return fmt.Errorf("「%s」来了 %d 次", line, n)
+			}
+		}
+		return nil
+	})
+	for _, line := range []string{"点名之前的", "装好之前的"} {
+		if n, _ := m.times(line); n != 0 {
+			t.Errorf("多收了「%s」", line)
+		}
 	}
 }

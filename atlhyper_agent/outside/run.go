@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,6 +15,8 @@ import (
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_agent/namedfiles"
 	"AtlHyper/atlhyper_agent/nodemetrics"
+	"AtlHyper/atlhyper_agent/reinstall"
+	"AtlHyper/atlhyper_agent/sight"
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/machine"
@@ -40,6 +41,10 @@ type Agent struct {
 	docker   *dockerGate
 	named    *namedfiles.Gate
 
+	view    sight.View // 看得到哪些
+	allowed []namedfiles.Allowed
+	began   time.Time
+
 	machine, dockerPart, apps *part
 
 	plan     machine.Plan // 现在照着收的；还没有问到过为空
@@ -49,24 +54,28 @@ type Agent struct {
 
 	journal machine.ReadState
 	files   []machine.FileState
+	fresh   []string // 点名的文件里还没有开始读的几条
 	ports   ports
 	told    string // 主控已经收下的那一份报告
 	updates *updates
 }
 
-// Run 跑到 ctx 取消、各块手里的都停好
-func Run(ctx context.Context, s Settings) error { return run(ctx, s, thisSystem()) }
+// Run 跑到 ctx 取消、各块手里的都停好；view 是 Narrow 给的。有要看的现在看不到时也停下，由 systemd 重新起来
+func Run(ctx context.Context, s Settings, view sight.View) error {
+	return run(ctx, s, thisSystem(), view)
+}
 
-func run(ctx context.Context, s Settings, on system) error {
+func run(ctx context.Context, s Settings, on system, view sight.View) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	a := &Agent{settings: s, system: on, master: newMaster(s.Master, s.Token), docker: newDockerGate(s.Docker, filepath.Join(s.inState(machineconfig.DockerStateDir), "docker.sock"))}
+	a := &Agent{settings: s, system: on, view: view, began: time.Now(), master: newMaster(s.Master, s.Token), docker: newDockerGate(s.Docker, filepath.Join(s.inState(machineconfig.DockerStateDir), "docker.sock"))}
 	a.updates = newUpdates(s, a.master)
 	allowed, err := namedfiles.ReadList(s.NamedFiles)
 	if err != nil { // 说不出准许哪些，就一个都不读
 		log.Error("读不了准许读哪些文件的名单，点名的文件都先不收", "file", s.NamedFiles, "err", err)
 	}
-	if a.named, err = namedfiles.NewGate(s.namedDir(), allowed); err != nil {
+	a.allowed = allowed
+	if a.named, err = namedfiles.NewGate(s.namedDir(), filepath.Join(s.inState(machineconfig.StateDir), "reading"), allowed); err != nil {
 		return err
 	}
 	go a.named.Keep(ctx)
@@ -91,6 +100,11 @@ func run(ctx context.Context, s Settings, on system) error {
 	tick := time.NewTicker(lookEvery)
 	defer tick.Stop()
 	for ctx.Err() == nil {
+		if path := a.outOfSight(); path != "" {
+			log.Info("起来以后才有的，或换成了另一个，现在看不到：停下，由 systemd 重新起来就看得到了", "path", path)
+			cancel(nil)
+			break
+		}
 		a.look(ctx)
 		select {
 		case <-ctx.Done():
@@ -111,9 +125,9 @@ func (a *Agent) look(ctx context.Context) {
 	}
 	here := machineconfig.Here{Master: a.master.address, Token: a.settings.Token, StateRoot: a.settings.StateRoot, Runs: a.settings.Runs, MetricsEvery: a.settings.MetricsEvery, NamedFiles: a.settings.namedDir(),
 		Journal: a.journal == machine.ReadOK, NoScripts: a.system.ownOnly}
-	a.files = a.named.Want(a.plan.Files)
+	a.files, a.fresh = a.named.Want(a.plan.Files)
 	report := machine.Report{Revision: a.plan.Revision, Program: buildinfo.Version(), Built: buildinfo.Built(), Arch: runtime.GOARCH, System: a.system.name, Model: a.system.model, Files: a.files,
-		Updater: a.updates.mode, Update: a.updates.look(ctx, a.plan.Update)}
+		Updater: a.updates.mode, Update: a.updates.look(ctx, a.plan.Update), ScriptKeys: reinstall.Knows()}
 	if a.plan.Logs != machine.LogsOff {
 		report.Logs = a.journal
 	}
@@ -156,38 +170,6 @@ func (a *Agent) ask(ctx context.Context) {
 	a.lookAtLogs(ctx)
 }
 
-// rememberedPlan 主控上一次说的收什么，记在盘上：机器重启时连不上主控，照样收、照样存着
-func (a *Agent) rememberedPlan() string {
-	return filepath.Join(a.settings.inState(machineconfig.StateDir), "plan")
-}
-
-func (a *Agent) remember() {
-	if err := writeWhole(a.rememberedPlan(), a.plan.Encode()); err != nil {
-		log.Warn("没有记下收什么：下次起来时连不上主控就不知道收什么", "err", err)
-	}
-}
-
-func (a *Agent) recall() {
-	content, err := os.ReadFile(a.rememberedPlan())
-	if errors.Is(err, fs.ErrNotExist) {
-		return
-	}
-	if err == nil {
-		a.plan, err = machine.ParsePlan(string(content))
-	}
-	if err != nil {
-		log.Warn("上一次记下的收什么读不了，等主控说", "err", err)
-	}
-	a.settling = time.Now()
-}
-
-func writeWhole(file, content string) error {
-	if err := os.WriteFile(file+".new", []byte(content), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(file+".new", file)
-}
-
 func (a *Agent) setMachine(here machineconfig.Here) {
 	plan := a.plan // 一个都没有准许时不起读文件的部件：它几秒看不到文件就把读到哪了忘掉，等到准许时中间的就丢了
 	plan.Files = nil
@@ -201,9 +183,20 @@ func (a *Agent) setMachine(here machineconfig.Here) {
 		log.Error("生成不了机器自己的配置", "err", err)
 		return
 	}
-	want := wanted{config: config}
-	if a.plan.Logs == machine.LogsOff && len(a.plan.Unknown) == 0 { // 以后再打开时从那时候起，不把中间的都补上来
-		want.forget = []string{a.settings.inState(machineconfig.StateDir) + "/receiver_journald_*"}
+	dir := a.settings.inState(machineconfig.StateDir)
+	want := wanted{config: config, fresh: a.fresh}
+	if len(a.fresh) > 0 {
+		want.begin = func() {
+			a.named.Begin(machineconfig.FileHead, func(files []namedfiles.Existing) error { return skipExisting(dir, files) })
+		}
+	}
+	if len(a.plan.Unknown) == 0 { // 不收了的，以后再打开时从那时候起，不把中间的都补上来
+		if a.plan.Logs == machine.LogsOff {
+			want.forget = append(want.forget, dir+"/receiver_journald_*")
+		}
+		if len(a.plan.Files) == 0 {
+			want.forget = append(want.forget, dir+"/receiver_filelog_files*")
+		}
 	}
 	a.machine.set(want)
 }

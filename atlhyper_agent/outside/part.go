@@ -32,6 +32,8 @@ var errStuck = errors.New("采集器停不下来")
 type wanted struct {
 	config []byte   // nil = 停着
 	forget []string // 停着的时候要删掉的文件：不再收的那一样，读到哪了、没有送完的都不留
+	fresh  []string // 刚点名的几个日志文件：多了就停一下，做完 begin 再起
+	begin  func()   // 停着的时候做：fresh 里的从现在起读
 }
 
 func (w wanted) same(other wanted) bool {
@@ -58,10 +60,11 @@ func newPart(name string, stuck func(error)) *part {
 func (p *part) set(w wanted) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.want.same(w) {
+	same := p.want.same(w) && (len(w.fresh) == 0 || slices.Equal(p.want.fresh, w.fresh))
+	p.want = w
+	if same {
 		return
 	}
-	p.want = w
 	select {
 	case p.changed <- struct{}{}:
 	default:
@@ -124,6 +127,9 @@ func (p *part) keep(ctx context.Context) {
 			continue
 		}
 		p.forget(want.forget)
+		if want.begin != nil {
+			want.begin()
+		}
 		began := time.Now()
 		err, asked := p.runOnce(ctx, want.config)
 		if errors.Is(err, errStuck) {

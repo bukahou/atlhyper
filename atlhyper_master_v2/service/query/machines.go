@@ -35,6 +35,7 @@ type MachineRegistry interface {
 
 	CompareProgram(m machines.Machine) (machines.ProgramState, machines.ProgramWhy)
 	CanUpdate(m machines.Machine) bool
+	RerunCommand(m machines.Machine) string
 	CarriedProgram() (machines.Carried, bool)
 	LatestUpdate(m machines.Machine) (updates.Update, bool)
 	AutoUpdate(clusterID string) bool
@@ -133,7 +134,7 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 		CreatedAt: stampOf(m.CreatedAt), CreatedBy: m.CreatedBy, TokenIssuedAt: stampOf(m.TokenIssuedAt)}
 	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files, Apps: m.Collect.Apps}, m.Outdated(), readsOf(m.Installed)
 	view.OldInstall, view.Switching, view.OfficialPrograms, view.FollowsChanges = m.InstalledByOlder(), m.Switching(), m.OfficialPrograms(), m.FollowsChanges()
-	view.Program, view.Lacks = q.program(m), lacksOf(m.Installed)
+	view.Program, view.Lacks, view.RerunCommand = q.program(m), lacksOf(m.Installed), q.registry.RerunCommand(m)
 	if m.Installed != nil {
 		view.Model = m.Installed.Model
 	}
