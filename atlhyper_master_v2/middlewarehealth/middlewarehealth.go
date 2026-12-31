@@ -15,8 +15,11 @@ func Judge(src *middleware.System) model.MiddlewareSystem {
 	var states []model.ViewStatus
 	for i := range out.Instances {
 		one := &out.Instances[i]
-		if src.Instances[i].State == middleware.StateAccountRejected && src.Instances[i].LastSeenAt != nil {
+		switch worked := src.Instances[i].LastSeenAt != nil; {
+		case src.Instances[i].State == middleware.StateAccountRejected && worked:
 			one.Status = model.MiddlewareStatusOf(model.MiddlewareStatusAccountStopped)
+		case src.Instances[i].State == middleware.StateUnreachable && !worked: // 多半是网络策略不让 Station 连，应用照样在用
+			one.Status.Tone = model.ToneUnknown
 		}
 		found := ofInstance(one, &src.Instances[i])
 		status := []model.ViewStatus{one.Status}

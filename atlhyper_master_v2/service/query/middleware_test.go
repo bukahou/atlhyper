@@ -119,7 +119,7 @@ func TestListMiddleware_TroubledFirst(t *testing.T) {
 	one := func(id, state string) string {
 		return `{"id":"` + id + `","kind":"redis","state":"` + state + `","instances":[{"pod":"a","role":"redis","state":"` + state + `"}]}`
 	}
-	systems := []string{one("a-password", "needs_password"), one("b-ok", "ok"), one("c-gone", "unreachable"), one("d-stopped", "not_running"), one("e-ok", "ok"), one("f-account", "needs_account")}
+	systems := []string{one("a-password", "needs_password"), one("b-ok", "ok"), strings.Replace(one("c-gone", "unreachable"), `"pod":"a"`, `"pod":"a","lastSeenAt":"2026-12-01T00:00:00Z"`, 1), one("g-never", "unreachable"), one("d-stopped", "not_running"), one("e-ok", "ok"), one("f-account", "needs_account")}
 	got, err := reported(t, `{"middleware":{"collecting":true,"systems":[`+strings.Join(systems, ",")+`]}}`).ListMiddleware(t.Context(), "c1")
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func TestListMiddleware_TroubledFirst(t *testing.T) {
 	for _, s := range got.Systems {
 		order = append(order, s.ID)
 	}
-	if want := "d-stopped c-gone b-ok e-ok a-password f-account"; strings.Join(order, " ") != want || got.Troubled != 2 {
+	if want := "d-stopped c-gone b-ok e-ok a-password f-account g-never"; strings.Join(order, " ") != want || got.Troubled != 2 {
 		t.Errorf("得到 %v，有事的 %d 套；要 %s", order, got.Troubled, want)
 	}
 }

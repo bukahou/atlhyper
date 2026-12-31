@@ -46,7 +46,7 @@ const (
 )
 
 // middlewareStatuses 从要紧到不要紧，一套的状态取最前面的那一种。
-// 没有数不等于坏了：要密码、要账号、没有收到数的不标颜色。连不上只标黄——可能是网络策略不让 Station 连，应用照样在用
+// 没有数不等于坏了：要密码、要账号、没有收到数的不标颜色。原来连得上、现在连不上的标黄；从来没有连上过的不标——多半是网络策略不让 Station 连，应用照样在用
 var middlewareStatuses = []ViewStatus{
 	{ToneCrit, middleware.StateNotRunning},
 	{ToneCrit, MiddlewareStatusLinkDown},
@@ -64,6 +64,7 @@ var middlewareStatuses = []ViewStatus{
 	{ToneWarn, MiddlewareStatusLowSpace},
 	{ToneWarn, MiddlewareStatusReplicasMissing},
 	{ToneWarn, MiddlewareStatusEvicting},
+	{ToneUnknown, middleware.StateUnreachable},
 	{ToneUnknown, middleware.StateNoData},
 	{ToneUnknown, middleware.StateRefused},
 	{ToneUnknown, middleware.StateAccountRejected},
