@@ -69,7 +69,7 @@ func (g *schemaGen) named(t reflect.Type) string {
 	return name
 }
 
-// fields 按 encoding/json：匿名嵌入的结构体展开；json:"-" 跳过；omitempty 不算必填
+// fields 按 encoding/json：匿名嵌入的结构体展开；json:"-" 跳过；omitempty、omitzero 不算必填
 func (g *schemaGen) fields(t reflect.Type) (props []string, required []string) {
 	for i := 0; i < t.NumField(); i++ {
 		f := t.Field(i)
@@ -90,8 +90,8 @@ func (g *schemaGen) fields(t reflect.Type) (props []string, required []string) {
 			name = f.Name
 		}
 		ft := f.Type
-		if strings.Contains(opts, "omitempty") {
-			// omitempty 的指针为 nil 时整个字段不出现，不会是 null
+		if strings.Contains(opts, "omitempty") || strings.Contains(opts, "omitzero") {
+			// 这两种写法，指针为 nil 时整个字段不出现，不会是 null
 			ft = deref(ft)
 		} else {
 			required = append(required, name)

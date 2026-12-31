@@ -62,6 +62,13 @@ test.describe("变更列表", () => {
     await expect(p.locator(".chg")).toHaveCount(5);
   });
 
+  test("那段时间一条变更都没有：写没有变更，不当成出错", async ({ page: p, app, backend, t }) => {
+    backend.on("GET /api/v2/changes", listOf([]));
+    await app.open(paths.changes());
+    await expect(p.getByText(t.ui.resources.changesPage.empty)).toBeVisible();
+    await expect(p.getByText(t.ui.states.unreadable)).toHaveCount(0);
+  });
+
   test("按天分段：今天、昨天，再早的写日期；行里只写几点；要的是看的人的时区", async ({ page: p, app, backend, t }) => {
     const s = t.ui.resources.changesPage;
     const at = (days: number) => single({ ...checkoutRelease, id: `chg-d${days}`, at: ago(days * 24 * 60 * MINUTE) });
