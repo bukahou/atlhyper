@@ -49,6 +49,7 @@ const (
 	pGitHubStatusRead     = middleware.PermGitHubStatusRead
 	pAIChat               = middleware.PermAIChat
 	pProfilesRead         = middleware.PermProfilesRead
+	pProgramsRead         = middleware.PermProgramsRead
 	pAIConversationDelete = middleware.PermAIConversationDelete
 
 	pSecretRead     = middleware.PermSecretRead
@@ -217,6 +218,7 @@ func (r *Router) registerRoutes() {
 	r.agentRoute(mPost, pCapacityRefresh, "/api/v2/capacity/forecasts/{key}/refresh", capacityH.RefreshForecast)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", "create", "action_plan", capacityH.ProposePlan)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/node-metrics/{name}/history", nodeMetricsH.History)
+	r.agentRoute(mGet, pProgramsRead, "/api/v2/node-metrics/{name}/programs", nodeMetricsH.NodePrograms)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/platform", handler.NewPlatformHandler(r.platform).Health)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)

@@ -55,6 +55,7 @@ export const ja: Translations = {
       "clusters.manage": "クラスタ登録と Station トークン",
       "incident.manage": "インシデントの担当・引き継ぎ、ポストモーテムの作成",
       "profiles.read": "プロファイル結果の閲覧",
+      "programs.read": "マシン上の各プログラムの使用量",
       "code.read": "リリースで入ったコミットの閲覧",
       "capacity.refresh": "容量ページで 1 項目を手動で再計算",
       "genai.content.read": "AI アプリのプロンプトと応答の閲覧",

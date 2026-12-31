@@ -255,6 +255,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/machines/{id}/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        /** 一台机器上谁在用 CPU、内存、读写：各取用得最多的几个，按时间分格 */
+        get: operations["getMachinePrograms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/machines/{id}/logs/query": {
         parameters: {
             query?: never;
@@ -3000,6 +3019,23 @@ export interface paths {
         };
         /** 一个资源的 K8s 事件（与事件列表同一种形状） */
         get: operations["listEventsByResource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/node-metrics/{name}/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个节点上谁在用，与外面的机器同一个样子；Pod 只给合起来的一行 */
+        get: operations["getNodePrograms"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6070,6 +6106,56 @@ export interface components {
              */
             resolvedAt: string | null;
         };
+        /**
+         * @description 哪一样；disk 是读与写合起来
+         * @enum {string}
+         */
+        ProgramResource: "cpu" | "memory" | "disk" | "read" | "write";
+        /** @description 一台节点或机器一段时间里每个程序用了多少 */
+        MachinePrograms: {
+            /**
+             * @description ok；agent_old 这台的 Agent 更新之后才有；station_old 这个环境的 Station 更新之后才有；not_on_mac Mac 上还没有；no_data 这段时间这台什么都没有报
+             * @enum {string}
+             */
+            state: "ok" | "agent_old" | "station_old" | "not_on_mac" | "no_data";
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            lists: components["schemas"]["ProgramList"][];
+            /** @description 这台机器的系统没有按程序记的那几样（老系统的读写） */
+            notCounted: components["schemas"]["ProgramResource"][];
+        };
+        ProgramList: {
+            resource: components["schemas"]["ProgramResource"];
+            stepSeconds: number;
+            /** @description 有数的各格开始的时刻；total、rows 的 points、order 与它一一对应 */
+            times: string[];
+            /** @description 各格整台一共。cpu 是占整台机器的百分之几，memory 是字节，其余是字节每秒 */
+            total: number[];
+            /** @description 整段里平均用得最多的在前，「其他」一直在最后；各行同一格加起来就是 total */
+            rows: components["schemas"]["ProgramRow"][];
+            /** @description 每一格里谁用得多：rows 的下标，多的在前，「其他」在最后；那一格没有用的不在里面 */
+            order: number[][];
+        };
+        ProgramRow: {
+            /**
+             * @description service 服务；timer 定时器起的；session 登录之后跑的；container 不归 K8s 管的容器；pods 所有的 Pod 合起来；other 没有列出来的合起来
+             * @enum {string}
+             */
+            kind: "service" | "timer" | "session" | "container" | "pods" | "other";
+            /** @description 程序、脚本、服务或容器的名字；pods、other，与会话里认不出是哪个程序的为空 */
+            name: string;
+            /** @description 在哪个服务里跑的；name 就是服务自己时为空 */
+            inside: string;
+            /** @description 整段的平均 */
+            value: number;
+            /** @description 最高的一格 */
+            peak: number;
+            /** @description 占用掉的全部的百分之几（整段） */
+            share: number;
+            points: number[];
+        };
         MiddlewareHistory: {
             id: string;
             /** Format: date-time */
@@ -6405,7 +6491,7 @@ export interface components {
          * @description 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
          * @enum {string}
          */
-        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "code.read" | "capacity.refresh" | "ai.conversation.delete" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "incident.manage" | "genai.content.read" | "secret.content.read" | "user.manage" | "mail.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
+        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "programs.read" | "code.read" | "capacity.refresh" | "ai.conversation.delete" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "incident.manage" | "genai.content.read" | "secret.content.read" | "user.manage" | "mail.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
         /**
          * @description 0=Member（与访客相同）, 1=Viewer, 2=Operator, 3=Admin
          * @enum {integer}
@@ -16896,6 +16982,52 @@ export interface operations {
             };
         };
     };
+    getMachinePrograms: {
+        parameters: {
+            query?: {
+                /** @description 看最近几小时，不给 = 1；写了 start 与 end 时不看它 */
+                hours?: number;
+                /** @description 与 end 一起给，RFC 3339；最多 8 天 */
+                start?: string;
+                end?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功；说不出时 state 写明为什么 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachinePrograms"];
+                };
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Station 没有答上来 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     queryMachineLogs: {
         parameters: {
             query?: never;
@@ -25375,6 +25507,45 @@ export interface operations {
             };
             /** @description 读取失败 */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getNodePrograms: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 看最近几小时，不给 = 1；写了 start 与 end 时不看它 */
+                hours?: number;
+                /** @description 与 end 一起给，RFC 3339；最多 8 天 */
+                start?: string;
+                end?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功；说不出时 state 写明为什么 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachinePrograms"];
+                };
+            };
+            /** @description Station 没有答上来 */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
