@@ -7,8 +7,11 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"net"
+	"net/http"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -63,11 +66,12 @@ func TestDatabases(t *testing.T) {
 		{"没有放账号的说要账号", d.withoutAccounts},
 		{"照页面给的语句建账号", d.createAccounts},
 		{"只放了错的：照样起得来，别的数据不断，错在哪说得出", d.onlyWrongOnes},
-		{"改对了：说要重启一次", d.corrected},
-		{"重启之后有数，与直接问数据库的对得上", d.numbers},
+		{"改对了：不用重启就有数，应用的口一直开着；以前的清单说要重启一次", d.corrected},
+		{"数与直接问数据库的对得上", d.numbers},
 		{"同一个 Pod 只收了一遍，一套一分钟几行", d.rows},
 		{"密码不在日志、配置与接口里", d.passwordsHidden},
 		{"主从断了说断了，接上就好了", d.replicationBreaks},
+		{"拿掉一套：不用重启就不收了，别的几套照收", d.oneRemoved},
 		{"删掉 Secret 之后采集器单独重启一次，照样起得来", d.secretDeleted},
 	} {
 		t.Run(step.name, step.run)
@@ -259,7 +263,9 @@ func (d *databases) onlyWrongOnes(t *testing.T) {
 	bash(t, d.step(t, mariaID, model.MiddlewareAccessPut, "not-this-one"))
 	bash(t, d.step(t, postgresID, model.MiddlewareAccessPut, middleware.PlaceholderPassword))
 	bash(t, `kubectl patch secret `+middleware.AccountsSecret+` -n atlhyper --type=merge -p '{"stringData":{"`+keyOf(mysqlID)+`.password":"whatever","postgresql.data.nowhere.username":"atlhyper","something-else":"whatever"}}'`)
-	d.restart(t)
+	if d.oldStation {
+		d.restart(t)
+	}
 	d.othersArrive(t)
 	d.states(t, 3*time.Minute, map[string]string{postgresID: "account_invalid", mysqlID: "account_invalid", mariaID: "account_rejected", lockedID: "needs_password"})
 	list, err := d.list()
@@ -277,7 +283,94 @@ func (d *databases) onlyWrongOnes(t *testing.T) {
 	}
 }
 
+// takesEffect 换了账号之后多久之内要用上：K8s 把新的内容放进 Pod 最多一分半，其余是我们自己的
+const takesEffect = 150 * time.Second
+
+// withoutRestart change 换账号，直到 want 都到了：Pod 还是那一个、采集器的容器没有重启、应用往里送的口一次都没有关过
+func (d *databases) withoutRestart(t *testing.T, change func(), want map[string]string) {
+	t.Helper()
+	pod := stationPod(t)
+	same := func() string {
+		return kubectl(t, "get", "pod", "--namespace", "atlhyper", pod, "--output", `jsonpath={.metadata.uid} {.status.containerStatuses[?(@.name=="collector")].restartCount}`)
+	}
+	before, address := same(), kubectl(t, "get", "pod", "--namespace", "atlhyper", pod, "--output", "jsonpath={.status.podIP}")
+	ctx, cancel := context.WithCancel(t.Context())
+	refused := make(chan []string, 1)
+	var sent int
+	go func() {
+		var problems []string
+		for ctx.Err() == nil {
+			response, err := http.Post("http://"+net.JoinHostPort(address, "4318")+"/v1/metrics", "application/json", strings.NewReader("{}"))
+			if err == nil {
+				_ = response.Body.Close()
+				if response.StatusCode != http.StatusOK {
+					err = errors.New(response.Status)
+				}
+			}
+			if sent++; err != nil {
+				problems = append(problems, time.Now().UTC().Format(time.TimeOnly)+" "+err.Error())
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		refused <- problems
+	}()
+	began := time.Now()
+	change()
+	d.states(t, takesEffect, want)
+	t.Logf("换了账号之后 %s 用上了", time.Since(began).Round(time.Second))
+	cancel()
+	if problems := <-refused; len(problems) > 0 || sent < 20 {
+		t.Errorf("往采集器送了 %d 次，没有收下的 %d 次：%.500s", sent, len(problems), strings.Join(problems, "；"))
+	}
+	if after := same(); after != before {
+		t.Errorf("Pod 与采集器重启的次数：先是 %s，后是 %s", before, after)
+	}
+}
+
+// oneRemoved 说明书里只拿掉一套的那条命令
+func (d *databases) oneRemoved(t *testing.T) {
+	remove := func() {
+		bash(t, `kubectl patch secret `+middleware.AccountsSecret+` -n atlhyper --type=json -p '[
+  {"op": "remove", "path": "/data/`+keyOf(mariaID)+`.username"},
+  {"op": "remove", "path": "/data/`+keyOf(mariaID)+`.password"}]'`)
+		if left := kubectl(t, "get", "secret", "--namespace", "atlhyper", middleware.AccountsSecret, "--output", "go-template={{len .data}}"); left != "6" {
+			t.Errorf("拿掉一套之后剩 %s 项", left)
+		}
+	}
+	if d.oldStation {
+		remove()
+		return
+	}
+	d.withoutRestart(t, remove, map[string]string{postgresID: "ok", mysqlID: "ok", mariaID: "needs_account", lockedID: "ok"})
+	d.othersArrive(t)
+	time.Sleep(20 * time.Second) // 采集器停之前攒着的写完
+	since := time.Now().Unix()
+	count := func(pods string) int {
+		return askStore(t, fmt.Sprintf("SELECT count() FROM otel_metrics_sum WHERE ServiceName = '%s' AND ResourceAttributes['k8s.pod.name'] LIKE '%s' AND TimeUnix > fromUnixTimestamp(%d)", middleware.JobName, pods, since))
+	}
+	eventually(t, 3*time.Minute, func() error {
+		if count("orders-db-0") == 0 || count("stock-db-0") == 0 {
+			return errors.New("没有拿掉的那几套，数没有再来")
+		}
+		return nil
+	})
+	if got := count("notes-db-%"); got != 0 {
+		t.Errorf("拿掉的那一套还收了 %d 条", got)
+	}
+}
+
 func (d *databases) corrected(t *testing.T) {
+	if !d.oldStation {
+		want := map[string]string{}
+		d.withoutRestart(t, func() {
+			kubectl(t, "delete", "secret", "--namespace", "atlhyper", middleware.AccountsSecret)
+			for id, put := range d.put {
+				bash(t, put)
+				want[id] = "ok"
+			}
+		}, want)
+		return
+	}
 	kubectl(t, "delete", "secret", "--namespace", "atlhyper", middleware.AccountsSecret)
 	want := map[string]string{}
 	for id, put := range d.put {
@@ -295,8 +388,10 @@ func (d *databases) corrected(t *testing.T) {
 }
 
 func (d *databases) numbers(t *testing.T) {
-	bash(t, d.step(t, postgresID, model.MiddlewareAccessRestart, ""))
-	kubectl(t, "rollout", "status", "--namespace", "atlhyper", "statefulset/atlhyper-station", "--timeout=5m")
+	if d.oldStation {
+		bash(t, d.step(t, postgresID, model.MiddlewareAccessRestart, ""))
+		kubectl(t, "rollout", "status", "--namespace", "atlhyper", "statefulset/atlhyper-station", "--timeout=5m")
+	}
 	d.states(t, 5*time.Minute, map[string]string{postgresID: "ok", mysqlID: "ok", mariaID: "ok", lockedID: "ok"})
 	eventually(t, 3*time.Minute, func() error { // 每秒多少要两次的数才算得出来
 		all, err := d.all()
@@ -456,13 +551,6 @@ func (d *databases) replicationBreaks(t *testing.T) {
 }
 
 func (d *databases) secretDeleted(t *testing.T) {
-	// 说明书里只拿掉一套的那条命令：别的几套还在
-	bash(t, `kubectl patch secret `+middleware.AccountsSecret+` -n atlhyper --type=json -p '[
-  {"op": "remove", "path": "/data/`+keyOf(mariaID)+`.username"},
-  {"op": "remove", "path": "/data/`+keyOf(mariaID)+`.password"}]'`)
-	if left := kubectl(t, "get", "secret", "--namespace", "atlhyper", middleware.AccountsSecret, "--output", "go-template={{len .data}}"); left != "6" {
-		t.Errorf("拿掉一套之后剩 %s 项", left)
-	}
 	kubectl(t, "delete", "secret", "--namespace", "atlhyper", middleware.AccountsSecret)
 	pod := stationPod(t)
 	restarts := func() string {

@@ -16,6 +16,7 @@ def runtime: ["GOMEMLIMIT", "GOMAXPROCS"];
       | .env = [.env[] | select(.name | IN(runtime[]))]
       | .volumeMounts = [{name: "collector-config", mountPath: "/conf", readOnly: true}, {name: "collector-accounts", mountPath: "/collector-accounts", readOnly: true}]
     )
+  | .initContainers |= map(if .name == "station" then .env |= map(select(.name != "STATION_COLLECTOR_RELOADS_ACCOUNTS")) else . end)
   | .volumes += [{name: "collector-config", emptyDir: {}}, {name: "collector-accounts", emptyDir: {medium: "Memory", sizeLimit: "1Mi"}}]
 )
 | del(.status)
