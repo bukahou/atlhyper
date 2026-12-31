@@ -52,6 +52,9 @@ func Narrow() error {
 // seenBy 收这些要看哪里
 func seenBy(p collectorconfig.AgentParams) sight.Node {
 	seen := sight.Node{Proc: p.NodeExporter.Files.Proc, Sys: p.NodeExporter.Files.Sys}
+	if p.NodeExporter.Disks != "" {
+		seen.Disks = filepath.Dir(p.NodeExporter.Disks)
+	}
 	if p.Kubelet.Address != "" {
 		seen.Token = filepath.Dir(collectorconfig.ServiceAccountToken)
 	}

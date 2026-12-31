@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"AtlHyper/atlhyper_agent/nodemetrics/readset"
 )
 
 // Report 读一遍写下的
@@ -88,9 +90,9 @@ type Places struct {
 
 var (
 	// OnMachine 外面的机器上：安装脚本写的那个服务
-	OnMachine = Places{Dev: "/dev", Sys: "/sys", Report: "/var/lib/atlhyper-machine-disks/health.json"}
+	OnMachine = Places{Dev: "/dev", Sys: "/sys", Report: readset.MachineDisks}
 	// OnNode 集群的节点上：容器里的 /dev 只有建容器那一刻有的盘，所以另挂一份
-	OnNode = Places{Dev: "/host/dev", Sys: "/sys", Report: "/var/lib/atlhyper-disks/health.json"}
+	OnNode = Places{Dev: "/host/dev", Sys: "/sys", Report: readset.NodeDisks}
 )
 
 // Every 多久读一遍
