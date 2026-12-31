@@ -13,8 +13,13 @@ export function usageLine(u: Usage, s: Texts, listSep: string): string {
   if (u.total <= 0) return fill(c.idle[u.span], { host: u.host });
   const lead = fill(u.span === "before" ? c.before : c.peak[u.resource], { host: u.host, total: amount(u.resource, u.total) });
   const who = u.programs.map((p) => fill(c.one, { name: rowName(p, s).name, amount: amount(u.resource, p.value) })).join(listSep);
-  return lead + (who ? fill(c.mostly, { who }) : c.spread);
+  return lead + (who ? tight(fill(c.mostly, { who })) : c.spread);
 }
+
+/** 中文、日文的句子里，名字是西文时两边留空格；是中文、日文时不留 */
+const CJK = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}ー、。，（）";
+const loose = new RegExp(`(?<=[${CJK}]) (?=[${CJK}])`, "gu");
+const tight = (line: string) => line.replace(loose, "");
 
 function whyUnknown(u: Usage, s: Texts): string {
   switch (u.state) {
