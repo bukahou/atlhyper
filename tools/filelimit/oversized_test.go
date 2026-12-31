@@ -41,7 +41,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/database/sqlite/action_plan.go":         307,
 	"atlhyper_master_v2/database/sqlite/aiops_incident.go":      392,
 	"atlhyper_master_v2/datahub/memory/store.go":                335,
-	"atlhyper_master_v2/gateway/handler/observe/observe_apm.go": 374,
 	"atlhyper_master_v2/gateway/handler/settings/github.go":     315,
 	"atlhyper_master_v2/gateway/routes.go":                      508, // registerRoutes 一个函数 425 行，按路由逐条声明
 	"atlhyper_master_v2/genai/uses.go":                          405,

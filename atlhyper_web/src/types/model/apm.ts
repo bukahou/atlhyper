@@ -180,10 +180,11 @@ export interface CorrelationResult {
 export interface APMTimePoint {
   timestamp: string;   // ISO 8601
   rps: number;
-  successRate: number; // 0-1
-  avgMs: number;
-  p95Ms: number;
-  p99Ms: number;
+  // 没有请求的那一格不给成功率与延迟（只有起点早于 8 天的历史里会有这样的格子）
+  successRate?: number; // 0-1
+  avgMs?: number;
+  p95Ms?: number;
+  p99Ms?: number;
   errorCount: number;
 }
 

@@ -8,11 +8,13 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 )
 
 // LongHistoryReader 主控自己存着的历史（hourstats.Service 满足）
 type LongHistoryReader interface {
 	MachineHistory(ctx context.Context, clusterID, node string, from, to time.Time) (*model.NodeMetricsHistoryResponse, error)
+	ServiceHistory(ctx context.Context, clusterID, service string, scope apm.ServiceScope, from, to time.Time) (*model.ServiceHistory, error)
 }
 
 // HistoryQuery 更长的历史（满足 service.QueryHistory）
@@ -31,4 +33,12 @@ func (q *HistoryQuery) MachineHistory(ctx context.Context, clusterID, node strin
 		return nil, errNoLongHistory
 	}
 	return q.stored.MachineHistory(ctx, clusterID, node, from, to)
+}
+
+// ServiceHistory 见 service.QueryHistory
+func (q *HistoryQuery) ServiceHistory(ctx context.Context, clusterID, service string, scope apm.ServiceScope, from, to time.Time) (*model.ServiceHistory, error) {
+	if q.stored == nil {
+		return nil, errNoLongHistory
+	}
+	return q.stored.ServiceHistory(ctx, clusterID, service, scope, from, to)
 }

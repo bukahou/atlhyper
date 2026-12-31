@@ -43,33 +43,38 @@ func (s chartSpan) minutes() int { return int(s.end.Sub(s.start).Minutes()) }
 
 // requestedSpan 请求里要的一段，最多 8 天；写得不对时已经答了 400
 func requestedSpan(w http.ResponseWriter, r *http.Request, defHours int) (chartSpan, bool) {
-	span, ok := anySpan(w, r, defHours)
+	span, ok := anySpan(w, r, time.Now(), defHours)
 	return span, ok && span.atMost(w, command.MaxCapacitySince)
 }
 
-// historySpan 有更长历史的接口要的一段：起点早于现查够得着的，stored 为真，由主控存着的回答，最长 1 年
+// historySpan 有更长历史的接口要的一段：现查够不着的 stored 为真，由主控存着的回答，最长 1 年
 func historySpan(w http.ResponseWriter, r *http.Request, defHours int) (span chartSpan, stored, ok bool) {
-	if span, ok = anySpan(w, r, defHours); !ok {
+	now := time.Now()
+	if span, ok = anySpan(w, r, now, defHours); !ok {
 		return span, false, false
 	}
-	if stored = span.start.Before(time.Now().Add(-command.MaxCapacitySince)); stored {
+	if span.beyondLive(now) {
 		return span, true, span.atMost(w, history.KeepDays)
 	}
 	return span, false, span.atMost(w, command.MaxCapacitySince)
 }
 
+// beyondLive 起点早于 8 天：ClickHouse 里没有了
+func (s chartSpan) beyondLive(now time.Time) bool {
+	return s.start.Before(now.Add(-command.MaxCapacitySince))
+}
+
 // anySpan 请求里要的一段，多长都行；写得不对时已经答了 400
-func anySpan(w http.ResponseWriter, r *http.Request, defHours int) (chartSpan, bool) {
+func anySpan(w http.ResponseWriter, r *http.Request, now time.Time, defHours int) (chartSpan, bool) {
 	params := command.TimeWindow{StartTime: r.URL.Query().Get("start"), EndTime: r.URL.Query().Get("end")}
 	if params.StartTime == "" && params.EndTime == "" {
-		end := time.Now()
-		return chartSpan{start: end.Add(-time.Duration(windowHoursParamMinutes(r, "hours", defHours)) * time.Minute), end: end}, true
+		return chartSpan{start: now.Add(-time.Duration(windowHoursParamMinutes(r, "hours", defHours)) * time.Minute), end: now}, true
 	}
 	if err := params.Validate(); err != nil {
 		writeInvalidQuery(w, err.Error())
 		return chartSpan{}, false
 	}
-	start, end := params.Range(time.Now(), 0)
+	start, end := params.Range(now, 0)
 	return chartSpan{start: start, end: end, fixed: true}, true
 }
 

@@ -7307,14 +7307,16 @@ paths:
   /api/v2/observe/traces/services/{name}/series:
     get:
       operationId: getServiceSeries
-      summary: 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求）。快照里没见过的服务名 404，不下发
+      summary: 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求）。快照里没见过的服务名 404，不下发。起点早于 8 天的由主控存着的按小时、按天的回答（source），不下发；快照里已经没有的服务只要存着就给，集群有数而它没有请求的那一格是 0 个
       x-permission: apm.summary.read
       parameters:
       - {name: name, in: path, required: true, description: 服务名, schema: {type: string}}
       - $ref: '#/components/parameters/ClusterId'
       - {name: namespace, in: query, description: 只看这个命名空间里的服务；不给 = 不分命名空间, schema: {type: string}}
       - {name: env, in: query, description: 只看这个环境的（带空值 env= 为未标环境）；不带 = 全部环境。不同的命名空间与环境各查各的、各自缓存, allowEmptyValue: true, schema: {type: string, maxLength: 128}}
-      - {name: minutes, in: query, description: 不给 = 60, schema: {type: integer, minimum: 1}}
+      - {name: minutes, in: query, description: 不给 = 60；写了 start 与 end 时不看它, schema: {type: integer, minimum: 1}}
+      - {name: start, in: query, description: 与 end 一起给，RFC 3339；最长 365 天（起点在 8 天以内的最长 8 天）, schema: {type: string, format: date-time}}
+      - {name: end, in: query, schema: {type: string, format: date-time}}
       responses:
         '200':
           description: 成功
@@ -7329,13 +7331,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ObserveFailureResponse'
         '500':
-          description: Agent 返回的内容无法解析
+          description: Agent 返回的内容无法解析，或主控读不出存着的历史
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 快照里没见过这个服务名（not_found），没有下发查询
+          description: 快照里没见过这个服务名，存着的历史里也没有（not_found），没有下发查询
           content:
             application/json:
               schema:
@@ -24852,7 +24854,8 @@ components:
     APMTimePoint:
       type: object
       additionalProperties: false
-      required: [timestamp, rps, successRate, avgMs, p50Ms, p95Ms, p99Ms, errorCount]
+      required: [timestamp, rps, errorCount]
+      description: 一格里的请求。没有请求的那一格（只有主控存着的历史会给）没有 successRate 与延迟
       properties:
         timestamp:
           type: string
@@ -24870,6 +24873,63 @@ components:
           type: number
         errorCount:
           type: integer
+        requests:
+          type: integer
+          format: int64
+          description: 这一格一共几个请求（有采样时是估计的）；只有主控存着的历史给，下面几项同
+        hours:
+          type: integer
+          minimum: 1
+          maximum: 23
+          description: 按天的一格里集群只有几个小时有数（今天、装上那天、断过的那天）；满一天的、按小时的不带
+        requestsPerHour:
+          type: object
+          additionalProperties: false
+          required: [fewest, most]
+          description: 按天的才有：那天各小时的请求数最少、最多各多少。几个环境或命名空间合在一起时不给
+          properties:
+            fewest:
+              type: integer
+              format: int64
+            most:
+              type: integer
+              format: int64
+        slowestHour:
+          type: object
+          additionalProperties: false
+          required: [at, p95Ms, requests]
+          description: 按天的才有：那天 P95 最高的一小时（坏了一小时的那天，整天的 P95 看不出来）；requests 很少的不能当真。几个环境或命名空间合在一起时不给
+          properties:
+            at:
+              type: string
+              format: date-time
+            p95Ms:
+              type: number
+            requests:
+              type: integer
+              format: int64
+    ServiceHistoryTotal:
+      type: object
+      additionalProperties: false
+      required: [requests, errorCount]
+      description: 整段合起来的：耗时分布相加再取分位，不是各格的平均。一个请求都没有时没有 successRate 与延迟
+      properties:
+        requests:
+          type: integer
+          format: int64
+        errorCount:
+          type: integer
+          format: int64
+        successRate:
+          type: number
+        avgMs:
+          type: number
+        p50Ms:
+          type: number
+        p95Ms:
+          type: number
+        p99Ms:
+          type: number
     APMServiceSeriesResponse:
       type: object
       additionalProperties: false
@@ -24881,17 +24941,32 @@ components:
         data:
           type: object
           additionalProperties: false
-          required: [service, namespace, points]
+          required: [service, namespace, points, source]
           properties:
             service:
               type: string
             namespace:
               type: string
-              description: 请求带了 namespace 时就是它；没带时按快照补，对不上或同名服务不止一个命名空间时为空串
+              description: 请求带了 namespace 时就是它；没带时按快照（存着的历史按存着的）补，对不上或同名服务不止一个命名空间时为空串
             points:
               type: array
               items:
                 $ref: '#/components/schemas/APMTimePoint'
+            source:
+              $ref: '#/components/schemas/HistorySource'
+            stepSeconds:
+              $ref: '#/components/schemas/HistoryStep'
+            dataFrom:
+              $ref: '#/components/schemas/HistoryDataFrom'
+            start:
+              type: string
+              format: date-time
+              description: 实际给的那一段（按 stepSeconds 往外取整，到现在为止）；只有 stored 带，end 同
+            end:
+              type: string
+              format: date-time
+            total:
+              $ref: '#/components/schemas/ServiceHistoryTotal'
     APMTraceDetailResponse:
       type: object
       additionalProperties: false
