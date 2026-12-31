@@ -2,11 +2,9 @@ package embedded
 
 import (
 	"bytes"
-	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -49,7 +47,7 @@ func TestComponents_KnowEveryGeneratedConfig(t *testing.T) {
 	if err := os.WriteFile(token, []byte("placeholder"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	used := map[string]bool{"k8s_attributes": true} // k8sattributes 的新名字，库里两个都登记
+	used := map[string]bool{}
 	for name, p := range map[string]collectorconfig.Params{"都开着": everything(), "都关着": least, "只管中间件的": collectorconfig.MiddlewareParams{StationParams: everything()}} {
 		content, err := collectorconfig.Render(p)
 		if err != nil {
@@ -76,18 +74,32 @@ func TestComponents_KnowEveryGeneratedConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, kind := range slices.Concat(typesOf(factories.Receivers), typesOf(factories.Processors), typesOf(factories.Exporters), typesOf(factories.Extensions)) {
+	current, old := map[string]bool{}, map[string]bool{}
+	sortNames(factories.Receivers, current, old)
+	sortNames(factories.Processors, current, old)
+	sortNames(factories.Exporters, current, old)
+	sortNames(factories.Extensions, current, old)
+	for kind := range current {
 		if !used[kind] {
 			t.Errorf("编进来的 %s 哪一种配置都用不到", kind)
 		}
 	}
+	for kind := range old {
+		if used[kind] {
+			t.Errorf("%s 是要去掉的旧名字，每次起来都有一行警告", kind)
+		}
+	}
 }
 
-func typesOf[F any](factories map[component.Type]F) (out []string) {
-	for kind := range maps.Keys(factories) {
-		out = append(out, kind.String())
+// sortNames 有的部件登记了两个名字：它自己说的那个是现在的，另一个是还认得的旧名字
+func sortNames[F component.Factory](factories map[component.Type]F, current, old map[string]bool) {
+	for kind, factory := range factories {
+		if kind == factory.Type() {
+			current[kind.String()] = true
+		} else {
+			old[kind.String()] = true
+		}
 	}
-	return out
 }
 
 var expression = regexp.MustCompile("`[^`]*`")

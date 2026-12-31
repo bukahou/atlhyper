@@ -223,7 +223,7 @@ func withoutCluster(t testing.TB, params collectorconfig.StationParams, targets 
 	if err := yaml.Unmarshal(raw, &tree); err != nil {
 		t.Fatal(err)
 	}
-	const podInfo = "k8sattributes"
+	const podInfo = "k8s_attributes"
 	delete(tree["processors"].(map[string]any), podInfo)
 	pipelines := tree["service"].(map[string]any)["pipelines"].(map[string]any)
 	for _, p := range pipelines {

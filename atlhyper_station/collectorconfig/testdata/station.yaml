@@ -269,7 +269,7 @@ processors:
       - set(attributes["_atl.own.5"], attributes["container.image.tag"]) where attributes["_atl.unplaced"]
         != nil
       - set(attributes["k8s.pod.ip"], attributes["_atl.pod_ip"]) where attributes["_atl.unplaced"] != nil
-  k8sattributes:
+  k8s_attributes:
     wait_for_metadata: true
     wait_for_metadata_timeout: 1m
     auth_type: serviceAccount
@@ -763,7 +763,7 @@ service:
       - memory_limiter
       - filter/unwritable
       - transform/before_pod_info
-      - k8sattributes
+      - k8s_attributes
       - transform/after_pod_info
       - resource
       - filter/traces-health
@@ -777,7 +777,7 @@ service:
       - memory_limiter
       - filter/unwritable
       - transform/before_pod_info
-      - k8sattributes
+      - k8s_attributes
       - transform/after_pod_info
       - transform/kubelet_as_is
       - transform/restore_instance
@@ -831,7 +831,7 @@ service:
       - memory_limiter
       - filter/unwritable
       - transform/before_pod_info
-      - k8sattributes
+      - k8s_attributes
       - transform/after_pod_info
       - resource
       exporters:
