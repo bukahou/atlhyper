@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 
 	dto "github.com/prometheus/client_model/go"
+
+	"AtlHyper/model_v3/metrics"
 )
 
 // 只有外面的机器用到的
@@ -53,6 +55,13 @@ func Timers() TimersRead { return TimersRead(timers.Load()) }
 // noteTimers 库每次都另给一条「哪一项读成了没有」
 func noteTimers(families []*dto.MetricFamily) {
 	for _, family := range families {
+		if family.GetName() == metrics.MetricTimerLastTrigger {
+			var names []string
+			for _, m := range family.Metric {
+				names = append(names, labelValue(m, "name"))
+			}
+			noteTimed(names)
+		}
 		if family.GetName() != "node_scrape_collector_success" {
 			continue
 		}

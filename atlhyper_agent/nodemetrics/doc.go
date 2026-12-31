@@ -7,5 +7,6 @@
 //	hwmon.go    温度芯片的名字：新版在几个传感器共用一个设备时改了写法，改回来
 //	points.go   读到的写成指标
 //	receiver.go 接收器与它的设置
+//	program_usage.go 每个程序用了多少，与机器的指标同一批送；怎么读在 programs/
 //	mac/        Mac 上读出来的换成 Linux 的名字与意思
 package nodemetrics
