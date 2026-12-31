@@ -131,8 +131,9 @@ func TestLoadSettings_WrittenByTheScript(t *testing.T) {
 	if err := errors.Join(os.Remove(filepath.Join(dir, "connection.env")), os.Rename(filepath.Join(dir, "x"), filepath.Join(dir, "connection.env"))); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadSettings(machine.SystemMac, dir); err == nil || strings.Contains(err.Error(), testToken) {
-		t.Errorf("读不了令牌那一份：%v", err)
+	_ = os.Unsetenv("ATLHYPER_TO")
+	if _, err := loadSettings(machine.SystemMac, dir); err == nil || !strings.Contains(err.Error(), "connection.env") || strings.Contains(err.Error(), testToken) {
+		t.Errorf("读不了令牌那一份，要说是哪个文件读不了，不是说没有给：%v", err)
 	}
 }
 
