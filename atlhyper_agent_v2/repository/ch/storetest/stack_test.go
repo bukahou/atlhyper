@@ -3,6 +3,7 @@
 package storetest
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -21,7 +23,7 @@ import (
 	"AtlHyper/atlhyper_station/collectorconfig"
 )
 
-// 几个镜像的版本：ClickHouse 由流水线给（安装包默认的与准备换成的各一次），采集器的取安装包里写着的
+// 几个镜像的版本：ClickHouse 由流水线给（安装包默认的与准备换成的各一次）
 var (
 	clickhouseImage = flag.String("clickhouse", "", "ClickHouse 的镜像；不给用安装包里写着的")
 	chartValues     = flag.String("values", "../../../../deploy/helm/atlhyper/values.yaml", "安装包的默认设置")
@@ -35,7 +37,7 @@ const (
 // images 安装包里写着的几个镜像
 type images struct {
 	Station struct {
-		Collector, ClickHouse struct{ Image string }
+		ClickHouse struct{ Image string }
 	}
 }
 
@@ -52,7 +54,7 @@ func chartImages(t testing.TB) images {
 	if *clickhouseImage != "" {
 		out.Station.ClickHouse.Image = *clickhouseImage
 	}
-	if out.Station.Collector.Image == "" || out.Station.ClickHouse.Image == "" {
+	if out.Station.ClickHouse.Image == "" {
 		t.Fatalf("安装包里没有读出镜像：%+v", out)
 	}
 	return out
@@ -105,20 +107,7 @@ func startStack(t testing.TB, targets map[string]string) sdk.ClickHouseStore {
 	// 默认用户没有密码、只许本机连，与 Station 的 Pod 里一样
 	runContainer(t, "clickhouse", image.Station.ClickHouse.Image)
 	waitFor(t, "ClickHouse 没有起来", 90*time.Second, answers("http://127.0.0.1:8123/ping"))
-
-	dir := t.TempDir()
-	if err := os.Chmod(dir, 0o755); err != nil { // 采集器的容器不是这个用户
-		t.Fatal(err)
-	}
-	station := collectorconfig.StationParams{
-		ClusterName: clusterName,
-		ClickHouse:  collectorconfig.ClickHouseParams{Address: "127.0.0.1:9000", Database: "atlhyper", Retention: 168 * time.Hour},
-		Scrape:      collectorconfig.ScrapeParams{Ingress: true, CiliumEnvoy: true},
-		Memory:      collectorconfig.MemoryParams{LimitMiB: 700, SpikeLimitMiB: 150},
-		Queue:       collectorconfig.QueueParams{Size: 200, Consumers: 4},
-	}
-	startCollector(t, dir, "station", image.Station.Collector.Image, withoutCluster(t, station, targets))
-	waitFor(t, "Station 的采集器没有起来", 90*time.Second, answers("http://127.0.0.1:13133/"))
+	startEmbedded(t, withoutCluster(t, stationParams("atlhyper"), targets))
 
 	startAgent(t, stationURL)
 
@@ -130,13 +119,69 @@ func startStack(t testing.TB, targets map[string]string) sdk.ClickHouseStore {
 	return client
 }
 
-func startCollector(t testing.TB, dir, name, image string, config []byte) {
+func stationParams(database string) collectorconfig.StationParams {
+	return collectorconfig.StationParams{
+		ClusterName: clusterName,
+		ClickHouse:  collectorconfig.ClickHouseParams{Address: "127.0.0.1:9000", Database: database, Retention: 168 * time.Hour},
+		Scrape:      collectorconfig.ScrapeParams{Ingress: true, CiliumEnvoy: true},
+		Memory:      collectorconfig.MemoryParams{LimitMiB: 700, SpikeLimitMiB: 150},
+		Queue:       collectorconfig.QueueParams{Size: 200, Consumers: 4},
+	}
+}
+
+func waitCollector(t testing.TB) {
 	t.Helper()
-	path := filepath.Join(dir, name+".yaml")
+	waitFor(t, "Station 的采集器没有起来", 90*time.Second, answers("http://127.0.0.1:13133/"))
+}
+
+// startEmbedded 编在 Station 里的那一个，跑到测试结束
+func startEmbedded(t testing.TB, config []byte) {
+	t.Helper()
+	dir := t.TempDir()
+	program, path := filepath.Join(dir, "collect"), filepath.Join(dir, "collector.yaml")
+	if err := os.WriteFile(path, config, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("go", "build", "-tags", "remove_all_sd,enable_kubernetes_sd", "-o", program, "./testdata/collectfile").CombinedOutput(); err != nil {
+		t.Fatalf("编采集器：%v\n%s", err, out)
+	}
+	var said bytes.Buffer
+	cmd := exec.Command(program, path)
+	cmd.Stdout, cmd.Stderr = &said, &said
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = cmd.Process.Signal(syscall.SIGTERM)
+		if err := cmd.Wait(); err != nil || t.Failed() {
+			t.Logf("采集器停下时 %v，最后说的：\n%s", err, said.Bytes()[max(0, said.Len()-8000):])
+		}
+	})
+	waitCollector(t)
+}
+
+// officialCollector 官方采集器的镜像，与编进来的库同一版
+func officialCollector(t testing.TB) string {
+	t.Helper()
+	out, err := exec.Command("go", "list", "-m", "-f", "{{.Version}}", "go.opentelemetry.io/collector/otelcol").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "docker.io/otel/opentelemetry-collector-contrib:" + strings.TrimPrefix(strings.TrimSpace(string(out)), "v")
+}
+
+func startOfficial(t testing.TB, name string, config []byte) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o755); err != nil { // 采集器的容器不是这个用户
+		t.Fatal(err)
+	}
+	t.Helper()
+	path := filepath.Join(dir, "collector.yaml")
 	if err := os.WriteFile(path, config, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runContainer(t, name+"-collector", "-v", path+":/conf/collector.yaml:ro", image, "--config=/conf/collector.yaml")
+	runContainer(t, name+"-collector", "-v", path+":/conf/collector.yaml:ro", officialCollector(t), "--config=/conf/collector.yaml")
 }
 
 // withoutCluster 生成出来的配置里只改与 K8s 有关的两处：去掉按 Pod 补信息的那一步（没有 K8s 可问，数据自己带着），

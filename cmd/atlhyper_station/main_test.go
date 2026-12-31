@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/base64"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -48,6 +50,42 @@ func TestMain_RunsAgentUnlessSubcommand(t *testing.T) {
 	}
 	if out, err := runProgram(t, nil, "--help"); err != nil || !strings.Contains(out, "render-collector-config") {
 		t.Errorf("--help：%v\n%s", err, out)
+	}
+}
+
+// collect 缺了环境变量时说清楚是哪几个；配置里有密码，说的话里一个字都不能有
+func TestCollect_SaysWhatIsWrongWithoutSecrets(t *testing.T) {
+	const password = "not-to-be-printed"
+	accounts := t.TempDir()
+	for name, value := range map[string]string{"redis.shop.cache.password": password, "postgresql.shop.db.password": password} {
+		if err := os.WriteFile(filepath.Join(accounts, name), []byte(value), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	secrets := []string{"CLICKHOUSE_PASSWORD=" + password, "STATION_CLICKHOUSE_USERNAME=writer", "STATION_MIDDLEWARE_ACCOUNTS_DIR=" + accounts}
+	for _, tc := range []struct {
+		name    string
+		environ []string
+		args    []string
+		want    []string
+	}{
+		{"什么都没给", secrets, nil, []string{"AGENT_CLUSTER_ID", "AGENT_CLICKHOUSE_ENDPOINT", "STATION_DATA_RETENTION"}},
+		{"多了参数", append(slices.Clone(collectorEnv), secrets...), []string{"--config=/conf/collector.yaml"}, []string{"多出来的参数"}},
+		// 设置都对，K8s 的接口不在：官方的库走到建部件那一步才退出，整份配置它都读过了
+		{"不在 K8s 里", append(slices.Clone(collectorEnv), secrets...), nil, []string{"采集器退出", "serviceaccount"}},
+	} {
+		out, err := runProgram(t, tc.environ, append([]string{"collect"}, tc.args...)...)
+		if err == nil {
+			t.Errorf("%s：应当失败", tc.name)
+		}
+		for _, want := range tc.want {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s：没有说 %q：\n%s", tc.name, want, out)
+			}
+		}
+		if strings.Contains(out, password) || strings.Contains(out, base64.StdEncoding.EncodeToString([]byte(password))) {
+			t.Errorf("%s：说的话里有密码", tc.name)
+		}
 	}
 }
 

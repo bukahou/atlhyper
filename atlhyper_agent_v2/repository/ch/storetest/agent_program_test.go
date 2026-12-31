@@ -147,7 +147,6 @@ func nodeSeries(md pmetric.Metrics) map[string]bool {
 // TestAgentReadsLikeOfficialNodeExporter 同一台机器上，以前的装法（官方 node-exporter 1.8.2 加官方采集器）与 Agent 自己读各一次：
 // 我们用到的每个指标、每条序列都一样。数值不比，两次读的时刻不同
 func TestAgentReadsLikeOfficialNodeExporter(t *testing.T) {
-	image := chartImages(t)
 	oldURL, before := listenAsStation(t)
 	newURL, now := listenAsStation(t)
 
@@ -164,11 +163,7 @@ func TestAgentReadsLikeOfficialNodeExporter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	if err := os.Chmod(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	startCollector(t, dir, "official", image.Station.Collector.Image, config)
+	startOfficial(t, "official", config)
 	startAgent(t, newURL)
 
 	// 机器自己会变（ARP 表里来一个去一个、临时挂上一个盘）：等到某一刻两边一样为止，一直不一样才算错
