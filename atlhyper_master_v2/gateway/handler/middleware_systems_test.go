@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -20,7 +21,9 @@ type fakeMiddleware struct {
 
 func (f *fakeMiddleware) ListMiddleware(_ context.Context, clusterID string) (*model.MiddlewareList, error) {
 	f.asked = clusterID
-	return &model.MiddlewareList{State: model.MiddlewareNone, Systems: []model.MiddlewareSystem{}}, f.err
+	list := &model.MiddlewareList{State: model.MiddlewareNone, Systems: []model.MiddlewareSystem{}}
+	list.Insight = insight.OfMiddleware(list)
+	return list, f.err
 }
 
 func TestMiddlewareSystems_Responses(t *testing.T) {
