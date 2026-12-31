@@ -13,11 +13,13 @@ import (
 
 // gateJob 流水线里的一个 job，只读这里要核对的几样
 type gateJob struct {
-	If     string         `json:"if"`
-	RunsOn string         `json:"runs-on"`
-	Uses   string         `json:"uses"`
-	Needs  any            `json:"needs"`
-	With   map[string]any `json:"with"`
+	If     string `json:"if"`
+	RunsOn string `json:"runs-on"`
+	Uses   string `json:"uses"`
+	Needs  any    `json:"needs"`
+	// Outputs 交给后面的任务的
+	Outputs map[string]string `json:"outputs"`
+	With    map[string]any    `json:"with"`
 	// Permissions 没有写时跟着调用方的
 	Permissions map[string]string `json:"permissions"`
 	Strategy    struct {
@@ -30,6 +32,9 @@ type gateJob struct {
 		With map[string]any `json:"with"`
 	} `json:"steps"`
 }
+
+// eachArch 两种架构各用自己的机器，⛔ 不靠模拟
+const eachArch = "${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}"
 
 func (j gateJob) runs(prefix string) bool {
 	for _, s := range j.Steps {
@@ -96,7 +101,7 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		"heavy":          {full, []string{"go run ./tools/checkplan heavy "}},
 		"browser":        {full, []string{"npx playwright test "}},
 		"store":          {store, []string{"go test -tags realstore -count=1 "}},
-		"cluster-images": {clusters, nil},
+		"cluster-images": {clusters, []string{`tools/agentrelease/build-linux.sh "$arch" ci `, "tools/realcluster/newer-agents.sh "}},
 		"clusters":       {clusters, []string{"tools/realcluster/up.sh ${{ matrix.entry }} ", "go test -tags realcluster -count=1 "}},
 		"mac":            {mac, []string{"go build -o ", "go vet ./atlhyper_agent/... ./cmd/atlhyper_agent", "go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics/... ./atlhyper_agent/namedfiles ./atlhyper_agent/outside", "go test -count=1 -timeout 20m -skip '^TestMac_' ./atlhyper_agent/embedded/... "}},
 		"mac-install":    {install, []string{"tools/agentrelease/build-mac.sh ", "tools/realmac/build.sh ", "go test -tags realmac -count=1 "}},
@@ -147,7 +152,7 @@ func TestGate_AsksForNoMoreThanItsCaller(t *testing.T) {
 // 打镜像不等测试，发布等两边：测试没过时镜像没有标签、config 仓不动
 func TestGate_PublishWaitsForTests(t *testing.T) {
 	jobs, _, _ := readGate(t, "release.yml")
-	if got := fmt.Sprint(jobs["build"].Needs); got != "[plan]" {
+	if got := fmt.Sprint(jobs["build"].Needs); got != "[plan agents]" {
 		t.Errorf("构建在等 %s", got)
 	}
 	if got := fmt.Sprint(jobs["publish"].Needs); got != "[plan test build]" || jobs["publish"].If != "" {

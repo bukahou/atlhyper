@@ -7,6 +7,9 @@
 
 ARG GO_VERSION=1.26
 
+# 流水线编好的 Agent 交进来放在这里（--build-context linux-agent=<目录>，盖过这个空的）；没有交的在下面当场编
+FROM scratch AS linux-agent
+
 # -----------------------------------------------------------------------------
 # Stage 1: Build
 # -----------------------------------------------------------------------------
@@ -41,8 +44,12 @@ ARG VERSION=local
 ARG COMMIT=
 # 编译的中间产物放在构建机的缓存里，不进镜像层（理由见 Dockerfile.controller）
 RUN --mount=type=cache,target=/root/.cache/go-build go build -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT}" -o atlhyper-station ./cmd/atlhyper_station
-# remove_all_sd：prometheus 接收器不带各家云的服务发现。Agent 只抓写死的地址，不带的话程序小一半
-RUN --mount=type=cache,target=/root/.cache/go-build go build -tags remove_all_sd -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT}" -o atlhyper-agent ./cmd/atlhyper_agent
+# Agent 与外面的机器从主控下载的是同一份：流水线交进来的核对过就用；没有交的当场编（见这个脚本）。
+# 放在上一步之后：当场编的时候接着用它编出来的那些
+ARG BUILT=
+ARG LINUX_AGENTS=
+RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=bind,from=linux-agent,target=/linux-agent \
+    tools/agentrelease/place-linux.sh "$TARGETARCH" /linux-agent "$LINUX_AGENTS" "$VERSION" "$COMMIT" "$BUILT" /agent && gzip -dc "/agent/atlhyper-agent-linux-$TARGETARCH.gz" >atlhyper-agent
 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime

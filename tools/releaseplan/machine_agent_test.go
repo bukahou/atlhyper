@@ -3,6 +3,7 @@ package releaseplan
 import (
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -21,16 +22,6 @@ func TestControllerImage_CarriesTheMachineAgent(t *testing.T) {
 	stage, after, ok2 := strings.Cut(rest, "\nFROM ")
 	if !ok || !ok2 {
 		t.Fatal("没有编外面的机器用的程序的那一段")
-	}
-	for _, arch := range []string{"amd64", "arm64"} {
-		for _, want := range []string{"\nENV GOARCH=" + arch + "\nRUN --mount=type=cache,target=/root/.cache/go-build go build -tags remove_all_sd -ldflags=", "-o /machine-agent/atlhyper-agent-linux-" + arch + " ./cmd/atlhyper_agent && gzip -9 /machine-agent/atlhyper-agent-linux-" + arch + "\n"} {
-			if !strings.Contains(stage, want) {
-				t.Errorf("%s：那一段缺 %q", arch, want)
-			}
-		}
-	}
-	if strings.Count(stage, "buildinfo.version=${VERSION}") != 2 || strings.Count(stage, "buildinfo.built=${BUILT}") != 2 {
-		t.Error("两份都要写上与主控一样的版本、是什么时候的")
 	}
 	if runtime := after[strings.LastIndex(after, "\nFROM "):]; !strings.Contains(runtime, "\nCOPY --from=machine-agent /machine-agent ./machine-agent\n") {
 		t.Error("镜像里没有放进它")
@@ -99,9 +90,19 @@ func TestControllerImage_SigningKeyStaysOut(t *testing.T) {
 		t.Errorf("没有把私钥交给构建：%q", envs)
 	}
 	args, _ := step.With["build-args"].(string)
-	for _, want := range []string{"BUILT={0}', steps.sha.outputs.built", "SIGNED={0}', secrets.AGENT_SIGNING_KEY != ''"} {
+	for _, want := range []string{"\nBUILT=${{ steps.sha.outputs.built }}\n", "SIGNED={0}', secrets.AGENT_SIGNING_KEY != ''"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("构建参数里没有 %s", want)
+		}
+	}
+	jobs, _, _ := readGate(t, "release.yml")
+	for name := range jobs {
+		_, job, _ := strings.Cut(string(raw), "\n  "+name+":\n")
+		if next := regexp.MustCompile(`\n  [a-z][a-z-]*:\n`).FindStringIndex(job); next != nil {
+			job = job[:next[0]]
+		}
+		if strings.Contains(job, "secrets.AGENT_SIGNING_KEY") != (name == "build") { // 交给哪个任务，哪个任务的机器上就有它
+			t.Errorf("%s：只有构建镜像的那个任务拿得到私钥", name)
 		}
 	}
 	if strings.Contains(args, "secrets.AGENT_SIGNING_KEY)") || strings.Contains(string(raw), "echo \"${{ secrets") {
@@ -130,7 +131,7 @@ func TestRelease_DoesNotWaitForMacs(t *testing.T) {
 			t.Errorf("没有把 %s 交给构建", want)
 		}
 	}
-	if !strings.Contains(contexts, "needs.plan.outputs.mac_commit != '' && format('mac-agent={0}/mac-agent', runner.temp)") {
+	if !strings.Contains(contexts, "${{ matrix.service == 'controller' && needs.plan.outputs.mac_commit != '' && format('mac-agent={0}/mac-agent', runner.temp)") {
 		t.Errorf("没有放进 Mac 那一份，或没有挑到时也要放：%q", contexts)
 	}
 	if up, down := w.step(t, "plan", "Hand over the agent for Macs").With["name"], w.step(t, "build", "Take the agent for Macs").With["name"]; up == nil || up != down {

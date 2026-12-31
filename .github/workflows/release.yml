@@ -111,6 +111,7 @@ jobs:
               - 'common/**'
               - 'model_v3/**'
               - 'deploy/docker/**'
+              - 'tools/agentrelease/**'
               - '.github/workflows/release.yml'
             # Station 的壳就是 atlhyper_agent_v2，每台节点上的 Agent（atlhyper_agent）也装在这个镜像里：它们改了 Station 也要重新构建
             station:
@@ -175,12 +176,55 @@ jobs:
       full: ${{ github.ref == 'refs/heads/main' }}
 
   # ────────────────────────────────────────────────────────────
+  # ①'' Linux 用的 Agent，每个架构在自己的机器上编一次，几个镜像都用这一份：
+  #     主控的镜像两种架构都带着，Station 的镜像带自己那一种。不先编好的话，四个镜像一共要从头编六遍。
+  #     ⛔ 签名用的私钥不到这里来：签名在构建主控镜像时
+  # ────────────────────────────────────────────────────────────
+  agents:
+    name: agent for Linux (${{ matrix.arch }})
+    needs: [plan]
+    if: needs.plan.outputs.services != '[]' && needs.plan.outputs.services != ''
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    outputs: # 压缩包的校验和，两份各写各的那一个
+      amd64: ${{ steps.build.outputs.amd64 }}
+      arm64: ${{ steps.build.outputs.arm64 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true # 依赖没有变时只编自己的代码
+          cache-dependency-path: | # 比 go.sum 多一个，键就与门禁存的那一份不同：编的设置不一样，编译产物不通用
+            go.sum
+            tools/agentrelease/build-linux.sh
+
+      - name: Build
+        id: build
+        env:
+          VERSION: ${{ needs.plan.outputs.tag_prefix }}
+        run: tools/agentrelease/build-linux.sh ${{ matrix.arch }} "$VERSION-${GITHUB_SHA::7}" "$GITHUB_SHA" "$(git show --no-patch --format=%ct HEAD)" "$RUNNER_TEMP/agent"
+
+      - name: Hand over the agent
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-agent-${{ matrix.arch }}
+          path: ${{ runner.temp }}/agent
+          retention-days: 1
+          if-no-files-found: error
+
+  # ────────────────────────────────────────────────────────────
   # ② 每个组件 × 每个架构，各自在原生机器上构建，push by digest
   #    不等测试：此时只有 digest、没有 tag，谁也拉不到；测试没过就停在这里（tag 在 ③ 合并时才打）
   # ────────────────────────────────────────────────────────────
   build:
     name: build ${{ matrix.service }}/${{ matrix.arch }}
-    needs: [plan]
+    needs: [plan, agents]
     if: needs.plan.outputs.services != '[]' && needs.plan.outputs.services != ''
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     permissions:
@@ -230,6 +274,13 @@ jobs:
           name: picked-mac-agent
           path: ${{ runner.temp }}/mac-agent
 
+      - name: Take the agents for Linux
+        uses: actions/download-artifact@v4
+        with:
+          pattern: linux-agent-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/linux-agent
+
       - name: Build & push by digest
         id: build
         uses: docker/build-push-action@v6
@@ -242,18 +293,21 @@ jobs:
           build-args: |
             VERSION=${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
             COMMIT=${{ github.sha }}
-            ${{ matrix.service == 'controller' && format('BUILT={0}', steps.sha.outputs.built) || '' }}
+            BUILT=${{ steps.sha.outputs.built }}
+            LINUX_AGENTS=amd64:${{ needs.agents.outputs.amd64 }} arm64:${{ needs.agents.outputs.arm64 }}
             ${{ matrix.service == 'controller' && format('SIGNED={0}', secrets.AGENT_SIGNING_KEY != '') || '' }}
             ${{ matrix.service == 'controller' && format('MAC_COMMIT={0}', needs.plan.outputs.mac_commit) || '' }}
             ${{ matrix.service == 'controller' && format('MAC_SHA256={0}', needs.plan.outputs.mac_sha256) || '' }}
-          build-contexts: ${{ matrix.service == 'controller' && needs.plan.outputs.mac_commit != '' && format('mac-agent={0}/mac-agent', runner.temp) || '' }}
+          build-contexts: |
+            linux-agent=${{ runner.temp }}/linux-agent
+            ${{ matrix.service == 'controller' && needs.plan.outputs.mac_commit != '' && format('mac-agent={0}/mac-agent', runner.temp) || '' }}
           secret-envs: ${{ matrix.service == 'controller' && 'agent_signing_key=AGENT_SIGNING_KEY' || '' }}
           platforms: linux/${{ matrix.arch }}
           provenance: false # 关掉 attestation，否则 manifest 里会混进非架构条目
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/atlhyper-${{ matrix.service }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=${{ matrix.service }}-${{ matrix.arch }}
-          cache-to: type=gha,scope=${{ matrix.service }}-${{ matrix.arch }},mode=max
+          # ⛔ 不存镜像层的缓存：一次要存几十秒、几个 GB，把 Go 的缓存挤掉（一个仓一共 10 GB），下一次发布要用时它自己多半也已经被挤掉；
+          #    最大的一层是下载来的模块，取回来不比重新下载快
 
       # digest 要传给 ③ 才能合 manifest。用文件名承载，内容为空即可。
       # ⚠️ 必须剥掉 `sha256:` 前缀：upload-artifact 不接受文件名里的冒号
