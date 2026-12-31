@@ -56,7 +56,7 @@ func TestRealCluster(t *testing.T) {
 	if _, outside := outsidePart(); outside {
 		t.Skip("这一个集群给 TestOutsideMachine 用")
 	}
-	entry, _ := entryKind()
+	entry, oldStation := entryKind()
 	kind, ok := kinds[entry]
 	if !ok {
 		t.Fatalf("-entry %q 不认得", entry)
@@ -112,11 +112,14 @@ func TestRealCluster(t *testing.T) {
 		if via == nil {
 			t.Skip("经过 Agent 的那一次没有数据")
 		}
-		if _, oldStation := entryKind(); oldStation {
+		if oldStation {
 			t.Skip("以前的清单是手工换上去的，helm 升级不肯盖掉它；直接送由现在的写法那几份测")
 		}
 		sameWhenSentDirectly(t, c, via)
 	})
+	if entry == "traefik" && !oldStation { // 与入口无关，一个集群上试就够
+		t.Run("打开节点的盘的健康：读盘的起得来，读不到的说得出为什么", func(t *testing.T) { nodeDisksRead(t, c) })
+	}
 }
 
 // turnOnNginx ingress-nginx 默认不开指标：体检要说出来，给的那一行要真的跑得通、跑完就有数
