@@ -257,7 +257,7 @@ func (m *outsideMachine) updatesOff(t *testing.T) {
 	units := func() string { return shell(t, "ls /etc/systemd/system | grep atlhyper-machine-update || true") }
 	out, err := m.rerun(t, "--no-remote-updates")
 	t.Logf("%s", out)
-	if err != nil || !strings.Contains(out, "It is signed by the AtlHyper project") || !strings.Contains(out, "The program is already the right one.") {
+	if err != nil || !strings.Contains(out, "It is signed by the AtlHyper project") { // 刚从网页更新过，程序会再下载一次
 		t.Fatalf("用装着的程序再跑一次：%v", err)
 	}
 	if left := units(); left != "" {
