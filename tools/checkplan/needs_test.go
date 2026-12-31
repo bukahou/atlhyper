@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -40,6 +41,7 @@ func TestNeedsOf(t *testing.T) {
 		"换了依赖":           {files: []string{"go.sum"}, heavy: []string{agent, sim, sustain, sqlite}, browser: true},
 		"整个删掉的包归上一层":     {files: []string{"atlhyper_master_v2/no_such_package/x.go"}, heavy: []string{sim}},
 		"没见过的顶层目录当成有关":   {files: []string{"something_new/x.yaml"}, browser: true},
+		"每台机器上的 Agent":   {files: []string{"atlhyper_agent/diskhealth/find.go", "cmd/atlhyper_agent/main.go"}, heavy: []string{agent}, race: []string{"./atlhyper_agent/diskhealth", "./cmd/atlhyper_agent"}},
 		"Station、安装包、文档": {files: []string{"atlhyper_station/config/x.go", "deploy/helm/atlhyper/values.yaml", "docs/static/readme/README_zh.md", "README.md"}, heavy: []string{agent}, race: []string{"./atlhyper_station/config"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -63,6 +65,24 @@ func TestNeedsOf(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// 浏览器测试只起主控：别的程序（自己的目录与 cmd 里的入口）都要写进「碰不到页面」的名单，漏了的话只改它也要跑全部浏览器测试
+func TestFarFromPages_HasEveryOtherProgram(t *testing.T) {
+	entries, err := os.ReadDir(filepath.Join(repoRoot, "cmd"))
+	if err != nil || len(entries) < 2 {
+		t.Fatalf("cmd 下的程序：%v %v", entries, err)
+	}
+	for _, e := range entries {
+		if e.Name() == "atlhyper_master_v2" {
+			continue
+		}
+		for _, dir := range []string{e.Name(), "cmd/" + e.Name()} {
+			if !under(dir, farFromPages) {
+				t.Errorf("名单里没有 %s", dir)
+			}
+		}
 	}
 }
 
