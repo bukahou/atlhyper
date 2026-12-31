@@ -23,8 +23,7 @@ var english = Copy{
 			"InvalidImageName": "invalid image name", "CreateContainerConfigError": "invalid configuration", "CreateContainerError": "can’t create the container",
 			"RunContainerError": "can’t start the container", "ContainerCannotRun": "can’t start the container", "StartError": "failed to start", "ContainerCreating": "being created",
 			"PodInitializing": "initializing", "Error": "exited with an error", "Completed": "completed", "DeadlineExceeded": "stopped after its deadline",
-			"Evicted": "evicted", "EvictedDisk": "evicted (node low on disk)", "EvictedMemory": "evicted (node low on memory)", "EvictedPIDs": "evicted (node out of process IDs)",
-			"ContainerStatusUnknown": "status unknown", "Terminating": "Pod is being deleted", "RecentCrash": "crashed recently, restarted",
+			"Evicted": "evicted", "EvictedDisk": "evicted (node low on disk)", "EvictedMemory": "evicted (node low on memory)", "EvictedPIDs": "evicted (node out of process IDs)", "ContainerStatusUnknown": "status unknown", "Terminating": "Pod is being deleted", "RecentCrash": "crashed recently, restarted",
 			"NotReady": "not ready",
 		},
 		JobFailureReasons: map[string]string{

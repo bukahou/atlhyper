@@ -287,8 +287,7 @@ export const resourcesZh = {
   change: {
     rollout: "发布",
     rolloutVersion: "发布 {from} → {to}",
-    rolloutTo: "发布 {to}",
-    rolloutSidecar: "换的是 {container}",
+    rolloutTo: "发布 {to}", rolloutSidecar: "换的是 {container}",
     /** 换版的同时还改了别的：一行里只写几处，点开看是什么 */
     rolloutAlso: "还改了 {n} 处设置",
     listSeparator: "、",

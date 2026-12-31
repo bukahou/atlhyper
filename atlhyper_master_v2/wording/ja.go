@@ -23,8 +23,7 @@ var japanese = Copy{
 			"InvalidImageName": "イメージ名が不正", "CreateContainerConfigError": "設定の誤り", "CreateContainerError": "コンテナを作成できない",
 			"RunContainerError": "コンテナを起動できない", "ContainerCannotRun": "コンテナを起動できない", "StartError": "起動エラー", "ContainerCreating": "作成中",
 			"PodInitializing": "初期化中", "Error": "エラーで終了", "Completed": "正常終了", "DeadlineExceeded": "期限超過で終了",
-			"Evicted": "退避された", "EvictedDisk": "退避された（ノードのディスク不足）", "EvictedMemory": "退避された（ノードのメモリ不足）", "EvictedPIDs": "退避された（ノードのプロセス数が上限）",
-			"ContainerStatusUnknown": "状態不明", "Terminating": "Pod の削除中", "RecentCrash": "直前にクラッシュして再起動",
+			"Evicted": "退避された", "EvictedDisk": "退避された（ノードのディスク不足）", "EvictedMemory": "退避された（ノードのメモリ不足）", "EvictedPIDs": "退避された（ノードのプロセス数が上限）", "ContainerStatusUnknown": "状態不明", "Terminating": "Pod の削除中", "RecentCrash": "直前にクラッシュして再起動",
 			"NotReady": "準備できていない",
 		},
 		JobFailureReasons: map[string]string{
