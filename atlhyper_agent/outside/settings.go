@@ -1,9 +1,14 @@
 package outside
 
 import (
+	"errors"
+	"io/fs"
+	"maps"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -13,7 +18,7 @@ import (
 	"AtlHyper/model_v3/machine"
 )
 
-// Settings 安装脚本写好、由 systemd（Mac 上是 launchd）交过来的
+// Settings 安装脚本写好的。Linux 上由 systemd 读了交过来，Mac 上自己去读，见 readWritten
 type Settings struct {
 	Master string `env:"ATLHYPER_TO,required,notEmpty"`    // 主控的地址
 	Token  string `env:"ATLHYPER_TOKEN,required,notEmpty"` // 这台机器的令牌
@@ -41,6 +46,8 @@ type Settings struct {
 	// MetricsEvery 多久读一次这台机器；不写照平时的（machineconfig）
 	MetricsEvery time.Duration `env:"ATLHYPER_METRICS_EVERY"`
 	Docker       string        `env:"ATLHYPER_DOCKER_SOCKET" envDefault:"/var/run/docker.sock"` // Mac 上不看 Docker
+	// LogFile 自己说的话写在哪个文件里，不让它一直变大；Linux 上归 journald，没有
+	LogFile string `env:"ATLHYPER_LOG_FILE" macDefault:"/var/log/atlhyper-machine/agent.log"`
 }
 
 // 安装脚本给得了的两样权限
@@ -51,17 +58,47 @@ const (
 
 func (s Settings) has(grant string) bool { return slices.Contains(s.Granted, grant) }
 
-// LoadSettings 从环境变量读；缺了、写错的一次说全
-func LoadSettings() (Settings, error) { return loadSettings(runtime.GOOS) }
+// macSettings Mac 上安装脚本把设置写在哪
+const macSettings = "/etc/atlhyper-machine"
+
+// LoadSettings 从环境变量读，Mac 上另读安装脚本写下的；缺了、写错的一次说全
+func LoadSettings() (Settings, error) { return loadSettings(runtime.GOOS, macSettings) }
 
 // loadSettings 没有写的那几样，Mac 与 Linux 平时放的地方不一样（macDefault、envDefault）
-func loadSettings(system string) (Settings, error) {
+func loadSettings(system, written string) (Settings, error) {
 	var options env.Options
 	if system == machine.SystemMac {
 		options.DefaultValueTagName = "macDefault"
+		values, err := readWritten(written)
+		if err != nil {
+			return Settings{}, err
+		}
+		maps.Copy(values, env.ToMap(os.Environ())) // 环境变量里另写了的，以那里为准
+		options.Environment = values
 	}
 	s, err := env.ParseAsWithOptions[Settings](options)
 	return s, envkeys.Named(err, Settings{})
+}
+
+// readWritten 安装脚本写下的两份：地址与令牌、别的。launchd 不会像 systemd 那样用 root 读了交过来，只能写在 .plist 里，而那里谁都看得到，
+// 所以令牌留在只有 root 与这个服务的组读得了的文件里，由程序自己读。没有这两份的（没有装过，自己跑起来的）不算错
+func readWritten(dir string) (map[string]string, error) {
+	values := map[string]string{}
+	for _, name := range []string{"connection.env", "agent.env"} {
+		content, err := os.ReadFile(filepath.Join(dir, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for line := range strings.Lines(string(content)) {
+			if key, value, ok := strings.Cut(strings.TrimSuffix(line, "\n"), "="); ok {
+				values[key] = value
+			}
+		}
+	}
+	return values, nil
 }
 
 // inState 一个存东西的目录（machineconfig.StateDir 这几个）实际在哪

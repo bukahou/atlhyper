@@ -14,11 +14,14 @@ import (
 type Places struct {
 	Programs string // 程序；只有 root 写得了
 	State    string // 平时跑着的那个服务存东西的目录，下载好的放在这里
-	Runtime  string // 那个服务跑着时才有的目录，停了就没有了
+	Runtime  string // 那个服务说自己现在怎样的目录。Linux 上跑着时才有，停了就没有了；Mac 上一直在
 }
 
-// Installed 安装脚本放的地方（atlhyper_master_v2/machines/install.sh，两边由测试核对）
-var Installed = Places{Programs: "/opt/atlhyper-machine", State: machineconfig.StateDir, Runtime: "/run/atlhyper-machine"}
+// 安装脚本放的地方（atlhyper_master_v2/machines 的 install.sh、install-mac.sh，两边由测试核对）
+var (
+	Installed      = Places{Programs: "/opt/atlhyper-machine", State: machineconfig.StateDir, Runtime: "/run/atlhyper-machine"}
+	InstalledOnMac = Places{Programs: "/opt/atlhyper-machine", State: "/var/db/atlhyper-machine", Runtime: "/var/db/atlhyper-machine-run"}
+)
 
 // AgentUnit 平时跑着的那个服务
 const AgentUnit = "atlhyper-machine-agent.service"
@@ -29,7 +32,7 @@ const AgentUnit = "atlhyper-machine-agent.service"
 func (p Places) DownloadedProgram() string { return filepath.Join(p.State, "update-program") }
 func (p Places) DownloadedRelease() string { return filepath.Join(p.State, "update-release") }
 
-// Request 有这个文件，systemd 就起这一段；里面写什么都不看
+// Request 有这个文件，systemd（Mac 上是 launchd）就起这一段；里面写什么都不看
 func (p Places) Request() string { return filepath.Join(p.Runtime, "update-request") }
 
 // Healthy 新的说自己成了：连得上主控，机器自己的指标送到了。里面是它的版本
@@ -42,7 +45,7 @@ func (p Places) Program() string  { return filepath.Join(p.Programs, "bin", "atl
 func (p Places) next() string     { return p.Program() + ".next" }     // 拷进来、还没有换上的
 func (p Places) previous() string { return p.Program() + ".previous" } // 换之前的那一份，成了才删
 
-// Trying 正在换：有这个文件，机器起来时 systemd 也起这一段
+// Trying 正在换：有这个文件，机器起来时也起这一段
 func (p Places) Trying() string { return filepath.Join(p.Programs, "trying") }
 
 // Outcome 上一次怎样了

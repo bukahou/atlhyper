@@ -70,6 +70,7 @@ func run(ctx context.Context, s Settings, on system) error {
 		return err
 	}
 	go a.named.Keep(ctx)
+	go keepLogSmall(ctx, s.LogFile)
 	stuck := func(err error) { cancel(err) }
 	a.machine, a.dockerPart, a.apps = newPart("machine", stuck), newPart("docker", stuck), newPart("apps", stuck)
 	log.Info("Agent 启动", "version", buildinfo.Version(), "collector", embedded.LibraryVersion(), "master", s.Master)
