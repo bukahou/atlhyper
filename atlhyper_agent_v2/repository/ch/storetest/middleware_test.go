@@ -1,0 +1,83 @@
+//go:build realstore
+
+package storetest
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/model_v3/middleware"
+)
+
+const (
+	redisPod = "cache-0"
+	tidbPod  = "main-tidb-a"
+)
+
+// sendMiddleware 采集器收来的中间件指标：一分钟一次、一共四次，命令数在第三次之前重启过，从 0 再数起
+func sendMiddleware(t testing.TB, now time.Time) {
+	t.Helper()
+	from := func(pod string) map[string]any {
+		return map[string]any{"service.name": middleware.JobName, "k8s.namespace.name": namespace, "k8s.pod.name": pod}
+	}
+	commands := []float64{1000, 1600, 200, 500} // 涨了 600，重启后 200，又涨 300
+	for i, total := range commands {
+		at, step := now.Add(time.Duration(i-len(commands)+1)*time.Minute), float64(i+1)
+		send(t, "metrics", object{"resourceMetrics": []object{
+			metricsOf(from(redisPod), []object{
+				gauge(middleware.MetricRedisConnections, 10*step, at, nil), sum(middleware.MetricRedisCommands, total, at, nil),
+			}),
+			metricsOf(from(tidbPod), []object{
+				sum(middleware.MetricTiDBQueries, 100*step, at, map[string]any{"result": "OK"}), sum(middleware.MetricTiDBQueries, 2*step, at, map[string]any{"result": middleware.ResultError}),
+				gauge(middleware.MetricTiKVStore, 300, at, map[string]any{"type": middleware.TiKVCapacity}), gauge(middleware.MetricTiKVStore, 200, at, map[string]any{"type": middleware.TiKVAvailable}),
+				histogram(middleware.MetricTiDBDuration, 50*(i+1), at, nil),
+			}),
+			// 同样的名字、不是采集器收的，与没有写 Pod 的：都不算
+			metricsOf(map[string]any{"service.name": service, "k8s.namespace.name": namespace, "k8s.pod.name": redisPod}, []object{gauge(middleware.MetricRedisConnections, 9999, at, nil)}),
+			metricsOf(map[string]any{"service.name": middleware.JobName}, []object{gauge(middleware.MetricRedisConnections, 8888, at, nil)}),
+		}})
+	}
+}
+
+// checkMiddleware 送进去的几条，查出来最后是多少、涨了多少、隔了多久都对得上
+func checkMiddleware(t *testing.T, client sdk.ClickHouseClient) {
+	samples, err := query.NewMiddlewareRepository(client).RecentSamples(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	type numbers struct{ last, grown float64 }
+	got := map[string]numbers{}
+	for pod, list := range samples {
+		if pod.Namespace != namespace {
+			t.Errorf("多出来的命名空间 %q", pod.Namespace)
+		}
+		for _, s := range list {
+			got[pod.Name+" "+s.Metric+" "+s.Label] = numbers{s.Last, s.Grown}
+			if s.Over != 3*time.Minute || time.Since(s.At).Abs() > 10*time.Minute {
+				t.Errorf("%s %s：隔了 %v，最后一次在 %v", pod.Name, s.Metric, s.Over, s.At)
+			}
+		}
+	}
+	want := map[string]numbers{
+		redisPod + " " + middleware.MetricRedisConnections + " ":                    {40, 30},
+		redisPod + " " + middleware.MetricRedisCommands + " ":                       {500, 1100},
+		tidbPod + " " + middleware.MetricTiDBQueries + " OK":                        {400, 300},
+		tidbPod + " " + middleware.MetricTiDBQueries + " " + middleware.ResultError: {8, 6},
+		tidbPod + " " + middleware.MetricTiKVStore + " " + middleware.TiKVCapacity:  {300, 0},
+		tidbPod + " " + middleware.MetricTiKVStore + " " + middleware.TiKVAvailable: {200, 0},
+		tidbPod + " " + middleware.DurationCount + " ":                              {200, 150},
+		tidbPod + " " + middleware.DurationSum + " ":                                {4, 3},
+	}
+	for key, w := range want {
+		g, ok := got[key]
+		if !ok || (g.last-w.last) > 1e-6 || (w.last-g.last) > 1e-6 || (g.grown-w.grown) > 1e-6 || (w.grown-g.grown) > 1e-6 {
+			t.Errorf("%s：得到 %+v，要 %+v", key, g, w)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("一共 %d 条，要 %d 条：%v", len(got), len(want), got)
+	}
+}
