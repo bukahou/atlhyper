@@ -29,11 +29,12 @@ func machineTool(d Deps) *toolkit.Tool {
 			"state：ok 有数据 / silent 没有声音（好一阵没有数据：可能关机了、断网了，或监控程序停了，从这里分不出来）/ off 没有声音，但它平时就会关机 / waiting 登记了、还没有收到过数据 / unknown 集群的 Station 没有来取，说不出它有没有声音。" +
 			"没有声音时 cpuPct、memoryPct 为 null（不知道，⛔ 不当成 0），diskPct 是最后一次的。" +
 			"scripts 是上面的脚本：own 客户自己加的几个，failed 失败的几个，late 没按时跑的几个；null = 还没有看到过。" +
-			"填 name 看一台时另给：各块磁盘、CPU 温度、网卡最近断过没有、硬件要注意的项、最近几次没有声音各多久，与每个脚本怎样（kind：timer systemd 定时器 / cron 前面加了 atlhyper-run 的）。" +
+			"填 name 看一台时另给：各块磁盘、CPU 温度、网卡最近断过没有、硬件要注意的项、盘自己记着的健康（health）、最近几次没有声音各多久，与每个脚本怎样（kind：timer systemd 定时器 / cron 前面加了 atlhyper-run 的）。" +
 			"脚本的 state：failed 最近一次失败了 / late 过了该跑的时刻还没有跑 / running 正在跑 / ok / paused 定时器停着 / unknown 不知道成没成 / never 还没有看到它跑过；" +
 			"定时器的没有 seconds、exitCode（不知道，⛔ 不当成 0）；everySeconds 平时隔多久跑一次，是从最近几次推出来的。系统自带的只列有事的。" +
 			"还有上面的 Docker 容器：state running / stopped（停着，还没有删掉）/ unknown；alerting = 平时一直开着的停了、算出了事，是自己退出的还是有人停的分不出来；whyQuiet 是停了却不算出了事的原因。" +
 			"docker 说看不看得到它的 Docker：ok / off 没有选要收 / missing 没有 Docker / denied 用不了 / waiting 还没有数据 / gone 有过、现在没有了（多半是 Docker 停了）。" +
+			hostHealthNote +
 			"还有跑在上面的服务（应用用 OpenTelemetry 送来链路的），最近一天的；namespace 以 _outside 开头，与集群里同名的服务是两个。",
 		Mentions:    []toolkit.Mention{{Tools: []string{"query_nodes"}, Text: "集群自己的节点用 %s。"}, {Tools: []string{"query_logs"}, Text: "它的日志用 %s，填 machine。"}, {Tools: []string{"query_service"}, Text: "上面某个服务的详情用 %s，namespace 与 name 照这里写的填。"}},
 		Permission:  toolkit.PermMetricsRead,
@@ -74,6 +75,7 @@ type machineDetailForModel struct {
 	CPUTempC *float64               `json:"cpuTempC,omitempty"` // 没有温度读数时不带
 	NIC      *nicForModel           `json:"nic,omitempty"`
 	Hardware model.HardwareFindings `json:"hardware"`
+	Health   *hostHealthForModel    `json:"health,omitempty"` // 没有读数的机器不带
 	Silences []model.MachineSilence `json:"silences"`
 	// ScriptList 系统自带的只列有事的
 	ScriptList    []scriptForModel    `json:"scriptList"`
@@ -196,7 +198,7 @@ func queryMachines(ctx context.Context, src MachineReader, clusterID, name strin
 			out.CPUTempC = &n.Temperature.CPUTempC
 		}
 		nic := nicOf(n.NIC)
-		out.NIC = &nic
+		out.NIC, out.Health = &nic, hostHealthOf(&n.Health, true)
 	}
 	return marshal(out)
 }
