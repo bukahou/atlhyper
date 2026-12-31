@@ -152,6 +152,14 @@
             "enabled": { "type": "boolean" }
           }
         },
+        "diskHealth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "resources": { "type": "object" }
+          }
+        },
         "kubelet": {
           "type": "object",
           "additionalProperties": false,

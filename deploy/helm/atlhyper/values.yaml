@@ -169,6 +169,17 @@ agent:
     # Which programs on each node use the most CPU, memory and disk: names only, never the arguments of a command, and only Viewers and above see them.
     # Read by the Agent together with the node itself, so there is none with nodeExporter.enabled=false. false: nothing about programs is read.
     enabled: true
+  diskHealth:
+    # How the disks of each node are (SMART): how much of its life an SSD has used, sectors that cannot be read, spare blocks, temperature.
+    # Only root may ask a disk, and Kubernetes lets only privileged containers open one: this adds a second, separate DaemonSet with one privileged
+    # container per node. It has no network and no account, mounts /dev read-only, asks once an hour, and writes one file under
+    # /var/lib/atlhyper-disks on the node, which the Agent sends. The Agent itself gets no privileges. A disk that sleeps is not woken;
+    # nothing is written to a disk, no setting is changed, no self-test is started; serial numbers are left out.
+    # Needs nodeExporter.enabled. Disks behind USB or a RAID controller, and those of virtual machines, cannot be read.
+    enabled: false
+    resources:
+      requests: { cpu: 5m, memory: 48Mi }
+      limits: { cpu: 200m, memory: 192Mi }
   kubelet:
     # CPU and memory of Pods and containers, volume usage: each Agent reads them from the kubelet of its own node. For this it has an account
     # that can only get nodes/stats and nodes/metrics. false: no account, and no such data.

@@ -6,6 +6,7 @@
 {{- $logPositions := "/var/lib/atlhyper-agent" }}
 {{- $kubelet := include "atlhyper.agentReadsKubelet" . }}
 {{- $takesApps := include "atlhyper.agentTakesApps" . }}
+{{- $diskHealth := include "atlhyper.readsDiskHealth" . }}
 # 每台节点一个，采这台机器才有的数据{{ if $takesApps }}、收它上面的应用送来的{{ end }}，推给 Station：
 #
 {{- if $nodeExporter.enabled }}
@@ -127,6 +128,10 @@ spec:
             - name: AGENT_PROGRAM_USAGE
               value: "false"
             {{- end }}
+            {{- if $diskHealth }}
+            - name: AGENT_DISK_HEALTH_FILE # 由 disks.yaml 里那个有特权的小程序写
+              value: /var/lib/atlhyper-disks/health.json
+            {{- end }}
             {{- else if $nodeExporter.existingAddress }}
             - name: AGENT_NODE_EXPORTER_ADDRESS
               value: {{ $nodeExporter.existingAddress | quote }}
@@ -166,6 +171,9 @@ spec:
             - { name: proc, mountPath: /host/proc, readOnly: true }
             - { name: sys, mountPath: /host/sys, readOnly: true }
             - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
+            {{- if $diskHealth }}
+            - { name: disk-health, mountPath: /var/lib/atlhyper-disks, readOnly: true }
+            {{- end }}
             {{- end }}
             {{- if $kubelet }}
             - { name: kubelet-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
@@ -198,6 +206,10 @@ spec:
         - { name: proc, hostPath: { path: /proc } }
         - { name: sys, hostPath: { path: /sys } }
         - { name: root, hostPath: { path: / } }
+        {{- if $diskHealth }}
+        - name: disk-health
+          hostPath: { path: {{ include "atlhyper.diskHealthDir" . }}, type: DirectoryOrCreate }
+        {{- end }}
         {{- end }}
         {{- if $logNamespaces }}
         - { name: pod-logs, hostPath: { path: /var/log/pods } }

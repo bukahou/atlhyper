@@ -69,6 +69,16 @@ atlhyper.io/takes-applications: "true"
 {{- if and .Values.telemetry.enabled .Values.agent.kubelet.enabled }}true{{ end -}}
 {{- end }}
 
+{{/* 每台节点上另放一个有特权的小程序读盘的健康。Agent 自己读这台节点时才有人送 */}}
+{{- define "atlhyper.readsDiskHealth" -}}
+{{- if and (include "atlhyper.hasAgent" .) .Values.agent.nodeExporter.enabled .Values.agent.diskHealth.enabled }}true{{ end -}}
+{{- end }}
+
+{{/* 两边在节点上用的同一个目录 */}}
+{{- define "atlhyper.diskHealthDir" -}}
+/var/lib/atlhyper-disks/{{ .Release.Namespace }}_{{ .Release.Name }}
+{{- end }}
+
 {{/*
 采集器自己限的内存（memory_limiter）：容器上限的几成，其中留一点给突增；快到时先拒收，而不是涨过去被系统终止。
 没有上限时按默认的上限算。写法认不出时失败，⛔ 不悄悄用一个对不上的数。
