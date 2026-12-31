@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_station/collectorconfig"
 	"AtlHyper/atlhyper_station/config"
 	"AtlHyper/common/buildinfo"
+	"AtlHyper/common/embeddedcollector"
 	"AtlHyper/common/logger"
 )
 
@@ -31,11 +32,11 @@ func RunFromEnv(ctx context.Context) error {
 		return err
 	}
 	sight.Narrow(sight.OfNode(seenBy(params)))
-	collector, err := embedded.NewCollector(content, embedded.StopOnSignals)
+	collector, err := embedded.Program.NewCollector(content, embeddedcollector.StopOnSignals)
 	if err != nil {
 		return err
 	}
-	log.Info("Agent 启动", "version", buildinfo.Version(), "collector", embedded.LibraryVersion(), "node", params.NodeName)
+	log.Info("Agent 启动", "version", buildinfo.Version(), "collector", embeddedcollector.LibraryVersion(), "node", params.NodeName)
 	return collector.Run(ctx)
 }
 

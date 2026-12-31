@@ -23,6 +23,7 @@ import (
 	"AtlHyper/atlhyper_agent/embedded"
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/embeddedcollector"
 	"AtlHyper/model_v3/machine"
 )
 
@@ -93,11 +94,11 @@ func TestComponents_KnowEveryGeneratedConfig(t *testing.T) {
 	}
 	for name, content := range configs {
 		content = bytes.ReplaceAll(content, []byte(podToken), []byte(token)) // 这台机器上没有那个文件，部件核对设置时就要它在
-		if err := embedded.Check(t.Context(), content); err != nil {
+		if err := embedded.Program.Check(t.Context(), content); err != nil {
 			t.Errorf("%s，核对设置：%v", name, err)
 		}
 		// 再真的建一遍各条管道。只有 kubeletstats 换成不登录：它一建就读 Pod 里的证书，路径写死在库里，这里给不了
-		collector, err := embedded.NewCollector(bytes.ReplaceAll(content, []byte("auth_type: serviceAccount"), []byte("auth_type: none")), embedded.StopOnSignals)
+		collector, err := embedded.Program.NewCollector(bytes.ReplaceAll(content, []byte("auth_type: serviceAccount"), []byte("auth_type: none")), embeddedcollector.StopOnSignals)
 		if err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
@@ -141,13 +142,13 @@ func TestCheckSettings_SeesMistakes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := embedded.Check(t.Context(), content); err != nil {
+	if err := embedded.Program.Check(t.Context(), content); err != nil {
 		t.Fatalf("原样的：%v", err)
 	}
 	for name, change := range map[string][2]string{
 		"没有编进来": {"node_metrics:", "hostmetrics:"}, "写错了名字": {"node_name:", "nodename:"}, "少一项": {"job: node-exporter", `job: ""`},
 	} {
-		if err := embedded.Check(t.Context(), bytes.ReplaceAll(content, []byte(change[0]), []byte(change[1]))); err == nil {
+		if err := embedded.Program.Check(t.Context(), bytes.ReplaceAll(content, []byte(change[0]), []byte(change[1]))); err == nil {
 			t.Errorf("%s：没有查出来", name)
 		}
 	}
@@ -196,7 +197,7 @@ func TestAgent_SendsThisMachineAndStopsCleanly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	collector, err := embedded.NewCollector(content, embedded.StopOnSignals)
+	collector, err := embedded.Program.NewCollector(content, embeddedcollector.StopOnSignals)
 	if err != nil {
 		t.Fatal(err)
 	}

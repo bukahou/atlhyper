@@ -715,6 +715,7 @@ helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
 | `clickhouse.nodeSelector`、`clickhouse.tolerations`、`clickhouse.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
 | `collector.nodeSelector`、`collector.tolerations`、`collector.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
 | `nodeExporter.*` | `agent.nodeExporter.*` |
+| `collector.image` | `none`：Collector 在 Station 的镜像里，少拉一个镜像。装过 v3 之后的版本、设过 `station.collector.image` 的也去掉，还写着时升级会停下来说明 |
 | `nodeExporter.image`、`nodeExporter.resources` | `none`：Agent 只有一个容器，自己读节点；它的上限写在 agent.collector.resources 下面 |
 | `nodeExporter.existingService.namespace`、`nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`：以前写 Service，现在写地址，见[上面](#用已有的-node_exporter) |
 | `web` 与它下面的全部 | `none`：网页是主控的一部分了，这几项不用写 |
@@ -852,7 +853,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | 看到的 | 去哪里看 |
 |--------|----------|
 | 整个集群显示离线 | 看 Station：`station` 的日志。它的 Pod 根本起不来时，`describe` 里写着原因，比如卷挂不上 |
-| 资源看得到，链路、日志、指标那几处写着连不上数据源（ClickHouse） | 看 Station 里的 ClickHouse。Pod 的状态是 `Init:3/4` 时 ClickHouse 正在起，`Init:CrashLoopBackOff` 是起不来，比如卷满了：见[升级](#升级)里的「加大存储卷」。状态是 `Running`、就绪 `2/3` 时，看 `collector` 的日志 |
+| 资源看得到，链路、日志、指标那几处写着连不上数据源（ClickHouse） | 看 Station 里的 ClickHouse。Pod 的状态是 `Init:2/3` 时 ClickHouse 正在起，`Init:CrashLoopBackOff` 是起不来，比如卷满了：见[升级](#升级)里的「加大存储卷」。状态是 `Running`、就绪 `2/3` 时，看 `collector` 的日志 |
 | Station 的 Pod 一直是 `Init:CrashLoopBackOff`，`check-clickhouse-cpu` 的日志里写着 AVX2 | 那台机器的 CPU 对你设的 ClickHouse 镜像来说太旧。官方镜像从 26.6 起要 AVX2，2013 年以前的处理器与不少小主机用的（Celeron、Atom）没有。默认的 24.8 不要它；不要它的最新一个长期支持版是 26.3：`--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`。更新的版本没有给这种机器的官方镜像，只有单独下载的程序。这期间 AtlHyper 别的部分照常工作 |
 | 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
 | 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19133、19888），用 `agent.ports` 换成别的，写法见[装第二套](#同一个集群装第二套)。反复重启：看它的日志 |
@@ -963,7 +964,7 @@ docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   #
 docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 ```
 
-Agent 没有自己的镜像：它是 Station 镜像里的另一个程序（`atlhyper-agent`），升级时换这一个镜像，两边一起换。Station 的 Collector 启动之前，也由这个镜像生成它的配置（`render-collector-config`）。
+Agent 没有自己的镜像：它是 Station 镜像里的另一个程序（`atlhyper-agent`），升级时换这一个镜像，两边一起换。Station 的 Collector 也在这个镜像里（`atlhyper-station collect`），单独一个容器：吃内存的是它，它出事时 Station 照样上报。它用官方 OpenTelemetry Collector 的库编成，建的表与官方的一样。
 
 Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。在 Master 镜像里库默认是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
 

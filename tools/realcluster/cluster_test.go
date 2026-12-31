@@ -22,7 +22,11 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-var entry = flag.String("entry", "", "集群里装的是哪一种入口：traefik、ingress-nginx、cilium；machine 是没有入口、测外面的机器的那一种（machine_test.go），machine-1 这样写的只跑第 1 份")
+var entry = flag.String("entry", "", "集群里装的是哪一种入口：traefik、ingress-nginx、cilium；machine 是没有入口、测外面的机器的那一种（machine_test.go），machine-1 这样写的只跑第 1 份；traefik-old 这样写的只有 Station 照以前的清单装")
+
+// entryKind 哪一种入口。以 -old 结尾的 Station 照以前的清单装：官方采集器的镜像，配置与账号先写成文件。
+// 换了程序、清单还没有换的集群就是这样跑的
+func entryKind() (kind string, oldStation bool) { return strings.CutSuffix(*entry, "-old") }
 
 // outsidePart 是不是测外面的机器的那一种、第几份；没有分份的 part 是空的
 func outsidePart() (part string, ok bool) {
@@ -52,18 +56,20 @@ func TestRealCluster(t *testing.T) {
 	if _, outside := outsidePart(); outside {
 		t.Skip("这一个集群给 TestOutsideMachine 用")
 	}
-	kind, ok := kinds[*entry]
+	entry, _ := entryKind()
+	kind, ok := kinds[entry]
 	if !ok {
-		t.Fatalf("-entry %q 不认得", *entry)
+		t.Fatalf("-entry %q 不认得", entry)
 	}
-	c := connect(t, "real-"+*entry)
+	c := connect(t, "real-"+entry)
 	defer func() {
 		if t.Failed() {
 			t.Logf("环境体检最后的样子：\n%s", c.environment(t))
 		}
 	}()
 
-	if *entry == "ingress-nginx" && !t.Run("没开指标时体检给出命令，照着跑一遍就开了", func(t *testing.T) { turnOnNginx(t, c) }) {
+	defer logCosts(t)
+	if entry == "ingress-nginx" && !t.Run("没开指标时体检给出命令，照着跑一遍就开了", func(t *testing.T) { turnOnNginx(t, c) }) {
 		return
 	}
 	if !t.Run("入口抓得到了", func(t *testing.T) {

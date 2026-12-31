@@ -28,7 +28,7 @@ spec:
     spec:
       containers:
         - name: collector
-          image: COLLECTOR_IMAGE
+          image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
           args: [--config=/etc/relay/config.yaml]
           ports: [{ name: otlp, containerPort: 4317 }]
           readinessProbe: { tcpSocket: { port: otlp } }

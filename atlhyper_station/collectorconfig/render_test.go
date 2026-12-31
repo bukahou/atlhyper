@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/model_v3/middleware"
 
 	"sigs.k8s.io/yaml"
 )
@@ -193,6 +194,31 @@ func TestRender_ParamsLandInTheConfig(t *testing.T) {
 		if got[path] != want {
 			t.Errorf("%s = %q，要 %q", path, got[path], want)
 		}
+	}
+}
+
+// 要登录的 ClickHouse 的密码：留在内存里的配置直接写着，里面的 $ 不会被当成变量；写成文件的只写从哪里读
+func TestRender_ClickHousePassword(t *testing.T) {
+	const password = "a$b${env:HOME}$$c"
+	p := sampleParams()
+	p.ClickHouse.Username, p.ClickHouse.Password, p.InMemory = "writer", password, true
+	content, err := Render(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, exporter := range []string{"clickhouse", "clickhouse/metrics"} {
+		if got := section(t, asCollectorReads(t, content), "exporters::"+exporter).ToStringMap()["password"]; got != password {
+			t.Errorf("%s 拿到的密码是 %#v", exporter, got)
+		}
+	}
+	p.InMemory = false
+	if _, err := Render(p); err == nil || strings.Contains(err.Error(), password) {
+		t.Errorf("要写成文件的不许带密码，报错里也不带：%v", err)
+	}
+	p.ClickHouse.Password = ""
+	p.Accounts.List = []middleware.Account{{Kind: middleware.KindRedis, Namespace: "shop", Name: "cache", Password: password}}
+	if _, err := Render(p); err == nil || strings.Contains(err.Error(), password) {
+		t.Errorf("中间件的账号没有另抄一份时也一样：%v", err)
 	}
 }
 

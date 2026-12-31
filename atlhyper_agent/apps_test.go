@@ -26,6 +26,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/embedded"
 	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/embeddedcollector"
 	"AtlHyper/common/norace"
 )
 
@@ -103,7 +104,7 @@ func TestMain(m *testing.M) {
 	}
 	content, err := os.ReadFile(file)
 	if err == nil {
-		collector, buildErr := embedded.NewCollector(content, embedded.StopOnSignals)
+		collector, buildErr := embedded.Program.NewCollector(content, embeddedcollector.StopOnSignals)
 		if err = buildErr; err == nil {
 			err = collector.Run(context.Background())
 		}

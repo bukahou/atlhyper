@@ -50,8 +50,8 @@ func (p StationParams) layout() config {
 			processorRestoreInstance: restoreInstance(),
 		},
 		Exporters: components{
-			exporterClickHouse:        storeEvents(p.ClickHouse, p.Queue),
-			exporterClickHouseMetrics: storeMetrics(p.ClickHouse, p.Queue),
+			exporterClickHouse:        storeEvents(p, p.Queue),
+			exporterClickHouseMetrics: storeMetrics(p, p.Queue),
 		},
 		Extensions: components{extensionHealth: listen{"0.0.0.0:13133"}},
 		Service: service{

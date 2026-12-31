@@ -44,15 +44,17 @@ var accounts = map[string]string{
 // databases 真的数据库：照页面给的那几步建账号、放进 Secret、重启，数就来了；放错的、放了又删掉的都不碍着别的数据
 type databases struct {
 	*client
-	put map[string]string // 各套放进 Secret 的命令，密码是对的
+	put        map[string]string // 各套放进 Secret 的命令，密码是对的
+	oldStation bool
 }
 
 // TestDatabases 要的数据库只在一种入口的集群里装：与入口无关，一份就够
 func TestDatabases(t *testing.T) {
-	if *entry != "traefik" {
-		t.Skip("只在 traefik 那一个集群里跑")
+	entry, oldStation := entryKind()
+	if entry != "traefik" {
+		t.Skip("只在 traefik 的集群里跑")
 	}
-	d := &databases{client: connect(t, "real-"+*entry)}
+	d := &databases{client: connect(t, "real-"+entry), oldStation: oldStation}
 	d.start(t)
 	for _, step := range []struct {
 		name string
@@ -66,7 +68,7 @@ func TestDatabases(t *testing.T) {
 		{"同一个 Pod 只收了一遍，一套一分钟几行", d.rows},
 		{"密码不在日志、配置与接口里", d.passwordsHidden},
 		{"主从断了说断了，接上就好了", d.replicationBreaks},
-		{"删掉 Secret 之后采集器单独重启一次，照样起得来、照样收", d.secretDeleted},
+		{"删掉 Secret 之后采集器单独重启一次，照样起得来", d.secretDeleted},
 	} {
 		t.Run(step.name, step.run)
 	}
@@ -401,15 +403,23 @@ func volume(t *testing.T, name string) string {
 func (d *databases) passwordsHidden(t *testing.T) {
 	logs := kubectl(t, "logs", "--namespace", "atlhyper", stationPod(t), "--all-containers", "--tail=-1") +
 		kubectl(t, "logs", "--namespace", "atlhyper", "--selector", "app.kubernetes.io/component=controller", "--all-containers", "--tail=-1")
-	config := volume(t, "collector-config")
+	config := kubectl(t, "get", "pod", "--namespace", "atlhyper", "--output", "yaml")
+	if !strings.Contains(logs, "atlhyper") || !strings.Contains(config, middleware.AccountsSecret) {
+		t.Error("日志或 Pod 没有读到") // 找得到该有的，才算真的找过
+	}
+	if d.oldStation {
+		config = volume(t, "collector-config")
+		if !strings.Contains(config, "postgresql/data.orders-db") {
+			t.Error("采集器的配置没有读到")
+		}
+	}
 	for what, text := range map[string]string{"日志": logs, "采集器的配置": config} {
 		if id := leaked(text); id != "" {
 			t.Errorf("%s里有 %s 的密码", what, id)
 		}
 	}
-	// 找得到该有的，才算真的找过
-	if !strings.Contains(logs, "atlhyper") || !strings.Contains(config, "postgresql/data.orders-db") {
-		t.Error("日志或配置没有读到")
+	if !d.oldStation {
+		return
 	}
 	if copied := volume(t, "collector-accounts"); !strings.Contains(copied, encoded("000123")) {
 		t.Error("抄给采集器的那一份里找不到密码：找的办法不对")
@@ -476,6 +486,14 @@ func (d *databases) secretDeleted(t *testing.T) {
 	})
 	d.othersArrive(t)
 	since := time.Now().Unix()
+	if !d.oldStation { // 每次起来都重新读，删掉的就不收了；以前的清单里读的是另抄的一份，照样收
+		time.Sleep(2 * time.Minute)
+		if got := askStore(t, fmt.Sprintf("SELECT count() FROM otel_metrics_sum WHERE ServiceName = '%s' AND ResourceAttributes['k8s.pod.name'] = 'orders-db-0' AND TimeUnix > fromUnixTimestamp(%d)", middleware.JobName, since)); got != 0 {
+			t.Errorf("账号删掉之后还收了 %d 条", got)
+		}
+		d.states(t, 2*time.Minute, map[string]string{postgresID: "needs_account", mysqlID: "needs_account", mariaID: "needs_account", lockedID: "needs_password"})
+		return
+	}
 	eventually(t, 3*time.Minute, func() error {
 		got := strings.Fields(askStoreText(t, fmt.Sprintf("SELECT DISTINCT ResourceAttributes['k8s.pod.name'] AS pod FROM otel_metrics_sum WHERE ServiceName = '%s' AND ResourceAttributes['k8s.namespace.name'] = 'data' AND TimeUnix > fromUnixTimestamp(%d)", middleware.JobName, since)))
 		for _, one := range []string{"orders-db-0", "stock-db-0"} {

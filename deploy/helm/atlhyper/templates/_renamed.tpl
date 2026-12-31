@@ -30,6 +30,8 @@ nodeExporter.image: the Agent reads the node itself, there is no such image any 
 nodeExporter.resources: the Agent is one container now, use agent.collector.resources for all of it
 agent.nodeExporter.image: the Agent reads the node itself, there is no such image any more
 agent.nodeExporter.resources: the Agent is one container now, use agent.collector.resources for all of it
+collector.image: the Collector is part of the Station image now, there is no such image any more
+station.collector.image: the Collector is part of the Station image now, there is no such image any more
 agent.ports.nodeExporter: the Agent reads the node without opening a port
 {{- end }}
 
@@ -53,7 +55,7 @@ agent.ports.nodeExporter: the Agent reads the node without opening a port
 {{- define "atlhyper.rejectRenamedValues" -}}
 {{- $renamed := include "atlhyper.renamedValues" . | fromYaml -}}
 {{- $removed := include "atlhyper.removedValues" . | fromYaml -}}
-{{- $old := pick .Values "controller" "agent" "clickhouse" "collector" "nodeExporter" "web" -}}
+{{- $old := pick .Values "controller" "agent" "station" "clickhouse" "collector" "nodeExporter" "web" -}}
 {{- $found := list -}}
 {{- range $path := include "atlhyper.leafPaths" (list "" $old) | trim | splitList "\n" -}}
 {{- $match := "" -}}

@@ -31,14 +31,14 @@ type collectorConfig struct {
 	raw string
 }
 
-// collectorOf 拿安装包写给生成配置那个容器的环境变量，用真的程序代码读出来、生成一份。
+// collectorOf 拿安装包写给采集器的环境变量，用真的程序代码读出来、生成一份。
 // 变量名写错、少给一个、值的写法不对，都在这里失败
 func collectorOf(t *testing.T, ms manifests) collectorConfig {
 	t.Helper()
-	return generated(t, ms, "station", "render-collector-config", stationconfig.LoadCollectorParams)
+	return generated(t, ms, "station", "collector", stationconfig.LoadCollectorParams)
 }
 
-// generated 按一个容器的环境变量生成的采集器配置：Station 在 render-collector-config 里生成，每台节点上的由 agent 自己生成
+// generated 按一个容器的环境变量生成的采集器配置：Station 的采集器与每台节点上的 agent 都自己生成
 func generated[P collectorconfig.Params](t *testing.T, ms manifests, component, container string, load func() (P, error)) collectorConfig {
 	t.Helper()
 	known := map[string]bool{}
@@ -136,11 +136,11 @@ func TestCollector_SettingsReachTheConfig(t *testing.T) {
 		set                    []string
 		ingress, cilium, drops bool
 	}{
-		"默认：入口认得出的都抓":         {nil, true, true, false},
-		"老的写法，打开 Cilium":      {[]string{scrape + "ciliumEnvoy=true", scrape + "ciliumDrops=true"}, true, true, true},
-		"老的写法，关掉 Cilium":      {[]string{scrape + "ciliumEnvoy=false"}, true, false, false},
-		"写着 auto":             {[]string{scrape + "ciliumEnvoy=auto"}, true, true, false},
-		"入口都不抓":               {[]string{scrape + "ingress=false", scrape + "ciliumEnvoy=true"}, false, false, false},
+		"默认：入口认得出的都抓":    {nil, true, true, false},
+		"老的写法，打开 Cilium": {[]string{scrape + "ciliumEnvoy=true", scrape + "ciliumDrops=true"}, true, true, true},
+		"老的写法，关掉 Cilium": {[]string{scrape + "ciliumEnvoy=false"}, true, false, false},
+		"写着 auto":        {[]string{scrape + "ciliumEnvoy=auto"}, true, true, false},
+		"入口都不抓":          {[]string{scrape + "ingress=false", scrape + "ciliumEnvoy=true"}, false, false, false},
 		"旧版的默认值整个顶替新版的，没有这一项": {[]string{scrape + "ingress=null"}, true, true, false},
 	} {
 		ms := mustRender(t, render{cluster: newFakeCluster(t), set: tc.set})
@@ -150,10 +150,10 @@ func TestCollector_SettingsReachTheConfig(t *testing.T) {
 			t.Errorf("%s：抓 nginx、Traefik、Cilium、丢包 = %v %v %v %v，want %v %v %v %v", name, nginx, traefik, cilium, drops, tc.ingress, tc.ingress, tc.cilium, tc.drops)
 		}
 		// Station 自己知道的与配置里的是同一份
-		render, own := containerEnv(t, ms, "station", "render-collector-config"), containerEnv(t, ms, "station", "station")
+		render, own := containerEnv(t, ms, "station", "collector"), containerEnv(t, ms, "station", "station")
 		for _, key := range []string{"STATION_SCRAPE_INGRESS", "STATION_SCRAPE_CILIUM_ENVOY", "STATION_SCRAPE_CILIUM_DROPS"} {
 			if render[key] == "" || render[key] != own[key] {
-				t.Errorf("%s：%s 生成配置的是 %q，Station 的是 %q", name, key, render[key], own[key])
+				t.Errorf("%s：%s 采集器的是 %q，Station 的是 %q", name, key, render[key], own[key])
 			}
 		}
 	}
@@ -177,7 +177,7 @@ func TestCollector_Middleware(t *testing.T) {
 		if _, collected := collectorOf(t, ms).Receivers[receiver]; collected != (tc.want == "true") {
 			t.Errorf("%s：采集器收不收 = %v", name, collected)
 		}
-		for _, container := range []string{"render-collector-config", "station"} {
+		for _, container := range []string{"collector", "station"} {
 			if got := containerEnv(t, ms, "station", container)[key]; got != tc.want {
 				t.Errorf("%s：%s 的 %s = %q，要 %q", name, container, key, got, tc.want)
 			}
@@ -211,7 +211,7 @@ func TestCollector_MemoryFollowsLimit(t *testing.T) {
 	}
 }
 
-// 外接 ClickHouse 的密码只在 Secret 里：生成配置的容器拿不到、清单里也看不到；采集器启动时从环境变量读。
+// 外接 ClickHouse 的密码只在 Secret 里：清单里看不到，采集器启动时从环境变量读。
 // 账号与地址写进配置
 func TestCollector_PasswordStaysInSecret(t *testing.T) {
 	ms := mustRender(t, variants(t)["external-clickhouse"])
@@ -224,7 +224,7 @@ func TestCollector_PasswordStaysInSecret(t *testing.T) {
 			t.Errorf("%s/%s 里写着密码", m.kind, m.name)
 		}
 	}
-	for container, want := range map[string]string{"render-collector-config": "", "collector": "placeholder1", "station": "placeholder1"} {
+	for container, want := range map[string]string{"collector": "placeholder1", "station": "placeholder1"} {
 		if got := containerEnv(t, ms, "station", container)[clickhousePasswordKey]; got != want {
 			t.Errorf("%s 拿到的密码是 %q，want %q", container, got, want)
 		}

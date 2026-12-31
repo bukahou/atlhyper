@@ -716,6 +716,7 @@ Take out `image.tag` and every `imageTag`: there is no Station image with a v3 t
 | `clickhouse.nodeSelector`, `clickhouse.tolerations`, `clickhouse.affinity` | `station.nodeSelector`, `station.tolerations`, `station.affinity` |
 | `collector.nodeSelector`, `collector.tolerations`, `collector.affinity` | `station.nodeSelector`, `station.tolerations`, `station.affinity` |
 | `nodeExporter.*` | `agent.nodeExporter.*` |
+| `collector.image` | `none`: the Collector is part of the Station image, there is one image less to pull. Installed a version after v3 with `station.collector.image`? Leave that out too, the upgrade stops and says so when it is still there |
 | `nodeExporter.image`, `nodeExporter.resources` | `none`: the Agent is one container and reads the node itself; its limits are under agent.collector.resources |
 | `nodeExporter.existingService.namespace`, `nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`: an address instead of a Service, see [above](#use-the-node_exporter-you-already-have) |
 | `web` and everything below it | `none`: the web UI is part of the Master, leave these out |
@@ -853,7 +854,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | What you see | Where to look |
 |--------------|---------------|
 | The whole cluster is shown as offline | The Station: the log of `station`. If its Pod does not start at all, `describe` says why, for example that its volume cannot be attached |
-| Resources are shown, but for traces, logs and metrics the page says that the data source (ClickHouse) is unreachable | ClickHouse in the Station. The status of the Pod is `Init:3/4` while ClickHouse starts, and `Init:CrashLoopBackOff` when it cannot, for example because its volume is full: see "A larger volume" under [Upgrade](#upgrade). With `Running` and `2/3` ready, look at the log of `collector` |
+| Resources are shown, but for traces, logs and metrics the page says that the data source (ClickHouse) is unreachable | ClickHouse in the Station. The status of the Pod is `Init:2/3` while ClickHouse starts, and `Init:CrashLoopBackOff` when it cannot, for example because its volume is full: see "A larger volume" under [Upgrade](#upgrade). With `Running` and `2/3` ready, look at the log of `collector` |
 | The Pod of the Station stays in `Init:CrashLoopBackOff` and the log of `check-clickhouse-cpu` names AVX2 | The CPU of that node is too old for the ClickHouse image you set. The official images from 26.6 on need AVX2, which processors from before 2013 and many small ones (Celeron, Atom) do not have. The default, 24.8, runs without it; the newest long-term support version that does is 26.3: `--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`. There is no official image of newer versions for such machines, only a program to download. The rest of AtlHyper keeps working meanwhile |
 | Traces, logs or metrics of an application are missing | The address the application sends to, then the log of `collector` in the Station |
 | The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19133, 19888, 19317, 19318) on that node; choose others with `agent.ports`, as for a [second installation](#a-second-installation-in-the-same-cluster). Restarting again and again: its log |
@@ -964,7 +965,7 @@ docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   #
 docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 ```
 
-The Agent has no image of its own: it is a second program in the Station image (`atlhyper-agent`), so an upgrade replaces both with one image. The Station image also writes the configuration of its Collector before it starts (`render-collector-config`).
+The Agent has no image of its own: it is a second program in the Station image (`atlhyper-agent`), so an upgrade replaces both with one image. The Collector of the Station is in that image too (`atlhyper-station collect`), in a container of its own: it is the one that needs memory, and when it fails the Station goes on reporting. It is built from the libraries of the official OpenTelemetry Collector and writes the same tables.
 
 Only one Master replica can run at a time, because its database is a single SQLite file. In the Master image the database is `/app/data/master.db` by default: mount a persistent volume at `/app/data`, otherwise the data is lost when the container is replaced (the startup log says so).
 

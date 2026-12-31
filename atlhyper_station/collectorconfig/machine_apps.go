@@ -25,8 +25,8 @@ func addMachineApps(c *config, p StationParams) {
 	receiver.Protocols.HTTP = machineListen{Endpoint: machineintake.AppsAddress}
 	c.Receivers[receiverMachineApps] = receiver
 	queue := QueueParams{Size: machineAppBatches, Consumers: machineAppConsumers}
-	c.Exporters[exporterMachineApps] = storeEvents(p.ClickHouse, queue)
-	c.Exporters[exporterMachineAppMetrics] = storeMetrics(p.ClickHouse, queue)
+	c.Exporters[exporterMachineApps] = storeEvents(p, queue)
+	c.Exporters[exporterMachineAppMetrics] = storeMetrics(p, queue)
 	from := func(exporter string, processors ...string) pipeline {
 		return pipeline{Receivers: []string{receiverMachineApps}, Processors: append([]string{processorMemory, processorUnwritable}, processors...), Exporters: []string{exporter}}
 	}

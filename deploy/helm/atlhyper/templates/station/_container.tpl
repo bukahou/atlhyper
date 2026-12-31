@@ -15,7 +15,7 @@
 {{/* 名字定死：页面上给的命令、说明书写的都是这一个，与代码里的 middleware.AccountsSecret 一样 */}}
 {{- define "atlhyper.middlewareAccountsSecret" -}}atlhyper-middleware{{- end }}
 
-{{/* 账号挂在哪。生成采集器配置的那一步与 Station 读的是同一处 */}}
+{{/* 账号挂在哪。采集器与 Station 读的是同一处 */}}
 {{- define "atlhyper.middlewareAccountsEnv" -}}
 - name: STATION_MIDDLEWARE_ACCOUNTS_DIR
   value: /middleware-accounts
@@ -73,7 +73,7 @@ Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没�
     # 各台节点上的 Agent 收哪些命名空间的容器日志：环境体检据此分清是没有设、还是设了没收到。一个都没设写 -（空的变量等于没有告诉它）
     - name: AGENT_CONTAINER_LOG_NAMESPACES
       value: {{ join "," .Values.agent.containerLogs.namespaces | default "-" | quote }}
-    # 与生成采集器配置的那一步同一份：没收到数据时分得清是没有开、还是开了没抓到
+    # 与采集器同一份：没收到数据时分得清是没有开、还是开了没抓到
     {{- include "atlhyper.scrapeEnv" . | nindent 4 }}
     {{- include "atlhyper.middlewareAccountsEnv" . | nindent 4 }}
     {{- if include "atlhyper.hasNodeExporter" . }}

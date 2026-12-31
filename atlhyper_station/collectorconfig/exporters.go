@@ -76,11 +76,11 @@ const (
 )
 
 // storeEvents 链路与日志；storeMetrics 指标。分成两个导出：攒批的大小不一样，各排各的队
-func storeEvents(p ClickHouseParams, q QueueParams) clickhouseExporter {
+func storeEvents(p StationParams, q QueueParams) clickhouseExporter {
 	return storeInClickHouse(p, q, q.Size*eventBatch, writingBatch{FlushTimeout: shortDuration(eventFlush), MinSize: eventBatch})
 }
 
-func storeMetrics(p ClickHouseParams, q QueueParams) clickhouseExporter {
+func storeMetrics(p StationParams, q QueueParams) clickhouseExporter {
 	items := max(q.Size*eventBatch*metricPointsPerSpan, metricBatch) // 队列要装得下一批，否则采集器拒绝启动
 	return storeInClickHouse(p, q, items, writingBatch{FlushTimeout: shortDuration(metricFlush), MinSize: metricBatch})
 }
@@ -91,7 +91,8 @@ func storeMetrics(p ClickHouseParams, q QueueParams) clickhouseExporter {
 //   - 队列满了就挡住：发送方等着，到了它自己的时限算这次没送成，由它重发。每台机器上的采集器据此把节点指标攒着、
 //     把日志停在文件里；收下再丢的话它们以为送到了。应用那边等的是 SDK 的后台线程，不是应用的请求，见 README。
 //   - 攒批也在这里做、不在前面单独一步：单独一步收下就算完，后面写没写进去不会告诉发送方。
-func storeInClickHouse(p ClickHouseParams, q QueueParams, items int, batch writingBatch) clickhouseExporter {
+func storeInClickHouse(params StationParams, q QueueParams, items int, batch writingBatch) clickhouseExporter {
+	p := params.ClickHouse
 	options := url.Values{"dial_timeout": {"10s"}, "compress": {"lz4"}}
 	address := url.URL{Scheme: "tcp", Host: p.Address, RawQuery: options.Encode()}
 	exporter := clickhouseExporter{
@@ -107,6 +108,9 @@ func storeInClickHouse(p ClickHouseParams, q QueueParams, items int, batch writi
 	}
 	if p.Username != "" {
 		exporter.Username, exporter.Password = literal(p.Username), passwordFromEnv
+		if params.InMemory {
+			exporter.Password = literal(p.Password)
+		}
 	}
 	return exporter
 }

@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/collector/otelcol"
 
 	"AtlHyper/atlhyper_agent/embedded"
+	"AtlHyper/common/embeddedcollector"
 )
 
 const (
@@ -158,7 +159,7 @@ var errExited = errors.New("采集器自己退出了，原因在上面它的日�
 
 // runOnce 跑到要换样子、要停，或它自己退出；asked 为真 = 是我们要它停的
 func (p *part) runOnce(ctx context.Context, config []byte) (err error, asked bool) {
-	collector, err := embedded.NewCollector(config, embedded.StopByCaller)
+	collector, err := embedded.Program.NewCollector(config, embeddedcollector.StopByCaller)
 	if err != nil {
 		return err, false
 	}

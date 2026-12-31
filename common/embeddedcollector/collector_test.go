@@ -1,4 +1,4 @@
-package embedded
+package embeddedcollector
 
 import (
 	"os/exec"
