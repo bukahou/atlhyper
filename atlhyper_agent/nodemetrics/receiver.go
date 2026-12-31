@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -105,11 +106,11 @@ func (c *Config) writer(version string) writer {
 	w := writer{job: c.Job, nodeName: c.NodeName, version: version}
 	switch c.Read {
 	case readset.Machine:
-		w.wanted = setOf(metrics.MachineHardwareMetrics())
+		w.wanted = setOf(slices.Concat(metrics.MachineHardwareMetrics(), metrics.RedundancyMetrics()))
 	case readset.Scripts:
 		w.wanted = setOf(metrics.ScriptMetrics())
 	default:
-		w.wanted = setOf(metrics.NodeExporterMetrics)
+		w.wanted = setOf(slices.Concat(metrics.NodeExporterMetrics, metrics.RedundancyMetrics()))
 	}
 	return w
 }

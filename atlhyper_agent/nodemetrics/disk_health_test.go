@@ -12,8 +12,31 @@ import (
 
 	"go.opentelemetry.io/collector/pdata/pmetric"
 
+	"AtlHyper/atlhyper_agent/diskhealth"
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
+	"AtlHyper/model_v3/metrics"
 )
+
+// 外面的机器送来的，主控只收名单里的：漏了一个，那一样就没有了
+func TestDiskHealth_EveryNameIsTakenIn(t *testing.T) {
+	number, ratio := uint64(1), 0.5
+	disk := diskhealth.Disk{Device: "sda", Kind: diskhealth.SSD, Unread: diskhealth.Refused, Health: &diskhealth.Health{EnduranceUsed: &ratio, BytesWritten: &number, BytesRead: &number,
+		PowerOnHours: &number, Celsius: &ratio, SpareLeft: &ratio, SpareLimit: &ratio, Reallocated: &number, Pending: &number, Uncorrectable: &number}}
+	out := writer{}.writeDisks(diskhealth.Report{Disks: []diskhealth.Disk{disk}}, metrics.DiskReaderStopped, time.Now())
+	sent := map[string]bool{}
+	for _, line := range diskLines(out) {
+		name, _, _ := strings.Cut(line, " ")
+		sent[name] = true
+		if !slices.Contains(metrics.MachineMetrics(), name) {
+			t.Errorf("%s 送得出去，主控不收", name)
+		}
+	}
+	for _, name := range metrics.DiskHealthMetrics() {
+		if !sent[name] {
+			t.Errorf("名单里的 %s 没有送", name)
+		}
+	}
+}
 
 func diskLines(out pmetric.Metrics) (lines []string) {
 	for _, r := range out.ResourceMetrics().All() {

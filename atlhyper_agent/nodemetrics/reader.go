@@ -48,9 +48,15 @@ const (
 	hiddenFSTypes = `^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$`
 )
 
+// presentOnly 软 RAID、ZFS、内存纠错：没有的机器上，库自己说没有，一行都不给
+var presentOnly = []string{"mdadm", "zfs", "edac"}
+
+// nodeNames 集群里的节点打开的全部
+var nodeNames = slices.Concat(collectorNames, presentOnly)
+
 // 外面的机器上另开的几项
 var (
-	machineNames = append([]string{"os"}, collectorNames...)
+	machineNames = append([]string{"os"}, nodeNames...)
 	scriptNames  = []string{"systemd", "textfile"}
 )
 
@@ -83,7 +89,7 @@ func (c *Config) libraryFlags(system string) []string {
 		"--collector.filesystem.mount-points-exclude=" + hiddenMountPoints,
 		"--collector.filesystem.fs-types-exclude=" + hiddenFSTypes,
 	}
-	names := collectorNames
+	names := nodeNames
 	if c.Read != readset.Node { // 两种读法在同一个进程里，参数要一样
 		names = append(slices.Clone(machineNames), scriptNames...)
 		flags = append(flags, "--collector.systemd.unit-include="+systemdUnits, "--collector.systemd.unit-exclude="+ownUnits, "--collector.textfile.directory="+c.Runs)
@@ -104,7 +110,7 @@ func (c *Config) names(system string) []string {
 	case c.Read == readset.Scripts:
 		return scriptNames
 	default:
-		return collectorNames
+		return nodeNames
 	}
 }
 

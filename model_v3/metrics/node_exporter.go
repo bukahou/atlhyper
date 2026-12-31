@@ -127,6 +127,24 @@ const MetricOSInfo = "node_os_info"
 // 名字与意思照 OpenTelemetry 的 go.memory.used；集群里的有 K8s 的用量可看，不送
 const MetricAgentMemory = "go_memory_used_bytes"
 
+// 软 RAID、ZFS、内存纠错：有的机器才有，没有的一行都不送。所以不在 NodeExporterMetrics 里：那一份少了哪一个都要报出来
+const (
+	MetricArrayState         = "node_md_state"          // 标签 device、state（active、inactive、recovering、resync、check），现在是那种的为 1
+	MetricArrayDisks         = "node_md_disks"          // 标签 device、state（active、failed、spare）
+	MetricArrayDisksRequired = "node_md_disks_required" // 该有几块
+	MetricArrayBlocks        = "node_md_blocks"         // 重建到哪了：已经同步的 ÷ 一共的
+	MetricArrayBlocksSynced  = "node_md_blocks_synced"
+	MetricPoolState          = "node_zfs_zpool_state"               // 标签 zpool、state（online、degraded、faulted…），现在是那种的为 1
+	MetricMemoryCorrected    = "node_edac_correctable_errors_total" // 标签 controller；开机以来
+	MetricMemoryUncorrected  = "node_edac_uncorrectable_errors_total"
+)
+
+// RedundancyMetrics 软 RAID、ZFS、内存纠错的那几个
+func RedundancyMetrics() []string {
+	return []string{MetricArrayState, MetricArrayDisks, MetricArrayDisksRequired, MetricArrayBlocks, MetricArrayBlocksSynced,
+		MetricPoolState, MetricMemoryCorrected, MetricMemoryUncorrected}
+}
+
 // MachineHardwareMetrics 不在 K8s 里的机器自己怎样：在 NodeExporterMetrics 之外多一样系统名
 func MachineHardwareMetrics() []string {
 	return append(append([]string{}, NodeExporterMetrics...), MetricOSInfo)
@@ -175,5 +193,5 @@ func DockerMetrics() []string {
 
 // MachineMetrics 不在 K8s 里的机器送来的指标只收这些
 func MachineMetrics() []string {
-	return slices.Concat(MachineHardwareMetrics(), []string{MetricAgentMemory}, ProgramUsageMetrics(), ScriptMetrics(), DockerMetrics())
+	return slices.Concat(MachineHardwareMetrics(), []string{MetricAgentMemory}, RedundancyMetrics(), DiskHealthMetrics(), ProgramUsageMetrics(), ScriptMetrics(), DockerMetrics())
 }

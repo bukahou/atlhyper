@@ -57,7 +57,7 @@ func TestMachineCollectors_CoverWhatWeUse(t *testing.T) {
 	for _, name := range c.names("linux") {
 		names[name] = true
 	}
-	if !names["os"] || len(names) != len(collectorNames)+1 {
+	if !names["os"] || len(names) != len(nodeNames)+1 {
 		t.Errorf("比集群里的节点只多 os（%s 由它给）：%v", metrics.MetricOSInfo, names)
 	}
 }

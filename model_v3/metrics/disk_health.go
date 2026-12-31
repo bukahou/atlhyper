@@ -50,3 +50,9 @@ const (
 	DiskHealthEvery     = 10 * time.Minute // 没有变也隔这么久再送一次：查询只看最近一段
 	DiskReaderSilentFor = 3 * time.Hour    // 每小时该写一次，这么久没有写就是停了
 )
+
+// DiskHealthMetrics 盘的健康的那几个
+func DiskHealthMetrics() []string {
+	return []string{MetricDiskEndurance, MetricDiskSize, MetricDiskSMART, MetricHardwareStatus, MetricDiskTemperature,
+		MetricDiskWritten, MetricDiskRead, MetricDiskHealthAt, MetricDiskHealthNone, MetricDiskReaderMissing}
+}
