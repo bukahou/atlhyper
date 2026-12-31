@@ -79,6 +79,8 @@ const (
 	MetricsVolumeSeries = "volume_series"
 	// MetricsMiddlewareHistory 一套数据库、缓存各实例（namespace 与 pods）的曲线
 	MetricsMiddlewareHistory = "middleware_history"
+	// MetricsProgramUsage 一台节点或外面的机器上每个程序用了多少（start_time 与 end_time，或 since）
+	MetricsProgramUsage = "program_usage"
 	// MetricsNodeDiskFullest 一个节点每格里最满的已挂载分区的用量（告警条件「磁盘」回放；与实时读数同一批分区，
 	// 节点详情的磁盘曲线另是根分区，见 get_history）
 	MetricsNodeDiskFullest = "node_disk_fullest"
@@ -113,7 +115,7 @@ var (
 	tracesNeedService = setOf(TraceRequestBreakdown, TraceOperationLatency, TraceOperationRequests, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,
-		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries, MetricsMiddlewareHistory, MetricsNodeDiskFullest)
+		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries, MetricsMiddlewareHistory, MetricsNodeDiskFullest, MetricsProgramUsage)
 	correlationModes = setOf("", "failure", "latency")
 	traceSorts       = setOf("", TraceSortDurationDesc)
 )
@@ -139,6 +141,15 @@ func (w TimeWindow) SinceOr(def time.Duration) time.Duration {
 		return d
 	}
 	return def
+}
+
+// Range 从什么时候到什么时候；都没给时是到 now 为止的 def（Validate 已保证格式正确）
+func (w TimeWindow) Range(now time.Time, def time.Duration) (from, to time.Time) {
+	from, err := time.Parse(time.RFC3339Nano, w.StartTime)
+	if to, also := time.Parse(time.RFC3339Nano, w.EndTime); err == nil && also == nil {
+		return from, to
+	}
+	return now.Add(-w.SinceOr(def)), now
 }
 
 func (w TimeWindow) validate() error {

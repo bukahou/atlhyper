@@ -203,6 +203,7 @@ type MetricsQueryRepository struct {
 	GetNodeMetricsFn            func(ctx context.Context, nodeName string) (*metrics.NodeMetrics, error)
 	GetNodeMetricsSeriesFn      func(ctx context.Context, nodeName string, metric string, since time.Duration) ([]metrics.Point, error)
 	GetMetricsSummaryFn         func(ctx context.Context) (*metrics.Summary, error)
+	ProgramUsageFn              func(ctx context.Context, nodeName string, from, to time.Time) (*metrics.ProgramUsage, error)
 	GetNodeMetricsHistoryFn     func(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error)
 	GetNodeDiskFullestHistoryFn func(ctx context.Context, nodeName string, since time.Duration) ([]metrics.Point, error)
 }
@@ -240,6 +241,13 @@ func (m *MetricsQueryRepository) GetMetricsSummary(ctx context.Context) (*metric
 		return m.GetMetricsSummaryFn(ctx)
 	}
 	return nil, nil
+}
+
+func (m *MetricsQueryRepository) ProgramUsage(ctx context.Context, nodeName string, from, to time.Time) (*metrics.ProgramUsage, error) {
+	if m.ProgramUsageFn != nil {
+		return m.ProgramUsageFn(ctx, nodeName, from, to)
+	}
+	return &metrics.ProgramUsage{Lists: []metrics.ProgramList{}}, nil
 }
 
 func (m *MetricsQueryRepository) GetNodeMetricsHistory(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error) {

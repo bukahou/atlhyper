@@ -138,6 +138,7 @@ func containerSamples(t *testing.T, claims object, at time.Time, i int) []byte {
 		list = append(list, metricsOf(own, []object{gauge(metrics.MetricContainerCPU, 12.5, at, nil), gauge(metrics.MetricContainerUptime, float64(3600+15*i), at, nil),
 			sum(metrics.MetricContainerMemory, 182<<20, at, nil), sum(metrics.MetricContainerRestarts, 2, at, nil)}))
 	}
+	list = append(list, metricsOf(claims, programSamples(at)))
 	stopped := at.Add(-time.Duration(max(i-workerStops, -240)) * 15 * time.Second) // 停下来时目录变了一次，之后不再变
 	for id, changed := range map[string]time.Time{webID: at.Add(-time.Hour), workerID: stopped} {
 		own := maps.Clone(claims)
@@ -374,8 +375,58 @@ func checkScripts(t *testing.T, client sdk.ClickHouseClient) {
 	}
 }
 
+// programSamples 每个程序用了多少：整台、一个脚本、一个知道名字的容器、一个不知道的
+func programSamples(at time.Time) []object {
+	const unknownID = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+	who := func(kind metrics.ProgramKind, more ...string) map[string]any {
+		attrs := map[string]any{metrics.AttrProgramKind: string(kind)}
+		for i := 0; i < len(more); i += 2 {
+			attrs[more[i]] = more[i+1]
+		}
+		return attrs
+	}
+	script := []string{metrics.AttrProgramUnit, "cron.service", metrics.AttrProgramName, "backup.py"}
+	written := func(value float64, attrs map[string]any) object { // 15 秒里的增量
+		one := sum(metrics.MetricProgramDiskIO, value, at, attrs)
+		one["sum"].(object)["aggregationTemporality"] = 1
+		one["sum"].(object)["dataPoints"].([]object)[0]["startTimeUnixNano"] = nanos(at.Add(-15 * time.Second))
+		return one
+	}
+	return []object{
+		gauge(metrics.MetricProgramCPU, 0.5, at, who(metrics.ProgramTotal)),
+		gauge(metrics.MetricProgramCPU, 0.3, at, who(metrics.ProgramService, script...)),
+		gauge(metrics.MetricProgramCPU, 0.1, at, who(metrics.ProgramContainer, metrics.AttrContainerID, webID)),
+		gauge(metrics.MetricProgramCPU, 0.05, at, who(metrics.ProgramContainer, metrics.AttrContainerID, unknownID)),
+		sum(metrics.MetricProgramMemory, 600, at, who(metrics.ProgramTotal)),
+		written(3000, who(metrics.ProgramTotal, metrics.AttrDiskDirection, metrics.DiskWrite)),
+		written(1500, who(metrics.ProgramService, append(script, metrics.AttrDiskDirection, metrics.DiskWrite)...)),
+	}
+}
+
+func checkPrograms(t *testing.T, repo repository.MetricsQueryRepository) {
+	t.Helper()
+	for _, name := range []string{machineOnce, machineTwice} { // 送过两遍的也一样
+		usage, err := repo.ProgramUsage(context.Background(), machine.HostID(name), time.Now().Add(-time.Hour), time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := ""
+		for _, list := range usage.Lists {
+			text += fmt.Sprintf("%s %.0f:", list.Resource, list.Total[0])
+			for _, row := range list.Rows {
+				text += fmt.Sprintf(" %s%s/%s=%.0f", row.Unit, row.Container, row.Program, row.Values[0])
+			}
+			text += "\n"
+		}
+		if want := "cpu 50: cron/backup.py=30 shop-web/=10 fedcba987654/=5\nmemory 600:\ndisk 200: cron/backup.py=100\nwrite 200: cron/backup.py=100\n"; text != want || !usage.Reported || !usage.Alive {
+			t.Errorf("%s 每个程序的用量\n有 %s\n要 %s", name, text, want)
+		}
+	}
+}
+
 func sameHistory(t *testing.T, repo repository.MetricsQueryRepository) {
 	t.Helper()
+	checkPrograms(t, repo)
 	var got [2]map[string][]metrics.Point
 	for i, name := range []string{machineOnce, machineTwice} {
 		var err error

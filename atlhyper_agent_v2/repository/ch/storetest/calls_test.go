@@ -357,6 +357,9 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"NewMetricsQueryRepository.GetNodeMetricsHistory": one(func(ctx context.Context) (any, error) {
 			return anyOf(metric.GetNodeMetricsHistory(ctx, nodeName, lastHour))
 		}),
+		"NewMetricsQueryRepository.ProgramUsage": one(func(ctx context.Context) (any, error) {
+			return anyOf(metric.ProgramUsage(ctx, nodeName, time.Now().Add(-lastHour), time.Now()))
+		}),
 		"NewMetricsQueryRepository.GetNodeDiskFullestHistory": one(func(ctx context.Context) (any, error) {
 			return anyOf(metric.GetNodeDiskFullestHistory(ctx, nodeName, lastHour))
 		}),
