@@ -465,7 +465,7 @@ ACL SETUSER atlhyper on '>CHANGE_ME' resetkeys resetchannels -@all +info
 
 Redis は作らずに今のパスワードを使うこともできます。その場合は次の手順で `username` の行を除きます。
 
-2. Station のネームスペースの Secret に入れます。名前は `atlhyper-middleware` 固定です。キーは `種類.ネームスペース.名前.username` と `….password` で、種類は `postgresql`、`mysql`（MariaDB も同じ）、`redis`、名前は「ミドルウェア」ページに出ている名前です。暗号化された接続しか受け付けない場合は `….tls=true` を足します（暗号化のみで、証明書は検証しません）。
+2. Station のネームスペースの Secret に入れます。名前は `atlhyper-middleware` 固定です。キーは `<種類>.<ネームスペース>.<名前>.username` と `….password` で、種類は `postgresql`、`mysql`（MariaDB も同じ）、`redis`、名前は「ミドルウェア」ページに出ている名前です。暗号化された接続しか受け付けない場合は `….tls=true` を足します（暗号化のみで、証明書は検証しません）。
 
 ```bash
 kubectl create secret generic atlhyper-middleware -n atlhyper \

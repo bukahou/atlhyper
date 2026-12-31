@@ -21,7 +21,7 @@ type fakeMiddleware struct {
 
 func (f *fakeMiddleware) ListMiddleware(_ context.Context, clusterID string) (*model.MiddlewareList, error) {
 	f.asked = clusterID
-	list := &model.MiddlewareList{State: model.MiddlewareNone, Systems: []model.MiddlewareSystem{}}
+	list := &model.MiddlewareList{UnmatchedKeys: []string{}, State: model.MiddlewareNone, Systems: []model.MiddlewareSystem{}}
 	list.Insight = insight.OfMiddleware(list)
 	return list, f.err
 }
@@ -78,6 +78,6 @@ func TestMiddlewareSystems_HidesAddresses(t *testing.T) {
 type addressed struct{}
 
 func (addressed) ListMiddleware(context.Context, string) (*model.MiddlewareList, error) {
-	return &model.MiddlewareList{Systems: []model.MiddlewareSystem{{TracesOnly: &model.MiddlewareTracesOnly{Address: "db.example.com:4000"},
+	return &model.MiddlewareList{UnmatchedKeys: []string{}, Systems: []model.MiddlewareSystem{{TracesOnly: &model.MiddlewareTracesOnly{Address: "db.example.com:4000"},
 		Users: []model.MiddlewareUser{{Service: "checkout", Addresses: []string{"db.example.com:4000"}}}}}}, nil
 }

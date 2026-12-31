@@ -464,7 +464,7 @@ ACL SETUSER atlhyper on '>CHANGE_ME' resetkeys resetchannels -@all +info
 
 Redis 也可以不建，直接用现有的密码：下一步去掉 `username` 那一行。
 
-2. 放进 Station 那个命名空间的 Secret，名字固定是 `atlhyper-middleware`。键是 `种类.命名空间.名字.username` 与 `….password`：种类是 `postgresql`、`mysql`（MariaDB 也是）、`redis`，名字是「中间件」页上那一套的名字。它只接受加密的连接时再加一项 `….tls=true`（只加密，不核对证书）。
+2. 放进 Station 那个命名空间的 Secret，名字固定是 `atlhyper-middleware`。键是 `<种类>.<命名空间>.<名字>.username` 与 `….password`：种类是 `postgresql`、`mysql`（MariaDB 也是）、`redis`，名字是「中间件」页上那一套的名字。它只接受加密的连接时再加一项 `….tls=true`（只加密，不核对证书）。
 
 ```bash
 kubectl create secret generic atlhyper-middleware -n atlhyper \

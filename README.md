@@ -465,7 +465,7 @@ ACL SETUSER atlhyper on '>CHANGE_ME' resetkeys resetchannels -@all +info
 
 For Redis you can also use the password it already has: leave out the `username` line in the next step.
 
-2. Put it in the Secret `atlhyper-middleware` (the name is fixed) in the namespace of the Station. The keys are `kind.namespace.name.username` and `….password`: the kind is `postgresql`, `mysql` (MariaDB too) or `redis`, and the name is the one on the Middleware page. If it only accepts encrypted connections, add `….tls=true` (encrypted, but the certificate is not verified).
+2. Put it in the Secret `atlhyper-middleware` (the name is fixed) in the namespace of the Station. The keys are `<kind>.<namespace>.<name>.username` and `….password`: the kind is `postgresql`, `mysql` (MariaDB too) or `redis`, and the name is the one on the Middleware page. If it only accepts encrypted connections, add `….tls=true` (encrypted, but the certificate is not verified).
 
 ```bash
 kubectl create secret generic atlhyper-middleware -n atlhyper \
