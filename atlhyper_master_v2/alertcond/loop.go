@@ -123,8 +123,6 @@ func (s *Service) restore() error {
 	}
 	recovered := loadRecoveryStarts(ctx, s.sink, open)
 	now := s.now()
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	behind := 0
 	for _, p := range progress {
 		st, ok := stateFromProgress(p, now, open, recovered)
@@ -155,6 +153,7 @@ func (s *Service) restore() error {
 		}
 		s.states[id] = st
 	}
+	s.shown.replace(s.states)
 	log.Info("告警条件的进度已恢复", "fromProgress", fromProgress, "fromIncidents", len(s.states)-fromProgress, "progressBehindIncident", behind)
 	return nil
 }
@@ -208,7 +207,6 @@ func (s *Service) tick() {
 	var out []emit
 	var round []stepped
 	var progress []*database.AlertConditionProgress
-	s.mu.Lock()
 	for _, id := range s.inOrder(conds) {
 		c := conds[id]
 		st := s.states[id]
@@ -243,10 +241,10 @@ func (s *Service) tick() {
 	for _, id := range kept {
 		progress = append(progress, s.states[id].toProgress(id, now))
 	}
-	s.mu.Unlock()
+	s.shown.replace(s.states) // 先换再发：收到变化的人会回头问「回到线内没有」
 
-	// 落库与通知在锁外做：订阅者可能较慢。写不用这一轮的时限，也不共用一个：读探测状态等到超时会把整轮时间用完，
-	// 接着用它写就一定写不进——事件变化晚一步才进库，判断进度丢这一轮，重启后接不上
+	// 写不用这一轮的时限，也不共用一个：读探测状态等到超时会把整轮时间用完，接着用它写就一定写不进——
+	// 事件变化晚一步才进库，判断进度丢这一轮，重启后接不上
 	s.writeWithin(func(ctx context.Context) {
 		for _, e := range out {
 			s.sink.RecordExternalTransition(ctx, e.transition, e.risk)

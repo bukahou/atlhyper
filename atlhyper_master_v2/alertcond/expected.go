@@ -78,7 +78,7 @@ type stepped struct {
 	trigger *aiops.ConditionTrigger
 }
 
-// reviewExpected 全部推进完之后复查计划内的事件：同一起上又并进了别的条件的先记一笔，来源说该转的（到点没恢复……）转成正常故障（调用方持锁）
+// reviewExpected 全部推进完之后复查计划内的事件：同一起上又并进了别的条件的先记一笔，来源说该转的（到点没恢复……）转成正常故障
 func (s *Service) reviewExpected(ctx context.Context, round []stepped, now time.Time) []emit {
 	if s.expected == nil {
 		return nil
