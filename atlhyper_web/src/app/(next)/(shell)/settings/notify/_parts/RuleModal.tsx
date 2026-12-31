@@ -9,12 +9,14 @@ import { clusterListQuery } from "@/queries/session";
 import { RULE_TIMING_FIELDS, ruleBodyFromDraft, ruleDraftFrom, ruleDraftProblems } from "@/lib/notify-rule-input";
 import { NOTIFY_POLICY_RANGES } from "@/lib/notify-policy-input";
 import { notifyFailureText } from "@/lib/notify-failure";
+import { notFetched } from "@/lib/view-error";
 import { NOTIFY_ALERT_SOURCES, NOTIFY_SEVERITIES, type NotifyRule } from "@/types/notify";
 import { fill } from "@/ui/format/template";
 import { Chip, Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 import { ListInput } from "@/ui/primitives/ListInput";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -67,6 +69,7 @@ export function RuleModal({ editing, onClose }: { editing: NotifyRule | null; on
             <Chip key={c.clusterId} on={draft.clusterIds.includes(c.clusterId)} onClick={() => setDraft({ ...draft, clusterIds: toggle(draft.clusterIds, c.clusterId) })}>{c.clusterId}</Chip>
           ))}
         </div>
+        {notFetched(clusters) && <LoadFailed query={clusters} line what={t.ui.states.connection.clusterUnknown} />}
         <ListInput label={n.rules.clusters} values={draft.clusterIds.filter((id) => !(clusters.data ?? []).some((c) => c.clusterId === id))} onChange={(extra) => setDraft({ ...draft, clusterIds: [...draft.clusterIds.filter((id) => (clusters.data ?? []).some((c) => c.clusterId === id)), ...extra] })} placeholder={n.rules.addClusterPlaceholder} invalidText={n.receivers.tagInputInvalidFormat} duplicateText={n.receivers.tagInputDuplicate} />
         <small>{n.rules.clustersHint}</small>
       </div>
@@ -76,6 +79,7 @@ export function RuleModal({ editing, onClose }: { editing: NotifyRule | null; on
             <Chip key={r.id} on={draft.receiverIds.includes(r.id)} onClick={() => setDraft({ ...draft, receiverIds: toggle(draft.receiverIds, r.id) })}>{r.name}</Chip>
           ))}
         </div>
+        {notFetched(receivers) && <LoadFailed query={receivers} line what={t.ui.states.notFetched.receivers} />}
       </Field>
       <div className="field">
         <span>{n.rules.timing}</span>

@@ -6,9 +6,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { scopeText } from "@/lib/maintenance/window-text";
 import type { MaintenanceDraft } from "@/lib/maintenance/window-form";
+import { notFetched } from "@/lib/view-error";
 import { clusterListQuery } from "@/queries/session";
 import { Btn } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 import { FormGroup } from "./FormGroup";
 
 const EVERYTHING = { clusterId: "", namespace: "", subject: "" };
@@ -19,7 +21,8 @@ export function WindowScopeFields({ draft, onChange }: { draft: MaintenanceDraft
   const n = t.notifications.silences;
   const limited = draft.clusterId !== "" || draft.namespace.trim() !== "" || draft.subject.trim() !== "";
   const [open, setOpen] = useState(limited);
-  const listed = (useQuery(clusterListQuery()).data ?? []).map((c) => c.clusterId);
+  const list = useQuery(clusterListQuery());
+  const listed = (list.data ?? []).map((c) => c.clusterId);
   // 已经存下的集群不在列表里（下线了）时也要列出来，否则一保存就换成了别的
   const clusters = draft.clusterId === "" || listed.includes(draft.clusterId) ? listed : [draft.clusterId, ...listed];
   const toggle = () => {
@@ -42,6 +45,7 @@ export function WindowScopeFields({ draft, onChange }: { draft: MaintenanceDraft
                 <option value="">{n.allClusters}</option>
                 {clusters.map((id) => <option key={id} value={id}>{id}</option>)}
               </select>
+              {notFetched(list) && <LoadFailed query={list} line what={t.ui.states.connection.clusterUnknown} />}
             </Field>
             <Field label={n.namespace}>
               <input className="input" value={draft.namespace} placeholder={n.namespacePlaceholder} onChange={(e) => onChange({ namespace: e.target.value })} />

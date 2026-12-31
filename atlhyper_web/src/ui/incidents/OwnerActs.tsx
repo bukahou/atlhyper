@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import type { Incident } from "@/api/aiops";
 import type { IncidentOwnerAction } from "@/types/incident-view";
 import { useI18n } from "@/i18n/context";
+import { notFetched } from "@/lib/view-error";
 import { assignableQuery, incidentOwnerMutation } from "@/queries/aiops";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -21,6 +22,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 import { LockedAction } from "@/ui/states/Locked";
 import { durationLabel } from "@/ui/incidents/format";
 import { recoveredText } from "@/ui/incidents/owner-text";
@@ -110,6 +112,7 @@ export function OwnerActs({
                 </option>
               ))}
             </select>
+            {notFetched(people) && <LoadFailed query={people} line what={t.ui.states.notFetched.people} />}
           </Field>
           <Field label={s.handoffNote}>
             <textarea className="input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-label={s.handoffNote} />

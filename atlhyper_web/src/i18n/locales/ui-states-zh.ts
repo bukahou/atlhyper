@@ -24,6 +24,14 @@ export const statesZh = {
     reloaded: "AtlHyper 更新了，页面已经自动刷新",
   },
   optionsFailed: "{all}（别的选项没取到）",
+  // 附在一块里的一行、弹窗里的选项没取到时，写明是哪一样
+  notFetched: {
+    checks: "各集群的环境体检没取到",
+    plans: "有没有方案在等你，这次没取到",
+    receivers: "接收人没取到",
+    errors: "最近的错误没取到",
+    people: "可选的人没取到",
+  },
   refreshFailed: "刷新失败，显示的是 {time} 取到的数据",
   noMatch: "按现在的筛选一条都没有。",
   clearFilters: "清除筛选",

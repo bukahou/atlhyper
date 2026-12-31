@@ -13,7 +13,7 @@ export function EnvironmentLine({ check }: { check: EnvironmentCluster | undefin
   const { say } = useEnvironmentText();
   const router = useRouter();
   const setCurrent = useClusterStore((st) => st.setCurrentCluster);
-  if (!check) return null; // 还没取到，或这个集群从来没有报上来过（卡片上面那句已经说了）
+  if (!check) return null; // 还在取、没取到（清单上面写一句），或这个集群从来没有报上来过（卡片上面那句已经说了）
   const open = () => {
     setCurrent(check.clusterId);
     router.push(paths.environment());
