@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -116,5 +117,40 @@ func TestEnvironmentGroups(t *testing.T) {
 	want := "[{production [ prod] 2 0} {dev [dev development] 2 0} {next [next] 1 0}]"
 	if fmt.Sprint(got) != want {
 		t.Errorf("环境 %v\nwant %s", got, want)
+	}
+}
+
+// 开发里有链路、正式里只有日志的同一个服务：正式里的那个也是短名字、同一种颜色；哪里都没有链路的仍是灰的
+func TestDirectory_LogsOnlyHere(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}
+	app := func(k8sNamespace, name, env string) apm.APMService {
+		return apm.APMService{Namespace: "shop", Name: name, Environment: env, K8sNamespace: k8sNamespace, RPS: 1}
+	}
+	snap.OTel.APMServices = []apm.APMService{app("shop", "shop-gateway", "production"), app("shop-dev", "shop-gateway", "dev"), app("shop-dev", "shop-admin", "dev")}
+	for _, name := range []string{"shop-gateway", "shop-admin", "shop-docs"} {
+		s := cluster.Service{Selector: map[string]string{"app": name}}
+		s.Summary.Namespace, s.Summary.Name = "shop", name
+		snap.Services = append(snap.Services, s)
+	}
+	worker := cluster.Deployment{}
+	worker.Summary.Namespace, worker.Summary.Name = "shop", "shop-worker" // 没有 K8s Service，日志是从它的输出里收的
+	gateway := cluster.Deployment{}
+	gateway.Summary.Namespace, gateway.Summary.Name = "shop", "shop-gateway"
+	snap.Deployments = []cluster.Deployment{worker, gateway}
+	colors := map[ColorKey]int{{"shop", "shop-gateway"}: 1, {"shop", "shop-admin"}: 4}
+	got := map[string]int{}
+	for _, v := range Directory(snap, colors).Services {
+		got[v.Name+" "+what(v)]++
+		if want := map[string]int{"gateway": 1, "admin": 4}[v.Short]; v.Color != want {
+			t.Errorf("%s 是第 %d 种颜色，应为 %d", what(v), v.Color, want)
+		}
+	}
+	for _, want := range []string{"shop-admin shop/admin@dev", "shop-admin shop/admin@production", "shop-docs shop/docs@production", "shop-worker shop/worker@production"} {
+		if got[want] != 1 {
+			t.Errorf("没有（或不止一个）%s：%v", want, got)
+		}
+	}
+	if len(got) != 6 {
+		t.Errorf("同一个服务只列一次：%v", got)
 	}
 }

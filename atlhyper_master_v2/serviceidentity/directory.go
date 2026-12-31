@@ -60,7 +60,8 @@ func Identities(all []Seen, colors map[ColorKey]int) []model.ServiceIdentityView
 			Namespace: n.Namespace, Name: n.Name, Environment: n.Environment, App: n.app.name, Outside: n.app.outside, Short: short,
 			EnvGroup: groupOf(n.Seen), Unlabeled: n.Traced && n.Environment == "",
 		}
-		if n.Traced && len(bases[n.app]) > 1 {
+		// 别的环境里有链路数据的同一个服务，在这里只有日志时也是同一种颜色
+		if len(bases[n.app]) > 1 && slices.Contains(bases[n.app], n.base) {
 			out[i].Color = colors[n.colorKey()]
 		}
 	}
@@ -155,7 +156,7 @@ func EnvironmentGroups(all []Seen) []model.EnvironmentGroupView {
 	return out
 }
 
-// Directory 一个集群的服务清单（K8s Service 也在里面：没有链路数据的、在链路里另有名字的）与环境
+// Directory 一个集群的服务清单（没有链路数据的也在里面：K8s Service、没有 Service 的工作负载 —— 日志页上会见到它们）与环境
 func Directory(snap *cluster.ClusterSnapshot, colors map[ColorKey]int) *model.ServiceDirectoryView {
 	out := &model.ServiceDirectoryView{Services: []model.ServiceIdentityView{}, Environments: []model.EnvironmentGroupView{}, Production: apm.EnvGroupProduction}
 	if snap == nil {
@@ -163,6 +164,7 @@ func Directory(snap *cluster.ClusterSnapshot, colors map[ColorKey]int) *model.Se
 	}
 	traced := SeenIn(snap)
 	untraced, alias := k8sServices(snap, traced)
+	untraced = append(untraced, workloadsWithoutService(snap, traced, untraced)...)
 	out.Environments = EnvironmentGroups(traced)
 	out.Services = append(out.Services, Identities(append(slices.Clone(traced), untraced...), colors)...)
 	for i, s := range untraced {
