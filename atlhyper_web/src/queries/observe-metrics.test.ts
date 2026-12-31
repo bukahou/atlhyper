@@ -30,11 +30,10 @@ describe("nodeMetricsHistoryQuery", () => {
   });
 
   it("按节点与小时数取数，把取消信号交给 api 层", async () => {
-    const history = { cpu: [] };
-    nodeMetrics.getNodeMetricsHistory.mockResolvedValue({ data: history });
+    const history = { series: { cpu: [] }, nicDrops: [], stored: null };
+    nodeMetrics.getNodeMetricsHistory.mockResolvedValue(history);
 
-    // 曲线与「主磁盘的读写取不到」的原因（后端按快照判）一起给
-    expect(await new QueryClient().fetchQuery(nodeMetricsHistoryQuery("c1", "node-1", { hours: 6 }))).toEqual({ series: history });
+    expect(await new QueryClient().fetchQuery(nodeMetricsHistoryQuery("c1", "node-1", { hours: 6 }))).toEqual(history);
 
     const [clusterId, nodeName, span, signal] = nodeMetrics.getNodeMetricsHistory.mock.calls[0];
     expect([clusterId, nodeName, span]).toEqual(["c1", "node-1", { hours: 6 }]);

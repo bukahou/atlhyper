@@ -7,7 +7,7 @@ import {
   updateAllMachinePrograms, updateMachine, updateMachineProgram,
   type Machine, type MachineAddInput, type MachineIssued, type MachineItemQuietInput, type MachineLogPage, type MachineLogQuery, type MachineUpdateInput,
 } from "@/api/machines";
-import type { ChartSpan } from "@/api/node-metrics";
+import type { HistorySpan } from "@/api/node-metrics";
 import { withFields } from "@/lib/unreadable";
 import { infraKeys, machineKeys } from "./keys";
 import { REFRESH } from "./refresh";
@@ -35,7 +35,7 @@ export function machineQuery(id: string) {
 }
 
 /** 一台这一段的曲线（与节点的同一个样子） */
-export function machineHistoryQuery(id: string, span: ChartSpan) {
+export function machineHistoryQuery(id: string, span: HistorySpan) {
   return queryOptions({
     queryKey: machineKeys.history(id, span),
     queryFn: ({ signal }) => getMachineHistory(id, span, signal),

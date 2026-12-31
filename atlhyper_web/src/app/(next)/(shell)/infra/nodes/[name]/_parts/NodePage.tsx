@@ -13,10 +13,11 @@ import { nodeDetailQuery } from "@/queries/infra";
 import { nodeProgramsQuery } from "@/queries/machine-programs";
 import { insightQuery } from "@/queries/insight";
 import { nodeMetricsHistoryQuery } from "@/queries/observe-metrics";
-import { SharedMoment } from "@/ui/charts/shared-moment";
-import { usePageRange } from "@/ui/hooks/usePageRange";
+import { useLongPageRange } from "@/ui/hooks/usePageRange";
+import { isLongPreset, withinWeek } from "@/ui/hooks/useUiRange";
 import { toPoints } from "@/ui/infra/chart-series";
-import { chartSpan } from "@/ui/infra/chart-span";
+import { chartSpan, historySpan } from "@/ui/infra/chart-span";
+import { ChartsWithUsage } from "@/ui/infra/ChartsWithUsage";
 import { MachineCharts } from "@/ui/infra/MachineCharts";
 import { MachineDisks } from "@/ui/infra/MachineDisks";
 import { MachineGauges } from "@/ui/infra/MachineGauges";
@@ -39,13 +40,15 @@ export function NodePage() {
   const name = decodeURIComponent(useParams<{ name: string }>().name ?? "");
   useCrumbs([{ label: t.ui.shell.nav.infra, href: paths.infra() }, { label: name }]);
   const { clusterId } = useCurrentCluster();
-  const { range, fixed } = usePageRange();
-  const span = chartSpan(range);
-  const now = range.kind === "preset"; // 仪表写的是现在：看过去的一段时，里面不画那一段的小曲线
+  const { range, fixed } = useLongPageRange();
+  const long = isLongPreset(range);
+  const now = range.kind === "preset" && !long; // 仪表写的是现在：看过去的一段、按天的历史时，里面不画那一段的小曲线
   const detail = useQuery(nodeDetailQuery(clusterId, name));
   const insight = useQuery(insightQuery("node", clusterId, name));
-  const history = useQuery(nodeMetricsHistoryQuery(clusterId, name, span));
-  const programs = useQuery(nodeProgramsQuery(clusterId, name, span, useCan()("programs.read")));
+  const history = useQuery(nodeMetricsHistoryQuery(clusterId, name, historySpan(range)));
+  const stored = Boolean(history.data?.stored);
+  // 存着的那一段里没有谁在用：自己选的不去取，90 天、1 年取最近 7 天
+  const programs = useQuery(nodeProgramsQuery(clusterId, name, chartSpan(withinWeek(range)), useCan()("programs.read") && !(stored && range.kind === "custom")));
 
   if (detail.isError && !detail.data) {
     // 只有 404 才是「找不到这个节点」；其它错误按错误码说原因并给「重试」（与各块的出错同一个样子）
@@ -74,10 +77,11 @@ export function NodePage() {
       <InsightLine query={insight} />
       {detail.data && <MachineGauges gauges={detail.data.gauges} points={(key) => (now ? toPoints(history.data?.series[key]) : [])} nic={detail.data.node.nic} />}
       <MachineDisks volumes={detail.data?.node.volumes} health={detail.data?.node.health} />
-      <SharedMoment hold>
-        <MachineCharts history={history} baselines={detail.data?.baselines} absent={detail.data?.gauges.absent} />
-        <WhoUses query={programs} node />
-      </SharedMoment>
+      <ChartsWithUsage
+        range={range} stored={stored}
+        charts={<MachineCharts history={history} baselines={detail.data?.baselines} absent={detail.data?.gauges.absent} />}
+        usage={(note) => <WhoUses query={programs} node note={note} />}
+      />
       <NodePodsCard clusterId={clusterId} name={name} counts={detail.data?.node} />
       <NodeSystemCard query={detail} />
     </main>

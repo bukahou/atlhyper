@@ -25,6 +25,7 @@
 .plot .lg .wrapc{white-space:normal} @media(max-width:640px){.plot .lg span{white-space:normal}} .plot-say{font-size:12.5px;line-height:1.5;padding:0 13px 4px} .plot-say:last-child{padding-bottom:9px}
 .plot .chart{margin-top:auto} .plot svg{touch-action:pan-y}
 .ar{fill:var(--m);opacity:.62} .ar-top{fill:none;stroke:var(--m);stroke-width:1.5} .ar-line{fill:none;stroke:var(--fg2);stroke-width:1.2;stroke-dasharray:4 3;opacity:.8}
+.hs-band{fill:var(--m);opacity:.22} .hs-blank{fill:var(--fg2);opacity:.06} .m-load{--m:var(--svc-6)} .plot .lg .band-key i{opacity:.35} .plot .lg .hs-said{display:inline-flex;flex-wrap:wrap;gap:0 4px;white-space:normal}
 .lay-cpuUser{--m:var(--svc-1)} .lay-cpuSystem{--m:var(--svc-7)} .lay-cpuIOWait{--m:var(--svc-2)} .lay-cpuOther{--m:var(--svc-0)}
 .lay-netRx{--m:var(--svc-3)} .lay-netTx{--m:var(--svc-1)} .lay-diskRead{--m:var(--svc-7)} .lay-diskWrite{--m:var(--svc-2)}
 .ar-t{font:400 11px var(--f-mono);fill:var(--fg2);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-opacity:.65;pointer-events:none}

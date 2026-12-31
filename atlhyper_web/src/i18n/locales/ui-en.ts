@@ -27,6 +27,7 @@ import { popsEn } from "./ui-pops-en";
 import { profilesEn } from "./ui-profiles-en";
 import { servicesEn } from "./ui-services-en";
 import { identityEn } from "./ui-identity-en";
+import { historyEn } from "./ui-history-en";
 import { shellEn } from "./ui-shell-en";
 import { statesEn } from "./ui-states-en";
 import { tracesEn } from "./ui-traces-en";
@@ -75,6 +76,7 @@ export const uiEn: UiTranslations = {
   releaseAfter: releaseAfterEn,
   states: statesEn,
   shell: shellEn,
+  history: historyEn,
   identity: identityEn,
   pops: popsEn,
   palette: paletteEn,

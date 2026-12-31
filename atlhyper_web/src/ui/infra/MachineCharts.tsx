@@ -3,11 +3,12 @@
 /**
  * 一台机器的几张叠加面积图：CPU 用在哪、内存、网络收发、磁盘读写、温度、内存压力、系统盘用了多少。集群里的节点与不在 K8s 里的机器同一套，
  * 历史由各自的页取了给进来，时间范围跟着这一页的。指着哪一刻，几张图与标题里的数一起看那一刻；这一段没有数的不占一格。
+ * 起点早于 8 天的一段由主控存着的给，另有一套画法（StoredCharts）。
  */
 import { useMemo } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { NicDropMark } from "@/api/node-metrics";
-import type { NodeChartBaseline, Point } from "@/types/node-metrics";
+import type { HardwareHistory, NicDropMark } from "@/api/node-metrics";
+import type { NodeChartBaseline } from "@/types/node-metrics";
 import { useI18n } from "@/i18n/context";
 import { AreaChart } from "@/ui/charts/AreaChart";
 import { valueAt } from "@/ui/charts/area";
@@ -20,21 +21,16 @@ import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { StaleMark } from "@/ui/states/Stale";
 import { chartSeries, type ChartKey, type ChartSeries } from "./chart-series";
 import type { NodeGauges } from "./gauge-text";
+import { StoredCharts } from "./StoredCharts";
 import { Tile, Tiles } from "./Tile";
 import { bitsRate, bytesRate, celsius, figureText, percent, type Figure } from "./units";
-
-/** 一段历史：各条曲线、网卡断开过的时刻 */
-export interface NodeHistory {
-  series: Record<string, Point[]>;
-  nicDrops: NicDropMark[];
-}
 
 const PERCENT = { format: percent, yMax: 100 };
 const DRAW: Record<ChartKey, { format: (v: number) => Figure; yMax?: number; scale?: "binary" }> = {
   cpu: PERCENT, memory: PERCENT, memPressure: PERCENT, disk: PERCENT, temp: { format: celsius }, network: { format: bitsRate }, diskIO: { format: bytesRate, scale: "binary" },
 };
 
-export function MachineCharts({ history, baselines, absent, lacks = [] }: { history: UseQueryResult<NodeHistory>; baselines?: NodeChartBaseline[]; absent?: NodeGauges["absent"]; /** 这种系统上没有的，页面另说 */ lacks?: string[] }) {
+export function MachineCharts({ history, baselines, absent, lacks = [] }: { history: UseQueryResult<HardwareHistory>; baselines?: NodeChartBaseline[]; absent?: NodeGauges["absent"]; /** 这种系统上没有的，页面另说 */ lacks?: string[] }) {
   const { t } = useI18n();
   const s = t.ui.infra.node.charts;
   const noTelemetry = useNoTelemetry();
@@ -43,9 +39,11 @@ export function MachineCharts({ history, baselines, absent, lacks = [] }: { hist
   const loaded = history.data !== undefined && !history.isError;
   const shown = loaded ? charts.filter((c) => c.total.length > 1) : charts;
   const none = loaded ? charts.filter((c) => c.total.length <= 1 && !lacks.includes(c.key) && !absent?.some((a) => a.key === c.key)) : []; // 仪表那里说过取不到的不再说
-  if (noTelemetry || history.isError || shown.length === 0) {
+  const stored = loaded ? history.data?.stored : null;
+  if (noTelemetry || history.isError || (shown.length === 0 && !stored)) {
     return <Card className="c12">{noTelemetry ? <NoTelemetry /> : history.isError ? <LoadFailed query={history} /> : <Empty>{s.empty}</Empty>}</Card>;
   }
+  if (stored) return <StoredCharts history={stored} drops={history.data?.nicDrops ?? []} />;
   const learning = baselines?.find((b) => b.chart === "memPressure" && b.learning);
   return (
     <div className="c12 mg">

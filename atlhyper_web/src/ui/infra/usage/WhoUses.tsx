@@ -39,9 +39,11 @@ interface Props {
   /** 外面的机器关着时，在哪里打开 */
   turnOn?: ReactNode;
   mac?: boolean;
+  /** 写在标题旁边的一句（如只留 7 天） */
+  note?: string;
 }
 
-export function WhoUses({ query, node = false, turnOn, mac = false }: Props) {
+export function WhoUses({ query, node = false, turnOn, mac = false, note }: Props) {
   const { t } = useI18n();
   const s = t.ui.whoUses;
   const can = useCan()("programs.read");
@@ -55,10 +57,10 @@ export function WhoUses({ query, node = false, turnOn, mac = false }: Props) {
     const action = old ? <Btn small href={paths.settings("clusters")}>{s.update}</Btn> : data.state === "off" && turnOn;
     return <Card className="c12"><PlainLine title={s.title} action={action}>{why}</PlainLine></Card>;
   }
-  return <Usage data={data} mac={mac} />;
+  return <Usage data={data} mac={mac} note={note} />;
 }
 
-function Usage({ data, mac }: { data: MachinePrograms; mac: boolean }) {
+function Usage({ data, mac, note }: { data: MachinePrograms; mac: boolean; note?: string }) {
   const { t } = useI18n();
   const s = t.ui.whoUses;
   const { at, hold } = useMoment();
@@ -80,6 +82,7 @@ function Usage({ data, mac }: { data: MachinePrograms; mac: boolean }) {
     <div className="c12 mg use">
       <header className="use-hd">
         <h2>{s.title}</h2>
+        {note && <span>{note}</span>}
         <span aria-live="polite">{when}</span>
         {at !== null && hold && <button type="button" className="ed-link" onClick={() => hold(null)}>{whole ? s.backAverage : s.backNow}</button>}
       </header>
