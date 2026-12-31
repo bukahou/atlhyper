@@ -237,7 +237,7 @@ func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.
 // 照样读到结束标记（拿到用量）再按出错收尾，这一轮的工具调用一个都不交出。停止原因认不出时为空（带工具调用时读流按中断算）
 func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.Chunk) {
 	scanner := bufio.NewScanner(body)
-
+	scanner.Buffer(make([]byte, 0, 64*1024), 512*1024) // 自己部署的兼容服务可能把整份工具参数放在一行，缺省上限 64 KB 装不下
 	toolCalls := make(map[int]*llm.ToolCall)
 	var lastUsage *llm.Usage
 	var finish llm.FinishReason

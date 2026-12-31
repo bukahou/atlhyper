@@ -16,7 +16,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/actions/watch.go":                       313,
 	"atlhyper_master_v2/ai/llm/anthropic/convert.go":            427,
 	"atlhyper_master_v2/ai/llm/gemini/client.go":                432,
-	"atlhyper_master_v2/ai/llm/llmtest/contract.go":             349,
+	"atlhyper_master_v2/ai/llm/llmtest/contract.go":             336,
 	"atlhyper_master_v2/ai/llm/ollama/client.go":                350,
 	"atlhyper_master_v2/ai/llm/openai/client.go":                446,
 	"atlhyper_master_v2/ai/toolkit/toolkit.go":                  394,

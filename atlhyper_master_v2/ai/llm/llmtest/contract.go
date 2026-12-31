@@ -25,6 +25,7 @@ func RunContract(t *testing.T, a Adapter) {
 	t.Run("文本_分段按序到达并以完成收尾", func(t *testing.T) { checkTextReply(t, a) })
 	t.Run("工具调用_参数分多段到达", func(t *testing.T) { checkFragmentedToolCall(t, a) })
 	t.Run("工具调用_参数一次到达", func(t *testing.T) { checkWholeToolCall(t, a) })
+	t.Run("工具调用_一行很长", func(t *testing.T) { checkLongToolCall(t, a) })
 	t.Run("工具调用_自己编的ID不重复", func(t *testing.T) { checkGeneratedCallIDs(t, a) })
 	t.Run("HTTP401_认证类", func(t *testing.T) { checkHTTPError(t, a, http.StatusUnauthorized, llm.ErrKindAuth) })
 	t.Run("HTTP429_限流类", func(t *testing.T) { checkHTTPError(t, a, http.StatusTooManyRequests, llm.ErrKindRateLimited) })
@@ -63,20 +64,6 @@ func checkFragmentedToolCall(t *testing.T, a Adapter) {
 		},
 		Finished: true,
 		Usage:    llm.Usage{InputTokens: 230, OutputTokens: 31},
-	}
-	checkCompleted(t, a, reply)
-}
-
-// 2b. 工具参数一次到达（没有文字）
-func checkWholeToolCall(t *testing.T, a Adapter) {
-	reply := Reply{
-		ToolCall: &ToolCallReply{
-			ID:           "call_contract_02",
-			Name:         "get_events",
-			ArgFragments: []string{`{"namespace":"kube-system","limit":20}`},
-		},
-		Finished: true,
-		Usage:    llm.Usage{InputTokens: 260, OutputTokens: 12},
 	}
 	checkCompleted(t, a, reply)
 }
