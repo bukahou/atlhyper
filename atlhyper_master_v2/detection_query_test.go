@@ -94,6 +94,7 @@ func (w *sceneWorld) query(now time.Time) *cluster.OTelSnapshot {
 	}
 	for _, n := range w.nodes {
 		if n.lostAt.IsZero() && !n.blind {
+			defer n.addDataDisks(out, len(out.MetricsNodes), now)
 			out.MetricsNodes = append(out.MetricsNodes, metrics.NodeMetrics{NodeName: n.name, Timestamp: now, PSI: metrics.NodePSI{CPUSomePct: math.Pow(n.cpu/100, 3) * 30, IOSomePct: 0.5 + 0.3*w.rng.Float64()},
 				Disks: []metrics.NodeDisk{{Device: "/dev/sda2", MountPoint: "/", UsagePct: cmp.Or(n.disk, map[bool]float64{true: 96, false: 48 + now.Sub(w.born).Hours()*0.002}[n.fullDisk]), WriteIOPS: 20, AwaitWriteMs: 0.4 + 0.2*w.rng.Float64()}}})
 		}
