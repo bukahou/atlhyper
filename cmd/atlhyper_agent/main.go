@@ -6,6 +6,8 @@
 //	atlhyper-agent update [--remote-updates | --no-remote-updates]  人在那样的机器上用 root 跑：从主控拿安装脚本，核对过签名再跑，见 atlhyper_agent/reinstall
 //	atlhyper-agent named-files  安装脚本用 root 跑：标准输入一行一条要读的日志文件，写出准许读哪些的名单，见 atlhyper_agent/namedfiles
 //	atlhyper-agent [machine] can-read <路径>...  关进与跑起来时一样的样子里，说这几个路径读不读得到；环境变量也要一样
+//	atlhyper-agent disks  外面的机器上：问每块盘的健康，写成一个文件就退出，要 root，由 systemd 的定时器每小时起一次，见 atlhyper_agent/diskhealth
+//	atlhyper-agent node-disks  同样的事，在集群的节点上：一个要特权的容器，每小时一遍
 //	atlhyper-agent version  是哪一版
 //
 // 和 atlhyper_agent_v2 不是一回事：那是 Station 的壳。
@@ -21,6 +23,7 @@ import (
 	"syscall"
 
 	agent "AtlHyper/atlhyper_agent"
+	"AtlHyper/atlhyper_agent/diskhealth"
 	"AtlHyper/atlhyper_agent/namedfiles"
 	"AtlHyper/atlhyper_agent/outside"
 	"AtlHyper/atlhyper_agent/reinstall"
@@ -52,10 +55,14 @@ func main() {
 		os.Exit(runInstallScript(args[1:]))
 	case len(args) == 1 && args[0] == "named-files":
 		err = drawNamedFiles()
+	case len(args) == 1 && args[0] == "disks":
+		err = diskhealth.Run()
+	case len(args) == 1 && args[0] == "node-disks":
+		err = keepReadingDisks()
 	case len(args) == 1 && args[0] == "version":
 		fmt.Println(buildinfo.Version())
 	default:
-		fmt.Fprintf(os.Stderr, "不认识的参数 %q：只有 machine、can-read、replace、update、named-files 与 version，配置都来自环境变量\n", args)
+		fmt.Fprintf(os.Stderr, "不认识的参数 %q：只有 machine、can-read、replace、update、named-files、disks、node-disks 与 version，配置都来自环境变量\n", args)
 		os.Exit(2)
 	}
 	if err != nil {
@@ -74,6 +81,12 @@ func runInstallScript(args []string) int {
 		return 1
 	}
 	return code
+}
+
+func keepReadingDisks() error {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	return diskhealth.KeepOnNode(ctx)
 }
 
 func drawNamedFiles() error {

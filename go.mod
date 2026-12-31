@@ -5,6 +5,7 @@ go 1.26.12
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.45.0
 	github.com/alecthomas/kingpin/v2 v2.4.0
+	github.com/anatol/smart.go v0.0.0-20261201170436-8da543c15c33
 	github.com/anthropics/anthropic-sdk-go/v2 v2.11.0
 	github.com/aws/aws-sdk-go-v2 v1.47.3
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.22
