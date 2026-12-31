@@ -3,10 +3,11 @@
 /**
  * 堆叠柱图（日志每分钟的条数这类）：底部是时间，悬停一根柱显示那一刻各层的数。
  * 层的颜色由调用方给（CSS 变量），数的写法也由调用方给。给了 onPick 时柱子可点，picked 那一根突出显示。
+ * missing 为真的几格没有数（不是 0）：压一层灰，不能点，左右键跳过。
  */
 import { useState } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
-import { barsGeometry } from "./bars";
+import { barsGeometry, nextBar } from "./bars";
 import { useMeasuredWidth } from "./useMeasuredWidth";
 
 export interface BarLayer {
@@ -15,7 +16,7 @@ export interface BarLayer {
   color: string;
 }
 
-export function StackedBars({ points, layers, times, label, empty, format, tickLabel, height = 120, picked, onPick }: { points: Record<string, number>[]; layers: BarLayer[]; times: string[]; label: string; empty: React.ReactNode; format: (v: number) => string; /** 底部刻度的写法；不给时按时刻（时:分，跨天时带月-日） */ tickLabel?: (time: string) => string; /** 柱区的高（默认 120） */ height?: number; picked?: number | null; onPick?: (i: number) => void }) {
+export function StackedBars({ points, layers, times, label, empty, format, tickLabel, height = 120, picked, onPick, missing }: { points: Record<string, number>[]; layers: BarLayer[]; times: string[]; label: string; empty: React.ReactNode; format: (v: number) => string; /** 底部刻度的写法；不给时按时刻（时:分，跨天时带月-日） */ tickLabel?: (time: string) => string; /** 柱区的高（默认 120） */ height?: number; picked?: number | null; onPick?: (i: number) => void; missing?: { at: boolean[]; text: string } }) {
   const [hover, setHover] = useState<number | null>(null);
   const [box, width] = useMeasuredWidth();
   const H = height;
@@ -39,13 +40,15 @@ export function StackedBars({ points, layers, times, label, empty, format, tickL
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!onPick || !step) return;
     e.preventDefault();
-    onPick(picked == null ? (step > 0 ? 0 : points.length - 1) : Math.min(points.length - 1, Math.max(0, picked + step)));
+    const next = nextBar(points.length, picked ?? null, step, missing?.at);
+    if (next !== null) onPick(next);
   };
   return (
     <div className="chart" ref={box} style={{ position: "relative", height: H + 18 }} onMouseLeave={() => setHover(null)}>
       <svg width={width} height={H + 18} role="img" aria-label={label} tabIndex={onPick ? 0 : undefined} onKeyDown={onPick && onKeyDown}>
         {g.bars.map((b, i) => (
-          <g key={i} onMouseEnter={() => setHover(i)} onClick={onPick ? () => onPick(i) : undefined} style={onPick ? { cursor: "pointer" } : undefined}>
+          <g key={i} onMouseEnter={() => setHover(i)} onClick={onPick && !missing?.at[i] ? () => onPick(i) : undefined} style={onPick && !missing?.at[i] ? { cursor: "pointer" } : undefined}>
+            {missing?.at[i] && <rect className="hs-blank" x={(i * width) / points.length} y={0} width={width / points.length} height={H} />}
             <rect x={b.x - 1} y={0} width={b.w + 2} height={H} fill={picked === i ? "var(--fg4)" : "transparent"} opacity={picked === i ? 0.18 : 1} />
             {b.segs.map((s) => (
               <rect key={s.key} x={b.x} y={s.y} width={b.w} height={Math.max(0.5, s.h)} rx={1.5} style={{ fill: color.get(s.key), opacity: lit === null || lit === i ? 1 : 0.55 }} />
@@ -61,7 +64,7 @@ export function StackedBars({ points, layers, times, label, empty, format, tickL
       {h && hover !== null && (
         <div className="tt" style={{ position: "absolute", top: 4, left: `${Math.min(80, (hover / points.length) * 100)}%` }}>
           <b>{tick(hover)}</b>
-          {layers.map((l) => (
+          {missing?.at[hover] ? <span>{missing.text}</span> : layers.map((l) => (
             <span key={l.key}>
               {l.label}
               <em>{format(h[l.key] ?? 0)}</em>

@@ -29,14 +29,15 @@ function threeTicks(g: TimeChartGeometry): { t: number; x: number }[] {
  * refLine：一条虚线参考线（如上限、目标），标签写在线的右端上方。
  * extra：附加的细线（如 P50 / P99），与主线同一纵轴、同一时间点；悬停时一起显示
  * span：所看的那一段时间，横轴照它画；主控刚启动只有几秒数据时，四个刻度才不会是同一个时刻
+ * breakMs：相邻两点隔得比它还久时断开（中间没有数的那几天）
  * band：平时的范围（后端按基线算好的上下沿），画成一条横带，标签写在带的右端上方
  */
 
-export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [], mergedMark, scale, span, callout }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[]; mergedMark?: MergedMarkText; scale?: AxisScale; span?: TimeSpan; callout?: { t: number; v: number; text: string } }) {
+export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [], mergedMark, scale, span, breakMs, callout }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[]; mergedMark?: MergedMarkText; scale?: AxisScale; span?: TimeSpan; breakMs?: number; callout?: { t: number; v: number; text: string } }) {
   const [box, width] = useMeasuredWidth();
   const [hover, setHover] = useState<number | null>(null);
   const gid = useId();
-  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points), band, scale, span);
+  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points), band, scale, span, breakMs);
   // 跨天的范围（如 7 天）刻度与提示带日期
   const withDate = seriesCrossesDays([...(span ? [span.from, span.to] : []), ...points.map((p) => p.t)].sort((a, b) => a - b));
   const clock = (t: number) => clockText(t, withDate);

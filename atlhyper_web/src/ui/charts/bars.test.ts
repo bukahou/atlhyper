@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barsGeometry } from "./bars";
+import { barsGeometry, nextBar } from "./bars";
 
 describe("barsGeometry", () => {
   it("没有点不画", () => {
@@ -16,5 +16,16 @@ describe("barsGeometry", () => {
     expect(second.segs.map((s) => s.key)).toEqual(["i"]);
     expect(second.x).toBeGreaterThan(first.x);
     expect(first.total).toBe(10);
+  });
+});
+
+describe("nextBar：左右键换一根", () => {
+  const missing = [false, false, true, true, false, true];
+  it("没有数的几格跳过；到头了停在原处；还没选时从那一头第一根有数的起", () => {
+    expect([nextBar(6, 1, 1, missing), nextBar(6, 4, -1, missing), nextBar(6, 4, 1, missing), nextBar(6, 0, -1, missing)]).toEqual([4, 1, 4, 0]);
+    expect([nextBar(6, null, 1, missing), nextBar(6, null, -1, missing), nextBar(2, null, 1, [true, true])]).toEqual([0, 4, null]);
+  });
+  it("每格都有数时一格一格走", () => {
+    expect([nextBar(3, 0, 1), nextBar(3, 2, 1), nextBar(3, null, -1)]).toEqual([1, 2, 2]);
   });
 });

@@ -34,3 +34,11 @@ export function barsGeometry(points: Record<string, number>[], layers: string[],
   });
   return { bars, max };
 }
+
+/** 左右键换到哪一根：没有数的几格跳过，到头了停在原处；一根都点不了时为 null */
+export function nextBar(count: number, picked: number | null, step: number, missing: boolean[] = []): number | null {
+  let at = picked ?? (step > 0 ? -1 : count);
+  do at += step;
+  while (at >= 0 && at < count && missing[at]);
+  return at >= 0 && at < count ? at : picked;
+}
