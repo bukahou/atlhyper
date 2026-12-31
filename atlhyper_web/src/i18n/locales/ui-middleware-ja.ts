@@ -79,8 +79,6 @@ export const middlewareJa: typeof middlewareZh = {
   },
   storage: {
     title: "ストレージ",
-    space: "容量",
-    spaceOf: "{used}、全体で {limit}（{pct}%）",
     stores: "ストレージノード",
     storesUp: "{n} 台稼働",
     storesDown: "{n} 台喪失",

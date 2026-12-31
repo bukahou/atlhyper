@@ -1,10 +1,8 @@
 "use client";
 
-/** TiDB 整个集群的存储（当主的 PD 说的）：空间、存储节点、副本齐不齐。别的种类没有这一块 */
+/** TiDB 整个集群的存储（当主的 PD 说的）：存储节点、副本齐不齐；空间在旁边的仪表上。别的种类没有这一块 */
 import type { MiddlewareSystem } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { percentText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Card, CardBody, Kv } from "@/ui/primitives/layout";
 
@@ -14,7 +12,6 @@ export function StorageCard({ system: x }: { system: MiddlewareSystem }) {
   const d = x.storage;
   if (!d) return null;
   const some = (n: number, text: string, tone: string) => n > 0 && <span key={text} className={tone}>{fill(text, { n })}</span>;
-  const { used, limit, pct } = d.space;
   const replicas = [some(d.regionsMissingPeer, s.replicasMissing, "t-warn"), some(d.regionsDownPeer, s.replicasDown, "t-warn")].filter(Boolean);
   const stores = (
     <span className="row wrap">
@@ -30,7 +27,6 @@ export function StorageCard({ system: x }: { system: MiddlewareSystem }) {
       <CardBody>
         <Kv
           rows={[
-            [s.space, limit === null || pct === null ? formatBytes(used, 1) : fill(s.spaceOf, { used: formatBytes(used, 1), limit: formatBytes(limit, 1), pct: percentText(pct) })],
             [s.stores, stores],
             [s.replicas, replicas.length > 0 ? <span className="row wrap">{replicas}</span> : s.replicasFine],
           ]}

@@ -80,8 +80,6 @@ export const middlewareZh = {
   },
   storage: {
     title: "存储",
-    space: "空间",
-    spaceOf: "{used}，一共 {limit}（{pct}%）",
     stores: "存储节点",
     storesUp: "{n} 个在",
     storesDown: "{n} 个不在了",

@@ -79,8 +79,6 @@ export const middlewareEn: typeof middlewareZh = {
   },
   storage: {
     title: "Storage",
-    space: "Space",
-    spaceOf: "{used} of {limit} ({pct}%)",
     stores: "Storage nodes",
     storesUp: "{n} up",
     storesDown: "{n} gone",
