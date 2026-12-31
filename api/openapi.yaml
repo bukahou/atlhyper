@@ -13368,7 +13368,7 @@ components:
     ProgramRow:
       type: object
       additionalProperties: false
-      required: [kind, name, inside, value, peak, share, points]
+      required: [kind, name, inside, color, value, peak, share, points]
       properties:
         kind:
           type: string
@@ -13380,6 +13380,7 @@ components:
         inside:
           type: string
           description: 在哪个服务里跑的；name 就是服务自己时为空
+        color: {type: integer, minimum: 0, maximum: 7, description: '是谁的颜色，同一个程序在几张排行里一样；0 是「其他」'}
         value: {type: number, description: 整段的平均}
         peak: {type: number, description: 最高的一格}
         share: {type: number, description: 占用掉的全部的百分之几（整段）}

@@ -6148,6 +6148,8 @@ export interface components {
             name: string;
             /** @description 在哪个服务里跑的；name 就是服务自己时为空 */
             inside: string;
+            /** @description 是谁的颜色，同一个程序在几张排行里一样；0 是「其他」 */
+            color: number;
             /** @description 整段的平均 */
             value: number;
             /** @description 最高的一格 */

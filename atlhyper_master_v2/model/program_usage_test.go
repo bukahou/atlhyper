@@ -40,3 +40,41 @@ other "" "" 平均28 最高56 占46.3 [56 0]
 		t.Errorf("%+v", none)
 	}
 }
+
+// 同一个程序在几张排行里同一种颜色；七个以内各不相同，再多时同一张里也尽量不重；「其他」是 0
+func TestProgramColors(t *testing.T) {
+	at := []time.Time{time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)}
+	list := func(resource metrics.ProgramResource, names ...string) metrics.ProgramList {
+		out := metrics.ProgramList{Resource: resource, Times: at, Total: []float64{100}}
+		for _, name := range names {
+			out.Rows = append(out.Rows, metrics.ProgramRow{Kind: metrics.ProgramService, Unit: name, Values: []float64{1}})
+		}
+		return out
+	}
+	usage := &metrics.ProgramUsage{Reported: true, Lists: []metrics.ProgramList{
+		list(metrics.ProgramCPU, "a", "b", "c", "d", "e"), list(metrics.ProgramMemory, "f", "c", "g", "a"), list(metrics.ProgramDisk, "h", "i", "a", "b")}}
+	color := map[string]int{}
+	for _, l := range MachineProgramsOf(usage, ProgramsOK, at[0], at[0]).Lists {
+		seen := map[int]string{}
+		for _, r := range l.Rows {
+			if other := seen[r.Color]; other != "" {
+				t.Errorf("%s：%s 与 %s 同一种颜色", l.Resource, r.Name, other)
+			}
+			seen[r.Color] = r.Name + r.Kind
+			if c, ok := color[r.Name]; ok && c != r.Color {
+				t.Errorf("%s：%s 换了颜色", l.Resource, r.Name)
+			}
+			color[r.Name] = r.Color
+			if (r.Kind == programOther) != (r.Color == 0) || r.Color > programColors {
+				t.Errorf("%s：%s 是 %d", l.Resource, r.Name, r.Color)
+			}
+		}
+	}
+	first := map[int]bool{}
+	for _, name := range []string{"a", "b", "c", "d", "e", "f", "g"} {
+		first[color[name]] = true
+	}
+	if len(first) != programColors {
+		t.Errorf("前七个只用了 %d 种：%v", len(first), color)
+	}
+}

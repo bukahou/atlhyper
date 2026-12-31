@@ -1,6 +1,7 @@
 package model
 
 import (
+	"hash/fnv"
 	"slices"
 	"time"
 
@@ -49,7 +50,9 @@ type ProgramRow struct {
 	// Name 程序、脚本、服务或容器的名字。所有的 Pod、其他，与登录会话里认不出是哪个程序的，为空：由页面按 Kind 写
 	Name string `json:"name"`
 	// Inside 在哪个服务里跑的；Name 就是服务自己时为空
-	Inside string    `json:"inside"`
+	Inside string `json:"inside"`
+	// Color 是谁的颜色 1–7，同一个程序在几张排行里一样；0 是「其他」
+	Color  int       `json:"color"`
 	Value  float64   `json:"value"` // 整段的平均
 	Peak   float64   `json:"peak"`  // 最高的一格
 	Share  float64   `json:"share"` // 占用掉的全部的百分之几（整段）
@@ -72,7 +75,54 @@ func MachineProgramsOf(usage *metrics.ProgramUsage, state ProgramsState, start, 
 			out.NotCounted = append(out.NotCounted, resource)
 		}
 	}
+	paintPrograms(out.Lists)
 	return out
+}
+
+// programColors 一共几种颜色
+const programColors = 7
+
+// paintPrograms 给每个程序定颜色：先照名字算（换一段时间看多半还是那一种），前面用得多的已经用了就换一种；
+// 七种都用过之后，只求同一张排行里不重
+func paintPrograms(lists []ProgramList) {
+	painted, taken := map[string]int{}, map[int]bool{}
+	who := func(r ProgramRow) string {
+		if r.Name == "" {
+			return r.Kind
+		}
+		return r.Name + "\x00" + r.Inside
+	}
+	for _, list := range lists {
+		here := map[int]bool{}
+		for _, r := range list.Rows {
+			here[painted[who(r)]] = true
+		}
+		for i := range list.Rows {
+			row := &list.Rows[i]
+			if row.Kind == programOther {
+				continue
+			}
+			if painted[who(*row)] == 0 {
+				painted[who(*row)] = freeProgramColor(who(*row), taken, here)
+			}
+			row.Color = painted[who(*row)]
+			taken[row.Color], here[row.Color] = true, true
+		}
+	}
+}
+
+func freeProgramColor(name string, avoid ...map[int]bool) int {
+	sum := fnv.New32a()
+	sum.Write([]byte(name))
+	first := int(sum.Sum32() % programColors)
+	for _, used := range avoid {
+		for i := range programColors {
+			if color := (first+i)%programColors + 1; !used[color] {
+				return color
+			}
+		}
+	}
+	return first + 1
 }
 
 func programListOf(in metrics.ProgramList) ProgramList {
