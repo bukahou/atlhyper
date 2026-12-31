@@ -86,8 +86,9 @@ func TestCollectorStoresLikeOfficial(t *testing.T) {
 		sendMiddleware(t, sent)
 	}
 	collected := func(t *testing.T, database string) {
-		waitFor(t, database+" 里没有采集器自己的指标", 4*time.Minute, func() bool {
-			return inStore(t, "SELECT count(DISTINCT MetricName) FROM "+database+".otel_metrics_sum WHERE MetricName LIKE 'otelcol%'") != "0"
+		// 每分钟抓一次自己。头一次抓的时候，抓入口的、抓自己的都还没有收过，它们的那几行第二次才有
+		waitFor(t, database+" 里采集器自己的指标不齐", 4*time.Minute, func() bool {
+			return inStore(t, "SELECT count(DISTINCT Attributes['receiver']) FROM "+database+".otel_metrics_sum WHERE MetricName LIKE 'otelcol_receiver_%' AND Attributes['receiver'] IN ('prometheus/ingress', 'prometheus/self')") == "2"
 		})
 		time.Sleep(20 * time.Second) // 指标最多攒 15 秒
 	}
