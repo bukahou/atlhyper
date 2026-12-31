@@ -64,6 +64,7 @@ func TestOutsideMachine(t *testing.T) {
 		{"没有签名的、改过的、更旧的都不换；没有特权的那个用户自己也换不了程序", m.refusesOthers, "1", "updateThatFails"},
 		{"安装时可以关掉从网页更新，也可以再打开", m.updatesOff, "1", "refusesOthers"},
 		{"改了收什么，不跑命令就照新的来；要多给权限的说得出来，再跑一次命令就有了", m.collectMore, "3", "install"},
+		{"只看得到该看的目录：别处的文件连 root 照它的设置也读不到", m.onlySees, "1 3", "install"},
 		{"应用：容器里、裸机上各跑一个，互相调用，也调集群里同名的那个", m.startApps, "3", "collectMore"},
 		{"三种日志都到了，机器对，没有混进集群的日志", m.logsArrive, "3", "startContainers journalArrives collectMore"},
 		{"应用：服务、错误、依赖图对得上，写着在哪台机器上；冒充不了集群里的", m.appsArrive, "3", "installOthers startApps"},
