@@ -256,7 +256,7 @@ func (m *outsideMac) unprivileged(t *testing.T) {
 			t.Errorf("跑的那个用户做得了：%s %s", command, out)
 		}
 	}
-	// kickstart（重来一次）不在里面：macOS 让本机的每个用户都做得了，系统自己的服务也一样
+	// kickstart（重来一次）不在里面：在流水线的 Mac 上试过，每个用户都做得了
 	for _, args := range [][]string{{"kill", "SIGKILL", agentJob}, {"bootout", agentJob}, {"disable", agentJob}} {
 		if out, err := exec.Command("launchctl", args...).CombinedOutput(); err == nil {
 			t.Errorf("随便哪个用户做得了：launchctl %q %s", args, out)

@@ -484,17 +484,18 @@ jobs:
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
+      # 在装 Go 之前：发布时挑的那个任务里也没有装，用的是机器自带的
       - name: Pick the agent for Macs
         id: mac
         env:
           GH_TOKEN: ${{ github.token }}
         run: tools/agentrelease/pick-mac.sh "$RUNNER_TEMP/mac-agent"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
 
       - name: Signing key for this run
         id: key
