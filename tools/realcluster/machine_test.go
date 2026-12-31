@@ -54,6 +54,7 @@ func TestOutsideMachine(t *testing.T) {
 		{"照页面给的命令装上；早先装过的，几个服务换成一个，攒着的一条不少、不重", m.install, "123", "register"},
 		{"指标到了，名字对，没有混进集群的节点", m.arrived, "1", "install"},
 		{"低权限，令牌别的用户看不到", m.unprivileged, "1", "install"},
+		{"谁在用：吃 CPU 的脚本、写盘的服务排在前面，参数没有漏；节点上看得到 k3s", m.whoUses, "2", "install"},
 		{"系统日志：警告以上的到了，别的不收", m.journalArrives, "3", "install"},
 		{"脚本：定时器与 cron 的都认得出来，失败的各说一件，跑成功了就好了", m.scriptsRun, "2", "install"},
 		{"断网之后说没有声音，放开之后补传的到了、没有算两遍", m.cutOff, "1", "install"},

@@ -243,13 +243,6 @@ func (m *MetricsQueryRepository) GetMetricsSummary(ctx context.Context) (*metric
 	return nil, nil
 }
 
-func (m *MetricsQueryRepository) ProgramUsage(ctx context.Context, nodeName string, from, to time.Time) (*metrics.ProgramUsage, error) {
-	if m.ProgramUsageFn != nil {
-		return m.ProgramUsageFn(ctx, nodeName, from, to)
-	}
-	return &metrics.ProgramUsage{Lists: []metrics.ProgramList{}}, nil
-}
-
 func (m *MetricsQueryRepository) GetNodeMetricsHistory(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error) {
 	if m.GetNodeMetricsHistoryFn != nil {
 		return m.GetNodeMetricsHistoryFn(ctx, nodeName, since)

@@ -228,8 +228,7 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 	case command.MetricsGetHistory:
 		return s.metricsQueryRepo.GetNodeMetricsHistory(ctx, p.NodeName, p.SinceOr(24*time.Hour))
 	case command.MetricsProgramUsage:
-		from, to := p.Range(time.Now(), time.Hour)
-		return s.metricsQueryRepo.ProgramUsage(ctx, p.NodeName, from, to)
+		return s.programUsage(ctx, p)
 	case command.MetricsNodeDiskFullest:
 		return s.metricsQueryRepo.GetNodeDiskFullestHistory(ctx, p.NodeName, p.SinceOr(24*time.Hour))
 	case command.MetricsSummary:
