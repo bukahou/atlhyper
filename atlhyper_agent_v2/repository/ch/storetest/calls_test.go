@@ -390,7 +390,7 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 			return anyOf(repos["NewMiddlewareRepository"].value.(repository.MiddlewareRepository).RecentSamples(ctx))
 		}}},
 		"NewMiddlewareHistoryRepository.MiddlewareHistory": {{run: func(ctx context.Context) (any, error) {
-			return anyOf(repos["NewMiddlewareHistoryRepository"].value.(repository.MiddlewareHistoryRepository).MiddlewareHistory(ctx, namespace, []string{"cache-0"}, lastHour))
+			return anyOf(repos["NewMiddlewareHistoryRepository"].value.(repository.MiddlewareHistoryRepository).MiddlewareHistory(ctx, namespace, []string{"cache-0"}, time.Now().Add(-lastHour), time.Now()))
 		}}},
 		"NewMiddlewareRepository.UsualEvicted": {{run: func(ctx context.Context) (any, error) {
 			return anyOf(repos["NewMiddlewareRepository"].value.(repository.MiddlewareRepository).UsualEvicted(ctx))

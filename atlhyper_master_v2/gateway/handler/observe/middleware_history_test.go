@@ -64,3 +64,15 @@ func TestMiddlewareHistory(t *testing.T) {
 		t.Errorf("%d %s", old.Code, old.Body)
 	}
 }
+
+// 写明起止的看那一段；旧的 Station 不认得起止、给到现在为止的，多给的去掉
+func TestMiddlewareHistory_FixedSpan(t *testing.T) {
+	ops := &genaiOps{out: map[string]any{command.MetricsMiddlewareHistory: []middleware.Curve{{Pod: "cache-0", Key: "memory", Points: []metrics.Point{
+		{Timestamp: time.Date(2030, 1, 1, 0, 10, 0, 0, time.UTC), Value: 1}, {Timestamp: time.Date(2030, 1, 1, 9, 0, 0, 0, time.UTC), Value: 2}}}}}}
+	rec := httptest.NewRecorder()
+	NewMiddlewareHistoryHandler(listedMiddleware{}, ops).Get(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/middleware/history?cluster_id=c1&id=redis/shop/cache&start=2030-01-01T00:00:00Z&end=2030-01-01T01:00:00Z", nil))
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, "2030-01-01T00:10") || strings.Contains(body, "2030-01-01T09:00") || !strings.Contains(body, `"start":"2030-01-01T00:00:00Z"`) {
+		t.Errorf("%d %s", rec.Code, body)
+	}
+}

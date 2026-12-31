@@ -12,5 +12,6 @@ func (s *commandService) middlewareHistory(ctx context.Context, p command.QueryM
 	if s.middlewareHistoryRepo == nil {
 		return nil, errClickHouseNotConfigured
 	}
-	return s.middlewareHistoryRepo.MiddlewareHistory(ctx, p.Namespace, p.Pods, p.SinceOr(24*time.Hour))
+	from, to := p.Range(time.Now(), 24*time.Hour)
+	return s.middlewareHistoryRepo.MiddlewareHistory(ctx, p.Namespace, p.Pods, from, to)
 }

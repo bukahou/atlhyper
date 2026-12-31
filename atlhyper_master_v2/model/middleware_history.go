@@ -24,9 +24,9 @@ type MiddlewareCurve struct {
 	Points []TimeSeriesPoint `json:"points"`
 }
 
-// HistoryParams 问 Station 要这一套各实例最近 window 的曲线；同一个 Pod 里的几个实例只问一次
-func (s *MiddlewareSystem) HistoryParams(window time.Duration) command.QueryMetricsParams {
-	params := command.QueryMetricsParams{SubAction: command.MetricsMiddlewareHistory, Namespace: s.Namespace, Since: window.String()}
+// HistoryParams 问 Station 要这一套各实例window 那一段的曲线；同一个 Pod 里的几个实例只问一次
+func (s *MiddlewareSystem) HistoryParams(window command.TimeWindow) command.QueryMetricsParams {
+	params := command.QueryMetricsParams{SubAction: command.MetricsMiddlewareHistory, Namespace: s.Namespace, Since: window.Since, StartTime: window.StartTime, EndTime: window.EndTime}
 	for i := range s.Instances {
 		if pod := s.Instances[i].Pod; !slices.Contains(params.Pods, pod) {
 			params.Pods = append(params.Pods, pod)

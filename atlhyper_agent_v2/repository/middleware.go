@@ -19,8 +19,8 @@ type MiddlewareRepository interface {
 
 // MiddlewareHistoryRepository 一套数据库、缓存的曲线
 type MiddlewareHistoryRepository interface {
-	// MiddlewareHistory 这几个 Pod 最近 since 的各条曲线，照 Pod、曲线的先后；一格多宽与节点的曲线一样
-	MiddlewareHistory(ctx context.Context, namespace string, pods []string, since time.Duration) ([]middleware.Curve, error)
+	// MiddlewareHistory 这几个 Pod 从 from 到 to 的各条曲线，照 Pod、曲线的先后；一格多宽与节点的曲线一样
+	MiddlewareHistory(ctx context.Context, namespace string, pods []string, from, to time.Time) ([]middleware.Curve, error)
 }
 
 // RedisInfoRepository 直接问一个 Redis 或哨兵：没有数时说得出为什么，另有几样官方接收器不给的（淘汰策略、主从断没断）

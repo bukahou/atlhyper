@@ -25079,8 +25079,11 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 清单里的编号 */
                 id: string;
-                /** @description 回看几小时 */
+                /** @description 看最近几小时；写了 start 与 end 时不看它 */
                 hours?: number;
+                /** @description 与 end 一起给，RFC 3339；最多 8 天 */
+                start?: string;
+                end?: string;
             };
             header?: never;
             path?: never;

@@ -6827,7 +6827,9 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - { name: id, in: query, required: true, schema: { type: string }, description: 清单里的编号 }
-      - { name: hours, in: query, schema: { type: integer, default: 24 }, description: 回看几小时 }
+      - { name: hours, in: query, schema: { type: integer, default: 24 }, description: 看最近几小时；写了 start 与 end 时不看它 }
+      - { name: start, in: query, schema: { type: string, format: date-time }, description: 与 end 一起给，RFC 3339；最多 8 天 }
+      - { name: end, in: query, schema: { type: string, format: date-time } }
       responses:
         '200':
           description: 成功
