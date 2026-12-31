@@ -151,6 +151,8 @@ export const environmentJa: typeof environmentZh = {
     "environment.volumes.some": "{total} 個のうち {got} 個",
     "environment.volumes.host": "{count} 個のボリュームはマシン上のディレクトリです。K8s は使用量を出さないので、マシンのディスクを見てください",
     "environment.volumes.whole_disk": "{count} 個のボリュームはマシン自身のディスク上にあります。K8s はディスク全体の使用量を出すので、マシンのディスクを見てください",
+    "environment.volumes.on_machine": "{count} 個のボリュームはどれもマシン自身のディスク上にあり、個別の使用量はありません。マシンのディスクを見てください",
+    "environment.volumes.mixed": "{total} 個のうち {got} 個。ほかの {machine} 個はマシン自身のディスク上にあるので、マシンのディスクを見てください",
     "environment.machines.ok": "{count} 台すべてデータあり。ログを収集 {logs} 台、Docker を確認 {docker} 台",
     "environment.machines.waiting": "{count} 台のうち {waiting} 台はまだデータが届いていません。ログを収集 {logs} 台、Docker を確認 {docker} 台",
     "environment.machines.silent": "{count} 台のうち {silent} 台からデータが届いていません：{names}",

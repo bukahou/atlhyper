@@ -64,7 +64,8 @@ func (c *check) containers() {
 	}
 }
 
-// volumes 卷用了多少：K8s 不报机器目录做的卷（k3s 自带的本地存储就是）
+// volumes 卷用了多少，只写一行。K8s 不报机器目录做的卷；机器自己盘上的（k3s 自带的本地存储就是）报的是整块盘的用量 ——
+// 这两种都要看那台机器的磁盘，不算「有」；一个报自己用量的都没有时整行归在「没有」里
 func (c *check) volumes() {
 	if c.reach != reachOK || c.otel == nil {
 		return
@@ -73,26 +74,34 @@ func (c *check) volumes() {
 	for i := range c.Snapshot.PersistentVolumes {
 		kinds[c.Snapshot.PersistentVolumes[i].Name] = c.Snapshot.PersistentVolumes[i].VolumeSourceType
 	}
-	hostPath := 0
-	for i := range c.Snapshot.PersistentVolumeClaims {
-		pvc := &c.Snapshot.PersistentVolumeClaims[i]
-		reported := slices.ContainsFunc(c.otel.VolumesNow, func(v volumeUsage) bool { return v.Namespace == pvc.Namespace && v.PVC == pvc.Name })
-		if !reported && kinds[pvc.VolumeName] == "HostPath" {
-			hostPath++
+	whole := c.Snapshot.WholeDiskVolumes()
+	disk, dir, got, reported := len(whole), 0, 0, map[string]bool{}
+	for _, v := range c.otel.VolumesNow {
+		key := v.Namespace + "/" + v.PVC
+		reported[key] = true
+		if _, ok := whole[key]; !ok {
+			got++
 		}
 	}
-	n, total := len(c.otel.VolumesNow), len(c.Snapshot.PersistentVolumeClaims)
+	for i := range c.Snapshot.PersistentVolumeClaims {
+		if pvc := &c.Snapshot.PersistentVolumeClaims[i]; kinds[pvc.VolumeName] == "HostPath" && !reported[pvc.Namespace+"/"+pvc.Name] {
+			dir++
+		}
+	}
+	machine := disk + dir
+	total := max(len(c.Snapshot.PersistentVolumeClaims), got+machine) // 报了用量、清单里却还没有的（刚建的）也算一个
 	switch {
-	case n == 0:
-	case n >= total:
-		c.fine(model.EnvironmentVolumes, say(model.EnvVolumesOK, "count", n))
-	default:
-		c.fine(model.EnvironmentVolumes, say(model.EnvVolumesSome, "got", n, "total", total))
-	}
-	if whole := len(c.Snapshot.WholeDiskVolumes()); whole > 0 && n > 0 {
-		c.none(model.EnvironmentVolumes, say(model.EnvVolumesDisk, "count", whole))
-	}
-	if hostPath > 0 {
-		c.none(model.EnvironmentVolumes, say(model.EnvVolumesHost, "count", hostPath))
+	case got > 0 && machine > 0:
+		c.fine(model.EnvironmentVolumes, say(model.EnvVolumesMixed, "got", got, "total", total, "machine", machine))
+	case got > 0 && got == total:
+		c.fine(model.EnvironmentVolumes, say(model.EnvVolumesOK, "count", got))
+	case got > 0:
+		c.fine(model.EnvironmentVolumes, say(model.EnvVolumesSome, "got", got, "total", total))
+	case disk > 0 && dir > 0:
+		c.none(model.EnvironmentVolumes, say(model.EnvVolumesMachine, "count", machine))
+	case disk > 0:
+		c.none(model.EnvironmentVolumes, say(model.EnvVolumesDisk, "count", disk))
+	case dir > 0:
+		c.none(model.EnvironmentVolumes, say(model.EnvVolumesHost, "count", dir))
 	}
 }

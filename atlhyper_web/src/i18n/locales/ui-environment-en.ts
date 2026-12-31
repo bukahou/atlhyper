@@ -151,6 +151,8 @@ export const environmentEn: typeof environmentZh = {
     "environment.volumes.some": "{got} of {total}",
     "environment.volumes.host": "{count} {count|volume is a directory|volumes are directories} on the machine. Kubernetes reports no usage for {count|it|them}; look at the disk of the machine",
     "environment.volumes.whole_disk": "{count} {count|volume sits|volumes sit} on the machine’s own disk. Kubernetes reports the use of the whole disk, so look at the disk of the machine",
+    "environment.volumes.on_machine": "All {count} volumes sit on the machine’s own disk and have no usage of their own. Look at the disk of the machine",
+    "environment.volumes.mixed": "{got} of {total}. The other {machine} {machine|sits|sit} on the machine’s own disk, so look at the disk of the machine",
     "environment.machines.ok": "{count} {count|machine|machines}, all sending data; logs from {logs}, Docker seen on {docker}",
     "environment.machines.waiting": "{count} {count|machine|machines}, {waiting} with nothing received yet; logs from {logs}, Docker seen on {docker}",
     "environment.machines.silent": "No data from {silent} of {count} {count|machine|machines}: {names}",

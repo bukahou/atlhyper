@@ -12914,6 +12914,8 @@ components:
       - environment.volumes.some
       - environment.volumes.host
       - environment.volumes.whole_disk
+      - environment.volumes.on_machine
+      - environment.volumes.mixed
       - environment.machines.ok
       - environment.machines.waiting
       - environment.machines.silent

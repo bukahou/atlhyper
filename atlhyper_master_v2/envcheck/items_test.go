@@ -36,6 +36,7 @@ func runItems(t *testing.T, keys []string, cases []itemCase) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f := tc.with(tc.base())
+			onePlaceEach(t, Judge(f))
 			if got, want := about(f, keys...), strings.TrimSpace(strings.ReplaceAll(tc.want, "\t", "")); got != want {
 				t.Errorf("得出\n%s\n应为\n%s", got, want)
 			}
@@ -202,7 +203,7 @@ func TestLogs(t *testing.T) {
 			return f
 		}, `留意 logs [state.look] logs.no_such{"namespaces":["shpo"]} → link  container_logs`},
 		{"有的到了，另一个写错了", plain, received([]string{"shop", "shpo"}, cluster.LogSource{Namespace: "shop", Workload: "Deployment/web", Container: 40}),
-			`留意 logs [state.look] logs.no_such{"namespaces":["shpo"]} → link  container_logs` + "\n" + `正常 logs logs.containers{"namespaces":["shop"]}`},
+			`留意 logs [state.look] logs.no_such{"namespaces":["shpo"]} → link  container_logs`},
 		{"应用自己发，容器的没有收：不算缺", plain, received([]string{}, cluster.LogSource{Namespace: "shop", Workload: "Deployment/web", App: 40}),
 			`正常 logs logs.apps{"count":1}`},
 		{"应用自己发，最近没有新的", plain, func(f Facts) Facts { return signal(f, "logs", model.FreshnessIdle, ago(time.Hour)) },
@@ -340,7 +341,7 @@ func TestMeshAndUnreadKinds(t *testing.T) {
 			"正常 k8s k8s.ok{\"seconds\":12}\n没有 mesh mesh.unknown"},
 		{"有几类没有读到；一时沿用旧数据的不说", plain, change(func(s *cluster.ClusterSnapshot) {
 			s.StaleKinds = []cluster.StaleKind{{Kind: "secrets", Unavailable: true}, {Kind: "pods"}}
-		}), `留意 k8s [state.unreadable] k8s.unread{"kinds":["secrets"]} → link  troubleshooting` + "\n" + `正常 k8s k8s.ok{"seconds":12}`},
+		}), `留意 k8s [state.unreadable] k8s.unread{"kinds":["secrets"]} → link  troubleshooting`},
 	})
 }
 
@@ -432,14 +433,50 @@ func TestMachines(t *testing.T) {
 	})
 }
 
-// K8s 给 local 类型的卷报的是整块盘的用量：说一声
-func TestVolumes_WholeDisk(t *testing.T) {
-	local := change(func(s *cluster.ClusterSnapshot) {
-		pv, pvc := cluster.PersistentVolume{VolumeSourceType: cluster.VolumeSourceLocal}, cluster.PersistentVolumeClaim{VolumeName: "pv-1"}
-		pv.Name, pvc.Namespace, pvc.Name = "pv-1", "shop", "data"
-		s.PersistentVolumes, s.PersistentVolumeClaims = []cluster.PersistentVolume{pv}, []cluster.PersistentVolumeClaim{pvc}
-		s.OTel.VolumesNow = []metrics.VolumeUsageNow{{Namespace: "shop", PVC: "data", UsedBytes: 1, CapacityBytes: 2}}
+// 卷用了多少只写一行：都在机器自己的盘上时在「没有」里说看哪里，不又说「1 个都有」；几种都有时合成一句
+func TestVolumes_OneRow(t *testing.T) {
+	// 名字开头：disk- 机器自己的盘（K8s 报整块盘的用量）、dir- 机器上的目录（K8s 不报）、own- 报自己的用量、lost- 该有却没有报
+	volumes := func(names ...string) func(Facts) Facts {
+		return change(func(s *cluster.ClusterSnapshot) {
+			s.PersistentVolumes, s.PersistentVolumeClaims, s.OTel.VolumesNow = nil, nil, nil
+			for _, name := range names {
+				pv, pvc := cluster.PersistentVolume{VolumeSourceType: "CSI"}, cluster.PersistentVolumeClaim{VolumeName: "pv-" + name}
+				pv.Name, pvc.Namespace, pvc.Name = "pv-"+name, "shop", name
+				kind, _, _ := strings.Cut(name, "-")
+				switch kind {
+				case "disk":
+					pv.VolumeSourceType = cluster.VolumeSourceLocal
+				case "dir":
+					pv.VolumeSourceType = "HostPath"
+				}
+				if kind == "disk" || kind == "own" {
+					s.OTel.VolumesNow = append(s.OTel.VolumesNow, metrics.VolumeUsageNow{Namespace: "shop", PVC: name, UsedBytes: 1, CapacityBytes: 2})
+				}
+				s.PersistentVolumes, s.PersistentVolumeClaims = append(s.PersistentVolumes, pv), append(s.PersistentVolumeClaims, pvc)
+			}
+		})
+	}
+	runItems(t, []string{"volumes"}, []itemCase{
+		{"k3s 自带的本地存储", plain, volumes("disk-1"), `没有 volumes volumes.whole_disk{"count":1}`},
+		{"机器上的目录", plain, volumes("dir-1", "dir-2"), `没有 volumes volumes.host{"count":2}`},
+		{"两种都看机器的盘", plain, volumes("disk-1", "dir-1"), `没有 volumes volumes.on_machine{"count":2}`},
+		{"都报自己的用量", plain, volumes("own-1", "own-2"), `正常 volumes volumes.ok{"count":2}`},
+		{"有的没有报", plain, volumes("own-1", "lost-1"), `正常 volumes volumes.some{"got":1,"total":2}`},
+		{"一部分在机器自己的盘上", plain, volumes("own-1", "disk-1", "dir-1"), `正常 volumes volumes.mixed{"got":1,"machine":2,"total":3}`},
+		{"一个卷都没有", plain, volumes(), ""},
 	})
-	runItems(t, []string{"volumes"}, []itemCase{{"k3s 自带的本地存储", plain, local, `正常 volumes volumes.ok{"count":1}
-		没有 volumes volumes.whole_disk{"count":1}`}})
+}
+
+// 日志有一个命名空间写错了、别的收得到：「正常」里不再写一行，但日志页不能因此说「没有日志」
+func TestReasons_PartlyArrivingIsNotMissing(t *testing.T) {
+	f := change(func(s *cluster.ClusterSnapshot) {
+		s.Environment.ContainerLogs = &cluster.ContainerLogSources{Namespaces: []string{"shop", "shpo"}, Received: []cluster.LogSource{{Namespace: "shop", Workload: "Deployment/web", Container: 40}}}
+	})(plain())
+	check, arriving := judge(f)
+	if slices.ContainsFunc(check.Fine, func(r model.EnvironmentRow) bool { return r.Key == model.EnvironmentLogs }) {
+		t.Errorf("已经在「要留意」里：%+v", check.Fine)
+	}
+	if r, ok := reasonsOf(&check, arriving)[model.EnvironmentPageLogs]; ok {
+		t.Errorf("收得到日志，不该给没有的原因：%+v", r)
+	}
 }
