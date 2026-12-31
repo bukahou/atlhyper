@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
@@ -134,36 +135,44 @@ func TestMachineDoor_Upload(t *testing.T) {
 	}
 }
 
+// atOneMoment 时钟停着跑：限次按整分算，送满上限的途中跨过一个整分，前面的就不全算数了
+func atOneMoment(t *testing.T, test func(t *testing.T)) {
+	t.Helper()
+	synctest.Test(t, test)
+}
+
 // 一台送得太密只挡它自己，回的是采集器会重送的状态码；别的来源、别的机器不受影响
 func TestMachineDoor_Limits(t *testing.T) {
-	h := newMachineDoor(MachineDoorConfig{Machines: &fakeIntake{}, ClientIPHeader: "CF-Connecting-IP"})
-	send := func(ip, token string) *httptest.ResponseRecorder {
-		r := machineRequest("POST", "/ingest/v1/metrics", token, "x")
-		r.Header.Set("CF-Connecting-IP", ip)
-		return answer(h, r)
-	}
-	for range ingestPerMachine {
-		if rec := send("192.0.2.1", machineToken); rec.Code != http.StatusOK {
-			t.Fatalf("还没到上限：%d", rec.Code)
+	atOneMoment(t, func(t *testing.T) {
+		h := newMachineDoor(MachineDoorConfig{Machines: &fakeIntake{}, ClientIPHeader: "CF-Connecting-IP"})
+		send := func(ip, token string) *httptest.ResponseRecorder {
+			r := machineRequest("POST", "/ingest/v1/metrics", token, "x")
+			r.Header.Set("CF-Connecting-IP", ip)
+			return answer(h, r)
 		}
-	}
-	for _, path := range []string{"/ingest/v1/logs", "/ingest/apps/v1/traces", "/ingest/apps/v1/metrics"} {
-		if rec := answer(h, machineRequest("POST", path, machineToken, "x")); rec.Code != http.StatusOK {
-			t.Errorf("每一种各算各的，%s：%d", path, rec.Code)
+		for range ingestPerMachine {
+			if rec := send("192.0.2.1", machineToken); rec.Code != http.StatusOK {
+				t.Fatalf("还没到上限：%d", rec.Code)
+			}
 		}
-	}
-	if rec := send("192.0.2.2", machineToken); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
-		t.Errorf("一台送得太密，换个地址也一样：%d %v", rec.Code, rec.Header())
-	}
-	for range ingestPerSource {
-		send("192.0.2.3", "atlm_wrong")
-	}
-	if rec := send("192.0.2.3", "atlm_wrong"); rec.Code != http.StatusTooManyRequests {
-		t.Errorf("一个地址乱来：%d", rec.Code)
-	}
-	if rec := send("192.0.2.4", "atlm_wrong"); rec.Code != http.StatusUnauthorized {
-		t.Errorf("别的地址：%d", rec.Code)
-	}
+		for _, path := range []string{"/ingest/v1/logs", "/ingest/apps/v1/traces", "/ingest/apps/v1/metrics"} {
+			if rec := answer(h, machineRequest("POST", path, machineToken, "x")); rec.Code != http.StatusOK {
+				t.Errorf("每一种各算各的，%s：%d", path, rec.Code)
+			}
+		}
+		if rec := send("192.0.2.2", machineToken); rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+			t.Errorf("一台送得太密，换个地址也一样：%d %v", rec.Code, rec.Header())
+		}
+		for range ingestPerSource {
+			send("192.0.2.3", "atlm_wrong")
+		}
+		if rec := send("192.0.2.3", "atlm_wrong"); rec.Code != http.StatusTooManyRequests {
+			t.Errorf("一个地址乱来：%d", rec.Code)
+		}
+		if rec := send("192.0.2.4", "atlm_wrong"); rec.Code != http.StatusUnauthorized {
+			t.Errorf("别的地址：%d", rec.Code)
+		}
+	})
 }
 
 func TestMachineDoor_ScriptAndSettings(t *testing.T) {
