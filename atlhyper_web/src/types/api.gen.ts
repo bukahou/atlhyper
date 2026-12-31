@@ -8636,10 +8636,10 @@ export interface components {
              */
             window: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             /**
-             * @description 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；custom = 终点不在现在的时段用不了，用默认窗口；对得上为空串
+             * @description 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；longest = 比最长的一档（90 天）还长，用了最长的一档；custom = 终点不在现在的时段用不了（7 天以内差一分钟以内、更长的差一天以内都算现在），用默认窗口；对得上为空串
              * @enum {string}
              */
-            windowNote: "" | "rounded" | "custom";
+            windowNote: "" | "rounded" | "longest" | "custom";
             /** @description 要紧的在前：从外面打不开的、没达标的、达标的（各按错误预算剩得少的在前）、数据还太少的、这一轮没采到的、目标窗口里没有请求的。只有探测、没有请求的网址也各占一行 */
             domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
             summary: components["schemas"]["SLOV2SLOSummary"];

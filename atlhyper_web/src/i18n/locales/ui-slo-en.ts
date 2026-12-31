@@ -19,7 +19,7 @@ export const sloEn: typeof sloZh = {
   },
   targetSpan: { days: "{n} {n|day|days}", mixed: "each domain’s SLO window" },
   windows: { "1h": "last hour", "6h": "last 6 hours", "24h": "last 24 hours", "3d": "last 3 days", "7d": "last 7 days" },
-  windowNote: { rounded: " (no exact match, so this is the shortest window that covers the range you picked)", custom: " (the range you picked isn’t available here: SLO data only comes in a few windows ending now)" },
+  windowNote: { rounded: " (no exact match, so this is the shortest window that covers the range you picked)", longest: " (90 days is the longest SLO window)", custom: " (the range you picked isn’t available here: SLO data only comes in a few windows ending now)" },
   table: {
     title: "Domains",
     quiet: "{n} more with no requests and no probes",

@@ -28,7 +28,7 @@ func sloWindowParam(r *http.Request) (window, note string, err error) {
 		if err != nil || d <= 0 {
 			return "", "", errors.New("since 写法不对（如 1h、7d）")
 		}
-		window, note = slomodel.ViewWindowFor(d, true)
+		window, note = slomodel.ViewWindowFor(d, 0)
 		return window, note, nil
 	}
 	if q.Get("from") != "" || q.Get("to") != "" {
@@ -37,7 +37,7 @@ func sloWindowParam(r *http.Request) (window, note string, err error) {
 		if err != nil {
 			return "", "", err
 		}
-		window, note = slomodel.ViewWindowFor(to.Sub(from), now.Sub(to) <= time.Minute)
+		window, note = slomodel.ViewWindowFor(to.Sub(from), now.Sub(to))
 		return window, note, nil
 	}
 	return slomodel.DefaultWindow, slomodel.WindowExact, nil

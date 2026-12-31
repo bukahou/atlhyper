@@ -26,9 +26,12 @@ func TestSLOWindowParam(t *testing.T) {
 		{"since=15m", "1h", slomodel.WindowRounded, false},
 		{"since=30d", "30d", slomodel.WindowExact, false},
 		{"since=90d", "90d", slomodel.WindowExact, false},
-		{"since=365d", "90d", slomodel.WindowRounded, false},
+		{"since=365d", "90d", slomodel.WindowLongest, false},
 		{"from=" + past.Add(-18*24*time.Hour).Format(time.RFC3339) + "&to=" + time.Now().UTC().Format(time.RFC3339), "30d", slomodel.WindowRounded, false},
 		{"from=" + past.Add(-78*24*time.Hour).Format(time.RFC3339) + "&to=" + time.Now().UTC().Format(time.RFC3339), "90d", slomodel.WindowRounded, false},
+		// 自己选的 30 天：选定之后终点就停在那一刻，过几个小时还是这一档，不换成 24 小时
+		{"from=" + past.Add(-29*24*time.Hour).Format(time.RFC3339) + "&to=" + past.Add(24*time.Hour+time.Minute).Format(time.RFC3339), "30d", slomodel.WindowExact, false},
+		{"from=" + past.Add(-30*24*time.Hour).Format(time.RFC3339) + "&to=" + past.Format(time.RFC3339), slomodel.DefaultWindow, slomodel.WindowCustom, false},
 		{"from=" + past.Add(-400*24*time.Hour).Format(time.RFC3339), "", "", true},
 		{"from=" + past.Format(time.RFC3339) + "&to=" + past.Add(3*time.Hour).Format(time.RFC3339), slomodel.DefaultWindow, slomodel.WindowCustom, false},
 		{"since=xx", "", "", true},

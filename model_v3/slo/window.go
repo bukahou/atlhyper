@@ -48,7 +48,8 @@ func checkWindow(window string, allowed []string) error {
 // 顶栏的时间范围对不上预先算好的窗口时怎么换的（页面据此写明「显示的是…」）
 const (
 	WindowExact   = ""        // 正好是这一档
-	WindowRounded = "rounded" // 没有这一档：用了能盖住它的最短一档（比最长一档还长时用最长一档）
+	WindowRounded = "rounded" // 没有这一档：用了能盖住它的最短一档
+	WindowLongest = "longest" // 比最长的一档还长：用了最长的一档
 	WindowCustom  = "custom"  // 终点不在现在的时段：窗口都是「到现在为止」，用默认窗口
 )
 
@@ -91,26 +92,46 @@ func TargetWindow(days int) (window string, ok bool) {
 
 // WindowFor 一段时间（长度、终点是不是现在）→ 用快照里的哪一档窗口、怎么换的
 func WindowFor(span time.Duration, endsNow bool) (window, note string) {
-	return windowFor(span, endsNow, Windows)
-}
-
-// ViewWindowFor 顶栏的时间范围 → 用哪一档窗口：同 WindowFor，连同更长的两档
-func ViewWindowFor(span time.Duration, endsNow bool) (window, note string) {
-	return windowFor(span, endsNow, ViewWindows())
-}
-
-func windowFor(span time.Duration, endsNow bool, windows []string) (window, note string) {
 	if !endsNow {
 		return DefaultWindow, WindowCustom
 	}
-	for _, w := range windows {
-		d := WindowDuration(w)
-		if d == span {
-			return w, WindowExact
+	return shortestCovering(span, Windows)
+}
+
+const (
+	// nowSlack 自己选的一段：终点离现在这么近，算「到现在为止」
+	nowSlack = time.Minute
+	// longSpanSlack 更长的两档按天选：跨过夏令时会差一小时，照样是正好 30 天、90 天
+	longSpanSlack = time.Hour
+)
+
+// ViewWindowFor 顶栏的时间范围（多长、终点在多久以前）→ 用哪一档窗口、怎么换的：同 WindowFor，连同更长的两档。
+// 更长的两档一天才一格，终点在一格以内都算到现在：自己选的一段选定之后终点就不动了，不能过一分钟换成另一档
+func ViewWindowFor(span, ago time.Duration) (window, note string) {
+	slack := nowSlack
+	if span > WindowDuration(Windows[len(Windows)-1]) {
+		slack = WindowBucket(LongWindows[0])
+	}
+	for _, w := range LongWindows {
+		if d := WindowDuration(w); (span - d).Abs() <= longSpanSlack {
+			span = d
 		}
-		if d > span {
+	}
+	if ago > slack {
+		return DefaultWindow, WindowCustom
+	}
+	return shortestCovering(span, ViewWindows())
+}
+
+// shortestCovering 能盖住这一段的最短一档；都盖不住时用最长的一档
+func shortestCovering(span time.Duration, windows []string) (window, note string) {
+	for _, w := range windows {
+		switch d := WindowDuration(w); {
+		case d == span:
+			return w, WindowExact
+		case d > span:
 			return w, WindowRounded
 		}
 	}
-	return windows[len(windows)-1], WindowRounded
+	return windows[len(windows)-1], WindowLongest
 }

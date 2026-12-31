@@ -21,7 +21,7 @@ export const sloZh = {
   /** 目标窗口的写法：各网址一样时是天数，不一样时 mixed */
   targetSpan: { days: "{n} 天", mixed: "各自的目标窗口" },
   windows: { "1h": "最近 1 小时", "6h": "最近 6 小时", "24h": "最近 24 小时", "3d": "最近 3 天", "7d": "最近 7 天" } as Record<string, string>,
-  windowNote: { rounded: "（没有正好这么长的一档，用的是能盖住所选时段的最短一档）", custom: "（你选的时段这里用不了：SLO 只按到现在为止的几档统计）" } as Record<string, string>,
+  windowNote: { rounded: "（没有正好这么长的一档，用的是能盖住所选时段的最短一档）", longest: "（SLO 最长只看 90 天）", custom: "（你选的时段这里用不了：SLO 只按到现在为止的几档统计）" } as Record<string, string>,
   table: {
     title: "网址",
     quiet: "另外 {n} 个没有请求，也没有探测",
