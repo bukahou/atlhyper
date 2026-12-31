@@ -56,7 +56,8 @@ func (f *fakeCapacity) ForecastDetail(_ context.Context, _, key string) (*model.
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &model.CapacityForecastDetail{Item: capacityItem(), History: []model.CapacityPoint{{Day: "2026-12-01", Value: 78}},
+	from := contract.FixedTime
+	return &model.CapacityForecastDetail{Item: capacityItem(), Earlier: &model.CapacityEarlier{Points: []model.CapacityPoint{{Day: "2026-10-01", Value: 60}}, DataFrom: &from}, History: []model.CapacityPoint{{Day: "2026-12-01", Value: 78}},
 		Projection: []model.CapacityProjectionPoint{{Day: "2026-12-02", Value: 79.3, Low: 78.9, High: 79.8}}, FullAt: "2026-12-18", AlertLine: 85, ComputedAt: "2026-12-01T10:00:00Z"}, nil
 }
 

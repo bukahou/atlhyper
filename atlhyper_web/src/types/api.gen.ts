@@ -10954,6 +10954,18 @@ export interface components {
             fullAt: string;
             alertLine: number;
             computedAt: string;
+            earlier?: components["schemas"]["CapacityEarlier"];
+        };
+        /** @description history 之前的每天最大值（主控存着的，最多一年）：只给人看，预测不用。存储卷、集群申请量没有，不带。按 1 分钟的读数取最高，history 按 5 分钟的平均取，接上的地方会略高一点 */
+        CapacityEarlier: {
+            points: components["schemas"]["CapacityPoint"][];
+            /**
+             * Format: date-time
+             * @description 从哪一刻开始存着；一点都没有时为 null
+             */
+            dataFrom: string | null;
+            /** @description 这一次没读出来（不是没有） */
+            unread: boolean;
         };
         CapacityWorkload: {
             /** @enum {string} */
