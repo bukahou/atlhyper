@@ -272,3 +272,50 @@ func TestLook_ReportsNoSecretsOrAddresses(t *testing.T) {
 		}
 	}
 }
+
+// slowNumbers 每查一次报一声，放行之前一直不答
+type slowNumbers struct{ asked, release chan struct{} }
+
+func (s slowNumbers) RecentSamples(context.Context) (map[middleware.PodRef][]middleware.Sample, error) {
+	s.asked <- struct{}{}
+	<-s.release
+	return nil, nil
+}
+
+// 另起一路看，不拖住快照；一分钟里只看一次，上一次还没看完时不再开一路
+func TestObserve_OnceAMinuteWithoutWaiting(t *testing.T) {
+	numbers := slowNumbers{asked: make(chan struct{}, 9), release: make(chan struct{})}
+	w := NewWatcher(numbers, fakeRedis{"10.0.0.1:6379": {State: "ok"}}, true)
+	w.now = func() time.Time { return testNow } // 看的那一路用的；到没到时候由下面的 lookedAt 定
+	pods := []cluster.Pod{pod("cache-0", "cache", "redis:7", "10.0.0.1", "", 6379, nil)}
+	w.Observe(pods) // 库一直不答，也马上回来
+	<-numbers.asked
+	if w.Latest() != nil {
+		t.Error("还没看完就有结果")
+	}
+	lookedAt := func(at time.Time) {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.lookedAt = at
+	}
+	lookedAt(testNow.Add(-lookEvery))
+	w.Observe(pods) // 到时候了，但上一次还没看完
+	numbers.release <- struct{}{}
+	for deadline := time.Now().Add(5 * time.Second); w.Latest() == nil; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("看完了却没有结果")
+		}
+	}
+	lookedAt(testNow)
+	w.Observe(pods) // 看完了，还没到一分钟
+	w.mu.Lock()
+	again := w.busy
+	w.mu.Unlock()
+	if again || len(numbers.asked) != 0 {
+		t.Fatal("一分钟里看了不止一次")
+	}
+	lookedAt(testNow.Add(-lookEvery))
+	w.Observe(pods)
+	<-numbers.asked
+	numbers.release <- struct{}{}
+}
