@@ -5,6 +5,9 @@
 // 其余原样下发。所以服务列表、详情、依赖图、每页的结论、AI 的 query_service 拿到的是同一份数。
 //
 // 存着的不够用、Agent 不认得、现查的那几段出错，都退回原来的整段现查：最坏与没有它时一样。
+//
+// 服务、机器、网址这三份另作更长的历史：按小时留 90 天、按天留 1 年（天数见 history.KeepHours、history.KeepDays）。
+// 过了 ClickHouse 的保留期就算不出第二遍，所以存下之后只会因为多了数据而更正，不会因为 ClickHouse 里少了而重算（frozen.go）。
 package hourstats
 
 import (

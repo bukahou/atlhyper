@@ -103,7 +103,7 @@ func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 		"errorgroups/detail.go":                   "样例请求的日志：按链路编号，只要应用日志",
 		"chainsource/agent.go":                    "故障链证据：一个服务的日志，只要应用日志",
 		"hourstats/window.go":                     "认得出能由存下的小时合出来的柱图（只数条数）",
-		"hourstats/fill.go":                       "按小时的条数",
+		"hourstats/signals.go":                    "按小时的条数",
 		"hourstats/gather.go":                     "按小时的条数",
 		"hourstats/compose_logs.go":               "按小时的条数合成柱图",
 		"service/operations/log_text.go":          "下发之前与拿到结果之后的核对",
