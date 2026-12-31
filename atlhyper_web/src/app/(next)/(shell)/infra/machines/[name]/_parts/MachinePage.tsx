@@ -85,7 +85,7 @@ export function MachinePage() {
       <MachineDisks volumes={detail.data?.node?.volumes} />
       <SharedMoment hold>
         <MachineCharts history={history} absent={detail.data?.gauges?.absent} lacks={machine.lacks.measures} />
-        {machine.state !== "waiting" && <WhoUses query={programs} turnOn={<ChangeCollect machine={machine} />} />}
+        {machine.state !== "waiting" && <WhoUses query={programs} mac={machine.lacks.why === "mac"} turnOn={<ChangeCollect machine={machine} />} />}
       </SharedMoment>
       {!empty?.apps && <AppsCard query={detail} />}
       {!empty?.scripts && <ScriptsCard query={detail} />}

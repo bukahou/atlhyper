@@ -84,6 +84,16 @@ func TestProgramUsageOf_Off(t *testing.T) {
 	}
 }
 
+func TestProgramUsageOf_Mac(t *testing.T) {
+	mac := func(name string) programCell {
+		return programCell{kind: string(metrics.ProgramPlain), program: name, value: 0.1}
+	}
+	list := programUsageOf(programCells(time.Unix(0, 0).UTC(), 1, metrics.MetricProgramCPU, "", 1, mac("Google Chrome He"), mac("<b>"), mac("")), nil, 60, 60).Lists[0]
+	if len(list.Rows) != 1 || list.Rows[0].Program != "Google Chrome He" || list.Rows[0].Kind != metrics.ProgramPlain {
+		t.Errorf("%+v", list.Rows)
+	}
+}
+
 func TestProgramUsageOf_Peaks(t *testing.T) {
 	first, second := time.Unix(0, 0).UTC(), time.Unix(60, 0).UTC()
 	var usual, burst []programCell

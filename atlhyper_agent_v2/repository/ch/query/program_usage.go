@@ -209,6 +209,13 @@ func (t *programTable) add(c programCell, containerNames map[string]string, seco
 			key.Container = c.container[:min(12, len(c.container))]
 		}
 	}
+	if kind == metrics.ProgramPlain {
+		if key.Unit+key.Container != "" || !metrics.ValidPlainProgramName(key.Program) {
+			return
+		}
+		t.line(key, kind).values[c.at] += c.value
+		return
+	}
 	for _, name := range []string{key.Unit, key.Program, key.Container} {
 		if name != "" && !metrics.ValidProgramName(name) {
 			return
@@ -217,13 +224,17 @@ func (t *programTable) add(c programCell, containerNames map[string]string, seco
 	if !metrics.ValidProgramKind(kind) || (kind != metrics.ProgramPods && kind != metrics.ProgramSession && key.Unit+key.Container == "") {
 		return
 	}
+	t.line(key, kind).values[c.at] += c.value
+}
+
+func (t *programTable) line(key metrics.ProgramKey, kind metrics.ProgramKind) *programLine {
 	line := t.rows[key]
 	if line == nil {
 		line = &programLine{values: map[time.Time]float64{}}
 		t.rows[key] = line
 	}
 	line.kind = kind // 一格一格按先后来的：以最近的为准
-	line.values[c.at] += c.value
+	return line
 }
 
 func (t *programTable) list(resource metrics.ProgramResource, step int) metrics.ProgramList {

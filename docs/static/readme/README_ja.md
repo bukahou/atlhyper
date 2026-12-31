@@ -537,8 +537,8 @@ curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh
 
 | | Mac の場合 |
 |---|---|
-| 見られるもの | 機種、CPU、メモリ、ディスク、ネットワーク、その Mac が報告する場合は温度、選んだログファイル。メモリと CPU 温度は値だけを表示し、高いかどうかは判定しません。macOS ではふだんから高いためです |
-| 集められないもの | システムログ、スクリプト、Docker コンテナ、アプリのトレース。メモリの圧迫、ディスクの稼働時間と待ち時間、ネットワークカードの切断回数も、macOS にはありません |
+| 見られるもの | 機種、CPU、メモリ、この 2 つを使っているプログラム、ディスク、ネットワーク、その Mac が報告する場合は温度、選んだログファイル。メモリと CPU 温度は値だけを表示し、高いかどうかは判定しません。macOS ではふだんから高いためです |
+| 集められないもの | システムログ、スクリプト、Docker コンテナ、アプリのトレース。プログラムごとのディスクの読み書き、メモリの圧迫、ディスクの稼働時間と待ち時間、ネットワークカードの切断回数も、macOS にはありません |
 | マシンに入るもの | プログラムは `/opt/atlhyper-machine`、設定は `/etc/atlhyper-machine`、データは `/var/db/atlhyper-machine` と `/var/db/atlhyper-machine-run`、自身のログは `/var/log/atlhyper-machine`。launchd のサービスが 2 つ（`atlhyper-machine-agent` と `atlhyper-machine-update`）。プログラムを動かすユーザー `_atlhyper`（ログインはできません） |
 | メモリ | launchd では systemd のような上限を設定できません。プログラムが自分で抑え、現在の使用量をマシンのページに表示します |
 

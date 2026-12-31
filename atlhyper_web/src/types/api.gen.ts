@@ -6133,10 +6133,10 @@ export interface components {
         /** @description 一台节点或机器一段时间里每个程序用了多少 */
         MachinePrograms: {
             /**
-             * @description ok；off 这台关着（外面的机器见 MachineCollect.programs，节点在安装包里）；agent_old 这台的 Agent 更新之后才有；station_old 这个环境的 Station 更新之后才有；not_on_mac Mac 上还没有；no_data 这段时间这台什么都没有报
+             * @description ok；off 这台关着（外面的机器见 MachineCollect.programs，节点在安装包里）；agent_old 这台的 Agent 更新之后才有；station_old 这个环境的 Station 更新之后才有；no_data 这段时间这台什么都没有报
              * @enum {string}
              */
-            state: "ok" | "off" | "agent_old" | "station_old" | "not_on_mac" | "no_data";
+            state: "ok" | "off" | "agent_old" | "station_old" | "no_data";
             /** Format: date-time */
             start: string;
             /** Format: date-time */
@@ -6162,7 +6162,7 @@ export interface components {
              * @description service 服务；timer 定时器起的；session 登录之后跑的；container 不归 K8s 管的容器；pods 所有的 Pod 合起来；other 没有列出来的合起来
              * @enum {string}
              */
-            kind: "service" | "timer" | "session" | "container" | "pods" | "other";
+            kind: "service" | "timer" | "session" | "container" | "program" | "pods" | "other";
             /** @description 程序、脚本、服务或容器的名字；pods、other，与会话里认不出是哪个程序的为空 */
             name: string;
             /** @description 在哪个服务里跑的；name 就是服务自己时为空 */
@@ -6191,7 +6191,7 @@ export interface components {
              * @description 与 MachinePrograms 的 state 相同，另有 not_counted 这台机器的系统没有按程序记这一样；failed 这一次没有答上来。不是 ok 时 programs 是空的
              * @enum {string}
              */
-            state: "ok" | "agent_old" | "station_old" | "not_on_mac" | "no_data" | "not_counted" | "failed";
+            state: "ok" | "agent_old" | "station_old" | "no_data" | "not_counted" | "failed";
             /**
              * @description peak 开始前后几分钟里整台用得最多的那一刻；before 开始之前一小时的平均（盘是慢慢写满的）
              * @enum {string}
@@ -6214,7 +6214,7 @@ export interface components {
              * @description 与 ProgramRow 的 kind 相同，没有 other
              * @enum {string}
              */
-            kind: "service" | "timer" | "session" | "container" | "pods";
+            kind: "service" | "timer" | "session" | "container" | "program" | "pods";
             /** @description pods 与会话里认不出是哪个程序的为空 */
             name: string;
             /** @description 在哪个服务里跑的；name 就是服务自己时为空 */

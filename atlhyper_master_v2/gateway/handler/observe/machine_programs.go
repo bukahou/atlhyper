@@ -20,7 +20,7 @@ func (h *NodeMetricsHandler) NodePrograms(w http.ResponseWriter, r *http.Request
 		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
-	h.programs(w, r, clusterID, r.PathValue("name"), false)
+	h.programs(w, r, clusterID, r.PathValue("name"))
 }
 
 // MachinePrograms GET /api/v2/machines/{id}/programs：一台不在 K8s 里的机器上谁在用
@@ -29,11 +29,11 @@ func (h *NodeMetricsHandler) MachinePrograms(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	h.programs(w, r, detail.ClusterID, machine.HostID(detail.Machine.Name), detail.Node != nil && detail.Node.Platform == machine.SystemMac)
+	h.programs(w, r, detail.ClusterID, machine.HostID(detail.Machine.Name))
 }
 
 // programs 看最近 hours 小时（不写是 1），或写明的 start 到 end
-func (h *NodeMetricsHandler) programs(w http.ResponseWriter, r *http.Request, clusterID, host string, mac bool) {
+func (h *NodeMetricsHandler) programs(w http.ResponseWriter, r *http.Request, clusterID, host string) {
 	span, ok := requestedSpan(w, r, 1)
 	if !ok {
 		return
@@ -43,10 +43,6 @@ func (h *NodeMetricsHandler) programs(w http.ResponseWriter, r *http.Request, cl
 		params.StartTime, params.EndTime = start.Format(time.RFC3339), end.Format(time.RFC3339)
 	} else {
 		params.Since = end.Sub(start).String()
-	}
-	if mac {
-		handler.WriteJSON(w, http.StatusOK, model.MachineProgramsOf(nil, model.ProgramsNotOnMac, start, end))
-		return
 	}
 	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryMetrics, params, cacheTTLForMinutes(span.minutes()))
 	var refused *agentQueryError

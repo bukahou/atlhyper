@@ -14,9 +14,10 @@ export const whoUsesZh = {
   parts: { label: "看哪一样", disk: "读写", read: "读", write: "写" },
   hint: "指着图上哪一刻，上面就是那一刻的排行；点一下停在那里。",
   named: { pods: "所有的 Pod", other: "其他", session: "登录后跑的其他程序" },
-  kinds: { service: "服务", timer: "定时任务", session: "登录后跑的", container: "容器" },
+  kinds: { service: "服务", timer: "定时任务", session: "登录后跑的", container: "容器", program: "程序" },
   inside: "在 {unit} 里",
   notCounted: { cpu: "这台的系统没有按程序记 CPU。", memory: "这台的系统没有按程序记内存。", disk: "这台的系统没有按程序记读写。" },
+  noDiskOnMac: "Mac 上没有每个程序的读写。",
   update: "去更新",
   /** 事件页上的一句：开始那会儿主要是谁 */
   incident: {
@@ -39,7 +40,6 @@ export const whoUsesZh = {
     agent_old: "这台机器上的 Agent 还是旧的，更新之后才看得到每个程序用了多少。",
     agent_old_node: "这个节点上的 Agent 还是旧的，把这个环境的安装包升级之后才看得到每个程序用了多少。",
     station_old: "这个环境的 Station 还是旧的，把安装包升级之后才看得到每个程序用了多少。",
-    not_on_mac: "Mac 上还看不到每个程序用了多少。",
     no_data: "这段时间这台什么都没有报。",
   },
 };

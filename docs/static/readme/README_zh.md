@@ -536,8 +536,8 @@ curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh
 
 | | 在 Mac 上 |
 |---|---|
-| 看得到 | 型号、CPU、内存、磁盘、网卡，那台 Mac 报得出时还有温度，和你点名的日志文件。内存与处理器温度只写数字，不判高低：macOS 平时就高 |
-| 收不了 | 系统日志、脚本、Docker 容器、应用的链路。macOS 也没有这几样：内存压力、磁盘忙着和等磁盘的时间、网卡断过几次 |
+| 看得到 | 型号、CPU、内存、这两样是哪些程序在用、磁盘、网卡，那台 Mac 报得出时还有温度，和你点名的日志文件。内存与处理器温度只写数字，不判高低：macOS 平时就高 |
+| 收不了 | 系统日志、脚本、Docker 容器、应用的链路。macOS 也没有这几样：每个程序的磁盘读写、内存压力、磁盘忙着和等磁盘的时间、网卡断过几次 |
 | 机器上有什么 | 程序在 `/opt/atlhyper-machine`，设置在 `/etc/atlhyper-machine`，数据在 `/var/db/atlhyper-machine` 和 `/var/db/atlhyper-machine-run`，它自己的日志在 `/var/log/atlhyper-machine`。两个 launchd 服务：`atlhyper-machine-agent`、`atlhyper-machine-update`。一个用户 `_atlhyper`，程序用它跑，不能登录 |
 | 内存 | launchd 不能像 systemd 那样设上限。程序自己限着，机器页上写着它现在用着多少 |
 

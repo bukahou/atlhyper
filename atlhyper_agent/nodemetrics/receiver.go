@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"sync/atomic"
 	"time"
 
@@ -131,6 +132,9 @@ func (n *node) scrape(ctx context.Context) (pmetric.Metrics, error) {
 	}
 	if n.config.Read == readset.Machine {
 		n.writer.rootDevice = rootDevice(n.config.Paths) // 每次现看：接着跑的时候也可能换
+	}
+	if n.config.Read == readset.Machine && runtime.GOOS == onMac {
+		noteMacWhole(result.families)
 	}
 	if n.config.Read == readset.Scripts {
 		noteTimers(result.families)

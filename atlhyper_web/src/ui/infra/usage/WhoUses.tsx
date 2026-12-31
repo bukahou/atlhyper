@@ -38,9 +38,10 @@ interface Props {
   node?: boolean;
   /** 外面的机器关着时，在哪里打开 */
   turnOn?: ReactNode;
+  mac?: boolean;
 }
 
-export function WhoUses({ query, node = false, turnOn }: Props) {
+export function WhoUses({ query, node = false, turnOn, mac = false }: Props) {
   const { t } = useI18n();
   const s = t.ui.whoUses;
   const can = useCan()("programs.read");
@@ -54,10 +55,10 @@ export function WhoUses({ query, node = false, turnOn }: Props) {
     const action = old ? <Btn small href={paths.settings("clusters")}>{s.update}</Btn> : data.state === "off" && turnOn;
     return <Card className="c12"><PlainLine title={s.title} action={action}>{why}</PlainLine></Card>;
   }
-  return <Usage data={data} />;
+  return <Usage data={data} mac={mac} />;
 }
 
-function Usage({ data }: { data: MachinePrograms }) {
+function Usage({ data, mac }: { data: MachinePrograms; mac: boolean }) {
   const { t } = useI18n();
   const s = t.ui.whoUses;
   const { at, hold } = useMoment();
@@ -89,7 +90,7 @@ function Usage({ data }: { data: MachinePrograms }) {
             const parts = key === "disk" && list && <Seg label={s.parts.label} value={part} onChange={setPart} options={DISK.map((value) => ({ value, label: s.parts[value] }))} />;
             return list
               ? <UsageRank key={key} title={s.most[key]} aside={parts} list={list} spot={spot(list)} />
-              : <Tile key={key} className="use-rank" title={s.most[key]}><p>{s.notCounted[key]}</p></Tile>;
+              : <Tile key={key} className="use-rank" title={s.most[key]}><p>{mac && key === "disk" ? s.noDiskOnMac : s.notCounted[key]}</p></Tile>;
           })}
         </Tiles>
         {drawn && <UsageStack list={drawn} shown={shown} shows={SHOWN.filter((key) => lists[key])} onShow={setShown} />}

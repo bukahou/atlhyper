@@ -45,6 +45,7 @@ export function CollectFields({ value, onChange, problem, lacks }: { value: Coll
     return (
       <>
         <Field label={s.title}><span className="sm">{s.mac.always}</span></Field>
+        {programs}
         {files(s.mac.filesHint)}
         {bad}
         <p className="sm mut">{s.mac.collectTitle + t.ui.join.colon + fill(s.mac.collectLine, { what: lackNames(lacks.collect, t) })}</p>

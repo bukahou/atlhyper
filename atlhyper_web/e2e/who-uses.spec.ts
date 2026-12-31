@@ -68,7 +68,7 @@ test.describe("一台机器", () => {
     await expect(block(page).locator(".use-stack").getByRole("button", { name: s.shows.disk })).toHaveCount(0);
   });
 
-  for (const [state, links] of [["agent_old", 1], ["station_old", 1], ["not_on_mac", 0], ["no_data", 0]] as const) {
+  for (const [state, links] of [["agent_old", 1], ["station_old", 1], ["no_data", 0]] as const) {
     test(`说不出（${state}）：一行写为什么`, async ({ page, app, backend, t }) => {
       backend.on(MACHINE, none(state));
       await app.open(paths.machine("backup-01"));

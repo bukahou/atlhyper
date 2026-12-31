@@ -96,10 +96,6 @@ func (q *AIOpsQuery) nameUsage(ctx context.Context, clusterID string, ask *usage
 	host := ask.item.Host
 	if ask.item.Outside {
 		host = machine.HostID(host)
-		if snap := q.snapshotOf(clusterID); snap != nil && snap.OTel != nil && slices.ContainsFunc(snap.OTel.Machines, func(m metrics.NodeMetrics) bool { return m.NodeName == ask.item.Host && !m.OnLinux() }) {
-			ask.item.State = model.ProgramsNotOnMac
-			return
-		}
 	}
 	if q.evidence.Programs == nil {
 		return

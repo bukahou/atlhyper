@@ -24,17 +24,21 @@ type programUsage struct {
 	config *Config
 	writer writer
 	log    *slog.Logger
-	reader *programs.Reader // 看不到 cgroup 的、关着的为 nil
-	saidAt time.Time        // 上一次说关着是什么时候
+	reader interface { // 看不到 cgroup 的、关着的为 nil
+		Read(at time.Time) ([]programs.Reading, error)
+	}
+	saidAt time.Time // 上一次说关着是什么时候
 }
 
-// readsPrograms Mac 上没有 cgroup，读法另说
-func (c *Config) readsPrograms(system string) bool {
-	return system != onMac && c.Read != readset.Scripts
-}
+// readsPrograms 读脚本的那一份不重复读
+func (c *Config) readsPrograms() bool { return c.Read != readset.Scripts }
 
 func (p *programUsage) start(context.Context, component.Host) error {
 	if p.config.SkipPrograms { // 一样都不读，只隔一会儿说一声
+		return nil
+	}
+	if runtime.GOOS == onMac {
+		p.reader = openMacPrograms()
 		return nil
 	}
 	reader, err := programs.Open(p.config.Paths.Proc, p.config.Paths.Sys, timedServices)
@@ -155,7 +159,7 @@ func noteTimed(names []string) {
 }
 
 func newProgramUsage(c *Config, w writer, log *slog.Logger) *programUsage {
-	if !c.readsPrograms(runtime.GOOS) {
+	if !c.readsPrograms() {
 		return nil
 	}
 	return &programUsage{config: c, writer: w, log: log}

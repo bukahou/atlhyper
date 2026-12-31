@@ -16,9 +16,10 @@ export const whoUsesJa: typeof whoUsesZh = {
   parts: { label: "表示する項目", disk: "読み書き", read: "読み", write: "書き" },
   hint: "グラフの一点を指すと、上の順位がその時点のものになります。クリックするとその時点で止まります。",
   named: { pods: "すべての Pod", other: "その他", session: "ログイン後に動いているその他のプログラム" },
-  kinds: { service: "サービス", timer: "定期実行", session: "ログイン後に実行", container: "コンテナ" },
+  kinds: { service: "サービス", timer: "定期実行", session: "ログイン後に実行", container: "コンテナ", program: "プログラム" },
   inside: "{unit} の中",
   notCounted: { cpu: "このマシンの OS はプログラムごとの CPU を記録していません。", memory: "このマシンの OS はプログラムごとのメモリを記録していません。", disk: "このマシンの OS はプログラムごとの読み書きを記録していません。" },
+  noDiskOnMac: "Mac ではプログラムごとの読み書きは見られません。",
   update: "更新へ",
   incident: {
     peak: {
@@ -40,7 +41,6 @@ export const whoUsesJa: typeof whoUsesZh = {
     agent_old: "このマシンの Agent が古いままです。更新すると、プログラムごとの使用量が見えるようになります。",
     agent_old_node: "このノードの Agent が古いままです。この環境のインストールパッケージを更新すると、プログラムごとの使用量が見えるようになります。",
     station_old: "この環境の Station が古いままです。インストールパッケージを更新すると、プログラムごとの使用量が見えるようになります。",
-    not_on_mac: "Mac ではプログラムごとの使用量はまだ見られません。",
     no_data: "この期間、このマシンからは何も届いていません。",
   },
 };

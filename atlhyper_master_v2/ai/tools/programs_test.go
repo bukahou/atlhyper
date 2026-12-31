@@ -62,10 +62,6 @@ func TestQueryPrograms(t *testing.T) {
 	if ask("nas", "linux"); runner.asked["node_name"] != machine.HostID("nas") {
 		t.Errorf("登记过的机器问的是 %v", runner.asked["node_name"])
 	}
-	runner.asked = nil
-	if got := ask("nas", machine.SystemMac); !strings.Contains(got, `"state":"not_on_mac"`) || runner.asked != nil {
-		t.Errorf("Mac：%s", got)
-	}
 	runner.usage = metrics.ProgramUsage{Alive: true}
 	if got := ask("node-1", ""); !strings.Contains(got, `"state":"agent_old"`) {
 		t.Errorf("旧的 Agent：%s", got)

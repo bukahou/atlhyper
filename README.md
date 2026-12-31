@@ -537,8 +537,8 @@ The address in the command is the one AtlHyper is open at in your browser, or `M
 
 | | On a Mac |
 |---|---|
-| What you see | The model, CPU, memory, disks, network, temperature if the Mac reports one, and the log files you choose. Memory and the temperature of the CPU are only shown, not judged: high figures are normal on macOS |
-| What cannot be collected | The system log, scripts, Docker containers and traces of applications. macOS also has no figures for memory pressure, for how long a disk was busy or waited for, and for how often a network card lost its link |
+| What you see | The model, CPU, memory, which programs use the most of these two, disks, network, temperature if the Mac reports one, and the log files you choose. Memory and the temperature of the CPU are only shown, not judged: high figures are normal on macOS |
+| What cannot be collected | The system log, scripts, Docker containers and traces of applications. There are also no figures for the disk activity of each program, for memory pressure, for how long a disk was busy or waited for, and for how often a network card lost its link |
 | What is on the machine | The program in `/opt/atlhyper-machine`, settings in `/etc/atlhyper-machine`, data in `/var/db/atlhyper-machine` and `/var/db/atlhyper-machine-run`, its own log in `/var/log/atlhyper-machine`. Two launchd services, `atlhyper-machine-agent` and `atlhyper-machine-update`. The user `_atlhyper`, which runs the program and cannot sign in |
 | Memory | launchd cannot set a limit as systemd does. The program limits itself, and the page of the machine shows how much it uses |
 

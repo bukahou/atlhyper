@@ -55,16 +55,31 @@ func TestWritePrograms(t *testing.T) {
 	}
 }
 
-// 读脚本的那一份不重复读；Mac 上没有 cgroup
 func TestReadsPrograms(t *testing.T) {
-	for _, c := range []struct {
-		read   readset.Set
-		system string
-		want   bool
-	}{{readset.Node, "linux", true}, {readset.Machine, "linux", true}, {readset.Scripts, "linux", false}, {readset.Machine, onMac, false}} {
-		if got := (&Config{Read: c.read}).readsPrograms(c.system); got != c.want {
-			t.Errorf("%s %s：%v", c.read, c.system, got)
+	for read, want := range map[readset.Set]bool{readset.Node: true, readset.Machine: true, readset.Scripts: false} {
+		if got := (&Config{Read: read}).readsPrograms(); got != want {
+			t.Errorf("%s：%v", read, got)
 		}
+	}
+}
+
+func TestNoteMacWhole(t *testing.T) {
+	t.Cleanup(func() { macWhole.Store(nil) })
+	noteMacWhole(parsed(t, "# TYPE node_load1 gauge\nnode_load1 1\n"))
+	if macWhole.Load() != nil {
+		t.Error("没有读到处理器与内存，不当成零")
+	}
+	noteMacWhole(parsed(t, `# TYPE node_cpu_seconds_total counter
+node_cpu_seconds_total{cpu="0",mode="idle"} 900
+node_cpu_seconds_total{cpu="0",mode="user"} 50
+node_cpu_seconds_total{cpu="1",mode="system"} 25
+# TYPE node_memory_MemAvailable_bytes gauge
+node_memory_MemAvailable_bytes 600
+# TYPE node_memory_MemTotal_bytes gauge
+node_memory_MemTotal_bytes 1000
+`))
+	if got, want := *macWhole.Load(), (programs.MacWhole{Busy: 75, Cores: 2, Memory: 400}); got != want {
+		t.Errorf("%+v，要 %+v", got, want)
 	}
 }
 
