@@ -58,7 +58,7 @@ func connect(t *testing.T, cluster string) *client {
 	}
 	c := &client{http: &http.Client{Timeout: 5 * time.Minute}, master: address("atlhyper", "atlhyper-controller"),
 		cluster: cluster, user: "admin", password: secret("MASTER_ADMIN_PASSWORD")}
-	if *entry != "machine" {
+	if _, outside := outsidePart(); !outside {
 		c.load = address("shop", "load")
 	}
 	eventually(t, 3*time.Minute, c.signIn)

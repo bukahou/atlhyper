@@ -324,7 +324,7 @@ jobs:
           if-no-files-found: error
 
   # 真的 k3s 上装一遍：发一批请求，从主控的接口核对请求数、错误率、耗时、后端、环境体检、有没有误报（说明见 tools/realcluster）。
-  # machine 那一种不看入口，看外面的机器接不接得进来
+  # machine 开头的几份不看入口，看外面的机器接不接得进来
   clusters:
     name: real k3s with ${{ matrix.entry }}
     needs: cluster-images
@@ -334,7 +334,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        entry: ${{ fromJSON((!inputs.real || inputs.real == 'clusters') && '["traefik","ingress-nginx","cilium","machine"]' || format('["{0}"]', inputs.real)) }}
+        # 外面的机器要跑很久，分几份同时跑，哪一步在哪一份见 tools/realcluster/machine_test.go；挑着跑几步的（steps）不分
+        entry: >-
+          ${{ fromJSON((!inputs.real || inputs.real == 'clusters') && '["traefik","ingress-nginx","cilium","machine-1","machine-2","machine-3"]'
+          || inputs.real == 'machine' && !inputs.steps && '["machine-1","machine-2","machine-3"]' || format('["{0}"]', inputs.real)) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -353,7 +356,7 @@ jobs:
           path: ${{ runner.temp }}/images
 
       - name: Download the masters that carry newer Agents
-        if: matrix.entry == 'machine'
+        if: startsWith(matrix.entry, 'machine')
         uses: actions/download-artifact@v4
         with:
           name: newer-agents

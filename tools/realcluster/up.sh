@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# up.sh <traefik|ingress-nginx|cilium|machine> <镜像目录>
+# up.sh <traefik|ingress-nginx|cilium|machine|machine-<第几份>> <镜像目录>
 #
 # 在这台机器上起一个 k3s，装上这一种入口、几个小应用和仓里的 AtlHyper（size=small）；machine 只装 AtlHyper，留给「外面的机器」那一份测试。只在流水线的机器上用：要 root，会改网络。
 # 镜像目录里是 docker save 出来的三个：atlhyper-controller、atlhyper-station、shop，标签都是 ci（仓库写 example.test）。
 # 从外面下载的都钉住版本、核对校验和；别的镜像由 k3s 照安装包写着的去拉。
 set -euo pipefail
 
-entry=$1
+entry=${1%-[0-9]} # 「外面的机器」分几份跑，每一份起的集群一样
 images=$2
 here=$(cd "$(dirname "$0")" && pwd)
 chart=$here/../../deploy/helm/atlhyper
