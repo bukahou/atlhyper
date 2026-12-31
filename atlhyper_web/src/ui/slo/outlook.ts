@@ -1,8 +1,9 @@
 import type { DomainSLOV2 } from "@/types/slo";
 import { fill } from "@/ui/format/template";
 import { grouped } from "@/ui/format/number";
-import { delayLabel } from "@/ui/incidents/format";
+import type { delayLabel } from "@/ui/incidents/format";
 import { targetSpanText } from "@/ui/slo/budget";
+import { dataSpanText } from "@/ui/slo/view-window";
 
 type SpanUnits = Parameters<typeof delayLabel>[1];
 type OutlookKey = DomainSLOV2["outlook"]["code"] | "exhaustedExactly";
@@ -14,9 +15,9 @@ export function outlookText(d: DomainSLOV2, t: { side: { outlook: Record<Outlook
   return fill(t.side.outlook[key], {
     left: grouped(o.left),
     over: grouped(o.over),
-    when: delayLabel(o.seconds, units),
+    when: dataSpanText(o.seconds, t, units),
     target: targetSpanText(d.target.windowDays, t.targetSpan),
     total: grouped(d.targetSummary?.totalRequests ?? 0),
-    data: delayLabel(d.partialData?.spanSeconds ?? 0, units),
+    data: dataSpanText(d.partialData?.spanSeconds ?? 0, t, units),
   });
 }

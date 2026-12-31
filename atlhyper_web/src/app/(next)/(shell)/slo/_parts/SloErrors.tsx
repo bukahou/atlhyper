@@ -2,6 +2,7 @@
 
 /**
  * 右边「失败的请求」：都在什么时候。5xx 按格的个数（查看窗口那一档的格，后端给），4xx 单独一条（调用方的问题，不算失败）；
+ * 看 30 天、90 天时一天一格，照时刻摆，没有数的日子空着。
  * 默认选中 5xx 最多的那一格，点一根柱子换一格，下面给带着那一段时间跳到错误页 / 链路页的链接（SloErrorsDrill）。
  */
 import { useState } from "react";
@@ -14,6 +15,7 @@ import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { rangeText } from "@/ui/format/time";
+import { errorSlots } from "@/ui/slo/view-window";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { SloErrorsDrill, targetNote } from "./SloErrorsDrill";
 
@@ -38,12 +40,14 @@ function ErrorsBody({ d }: { d: SLODomainErrors }) {
   const peak = d.peaks[0];
   // 按格的开头记选中的那一格：刷新后格往后挪，按下标记会换成另一段
   const [pickedFrom, setPickedFrom] = useState<string | null>(peak?.from ?? null);
-  const found = d.buckets.findIndex((b) => b.from === pickedFrom);
+  const slots = errorSlots(d.buckets, d.stepSeconds);
+  const found = slots.findIndex((x) => x.bucket?.from === pickedFrom);
   const picked = found >= 0 ? found : null;
-  const setPicked = (i: number) => setPickedFrom(d.buckets[i]?.from ?? null);
-  const times = d.buckets.map((b) => b.from);
+  const setPicked = (i: number) => setPickedFrom(slots[i]?.from ?? null);
+  const times = slots.map((x) => x.from);
+  const missing = { at: slots.map((x) => x.bucket === null), text: e.noDay };
   const unit = (v: number) => fill(e.unit, { n: grouped(v) });
-  const bucket = picked === null ? undefined : d.buckets[picked];
+  const bucket = picked === null ? undefined : slots[picked].bucket;
   const note = targetNote(d, e);
   return (
     <div className="stack">
@@ -51,7 +55,7 @@ function ErrorsBody({ d }: { d: SLODomainErrors }) {
         <>
           <p className="sm">{fill(e.summary, { n: grouped(d.total5xx), range: rangeText(peak.from, peak.to), count: grouped(peak.errors5xx), pct: peak.sharePct })}</p>
           <StackedBars
-            points={d.buckets.map((b) => ({ n5: b.errors5xx }))}
+            points={slots.map((x) => ({ n5: x.bucket?.errors5xx ?? 0 }))}
             layers={[{ key: "n5", label: e.label5xx, color: "var(--crit)" }]}
             times={times}
             label={e.label5xx}
@@ -59,6 +63,7 @@ function ErrorsBody({ d }: { d: SLODomainErrors }) {
             format={unit}
             picked={picked}
             onPick={setPicked}
+            missing={missing}
           />
         </>
       ) : (
@@ -68,7 +73,7 @@ function ErrorsBody({ d }: { d: SLODomainErrors }) {
         <>
           <p className="xs mut2">{fill(e.note4xx, { n: grouped(d.total4xx) })}</p>
           <StackedBars
-            points={d.buckets.map((b) => ({ n4: b.errors4xx }))}
+            points={slots.map((x) => ({ n4: x.bucket?.errors4xx ?? 0 }))}
             layers={[{ key: "n4", label: e.label4xx, color: "var(--warn-fill)" }]}
             times={times}
             label={e.label4xx}
@@ -77,6 +82,7 @@ function ErrorsBody({ d }: { d: SLODomainErrors }) {
             height={56}
             picked={picked}
             onPick={setPicked}
+            missing={missing}
           />
         </>
       ) : (

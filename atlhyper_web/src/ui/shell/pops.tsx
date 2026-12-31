@@ -137,7 +137,7 @@ const toLocalInput = (d: Date) => {
 export function RangePop({ anchor, onClose }: PopProps) {
   const { t } = useI18n();
   const s = t.ui.pops;
-  const { range, long } = useShownRange();
+  const { range, longest } = useShownRange();
   // 打开时先填顶栏现在的时间窗
   const [to, setTo] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[1])));
   const [from, setFrom] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[0])));
@@ -156,7 +156,7 @@ export function RangePop({ anchor, onClose }: PopProps) {
   const now = useNow(60_000);
   const freshness = useQuery(signalFreshnessQuery(clusterId)).data;
   const earliestAt = freshness?.earliestAt;
-  const beforeEarliest = valid && !(long && freshness?.earliestReason === "expired") && startsBeforeEarliest({ kind: "custom", from: new Date(from).toISOString(), to: new Date(to).toISOString() }, earliestAt, now.getTime());
+  const beforeEarliest = valid && !(longest && freshness?.earliestReason === "expired") && startsBeforeEarliest({ kind: "custom", from: new Date(from).toISOString(), to: new Date(to).toISOString() }, earliestAt, now.getTime());
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.rangeTitle}</h3>

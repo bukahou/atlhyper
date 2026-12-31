@@ -15,7 +15,7 @@ import type { DomainSLOListResponseV2, DomainSLOV2 } from "@/types/slo";
 import { TimeChart } from "@/ui/charts/TimeChart";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { useUiRange, useUiRangeSpan } from "@/ui/hooks/useUiRange";
+import { isLongPreset, useUiRange, useUiRangeSpan, useUiRangeValue } from "@/ui/hooks/useUiRange";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { ProbeTag } from "@/ui/slo/probe-tag";
@@ -141,13 +141,15 @@ function Series({ it }: { it: ProbeItem }) {
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
   const span = useUiRangeSpan();
+  // 选了 90 天时这一块仍是最近 7 天的
+  const week = isLongPreset(useUiRangeValue()[0]);
   const query = useQuery(probeSeriesQuery(clusterId, it.host, range.kind === "preset" ? range.preset : ""));
   const series = query.data;
   const points = (series?.points ?? []).filter((x) => x.count > 0).map((x) => ({ t: Date.parse(x.at), v: x.totalMs }));
   const windowText = series ? (p.windows[series.window] ?? series.window) : "";
   return (
     <div>
-      <p className="xs mut2">{p.seriesTitle} · {series && series.failed > 0 ? fill(p.seriesFailed, { window: windowText, n: series.failed }) : p.seriesSub}</p>
+      <p className="xs mut2">{p.seriesTitle} · {series && series.failed > 0 ? fill(p.seriesFailed, { window: windowText, n: series.failed }) : p.seriesSub}{week && `${t.ui.join.clause}${p.seriesWeek}`}</p>
       <QueryBlock query={query} requireCluster>
         {() => <TimeChart span={range.kind === "preset" ? span : undefined} points={points} format={(v) => msText(v, t.ui.services.units)} label={p.seriesTitle} empty={p.noData} />}
       </QueryBlock>

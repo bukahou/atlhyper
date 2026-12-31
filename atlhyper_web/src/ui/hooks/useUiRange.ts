@@ -56,9 +56,12 @@ export const isLongPreset = (range: LongUiRange): range is { kind: "preset"; pre
 /** 只留 7 天的页面看哪一段：选了 90 天、1 年时是 7 天 */
 export const withinWeek = (range: LongUiRange): UiRange => (isLongPreset(range) ? { kind: "preset", preset: "7d" } : range);
 
-/** 顶栏在这一页上写什么：看得了更早的页（long）才有 90 天、1 年；别的页按着 7 天，fellBack 是原来选的那一档 */
-export function shownRange(chosen: LongUiRange, long: boolean): { range: LongUiRange; presets: (UiRangePreset | LongRangePreset)[]; fellBack: LongRangePreset | null } {
-  return long ? { range: chosen, presets: ALL_PRESETS, fellBack: null } : { range: withinWeek(chosen), presets: UI_RANGE_PRESETS, fellBack: longPresetOf(chosen) };
+/** 顶栏在这一页上写什么：longest 是这一页看得了的最长一档，为空时只看得了 7 天。选的比它还长时按着它，fellBack 是原来选的那一档 */
+export function shownRange(chosen: LongUiRange, longest: LongRangePreset | null): { range: LongUiRange; presets: (UiRangePreset | LongRangePreset)[]; fellBack: LongRangePreset | null } {
+  if (longest === null) return { range: withinWeek(chosen), presets: UI_RANGE_PRESETS, fellBack: longPresetOf(chosen) };
+  const presets = ALL_PRESETS.slice(0, ALL_PRESETS.indexOf(longest) + 1);
+  const picked = longPresetOf(chosen);
+  return picked === null || presets.includes(picked) ? { range: chosen, presets, fellBack: null } : { range: { kind: "preset", preset: longest }, presets, fellBack: picked };
 }
 
 /** 地址里带的一段时间（起止都是合法时刻、起早于止）→ 自定义范围；不成立时为 null */
@@ -82,17 +85,20 @@ export function useUiRange(active = true): [UiRange, (raw: string) => void] {
   return [withinWeek(range), set];
 }
 
-/** 看得了 90 天、1 年的页用它：顶栏多出这两档。同一页上只留 7 天的块照旧用 useUiRange */
-export function useLongUiRange(active = true): LongUiRange {
+/** 看得了更早的页用它：顶栏多出 90 天、1 年，longest 是这一页最长的一档。同一页上只留 7 天的块照旧用 useUiRange */
+export function useLongUiRange(active = true, longest: LongRangePreset = "1y"): LongUiRange {
   useRangeInUse(active);
-  useLongRangeInUse(active);
-  return useUiRangeValue()[0];
+  useLongRangeInUse(longest, active);
+  return shownRange(useUiRangeValue()[0], longest).range;
 }
 
 /** 顶栏的时间范围 → 查询参数（预设传描述，查询键稳定；自定义传起止） */
 export function uiRangeParams(range: UiRange): TimeRangeParams {
   return range.kind === "preset" ? { since: range.preset } : { startTime: range.from, endTime: range.to };
 }
+
+/** 同 uiRangeParams，连同 90 天、1 年（写成天数） */
+export const longRangeParams = (range: LongUiRange): TimeRangeParams => (isLongPreset(range) ? { since: `${PRESET_MS[range.preset] / 86400_000}d` } : uiRangeParams(range));
 
 const PRESET_MS: Record<UiRangePreset | LongRangePreset, number> = { "15m": 900_000, "1h": 3600_000, "24h": 86400_000, "7d": 7 * 86400_000, "90d": 90 * 86400_000, "1y": 365 * 86400_000 };
 

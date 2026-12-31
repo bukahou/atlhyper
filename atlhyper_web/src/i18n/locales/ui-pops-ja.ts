@@ -39,7 +39,8 @@ export const popsJa: typeof popsZh = {
   rangeYesterday: "昨日の同じ時間帯",
   rangeLastWeek: "先週の同じ時間帯",
   rangeTooLong: "最長 1 年です。",
-  rangeFellBack: "ログとトレースは {shown}しか残していません。このページは直近 {shown}を表示しています。選んだ「{chosen}」は、ノード・マシン・サービスのページでそのまま使えます。",
+  rangeFellBack: "ログとトレースは {shown}しか残していません。このページは直近 {shown}を表示しています。選んだ「{chosen}」は、ノード・マシン・サービス・SLO のページでそのまま使えます。",
+  rangeFellBackLong: "このページで見られるのは最長 {shown}です。直近 {shown}を表示しています。選んだ「{chosen}」は、ノード・マシン・サービスのページでそのまま使えます。",
   rangeBeforeEarliest: {
     expired: "データは {time} 以降しか残っていません。それより前は保存期間を過ぎているため、この期間の前半は空になります。",
     started: "データの収集は {time} に始まりました。それより前のデータはないため、この期間の前半は空になります。",

@@ -3,10 +3,11 @@
 /**
  * 顶栏的时间范围有没有人用：跟着它走的块在页面上时登记（useUiRange 里自动登记），一个都没有时顶栏不显示这一项。
  * 只管显示，不改用户选的范围：到别的页仍按它。
- * 90 天、1 年只有看得了更早的页才有（useLongRangeInUse，由 useLongUiRange 登记）。
+ * 90 天、1 年只有看得了更早的页才有，登记的是这一页看得了的最长一档（useLongRangeInUse，由 useLongUiRange 登记）。
  */
 import { useLayoutEffect } from "react";
 import { create } from "zustand";
+import type { LongRangePreset } from "@/ui/hooks/useUiRange";
 
 type Presence = { users: number; enter: () => void; leave: () => void };
 
@@ -37,14 +38,19 @@ export function useRangeInUse(active = true) {
   usePresence(rangeUseStore, active);
 }
 
-/** 页面上有没有看得了 90 天、1 年的块 */
-const longRangeUseStore = presenceStore();
+/** 页面上有没有看得了 90 天、1 年的块，各按自己最长的一档登记 */
+const longRangeUseStores = { "90d": presenceStore(), "1y": presenceStore() } satisfies Record<LongRangePreset, unknown>;
 
-export function useLongRangeInUse(active = true) {
-  usePresence(longRangeUseStore, active);
+export function useLongRangeInUse(longest: LongRangePreset, active = true) {
+  usePresence(longRangeUseStores[longest], active);
 }
 
-export const useIsLongRangeInUse = () => longRangeUseStore((s) => s.users > 0);
+/** 这一页看得了的最长一档；只看得了 7 天的页为空 */
+export function useLongestRangeInUse(): LongRangePreset | null {
+  const year = longRangeUseStores["1y"]((s) => s.users > 0);
+  const quarter = longRangeUseStores["90d"]((s) => s.users > 0);
+  return year ? "1y" : quarter ? "90d" : null;
+}
 
 export function useFilterBarPresent(active = true) {
   usePresence(filterBarStore, active);

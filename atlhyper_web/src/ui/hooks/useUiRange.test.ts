@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CUSTOM_RANGE_TTL_MS, customRangeValue, fixedRangeOf, parseUiRange, shownRange, startsBeforeEarliest, uiRangeWindow, withinWeek } from "./useUiRange";
+import { CUSTOM_RANGE_TTL_MS, customRangeValue, fixedRangeOf, longRangeParams, parseUiRange, shownRange, startsBeforeEarliest, uiRangeWindow, withinWeek } from "./useUiRange";
 
 describe("parseUiRange", () => {
   const saved = Date.parse("2026-11-30T06:00:00Z");
@@ -28,9 +28,23 @@ describe("90 天、1 年在给不出的页上落回 7 天", () => {
   });
   it("顶栏：给得出的页出现这两档、按着选的那一档；给不出的页不出现，按着 7 天，并写明落回了", () => {
     const year = { kind: "preset", preset: "1y" } as const;
-    expect(shownRange(year, true)).toEqual({ range: year, presets: ["15m", "1h", "24h", "7d", "90d", "1y"], fellBack: null });
-    expect(shownRange(year, false)).toEqual({ range: { kind: "preset", preset: "7d" }, presets: ["15m", "1h", "24h", "7d"], fellBack: "1y" });
-    expect([shownRange({ kind: "preset", preset: "7d" }, false).fellBack, shownRange(custom, false).fellBack]).toEqual([null, null]);
+    expect(shownRange(year, "1y")).toEqual({ range: year, presets: ["15m", "1h", "24h", "7d", "90d", "1y"], fellBack: null });
+    expect(shownRange(year, null)).toEqual({ range: { kind: "preset", preset: "7d" }, presets: ["15m", "1h", "24h", "7d"], fellBack: "1y" });
+    expect([shownRange({ kind: "preset", preset: "7d" }, null).fellBack, shownRange(custom, null).fellBack]).toEqual([null, null]);
+  });
+  it("最长只看 90 天的页（SLO）：没有「1 年」，选着 1 年过来时按 90 天看并写明，90 天与自己选的一段原样", () => {
+    const [year, quarter] = [{ kind: "preset", preset: "1y" }, { kind: "preset", preset: "90d" }] as const;
+    const presets = ["15m", "1h", "24h", "7d", "90d"];
+    expect(shownRange(year, "90d")).toEqual({ range: quarter, presets, fellBack: "1y" });
+    expect(shownRange(quarter, "90d")).toEqual({ range: quarter, presets, fellBack: null });
+    expect(shownRange(custom, "90d")).toEqual({ range: custom, presets, fellBack: null });
+  });
+});
+
+describe("换成查询参数", () => {
+  it("固定的几档传描述，1 年是 365 天；自己选的一段传起止", () => {
+    expect((["1h", "7d", "90d", "1y"] as const).map((preset) => longRangeParams({ kind: "preset", preset }))).toEqual([{ since: "1h" }, { since: "7d" }, { since: "90d" }, { since: "365d" }]);
+    expect(longRangeParams({ kind: "custom", from: "2026-10-01T00:00:00Z", to: "2026-10-31T00:00:00Z" })).toEqual({ startTime: "2026-10-01T00:00:00Z", endTime: "2026-10-31T00:00:00Z" });
   });
 });
 

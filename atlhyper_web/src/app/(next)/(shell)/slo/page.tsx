@@ -3,7 +3,8 @@
 /**
  * SLO（/slo?host=）：一句话说几个网址达标，下面一张表，最紧的在前（后端排）；点一行，右边当场换成它。
  * 没点名时右边是第一个；窄屏时右边那一块从下面滑上来，只在点过之后。
- * 表里的数按各网址的目标窗口，不随顶栏变；右边的图按顶栏的时间（后端换成预先算好的一档，点开的地方写明是哪一档）。
+ * 表里的数按各网址的目标窗口，不随顶栏变；右边的图按顶栏的时间（后端换成算好的一档，点开的地方写明是哪一档）。
+ * 最长看 90 天：更早的由主控存着的各小时合出来，只合这两档（30 天、90 天）。
  */
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -15,7 +16,7 @@ import { sloDomainsForRangeQuery } from "@/queries/observe-slo";
 import { MissingReason } from "@/ui/environment/MissingReason";
 import { fill } from "@/ui/format/template";
 import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
-import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { longRangeParams, useLongUiRange } from "@/ui/hooks/useUiRange";
 import { paths } from "@/ui/paths";
 import { Card } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -32,9 +33,9 @@ export default function SloPage() {
   const router = useRouter();
   const host = useSearchParams().get("host") ?? "";
   const { clusterId } = useCurrentCluster();
-  const [range] = useUiRange();
+  const range = useLongUiRange(true, "90d");
   const envGroup = useEnvGroup();
-  const query = useQuery(sloDomainsForRangeQuery(clusterId, uiRangeParams(range), envGroup));
+  const query = useQuery(sloDomainsForRangeQuery(clusterId, longRangeParams(range), envGroup));
   const page = query.data;
   const named = page?.domains.find((d) => d.domain === host);
   const selected = named ?? page?.domains[0];
