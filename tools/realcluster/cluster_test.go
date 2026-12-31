@@ -112,6 +112,9 @@ func TestRealCluster(t *testing.T) {
 		if via == nil {
 			t.Skip("经过 Agent 的那一次没有数据")
 		}
+		if _, oldStation := entryKind(); oldStation {
+			t.Skip("以前的清单是手工换上去的，helm 升级不肯盖掉它；直接送由现在的写法那几份测")
+		}
 		sameWhenSentDirectly(t, c, via)
 	})
 }
