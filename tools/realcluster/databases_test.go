@@ -38,7 +38,10 @@ var accounts = map[string]string{
 }
 
 // databases 真的数据库：照页面给的那几步建账号、放进 Secret、重启，数就来了；放错的、放了又删掉的都不碍着别的数据
-type databases struct{ *client }
+type databases struct {
+	*client
+	put map[string]string // 各套放进 Secret 的命令，密码是对的
+}
 
 // TestDatabases 要的数据库只在一种入口的集群里装：与入口无关，一份就够
 func TestDatabases(t *testing.T) {
@@ -122,24 +125,26 @@ func number(t *testing.T, text string) float64 {
 	return n
 }
 
-// all 主控说的各套，按编号；原文里不能有密码
-func (d *databases) all() (map[string]model.MiddlewareSystem, error) {
+// list 主控说的；原文里不能有密码
+func (d *databases) list() (list model.MiddlewareList, err error) {
 	var raw json.RawMessage
 	if err := d.get("/api/v2/observe/middleware", &raw); err != nil {
-		return nil, err
+		return list, err
 	}
-	if password := leaked(string(raw)); password != "" {
-		return nil, fmt.Errorf("接口里有密码")
+	if whose := leaked(string(raw)); whose != "" {
+		return list, fmt.Errorf("接口里有 %s 的密码", whose)
 	}
-	var list model.MiddlewareList
-	if err := json.Unmarshal(raw, &list); err != nil {
-		return nil, err
-	}
+	return list, json.Unmarshal(raw, &list)
+}
+
+// all 各套，按编号
+func (d *databases) all() (map[string]model.MiddlewareSystem, error) {
+	list, err := d.list()
 	out := map[string]model.MiddlewareSystem{}
 	for _, s := range list.Systems {
 		out[s.ID] = s
 	}
-	return out, nil
+	return out, err
 }
 
 // states 等到各套都是说好的那一种
@@ -165,44 +170,57 @@ func (d *databases) withoutAccounts(t *testing.T) {
 
 // quoted 密码写进 SQL 的引号里：PostgreSQL 只有引号要写两遍，MySQL 的反斜杠也要
 func quoted(id, password string) string {
+	if id == lockedID {
+		return password // redis-cli 单引号里的反斜杠原样
+	}
 	if strings.HasPrefix(id, "mysql/") {
 		return strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(password)
 	}
 	return strings.ReplaceAll(password, `'`, `''`)
 }
 
-func (d *databases) createAccounts(t *testing.T) {
-	for id, sql := range map[string]string{
-		postgresID: "CREATE USER atlhyper WITH PASSWORD 'CHANGE_ME';\nGRANT pg_monitor TO atlhyper;",
-		mysqlID:    "CREATE USER 'atlhyper'@'%' IDENTIFIED BY 'CHANGE_ME';\nGRANT PROCESS, REPLICATION CLIENT ON *.* TO 'atlhyper'@'%';\nGRANT SELECT ON performance_schema.* TO 'atlhyper'@'%';",
-		mariaID:    "CREATE USER 'atlhyper'@'%' IDENTIFIED BY 'CHANGE_ME';\nGRANT PROCESS, REPLICA MONITOR ON *.* TO 'atlhyper'@'%';\nGRANT SELECT ON performance_schema.* TO 'atlhyper'@'%';",
-	} {
-		sql = strings.ReplaceAll(sql, "CHANGE_ME", quoted(id, accounts[id]))
-		switch id {
-		case postgresID:
-			askPostgres(t, "orders-db-0", sql)
-		case mysqlID:
-			askMySQL(t, "stock-db-0", sql)
-		default:
-			askMySQL(t, "deployment/notes-db", sql)
-		}
+// step 页面上给的一步，占位的密码换成 password
+func (d *databases) step(t *testing.T, id string, code model.MiddlewareAccessStepCode, password string) string {
+	t.Helper()
+	all, err := d.all()
+	if err != nil {
+		t.Fatal(err)
 	}
-	inData(t, "deployment/locked", "redis-cli", "--no-auth-warning", "-a", adminPassword,
-		"ACL", "SETUSER", "atlhyper", "on", ">"+accounts[lockedID], "resetkeys", "resetchannels", "-@all", "+info")
+	access := all[id].Access
+	if access == nil || !access.Mounted {
+		t.Fatalf("%s 没有写怎么给账号：%s", id, asJSON(access))
+	}
+	at := slices.IndexFunc(access.Steps, func(s model.MiddlewareAccessStep) bool { return s.Code == code })
+	if at < 0 {
+		t.Fatalf("%s 没有 %s 这一步：%s", id, code, asJSON(access))
+	}
+	return strings.ReplaceAll(access.Steps[at].Text, access.Placeholder, password)
 }
 
-// put 照页面给的命令放一套的账号；username 为空的不写用户名
-func (d *databases) put(t *testing.T, key, username, password string) {
-	t.Helper()
-	inShell := func(text string) string { return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'" }
-	command := "kubectl create secret generic atlhyper-middleware -n atlhyper"
-	if username != "" {
-		command += " --from-literal=" + inShell(key+".username="+username)
+func (d *databases) createAccounts(t *testing.T) {
+	d.put = map[string]string{}
+	for id, password := range accounts {
+		d.put[id] = d.step(t, id, model.MiddlewareAccessPut, strings.ReplaceAll(password, "'", `'\''`))
+		text := d.step(t, id, model.MiddlewareAccessCreate, quoted(id, password))
+		switch id {
+		case postgresID:
+			askPostgres(t, "orders-db-0", text)
+		case mysqlID:
+			askMySQL(t, "stock-db-0", text)
+		case mariaID:
+			askMySQL(t, "deployment/notes-db", text)
+		default: // 照原样写进 redis-cli 里，引号由它去掉
+			if said := inData(t, "deployment/locked", "sh", "-c", "printf '%s\\n' \"$0\" | redis-cli --no-auth-warning -a "+adminPassword, text); said != "OK" {
+				t.Fatalf("Redis 建账号：%s", said)
+			}
+		}
 	}
-	command += " --from-literal=" + inShell(key+".password="+password) +
-		" --dry-run=client -o yaml | kubectl apply --server-side --field-manager=" + key + " -f -"
+}
+
+func bash(t *testing.T, command string) {
+	t.Helper()
 	if out, err := exec.Command("bash", "-c", "set -o pipefail; "+command).CombinedOutput(); err != nil {
-		t.Fatalf("放 %s 的账号：%v\n%s", key, err, out)
+		t.Fatalf("%v\n%s", err, out)
 	}
 }
 
@@ -232,28 +250,47 @@ func (d *databases) othersArrive(t *testing.T) {
 }
 
 func (d *databases) onlyWrongOnes(t *testing.T) {
-	d.put(t, keyOf(mariaID), "atlhyper", "not-this-one")
-	d.put(t, keyOf(postgresID), "atlhyper", middleware.PlaceholderPassword)
-	d.put(t, keyOf(mysqlID), "", accounts[mysqlID])
-	d.put(t, "postgresql.data.nowhere", "atlhyper", "whatever")
-	d.put(t, "something-else", "", "whatever")
+	bash(t, d.step(t, mariaID, model.MiddlewareAccessPut, "not-this-one"))
+	bash(t, d.step(t, postgresID, model.MiddlewareAccessPut, middleware.PlaceholderPassword))
+	bash(t, `kubectl patch secret `+middleware.AccountsSecret+` -n atlhyper --type=merge -p '{"stringData":{"`+keyOf(mysqlID)+`.password":"whatever","postgresql.data.nowhere.username":"atlhyper","something-else":"whatever"}}'`)
 	d.restart(t)
 	d.othersArrive(t)
 	d.states(t, 3*time.Minute, map[string]string{postgresID: "account_invalid", mysqlID: "account_invalid", mariaID: "account_rejected", lockedID: "needs_password"})
+	list, err := d.list()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(list.UnmatchedKeys, []string{"postgresql.data.nowhere"}) || list.UnrecognizedKeys != 1 {
+		t.Errorf("对不上的 %v，认不出的 %d 项", list.UnmatchedKeys, list.UnrecognizedKeys)
+	}
+	for _, s := range list.Systems {
+		want := map[string]string{postgresID: middleware.AccountPlaceholder, mysqlID: middleware.AccountNoUsername}[s.ID]
+		if want != "" && (s.Access == nil || s.Access.Keys[0].Problem != want) {
+			t.Errorf("%s 错在哪：%s，该是 %s", s.ID, asJSON(s.Access), want)
+		}
+	}
 }
 
 func (d *databases) corrected(t *testing.T) {
 	kubectl(t, "delete", "secret", "--namespace", "atlhyper", middleware.AccountsSecret)
 	want := map[string]string{}
-	for id, password := range accounts {
-		d.put(t, keyOf(id), "atlhyper", password)
+	for id, put := range d.put {
+		bash(t, put)
 		want[id] = "needs_restart"
 	}
 	d.states(t, 4*time.Minute, want)
+	all, err := d.all()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if steps := all[postgresID].Access.Steps; len(steps) != 1 || steps[0].Code != model.MiddlewareAccessRestart {
+		t.Errorf("只差重启的：%+v", steps)
+	}
 }
 
 func (d *databases) numbers(t *testing.T) {
-	d.restart(t)
+	bash(t, d.step(t, postgresID, model.MiddlewareAccessRestart, ""))
+	kubectl(t, "rollout", "status", "--namespace", "atlhyper", "statefulset/atlhyper-station", "--timeout=5m")
 	d.states(t, 5*time.Minute, map[string]string{postgresID: "ok", mysqlID: "ok", mariaID: "ok", lockedID: "ok"})
 	t.Logf("收来的：\n%s", askStoreText(t, `SELECT ResourceAttributes['k8s.pod.name'] AS pod, MetricName, toString(Attributes), toString(mapFilter((k, v) -> k NOT LIKE 'k8s%', ResourceAttributes)), argMax(Value, TimeUnix), count()
 		FROM (SELECT ResourceAttributes, MetricName, Attributes, Value, TimeUnix, ServiceName FROM otel_metrics_gauge UNION ALL SELECT ResourceAttributes, MetricName, Attributes, Value, TimeUnix, ServiceName FROM otel_metrics_sum)
@@ -284,12 +321,21 @@ func (d *databases) numbers(t *testing.T) {
 	} else {
 		near("PostgreSQL", pg.Instances[0].Connections, number(t, askPostgres(t, "orders-db-0", "SELECT count(*) - 1 FROM pg_stat_activity WHERE datname IS NOT NULL")), number(t, askPostgres(t, "orders-db-0", "SHOW max_connections")))
 		follows("PostgreSQL", pg.Instances[1])
+		one := pg.Instances[0].Database
+		size := number(t, askPostgres(t, "orders-db-0", "SELECT sum(pg_database_size(oid)) FROM pg_database WHERE NOT datistemplate"))
+		if one == nil || one.SizeBytes == nil || math.Abs(*one.SizeBytes-size) > size/20 || one.CommitsPerSecond == nil || *one.CommitsPerSecond <= 0 || one.HitPct == nil || one.Deadlocks == nil || !slices.Equal(pg.Primaries, []string{"orders-db-0"}) {
+			t.Errorf("PostgreSQL 的读数 %s；它自己说有 %v 字节", asJSON(one), size)
+		}
 	}
 	if my := all[mysqlID]; len(my.Instances) != 2 || my.Instances[0].Pod != "stock-db-0" || my.Version != "8.4.13" {
 		t.Errorf("MySQL：%s", asJSON(my))
 	} else {
 		near("MySQL", my.Instances[0].Connections, number(t, askMySQL(t, "stock-db-0", "SELECT VARIABLE_VALUE - 1 FROM performance_schema.global_status WHERE VARIABLE_NAME = 'Threads_connected'")), number(t, askMySQL(t, "stock-db-0", "SELECT @@max_connections")))
 		follows("MySQL", my.Instances[1])
+		one := my.Instances[0].Database
+		if pool := number(t, askMySQL(t, "stock-db-0", "SELECT @@innodb_buffer_pool_size")); one == nil || one.Buffer == nil || one.Buffer.Limit == nil || *one.Buffer.Limit != pool || one.Buffer.Used <= 0 || one.QueriesPerSecond == nil || *one.QueriesPerSecond <= 0 || one.SlowPerMinute == nil {
+			t.Errorf("MySQL 的读数 %s；它自己说缓冲池 %v", asJSON(one), pool)
+		}
 	}
 }
 
@@ -379,6 +425,13 @@ func (d *databases) replicationBreaks(t *testing.T) {
 }
 
 func (d *databases) secretDeleted(t *testing.T) {
+	// 说明书里只拿掉一套的那条命令：别的几套还在
+	bash(t, `kubectl patch secret `+middleware.AccountsSecret+` -n atlhyper --type=json -p '[
+  {"op": "remove", "path": "/data/`+keyOf(mariaID)+`.username"},
+  {"op": "remove", "path": "/data/`+keyOf(mariaID)+`.password"}]'`)
+	if left := kubectl(t, "get", "secret", "--namespace", "atlhyper", middleware.AccountsSecret, "--output", "go-template={{len .data}}"); left != "6" {
+		t.Errorf("拿掉一套之后剩 %s 项", left)
+	}
 	kubectl(t, "delete", "secret", "--namespace", "atlhyper", middleware.AccountsSecret)
 	pod := stationPod(t)
 	restarts := func() string {
