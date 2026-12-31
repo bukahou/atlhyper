@@ -83,6 +83,16 @@ test("通知规则：集群、接收人没取到各写各的，各自重试", as
   await expect(dialog.getByText(MOCK_NOTIFY_RECEIVERS[0].name, { exact: true })).toBeVisible();
 });
 
+test("通知规则的「试一下」：集群没取到时写明，重试取到之后选着现在这个集群", async ({ page, app, backend, t }) => {
+  const KEY = "GET /api/v2/clusters";
+  breakDown(backend, KEY);
+  await app.open(paths.notify("rule"));
+  const dialog = await openDialog(page, t.ui.notify.tryIt);
+  await retryAway(dialog, t.ui.states.connection.clusterUnknown, () => restore(backend, KEY), app.settled);
+  await expect(dialog.getByRole("combobox")).toHaveValue(activeIncident.clusterId);
+  await expect(dialog.getByRole("button", { name: t.notifications.rules.matchRun, exact: true })).toBeEnabled();
+});
+
 test("新建静默：集群没取到时写没取到，不像只有「全部集群」可选", async ({ page, app, backend, t }) => {
   const KEY = "GET /api/v2/clusters";
   breakDown(backend, KEY);
