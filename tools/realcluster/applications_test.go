@@ -212,8 +212,13 @@ func restartWhileSending(t *testing.T, c *client) {
 		return nil
 	})
 	// 攒着的是 Station 一起来就涌进去的：那时它也要已经认得出各个 Pod
-	if lost := askStore(t, "SELECT count() "+where+" AND ResourceAttributes['k8s.deployment.name'] != 'api'"); lost > 0 {
-		t.Errorf("%d 条说不出是哪个 Pod 的", lost)
+	unplaced := where + " AND ResourceAttributes['k8s.deployment.name'] != 'api'"
+	if lost := askStore(t, "SELECT count() "+unplaced); lost > 0 {
+		// 链路、指标、日志三路共用一个接收口，哪一路先准备好它就开了，别的两路认 Pod 的那一步还差零点几秒。对照采集器日志里
+		// Starting HTTP server 与 k8s filtering、Everything is ready 的先后
+		t.Errorf("%d 条说不出是哪个 Pod 的：\n%s采集器是 %s 起来的", lost,
+			askStoreText(t, "SELECT count(), min(Timestamp), max(Timestamp), ResourceAttributes "+unplaced+" GROUP BY ResourceAttributes FORMAT Vertical"),
+			kubectl(t, "get", "pod", "--namespace", "atlhyper", stationPod(t), "--output", `jsonpath={.status.containerStatuses[?(@.name=="collector")].state.running.startedAt}`))
 	}
 	t.Logf("重启用了 %s，前后发了 %d 条，库里 %d 行", (restarted - 10*time.Second).Round(time.Second), count, askStore(t, "SELECT count() "+where))
 }
