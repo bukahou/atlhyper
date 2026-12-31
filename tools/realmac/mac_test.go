@@ -60,6 +60,7 @@ func TestMacOutside(t *testing.T) {
 		{"从网页更新，换到一半关机：起来以后换回原来的", m.interrupted},
 		{"从网页更新：换成新的一版，指标没断、不重", m.updateFromWeb},
 		{"从网页更新：起不来的一版自动换回来，说得出为什么", m.updateThatFails},
+		{"再跑一次的命令：安装脚本改过的、冒充的、更旧的都不跑，什么都没有变", m.refusesOtherScripts},
 		{"没有签名的、改过的、更旧的都不换；没有特权的那个用户自己也换不了程序", m.refusesOthers},
 		{"安装时可以关掉从网页更新，也可以再打开", m.updatesOff},
 		{"自己说的话那个文件不会一直变大", m.logStaysSmall},

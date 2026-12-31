@@ -61,6 +61,7 @@ func TestOutsideMachine(t *testing.T) {
 		{"再跑一次命令也行", m.again, "1", "install"},
 		{"从网页更新：换成新的一版，指标没断、不重", m.updateFromWeb, "1", "install"},
 		{"从网页更新：起不来的一版自动换回来，说得出为什么", m.updateThatFails, "1", "updateFromWeb"},
+		{"再跑一次的命令：安装脚本改过的、冒充的、更旧的都不跑，什么都没有变", m.refusesOtherScripts, "1", "updateThatFails"},
 		{"没有签名的、改过的、更旧的都不换；没有特权的那个用户自己也换不了程序", m.refusesOthers, "1", "updateThatFails"},
 		{"安装时可以关掉从网页更新，也可以再打开", m.updatesOff, "1", "refusesOthers"},
 		{"改了收什么，不跑命令就照新的来；要多给权限的说得出来，再跑一次命令就有了", m.collectMore, "3", "install"},

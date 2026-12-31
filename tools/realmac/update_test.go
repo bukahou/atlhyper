@@ -7,11 +7,14 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/machine"
+	"AtlHyper/tools/scriptswap"
 )
 
 // ask 等主控说能换，点一下
@@ -151,6 +154,39 @@ sudo chown -h _atlhyper $state/update-program $state/update-release; rm -rf $dir
 	m.carry(t, "ci-newer") // 后面还要照页面的命令再装
 }
 
+// refusesOtherScripts 当成主控已经让人控制了：它给什么脚本、说什么，跑不跑只看签名。更早的一版是 build.sh 编好的 ci，装着的是 ci-newer
+func (m *outsideMac) refusesOtherScripts(t *testing.T) {
+	const connection = "/etc/atlhyper-machine/connection.env"
+	const state = "sudo shasum -a 256 /etc/atlhyper-machine/* " + program + "; ls -a /opt/atlhyper-machine; " + findAgent
+	m.carry(t, "ci")
+	given := scriptswap.Given{OlderScript: []byte(shell(t, "curl -fsS "+m.url()+machine.ProgramsPath+machine.InstallScriptFile) + "\n")}
+	for file, content := range map[string]*[]byte{machine.InstallScriptRelease: &given.OlderSign, machine.PlatformOf(machine.SystemMac, "arm64").ReleaseFile(): &given.ProgramRelease} {
+		read, err := os.ReadFile(filepath.Join(m.built, "carried", "ci", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		*content = read
+	}
+	m.carry(t, "ci-newer")
+	mark := t.TempDir() + "/ran"
+	before := shell(t, state)
+	for _, swap := range scriptswap.Swaps(mark, given) {
+		to := scriptswap.Between(t, m.url(), swap)
+		shell(t, fmt.Sprintf(`sudo cp -p %[1]s /var/root/connection.kept; sudo sh -c 'sed "s|^ATLHYPER_TO=.*|ATLHYPER_TO=%[2]s|" /var/root/connection.kept >%[1]s'`, connection, to))
+		out, err := exec.Command("sh", "-c", machine.RerunCommand).CombinedOutput()
+		shell(t, "sudo sh -c 'cat /var/root/connection.kept >"+connection+"; rm /var/root/connection.kept'")
+		if err == nil || !strings.Contains(string(out), swap.Says) || !strings.Contains(string(out), "Nothing on this machine was changed.") {
+			t.Errorf("%s：%v\n%s", swap.Name, err, out)
+		}
+		if _, err := os.Lstat(mark); err == nil {
+			t.Fatalf("%s：跑了\n%s", swap.Name, out)
+		}
+	}
+	if after := shell(t, state); after != before {
+		t.Errorf("机器上变了：\n%s\n%s", before, after)
+	}
+}
+
 // updatesOff 安装时关掉从网页更新：那个服务没有了，页面说得出要到机器上跑；再打开又有了
 func (m *outsideMac) updatesOff(t *testing.T) {
 	update := func(more string) {
@@ -168,7 +204,17 @@ func (m *outsideMac) updatesOff(t *testing.T) {
 		}
 		return loaded
 	}
-	update("--no-remote-updates")
+	eventually(t, 3*time.Minute, func() error { // 换过主控之后它再报一次
+		if got := m.detail(t, m.id).RerunCommand; got != machine.RerunCommand {
+			return fmt.Errorf("页面给的是 %q", got)
+		}
+		return nil
+	})
+	out, err := exec.Command("sh", "-c", machine.RerunCommand+" --no-remote-updates").CombinedOutput() // 照页面给的：由装着的程序核对过安装脚本再跑
+	t.Logf("%s", out)
+	if err != nil || !strings.Contains(string(out), "It is signed by the AtlHyper project") {
+		t.Fatalf("用装着的程序再跑一次：%v", err)
+	}
 	if there() {
 		t.Error("关掉了还留着")
 	}

@@ -9,6 +9,8 @@ work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 
 docker load --quiet --input "$dir/atlhyper-controller.tar"
+# 安装脚本里写着几种程序的校验和，换了其中一个就要重新签：另外几种从原来的镜像里拿
+docker run --rm --entrypoint tar example.test/atlhyper-controller:ci -c -C machine-agent . >"$work/carried.tar"
 carry() { # 标签 晚几秒 哪个程序
   local tag=$1 at=$((built + $2)) name=atlhyper-agent-linux-amd64
   mkdir "$work/$tag"
@@ -16,7 +18,14 @@ carry() { # 标签 晚几秒 哪个程序
   go run ./tools/agentrelease describe -version "$tag" -built "$at" -arch amd64 -key-file "$dir/agent-signing-key" "$work/$tag/$name" >"$work/$tag/$name.release"
   grep -q '^signature=' "$work/$tag/$name.release"
   gzip -1 "$work/$tag/$name"
-  printf 'FROM example.test/atlhyper-controller:ci\nCOPY %s.* machine-agent/\n' "$name" >"$work/$tag/Dockerfile"
+  mkdir "$work/$tag/all"
+  tar -x -C "$work/$tag/all" -f "$work/carried.tar"
+  cp "$work/$tag/$name".* "$work/$tag/all/"
+  # 主控的版本没有变，还是 ci：它照自己的版本拼
+  go run ./tools/agentrelease script -version ci -built "$at" -templates atlhyper_master_v2/machines -key-file "$dir/agent-signing-key" "$work/$tag/all" >"$work/$tag/install.sh.release"
+  grep -q '^signature=' "$work/$tag/install.sh.release"
+  rm -rf "${work:?}/$tag/all"
+  printf 'FROM example.test/atlhyper-controller:ci\nCOPY %s.* install.sh.release machine-agent/\n' "$name" >"$work/$tag/Dockerfile"
   docker build --quiet --tag "example.test/atlhyper-controller:$tag" "$work/$tag"
 }
 carry ci-newer 60 ./cmd/atlhyper_agent
