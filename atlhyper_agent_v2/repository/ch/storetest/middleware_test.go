@@ -83,6 +83,38 @@ func checkMiddleware(t *testing.T, client sdk.ClickHouseClient) {
 	}
 }
 
+// evictedPerHour 之前几个整点小时里 Redis 各淘汰了几个：每分钟 10、20、100 个
+var evictedPerHour = []float64{600, 1200, 6000}
+
+// sendUsualEvicted 平时淘汰多少看的是一小时以前的：从两个整点之前往前，每个小时送两次，累计的数一直往上
+func sendUsualEvicted(t testing.TB, now time.Time) {
+	t.Helper()
+	total := 0.0
+	at := func(moment time.Time) {
+		send(t, "metrics", object{"resourceMetrics": []object{metricsOf(
+			map[string]any{"service.name": middleware.JobName, "k8s.namespace.name": namespace, "k8s.pod.name": redisPod},
+			[]object{sum(middleware.MetricRedisEvicted, total, moment, nil)})}})
+	}
+	for i, evicted := range evictedPerHour {
+		hour := now.Truncate(time.Hour).Add(-time.Duration(len(evictedPerHour)+1-i) * time.Hour)
+		at(hour.Add(5 * time.Minute))
+		total += evicted
+		at(hour.Add(55 * time.Minute))
+	}
+}
+
+// checkUsualEvicted 三个小时都算进去了；取的是最忙的那几个小时，不是平均
+func checkUsualEvicted(t *testing.T, client sdk.ClickHouseClient) {
+	usual, err := query.NewMiddlewareRepository(client).UsualEvicted(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, ok := usual[middleware.PodRef{Namespace: namespace, Name: redisPod}]
+	if !ok || len(usual) != 1 || one.Hours != len(evictedPerHour) || one.PerMinute <= 50 || one.PerMinute > 100 {
+		t.Errorf("平时淘汰多少：%+v", usual)
+	}
+}
+
 // checkMiddlewareCalls 应用连数据库的那几段，查出来是谁、连的哪个地址、用的哪个库
 func checkMiddlewareCalls(t *testing.T, client sdk.ClickHouseClient) {
 	calls, err := query.NewMiddlewareRepository(client).RecentCalls(context.Background())
