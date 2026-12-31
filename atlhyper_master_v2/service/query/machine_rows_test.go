@@ -42,7 +42,7 @@ func TestMachineRows_Order(t *testing.T) {
 	}
 	out := machineRows(t, homeStub{
 		nodes: []model.NodeMetricsView{node("node-b", nil), node("node-a", nil),
-			node("node-hot", nil), node("node-full", func(nm *metrics.NodeMetrics) { nm.Disks[2].UsagePct = 96 }), node("node-nic", func(nm *metrics.NodeMetrics) { nm.Networks[0].Carrier = &metrics.NetworkCarrier{Drops: 2} })},
+			node("node-hot", nil), node("node-full", func(nm *metrics.NodeMetrics) { nm.Disks[2].UsagePct, nm.Disks[2].AvailBytes = 99, 80 }), node("node-nic", func(nm *metrics.NodeMetrics) { nm.Networks[0].Carrier = &metrics.NetworkCarrier{Drops: 2} })},
 		unread: []model.UnreadNode{{Name: "node-gone"}, {Name: "node-quiet", Ready: true}},
 		issues: []model.HardwareIssue{{NodeName: "node-hot", Part: "cpu_temp", Status: model.HardwareWarn}},
 		outside: []model.MachineView{outside("vm-ok", model.MachineOK, nil), outside("vm-new", model.MachineWaiting, nil),
@@ -67,9 +67,12 @@ func TestMachineRows_Order(t *testing.T) {
 	if out.Troubled != 7 || out.HardwareChecks != 8 || out.NodesMissing {
 		t.Errorf("%d 台有事，查了 %d 项", out.Troubled, out.HardwareChecks)
 	}
-	// 最满的不是系统盘：状态说磁盘，仪表说是哪一块
-	if r := byName["node-full"]; r.Status.Code != model.NodeStatusDisk || gaugeOf(r.Gauges, model.GaugeDisk).Mount != "/data" {
+	// 数据盘快满了：状态说磁盘，点名是哪一块，仪表照旧是系统盘的数
+	if r := byName["node-full"]; r.Status.Code != model.NodeStatusDisk || r.NamedVolume == nil || r.NamedVolume.Mount != "/data" || gaugeOf(r.Gauges, model.GaugeDisk).Mount != "/" {
 		t.Errorf("%+v", r)
+	}
+	if r := byName["node-a"]; r.NamedVolume != nil {
+		t.Errorf("没有事的不点名：%+v", r.NamedVolume)
 	}
 	// 不在线与没有读数是两回事，都不写成 0
 	if r := byName["node-gone"]; r.Status.Code != model.NodeStatusOffline || r.Tone != model.ToneCrit || len(r.Gauges.Items) != 0 || r.Pods != nil {

@@ -15,7 +15,7 @@ type NodeGaugeKey string
 const (
 	GaugeCPU     NodeGaugeKey = "cpu"
 	GaugeMemory  NodeGaugeKey = "memory"
-	GaugeDisk    NodeGaugeKey = "disk"    // 最满的盘
+	GaugeDisk    NodeGaugeKey = "disk"    // 系统盘（主磁盘）；别的盘看 NodeMetricsView.Volumes
 	GaugeDiskIO  NodeGaugeKey = "diskIO"  // 主磁盘的读写
 	GaugeNetwork NodeGaugeKey = "network" // 在用网卡的收发
 	GaugeTemp    NodeGaugeKey = "temp"    // CPU 最热的一个传感器
@@ -82,6 +82,8 @@ func DiskIOUnavailableOf(d *metrics.NodeDisk) GaugeAbsentReason {
 		return GaugeAbsentLVM
 	case d.IOUnknown:
 		return GaugeAbsentRoot
+	case !d.IOReadable():
+		return GaugeAbsentUnavailable
 	}
 	return ""
 }

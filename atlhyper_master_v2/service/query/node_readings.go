@@ -59,10 +59,10 @@ func k8sNodeReading(n *cluster.Node, snap *cluster.ClusterSnapshot) metrics.Node
 }
 
 // buildNodeViews 节点读数附上派生值、等级与节点表要的几列；还没有读数时为 nil
-func buildNodeViews(snap *cluster.ClusterSnapshot, readings []metrics.NodeMetrics) []model.NodeMetricsView {
+func (q *OTelQuery) buildNodeViews(clusterID string, snap *cluster.ClusterSnapshot, readings []metrics.NodeMetrics) []model.NodeMetricsView {
 	views := make([]model.NodeMetricsView, 0, len(readings))
 	for i := range readings {
-		view := nodeMetricsView(&readings[i])
+		view := nodeMetricsView(&readings[i], outlookOf(q.disks, clusterID, readings[i].NodeName))
 		if snap.TelemetryNotInstalled() {
 			// metrics-server 只有用量：同在 CPU、内存两类里的负载、IO 等待、交换区、OOM 都没有量
 			view.CPULoadPerCore = nil

@@ -50,6 +50,9 @@ const (
 	CodeNodeMemoryTight     = "node.memory_tight"     // {pct}：内存用到多少
 	CodeNodePressureFrom    = "node.pressure_from"    // {pod}：压力来自哪个 Pod（内存用得最多的；没有用量读数时不出这句）
 	CodeNodeDisk            = "node.disk"             // {pct}
+	CodeNodeDataDiskDays    = "node.data_disk_days"   // {mount, leftBytes, days}：数据盘照现在的速度几天后满
+	CodeNodeDataDiskLeft    = "node.data_disk_left"   // {mount, leftBytes, leftPct}：数据盘只剩这么多
+	CodeNodeOtherDisk       = "node.other_disk"       // {mount, pct}：系统盘之外系统放东西的分区、启动分区
 	CodeNodeOK              = "node.ok"               // {}
 	CodeNodeNoReading       = "node.no_reading"       // {}
 	CodeNodeUsage           = "node.usage"            // {cpuPct, memoryPct}
@@ -392,7 +395,7 @@ func AllCodes() []string {
 		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK, CodeInfraAttention,
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraPodRestartedAt, CodeInfraUsage,
 		CodeInfraHardware, CodeInfraHardwareTemp, CodeInfraHardwareTempAbove, CodeInfraPlatform, CodeInfraHardwareMore, CodeInfraNodesNoData, CodeInfraNoReadings, CodeInfraCPUPending, CodeInfraAgentsUnheard,
-		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage, CodeNodeUsageCPUPending, CodeNodeMemoryUsage,
+		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeDataDiskDays, CodeNodeDataDiskLeft, CodeNodeOtherDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage, CodeNodeUsageCPUPending, CodeNodeMemoryUsage,
 		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeNICDropped, CodeNodeNICDown, CodeNodeHardware, CodeNodeHardwareOK,
 		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodOOMEarlier, CodeResourcePodCrashLoop,
 		CodeResourcePodPending, CodeResourcePodNotReady, CodeResourcePodRestarted, CodeResourceWorkloadStopped,
@@ -443,7 +446,7 @@ func AllCodes() []string {
 		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOTooEarly, CodeSLOPartialData,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityNotEnoughData, CodeCapacityJustJumped, CodeCapacityNotCounted, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
-		CodeCapacityFirstDisk, CodeCapacityFullDisk, CodeCapacityFirstMachine, CodeCapacityFullMachine,
+		CodeCapacityFirstDisk, CodeCapacityFullDisk, CodeCapacityFirstMachine, CodeCapacityFullMachine, CodeCapacityFirstDataDisk, CodeCapacityFullDataDisk,
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsFreshClient, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsOld, CodeErrorsTop, CodeErrorsClient,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,

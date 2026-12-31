@@ -15,6 +15,12 @@ export const capacityCodesJa = {
   "capacity.full_disk": "{name} のシステムディスク（{mount}）はすでに満杯ラインに達しており、ノードが Pod の退避を始めます。",
   "capacity.first_machine": "最初に使い切るのはマシン {name} のディスク（{mount}）です。現在 {pct}%、今の増え方のままなら約 {days} 日で満杯になります。",
   "capacity.full_machine": "マシン {name} のディスク（{mount}）はすでに満杯です。",
+  "capacity.first_data_disk": "最初に使い切るのは {name} のデータディスク（{mount}）です。現在 {pct}%、今の増え方のままなら約 {days} 日で満杯になります。",
+  "capacity.full_data_disk": "{name} のデータディスク（{mount}）はすでに満杯です。",
+  // ノードのページでどのディスクかを伝える
+  "node.data_disk_days": "データディスク {mount} の残りは {leftBytes} です。今の増え方のままなら約 {days} 日で満杯になります。",
+  "node.data_disk_left": "データディスク {mount} の残りは {leftBytes}（{leftPct}%）だけです。",
+  "node.other_disk": "{mount} のパーティションの使用率が {pct}% に達しています。",
   "capacity.over_requested": "一方で、{services} 個のサービスが実際の使用量の 2 倍以上のメモリを要求しており、合計 {memBytes} を余分に確保しています。",
   "capacity.under_requested": "{count} 個のワークロードは要求が足りないか、上限ぎりぎりで使われています。",
 };

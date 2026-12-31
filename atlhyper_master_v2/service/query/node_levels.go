@@ -20,13 +20,30 @@ func (q *OTelQuery) ListNodeMetricsViews(_ context.Context, clusterID string) ([
 	if readings == nil && (snap == nil || snap.OTel == nil || snap.OTel.Unread(cluster.OTelSignalNodeMetrics)) {
 		return nil, model.ErrSnapshotNotReady
 	}
-	return buildNodeViews(snap, readings), nil
+	return q.buildNodeViews(clusterID, snap, readings), nil
+}
+
+// DiskForecaster 各块盘照现在的速度大约哪天满（capacity.Service 满足）
+type DiskForecaster interface {
+	// DiskOutlook host 是节点或机器的名字
+	DiskOutlook(clusterID, host string, v *metrics.DiskVolume) model.DiskOutlook
+}
+
+// outlookOf 一台机器上各块盘的预测；没接上预测时为 nil
+func outlookOf(f DiskForecaster, clusterID, host string) model.DiskOutlookOf {
+	if f == nil {
+		return nil
+	}
+	return func(v *metrics.DiskVolume) model.DiskOutlook { return f.DiskOutlook(clusterID, host, v) }
 }
 
 // nodeMetricsView 单节点：采集项没采到、还没有数的读数等级为 unknown，⛔ 不按零值判成正常
-func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
+func nodeMetricsView(nm *metrics.NodeMetrics, outlook model.DiskOutlookOf) model.NodeMetricsView {
 	un := unavailableSections(nm)
-	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm), NIC: nodeNICView(nm)}
+	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm), NIC: nodeNICView(nm), Volumes: model.NodeVolumesOf(nm, outlook)}
+	if i := model.VolumeToName(view.Volumes); i >= 0 {
+		view.NamedVolume = &i
+	}
 	if i := nm.PrimaryDiskIndex(); i >= 0 {
 		view.PrimaryDiskIndex = &i
 	}
@@ -75,6 +92,11 @@ func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 		}
 		if nm.HasRates(metrics.SectionDisks) {
 			lv.Disks[i].IOUtil = model.ResourceLevel(d.IOUtilPct)
+		}
+	}
+	for i := range view.Volumes {
+		for _, row := range view.Volumes[i].Volume.Rows {
+			lv.Disks[row].Usage = view.Volumes[i].Level
 		}
 	}
 	if nm.HasRates(metrics.SectionPSI) {

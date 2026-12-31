@@ -52,6 +52,7 @@ type MachineQuery struct {
 	store     datahub.Store
 	registry  MachineRegistry
 	publicURL string
+	disks     DiskForecaster // 各块盘大约哪天满；nil = 没接
 	clock     func() time.Time
 }
 
@@ -139,7 +140,7 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 	}
 	reading := machineReading(snap, m.Name)
 	if reading != nil && m.SilentSince.IsZero() {
-		v := nodeMetricsView(reading)
+		v := nodeMetricsView(reading, outlookOf(q.disks, m.ClusterID, m.Name))
 		v.Status = nodeStatus(&v)
 		node, view.Status = &v, v.Status
 		if reading.HasRates(metrics.SectionCPU) {
@@ -155,7 +156,7 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 		return view, node
 	}
 	view.OS, view.CPUCores, view.MemoryBytes = reading.OS, reading.CPU.Cores, reading.Memory.TotalBytes
-	if d := reading.GetPrimaryDisk(); d != nil && !unavailableSections(reading)[metrics.SectionDisks] {
+	if d := reading.PrimaryVolume(); d != nil && !unavailableSections(reading)[metrics.SectionDisks] {
 		used := d.UsagePct
 		view.DiskPct = &used
 	}

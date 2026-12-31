@@ -2417,7 +2417,7 @@ paths:
       - name: key
         in: path
         required: true
-        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / machine_disk:<机器> / pod_slots）
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / machine_disk:<机器> / 主磁盘之外的盘再带挂载点，如 node_data_disk:<节点>:<挂载点> / pod_slots）
         schema:
           type: string
           maxLength: 300
@@ -2450,7 +2450,7 @@ paths:
       - name: key
         in: path
         required: true
-        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / machine_disk:<机器> / pod_slots）
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / machine_disk:<机器> / 主磁盘之外的盘再带挂载点，如 node_data_disk:<节点>:<挂载点> / pod_slots）
         schema:
           type: string
           maxLength: 300
@@ -20758,7 +20758,8 @@ components:
           type: string
         kind:
           type: string
-          enum: [volume, node_memory, node_disk, machine_disk, pod_slots]
+          enum: [volume, node_memory, node_disk, machine_disk, node_data_disk, machine_data_disk, pod_slots]
+          description: node_disk、machine_disk 是节点、机器的系统盘（主磁盘一项，/var、kubelet、容器运行时单独一个分区的也各一项），*_data_disk 是数据盘，一块一项
         subject:
           $ref: '#/components/schemas/CapacitySubject'
         mount:
@@ -24861,10 +24862,43 @@ components:
         nodesMissing:
           type: boolean
           description: K8s 节点的指标没取到：没有列出来不等于没有
+    NodeVolume:
+      type: object
+      additionalProperties: false
+      description: 一块盘：同一个分区挂在几处只算一块，网络盘不算
+      required: [mount, otherMounts, device, fsType, role, primary, totalBytes, availBytes, usagePct, leftPct, tone, readBytesPerSec, writeBytesPerSec, sharesDevice, outlook]
+      properties:
+        mount: { type: string, description: 用哪个挂载点叫它：有 / 用 /，否则最短的 }
+        otherMounts:
+          type: array
+          items: { type: string }
+          description: 同一块盘还挂在哪几处
+        device: { type: string }
+        fsType: { type: string }
+        role: { type: string, enum: [system, data, boot], description: system 根分区所在，与 /var、kubelet、容器运行时放东西的分区；boot 启动分区，要注意了才写出来 }
+        primary: { type: boolean, description: 总览里说的「系统盘」是它；一台机器最多一块 }
+        totalBytes: { type: integer, format: int64 }
+        availBytes: { type: integer, format: int64 }
+        usagePct: { type: number }
+        leftPct: { type: number }
+        tone: { type: string, enum: [ok, warn, crit, unknown], description: 系统盘看用了多少（80%、90%），数据盘看照现在的速度多久会满（30 天、7 天）与还剩多少（5%、2%） }
+        readBytesPerSec: { type: number, nullable: true, description: 它所在的整块盘的；说不出为 null，原因在 ioAbsent }
+        writeBytesPerSec: { type: number, nullable: true }
+        ioAbsent: { type: string, enum: [pending, unavailable, lvm_volume, root_device] }
+        sharesDevice: { type: boolean, description: 同一块盘上还有别的分区：读写是几个分区一起的 }
+        outlook:
+          type: object
+          additionalProperties: false
+          description: 照现在的速度大约哪天满，与容量预测同一项
+          required: [state, days, fullAt]
+          properties:
+            state: { type: string, enum: [days, never, insufficient_data, already, after_jump] }
+            days: { type: number, nullable: true, description: state 是 days 时还有几天，其余为 null }
+            fullAt: { type: string, description: 哪一天（YYYY-MM-DD，UTC）；其余为空串 }
     MachineRow:
       type: object
       additionalProperties: false
-      required: [name, outside, role, tone, status, state, silentSince, lastSeenAt, gauges, tempC, issues, nic, pods, scripts, containers, docker]
+      required: [name, outside, role, tone, status, state, silentSince, lastSeenAt, gauges, namedVolume, tempC, issues, nic, pods, scripts, containers, docker]
       properties:
         name:
           type: string
@@ -24892,6 +24926,11 @@ components:
           type: string
           format: date-time
           nullable: true
+        namedVolume:
+          description: 系统盘之外要注意的那块盘（几块时最要紧的），点名写出来；都没有事、没有读数为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/NodeVolume'
         gauges:
           $ref: '#/components/schemas/NodeGauges'
         tempC:
@@ -24951,7 +24990,7 @@ components:
     HomeMachine:
       type: object
       additionalProperties: false
-      required: [name, outside, cpuPending, cpuPct, memoryPct, diskPct, status, state, silentSince]
+      required: [name, outside, cpuPending, cpuPct, memoryPct, diskPct, diskTone, namedVolume, status, state, silentSince]
       properties:
         name:
           type: string
@@ -24970,7 +25009,16 @@ components:
         diskPct:
           type: number
           nullable: true
-          description: 最满的盘的用量
+          description: 系统盘的用量
+        diskTone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 系统盘的颜色；没有读数、没有声音的为 unknown
+        namedVolume:
+          description: 系统盘之外要注意的那块盘（几块时最要紧的），点名写出来；都没有事为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/NodeVolume'
         status:
           $ref: '#/components/schemas/ViewStatus'
         state:
@@ -29504,6 +29552,9 @@ components:
       - node.memory_tight
       - node.pressure_from
       - node.disk
+      - node.data_disk_days
+      - node.data_disk_left
+      - node.other_disk
       - node.ok
       - node.no_reading
       - node.usage
@@ -29826,6 +29877,8 @@ components:
       - capacity.full_pods
       - capacity.first_disk
       - capacity.first_machine
+      - capacity.first_data_disk
+      - capacity.full_data_disk
       - capacity.full_machine
       - capacity.full_disk
       - capacity.over_requested
@@ -29924,7 +29977,7 @@ components:
         key:
           type: string
           enum: [cpu, memory, disk, diskIO, network, temp]
-          description: disk 是最满的盘，diskIO 是主磁盘的读写，network 是在用网卡的收发，temp 是 CPU 最热的一个传感器
+          description: disk 是系统盘（主磁盘；别的盘看 volumes），diskIO 是它的读写，network 是在用网卡的收发，temp 是 CPU 最热的一个传感器
         value:
           type: number
           description: cpu / memory / disk 是百分比，temp 是 °C，diskIO 是读 + 写、network 是收 + 发（字节 / 秒）
@@ -31093,6 +31146,15 @@ components:
           description: 主磁盘在 disks 里的下标（根分区所在的盘，否则取最大的已挂载盘）；没有可用的盘为 null
           nullable: true
           type: integer
+        volumes:
+          description: 各块盘，系统盘在前
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeVolume'
+        namedVolume:
+          description: 系统盘之外要注意的那块盘在 volumes 里的下标（几块时最要紧的），都没有事为 null
+          nullable: true
+          type: integer
         psi:
           $ref: '#/components/schemas/NodePSI'
         softnet:
@@ -31147,6 +31209,8 @@ components:
       - nodeIP
       - nodeName
       - primaryDiskIndex
+      - volumes
+      - namedVolume
       - psi
       - softnet
       - system

@@ -112,7 +112,8 @@ func (q *HomeQuery) GetHomeMachines(ctx context.Context, clusterID string) (*mod
 
 // homeMachine 该有声音而没有的标黄；平时就会关机的不标
 func homeMachine(r *model.MachineRow) model.HomeMachine {
-	out := model.HomeMachine{Name: r.Name, Outside: r.Outside, Status: r.Status, State: r.State, SilentSince: r.SilentSince}
+	out := model.HomeMachine{Name: r.Name, Outside: r.Outside, Status: r.Status, State: r.State, SilentSince: r.SilentSince,
+		DiskTone: model.ToneUnknown, NamedVolume: r.NamedVolume}
 	if r.State == model.MachineSilent {
 		out.Status.Tone = model.ToneWarn
 	}
@@ -127,7 +128,7 @@ func homeMachine(r *model.MachineRow) model.HomeMachine {
 		case model.GaugeMemory:
 			out.MemoryPct = value
 		case model.GaugeDisk:
-			out.DiskPct = value
+			out.DiskPct, out.DiskTone = value, r.Gauges.Items[i].Tone
 		}
 	}
 	return out

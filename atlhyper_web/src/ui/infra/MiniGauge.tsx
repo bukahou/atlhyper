@@ -1,4 +1,4 @@
-/** 表里的小圆弧：几成与数；最满的盘旁边写是哪一块 */
+/** 表里的小圆弧：几成与数；系统盘不是 / 的旁边写挂在哪里 */
 import type { NodeGauge } from "./gauge-text";
 import { arcPath } from "./Gauge";
 

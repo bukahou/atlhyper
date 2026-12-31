@@ -21,6 +21,8 @@ type OTelQuery struct {
 	clocks ClockReader
 	// telemetry 各集群监控数据断没断（存储还没就绪时，最后一条数据在什么时候只有它知道）；nil = 不知道
 	telemetry TelemetryGapReader
+	// disks 各块盘大约哪天满；nil = 没接，数据盘只看还剩多少
+	disks DiskForecaster
 }
 
 // GetOTelSnapshot 从内存快照中读取 OTel 数据

@@ -46,6 +46,7 @@ type Service struct {
 	plans    PlanProposer
 	near     NearLimitSource
 	machines MachineRegistry // 见 SetMachines
+	disks    diskBook        // 各块盘的预测
 	cfg      Config
 	now      func() time.Time
 	// manual 手动重算一项时经 Agent 查询：短缓存 + 合并同时到达的相同查询
@@ -70,6 +71,12 @@ func NewCapacityService(repo database.CapacityResultRepository, cmds CommandRunn
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Service{repo: repo, cmds: cmds, snaps: snaps, clusters: clusters, plans: plans, near: near, cfg: cfg, now: time.Now, ctx: ctx, cancel: cancel,
 		manual: agentquery.NewAgentQueryRunner(cmds)}
+}
+
+// today 今天的零点（UTC）
+func (s *Service) today() time.Time {
+	now := s.now().UTC()
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 }
 
 // Start 启动后等一会儿算第一次，之后每 RefreshEvery 算一次

@@ -41,6 +41,17 @@ func ResourceLevel(pct float64) HardwareStatus {
 	return LevelByThreshold(pct, ResourceWarnPct, ResourceCritPct)
 }
 
+// ToneOfLevel 等级 → 颜色
+func ToneOfLevel(s HardwareStatus) Tone {
+	switch s {
+	case HardwareWarn, HardwareCrit:
+		return Tone(s)
+	case HardwareGood:
+		return ToneOK
+	}
+	return ToneUnknown
+}
+
 // StatusLevel K8s 资源状态的显示等级（后端判定，前端状态徽章只按它上色，⛔ 不按状态文字猜）
 type StatusLevel string
 

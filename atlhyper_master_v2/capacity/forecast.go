@@ -203,6 +203,9 @@ func median(values []float64) float64 {
 // live 是现在的实时读数（没有为 nil，「现在」取最后一天的最大值）
 func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, today time.Time, p model.CapacityParams, live *liveReading) model.CapacityForecastDetail {
 	detail := model.CapacityForecastDetail{History: history, Projection: []model.CapacityProjectionPoint{}, AlertLine: p.AlertPct}
+	if isDataDisk(item.Kind) {
+		detail.AlertLine = 100 - model.DataDiskWarnLeftPct
+	}
 	item.Days = len(history)
 	item.NowSource = model.CapacityNowDailyMax
 	if len(history) > 0 {
@@ -214,7 +217,10 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 			item.UsedBytes, item.CapacityBytes = live.usedBytes, live.capacityBytes
 		}
 	}
-	tr := trendOf(history, live, p, item.Kind == model.CapacityKindNodeDisk || item.Kind == model.CapacityKindMachineDisk || item.Kind == model.CapacityKindVolume)
+	tr := trendOf(history, live, p, isDisk(item.Kind) || item.Kind == model.CapacityKindVolume)
+	if isDataDisk(item.Kind) && climbsAndDrops(history, tr, item.NowPct) {
+		tr.segments, tr.unsettled = [][]model.CapacityPoint{history}, false // 看来回之后一共涨了多少
+	}
 	item.Jumps = tr.jumps
 	item.Eta = model.CapacityEta{State: model.CapacityEtaInsufficient}
 	item.Tone = ""
@@ -264,6 +270,12 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 
 // toneOf 已经满了或很快会满：紧急；一个月内会满或已经用到告警线：要处理
 func toneOf(item model.CapacityForecast, p model.CapacityParams) string {
+	if isDataDisk(item.Kind) { // 与节点页、检测同一个判断
+		if tone := model.ToneOfLevel(model.DataDiskLevel(100-item.NowPct, item.Eta.Days)); tone != model.ToneOK {
+			return string(tone)
+		}
+		return ""
+	}
 	switch {
 	case item.Eta.State == model.CapacityEtaAlready:
 		return "crit"

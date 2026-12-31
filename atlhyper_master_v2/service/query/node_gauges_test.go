@@ -20,7 +20,7 @@ func gaugeNode(change func(nm *metrics.NodeMetrics)) *model.NodeMetricsView {
 	if change != nil {
 		change(&nm)
 	}
-	v := nodeMetricsView(&nm)
+	v := nodeMetricsView(&nm, nil)
 	return &v
 }
 
@@ -41,7 +41,7 @@ func TestNodeGauges(t *testing.T) {
 		tone        model.Tone
 	}{
 		{model.GaugeCPU, 62, 62, model.ToneOK}, {model.GaugeMemory, 92, 92, model.ToneCrit},
-		{model.GaugeDisk, 58, 58, model.ToneOK}, // 最满的是 /data；/boot/efi 更满，但那是启动分区
+		{model.GaugeDisk, 46, 46, model.ToneOK}, // 系统盘；/data 与 /boot/efi 更满，它们各有各的一格
 		{model.GaugeDiskIO, 400, 12, model.ToneOK}, {model.GaugeNetwork, 220, 18, model.ToneUnknown},
 		{model.GaugeTemp, 50, 50, model.ToneOK},
 	}
@@ -53,16 +53,38 @@ func TestNodeGauges(t *testing.T) {
 			t.Errorf("第 %d 个：%+v，要 %+v", i, got, w)
 		}
 	}
-	if d := gaugeOf(g, model.GaugeDisk); d.Mount != "/data" || d.Free != 3360 {
-		t.Errorf("最满的盘：%+v", d)
+	if d := gaugeOf(g, model.GaugeDisk); d.Mount != "/" || d.Free != 540 {
+		t.Errorf("系统盘：%+v", d)
 	}
 }
 
-// 启动分区快满了也是事：这时算它
-func TestNodeGauges_BootPartitionOnlyWhenTight(t *testing.T) {
-	g := nodeGauges(gaugeNode(func(nm *metrics.NodeMetrics) { nm.Disks[1].UsagePct = 97 }), nil)
-	if d := gaugeOf(g, model.GaugeDisk); d.Mount != "/boot/efi" || d.Tone != model.ToneCrit {
-		t.Errorf("%+v", d)
+// 标题、仪表、每块盘那一格是同一个判断：哪一块要注意，标题就不说正常
+func TestNodeStatus_AgreesWithEveryDisk(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(nm *metrics.NodeMetrics)
+		want   model.Tone
+	}{
+		"都没有事": {nil, model.ToneOK},
+		"数据盘用了八成多、还剩很多": {func(nm *metrics.NodeMetrics) { nm.Disks[2].UsagePct, nm.Disks[2].AvailBytes = 82.5, 1400 }, model.ToneOK},
+		"数据盘只剩 3%":      {func(nm *metrics.NodeMetrics) { nm.Disks[2].UsagePct, nm.Disks[2].AvailBytes = 97, 240 }, model.ToneWarn},
+		"系统盘用了 91%":     {func(nm *metrics.NodeMetrics) { nm.Disks[0].UsagePct = 91 }, model.ToneCrit},
+		"启动分区快满了":       {func(nm *metrics.NodeMetrics) { nm.Disks[1].UsagePct = 97 }, model.ToneCrit},
+	} {
+		v := gaugeNode(func(nm *metrics.NodeMetrics) {
+			nm.Memory.UsagePct = 40
+			if c.change != nil {
+				c.change(nm)
+			}
+		})
+		worst := model.ToneOK
+		for i := range v.Volumes {
+			if v.Volumes[i].Tone != model.ToneOK && worst != model.ToneCrit {
+				worst = v.Volumes[i].Tone
+			}
+		}
+		if status := nodeStatus(v); status.Tone != c.want || worst != c.want {
+			t.Errorf("%s：标题 %s、各格里最要紧的 %s，都应为 %s", name, status.Tone, worst, c.want)
+		}
 	}
 }
 
@@ -100,7 +122,7 @@ func TestNodeGauges_Absent(t *testing.T) {
 	}
 }
 
-// 与平时比：范围就是判异常的那一个；还在学的照实说；学过的磁盘只有主磁盘，最满的是别的盘时不拿来比
+// 与平时比：范围就是判异常的那一个；还在学的照实说；磁盘那一格是系统盘，学过的也是它
 func TestNodeGauges_Usual(t *testing.T) {
 	learned := func(count int64) usualLookup {
 		return func(metric string) *aiops.BaselineState {
@@ -114,10 +136,6 @@ func TestNodeGauges_Usual(t *testing.T) {
 	if u := gaugeOf(g, model.GaugeMemory).Usual; u == nil || u.Against != model.UsualSame {
 		t.Errorf("内存：%+v", u)
 	}
-	if u := gaugeOf(g, model.GaugeDisk).Usual; u != nil {
-		t.Errorf("/data 没有学过：%+v", u)
-	}
-	g = nodeGauges(gaugeNode(func(nm *metrics.NodeMetrics) { nm.Disks = nm.Disks[:1] }), learned(aiops.ColdStartMinCount+1))
 	if u := gaugeOf(g, model.GaugeDisk).Usual; u == nil || u.Against != model.UsualLower || u.Delta != -44 {
 		t.Errorf("主磁盘：%+v", u)
 	}

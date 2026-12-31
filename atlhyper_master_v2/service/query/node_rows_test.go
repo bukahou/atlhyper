@@ -13,6 +13,7 @@ func nodeView(name string, mem model.HardwareStatus, disk model.HardwareStatus) 
 	return model.NodeMetricsView{
 		NodeMetrics:      metrics.NodeMetrics{NodeName: name},
 		PrimaryDiskIndex: &i,
+		Volumes:          []model.NodeVolume{{Mount: "/", Primary: true, Level: model.HardwareGood, Volume: metrics.DiskVolume{Primary: true}}},
 		Levels:           model.NodeLevels{Memory: mem, Disks: []model.NodeDiskLevels{{Usage: model.HardwareGood, Inode: model.HardwareGood, IOUtil: disk}}},
 	}
 }
@@ -25,6 +26,7 @@ func TestFillNodeRows(t *testing.T) {
 		nodeView("node-x", model.HardwareUnknown, model.HardwareUnknown),
 	}
 	views[3].Levels.Disks[0] = model.NodeDiskLevels{Usage: model.HardwareUnknown, Inode: model.HardwareUnknown, IOUtil: model.HardwareUnknown}
+	views[3].Volumes[0].Level = model.HardwareUnknown
 	pod := func(node, phase string) cluster.Pod {
 		return cluster.Pod{Summary: cluster.PodSummary{NodeName: node}, Status: cluster.PodStatus{Phase: phase}}
 	}

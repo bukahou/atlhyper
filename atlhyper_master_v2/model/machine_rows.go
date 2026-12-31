@@ -24,9 +24,11 @@ type MachineRow struct {
 	State       MachineState `json:"state"`
 	SilentSince *string      `json:"silentSince"`
 	LastSeenAt  *string      `json:"lastSeenAt"`
-	// Gauges 只有 cpu、memory、disk（最满的盘）三样；没有读数的在 absent 里，没有声音的只有最后一次的 disk
+	// Gauges 只有 cpu、memory、disk（系统盘）三样；没有读数的在 absent 里，没有声音的只有最后一次的 disk
 	Gauges NodeGauges `json:"gauges"`
-	TempC  *float64   `json:"tempC"`
+	// NamedVolume 系统盘之外要注意的那块盘（几块时最要紧的），写出是哪一块；都没有事、没有读数为 null
+	NamedVolume *NodeVolume `json:"namedVolume"`
+	TempC       *float64    `json:"tempC"`
 	// Issues 要注意的硬件
 	Issues []HardwareIssue `json:"issues"`
 	NIC    *MachineRowNIC  `json:"nic"`  // 没有读数为 null

@@ -91,8 +91,13 @@ func infraInsight(in infraInput) *model.Insight {
 	if tight != nil {
 		if tight.Status.Code == model.NodeStatusMemoryTight {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeInfraNodeMemory, map[string]any{"pct": round1(tight.Memory.UsagePct)}))
-		} else if i := tight.PrimaryDiskIndex; i != nil && *i < len(tight.Disks) {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeInfraNodeDisk, map[string]any{"pct": round1(tight.Disks[*i].UsagePct)}))
+		} else {
+			for _, one := range diskPhrases(tight) {
+				if one.Code == CodeNodeDisk {
+					one.Code = CodeInfraNodeDisk
+				}
+				out.Detail = append(out.Detail, one)
+			}
 		}
 		if in.topRestart != nil {
 			out.Detail = append(out.Detail, in.topRestart.phrase(CodeInfraPodRestartedAt, CodeInfraPodRestarting))

@@ -187,8 +187,8 @@ func queryMachines(ctx context.Context, src MachineReader, clusterID, name strin
 	out := machineDetailForModel{machineForModel: machineOf(&detail.Machine), Hardware: detail.Hardware, Silences: detail.Silences, ScriptList: scriptsOf(detail.Scripts), ContainerList: containersOf(detail.Containers), LogDrop: detail.LogDrop,
 		Services: machineServicesOf(detail.Apps.Services), AppDrops: detail.Apps.Drops}
 	if n := detail.Node; n != nil {
-		for _, disk := range n.Disks {
-			out.Disks = append(out.Disks, nodeDisk{Mount: disk.MountPoint, UsagePct: disk.UsagePct, TotalBytes: disk.TotalBytes, AvailBytes: disk.AvailBytes})
+		for i := range n.Volumes {
+			out.Disks = append(out.Disks, diskOf(&n.Volumes[i]))
 		}
 		if n.Temperature.CPUTempC > 0 && !slices.Contains(n.Unavailable, metrics.SectionTemperature) {
 			out.CPUTempC = &n.Temperature.CPUTempC

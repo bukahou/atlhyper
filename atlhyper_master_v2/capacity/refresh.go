@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -43,8 +45,7 @@ type freshEntry struct {
 // Refresh 算一个集群：每天的最大值并进历史 → 预测；实际用量 + 快照 → 申请的和实际用的。
 // 取不到 Agent 的数据、或取到的被截断时，已有的历史照旧，不删任何预测（宁可旧，不丢）
 func (s *Service) Refresh(ctx context.Context, clusterID string) error {
-	now := s.now().UTC()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	now, today := s.now().UTC(), s.today()
 	snap, _ := s.snaps.GetSnapshot(clusterID)
 
 	fresh := map[string]freshEntry{}
@@ -56,7 +57,7 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 		if daily.Truncated {
 			log.Warn("每天的最大用量到了 Station 的行数上限，后面的节点 / PVC 这一轮没有新数据，也不删它们的预测", "cluster", clusterID, "nodes", len(daily.Nodes), "volumes", len(daily.Volumes))
 		}
-		collectDaily(fresh, &daily)
+		collectDaily(fresh, &daily, s.knownDisks(ctx, clusterID))
 	}
 	if e, ok := podSlotsToday(snap, today); ok {
 		fresh[e.item.Key] = e
@@ -94,6 +95,7 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 			if err := s.repo.Delete(ctx, clusterID, kindForecast, key); err != nil {
 				return fmt.Errorf("删过期的预测 %s: %w", key, err)
 			}
+			s.disks.set(clusterID, key, nil)
 			continue
 		}
 		if !hasOld && len(history) == 0 {
@@ -101,7 +103,7 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 		}
 		detail := forecastOf(item, history, today, s.cfg.Params, nil)
 		detail.ComputedAt = now.Format(time.RFC3339)
-		if err := s.save(ctx, clusterID, kindForecast, key, now, detail); err != nil {
+		if err := s.saveForecast(ctx, clusterID, key, now, detail); err != nil {
 			return err
 		}
 	}
@@ -131,7 +133,7 @@ func (s *Service) merged(f freshEntry, hasFresh bool, prev model.CapacityForecas
 }
 
 // RefreshForecast 见 Capacity：只重算、改写这一项（别的项与「申请的和实际用的」不动，也不删任何项）。
-// 集群申请量看快照；节点内存、节点系统盘、存储卷经 Agent 取每天的最大值 —— 同一集群 manualReuse 内的几次重算共用一次查询结果，
+// 集群申请量看快照；节点内存、各块盘、存储卷经 Agent 取每天的最大值 —— 同一集群 manualReuse 内的几次重算共用一次查询结果，
 // 同时来的只发一条（挡住反复触发 ClickHouse 查询）；取不到时返回错误，已有的结果不动
 func (s *Service) RefreshForecast(ctx context.Context, clusterID, key string) (*model.CapacityForecastDetail, error) {
 	r, err := s.repo.Get(ctx, clusterID, kindForecast, key)
@@ -145,8 +147,7 @@ func (s *Service) RefreshForecast(ctx context.Context, clusterID, key string) (*
 	if err := json.Unmarshal([]byte(r.ResultJSON), &prev); err != nil {
 		return nil, fmt.Errorf("解析预测 %s: %w", key, err)
 	}
-	now := s.now().UTC()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	now, today := s.now().UTC(), s.today()
 	f, hasFresh, err := s.freshOf(ctx, clusterID, prev.Item.Kind, key, today)
 	if err != nil {
 		return nil, err
@@ -154,7 +155,7 @@ func (s *Service) RefreshForecast(ctx context.Context, clusterID, key string) (*
 	item, history := s.merged(f, hasFresh, prev, today)
 	detail := forecastOf(item, history, today, s.cfg.Params, nil)
 	detail.ComputedAt = now.Format(time.RFC3339)
-	if err := s.save(ctx, clusterID, kindForecast, key, now, detail); err != nil {
+	if err := s.saveForecast(ctx, clusterID, key, now, detail); err != nil {
 		return nil, err
 	}
 	snap, _ := s.snaps.GetSnapshot(clusterID)
@@ -175,9 +176,27 @@ func (s *Service) freshOf(ctx context.Context, clusterID, kind, key string, toda
 		return freshEntry{}, false, err
 	}
 	fresh := map[string]freshEntry{}
-	collectDaily(fresh, &daily)
+	collectDaily(fresh, &daily, s.knownDisks(ctx, clusterID))
 	f, ok := fresh[key]
 	return f, ok, nil
+}
+
+// knownDisks 已经存着的各块盘，按键排
+func (s *Service) knownDisks(ctx context.Context, clusterID string) []model.CapacityForecast {
+	rows := s.disks.of(ctx, s, clusterID)
+	out := make([]model.CapacityForecast, 0, len(rows))
+	for _, key := range slices.Sorted(maps.Keys(rows)) {
+		out = append(out, rows[key].Item)
+	}
+	return out
+}
+
+func (s *Service) saveForecast(ctx context.Context, clusterID, key string, at time.Time, detail model.CapacityForecastDetail) error {
+	if err := s.save(ctx, clusterID, kindForecast, key, at, detail); err != nil {
+		return err
+	}
+	s.disks.set(clusterID, key, &detail)
+	return nil
 }
 
 func (s *Service) save(ctx context.Context, clusterID, kind, key string, at time.Time, v any) error {

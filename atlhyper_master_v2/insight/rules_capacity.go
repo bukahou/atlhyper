@@ -98,6 +98,9 @@ var capacityCodes = map[string][2]string{
 	model.CapacityKindNodeDisk:    {CodeCapacityFirstDisk, CodeCapacityFullDisk},
 	model.CapacityKindMachineDisk: {CodeCapacityFirstMachine, CodeCapacityFullMachine},
 	model.CapacityKindPodSlots:    {CodeCapacityFirstPods, CodeCapacityFullPods},
+
+	model.CapacityKindNodeDataDisk:    {CodeCapacityFirstDataDisk, CodeCapacityFullDataDisk},
+	model.CapacityKindMachineDataDisk: {CodeCapacityFirstDataDisk, CodeCapacityFullDataDisk},
 }
 
 // capacityPhrase 按种类选句子（first：最先用完；否则已经满了）；存储卷带命名空间与名字，节点与机器带名字（磁盘再带挂载点），集群不带
@@ -118,7 +121,7 @@ func capacityPhrase(f *model.CapacityForecast, first bool, params map[string]any
 		params["namespace"], params["name"] = f.Subject.Namespace, f.Subject.Name
 	case model.CapacityKindNodeMemory:
 		params["name"] = f.Subject.Name
-	case model.CapacityKindNodeDisk, model.CapacityKindMachineDisk:
+	case model.CapacityKindNodeDisk, model.CapacityKindMachineDisk, model.CapacityKindNodeDataDisk, model.CapacityKindMachineDataDisk:
 		params["name"], params["mount"] = f.Subject.Name, f.Mount
 	}
 	return model.NewPhrase(code, params)

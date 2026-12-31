@@ -35,7 +35,8 @@ func (f fakeMachineReader) GetMachine(_ context.Context, id string) (*model.Mach
 	out.LogDrop = &model.MachineLogDrop{Lines: 9}
 	out.Apps.Services = []model.MachineService{{Namespace: "_outside.shop", Name: "ledger", Traced: true, RPS: 2, ErrorPct: 1.5}, {Namespace: "_outside", Name: "stock"}}
 	out.Apps.Drops = []model.MachineAppDrop{{Kind: "traces", Items: 77}}
-	out.Node = &model.NodeMetricsView{NodeMetrics: metrics.NodeMetrics{Disks: []metrics.NodeDisk{{MountPoint: "/", UsagePct: 61}, {MountPoint: "/data", UsagePct: 12}}}, NIC: model.NodeNICView{State: model.NICSteady}}
+	nm := metrics.NodeMetrics{Disks: []metrics.NodeDisk{{MountPoint: "/", UsagePct: 61}, {MountPoint: "/data", UsagePct: 12}}}
+	out.Node = &model.NodeMetricsView{NodeMetrics: nm, Volumes: model.NodeVolumesOf(&nm, nil), NIC: model.NodeNICView{State: model.NICSteady}}
 	return out, nil
 }
 
