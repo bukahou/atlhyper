@@ -37,7 +37,7 @@ type NodeDrops struct {
 type DropReason struct {
 	Reason    string   `json:"reason"`
 	Raw       []string `json:"raw,omitempty"` // 来源自己的写法，多的在前（几种合成一种时有几个）；旧版 Agent 不给
-	Protocols []string `json:"protocols"` // 最近丢的是哪几种协议，多的在前
-	Count     int64    `json:"count"`     // 最近这一段丢了几个
-	Usual     int64    `json:"usual"`     // 平时一段里多在这么多以内（95 分位）
+	Protocols []string `json:"protocols"`     // 最近丢的是哪几种协议，多的在前
+	Count     int64    `json:"count"`         // 最近这一段丢了几个
+	Usual     int64    `json:"usual"`         // 平时一段里多在这么多以内（95 分位）
 }

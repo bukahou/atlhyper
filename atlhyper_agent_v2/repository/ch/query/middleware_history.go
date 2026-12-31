@@ -24,10 +24,10 @@ func NewMiddlewareHistoryRepository(client sdk.ClickHouseClient) repository.Midd
 // 变小是重启过、从 0 接着算；隔了三分钟以上的两点之间不算，断了的那段留空）
 func middlewareHistoryQuery(stepSec int, sinceSec int64) string {
 	from := func(table, metric, value string) string {
-		return fmt.Sprintf(`SELECT ResourceAttributes['k8s.pod.name'] AS pod, %s AS metric, if(Attributes['type'] != '', Attributes['type'], Attributes['result']) AS label,
+		return fmt.Sprintf(`SELECT ResourceAttributes['k8s.pod.name'] AS pod, %s AS metric, %s AS label,
 				toUnixTimestamp64Milli(TimeUnix) AS t, toFloat64(%s) AS v
 			FROM %s WHERE ServiceName = '%s' AND ResourceAttributes['k8s.namespace.name'] = ? AND has(?, ResourceAttributes['k8s.pod.name']) AND TimeUnix >= now() - INTERVAL %d SECOND`,
-			metric, value, table, middleware.JobName, sinceSec)
+			metric, middlewareLabel, value, table, middleware.JobName, sinceSec)
 	}
 	return fmt.Sprintf(`
 		SELECT pod, metric, label, intDiv(p.1, %d) * %d AS bucket, avg(p.2) AS level, if(sum(p.4) > 0, sum(p.3) / (sum(p.4) / 1000), -1) AS rate

@@ -12,6 +12,15 @@
 {{- end -}}
 {{- end }}
 
+{{/* 名字定死：页面上给的命令、说明书写的都是这一个，与代码里的 middleware.AccountsSecret 一样 */}}
+{{- define "atlhyper.middlewareAccountsSecret" -}}atlhyper-middleware{{- end }}
+
+{{/* 账号挂在哪。生成采集器配置的那一步与 Station 读的是同一处 */}}
+{{- define "atlhyper.middlewareAccountsEnv" -}}
+- name: STATION_MIDDLEWARE_ACCOUNTS_DIR
+  value: /middleware-accounts
+{{- end }}
+
 {{/*
 Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没有装时 Pod 里只有它，是主容器
 */}}
@@ -66,6 +75,7 @@ Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没�
       value: {{ join "," .Values.agent.containerLogs.namespaces | default "-" | quote }}
     # 与生成采集器配置的那一步同一份：没收到数据时分得清是没有开、还是开了没抓到
     {{- include "atlhyper.scrapeEnv" . | nindent 4 }}
+    {{- include "atlhyper.middlewareAccountsEnv" . | nindent 4 }}
     {{- if include "atlhyper.hasNodeExporter" . }}
     # 各台节点上的 Agent 会送节点指标来：5 分钟还一次都没收到，就说是送不到，不当成没有装
     - name: AGENT_NODE_AGENTS_INSTALLED
@@ -82,6 +92,10 @@ Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没�
     {{- with .Values.station.extraEnv }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+  {{- if .Values.telemetry.enabled }}
+  volumeMounts:
+    - { name: middleware-accounts, mountPath: /middleware-accounts, readOnly: true }
+  {{- end }}
   livenessProbe:
     httpGet: { path: /health, port: health }
     initialDelaySeconds: 10

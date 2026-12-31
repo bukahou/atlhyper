@@ -41,20 +41,24 @@ const (
 
 // 一个实例现在怎样。除了 StateOK 都说明为什么没有数，⛔ 不合成一种、不把没有写成 0。
 const (
-	StateOK            = "ok"             // 有最近几分钟的数
-	StateNoData        = "no_data"        // 在跑、没有说连不上，但最近几分钟一个数都没有收到
-	StateUnreachable   = "unreachable"    // 连不上
-	StateNeedsPassword = "needs_password" // 连得上，要密码
-	StateRefused       = "refused"        // 连得上，不给看：受保护模式、账号没有权限、那个端口要 TLS
-	StateNeedsAccount  = "needs_account"  // 要给一个只读账号才采得到（PostgreSQL、MySQL）
-	StateNotRunning    = "not_running"    // Pod 没有在跑
-	StateNoPort        = "no_port"        // 容器没有声明端口，不知道往哪连
-	StateNotCollected  = "not_collected"  // 自动采集关着
-	StateUnknown       = "unknown"        // 这一次没查成：存监控数据的库查不了
+	StateOK              = "ok"               // 有最近几分钟的数
+	StateNoData          = "no_data"          // 在跑、没有说连不上，但最近几分钟一个数都没有收到
+	StateUnreachable     = "unreachable"      // 连不上
+	StateNeedsPassword   = "needs_password"   // 连得上，要密码
+	StateRefused         = "refused"          // 连得上，不给看：受保护模式、账号没有权限、那个端口要 TLS
+	StateNeedsAccount    = "needs_account"    // 要给一个只读账号才采得到（PostgreSQL、MySQL）
+	StateFull            = "connections_full" // 连接满了，连看一眼的都不接
+	StateNotRunning      = "not_running"      // Pod 没有在跑
+	StateAccountRejected = "account_rejected" // 给了账号，对方说用户名或密码不对
+	StateAccountInvalid  = "account_invalid"  // 给的账号写得不全、不能用，哪里不对见 Instance.AccountProblem
+	StateNeedsRestart    = "needs_restart"    // 账号是 Station 起来之后才放好、改过的，重启一次才用得上
+	StateNoPort          = "no_port"          // 容器没有声明端口，不知道往哪连
+	StateNotCollected    = "not_collected"    // 自动采集关着
+	StateUnknown         = "unknown"          // 这一次没查成：存监控数据的库查不了
 )
 
 // statesByWeight 从要紧到不要紧
-var statesByWeight = []string{StateUnreachable, StateNotRunning, StateNoData, StateRefused, StateNeedsPassword, StateNeedsAccount, StateNoPort, StateNotCollected, StateUnknown, StateOK}
+var statesByWeight = []string{StateUnreachable, StateFull, StateNotRunning, StateNoData, StateRefused, StateAccountRejected, StateAccountInvalid, StateNeedsRestart, StateNeedsPassword, StateNeedsAccount, StateNoPort, StateNotCollected, StateUnknown, StateOK}
 
 // States 全部的状态，从要紧到不要紧
 func States() []string { return slices.Clone(statesByWeight) }
@@ -76,9 +80,23 @@ type Report struct {
 	// Collecting 自动采集开没开。关着时照样认，但一个都不连、不收，Systems 是空的也不等于在看
 	Collecting bool     `json:"collecting"`
 	Systems    []System `json:"systems"`
+	// Accounts 只读账号放在哪；清单里没有挂那个 Secret 的（换过程序、没有换清单）没有
+	Accounts *AccountPlace `json:"accounts,omitempty"`
 	// Calls 各服务连了哪几处数据库、缓存（链路里调用一侧记下的）；CallsAt 是什么时候查的，没有查成、没有接存监控数据的库时没有
 	Calls   []Call     `json:"calls,omitempty"`
 	CallsAt *time.Time `json:"callsAt,omitempty"`
+}
+
+// AccountPlace 用户把只读账号放在哪，与放了、却没有对上哪一套的。⛔ 只有键的前半段，没有用户名与密码
+type AccountPlace struct {
+	Namespace string `json:"namespace"`
+	Secret    string `json:"secret"`
+	// Workload Station 归哪个 StatefulSet：账号放好之后要重启它
+	Workload string `json:"workload"`
+	// Unmatched 认得出是哪一套的写法、集群里却没有这一套：命名空间或名字写错了
+	Unmatched []string `json:"unmatched,omitempty"`
+	// Unrecognized 有几项的键认不出是哪一套
+	Unrecognized int `json:"unrecognized,omitempty"`
 }
 
 // System 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个
@@ -106,11 +124,33 @@ type Instance struct {
 	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
 	StartedAt  *time.Time `json:"startedAt,omitempty"`
 	// MemoryBytes 进程自己说用着多少
-	MemoryBytes *float64      `json:"memoryBytes,omitempty"`
-	Connections *float64      `json:"connections,omitempty"`
-	Redis       *RedisReading `json:"redis,omitempty"`
-	Queries     *QueryReading `json:"queries,omitempty"`
-	Disk        *DiskReading  `json:"disk,omitempty"`
+	MemoryBytes *float64         `json:"memoryBytes,omitempty"`
+	Connections *float64         `json:"connections,omitempty"`
+	Redis       *RedisReading    `json:"redis,omitempty"`
+	Queries     *QueryReading    `json:"queries,omitempty"`
+	Disk        *DiskReading     `json:"disk,omitempty"`
+	Database    *DatabaseReading `json:"database,omitempty"`
+	// AccountKey 缺账号、账号不对的才有：在 Secret 里那几项的键的前半段；AccountProblem 是写得哪里不对（Account*）
+	AccountKey     string `json:"accountKey,omitempty"`
+	AccountProblem string `json:"accountProblem,omitempty"`
+}
+
+// DatabaseReading PostgreSQL、MySQL 自己说的。每秒、每分钟的都是最近几分钟的平均，几个库合起来
+type DatabaseReading struct {
+	Primary        *bool    `json:"primary,omitempty"`
+	MaxConnections *float64 `json:"maxConnections,omitempty"`
+	// PostgreSQL 的
+	SizeBytes          *float64 `json:"sizeBytes,omitempty"`
+	CommitsPerSecond   *float64 `json:"commitsPerSecond,omitempty"`
+	RollbacksPerSecond *float64 `json:"rollbacksPerSecond,omitempty"`
+	HitPct             *float64 `json:"hitPct,omitempty"`    // 要的数据在它自己的缓存里的占比；没有人读过时没有
+	Deadlocks          *float64 `json:"deadlocks,omitempty"` // 最近几分钟几次
+	// MySQL 的
+	QueriesPerSecond *float64     `json:"queriesPerSecond,omitempty"`
+	SlowPerMinute    *float64     `json:"slowPerMinute,omitempty"`
+	BufferBytes      *float64     `json:"bufferBytes,omitempty"` // 缓冲池多大
+	BufferUsedBytes  *float64     `json:"bufferUsedBytes,omitempty"`
+	Replication      *Replication `json:"replication,omitempty"` // 从的才有
 }
 
 // RedisReading Redis 自己说的。每秒、每分钟的都是最近几分钟的平均
@@ -137,6 +177,8 @@ type Replication struct {
 	LagBytes *int64 `json:"lagBytes,omitempty"`
 	// SilentSeconds 多少秒没有收到主的话；断着的时候没有
 	SilentSeconds *int64 `json:"silentSeconds,omitempty"`
+	// LagSeconds PostgreSQL、MySQL 的：放到的那一笔是主上多少秒以前的
+	LagSeconds *int64 `json:"lagSeconds,omitempty"`
 }
 
 // QueryReading TiDB 的语句，最近几分钟的平均；它自己内部执行的不算

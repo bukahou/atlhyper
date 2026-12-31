@@ -19,6 +19,10 @@ const (
 	maxMiddlewareSeries = 20000
 )
 
+// middlewareLabel 分成几条的按哪一项分：TiDB 的种类与结果、MySQL 的种类与状态、PostgreSQL 的库（新的接收器写在点上，旧的写在来源上）
+const middlewareLabel = "coalesce(nullIf(Attributes['type'], ''), nullIf(Attributes['result'], ''), nullIf(Attributes['kind'], ''), nullIf(Attributes['status'], ''), " +
+	"nullIf(ResourceAttributes['postgresql.database.name'], ''), nullIf(Attributes['db.namespace'], ''), '')"
+
 type middlewareRepository struct{ client sdk.ClickHouseClient }
 
 // NewMiddlewareRepository 创建中间件指标的查询仓库
@@ -30,8 +34,8 @@ func NewMiddlewareRepository(client sdk.ClickHouseClient) repository.MiddlewareR
 var middlewareQuery = func() string {
 	from := func(table, metric, value string) string {
 		return fmt.Sprintf(`SELECT ResourceAttributes['k8s.namespace.name'] AS ns, ResourceAttributes['k8s.pod.name'] AS pod, %s AS metric,
-			       if(Attributes['type'] != '', Attributes['type'], Attributes['result']) AS label, toUnixTimestamp64Milli(TimeUnix) AS t, toFloat64(%s) AS v
-			FROM %s WHERE ServiceName = '%s' AND TimeUnix >= now() - INTERVAL %d SECOND`, metric, value, table, middleware.JobName, int64(middlewareWindow/time.Second))
+			       %s AS label, toUnixTimestamp64Milli(TimeUnix) AS t, toFloat64(%s) AS v
+			FROM %s WHERE ServiceName = '%s' AND TimeUnix >= now() - INTERVAL %d SECOND`, metric, middlewareLabel, value, table, middleware.JobName, int64(middlewareWindow/time.Second))
 	}
 	return fmt.Sprintf(`
 		SELECT ns, pod, metric, label, points[-1].2 AS last, points[-1].1 AS at,

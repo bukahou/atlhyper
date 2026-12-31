@@ -161,7 +161,7 @@ func New() (*Agent, error) {
 	}
 
 	environment := newEnvironmentWatcher(cfg, k8sClient, chClient)
-	snapshotOpts = append(snapshotOpts, snapshotsvc.WithEnvironment(environment), snapshotsvc.WithMiddleware(watchMiddleware(chClient, cfg.ClickHouse.ScrapeMiddleware)))
+	snapshotOpts = append(snapshotOpts, snapshotsvc.WithEnvironment(environment), snapshotsvc.WithMiddleware(watchMiddleware(chClient, cfg.ClickHouse.ScrapeMiddleware, middlewareAccounts(cfg))))
 
 	// 3.2 初始化 Concentrator（预聚合时序）
 	var conc concentrator.TimeSeriesAggregator

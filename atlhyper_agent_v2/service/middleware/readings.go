@@ -64,6 +64,9 @@ func (one *found) read(samples []middleware.Sample, now time.Time) {
 	case middleware.RoleRedis:
 		one.readRedis(v)
 		return
+	case middleware.RolePostgreSQL, middleware.RoleMySQL:
+		one.readDatabase(v)
+		return
 	case middleware.RoleTiDB:
 		one.Connections = v.last(middleware.MetricTiDBConnections, "")
 		one.Queries = readQueries(v)
@@ -159,7 +162,7 @@ func systemOf(members []*found, samples map[middleware.PodRef][]middleware.Sampl
 
 // rank 主在前，从、哨兵在后；TiDB、PD、TiKV 的先后照请求走的方向
 func rank(one *found) int {
-	if one.answer != nil && one.answer.Primary {
+	if one.answer != nil && one.answer.Primary || one.said != nil && one.said.Primary != nil && *one.said.Primary {
 		return 0
 	}
 	return 1 + slices.Index([]string{middleware.RoleTiDB, middleware.RolePD, middleware.RoleTiKV, middleware.RoleRedis, middleware.RoleSentinel}, one.Role)
