@@ -122,7 +122,11 @@ func testAccountsArrive(t *testing.T, inMemory bool) {
 		if p.InMemory, p.Accounts.List = inMemory, accounts; !inMemory {
 			p.Accounts.Dir = dir
 		}
-		rendered, err := Render(p)
+		var params Params = p
+		if inMemory {
+			params = MiddlewareParams{p}
+		}
+		rendered, err := Render(params)
 		if err != nil {
 			t.Fatal(err)
 		}

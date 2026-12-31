@@ -75,7 +75,7 @@ func (p StationParams) layout() config {
 	if kinds := ingressKinds(p.Scrape); len(kinds) > 0 {
 		addIngress(&c, kinds)
 	}
-	addSelf(&c)
+	addSelf(&c, selfMetricsPort)
 	addMachines(&c, p)
 	addMachineApps(&c, p)
 	if p.Scrape.Kubelet {
@@ -83,7 +83,11 @@ func (p StationParams) layout() config {
 		addKubeletVolumes(&c)
 	}
 	if p.Scrape.Middleware {
-		addMiddleware(&c, p.Accounts)
+		if p.InMemory { // 编在程序里的那一个另起一份只管中间件，见 MiddlewareParams
+			c.shareWith(middlewareShare, p.Queue)
+		} else {
+			addMiddleware(&c, p.Accounts, exporterClickHouseMetrics)
+		}
 	}
 	return c
 }

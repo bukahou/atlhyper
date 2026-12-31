@@ -50,7 +50,7 @@ func TestComponents_KnowEveryGeneratedConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	used := map[string]bool{"k8s_attributes": true} // k8sattributes 的新名字，库里两个都登记
-	for name, p := range map[string]collectorconfig.StationParams{"都开着": everything(), "都关着": least} {
+	for name, p := range map[string]collectorconfig.Params{"都开着": everything(), "都关着": least, "只管中间件的": collectorconfig.MiddlewareParams{StationParams: everything()}} {
 		content, err := collectorconfig.Render(p)
 		if err != nil {
 			t.Fatal(err)

@@ -9,7 +9,7 @@ import (
 
 // MiddlewareAccounts 要账号的那几套。
 //
-// 配置只留在内存里时（StationParams.InMemory）不给 Dir，用户名与密码直接写在配置里。
+// 配置只留在内存里时（MiddlewareParams）不给 Dir，用户名与密码直接写在配置里，换了账号重起那一份。
 // 配置写成文件时，里面只写「从 Dir 里的哪个文件读」。Dir 不是挂进来的 Secret 本身，是生成配置的那一步另抄的一份：Secret 随时会改、会删，采集器单独重启一次时
 // 读的要是它，少一个文件就起不来，别的数据也跟着断。抄的那一份与配置同时生成，一直对得上
 type MiddlewareAccounts struct {
