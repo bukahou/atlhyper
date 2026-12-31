@@ -187,7 +187,9 @@ func TestServiceSeriesAndTraceDetail_MatchSpec(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s：%d %s", target, rec.Code, rec.Body)
 		}
-		contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/traces/services/{name}/series", http.StatusOK, rec.Body.Bytes())
+		contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/traces/services/{name}/series", http.StatusOK, rec.Body.Bytes(), // 下面这些存着的才有，见 service_series_test.go
+			"data.start", "data.end", "data.stepSeconds", "data.dataFrom", "data.total", "data.total.*", "data.points[].hours", "data.points[].requests",
+			"data.points[].requestsPerHour", "data.points[].requestsPerHour.*", "data.points[].slowestHour", "data.points[].slowestHour.*")
 		var body struct {
 			Data map[string]any `json:"data"`
 		}

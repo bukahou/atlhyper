@@ -6,6 +6,7 @@ import type { sloZh } from "./ui-slo-zh";
 export const sloProbesEn: (typeof sloZh)["probes"] = {
   seriesTitle: "Load time from outside",
   seriesSub: "Average per interval",
+  seriesWeek: "kept for 7 days only, so this is the last 7 days",
   seriesFailed: "failed to open {n} {n|time|times}, {window}",
   unverified: {
     note: "It responds, but it’s unclear whether it is healthy: {path} returns {code}, nobody set a check address, and it never opened successfully. That is common for API services, so it isn’t treated as down and no incident is opened. Set a check address (such as /healthz) to be told when it stops opening.",

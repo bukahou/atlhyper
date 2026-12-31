@@ -15,7 +15,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/tracesteps"
 	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
 
@@ -231,91 +230,6 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 	}
 	// 统计结果短缓存：相关性分析是重查询，同参数 30 秒内不重算
 	h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, 30*time.Second)
-}
-
-// APMServiceSeries GET /api/v2/observe/traces/services/{name}/series
-// 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求）。
-// namespace、env 限定范围（env 省略 = 全部环境，给空串 = 只要没报环境的）；缓存按完整的参数分开。
-// 快照里没见过的服务名 404 not_found（不下发）
-func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := requireClusterID(r)
-	if !ok {
-		writeInvalidQuery(w, "cluster_id is required")
-		return
-	}
-	serviceName := r.PathValue("name")
-	q := r.URL.Query()
-	namespace := q.Get("namespace") // 可选：同名服务在别的命名空间不混进来
-	minutes := windowMinutesParam(r, "minutes", 60)
-
-	params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, Namespace: namespace, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
-	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
-		env := q.Get("env")
-		params.Env = &env
-	}
-	// 快照里没见过的服务名不下发：每个新名字都是一条新指令（缓存按完整参数分开）
-	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	if err != nil {
-		handler.WriteInternalError(w, "读观测快照失败", err)
-		return
-	}
-	if !handler.ServiceSeen(otel, serviceName) {
-		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个集群的链路里没有这个服务")
-		return
-	}
-	if namespace == "" {
-		// 没指定命名空间时响应的命名空间按快照补
-		namespace = namespaceOfService(otel, serviceName)
-	}
-	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
-	if err != nil {
-		writeQueryError(w, err)
-		return
-	}
-	var fromAgent struct {
-		Points []apm.TimePoint `json:"points"`
-	}
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &fromAgent); err != nil {
-			handler.WriteInternalError(w, "Station 返回的服务时序无法解析", err)
-			return
-		}
-	}
-	if fromAgent.Points == nil {
-		fromAgent.Points = []apm.TimePoint{}
-	}
-	handler.WriteJSON(w, http.StatusOK, serviceSeriesResponse{Message: "获取成功",
-		Data: serviceSeries{Service: serviceName, Namespace: namespace, Points: fromAgent.Points}})
-}
-
-// serviceSeries 一个服务的时序（成功率 0–1）
-type serviceSeries struct {
-	Service   string          `json:"service"`
-	Namespace string          `json:"namespace"`
-	Points    []apm.TimePoint `json:"points"`
-}
-
-type serviceSeriesResponse struct {
-	Message string        `json:"message"`
-	Data    serviceSeries `json:"data"`
-}
-
-// namespaceOfService 快照里这个服务名所在的命名空间；没有快照、对不上或同名服务不止一个命名空间时为空串
-func namespaceOfService(otel *cluster.OTelSnapshot, service string) string {
-	if otel == nil {
-		return ""
-	}
-	ns, found := "", false
-	for _, s := range otel.APMServices {
-		if s.Name != service {
-			continue
-		}
-		if found && s.Namespace != ns {
-			return ""
-		}
-		ns, found = s.Namespace, true
-	}
-	return ns
 }
 
 // traceListParams 指令通道的链路列表参数：sort 取值由指令的 Validate 按允许名单核对（不认识的 400）；

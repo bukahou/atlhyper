@@ -245,7 +245,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** 一台机器的指标历史，与节点的同一个样子 */
+        /** 一台机器的指标历史，与节点的同一个样子（起点早于 8 天的同样由主控存着的回答；没有网卡断开的标记） */
         get: operations["getMachineHistory"];
         put?: never;
         post?: never;
@@ -3068,7 +3068,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，CPU、读写、收发另给拆开的，长短时间范围都是这一组） */
+        /** 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，CPU、读写、收发另给拆开的）。起点在 8 天以内的现查，更早的由主控存着的按小时、按天的回答（source），不下发 */
         get: operations["getNodeMetricsHistory"];
         put?: never;
         post?: never;
@@ -3085,7 +3085,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求）。快照里没见过的服务名 404，不下发 */
+        /** 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求）。快照里没见过的服务名 404，不下发。起点早于 8 天的由主控存着的按小时、按天的回答（source），不下发；快照里已经没有的服务只要存着就给，集群有数而它没有请求的那一格是 0 个 */
         get: operations["getServiceSeries"];
         put?: never;
         post?: never;
@@ -8348,17 +8348,17 @@ export interface components {
             history: components["schemas"]["SLOV2SLODomainHistoryItem"][];
             /** @description 目标窗口（天）：每一点往回看这么长 */
             windowDays: number;
-            /** @description 一格多长（秒）；没有点时为 0 */
+            /** @description 一格多长（秒）：看 7 天以内时 6 小时，看 30 天、90 天时一天；没有点时为 0 */
             stepSeconds: number;
         };
-        /** @description 入口在查看窗口里的 5xx（与 4xx）按时间的分布。格从查看窗口开头所在的整格到现在（没有请求的格是 0）；查看窗口就是目标窗口时各格的 5xx 相加等于 target.bad */
+        /** @description 入口在查看窗口里的 5xx（与 4xx）按时间的分布。格从查看窗口开头所在的整格到现在（没有请求的格是 0；看 30 天、90 天时一天一格，从 0 点 UTC 起，没有数的日子不出格）；查看窗口就是目标窗口时各格的 5xx 相加等于 target.bad */
         SLODomainErrorsResponse: {
             host: string;
             /**
              * @description 查看窗口
              * @enum {string}
              */
-            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            window: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             /**
              * Format: date-time
              * @description 这段时间的开头（现在减查看窗口）
@@ -8371,6 +8371,11 @@ export interface components {
             to: string;
             /** @description 一格多长（秒） */
             stepSeconds: number;
+            /**
+             * Format: date-time
+             * @description 看 30 天、90 天时，从哪一刻起有数；7 天以内的、一点都没有的为 null
+             */
+            dataFrom: string | null;
             /** @description 这一档这一轮快照里有没有；没有时 buckets 为空（不是「没有 5xx」） */
             collected: boolean;
             buckets: components["schemas"]["SLOErrorBucket"][];
@@ -8412,7 +8417,7 @@ export interface components {
         /** @description 错误预算按的目标窗口 */
         SLOErrorsTarget: {
             windowDays: number;
-            /** @description 目标窗口对应的那一档（7d 等）；没有同样长的一档时为空串 */
+            /** @description 目标窗口对应的那一档（7d、30d 等）；没有同样长的一档时为空串 */
             window: string;
             /**
              * Format: int64
@@ -8449,7 +8454,8 @@ export interface components {
             p50LatencyMs: number;
             p95LatencyMs: number;
             p99LatencyMs: number;
-            avgLatencyMs: number;
+            /** @description 看 30 天、90 天时没存着，为 null */
+            avgLatencyMs: number | null;
             /** @description 入口的耗时只分很少几档：分位数是估的，平均不受影响 */
             estimated: boolean;
             buckets: components["schemas"]["SLOV2LatencyBucket"][];
@@ -8473,6 +8479,7 @@ export interface components {
             count: number;
         };
         SLOV2StatusCodeBreakdown: {
+            /** @description 2xx / 3xx / 4xx / 5xx；看 30 天、90 天时只存了 4xx 与 5xx 各几个，其余的合在一起写作 2xx/3xx */
             code: string;
             count: number;
         };
@@ -8586,7 +8593,7 @@ export interface components {
         /** @description 一档窗口里入口的读数纳入了几个后端。计算规则不变（某个后端没有请求时按出现的后端合起来算），这里只说明算进了谁； basis = observed_backends 时有后端这段时间一个样本都没有，读数只是已观测的后端的 */
         SLOV2SLOBackendCoverage: {
             /** @enum {string} */
-            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            window: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             /** @description 这段时间有请求、算进读数的后端个数 */
             included: number;
             /** @description 入口背后应有的后端个数（路由映射里这个域名的后端，与入口读数合并的是同一组） */
@@ -8624,19 +8631,29 @@ export interface components {
         };
         SLOV2SLODomainsResponseV2: {
             /**
-             * @description 这次统计用的那一档窗口（页面其余 SLO 查询都用它）
+             * @description 这次统计用的那一档窗口（页面其余 SLO 查询都用它）；30d、90d 由主控存着的各小时合出来，一小时变一次
              * @enum {string}
              */
-            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            window: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             /**
-             * @description 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；custom = 终点不在现在的时段用不了，用默认窗口；对得上为空串
+             * @description 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；longest = 比最长的一档（90 天）还长，用了最长的一档；custom = 终点不在现在的时段用不了（7 天以内差一分钟以内、更长的差一天以内都算现在），用默认窗口；对得上为空串
              * @enum {string}
              */
-            windowNote: "" | "rounded" | "custom";
+            windowNote: "" | "rounded" | "longest" | "custom";
             /** @description 要紧的在前：从外面打不开的、没达标的、达标的（各按错误预算剩得少的在前）、数据还太少的、这一轮没采到的、目标窗口里没有请求的。只有探测、没有请求的网址也各占一行 */
             domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
             summary: components["schemas"]["SLOV2SLOSummary"];
             windowOptions: number[];
+            /**
+             * Format: int64
+             * @description 看 30 天、90 天而存着的不满这么久时，实际有多久的数（秒，中间断过的不算；一点都没有时是 0）；满了、7 天以内的为 null
+             */
+            heldSeconds: number | null;
+            /**
+             * Format: date-time
+             * @description heldSeconds 有值时，从哪一刻起有数；一点都没有时为 null
+             */
+            dataFrom: string | null;
             probes: components["schemas"]["SLOProbes"];
         };
         /** @description 各行的 probe 从哪来 */
@@ -10937,6 +10954,18 @@ export interface components {
             fullAt: string;
             alertLine: number;
             computedAt: string;
+            earlier?: components["schemas"]["CapacityEarlier"];
+        };
+        /** @description history 之前的每天最大值（主控存着的，最多一年）：只给人看，预测不用。存储卷、集群申请量没有，不带。按 1 分钟的读数取最高，history 按 5 分钟的平均取，接上的地方会略高一点 */
+        CapacityEarlier: {
+            points: components["schemas"]["CapacityPoint"][];
+            /**
+             * Format: date-time
+             * @description 从哪一刻开始存着；一点都没有时为 null
+             */
+            dataFrom: string | null;
+            /** @description 这一次没读出来（不是没有） */
+            unread: boolean;
         };
         CapacityWorkload: {
             /** @enum {string} */
@@ -12140,10 +12169,33 @@ export interface components {
             nodeName: string;
             start: string;
             end: string;
-            /** @description 按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）； cpu 另拆成 cpuUser / cpuSystem / cpuIOWait / cpuOther，diskIO 拆成 diskRead / diskWrite，network 拆成 netRx / netTx，合起来就是前面那一条； 1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给 */
+            /** @description 按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）； cpu 另拆成 cpuUser / cpuSystem / cpuIOWait / cpuOther，diskIO 拆成 diskRead / diskWrite，network 拆成 netRx / netTx，合起来就是前面那一条； 1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给。 主控存着的（source 为 stored）是 cpu、memory、load（1 分钟平均负载）、temp、tempMax、disk、diskIO、diskRead、diskWrite、network、netRx、netTx 这几条，别的键没有存、不出现 */
             data: {
                 [key: string]: components["schemas"]["NMTimeSeriesPoint"][];
             };
+            source: components["schemas"]["HistorySource"];
+            stepSeconds?: components["schemas"]["HistoryStep"];
+            dataFrom?: components["schemas"]["HistoryDataFrom"];
+            /** @description 每个分区用了多少，按路径排；同一个设备挂在几处时只有路径最短的那一处。只有主控存着的给（现查的只有根分区，即 data.disk） */
+            mounts?: {
+                mount: string;
+                device: string;
+                /**
+                 * Format: int64
+                 * @description 最近一格里一共多大
+                 */
+                totalBytes: number;
+                /** @description 用了百分之多少 */
+                used: components["schemas"]["NMTimeSeriesPoint"][];
+            }[];
+            /** @description 每块整盘的读写（字节每秒），按名字排。只有主控存着的给（现查的只有主磁盘，即 data.diskRead、data.diskWrite） */
+            disks?: {
+                device: string;
+                /** @description 最近一格里是不是主磁盘 */
+                primary: boolean;
+                read: components["schemas"]["NMTimeSeriesPoint"][];
+                write: components["schemas"]["NMTimeSeriesPoint"][];
+            }[];
             /** @description 这一段里物理网卡断开过的时刻（变更记录里的 node_nic_down），按时间先后；网络曲线上的标记 */
             nicDrops: {
                 /** Format: date-time */
@@ -12155,8 +12207,30 @@ export interface components {
         };
         NMTimeSeriesPoint: {
             timestamp: string;
+            /** @description 这一格的平均 */
             value: number;
+            /** @description 这一格里的最低（一分钟一份读数）；只有主控存着的给。合起来的 network、diskIO 与 tempMax 不给 */
+            min?: number;
+            /** @description 这一格里的最高，同 min */
+            max?: number;
+            /** @description 按天的一格里只有几个小时有读数（今天、装上那天、关过机的那天）；满一天的、按小时的不带 */
+            hours?: number;
         };
+        /**
+         * @description live = 现查（起点在 8 天以内）；stored = 主控自己存着的（起点更早的），按小时或按天，每格有平均与最低、最高。没有数的格子不出点，⛔ 不是 0
+         * @enum {string}
+         */
+        HistorySource: "live" | "stored";
+        /**
+         * @description 一格多长。14 天以内、又在 90 天里的按小时，其余按天（一天从 UTC 0 点起）。只有 stored 带；start 与 end 按它取整
+         * @enum {integer}
+         */
+        HistoryStep: 3600 | 86400;
+        /**
+         * Format: date-time
+         * @description 主控从哪一刻开始存着这一类的数（再往前是装上之前，不是没有用量）。只有 stored 带；一格都还没有存时也不带
+         */
+        HistoryDataFrom: string;
         APMSpan: {
             timestamp: string;
             traceId: string;
@@ -12423,24 +12497,70 @@ export interface components {
             model?: string;
             description?: string;
         };
+        /** @description 一格里的请求。没有请求的那一格（只有主控存着的历史会给）没有 successRate 与延迟 */
         APMTimePoint: {
             timestamp: string;
             rps: number;
-            successRate: number;
-            avgMs: number;
-            p50Ms: number;
-            p95Ms: number;
-            p99Ms: number;
+            successRate?: number;
+            avgMs?: number;
+            p50Ms?: number;
+            p95Ms?: number;
+            p99Ms?: number;
             errorCount: number;
+            /**
+             * Format: int64
+             * @description 这一格一共几个请求（有采样时是估计的）；只有主控存着的历史给，下面几项同
+             */
+            requests?: number;
+            /** @description 按天的一格里集群只有几个小时有数（今天、装上那天、断过的那天）；满一天的、按小时的不带 */
+            hours?: number;
+            /** @description 按天的才有：那天各小时的请求数最少、最多各多少。几个环境或命名空间合在一起时不给 */
+            requestsPerHour?: {
+                /** Format: int64 */
+                fewest: number;
+                /** Format: int64 */
+                most: number;
+            };
+            /** @description 按天的才有：那天 P95 最高的一小时（坏了一小时的那天，整天的 P95 看不出来）；requests 很少的不能当真。几个环境或命名空间合在一起时不给 */
+            slowestHour?: {
+                /** Format: date-time */
+                at: string;
+                p95Ms: number;
+                /** Format: int64 */
+                requests: number;
+            };
+        };
+        /** @description 整段合起来的：耗时分布相加再取分位，不是各格的平均。一个请求都没有时没有 successRate 与延迟 */
+        ServiceHistoryTotal: {
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            errorCount: number;
+            successRate?: number;
+            avgMs?: number;
+            p50Ms?: number;
+            p95Ms?: number;
+            p99Ms?: number;
         };
         /** @description 预聚合与 ClickHouse 两条路同一种形状；成功率 0–1 */
         APMServiceSeriesResponse: {
             message: string;
             data: {
                 service: string;
-                /** @description 请求带了 namespace 时就是它；没带时按快照补，对不上或同名服务不止一个命名空间时为空串 */
+                /** @description 请求带了 namespace 时就是它；没带时按快照（存着的历史按存着的）补，对不上或同名服务不止一个命名空间时为空串 */
                 namespace: string;
                 points: components["schemas"]["APMTimePoint"][];
+                source: components["schemas"]["HistorySource"];
+                stepSeconds?: components["schemas"]["HistoryStep"];
+                dataFrom?: components["schemas"]["HistoryDataFrom"];
+                /**
+                 * Format: date-time
+                 * @description 实际给的那一段（按 stepSeconds 往外取整，到现在为止）；只有 stored 带，end 同
+                 */
+                start?: string;
+                /** Format: date-time */
+                end?: string;
+                total?: components["schemas"]["ServiceHistoryTotal"];
             };
         };
         APMTraceDetailResponse: {
@@ -14062,6 +14182,11 @@ export interface components {
             release: components["schemas"]["ReleaseOutcome"] | null;
             /** @description 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻 */
             window: components["schemas"]["DataWindow"];
+            /**
+             * Format: date-time
+             * @description 接口与调用（operations、failingOperations、callers、callees）从哪一刻起才有数：所选时段更早，那之前只留着服务的统计（service、series），两边加起来对不上，页面要写明。都有数时为 null
+             */
+            operationsFrom: string | null;
             /** @description 同一个命名空间与服务名在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上） */
             environments: {
                 /** @description 空串 = 未标环境 */
@@ -17237,7 +17362,7 @@ export interface operations {
             query?: {
                 /** @description 看最近几小时，不给 = 24；写了 start 与 end 时不看它 */
                 hours?: number;
-                /** @description 与 end 一起给，RFC 3339；最多 8 天 */
+                /** @description 与 end 一起给，RFC 3339；最长 365 天（起点在 8 天以内的最长 8 天） */
                 start?: string;
                 end?: string;
             };
@@ -17269,6 +17394,15 @@ export interface operations {
             };
             /** @description 没有这台机器 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 主控读不出存着的历史 */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24383,8 +24517,8 @@ export interface operations {
                 /** @description 只看这一组环境的，写法同 ServiceDirectoryView 的 environments（production 也管着 prod 与没有写环境的服务）；不带 = 全部环境 */
                 env_group?: components["parameters"]["EnvGroup"];
                 /** @description SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h） */
-                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
-                /** @description 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档（响应里 window、windowNote 说明用了哪档、怎么换的） */
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
+                /** @description 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档，比 90 天还长时用 90d（响应里 window、windowNote 说明用了哪档、怎么换的） */
                 since?: string;
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
@@ -24424,7 +24558,7 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 host: string;
                 /** @description SLO 窗口（不给 = 24h） */
-                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             };
             header?: never;
             path?: never;
@@ -24468,7 +24602,7 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 host: string;
                 /** @description SLO 窗口（不给 = 24h） */
-                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             };
             header?: never;
             path?: never;
@@ -24512,7 +24646,7 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 domain: string;
                 /** @description SLO 窗口（不给 = 24h） */
-                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d" | "30d" | "90d";
             };
             header?: never;
             path?: never;
@@ -25911,7 +26045,7 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 不给 = 24；写了 start 与 end 时不看它 */
                 hours?: number;
-                /** @description 与 end 一起给，RFC 3339；最多 8 天 */
+                /** @description 与 end 一起给，RFC 3339；最长 365 天（起点在 8 天以内的最长 8 天） */
                 start?: string;
                 end?: string;
             };
@@ -25948,6 +26082,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 主控读不出存着的历史 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description Agent 返回的历史数据无法解析 */
@@ -25988,8 +26131,11 @@ export interface operations {
                 namespace?: string;
                 /** @description 只看这个环境的（带空值 env= 为未标环境）；不带 = 全部环境。不同的命名空间与环境各查各的、各自缓存 */
                 env?: string;
-                /** @description 不给 = 60 */
+                /** @description 不给 = 60；写了 start 与 end 时不看它 */
                 minutes?: number;
+                /** @description 与 end 一起给，RFC 3339；最长 365 天（起点在 8 天以内的最长 8 天） */
+                start?: string;
+                end?: string;
             };
             header?: never;
             path: {
@@ -26018,7 +26164,7 @@ export interface operations {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
                 };
             };
-            /** @description 快照里没见过这个服务名（not_found），没有下发查询 */
+            /** @description 快照里没见过这个服务名，存着的历史里也没有（not_found），没有下发查询 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -26047,7 +26193,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description Agent 返回的内容无法解析 */
+            /** @description Agent 返回的内容无法解析，或主控读不出存着的历史 */
             500: {
                 headers: {
                     [name: string]: unknown;

@@ -2,7 +2,6 @@ package sloview
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"sort"
 	"time"
@@ -18,27 +17,18 @@ const maxErrorPeaks = 3
 type TraceLookup func(namespace, name string) (traced string, ok bool)
 
 // ErrorsOverTime GET /api/v2/slo/domains/errors 与 AI 的 query_slo 共用：入口在查看窗口里的 5xx（与 4xx）按时间的分布。
-// 格取快照里查看窗口那一档的历史（Agent 预先算好、扣过探测，与表里的数同一次采集），不另查 Agent；
+// 格取快照里查看窗口那一档的历史（Agent 预先算好、扣过探测，与表里的数同一次采集；30 天、90 天的一天一格，由主控存着的合），不另查 Agent；
 // 目标窗口的坏请求数取表里同一个数（assessDomain 的取法），查看窗口就是目标窗口时各格相加等于它
 func ErrorsOverTime(ctx context.Context, src Source, clusterID, host, timeRange string, traced TraceLookup) (*model.SLODomainErrorsResponse, error) {
 	return errorsOverTime(ctx, src, clusterID, host, timeRange, traced, time.Now())
 }
 
 func errorsOverTime(ctx context.Context, src Source, clusterID, host, timeRange string, traced TraceLookup, now time.Time) (*model.SLODomainErrorsResponse, error) {
-	v := view{src: src}
-	targetMap, err := v.loadTargetMap(ctx, clusterID)
+	e, err := view{src: src}.oneEntry(ctx, clusterID, host, timeRange)
 	if err != nil {
-		return nil, fmt.Errorf("读 SLO 目标: %w", err)
+		return nil, err
 	}
-	target := resolveTarget(targetMap, host)
-	mappings, err := src.GetSLORouteMappingsByDomain(ctx, clusterID, host)
-	if err != nil {
-		return nil, fmt.Errorf("读路由映射: %w", err)
-	}
-	snap, err := src.GetOTelSnapshot(ctx, clusterID)
-	if err != nil {
-		return nil, fmt.Errorf("读 OTel 快照: %w", err)
-	}
+	target, snap, keys := e.target, e.snap, e.keys
 
 	span, step := slomodel.WindowDuration(timeRange), slomodel.WindowBucket(timeRange)
 	viewStart := now.Add(-span)
@@ -53,13 +43,6 @@ func errorsOverTime(ctx context.Context, src Source, clusterID, host, timeRange 
 	if snap == nil || snap.SLOWindows == nil || step <= 0 {
 		return out, nil
 	}
-
-	var windowed []slomodel.IngressSLO
-	w := snap.SLOWindows[timeRange]
-	if w != nil {
-		windowed = w.Current
-	}
-	keys := ServiceKeysForDomain(host, IngressForLookup(windowed, snap.SLOIngress), mappings)
 
 	// 目标窗口的坏请求数：与表里同一个数（目标窗口那一档里这几个后端的 5xx 相加）
 	if win, collected := newTargetWindows(snap).lookup(target.WindowDays); collected {
@@ -76,9 +59,14 @@ func errorsOverTime(ctx context.Context, src Source, clusterID, host, timeRange 
 	for key := range keys {
 		perBackend[key] = 0
 	}
-	if w != nil {
+	var held func(from time.Time) bool
+	if slomodel.IsLongWindow(timeRange) { // 没有数的日子不出格：装上之前、主控停过又过期了的，不是没有 5xx
+		held = e.long.history.HasDay
+		_, out.DataFrom = e.long.history.HeldIn(timeRange)
+	}
+	if w := snap.SLOWindows[timeRange]; w != nil {
 		out.Collected = true
-		out.Buckets = errorBuckets(w.History, keys, viewStart, now, step, perBackend)
+		out.Buckets = errorBuckets(w.History, keys, viewStart, now, step, held, perBackend)
 	}
 	for _, b := range out.Buckets {
 		out.Total5xx += b.Errors5xx
@@ -96,8 +84,8 @@ func errorsOverTime(ctx context.Context, src Source, clusterID, host, timeRange 
 }
 
 // errorBuckets 从查看窗口开头所在的整格到现在、每格一个（没有点的格是 0）；这几个后端的点按格相加，各后端的 5xx 记进 perBackend。
-// Agent 的这一档最多缓存不到一格（见 Agent 的 sloWindowConfigs），点最早只会早一格：从最早的点所在的格开始，相加才等于表里的数
-func errorBuckets(history []slomodel.SLOHistoryPoint, keys map[string]bool, viewStart, now time.Time, step time.Duration, perBackend map[string]int64) []model.SLOErrorBucket {
+// held 为假的格不出（nil = 每一格都有数）。Agent 的这一档最多缓存不到一格（见 Agent 的 sloWindowConfigs），点最早只会早一格：从最早的点所在的格开始，相加才等于表里的数
+func errorBuckets(history []slomodel.SLOHistoryPoint, keys map[string]bool, viewStart, now time.Time, step time.Duration, held func(from time.Time) bool, perBackend map[string]int64) []model.SLOErrorBucket {
 	first := viewStart.Truncate(step)
 	earliest := first.Add(-step)
 	for _, p := range history {
@@ -108,6 +96,9 @@ func errorBuckets(history []slomodel.SLOHistoryPoint, keys map[string]bool, view
 	out := []model.SLOErrorBucket{}
 	index := map[int64]int{}
 	for from := first; from.Before(now); from = from.Add(step) {
+		if held != nil && !held(from) {
+			continue
+		}
 		to := from.Add(step)
 		if to.After(now) {
 			to = now

@@ -4,6 +4,7 @@
 import type { Page } from "@playwright/test";
 import { paths } from "@/ui/paths";
 import { machinePrograms } from "./data/machines";
+import { ago, HOUR } from "./data/time";
 import type { Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
 
@@ -109,7 +110,7 @@ test("地址带着一段时间：图与谁在用都只问那一段，写整段�
     const url = new URL(r.url());
     if (/\/api\/.*\/(history|programs)$/.test(url.pathname)) asked.push(url.searchParams);
   });
-  const [from, to] = [new Date(Date.now() - 30 * 3600_000).toISOString(), new Date(Date.now() - 29 * 3600_000).toISOString()];
+  const [from, to] = [ago(30 * HOUR), ago(29 * HOUR)];
   for (const [href, back] of [[paths.node("node-2", { from, to }), paths.node("node-2")], [paths.machine("backup-01", { from, to }), paths.machine("backup-01")]]) {
     asked.length = 0;
     await app.open(href);

@@ -38,7 +38,9 @@ func sloDescription() string {
 		"给了 domain 时每个入口另带状态码分布（statusCodes）与 5xx 按后端拆开各占多少（errors5xxByBackend），以及 errorsOverTime（5xx 按时间的分布：每格的 5xx 与 4xx 个数，只列有 4xx / 5xx 的格；" +
 		"peaks 是 5xx 最多的几格与各占多少；target.bad 是目标窗口的坏请求数；backends 写明背后各服务有没有链路数据）：" +
 		"没给 window 时按这个入口的目标窗口分格（问「预算是哪段时间烧掉的」就看它），给了 window 时按那段时间；" +
-		"4xx 是调用方的问题，不算进错误预算。"
+		"4xx 是调用方的问题，不算进错误预算。" +
+		"window 给 30d、90d 时由主控存着的各小时合出来（一小时变一次，一天一格）：heldSeconds 有值 = 存着的不满这么久，只有这么多秒的数、从 dataFrom 起；" +
+		"入口的 partialData 是目标窗口不满，同一个意思。没有数的日子是不知道，⛔ 不说成没有出错"
 }
 
 // sloReading 一组读数（延迟写明毫秒）
@@ -149,6 +151,9 @@ func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (
 		}
 	}
 	out := map[string]any{"summary": page.Summary, "domains": domains, "count": len(domains)}
+	if page.HeldSeconds != nil {
+		out["heldSeconds"], out["dataFrom"] = page.HeldSeconds, page.DataFrom
+	}
 	if picked.resolvedFrom != "" {
 		out["resolvedFrom"] = picked.resolvedFrom
 	}
@@ -157,7 +162,7 @@ func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (
 
 // domainErrorsOverTime 一个入口的 5xx 按时间的分布（页面同一个函数）；目标窗口没有对应的一档时按默认窗口。格只留有 4xx / 5xx 的，结果短一些
 func domainErrorsOverTime(ctx context.Context, d Deps, clusterID, host, window string) (*model.SLODomainErrorsResponse, error) {
-	if slomodel.CheckWindow(window) != nil {
+	if slomodel.CheckViewWindow(window) != nil {
 		window = slomodel.DefaultWindow
 	}
 	got, err := d.SLOView.GetSLODomainErrors(ctx, clusterID, host, window)
@@ -210,6 +215,14 @@ func sloDomainOf(src *model.DomainSLOResponseV2, viewWindow string) sloDomain {
 
 // withDomainStatusCodes 一个入口（按对上的域名）合起来的状态码分布与 5xx 按后端拆开（SLO 页入口详情同一个合并函数）
 func withDomainStatusCodes(ctx context.Context, d Deps, clusterID, window string, dom *sloDomain) error {
+	if slomodel.IsLongWindow(window) { // 不在快照里
+		dist, err := d.SLOView.GetSLODomainLatency(ctx, clusterID, dom.Domain, window)
+		if err != nil {
+			return fmt.Errorf("读 %s 的状态码分布失败: %w", dom.Domain, err)
+		}
+		dom.StatusCodesWindow, dom.StatusCodes, dom.Errors5xxByBackend = window, dist.StatusCodes, dist.Backends
+		return nil
+	}
 	if d.Snapshots == nil {
 		return nil
 	}

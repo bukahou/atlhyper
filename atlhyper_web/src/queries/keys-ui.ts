@@ -51,6 +51,7 @@ export const serviceKeys = {
   all: ["services"] as const,
   list: (clusterId: string) => ["services", "list", { clusterId }] as const,
   detail: (clusterId: string, namespace: string, name: string) => ["services", "detail", { clusterId, namespace, name }] as const,
+  history: (clusterId: string, name: string, span: object, scope: object) => ["services", "history", { clusterId, name, ...span, ...scope }] as const,
   releases: (clusterId: string, namespace: string, name: string) => ["services", "releases", { clusterId, namespace, name }] as const,
   map: (clusterId: string) => ["services", "map", { clusterId }] as const,
   directory: (clusterId: string) => ["services", "directory", { clusterId }] as const,

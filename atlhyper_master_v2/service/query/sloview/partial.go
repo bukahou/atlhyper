@@ -31,6 +31,9 @@ func partialSpan(otel *cluster.OTelSnapshot, days int) (span time.Duration, ok b
 	if cov == nil || cov.FirstAt == nil || cov.LastAt == nil {
 		return 0, false
 	}
+	if slomodel.IsLongWindow(key) { // 主控合的：中间断过的不算在内
+		return cov.Held, cov.Held < slomodel.WindowDuration(key)-slo.FullSpanSlack
+	}
 	full := slomodel.WindowDuration(key) - spanSlack
 	if span = cov.LastAt.Sub(*cov.FirstAt); span >= full {
 		return 0, false

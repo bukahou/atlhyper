@@ -3,13 +3,18 @@
 /**
  * 入口 5xx 分布的两句说明：错误预算按的窗口与那段时间的 5xx（与上表同一个数）；选中的那一格怎么往下看 ——
  * 背后的服务有链路数据时带着那一段时间跳到错误页与链路页，没有时写明只能看到入口这一层的计数。
+ * 链路与错误只留最近几天（最早留到几时由后端给）：点中的那一天比它还早时写明，不给打开是空的链接。
  * 这一格有 5xx 时错误页先选服务端的；只有 4xx 时先选调用方的（并说明两边的数为什么对不上）；都没有时不给链接。
  */
+import { useQuery } from "@tanstack/react-query";
 import type { SLODomainErrors, SLOErrorBucket } from "@/api/slo";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useI18n } from "@/i18n/context";
+import { signalFreshnessQuery } from "@/queries/observe-freshness";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { rangeText } from "@/ui/format/time";
+import { rangeText, shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
 import { paths } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";
 
@@ -35,9 +40,15 @@ export function drillOf(bucket: SLOErrorBucket, backends: ErrorBackend[]): { err
   return null;
 }
 
+/** 这一格整个早于链路与错误最早留到的那一刻 */
+export const beforeKept = (bucket: SLOErrorBucket, earliestAt: string | null | undefined): boolean => !!earliestAt && Date.parse(bucket.to) <= Date.parse(earliestAt);
+
 export function SloErrorsDrill({ bucket, backends }: { bucket: SLOErrorBucket; backends: ErrorBackend[] }) {
   const { t } = useI18n();
   const e = t.ui.slo.errors;
+  const now = useNow(60_000);
+  const { clusterId } = useCurrentCluster();
+  const earliestAt = useQuery(signalFreshnessQuery(clusterId)).data?.earliestAt;
   const drill = drillOf(bucket, backends);
   const range = { from: bucket.from, to: bucket.to };
   const head = <b className="sm">{fill(e.picked, { range: rangeText(bucket.from, bucket.to), n5: grouped(bucket.errors5xx), n4: grouped(bucket.errors4xx) })}</b>;
@@ -46,6 +57,14 @@ export function SloErrorsDrill({ bucket, backends }: { bucket: SLOErrorBucket; b
       <div className="stack" style={{ gap: 4 }}>
         {head}
         <p className="xs mut2">{e.nothingPicked}</p>
+      </div>
+    );
+  }
+  if (beforeKept(bucket, earliestAt)) {
+    return (
+      <div className="stack" style={{ gap: 4 }}>
+        {head}
+        <p className="xs mut2">{fill(e.tooOld, { time: shortDateTime(earliestAt, now) })}</p>
       </div>
     );
   }

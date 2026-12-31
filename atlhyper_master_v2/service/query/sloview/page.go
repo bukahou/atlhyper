@@ -21,7 +21,7 @@ const probeWait = 5 * time.Second
 // Page SLO 页：入口列表（见 Domains）加上从外面打开的结果，合成一张表；只有探测、没有请求的网址也各占一行
 // pageRef 给服务页认的名字（namespace/name，见 service.QueryServices.ServicePageRef）
 func Page(ctx context.Context, src Source, probes ProbeSource, clusterID, timeRange string, envs Environments, pageRef func(ref string) string) (*model.SLODomainsResponseV2, error) {
-	a, err := assess(ctx, src, clusterID)
+	a, err := assess(ctx, src, clusterID, timeRange)
 	if err != nil {
 		return nil, err
 	}
@@ -62,13 +62,13 @@ func (a *assessment) addProbes(ctx context.Context, probes ProbeSource, clusterI
 			a.domains[j].Probe = it
 			continue
 		}
-		d := assessDomain(it.Host, it.Last == nil || it.Last.Scheme != probe.SchemeHTTP, []model.ServiceSLO{}, resolveTarget(a.targets, it.Host), a.otel, a.windows)
+		d := a.judge(it.Host, it.Last == nil || it.Last.Scheme != probe.SchemeHTTP, []model.ServiceSLO{})
 		describe(&d)
 		d.Probe, d.EnvGroup = it, it.EnvGroup
 		extra = append(extra, d)
 	}
 	if len(extra) > 0 {
-		withTargetCoverage(extra, a.otel, a.attributed)
+		a.withTargetCoverage(extra)
 		a.domains = append(a.domains, extra...)
 		services := a.summary.TotalServices
 		a.summary = summarize(a.domains, nil)

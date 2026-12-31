@@ -2,8 +2,10 @@
 
 /**
  * 选中那一项的预测图：每天的最大用量 + 照现在的涨法往后推（虚线）+ 可能的范围。数据（含往后推的每一天）由后端给。
+ * 主控存着更早的（节点内存、各分区）时接在左边，预测照旧只用最近那一段；太长时先画到占一半，点开看全部。
  * 「重算」按最新的数据重算这一项（capacity.refresh，1 级；后端只改这一项，同一集群一分钟内共用一次查询）。
  */
+import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { CapacityForecast, CapacityForecastDetail, CapacityForecastList } from "@/api/capacity";
@@ -39,6 +41,7 @@ export function ForecastChartCard({
   const can = useCan();
   const { clusterId } = useCurrentCluster();
   const refresh = useMutation(refreshCapacityForecastMutation(clusterId));
+  const [allFor, setAllFor] = useState<string | null>(null); // 点开看全部的是哪一项
   if (list.isError && !list.data) {
     return (
       <section className="card cc c7">
@@ -61,6 +64,10 @@ export function ForecastChartCard({
     );
   }
   const name = forecastLabel(item, s);
+  // 更早的先画到与「预测用的 + 往后推的」一样长：整年一次画完，往后推的那一段会挤得看不清
+  const older = detail?.earlier?.points ?? [];
+  const room = detail ? detail.history.length + detail.projection.length : 0;
+  const earlier = allFor === item.key ? older : older.slice(-room);
   const onDisk = diskVolumesText(item, s, t.ui.join.list);
   const md = (day: string) => day.slice(5);
   return (
@@ -109,6 +116,7 @@ export function ForecastChartCard({
         <ForecastChart
           history={detail.history}
           projection={detail.projection}
+          earlier={earlier}
           alertLine={detail.alertLine}
           fullLine={item.fullPct}
           empty={c.empty}
@@ -117,6 +125,8 @@ export function ForecastChartCard({
             alert: fill(c.alert, { pct: detail.alertLine }),
             today: c.today,
             actual: c.actual,
+            earlier: c.earlier.name,
+            usedFrom: c.earlier.usedFrom,
             projected: c.projected,
             range: (low, high) => fill(c.range, { low: Math.round(low), high: Math.round(high) }),
             filled: c.filled,
@@ -126,6 +136,12 @@ export function ForecastChartCard({
         />
       )}
       <div className="legend">
+        {earlier.length > 0 && (
+          <span>
+            <i className="s1" style={{ opacity: 0.45 }} />
+            {c.earlier.name}
+          </span>
+        )}
         <span>
           <i className="s1" />
           {c.legendActual}
@@ -139,6 +155,13 @@ export function ForecastChartCard({
           {c.legendRange}
         </span>
       </div>
+      {earlier.length > 0 && (
+        <div className="row">
+          <p className="xs mut2 grow">{fill(c.earlier.note, { days: list.data?.params.historyDays ?? room })}</p>
+          {earlier.length < older.length && <Btn small onClick={() => setAllFor(item.key)}>{fill(c.earlier.all, { day: older[0].day })}</Btn>}
+        </div>
+      )}
+      {detail?.earlier?.unread && <p className="xs mut2">{c.earlier.unread}</p>}
       {detail && detail.projection.length === 0 && <p className="xs mut2">{c.noProjection}</p>}
     </section>
   );

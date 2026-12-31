@@ -1,4 +1,5 @@
 /** 服务：列表、依赖图、详情各页签、接入体检 */
+import { storedService } from "./long-history";
 import type { Handlers, Schemas } from "../support/routes";
 import { ordersRef } from "./middleware";
 import { checkoutRelease, image } from "./changes";
@@ -49,7 +50,7 @@ export const event = (reason: string, kind: string, namespace: string, name: str
 const steps = Array.from({ length: 30 }, (_, i) => ago((29 - i) * 2 * MINUTE));
 
 export const checkoutDetail: Schemas["ServiceDetailView"] = {
-  environments: [{ name: "prod", current: true }, { name: "staging", current: false }], environmentRequired: false, viaK8sService: null, seenInTraces: true, release: null, window: lastHour, calleesUnresolved: { peers: 0, calls: 0, errorPct: 0 }, callsTruncated: false, entryHosts: ["shop.example.com"],
+  environments: [{ name: "prod", current: true }, { name: "staging", current: false }], environmentRequired: false, viaK8sService: null, seenInTraces: true, release: null, window: lastHour, operationsFrom: null, calleesUnresolved: { peers: 0, calls: 0, errorPct: 0 }, callsTruncated: false, entryHosts: ["shop.example.com"],
   ranges: [range("apm_rps", "rps", 41, 30, 55), range("apm_error_rate", "pct", 0.3, 0, 0.9), range("apm_p99_latency", "ms", 410, 240, 305)],
   usage: { cpu: { pod: "checkout-7d9f8b6c5-x2k4j", pct: 38.2 }, memory: { pod: "checkout-7d9f8b6c5-x2k4j", pct: 71.4 }, tightPct: 85 },
   abnormal: [{ metric: "apm_p99_latency", unit: "ms", current: 1984, baseline: 410 }, { metric: "apm_error_rate", unit: "pct", current: 2.31, baseline: 0.3 }],
@@ -148,6 +149,7 @@ export const servicesData = {
   },
   "GET /api/v2/observe/services/map": graph,
   "GET /api/v2/observe/services/{namespace}/{name}": checkoutDetail,
+  "GET /api/v2/observe/traces/services/{name}/series": ({ params, query }) => storedService(params.name, query.get("namespace") ?? "", query.get("start") ?? ago(90 * DAY), "full"),
   "GET /api/v2/observe/services/{namespace}/{name}/releases": checkoutReleases,
   "GET /api/v2/observe/services/{namespace}/{name}/conformance": {
     ...conformanceBase, service: { namespace: "shop", name: "checkout", environment: "prod" }, environments: ["prod"], summary, truncated: false,

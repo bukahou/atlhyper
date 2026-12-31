@@ -1,8 +1,8 @@
 /**
  * SLO 页的取数描述
  *
- * window 是 SLO 的预聚合窗口（1h / 6h / 24h / 3d / 7d），由页面把全局时间范围贴合后传进来
- * （见 hooks/useObserveTimeRange 的 sloWindows）。集群由调用方用 useCurrentCluster 得到。
+ * window 是 SLO 的统计窗口（1h / 6h / 24h / 3d / 7d，更长的 30d / 90d）：顶栏的时间范围由后端换成其中一档，
+ * 页面拿响应里的 window 再问走势、耗时分布与出错。集群由调用方用 useCurrentCluster 得到。
  */
 import type { TimeRangeParams } from "@/lib/time-range";
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
@@ -18,7 +18,7 @@ import { insightKeys } from "./keys-ui";
 import { REFRESH } from "./refresh";
 import { withFields } from "@/lib/unreadable";
 
-/** SLO 页：按顶栏的时间范围取，后端换成预先算好的一档（响应里 window、windowNote 说用了哪档、怎么换的） */
+/** SLO 页：按顶栏的时间范围取，后端换成算好的一档（响应里 window、windowNote 说用了哪档、怎么换的） */
 /** envGroup：看哪一组环境（空串 = 全部；null = 还不知道，先不取） */
 export function sloDomainsForRangeQuery(clusterId: string, range: TimeRangeParams, envGroup: string | null) {
   return queryOptions({

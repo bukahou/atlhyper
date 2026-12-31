@@ -22,3 +22,19 @@ export interface Point {
   timestamp: string;   // ISO 8601
   value: number;
 }
+
+/** 主控存着的历史的一格：value 是平均，另有最低、最高、不满一天时有几个小时有数 */
+export type StoredPoint = Schemas["NMTimeSeriesPoint"];
+
+/** 起点早于 8 天的一段（source 为 stored）：按小时或按天一格，每个分区、每块盘各给各的 */
+export interface StoredHistory {
+  /** 按格取整之后的那一段 */
+  start: string;
+  end: string;
+  stepSeconds: number;
+  /** 从哪一刻起才存着；一格都还没有时没有 */
+  dataFrom?: string;
+  data: Record<string, StoredPoint[]>;
+  mounts: NonNullable<Schemas["NMNodeMetricsHistoryResponse"]["mounts"]>;
+  disks: NonNullable<Schemas["NMNodeMetricsHistoryResponse"]["disks"]>;
+}

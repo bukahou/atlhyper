@@ -6,4 +6,7 @@ import "time"
 const (
 	KeepHours = 90 * 24 * time.Hour  // 按整点小时的
 	KeepDays  = 365 * 24 * time.Hour // 按天的
+
+	// HourlySpan 看多长以内按小时给：再长就按天，一张图几百个点看不清
+	HourlySpan = 14 * 24 * time.Hour
 )

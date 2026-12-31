@@ -38,6 +38,9 @@ export const popsEn: typeof popsZh = {
   rangeTo: "To",
   rangeYesterday: "Same time yesterday",
   rangeLastWeek: "Same time last week",
+  rangeTooLong: "One year at most.",
+  rangeFellBack: "Logs and traces are kept for {shown} only, so this page shows the last {shown}. Your choice of {chosen} is kept and applies again on node, machine, service and SLO pages.",
+  rangeFellBackLong: "This page goes back {shown} at most, so it shows the last {shown}. Your choice of {chosen} is kept and applies again on node, machine and service pages.",
   rangeBeforeEarliest: {
     expired: "Data is only kept back to {time}. Older data has expired, so the start of this range will be empty.",
     started: "Data collection started at {time}, so the start of this range will be empty.",

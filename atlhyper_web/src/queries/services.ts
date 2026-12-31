@@ -4,6 +4,8 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { getServiceDetail, getServiceMap, getServiceReleases, getServiceRows, type ServiceWindowParams } from "@/api/observe-services";
+import type { HistorySpan } from "@/api/node-metrics";
+import { getServiceHistory, type ServiceSeriesScope } from "@/api/observe-apm";
 import type { TimeRangeParams } from "@/lib/time-range";
 import { serviceKeys } from "./keys-ui";
 import { REFRESH } from "./refresh";
@@ -60,5 +62,16 @@ export function serviceMapQuery(clusterId: string, range: TimeRangeParams) {
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
+  });
+}
+
+/** 一个服务的历史（起点早于 8 天的由主控存着的给，最长 1 年；一小时才多一格，按分钟刷新） */
+export function serviceHistoryQuery(clusterId: string, name: string, span: HistorySpan, scope: ServiceSeriesScope) {
+  return queryOptions({
+    queryKey: serviceKeys.history(clusterId, name, span, scope),
+    queryFn: async ({ signal }) => withFields((await getServiceHistory(clusterId, name, span, scope, signal)).data.data, "points"),
+    refetchInterval: REFRESH.minute,
+    staleTime: REFRESH.minute,
+    enabled: clusterId !== "" && name !== "",
   });
 }

@@ -8,19 +8,19 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { UI_RANGE_PRESETS, useUiRangeValue } from "@/ui/hooks/useUiRange";
 import { PopoverButton } from "@/ui/overlays/Popover";
 import { Chip } from "@/ui/primitives/basic";
 import { FilterBar } from "@/ui/primitives/FilterBar";
 import { RangePop } from "./pops";
 import { useHasFilterBar, useIsEnvInUse, useIsRangeInUse } from "./range-use";
+import { useShownRange } from "./useShownRange";
 
 /** 现在选的范围，写成「时间：24 小时」；点它展开筛选 */
 export function RangeChip({ onClick }: { onClick: () => void }) {
   const { t } = useI18n();
   const s = t.ui.shell;
   const now = useNow(60_000);
-  const [range] = useUiRangeValue();
+  const { range } = useShownRange();
   const value = range.kind === "preset" ? s.ranges[range.preset] : fill(s.rangeCustomValue, { from: shortDateTime(range.from, now), to: shortDateTime(range.to, now) });
   return (
     <Chip on onClick={onClick}>
@@ -32,11 +32,11 @@ export function RangeChip({ onClick }: { onClick: () => void }) {
 export function RangeGroup() {
   const { t } = useI18n();
   const s = t.ui.shell;
-  const [range, setRange] = useUiRangeValue();
+  const { range, presets, setRange } = useShownRange();
   return (
     <div className="fgroup narrow-only" role="group" aria-label={s.range}>
       <span>{s.range}</span>
-      {UI_RANGE_PRESETS.map((p) => (
+      {presets.map((p) => (
         <Chip key={p} on={range.kind === "preset" && range.preset === p} onClick={() => setRange(p)}>
           {s.ranges[p]}
         </Chip>

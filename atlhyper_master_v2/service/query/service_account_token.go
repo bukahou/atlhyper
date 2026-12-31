@@ -25,6 +25,21 @@ type APITokenReader interface {
 	GetByHash(ctx context.Context, tokenHash string) (*database.APIToken, error)
 }
 
+// ServiceAccountQuery 服务账号管理页：账号 + 令牌元数据 + 后端判定的状态；访问令牌校验的按哈希取令牌（满足 service.QueryServiceAccounts）
+type ServiceAccountQuery struct {
+	accounts ServiceAccountReader
+	tokens   APITokenReader
+	clock    func() time.Time // 不叫 now：嵌入 QueryService 后会与 NotifyQuery.now 撞名
+}
+
+// NewServiceAccountQuery 创建 ServiceAccountQuery；now 为 nil 时用 time.Now
+func NewServiceAccountQuery(accounts ServiceAccountReader, tokens APITokenReader, now func() time.Time) *ServiceAccountQuery {
+	if now == nil {
+		now = time.Now
+	}
+	return &ServiceAccountQuery{accounts: accounts, tokens: tokens, clock: now}
+}
+
 // ListServiceAccounts 全部服务账号（按账号名排序），各带令牌元数据；令牌状态与「能否签发」按当前时间判定
 func (q *ServiceAccountQuery) ListServiceAccounts(ctx context.Context) ([]model.ServiceAccountView, error) {
 	accounts, err := q.accounts.List(ctx)

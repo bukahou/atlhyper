@@ -127,7 +127,7 @@ function ClusterLogs() {
   const compareScope = { ...(namespace ? { namespace } : {}), ...(env !== null ? { env } : {}) };
   const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams, compareScope), enabled: compareOn && clusterId !== "" });
   // 说不出来、这段时间没有请求的不占地方
-  const p95 = compareOn && compare.data?.some((p) => p.p95Ms > 0) ? compare.data.map((p) => p.p95Ms) : undefined;
+  const p95 = compareOn && compare.data?.some((p) => (p.p95Ms ?? 0) > 0) ? compare.data.map((p) => p.p95Ms ?? 0) : undefined;
   const reset = (fn: () => void) => {
     fn();
     setPinned(null);

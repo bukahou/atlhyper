@@ -33,6 +33,7 @@ import { releaseAfterZh } from "./ui-release-after-zh";
 import { askZh } from "./ui-ask-zh";
 import { statesZh } from "./ui-states-zh";
 import { identityZh } from "./ui-identity-zh";
+import { historyZh } from "./ui-history-zh";
 import { shellZh } from "./ui-shell-zh";
 import { popsZh } from "./ui-pops-zh";
 import { paletteZh } from "./ui-palette-zh";
@@ -116,6 +117,7 @@ export const uiZh = {
   },
   states: statesZh,
   shell: shellZh,
+  history: historyZh,
   identity: identityZh,
   pops: popsZh,
   palette: paletteZh,

@@ -20,7 +20,7 @@
 .top-ops h3{font:500 12px var(--f-ui);color:var(--fg3);padding:12px 16px 0} .top-ops .card-hd + h3{padding-top:0}
 /* 手机上接口两张小表只留名字与最要紧的两个数，慢请求不写经过几个服务：不横着滚就看得到 */
 @media(max-width:640px){.top-ops .tbl{min-width:0;--cols:minmax(0,1fr) 82px 64px!important} .top-ops .tr > :nth-child(2){display:none} .top-ops .tr:not(.th) > :first-child{white-space:normal;overflow-wrap:anywhere;padding-block:7px}
-.trace-list .tbl{min-width:0;--cols:minmax(0,72px) minmax(0,1fr) minmax(0,76px) 48px!important} .trace-list .tr > :nth-child(3),.trace-list .meter{display:none}}
+.trace-list .tbl{min-width:0;--cols:minmax(0,72px) minmax(0,1fr) minmax(0,76px) 48px!important} .trace-list .tr > :nth-child(3),.trace-list .meter{display:none} .trace-list .tr > :first-child,.trace-list .tr > :first-child .num{white-space:normal}}
 /* 错误：细细一条每个时段的次数；清单一种一行，错误类型后面跟它说的头一句 */
 .hint > div > p + p{margin-top:6px}
 .err-bars{padding:11px 16px 8px} .err-bars > header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:8px;font-size:12.5px;color:var(--fg2)} .err-bars > header b{font:500 13px var(--f-ui);color:var(--fg)} .err-bars .legend{margin-left:auto}

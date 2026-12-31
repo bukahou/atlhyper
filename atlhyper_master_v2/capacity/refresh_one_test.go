@@ -32,7 +32,11 @@ func TestRefreshForecast_OnlyThatItem(t *testing.T) {
 	}
 	before := repo.rows["c1|forecast|node_memory:worker-2"].ResultJSON
 
+	s.SetEarlierDays(storedMachine{from: today.AddDate(0, 0, -60), asked: &[]string{}})
 	d, err := s.RefreshForecast(ctx, "c1", "node_memory:worker-1")
+	if err == nil && (d.Earlier == nil || len(d.Earlier.Points) == 0) {
+		t.Errorf("重算后也带着更早的历史：%+v", d.Earlier)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

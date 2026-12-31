@@ -13,15 +13,16 @@ export const sloZh = {
     open: "这些数怎么算的",
     lines: [
       "「还能错多少」：{target}里的请求，按目标最多能错几次，减去已经错的，还剩百分之几。用完就是没达标；P95 超过目标也算没达标。",
-      "成功率、P95、还能错多少都按 {target}算，不随最上面选的时间变。右边「失败的请求」和「依据」里的图才看所选的那一段。",
+      "成功率、P95、还能错多少都按 {target}算，不随最上面选的时间变。右边「失败的请求」和「依据」里的图才看所选的那一段；选 90 天时，右边另有一行写那 90 天里的。",
+      "想按更长的一段判，点「改目标」把滚动窗口改成 30 天或 90 天。",
       "4xx 是调用方的问题，不算失败。",
       "「从外面打开」是定时绕公网打开一次，看域名、证书和进集群的路通不通。它从集群所在的网络发出，整个网络断了的时候也发不出去。",
     ],
   },
   /** 目标窗口的写法：各网址一样时是天数，不一样时 mixed */
   targetSpan: { days: "{n} 天", mixed: "各自的目标窗口" },
-  windows: { "1h": "最近 1 小时", "6h": "最近 6 小时", "24h": "最近 24 小时", "3d": "最近 3 天", "7d": "最近 7 天" } as Record<string, string>,
-  windowNote: { rounded: "（没有正好这么长的一档，用的是能盖住所选时段的最短一档）", custom: "（你选的时段这里用不了：SLO 只按到现在为止的几档统计）" } as Record<string, string>,
+  windows: { "1h": "最近 1 小时", "6h": "最近 6 小时", "24h": "最近 24 小时", "3d": "最近 3 天", "7d": "最近 7 天", "30d": "最近 30 天", "90d": "最近 90 天" } as Record<string, string>,
+  windowNote: { rounded: "（没有正好这么长的一档，用的是能盖住所选时段的最短一档）", longest: "（SLO 最长只看 90 天）", custom: "（你选的时段这里用不了：SLO 只按到现在为止的几档统计）" } as Record<string, string>,
   table: {
     title: "网址",
     quiet: "另外 {n} 个没有请求，也没有探测",
@@ -79,6 +80,11 @@ export const sloZh = {
     lowTraffic: "最近 {target}只有 {total} 个请求，百分比容易失真。",
     failed: "看失败的请求",
     evidence: "依据",
+    /** 看 30 天、90 天时：那一段里的读数，存着的不满时有多久 */
+    viewed: "{window}：成功率 {availability}，P95 {p95}，共 {total} 个请求，失败 {bad} 个。",
+    viewedNone: "{window}：没有请求。",
+    held: "只有 {data}的数据，从 {from} 起。",
+    heldNone: "{window}：还没有存下数。",
     evidenceWindow: "下面看的是{window}{note}",
   },
   detail: {
@@ -87,7 +93,7 @@ export const sloZh = {
     latency: "延迟分布",
     codes: "响应结果",
     errorsFrom: "5xx 来自",
-    code: { "2xx": "2xx 成功", "3xx": "3xx 跳转", "4xx": "4xx 请求有误", "5xx": "5xx 服务出错" } as Record<string, string>,
+    code: { "2xx": "2xx 成功", "3xx": "3xx 跳转", "2xx/3xx": "2xx、3xx 正常", "4xx": "4xx 请求有误", "5xx": "5xx 服务出错" } as Record<string, string>,
     empty: "这个窗口里没有数据。",
     le: "{ms} 以内",
   },
@@ -107,6 +113,9 @@ export const sloZh = {
     toErrors: "看这一段 {service} 的服务端错误",
     toClientErrors: "看这一段 {service} 的调用方的问题",
     clientMismatch: "入口计的 4xx 在链路里多数不记成出错（服务端按规范把 4xx 当成正常返回），所以错误页里的次数会比这里少。",
+    noDay: "没有数据",
+    /** 点中的那一天早于链路与错误留着的 */
+    tooOld: "链路与错误最早只留到 {time}，这一段只看得到个数。",
     nothingPicked: "这一段没有 5xx，也没有 4xx。",
     toTraces: "看这一段 {service} 的链路",
     noTraces: "这个网址背后的服务（{services}）没有链路数据，只能看到入口这一层的计数。",
@@ -120,6 +129,10 @@ export const sloZh = {
     p95Hint: "例如 300",
     window: "滚动窗口",
     days: "{n} 天",
+    /** 选的窗口存着的还不满 */
+    held: "只有 {data}的数据，先照这些判。",
+    heldNone: "还没有存下数据，选了要过几天才判得了。",
+    heldUnread: "这一次没查到已经存了多少天的数据。",
     save: "保存",
     saved: "目标已保存，达没达标与还能错多少随之重算",
     failed: "保存失败，请稍后重试",
@@ -134,6 +147,7 @@ export const sloZh = {
   probes: {
     seriesTitle: "从外面打开的耗时",
     seriesSub: "每段时间的平均",
+    seriesWeek: "只留 7 天，这里是最近 7 天",
     seriesFailed: "{window}有 {n} 次没打开",
     // 没人填过检查地址、从来没打开成功过、默认地址回 4xx 的入口：有回应，但不知道好不好
     unverified: {

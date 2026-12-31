@@ -16,6 +16,7 @@ import { ServiceName } from "@/ui/identity/ServiceName";
 import { paths } from "@/ui/paths";
 import { Meter, UiLink, type Tone } from "@/ui/primitives/basic";
 import { budgetLeftText } from "@/ui/slo/budget";
+import { isStoredWindow } from "@/ui/slo/view-window";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 const CODE_TONE: Record<string, Tone> = { "5xx": "crit", "4xx": "warn" };
@@ -38,7 +39,7 @@ export function SideEvidence({ domain, window }: { domain: DomainSLOV2; window: 
           {/* 刻度（0 / 50 / 100）照写百分数；超支时的读数（负数）写「已用完」 */}
           {(h) => (
             <>
-              <TimeChart points={points} yMax={100} format={(v) => (v < 0 ? budgetLeftText(v, t.ui.slo.budgetExhausted) : `${Math.round(v)}%`)} label={s.budget} empty={early ? t.ui.slo.tooEarly : s.empty} />
+              <TimeChart points={points} yMax={100} breakMs={isStoredWindow(window) ? h.stepSeconds * 1500 : undefined} format={(v) => (v < 0 ? budgetLeftText(v, t.ui.slo.budgetExhausted) : `${Math.round(v)}%`)} label={s.budget} empty={early ? t.ui.slo.tooEarly : s.empty} />
               <p className="xs mut2">{fill(s.budgetSub, { days: h.windowDays, step: spanText(h.stepSeconds, t.ui.time.span) })}</p>
             </>
           )}

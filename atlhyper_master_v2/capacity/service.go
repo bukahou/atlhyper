@@ -47,6 +47,7 @@ type Service struct {
 	near     NearLimitSource
 	machines MachineRegistry // 见 SetMachines
 	disks    diskBook        // 各块盘的预测
+	earlier  EarlierDays     // 见 SetEarlierDays
 	cfg      Config
 	now      func() time.Time
 	// manual 手动重算一项时经 Agent 查询：短缓存 + 合并同时到达的相同查询

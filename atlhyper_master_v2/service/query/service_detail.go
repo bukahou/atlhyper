@@ -64,6 +64,9 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	}
 	if out != nil {
 		out.Window = window
+		if q.stored != nil {
+			out.OperationsFrom = q.stored.OperationsFrom(clusterID, window.From)
+		}
 		out.SeenInTraces = out.SeenInTraces || serviceresolve.Of(live).KnownInTraces(namespace, name)
 		out.EntryHosts = entryHostsOf(snap, serviceresolve.Of(snap).BackendKeysOf(namespace, name))
 	}

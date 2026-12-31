@@ -12,10 +12,11 @@ import { useI18n } from "@/i18n/context";
 import { machineProgramsQuery } from "@/queries/machine-programs";
 import { machineHistoryQuery, machineQuery, machinesQuery } from "@/queries/machines";
 import { fill } from "@/ui/format/template";
-import { SharedMoment } from "@/ui/charts/shared-moment";
-import { usePageRange } from "@/ui/hooks/usePageRange";
+import { useLongPageRange } from "@/ui/hooks/usePageRange";
+import { isLongPreset, withinWeek } from "@/ui/hooks/useUiRange";
 import { toPoints } from "@/ui/infra/chart-series";
-import { chartSpan } from "@/ui/infra/chart-span";
+import { chartSpan, historySpan } from "@/ui/infra/chart-span";
+import { ChartsWithUsage } from "@/ui/infra/ChartsWithUsage";
 import { MachineCharts } from "@/ui/infra/MachineCharts";
 import { MachineDisks } from "@/ui/infra/MachineDisks";
 import { RerunCommand } from "@/ui/machines/RerunCommand";
@@ -51,14 +52,16 @@ export function MachinePage() {
   const list = useQuery(machinesQuery(clusterId));
   const listed = list.data?.machines.find((m) => m.name === name);
   const id = listed?.id ?? "";
-  const { range, fixed } = usePageRange();
-  const span = chartSpan(range);
-  const now = range.kind === "preset"; // 仪表写的是现在：看过去的一段时，里面不画那一段的小曲线
+  const { range, fixed } = useLongPageRange();
+  const long = isLongPreset(range);
+  const now = range.kind === "preset" && !long; // 仪表写的是现在：看过去的一段、按天的历史时，里面不画那一段的小曲线
   const detail = useQuery(machineQuery(id));
-  const history = useQuery(machineHistoryQuery(id, span));
+  const history = useQuery(machineHistoryQuery(id, historySpan(range)));
   const can = useCan();
   const canManage = can("clusters.manage");
-  const programs = useQuery(machineProgramsQuery(id, span, can("programs.read")));
+  const stored = Boolean(history.data?.stored);
+  // 存着的那一段里没有谁在用：自己选的不去取，90 天、1 年取最近 7 天
+  const programs = useQuery(machineProgramsQuery(id, chartSpan(withinWeek(range)), can("programs.read") && !(stored && range.kind === "custom")));
 
   if (!listed) {
     return (
@@ -86,10 +89,11 @@ export function MachinePage() {
       <ProgramNotes machine={machine} list={list.data} />
       {detail.data?.gauges && <MachineGauges gauges={detail.data.gauges} points={(key) => (now ? toPoints(history.data?.series[key]) : [])} nic={detail.data.node?.nic} />}
       <MachineDisks volumes={detail.data?.node?.volumes} health={detail.data?.node?.health} rerun={canManage && <RerunCommand machine={machine} publicUrl={list.data?.publicUrl ?? ""} />} />
-      <SharedMoment hold>
-        <MachineCharts history={history} absent={detail.data?.gauges?.absent} lacks={machine.lacks.measures} />
-        {machine.state !== "waiting" && <WhoUses query={programs} mac={machine.lacks.why === "mac"} turnOn={<ChangeCollect machine={machine} />} />}
-      </SharedMoment>
+      <ChartsWithUsage
+        range={range} stored={stored}
+        charts={<MachineCharts history={history} absent={detail.data?.gauges?.absent} lacks={machine.lacks.measures} />}
+        usage={machine.state === "waiting" ? undefined : (note) => <WhoUses query={programs} mac={machine.lacks.why === "mac"} turnOn={<ChangeCollect machine={machine} />} note={note} />}
+      />
       {!empty?.apps && <AppsCard query={detail} />}
       {!empty?.scripts && <ScriptsCard query={detail} />}
       <ErrorLogsCard machine={machine} />

@@ -18,6 +18,9 @@ describe("照现在的速度多久用完那一句", () => {
     expect(say({ code: "exhausted", over: 5 })).toBe("已经用完了，比允许的多错了 5 次。");
     expect(say({ code: "no_requests" })).toBe("最近 7 天没有请求，说不上达没达标。");
   });
+  it("按 30 天、90 天判时能差出好几天：两天以上写天", () => {
+    expect(say({ code: "exhausts", left: 6, seconds: 12.4 * 86400 })).toBe("还能错 6 次。照现在的速度，12 天后用完。");
+  });
   it("刚好用完时没有多错，不写「多错了 0 次」", () => {
     expect(say({ code: "exhausted", over: 0 })).toBe("已经用完了，再错一次就没达标。");
   });

@@ -48,6 +48,9 @@ type MethodCount struct {
 	Count  int64  `json:"count"`
 }
 
+// StatusClassRest 既不是 4xx 也不是 5xx 的合在一起的一类：更长的历史只存这两类各几个
+const StatusClassRest = "2xx/3xx"
+
 // StatusCodeCount HTTP 状态码分布
 type StatusCodeCount struct {
 	Code  string `json:"code"`
@@ -104,6 +107,8 @@ type SLOWindowCoverage struct {
 	// 没有样本、查不到、旧版 Agent 时为 nil
 	FirstAt *time.Time `json:"firstAt,omitempty"`
 	LastAt  *time.Time `json:"lastAt,omitempty"`
+	// Held 只有主控合出来的长窗口（LongWindows）有：其中有数的有多久，中间断过的不算
+	Held time.Duration `json:"-"`
 }
 
 // SLOHistoryPoint 时序数据点（按桶聚合）

@@ -1,6 +1,6 @@
 /** 节点与机器页的几张图看哪一段：顶栏的时间范围 → 历史接口、「谁在用」接口收的参数 */
-import type { ChartSpan } from "@/api/node-metrics";
-import type { UiRange } from "@/ui/hooks/useUiRange";
+import type { ChartSpan, HistorySpan } from "@/api/node-metrics";
+import { isLongPreset, type LongUiRange, type UiRange } from "@/ui/hooks/useUiRange";
 
 const PRESET_HOURS = { "15m": 1, "1h": 1, "24h": 24, "7d": 168 } as const;
 
@@ -13,3 +13,8 @@ export function rangeHours(range: UiRange): number {
 
 /** 固定的几档是最近几小时，自己选的、地址里带着的一段写明起止 */
 export const chartSpan = (range: UiRange): ChartSpan => (range.kind === "custom" ? { start: range.from, end: range.to } : { hours: rangeHours(range) });
+
+const LONG_DAYS = { "90d": 90, "1y": 365 } as const;
+
+/** 收得了 90 天、1 年的历史接口：这两档写成最近多少天，取数那一刻再换成起止 */
+export const historySpan = (range: LongUiRange): HistorySpan => (isLongPreset(range) ? { days: LONG_DAYS[range.preset] } : chartSpan(range));

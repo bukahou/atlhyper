@@ -28,8 +28,8 @@ func TestAPISpec_SLOWindowEnumMatchesCode(t *testing.T) {
 				for _, v := range p.Value.Schema.Value.Enum {
 					got = append(got, v.(string))
 				}
-				if !slices.Equal(got, slomodel.Windows) {
-					t.Errorf("%s 的 time_range：规格 %v，代码 %v", path, got, slomodel.Windows)
+				if !slices.Equal(got, slomodel.ViewWindows()) {
+					t.Errorf("%s 的 time_range：规格 %v，代码 %v", path, got, slomodel.ViewWindows())
 				}
 				checked++
 			}

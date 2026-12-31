@@ -9,15 +9,16 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/history"
 	slomodel "AtlHyper/model_v3/slo"
 )
 
-// sloWindowParam 统计窗口：time_range 直接指定一档（不是预先算好的窗口返回错误，⛔ 不悄悄换成实时数据）；
-// 给的是顶栏的时间范围（since 或 from / to）时换成预先算好的一档，note 说明怎么换的；都没给用默认窗口
+// sloWindowParam 统计窗口：time_range 直接指定一档（不在 slomodel.ViewWindows 里的返回错误，⛔ 不悄悄换成实时数据）；
+// 给的是顶栏的时间范围（since 或 from / to）时换成其中的一档，note 说明怎么换的；都没给用默认窗口
 func sloWindowParam(r *http.Request) (window, note string, err error) {
 	q := r.URL.Query()
 	if window = q.Get("time_range"); window != "" {
-		if err := slomodel.CheckWindow(window); err != nil {
+		if err := slomodel.CheckViewWindow(window); err != nil {
 			return "", "", err
 		}
 		return window, slomodel.WindowExact, nil
@@ -27,16 +28,16 @@ func sloWindowParam(r *http.Request) (window, note string, err error) {
 		if err != nil || d <= 0 {
 			return "", "", errors.New("since 写法不对（如 1h、7d）")
 		}
-		window, note = slomodel.WindowFor(d, true)
+		window, note = slomodel.ViewWindowFor(d, 0)
 		return window, note, nil
 	}
 	if q.Get("from") != "" || q.Get("to") != "" {
 		now := time.Now()
-		from, to, err := handler.ParseTimeWindow(r, time.Hour, now)
+		from, to, err := handler.ParseTimeWindowUpTo(r, time.Hour, history.KeepDays, now)
 		if err != nil {
 			return "", "", err
 		}
-		window, note = slomodel.WindowFor(to.Sub(from), now.Sub(to) <= time.Minute)
+		window, note = slomodel.ViewWindowFor(to.Sub(from), now.Sub(to))
 		return window, note, nil
 	}
 	return slomodel.DefaultWindow, slomodel.WindowExact, nil

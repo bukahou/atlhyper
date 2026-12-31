@@ -2,7 +2,11 @@
 // SLO API 类型定义
 package model
 
-import "AtlHyper/atlhyper_master_v2/slo"
+import (
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/slo"
+)
 
 // ==================== API 响应类型 ====================
 
@@ -113,10 +117,13 @@ type SLODomainsResponseV2 struct {
 	Window     string    `json:"window"`
 	WindowNote string    `json:"windowNote"`
 	Probes     SLOProbes `json:"probes"`
+	// HeldSeconds / DataFrom 看 30 天、90 天而存着的不满这么久时：实际有多久的数、从哪一刻起（一点都没有时是 0 与 null）；满了、7 天以内的都是 null
+	HeldSeconds *int64     `json:"heldSeconds"`
+	DataFrom    *time.Time `json:"dataFrom"`
 }
 
-// SLOWindowOptions 允许的滚动窗口天数（每一项都要有 Agent 预先算好的同样长的一档，见 slomodel.TargetWindow）
-var SLOWindowOptions = []int{1, 3, 7}
+// SLOWindowOptions 允许的滚动窗口天数（每一项都要有同样长的一档，见 slomodel.TargetWindow）
+var SLOWindowOptions = []int{1, 3, 7, 30, 90}
 
 // SLODomainHistoryItem 域名历史数据项
 type SLODomainHistoryItem struct {
@@ -133,7 +140,7 @@ type SLODomainHistoryItem struct {
 type SLODomainHistoryResponse struct {
 	Host    string                 `json:"host"`
 	History []SLODomainHistoryItem `json:"history"`
-	// WindowDays 目标窗口（天）：每一点往回看这么长；StepSeconds 一格多长（Agent 预先算好的那一档的格宽），没有点时为 0
+	// WindowDays 目标窗口（天）：每一点往回看这么长；StepSeconds 一格多长（7 天以内 6 小时，看 30 天、90 天时一天），没有点时为 0
 	WindowDays  int `json:"windowDays"`
 	StepSeconds int `json:"stepSeconds"`
 }
@@ -144,11 +151,13 @@ type SLODomainHistoryResponse struct {
 // 个数扣过探测，与表里「目标窗口里的坏请求数」同一个出处（查看窗口就是目标窗口时各格相加等于它）
 type SLODomainErrorsResponse struct {
 	Host   string `json:"host"`
-	Window string `json:"window"` // 查看窗口（1h / 6h / 24h / 3d / 7d）
+	Window string `json:"window"` // 查看窗口（1h / 6h / 24h / 3d / 7d / 30d / 90d）
 	// From / To 这段时间的起止（UTC 的 RFC 3339，To 是现在）；StepSeconds 一格多长
 	From        string `json:"from"`
 	To          string `json:"to"`
 	StepSeconds int    `json:"stepSeconds"`
+	// DataFrom 看 30 天、90 天时从哪一刻起有数（没有数的日子不出格）；7 天以内的、一点都没有的为 null
+	DataFrom *time.Time `json:"dataFrom"`
 	// Collected 这一档这一轮快照里有没有（没有时格是空的，不是「没有 5xx」）
 	Collected bool             `json:"collected"`
 	Buckets   []SLOErrorBucket `json:"buckets"`
@@ -216,7 +225,8 @@ type LatencyDistributionResponse struct {
 	P50LatencyMs  int    `json:"p50LatencyMs"`
 	P95LatencyMs  int    `json:"p95LatencyMs"`
 	P99LatencyMs  int    `json:"p99LatencyMs"`
-	AvgLatencyMs  int    `json:"avgLatencyMs"`
+	// AvgLatencyMs 看 30 天、90 天时没存着，为 null
+	AvgLatencyMs *int `json:"avgLatencyMs"`
 	// Estimated 入口的耗时只分很少几档：分位数是估的，平均不受影响
 	Estimated   bool                  `json:"estimated"`
 	Buckets     []LatencyBucket       `json:"buckets"`

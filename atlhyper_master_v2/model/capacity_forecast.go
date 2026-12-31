@@ -3,7 +3,11 @@
 
 package model
 
-import "AtlHyper/atlhyper_master_v2/aiops"
+import (
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
 
 // 预测对象的种类
 const (
@@ -105,6 +109,16 @@ type CapacityForecastDetail struct {
 	FullAt     string                    `json:"fullAt"` // 中间估计满的日期；不会满或数据不够为空串
 	AlertLine  float64                   `json:"alertLine"`
 	ComputedAt string                    `json:"computedAt"`
+	// Earlier History 之前的每天最大值：只给人看，预测不用。存储卷、集群申请量没有，不带
+	Earlier *CapacityEarlier `json:"earlier,omitempty"`
+}
+
+// CapacityEarlier 更早的每天最大值（主控存着的，最多一年）。按 1 分钟的读数取最高，History 按 5 分钟的平均取，接上的地方会略高一点
+type CapacityEarlier struct {
+	Points []CapacityPoint `json:"points"`
+	// DataFrom 从哪一刻开始存着；一点都没有时为 null
+	DataFrom *time.Time `json:"dataFrom"`
+	Unread   bool       `json:"unread"` // 这一次没读出来（不是没有）
 }
 
 // CapacityFirst 最先用完的那一项

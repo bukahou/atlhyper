@@ -76,6 +76,7 @@ type Deps struct {
 	Capacity CapacityReader    // 容量页：什么多久会满
 	Nodes    NodeMetricsReader // 基础设施页：节点的 CPU、内存、磁盘、温度
 	Machines MachineReader     // 基础设施页：不在 K8s 里的机器
+	History  LongHistoryReader // 7 天以前的：节点、机器、服务存着的按小时、按天的统计
 	// Middleware 集群里的数据库与缓存（最近一小时的曲线经 Commands 问）
 	Middleware MiddlewareReader
 	Platform   PlatformReader // 基础设施页「集群底层」：节点之间、磁盘写入、etcd、集群 DNS
@@ -120,6 +121,8 @@ type SLOViewReader interface {
 	GetSLODomains(ctx context.Context, clusterID, timeRange, envGroup string) (*model.SLODomainsResponseV2, error)
 	// GetSLODomainErrors 入口的 5xx 按时间的分布（入口详情 GET /api/v2/slo/domains/errors 调的同一个函数）
 	GetSLODomainErrors(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainErrorsResponse, error)
+	// GetSLODomainLatency 入口的延迟与状态码分布（GET /api/v2/slo/domains/latency 调的同一个函数）
+	GetSLODomainLatency(ctx context.Context, clusterID, host, timeRange string) (*model.LatencyDistributionResponse, error)
 }
 
 // ErrorGroupReader 错误页的两个读接口（errorgroups.ErrorGroups 满足）

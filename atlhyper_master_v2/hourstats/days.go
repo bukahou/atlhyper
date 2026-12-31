@@ -106,28 +106,46 @@ func (s *Service) mergeDay(ctx context.Context, clusterID, part string, day int6
 
 // dayRowOf 各小时（从早到晚）合成一天的一行
 func dayRowOf(key database.DayStatsKey, hours []database.HourStatsRow) (database.DayStatsRow, error) {
+	merged, err := statsOfDay(key.Part, key.Day, hours)
+	if err != nil {
+		return database.DayStatsRow{}, err
+	}
+	key.Hours, key.SourceRows = merged.hours, merged.sourceRows
+	payload, err := pack(merged.stats)
+	if err != nil {
+		return database.DayStatsRow{}, fmt.Errorf("压缩按天的统计: %w", err)
+	}
+	return database.DayStatsRow{DayStatsKey: key, Payload: payload}, nil
+}
+
+// mergedDay 一天合出来的，与它由几个小时、一共多少行得出
+type mergedDay struct {
+	stats      history.DayStats
+	hours      int
+	sourceRows int64
+}
+
+// statsOfDay 一份的各小时（从早到晚）合成一天；用不上的小时不算
+func statsOfDay(part string, day time.Time, hours []database.HourStatsRow) (out mergedDay, err error) {
 	var machines []history.MachineHour
 	var sites []history.SiteHour
 	var services [][]apm.HourService
 	for i := range hours {
 		h := &hours[i]
-		if !usable(key.Part, h.Scheme, h.SourceRows) {
+		if !usable(part, h.Scheme, h.SourceRows) {
 			continue
 		}
-		key.Hours++
-		key.SourceRows += h.SourceRows
-		var p hourPayload
-		if len(h.Payload) > 0 {
-			var err error
-			if p, err = unpack[hourPayload](h.Payload); err != nil {
-				return database.DayStatsRow{}, fmt.Errorf("解开 %s 的统计: %w", h.Hour.Format(time.RFC3339), err)
-			}
+		out.hours++
+		out.sourceRows += h.SourceRows
+		p, err := payloadOf(h)
+		if err != nil {
+			return mergedDay{}, err
 		}
 		if p.History != nil {
 			machines = append(machines, p.History.Machines...)
 			sites = append(sites, p.History.Sites...)
 		}
-		if key.Part == apm.HourPartServices { // 这一小时一个服务都没有也要占一格：忙闲里算 0
+		if part == apm.HourPartServices { // 这一小时一个服务都没有也要占一格：忙闲里算 0
 			var one []apm.HourService
 			if p.Traces != nil {
 				one = p.Traces.Services
@@ -135,14 +153,22 @@ func dayRowOf(key database.DayStatsKey, hours []database.HourStatsRow) (database
 			services = append(services, one)
 		}
 	}
-	day := key.Day.Unix()
-	servicesOfDay, err := history.ServicesOfDay(day, services)
+	at := day.Unix()
+	servicesOfDay, err := history.ServicesOfDay(at, services)
 	if err != nil {
-		return database.DayStatsRow{}, fmt.Errorf("合成一天: %w", err)
+		return mergedDay{}, fmt.Errorf("合成一天: %w", err)
 	}
-	payload, err := pack(history.DayStats{Machines: history.MachinesOfDay(day, machines), Sites: history.SitesOfDay(day, sites), Services: servicesOfDay})
-	if err != nil {
-		return database.DayStatsRow{}, fmt.Errorf("压缩按天的统计: %w", err)
+	out.stats = history.DayStats{Machines: history.MachinesOfDay(at, machines), Sites: history.SitesOfDay(at, sites), Services: servicesOfDay}
+	return out, nil
+}
+
+// payloadOf 解开一个小时存着的；没有内容的是空的
+func payloadOf(h *database.HourStatsRow) (p hourPayload, err error) {
+	if len(h.Payload) == 0 {
+		return p, nil
 	}
-	return database.DayStatsRow{DayStatsKey: key, Payload: payload}, nil
+	if p, err = unpack[hourPayload](h.Payload); err != nil {
+		return p, fmt.Errorf("解开 %s 的统计: %w", h.Hour.Format(time.RFC3339), err)
+	}
+	return p, nil
 }

@@ -84,7 +84,8 @@ export interface TimeSpan {
   to: number;
 }
 
-export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number, extra: TimePoint[][] = [], band?: UsualBand, scale: AxisScale = "decimal", span?: TimeSpan): TimeChartGeometry | null {
+/** breakMs：相邻两点隔得比它还久时断开，不连成一条线 */
+export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number, extra: TimePoint[][] = [], band?: UsualBand, scale: AxisScale = "decimal", span?: TimeSpan, breakMs = Infinity): TimeChartGeometry | null {
   const pts = points.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t));
   if (pts.length < 2 || width <= CHART_PAD.left + CHART_PAD.right) return null;
   const plot = { left: CHART_PAD.left, right: width - CHART_PAD.right, top: CHART_PAD.top, bottom: height - CHART_PAD.bottom };
@@ -97,8 +98,14 @@ export function timeChartGeometry(points: TimePoint[], width: number, height: nu
   const x = (t: number) => plot.left + (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * (plot.right - plot.left));
   const y = (v: number) => plot.bottom - (Math.min(Math.max(v, 0), top) / top) * (plot.bottom - plot.top);
   const coords = pts.map((p) => ({ x: x(p.t), y: y(p.v) }));
-  const line = "M" + coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join("L");
-  const area = `${line}L${coords[coords.length - 1].x.toFixed(1)},${plot.bottom}L${coords[0].x.toFixed(1)},${plot.bottom}Z`;
+  const starts = pts.flatMap((p, i) => (i === 0 || p.t - pts[i - 1].t > breakMs ? [i] : []));
+  const runs = starts.map((from, i) => {
+    const run = coords.slice(from, starts[i + 1]);
+    return run.length === 1 && starts.length > 1 ? [run[0], run[0]] : run; // 单独一点画成一个圆头的点
+  });
+  const lines = runs.map((run) => "M" + run.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join("L"));
+  const line = lines.join("");
+  const area = lines.map((d, i) => `${d}L${runs[i][runs[i].length - 1].x.toFixed(1)},${plot.bottom}L${runs[i][0].x.toFixed(1)},${plot.bottom}Z`).join("");
   const yTicks = [0, top / 2, top].map((v) => ({ v, y: y(v) }));
   const xTicks = [0, 1 / 3, 2 / 3, 1].map((f) => {
     const t = t0 + (t1 - t0) * f;

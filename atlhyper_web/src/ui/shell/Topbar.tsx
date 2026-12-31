@@ -8,7 +8,6 @@ import { signalFreshnessQuery } from "@/queries/observe-freshness";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { fill } from "@/ui/format/template";
 import { useNow } from "@/ui/hooks/useNow";
-import { useUiRangeValue, UI_RANGE_PRESETS } from "@/ui/hooks/useUiRange";
 import { Icon } from "@/ui/primitives/icons";
 import { UiLink } from "@/ui/primitives/basic";
 import { PopoverButton } from "@/ui/overlays/Popover";
@@ -16,6 +15,7 @@ import { useCurrentCrumbs } from "./crumbs";
 import { EnvSwitch } from "./EnvSwitch";
 import { BellPop, FreshPop, RangePop } from "./pops";
 import { useIsRangeInUse } from "./range-use";
+import { useShownRange } from "./useShownRange";
 import { headlineView } from "./freshness-view";
 
 export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: () => void }) {
@@ -28,7 +28,7 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
   const down = useConnectionStore((st) => st.down);
   // 顶栏这一项由后端给（以 K8s 快照为准），按状态码选说法；取不到时是更新状态未知
   const head = headlineView(fresh.isError || down, fresh.data);
-  const [range, setRange] = useUiRangeValue();
+  const { range, presets, setRange } = useShownRange();
   // 这一页没有块跟着它走时不显示；选的范围不动，到用得上的页还是它
   const rangeInUse = useIsRangeInUse();
 
@@ -55,7 +55,7 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
       </PopoverButton>
       {rangeInUse && (
         <div className="seg" role="group" aria-label={s.range}>
-          {UI_RANGE_PRESETS.map((p) => (
+          {presets.map((p) => (
             <button key={p} type="button" aria-pressed={range.kind === "preset" && range.preset === p} onClick={() => setRange(p)}>
               {s.ranges[p]}
             </button>

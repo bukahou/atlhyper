@@ -1,6 +1,7 @@
 /**
  * 容量预测图的几何（纯函数）：左边是每天的最大用量（实线 + 面积），右边是照现在的涨法往后推（虚线），
- * 阴影是 80% 可能的范围；横线是满线（默认 100%，节点系统盘按后端给的 fullPct）与告警线。数据都由后端给，这里只换算坐标。
+ * 阴影是 80% 可能的范围；最左边淡的一段是更早的每天最大值（预测没有用它）。
+ * 横线是满线（默认 100%，节点系统盘按后端给的 fullPct）与告警线。数据都由后端给，这里只换算坐标。
  */
 import { CHART_PAD } from "./timechart";
 
@@ -23,10 +24,16 @@ export interface ForecastHoverPoint {
   low?: number;
   high?: number;
   past: boolean;
+  /** 更早的那一段里的，预测没有用它 */
+  earlier?: boolean;
 }
 
 export interface ForecastGeometry {
   plot: { left: number; right: number; top: number; bottom: number };
+  /** 更早的那一段的线，没有数的几天断开；没有时为空串 */
+  earlierLine: string;
+  /** 预测从哪里用起（更早的与它的分界）；没有更早的为 null */
+  usedFrom: number | null;
   histLine: string;
   histArea: string;
   projLine: string;
@@ -59,18 +66,24 @@ export function thresholdLabelYs(fullY: number, alertY: number | null): { full: 
 
 const ms = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
-export function forecastGeometry(history: ForecastDay[], projection: ForecastProjectionDay[], alertLine: number | null, width: number, height: number, fullLine = 100): ForecastGeometry | null {
+export function forecastGeometry(history: ForecastDay[], projection: ForecastProjectionDay[], alertLine: number | null, width: number, height: number, fullLine = 100, earlier: ForecastDay[] = []): ForecastGeometry | null {
   const hist = history.filter((p) => Number.isFinite(p.value) && Number.isFinite(ms(p.day)));
   const proj = projection.filter((p) => Number.isFinite(p.value) && Number.isFinite(ms(p.day)));
   if (hist.length === 0 || hist.length + proj.length < 2 || width <= CHART_PAD.left + CHART_PAD.right) return null;
+  const old = earlier.filter((p) => Number.isFinite(p.value));
   const plot = { left: CHART_PAD.left - 20, right: width - CHART_PAD.right - 6, top: CHART_PAD.top + 10, bottom: height - CHART_PAD.bottom };
-  const t0 = ms(hist[0].day);
+  const firstDay = (old[0] ?? hist[0]).day;
+  const t0 = ms(firstDay);
   const t1 = ms((proj.length ? proj[proj.length - 1] : hist[hist.length - 1]).day);
   const x = (day: string) => plot.left + (t1 === t0 ? 0 : ((ms(day) - t0) / (t1 - t0)) * (plot.right - plot.left));
   const y = (v: number) => plot.bottom - (Math.min(Math.max(v, 0), Y_TOP) / Y_TOP) * (plot.bottom - plot.top);
   const pt = (d: ForecastDay) => `${x(d.day).toFixed(1)},${y(d.value).toFixed(1)}`;
 
   const last = hist[hist.length - 1];
+  // 紧挨着的一直接到预测用的第一天，隔了日子的断开
+  const chain = [...old, hist[0]];
+  const joined = (i: number) => ms(chain[i].day) - ms(chain[i - 1].day) <= DAY;
+  const earlierLine = old.length === 0 ? "" : chain.map((p, i) => (i === 0 || !joined(i) ? (i === old.length ? "" : `M${pt(p)}`) : `L${pt(p)}`)).join("");
   const histLine = "M" + hist.map(pt).join("L");
   const histArea = `${histLine}L${x(last.day).toFixed(1)},${plot.bottom}L${x(hist[0].day).toFixed(1)},${plot.bottom}Z`;
   const projPts = proj.length ? [last, ...proj] : [];
@@ -85,6 +98,7 @@ export function forecastGeometry(history: ForecastDay[], projection: ForecastPro
   const firstFull = proj.find((p) => p.value >= fullLine);
 
   const points: ForecastHoverPoint[] = [
+    ...old.map((p) => ({ x: x(p.day), y: y(p.value), day: p.day, value: p.value, past: true, earlier: true })),
     ...hist.map((p) => ({ x: x(p.day), y: y(p.value), day: p.day, value: p.value, past: true })),
     ...proj.map((p) => ({ x: x(p.day), y: y(p.value), day: p.day, value: p.value, low: p.low, high: p.high, past: false })),
   ];
@@ -92,9 +106,11 @@ export function forecastGeometry(history: ForecastDay[], projection: ForecastPro
   const alertY = alertLine !== null && alertLine > 0 && alertLine < fullLine ? y(alertLine) : null;
   const labels = thresholdLabelYs(fullY, alertY);
   const span = Math.round((t1 - t0) / DAY);
-  const tickDays = span <= 0 ? [hist[0].day] : [0, 0.25, 0.5, 0.75, 1].map((f) => new Date(t0 + Math.round(span * f) * DAY).toISOString().slice(0, 10));
+  const tickDays = span <= 0 ? [firstDay] : [0, 0.25, 0.5, 0.75, 1].map((f) => new Date(t0 + Math.round(span * f) * DAY).toISOString().slice(0, 10));
   return {
     plot,
+    earlierLine,
+    usedFrom: old.length > 0 ? x(hist[0].day) : null,
     histLine,
     histArea,
     projLine,
@@ -110,6 +126,9 @@ export function forecastGeometry(history: ForecastDay[], projection: ForecastPro
     points,
   };
 }
+
+/** 横轴上的日期：与今天同一年的写月日，不同年的带上年（更早的能有一年） */
+export const tickText = (day: string, today: string): string => (day.slice(0, 4) === today.slice(0, 4) ? day.slice(5) : day);
 
 /** 离 px 最近的点 */
 export function nearestForecastPoint(points: ForecastHoverPoint[], px: number): number {

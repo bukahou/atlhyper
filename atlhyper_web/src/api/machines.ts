@@ -2,9 +2,7 @@
  * 不在 K8s 里的机器（看要 metrics.read；登记、改、换令牌、吊销要 clusters.manage）
  */
 import type { components } from "@/types/api.gen";
-import { withFields } from "@/lib/unreadable";
-import type { ChartSpan, NicDropMark } from "./node-metrics";
-import type { Point } from "@/types/node-metrics";
+import { hardwareHistoryOf, historySpanParams, type ChartSpan, type HardwareHistory, type HistorySpan } from "./node-metrics";
 import { del, get, post, put } from "./request";
 
 export type Machine = components["schemas"]["MachineView"];
@@ -32,12 +30,6 @@ export type MachineAddInput = components["schemas"]["MachineAddInput"];
  */
 export type MachineIssued = components["schemas"]["MachineIssued"];
 
-/** 与节点的历史同一个样子 */
-export interface MachineHistory {
-  series: Record<string, Point[]>;
-  nicDrops: NicDropMark[];
-}
-
 const machinePath = (id: string) => `/api/v2/machines/${encodeURIComponent(id)}`;
 
 /** GET /api/v2/machines */
@@ -50,11 +42,9 @@ export function getMachine(id: string, signal?: AbortSignal) {
   return get<MachineDetail>(machinePath(id), undefined, signal);
 }
 
-/** GET /api/v2/machines/{id}/history */
-export async function getMachineHistory(id: string, span: ChartSpan, signal?: AbortSignal): Promise<MachineHistory> {
-  const { data } = await get<{ data: Record<string, Point[]> | null; nicDrops: NicDropMark[] | null }>(`${machinePath(id)}/history`, span, signal);
-  const got = withFields(data, "data");
-  return { series: got.data ?? {}, nicDrops: got.nicDrops ?? [] };
+/** GET /api/v2/machines/{id}/history，与节点的历史同一个样子 */
+export async function getMachineHistory(id: string, span: HistorySpan, signal?: AbortSignal): Promise<HardwareHistory> {
+  return hardwareHistoryOf((await get<Parameters<typeof hardwareHistoryOf>[0]>(`${machinePath(id)}/history`, historySpanParams(span), signal)).data);
 }
 
 /** GET /api/v2/machines/{id}/programs（要 programs.read） */

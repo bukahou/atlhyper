@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -17,7 +19,10 @@ type MachineReader interface {
 }
 
 type queryMachinesParams struct {
-	Name string `json:"name,omitempty" jsonschema:"只看这一台；不填为全部"`
+	Name      string `json:"name,omitempty" jsonschema:"只看这一台；不填为全部"`
+	TimeRange string `json:"time_range,omitempty" jsonschema:"看过去的走势：最近多久，如 7d、30d、90d、365d；要同时给 name。不给为现在的读数。与 start / end 只给一种"`
+	Start     string `json:"start,omitempty" jsonschema:"过去某一段的起点（带时区偏移的 RFC 3339），与 end 成对给，最早一年前"`
+	End       string `json:"end,omitempty" jsonschema:"那一段的终点"`
 }
 
 // machineTool 不在 K8s 里的机器
@@ -34,12 +39,19 @@ func machineTool(d Deps) *toolkit.Tool {
 			"定时器的没有 seconds、exitCode（不知道，⛔ 不当成 0）；everySeconds 平时隔多久跑一次，是从最近几次推出来的。系统自带的只列有事的。" +
 			"还有上面的 Docker 容器：state running / stopped（停着，还没有删掉）/ unknown；alerting = 平时一直开着的停了、算出了事，是自己退出的还是有人停的分不出来；whyQuiet 是停了却不算出了事的原因。" +
 			"docker 说看不看得到它的 Docker：ok / off 没有选要收 / missing 没有 Docker / denied 用不了 / waiting 还没有数据 / gone 有过、现在没有了（多半是 Docker 停了）。" +
-			hostHealthNote +
+			hostHealthNote + hostHistoryNote +
 			"还有跑在上面的服务（应用用 OpenTelemetry 送来链路的），最近一天的；namespace 以 _outside 开头，与集群里同名的服务是两个。",
 		Mentions:    []toolkit.Mention{{Tools: []string{"query_nodes"}, Text: "集群自己的节点用 %s。"}, {Tools: []string{"query_logs"}, Text: "它的日志用 %s，填 machine。"}, {Tools: []string{"query_service"}, Text: "上面某个服务的详情用 %s，namespace 与 name 照这里写的填。"}},
 		Permission:  toolkit.PermMetricsRead,
 		Sensitivity: toolkit.S0Shape,
 		Handler: func(ctx context.Context, clusterID string, p queryMachinesParams) (string, error) {
+			if span := (spanParams{p.TimeRange, p.Start, p.End}); !span.empty() {
+				node := p.Name
+				if node != "" {
+					node = machine.HostID(node)
+				}
+				return hostHistory(ctx, d, clusterID, node, p.Name, span, time.Now())
+			}
 			if d.Machines == nil {
 				return "", errNotWired("不在集群里的机器")
 			}

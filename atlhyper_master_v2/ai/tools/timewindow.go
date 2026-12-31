@@ -18,6 +18,11 @@ const (
 // absoluteRange 模型给的 start / end（RFC 3339，带偏移）→ UTC 的一段；越界写明边界（模型据此改）。
 // maxSpan 是这类查询一段最长多久（日志与链路 24 小时，错误分组与错误页同一个 7 天）
 func absoluteRange(start, end string, maxSpan time.Duration, now time.Time) (from, to time.Time, err error) {
+	return absoluteRangeWithin(start, end, maxSpan, absoluteRetention, now)
+}
+
+// absoluteRangeWithin 同 absoluteRange，最早到 kept 以前：主控存着的历史留得更久
+func absoluteRangeWithin(start, end string, maxSpan, kept time.Duration, now time.Time) (from, to time.Time, err error) {
 	if (start == "") != (end == "") {
 		return time.Time{}, time.Time{}, fmt.Errorf("%w：start 与 end 要成对给", toolkit.ErrInvalidParams)
 	}
@@ -33,8 +38,8 @@ func absoluteRange(start, end string, maxSpan time.Duration, now time.Time) (fro
 		return time.Time{}, time.Time{}, fmt.Errorf("%w：start 要早于 end", toolkit.ErrInvalidParams)
 	case to.Sub(from) > maxSpan:
 		return time.Time{}, time.Time{}, fmt.Errorf("%w：一段最长 %s", toolkit.ErrInvalidParams, spanText(maxSpan))
-	case from.Before(now.Add(-absoluteRetention)):
-		return time.Time{}, time.Time{}, fmt.Errorf("%w：最早只能查到 %s 以前（数据只留这么久）", toolkit.ErrInvalidParams, spanText(absoluteRetention))
+	case from.Before(now.Add(-kept)):
+		return time.Time{}, time.Time{}, fmt.Errorf("%w：最早只能查到 %s 以前（数据只留这么久）", toolkit.ErrInvalidParams, spanText(kept))
 	case to.After(now.Add(absoluteFutureSkew)):
 		return time.Time{}, time.Time{}, fmt.Errorf("%w：end 不能晚于现在", toolkit.ErrInvalidParams)
 	}

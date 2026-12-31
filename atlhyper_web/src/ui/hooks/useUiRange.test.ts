@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CUSTOM_RANGE_TTL_MS, customRangeValue, fixedRangeOf, parseUiRange, startsBeforeEarliest, uiRangeWindow } from "./useUiRange";
+import { CUSTOM_RANGE_TTL_MS, customRangeValue, fixedRangeOf, longRangeParams, parseUiRange, shownRange, startsBeforeEarliest, uiRangeWindow, withinWeek } from "./useUiRange";
 
 describe("parseUiRange", () => {
   const saved = Date.parse("2026-11-30T06:00:00Z");
@@ -7,7 +7,10 @@ describe("parseUiRange", () => {
     expect(parseUiRange("24h")).toEqual({ kind: "preset", preset: "24h" });
     expect(parseUiRange(customRangeValue("2026-11-30T04:32:00Z", "2026-11-30T05:32:00Z", saved), saved + 60_000)).toEqual({ kind: "custom", from: "2026-11-30T04:32:00Z", to: "2026-11-30T05:32:00Z" });
     expect(parseUiRange(customRangeValue("yesterday", "now", saved), saved)).toEqual({ kind: "preset", preset: "1h" });
-    expect(parseUiRange("90d")).toEqual({ kind: "preset", preset: "1h" });
+    expect(parseUiRange("30d")).toEqual({ kind: "preset", preset: "1h" });
+  });
+  it("90 天、1 年认得", () => {
+    expect([parseUiRange("90d"), parseUiRange("1y")]).toEqual([{ kind: "preset", preset: "90d" }, { kind: "preset", preset: "1y" }]);
   });
   it("自定义选定后超过有效期（或没记选定时刻的旧值）回到 1 小时", () => {
     const v = customRangeValue("2026-11-30T04:32:00Z", "2026-11-30T05:32:00Z", saved);
@@ -17,12 +20,44 @@ describe("parseUiRange", () => {
   });
 });
 
+describe("90 天、1 年在给不出的页上落回 7 天", () => {
+  const custom = { kind: "custom", from: "2026-10-01T00:00:00Z", to: "2026-10-02T00:00:00Z" } as const;
+  it("给不出的页：90 天、1 年按 7 天看，别的几档与自己选的一段原样", () => {
+    expect((["90d", "1y"] as const).map((preset) => withinWeek({ kind: "preset", preset }))).toEqual([{ kind: "preset", preset: "7d" }, { kind: "preset", preset: "7d" }]);
+    expect([withinWeek({ kind: "preset", preset: "15m" }), withinWeek(custom)]).toEqual([{ kind: "preset", preset: "15m" }, custom]);
+  });
+  it("顶栏：给得出的页出现这两档、按着选的那一档；给不出的页不出现，按着 7 天，并写明落回了", () => {
+    const year = { kind: "preset", preset: "1y" } as const;
+    expect(shownRange(year, "1y")).toEqual({ range: year, presets: ["15m", "1h", "24h", "7d", "90d", "1y"], fellBack: null });
+    expect(shownRange(year, null)).toEqual({ range: { kind: "preset", preset: "7d" }, presets: ["15m", "1h", "24h", "7d"], fellBack: "1y" });
+    expect([shownRange({ kind: "preset", preset: "7d" }, null).fellBack, shownRange(custom, null).fellBack]).toEqual([null, null]);
+  });
+  it("最长只看 90 天的页（SLO）：没有「1 年」，选着 1 年过来时按 90 天看并写明，90 天与自己选的一段原样", () => {
+    const [year, quarter] = [{ kind: "preset", preset: "1y" }, { kind: "preset", preset: "90d" }] as const;
+    const presets = ["15m", "1h", "24h", "7d", "90d"];
+    expect(shownRange(year, "90d")).toEqual({ range: quarter, presets, fellBack: "1y" });
+    expect(shownRange(quarter, "90d")).toEqual({ range: quarter, presets, fellBack: null });
+    expect(shownRange(custom, "90d")).toEqual({ range: custom, presets, fellBack: null });
+  });
+});
+
+describe("换成查询参数", () => {
+  it("固定的几档传描述，1 年是 365 天；自己选的一段传起止", () => {
+    expect((["1h", "7d", "90d", "1y"] as const).map((preset) => longRangeParams({ kind: "preset", preset }))).toEqual([{ since: "1h" }, { since: "7d" }, { since: "90d" }, { since: "365d" }]);
+    expect(longRangeParams({ kind: "custom", from: "2026-10-01T00:00:00Z", to: "2026-10-31T00:00:00Z" })).toEqual({ startTime: "2026-10-01T00:00:00Z", endTime: "2026-10-31T00:00:00Z" });
+  });
+});
+
 describe("顶栏的时间窗与数据保留期", () => {
   const now = Date.parse("2026-12-04T08:00:00Z");
   const earliest = "2026-11-28T10:00:00Z";
   it("预设按现在往前推，自定义照用起止", () => {
     expect(uiRangeWindow({ kind: "preset", preset: "7d" }, now)).toEqual([now - 7 * 86400_000, now]);
     expect(uiRangeWindow({ kind: "custom", from: "2026-12-01T00:00:00Z", to: "2026-12-01T01:00:00Z" }, now)).toEqual([Date.parse("2026-12-01T00:00:00Z"), Date.parse("2026-12-01T01:00:00Z")]);
+  });
+  it("90 天、1 年的起点是整 90 天、整 365 天前", () => {
+    const from = (preset: "90d" | "1y") => (now - uiRangeWindow({ kind: "preset", preset }, now)[0]) / 86400_000;
+    expect([from("90d"), from("1y")]).toEqual([90, 365]);
   });
   it("正好选到保留期那么长：「最早的数据」是几秒前取的，不算超出；差得多了照样提示", () => {
     const week = { kind: "preset", preset: "7d" } as const;

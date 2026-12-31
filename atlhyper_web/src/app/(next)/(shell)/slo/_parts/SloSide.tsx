@@ -2,7 +2,7 @@
 
 /**
  * 右边：点中的那个网址。由谁处理、成功率与 P95 对目标、还能错几次与照现在多久用完、失败的请求、从外面打开的结果、依据的图。
- * 没有的就不占地方：没有请求的只有从外面打开那一段。窄屏时从下面滑上来（只在点过之后）。
+ * 顶栏选了 90 天时多一行写那一段里的读数，存着的不满时写有多久。没有的就不占地方：没有请求的只有从外面打开那一段。窄屏时从下面滑上来（只在点过之后）。
  */
 import { useState } from "react";
 import { useCan } from "@/hooks/useCan";
@@ -11,13 +11,14 @@ import type { DomainSLOListResponseV2, DomainSLOV2 } from "@/types/slo";
 import { grouped, msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { ServiceName } from "@/ui/identity/ServiceName";
-import { delayLabel } from "@/ui/incidents/format";
+import { useNow } from "@/ui/hooks/useNow";
 import { paths } from "@/ui/paths";
 import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { availabilityText, targetSpanText } from "@/ui/slo/budget";
 import { domainTone } from "@/ui/slo/DomainsTable";
 import { outlookText } from "@/ui/slo/outlook";
+import { dataSpanText, viewedText } from "@/ui/slo/view-window";
 import { LockedAction } from "@/ui/states/Locked";
 import { CoverageNotes } from "./CoverageNotes";
 import { ProbeConfigModal } from "./ProbeConfigModal";
@@ -40,6 +41,9 @@ export function SloSide({ page, domain: d, picked, onClose }: { page: DomainSLOL
   const measured = d.targetSummary !== null || d.summary !== null;
   const windowName = s.windows[page.window] ?? page.window;
   const note = page.windowNote ? s.windowNote[page.windowNote] : "";
+  const delay = t.ui.incidents.chain.delay;
+  const now = useNow(60_000);
+  const viewed = measured ? viewedText(page, d, s, { ...t.ui.services.units, delay }, now, t.ui.join.sentence) : "";
   return (
     <>
       <aside className={`card mside slo-side${picked ? " picked" : ""}`} aria-label={d.domain}>
@@ -59,15 +63,16 @@ export function SloSide({ page, domain: d, picked, onClose }: { page: DomainSLOL
           </p>
         )}
         {d.targetSummary && <Readings d={d} />}
-        <p className="slo-outlook">{outlookText(d, s, t.ui.incidents.chain.delay)}</p>
+        <p className="slo-outlook">{outlookText(d, s, delay)}</p>
         <Notes d={d} />
+        {viewed && <p className="sm">{viewed}</p>}
         {measured && <CoverageNotes domain={d} windowName={windowName} />}
         <div className="row wrap">
           {measured && <Btn small onClick={() => setFailed((v) => !v)} expanded={failed}>{x.failed}</Btn>}
           {measured && <Btn small onClick={() => setEvidence((v) => !v)} expanded={evidence}>{x.evidence}</Btn>}
           {d.services.length > 0 && (can("slo.manage") ? <Btn small onClick={() => setEditing({ what: "target", of: d })}>{s.target.edit}</Btn> : <LockedAction need="slo.manage">{s.target.edit}</LockedAction>)}
         </div>
-        {measured && (failed || evidence) && <p className="xs mut2">{fill(x.evidenceWindow, { window: windowName, note })}</p>}
+        {measured && !viewed && (failed || evidence) && <p className="xs mut2">{fill(x.evidenceWindow, { window: windowName, note })}</p>}
         {measured && failed && <SloErrors domain={d.domain} window={page.window} />}
         {measured && evidence && <SideEvidence domain={d} window={page.window} />}
         <SideProbe key={d.domain} domain={d} probes={page.probes} onEdit={() => setEditing({ what: "probe", of: d })} />
@@ -119,7 +124,7 @@ function Notes({ d }: { d: DomainSLOV2 }) {
           <UiLink href={paths.service(fromPage.pageNamespace, fromPage.pageService)}><ServiceName name={from.service} namespace={from.namespace} small /></UiLink>
         </p>
       )}
-      {d.partialData?.enough && <p className="sm mut2">{fill(x.partial, { data: delayLabel(d.partialData.spanSeconds, t.ui.incidents.chain.delay), target })}</p>}
+      {d.partialData?.enough && <p className="sm mut2">{fill(x.partial, { data: dataSpanText(d.partialData.spanSeconds, s, t.ui.incidents.chain.delay), target })}</p>}
       {d.lowTraffic && d.outlook.code !== "no_room" && <p className="sm mut2">{fill(x.lowTraffic, { total: grouped(d.targetSummary?.totalRequests ?? 0), target })}</p>}
     </>
   );

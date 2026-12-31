@@ -105,6 +105,7 @@ func (s *Service) ForecastDetail(ctx context.Context, clusterID, key string) (*m
 	}
 	snap, _ := s.snaps.GetSnapshot(clusterID)
 	d = s.withLive(d, snap)
+	s.withEarlier(ctx, clusterID, &d)
 	return &d, nil
 }
 

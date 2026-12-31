@@ -25,18 +25,21 @@ type assessment struct {
 	attributed map[string]bool
 	targets    map[string]model.SLOTargetResponse
 	windows    *targetWindows
+	long       *longWindows        // 用不到 30 天、90 天时为 nil
+	backends   map[string][]string // 没有路由映射时一个后端一行：域名 → 它的全部后端
 }
 
 // Summary 各入口按自己的目标窗口达标与否的汇总（与 SLO 页顶上的四个数同一份、同一个口径）
 func Summary(ctx context.Context, src Source, clusterID string) (*model.SLOSummary, error) {
-	a, err := assess(ctx, src, clusterID)
+	a, err := assess(ctx, src, clusterID, "")
 	if err != nil {
 		return nil, err
 	}
 	return &a.summary, nil
 }
 
-func assess(ctx context.Context, src Source, clusterID string) (*assessment, error) {
+// assess timeRange 是查看窗口，只用来看要不要读更长的历史；没有查看窗口时给空串
+func assess(ctx context.Context, src Source, clusterID, timeRange string) (*assessment, error) {
 	v := view{src: src}
 	otel, err := src.GetOTelSnapshot(ctx, clusterID)
 	if err != nil {
@@ -51,36 +54,42 @@ func assess(ctx context.Context, src Source, clusterID string) (*assessment, err
 		return nil, fmt.Errorf("读 SLO 目标: %w", err)
 	}
 
-	windows := newTargetWindows(otel)
-	domains := []model.DomainSLOResponseV2{}
+	a := &assessment{otel: otel, domains: []model.DomainSLOResponseV2{}, targets: targetMap, windows: newTargetWindows(otel), backends: map[string][]string{}}
+	if a.long, err = v.longWindows(ctx, clusterID, otel, timeRange, targetMap); err != nil {
+		return nil, err
+	}
 	if len(domainNames) == 0 {
 		// 路由映射为空：一个后端一个入口，域名取 Agent 解析出的显示名
-		for _, ing := range fallbackEntries(otel) {
+		entries := fallbackEntries(otel)
+		for _, ing := range entries {
 			host := fallbackDomainName(ing)
+			a.backends[host] = append(a.backends[host], ing.ServiceKey)
+		}
+		for _, ing := range entries {
 			// 目标按页面上的域名存（改目标时传的是它），⛔ 不按服务键找
 			services := []model.ServiceSLO{{ServiceKey: ing.ServiceKey, ServiceName: ing.DisplayName}}
-			domains = append(domains, assessDomain(host, true, services, resolveTarget(targetMap, host), otel, windows))
+			a.domains = append(a.domains, a.judge(fallbackDomainName(ing), true, services))
 		}
 	} else {
 		for _, name := range domainNames {
-			domains = append(domains, v.assessMappedDomain(ctx, clusterID, name, targetMap, otel, windows))
+			a.domains = append(a.domains, v.assessMappedDomain(ctx, clusterID, name, a))
 		}
 	}
-	attributed := attributedKeys(domains)
-	withTargetCoverage(domains, otel, attributed)
-	for i := range domains {
-		describe(&domains[i])
+	a.attributed = attributedKeys(a.domains)
+	a.withTargetCoverage(a.domains)
+	for i := range a.domains {
+		describe(&a.domains[i])
 	}
-	return &assessment{otel: otel, domains: domains, summary: summarize(domains, otel), attributed: attributed, targets: targetMap, windows: windows}, nil
+	a.summary = summarize(a.domains, otel)
+	return a, nil
 }
 
 // assessMappedDomain 有路由映射的域名：后端按映射分组（每个后端一行，路径并在一起）
-func (v view) assessMappedDomain(ctx context.Context, clusterID, domain string, targetMap map[string]model.SLOTargetResponse, otel *cluster.OTelSnapshot, windows *targetWindows) model.DomainSLOResponseV2 {
-	target := resolveTarget(targetMap, domain)
+func (v view) assessMappedDomain(ctx context.Context, clusterID, domain string, a *assessment) model.DomainSLOResponseV2 {
 	mappings, err := v.src.GetSLORouteMappingsByDomain(ctx, clusterID, domain)
 	if err != nil {
 		sloLog.Error("获取路由映射失败", "domain", domain, "err", err)
-		return model.DomainSLOResponseV2{Domain: domain, TLS: true, Target: target, Status: statusUnknown}
+		return model.DomainSLOResponseV2{Domain: domain, TLS: true, Target: resolveTarget(a.targets, domain), Status: statusUnknown}
 	}
 	groups := make(map[string][]*model.SLORouteMapping)
 	for _, m := range mappings {
@@ -107,7 +116,7 @@ func (v view) assessMappedDomain(ctx context.Context, clusterID, domain string, 
 	if len(mappings) > 0 {
 		tls = mappings[0].TLS
 	}
-	return assessDomain(domain, tls, services, target, otel, windows)
+	return a.judge(domain, tls, services)
 }
 
 // assessDomain 一个入口按目标窗口判：每个后端的读数、状态、预算，入口合起来的读数、预算，入口的状态取后端里最差的

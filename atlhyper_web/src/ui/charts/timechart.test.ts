@@ -108,3 +108,20 @@ describe("横轴照所看的那一段时间画", () => {
     expect(timeChartGeometry(few, 640, 200)!.xTicks[0].t).toBe(at - 10_000);
   });
 });
+
+describe("隔了太久的两点不连", () => {
+  const DAY = 86400_000;
+  const pts = [0, 1, 2, 10, 11].map((d) => ({ t: d * DAY, v: 50 }));
+  it("给了最多隔多久：断成两段，面积也各是各的；不给时照旧连着", () => {
+    const g = timeChartGeometry(pts, 400, 170, 100, undefined, [], undefined, "decimal", undefined, 1.5 * DAY)!;
+    expect(g.line.match(/M/g)).toHaveLength(2);
+    expect(g.area.match(/Z/g)).toHaveLength(2);
+    const whole = timeChartGeometry(pts, 400, 170, 100)!;
+    expect(whole.line.match(/M/g)).toHaveLength(1);
+    expect(whole.area.match(/Z/g)).toHaveLength(1);
+  });
+  it("单独一点（前后都隔着）也画得出来", () => {
+    const g = timeChartGeometry([...pts, { t: 20 * DAY, v: 80 }], 400, 170, 100, undefined, [], undefined, "decimal", undefined, 1.5 * DAY)!;
+    expect(g.line.split("M").filter(Boolean).map((run) => run.split("L").length)).toEqual([3, 2, 2]);
+  });
+});

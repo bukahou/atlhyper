@@ -21,7 +21,7 @@ import { ago, shortDateTime } from "@/ui/format/time";
 import { clusterClockText, silentServicesText } from "./fresh-text";
 import { intakeLines } from "./intake-text";
 import { useNow } from "@/ui/hooks/useNow";
-import { customRangeValue, startsBeforeEarliest, uiRangeStore, uiRangeWindow, useUiRangeValue } from "@/ui/hooks/useUiRange";
+import { customRangeValue, startsBeforeEarliest, uiRangeStore, uiRangeWindow } from "@/ui/hooks/useUiRange";
 import { useUiTheme } from "@/ui/theme";
 import { Dot, Seg, UiLink } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
@@ -30,6 +30,7 @@ import { Locked } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useDeliveryTitle } from "@/ui/settings/delivery-title";
+import { useShownRange } from "./useShownRange";
 
 type PopProps = { anchor: HTMLElement | null; onClose: () => void };
 
@@ -136,7 +137,7 @@ const toLocalInput = (d: Date) => {
 export function RangePop({ anchor, onClose }: PopProps) {
   const { t } = useI18n();
   const s = t.ui.pops;
-  const [range] = useUiRangeValue();
+  const { range, longest } = useShownRange();
   // 打开时先填顶栏现在的时间窗
   const [to, setTo] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[1])));
   const [from, setFrom] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[0])));
@@ -146,13 +147,16 @@ export function RangePop({ anchor, onClose }: PopProps) {
     setFrom(toLocalInput(new Date(a - days * 86400_000)));
     setTo(toLocalInput(new Date(b - days * 86400_000)));
   };
-  const valid = from !== "" && to !== "" && new Date(from) < new Date(to);
-  // 开始早于最早的数据（后端给）：说清楚前面一截会是空的
+  // 历史最长给 1 年（顶栏最长的那一档）
+  const [yearFrom, yearTo] = uiRangeWindow({ kind: "preset", preset: "1y" }, 0);
+  const tooLong = Date.parse(to) - Date.parse(from) > yearTo - yearFrom;
+  const valid = from !== "" && to !== "" && new Date(from) < new Date(to) && !tooLong;
+  // 开始早于最早的数据（后端给）：说清楚前面一截会是空的；看得了更早的页由图自己写从哪一刻起有数
   const { clusterId } = useCurrentCluster();
   const now = useNow(60_000);
   const freshness = useQuery(signalFreshnessQuery(clusterId)).data;
   const earliestAt = freshness?.earliestAt;
-  const beforeEarliest = valid && startsBeforeEarliest({ kind: "custom", from: new Date(from).toISOString(), to: new Date(to).toISOString() }, earliestAt, now.getTime());
+  const beforeEarliest = valid && !(longest && freshness?.earliestReason === "expired") && startsBeforeEarliest({ kind: "custom", from: new Date(from).toISOString(), to: new Date(to).toISOString() }, earliestAt, now.getTime());
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.rangeTitle}</h3>
@@ -164,6 +168,7 @@ export function RangePop({ anchor, onClose }: PopProps) {
         <button type="button" className="chip" onClick={() => shift(1)}>{s.rangeYesterday}</button>
         <button type="button" className="chip" onClick={() => shift(7)}>{s.rangeLastWeek}</button>
       </div>
+      {tooLong && <p className="xs mut2">{s.rangeTooLong}</p>}
       {beforeEarliest && earliestAt && <p className="xs mut2">{fill(s.rangeBeforeEarliest[freshness.earliestReason] ?? "", { time: shortDateTime(earliestAt, now) })}</p>}
       <button
         type="button"
