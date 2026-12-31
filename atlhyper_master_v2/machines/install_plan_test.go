@@ -180,6 +180,19 @@ echo "$(sed -n 's/^ATLHYPER_UPDATES=//p' "$work/settings/agent.env") $(ls "$work
 	}
 }
 
+// 主控说的「收什么」写进设置里的只有指纹：多写几行、写别的字，都带不进那个服务的环境变量
+func TestInstallScript_PlanCannotAddSettings(t *testing.T) {
+	root := t.TempDir()
+	const plan = "revision=ab12\nrevision=cd\\nATLHYPER_NAMED_FILES=/tmp/x\nrevision=ATLHYPER_NAMED_FILES=/tmp/x\nlogs=off\n"
+	if err := os.WriteFile(filepath.Join(root, "plan"), []byte(plan), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	said := runPart(t, string(InstallScript()), "SETTINGS="+root+"\nwork=$(mktemp -d "+root+"/work.XXXX)\ncp "+root+"/plan \"$work/plan\"\n: >\"$work/named-files\"\ndocker_address() { :; }\ngranted='' to=x token=y updates=ready\nwrite_settings\ncat \"$work/settings/agent.env\"\n")
+	if want := "ATLHYPER_GRANTED_FOR=ab12\nATLHYPER_GRANTED=\nATLHYPER_UPDATES=ready\n"; said != want {
+		t.Errorf("写成了\n%s要\n%s", said, want)
+	}
+}
+
 func between(t *testing.T, text, start, end string) string {
 	t.Helper()
 	_, rest, ok := strings.Cut(text, start)

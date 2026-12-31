@@ -2,7 +2,9 @@ package machines
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -32,6 +34,14 @@ func TestInstallScript_Shape(t *testing.T) {
 		if strings.Contains(line, "curl ") && strings.Contains(line, "$token") {
 			t.Errorf("第 %d 行把令牌写在命令行上，同一台机器上的人都看得到", i+1)
 		}
+	}
+	file := filepath.Join(t.TempDir(), "script.sh") // --help 说的正好是开头那一段：不少最后一句，不带出下面的代码
+	if err := os.WriteFile(file, InstallScript(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	help, err := exec.Command("sh", file, "--help").Output()
+	if err != nil || !strings.HasPrefix(string(help), "Installs the AtlHyper Agent on this machine.") || !strings.Contains(string(help), machine.RerunCommand+"\n") || !strings.HasSuffix(string(help), " near the end.\n") {
+		t.Errorf("--help：%v\n%s", err, help)
 	}
 	for _, shell := range []string{"sh", "bash"} {
 		cmd := exec.Command(shell, "-n")

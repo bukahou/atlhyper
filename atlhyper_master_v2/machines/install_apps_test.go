@@ -115,6 +115,14 @@ func TestInstallScript_UsesTheLatest(t *testing.T) {
 	}
 }
 
+// 装着的程序核对过才跑的那一份（atlhyper_agent/reinstall 给它 ATLHYPER_SCRIPT），不再去主控要一份来换
+func TestInstallScript_CheckedOneIsNotExchanged(t *testing.T) {
+	said := runPart(t, "#!/bin/sh\nATLHYPER_SCRIPT=atlhyper-machine.sh\n"+string(InstallScript()), "work="+t.TempDir()+" to=http://192.0.2.10\nask() { echo 去要了; exit 9; }\n(use_latest_script --update; echo 就用这一份)\necho \"叫 $script\"\n")
+	if said != "就用这一份\n叫 atlhyper-machine.sh\n" {
+		t.Errorf("%s", said)
+	}
+}
+
 // 早先那几个服务停下、拿掉，存着没送完的留在原处；别人的一个都不碰
 func TestInstallScript_ReplacesOldServices(t *testing.T) {
 	units := t.TempDir()

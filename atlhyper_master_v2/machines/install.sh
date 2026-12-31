@@ -3,9 +3,10 @@
 # was chosen in the web UI of logs, containers and what the applications on it report.
 #
 #   install:                                    sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_...
-#   update, with the address and token it has:  sudo sh atlhyper-machine.sh --update
+#   run it again, checked, once it is there:    sudo /opt/atlhyper-machine/bin/atlhyper-agent update
+#   the same without the check:                 sudo sh atlhyper-machine.sh --update
 #   remove everything again:                    sudo sh atlhyper-machine.sh --remove
-#   without updates from the web UI:            add --no-remote-updates to one of the first two; --remote-updates allows them again
+#   without updates from the web UI:            add --no-remote-updates to one of the first three; --remote-updates allows them again
 #
 # The Agent is one program, run as one systemd service under a user of its own. It is downloaded from AtlHyper, from the address
 # above. It asks AtlHyper once a minute what to collect, sends everything there, and keeps on disk what cannot be sent. Nothing is
@@ -21,8 +22,11 @@
 # That service cannot replace its own program. When an administrator updates the machine in the web UI, it downloads the newer
 # program, and a second service, which is root and otherwise not running, puts it in place. That one trusts nobody but the signature:
 # it takes no commands and no addresses, only a newer program that the AtlHyper project has signed, and goes back to the one before
-# when the new one does not work. AtlHyper cannot make this machine run anything else, whoever controls it. The exception is this
-# script itself: it comes from AtlHyper and runs as root, so whoever controls AtlHyper while you run it controls this machine.
+# when the new one does not work. AtlHyper cannot make this machine run anything else, whoever controls it.
+#
+# This script comes from AtlHyper as well, and runs as root. "atlhyper-agent update" gets it, checks the signature of the AtlHyper
+# project, and runs it only when that is right. Downloading it yourself, as the first time, checks nothing: whoever controls AtlHyper
+# at that moment controls this machine.
 #
 # A small command, atlhyper-run, notes the runs of scripts started by cron. Everything is in the places below, under names of its
 # own: a node_exporter or a Collector that is on this machine already is neither used nor touched, not when removing either.
@@ -73,7 +77,7 @@ fail() {
   exit 1
 }
 
-usage() { sed -n '2,31s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '2,35s/^# \{0,1\}//p' "$0"; }
 
 parse_arguments() {
   while [ $# -gt 0 ]; do
@@ -298,7 +302,7 @@ write_settings() {
   mkdir -p "$work/settings"
   (umask 077; printf 'ATLHYPER_TO=%s\nATLHYPER_TOKEN=%s\n' "$to" "$token" >"$work/settings/connection.env")
   {
-    say "ATLHYPER_GRANTED_FOR=$(plan revision)"
+    say "ATLHYPER_GRANTED_FOR=$(plan revision | head -n 1 | tr -dc 0-9a-f)" # AtlHyper says it: nothing but a fingerprint gets in here
     say "ATLHYPER_GRANTED=$granted"
     say "ATLHYPER_UPDATES=$updates"
     port_before APPS_HTTP_PORT
@@ -499,7 +503,7 @@ say_what_is_collected() {
       denied) say "Not allowed to read $file. $OTHERS_READ" ;;
     esac
   done
-  if [ "$updates" = off ]; then say "Updates from the web UI are turned off on this machine: run this script with --update to update it."; fi
+  if [ "$updates" = off ]; then say "Updates from the web UI are turned off on this machine: to update it, run this again."; fi
   say_where_applications_send
 }
 
