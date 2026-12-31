@@ -2,7 +2,7 @@
 
 /**
  * 一台机器的几张叠加面积图：CPU 用在哪、内存、网络收发、磁盘读写、温度、内存压力、系统盘用了多少。集群里的节点与不在 K8s 里的机器同一套，
- * 历史由各自的页取了给进来，时间范围跟着顶栏。指着哪一刻，几张图与标题里的数一起看那一刻；这一段没有数的不占一格。
+ * 历史由各自的页取了给进来，时间范围跟着这一页的。指着哪一刻，几张图与标题里的数一起看那一刻；这一段没有数的不占一格。
  */
 import { useMemo } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { AreaChart } from "@/ui/charts/AreaChart";
 import { valueAt } from "@/ui/charts/area";
 import { useMoment } from "@/ui/charts/shared-moment";
 import { fill } from "@/ui/format/template";
-import { useUiRange, useUiRangeSpan, type UiRange } from "@/ui/hooks/useUiRange";
+import { usePageRangeSpan } from "@/ui/hooks/usePageRange";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
@@ -22,20 +22,6 @@ import { chartSeries, type ChartKey, type ChartSeries } from "./chart-series";
 import type { NodeGauges } from "./gauge-text";
 import { Tile, Tiles } from "./Tile";
 import { bitsRate, bytesRate, celsius, figureText, percent, type Figure } from "./units";
-
-const PRESET_HOURS = { "15m": 1, "1h": 1, "24h": 24, "7d": 168 } as const;
-
-/** 顶栏的时间范围 → 历史接口的小时数（自定义范围按跨度取整，最多 7 天） */
-export function rangeHours(range: UiRange): number {
-  if (range.kind === "preset") return PRESET_HOURS[range.preset];
-  const hours = Math.ceil((Date.parse(range.to) - Date.parse(range.from)) / 3_600_000);
-  return Math.min(Math.max(hours, 1), 168);
-}
-
-export function useRangeHours(): number {
-  const [range] = useUiRange();
-  return rangeHours(range);
-}
 
 /** 一段历史：各条曲线、网卡断开过的时刻 */
 export interface NodeHistory {
@@ -76,7 +62,7 @@ export function MachineCharts({ history, baselines, absent, lacks = [] }: { hist
 function ChartTile({ chart: c, drops, note }: { chart: ChartSeries; drops: NicDropMark[]; note: string }) {
   const { t } = useI18n();
   const s = t.ui.infra.node.charts;
-  const span = useUiRangeSpan();
+  const span = usePageRangeSpan();
   const { at } = useMoment();
   const { format, ...axis } = DRAW[c.key];
   const say = (points: ChartSeries["total"]) => {

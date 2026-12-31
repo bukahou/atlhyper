@@ -16945,7 +16945,11 @@ export interface operations {
     getMachineHistory: {
         parameters: {
             query?: {
+                /** @description 看最近几小时，不给 = 24；写了 start 与 end 时不看它 */
                 hours?: number;
+                /** @description 与 end 一起给，RFC 3339；最多 8 天 */
+                start?: string;
+                end?: string;
             };
             header?: never;
             path: {
@@ -16962,6 +16966,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NMNodeMetricsHistoryResponse"];
+                };
+            };
+            /** @description 起止写得不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 没有这台机器 */
@@ -25562,8 +25575,11 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
-                /** @description 不给 = 24 */
+                /** @description 不给 = 24；写了 start 与 end 时不看它 */
                 hours?: number;
+                /** @description 与 end 一起给，RFC 3339；最多 8 天 */
+                start?: string;
+                end?: string;
             };
             header?: never;
             path: {

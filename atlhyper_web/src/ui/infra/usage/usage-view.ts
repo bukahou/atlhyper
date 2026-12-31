@@ -1,19 +1,15 @@
 /** 谁在用 → 页面上画什么（纯函数）：指着的那一刻是第几格、那一格的排行、每一行叫什么。谁先谁后、各是多少都由后端给 */
-import type { MachinePrograms, ProgramsSpan } from "@/api/machines";
+import type { MachinePrograms } from "@/api/machines";
 import { formatBytes } from "@/lib/format";
 import type { Translations } from "@/types/i18n";
 import type { AreaLayer } from "@/ui/charts/AreaChart";
 import { fill } from "@/ui/format/template";
-import type { UiRange } from "@/ui/hooks/useUiRange";
 import { bytesRate, figureText } from "../units";
 
 export type UsageList = MachinePrograms["lists"][number];
 export type UsageRow = UsageList["rows"][number];
 export type UsageResource = UsageList["resource"];
 type Texts = Translations["ui"]["whoUses"];
-
-/** 与上面几张图看同一段：固定的几档是最近几小时，自己选的一段写明起止 */
-export const programsSpan = (range: UiRange, hours: number): ProgramsSpan => (range.kind === "custom" ? { start: range.from, end: range.to } : { hours });
 
 /** 看哪里：某一格；整段的平均；指着的那一刻没有数 */
 export type Spot = number | "whole" | "none";

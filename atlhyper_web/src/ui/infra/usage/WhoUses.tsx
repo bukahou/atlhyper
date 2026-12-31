@@ -13,7 +13,7 @@ import { AreaChart } from "@/ui/charts/AreaChart";
 import { useMoment } from "@/ui/charts/shared-moment";
 import { fill } from "@/ui/format/template";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
-import { useUiRange, useUiRangeSpan } from "@/ui/hooks/useUiRange";
+import { usePageRange, usePageRangeSpan } from "@/ui/hooks/usePageRange";
 import { paths } from "@/ui/paths";
 import { Btn, Seg } from "@/ui/primitives/basic";
 import { PlainLine } from "@/ui/primitives/FoldCard";
@@ -49,7 +49,7 @@ function Usage({ data }: { data: MachinePrograms }) {
   const { t } = useI18n();
   const s = t.ui.whoUses;
   const { at, hold } = useMoment();
-  const [range] = useUiRange();
+  const { range } = usePageRange();
   const [part, setPart] = useState<DiskPart>("disk");
   const [shown, setShown] = useState<Shown>("cpu");
   const listOf = (resource: UsageResource) => data.lists.find((l) => l.resource === resource);
@@ -89,7 +89,7 @@ function Usage({ data }: { data: MachinePrograms }) {
 function UsageStack({ list, shown, shows, onShow }: { list: UsageList; shown: Shown; shows: Shown[]; onShow: (key: Shown) => void }) {
   const { t } = useI18n();
   const s = t.ui.whoUses;
-  const span = useUiRangeSpan();
+  const span = usePageRangeSpan();
   const layers = useMemo(() => stackLayers(list), [list]);
   return (
     <Tile className="plot use-stack" title={s.each[list.resource]} aside={shows.length > 1 && <Seg label={s.parts.label} value={shown} onChange={onShow} options={shows.map((value) => ({ value, label: s.shows[value] }))} />}>

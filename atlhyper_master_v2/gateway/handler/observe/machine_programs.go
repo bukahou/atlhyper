@@ -34,22 +34,21 @@ func (h *NodeMetricsHandler) MachinePrograms(w http.ResponseWriter, r *http.Requ
 
 // programs 看最近 hours 小时（不写是 1），或写明的 start 到 end
 func (h *NodeMetricsHandler) programs(w http.ResponseWriter, r *http.Request, clusterID, host string, mac bool) {
-	minutes := windowHoursParamMinutes(r, "hours", 1)
-	params := command.QueryMetricsParams{SubAction: command.MetricsProgramUsage, NodeName: host,
-		StartTime: r.URL.Query().Get("start"), EndTime: r.URL.Query().Get("end")}
-	if params.StartTime == "" && params.EndTime == "" {
-		params.Since = (time.Duration(minutes) * time.Minute).String()
-	}
-	start, end := params.Range(time.Now(), time.Hour)
-	if end.Sub(start) > command.MaxCapacitySince {
-		writeInvalidQuery(w, "最多看 8 天")
+	span, ok := requestedSpan(w, r, 1)
+	if !ok {
 		return
+	}
+	start, end, params := span.start, span.end, command.QueryMetricsParams{SubAction: command.MetricsProgramUsage, NodeName: host}
+	if span.fixed {
+		params.StartTime, params.EndTime = start.Format(time.RFC3339), end.Format(time.RFC3339)
+	} else {
+		params.Since = end.Sub(start).String()
 	}
 	if mac {
 		handler.WriteJSON(w, http.StatusOK, model.MachineProgramsOf(nil, model.ProgramsNotOnMac, start, end))
 		return
 	}
-	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryMetrics, params, cacheTTLForMinutes(int(end.Sub(start).Minutes())))
+	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryMetrics, params, cacheTTLForMinutes(span.minutes()))
 	var refused *agentQueryError
 	if errors.As(err, &refused) && refused.code == command.CodeInvalidParams { // 参数在这边核对过：是它还不认得这种查询
 		handler.WriteJSON(w, http.StatusOK, model.MachineProgramsOf(nil, model.ProgramsStationOld, start, end))

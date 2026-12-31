@@ -27,21 +27,19 @@ export interface NicDropMark {
   times: number;
 }
 
-/**
- * 获取节点历史数据
- * @param clusterId 集群 ID
- * @param nodeName 节点名称
- * @param hours 时间范围（小时），默认 24
- */
+/** 看哪一段：最近几小时，或从什么时候到什么时候（RFC 3339，最多 8 天） */
+export type ChartSpan = { hours: number } | { start: string; end: string };
+
+/** GET /api/v2/node-metrics/{name}/history */
 export async function getNodeMetricsHistory(
   clusterId: string,
   nodeName: string,
-  hours: number = 24,
+  span: ChartSpan,
   signal?: AbortSignal,
 ): Promise<NodeMetricsHistoryResult> {
   const response = await get<{ nodeName: string; start: string; end: string; data: Record<string, Point[]>; nicDrops: NicDropMark[] }>(
     `/api/v2/node-metrics/${encodeURIComponent(nodeName)}/history`,
-    { cluster_id: clusterId, hours },
+    { cluster_id: clusterId, ...span },
     signal,
   );
 

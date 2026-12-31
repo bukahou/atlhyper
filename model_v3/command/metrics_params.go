@@ -100,7 +100,7 @@ func (p QueryMetricsParams) Validate() error {
 	if len(p.Namespace) > maxNamespaceLength {
 		return fmt.Errorf("namespace 不超过 %d 个字符", maxNamespaceLength)
 	}
-	return TimeWindow{Since: p.Since, StartTime: p.StartTime, EndTime: p.EndTime}.validate()
+	return TimeWindow{Since: p.Since, StartTime: p.StartTime, EndTime: p.EndTime}.Validate()
 }
 
 // volume_series 的上限：最多几个 PVC、几格（7 天按 5 分钟是 2016 格）

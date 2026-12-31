@@ -125,7 +125,7 @@ func (p QueryTracesParams) Validate() error {
 	if !traceSorts[p.Sort] {
 		return fmt.Errorf("未知的 sort: %q", p.Sort)
 	}
-	if err := p.TimeWindow.validate(); err != nil {
+	if err := p.TimeWindow.Validate(); err != nil {
 		return err
 	}
 	if err := p.validateOperation(action); err != nil {

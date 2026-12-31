@@ -89,6 +89,26 @@ test("节点：Pod 合成一行，另有不在 Pod 里的；Agent 旧时说升�
   await expect(page.locator("main .fold-ln", { hasText: s.title })).toContainText(s.states.agent_old_node);
 });
 
+test("地址带着一段时间：图与谁在用都只问那一段，写整段的平均；顶上写着是哪一段，回得到现在", async ({ page, app, t }) => {
+  const s = t.ui.whoUses;
+  const asked: URLSearchParams[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (/\/api\/.*\/(history|programs)$/.test(url.pathname)) asked.push(url.searchParams);
+  });
+  const [from, to] = [new Date(Date.now() - 30 * 3600_000).toISOString(), new Date(Date.now() - 29 * 3600_000).toISOString()];
+  for (const [href, back] of [[paths.node("node-2", { from, to }), paths.node("node-2")], [paths.machine("backup-01", { from, to }), paths.machine("backup-01")]]) {
+    asked.length = 0;
+    await app.open(href);
+    await expect(block(page).locator(".use-hd span")).toHaveText(s.average);
+    expect(asked.map((q) => [q.get("start"), q.get("end"), q.get("hours")])).toEqual([[from, to, null], [from, to, null]]);
+    await expect(page.locator(".gauges .ga-sl")).toHaveCount(0); // 仪表写的是现在，里面不画过去的
+    await page.getByRole("link", { name: t.ui.time.fixedRangeBack }).click();
+    await expect(page).toHaveURL(new RegExp(`${back}$`));
+    await expect(block(page).locator(".use-hd span")).toHaveText(s.now);
+  }
+});
+
 test.describe("没有登录", () => {
   test.use({ viewer: "guest" });
   test("给锁，不去问，页面上没有程序名", async ({ page, app, t }) => {

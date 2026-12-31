@@ -152,7 +152,8 @@ func (w TimeWindow) Range(now time.Time, def time.Duration) (from, to time.Time)
 	return now.Add(-w.SinceOr(def)), now
 }
 
-func (w TimeWindow) validate() error {
+// Validate 起止成对、格式对、起早于止
+func (w TimeWindow) Validate() error {
 	if w.Since != "" {
 		if _, err := ParseSince(w.Since); err != nil {
 			return err

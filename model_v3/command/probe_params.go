@@ -74,7 +74,7 @@ func (p QueryProbesParams) Validate() error {
 	if p.Attempts < 0 || p.Attempts > MaxProbeAttempts {
 		return fmt.Errorf("attempts 须在 0–%d 之间", MaxProbeAttempts)
 	}
-	if err := p.TimeWindow.validate(); err != nil {
+	if err := p.TimeWindow.Validate(); err != nil {
 		return err
 	}
 	if p.SinceOr(0) > MaxProbeSince {

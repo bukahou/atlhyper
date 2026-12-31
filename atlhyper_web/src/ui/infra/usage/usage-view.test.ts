@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { whoUsesZh } from "@/i18n/locales/ui-who-uses-zh";
-import { amount, lastIsNow, programsSpan, ranking, rowName, spotAt, stackLayers, type UsageList, type UsageRow } from "./usage-view";
+import { amount, lastIsNow, ranking, rowName, spotAt, stackLayers, type UsageList, type UsageRow } from "./usage-view";
 
 const row = (kind: UsageRow["kind"], name: string, points: number[], over: Partial<UsageRow> = {}): UsageRow => ({ kind, name, inside: "", color: 1, value: 0, peak: 0, share: 0, points, ...over });
 const list: UsageList = {
@@ -31,9 +31,8 @@ describe("谁在用", () => {
     expect([...list.rows, row("pods", "", []), row("session", "", []), row("container", "shop-web", [])].map(say)).toEqual(["backup.py · 在 cron 里", "shop · 服务", "其他", "所有的 Pod", "登录后跑的其他程序", "shop-web · 容器"]);
   });
 
-  it("各样怎么写；看哪一段；叠加图一行一层、颜色照后端给的", () => {
+  it("各样怎么写；叠加图一行一层、颜色照后端给的", () => {
     expect([amount("cpu", 4.21), amount("cpu", 61.7), amount("memory", 412 * 1024 ** 2), amount("write", 64 * 1024 ** 2)]).toEqual(["4.2%", "62%", "412 MiB", "64 MiB/s"]);
-    expect([programsSpan({ kind: "preset", preset: "24h" }, 24), programsSpan({ kind: "custom", from: "a", to: "b" }, 3)]).toEqual([{ hours: 24 }, { start: "a", end: "b" }]);
     expect(stackLayers(list).map((l) => [l.className, l.points.map((p) => p.v)])).toEqual([["hue1", [30, 0]], ["hue1", [5, 21]], ["hue0", [5, 0]]]);
   });
 });

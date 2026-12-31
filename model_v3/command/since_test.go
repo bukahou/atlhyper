@@ -20,7 +20,7 @@ func TestParseSince(t *testing.T) {
 			t.Errorf("%q 应报错", in)
 		}
 	}
-	if err := (TimeWindow{Since: "7d"}).validate(); err != nil {
+	if err := (TimeWindow{Since: "7d"}).Validate(); err != nil {
 		t.Errorf("TimeWindow 应认 7d：%v", err)
 	}
 	if got := (TimeWindow{Since: "7d"}).SinceOr(time.Minute); got != 7*24*time.Hour {

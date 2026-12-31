@@ -433,13 +433,21 @@ func sameHistory(t *testing.T, repo repository.MetricsQueryRepository) {
 	t.Helper()
 	checkPrograms(t, repo)
 	var got [2]map[string][]metrics.Point
+	to := time.Now()
+	from := to.Add(-time.Hour)
 	for i, name := range []string{machineOnce, machineTwice} {
 		var err error
-		if got[i], err = repo.GetNodeMetricsHistory(context.Background(), machine.HostID(name), time.Hour); err != nil {
+		if got[i], err = repo.GetNodeMetricsHistory(context.Background(), machine.HostID(name), from, to); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if len(got[0]["cpu"]) < 3 || !reflect.DeepEqual(got[0], got[1]) {
-		t.Errorf("曲线：\n%+v\n%+v", got[0], got[1])
+		t.Fatalf("曲线：\n%+v\n%+v", got[0], got[1])
+	}
+	// 写明起止的一段：后面的不带进来
+	cut := got[0]["cpu"][1].Timestamp
+	early, err := repo.GetNodeMetricsHistory(context.Background(), machine.HostID(machineOnce), from, cut)
+	if err != nil || len(early["cpu"]) != 1 || !early["cpu"][0].Timestamp.Equal(got[0]["cpu"][0].Timestamp) {
+		t.Errorf("只看到 %s 为止：%+v（%v）", cut, early["cpu"], err)
 	}
 }

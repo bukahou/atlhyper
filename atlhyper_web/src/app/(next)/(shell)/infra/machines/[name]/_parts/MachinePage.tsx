@@ -13,18 +13,19 @@ import { machineProgramsQuery } from "@/queries/machine-programs";
 import { machineHistoryQuery, machineQuery, machinesQuery } from "@/queries/machines";
 import { fill } from "@/ui/format/template";
 import { SharedMoment } from "@/ui/charts/shared-moment";
-import { useUiRange } from "@/ui/hooks/useUiRange";
+import { usePageRange } from "@/ui/hooks/usePageRange";
 import { toPoints } from "@/ui/infra/chart-series";
-import { MachineCharts, rangeHours } from "@/ui/infra/MachineCharts";
+import { chartSpan } from "@/ui/infra/chart-span";
+import { MachineCharts } from "@/ui/infra/MachineCharts";
 import { MachineDisks } from "@/ui/infra/MachineDisks";
 import { MachineGauges } from "@/ui/infra/MachineGauges";
-import { programsSpan } from "@/ui/infra/usage/usage-view";
 import { WhoUses } from "@/ui/infra/usage/WhoUses";
 import { unreadTexts } from "@/ui/machines/collect-text";
 import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
+import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { CollectNotes } from "./CollectNotes";
 import { ContainersCard } from "./ContainersCard";
@@ -48,11 +49,12 @@ export function MachinePage() {
   const list = useQuery(machinesQuery(clusterId));
   const listed = list.data?.machines.find((m) => m.name === name);
   const id = listed?.id ?? "";
-  const [range] = useUiRange();
-  const hours = rangeHours(range);
+  const { range, fixed } = usePageRange();
+  const span = chartSpan(range);
+  const now = range.kind === "preset"; // 仪表写的是现在：看过去的一段时，里面不画那一段的小曲线
   const detail = useQuery(machineQuery(id));
-  const history = useQuery(machineHistoryQuery(id, hours));
-  const programs = useQuery(machineProgramsQuery(id, programsSpan(range, hours), useCan()("programs.read")));
+  const history = useQuery(machineHistoryQuery(id, span));
+  const programs = useQuery(machineProgramsQuery(id, span, useCan()("programs.read")));
 
   if (!listed) {
     return (
@@ -73,11 +75,12 @@ export function MachinePage() {
   const empty = detail.data && emptyParts(detail.data);
   return (
     <main className="content">
+      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.machine(name)} />}
       <MachineHeader machine={machine} clusterId={clusterId} onRemoved={() => router.push(paths.infra())} />
       <MachineLine machine={machine} intake={list.data?.intake ?? "ready"} detail={detail.data} />
       <CollectNotes machine={machine} list={list.data} drop={detail.data?.logDrop} />
       <ProgramNotes machine={machine} list={list.data} />
-      {detail.data?.gauges && <MachineGauges gauges={detail.data.gauges} points={(key) => toPoints(history.data?.series[key])} nic={detail.data.node?.nic} />}
+      {detail.data?.gauges && <MachineGauges gauges={detail.data.gauges} points={(key) => (now ? toPoints(history.data?.series[key]) : [])} nic={detail.data.node?.nic} />}
       <MachineDisks volumes={detail.data?.node?.volumes} />
       <SharedMoment hold>
         <MachineCharts history={history} absent={detail.data?.gauges?.absent} lacks={machine.lacks.measures} />

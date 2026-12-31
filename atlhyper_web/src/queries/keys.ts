@@ -150,8 +150,8 @@ export const metricsKeys = {
   snapshot: (clusterId: string) => ["metrics", "snapshot", { clusterId }] as const,
   platform: (clusterId: string) => ["metrics", "platform", { clusterId }] as const,
   /** 节点与小时数进键：每个「节点 + 时间范围」各自缓存 */
-  nodeHistory: (clusterId: string, nodeName: string, hours: number) =>
-    ["metrics", "node-history", { clusterId, nodeName, hours }] as const,
+  nodeHistory: (clusterId: string, nodeName: string, span: object) =>
+    ["metrics", "node-history", { clusterId, nodeName, ...span }] as const,
 };
 
 export const logsKeys = {

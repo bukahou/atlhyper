@@ -30,7 +30,7 @@ export const machineKeys = {
   list: (clusterId: string) => ["machines", "list", { clusterId }] as const,
   detail: (id: string) => ["machines", "detail", id] as const,
   programs: (id: string, span: object) => ["machines", "programs", { id, ...span }] as const,
-  history: (id: string, hours: number) => ["machines", "history", { id, hours }] as const,
+  history: (id: string, span: object) => ["machines", "history", { id, ...span }] as const,
   logs: (id: string, filter: object) => ["machines", "logs", { id, filter }] as const,
   errorLogs: (id: string) => ["machines", "errorLogs", id] as const,
 };

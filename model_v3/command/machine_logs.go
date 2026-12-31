@@ -58,7 +58,7 @@ func (p QueryMachineLogsParams) Validate() error {
 	if p.Offset < 0 || p.Offset+p.Limit > MaxLogRows {
 		return fmt.Errorf("最多往前翻到第 %d 条（offset + limit），收到 %d + %d", MaxLogRows, p.Offset, p.Limit)
 	}
-	return p.TimeWindow.validate()
+	return p.TimeWindow.Validate()
 }
 
 // MachineLogs query_machine_logs 的结果
