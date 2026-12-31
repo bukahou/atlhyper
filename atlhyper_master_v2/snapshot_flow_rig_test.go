@@ -25,6 +25,7 @@ import (
 	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -112,6 +113,7 @@ type flowMaster struct {
 	clocks     *clockdiff.Memory
 	nodeAgents *nodeagents.Memory
 	conditions *alertcond.Service      // 没接时为 nil
+	capacity   *capacity.Service       // 同上
 	releases   *releasecompare.Watcher // 只有要看发布之后的情形才接
 	detectors  *detector.SwitchService
 	stopped    bool
@@ -222,6 +224,10 @@ func (r *flowRig) assemble() {
 		m.conditions.SetProbes(probeSvc)
 		m.conditions.SetExpected(m.engine)
 		m.conditions.SetDetectors(detectors, m.store)
+		if disks, ok := r.probed.(dailyDisks); ok && disks.hasDataDisks() { // 假集群给得出各块盘每天的用量
+			m.capacity = capacity.NewCapacityService(db.CapacityResult, dailyDiskRunner{disks}, m.store, m.store, nil, nil, capacity.Config{Params: model.DefaultCapacityParams(), RefreshEvery: 10 * time.Minute})
+			m.conditions.SetDisks(m.capacity)
+		}
 	}
 	cmdOps := operations.NewCommandService(m.bus, db.Command, storePresence{store: m.store})
 	m.enricher = enricher.NewEnricher(db.AIOpsIncident, db.AIReport, &flowAI{rig: r})
@@ -266,6 +272,10 @@ func (r *flowRig) assemble() {
 	r.must(m.engine.Start(ctx))
 	m.enricher.ResumeAutoInvestigations(ctx)
 	time.Sleep(time.Second)
+	if m.capacity != nil {
+		m.capacity.Start()
+		time.Sleep(time.Second)
+	}
 	if m.conditions != nil {
 		r.must(m.conditions.Start())
 	}
@@ -340,6 +350,9 @@ func (r *flowRig) stop() {
 	m.workloads.Stop()
 	if m.conditions != nil {
 		m.conditions.Stop()
+	}
+	if m.capacity != nil {
+		m.capacity.Stop()
 	}
 	r.must(m.engine.Stop())
 	m.enricher.Stop()

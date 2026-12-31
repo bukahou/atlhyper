@@ -2,10 +2,10 @@ package wording
 
 // japanese 日文。叫法与页面的日文一致
 var japanese = Copy{
-	Language: Japanese, Memory: jaMemory, NoPods: jaNoPods, Clock: jaClock, NodeAgent: jaNodeAgent, Machine: jaMachine, Script: jaScript, MachineContainer: jaMachineContainer, Timed: jaTimed, Now: jaNow,
+	Language: Japanese, Memory: jaMemory, NoPods: jaNoPods, Clock: jaClock, NodeAgent: jaNodeAgent, Machine: jaMachine, Script: jaScript, MachineContainer: jaMachineContainer, Disk: jaDisk, Timed: jaTimed, Now: jaNow,
 	Words: Words{
 		EntityTypes: map[string]string{
-			"pod": "Pod", "node": "ノード", "machine": "マシン", "machine_script": "スクリプト", "machine_container": "コンテナ", "service": "サービス", "ingress": "入口",
+			"pod": "Pod", "node": "ノード", "machine": "マシン", "machine_script": "スクリプト", "machine_container": "コンテナ", "node_disk": "ディスク", "machine_disk": "ディスク", "service": "サービス", "ingress": "入口",
 			"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job", "cronjob": "CronJob",
 			"configmap": "ConfigMap", "secret": "Secret", "logs": "クラスター全体のエラーログ",
 			"host": "公開ドメイン", "database": "データベース", "external": "クラスター外のアドレス", "alert_condition": "アラート条件", "detector": "組み込み検知", "setting": "設定",
@@ -23,7 +23,7 @@ var japanese = Copy{
 			"InvalidImageName": "イメージ名が不正", "CreateContainerConfigError": "設定の誤り", "CreateContainerError": "コンテナを作成できない",
 			"RunContainerError": "コンテナを起動できない", "ContainerCannotRun": "コンテナを起動できない", "StartError": "起動エラー", "ContainerCreating": "作成中",
 			"PodInitializing": "初期化中", "Error": "エラーで終了", "Completed": "正常終了", "DeadlineExceeded": "期限超過で終了",
-			"Evicted": "退避された", "ContainerStatusUnknown": "状態不明", "Terminating": "Pod の削除中", "RecentCrash": "直前にクラッシュして再起動",
+			"Evicted": "退避された", "EvictedDisk": "退避された（ノードのディスク不足）", "EvictedMemory": "退避された（ノードのメモリ不足）", "EvictedPIDs": "退避された（ノードのプロセス数が上限）", "ContainerStatusUnknown": "状態不明", "Terminating": "Pod の削除中", "RecentCrash": "直前にクラッシュして再起動",
 			"NotReady": "準備できていない",
 		},
 		JobFailureReasons: map[string]string{

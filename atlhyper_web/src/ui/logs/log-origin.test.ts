@@ -4,7 +4,7 @@ import { getTranslations } from "@/i18n";
 import { noLogsFrom } from "./log-origin";
 
 const t = getTranslations("zh");
-const machine = (over: object) => ({ outdated: false, reads: [], docker: "ok", collect: { logs: "warning", docker: true, files: ["/var/log/a.log"], apps: false }, ...over }) as unknown as Machine;
+const machine = (over: object) => ({ outdated: false, lacks: { why: "", collect: [], measures: [] }, reads: [], docker: "ok", collect: { logs: "warning", docker: true, files: ["/var/log/a.log"], apps: false }, ...over }) as unknown as Machine;
 const web = { source: "container", origin: "shop-web" } as const;
 
 describe("只看一个来源、一条都没有时，分得开是哪一种", () => {
@@ -27,5 +27,10 @@ describe("只看一个来源、一条都没有时，分得开是哪一种", () =
     const unit = { source: "journal", origin: "backup.service" } as const;
     expect(noLogsFrom(machine({}), unit, t).text).toContain("只收警告以上");
     expect(noLogsFrom(machine({ collect: { logs: "off", docker: true, files: [], apps: false } }), unit, t).canAdd).toBe(true);
+  });
+
+  it("Mac 收不了系统日志：不叫人去改收什么", () => {
+    const none = noLogsFrom(machine({ lacks: { why: "mac", collect: ["logs", "docker"], measures: [] } }), { source: "journal", origin: "" }, t);
+    expect(none).toEqual({ text: "Mac 上收不了：系统日志", canAdd: false });
   });
 });

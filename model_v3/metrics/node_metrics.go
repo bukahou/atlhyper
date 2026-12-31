@@ -35,6 +35,9 @@ type NodeMetrics struct {
 	// OS 是哪个系统（如 Ubuntu 24.04.1 LTS）；只有不在 K8s 里的机器带，节点的看 K8s 报的
 	OS string `json:"os,omitempty"`
 
+	// AgentMemoryBytes 那台机器上的 Agent 自己用着多少内存；只有不在 K8s 里的机器带，旧版 Agent、旧版 Station 没有（为 0）
+	AgentMemoryBytes int64 `json:"agentMemoryBytes,omitempty"`
+
 	// 硬件健康（Phase 1a）。Hardware 为 nil 表示上报方（旧版 Agent）不采集，
 	// Master 判定时按「无数据」处理，不得视为正常。
 	HardwareProfile HardwareProfile `json:"hardwareProfile,omitempty"`
@@ -53,7 +56,14 @@ type NodeMetrics struct {
 	// 刚装好、刚接上的头一分钟就是这样。那几个字段是零值，⛔ 不当真的 0；同一类里的瞬时值（负载、磁盘占用）照常。
 	// 旧版 Station 不带
 	Pending []string `json:"pending,omitempty"`
+
+	// Platform 不是 Linux 的写是什么系统（machine.SystemMac）：那台机器上的 Agent 自己报的，由主控填。
+	// 上面有几样是 Linux 才有的（校时、熵、换页……），别的系统上是零值，⛔ 不当真的 0
+	Platform string `json:"-"`
 }
+
+// OnLinux 是 Linux 的：没有说是什么系统的都是
+func (m *NodeMetrics) OnLinux() bool { return m.Platform == "" }
 
 // 采集 section 键 —— Agent 声明失败与 Master 判定共用，禁止散写字符串。
 // （契约层纪律：底层替换致静默失效已发生三次，查询只认统一名）
@@ -241,7 +251,7 @@ type Summary struct {
 //
 // 主磁盘 = 根分区；没有根分区时取容量最大的已挂载分区。
 // 不取「最满的分区」：/boot/firmware 只有 512MB，用掉 37% 毫无意义，却会盖住真正的根分区。
-// 没有挂载点的块设备没有用量可言，不参与。全项目（Agent 的趋势点、Master 的判定、前端排序）只认这一份。
+// 没有挂载点的块设备没有用量可言，网络盘不是这台机器的，都不参与。全项目（Agent 的趋势点、Master 的判定、前端排序）只认这一份。
 func (m *NodeMetrics) PrimaryDiskIndex() int {
 	primary := -1
 	for i := range m.Disks {
@@ -249,7 +259,7 @@ func (m *NodeMetrics) PrimaryDiskIndex() int {
 		if d.MountPoint == "/" {
 			return i
 		}
-		if d.MountPoint != "" && (primary < 0 || d.TotalBytes > m.Disks[primary].TotalBytes) {
+		if d.Local() && (primary < 0 || d.TotalBytes > m.Disks[primary].TotalBytes) {
 			primary = i
 		}
 	}

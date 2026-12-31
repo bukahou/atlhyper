@@ -42,7 +42,7 @@ export const releaseCodesJa: typeof releaseCodesZh = {
   "watch.release_slower_usual": "{at} のリリース後に遅くなりました。P99 が {afterMs} に（普段は最大 {usualMs}）。アラートを出すほどではありません",
   "watch.release_gone": "{at} のリリース後にリクエストがほぼなくなりました。毎分 {beforePerMin} 件から {afterPerMin} 件に。新しい版がリクエストを受けられるか確認してください",
   "watch.release_errors": "{at} のリリース後にエラーが増えました。エラー率が {afterPct}% に（普段は最大 {usualPct}%）。アラートを出すほどではありません",
-  "brief.scope_but": "サービス {services} 件、公開ドメイン {hosts} 件、ノード {nodes} 台は、次の点を除いて普段どおりです。",
+  "brief.scope_but": "それ以外は普段どおりです（サービス {services} 件、公開ドメイン {hosts} 件、ノード {nodes} 台を監視中）。",
   "brief.release_slower": "{name} がリリース後に遅くなりました（下を参照）。",
   "brief.release_gone": "{name} でリリース後にリクエストがほぼなくなりました（下を参照）。",
   "brief.release_errors": "{name} でリリース後にエラーが増えました（下を参照）。",

@@ -42,7 +42,7 @@ export function ChangeRow({ row, now, showEntity = false, inTimeline = false, cl
     <div className={`chg${inTimeline ? " in-tl" : ""}${showEntity ? "" : " no-entity"}${row.after?.tone === "warn" ? " worse" : ""}`}>
       <button type="button" className="chg-ln" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {!inTimeline && <time>{clockOnly ? clockText(Date.parse(row.at), false) : shortDateTime(row.at, now)}</time>}
-        {showEntity && <b>{tiles.map((e) => <ObjectTile key={e.key} kind={e.kind} namespace={e.namespace} name={e.name} />)}{line.entity}</b>}
+        {showEntity && <b title={line.entity}>{tiles.map((e) => <ObjectTile key={e.key} kind={e.kind} namespace={e.namespace} name={e.name} />)}<EntityName row={row} label={line.entity} /></b>}
         <span className="chg-what">
           {line.title}
           {line.notes && <small className={row.release ? "chg-parts" : undefined}> · {line.notes}</small>}
@@ -72,6 +72,18 @@ export function ChangeRow({ row, now, showEntity = false, inTimeline = false, cl
         </div>
       )}
     </div>
+  );
+}
+
+/** 对象的名字：放不下时先省命名空间，名字留着 */
+function EntityName({ row, label }: { row: Row; label: string }) {
+  const { namespace, name } = row.items[0].entity;
+  if (row.release || !namespace || label !== `${namespace}/${name}`) return <span>{label}</span>;
+  return (
+    <>
+      <span className="ns">{namespace}/</span>
+      <span>{name}</span>
+    </>
   );
 }
 

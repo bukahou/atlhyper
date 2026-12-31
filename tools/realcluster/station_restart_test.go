@@ -19,10 +19,16 @@ func stationPod(t *testing.T) string {
 	return kubectl(t, "get", "pod", "--namespace", "atlhyper", "--selector", stationPods, "--output", "jsonpath={.items[0].metadata.name}")
 }
 
-// askStore 在 Station 自带的 ClickHouse 里查一个数
+// askStoreText 在 Station 自带的 ClickHouse 里查，原样给出它说的
+func askStoreText(t *testing.T, query string) string {
+	t.Helper()
+	return kubectl(t, "exec", "--namespace", "atlhyper", stationPod(t), "--container", "clickhouse", "--", "clickhouse-client", "--database", "atlhyper", "--query", query)
+}
+
+// askStore 查一个数
 func askStore(t *testing.T, query string) int {
 	t.Helper()
-	out := kubectl(t, "exec", "--namespace", "atlhyper", stationPod(t), "--container", "clickhouse", "--", "clickhouse-client", "--database", "atlhyper", "--query", query)
+	out := askStoreText(t, query)
 	n, err := strconv.Atoi(strings.TrimSpace(out))
 	if err != nil {
 		t.Fatalf("%q：%v", out, err)

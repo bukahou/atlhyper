@@ -45,6 +45,8 @@ type MachineRegistry interface {
 type MachineDeps struct {
 	Registry  MachineRegistry
 	PublicURL string // 配置里写着的对外地址；没写为空
+	// Disks 各块盘大约哪天满，节点页也用它；nil = 没接，数据盘只看还剩多少
+	Disks DiskForecaster
 }
 
 // MachineQuery 不在 K8s 里的机器（满足 service.QueryMachines）
@@ -52,12 +54,13 @@ type MachineQuery struct {
 	store     datahub.Store
 	registry  MachineRegistry
 	publicURL string
+	disks     DiskForecaster // 各块盘大约哪天满；nil = 没接
 	clock     func() time.Time
 }
 
-// NewMachineQuery publicURL 是配置里写着的对外地址，可以为空
-func NewMachineQuery(store datahub.Store, registry MachineRegistry, publicURL string) *MachineQuery {
-	return &MachineQuery{store: store, registry: registry, publicURL: publicURL, clock: time.Now}
+// NewMachineQuery 见 MachineDeps
+func NewMachineQuery(store datahub.Store, deps MachineDeps) *MachineQuery {
+	return &MachineQuery{store: store, registry: deps.Registry, publicURL: deps.PublicURL, disks: deps.Disks, clock: time.Now}
 }
 
 // ListMachines 一个集群下面的机器，按名字排
@@ -130,7 +133,10 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 		CreatedAt: stampOf(m.CreatedAt), CreatedBy: m.CreatedBy, TokenIssuedAt: stampOf(m.TokenIssuedAt)}
 	view.Collect, view.Outdated, view.Reads = model.MachineCollect{Logs: string(m.Collect.Logs), Docker: m.Collect.Docker, Files: m.Collect.Files, Apps: m.Collect.Apps}, m.Outdated(), readsOf(m.Installed)
 	view.OldInstall, view.Switching, view.OfficialPrograms, view.FollowsChanges = m.InstalledByOlder(), m.Switching(), m.OfficialPrograms(), m.FollowsChanges()
-	view.Program = q.program(m)
+	view.Program, view.Lacks = q.program(m), lacksOf(m.Installed)
+	if m.Installed != nil {
+		view.Model = m.Installed.Model
+	}
 	if !m.LastSeenAt.IsZero() {
 		view.LastSeenAt = optionalStamp(&m.LastSeenAt)
 	}
@@ -139,7 +145,7 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 	}
 	reading := machineReading(snap, m.Name)
 	if reading != nil && m.SilentSince.IsZero() {
-		v := nodeMetricsView(reading)
+		v := nodeMetricsView(reading, outlookOf(q.disks, m.ClusterID, m.Name))
 		v.Status = nodeStatus(&v)
 		node, view.Status = &v, v.Status
 		if reading.HasRates(metrics.SectionCPU) {
@@ -155,7 +161,7 @@ func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (
 		return view, node
 	}
 	view.OS, view.CPUCores, view.MemoryBytes = reading.OS, reading.CPU.Cores, reading.Memory.TotalBytes
-	if d := reading.GetPrimaryDisk(); d != nil && !unavailableSections(reading)[metrics.SectionDisks] {
+	if d := reading.PrimaryVolume(); d != nil && !unavailableSections(reading)[metrics.SectionDisks] {
 		used := d.UsagePct
 		view.DiskPct = &used
 	}
@@ -169,7 +175,7 @@ func readsOf(in *machines.Installed) []model.MachineRead {
 		return out
 	}
 	add := func(what, path string, state machines.ReadState) {
-		if state != "" && state != machines.ReadUnsupported { // 接口上还没有「这种系统上收不了」这一种
+		if state != "" {
 			out = append(out, model.MachineRead{What: what, Path: path, State: model.MachineReadState(state)})
 		}
 	}

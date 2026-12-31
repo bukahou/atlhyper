@@ -21,6 +21,24 @@ func domainKeys(d *model.DomainSLOResponseV2) []string {
 	return keys
 }
 
+// coverageFor 这个入口一档窗口的读数纳入了谁（backendCoverage），缺的后端带上它是哪个服务
+func coverageFor(d *model.DomainSLOResponseV2, window string, win *slomodel.SLOWindowData, attributed map[string]bool) *model.SLOBackendCoverage {
+	c := backendCoverage(window, win, domainKeys(d), attributed)
+	if c == nil {
+		return nil
+	}
+	for i := range c.Missing {
+		m := &c.Missing[i]
+		for _, s := range d.Services {
+			if s.ServiceKey == m.ServiceKey {
+				m.Namespace, m.ServiceName = s.Namespace, s.ServiceName
+				break
+			}
+		}
+	}
+	return c
+}
+
 // attributedKeys 全部入口背后的后端（不在这里面的后端有请求也归不到任何域名）
 func attributedKeys(domains []model.DomainSLOResponseV2) map[string]bool {
 	out := map[string]bool{}
@@ -74,14 +92,13 @@ func withTargetCoverage(domains []model.DomainSLOResponseV2, otel *cluster.OTelS
 		if otel == nil || otel.SLOWindows == nil {
 			continue
 		}
-		keys := domainKeys(d)
 		if d.Target != nil {
 			if w, ok := slomodel.TargetWindow(d.Target.WindowDays); ok {
-				d.TargetCoverage = backendCoverage(w, otel.SLOWindows[w], keys, attributed)
+				d.TargetCoverage = coverageFor(d, w, otel.SLOWindows[w], attributed)
 			}
 		}
 		for _, w := range slo.BurnRateWindows {
-			if c := backendCoverage(w, otel.SLOWindows[w], keys, attributed); c != nil {
+			if c := coverageFor(d, w, otel.SLOWindows[w], attributed); c != nil {
 				d.BurnCoverage = append(d.BurnCoverage, *c)
 			}
 		}
@@ -97,5 +114,5 @@ func withViewCoverage(d *model.DomainSLOResponseV2, otel *cluster.OTelSnapshot, 
 	if win == nil || len(win.Current) == 0 {
 		return
 	}
-	d.Coverage = backendCoverage(timeRange, win, domainKeys(d), attributed)
+	d.Coverage = coverageFor(d, timeRange, win, attributed)
 }

@@ -1,8 +1,6 @@
 package query
 
 import (
-	"strings"
-
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/metrics"
@@ -53,7 +51,7 @@ func (b *gaugeBuilder) has(key model.NodeGaugeKey, section string) bool {
 
 func (b *gaugeBuilder) cpu() {
 	if b.has(model.GaugeCPU, metrics.SectionCPU) {
-		b.add(model.NodeGauge{Key: model.GaugeCPU, Value: b.v.CPU.UsagePct, Fill: share(b.v.CPU.UsagePct, 100), Tone: levelTone(b.v.Levels.CPU),
+		b.add(model.NodeGauge{Key: model.GaugeCPU, Value: b.v.CPU.UsagePct, Fill: share(b.v.CPU.UsagePct, 100), Tone: model.ToneOfLevel(b.v.Levels.CPU),
 			Of: float64(b.v.CPU.Cores), Usual: b.against("cpu_usage", b.v.CPU.UsagePct)})
 	}
 }
@@ -61,7 +59,7 @@ func (b *gaugeBuilder) cpu() {
 func (b *gaugeBuilder) memory() {
 	if b.has(model.GaugeMemory, metrics.SectionMemory) {
 		m := b.v.Memory
-		b.add(model.NodeGauge{Key: model.GaugeMemory, Value: m.UsagePct, Fill: share(m.UsagePct, 100), Tone: levelTone(b.v.Levels.Memory),
+		b.add(model.NodeGauge{Key: model.GaugeMemory, Value: m.UsagePct, Fill: share(m.UsagePct, 100), Tone: model.ToneOfLevel(b.v.Levels.Memory),
 			Of: float64(m.TotalBytes), Free: m.AvailableBytes, Usual: b.against("memory_usage", m.UsagePct)})
 	}
 }
@@ -70,17 +68,13 @@ func (b *gaugeBuilder) disk() {
 	if !b.has(model.GaugeDisk, metrics.SectionDisks) {
 		return
 	}
-	i := fullestDisk(b.v)
-	if i < 0 {
+	d := primaryVolume(b.v)
+	if d == nil {
 		b.absent(model.GaugeDisk, model.GaugeAbsentUnavailable)
 		return
 	}
-	d := b.v.Disks[i]
-	g := model.NodeGauge{Key: model.GaugeDisk, Value: d.UsagePct, Fill: share(d.UsagePct, 100), Tone: levelTone(b.v.Levels.Disks[i].Usage), Of: float64(d.TotalBytes), Free: d.AvailBytes, Mount: d.MountPoint}
-	if p := b.v.PrimaryDiskIndex; p != nil && *p == i { // 学过的只有主磁盘
-		g.Usual = b.against("disk_usage", d.UsagePct)
-	}
-	b.add(g)
+	b.add(model.NodeGauge{Key: model.GaugeDisk, Value: d.UsagePct, Fill: share(d.UsagePct, 100), Tone: d.Tone, Of: float64(d.TotalBytes), Free: d.AvailBytes, Mount: d.Mount,
+		Usual: b.against("disk_usage", d.UsagePct)})
 }
 
 func (b *gaugeBuilder) diskIO() {
@@ -97,7 +91,11 @@ func (b *gaugeBuilder) diskIO() {
 		b.absent(model.GaugeDiskIO, why)
 		return
 	}
-	b.add(model.NodeGauge{Key: model.GaugeDiskIO, Value: d.ReadBytesPerSec + d.WriteBytesPerSec, Fill: share(d.IOUtilPct, 100), Tone: levelTone(b.v.Levels.Disks[*p].IOUtil)})
+	g := model.NodeGauge{Key: model.GaugeDiskIO, Value: d.ReadBytesPerSec + d.WriteBytesPerSec, Tone: model.ToneOfLevel(b.v.Levels.Disks[*p].IOUtil)}
+	if b.v.OnLinux() { // 别的系统不说盘忙着多久
+		g.Fill = share(d.IOUtilPct, 100)
+	}
+	b.add(g)
 }
 
 func (b *gaugeBuilder) network() {
@@ -128,7 +126,7 @@ func (b *gaugeBuilder) temp() {
 		b.absent(model.GaugeTemp, model.GaugeAbsentUnavailable)
 		return
 	}
-	g := model.NodeGauge{Key: model.GaugeTemp, Value: c.Value, Tone: levelTone(c.Status), Of: c.Crit}
+	g := model.NodeGauge{Key: model.GaugeTemp, Value: c.Value, Tone: model.ToneOfLevel(c.Status), Of: c.Crit}
 	if c.Crit > 0 {
 		g.Fill = share(c.Value, c.Crit)
 	}
@@ -157,30 +155,14 @@ func (b *gaugeBuilder) against(metric string, value float64) *model.NodeUsual {
 	return out
 }
 
-// fullestDisk 用得最满的分区在 disks 里的下标，没有为 -1。启动分区（/boot 下面的）只有几百 MB、用掉多少平时没有意义，要注意了才算
-func fullestDisk(v *model.NodeMetricsView) int {
-	at := -1
-	for i := range v.Disks {
-		d := &v.Disks[i]
-		boot := d.MountPoint == "/boot" || strings.HasPrefix(d.MountPoint, "/boot/")
-		if d.MountPoint == "" || i >= len(v.Levels.Disks) || boot && !worse(v.Levels.Disks[i].Usage) {
-			continue
-		}
-		if at < 0 || d.UsagePct > v.Disks[at].UsagePct {
-			at = i
+// primaryVolume 系统盘（主磁盘所在的那块）；没有为 nil
+func primaryVolume(v *model.NodeMetricsView) *model.NodeVolume {
+	for i := range v.Volumes {
+		if v.Volumes[i].Primary {
+			return &v.Volumes[i]
 		}
 	}
-	return at
-}
-
-func levelTone(s model.HardwareStatus) model.Tone {
-	switch s {
-	case model.HardwareWarn, model.HardwareCrit:
-		return model.Tone(s)
-	case model.HardwareGood:
-		return model.ToneOK
-	}
-	return model.ToneUnknown
+	return nil
 }
 
 // share 占几成，不超过 100

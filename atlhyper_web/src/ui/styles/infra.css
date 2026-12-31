@@ -46,3 +46,11 @@
 .res-lay{display:grid;grid-template-columns:232px minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:640px){.res-lay{grid-template-columns:minmax(0,1fr)} .res-lay > .kinds{min-width:0}}
 @media(max-width:760px){.kind-list .nm b,.kind-list .clip{white-space:normal;overflow-wrap:anywhere}}
+/* 每块盘一格：左边圆环是用掉多少，右边几样 */
+.disks{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.disk.warn{--m:var(--warn-fill)} .disk.crit{--m:var(--crit)}
+.disk h2 b{font:600 13.5px var(--f-mono);color:var(--fg);overflow-wrap:anywhere} .disk h2 small{font-size:12px;color:var(--fg3)}
+.dk{display:flex;align-items:center;gap:14px;padding:6px 13px 12px}
+.dk-r{position:relative;flex:none;width:92px} .dk-r svg{display:block;width:100%} .dk-r path{fill:none} .dk-r .ga-trk,.dk-r .ga-arc{stroke-width:11}
+.dk-r strong{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 18px/1.15 var(--f-ui)} .dk-r strong small{font:400 11px var(--f-ui);color:var(--fg3)}
+.dk dl{flex:1;min-width:0;max-width:340px;margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;font-size:12.5px} .dk dt{color:var(--fg3)} .dk dd{margin:0;text-align:right;overflow-wrap:anywhere} .dk dd.warn{color:var(--warn)} .dk dd.crit{color:var(--crit-ink)}

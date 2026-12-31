@@ -20,7 +20,7 @@ const (
 	CodeWatchReleaseGone        = "watch.release_gone"         // {at, beforePerMin, afterPerMin}
 
 	// 总览最上面那几句：发布之后变差的点名，还说不准的写几个
-	CodeBriefScopeBut      = "brief.scope_but"      // {services, hosts, nodes}：除了后面说的都和平时一样
+	CodeBriefScopeBut      = "brief.scope_but"      // {services, hosts, nodes}：排在几处不一样的后面，说其余的都和平时一样
 	CodeBriefReleaseSlower = "brief.release_slower" // {name}
 	CodeBriefReleaseErrors = "brief.release_errors" // {name}
 	CodeBriefReleaseGone   = "brief.release_gone"   // {name}

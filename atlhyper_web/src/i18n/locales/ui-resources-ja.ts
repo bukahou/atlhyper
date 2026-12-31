@@ -285,7 +285,7 @@ export const resourcesJa: typeof resourcesZh = {
   change: {
     rollout: "リリース",
     rolloutVersion: "リリース {from} → {to}",
-    rolloutTo: "リリース {to}",
+    rolloutTo: "リリース {to}", rolloutSidecar: "変わったのは {container}",
     rolloutAlso: "ほかに設定 {n} か所を変更",
     listSeparator: "、",
     image: "{container} のイメージを {from} から {to} に変更",

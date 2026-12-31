@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"AtlHyper/model_v3/metrics"
@@ -14,9 +15,10 @@ import (
 // maxNodeHistoryPoints 一项历史最多读多少个时间桶（7 天按 15 分钟一桶是 672 个）
 const maxNodeHistoryPoints = 5000
 
-// mountedFilesystemCondition 已挂载的真实文件系统（不算内存盘、容器的叠加层、只读镜像）。
+// mountedFilesystemCondition 已挂载在这台机器自己的盘上的文件系统（哪些不算见 metrics.NotLocalFSTypes：内存盘、容器的叠加层、网络盘……）。
 // 节点的分区（实时）、主磁盘挑选、容量、告警条件「磁盘」的回放都按这一批分区
-const mountedFilesystemCondition = `Attributes['fstype'] NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs') AND Attributes['mountpoint'] != ''`
+var mountedFilesystemCondition = `Attributes['fstype'] NOT IN ('` + strings.Join(metrics.NotLocalFSTypes(), `', '`) + `')` +
+	` AND NOT startsWith(Attributes['fstype'], '` + metrics.LocalFSExcludedPrefix + `') AND Attributes['mountpoint'] != ''`
 
 // historyIntervalSec 节点历史每格多长：≤6h 1 分钟（最多 360 格），≤24h 5 分钟（288 格），更长 15 分钟
 func historyIntervalSec(since time.Duration) int {
@@ -108,7 +110,7 @@ func networkHistoryQuery(intervalSec int, sinceSec int64) string {
 }
 
 // primaryDiskDeviceQuery 这段时间里挂着的文件系统（挂载点、设备、容量），用来按主磁盘的规则挑一块
-const primaryDiskDeviceQuery = `
+var primaryDiskDeviceQuery = `
 		SELECT Attributes['mountpoint'] AS mp, Attributes['device'] AS dev, max(Value) AS total
 		FROM otel_metrics_gauge
 		WHERE MetricName = 'node_filesystem_size_bytes'

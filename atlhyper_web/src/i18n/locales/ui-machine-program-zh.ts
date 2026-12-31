@@ -6,6 +6,8 @@ type Update = components["schemas"]["MachineUpdate"];
 
 export const machineProgramZh = {
   title: "AtlHyper Agent",
+  /** Agent 自己现在用着多少内存 */
+  memory: "用着 {size} 内存",
   /** 早先那种装法：几个官方程序 */
   official: "早先的装法",
   state: {

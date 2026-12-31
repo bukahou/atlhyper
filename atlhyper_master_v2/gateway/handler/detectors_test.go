@@ -37,6 +37,7 @@ func (f *fakeDetectors) List() model.DetectorList {
 		{Key: model.DetectorScriptFailed, Opens: model.DetectorOpensIncident, Enabled: true},
 		{Key: model.DetectorScriptLate, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{ScriptRuns: 3, ScriptGraceMinSeconds: 600, ScriptGraceMaxSeconds: 21600}},
 		{Key: model.DetectorContainerStopped, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{ContainerGoneSeconds: 300, ContainerComposeRanSeconds: 600, ContainerRanSeconds: 86400}},
+		{Key: model.DetectorDiskFilling, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{DiskFillWarnDays: 30, DiskFillCritDays: 7, DiskFillWarnLeftPercent: 5, DiskFillCritLeftPercent: 2, DiskFillSystemPercent: 90}},
 		{Key: model.DetectorPlatformHealth, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{PlatformIntervalSeconds: 30, PlatformBadRounds: 3, PlatformSlowMs: 1000,
 			DiskWriteHighMs: 100, DiskWriteHighSeconds: 120, DiskWriteCriticalMs: 1000, DiskWriteCriticalSeconds: 60}},
 		{Key: model.DetectorProbeUnreachable, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600}},
@@ -58,6 +59,7 @@ func (f *fakeDetectors) Set(_ context.Context, key model.DetectorKey, enabled bo
 		FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600, CertWarnDays: 7, CertRenewLookbackDays: 3,
 		PlatformIntervalSeconds: 30, PlatformBadRounds: 3, PlatformSlowMs: 1000,
 		DiskWriteHighMs: 100, DiskWriteHighSeconds: 120, DiskWriteCriticalMs: 1000, DiskWriteCriticalSeconds: 60,
+		DiskFillWarnDays: 30, DiskFillCritDays: 7, DiskFillWarnLeftPercent: 5, DiskFillCritLeftPercent: 2, DiskFillSystemPercent: 90,
 	}}, nil
 }
 

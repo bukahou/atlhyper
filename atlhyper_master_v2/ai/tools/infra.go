@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"time"
@@ -75,6 +76,23 @@ type nodeDisk struct {
 	UsagePct   float64 `json:"usagePct"`
 	TotalBytes int64   `json:"totalBytes"`
 	AvailBytes int64   `json:"availBytes"`
+	// 下面几样旧的结果里没有。AlsoMountedAt 同一块盘还挂在哪几处；Attention warn / crit = 要注意，空 = 不用
+	AlsoMountedAt []string       `json:"alsoMountedAt,omitempty"`
+	Role          model.DiskRole `json:"role"` // system 系统盘 / data 数据盘 / boot 启动分区
+	LeftPct       float64        `json:"leftPct"`
+	Attention     string         `json:"attention,omitempty"`
+	// DaysToFull 照现在的速度几天后满；说不出（历史不够、不涨）的不带
+	DaysToFull *float64 `json:"daysToFull,omitempty"`
+	FullAt     string   `json:"fullAt,omitempty"`
+}
+
+func diskOf(v *model.NodeVolume) nodeDisk {
+	out := nodeDisk{Mount: v.Mount, UsagePct: v.UsagePct, TotalBytes: v.TotalBytes, AvailBytes: v.AvailBytes, AlsoMountedAt: v.OtherMounts,
+		Role: v.Role, LeftPct: math.Round(v.LeftPct*10) / 10, DaysToFull: v.Outlook.Days, FullAt: v.Outlook.FullAt}
+	if v.NeedsAttention() {
+		out.Attention = string(v.Level)
+	}
+	return out
 }
 
 type nodeForModel struct {
@@ -174,9 +192,9 @@ func nodeOf(v *model.NodeMetricsView) nodeForModel {
 	if v.HasRates(metrics.SectionCPU) {
 		n.CPUPct = &v.CPU.UsagePct
 	}
-	for i, d := range v.Disks {
-		disk := nodeDisk{Mount: d.MountPoint, UsagePct: d.UsagePct, TotalBytes: d.TotalBytes, AvailBytes: d.AvailBytes}
-		if v.PrimaryDiskIndex != nil && *v.PrimaryDiskIndex == i {
+	for i := range v.Volumes { // 一块盘一项，挂在几处的只算一次
+		disk := diskOf(&v.Volumes[i])
+		if v.Volumes[i].Primary {
 			n.PrimaryDisk = &disk
 			continue
 		}

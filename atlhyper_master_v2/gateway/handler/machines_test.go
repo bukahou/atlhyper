@@ -84,7 +84,7 @@ func (f *fakeMachinesAPI) SetAutoUpdate(_ context.Context, clusterID string, on 
 func filledMachines(t *testing.T) *fakeMachinesAPI {
 	t.Helper()
 	f := &fakeMachinesAPI{detail: &model.MachineDetail{}}
-	samples := []any{model.MachineOK, model.GaugeDisk, model.UsualHigher, model.GaugeAbsentPending, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped, model.ScriptFailed, model.MachineReadOK, model.MachineDockerOK, model.ContainerStopped,
+	samples := []any{model.MachineOK, model.LacksMac, model.LacksDocker, model.LacksDiskBusy, model.GaugeDisk, model.UsualHigher, model.GaugeAbsentPending, model.MachineIntakeReady, model.ToneWarn, model.HardwareWarn, metrics.ProfileRaspi5, model.NodeChartMemPressure, model.NICDropped, model.ScriptFailed, model.MachineReadOK, model.MachineDockerOK, model.ContainerStopped, model.DiskRoleData, model.DiskOutlookState(model.CapacityEtaDays),
 		model.MachineProgramState(machines.ProgramByCommand), model.MachineProgramWhy(machines.WhyUnsigned), model.MachineUpdatePhase(updates.Failed), model.MachineUpdateReason(machine.ReasonExited)}
 	contract.Fill(&f.list, samples...)
 	contract.Fill(f.detail, samples...)

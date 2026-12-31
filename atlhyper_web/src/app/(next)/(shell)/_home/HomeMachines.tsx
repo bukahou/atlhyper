@@ -8,6 +8,7 @@ import { homeMachinesQuery } from "@/queries/overview";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
+import { volumeText } from "@/ui/infra/disk-text";
 import { paths } from "@/ui/paths";
 import { Meter, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
@@ -27,6 +28,12 @@ export function HomeMachines({ clusterId, className }: { clusterId: string; clas
   // 哪一样吃紧，颜色标在哪一样上
   const toneFor = (m: HomeMachine, code: string): Tone => (m.status.code === code && (m.status.tone === "warn" || m.status.tone === "crit") ? m.status.tone : "");
   const meter = (pct: number | null, tone: Tone = "", none = "—") => (pct === null ? <span className="mut2">{none}</span> : <span className="home-m"><Meter value={pct} tone={tone} /><em className={tone || undefined}>{Math.round(pct)}%</em></span>);
+  // 名字下面那一行：没有声音了，或系统盘之外的哪一块盘要注意
+  const noteOf = (m: HomeMachine) => {
+    if (m.silentSince) return <span className={m.state === "silent" ? "warn" : "mut2"}>{fill(m.state === "off" ? h.off : h.silent, { at: shortDateTime(m.silentSince, now) })}</span>;
+    if (m.namedVolume) return <span className={m.namedVolume.tone === "crit" ? "crit" : "warn"}>{volumeText(m.namedVolume, t.ui.infra.node.disks)}</span>;
+    return undefined;
+  };
   return (
     <Card title={h.title} aside={<UiLink href={paths.infra()}>{total > SHOWN ? fill(h.some, { shown: SHOWN, n: total }) : h.all}</UiLink>} className={className}>
       <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.machines.length === 0 && !d.nodesMissing} empty={h.empty}>
@@ -47,12 +54,12 @@ export function HomeMachines({ clusterId, className }: { clusterId: string; clas
                 rows={d.machines.slice(0, SHOWN).map((m) => ({
                   key: `${m.outside}/${m.name}`,
                   href: m.outside ? paths.machine(m.name) : paths.node(m.name),
-                  note: m.silentSince ? <span className={m.state === "silent" ? "warn" : "mut2"}>{fill(m.state === "off" ? h.off : h.silent, { at: shortDateTime(m.silentSince, now) })}</span> : undefined,
+                  note: noteOf(m),
                   cells: {
                     name: <span className="home-app"><b>{m.name}</b>{m.outside && <span className="env">{h.outside}</span>}</span>,
                     cpu: meter(m.cpuPct, "", m.cpuPending ? t.ui.infra.nodes.notYet : undefined),
                     memory: meter(m.memoryPct, toneFor(m, "memory_tight")),
-                    disk: meter(m.diskPct, toneFor(m, "disk")),
+                    disk: meter(m.diskPct, m.diskTone === "warn" || m.diskTone === "crit" ? m.diskTone : ""),
                   },
                 }))}
               />

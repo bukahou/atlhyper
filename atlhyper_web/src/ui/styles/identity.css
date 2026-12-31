@@ -12,15 +12,12 @@
 .svc-name b{font:500 13px/1.4 var(--f-ui)} .svc-name small{font-size:12px;color:var(--fg3)}
 .env{flex:none;font-size:11.5px;line-height:1.5;border-radius:5px;padding:0 7px;border:1px solid var(--line2);color:var(--fg2);white-space:nowrap}
 .env.p{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color:color-mix(in srgb,var(--accent) 65%,var(--fg))}
-/* 选环境：这一页用不上时变灰，旁边说一句 */
+/* 选环境：这一页用不上时不出现；一直列全部环境的页只有一小句 */
 .envs{display:flex;align-items:center;gap:10px;min-width:0}
 .envs .seg button{gap:7px} .envs .seg button > i{width:7px;height:7px;border-radius:2px;background:var(--fg3)} .envs .seg button.p > i{background:var(--accent)}
 .envs .seg em{font:500 11px/1 var(--f-mono);font-style:normal;background:var(--crit-bg);color:var(--crit-ink);border-radius:8px;padding:3px 6px}
-.envs.off .seg button{color:var(--fg4);cursor:default} .envs.off .seg [aria-pressed="true"]{background:none;color:var(--fg4)} .envs.off .seg button > i{background:var(--fg4)}
-.envs > small{font-size:12px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.env-every{font-size:12px;color:var(--fg3);white-space:nowrap}
 .top .envs .seg{margin-left:0}
-/* 顶栏还要放时间范围时地方不够：那一句停上去看 */
-@media(max-width:1640px){.top:has(> .seg) .envs > small{display:none}}
 /* 菜单：问 AtlHyper 在最上面；应用、机器各一组 */
 .ask-btn{flex:none;display:flex;align-items:center;gap:10px;height:36px;margin:2px 0 4px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);font-size:13.5px;font-weight:500} .ask-btn:hover,.ask-btn.on{background:var(--raised)} .ask-btn .ic{color:var(--accent)}
 .nav-grp{padding:10px 10px 3px;font-size:11.5px;color:var(--fg3)}

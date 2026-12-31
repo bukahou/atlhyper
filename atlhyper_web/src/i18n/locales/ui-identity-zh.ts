@@ -13,7 +13,7 @@ export const identityZh = {
   all: "全部",
   pick: "看哪个环境",
   open: "{env}有 {n} 起没好的事件",
-  notHere: "这一页不分环境",
+  every: "全部环境",
   everyEnv: "这一页一直列全部环境",
   failed: "环境没取到，先列全部",
 };

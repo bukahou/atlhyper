@@ -76,7 +76,7 @@ func TestCollectDaily_PrimaryDisk(t *testing.T) {
 	}
 	for _, c := range cases {
 		fresh := map[string]freshEntry{}
-		collectDaily(fresh, &metrics.CapacityDaily{Disks: c.disks})
+		collectDaily(fresh, &metrics.CapacityDaily{Disks: c.disks}, nil)
 		disks := 0
 		for _, e := range fresh {
 			if e.item.Kind == model.CapacityKindNodeDisk {

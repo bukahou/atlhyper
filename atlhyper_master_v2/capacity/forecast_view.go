@@ -33,7 +33,7 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		if err := json.Unmarshal([]byte(r.ResultJSON), &d); err != nil {
 			return nil, fmt.Errorf("解析预测 %s: %w", r.Key, err)
 		}
-		if !s.listed(clusterID, d.Item) {
+		if !s.listed(clusterID, d.Item, snap) {
 			continue
 		}
 		d = s.withLive(d, snap)
@@ -111,14 +111,12 @@ func (s *Service) ForecastDetail(ctx context.Context, clusterID, key string) (*m
 // withLive 读的时候按存下的每天最大值与现在的实时读数现算一遍（「现在」、跳变、多久用满、往后推的曲线），
 // 不停在上次重算的值；每天的最大值仍是定时重算时取的，上次算的时刻照旧
 func (s *Service) withLive(d model.CapacityForecastDetail, snap *cluster.ClusterSnapshot) model.CapacityForecastDetail {
-	now := s.now().UTC()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	out := forecastOf(d.Item, d.History, today, s.cfg.Params, liveOf(snap, d.Item))
+	out := forecastOf(d.Item, d.History, s.today(), s.cfg.Params, liveOf(snap, d.Item))
 	out.ComputedAt = d.ComputedAt
 	return out
 }
 
-// liveOf 一项的实时读数：节点的内存与系统盘取指标快照里同一个节点（系统盘按同一个挂载点，与节点页同一块），
+// liveOf 一项的实时读数：节点的内存与各块盘取指标快照里同一台（盘按挂载点认，与节点页同一块），
 // 存储卷取 kubelet 统计（VolumesNow），集群申请量取 K8s 快照。没有快照、这一节没采到、对象不在、有一项数量认不出时为 nil
 func liveOf(snap *cluster.ClusterSnapshot, item model.CapacityForecast) *liveReading {
 	if snap == nil {
@@ -141,30 +139,20 @@ func liveOf(snap *cluster.ClusterSnapshot, item model.CapacityForecast) *liveRea
 				return &liveReading{pct: float64(v.UsedBytes) / float64(v.CapacityBytes) * 100, usedBytes: v.UsedBytes, capacityBytes: v.CapacityBytes}
 			}
 		}
-	case model.CapacityKindNodeMemory, model.CapacityKindNodeDisk, model.CapacityKindMachineDisk:
-		hosts := snap.OTel.MetricsNodes
-		if item.Kind == model.CapacityKindMachineDisk {
-			hosts = snap.OTel.Machines
-		}
-		for i := range hosts {
-			nm := &hosts[i]
+	case model.CapacityKindNodeMemory:
+		for i := range snap.OTel.MetricsNodes {
+			nm := &snap.OTel.MetricsNodes[i]
 			if nm.NodeName != item.Subject.Name {
 				continue
 			}
-			if item.Kind == model.CapacityKindNodeMemory {
-				if slices.Contains(nm.Unavailable, metrics.SectionMemory) || nm.Memory.TotalBytes <= 0 {
-					return nil
-				}
-				return &liveReading{pct: nm.Memory.UsagePct, usedBytes: nm.Memory.TotalBytes - nm.Memory.AvailableBytes, capacityBytes: nm.Memory.TotalBytes}
-			}
-			if slices.Contains(nm.Unavailable, metrics.SectionDisks) {
+			if slices.Contains(nm.Unavailable, metrics.SectionMemory) || nm.Memory.TotalBytes <= 0 {
 				return nil
 			}
-			for _, disk := range nm.Disks {
-				if disk.MountPoint == item.Mount && disk.TotalBytes > 0 {
-					return &liveReading{pct: disk.UsagePct, usedBytes: disk.TotalBytes - disk.AvailBytes, capacityBytes: disk.TotalBytes}
-				}
-			}
+			return &liveReading{pct: nm.Memory.UsagePct, usedBytes: nm.Memory.TotalBytes - nm.Memory.AvailableBytes, capacityBytes: nm.Memory.TotalBytes}
+		}
+	default:
+		if v, _ := volumeOfItem(snap, item); v != nil {
+			return liveOfVolume(v)
 		}
 	}
 	return nil

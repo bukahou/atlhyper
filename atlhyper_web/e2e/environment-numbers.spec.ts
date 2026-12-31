@@ -44,7 +44,7 @@ test.describe("应用只送来一部分链路", () => {
 
 test.describe("从集群里面连不上自己的域名", () => {
   const HOST = "api.example.com";
-  const blocked = (tag: "inside_blocked" | "confirmed_outside") => withDomain(HOST, { probe: { ...probeOf(HOST), state: "inside_blocked", tag } });
+  const blocked = (tag: "inside_blocked" | "confirmed_outside") => withDomain(HOST, { probe: { ...probeOf(HOST), state: "inside_blocked", tag }, probeInList: tag === "inside_blocked" });
 
   test("请人从外面试一次；打得开点一下就记下", async ({ page, app, t, backend }) => {
     const p = t.ui.slo.probes;

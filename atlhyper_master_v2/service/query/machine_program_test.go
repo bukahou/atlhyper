@@ -24,7 +24,7 @@ func TestListMachines_Programs(t *testing.T) {
 			"3": {Version: "v2", From: "v1", By: "alice", Phase: updates.Failed, Reason: machine.ReasonExited, AskedAt: machineNow, PhaseAt: machineNow.Add(time.Minute)},
 			"5": {Version: "v2", Phase: updates.Replacing},
 		}}
-	q := NewMachineQuery(&machineStore{snap: &cluster.ClusterSnapshot{}, status: agent.StatusOnline}, registry, "")
+	q := NewMachineQuery(&machineStore{snap: &cluster.ClusterSnapshot{}, status: agent.StatusOnline}, MachineDeps{Registry: registry})
 	list, err := q.ListMachines(context.Background(), "c1")
 	if err != nil {
 		t.Fatal(err)

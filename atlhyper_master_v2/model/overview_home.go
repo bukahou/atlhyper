@@ -48,11 +48,14 @@ type HomeMachine struct {
 	Name    string `json:"name"`
 	Outside bool   `json:"outside"`
 	// CPUPending 刚接上：CPU 要两次采样才算得出
-	CPUPending bool       `json:"cpuPending"`
-	CPUPct     *float64   `json:"cpuPct"`
-	MemoryPct  *float64   `json:"memoryPct"`
-	DiskPct    *float64   `json:"diskPct"`
-	Status     ViewStatus `json:"status"`
+	CPUPending bool     `json:"cpuPending"`
+	CPUPct     *float64 `json:"cpuPct"`
+	MemoryPct  *float64 `json:"memoryPct"`
+	DiskPct    *float64 `json:"diskPct"` // 系统盘；DiskTone 是它的颜色，没有读数为 unknown
+	DiskTone   Tone     `json:"diskTone"`
+	// NamedVolume 系统盘之外要注意的那块盘（见 MachineRow）
+	NamedVolume *NodeVolume `json:"namedVolume"`
+	Status      ViewStatus  `json:"status"`
 	// State 不在 K8s 里的机器有没有声音（见 MachineState）；K8s 节点为空串
 	State MachineState `json:"state"`
 	// SilentSince 从什么时候起没有声音；有声音、是 K8s 节点时为 null

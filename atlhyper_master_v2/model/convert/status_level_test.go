@@ -35,7 +35,7 @@ func TestPodStatusLevel(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			item := PodItem(c.pod)
+			item := PodItem(c.pod, nil)
 			if item.StatusLevel != c.want || item.StatusReason != c.wantReason {
 				t.Errorf("level/reason = %s/%q, want %s/%q", item.StatusLevel, item.StatusReason, c.want, c.wantReason)
 			}

@@ -45,30 +45,37 @@ func nodeRole(n *cluster.Node) string {
 	return "worker"
 }
 
-// nodeStatus 内存吃紧优先于磁盘；颜色取对应读数的等级
+// nodeStatus 内存吃紧优先于磁盘；颜色取对应读数的等级。磁盘看每一块（与详情里那一格同一个判断），系统盘另看 inode 与忙不忙
 func nodeStatus(v *model.NodeMetricsView) model.ViewStatus {
 	if worse(v.Levels.Memory) {
 		return model.ViewStatus{Tone: model.Tone(v.Levels.Memory), Code: model.NodeStatusMemoryTight}
 	}
-	if v.PrimaryDiskIndex != nil && *v.PrimaryDiskIndex < len(v.Levels.Disks) {
-		d := v.Levels.Disks[*v.PrimaryDiskIndex]
-		for _, lv := range []model.HardwareStatus{d.Usage, d.Inode, d.IOUtil} {
-			if worse(lv) {
-				return model.ViewStatus{Tone: model.Tone(lv), Code: model.NodeStatusDisk}
-			}
-		}
+	if lv := diskLevel(v); worse(lv) {
+		return model.ViewStatus{Tone: model.Tone(lv), Code: model.NodeStatusDisk}
 	}
-	if v.Levels.Memory == model.HardwareUnknown && !primaryDiskKnown(v) {
+	if d := primaryVolume(v); v.Levels.Memory == model.HardwareUnknown && (d == nil || d.Level == model.HardwareUnknown) {
 		return model.ViewStatus{Tone: model.ToneUnknown, Code: model.NodeStatusUnknown}
 	}
 	return model.ViewStatus{Tone: model.ToneOK, Code: model.NodeStatusOK}
 }
 
-func primaryDiskKnown(v *model.NodeMetricsView) bool {
-	if v.PrimaryDiskIndex == nil || *v.PrimaryDiskIndex >= len(v.Levels.Disks) {
-		return false
+// diskLevel 各块盘里最要紧的等级
+func diskLevel(v *model.NodeMetricsView) model.HardwareStatus {
+	out := model.HardwareGood
+	note := func(lv model.HardwareStatus) {
+		if worse(lv) && out != model.HardwareCrit {
+			out = lv
+		}
 	}
-	return v.Levels.Disks[*v.PrimaryDiskIndex].Usage != model.HardwareUnknown
+	for i := range v.Volumes {
+		d := &v.Volumes[i]
+		note(d.Level)
+		if d.Primary && d.Volume.Row < len(v.Levels.Disks) {
+			note(v.Levels.Disks[d.Volume.Row].Inode)
+			note(v.Levels.Disks[d.Volume.Row].IOUtil)
+		}
+	}
+	return out
 }
 
 func worse(s model.HardwareStatus) bool {

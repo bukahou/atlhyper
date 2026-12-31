@@ -11,7 +11,7 @@ import (
 )
 
 // nodeDisksNowQuery 各已挂载分区最近一次的容量、剩余、inode、只读（容量 gauge）
-const nodeDisksNowQuery = `
+var nodeDisksNowQuery = `
 		SELECT Attributes['device'] AS device,
 		       Attributes['mountpoint'] AS mp,
 		       Attributes['fstype'] AS fs,

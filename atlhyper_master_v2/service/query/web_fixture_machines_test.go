@@ -25,13 +25,38 @@ func fixtureReading(name string, cpu, memory float64) metrics.NodeMetrics {
 func fixtureTight() metrics.NodeMetrics {
 	nm := fixtureReading("node-2", 48.9, 87.4)
 	nm.Networks[0].Carrier = &metrics.NetworkCarrier{Drops: 2, WindowSeconds: 86400}
+	nm.Disks = append(nm.Disks, metrics.NodeDisk{Device: "/dev/sda1", MountPoint: "/data", FSType: "ext4", TotalBytes: 2000 * gib, AvailBytes: 310 * gib, UsagePct: 84.5, ReadBytesPerSec: 4e5, WriteBytesPerSec: 9.4e6, IOUtilPct: 11})
 	return nm
+}
+
+// fixtureOutlook 系统盘不涨，/data 在涨，外接的大盘刚接上、历史不够
+func fixtureOutlook(v *metrics.DiskVolume) model.DiskOutlook {
+	switch v.Mount {
+	case "/":
+		return model.DiskOutlook{State: model.CapacityEtaNever}
+	case "/data":
+		days := 12.4
+		return model.DiskOutlook{State: model.CapacityEtaDays, Days: &days, FullAt: "2027-02-14"}
+	}
+	return model.DiskOutlook{State: model.CapacityEtaInsufficient}
+}
+
+// fixtureVolumes 几台机器的各块盘：带在涨的数据盘的、带挂在两处的大盘的、系统盘是卷而启动分区快满了的
+func fixtureVolumes() map[string][]model.NodeVolume {
+	big, lvm := fixtureBig(), fixtureReading("lvm", 20, 40)
+	lvm.Disks[0].Device, lvm.Disks[1].UsagePct, lvm.Disks[1].AvailBytes = "/dev/mapper/vg0-root", 93, gib*7/100
+	out := map[string][]model.NodeVolume{}
+	for _, nm := range []metrics.NodeMetrics{fixtureReading("node-1", 34.2, 61.8), fixtureTight(), big, lvm} {
+		out[nm.NodeName] = nodeMetricsView(&nm, fixtureOutlook).Volumes
+	}
+	return out
 }
 
 // fixtureBig 带一块数据盘的那一台
 func fixtureBig() metrics.NodeMetrics {
 	nm := fixtureReading("node-3", 21.5, 44.1)
-	nm.Disks = append(nm.Disks, metrics.NodeDisk{Device: "/dev/sda1", MountPoint: "/mnt/data", FSType: "ext4", TotalBytes: 8000 * gib, AvailBytes: 2300 * gib, UsagePct: 71})
+	nm.Disks = append(nm.Disks, metrics.NodeDisk{Device: "/dev/sda1", MountPoint: "/mnt/data", FSType: "ext4", TotalBytes: 8000 * gib, AvailBytes: 2300 * gib, UsagePct: 71},
+		metrics.NodeDisk{Device: "/dev/sda1", MountPoint: "/srv/share/data", FSType: "ext4", TotalBytes: 8000 * gib, AvailBytes: 2300 * gib, UsagePct: 71})
 	return nm
 }
 
@@ -39,7 +64,7 @@ func fixtureBig() metrics.NodeMetrics {
 func fixtureRows(t *testing.T) *model.MachineRows {
 	t.Helper()
 	view := func(nm metrics.NodeMetrics, role string, pods int) model.NodeMetricsView {
-		v := nodeMetricsView(&nm)
+		v := nodeMetricsView(&nm, fixtureOutlook)
 		v.Role, v.Pods, v.Status = role, pods, nodeStatus(&v)
 		return v
 	}
@@ -95,7 +120,7 @@ func fixtureGauges() map[string]model.NodeGauges {
 	learned := int64(aiops.ColdStartMinCount) + 300
 	out := map[string]model.NodeGauges{}
 	add := func(name string, nm metrics.NodeMetrics, learned usualLookup) {
-		v := nodeMetricsView(&nm)
+		v := nodeMetricsView(&nm, fixtureOutlook)
 		out[name] = nodeGauges(&v, learned)
 	}
 	add("node-1", fixtureReading("node-1", 34.2, 61.8), usual(learned, 33, 61, 54))

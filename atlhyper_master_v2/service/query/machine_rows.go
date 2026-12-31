@@ -122,7 +122,7 @@ func newMachineRow(name string, status model.ViewStatus, issues []model.Hardware
 	return row
 }
 
-// readRow 有读数的补上用量、温度、网卡；最满的不是主磁盘而它吃紧时，状态也说磁盘
+// readRow 有读数的补上用量、温度、网卡，与要点名的那块盘
 func readRow(row *model.MachineRow, v *model.NodeMetricsView) {
 	all := nodeGauges(v, nil)
 	for _, g := range all.Items {
@@ -130,11 +130,7 @@ func readRow(row *model.MachineRow, v *model.NodeMetricsView) {
 		case model.GaugeTemp:
 			row.TempC = &g.Value
 			continue
-		case model.GaugeDisk:
-			if row.Status.Tone == model.ToneOK && troubleRank(g.Tone) < troubleRank(model.ToneOK) {
-				row.Status = model.ViewStatus{Tone: g.Tone, Code: model.NodeStatusDisk}
-			}
-		case model.GaugeCPU, model.GaugeMemory:
+		case model.GaugeCPU, model.GaugeMemory, model.GaugeDisk:
 		default:
 			continue
 		}
@@ -144,6 +140,9 @@ func readRow(row *model.MachineRow, v *model.NodeMetricsView) {
 		if a.Key == model.GaugeCPU || a.Key == model.GaugeMemory || a.Key == model.GaugeDisk {
 			row.Gauges.Absent = append(row.Gauges.Absent, a)
 		}
+	}
+	if i := v.NamedVolume; i != nil {
+		row.NamedVolume = &v.Volumes[*i]
 	}
 	row.NIC = &model.MachineRowNIC{State: v.NIC.State, Tone: v.NIC.Tone, Drops: v.NIC.Drops}
 }
@@ -158,7 +157,7 @@ func rowTone(r *model.MachineRow) model.Tone {
 	}
 	tones := []model.Tone{r.Status.Tone}
 	for _, is := range r.Issues {
-		tones = append(tones, levelTone(is.Status))
+		tones = append(tones, model.ToneOfLevel(is.Status))
 	}
 	if r.NIC != nil {
 		tones = append(tones, r.NIC.Tone)

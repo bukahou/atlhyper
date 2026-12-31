@@ -19,8 +19,8 @@ func extractEnhancedNodeMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPo
 		node := &otel.MetricsNodes[i]
 		key := aiops.EntityKey("_cluster", "node", node.NodeName)
 
-		// 磁盘使用率（主磁盘）
-		if disk := node.GetPrimaryDisk(); disk != nil {
+		// 磁盘使用率（主磁盘）；别的盘由自带检测「盘快满了」看（alertcond）
+		if disk := node.PrimaryVolume(); disk != nil {
 			points = append(points, aiops.MetricDataPoint{
 				EntityKey: key, MetricName: "disk_usage", Value: disk.UsagePct,
 			})

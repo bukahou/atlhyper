@@ -13,6 +13,9 @@ func hardwareIssues(rows []model.HardwareRow) ([]model.HardwareIssue, int) {
 	for i := range rows {
 		r := &rows[i]
 		add := func(part string, status model.HardwareStatus, value *float64, unit, device string) {
+			if status == model.HardwareUnknown { // 有读数、没有可靠的线：不算查过
+				return
+			}
 			checks++
 			if status == model.HardwareWarn || status == model.HardwareCrit {
 				issues = append(issues, model.HardwareIssue{NodeName: r.NodeName, Part: part, Status: status, Value: value, Unit: unit, Device: device})

@@ -67,8 +67,8 @@ func playDetection(t *testing.T, sc detectionScenario) (out detectionOutcome) {
 		p := &detectionPlay{flowRig: newProbedFlowRig(t, w.probedBy()), w: w}
 		skipFsync(t, p.db.Conn)
 		p.planner.Stop() // 剧本里的调查不给改动，没有方案：它的定时任务停掉，省得空转
-		if w.twin == nil && !slices.ContainsFunc(w.apps, func(a *sceneApp) bool { return a.host != "" }) {
-			p.conditions.Stop() // 没有对外的域名，自带的探测检测没有东西可判
+		if w.twin == nil && !slices.ContainsFunc(w.apps, func(a *sceneApp) bool { return a.host != "" }) && !w.hasDataDisks() {
+			p.conditions.Stop() // 没有对外的域名与数据盘，自带条件没有东西可判
 		}
 		p.c = &flowCluster{id: "east", run: "run-1", born: w.born, extra: func(snap *cluster.ClusterSnapshot, now time.Time) {
 			p.noteRisks(now)

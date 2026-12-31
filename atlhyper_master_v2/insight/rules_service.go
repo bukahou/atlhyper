@@ -90,7 +90,7 @@ func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 			out.Tone = model.ToneWarn
 		}
 	}
-	if len(d.Operations) > 0 && out.Headline.Code == CodeServiceOK {
+	if len(d.Operations) > 0 && !d.Operations[0].FewRequests && out.Headline.Code == CodeServiceOK { // 请求太少的排在最后：第一个都太少时说不出哪个最慢
 		out.Detail = append(out.Detail, model.NewPhrase(CodeServiceSlowestOp, map[string]any{"operation": d.Operations[0].Name, "p95Ms": d.Operations[0].P95Ms}))
 	}
 	return out

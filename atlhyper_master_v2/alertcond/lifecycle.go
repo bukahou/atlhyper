@@ -281,6 +281,7 @@ type emit struct {
 var fromTo = map[aiops.TransitionKind][2]aiops.EntityState{
 	aiops.TransitionCreated:         {aiops.StateHealthy, aiops.StateWarning},
 	aiops.TransitionEscalated:       {aiops.StateWarning, aiops.StateIncident},
+	aiops.TransitionSeverityRaised:  {aiops.StateIncident, aiops.StateIncident},
 	aiops.TransitionRecoveryStarted: {aiops.StateIncident, aiops.StateRecovery},
 	aiops.TransitionRecurred:        {aiops.StateRecovery, aiops.StateWarning},
 	aiops.TransitionClosed:          {aiops.StateRecovery, aiops.StateStable},
@@ -322,7 +323,7 @@ func (st *condState) emit(kind aiops.TransitionKind, now time.Time, c *model.Ale
 	}
 	out := emit{transition: t}
 	switch kind {
-	case aiops.TransitionCreated, aiops.TransitionEscalated, aiops.TransitionRecurred, aiops.TransitionConditionMatched, aiops.TransitionExpectedOverdue, aiops.TransitionStillDown:
+	case aiops.TransitionCreated, aiops.TransitionEscalated, aiops.TransitionRecurred, aiops.TransitionConditionMatched, aiops.TransitionExpectedOverdue, aiops.TransitionStillDown, aiops.TransitionSeverityRaised:
 		out.transition.Members, out.risk = membersOf(v, risk, c, detail)
 	}
 	return out

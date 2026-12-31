@@ -8,11 +8,14 @@
 // 判定全部在 Master：Agent 只上报原始读数，前端只渲染颜色。
 package query
 
-import "AtlHyper/model_v3/metrics"
+import (
+	"AtlHyper/model_v3/machine"
+	"AtlHyper/model_v3/metrics"
+)
 
 // tempThreshold 一类传感器的告警 / 危险温度
 type tempThreshold struct {
-	max  float64 // warn 线
+	max  float64 // warn 线；两样都是 0 = 没有可靠的线，不判
 	crit float64 // crit 线
 }
 
@@ -42,6 +45,12 @@ var hardwareProfiles = map[metrics.HardwareProfile]profileThresholds{
 		disk:  tempThreshold{max: 60, crit: 70}, // SATA SSD 正常工作在 30–50°C
 		other: tempThreshold{max: 85, crit: 95},
 	},
+	metrics.ProfileMac: {
+		label: "Mac",
+		// 处理器没有线：Apple 不公布，满载时一直在 100 °C 上下、由系统自己降频，只写读数不判
+		disk:  tempThreshold{max: 70, crit: 80},
+		other: tempThreshold{max: 85, crit: 95},
+	},
 	metrics.ProfileRaspi5: {
 		label: "Raspberry Pi 5",
 		// BCM2712 在 85°C 硬降频，80°C 起软降频
@@ -59,6 +68,17 @@ var hardwareProfiles = map[metrics.HardwareProfile]profileThresholds{
 		disk:  tempThreshold{max: 70, crit: 80},
 		other: tempThreshold{max: 85, crit: 95},
 	},
+}
+
+// profileOf 是哪一种硬件：Mac 由那台机器自己报的系统定，别的由 Station 认
+func profileOf(nm *metrics.NodeMetrics) metrics.HardwareProfile {
+	switch {
+	case nm.Platform == machine.SystemMac:
+		return metrics.ProfileMac
+	case nm.HardwareProfile == "":
+		return metrics.ProfileUnknown
+	}
+	return nm.HardwareProfile
 }
 
 // thresholdsFor 取画像对应的阈值表，未知画像退回通用保守值

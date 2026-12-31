@@ -18,6 +18,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/machine"
+	"AtlHyper/model_v3/metrics"
 )
 
 var built = flag.String("built", "", "build.sh 编好的那几样放在哪个目录")
@@ -203,7 +204,7 @@ func (m *outsideMac) arrived(t *testing.T) {
 	names := m.names()
 	t.Logf("一共 %d 种指标：%s", len(names), strings.Join(names, " "))
 	for _, name := range names {
-		if !strings.HasPrefix(name, "node_") {
+		if !strings.HasPrefix(name, "node_") && name != metrics.MetricAgentMemory {
 			t.Errorf("多送了 %s", name)
 		}
 	}
@@ -213,7 +214,7 @@ func (m *outsideMac) arrived(t *testing.T) {
 			t.Errorf("%s 是 %v，系统说 %v", name, got, want)
 		}
 	}
-	for _, name := range []string{"node_cpu_seconds_total", "node_memory_MemAvailable_bytes", "node_filesystem_size_bytes", "node_filesystem_avail_bytes", "node_network_receive_bytes_total", "node_disk_read_bytes_total", "node_os_info"} {
+	for _, name := range []string{"node_cpu_seconds_total", "node_memory_MemAvailable_bytes", "node_filesystem_size_bytes", "node_filesystem_avail_bytes", "node_network_receive_bytes_total", "node_disk_read_bytes_total", "node_os_info", metrics.MetricAgentMemory} {
 		if len(m.got(name)) == 0 {
 			t.Errorf("没有 %s", name)
 		}
@@ -265,7 +266,13 @@ func (m *outsideMac) unprivileged(t *testing.T) {
 	if shell(t, "dscl . -read /Users/_atlhyper UserShell") != "UserShell: /usr/bin/false" || exec.Command("dscl", ".", "-authonly", "_atlhyper", "").Run() == nil {
 		t.Error("那个用户登录得了")
 	}
-	t.Logf("用了多少：%s", shell(t, "pid=$("+findAgent+"); ps -o rss=,time=,etime= -p $pid; sudo vmmap -summary $pid | grep 'Physical footprint'"))
+	own := m.got(metrics.MetricAgentMemory)
+	if len(own) == 0 || own[len(own)-1].value > 200<<20 {
+		t.Errorf("它说自己用着 %v", own)
+	} else {
+		t.Logf("它说自己用着 %.1f MB", own[len(own)-1].value/(1<<20))
+	}
+	t.Logf("系统说：%s", shell(t, "pid=$("+findAgent+"); ps -o rss=,time=,etime= -p $pid; sudo vmmap -summary $pid | grep 'Physical footprint'"))
 }
 
 // cutOff 主控停掉一阵：连不上时照样收、存着，中间程序还重启一次

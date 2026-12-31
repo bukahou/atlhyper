@@ -42,16 +42,20 @@ export const sloZh = {
   estimated: { value: "约 {ms}", note: "这个网址的耗时只分很少几档，P95 是估的，只在分档本身就能证明的时候才说它慢。", how: "怎么分得细一些" },
   /** 入口的读数纳入了几个后端（数、原因码、口径由后端给） */
   coverage: {
-    observed: "{scope}的读数只是已观测的 {included} 个后端的（应有 {expected} 个），不能当成整个网址都正常 —— {missing}。",
-    partial: "{scope}的读数算了 {included} 个后端（应有 {expected} 个，其余的这段时间没有请求）—— {missing}。",
+    observed: "{scope}：背后 {expected} 个服务只读到 {included} 个的请求，不能当成整个网址都正常 —— {missing}。",
+    partial: "{scope}：背后 {expected} 个服务里 {included} 个有请求 —— {missing}。",
+    /** 一个都没有读到：说不出这个网址好不好 */
+    none: "{scope}没有读到过 {services} 的请求，说不出这个网址好不好。",
     missing: "{service}：{reason}",
     sep: "；",
     reasons: {
-      zero_traffic: "这段时间有样本、没有请求",
-      no_samples: "这段时间一个样本都没有（没采到）",
+      zero_traffic: "这段时间没有请求",
+      no_samples: "这段时间没有它的数据（没有人请求过，或者没采到）",
     } satisfies Record<Schemas["SLOV2SLOMissingBackend"]["reason"], string> as Record<Schemas["SLOV2SLOMissingBackend"]["reason"], string>,
-    unattributed: "这段时间另有 {n} 个后端有请求、但不在任何网址的路由里。",
-    tableMark: "已观测 {included}/{expected} 个后端",
+    unattributed: "这段时间另有 {n} 个服务有请求、但不在任何网址的路由里。",
+    /** 服务名之间的标点 */
+    nameSep: "、",
+    tableMark: "没算上 {services}",
     scopeTarget: "目标窗口（最近 {days} 天）",
   },
   /** 右边：点中的那个网址 */
@@ -133,9 +137,9 @@ export const sloZh = {
     seriesFailed: "{window}有 {n} 次没打开",
     // 没人填过检查地址、从来没打开成功过、默认地址回 4xx 的入口：有回应，但不知道好不好
     unverified: {
-      note: "连得上，但不知道好不好：{path} 回 {code}，没人给它填过检查地址，也从来没打开成功过。接口类服务的首页多半本来就这样，所以不算打不开、不开事件。填一个检查地址（比如 /healthz），之后打不开就会报。",
+      note: "连得上，但判断不了好不好：{path} 回 {code}，没人给它填过检查地址，也从来没打开成功过。接口类服务的首页多半本来就这样，所以不算打不开、不开事件。填一个检查地址（比如 /healthz），之后打不开就会报。",
       fill: "填检查地址",
-      hint: "有应用回应，但 {path} 回 {code}，不知道它好不好：填一个检查地址",
+      hint: "没填检查地址：连得上（{path} 回 {code}），但判断不了好不好",
     },
     // 从集群里面连不上、从里面也从来没有过回应的入口：路由器不支持从里面绕回来时就是这样，说不出外面打不打得开
     inside: {
@@ -187,7 +191,7 @@ export const sloZh = {
     },
     redirected: "打得开 · 跳转 {code}",
     redirectedHint: "最近一次回的是 {code}（跳转）。这个网址设成 2xx 和 3xx 都算打得开，所以算通过；要只认 2xx，点「改探测」",
-    tags: { reachable: "打得开", unreachable: "打不开", cert_expiring: "证书快到期", unverified: "不知道好不好", inside_blocked: "从里面连不上", confirmed_outside: "从外面打得开", awaiting: "等下一次探测", no_data: "没有数据" } satisfies Record<Exclude<Schemas["ProbeItem"]["tag"], "redirected" | "failing">, string> as Record<string, string>,
+    tags: { reachable: "打得开", unreachable: "打不开", cert_expiring: "证书快到期", unverified: "没填检查地址", inside_blocked: "从里面连不上", confirmed_outside: "从外面打得开", awaiting: "等下一次探测", no_data: "没有数据" } satisfies Record<Exclude<Schemas["ProbeItem"]["tag"], "redirected" | "failing">, string> as Record<string, string>,
     legend: { dns: "解析域名", connect: "建立连接", tls: "加密握手", ttfb: "等到回应" },
     unread: { offline: "集群现在连不上，没取到从外面打开的结果。", timeout: "等结果超时了，下次刷新再试。", failed: "这一次没取到从外面打开的结果，下次刷新再试。" } as Record<string, string>,
     notProbed: "没有从外面打开过它（带通配符的网址没法试）。",

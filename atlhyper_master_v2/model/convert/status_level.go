@@ -39,8 +39,14 @@ func containerStateLevel(c *cluster.PodContainerDetail) model.StatusLevel {
 	}
 }
 
-// PodStatusReason 第一个处于故障状态的容器的原因代码（K8s 的原因，如 CrashLoopBackOff，页面按代码翻译）；没有为空
-func PodStatusReason(p *cluster.Pod) string { return failingContainerReason(p) }
+// PodStatusReason Pod 出了什么事的原因代码（页面按代码翻译）：被节点赶走的说被赶走（缺哪样资源），
+// 其余是第一个处于故障状态的容器的原因（K8s 的原因，如 CrashLoopBackOff）；没有为空
+func PodStatusReason(p *cluster.Pod) string {
+	if p.IsEvicted() {
+		return evictedReason(p)
+	}
+	return failingContainerReason(p)
+}
 
 // failingContainerReason 第一个处于故障状态的容器的原因代码；没有为空
 func failingContainerReason(p *cluster.Pod) string {

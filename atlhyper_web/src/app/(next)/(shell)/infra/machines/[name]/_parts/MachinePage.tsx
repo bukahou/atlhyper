@@ -13,6 +13,7 @@ import { fill } from "@/ui/format/template";
 import { SharedMoment } from "@/ui/charts/shared-moment";
 import { toPoints } from "@/ui/infra/chart-series";
 import { MachineCharts, useRangeHours } from "@/ui/infra/MachineCharts";
+import { MachineDisks } from "@/ui/infra/MachineDisks";
 import { MachineGauges } from "@/ui/infra/MachineGauges";
 import { unreadTexts } from "@/ui/machines/collect-text";
 import { paths } from "@/ui/paths";
@@ -69,8 +70,9 @@ export function MachinePage() {
       <CollectNotes machine={machine} list={list.data} drop={detail.data?.logDrop} />
       <ProgramNotes machine={machine} list={list.data} />
       {detail.data?.gauges && <MachineGauges gauges={detail.data.gauges} points={(key) => toPoints(history.data?.series[key])} nic={detail.data.node?.nic} />}
+      <MachineDisks volumes={detail.data?.node?.volumes} />
       <SharedMoment>
-        <MachineCharts history={history} absent={detail.data?.gauges?.absent} />
+        <MachineCharts history={history} absent={detail.data?.gauges?.absent} lacks={machine.lacks.measures} />
       </SharedMoment>
       {!empty?.apps && <AppsCard query={detail} />}
       {!empty?.scripts && <ScriptsCard query={detail} />}

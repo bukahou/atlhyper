@@ -39,16 +39,18 @@ export const sloEn: typeof sloZh = {
   /** 入口的耗时只分很少几档时，P95 是估的 */
   estimated: { value: "about {ms}", note: "This ingress sorts latency into very few classes, so P95 is an estimate. It is called slow only when the classes prove it.", how: "How to get finer classes" },
   coverage: {
-    observed: "{scope}: these numbers cover only the {included} observed {included|backend|backends} out of {expected}, so don’t read them as the whole domain being fine. {missing}.",
-    partial: "{scope}: these numbers cover {included} of {expected} {expected|backend|backends}; the rest had no requests in that time. {missing}.",
+    observed: "{scope}: requests were read from only {included} of the {expected} services behind it, so don’t take this as the whole domain being fine. {missing}.",
+    partial: "{scope}: {included} of the {expected} services behind it had requests. {missing}.",
+    none: "{scope}: no requests to {services} have been read, so there is no telling whether this domain is fine.",
     missing: "{service}: {reason}",
     sep: "; ",
     reasons: {
-      zero_traffic: "has samples but no requests in that time",
-      no_samples: "has no samples at all in that time (not collected)",
+      zero_traffic: "no requests in that time",
+      no_samples: "no data in that time (nobody called it, or it wasn’t collected)",
     },
-    unattributed: " Another {n} {n|backend|backends} had requests in that time but {n|isn’t|aren’t} in any domain’s routes.",
-    tableMark: "{included} of {expected} backends observed",
+    unattributed: " Another {n} {n|service|services} had requests in that time but {n|isn’t|aren’t} in any domain’s routes.",
+    nameSep: ", ",
+    tableMark: "{services} not included",
     scopeTarget: "SLO window (last {days} {days|day|days})",
   },
   side: {

@@ -98,7 +98,7 @@ export const infraEn: typeof infraZh = {
     notFound: "No such node. It may have been removed from the cluster.",
     back: "Back to nodes",
     gauges: {
-      names: { cpu: "CPU", memory: "Memory", disk: "Fullest disk", diskIO: "Disk I/O", network: "Network", temp: "Temperature" } as Record<string, string>,
+      names: { cpu: "CPU", memory: "Memory", disk: "System disk", diskIO: "Disk I/O", network: "Network", temp: "Temperature" } as Record<string, string>,
       cores: "{cores} {cores|core|cores}",
       free: "{size} left",
       busy: "Disk busy {pct}% of the time",
@@ -111,6 +111,21 @@ export const infraEn: typeof infraZh = {
         root_device: "{what}: this system calls its root partition just /dev/root and has more than one disk, so the disk its I/O is counted on can’t be told. On a machine outside the cluster, running the install command again settles it",
         lvm_volume: "{what}: the system disk is an LVM volume, so this can’t be read yet (the counters are under the volume’s kernel device name, which doesn’t match this disk)",
       } as Record<string, string>,
+    },
+    disks: {
+      roles: { system: "System disk", data: "Data disk", boot: "Boot partition" } as Record<string, string>,
+      used: "used",
+      left: "Left",
+      read: "Read",
+      write: "Write",
+      full: "Full by",
+      also: "The same disk is also mounted at {mounts}",
+      shares: "{device} holds other partitions too; reads and writes cover all of them.",
+      noIO: { pending: "Not enough samples yet", unavailable: "Not available", lvm_volume: "Not available (LVM volume)", root_device: "Not available" } as Record<string, string>,
+      outlook: { days: "in about {n} {n|day|days} ({at})", far: "around {at}", never: "Not growing", insufficient_data: "Under a week of history", after_jump: "Just jumped, check in a day", already: "Already full" } as Record<string, string>,
+      // the line that names a disk in lists and on the home page
+      named: { days: "{role} {mount} has {left} left, full in about {n} {n|day|days}", left: "{role} {mount} has only {left} ({pct}%) left", used: "{mount} is at {pct}%" },
+      systemUsed: "System disk at {pct}%",
     },
     charts: {
       titles: { cpu: "CPU", memory: "Memory", network: "Network", diskIO: "Disk I/O", temp: "Temperature", memPressure: "Memory pressure", disk: "System disk" } as Record<string, string>,

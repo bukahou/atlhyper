@@ -596,12 +596,12 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 /* ---------- 变更列表的一行：时刻 · 对象 · 改了什么 · 来源，点开写全 ---------- */
 .chg-list{container-type:inline-size}
 .chg{position:relative;border-top:1px solid var(--line);font-size:13px}
-.chg-ln{display:grid;grid-template-columns:92px minmax(0,24%) minmax(0,1fr) auto 14px;gap:2px 14px;align-items:center;width:100%;padding:7px 16px;background:none;border:0;text-align:left}
+.chg-ln{display:grid;grid-template-columns:92px minmax(0,34%) minmax(0,1fr) auto 14px;gap:2px 14px;align-items:center;width:100%;padding:7px 16px;background:none;border:0;text-align:left}
 .chg-ln:hover,.chg:focus-within > .chg-ln{background:var(--raised)} .chg-ln:focus-visible{outline-offset:-2px}
 .chg.no-entity > .chg-ln{grid-template-columns:92px minmax(0,1fr) auto 14px}
 .chg-ln time{font:400 12px var(--f-mono);color:var(--fg3);white-space:nowrap}
 .chg-ln b,.chg-what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chg-ln b{font-weight:500} .chg-what{color:var(--fg)} .chg-what small{font-size:12.5px;color:var(--fg2)}
+.chg-ln b{display:flex;align-items:center;font-weight:500} .chg-ln b > span:not([class*=tile]){min-width:0;overflow:hidden;text-overflow:ellipsis} .chg-ln b .obj-tile{flex:none} .chg.in-tl b{display:block} .chg-ln b .ns{flex-shrink:9999;color:var(--fg2);font-weight:400} .chg-what{color:var(--fg)} .chg-what small{font-size:12.5px;color:var(--fg2)}
 .chg-by{font-size:12px;color:var(--fg3);white-space:nowrap}
 .chg-ln .ic{width:14px;height:14px;color:var(--fg3);transition:transform .15s} .chg-ln[aria-expanded=true] .ic{transform:rotate(90deg)}
 .chg-go{position:absolute;right:38px;top:3px;opacity:0;pointer-events:none;background:var(--raised)}

@@ -25,16 +25,21 @@ const sameLook = (a: ServiceIdentity, b: ServiceIdentity) => a.app === b.app && 
 
 export function identityLookup(directory: ServiceDirectoryView | undefined): IdentityLookup {
   const byName = new Map<string, ServiceIdentity[]>();
+  /** 一个环境名属于哪一组（后端认好的） */
+  const groupOf = (environment: string | undefined) => (environment ? directory?.environments.find((g) => g.names.includes(environment))?.group : undefined);
   for (const s of directory?.services ?? []) byName.set(s.name, [...(byName.get(s.name) ?? []), s]);
   return (ref) => {
     let found = byName.get(ref.name) ?? [];
-    for (const narrower of [found.filter((s) => s.namespace === ref.namespace), found.filter((s) => s.environment === ref.environment)]) {
+    const group = groupOf(ref.environment);
+    // 只有日志的服务在清单里没有环境名、只有是哪一组：环境名对不上时按组认
+    for (const narrower of [found.filter((s) => s.namespace === ref.namespace), found.filter((s) => s.environment === ref.environment), found.filter((s) => group !== undefined && s.envGroup === group)]) {
       const both = narrower.filter((s) => found.includes(s));
       if (both.length > 0) found = both;
     }
     const [one, ...rest] = found;
     if (!one || !rest.every((s) => sameLook(one, s))) return unknownIdentity(ref);
     const sure = rest.every((s) => s.environment === one.environment);
-    return { ...one, known: true, ...(sure ? {} : { environment: "", envGroup: "", unlabeled: false }) };
+    // 清单里没有写环境、问的人知道（日志自己带着）时用知道的
+    return { ...one, known: true, ...(sure ? { environment: one.environment || (one.envGroup === group && ref.environment) || "" } : { environment: "", envGroup: "", unlabeled: false }) };
   };
 }

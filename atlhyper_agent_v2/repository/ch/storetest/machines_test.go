@@ -26,6 +26,7 @@ import (
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/machine"
+	"AtlHyper/model_v3/machine/macreading"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -78,7 +79,37 @@ func sendMachines(t *testing.T, now time.Time) {
 			}
 		}
 	}
+	sendMac(t, now, steps)
 	handOver(t, agentproto.MachineBatch{ID: "l", MachineID: machineOnce, MachineName: machineOnce, Signal: agentproto.SignalLogs, ContentType: "application/x-protobuf", Body: machineLogs(t, now)})
+}
+
+// sendMac 真的 Mac 报过的那一份，照同样的时刻送几次；累计的每次涨上去
+func sendMac(t *testing.T, now time.Time, steps int) {
+	t.Helper()
+	samples, err := macreading.Samples()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range steps {
+		at := now.Add(-time.Duration(steps-1-i) * 15 * time.Second)
+		var list []object
+		for _, s := range samples {
+			labels := map[string]any{}
+			for key, value := range s.Labels {
+				labels[key] = value
+			}
+			if s.Cumulative {
+				list = append(list, sum(s.Name, s.Value+15*float64(i)*s.PerSecond, at, labels))
+			} else {
+				list = append(list, gauge(s.Name, s.Value, at, labels))
+			}
+		}
+		body, err := json.Marshal(object{"resourceMetrics": []object{metricsOf(map[string]any{"service.name": "node-exporter"}, list)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		handOver(t, agentproto.MachineBatch{ID: "b", MachineID: macreading.Name, MachineName: macreading.Name, Signal: agentproto.SignalMetrics, ContentType: "application/json", Body: body})
+	}
 }
 
 func handOver(t *testing.T, b agentproto.MachineBatch) {
@@ -243,8 +274,11 @@ func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 	}
 
 	list, err := repo.ListMachineMetrics(ctx)
-	if err != nil || len(list) != 2 || list[0].NodeName != machineOnce || list[1].NodeName != machineTwice {
+	if err != nil || len(list) != 3 || list[0].NodeName != machineOnce || list[1].NodeName != machineTwice || list[2].NodeName != macreading.Name {
 		t.Fatalf("机器 %+v %v", list, err)
+	}
+	if err := macreading.CheckStation(list[2]); err != nil {
+		t.Errorf("真的 Mac 报过的那一份：%v", err)
 	}
 	once, twice := list[0], list[1]
 	if once.OS != "Ubuntu 24.04.1 LTS" || once.Kernel != "6.8.0-1-generic" || once.CPU.UsagePct != 20 || once.CPU.Cores != 1 || once.Memory.UsagePct != 75 || once.GetPrimaryDisk() == nil || once.GetPrimaryDisk().UsagePct != 60 ||
@@ -268,7 +302,7 @@ func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 	}
 	var disks []metrics.NodeDiskDay
 	for _, d := range daily.Disks {
-		if strings.HasPrefix(d.Node, machine.HostPrefix) {
+		if strings.HasPrefix(d.Node, machine.HostPrefix) && d.Node != machine.HostID(macreading.Name) {
 			d.Node = ""
 			disks = append(disks, d)
 		}

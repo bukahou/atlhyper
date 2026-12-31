@@ -102,7 +102,7 @@ function Machines({ machines, carried, clusterId, real }: { machines: Machine[];
               ),
               collect: (
                 <span className="two">
-                  <span>{collectText(m.collect, t)}</span>
+                  <span>{collectText(m, t)}</span>
                   {m.outdated && <small className="t-warn">{t.ui.machines.collect.outdated}</small>}
                 </span>
               ),

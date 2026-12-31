@@ -210,6 +210,8 @@ type DetectorTrigger struct {
 	Script *ScriptTrouble `json:",omitempty"`
 	// Container 机器上的容器停了的：是哪一个；别的为 nil
 	Container *ContainerTrouble `json:",omitempty"`
+	// Disk 盘快满了的：是哪一块、还剩多少；别的为 nil
+	Disk *DiskTrouble `json:",omitempty"`
 }
 
 // IncidentDetector 开立事件的自带检测（事件列表与详情的「来自」）

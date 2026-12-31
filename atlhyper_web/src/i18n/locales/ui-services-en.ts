@@ -166,7 +166,7 @@ export const servicesEn: typeof servicesZh = {
       unresolved: "Not listed: {peers} {peers|target that couldn’t|targets that couldn’t} be matched to a service ({calls} {calls|call|calls}, errors {err}%).",
       truncated: "Too many calls. Only the most frequent are included this round.",
     },
-    operations: { title: "Endpoints", count: "{count} · slowest P95 first", all: "All {count}", slowest: "Slowest", failing: "Failing most", name: "Endpoint", requests: "Requests", failed: "Failures", empty: "No endpoint data in this period." },
+    operations: { title: "Endpoints", count: "{count} · slowest P95 first", few: "only {n}", fewWhy: "Too few requests: P95 is little more than the slowest one or two, so it is listed last", all: "All {count}", slowest: "Slowest", failing: "Failing most", name: "Endpoint", requests: "Requests", failed: "Failures", empty: "No endpoint data in this period." },
     events: { title: "Kubernetes events", all: "All Kubernetes events", empty: "No events for this service right now.", noWorkload: "Can’t tell which workload runs this service, so its events can’t be loaded." },
     changes: "Recent changes",
     changesWindow: "Last 30 days",

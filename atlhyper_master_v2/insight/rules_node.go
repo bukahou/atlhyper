@@ -54,13 +54,13 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		if top != "" {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeNodePressureFrom, map[string]any{"pod": top}))
 		}
+		if i := node.NamedVolume; i != nil && *i < len(node.Volumes) { // 内存先说，快满了的盘也说
+			out.Detail = append(out.Detail, volumePhrase(&node.Volumes[*i]))
+		}
 	case model.NodeStatusDisk:
 		out.Tone = node.Status.Tone
-		pct := 0.0
-		if i := node.PrimaryDiskIndex; i != nil && *i < len(node.Disks) {
-			pct = round1(node.Disks[*i].UsagePct)
-		}
-		out.Headline = model.NewPhrase(CodeNodeDisk, map[string]any{"pct": pct})
+		phrases := diskPhrases(node)
+		out.Headline, out.Detail = phrases[0], append(out.Detail, phrases[1:]...)
 	case model.NodeStatusUnknown:
 		out.Tone = model.ToneUnknown
 		out.Headline = model.NewPhrase(CodeNodeNoReading, nil)
@@ -118,6 +118,36 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		out.Detail = append(out.Detail, model.NewPhrase(CodeNodeHardwareOK, nil))
 	}
 	return out
+}
+
+// diskPhrases 哪块盘要注意、怎样了：系统盘有事时先说它，再说别的盘里最要紧的那块
+func diskPhrases(node *model.NodeMetricsView) []model.Phrase {
+	var out []model.Phrase
+	if i := node.PrimaryDiskIndex; i != nil && *i < len(node.Levels.Disks) && *i < len(node.Disks) {
+		lv := node.Levels.Disks[*i]
+		if node.NamedVolume == nil || slices.ContainsFunc([]model.HardwareStatus{lv.Usage, lv.Inode, lv.IOUtil}, tight) {
+			out = append(out, model.NewPhrase(CodeNodeDisk, map[string]any{"pct": round1(node.Disks[*i].UsagePct)}))
+		}
+	}
+	if i := node.NamedVolume; i != nil && *i < len(node.Volumes) {
+		out = append(out, volumePhrase(&node.Volumes[*i]))
+	}
+	if len(out) == 0 {
+		out = append(out, model.NewPhrase(CodeNodeDisk, map[string]any{"pct": 0.0}))
+	}
+	return out
+}
+
+func tight(lv model.HardwareStatus) bool { return lv == model.HardwareWarn || lv == model.HardwareCrit }
+
+func volumePhrase(v *model.NodeVolume) model.Phrase {
+	switch {
+	case v.Role != model.DiskRoleData:
+		return model.NewPhrase(CodeNodeOtherDisk, map[string]any{"mount": v.Mount, "pct": round1(v.UsagePct)})
+	case v.Outlook.Days != nil && *v.Outlook.Days <= model.DataDiskWarnDays:
+		return model.NewPhrase(CodeNodeDataDiskDays, map[string]any{"mount": v.Mount, "leftBytes": v.AvailBytes, "days": round1(*v.Outlook.Days)})
+	}
+	return model.NewPhrase(CodeNodeDataDiskLeft, map[string]any{"mount": v.Mount, "leftBytes": v.AvailBytes, "leftPct": round1(v.LeftPct)})
 }
 
 // nicPhrase 网卡断着、最近断过时的一句（点名最近断的那块）；没断过、不知道时为 nil

@@ -1119,5 +1119,72 @@
       "ja": "停止は 01-08 04:29 UTC。それまで 9 日稼働していました",
       "zh": "01-08 04:29 UTC 停的，停之前一直开了 9 天"
     }
+  },
+  {
+    "name": "38 disk filling",
+    "what": {
+      "kind": "disk_filling",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "disk": {
+        "host": "node-1",
+        "outside": false,
+        "mount": "/data",
+        "role": "data",
+        "totalBytes": 2147483648000,
+        "leftBytes": 332859965440,
+        "leftPct": 15.5,
+        "days": 12.4
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "310 GiB (15.5%) left; full in about 12 days at the current growth",
+      "ja": "残り 310 GiB（15.5%）。今の増え方のままなら約 12 日で満杯になります",
+      "zh": "还剩 310 GiB（15.5%），照现在的速度约 12 天后写满"
+    }
+  },
+  {
+    "name": "39 system disk of a machine",
+    "what": {
+      "kind": "disk_filling",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "disk": {
+        "host": "backup-01",
+        "outside": true,
+        "mount": "/",
+        "role": "system",
+        "totalBytes": 107374182400,
+        "leftBytes": 7516192768,
+        "leftPct": 7
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "7 GiB (7%) left",
+      "ja": "残り 7 GiB（7%）",
+      "zh": "还剩 7 GiB（7%）"
+    }
   }
 ]

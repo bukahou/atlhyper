@@ -56,8 +56,8 @@ export const capacityZh = {
     jump: { sep: "，", up: "{day} 涨了 {pct} 个百分点", down: "{day} 降了 {pct} 个百分点", liveUp: "之后又涨了 {pct} 个百分点（现在的读数）", liveDown: "之后又降了 {pct} 个百分点（现在的读数）" },
     jumpsNote: "一次性的跳变，不算进涨速",
     tags: { crit: "紧急", warn: "要处理", ok: "有余量", insufficient: "待观察" },
-    kinds: { volume: "{name} 的存储卷", node_memory: "{name} 的内存", node_disk: "{name} 的系统盘（{mount}）", machine_disk: "机器 {name} 的磁盘（{mount}）", pod_slots: "集群还能再放多少 Pod" },
-    subs: { volume: "{namespace} · {capacity}", node_memory: "{capacity}", node_disk: "{capacity} · 用到 {full}% 算满（kubelet 默认的驱逐线）", machine_disk: "{capacity} · 不在集群里", pod_slots: "按内存的申请量算" },
+    kinds: { volume: "{name} 的存储卷", node_memory: "{name} 的内存", node_disk: "{name} 的系统盘（{mount}）", machine_disk: "机器 {name} 的磁盘（{mount}）", node_data_disk: "{name} 的数据盘（{mount}）", machine_data_disk: "机器 {name} 的数据盘（{mount}）", pod_slots: "集群还能再放多少 Pod" },
+    subs: { volume: "{namespace} · {capacity}", node_memory: "{capacity}", node_disk: "{capacity} · 用到 {full}% 算满（kubelet 默认的驱逐线）", machine_disk: "{capacity} · 不在集群里", node_data_disk: "{capacity}", machine_data_disk: "{capacity} · 不在集群里", pod_slots: "按内存的申请量算" },
     /** K8s 报 local 类型的卷时报的是整块盘：写在那块盘上；wholeDisk 写在列着的卷上 */
     diskVolumes: "同一块盘上有 {n} 个卷（{names}），K8s 给它们报的都是整块盘的用量，不单独算",
     wholeDisk: "这是整块盘的用量，K8s 没有报这个卷自己用了多少",

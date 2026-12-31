@@ -2,7 +2,7 @@
 
 /**
  * 最上面选环境：按集群里真的有的几组列；只有一组时不出现。每一页跟着它，别的环境有没好的事件时标在那个按钮上。
- * 这一页按不了环境时变灰、旁边说一句。窄屏放不下，它是「筛选」里的一组（EnvFilterGroup）。
+ * 这一页不看环境时不出现；一直列全部环境的页（总览、事件、变更）只写一小句。窄屏放不下，它是「筛选」里的一组（EnvFilterGroup）。
  */
 import { usePathname } from "next/navigation";
 import type { EnvironmentGroup } from "@/api/service-directory";
@@ -43,22 +43,21 @@ function EnvButtons({ pathname }: { pathname: string }) {
   // 没取到时照实说列的是全部；集群还没有数据（404）时没有环境可选，不算没取到
   if (directory.isError && !directory.data && inUse && !isNotFound(directory.error)) return <LoadFailed query={directory} line what={s.failed} />;
   if (environments.length <= 1) return null;
-  const note = inUse ? "" : listsEveryEnv(pathname) ? s.everyEnv : s.notHere;
+  if (!inUse) return listsEveryEnv(pathname) ? <small className="env-every" title={s.everyEnv}>{s.every}</small> : null;
   return (
-    <div className={`envs${inUse ? "" : " off"}`} title={note || undefined}>
+    <div className="envs">
       <div className="seg" role="group" aria-label={s.pick}>
         {environments.map((e) => (
-          <button key={e.group} type="button" className={e.group === production ? "p" : undefined} disabled={!inUse} aria-pressed={group === e.group} title={openNote(e)} onClick={() => choose(e.group)}>
+          <button key={e.group} type="button" className={e.group === production ? "p" : undefined} aria-pressed={group === e.group} title={openNote(e)} onClick={() => choose(e.group)}>
             <i />
             {nameOf(e.group)}
             {e.openIncidents > 0 && <em>{e.openIncidents}</em>}
           </button>
         ))}
-        <button type="button" disabled={!inUse} aria-pressed={group === ""} onClick={() => choose("")}>
+        <button type="button" aria-pressed={group === ""} onClick={() => choose("")}>
           {s.all}
         </button>
       </div>
-      {note && <small>{note}</small>}
     </div>
   );
 }

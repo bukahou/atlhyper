@@ -175,7 +175,7 @@ const (
 
 // NodeDiskLevels 单块盘各读数的等级
 type NodeDiskLevels struct {
-	Usage  HardwareStatus `json:"usage"` // 容量（inode 单独一项；矩阵里的磁盘格取两者更满的一个）
+	Usage  HardwareStatus `json:"usage"` // 容量：这一行所在的那块盘的等级（NodeVolume）；inode 单独一项，矩阵里的磁盘格取两者更满的一个
 	Inode  HardwareStatus `json:"inode"`
 	IOUtil HardwareStatus `json:"ioUtil"`
 }
@@ -221,6 +221,10 @@ type NodeMetricsView struct {
 	metrics.NodeMetrics
 	// PrimaryDiskIndex 主磁盘在 disks 里的下标（规则在 model_v3/metrics），没有为 null
 	PrimaryDiskIndex *int `json:"primaryDiskIndex"`
+	// Volumes 各块盘：同一个分区挂在几处只算一块，网络盘不算；系统盘在前
+	Volumes []NodeVolume `json:"volumes"`
+	// NamedVolume 系统盘之外要注意的那块盘在 volumes 里的下标（几块时是最要紧的），都没有事为 null：节点表、首页点名写它
+	NamedVolume *int `json:"namedVolume"`
 	// CPULoadPerCore 1 分钟负载 ÷ 核数（跨机型可比）；取不到核数为 null
 	CPULoadPerCore *float64 `json:"cpuLoadPerCore"`
 	// FileFDUsagePct 文件句柄占用率；内核不设上限或取不到上限时为 null

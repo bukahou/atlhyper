@@ -74,5 +74,23 @@ func (a *assessment) addProbes(ctx context.Context, probes ProbeSource, clusterI
 		a.summary = summarize(a.domains, nil)
 		a.summary.TotalServices = services
 	}
+	for i := range a.domains {
+		a.domains[i].ProbeInList = probeInList(&a.domains[i])
+	}
 	return model.SLOProbes{Reason: list.Reason}
+}
+
+// probeInList 列表里这一行要不要写出探测的结果。没填检查地址时探测判断不了好坏，但有请求的网址按请求就说得出：
+// 那时在名字旁边写「判断不了」会和它的读数打架，只在点开的详情里说
+func probeInList(d *model.DomainSLOResponseV2) bool {
+	if d.Probe == nil {
+		return false
+	}
+	switch d.Probe.Tag {
+	case model.ProbeTagUnreachable, model.ProbeTagFailing, model.ProbeTagCertExpiring, model.ProbeTagInsideBlocked:
+		return true
+	case model.ProbeTagUnverified:
+		return d.Status == statusUnknown
+	}
+	return false
 }

@@ -26,7 +26,7 @@ func TestNodePodRow_OneUnitPerColumn(t *testing.T) {
 		{"没有读数", pod("", "", map[string]string{"cpu": "500m", "memory": "20Mi"}), "", "", nil, nil},
 	}
 	for _, c := range cases {
-		row := NodePodRow(c.pod)
+		row := NodePodRow(c.pod, nil)
 		if row.CPU.Text != c.cpuText || row.Memory.Text != c.memText {
 			t.Errorf("%s：用量 %q / %q，要 %q / %q", c.name, row.CPU.Text, row.Memory.Text, c.cpuText, c.memText)
 		}

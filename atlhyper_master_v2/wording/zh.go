@@ -2,10 +2,10 @@ package wording
 
 // chinese 中文。给模型看的上下文里同样的叫法也取这一份
 var chinese = Copy{
-	Language: Chinese, Memory: zhMemory, NoPods: zhNoPods, Clock: zhClock, NodeAgent: zhNodeAgent, Machine: zhMachine, Script: zhScript, MachineContainer: zhMachineContainer, Timed: zhTimed, Now: zhNow,
+	Language: Chinese, Memory: zhMemory, NoPods: zhNoPods, Clock: zhClock, NodeAgent: zhNodeAgent, Machine: zhMachine, Script: zhScript, MachineContainer: zhMachineContainer, Disk: zhDisk, Timed: zhTimed, Now: zhNow,
 	Words: Words{
 		EntityTypes: map[string]string{
-			"pod": "Pod", "node": "节点", "machine": "机器", "machine_script": "脚本", "machine_container": "容器", "service": "服务", "ingress": "入口",
+			"pod": "Pod", "node": "节点", "machine": "机器", "machine_script": "脚本", "machine_container": "容器", "node_disk": "盘", "machine_disk": "盘", "service": "服务", "ingress": "入口",
 			"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job", "cronjob": "CronJob",
 			"configmap": "ConfigMap", "secret": "Secret", "logs": "全集群的错误日志",
 			// 变更时间线里设置的修改关联的对象
@@ -24,7 +24,7 @@ var chinese = Copy{
 			"InvalidImageName": "镜像名不对", "CreateContainerConfigError": "配置有误", "CreateContainerError": "容器建不起来",
 			"RunContainerError": "容器起不来", "ContainerCannotRun": "容器起不来", "StartError": "启动出错", "ContainerCreating": "正在创建",
 			"PodInitializing": "正在初始化", "Error": "出错退出", "Completed": "正常结束", "DeadlineExceeded": "超过时限被终止",
-			"Evicted": "被驱逐", "ContainerStatusUnknown": "状态不明", "Terminating": "Pod 正在被删除", "RecentCrash": "刚崩溃过，已重启",
+			"Evicted": "被驱逐", "EvictedDisk": "被驱逐（节点磁盘不够）", "EvictedMemory": "被驱逐（节点内存不够）", "EvictedPIDs": "被驱逐（节点进程数满了）", "ContainerStatusUnknown": "状态不明", "Terminating": "Pod 正在被删除", "RecentCrash": "刚崩溃过，已重启",
 			"NotReady": "没就绪",
 		},
 		JobFailureReasons: map[string]string{

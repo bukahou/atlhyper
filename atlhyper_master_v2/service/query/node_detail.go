@@ -24,7 +24,7 @@ func (q *OTelQuery) GetNodeDetail(ctx context.Context, clusterID, nodeName strin
 		if nm.NodeName != nodeName {
 			continue
 		}
-		views := buildNodeViews(snap, readings[i:i+1])
+		views := q.buildNodeViews(clusterID, snap, readings[i:i+1])
 		learned := q.nodeLearned(clusterID, nodeName)
 		return &model.NodeDetailView{Node: views[0], System: nodeSystem(snap, nodeName, nm.Uptime), Gauges: nodeGauges(&views[0], learned), Baselines: nodeBaselines(learned)}, nil
 	}

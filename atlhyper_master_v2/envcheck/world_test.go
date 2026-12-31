@@ -186,8 +186,31 @@ func lines(c model.EnvironmentCheck) string {
 	return b.String()
 }
 
+// onePlaceEach 一样东西只在一处：同一个键不在两类里都有，也不在同一类里出现两次
+func onePlaceEach(t *testing.T, c model.EnvironmentCheck) {
+	t.Helper()
+	seen := map[string]string{}
+	place := func(where, key string) {
+		if was, ok := seen[key]; ok {
+			t.Errorf("%s 同时在「%s」与「%s」里", key, was, where)
+		}
+		seen[key] = where
+	}
+	for where, items := range map[string][]model.EnvironmentItem{"要处理": c.Todo, "留意": c.Attention} {
+		for _, it := range items {
+			place(where, it.Key)
+		}
+	}
+	for where, rows := range map[string][]model.EnvironmentRow{"正常": c.Fine, "没有": c.Absent, "不知道": c.Unknown} {
+		for _, r := range rows {
+			place(where, r.Key)
+		}
+	}
+}
+
 func expect(t *testing.T, f Facts, want string) {
 	t.Helper()
+	onePlaceEach(t, Judge(f))
 	got, want := strings.TrimSpace(lines(Judge(f))), strings.TrimSpace(strings.ReplaceAll(want, "\t", ""))
 	if got != want {
 		t.Errorf("得出\n%s\n\n应为\n%s", got, want)

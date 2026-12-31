@@ -229,6 +229,7 @@ func TestApplyScalarGauge(t *testing.T) {
 		"node_arp_entries":                21,
 		"node_timex_sync_status":          1,
 		"node_vmstat_oom_kill":            4,
+		metrics.MetricAgentMemory:         62 << 20,
 	}
 	for k, v := range feed {
 		applyScalarGauge(nm, k, v, 1)
@@ -252,6 +253,7 @@ func TestApplyScalarGauge(t *testing.T) {
 		{"System.ProcsRunning", nm.System.ProcsRunning, 2},
 		{"System.ProcsBlocked", nm.System.ProcsBlocked, 1},
 		{"System.ArpEntries", nm.System.ArpEntries, 21},
+		{"AgentMemoryBytes", nm.AgentMemoryBytes, 62 << 20},
 	}
 	for _, c := range checks {
 		if c.got != c.want {

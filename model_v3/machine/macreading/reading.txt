@@ -1,0 +1,45 @@
+# 一台真的 Mac 上的 Agent 报过的一次（流水线的 macOS 虚拟机：Apple 芯片、3 核、7 GiB，没有温度，也没有交换区），按指标名排。
+# 改过的只有机器的名字。累计的几样后面的 +N 是造的：之后每秒涨多少；go_memory_used_bytes 的数也是造的。
+go_memory_used_bytes 20971520
+node_boot_time_seconds 1798685127
+node_cpu_seconds_total{cpu="0",mode="idle"} 47.22 +0.3
+node_cpu_seconds_total{cpu="0",mode="nice"} 0 +0
+node_cpu_seconds_total{cpu="0",mode="system"} 190.11 +0.2
+node_cpu_seconds_total{cpu="0",mode="user"} 301.66 +0.5
+node_cpu_seconds_total{cpu="1",mode="idle"} 64.78 +0.3
+node_cpu_seconds_total{cpu="1",mode="nice"} 0 +0
+node_cpu_seconds_total{cpu="1",mode="system"} 140.29 +0.2
+node_cpu_seconds_total{cpu="1",mode="user"} 334.1 +0.5
+node_cpu_seconds_total{cpu="2",mode="idle"} 70.09 +0.3
+node_cpu_seconds_total{cpu="2",mode="nice"} 0 +0
+node_cpu_seconds_total{cpu="2",mode="system"} 138.32 +0.2
+node_cpu_seconds_total{cpu="2",mode="user"} 330.81 +0.5
+node_disk_read_bytes_total{device="disk0"} 11750045696 +1048576
+node_disk_read_time_seconds_total{device="disk0"} 203.598004184 +0.05
+node_disk_reads_completed_total{device="disk0"} 515225 +50
+node_disk_write_time_seconds_total{device="disk0"} 81.473940953 +0.2
+node_disk_writes_completed_total{device="disk0"} 193700 +100
+node_disk_written_bytes_total{device="disk0"} 12069187584 +2097152
+node_filesystem_avail_bytes{device="/dev/disk0",fstype="apfs",mountpoint="/"} 98773533061
+node_filesystem_readonly{device="/dev/disk0",fstype="apfs",mountpoint="/"} 0
+node_filesystem_size_bytes{device="/dev/disk0",fstype="apfs",mountpoint="/"} 343073095680
+node_load15 20.73486328125
+node_load1 18.3642578125
+node_load5 27.931640625
+node_memory_Cached_bytes 3065200640
+node_memory_MemAvailable_bytes 4375609344
+node_memory_MemFree_bytes 1310408704
+node_memory_MemTotal_bytes 7516192768
+node_memory_SwapFree_bytes 0
+node_memory_SwapTotal_bytes 0
+node_network_mtu_bytes{device="en0"} 1500
+node_network_receive_bytes_total{device="en0"} 417929299 +125000
+node_network_receive_drop_total{device="en0"} 0 +0
+node_network_receive_errs_total{device="en0"} 0 +0
+node_network_receive_packets_total{device="en0"} 300900 +100
+node_network_transmit_bytes_total{device="en0"} 3422054 +25000
+node_network_transmit_errs_total{device="en0"} 0 +0
+node_network_transmit_packets_total{device="en0"} 23232 +50
+node_network_up{device="en0"} 1
+node_os_info{build_id="25G342",id="macos",name="macOS",pretty_name="macOS 26.7.3",version_id="26.7.3"} 1
+node_uname_info{domainname="local",machine="arm64",nodename="mini",release="25.6.0",sysname="Darwin",version="Darwin Kernel Version 25.6.0: Mon Oct 12 00:39:04 PDT 2026; root:xnu-12377.161.15.701.48~2/RELEASE_ARM64_VMAPPLE"} 1

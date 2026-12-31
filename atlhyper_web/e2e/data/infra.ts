@@ -1,6 +1,7 @@
 /** 基础设施：节点、容量、K8s 资源 */
 import gauges from "./generated/machine-gauges.json";
 import rows from "./generated/machine-rows.json";
+import volumes from "./generated/machine-volumes.json";
 import type { Handlers, Schemas } from "../support/routes";
 import { Failure } from "../support/routes";
 import { image } from "./changes";
@@ -23,9 +24,16 @@ const nicOf = (dropped: boolean): Schemas["NodeNICView"] => ({
   ],
 });
 
+/** 各块盘，由主控的代码算（同上） */
+const disksOf = (name: string): Pick<Schemas["NodeMetricsView"], "volumes" | "namedVolume"> => {
+  const list = volumes[(name in volumes ? name : "node-1") as keyof typeof volumes] as Schemas["NodeVolume"][];
+  const named = list.findIndex((v) => !v.primary && (v.tone === "warn" || v.tone === "crit"));
+  return { volumes: list, namedVolume: named < 0 ? null : named };
+};
+
 const node = (nodeName: string, cpuPct: number, memPct: number, status: Schemas["ViewStatus"], role = ""): Schemas["NodeMetricsView"] => ({
   nic: nicOf(nodeName === "node-2"),
-  conntrackUsagePct: 3.1, cpuLoadPerCore: 0.4, fileFdUsagePct: 0.2, kernel: "6.8.0-45-generic", levels: memPct > 85 ? { ...levels, memory: "warn" } : levels, nodeIP: "192.0.2.10", nodeName, primaryDiskIndex: 0, timestamp: ago(10), uptime: 40 * DAY, role, pods: 14, finishedPods: 1, status,
+  conntrackUsagePct: 3.1, cpuLoadPerCore: 0.4, fileFdUsagePct: 0.2, kernel: "6.8.0-45-generic", levels: memPct > 85 ? { ...levels, memory: "warn" } : levels, nodeIP: "192.0.2.10", nodeName, primaryDiskIndex: 0, ...disksOf(nodeName), timestamp: ago(10), uptime: 40 * DAY, role, pods: 14, finishedPods: 1, status,
   cpu: { cores: 8, iowaitPct: 0.6, load1: 3.2, load5: 2.9, load15: 2.4, systemPct: 6, usagePct: cpuPct, userPct: cpuPct - 6 },
   disks: [{ availBytes: 210 * GIB, awaitReadMs: 0.4, awaitWriteMs: 1.1, device: "nvme0n1p2", fsType: "ext4", inodeUsagePct: 4, ioUtilPct: 12, mountPoint: "/", queueDepth: 0.2, readBytesPerSec: 120000, readIOPS: 12, readOnly: false, totalBytes: 460 * GIB, usagePct: 54.3, writeBytesPerSec: 3400000, writeIOPS: 88 }],
   hardware: { cooling: [], fans: [{ chip: "nct6775", rpm: 1180, sensor: "fan1" }], undervoltAlarm: null },

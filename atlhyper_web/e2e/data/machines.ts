@@ -9,7 +9,7 @@ export const MACHINE_TOKEN = "atlm_placeholder-not-a-real-token-000000000000";
 
 export const machine = (name: string, over: Partial<Schemas["MachineView"]> = {}): Schemas["MachineView"] => ({
   id: `m-${name}`, name, os: "Ubuntu 24.04.1 LTS", cpuCores: 4, memoryBytes: 8 * GIB, cpuPct: 3.2, memoryPct: 28.4, diskPct: 61.3, scripts: { own: 4, failed: 0, late: 0 }, containers: null, docker: "missing", state: "ok", status: { tone: "ok", code: "ok" },
-  lastSeenAt: ago(12), silentSince: null, sometimesOff: false, collect: { logs: "warning", docker: true, files: [], apps: false }, outdated: false, switching: false, oldInstall: false, officialPrograms: false, followsChanges: true, program: { version: "dev-2b7c1d0", state: "current", why: "", canUpdate: false, update: null }, reads: [], createdAt: ago(9 * DAY), createdBy: "Admin", tokenIssuedAt: ago(9 * DAY), ...over,
+  lastSeenAt: ago(12), silentSince: null, model: "", lacks: { why: "", collect: [], measures: [] }, sometimesOff: false, collect: { logs: "warning", docker: true, files: [], apps: false }, outdated: false, switching: false, oldInstall: false, officialPrograms: false, followsChanges: true, program: { version: "dev-2b7c1d0", state: "current", why: "", canUpdate: false, update: null }, reads: [], createdAt: ago(9 * DAY), createdBy: "Admin", tokenIssuedAt: ago(9 * DAY), ...over,
 });
 
 const quiet = { cpuPct: null, memoryPct: null, scripts: null, docker: "waiting" } as const;
@@ -96,7 +96,7 @@ export const machineApps: Schemas["MachineApps"] = {
 
 export const machineDetail = (m: Schemas["MachineView"]): Schemas["MachineDetail"] => ({
   machine: m, clusterId: "demo", apps: m.name === WITH_DOCKER ? machineApps : { receiver: null, services: [], drops: [], spansPerMinute: 10_000 },
-  node: m.state === "ok" ? { ...nodes[0], nodeName: `machine/${m.name}`, nodeIP: "", role: "", pods: 0, finishedPods: 0 } : null,
+  node: m.state === "ok" ? { ...nodes[0], nodeName: `machine/${m.name}`, nodeIP: "", role: "", pods: 0, finishedPods: 0, agentMemoryBytes: 62 * 1024 ** 2 } : null,
   gauges: m.state === "ok" ? machineGauges("vm") : null,
   hardware: m.name === "report-vm" ? { checks: 5, issues: [{ nodeName: m.name, part: "disk_await", status: "warn", value: 124, unit: "ms", device: "vda", aboveOthers: null }] } : { checks: m.state === "ok" ? 4 : 0, issues: [] },
   silences: m.state === "silent"

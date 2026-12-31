@@ -77,6 +77,8 @@ func recoveryRule(inc *aiops.Incident) string {
 		return "这个脚本又跑了一次。"
 	case inc.Source == database.IncidentSourceDetector && inc.Detector != nil && inc.Detector.Key == aiops.DetectorContainerStopped:
 		return "这个容器又跑起来了。"
+	case inc.Source == database.IncidentSourceDetector && inc.Detector != nil && inc.Detector.Key == aiops.DetectorDiskFilling:
+		return "这块盘腾出了地方，照现在的速度也不会很快又满。"
 	case inc.Source == database.IncidentSourceDetector:
 		return fmt.Sprintf("检测的数回到线内并保持 %s。", span(line))
 	case inc.Source == database.IncidentSourceCondition:

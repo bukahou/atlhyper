@@ -38,6 +38,7 @@ const (
 	ProfileDesk    HardwareProfile = "desk"    // x86_64 小主机
 	ProfileRaspi5  HardwareProfile = "raspi5"  // aarch64 + NVMe / pwm-fan
 	ProfileRaspi4  HardwareProfile = "raspi4"  // aarch64，无 NVMe、无风扇
+	ProfileMac     HardwareProfile = "mac"     // Apple 芯片的 Mac：由主控按 NodeMetrics.Platform 定
 	ProfileUnknown HardwareProfile = "unknown" // 识别失败，Master 退回通用保守阈值
 )
 

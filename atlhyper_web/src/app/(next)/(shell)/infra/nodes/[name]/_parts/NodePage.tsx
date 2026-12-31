@@ -14,6 +14,7 @@ import { nodeMetricsHistoryQuery } from "@/queries/observe-metrics";
 import { SharedMoment } from "@/ui/charts/shared-moment";
 import { toPoints } from "@/ui/infra/chart-series";
 import { MachineCharts, useRangeHours } from "@/ui/infra/MachineCharts";
+import { MachineDisks } from "@/ui/infra/MachineDisks";
 import { MachineGauges } from "@/ui/infra/MachineGauges";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { Btn } from "@/ui/primitives/basic";
@@ -61,6 +62,7 @@ export function NodePage() {
       <NodeHeader name={name} detail={detail.data} />
       <InsightLine query={insight} />
       {detail.data && <MachineGauges gauges={detail.data.gauges} points={(key) => toPoints(history.data?.series[key])} nic={detail.data.node.nic} />}
+      <MachineDisks volumes={detail.data?.node.volumes} />
       <SharedMoment>
         <MachineCharts history={history} baselines={detail.data?.baselines} absent={detail.data?.gauges.absent} />
       </SharedMoment>

@@ -15,7 +15,7 @@ type fakeMachines []string
 
 func (f fakeMachines) IsRegistered(_, name string) bool { return slices.Contains(f, name) }
 
-func diskDays(node, mount string, total int64, values ...float64) []metrics.NodeDiskDay {
+func dailyDisk(node, mount string, total int64, values ...float64) []metrics.NodeDiskDay {
 	out := []metrics.NodeDiskDay{}
 	for _, p := range days(values...) {
 		out = append(out, metrics.NodeDiskDay{Node: node, Mount: mount, Device: "/dev/sda2", Day: p.Day, MaxPct: p.Value, TotalBytes: total})
@@ -36,8 +36,8 @@ func keysOf(items []model.CapacityForecast) string {
 func TestForecasts_MachineDiskIsItsOwnKind(t *testing.T) {
 	daily := &metrics.CapacityDaily{
 		Nodes: []metrics.NodeMemoryDay{{Node: "node-a", Day: today.Format(dayLayout), MaxPct: 40, TotalBytes: 8 << 30}, {Node: "machine/backup-01", Day: today.Format(dayLayout), MaxPct: 90, TotalBytes: 4 << 30}},
-		Disks: append(diskDays("node-a", "/", 100<<30, 40, 40, 40, 40, 40, 40, 40, 40), append(
-			diskDays("machine/backup-01", "/", 50<<30, 70, 71, 72, 73, 74, 75, 76, 77), diskDays("machine/gone", "/", 50<<30, 70, 71, 72, 73, 74, 75, 76, 77)...)...),
+		Disks: append(dailyDisk("node-a", "/", 100<<30, 40, 40, 40, 40, 40, 40, 40, 40), append(
+			dailyDisk("machine/backup-01", "/", 50<<30, 70, 71, 72, 73, 74, 75, 76, 77), dailyDisk("machine/gone", "/", 50<<30, 70, 71, 72, 73, 74, 75, 76, 77)...)...),
 	}
 	s, _ := newTestService(&fakeAgent{daily: daily}, nil)
 	snap := capacitySnapshot()
@@ -98,7 +98,7 @@ func localVolumes(snap *cluster.ClusterSnapshot, node, source string, names ...s
 func TestForecasts_WholeDiskVolumesFoldIntoTheDisk(t *testing.T) {
 	rise := []float64{60, 62, 64, 66, 68, 70, 72, 74}
 	const root, second = int64(100 << 30), int64(400 << 30)
-	daily := &metrics.CapacityDaily{Disks: diskDays("node-a", "/", root, rise...)}
+	daily := &metrics.CapacityDaily{Disks: dailyDisk("node-a", "/", root, rise...)}
 	for _, name := range []string{"db", "cache"} {
 		daily.Volumes = append(daily.Volumes, volumeDays(name, root, rise...)...) // 在系统盘上
 	}

@@ -100,7 +100,7 @@ export const infraZh = {
     notFound: "没有这个节点。可能已经从集群里移除了。",
     back: "回到节点列表",
     gauges: {
-      names: { cpu: "CPU", memory: "内存", disk: "最满的盘", diskIO: "磁盘读写", network: "网络", temp: "温度" } as Record<string, string>,
+      names: { cpu: "CPU", memory: "内存", disk: "系统盘", diskIO: "磁盘读写", network: "网络", temp: "温度" } as Record<string, string>,
       cores: "{cores} 核",
       free: "还剩 {size}",
       busy: "盘有 {pct}% 的时间在忙",
@@ -113,6 +113,21 @@ export const infraZh = {
         root_device: "{what}：这台机器的系统把根分区只叫 /dev/root，机器上又不止一块盘，认不出读写记在哪一块上，所以取不到。不在集群里的机器，再跑一次安装的命令就认得出",
         lvm_volume: "{what}：系统盘是 LVM 卷，暂时取不到（读写计数记在卷的内核设备名上，对不上这块盘）",
       } as Record<string, string>,
+    },
+    disks: {
+      roles: { system: "系统盘", data: "数据盘", boot: "启动分区" } as Record<string, string>,
+      used: "用掉",
+      left: "还剩",
+      read: "读",
+      write: "写",
+      full: "什么时候满",
+      also: "同一块盘还挂在：{mounts}",
+      shares: "{device} 上还有别的分区，读写是几个分区一起的。",
+      noIO: { pending: "还算不出来", unavailable: "取不到", lvm_volume: "取不到（LVM 卷）", root_device: "取不到" } as Record<string, string>,
+      outlook: { days: "约 {n} 天后（{at}）", far: "{at} 前后", never: "没有在涨", insufficient_data: "历史不到一周，说不准", after_jump: "刚涨了一截，再看一天", already: "已经满了" } as Record<string, string>,
+      // 清单与首页点名写的一句
+      named: { days: "{role} {mount} 还剩 {left}，约 {n} 天后满", left: "{role} {mount} 只剩 {left}（{pct}%）", used: "{mount} 用到 {pct}%" },
+      systemUsed: "系统盘用到 {pct}%",
     },
     charts: {
       titles: { cpu: "CPU", memory: "内存", network: "网络", diskIO: "磁盘读写", temp: "温度", memPressure: "内存压力", disk: "系统盘" } as Record<string, string>,

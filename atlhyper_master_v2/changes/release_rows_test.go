@@ -95,6 +95,48 @@ func TestReleaseRows_OneReleaseOneRow(t *testing.T) {
 	}
 }
 
+// sidecarRolloutAt 几分钟前的一次发布，主容器没换、只有 sidecar 换了镜像
+func sidecarRolloutAt(minutesAgo float64, key, app string, sidecars ...[3]string) model.ChangeItem {
+	it := rolloutAt(minutesAgo, key, app, "", "")
+	var images []map[string]string
+	var names []string
+	for _, c := range sidecars {
+		images, names = append(images, map[string]string{"container": c[0], "from": "registry.example.com/example-org/" + c[0] + ":" + c[1], "to": "registry.example.com/example-org/" + c[0] + ":" + c[2]}), append(names, c[0])
+	}
+	it.Detail, _ = json.Marshal(map[string]any{"argoApp": app, "images": images, "sidecars": names})
+	SetVersions(&it)
+	return it
+}
+
+// 自己的程序放在 sidecar 里的组件（主容器是别人的镜像）：换到同一版时与别的组件是同一次发布；单独一行时写是哪个容器、从哪版到哪版
+func TestReleaseRows_SidecarOnly(t *testing.T) {
+	station := sidecarRolloutAt(11, "shop/deployment/shop-station", "shop-dev", [3]string{"station", "dev-1111111", "dev-abc1234"})
+	if station.Version != nil || station.SidecarVersion == nil || *station.SidecarVersion != (model.ChangeSidecarVersion{Container: "station", From: "1111111", To: "abc1234"}) {
+		t.Fatalf("服务的版本仍只看主容器，sidecar 的另给：%+v %+v", station.Version, station.SidecarVersion)
+	}
+	web := rolloutAt(10, "shop/deployment/shop-web", "shop-dev", "dev-1111111", "dev-abc1234")
+	rows := ReleaseRows([]model.ChangeItem{web, station})
+	if len(rows) != 1 || rows[0].Release == nil || strings.Join(rows[0].Release.Components, ",") != "station,web" || rows[0].Release.Version != (model.ChangeVersion{From: "1111111", To: "abc1234"}) || rows[0].Release.Container != "" {
+		t.Errorf("同一次发布：%s %+v", rowIDs(rows), rows[0].Release)
+	}
+	// 注入的代理一起升级：合成一行，写明换的是代理，不当成应用的版本
+	proxy := [3]string{"proxy", "v1", "v2"}
+	rows = ReleaseRows([]model.ChangeItem{sidecarRolloutAt(1, "shop/deployment/web", "shop", proxy), sidecarRolloutAt(2, "shop/deployment/api", "shop", proxy)})
+	if len(rows) != 1 || rows[0].Release.Container != "proxy" || rows[0].Release.Version.To != "v2" {
+		t.Errorf("只换了代理：%s %+v", rowIDs(rows), rows[0].Release)
+	}
+	// 几个 sidecar 各换各的：说不出一个版本
+	if two := sidecarRolloutAt(1, "shop/deployment/web", "shop", proxy, [3]string{"store", "v7", "v8"}); two.SidecarVersion != nil {
+		t.Errorf("%+v", two.SidecarVersion)
+	}
+	// 主容器也换了：只说主容器的
+	both := rolloutAt(1, "shop/deployment/web", "shop", "v1", "v2")
+	both.Detail = json.RawMessage(`{"images":[{"container":"web","from":"a/web:v1","to":"a/web:v2"},{"container":"proxy","from":"a/p:v7","to":"a/p:v8"}],"sidecars":["proxy"]}`)
+	if SetVersions(&both); both.Version == nil || both.SidecarVersion != nil {
+		t.Errorf("%+v %+v", both.Version, both.SidecarVersion)
+	}
+}
+
 func TestReleaseRows_KeepsApart(t *testing.T) {
 	cases := map[string][]model.ChangeItem{
 		"隔得太久": {rolloutAt(1, "shop/deployment/web", "shop", "v1", "v2"), rolloutAt(1+ReleaseWithin.Minutes()+1, "shop/deployment/api", "shop", "v1", "v2")},

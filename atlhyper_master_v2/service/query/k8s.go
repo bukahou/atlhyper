@@ -54,8 +54,9 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 			return vi > vj
 		})
 	case model.PodSortAbnormal:
+		replaced := convert.FindReplacedPods(snapshot)
 		sort.SliceStable(result, func(i, j int) bool {
-			ri, rj := abnormalRank(convert.PodStatusLevel(&result[i])), abnormalRank(convert.PodStatusLevel(&result[j]))
+			ri, rj := replaced.Rank(&result[i]), replaced.Rank(&result[j])
 			if ri != rj {
 				return ri < rj
 			}
@@ -411,16 +412,4 @@ func (q *K8sQuery) GetServiceAccounts(ctx context.Context, clusterID string, nam
 		}
 	}
 	return result, nil
-}
-
-// abnormalRank 「不正常的在前」的档位：出错 0，有问题 1，其余 2
-func abnormalRank(level model.StatusLevel) int {
-	switch level {
-	case model.StatusError:
-		return 0
-	case model.StatusWarning:
-		return 1
-	default:
-		return 2
-	}
 }

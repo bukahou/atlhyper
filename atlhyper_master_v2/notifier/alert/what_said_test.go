@@ -93,6 +93,10 @@ func whatCases() map[string]aiops.Happened {
 			Script: &aiops.ScriptTrouble{Machine: "report-vm", Script: "sync-orders@app", Since: at.Add(-100 * time.Minute), LastAt: at.Add(-160 * time.Minute), EverySeconds: 3600}}},
 		"37 container stopped": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorContainerStopped, Target: "shop-docker/shop-worker", Value: 1,
 			Container: &aiops.ContainerTrouble{Machine: "shop-docker", Container: "shop-worker", Image: "shop/worker:2.4.1", Since: at.Add(-11 * time.Minute), RanFor: 9 * 86400}}},
+		"38 disk filling": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorDiskFilling, Target: "node-1/data", Value: 84,
+			Disk: &aiops.DiskTrouble{Host: "node-1", Mount: "/data", Role: "data", TotalBytes: 2000 << 30, LeftBytes: 310 << 30, LeftPct: 15.5, Days: f64(12.4)}}},
+		"39 system disk of a machine": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorDiskFilling, Target: "backup-01/", Value: 93,
+			Disk: &aiops.DiskTrouble{Host: "backup-01", Outside: true, Mount: "/", Role: "system", TotalBytes: 100 << 30, LeftBytes: 7 << 30, LeftPct: 7}}},
 		"26 other signal": problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
 	}
 }

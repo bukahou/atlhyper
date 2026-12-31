@@ -41,7 +41,7 @@ func TestCalmBrief_NamesWorseReleases(t *testing.T) {
 	s := calm()
 	s.services = []model.ServiceRow{worseRow("checkout", slowerP95), fineRow("web"), fineRow("api")}
 	b := s.brief(t)
-	if got := bodyCodes(b); !slices.Equal(got, []string{CodeBriefScopeBut, CodeBriefReleaseSlower}) || b.Body[1].Params["name"] != "checkout" || b.Body[0].Params["services"] != 3 {
+	if got := bodyCodes(b); !slices.Equal(got, []string{CodeBriefReleaseSlower, CodeBriefScopeBut}) || b.Body[0].Params["name"] != "checkout" || b.Body[1].Params["services"] != 3 {
 		t.Errorf("点名变慢的那个：%v %+v", got, b.Body)
 	}
 	if b.Pill != model.BriefPillAllClear || b.Tone != model.ToneOK {
@@ -56,16 +56,16 @@ func TestCalmBrief_NamesWorseReleases(t *testing.T) {
 	}
 
 	s.services = []model.ServiceRow{worseRow("checkout", moreErrs)}
-	if b := s.brief(t); b.Body[1].Code != CodeBriefReleaseErrors || b.Calm.Watch.Items[0].Notes[0].Code != CodeWatchReleaseErrors {
+	if b := s.brief(t); b.Body[0].Code != CodeBriefReleaseErrors || b.Calm.Watch.Items[0].Notes[0].Code != CodeWatchReleaseErrors {
 		t.Errorf("错误变多：%+v %+v", b.Body, b.Calm.Watch.Items)
 	}
 	was := 20.0
 	s.services = []model.ServiceRow{worseRow("checkout", model.ReleaseWorseMetric{Kind: model.ReleaseWorseGone, Metric: "perMinute", Before: &was, After: 0.3, Minutes: 30})}
-	if b := s.brief(t); b.Body[1].Code != CodeBriefReleaseGone || b.Calm.Watch.Items[0].Notes[0].Code != CodeWatchReleaseGone || b.Calm.Watch.Items[0].Notes[0].Params["beforePerMin"] != 20.0 {
+	if b := s.brief(t); b.Body[0].Code != CodeBriefReleaseGone || b.Calm.Watch.Items[0].Notes[0].Code != CodeWatchReleaseGone || b.Calm.Watch.Items[0].Notes[0].Params["beforePerMin"] != 20.0 {
 		t.Errorf("请求几乎没了：%+v %+v", b.Body, b.Calm.Watch.Items)
 	}
 	s.services = []model.ServiceRow{worseRow("checkout", slowerP95), worseRow("cart", moreErrs), worseRow("web", slowerP95)}
-	if b := s.brief(t); b.Body[1].Code != CodeBriefReleaseWorse || b.Body[1].Params["name"] != "checkout" || b.Body[1].Params["count"] != 3 || len(b.Calm.Watch.Items) != 3 {
+	if b := s.brief(t); b.Body[0].Code != CodeBriefReleaseWorse || b.Body[0].Params["name"] != "checkout" || b.Body[0].Params["count"] != 3 || len(b.Calm.Watch.Items) != 3 {
 		t.Errorf("好几个：先点一个，写几个：%+v", b.Body)
 	}
 }
@@ -95,7 +95,7 @@ func TestServiceCounts_ThreePlacesAgree(t *testing.T) {
 	s := calm()
 	s.services = rows
 	b := s.brief(t)
-	if got := bodyCodes(b); !slices.Equal(got, []string{CodeBriefScopeBut, CodeBriefUnsure}) || b.Body[0].Params["services"] != 3 || b.Body[1].Params["count"] != h.Unknown {
+	if got := bodyCodes(b); !slices.Equal(got, []string{CodeBriefUnsure, CodeBriefScopeBut}) || b.Body[1].Params["services"] != 3 || b.Body[0].Params["count"] != h.Unknown {
 		t.Errorf("总览：%+v", b.Body)
 	}
 	page := servicesOf(rows)

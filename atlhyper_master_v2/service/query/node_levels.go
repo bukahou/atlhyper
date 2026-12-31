@@ -20,13 +20,30 @@ func (q *OTelQuery) ListNodeMetricsViews(_ context.Context, clusterID string) ([
 	if readings == nil && (snap == nil || snap.OTel == nil || snap.OTel.Unread(cluster.OTelSignalNodeMetrics)) {
 		return nil, model.ErrSnapshotNotReady
 	}
-	return buildNodeViews(snap, readings), nil
+	return q.buildNodeViews(clusterID, snap, readings), nil
+}
+
+// DiskForecaster 各块盘照现在的速度大约哪天满（capacity.Service 满足）
+type DiskForecaster interface {
+	// DiskOutlook host 是节点或机器的名字
+	DiskOutlook(clusterID, host string, v *metrics.DiskVolume) model.DiskOutlook
+}
+
+// outlookOf 一台机器上各块盘的预测；没接上预测时为 nil
+func outlookOf(f DiskForecaster, clusterID, host string) model.DiskOutlookOf {
+	if f == nil {
+		return nil
+	}
+	return func(v *metrics.DiskVolume) model.DiskOutlook { return f.DiskOutlook(clusterID, host, v) }
 }
 
 // nodeMetricsView 单节点：采集项没采到、还没有数的读数等级为 unknown，⛔ 不按零值判成正常
-func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
+func nodeMetricsView(nm *metrics.NodeMetrics, outlook model.DiskOutlookOf) model.NodeMetricsView {
 	un := unavailableSections(nm)
-	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm), NIC: nodeNICView(nm)}
+	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm), NIC: nodeNICView(nm), Volumes: model.NodeVolumesOf(nm, outlook)}
+	if i := model.VolumeToName(view.Volumes); i >= 0 {
+		view.NamedVolume = &i
+	}
 	if i := nm.PrimaryDiskIndex(); i >= 0 {
 		view.PrimaryDiskIndex = &i
 	}
@@ -47,7 +64,9 @@ func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 	}
 	if nm.HasRates(metrics.SectionCPU) {
 		lv.CPU = model.ResourceLevel(nm.CPU.UsagePct)
-		lv.IOWait = model.WarnWhen(nm.CPU.IOWaitPct > iowaitWarnPct)
+		if nm.OnLinux() {
+			lv.IOWait = model.WarnWhen(nm.CPU.IOWaitPct > iowaitWarnPct)
+		}
 	}
 	if !un[metrics.SectionCPU] {
 		if nm.CPU.Cores > 0 {
@@ -56,7 +75,8 @@ func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 			lv.CPULoad = model.LevelByThreshold(perCore, cpuLoadWarnPerCore, cpuLoadCritPerCore)
 		}
 	}
-	if !un[metrics.SectionMemory] {
+	// macOS 把内存用到九成、交换区按需要才变大都是平常的样子，按占了多少判会一直说吃紧
+	if !un[metrics.SectionMemory] && nm.OnLinux() {
 		lv.Memory = model.ResourceLevel(nm.Memory.UsagePct)
 		lv.Swap = model.ResourceLevel(nm.Memory.SwapUsagePct)
 		// OOM 是累计次数：发生过就留痕，使用率回落后这是唯一的现场
@@ -70,11 +90,20 @@ func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 		d := &nm.Disks[i]
 		lv.Disks[i] = model.NodeDiskLevels{
 			Usage:  model.ResourceLevel(d.UsagePct),
-			Inode:  model.ResourceLevel(d.InodeUsagePct),
+			Inode:  model.HardwareUnknown,
 			IOUtil: model.HardwareUnknown,
 		}
+		if !nm.OnLinux() {
+			continue // 没有文件数的上限，也不说忙着多久
+		}
+		lv.Disks[i].Inode = model.ResourceLevel(d.InodeUsagePct)
 		if nm.HasRates(metrics.SectionDisks) {
 			lv.Disks[i].IOUtil = model.ResourceLevel(d.IOUtilPct)
+		}
+	}
+	for i := range view.Volumes {
+		for _, row := range view.Volumes[i].Volume.Rows {
+			lv.Disks[row].Usage = view.Volumes[i].Level
 		}
 	}
 	if nm.HasRates(metrics.SectionPSI) {
@@ -92,7 +121,7 @@ func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 			SwapOut:     model.WarnWhen(nm.VMStat.PswpOutPerSec > 0),
 		}
 	}
-	if !un[metrics.SectionSystem] {
+	if !un[metrics.SectionSystem] && nm.OnLinux() {
 		systemLevels(&nm.System, &view, &lv)
 	}
 	view.Levels = lv

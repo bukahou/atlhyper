@@ -77,6 +77,12 @@ func describeDetectorTarget(v *detectorTargetView, subject string) string {
 			return text + "判定口径：最近跑完的那一次失败了（systemd 说服务失败，或退出码不是 0）；再跑成功一次就算恢复。"
 		}
 		return text + "判定口径：平时多久跑一次是从最近几次推出来的，过了该跑的时刻、再等平时间隔的一半（最少 10 分钟、最多 6 小时）还没有跑。"
+	case model.DetectorDiskFilling:
+		host, mount := aiops.SplitDiskTarget(v.host)
+		return fmt.Sprintf("%s：说的是 %s 上挂在 %s 的那块盘（同一个分区挂在几处的只算一块）。它可以是集群的节点，也可以是不在集群里的机器。"+
+			"判定口径：数据盘照现在的速度 %d 天内会满、或只剩不到 %g%% 算要注意，%d 天内、不到 %g%% 算要紧；外面的机器的系统盘用到 %g%%。"+
+			"用了多少、照现在的速度哪天满，用节点（query_nodes）、机器（query_machines）与容量（query_capacity）的工具查；盘里是什么文件从这里看不到。",
+			head, host, mount, model.DataDiskWarnDays, model.DataDiskWarnLeftPct, model.DataDiskCritDays, model.DataDiskCritLeftPct, model.ResourceCritPct)
 	case model.DetectorContainerStopped:
 		machine, container := aiops.SplitMachineItem(v.host)
 		return fmt.Sprintf("%s：说的是机器 %s 上的 Docker 容器 %s。那台机器不在这个集群里，它不是 K8s 的 Pod。"+

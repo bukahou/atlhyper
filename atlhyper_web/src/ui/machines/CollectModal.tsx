@@ -41,6 +41,7 @@ export function CollectModal({ machine: m, clusterId, onClose }: { machine: Mach
       <CollectFields
         value={draft}
         problem={problem}
+        lacks={m.lacks}
         onChange={(next) => {
           setDraft(next);
           save.reset();

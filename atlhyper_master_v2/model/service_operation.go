@@ -11,4 +11,6 @@ type ServiceOperation struct {
 	P50Ms    float64 `json:"p50Ms"`
 	P95Ms    float64 `json:"p95Ms"`
 	P99Ms    float64 `json:"p99Ms"`
+	// FewRequests 收到的请求太少（不到 aiops.MinServiceRequests 个）：P95 差不多就是最慢的那一两个，不参与「最慢的接口」，排在后面
+	FewRequests bool `json:"fewRequests"`
 }

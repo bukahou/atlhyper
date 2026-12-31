@@ -1,4 +1,4 @@
-// collect.go 从指标与快照里收集预测要用的数：每天的用量、主盘、Pod 名额、申请的内存。
+// collect.go 从指标与快照里收集预测要用的数：每天的用量、各块盘、Pod 名额、申请的内存。
 
 package capacity
 
@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -18,22 +17,9 @@ import (
 	"AtlHyper/model_v3/metrics"
 )
 
-// collectDaily 节点内存、节点系统盘、外面的机器的磁盘与 PVC 的每天最大值 → 各自一项
-func collectDaily(fresh map[string]freshEntry, daily *metrics.CapacityDaily) {
-	for node, days := range primaryDiskDays(daily.Disks) {
-		kind, name := model.CapacityKindNodeDisk, node
-		if outside, ok := machine.NameOfHost(node); ok {
-			kind, name = model.CapacityKindMachineDisk, outside
-		}
-		key := kind + ":" + name
-		e := fresh[key]
-		for _, d := range days {
-			e.item = model.CapacityForecast{Key: key, Kind: kind, Subject: model.CapacitySubject{Name: name}, Mount: d.Mount,
-				CapacityBytes: d.TotalBytes, UsedBytes: int64(d.MaxPct / 100 * float64(d.TotalBytes))}
-			e.points = append(e.points, model.CapacityPoint{Day: d.Day, Value: round1(d.MaxPct)})
-		}
-		fresh[key] = e
-	}
+// collectDaily 节点内存、各块盘与 PVC 的每天最大值 → 各自一项；known 是这个集群已经存着的各块盘
+func collectDaily(fresh map[string]freshEntry, daily *metrics.CapacityDaily, known []model.CapacityForecast) {
+	collectDisks(fresh, daily.Disks, known)
 	for _, n := range daily.Nodes {
 		if _, outside := machine.NameOfHost(n.Node); outside {
 			continue
@@ -56,48 +42,6 @@ func collectDaily(fresh map[string]freshEntry, daily *metrics.CapacityDaily) {
 		e.points = append(e.points, model.CapacityPoint{Day: v.Day, Value: round1(float64(v.MaxUsedBytes) / float64(v.CapacityBytes) * 100)})
 		fresh[key] = e
 	}
-}
-
-// primaryDiskDays 每个节点主磁盘（metrics.PrimaryDiskIndex：根分区，没有时取容量最大的已挂载分区，与节点表同一块）每天的最大值，
-// 按日期排（最后一天在最后）。挑选看这段时间里出现过的全部分区
-func primaryDiskDays(days []metrics.NodeDiskDay) map[string][]metrics.NodeDiskDay {
-	byNode := map[string][]metrics.NodeDiskDay{}
-	for _, d := range days {
-		if d.Node != "" && d.Mount != "" && d.TotalBytes > 0 {
-			byNode[d.Node] = append(byNode[d.Node], d)
-		}
-	}
-	out := make(map[string][]metrics.NodeDiskDay, len(byNode))
-	for node, rows := range byNode {
-		largest := map[string]metrics.NodeDisk{}
-		for _, d := range rows {
-			if cur, ok := largest[d.Mount]; !ok || d.TotalBytes > cur.TotalBytes {
-				largest[d.Mount] = metrics.NodeDisk{MountPoint: d.Mount, Device: d.Device, TotalBytes: d.TotalBytes}
-			}
-		}
-		mounts := make([]string, 0, len(largest))
-		for m := range largest {
-			mounts = append(mounts, m)
-		}
-		slices.Sort(mounts)
-		nm := metrics.NodeMetrics{}
-		for _, m := range mounts {
-			nm.Disks = append(nm.Disks, largest[m])
-		}
-		primary := nm.GetPrimaryDisk()
-		if primary == nil {
-			continue
-		}
-		picked := []metrics.NodeDiskDay{}
-		for _, d := range rows {
-			if d.Mount == primary.MountPoint {
-				picked = append(picked, d)
-			}
-		}
-		slices.SortStableFunc(picked, func(a, b metrics.NodeDiskDay) int { return strings.Compare(a.Day, b.Day) })
-		out[node] = picked
-	}
-	return out
 }
 
 // podSlotsToday 集群按内存的申请量还能放多少：没结束的 Pod 申请的内存合计 ÷ 所有节点可分配的内存

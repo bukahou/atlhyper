@@ -42,20 +42,23 @@ func ScriptItem(name, user string, timer bool) string {
 	return name
 }
 
-// IsMachineItemDetector 这一项检测说的是机器上的一样东西：触发它的 Target 是 MachineItemName
+// IsMachineItemDetector 这一项检测说的是一台机器上的一样东西：触发它的 Target 是 MachineItemName。盘的可以是集群里的节点，别的都是外面的机器
 func IsMachineItemDetector(key string) bool {
-	return key == DetectorScriptFailed || key == DetectorScriptLate || key == DetectorContainerStopped
+	return key == DetectorScriptFailed || key == DetectorScriptLate || key == DetectorContainerStopped || key == DetectorDiskFilling
 }
 
-// IsOutsideDetector 这一项检测说的是外面的机器，或它上面的东西
-func IsOutsideDetector(key string) bool {
+// IsMachineDetector 这一项检测说的是一台机器，或它上面的一样东西
+func IsMachineDetector(key string) bool {
 	return key == DetectorMachineSilent || IsMachineItemDetector(key)
 }
 
 // MachineItemKind 这一项检测说的那样东西的类型（主体键里的）
 func MachineItemKind(detector string) string {
-	if detector == DetectorContainerStopped {
+	switch detector {
+	case DetectorContainerStopped:
 		return EntityMachineContainer
+	case DetectorDiskFilling:
+		return EntityNodeDisk
 	}
 	return EntityMachineScript
 }
@@ -154,6 +157,9 @@ func (d *DetectorTrigger) MachineItemOver() string {
 	if c := d.ContainerOf(); c != nil {
 		return c.Over
 	}
+	if v := d.DiskOf(); v != nil {
+		return v.Over
+	}
 	if s := d.ScriptOf(); s != nil {
 		return s.Over
 	}
@@ -161,12 +167,14 @@ func (d *DetectorTrigger) MachineItemOver() string {
 }
 
 func (w *IncidentWhat) fromMachineItem(d *DetectorTrigger) {
-	w.Script, w.Container = d.ScriptOf().In(time.UTC), d.ContainerOf().In(time.UTC)
+	w.Script, w.Container, w.Disk = d.ScriptOf().In(time.UTC), d.ContainerOf().In(time.UTC), d.DiskOf()
 	switch d.Key {
 	case DetectorScriptLate:
 		w.Kind = WhatScriptLate
 	case DetectorContainerStopped:
 		w.Kind = WhatContainerStopped
+	case DetectorDiskFilling:
+		w.Kind = WhatDiskFilling
 	default:
 		w.Kind = WhatScriptFailed
 	}
@@ -180,8 +188,10 @@ type MachineTrouble struct {
 	Kind      string // 主体的类型：Entity*
 	Since     time.Time
 	Value     int
+	Severity  string // 比这一项检测平时的重（或轻）时写上；空 = 照那一项的
 	Script    *ScriptTrouble
 	Container *ContainerTrouble
+	Disk      *DiskTrouble
 }
 
 // endMachineItem 这件事没有了：留着最后知道的样子，写上是为什么（跑好了的 over 为空）。主控重启之后只记得是哪一样
@@ -190,6 +200,12 @@ func (d *DetectorTrigger) endMachineItem(over string) {
 		last := *c
 		last.Over = over
 		d.Container = &last
+		return
+	}
+	if v := d.DiskOf(); v != nil {
+		last := *v
+		last.Over = over
+		d.Disk = &last
 		return
 	}
 	last := *d.ScriptOf()
@@ -203,5 +219,5 @@ func (d *DetectorTrigger) NoteMachineItem(t *MachineTrouble, over string) {
 		d.endMachineItem(over)
 		return
 	}
-	d.Script, d.Container = t.Script, t.Container
+	d.Script, d.Container, d.Disk = t.Script, t.Container, t.Disk
 }

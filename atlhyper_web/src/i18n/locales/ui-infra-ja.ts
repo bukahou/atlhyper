@@ -98,7 +98,7 @@ export const infraJa: typeof infraZh = {
     notFound: "このノードはありません。クラスターから削除された可能性があります。",
     back: "ノード一覧に戻る",
     gauges: {
-      names: { cpu: "CPU", memory: "メモリ", disk: "残り最少のディスク", diskIO: "ディスク読み書き", network: "ネットワーク", temp: "温度" } as Record<string, string>,
+      names: { cpu: "CPU", memory: "メモリ", disk: "システムディスク", diskIO: "ディスク読み書き", network: "ネットワーク", temp: "温度" } as Record<string, string>,
       cores: "{cores} コア",
       free: "残り {size}",
       busy: "ディスクの稼働時間 {pct}%",
@@ -111,6 +111,21 @@ export const infraJa: typeof infraZh = {
         root_device: "{what}：このシステムではルートの領域が /dev/root としか表示されず、ディスクも複数あるため、どのディスクの計数か判別できず取得できません。クラスター外のマシンなら、インストールのコマンドをもう一度実行すると判別できます",
         lvm_volume: "{what}：システムディスクが LVM ボリュームのため、今は取得できません（計数はボリュームのカーネルデバイス名で記録され、このディスクと対応付けられません）",
       } as Record<string, string>,
+    },
+    disks: {
+      roles: { system: "システムディスク", data: "データディスク", boot: "起動パーティション" } as Record<string, string>,
+      used: "使用",
+      left: "残り",
+      read: "読み",
+      write: "書き",
+      full: "満杯の見込み",
+      also: "同じディスクの別のマウント先：{mounts}",
+      shares: "{device} にはほかのパーティションもあり、読み書きはその合計です。",
+      noIO: { pending: "まだ計算できません", unavailable: "取得できません", lvm_volume: "取得できません（LVM）", root_device: "取得できません" } as Record<string, string>,
+      outlook: { days: "約 {n} 日後（{at}）", far: "{at} ごろ", never: "増えていません", insufficient_data: "履歴が 1 週間未満で不明", after_jump: "急に増えた直後、1 日様子見", already: "すでに満杯" } as Record<string, string>,
+      // 一覧とホームで名指しする一文
+      named: { days: "{role} {mount} の残り {left}、約 {n} 日で満杯", left: "{role} {mount} の残りは {left}（{pct}%）", used: "{mount} の使用率 {pct}%" },
+      systemUsed: "システムディスクの使用率 {pct}%",
     },
     charts: {
       titles: { cpu: "CPU", memory: "メモリ", network: "ネットワーク", diskIO: "ディスク読み書き", temp: "温度", memPressure: "メモリ圧迫", disk: "システムディスク" } as Record<string, string>,

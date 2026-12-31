@@ -47,8 +47,13 @@ func TestCapacityQueries_BoundedAndCatalogued(t *testing.T) {
 			t.Errorf("节点磁盘查询要用统一名清单里的 %s", m)
 		}
 	}
-	if !strings.Contains(disk, "Attributes['fstype'] NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs')") || !strings.Contains(disk, "Attributes['mountpoint'] != ''") {
-		t.Error("节点磁盘只看已挂载的真实文件系统（与节点详情的分区同一个过滤）")
+	if !strings.Contains(disk, mountedFilesystemCondition) {
+		t.Error("节点磁盘只看挂在本机盘上的文件系统（与节点详情的分区同一个过滤）")
+	}
+	for _, part := range []string{"'tmpfs'", "'overlay'", "'nfs4'", "'cifs'", "NOT startsWith(Attributes['fstype'], 'fuse.')", "Attributes['mountpoint'] != ''"} {
+		if !strings.Contains(mountedFilesystemCondition, part) {
+			t.Errorf("过滤里少了 %s：%s", part, mountedFilesystemCondition)
+		}
 	}
 	q := kubeletStatsCollectedQuery()
 	for _, m := range append(slices.Clone(KubeletStatsMetrics), KubeletVolumeAvailable, KubeletVolumeCapacity) {

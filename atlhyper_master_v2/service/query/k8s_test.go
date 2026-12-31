@@ -714,3 +714,28 @@ func TestGetPods_SortAbnormal(t *testing.T) {
 		t.Errorf("顺序 %v，要 %s", names, want)
 	}
 }
+
+// 被节点赶走、替它的已经在跑的，排在所有正常的后面；还没有谁替它的仍在最前
+func TestGetPods_SortAbnormal_ReplacedLast(t *testing.T) {
+	svc := newK8sSvcWithPods()
+	snap, _ := svc.store.GetSnapshot("cluster-1")
+	born := time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC)
+	shell := func(name, owner string) cluster.Pod {
+		return cluster.Pod{Summary: cluster.PodSummary{Name: name, Namespace: "shop", OwnerKind: "StatefulSet", OwnerName: owner, CreatedAt: born},
+			Status: cluster.PodStatus{Phase: "Failed", Reason: cluster.PodReasonEvicted, Restarts: 9}}
+	}
+	ready := cluster.Pod{Summary: cluster.PodSummary{Name: "db-new", Namespace: "shop", OwnerKind: "StatefulSet", OwnerName: "db", CreatedAt: born.Add(time.Hour)},
+		Status: cluster.PodStatus{Phase: "Running", Conditions: []cluster.PodCondition{{Type: "Ready", Status: "True"}}}}
+	snap.Pods = []cluster.Pod{shell("db-old", "db"), ready, shell("cache-old", "cache")}
+	result, err := svc.GetPods(context.Background(), "cluster-1", model.PodQueryOpts{SortBy: model.PodSortAbnormal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, p := range result {
+		names = append(names, p.Summary.Name)
+	}
+	if want := "cache-old db-new db-old"; strings.Join(names, " ") != want {
+		t.Errorf("顺序 %v，要 %s", names, want)
+	}
+}

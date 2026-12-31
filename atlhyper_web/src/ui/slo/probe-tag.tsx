@@ -9,10 +9,6 @@ import { Tag, type Tone } from "@/ui/primitives/basic";
 
 const TAG_TONE: Record<string, Tone> = { unreachable: "crit", failing: "warn", cert_expiring: "warn" };
 
-/** 表里也要写出来的：打不开、刚失败、证书快到期，和要人去看一眼的两种 */
-const IN_TABLE = new Set(["unreachable", "failing", "cert_expiring", "unverified", "inside_blocked"]);
-export const probeNeedsAttention = (it: ProbeItem | null): it is ProbeItem => it !== null && IN_TABLE.has(it.tag);
-
 type ProbeTexts = UiTranslations["slo"]["probes"];
 const HINTS: Record<string, (p: ProbeTexts) => string> = { awaiting: (p) => p.awaitingHint, inside_blocked: (p) => p.inside.hint, confirmed_outside: (p) => p.inside.confirmedHint };
 

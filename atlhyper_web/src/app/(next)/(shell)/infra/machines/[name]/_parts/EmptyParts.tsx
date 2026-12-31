@@ -4,6 +4,8 @@
 import type { MachineDetail } from "@/api/machines";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
+import { fill } from "@/ui/format/template";
+import { lackNames } from "@/ui/machines/collect-text";
 import { ChangeCollect } from "@/ui/machines/ChangeCollect";
 import { FoldLine, PlainLine } from "@/ui/primitives/FoldCard";
 import { Card } from "@/ui/primitives/layout";
@@ -27,6 +29,14 @@ export function EmptyParts({ detail, dockerSaid }: { detail: MachineDetail; dock
   const m = detail.machine;
   const empty = emptyParts(detail);
   const containers = empty.containers && !dockerSaid;
+  if (m.lacks.why === "mac") {
+    return (
+      <Card className="c12 fold-list">
+        <PlainLine id="mac-collect" title={s.collect.mac.collectTitle}>{fill(s.collect.mac.collectLine, { what: lackNames(m.lacks.collect, t) })}</PlainLine>
+        <PlainLine id="mac-measures" title={s.collect.mac.measuresTitle}>{fill(s.collect.mac.judged, { what: lackNames(m.lacks.measures, t) })}</PlainLine>
+      </Card>
+    );
+  }
   if (!empty.apps && !empty.scripts && !containers) return null;
   return (
     <Card className="c12 fold-list">

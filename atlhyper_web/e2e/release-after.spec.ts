@@ -70,11 +70,11 @@ test("总览：最上面点名发布后变差的，下面列在值得看一眼�
   const slower = { code: "watch.release_slower" as const, params: { at: cartRelease.at, minutes: 30, metric: "P95", beforeMs: 52, afterMs: 193 } };
   backend.on("GET /api/v2/overview/brief", {
     ...calmBrief,
-    body: [{ code: "brief.scope_but", params: { services: 4, hosts: 3, nodes: 3 } }, { code: "brief.release_slower", params: { name: "cart" } }, { code: "brief.unsure", params: { count: 1 } }],
+    body: [{ code: "brief.release_slower", params: { name: "cart" } }, { code: "brief.unsure", params: { count: 1 } }, { code: "brief.scope_but", params: { services: 4, hosts: 3, nodes: 3 } }],
     calm: { ...calmBrief.calm, watch: { ...calmBrief.calm.watch, items: [{ type: "service", namespace: "shop", name: "cart", host: "", notes: [slower] }] } },
   });
   await app.open(paths.home());
-  await expect(p.locator(".g-calm-p")).toHaveText("4 个服务、3 个对外网址、3 台节点，除了下面说的都和平时一样。cart 发布后变慢了，见下面。1 个服务还说不准，平时的样子还在学。");
+  await expect(p.locator(".g-calm-p")).toHaveText("cart 发布后变慢了，见下面。1 个服务还说不准，平时的样子还在学。其余的都和平时一样，一共看着 4 个服务、3 个对外网址、3 台节点。");
   await expect(p.locator(".g-watch")).toContainText("发布后变慢了：P95 从 52 毫秒变成 193 毫秒，还没到报警的程度");
   expect(codes["services.unsure"]).toContain("还说不准");
 });

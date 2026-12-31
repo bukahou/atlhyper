@@ -155,8 +155,25 @@ describe("changeLine：列表里的一行", () => {
     expect(changeLine(singleRow({ ...release, version: undefined }), resourcesZh).notes).toContain("registry.example.com/app:dev-2222222");
   });
 
+  it("主容器没换、只换了一个 sidecar：照样只写从哪版到哪版，写明是哪个容器，不写完整的镜像地址", () => {
+    const station = item("rollout", { images, sidecars: ["app"], argoApp: "shop" }, { origin: "argocd", sidecarVersion: { container: "app", from: "1111111", to: "2222222" } });
+    expect(changeLine(singleRow(station), resourcesZh)).toEqual({ entity: "shop/checkout", title: "发布 1111111 → 2222222", notes: "换的是 app", origin: "Argo CD 同步" });
+    expect(changeLine(singleRow({ ...station, detail: { ...station.detail, envChanged: true } }), resourcesZh).notes).toBe("换的是 app · 还改了 1 处设置");
+    expect(changeText(station, resourcesZh).sub.join()).toContain("registry.example.com/app:dev-2222222");
+  });
+
+  it("几个 sidecar 各换各的：写是哪几个，地址点开看", () => {
+    const two = item("rollout", { images: [...images, { container: "proxy", from: "registry.example.com/proxy:v1", to: "registry.example.com/proxy:v2" }], sidecars: ["app", "proxy"] });
+    expect(changeLine(singleRow(two), resourcesZh).notes).toBe("改到了 sidecar：app、proxy");
+  });
+
+  it("一起换的只是同一个 sidecar：写明是它的版本", () => {
+    const row = { ...singleRow(release), items: [release, release], release: { app: "shop-dev", version: { from: "v1", to: "v2" }, container: "proxy", components: ["api", "web"] } };
+    expect(changeLine(row, resourcesZh).notes).toBe("api、web · 换的是 proxy");
+  });
+
   it("几个组件合成一行：写应用与组件；从不同的版本换过来时只写换到哪一版", () => {
-    const row = { ...singleRow(release), items: [release, release], release: { app: "shop-dev", version: { from: "", to: "2222222" }, components: ["api", "web"] } };
+    const row = { ...singleRow(release), items: [release, release], release: { app: "shop-dev", version: { from: "", to: "2222222" }, container: "", components: ["api", "web"] } };
     expect(changeLine(row, resourcesZh)).toEqual({ entity: "shop-dev", title: "发布 2222222", notes: "api、web", origin: "Argo CD 同步" });
   });
 

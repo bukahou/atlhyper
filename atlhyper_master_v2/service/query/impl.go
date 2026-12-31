@@ -331,7 +331,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
-	q.MachineQuery = NewMachineQuery(deps.Store, deps.Machines.Registry, deps.Machines.PublicURL)
+	q.MachineQuery = NewMachineQuery(deps.Store, deps.Machines)
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo
@@ -373,6 +373,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.startedAt = deps.About.StartedAt
 	q.AIOpsQuery.toolView = deps.AIToolView
 	q.AIOpsQuery.errorNames = deps.ErrorGroupNames
-	q.OTelQuery.logGaps, q.OTelQuery.clocks, q.OTelQuery.telemetry = deps.LogGaps, deps.Clocks, deps.Telemetry
+	q.OTelQuery.logGaps, q.OTelQuery.clocks, q.OTelQuery.telemetry, q.OTelQuery.disks = deps.LogGaps, deps.Clocks, deps.Telemetry, deps.Machines.Disks
 	return q
 }

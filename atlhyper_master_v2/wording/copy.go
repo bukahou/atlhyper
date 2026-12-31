@@ -17,6 +17,7 @@ type Copy struct {
 	Machine          MachineCopy
 	Script           ScriptCopy
 	MachineContainer MachineContainerCopy // 外面的机器上的容器停了
+	Disk             DiskCopy             // 一块盘快满了
 	Timed            TimedCopy            // 写得出多久、什么时候的几句（timed.go）
 	Now              NowCopy
 	OneCause         OneCauseCopy

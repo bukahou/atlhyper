@@ -8,14 +8,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// fullLine 用到多少算满：节点系统盘按参数（kubelet 默认的驱逐线），其余种类按 100%
-func fullLine(kind string, p model.CapacityParams) float64 {
-	if kind == model.CapacityKindNodeDisk && p.DiskFullPct > 0 {
-		return p.DiskFullPct
-	}
-	return 100
-}
-
 const dayLayout = "2006-01-02"
 
 // mergeHistory 把新取到的每天最大值并进已有的历史：同一天取较大的；只留 today 往前 keepDays 天
@@ -202,7 +194,7 @@ func median(values []float64) float64 {
 // forecastOf 由每天的最大值（百分比）算一行预测与往后推的曲线；today 是计算当天（UTC）；
 // live 是现在的实时读数（没有为 nil，「现在」取最后一天的最大值）
 func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, today time.Time, p model.CapacityParams, live *liveReading) model.CapacityForecastDetail {
-	detail := model.CapacityForecastDetail{History: history, Projection: []model.CapacityProjectionPoint{}, AlertLine: p.AlertPct}
+	detail := model.CapacityForecastDetail{History: history, Projection: []model.CapacityProjectionPoint{}, AlertLine: alertLine(item.Kind, p)}
 	item.Days = len(history)
 	item.NowSource = model.CapacityNowDailyMax
 	if len(history) > 0 {
@@ -214,7 +206,10 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 			item.UsedBytes, item.CapacityBytes = live.usedBytes, live.capacityBytes
 		}
 	}
-	tr := trendOf(history, live, p, item.Kind == model.CapacityKindNodeDisk || item.Kind == model.CapacityKindMachineDisk || item.Kind == model.CapacityKindVolume)
+	tr := trendOf(history, live, p, isDisk(item.Kind) || item.Kind == model.CapacityKindVolume)
+	if isDataDisk(item.Kind) && climbsAndDrops(history, tr, item.NowPct) {
+		tr.segments, tr.unsettled = [][]model.CapacityPoint{history}, false // 看来回之后一共涨了多少
+	}
 	item.Jumps = tr.jumps
 	item.Eta = model.CapacityEta{State: model.CapacityEtaInsufficient}
 	item.Tone = ""
@@ -264,6 +259,9 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 
 // toneOf 已经满了或很快会满：紧急；一个月内会满或已经用到告警线：要处理
 func toneOf(item model.CapacityForecast, p model.CapacityParams) string {
+	if isDataDisk(item.Kind) {
+		return dataDiskTone(item)
+	}
 	switch {
 	case item.Eta.State == model.CapacityEtaAlready:
 		return "crit"

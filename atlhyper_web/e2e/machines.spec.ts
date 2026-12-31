@@ -354,7 +354,11 @@ test("上面的 Agent：是哪一版、有没有新的；更新一台、更新�
   const asked: string[] = [];
   let auto = false;
   backend.on(LIST, () => machineList(rows, { updates: { ...machineList(rows).updates, auto, stoppedBy: ["report-vm"] } }));
-  backend.on(ONE, ({ params }) => machineDetail(rows.find((m) => m.id === params.id) ?? rows[0]));
+  backend.on(ONE, ({ params }) => {
+    const one = machineDetail(rows.find((m) => m.id === params.id) ?? rows[0]);
+    if (params.id === "m-report-vm" && one.node) delete one.node.agentMemoryBytes; // 旧版的 Agent 没有报
+    return one;
+  });
   backend.on("POST /api/v2/machines/{id}/program/update", ({ params }) => {
     asked.push(params.id);
     rows = rows.map((m) => (m.id === params.id ? { ...m, program: old({ canUpdate: false, update: attempt("replacing", "") }) } : m));
@@ -384,6 +388,7 @@ test("上面的 Agent：是哪一版、有没有新的；更新一台、更新�
   await expect.poll(() => asked).toEqual(["all"]);
 
   await app.open(paths.machine("backup-01"));
+  await expect(page.locator("main")).toContainText(fill(p.memory, { size: "62 MiB" }));
   await page.getByRole("button", { name: p.update, exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText(p.body);
   await page.getByRole("dialog").getByRole("button", { name: p.one.confirm }).click();
@@ -392,6 +397,7 @@ test("上面的 Agent：是哪一版、有没有新的；更新一台、更新�
 
   await app.open(paths.machine("report-vm"));
   await expect(page.locator("main")).toContainText(p.reason.not_reaching);
+  await expect(page.locator("main")).not.toContainText(new RegExp(p.memory.replace("{size}", "\\d\\S* \\S*B"))); // 没有报的不写，不是 0
   await app.open(paths.machine("edge-vm"));
   await expect(page.locator("main")).toContainText(fill(p.why.turned_off, { name: "edge-vm", version: "dev-2b7c1d0" }));
   await expect(page.locator("main")).toContainText("--update");
@@ -468,3 +474,23 @@ for (const viewer of ["guest", "viewer", "operator"] as const) {
     });
   });
 }
+
+test("是 Mac 的：收不了的与没有的各收成一行，不当成读不了；改收什么里只剩收得了的", async ({ page, app, backend, t }) => {
+  const NAME = "mini";
+  const lacks = { why: "mac" as const, collect: ["scripts" as const, "logs" as const, "docker" as const, "apps" as const], measures: ["memPressure" as const, "diskBusy" as const] };
+  const one = machine(NAME, { os: "macOS 26.6.2", model: "Mac mini (2024)", lacks, docker: "off", reads: [{ what: "timers", path: "", state: "unsupported" }, { what: "logs", path: "", state: "unsupported" }] });
+  backend.on(LIST, () => machineList([one]));
+  backend.on(ONE, () => ({ ...machineDetail(one), scripts: [], containers: [] }));
+  await app.open(paths.machine(NAME));
+  const mac = t.ui.machines.collect.mac;
+  await expect(page.locator(".fold-list")).toContainText(mac.collectTitle);
+  await expect(page.locator(".fold-list")).toContainText("脚本、系统日志、Docker 容器、应用的链路");
+  await expect(page.locator(".fold-list")).toContainText("内存压力、磁盘忙着的时间");
+  await expect(page.locator(".note-card")).toHaveCount(0);
+  await expect(page.getByText("Mac mini (2024)")).toBeVisible();
+  await page.getByRole("button", { name: t.ui.machines.collect.menu }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(mac.filesHint)).toBeVisible();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await expect(dialog.getByRole("textbox")).toHaveCount(1);
+});

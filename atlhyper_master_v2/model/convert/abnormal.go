@@ -53,8 +53,9 @@ func AbnormalCounts(snap *cluster.ClusterSnapshot) map[string]*int {
 	}
 	count("cronjob", n)
 	n = 0
+	replaced := FindReplacedPods(snap)
 	for i := range snap.Pods {
-		if l := PodStatusLevel(&snap.Pods[i]); l == model.StatusError || l == model.StatusWarning {
+		if l := replaced.Level(&snap.Pods[i]); l == model.StatusError || l == model.StatusWarning {
 			n++
 		}
 	}

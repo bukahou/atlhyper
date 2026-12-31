@@ -36,6 +36,8 @@ const (
 	DetectorScriptLate   DetectorKey = aiops.DetectorScriptLate
 	// DetectorContainerStopped 外面的机器上的 Docker 容器停了、没有再起来（同上，开事件）
 	DetectorContainerStopped DetectorKey = aiops.DetectorContainerStopped
+	// DetectorDiskFilling 盘快满了：节点的数据盘，与外面的机器的各块盘（同上，开事件）；节点的系统盘由「和平时比」看
+	DetectorDiskFilling DetectorKey = aiops.DetectorDiskFilling
 	// DetectorPlatformHealth 集群底层：节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常（经 AIOps 引擎，开在节点等对象上）
 	DetectorPlatformHealth DetectorKey = "platform_health"
 	// DetectorPlanWaiting 方案等你处理：建好了方案、要人批准或要人去别处改（不是检测，只是一样能关的通知；通知模块在管道里判）
@@ -59,6 +61,7 @@ var detectorLabels = map[DetectorKey]string{
 	DetectorScriptFailed:     "脚本失败了",
 	DetectorScriptLate:       "脚本没按时跑",
 	DetectorContainerStopped: "容器停了",
+	DetectorDiskFilling:      "盘快满了",
 	DetectorPlatformHealth:   "集群底层",
 	DetectorPlanWaiting:      "方案等你处理",
 }
@@ -72,7 +75,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorMachineSilent, DetectorScriptFailed, DetectorScriptLate, DetectorContainerStopped, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorMachineSilent, DetectorScriptFailed, DetectorScriptLate, DetectorContainerStopped, DetectorDiskFilling, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -89,7 +92,7 @@ const (
 )
 
 // DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了、节点的监控断了、方案等你处理只发通知（不是业务故障，在通知模块里判），其余开事件
-// （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期、说外面的机器的几项经告警条件模块的自带条件）
+// （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期、说外面的机器的几项、盘快满了经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
 	if key == DetectorAgentOffline || key == DetectorTelemetryGap || key == DetectorNodeAgentGone || key == DetectorPlanWaiting {
 		return DetectorOpensAlert
@@ -179,6 +182,12 @@ type DetectorParams struct {
 	DiskWriteHighSeconds     int     `json:"diskWriteHighSeconds,omitempty"`
 	DiskWriteCriticalMs      float64 `json:"diskWriteCriticalMs,omitempty"` // 所有的盘：写入平均过了它、满 diskWriteCriticalSeconds
 	DiskWriteCriticalSeconds int     `json:"diskWriteCriticalSeconds,omitempty"`
+	// 盘快满了：数据盘照现在的速度几天内会满、只剩不到百分之几（要注意与要紧），系统盘用到百分之几
+	DiskFillWarnDays        int     `json:"diskFillWarnDays,omitempty"`
+	DiskFillCritDays        int     `json:"diskFillCritDays,omitempty"`
+	DiskFillWarnLeftPercent float64 `json:"diskFillWarnLeftPercent,omitempty"`
+	DiskFillCritLeftPercent float64 `json:"diskFillCritLeftPercent,omitempty"`
+	DiskFillSystemPercent   float64 `json:"diskFillSystemPercent,omitempty"`
 }
 
 // DetectorList 自带检测的列表

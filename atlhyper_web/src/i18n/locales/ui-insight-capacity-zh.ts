@@ -15,6 +15,12 @@ export const capacityCodesZh = {
   "capacity.full_disk": "{name} 的系统盘（{mount}）已经用到满线，节点会开始驱逐 Pod。",
   "capacity.first_machine": "最先用完的是机器 {name} 的磁盘（{mount}）：现在 {pct}%，照现在的涨法约 {days} 天后写满。",
   "capacity.full_machine": "机器 {name} 的磁盘（{mount}）已经写满了。",
+  "capacity.first_data_disk": "最先用完的是 {name} 的数据盘（{mount}）：现在 {pct}%，照现在的涨法约 {days} 天后写满。",
+  "capacity.full_data_disk": "{name} 的数据盘（{mount}）已经写满了。",
+  // 节点页说是哪块盘要注意
+  "node.data_disk_days": "数据盘 {mount} 还剩 {leftBytes}，照现在的速度约 {days} 天后写满。",
+  "node.data_disk_left": "数据盘 {mount} 只剩 {leftBytes}（{leftPct}%）。",
+  "node.other_disk": "{mount} 那个分区用到 {pct}%。",
   "capacity.over_requested": "另一头，有 {services} 个服务申请的内存比实际用的多一倍以上，合计多占 {memBytes}。",
   "capacity.under_requested": "有 {count} 个工作负载申请不够或顶着上限在用。",
 };

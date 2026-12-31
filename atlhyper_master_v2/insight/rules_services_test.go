@@ -57,6 +57,13 @@ func TestServiceInsight(t *testing.T) {
 	if ok.Headline.Code != CodeServiceOK || len(ok.Detail) != 1 || ok.Detail[0].Code != CodeServiceSlowestOp || ok.Tone != model.ToneOK {
 		t.Errorf("正常时说最慢的接口：%+v %+v", ok.Headline, ok.Detail)
 	}
+	few := serviceInsight(&model.ServiceDetailView{
+		Service:    model.ServiceRow{Traced: true, P95Ms: 286, Status: stOK, Pods: &model.ServicePods{Ready: 3, Total: 3}},
+		Operations: []model.ServiceOperation{{Name: "GET /today", Requests: 1, P95Ms: 345, FewRequests: true}},
+	})
+	if len(few.Detail) != 0 {
+		t.Errorf("只请求过一次的不说成最慢的接口：%+v", few.Detail)
+	}
 	notReady := serviceInsight(&model.ServiceDetailView{Service: model.ServiceRow{Traced: true, Status: stOK, Pods: &model.ServicePods{Ready: 1, Total: 2}}})
 	if notReady.Tone != model.ToneWarn {
 		t.Errorf("有 Pod 没就绪时语气是注意：%s", notReady.Tone)

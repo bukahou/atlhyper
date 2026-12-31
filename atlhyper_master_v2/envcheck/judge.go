@@ -52,11 +52,17 @@ type check struct {
 
 // Judge 一份事实判一遍
 func Judge(f Facts) model.EnvironmentCheck {
-	out := model.EnvironmentCheck{ClusterID: f.ClusterID, Tags: []model.Phrase{}, Todo: []model.EnvironmentItem{}, Attention: []model.EnvironmentItem{},
+	out, _ := judge(f)
+	return out
+}
+
+// judge 另给有数据的那几样（arriving）：有一部分不对的只列在「要留意」里，不再写一行「正常」，但不能说它没有数据
+func judge(f Facts) (out model.EnvironmentCheck, arriving map[string]bool) {
+	out = model.EnvironmentCheck{ClusterID: f.ClusterID, Tags: []model.Phrase{}, Todo: []model.EnvironmentItem{}, Attention: []model.EnvironmentItem{},
 		Fine: []model.EnvironmentRow{}, Absent: []model.EnvironmentRow{}, Unknown: []model.EnvironmentRow{}}
 	if f.Snapshot == nil {
 		out.Summary = model.NewPhrase(model.EnvSummaryWaiting, nil)
-		return out
+		return out, nil
 	}
 	at := f.Snapshot.FetchedAt.UTC().Format(time.RFC3339)
 	out.CheckedAt = &at
@@ -82,7 +88,20 @@ func Judge(f Facts) model.EnvironmentCheck {
 	// 要看一眼的在前，只是说一声的在后
 	slices.SortStableFunc(out.Attention, func(a, b model.EnvironmentItem) int { return toneOrder(a.Tone) - toneOrder(b.Tone) })
 	out.Summary = c.summary(at)
-	return out
+	return out, c.keepOnePlace()
+}
+
+// keepOnePlace 一样东西只在一处：要处理、要留意里有的，不再在「正常」里写一行。返回去掉之前「正常」里有哪几样
+func (c *check) keepOnePlace() map[string]bool {
+	arriving, raised := map[string]bool{}, map[string]bool{}
+	for _, it := range slices.Concat(c.out.Todo, c.out.Attention) {
+		raised[it.Key] = true
+	}
+	for _, r := range c.out.Fine {
+		arriving[r.Key] = true
+	}
+	c.out.Fine = slices.DeleteFunc(c.out.Fine, func(r model.EnvironmentRow) bool { return raised[r.Key] })
+	return arriving
 }
 
 func toneOrder(t model.Tone) int {

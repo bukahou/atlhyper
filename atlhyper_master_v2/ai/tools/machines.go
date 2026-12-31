@@ -64,6 +64,8 @@ type machineForModel struct {
 	Scripts    *model.MachineScriptCounts    `json:"scripts"`
 	Containers *model.MachineContainerCounts `json:"containers"`
 	Docker     model.MachineDockerState      `json:"docker"`
+	// Lacks 因为是 Mac 而没有、收不了的几样：不是断了
+	Lacks *model.MachineLacks `json:"notOnThisSystem,omitempty"`
 }
 
 type machineDetailForModel struct {
@@ -187,8 +189,8 @@ func queryMachines(ctx context.Context, src MachineReader, clusterID, name strin
 	out := machineDetailForModel{machineForModel: machineOf(&detail.Machine), Hardware: detail.Hardware, Silences: detail.Silences, ScriptList: scriptsOf(detail.Scripts), ContainerList: containersOf(detail.Containers), LogDrop: detail.LogDrop,
 		Services: machineServicesOf(detail.Apps.Services), AppDrops: detail.Apps.Drops}
 	if n := detail.Node; n != nil {
-		for _, disk := range n.Disks {
-			out.Disks = append(out.Disks, nodeDisk{Mount: disk.MountPoint, UsagePct: disk.UsagePct, TotalBytes: disk.TotalBytes, AvailBytes: disk.AvailBytes})
+		for i := range n.Volumes {
+			out.Disks = append(out.Disks, diskOf(&n.Volumes[i]))
 		}
 		if n.Temperature.CPUTempC > 0 && !slices.Contains(n.Unavailable, metrics.SectionTemperature) {
 			out.CPUTempC = &n.Temperature.CPUTempC
@@ -202,6 +204,9 @@ func queryMachines(ctx context.Context, src MachineReader, clusterID, name strin
 func machineOf(m *model.MachineView) machineForModel {
 	out := machineForModel{Name: m.Name, State: m.State, OS: m.OS, CPUCores: m.CPUCores, MemoryBytes: m.MemoryBytes, CPUPct: m.CPUPct, MemoryPct: m.MemoryPct, DiskPct: m.DiskPct,
 		LastSeenAt: m.LastSeenAt, SilentSince: m.SilentSince, SometimesOff: m.SometimesOff, Scripts: m.Scripts, Containers: m.Containers, Docker: m.Docker}
+	if m.Lacks.Why != model.LacksNothing {
+		out.Lacks = &m.Lacks
+	}
 	if m.State == model.MachineOK {
 		out.Status = m.Status.Code
 	}

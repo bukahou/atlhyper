@@ -9,10 +9,13 @@ import "AtlHyper/atlhyper_master_v2/aiops"
 const (
 	CapacityKindVolume     = "volume"      // 一个 PVC
 	CapacityKindNodeMemory = "node_memory" // 一个节点的内存
-	CapacityKindNodeDisk   = "node_disk"   // 一个节点的系统盘（主磁盘：根分区，没有时取最大的已挂载分区）
+	CapacityKindNodeDisk   = "node_disk"   // 一个节点的系统盘（主磁盘一项；/var、kubelet、容器运行时单独一个分区的也各一项）
 	// CapacityKindMachineDisk 一台不在 K8s 里的机器的系统盘；按写满算，没有 kubelet 的驱逐线
 	CapacityKindMachineDisk = "machine_disk"
-	CapacityKindPodSlots    = "pod_slots" // 整个集群按内存申请量还能放多少
+	// CapacityKindNodeDataDisk、CapacityKindMachineDataDisk 一个节点、一台机器的数据盘，一块一项；按写满算，要不要注意见 DataDiskLevel
+	CapacityKindNodeDataDisk    = "node_data_disk"
+	CapacityKindMachineDataDisk = "machine_data_disk"
+	CapacityKindPodSlots        = "pod_slots" // 整个集群按内存申请量还能放多少
 )
 
 // 多久用完的几种情况
@@ -51,7 +54,7 @@ type CapacityForecast struct {
 	Key     string          `json:"key"`
 	Kind    string          `json:"kind"`
 	Subject CapacitySubject `json:"subject"`
-	// Mount 节点、机器系统盘的挂载点；其余种类为空串
+	// Mount 节点、机器的盘的挂载点；其余种类为空串
 	Mount string `json:"mount"`
 	// DiskVolumes 这块盘上的卷（「命名空间/名字」），K8s 给它们报的是整块盘的用量，不单独列；没有时不带
 	DiskVolumes   []string `json:"diskVolumes,omitempty"`

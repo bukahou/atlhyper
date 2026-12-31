@@ -191,7 +191,7 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 			st = &condState{clusterID: it.clusterID, detector: &aiops.DetectorTrigger{Key: string(it.spec.key), Target: it.host}}
 			s.states[id] = st
 		}
-		st.severity = it.spec.severity
+		before, raised := st.raise(it)
 		var v verdict
 		if it.item != nil {
 			v = it.item.verdict(it.host)
@@ -223,10 +223,15 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		}
 		c := &model.AlertCondition{ID: id, ClusterID: it.clusterID, Source: model.ConditionSourceProbe,
 			Target: model.ConditionTarget{Kind: model.ConditionTargetHost, Name: it.host}, Metric: it.spec.metric,
-			Severity: it.spec.severity, Enabled: it.routed}
+			Severity: st.severity, Enabled: it.routed}
 		s.refreshExpected(st)
 		st.hostGone = hosts.ended(st)
 		emits, drop := st.step(now, c, v, nil, hosts.lookup(st, id, c, v, now), s.planFor(ctx, st, c, now))
+		if raised && len(emits) == 0 && st.phase == phaseFiring {
+			up := st.emit(aiops.TransitionSeverityRaised, now, c, v, nil)
+			up.transition.PreviousSeverity = before
+			emits = []emit{up}
+		}
 		out = append(out, emits...)
 		if drop {
 			delete(s.states, id)
@@ -271,6 +276,8 @@ func detectorSignalDetail(key string, value int) string {
 		return "自带检测「脚本没按时跑」：过了该跑的时刻还没有跑"
 	case model.DetectorContainerStopped:
 		return "自带检测「容器停了」：停下来之后没有再起来"
+	case model.DetectorDiskFilling:
+		return "自带检测「盘快满了」：用到 " + strconv.Itoa(value) + "%"
 	case model.DetectorCertExpiring:
 		return "自带检测「证书快到期」：证书还剩 " + strconv.Itoa(value) + " 天，没有续期的迹象"
 	}

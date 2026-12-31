@@ -2,10 +2,10 @@ package wording
 
 // english 英文。用词与页面的词表（atlhyper_web/src/i18n/glossary.ts）一致：短句、现在时、句子式大小写
 var english = Copy{
-	Language: English, Memory: enMemory, NoPods: enNoPods, Clock: enClock, NodeAgent: enNodeAgent, Machine: enMachine, Script: enScript, MachineContainer: enMachineContainer, Timed: enTimed, Now: enNow,
+	Language: English, Memory: enMemory, NoPods: enNoPods, Clock: enClock, NodeAgent: enNodeAgent, Machine: enMachine, Script: enScript, MachineContainer: enMachineContainer, Disk: enDisk, Timed: enTimed, Now: enNow,
 	Words: Words{
 		EntityTypes: map[string]string{
-			"pod": "Pod", "node": "Node", "machine": "Machine", "machine_script": "Script", "machine_container": "Container", "service": "Service", "ingress": "Ingress",
+			"pod": "Pod", "node": "Node", "machine": "Machine", "machine_script": "Script", "machine_container": "Container", "node_disk": "Disk", "machine_disk": "Disk", "service": "Service", "ingress": "Ingress",
 			"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job", "cronjob": "CronJob",
 			"configmap": "ConfigMap", "secret": "Secret", "logs": "Cluster-wide error logs",
 			"host": "Public domain", "database": "Database", "external": "External address", "alert_condition": "Alert condition", "detector": "Built-in detector", "setting": "Setting",
@@ -23,7 +23,7 @@ var english = Copy{
 			"InvalidImageName": "invalid image name", "CreateContainerConfigError": "invalid configuration", "CreateContainerError": "can’t create the container",
 			"RunContainerError": "can’t start the container", "ContainerCannotRun": "can’t start the container", "StartError": "failed to start", "ContainerCreating": "being created",
 			"PodInitializing": "initializing", "Error": "exited with an error", "Completed": "completed", "DeadlineExceeded": "stopped after its deadline",
-			"Evicted": "evicted", "ContainerStatusUnknown": "status unknown", "Terminating": "Pod is being deleted", "RecentCrash": "crashed recently, restarted",
+			"Evicted": "evicted", "EvictedDisk": "evicted (node low on disk)", "EvictedMemory": "evicted (node low on memory)", "EvictedPIDs": "evicted (node out of process IDs)", "ContainerStatusUnknown": "status unknown", "Terminating": "Pod is being deleted", "RecentCrash": "crashed recently, restarted",
 			"NotReady": "not ready",
 		},
 		JobFailureReasons: map[string]string{

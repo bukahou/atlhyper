@@ -30,6 +30,8 @@ type sceneNode struct {
 	beat, beatAt time.Time
 	// disk 磁盘用了几成（百分数；0 = 照平时）：只有这台的 Agent 看得到
 	disk float64
+	// data 另外插着的数据盘
+	data []*sceneDisk
 	// lostAt 从什么时候起连不上；零 = 好着
 	lostAt, readySince time.Time
 	// load CPU 比平时多用几个百分点

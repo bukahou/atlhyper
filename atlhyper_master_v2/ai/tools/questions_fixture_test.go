@@ -123,11 +123,12 @@ func newQuestionFixture() *questionFixture {
 
 func nodeView(name string, cpu, mem, disk, temp float64) model.NodeMetricsView {
 	primary := 0
+	nm := metrics.NodeMetrics{NodeName: name, CPU: metrics.NodeCPU{UsagePct: cpu, Cores: 4},
+		Memory:      metrics.NodeMemory{UsagePct: mem, TotalBytes: 16 << 30},
+		Disks:       []metrics.NodeDisk{{MountPoint: "/", UsagePct: disk, TotalBytes: 256 << 30}},
+		Temperature: metrics.NodeTemperature{CPUTempC: temp}}
 	return model.NodeMetricsView{
-		NodeMetrics: metrics.NodeMetrics{NodeName: name, CPU: metrics.NodeCPU{UsagePct: cpu, Cores: 4},
-			Memory:      metrics.NodeMemory{UsagePct: mem, TotalBytes: 16 << 30},
-			Disks:       []metrics.NodeDisk{{MountPoint: "/", UsagePct: disk, TotalBytes: 256 << 30}},
-			Temperature: metrics.NodeTemperature{CPUTempC: temp}},
+		NodeMetrics: nm, Volumes: model.NodeVolumesOf(&nm, nil),
 		PrimaryDiskIndex: &primary, Status: model.ViewStatus{Code: model.NodeStatusOK},
 	}
 }

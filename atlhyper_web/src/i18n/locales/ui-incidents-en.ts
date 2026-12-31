@@ -34,7 +34,7 @@ export const incidentsEn: typeof incidentsZh = {
   state: { warning: "Ongoing", incident: "Ongoing", recovery: "Observing", stable: "Recovered", healthy: "Recovered" },
   stateClearing: "Cleared, confirming",
   stateLost: "Closed, lost contact",
-  subjectType: { database: "Database", outside: "Address outside the cluster", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "Service", node: "Node", machine: "Machine", machine_script: "Script", machine_container: "Container", ingress: "Ingress", dependency: "Dependency", external: "External", runtime: "Runtime", logs: whatEn.clusterLogs, host: "Domain" },
+  subjectType: { database: "Database", outside: "Address outside the cluster", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "Service", node: "Node", machine: "Machine", machine_script: "Script", machine_container: "Container", node_disk: "Disk", machine_disk: "Disk", ingress: "Ingress", dependency: "Dependency", external: "External", runtime: "Runtime", logs: whatEn.clusterLogs, host: "Domain" },
   detail: { notFound: "Can’t find this incident. It may be past its retention period." },
   chain: {
     title: "Fault chain",

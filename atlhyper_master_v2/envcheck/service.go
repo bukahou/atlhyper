@@ -137,8 +137,8 @@ func (s *Service) Brief(ctx context.Context, clusterID string, userID int64) (*m
 	if err != nil {
 		return nil, err
 	}
-	check := Judge(f)
-	out := &model.EnvironmentBrief{Reasons: reasonsOf(&check)}
+	check, arriving := judge(f)
+	out := &model.EnvironmentBrief{Reasons: reasonsOf(&check, arriving)}
 	var dismissed []string
 	if userID != 0 && len(check.Todo) > 0 {
 		if dismissed, err = s.src.Dismissals.List(ctx, userID, clusterID); err != nil {
@@ -158,13 +158,13 @@ func (s *Service) Brief(ctx context.Context, clusterID string, userID int64) (*m
 	return out, nil
 }
 
-// reasonsOf 三页为什么没有数据。有数据的（在「都正常」里）不给
-func reasonsOf(check *model.EnvironmentCheck) map[string]model.EnvironmentReason {
+// reasonsOf 三页为什么没有数据。有数据的（arriving）不给，哪怕其中一部分要留意
+func reasonsOf(check *model.EnvironmentCheck, arriving map[string]bool) map[string]model.EnvironmentReason {
 	out := map[string]model.EnvironmentReason{}
 	for page, key := range map[string]string{
 		model.EnvironmentPageSLO: model.EnvironmentIngress, model.EnvironmentPageLogs: model.EnvironmentLogs, model.EnvironmentPageServices: model.EnvironmentTraces,
 	} {
-		if slices.ContainsFunc(check.Fine, func(r model.EnvironmentRow) bool { return r.Key == key }) {
+		if arriving[key] {
 			continue
 		}
 		for _, it := range slices.Concat(check.Todo, check.Attention) {

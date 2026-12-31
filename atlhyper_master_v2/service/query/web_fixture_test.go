@@ -33,7 +33,7 @@ func TestWebFixtures(t *testing.T) {
 	sloCalm, sloCalmLine := fixtureSLO(t, false)
 	for name, view := range map[string]any{
 		"../../../src/mock/notify/outline": fixtureNotifyOutline(t),
-		"machine-gauges":                   fixtureGauges(), "machine-rows": fixtureRows(t),
+		"machine-gauges":                   fixtureGauges(), "machine-rows": fixtureRows(t), "machine-volumes": fixtureVolumes(),
 		"slo-page": sloPage, "slo-line": sloLine, "slo-page-calm": sloCalm, "slo-line-calm": sloCalmLine,
 		"trace-operations": operations, "operation-latency": latency, "operation-requests": requests,
 		"directory": calm.directory, "map": calm.graph, "home-apps": homeAppsOf(t, calm), "home-apps-trouble": homeAppsOf(t, trouble), "services": calm.list, "services-trouble": trouble.list, "directory-trouble": trouble.directory, "map-trouble": trouble.graph,

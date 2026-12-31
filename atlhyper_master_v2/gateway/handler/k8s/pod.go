@@ -75,7 +75,7 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := convert.PodItems(pods)
+	items := convert.PodItems(pods, convert.FindReplacedPods(snap))
 	writeList(w, snap, cluster.StaleKindPods, items, len(items))
 }
 

@@ -24,6 +24,7 @@ func (s *statsQuery) GetAIOpsIncidentStats(context.Context, string, time.Time) (
 
 func fillWhat(w *aiops.IncidentWhat) {
 	w.Kind, w.Number.Bound, w.Condition.Op, w.Script.Over, w.Container.Over = aiops.WhatFailing, aiops.UsualMost, aiops.ConditionOpAbove, aiops.ItemOverQuiet, aiops.ItemOverGone
+	w.Disk.Role, w.Disk.Over = string(model.DiskRoleData), aiops.ItemOverGone
 }
 
 // 各字段都填上（枚举取合法值），以能看操作人的人请求：响应与规格逐项一致

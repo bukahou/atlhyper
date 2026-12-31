@@ -39,7 +39,7 @@ func (r *metricsRepository) fillScalarGauges(ctx context.Context, ip string, nm 
 			'node_procs_running', 'node_procs_blocked', 'node_arp_entries',
 			'node_timex_offset_seconds', 'node_timex_sync_status',
 			'node_vmstat_oom_kill', 'node_boot_time_seconds',
-			'node_hwmon_in_lcrit_alarm_volts'
+			'node_hwmon_in_lcrit_alarm_volts', '` + metrics.MetricAgentMemory + `'
 		)
 		AND ResourceAttributes['net.host.name'] = ?
 		AND TimeUnix >= now() - INTERVAL 2 MINUTE
@@ -144,6 +144,10 @@ func applyScalarGauge(nm *metrics.NodeMetrics, name string, val float64, cnt uin
 		if val > 0 {
 			nm.Uptime = time.Now().Unix() - int64(val)
 		}
+
+	// ── 外面的机器上的 Agent 自己 ──
+	case metrics.MetricAgentMemory:
+		nm.AgentMemoryBytes = int64(val)
 
 	// ── 欠压（只有树莓派有这个传感器）──
 	case "node_hwmon_in_lcrit_alarm_volts":

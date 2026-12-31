@@ -90,6 +90,7 @@ type ChangeRow struct {
 type ChangeRelease struct {
 	App        string        `json:"app"`        // Argo 应用；不是 Argo 同步的是命名空间
 	Version    ChangeVersion `json:"version"`    // 几个组件从不同的版本换过来时 from 为空
+	Container  string        `json:"container"`  // 只换了 sidecar 的镜像、而且都是同一个时：是哪个容器（版本是它的，不是应用的）；否则为空
 	Components []string      `json:"components"` // 工作负载的名字，几个共有的前缀不写（shop-web、shop-api → web、api）
 }
 
@@ -97,6 +98,13 @@ type ChangeRelease struct {
 type ChangeVersion struct {
 	From string `json:"from"`
 	To   string `json:"to"`
+}
+
+// ChangeSidecarVersion 主容器没换镜像、只有一个 sidecar 换了时：是哪个容器、从哪版到哪版
+type ChangeSidecarVersion struct {
+	Container string `json:"container"`
+	From      string `json:"from"`
+	To        string `json:"to"`
 }
 
 // ChangeFilters 变更时间线可以筛的种类与来源
@@ -117,6 +125,8 @@ type ChangeItem struct {
 	Origin string          `json:"origin"` // 谁做的（changes.Origin*）
 	// Version 发布换了镜像时的前后两版；没换镜像、只换了镜像仓库时没有
 	Version *ChangeVersion `json:"version,omitempty"`
+	// SidecarVersion 主容器没换镜像、只有一个 sidecar 换了时才有（那时没有 Version）
+	SidecarVersion *ChangeSidecarVersion `json:"sidecarVersion,omitempty"`
 	// After 发布之后有没有变差；别的种类、以前没算过的、背后没有看得到请求的服务时没有
 	After *ReleaseAfter `json:"after,omitempty"`
 	// Check 存着的那一份（主控内部用）；没有为 nil

@@ -50,10 +50,7 @@ func SeenIn(snap *cluster.ClusterSnapshot) []Seen {
 // k8sServices 快照里带选择器的 K8s Service：在链路里另有名字的给出是哪一个（alias），其余的当没有链路数据的服务
 func k8sServices(snap *cluster.ClusterSnapshot, traced []Seen) (untraced []Seen, alias map[Seen]serviceresolve.TracedIdentity) {
 	alias = map[Seen]serviceresolve.TracedIdentity{}
-	have := map[[2]string]bool{}
-	for _, s := range traced {
-		have[[2]string{s.Namespace, s.Name}] = true
-	}
+	have := tracedHere(traced)
 	names := serviceresolve.Of(snap).TracedServiceNames()
 	for i := range snap.Services {
 		svc := &snap.Services[i]
@@ -68,4 +65,43 @@ func k8sServices(snap *cluster.ClusterSnapshot, traced []Seen) (untraced []Seen,
 		untraced = append(untraced, s)
 	}
 	return untraced, alias
+}
+
+// tracedHere 哪些（K8s 命名空间，名字）就是清单里有链路数据的那一个，不用再列。服务自己写的命名空间在几个环境里可以一样（都写 shop）：
+// 知道它落在另一个 K8s 命名空间时不算 —— 开发里有链路，不等于正式里的同一个也有
+func tracedHere(traced []Seen) map[[2]string]bool {
+	have := map[[2]string]bool{}
+	for _, s := range traced {
+		if s.K8sNamespace == "" || s.K8sNamespace == s.Namespace {
+			have[[2]string{s.Namespace, s.Name}] = true
+		}
+	}
+	return have
+}
+
+// workloadsWithoutService 名字与服务都对不上的工作负载：没有 K8s Service 的（后台干活的），日志里用的多半就是它的名字
+func workloadsWithoutService(snap *cluster.ClusterSnapshot, traced, services []Seen) []Seen {
+	have := tracedHere(traced)
+	for _, s := range services {
+		have[[2]string{s.Namespace, s.Name}] = true
+	}
+	var out []Seen
+	add := func(namespace, name string) {
+		key := [2]string{namespace, name}
+		if name == "" || have[key] || len(services)+len(out) >= maxSeen {
+			return
+		}
+		have[key] = true
+		out = append(out, Seen{Namespace: namespace, Name: name, K8sNamespace: namespace})
+	}
+	for i := range snap.Deployments {
+		add(snap.Deployments[i].Summary.Namespace, snap.Deployments[i].Summary.Name)
+	}
+	for i := range snap.StatefulSets {
+		add(snap.StatefulSets[i].Summary.Namespace, snap.StatefulSets[i].Summary.Name)
+	}
+	for i := range snap.DaemonSets {
+		add(snap.DaemonSets[i].Summary.Namespace, snap.DaemonSets[i].Summary.Name)
+	}
+	return out
 }

@@ -156,6 +156,8 @@ export const environmentZh = {
     "environment.volumes.some": "{total} 个里有 {got} 个",
     "environment.volumes.host": "{count} 个卷是机器上的目录，K8s 不报它的用量，看机器的磁盘就行",
     "environment.volumes.whole_disk": "{count} 个卷在机器自己的盘上，K8s 报的是整块盘的用量，看那台机器的磁盘就行",
+    "environment.volumes.on_machine": "{count} 个卷都在机器自己的盘上，没有各自的用量，看那台机器的磁盘就行",
+    "environment.volumes.mixed": "{total} 个里有 {got} 个；另外 {machine} 个在机器自己的盘上，看那台机器的磁盘就行",
     "environment.machines.ok": "{count} 台都有数据，{logs} 台收日志，{docker} 台看得到 Docker",
     "environment.machines.waiting": "{count} 台，其中 {waiting} 台还没有收到过数据；{logs} 台收日志，{docker} 台看得到 Docker",
     "environment.machines.silent": "一共 {count} 台，{silent} 台没有声音：{names}",

@@ -1,12 +1,15 @@
 /**
- * 外面的机器上的脚本失败了、没按时跑，容器停了：标题与后面接的几段。用了多久、平时多久一次与通知同一种写法（what.test.ts 按同一份样例核对）
+ * 一台机器上的脚本失败了、没按时跑，容器停了，盘快满了：标题与后面接的几段。用了多久、平时多久一次与通知同一种写法（what.test.ts 按同一份样例核对）
  */
+import { formatBytes } from "@/lib/format";
 import { durationLabel } from "@/ui/incidents/format";
 import { fill } from "@/ui/format/template";
 import type { IncidentWhat, SaidWhat, WhatCopy } from "./what";
 
 type ScriptTrouble = NonNullable<IncidentWhat["script"]>;
 type ContainerTrouble = NonNullable<IncidentWhat["machineContainer"]>;
+
+type DiskTrouble = NonNullable<IncidentWhat["disk"]>;
 
 /** 给人看的名字：定时器的不带 .timer */
 export const scriptLabel = (item: string) => item.replace(/\.timer$/, "");
@@ -18,6 +21,13 @@ export function sayContainer(x: ContainerTrouble, copy: WhatCopy): SaidWhat {
   const c = copy.machineContainer;
   const notes = x.ranSeconds ? [fill(c.ran, { time: wholeMinutes(x.ranSeconds, copy) })] : [];
   return { title: fill(c.stopped, { machine: x.machine, container: x.container }), notes, clauses: notes };
+}
+
+export function sayDisk(d: DiskTrouble, copy: WhatCopy): SaidWhat {
+  const c = copy.disk;
+  const left = d.totalBytes > 0 ? fill(c.left, { left: formatBytes(d.leftBytes, 1), pct: Math.round(d.leftPct * 10) / 10 }) : ""; // 主控重启之后只记得是哪一块
+  const notes = [left, d.days === undefined ? "" : fill(c.days, { n: Math.max(1, Math.round(d.days)) })].filter(Boolean);
+  return { title: fill(c.filling, { host: d.host, mount: d.mount }), notes, clauses: notes };
 }
 
 export function sayScript(s: ScriptTrouble, late: boolean, copy: WhatCopy): SaidWhat {

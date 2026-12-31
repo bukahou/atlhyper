@@ -1,7 +1,8 @@
 /** 总览的先后：现在有没有事、提问框在最上面；没有事的块不出现；应用与机器各一张表 */
 import { paths } from "@/ui/paths";
 import { calmBrief } from "../data/insights";
-import { changesData, isRoutine } from "../data/changes";
+import { changesData, checkoutRelease, isRoutine, single } from "../data/changes";
+import { fill } from "@/ui/format/template";
 import { manyApps } from "../data/identity";
 import { homeApps, homeAppsTrouble, overviewData } from "../data/overview";
 import { expect, test } from "../support/test";
@@ -146,6 +147,22 @@ test("值得看一眼：写出是哪几个对象、怎么了，点得过去；�
   backend.on("GET /api/v2/overview/brief", at({ items, outdated: true }));
   await app.open(paths.home());
   await expect(card.getByText(h.outdated)).toBeVisible();
+});
+
+test("最近的变更：只换了 sidecar 的那一条只写从哪版到哪版、是哪个容器，不写镜像地址；对象的名字写得全", async ({ page: p, app, backend, t }) => {
+  const c = t.ui.resources.change;
+  const all = changesData["GET /api/v2/changes"];
+  const ref = (tag: string) => `registry.example.com/example-org/monitoring-station:dev-${tag}`;
+  const station = { ...single(checkoutRelease), items: [{ ...checkoutRelease, after: undefined, version: undefined, sidecarVersion: { container: "station", from: "2d63177", to: "cd2e042" },
+    entity: { key: "monitoring-dev/deployment/monitoring-station", kind: "deployment" as const, namespace: "monitoring-dev", name: "monitoring-station" }, detail: { images: [{ container: "station", from: ref("2d63177"), to: ref("cd2e042") }], sidecars: ["station"] } }], after: undefined };
+  backend.on("GET /api/v2/changes", { ...all, rows: [station], days: undefined });
+  await app.open(paths.home());
+  const line = p.locator(".chg-ln").first();
+  await expect(line).toContainText(fill(c.rolloutVersion, { from: "2d63177", to: "cd2e042" }));
+  await expect(line).toContainText(fill(c.rolloutSidecar, { container: "station" }));
+  await expect(line).not.toContainText("registry.example.com");
+  const cut = await line.locator("b > span").evaluateAll((all) => all.filter((x) => x.scrollWidth > x.clientWidth + 1).length);
+  expect(cut, "命名空间与名字都没有被截掉").toBe(0);
 });
 
 test("最近的变更：不列作业跑成、自动伸缩这类平常事；只有它们时写一句带链接，不留空框", async ({ page: p, app, backend, t }) => {

@@ -33,7 +33,7 @@ function useOperationCells(service: ServiceRef) {
       href: paths.traceOperation(service, r.name),
       cells: {
         name: <span className="mono" title={r.name}>{r.name}</span>,
-        requests: <span className="num">{grouped(r.requests)}</span>,
+        requests: r.fewRequests ? <span className="mut2" title={o.fewWhy}>{fill(o.few, { n: grouped(r.requests) })}</span> : <span className="num">{grouped(r.requests)}</span>,
         rps: <span className="num">{rpsText(r.rps, s.units.perSec)}</span>,
         failed: <span className={r.failed > 0 ? "num t-crit" : "num"}>{grouped(r.failed)}</span>,
         error: <span className={r.errorPct > 0 ? "num t-crit" : "num"}>{percentText(r.errorPct, 2)}%</span>,

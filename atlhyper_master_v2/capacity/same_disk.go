@@ -18,9 +18,17 @@ type MachineRegistry interface {
 // SetMachines 接上登记表：吊销了的机器不再列。没接上时照存下的列
 func (s *Service) SetMachines(m MachineRegistry) { s.machines = m }
 
-// listed 这一项还该不该列：机器拿掉之后，它的数据还会在库里留几天
-func (s *Service) listed(clusterID string, item model.CapacityForecast) bool {
-	return item.Kind != model.CapacityKindMachineDisk || s.machines == nil || s.machines.IsRegistered(clusterID, item.Subject.Name)
+// listed 这一项还该不该列：机器拿掉、盘拔走之后，它的数据还会在库里留几天。这一轮说不出还在不在的照列
+func (s *Service) listed(clusterID string, item model.CapacityForecast, snap *cluster.ClusterSnapshot) bool {
+	outside := item.Kind == model.CapacityKindMachineDisk || item.Kind == model.CapacityKindMachineDataDisk
+	if outside && s.machines != nil && !s.machines.IsRegistered(clusterID, item.Subject.Name) {
+		return false
+	}
+	if !isDataDisk(item.Kind) {
+		return true
+	}
+	v, here := volumeOfItem(snap, item)
+	return v != nil || !here
 }
 
 // sameSize 两处报的是不是同一个文件系统的大小：都来自 statfs，平均时只差浮点的零头
@@ -54,7 +62,7 @@ func foldWholeDiskVolumes(items []model.CapacityForecast, snap *cluster.ClusterS
 			if !sameSize(it.CapacityBytes, v.CapacityBytes) {
 				return false
 			}
-			if it.Kind == model.CapacityKindNodeDisk {
+			if it.Kind == model.CapacityKindNodeDisk || it.Kind == model.CapacityKindNodeDataDisk {
 				return node == "" || it.Subject.Name == node
 			}
 			return isWhole(it) && whole[name(it)] == node
