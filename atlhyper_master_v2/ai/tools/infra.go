@@ -15,7 +15,10 @@ import (
 )
 
 type queryNodesParams struct {
-	Name string `json:"name,omitempty" jsonschema:"只看这个节点；不填为全部节点"`
+	Name      string `json:"name,omitempty" jsonschema:"只看这个节点；不填为全部节点"`
+	TimeRange string `json:"time_range,omitempty" jsonschema:"看过去的走势：最近多久，如 7d、30d、90d、365d；要同时给 name。不给为现在的读数。与 start / end 只给一种"`
+	Start     string `json:"start,omitempty" jsonschema:"过去某一段的起点（带时区偏移的 RFC 3339），与 end 成对给，最早一年前"`
+	End       string `json:"end,omitempty" jsonschema:"那一段的终点"`
 }
 
 type queryCapacityParams struct{}
@@ -32,6 +35,7 @@ func infraTools(d Deps) []*toolkit.Tool {
 				"网卡断几秒又连上时 CPU、内存与节点就绪都看不出来，排查连不上、超时、丢连接时要看它；" +
 				hostHealthNote + "点名看一个节点时每块盘另给型号、写了多少、温度、坏扇区等读到的数。" +
 				"节点按内存使用率从高到低排，mostMemoryUsed 是内存用得最多的那个（总览「最吃紧的节点」同一个取法）；summary 是整个集群的平均与合计。" +
+				hostHistoryNote +
 				"问「哪个节点最吃紧」「节点的磁盘、温度」「节点的网络断过没有」「哪块盘要坏了、还能用多久」时用它。",
 			Mentions:    []toolkit.Mention{{Tools: []string{"query_capacity"}, Text: "磁盘多久会满用 %s。"}},
 			Permission:  toolkit.PermMetricsRead,
@@ -43,6 +47,9 @@ func infraTools(d Deps) []*toolkit.Tool {
 				return []toolkit.Ref{{Kind: toolkit.RefNode, Name: p.Name}}
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryNodesParams) (string, error) {
+				if span := (spanParams{p.TimeRange, p.Start, p.End}); !span.empty() {
+					return hostHistory(ctx, d, clusterID, p.Name, p.Name, span, time.Now())
+				}
 				if d.Nodes == nil {
 					return "", errNotWired("节点指标")
 				}

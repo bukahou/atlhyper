@@ -142,3 +142,7 @@ func TestQuerySLO_BackendCoverageWhenBackendMissing(t *testing.T) {
 func (twoBackendSLO) GetSLOEntryHistory(context.Context, string) (*slo.EntryHistory, error) {
 	return nil, errors.New("都是 7 天以内的，不该来读更长的历史")
 }
+
+func (p realSLOPage) GetSLODomainLatency(ctx context.Context, clusterID, host, window string) (*model.LatencyDistributionResponse, error) {
+	return sloview.Latency(ctx, p.src, clusterID, host, window, nil)
+}

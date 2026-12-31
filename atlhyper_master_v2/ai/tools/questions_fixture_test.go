@@ -283,3 +283,7 @@ func (e *fixtureErrors) Detail(_ context.Context, q errorgroups.DetailQuery) (*m
 	}
 	return e.detail, nil
 }
+
+func (p fixturePages) GetSLODomainLatency(context.Context, string, string, string) (*model.LatencyDistributionResponse, error) {
+	return &model.LatencyDistributionResponse{StatusCodes: []model.StatusCodeBreakdown{}, Backends: []model.SLOBackendErrors{}}, nil
+}

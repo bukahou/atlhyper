@@ -16,8 +16,8 @@ type queryServiceParams struct {
 	Namespace   string `json:"namespace" jsonschema:"服务的命名空间"`
 	Name        string `json:"name" jsonschema:"服务名（链路里的服务名，或 K8s Service 的名字）"`
 	Environment string `json:"environment,omitempty"`
-	TimeRange   string `json:"time_range,omitempty" jsonschema:"统计最近多久：与服务页顶栏同一种写法（如 15m、1h、6h、24h、7d）；不给为最近 15 分钟。与 start / end 只给一种"`
-	Start       string `json:"start,omitempty" jsonschema:"统计一段绝对时间的起点（带时区偏移的 RFC 3339，如 2026-12-04T17:30:00+09:00），与 end 成对给；最长 7 天、最早 7 天以前"`
+	TimeRange   string `json:"time_range,omitempty" jsonschema:"统计最近多久：与服务页顶栏同一种写法（如 15m、1h、24h、7d，更早的 30d、90d、365d）；不给为最近 15 分钟。与 start / end 只给一种"`
+	Start       string `json:"start,omitempty" jsonschema:"统计一段绝对时间的起点（带时区偏移的 RFC 3339，如 2026-12-04T17:30:00+09:00），与 end 成对给；最早一年前"`
 	End         string `json:"end,omitempty" jsonschema:"统计一段绝对时间的终点，与 start 成对给"`
 	Operation   string `json:"operation,omitempty" jsonschema:"只看这个接口（按 operations 里的写法，如 POST /login）的次数、出错几次、P50 / P95 / P99"`
 	Release     string `json:"release,omitempty" jsonschema:"看一次发布前后的对比：latest = 最近的一次，或那次发布的时刻（RFC 3339，取自变更记录）；可与 operation 一起给，给了它不看别的时间参数"`

@@ -178,7 +178,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Permission:  toolkit.PermSLORead,
 			Sensitivity: toolkit.S0Shape,
 			Refine: func(s *jsonschema.Schema) {
-				s.Properties["window"].Enum = anySlice(slomodel.Windows)
+				s.Properties["window"].Enum = anySlice(slomodel.ViewWindows())
 			},
 			Refs: func(p querySLOParams) []toolkit.Ref {
 				if p.Domain == "" {

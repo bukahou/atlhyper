@@ -37,7 +37,9 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				earlierDaysText+
 				"有 outsideMachines 的服务跑在不在集群里的机器上（namespace 以 _outside 开头，与集群里同名的是两个）：没有 Pod、工作负载、发布与 K8s 事件，⛔ 不要到集群里找，也不要建议重启、扩容、回滚。"+
 				"没有数的项不给，note 写明是没有链路数据、这段时间没有请求，还是要先给 environment。问「某服务慢不慢、慢在哪」时先用它。",
-				serviceWindowText, maxServiceOperations) + operationDescription,
+				serviceWindowText, maxServiceOperations) + operationDescription +
+				"从 7 天以前看起时（如 time_range 给 30d、90d、365d）只有整个服务的：total 整段合起来的请求数、出错、P50 / P95 / P99，slowestDays、mostErrorsDays 最慢与出错最多的几天（slowestHour 是那天最慢的一小时），" +
+				"rows 每天或每周一行（一周的 P95 给最低与最高的那天）；" + historyReach,
 			Mentions:    []toolkit.Mention{{Tools: []string{"query_traces"}, Text: "要看具体的慢请求再用 %s。"}, {Tools: []string{"query_middleware"}, Text: "它连的数据库、缓存自己怎样、还有谁在用，用 %s。"}},
 			Permission:  toolkit.PermAPMSummaryRead,
 			Sensitivity: toolkit.S0Shape,
@@ -45,6 +47,8 @@ func serviceTools(d Deps) []*toolkit.Tool {
 			Refine:      environmentProp,
 			Handler: func(ctx context.Context, clusterID string, p queryServiceParams) (string, error) {
 				switch {
+				case beyondLive(p, time.Now()):
+					return serviceHistory(ctx, d, clusterID, p, time.Now())
 				case p.Release != "":
 					return queryRelease(ctx, d, clusterID, p)
 				case p.Operation != "":

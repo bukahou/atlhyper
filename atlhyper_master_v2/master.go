@@ -599,7 +599,7 @@ func NewMaster() (*Master, error) {
 		// describe ConfigMap：与页面 ConfigMap 详情同一个查询
 		ConfigMaps: svc,
 		// 页面已有结论的同一个出处
-		SLOView:  svc,
+		SLOView:  svc, History: svc,
 		Errors:   errorGroups,
 		Capacity: capacitySvc,
 		Nodes:    svc, Machines: svc, Middleware: svc, Platform: platformHealth, Environment: environmentCheck,
