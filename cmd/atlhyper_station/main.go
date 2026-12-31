@@ -3,7 +3,7 @@
 // Station 是集群里存放与处理观测数据的那一个 Pod，里面三个容器：
 //
 //	┌──────────────────────── Station（一个 Pod）────────────────────────┐
-//	│  采集器（官方）  ──写──>  ClickHouse（官方）  <──查──  本程序（壳） │
+//	│ 采集器（collect） ──写──> ClickHouse（官方） <──查── 壳（不带参数） │
 //	└───────^──────────────────────────────────────────────────┬─────────┘
 //	        │ 应用的链路、日志、指标                            │ 快照、指令结果
 //	                                                            v
@@ -13,12 +13,14 @@
 //
 // 子命令：
 //
+//	collect
+//	    跑 Station 里那一个采集器：官方的库，配置按环境变量生成、只留在内存里。单独一个容器，吃内存的是它，出了事不把壳带下去。
 //	render-collector-config --output <路径>
-//	    按环境变量生成 Station 里那一个采集器的配置文件，写完就退出（采集器启动之前跑一次）。
+//	    把同一份配置写成文件就退出：以前的清单里，跑官方采集器的镜像之前先跑它。
 //	check-clickhouse-cpu --image <镜像>
 //	    ClickHouse 启动之前跑一次：这台机器的 CPU 跑不了这一版时退出码是 1，写清换哪个镜像。
 //
-// 生成配置要的环境变量见 atlhyper_station/config 的 collector.go。每台机器上的那一个采集器是单独的程序（cmd/atlhyper_agent）。
+// 采集器要的环境变量见 atlhyper_station/config 的 collector.go。每台机器上的那一个采集器是单独的程序（cmd/atlhyper_agent）。
 package main
 
 import (
@@ -36,6 +38,8 @@ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 const usage = `用法：
   atlhyper-station
       跑 Station 的壳（配置都来自环境变量）
+  atlhyper-station collect
+      跑 Station 里那一个采集器（配置都来自环境变量）
   atlhyper-station render-collector-config --output <路径>
       按环境变量生成 Station 里那一个采集器的配置文件
   atlhyper-station check-clickhouse-cpu --image <镜像>
@@ -52,6 +56,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	switch args[0] {
+	case "collect":
+		return collect(args[1:], stderr)
 	case "render-collector-config":
 		return renderCollectorConfig(args[1:], stdout, stderr)
 	case "check-clickhouse-cpu":

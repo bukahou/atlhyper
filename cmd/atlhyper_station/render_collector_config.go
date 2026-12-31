@@ -1,14 +1,15 @@
 package main
 
 import (
-	"AtlHyper/common/secretdir"
-	"AtlHyper/model_v3/middleware"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+
+	"AtlHyper/common/secretdir"
+	"AtlHyper/model_v3/middleware"
 
 	"AtlHyper/atlhyper_station/collectorconfig"
 	"AtlHyper/atlhyper_station/config"
@@ -17,7 +18,7 @@ import (
 // onlyRole --role 唯一认的值。以前每台机器上的那一个也由这里生成，用它分开；现在不用写，写了的清单照样跑
 const onlyRole = "station"
 
-// renderCollectorConfig 子命令 render-collector-config：返回退出码，意思同 run
+// renderCollectorConfig 子命令 render-collector-config：配置写成文件，给单独的官方采集器用。现在的安装包用 collect，用这个的是还没有换过的清单。返回退出码，意思同 run
 func renderCollectorConfig(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("render-collector-config", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -75,15 +76,20 @@ func replaceFile(path string, content []byte) error {
 	return os.Rename(temp.Name(), path)
 }
 
-// copyMiddlewareAccounts 把用户放在 Secret 里的只读账号抄给采集器。抄不成只是那几套没有数，⛔ 不拦着别的数据。
-// ⛔ 只说有几份、哪里不对，不打印内容
-func copyMiddlewareAccounts(stderr io.Writer) (out collectorconfig.MiddlewareAccounts) {
-	from, to := config.MiddlewareAccountDirs()
-	values, _, err := secretdir.Read(from)
+func readMiddlewareAccounts(dir string, stderr io.Writer) []middleware.Account {
+	values, _, err := secretdir.Read(dir)
 	if err != nil {
 		fmt.Fprintf(stderr, "中间件的账号没有读全：%v\n", err)
 	}
 	accounts, _ := middleware.ParseAccounts(values)
+	return accounts
+}
+
+// copyMiddlewareAccounts 把用户放在 Secret 里的只读账号抄给采集器。抄不成只是那几套没有数，⛔ 不拦着别的数据。
+// ⛔ 只说有几份、哪里不对，不打印内容
+func copyMiddlewareAccounts(stderr io.Writer) (out collectorconfig.MiddlewareAccounts) {
+	from, to := config.MiddlewareAccountDirs()
+	accounts := readMiddlewareAccounts(from, stderr)
 	if len(accounts) == 0 {
 		return out
 	}

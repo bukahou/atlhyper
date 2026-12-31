@@ -1,4 +1,4 @@
-// Package middlewareaccess 一套要只读账号才看得到自己的数的 PostgreSQL、MySQL、Redis 怎么给账号：建账号的语句、放进 Secret 的命令、重启的命令都写好。
+// Package middlewareaccess 一套要只读账号才看得到自己的数的 PostgreSQL、MySQL、Redis 怎么给账号：建账号的语句、放进 Secret 的命令都写好；采集器不会自己重读账号的旧写法，再加一条重启的。
 // 权限只给到收得到数为止；密码写占位，⛔ 不替人生成、不从页面收
 package middlewareaccess
 
@@ -57,6 +57,9 @@ func Of(src *middleware.System, report *middleware.Report) *model.MiddlewareAcce
 			encrypted = append(encrypted, "--from-literal='"+k.Key+".tls=true'")
 		}
 		out.Encrypted = strings.Join(encrypted, " ")
+	}
+	if place.Reloads { // 采集器自己会重读，放好就有数
+		return out
 	}
 	out.Steps = append(out.Steps, model.MiddlewareAccessStep{Code: model.MiddlewareAccessRestart, Text: "kubectl rollout restart statefulset/" + place.Workload + " -n " + place.Namespace})
 	return out

@@ -49,10 +49,10 @@ func TestStation_ContainersInOrder(t *testing.T) {
 		before []string // 写在主容器之前的
 		main   string
 	}{
-		"full":                {[]string{"render-collector-config", "station", "check-clickhouse-cpu", "clickhouse"}, "collector"},
-		"existing-secret":     {[]string{"render-collector-config", "station", "check-clickhouse-cpu", "clickhouse"}, "collector"},
-		"external-clickhouse": {[]string{"render-collector-config", "station"}, "collector"},
-		"exposed":             {[]string{"render-collector-config", "station", "check-clickhouse-cpu", "clickhouse"}, "collector"},
+		"full":                {[]string{"station", "check-clickhouse-cpu", "clickhouse"}, "collector"},
+		"existing-secret":     {[]string{"station", "check-clickhouse-cpu", "clickhouse"}, "collector"},
+		"external-clickhouse": {[]string{"station"}, "collector"},
+		"exposed":             {[]string{"station", "check-clickhouse-cpu", "clickhouse"}, "collector"},
 		"lean":                {nil, "station"},
 	} {
 		spec := stationOf(t, mustRender(t, variants(t)[name])).Spec.Template.Spec
@@ -100,31 +100,19 @@ func TestStation_SwitchingOptionsCanUpgrade(t *testing.T) {
 	}
 }
 
-// 写到哪就从哪读；中间那个目录是同一个卷，采集器那边只读
-func TestCollector_ReadsGeneratedConfig(t *testing.T) {
-	const component = "station"
+// 采集器是 Station 镜像里的另一个子命令，配置只留在内存里：没有写文件的那一步，也没有放配置、抄账号的卷
+func TestCollector_IsTheStationImage(t *testing.T) {
 	ms := mustRender(t, render{cluster: newFakeCluster(t)})
-	t.Helper()
-	generate, collector := containerOf(t, ms, component, "render-collector-config"), containerOf(t, ms, component, "collector")
-	if len(generate.Args) != 3 || !slices.Equal(generate.Args[:2], []string{"render-collector-config", "--output"}) {
-		t.Fatalf("生成配置的命令不对：%v", generate.Args)
+	collector, station := containerOf(t, ms, "station", "collector"), containerOf(t, ms, "station", "station")
+	if collector.Image != station.Image || collector.ImagePullPolicy != station.ImagePullPolicy || !slices.Equal(collector.Args, []string{"collect"}) {
+		t.Errorf("采集器用的是 %s（%s）%v，Station 是 %s（%s）", collector.Image, collector.ImagePullPolicy, collector.Args, station.Image, station.ImagePullPolicy)
 	}
-	path := generate.Args[2]
-	if !slices.Equal(collector.Args, []string{"--config=" + path}) {
-		t.Errorf("写到 %s，采集器读的是 %v", path, collector.Args)
-	}
-	for _, c := range []corev1.Container{generate, collector} {
-		if !slices.ContainsFunc(c.VolumeMounts, func(m corev1.VolumeMount) bool {
-			return m.Name == "collector-config" && strings.HasPrefix(path, m.MountPath+"/") && m.ReadOnly == (c.Name == "collector")
-		}) {
-			t.Errorf("%s 没有按要求挂上放配置的卷：%+v", c.Name, c.VolumeMounts)
+	for _, m := range ms {
+		for _, gone := range []string{"render-collector-config", "opentelemetry-collector", "name: collector-config", "collector-accounts"} {
+			if strings.Contains(m.text, gone) {
+				t.Errorf("%s/%s 里还有 %s", m.kind, m.name, gone)
+			}
 		}
-	}
-	if own := containerOf(t, ms, "station", "collector"); own.Image != collector.Image {
-		t.Errorf("两处采集器要是同一个版本：%s、%s", own.Image, collector.Image)
-	}
-	if station := containerOf(t, ms, "station", "station"); station.Image != generate.Image {
-		t.Errorf("生成配置用的要是 Station 自己的镜像 %s：%s", station.Image, generate.Image)
 	}
 }
 

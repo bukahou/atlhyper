@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/md5"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha1"
@@ -11,37 +12,16 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/pem"
+	"io"
 	"net"
+	"strings"
 	"testing"
 
 	"AtlHyper/model_v3/middleware"
 )
 
-const fakePassword = "not-a-real-password"
-
-// RFC 7677 第 3 节的例子（那里的第一句带着用户名，PostgreSQL 的不带）
-func TestScram_MatchesTheStandard(t *testing.T) {
-	s := newScram("pencil", "rOprNGfwEbeRWgbNEkqO")
-	const server = "r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096"
-	got, err := s.finalFor("n=user,r=rOprNGfwEbeRWgbNEkqO", server)
-	if want := "c=biws,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,p=dHzbZapWIk4jUhN+Ute9ytag9zjfMHgsqmmiz7AndVQ="; err != nil || got != want {
-		t.Errorf("得到 %s（%v）", got, err)
-	}
-	if !s.verified("v=6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=") || s.verified("v=AAAA") {
-		t.Error("对方的证明认错了")
-	}
-	if _, err := s.final("r=someone-else,s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096"); err == nil {
-		t.Error("随机数不是接着自己那一段的也认")
-	}
-}
-
-// 与 MySQL 的 Go 驱动自己测试里的一组数对照
-func TestProve_CachingSHA2(t *testing.T) {
-	scramble := []byte{10, 47, 74, 111, 75, 73, 34, 48, 88, 76, 114, 74, 37, 13, 3, 80, 82, 2, 23, 21}
-	if got := hex.EncodeToString(prove(cachingSHA2, "secret", scramble)); got != "f490e76f66d9d86665ce54d98c78d0acfe2fb0b08b423da807144873d30b312c" {
-		t.Errorf("得到 %s", got)
-	}
-}
+// fakePassword 带着各家的写法里有特别意思的几个字符
+const fakePassword = `not a'real\"$pass%40word\'`
 
 func listen(t *testing.T, serve func(net.Conn)) string {
 	t.Helper()
@@ -63,40 +43,62 @@ func postgresMessage(kind byte, body string) []byte {
 	return append(binary.BigEndian.AppendUint32([]byte{kind}, uint32(len(body)+4)), body...)
 }
 
-func postgresCells(cells ...string) string {
-	out := binary.BigEndian.AppendUint16(nil, uint16(len(cells)))
-	for _, c := range cells {
+// postgresColumns 问那一句答的各列是什么类型：文字、对错、整数、时刻
+var postgresColumns = []uint32{25, 16, 20, 1184, 16, 16, 20}
+
+func postgresTable(cells []string) []byte {
+	names, row := binary.BigEndian.AppendUint16(nil, uint16(len(cells))), binary.BigEndian.AppendUint16(nil, uint16(len(cells)))
+	for i, c := range cells {
+		names = append(names, "c\x00\x00\x00\x00\x00\x00\x00"...)
+		names = append(binary.BigEndian.AppendUint32(names, postgresColumns[i]), "\x00\x08\xff\xff\xff\xff\x00\x00"...)
 		if c == "NULL" {
-			out = binary.BigEndian.AppendUint32(out, 0xffffffff)
+			row = binary.BigEndian.AppendUint32(row, 0xffffffff)
 			continue
 		}
-		out = append(binary.BigEndian.AppendUint32(out, uint32(len(c))), c...)
+		row = append(binary.BigEndian.AppendUint32(row, uint32(len(c))), c...)
 	}
-	return string(out)
+	return append(postgresMessage('T', string(names)), postgresMessage('D', string(row))...)
+}
+
+func readPostgres(r *bufio.Reader) string {
+	head := make([]byte, 5)
+	if _, err := io.ReadFull(r, head); err != nil {
+		return ""
+	}
+	body := make([]byte, binary.BigEndian.Uint32(head[1:])-4)
+	io.ReadFull(r, body)
+	return string(body)
+}
+
+func md5Hex(text string) string {
+	sum := md5.Sum([]byte(text))
+	return hex.EncodeToString(sum[:])
 }
 
 // fakePostgres 用最老的 md5 办法登录，密码对了答一行；refuse 不为空时登录就拒绝
 func fakePostgres(refuse string, cells ...string) func(net.Conn) {
 	return func(conn net.Conn) {
-		p := &postgres{conn: conn, r: bufio.NewReader(conn)}
+		r := bufio.NewReader(conn)
 		var size [4]byte
-		if _, err := p.r.Read(size[:]); err != nil {
+		if _, err := io.ReadFull(r, size[:]); err != nil {
 			return
 		}
-		p.r.Discard(int(binary.BigEndian.Uint32(size[:])) - 4)
+		r.Discard(int(binary.BigEndian.Uint32(size[:])) - 4)
 		if refuse != "" {
 			conn.Write(postgresMessage('E', "SFATAL\x00C"+refuse+"\x00M随便什么话\x00\x00"))
 			return
 		}
 		conn.Write(postgresMessage('R', "\x00\x00\x00\x05salt"))
-		_, answer, err := p.read()
-		if want := "md5" + md5Hex(md5Hex(fakePassword+"atlhyper")+"salt") + "\x00"; err != nil || string(answer) != want {
-			conn.Write(postgresMessage('E', "C28P01\x00\x00"))
+		if readPostgres(r) != "md5"+md5Hex(md5Hex(fakePassword+"atlhyper")+"salt")+"\x00" {
+			conn.Write(postgresMessage('E', "SFATAL\x00C28P01\x00\x00"))
 			return
 		}
-		conn.Write(bytes.Join([][]byte{postgresMessage('R', "\x00\x00\x00\x00"), postgresMessage('S', "server_version\x0017.2 (Debian)\x00"), postgresMessage('Z', "I")}, nil))
-		p.read()
-		conn.Write(bytes.Join([][]byte{postgresMessage('D', postgresCells(cells...)), postgresMessage('C', "SELECT 1\x00"), postgresMessage('Z', "I")}, nil))
+		conn.Write(append(postgresMessage('R', "\x00\x00\x00\x00"), postgresMessage('Z', "I")...))
+		if readPostgres(r) != postgresStatus+"\x00" {
+			return
+		}
+		conn.Write(bytes.Join([][]byte{postgresTable(cells), postgresMessage('C', "SELECT 1\x00"), postgresMessage('Z', "I")}, nil))
+		readPostgres(r)
 	}
 }
 
@@ -104,16 +106,16 @@ func TestAskPostgres(t *testing.T) {
 	ask := func(password string, serve func(net.Conn)) middleware.DatabaseAnswer {
 		return NewStatusRepository().AskDatabase(context.Background(), listen(t, serve), middleware.Account{Kind: middleware.KindPostgreSQL, Username: "atlhyper", Password: middleware.Password(password)})
 	}
-	if got := ask(fakePassword, fakePostgres("", "f", "100", "1767225600", "f", "0", "NULL")); got.State != "ok" || got.Version != "17.2" || !*got.Primary || got.MaxConnections != 100 || got.Replication != nil {
+	if got := ask(fakePassword, fakePostgres("", "17.2 (Debian 17.2-1.pgdg120+1)", "f", "100", "2026-01-01 00:00:00+00", "f", "f", "NULL")); got.State != "ok" || got.Version != "17.2" || !*got.Primary || got.MaxConnections != 100 || got.StartedAt.Unix() != 1767225600 || got.Replication != nil {
 		t.Errorf("主：%+v", got)
 	}
-	if got := ask(fakePassword, fakePostgres("", "t", "100", "1767225600", "t", "1", "75")); *got.Primary || !got.Replication.LinkUp || *got.Replication.LagSeconds != 75 {
+	if got := ask(fakePassword, fakePostgres("", "17.2 (Debian 17.2-1.pgdg120+1)", "t", "100", "2026-01-01 00:00:00+00", "t", "t", "75")); *got.Primary || !got.Replication.LinkUp || *got.Replication.LagSeconds != 75 {
 		t.Errorf("从：%+v %+v", got, got.Replication)
 	}
-	if got := ask(fakePassword, fakePostgres("", "t", "100", "1767225600", "t", "0", "NULL")); got.Replication.LinkUp || got.Replication.LagSeconds != nil {
+	if got := ask(fakePassword, fakePostgres("", "17.2 (Debian 17.2-1.pgdg120+1)", "t", "100", "2026-01-01 00:00:00+00", "t", "f", "NULL")); got.Replication.LinkUp || got.Replication.LagSeconds != nil {
 		t.Errorf("断了的从：%+v", got.Replication)
 	}
-	if got := ask(fakePassword, fakePostgres("", "t", "100", "1767225600", "f", "0", "75")); got.Replication != nil {
+	if got := ask(fakePassword, fakePostgres("", "17.2 (Debian 17.2-1.pgdg120+1)", "t", "100", "2026-01-01 00:00:00+00", "f", "f", "75")); got.Replication != nil {
 		t.Errorf("靠归档恢复的没有连接可断：%+v", got.Replication)
 	}
 	for code, want := range map[string]string{"28P01": "account_rejected", "28000": "refused", "53300": "connections_full", "57P03": "unreachable"} {
@@ -129,7 +131,35 @@ func TestAskPostgres(t *testing.T) {
 	}
 }
 
-func text(s string) string { return string(rune(len(s))) + s }
+func text(s string) string { return string([]byte{byte(len(s))}) + s }
+
+// packets MySQL 一个个包：三个字节的长度、一个字节的序号
+type packets struct {
+	net.Conn
+	seq byte
+}
+
+func (p *packets) send(body []byte) {
+	p.Write(append([]byte{byte(len(body)), byte(len(body) >> 8), byte(len(body) >> 16), p.seq}, body...))
+	p.seq++
+}
+
+func (p *packets) read() ([]byte, error) {
+	var head [4]byte
+	if _, err := io.ReadFull(p, head[:]); err != nil {
+		return nil, err
+	}
+	p.seq = head[3] + 1
+	body := make([]byte, int(head[0])|int(head[1])<<8|int(head[2])<<16)
+	_, err := io.ReadFull(p, body)
+	return body, err
+}
+
+const mysqlScramble = "abcdefghijklmnopqrst"
+
+func greet(plugin string) []byte {
+	return []byte("\x0a8.4.3\x00" + "\x01\x00\x00\x00" + mysqlScramble[:8] + "\x00\xff\xf7\x2d\x02\x00\xff\xff\x15" + string(make([]byte, 10)) + mysqlScramble[8:] + "\x00" + plugin + "\x00")
+}
 
 // fakeMySQL 不记得密码，要走用公钥包起来的那一遍；results 是每一句答的包，空的答没有这种命令
 func fakeMySQL(t *testing.T, results map[string][]string) func(net.Conn) {
@@ -139,10 +169,9 @@ func fakeMySQL(t *testing.T, results map[string][]string) func(net.Conn) {
 	}
 	der, _ := x509.MarshalPKIXPublicKey(&key.PublicKey)
 	public := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})
-	scramble := "abcdefghijklmnopqrst"
 	return func(conn net.Conn) {
-		m := &mysql{conn: conn, r: bufio.NewReader(conn)}
-		m.send([]byte("\x0a8.4.3\x00" + "\x01\x00\x00\x00" + scramble[:8] + "\x00\xff\xff\x2d\x02\x00\xff\xff\x15" + string(make([]byte, 10)) + scramble[8:] + "\x00" + cachingSHA2 + "\x00"))
+		m := &packets{Conn: conn}
+		m.send(greet("caching_sha2_password"))
 		if _, err := m.read(); err != nil {
 			return
 		}
@@ -157,7 +186,7 @@ func fakeMySQL(t *testing.T, results map[string][]string) func(net.Conn) {
 		}
 		plain, err := rsa.DecryptOAEP(sha1.New(), nil, key, sealed, nil)
 		for i := range plain {
-			plain[i] ^= scramble[i%len(scramble)]
+			plain[i] ^= mysqlScramble[i%len(mysqlScramble)]
 		}
 		if err != nil || string(plain) != fakePassword+"\x00" {
 			m.send([]byte("\xff\x15\x04#28000no"))
@@ -185,7 +214,7 @@ func fakeMySQL(t *testing.T, results map[string][]string) func(net.Conn) {
 func table(names []string, row ...string) []string {
 	out := []string{string(rune(len(names)))}
 	for _, n := range names {
-		out = append(out, text("def")+text("")+text("")+text("")+text(n)+text(n))
+		out = append(out, text("def")+text("")+text("")+text("")+text(n)+text(n)+"\x0c\x2d\x00\xff\x00\x00\x00\xfd\x00\x00\x00\x00\x00")
 	}
 	out = append(out, "\xfe\x00\x00\x02\x00")
 	if row != nil {
@@ -203,7 +232,7 @@ func table(names []string, row ...string) []string {
 }
 
 func TestAskMySQL(t *testing.T) {
-	const about = "SELECT @@version AS version, @@max_connections AS most, @@read_only AS readonly, @@innodb_buffer_pool_size AS pool"
+	const about = "SELECT @@version, @@max_connections, @@read_only, @@innodb_buffer_pool_size"
 	version := table([]string{"version", "most", "readonly", "pool"}, "11.4.4-MariaDB-ubu2404", "151", "0", "67108864")
 	old := []string{"Slave_IO_Running", "Slave_SQL_Running", "Seconds_Behind_Master"}
 	ask := func(password string, results map[string][]string) middleware.DatabaseAnswer {
@@ -221,8 +250,54 @@ func TestAskMySQL(t *testing.T) {
 	if got := ask("wrong", nil); got.State != "account_rejected" {
 		t.Errorf("密码不对：%s", got.State)
 	}
-	full := listen(t, func(c net.Conn) { (&mysql{conn: c}).send([]byte("\xff\x10\x04Too many connections")) })
+	full := listen(t, func(c net.Conn) { (&packets{Conn: c}).send([]byte("\xff\x10\x04Too many connections")) })
 	if got := NewStatusRepository().AskDatabase(context.Background(), full, middleware.Account{Kind: middleware.KindMySQL}); got.State != "connections_full" {
 		t.Errorf("连接满了：%s", got.State)
+	}
+}
+
+// ⛔ 有的登录办法是把密码原样发过去：没有加密的、对方要求换成那一种的，都不给
+func TestAskMySQL_NeverSendsThePasswordAsIs(t *testing.T) {
+	sent := make(chan string, 1)
+	address := listen(t, func(conn net.Conn) {
+		m := &packets{Conn: conn}
+		m.send(greet("mysql_native_password"))
+		m.read()
+		m.send([]byte("\xfemysql_clear_password\x00"))
+		answer, _ := m.read()
+		sent <- string(answer)
+	})
+	got := NewStatusRepository().AskDatabase(t.Context(), address, middleware.Account{Kind: middleware.KindMySQL, Username: "atlhyper", Password: fakePassword})
+	if answer := <-sent; got.State != "refused" || strings.Contains(answer, fakePassword) {
+		t.Errorf("状态 %s，发过去的是 %q", got.State, answer)
+	}
+}
+
+// 驱动的报错不往外给；万一以后有人把它写进日志，里面也不能有密码
+func TestLogin_ErrorsCarryNoPassword(t *testing.T) {
+	hangUp := func(net.Conn) {}
+	for name, tc := range map[string]struct {
+		kind  string
+		tls   bool
+		serve func(net.Conn)
+		want  string
+	}{
+		"PostgreSQL 密码不对":   {middleware.KindPostgreSQL, false, fakePostgres("28P01"), "account_rejected"},
+		"PostgreSQL 不会加密":   {middleware.KindPostgreSQL, true, func(c net.Conn) { io.ReadFull(c, make([]byte, 8)); c.Write([]byte("N")) }, "refused"},
+		"PostgreSQL 没有答就断了": {middleware.KindPostgreSQL, false, hangUp, "unreachable"},
+		"MySQL 没有答就断了":      {middleware.KindMySQL, false, hangUp, "unreachable"},
+		"MySQL 不会加密": {middleware.KindMySQL, true, func(c net.Conn) {
+			(&packets{Conn: c}).send(greet("caching_sha2_password"))
+		}, "refused"},
+		"不是 MySQL": {middleware.KindMySQL, false, func(c net.Conn) { c.Write([]byte("HTTP/1.1 400 Bad Request\r\n\r\n")) }, "refused"},
+	} {
+		kind := databases[tc.kind]
+		dial := &dialer{ctx: t.Context(), speaks: kind.speaks}
+		_, err := kind.login(t.Context(), listen(t, tc.serve), middleware.Account{Kind: tc.kind, Username: "atlhyper", Password: "0123-only-here", TLS: tc.tls}, dial)
+		if err == nil || kind.why(err, dial) != tc.want {
+			t.Errorf("%s：%v，应当是 %s", name, err, tc.want)
+		} else if strings.Contains(err.Error(), "0123-only-here") {
+			t.Errorf("%s：报错里有密码", name)
+		}
 	}
 }

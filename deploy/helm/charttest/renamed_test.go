@@ -72,6 +72,7 @@ func TestRenamed_EveryOldNameSaysTheNewOne(t *testing.T) {
 	gone := [][2]string{ // 去掉了的，与说的原因
 		{"web.", "the web UI is part of the Master now"},
 		{"nodeExporter.image.", "the Agent reads the node itself"},
+		{"collector.image.", "part of the Station image"},
 		{"nodeExporter.resources.", "use agent.collector.resources for all of it"},
 	}
 	renamed := 0
@@ -162,11 +163,12 @@ func TestRenamed_ReuseValuesFromOldVersion(t *testing.T) {
 	}
 }
 
-// v3 之后又去掉的：自带的 node_exporter 没有了，带着它的镜像、端口、上限升级时说清楚；同一段里还在用的照常
-func TestRemoved_BundledNodeExporter(t *testing.T) {
+// v3 之后又去掉的：自带的 node_exporter、单独的采集器镜像都没有了，带着它们的设置升级时说清楚；同一段里还在用的照常
+func TestRemoved_SinceV3(t *testing.T) {
 	for old, why := range map[string]string{
 		"agent.nodeExporter.image=example.com/node-exporter:v1": "the Agent reads the node itself",
 		"agent.nodeExporter.resources.limits.memory=64Mi":       "use agent.collector.resources for all of it",
+		"station.collector.image=example.com/collector:v1":      "part of the Station image",
 		"agent.ports.nodeExporter=19200":                        "without opening a port",
 	} {
 		_, err := render{set: []string{"secrets.existingSecret=s", old}}.run(t)

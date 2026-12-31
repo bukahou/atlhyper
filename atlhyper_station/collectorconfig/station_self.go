@@ -23,12 +23,16 @@ const selfInterval = time.Minute
 // selfMetricsPort 采集器自己的指标
 const selfMetricsPort = 8888
 
-func addSelf(c *config) {
+func addSelf(c *config, ports ...int) {
 	names := query.CollectorIntakeMetrics()
+	var targets []string
+	for _, port := range ports {
+		targets = append(targets, net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	}
 	c.Receivers[receiverSelf] = scrape(scrapeJob{
 		JobName:       "collector-self",
 		Interval:      shortDuration(selfInterval),
-		Static:        []staticTarget{{Targets: []string{net.JoinHostPort("127.0.0.1", strconv.Itoa(selfMetricsPort))}}},
+		Static:        []staticTarget{{Targets: targets}},
 		MetricRelabel: []relabelRule{keepMatching(anyOf(names), labelMetricName)},
 	})
 	c.Processors[processorSelfFilter] = keepScraped(names)

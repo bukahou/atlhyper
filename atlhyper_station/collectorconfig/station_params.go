@@ -17,6 +17,8 @@ type StationParams struct {
 	Queue       QueueParams
 	// Accounts 要账号才看得到状态的中间件；Scrape.Middleware 关着时用不到
 	Accounts MiddlewareAccounts
+	// InMemory 生成的配置只留在内存里，密码直接写在里面。写成文件的不给，配置里只写从哪里读
+	InMemory bool
 }
 
 // ScrapeParams 主动去抓的几样，各自可以不抓。
@@ -34,8 +36,9 @@ type ClickHouseParams struct {
 	Address  string // 主机:端口（原生协议）
 	Database string
 	// Username 要登录的 ClickHouse 才写；空的就是不带账号。
-	// 密码不在参数里：配置里只写「从环境变量 CLICKHOUSE_PASSWORD 读」，采集器启动时自己读，不落在文件里
 	Username string
+	// Password 只有 InMemory 时给。写成文件的配置里写的是「从环境变量 CLICKHOUSE_PASSWORD 读」，采集器启动时自己读，密码不落在文件里
+	Password string
 	// Retention 链路、日志、指标各留多久。写进建表语句，过期的由 ClickHouse 自己删；表建好之后再改这里不起作用
 	Retention time.Duration
 }
@@ -63,6 +66,9 @@ func (p StationParams) Validate() error {
 	}
 	if p.ClickHouse.Retention < minRetention {
 		found.add("保留时长 %s 太短，至少 %s", p.ClickHouse.Retention, minRetention)
+	}
+	if !p.InMemory && (p.ClickHouse.Password != "" || len(usable(p.Accounts.List)) > 0 && p.Accounts.Dir == "") {
+		found.add("配置要写成文件，密码不能写在里面")
 	}
 	found.check(p.Memory.check())
 	if p.Queue.Size <= 0 || p.Queue.Consumers <= 0 {

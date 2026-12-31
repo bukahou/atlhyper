@@ -1,5 +1,5 @@
-// Package embedded 编在程序里的采集器：官方的库，用到的部件，与怎么用一份在内存里的配置把它跑起来。
-package embedded
+// Package embeddedcollector 把官方采集器的库当成程序的一部分跑：配置从内存里给，不写成文件。编进哪些部件由用它的程序自己说。
+package embeddedcollector
 
 import (
 	"context"
@@ -22,13 +22,20 @@ const (
 	StopByCaller                  // 只在 Run 的 ctx 取消时停：一个进程里有几个，由外面统一管
 )
 
+// Program 编了采集器的那个程序
+type Program struct {
+	Command     string
+	Description string
+	Components  func() (otelcol.Factories, error) // 编进了哪些部件：生成的配置用到哪些就是哪些，别的不编
+}
+
 // NewCollector 按生成好的配置建采集器
-func NewCollector(content []byte, stop StopWhen) (*otelcol.Collector, error) {
+func (p Program) NewCollector(content []byte, stop StopWhen) (*otelcol.Collector, error) {
 	collector, err := otelcol.NewCollector(otelcol.CollectorSettings{
-		Factories:               Components,
+		Factories:               p.Components,
 		DisableGracefulShutdown: stop == StopByCaller,
 		// 版本写采集器的库的：它会写进指标的来源（scope），与用官方程序时一样；我们自己的版本在启动那条日志里
-		BuildInfo:              component.BuildInfo{Command: "atlhyper-agent", Description: "AtlHyper Agent", Version: LibraryVersion()},
+		BuildInfo:              component.BuildInfo{Command: p.Command, Description: p.Description, Version: LibraryVersion()},
 		ConfigProviderSettings: configFrom(content),
 		// gRPC 的日志设置整个程序只有一份，又不许在用着 gRPC 时改：外面的机器上几块采集器各自起停，后起的那块会在前一块收着数据时去改它。
 		// 不改的话 gRPC 自己把错误写到标准错误，那里就是我们的日志
@@ -41,8 +48,8 @@ func NewCollector(content []byte, stop StopWhen) (*otelcol.Collector, error) {
 }
 
 // Check 按各部件自己的规矩核对配置：有没有编进来、每一项设置认不认得。不真的建
-func Check(ctx context.Context, content []byte) error {
-	factories, err := Components()
+func (p Program) Check(ctx context.Context, content []byte) error {
+	factories, err := p.Components()
 	if err != nil {
 		return err
 	}
@@ -59,7 +66,7 @@ func Check(ctx context.Context, content []byte) error {
 
 func configFrom(content []byte) otelcol.ConfigProviderSettings {
 	return otelcol.ConfigProviderSettings{ResolverSettings: confmap.ResolverSettings{
-		URIs:              []string{inMemoryScheme + ":agent"},
+		URIs:              []string{inMemoryScheme + ":config"},
 		ProviderFactories: []confmap.ProviderFactory{confmap.NewProviderFactory(func(confmap.ProviderSettings) confmap.Provider { return inMemory{content} })},
 	}}
 }

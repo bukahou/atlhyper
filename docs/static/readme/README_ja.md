@@ -476,17 +476,13 @@ kubectl create secret generic atlhyper-middleware -n atlhyper \
 
 それぞれ自分の `--field-manager` を使うので、あとで 2 つ目を足しても 1 つ目は残ります。
 
-3. Station を再起動します。コレクターは起動時にだけアカウントを読みます。2〜3 分でデータが出ます。
-
-```bash
-kubectl rollout restart statefulset/atlhyper-station -n atlhyper
-```
+これで完了です。再起動は不要で、2 分ほどでデータが出ます。ほかのデータは途切れません。あとでアカウントを変えるときも同じです。
 
 - **見えるもの**：どの文も状態を見る権限だけで、テーブルやキーを読む権限はありません。`pg_monitor` と `PROCESS` では実行中の文が見えますが、AtlHyper は収集しません
 - **アカウントの置き場所**：その Secret の中だけです。Station の Pod にマウントされるので、Station に Secret を読む権限は要りません。Master、データベース、API、ログには渡りません
-- **パスワードの変更**：データベース側で変更したら、新しいパスワードで手順 2 と 3 をもう一度行います。Secret の更新を忘れると、それまでデータが出ていたものについて一度だけ通知します
+- **パスワードの変更**：データベース側で変更したら、新しいパスワードで手順 2 をもう一度行います。Secret の更新を忘れると、それまでデータが出ていたものについて一度だけ通知します
 - **書き間違い**：ネームスペースや名前の間違い、仮のパスワードのまま、前後の空白は「ミドルウェア」ページに出ます。間違っていても Station は起動します
-- **やめるとき**：Secret からその項目を消し（すべてやめるなら `kubectl delete secret atlhyper-middleware -n atlhyper`）、Station を再起動してから、データベースで `DROP USER` を実行します（Redis は `ACL DELUSER atlhyper`）。AtlHyper をアンインストールしてもこの Secret は残ります
+- **やめるとき**：Secret からその項目を消し（すべてやめるなら `kubectl delete secret atlhyper-middleware -n atlhyper`）、データベースで `DROP USER` を実行します（Redis は `ACL DELUSER atlhyper`）。AtlHyper をアンインストールしてもこの Secret は残ります
 
 ```bash
 kubectl patch secret atlhyper-middleware -n atlhyper --type=json -p '[
@@ -716,6 +712,7 @@ helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
 | `clickhouse.nodeSelector`、`clickhouse.tolerations`、`clickhouse.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
 | `collector.nodeSelector`、`collector.tolerations`、`collector.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
 | `nodeExporter.*` | `agent.nodeExporter.*` |
+| `collector.image` | `none`：Collector は Station のイメージに入っていて、取得するイメージが 1 つ減ります。v3 より後のバージョンで `station.collector.image` を設定していた場合も消してください。残っているとアップグレードは止まり、理由を表示します |
 | `nodeExporter.image`、`nodeExporter.resources` | `none`：Agent のコンテナは 1 つで、ノードを自分で読み取ります。上限は agent.collector.resources の下に書きます |
 | `nodeExporter.existingService.namespace`、`nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`：Service ではなくアドレスを書きます（[上](#すでにある-node_exporter-を使う)を参照） |
 | `web` とその下のすべて | `none`：Web UI は Master の一部になったので、書く必要はありません |
@@ -853,7 +850,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | 見えること | 確認するところ |
 |------------|----------------|
 | クラスター全体がオフラインと表示される | Station：`station` のログ。Pod がまったく起動しないときは、`describe` に理由が出ます（ボリュームを接続できないなど） |
-| リソースは見えるが、トレース・ログ・メトリクスにデータソース（ClickHouse）に接続できないと表示される | Station の中の ClickHouse。Pod の状態が `Init:3/4` なら ClickHouse が起動中、`Init:CrashLoopBackOff` なら起動できていません。ボリュームがいっぱいになったときなどに起こります。[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください。`Running` で `2/3` のときは `collector` のログを見ます |
+| リソースは見えるが、トレース・ログ・メトリクスにデータソース（ClickHouse）に接続できないと表示される | Station の中の ClickHouse。Pod の状態が `Init:2/3` なら ClickHouse が起動中、`Init:CrashLoopBackOff` なら起動できていません。ボリュームがいっぱいになったときなどに起こります。[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください。`Running` で `2/3` のときは `collector` のログを見ます |
 | Station の Pod が `Init:CrashLoopBackOff` のままで、`check-clickhouse-cpu` のログに AVX2 と出ている | そのノードの CPU が、指定した ClickHouse のイメージには古すぎます。公式イメージは 26.6 から AVX2 が必要ですが、2013 年より前のプロセッサーや小型機の多く（Celeron、Atom）にはありません。既定の 24.8 は AVX2 なしで動きます。AVX2 なしで動く最新の長期サポート版は 26.3 です：`--set station.clickhouse.image=docker.io/clickhouse/clickhouse-server:26.3`。それより新しい版には、こうしたマシン向けの公式イメージはなく、単体でダウンロードするプログラムだけがあります。その間も AtlHyper のほかの部分は動き続けます |
 | あるアプリケーションのトレース・ログ・メトリクスがない | アプリケーションが送っている先のアドレス、次に Station の `collector` のログ |
 | あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19133、19888）を使っています。`agent.ports` で別のポートにしてください（書き方は[もう 1 つインストールする](#同じクラスターにもう-1-つインストールする)を参照）。再起動を繰り返す場合はログを見ます |
@@ -964,7 +961,7 @@ docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   #
 docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 ```
 
-Agent に専用のイメージはなく、Station のイメージに入っているもう 1 つのプログラム（`atlhyper-agent`）です。アップグレードでは、この 1 つのイメージで両方が入れ替わります。Station の Collector が起動する前の設定も、このイメージが生成します（`render-collector-config`）。
+Agent に専用のイメージはなく、Station のイメージに入っているもう 1 つのプログラム（`atlhyper-agent`）です。アップグレードでは、この 1 つのイメージで両方が入れ替わります。Station の Collector もこのイメージに入っていて（`atlhyper-station collect`）、専用のコンテナで動きます。メモリーを使うのは Collector で、止まっても Station は報告を続けます。公式の OpenTelemetry Collector のライブラリから作られ、作るテーブルは公式のものと同じです。
 
 Master のデータベースは 1 つの SQLite ファイルなので、同時に動かせるレプリカは 1 つだけです。Master イメージではデータベースの既定は `/app/data/master.db` です。`/app/data` に永続ボリュームをマウントしてください。マウントしないとコンテナを入れ替えたときにデータが残りません（起動ログに出ます）。
 

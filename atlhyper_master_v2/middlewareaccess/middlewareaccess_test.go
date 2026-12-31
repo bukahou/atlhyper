@@ -35,6 +35,8 @@ func stepsOf(a *model.MiddlewareAccess) string {
 func TestOf_WhichSteps(t *testing.T) {
 	const key = "postgresql.shop.db"
 	all := "create put restart"
+	reloads := *placed
+	reloads.Reloads = true
 	for name, c := range map[string]struct {
 		kind, state string
 		report      middleware.Report
@@ -52,6 +54,8 @@ func TestOf_WhichSteps(t *testing.T) {
 		"清单没有挂那个 Secret":  {middleware.KindPostgreSQL, middleware.StateNeedsAccount, middleware.Report{Collecting: true}, "没有挂 "},
 		"自动采集关着":          {middleware.KindPostgreSQL, middleware.StateNeedsAccount, middleware.Report{Accounts: placed}, "不用给"},
 		"TiDB 没有要给账号的那一说": {middleware.KindTiDB, middleware.StateRefused, middleware.Report{Collecting: true, Accounts: placed}, "不用给"},
+		"采集器自己会重读":        {middleware.KindPostgreSQL, middleware.StateNeedsAccount, middleware.Report{Collecting: true, Accounts: &reloads}, "create put"},
+		"正等第一个数":          {middleware.KindPostgreSQL, middleware.StateAccountPending, middleware.Report{Collecting: true, Accounts: &reloads}, "不用给"},
 	} {
 		if got := stepsOf(Of(lacking(c.kind, c.state, key), &c.report)); got != c.want {
 			t.Errorf("%s：%q，要 %q", name, got, c.want)

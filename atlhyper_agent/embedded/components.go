@@ -1,3 +1,4 @@
+// Package embedded 编在 Agent 里的采集器用到哪些部件
 package embedded
 
 import (
@@ -27,7 +28,11 @@ import (
 	"AtlHyper/atlhyper_agent/embedded/intakelimit"
 	"AtlHyper/atlhyper_agent/nodemetrics"
 	"AtlHyper/atlhyper_agent/podintake"
+	"AtlHyper/common/embeddedcollector"
 )
+
+// Program 给节点与外面的机器跑采集器的就是 Agent 自己
+var Program = embeddedcollector.Program{Command: "atlhyper-agent", Description: "AtlHyper Agent", Components: Components}
 
 // Components 采集器里编进哪些部件：给集群里的节点（collectorconfig）与外面的机器（machineconfig）生成的配置用到哪些就是哪些，别的不编
 func Components() (otelcol.Factories, error) {

@@ -343,7 +343,7 @@ jobs:
       matrix:
         # 外面的机器要跑很久，分几份同时跑，哪一步在哪一份见 tools/realcluster/machine_test.go；挑着跑几步的（steps）不分
         entry: >-
-          ${{ fromJSON((!inputs.real || inputs.real == 'clusters') && '["traefik","ingress-nginx","cilium","machine-1","machine-2","machine-3"]'
+          ${{ fromJSON((!inputs.real || inputs.real == 'clusters') && '["traefik","ingress-nginx","cilium","traefik-old","machine-1","machine-2","machine-3"]'
           || inputs.real == 'machine' && !inputs.steps && '["machine-1","machine-2","machine-3"]' || format('["{0}"]', inputs.real)) }}
     steps:
       - name: Checkout

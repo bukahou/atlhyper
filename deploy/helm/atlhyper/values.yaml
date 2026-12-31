@@ -87,8 +87,6 @@ station:
   retention: 168h
 
   collector:
-    # The contrib distribution: the ClickHouse exporter is not in the core one. Also used by the Agent.
-    image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
     scrape:
       # Requests, errors and latency at the ingress, for SLO. The community ingress-nginx, Traefik and the Cilium Gateway API are recognised by
       # themselves, in any namespace; the ones that are not there cost nothing. ingress-nginx is installed with its metrics off: the page

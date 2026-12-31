@@ -70,7 +70,8 @@ func TestREADME_CommandsMatchChart(t *testing.T) {
 			t.Errorf("%s 的命令与 %s 的不一样", path, readmes[0])
 		}
 		mentioned := valueName.FindAllStringSubmatch(section, -1)
-		old := oldNames(t, path) // 对照表里 v3 的名字，另有测试核对
+		old := oldNames(t, path)              // 对照表里 v3 的名字，另有测试核对
+		old["station.collector.image"] = true // v3 之后有过、又去掉的，同一张表里说明
 		for _, name := range otherCharts {
 			old[name] = true
 		}

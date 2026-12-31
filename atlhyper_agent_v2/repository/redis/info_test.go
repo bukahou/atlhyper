@@ -1,18 +1,25 @@
 package redis
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"io"
 	"net"
 	"reflect"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"AtlHyper/model_v3/middleware"
 )
 
-// answering 每次连上来都原样答 reply 的服务
-func answering(t *testing.T, reply string) string {
+// answering 连上来的每一句都原样答 reply，答完就断；老的不会打招呼的那一种，招呼先答不认识
+func answering(t *testing.T, reply string) string { return serving(t, reply, nil) }
+
+// serving words 收到的每一句
+func serving(t *testing.T, reply string, heard chan<- []string) string {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -25,12 +32,46 @@ func answering(t *testing.T, reply string) string {
 			if err != nil {
 				return
 			}
-			_, _ = io.ReadFull(conn, make([]byte, len(askInfo)))
-			_, _ = io.WriteString(conn, reply)
+			r := bufio.NewReader(conn)
+			for words := readWords(r); words != nil; words = readWords(r) {
+				if heard != nil {
+					heard <- words
+				}
+				if strings.EqualFold(words[0], "hello") && !strings.HasPrefix(reply, "-") && !strings.HasPrefix(reply, "HTTP") {
+					_, _ = io.WriteString(conn, "-ERR unknown command 'HELLO'\r\n")
+					continue
+				}
+				if strings.EqualFold(words[0], "auth") {
+					_, _ = io.WriteString(conn, "+OK\r\n")
+					continue
+				}
+				_, _ = io.WriteString(conn, reply)
+				break
+			}
 			_ = conn.Close()
 		}
 	}()
 	return l.Addr().String()
+}
+
+// readWords 一句话分成几个词，每个词前面写着多长
+func readWords(r *bufio.Reader) (words []string) {
+	number := func() int {
+		line, err := r.ReadString('\n')
+		if err != nil || len(line) < 4 {
+			return 0
+		}
+		n, _ := strconv.Atoi(strings.TrimSpace(line[1:]))
+		return n
+	}
+	for range number() {
+		word := make([]byte, number()+2)
+		if _, err := io.ReadFull(r, word); err != nil {
+			return nil
+		}
+		words = append(words, string(word[:len(word)-2]))
+	}
+	return words
 }
 
 func bulk(text string) string { return fmt.Sprintf("$%d\r\n%s\r\n", len(text), text) }
@@ -71,18 +112,28 @@ func TestAskRedis(t *testing.T) {
 }
 
 // 给了账号的先登录再问；没有写用户名的是默认的那个用户，密码里有空格、换行也不会断成两条
-func TestAskAuth(t *testing.T) {
-	if got := askAuth(&middleware.Account{Password: "a b\r\nc"}); got != "*2\r\n$4\r\nAUTH\r\n$6\r\na b\r\nc\r\n" {
-		t.Errorf("只有密码：%q", got)
+func TestAskRedis_LogsInFirst(t *testing.T) {
+	for username, want := range map[string]string{"": "default", "reader": "reader"} {
+		heard := make(chan []string, 8)
+		account := &middleware.Account{Username: username, Password: "a b\r\nc"}
+		if got := NewInfoRepository().AskRedis(t.Context(), serving(t, bulk("role:master\r\n"), heard), account); got.State != "ok" || !got.Primary {
+			t.Fatalf("密码对：%+v", got)
+		}
+		if hello := <-heard; !slices.Equal(hello, []string{"hello", "2", "auth", want, "a b\r\nc"}) {
+			t.Errorf("打招呼时说的：%q", hello)
+		}
+		login := []string{"auth", "a b\r\nc"}
+		if username != "" {
+			login = []string{"auth", username, "a b\r\nc"}
+		}
+		if got := <-heard; !slices.Equal(got, login) {
+			t.Errorf("不会打招呼的老版本，登录时说的：%q", got)
+		}
+		if got := <-heard; !slices.Equal(got, []string{"info"}) || len(heard) != 0 {
+			t.Errorf("登录之后应当只问一句 INFO：%q，后面还有 %d 句", got, len(heard))
+		}
 	}
-	if got := askAuth(&middleware.Account{Username: "reader", Password: "x"}); got != "*3\r\n$4\r\nAUTH\r\n$6\r\nreader\r\n$1\r\nx\r\n" {
-		t.Errorf("有用户名：%q", got)
-	}
-	account := &middleware.Account{Password: "x"}
-	if got := NewInfoRepository().AskRedis(context.Background(), answering(t, "-WRONGPASS invalid\r\n"), account); got.State != "account_rejected" {
+	if got := NewInfoRepository().AskRedis(t.Context(), answering(t, "-WRONGPASS invalid\r\n"), &middleware.Account{Password: "x"}); got.State != "account_rejected" {
 		t.Errorf("密码不对：%s", got.State)
-	}
-	if got := NewInfoRepository().AskRedis(context.Background(), answering(t, "+OK\r\n$11\r\nrole:master\r\n"), account); got.State != "ok" || !got.Primary {
-		t.Errorf("密码对：%+v", got)
 	}
 }

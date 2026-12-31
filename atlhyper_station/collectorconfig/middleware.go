@@ -29,7 +29,7 @@ type podObserver struct {
 }
 
 // addMiddleware 单独一条管道：改标签、合并的语句只对这几种做
-func addMiddleware(c *config, accounts MiddlewareAccounts) {
+func addMiddleware(c *config, accounts MiddlewareAccounts, exporter string) {
 	templates := map[string]receiverTemplate{
 		"prometheus/tidb": scrapeOwnMetrics(middleware.RoleTiDB,
 			keepMatching(middleware.MetricTiDBQueries+";(Query|StmtExecute)|("+anyOf([]string{
@@ -60,7 +60,7 @@ func addMiddleware(c *config, accounts MiddlewareAccounts) {
 	c.Service.Pipelines["metrics/middleware"] = pipeline{
 		Receivers:  []string{receiverMiddleware},
 		Processors: []string{processorMemory, processorUnwritable, processorMiddleware, processorCombine, processorMiddlewareID, processorResource},
-		Exporters:  []string{exporterClickHouseMetrics},
+		Exporters:  []string{exporter},
 	}
 }
 

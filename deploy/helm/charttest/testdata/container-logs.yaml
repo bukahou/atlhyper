@@ -206,7 +206,8 @@ spec:
 # Source: atlhyper/templates/station/statefulset.yaml
 # 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控
 #
-# 起：生成采集器的配置 → Station → ClickHouse → 采集器（主容器）。Station 在存储前面：存储起不来时 K8s 的状态照样上报，
+# 起：Station → ClickHouse → 采集器（主容器）。采集器是同一个镜像里的另一个子命令，单独一个容器：它吃内存，出了事不把 Station 带下去。
+# Station 在存储前面：存储起不来时 K8s 的状态照样上报，
 # 集群不会从页面上掉线；链路、日志、指标等存储好了自己就有。ClickHouse 的启动探针过了才起采集器，它建表时 ClickHouse 已经能用。
 # 停：主容器先停，再倒着停 sidecar。采集器把手里的数据写完，ClickHouse 才停，Station 最后
 apiVersion: apps/v1
@@ -255,55 +256,6 @@ spec:
       # 几个容器共用这段时间，到时还没停完的一起强制结束
       terminationGracePeriodSeconds: 120
       initContainers:
-        - name: render-collector-config
-          image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
-          imagePullPolicy: IfNotPresent
-          args: [render-collector-config, --output, /conf/collector.yaml]
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-          env:
-            - name: AGENT_CLUSTER_ID
-              value: "shop"
-            - name: AGENT_CLICKHOUSE_ENDPOINT
-              value: clickhouse://127.0.0.1:9000
-            - name: AGENT_CLICKHOUSE_DATABASE
-              value: "atlhyper"
-            - name: STATION_DATA_RETENTION
-              value: "168h"
-            - name: STATION_COLLECTOR_MEMORY_LIMIT_MIB
-              value: "2150"
-            - name: STATION_COLLECTOR_MEMORY_SPIKE_MIB
-              value: "460"
-            # 写入一卡，进来的都排在这里，排满了就让发送方等着、由它重发。1000 批在每秒一万多条链路时够缓半分钟；小集群的内存装不下这么多
-            - name: STATION_COLLECTOR_QUEUE_SIZE
-              value: "1000"
-            - name: STATION_COLLECTOR_QUEUE_CONSUMERS
-              value: "20"
-            # Pod、容器与存储卷的用量由每台节点上的 Agent 采
-            - name: STATION_SCRAPE_KUBELET
-              value: "false"
-            - name: STATION_SCRAPE_INGRESS
-              value: "true"
-            - name: STATION_SCRAPE_CILIUM_ENVOY
-              value: "true"
-            - name: STATION_SCRAPE_CILIUM_DROPS
-              value: "false"
-            - name: STATION_SCRAPE_MIDDLEWARE
-              value: "true"
-            - name: STATION_MIDDLEWARE_ACCOUNTS_DIR
-              value: /middleware-accounts
-            - name: STATION_COLLECTOR_SECRETS_DIR
-              value: /collector-accounts
-          volumeMounts:
-            - { name: collector-config, mountPath: /conf }
-            - { name: middleware-accounts, mountPath: /middleware-accounts, readOnly: true }
-            - { name: collector-accounts, mountPath: /collector-accounts }
-            - { name: no-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
-          resources:
-            requests: { cpu: 10m, memory: 32Mi }
-            limits: { memory: 128Mi }
         - name: station
           image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
@@ -336,7 +288,7 @@ spec:
             # 各台节点上的 Agent 收哪些命名空间的容器日志：环境体检据此分清是没有设、还是设了没收到。一个都没设写 -（空的变量等于没有告诉它）
             - name: AGENT_CONTAINER_LOG_NAMESPACES
               value: "shop,billing"
-            # 与生成采集器配置的那一步同一份：没收到数据时分得清是没有开、还是开了没抓到
+            # 与采集器同一份：没收到数据时分得清是没有开、还是开了没抓到
             - name: STATION_SCRAPE_INGRESS
               value: "true"
             - name: STATION_SCRAPE_CILIUM_ENVOY
@@ -347,6 +299,9 @@ spec:
               value: "true"
             - name: STATION_MIDDLEWARE_ACCOUNTS_DIR
               value: /middleware-accounts
+            # 采集器自己会重读那些账号：换了不用重启，页面上就不写那一步
+            - name: STATION_COLLECTOR_RELOADS_ACCOUNTS
+              value: "true"
             # 各台节点上的 Agent 会送节点指标来：5 分钟还一次都没收到，就说是送不到，不当成没有装
             - name: AGENT_NODE_AGENTS_INSTALLED
               value: "true"
@@ -433,8 +388,9 @@ spec:
               memory: 2Gi
       containers:
         - name: collector
-          image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
-          args: [--config=/conf/collector.yaml]
+          image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          args: [collect]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -443,13 +399,42 @@ spec:
             - { name: otlp-grpc, containerPort: 4317 }
             - { name: otlp-http, containerPort: 4318 }
           env:
+            - name: AGENT_CLUSTER_ID
+              value: "shop"
+            - name: AGENT_CLICKHOUSE_ENDPOINT
+              value: clickhouse://127.0.0.1:9000
+            - name: AGENT_CLICKHOUSE_DATABASE
+              value: "atlhyper"
+            - name: STATION_DATA_RETENTION
+              value: "168h"
+            - name: STATION_COLLECTOR_MEMORY_LIMIT_MIB
+              value: "2150"
+            - name: STATION_COLLECTOR_MEMORY_SPIKE_MIB
+              value: "460"
+            # 写入一卡，进来的都排在这里，排满了就让发送方等着、由它重发。1000 批在每秒一万多条链路时够缓半分钟；小集群的内存装不下这么多
+            - name: STATION_COLLECTOR_QUEUE_SIZE
+              value: "1000"
+            - name: STATION_COLLECTOR_QUEUE_CONSUMERS
+              value: "20"
+            # Pod、容器与存储卷的用量由每台节点上的 Agent 采
+            - name: STATION_SCRAPE_KUBELET
+              value: "false"
+            - name: STATION_SCRAPE_INGRESS
+              value: "true"
+            - name: STATION_SCRAPE_CILIUM_ENVOY
+              value: "true"
+            - name: STATION_SCRAPE_CILIUM_DROPS
+              value: "false"
+            - name: STATION_SCRAPE_MIDDLEWARE
+              value: "true"
+            - name: STATION_MIDDLEWARE_ACCOUNTS_DIR
+              value: /middleware-accounts
             - name: GOMEMLIMIT
               value: 2764MiB
             - name: GOMAXPROCS
               valueFrom: { resourceFieldRef: { resource: limits.cpu } }
           volumeMounts:
-            - { name: collector-config, mountPath: /conf, readOnly: true }
-            - { name: collector-accounts, mountPath: /collector-accounts, readOnly: true }
+            - { name: middleware-accounts, mountPath: /middleware-accounts, readOnly: true }
           # 13133 答应了就是各部分都起来了，表也建好了
           startupProbe:
             httpGet: { path: /, port: 13133 }
@@ -469,14 +454,9 @@ spec:
               cpu: 200m
               memory: 512Mi
       volumes:
-        - name: collector-config
-          emptyDir: {}
         # 中间件的只读账号，由用户自己建、一套几项（怎么写见 README）；没有建也照样起
         - name: middleware-accounts
           secret: { secretName: atlhyper-middleware, optional: true }
-        # 起来时抄给采集器的那一份，只在内存里：Secret 之后改了、删了，采集器单独重启一次照样起得来
-        - name: collector-accounts
-          emptyDir: { medium: Memory, sizeLimit: 1Mi }
         # 占住放账号凭据的目录，K8s 就不再往里挂：不访问 K8s 接口的容器拿不到 Station 的权限
         - name: no-token
           emptyDir: {}

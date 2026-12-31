@@ -98,7 +98,14 @@ func evaluated(t *testing.T, value string) string {
 	return out.String()
 }
 
+// 配置写成文件时密码从另抄的文件读，留在内存里时就写在配置里：到了接收器那里都与用户写的一样
 func TestMiddlewareAccounts_ArriveAsWritten(t *testing.T) {
+	for _, inMemory := range []bool{false, true} {
+		t.Run(map[bool]string{false: "写成文件", true: "留在内存里"}[inMemory], func(t *testing.T) { testAccountsArrive(t, inMemory) })
+	}
+}
+
+func testAccountsArrive(t *testing.T, inMemory bool) {
 	for _, password := range oddPasswords {
 		accounts, _ := middleware.ParseAccounts(map[string]string{
 			"postgresql.shop.db.username": "atlhyper", "postgresql.shop.db.password": password,
@@ -112,8 +119,14 @@ func TestMiddlewareAccounts_ArriveAsWritten(t *testing.T) {
 		}
 		p := sampleParams()
 		p.Scrape.Middleware = true
-		p.Accounts = MiddlewareAccounts{Dir: dir, List: accounts}
-		rendered, err := Render(p)
+		if p.InMemory, p.Accounts.List = inMemory, accounts; !inMemory {
+			p.Accounts.Dir = dir
+		}
+		var params Params = p
+		if inMemory {
+			params = MiddlewareParams{p}
+		}
+		rendered, err := Render(params)
 		if err != nil {
 			t.Fatal(err)
 		}

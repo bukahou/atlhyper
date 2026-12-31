@@ -100,7 +100,7 @@ func TestSize_Small(t *testing.T) {
 		t.Errorf("采集器的 GOMEMLIMIT = %q", got)
 	}
 	env := map[string]string{}
-	for _, e := range append(containerOf(t, ms, "station", "render-collector-config").Env, containerOf(t, ms, "station", "station").Env...) {
+	for _, e := range append(containerOf(t, ms, "station", "collector").Env, containerOf(t, ms, "station", "station").Env...) {
 		env[e.Name] = e.Value
 	}
 	for name, want := range map[string]string{"STATION_COLLECTOR_MEMORY_LIMIT_MIB": "358", "STATION_COLLECTOR_QUEUE_SIZE": "200", "AGENT_CLICKHOUSE_QUERY_MEMORY_MIB": "768"} {

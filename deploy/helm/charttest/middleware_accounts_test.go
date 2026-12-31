@@ -3,8 +3,6 @@ package charttest
 import (
 	"testing"
 
-	corev1 "k8s.io/api/core/v1"
-
 	"AtlHyper/model_v3/middleware"
 )
 
@@ -17,21 +15,16 @@ func TestStation_MiddlewareAccounts(t *testing.T) {
 			if v.Secret == nil || v.Secret.SecretName != middleware.AccountsSecret || v.Secret.Optional == nil || !*v.Secret.Optional {
 				t.Errorf("账号挂的是 %+v，应当是可有可无的 %s", v.VolumeSource, middleware.AccountsSecret)
 			}
-		case "collector-accounts":
-			if v.EmptyDir == nil || v.EmptyDir.Medium != corev1.StorageMediumMemory {
-				t.Error("抄给采集器的那一份要只在内存里，不写到盘上")
-			}
 		}
 	}
 	want := map[string]map[string]bool{ // 容器 → 卷 → 只读
-		"render-collector-config": {"middleware-accounts": true, "collector-accounts": false},
-		"station":                 {"middleware-accounts": true},
-		"collector":               {"collector-accounts": true},
+		"station":   {"middleware-accounts": true},
+		"collector": {"middleware-accounts": true},
 	}
 	for _, c := range append(spec.InitContainers, spec.Containers...) {
 		paths, dirs := map[string]string{}, map[string]string{}
 		for _, m := range c.VolumeMounts {
-			if m.Name != "middleware-accounts" && m.Name != "collector-accounts" {
+			if m.Name != "middleware-accounts" {
 				continue
 			}
 			if readOnly, ok := want[c.Name][m.Name]; !ok || readOnly != m.ReadOnly {
@@ -45,9 +38,6 @@ func TestStation_MiddlewareAccounts(t *testing.T) {
 		}
 		if dirs["STATION_MIDDLEWARE_ACCOUNTS_DIR"] != paths["middleware-accounts"] {
 			t.Errorf("%s 去 %q 读账号，挂在 %q", c.Name, dirs["STATION_MIDDLEWARE_ACCOUNTS_DIR"], paths["middleware-accounts"])
-		}
-		if c.Name == "render-collector-config" && dirs["STATION_COLLECTOR_SECRETS_DIR"] != paths["collector-accounts"] {
-			t.Errorf("账号抄到 %q，挂在 %q", dirs["STATION_COLLECTOR_SECRETS_DIR"], paths["collector-accounts"])
 		}
 	}
 	for name, left := range want {

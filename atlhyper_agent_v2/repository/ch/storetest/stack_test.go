@@ -3,6 +3,7 @@
 package storetest
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -21,7 +23,7 @@ import (
 	"AtlHyper/atlhyper_station/collectorconfig"
 )
 
-// 几个镜像的版本：ClickHouse 由流水线给（安装包默认的与准备换成的各一次），采集器的取安装包里写着的
+// 几个镜像的版本：ClickHouse 由流水线给（安装包默认的与准备换成的各一次）
 var (
 	clickhouseImage = flag.String("clickhouse", "", "ClickHouse 的镜像；不给用安装包里写着的")
 	chartValues     = flag.String("values", "../../../../deploy/helm/atlhyper/values.yaml", "安装包的默认设置")
@@ -35,7 +37,7 @@ const (
 // images 安装包里写着的几个镜像
 type images struct {
 	Station struct {
-		Collector, ClickHouse struct{ Image string }
+		ClickHouse struct{ Image string }
 	}
 }
 
@@ -52,7 +54,7 @@ func chartImages(t testing.TB) images {
 	if *clickhouseImage != "" {
 		out.Station.ClickHouse.Image = *clickhouseImage
 	}
-	if out.Station.Collector.Image == "" || out.Station.ClickHouse.Image == "" {
+	if out.Station.ClickHouse.Image == "" {
 		t.Fatalf("安装包里没有读出镜像：%+v", out)
 	}
 	return out
@@ -97,28 +99,15 @@ func answers(url string) func() bool {
 	}
 }
 
-// startStack 起 ClickHouse、Station 的采集器与机器上的 Agent，回一个连着库的客户端。
+// startStack 起 ClickHouse、Station 的采集器与机器上的 Agent，回一个连着库的客户端与那个采集器。
 // 库里的表由采集器自己建；targets 是假的入口，任务名 → 地址
-func startStack(t testing.TB, targets map[string]string) sdk.ClickHouseStore {
+func startStack(t testing.TB, targets map[string]string) (sdk.ClickHouseStore, *embeddedProcess) {
 	t.Helper()
 	image := chartImages(t)
 	// 默认用户没有密码、只许本机连，与 Station 的 Pod 里一样
 	runContainer(t, "clickhouse", image.Station.ClickHouse.Image)
 	waitFor(t, "ClickHouse 没有起来", 90*time.Second, answers("http://127.0.0.1:8123/ping"))
-
-	dir := t.TempDir()
-	if err := os.Chmod(dir, 0o755); err != nil { // 采集器的容器不是这个用户
-		t.Fatal(err)
-	}
-	station := collectorconfig.StationParams{
-		ClusterName: clusterName,
-		ClickHouse:  collectorconfig.ClickHouseParams{Address: "127.0.0.1:9000", Database: "atlhyper", Retention: 168 * time.Hour},
-		Scrape:      collectorconfig.ScrapeParams{Ingress: true, CiliumEnvoy: true},
-		Memory:      collectorconfig.MemoryParams{LimitMiB: 700, SpikeLimitMiB: 150},
-		Queue:       collectorconfig.QueueParams{Size: 200, Consumers: 4},
-	}
-	startCollector(t, dir, "station", image.Station.Collector.Image, withoutCluster(t, station, targets))
-	waitFor(t, "Station 的采集器没有起来", 90*time.Second, answers("http://127.0.0.1:13133/"))
+	collector := startEmbedded(t, withoutCluster(t, stationParams("atlhyper"), targets))
 
 	startAgent(t, stationURL)
 
@@ -127,16 +116,99 @@ func startStack(t testing.TB, targets map[string]string) sdk.ClickHouseStore {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	return client
+	return client, collector
 }
 
-func startCollector(t testing.TB, dir, name, image string, config []byte) {
+func stationParams(database string) collectorconfig.StationParams {
+	return collectorconfig.StationParams{
+		ClusterName: clusterName,
+		ClickHouse:  collectorconfig.ClickHouseParams{Address: "127.0.0.1:9000", Database: database, Retention: 168 * time.Hour},
+		Scrape:      collectorconfig.ScrapeParams{Ingress: true, CiliumEnvoy: true},
+		Memory:      collectorconfig.MemoryParams{LimitMiB: 700, SpikeLimitMiB: 150},
+		Queue:       collectorconfig.QueueParams{Size: 200, Consumers: 4},
+	}
+}
+
+func waitCollector(t testing.TB) {
 	t.Helper()
-	path := filepath.Join(dir, name+".yaml")
+	waitFor(t, "Station 的采集器没有起来", 90*time.Second, answers("http://127.0.0.1:13133/"))
+}
+
+// embeddedProcess 编在 Station 里的那一个采集器，在这台机器上跑成一个进程
+type embeddedProcess struct {
+	program, config string
+	running         *exec.Cmd
+	said            bytes.Buffer
+}
+
+func (p *embeddedProcess) start(t testing.TB) {
+	t.Helper()
+	p.running = exec.Command(p.program, p.config)
+	p.running.Stdout, p.running.Stderr = &p.said, &p.said
+	if err := p.running.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitCollector(t)
+}
+
+// stop 与 K8s 停容器一样：先叫它停，一分钟还没停完就强制结束
+func (p *embeddedProcess) stop(t testing.TB) {
+	t.Helper()
+	if p.running == nil {
+		return
+	}
+	_ = p.running.Process.Signal(syscall.SIGTERM)
+	force := time.AfterFunc(time.Minute, func() { _ = p.running.Process.Kill() })
+	defer force.Stop()
+	if err := p.running.Wait(); err != nil {
+		t.Errorf("采集器没有好好停下：%v", err)
+	}
+	p.running = nil
+}
+
+// startEmbedded 编出来、跑到测试结束
+func startEmbedded(t testing.TB, config []byte) *embeddedProcess {
+	t.Helper()
+	dir := t.TempDir()
+	p := &embeddedProcess{program: filepath.Join(dir, "collect"), config: filepath.Join(dir, "collector.yaml")}
+	if err := os.WriteFile(p.config, config, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("go", "build", "-tags", "remove_all_sd,enable_kubernetes_sd", "-o", p.program, "./testdata/collectfile").CombinedOutput(); err != nil {
+		t.Fatalf("编采集器：%v\n%s", err, out)
+	}
+	t.Cleanup(func() {
+		p.stop(t)
+		if t.Failed() {
+			t.Logf("采集器最后说的：\n%s", p.said.Bytes()[max(0, p.said.Len()-8000):])
+		}
+	})
+	p.start(t)
+	return p
+}
+
+// officialCollector 官方采集器的镜像，与编进来的库同一版
+func officialCollector(t testing.TB) string {
+	t.Helper()
+	out, err := exec.Command("go", "list", "-m", "-f", "{{.Version}}", "go.opentelemetry.io/collector/otelcol").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "docker.io/otel/opentelemetry-collector-contrib:" + strings.TrimPrefix(strings.TrimSpace(string(out)), "v")
+}
+
+func startOfficial(t testing.TB, name string, config []byte) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o755); err != nil { // 采集器的容器不是这个用户
+		t.Fatal(err)
+	}
+	t.Helper()
+	path := filepath.Join(dir, "collector.yaml")
 	if err := os.WriteFile(path, config, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runContainer(t, name+"-collector", "-v", path+":/conf/collector.yaml:ro", image, "--config=/conf/collector.yaml")
+	runContainer(t, name+"-collector", "-v", path+":/conf/collector.yaml:ro", officialCollector(t), "--config=/conf/collector.yaml")
 }
 
 // withoutCluster 生成出来的配置里只改与 K8s 有关的两处：去掉按 Pod 补信息的那一步（没有 K8s 可问，数据自己带着），

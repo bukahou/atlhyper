@@ -11,13 +11,13 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_agent/embedded"
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_agent/namedfiles"
 	"AtlHyper/atlhyper_agent/nodemetrics"
 	"AtlHyper/atlhyper_agent/reinstall"
 	"AtlHyper/atlhyper_agent/sight"
 	"AtlHyper/common/buildinfo"
+	"AtlHyper/common/embeddedcollector"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/machine"
 )
@@ -82,7 +82,7 @@ func run(ctx context.Context, s Settings, on system, view sight.View) error {
 	go keepLogSmall(ctx, s.LogFile)
 	stuck := func(err error) { cancel(err) }
 	a.machine, a.dockerPart, a.apps = newPart("machine", stuck), newPart("docker", stuck), newPart("apps", stuck)
-	log.Info("Agent 启动", "version", buildinfo.Version(), "collector", embedded.LibraryVersion(), "master", s.Master)
+	log.Info("Agent 启动", "version", buildinfo.Version(), "collector", embeddedcollector.LibraryVersion(), "master", s.Master)
 
 	if !on.ownOnly {
 		if err := a.docker.serve(ctx); err != nil {

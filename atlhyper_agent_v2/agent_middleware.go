@@ -20,5 +20,5 @@ func watchMiddleware(client sdk.ClickHouseClient, scraping bool, accounts middle
 }
 
 func middlewareAccounts(cfg *config.AppConfig) middlewaresvc.AccountsAt {
-	return middlewaresvc.AccountsAt{Dir: cfg.ClickHouse.MiddlewareAccountsDir, Namespace: selfresource.K8sNamespaceOr(cfg.Agent.PodNamespace), PodName: cfg.Agent.PodName}
+	return middlewaresvc.AccountsAt{Dir: cfg.ClickHouse.MiddlewareAccountsDir, Reloads: cfg.ClickHouse.CollectorReloadsAccounts, Namespace: selfresource.K8sNamespaceOr(cfg.Agent.PodNamespace), PodName: cfg.Agent.PodName}
 }

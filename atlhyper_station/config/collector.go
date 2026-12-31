@@ -26,7 +26,7 @@ type collectorEnv struct {
 	QueueSize      int           `env:"STATION_COLLECTOR_QUEUE_SIZE,required,notEmpty"`       // 等着写进 ClickHouse 的最多排多少批（一批 512 条，指标 2048 个点），满了就挡住发送方
 	QueueConsumers int           `env:"STATION_COLLECTOR_QUEUE_CONSUMERS,required,notEmpty"`  // 同时写的有几路
 
-	// ClickHouse 要登录时写账号；密码由采集器自己从环境变量 CLICKHOUSE_PASSWORD 读，生成配置时用不到
+	// ClickHouse 要登录时写账号；密码由采集器从环境变量 CLICKHOUSE_PASSWORD 读（见 ClickHousePassword），写成文件的配置里没有
 	ClickHouseUsername string `env:"STATION_CLICKHOUSE_USERNAME"`
 
 	// 主动去抓的几样，false = 不抓。入口认得出的几种都抓，集群里没有的那几种不占资源；ScrapeCiliumEnvoy 只管其中 Cilium 的那一种
@@ -78,7 +78,10 @@ func nativeAddress(endpoint string) (string, error) {
 	return u.Host, nil
 }
 
-// MiddlewareAccountDirs 中间件的只读账号从哪读（用户的 Secret 挂在那里）、抄到哪给采集器。
+// ClickHousePassword 要登录的 ClickHouse 的密码
+func ClickHousePassword() string { return os.Getenv("CLICKHOUSE_PASSWORD") }
+
+// MiddlewareAccountDirs 中间件的只读账号从哪读（用户的 Secret 挂在那里）、抄到哪给采集器（只有配置写成文件的那条路要抄）。
 // 都可以没有：清单没有换过的，照旧只收不要账号的
 func MiddlewareAccountDirs() (from, to string) {
 	return os.Getenv("STATION_MIDDLEWARE_ACCOUNTS_DIR"), os.Getenv("STATION_COLLECTOR_SECRETS_DIR")

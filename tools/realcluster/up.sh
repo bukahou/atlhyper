@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# up.sh <traefik|ingress-nginx|cilium|machine|machine-<第几份>> <镜像目录>
+# up.sh <traefik|ingress-nginx|cilium|machine|machine-<第几份>|<入口>-old> <镜像目录>
 #
 # 在这台机器上起一个 k3s，装上这一种入口、几个小应用和仓里的 AtlHyper（size=small）；machine 只装 AtlHyper，留给「外面的机器」那一份测试。只在流水线的机器上用：要 root，会改网络。
 # 镜像目录里是 docker save 出来的三个：atlhyper-controller、atlhyper-station、shop，标签都是 ci（仓库写 example.test）。
@@ -7,6 +7,7 @@
 set -euo pipefail
 
 entry=${1%-[0-9]} # 「外面的机器」分几份跑，每一份起的集群一样
+entry=${entry%-old} # Station 照以前的清单装，见最后一步
 images=$2
 here=$(cd "$(dirname "$0")" && pwd)
 chart=$here/../../deploy/helm/atlhyper
@@ -91,9 +92,7 @@ kubectl wait node --all --for=condition=Ready --timeout=180s
 
 install_shop() {
   step "应用"
-  collector=$(sed -n 's|^ *image: \(.*opentelemetry-collector-contrib:.*\)$|\1|p' "$chart/values.yaml" | head -1)
-  kubectl apply --filename "$here/manifests/shop.yaml" --filename "$here/manifests/middleware.yaml"
-  sed "s|COLLECTOR_IMAGE|$collector|" "$here/manifests/relay.yaml" | kubectl apply --filename -
+  kubectl apply --filename "$here/manifests/shop.yaml" --filename "$here/manifests/middleware.yaml" --filename "$here/manifests/relay.yaml"
   wait_for 60 kubectl apply --filename "$here/manifests/entry-$entry.yaml"
 
   step "*.shop.test 在集群里解析到入口"
@@ -132,5 +131,11 @@ helm install atlhyper "$chart" --namespace atlhyper --create-namespace --wait --
   --set clusterId="real-$entry" --set size=small \
   --set image.registry=example.test --set image.repository=atlhyper --set image.tag=ci \
   $([ "$entry" = machine ] || echo --set agent.containerLogs.namespaces='{shop}')
+if [[ $1 == *-old ]]; then
+  step "Station 换成以前的清单：官方采集器的镜像，配置先写成文件"
+  official=$(sed -n 's|^ *image: \(.*opentelemetry-collector-contrib:.*\)$|\1|p' "$here/manifests/relay.yaml")
+  kubectl --namespace atlhyper get statefulset atlhyper-station --output json | jq --arg official "$official" --from-file "$here/manifests/station-before.jq" | kubectl replace --filename -
+  kubectl --namespace atlhyper rollout status statefulset atlhyper-station --timeout=10m
+fi
 kubectl get pod --all-namespaces --output wide
 step "好了"

@@ -1,8 +1,7 @@
-// Package redis 向 Redis 要一遍 INFO。只读。用户给了账号就带着，没有给的只说要密码，⛔ 不猜、不去找别人的；⛔ 回答里不带密码。
+// Package redis 向 Redis 要一遍 INFO。只读。用户给了账号就带着，没有给的只说要密码，⛔ 不猜、不去找别人的；⛔ 回答、日志里不带密码。
 package redis
 
 import (
-	"bufio"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -10,100 +9,107 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	"github.com/redis/go-redis/v9"
+	"github.com/redis/go-redis/v9/logging"
+	"github.com/redis/go-redis/v9/maintnotifications"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/model_v3/middleware"
 )
 
-const (
-	askTimeout = 3 * time.Second
-	// maxReply 正常几 KB；答的多半不是 Redis 时不往下读
-	maxReply = 1 << 20
-	// askInfo 默认的几段就够，哨兵的也在里面
-	askInfo = "*1\r\n$4\r\nINFO\r\n"
-)
+const askTimeout = 3 * time.Second
 
 type infoRepository struct{}
 
 // NewInfoRepository 创建问 Redis 的仓库
-func NewInfoRepository() repository.RedisInfoRepository { return infoRepository{} }
+func NewInfoRepository() repository.RedisInfoRepository {
+	logging.Disable() // 客户端自己的日志不要：没有问成是哪一种，由页面说
+	return infoRepository{}
+}
 
 // AskRedis 见 repository.RedisInfoRepository
 func (infoRepository) AskRedis(ctx context.Context, address string, account *middleware.Account) middleware.RedisAnswer {
 	ctx, cancel := context.WithTimeout(ctx, askTimeout)
 	defer cancel()
-	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
-	if err != nil {
-		return middleware.RedisAnswer{State: middleware.StateUnreachable}
+	var reached, loggedIn atomic.Bool
+	refusals := &firstRefusal{}
+	options := &redis.Options{
+		Addr: address, Protocol: 2, PoolSize: 1, ContextTimeoutEnabled: true,
+		MaxRetries: -1, DialerRetries: 1, // 一分钟问一遍，不用再试
+		DisableIdentity:          true, // 只读账号只许 INFO，别的一句都不多说
+		MaintNotificationsConfig: &maintnotifications.Config{Mode: maintnotifications.ModeDisabled},
+		OnConnect:                func(context.Context, *redis.Conn) error { loggedIn.Store(true); return nil },
 	}
-	defer conn.Close()
-	deadline, _ := ctx.Deadline()
-	if err := conn.SetDeadline(deadline); err != nil {
-		return middleware.RedisAnswer{State: middleware.StateUnreachable}
-	}
-	question := askInfo
 	if account != nil {
-		if account.TLS { // 按 Pod 的地址连，证书上写的是名字，对不上：只加密，不核对是谁
-			conn = tls.Client(conn, &tls.Config{InsecureSkipVerify: true})
-		}
-		question = askAuth(account) + askInfo
+		options.Username, options.Password = account.Username, string(account.Password)
 	}
-	if _, err := io.WriteString(conn, question); err != nil {
+	options.Dialer = func(ctx context.Context, network, address string) (net.Conn, error) {
+		conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
+		if err != nil {
+			return nil, err
+		}
+		reached.Store(true)
+		if account != nil && account.TLS { // 按 Pod 的地址连，证书上写的是名字，对不上：只加密，不核对是谁
+			return tls.Client(conn, &tls.Config{InsecureSkipVerify: true}), nil
+		}
+		return conn, nil
+	}
+	client := redis.NewClient(options)
+	defer client.Close()
+	client.AddHook(refusals)
+	text, err := client.Info(ctx).Result()
+	switch {
+	case err == nil:
+		return parseInfo(text)
+	case !reached.Load():
 		return middleware.RedisAnswer{State: middleware.StateUnreachable}
 	}
-	replies := bufio.NewReader(io.LimitReader(conn, maxReply))
-	if account != nil {
-		if line, err := replies.ReadString('\n'); err != nil {
-			return middleware.RedisAnswer{State: middleware.StateUnreachable}
-		} else if !strings.HasPrefix(line, "+") { // 密码不对；它没有设密码时给了密码也这样答
-			return middleware.RedisAnswer{State: middleware.StateAccountRejected}
-		}
-	}
-	text, state := readReply(replies)
-	if state != middleware.StateOK {
-		return middleware.RedisAnswer{State: state}
-	}
-	return parseInfo(text)
+	return middleware.RedisAnswer{State: why(err, refusals.said, account != nil && !loggedIn.Load())}
 }
 
-// askAuth 没有写用户名的是默认的那个用户
-func askAuth(a *middleware.Account) string {
-	words := []string{"AUTH", a.Username, string(a.Password)}
-	if a.Username == "" {
-		words = []string{"AUTH", string(a.Password)}
+// why 没有问成是哪一种。拒绝时第一个词是协议里定好的代号（NOAUTH、NOPERM、DENIED）；said 是它最先明着不答应的那一句
+func why(err, said error, loggingIn bool) string {
+	refused := redis.Error(nil)
+	if !errors.As(err, &refused) && said != nil { // 先说了不答应，接着就断了
+		err = said
 	}
-	var out strings.Builder
-	out.WriteString("*" + strconv.Itoa(len(words)) + "\r\n")
-	for _, word := range words {
-		out.WriteString("$" + strconv.Itoa(len(word)) + "\r\n" + word + "\r\n")
+	if errors.As(err, &refused) {
+		code, _, _ := strings.Cut(refused.Error(), " ")
+		switch {
+		case loggingIn: // 密码不对；它没有设密码时给了密码也这样答
+			return middleware.StateAccountRejected
+		case code == "NOAUTH":
+			return middleware.StateNeedsPassword
+		}
+		return middleware.StateRefused
 	}
-	return out.String()
+	timeout := net.Error(nil)
+	if errors.As(err, &timeout) && timeout.Timeout() || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.Is(err, io.ErrUnexpectedEOF) || loggingIn {
+		return middleware.StateUnreachable // 连上了却一直不答，答到一半断了
+	}
+	return middleware.StateRefused // 答的不是 Redis 的话：那个端口要 TLS，或根本不是它
 }
 
-// readReply 一个应答。拒绝时第一个词是协议里定好的代号（NOAUTH、NOPERM、DENIED）
-func readReply(r *bufio.Reader) (text, state string) {
-	line, err := r.ReadString('\n')
-	if timeout := net.Error(nil); errors.As(err, &timeout) && timeout.Timeout() {
-		return "", middleware.StateUnreachable // 连上了却一直不答
-	}
-	line = strings.TrimRight(line, "\r\n")
-	if code, isError := strings.CutPrefix(line, "-"); isError {
-		if code, _, _ = strings.Cut(code, " "); code == "NOAUTH" {
-			return "", middleware.StateNeedsPassword
+// firstRefusal 客户端连上之后先打招呼，招呼被拒绝时不说、接着问；受保护的 Redis 只说一句就断，那一句要自己记下来
+type firstRefusal struct{ said error }
+
+func (f *firstRefusal) DialHook(next redis.DialHook) redis.DialHook { return next }
+
+func (f *firstRefusal) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		err := next(ctx, cmd)
+		if refused := redis.Error(nil); f.said == nil && errors.As(err, &refused) && !strings.HasPrefix(refused.Error(), "ERR ") { // ERR 是不会打招呼的老版本，不算
+			f.said = err
 		}
-		return "", middleware.StateRefused
+		return err
 	}
-	size, isBulk := strings.CutPrefix(line, "$")
-	n, err := strconv.Atoi(size)
-	if !isBulk || err != nil || n < 0 || n > maxReply {
-		return "", middleware.StateRefused // 答的不是 Redis 的话：那个端口要 TLS，或根本不是它
-	}
-	body := make([]byte, n)
-	if _, err := io.ReadFull(r, body); err != nil {
-		return "", middleware.StateUnreachable
-	}
-	return string(body), middleware.StateOK
+}
+
+func (f *firstRefusal) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return next
 }
 
 func parseInfo(text string) middleware.RedisAnswer {
