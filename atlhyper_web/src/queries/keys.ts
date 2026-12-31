@@ -219,7 +219,7 @@ export const environmentKeys = {
 
 export const sloKeys = {
   all: ["slo"] as const,
-  /** window 是 SLO 的预聚合窗口（1h / 6h / 24h / 3d / 7d），不是任意时间范围 */
+  /** window 是 SLO 的统计窗口（1h / 6h / 24h / 3d / 7d / 30d / 90d），不是任意时间范围 */
   /** 按顶栏的时间范围取（后端选窗口） */
   domainsForRange: (clusterId: string, range: TimeRangeParams) => ["slo", "domains-range", { clusterId, ...range }] as const,
   domainHistory: (clusterId: string, host: string, window: string) =>

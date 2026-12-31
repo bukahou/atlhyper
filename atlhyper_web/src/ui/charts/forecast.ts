@@ -70,7 +70,7 @@ export function forecastGeometry(history: ForecastDay[], projection: ForecastPro
   const hist = history.filter((p) => Number.isFinite(p.value) && Number.isFinite(ms(p.day)));
   const proj = projection.filter((p) => Number.isFinite(p.value) && Number.isFinite(ms(p.day)));
   if (hist.length === 0 || hist.length + proj.length < 2 || width <= CHART_PAD.left + CHART_PAD.right) return null;
-  const old = earlier.filter((p) => Number.isFinite(p.value) && ms(p.day) < ms(hist[0].day));
+  const old = earlier.filter((p) => Number.isFinite(p.value));
   const plot = { left: CHART_PAD.left - 20, right: width - CHART_PAD.right - 6, top: CHART_PAD.top + 10, bottom: height - CHART_PAD.bottom };
   const firstDay = (old[0] ?? hist[0]).day;
   const t0 = ms(firstDay);
