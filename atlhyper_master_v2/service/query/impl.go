@@ -25,6 +25,7 @@
 //	ConformanceQuery      conformance.go
 //	MachineQuery          machines.go
 //	HomeQuery             home.go
+//	MiddlewareQuery       middleware.go
 package query
 
 import (
@@ -62,6 +63,7 @@ type QueryService struct {
 	*ConformanceQuery
 	*MachineQuery
 	*HomeQuery
+	*MiddlewareQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -332,6 +334,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
 	q.MachineQuery = NewMachineQuery(deps.Store, deps.Machines)
+	q.MiddlewareQuery = NewMiddlewareQuery(deps.Store)
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo

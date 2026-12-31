@@ -42,6 +42,9 @@ const (
 // statesByWeight 从要紧到不要紧
 var statesByWeight = []string{StateUnreachable, StateNotRunning, StateNoData, StateRefused, StateNeedsPassword, StateNeedsAccount, StateNoPort, StateNotCollected, StateUnknown, StateOK}
 
+// States 全部的状态，从要紧到不要紧
+func States() []string { return slices.Clone(statesByWeight) }
+
 // WorstState 几个实例里最要紧的那一种；一个都没有时是空的
 func WorstState(instances []Instance) string {
 	for _, state := range statesByWeight {

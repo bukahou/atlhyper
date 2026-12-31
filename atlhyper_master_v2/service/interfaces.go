@@ -365,6 +365,14 @@ type Query interface {
 	QueryConformance
 	QueryMachines
 	QueryHome
+	QueryMiddleware
+}
+
+// QueryMiddleware 集群里的数据库与缓存自己的状态
+type QueryMiddleware interface {
+	// ListMiddleware 认得出的有哪几套、各自现在怎样，有事的在前；没有时说得出是哪一种没有。
+	// 还没有收到过这个集群的快照时 model.ErrSnapshotNotReady
+	ListMiddleware(ctx context.Context, clusterID string) (*model.MiddlewareList, error)
 }
 
 // QueryHome 总览上的两张表

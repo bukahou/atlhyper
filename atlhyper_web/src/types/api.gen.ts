@@ -2838,6 +2838,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/middleware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 集群里认得出的数据库与缓存（TiDB、Redis、PostgreSQL、MySQL）各自现在怎样，有事的在前；没有数的说得出为什么 */
+        get: operations["listMiddleware"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/overview/machines": {
         parameters: {
             query?: never;
@@ -5848,6 +5865,166 @@ export interface components {
          * @enum {string}
          */
         EnvironmentCode: "environment.summary.ok" | "environment.summary.attention" | "environment.summary.todo" | "environment.summary.both" | "environment.summary.unknown" | "environment.summary.offline" | "environment.summary.waiting" | "environment.tag.version" | "environment.tag.nodes" | "environment.tag.ingress" | "environment.tag.ingress_unknown" | "environment.tag.no_ingress" | "environment.tag.mesh" | "environment.tag.mesh_unknown" | "environment.tag.no_mesh" | "environment.tag.network" | "environment.tag.apps" | "environment.tag.no_apps" | "environment.tag.argocd" | "environment.state.missing" | "environment.state.off" | "environment.state.not_yet" | "environment.state.partly" | "environment.state.look" | "environment.state.harmless" | "environment.state.sampled" | "environment.state.twice" | "environment.state.full" | "environment.state.stopped" | "environment.state.unreadable" | "environment.state.estimated" | "environment.ingress.off" | "environment.ingress.no_metrics" | "environment.ingress.blocked" | "environment.ingress.no_pods" | "environment.ingress.waiting" | "environment.ingress.quiet" | "environment.ingress.scrapes_unread" | "environment.ingress.backends" | "environment.ingress.coarse" | "environment.ingress.cilium_class" | "environment.ingress.not_yet" | "environment.ingress.unknown_kind" | "environment.ingress.mixed" | "environment.ingress.none" | "environment.ingress.unread" | "environment.ingress.ok" | "environment.ingress.ok_plain" | "environment.ingress.missing" | "environment.logs.off" | "environment.logs.idle" | "environment.logs.quiet" | "environment.logs.no_such" | "environment.logs.unread" | "environment.logs.containers" | "environment.logs.apps" | "environment.logs.both" | "environment.logs.missing" | "environment.logs.twice" | "environment.traces.none" | "environment.traces.ok" | "environment.traces.quiet" | "environment.traces.missing" | "environment.sampled.scaled" | "environment.sampled.raw" | "environment.no_pod_info.why" | "environment.apps_stranded.why" | "environment.usage.no_server" | "environment.usage.empty" | "environment.usage.unread" | "environment.usage.ok" | "environment.usage.missing" | "environment.volumes.ok" | "environment.volumes.some" | "environment.volumes.host" | "environment.volumes.whole_disk" | "environment.volumes.on_machine" | "environment.volumes.mixed" | "environment.machines.ok" | "environment.machines.waiting" | "environment.machines.silent" | "environment.machines.unread" | "environment.machines.dropped" | "environment.nodes.ok" | "environment.nodes.partly" | "environment.nodes.none" | "environment.nodes.missing" | "environment.windows.why" | "environment.virtual.why" | "environment.temperature.why" | "environment.temperature.some" | "environment.probes.ok" | "environment.probes.none" | "environment.probes.no_export" | "environment.probes.unread" | "environment.inside.why" | "environment.drops.ok" | "environment.drops.off" | "environment.drops.nothing" | "environment.drops.missing" | "environment.drops.other" | "environment.drops.unknown" | "environment.drops.unread" | "environment.store.ok" | "environment.store.steady" | "environment.store.new" | "environment.store.full" | "environment.store.unread" | "environment.station.ok" | "environment.station.alone" | "environment.station.old" | "environment.k8s.ok" | "environment.k8s.unread" | "environment.starting" | "environment.telemetry.none" | "environment.telemetry.down" | "environment.telemetry.unavailable" | "environment.telemetry.after" | "environment.etcd.datastore" | "environment.mesh.why" | "environment.mesh.unknown" | "environment.retired.why" | "environment.row.ok" | "environment.row.attention" | "environment.row.todo" | "environment.row.both" | "environment.row.waiting" | "environment.row.offline";
+        /** @description 集群里认得出的数据库与缓存，有事的在前、没有数的在最后 */
+        MiddlewareList: {
+            /**
+             * @description ok 有；none 在看、集群里一个都没有认出来；off 自动采集关着（只认、不连，列出来的都没有数）；not_reported Station 没有报这一项（旧的版本，或刚起来还没有看过一遍）
+             * @enum {string}
+             */
+            state: "ok" | "none" | "off" | "not_reported";
+            /**
+             * Format: date-time
+             * @description Station 最近一次看是什么时候；没有报过为 null
+             */
+            checkedAt: string | null;
+            systems: components["schemas"]["MiddlewareSystem"][];
+            /** @description 有事的几套（状态是 warn 或 crit 的） */
+            troubled: number;
+        };
+        MiddlewareStatus: {
+            /**
+             * @description 没有数但看不出有事的是 unknown
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /**
+             * @description ok 有最近几分钟的数；其余都说明有什么事或为什么没有数：not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成
+             * @enum {string}
+             */
+            code: "not_running" | "link_down" | "unreachable" | "no_data" | "refused" | "needs_password" | "needs_account" | "no_port" | "not_collected" | "unknown" | "ok";
+        };
+        /** @description 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个 */
+        MiddlewareSystem: {
+            /** @description 种类/命名空间/名字 */
+            id: string;
+            /** @description tidb、redis、postgresql、mysql；更新的 Station 可能认得更多种 */
+            kind: string;
+            namespace: string;
+            name: string;
+            /** @description 说不出为空串 */
+            version: string;
+            /** @description 各个实例里最要紧的那一种 */
+            status: components["schemas"]["MiddlewareStatus"];
+            /** @description 各种角色各几个 */
+            roles: components["schemas"]["MiddlewareRole"][];
+            /** @description 现在是主的那几个 Pod；不分主从、没有问到为空 */
+            primaries: string[];
+            /**
+             * Format: date-time
+             * @description 最近一次收到数；最近十分钟里没有收到过为 null
+             */
+            lastSeenAt: string | null;
+            /** @description 主在前，从、哨兵在后；TiDB 照 tidb、pd、tikv 的先后 */
+            instances: components["schemas"]["MiddlewareInstance"][];
+            /** @description 整个集群的容量；TiDB 才有，没有数为 null */
+            storage: components["schemas"]["MiddlewareStorage"] | null;
+        };
+        MiddlewareRole: {
+            /** @description tidb、pd、tikv、redis、sentinel、postgresql、mysql；更新的 Station 可能认得更多种 */
+            role: string;
+            total: number;
+            /** @description 其中没有事、也有数的几个 */
+            ok: number;
+        };
+        /** @description 一个实例。没有的读数是 null，不是 0 */
+        MiddlewareInstance: {
+            pod: string;
+            /** @description 与 MiddlewareRole 的 role 相同 */
+            role: string;
+            /** @description 说不出为空串 */
+            version: string;
+            status: components["schemas"]["MiddlewareStatus"];
+            /** Format: date-time */
+            lastSeenAt: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** @description 进程自己说用着多少字节；上限只有 Redis 说得出 */
+            memory: components["schemas"]["MiddlewareUsage"] | null;
+            /** @description 现在几个连接；最多接几个只有 Redis 7 起说得出 */
+            connections: components["schemas"]["MiddlewareUsage"] | null;
+            /** @description TiKV 才有 */
+            disk: components["schemas"]["MiddlewareDisk"] | null;
+            /** @description Redis 才有 */
+            redis: components["schemas"]["MiddlewareRedis"] | null;
+            /** @description TiDB 才有 */
+            queries: components["schemas"]["MiddlewareQueries"] | null;
+            /** @description 从的才有 */
+            replication: components["schemas"]["MiddlewareReplication"] | null;
+        };
+        MiddlewareUsage: {
+            used: number;
+            /** @description 没有设上限、说不出上限为 null */
+            limit: number | null;
+            /** @description 占上限的百分之几；没有上限为 null */
+            pct: number | null;
+        };
+        /** @description TiKV 放数据的那块盘 */
+        MiddlewareDisk: {
+            capacityBytes: number;
+            /** @description 还能写多少 */
+            availableBytes: number;
+            /** @description 它自己的数据占多少 */
+            ownBytes: number;
+            /** @description 不能再写的占百分之几；同一块盘上别的东西占着的也算 */
+            pct: number | null;
+        };
+        /** @description 每秒、每分钟的是最近几分钟的平均 */
+        MiddlewareRedis: {
+            /** @description 是不是主；没有问到为 null */
+            primary: boolean | null;
+            /** @description 内存满了怎么办，maxmemory-policy 的原样；没有问到为空串 */
+            evictionPolicy: string;
+            /** @description 满了会自己淘汰旧的：这时内存占得满不等于有事；没有设内存上限的不会淘汰 */
+            evicts: boolean;
+            commandsPerSecond: number | null;
+            /** @description 命中的占百分之几；这几分钟没有人读过为 null */
+            hitPct: number | null;
+            evictedPerMinute: number | null;
+            /** @description 最近十分钟因为连接满了没有接的 */
+            rejectedConnections: number | null;
+        };
+        /** @description 一个从与主之间 */
+        MiddlewareReplication: {
+            linkUp: boolean;
+            /**
+             * Format: int64
+             * @description 落后多少字节，主说的；主没有说到它为 null
+             */
+            lagBytes: number | null;
+            /**
+             * Format: int64
+             * @description 多少秒没有收到主的话；断着为 null
+             */
+            silentSeconds: number | null;
+        };
+        /** @description TiDB 的语句，最近几分钟的平均；它自己内部执行的不算 */
+        MiddlewareQueries: {
+            perSecond: number | null;
+            /** @description 失败的占百分之几；一条都没有时为 null */
+            failedPct: number | null;
+            avgMs: number | null;
+            /** @description 最近十分钟报过的错，多的在前 */
+            errors: components["schemas"]["MiddlewareErrorCount"][];
+        };
+        MiddlewareErrorCount: {
+            /** @description 照 TiDB 自己分的（planner、kv、schema） */
+            class: string;
+            count: number;
+        };
+        /** @description 当主的 PD 说的整个 TiDB 集群 */
+        MiddlewareStorage: {
+            /** @description 字节 */
+            space: components["schemas"]["MiddlewareUsage"];
+            storesUp: number;
+            storesDown: number;
+            storesDisconnected: number;
+            storesUnhealthy: number;
+            storesLowSpace: number;
+            /** @description 几块数据少了副本 */
+            regionsMissingPeer: number;
+            /** @description 几块数据有副本坏了 */
+            regionsDownPeer: number;
+        };
         PlatformHealth: {
             /** @description Agent 最近一轮检查的时刻（RFC 3339，UTC）；旧版 Agent、还没查完第一轮时为 null */
             checkedAt: string | null;
@@ -24319,6 +24496,47 @@ export interface operations {
             };
             /** @description 参数不对 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listMiddleware: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MiddlewareList"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群还没有上报数据 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

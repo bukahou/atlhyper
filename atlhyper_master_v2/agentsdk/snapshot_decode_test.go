@@ -57,6 +57,22 @@ func TestDecodeSnapshot_SameAsUnmarshal(t *testing.T) {
 	}
 }
 
+// 更新的 Station 多带一整段主控不认识的：其余的一样不少，当成没有带过
+func TestDecodeSnapshot_LaterSectionChangesNothing(t *testing.T) {
+	raw := string(snapshotJSON(t, 2, 5, 3))
+	section := `"laterMiddleware":{"checkedAt":"2026-12-01T00:00:00Z","collecting":true,"systems":[{"id":"redis/shop/cache","instances":[{"pod":"cache-0","redis":{"primary":true}}]}]},`
+	var want, got cluster.ClusterSnapshot
+	if err := decodeSnapshot(strings.NewReader(raw), &want); err != nil {
+		t.Fatal(err)
+	}
+	if err := decodeSnapshot(strings.NewReader("{"+section+raw[1:]), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(want.Pods) != 10 || !reflect.DeepEqual(got, want) {
+		t.Errorf("多带一段之后解出来的不一样（%d 个 Pod）", len(got.Pods))
+	}
+}
+
 // 不完整的、类型不对的照样报错；读的一方给的错误（超过大小上限）原样传出来
 func TestDecodeSnapshot_Errors(t *testing.T) {
 	for name, raw := range map[string]string{

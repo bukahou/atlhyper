@@ -1,0 +1,63 @@
+package handler
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+type fakeMiddleware struct {
+	asked string
+	err   error
+}
+
+func (f *fakeMiddleware) ListMiddleware(_ context.Context, clusterID string) (*model.MiddlewareList, error) {
+	f.asked = clusterID
+	return &model.MiddlewareList{State: model.MiddlewareNone, Systems: []model.MiddlewareSystem{}}, f.err
+}
+
+func TestMiddlewareSystems_Responses(t *testing.T) {
+	const path = "/api/v2/observe/middleware"
+	for name, tc := range map[string]struct {
+		query string
+		err   error
+		want  int
+	}{
+		"有":       {"?cluster_id=c1", nil, http.StatusOK},
+		"没有写哪个集群": {"", nil, http.StatusBadRequest},
+		"还没有收到过":  {"?cluster_id=c1", model.ErrSnapshotNotReady, http.StatusNotFound},
+		"读不了":     {"?cluster_id=c1", errors.New("down"), http.StatusInternalServerError},
+	} {
+		f, rec := &fakeMiddleware{err: tc.err}, httptest.NewRecorder()
+		NewMiddlewareSystemsHandler(f).List(rec, httptest.NewRequest(http.MethodGet, path+tc.query, nil))
+		if rec.Code != tc.want || tc.query != "" && f.asked != "c1" {
+			t.Errorf("%s：%d（问的集群 %q）%s", name, rec.Code, f.asked, rec.Body)
+			continue
+		}
+		if tc.want == http.StatusInternalServerError { // 规格只写读得到与写得清原因的几种
+			continue
+		}
+		contract.AssertValid(t, http.MethodGet, path, rec.Code, rec.Body.Bytes()) // 每个属性都出现过一次的在 service/query 那边核
+	}
+}
+
+// 规格里的状态代号与代码里的是同一组
+func TestMiddlewareStatus_MatchesSpec(t *testing.T) {
+	spec, err := contract.Spec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inSpec []string
+	for _, code := range spec.Components.Schemas["MiddlewareStatus"].Value.Properties["code"].Value.Enum {
+		inSpec = append(inSpec, code.(string))
+	}
+	if inCode := model.MiddlewareStatusCodes(); !slices.Equal(inSpec, inCode) {
+		t.Errorf("规格 %v\n代码 %v", inSpec, inCode)
+	}
+}
