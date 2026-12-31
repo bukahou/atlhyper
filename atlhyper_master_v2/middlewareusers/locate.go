@@ -1,6 +1,8 @@
 package middlewareusers
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net"
 	"slices"
 	"strconv"
@@ -66,7 +68,12 @@ func splitAddress(host, port string) (string, string) {
 func (l *locator) locate(c *middleware.Call) (string, *Place) {
 	kind := strings.ToLower(c.System)
 	named := func(why, address string, candidates []string) (string, *Place) {
-		id := strings.Join([]string{"traces", kind, cmpOr(address, why)}, "/")
+		key := why
+		if address != "" { // 编号要给看不到地址的人用，不把地址写在里面
+			sum := sha256.Sum256([]byte(address))
+			key = hex.EncodeToString(sum[:6])
+		}
+		id := strings.Join([]string{"traces", kind, key}, "/")
 		return id, &Place{ID: id, Kind: kind, Address: address, Why: why, Candidates: candidates}
 	}
 	address := addressOf(c.Host, c.Port)

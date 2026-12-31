@@ -128,4 +128,6 @@ func (u *Users) Places() []Place { return u.places }
 
 // Behind 拓扑里的一个数据库节点（apm.DatabaseNodeID）是哪几处：几套里有同名的库时不止一处。
 // caller 是调用方的节点编号，给了时只看它连的；空串是全部服务
-func (u *Users) Behind(caller, databaseNode string) []string { return u.nodes[[2]string{caller, databaseNode}] }
+func (u *Users) Behind(caller, databaseNode string) []string {
+	return u.nodes[[2]string{caller, databaseNode}]
+}

@@ -10,6 +10,8 @@ import (
 type MiddlewareRepository interface {
 	// RecentSamples 最近几分钟里每个 Pod 的每条序列；没有收到过的 Pod 不在里面
 	RecentSamples(ctx context.Context) (map[middleware.PodRef][]middleware.Sample, error)
+	// UsualEvicted 过去 middleware.UsualDays 天里每个 Redis 平时每分钟淘汰多少；没有收到过的 Pod 不在里面
+	UsualEvicted(ctx context.Context) (map[middleware.PodRef]middleware.Usual, error)
 	// RecentCalls 最近 middleware.CallWindow 里各服务连了哪几处数据库、缓存，调用多的在前
 	RecentCalls(ctx context.Context) ([]middleware.Call, error)
 }

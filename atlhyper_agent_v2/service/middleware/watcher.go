@@ -21,6 +21,8 @@ const (
 	freshWithin = 3 * time.Minute
 	// askAtOnce 同时问几个 Redis
 	askAtOnce = 8
+	// usualEvery 平时是多少隔多久再查一次
+	usualEvery = time.Hour
 )
 
 // Watcher 每分钟看一遍，结果随快照上报。另起一路看，不拖住快照
@@ -34,6 +36,11 @@ type Watcher struct {
 	latest   *middleware.Report
 	busy     bool
 	lookedAt time.Time
+
+	// 只有看的那一路用，不用锁
+	lastSeen map[middleware.PodRef]time.Time
+	usual    map[middleware.PodRef]middleware.Usual
+	usualAt  time.Time
 }
 
 // NewWatcher collecting 是采集器收不收中间件的指标。关着时只认，不去连任何一个；numbers 为 nil 是没有接存监控数据的库
@@ -87,6 +94,8 @@ func (w *Watcher) Look(ctx context.Context, pods []cluster.Pod) *middleware.Repo
 			one.State = w.stateOf(one, samples[one.pod], queryFailed, now)
 		}
 	}
+	w.remember(all)
+	w.compareEvicted(ctx, all, now)
 	report := &middleware.Report{CheckedAt: now.UTC(), Collecting: w.collecting, Systems: []middleware.System{}}
 	for _, members := range grouped(all) {
 		report.Systems = append(report.Systems, systemOf(members, samples, now))
@@ -94,6 +103,45 @@ func (w *Watcher) Look(ctx context.Context, pods []cluster.Pod) *middleware.Repo
 	slices.SortFunc(report.Systems, func(a, b middleware.System) int { return cmp.Compare(a.ID, b.ID) })
 	w.readCalls(ctx, report)
 	return report
+}
+
+// remember 查询只回看十分钟：断了更久的，最后一次收到数是什么时候由这里记着，说得出它原来是连得上的
+func (w *Watcher) remember(all []*found) {
+	seen := map[middleware.PodRef]time.Time{}
+	for _, one := range all {
+		if one.Role == middleware.RoleSentinel {
+			continue
+		}
+		if one.LastSeenAt != nil {
+			seen[one.pod] = *one.LastSeenAt
+		} else if at, ok := w.lastSeen[one.pod]; ok {
+			one.LastSeenAt, seen[one.pod] = &at, at
+		}
+	}
+	w.lastSeen = seen
+}
+
+// compareEvicted 有淘汰得不少的才去查平时是多少，一小时最多一次
+func (w *Watcher) compareEvicted(ctx context.Context, all []*found, now time.Time) {
+	busy := slices.DeleteFunc(slices.Clone(all), func(one *found) bool {
+		return one.Redis == nil || one.Redis.EvictedPerMinute == nil || *one.Redis.EvictedPerMinute < middleware.AskUsualFrom
+	})
+	if len(busy) == 0 {
+		return
+	}
+	if w.usualAt.IsZero() || now.Sub(w.usualAt) >= usualEvery {
+		w.usualAt = now
+		usual, err := w.numbers.UsualEvicted(ctx)
+		if err != nil {
+			logger.Warn("平时淘汰多少没有查成，这一小时不比", "err", err)
+		}
+		w.usual = usual
+	}
+	for _, one := range busy {
+		if usual, ok := w.usual[one.pod]; ok {
+			one.Redis.EvictedUsual = &usual
+		}
+	}
 }
 
 // readCalls 各服务连了哪几处来自链路，与采集开没开无关

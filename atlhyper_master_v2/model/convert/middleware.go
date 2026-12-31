@@ -2,34 +2,24 @@ package convert
 
 import (
 	"math"
-	"slices"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/middleware"
 )
 
-// MiddlewareSystem 一套中间件：比例、各种角色几个、谁是主都算好；没有的读数是 null，不写成 0
+// MiddlewareSystem 一套中间件：比例、谁是主都算好；没有的读数是 null，不写成 0。好坏与各种角色几个由 middlewarehealth 判
 func MiddlewareSystem(src *middleware.System) model.MiddlewareSystem {
 	out := model.MiddlewareSystem{
 		ID: src.ID, Kind: src.Kind, Namespace: src.Namespace, Name: src.Name, Version: src.Version, LastSeenAt: stampPtr(src.LastSeenAt),
-		Roles: []model.MiddlewareRole{}, Primaries: []string{}, Instances: make([]model.MiddlewareInstance, len(src.Instances)),
+		Roles: []model.MiddlewareRole{}, Primaries: []string{}, Findings: []model.MiddlewareFinding{}, Users: []model.MiddlewareUser{}, Instances: make([]model.MiddlewareInstance, len(src.Instances)),
 	}
 	for i := range src.Instances {
 		one := middlewareInstance(&src.Instances[i])
 		out.Instances[i] = one
-		at := slices.IndexFunc(out.Roles, func(r model.MiddlewareRole) bool { return r.Role == one.Role })
-		if at < 0 {
-			at, out.Roles = len(out.Roles), append(out.Roles, model.MiddlewareRole{Role: one.Role})
-		}
-		out.Roles[at].Total++
-		if one.Status.Tone == model.ToneOK {
-			out.Roles[at].OK++
-		}
 		if one.Redis != nil && one.Redis.Primary != nil && *one.Redis.Primary {
 			out.Primaries = append(out.Primaries, one.Pod)
 		}
 	}
-	out.Status = model.WorstMiddlewareStatus(out.Instances)
 	if s := src.Storage; s != nil {
 		out.Storage = &model.MiddlewareStorage{
 			Space: *usageOf(&s.UsedBytes, &s.CapacityBytes), StoresUp: s.StoresUp, StoresDown: s.StoresDown, StoresDisconnected: s.StoresDisconnected,
@@ -67,9 +57,6 @@ func middlewareInstance(src *middleware.Instance) model.MiddlewareInstance {
 	}
 	if rep := r.Replication; rep != nil {
 		out.Replication = &model.MiddlewareReplication{LinkUp: rep.LinkUp, LagBytes: rep.LagBytes, SilentSeconds: rep.SilentSeconds}
-		if !rep.LinkUp {
-			out.Status = model.MiddlewareStatusOf(model.MiddlewareStatusLinkDown)
-		}
 	}
 	return out
 }

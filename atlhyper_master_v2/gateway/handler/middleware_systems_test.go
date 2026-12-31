@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"AtlHyper/api/contract"
@@ -60,4 +61,20 @@ func TestMiddlewareStatus_MatchesSpec(t *testing.T) {
 	if inCode := model.MiddlewareStatusCodes(); !slices.Equal(inSpec, inCode) {
 		t.Errorf("规格 %v\n代码 %v", inSpec, inCode)
 	}
+}
+
+// 应用写的地址是链路里的内容：没有 traces.read 的看不到，并写明没有给
+func TestMiddlewareSystems_HidesAddresses(t *testing.T) {
+	rec := httptest.NewRecorder()
+	NewMiddlewareSystemsHandler(addressed{}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/middleware?cluster_id=c1", nil))
+	if body := rec.Body.String(); strings.Contains(body, "example.com") || !strings.Contains(body, `"addressHidden":true`) || !strings.Contains(body, `"service":"checkout"`) {
+		t.Errorf("%s", body)
+	}
+}
+
+type addressed struct{}
+
+func (addressed) ListMiddleware(context.Context, string) (*model.MiddlewareList, error) {
+	return &model.MiddlewareList{Systems: []model.MiddlewareSystem{{TracesOnly: &model.MiddlewareTracesOnly{Address: "db.example.com:4000"},
+		Users: []model.MiddlewareUser{{Service: "checkout", Addresses: []string{"db.example.com:4000"}}}}}}, nil
 }

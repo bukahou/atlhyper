@@ -20,29 +20,12 @@ const (
 	MiddlewareNotReported MiddlewareListState = "not_reported"
 )
 
-// MiddlewareStatusLinkDown 有数，但它与主之间断了。其余的状态代号就是 Station 报的（model_v3/middleware 的 State*）
-const MiddlewareStatusLinkDown = "link_down"
-
-// middlewareStatuses 从要紧到不要紧，一套的状态取它各个实例里最前面的那一种。
-// 没有数不等于坏了：要密码、要账号、没有收到数的不标颜色。连不上只标黄——可能是网络策略不让 Station 连，应用照样在用
-var middlewareStatuses = []ViewStatus{
-	{ToneCrit, middleware.StateNotRunning},
-	{ToneCrit, MiddlewareStatusLinkDown},
-	{ToneWarn, middleware.StateUnreachable},
-	{ToneUnknown, middleware.StateNoData},
-	{ToneUnknown, middleware.StateRefused},
-	{ToneUnknown, middleware.StateNeedsPassword},
-	{ToneUnknown, middleware.StateNeedsAccount},
-	{ToneUnknown, middleware.StateNoPort},
-	{ToneUnknown, middleware.StateNotCollected},
-	{ToneUnknown, middleware.StateUnknown},
-	{ToneOK, middleware.StateOK},
-}
-
 // MiddlewareStatusCodes 状态的全部代号，规格里的枚举与它是同一组
 func MiddlewareStatusCodes() (codes []string) {
 	for _, s := range middlewareStatuses {
-		codes = append(codes, s.Code)
+		if !slices.Contains(codes, s.Code) {
+			codes = append(codes, s.Code)
+		}
 	}
 	return codes
 }
@@ -55,16 +38,6 @@ func MiddlewareStatusOf(code string) ViewStatus {
 	return ViewStatus{ToneUnknown, middleware.StateUnknown}
 }
 
-// WorstMiddlewareStatus 几个里最要紧的那一种；一个都没有时说不清
-func WorstMiddlewareStatus(instances []MiddlewareInstance) ViewStatus {
-	for _, s := range middlewareStatuses {
-		if slices.ContainsFunc(instances, func(i MiddlewareInstance) bool { return i.Status == s }) {
-			return s
-		}
-	}
-	return MiddlewareStatusOf(middleware.StateUnknown)
-}
-
 // MiddlewareList 一个集群里认得出的数据库与缓存，有事的在前
 type MiddlewareList struct {
 	State MiddlewareListState `json:"state"`
@@ -73,6 +46,22 @@ type MiddlewareList struct {
 	Systems   []MiddlewareSystem `json:"systems"`
 	// Troubled 有事的几套
 	Troubled int `json:"troubled"`
+	// AddressHidden 应用写的地址是链路里的内容：看的人没有 traces.read 时不给，这里写明
+	AddressHidden bool `json:"addressHidden"`
+}
+
+// HideAddresses 去掉应用写的地址
+func (l *MiddlewareList) HideAddresses() {
+	l.AddressHidden = true
+	for i := range l.Systems {
+		one := &l.Systems[i]
+		if one.TracesOnly != nil {
+			one.TracesOnly.Address = ""
+		}
+		for j := range one.Users {
+			one.Users[j].Addresses = []string{}
+		}
+	}
 }
 
 // MiddlewareSystem 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个
@@ -82,8 +71,15 @@ type MiddlewareSystem struct {
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
 	Version   string `json:"version"` // 说不出为空串
-	// Status 各个实例里最要紧的那一种
+	// Status 各个实例、整个集群的容量里最要紧的那一种
 	Status ViewStatus `json:"status"`
+	// Findings 判出来的各样不对，要紧的在前；没有为空
+	Findings []MiddlewareFinding `json:"findings"`
+	// Users 哪几个服务在用（链路里调用方记的），用得多的在前。UsersKnown 为假：Station 没有报这一项，不等于没有人用
+	Users      []MiddlewareUser `json:"users"`
+	UsersKnown bool             `json:"usersKnown"`
+	// TracesOnly 只从链路里看到的一处：没有它自己的数；认出来的一套为 null
+	TracesOnly *MiddlewareTracesOnly `json:"tracesOnly"`
 	// Roles 各种角色各几个，照实例的先后
 	Roles []MiddlewareRole `json:"roles"`
 	// Primaries 现在是主的那几个 Pod；不分主从、没有问到为空

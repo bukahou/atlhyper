@@ -5878,6 +5878,8 @@ export interface components {
              */
             checkedAt: string | null;
             systems: components["schemas"]["MiddlewareSystem"][];
+            /** @description 看的人没有 traces.read，应用写的地址没有给 */
+            addressHidden: boolean;
             /** @description 有事的几套（状态是 warn 或 crit 的） */
             troubled: number;
         };
@@ -5888,23 +5890,31 @@ export interface components {
              */
             tone: "ok" | "warn" | "crit" | "unknown";
             /**
-             * @description ok 有最近几分钟的数；其余都说明有什么事或为什么没有数：not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成
+             * @description ok 有最近几分钟的数，没有事；其余都说明有什么事或为什么没有数（memory_full 到 evicting 的意思见 MiddlewareFinding）：only_in_traces 只从链路里看到，没有它自己的数；not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成
              * @enum {string}
              */
-            code: "not_running" | "link_down" | "unreachable" | "no_data" | "refused" | "needs_password" | "needs_account" | "no_port" | "not_collected" | "unknown" | "ok";
+            code: "not_running" | "link_down" | "stores_down" | "memory_full" | "connections_full" | "unreachable" | "stores_disconnected" | "connections_rejected" | "lagging" | "low_space" | "replicas_missing" | "evicting" | "no_data" | "refused" | "needs_password" | "needs_account" | "no_port" | "not_collected" | "unknown" | "only_in_traces" | "ok";
         };
         /** @description 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个 */
         MiddlewareSystem: {
-            /** @description 种类/命名空间/名字 */
+            /** @description 种类/命名空间/名字；只从链路里看到的是 traces/ 开头的一个编号 */
             id: string;
-            /** @description tidb、redis、postgresql、mysql；更新的 Station 可能认得更多种 */
+            /** @description tidb、redis、postgresql、mysql；更新的 Station 可能认得更多种；只从链路里看到的照应用写的种类 */
             kind: string;
             namespace: string;
             name: string;
             /** @description 说不出为空串 */
             version: string;
-            /** @description 各个实例里最要紧的那一种 */
+            /** @description 各个实例、整个集群的容量里最要紧的那一种 */
             status: components["schemas"]["MiddlewareStatus"];
+            /** @description 判出来的各样不对，要紧的在前；没有为空 */
+            findings: components["schemas"]["MiddlewareFinding"][];
+            /** @description 哪几个服务在用（链路里调用方记的，最近 15 分钟），用得多的在前 */
+            users: components["schemas"]["MiddlewareUser"][];
+            /** @description 为假是 Station 没有报谁在用，不等于没有人用 */
+            usersKnown: boolean;
+            /** @description 只从链路里看到的一处：没有它自己的数（instances 为空）；认出来的一套为 null */
+            tracesOnly: components["schemas"]["MiddlewareTracesOnly"] | null;
             /** @description 各种角色各几个 */
             roles: components["schemas"]["MiddlewareRole"][];
             /** @description 现在是主的那几个 Pod；不分主从、没有问到为空 */
@@ -5918,6 +5928,62 @@ export interface components {
             instances: components["schemas"]["MiddlewareInstance"][];
             /** @description 整个集群的容量；TiDB 才有，没有数为 null */
             storage: components["schemas"]["MiddlewareStorage"] | null;
+        };
+        /**
+         * @description 判出来的一样不对。用不上的几个数为 null：
+         *     memory_full（设了上限、不会淘汰的）、connections_full：value 用了多少，limit 上限，pct 占几成；80% 起黄，95% 起红。
+         *     connections_rejected：value 最近十分钟因为连接满了拒绝了几个。
+         *     lagging：从的落后主的，value 多少字节，seconds 多少秒没有收到主的话。
+         *     evicting：淘汰得比平时多很多，value 每分钟几个，limit 平时最忙的那些小时每分钟几个。
+         *     stores_down、stores_disconnected、low_space：value 几个存储节点；replicas_missing：value 几块数据少了副本或副本坏了。
+         *     not_running、link_down、unreachable 没有数
+         */
+        MiddlewareFinding: {
+            /** @enum {string} */
+            code: "not_running" | "link_down" | "stores_down" | "memory_full" | "connections_full" | "unreachable" | "stores_disconnected" | "connections_rejected" | "lagging" | "low_space" | "replicas_missing" | "evicting";
+            /** @enum {string} */
+            tone: "warn" | "crit";
+            /** @description 哪一个实例；说的是整套的为空串 */
+            pod: string;
+            value: number | null;
+            limit: number | null;
+            pct: number | null;
+            /** Format: int64 */
+            seconds: number | null;
+        };
+        /** @description 一个服务用着这一套；数是调用方看到的，最近 15 分钟的。身份照（namespace，service，environment）查 */
+        MiddlewareUser: {
+            namespace: string;
+            service: string;
+            /** @description 没有标环境为空串 */
+            environment: string;
+            perSecond: number;
+            errorPct: number;
+            avgMs: number;
+            /** @description 连着同一套的几个地址时取大的 */
+            p95Ms: number;
+            /** @description 用到的库名；应用没有写为空 */
+            databases: string[];
+            /** @description 应用写的地址；没有 traces.read 的为空 */
+            addresses: string[];
+        };
+        MiddlewareTracesOnly: {
+            /**
+             * @description 为什么没有它自己的数：outside 地址在集群里找不到，多半在外面；not_recognized 在集群里，但不是认得出的那几种；ambiguous 一个地址对上了不止一套；own_machine 应用写的是它自己那台机器；no_address 应用没有写地址
+             * @enum {string}
+             */
+            why: "outside" | "not_recognized" | "ambiguous" | "own_machine" | "no_address";
+            /** @description 应用写的地址；没有写、没有 traces.read 的为空串 */
+            address: string;
+            /** @description ambiguous 时是哪几套；其余为空 */
+            candidates: components["schemas"]["MiddlewareRef"][];
+        };
+        /** @description 说的是哪一套；只从链路里看到的没有名字 */
+        MiddlewareRef: {
+            id: string;
+            kind: string;
+            namespace: string;
+            name: string;
         };
         MiddlewareRole: {
             /** @description tidb、pd、tikv、redis、sentinel、postgresql、mysql；更新的 Station 可能认得更多种 */
@@ -13624,6 +13690,8 @@ export interface components {
                 distinguishBy: "" | "environment" | "namespace" | "both";
                 /** @description 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算；没有业务服务调用它的为 1），最多 4 列；其余层为 0 */
                 depth: number;
+                /** @description 数据库是哪一套（id 对 /api/v2/observe/middleware 里的）；几套里有同名的库时不止一个，认不出、旧版 Station 没有报时不带 */
+                middleware?: components["schemas"]["MiddlewareRef"][];
                 /** @description 数据库的库名是程序随机起的（一个 UUID，嵌入式数据库的内存库常这样）时给，页面用它写成看得懂的名字；其余不给 */
                 randomDatabase?: {
                     system: string;
@@ -13692,6 +13760,8 @@ export interface components {
             /** @description 被调方自己记的 P95；calleeCalls 为 null 或 0 时为 null */
             calleeP95Ms: number | null;
             mismatch: components["schemas"]["CallMismatch"];
+            /** @description 数据库是哪一套（id 对 /api/v2/observe/middleware 里的）；几套里有同名的库时不止一个，认不出、旧版 Station 没有报时不带 */
+            middleware?: components["schemas"]["MiddlewareRef"][];
         };
         /**
          * @description 调用的数按谁的记录算：caller = 调用方自己记的出站段；callee = 只有被调方记的（调用失败可能漏算）

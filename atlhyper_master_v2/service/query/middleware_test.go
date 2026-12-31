@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,19 +27,28 @@ func reported(t *testing.T, body string) *MiddlewareQuery {
 const fullReport = `{"checkedAt":"2026-12-01T00:00:00Z","collecting":true,"systems":[
 {"id":"redis/shop/cache","kind":"redis","namespace":"shop","name":"cache","version":"8.0.1","state":"ok","lastSeenAt":"2026-11-30T23:59:30Z","instances":[
  {"pod":"cache-1","role":"redis","version":"8.0.1","state":"ok","lastSeenAt":"2026-11-30T23:59:30Z","startedAt":"2026-11-01T00:00:00Z","memoryBytes":104857600,"connections":120,
-  "redis":{"primary":true,"evictionPolicy":"allkeys-lru","maxMemoryBytes":419430400,"maxConnections":10000,"commandsPerSecond":35.5,"hitPct":91.25,"evictedPerMinute":2,"rejectedConnections":0}},
+  "redis":{"primary":true,"evictionPolicy":"allkeys-lru","maxMemoryBytes":419430400,"maxConnections":10000,"commandsPerSecond":35.5,"hitPct":91.25,"evictedPerMinute":2,"rejectedConnections":3}},
  {"pod":"cache-0","role":"redis","version":"8.0.1","state":"ok","redis":{"primary":false,"replication":{"linkUp":true,"lagBytes":60,"silentSeconds":1}}},
  {"pod":"watch-0","role":"sentinel","version":"8.0.1","state":"ok"}]},
 {"id":"tidb/data/main","kind":"tidb","namespace":"data","name":"main","version":"v8.5.3","state":"ok","instances":[
  {"pod":"main-tidb-a","role":"tidb","state":"ok","connections":14,"queries":{"perSecond":20,"failedPerSecond":0.1,"avgMs":4.2,"errors":[{"class":"planner","count":3}]}},
  {"pod":"main-tikv-a","role":"tikv","state":"ok","disk":{"capacityBytes":1000,"availableBytes":700,"usedBytes":100}}],
- "storage":{"capacityBytes":3000,"usedBytes":300,"storesUp":3,"storesDown":0,"storesDisconnected":0,"storesUnhealthy":0,"storesLowSpace":0,"regionsMissingPeer":0,"regionsDownPeer":0}}]}`
+ "storage":{"capacityBytes":3000,"usedBytes":300,"storesUp":3,"storesDown":0,"storesDisconnected":0,"storesUnhealthy":0,"storesLowSpace":0,"regionsMissingPeer":0,"regionsDownPeer":0}}]
+,"callsAt":"2026-12-01T00:00:00Z","calls":[
+ {"namespace":"shop","service":"checkout","system":"redis","host":"cache-1.cache","port":"6379","k8sNamespace":"shop","databases":["0"],"count":90,"errors":9,"perSecond":0.1,"avgMs":1.5,"p95Ms":4},
+ {"namespace":"shop","service":"search","system":"mysql","host":"db.example.com","port":"4000","count":9,"perSecond":0.01,"avgMs":3,"p95Ms":5},
+ {"namespace":"shop","service":"search","system":"other_sql","host":"198.51.100.7","count":9,"perSecond":0.01,"avgMs":3,"p95Ms":5}]}`
 
 // 规格里写的每一个属性都给得出来
 func TestListMiddleware_MatchesSpec(t *testing.T) {
-	got, err := reported(t, `{"middleware":`+fullReport+`}`).ListMiddleware(t.Context(), "c1")
-	if err != nil || got.State != model.MiddlewareListed || len(got.Systems) != 2 {
+	got, err := reported(t, `{"services":[{"summary":{"namespace":"shop","name":"cache"},"network":{"loadBalancerIngress":["198.51.100.7"]},"backends":{"summary":{},"endpoints":[
+ {"targetRef":{"name":"cache-1"}},{"targetRef":{"name":"spare-0"}}]}},
+ {"summary":{"namespace":"data","name":"main"},"network":{"loadBalancerIngress":["198.51.100.7"]},"backends":{"summary":{},"endpoints":[{"targetRef":{"name":"main-tidb-a"}}]}}],"pods":[{"summary":{"namespace":"shop","name":"cache-1"},"status":{"podIP":"10.0.0.1"}}],"middleware":`+fullReport+`}`).ListMiddleware(t.Context(), "c1")
+	if err != nil || got.State != model.MiddlewareListed || len(got.Systems) != 4 {
 		t.Fatalf("%+v %v", got, err)
+	}
+	if users := got.Systems[slices.IndexFunc(got.Systems, func(s model.MiddlewareSystem) bool { return s.ID == "redis/shop/cache" })].Users; got.Troubled == 0 || len(users) != 1 || users[0].Service != "checkout" || users[0].ErrorPct != 10 {
+		t.Errorf("谁在用 %+v", users)
 	}
 	body, err := json.Marshal(got)
 	if err != nil {

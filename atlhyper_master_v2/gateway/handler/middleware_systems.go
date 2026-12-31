@@ -28,5 +28,8 @@ func (h *MiddlewareSystemsHandler) List(w http.ResponseWriter, r *http.Request) 
 		writeServicesError(w, err, "读中间件的状态失败")
 		return
 	}
+	if !CanReadTraceContent(r) {
+		out.HideAddresses()
+	}
 	writeJSON(w, http.StatusOK, out)
 }

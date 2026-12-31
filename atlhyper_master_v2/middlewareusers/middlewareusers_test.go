@@ -81,34 +81,39 @@ func TestOf_WhichOneAnAddressIs(t *testing.T) {
 		want string
 		why  string
 	}{
-		"Service 短名":           {call("redis", "cache", "6379"), cache, ""},
-		"短名大写带点":               {call("redis", "Cache.", "6379"), cache, ""},
-		"地址里带着端口":              {call("redis", "cache:6379", ""), cache, ""},
-		"带命名空间":                {call("mysql", "main-tidb.db", "4000"), tidb, ""},
-		"全名":                   {call("mysql", "main-tidb.db.svc.cluster.local", "4000"), tidb, ""},
-		"ClusterIP":            {call("mysql", "10.1.0.2", "4000"), tidb, ""},
+		"Service 短名": {call("redis", "cache", "6379"), cache, ""},
+		"短名大写带点":     {call("redis", "Cache.", "6379"), cache, ""},
+		"地址里带着端口":    {call("redis", "cache:6379", ""), cache, ""},
+		"带命名空间":      {call("mysql", "main-tidb.db", "4000"), tidb, ""},
+		"全名":         {call("mysql", "main-tidb.db.svc.cluster.local", "4000"), tidb, ""},
+		"ClusterIP":  {call("mysql", "10.1.0.2", "4000"), tidb, ""},
 		"对外的地址，端口说得出是哪一个":      {call("mysql", "198.51.100.7", "4000"), tidb, ""},
 		"同一个对外的地址，另一个端口":       {call("redis", "198.51.100.7", "6379"), queue, ""},
 		"同一个对外的地址，没有写端口，种类说得出": {call("mysql", "198.51.100.7", ""), tidb, ""},
-		"对外的地址上没有这个端口":         {call("mysql", "198.51.100.7", "3306"), "traces/mysql/198.51.100.7:3306", WhyOutside},
+		"对外的地址上没有这个端口":         {call("mysql", "198.51.100.7", "3306"), "", WhyOutside},
 		"NodePort":             {call("mysql", "192.0.2.10", "30400"), tidb, ""},
 		"用节点的名字连 NodePort":     {call("mysql", "node-1", "30400"), tidb, ""},
-		"节点上别的端口":              {call("mysql", "192.0.2.10", "3306"), "traces/mysql/192.0.2.10:3306", WhyNotRecognized},
+		"节点上别的端口":              {call("mysql", "192.0.2.10", "3306"), "", WhyNotRecognized},
 		"用主机网络的 Pod":           {call("redis", "192.0.2.10", "6380"), queue, ""},
 		"Pod 的地址":              {call("redis", "10.0.0.2", "6379"), cache, ""},
 		"Pod 的全名":              {call("redis", "cache-1.cache.shop.svc.cluster.local", "6379"), cache, ""},
 		"Pod 名加 Service":       {call("redis", "cache-1.cache", "6379"), cache, ""},
 		"Pod 名加 Service 加命名空间": {call("redis", "cache-1.cache.shop", "6379"), cache, ""},
 		"几个地址写在一起":             {call("redis", "cache-0.cache:6379,cache-1.cache:6379", ""), cache, ""},
-		"集群里认不出的库":             {call("mongodb", "docs", "27017"), "traces/mongodb/docs:27017", WhyNotRecognized},
-		"集群外面":                 {call("mysql", "db.example.com", "4000"), "traces/mysql/db.example.com:4000", WhyOutside},
-		"指到集群外面的 Service":      {call("mysql", "billing-db", "3306"), "traces/mysql/billing-db:3306", WhyOutside},
-		"别的命名空间里的短名":           {call("redis", "queue", "6379"), "traces/redis/queue:6379", WhyOutside},
+		"集群里认不出的库":             {call("mongodb", "docs", "27017"), "", WhyNotRecognized},
+		"集群外面":                 {call("mysql", "db.example.com", "4000"), "", WhyOutside},
+		"指到集群外面的 Service":      {call("mysql", "billing-db", "3306"), "", WhyOutside},
+		"别的命名空间里的短名":           {call("redis", "queue", "6379"), "", WhyOutside},
 		"自己那台机器":               {call("redis", "127.0.0.1", "6379"), "traces/redis/own_machine", WhyOwnMachine},
 		"没有写地址":                {call("Redis", "", ""), "traces/redis/no_address", WhyNoAddress},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := Of(shop(c.call))
+			if c.want == "" {
+				if c.want = got.Places()[0].ID; strings.Contains(c.want, c.call.Host) || got.Places()[0].Address != strings.ToLower(c.call.Host)+":"+c.call.Port {
+					t.Errorf("%+v", got.Places()[0])
+				}
+			}
 			if users := got.Of(c.want); len(users) != 1 || users[0].Name != "checkout" {
 				t.Fatalf("没有对到 %s：%+v", c.want, got.users)
 			}
@@ -128,7 +133,7 @@ func TestOf_OneAddressForTwo(t *testing.T) {
 	snap := shop(call("redis", "198.51.100.7", ""))
 	snap.Services[0].Network.LoadBalancerIngress = []string{"198.51.100.7"}
 	got := Of(snap)
-	want := []Place{{ID: "traces/redis/198.51.100.7", Kind: "redis", Address: "198.51.100.7", Why: WhyAmbiguous, Candidates: []string{"redis/infra/queue", "redis/shop/cache"}}}
+	want := []Place{{ID: got.Places()[0].ID, Kind: "redis", Address: "198.51.100.7", Why: WhyAmbiguous, Candidates: []string{"redis/infra/queue", "redis/shop/cache"}}}
 	if !reflect.DeepEqual(got.Places(), want) || len(got.Of("redis/shop/cache"))+len(got.Of("redis/infra/queue")) != 0 {
 		t.Errorf("%+v", got.Places())
 	}

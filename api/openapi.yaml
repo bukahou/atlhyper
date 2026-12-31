@@ -13032,7 +13032,7 @@ components:
       type: object
       additionalProperties: false
       description: 集群里认得出的数据库与缓存，有事的在前、没有数的在最后
-      required: [state, checkedAt, systems, troubled]
+      required: [state, checkedAt, systems, troubled, addressHidden]
       properties:
         state:
           type: string
@@ -13043,6 +13043,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MiddlewareSystem'
+        addressHidden: { type: boolean, description: 看的人没有 traces.read，应用写的地址没有给 }
         troubled: { type: integer, description: 有事的几套（状态是 warn 或 crit 的） }
     MiddlewareStatus:
       type: object
@@ -13052,23 +13053,39 @@ components:
         tone: { type: string, enum: [ok, warn, crit, unknown], description: 没有数但看不出有事的是 unknown }
         code:
           type: string
-          enum: [not_running, link_down, unreachable, no_data, refused, needs_password, needs_account, no_port, not_collected, unknown, ok]
-          description: 'ok 有最近几分钟的数；其余都说明有什么事或为什么没有数：not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成'
+          enum: [not_running, link_down, stores_down, memory_full, connections_full, unreachable, stores_disconnected, connections_rejected, lagging, low_space, replicas_missing, evicting, no_data, refused, needs_password, needs_account, no_port, not_collected, unknown, only_in_traces, ok]
+          description: 'ok 有最近几分钟的数，没有事；其余都说明有什么事或为什么没有数（memory_full 到 evicting 的意思见 MiddlewareFinding）：only_in_traces 只从链路里看到，没有它自己的数；not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成'
     MiddlewareSystem:
       type: object
       additionalProperties: false
       description: 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个
-      required: [id, kind, namespace, name, version, status, roles, primaries, lastSeenAt, instances, storage]
+      required: [id, kind, namespace, name, version, status, findings, users, usersKnown, tracesOnly, roles, primaries, lastSeenAt, instances, storage]
       properties:
-        id: { type: string, description: 种类/命名空间/名字 }
-        kind: { type: string, description: tidb、redis、postgresql、mysql；更新的 Station 可能认得更多种 }
+        id: { type: string, description: 种类/命名空间/名字；只从链路里看到的是 traces/ 开头的一个编号 }
+        kind: { type: string, description: tidb、redis、postgresql、mysql；更新的 Station 可能认得更多种；只从链路里看到的照应用写的种类 }
         namespace: { type: string }
         name: { type: string }
         version: { type: string, description: 说不出为空串 }
         status:
-          description: 各个实例里最要紧的那一种
+          description: 各个实例、整个集群的容量里最要紧的那一种
           allOf:
           - $ref: '#/components/schemas/MiddlewareStatus'
+        findings:
+          type: array
+          description: 判出来的各样不对，要紧的在前；没有为空
+          items:
+            $ref: '#/components/schemas/MiddlewareFinding'
+        users:
+          type: array
+          description: 哪几个服务在用（链路里调用方记的，最近 15 分钟），用得多的在前
+          items:
+            $ref: '#/components/schemas/MiddlewareUser'
+        usersKnown: { type: boolean, description: 为假是 Station 没有报谁在用，不等于没有人用 }
+        tracesOnly:
+          description: 只从链路里看到的一处：没有它自己的数（instances 为空）；认出来的一套为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/MiddlewareTracesOnly'
         roles:
           type: array
           description: 各种角色各几个
@@ -13089,6 +13106,66 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/MiddlewareStorage'
+    MiddlewareFinding:
+      type: object
+      additionalProperties: false
+      description: |
+        判出来的一样不对。用不上的几个数为 null：
+        memory_full（设了上限、不会淘汰的）、connections_full：value 用了多少，limit 上限，pct 占几成；80% 起黄，95% 起红。
+        connections_rejected：value 最近十分钟因为连接满了拒绝了几个。
+        lagging：从的落后主的，value 多少字节，seconds 多少秒没有收到主的话。
+        evicting：淘汰得比平时多很多，value 每分钟几个，limit 平时最忙的那些小时每分钟几个。
+        stores_down、stores_disconnected、low_space：value 几个存储节点；replicas_missing：value 几块数据少了副本或副本坏了。
+        not_running、link_down、unreachable 没有数
+      required: [code, tone, pod, value, limit, pct, seconds]
+      properties:
+        code: { type: string, enum: [not_running, link_down, stores_down, memory_full, connections_full, unreachable, stores_disconnected, connections_rejected, lagging, low_space, replicas_missing, evicting] }
+        tone: { type: string, enum: [warn, crit] }
+        pod: { type: string, description: 哪一个实例；说的是整套的为空串 }
+        value: { type: number, nullable: true }
+        limit: { type: number, nullable: true }
+        pct: { type: number, nullable: true }
+        seconds: { type: integer, format: int64, nullable: true }
+    MiddlewareUser:
+      type: object
+      additionalProperties: false
+      description: 一个服务用着这一套；数是调用方看到的，最近 15 分钟的。身份照（namespace，service，environment）查
+      required: [namespace, service, environment, perSecond, errorPct, avgMs, p95Ms, databases, addresses]
+      properties:
+        namespace: { type: string }
+        service: { type: string }
+        environment: { type: string, description: 没有标环境为空串 }
+        perSecond: { type: number }
+        errorPct: { type: number }
+        avgMs: { type: number }
+        p95Ms: { type: number, description: 连着同一套的几个地址时取大的 }
+        databases: { type: array, items: { type: string }, description: 用到的库名；应用没有写为空 }
+        addresses: { type: array, items: { type: string }, description: 应用写的地址；没有 traces.read 的为空 }
+    MiddlewareTracesOnly:
+      type: object
+      additionalProperties: false
+      required: [why, address, candidates]
+      properties:
+        why:
+          type: string
+          enum: [outside, not_recognized, ambiguous, own_machine, no_address]
+          description: 为什么没有它自己的数：outside 地址在集群里找不到，多半在外面；not_recognized 在集群里，但不是认得出的那几种；ambiguous 一个地址对上了不止一套；own_machine 应用写的是它自己那台机器；no_address 应用没有写地址
+        address: { type: string, description: 应用写的地址；没有写、没有 traces.read 的为空串 }
+        candidates:
+          type: array
+          description: ambiguous 时是哪几套；其余为空
+          items:
+            $ref: '#/components/schemas/MiddlewareRef'
+    MiddlewareRef:
+      type: object
+      additionalProperties: false
+      description: 说的是哪一套；只从链路里看到的没有名字
+      required: [id, kind, namespace, name]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        namespace: { type: string }
+        name: { type: string }
     MiddlewareRole:
       type: object
       additionalProperties: false
@@ -27142,6 +27219,10 @@ components:
                 minimum: 0
                 maximum: 4
                 description: 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算；没有业务服务调用它的为 1），最多 4 列；其余层为 0
+              middleware:
+                type: array
+                description: 数据库是哪一套（id 对 /api/v2/observe/middleware 里的）；几套里有同名的库时不止一个，认不出、旧版 Station 没有报时不带
+                items: { $ref: '#/components/schemas/MiddlewareRef' }
               randomDatabase:
                 type: object
                 additionalProperties: false
@@ -27258,6 +27339,10 @@ components:
           description: 被调方自己记的 P95；calleeCalls 为 null 或 0 时为 null
         mismatch:
           $ref: '#/components/schemas/CallMismatch'
+        middleware:
+          type: array
+          description: 数据库是哪一套（id 对 /api/v2/observe/middleware 里的）；几套里有同名的库时不止一个，认不出、旧版 Station 没有报时不带
+          items: { $ref: '#/components/schemas/MiddlewareRef' }
     CallBasis:
       type: string
       enum: [caller, callee]

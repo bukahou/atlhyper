@@ -109,6 +109,7 @@ type RedisReading struct {
 	CommandsPerSecond   *float64 `json:"commandsPerSecond,omitempty"`
 	HitPct              *float64 `json:"hitPct,omitempty"` // 这几分钟没有人读过时没有
 	EvictedPerMinute    *float64 `json:"evictedPerMinute,omitempty"`
+	EvictedUsual        *Usual   `json:"evictedUsual,omitempty"`        // 平时淘汰多少：现在淘汰得不少时才查
 	MaxConnections      *float64 `json:"maxConnections,omitempty"`      // 最多接几个连接；旧的版本不说，没有
 	RejectedConnections *float64 `json:"rejectedConnections,omitempty"` // 最近几分钟因为连接满了没有接的
 	// Replication 从的才有
@@ -158,3 +159,16 @@ type TiDBStorage struct {
 	RegionsMissingPeer int `json:"regionsMissingPeer"`
 	RegionsDownPeer    int `json:"regionsDownPeer"`
 }
+
+// Usual 一样数平时多少：过去 UsualDays 天、不含最近一小时，按小时算
+type Usual struct {
+	PerMinute float64 `json:"perMinute"` // 忙的那些小时（95 分位）每分钟多少
+	Hours     int     `json:"hours"`     // 看过几个小时
+}
+
+const (
+	// UsualDays 「平时」回看几天
+	UsualDays = 7
+	// AskUsualFrom 每分钟到这么多才去查平时是多少
+	AskUsualFrom = 100
+)

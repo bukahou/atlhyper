@@ -17,17 +17,24 @@ import (
 var testNow = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
 type fakeNumbers struct {
+	usual    map[middleware.PodRef]middleware.Usual
 	calls    []middleware.Call
 	callsErr error
-	samples map[middleware.PodRef][]middleware.Sample
-	err     error
+	samples  map[middleware.PodRef][]middleware.Sample
+	err      error
 }
 
 func (f fakeNumbers) RecentSamples(context.Context) (map[middleware.PodRef][]middleware.Sample, error) {
 	return f.samples, f.err
 }
 
-func (f fakeNumbers) RecentCalls(context.Context) ([]middleware.Call, error) { return f.calls, f.callsErr }
+func (f fakeNumbers) UsualEvicted(context.Context) (map[middleware.PodRef]middleware.Usual, error) {
+	return f.usual, nil
+}
+
+func (f fakeNumbers) RecentCalls(context.Context) ([]middleware.Call, error) {
+	return f.calls, f.callsErr
+}
 
 type fakeRedis map[string]middleware.RedisAnswer
 
@@ -251,6 +258,10 @@ func (f touched) RecentSamples(context.Context) (map[middleware.PodRef][]middlew
 	return nil, nil
 }
 
+func (f touched) UsualEvicted(context.Context) (map[middleware.PodRef]middleware.Usual, error) {
+	return nil, nil
+}
+
 func (f touched) RecentCalls(context.Context) ([]middleware.Call, error) { return nil, nil }
 
 func (f touched) AskRedis(_ context.Context, address string) middleware.RedisAnswer {
@@ -289,6 +300,10 @@ func (s slowNumbers) RecentSamples(context.Context) (map[middleware.PodRef][]mid
 }
 
 // 另起一路看，不拖住快照；一分钟里只看一次，上一次还没看完时不再开一路
+func (s slowNumbers) UsualEvicted(context.Context) (map[middleware.PodRef]middleware.Usual, error) {
+	return nil, nil
+}
+
 func (s slowNumbers) RecentCalls(context.Context) ([]middleware.Call, error) { return nil, nil }
 
 func TestObserve_OnceAMinuteWithoutWaiting(t *testing.T) {
@@ -342,5 +357,23 @@ func TestLook_WhoCalls(t *testing.T) {
 	}
 	if got := NewWatcher(nil, fakeRedis{}, false).Look(context.Background(), nil); got.CallsAt != nil {
 		t.Errorf("没有接存监控数据的库却写了查的时刻 %v", got.CallsAt)
+	}
+}
+
+// 淘汰得不少时带上平时是多少；断了比查询回看的更久时，仍说得出最后一次收到数是什么时候
+func TestLook_UsualAndLastSeen(t *testing.T) {
+	samples := append([]middleware.Sample{counter(middleware.MetricRedisEvicted, "", 5000)}, redisNumbers()...)
+	one := pod("cache-0", "cache", "redis:8", "10.0.0.1", "", 6379, nil)
+	numbers := fakeNumbers{samples: map[middleware.PodRef][]middleware.Sample{ref("cache-0"): samples}, usual: map[middleware.PodRef]middleware.Usual{ref("cache-0"): {PerMinute: 7, Hours: 48}}}
+	w := NewWatcher(numbers, fakeRedis{"10.0.0.1:6379": {State: middleware.StateOK}}, true)
+	w.now = func() time.Time { return testNow }
+	first := w.Look(context.Background(), []cluster.Pod{one}).Systems[0].Instances[0]
+	if u := first.Redis.EvictedUsual; u == nil || u.PerMinute != 7 || first.LastSeenAt == nil {
+		t.Fatalf("平时 %+v，最后一次 %v", u, first.LastSeenAt)
+	}
+	w.numbers, w.redis = fakeNumbers{}, fakeRedis{}
+	later := w.Look(context.Background(), []cluster.Pod{one}).Systems[0].Instances[0]
+	if later.State != middleware.StateUnreachable || later.LastSeenAt == nil || !later.LastSeenAt.Equal(*first.LastSeenAt) {
+		t.Errorf("断了之后 %s，最后一次 %v", later.State, later.LastSeenAt)
 	}
 }

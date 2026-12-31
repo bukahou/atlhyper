@@ -1,4 +1,4 @@
-package convert
+package middlewarehealth
 
 import (
 	"encoding/json"
@@ -19,7 +19,7 @@ func primary(is bool) *bool { return &is }
 func TestMiddlewareSystem_Redis(t *testing.T) {
 	lag := int64(60)
 	main := &middleware.RedisReading{Primary: primary(true), EvictionPolicy: "allkeys-lru", MaxMemoryBytes: num(400), MaxConnections: num(10000), CommandsPerSecond: num(10.0 / 3), HitPct: num(200.0 / 3), EvictedPerMinute: num(0)}
-	got := MiddlewareSystem(&middleware.System{ID: "redis/shop/cache", Kind: "redis", Namespace: "shop", Name: "cache", State: "ok", Instances: []middleware.Instance{
+	got := Judge(&middleware.System{ID: "redis/shop/cache", Kind: "redis", Namespace: "shop", Name: "cache", State: "ok", Instances: []middleware.Instance{
 		{Pod: "cache-1", Role: "redis", State: "ok", MemoryBytes: num(100), Connections: num(25), Redis: main},
 		{Pod: "cache-0", Role: "redis", State: "ok", MemoryBytes: num(100), Redis: &middleware.RedisReading{Primary: primary(false), EvictionPolicy: "noeviction", MaxMemoryBytes: num(0), Replication: &middleware.Replication{LinkUp: true, LagBytes: &lag}}},
 		{Pod: "cache-2", Role: "redis", State: "ok", Redis: &middleware.RedisReading{Primary: primary(false), Replication: &middleware.Replication{}}},
@@ -32,10 +32,10 @@ func TestMiddlewareSystem_Redis(t *testing.T) {
 		t.Errorf("状态 %+v %+v", got.Status, got.Instances)
 	}
 	// 没有收到数、但问得到它与主断了：说断了，不说没有数
-	if cut := MiddlewareSystem(&middleware.System{Instances: []middleware.Instance{{State: "no_data", Redis: &middleware.RedisReading{Replication: &middleware.Replication{}}}}}); cut.Status.Code != "link_down" {
+	if cut := Judge(&middleware.System{Instances: []middleware.Instance{{State: "no_data", Redis: &middleware.RedisReading{Replication: &middleware.Replication{}}}}}); cut.Status.Code != "link_down" {
 		t.Errorf("得到 %+v", cut.Status)
 	}
-	if full := MiddlewareSystem(&middleware.System{Instances: []middleware.Instance{{State: "ok", Redis: &middleware.RedisReading{EvictionPolicy: "noeviction", MaxMemoryBytes: num(400)}}}}); full.Instances[0].Redis.Evicts {
+	if full := Judge(&middleware.System{Instances: []middleware.Instance{{State: "ok", Redis: &middleware.RedisReading{EvictionPolicy: "noeviction", MaxMemoryBytes: num(400)}}}}); full.Instances[0].Redis.Evicts {
 		t.Error("noeviction 的满了不会淘汰")
 	}
 	first, second := got.Instances[0], got.Instances[1]
@@ -48,7 +48,7 @@ func TestMiddlewareSystem_Redis(t *testing.T) {
 }
 
 func TestMiddlewareSystem_TiDB(t *testing.T) {
-	got := MiddlewareSystem(&middleware.System{Kind: "tidb", Instances: []middleware.Instance{
+	got := Judge(&middleware.System{Kind: "tidb", Instances: []middleware.Instance{
 		{Pod: "db-0", Role: "tidb", State: "ok", Connections: num(14), Queries: &middleware.QueryReading{PerSecond: num(20), FailedPerSecond: num(1), AvgMs: num(1.234), Errors: []middleware.ErrorCount{{Class: "planner", Count: 3}}}},
 		{Pod: "db-1", Role: "tidb", State: "ok", Queries: &middleware.QueryReading{PerSecond: num(0), FailedPerSecond: num(0)}},
 		{Pod: "kv-0", Role: "tikv", State: "ok", Disk: &middleware.DiskReading{CapacityBytes: 300, AvailableBytes: 225, UsedBytes: 20}},
@@ -63,7 +63,7 @@ func TestMiddlewareSystem_TiDB(t *testing.T) {
 	if d := got.Instances[2].Disk; *d.Pct != 25 || d.OwnBytes != 20 {
 		t.Errorf("盘 %s", text(t, d))
 	}
-	if s := got.Storage; *s.Space.Pct != 4 || s.StoresUp != 3 || s.RegionsDownPeer != 1 || got.Status.Tone != model.ToneOK || len(got.Primaries) != 0 {
+	if s := got.Storage; *s.Space.Pct != 4 || s.StoresUp != 3 || s.RegionsDownPeer != 1 || got.Status.Code != model.MiddlewareStatusReplicasMissing || len(got.Primaries) != 0 {
 		t.Errorf("整个集群 %s", text(t, got))
 	}
 }
@@ -74,7 +74,7 @@ func TestMiddlewareSystem_WithoutNumbers(t *testing.T) {
 		"not_running": model.ToneCrit, "unreachable": model.ToneWarn, "no_data": model.ToneUnknown, "refused": model.ToneUnknown, "needs_password": model.ToneUnknown,
 		"needs_account": model.ToneUnknown, "no_port": model.ToneUnknown, "not_collected": model.ToneUnknown, "unknown": model.ToneUnknown,
 	} {
-		got := MiddlewareSystem(&middleware.System{Kind: "redis", Instances: []middleware.Instance{{Pod: "a", Role: "redis", State: code}}})
+		got := Judge(&middleware.System{Kind: "redis", Instances: []middleware.Instance{{Pod: "a", Role: "redis", State: code}}})
 		one := got.Instances[0]
 		if want := (model.ViewStatus{Tone: tone, Code: code}); got.Status != want || one.Status != want || got.Roles[0].OK != 0 {
 			t.Errorf("%s：得到 %+v %+v", code, got.Status, got.Roles)
@@ -84,11 +84,11 @@ func TestMiddlewareSystem_WithoutNumbers(t *testing.T) {
 		}
 	}
 	// 更新的 Station 多报的一种：说不清，不当成正常
-	later := MiddlewareSystem(&middleware.System{Instances: []middleware.Instance{{State: "something_later"}, {State: "ok"}}})
+	later := Judge(&middleware.System{Instances: []middleware.Instance{{State: "something_later"}, {State: "ok"}}})
 	if want := (model.ViewStatus{Tone: model.ToneUnknown, Code: "unknown"}); later.Status != want {
 		t.Errorf("不认识的状态：%+v", later.Status)
 	}
-	if none := MiddlewareSystem(&middleware.System{}); none.Status.Code != "unknown" {
+	if none := Judge(&middleware.System{}); none.Status.Code != "unknown" {
 		t.Errorf("一个实例都没有：%+v", none.Status)
 	}
 }
@@ -103,7 +103,7 @@ func TestMiddlewareStatusCodes_CoverStation(t *testing.T) {
 	}
 }
 
-// 接口里没有放连接地址、账号、密码的地方
+// 接口里没有放 Station 连的地址、账号、密码的地方。应用自己写的地址另有两处，没有权限的由 HideAddresses 去掉
 func TestMiddlewareList_HasNoPlaceForSecrets(t *testing.T) {
 	seen := 0
 	var walk func(reflect.Type, string)
@@ -115,6 +115,12 @@ func TestMiddlewareList_HasNoPlaceForSecrets(t *testing.T) {
 			for f := range typ.Fields() {
 				name := f.Tag.Get("json")
 				seen++
+				if slices.Contains([]string{"users", "usersKnown", "environment", "addresses", "address", "addressHidden"}, name) {
+					if f.Type.Kind() == reflect.Slice {
+						walk(f.Type, path+"."+name)
+					}
+					continue
+				}
 				for _, word := range []string{"address", "host", "podip", "url", "dsn", "user", "account", "password", "secret", "token", "env", "args"} {
 					if strings.Contains(strings.ToLower(name), word) {
 						t.Errorf("%s.%s 像是放 %s 的", path, name, word)
