@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { ServiceHistory } from "@/api/observe-apm";
 import type { ServiceDetailView, ServiceRelease } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -16,6 +17,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { useIdentity } from "@/ui/identity/useIdentity";
 import { Chip } from "@/ui/primitives/basic";
 import { Card, CardBody } from "@/ui/primitives/layout";
 import { useFirstRows } from "@/ui/primitives/MoreRows";
@@ -26,14 +28,17 @@ import { LoadFailed } from "@/ui/states/LoadFailed";
 import { releaseVerdictText } from "@/ui/services/release-verdict";
 import { UsualRanges } from "./ServiceAbnormal";
 import { ServiceCharts } from "./ServiceCharts";
+import { StoredServiceCharts } from "./StoredServiceCharts";
 
 /** 发布时刻先列最近几次 */
 const RELEASES_SHOWN = 5;
 
-export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetailView }) {
+/** history：自己选的一段早到要由主控存着的给时，图画它，发布照样标 */
+export function ServiceChartsWithReleases({ detail: v, history }: { detail: ServiceDetailView; history?: ServiceHistory }) {
   const { t } = useI18n();
   const r = t.ui.services.detail.releases;
   const now = useNow(60_000);
+  const { color } = useIdentity()(v.service);
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
   const query = useQuery(serviceReleasesQuery(clusterId, v.service.namespace, v.service.name, uiRangeParams(range)));
@@ -68,6 +73,7 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
       )}
     </Card>
   );
+  if (history) return <StoredServiceCharts history={history} color={color} marks={marks} mergedMark={mergedMark} foot={foot} />;
   return <ServiceCharts detail={v} marks={marks} mergedMark={mergedMark} foot={<>{foot}<UsualRanges items={v.abnormal} ranges={v.ranges} onCharts /></>} />;
 }
 

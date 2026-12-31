@@ -17,6 +17,7 @@ import { insightQuery } from "@/queries/insight";
 import { serviceDetailQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { asOfText } from "@/ui/services/as-of";
 import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
@@ -34,8 +35,10 @@ import { ServiceOperations, TopOperations } from "./ServiceOperations";
 import { ServiceNoTracesNote, ServicePodResources } from "./ServicePodResources";
 import { ServiceProfiles } from "./ServiceProfiles";
 import { ServiceRuntimeTab } from "./ServiceRuntime";
-import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { isLongPreset, uiRangeParams, useLongUiRange, type LongUiRange } from "@/ui/hooks/useUiRange";
 import { ServiceAbnormal, UsualRanges } from "./ServiceAbnormal";
+import { detailRange, showsHistory } from "./service-history";
+import { ServiceHistoryCharts } from "./ServiceHistory";
 import { ServiceSlowTraces } from "./ServiceSlowTraces";
 import { SamplingTag } from "@/ui/services/SamplingTag";
 import { ServiceEnvironments } from "./ServiceEnvironments";
@@ -67,7 +70,8 @@ export function ServiceDetailPage() {
   const identityOf = useIdentity();
   const { clusterId } = useCurrentCluster();
   const now = useNow(60_000);
-  const [range] = useUiRange();
+  const chosen = useLongUiRange();
+  const range = detailRange(chosen);
   const query = useQuery(serviceDetailQuery(clusterId, ns, name, uiRangeParams(range), env));
   const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`, true, uiRangeParams(range), env !== undefined ? { env } : undefined));
   const detail = query.data;
@@ -150,29 +154,29 @@ export function ServiceDetailPage() {
           <Empty>{s.env.required}</Empty>
         </Card>
       ) : (
-        <ServiceBody detail={detail} tab={tab} env={env} />
+        <ServiceBody detail={detail} tab={tab} env={env} range={chosen} />
       )}
     </main>
   );
 }
 
 /** 页签下面的内容（数据都在详情接口里；最近的变更按服务的工作负载另取） */
-function ServiceBody({ detail: v, tab, env }: { detail: ServiceDetailView; tab: ServiceTab; /** 地址里带的环境 */ env: string | undefined }) {
+function ServiceBody({ detail: v, tab, env, range }: { detail: ServiceDetailView; tab: ServiceTab; /** 地址里带的环境 */ env: string | undefined; range: LongUiRange }) {
   const ns = v.service.namespace;
   const { color } = useIdentity()(v.service);
-  if (tab === "operations") return <ServiceOperations service={{ name: v.service.name, namespace: ns, env: currentEnv(v) }} operations={v.operations} />;
-  if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} color={color} />;
+  if (tab === "operations") return <><WeekOnly detail={v} range={range} of="operations" /><ServiceOperations service={{ name: v.service.name, namespace: ns, env: currentEnv(v) }} operations={v.operations} /></>;
+  if (tab === "runtime") return <><WeekOnly detail={v} range={range} of="runtime" /><ServiceRuntimeTab namespace={ns} name={v.service.name} env={currentEnv(v)} color={color} /></>;
   if (!v.service.outside && tab === "events") return <ServiceEvents detail={v} />;
   if (!v.service.outside && tab === "config") return <ServiceConfig detail={v} />;
   if (!v.service.outside && tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} env={currentEnv(v)} />;
-  return <Overview detail={v} operationsHref={paths.service(ns, v.service.name, "operations", env)} />;
+  return <Overview detail={v} range={range} operationsHref={paths.service(ns, v.service.name, "operations", env)} />;
 }
 
 /**
  * 概览：先是现在好不好（不正常的指标、三张图与发布），再是谁调它与它调谁、哪个接口慢、最近改了什么，最后才是 Pod、代码来源、接入体检。
  * 没有内容的不出现：跑在外面的机器上的没有 Pod、变更、代码来源；认不出工作负载的没有 Pod 与变更。
  */
-function Overview({ detail: v, operationsHref }: { detail: ServiceDetailView; operationsHref: string }) {
+function Overview({ detail: v, range, operationsHref }: { detail: ServiceDetailView; range: LongUiRange; operationsHref: string }) {
   const { t } = useI18n();
   const d = t.ui.services.detail;
   const { namespace: ns, name, traced, outside } = v.service;
@@ -182,16 +186,19 @@ function Overview({ detail: v, operationsHref }: { detail: ServiceDetailView; op
   const k8sNs = v.service.k8s?.namespace ?? ns;
   const workload = outside ? null : v.workload;
   const calls = v.callers.length + v.callees.length + v.entryHosts.length + v.calleesUnresolved.peers > 0;
+  const history = showsHistory(range, v.operationsFrom);
   return (
     <>
       <ServiceAbnormal items={v.abnormal} ranges={v.ranges} />
-      {traced ? <ServiceChartsWithReleases detail={v} /> : (
+      {history && <ServiceHistoryCharts detail={v} env={env} range={range} />}
+      {traced ? !history && <ServiceChartsWithReleases detail={v} /> : (
         // 没有统计：三张空图收成一行说明
         <>
           <ServiceNoTracesNote namespace={outside ? "" : k8sNs} workload={workload} seenInTraces={v.seenInTraces} />
           <div className="c12"><UsualRanges items={v.abnormal} ranges={v.ranges} onCharts={false} /></div>
         </>
       )}
+      <WeekOnly detail={v} range={range} of="overview" />
       {calls && <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />}
       {traced && <TopOperations service={{ name, namespace: ns, env }} operations={v.operations} failing={v.failingOperations} href={operationsHref} className={calls ? "c7" : "c12"} />}
       {workload && (
@@ -205,4 +212,14 @@ function Overview({ detail: v, operationsHref }: { detail: ServiceDetailView; op
       <ServiceConformance namespace={ns} name={name} env={env} />
     </>
   );
+}
+
+/** 看得比 7 天更早时写在接口、调用、运行时上面的一句：它们只留 7 天，这里看的是哪一段 */
+function WeekOnly({ detail: v, range, of }: { detail: ServiceDetailView; range: LongUiRange; of: "overview" | "operations" | "runtime" }) {
+  const { t } = useI18n();
+  const w = t.ui.history.weekOnly;
+  const now = useNow(60_000);
+  const week = isLongPreset(range) || detailRange(range) !== range;
+  if (!week && (!v.operationsFrom || of === "runtime")) return null;
+  return <p className="c12 mg-no">{week ? w[of] : fill(w.from, { time: shortDateTime(v.operationsFrom, now) })}</p>;
 }

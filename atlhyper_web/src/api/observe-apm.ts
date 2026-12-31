@@ -5,6 +5,7 @@
  */
 
 import type { components, operations } from "@/types/api.gen";
+import { historySpanParams, type HistorySpan } from "./node-metrics";
 import { get } from "./request";
 import type { ObserveResponse } from "./observe-common";
 import type { TraceSummary, TraceDetailView, APMServiceSeriesResponse, CorrelationResult } from "@/types/model/apm";
@@ -62,6 +63,14 @@ export function getAPMServiceSeries(clusterId: string, serviceName: string, minu
     },
     signal,
   );
+}
+
+/** 服务的历史：source 为 stored 时由主控存着的给（起点早于 8 天），按小时或按天一格，另有整段合起来的 */
+export type ServiceHistory = components["schemas"]["APMServiceSeriesResponse"]["data"];
+
+/** 获取服务的历史（最长 1 年） */
+export function getServiceHistory(clusterId: string, serviceName: string, span: HistorySpan, scope: ServiceSeriesScope = {}, signal?: AbortSignal) {
+  return get<ObserveResponse<ServiceHistory>>(`/api/v2/observe/traces/services/${encodeURIComponent(serviceName)}/series`, { cluster_id: clusterId, ...historySpanParams(span), ...scope }, signal);
 }
 
 /** 相关性分析：慢/错请求中显著超标的属性（对齐 ES APM Correlations） */
