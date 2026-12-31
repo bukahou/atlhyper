@@ -59,6 +59,17 @@ type ProgramRow struct {
 	Points []float64 `json:"points"`
 }
 
+// ProgramsStateOf Station 答上来了：有没有每个程序的用量，没有是为什么
+func ProgramsStateOf(usage metrics.ProgramUsage) ProgramsState {
+	switch {
+	case !usage.Alive:
+		return ProgramsNoData
+	case !usage.Reported:
+		return ProgramsAgentOld
+	}
+	return ProgramsOK
+}
+
 // MachineProgramsOf Station 答的换成可以直接画的样子；usage 为 nil 是没有答上来，state 写着为什么
 func MachineProgramsOf(usage *metrics.ProgramUsage, state ProgramsState, start, end time.Time) MachinePrograms {
 	out := MachinePrograms{State: state, Start: start.UTC().Format(time.RFC3339), End: end.UTC().Format(time.RFC3339), Lists: []ProgramList{}, NotCounted: []metrics.ProgramResource{}}

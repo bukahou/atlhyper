@@ -12316,7 +12316,7 @@ export interface components {
          * @description 一种工具用法读的是哪类数据（与 ai/toolkit 的稳定键一致，测试核对）；形状类数据为空串
          * @enum {string}
          */
-        AIDataLabel: "" | "container_logs" | "configmap_data" | "logs" | "traces" | "workload_object" | "code" | "credential_file";
+        AIDataLabel: "" | "container_logs" | "configmap_data" | "logs" | "traces" | "workload_object" | "code" | "credential_file" | "programs";
         /** @description 不给的不改 */
         AIProviderUpdateRequest: {
             name?: string;

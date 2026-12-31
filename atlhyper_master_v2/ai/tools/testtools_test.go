@@ -40,6 +40,7 @@ var hiddenCoverageCalls = map[string]string{
 	"query_capacity":         `{}`,
 	"query_nodes":            `{}`,
 	"query_middleware":       `{}`,
+	"query_programs":         `{"name":"node-1"}`,
 	"query_environment":      `{}`,
 	"query_slo":              `{}`,
 	"query_service":          `{"namespace":"shop","name":"gateway"}`,

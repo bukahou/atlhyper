@@ -64,12 +64,5 @@ func (h *NodeMetricsHandler) programs(w http.ResponseWriter, r *http.Request, cl
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的用量无法解析")
 		return
 	}
-	state := model.ProgramsOK
-	switch {
-	case !usage.Alive:
-		state = model.ProgramsNoData
-	case !usage.Reported:
-		state = model.ProgramsAgentOld
-	}
-	handler.WriteJSON(w, http.StatusOK, model.MachineProgramsOf(&usage, state, start, end))
+	handler.WriteJSON(w, http.StatusOK, model.MachineProgramsOf(&usage, model.ProgramsStateOf(usage), start, end))
 }

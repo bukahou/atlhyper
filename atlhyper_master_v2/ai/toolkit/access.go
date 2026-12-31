@@ -202,11 +202,12 @@ const (
 	LabelWorkloadObject = "workload_object" // 资源原始对象（含 env 字面值）
 	LabelCode           = "code"            // 代码、提交
 	LabelCredentialFile = "credential_file" // 仓库里按文件名公认装凭据的文件（.env、私钥、tfvars …）
+	LabelPrograms       = "programs"        // 机器上每个程序的名字与用量
 )
 
 // Labels 全部稳定键
 func Labels() []string {
-	return []string{LabelContainerLogs, LabelConfigMapData, LabelLogs, LabelTraces, LabelWorkloadObject, LabelCode, LabelCredentialFile}
+	return []string{LabelContainerLogs, LabelConfigMapData, LabelLogs, LabelTraces, LabelWorkloadObject, LabelCode, LabelCredentialFile, LabelPrograms}
 }
 
 // labelNames 稳定键 → 给模型看的叫法（工具说明末尾「这里拿不到」、被拦下时的结果、回放都用这一份；页面的叫法在语言文件里）
@@ -218,6 +219,7 @@ var labelNames = map[string]string{
 	LabelWorkloadObject: "资源的原始对象",
 	LabelCode:           "代码与提交",
 	LabelCredentialFile: "凭据类文件",
+	LabelPrograms:       "机器上的程序名与用量",
 }
 
 // LabelName 稳定键给模型看的叫法；空串或没登记的写「这部分内容」
