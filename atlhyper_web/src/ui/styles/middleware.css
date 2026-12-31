@@ -1,0 +1,9 @@
+/* 中间件：清单与一套的详情。颜色照「是谁」用 --svc-*：一个实例一种 */
+.mw-users{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;min-width:0} .mw-users small{font-size:12px}
+.m-storage{--m:var(--svc-7)} .m-connections{--m:var(--svc-1)} .m-hitPct{--m:var(--svc-3)}
+.mw-plots{--m:var(--svc-1)}
+.lay-pod0{--m:var(--svc-1)} .lay-pod1{--m:var(--svc-2)} .lay-pod2{--m:var(--svc-3)} .lay-pod3{--m:var(--svc-4)} .lay-pod4{--m:var(--svc-5)} .lay-pod5{--m:var(--svc-6)} .lay-pod6{--m:var(--svc-7)}
+.mw-plots .ar-line{stroke-width:1.6;stroke-dasharray:none;opacity:1}
+.ln-pod0{stroke:var(--svc-1)} .ln-pod1{stroke:var(--svc-2)} .ln-pod2{stroke:var(--svc-3)} .ln-pod3{stroke:var(--svc-4)} .ln-pod4{stroke:var(--svc-5)} .ln-pod5{stroke:var(--svc-6)} .ln-pod6{stroke:var(--svc-7)}
+.mw-wrong .inc{cursor:default}
+.mw-gauges .gauge > p{min-height:4.5em}

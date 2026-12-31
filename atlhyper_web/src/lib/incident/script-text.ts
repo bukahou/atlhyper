@@ -35,13 +35,18 @@ type MiddlewareTrouble = NonNullable<IncidentWhat["middleware"]>;
 /** 最要紧的那一样之外，最多再说几样；与通知相同 */
 const middlewareMore = 2;
 
+/** 一样不对写成一句：哪个实例、多少。页面那边没有数的是 null，事件里的是不给 */
+export function middlewareNote(f: { code: string; pod?: string; value?: number | null; limit?: number | null; pct?: number | null; seconds?: number | null }, c: WhatCopy["middleware"]): string {
+  const amount = (v?: number | null) => (v == null ? "?" : f.code === "memory_full" || f.code === "lagging" ? formatBytes(v, 1) : String(Math.round(v)));
+  const line = f.code === "lagging" && f.seconds != null && (f.value == null || f.seconds >= 30) ? c.silent : (c.notes[f.code] ?? "");
+  return fill(line, { pod: f.pod ?? "", n: amount(f.value), limit: amount(f.limit), pct: f.pct == null ? "?" : Math.round(f.pct * 10) / 10, seconds: f.seconds ?? "" });
+}
+
 /** 一套数据库、缓存：标题写哪一套、最要紧的那一样，后面写多少，另外还有哪几样 */
 export function sayMiddleware(m: MiddlewareTrouble, copy: WhatCopy): SaidWhat {
   const c = copy.middleware;
   const notes = m.findings.slice(0, middlewareMore + 1).map((f, i) => {
-    const amount = (v?: number) => (v === undefined ? "?" : f.code === "memory_full" || f.code === "lagging" ? formatBytes(v, 1) : String(Math.round(v)));
-    const line = f.code === "lagging" && f.seconds !== undefined && (f.value === undefined || f.seconds >= 30) ? c.silent : (c.notes[f.code] ?? "");
-    const note = fill(line, { pod: f.pod ?? "", n: amount(f.value), limit: amount(f.limit), pct: f.pct === undefined ? "?" : Math.round(f.pct * 10) / 10, seconds: f.seconds ?? "" });
+    const note = middlewareNote(f, c);
     const text = (f.instances ?? 0) > 1 ? note + fill(c.several, { n: f.instances ?? 0 }) : note;
     return i === 0 ? text : fill(c.also, { problem: c.problems[f.code] ?? "", note: text });
   });

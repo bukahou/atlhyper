@@ -13,12 +13,13 @@ describe("currentNav", () => {
     expect(currentNav("/infra/capacity")).toBe("capacity");
     expect(currentNav("/infra/resources/cronjob")).toBe("workloads");
     expect(currentNav("/infra/nodes/node-1")).toBe("infra");
+    expect(currentNav("/middleware/redis/shop/cache")).toBe("middleware");
   });
 });
 
 describe("NAV", () => {
   it("分三组：先看的、应用、机器；依赖图单独一项，在应用里第一个", () => {
-    expect(NAV.map((g) => `${g.key}:${g.items.map((n) => n.key).join(",")}`)).toEqual(["home,incidents,changes", "map,services,traces,logs,errors,slo,aiApps", "infra,workloads,capacity"].map((x, i) => `${["", "apps", "machines"][i]}:${x}`));
+    expect(NAV.map((g) => `${g.key}:${g.items.map((n) => n.key).join(",")}`)).toEqual(["home,incidents,changes", "map,services,middleware,traces,logs,errors,slo,aiApps", "infra,workloads,capacity"].map((x, i) => `${["", "apps", "machines"][i]}:${x}`));
   });
 });
 

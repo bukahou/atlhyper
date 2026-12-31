@@ -33,6 +33,12 @@ export const machineKeys = {
   errorLogs: (id: string) => ["machines", "errorLogs", id] as const,
 };
 
+export const middlewareKeys = {
+  all: ["middleware"] as const,
+  list: (clusterId: string) => ["middleware", "list", { clusterId }] as const,
+  history: (clusterId: string, id: string, hours: number) => ["middleware", "history", { clusterId, id, hours }] as const,
+};
+
 export const insightKeys = {
   all: ["insight"] as const,
   scope: (scope: InsightScope, clusterId: string, key: string) => ["insight", scope, { clusterId, key }] as const,

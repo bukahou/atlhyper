@@ -4,6 +4,7 @@ import "@/ui/styles/pages.css";
 import "@/ui/styles/programs.css";
 import "@/ui/styles/machines.css";
 import "@/ui/styles/infra.css";
+import "@/ui/styles/middleware.css";
 import "@/ui/styles/services.css";
 import "@/ui/styles/identity.css";
 import "@/ui/styles/map.css";
