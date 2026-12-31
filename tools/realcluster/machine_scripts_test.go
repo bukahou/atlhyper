@@ -77,6 +77,7 @@ func (m *outsideMachine) scriptsRun(t *testing.T) {
 	}
 	demoTimer(t, "demo-good", "/bin/true")
 	demoTimer(t, "demo-bad", "/bin/false")
+	demoTimer(t, "demo-slow", "/bin/sleep 40") // 每分钟里跑四十秒：读的时刻不能总撞上它在跑
 	asRoot(t, demoCron, fmt.Sprintf("* * * * * root %[1]s sync -- /bin/true\n* * * * * nobody %[1]s other -- /bin/true\n", runPath))
 	if state, _ := exec.Command("systemctl", "is-active", "cron").Output(); strings.TrimSpace(string(state)) != "active" {
 		t.Fatalf("这台机器上没有在跑的 cron：%s", state)
@@ -158,6 +159,12 @@ func (m *outsideMachine) scriptsRun(t *testing.T) {
 	if s := m.scriptNamed(t, "sync", "root"); *s.EverySeconds < 55 || *s.EverySeconds > 65 {
 		t.Errorf("每分钟一次的，说成 %d 秒", *s.EverySeconds)
 	}
+	eventually(t, 5*time.Minute, func() error {
+		if s := m.scriptNamed(t, "demo-slow", ""); s == nil || s.Runs < 2 || s.Failures > 0 {
+			return fmt.Errorf("每分钟跑四十秒的，数不到它跑完：%s", asJSON(s))
+		}
+		return nil
+	})
 	// 从这里起 cron 里没有 sync 了：后面几步做完之后看它有没有说没按时跑。中间断网的那一段不算
 	asRoot(t, demoCron, fmt.Sprintf("* * * * * nobody %s other -- /bin/true\n", runPath))
 }
@@ -207,6 +214,6 @@ func (m *outsideMachine) scriptsLeft(t *testing.T, said string) {
 	if out := shell(t, "sudo -u nobody "+runPath+" other -- echo still runs"); out != "still runs" {
 		t.Errorf("留下的那个跑不了脚本：%q", out)
 	}
-	shell(t, "sudo rm "+demoCron+" && sudo systemctl stop demo-good.timer demo-bad.timer && sudo rm /etc/systemd/system/demo-*")
+	shell(t, "sudo rm "+demoCron+" && sudo systemctl stop demo-good.timer demo-bad.timer demo-slow.timer && sudo rm /etc/systemd/system/demo-*")
 	shell(t, "sudo systemctl daemon-reload")
 }
