@@ -351,6 +351,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `agent.applications.route` | `agent` | `agent`：应用发给自己那台节点上的 Agent。`station`：直接发给 Station，见[什么时候要这样](#接上应用)。`prepare`：[从 `station` 换到 `agent`](#升级) 时用，中间不断 |
 | `agent.containerLogs.namespaces` | `[]` | 收哪些命名空间里容器打印的日志，见[下面](#收容器的日志) |
 | `agent.kubelet.enabled` | `true` | Pod 与容器用了多少 CPU、内存，存储卷用了多少，由每个 Agent 向自己那台节点的 kubelet 读；`false` 时不采，Agent 也就没有任何 Kubernetes 账号 |
+| `agent.diskHealth.enabled` | `false` | 节点上每块盘的健康（SMART）：固态盘还能用多久，有没有读不出的扇区。打开后每台节点多一个特权容器，见[下面](#盘的健康) |
 | `station.collector.scrape.ingress` | `true` | SLO 用的入口请求数、错误率与延迟。认得出哪几种、哪种要自己开，见[下面](#入口的请求) |
 | `station.collector.scrape.ciliumEnvoy` | `auto` | 只管其中 Cilium 的 Gateway API；`false` 是不要它 |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
@@ -506,7 +507,7 @@ curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh
 
 | | |
 |---|---|
-| 装了什么 | AtlHyper Agent：一个程序、一个 systemd 服务。从主控下载，不用连外网，核对校验和；里面是 node_exporter 与 OpenTelemetry Collector 的库。服务用系统用户 `atlhyper-machine`，没有选容器时没有任何特权。另有一个平时不跑的服务，只在更新时换程序，见[权限与端口](#权限与端口)。还有一个小命令 `atlhyper-run`，给 cron 里的脚本用。机器上原来就有的 node_exporter、Collector 不用，也不改 |
+| 装了什么 | AtlHyper Agent：一个程序、一个 systemd 服务。从主控下载，不用连外网，核对校验和；里面是 node_exporter 与 OpenTelemetry Collector 的库。服务用系统用户 `atlhyper-machine`，没有选容器时没有任何特权。另有一个平时不跑的服务，只在更新时换程序，见[权限与端口](#权限与端口)；还有一个每小时跑一下，读[盘的健康](#盘的健康)。还有一个小命令 `atlhyper-run`，给 cron 里的脚本用。机器上原来就有的 node_exporter、Collector 不用，也不改 |
 | 占多少 | 下载约 29 MB，磁盘约 100 MB，内存约 25 MB。应用送得再多、攒着的再多，内存也不超过 250 MB：快到的时候先不收应用的，机器自己的指标留到最后。选了容器的，查容器时 Docker 自己也会多用内存：一台 1 GB 的机器上约 110 MB，大半在交换区。连不上主控时，等着送的最多再占 300 MB 磁盘：指标 200 MB，约够半天；日志 100 MB。选了容器的再多 300 MB，选了应用的链路再多 150 MB。装的时候那台机器要有 800 MB 空闲，选了容器再多要 400 MB，选了应用的链路再多要 200 MB |
 | 送什么 | 每 15 秒一次机器的指标：都是数字，和系统、磁盘、网卡的名字，还有用得最多的那些程序的名字（[关得掉](#谁在用)）。大约每分钟一次 systemd 定时器上一次什么时候跑的、成没成。其余的由你选：系统日志（警告以上、全部，或不收），Docker 的容器和它们的日志，你点名的日志文件。一台机器每分钟最多存 1 MB 日志，没存下来的有多少，机器页上写着 |
 | 能读到什么 | 收系统日志，服务在 `systemd-journal` 组里。**日志文件只读在那台机器上跑命令时点名的那几个：** 名单写在 `/etc/atlhyper-machine/files`，只有 root 改得了，跑命令时会打出来；有人在旁边放一个指到别处的链接，不会跟过去。点名的文件要让别的用户也读得到；在 Debian、Ubuntu 上，只给 `adm` 组读的也行。读不了的，机器页上写着是哪一个。点名之前就在文件里的不送，从点名那一刻起写的才送。**看容器要的权限大得多：** 服务就能用 Docker 的套接字、能读任何文件，和 root 一样大。不放心就把「Docker 容器」的勾去掉；原来选过的，再跑一次命令收回权限Linux 5.13 起，这个服务起来时还把自己关在用不到的地方外面（Landlock）：你的文件里它只读得到点名的日志文件所在的那几个目录，就算为 Docker 得了特权也一样。这样的目录换成了另一个时，它自己重新起来一次。 |
@@ -591,6 +592,24 @@ services:
 - **谁看得到。** 「查看者」以上，见[权限等级](#权限等级)。
 - **怎么关。** 默认开着。集群外的机器：在它的页面上点「改收什么」，一分钟内自己换上，不用跑命令。集群的节点：设 `agent.programUsage.enabled=false`。关了之后那里不再读任何程序；已经存下的，和别的指标一样到期才删。
 
+#### 盘的健康
+
+每块盘自己记着它怎样了（SMART）。节点页和机器页上，每块盘那一格写着：
+
+- 固态盘：寿命用掉多少，照现在的写法大约还能用多久，一共写了多少，备用块还剩多少。
+- 机械盘：有几个读不出的扇区，开机多久了。
+- 两种都有温度。
+
+软 RAID（mdadm）少没少盘、ZFS 的池怎样、内存纠错的次数，机器上有的才出现，不用另外打开。
+
+**要坏了会通知你。** 盘自己说要坏了、已经只能读、读不出的扇区在变多、软 RAID 或 ZFS 的池少了盘、内存有纠不回来的错，都会。寿命用掉 90%，或照现在的写法三个月内到头，也会。第一次看见时就已经这样的，只在页面上标出来，不通知。
+
+- **集群的节点：默认关着。** 设 `agent.diskHealth.enabled=true` 打开，每台节点上多一个 Pod `atlhyper-agent-disks-…`，申请 5m CPU、48 MiB 内存。它是特权容器：盘只回答 root，而 Kubernetes 只让特权容器打开盘。所以它单独一个，Agent 照旧没有特权。它没有 Kubernetes 账号，网络策略不许它连任何地方。它每小时读一次，在节点上写一个文件，由 Agent 去送。
+- **集群外的机器：装上就有。** 早先装的，把机器页上给的命令再跑一次。读盘的是另一个 systemd 服务，用 root 跑，每小时一次，读完就结束；它只能读盘，没有网络。不要它时，在那台机器上跑 `sudo systemctl disable --now atlhyper-machine-disks.timer`；以后再跑一次安装的命令，它会又打开。
+- **只读，不改盘。** 读型号、大小，和盘自己记着的那些数。不往盘上写，不改盘的设置，不启动自检。序列号不记下来，也不送出去。
+- **睡着的机械盘不叫醒。** 上一次读过以后没有人用过的盘，不去碰它。有人用过的，先问它是不是在睡，在睡就等下一次。页面上写着这些数是什么时候读的。
+- **有的盘读不到。** 虚拟机的盘，SAS 盘，RAID 卡后面的盘，网络上的盘，Mac 上的盘。接在 USB 上的也不读：有的硬盘盒一问就掉线。是哪一块、为什么，页面上写着。
+
 #### 大小
 
 全套申请 1 核 CPU、2.7 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.3 核、192 MiB、1 GiB。加上 `size=small` 时申请 0.23 核、0.7 GiB 内存，每台节点再加 20m CPU、88 MiB；存储卷不变。
@@ -628,6 +647,8 @@ services:
 **Agent** 用节点的网络。它的两个端口只听节点的本机地址（19133、19888、19317、19318）。收应用数据的两个（19317、19318）听在节点的地址上，同一个网络里的机器都可以来连，而网络策略管不到它们，所以由 Agent 自己看每条连接是从哪来的：只放这台节点自己和它上面的 Pod 进来，不用登录；别处来的，包括别的节点，一个字节都不读就断开。端口用 `agent.ports` 改，设成 `agent.applications.route=station` 就不开这两个。
 
 节点的 `/proc`、`/sys` 与文件系统以只读方式挂给它，它不用 root 跑。[收容器日志](#收容器的日志)时它要加入 root 组，因为日志文件归这个组。Agent 起来时先把自己关在用不到的地方外面（Landlock，Linux 5.13 起自带）：节点上它只读得到 `/proc`、`/sys` 与容器的日志，别的文件一个都读不到，就算程序被人控制了也一样。关上了没有，它的第一行日志里说。内核没有这一层的照旧跑；这时收着容器日志的话，节点上别的、这个组能读的文件它也读得到。设 `agent.nodeExporter.enabled=false`、改用自己的 node_exporter 时，节点的文件系统完全不挂。
+
+打开[盘的健康](#盘的健康)时，每台节点上另有一个特权容器，和 Agent 分开。Agent 只多读它写下的那一个文件。
 
 #### 备份
 
@@ -895,7 +916,7 @@ helm uninstall atlhyper --namespace atlhyper
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 ```
 
-收过容器日志的，每台节点上会留下一个很小的目录 `/var/lib/atlhyper-agent`，到节点上删掉。集群里还有第二套时，只删这一套的那部分：`/var/lib/atlhyper-agent/<命名空间>_<安装名>`。
+收过容器日志的，每台节点上会留下一个很小的目录 `/var/lib/atlhyper-agent`，到节点上删掉。集群里还有第二套时，只删这一套的那部分：`/var/lib/atlhyper-agent/<命名空间>_<安装名>`。打开过[盘的健康](#盘的健康)的，`/var/lib/atlhyper-disks` 也一样。
 
 ### 从源码运行的前置条件
 

@@ -1,6 +1,10 @@
 package charttest
 
 import (
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -71,6 +75,25 @@ func TestDiskHealth_PrivilegeStaysInItsOwnPod(t *testing.T) {
 	}
 	if got := containerEnv(t, ms, "agent", "agent")["AGENT_DISK_HEALTH_FILE"]; got != readset.NodeDisks {
 		t.Errorf("Agent 去看 %q，小程序写在 %q", got, readset.NodeDisks)
+	}
+}
+
+// 说明书三种语言写的名字、申请多少、留在节点上的目录，与装出来的一样
+func TestREADME_DiskHealth(t *testing.T) {
+	ms := mustRender(t, render{release: "atlhyper", cluster: newFakeCluster(t), set: []string{"agent.diskHealth.enabled=true"}})
+	disks := get[*appsv1.DaemonSet](t, ms, "DaemonSet", "atlhyper-agent-disks").Spec.Template.Spec
+	asked := disks.Containers[0].Resources.Requests
+	facts := []string{"`atlhyper-agent-disks-…`", asked.Cpu().String() + " CPU", fmt.Sprintf("%d MiB", asked.Memory().Value()>>20), "`" + path.Dir(hostPathOf(disks, "disk-health")) + "`"}
+	for _, readme := range readmes {
+		content, err := os.ReadFile(filepath.Join(repoRoot, readme))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, fact := range facts {
+			if !strings.Contains(string(content), fact) {
+				t.Errorf("%s 里没有 %s", readme, fact)
+			}
+		}
 	}
 }
 

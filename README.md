@@ -352,6 +352,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `agent.applications.route` | `agent` | `agent`: applications send to the Agent on their node. `station`: straight to the Station, see [when that is needed](#send-data-from-your-applications). `prepare`: for [changing from `station` to `agent`](#upgrade) without a gap |
 | `agent.containerLogs.namespaces` | `[]` | Namespaces whose containers' output is collected as logs, see [below](#collect-the-logs-of-containers) |
 | `agent.kubelet.enabled` | `true` | How much CPU and memory Pods and containers use and how full volumes are, read by each Agent from the kubelet of its own node; `false` turns this off, and the Agents have no Kubernetes account at all |
+| `agent.diskHealth.enabled` | `false` | The health of every disk of the nodes (SMART): how long an SSD will last, whether there are unreadable sectors. Turning it on adds one privileged container per node, see [below](#disk-health) |
 | `station.collector.scrape.ingress` | `true` | Requests, error rate and latency at the ingress, for SLO. What is recognised and what you have to turn on: [below](#requests-at-the-ingress) |
 | `station.collector.scrape.ciliumEnvoy` | `auto` | Only the Cilium Gateway API among these; `false` leaves it out |
 | `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
@@ -507,7 +508,7 @@ The address in the command is the one AtlHyper is open at in your browser, or `M
 
 | | |
 |---|---|
-| What is installed | The AtlHyper Agent: one program and one systemd service. It is downloaded from the Master, not from the internet, and compared with a checksum; it has the libraries of node_exporter and the OpenTelemetry Collector in it. The service runs as the system user `atlhyper-machine`, without any privileges unless you choose containers. A second service, which is not running otherwise, replaces the program when it is updated, see [Permissions and ports](#permissions-and-ports). A small command, `atlhyper-run`, is for scripts started by cron. A node_exporter or Collector that is on the machine already is neither used nor changed |
+| What is installed | The AtlHyper Agent: one program and one systemd service. It is downloaded from the Master, not from the internet, and compared with a checksum; it has the libraries of node_exporter and the OpenTelemetry Collector in it. The service runs as the system user `atlhyper-machine`, without any privileges unless you choose containers. A second service, which is not running otherwise, replaces the program when it is updated, see [Permissions and ports](#permissions-and-ports); a third one runs for a moment every hour and reads [disk health](#disk-health). A small command, `atlhyper-run`, is for scripts started by cron. A node_exporter or Collector that is on the machine already is neither used nor changed |
 | What it takes | About 29 MB of download, 100 MB of disk and 25 MB of memory. Never more than 250 MB of memory, whatever applications send and however much is waiting: before it gets there it first stops taking what applications send, and the metrics of the machine come last. With containers, Docker itself also uses more memory while it is asked about them, about 110 MB on a machine with 1 GB, most of it in swap. While the Master cannot be reached, up to 300 MB more disk for what waits: 200 MB of metrics, enough for about half a day, and 100 MB of logs; the same again with containers, and 150 MB with traces of applications. The machine must have 800 MB free for the installation, with containers 400 MB more, with traces of applications 200 MB more |
 | What is sent | Every 15 seconds the metrics of the machine: figures, and the names of the system, disks, network cards and the programs that use the most ([you can turn these off](#which-programs-use-the-most)). About once a minute when the timers of systemd last ran and how that went. The rest is what you choose: the system log (warnings and above, everything, or nothing), the containers of Docker and their logs, and log files you name. At most 1 MB of logs per machine and minute is kept; the page of the machine says how much was not |
 | What it may read | For the system log the service is in the group `systemd-journal`. **Only the log files that were chosen when the command ran on the machine are read.** They are written down in `/etc/atlhyper-machine/files`, which only root can change; the command shows them. A link that somebody puts next to them and that leads elsewhere is not followed. A log file you name has to be readable by other users; on Debian and Ubuntu, one that only the group `adm` may read works as well. What cannot be read is shown on the page of the machine. What was in a file before you named it is not sent, only what is written from then on. **Containers need much more:** the service may then use the socket of Docker and read any file, which is as much as root may do. If you do not want that, take the tick off "Docker containers", and run the command once more if they were chosen before Since Linux 5.13 the service also shuts itself out of everything else when it starts (Landlock): of your files it can then only read those in the directories of the chosen log files, even with the privilege it gets for Docker. When such a directory is replaced by another one, it starts again by itself, once. |
@@ -592,6 +593,24 @@ The page of a node and of a machine lists the programs that use the most CPU, me
 - **Who can see it.** Viewer access or higher, see [Permission levels](#permission-levels).
 - **Turn it off.** It is on by default. For a machine outside the cluster choose "Change what is collected" on its page: it follows within a minute, without running a command. For the nodes set `agent.programUsage.enabled=false`. Nothing about programs is read there any more; what is already stored stays until it is as old as the other metrics that are deleted.
 
+#### Disk health
+
+Every disk keeps a record of how it is doing (SMART). On the page of a node and of a machine, the tile of each disk shows:
+
+- For an SSD: how much of its life is used, about how long it will last if you go on writing as you do now, how much has been written in all, and how many spare blocks are left.
+- For a hard disk: how many sectors cannot be read, and how long it has been powered on.
+- For both, the temperature.
+
+Whether a software RAID (mdadm) has lost a disk, the state of ZFS pools and the number of memory errors corrected appear on machines that have them; you do not have to turn anything on for these.
+
+**You are notified when something is failing.** A disk says it is about to fail, it can only be read, the number of unreadable sectors grows, a software RAID or a ZFS pool has lost a disk, or the memory had errors that could not be corrected. Also when 90% of the life of a disk is used, or it will be used up within three months at the present rate. What was already like this when it was first seen is marked on the page, but you are not notified.
+
+- **Nodes of the cluster: off by default.** Set `agent.diskHealth.enabled=true` to turn it on. Every node then has one more Pod, `atlhyper-agent-disks-…`, which requests 5m CPU and 48 MiB of memory. Its container is privileged: disks answer only root, and Kubernetes lets only privileged containers open a disk. This is why it is separate, and the Agent still has no privileges. It has no Kubernetes account, and the network policy does not let it connect to anything. Once an hour it reads the disks and writes one file on the node, which the Agent sends.
+- **Machines outside the cluster: on from the start.** On a machine you installed earlier, run the command on its page once more. Another systemd service reads the disks: it runs as root once an hour and then ends, can only read the disks, and has no network. If you do not want it, run `sudo systemctl disable --now atlhyper-machine-disks.timer` on that machine; running the install command again turns it back on.
+- **It only reads.** It reads the model, the size and what the disk has recorded. It writes nothing to a disk, changes no setting and starts no self-test. Serial numbers are not stored and not sent.
+- **It does not wake a hard disk that is asleep.** A disk that nobody has used since the last time is left alone. One that has been used is first asked whether it is asleep, and if it is, it waits for the next time. The page says when the figures were read.
+- **Some disks cannot be read.** These are the disks of virtual machines, SAS disks, disks behind a RAID controller, disks on the network, and the disks of a Mac. Disks on USB are not read either, because some enclosures disconnect when asked. The page says which disk it is and why.
+
 #### Size
 
 The full installation requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.3 CPU, 192 MiB and 1 GiB. With `size=small` it requests 0.23 CPU and 0.7 GiB of memory, plus 20m CPU and 88 MiB per node; the volumes stay the same.
@@ -629,6 +648,8 @@ Measured on a simulated cluster without telemetry, one to two minutes per size, 
 **The Agents** use the network of their node. Two of their ports listen only on its loopback address (19133 and 19888). The two that take the data of applications (19317 and 19318) listen on the address of the node, where every machine in the same network can try to connect, and a network policy cannot protect them. So the Agent looks at where each connection comes from: only the node itself and the Pods on it are let in, without a sign-in. Everything else, other nodes included, is disconnected before a single byte is read. `agent.ports` changes the numbers, and `agent.applications.route=station` closes these two.
 
 `/proc`, `/sys` and the file system of the node are mounted read-only, and the Agent does not run as root. [Collecting container logs](#collect-the-logs-of-containers) needs the group root, which the log files belong to. When it starts, the Agent shuts itself out of everything it does not need (Landlock, part of Linux since 5.13): of the node it can then read `/proc`, `/sys` and the logs of the containers, and no other file, even if somebody took it over. Its first log line says whether this worked. Where the kernel does not have it, the Agent runs all the same; while container logs are collected it could then read every other file of the node that this group may read. With `agent.nodeExporter.enabled=false` and your own node_exporter the file system of the node is not mounted at all.
+
+With [disk health](#disk-health) turned on, every node also has one privileged container, separate from the Agent. The Agent only reads the one file it writes.
 
 #### Back up
 
@@ -896,7 +917,7 @@ This keeps the database, the telemetry data and the keys: installing again under
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 ```
 
-If you collected container logs, the small directory `/var/lib/atlhyper-agent` stays on every node; delete it there. If the cluster has a second installation, delete only the part of this one, `/var/lib/atlhyper-agent/<namespace>_<release>`.
+If you collected container logs, the small directory `/var/lib/atlhyper-agent` stays on every node; delete it there. If the cluster has a second installation, delete only the part of this one, `/var/lib/atlhyper-agent/<namespace>_<release>`. If you turned on [disk health](#disk-health), do the same with `/var/lib/atlhyper-disks`.
 
 ### Prerequisites for running from source
 

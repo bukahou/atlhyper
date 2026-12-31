@@ -1,8 +1,10 @@
 package hosthealth
 
 import (
+	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -50,4 +52,18 @@ func text[T ~string](list []T) (out []string) {
 		out = append(out, string(one))
 	}
 	return out
+}
+
+// 说明书三种语言写的「什么时候通知」与判断用的一样
+func TestREADME_WhenItTells(t *testing.T) {
+	months := model.HealthWearOutDays / 30
+	for path, wears := range map[string]string{"README.md": "within three months", "docs/static/readme/README_zh.md": "三个月内到头", "docs/static/readme/README_ja.md": "3 か月以内"} {
+		content, err := os.ReadFile("../../" + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(content), fmt.Sprintf(" %d%% ", model.HealthWearWarnPct)) && !strings.Contains(string(content), fmt.Sprintf(" %d%%，", model.HealthWearWarnPct)) || months != 3 || !strings.Contains(string(content), wears) {
+			t.Errorf("%s 写的与判断的不一样：寿命用掉 %d%%、%d 个月内到头", path, model.HealthWearWarnPct, months)
+		}
+	}
 }
