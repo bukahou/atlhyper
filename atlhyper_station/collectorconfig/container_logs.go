@@ -8,8 +8,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
-// containerLogsDir 容器的标准输出由运行时写在这台机器的这个目录里：<命名空间>_<Pod>_<UID>/<容器>/<第几次启动>.log
-const containerLogsDir = "/var/log/pods"
+// ContainerLogsDir 容器的标准输出由运行时写在这台机器的这个目录里：<命名空间>_<Pod>_<UID>/<容器>/<第几次启动>.log
+const ContainerLogsDir = "/var/log/pods"
 
 const (
 	// containerLogPoll 多久看一次有没有新的行。Station 攒批本来就等 5 秒，看得再勤也不会早入库；
@@ -82,7 +82,7 @@ func readContainerLogs(namespaces []string) fileLogReceiver {
 		Operators:       []containerParser{{Type: "container", MaxLogSize: containerLogLine, OnError: "drop"}},
 	}
 	for _, namespace := range namespaces {
-		current := path.Join(containerLogsDir, namespace+"_*", "*", "*.log")
+		current := path.Join(ContainerLogsDir, namespace+"_*", "*", "*.log")
 		receiver.Include = append(receiver.Include, current, current+".????????-??????")
 	}
 	return receiver

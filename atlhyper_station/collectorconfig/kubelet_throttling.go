@@ -31,7 +31,7 @@ func kubeletThrottlingJob() scrapeJob {
 		Path:              "/metrics/cadvisor",
 		EnableCompression: &uncompressed, // 同一台机器上，压了又解只费 CPU
 		Scheme:            "https",
-		Authorization:     &scrapeAuthorization{CredentialsFile: serviceAccountToken},
+		Authorization:     &scrapeAuthorization{CredentialsFile: ServiceAccountToken},
 		TLS:               &scrapeTLS{InsecureSkipVerify: true},
 		MetricRelabel: []relabelRule{
 			keepMatching(anyOf(kubeletNames(query.KubeletThrottlingMetrics)), labelMetricName),

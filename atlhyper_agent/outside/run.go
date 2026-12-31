@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_agent/namedfiles"
 	"AtlHyper/atlhyper_agent/nodemetrics"
+	"AtlHyper/atlhyper_agent/sight"
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/machine"
@@ -40,6 +41,10 @@ type Agent struct {
 	docker   *dockerGate
 	named    *namedfiles.Gate
 
+	view    sight.View // 看得到哪些
+	allowed []namedfiles.Allowed
+	began   time.Time
+
 	machine, dockerPart, apps *part
 
 	plan     machine.Plan // 现在照着收的；还没有问到过为空
@@ -54,18 +59,21 @@ type Agent struct {
 	updates *updates
 }
 
-// Run 跑到 ctx 取消、各块手里的都停好
-func Run(ctx context.Context, s Settings) error { return run(ctx, s, thisSystem()) }
+// Run 跑到 ctx 取消、各块手里的都停好；view 是 Narrow 给的。有要看的现在看不到时也停下，由 systemd 重新起来
+func Run(ctx context.Context, s Settings, view sight.View) error {
+	return run(ctx, s, thisSystem(), view)
+}
 
-func run(ctx context.Context, s Settings, on system) error {
+func run(ctx context.Context, s Settings, on system, view sight.View) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	a := &Agent{settings: s, system: on, master: newMaster(s.Master, s.Token), docker: newDockerGate(s.Docker, filepath.Join(s.inState(machineconfig.DockerStateDir), "docker.sock"))}
+	a := &Agent{settings: s, system: on, view: view, began: time.Now(), master: newMaster(s.Master, s.Token), docker: newDockerGate(s.Docker, filepath.Join(s.inState(machineconfig.DockerStateDir), "docker.sock"))}
 	a.updates = newUpdates(s, a.master)
 	allowed, err := namedfiles.ReadList(s.NamedFiles)
 	if err != nil { // 说不出准许哪些，就一个都不读
 		log.Error("读不了准许读哪些文件的名单，点名的文件都先不收", "file", s.NamedFiles, "err", err)
 	}
+	a.allowed = allowed
 	if a.named, err = namedfiles.NewGate(s.namedDir(), allowed); err != nil {
 		return err
 	}
@@ -91,6 +99,11 @@ func run(ctx context.Context, s Settings, on system) error {
 	tick := time.NewTicker(lookEvery)
 	defer tick.Stop()
 	for ctx.Err() == nil {
+		if path := a.outOfSight(); path != "" {
+			log.Info("起来以后才有的，或换成了另一个，现在看不到：停下，由 systemd 重新起来就看得到了", "path", path)
+			cancel(nil)
+			break
+		}
 		a.look(ctx)
 		select {
 		case <-ctx.Done():

@@ -70,6 +70,11 @@ func certificates() []Place {
 	return append(out, once(Read, filepath.SplitList(os.Getenv("SSL_CERT_DIR"))...)...)
 }
 
+// libraries 不是静态编的程序起来时要的
+func libraries() []Place {
+	return append(once(Run, "/lib", "/lib64", "/usr/lib", "/usr/lib64", "/nix/store"), once(Read, "/etc/ld.so.cache", "/etc/ld.so.preload")...)
+}
+
 // Node 集群里的一台节点上收什么；空着的不收
 type Node struct {
 	Proc, Sys string // 节点的 /proc、/sys 挂在哪
@@ -107,7 +112,7 @@ func OfMachine(m Machine) []Place {
 		// 系统日志由 journalctl 读，定时器、Docker 停没停问 systemctl：程序自己、它们的库、不交东西给它们时接的 /dev/null
 		places(Read, "/var/log/journal", "/run/log/journal", "/etc/machine-id"),
 		places(Run, installed("journalctl"), installed("systemctl")),
-		once(Run, "/lib", "/lib64", "/usr/lib", "/usr/lib64", "/nix/store"), once(Read, "/etc/ld.so.cache", "/etc/ld.so.preload"),
+		libraries(),
 		places(Write, os.DevNull),
 		places(Read, "/etc/group"), // 有没有 docker 这个组：要不要再跑一次安装的命令
 	)

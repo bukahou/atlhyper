@@ -1,9 +1,11 @@
 package sight
 
 import (
+	"debug/elf"
 	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"syscall"
 	"unsafe"
 
@@ -55,16 +57,29 @@ func closeAndRunAgain(list []Place, note string) error {
 	if err != nil {
 		return err
 	}
+	list = append(slices.Clone(list), Place{Path: program, Access: Run})
+	if needsLibraries(program) { // 发布的是静态编的；测试、本地用 cgo 编的不是
+		list = append(list, libraries()...)
+	}
 	failed := make(chan error, 1)
 	go func() {
 		runtime.LockOSThread()
-		err := closeThread(append(list, Place{Path: program, Access: Run}))
+		err := closeThread(list)
 		if err == nil {
 			err = syscall.Exec(program, os.Args, append(os.Environ(), note))
 		}
 		failed <- err
 	}()
 	return <-failed
+}
+
+func needsLibraries(program string) bool {
+	file, err := elf.Open(program)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	return slices.ContainsFunc(file.Progs, func(p *elf.Prog) bool { return p.Type == elf.PT_INTERP })
 }
 
 func closeThread(list []Place) error {

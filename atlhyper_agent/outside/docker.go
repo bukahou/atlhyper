@@ -160,6 +160,13 @@ func (g *dockerGate) look(ctx context.Context) (machine.ReadState, dockerInfo) {
 	return machine.ReadOK, g.info
 }
 
+// root 上一次问到的，Docker 把东西放在哪；没有问到为空
+func (g *dockerGate) root() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.info.Root
+}
+
 func (g *dockerGate) ask(ctx context.Context, path string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker"+path, nil)
 	if err != nil {
