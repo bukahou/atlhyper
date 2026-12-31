@@ -1,0 +1,117 @@
+{
+  "nodeName": "mini",
+  "nodeIP": "",
+  "timestamp": "0001-01-01T00:00:00Z",
+  "cpu": {
+    "usagePct": 70,
+    "userPct": 50,
+    "systemPct": 20,
+    "iowaitPct": 0,
+    "load1": 18.36,
+    "load5": 27.93,
+    "load15": 20.73,
+    "cores": 3
+  },
+  "memory": {
+    "totalBytes": 7516192768,
+    "availableBytes": 4375609344,
+    "freeBytes": 1310408704,
+    "cachedBytes": 3065200640,
+    "buffersBytes": 0,
+    "usagePct": 41.78,
+    "swapTotalBytes": 0,
+    "swapFreeBytes": 0,
+    "swapUsagePct": 0,
+    "oomKillTotal": 0
+  },
+  "disks": [
+    {
+      "device": "/dev/disk0",
+      "mountPoint": "/",
+      "fsType": "apfs",
+      "totalBytes": 343073095680,
+      "availBytes": 98773533061,
+      "usagePct": 71.21,
+      "readBytesPerSec": 1048576,
+      "writeBytesPerSec": 2097152,
+      "readIOPS": 50,
+      "writeIOPS": 100,
+      "ioUtilPct": 0,
+      "awaitReadMs": 1,
+      "awaitWriteMs": 2,
+      "queueDepth": 0,
+      "inodeUsagePct": 0,
+      "readOnly": false
+    }
+  ],
+  "networks": [
+    {
+      "interface": "en0",
+      "up": true,
+      "speedBps": 0,
+      "mtu": 1500,
+      "rxBytesPerSec": 125000,
+      "txBytesPerSec": 25000,
+      "rxPktPerSec": 100,
+      "txPktPerSec": 50,
+      "rxErrPerSec": 0,
+      "txErrPerSec": 0,
+      "rxDropPerSec": 0,
+      "txDropPerSec": 0
+    }
+  ],
+  "temperature": {
+    "cpuTempC": 0,
+    "cpuMaxC": 0,
+    "cpuCritC": 0,
+    "sensors": []
+  },
+  "psi": {
+    "cpuSomePct": 0,
+    "memSomePct": 0,
+    "memFullPct": 0,
+    "ioSomePct": 0,
+    "ioFullPct": 0
+  },
+  "tcp": {
+    "currEstab": 0,
+    "alloc": 0,
+    "inUse": 0,
+    "timeWait": 0,
+    "socketsUsed": 0
+  },
+  "system": {
+    "conntrackEntries": 0,
+    "conntrackLimit": 0,
+    "filefdAllocated": 0,
+    "filefdMax": 0,
+    "entropyBits": 0,
+    "procsRunning": 0,
+    "procsBlocked": 0,
+    "arpEntries": 0,
+    "timeOffsetMs": 0,
+    "timeSynced": false
+  },
+  "vmstat": {
+    "pgFaultPerSec": 0,
+    "pgMajFaultPerSec": 0,
+    "pswpInPerSec": 0,
+    "pswpOutPerSec": 0
+  },
+  "softnet": {
+    "droppedPerSec": 0,
+    "squeezedPerSec": 0
+  },
+  "kernel": "25.6.0",
+  "os": "macOS 26.7.3",
+  "agentMemoryBytes": 20971520,
+  "hardwareProfile": "unknown",
+  "hardware": {
+    "fans": [],
+    "cooling": []
+  },
+  "pending": [
+    "psi",
+    "vmstat"
+  ]
+}
