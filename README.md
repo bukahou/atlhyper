@@ -344,7 +344,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `station.rbac.readOnly` | `false` | `true` lets the Station only read: restart, scale, update image, set resources, delete Pod and cordon are refused |
 | `station.rbac.readSecrets` | `true` | `false` takes away the permission to read Secrets: the web UI then has no list of Secrets, cannot show what is in one, and does not record that one changed |
 | `secrets.existingSecret` | - | Use your own Secret instead of generated keys |
-| `station.retention` | `168h` | How long traces, logs and metrics are kept. Set it at the first installation; later changes have no effect |
+| `station.retention` | `168h` | How long traces, logs and metrics are kept. Set it at the first installation; later changes have no effect. For anything older, see [below](#how-far-back-you-can-look) |
 | `station.clickhouse.persistence.size` | `20Gi` | Size of the volume for traces, logs and metrics. It can only be increased, see [Upgrade](#upgrade) |
 | `station.clickhouse.holdInMemory` | `60s` | How long new data stays in the memory of ClickHouse before it is written to the volume, `10s` to `5m`; `0s` writes it at once. It can be queried all the time, and a normal restart loses nothing. When ClickHouse is killed or the node loses power, this much is lost. Writing at once rewrites the same data again and again, which wears out small SSDs. Not used with an external ClickHouse |
 | `station.clickhouse.enabled`, `station.clickhouse.externalEndpoint`, `station.clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
@@ -611,6 +611,22 @@ Whether a software RAID (mdadm) has lost a disk, the state of ZFS pools and the 
 - **It does not wake a hard disk that is asleep.** A disk that nobody has used since the last time is left alone. One that has been used is first asked whether it is asleep, and if it is, it waits for the next time. The page says when the figures were read.
 - **Some disks cannot be read.** These are the disks of virtual machines, SAS disks, disks behind a RAID controller, disks on the network, and the disks of a Mac. Disks on USB are not read either, because some enclosures disconnect when asked. The page says which disk it is and why.
 
+#### How far back you can look
+
+| What | Kept for |
+|------|----------|
+| Traces, logs, errors, and metrics per minute | 7 days (`station.retention`) |
+| CPU, memory, load, temperature, network and every disk of each machine; requests, failures and latency of each service; availability and latency of each domain | 90 days per hour, 1 year per day |
+
+Anything older than 7 days is kept by the Master itself: once an hour it writes the lowest, average and highest values to its own volume. There is nothing to turn on, and no switch.
+
+- **Where to see it.** On node, machine and service pages, pick “90 days” or “1 year” at the top. The SLO page goes back 90 days, and a domain can be judged over 30 or 90 days: use “Edit target” and change the rolling window. In the capacity forecast, the charts of node memory and partitions continue to the left with older values; the forecast still uses only the last 30 days. The AI can answer questions such as “how was last month?”.
+- **It builds up from the day you install this version.** The 7 days still available are filled in at that point, and nothing before that. The charts say from which day there is data. Days without data stay blank: they count neither as 0 nor as fine.
+- **What you cannot see.** Older data has only values per hour and per day, not the minute or the request. Individual endpoints, programs and log lines have nothing older either.
+- **How much room it takes.** 5 machines, 15 services and 14 domains need about 17 MB for a full year; the volume of the Master is 1 GiB. Backups include it and grow by the same amount.
+- **How long it is kept cannot be changed.** 90 days and 1 year are fixed, and whatever is past them is deleted every hour. `station.retention` only covers the 7-day part, and only works at the first installation.
+- **No gap when the Master was down.** When it starts again it fills in the hours it missed, as long as that was no more than 7 days.
+
 #### Size
 
 The full installation requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.3 CPU, 192 MiB and 1 GiB. With `size=small` it requests 0.23 CPU and 0.7 GiB of memory, plus 20m CPU and 88 MiB per node; the volumes stay the same.
@@ -661,7 +677,7 @@ kubectl -n atlhyper exec deployment/atlhyper-controller -- tar czf - -C /app/dat
 kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
 ```
 
-The Master keeps running. The backup holds users, settings, incidents and the audit log, not the telemetry in ClickHouse. It is written to the Master's own volume, and the second command copies it to your machine, because a lost volume takes its backups with it. Do not write it to `/tmp`: that directory is emptied when the Pod is replaced. The keys are not in the backup, and without them stored credentials cannot be decrypted; the third command saves them in readable form, so keep that file safe. Old backups are not deleted, and `<name>` must be new each time.
+The Master keeps running. The backup holds users, settings, incidents, the audit log and the [history per hour and per day](#how-far-back-you-can-look), not the telemetry in ClickHouse. It is written to the Master's own volume, and the second command copies it to your machine, because a lost volume takes its backups with it. Do not write it to `/tmp`: that directory is emptied when the Pod is replaced. The keys are not in the backup, and without them stored credentials cannot be decrypted; the third command saves them in readable form, so keep that file safe. Old backups are not deleted, and `<name>` must be new each time.
 
 #### Upgrade
 
