@@ -214,6 +214,22 @@ func TestMachineDoor_TokenStaysOut(t *testing.T) {
 	}
 }
 
+// 安装脚本的说明：不用登录；这个主控的脚本没有签名时说没有
+func TestMachineDoor_ScriptRelease(t *testing.T) {
+	var signed []byte
+	h := newMachineDoor(MachineDoorConfig{Machines: &fakeIntake{}, ScriptRelease: func() []byte { return signed }})
+	ask := func() *httptest.ResponseRecorder {
+		return answer(h, httptest.NewRequest(http.MethodGet, "/machines/install.sh.release", nil))
+	}
+	if rec := ask(); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "not signed") {
+		t.Errorf("没有签名：%d %q", rec.Code, rec.Body)
+	}
+	signed = []byte("version=x\nsignature=y\n")
+	if rec := ask(); rec.Code != http.StatusOK || rec.Body.String() != string(signed) || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") {
+		t.Errorf("签过的：%d %v %q", rec.Code, rec.Header(), rec.Body)
+	}
+}
+
 // 机器用的程序：不用登录，能接着上次断的地方下载；没有带的说没有，⛔ 不给一页网页
 func TestMachineDoor_Program(t *testing.T) {
 	dir := t.TempDir()

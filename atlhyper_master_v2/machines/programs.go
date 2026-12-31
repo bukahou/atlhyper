@@ -34,6 +34,7 @@ type programStore struct {
 	dir      string
 	sums     func() map[machine.Platform]string  // 压缩包的 sha256；没有带的不在里面
 	releases func() map[machine.Platform]Carried // 它的发布说明；没有带的不在里面
+	script   func() carriedScript                // 安装脚本
 }
 
 // Carried 主控带着的一份程序
@@ -49,6 +50,7 @@ func newProgramStore(dir string) *programStore {
 
 func newProgramStoreWith(dir string, trusted func() agentrelease.Keys) *programStore {
 	p := &programStore{dir: dir}
+	p.script = sync.OnceValue(func() carriedScript { return p.readScript(trusted()) })
 	p.releases = sync.OnceValue(func() map[machine.Platform]Carried {
 		out := map[machine.Platform]Carried{}
 		for platform := range p.sums() {

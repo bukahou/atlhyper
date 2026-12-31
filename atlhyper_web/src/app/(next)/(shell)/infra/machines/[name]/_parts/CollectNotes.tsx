@@ -23,14 +23,14 @@ export function CollectNotes({ machine: m, list, drop }: { machine: Machine; lis
         {m.outdated && (
           <>
             <Note tone="warn">{fill(why, { name: m.name })}</Note>
-            {canManage ? <RerunCommand publicUrl={list?.publicUrl ?? ""} /> : <p className="sm mut">{s.askCommand}</p>}
+            {canManage ? <RerunCommand machine={m} publicUrl={list?.publicUrl ?? ""} /> : <p className="sm mut">{s.askCommand}</p>}
           </>
         )}
         {m.switching && <Note>{fill(s.switchingLine, { name: m.name })}</Note>}
         {m.officialPrograms && !m.outdated && canManage && (
           <>
             <Note>{fill(s.officialPrograms, { name: m.name })}</Note>
-            <RerunCommand publicUrl={list?.publicUrl ?? ""} />
+            <RerunCommand machine={m} publicUrl={list?.publicUrl ?? ""} />
           </>
         )}
         {unread.map((text) => <Note key={text} tone="warn">{text}</Note>)}

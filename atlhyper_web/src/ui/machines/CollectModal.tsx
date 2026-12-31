@@ -28,7 +28,7 @@ export function CollectModal({ machine: m, clusterId, onClose }: { machine: Mach
     return (
       <Modal title={fill(s.savedTitle, { name: m.name })} onClose={onClose} footer={<Btn onClick={onClose}>{t.ui.common.close}</Btn>}>
         <p className="sm">{fill(named ? s.addedFiles : m.followsChanges ? s.switching : s.rerun, { name: m.name })}</p>
-        {(named || !m.followsChanges) && <RerunCommand publicUrl={publicUrl ?? ""} />}
+        {(named || !m.followsChanges) && <RerunCommand machine={m} publicUrl={publicUrl ?? ""} />}
       </Modal>
     );
   }

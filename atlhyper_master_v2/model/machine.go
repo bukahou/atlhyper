@@ -59,6 +59,8 @@ type MachineView struct {
 	OfficialPrograms bool `json:"officialPrograms"`
 	// FollowsChanges 装着现在的程序：改了收什么它自己换上
 	FollowsChanges bool `json:"followsChanges"`
+	// RerunCommand 要在那台机器上再跑一次时的命令：由装着的程序核对过安装脚本再跑。它核对不了的为空，用下载脚本的那条
+	RerunCommand string `json:"rerunCommand"`
 	// Program 上面的程序是哪一版，要不要更新
 	Program MachineProgram `json:"program"`
 	// Reads 要收的各样，那台机器上现在读不读得了（早先那种装法的，是装的时候）；从来没有送回来过时是空的

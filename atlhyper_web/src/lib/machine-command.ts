@@ -47,5 +47,5 @@ export function installCommand(url: string, token: string): string {
   return `${download(url)} && sudo sh ${INSTALL_SCRIPT} --to ${word(url)} --token ${token}`;
 }
 
-/** 装过的机器上再跑一次：照现在的「收什么」来，地址与令牌用它存着的 */
+/** 装过的机器上再跑一次：照现在的「收什么」来，地址与令牌用它存着的。装着的程序核对得了脚本时不用这条，见 RerunCommand */
 export const updateCommand = (url: string) => `${download(url)} && sudo sh ${INSTALL_SCRIPT} --update`;
