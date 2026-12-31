@@ -13,7 +13,7 @@ export interface CurveChart {
 }
 
 /** 页面上的先后 */
-const ORDER = ["storage", "memory", "connections", "commands", "queries", "hitPct", "avgMs", "failedPct", "evicted"];
+const ORDER = ["storage", "memory", "connections", "commands", "queries", "commits", "hitPct", "avgMs", "failedPct", "size", "buffer", "evicted"];
 /** 一直是 0 就不占一张图的：没有失败、没有淘汰 */
 const QUIET = ["failedPct", "evicted"];
 const rank = (key: string) => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);

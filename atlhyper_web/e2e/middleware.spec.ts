@@ -4,7 +4,7 @@
 import type { Page } from "@playwright/test";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
-import { ADDRESS, cache, CACHE, evicting, locked, LOCKED, middlewareList, ORDERS, outside, OUTSIDE, saying, TIDB, tidb, troubledList, withoutAddresses } from "./data/middleware";
+import { ADDRESS, cache, CACHE, evicting, ledger, locked, LOCKED, middlewareList, orders, ORDERS, ORDERS_KEY, outside, OUTSIDE, saying, stock, TIDB, tidb, troubledList, withoutAddresses } from "./data/middleware";
 import { Broken, Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 
@@ -27,6 +27,7 @@ test.describe("清单", () => {
     await expect(rows.first()).toContainText("85%");
     // 占满了、会淘汰的不算事
     await expect(rows.nth(1)).toContainText("100%");
+    await expect(rows.nth(1)).toContainText(s.gauges.notes.evicts_full);
     await expect(rows.nth(1).locator(".fl-g")).toHaveClass("fl-g");
     // 没有它自己的数的写为什么，照样有谁在用
     await expect(rows.nth(3)).toContainText(s.status.needs_account);
@@ -101,7 +102,7 @@ test.describe("一套的详情", () => {
     await expect(page.locator(".mw-wrong .inc")).toHaveCount(2);
     await expect(page.locator(".mw-wrong .inc").nth(1)).toContainText("1.7 GiB");
     await expect(page.locator(".gauge")).toHaveCount(3);
-    await expect(page.locator(".gauge.warn")).toContainText(s.gauges.refuses);
+    await expect(page.locator(".gauge.warn")).toContainText(s.gauges.notes.refuses);
     await expect(page.locator(".mw-plots .plot")).toHaveCount(4);
     await expect(page.locator(".mw-plots .plot").first().locator(".lg span")).toHaveCount(3);
     await expect(page.locator(".mw-plots .mg-no")).toContainText(s.charts.names.evicted);
@@ -130,6 +131,55 @@ test.describe("一套的详情", () => {
     await expect(line(page)).toContainText(t.ui.middleware.status.needs_password);
     await expect(page.locator(".gauge, .plot")).toHaveCount(0);
     expect(backend.callsTo(HISTORY)).toHaveLength(0);
+  });
+
+  test("要账号的：三步写好了能复制，密码是占位的，页面上没有填密码的地方", async ({ page, app, consoleErrors, t }) => {
+    const s = t.ui.middleware.access;
+    await app.open(paths.middleware(ORDERS));
+    const card = cards(page).filter({ hasText: s.title });
+    await expect(card.locator("li")).toHaveCount(3);
+    await expect(card.locator("li").nth(0)).toContainText("GRANT pg_monitor");
+    await expect(card.locator("li").nth(1)).toContainText(`${ORDERS_KEY}.password=CHANGE_ME`);
+    await expect(card.locator("li").nth(1)).toContainText(`${ORDERS_KEY}.tls=true`);
+    await expect(card.locator("li").nth(2)).toContainText("rollout restart");
+    await expect(card.getByRole("button", { name: t.ui.common.copy })).toHaveCount(3);
+    await expect(card.locator("input")).toHaveCount(0);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("放错的说得出哪里错；清单没有换的先说换；只差重启的只有一步", async ({ page, app, backend, t }) => {
+    const s = t.ui.middleware.access;
+    const wrong = { ...orders, access: { ...orders.access!, keys: [{ key: ORDERS_KEY, problem: "placeholder" as const }] } };
+    backend.on(LIST, middlewareList([wrong], { unmatchedKeys: ["mysql.dta.stock-db"], unrecognizedKeys: 2 }));
+    await app.open(paths.middleware());
+    await expect(cards(page).first()).toContainText("mysql.dta.stock-db");
+    await expect(cards(page).first()).toContainText(fill(s.unrecognized, { n: 2 }));
+    await page.goto(paths.middleware(ORDERS));
+    await expect(cards(page).filter({ hasText: s.title })).toContainText(s.problems.placeholder);
+    backend.on(LIST, middlewareList([{ ...orders, access: { mounted: false, keys: [], placeholder: "CHANGE_ME", encrypted: "", steps: [] } }]));
+    await page.goto(paths.middleware(ORDERS));
+    await expect(cards(page).filter({ hasText: s.title })).toContainText(s.notMounted);
+    backend.on(LIST, middlewareList([{ ...orders, access: { ...orders.access!, steps: orders.access!.steps.slice(2) } }]));
+    await page.goto(paths.middleware(ORDERS));
+    await expect(cards(page).filter({ hasText: s.title }).locator("li")).toHaveCount(1);
+  });
+
+  test("给了账号的 PostgreSQL、MySQL：连接、大小、缓冲池、命中率，从的落后多少秒", async ({ page, app, backend, consoleErrors, t }) => {
+    const s = t.ui.middleware;
+    backend.on(LIST, middlewareList([stock, ledger]));
+    await app.open(paths.middleware(ledger.id));
+    await expect(page.locator(".gauge")).toHaveCount(3);
+    await expect(page.locator(".gauge").nth(1)).toContainText("3.4");
+    await expect(page.locator(".gauge").nth(1)).not.toContainText(s.gauges.noLimit);
+    await expect(table(page, s.instances.title)).toContainText(fill(s.instances.commits, { n: "96" }));
+    await expect(table(page, s.instances.title)).toContainText(s.instances.primary);
+    await expect(page.locator(".mw-plots .plot")).toHaveCount(4);
+    await page.goto(paths.middleware(stock.id));
+    await expect(page.locator(".mw-wrong .inc")).toContainText("412");
+    await expect(page.locator(".gauge").nth(1)).toContainText(s.gauges.notes.cache);
+    await expect(table(page, s.instances.title).locator("a.tr").nth(1)).toContainText(fill(s.instances.lagSeconds, { n: 412 }));
+    await expect(page.locator(".mw-plots .plot")).toHaveCount(3);
+    expect(consoleErrors).toEqual([]);
   });
 
   test("曲线没有取到：只有那一块写没取到；事件没有查成写明", async ({ page, app, backend, consoleErrors, t }) => {

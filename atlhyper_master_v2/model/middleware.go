@@ -50,6 +50,9 @@ type MiddlewareList struct {
 	Troubled int `json:"troubled"`
 	// AddressHidden 应用写的地址是链路里的内容：看的人没有 traces.read 时不给，这里写明
 	AddressHidden bool `json:"addressHidden"`
+	// UnmatchedKeys 放只读账号的 Secret 里认得出写法、集群里却没有这一套的（命名空间或名字写错了），只有键的前半段；UnrecognizedKeys 认不出是哪一套的有几项
+	UnmatchedKeys    []string `json:"unmatchedKeys"`
+	UnrecognizedKeys int      `json:"unrecognizedKeys"`
 }
 
 // HideAddresses 去掉应用写的地址
@@ -97,6 +100,8 @@ type MiddlewareSystem struct {
 	Main   *MiddlewareGauge  `json:"main"`
 	// Incidents 它最近出过的几起事件，还没好的在前
 	Incidents []MiddlewareIncident `json:"incidents"`
+	// Access 给了只读账号才看得到、账号不对的才有：怎么给
+	Access *MiddlewareAccess `json:"access"`
 }
 
 // MiddlewareRole 一种角色有几个、其中没有事的几个
@@ -119,6 +124,7 @@ type MiddlewareInstance struct {
 	Disk        *MiddlewareDisk        `json:"disk"`        // TiKV 才有
 	Redis       *MiddlewareRedis       `json:"redis"`
 	Queries     *MiddlewareQueries     `json:"queries"`
+	Database    *MiddlewareDatabase    `json:"database"`
 	Replication *MiddlewareReplication `json:"replication"` // 从的才有
 }
 
@@ -149,6 +155,21 @@ type MiddlewareRedis struct {
 	HitPct              *float64 `json:"hitPct"` // 这几分钟没有人读过为 null
 	EvictedPerMinute    *float64 `json:"evictedPerMinute"`
 	RejectedConnections *float64 `json:"rejectedConnections"` // 最近十分钟因为连接满了没有接的
+}
+
+// MiddlewareDatabase PostgreSQL、MySQL 才有的几样；每秒、每分钟的是最近几分钟的平均，几个库合起来
+type MiddlewareDatabase struct {
+	Primary *bool `json:"primary"` // 说不准为 null
+	// PostgreSQL 的
+	SizeBytes          *float64 `json:"sizeBytes"`
+	CommitsPerSecond   *float64 `json:"commitsPerSecond"`
+	RollbacksPerSecond *float64 `json:"rollbacksPerSecond"`
+	HitPct             *float64 `json:"hitPct"`    // 要的数据在它自己的缓存里的占比；这几分钟没有人读过为 null
+	Deadlocks          *float64 `json:"deadlocks"` // 最近十分钟几次
+	// MySQL 的
+	QueriesPerSecond *float64         `json:"queriesPerSecond"`
+	SlowPerMinute    *float64         `json:"slowPerMinute"`
+	Buffer           *MiddlewareUsage `json:"buffer"` // 缓冲池，字节；用满是正常的
 }
 
 // MiddlewareReplication 一个从与主之间

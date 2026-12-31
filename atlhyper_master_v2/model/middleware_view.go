@@ -16,7 +16,10 @@ type MiddlewareGaugeNote string
 const (
 	MiddlewareGaugePlain   MiddlewareGaugeNote = ""
 	MiddlewareGaugeEvicts  MiddlewareGaugeNote = "evicts"  // 内存满了会自己淘汰旧的
+	// MiddlewareGaugeEvictsFull 会自己淘汰、现在也占得很满：不算事
+	MiddlewareGaugeEvictsFull MiddlewareGaugeNote = "evicts_full"
 	MiddlewareGaugeRefuses MiddlewareGaugeNote = "refuses" // 内存满了再写就报错
+	MiddlewareGaugeCache   MiddlewareGaugeNote = "cache"   // 放的是缓存，用满是正常的
 )
 
 // MiddlewareGauge 一套的一个仪表。Key 与曲线同一个叫法（model_v3/middleware 的 Curve*）

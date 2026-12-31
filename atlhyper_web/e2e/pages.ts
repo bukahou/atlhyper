@@ -41,7 +41,7 @@ export const PAGES: PageEntry[] = [
   guest("中间件", paths.middleware()),
   { name: "中间件详情：Redis", path: paths.middleware(CACHE) },
   { name: "中间件详情：TiDB", path: paths.middleware(TIDB) },
-  { name: "中间件详情：没有它自己的数", path: paths.middleware(ORDERS) },
+  { name: "中间件详情：要账号的，怎么给", path: paths.middleware(ORDERS) },
   { name: "中间件详情：只从链路里看得到", path: paths.middleware(OUTSIDE) },
   { name: "接入体检", path: paths.serviceConformance() },
   { name: "环境体检", path: paths.environment() },

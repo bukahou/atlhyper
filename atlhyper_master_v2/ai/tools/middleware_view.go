@@ -98,6 +98,7 @@ type middlewareInstanceForModel struct {
 	Disk        *model.MiddlewareDisk              `json:"disk,omitempty"`
 	Redis       *model.MiddlewareRedis             `json:"redis,omitempty"`
 	Queries     *model.MiddlewareQueries           `json:"queries,omitempty"`
+	Database    *model.MiddlewareDatabase          `json:"database,omitempty"`
 	Replication *model.MiddlewareReplication       `json:"replication,omitempty"`
 	LastHour    map[string]middlewareCurveForModel `json:"lastHour,omitempty"`
 }
@@ -208,7 +209,7 @@ func middlewareDetailOf(s *model.MiddlewareSystem, addressesHidden bool) *middle
 		LastSeenAt: s.LastSeenAt, Primaries: s.Primaries, Storage: s.Storage}
 	for _, i := range s.Instances[:min(len(s.Instances), maxMiddlewareInstances)] {
 		out.Instances = append(out.Instances, middlewareInstanceForModel{Pod: i.Pod, Role: i.Role, Health: i.Status.Tone, Means: middlewareMeans(i.Status.Code), LastSeenAt: i.LastSeenAt, StartedAt: i.StartedAt,
-			Memory: i.Memory, Connections: i.Connections, Disk: i.Disk, Redis: i.Redis, Queries: i.Queries, Replication: i.Replication})
+			Memory: i.Memory, Connections: i.Connections, Disk: i.Disk, Redis: i.Redis, Queries: i.Queries, Database: i.Database, Replication: i.Replication})
 	}
 	out.MoreInstances = len(s.Instances) - len(out.Instances)
 	return out

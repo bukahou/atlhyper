@@ -7,7 +7,7 @@ import { formatBytes } from "@/lib/format";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { toneOf } from "@/ui/middleware/SystemsTable";
-import { primaryText, replicationText, statusText, workText } from "@/ui/middleware/texts";
+import { isPrimary, primaryText, replicationText, statusText, workText } from "@/ui/middleware/texts";
 import { paths } from "@/ui/paths";
 import { Dot, MeterValue, Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
@@ -34,7 +34,7 @@ export function InstancesCard({ system: x }: { system: MiddlewareSystem }) {
           <Dot tone={toneOf(i.status.tone)} />
           <b className="mono">{i.pod}</b>
           <small className="mut2">{c.roles[i.role] ?? i.role}</small>
-          {primary && <Tag line strong={i.redis?.primary === true}>{primary}</Tag>}
+          {primary && <Tag line strong={isPrimary(i) === true}>{primary}</Tag>}
         </span>
       ),
       state: <span className={i.status.tone === "ok" ? "mut2" : undefined}>{statusText(i.status.code, s)}</span>,

@@ -47,6 +47,8 @@ export default function MiddlewarePage() {
             {() => <StaleMark signal="metrics"><SystemsTable systems={own} label={s.recognized} /></StaleMark>}
           </QueryBlock>
           {unheard && <p className="card-bd sm mut2">{s.users.unknown}</p>}
+          {d && d.unmatchedKeys.length > 0 && <p className="card-bd sm">{fill(s.access.unmatched, { keys: d.unmatchedKeys.join(t.ui.join.list) })}</p>}
+          {d && d.unrecognizedKeys > 0 && <p className="card-bd sm">{fill(s.access.unrecognized, { n: d.unrecognizedKeys })}</p>}
         </Card>
       )}
       {traced.length > 0 && (

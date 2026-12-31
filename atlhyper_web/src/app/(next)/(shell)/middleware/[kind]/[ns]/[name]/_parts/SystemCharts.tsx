@@ -12,7 +12,7 @@ import { fill } from "@/ui/format/template";
 import { useUiRangeSpan } from "@/ui/hooks/useUiRange";
 import { Tiles } from "@/ui/infra/Tile";
 import { curveCharts, type CurveChart } from "@/ui/middleware/curves";
-import { amountText } from "@/ui/middleware/texts";
+import { amountText, isBytes } from "@/ui/middleware/texts";
 import { PlainLine } from "@/ui/primitives/FoldCard";
 import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -61,7 +61,7 @@ function CurvePlot({ chart: c }: { chart: CurveChart }) {
       format={format}
       span={span}
       yMax={c.key === "hitPct" ? 100 : undefined}
-      scale={c.key === "memory" || c.key === "storage" ? "binary" : undefined}
+      scale={isBytes(c.key) ? "binary" : undefined}
       empty={s.charts.empty}
       legend={c.curves.length === 1 ? <span>{first.pod}</span> : c.curves.map((x) => <span key={x.pod} className={`lay-${x.layer.key}`}><i />{x.pod} <em>{say(x.layer.points)}</em></span>)}
     />

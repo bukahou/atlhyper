@@ -13,7 +13,7 @@ export function SystemName({ s }: { s: MiddlewareSystem }) {
     <span className="svc" title={name}>
       <OtherTile mark={s.mark} small />
       <span className="svc-name"><b>{name}</b></span>
-      <small className="mut2">{s.kindLabel}</small>
+      <small className="mw-kind">{s.kindLabel}</small>
     </span>
   );
 }
