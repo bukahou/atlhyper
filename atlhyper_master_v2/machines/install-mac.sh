@@ -147,10 +147,11 @@ stop_job() {
   rm -f "${DAEMONS:?}/${1:?}.plist"
 }
 
-# wait_until_stopped: the Agent finishes what it is just sending. The rest stays on disk
+# wait_until_stopped: the Agent finishes what it is just sending. The rest stays on disk. Only the Agent is waited for: macOS starts
+# programs of its own for every user, and those stay
 wait_until_stopped() {
   tries=0
-  while pgrep -u "$AGENT_USER" >/dev/null 2>&1 || pgrep -f "^$PROGRAMS/bin/atlhyper-agent replace" >/dev/null 2>&1; do
+  while pgrep -u "$AGENT_USER" -x atlhyper-agent >/dev/null 2>&1 || pgrep -f "^$PROGRAMS/bin/atlhyper-agent replace" >/dev/null 2>&1; do
     tries=$((tries + 1))
     if [ $tries -gt 100 ]; then pkill -KILL -u "$AGENT_USER" || true; fi
     [ $tries -le 110 ] || fail "the Agent that was here before does not stop"
@@ -217,7 +218,9 @@ last_messages() { tail -n 15 "$LOGS/agent.log" >&2 || true; }
 # macOS may refuse to remove a user, depending on what this was started from
 remove_user() {
   dscl . -read "/Users/$AGENT_USER" UniqueID >/dev/null 2>&1 || dscl . -read "/Groups/$AGENT_USER" PrimaryGroupID >/dev/null 2>&1 || return 0
-  # what macOS makes for every user that runs something
+  # what macOS starts and makes for every user that runs something
+  launchctl bootout "user/$(id -u "$AGENT_USER")" >/dev/null 2>&1 || true
+  pkill -KILL -u "$AGENT_USER" || true
   find /private/var/folders -mindepth 2 -maxdepth 2 -user "$AGENT_USER" -exec rm -rf {} + 2>/dev/null || true
   reason=$(dscl . -delete "/Users/$AGENT_USER" 2>&1) || true
   if dscl . -read "/Users/$AGENT_USER" UniqueID >/dev/null 2>&1; then

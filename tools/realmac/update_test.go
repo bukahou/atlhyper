@@ -116,7 +116,7 @@ func (m *outsideMac) refusesOthers(t *testing.T) {
 	for _, set := range []string{"ci", "ci-broken"} { // 更旧的；签过名、比装着的新的
 		shell(t, fmt.Sprintf("mkdir %[1]s/%[3]s; gzip -dc %[2]s/carried/%[3]s/*.gz >%[1]s/%[3]s/program; cp %[2]s/carried/%[3]s/*.release %[1]s/%[3]s/release", given, *built, set))
 	}
-	before, running := shell(t, "shasum -a 256 "+program), shell(t, "pgrep -P 1 -u _atlhyper")
+	before, running := shell(t, "shasum -a 256 "+program), shell(t, findAgent)
 	for _, c := range []struct{ name, change, reason string }{
 		{"没有签名", "sed -i '' /^signature=/d release", "unsigned"},
 		{"改过说明", "sed -i '' s/^version=.*/version=ci-other/ release", "signature"},
@@ -144,7 +144,7 @@ sudo chown -h _atlhyper $state/update-program $state/update-release; rm -rf $dir
 	if after := shell(t, "shasum -a 256 "+program); after != before {
 		t.Errorf("程序变了：%s → %s", before, after)
 	}
-	if now := shell(t, "pgrep -P 1 -u _atlhyper"); now != running {
+	if now := shell(t, findAgent); now != running {
 		t.Error("没有换，平时跑着的那个却重启了")
 	}
 	m.unprivileged(t)

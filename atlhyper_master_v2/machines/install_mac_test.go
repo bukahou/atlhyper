@@ -45,7 +45,7 @@ uname() { case $1 in -s) echo Darwin ;; *) echo arm64 ;; esac; }
 `
 const macStubs = `
 note() { echo "$*" >>"$FAKE/asked"; }
-id() { case $1 in -u) echo 0 ;; *) [ -e "$FAKE/ds/Users/$1/UniqueID" ] ;; esac; }
+id() { case $* in -u) echo 0 ;; "-u "*) cat "$FAKE/ds/Users/$2/UniqueID" ;; *) [ -e "$FAKE/ds/Users/$1/UniqueID" ] ;; esac; }
 sysctl() { cat "$FAKE/arm64"; }
 sw_vers() { cat "$FAKE/version"; }
 dscacheutil() { :; }
@@ -62,7 +62,7 @@ dscl() {
 chown() { note "chown $*"; }
 chmod() { note "chmod $*"; case " $* " in *" -N "*) ;; *) command chmod "$@" ;; esac; }
 pkill() { note "pkill $*"; rm -f "$FAKE/running"; }
-pgrep() { [ -e "$FAKE/running" ]; }
+pgrep() { case "$*" in "-u _atlhyper -x atlhyper-agent" | -f*) [ -e "$FAKE/running" ] ;; esac; } # 只按用户找的，系统替它起的也在里面，一直有
 sleep() { :; }
 launchctl() {
   note "launchctl $*"
@@ -173,8 +173,8 @@ func (m *fakeMac) left() (files []string) {
 	m.t.Helper()
 	for _, dir := range []string{"etc", "opt", "var", "Library", "fake/jobs", "fake/ds/Users/_atlhyper", "fake/ds/Groups/_atlhyper"} {
 		_ = filepath.WalkDir(filepath.Join(m.root, dir), func(path string, d os.DirEntry, err error) error {
-			if err == nil && (!d.IsDir() || strings.Contains(path, "atlhyper")) {
-				files = append(files, strings.TrimPrefix(path, m.root))
+			if file := strings.TrimPrefix(path, m.root); err == nil && (!d.IsDir() || strings.Contains(file, "atlhyper")) {
+				files = append(files, file)
 			}
 			return nil
 		})
@@ -266,6 +266,9 @@ func TestInstallScript_OnAMac(t *testing.T) {
 		if left := m.left(); len(left) > 0 {
 			t.Errorf("%s：还留着 %q", shell, left)
 		}
+		if !strings.Contains(m.read("fake/asked"), "launchctl bootout user/497\n") {
+			t.Errorf("%s：系统替那个用户起的还在跑", shell)
+		}
 		if said, err = m.run(shell, "--remove"); err != nil || !strings.Contains(said, "Nothing of it is installed") {
 			t.Errorf("%s：再拿掉一次：%v\n%s", shell, err, said)
 		}
@@ -278,7 +281,7 @@ func TestInstallScript_MacsItCannotUse(t *testing.T) {
 		change func(m *fakeMac)
 		says   string
 	}{
-		"Intel 的":    {func(m *fakeMac) { m.write("fake/arm64", "") }, "Intel processor"},
+		"Intel 的":   {func(m *fakeMac) { m.write("fake/arm64", "") }, "Intel processor"},
 		"太老的":       {func(m *fakeMac) { m.write("fake/version", "12.7.6\n") }, "macOS 12.7.6 is too old; 13 or newer"},
 		"主控没有带它用的":  {func(m *fakeMac) { m.stubs = "AGENT_SHA256_arm64=\n" }, "this AtlHyper has no program for Macs"},
 		"空闲不够":      {func(m *fakeMac) { m.stubs = "df() { echo; echo '/dev/disk3s5 1 1 1048576 1% 1 1 1% /'; }\n" }, "1024 MB free"},

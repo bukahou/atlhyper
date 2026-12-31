@@ -69,9 +69,9 @@ func (s *launchdService) Exited(context.Context) (bool, error) {
 	return s.started != 0 && !s.alive(s.started), nil
 }
 
-// running 平时跑着的那个：由 launchd 直接起的、那个用户的。它起的别的命令不算
+// running 平时跑着的那个：由 launchd 直接起的、那个用户的这个程序。它起的别的命令不算，系统替每个用户起的（distnoted 之类）也不算：那些不会跟着退出
 func (s *launchdService) running(ctx context.Context) []int {
-	said, _ := s.command(ctx, "/usr/bin/pgrep", "-P", "1", "-u", s.user) // 一个都没有时也算出错
+	said, _ := s.command(ctx, "/usr/bin/pgrep", "-P", "1", "-u", s.user, "-x", "atlhyper-agent") // 一个都没有时也算出错
 	var pids []int
 	for _, field := range strings.Fields(said) {
 		if pid, err := strconv.Atoi(field); err == nil {

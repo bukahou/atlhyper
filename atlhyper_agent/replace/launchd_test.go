@@ -71,7 +71,7 @@ func TestLaunchd_Restart(t *testing.T) {
 		if err := s.Restart(t.Context()); err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
-		if f.asked[0] != "/usr/bin/pgrep -P 1 -u _atlhyper" || !slices.Equal(f.asked[1:], tc.want) {
+		if f.asked[0] != "/usr/bin/pgrep -P 1 -u _atlhyper -x atlhyper-agent" || !slices.Equal(f.asked[1:], tc.want) {
 			t.Errorf("%s：叫它做了 %q", name, f.asked)
 		}
 		if exited, err := s.Exited(t.Context()); exited || err != nil {

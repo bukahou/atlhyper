@@ -28,6 +28,8 @@ const (
 	runs     = "/var/db/atlhyper-machine-run"
 	logFile  = "/var/log/atlhyper-machine/agent.log"
 	demo     = "/Users/Shared/demo-app"
+	// findAgent 平时跑着的那个。只按用户找不行：系统替每个用户另起几个自己的（distnoted 之类）
+	findAgent = "pgrep -P 1 -u _atlhyper -x atlhyper-agent"
 )
 
 // outsideMac 把跑测试的这台 Mac 自己当成一台外面的机器
@@ -151,6 +153,9 @@ func leftovers(t *testing.T) {
 			t.Errorf("launchd 里还有 %s", job)
 		}
 	}
+	if left := shell(t, "ps -axo user=,command= | grep '^[ ]*_atlhyper\\|^[ ]*499 ' || true"); left != "" {
+		t.Errorf("还在跑：\n%s", left)
+	}
 	if left := shell(t, "dscl . -list /Users | grep -i atlhyper; dscl . -list /Groups | grep -i atlhyper; true"); left != "" {
 		t.Errorf("用户、组还在：%s", left)
 	}
@@ -239,7 +244,7 @@ func (m *outsideMac) unprivileged(t *testing.T) {
 		}
 	}
 	for _, command := range []string{"echo x >>" + program, "touch /opt/atlhyper-machine/bin/x", "mv " + program + " /tmp/", "touch /opt/atlhyper-machine/trying", "echo x >>/etc/atlhyper-machine/files", "touch /etc/atlhyper-machine/x",
-		"echo x >>/Library/LaunchDaemons/atlhyper-machine-update.plist", "launchctl kickstart system/atlhyper-machine-update", "ln -s /etc/passwd /var/log/atlhyper-machine/x", "mv /var/log/atlhyper-machine/agent.log /tmp/", "sudo -n true"} {
+		"echo x >>/Library/LaunchDaemons/atlhyper-machine-update.plist", "launchctl kickstart -k " + agentJob, "launchctl kill SIGKILL " + agentJob, "launchctl bootout " + agentJob, "launchctl disable " + agentJob, "ln -s /etc/passwd /var/log/atlhyper-machine/x", "mv /var/log/atlhyper-machine/agent.log /tmp/", "sudo -n true"} {
 		if out, err := exec.Command("sudo", "-u", "_atlhyper", "sh", "-c", command).CombinedOutput(); err == nil {
 			t.Errorf("跑的那个用户做得了：%s %s", command, out)
 		}
@@ -247,7 +252,7 @@ func (m *outsideMac) unprivileged(t *testing.T) {
 	if shell(t, "dscl . -read /Users/_atlhyper UserShell") != "UserShell: /usr/bin/false" || exec.Command("dscl", ".", "-authonly", "_atlhyper", "").Run() == nil {
 		t.Error("那个用户登录得了")
 	}
-	t.Logf("用了多少：%s", shell(t, "pid=$(pgrep -P 1 -u _atlhyper); ps -o rss=,time=,etime= -p $pid; sudo vmmap -summary $pid | grep 'Physical footprint'"))
+	t.Logf("用了多少：%s", shell(t, "pid=$("+findAgent+"); ps -o rss=,time=,etime= -p $pid; sudo vmmap -summary $pid | grep 'Physical footprint'"))
 }
 
 // cutOff 主控停掉一阵：连不上时照样收、存着，中间程序还重启一次
