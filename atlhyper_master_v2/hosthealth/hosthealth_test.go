@@ -213,9 +213,38 @@ func TestMemory_CountsWhatIsNew(t *testing.T) {
 		after     time.Duration
 		corrected int64
 		want      string
-	}{{0, 500, ""}, {time.Hour, 509, ""}, {time.Hour, 510, " memory_corrected"}, {time.Hour, 0, " memory_corrected"}, {23 * time.Hour, 0, ""}, {time.Hour, 9, ""}} {
+	}{{0, 500, ""}, {time.Hour, 509, ""}, {time.Hour, 510, " memory_corrected"}, {time.Hour, 0, " memory_corrected"}, {23 * time.Hour, 0, ""}, {time.Hour, 9, ""}, {time.Hour, 2, " memory_corrected"}} {
 		if got := see(one.after, one.corrected); got != one.want {
 			t.Errorf("%d 次：%q，应为 %q", one.corrected, got, one.want)
 		}
+	}
+}
+
+// 各种读不到分得开，写得出怎么才有；只有读不到的盘时不说好
+func TestReader_SaysHowToGetIt(t *testing.T) {
+	of := func(h *metrics.HostHealth, platform string, outside bool) model.HostHealth {
+		return (*Book)(nil).View("c1", &metrics.NodeMetrics{NodeName: "backup-01", Health: h, Platform: platform}, []model.NodeVolume{{Mount: "/", Device: "/dev/sda2"}, {Mount: "/data", Device: "/dev/sdb1"}}, outside)
+	}
+	for _, one := range []struct {
+		reader        string
+		node, machine model.HealthFix
+	}{
+		{metrics.DiskReaderSilent, model.HealthFixEnableChart, model.HealthFixRerunInstall}, {metrics.DiskReaderNotInstalled, model.HealthFixCheckReader, model.HealthFixRerunInstall},
+		{metrics.DiskReaderStopped, model.HealthFixCheckReader, model.HealthFixCheckTimer}, {metrics.DiskReaderOK, "", ""}, {metrics.DiskReaderNotSeen, "", ""},
+	} {
+		h := &metrics.HostHealth{Reader: one.reader}
+		if node, machine := of(h, "", false).Reader, of(h, "", true).Reader; string(node.State) != one.reader || node.Fix != one.node || machine.Fix != one.machine {
+			t.Errorf("%s：%+v %+v", one.reader, node, machine)
+		}
+	}
+	if got := of(nil, "", false).Reader; got.State != model.HealthReaderOldStation {
+		t.Errorf("旧的 Station：%+v", got)
+	}
+	if got := of(nil, "darwin", true).Reader; got.State != model.HealthReaderNotLinux {
+		t.Errorf("Mac：%+v", got)
+	}
+	got := of(&metrics.HostHealth{Reader: metrics.DiskReaderOK, Disks: []metrics.DiskHealth{{Device: "sda", Unread: "unsupported"}}}, "", false)
+	if d := got.Disks[0]; got.Tone != model.ToneUnknown || d.Tone != model.ToneUnknown || d.Unread != "unsupported" || d.Pending != nil || d.Wear.State != model.WearNotGiven || len(d.Mounts) != 1 || d.Mounts[0] != "/" {
+		t.Errorf("虚拟机的盘：%+v", got)
 	}
 }

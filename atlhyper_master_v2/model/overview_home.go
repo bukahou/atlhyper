@@ -57,7 +57,7 @@ type HomeMachine struct {
 	NamedVolume *NodeVolume `json:"namedVolume"`
 	// Health 盘、软 RAID、ZFS、内存里最要紧的那一样（见 MachineRow）
 	Health *HealthNote `json:"health"`
-	Status      ViewStatus  `json:"status"`
+	Status ViewStatus  `json:"status"`
 	// State 不在 K8s 里的机器有没有声音（见 MachineState）；K8s 节点为空串
 	State MachineState `json:"state"`
 	// SilentSince 从什么时候起没有声音；有声音、是 K8s 节点时为 null
