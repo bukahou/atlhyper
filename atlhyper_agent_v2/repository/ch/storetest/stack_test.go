@@ -99,15 +99,15 @@ func answers(url string) func() bool {
 	}
 }
 
-// startStack 起 ClickHouse、Station 的采集器与机器上的 Agent，回一个连着库的客户端。
+// startStack 起 ClickHouse、Station 的采集器与机器上的 Agent，回一个连着库的客户端与那个采集器。
 // 库里的表由采集器自己建；targets 是假的入口，任务名 → 地址
-func startStack(t testing.TB, targets map[string]string) sdk.ClickHouseStore {
+func startStack(t testing.TB, targets map[string]string) (sdk.ClickHouseStore, *embeddedProcess) {
 	t.Helper()
 	image := chartImages(t)
 	// 默认用户没有密码、只许本机连，与 Station 的 Pod 里一样
 	runContainer(t, "clickhouse", image.Station.ClickHouse.Image)
 	waitFor(t, "ClickHouse 没有起来", 90*time.Second, answers("http://127.0.0.1:8123/ping"))
-	startEmbedded(t, withoutCluster(t, stationParams("atlhyper"), targets))
+	collector := startEmbedded(t, withoutCluster(t, stationParams("atlhyper"), targets))
 
 	startAgent(t, stationURL)
 
@@ -116,7 +116,7 @@ func startStack(t testing.TB, targets map[string]string) sdk.ClickHouseStore {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	return client
+	return client, collector
 }
 
 func stationParams(database string) collectorconfig.StationParams {
@@ -134,30 +134,57 @@ func waitCollector(t testing.TB) {
 	waitFor(t, "Station 的采集器没有起来", 90*time.Second, answers("http://127.0.0.1:13133/"))
 }
 
-// startEmbedded 编在 Station 里的那一个，跑到测试结束
-func startEmbedded(t testing.TB, config []byte) {
+// embeddedProcess 编在 Station 里的那一个采集器，在这台机器上跑成一个进程
+type embeddedProcess struct {
+	program, config string
+	running         *exec.Cmd
+	said            bytes.Buffer
+}
+
+func (p *embeddedProcess) start(t testing.TB) {
+	t.Helper()
+	p.running = exec.Command(p.program, p.config)
+	p.running.Stdout, p.running.Stderr = &p.said, &p.said
+	if err := p.running.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitCollector(t)
+}
+
+// stop 与 K8s 停容器一样：先叫它停，一分钟还没停完就强制结束
+func (p *embeddedProcess) stop(t testing.TB) {
+	t.Helper()
+	if p.running == nil {
+		return
+	}
+	_ = p.running.Process.Signal(syscall.SIGTERM)
+	force := time.AfterFunc(time.Minute, func() { _ = p.running.Process.Kill() })
+	defer force.Stop()
+	if err := p.running.Wait(); err != nil {
+		t.Errorf("采集器没有好好停下：%v", err)
+	}
+	p.running = nil
+}
+
+// startEmbedded 编出来、跑到测试结束
+func startEmbedded(t testing.TB, config []byte) *embeddedProcess {
 	t.Helper()
 	dir := t.TempDir()
-	program, path := filepath.Join(dir, "collect"), filepath.Join(dir, "collector.yaml")
-	if err := os.WriteFile(path, config, 0o600); err != nil {
+	p := &embeddedProcess{program: filepath.Join(dir, "collect"), config: filepath.Join(dir, "collector.yaml")}
+	if err := os.WriteFile(p.config, config, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command("go", "build", "-tags", "remove_all_sd,enable_kubernetes_sd", "-o", program, "./testdata/collectfile").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-tags", "remove_all_sd,enable_kubernetes_sd", "-o", p.program, "./testdata/collectfile").CombinedOutput(); err != nil {
 		t.Fatalf("编采集器：%v\n%s", err, out)
 	}
-	var said bytes.Buffer
-	cmd := exec.Command(program, path)
-	cmd.Stdout, cmd.Stderr = &said, &said
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
 	t.Cleanup(func() {
-		_ = cmd.Process.Signal(syscall.SIGTERM)
-		if err := cmd.Wait(); err != nil || t.Failed() {
-			t.Logf("采集器停下时 %v，最后说的：\n%s", err, said.Bytes()[max(0, said.Len()-8000):])
+		p.stop(t)
+		if t.Failed() {
+			t.Logf("采集器最后说的：\n%s", p.said.Bytes()[max(0, p.said.Len()-8000):])
 		}
 	})
-	waitCollector(t)
+	p.start(t)
+	return p
 }
 
 // officialCollector 官方采集器的镜像，与编进来的库同一版

@@ -63,11 +63,10 @@ func docker(t testing.TB, args ...string) {
 
 const (
 	clickhouseContainer = "atlhyper-storetest-clickhouse"
-	stationContainer    = "atlhyper-storetest-station-collector"
 )
 
 func TestMemoryTables(t *testing.T) {
-	store := startStack(t, serveFakes(t, newFakes()))
+	store, collector := startStack(t, serveFakes(t, newFakes()))
 	ctx := context.Background()
 	arrives := func(name string, n int64) {
 		t.Helper()
@@ -110,8 +109,8 @@ func TestMemoryTables(t *testing.T) {
 	})
 
 	t.Run("采集器重启后照旧写进内存", func(t *testing.T) {
-		docker(t, "restart", "-t", "20", stationContainer)
-		waitFor(t, "采集器没有再起来", 90*time.Second, answers("http://127.0.0.1:13133/"))
+		collector.stop(t)
+		collector.start(t)
 		sendBatch(t, "after restart", 30)
 		arrives("after restart", 30)
 		if n := onDisk("after restart"); n != 0 {
@@ -156,14 +155,13 @@ func TestMemoryTables(t *testing.T) {
 				t.Errorf("停前钩子：%v\n%s", err, out)
 			}
 		})
-		docker(t, "stop", "-t", "60", stationContainer)
+		collector.stop(t)
 		hook.Wait()
 		if took := time.Since(began); took > 30*time.Second {
 			t.Errorf("用了 %s：没有认出采集器已经退了", took.Round(time.Second))
 		}
 		stopAndStart()
-		docker(t, "start", stationContainer)
-		waitFor(t, "采集器没有再起来", 90*time.Second, answers("http://127.0.0.1:13133/"))
+		collector.start(t)
 		for name, want := range map[string]int64{"stopped": 80, "stopping": 60} {
 			if n := number(t, store, batchOf(name)); n != want {
 				t.Errorf("%s 剩 %d，要 %d", name, n, want)

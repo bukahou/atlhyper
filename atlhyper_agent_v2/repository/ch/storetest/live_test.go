@@ -17,7 +17,7 @@ import (
 // 每一种查询在真的 ClickHouse 上跑一遍：能执行、读得进来、读得回送进去的
 func TestQueriesOnRealStore(t *testing.T) {
 	fakes := newFakes()
-	client := startStack(t, serveFakes(t, fakes))
+	client, _ := startStack(t, serveFakes(t, fakes))
 	keeper := arrangeMemory(t, client) // 与 Station 里一样，新到的先在内存里：每一种查询都要两边一起读得到
 	began := time.Now()
 	sendTraces(t, began)
