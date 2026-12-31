@@ -113,7 +113,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         expect(await layoutOf(page)).toEqual(CLEAN);
         backend.on(LIST, machineList(machines.filter((m) => m.name !== "old-vm")));
         await dialog.getByRole("button", { name: s.revoke.confirm }).click();
-        await expect(rows).toHaveCount(machines.length);
+        await expect(rows).toHaveCount(machines.length - 1);
         expect(backend.callsTo("DELETE /api/v2/machines/{id}").map((c) => c.params.id)).toEqual(["m-old-vm"]);
 
         // 改收什么：写得不对的说是哪一条，存好以后给一条不带令牌的命令
