@@ -1,5 +1,9 @@
 /** 节点与机器页：每块盘自己记着的健康、软 RAID、ZFS、内存纠错。怎样了、多要紧由后端判，这里只有字；要坏了的几句用 ui-hardware-said */
 
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
+
 export const infraHealthEn = {
   life: "life used",
   bad: "unreadable sectors",
@@ -26,7 +30,7 @@ export const infraHealthEn = {
     barely_used: "barely used, too early to say",
     not_given: "not reported",
     none: "",
-  } as Record<string, string>,
+  } satisfies Record<Schemas["DiskWear"]["state"], string> as Record<string, string>,
   readAt: "Read at {at} and not since: the disk is asleep, or reading has stopped",
   only: "no matching partition",
   known: "already so when first seen",
@@ -51,21 +55,21 @@ export const infraHealthEn = {
     no_answer: "no answer",
     power_unknown: "cannot tell whether it is asleep, so it is left alone",
     asleep: "asleep and left asleep; it is read when awake",
-  } as Record<string, string>,
+  } satisfies Record<Exclude<Schemas["DiskHealth"]["unread"], "">, string> as Record<string, string>,
   reader: {
     not_installed: "The disk reader has not written anything yet",
     stopped: "Disks have not been read for hours; below is from before that",
     no_data: "Not turned on yet",
-    not_seen: "Could not be looked up this time",
+    query_failed: "Could not be looked up this time",
     old_station: "This cluster’s Station is an older version that cannot look it up yet",
     not_linux: "Only available on Linux machines",
-  } as Record<string, string>,
+  } satisfies Record<Exclude<Schemas["HealthReader"]["state"], "ok">, string> as Record<string, string>,
   fix: {
     rerun_install: "Run the install command on that machine once more; disks are then read every hour.",
     check_timer: "On that machine, check systemctl status atlhyper-machine-disks.timer.",
     enable_chart: "Set agent.diskHealth.enabled to true in the chart: each node gets a small privileged program that reads the disks every hour.",
     check_reader: "Check the disk reader Pod on that node (its name contains disks).",
     update_station: "Update Station to the same version as Master.",
-  } as Record<string, string>,
+  } satisfies Record<Exclude<Schemas["HealthReader"]["fix"], "">, string> as Record<string, string>,
   more: ", and {n} more",
 };

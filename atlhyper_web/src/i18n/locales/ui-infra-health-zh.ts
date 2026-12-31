@@ -1,5 +1,9 @@
 /** 节点与机器页：每块盘自己记着的健康、软 RAID、ZFS、内存纠错。怎样了、多要紧由后端判，这里只有字；要坏了的几句用 ui-hardware-said */
 
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
+
 export const infraHealthZh = {
   life: "寿命用掉",
   bad: "读不出的扇区",
@@ -26,7 +30,7 @@ export const infraHealthZh = {
     barely_used: "用得很少，还说不准",
     not_given: "盘没有给",
     none: "",
-  } as Record<string, string>,
+  } satisfies Record<Schemas["DiskWear"]["state"], string> as Record<string, string>,
   readAt: "{at} 读的，之后没有再读：盘在睡，或读盘的停了",
   only: "没有对上分区",
   known: "第一次看见时就这样",
@@ -51,21 +55,21 @@ export const infraHealthZh = {
     no_answer: "问了没有回答",
     power_unknown: "分不清在不在睡，不去叫醒它",
     asleep: "在睡，不叫醒它；醒着时会读",
-  } as Record<string, string>,
+  } satisfies Record<Exclude<Schemas["DiskHealth"]["unread"], "">, string> as Record<string, string>,
   reader: {
     not_installed: "读盘的小程序还没有写过东西",
     stopped: "几个小时没有再读盘，下面是停之前的",
     no_data: "还没有打开",
-    not_seen: "这一次没有查到",
+    query_failed: "这一次没有查到",
     old_station: "这个集群的 Station 是旧版本，还不会查",
     not_linux: "只有 Linux 的机器读得到",
-  } as Record<string, string>,
+  } satisfies Record<Exclude<Schemas["HealthReader"]["state"], "ok">, string> as Record<string, string>,
   fix: {
     rerun_install: "到那台机器上再跑一次安装的命令就有，每小时读一次。",
     check_timer: "到那台机器上看 systemctl status atlhyper-machine-disks.timer。",
     enable_chart: "安装包里把 agent.diskHealth.enabled 设成 true 就有：每台节点另放一个要特权的小程序，每小时读一次。",
     check_reader: "看那台节点上读盘的 Pod（名字里带 disks）。",
     update_station: "把 Station 更新到和 Master 一样的版本。",
-  } as Record<string, string>,
+  } satisfies Record<Exclude<Schemas["HealthReader"]["fix"], "">, string> as Record<string, string>,
   more: "，另外还有 {n} 样",
 };

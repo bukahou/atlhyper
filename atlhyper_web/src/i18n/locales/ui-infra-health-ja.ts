@@ -1,5 +1,9 @@
 /** 节点与机器页：每块盘自己记着的健康、软 RAID、ZFS、内存纠错。怎样了、多要紧由后端判，这里只有字；要坏了的几句用 ui-hardware-said */
 
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
+
 export const infraHealthJa = {
   life: "寿命の消費",
   bad: "読めないセクター",
@@ -26,7 +30,7 @@ export const infraHealthJa = {
     barely_used: "使用が少なく、まだ分かりません",
     not_given: "ディスクが報告していません",
     none: "",
-  } as Record<string, string>,
+  } satisfies Record<Schemas["DiskWear"]["state"], string> as Record<string, string>,
   readAt: "{at} の値です。その後は読めていません（スリープ中、または読み取りが停止）",
   only: "対応するパーティションなし",
   known: "最初に見た時点でこの状態",
@@ -51,21 +55,21 @@ export const infraHealthJa = {
     no_answer: "応答がありません",
     power_unknown: "スリープ中か判別できないため、起こしません",
     asleep: "スリープ中です。起こさず、動いているときに読みます",
-  } as Record<string, string>,
+  } satisfies Record<Exclude<Schemas["DiskHealth"]["unread"], "">, string> as Record<string, string>,
   reader: {
     not_installed: "読み取りプログラムがまだ何も書いていません",
     stopped: "数時間読み取りがありません。以下は停止前の値です",
     no_data: "まだ有効になっていません",
-    not_seen: "今回は取得できませんでした",
+    query_failed: "今回は取得できませんでした",
     old_station: "このクラスターの Station は旧バージョンで、まだ取得できません",
     not_linux: "Linux のマシンだけが対象です",
-  } as Record<string, string>,
+  } satisfies Record<Exclude<Schemas["HealthReader"]["state"], "ok">, string> as Record<string, string>,
   fix: {
     rerun_install: "そのマシンでインストールコマンドをもう一度実行すると、1 時間ごとに読み取ります。",
     check_timer: "そのマシンで systemctl status atlhyper-machine-disks.timer を確認してください。",
     enable_chart: "インストール設定で agent.diskHealth.enabled を true にすると有効になります。各ノードに特権の小さなプログラムを置き、1 時間ごとに読み取ります。",
     check_reader: "そのノードの読み取り用 Pod（名前に disks を含む）を確認してください。",
     update_station: "Station を Master と同じバージョンに更新してください。",
-  } as Record<string, string>,
+  } satisfies Record<Exclude<Schemas["HealthReader"]["fix"], "">, string> as Record<string, string>,
   more: "、ほかに {n} 件",
 };
