@@ -56,7 +56,7 @@ func TestInstallScript_GetsTheProgram(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "versions"), []byte(tc.before+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		script := string(installScript("4.1.0", map[machine.Platform]string{machine.PlatformOf("", tc.arch): tc.sum}))
+		script := string(installScript("4.1.0", "", map[machine.Platform]string{machine.PlatformOf("", tc.arch): tc.sum}))
 		said := runPart(t, script, "PROGRAMS="+dir+" arch="+tc.arch+" to="+server.URL+"\nwork=$(mktemp -d "+dir+"/work.XXXX)\n(get_program; [ ! -d \"$work/new\" ] || echo \"装上 $(\"$work/new/bin/atlhyper-agent\")\") 2>&1 | sed \"s|$work||\" || true\n")
 		if !strings.Contains(said, tc.want) || strings.Contains(said, "装上") != strings.Contains(tc.want, "装上") {
 			t.Errorf("%s：%s", name, said)

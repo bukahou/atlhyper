@@ -109,96 +109,57 @@ func TestControllerImage_SigningKeyStaysOut(t *testing.T) {
 	}
 }
 
-// Mac 用的那一份在 Mac 上编、在构建主控镜像时签名：编它的机器上没有私钥；主控的两遍构建用的是同样的参数，不然第二遍要从头来；
-// 编它的没有成，拿不到，镜像就不出，发布也不会有
-func TestRelease_MacAgent(t *testing.T) {
+// 发布不等 Mac 机器：发布的流水线里一个任务都不在 Mac 上跑，挑现成的那一步没有成也不算这次没有成；挑一次，两个架构带同一份
+func TestRelease_DoesNotWaitForMacs(t *testing.T) {
+	jobs, _, raw := readGate(t, "release.yml")
+	for name, job := range jobs {
+		if job.RunsOn != "" && !strings.Contains(job.RunsOn, "ubuntu") {
+			t.Errorf("%s 在 %s 上跑：排不到机器时，别的改动也发不出去", name, job.RunsOn)
+		}
+	}
+	pick, _, ok := strings.Cut(raw[strings.Index(raw, "\n      - name: Pick the agent for Macs\n")+1:], "\n\n")
+	if !ok || !strings.Contains(pick, "\n        continue-on-error: true\n") || !strings.Contains(pick, "tools/agentrelease/pick-mac.sh ") || strings.Count(raw, "pick-mac.sh") != 1 {
+		t.Errorf("挑的那一步：%s", pick)
+	}
 	w, _ := readWorkflow(t)
-	jobs, _, _ := readGate(t, "release.yml")
-	mac := jobs["mac-agent"]
-	if mac.RunsOn != "macos-26" || mac.If != "contains(needs.plan.outputs.services, 'controller')" || !mac.runs("tools/agentrelease/build-mac.sh ") {
-		t.Errorf("编 Mac 用的那一份：%+v", mac)
-	}
-	b, err := os.ReadFile(workflowPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, rest, ok := strings.Cut(string(b), "\n  mac-agent:\n")
-	section, _, ok2 := strings.Cut(rest, "\n  build:\n")
-	if !ok || !ok2 || strings.Contains(section, "secrets.") {
-		t.Error("编 Mac 用的那一份的任务里不能有任何凭证")
-	}
-
-	first, second := w.step(t, "build", "Build what does not need the agent for Macs"), w.step(t, "build", "Build & push by digest")
-	controller := func(text any) string { // 第二遍两个组件共用一步：换成主控时的样子
-		s, _ := text.(string)
-		for from, to := range map[string]string{
-			"${{ matrix.service == 'controller' && format('BUILT={0}', steps.sha.outputs.built) || '' }}":          "BUILT=${{ steps.sha.outputs.built }}",
-			"${{ matrix.service == 'controller' && format('SIGNED={0}', secrets.AGENT_SIGNING_KEY != '') || '' }}": "SIGNED=${{ secrets.AGENT_SIGNING_KEY != '' }}",
-			"${{ matrix.service == 'controller' && 'agent_signing_key=AGENT_SIGNING_KEY' || '' }}":                 "agent_signing_key=AGENT_SIGNING_KEY",
-			"${{ matrix.service == 'controller' && format('mac-agent={0}/mac-agent', runner.temp) || '' }}":        "mac-agent=${{ runner.temp }}/mac-agent",
-			"${{ matrix.service }}": "controller",
-		} {
-			s = strings.ReplaceAll(s, from, to)
-		}
-		return s
-	}
-	for _, key := range []string{"context", "file", "build-args", "secret-envs", "platforms", "labels", "cache-from"} {
-		if first.With[key] == nil || controller(first.With[key]) != controller(second.With[key]) {
-			t.Errorf("两遍构建的 %s 不一样：\n%v\n%v", key, first.With[key], controller(second.With[key]))
+	build := w.step(t, "build", "Build & push by digest")
+	args, _ := build.With["build-args"].(string)
+	contexts, _ := build.With["build-contexts"].(string)
+	for _, want := range []string{"format('MAC_COMMIT={0}', needs.plan.outputs.mac_commit)", "format('MAC_SHA256={0}', needs.plan.outputs.mac_sha256)"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("没有把 %s 交给构建", want)
 		}
 	}
-	if first.With["outputs"] != "type=cacheonly" || first.With["build-contexts"] != nil {
-		t.Error("第一遍不等 Mac 那一份，也不往外推")
+	if !strings.Contains(contexts, "needs.plan.outputs.mac_commit != '' && format('mac-agent={0}/mac-agent', runner.temp)") {
+		t.Errorf("没有放进 Mac 那一份，或没有挑到时也要放：%q", contexts)
 	}
-	if got := controller(second.With["build-contexts"]); got != "mac-agent=${{ runner.temp }}/mac-agent" {
-		t.Errorf("第二遍没有放进 Mac 那一份：%q", got)
-	}
-	var names []string
-	for _, s := range w.Jobs["build"].Steps {
-		names = append(names, s.Name)
-	}
-	wait := w.step(t, "build", "Wait for the agent for Macs")
-	if !strings.Contains(wait.Run, `wait_artifact.sh mac-agent "agent for Macs" "$RUNNER_TEMP/mac-agent"`) ||
-		slices.Index(names, first.Name) > slices.Index(names, wait.Name) || slices.Index(names, wait.Name) > slices.Index(names, second.Name) {
-		t.Errorf("要夹在两遍中间等：%q %q", wait.Run, names)
-	}
-	if name := w.step(t, "mac-agent", "Upload").With["name"]; name != "mac-agent" {
-		t.Errorf("交出来的叫 %v，等的是 mac-agent", name)
-	}
-	if !strings.Contains(string(b), "\n    name: agent for Macs\n") || jobs["build"].Permissions["actions"] != "read" {
-		t.Error("等的那个任务换了名字，或没有权限看它怎样了")
+	if up, down := w.step(t, "plan", "Hand over the agent for Macs").With["name"], w.step(t, "build", "Take the agent for Macs").With["name"]; up == nil || up != down {
+		t.Errorf("交出去的是 %v，取的是 %v", up, down)
 	}
 }
 
-// 等另一个任务交东西：交出来了就拿；那个任务没有成当场失败，不等到时限；一直没有交的到时限也失败
-func TestWaitArtifact(t *testing.T) {
-	for name, tc := range map[string]struct {
-		after, ended string
-		ok           bool
-		says         string
-	}{
-		"已经有了":      {"1", "", true, "拿到 mac-agent"},
-		"过一会儿才有":    {"3", "", true, "拿到 mac-agent"},
-		"刚说做完了还取不到": {"3", "success", true, "拿到 mac-agent"},
-		"那个任务红了":    {"99", "failure", false, "没有成（failure）"},
-		"那个任务没有跑":   {"99", "skipped", false, "没有成（skipped）"},
-		"一直没有":      {"99", "", false, "还没有交出 mac-agent"},
-	} {
-		dir := t.TempDir()
-		gh := `#!/bin/sh
-case $1 in
-  run) n=$(($(cat ` + dir + `/n 2>/dev/null || echo 0) + 1)); echo $n >` + dir + `/n; [ $n -ge ` + tc.after + ` ] || exit 1; mkdir -p ` + dir + `/got; echo x >` + dir + `/got/program ;;
-  api) echo "` + tc.ended + `" ;;
-esac
-`
-		if err := os.WriteFile(dir+"/gh", []byte(gh), 0o755); err != nil {
-			t.Fatal(err)
+// 在 Mac 上编的那个任务里没有发布用的私钥；要留到发布的那一份，每一步都过了才留，别人的合并请求来的不留
+func TestGate_KeepsTheMacAgent(t *testing.T) {
+	jobs, _, raw := readGate(t, "test.yml")
+	if strings.Contains(raw, "secrets.") {
+		t.Error("门禁里不能有任何凭证")
+	}
+	steps, kept := jobs["mac-install"].Steps, -1
+	for i, s := range steps {
+		if s.With["name"] == "mac-agent" {
+			kept = i
+			if s.If != "github.event_name != 'pull_request' && !inputs.steps" || s.With["retention-days"] != 90.0 && s.With["retention-days"] != int64(90) {
+				t.Errorf("什么时候留、留多久：%q %v", s.If, s.With["retention-days"])
+			}
 		}
-		cmd := exec.Command("bash", "./wait_artifact.sh", "mac-agent", "agent for Macs", dir+"/got")
-		cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"), "GITHUB_REPOSITORY=o/r", "GITHUB_RUN_ID=1", "GITHUB_RUN_ATTEMPT=1", "WAIT_EVERY=0.1", "WAIT_MOST=1")
-		out, err := cmd.CombinedOutput()
-		if (err == nil) != tc.ok || !strings.Contains(string(out), tc.says) {
-			t.Errorf("%s：%v\n%s", name, err, out)
+		if strings.Contains(s.Run, "./tools/realmac ") && kept >= 0 {
+			t.Error("还没有试过就留下了")
 		}
+	}
+	if kept < 0 {
+		t.Fatal("没有留下来")
+	}
+	if first := steps[2].Run; !strings.HasPrefix(first, "tools/agentrelease/build-mac.sh \"mac-${GITHUB_SHA::7}\" ") {
+		t.Errorf("要留的那一份要最先编，仓里还什么都没有改：%q", first)
 	}
 }

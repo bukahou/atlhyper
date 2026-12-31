@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # 主控的镜像带没带上给 Mac 用的那一份：就是交进去的那一份，发布说明对得上、签过名；主控起得来，脚本里写着它的校验和，下载得到。
-# 用法：check-image.sh <镜像> <交进去的那个目录>
+# 它写着的版本是它自己的（mac-<编它的提交>），不是这次构建的。
+# 用法：check-image.sh <镜像> <交进去的那个目录> <编它的提交>
 set -euo pipefail
-image=$1 given=$2 port=18080
+image=$1 given=$2 commit=$3 port=18080
 work=$(mktemp -d)
 trap 'docker rm --force check-image >/dev/null 2>&1 || true; rm -rf "${work:?}"' EXIT
 
@@ -11,7 +12,8 @@ ls -l "$work"
 for platform in linux-amd64 linux-arm64 darwin-arm64; do
   name=atlhyper-agent-$platform
   grep -q '^signature=' "$work/$name.release"
-  grep -qx 'version=ci' "$work/$name.release"
+  case $platform in darwin-*) version=mac-${commit:0:7} ;; *) version=ci ;; esac
+  grep -qx "version=$version" "$work/$name.release"
   grep -qx "os=${platform%-*}" "$work/$name.release"
   grep -qx "sha256=$(gzip -dc "$work/$name.gz" | sha256sum | cut -d' ' -f1)" "$work/$name.release"
 done
@@ -26,4 +28,5 @@ for _ in $(seq 60); do curl -fsS -o "$work/install.sh" "http://127.0.0.1:$port/m
 grep -qx "AGENT_SHA256_arm64=$(sha256sum "$given/$name" | cut -d' ' -f1)" "$work/install.sh"
 curl -fsS -o "$work/downloaded" "http://127.0.0.1:$port/machines/$name"
 cmp "$work/downloaded" "$given/$name"
+grep -q "^VERSION=mac-${commit:0:7} " "$work/install.sh"
 echo "镜像里有给 Mac 用的那一份，签过名，下载得到"

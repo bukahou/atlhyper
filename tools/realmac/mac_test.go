@@ -64,8 +64,8 @@ func TestMacOutside(t *testing.T) {
 		{"自己说的话那个文件不会一直变大", m.logStaysSmall},
 		{"拿掉之后什么都不剩", m.removed},
 	}
-	for _, step := range steps {
-		if !t.Run(step.name, step.run) {
+	for i, step := range steps {
+		if !t.Run(step.name, step.run) && i < 3 { // 装上以后的几步，一步没过也接着看后面的：排一次 Mac 机器不容易
 			return
 		}
 	}
@@ -248,9 +248,14 @@ func (m *outsideMac) unprivileged(t *testing.T) {
 		}
 	}
 	for _, command := range []string{"echo x >>" + program, "touch /opt/atlhyper-machine/bin/x", "mv " + program + " /tmp/", "touch /opt/atlhyper-machine/trying", "echo x >>/etc/atlhyper-machine/files", "touch /etc/atlhyper-machine/x",
-		"echo x >>/Library/LaunchDaemons/atlhyper-machine-update.plist", "launchctl kickstart -k " + agentJob, "launchctl kill SIGKILL " + agentJob, "launchctl bootout " + agentJob, "launchctl disable " + agentJob, "ln -s /etc/passwd /var/log/atlhyper-machine/x", "mv /var/log/atlhyper-machine/agent.log /tmp/", "sudo -n true"} {
+		"echo x >>/Library/LaunchDaemons/atlhyper-machine-update.plist", "launchctl kill SIGKILL " + agentJob, "launchctl bootout " + agentJob, "launchctl disable " + agentJob, "launchctl kickstart -k system/atlhyper-machine-update", "ln -s /etc/passwd /var/log/atlhyper-machine/x", "mv /var/log/atlhyper-machine/agent.log /tmp/", "sudo -n true"} {
 		if out, err := exec.Command("sudo", "-u", "_atlhyper", "sh", "-c", command).CombinedOutput(); err == nil {
 			t.Errorf("跑的那个用户做得了：%s %s", command, out)
+		}
+	}
+	for _, args := range [][]string{{"kill", "SIGKILL", agentJob}, {"bootout", agentJob}, {"disable", agentJob}, {"kickstart", "-k", agentJob}, {"kickstart", "-k", "system/atlhyper-machine-update"}} {
+		if out, err := exec.Command("launchctl", args...).CombinedOutput(); err == nil {
+			t.Errorf("随便哪个用户做得了：launchctl %q %s", args, out)
 		}
 	}
 	if shell(t, "dscl . -read /Users/_atlhyper UserShell") != "UserShell: /usr/bin/false" || exec.Command("dscl", ".", "-authonly", "_atlhyper", "").Run() == nil {

@@ -118,7 +118,7 @@ func newFakeMac(t *testing.T) *fakeMac {
 	}))
 	t.Cleanup(m.master.Close)
 	sum := sha256.Sum256(program)
-	script := string(installScript("4.1.0", map[machine.Platform]string{onMac: hex.EncodeToString(sum[:])}))
+	script := string(installScript("4.1.0", "mac-1234567", map[machine.Platform]string{onMac: hex.EncodeToString(sum[:])}))
 	script = regexp.MustCompile(`(?m)^([A-Z]+=)(/opt|/etc|/var|/Library)/`).ReplaceAllString(script, "${1}"+m.root+"${2}/")
 	script = strings.NewReplacer("/private/var/folders", m.root+"/var/folders", "/Library/Logs/", m.root+"/Library/Logs/").Replace(script)
 	m.write("script.sh", script)
@@ -240,6 +240,9 @@ func TestInstallScript_OnAMac(t *testing.T) {
 			}
 		}
 
+		if got := m.read("opt/atlhyper-machine/versions"); !strings.HasPrefix(got, "atlhyper-agent mac-1234567 arm64 ") {
+			t.Errorf("%s：记着装的是 %q", shell, got)
+		}
 		m.write("var/db/atlhyper-machine/not-sent-yet", "x")
 		m.write("var/db/atlhyper-machine-run/healthy", "4.1.0\n")
 		m.write("opt/atlhyper-machine/trying", "x")

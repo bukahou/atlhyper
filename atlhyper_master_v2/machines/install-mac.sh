@@ -3,6 +3,7 @@
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 SYSTEM=darwin
 KIND=Macs
+VERSION=@version-darwin@ # the one for Macs has a version of its own
 AGENT_SHA256_arm64=@sha256-darwin-arm64@
 STATE=/var/db/atlhyper-machine       # what has not been sent yet, and how far the log files were read
 RUNTIME=/var/db/atlhyper-machine-run # where the Agent says what it can read here

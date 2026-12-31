@@ -16,7 +16,8 @@ import (
 	"AtlHyper/model_v3/machine"
 )
 
-// 主控带着外面的机器用的程序（atlhyper-agent），机器从主控下载，不用连外网。每种机器一份（系统与架构），gzip 压缩着，与主控同一次发布、同一个版本，
+// 主控带着外面的机器用的程序（atlhyper-agent），机器从主控下载，不用连外网。每种机器一份（系统与架构），gzip 压缩着。Linux 的与主控同一次发布、同一个版本；
+// Mac 的在 Mac 上编好、最近的一份，有自己的版本（tools/agentrelease/pick-mac.sh）。
 // 旁边放着它的发布说明（common/agentrelease）：什么时候的、签过名没有。
 // 放在主控镜像里（deploy/docker/Dockerfile.controller）；直接 go run 起来的主控没有带，安装脚本会说清楚。
 
@@ -119,7 +120,7 @@ func (p *programStore) Carried(platform machine.Platform) (c Carried, ok bool) {
 	return c, ok
 }
 
-// Any 随便给哪一种机器的：几种是一起构建的，哪一版、签没签都一样
+// Any 随便给哪一种机器的，先看 Linux 的：它的两种是一起构建的，哪一版、签没签都一样
 func (p *programStore) Any() (c Carried, ok bool) {
 	for _, platform := range ProgramPlatforms {
 		if c, ok = p.Carried(platform); ok {

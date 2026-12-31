@@ -171,7 +171,7 @@ func (s *Service) StationReady(clusterID string) bool {
 // CollectPlan 这台机器上收什么，给安装脚本与机器上的 Agent 看
 func (s *Service) CollectPlan(m Machine) string {
 	plan := m.Collect.plan()
-	plan.Program, plan.Update = s.programs.Version(), s.updates.Wanted(m.ID)
+	plan.Program, plan.Update = s.versionFor(m), s.updates.Wanted(m.ID)
 	return plan.Encode()
 }
 

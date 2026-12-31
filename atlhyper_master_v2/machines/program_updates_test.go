@@ -101,6 +101,12 @@ func TestCompareProgram(t *testing.T) {
 			t.Errorf("%s 的 Mac：%s，要 %s", arch, state, want)
 		}
 	}
+	forMac.releases = func() map[machine.Platform]Carried {
+		return map[machine.Platform]Carried{onAMD64: {Version: "v2"}, onMac: {Version: "mac-2"}}
+	}
+	if own, other := s.versionFor(Machine{Installed: &Installed{System: onMac.OS, Arch: onMac.Arch}}), s.versionFor(Machine{}); own != "mac-2" || other != "v2" {
+		t.Errorf("告诉 Mac 的是 %s，告诉还不知道是什么机器的是 %s", own, other)
+	}
 	bare := &Service{programs: newProgramStore(t.TempDir()), now: time.Now}
 	if state, _ := bare.CompareProgram(Machine{Installed: &Installed{Revision: "ab"}, LastSeenAt: seen}); state != ProgramUnknown {
 		t.Errorf("主控什么都没有带：%s", state)

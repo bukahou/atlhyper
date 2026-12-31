@@ -99,8 +99,9 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		"cluster-images": {clusters, nil},
 		"clusters":       {clusters, []string{"tools/realcluster/up.sh ${{ matrix.entry }} ", "go test -tags realcluster -count=1 "}},
 		"mac":            {mac, []string{"go build -o ", "go vet ./atlhyper_agent/... ./cmd/atlhyper_agent", "go test -count=1 -v -run '^TestMac_' ./atlhyper_agent/nodemetrics/... ./atlhyper_agent/namedfiles ./atlhyper_agent/outside", "go test -count=1 -timeout 20m -skip '^TestMac_' ./atlhyper_agent/embedded/... "}},
-		"mac-install":    {install, []string{"tools/realmac/build.sh agent ", "tools/realmac/build.sh rest ", "go test -tags realmac -count=1 "}},
-		"mac-image":      {mac, []string{"tools/releaseplan/wait_artifact.sh mac-agent-for-test \"install on macOS\" ", "tools/realmac/check-image.sh "}},
+		"mac-install":    {install, []string{"tools/agentrelease/build-mac.sh ", "tools/realmac/build.sh ", "go test -tags realmac -count=1 "}},
+		"mac-image":      {"${{ !inputs.seeds && !inputs.steps && github.event_name != 'pull_request' && (inputs.real == 'mac' || (!inputs.real && inputs.full == true)) }}", []string{"tools/agentrelease/pick-mac.sh ", "tools/realmac/check-image.sh "}},
+		"mac-machines":   {strings.Replace(install, "${{ ", "${{ always() && ", 1), []string{`tools/releaseplan/mac_queue.sh "agent on macOS" "install on macOS"`}},
 		"seeds":          {"${{ inputs.seeds }}", []string{"go test ./atlhyper_master_v2 "}},
 	}
 	if len(jobs) != len(want) {

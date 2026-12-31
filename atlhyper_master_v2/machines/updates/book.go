@@ -199,8 +199,14 @@ func (b *Book) step(ctx context.Context, clusterID string) error {
 		}
 	}
 	if b.auto[clusterID] {
-		if targets := b.fleet.Updatable(clusterID); len(targets) > 0 && len(b.stuckAt(clusterID, targets[0].Version)) == 0 {
-			if _, err := b.queue(ctx, clusterID, nil, ""); err != nil {
+		var ids []string
+		for _, t := range b.fleet.Updatable(clusterID) { // 给各种系统的程序各有各的版本：没有换成过的那一版停住，别的照换
+			if len(b.stuckAt(clusterID, t.Version)) == 0 {
+				ids = append(ids, t.MachineID)
+			}
+		}
+		if len(ids) > 0 {
+			if _, err := b.queue(ctx, clusterID, ids, ""); err != nil {
 				return err
 			}
 		}
@@ -238,11 +244,11 @@ func (b *Book) next(ctx context.Context, clusterID string) error {
 	return b.save(ctx, nil, gone...)
 }
 
-// StoppedAt 这个集群里换成 version 没有换成的几台：有的话，自动更新停在这一版
-func (b *Book) StoppedAt(clusterID, version string) []string {
+// StoppedAt 这个集群里换成这几版没有换成的几台：有的话，自动更新停在那一版
+func (b *Book) StoppedAt(clusterID string, versions ...string) []string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.stuckAt(clusterID, version)
+	return b.in(clusterID, func(u Update) bool { return u.Phase == Failed && slices.Contains(versions, u.Version) })
 }
 
 func (b *Book) stuckAt(clusterID, version string) []string {
