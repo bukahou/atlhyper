@@ -36,7 +36,7 @@ type Watcher struct {
 	lookedAt time.Time
 }
 
-// NewWatcher collecting 是采集器收不收中间件的指标。关着时只认，不去连任何一个
+// NewWatcher collecting 是采集器收不收中间件的指标。关着时只认，不去连任何一个；numbers 为 nil 是没有接存监控数据的库
 func NewWatcher(numbers repository.MiddlewareRepository, redis repository.RedisInfoRepository, collecting bool) *Watcher {
 	return &Watcher{numbers: numbers, redis: redis, collecting: collecting, now: time.Now}
 }
@@ -92,7 +92,22 @@ func (w *Watcher) Look(ctx context.Context, pods []cluster.Pod) *middleware.Repo
 		report.Systems = append(report.Systems, systemOf(members, samples, now))
 	}
 	slices.SortFunc(report.Systems, func(a, b middleware.System) int { return cmp.Compare(a.ID, b.ID) })
+	w.readCalls(ctx, report)
 	return report
+}
+
+// readCalls 各服务连了哪几处来自链路，与采集开没开无关
+func (w *Watcher) readCalls(ctx context.Context, report *middleware.Report) {
+	if w.numbers == nil {
+		return
+	}
+	at := w.now().UTC()
+	calls, err := w.numbers.RecentCalls(ctx)
+	if err != nil {
+		logger.Warn("各服务连了哪几处数据库没有查成", "err", err)
+		return
+	}
+	report.Calls, report.CallsAt = calls, &at
 }
 
 func (w *Watcher) ask(ctx context.Context, all []*found) {

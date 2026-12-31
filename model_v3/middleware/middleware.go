@@ -62,6 +62,9 @@ type Report struct {
 	// Collecting 自动采集开没开。关着时照样认，但一个都不连、不收，Systems 是空的也不等于在看
 	Collecting bool     `json:"collecting"`
 	Systems    []System `json:"systems"`
+	// Calls 各服务连了哪几处数据库、缓存（链路里调用一侧记下的）；CallsAt 是什么时候查的，没有查成、没有接存监控数据的库时没有
+	Calls   []Call     `json:"calls,omitempty"`
+	CallsAt *time.Time `json:"callsAt,omitempty"`
 }
 
 // System 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个

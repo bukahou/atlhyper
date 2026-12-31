@@ -4,6 +4,7 @@ package storetest
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -79,5 +80,23 @@ func checkMiddleware(t *testing.T, client sdk.ClickHouseClient) {
 	}
 	if len(got) != len(want) {
 		t.Errorf("一共 %d 条，要 %d 条：%v", len(got), len(want), got)
+	}
+}
+
+// checkMiddlewareCalls 应用连数据库的那几段，查出来是谁、连的哪个地址、用的哪个库
+func checkMiddlewareCalls(t *testing.T, client sdk.ClickHouseClient) {
+	calls, err := query.NewMiddlewareRepository(client).RecentCalls(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 1 {
+		t.Fatalf("一共 %d 行，要一行：%+v", len(calls), calls)
+	}
+	c := calls[0]
+	if c.Service != service || c.System != "mysql" || c.Host != "mysql.shop.svc.cluster.local" || c.Port != "3306" || !slices.Equal(c.Databases, []string{"shop"}) {
+		t.Errorf("谁连的哪一处：%+v", c)
+	}
+	if c.Count == 0 || c.Errors != 0 || c.PerSecond <= 0 || c.AvgMs <= 0 || c.P95Ms < c.AvgMs {
+		t.Errorf("次数与耗时：%+v", c)
 	}
 }

@@ -17,6 +17,8 @@ import (
 var testNow = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
 type fakeNumbers struct {
+	calls    []middleware.Call
+	callsErr error
 	samples map[middleware.PodRef][]middleware.Sample
 	err     error
 }
@@ -24,6 +26,8 @@ type fakeNumbers struct {
 func (f fakeNumbers) RecentSamples(context.Context) (map[middleware.PodRef][]middleware.Sample, error) {
 	return f.samples, f.err
 }
+
+func (f fakeNumbers) RecentCalls(context.Context) ([]middleware.Call, error) { return f.calls, f.callsErr }
 
 type fakeRedis map[string]middleware.RedisAnswer
 
@@ -247,6 +251,8 @@ func (f touched) RecentSamples(context.Context) (map[middleware.PodRef][]middlew
 	return nil, nil
 }
 
+func (f touched) RecentCalls(context.Context) ([]middleware.Call, error) { return nil, nil }
+
 func (f touched) AskRedis(_ context.Context, address string) middleware.RedisAnswer {
 	f.t.Error("关着却去连了 " + address)
 	return middleware.RedisAnswer{}
@@ -283,6 +289,8 @@ func (s slowNumbers) RecentSamples(context.Context) (map[middleware.PodRef][]mid
 }
 
 // 另起一路看，不拖住快照；一分钟里只看一次，上一次还没看完时不再开一路
+func (s slowNumbers) RecentCalls(context.Context) ([]middleware.Call, error) { return nil, nil }
+
 func TestObserve_OnceAMinuteWithoutWaiting(t *testing.T) {
 	numbers := slowNumbers{asked: make(chan struct{}, 9), release: make(chan struct{})}
 	w := NewWatcher(numbers, fakeRedis{"10.0.0.1:6379": {State: "ok"}}, true)
@@ -318,4 +326,21 @@ func TestObserve_OnceAMinuteWithoutWaiting(t *testing.T) {
 	w.Observe(pods)
 	<-numbers.asked
 	numbers.release <- struct{}{}
+}
+
+// 各服务连了哪几处来自链路，采集关着时照样有；没有查成时说得出是没有查成，不是没有人用
+func TestLook_WhoCalls(t *testing.T) {
+	calls := []middleware.Call{{Namespace: "shop", Service: "checkout", System: "redis", Host: "cache", Port: "6379", Count: 9}}
+	for _, collecting := range []bool{true, false} {
+		got := look(fakeNumbers{calls: calls}, nil, collecting)
+		if len(got.Calls) != 1 || got.Calls[0].Service != "checkout" || got.CallsAt == nil {
+			t.Errorf("采集 %v：%+v，查的时刻 %v", collecting, got.Calls, got.CallsAt)
+		}
+	}
+	if got := look(fakeNumbers{callsErr: context.DeadlineExceeded}, nil, true); got.CallsAt != nil {
+		t.Errorf("没有查成却写了查的时刻 %v", got.CallsAt)
+	}
+	if got := NewWatcher(nil, fakeRedis{}, false).Look(context.Background(), nil); got.CallsAt != nil {
+		t.Errorf("没有接存监控数据的库却写了查的时刻 %v", got.CallsAt)
+	}
 }

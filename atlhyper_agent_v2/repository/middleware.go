@@ -10,6 +10,8 @@ import (
 type MiddlewareRepository interface {
 	// RecentSamples 最近几分钟里每个 Pod 的每条序列；没有收到过的 Pod 不在里面
 	RecentSamples(ctx context.Context) (map[middleware.PodRef][]middleware.Sample, error)
+	// RecentCalls 最近 middleware.CallWindow 里各服务连了哪几处数据库、缓存，调用多的在前
+	RecentCalls(ctx context.Context) ([]middleware.Call, error)
 }
 
 // RedisInfoRepository 直接问一个 Redis 或哨兵：没有数时说得出为什么，另有几样官方接收器不给的（淘汰策略、主从断没断）
