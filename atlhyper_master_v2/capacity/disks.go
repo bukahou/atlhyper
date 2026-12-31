@@ -5,6 +5,7 @@ package capacity
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -248,7 +249,9 @@ func (b *diskBook) set(clusterID, key string, detail *model.CapacityForecastDeta
 // DiskOutlook 一块盘照现在的速度大约哪天满：与容量页同一项预测、同一个算法，现在用了多少按 v
 func (s *Service) DiskOutlook(clusterID, host string, v *metrics.DiskVolume) model.DiskOutlook {
 	out := model.DiskOutlook{State: model.CapacityEtaInsufficient}
-	for _, d := range s.disks.of(s.ctx, s, clusterID) {
+	stored := s.disks.of(s.ctx, s, clusterID)
+	for _, key := range slices.Sorted(maps.Keys(stored)) { // 对得上的不止一项时，每次都取同一项
+		d := stored[key]
 		if d.Item.Subject.Name != host || !sameDisk(&d.Item, host, v) {
 			continue
 		}
