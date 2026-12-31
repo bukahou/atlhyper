@@ -73,3 +73,26 @@ func fixturePrograms() map[string]model.MachinePrograms {
 		}, 0.4),
 	}
 }
+
+// fixtureIncidentPrograms 事件开始那会儿谁在用：节点的 CPU 与内存；外面的机器的盘快满了；说不出的
+func fixtureIncidentPrograms() map[string]model.IncidentPrograms {
+	views := fixturePrograms()
+	onset := time.Date(2027, 2, 1, 2, 35, 0, 0, time.UTC)
+	say := func(host string, outside bool, resource metrics.ProgramResource, span model.UsageSpan, usage *model.MachinePrograms) model.IncidentUsage {
+		from := onset.Add(-usageLinkLook)
+		if span == model.UsageBefore {
+			from = onset.Add(-usageFillLook)
+		}
+		item := model.NewIncidentUsage(host, outside, resource, span, from, onset.Add(usageLinkLook))
+		if usage != nil {
+			item.NameFrom(usage, maxUsagePrograms)
+		}
+		return item
+	}
+	node, machine := views["node"], views["machine"]
+	return map[string]model.IncidentPrograms{
+		"node":    {Items: []model.IncidentUsage{say("node-2", false, metrics.ProgramCPU, model.UsageAtPeak, &node), say("node-2", false, metrics.ProgramMemory, model.UsageAtPeak, &node)}},
+		"machine": {Items: []model.IncidentUsage{say("backup-01", true, metrics.ProgramWrite, model.UsageBefore, &machine)}},
+		"unknown": {Items: []model.IncidentUsage{say("node-2", false, metrics.ProgramCPU, model.UsageAtPeak, &model.MachinePrograms{State: model.ProgramsAgentOld}), say("node-2", false, metrics.ProgramMemory, model.UsageAtPeak, nil)}},
+	}
+}

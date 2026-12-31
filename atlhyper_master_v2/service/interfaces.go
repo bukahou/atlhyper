@@ -100,9 +100,7 @@ type QueryAIOps interface {
 	GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error)
 	// GetIncidentInvestigation 事件最近一次调查（正在查 / 结论 / 失败 / 还没查过）；各步的结果摘要按 allow（看的人现在的权限）与保留期裁剪；allow 为 nil 时一律裁
 	GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error)
-	// GetLaneEvidence 故障链一环的证据（没有这起事件 model.ErrIncidentNotFound；链里没有这一环 model.ErrLaneNotFound）
-	// access 调用人的权限：有 ai.analyze 时「为什么说是它」优先用调查结论；日志正文、剖析按权限给或锁住
-	GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time, access model.EvidenceAccess) (*model.LaneEvidence, error)
+	QueryIncidentEvidence // 故障链一环的证据、开始那会儿谁在用，见 incident_evidence.go
 	GetAIOpsIncidentStats(ctx context.Context, clusterID string, since time.Time) (*aiops.IncidentStats, error)
 	// GetIncidentsOverview 新界面事件页的汇总（四个数、最近 7 天每天几起、反复出现的主体）；loc 只用来切天。AIOps 没开时 (nil, nil)
 	GetIncidentsOverview(ctx context.Context, clusterID string, loc *time.Location, now time.Time) (*model.IncidentsOverview, error)

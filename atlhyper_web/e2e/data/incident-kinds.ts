@@ -3,16 +3,19 @@
  * 每一种只写与默认那一起（下单服务变慢，方案等批准）不同的几样
  */
 import type { Handlers, Schemas } from "../support/routes";
+import usage from "./generated/incident-programs.json";
 import { chain, incidentDetail, investigation, notInvestigated, rolledBackPlan, unclearInvestigation, what } from "./incidents";
 import { ago, MINUTE } from "./time";
 
 type Detail = Schemas["AIOpsIncidentDetail"];
 type Row = Schemas["SpreadRow"];
+type Usage = Schemas["IncidentPrograms"];
 
 const DETAIL = "GET /api/v2/aiops/incidents/{id}";
 const CHAIN = "GET /api/v2/aiops/incidents/{id}/chain";
 const INVESTIGATION = "GET /api/v2/aiops/incidents/{id}/investigation";
 const PLANS = "GET /api/v2/plans";
+const PROGRAMS = "GET /api/v2/aiops/incidents/{id}/programs";
 
 const plansOf = (...plans: Schemas["ActionPlan"][]) => ({ plans, finishedOmitted: 0, leftover: [] });
 
@@ -44,6 +47,13 @@ const machineDetail: Detail = {
   what: what("machine_silent", { signal: "machine_silent", machines: { count: 1, all: false, names: ["web-1"], since: ago(25 * MINUTE), diskPct: 97 } }),
 };
 
+const GIB = 1024 ** 3;
+const cpuDetail: Detail = { ...nodeDetail, what: what("signal", { signal: "resource", reason: "cpu_usage" }), headline: { signal: "resource", reason: "cpu_usage", affectedMembers: 1, totalMembers: 1, unavailablePercent: null } };
+const diskDetail: Detail = {
+  ...machineDetail, subject: "_cluster/machine_disk/backup-01/data", subjectType: "machine_disk", subjectName: "backup-01/data",
+  what: what("disk_filling", { signal: "disk_filling", disk: { host: "backup-01", outside: true, mount: "/data", role: "data", totalBytes: 100 * GIB, leftBytes: 6 * GIB, leftPct: 6 } }),
+};
+
 export const incidentKinds = {
   /** 有方案等批准：默认那一起 */
   waiting: {},
@@ -62,5 +72,9 @@ export const incidentKinds = {
   },
   node: { [DETAIL]: nodeDetail, [CHAIN]: oneRow({ name: "node-2", type: "node" }), [INVESTIGATION]: notInvestigated, [PLANS]: plansOf() },
   machine: { [DETAIL]: machineDetail, [CHAIN]: oneRow({ name: "web-1", type: "machine" }), [INVESTIGATION]: notInvestigated, [PLANS]: plansOf() },
+  /** 开始那会儿谁在用：说得出；外面的机器的盘；说不出 */
+  usage: { [DETAIL]: cpuDetail, [CHAIN]: oneRow({ name: "node-2", type: "node" }), [INVESTIGATION]: notInvestigated, [PLANS]: plansOf(), [PROGRAMS]: usage.node as Usage },
+  usageDisk: { [DETAIL]: diskDetail, [CHAIN]: oneRow({ name: "backup-01/data", type: "machine_disk" }), [INVESTIGATION]: notInvestigated, [PLANS]: plansOf(), [PROGRAMS]: usage.machine as Usage },
+  usageUnknown: { [DETAIL]: cpuDetail, [CHAIN]: oneRow({ name: "node-2", type: "node" }), [INVESTIGATION]: notInvestigated, [PLANS]: plansOf(), [PROGRAMS]: usage.unknown as Usage },
   gaps: { [DETAIL]: { ...incidentDetail, evidenceGaps: [{ source: "apm_services", state: "not_collected", lastSuccessAt: ago(9 * MINUTE) }] }, [INVESTIGATION]: nothingToDo, [PLANS]: plansOf() },
 } satisfies Record<string, Handlers>;

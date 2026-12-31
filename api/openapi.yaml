@@ -867,6 +867,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/programs:
+    get:
+      operationId: getIncidentPrograms
+      summary: 节点或外面的机器上 CPU、内存、磁盘出事时，开始那会儿谁在用；与用量无关的事件是空的
+      x-permission: programs.read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 成功；说不出的那一样 state 写明为什么
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentPrograms'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/aiops/incidents/{id}/investigation:
     get:
       operationId: getIncidentInvestigation
@@ -13394,6 +13426,50 @@ components:
         points:
           type: array
           items: {type: number}
+    IncidentPrograms:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: 一台机器的一样东西一项，最早出问题的在前，最多 4 项
+          items: {$ref: '#/components/schemas/IncidentUsage'}
+    IncidentUsage:
+      type: object
+      additionalProperties: false
+      required: [host, outside, resource, state, span, total, programs, from, to]
+      properties:
+        host: {type: string, description: 节点或机器的名字}
+        outside: {type: boolean, description: 不在 K8s 里的机器}
+        resource: {$ref: '#/components/schemas/ProgramResource'}
+        state:
+          type: string
+          description: 与 MachinePrograms 的 state 相同，另有 not_counted 这台机器的系统没有按程序记这一样；failed 这一次没有答上来。不是 ok 时 programs 是空的
+          enum: [ok, agent_old, station_old, not_on_mac, no_data, not_counted, failed]
+        span:
+          type: string
+          description: peak 开始前后几分钟里整台用得最多的那一刻；before 开始之前一小时的平均（盘是慢慢写满的）
+          enum: [peak, before]
+        total: {type: number, description: 整台一共；cpu 是占整台机器的百分之几，memory 是字节，其余是字节每秒}
+        programs:
+          type: array
+          description: 用得最多的几个，多的在前；没有列出来的那些不在里面，所以加起来可以比 total 少
+          items: {$ref: '#/components/schemas/IncidentProgram'}
+        from: {type: string, format: date-time, description: 点过去看这台机器的哪一段}
+        to: {type: string, format: date-time}
+    IncidentProgram:
+      type: object
+      additionalProperties: false
+      required: [kind, name, inside, value]
+      properties:
+        kind:
+          type: string
+          description: 与 ProgramRow 的 kind 相同，没有 other
+          enum: [service, timer, session, container, pods]
+        name: {type: string, description: pods 与会话里认不出是哪个程序的为空}
+        inside: {type: string, description: 在哪个服务里跑的；name 就是服务自己时为空}
+        value: {type: number}
     MiddlewareHistory:
       type: object
       additionalProperties: false

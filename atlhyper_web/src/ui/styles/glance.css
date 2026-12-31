@@ -48,6 +48,9 @@ select.chip{appearance:none;cursor:pointer}
 .g-cause{font:500 17px/1.6 var(--f-ui);max-width:58ch;text-wrap:pretty;overflow-wrap:anywhere}
 .g-further{color:var(--fg2);font-size:14px;line-height:1.6;margin-top:8px;max-width:70ch;overflow-wrap:anywhere}
 .g-basis{margin-top:14px;display:grid}
+.g-using{margin:0 16px 14px;border-top:1px solid var(--line)}
+.g-using li{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:10px 0 0;font-size:13.5px;color:var(--fg2);line-height:1.6;overflow-wrap:anywhere}
+.g-using li>span{max-width:80ch}
 .g-basis li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px;color:var(--fg2);line-height:1.55;overflow-wrap:anywhere}
 .g-basis li b{color:var(--fg);font-weight:500}
 .g-basis li .sub{display:block;color:var(--fg2);font-size:12.5px}

@@ -8,7 +8,7 @@
 import { getIncidentPage, type IncidentListParams } from "@/api/incident-list";
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getIncidentCodeFixes, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentStats } from "@/api/aiops";
+import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getIncidentPrograms, getIncidentCodeFixes, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentStats } from "@/api/aiops";
 import { acceptNewUsual, undoNewUsual } from "@/api/new-usual";
 import { aiopsKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
@@ -52,6 +52,17 @@ export function incidentChainQuery(incidentId: string) {
     queryKey: aiopsKeys.incidentChain(incidentId),
     queryFn: ({ signal }) => getIncidentChain(incidentId, signal),
     enabled: incidentId !== "",
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+  });
+}
+
+/** 事件开始那会儿谁在用（要 programs.read；没有时不发请求） */
+export function incidentProgramsQuery(incidentId: string, canRead: boolean) {
+  return queryOptions({
+    queryKey: aiopsKeys.incidentPrograms(incidentId),
+    queryFn: ({ signal }) => getIncidentPrograms(incidentId, signal),
+    enabled: incidentId !== "" && canRead,
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
   });

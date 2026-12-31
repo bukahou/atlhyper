@@ -18,6 +18,21 @@ export const whoUsesZh = {
   inside: "在 {unit} 里",
   notCounted: { cpu: "这台的系统没有按程序记 CPU。", memory: "这台的系统没有按程序记内存。", disk: "这台的系统没有按程序记读写。" },
   update: "去更新",
+  /** 事件页上的一句：开始那会儿主要是谁 */
+  incident: {
+    peak: {
+      cpu: "开始那会儿，{host} 的 CPU 用到 {total}", memory: "开始那会儿，{host} 的内存用到 {total}",
+      disk: "开始那会儿，{host} 的盘读写到 {total}", read: "开始那会儿，{host} 的盘读到 {total}", write: "开始那会儿，{host} 的盘写到 {total}",
+    },
+    before: "开始前一小时，{host} 的盘平均写 {total}",
+    mostly: "，主要是 {who}。",
+    spread: "，没有哪个程序特别多。",
+    one: "{name}（{amount}）",
+    idle: { peak: "开始那会儿，{host} 上几乎没有程序在用。", before: "开始前一小时，{host} 上几乎没有程序写过盘。" },
+    unknown: "说不出开始那会儿 {host} 上是谁在用：{why}",
+    failed: "这一次没有查到，过一会儿再看。",
+    see: "看 {host} 那一段",
+  },
   states: {
     agent_old: "这台机器上的 Agent 还是旧的，更新之后才看得到每个程序用了多少。",
     agent_old_node: "这个节点上的 Agent 还是旧的，把这个环境的安装包升级之后才看得到每个程序用了多少。",

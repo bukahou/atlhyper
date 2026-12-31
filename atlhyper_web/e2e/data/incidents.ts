@@ -328,6 +328,7 @@ export const incidentsData = {
   "GET /api/v2/aiops/incidents/{id}": ({ params }) => (params.id === plannedIncident.id ? plannedDetail : incidentDetail),
   "GET /api/v2/aiops/incidents/{id}/chain": ({ params }) => (params.id === plannedIncident.id ? { ...chain, incidentId: plannedIncident.id, lanes: [], timeline: [], changes: [], changeSummary: [], spread: { rows: [spreadRow("", "cart", "service", { role: "source", replicas: { desired: 1, down: 1, newVersionDown: false }, from: plannedIncident.startedAt, to: ago(6 * HOUR - 7 * MINUTE) })], more: 0, checked: [], unchecked: [], marks: [] }, brief: { focusLane: "", line: null, impact: [], nearby: [], suspect: null } } : chain),
   "GET /api/v2/aiops/incidents/{id}/code-fixes": codeFixes,
+  "GET /api/v2/aiops/incidents/{id}/programs": { items: [] },
   "GET /api/v2/aiops/incidents/{id}/evidence": ({ query }) => ({ ...evidence, laneKey: query.get("lane") ?? evidence.laneKey }),
   "GET /api/v2/aiops/incidents/{id}/investigation": ({ params }) => (params.id === plannedIncident.id ? notInvestigated : investigation),
   "GET /api/v2/aiops/incidents/{id}/postmortem": {

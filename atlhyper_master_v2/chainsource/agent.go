@@ -1,4 +1,4 @@
-// Package chainsource 经 Agent 取的几样数：接口统计、数据库语句统计、一段时间里的日志（故障链证据），一个服务一段时间的统计（方案判服务指标）。
+// Package chainsource 经 Agent 取的几样数：接口统计、数据库语句统计、一段时间里的日志（故障链证据）、谁在用，一个服务一段时间的统计（方案判服务指标）。
 // 子动作与页面用的同一套（缓存也在同一个 agentquery.Runner 里），时间段由调用方给（故障链的时间轴）。
 package chainsource
 
@@ -9,6 +9,7 @@ import (
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model_v3/metrics"
 )
 
 // readerTTL 同一段时间的结果缓存多久（点一环的证据时常连着点几次）
@@ -63,6 +64,15 @@ func (r *AgentEvidenceReader) Logs(ctx context.Context, clusterID, namespace, se
 		return nil, err
 	}
 	return out.Logs, nil
+}
+
+// ProgramUsage 一台节点或机器（主机标识）在这段时间里谁在用
+func (r *AgentEvidenceReader) ProgramUsage(ctx context.Context, clusterID, host string, from, to time.Time) (metrics.ProgramUsage, error) {
+	var out metrics.ProgramUsage
+	span := window(from, to)
+	p := command.QueryMetricsParams{SubAction: command.MetricsProgramUsage, NodeName: host, StartTime: span.StartTime, EndTime: span.EndTime}
+	err := r.q.RunInto(ctx, clusterID, command.ActionQueryMetrics, p, readerTTL, &out)
+	return out, err
 }
 
 // ServiceStats 一个服务（命名空间 + 链路里的名字 + 环境）在这段时间的统计（与服务列表同一个子动作）；这段时间里没有它的请求时为 nil。

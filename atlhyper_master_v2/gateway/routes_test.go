@@ -37,6 +37,8 @@ type stubRouterSvc struct {
 	logs *logstation.Station // 日志查询发给它
 	// run 不为 nil 时指令都交给它（读 Secret 与 ConfigMap 内容的测试接真的指令服务）
 	run func(context.Context, *model.CreateCommandRequest, time.Duration) (*command.Result, error)
+
+	programsAsked int // 问过几次事件开始那会儿谁在用
 }
 
 func (s *stubRouterSvc) IssueClusterToken(_ context.Context, clusterID string) (*model.ClusterTokenIssued, error) {

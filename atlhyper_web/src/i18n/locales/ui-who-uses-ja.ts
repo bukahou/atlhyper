@@ -20,6 +20,20 @@ export const whoUsesJa: typeof whoUsesZh = {
   inside: "{unit} の中",
   notCounted: { cpu: "このマシンの OS はプログラムごとの CPU を記録していません。", memory: "このマシンの OS はプログラムごとのメモリを記録していません。", disk: "このマシンの OS はプログラムごとの読み書きを記録していません。" },
   update: "更新へ",
+  incident: {
+    peak: {
+      cpu: "始まったころ、{host} の CPU は {total} まで使われていました", memory: "始まったころ、{host} のメモリは {total} まで使われていました",
+      disk: "始まったころ、{host} のディスクの読み書きは {total} でした", read: "始まったころ、{host} のディスクの読み取りは {total} でした", write: "始まったころ、{host} のディスクの書き込みは {total} でした",
+    },
+    before: "始まる前の 1 時間、{host} のディスクの書き込みは平均 {total} でした",
+    mostly: "。主に {who}。",
+    spread: "。とくに多いプログラムはありません。",
+    one: "{name}（{amount}）",
+    idle: { peak: "始まったころ、{host} ではほとんど何も使われていませんでした。", before: "始まる前の 1 時間、{host} ではディスクへの書き込みがほとんどありませんでした。" },
+    unknown: "始まったころに {host} で何が使っていたかはわかりません。{why}",
+    failed: "今回は取得できませんでした。しばらくしてからもう一度見てください。",
+    see: "そのときの {host} を見る",
+  },
   states: {
     agent_old: "このマシンの Agent が古いままです。更新すると、プログラムごとの使用量が見えるようになります。",
     agent_old_node: "このノードの Agent が古いままです。この環境のインストールパッケージを更新すると、プログラムごとの使用量が見えるようになります。",

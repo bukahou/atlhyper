@@ -435,6 +435,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/aiops/incidents/{id}/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 节点或外面的机器上 CPU、内存、磁盘出事时，开始那会儿谁在用；与用量无关的事件是空的 */
+        get: operations["getIncidentPrograms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/aiops/incidents/{id}/investigation": {
         parameters: {
             query?: never;
@@ -6157,6 +6174,50 @@ export interface components {
             /** @description 占用掉的全部的百分之几（整段） */
             share: number;
             points: number[];
+        };
+        IncidentPrograms: {
+            /** @description 一台机器的一样东西一项，最早出问题的在前，最多 4 项 */
+            items: components["schemas"]["IncidentUsage"][];
+        };
+        IncidentUsage: {
+            /** @description 节点或机器的名字 */
+            host: string;
+            /** @description 不在 K8s 里的机器 */
+            outside: boolean;
+            resource: components["schemas"]["ProgramResource"];
+            /**
+             * @description 与 MachinePrograms 的 state 相同，另有 not_counted 这台机器的系统没有按程序记这一样；failed 这一次没有答上来。不是 ok 时 programs 是空的
+             * @enum {string}
+             */
+            state: "ok" | "agent_old" | "station_old" | "not_on_mac" | "no_data" | "not_counted" | "failed";
+            /**
+             * @description peak 开始前后几分钟里整台用得最多的那一刻；before 开始之前一小时的平均（盘是慢慢写满的）
+             * @enum {string}
+             */
+            span: "peak" | "before";
+            /** @description 整台一共；cpu 是占整台机器的百分之几，memory 是字节，其余是字节每秒 */
+            total: number;
+            /** @description 用得最多的几个，多的在前；没有列出来的那些不在里面，所以加起来可以比 total 少 */
+            programs: components["schemas"]["IncidentProgram"][];
+            /**
+             * Format: date-time
+             * @description 点过去看这台机器的哪一段
+             */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
+        IncidentProgram: {
+            /**
+             * @description 与 ProgramRow 的 kind 相同，没有 other
+             * @enum {string}
+             */
+            kind: "service" | "timer" | "session" | "container" | "pods";
+            /** @description pods 与会话里认不出是哪个程序的为空 */
+            name: string;
+            /** @description 在哪个服务里跑的；name 就是服务自己时为空 */
+            inside: string;
+            value: number;
         };
         MiddlewareHistory: {
             id: string;
@@ -17475,6 +17536,47 @@ export interface operations {
                 };
             };
             /** @description 没有这起事件，或链里没有这一环 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getIncidentPrograms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 事件编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功；说不出的那一样 state 写明为什么 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentPrograms"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这起事件 */
             404: {
                 headers: {
                     [name: string]: unknown;
