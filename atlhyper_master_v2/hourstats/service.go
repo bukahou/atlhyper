@@ -23,6 +23,7 @@ type Service struct {
 	cmds   CommandRunner
 	agents AgentLister
 	repo   database.HourStatsRepository
+	days   database.DayStatsRepository
 	now    func() time.Time
 	// live 现查没存下的那几段；一页同时来的几个查询要同一段时只查一次
 	live *agentquery.Runner
@@ -31,18 +32,24 @@ type Service struct {
 
 	mu    sync.Mutex
 	index map[string]map[string]map[int64]stored // 集群 → 哪一份 → 整点 → 存着的
-	// unsupported 哪些集群的 Agent 不认按小时的查询，到什么时候再问
-	unsupported map[string]time.Time
+	// dayIndex 按天的存着哪些
+	dayIndex map[storedDay]stored
+	// unsupported 哪个集群的 Agent 不认哪一组按小时的查询，到什么时候再问
+	unsupported map[asker]time.Time
 
 	fill filler
 }
 
-// stored 一份存着的统计是照多少行算的
-type stored struct{ sourceRows int64 }
+// stored 一份存着的统计是哪一版取法、照多少行算的
+type stored struct {
+	scheme     int
+	sourceRows int64
+}
 
 // NewHourStatsService 创建按整点小时的统计；cmds 是真正下发指令的那一层
-func NewHourStatsService(repo database.HourStatsRepository, cmds CommandRunner, agents AgentLister) *Service {
-	s := &Service{cmds: cmds, agents: agents, repo: repo, now: time.Now, index: map[string]map[string]map[int64]stored{}, unsupported: map[string]time.Time{}}
+func NewHourStatsService(hours database.HourStatsRepository, days database.DayStatsRepository, cmds CommandRunner, agents AgentLister) *Service {
+	s := &Service{cmds: cmds, agents: agents, repo: hours, days: days, now: time.Now,
+		index: map[string]map[string]map[int64]stored{}, dayIndex: map[storedDay]stored{}, unsupported: map[asker]time.Time{}}
 	s.live = agentquery.NewAgentQueryRunner(counted{s})
 	s.fill = newFiller()
 	return s
@@ -93,25 +100,29 @@ func (s *Service) fromHours(ctx context.Context, req *model.CreateCommandRequest
 	return nil, nil, false
 }
 
-// load 读回各集群存着哪些小时（不读内容）
+// load 读回各集群存着哪些小时、哪些天（不读内容）
 func (s *Service) load(ctx context.Context) error {
 	keys, err := s.repo.Keys(ctx)
 	if err != nil {
 		return fmt.Errorf("读按小时的统计存着哪些: %w", err)
+	}
+	days, err := s.days.Keys(ctx)
+	if err != nil {
+		return fmt.Errorf("读按天的统计存着哪些: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, k := range keys {
 		s.remember(k)
 	}
+	for _, k := range days {
+		s.rememberDay(k)
+	}
 	return nil
 }
 
-// remember 记下存着的一行（调用方持有 s.mu）；旧取法的不算存着，会重新算
+// remember 记下存着的一行（调用方持有 s.mu）
 func (s *Service) remember(k database.HourStatsKey) {
-	if k.Scheme != schemeOf(k.Part) {
-		return
-	}
 	parts := s.index[k.ClusterID]
 	if parts == nil {
 		parts = map[string]map[int64]stored{}
@@ -120,15 +131,15 @@ func (s *Service) remember(k database.HourStatsKey) {
 	if parts[k.Part] == nil {
 		parts[k.Part] = map[int64]stored{}
 	}
-	parts[k.Part][k.Hour.Unix()] = stored{k.SourceRows}
+	parts[k.Part][k.Hour.Unix()] = stored{k.Scheme, k.SourceRows}
 }
 
-// lookup 一个集群的一份、一个整点存着没有
+// lookup 一个集群的一份、一个整点存着没有；旧取法的不算：ClickHouse 里还有的会重新算，过期了的不拿来合
 func (s *Service) lookup(clusterID, part string, hour int64) (stored, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, ok := s.index[clusterID][part][hour]
-	return st, ok
+	return st, ok && st.scheme == schemeOf(part)
 }
 
 func (s *Service) has(clusterID string, parts []string) func(hour int64) bool {
@@ -144,6 +155,9 @@ func (s *Service) has(clusterID string, parts []string) func(hour int64) bool {
 
 // save 存下几行并记进目录
 func (s *Service) save(ctx context.Context, rows []database.HourStatsRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
 	if err := s.repo.Save(ctx, rows); err != nil {
 		return fmt.Errorf("存按小时的统计: %w", err)
 	}
@@ -155,41 +169,25 @@ func (s *Service) save(ctx context.Context, rows []database.HourStatsRow) error 
 	return nil
 }
 
-// DeleteBefore 删掉早于 before 的小时（定期清理用）
-func (s *Service) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
-	n, err := s.repo.DeleteBefore(ctx, before)
-	if err != nil {
-		return 0, err
-	}
+// asker 向哪个集群问哪一组
+type asker struct{ clusterID, group string }
+
+// supports 这个集群的 Agent 认不认这一组按小时的查询（没问过的当认得）
+func (s *Service) supports(clusterID, group string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, parts := range s.index {
-		for _, hours := range parts {
-			for h := range hours {
-				if h < before.Unix() {
-					delete(hours, h)
-				}
-			}
-		}
-	}
-	return n, nil
+	return !s.now().Before(s.unsupported[asker{clusterID, group}])
 }
 
-// supports 这个集群的 Agent 认不认按小时的查询（没问过的当认得）
-func (s *Service) supports(clusterID string) bool {
+func (s *Service) markUnsupported(clusterID, group string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return !s.now().Before(s.unsupported[clusterID])
-}
-
-func (s *Service) markUnsupported(clusterID string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.now().Before(s.unsupported[clusterID]) {
+	who := asker{clusterID, group}
+	if s.now().Before(s.unsupported[who]) {
 		return
 	}
-	if s.unsupported[clusterID].IsZero() {
-		log.Info("Station 或 v3 的 Agent 版本较旧，不认按小时的统计，长时间范围照旧整段现查", "cluster", clusterID)
+	if s.unsupported[who].IsZero() {
+		log.Info("Station 或 v3 的 Agent 不认这一组按小时的统计（多半版本较旧）", "cluster", clusterID, "what", group, "effect", unsupportedMeans[group])
 	}
-	s.unsupported[clusterID] = s.now().Add(unsupportedFor)
+	s.unsupported[who] = s.now().Add(unsupportedFor)
 }

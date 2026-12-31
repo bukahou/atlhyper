@@ -13,14 +13,23 @@ import (
 // GetIngressSLOHistory 查询 Ingress SLO 时序数据
 // since: 总时间范围, bucket: 每个桶的时间跨度
 func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket time.Duration) ([]slo.SLOHistoryPoint, error) {
+	filter := fmt.Sprintf("AND TimeUnix >= now() - INTERVAL %d SECOND", sinceSeconds(since))
+	points, latencyErr, err := r.ingressHistory(ctx, filter, nil, sinceSeconds(bucket))
+	if latencyErr != nil {
+		sloLog.Warn("查入口各段的耗时分布失败，这一次只有请求数", "err", latencyErr)
+	}
+	return points, err
+}
+
+// ingressHistory 各后端按格的请求数、错误与延迟桶；filter 是时间条件，args 是它的参数（给一遍）。
+// latencyErr 是只有耗时分布没查到：各点照样给，P95 / P99 与桶为空
+func (r *sloRepository) ingressHistory(ctx context.Context, filter string, args []any, bucketSec int64) (points []slo.SLOHistoryPoint, latencyErr, err error) {
 	skips := newScanSkips("GetIngressSLOHistory")
 	defer skips.report()
-	bucketSec := sinceSeconds(bucket)
-	filter := fmt.Sprintf("AND TimeUnix >= now() - INTERVAL %d SECOND", sinceSeconds(since))
-
-	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(filter, bucketSec))
+	args = twice(args...)
+	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(filter, bucketSec), args...)
 	if err != nil {
-		return nil, fmt.Errorf("query ingress history counts: %w", err)
+		return nil, nil, fmt.Errorf("query ingress history counts: %w", err)
 	}
 	defer rows.Close()
 
@@ -40,7 +49,7 @@ func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket 
 		}
 		svcKey, err := keys.of(ns, svc)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if svcKey == "" {
 			continue
@@ -53,9 +62,12 @@ func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket 
 		}
 		d.add(class, int64(delta))
 	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, fmt.Errorf("read ingress history counts: %w", err)
+	}
 
 	latencyByBucket := make(map[bucketKey]*svcHistogram)
-	if err := readIngressHistograms(ctx, r.client, buildIngressLatencyQuery(filter, bucketSec), nil, func(d durationIncrement) error {
+	latencyErr = readIngressHistograms(ctx, r.client, buildIngressLatencyQuery(filter, bucketSec), args, func(d durationIncrement) error {
 		svcKey, err := keys.of(d.ns, d.svc)
 		if err != nil || svcKey == "" {
 			return err
@@ -66,9 +78,7 @@ func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket 
 		}
 		latencyByBucket[key].add(d)
 		return nil
-	}); err != nil {
-		sloLog.Warn("查入口各段的耗时分布失败，这一次只有请求数", "err", err)
-	}
+	})
 
 	result := []slo.SLOHistoryPoint{}
 	for key, d := range dataMap {
@@ -83,5 +93,5 @@ func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket 
 		}
 		result = append(result, point)
 	}
-	return result, nil
+	return result, latencyErr, nil
 }

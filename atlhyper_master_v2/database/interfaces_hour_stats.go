@@ -30,8 +30,8 @@ type HourStatsRepository interface {
 	Load(ctx context.Context, clusterID, part string, from, to time.Time) ([]HourStatsRow, error)
 	// Keys 各集群存着哪些（不带内容）
 	Keys(ctx context.Context) ([]HourStatsKey, error)
-	// DeleteBefore 删掉早于 before 的小时
-	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
+	// DeleteBefore 删掉这几份里早于 before 的小时（各份留多久不一样）
+	DeleteBefore(ctx context.Context, parts []string, before time.Time) (int64, error)
 }
 
 // HourStatsDialect SQL 方言
@@ -39,7 +39,7 @@ type HourStatsDialect interface {
 	Save(r *HourStatsRow) (query string, args []any)
 	Load(clusterID, part string, from, to time.Time) (query string, args []any)
 	Keys() (query string, args []any)
-	DeleteBefore(before time.Time) (query string, args []any)
+	DeleteBefore(part string, before time.Time) (query string, args []any)
 	ScanRow(row interface{ Scan(...any) error }) (HourStatsRow, error)
 	ScanKey(row interface{ Scan(...any) error }) (HourStatsKey, error)
 }

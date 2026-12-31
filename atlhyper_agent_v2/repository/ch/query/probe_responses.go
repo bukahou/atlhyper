@@ -194,9 +194,14 @@ func probeSlotExpr(bucket time.Duration) string {
 
 // ResponsesBySlot 见 ProbeCounter
 func (r *probeRepository) ResponsesBySlot(ctx context.Context, since, bucket time.Duration) (map[repository.ProbeSlot]repository.ProbeResponses, error) {
+	return r.ResponsesInRange(ctx, repository.ProbeRange{Since: since}, bucket)
+}
+
+// ResponsesInRange 见 ProbeSlotCounter
+func (r *probeRepository) ResponsesInRange(ctx context.Context, rng repository.ProbeRange, bucket time.Duration) (map[repository.ProbeSlot]repository.ProbeResponses, error) {
 	skips := newScanSkips("probeResponsesBySlot")
 	defer skips.report()
-	where, args := probeWhere(ProbeMetricStatus, "", since)
+	where, args := probeRangeWhere(ProbeMetricStatus, "", rng)
 	q := fmt.Sprintf(`
 		SELECT Attributes['%[1]s'] AS host, %[6]s AS slot,
 		       countIf(Attributes['%[2]s'] = '2xx'), countIf(Attributes['%[2]s'] = '3xx'),

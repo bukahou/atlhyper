@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/history"
 	logmodel "AtlHyper/model_v3/log"
 )
 
@@ -22,15 +23,18 @@ const (
 	anchorStep = 10 * time.Second
 )
 
-// 存的几份：链路的三份与日志的一份
+// 存的几份：链路的三份、日志的一份，机器与网址各一份（history.PartMachines、history.PartSites）
 const partLogs = "logs"
 
 var traceParts = []string{apm.HourPartServices, apm.HourPartOperations, apm.HourPartCalls}
 
 // schemeOf 这一份现在是哪一版取法
 func schemeOf(part string) int {
-	if part == partLogs {
+	switch part {
+	case partLogs:
 		return logmodel.HourStatsScheme
+	case history.PartMachines, history.PartSites:
+		return history.Scheme
 	}
 	return apm.HourStatsScheme
 }

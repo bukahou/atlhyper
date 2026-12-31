@@ -103,6 +103,7 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 		"NewProbeQueryRepository":        as(query.NewProbeQueryRepository(client)),
 		"NewStoreGate":                   as(query.NewStoreGate(client)),
 		"NewHourStatsRepository":         as(query.NewHourStatsRepository(client)),
+		"NewHistoryHoursRepository":      as(query.NewHistoryHoursRepository(client, nodes(), traefikBackends{})),
 		"NewOTelSummaryRepository":       as(ch.NewOTelSummaryRepository(client)),
 	}
 }
@@ -130,6 +131,7 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 	pods := repos["NewPodSeriesQueryRepository"].value.(repository.PodSeriesQueryRepository)
 	probes := repos["NewProbeQueryRepository"].value.(repository.ProbeQueryRepository)
 	hours := repos["NewHourStatsRepository"].value.(repository.HourStatsRepository)
+	history := repos["NewHistoryHoursRepository"].value.(repository.HistoryHoursRepository)
 	stored := repos["NewStoredDataRepository"].value.(repository.StoredDataRepository)
 	summary := repos["NewOTelSummaryRepository"].value.(repository.OTelSummaryRepository)
 	gate := repos["NewStoreGate"].value.(*query.StoreGate)
@@ -427,6 +429,19 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"NewHourStatsRepository.LogHours": one(func(ctx context.Context) (any, error) {
 			return anyOf(hours.LogHours(ctx, hourOf(logmodel.HourPartCounts, logmodel.HourPartLevels)))
 		}),
+		"NewHistoryHoursRepository.MachineHours": {
+			{run: func(ctx context.Context) (any, error) {
+				hours, _, err := history.MachineHours(ctx, hour.Ranges[0], false)
+				return anyOf(hours, err)
+			}},
+			{run: func(ctx context.Context) (any, error) {
+				hours, _, err := history.MachineHours(ctx, hour.Ranges[0], true)
+				return anyOf(hours, err)
+			}},
+		},
+		"NewHistoryHoursRepository.SiteHours":     one(func(ctx context.Context) (any, error) { return anyOf(history.SiteHours(ctx, hour.Ranges[0])) }),
+		"NewHistoryHoursRepository.MachineCounts": one(func(ctx context.Context) (any, error) { return anyOf(history.MachineCounts(ctx, hour.Ranges[0])) }),
+		"NewHistoryHoursRepository.SiteCounts":    one(func(ctx context.Context) (any, error) { return anyOf(history.SiteCounts(ctx, hour.Ranges[0])) }),
 
 		"NewProbeQueryRepository.Latest": one(func(ctx context.Context) (any, error) { return anyOf(probes.Latest(ctx, clusterName, lastHour, 3)) }),
 		"NewProbeQueryRepository.Buckets": {
@@ -450,6 +465,12 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		},
 		"NewProbeQueryRepository.ResponsesBySlot": one(func(ctx context.Context) (any, error) {
 			return anyOf(probes.ResponsesBySlot(ctx, lastHour, 5*time.Minute))
+		}),
+		"NewProbeQueryRepository.ResponsesInRange": one(func(ctx context.Context) (any, error) {
+			return anyOf(probes.ResponsesInRange(ctx, repository.ProbeRange{From: from, To: now.Add(time.Minute)}, time.Hour))
+		}),
+		"NewProbeQueryRepository.DurationsInRange": one(func(ctx context.Context) (any, error) {
+			return anyOf(probes.DurationsInRange(ctx, repository.ProbeRange{From: from, To: now.Add(time.Minute)}, []float64{5, 50, 500}, time.Hour))
 		}),
 		"NewProbeQueryRepository.Durations": {
 			{run: func(ctx context.Context) (any, error) {

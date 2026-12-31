@@ -155,7 +155,9 @@ func New() (*Agent, error) {
 				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(chquery.NewMachineLogRepository(chClient)))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
-			probeQueryRepo = chquery.NewProbeQueryRepository(chClient)
+			probes := chquery.NewProbeQueryRepository(chClient)
+			probeQueryRepo = probes
+			commandOpts = append(commandOpts, commandsvc.WithHistoryHours(chquery.NewHistoryHoursRepository(chClient, repos.node, routeRepo), routeRepo, probes))
 			log.Info("ClickHouse 客户端初始化完成", "endpoint", config.RedactedEndpoint(cfg.ClickHouse.Endpoint))
 		}
 	}

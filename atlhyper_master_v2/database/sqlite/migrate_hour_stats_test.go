@@ -48,7 +48,7 @@ func TestMigrate_HourStats(t *testing.T) {
 		if len(got) != 2 || !got[0].Hour.Equal(hour.Add(-time.Hour)) || len(got[0].Payload) != 0 || !bytes.Equal(got[1].Payload, []byte{3}) || got[1].SourceRows != 6 {
 			t.Errorf("%s：%+v", label, got)
 		}
-		q, args = d.DeleteBefore(hour)
+		q, args = d.DeleteBefore("services", hour)
 		if res, err := conn.Exec(q, args...); err != nil {
 			t.Fatal(err)
 		} else if n, _ := res.RowsAffected(); n != 1 {

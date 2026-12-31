@@ -44,7 +44,7 @@ func TestSizeOfAWeek(t *testing.T) {
 		}
 		stored += len(b)
 		started := time.Now()
-		back, err := unpack(b)
+		back, err := unpack[hourPayload](b)
 		if err != nil {
 			t.Fatal(err)
 		}

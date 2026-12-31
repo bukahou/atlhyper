@@ -38,7 +38,7 @@ func MergedPercentiles(items []IngressSLO, qs ...float64) ([]float64, bool) {
 			}
 			continue // 没有请求：没有桶，不影响相加
 		}
-		h.Add(splitBuckets(items[i].LatencyBuckets))
+		h.Add(SplitBuckets(items[i].LatencyBuckets))
 	}
 	bounds, counts := h.Merged()
 	if len(bounds) == 0 {
@@ -51,8 +51,8 @@ func MergedPercentiles(items []IngressSLO, qs ...float64) ([]float64, bool) {
 	return out, true
 }
 
-// splitBuckets 桶 → 边界与每桶计数（最后一个是超出最后边界的那一桶）
-func splitBuckets(buckets []LatencyBucket) ([]float64, []uint64) {
+// SplitBuckets 桶 → 边界与每桶计数（最后一个是超出最后边界的那一桶）
+func SplitBuckets(buckets []LatencyBucket) ([]float64, []uint64) {
 	var bounds []float64
 	var counts []uint64
 	var overflow uint64

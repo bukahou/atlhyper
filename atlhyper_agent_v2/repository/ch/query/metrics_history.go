@@ -199,20 +199,14 @@ func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, span nodeSpa
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	primary := disks.GetPrimaryDisk()
-	if primary == nil || primary.DeviceMapperVolume() {
-		// LVM 等卷：读写计数在 dm-N 上，对不上这块盘（Master 写明原因），不白查
-		return nil, nil
-	}
-	device := normalizeBlockDevice(primary.Device)
-	if primary.RootAlias() {
+	var wholeErr error
+	device := primaryIODevice(disks.Disks, func() []string {
 		whole, err := r.wholeDisks(ctx, span)
-		if err != nil {
-			return nil, err
-		}
-		if device = metrics.RootBlockDevice(disks.Disks, whole); device == "" {
-			return nil, nil // 认不出是哪块盘（Master 写明原因）
-		}
+		wholeErr = err
+		return whole
+	})
+	if wholeErr != nil || device == "" {
+		return nil, wholeErr // 对不上哪块盘（Master 写明原因），不白查
 	}
 	series, err := r.scanHistoryColumns(ctx, "queryDiskIOHistory", diskIOHistoryQuery(span.stepSec()), []string{"diskRead", "diskWrite"},
 		func(v float64) float64 { return roundTo(v, 2) }, span.args(device)...)
@@ -220,6 +214,20 @@ func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, span nodeSpa
 		return nil, err
 	}
 	return withTotal(series, "diskIO", "diskRead", "diskWrite"), nil
+}
+
+// primaryIODevice 主磁盘的读写计数记在哪个整盘的设备上（主磁盘按 metrics.NodeMetrics.PrimaryDiskIndex 挑，根分区优先）；
+// 没有挂着的文件系统、是 LVM 等卷（读写计数在 dm-N 上）、认不出是哪块盘时为空。whole 是读写计数里出现过的整盘，要用时才取
+func primaryIODevice(disks []metrics.NodeDisk, whole func() []string) string {
+	node := metrics.NodeMetrics{Disks: disks}
+	primary := node.GetPrimaryDisk()
+	switch {
+	case primary == nil || primary.DeviceMapperVolume():
+		return ""
+	case primary.RootAlias():
+		return metrics.RootBlockDevice(disks, whole())
+	}
+	return normalizeBlockDevice(primary.Device)
 }
 
 // wholeDisksQuery 这段时间里读写计数里出现过的设备

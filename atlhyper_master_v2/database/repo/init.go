@@ -77,6 +77,7 @@ func Init(db *database.DB, dialect database.Dialect, more ...Option) {
 	db.CapacityResult = newCapacityResultRepo(db.Conn, dialect.CapacityResult())
 	db.ConformanceReport = newConformanceReportRepo(db.Conn, dialect.ConformanceReport())
 	db.HourStats = newHourStatsRepo(db.Conn, dialect.HourStats())
+	db.DayStats = newDayStatsRepo(db.Conn, dialect.DayStats())
 	db.ErrorGroups = newErrorGroupRepo(db.Conn, dialect.ErrorGroup())
 	db.Cluster = newClusterRepo(db.Conn, dialect.Cluster())
 	db.Machine = newMachineRepo(db.Conn, dialect.Machine())

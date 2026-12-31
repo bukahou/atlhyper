@@ -51,6 +51,7 @@ func TestQueriesOnRealStore(t *testing.T) {
 		checkIngress(t, slo, now)
 		checkIngressScrapes(t, query.NewStoredDataRepository(noted))
 	})
+	t.Run("按小时存的历史", func(t *testing.T) { checkHistoryHours(t, noted, now) })
 	t.Run("不在 K8s 里的机器", func(t *testing.T) { checkMachines(t, noted) })
 	t.Run("外面的机器上的应用", func(t *testing.T) { checkMachineApps(t, noted) })
 	t.Run("中间件", func(t *testing.T) { checkMiddleware(t, noted) })

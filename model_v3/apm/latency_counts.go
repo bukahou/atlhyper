@@ -62,6 +62,21 @@ func EncodeLatencyCounts(buckets []uint16, counts []uint64) ([]byte, error) {
 	return out, nil
 }
 
+// Encoded 合起来的分布写回 EncodeLatencyCounts 的写法；没有请求时为空
+func (c *LatencyCounts) Encoded() []byte {
+	out := make([]byte, 0, 2*len(c.counts))
+	prev := 0
+	for i, n := range c.counts {
+		if n == 0 {
+			continue
+		}
+		bucket := c.first + i
+		out = binary.AppendUvarint(binary.AppendUvarint(out, uint64(bucket-prev)), n)
+		prev = bucket
+	}
+	return out
+}
+
 // LatencyCounts 合起来的耗时分布。零值可用；min / max 是其中最短、最长的一个（分位数不会超出它们）
 type LatencyCounts struct {
 	first    int      // counts[0] 是第几格：只留有请求的那一截

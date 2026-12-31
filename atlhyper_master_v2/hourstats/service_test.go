@@ -32,10 +32,13 @@ func openDB(t *testing.T) *database.DB {
 // newService 主控启动时的样子：读回存着的，后台循环由测试自己一条条推
 func newService(t testing.TB, db *database.DB, w *world, now time.Time) *Service {
 	t.Helper()
-	s := NewHourStatsService(db.HourStats, w, w)
+	s := NewHourStatsService(db.HourStats, db.DayStats, w, w)
 	s.now = func() time.Time { return now }
 	if err := s.load(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+	if w.readings == nil {
+		s.unsupported[asker{"c1", groupHistory}] = now.Add(10 * 365 * 24 * time.Hour)
 	}
 	return s
 }

@@ -229,6 +229,8 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 		return s.nodeHistory(ctx, p)
 	case command.MetricsProgramUsage:
 		return s.programUsage(ctx, p)
+	case command.MetricsHourStats:
+		return s.metricHours(ctx, p.HourStatsParams)
 	case command.MetricsNodeDiskFullest:
 		return s.metricsQueryRepo.GetNodeDiskFullestHistory(ctx, p.NodeName, p.SinceOr(24*time.Hour))
 	case command.MetricsSummary:
@@ -285,16 +287,4 @@ func (s *commandService) podSeries(ctx context.Context, p command.QueryMetricsPa
 		return s.podSeriesQueryRepo.PodSeries(ctx, p.Namespace, p.Pod, p.Metric, start, end, step)
 	}
 	return s.podSeriesQueryRepo.WorkloadSeries(ctx, p.Namespace, p.Owners, p.Metric, start, end, step)
-}
-
-// handleCheckConformance 接入体检现查一个服务名，交回这次的结果
-func (s *commandService) handleCheckConformance(ctx context.Context, cmd *command.Command) (any, error) {
-	if s.conformance == nil {
-		return nil, errClickHouseNotConfigured
-	}
-	var p command.CheckConformanceParams
-	if err := parseQuery(cmd, &p); err != nil {
-		return nil, err
-	}
-	return s.conformance.RecheckService(ctx, p.Service)
 }

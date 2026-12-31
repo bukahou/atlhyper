@@ -188,13 +188,13 @@ func TestStoredHoursUnusable(t *testing.T) {
 	db = openDB(t)
 	s = newService(t, db, w, testNow)
 	fillAll(t, s)
-	if _, err := db.HourStats.DeleteBefore(context.Background(), hour); err != nil {
+	if _, err := db.HourStats.DeleteBefore(context.Background(), traceParts, hour); err != nil {
 		t.Fatal(err)
 	}
 	if !isDirect(t, s, p) {
 		t.Error("目录里有、库里没有时应整段现查")
 	}
-	if n, err := s.DeleteBefore(context.Background(), testNow); err != nil || n == 0 {
+	if n, err := s.purgeHours(traceParts)(context.Background(), testNow); err != nil || n == 0 {
 		t.Errorf("清理：%d %v", n, err)
 	}
 	if s.has("c1", []string{apm.HourPartServices})(testNow.Truncate(time.Hour).Add(-2 * time.Hour).Unix()) {

@@ -57,7 +57,7 @@ func (s *Service) storedPart(ctx context.Context, clusterID, part string, hour t
 		if len(rows[i].Payload) == 0 { // 存着，但这一小时没有数据
 			return p, true, nil
 		}
-		if p, err = unpack(rows[i].Payload); err != nil {
+		if p, err = unpack[hourPayload](rows[i].Payload); err != nil {
 			return p, false, fmt.Errorf("解开按小时的统计: %w", err)
 		}
 		return p, true, nil

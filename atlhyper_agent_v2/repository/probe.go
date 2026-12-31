@@ -63,6 +63,7 @@ type ProbeQueryRepository interface {
 	// OpenedOverHTTPS 最近 since 里用 https 收到过回应的域名（什么状态码都算；改版前的结果没写用哪种方式，都是 https）
 	OpenedOverHTTPS(ctx context.Context, clusterID string, since time.Duration) ([]string, error)
 	ProbeCounter
+	ProbeSlotCounter
 }
 
 // ProbeRange 探测按哪段时间取：From / To 都非零时按这一段（左闭右开），否则最近 Since

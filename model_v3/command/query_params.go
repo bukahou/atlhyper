@@ -84,6 +84,8 @@ const (
 	// MetricsNodeDiskFullest 一个节点每格里最满的已挂载分区的用量（告警条件「磁盘」回放；与实时读数同一批分区，
 	// 节点详情的磁盘曲线另是根分区，见 get_history）
 	MetricsNodeDiskFullest = "node_disk_fullest"
+	// MetricsHourStats 各台机器、各网址按整点小时的统计（parts 与 ranges，见 HourStatsParams），主控存成更长的历史
+	MetricsHourStats = "hour_stats"
 )
 
 // 取值范围（Agent 侧仓库也按这些上限截断）
@@ -115,7 +117,7 @@ var (
 	tracesNeedService = setOf(TraceRequestBreakdown, TraceOperationLatency, TraceOperationRequests, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,
-		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries, MetricsMiddlewareHistory, MetricsNodeDiskFullest, MetricsProgramUsage)
+		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries, MetricsMiddlewareHistory, MetricsNodeDiskFullest, MetricsProgramUsage, MetricsHourStats)
 	correlationModes = setOf("", "failure", "latency")
 	traceSorts       = setOf("", TraceSortDurationDesc)
 )

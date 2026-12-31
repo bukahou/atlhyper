@@ -139,19 +139,29 @@ func buildProbeDurationsQuery(where string, bounds int, bucket time.Duration) st
 
 // Durations 见 ProbeCounter。耗时指标不带结果，没收到回应的那几次也在里面；扣的时候按桶夹到 0
 func (r *probeRepository) Durations(ctx context.Context, since time.Duration, previous bool, bounds []float64, bucket time.Duration) (map[repository.ProbeSlot]repository.ProbeDurations, error) {
+	window := since
+	if previous && bucket <= 0 {
+		window = 2 * since
+	}
+	where, args := probeWhere(ProbeMetricDuration, "", window)
+	if previous && bucket <= 0 {
+		where += fmt.Sprintf(" AND TimeUnix < now() - INTERVAL %d SECOND", sinceSeconds(since))
+	}
+	return r.durations(ctx, where, args, bounds, bucket)
+}
+
+// DurationsInRange 见 ProbeSlotCounter
+func (r *probeRepository) DurationsInRange(ctx context.Context, rng repository.ProbeRange, bounds []float64, bucket time.Duration) (map[repository.ProbeSlot]repository.ProbeDurations, error) {
+	where, args := probeRangeWhere(ProbeMetricDuration, "", rng)
+	return r.durations(ctx, where, args, bounds, bucket)
+}
+
+func (r *probeRepository) durations(ctx context.Context, where string, whereArgs []any, bounds []float64, bucket time.Duration) (map[repository.ProbeSlot]repository.ProbeDurations, error) {
 	if len(bounds) == 0 {
 		return map[repository.ProbeSlot]repository.ProbeDurations{}, nil
 	}
 	skips := newScanSkips("probeDurations")
 	defer skips.report()
-	window := since
-	if previous && bucket <= 0 {
-		window = 2 * since
-	}
-	where, whereArgs := probeWhere(ProbeMetricDuration, "", window)
-	if previous && bucket <= 0 {
-		where += fmt.Sprintf(" AND TimeUnix < now() - INTERVAL %d SECOND", sinceSeconds(since))
-	}
 	// 参数顺序与 SQL 里 ? 出现的顺序一致：先是 SELECT 里的各边界，再是 WHERE
 	args := make([]any, 0, len(bounds)+len(whereArgs))
 	for _, b := range bounds {
