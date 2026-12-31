@@ -41,8 +41,8 @@ describe("中英词表", () => {
   it("不用词表里说了不用的叫法", () => {
     const wrong: string[] = [];
     for (const [key, text] of enLeaves) {
-      // 参数名与代码（proposals[0].change 这类）不算文字；单复数的两个词算
-      const prose = text.replace(/\{\w+\|([^{}|]*)\|([^{}|]*)\}/g, "$1 $2").replace(/\w+\[[^\]]*\]\S*/g, "").replace(/\{\w+\}/g, "");
+      // 参数名与代码（proposals[0].change、安装包的设置 agent.diskHealth.enabled 这类）不算文字；单复数的两个词算
+      const prose = text.replace(/\{\w+\|([^{}|]*)\|([^{}|]*)\}/g, "$1 $2").replace(/\w+\[[^\]]*\]\S*/g, "").replace(/\b\w+(?:\.\w+){2,}\b/g, "").replace(/\{\w+\}/g, "");
       for (const term of GLOSSARY) for (const word of term.avoid ?? []) if (new RegExp(`(?<![\\w.])${escaped(word)}`, "i").test(prose)) wrong.push(`${word} → ${term.en} | ${key}: ${text}`);
       for (const word of SPELLING_AVOID) if (usesWord(prose, word)) wrong.push(`${word} | ${key}: ${text}`);
     }

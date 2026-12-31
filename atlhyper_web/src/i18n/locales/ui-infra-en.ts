@@ -3,6 +3,7 @@
  */
 import { podReasonsEn } from "./pod-reasons";
 import type { infraZh } from "./ui-infra-zh";
+import { infraHealthEn } from "./ui-infra-health-en";
 
 export const infraEn: typeof infraZh = {
   nodesTitle: "Nodes and machines",
@@ -112,6 +113,7 @@ export const infraEn: typeof infraZh = {
         lvm_volume: "{what}: the system disk is an LVM volume, so this can’t be read yet (the counters are under the volume’s kernel device name, which doesn’t match this disk)",
       } as Record<string, string>,
     },
+    health: infraHealthEn,
     disks: {
       roles: { system: "System disk", data: "Data disk", boot: "Boot partition" } as Record<string, string>,
       used: "used",

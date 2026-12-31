@@ -2,6 +2,7 @@
  * 基础设施（节点、节点详情、K8s 资源）的中文文案。日文在 ui-infra-ja.ts。
  */
 import { podReasonsZh } from "./pod-reasons";
+import { infraHealthZh } from "./ui-infra-health-zh";
 
 export const infraZh = {
   nodesTitle: "节点与机器",
@@ -114,6 +115,7 @@ export const infraZh = {
         lvm_volume: "{what}：系统盘是 LVM 卷，暂时取不到（读写计数记在卷的内核设备名上，对不上这块盘）",
       } as Record<string, string>,
     },
+    health: infraHealthZh,
     disks: {
       roles: { system: "系统盘", data: "数据盘", boot: "启动分区" } as Record<string, string>,
       used: "用掉",

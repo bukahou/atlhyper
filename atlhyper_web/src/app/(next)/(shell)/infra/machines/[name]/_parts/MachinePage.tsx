@@ -18,6 +18,7 @@ import { toPoints } from "@/ui/infra/chart-series";
 import { chartSpan } from "@/ui/infra/chart-span";
 import { MachineCharts } from "@/ui/infra/MachineCharts";
 import { MachineDisks } from "@/ui/infra/MachineDisks";
+import { RerunCommand } from "@/ui/machines/RerunCommand";
 import { MachineGauges } from "@/ui/infra/MachineGauges";
 import { WhoUses } from "@/ui/infra/usage/WhoUses";
 import { ChangeCollect } from "@/ui/machines/ChangeCollect";
@@ -55,7 +56,9 @@ export function MachinePage() {
   const now = range.kind === "preset"; // 仪表写的是现在：看过去的一段时，里面不画那一段的小曲线
   const detail = useQuery(machineQuery(id));
   const history = useQuery(machineHistoryQuery(id, span));
-  const programs = useQuery(machineProgramsQuery(id, span, useCan()("programs.read")));
+  const can = useCan();
+  const canManage = can("clusters.manage");
+  const programs = useQuery(machineProgramsQuery(id, span, can("programs.read")));
 
   if (!listed) {
     return (
@@ -82,7 +85,7 @@ export function MachinePage() {
       <CollectNotes machine={machine} list={list.data} drop={detail.data?.logDrop} />
       <ProgramNotes machine={machine} list={list.data} />
       {detail.data?.gauges && <MachineGauges gauges={detail.data.gauges} points={(key) => (now ? toPoints(history.data?.series[key]) : [])} nic={detail.data.node?.nic} />}
-      <MachineDisks volumes={detail.data?.node?.volumes} />
+      <MachineDisks volumes={detail.data?.node?.volumes} health={detail.data?.node?.health} rerun={canManage && <RerunCommand machine={machine} publicUrl={list.data?.publicUrl ?? ""} />} />
       <SharedMoment hold>
         <MachineCharts history={history} absent={detail.data?.gauges?.absent} lacks={machine.lacks.measures} />
         {machine.state !== "waiting" && <WhoUses query={programs} mac={machine.lacks.why === "mac"} turnOn={<ChangeCollect machine={machine} />} />}

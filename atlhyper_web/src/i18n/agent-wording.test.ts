@@ -11,7 +11,7 @@ import { ja } from "./locales/ja";
 import { zh } from "./locales/zh";
 
 /** 说的不是我们的 Agent：别人的产品名、OpenTelemetry 约定里的名字、变量名（AGENT_*）、占位的参数名 */
-const SOMEONE_ELSES = /OpenTelemetry Java Agent|invoke_agent|gen_ai\.agent\.name|AGENT_[A-Z_]+|\{\w+\}/g;
+const SOMEONE_ELSES = /OpenTelemetry Java Agent|agent\.diskHealth\.enabled|invoke_agent|gen_ai\.agent\.name|AGENT_[A-Z_]+|\{\w+\}/g;
 const V3 = { zh: /Station 或 v3 的 Agent/g, en: /Station or v3 Agent/g, ja: /Station または v3 の Agent/g };
 const AGENT = /agent|エージェント|智能体|代理程序/i;
 

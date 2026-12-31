@@ -263,7 +263,7 @@ test("每块盘一格：挂在两处的只有一格，快满了的标出来；�
   const s = t.ui.infra.node.disks;
   await app.open("/infra/nodes/node-2");
   const tiles = p.locator(".disks .disk");
-  await expect(tiles).toHaveCount(2);
+  await expect(tiles).toHaveCount(5); // 后三格是对不上分区的盘、软 RAID、内存纠错
   await expect(tiles.nth(0)).toContainText(s.outlook.never);
   await expect(tiles.nth(1)).toHaveClass(/warn/);
   await expect(tiles.nth(1)).toContainText(s.roles.data);

@@ -73,7 +73,7 @@ export function NodePage() {
       <NodeHeader name={name} detail={detail.data} />
       <InsightLine query={insight} />
       {detail.data && <MachineGauges gauges={detail.data.gauges} points={(key) => (now ? toPoints(history.data?.series[key]) : [])} nic={detail.data.node.nic} />}
-      <MachineDisks volumes={detail.data?.node.volumes} />
+      <MachineDisks volumes={detail.data?.node.volumes} health={detail.data?.node.health} />
       <SharedMoment hold>
         <MachineCharts history={history} baselines={detail.data?.baselines} absent={detail.data?.gauges.absent} />
         <WhoUses query={programs} node />

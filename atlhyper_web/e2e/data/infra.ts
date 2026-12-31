@@ -28,10 +28,29 @@ const nicOf = (dropped: boolean): Schemas["NodeNICView"] => ({
 /** 读盘的小程序没有打开 */
 const noHealth: Schemas["HostHealth"] = { reader: { state: "no_data", fix: "enable_chart" }, restUnread: false, tone: "unknown", worst: null, disks: [], arrays: [], pools: [], memory: null };
 
+const diskBase: Schemas["DiskHealth"] = {
+  device: "sda", model: "EXAMPLE SSD 1TB", kind: "ssd", sizeBytes: 1e12, mounts: ["/"], tone: "ok", findings: [], unread: "", readAt: ago(1200), reused: false,
+  wear: { state: "rough", usedPct: 23, days: 2100, watchedDays: 3 }, writtenBytes: 138e12, writtenDayBytes: 15e9, readBytes: null, celsius: 41, reallocated: 0, pending: 0, uncorrectable: 0, spareLeftPct: null, spareLimitPct: null, powerOnHours: 9000,
+};
+const growing: Schemas["HealthFinding"] = { code: "sectors_growing", tone: "crit", value: 16, from: 3, known: false };
+
+/** 系统盘好好的，数据盘在坏，软 RAID 少一块，还有两块读不到 */
+const sickHealth: Schemas["HostHealth"] = {
+  reader: { state: "ok", fix: "" }, restUnread: false, tone: "crit", worst: { part: "disk", name: "sdb", model: "EXAMPLE HDD 8TB", finding: growing, more: 1 },
+  disks: [
+    { ...diskBase, device: "sdb", model: "EXAMPLE HDD 8TB", kind: "hdd", sizeBytes: 8e12, mounts: ["/data"], tone: "crit", findings: [growing], wear: { state: "none", usedPct: null, days: null, watchedDays: 0 }, writtenDayBytes: 120e9, pending: 16, reallocated: 8, celsius: 38, powerOnHours: 36000 },
+    diskBase,
+    { ...diskBase, device: "nvme0n1", model: "EXAMPLE NVME", kind: "nvme", mounts: [], tone: "warn", findings: [{ code: "wear_high", tone: "warn", value: 94, from: null, known: true }], wear: { state: "estimated", usedPct: 94, days: 240, watchedDays: 60 }, spareLeftPct: 97, reused: true },
+    { ...diskBase, device: "sdc", model: "", mounts: [], tone: "unknown", unread: "usb", readAt: null, wear: { state: "not_given", usedPct: null, days: null, watchedDays: 0 }, writtenBytes: null, writtenDayBytes: null, celsius: null, pending: null, uncorrectable: null, reallocated: null, powerOnHours: null },
+  ],
+  arrays: [{ name: "md0", state: "active", active: 1, required: 2, syncedPct: 34, tone: "crit", findings: [{ code: "array_missing", tone: "crit", value: 1, from: 2, known: false }] }],
+  pools: [], memory: { corrected: 0, uncorrected: 0, tone: "ok", findings: [] },
+};
+
 const disksOf = (name: string): Pick<Schemas["NodeMetricsView"], "volumes" | "namedVolume" | "health"> => {
   const list = volumes[(name in volumes ? name : "node-1") as keyof typeof volumes] as Schemas["NodeVolume"][];
   const named = list.findIndex((v) => !v.primary && (v.tone === "warn" || v.tone === "crit"));
-  return { volumes: list, namedVolume: named < 0 ? null : named, health: noHealth };
+  return { volumes: list, namedVolume: named < 0 ? null : named, health: name === "node-2" ? sickHealth : noHealth };
 };
 
 const node = (nodeName: string, cpuPct: number, memPct: number, status: Schemas["ViewStatus"], role = ""): Schemas["NodeMetricsView"] => ({
