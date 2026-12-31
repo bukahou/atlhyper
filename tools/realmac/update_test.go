@@ -217,13 +217,21 @@ func (m *outsideMac) logStaysSmall(t *testing.T) {
 
 func (m *outsideMac) removed(t *testing.T) {
 	uid := strings.TrimPrefix(shell(t, "dscl . -read /Users/_atlhyper UniqueID"), "UniqueID: ")
+	owned := func() string {
+		return shell(t, "sudo find /private /Library /opt /usr/local /Users/Shared -user "+uid+" 2>/dev/null || true")
+	}
+	if there := leftovers(t); len(there) != 4 || owned() == "" { // 找的办法管用，后面说没有才算数
+		t.Fatalf("还装着的时候只找到 %q", there)
+	}
 	out, err := exec.Command("sudo", "sh", m.script, "--remove").CombinedOutput()
 	t.Logf("%s", out)
 	if err != nil {
 		t.Errorf("拿掉：%v", err)
 	}
-	leftovers(t)
-	if left := shell(t, "sudo find /private /Library /opt /usr/local /Users/Shared -user "+uid+" 2>/dev/null || true"); left != "" {
+	if left := leftovers(t); len(left) > 0 {
+		t.Errorf("还留着 %q", left)
+	}
+	if left := owned(); left != "" {
 		t.Errorf("那个用户的东西还在：\n%s", left)
 	}
 	if out := shell(t, "sudo sh "+m.script+" --remove"); !strings.Contains(out, "Nothing of it is installed") {

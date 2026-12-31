@@ -138,27 +138,31 @@ func (m *outsideMac) refused(t *testing.T) {
 	refuse("名字解析不了", "http://atlhyper.invalid", m.token, "cannot be resolved")
 	refuse("连不上", "http://127.0.0.1:9", m.token, "cannot be reached")
 	refuse("不像地址", "atlhyper.example.com", m.token, "is not an address")
-	leftovers(t)
+	if left := leftovers(t); len(left) > 0 {
+		t.Errorf("还留着 %q", left)
+	}
 }
 
-// leftovers 这台 Mac 上不能有它的东西（下载下来的脚本除外）
-func leftovers(t *testing.T) {
+// leftovers 这台 Mac 上还有它的什么（下载下来的脚本除外）：一样一个名字
+func leftovers(t *testing.T) map[string]string {
 	t.Helper()
 	places := "/private/etc /opt /private/var/db /private/var/log /private/var/root /Library/LaunchDaemons /Library/LaunchAgents /Library/Logs /Library/Preferences /usr/local /private/tmp"
-	if left := shell(t, "sudo find "+places+" -iname '*atlhyper*' 2>/dev/null || true"); left != "" {
-		t.Errorf("还留着：\n%s", left)
+	left := map[string]string{
+		"文件":   shell(t, "sudo find "+places+" -iname '*atlhyper*' 2>/dev/null || true"),
+		"用户、组": shell(t, "dscl . -list /Users | grep -i atlhyper; dscl . -list /Groups | grep -i atlhyper; true"),
+		"进程":   shell(t, "ps -axo user=,command= | grep -E '^ *(_atlhyper|499) ' || true"),
 	}
 	for _, job := range []string{"agent", "update"} {
 		if exec.Command("sudo", "launchctl", "print", "system/atlhyper-machine-"+job).Run() == nil {
-			t.Errorf("launchd 里还有 %s", job)
+			left["launchd 里的登记"] += job + " "
 		}
 	}
-	if left := shell(t, "ps -axo user=,command= | grep '^[ ]*_atlhyper\\|^[ ]*499 ' || true"); left != "" {
-		t.Errorf("还在跑：\n%s", left)
+	for what, found := range left {
+		if found == "" {
+			delete(left, what)
+		}
 	}
-	if left := shell(t, "dscl . -list /Users | grep -i atlhyper; dscl . -list /Groups | grep -i atlhyper; true"); left != "" {
-		t.Errorf("用户、组还在：%s", left)
-	}
+	return left
 }
 
 func (m *outsideMac) install(t *testing.T) {
