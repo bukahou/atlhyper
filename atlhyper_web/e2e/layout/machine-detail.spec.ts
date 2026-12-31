@@ -18,7 +18,9 @@ test("节点：六个仪表写多少、与平时比、还剩多少；还在学�
   await expect(gauges.filter({ hasText: s.names.network })).toContainText(fill(t.ui.infra.nic.tags.dropped, { n: 2 }));
   await app.open(paths.node("node-3"));
   await expect(gauges.nth(0)).toContainText(fill(s.usual.learning, { n: 40, of: 100 }));
-  await expect(gauges.nth(2)).toContainText("/mnt/data"); // 最满的不是系统盘
+  await expect(gauges.nth(2)).toContainText("54%"); // 仪表说系统盘，更满的数据盘在下面自己那一格
+  await expect(gauges.nth(2)).not.toContainText("/mnt/data");
+  await expect(page.locator(".disks .disk").nth(1)).toContainText("/mnt/data");
 });
 
 test("虚拟机：没有温度，仪表与图都不留空格，收成一行小字；别的与节点同一套", async ({ page, app, t }) => {
