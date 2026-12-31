@@ -2,6 +2,7 @@
 import type { Handlers, Schemas } from "../support/routes";
 import apps from "./generated/home-apps.json";
 import troubledApps from "./generated/home-apps-trouble.json";
+import volumes from "./generated/machine-volumes.json";
 import { services } from "./services";
 import { ago, HOUR, lastHour } from "./time";
 
@@ -28,7 +29,7 @@ export const overviewData = {
   "GET /api/v2/overview/machines": {
     nodesMissing: false,
     machines: [
-      machine("node-2", { memoryPct: 91, status: { tone: "warn", code: "memory_tight" } }),
+      machine("node-2", { namedVolume: volumes["node-2"].find((v) => v.mount === "/data") as Schemas["NodeVolume"], memoryPct: 91, status: { tone: "warn", code: "memory_tight" } }),
       machine("node-1"),
       machine("node-3", { cpuPct: null, cpuPending: true }),
       machine("edge-1", { outside: true, state: "ok", cpuPct: 9, memoryPct: 52, diskPct: 20 }),
