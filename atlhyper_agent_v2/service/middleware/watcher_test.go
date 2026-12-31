@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -98,7 +99,7 @@ func TestLook_RedisWithSentinels(t *testing.T) {
 		pods = append(pods, pod(fmt.Sprintf("watch-%d", i), "watch", "redis:8.0-alpine", ip, "sentinel", 26379, nil))
 		answers[ip+":26379"] = middleware.RedisAnswer{State: "ok", Follows: []string{"10.0.0.2:6379"}}
 	}
-	answers["10.0.0.2:6379"] = middleware.RedisAnswer{State: "ok", Version: "8.0.1", EvictionPolicy: "allkeys-lru", Primary: true, Offset: 1000, Replicas: map[string]int64{"10.0.0.1:6379": 1000, "10.0.0.3:6379": 940}}
+	answers["10.0.0.2:6379"] = middleware.RedisAnswer{State: "ok", Version: "8.0.1", EvictionPolicy: "allkeys-lru", MaxClients: 10000, Primary: true, Offset: 1000, Replicas: map[string]int64{"10.0.0.1:6379": 1000, "10.0.0.3:6379": 940}}
 	slices.Reverse(pods)
 
 	r := look(fakeNumbers{samples: numbers}, answers, true, pods...)
@@ -107,8 +108,11 @@ func TestLook_RedisWithSentinels(t *testing.T) {
 		t.Fatalf("得到 %s\n要   %s", got, want)
 	}
 	primary, behind := r.Systems[0].Instances[0].Redis, r.Systems[0].Instances[2].Redis
-	if !*primary.Primary || *primary.HitPct != 90 || *primary.EvictedPerMinute != 10 || *primary.CommandsPerSecond != 10 || *primary.MaxMemoryBytes != 400 || primary.EvictionPolicy != "allkeys-lru" || primary.Replication != nil {
+	if !*primary.Primary || *primary.HitPct != 90 || *primary.EvictedPerMinute != 10 || *primary.CommandsPerSecond != 10 || *primary.MaxMemoryBytes != 400 || *primary.MaxConnections != 10000 || primary.EvictionPolicy != "allkeys-lru" || primary.Replication != nil {
 		t.Errorf("主的读数 %+v", primary)
+	}
+	if behind.MaxConnections != nil {
+		t.Errorf("它没有说最多接几个连接，却写着 %v", *behind.MaxConnections)
 	}
 	if behind.Replication == nil || !behind.Replication.LinkUp || *behind.Replication.LagBytes != 60 {
 		t.Errorf("从的复制 %+v", behind.Replication)
@@ -192,5 +196,79 @@ func TestLook_TiDBCluster(t *testing.T) {
 	}
 	if d := s.Instances[3].Disk; d == nil || d.AvailableBytes != 200 {
 		t.Errorf("盘：%+v", d)
+	}
+}
+
+// 刚换过主：旧的主还留着几分钟前的数，取最近的那一个，与谁排在前面无关
+func TestLook_StorageFromTheLatestLeader(t *testing.T) {
+	leader := func(capacity float64, ago time.Duration) []middleware.Sample {
+		s := gauge(middleware.MetricPDCluster, middleware.PDCapacity, capacity)
+		s.At = testNow.Add(-ago)
+		return []middleware.Sample{s}
+	}
+	pd := func(name, ip string) cluster.Pod {
+		return pod(name, name, "pingcap/pd:v8.5.3", ip, "client", 2379, map[string]string{"pingcap.com/cluster": "main"})
+	}
+	for name, tc := range map[string]struct {
+		a, b time.Duration
+		want float64
+	}{
+		"新的主排在后面": {2 * time.Minute, 20 * time.Second, 2000},
+		"新的主排在前面": {20 * time.Second, 2 * time.Minute, 1000},
+	} {
+		r := look(fakeNumbers{samples: map[middleware.PodRef][]middleware.Sample{ref("pd-a"): leader(1000, tc.a), ref("pd-b"): leader(2000, tc.b)}}, nil, true, pd("pd-a", "10.0.0.2"), pd("pd-b", "10.0.0.3"))
+		if len(r.Systems) != 1 || r.Systems[0].Storage == nil || r.Systems[0].Storage.CapacityBytes != tc.want {
+			t.Errorf("%s：得到 %+v，要 %v", name, r.Systems, tc.want)
+		}
+	}
+}
+
+// 一个都没有与自动采集关着分得开：两种都没有一套，后一种不能当成「在看，没有」
+func TestLook_SaysWhetherItIsCollecting(t *testing.T) {
+	for _, collecting := range []bool{true, false} {
+		if r := look(fakeNumbers{}, nil, collecting); r.Collecting != collecting || len(r.Systems) != 0 {
+			t.Errorf("采集 %v：得到 %+v", collecting, r)
+		}
+	}
+}
+
+// 关着时一个都不连，库也不查
+func TestLook_ConnectsToNothingWhenOff(t *testing.T) {
+	r := NewWatcher(touched{t}, touched{t}, false).Look(context.Background(), []cluster.Pod{pod("cache-0", "cache", "redis:7", "10.0.0.1", "", 6379, nil)})
+	if got := summary(r); got != "redis/shop/cache=not_collected[cache-0:redis:not_collected]" {
+		t.Errorf("得到 %s", got)
+	}
+}
+
+type touched struct{ t *testing.T }
+
+func (f touched) RecentSamples(context.Context) (map[middleware.PodRef][]middleware.Sample, error) {
+	f.t.Error("关着却去查了库")
+	return nil, nil
+}
+
+func (f touched) AskRedis(_ context.Context, address string) middleware.RedisAnswer {
+	f.t.Error("关着却去连了 " + address)
+	return middleware.RedisAnswer{}
+}
+
+// Pod 上写着的密码、连接地址一样都不跟着报上去
+func TestLook_ReportsNoSecretsOrAddresses(t *testing.T) {
+	one := pod("cache-0", "cache", "redis:7", "10.0.0.1", "redis", 6379, map[string]string{"note": "placeholder-label"})
+	one.Containers[0].Args = []string{"--requirepass", "placeholder-password"}
+	one.Containers[0].Command = []string{"redis-server", "--masterauth", "placeholder-password"}
+	one.Containers[0].Envs = []cluster.EnvVar{{Name: "REDIS_PASSWORD", Value: "placeholder-password"}}
+	answers := fakeRedis{"10.0.0.1:6379": {State: "ok", Version: "7.4.0", Follows: []string{"alice:placeholder-password@10.0.0.9:6379"}, Replicas: map[string]int64{"10.0.0.8:6379": 1}}}
+	raw, err := json.Marshal(look(fakeNumbers{samples: map[middleware.PodRef][]middleware.Sample{ref("cache-0"): redisNumbers()}}, answers, true, one))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"version":"7.4.0"`) {
+		t.Fatalf("没有认出来：%s", raw)
+	}
+	for _, leaked := range []string{"placeholder", "alice", "10.0.0."} {
+		if strings.Contains(string(raw), leaked) {
+			t.Errorf("报上去的里面有 %q：%s", leaked, raw)
+		}
 	}
 }

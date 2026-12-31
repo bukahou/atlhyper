@@ -26,6 +26,8 @@ type RedisAnswer struct {
 	Version        string
 	Primary        bool
 	EvictionPolicy string
+	// MaxClients 最多接几个连接；Redis 7 起才说，没有说是 0
+	MaxClients int64
 	// Follows 从的跟着哪个主，哨兵看着哪几个主：它们自己写的 主机:端口，主机可能是地址也可能是名字
 	Follows []string
 	// 从的才有：与主之间断没断、多少秒没有收到主的话

@@ -100,6 +100,10 @@ func (one *found) readRedis(v values) {
 	}
 	if a := one.answer; a != nil && a.State == middleware.StateOK {
 		r.Primary, r.EvictionPolicy = &a.Primary, a.EvictionPolicy
+		if a.MaxClients > 0 {
+			most := float64(a.MaxClients)
+			r.MaxConnections = &most
+		}
 		if !a.Primary {
 			r.Replication = &middleware.Replication{LinkUp: a.LinkUp, SilentSeconds: a.SilentSeconds}
 		}

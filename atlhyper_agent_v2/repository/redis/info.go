@@ -96,6 +96,9 @@ func parseInfo(text string) middleware.RedisAnswer {
 	if silent, err := strconv.ParseInt(fields["master_last_io_seconds_ago"], 10, 64); err == nil && silent >= 0 { // 断着时是 -1
 		out.SilentSeconds = &silent
 	}
+	if most, err := strconv.ParseInt(fields["maxclients"], 10, 64); err == nil {
+		out.MaxClients = most
+	}
 	offset, err := strconv.ParseInt(fields["master_repl_offset"], 10, 64)
 	if err == nil {
 		out.Offset = offset

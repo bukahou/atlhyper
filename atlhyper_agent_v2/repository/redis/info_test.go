@@ -47,9 +47,9 @@ func TestAskRedis(t *testing.T) {
 		address string
 		want    middleware.RedisAnswer
 	}{
-		"主": {answering(t, bulk("# Server\r\nredis_version:8.0.1\r\n# Memory\r\nmaxmemory_policy:allkeys-lru\r\n# Replication\r\nrole:master\r\nconnected_slaves:1\r\n"+
+		"主": {answering(t, bulk("# Server\r\nredis_version:8.0.1\r\n# Clients\r\nmaxclients:10000\r\n# Memory\r\nmaxmemory_policy:allkeys-lru\r\n# Replication\r\nrole:master\r\nconnected_slaves:1\r\n"+
 			"slave0:ip=10.0.0.8,port=6379,state=online,offset=90,lag=0\r\nmaster_repl_offset:100\r\n")),
-			middleware.RedisAnswer{State: "ok", Version: "8.0.1", EvictionPolicy: "allkeys-lru", Primary: true, Offset: 100, Replicas: map[string]int64{"10.0.0.8:6379": 90}}},
+			middleware.RedisAnswer{State: "ok", Version: "8.0.1", EvictionPolicy: "allkeys-lru", MaxClients: 10000, Primary: true, Offset: 100, Replicas: map[string]int64{"10.0.0.8:6379": 90}}},
 		"从": {answering(t, bulk("role:slave\r\nmaster_host:10.0.0.7\r\nmaster_port:6379\r\nmaster_link_status:up\r\nmaster_last_io_seconds_ago:1\r\n")),
 			middleware.RedisAnswer{State: "ok", Follows: []string{"10.0.0.7:6379"}, LinkUp: true, SilentSeconds: &silent}},
 		"从，断着": {answering(t, bulk("role:slave\r\nmaster_host:10.0.0.7\r\nmaster_port:6379\r\nmaster_link_status:down\r\nmaster_last_io_seconds_ago:-1\r\n")),

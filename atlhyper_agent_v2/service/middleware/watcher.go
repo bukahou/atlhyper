@@ -87,7 +87,7 @@ func (w *Watcher) Look(ctx context.Context, pods []cluster.Pod) *middleware.Repo
 			one.State = w.stateOf(one, samples[one.pod], queryFailed, now)
 		}
 	}
-	report := &middleware.Report{CheckedAt: now.UTC(), Systems: []middleware.System{}}
+	report := &middleware.Report{CheckedAt: now.UTC(), Collecting: w.collecting, Systems: []middleware.System{}}
 	for _, members := range grouped(all) {
 		report.Systems = append(report.Systems, systemOf(members, samples, now))
 	}

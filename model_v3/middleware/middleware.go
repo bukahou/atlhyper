@@ -56,7 +56,9 @@ func WorstState(instances []Instance) string {
 type Report struct {
 	// CheckedAt 最近一次看是什么时候
 	CheckedAt time.Time `json:"checkedAt"`
-	Systems   []System  `json:"systems"`
+	// Collecting 自动采集开没开。关着时照样认，但一个都不连、不收，Systems 是空的也不等于在看
+	Collecting bool     `json:"collecting"`
+	Systems    []System `json:"systems"`
 }
 
 // System 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个
@@ -101,6 +103,7 @@ type RedisReading struct {
 	CommandsPerSecond   *float64 `json:"commandsPerSecond,omitempty"`
 	HitPct              *float64 `json:"hitPct,omitempty"` // 这几分钟没有人读过时没有
 	EvictedPerMinute    *float64 `json:"evictedPerMinute,omitempty"`
+	MaxConnections      *float64 `json:"maxConnections,omitempty"`      // 最多接几个连接；旧的版本不说，没有
 	RejectedConnections *float64 `json:"rejectedConnections,omitempty"` // 最近几分钟因为连接满了没有接的
 	// Replication 从的才有
 	Replication *Replication `json:"replication,omitempty"`
