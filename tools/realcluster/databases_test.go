@@ -27,6 +27,9 @@ const (
 	lockedID   = "redis/data/locked"
 
 	adminPassword = "placeholder-password" // manifests 里写的那一个
+
+	// mysqlClient 这一版官方镜像里，服务端的 socket 不在客户端默认去找的地方，所以走网络
+	mysqlClient = "mysql --host=127.0.0.1 -uroot"
 )
 
 // accounts 给每一套建的只读账号用什么密码：像数字的、里面有各种会被展开的字符的
@@ -85,7 +88,7 @@ func (d *databases) start(t *testing.T) {
 	askMySQL(t, "stock-db-0", "CREATE DATABASE stock; CREATE TABLE stock.parts (n INT PRIMARY KEY, note VARCHAR(100))")
 	for _, one := range []struct{ pod, command string }{
 		{"orders-db-0", "for i in $(seq 5); do psql -U postgres -qc 'SELECT pg_sleep(1800)' & done; wait"},
-		{"stock-db-0", "export MYSQL_PWD=" + adminPassword + "; for i in $(seq 5); do mysql -uroot -e 'SELECT SLEEP(1800)' & done; wait"},
+		{"stock-db-0", "export MYSQL_PWD=" + adminPassword + "; for i in $(seq 5); do " + mysqlClient + " -e 'SELECT SLEEP(1800)' & done; wait"},
 	} {
 		ctx, cancel := context.WithCancel(context.Background())
 		t.Cleanup(cancel)
@@ -109,11 +112,11 @@ func askPostgres(t *testing.T, pod, sql string) string {
 
 func askMySQL(t *testing.T, workload, sql string) string {
 	t.Helper()
-	program := "mysql"
+	program := mysqlClient
 	if strings.Contains(workload, "notes-db") {
-		program = "mariadb"
+		program = "mariadb -uroot"
 	}
-	return inData(t, workload, "sh", "-c", "MYSQL_PWD="+adminPassword+" exec "+program+` -uroot -N -B -e "$0"`, sql)
+	return inData(t, workload, "sh", "-c", "MYSQL_PWD="+adminPassword+" exec "+program+` -N -B -e "$0"`, sql)
 }
 
 func number(t *testing.T, text string) float64 {
