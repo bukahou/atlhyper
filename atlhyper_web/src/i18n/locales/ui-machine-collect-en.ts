@@ -13,7 +13,7 @@ export const machineCollectEn: typeof machineCollectZh = {
   apps: "Traces of applications (OpenTelemetry)",
   appsHint: "Only useful for applications that use OpenTelemetry. Opens ports on this machine (4318 and 4317, or others when those are taken); what applications send there shows up as services, traces, errors and their own logs. Only this machine and the containers on it can connect, nothing is opened to the outside.",
   files: "Other log files",
-  filesHint: "Absolute paths, one per line; * is allowed, for example /var/log/backup/*.log. It runs as a user with few rights; what it cannot read is listed on the page of the machine. For a file added after the installation, run the command on that machine again: it only reads the files that were chosen when the command ran. A file taken out is no longer read right away.",
+  filesHint: "Absolute paths, one per line; * is allowed, for example /var/log/backup/*.log. It runs as a user with few rights; what it cannot read is listed on the page of the machine. For a file added after the installation, run the command on that machine again: it only reads the files that were chosen when the command ran. What was in a file before that is not sent, only what is written from then on. A file taken out is no longer read right away.",
   problems: {
     file_path: "{path} can’t be used: write an absolute path without .., and * only below a directory.",
     file_not_log: "{path} can’t be used: there are no log files under /proc, /sys and /dev.",

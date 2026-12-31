@@ -37,6 +37,8 @@ type Gate struct {
 
 	mu     sync.Mutex
 	wanted []string // 主控现在要的
+	begun  begun    // 其中已经在读的
+	fresh  []string // 其中刚点名、还没有开始读的；读不了的不算
 	held   map[string]*held
 	closed []retired
 	states []machine.FileState
@@ -45,9 +47,10 @@ type Gate struct {
 
 // held 打开着的一个
 type held struct {
-	file *os.File
-	info fs.FileInfo
-	real string
+	file    *os.File
+	info    fs.FileInfo
+	real    string
+	pattern string // 因为哪一条打开的
 }
 
 type retired struct {
@@ -55,23 +58,24 @@ type retired struct {
 	at   time.Time
 }
 
-// NewGate dir 是给接收器看的目录，只有自己进得去。上一次跑着时留下的先清掉：那些号码现在是别的文件
-func NewGate(dir string, allowed []Allowed) (*Gate, error) {
+// NewGate dir 是给接收器看的目录，只有自己进得去；record 记着已经在读哪几条。上一次跑着时留下的先清掉：那些号码现在是别的文件
+func NewGate(dir, record string, allowed []Allowed) (*Gate, error) {
 	if err := os.RemoveAll(dir); err != nil {
 		return nil, err
 	}
-	return &Gate{dir: dir, allowed: allowed, held: map[string]*held{}, said: map[string]bool{}}, os.MkdirAll(dir, 0o700)
+	return &Gate{dir: dir, allowed: allowed, begun: readBegun(record), held: map[string]*held{}, said: map[string]bool{}}, os.MkdirAll(dir, 0o700)
 }
 
-// Want 主控现在要的这几条；返回各条读不读得了。不要的当场就不给接收器了
-func (g *Gate) Want(patterns []string) []machine.FileState {
+// Want 主控现在要的这几条；返回各条读不读得了，与其中还没有开始读的（见 Begin）。不要的当场就不给接收器了
+func (g *Gate) Want(patterns []string) (states []machine.FileState, fresh []string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !slices.Equal(g.wanted, patterns) {
 		g.wanted = slices.Clone(patterns)
+		g.begun.only(patterns)
 		g.look()
 	}
-	return slices.Clone(g.states)
+	return slices.Clone(g.states), slices.Clone(g.fresh)
 }
 
 // Keep 一直看着，直到 ctx 取消
@@ -93,13 +97,16 @@ func (g *Gate) Keep(ctx context.Context) {
 // look 看一遍：该开的开，换了的换，不要的拿掉
 func (g *Gate) look() {
 	keep := map[string]bool{}
-	g.states = nil
-	for _, pattern := range g.wanted {
-		state := machine.ReadNotAllowed
+	g.states, g.fresh = make([]machine.FileState, len(g.wanted)), nil
+	for i, pattern := range g.wanted {
+		state, readable, begun := machine.ReadNotAllowed, 0, g.begun.has(pattern)
 		if at := slices.IndexFunc(g.allowed, func(a Allowed) bool { return a.Pattern == pattern }); at >= 0 {
-			state = g.open(g.allowed[at], keep)
+			state, readable = g.open(g.allowed[at], keep, begun)
 		}
-		g.states = append(g.states, machine.FileState{Path: pattern, State: state})
+		g.states[i] = machine.FileState{Path: pattern, State: state}
+		if !begun && (state == machine.ReadOK || state == machine.ReadMissing || readable > 0) {
+			g.fresh = append(g.fresh, pattern)
+		}
 	}
 	for path, h := range g.held {
 		if !keep[path] {
@@ -116,10 +123,10 @@ func (g *Gate) look() {
 	})
 }
 
-// open 准许的一条现在有哪些文件，开得了的都开着
-func (g *Gate) open(a Allowed, keep map[string]bool) machine.ReadState {
+// open 准许的一条现在有哪些文件，开得了的都开着；还没有开始读的（begun 为假）只看，不给接收器
+func (g *Gate) open(a Allowed, keep map[string]bool, begun bool) (state machine.ReadState, readable int) {
 	found, denied := expand("/", strings.Split(strings.TrimPrefix(a.Pattern, "/"), "/"))
-	readable, elsewhere := 0, false
+	elsewhere := false
 	for _, path := range found {
 		if keep[path] {
 			readable++
@@ -141,11 +148,17 @@ func (g *Gate) open(a Allowed, keep map[string]bool) machine.ReadState {
 			}
 			continue
 		}
+		if !begun && !g.has(path) {
+			_ = h.file.Close()
+			readable++
+			continue
+		}
 		if !g.has(path) && len(g.held) >= maxHeld {
 			_ = h.file.Close()
 			g.once("点名的文件太多，后面的不读", a.Pattern, "")
 			continue
 		}
+		h.pattern = a.Pattern
 		if err := g.hold(path, h); err != nil {
 			g.once("点名的文件给不了接收器", path, err.Error())
 			continue
@@ -155,13 +168,13 @@ func (g *Gate) open(a Allowed, keep map[string]bool) machine.ReadState {
 	}
 	switch {
 	case denied:
-		return machine.ReadDenied
+		return machine.ReadDenied, readable
 	case readable > 0:
-		return machine.ReadOK
+		return machine.ReadOK, readable
 	case elsewhere && !strings.ContainsAny(a.Pattern, special): // 点名的那一个换了地方：再跑一次命令，跑的人看得到它指着哪里
-		return machine.ReadNotAllowed
+		return machine.ReadNotAllowed, readable
 	default:
-		return machine.ReadMissing
+		return machine.ReadMissing, readable
 	}
 }
 

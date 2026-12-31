@@ -49,9 +49,16 @@ func link(t *testing.T, to, at string) {
 	}
 }
 
+// readNow 主控现在要这几条，刚点名的马上开始读
+func readNow(g *Gate, patterns []string) []machine.FileState {
+	states, _ := g.Want(patterns)
+	g.Begin(1000, func([]Existing) error { return nil })
+	return states
+}
+
 func gateFor(t *testing.T, allowed []Allowed) *Gate {
 	t.Helper()
-	g, err := NewGate(filepath.Join(t.TempDir(), "named"), allowed)
+	g, err := NewGate(filepath.Join(t.TempDir(), "named"), filepath.Join(t.TempDir(), "reading"), allowed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,18 +108,18 @@ func TestGate_OnlyWhatIsOnTheList(t *testing.T) {
 	root := tree(t, "app/a.log", "app/b.log", "secret/passwords", "more/c.log")
 	app, secret, more := root+"/app/*.log", root+"/secret/passwords", root+"/more/c.log"
 	g := gateFor(t, Draw([]string{app, more}))
-	if got := states(g.Want([]string{app, secret, more})); !slices.Equal(got, []string{"ok", "not_allowed", "ok"}) {
+	if got := states(readNow(g, []string{app, secret, more})); !slices.Equal(got, []string{"ok", "not_allowed", "ok"}) {
 		t.Errorf("各条 %q", got)
 	}
 	if got, want := given(t, g), map[string]string{root + "/app/a.log": "app/a.log", root + "/app/b.log": "app/b.log", root + "/more/c.log": "more/c.log"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("接收器看得到 %v", got)
 	}
-	g.Want([]string{more})
+	readNow(g, []string{more})
 	if got := given(t, g); len(got) != 1 || got[root+"/more/c.log"] == "" {
 		t.Errorf("少收之后还看得到 %v", got)
 	}
 	// 写法不同就不是名单上的那一条
-	if got := states(g.Want([]string{root + "/app/*", root + "/app/a.log", root + "/app//*.log"})); !slices.Equal(got, []string{"not_allowed", "not_allowed", "not_allowed"}) {
+	if got := states(readNow(g, []string{root + "/app/*", root + "/app/a.log", root + "/app//*.log"})); !slices.Equal(got, []string{"not_allowed", "not_allowed", "not_allowed"}) {
 		t.Errorf("写法不同的 %q", got)
 	}
 }
@@ -125,7 +132,7 @@ func TestGate_WithoutAList(t *testing.T) {
 		t.Fatalf("没有名单：%v %v", allowed, err)
 	}
 	g := gateFor(t, allowed)
-	if got := states(g.Want([]string{root + "/a.log"})); !slices.Equal(got, []string{"not_allowed"}) || len(given(t, g)) != 0 {
+	if got := states(readNow(g, []string{root + "/a.log"})); !slices.Equal(got, []string{"not_allowed"}) || len(given(t, g)) != 0 {
 		t.Errorf("%q，看得到 %v", got, given(t, g))
 	}
 }
@@ -148,7 +155,7 @@ func TestGate_LinksThatLeadElsewhere(t *testing.T) {
 		t.Errorf("带 * 的不该记下指到哪：%+v", allowed)
 	}
 	g := gateFor(t, allowed)
-	g.Want([]string{pattern, tenants})
+	readNow(g, []string{pattern, tenants})
 	if got, want := given(t, g), map[string]string{root + "/app/a.log": "app/a.log", root + "/app/current.log": "app/a.log", root + "/tenants/one/app.log": "tenants/one/app.log"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("接收器看得到 %v", got)
 	}
@@ -167,13 +174,13 @@ func TestGate_NamedFileIsALink(t *testing.T) {
 		for _, to := range []string{c.first, c.later} {
 			link(t, to, named)
 			g.look()
-			if got := states(g.Want([]string{named})); !slices.Equal(got, []string{"ok"}) || !strings.HasSuffix(to, given(t, g)[named][len(given(t, g)[named])-5:]) {
+			if got := states(readNow(g, []string{named})); !slices.Equal(got, []string{"ok"}) || !strings.HasSuffix(to, given(t, g)[named][len(given(t, g)[named])-5:]) {
 				t.Errorf("%s，指着 %s：%q %v", name, to, got, given(t, g))
 			}
 		}
 		link(t, root+"/secret/passwords", named)
 		g.look()
-		if got := states(g.Want([]string{named})); !slices.Equal(got, []string{"not_allowed"}) || len(given(t, g)) != 0 {
+		if got := states(readNow(g, []string{named})); !slices.Equal(got, []string{"not_allowed"}) || len(given(t, g)) != 0 {
 			t.Errorf("%s，换到别处之后：%q %v", name, got, given(t, g))
 		}
 	}
@@ -185,7 +192,7 @@ func TestGate_NamedDirectoryIsALink(t *testing.T) {
 	link(t, root+"/data", root+"/logs")
 	pattern := root + "/logs/*.log"
 	g := gateFor(t, Draw([]string{pattern}))
-	g.Want([]string{pattern})
+	readNow(g, []string{pattern})
 	if got := given(t, g); got[root+"/logs/a.log"] != "data/a.log" {
 		t.Errorf("%v", got)
 	}
@@ -203,6 +210,7 @@ func TestGate_SwappedWhileLooking(t *testing.T) {
 	pattern := root + "/app/*.log"
 	link(t, "a.log", named)
 	g := gateFor(t, Draw([]string{pattern}))
+	g.begun.patterns = []string{pattern}
 	stop := make(chan struct{})
 	done := make(chan struct{})
 	go func() {
@@ -244,7 +252,7 @@ func TestGate_Rotation(t *testing.T) {
 	root := tree(t, "app/a.log")
 	pattern := root + "/app/a.log*"
 	g := gateFor(t, Draw([]string{pattern}))
-	g.Want([]string{pattern})
+	readNow(g, []string{pattern})
 	before := g.held[root+"/app/a.log"]
 	g.look()
 	if g.held[root+"/app/a.log"] != before {
@@ -272,7 +280,7 @@ func TestGate_Rotation(t *testing.T) {
 func TestNewGate_ForgetsTheLastRun(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "named")
 	link(t, "/proc/self/fd/0", dir+"/var/log/old.log")
-	if _, err := NewGate(dir, nil); err != nil {
+	if _, err := NewGate(dir, dir+"-reading", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(dir + "/var"); err == nil {
@@ -300,7 +308,7 @@ func TestGate_States(t *testing.T) {
 		"later/*.log": machine.ReadMissing, "none.log": machine.ReadMissing, "mixed": machine.ReadMissing, "locked/x.log": machine.ReadDenied, "locked/*.log": machine.ReadDenied, "*/x.log": machine.ReadDenied,
 	} {
 		pattern = root + "/" + pattern
-		if got := gateFor(t, Draw([]string{pattern})).Want([]string{pattern})[0].State; got != want {
+		if got := readNow(gateFor(t, Draw([]string{pattern})), []string{pattern})[0].State; got != want {
 			t.Errorf("%s：%s，要 %s", pattern, got, want)
 		}
 	}

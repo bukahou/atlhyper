@@ -26,8 +26,8 @@ func machinePart(p place, plan machine.Plan, journal bool, readers map[string]an
 		logs = append(logs, "journald")
 	}
 	if len(plan.Files) > 0 {
-		c.Receivers["file_log/files"] = p.readFiles(plan.Files)
-		logs = append(logs, "file_log/files")
+		c.Receivers[ReceiverFiles] = p.readFiles(plan.Files)
+		logs = append(logs, ReceiverFiles)
 	}
 	if len(logs) > 0 {
 		c.addLogs(p, pipelines, logs...)
@@ -61,7 +61,14 @@ func readJournal(level string) map[string]any {
 	}
 }
 
-// readFiles 点名的文件：从装好那一刻起写进去的；之后新出现的文件从头读
+const (
+	// ReceiverFiles 读点名的文件的部件
+	ReceiverFiles = "file_log/files"
+	// FileHead 它看开头多少字节认一个文件
+	FileHead = 1000
+)
+
+// readFiles 点名的文件：从点名那一刻起写进去的；之后新出现的文件从头读
 func (p place) readFiles(files []string) map[string]any {
 	include := make([]string, len(files))
 	for i, f := range files {
@@ -72,7 +79,8 @@ func (p place) readFiles(files []string) map[string]any {
 		"start_at": "end", "storage": "file_storage", "poll_interval": "1s", "max_log_size": MaxLogLine, "max_concurrent_files": 64,
 		"include_file_path": true, "include_file_name": false, "on_truncate": "read_whole_file",
 	}
-	if p.namedFiles != "" { // 里面的都是准许读的、已经打开的；路径写回原来的
+	if p.namedFiles != "" { // 里面的都是准许读的、已经打开的；路径写回原来的。点名时就有的内容另外记成读过了（embedded/filemarks）
+		receiver["start_at"], receiver["fingerprint_size"] = "beginning", FileHead
 		receiver["include"] = []string{literal(p.namedFiles) + "/**"}
 		receiver["operators"] = []any{map[string]any{"type": "regex_replace", "field": `attributes["log.file.path"]`, "regex": literal("^" + regexp.QuoteMeta(p.namedFiles)), "replace_with": ""}}
 	}

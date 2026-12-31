@@ -177,6 +177,9 @@ func (m *outsideMachine) logsArrive(t *testing.T) {
 		}
 		return nil
 	})
+	if page := m.machineLogs(t, map[string]any{"query": notNamed}); page.Total != 0 {
+		t.Errorf("点名之前就在文件里的也送来了：%s", asJSON(page.MachineLogs))
+	}
 	page := m.machineLogs(t, map[string]any{"level": "error", "source": "container", "origin": "demo-web-1", "limit": 5})
 	if page.Total == 0 || len(page.Points) == 0 || !slices.ContainsFunc(page.Origins, func(o machine.LogOrigin) bool { return o.Source == "journal" }) { // 从哪来的不受来源的筛选影响
 		t.Errorf("按容器的名字筛：%s", asJSON(page.MachineLogs))

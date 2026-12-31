@@ -38,9 +38,13 @@ func stored(c collectorConfig) map[string]any {
 	for id, receiver := range c.Receivers {
 		if settings := receiver.(map[string]any); settings["storage"] != nil {
 			settings = maps.Clone(settings)
-			if id == "file_log/files" { // 读到哪了按内容的开头认，从哪个目录读、路径怎么写都不影响
-				delete(settings, "include")
-				delete(settings, "operators")
+			if id == ReceiverFiles { // 读到哪了按内容的开头认，从哪个目录读、路径怎么写、不认得的从哪里读起都不影响
+				for _, name := range []string{"include", "operators", "start_at"} {
+					delete(settings, name)
+				}
+				if settings["fingerprint_size"] == nil {
+					settings["fingerprint_size"] = float64(1000) // 不写时就是这么多
+				}
 			}
 			out[id] = settings
 		}
@@ -127,7 +131,7 @@ func TestAgent_Machine(t *testing.T) {
 	if got := c.Exporters["otlp_http"].(map[string]any)["headers"].(map[string]any)["Authorization"]; got != "Bearer atlm_x$$y" {
 		t.Errorf("令牌 %v", got)
 	}
-	files := c.Receivers["file_log/files"].(map[string]any)
+	files := c.Receivers[ReceiverFiles].(map[string]any)
 	if got := files["include"]; !reflect.DeepEqual(got, []any{here.NamedFiles + "/**"}) { // ⛔ 主控说的路径不直接给接收器
 		t.Errorf("点名的文件从 %v 读", got)
 	}

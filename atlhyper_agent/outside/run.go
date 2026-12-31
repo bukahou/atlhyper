@@ -53,6 +53,7 @@ type Agent struct {
 
 	journal machine.ReadState
 	files   []machine.FileState
+	fresh   []string // 点名的文件里还没有开始读的几条
 	ports   ports
 	told    string // 主控已经收下的那一份报告
 	updates *updates
@@ -73,7 +74,7 @@ func run(ctx context.Context, s Settings, on system, view sight.View) error {
 		log.Error("读不了准许读哪些文件的名单，点名的文件都先不收", "file", s.NamedFiles, "err", err)
 	}
 	a.allowed = allowed
-	if a.named, err = namedfiles.NewGate(s.namedDir(), allowed); err != nil {
+	if a.named, err = namedfiles.NewGate(s.namedDir(), filepath.Join(s.inState(machineconfig.StateDir), "reading"), allowed); err != nil {
 		return err
 	}
 	go a.named.Keep(ctx)
@@ -123,7 +124,7 @@ func (a *Agent) look(ctx context.Context) {
 	}
 	here := machineconfig.Here{Master: a.master.address, Token: a.settings.Token, StateRoot: a.settings.StateRoot, Runs: a.settings.Runs, MetricsEvery: a.settings.MetricsEvery, NamedFiles: a.settings.namedDir(),
 		Journal: a.journal == machine.ReadOK, NoScripts: a.system.ownOnly}
-	a.files = a.named.Want(a.plan.Files)
+	a.files, a.fresh = a.named.Want(a.plan.Files)
 	report := machine.Report{Revision: a.plan.Revision, Program: buildinfo.Version(), Built: buildinfo.Built(), Arch: runtime.GOARCH, System: a.system.name, Model: a.system.model, Files: a.files,
 		Updater: a.updates.mode, Update: a.updates.look(ctx, a.plan.Update)}
 	if a.plan.Logs != machine.LogsOff {
@@ -181,9 +182,20 @@ func (a *Agent) setMachine(here machineconfig.Here) {
 		log.Error("生成不了机器自己的配置", "err", err)
 		return
 	}
-	want := wanted{config: config}
-	if a.plan.Logs == machine.LogsOff && len(a.plan.Unknown) == 0 { // 以后再打开时从那时候起，不把中间的都补上来
-		want.forget = []string{a.settings.inState(machineconfig.StateDir) + "/receiver_journald_*"}
+	dir := a.settings.inState(machineconfig.StateDir)
+	want := wanted{config: config, fresh: a.fresh}
+	if len(a.fresh) > 0 {
+		want.begin = func() {
+			a.named.Begin(machineconfig.FileHead, func(files []namedfiles.Existing) error { return skipExisting(dir, files) })
+		}
+	}
+	if len(a.plan.Unknown) == 0 { // 不收了的，以后再打开时从那时候起，不把中间的都补上来
+		if a.plan.Logs == machine.LogsOff {
+			want.forget = append(want.forget, dir+"/receiver_journald_*")
+		}
+		if len(a.plan.Files) == 0 {
+			want.forget = append(want.forget, dir+"/receiver_filelog_files*")
+		}
 	}
 	a.machine.set(want)
 }

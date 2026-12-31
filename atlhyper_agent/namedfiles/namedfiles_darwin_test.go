@@ -18,7 +18,7 @@ import (
 func only(t *testing.T, pattern string) (machine.ReadState, map[string]string) {
 	t.Helper()
 	g := gateFor(t, Draw([]string{pattern}))
-	return g.Want([]string{pattern})[0].State, given(t, g)
+	return readNow(g, []string{pattern})[0].State, given(t, g)
 }
 
 // 大小写、数据卷的两种写法都是同一个文件：照人写的读得到
@@ -49,7 +49,7 @@ func TestMac_DirectoryComesLater(t *testing.T) {
 	}
 	pattern := root + "/shop/logs/*.log"
 	g := gateFor(t, Draw([]string{pattern}))
-	if got := states(g.Want([]string{pattern})); !slices.Equal(got, []string{"missing"}) {
+	if got := states(readNow(g, []string{pattern})); !slices.Equal(got, []string{"missing"}) {
 		t.Errorf("还没有的时候 %q", got)
 	}
 	write(t, root+"/shop/logs/a.log", "后来的")
@@ -80,7 +80,7 @@ func TestMac_HardLinks(t *testing.T) {
 	named := root + "/app/x.log"
 	g := gateFor(t, Draw([]string{named}))
 	link(t, root+"/secret/passwords", named)
-	if got := states(g.Want([]string{named})); !slices.Equal(got, []string{"not_allowed"}) || len(given(t, g)) != 0 {
+	if got := states(readNow(g, []string{named})); !slices.Equal(got, []string{"not_allowed"}) || len(given(t, g)) != 0 {
 		t.Errorf("换成软链接以后 %q %v", got, given(t, g))
 	}
 }
@@ -136,7 +136,7 @@ func TestMac_OthersUseTheSameNumber(t *testing.T) {
 	root := tree(t, "app/a.log")
 	path := root + "/app/a.log"
 	g := gateFor(t, Draw([]string{path}))
-	g.Want([]string{path})
+	readNow(g, []string{path})
 	number := int(g.held[path].file.Fd())
 	other := contend(t, number)
 	defer func() { _ = other.Process.Kill(); _ = other.Wait() }()
