@@ -102,6 +102,7 @@ kbd{font:500 11px/1 var(--f-mono);color:var(--fg3);border:1px solid var(--line2)
 .mut{color:var(--fg2)} .mut2{color:var(--fg3)} .sm{font-size:12.5px} .xs{font-size:11.5px}
 .banner{display:flex;align-items:center;gap:10px;padding:9px 16px;background:var(--warn-bg);border-bottom:1px solid rgba(245,165,36,.3);font-size:13px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 /* 连不上后端：跟着顶栏留在最上面，滚下去也看得到 */
+.banner.plain{background:var(--raised);border-bottom-color:var(--line);color:var(--fg2)} /* 只是说明、不用留意的（如这一页只留 7 天） */
 .banner.conn{position:sticky;top:52px;z-index:4;background:color-mix(in srgb,var(--warn) 16%,var(--bg));border-bottom-color:color-mix(in srgb,var(--warn) 45%,transparent)}
 .banner.conn b{font-weight:600} .banner.conn small{margin-left:10px;color:var(--fg2);font-size:12.5px}
 .banner.conn .spin{border-top-color:var(--warn)}

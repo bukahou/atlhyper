@@ -26,7 +26,7 @@ export const shellZh = {
   clockAhead: "数据时刻超前 · 时钟不一致",
   staleAgo: "数据旧了 · {ago}",
   range: "时间范围",
-  ranges: { "15m": "15 分钟", "1h": "1 小时", "24h": "24 小时", "7d": "7 天" },
+  ranges: { "15m": "15 分钟", "1h": "1 小时", "24h": "24 小时", "7d": "7 天", "90d": "90 天", "1y": "1 年" },
   rangeCustom: "自定义",
   rangeCustomValue: "{from} – {to}",
   searchOrAsk: "搜索或提问",

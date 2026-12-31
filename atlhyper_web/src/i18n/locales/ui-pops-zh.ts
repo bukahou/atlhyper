@@ -42,6 +42,8 @@ export const popsZh = {
   rangeYesterday: "昨天同一时段",
   rangeLastWeek: "上周同一时段",
   // 时间范围的开始早于最早的数据：按后端给的原因说（过了保留期 / 那时还没开始收）
+  rangeTooLong: "最长 1 年。",
+  rangeFellBack: "日志与链路只留 {shown}：这一页看的是最近 {shown}。选的「{chosen}」还在，到节点、机器、服务的页接着用。",
   rangeBeforeEarliest: {
     expired: "数据最早只留到 {time}，再往前的已过保留期：这段时间前面一截会是空的。",
     started: "从 {time} 开始收数据，再往前没有：这段时间前面一截会是空的。",

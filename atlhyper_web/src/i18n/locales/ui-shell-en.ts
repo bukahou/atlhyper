@@ -28,7 +28,7 @@ export const shellEn: typeof shellZh = {
   clockAhead: "Data is ahead of time · clocks differ",
   staleAgo: "Stale data · {ago}",
   range: "Time range",
-  ranges: { "15m": "15 min", "1h": "1 hour", "24h": "24 hours", "7d": "7 days" },
+  ranges: { "15m": "15 min", "1h": "1 hour", "24h": "24 hours", "7d": "7 days", "90d": "90 days", "1y": "1 year" },
   rangeCustom: "Custom",
   rangeCustomValue: "{from} – {to}",
   searchOrAsk: "Search or ask",

@@ -3,6 +3,7 @@
 /**
  * 顶栏的时间范围有没有人用：跟着它走的块在页面上时登记（useUiRange 里自动登记），一个都没有时顶栏不显示这一项。
  * 只管显示，不改用户选的范围：到别的页仍按它。
+ * 90 天、1 年只有看得了更早的页才有（useLongRangeInUse，由 useLongUiRange 登记）。
  */
 import { useLayoutEffect } from "react";
 import { create } from "zustand";
@@ -35,6 +36,15 @@ function usePresence(store: typeof rangeUseStore, active: boolean) {
 export function useRangeInUse(active = true) {
   usePresence(rangeUseStore, active);
 }
+
+/** 页面上有没有看得了 90 天、1 年的块 */
+const longRangeUseStore = presenceStore();
+
+export function useLongRangeInUse(active = true) {
+  usePresence(longRangeUseStore, active);
+}
+
+export const useIsLongRangeInUse = () => longRangeUseStore((s) => s.users > 0);
 
 export function useFilterBarPresent(active = true) {
   usePresence(filterBarStore, active);

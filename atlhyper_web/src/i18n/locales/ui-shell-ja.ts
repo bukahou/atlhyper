@@ -28,7 +28,7 @@ export const shellJa: typeof shellZh = {
   clockAhead: "データの時刻が未来です · 時計のずれ",
   staleAgo: "データが古い · {ago}",
   range: "期間",
-  ranges: { "15m": "15 分", "1h": "1 時間", "24h": "24 時間", "7d": "7 日" },
+  ranges: { "15m": "15 分", "1h": "1 時間", "24h": "24 時間", "7d": "7 日", "90d": "90 日", "1y": "1 年" },
   rangeCustom: "カスタム",
   rangeCustomValue: "{from} – {to}",
   searchOrAsk: "検索または質問",
