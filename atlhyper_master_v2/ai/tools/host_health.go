@@ -67,7 +67,7 @@ var whyNoReader = map[model.HealthReaderState]string{
 	model.HealthReaderOK:           "",
 	model.HealthReaderNotInstalled: "读盘的小程序还没有写过东西",
 	model.HealthReaderStopped:      "几个小时没有再读盘，给的是停之前的",
-	model.HealthReaderSilent:       "没有打开读盘，或那台上的 Agent 版本旧、还不会送",
+	model.HealthReaderSilent:       "没有打开读盘，或那台上装的程序是旧版本、还不会送",
 	model.HealthReaderQueryFailed:  "这一次没有查到，过一会儿再查",
 	model.HealthReaderOldStation:   "这个集群的 Station 是旧版本，还不会查",
 	model.HealthReaderNotLinux:     "只有 Linux 的机器读得到",
