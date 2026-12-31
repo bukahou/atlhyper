@@ -328,7 +328,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | | 环境 | 要知道的 |
 |---|---|---|
 | **正式支持** | 自己装的 Kubernetes 与 k3s，1.29 或更新；amd64、arm64 的 Linux 节点；应用发 OpenTelemetry 的，或什么都不发的；集群外面的 Linux 机器，见[接外面的机器](#接外面的机器) | 这里出的问题算缺陷，请报给我们。入口的请求数、错误率、延迟从社区版 ingress-nginx、Traefik 与 Cilium 的 Gateway API 取，见[入口的请求](#入口的请求) |
-| **能用，会少几样** | EKS、GKE、AKS 的普通节点；Envoy Gateway、Istio、Linkerd；OpenShift；应用只有 Prometheus 指标的 | 托管集群的控制面看不到。别的网关与服务网格只有外部探测。OpenShift 要放行 Agent（用节点的网络与文件系统），要设 `agent.applications.route=station`，它的 Route 不读。应用的 Prometheus 指标不收 |
+| **能用，会少几样** | EKS、GKE、AKS 的普通节点；Envoy Gateway、Istio、Linkerd；OpenShift；应用只有 Prometheus 指标的；集群外面的 Mac（Apple 芯片） | 托管集群的控制面看不到。别的网关与服务网格只有外部探测。OpenShift 要放行 Agent（用节点的网络与文件系统），要设 `agent.applications.route=station`，它的 Route 不读。应用的 Prometheus 指标不收 |
 | **不支持** | Windows 节点；GKE Autopilot、EKS Fargate；只有 IPv6 的集群；F5 的 NGINX Ingress Controller 的请求数；不是 HTTP 的入口 | 混着 Windows 节点的集群里，那几台不装，别的照常；上面的应用要发数据的话，设 `agent.applications.route=station`。Autopilot 与 Fargate 不许装 Agent。接收数据的端口只听 IPv4 |
 
 到现在为止，AtlHyper 只在 Kubernetes 1.32 加 Cilium 上跑过比较久。另外，每次发布正式版之前，会在 GitHub 的机器上起三个单节点的 k3s 1.35，入口分别是 Traefik、社区版 ingress-nginx 与 Cilium 的 Gateway API，用 `size=small` 装上，发一批请求，核对页面上的数与发出去的一样。第四个接一台外面的机器，中间断一阵网，核对没有丢、也没有算两遍，脚本、容器和日志都看得到。表里别的来自那些产品的文档，与不连真实集群的测试，和你看到的不一样时请告诉我们。
@@ -447,8 +447,8 @@ curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh
 | 占多少 | 下载约 29 MB，磁盘约 100 MB，内存约 25 MB。应用送得再多、攒着的再多，内存也不超过 250 MB：快到的时候先不收应用的，机器自己的指标留到最后。选了容器的，查容器时 Docker 自己也会多用内存：一台 1 GB 的机器上约 110 MB，大半在交换区。连不上主控时，等着送的最多再占 300 MB 磁盘：指标 200 MB，约够半天；日志 100 MB。选了容器的再多 300 MB，选了应用的链路再多 150 MB。装的时候那台机器要有 800 MB 空闲，选了容器再多要 400 MB，选了应用的链路再多要 200 MB |
 | 送什么 | 每 15 秒一次机器的指标：都是数字，和系统、磁盘、网卡的名字。每分钟一次 systemd 定时器上一次什么时候跑的、成没成。其余的由你选：系统日志（警告以上、全部，或不收），Docker 的容器和它们的日志，你点名的日志文件。一台机器每分钟最多存 1 MB 日志，没存下来的有多少，机器页上写着 |
 | 能读到什么 | 收系统日志，服务在 `systemd-journal` 组里。**日志文件只读在那台机器上跑命令时点名的那几个：** 名单写在 `/etc/atlhyper-machine/files`，只有 root 改得了，跑命令时会打出来；有人在旁边放一个指到别处的链接，不会跟过去。点名的文件要让别的用户也读得到；在 Debian、Ubuntu 上，只给 `adm` 组读的也行。读不了的，机器页上写着是哪一个。**看容器要的权限大得多：** 服务就能用 Docker 的套接字、能读任何文件，和 root 一样大。不放心就把「Docker 容器」的勾去掉；原来选过的，再跑一次命令收回权限 |
-| 要什么 | 带 systemd 235 或更新的 Linux，amd64 或 arm64；连得到主控；时钟要准 |
-| 不支持 | Windows、macOS，和没有 systemd 的 Linux，如 Alpine |
+| 要什么 | 带 systemd 235 或更新的 Linux，amd64 或 arm64；或者 Mac，见下面「在 Mac 上」；连得到主控；时钟要准 |
+| 不支持 | Windows，Intel 芯片的 Mac、macOS 12 及更早的 Mac，和没有 systemd 的 Linux，如 Alpine |
 
 - **没有数据了。** 满 5 分钟通知你，只是关机了、断网了也会：从外面看它们是一样的。几台一起停的合成一条。平时会关机的机器，勾上「这台机器平时会关机」，就只记下来。主控或 Station 自己不在的那段时间不算。
 - **一段时间连不上主控。** 机器把数据存着，连上以后补传。有一个例外：主控前面的代理自己回了 429、502、503、504 以外的代码，比如 Cloudflare 的隧道断了时回的 530。Agent 把这种回答当成最终的，那段时间的数据就没有了。
@@ -468,6 +468,22 @@ curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh
 - **换令牌。** 在「设置」的「集群」里，打开那台机器的菜单，选「换一枚令牌」，再到机器上跑新的命令。旧的当场作废。令牌只能送这一台的数据，读不到任何东西。
 - **主控的地址变了。** 用新地址再跑一次命令；换一枚令牌就会给你一条。不会重新下载，还没送的会送到新地址。
 - **拿掉。** 在那台机器上跑 `sudo sh atlhyper-machine.sh --remove`，只拿掉 AtlHyper Agent，别的不动：你自己装的 node_exporter、Collector 照样在跑，文件一个不少。有一样会留下：cron 里还有脚本经 `atlhyper-run` 跑时，它会留着，不然那些脚本就不跑了；命令会列出是哪几个文件。在 AtlHyper 里，从那台机器的菜单选「吊销并拿掉」。已经存下的指标和日志，和别的一样，到期才删。
+
+**在 Mac 上。** 要 Apple 芯片、macOS 13 或更新。命令是同一条，不用选系统。
+
+| | 在 Mac 上 |
+|---|---|
+| 看得到 | 型号、CPU、内存、磁盘、网卡，那台 Mac 报得出时还有温度，和你点名的日志文件。内存与处理器温度只写数字，不判高低：macOS 平时就高 |
+| 收不了 | 系统日志、脚本、Docker 容器、应用的链路。macOS 也没有这几样：内存压力、磁盘忙着和等磁盘的时间、网卡断过几次 |
+| 机器上有什么 | 程序在 `/opt/atlhyper-machine`，设置在 `/etc/atlhyper-machine`，数据在 `/var/db/atlhyper-machine` 和 `/var/db/atlhyper-machine-run`，它自己的日志在 `/var/log/atlhyper-machine`。两个 launchd 服务：`atlhyper-machine-agent`、`atlhyper-machine-update`。一个用户 `_atlhyper`，程序用它跑，不能登录 |
+| 内存 | launchd 不能像 systemd 那样设上限。程序自己限着，机器页上写着它现在用着多少 |
+
+1. **装。** 把命令粘贴进「终端」，输一次这台 Mac 的密码。最后写 `Done: the AtlHyper Agent is installed` 就好了。
+2. macOS 会说添加了后台项目，那就是 Agent：在「登录项」里别关掉它。
+3. **更新。** 和 Linux 一样，在机器页点「更新」。
+4. **拿掉。** 跑 `sudo sh atlhyper-machine.sh --remove`，再到 AtlHyper 里点「吊销并拿掉」。
+
+日志放在 `/Users/Shared` 下面最省事。macOS 不让后台程序读「文稿」「桌面」「下载」和外接盘。要收那里面的，打开「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，点「+」，按 ⌘⇧G，填 `/opt/atlhyper-machine/bin/atlhyper-agent`。更新以后收不到了，就再加一次。开着「文件保险箱」的 Mac，重启以后要有人解锁，才接着送数据。
 
 **机器上的应用。** 加机器时或以后勾上「应用的链路（OpenTelemetry）」。机器上会开 4318（HTTP）和 4317（gRPC）两个端口收 OpenTelemetry；有一个让人占了，就换成 14318 和 14317，再不行 24318 和 24317，命令和机器页上写着是哪个。只听 127.0.0.1 和 Docker 给这台机器的地址，不对外。应用只要三个环境变量，不用填 AtlHyper 的地址，也不用令牌：
 
