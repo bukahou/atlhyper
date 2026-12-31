@@ -10,7 +10,7 @@ export const sloProbesEn: (typeof sloZh)["probes"] = {
   unverified: {
     note: "It responds, but it’s unclear whether it is healthy: {path} returns {code}, nobody set a check address, and it never opened successfully. That is common for API services, so it isn’t treated as down and no incident is opened. Set a check address (such as /healthz) to be told when it stops opening.",
     fill: "Set check address",
-    hint: "The application responds, but {path} returns {code}, so its health is unknown. Set a check address.",
+    hint: "No check address set. It responds ({path} returns {code}), but that alone doesn’t say whether it is healthy",
   },
   inside: {
     note: "It can’t be reached from inside the cluster, so it’s unclear whether it opens from outside. Your router may not support loopback from inside, or it may really be down. Try it once over mobile data. If it opens, use the button below and it won’t open incidents again.",
@@ -59,7 +59,7 @@ export const sloProbesEn: (typeof sloZh)["probes"] = {
   },
   redirected: "Opens · redirect {code}",
   redirectedHint: "The last response was {code} (a redirect). This domain counts both 2xx and 3xx as open, so it passes. To count only 2xx, select Edit probe.",
-  tags: { reachable: "Opens", unreachable: "Won’t open", cert_expiring: "Cert expiring", unverified: "Unclear", inside_blocked: "Not reachable from inside", confirmed_outside: "Opens from outside", awaiting: "Waiting for next probe", no_data: "No data" },
+  tags: { reachable: "Opens", unreachable: "Won’t open", cert_expiring: "Cert expiring", unverified: "No check address", inside_blocked: "Not reachable from inside", confirmed_outside: "Opens from outside", awaiting: "Waiting for next probe", no_data: "No data" },
   legend: { dns: "DNS lookup", connect: "Connect", tls: "TLS handshake", ttfb: "Wait for response" },
   unread: { offline: "The cluster can’t be reached, so there are no outside results.", timeout: "Timed out waiting for the results. The next refresh tries again.", failed: "Couldn’t get the outside results this time. The next refresh tries again." },
   notProbed: "It was never opened from outside (wildcard domains can’t be probed).",

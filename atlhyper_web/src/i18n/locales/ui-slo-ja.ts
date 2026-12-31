@@ -37,16 +37,18 @@ export const sloJa: typeof sloZh = {
   /** 入口的耗时只分很少几档时，P95 是估的 */
   estimated: { value: "約 {ms}", note: "このドメインは応答時間をごく少ない段階にしか分けていないため、P95 は推定値です。段階だけで証明できるときに限り、遅いと判定します。", how: "段階を細かくする方法" },
   coverage: {
-    observed: "{scope}の値は観測できた {included} 個のバックエンドだけのものです（本来は {expected} 個）。ドメイン全体が正常とは言えません —— {missing}。",
-    partial: "{scope}の値は {included} 個のバックエンドで集計しています（本来は {expected} 個、残りはこの間リクエストなし）—— {missing}。",
+    observed: "{scope}：後ろにある {expected} 個のサービスのうち、リクエストを読み取れたのは {included} 個だけです。ドメイン全体が正常とは言えません —— {missing}。",
+    partial: "{scope}：後ろにある {expected} 個のサービスのうち、リクエストがあったのは {included} 個です —— {missing}。",
+    none: "{scope}は {services} へのリクエストを一度も読み取っていないため、このドメインが正常かどうかはわかりません。",
     missing: "{service}：{reason}",
     sep: "；",
     reasons: {
-      zero_traffic: "サンプルはあるがリクエストなし",
-      no_samples: "この間サンプルが一つもない（未収集）",
+      zero_traffic: "この間リクエストなし",
+      no_samples: "この間のデータなし（誰もリクエストしていないか、収集できていない）",
     },
-    unattributed: "この間、どのドメインのルートにも属さないバックエンドが {n} 個リクエストを受けています。",
-    tableMark: "観測 {included}/{expected} 個",
+    unattributed: "この間、どのドメインのルートにも属さないサービスが {n} 個リクエストを受けています。",
+    nameSep: "、",
+    tableMark: "{services} は未集計",
     scopeTarget: "目標期間（直近 {days} 日）",
   },
   side: {
@@ -128,7 +130,7 @@ export const sloJa: typeof sloZh = {
     unverified: {
       note: "接続はできますが、正常かどうかはわかりません。{path} は {code} を返し、確認用のパスが設定されておらず、開けたことも一度もありません。API サービスのトップページはもともとこうなることが多いため、アクセス不可とはみなさず、インシデントも起こしません。確認用のパス（例：/healthz）を設定すると、開けなくなったときに通知します。",
       fill: "確認用のパスを設定",
-      hint: "アプリからの応答はありますが、{path} は {code} を返しました。正常かどうかはわかりません。確認用のパスを設定してください",
+      hint: "確認用のパスが未設定です。接続はできます（{path} は {code}）が、正常かどうかは判断できません",
     },
     inside: {
       note: "クラスターの内側から接続できず、外から開けるかどうかはわかりません。ルーターが内側からの折り返しに対応していないだけかもしれませんし、本当に止まっているのかもしれません。スマートフォンの回線で一度開いてみて、開けたら下のボタンを押してください。以後はこれを理由にインシデントを起こしません。",
@@ -178,7 +180,7 @@ export const sloJa: typeof sloZh = {
     },
     redirected: "接続可 · リダイレクト {code}",
     redirectedHint: "直近の応答は {code}（リダイレクト）でした。このドメインは 2xx と 3xx の両方を接続可とする設定なので合格です。2xx のみにするには「確認設定を変更」から設定してください",
-    tags: { reachable: "アクセス可", unreachable: "アクセス不可", cert_expiring: "証明書の期限間近", unverified: "正常か不明", inside_blocked: "内側から接続不可", confirmed_outside: "外から開ける", awaiting: "次の確認待ち", no_data: "データなし" } as Record<string, string>,
+    tags: { reachable: "アクセス可", unreachable: "アクセス不可", cert_expiring: "証明書の期限間近", unverified: "確認用のパス未設定", inside_blocked: "内側から接続不可", confirmed_outside: "外から開ける", awaiting: "次の確認待ち", no_data: "データなし" } as Record<string, string>,
     legend: { dns: "名前解決", connect: "接続確立", tls: "TLS ハンドシェイク", ttfb: "応答待ち" },
     unread: { offline: "クラスターに接続できず、外部からの確認結果を取得できませんでした。", timeout: "結果の待ち時間を超えました。次の更新でもう一度取得します。", failed: "今回は外部からの確認結果を取得できませんでした。次の更新でもう一度取得します。" },
     notProbed: "外部から開いたことがありません（ワイルドカードのドメインは確認できません）。",

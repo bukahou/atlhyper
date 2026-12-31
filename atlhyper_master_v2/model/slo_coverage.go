@@ -32,5 +32,8 @@ type SLOBackendCoverage struct {
 // SLOMissingBackend 一个没算进读数的后端
 type SLOMissingBackend struct {
 	ServiceKey string `json:"serviceKey"`
-	Reason     string `json:"reason"` // SLOBackend*
+	// Namespace / ServiceName 它是哪个服务（页面写名字用）；路由里只有编号、认不出服务时为空串
+	Namespace   string `json:"namespace"`
+	ServiceName string `json:"serviceName"`
+	Reason      string `json:"reason"` // SLOBackend*
 }

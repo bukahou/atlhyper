@@ -13,8 +13,8 @@ import { useIdentity } from "@/ui/identity/useIdentity";
 import { Dot, MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { availabilityText, budgetLeftText, msPair, targetSpanText } from "@/ui/slo/budget";
-import { coverageNote } from "@/ui/slo/coverage";
-import { ProbeTag, probeNeedsAttention } from "@/ui/slo/probe-tag";
+import { coverageMark, coverageNote } from "@/ui/slo/coverage";
+import { ProbeTag } from "@/ui/slo/probe-tag";
 
 const STATUS_TONE: Record<string, Tone> = { healthy: "ok", warning: "warn", critical: "crit" };
 /** 一行最前面那个点：从外面打不开的一律红，其余看达没达标 */
@@ -75,7 +75,8 @@ function Entry({ d }: { d: DomainSLOV2 }) {
   const identify = useIdentity();
   const service = d.services.find((x) => x.namespace);
   const of = service && identify({ name: service.serviceName, namespace: service.namespace });
-  const coverage = d.targetCoverage?.basis === "observed_backends" ? d.targetCoverage : null;
+  const nameOf = (ref: { name: string; namespace?: string }) => identify(ref).short;
+  const mark = coverageMark(d.targetCoverage, s.coverage, nameOf);
   return (
     <span className="slo-entry">
       <Dot tone={domainTone(d)} />
@@ -84,12 +85,8 @@ function Entry({ d }: { d: DomainSLOV2 }) {
         {of && (of.app || service.namespace)}
         {of?.known ? <EnvTag of={of} /> : <EnvGroupTag group={d.envGroup} />}
         {(d.status === "warning" || d.status === "critical") && <Tag tone={STATUS_TONE[d.status]}>{s.status[d.status]}</Tag>}
-        {probeNeedsAttention(d.probe) && <ProbeTag of={d.probe} />}
-        {coverage && (
-          <small title={coverageNote(coverage, fill(s.coverage.scopeTarget, { days: d.target.windowDays }), s.coverage)}>
-            {fill(s.coverage.tableMark, { included: coverage.included, expected: coverage.expected })}
-          </small>
-        )}
+        {d.probeInList && d.probe && <ProbeTag of={d.probe} />}
+        {mark && <small title={coverageNote(d.targetCoverage, fill(s.coverage.scopeTarget, { days: d.target.windowDays }), s.coverage, nameOf)}>{mark}</small>}
       </span>
     </span>
   );

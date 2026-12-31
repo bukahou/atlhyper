@@ -45,6 +45,25 @@ test("没点名时右边是第一个；点一行，右边当场换成它，地�
   await expect(p).toHaveURL(new RegExp(`host=${encodeURIComponent("api.example.com")}`));
 });
 
+test("有请求、说得出好坏的网址：没填检查地址只在右边说，名字下面不写；背后一个请求都没读到的写成一句话", async ({ page: p, app, backend, t }) => {
+  const s = t.ui.slo;
+  const host = "api.example.com";
+  const d = list.domains.find((x) => x.domain === host)!;
+  const unverified = { ...probeOf(PROBED_ONLY), host };
+  backend.on(LIST, withDomain(host, { probe: unverified, probeInList: false }));
+  await app.open(paths.slo(host));
+  await expect(rowOf(p, s, host)).toContainText("99.97%");
+  await expect(rowOf(p, s, host)).not.toContainText(s.probes.tags.unverified);
+  await expect(p.locator(".slo-probe")).toContainText(s.probes.tags.unverified);
+
+  const nothing = { window: "7d" as const, included: 0, expected: 1, missing: [{ serviceKey: "shop-web-80", namespace: "shop", serviceName: "web", reason: "no_samples" as const }], basis: "observed_backends" as const, unattributed: 0 };
+  backend.on(LIST, withDomain(host, { targetCoverage: nothing, coverage: { ...nothing, window: "1h" } }));
+  await app.open(paths.slo(host));
+  await expect(p.locator(".slo-side")).toContainText(fill(s.coverage.none, { scope: fill(s.coverage.scopeTarget, { days: d.target.windowDays }), services: "web" }));
+  await expect(p.locator(".slo-side .mnote", { hasText: "web" })).toHaveCount(1);
+  await expect(rowOf(p, s, host)).not.toContainText("0/1");
+});
+
 test("只有探测、没有请求的网址：表里看得到，点开有从外面打开的结果，不给没有数的读数与按钮", async ({ page: p, app, t }) => {
   const s = t.ui.slo;
   const u = s.probes.unverified;

@@ -7905,6 +7905,8 @@ export interface components {
             lowTraffic: boolean;
             /** @description 从集群外面打开它的结果；没有探测它（通配的网址）、或这一次没取到（见 probes.unread）时为 null */
             probe: components["schemas"]["ProbeItem"] | null;
+            /** @description 列表里这一行要不要写出探测的结果（打不开、刚失败、证书快到期、从里面连不上）；没填检查地址的只在没有请求、说不出好坏时写 */
+            probeInList: boolean;
         };
         /** @description 还能错几次、照现在的速度多久用完，都按目标窗口 */
         SLOOutlook: {
@@ -7959,6 +7961,10 @@ export interface components {
         };
         SLOV2SLOMissingBackend: {
             serviceKey: string;
+            /** @description 它是哪个命名空间的；认不出服务时为空串 */
+            namespace: string;
+            /** @description 它是哪个服务；认不出时为空串 */
+            serviceName: string;
             /**
              * @description zero_traffic = 这段时间有它的样本、请求数没有增加（看到了零流量）；no_samples = 这段时间一个样本都没有（没采到）
              * @enum {string}

@@ -44,6 +44,13 @@ func TestBackendCoverage_MissingBackendNoSamples(t *testing.T) {
 		len(c.Missing) != 1 || c.Missing[0].ServiceKey != "shop/checkout" || c.Missing[0].Reason != model.SLOBackendNoSamples {
 		t.Fatalf("一小时的后端纳入情况：%+v", c)
 	}
+	named := false // 缺的后端带上它是哪个服务（与背后服务那一行同一个名字），页面按它写名字
+	for _, s := range d.Services {
+		named = named || (s.ServiceKey == c.Missing[0].ServiceKey && s.ServiceName != "" && s.Namespace == c.Missing[0].Namespace && s.ServiceName == c.Missing[0].ServiceName)
+	}
+	if !named {
+		t.Fatalf("缺的后端没有带上名字：%+v，背后的服务 %+v", c.Missing[0], d.Services)
+	}
 	if d.Coverage == nil || d.Coverage.Window != "1h" || d.Coverage.Basis != model.SLOBasisObservedBackends {
 		t.Fatalf("查看窗口（1h）的读数同样写明：%+v", d.Coverage)
 	}

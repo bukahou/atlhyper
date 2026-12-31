@@ -70,6 +70,9 @@ type DomainSLOResponseV2 struct {
 	LowTraffic bool `json:"lowTraffic"`
 	// Probe 从集群外面打开它的结果；没有探测它（通配的网址）、或这一次没取到时为 null（见 SLODomainsResponseV2.Probes）
 	Probe *ProbeItem `json:"probe"`
+	// ProbeInList 列表里这一行要不要写出探测的结果：打不开、刚失败、证书快到期、从里面连不上的写；
+	// 没填检查地址的只在没有请求、说不出好坏时写
+	ProbeInList bool `json:"probeInList"`
 }
 
 // SLOHostValue 某个入口的一个数（预算最紧、最慢的入口）
