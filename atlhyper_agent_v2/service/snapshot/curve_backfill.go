@@ -83,7 +83,8 @@ func (s *snapshotService) backfillNodes(ctx context.Context, live []metrics.Node
 func (s *snapshotService) nodeHistory(ctx context.Context, live *metrics.NodeMetrics) ([]cluster.NodeMetricsPoint, error) {
 	ctx, cancel := context.WithTimeout(ctx, backfillTimeout)
 	defer cancel()
-	history, err := s.curves.nodes.GetNodeMetricsHistory(ctx, live.NodeName, concentrator.KeptMinutes*time.Minute)
+	at := time.Now()
+	history, err := s.curves.nodes.GetNodeMetricsHistory(ctx, live.NodeName, at.Add(-concentrator.KeptMinutes*time.Minute), at)
 	if err != nil {
 		return nil, err
 	}

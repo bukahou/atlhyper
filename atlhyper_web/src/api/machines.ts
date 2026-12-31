@@ -3,7 +3,7 @@
  */
 import type { components } from "@/types/api.gen";
 import { withFields } from "@/lib/unreadable";
-import type { NicDropMark } from "./node-metrics";
+import type { ChartSpan, NicDropMark } from "./node-metrics";
 import type { Point } from "@/types/node-metrics";
 import { del, get, post, put } from "./request";
 
@@ -19,6 +19,9 @@ export type MachineScript = components["schemas"]["MachineScript"];
 export type MachineContainer = components["schemas"]["MachineContainer"];
 export type MachineLogQuery = components["schemas"]["MachineLogQuery"];
 export type MachineLogPage = components["schemas"]["MachineLogPage"];
+/** 一台节点或机器上谁在用（两种同一个样子） */
+export type MachinePrograms = components["schemas"]["MachinePrograms"];
+/** 看哪一段：最近几小时，或写明的起止 */
 export type MachineLogEntry = components["schemas"]["MachineLogEntry"];
 export type MachineItemQuietInput = components["schemas"]["MachineItemQuietInput"];export type MachineUpdateInput = components["schemas"]["MachineUpdateInput"];
 export type MachineAddInput = components["schemas"]["MachineAddInput"];
@@ -48,10 +51,20 @@ export function getMachine(id: string, signal?: AbortSignal) {
 }
 
 /** GET /api/v2/machines/{id}/history */
-export async function getMachineHistory(id: string, hours: number, signal?: AbortSignal): Promise<MachineHistory> {
-  const { data } = await get<{ data: Record<string, Point[]> | null; nicDrops: NicDropMark[] | null }>(`${machinePath(id)}/history`, { hours }, signal);
+export async function getMachineHistory(id: string, span: ChartSpan, signal?: AbortSignal): Promise<MachineHistory> {
+  const { data } = await get<{ data: Record<string, Point[]> | null; nicDrops: NicDropMark[] | null }>(`${machinePath(id)}/history`, span, signal);
   const got = withFields(data, "data");
   return { series: got.data ?? {}, nicDrops: got.nicDrops ?? [] };
+}
+
+/** GET /api/v2/machines/{id}/programs（要 programs.read） */
+export function getMachinePrograms(id: string, span: ChartSpan, signal?: AbortSignal) {
+  return get<MachinePrograms>(`${machinePath(id)}/programs`, span, signal);
+}
+
+/** GET /api/v2/node-metrics/{name}/programs（要 programs.read） */
+export function getNodePrograms(clusterId: string, nodeName: string, span: ChartSpan, signal?: AbortSignal) {
+  return get<MachinePrograms>(`/api/v2/node-metrics/${encodeURIComponent(nodeName)}/programs`, { cluster_id: clusterId, ...span }, signal);
 }
 
 /** POST /api/v2/machines/{id}/logs/query */

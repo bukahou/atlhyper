@@ -95,7 +95,11 @@ export function useRangeCrossesDays(): boolean {
 
 /** 顶栏现在选的那一段时间，给画图的横轴用（TimeChart 的 span） */
 export function useUiRangeSpan(): { from: number; to: number } {
-  const [range] = useUiRangeValue();
+  return useRangeSpan(useUiRangeValue()[0]);
+}
+
+/** 一个时间范围现在是从几时到几时 */
+export function useRangeSpan(range: UiRange): { from: number; to: number } {
   const now = useNow(60_000).getTime();
   const [from, to] = uiRangeWindow(range, now);
   return { from, to };

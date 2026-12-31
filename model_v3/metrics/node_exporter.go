@@ -175,5 +175,5 @@ func DockerMetrics() []string {
 
 // MachineMetrics 不在 K8s 里的机器送来的指标只收这些
 func MachineMetrics() []string {
-	return slices.Concat(MachineHardwareMetrics(), []string{MetricAgentMemory}, ScriptMetrics(), DockerMetrics())
+	return slices.Concat(MachineHardwareMetrics(), []string{MetricAgentMemory}, ProgramUsageMetrics(), ScriptMetrics(), DockerMetrics())
 }

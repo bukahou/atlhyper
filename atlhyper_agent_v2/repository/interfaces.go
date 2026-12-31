@@ -330,9 +330,11 @@ type MetricsQueryRepository interface {
 	GetNodeMetrics(ctx context.Context, nodeName string) (*metrics.NodeMetrics, error)
 	GetNodeMetricsSeries(ctx context.Context, nodeName string, metric string, since time.Duration) ([]metrics.Point, error)
 	GetMetricsSummary(ctx context.Context) (*metrics.Summary, error)
-	// GetNodeMetricsHistory 获取节点历史时序（按指标分组: cpu/memory/disk/temp）
+	// ProgramUsage 一台机器从 from 到 to 每个程序用了多少：用得最多的几个，按格
+	ProgramUsage(ctx context.Context, nodeName string, from, to time.Time) (*metrics.ProgramUsage, error)
+	// GetNodeMetricsHistory 节点从 from 到 to 的历史时序（按指标分组: cpu/memory/disk/temp）
 	// 返回格式与 NodeMetricsHistoryResponse.Data 一致
-	GetNodeMetricsHistory(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error)
+	GetNodeMetricsHistory(ctx context.Context, nodeName string, from, to time.Time) (map[string][]metrics.Point, error)
 	// GetNodeDiskFullestHistory 每格最满的已挂载分区的用量（告警条件「磁盘」回放，与实时读数同一批分区）
 	GetNodeDiskFullestHistory(ctx context.Context, nodeName string, since time.Duration) ([]metrics.Point, error)
 }

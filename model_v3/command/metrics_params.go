@@ -46,6 +46,11 @@ func (p QueryMetricsParams) SinceOr(def time.Duration) time.Duration {
 	return TimeWindow{Since: p.Since}.SinceOr(def)
 }
 
+// Range 从什么时候到什么时候：写了起止照写的，没写时是到 now 为止的 Since（也没写时是 def）
+func (p QueryMetricsParams) Range(now time.Time, def time.Duration) (from, to time.Time) {
+	return TimeWindow{Since: p.Since, StartTime: p.StartTime, EndTime: p.EndTime}.Range(now, def)
+}
+
 // ToParams 转成 Command.Params
 func (p QueryMetricsParams) ToParams() map[string]any { return toParams(p) }
 
@@ -56,7 +61,7 @@ func (p QueryMetricsParams) Validate() error {
 		return fmt.Errorf("未知的指标查询 sub_action: %q", p.SubAction)
 	}
 	switch action {
-	case MetricsGetNode, MetricsGetHistory, MetricsNodeDiskFullest:
+	case MetricsGetNode, MetricsGetHistory, MetricsNodeDiskFullest, MetricsProgramUsage:
 		if p.NodeName == "" {
 			return fmt.Errorf("%s 须给出 node_name", action)
 		}
@@ -95,7 +100,7 @@ func (p QueryMetricsParams) Validate() error {
 	if len(p.Namespace) > maxNamespaceLength {
 		return fmt.Errorf("namespace 不超过 %d 个字符", maxNamespaceLength)
 	}
-	return TimeWindow{Since: p.Since, StartTime: p.StartTime, EndTime: p.EndTime}.validate()
+	return TimeWindow{Since: p.Since, StartTime: p.StartTime, EndTime: p.EndTime}.Validate()
 }
 
 // volume_series 的上限：最多几个 PVC、几格（7 天按 5 分钟是 2016 格）

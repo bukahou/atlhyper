@@ -108,7 +108,7 @@ type fakeNodeHistory struct {
 	takes   time.Duration
 }
 
-func (f *fakeNodeHistory) GetNodeMetricsHistory(_ context.Context, name string, since time.Duration) (map[string][]metrics.Point, error) {
+func (f *fakeNodeHistory) GetNodeMetricsHistory(_ context.Context, name string, from, to time.Time) (map[string][]metrics.Point, error) {
 	f.calls = append(f.calls, name)
 	time.Sleep(f.takes)
 	if name == "node-2" {
@@ -121,7 +121,7 @@ func (f *fakeNodeHistory) GetNodeMetricsHistory(_ context.Context, name string, 
 		if slices.Contains(f.without, key) {
 			continue
 		}
-		for i := int(since/time.Minute) - 1; i >= 0; i-- {
+		for i := int(to.Sub(from)/time.Minute) - 1; i >= 0; i-- {
 			if f.gap == 0 || i != f.gap || key == "cpu" {
 				out[key] = append(out[key], metrics.Point{Timestamp: f.at.Truncate(time.Minute).Add(-time.Duration(i) * time.Minute), Value: v})
 			}

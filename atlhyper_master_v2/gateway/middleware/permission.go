@@ -29,6 +29,7 @@ const (
 	PermGitHubStatusRead Permission = "github.status.read" // GitHub 连接状态
 	PermAIChat           Permission = "ai.chat"            // AI 对话（有 LLM 成本）
 	PermProfilesRead     Permission = "profiles.read"      // 剖析结果（调用栈里的函数名与代码结构）
+	PermProgramsRead     Permission = "programs.read"      // 节点与机器上每个程序用了多少（程序、脚本、服务的名字）
 	PermCodeRead         Permission = "code.read"          // 代码改动：发布带进来的提交（提交说明与作者）
 	// PermCapacityRefresh 容量页手动重算一项预测：经 Agent 查 ClickHouse、改写算好的结果，不改集群（不记审计）
 	PermCapacityRefresh Permission = "capacity.refresh"
@@ -66,7 +67,7 @@ var levelGrants = map[int][]Permission{
 	},
 	RoleViewer: {
 		PermWorkloadEnvRead, PermLogsRead, PermTracesRead, PermCommandsRead,
-		PermGitHubStatusRead, PermAIChat, PermProfilesRead, PermCodeRead, PermCapacityRefresh,
+		PermGitHubStatusRead, PermAIChat, PermProfilesRead, PermProgramsRead, PermCodeRead, PermCapacityRefresh,
 		PermAIConversationDelete,
 	},
 	RoleOperator: {

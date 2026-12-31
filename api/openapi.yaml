@@ -455,10 +455,9 @@ paths:
       summary: 一台机器的指标历史，与节点的同一个样子
       x-permission: metrics.read
       parameters:
-      - name: hours
-        in: query
-        schema:
-          type: integer
+      - {name: hours, in: query, description: 看最近几小时，不给 = 24；写了 start 与 end 时不看它, schema: {type: integer, minimum: 1}}
+      - {name: start, in: query, description: 与 end 一起给，RFC 3339；最多 8 天, schema: {type: string, format: date-time}}
+      - {name: end, in: query, schema: {type: string, format: date-time}}
       responses:
         '200':
           description: 成功
@@ -466,6 +465,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NMNodeMetricsHistoryResponse'
+        '400':
+          description: 起止写得不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这台机器
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Station 没有答上来
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/machines/{id}/programs:
+    parameters:
+    - $ref: '#/components/parameters/MachineId'
+    get:
+      operationId: getMachinePrograms
+      summary: 一台机器上谁在用 CPU、内存、读写：各取用得最多的几个，按时间分格
+      x-permission: programs.read
+      parameters:
+      - {name: hours, in: query, description: 看最近几小时，不给 = 1；写了 start 与 end 时不看它, schema: {type: integer, minimum: 1}}
+      - {name: start, in: query, description: 与 end 一起给，RFC 3339；最多 8 天, schema: {type: string, format: date-time}}
+      - {name: end, in: query, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: 成功；说不出时 state 写明为什么
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachinePrograms'
         '404':
           description: 没有这台机器
           content:
@@ -7147,6 +7182,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/node-metrics/{name}/programs:
+    get:
+      operationId: getNodePrograms
+      summary: 一个节点上谁在用，与外面的机器同一个样子；Pod 只给合起来的一行
+      x-permission: programs.read
+      parameters:
+      - {name: name, in: path, required: true, schema: {type: string}}
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: hours, in: query, description: 看最近几小时，不给 = 1；写了 start 与 end 时不看它, schema: {type: integer, minimum: 1}}
+      - {name: start, in: query, description: 与 end 一起给，RFC 3339；最多 8 天, schema: {type: string, format: date-time}}
+      - {name: end, in: query, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: 成功；说不出时 state 写明为什么
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachinePrograms'
+        '502':
+          description: Station 没有答上来
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/node-metrics/{name}/history:
     get:
       operationId: getNodeMetricsHistory
@@ -7155,7 +7214,9 @@ paths:
       parameters:
       - {name: name, in: path, required: true, schema: {type: string}}
       - $ref: '#/components/parameters/ClusterId'
-      - {name: hours, in: query, description: 不给 = 24, schema: {type: integer, minimum: 1}}
+      - {name: hours, in: query, description: 不给 = 24；写了 start 与 end 时不看它, schema: {type: integer, minimum: 1}}
+      - {name: start, in: query, description: 与 end 一起给，RFC 3339；最多 8 天, schema: {type: string, format: date-time}}
+      - {name: end, in: query, schema: {type: string, format: date-time}}
       responses:
         '200':
           description: 成功
@@ -13265,6 +13326,74 @@ components:
         problem: { type: string, description: 最要紧的那一样，与 MiddlewareFinding 的 code 同一套；不记得为空串 }
         startedAt: { type: string, format: date-time }
         resolvedAt: { type: string, format: date-time, nullable: true, description: 还没好为 null }
+    ProgramResource:
+      type: string
+      description: 哪一样；disk 是读与写合起来
+      enum: [cpu, memory, disk, read, write]
+    MachinePrograms:
+      type: object
+      description: 一台节点或机器一段时间里每个程序用了多少
+      additionalProperties: false
+      required: [state, start, end, lists, notCounted]
+      properties:
+        state:
+          type: string
+          description: ok；agent_old 这台的 Agent 更新之后才有；station_old 这个环境的 Station 更新之后才有；not_on_mac Mac 上还没有；no_data 这段时间这台什么都没有报
+          enum: [ok, agent_old, station_old, not_on_mac, no_data]
+        start: {type: string, format: date-time}
+        end: {type: string, format: date-time}
+        lists:
+          type: array
+          items: {$ref: '#/components/schemas/ProgramList'}
+        notCounted:
+          type: array
+          description: 这台机器的系统没有按程序记的那几样（老系统的读写）
+          items: {$ref: '#/components/schemas/ProgramResource'}
+    ProgramList:
+      type: object
+      additionalProperties: false
+      required: [resource, stepSeconds, times, total, rows, order]
+      properties:
+        resource: {$ref: '#/components/schemas/ProgramResource'}
+        stepSeconds: {type: integer}
+        times:
+          type: array
+          description: 有数的各格开始的时刻；total、rows 的 points、order 与它一一对应
+          items: {type: string, format: date-time}
+        total:
+          type: array
+          description: 各格整台一共。cpu 是占整台机器的百分之几，memory 是字节，其余是字节每秒
+          items: {type: number}
+        rows:
+          type: array
+          description: 整段里平均用得最多的在前，「其他」一直在最后；各行同一格加起来就是 total
+          items: {$ref: '#/components/schemas/ProgramRow'}
+        order:
+          type: array
+          description: 每一格里谁用得多：rows 的下标，多的在前，「其他」在最后；那一格没有用的不在里面
+          items: {type: array, items: {type: integer}}
+    ProgramRow:
+      type: object
+      additionalProperties: false
+      required: [kind, name, inside, color, value, peak, share, points]
+      properties:
+        kind:
+          type: string
+          description: service 服务；timer 定时器起的；session 登录之后跑的；container 不归 K8s 管的容器；pods 所有的 Pod 合起来；other 没有列出来的合起来
+          enum: [service, timer, session, container, pods, other]
+        name:
+          type: string
+          description: 程序、脚本、服务或容器的名字；pods、other，与会话里认不出是哪个程序的为空
+        inside:
+          type: string
+          description: 在哪个服务里跑的；name 就是服务自己时为空
+        color: {type: integer, minimum: 0, maximum: 7, description: '是谁的颜色，同一个程序在几张排行里一样；0 是「其他」'}
+        value: {type: number, description: 整段的平均}
+        peak: {type: number, description: 最高的一格}
+        share: {type: number, description: 占用掉的全部的百分之几（整段）}
+        points:
+          type: array
+          items: {type: number}
     MiddlewareHistory:
       type: object
       additionalProperties: false
@@ -13769,7 +13898,7 @@ components:
     Permission:
       type: string
       description: 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
-      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, code.read, capacity.refresh, ai.conversation.delete, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, incident.manage, genai.content.read, secret.content.read, user.manage, mail.manage, ai.settings.write, github.manage, clusters.manage]
+      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, programs.read, code.read, capacity.refresh, ai.conversation.delete, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, incident.manage, genai.content.read, secret.content.read, user.manage, mail.manage, ai.settings.write, github.manage, clusters.manage]
       # 每个权限最低要几级（与 middleware/permission.go 的权限表一致，测试核对）：浏览器测试的假后端按它裁剪
       x-min-levels:
         cluster.read: 0
@@ -13786,6 +13915,7 @@ components:
         github.status.read: 1
         ai.chat: 1
         profiles.read: 1
+        programs.read: 1
         code.read: 1
         capacity.refresh: 1
         ai.conversation.delete: 1
@@ -24500,7 +24630,7 @@ components:
     AIDataLabel:
       type: string
       description: 一种工具用法读的是哪类数据（与 ai/toolkit 的稳定键一致，测试核对）；形状类数据为空串
-      enum: ['', container_logs, configmap_data, logs, traces, workload_object, code, credential_file]
+      enum: ['', container_logs, configmap_data, logs, traces, workload_object, code, credential_file, programs]
     AIProviderUpdateRequest:
       type: object
       additionalProperties: false

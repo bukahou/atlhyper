@@ -29,6 +29,8 @@ var (
 // perNode 说的确实是每台节点上那个 Agent 的（或是不给人看的名字）：哪个文件的哪一句、说的是谁。
 // 新写一句带「Agent」的先想清楚说的是谁
 var perNode = map[string]string{
+	`atlhyper_master_v2/aiops/enricher/resource_programs.go: 这台的 Agent 还不会报，要更新`: "节点上的那个",
+	`atlhyper_master_v2/ai/tools/programs.go: state 不是 ok 时说不出是谁，⛔ 不当成没有程序在用：agent_old 是这台的 Agent 要更新，not_on_mac 是 Mac 上还没有，no_data 是这段时间什么都没有报。notCounted 是这台的系统不按程序记的几样。`:                                                                                                                                          "节点上或外面的机器上的那个",
 	`atlhyper_master_v2/wording/node_agent.go: 监控断了 {time}：这台的 CPU、内存、磁盘和上面的容器日志现在看不到，坏了也不会提醒。上面的应用照常，请求、链路照常看得到。先看这台上 Agent 的 Pod`:                                                                                                                                                                                  "每台节点上的那个",
 	`atlhyper_master_v2/wording/node_agent.go: 断了 {time}：每一台的 CPU、内存、磁盘和容器日志现在都看不到，坏了也不会提醒。应用照常，请求、链路照常看得到。多半是 Agent 连不到 Station：先看 Agent 的 Pod 日志`:                                                                                                                                                                  "每台节点上的那个",
 	`atlhyper_master_v2/wording/node_agent.go: 監視が途絶えてから {time}：このノードの CPU・メモリ・ディスクとコンテナログが見えず、悪化しても通知されません。上のアプリには影響がなく、リクエストとトレースは通常どおり見られます。まずこのノードの Agent の Pod を確認してください`:                                                                                                                                       "每台节点上的那个",

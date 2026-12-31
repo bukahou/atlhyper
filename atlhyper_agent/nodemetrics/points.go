@@ -43,14 +43,7 @@ type writer struct {
 func (w writer) write(families []*dto.MetricFamily, original map[string]string, at time.Time) pmetric.Metrics {
 	out := pmetric.NewMetrics()
 	resource := out.ResourceMetrics().AppendEmpty()
-	attrs := resource.Resource().Attributes()
-	attrs.PutStr("service.name", w.job)
-	if w.nodeName != "" { // 外面的机器在资源上写的，Station 一样都不留
-		attrs.PutStr("server.address", w.nodeName)
-		attrs.PutStr("service.instance.id", w.nodeName)
-		attrs.PutStr("server.port", "") // 机器名里没有端口
-		attrs.PutStr("url.scheme", "http")
-	}
+	w.resource(resource.Resource().Attributes())
 	group := resource.ScopeMetrics().AppendEmpty()
 	group.Scope().SetName(scope)
 	group.Scope().SetVersion(w.version)
@@ -86,6 +79,17 @@ func (w writer) write(families []*dto.MetricFamily, original map[string]string, 
 		points.MoveAndAppendTo(sum.DataPoints())
 	}
 	return out
+}
+
+// resource 写明是谁送的、哪台节点
+func (w writer) resource(attrs pcommon.Map) {
+	attrs.PutStr("service.name", w.job)
+	if w.nodeName != "" { // 外面的机器在资源上写的，Station 一样都不留
+		attrs.PutStr("server.address", w.nodeName)
+		attrs.PutStr("service.instance.id", w.nodeName)
+		attrs.PutStr("server.port", "") // 机器名里没有端口
+		attrs.PutStr("url.scheme", "http")
+	}
 }
 
 // stampOf 抓取的时刻只精确到毫秒

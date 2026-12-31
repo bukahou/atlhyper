@@ -226,7 +226,9 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 	case command.MetricsGetSeries:
 		return s.metricsQueryRepo.GetNodeMetricsSeries(ctx, p.NodeName, p.Metric, p.SinceOr(30*time.Minute))
 	case command.MetricsGetHistory:
-		return s.metricsQueryRepo.GetNodeMetricsHistory(ctx, p.NodeName, p.SinceOr(24*time.Hour))
+		return s.nodeHistory(ctx, p)
+	case command.MetricsProgramUsage:
+		return s.programUsage(ctx, p)
 	case command.MetricsNodeDiskFullest:
 		return s.metricsQueryRepo.GetNodeDiskFullestHistory(ctx, p.NodeName, p.SinceOr(24*time.Hour))
 	case command.MetricsSummary:

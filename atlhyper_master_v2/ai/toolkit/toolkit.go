@@ -39,6 +39,7 @@ const (
 	PermSLORead         = "slo.read"          // SLO
 	PermCodeRead        = "code.read"         // 已授权仓库的代码、提交
 	PermMetricsRead     = "metrics.read"      // 节点指标、容量预测
+	PermProgramsRead    = "programs.read"     // 机器上每个程序用了多少
 	PermAPMSummaryRead  = "apm.summary.read"  // APM 聚合：服务、错误分组的形状
 	PermCommandsRead    = "commands.read"     // 方案（谁批准、改了什么、结果）
 )

@@ -66,10 +66,16 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 	}
 
 	// 解析时间范围
-	minutes := windowHoursParamMinutes(r, "hours", 24)
-	end := time.Now()
-	start := end.Add(-time.Duration(minutes) * time.Minute)
-	res := model.NodeMetricsHistoryResponse{NodeName: nodeName, Start: start, End: end, NICDrops: nicDropMarks(r.Context(), h.changes, clusterID, nodeName, start, end)}
+	span, ok := requestedSpan(w, r, 24)
+	if !ok {
+		return
+	}
+	res := model.NodeMetricsHistoryResponse{NodeName: nodeName, Start: span.start, End: span.end, NICDrops: nicDropMarks(r.Context(), h.changes, clusterID, nodeName, span.start, span.end)}
+	if span.fixed { // 前两层只有最近一小时
+		h.getHistoryFromCH(w, r, clusterID, res, span)
+		return
+	}
+	minutes := span.minutes()
 
 	// 层 1: Ring Buffer（≤15min）— 10s 精度
 	if minutes <= 15 {
@@ -100,18 +106,19 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 	}
 
 	// 层 3: Command → Agent → ClickHouse（>60min）
-	h.getHistoryFromCH(w, r, clusterID, res, minutes)
+	h.getHistoryFromCH(w, r, clusterID, res, span)
 }
 
 // getHistoryFromCH 通过 Command 管道从 ClickHouse 获取历史数据；res 是已填好的其余各项
-func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Request, clusterID string, res model.NodeMetricsHistoryResponse, minutes int) {
+func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Request, clusterID string, res model.NodeMetricsHistoryResponse, span chartSpan) {
+	window := span.window()
 	params := command.QueryMetricsParams{
 		SubAction: command.MetricsGetHistory,
 		NodeName:  res.NodeName,
-		Since:     (time.Duration(minutes) * time.Minute).String(),
+		Since:     window.Since, StartTime: window.StartTime, EndTime: window.EndTime,
 	}
 
-	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryMetrics, params, cacheTTLForMinutes(minutes))
+	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryMetrics, params, cacheTTLForMinutes(span.minutes()))
 	if err != nil {
 		writeQueryError(w, err)
 		return
@@ -121,6 +128,7 @@ func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Req
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的历史数据无法解析")
 		return
 	}
+	span.within(res.Data)
 
 	handler.WriteJSON(w, http.StatusOK, res)
 }

@@ -24,6 +24,9 @@ import (
 // receiverType 与 collectorconfig 生成的配置里写的一样
 var receiverType = component.MustNewType("node_metrics")
 
+// programsType 同一个接收器里读每个程序用量的那一半，出错时写在日志里的名字
+var programsType = component.MustNewType("program_usage")
+
 // Config 接收器的设置，由 atlhyper_station/collectorconfig 生成
 type Config struct {
 	scraperhelper.ControllerConfig `mapstructure:",squash"`
@@ -73,7 +76,15 @@ func newReceiver(_ context.Context, set receiver.Settings, cfg component.Config,
 	if err != nil {
 		return nil, err
 	}
-	return scraperhelper.NewMetricsController(&c.ControllerConfig, set, next, scraperhelper.AddMetricsScraper(receiverType, scrape))
+	scrapers := []scraperhelper.ControllerOption{scraperhelper.AddMetricsScraper(receiverType, scrape)}
+	if usage := newProgramUsage(c, node.writer, node.log); usage != nil {
+		programs, err := scraper.NewMetrics(usage.scrape, scraper.WithStart(usage.start))
+		if err != nil {
+			return nil, err
+		}
+		scrapers = append(scrapers, scraperhelper.AddMetricsScraper(programsType, programs))
+	}
+	return scraperhelper.NewMetricsController(&c.ControllerConfig, set, next, scrapers...)
 }
 
 func (c *Config) writer(version string) writer {

@@ -1,0 +1,28 @@
+/** 节点与机器页的「谁在用」 */
+export const whoUsesZh = {
+  title: "谁在用",
+  now: "现在",
+  average: "这段时间平均",
+  last: "最后收到的，{time}",
+  then: "{time} 那一刻",
+  nothingThen: "{time} 那一刻没有数",
+  backNow: "看现在",
+  backAverage: "看平均",
+  most: { cpu: "CPU 用得最多", memory: "内存用得最多", disk: "磁盘读写最多" },
+  each: { cpu: "每个程序的 CPU", memory: "每个程序的内存", disk: "每个程序的磁盘读写", read: "每个程序的磁盘读", write: "每个程序的磁盘写" },
+  shows: { cpu: "CPU", memory: "内存", disk: "磁盘" },
+  parts: { label: "看哪一样", disk: "读写", read: "读", write: "写" },
+  hint: "指着图上哪一刻，上面就是那一刻的排行；点一下停在那里。",
+  named: { pods: "所有的 Pod", other: "其他", session: "登录后跑的其他程序" },
+  kinds: { service: "服务", timer: "定时任务", session: "登录后跑的", container: "容器" },
+  inside: "在 {unit} 里",
+  notCounted: { cpu: "这台的系统没有按程序记 CPU。", memory: "这台的系统没有按程序记内存。", disk: "这台的系统没有按程序记读写。" },
+  update: "去更新",
+  states: {
+    agent_old: "这台机器上的 Agent 还是旧的，更新之后才看得到每个程序用了多少。",
+    agent_old_node: "这个节点上的 Agent 还是旧的，把这个环境的安装包升级之后才看得到每个程序用了多少。",
+    station_old: "这个环境的 Station 还是旧的，把安装包升级之后才看得到每个程序用了多少。",
+    not_on_mac: "Mac 上还看不到每个程序用了多少。",
+    no_data: "这段时间这台什么都没有报。",
+  },
+};

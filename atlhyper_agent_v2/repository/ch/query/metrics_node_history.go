@@ -18,6 +18,21 @@ import (
 // nodeSeries 一条查询带出来的几条曲线：键 → 各点
 type nodeSeries = map[string][]metrics.Point
 
+// nodeSpan 一台机器的一段时间
+type nodeSpan struct {
+	host     string
+	from, to time.Time
+}
+
+// inNodeSpan 只看这台、这一段；参数是 nodeSpan.args 给的头三个
+const inNodeSpan = "ResourceAttributes['net.host.name'] = ? AND TimeUnix >= ? AND TimeUnix < ?"
+
+// args inNodeSpan 的参数，后面接这条查询自己的
+func (s nodeSpan) args(more ...any) []any { return append([]any{s.host, s.from, s.to}, more...) }
+
+// stepSec 每格多长
+func (s nodeSpan) stepSec() int { return historyIntervalSec(s.to.Sub(s.from)) }
+
 // one 只有一条曲线的查询
 func one(key string, points []metrics.Point, err error) (nodeSeries, error) {
 	return nodeSeries{key: points}, err
@@ -32,37 +47,36 @@ func one(key string, points []metrics.Point, err error) (nodeSeries, error) {
 //   - ≤24h → 5min  (最多 288 点)
 //   - >24h → 15min
 //
+// 看 from 到 to 这一段（不含 to）。
 // 全部查询失败时返回错误（调用方据此显示「加载失败」而不是「暂无数据」）；
 // 部分失败时返回其余指标并记告警。
-func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error) {
-	hostID := r.resolveHostID(ctx, nodeName)
-	sec := sinceSeconds(since)
-	intervalSec := historyIntervalSec(since)
+func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName string, from, to time.Time) (map[string][]metrics.Point, error) {
+	span := nodeSpan{host: r.resolveHostID(ctx, nodeName), from: from, to: to}
 
 	historyQueries := []struct {
 		name string
 		keys []string
 		run  func() (nodeSeries, error)
 	}{
-		{"cpu", []string{"cpu", "cpuUser", "cpuSystem", "cpuIOWait", "cpuOther"}, func() (nodeSeries, error) { return r.queryCPUHistory(ctx, hostID, sec, intervalSec) }},
+		{"cpu", []string{"cpu", "cpuUser", "cpuSystem", "cpuIOWait", "cpuOther"}, func() (nodeSeries, error) { return r.queryCPUHistory(ctx, span) }},
 		{"memory", []string{"memory"}, func() (nodeSeries, error) {
-			points, err := r.queryMemoryHistory(ctx, hostID, sec, intervalSec)
+			points, err := r.queryMemoryHistory(ctx, span)
 			return one("memory", points, err)
 		}},
 		{"disk", []string{"disk"}, func() (nodeSeries, error) {
-			points, err := r.queryDiskHistory(ctx, hostID, sec, intervalSec)
+			points, err := r.queryDiskHistory(ctx, span)
 			return one("disk", points, err)
 		}},
 		{"temp", []string{"temp", "tempMax"}, func() (nodeSeries, error) {
-			avg, peak, err := r.queryTempSeries(ctx, hostID, sec, intervalSec)
+			avg, peak, err := r.queryTempSeries(ctx, span)
 			return nodeSeries{"temp": avg, "tempMax": peak}, err
 		}},
 		{"memPressure", []string{"memPressure"}, func() (nodeSeries, error) {
-			points, err := r.queryMemPressureHistory(ctx, hostID, sec, intervalSec)
+			points, err := r.queryMemPressureHistory(ctx, span)
 			return one("memPressure", points, err)
 		}},
-		{"diskIO", []string{"diskIO", "diskRead", "diskWrite"}, func() (nodeSeries, error) { return r.queryDiskIOHistory(ctx, hostID, sec, intervalSec) }},
-		{"network", []string{"network", "netRx", "netTx"}, func() (nodeSeries, error) { return r.queryNetworkHistory(ctx, hostID, sec, intervalSec) }},
+		{"diskIO", []string{"diskIO", "diskRead", "diskWrite"}, func() (nodeSeries, error) { return r.queryDiskIOHistory(ctx, span) }},
+		{"network", []string{"network", "netRx", "netTx"}, func() (nodeSeries, error) { return r.queryNetworkHistory(ctx, span) }},
 	}
 
 	type outcome struct {
@@ -106,14 +120,14 @@ func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName 
 	}
 	if len(failed) > 0 {
 		sort.Strings(failed)
-		logger.Warn("节点历史查询部分失败，这几项曲线为空", "node", nodeName, "hostID", hostID,
+		logger.Warn("节点历史查询部分失败，这几项曲线为空", "node", nodeName, "hostID", span.host,
 			"失败", strings.Join(failed, ","), "err", errors.Join(errs...))
 	}
 	return result, nil
 }
 
 // cpuHistoryQuery 每格 CPU 用了多少、分别用在哪（counter 按 mode 取差，占全部 mode 的比例）；用了多少 = 1 − 空闲
-func cpuHistoryQuery(intervalSec int, sinceSec int64) string {
+func cpuHistoryQuery(intervalSec int) string {
 	return fmt.Sprintf(`
 		SELECT ts,
 		       1 - sumIf(delta, mode = 'idle') / sum(delta) AS used_pct,
@@ -126,21 +140,20 @@ func cpuHistoryQuery(intervalSec int, sinceSec int64) string {
 			       max(Value) - min(Value) AS delta
 			FROM otel_metrics_sum
 			WHERE MetricName = 'node_cpu_seconds_total'
-			  AND ResourceAttributes['net.host.name'] = ?
-			  AND TimeUnix >= now() - INTERVAL %d SECOND
+			  AND `+inNodeSpan+`
 			GROUP BY mode, Attributes['cpu'], ts
 			HAVING delta > 0
 		)
 		GROUP BY ts
 		HAVING sum(delta) > 0
 		ORDER BY ts
-	`, intervalSec, sinceSec)
+	`, intervalSec)
 }
 
 // queryCPUHistory CPU 使用率历史，连同用在哪（百分比）
-func (r *metricsRepository) queryCPUHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) (nodeSeries, error) {
-	split, err := r.scanHistoryColumns(ctx, "queryCPUHistory", cpuHistoryQuery(intervalSec, sinceSec), []string{"cpu", "cpuUser", "cpuSystem", "cpuIOWait"},
-		func(v float64) float64 { return roundTo(clamp(v*100, 0, 100), 2) }, ip)
+func (r *metricsRepository) queryCPUHistory(ctx context.Context, span nodeSpan) (nodeSeries, error) {
+	split, err := r.scanHistoryColumns(ctx, "queryCPUHistory", cpuHistoryQuery(span.stepSec()), []string{"cpu", "cpuUser", "cpuSystem", "cpuIOWait"},
+		func(v float64) float64 { return roundTo(clamp(v*100, 0, 100), 2) }, span.args()...)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +168,7 @@ func (r *metricsRepository) queryCPUHistory(ctx context.Context, ip string, sinc
 // queryMemoryHistory 查询内存使用率历史
 //
 // Gauge 类型: usage = (1 - available / total) * 100
-func (r *metricsRepository) queryMemoryHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) ([]metrics.Point, error) {
+func (r *metricsRepository) queryMemoryHistory(ctx context.Context, span nodeSpan) ([]metrics.Point, error) {
 	skips := newScanSkips("queryMemoryHistory")
 	defer skips.report()
 	query := fmt.Sprintf(`
@@ -164,14 +177,13 @@ func (r *metricsRepository) queryMemoryHistory(ctx context.Context, ip string, s
 		            avgIf(Value, MetricName = 'node_memory_MemTotal_bytes')) * 100 AS mem_pct
 		FROM otel_metrics_gauge
 		WHERE MetricName IN ('node_memory_MemTotal_bytes', 'node_memory_MemAvailable_bytes')
-		  AND ResourceAttributes['net.host.name'] = ?
-		  AND TimeUnix >= now() - INTERVAL %d SECOND
+		  AND `+inNodeSpan+`
 		GROUP BY ts
 		HAVING avgIf(Value, MetricName = 'node_memory_MemTotal_bytes') > 0
 		ORDER BY ts
-	`, intervalSec, sinceSec)
+	`, span.stepSec())
 
-	rows, err := r.client.Query(ctx, query, ip)
+	rows, err := r.client.Query(ctx, query, span.args()...)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +208,7 @@ func (r *metricsRepository) queryMemoryHistory(ctx context.Context, ip string, s
 // queryDiskHistory 查询磁盘使用率历史（根分区 /）
 //
 // Gauge 类型: usage = (1 - avail / total) * 100
-func (r *metricsRepository) queryDiskHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) ([]metrics.Point, error) {
+func (r *metricsRepository) queryDiskHistory(ctx context.Context, span nodeSpan) ([]metrics.Point, error) {
 	skips := newScanSkips("queryDiskHistory")
 	defer skips.report()
 	query := fmt.Sprintf(`
@@ -205,15 +217,14 @@ func (r *metricsRepository) queryDiskHistory(ctx context.Context, ip string, sin
 		            avgIf(Value, MetricName = 'node_filesystem_size_bytes')) * 100 AS disk_pct
 		FROM otel_metrics_gauge
 		WHERE MetricName IN ('node_filesystem_size_bytes', 'node_filesystem_avail_bytes')
-		  AND ResourceAttributes['net.host.name'] = ?
+		  AND `+inNodeSpan+`
 		  AND Attributes['mountpoint'] = '/'
-		  AND TimeUnix >= now() - INTERVAL %d SECOND
 		GROUP BY ts
 		HAVING avgIf(Value, MetricName = 'node_filesystem_size_bytes') > 0
 		ORDER BY ts
-	`, intervalSec, sinceSec)
+	`, span.stepSec())
 
-	rows, err := r.client.Query(ctx, query, ip)
+	rows, err := r.client.Query(ctx, query, span.args()...)
 	if err != nil {
 		return nil, err
 	}

@@ -32,6 +32,7 @@ export const askEn: typeof askZh = {
       workload_object: "the raw resource object",
       code: "code and commits",
       credential_file: "credential files (.env, private keys, tfvars and so on)",
+      programs: "names and usage of programs on machines",
     },
   },
   createFailed: "Couldn’t start this question. Try again later.",

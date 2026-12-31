@@ -13,6 +13,7 @@ export const infraKeys = {
   machines: (clusterId: string) => ["infra", "machines", { clusterId }] as const,
   counts: (clusterId: string) => ["infra", "resource-counts", { clusterId }] as const,
   node: (clusterId: string, nodeName: string) => ["infra", "node", { clusterId, nodeName }] as const,
+  nodePrograms: (clusterId: string, nodeName: string, span: object) => ["infra", "node-programs", { clusterId, nodeName, ...span }] as const,
   nodePods: (clusterId: string, nodeName: string, sort: string) => ["infra", "node-pods", { clusterId, nodeName, sort }] as const,
 };
 
@@ -28,7 +29,8 @@ export const machineKeys = {
   all: ["machines"] as const,
   list: (clusterId: string) => ["machines", "list", { clusterId }] as const,
   detail: (id: string) => ["machines", "detail", id] as const,
-  history: (id: string, hours: number) => ["machines", "history", { id, hours }] as const,
+  programs: (id: string, span: object) => ["machines", "programs", { id, ...span }] as const,
+  history: (id: string, span: object) => ["machines", "history", { id, ...span }] as const,
   logs: (id: string, filter: object) => ["machines", "logs", { id, filter }] as const,
   errorLogs: (id: string) => ["machines", "errorLogs", id] as const,
 };

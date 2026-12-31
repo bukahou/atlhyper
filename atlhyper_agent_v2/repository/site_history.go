@@ -17,5 +17,5 @@ type SiteHistoryRepository interface {
 
 // NodeHistoryRepository 一台节点最近一段的曲线（MetricsQueryRepository 满足）
 type NodeHistoryRepository interface {
-	GetNodeMetricsHistory(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error)
+	GetNodeMetricsHistory(ctx context.Context, nodeName string, from, to time.Time) (map[string][]metrics.Point, error)
 }

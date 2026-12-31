@@ -33,7 +33,7 @@ func historyIntervalSec(since time.Duration) int {
 
 // diskFullestHistoryQuery 每格里各已挂载分区（与实时读数同一批）已用比例的最大值：
 // 先按分区算这一格的平均（同一格里的容量与剩余配对），再取最满的那个
-func diskFullestHistoryQuery(intervalSec int, sinceSec int64) string {
+func diskFullestHistoryQuery(intervalSec int) string {
 	return fmt.Sprintf(`
 		SELECT ts, max(pct) AS fullest
 		FROM (
@@ -46,67 +46,63 @@ func diskFullestHistoryQuery(intervalSec int, sinceSec int64) string {
 			       (1 - avail / total) * 100 AS pct
 			FROM otel_metrics_gauge
 			WHERE MetricName IN ('node_filesystem_size_bytes', 'node_filesystem_avail_bytes')
-			  AND ResourceAttributes['net.host.name'] = ?
-			  AND TimeUnix >= now() - INTERVAL %d SECOND
+			  AND `+inNodeSpan+`
 			  AND `+mountedFilesystemCondition+`
 			GROUP BY ts, mp, dev
 			HAVING total > 0 AND n_avail > 0
 		)
 		GROUP BY ts
 		ORDER BY ts
-		LIMIT %d`, intervalSec, sinceSec, maxNodeHistoryPoints)
+		LIMIT %d`, intervalSec, maxNodeHistoryPoints)
 }
 
 // memPressureHistoryQuery 每桶「有进程在等内存」的时间占比（PSI memory some 的秒数计数器的速率）
-func memPressureHistoryQuery(intervalSec int, sinceSec int64) string {
+func memPressureHistoryQuery(intervalSec int) string {
 	return fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, `+CounterRateExpr+` AS rate
 		FROM otel_metrics_sum
 		WHERE MetricName = 'node_pressure_memory_waiting_seconds_total'
-		  AND ResourceAttributes['net.host.name'] = ?
-		  AND TimeUnix >= now() - INTERVAL %d SECOND
+		  AND `+inNodeSpan+`
 		GROUP BY ts
 		HAVING `+TwoSamples+`
 		ORDER BY ts
-		LIMIT %d`, intervalSec, sinceSec, maxNodeHistoryPoints)
+		LIMIT %d`, intervalSec, maxNodeHistoryPoints)
 }
 
 // diskIOHistoryQuery 每桶一块盘读与写各自的字节速率（device 是整盘的块设备名）
-func diskIOHistoryQuery(intervalSec int, sinceSec int64) string {
+func diskIOHistoryQuery(intervalSec int) string {
 	return fmt.Sprintf(`
 		SELECT ts, sumIf(rate, MetricName = 'node_disk_read_bytes_total') AS read_bps, sumIf(rate, MetricName = 'node_disk_written_bytes_total') AS write_bps
 		FROM (
 			SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, MetricName, `+CounterRateExpr+` AS rate
 			FROM otel_metrics_sum
 			WHERE MetricName IN ('node_disk_read_bytes_total', 'node_disk_written_bytes_total')
-			  AND ResourceAttributes['net.host.name'] = ?
+			  AND `+inNodeSpan+`
 			  AND Attributes['device'] = ?
-			  AND TimeUnix >= now() - INTERVAL %d SECOND
 			GROUP BY ts, MetricName
 			HAVING `+TwoSamples+`
 		)
 		GROUP BY ts
 		ORDER BY ts
-		LIMIT %d`, intervalSec, sinceSec, maxNodeHistoryPoints)
+		LIMIT %d`, intervalSec, maxNodeHistoryPoints)
 }
 
 // networkHistoryQuery 每桶各网卡（不算 lo）收与发各自的字节速率之和；没在用的网卡没有流量，不另判
-func networkHistoryQuery(intervalSec int, sinceSec int64) string {
+func networkHistoryQuery(intervalSec int) string {
 	return fmt.Sprintf(`
 		SELECT ts, sumIf(rate, MetricName = 'node_network_receive_bytes_total') AS rx_bps, sumIf(rate, MetricName = 'node_network_transmit_bytes_total') AS tx_bps
 		FROM (
 			SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, Attributes['device'] AS dev, MetricName, `+CounterRateExpr+` AS rate
 			FROM otel_metrics_sum
 			WHERE MetricName IN ('node_network_receive_bytes_total', 'node_network_transmit_bytes_total')
-			  AND ResourceAttributes['net.host.name'] = ?
+			  AND `+inNodeSpan+`
 			  AND Attributes['device'] != 'lo'
-			  AND TimeUnix >= now() - INTERVAL %d SECOND
 			GROUP BY ts, dev, MetricName
 			HAVING `+TwoSamples+`
 		)
 		GROUP BY ts
 		ORDER BY ts
-		LIMIT %d`, intervalSec, sinceSec, maxNodeHistoryPoints)
+		LIMIT %d`, intervalSec, maxNodeHistoryPoints)
 }
 
 // primaryDiskDeviceQuery 这段时间里挂着的文件系统（挂载点、设备、容量），用来按主磁盘的规则挑一块
@@ -114,8 +110,7 @@ var primaryDiskDeviceQuery = `
 		SELECT Attributes['mountpoint'] AS mp, Attributes['device'] AS dev, max(Value) AS total
 		FROM otel_metrics_gauge
 		WHERE MetricName = 'node_filesystem_size_bytes'
-		  AND ResourceAttributes['net.host.name'] = ?
-		  AND TimeUnix >= now() - INTERVAL %d SECOND
+		  AND ` + inNodeSpan + `
 		  AND ` + mountedFilesystemCondition + `
 		GROUP BY mp, dev
 		LIMIT 200`
@@ -168,15 +163,15 @@ func withTotal(series nodeSeries, total, a, b string) nodeSeries {
 }
 
 // queryMemPressureHistory 内存压力（百分比，与 fillPSI 的 MemSomePct 同一算法）
-func (r *metricsRepository) queryMemPressureHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) ([]metrics.Point, error) {
-	return r.scanHistoryPoints(ctx, "queryMemPressureHistory", memPressureHistoryQuery(intervalSec, sinceSec),
-		func(v float64) float64 { return roundTo(clamp(v*100, 0, 100), 2) }, ip)
+func (r *metricsRepository) queryMemPressureHistory(ctx context.Context, span nodeSpan) ([]metrics.Point, error) {
+	return r.scanHistoryPoints(ctx, "queryMemPressureHistory", memPressureHistoryQuery(span.stepSec()),
+		func(v float64) float64 { return roundTo(clamp(v*100, 0, 100), 2) }, span.args()...)
 }
 
 // queryNetworkHistory 网络（字节 / 秒）：收、发与合计
-func (r *metricsRepository) queryNetworkHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) (nodeSeries, error) {
-	series, err := r.scanHistoryColumns(ctx, "queryNetworkHistory", networkHistoryQuery(intervalSec, sinceSec), []string{"netRx", "netTx"},
-		func(v float64) float64 { return roundTo(v, 2) }, ip)
+func (r *metricsRepository) queryNetworkHistory(ctx context.Context, span nodeSpan) (nodeSeries, error) {
+	series, err := r.scanHistoryColumns(ctx, "queryNetworkHistory", networkHistoryQuery(span.stepSec()), []string{"netRx", "netTx"},
+		func(v float64) float64 { return roundTo(v, 2) }, span.args()...)
 	if err != nil {
 		return nil, err
 	}
@@ -185,8 +180,8 @@ func (r *metricsRepository) queryNetworkHistory(ctx context.Context, ip string, 
 
 // queryDiskIOHistory 主磁盘的读、写与合计（字节 / 秒）：主磁盘按 metrics.NodeMetrics.PrimaryDiskIndex 挑（根分区优先），
 // IO 计数在整盘的块设备上；这段时间里没有挂着的文件系统时为空
-func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) (nodeSeries, error) {
-	rows, err := r.client.Query(ctx, fmt.Sprintf(primaryDiskDeviceQuery, sinceSec), ip)
+func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, span nodeSpan) (nodeSeries, error) {
+	rows, err := r.client.Query(ctx, primaryDiskDeviceQuery, span.args()...)
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +206,7 @@ func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, ip string, s
 	}
 	device := normalizeBlockDevice(primary.Device)
 	if primary.RootAlias() {
-		whole, err := r.wholeDisks(ctx, ip, sinceSec)
+		whole, err := r.wholeDisks(ctx, span)
 		if err != nil {
 			return nil, err
 		}
@@ -219,8 +214,8 @@ func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, ip string, s
 			return nil, nil // 认不出是哪块盘（Master 写明原因）
 		}
 	}
-	series, err := r.scanHistoryColumns(ctx, "queryDiskIOHistory", diskIOHistoryQuery(intervalSec, sinceSec), []string{"diskRead", "diskWrite"},
-		func(v float64) float64 { return roundTo(v, 2) }, ip, device)
+	series, err := r.scanHistoryColumns(ctx, "queryDiskIOHistory", diskIOHistoryQuery(span.stepSec()), []string{"diskRead", "diskWrite"},
+		func(v float64) float64 { return roundTo(v, 2) }, span.args(device)...)
 	if err != nil {
 		return nil, err
 	}
@@ -232,12 +227,11 @@ const wholeDisksQuery = `
 		SELECT DISTINCT Attributes['device'] AS device
 		FROM otel_metrics_sum
 		WHERE MetricName = 'node_disk_written_bytes_total'
-		  AND ResourceAttributes['net.host.name'] = ?
-		  AND TimeUnix >= now() - INTERVAL %d SECOND
+		  AND ` + inNodeSpan + `
 		LIMIT 200`
 
-func (r *metricsRepository) wholeDisks(ctx context.Context, ip string, sinceSec int64) ([]string, error) {
-	rows, err := r.client.Query(ctx, fmt.Sprintf(wholeDisksQuery, sinceSec), ip)
+func (r *metricsRepository) wholeDisks(ctx context.Context, span nodeSpan) ([]string, error) {
+	rows, err := r.client.Query(ctx, wholeDisksQuery, span.args()...)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +252,8 @@ func (r *metricsRepository) wholeDisks(ctx context.Context, ip string, sinceSec 
 // GetNodeDiskFullestHistory 告警条件「磁盘」回放：每格最满的已挂载分区的用量（百分比）。
 // 节点详情的磁盘曲线（get_history 的 disk）是根分区，含义不同，不共用
 func (r *metricsRepository) GetNodeDiskFullestHistory(ctx context.Context, nodeName string, since time.Duration) ([]metrics.Point, error) {
-	hostID := r.resolveHostID(ctx, nodeName)
-	return r.scanHistoryPoints(ctx, "queryDiskFullestHistory", diskFullestHistoryQuery(historyIntervalSec(since), sinceSeconds(since)),
-		func(v float64) float64 { return roundTo(clamp(v, 0, 100), 2) }, hostID)
+	now := time.Now()
+	span := nodeSpan{host: r.resolveHostID(ctx, nodeName), from: now.Add(-since), to: now}
+	return r.scanHistoryPoints(ctx, "queryDiskFullestHistory", diskFullestHistoryQuery(span.stepSec()),
+		func(v float64) float64 { return roundTo(clamp(v, 0, 100), 2) }, span.args()...)
 }

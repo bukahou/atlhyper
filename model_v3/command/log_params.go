@@ -79,5 +79,5 @@ func (p QueryLogsParams) Validate() error {
 	if len(p.Namespace) > maxNamespaceLength {
 		return fmt.Errorf("namespace 不超过 %d 个字符", maxNamespaceLength)
 	}
-	return p.TimeWindow.validate()
+	return p.TimeWindow.Validate()
 }

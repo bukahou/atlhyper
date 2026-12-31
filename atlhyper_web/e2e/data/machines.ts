@@ -1,6 +1,7 @@
 /** 不在 K8s 里的机器：正常的、有要看的、没有声音的、平时会关机的、登记了还没装的 */
 import type { Handlers, Schemas } from "../support/routes";
 import { Failure } from "../support/routes";
+import programs from "./generated/machine-programs.json";
 import { machineCurves, machineGauges, nodes } from "./infra";
 import { ago, DAY, HOUR, MINUTE, NOW } from "./time";
 
@@ -107,13 +108,18 @@ export const machineDetail = (m: Schemas["MachineView"]): Schemas["MachineDetail
   logDrop: m.name === "report-vm" ? { lines: 48210, bytes: 9_800_000, lastAt: ago(4 * MINUTE), bytesPerMinute: 1024 ** 2 } : null,
 });
 
+/** 谁在用：后端的代码算出来的 */
+export const machinePrograms = programs as unknown as Record<"machine" | "node", Schemas["MachinePrograms"]>;
+
 export const machinesData = {
+  "GET /api/v2/node-metrics/{name}/programs": machinePrograms.node,
   "GET /api/v2/machines": machineList(machines),
   "GET /api/v2/machines/{id}": ({ params }) => {
     const found = machines.find((m) => m.id === params.id);
     return found ? machineDetail(found) : new Failure(404, { error: "not found", code: "not_found" });
   },
   "POST /api/v2/machines/{id}/logs/query": ({ body }) => machineLogs((body as Schemas["MachineLogQuery"]).offset ? { logs: logEntries.slice(0, 1), nextOffset: null, points: [], origins: [] } : {}),
+  "GET /api/v2/machines/{id}/programs": machinePrograms.machine,
   "GET /api/v2/machines/{id}/history": ({ params }) => ({
     nodeName: params.id.replace("m-", "machine/"), start: ago(HOUR), end: NOW, nicDrops: [],
     data: machineCurves({ cpu: [12, 4], memory: [38, 1], disk: 61, diskIO: 90000, network: 150000 }),

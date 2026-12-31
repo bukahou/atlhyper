@@ -78,7 +78,7 @@ describe("adminKeys", () => {
 describe("观测信号的键", () => {
   it("每个信号一个域，域的前缀能覆盖该信号的全部查询（手动刷新与写操作后的失效用）", () => {
     expect(metricsKeys.snapshot("c1").slice(0, 1)).toEqual(metricsKeys.all);
-    expect(metricsKeys.nodeHistory("c1", "node-1", 1).slice(0, 1)).toEqual(metricsKeys.all);
+    expect(metricsKeys.nodeHistory("c1", "node-1", { hours: 1 }).slice(0, 1)).toEqual(metricsKeys.all);
     expect(logsKeys.histogram("c1", { since: "1h" }).slice(0, 1)).toEqual(logsKeys.all);
     expect(apmKeys.traceDetail("c1", "t1").slice(0, 1)).toEqual(apmKeys.all);
     expect(sloKeys.domainsForRange("c1", { since: "1h" }).slice(0, 1)).toEqual(sloKeys.all);

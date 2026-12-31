@@ -25,6 +25,10 @@ type fakeNodeHistory struct {
 
 func (f *fakeNodeHistory) RunInto(ctx context.Context, _, action string, q command.QueryParams, ttl time.Duration, out any) error {
 	p, _ := q.(command.QueryMetricsParams)
+	if p.SubAction == command.MetricsProgramUsage {
+		*(out.(*metrics.ProgramUsage)) = metrics.ProgramUsage{Reported: true, Alive: true}
+		return nil
+	}
 	f.mu.Lock()
 	f.asked = append(f.asked, p)
 	f.ttls = append(f.ttls, ttl)

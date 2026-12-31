@@ -119,7 +119,7 @@ func TestGetNodeMetricsHistory_QueriesByHostIDInClickHouse(t *testing.T) {
 		ipMapTTL: time.Minute,
 	}
 
-	if _, err := r.GetNodeMetricsHistory(context.Background(), "node-2", 24*time.Hour); err != nil {
+	if _, err := r.GetNodeMetricsHistory(context.Background(), "node-2", weekStart, weekStart.Add(24*time.Hour)); err != nil {
 		t.Fatalf("GetNodeMetricsHistory: %v", err)
 	}
 
@@ -144,7 +144,7 @@ func TestGetNodeMetricsHistory_IPConvention(t *testing.T) {
 		ipMapTTL: time.Minute,
 	}
 
-	if _, err := r.GetNodeMetricsHistory(context.Background(), "node-2", 6*time.Hour); err != nil {
+	if _, err := r.GetNodeMetricsHistory(context.Background(), "node-2", weekStart, weekStart.Add(6*time.Hour)); err != nil {
 		t.Fatalf("GetNodeMetricsHistory: %v", err)
 	}
 	for _, a := range client.recordedArgs() {
@@ -162,7 +162,7 @@ func TestGetNodeMetricsHistory_AllQueriesFail_ReturnsError(t *testing.T) {
 		ipMapTTL: time.Minute,
 	}
 
-	if _, err := r.GetNodeMetricsHistory(context.Background(), "node-2", 24*time.Hour); err == nil {
+	if _, err := r.GetNodeMetricsHistory(context.Background(), "node-2", weekStart, weekStart.Add(24*time.Hour)); err == nil {
 		t.Fatal("四个指标查询全部失败，却返回了成功（错误被吞掉）")
 	}
 }

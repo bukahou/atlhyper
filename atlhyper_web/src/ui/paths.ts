@@ -82,9 +82,10 @@ export const paths = {
   /** 数据库与缓存；id 是清单里的编号（种类/命名空间/名字，只从链路里看到的是 traces/种类/摘要），三段照着写进地址 */
   middleware: (id?: string) => ui(`/middleware${id ? `/${id.split("/").map(encodeURIComponent).join("/")}` : ""}`),
   infra: () => ui("/infra"),
-  node: (name: string) => ui(`/infra/nodes/${encodeURIComponent(name)}`),
+  /** 节点与机器的详情；from / to：图与「谁在用」只看这一段（不跟顶栏） */
+  node: (name: string, q: PathRange = {}) => withQuery(`/infra/nodes/${encodeURIComponent(name)}`, { from: q.from, to: q.to }),
   /** 一台不在 K8s 里的机器（名字在当前集群里不重） */
-  machine: (name: string) => ui(`/infra/machines/${encodeURIComponent(name)}`),
+  machine: (name: string, q: PathRange = {}) => withQuery(`/infra/machines/${encodeURIComponent(name)}`, { from: q.from, to: q.to }),
   /** K8s 资源清单（18 类，kind 为小写的 K8s 类型） */
   /** open：打开这一个对象的详情抽屉（集群级对象 namespace 为空）；地址里写成 namespace/name，读回用 parseResourceRef */
   resources: (kind: string, open?: { namespace: string; name: string }) =>

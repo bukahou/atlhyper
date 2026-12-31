@@ -40,6 +40,7 @@ export const settingsGroupsEn: Pick<Translations, "roles" | "clusterRegistry" | 
       "clusters.manage": "Cluster registration and Station tokens",
       "incident.manage": "Take and hand off incidents, write postmortems",
       "profiles.read": "See code profile results",
+      "programs.read": "How much each program on a machine uses",
       "code.read": "See the commits a release brought in",
       "capacity.refresh": "Recalculate an item on the Capacity page",
       "genai.content.read": "See prompts and answers of AI apps",

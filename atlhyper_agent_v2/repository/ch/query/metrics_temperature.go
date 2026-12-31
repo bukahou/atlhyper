@@ -95,7 +95,7 @@ func sanitizeTempLimit(v float64) float64 {
 }
 
 // queryTempSeries CPU 温度历史：每格的平均与每格里的最高值（同一条查询）
-func (r *metricsRepository) queryTempSeries(ctx context.Context, ip string, sinceSec int64, intervalSec int) (avg, peak []metrics.Point, err error) {
+func (r *metricsRepository) queryTempSeries(ctx context.Context, span nodeSpan) (avg, peak []metrics.Point, err error) {
 	skips := newScanSkips("queryTempSeries")
 	defer skips.report()
 	// 按 chip 分开取每格的平均值（与其余曲线一样按格平均：CPU 温度几秒内就能冲高十几度，按格取最大值会比节点表的读数一直高一截），
@@ -109,13 +109,12 @@ func (r *metricsRepository) queryTempSeries(ctx context.Context, ip string, sinc
 		       max(Value) AS temp_max
 		FROM otel_metrics_gauge
 		WHERE MetricName = 'node_hwmon_temp_celsius'
-		  AND ResourceAttributes['net.host.name'] = ?
-		  AND TimeUnix >= now() - INTERVAL %d SECOND
+		  AND `+inNodeSpan+`
 		GROUP BY ts, chip
 		ORDER BY ts, chip
-	`, intervalSec, sinceSec)
+	`, span.stepSec())
 
-	rows, err := r.client.Query(ctx, query, ip)
+	rows, err := r.client.Query(ctx, query, span.args()...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -133,7 +132,7 @@ func (r *metricsRepository) queryTempSeries(ctx context.Context, ip string, sinc
 	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
-	avg, peak = cpuTempSeries(temps, r.queryChipNames(ctx, ip))
+	avg, peak = cpuTempSeries(temps, r.queryChipNames(ctx, span.host))
 	return avg, peak, nil
 }
 
