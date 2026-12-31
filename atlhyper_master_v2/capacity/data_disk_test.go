@@ -2,6 +2,7 @@ package capacity
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -155,5 +156,31 @@ func TestDiskOutlook(t *testing.T) {
 	gone, _ := s.Forecasts(context.Background(), "c1")
 	if len(list.Items) != 2 || len(gone.Items) != 1 || gone.Items[0].Mount != "/" {
 		t.Errorf("插着时 %v，拔走后 %v", keysOf(list.Items), keysOf(gone.Items))
+	}
+}
+
+// 一块盘挂了几处、存着的预测对得上不止一项（以前按另一处记过）：每次都取同一项，页面上的「几天满」不来回跳
+func TestDiskOutlook_SameForecastEveryTime(t *testing.T) {
+	s, _ := newTestService(&fakeAgent{daily: &metrics.CapacityDaily{}}, nil)
+	rows := map[string]model.CapacityForecastDetail{}
+	for mount, perDay := range map[string]float64{hdd: 2, "/media/alice/DATA": 1} {
+		item := model.CapacityForecast{Key: "node_data_disk:node-1:" + mount, Kind: model.CapacityKindNodeDataDisk, Mount: mount}
+		item.Subject.Name = "node-1"
+		rows[item.Key] = forecastOf(item, series(10, 50, perDay, 0), today, model.DefaultCapacityParams(), nil)
+	}
+	s.disks.rows = map[string]map[string]model.CapacityForecastDetail{"c1": rows}
+	volumes := nodeWith(mounted("/dev/sda2", "/", tib, 47), mounted("/dev/sdb1", hdd, 8*tib, 60), mounted("/dev/sdb1", "/media/alice/DATA", 8*tib, 60)).OTel.MetricsNodes[0].Volumes()
+	at := slices.IndexFunc(volumes, func(v metrics.DiskVolume) bool { return v.Has(hdd) && v.Has("/media/alice/DATA") })
+	if at < 0 {
+		t.Fatalf("同一块盘挂在两处：%+v", volumes)
+	}
+	first := s.DiskOutlook("c1", "node-1", &volumes[at])
+	if first.Days == nil || *first.Days < 30 { // 键排在前面的是 /media/alice/DATA：每天涨 1、还差 40；另一项每天涨 2，二十来天就满
+		t.Fatalf("应取键排在前面的那一项：%+v", first)
+	}
+	for range 50 {
+		if o := s.DiskOutlook("c1", "node-1", &volumes[at]); *o.Days != *first.Days {
+			t.Fatalf("这一次取了另一项：%v 天，上一次 %v 天", *o.Days, *first.Days)
+		}
 	}
 }
