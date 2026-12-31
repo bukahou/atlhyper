@@ -27,3 +27,28 @@ func TestRootBlockDevice(t *testing.T) {
 		t.Error("认错了 /dev/root")
 	}
 }
+
+// 更长的历史按盘画：存储卷映射出来的编号会换，叠在别的盘上的一层底下那块另有一行，都不当成这台机器自己的盘
+func TestOwnDisk(t *testing.T) {
+	for dev, want := range map[string]bool{
+		"sda": true, "nvme0n1": true, "vda": true, "mmcblk0": true, "md0": true, "disk0": true,
+		"rbd0": false, "rbd12": false, "nbd3": false, "drbd1": false, "dm-0": false, "": false,
+		"sr0": false, "fd0": false, "loop7": false, "ram0": false, "zram0": false,
+	} {
+		if got := OwnDisk(dev); got != want {
+			t.Errorf("OwnDisk(%q) = %v", dev, got)
+		}
+	}
+}
+
+func TestPodVolumeMount(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/": false, "/var/lib/kubelet": false, "/data": false, "/srv/kubelet/pods": false,
+		"/var/lib/kubelet/pods/0000-1/volumes/kubernetes.io~csi/pvc-1/mount": true,
+		"/var/lib/k0s/kubelet/pods/0000-2/volume-subpaths/config/app/0":      true,
+	} {
+		if got := PodVolumeMount(path); got != want {
+			t.Errorf("PodVolumeMount(%q) = %v", path, got)
+		}
+	}
+}

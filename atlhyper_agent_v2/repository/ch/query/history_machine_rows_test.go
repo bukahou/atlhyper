@@ -45,3 +45,24 @@ func TestMachineRowsHour(t *testing.T) {
 		t.Errorf("没有读数的不编：%+v", h)
 	}
 }
+
+// 给 Pod 用的存储卷不是这台机器的盘：挂载点、映射出来的设备都不存；根分区就在那种设备上的（没有自己的盘）照存
+func TestMachineRowsHour_PodVolumes(t *testing.T) {
+	const pod = "/var/lib/kubelet/pods/0000-1/volumes/kubernetes.io~csi/pvc-1/mount"
+	rows := &machineRows{}
+	for _, mount := range []string{"/", pod} {
+		rows.add(machineMount, mount, band(50, 51, 52))
+	}
+	for _, dev := range []string{"sda", "dm-0", "rbd0"} {
+		rows.add(machineWrite, dev, band(1, 2, 3))
+	}
+	h := rows.hour(3600, "node-1", &machineFacts{disks: []metrics.NodeDisk{
+		{MountPoint: "/", Device: "/dev/sda1", TotalBytes: 100}, {MountPoint: pod, Device: "/dev/rbd0", TotalBytes: 5}}})
+	if len(h.Mounts) != 1 || h.Mounts[0].Mount != "/" || len(h.Disks) != 1 || h.Disks[0].Device != "sda" {
+		t.Errorf("分区 %+v，盘 %+v", h.Mounts, h.Disks)
+	}
+	h = rows.hour(3600, "node-2", &machineFacts{disks: []metrics.NodeDisk{{MountPoint: "/", Device: "/dev/rbd0", TotalBytes: 100}}})
+	if len(h.Disks) != 2 || h.Disks[0].Device != "rbd0" || !h.Disks[0].Primary {
+		t.Errorf("根分区所在的那块照存：%+v", h.Disks)
+	}
+}
