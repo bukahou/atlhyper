@@ -744,7 +744,7 @@ func NewMaster() (*Master, error) {
 
 		lostResults: cmdOps,
 
-		retentionJobs: []retentionJob{
+		retentionJobs: append(hourStatsRetention(hourStats), []retentionJob{
 			{name: "已结束（退出、作废、过期）的登录会话", keep: session.EndedRetention, purge: db.AuthSessions.DeleteEndedBefore},
 			{name: "给成员寄的信寄成没有", keep: accountmail.Retention, purge: db.AccountMail.DeleteBefore},
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
@@ -759,9 +759,8 @@ func NewMaster() (*Master, error) {
 			// 对话从最后一次提问算：还在用的对话不会因为建得早被删
 			{name: "AI 对话", keep: cfg.Database.AIConversationRetention, purge: db.AIConversation.DeleteInactiveBefore},
 			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
-			{name: "按小时的统计", keep: hourstats.Keep, purge: hourStats.DeleteBefore},
 			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
 			{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
-		},
+		}...),
 	}, nil
 }

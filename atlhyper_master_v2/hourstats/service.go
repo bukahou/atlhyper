@@ -158,26 +158,6 @@ func (s *Service) save(ctx context.Context, rows []database.HourStatsRow) error 
 	return nil
 }
 
-// DeleteBefore 删掉早于 before 的小时（定期清理用）
-func (s *Service) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
-	n, err := s.repo.DeleteBefore(ctx, before)
-	if err != nil {
-		return 0, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, parts := range s.index {
-		for _, hours := range parts {
-			for h := range hours {
-				if h < before.Unix() {
-					delete(hours, h)
-				}
-			}
-		}
-	}
-	return n, nil
-}
-
 // asker 向哪个集群问哪一组
 type asker struct{ clusterID, group string }
 

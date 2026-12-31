@@ -14,3 +14,11 @@ func newHourStats(db *database.DB, cmds *operations.CommandService, store datahu
 	engine.SetServiceHours(hours)
 	return hours
 }
+
+// hourStatsRetention 存着的统计各留多久
+func hourStatsRetention(hours *hourstats.Service) (jobs []retentionJob) {
+	for _, r := range hours.Retentions() {
+		jobs = append(jobs, retentionJob{name: r.Name, keep: r.Keep, purge: r.Purge})
+	}
+	return jobs
+}

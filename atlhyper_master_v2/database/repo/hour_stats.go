@@ -59,13 +59,20 @@ func queryHourStats[T any](ctx context.Context, db *sql.DB, q string, args []any
 	return out, rows.Err()
 }
 
-func (r *hourStatsRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
-	q, args := r.dialect.DeleteBefore(before)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return 0, err
+func (r *hourStatsRepo) DeleteBefore(ctx context.Context, parts []string, before time.Time) (deleted int64, err error) {
+	for _, part := range parts {
+		q, args := r.dialect.DeleteBefore(part, before)
+		res, err := r.db.ExecContext(ctx, q, args...)
+		if err != nil {
+			return deleted, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return deleted, err
+		}
+		deleted += n
 	}
-	return res.RowsAffected()
+	return deleted, nil
 }
 
 var _ database.HourStatsRepository = (*hourStatsRepo)(nil)

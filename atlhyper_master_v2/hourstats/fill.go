@@ -15,8 +15,6 @@ import (
 )
 
 const (
-	// Keep 存多久（比最长的时间范围多一天）
-	Keep = maxWindow + 24*time.Hour
 	// startDelay 启动后等多久才开始备：先让页面与各处的第一轮跑完
 	startDelay = time.Minute
 	// settleDelay 一个小时过去多久才算定下来：等采集器把最后一批送到

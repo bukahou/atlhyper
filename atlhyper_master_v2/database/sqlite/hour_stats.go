@@ -33,8 +33,8 @@ func (d *hourStatsDialect) Keys() (string, []any) {
 	return `SELECT ` + hourStatsKeyColumns + ` FROM hour_stats`, nil
 }
 
-func (d *hourStatsDialect) DeleteBefore(before time.Time) (string, []any) {
-	return `DELETE FROM hour_stats WHERE hour < ?`, []any{utcStamp(before)}
+func (d *hourStatsDialect) DeleteBefore(part string, before time.Time) (string, []any) {
+	return `DELETE FROM hour_stats WHERE part = ? AND hour < ?`, []any{part, utcStamp(before)}
 }
 
 func (d *hourStatsDialect) ScanRow(row interface{ Scan(...any) error }) (database.HourStatsRow, error) {
