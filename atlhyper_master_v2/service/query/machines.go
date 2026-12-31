@@ -45,6 +45,8 @@ type MachineRegistry interface {
 type MachineDeps struct {
 	Registry  MachineRegistry
 	PublicURL string // 配置里写着的对外地址；没写为空
+	// Disks 各块盘大约哪天满，节点页也用它；nil = 没接，数据盘只看还剩多少
+	Disks DiskForecaster
 }
 
 // MachineQuery 不在 K8s 里的机器（满足 service.QueryMachines）
@@ -56,9 +58,9 @@ type MachineQuery struct {
 	clock     func() time.Time
 }
 
-// NewMachineQuery publicURL 是配置里写着的对外地址，可以为空
-func NewMachineQuery(store datahub.Store, registry MachineRegistry, publicURL string) *MachineQuery {
-	return &MachineQuery{store: store, registry: registry, publicURL: publicURL, clock: time.Now}
+// NewMachineQuery 见 MachineDeps
+func NewMachineQuery(store datahub.Store, deps MachineDeps) *MachineQuery {
+	return &MachineQuery{store: store, registry: deps.Registry, publicURL: deps.PublicURL, disks: deps.Disks, clock: time.Now}
 }
 
 // ListMachines 一个集群下面的机器，按名字排

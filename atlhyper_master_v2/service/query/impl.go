@@ -272,7 +272,6 @@ type QueryServiceDeps struct {
 	LogGaps      LogGapReader                    // 可选，nil = 日志新鲜度不判断流
 	Clocks       ClockReader                     // 可选，nil = 不看集群的时钟差多少
 	Telemetry    TelemetryGapReader              // 可选，nil = 存储还没就绪时说不出最后一条数据在什么时候
-	Disks        DiskForecaster                  // 可选，nil = 说不出各块盘大约哪天满
 	AdminRepos   AdminRepos                      // 必需（管理查询）
 	GitHubRepos  GitHubRepos                     // 必需（GitHub 集成）
 	UserRepo     database.UserRepository         // 必需（用户管理）
@@ -332,8 +331,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
-	q.MachineQuery = NewMachineQuery(deps.Store, deps.Machines.Registry, deps.Machines.PublicURL)
-	q.MachineQuery.disks = deps.Disks
+	q.MachineQuery = NewMachineQuery(deps.Store, deps.Machines)
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo
@@ -375,6 +373,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.startedAt = deps.About.StartedAt
 	q.AIOpsQuery.toolView = deps.AIToolView
 	q.AIOpsQuery.errorNames = deps.ErrorGroupNames
-	q.OTelQuery.logGaps, q.OTelQuery.clocks, q.OTelQuery.telemetry, q.OTelQuery.disks = deps.LogGaps, deps.Clocks, deps.Telemetry, deps.Disks
+	q.OTelQuery.logGaps, q.OTelQuery.clocks, q.OTelQuery.telemetry, q.OTelQuery.disks = deps.LogGaps, deps.Clocks, deps.Telemetry, deps.Machines.Disks
 	return q
 }

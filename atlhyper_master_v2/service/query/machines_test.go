@@ -110,7 +110,7 @@ func TestListMachines_States(t *testing.T) {
 		MetricsNodes: []metrics.NodeMetrics{reading("never", 1, 1, 1)}, // 集群里的节点，名字一样也不能拿来当机器的读数
 		Machines:     []metrics.NodeMetrics{reading("ok", 3, 28, 61), reading("tight", 3, 96, 61), reading("silent", 50, 60, 72)},
 	}}
-	q := NewMachineQuery(&machineStore{snap: snap, status: agentmodel.StatusOnline}, registry, "https://atlhyper.example.com")
+	q := NewMachineQuery(&machineStore{snap: snap, status: agentmodel.StatusOnline}, MachineDeps{Registry: registry, PublicURL: "https://atlhyper.example.com"})
 	q.clock = func() time.Time { return machineNow }
 	list, err := q.ListMachines(context.Background(), "c1")
 	if err != nil {
@@ -142,7 +142,7 @@ func TestListMachines_Intake(t *testing.T) {
 		{"没有装遥测", machineStore{snap: &cluster.ClusterSnapshot{Telemetry: cluster.TelemetryNone}, status: agentmodel.StatusOnline}, model.MachineIntakeNoTelemetry},
 	} {
 		registry := &fakeRegistry{machines: []machines.Machine{{ID: "1", ClusterID: "c1", Name: "ok", LastSeenAt: machineNow}}}
-		list, err := NewMachineQuery(&c.store, registry, "").ListMachines(context.Background(), "c1")
+		list, err := NewMachineQuery(&c.store, MachineDeps{Registry: registry}).ListMachines(context.Background(), "c1")
 		if err != nil || list.Intake != c.want || list.Machines[0].State != model.MachineUnknown || list.Silent != 0 {
 			t.Errorf("%s：%+v %v", c.name, list, err)
 		}

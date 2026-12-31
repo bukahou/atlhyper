@@ -245,23 +245,6 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 	return out, kept, rest
 }
 
-// raise 这一轮多重：照那一项检测的，那样东西自己说得出时按它的。开着的一起只升不降；升了一档 raised 为真，before 是原来的
-func (st *condState) raise(it builtinItem) (before string, raised bool) {
-	now := it.spec.severity
-	if it.item != nil && it.item.now != nil && it.item.now.Severity != "" {
-		now = it.item.now.Severity
-	}
-	if st.phase == phaseIdle || st.severity == "" {
-		st.severity = now
-		return "", false
-	}
-	if before = st.severity; severity.AtLeast(before, now) {
-		return before, false
-	}
-	st.severity = now
-	return before, true
-}
-
 // entryExcused 从外面连着 failures 次打不开，是不是应该的：背后的服务全被人缩到了 0，或按人认下的错误率碰巧也会连着这么多次。
 // 探测结果最多带最近 probe.MaxFailAfter 次，满了的不算碰巧
 func (s *Service) entryExcused(it builtinItem, views *readingViews, failures int) bool {

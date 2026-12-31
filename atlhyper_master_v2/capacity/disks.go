@@ -37,6 +37,30 @@ func diskKind(outside, system bool) string {
 	return model.CapacityKindNodeDataDisk
 }
 
+// fullLine 用到多少算满：节点系统盘按参数（kubelet 默认的驱逐线），其余种类按 100%
+func fullLine(kind string, p model.CapacityParams) float64 {
+	if kind == model.CapacityKindNodeDisk && p.DiskFullPct > 0 {
+		return p.DiskFullPct
+	}
+	return 100
+}
+
+// alertLine 图上的告警线：数据盘是还剩百分之几，其余种类按参数
+func alertLine(kind string, p model.CapacityParams) float64 {
+	if isDataDisk(kind) {
+		return 100 - model.DataDiskWarnLeftPct
+	}
+	return p.AlertPct
+}
+
+// dataDiskTone 与节点页、检测同一个判断；没有事为空
+func dataDiskTone(item model.CapacityForecast) string {
+	if tone := model.ToneOfLevel(model.DataDiskLevel(100-item.NowPct, item.Eta.Days)); tone != model.ToneOK {
+		return string(tone)
+	}
+	return ""
+}
+
 // diskKey 主磁盘一台只有一项，键里没有挂载点；别的带挂载点。known 是已经存着的：同一块盘换了名字
 // （多挂了一处更短的）时接着用原来的键，攒下的历史不断
 func diskKey(known []model.CapacityForecast, kind, host string, v *metrics.DiskVolume) string {

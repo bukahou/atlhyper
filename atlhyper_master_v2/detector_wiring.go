@@ -9,6 +9,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/memoryfill"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
+	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/machines"
@@ -72,6 +74,12 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			DiskWriteCriticalMs: model.DiskWriteCriticalMs, DiskWriteCriticalSeconds: int(model.DiskWriteCriticalFor.Seconds()),
 		},
 	}
+}
+
+// wireDisks 自带检测「盘快满了」由容量的预测判；吊销了的机器的盘不再列、不再判
+func wireDisks(conditions *alertcond.Service, forecasts *capacity.Service, outside *machines.Service) {
+	forecasts.SetMachines(outside)
+	conditions.SetDisks(forecasts)
 }
 
 // newDetectorSwitches 自带检测的开关：启动时读库，读不出来就启动失败
