@@ -240,6 +240,8 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 			return s.capacityQueryRepo.CapacityDaily(ctx, since)
 		}
 		return s.capacityQueryRepo.CapacityUsage(ctx, since)
+	case command.MetricsMiddlewareHistory:
+		return s.middlewareHistory(ctx, p)
 	case command.MetricsGetRuntime:
 		if s.runtimeQueryRepo == nil {
 			return nil, errClickHouseNotConfigured

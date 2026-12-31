@@ -149,7 +149,7 @@ func New() (*Agent, error) {
 				snapshotsvc.WithConformance(conformance), snapshotsvc.WithTelemetryIntake(chquery.NewCollectorIntakeRepository(chClient)))
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
-				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
+				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithMiddlewareHistory(chquery.NewMiddlewareHistoryRepository(chClient)), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
 				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)),
 				commandsvc.WithIngressSeriesQuery(sloQueryRepo),
 				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(chquery.NewMachineLogRepository(chClient)))

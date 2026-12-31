@@ -29,6 +29,8 @@ type QueryMetricsParams struct {
 	StepSeconds int                `json:"step_seconds,omitempty"`
 	// volume_series：哪个 PVC（空 = 命名空间里所有，最多 MaxVolumeSeriesPVCs 个）
 	PVC string `json:"pvc,omitempty"`
+	// middleware_history：命名空间里的哪几个 Pod
+	Pods []string `json:"pods,omitempty"`
 }
 
 // Action 子动作（空按默认）
@@ -61,6 +63,10 @@ func (p QueryMetricsParams) Validate() error {
 	case MetricsGetSeries:
 		if p.NodeName == "" || p.Metric == "" {
 			return fmt.Errorf("%s 须给出 node_name 与 metric", action)
+		}
+	case MetricsMiddlewareHistory:
+		if p.Namespace == "" || len(p.Pods) == 0 {
+			return fmt.Errorf("%s 须给出 namespace 与 pods", action)
 		}
 	case MetricsCapacityDaily, MetricsCapacityUsage:
 		if d, err := ParseSince(p.Since); err == nil && d > MaxCapacitySince {

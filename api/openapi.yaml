@@ -6752,6 +6752,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/middleware/history:
+    get:
+      operationId: getMiddlewareHistory
+      summary: 一套数据库、缓存最近一段时间的曲线
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - { name: id, in: query, required: true, schema: { type: string }, description: 清单里的编号 }
+      - { name: hours, in: query, schema: { type: integer, default: 24 }, description: 回看几小时 }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MiddlewareHistory'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 集群还没有上报数据（no_snapshot），或清单里没有这一套（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Station 没有答成：旧的版本没有这一种查询也是这样
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/overview/machines:
     get:
       operationId: getHomeMachines
@@ -13106,6 +13140,37 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/MiddlewareStorage'
+    MiddlewareHistory:
+      type: object
+      additionalProperties: false
+      required: [id, start, end, curves]
+      properties:
+        id: { type: string }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        curves:
+          type: array
+          description: 整套的在前，再照清单里实例的先后；只从链路里看到的、没有收到过数的为空
+          items:
+            type: object
+            additionalProperties: false
+            required: [pod, role, key, points]
+            properties:
+              pod: { type: string, description: 哪一个实例；说的是整套的为空串 }
+              role: { type: string }
+              key:
+                type: string
+                description: memory 字节；connections 个；commands Redis 每秒几条命令；hitPct 命中率；evicted 每分钟淘汰几个；queries TiDB 每秒几条语句；avgMs 平均耗时；failedPct 失败的占比；storage TiDB 整套用了多少字节
+              points:
+                type: array
+                description: 没有数的那几格没有点；6 小时以内一分钟一格，24 小时以内五分钟，再长十五分钟
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [timestamp, value]
+                  properties:
+                    timestamp: { type: string, format: date-time }
+                    value: { type: number }
     MiddlewareFinding:
       type: object
       additionalProperties: false

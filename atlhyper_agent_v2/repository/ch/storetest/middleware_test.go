@@ -100,3 +100,26 @@ func checkMiddlewareCalls(t *testing.T, client sdk.ClickHouseClient) {
 		t.Errorf("次数与耗时：%+v", c)
 	}
 }
+
+// checkMiddlewareHistory 连接数四次都在；命令数的头一次算不出每秒多少，中间重启过的那一次从 0 接着算
+func checkMiddlewareHistory(t *testing.T, client sdk.ClickHouseClient) {
+	curves, err := query.NewMiddlewareHistoryRepository(client).MiddlewareHistory(context.Background(), namespace, []string{redisPod}, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]float64{}
+	for _, c := range curves {
+		if c.Pod != redisPod {
+			t.Errorf("多出来的 Pod %q", c.Pod)
+		}
+		for _, p := range c.Points {
+			got[c.Key] = append(got[c.Key], p.Value)
+		}
+	}
+	if want := []float64{10, 20, 30, 40}; !slices.Equal(got[middleware.CurveConnections], want) {
+		t.Errorf("连接 %v，要 %v", got[middleware.CurveConnections], want)
+	}
+	if want := []float64{10, 3.33, 5}; !slices.Equal(got[middleware.CurveCommands], want) {
+		t.Errorf("每秒命令 %v，要 %v", got[middleware.CurveCommands], want)
+	}
+}

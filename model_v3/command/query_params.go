@@ -77,6 +77,8 @@ const (
 	MetricsGetWorkloadSeries = "get_workload_series"
 	// MetricsVolumeSeries 一个命名空间里各 PVC（或给定的一个）按格的用量（告警条件回放）
 	MetricsVolumeSeries = "volume_series"
+	// MetricsMiddlewareHistory 一套数据库、缓存各实例（namespace 与 pods）的曲线
+	MetricsMiddlewareHistory = "middleware_history"
 	// MetricsNodeDiskFullest 一个节点每格里最满的已挂载分区的用量（告警条件「磁盘」回放；与实时读数同一批分区，
 	// 节点详情的磁盘曲线另是根分区，见 get_history）
 	MetricsNodeDiskFullest = "node_disk_fullest"
@@ -111,7 +113,7 @@ var (
 	tracesNeedService = setOf(TraceRequestBreakdown, TraceOperationLatency, TraceOperationRequests, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,
-		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries, MetricsNodeDiskFullest)
+		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries, MetricsMiddlewareHistory, MetricsNodeDiskFullest)
 	correlationModes = setOf("", "failure", "latency")
 	traceSorts       = setOf("", TraceSortDurationDesc)
 )

@@ -2855,6 +2855,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/middleware/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一套数据库、缓存最近一段时间的曲线 */
+        get: operations["getMiddlewareHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/overview/machines": {
         parameters: {
             query?: never;
@@ -5928,6 +5945,27 @@ export interface components {
             instances: components["schemas"]["MiddlewareInstance"][];
             /** @description 整个集群的容量；TiDB 才有，没有数为 null */
             storage: components["schemas"]["MiddlewareStorage"] | null;
+        };
+        MiddlewareHistory: {
+            id: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            /** @description 整套的在前，再照清单里实例的先后；只从链路里看到的、没有收到过数的为空 */
+            curves: {
+                /** @description 哪一个实例；说的是整套的为空串 */
+                pod: string;
+                role: string;
+                /** @description memory 字节；connections 个；commands Redis 每秒几条命令；hitPct 命中率；evicted 每分钟淘汰几个；queries TiDB 每秒几条语句；avgMs 平均耗时；failedPct 失败的占比；storage TiDB 整套用了多少字节 */
+                key: string;
+                /** @description 没有数的那几格没有点；6 小时以内一分钟一格，24 小时以内五分钟，再长十五分钟 */
+                points: {
+                    /** Format: date-time */
+                    timestamp: string;
+                    value: number;
+                }[];
+            }[];
         };
         /**
          * @description 判出来的一样不对。用不上的几个数为 null：
@@ -24607,6 +24645,60 @@ export interface operations {
             };
             /** @description 集群还没有上报数据 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getMiddlewareHistory: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 清单里的编号 */
+                id: string;
+                /** @description 回看几小时 */
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MiddlewareHistory"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群还没有上报数据（no_snapshot），或清单里没有这一套（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Station 没有答成：旧的版本没有这一种查询也是这样 */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

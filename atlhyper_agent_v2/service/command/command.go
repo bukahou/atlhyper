@@ -55,10 +55,11 @@ type commandService struct {
 	// fetchProfile 抓剖析时取 Pod 剖析端口的内容；nil = 直连 HTTP（测试替换）
 	fetchProfile profileFetcher
 	// capacityQueryRepo 容量的两个子动作（query_metrics/capacity_*），与 metricsQueryRepo 同时有无
-	capacityQueryRepo repository.CapacityQueryRepository
-	probeQueryRepo    repository.ProbeQueryRepository
-	genaiQueryRepo    repository.GenAIQueryRepository   // 调用大模型的链路（可选）
-	runtimeQueryRepo  repository.RuntimeQueryRepository // 服务的运行时指标（可选）
+	capacityQueryRepo     repository.CapacityQueryRepository
+	probeQueryRepo        repository.ProbeQueryRepository
+	genaiQueryRepo        repository.GenAIQueryRepository        // 调用大模型的链路（可选）
+	middlewareHistoryRepo repository.MiddlewareHistoryRepository // 数据库、缓存的曲线（可选）
+	runtimeQueryRepo      repository.RuntimeQueryRepository      // 服务的运行时指标（可选）
 	// hourStatsRepo 链路与日志按整点小时的统计（可选）
 	hourStatsRepo repository.HourStatsRepository
 	// podSeriesQueryRepo Pod 的资源曲线（可选）
