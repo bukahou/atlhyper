@@ -35,12 +35,11 @@ const (
 	MetricPostgresDeadlocks  = "postgresql.deadlocks"
 
 	// MySQL 的照官方 mysql 接收器的叫法
-	MetricMySQLThreads     = "mysql.threads" // 按 kind 分：connected、running、cached、created
-	MetricMySQLQueries     = "mysql.query.count"
-	MetricMySQLSlow        = "mysql.query.slow.count"
-	MetricMySQLBufferUsed  = "mysql.buffer_pool.usage" // 按 status 分：clean、dirty
-	MetricMySQLBufferLimit = "mysql.buffer_pool.limit"
-	MetricMySQLUptime      = "mysql.uptime"
+	MetricMySQLThreads    = "mysql.threads" // 按 kind 分：connected、running、cached、created
+	MetricMySQLQueries    = "mysql.query.count"
+	MetricMySQLSlow       = "mysql.query.slow.count"
+	MetricMySQLBufferUsed = "mysql.buffer_pool.usage" // 按 status 分：clean、dirty
+	MetricMySQLUptime     = "mysql.uptime"
 )
 
 // ThreadsConnected MySQL 现在接着几个连接的那一条

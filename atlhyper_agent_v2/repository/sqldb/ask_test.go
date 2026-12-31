@@ -203,13 +203,13 @@ func table(names []string, row ...string) []string {
 }
 
 func TestAskMySQL(t *testing.T) {
-	const about = "SELECT @@version AS version, @@max_connections AS most, @@read_only AS readonly"
-	version := table([]string{"version", "most", "readonly"}, "11.4.4-MariaDB-ubu2404", "151", "0")
+	const about = "SELECT @@version AS version, @@max_connections AS most, @@read_only AS readonly, @@innodb_buffer_pool_size AS pool"
+	version := table([]string{"version", "most", "readonly", "pool"}, "11.4.4-MariaDB-ubu2404", "151", "0", "67108864")
 	old := []string{"Slave_IO_Running", "Slave_SQL_Running", "Seconds_Behind_Master"}
 	ask := func(password string, results map[string][]string) middleware.DatabaseAnswer {
 		return NewStatusRepository().AskDatabase(context.Background(), listen(t, fakeMySQL(t, results)), middleware.Account{Kind: middleware.KindMySQL, Username: "atlhyper", Password: middleware.Password(password)})
 	}
-	if got := ask(fakePassword, map[string][]string{about: version, "SHOW REPLICA STATUS": table(old)}); got.State != "ok" || got.Version != "11.4.4" || got.MaxConnections != 151 || got.Primary == nil || !*got.Primary {
+	if got := ask(fakePassword, map[string][]string{about: version, "SHOW REPLICA STATUS": table(old)}); got.State != "ok" || got.Version != "11.4.4" || got.MaxConnections != 151 || got.BufferBytes != 67108864 || got.Primary == nil || !*got.Primary {
 		t.Errorf("主：%+v", got)
 	}
 	if got := ask(fakePassword, map[string][]string{about: version, "SHOW SLAVE STATUS": table(old, "Yes", "Yes", "90")}); got.Replication == nil || !got.Replication.LinkUp || *got.Replication.LagSeconds != 90 || *got.Primary {

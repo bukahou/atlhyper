@@ -54,7 +54,7 @@ func askMySQL(conn net.Conn, account middleware.Account) (out middleware.Databas
 	if err := m.login(account); err != nil {
 		return out, loginRefusal(err)
 	}
-	about, err := m.query("SELECT @@version AS version, @@max_connections AS most, @@read_only AS readonly")
+	about, err := m.query("SELECT @@version AS version, @@max_connections AS most, @@read_only AS readonly, @@innodb_buffer_pool_size AS pool")
 	if err != nil {
 		return out, loginRefusal(err)
 	}
@@ -63,6 +63,7 @@ func askMySQL(conn net.Conn, account middleware.Account) (out middleware.Databas
 	}
 	out.Version, _, _ = strings.Cut(about[0]["version"], "-") // 8.4.3、11.4.4-MariaDB-ubu2404
 	out.MaxConnections, _ = strconv.ParseInt(about[0]["most"], 10, 64)
+	out.BufferBytes, _ = strconv.ParseInt(about[0]["pool"], 10, 64)
 
 	// 8.0.22 起与 MariaDB 10.5 起是 REPLICA，更早的只有 SLAVE
 	sources, err := m.query("SHOW REPLICA STATUS")

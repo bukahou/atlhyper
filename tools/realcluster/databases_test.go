@@ -296,6 +296,18 @@ func (d *databases) numbers(t *testing.T) {
 	bash(t, d.step(t, postgresID, model.MiddlewareAccessRestart, ""))
 	kubectl(t, "rollout", "status", "--namespace", "atlhyper", "statefulset/atlhyper-station", "--timeout=5m")
 	d.states(t, 5*time.Minute, map[string]string{postgresID: "ok", mysqlID: "ok", mariaID: "ok", lockedID: "ok"})
+	eventually(t, 3*time.Minute, func() error { // 每秒多少要两次的数才算得出来
+		all, err := d.all()
+		if err != nil {
+			return err
+		}
+		for _, id := range []string{postgresID, mysqlID, mariaID} {
+			if one := all[id].Instances[0].Database; one == nil || one.CommitsPerSecond == nil && one.QueriesPerSecond == nil {
+				return fmt.Errorf("%s 还没有每秒多少：%s", id, asJSON(one))
+			}
+		}
+		return nil
+	})
 	t.Logf("收来的：\n%s", askStoreText(t, `SELECT ResourceAttributes['k8s.pod.name'] AS pod, MetricName, toString(Attributes), toString(mapFilter((k, v) -> k NOT LIKE 'k8s%', ResourceAttributes)), argMax(Value, TimeUnix), count()
 		FROM (SELECT ResourceAttributes, MetricName, Attributes, Value, TimeUnix, ServiceName FROM otel_metrics_gauge UNION ALL SELECT ResourceAttributes, MetricName, Attributes, Value, TimeUnix, ServiceName FROM otel_metrics_sum)
 		WHERE ServiceName = '`+middleware.JobName+`' AND ResourceAttributes['k8s.namespace.name'] = 'data' AND TimeUnix > now() - INTERVAL 10 MINUTE
@@ -331,15 +343,17 @@ func (d *databases) numbers(t *testing.T) {
 			t.Errorf("PostgreSQL 的读数 %s；它自己说有 %v 字节", asJSON(one), size)
 		}
 	}
+	for id, workload := range map[string]string{mysqlID: "stock-db-0", mariaID: "deployment/notes-db"} {
+		one := all[id].Instances[0].Database
+		if pool := number(t, askMySQL(t, workload, "SELECT @@innodb_buffer_pool_size")); one == nil || one.Buffer == nil || one.Buffer.Limit == nil || *one.Buffer.Limit != pool || one.Buffer.Used <= 0 || one.Buffer.Used > pool || one.QueriesPerSecond == nil || *one.QueriesPerSecond <= 0 || one.SlowPerMinute == nil {
+			t.Errorf("%s 的读数 %s；它自己说缓冲池 %v", id, asJSON(one), pool)
+		}
+	}
 	if my := all[mysqlID]; len(my.Instances) != 2 || my.Instances[0].Pod != "stock-db-0" || my.Version != "8.4.13" {
 		t.Errorf("MySQL：%s", asJSON(my))
 	} else {
 		near("MySQL", my.Instances[0].Connections, number(t, askMySQL(t, "stock-db-0", "SELECT VARIABLE_VALUE - 1 FROM performance_schema.global_status WHERE VARIABLE_NAME = 'Threads_connected'")), number(t, askMySQL(t, "stock-db-0", "SELECT @@max_connections")))
 		follows("MySQL", my.Instances[1])
-		one := my.Instances[0].Database
-		if pool := number(t, askMySQL(t, "stock-db-0", "SELECT @@innodb_buffer_pool_size")); one == nil || one.Buffer == nil || one.Buffer.Limit == nil || *one.Buffer.Limit != pool || one.Buffer.Used <= 0 || one.QueriesPerSecond == nil || *one.QueriesPerSecond <= 0 || one.SlowPerMinute == nil {
-			t.Errorf("MySQL 的读数 %s；它自己说缓冲池 %v", asJSON(one), pool)
-		}
 	}
 }
 

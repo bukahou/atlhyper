@@ -105,7 +105,7 @@ func keepMiddleware() metricFilter {
 		middleware.MetricPostgresBackends, middleware.MetricPostgresCommits, middleware.MetricPostgresRollbacks, middleware.MetricPostgresSize,
 		middleware.MetricPostgresBlocksHit, middleware.MetricPostgresBlocksRead, middleware.MetricPostgresDeadlocks,
 		middleware.MetricMySQLThreads, middleware.MetricMySQLQueries, middleware.MetricMySQLSlow,
-		middleware.MetricMySQLBufferUsed, middleware.MetricMySQLBufferLimit, middleware.MetricMySQLUptime,
+		middleware.MetricMySQLBufferUsed, middleware.MetricMySQLUptime,
 	}
 	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{`metric.name != "` + strings.Join(names, `" and metric.name != "`) + `"`}}
 }

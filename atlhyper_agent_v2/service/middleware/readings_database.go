@@ -32,7 +32,7 @@ func (v values) grownBy(metric, label string) *float64 {
 	return nil
 }
 
-// readDatabase PostgreSQL 的数一个库一条，合起来；最多接几个连接、复制怎样是登录进去问的
+// readDatabase PostgreSQL 的数一个库一条，合起来；最多接几个连接、缓冲池多大、复制怎样是登录进去问的
 func (one *found) readDatabase(v values) {
 	r := middleware.DatabaseReading{}
 	if one.Role == middleware.RolePostgreSQL {
@@ -48,7 +48,7 @@ func (one *found) readDatabase(v values) {
 	} else {
 		one.Connections = v.last(middleware.MetricMySQLThreads, middleware.ThreadsConnected)
 		r.QueriesPerSecond, r.SlowPerMinute = v.perSecond(middleware.MetricMySQLQueries, ""), v.per(time.Minute, middleware.MetricMySQLSlow, "")
-		r.BufferBytes, r.BufferUsedBytes = v.last(middleware.MetricMySQLBufferLimit, ""), v.total(middleware.MetricMySQLBufferUsed, v.last)
+		r.BufferUsedBytes = v.total(middleware.MetricMySQLBufferUsed, v.last)
 		if s := latest(v.samples, middleware.MetricMySQLUptime, ""); s != nil && v.last(s.Metric, "") != nil {
 			at := s.At.Add(-time.Duration(s.Last) * time.Second)
 			one.StartedAt = &at
@@ -62,6 +62,10 @@ func (one *found) readDatabase(v values) {
 		if a.MaxConnections > 0 {
 			most := float64(a.MaxConnections)
 			r.MaxConnections = &most
+		}
+		if a.BufferBytes > 0 {
+			pool := float64(a.BufferBytes)
+			r.BufferBytes = &pool
 		}
 	}
 	if r != (middleware.DatabaseReading{}) {

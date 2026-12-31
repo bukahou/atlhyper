@@ -46,6 +46,7 @@ type DatabaseAnswer struct {
 	// Primary 说不准时没有：账号没有看复制的权限
 	Primary        *bool
 	MaxConnections int64
+	BufferBytes    int64 // MySQL 的缓冲池多大。不用接收器报的：同一项 MySQL 报字节、MariaDB 报的是页数
 	StartedAt      *time.Time
 	Replication    *Replication // 从的才有
 }
