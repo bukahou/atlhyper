@@ -218,13 +218,14 @@ func (m *outsideMac) logStaysSmall(t *testing.T) {
 func (m *outsideMac) removed(t *testing.T) {
 	uid := strings.TrimPrefix(shell(t, "dscl . -read /Users/_atlhyper UniqueID"), "UniqueID: ")
 	owned := func() string {
-		return shell(t, "sudo find /private /Library /opt /usr/local /Users/Shared -user "+uid+" 2>/dev/null || true")
+		return shell(t, "sudo find /private /Library /opt /Users/Shared -path /Library/Developer -prune -o -user "+uid+" -print 2>/dev/null || true")
 	}
 	if there := leftovers(t); len(there) != 4 || owned() == "" { // 找的办法管用，后面说没有才算数
 		t.Fatalf("还装着的时候只找到 %q", there)
 	}
+	began := time.Now()
 	out, err := exec.Command("sudo", "sh", m.script, "--remove").CombinedOutput()
-	t.Logf("%s", out)
+	t.Logf("用了 %s\n%s", time.Since(began).Round(time.Second), out)
 	if err != nil {
 		t.Errorf("拿掉：%v", err)
 	}

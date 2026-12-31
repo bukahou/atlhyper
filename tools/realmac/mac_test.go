@@ -241,19 +241,23 @@ func (m *outsideMac) unprivileged(t *testing.T) {
 	for name, command := range map[string]string{
 		"launchd 的登记": "sudo launchctl print " + agentJob,
 		"进程的参数与环境":    "sudo ps -axEww -o command= | grep '[ ]*" + program + " machine'",
-		"盘上别处":        "sudo grep -rlF atlm_ /Library/LaunchDaemons /opt/atlhyper-machine/versions /var/db/atlhyper-machine /var/db/atlhyper-machine-run /var/log/atlhyper-machine || true",
 	} {
-		if said := shell(t, command); strings.Contains(said, "atlm_") || name == "盘上别处" && said != "" {
+		if said := shell(t, command); strings.Contains(said, "atlm_") {
 			t.Errorf("%s里有令牌", name) // ⛔ 不打印内容
 		}
 	}
+	// 盘上只有一个文件里有：这一个找得到，说明找的办法管用
+	if where := shell(t, "sudo grep -rlF '"+m.token+"' /etc/atlhyper-machine /Library/LaunchDaemons /opt/atlhyper-machine /var/db/atlhyper-machine /var/db/atlhyper-machine-run /var/log/atlhyper-machine 2>/dev/null || true"); where != "/etc/atlhyper-machine/connection.env" {
+		t.Errorf("有令牌的文件是 %q", where)
+	}
 	for _, command := range []string{"echo x >>" + program, "touch /opt/atlhyper-machine/bin/x", "mv " + program + " /tmp/", "touch /opt/atlhyper-machine/trying", "echo x >>/etc/atlhyper-machine/files", "touch /etc/atlhyper-machine/x",
-		"echo x >>/Library/LaunchDaemons/atlhyper-machine-update.plist", "launchctl kill SIGKILL " + agentJob, "launchctl bootout " + agentJob, "launchctl disable " + agentJob, "launchctl kickstart -k system/atlhyper-machine-update", "ln -s /etc/passwd /var/log/atlhyper-machine/x", "mv /var/log/atlhyper-machine/agent.log /tmp/", "sudo -n true"} {
+		"echo x >>/Library/LaunchDaemons/atlhyper-machine-update.plist", "launchctl kill SIGKILL " + agentJob, "launchctl bootout " + agentJob, "launchctl disable " + agentJob, "ln -s /etc/passwd /var/log/atlhyper-machine/x", "mv /var/log/atlhyper-machine/agent.log /tmp/", "sudo -n true"} {
 		if out, err := exec.Command("sudo", "-u", "_atlhyper", "sh", "-c", command).CombinedOutput(); err == nil {
 			t.Errorf("跑的那个用户做得了：%s %s", command, out)
 		}
 	}
-	for _, args := range [][]string{{"kill", "SIGKILL", agentJob}, {"bootout", agentJob}, {"disable", agentJob}, {"kickstart", "-k", agentJob}, {"kickstart", "-k", "system/atlhyper-machine-update"}} {
+	// kickstart（重来一次）不在里面：macOS 让本机的每个用户都做得了，系统自己的服务也一样
+	for _, args := range [][]string{{"kill", "SIGKILL", agentJob}, {"bootout", agentJob}, {"disable", agentJob}} {
 		if out, err := exec.Command("launchctl", args...).CombinedOutput(); err == nil {
 			t.Errorf("随便哪个用户做得了：launchctl %q %s", args, out)
 		}
