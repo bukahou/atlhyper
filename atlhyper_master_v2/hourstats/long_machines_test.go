@@ -125,7 +125,7 @@ func TestMachineHistory_StepAndReach(t *testing.T) {
 		"一年":             {testNow.Add(-365 * day), testNow, 86400, 1 + 17},
 		"90 天以前的几天只有按天的": {early.Add(-day), early.Add(2 * day), 86400, 1},
 		"装上之前":           {testNow.Add(-40 * day), testNow.Add(-30 * day), 3600, 0},
-		"到以后":            {testNow.Add(-10 * day), testNow.Add(2 * day), 3600, -1},
+		"到以后":            {testNow.Add(-13 * day), testNow.Add(3 * day), 3600, -1},
 	} {
 		got := machineHistory(t, s, "node-1", c.from, c.to)
 		if got.StepSeconds != c.step || got.End.After(testNow) || c.points >= 0 && len(got.Data["cpu"]) != c.points {

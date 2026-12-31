@@ -3,6 +3,7 @@ package hourstats
 import (
 	"context"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -166,21 +167,24 @@ func TestServiceHistory_QuietDays(t *testing.T) {
 	}
 }
 
-// 按小时的：没有请求的那一小时是 0；一小时里分不出哪一小时最慢，不给
+// 按小时的：没有请求的那一小时是 0，集群也没有数的不出点；一小时里分不出哪一小时最慢，不给
 func TestServiceHistory_ByHour(t *testing.T) {
 	w := newWorld(testNow.Add(-12*day), testNow, 8)
 	quietFrom := testNow.Truncate(time.Hour).Add(-10 * day)
 	kept := w.spans[:0]
-	for _, f := range w.spans { // checkout 停了三小时
-		if f.service != "checkout" || f.at.Before(quietFrom) || !f.at.Before(quietFrom.Add(3*time.Hour)) {
+	for _, f := range w.spans { // checkout 停了三小时，之后整个集群一小时没有数
+		since := f.at.Sub(quietFrom)
+		if quiet := since >= 0 && since < 3*time.Hour && f.service == "checkout"; !quiet && (since < 3*time.Hour || since >= 4*time.Hour) {
 			kept = append(kept, f)
 		}
 	}
-	w.spans = kept
+	// 只在那天 5 点来过一次的
+	morning := quietFrom.Truncate(day)
+	w.spans = append(kept, fakeSpan{at: morning.Add(5*time.Hour + 10*time.Minute), service: "once", ns: "shop", op: "run", durNs: 7e6})
 	s := newService(t, openDB(t), w, testNow)
 	fillAll(t, s)
 	got := serviceHistory(t, s, "checkout", apm.ServiceScope{}, quietFrom, quietFrom.Add(5*time.Hour))
-	if got.StepSeconds != 3600 || len(got.Points) != 5 {
+	if got.StepSeconds != 3600 || len(got.Points) != 4 || !got.Points[3].Timestamp.Equal(quietFrom.Add(4*time.Hour)) {
 		t.Fatalf("一格 %d 秒，%d 个点", got.StepSeconds, len(got.Points))
 	}
 	for i, p := range got.Points {
@@ -188,6 +192,18 @@ func TestServiceHistory_ByHour(t *testing.T) {
 		if p.Requests != int64(len(spans)) || (p.Requests == 0) != (i < 3) || (p.P95Ms == nil) != (i < 3) || p.PerHour != nil || p.SlowestHour != nil || p.Hours != 0 {
 			t.Errorf("第 %d 小时 %+v", i, p)
 		}
+	}
+	once := func(from, to int) (requests []int64) {
+		for _, p := range serviceHistory(t, s, "once", apm.ServiceScope{}, morning.Add(time.Duration(from)*time.Hour), morning.Add(time.Duration(to)*time.Hour)).Points {
+			requests = append(requests, p.Requests)
+		}
+		return requests
+	}
+	if got := once(3, 8); !slices.Equal(got, []int64{1, 0, 0}) {
+		t.Errorf("从它出现之前看起，5 点之前不出点：%v", got)
+	}
+	if got := once(7, 9); !slices.Equal(got, []int64{0, 0}) {
+		t.Errorf("当天早些时候来过的，安静的几小时是 0：%v", got)
 	}
 }
 

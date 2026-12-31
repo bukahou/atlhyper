@@ -25,7 +25,11 @@ type storedQuery struct {
 
 func (q storedQuery) MachineHistory(_ context.Context, clusterID, node string, from, to time.Time) (*model.NodeMetricsHistoryResponse, error) {
 	*q.asked = append(*q.asked, strings.Join([]string{clusterID, node, from.Format(time.RFC3339), to.Format(time.RFC3339)}, " "))
-	return q.machines, q.err
+	if q.machines == nil {
+		return nil, q.err
+	}
+	out := *q.machines
+	return &out, q.err
 }
 
 func storedMachines(start, end time.Time) *model.NodeMetricsHistoryResponse {
@@ -93,6 +97,9 @@ func TestLongHistory_WhoAnswers(t *testing.T) {
 			}
 			if c.stored && !strings.HasPrefix(asked[0], "c1 "+hosts[path]+" ") {
 				t.Errorf("%s %s 问的是 %s", name, path, asked[0])
+			}
+			if strings.Contains(path, "machines") == (len(got.NICDrops) > 0) {
+				t.Errorf("%s %s：网卡断开的记录只有节点有：%+v", name, path, got.NICDrops)
 			}
 			if !c.stored && (strings.Contains(rec.Body.String(), "stepSeconds") || strings.Contains(rec.Body.String(), `"min"`)) {
 				t.Errorf("%s %s：现查的多了东西：%s", name, path, rec.Body)

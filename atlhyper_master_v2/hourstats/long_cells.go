@@ -69,9 +69,6 @@ func (s *Service) cells(ctx context.Context, clusterID, part string, g grid) ([]
 	out, had := make([]periodCell, 0, len(rows)), map[int64]bool{}
 	for i := range rows {
 		r := &rows[i]
-		if r.SourceRows <= 0 {
-			continue
-		}
 		stats, err := unpack[history.DayStats](r.Payload)
 		if err != nil {
 			return nil, fmt.Errorf("解开 %s 的统计: %w", r.Day.Format(time.DateOnly), err)
