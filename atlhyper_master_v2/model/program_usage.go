@@ -41,8 +41,8 @@ type ProgramList struct {
 	Order [][]int `json:"order"`
 }
 
-// programOther 没有单独列出来的合起来
-const programOther = "other"
+// ProgramOther 没有单独列出来的合起来
+const ProgramOther = "other"
 
 // ProgramRow 一行
 type ProgramRow struct {
@@ -110,7 +110,7 @@ func paintPrograms(lists []ProgramList) {
 		}
 		for i := range list.Rows {
 			row := &list.Rows[i]
-			if row.Kind == programOther {
+			if row.Kind == ProgramOther {
 				continue
 			}
 			if painted[who(*row)] == 0 {
@@ -152,7 +152,7 @@ func programListOf(in metrics.ProgramList) ProgramList {
 		}
 		out.Rows = append(out.Rows, row)
 	}
-	rest := ProgramRow{Kind: programOther, Points: make([]float64, len(listed))}
+	rest := ProgramRow{Kind: ProgramOther, Points: make([]float64, len(listed))}
 	for i := range listed {
 		// 整台的与各个程序的不是同一刻读的，会差一点：合计不小于列出来的加起来
 		out.Total[i] = max(out.Total[i], listed[i])

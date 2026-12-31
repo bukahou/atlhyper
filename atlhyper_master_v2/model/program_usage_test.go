@@ -65,7 +65,7 @@ func TestProgramColors(t *testing.T) {
 				t.Errorf("%s：%s 换了颜色", l.Resource, r.Name)
 			}
 			color[r.Name] = r.Color
-			if (r.Kind == programOther) != (r.Color == 0) || r.Color > programColors {
+			if (r.Kind == ProgramOther) != (r.Color == 0) || r.Color > programColors {
 				t.Errorf("%s：%s 是 %d", l.Resource, r.Name, r.Color)
 			}
 		}

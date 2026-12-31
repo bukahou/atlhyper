@@ -30,6 +30,7 @@ func (r *resourceEvidence) renderNodes(loc *time.Location) string {
 		modeltime.Stamp(r.nodeFrom, loc), modeltime.Stamp(r.to, loc), spanText(nodeLookBefore), spanText(resourceLookAfter))
 	for _, n := range r.nodes {
 		b.WriteString(n.render(r.nodeFrom, loc))
+		b.WriteString(n.programs.render(loc))
 		if n.node != "" {
 			b.WriteString("- 网卡：" + nicText(n.nics, r.nodeFrom, r.to, loc) + "\n")
 		}

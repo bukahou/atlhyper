@@ -83,6 +83,8 @@ type nodeResource struct {
 	memAvail   trendSummary // 可用内存百分比
 	cpu        trendSummary
 	totalBytes int64
+	// programs 起点前后几分钟谁在用；nil = 没有问（没接上、认不出节点）
+	programs *nodePrograms
 	// nics 这台节点的网卡（断过没有）；nil = 没读到
 	nics []metrics.NodeNetwork
 }
@@ -106,6 +108,7 @@ func gatherResources(ctx context.Context, in resourceInput) *resourceEvidence {
 	pods := incidentPods(in.entities)
 	ev.nodes = nodeResources(in.snap, in.entities, pods, ev.nodeFrom, ev.to)
 	fillFromNodeHistory(ctx, in.nodeHistory, in.clusterID, ev.nodes, ev.nodeFrom, ev.to, in.now)
+	fillPrograms(ctx, in.nodeHistory, in.clusterID, ev.nodes, in.round, in.now)
 	for i := range ev.nodes {
 		ev.nodes[i].summarize()
 	}
