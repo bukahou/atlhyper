@@ -19,7 +19,7 @@
 ##   - 全部：Go 测试改成带竞态检测，另加重的 Go 测试（模拟集群、数据库一版一版升级）与浏览器测试，都拆成几份同时跑；
 ##     再加真的环境里跑的：查询在真的 ClickHouse 上各跑一遍；三种入口各起一个真的 k3s，装上现在这份代码，对数；
 ##     再起一个，把流水线那台机器自己当成外面的机器，照页面给的命令装上、断网、吊销、拿掉；
-##     在一台 Mac 上编出 Mac 用的 Agent，跑它的测试，读出来的与系统自带的命令对一遍
+##     在一台 Mac 上编出 Mac 用的 Agent，跑它的测试，读出来的与系统自带的命令对一遍；在另一台上照页面给的命令装上、更新、拿掉
 ##   go test -short 跳过的正好是 tools/checkplan heavy 跑的那些，没有哪个两边都不跑（tools/checkplan 的测试核对）
 ##
 ## Go 的缓存只由 go 那个 job 存（它编的最全）；别的 job 用 setup-go 时键相同，已经有了就不再存。
@@ -54,12 +54,12 @@ on:
         type: string
         default: ""
       real:
-        description: 只在真的环境里跑这一种（clusters = 每一种 k3s 都跑；machine = 外面的机器；mac = Mac 上的 Agent）；空 = 照常跑测试
+        description: 只在真的环境里跑这一种（clusters = 每一种 k3s 都跑；machine = 外面的机器；mac = Mac 上的 Agent；mac-install = 只在 Mac 上真的装一遍）；空 = 照常跑测试
         type: choice
-        options: ["", clickhouse, clusters, traefik, ingress-nginx, cilium, machine, mac]
+        options: ["", clickhouse, clusters, traefik, ingress-nginx, cilium, machine, mac, mac-install]
         default: ""
       steps:
-        description: '只和 real=machine 一起用：外面的机器只跑名字对得上的几步（正则，如 登记|从网页更新），前面要靠的几步也要写上；空 = 每一步都跑'
+        description: '只和 real=machine、mac-install 一起用：外面的机器只跑名字对得上的几步（正则，如 登记|从网页更新），前面要靠的几步也要写上；空 = 每一步都跑'
         type: string
         default: ""
 
@@ -100,7 +100,7 @@ jobs:
 
       # 真的环境里跑的那几份带着标签，平常不编译：在这里先看编得过
       - name: Vet tests for real environments
-        run: go vet -tags realstore,realcluster ./atlhyper_agent_v2/repository/ch/storetest ./tools/realcluster
+        run: go vet -tags realstore,realcluster,realmac ./atlhyper_agent_v2/repository/ch/storetest ./tools/realcluster ./tools/realmac
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -259,7 +259,7 @@ jobs:
   # 三种入口的 k3s 用的镜像：与发布用同一份 Dockerfile，只存成文件交给下面，不推到任何地方
   cluster-images:
     name: images for real clusters (${{ matrix.service }})
-    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mac' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && !startsWith(inputs.real, 'mac') && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -328,7 +328,7 @@ jobs:
   clusters:
     name: real k3s with ${{ matrix.entry }}
     needs: cluster-images
-    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mac' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && !startsWith(inputs.real, 'mac') && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -418,6 +418,115 @@ jobs:
         run: >-
           go test -count=1 -timeout 20m -skip '^TestMac_' ./atlhyper_agent/embedded/... ./atlhyper_agent/machineconfig ./atlhyper_agent/namedfiles
           ./atlhyper_agent/nodemetrics/... ./atlhyper_agent/outside ./atlhyper_agent/replace ./cmd/atlhyper_agent ./model_v3/machine
+
+  # 在一台 Mac 上真的装一遍：主控直接编出来跑在这台上，照页面给的命令装上、断开一阵、从网页更新、换回来、拿掉（说明见 tools/realmac）
+  mac-install:
+    name: install on macOS
+    if: ${{ !inputs.seeds && (startsWith(inputs.real, 'mac') || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # 这一次用的钥匙当场生成：公钥编进这次的程序，私钥只在这一个任务里。发布时签名不在 Mac 上，见 release.yml
+      - name: Build the agent
+        run: tools/realmac/build.sh agent "$RUNNER_TEMP/realmac"
+
+      # 先交出去：下面放进镜像的那个任务在等
+      - name: Upload the agent
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-agent-for-test
+          path: ${{ runner.temp }}/realmac/mac-agent
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Build the master and two more agents
+        run: tools/realmac/build.sh rest "$RUNNER_TEMP/realmac"
+
+      - name: Install, update, remove
+        env:
+          STEPS: ${{ inputs.steps }}
+        run: go test -tags realmac -count=1 -timeout 45m -v ./tools/realmac -run "TestMacOutside${STEPS:+/($STEPS)}" -built "$RUNNER_TEMP/realmac"
+
+      - name: State of the Mac
+        if: failure()
+        run: tools/realmac/state.sh
+
+  # 主控的镜像带得上 Mac 用的那一份：与发布同样的两遍，中间等它编好；没有带的那种镜像由上面 images for real clusters 构建
+  mac-image:
+    name: controller image for Macs
+    if: ${{ !inputs.seeds && (inputs.real == 'mac' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    env:
+      IMAGE: example.test/atlhyper-controller:mac
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Signing key for this run
+        id: key
+        run: |
+          go run ./tools/agentrelease new-key ci "$RUNNER_TEMP/agent-signing-key"
+          echo "built=$(git show --no-patch --format=%ct HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build what does not need the agent for Macs
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.controller
+          build-args: |
+            VERSION=ci
+            COMMIT=${{ github.sha }}
+            BUILT=${{ steps.key.outputs.built }}
+          secret-files: agent_signing_key=${{ runner.temp }}/agent-signing-key
+          provenance: false
+          outputs: type=cacheonly
+          cache-from: type=gha,scope=controller-amd64
+
+      - name: Wait for the agent for Macs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/releaseplan/wait_artifact.sh mac-agent-for-test "install on macOS" "$RUNNER_TEMP/mac-agent"
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.controller
+          build-args: |
+            VERSION=ci
+            COMMIT=${{ github.sha }}
+            BUILT=${{ steps.key.outputs.built }}
+          secret-files: agent_signing_key=${{ runner.temp }}/agent-signing-key
+          build-contexts: mac-agent=${{ runner.temp }}/mac-agent
+          provenance: false
+          tags: ${{ env.IMAGE }}
+          outputs: type=docker
+          cache-from: type=gha,scope=controller-amd64
+
+      - name: The image carries it, signed
+        run: tools/realmac/check-image.sh "$IMAGE" "$RUNNER_TEMP/mac-agent"
 
   web:
     name: web types, lint & unit tests

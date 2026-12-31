@@ -147,8 +147,46 @@ jobs:
   test:
     name: test
     uses: ./.github/workflows/test.yml
+    permissions: # 被调用的那份里，哪个任务要的都不能比这里多，多了整条流水线起不来
+      contents: read
+      actions: read
     with:
       full: ${{ github.ref == 'refs/heads/main' }}
+
+  # ────────────────────────────────────────────────────────────
+  # ①'' 外面的 Mac 用的 Agent：只有在 Mac 上编得出来，编好交给 ② 放进主控的镜像。与 ② 同时开始，⛔ 不让 ② 排在它后面。
+  #     这里只编。签名在 ② 里，与 Linux 的同一处、同一把：⛔ 签名用的私钥不到这台机器上来
+  #     ⛔ 只用标准的机器（对公开仓库不收费），不用名字带 -large、-xlarge 的
+  # ────────────────────────────────────────────────────────────
+  mac-agent:
+    name: agent for Macs
+    needs: [plan]
+    if: contains(needs.plan.outputs.services, 'controller')
+    runs-on: macos-26
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false # Mac 的缓存另占一份，会把别的任务共用的那一份挤掉
+
+      - name: Build
+        run: |
+          tools/agentrelease/build-mac.sh "${{ needs.plan.outputs.tag_prefix }}-${GITHUB_SHA::7}" "$GITHUB_SHA" "$(git show --no-patch --format=%ct "$GITHUB_SHA")" "$RUNNER_TEMP/mac-agent"
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-agent
+          path: ${{ runner.temp }}/mac-agent
+          retention-days: 1
+          if-no-files-found: error
 
   # ────────────────────────────────────────────────────────────
   # ② 每个组件 × 每个架构，各自在原生机器上构建，push by digest
@@ -161,6 +199,7 @@ jobs:
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     permissions:
       contents: read
+      actions: read # 等 Mac 那一份编好
       packages: write # 推 GHCR（仓库默认的工作流令牌只读）
     strategy:
       fail-fast: false # 一个架构挂了，另一个仍跑完，便于定位是不是架构相关问题
@@ -199,6 +238,33 @@ jobs:
             echo "::notice::没有 AGENT_SIGNING_KEY：这一版的 Agent 没有签名，外面的机器不能从网页更新。生成钥匙的办法见 tools/agentrelease/main.go"
           fi
 
+      # 主控分两遍构建：先把用不到 Mac 那一份的都做完，再等它；第二遍前面的都是现成的，只多放进那一份
+      - name: Build what does not need the agent for Macs
+        if: matrix.service == 'controller'
+        uses: docker/build-push-action@v6
+        env:
+          AGENT_SIGNING_KEY: ${{ secrets.AGENT_SIGNING_KEY }}
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.controller
+          build-args: |
+            VERSION=${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
+            COMMIT=${{ github.sha }}
+            BUILT=${{ steps.sha.outputs.built }}
+            SIGNED=${{ secrets.AGENT_SIGNING_KEY != '' }}
+          secret-envs: agent_signing_key=AGENT_SIGNING_KEY
+          platforms: linux/${{ matrix.arch }}
+          provenance: false
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          outputs: type=cacheonly
+          cache-from: type=gha,scope=controller-${{ matrix.arch }}
+
+      - name: Wait for the agent for Macs
+        if: matrix.service == 'controller'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/releaseplan/wait_artifact.sh mac-agent "agent for Macs" "$RUNNER_TEMP/mac-agent"
+
       - name: Build & push by digest
         id: build
         uses: docker/build-push-action@v6
@@ -214,6 +280,7 @@ jobs:
             ${{ matrix.service == 'controller' && format('BUILT={0}', steps.sha.outputs.built) || '' }}
             ${{ matrix.service == 'controller' && format('SIGNED={0}', secrets.AGENT_SIGNING_KEY != '') || '' }}
           secret-envs: ${{ matrix.service == 'controller' && 'agent_signing_key=AGENT_SIGNING_KEY' || '' }}
+          build-contexts: ${{ matrix.service == 'controller' && format('mac-agent={0}/mac-agent', runner.temp) || '' }}
           platforms: linux/${{ matrix.arch }}
           provenance: false # 关掉 attestation，否则 manifest 里会混进非架构条目
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
