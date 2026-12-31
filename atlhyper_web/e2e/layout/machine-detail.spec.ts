@@ -7,6 +7,9 @@ import { expect, test } from "../support/test";
 
 const NODE = "GET /api/v2/observe/metrics/nodes/{name}";
 
+/** 机器自己的那几张图；「谁在用」的那一幅本来就独占一行 */
+const CHARTS = ".plot:not(.use-stack)";
+
 test("节点：六个仪表写多少、与平时比、还剩多少；还在学的照实说；网卡断过的写在网络那一格", async ({ page, app, t }) => {
   const s = t.ui.infra.node.gauges;
   await app.open(paths.node("node-2"));
@@ -30,7 +33,7 @@ test("虚拟机：没有温度，仪表与图都不留空格，收成一行小�
   await expect(page.locator(".gauge", { hasText: s.gauges.names.temp })).toHaveCount(0);
   await expect(page.getByText(fill(s.gauges.absent.unavailable, { what: s.gauges.names.temp }))).toBeVisible();
   await expect(page.getByText(fill(s.charts.none, { what: s.charts.titles.temp }))).toHaveCount(0); // 说过一遍了
-  await expect(page.locator(".plot")).toHaveCount(6);
+  await expect(page.locator(CHARTS)).toHaveCount(6);
   await expect(page.locator(".plot h2", { hasText: s.charts.titles.temp })).toHaveCount(0);
   await expect(page.locator(".plot h2").first()).toHaveText(s.charts.titles.cpu);
 });
@@ -48,12 +51,13 @@ test("系统盘是卷、刚接上的：各写为什么，不给一个 0", async 
 
 test("指着一张图的哪一刻，几张图都画那条竖线，标题里的数换成那一刻的；移开就回到现在", async ({ page, app }) => {
   await app.open(paths.node("node-2"));
-  const plots = page.locator(".plot");
+  const plots = page.locator(CHARTS);
   await expect(plots).toHaveCount(7);
   const now = await plots.locator("header strong").allTextContents();
   await page.locator(".plot.m-cpu svg").hover({ position: { x: 120, y: 60 } });
-  await expect(page.locator(".plot .ar-at")).toHaveCount(7);
-  const clocks = await page.locator(".plot .ar-at text").allTextContents();
+  await expect(page.locator(`${CHARTS} .ar-at`)).toHaveCount(7);
+  await expect(page.locator(".use-stack .ar-at")).toHaveCount(1); // 下面「谁在用」那一幅也是同一刻
+  const clocks = await page.locator(`${CHARTS} .ar-at text`).allTextContents();
   expect(new Set(clocks).size).toBe(1);
   expect(await plots.locator("header strong").allTextContents()).not.toEqual(now);
   await page.mouse.move(5, 5);
@@ -96,7 +100,7 @@ test("几张图排成几行：1440、1920、2560 宽都不留一格独占一行"
       await page.setViewportSize({ width, height: 1000 });
       await app.settled();
       const rows = new Map<number, number>();
-      for (const box of await page.locator(".plot").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))) rows.set(box, (rows.get(box) ?? 0) + 1);
+      for (const box of await page.locator(CHARTS).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))) rows.set(box, (rows.get(box) ?? 0) + 1);
       if (rows.size > 1) expect(Math.min(...rows.values()), `${path} ${width}`).toBeGreaterThan(1);
     }
   }
