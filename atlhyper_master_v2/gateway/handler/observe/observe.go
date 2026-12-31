@@ -37,11 +37,12 @@ import (
 // 仅 TracesDetail + LogsQuery（2 个）保留 Command 机制。
 // ObserveQuery 本包所需的最小查询能力。
 //
-// 组合现成的 service.QueryOTel（本包 13 个端点里 12 个只用它）加一个
+// 组合现成的 service.QueryOTel（本包 13 个端点里 12 个只用它）、service.QueryHistory，加一个
 // GetSnapshot。此前持有完整 service.Query（65 个方法）—— 违反接口隔离：
 // handler 不该看见它用不到的 AIOps / K8s / Admin 查询。
 type ObserveQuery interface {
 	service.QueryOTel
+	service.QueryHistory // 早于现查够得着的历史
 	GetSnapshot(ctx context.Context, clusterID string) (*cluster.ClusterSnapshot, error)
 	// ServiceUsualRanges 运行时曲线上的「平时的范围」（服务的基线）
 	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string, env *string) ([]model.ServiceMetricRange, error)

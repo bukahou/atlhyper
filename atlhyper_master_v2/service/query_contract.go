@@ -12,6 +12,7 @@ var (
 	_ QueryMachines        = (*query.MachineQuery)(nil)
 	_ QueryHome            = (*query.HomeQuery)(nil)
 	_ QueryMiddleware      = (*query.MiddlewareQuery)(nil)
+	_ QueryHistory         = (*query.HistoryQuery)(nil)
 	_ QuerySLO             = (*query.SLOQuery)(nil)
 	_ QueryAIOps           = (*query.AIOpsQuery)(nil)
 	_ QueryOverview        = (*query.OverviewQuery)(nil)

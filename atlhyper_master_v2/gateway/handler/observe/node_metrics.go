@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -54,7 +55,7 @@ func (h *NodeMetricsHandler) History(w http.ResponseWriter, r *http.Request) {
 	h.getHistory(w, r, r.PathValue("name"))
 }
 
-// getHistory 获取节点历史数据，按时间范围分 3 层取（三层给同一组，见 nodeHistoryKeys）:
+// getHistory 获取节点历史数据。起点早于 8 天的由主控存着的回答（writeStored）；以内的按时间范围分 3 层取（三层给同一组，见 nodeHistoryKeys）:
 //   - ≤15min: Ring Buffer（10s 精度）
 //   - ≤60min: Concentrator 预聚合（1min 精度）
 //   - >60min: Command → Agent → ClickHouse
@@ -66,11 +67,16 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 	}
 
 	// 解析时间范围
-	span, ok := requestedSpan(w, r, 24)
+	span, stored, ok := historySpan(w, r, 24)
 	if !ok {
 		return
 	}
-	res := model.NodeMetricsHistoryResponse{NodeName: nodeName, Start: span.start, End: span.end, NICDrops: nicDropMarks(r.Context(), h.changes, clusterID, nodeName, span.start, span.end)}
+	if stored {
+		h.writeStored(w, r, clusterID, nodeName, span)
+		return
+	}
+	res := model.NodeMetricsHistoryResponse{NodeName: nodeName, Start: span.start, End: span.end, HistorySpan: model.HistorySpan{Source: model.HistoryLive},
+		NICDrops: nicDropMarks(r.Context(), h.changes, clusterID, nodeName, span.start, span.end)}
 	if span.fixed { // 前两层只有最近一小时
 		h.getHistoryFromCH(w, r, clusterID, res, span)
 		return
@@ -107,6 +113,19 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 
 	// 层 3: Command → Agent → ClickHouse（>60min）
 	h.getHistoryFromCH(w, r, clusterID, res, span)
+}
+
+// writeStored 早于现查够得着的：由主控存着的回答，不下发。host 是节点名，或外面的机器的主机标识（它没有网卡断开的记录）
+func (h *NodeMetricsHandler) writeStored(w http.ResponseWriter, r *http.Request, clusterID, host string, span chartSpan) {
+	res, err := h.querySvc.MachineHistory(r.Context(), clusterID, host, span.start, span.end)
+	if err != nil {
+		handler.WriteInternalError(w, "读更长的历史失败", err)
+		return
+	}
+	if _, outside := machine.NameOfHost(host); !outside {
+		res.NICDrops = nicDropMarks(r.Context(), h.changes, clusterID, host, res.Start, res.End)
+	}
+	handler.WriteJSON(w, http.StatusOK, res)
 }
 
 // getHistoryFromCH 通过 Command 管道从 ClickHouse 获取历史数据；res 是已填好的其余各项

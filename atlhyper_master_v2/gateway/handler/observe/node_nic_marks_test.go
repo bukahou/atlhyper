@@ -33,7 +33,10 @@ func (f *nicChanges) ListChanges(_ context.Context, q model.ChangeListQuery) (*m
 }
 
 // seriesQuery 只给带 1 小时预聚合曲线的快照
-type seriesQuery struct{ service.QueryOTel }
+type seriesQuery struct {
+	service.QueryOTel
+	service.QueryHistory
+}
 
 func (seriesQuery) GetOTelSnapshot(context.Context, string) (*cluster.OTelSnapshot, error) {
 	return &cluster.OTelSnapshot{NodeMetricsSeries: []cluster.NodeMetricsTimeSeries{{NodeName: "node-1",
@@ -56,7 +59,8 @@ func nodeHistory(t *testing.T, src NodeChanges) model.NodeMetricsHistoryResponse
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/node-metrics/{name}/history", http.StatusOK, rec.Body.Bytes(), "nicDrops[].at", "nicDrops[].nic", "nicDrops[].times")
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/node-metrics/{name}/history", http.StatusOK, rec.Body.Bytes(), "nicDrops[].at", "nicDrops[].nic", "nicDrops[].times",
+		"stepSeconds", "dataFrom", "data{}[].min", "data{}[].max", "data{}[].hours", "mounts", "mounts[].*", "disks", "disks[].*") // 存着的才有，见 long_history_test.go
 	var out model.NodeMetricsHistoryResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)

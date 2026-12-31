@@ -32,6 +32,7 @@ func (o *runtimeOps) ExecuteCommandSync(_ context.Context, req *model.CreateComm
 // snapQuery 只给快照（运行时页签要它数这个服务的 Pod）与服务的平时范围
 type snapQuery struct {
 	service.QueryOTel
+	service.QueryHistory
 	snap   *cluster.ClusterSnapshot
 	ranges []model.ServiceMetricRange
 }

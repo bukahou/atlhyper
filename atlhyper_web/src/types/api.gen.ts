@@ -245,7 +245,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** 一台机器的指标历史，与节点的同一个样子 */
+        /** 一台机器的指标历史，与节点的同一个样子（起点早于 8 天的同样由主控存着的回答；没有网卡断开的标记） */
         get: operations["getMachineHistory"];
         put?: never;
         post?: never;
@@ -3068,7 +3068,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，CPU、读写、收发另给拆开的，长短时间范围都是这一组） */
+        /** 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，CPU、读写、收发另给拆开的）。起点在 8 天以内的现查，更早的由主控存着的按小时、按天的回答（source），不下发 */
         get: operations["getNodeMetricsHistory"];
         put?: never;
         post?: never;
@@ -12140,10 +12140,33 @@ export interface components {
             nodeName: string;
             start: string;
             end: string;
-            /** @description 按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）； cpu 另拆成 cpuUser / cpuSystem / cpuIOWait / cpuOther，diskIO 拆成 diskRead / diskWrite，network 拆成 netRx / netTx，合起来就是前面那一条； 1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给 */
+            /** @description 按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）； cpu 另拆成 cpuUser / cpuSystem / cpuIOWait / cpuOther，diskIO 拆成 diskRead / diskWrite，network 拆成 netRx / netTx，合起来就是前面那一条； 1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给。 主控存着的（source 为 stored）是 cpu、memory、load（1 分钟平均负载）、temp、tempMax、disk、diskIO、diskRead、diskWrite、network、netRx、netTx 这几条，别的键没有存、不出现 */
             data: {
                 [key: string]: components["schemas"]["NMTimeSeriesPoint"][];
             };
+            source: components["schemas"]["HistorySource"];
+            stepSeconds?: components["schemas"]["HistoryStep"];
+            dataFrom?: components["schemas"]["HistoryDataFrom"];
+            /** @description 每个分区用了多少，按路径排；同一个设备挂在几处时只有路径最短的那一处。只有主控存着的给（现查的只有根分区，即 data.disk） */
+            mounts?: {
+                mount: string;
+                device: string;
+                /**
+                 * Format: int64
+                 * @description 最近一格里一共多大
+                 */
+                totalBytes: number;
+                /** @description 用了百分之多少 */
+                used: components["schemas"]["NMTimeSeriesPoint"][];
+            }[];
+            /** @description 每块整盘的读写（字节每秒），按名字排。只有主控存着的给（现查的只有主磁盘，即 data.diskRead、data.diskWrite） */
+            disks?: {
+                device: string;
+                /** @description 最近一格里是不是主磁盘 */
+                primary: boolean;
+                read: components["schemas"]["NMTimeSeriesPoint"][];
+                write: components["schemas"]["NMTimeSeriesPoint"][];
+            }[];
             /** @description 这一段里物理网卡断开过的时刻（变更记录里的 node_nic_down），按时间先后；网络曲线上的标记 */
             nicDrops: {
                 /** Format: date-time */
@@ -12155,8 +12178,30 @@ export interface components {
         };
         NMTimeSeriesPoint: {
             timestamp: string;
+            /** @description 这一格的平均 */
             value: number;
+            /** @description 这一格里的最低（一分钟一份读数）；只有主控存着的给。合起来的 network、diskIO 与 tempMax 不给 */
+            min?: number;
+            /** @description 这一格里的最高，同 min */
+            max?: number;
+            /** @description 按天的一格里只有几个小时有读数（今天、装上那天、关过机的那天）；满一天的、按小时的不带 */
+            hours?: number;
         };
+        /**
+         * @description live = 现查（起点在 8 天以内）；stored = 主控自己存着的（起点更早的），按小时或按天，每格有平均与最低、最高。没有数的格子不出点，⛔ 不是 0
+         * @enum {string}
+         */
+        HistorySource: "live" | "stored";
+        /**
+         * @description 一格多长。14 天以内、又在 90 天里的按小时，其余按天（一天从 UTC 0 点起）。只有 stored 带；start 与 end 按它取整
+         * @enum {integer}
+         */
+        HistoryStep: 3600 | 86400;
+        /**
+         * Format: date-time
+         * @description 主控从哪一刻开始存着这一类的数（再往前是装上之前，不是没有用量）。只有 stored 带；一格都还没有存时也不带
+         */
+        HistoryDataFrom: string;
         APMSpan: {
             timestamp: string;
             traceId: string;
@@ -17237,7 +17282,7 @@ export interface operations {
             query?: {
                 /** @description 看最近几小时，不给 = 24；写了 start 与 end 时不看它 */
                 hours?: number;
-                /** @description 与 end 一起给，RFC 3339；最多 8 天 */
+                /** @description 与 end 一起给，RFC 3339；最长 365 天（起点在 8 天以内的最长 8 天） */
                 start?: string;
                 end?: string;
             };
@@ -17269,6 +17314,15 @@ export interface operations {
             };
             /** @description 没有这台机器 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 主控读不出存着的历史 */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25911,7 +25965,7 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 不给 = 24；写了 start 与 end 时不看它 */
                 hours?: number;
-                /** @description 与 end 一起给，RFC 3339；最多 8 天 */
+                /** @description 与 end 一起给，RFC 3339；最长 365 天（起点在 8 天以内的最长 8 天） */
                 start?: string;
                 end?: string;
             };
@@ -25948,6 +26002,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 主控读不出存着的历史 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description Agent 返回的历史数据无法解析 */
