@@ -24,7 +24,27 @@ const (
 	MetricRedisHits        = "redis.keyspace.hits"
 	MetricRedisMisses      = "redis.keyspace.misses"
 	MetricRedisEvicted     = "redis.keys.evicted"
+
+	// PostgreSQL 的照官方 postgresql 接收器的叫法，都是一个库一条
+	MetricPostgresBackends   = "postgresql.backends"
+	MetricPostgresCommits    = "postgresql.commits"
+	MetricPostgresRollbacks  = "postgresql.rollbacks"
+	MetricPostgresSize       = "postgresql.db_size"
+	MetricPostgresBlocksHit  = "postgresql.blks_hit"
+	MetricPostgresBlocksRead = "postgresql.blks_read"
+	MetricPostgresDeadlocks  = "postgresql.deadlocks"
+
+	// MySQL 的照官方 mysql 接收器的叫法
+	MetricMySQLThreads     = "mysql.threads" // 按 kind 分：connected、running、cached、created
+	MetricMySQLQueries     = "mysql.query.count"
+	MetricMySQLSlow        = "mysql.query.slow.count"
+	MetricMySQLBufferUsed  = "mysql.buffer_pool.usage" // 按 status 分：clean、dirty
+	MetricMySQLBufferLimit = "mysql.buffer_pool.limit"
+	MetricMySQLUptime      = "mysql.uptime"
 )
+
+// ThreadsConnected MySQL 现在接着几个连接的那一条
+const ThreadsConnected = "connected"
 
 // 一个分布在查询里分成的两条
 const (

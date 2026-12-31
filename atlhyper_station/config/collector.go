@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"net/url"
+	"os"
 	"time"
 
 	agentconfig "AtlHyper/atlhyper_agent_v2/config"
@@ -75,4 +76,10 @@ func nativeAddress(endpoint string) (string, error) {
 		return "", errors.New("AGENT_CLICKHOUSE_ENDPOINT 里带了账号密码：生成的配置会写在磁盘上，不接受。要登录的 ClickHouse 把账号写在 STATION_CLICKHOUSE_USERNAME，密码由采集器从 CLICKHOUSE_PASSWORD 读")
 	}
 	return u.Host, nil
+}
+
+// MiddlewareAccountDirs 中间件的只读账号从哪读（用户的 Secret 挂在那里）、抄到哪给采集器。
+// 都可以没有：清单没有换过的，照旧只收不要账号的
+func MiddlewareAccountDirs() (from, to string) {
+	return os.Getenv("STATION_MIDDLEWARE_ACCOUNTS_DIR"), os.Getenv("STATION_COLLECTOR_SECRETS_DIR")
 }

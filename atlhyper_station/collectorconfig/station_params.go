@@ -15,6 +15,8 @@ type StationParams struct {
 	Scrape      ScrapeParams
 	Memory      MemoryParams
 	Queue       QueueParams
+	// Accounts 要账号才看得到状态的中间件；Scrape.Middleware 关着时用不到
+	Accounts MiddlewareAccounts
 }
 
 // ScrapeParams 主动去抓的几样，各自可以不抓。
@@ -24,7 +26,7 @@ type ScrapeParams struct {
 	Ingress     bool // 入口的请求数与耗时，认得出的几种都抓（见 ingressKinds）
 	CiliumEnvoy bool // Ingress 开着时有用：其中 Cilium Gateway 的那一种抓不抓
 	CiliumDrops bool // 丢包（Cilium 的 Hubble）
-	Middleware  bool // 认得出的 TiDB 与没有设密码的 Redis 自己的状态
+	Middleware  bool // 认得出的 TiDB、没有设密码的 Redis，与给了账号的几种自己的状态
 }
 
 // ClickHouseParams 数据写到哪里、留多久

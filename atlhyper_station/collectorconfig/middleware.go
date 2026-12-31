@@ -10,7 +10,8 @@ import (
 // 中间件自己的状态：按容器镜像认出 TiDB 一家与 Redis，各起一份接收器去收，装了新的自己加上，没有的不占资源。
 //
 // 只留点名的几个（model_v3/middleware/metrics.go）。TiDB 一家在抓的那一刻就丢掉不要的：一次有十几万行，不能先收进来。
-// 要密码的 Redis 也会起一份，每次都收不到、在采集器的日志里记一行；为什么没有由 Station 自己去问（service/middleware）。
+// 要账号的（PostgreSQL、MySQL、设了密码的 Redis）给了账号才收，见 middleware_accounts.go。
+// 没有给密码的 Redis 照样会起一份，每次都收不到、在采集器的日志里记一行；为什么没有由 Station 自己去问（service/middleware）。
 const (
 	receiverMiddleware    = "receiver_creator/middleware"
 	processorMiddleware   = "filter/middleware"
@@ -28,33 +29,25 @@ type podObserver struct {
 }
 
 // addMiddleware 单独一条管道：改标签、合并的语句只对这几种做
-func addMiddleware(c *config) {
-	c.Receivers[receiverMiddleware] = receiverCreator{
-		WatchObservers: []string{extensionPodObserver},
-		Receivers: map[string]receiverTemplate{
-			"prometheus/tidb": scrapeOwnMetrics(middleware.RoleTiDB,
-				keepMatching(middleware.MetricTiDBQueries+";(Query|StmtExecute)|("+anyOf([]string{
-					middleware.MetricTiDBConnections, middleware.MetricTiDBErrors, middleware.DurationCount, middleware.DurationSum,
-				})+"|"+processMetrics+");.*", labelMetricName, "type"),
-				dropMatching("("+middleware.DurationCount+"|"+middleware.DurationSum+");internal", labelMetricName, "sql_type")),
-			"prometheus/pd": scrapeOwnMetrics(middleware.RolePD, keepMatching(
-				middleware.MetricPDCluster+";("+anyOf([]string{
-					middleware.PDCapacity, middleware.PDUsed, middleware.PDStoresUp, middleware.PDStoresDown,
-					middleware.PDStoresDisconnected, middleware.PDStoresUnhealthy, middleware.PDStoresLowSpace,
-				})+")|"+middleware.MetricPDRegions+";("+middleware.PDRegionsMissingPeer+"|"+middleware.PDRegionsDownPeer+")|("+processMetrics+");.*",
-				labelMetricName, "type")),
-			"prometheus/tikv": scrapeOwnMetrics(middleware.RoleTiKV, keepMatching(
-				middleware.MetricTiKVStore+";("+anyOf([]string{middleware.TiKVCapacity, middleware.TiKVAvailable, middleware.TiKVUsed})+")|("+processMetrics+");.*",
-				labelMetricName, "type")),
-			"redis": {
-				Rule: literal(middleware.RuleOf(middleware.RoleRedis).Expression()),
-				Config: redisReceive{
-					Endpoint: discoveredEndpoint, CollectionInterval: shortDuration(middlewareInterval),
-					Metrics: map[string]enabled{middleware.MetricRedisMaxMemory: {true}}, // 默认不报的只要这一个，默认报的里多的由 processorMiddleware 去掉
-				},
-			},
-		},
+func addMiddleware(c *config, accounts MiddlewareAccounts) {
+	templates := map[string]receiverTemplate{
+		"prometheus/tidb": scrapeOwnMetrics(middleware.RoleTiDB,
+			keepMatching(middleware.MetricTiDBQueries+";(Query|StmtExecute)|("+anyOf([]string{
+				middleware.MetricTiDBConnections, middleware.MetricTiDBErrors, middleware.DurationCount, middleware.DurationSum,
+			})+"|"+processMetrics+");.*", labelMetricName, "type"),
+			dropMatching("("+middleware.DurationCount+"|"+middleware.DurationSum+");internal", labelMetricName, "sql_type")),
+		"prometheus/pd": scrapeOwnMetrics(middleware.RolePD, keepMatching(
+			middleware.MetricPDCluster+";("+anyOf([]string{
+				middleware.PDCapacity, middleware.PDUsed, middleware.PDStoresUp, middleware.PDStoresDown,
+				middleware.PDStoresDisconnected, middleware.PDStoresUnhealthy, middleware.PDStoresLowSpace,
+			})+")|"+middleware.MetricPDRegions+";("+middleware.PDRegionsMissingPeer+"|"+middleware.PDRegionsDownPeer+")|("+processMetrics+");.*",
+			labelMetricName, "type")),
+		"prometheus/tikv": scrapeOwnMetrics(middleware.RoleTiKV, keepMatching(
+			middleware.MetricTiKVStore+";("+anyOf([]string{middleware.TiKVCapacity, middleware.TiKVAvailable, middleware.TiKVUsed})+")|("+processMetrics+");.*",
+			labelMetricName, "type")),
 	}
+	accounts.addTo(templates)
+	c.Receivers[receiverMiddleware] = receiverCreator{WatchObservers: []string{extensionPodObserver}, Receivers: templates}
 	c.Processors[processorMiddleware] = keepMiddleware()
 	c.Processors[processorCombine] = combineMiddleware()
 	// 容器的编号与镜像由接收器自动带上，查询按 Pod 认，用不到
@@ -109,6 +102,10 @@ func keepMiddleware() metricFilter {
 		middleware.MetricRedisUptime, middleware.MetricRedisConnections, middleware.MetricRedisRejected,
 		middleware.MetricRedisMemory, middleware.MetricRedisMaxMemory, middleware.MetricRedisCommands,
 		middleware.MetricRedisHits, middleware.MetricRedisMisses, middleware.MetricRedisEvicted,
+		middleware.MetricPostgresBackends, middleware.MetricPostgresCommits, middleware.MetricPostgresRollbacks, middleware.MetricPostgresSize,
+		middleware.MetricPostgresBlocksHit, middleware.MetricPostgresBlocksRead, middleware.MetricPostgresDeadlocks,
+		middleware.MetricMySQLThreads, middleware.MetricMySQLQueries, middleware.MetricMySQLSlow,
+		middleware.MetricMySQLBufferUsed, middleware.MetricMySQLBufferLimit, middleware.MetricMySQLUptime,
 	}
 	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{`metric.name != "` + strings.Join(names, `" and metric.name != "`) + `"`}}
 }

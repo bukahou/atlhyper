@@ -1,6 +1,7 @@
 package config
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -37,7 +38,7 @@ func TestLoadCollectorParams(t *testing.T) {
 		Memory:      collectorconfig.MemoryParams{LimitMiB: 2200, SpikeLimitMiB: 500},
 		Queue:       collectorconfig.QueueParams{Size: 1000, Consumers: 20},
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("得到 %+v\n要   %+v", got, want)
 	}
 }
