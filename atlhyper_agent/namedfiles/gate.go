@@ -183,7 +183,7 @@ func (g *Gate) hold(path string, h *held) error {
 	link := filepath.Join(g.dir, path)
 	err := os.MkdirAll(filepath.Dir(link), 0o700)
 	if err == nil {
-		next := filepath.Join(g.dir, ".next") // 接收器不看点开头的
+		next := filepath.Join(filepath.Dir(link), ".next") // 接收器不看点开头的。放在同一个目录里：5.19 以前的内核上，关好之后（sight）不许在两个目录之间改名
 		_ = os.Remove(next)
 		err = errors.Join(os.Symlink(byNumber(h.file), next), os.Rename(next, link))
 	}

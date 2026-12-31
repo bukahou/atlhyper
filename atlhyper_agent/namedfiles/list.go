@@ -144,3 +144,9 @@ func ReadList(file string) ([]Allowed, error) {
 	}
 	return ParseList(string(content))
 }
+
+// Dir 这一条的文件都在哪个目录里面（真的在哪，最深的、不带通配符的那一层）；pattern = 后面带着通配符，要看目录里有哪些才知道是谁
+func (a Allowed) Dir() (dir string, pattern bool) {
+	dir, rest := fixedDir(a.Real)
+	return dir, strings.ContainsAny(rest, special)
+}
