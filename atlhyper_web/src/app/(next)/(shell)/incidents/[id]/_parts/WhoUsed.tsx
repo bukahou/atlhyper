@@ -13,13 +13,16 @@ import { usageLine } from "@/ui/infra/usage/incident-usage";
 import { paths } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { fill } from "@/ui/format/template";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 type Usage = IncidentPrograms["items"][number];
 
 export function WhoUsed({ incidentId }: { incidentId: string }) {
   const { t } = useI18n();
   const can = useCan()("programs.read");
-  const { data } = useQuery(incidentProgramsQuery(incidentId, can));
+  const query = useQuery(incidentProgramsQuery(incidentId, can));
+  const { data } = query;
+  if (can && !data && query.isError) return <ul className="g-using"><li><LoadFailed line query={query} what={t.ui.whoUses.incident.notLoaded} /></li></ul>;
   if (!can || !data?.items.length) return null;
   const go = (u: Usage) => (u.outside ? paths.machine : paths.node)(u.host, { from: u.from, to: u.to });
   return (

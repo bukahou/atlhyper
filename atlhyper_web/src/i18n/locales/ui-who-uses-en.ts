@@ -33,6 +33,7 @@ export const whoUsesEn: typeof whoUsesZh = {
     idle: { peak: "When it started, programs on {host} were using next to nothing.", before: "In the hour before it started, programs on {host} wrote next to nothing." },
     unknown: "Cannot tell what was using {host} when it started. {why}",
     failed: "The lookup failed this time. Try again in a while.",
+    notLoaded: "Could not look up what was in use at that time.",
     see: "See {host} at that time",
   },
   states: {
