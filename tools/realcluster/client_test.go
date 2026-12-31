@@ -211,10 +211,19 @@ func (c *client) environment(t *testing.T) checkup {
 }
 
 func (c checkup) fine(key string) (model.EnvironmentRow, error) {
-	if i := slices.IndexFunc(c.Fine, func(r model.EnvironmentRow) bool { return r.Key == key }); i >= 0 {
-		return c.Fine[i], nil
+	return c.row(c.Fine, "都正常", key)
+}
+
+// absent 本来就没有的一样
+func (c checkup) absent(key string) (model.EnvironmentRow, error) {
+	return c.row(c.Absent, "本来就没有", key)
+}
+
+func (c checkup) row(rows []model.EnvironmentRow, block, key string) (model.EnvironmentRow, error) {
+	if i := slices.IndexFunc(rows, func(r model.EnvironmentRow) bool { return r.Key == key }); i >= 0 {
+		return rows[i], nil
 	}
-	return model.EnvironmentRow{}, fmt.Errorf("「都正常」里没有 %s：\n%s", key, c)
+	return model.EnvironmentRow{}, fmt.Errorf("「%s」里没有 %s：\n%s", block, key, c)
 }
 
 // item 要做的、要留意的里面的一样

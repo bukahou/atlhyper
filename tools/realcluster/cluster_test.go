@@ -229,7 +229,6 @@ func environment(t *testing.T, c *client, entryName string, coarse bool) {
 			model.EnvironmentTraces:         model.EnvTracesOK,
 			model.EnvironmentContainerUsage: model.EnvUsageOK,
 			model.EnvironmentNodeMetrics:    model.EnvNodesOK,
-			model.EnvironmentVolumes:        model.EnvVolumesOK, // k3s 自带的本地存储报用量（报的是整块盘的）
 			model.EnvironmentProbes:         model.EnvProbesOK,
 			model.EnvironmentStation:        model.EnvStationOK,
 			model.EnvironmentK8s:            model.EnvK8sOK,
@@ -245,8 +244,13 @@ func environment(t *testing.T, c *client, entryName string, coarse bool) {
 				return fmt.Errorf("入口：%+v", row.Text.Params)
 			}
 		}
-		if i := slices.IndexFunc(check.Absent, func(r model.EnvironmentRow) bool { return r.Key == model.EnvironmentEtcd }); i < 0 || check.Absent[i].Text.Code != model.EnvEtcdDatastore {
-			return fmt.Errorf("k3s 不用 etcd，应写在「本来就没有」里：%+v", check.Absent)
+		for key, code := range map[string]string{
+			model.EnvironmentEtcd:    model.EnvEtcdDatastore, // k3s 不用 etcd
+			model.EnvironmentVolumes: model.EnvVolumesDisk,   // k3s 自带的本地存储报的是整块盘的用量
+		} {
+			if row, err := check.absent(key); err != nil || row.Text.Code != code {
+				return fmt.Errorf("%s 应写在「本来就没有」里：%+v %v", key, row.Text, err)
+			}
 		}
 		if it, err := check.item(model.EnvironmentSampled); err != nil || fmt.Sprint(it.About["services"]) != "[search]" {
 			return fmt.Errorf("按比例送的：%+v %v", it, err)
