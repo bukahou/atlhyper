@@ -67,8 +67,8 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		// 真的环境里跑的：全部都跑时跑，也能单独选
 		store    = "${{ !inputs.seeds && (inputs.real == 'clickhouse' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
 		mac      = "${{ !inputs.seeds && (inputs.real == 'mac' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
-		install  = "${{ !inputs.seeds && (startsWith(inputs.real, 'mac') || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
-		clusters = "${{ !inputs.seeds && inputs.real != 'clickhouse' && !startsWith(inputs.real, 'mac') && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}"
+		install  = "${{ !inputs.seeds && (inputs.real == 'mac' || inputs.real == 'mac-install' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
+		clusters = "${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mac' && inputs.real != 'mac-install' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}"
 	)
 	release, _, _ := readGate(t, "release.yml")
 	if test := release["test"]; test.Uses != "./.github/workflows/test.yml" || test.With["full"] != "${{ github.ref == 'refs/heads/main' }}" {
@@ -80,6 +80,9 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 	}
 	if want := "FULL: ${{ github.event_name == 'pull_request' || inputs.full == true }}\n"; !strings.Contains(raw, want) {
 		t.Errorf("test.yml 里没有 %q", want)
+	}
+	if strings.Contains(raw, "(inputs.real, '") { // 按开头认会认错：machine 也是 mac 开头
+		t.Error("单选哪一种要整个比")
 	}
 	want := map[string]struct {
 		when string

@@ -259,7 +259,7 @@ jobs:
   # 三种入口的 k3s 用的镜像：与发布用同一份 Dockerfile，只存成文件交给下面，不推到任何地方
   cluster-images:
     name: images for real clusters (${{ matrix.service }})
-    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && !startsWith(inputs.real, 'mac') && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mac' && inputs.real != 'mac-install' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -328,7 +328,7 @@ jobs:
   clusters:
     name: real k3s with ${{ matrix.entry }}
     needs: cluster-images
-    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && !startsWith(inputs.real, 'mac') && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && inputs.real != 'mac' && inputs.real != 'mac-install' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -422,7 +422,7 @@ jobs:
   # 在一台 Mac 上真的装一遍：主控直接编出来跑在这台上，照页面给的命令装上、断开一阵、从网页更新、换回来、拿掉（说明见 tools/realmac）
   mac-install:
     name: install on macOS
-    if: ${{ !inputs.seeds && (startsWith(inputs.real, 'mac') || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}
+    if: ${{ !inputs.seeds && (inputs.real == 'mac' || inputs.real == 'mac-install' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}
     runs-on: macos-26
     timeout-minutes: 60
     steps:
