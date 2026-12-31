@@ -254,3 +254,40 @@ func TestGate_GoTestPartsCoverEverythingOnce(t *testing.T) {
 		}
 	}
 }
+
+// Go 的缓存同一个键只存得进一次，先跑完的先存：大家用的那个键只许编得最全的任务存，别的只取；要另存的写明 cache-dependency-path，键不一样
+func TestGate_OnlyOneJobSavesTheGoCache(t *testing.T) {
+	jobs, _, _ := readGate(t, "test.yml")
+	var saves []string
+	own := map[any]string{}
+	takes := 0
+	for name, job := range jobs {
+		for _, s := range job.Steps {
+			switch {
+			case strings.HasPrefix(s.Uses, "actions/setup-go@") && s.With["cache"] != false: // 不写就是存
+				key := s.With["cache-dependency-path"]
+				if key == nil {
+					saves = append(saves, name)
+				} else if own[key] != "" {
+					t.Errorf("%s 与 %s 存的是同一个键", name, own[key])
+				} else {
+					own[key] = name
+				}
+			case strings.HasPrefix(s.Uses, "actions/cache@"), strings.HasPrefix(s.Uses, "actions/cache/save@"):
+				t.Errorf("%s 另存了一份缓存：%s", name, s.Uses)
+			case s.Uses == "./.github/actions/go":
+				takes++
+			}
+		}
+	}
+	if !slices.Equal(saves, []string{"go"}) || takes < 5 {
+		t.Errorf("存 Go 缓存的是 %v，只取的有 %d 个", saves, takes)
+	}
+	b, err := os.ReadFile("../../.github/actions/go/action.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if action := string(b); !strings.Contains(action, "\n        cache: false\n") || !strings.Contains(action, "uses: actions/cache/restore@") || strings.Contains(action, "uses: actions/cache@") {
+		t.Error("只取不存的那个动作也在存")
+	}
+}
