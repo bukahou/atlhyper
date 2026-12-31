@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
 
 // trackedOTelSignals 标沿用的几路（主控按它们判各路这一轮是不是真查到）
@@ -13,23 +14,16 @@ var trackedOTelSignals = []string{
 	cluster.OTelSignalNodeMetrics, cluster.OTelSignalIngressSLO, cluster.OTelSignalTopology,
 }
 
-// otelSignalPresent 这一路在快照里有没有数据（补回上一份之后：没有 = 查询失败且没有上一份可沿用）
-func otelSignalPresent(snap *cluster.OTelSnapshot, signal string) bool {
-	switch signal {
-	case cluster.OTelSignalAPMServices:
-		return snap.APMServices != nil
-	case cluster.OTelSignalLogs:
-		return snap.LogsSummary != nil
-	case cluster.OTelSignalRuntime:
-		return snap.RuntimeNow != nil
-	case cluster.OTelSignalNodeMetrics:
-		return snap.MetricsNodes != nil
-	case cluster.OTelSignalIngressSLO:
-		return snap.SLOIngress != nil
-	case cluster.OTelSignalTopology:
-		return snap.APMTopology != nil
+// ingressOrUnknown 查到了、一行都没有的入口统计：这段时间有样本的是没有请求，交空的一份；一个样本都没有的说不出有没有请求
+// （没有入口、没抓它的指标），交 nil。主控据此分「没有请求」与「不知道」，空的一份照样送出去（SLOIngress 的 omitzero）
+func ingressOrUnknown(list []slo.IngressSLO, coverage *slo.SLOWindowCoverage) []slo.IngressSLO {
+	switch {
+	case len(list) > 0:
+		return list
+	case coverage != nil && (coverage.LastAt != nil || len(coverage.IdleBackends) > 0):
+		return []slo.IngressSLO{}
 	}
-	return false
+	return nil
 }
 
 // otelSignalMemory 列表各路最后一次查到的时刻（只在刷新列表的轮次更新；命中缓存的轮次不动）
@@ -37,9 +31,9 @@ type otelSignalMemory struct {
 	lastOK map[string]time.Time
 }
 
-// staleSignals 这一轮查询失败的几路：补回了上一份的标沿用，没有可沿用的标不可用，都带上这一路最后一次查到的时刻；
-// 查到的几路记下这一刻。须在补回上一份（restoreMissingFromPrev）之后调用
-func (m *otelSignalMemory) staleSignals(failed map[string]bool, snap *cluster.OTelSnapshot, now time.Time) []cluster.StaleKind {
+// staleSignals 这一轮查询失败的几路：以前查到过的标沿用（restoreFailedFromPrev 换成了上一份），从没查到过的标不可用，
+// 都带上这一路最后一次查到的时刻；查到的几路记下这一刻
+func (m *otelSignalMemory) staleSignals(failed map[string]bool, now time.Time) []cluster.StaleKind {
 	var out []cluster.StaleKind
 	for _, signal := range trackedOTelSignals {
 		if !failed[signal] {
@@ -49,7 +43,7 @@ func (m *otelSignalMemory) staleSignals(failed map[string]bool, snap *cluster.OT
 			m.lastOK[signal] = now
 			continue
 		}
-		out = append(out, cluster.StaleKind{Kind: signal, LastSuccessAt: m.lastOK[signal], Unavailable: !otelSignalPresent(snap, signal)})
+		out = append(out, cluster.StaleKind{Kind: signal, LastSuccessAt: m.lastOK[signal], Unavailable: m.lastOK[signal].IsZero()})
 	}
 	return out
 }

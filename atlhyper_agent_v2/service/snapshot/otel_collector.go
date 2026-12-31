@@ -168,24 +168,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 
 	dashboardFresh := s.otelDashboardCache != nil && now.Sub(s.otelDashboardCacheTime) < dashboardTTL
 	if dashboardFresh {
-		// 复用缓存中的 Dashboard 列表
-		cached := s.otelDashboardCache.snapshot
-		snapshot.MetricsSummary = cached.MetricsSummary
-		snapshot.MetricsNodes = cached.MetricsNodes
-		snapshot.APMServices, snapshot.APMServicesAt = cached.APMServices, cached.APMServicesAt
-		snapshot.RuntimeNow = cached.RuntimeNow
-		snapshot.VolumesNow = cached.VolumesNow
-		snapshot.Machines = cached.Machines
-		snapshot.PacketDrops = cached.PacketDrops
-		snapshot.Intake = cached.Intake
-		snapshot.APMTopology = cached.APMTopology
-		snapshot.SLOSummary = cached.SLOSummary
-		snapshot.SLOIngress = cached.SLOIngress
-		snapshot.APMOperations = cached.APMOperations
-		snapshot.RecentTraces = cached.RecentTraces
-		// RecentLogs 不再缓存到快照（日志走 Command → ClickHouse 按需查询）
-		snapshot.LogsSummary = cached.LogsSummary
-		snapshot.StaleSignals = cached.StaleSignals // 缓存里是补回的那几路，照样标着
+		reuseLists(snapshot, s.otelDashboardCache.snapshot)
 	} else if s.dashboardRepo != nil {
 		defaultSince := slo.IngressRecentWindow
 
@@ -200,6 +183,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			result, err := s.dashboardRepo.ListAPMOperations(ctx)
 			if err != nil {
 				log.Warn("Dashboard APMOperations 查询失败", "err", err)
+				markFailed(listOperations)
 				return
 			}
 			mu.Lock()
@@ -229,9 +213,6 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 				markFailed(cluster.OTelSignalAPMServices)
 				return
 			}
-			if result == nil {
-				result = []apm.APMService{} // 查询成功、窗口里没有服务：空切片，不按失败沿用上一份
-			}
 			mu.Lock()
 			snapshot.APMServices, snapshot.APMServicesAt = result, now.UTC()
 			mu.Unlock()
@@ -252,7 +233,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 
 		go func() {
 			defer wg.Done()
-			result, _, err := s.dashboardRepo.ListIngressSLO(ctx, defaultSince)
+			result, coverage, err := s.dashboardRepo.ListIngressSLO(ctx, defaultSince)
 			if err != nil {
 				log.Warn("Dashboard SLOIngress 查询失败", "err", err)
 				markFailed(cluster.OTelSignalIngressSLO)
@@ -260,7 +241,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			}
 			mu.Lock()
 			s.applyRouteHostnames(ctx, result)
-			snapshot.SLOIngress = result
+			snapshot.SLOIngress = ingressOrUnknown(result, coverage)
 			snapshot.SLOSummary = slo.SummarizeIngress(result) // 同一份数据派生，不再二次查询
 			mu.Unlock()
 		}()
@@ -271,6 +252,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			traces, err := s.dashboardRepo.ListRecentTraces(ctx, 500)
 			if err != nil {
 				log.Warn("Dashboard RecentTraces 查询失败", "err", err)
+				markFailed(listRecentTraces)
 				return
 			}
 			mu.Lock()
@@ -293,9 +275,6 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		}()
 
 		s.queryOptionalLists(ctx, snapshot, &wg, &mu, markFailed)
-
-		// RecentLogs 已移除 — 日志不缓存到快照内存
-		// 前端查询走 Command → Agent → ClickHouse 按需查询（Kibana 模式）
 	}
 
 	wg.Wait()
@@ -319,22 +298,9 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		}
 	}
 
-	// 逐信号回退：本轮取不到的信号沿用上一份已知值，成功的照常更新。
-	//
-	// 2026-08-30 修正：旧实现是「任一概览查询失败 → 丢弃整份快照」
-	// （注释写的是「全部失败」，与代码不符），一路超时就作废另外 8 路
-	// 的成功结果。更要命的是 9 路 dashboard 查询失败时连这个保护都不触发 ——
-	// 它们只 log.Warn 后 return，留下 nil 字段被写进 30s 缓存，
-	// Master 见 nil 返 404，面板空白 30 秒后突然恢复
-	// （用户报告的「有时候没数据、有时候又出现」）。
-	//
-	// 原则同 2026-08-29 的 buildNodeMetrics 修复：部分失败不丢弃全部。
-	var restored RestoredSignals
-	if s.otelCache != nil {
-		restored = restoreMissingFromPrev(snapshot, s.otelCache)
-	}
+	restoreFailedFromPrev(snapshot, s.otelCache, failed)
 	if !dashboardFresh && s.dashboardRepo != nil {
-		snapshot.StaleSignals = s.otelSignals.staleSignals(failed, snapshot, now)
+		snapshot.StaleSignals = s.otelSignals.staleSignals(failed, now)
 	}
 	if s.serviceWorkloads != nil {
 		snapshot.ServiceWorkloads = s.serviceWorkloads.observe(rootCtx, now, snapshot.APMServices)
@@ -368,16 +334,16 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		// 回退来的信号传 nil：它们不是本轮新采样点，重复摄入会让
 		// 预聚合时序把「查询失败」伪装成「值保持不变」。
 		ingestNodes := snapshot.MetricsNodes
-		if restored.MetricsNodes {
+		if failed[cluster.OTelSignalNodeMetrics] {
 			ingestNodes = nil
 		}
 		ingestSLO := snapshot.SLOIngress
-		if restored.SLOIngress {
+		if failed[cluster.OTelSignalIngressSLO] {
 			ingestSLO = nil
 		}
 		// 服务统计只在本轮真查到时进时序，且只进有新请求的服务：命中缓存、沿用上一份、同一批请求都不是新读数
 		var ingestAPM []apm.APMService
-		if !dashboardFresh && !restored.APMServices {
+		if !dashboardFresh && !failed[cluster.OTelSignalAPMServices] {
 			ingestAPM = s.apmReadings.newReadings(snapshot.APMServices)
 		}
 		s.conc.Ingest(ingestNodes, ingestSLO, ingestAPM, now)
@@ -387,7 +353,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		if len(ingestNodes) > 0 {
 			s.backfillNodes(rootCtx, ingestNodes)
 		}
-		if snapshot.APMTopology != nil && !restored.APMTopology {
+		if snapshot.APMTopology != nil && !failed[cluster.OTelSignalTopology] {
 			s.conc.IngestEdges(snapshot.APMTopology.Edges, now)
 		}
 		snapshot.NodeMetricsSeries = s.conc.FlushNodeSeries()

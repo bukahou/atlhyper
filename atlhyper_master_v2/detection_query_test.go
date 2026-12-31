@@ -44,6 +44,9 @@ func (w *sceneWorld) query(now time.Time) *cluster.OTelSnapshot {
 	newest := w.newest
 	out := &cluster.OTelSnapshot{Freshness: &newest, APMServices: []apm.APMService{}, APMTopology: &apm.Topology{CallerSide: true, CallerK8s: true},
 		LogsSummary: &logmodel.Summary{SeverityCounts: map[string]int64{}, ServiceErrors: []logmodel.ServiceErrorCount{}}}
+	if !w.collectorStopped { // 入口的指标在来：没有请求时是空的一份
+		out.SLOIngress = []slomodel.IngressSLO{}
+	}
 	id := func(a *sceneApp) string { return a.ns + "/" + a.name + "@prod" }
 	for _, a := range w.apps {
 		recent := a.window.recent(recentSlots)
