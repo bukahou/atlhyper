@@ -69,11 +69,11 @@ func hottestCPUBand(sensors map[string]history.Band, chips map[string]string) hi
 	return out
 }
 
-// mounts 各块已挂载的盘：同一个设备挂在几处时只留路径最短的（一样长时按字母）
+// mounts 各块已挂载的盘：同一个设备挂在几处时只留路径最短的（一样长时按字母）；给 Pod 挂的存储卷不算
 func (m *machineRows) mounts(facts *machineFacts) []history.MountHour {
 	byDevice := map[string]metrics.NodeDisk{}
 	for _, d := range facts.disks {
-		if _, read := m.named[machineMount][d.MountPoint]; !read {
+		if _, read := m.named[machineMount][d.MountPoint]; !read || metrics.PodVolumeMount(d.MountPoint) {
 			continue
 		}
 		had, ok := byDevice[d.Device]
@@ -89,7 +89,7 @@ func (m *machineRows) mounts(facts *machineFacts) []history.MountHour {
 	return out
 }
 
-// disks 各块整盘的读写，标出主磁盘
+// disks 这台机器自己的各块整盘的读写，标出主磁盘（主磁盘是哪种设备都留着）
 func (m *machineRows) disks(facts *machineFacts) []history.DiskHour {
 	devices := map[string]bool{}
 	for _, kind := range []string{machineRead, machineWrite} {
@@ -107,6 +107,9 @@ func (m *machineRows) disks(facts *machineFacts) []history.DiskHour {
 	primary := primaryIODevice(facts.disks, func() []string { return whole })
 	out := make([]history.DiskHour, 0, len(whole))
 	for _, dev := range whole {
+		if !metrics.OwnDisk(dev) && dev != primary {
+			continue
+		}
 		out = append(out, history.DiskHour{Device: dev, Read: m.named[machineRead][dev], Write: m.named[machineWrite][dev], Primary: dev == primary})
 	}
 	return out

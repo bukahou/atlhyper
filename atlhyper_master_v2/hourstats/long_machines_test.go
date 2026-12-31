@@ -203,3 +203,17 @@ func TestMachineHistory_BrokenRow(t *testing.T) {
 		t.Error("没有报错")
 	}
 }
+
+// 早先存下的里有给 Pod 用的存储卷（挂载点、映射出来的设备）与叠在盘上的一层：不画出来
+func TestMachineHistory_OwnDisksOnly(t *testing.T) {
+	const pod = "/var/lib/kubelet/pods/0000-1/volumes/kubernetes.io~csi/pvc-1/mount"
+	s := newService(t, openDB(t), &world{}, testNow)
+	one := history.Band{Lo: 1, Avg: 2, Hi: 3, N: 60}
+	saveDay(t, s, history.PartMachines, date(12, 1), 24, history.DayStats{Machines: []history.MachineHour{{Hour: date(12, 1).Unix(), Node: "node-1", CPU: one,
+		Mounts: []history.MountHour{{Mount: "/", Device: "/dev/sda1", Bytes: 100, Used: one}, {Mount: pod, Device: "/dev/rbd0", Bytes: 5, Used: one}},
+		Disks:  []history.DiskHour{{Device: "dm-0", Write: one}, {Device: "rbd0", Write: one}, {Device: "sda", Write: one}}}}})
+	got := machineHistory(t, s, "node-1", date(11, 1), testNow)
+	if len(got.Mounts) != 1 || got.Mounts[0].Mount != "/" || len(got.Disks) != 1 || got.Disks[0].Device != "sda" {
+		t.Errorf("分区 %+v，盘 %+v", got.Mounts, got.Disks)
+	}
+}

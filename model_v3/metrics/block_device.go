@@ -24,6 +24,21 @@ const rootAlias = "root"
 // physicalDisk 真的盘：回环、内存盘、光驱、device-mapper 的卷不是
 var physicalDisk = regexp.MustCompile(`^(?:(?:x?vd|sd|hd)[a-z]+|nvme\d+n\d+|mmcblk\d+)$`)
 
+// foreignDevice 不是这台机器自己的盘：从网络上映射过来的（多半是给 Pod 用的存储卷，编号随挂载换），光驱、软驱，回环与内存盘
+var foreignDevice = regexp.MustCompile(`^(?:rbd|nbd|drbd|sr|fd|loop|z?ram)\d`)
+
+// OwnDisk 一块整盘是不是这台机器自己的（见 foreignDevice）；叠在别的盘上的一层（dm-N）底下那块另有一行，也不算。
+// 更长的历史按盘存、按盘画时用
+func OwnDisk(dev string) bool {
+	return dev != "" && !foreignDevice.MatchString(dev) && !(&NodeDisk{Device: dev}).DeviceMapperVolume()
+}
+
+// PodVolumeMount 这个挂载点是不是 kubelet 给 Pod 挂的存储卷（<kubelet 的目录>/pods/<Pod 编号>/…）：Pod 换一次就换一个路径
+func PodVolumeMount(path string) bool {
+	_, rest, ok := strings.Cut(path, "/kubelet/pods/")
+	return ok && strings.Contains(rest, "/volume")
+}
+
 // RootAlias 这块盘只写着 /dev/root，不知道真的是哪一块
 func (d *NodeDisk) RootAlias() bool { return strings.TrimPrefix(d.Device, "/dev/") == rootAlias }
 

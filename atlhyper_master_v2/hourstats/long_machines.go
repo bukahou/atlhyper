@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/history"
+	"AtlHyper/model_v3/metrics"
 )
 
 // machineCurves 存着的有哪几条。现查时另有的 cpuUser 等拆开的几条与 memPressure 不存，键不出现
@@ -86,6 +87,9 @@ func (b machineCurveBuilder) add(at cellPoint, m *history.MachineHour) {
 	}
 	b.pair(at, "network", [2]string{"netRx", "netTx"}, m.NetRx, m.NetTx)
 	for _, mount := range m.Mounts {
+		if metrics.PodVolumeMount(mount.Mount) { // 早先存下的里有；Station 现在不给了
+			continue
+		}
 		if mount.Mount == "/" {
 			b.band(at, "disk", mount.Used)
 		}
@@ -103,6 +107,9 @@ func (b machineCurveBuilder) add(at cellPoint, m *history.MachineHour) {
 		}
 	}
 	for _, disk := range m.Disks {
+		if !disk.Primary && !metrics.OwnDisk(disk.Device) {
+			continue
+		}
 		if disk.Primary {
 			b.pair(at, "diskIO", [2]string{"diskRead", "diskWrite"}, disk.Read, disk.Write)
 		}
