@@ -85,6 +85,11 @@ export function useUiRange(active = true): [UiRange, (raw: string) => void] {
   return [withinWeek(range), set];
 }
 
+/** 选的是 90 天、1 年，而这一块（用 useUiRange 的）只留 7 天：旁边要写明看的是最近 7 天 */
+export function useCutToWeek(): boolean {
+  return isLongPreset(useUiRangeValue()[0]);
+}
+
 /** 看得了更早的页用它：顶栏多出 90 天、1 年，longest 是这一页最长的一档。同一页上只留 7 天的块照旧用 useUiRange */
 export function useLongUiRange(active = true, longest: LongRangePreset = "1y"): LongUiRange {
   useRangeInUse(active);
