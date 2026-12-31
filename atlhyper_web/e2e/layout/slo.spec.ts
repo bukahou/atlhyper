@@ -77,7 +77,7 @@ test("只有探测、没有请求的网址：表里看得到，点开有从外�
   await expect(side.getByText(fill(u.note, { path: "/", code: 404 }))).toBeVisible();
   await expect(side.locator(".slo-probe .bars i.crit")).toHaveCount(0);
   for (const name of [s.side.failed, s.side.evidence]) await expect(side.getByRole("button", { name })).toHaveCount(0);
-  await side.getByRole("button", { name: u.fill }).click();
+  await side.getByRole("button", { name: u.fill, exact: true }).click();
   await expect(p.getByRole("combobox", { name: s.probes.modal.host })).toHaveValue(PROBED_ONLY);
 });
 
@@ -86,7 +86,7 @@ test("不在集群路由里的网址：改探测时照实说改不了，不换�
   const config = sloData["GET /api/v2/probes/config"];
   backend.on("GET /api/v2/probes/config", { ...config, items: config.items.filter((it) => it.host !== PROBED_ONLY) });
   await app.open(paths.slo(PROBED_ONLY));
-  await p.getByRole("button", { name: s.probes.unverified.fill }).click();
+  await p.getByRole("button", { name: s.probes.unverified.fill, exact: true }).click();
   await expect(p.getByRole("dialog")).toContainText(fill(s.probes.modal.notListed, { host: PROBED_ONLY }));
   await expect(p.getByRole("combobox", { name: s.probes.modal.host })).toHaveCount(0);
   await expect(p.getByRole("button", { name: s.target.edit })).toHaveCount(0);
@@ -109,7 +109,7 @@ test("改目标时表重新排过、右边换了别的网址：存的还是点�
 
 test("从外面打不开的：最前面那个点是红的，耗时的走势先开着", async ({ page: p, app, backend, t }) => {
   const s = t.ui.slo;
-  backend.on(LIST, withDomain("docs.example.com", { probe: { ...probeOf("docs.example.com"), state: "down", tag: "unreachable", consecutiveFailures: 4 } }));
+  backend.on(LIST, withDomain("docs.example.com", { probe: { ...probeOf("docs.example.com"), state: "down", tag: "unreachable", consecutiveFailures: 4 }, probeInList: true }));
   await app.open(paths.slo("docs.example.com"));
   const row = rowOf(p, s, "docs.example.com");
   await expect(row).toContainText(s.probes.tags.unreachable);
