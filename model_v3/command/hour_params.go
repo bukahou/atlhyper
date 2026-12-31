@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/history"
 	logmodel "AtlHyper/model_v3/log"
 )
 
@@ -35,7 +36,7 @@ type HourRange struct {
 
 // HourStatsParams hour_stats 的参数
 type HourStatsParams struct {
-	// Parts 要哪几份（链路 apm.HourPart*，日志 logmodel.HourPart*）
+	// Parts 要哪几份（链路 apm.HourPart*，日志 logmodel.HourPart*，机器与网址 history.Part*）
 	Parts  []string    `json:"parts,omitempty"`
 	Ranges []HourRange `json:"ranges,omitempty"`
 	// Background 没有人在等：让有人在等的查询先拿 ClickHouse 的空位，并少用几个核
@@ -45,11 +46,14 @@ type HourStatsParams struct {
 var (
 	traceHourParts = setOf(apm.HourPartServices, apm.HourPartOperations, apm.HourPartCalls, apm.HourPartCounts)
 	logHourParts   = setOf(logmodel.HourPartLevels, logmodel.HourPartCounts)
+	// metricHourParts 机器与网址的（query_metrics）
+	metricHourParts = setOf(history.PartMachines, history.PartSites, history.PartMachineCounts, history.PartSiteCounts)
 )
 
 func (p HourStatsParams) given() bool { return len(p.Parts) > 0 || len(p.Ranges) > 0 || p.Background }
 
-func (p HourStatsParams) validate(known map[string]bool, countsPart string) error {
+// validate countsParts 是只数个数的那几份：只要它们时可以看得更长
+func (p HourStatsParams) validate(known map[string]bool, countsParts ...string) error {
 	if len(p.Parts) == 0 {
 		return errors.New("hour_stats 须给出 parts")
 	}
@@ -69,7 +73,7 @@ func (p HourStatsParams) validate(known map[string]bool, countsPart string) erro
 		span += r.To.Sub(r.From)
 	}
 	limit := MaxHourStatsSpan
-	if !slices.ContainsFunc(p.Parts, func(part string) bool { return part != countsPart }) {
+	if !slices.ContainsFunc(p.Parts, func(part string) bool { return !slices.Contains(countsParts, part) }) {
 		limit = MaxHourCountsSpan
 	}
 	if span > limit {

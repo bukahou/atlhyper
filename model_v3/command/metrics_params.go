@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/model_v3/history"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -31,6 +32,8 @@ type QueryMetricsParams struct {
 	PVC string `json:"pvc,omitempty"`
 	// middleware_history：命名空间里的哪几个 Pod
 	Pods []string `json:"pods,omitempty"`
+	// 以下只给 hour_stats 用
+	HourStatsParams
 }
 
 // Action 子动作（空按默认）
@@ -59,6 +62,11 @@ func (p QueryMetricsParams) Validate() error {
 	action := p.Action()
 	if !metricsSubActions[action] {
 		return fmt.Errorf("未知的指标查询 sub_action: %q", p.SubAction)
+	}
+	if action == MetricsHourStats {
+		return p.HourStatsParams.validate(metricHourParts, history.PartMachineCounts, history.PartSiteCounts)
+	} else if p.HourStatsParams.given() {
+		return fmt.Errorf("parts / ranges / background 只给 %s", MetricsHourStats)
 	}
 	switch action {
 	case MetricsGetNode, MetricsGetHistory, MetricsNodeDiskFullest, MetricsProgramUsage:

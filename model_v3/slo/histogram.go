@@ -116,7 +116,7 @@ func P95Floor(items []IngressSLO) (estimated bool, floorMs float64) {
 	for i := range items {
 		if items[i].TotalRequests > 0 {
 			estimated = estimated || items[i].LatencyCoarse
-			h.Add(splitBuckets(items[i].LatencyBuckets))
+			h.Add(SplitBuckets(items[i].LatencyBuckets))
 		}
 	}
 	if !estimated || len(h.parts) != 1 || len(h.parts[0].bounds) >= CoarseBounds {
