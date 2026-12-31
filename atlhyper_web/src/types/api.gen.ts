@@ -5942,7 +5942,7 @@ export interface components {
              * @description ok 有最近几分钟的数，没有事；其余都说明有什么事或为什么没有数（memory_full 到 evicting 的意思见 MiddlewareFinding）：only_in_traces 只从链路里看到，没有它自己的数；not_running Pod 没有在跑；link_down 与主之间断了；unreachable Station 连不上它；no_data 在跑，但最近几分钟一个数都没有收到；refused 连得上，不给看（受保护模式、账号没有权限、那个端口要 TLS）；needs_password 要密码；needs_account 要给一个只读账号；no_port 容器没有声明端口；not_collected 自动采集关着；unknown 这一次没有查成
              * @enum {string}
              */
-            code: "not_running" | "link_down" | "stores_down" | "memory_full" | "connections_full" | "unreachable" | "stores_disconnected" | "connections_rejected" | "lagging" | "low_space" | "replicas_missing" | "evicting" | "no_data" | "refused" | "needs_password" | "needs_account" | "no_port" | "not_collected" | "unknown" | "only_in_traces" | "ok";
+            code: "not_running" | "link_down" | "stores_down" | "memory_full" | "connections_full" | "unreachable" | "stores_disconnected" | "connections_rejected" | "lagging" | "low_space" | "replicas_missing" | "evicting" | "no_data" | "refused" | "account_rejected" | "account_invalid" | "needs_restart" | "needs_password" | "needs_account" | "no_port" | "not_collected" | "unknown" | "only_in_traces" | "ok";
         };
         /** @description 一套：一个 TiDB 集群、一组主从加哨兵的 Redis、单个的一个 */
         MiddlewareSystem: {
@@ -6192,6 +6192,11 @@ export interface components {
              * @description 多少秒没有收到主的话；断着为 null
              */
             silentSeconds: number | null;
+            /**
+             * Format: int64
+             * @description PostgreSQL、MySQL 才有：放到的那一笔是主上多少秒以前的
+             */
+            lagSeconds?: number;
         };
         /** @description TiDB 的语句，最近几分钟的平均；它自己内部执行的不算 */
         MiddlewareQueries: {

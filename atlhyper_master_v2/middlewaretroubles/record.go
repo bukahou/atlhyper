@@ -149,7 +149,7 @@ func unreadable(src *middleware.System, code string) bool {
 		if one.State == middleware.StateOK || one.LastSeenAt == nil {
 			continue
 		}
-		answers := one.State == middleware.StateRefused || one.State == middleware.StateNeedsPassword || one.State == middleware.StateNeedsAccount
+		answers := slices.Contains(connectable, one.State)
 		if code != middleware.StateUnreachable || !answers { // 要密码也是连得上了
 			return true
 		}
@@ -191,4 +191,10 @@ func worse(f model.MiddlewareFinding, than *aiops.MiddlewareFact) bool {
 		return bigger(f.Pct, than.Pct)
 	}
 	return bigger(f.Value, than.Value)
+}
+
+// connectable 没有数、但答了话的：不是连不上
+var connectable = []string{
+	middleware.StateRefused, middleware.StateFull, middleware.StateNeedsPassword, middleware.StateNeedsAccount,
+	middleware.StateAccountRejected, middleware.StateAccountInvalid, middleware.StateNeedsRestart,
 }

@@ -45,6 +45,12 @@ func middlewareInstance(src *middleware.Instance) model.MiddlewareInstance {
 			out.Queries.Errors = append(out.Queries.Errors, model.MiddlewareErrorCount(e))
 		}
 	}
+	if d := src.Database; d != nil {
+		out.Connections = usageOf(src.Connections, d.MaxConnections)
+		if rep := d.Replication; rep != nil {
+			out.Replication = &model.MiddlewareReplication{LinkUp: rep.LinkUp, LagSeconds: rep.LagSeconds}
+		}
+	}
 	r := src.Redis
 	if r == nil {
 		return out

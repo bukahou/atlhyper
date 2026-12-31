@@ -154,8 +154,9 @@ type MiddlewareRedis struct {
 // MiddlewareReplication 一个从与主之间
 type MiddlewareReplication struct {
 	LinkUp        bool   `json:"linkUp"`
-	LagBytes      *int64 `json:"lagBytes"`      // 主没有说到它为 null
-	SilentSeconds *int64 `json:"silentSeconds"` // 断着为 null
+	LagBytes      *int64 `json:"lagBytes"`             // 主没有说到它为 null
+	SilentSeconds *int64 `json:"silentSeconds"`        // 断着为 null
+	LagSeconds    *int64 `json:"lagSeconds,omitempty"` // PostgreSQL、MySQL 才有
 }
 
 // MiddlewareQueries TiDB 的语句，最近几分钟的平均；它自己内部执行的不算
