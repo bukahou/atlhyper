@@ -206,6 +206,10 @@ func TestStation_ReceivesWhileNotReady(t *testing.T) {
 	if grace := stationOf(t, ms).Spec.Template.Spec.TerminationGracePeriodSeconds; grace == nil || *grace < 60 {
 		t.Errorf("四个容器共用这段停止时间，默认的 30 秒不够：%v", grace)
 	}
+	// Agent 攒得住，要等采集器的几路都准备好了才送：早送的认不出是哪个 Pod
+	if get[*corev1.Service](t, ms, "Service", releaseName+"-station").Spec.PublishNotReadyAddresses {
+		t.Error("Agent 往 Station 送的那个地址，没就绪也接着送")
+	}
 }
 
 // 内存里的数据由 ClickHouse 自己的停前钩子写到盘上：它只等采集器退出，不等别的容器的钩子。外接的 ClickHouse 没有这个容器，谁也不用等

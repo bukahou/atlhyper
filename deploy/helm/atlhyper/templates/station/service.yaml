@@ -42,7 +42,8 @@ metadata:
   labels: {{- include "atlhyper.labels" (list . "station") | nindent 4 }}
 spec:
   type: ClusterIP
-  publishNotReadyAddresses: true
+  # ⛔ 不写 publishNotReadyAddresses：要等 Station 就绪了才送。采集器的链路、日志、指标共用一个接收口，哪一路先准备好它就开了，
+  # 别的两路还认不出是哪个 Pod；Agent 替应用攒着的正好在那零点几秒里涌进来，就标不上了。Agent 攒得住，晚几秒送一条不少
   selector: {{- include "atlhyper.selectorLabels" (list . "station") | nindent 4 }}
   ports:
     - { name: otlp-http, port: 4318, targetPort: 4318 }
