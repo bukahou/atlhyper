@@ -1,0 +1,35 @@
+/** 一套数据库、缓存出了问题的说法，键是中间件状态的代号。每一句与通知里的相同，按同一份样例核对（lib/incident/what.test.ts） */
+
+export const middlewareSaidZh = {
+  titled: "{system} {problem}",
+  unknown: "出问题了",
+  problems: {
+    memory_full: "内存快满了",
+    connections_full: "连接快满了",
+    connections_rejected: "连接满了，拒绝过新的",
+    link_down: "主从断开了",
+    lagging: "从的落后主的很多",
+    unreachable: "连不上了",
+    stores_down: "有存储节点不在了",
+    stores_disconnected: "有存储节点没有声音",
+    low_space: "存储节点快没有空间了",
+    replicas_missing: "有数据少了副本",
+    evicting: "淘汰得比平时多很多",
+  } as Record<string, string>,
+  notes: {
+    memory_full: "{pod} 用了 {n}，是上限 {limit} 的 {pct}%；它满了不会淘汰旧的，再写就报错",
+    connections_full: "{pod} 有 {n} 个连接，是上限 {limit} 个的 {pct}%",
+    connections_rejected: "{pod} 最近十分钟拒绝了 {n} 个连接",
+    link_down: "{pod} 收不到主的数据",
+    lagging: "{pod} 落后 {n}",
+    unreachable: "{pod} 原来连得上",
+    stores_down: "{n} 个存储节点",
+    stores_disconnected: "{n} 个存储节点",
+    low_space: "{n} 个存储节点",
+    replicas_missing: "{n} 块数据",
+    evicting: "{pod} 每分钟淘汰 {n} 个，平时最忙的时候 {limit} 个",
+  } as Record<string, string>,
+  silent: "{pod} 有 {seconds} 秒没有收到主的数据",
+  several: "（共 {n} 个实例这样）",
+  also: "另外{problem}：{note}",
+};

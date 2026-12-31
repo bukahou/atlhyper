@@ -15,7 +15,7 @@ export function useDeliveryTitle(): (d: Pick<NotifyDelivery, "alertTitle" | "tit
   const { t } = useI18n();
   const reasonTexts = useReasonTexts();
   const what = useWhatTexts();
-  const paramTexts = { type: t.ui.incidents.subjectType, reason: t.ui.resources.eventReason };
+  const paramTexts = { type: t.ui.incidents.subjectType, reason: t.ui.resources.eventReason, problem: { ...t.ui.what.middleware.problems, "": t.ui.what.middleware.unknown } };
   const signalNames = t.aiops.detail.signalName as Record<string, string>;
   const problem = (signal: string, cause: string) => {
     const reason = signalReasonText(signal as IncidentSignal, cause, reasonTexts);

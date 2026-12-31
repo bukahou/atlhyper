@@ -34,6 +34,7 @@ export const MOCK_DETECTORS: DetectorList = {
     { key: "machine_script_late", enabled: true, opens: "incident", params: { scriptRuns: 3, scriptGraceMinSeconds: 600, scriptGraceMaxSeconds: 21600 } },
     { key: "machine_container_stopped", enabled: true, opens: "incident", params: { containerGoneSeconds: 300, containerComposeRanSeconds: 600, containerRanSeconds: 86400 } },
     { key: "disk_filling", enabled: true, opens: "incident", params: { diskFillWarnDays: 30, diskFillCritDays: 7, diskFillWarnLeftPercent: 5, diskFillCritLeftPercent: 2, diskFillSystemPercent: 90 } },
+    { key: "middleware_trouble", enabled: true, opens: "incident", params: { middlewareTellSeconds: 300, middlewareBackSeconds: 600, middlewareFullPercent: 80, middlewareCritPercent: 95, middlewareLagMiB: 64, middlewareSilentSeconds: 30, middlewareEvictTimes: 3 } },
     {
       key: "platform_health",
       enabled: true,

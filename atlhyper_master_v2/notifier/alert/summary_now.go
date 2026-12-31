@@ -23,6 +23,8 @@ func (f *SummaryFacts) now(c *wording.Copy) string {
 		return containerNow(c, f.Detector.ContainerOf())
 	case f.Detector.DiskOf() != nil:
 		return diskNow(c, f.Detector.DiskOf())
+	case f.Detector.MiddlewareOf() != nil:
+		return joined(c, f.Detector.MiddlewareOf().NotesIn(c)...)
 	case f.Detector != nil:
 		return joined(c, f.detected(c), f.whyUnreachable(c), f.behind(c))
 	case f.saysMemoryKill():

@@ -59,6 +59,8 @@ func MachineItemKind(detector string) string {
 		return EntityMachineContainer
 	case DetectorDiskFilling:
 		return EntityNodeDisk
+	case DetectorMiddlewareTrouble:
+		return EntityMiddleware
 	}
 	return EntityMachineScript
 }
@@ -160,6 +162,9 @@ func (d *DetectorTrigger) MachineItemOver() string {
 	if v := d.DiskOf(); v != nil {
 		return v.Over
 	}
+	if m := d.MiddlewareOf(); m != nil {
+		return m.Over
+	}
 	if s := d.ScriptOf(); s != nil {
 		return s.Over
 	}
@@ -167,7 +172,7 @@ func (d *DetectorTrigger) MachineItemOver() string {
 }
 
 func (w *IncidentWhat) fromMachineItem(d *DetectorTrigger) {
-	w.Script, w.Container, w.Disk = d.ScriptOf().In(time.UTC), d.ContainerOf().In(time.UTC), d.DiskOf()
+	w.Script, w.Container, w.Disk, w.Middleware = d.ScriptOf().In(time.UTC), d.ContainerOf().In(time.UTC), d.DiskOf(), d.MiddlewareOf()
 	switch d.Key {
 	case DetectorScriptLate:
 		w.Kind = WhatScriptLate
@@ -175,6 +180,8 @@ func (w *IncidentWhat) fromMachineItem(d *DetectorTrigger) {
 		w.Kind = WhatContainerStopped
 	case DetectorDiskFilling:
 		w.Kind = WhatDiskFilling
+	case DetectorMiddlewareTrouble:
+		w.Kind = WhatMiddlewareTrouble
 	default:
 		w.Kind = WhatScriptFailed
 	}
@@ -192,6 +199,8 @@ type MachineTrouble struct {
 	Script    *ScriptTrouble
 	Container *ContainerTrouble
 	Disk      *DiskTrouble
+	// Middleware 说的是一套中间件时才有
+	Middleware *MiddlewareTrouble
 }
 
 // endMachineItem 这件事没有了：留着最后知道的样子，写上是为什么（跑好了的 over 为空）。主控重启之后只记得是哪一样
@@ -208,6 +217,12 @@ func (d *DetectorTrigger) endMachineItem(over string) {
 		d.Disk = &last
 		return
 	}
+	if m := d.MiddlewareOf(); m != nil {
+		last := *m
+		last.Over = over
+		d.Middleware = &last
+		return
+	}
 	last := *d.ScriptOf()
 	last.Over = over
 	d.Script = &last
@@ -219,5 +234,5 @@ func (d *DetectorTrigger) NoteMachineItem(t *MachineTrouble, over string) {
 		d.endMachineItem(over)
 		return
 	}
-	d.Script, d.Container, d.Disk = t.Script, t.Container, t.Disk
+	d.Script, d.Container, d.Disk, d.Middleware = t.Script, t.Container, t.Disk, t.Middleware
 }

@@ -3,6 +3,7 @@ package model
 import (
 	"cmp"
 	"slices"
+	"time"
 
 	"AtlHyper/model_v3/middleware"
 )
@@ -29,12 +30,15 @@ const (
 	// MiddlewareLagBytes 与 MiddlewareSilentSeconds 照 Redis 自己的默认值定：主给一个从攒着没发出去的到 64 MiB、持续一分钟，主会断开它
 	// （client-output-buffer-limit replica）；主每 10 秒说一次话、60 秒没有声音算断（repl-ping-replica-period、repl-timeout），30 秒是连着错过三次
 	MiddlewareLagBytes      = 64 << 20
-	MiddlewareSilentSeconds = 30
+	MiddlewareSilentSeconds = middleware.SilentSeconds
 	// MiddlewareEvictTimes 每分钟淘汰的到平时最忙的那些小时的几倍才算多很多；少于 MiddlewareEvictMinPerMinute 个的不算；
 	// 看过的不到 MiddlewareEvictMinHours 个小时时没有「平时」，不判
 	MiddlewareEvictTimes        = 3.0
 	MiddlewareEvictMinPerMinute = 100.0
 	MiddlewareEvictMinHours     = 24
+	// MiddlewareTellAfter 一样不对连着这么久才提醒：滚动更新时主从会断几十秒，连接数会一下子上去。MiddlewareBackAfter 没有了满这么久才算好，数在线上来回时不反复说
+	MiddlewareTellAfter = 5 * time.Minute
+	MiddlewareBackAfter = 10 * time.Minute
 )
 
 // middlewareStatuses 从要紧到不要紧，一套的状态取最前面的那一种。
@@ -63,6 +67,11 @@ var middlewareStatuses = []ViewStatus{
 	{ToneUnknown, middleware.StateUnknown},
 	{ToneUnknown, MiddlewareStatusOnlyInTraces},
 	{ToneOK, middleware.StateOK},
+}
+
+// MiddlewareWarnsToo 这一样有没有黄的一档（内存、连接先黄后红；断了的只有红）
+func MiddlewareWarnsToo(code string) bool {
+	return slices.Contains(middlewareStatuses, ViewStatus{ToneWarn, code})
 }
 
 // CompareMiddlewareStatus 要紧的在前；不认识的排在最后

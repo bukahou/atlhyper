@@ -78,6 +78,7 @@ export const notifyEn: typeof notifyZh = {
     script_late: "Script {script} on machine {machine} did not run on time",
     machine_container_stopped: "Container {container} on machine {machine} stopped and did not come back",
     disk_filling: "Disk {mount} on {host} is running out of space",
+    middleware_trouble: "{system}: {problem}",
     cogroup_probe_unreachable: "{count} public domains won’t open from outside at the same time ({targets})",
     cogroup_cert_expiring: "Certificates of {count} domains expire soon ({targets})",
     cogroup_condition: "{count} objects crossed alert condition “{condition}” at the same time ({targets})",

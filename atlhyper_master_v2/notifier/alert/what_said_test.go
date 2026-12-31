@@ -97,8 +97,20 @@ func whatCases() map[string]aiops.Happened {
 			Disk: &aiops.DiskTrouble{Host: "node-1", Mount: "/data", Role: "data", TotalBytes: 2000 << 30, LeftBytes: 310 << 30, LeftPct: 15.5, Days: f64(12.4)}}},
 		"39 system disk of a machine": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorDiskFilling, Target: "backup-01/", Value: 93,
 			Disk: &aiops.DiskTrouble{Host: "backup-01", Outside: true, Mount: "/", Role: "system", TotalBytes: 100 << 30, LeftBytes: 7 << 30, LeftPct: 7}}},
-		"26 other signal": problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
+		"40 redis almost full, two more things": {At: at, Detector: middlewareTrigger("redis/shop/cache",
+			aiops.MiddlewareFact{Code: "memory_full", Tone: "crit", Pod: "cache-0", Instances: 2, Value: f64(1.94 * (1 << 30)), Limit: f64(2 << 30), Pct: f64(97.04)},
+			aiops.MiddlewareFact{Code: "connections_rejected", Tone: "warn", Pod: "cache-0", Instances: 1, Value: f64(12)},
+			aiops.MiddlewareFact{Code: "lagging", Tone: "warn", Pod: "cache-1", Instances: 1, Value: f64(80 << 20), Seconds: ptr[int64](3)}, aiops.MiddlewareFact{Code: "evicting", Tone: "warn"})},
+		"41 tidb store down":        {At: at, Detector: middlewareTrigger("tidb/shop/orders", aiops.MiddlewareFact{Code: "stores_down", Tone: "crit", Value: f64(1)}, aiops.MiddlewareFact{Code: "replicas_missing", Tone: "warn", Value: f64(120)})},
+		"42 replica has gone quiet": {At: at, Detector: middlewareTrigger("redis/shop/cache", aiops.MiddlewareFact{Code: "lagging", Tone: "warn", Pod: "cache-1", Instances: 1, Value: f64(1 << 20), Seconds: ptr[int64](45)})},
+		"26 other signal":           problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
 	}
+}
+
+func middlewareTrigger(id string, facts ...aiops.MiddlewareFact) *aiops.DetectorTrigger {
+	m := aiops.NewMiddlewareTrouble(id)
+	m.Findings = facts
+	return &aiops.DetectorTrigger{Key: aiops.DetectorMiddlewareTrouble, Target: id, Value: len(facts), Middleware: m}
 }
 
 func buildWhatSamples(t *testing.T) []byte {

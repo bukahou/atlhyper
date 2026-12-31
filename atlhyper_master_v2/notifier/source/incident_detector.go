@@ -14,6 +14,13 @@ func withDetector(details map[string]string, transition aiops.IncidentTransition
 		withSilentMachines(details, d)
 		return
 	}
+	if m := d.MiddlewareOf(); m != nil {
+		details[alert.DetailMiddleware] = m.Label
+		if len(m.Findings) > 0 {
+			details[alert.DetailMiddlewareProblem] = m.Findings[0].Code
+		}
+		return
+	}
 	if aiops.IsMachineItemDetector(d.Key) {
 		withMachineItem(details, d)
 		return

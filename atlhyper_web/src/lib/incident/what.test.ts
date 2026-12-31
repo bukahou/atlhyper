@@ -15,7 +15,7 @@ describe("出了什么事：页面与通知说的是同一句", () => {
       it(`${sample.name} · ${lang}`, () => {
         const notice = sample.notice[lang as keyof typeof sample.notice];
         const said = sayWhat(sample.what as IncidentWhat | null, "checkout", false, texts(t as typeof zh));
-        if (!sample.what?.machines?.all && !sample.what?.script && !sample.what?.machineContainer && !sample.what?.disk) expect(said.title).toContain("checkout"); // 全都没有声音的不点名，脚本、容器、盘的写自己的名字
+        if (!sample.what?.machines?.all && !sample.what?.script && !sample.what?.machineContainer && !sample.what?.disk && !sample.what?.middleware) expect(said.title).toContain("checkout"); // 全都没有声音的不点名，脚本、容器、盘的写自己的名字
         if (sample.what) expect(said.clauses.length).toBeGreaterThan(0);
         // 页面上的每一段都能在通知的那一句里原样找到：字、数、位数都一样
         for (const clause of said.clauses) expect(notice.toLowerCase()).toContain(clause.replace(" · ", lang === "zh" ? "（" : lang === "ja" ? "（" : " (").toLowerCase());

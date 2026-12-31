@@ -12,10 +12,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
+	"AtlHyper/atlhyper_master_v2/middlewaretroubles"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/nodeagents"
 	"AtlHyper/atlhyper_master_v2/notifier/source"
@@ -68,6 +70,9 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 		model.DetectorCertExpiring:     {CertWarnDays: model.ProbeCertWarnDays, CertRenewLookbackDays: model.ProbeCertRenewLookbackDays},
 		model.DetectorDiskFilling: {DiskFillWarnDays: model.DataDiskWarnDays, DiskFillCritDays: model.DataDiskCritDays, DiskFillWarnLeftPercent: model.DataDiskWarnLeftPct,
 			DiskFillCritLeftPercent: model.DataDiskCritLeftPct, DiskFillSystemPercent: model.ResourceCritPct},
+		model.DetectorMiddlewareTrouble: {MiddlewareTellSeconds: int(model.MiddlewareTellAfter.Seconds()), MiddlewareBackSeconds: int(model.MiddlewareBackAfter.Seconds()),
+			MiddlewareFullPercent: model.MiddlewareFullWarnPct, MiddlewareCritPercent: model.MiddlewareFullCritPct, MiddlewareLagMiB: model.MiddlewareLagBytes >> 20,
+			MiddlewareSilentSeconds: model.MiddlewareSilentSeconds, MiddlewareEvictTimes: model.MiddlewareEvictTimes},
 		model.DetectorPlatformHealth: {
 			PlatformIntervalSeconds: int(cluster.PlatformCheckInterval.Seconds()), PlatformBadRounds: cluster.PlatformBadRounds, PlatformSlowMs: cluster.PlatformSlowMs,
 			DiskWriteHighMs: model.DiskWriteHighMs, DiskWriteHighSeconds: int(model.DiskWriteHighFor.Seconds()),
@@ -76,10 +81,11 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 	}
 }
 
-// wireDisks 自带检测「盘快满了」由容量的预测判；吊销了的机器的盘不再列、不再判
-func wireDisks(conditions *alertcond.Service, forecasts *capacity.Service, outside *machines.Service) {
+// wireObjectDetectors 自带检测「盘快满了」由容量的预测判，吊销了的机器的盘不再列、不再判；「数据库、缓存出问题」说过什么记在设置表里
+func wireObjectDetectors(conditions *alertcond.Service, forecasts *capacity.Service, outside *machines.Service, store datahub.Store, settings database.SettingsRepository) {
 	forecasts.SetMachines(outside)
 	conditions.SetDisks(forecasts)
+	conditions.SetMiddleware(middlewaretroubles.NewWatcher(store, store, settings))
 }
 
 // newDetectorSwitches 自带检测的开关：启动时读库，读不出来就启动失败

@@ -33,7 +33,7 @@ func diskNow(c *wording.Copy, d *aiops.DiskTrouble) string {
 	return joined(c, left, days)
 }
 
-// machineItemOver 机器上的一样东西的事结束了：好了，或不是因为好了才结束的；说的不是机器上的东西时为空
+// machineItemOver 机器上的一样东西、集群里的一套中间件的事结束了：好了，或不是因为好了才结束的；说的不是这些时为空
 func (f *SummaryFacts) machineItemOver(c *wording.Copy) string {
 	over := f.Detector.MachineItemOver()
 	switch {
@@ -41,6 +41,8 @@ func (f *SummaryFacts) machineItemOver(c *wording.Copy) string {
 		return pick(over, c.MachineContainer.Quiet, c.MachineContainer.Gone, c.MachineContainer.Again)
 	case f.Detector.DiskOf() != nil:
 		return pick(over, c.Disk.Freed, c.Disk.Gone, c.Disk.Freed)
+	case f.Detector.MiddlewareOf() != nil:
+		return pick(over, c.Middleware.Off, c.Middleware.Gone, c.Middleware.Back)
 	case f.Detector.ScriptOf() == nil:
 		return ""
 	case f.Detector.Key == aiops.DetectorScriptLate:

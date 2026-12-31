@@ -33,6 +33,8 @@ type IncidentWhat struct {
 	Container *ContainerTrouble `json:"machineContainer,omitempty"`
 	// Disk 快满了的是哪台机器上的哪块盘；别的事没有
 	Disk *DiskTrouble `json:"disk,omitempty"`
+	// Middleware 出问题的是哪一套数据库、缓存，哪几样不对；别的事没有
+	Middleware *MiddlewareTrouble `json:"middleware,omitempty"`
 	// Condition 告警条件过的线；其余与看的人没有权限看条件的为 null
 	Condition *WhatCondition `json:"condition"`
 	// Days 证书还剩几天；其余为 0
@@ -67,7 +69,10 @@ const (
 	// WhatContainerStopped 外面的机器上的容器停了、没有再起来
 	WhatContainerStopped = "machine_container_stopped"
 	// WhatDiskFilling 一台节点或机器上的一块盘快满了
-	WhatDiskFilling   = "disk_filling"
+	WhatDiskFilling = "disk_filling"
+	// WhatMiddlewareTrouble 集群里的一套数据库、缓存出问题了
+	WhatMiddlewareTrouble = "middleware_trouble"
+
 	WhatConditionLine = "condition"     // 告警条件过线
 	WhatSignal        = "signal"        // 其余：写是哪一类信号与原因
 	WhatNoOwnSignal   = "no_own_signal" // 自己没有异常，是依赖的对象带的
@@ -151,7 +156,7 @@ func WhatOf(h *Happened) *IncidentWhat {
 		w.Kind, w.Condition = WhatConditionLine, &WhatCondition{Name: c.Name, Value: c.Value, Threshold: c.Threshold, Op: c.Op, Unit: c.Unit}
 	case h.Detector != nil && h.Detector.Key == DetectorMachineSilent:
 		w.Kind, w.Machines = WhatMachineSilent, h.Detector.Silent.In(time.UTC)
-	case h.Detector != nil && IsMachineItemDetector(h.Detector.Key):
+	case h.Detector != nil && IsItemDetector(h.Detector.Key):
 		w.fromMachineItem(h.Detector)
 	case h.Detector != nil:
 		w.Kind, w.Host, w.Reason = WhatUnreachable, h.Detector.Target, h.Detector.Reason

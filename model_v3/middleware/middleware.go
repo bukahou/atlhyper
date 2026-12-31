@@ -14,6 +14,20 @@ const (
 	KindMySQL      = "mysql"
 )
 
+// kindLabels 各种的写法，三种语言都一样
+var kindLabels = map[string]string{KindTiDB: "TiDB", KindRedis: "Redis", KindPostgreSQL: "PostgreSQL", KindMySQL: "MySQL"}
+
+// KindLabel 一种怎么写给人看；不认识的原样
+func KindLabel(kind string) string {
+	if label, ok := kindLabels[kind]; ok {
+		return label
+	}
+	return kind
+}
+
+// SilentSeconds 从的这么久没有收到主的话算落后：主每 10 秒说一次话、60 秒没有声音算断，30 秒是连着错过三次
+const SilentSeconds = 30
+
 // 实例的角色
 const (
 	RoleTiDB       = "tidb"

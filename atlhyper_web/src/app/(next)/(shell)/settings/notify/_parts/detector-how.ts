@@ -102,6 +102,16 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
         critLeft: p.diskFillCritLeftPercent ?? 0,
         system: p.diskFillSystemPercent ?? 0,
       });
+    case "middleware_trouble":
+      return fill(b.how.middleware_trouble, {
+        full: p.middlewareFullPercent ?? 0,
+        crit: p.middlewareCritPercent ?? 0,
+        lag: p.middlewareLagMiB ?? 0,
+        silent: span(p.middlewareSilentSeconds ?? 0),
+        times: p.middlewareEvictTimes ?? 0,
+        tell: span(p.middlewareTellSeconds ?? 0),
+        back: span(p.middlewareBackSeconds ?? 0),
+      });
     case "probe_unreachable":
       return fill(b.how.probe_unreachable, { n: p.failAfter ?? 0, d: span(p.probeIntervalSeconds ?? 0), r: span(p.recoverSeconds ?? 0) });
     case "cert_expiring":

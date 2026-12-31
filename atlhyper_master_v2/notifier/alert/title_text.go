@@ -64,6 +64,8 @@ func (a *Alert) TitleText(c *wording.Copy) string {
 		return wording.Fill(c.MachineContainer.Stopped, "machine", p["machine"], "container", p["container"])
 	case TitleDiskFilling:
 		return wording.Fill(c.Disk.Filling, "host", p["host"], "mount", p["mount"])
+	case TitleMiddlewareTrouble:
+		return c.Middleware.Title(p["system"], p["problem"])
 	case TitleCoGroupProbeUnreachable:
 		return wording.Fill(t.GroupUnreachable, "n", p["count"])
 	case TitleCoGroupCertExpiring:

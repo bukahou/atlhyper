@@ -1186,5 +1186,150 @@
       "ja": "残り 7 GiB（7%）",
       "zh": "还剩 7 GiB（7%）"
     }
+  },
+  {
+    "name": "40 redis almost full, two more things",
+    "what": {
+      "kind": "middleware_trouble",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "middleware": {
+        "id": "redis/shop/cache",
+        "kind": "redis",
+        "namespace": "shop",
+        "name": "cache",
+        "label": "Redis shop/cache",
+        "findings": [
+          {
+            "code": "memory_full",
+            "tone": "crit",
+            "pod": "cache-0",
+            "instances": 2,
+            "value": 2083059138.56,
+            "limit": 2147483648,
+            "pct": 97.04
+          },
+          {
+            "code": "connections_rejected",
+            "tone": "warn",
+            "pod": "cache-0",
+            "instances": 1,
+            "value": 12
+          },
+          {
+            "code": "lagging",
+            "tone": "warn",
+            "pod": "cache-1",
+            "instances": 1,
+            "value": 83886080,
+            "seconds": 3
+          },
+          {
+            "code": "evicting",
+            "tone": "warn"
+          }
+        ]
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "cache-0 uses 1.9 GiB, 97% of its 2 GiB limit; it does not evict old keys, so writes will fail once it is full (2 instances like this); also out of connections, new ones were refused: cache-0 refused 12 connections in the last 10 minutes; also a replica is far behind: cache-1 is 80 MiB behind",
+      "ja": "cache-0 の使用量は 1.9 GiB（上限 2 GiB の 97%）。満杯になっても古いキーを追い出さず、書き込みがエラーになります（計 2 台が同じ状態）。ほかに「接続数が上限に達し、新しい接続を拒否しました」：cache-0 は直近 10 分で 12 件の接続を拒否しました。ほかに「レプリカが大きく遅れています」：cache-1 が 80 MiB 遅れています",
+      "zh": "cache-0 用了 1.9 GiB，是上限 2 GiB 的 97%；它满了不会淘汰旧的，再写就报错（共 2 个实例这样），另外连接满了，拒绝过新的：cache-0 最近十分钟拒绝了 12 个连接，另外从的落后主的很多：cache-1 落后 80 MiB"
+    }
+  },
+  {
+    "name": "41 tidb store down",
+    "what": {
+      "kind": "middleware_trouble",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "middleware": {
+        "id": "tidb/shop/orders",
+        "kind": "tidb",
+        "namespace": "shop",
+        "name": "orders",
+        "label": "TiDB shop/orders",
+        "findings": [
+          {
+            "code": "stores_down",
+            "tone": "crit",
+            "value": 1
+          },
+          {
+            "code": "replicas_missing",
+            "tone": "warn",
+            "value": 120
+          }
+        ]
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "1 storage node; also some data is short of replicas: 120 pieces of data",
+      "ja": "ストレージノード 1 台。ほかに「レプリカが足りないデータがあります」：データ 120 個",
+      "zh": "1 个存储节点，另外有数据少了副本：120 块数据"
+    }
+  },
+  {
+    "name": "42 replica has gone quiet",
+    "what": {
+      "kind": "middleware_trouble",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "middleware": {
+        "id": "redis/shop/cache",
+        "kind": "redis",
+        "namespace": "shop",
+        "name": "cache",
+        "label": "Redis shop/cache",
+        "findings": [
+          {
+            "code": "lagging",
+            "tone": "warn",
+            "pod": "cache-1",
+            "instances": 1,
+            "value": 1048576,
+            "seconds": 45
+          }
+        ]
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "cache-1 has had no data from the primary for 45 seconds",
+      "ja": "cache-1 は 45 秒間プライマリのデータを受け取っていません",
+      "zh": "cache-1 有 45 秒没有收到主的数据"
+    }
   }
 ]
