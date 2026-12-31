@@ -15,6 +15,10 @@ describe("memberHref", () => {
   it("外部一行到域名详情", () => {
     expect(memberHref("external", "", "shop.example.com", "shop.example.com")).toBe(paths.slo("shop.example.com"));
   });
+  it("数据库、缓存到中间件里的那一套：名字写成「种类/名字」", () => {
+    expect(memberHref("middleware", "shop", "redis/cache")).toBe("/middleware/redis/shop/cache");
+    expect(memberHref("middleware", "shop", "cache")).toBeNull();
+  });
   it("节点到节点页；不认识的类型没有页面", () => {
     expect(memberHref("node", "", "worker-1")).toBe(paths.node("worker-1"));
     expect(memberHref("logs", "shop", "x")).toBeNull();

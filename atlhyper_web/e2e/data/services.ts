@@ -1,5 +1,6 @@
 /** 服务：列表、依赖图、详情各页签、接入体检 */
 import type { Handlers, Schemas } from "../support/routes";
+import { ordersRef } from "./middleware";
 import { checkoutRelease, image } from "./changes";
 import { ago, DAY, HOUR, lastHour, MINUTE, NOW, rise, timeline, wave } from "./time";
 
@@ -68,7 +69,7 @@ export const checkoutDetail: Schemas["ServiceDetailView"] = {
     { name: "POST /api/v1/orders/{orderId}/payments", requests: 76_680, failed: 3527, rps: 21.3, errorPct: 4.6, p50Ms: 620, p95Ms: 1310, p99Ms: 2100, fewRequests: false },
     { name: "GET /api/v1/orders/{orderId}", requests: 67_680, failed: 68, rps: 18.8, errorPct: 0.1, p50Ms: 38, p95Ms: 92, p99Ms: 160, fewRequests: false },
   ],
-  callers: [call("web", "service", 100, 1240)], callees: [call("orders-db", "database", 71, 980), call("cart", "service", 9, 48)],
+  callers: [call("web", "service", 100, 1240)], callees: [call("orders-db", "database", 71, 980, { middleware: [ordersRef] }), call("cart", "service", 9, 48)],
   events: [event("BackOff", "Pod", "shop", "checkout-7d9f8b6c5-x2k4j", "warning", "Back-off restarting failed container checkout in pod checkout-7d9f8b6c5-x2k4j", 12)],
 };
 
@@ -127,7 +128,7 @@ const tile = (nodeId: string, column: number, rps: number | null = 40): Schemas[
 /** 一个框：入口 → web → checkout / catalog → 推荐与数据库 */
 const boxed = {
     window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, boxes: [] as Schemas["ServiceMapBox"][], hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
-    nodes: [node("shop.example.com", "entry", "entry", 0, "crit", "errors_over_target"), node("web", "service", "edge", 0, "warn", "affected"), node("checkout", "service", "app", 0, "crit", "slow", { incidentId: "inc-1001" }), node("catalog", "service", "app", 0, "ok", "ok"), node("recommendation-engine-worker", "service", "app", 1, "ok", "ok"), node("orders-db", "database", "data", 0, "ok", "ok")],
+    nodes: [node("shop.example.com", "entry", "entry", 0, "crit", "errors_over_target"), node("web", "service", "edge", 0, "warn", "affected"), node("checkout", "service", "app", 0, "crit", "slow", { incidentId: "inc-1001" }), node("catalog", "service", "app", 0, "ok", "ok"), node("recommendation-engine-worker", "service", "app", 1, "ok", "ok"), node("orders-db", "database", "data", 0, "ok", "ok", { middleware: [ordersRef] })],
     edges: [edge("shop.example.com", "web", "crit", { onIncidentPath: true }), edge("web", "checkout", "crit", { onIncidentPath: true }), edge("web", "catalog", "ok"), edge("catalog", "recommendation-engine-worker", "ok", { idle: true, rps: 0 }), edge("checkout", "orders-db", "warn")],
   };
 export const graph: Schemas["ServiceMapView"] = {
