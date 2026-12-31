@@ -25,7 +25,7 @@ func TestREADME_MatchesInstaller(t *testing.T) {
 	facts := []string{
 		setting("NEEDED_MB") + " MB", setting("NEEDED_DOCKER_MB") + " MB", setting("NEEDED_APPS_MB") + " MB", fmt.Sprintf("%d MB", machineconfig.ServiceMemoryMiB), "`" + setting("AGENT_USER") + "`",
 		"curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh && sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_",
-		"sudo sh atlhyper-machine.sh --remove", "sudo sh atlhyper-machine.sh --update", "`--no-remote-updates`", "`--remote-updates`", setting("RUN_COMMAND") + " sync-orders -- ", "sudo atlhyper-run --allow <",
+		"sudo sh atlhyper-machine.sh --remove", "sudo sh atlhyper-machine.sh --update", "`" + machine.RerunCommand + "`", "`--no-remote-updates`", "`--remote-updates`", setting("RUN_COMMAND") + " sync-orders -- ", "sudo atlhyper-run --allow <",
 		// 接应用：端口、每分钟的上限、最多几个服务、存多少
 		"OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318", "http://host.docker.internal:4318", "14318", "24317", fmt.Sprintf("%d MB", machine.MaxAppTraceBytesPerMinute>>20), "50", fmt.Sprintf("%d MB", machineconfig.MaxStoredApps>>20), machine.OutsideNamespace,
 	}
