@@ -278,6 +278,8 @@ func detectorSignalDetail(key string, value int) string {
 		return "自带检测「容器停了」：停下来之后没有再起来"
 	case model.DetectorDiskFilling:
 		return "自带检测「盘快满了」：用到 " + strconv.Itoa(value) + "%"
+	case model.DetectorHardwareFailing:
+		return "自带检测「盘或内存要坏了」：" + strconv.Itoa(value) + " 样不对"
 	case model.DetectorMiddlewareTrouble:
 		return "自带检测「数据库、缓存出问题」：" + strconv.Itoa(value) + " 样不对"
 	case model.DetectorCertExpiring:

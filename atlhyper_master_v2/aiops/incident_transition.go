@@ -214,6 +214,8 @@ type DetectorTrigger struct {
 	Disk *DiskTrouble `json:",omitempty"`
 	// Middleware 数据库、缓存出问题的：是哪一套、哪几样不对；别的为 nil。Target 是它的编号
 	Middleware *MiddlewareTrouble `json:",omitempty"`
+	// Hardware 盘或内存要坏了的：是哪一台、哪几样不对；别的为 nil。Target 是机器的名字
+	Hardware *HardwareTrouble `json:",omitempty"`
 }
 
 // IncidentDetector 开立事件的自带检测（事件列表与详情的「来自」）

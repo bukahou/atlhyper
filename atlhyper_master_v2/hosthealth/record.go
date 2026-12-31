@@ -32,7 +32,9 @@ type record struct {
 	Counted *metrics.MemoryErrors `json:"counted,omitempty"`
 	Added   []added               `json:"added,omitempty"`
 
+	now     []fact    // 上一次读到时的几样不对；主控重启之后要等再送来一次
 	missing time.Time // 从什么时候起不在送来的里面
+	unread  time.Time // 从什么时候起读不到这一种
 	saved   string    // 库里现在的样子
 }
 
@@ -118,8 +120,11 @@ func (r *record) noteMemory(m *metrics.MemoryErrors, now time.Time) {
 
 // note 后来才有的、比第一次看见时更重的记下从什么时候起；没有了的拿掉
 func (r *record) note(facts []fact, at time.Time) {
-	if r.Always == nil {
-		r.Always, r.Told = map[model.HealthCode]int64{}, map[model.HealthCode]time.Time{}
+	if r.Always == nil { // 空的不写进库，读回来是 nil：两样分开看，⛔ 不把另一样也清掉
+		r.Always = map[model.HealthCode]int64{}
+	}
+	if r.Told == nil {
+		r.Told = map[model.HealthCode]time.Time{}
 	}
 	here := map[model.HealthCode]bool{}
 	for _, f := range facts {
@@ -145,7 +150,7 @@ func (r *record) note(facts []fact, at time.Time) {
 			delete(r.Told, code)
 		}
 	}
-	r.Learned = true
+	r.Learned, r.now = true, append([]fact{}, facts...)
 }
 
 // findings 写给页面的；r 为 nil（还没有记过）时都当成第一次看见

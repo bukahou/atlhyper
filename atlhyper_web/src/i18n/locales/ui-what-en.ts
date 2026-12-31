@@ -1,4 +1,5 @@
 /** English copy for “what happened”. Same shape as ui-what-zh.ts; every clause matches the notification text, checked against the shared samples */
+import { hardwareSaidEn } from "./ui-hardware-said-en";
 import { middlewareSaidEn } from "./ui-middleware-said-en";
 import type { whatZh } from "./ui-what-zh";
 
@@ -65,6 +66,7 @@ export const whatEn: typeof whatZh = {
   },
   machineContainer: { stopped: "Container {container} on machine {machine} stopped and did not come back", ran: "it had been running for {time}" },
   middleware: middlewareSaidEn,
+  hardware: hardwareSaidEn,
   disk: { filling: "Disk {mount} on {host} is running out of space", left: "{left} ({pct}%) left", days: "full in about {n} days at the current growth" },
   condition: "“{name}” crossed: now {v}",
   conditionHidden: "A custom alert condition was crossed",
@@ -96,6 +98,6 @@ export const whatEn: typeof whatZh = {
   draggedMore: "also hit: {names} and more, {n} in all",
   kinds: {
     new_version: "new version not starting", failing: "failing requests", slow: "slowness", no_requests: "no requests", few_requests: "fewer requests", requests_off: "odd request volume", error_logs: "more error logs", container: "container problems", restarted: "container restarts",
-    event: "problems K8s reported", node: "node problems", unavailable: "replicas down", no_pods: "no Pods", memory_killed: "memory at its limit", memory_filling: "memory filling up", unreachable: "sites that won’t open", machine_silent: "Machine silent", script_failed: "failed scripts", script_late: "scripts that did not run", machine_container_stopped: "stopped containers", disk_filling: "disks filling up", middleware_trouble: "databases or caches in trouble", cert_expiring: "expiring certificates", condition: "alert conditions", release: "release problems", together: "breaking at the same minute", entry: "a broken way in", dependency: "a slow or failing dependency",
+    event: "problems K8s reported", node: "node problems", unavailable: "replicas down", no_pods: "no Pods", memory_killed: "memory at its limit", memory_filling: "memory filling up", unreachable: "sites that won’t open", machine_silent: "Machine silent", script_failed: "failed scripts", script_late: "scripts that did not run", machine_container_stopped: "stopped containers", disk_filling: "disks filling up", hardware_failing: "Disk or memory failing", middleware_trouble: "databases or caches in trouble", cert_expiring: "expiring certificates", condition: "alert conditions", release: "release problems", together: "breaking at the same minute", entry: "a broken way in", dependency: "a slow or failing dependency",
   },
 };

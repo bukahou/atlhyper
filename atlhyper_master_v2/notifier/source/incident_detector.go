@@ -21,6 +21,14 @@ func withDetector(details map[string]string, transition aiops.IncidentTransition
 		}
 		return
 	}
+	if h := d.HardwareOf(); h != nil {
+		details[alert.DetailHardwareHost] = h.Host
+		if len(h.Findings) > 0 {
+			f := h.Findings[0]
+			details[alert.DetailHardwarePart], details[alert.DetailHardwareName], details[alert.DetailHardwareProblem] = f.Part, f.Name, f.Code
+		}
+		return
+	}
 	if aiops.IsMachineItemDetector(d.Key) {
 		withMachineItem(details, d)
 		return

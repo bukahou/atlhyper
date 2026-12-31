@@ -386,7 +386,7 @@ func NewMaster() (*Master, error) {
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	health := hosthealth.NewBook(store, db.CapacityResult)
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, aiopsEngine, capacity.Config{Params: model.DefaultCapacityParams()})
-	wireObjectDetectors(conditions, capacitySvc, outside, store, db.Settings)
+	wireObjectDetectors(conditions, capacitySvc, health, outside, store, db.Settings)
 	// 7.3.2 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
 	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
 	errorGroups.ShareQueries(agentQueries)

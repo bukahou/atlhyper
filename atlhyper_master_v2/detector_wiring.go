@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/hosthealth"
 	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
@@ -70,6 +71,7 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 		model.DetectorCertExpiring:     {CertWarnDays: model.ProbeCertWarnDays, CertRenewLookbackDays: model.ProbeCertRenewLookbackDays},
 		model.DetectorDiskFilling: {DiskFillWarnDays: model.DataDiskWarnDays, DiskFillCritDays: model.DataDiskCritDays, DiskFillWarnLeftPercent: model.DataDiskWarnLeftPct,
 			DiskFillCritLeftPercent: model.DataDiskCritLeftPct, DiskFillSystemPercent: model.ResourceCritPct},
+		model.DetectorHardwareFailing: {HardwareWearPercent: model.HealthWearWarnPct, HardwareWearOutDays: model.HealthWearOutDays, HardwareMemoryPerDay: model.HealthMemoryPerDay, HardwareGrowingDays: model.HealthGrowingDays},
 		model.DetectorMiddlewareTrouble: {MiddlewareTellSeconds: int(model.MiddlewareTellAfter.Seconds()), MiddlewareBackSeconds: int(model.MiddlewareBackAfter.Seconds()),
 			MiddlewareFullPercent: model.MiddlewareFullWarnPct, MiddlewareCritPercent: model.MiddlewareFullCritPct, MiddlewareLagMiB: model.MiddlewareLagBytes >> 20,
 			MiddlewareSilentSeconds: model.MiddlewareSilentSeconds, MiddlewareEvictTimes: model.MiddlewareEvictTimes},
@@ -81,10 +83,12 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 	}
 }
 
-// wireObjectDetectors 自带检测「盘快满了」由容量的预测判，吊销了的机器的盘不再列、不再判；「数据库、缓存出问题」说过什么记在设置表里
-func wireObjectDetectors(conditions *alertcond.Service, forecasts *capacity.Service, outside *machines.Service, store datahub.Store, settings database.SettingsRepository) {
+// wireObjectDetectors 自带检测「盘快满了」由容量的预测判，吊销了的机器的盘不再列、不再判；「盘或内存要坏了」由 hosthealth 判；「数据库、缓存出问题」说过什么记在设置表里
+func wireObjectDetectors(conditions *alertcond.Service, forecasts *capacity.Service, health *hosthealth.Book, outside *machines.Service, store datahub.Store, settings database.SettingsRepository) {
 	forecasts.SetMachines(outside)
 	conditions.SetDisks(forecasts)
+	health.SetMachines(outside)
+	conditions.SetHardware(health)
 	conditions.SetMiddleware(middlewaretroubles.NewWatcher(store, store, settings))
 }
 

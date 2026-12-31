@@ -105,8 +105,20 @@ func whatCases() map[string]aiops.Happened {
 		"42 replica has gone quiet": {At: at, Detector: middlewareTrigger("redis/shop/cache", aiops.MiddlewareFact{Code: "lagging", Tone: "warn", Pod: "cache-1", Instances: 1, Value: f64(1 << 20), Seconds: ptr[int64](45)})},
 		"43 account stopped, a replica behind": {At: at, Detector: middlewareTrigger("postgresql/shop/orders", aiops.MiddlewareFact{Code: "account_stopped", Tone: "warn", Pod: "orders-1", Instances: 1},
 			aiops.MiddlewareFact{Code: "behind", Tone: "warn", Pod: "orders-2", Instances: 1, Seconds: ptr[int64](320)})},
-		"26 other signal": problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
+		"44 disk growing bad sectors, raid short of a disk": {At: at, Detector: hardwareTrigger("node-1", false,
+			aiops.HardwareFact{Part: "disk", Name: "sda", Model: "EXAMPLE HDD 8TB", Code: "sectors_growing", Tone: "crit", Value: f64(12), From: f64(3)},
+			aiops.HardwareFact{Part: "array", Name: "md0", Code: "array_missing", Tone: "crit", Value: f64(1), From: f64(4)},
+			aiops.HardwareFact{Part: "disk", Name: "nvme0n1", Model: "EXAMPLE NVME", Code: "wear_high", Tone: "warn", Value: f64(92.4)}, aiops.HardwareFact{Part: "memory", Code: "memory_corrected", Tone: "warn", Value: f64(14)})},
+		"45 disk says it is failing": {At: at, Detector: hardwareTrigger("backup-01", true, aiops.HardwareFact{Part: "disk", Name: "sdb", Model: "EXAMPLE HDD 4TB", Code: "failing", Tone: "crit"})},
+		"46 disk wearing out":        {At: at, Detector: hardwareTrigger("node-1", false, aiops.HardwareFact{Part: "disk", Name: "sda", Model: "EXAMPLE SSD", Code: "wearing_out", Tone: "warn", Value: f64(74.6)})},
+		"47 memory":                  {At: at, Detector: hardwareTrigger("node-1", false, aiops.HardwareFact{Part: "memory", Code: "memory_uncorrected", Tone: "crit", Value: f64(2)})},
+		"48 zfs pool":                {At: at, Detector: hardwareTrigger("nas-1", true, aiops.HardwareFact{Part: "pool", Name: "tank", Code: "pool_degraded", Tone: "crit"})},
+		"26 other signal":            problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
 	}
+}
+
+func hardwareTrigger(host string, outside bool, facts ...aiops.HardwareFact) *aiops.DetectorTrigger {
+	return &aiops.DetectorTrigger{Key: aiops.DetectorHardwareFailing, Target: host, Value: len(facts), Hardware: &aiops.HardwareTrouble{Host: host, Outside: outside, Findings: facts}}
 }
 
 func middlewareTrigger(id string, facts ...aiops.MiddlewareFact) *aiops.DetectorTrigger {

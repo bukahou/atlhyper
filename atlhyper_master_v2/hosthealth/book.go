@@ -9,8 +9,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -55,6 +53,10 @@ type Book struct {
 	mu      sync.Mutex
 	records map[itemKey]*record
 	loaded  map[string]bool // 库里的读出来了的集群
+	// looked 每个集群头一遍看完是什么时候；hosts 上一次看见各台机器
+	looked   map[string]time.Time
+	hosts    map[hostKey]hostSeen
+	machines Registered // 可选
 
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -62,7 +64,7 @@ type Book struct {
 
 // NewBook 建 Book；Start 之后每分钟看一遍
 func NewBook(snaps Snapshots, store database.CapacityResultRepository) *Book {
-	return &Book{snaps: snaps, store: store, now: time.Now, records: map[itemKey]*record{}, loaded: map[string]bool{}}
+	return &Book{snaps: snaps, store: store, now: time.Now, records: map[itemKey]*record{}, loaded: map[string]bool{}, looked: map[string]time.Time{}, hosts: map[hostKey]hostSeen{}}
 }
 
 // Start 开始看
@@ -111,12 +113,17 @@ func (b *Book) look(ctx context.Context) {
 			log.Warn("读盘的健康的记录失败，这一遍不看", "cluster", a.ClusterID, "err", err)
 			continue
 		}
-		for _, list := range [][]metrics.NodeMetrics{snap.OTel.MetricsNodes, snap.OTel.Machines} {
+		for at, list := range [][]metrics.NodeMetrics{snap.OTel.MetricsNodes, snap.OTel.Machines} {
 			for i := range list {
+				b.hosts[hostKey{a.ClusterID, list[i].NodeName}] = hostSeen{at: b.now(), outside: at == 1}
 				if nm := &list[i]; nm.Health != nil && (nm.Timestamp.IsZero() || b.now().Sub(nm.Timestamp) <= readingOld) {
 					b.lookHost(ctx, a.ClusterID, nm)
 				}
 			}
+		}
+		b.forgetHosts(ctx, a.ClusterID)
+		if b.looked[a.ClusterID].IsZero() {
+			b.looked[a.ClusterID] = b.now()
 		}
 	}
 }
@@ -131,7 +138,7 @@ func (b *Book) lookHost(ctx context.Context, clusterID string, nm *metrics.NodeM
 			r = &record{Part: part}
 			b.records[key] = r
 		}
-		present[name], r.missing = true, time.Time{}
+		present[name], r.missing, r.unread = true, time.Time{}, time.Time{}
 		write(r)
 		b.save(ctx, key, r)
 	}
@@ -159,7 +166,13 @@ func (b *Book) lookHost(ctx context.Context, clusterID string, nm *metrics.NodeM
 		if r.Part == model.HealthPartDisk {
 			readable = h.Reader == metrics.DiskReaderOK
 		}
-		if key.clusterID != clusterID || key.host != nm.NodeName || present[key.name] || !readable {
+		if key.clusterID != clusterID || key.host != nm.NodeName || present[key.name] {
+			continue
+		}
+		if !readable {
+			if r.unread.IsZero() {
+				r.unread = now
+			}
 			continue
 		}
 		if r.missing.IsZero() {
@@ -171,84 +184,17 @@ func (b *Book) lookHost(ctx context.Context, clusterID string, nm *metrics.NodeM
 	}
 }
 
-// namesOf 这几块盘各是记录里的哪一块。没有序列号可认：型号与大小一样的几块里，开机小时数、写入量只会变大，
-// 名字对得上就照名字；有一块对不上（重启之后 sda、sdb 对调了），整组按最接近的认。都不像的是新的一块
-func (b *Book) namesOf(clusterID, host string, disks []metrics.DiskHealth) []string {
-	out := make([]string, len(disks))
-	taken := map[string]bool{}
-	candidates := map[string]*record{}
-	for key, r := range b.records {
-		if key.clusterID == clusterID && key.host == host && r.Part == model.HealthPartDisk {
-			candidates[key.name] = r
+// forgetHosts 不在集群里、也没有登记着的机器，满 forgetAfter 就不再记它的
+func (b *Book) forgetHosts(ctx context.Context, clusterID string) {
+	since := b.looked[clusterID]
+	for key := range b.records {
+		if key.clusterID != clusterID || since.IsZero() || b.machines == nil || b.machines.IsRegistered(clusterID, key.host) {
+			continue
+		}
+		if seen := b.hosts[hostKey{clusterID, key.host}]; b.now().Sub(cmp.Or(seen.at, since)) >= forgetAfter {
+			b.forget(ctx, key)
 		}
 	}
-	type pair struct {
-		disk    int
-		name    string
-		hours   int64
-		written float64
-		renamed bool
-		group   string
-	}
-	var pairs []pair
-	mixed := map[string]bool{} // 型号、大小一样的那一组里有名字对不上的
-	group := func(model string, size int64) string { return model + "/" + strconv.FormatInt(size, 10) }
-	for i := range disks {
-		d := &disks[i]
-		for name, r := range candidates {
-			if r.Model != d.Model || r.Size != d.SizeBytes {
-				continue
-			}
-			p := pair{disk: i, name: name, renamed: r.Device != d.Device, group: group(d.Model, d.SizeBytes)}
-			if n := len(r.Points); n > 0 && d.ReadAt != nil {
-				last := r.Points[n-1]
-				if last.Hours != nil && d.PowerOnHours != nil {
-					p.hours = *d.PowerOnHours - *last.Hours
-				}
-				if last.Written != nil && d.WrittenBytes != nil {
-					p.written = *d.WrittenBytes - *last.Written
-				}
-				if p.hours < 0 || p.written < 0 || last.Used != nil && d.EnduranceUsed != nil && *d.EnduranceUsed < *last.Used {
-					mixed[p.group] = mixed[p.group] || !p.renamed
-					continue
-				}
-			}
-			pairs = append(pairs, p)
-		}
-	}
-	slices.SortFunc(pairs, func(a, b pair) int {
-		if a.group != b.group {
-			return strings.Compare(a.group, b.group)
-		}
-		closest := cmp.Or(cmp.Compare(a.hours, b.hours), cmp.Compare(a.written, b.written))
-		same := 0
-		if a.renamed != b.renamed {
-			if same = -1; a.renamed {
-				same = 1
-			}
-		}
-		if mixed[a.group] {
-			return cmp.Or(closest, same, strings.Compare(a.name, b.name), cmp.Compare(a.disk, b.disk))
-		}
-		return cmp.Or(same, closest, strings.Compare(a.name, b.name), cmp.Compare(a.disk, b.disk))
-	})
-	for _, p := range pairs {
-		if out[p.disk] == "" && !taken[p.name] {
-			out[p.disk], taken[p.name] = p.name, true
-		}
-	}
-	for i := range disks {
-		for n := 2; out[i] == ""; n++ { // 换上来的新盘，名字被原来那一块占着
-			name := disks[i].Device
-			if n > 2 {
-				name += "~" + strconv.Itoa(n-1)
-			}
-			if r := candidates[name]; !taken[name] && (r == nil || len(r.Points) == 0) {
-				out[i], taken[name] = name, true
-			}
-		}
-	}
-	return out
 }
 
 func (b *Book) load(ctx context.Context, clusterID string) error {
