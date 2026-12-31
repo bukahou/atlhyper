@@ -136,11 +136,11 @@ func TestCollector_SettingsReachTheConfig(t *testing.T) {
 		set                    []string
 		ingress, cilium, drops bool
 	}{
-		"默认：入口认得出的都抓":    {nil, true, true, false},
-		"老的写法，打开 Cilium": {[]string{scrape + "ciliumEnvoy=true", scrape + "ciliumDrops=true"}, true, true, true},
-		"老的写法，关掉 Cilium": {[]string{scrape + "ciliumEnvoy=false"}, true, false, false},
-		"写着 auto":        {[]string{scrape + "ciliumEnvoy=auto"}, true, true, false},
-		"入口都不抓":          {[]string{scrape + "ingress=false", scrape + "ciliumEnvoy=true"}, false, false, false},
+		"默认：入口认得出的都抓":         {nil, true, true, false},
+		"老的写法，打开 Cilium":      {[]string{scrape + "ciliumEnvoy=true", scrape + "ciliumDrops=true"}, true, true, true},
+		"老的写法，关掉 Cilium":      {[]string{scrape + "ciliumEnvoy=false"}, true, false, false},
+		"写着 auto":             {[]string{scrape + "ciliumEnvoy=auto"}, true, true, false},
+		"入口都不抓":               {[]string{scrape + "ingress=false", scrape + "ciliumEnvoy=true"}, false, false, false},
 		"旧版的默认值整个顶替新版的，没有这一项": {[]string{scrape + "ingress=null"}, true, true, false},
 	} {
 		ms := mustRender(t, render{cluster: newFakeCluster(t), set: tc.set})
