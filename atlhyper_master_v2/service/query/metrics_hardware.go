@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -40,13 +39,7 @@ func (q *OTelQuery) GetHardwareHealth(ctx context.Context, clusterID string) (*m
 
 // buildHardwareRow 判定单节点的每一格
 func buildHardwareRow(nm *metrics.NodeMetrics) model.HardwareRow {
-	profile := nm.HardwareProfile
-	if profile == "" {
-		profile = metrics.ProfileUnknown
-	}
-	if nm.Platform == machine.SystemMac {
-		profile = metrics.ProfileMac
-	}
+	profile := profileOf(nm)
 	th := thresholdsFor(profile)
 
 	// Agent 声明采集失败的 section → 对应格子置 nil，前端渲染灰色占位。

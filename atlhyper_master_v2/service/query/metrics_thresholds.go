@@ -8,7 +8,10 @@
 // 判定全部在 Master：Agent 只上报原始读数，前端只渲染颜色。
 package query
 
-import "AtlHyper/model_v3/metrics"
+import (
+	"AtlHyper/model_v3/machine"
+	"AtlHyper/model_v3/metrics"
+)
 
 // tempThreshold 一类传感器的告警 / 危险温度
 type tempThreshold struct {
@@ -65,6 +68,17 @@ var hardwareProfiles = map[metrics.HardwareProfile]profileThresholds{
 		disk:  tempThreshold{max: 70, crit: 80},
 		other: tempThreshold{max: 85, crit: 95},
 	},
+}
+
+// profileOf 是哪一种硬件：Mac 由那台机器自己报的系统定，别的由 Station 认
+func profileOf(nm *metrics.NodeMetrics) metrics.HardwareProfile {
+	switch {
+	case nm.Platform == machine.SystemMac:
+		return metrics.ProfileMac
+	case nm.HardwareProfile == "":
+		return metrics.ProfileUnknown
+	}
+	return nm.HardwareProfile
 }
 
 // thresholdsFor 取画像对应的阈值表，未知画像退回通用保守值
