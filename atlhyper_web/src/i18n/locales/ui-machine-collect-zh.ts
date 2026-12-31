@@ -1,5 +1,5 @@
 /** 外面的机器上收什么：加一台、改收什么、机器页与设置里写的。日文在 ui-machine-collect-ja.ts，英文在 ui-machine-collect-en.ts。 */
-import type { MachineCollect, MachineRead } from "@/api/machines";
+import type { MachineCollect, MachineLack, MachineRead } from "@/api/machines";
 
 export const machineCollectZh = {
   title: "收什么",
@@ -44,14 +44,26 @@ export const machineCollectZh = {
   /** 最早那一版装的：没有脚本这几样 */
   oldInstall: "{name} 上装的是早先的一版，只有机器的指标。要再跑一次命令，才看得到脚本、容器和日志：",
   /** 一句话写收着什么 */
-  said: { metrics: "指标、脚本", logs: { warning: "系统日志（警告以上）", all: "系统日志（全部）", off: "" } satisfies Record<MachineCollect["logs"], string>, docker: "Docker 容器", apps: "应用的链路", files: "{n} 条日志文件" },
+  said: { metricsOnly: "指标", metrics: "指标、脚本", logs: { warning: "系统日志（警告以上）", all: "系统日志（全部）", off: "" } satisfies Record<MachineCollect["logs"], string>, docker: "Docker 容器", apps: "应用的链路", files: "{n} 条日志文件" },
+  /** 那台是 Mac：系统上没有的，不是断了、也不是没有权限 */
+  mac: {
+    tag: "Mac 上收不了",
+    always: "机器的指标",
+    collectTitle: "Mac 上收不了",
+    collectLine: "{what}。选了也没关系，指标和点名的日志文件照收。",
+    measuresTitle: "Mac 上没有这几项",
+    judged: "{what}。内存和处理器温度只写读数，不判高不高：macOS 平时就把内存用到九成，满载时温度由系统自己管。",
+    filesHint: "Mac 的「文稿」「桌面」「下载」和外接盘里的，macOS 默认不让后台程序读：日志放到 /Users/Shared 下面最省事。",
+    denied: "{path}：没有权限读。让别的用户也读得到，或把日志放到 /Users/Shared 下面。在「文稿」「桌面」「下载」或外接盘里的，要到那台 Mac 的「系统设置 → 隐私与安全性 → 完全磁盘访问权限」里加上 /opt/atlhyper-machine/bin/atlhyper-agent。同一个文件另有名字（硬链接）的不读",
+    names: { scripts: "脚本", logs: "系统日志", docker: "Docker 容器", apps: "应用的链路", memPressure: "内存压力", diskBusy: "磁盘忙着的时间", ioWait: "处理器等磁盘的时间", nicDrops: "网卡断过几次" } satisfies Record<MachineLack, string>,
+  },
   /** 读不了的 */
   unread: {
-    timers: { ok: "", missing: "", denied: "systemd 定时器看不到：这台机器的系统总线不让读。cron 里加了 atlhyper-run 的照样看得到", not_allowed: "", driver: "" },
-    logs: { ok: "", missing: "系统日志收不了：这台机器上没有 journalctl", denied: "系统日志收不了：systemd-journal 这个组读不了", not_allowed: "", driver: "" },
-    docker: { ok: "", missing: "没有看到容器：Docker 没有在跑，或没有装", denied: "看不了容器：没有能用 Docker 套接字的 docker 组", not_allowed: "", driver: "" },
-    container_logs: { ok: "", missing: "", denied: "", not_allowed: "", driver: "容器的日志收不了：这台机器的 Docker 不把日志写成文件（日志驱动不是 json-file）" },
-    apps: { ok: "", missing: "", denied: "应用的链路收不了：在那台机器上开不了口，4318、14318、24318（或 4317、14317、24317）都让人占了", not_allowed: "", driver: "" },
-    file: { ok: "", missing: "{path}：还没有这个文件，有了就会读", denied: "{path}：没有权限读。让别的用户也读得到，或在 Debian、Ubuntu 上归到 adm 组", not_allowed: "{path}：还没有收，要在那台机器上再跑一次命令。它只读跑命令时点名的文件", driver: "" },
+    timers: { ok: "", missing: "", denied: "systemd 定时器看不到：这台机器的系统总线不让读。cron 里加了 atlhyper-run 的照样看得到", not_allowed: "", driver: "", unsupported: "" },
+    logs: { ok: "", missing: "系统日志收不了：这台机器上没有 journalctl", denied: "系统日志收不了：systemd-journal 这个组读不了", not_allowed: "", driver: "", unsupported: "" },
+    docker: { ok: "", missing: "没有看到容器：Docker 没有在跑，或没有装", denied: "看不了容器：没有能用 Docker 套接字的 docker 组", not_allowed: "", driver: "", unsupported: "" },
+    container_logs: { ok: "", missing: "", denied: "", not_allowed: "", driver: "容器的日志收不了：这台机器的 Docker 不把日志写成文件（日志驱动不是 json-file）", unsupported: "" },
+    apps: { ok: "", missing: "", denied: "应用的链路收不了：在那台机器上开不了口，4318、14318、24318（或 4317、14317、24317）都让人占了", not_allowed: "", driver: "", unsupported: "" },
+    file: { ok: "", missing: "{path}：还没有这个文件，有了就会读", denied: "{path}：没有权限读。让别的用户也读得到，或在 Debian、Ubuntu 上归到 adm 组", not_allowed: "{path}：还没有收，要在那台机器上再跑一次命令。它只读跑命令时点名的文件", driver: "", unsupported: "" },
   } satisfies Record<MachineRead["what"], Record<MachineRead["state"], string>>,
 };

@@ -35,6 +35,7 @@ function NameModal({ from, onIssued, onClose }: { from: string; onIssued: (issue
 
   return (
     <Modal title={s.form.title} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={s.form.next} pending={add.isPending} disabled={name.trim() === "" || clusterId === ""} />}>
+      <p className="sm mut">{s.form.systems}</p>
       <Field label={s.form.name} hint={s.form.nameHint}>
         <input
           className="input mono"

@@ -34,10 +34,11 @@ export function MachineAbout({ query, carried, wide }: { query: UseQueryResult<M
               rows={([
                 [s.page.rows.cpu, m.cpuCores > 0 ? fill(s.page.cpuValue, { cores: m.cpuCores }) : none],
                 [s.page.rows.memory, m.memoryBytes > 0 ? formatBytes(m.memoryBytes, 0) : none],
+                [s.page.rows.model, m.model || none],
                 [s.page.rows.os, m.os || none],
                 [s.page.rows.kernel, node?.kernel || none],
                 [s.page.rows.hardware, hardware.checks === 0 ? none : hardware.issues.length === 0 ? fill(s.page.hardwareGood, { checks: hardware.checks }) : <HardwareIssues key="h" issues={hardware.issues} />],
-                [t.ui.infra.node.system.nic, node ? <NodeNics key="n" nic={node.nic} /> : none],
+                [t.ui.infra.node.system.nic, node && !m.lacks.measures.includes("nicDrops") ? <NodeNics key="n" nic={node.nic} /> : none],
                 [s.page.rows.uptime, node?.uptime ? spanText(node.uptime, t.ui.about.duration) : none],
                 [s.page.rows.last, ago(m.lastSeenAt, now, t.ui.time.ago) || none],
                 [s.collect.title, <Collected key="c" machine={m} />],
@@ -60,7 +61,7 @@ function Collected({ machine: m }: { machine: MachineDetail["machine"] }) {
   const canManage = useCan()("clusters.manage");
   return (
     <span className="two">
-      <span>{collectText(m.collect, t)}</span>
+      <span>{collectText(m, t)}</span>
       {canManage && <span><ChangeCollect machine={m} /></span>}
     </span>
   );

@@ -35,6 +35,7 @@ export const machinesZh = {
     no_telemetry: "这个集群的 Station 没有带存指标的库，外面的机器的数据没有地方放。",
   } satisfies Record<MachineList["intake"], string>,
   form: {
+    systems: "Linux（用 systemd 的）和 Apple 芯片的 Mac（macOS 13 以上）都用同一条命令，不用先选是哪种。",
     title: "加一台机器",
     name: "名字",
     nameHint: "小写字母、数字、- 和 .，首尾是字母或数字，最长 63 个字符",
@@ -64,7 +65,7 @@ export const machinesZh = {
     received: "收到了：{os}，{cores} 核 {memory}。",
     /** 数据到了，系统与大小要等下一份快照 */
     receivedFirst: "收到了，正在读它的系统与大小。",
-    what: "装的是 AtlHyper Agent：一个程序、一个服务，从上面这个地址下载，约 {download} MB。大约占 {memory} MB 内存、{disk} MB 磁盘；对外不开任何端口。机器上原来就有的 node-exporter、采集器不用，也不动。要用 systemd 的 Linux，x86_64 或 arm64。",
+    what: "装的是 AtlHyper Agent：一个程序、一个服务，从上面这个地址下载，约 {download} MB。大约占 {memory} MB 内存、{disk} MB 磁盘；对外不开任何端口。机器上原来就有的 node-exporter、采集器不用，也不动。用 systemd 的 Linux（x86_64、arm64）和 Apple 芯片的 Mac（macOS 13 以上）都是这一条命令。",
     remove: "想拿掉，在那台机器上跑：",
     open: "打开这台机器",
   },
@@ -111,7 +112,7 @@ export const machinesZh = {
     off: "{span}没有数据，最近一次在 {at}。它平时会关机，所以只记下来，不通知。",
     waiting: "还没有收到过它的数据。在那台机器上跑过安装的命令以后，一分钟内会有；命令里的令牌找不到了，就换一枚。",
     machineTitle: "机器",
-    rows: { cpu: "CPU", memory: "内存", os: "系统", kernel: "内核", hardware: "硬件", uptime: "开机多久", last: "最近一次数据", added: "登记", sometimesOff: "平时会关机" },
+    rows: { model: "型号", cpu: "CPU", memory: "内存", os: "系统", kernel: "内核", hardware: "硬件", uptime: "开机多久", last: "最近一次数据", added: "登记", sometimesOff: "平时会关机" },
     hardwareGood: "都正常（查了 {checks} 项）",
     cpuValue: "{cores} 核",
     yes: "会",

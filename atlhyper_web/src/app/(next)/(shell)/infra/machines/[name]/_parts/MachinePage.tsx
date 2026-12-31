@@ -72,7 +72,7 @@ export function MachinePage() {
       {detail.data?.gauges && <MachineGauges gauges={detail.data.gauges} points={(key) => toPoints(history.data?.series[key])} nic={detail.data.node?.nic} />}
       <MachineDisks volumes={detail.data?.node?.volumes} />
       <SharedMoment>
-        <MachineCharts history={history} absent={detail.data?.gauges?.absent} />
+        <MachineCharts history={history} absent={detail.data?.gauges?.absent} lacks={machine.lacks.measures} />
       </SharedMoment>
       {!empty?.apps && <AppsCard query={detail} />}
       {!empty?.scripts && <ScriptsCard query={detail} />}

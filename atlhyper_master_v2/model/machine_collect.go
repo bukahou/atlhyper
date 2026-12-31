@@ -47,25 +47,29 @@ const (
 	LacksMac     MachineLacksWhy = "mac" // 是 Mac
 )
 
-// 收不了的几样（MachineLacks.Collect）
+// MachineCannotCollect 收不了的一样
+type MachineCannotCollect string
+
 const (
-	LacksScripts = "scripts"
-	LacksLogs    = "logs" // 系统日志；点名的文件照收
-	LacksDocker  = "docker"
-	LacksApps    = "apps"
+	LacksScripts MachineCannotCollect = "scripts"
+	LacksLogs    MachineCannotCollect = "logs" // 系统日志；点名的文件照收
+	LacksDocker  MachineCannotCollect = "docker"
+	LacksApps    MachineCannotCollect = "apps"
 )
 
-// 没有的读数（MachineLacks.Measures）
+// MachineNoMeasure 没有的一种读数
+type MachineNoMeasure string
+
 const (
-	LacksMemPressure = "memPressure" // 与历史曲线的键一样
-	LacksDiskBusy    = "diskBusy"    // 盘忙着多久
-	LacksIOWait      = "ioWait"      // 处理器在等盘
-	LacksNICDrops    = "nicDrops"    // 网卡断过几次
+	LacksMemPressure MachineNoMeasure = "memPressure" // 与历史曲线的键一样
+	LacksDiskBusy    MachineNoMeasure = "diskBusy"    // 盘忙着多久
+	LacksIOWait      MachineNoMeasure = "ioWait"      // 处理器在等盘
+	LacksNICDrops    MachineNoMeasure = "nicDrops"    // 网卡断过几次
 )
 
 // MachineLacks 因为是什么系统而没有的：⛔ 不当成断了、读不了
 type MachineLacks struct {
-	Why      MachineLacksWhy `json:"why"`
-	Collect  []string        `json:"collect"`  // 收不了的，不管选没选
-	Measures []string        `json:"measures"` // 没有的读数
+	Why      MachineLacksWhy        `json:"why"`
+	Collect  []MachineCannotCollect `json:"collect"`  // 收不了的，不管选没选
+	Measures []MachineNoMeasure     `json:"measures"` // 没有的读数
 }

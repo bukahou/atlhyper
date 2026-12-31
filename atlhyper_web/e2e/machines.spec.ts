@@ -468,3 +468,23 @@ for (const viewer of ["guest", "viewer", "operator"] as const) {
     });
   });
 }
+
+test("是 Mac 的：收不了的与没有的各收成一行，不当成读不了；改收什么里只剩收得了的", async ({ page, app, backend, t }) => {
+  const NAME = "mini";
+  const lacks = { why: "mac" as const, collect: ["scripts" as const, "logs" as const, "docker" as const, "apps" as const], measures: ["memPressure" as const, "diskBusy" as const] };
+  const one = machine(NAME, { os: "macOS 26.6.2", model: "Mac mini (2024)", lacks, docker: "off", reads: [{ what: "timers", path: "", state: "unsupported" }, { what: "logs", path: "", state: "unsupported" }] });
+  backend.on(LIST, () => machineList([one]));
+  backend.on(ONE, () => ({ ...machineDetail(one), scripts: [], containers: [] }));
+  await app.open(paths.machine(NAME));
+  const mac = t.ui.machines.collect.mac;
+  await expect(page.locator(".fold-list")).toContainText(mac.collectTitle);
+  await expect(page.locator(".fold-list")).toContainText("脚本、系统日志、Docker 容器、应用的链路");
+  await expect(page.locator(".fold-list")).toContainText("内存压力、磁盘忙着的时间");
+  await expect(page.locator(".note-card")).toHaveCount(0);
+  await expect(page.getByText("Mac mini (2024)")).toBeVisible();
+  await page.getByRole("button", { name: t.ui.machines.collect.menu }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(mac.filesHint)).toBeVisible();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await expect(dialog.getByRole("textbox")).toHaveCount(1);
+});

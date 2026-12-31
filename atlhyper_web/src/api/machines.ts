@@ -12,6 +12,9 @@ export type MachineList = components["schemas"]["MachineList"];
 export type MachineDetail = components["schemas"]["MachineDetail"];
 export type MachineCollect = components["schemas"]["MachineCollect"];
 export type MachineRead = components["schemas"]["MachineRead"];
+export type MachineLacks = components["schemas"]["MachineLacks"];
+/** 因为是什么系统而没有的一样：收不了的，或没有的读数 */
+export type MachineLack = (MachineLacks["collect"] | MachineLacks["measures"])[number];
 export type MachineScript = components["schemas"]["MachineScript"];
 export type MachineContainer = components["schemas"]["MachineContainer"];
 export type MachineLogQuery = components["schemas"]["MachineLogQuery"];

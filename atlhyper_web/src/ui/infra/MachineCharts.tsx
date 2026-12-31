@@ -48,7 +48,7 @@ const DRAW: Record<ChartKey, { format: (v: number) => Figure; yMax?: number; sca
   cpu: PERCENT, memory: PERCENT, memPressure: PERCENT, disk: PERCENT, temp: { format: celsius }, network: { format: bitsRate }, diskIO: { format: bytesRate, scale: "binary" },
 };
 
-export function MachineCharts({ history, baselines, absent }: { history: UseQueryResult<NodeHistory>; baselines?: NodeChartBaseline[]; absent?: NodeGauges["absent"] }) {
+export function MachineCharts({ history, baselines, absent, lacks = [] }: { history: UseQueryResult<NodeHistory>; baselines?: NodeChartBaseline[]; absent?: NodeGauges["absent"]; /** 这种系统上没有的，页面另说 */ lacks?: string[] }) {
   const { t } = useI18n();
   const s = t.ui.infra.node.charts;
   const noTelemetry = useNoTelemetry();
@@ -56,7 +56,7 @@ export function MachineCharts({ history, baselines, absent }: { history: UseQuer
   // 还在取、没取到、真的没有数据是三回事
   const loaded = history.data !== undefined && !history.isError;
   const shown = loaded ? charts.filter((c) => c.total.length > 1) : charts;
-  const none = loaded ? charts.filter((c) => c.total.length <= 1 && !absent?.some((a) => a.key === c.key)) : []; // 仪表那里说过取不到的不再说
+  const none = loaded ? charts.filter((c) => c.total.length <= 1 && !lacks.includes(c.key) && !absent?.some((a) => a.key === c.key)) : []; // 仪表那里说过取不到的不再说
   if (noTelemetry || history.isError || shown.length === 0) {
     return <Card className="c12">{noTelemetry ? <NoTelemetry /> : history.isError ? <LoadFailed query={history} /> : <Empty>{s.empty}</Empty>}</Card>;
   }
