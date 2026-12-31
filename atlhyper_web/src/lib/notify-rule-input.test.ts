@@ -16,6 +16,7 @@ const savedRule: NotifyRule = {
     { id: 2, name: "值班邮箱", type: "email", enabled: true },
   ],
   missingReceiverIds: [],
+  unreadable: false,
   groupWaitSeconds: null,
   groupIntervalSeconds: null,
   repeatIntervalSeconds: 3600,

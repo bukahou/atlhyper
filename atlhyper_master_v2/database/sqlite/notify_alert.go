@@ -108,8 +108,8 @@ func (d *notifyAlertDialect) ScanRow(rows *sql.Rows) (*database.NotifyAlert, err
 	if err != nil {
 		return nil, err
 	}
-	alert.Labels = decodeStringMap(labels)
-	alert.Details = decodeStringMap(details)
+	alert.Labels = jsonColumn{"alerts", alert.Fingerprint, "labels"}.stringMap(labels)
+	alert.Details = jsonColumn{"alerts", alert.Fingerprint, "details"}.stringMap(details)
 	alert.StartsAt = parseStamp(startsAt)
 	alert.EndsAt = parseNullableStamp(endsAt)
 	alert.UpdatedAt = parseStamp(updatedAt)

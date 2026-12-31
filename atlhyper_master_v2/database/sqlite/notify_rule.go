@@ -77,9 +77,11 @@ func (d *notifyRuleDialect) ScanRow(rows *sql.Rows) (*database.NotifyRule, error
 		return nil, err
 	}
 	rule.Enabled = enabled == 1
-	rule.ClusterIDs = decodeStrings(clusterIDs)
-	rule.Sources = decodeStrings(sources)
-	rule.ReceiverIDs = decodeInt64s(receiverIDs)
+	var clustersOK, sourcesOK, receiversOK bool
+	rule.ClusterIDs, clustersOK = listColumn[string](jsonColumn{"notify_rules", rule.ID, "cluster_ids"}, clusterIDs)
+	rule.Sources, sourcesOK = listColumn[string](jsonColumn{"notify_rules", rule.ID, "sources"}, sources)
+	rule.ReceiverIDs, receiversOK = listColumn[int64](jsonColumn{"notify_rules", rule.ID, "receiver_ids"}, receiverIDs)
+	rule.Unreadable = !clustersOK || !sourcesOK || !receiversOK
 	rule.GroupWaitSeconds = parseNullableInt(groupWait)
 	rule.GroupIntervalSeconds = parseNullableInt(groupInterval)
 	rule.RepeatIntervalSeconds = parseNullableInt(repeatInterval)

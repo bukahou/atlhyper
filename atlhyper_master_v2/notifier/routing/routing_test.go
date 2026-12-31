@@ -161,3 +161,21 @@ func TestReceiversForRule(t *testing.T) {
 		t.Errorf("默认策略指定了接收人时只发给它们，实际 %v", got)
 	}
 }
+
+// 读不出来的规则不认领：往下找别的规则，都没有时走默认策略（不当成全部集群，也不丢）；已经归到它名下的同样按默认的发
+func TestRoute_UnreadableRule(t *testing.T) {
+	broken := &database.NotifyRule{ID: 1, Position: 1, Enabled: true, MinSeverity: "low", Unreadable: true}
+	next := &database.NotifyRule{ID: 2, Position: 2, Enabled: true, MinSeverity: "low", ClusterIDs: []string{"prod"}, ReceiverIDs: []int64{2}}
+	policy := database.DefaultNotifyPolicy()
+	policy.DefaultReceiverIDs = []int64{1}
+	target := Target{"prod", alert.SourceIncident, alert.SeverityCritical}
+	if got := Route(policy, []*database.NotifyRule{broken, next}, testReceivers(), target); got.RuleID() != 2 || !sameIDs(receiverIDs(got.Deliverable()), 2) {
+		t.Errorf("应落到下一条规则：规则 %d，发给 %v", got.RuleID(), receiverIDs(got.Deliverable()))
+	}
+	if got := Route(policy, []*database.NotifyRule{broken}, testReceivers(), target); got.RuleID() != 0 || !sameIDs(receiverIDs(got.Deliverable()), 1) {
+		t.Errorf("没有别的规则时应走默认策略：规则 %d，发给 %v", got.RuleID(), receiverIDs(got.Deliverable()))
+	}
+	if got := ReceiversForRule(policy, []*database.NotifyRule{broken}, testReceivers(), 1); !sameIDs(receiverIDs(got), 1) {
+		t.Errorf("归到它名下、还没发的应按默认的发：%v", receiverIDs(got))
+	}
+}

@@ -212,6 +212,8 @@ type NotifyRule struct {
 	Sources     []string // 空 = 全部来源
 	MinSeverity string
 	ReceiverIDs []int64
+	// Unreadable 库里存的集群、来源或接收人读不出来：这三样空着的意思是「全部」「不发」，不能当成空，发通知时跳过这条规则
+	Unreadable bool
 	// 三个时间参数为 nil 时用策略里的全局值
 	GroupWaitSeconds      *int
 	GroupIntervalSeconds  *int

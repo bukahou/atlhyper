@@ -158,6 +158,7 @@ export const zhNotifications: NotificationsTranslations = {
     noReceivers: "未选择接收人",
     noReceiversHint: "没有选择接收人：命中这条规则的通知没有可发送的对象。",
     unknownReceiver: "#{id}",
+    unreadable: "存下的内容读不出来，现在不用这条，该它管的由后面的规则或默认策略发。点「编辑」重新选一遍再保存。",
     timing: "时间参数",
     timingHint: "留空 = 用通知策略里的全局值。取值范围与通知策略里的同名项相同。",
     timingUseGlobal: "全局值",

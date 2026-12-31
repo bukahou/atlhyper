@@ -124,6 +124,8 @@ interface NotifyRulesTabTranslations {
   noReceiversHint: string;
   /** {id} —— 规则引用的接收人不在列表里时的兜底显示 */
   unknownReceiver: string;
+  /** 存下的内容读不出来的规则，写在「管什么」那一格 */
+  unreadable: string;
   timing: string;
   timingHint: string;
   timingUseGlobal: string;

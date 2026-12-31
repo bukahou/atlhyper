@@ -74,36 +74,6 @@ func encodeJSON(value any) string {
 	return string(encoded)
 }
 
-// decodeStringMap 列值 → map；列值损坏时返回空 map，不让一行坏数据拖垮整个列表
-func decodeStringMap(text string) map[string]string {
-	decoded := map[string]string{}
-	_ = json.Unmarshal([]byte(text), &decoded)
-	if decoded == nil {
-		return map[string]string{}
-	}
-	return decoded
-}
-
-// decodeStrings 列值 → 字符串切片（恒非 nil）
-func decodeStrings(text string) []string {
-	decoded := []string{}
-	_ = json.Unmarshal([]byte(text), &decoded)
-	if decoded == nil {
-		return []string{}
-	}
-	return decoded
-}
-
-// decodeInt64s 列值 → 整数切片（恒非 nil）
-func decodeInt64s(text string) []int64 {
-	decoded := []int64{}
-	_ = json.Unmarshal([]byte(text), &decoded)
-	if decoded == nil {
-		return []int64{}
-	}
-	return decoded
-}
-
 // pageClause 分页子句；limit ≤ 0 表示不分页
 func pageClause(limit, offset int) (string, []any) {
 	if limit <= 0 {

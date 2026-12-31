@@ -195,6 +195,7 @@ func NotifyRuleItem(src *database.NotifyRule) model.NotifyRule {
 		Sources:               nonNilStrings(src.Sources),
 		MinSeverity:           src.MinSeverity,
 		ReceiverIDs:           nonNilInt64s(src.ReceiverIDs),
+		Unreadable:            src.Unreadable,
 		GroupWaitSeconds:      src.GroupWaitSeconds,
 		GroupIntervalSeconds:  src.GroupIntervalSeconds,
 		RepeatIntervalSeconds: src.RepeatIntervalSeconds,

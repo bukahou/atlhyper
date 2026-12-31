@@ -161,6 +161,7 @@ export const jaNotifications: NotificationsTranslations = {
     noReceivers: "受信者未選択",
     noReceiversHint: "受信者が選択されていません。このルールに一致した通知には送信先がありません。",
     unknownReceiver: "#{id}",
+    unreadable: "保存した内容を読み取れないため、このルールは使っていません。対象の通知は後のルールか既定のポリシーで送ります。「編集」で選び直して保存してください。",
     timing: "時間パラメータ",
     timingHint: "空欄 = 通知ポリシーのグローバル値を使用。値の範囲は通知ポリシーの同名項目と同じです。",
     timingUseGlobal: "グローバル値",

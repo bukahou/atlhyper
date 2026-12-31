@@ -75,7 +75,7 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
               cells: {
                 // 先后就是第几个来认领，写在名字前面
                 name: <span className="rule-nm"><span className="num mut2">{i + 1}</span><b className="w5">{r.name}</b></span>,
-                what: what(r),
+                what: r.unreadable ? <span className="t-warn">{n.rules.unreadable}</span> : what(r),
                 to: (
                   <span className="stack">
                     {r.receiverIds.length ? <span>{[...r.receivers.map((x) => x.name), ...r.missingReceiverIds.map((id) => fill(n.rules.unknownReceiver, { id }))].join(t.ui.join.list)}</span> : <span className="mut2">{n.rules.noReceivers}</span>}
@@ -86,7 +86,7 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
                   <Switch
                     on={r.enabled}
                     label={r.enabled ? t.ui.common.enabled : t.ui.common.disabled}
-                    onChange={real ? (v) => save.mutate({ ruleId: r.id, rule: ruleBodyFromDraft({ ...ruleDraftFrom(r), enabled: v }) }, { onError: failure }) : undefined}
+                    onChange={real && !r.unreadable ? (v) => save.mutate({ ruleId: r.id, rule: ruleBodyFromDraft({ ...ruleDraftFrom(r), enabled: v }) }, { onError: failure }) : undefined}
                   />
                 ),
                 ops: real ? (
