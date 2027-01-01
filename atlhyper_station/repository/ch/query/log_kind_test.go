@@ -165,7 +165,7 @@ func TestLogTextIsReadOnlyHere(t *testing.T) {
 		"log.go":                      "日志列表：按 LogQueryOptions.AppOnly 排除容器日志",
 		"trace_errors.go":             "一条链路里带异常的日志：只取应用日志",
 		"trace_error_groups_scope.go": "出错的那一段里带异常的日志：只取带 SpanId 的，容器日志没有",
-		"conformance.go":              "各服务的日志条数（按服务名查），只看有没有某个属性键，不取内容",
+		"conformance_sql.go":          "各服务的日志条数（按服务名查），只看有没有某个属性键，不取内容",
 	}
 	from := regexp.MustCompile(`FROM otel_logs`)
 	text := regexp.MustCompile(`\bBody\b|LogAttributes`)

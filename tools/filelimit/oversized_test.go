@@ -54,7 +54,6 @@ var oversized = map[string]int{
 	"atlhyper_master/store/database/sqlite/aiops_incident.go":    392,
 	"atlhyper_station/concentrator/concentrator.go":              349,
 	"atlhyper_station/gateway/master_gateway.go":                 305,
-	"atlhyper_station/repository/ch/query/conformance.go":        361,
 	"atlhyper_station/repository/ch/query/genai.go":              413,
 	"atlhyper_station/repository/ch/query/runtime.go":            444,
 	"atlhyper_station/repository/interfaces.go":                  431,
