@@ -2,7 +2,7 @@
  * 日志级别的配色：按后端给的级别类别（level，severity 归到哪一类由后端的类别表定）取，页面只认这一份。
  */
 import type { components } from "@/types/api.gen";
-import type { Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
 
 export type LogLevel = components["schemas"]["LogLevel"];
 

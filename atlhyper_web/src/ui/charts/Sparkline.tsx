@@ -4,7 +4,7 @@
  * 表格里的迷你曲线：末点加圆点，可带填充。颜色跟着状态（warn / crit 时换成状态色），平时用曲线色。
  */
 import { useId } from "react";
-import type { Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
 import { sparkGeometry } from "./sparkline";
 
 const TONE_COLOR: Record<string, string> = { warn: "var(--warn-fill)", crit: "var(--crit)", ok: "var(--ok)" };

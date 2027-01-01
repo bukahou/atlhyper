@@ -6,7 +6,8 @@
  */
 import { useI18n } from "@/i18n/context";
 import type { TimePoint } from "@/ui/charts/timechart";
-import { Tag, type Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
+import { Tag } from "@/ui/primitives/basic";
 import { useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { StaleMark } from "@/ui/states/Stale";
 import { absentLines, gaugeFigure, gaugeLines, gaugeSize, type GaugeKey, type NodeGauge, type NodeGauges } from "./gauge-text";

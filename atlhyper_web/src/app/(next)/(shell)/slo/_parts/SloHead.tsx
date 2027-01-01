@@ -8,7 +8,8 @@ import { sloInsightQuery } from "@/queries/insight";
 import { fill } from "@/lib/format/template";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { Popover, PopoverButton } from "@/ui/overlays/Popover";
-import { Dot, type Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
+import { Dot } from "@/ui/primitives/basic";
 import { targetSpanText } from "@/ui/slo/budget";
 
 const TONE: Record<string, Tone> = { ok: "ok", warn: "warn", crit: "crit" };

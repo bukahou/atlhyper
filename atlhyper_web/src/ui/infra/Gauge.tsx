@@ -3,7 +3,7 @@
 /** 一个仪表：弧形的里面带一小条曲线（CPU、内存），其余是圆环。画到几成由后端给，说不出的只画底圈 */
 import type { ReactNode } from "react";
 import type { TimePoint } from "@/ui/charts/timechart";
-import type { Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
 import { Tile } from "./Tile";
 import type { Figure } from "./units";
 

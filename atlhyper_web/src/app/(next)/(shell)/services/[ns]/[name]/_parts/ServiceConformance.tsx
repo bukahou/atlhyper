@@ -16,7 +16,8 @@ import { recheckConformanceMutation, serviceConformanceQuery } from "@/queries/c
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useScrollToHash } from "@/ui/hooks/useScrollToHash";
-import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
+import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { FoldCard } from "@/ui/primitives/FoldCard";
 import { Card, CardBody } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";

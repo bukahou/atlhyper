@@ -9,7 +9,8 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
 import { shortDateTime, spanText } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Tag, type Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
+import { Tag } from "@/ui/primitives/basic";
 
 const verdictTone: Record<CodeOrigin["verdict"], Tone> = { introduced: "warn", preexisting: "", unknown: "" };
 

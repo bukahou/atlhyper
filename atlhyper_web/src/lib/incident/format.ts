@@ -1,7 +1,7 @@
 /**
  * 事件的显示写法（纯函数）：持续多久、严重度与状态对应的颜色（只是颜色映射，等级由后端给）。
  */
-import type { Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
 import { fill } from "@/lib/format/template";
 
 /** 持续多久的单位写法：整点、整天用 hOnly / dOnly（「1 小时」，不写「1 小时 0 分钟」） */

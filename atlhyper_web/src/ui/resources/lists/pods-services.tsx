@@ -10,7 +10,8 @@ import { podListQuery, serviceListQuery } from "@/queries/cluster-lists";
 import { capitalized } from "@/lib/format/template";
 import { spanText } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Tag, type Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
+import { Tag } from "@/ui/primitives/basic";
 import { KindTable, toneOf, type KindFilter } from "../KindTable";
 import { statusTag } from "./status";
 

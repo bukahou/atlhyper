@@ -35,7 +35,8 @@ import { PreviousUnverified } from "./PreviousUnverified";
 import { VerifyAction, VerifyWhy } from "./PlanVerify";
 import { verificationText } from "./plan-note";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
-import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
+import { Btn, Tag } from "@/ui/primitives/basic";
 import { LockedAction, NeedText } from "@/ui/states/Locked";
 
 const STATUS_TONE: Record<string, Tone> = { succeeded: "ok", failed: "crit", rollback_failed: "crit", rolled_back: "warn", rolling_back: "warn", watching: "", executing: "" };

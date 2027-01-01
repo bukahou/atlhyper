@@ -6,9 +6,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { isInternalPath } from "@/lib/paths";
+import type { Tone } from "@/types/tone";
 import { Icon, type IconName } from "./icons";
-
-export type Tone = "" | "ok" | "warn" | "crit" | "acc";
 
 export const Dot = ({ tone = "" }: { tone?: Tone }) => <i className={`dot ${tone}`} />;
 

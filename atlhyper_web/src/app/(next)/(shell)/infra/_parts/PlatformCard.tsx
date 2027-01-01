@@ -16,7 +16,8 @@ import { fill } from "@/lib/format/template";
 import { ago } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { paths } from "@/lib/paths";
-import { Dot, Tag, type Tone, UiLink } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
+import { Dot, Tag, UiLink } from "@/ui/primitives/basic";
 import { Card, CardBody, Kv } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
