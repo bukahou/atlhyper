@@ -18,7 +18,27 @@ type metricSpec struct {
 	onlyHigherIsWorse bool
 	// limit 固定的线，与读数同一个单位：达到就算异常，不看平时（见 AbsoluteThreshold）；不写的没有这条线
 	limit float64
+	// weights 在哪种实体上算局部风险时的权重与通道（算法见 detect/aiops/risk）；不写的按那里的缺省
+	weights metricWeights
 }
+
+// metricWeights 实体类型 → 权重与通道
+type metricWeights map[string]MetricWeight
+
+// MetricWeight 一项指标在一种实体上算局部风险时的权重与通道
+type MetricWeight struct {
+	Weight  float64
+	Channel MetricChannel
+}
+
+// MetricChannel 指标算局部风险时走哪个通道
+type MetricChannel int
+
+const (
+	ChannelStatistical   MetricChannel = iota // 统计通道（EMA 连续指标）
+	ChannelDeterministic                      // 确定性通道（确定性直注指标）
+	ChannelBoth                               // 双通道（同时参与统计和确定性）
+)
 
 // levelSpec 一项指标现在的数怎么写：单位，与读数换成这个单位要乘的倍数；fixed 是按固定的线判的（那时的「基线」是那条线，不是平时）
 type levelSpec struct {
@@ -46,4 +66,18 @@ func MetricLabel(name string) string {
 		return spec.category
 	}
 	return name
+}
+
+// MetricWeights 各种实体上每项指标的权重与通道（实体类型 → 指标名 → 权重）
+func MetricWeights() map[string]map[string]MetricWeight {
+	byEntity := map[string]map[string]MetricWeight{}
+	for metric, spec := range metricSpecs {
+		for entityType, weight := range spec.weights {
+			if byEntity[entityType] == nil {
+				byEntity[entityType] = map[string]MetricWeight{}
+			}
+			byEntity[entityType][metric] = weight
+		}
+	}
+	return byEntity
 }
