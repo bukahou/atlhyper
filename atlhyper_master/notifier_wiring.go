@@ -23,9 +23,6 @@ import (
 	"AtlHyper/atlhyper_master/wiring"
 )
 
-// newNodeAgents 各台节点上的 Agent 断没断：每份快照判一次，通知模块读
-func newNodeAgents() *nodeagents.Memory { return nodeagents.NewMemory() }
-
 // missedTroubles 监控数据断着的那一段里坏过又好了的，数据回来之后经 Station 回头看
 func missedTroubles(apm apmwindow.Querier, hours aiops.ServiceHourReader) source.MissedReader {
 	return whileblind.NewReader(apm, hours)
@@ -68,16 +65,16 @@ func backgroundLanguage(settings *writinglang.Settings) wording.Language {
 // newNotifier 通知模块，并订阅引擎与方案的变化。订阅排在调查、剖析建议、复盘之后
 func newNotifier(cfg *config.AppConfig, opsLocation *time.Location, modules moduleParts) (*notify.Manager, error) {
 	// 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, modules.db, modules.engine, modules.store, modules.detectors, modules.telemetryGaps, modules.clocks, modules.nodeAgents, missedTroubles(modules.queries, modules.hourStats), opsLocation, modules.writingLanguage))
+	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, modules.db, modules.Engine, modules.store, modules.Detectors, modules.TelemetryGaps, modules.Clocks, modules.NodeAgents, missedTroubles(modules.queries, modules.hourStats), opsLocation, modules.writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}
 	// 事件变化交给通知模块。回调只入队：引擎拿着事件写入队列的锁时调用它
 	modules.enricher.SetNotifyPolicy(alertMgr) // 起草复盘时这起事件适用的通知策略（从通知的实际配置渲染）
-	modules.engine.SubscribeTransitions(alertMgr.OnIncidentTransition)
-	modules.engine.SubscribeLinks(alertMgr.OnIncidentLink)
-	modules.engine.SubscribeImpacts(alertMgr.OnIncidentImpacts) // 被连带的对象写进源头那条的影响范围
-	modules.engine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
+	modules.Engine.SubscribeTransitions(alertMgr.OnIncidentTransition)
+	modules.Engine.SubscribeLinks(alertMgr.OnIncidentLink)
+	modules.Engine.SubscribeImpacts(alertMgr.OnIncidentImpacts) // 被连带的对象写进源头那条的影响范围
+	modules.Engine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
 	// 方案在等人批准、有了结果、3 档自己执行时发一条说明（跟着事件告警的路由）
 	modules.planner.SubscribeActivity(alertMgr.OnIncidentActivity)
 	log.Info("通知模块初始化完成")

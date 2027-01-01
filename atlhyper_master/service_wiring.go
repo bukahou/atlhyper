@@ -31,7 +31,7 @@ func newServices(cfg *config.AppConfig, startup startupParts, modules modulePart
 		Machines:   infraquery.MachineDeps{Registry: modules.machines, PublicURL: cfg.Server.PublicURL, Disks: modules.capacity, Health: modules.health},
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
 		About:      settingsquery.AboutDeps{SchemaVersion: modules.db.SchemaVersion, StartedAt: startup.startedAt},
-		LogGaps:    modules.logGaps, Clocks: modules.clocks, Telemetry: modules.telemetryGaps, ChangeEventRepo: modules.db.ChangeEvents, WatchStart: modules.db.ClusterWatch,
+		LogGaps:    modules.logGaps, Clocks: modules.Clocks, Telemetry: modules.TelemetryGaps, ChangeEventRepo: modules.db.ChangeEvents, WatchStart: modules.db.ClusterWatch,
 		ActionPlanRepo: modules.db.ActionPlans, LongHistory: modules.hourStats,
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
@@ -57,7 +57,7 @@ func newServices(cfg *config.AppConfig, startup startupParts, modules modulePart
 		Bus:                modules.bus,
 		EventRepo:          modules.db.Event,
 		SLORepo:            modules.db.SLO,
-		AIOpsEngine:        modules.engine,
+		AIOpsEngine:        modules.Engine,
 		AIOpsAI:            modules.enricher,
 		AdminRepos: query.AdminRepos{
 			Audit:      modules.db.Audit,
@@ -111,7 +111,7 @@ func newServices(cfg *config.AppConfig, startup startupParts, modules modulePart
 	// 组合统一 Service
 	svc := service.NewService(q, modules.commands, modules.adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
 
-	releaseWatch := wiring.WatchReleases(modules.changes, svc, modules.db, modules.store, modules.queries, modules.hourStats)
+	releaseWatch := wiring.WatchReleases(modules.Changes, svc, modules.db, modules.store, modules.queries, modules.hourStats)
 
 	return serviceParts{query: q, members: userOps, facade: svc, releaseWatch: releaseWatch}
 }

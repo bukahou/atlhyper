@@ -150,7 +150,7 @@ func readStartup(cfg *config.AppConfig) (startupParts, error) {
 type moduleParts struct {
 	storageParts
 	accessParts
-	detectionParts
+	*wiring.Detection
 	intakeParts
 	stationReadParts
 	investigatingParts
@@ -183,8 +183,8 @@ func newModules(cfg *config.AppConfig, opsLocation *time.Location) (_ modulePart
 		return moduleParts{}, err
 	}
 	intake := newIntake(data, access.machines, detection)
-	reads := newStationReads(data, detection.engine)
-	investigating := newInvestigating(cfg, opsLocation, data, detection.engine, reads)
+	reads := newStationReads(data, detection.Engine)
+	investigating := newInvestigating(cfg, opsLocation, data, detection.Engine, reads)
 	watching := newWatching(cfg, data, access.machines, detection, reads, investigating)
 
 	return moduleParts{data, access, detection, intake, reads, investigating, watching}, nil
@@ -215,7 +215,7 @@ func NewMaster() (_ *Master, err error) {
 	}
 	defer func() {
 		if err != nil {
-			closeStores(modules.db, modules.recurJournal)
+			closeStores(modules.db, modules.RecurJournal)
 		}
 	}()
 
@@ -242,7 +242,7 @@ func NewMaster() (_ *Master, err error) {
 		store:         modules.store,
 		bus:           modules.bus,
 		database:      modules.db,
-		recurJournal:  modules.recurJournal,
+		recurJournal:  modules.RecurJournal,
 		processor:     modules.processor,
 		service:       services.facade,
 		agentSDK:      agentServer,
@@ -252,9 +252,9 @@ func NewMaster() (_ *Master, err error) {
 		programs:      modules.programs,
 		machines:      modules.machines,
 		selfProfile:   selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
-		eventPersist:  modules.eventPersist,
+		eventPersist:  modules.EventPersist,
 		alertManager:  alertMgr,
-		aiopsEngine:   modules.engine,
+		aiopsEngine:   modules.Engine,
 		aiopsEnricher: modules.enricher,
 		planner:       modules.planner,
 		profileHints:  modules.profileHints,
