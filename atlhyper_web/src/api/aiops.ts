@@ -11,13 +11,10 @@ type Schemas = components["schemas"];
 // ==================== 类型定义 ====================
 
 // 事件相关
-/** 列表里的事件；拓扑归并新增的 rootIncidentId / linkedCount / impacted 见 types/incident-grouping.ts */
+/** 列表里的一起事件 */
 export type Incident = Schemas["AIOpsIncident"];
 
-/**
- * 事件详情：事件本身 + 原有的实体与原始时间线 + 改版新增的展示字段（见 types/incident-view.ts）
- * + 拓扑归并的源头 / 影响范围（见 types/incident-grouping.ts；详情里的 impacted 带依赖路径）
- */
+/** 事件详情：事件本身 + 详情页的展示字段 + 拓扑归并的源头与影响范围（impacted 带依赖路径） */
 export type IncidentDetail = Schemas["AIOpsIncidentDetail"];
 
 export type ConditionTargetView = import("@/types/api.gen").components["schemas"]["ConditionTargetView"];
