@@ -1,4 +1,4 @@
-package handler
+package overview
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/insight"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/self/telemetry"
@@ -49,13 +50,13 @@ func (h *InsightHandler) insightWindow(r *http.Request, def time.Duration) (insi
 	q := r.URL.Query()
 	if s := q.Get("since"); s != "" && q.Get("from") == "" {
 		d, err := command.ParseSince(s)
-		if err != nil || d <= 0 || d > MaxTimeWindow {
+		if err != nil || d <= 0 || d > handler.MaxTimeWindow {
 			return insightRange{}, errors.New("since 写法不对或超出上限")
 		}
 		to := h.now().UTC()
 		return insightRange{from: to.Add(-d), to: to, agent: command.TimeWindow{Since: s}, given: true}, nil
 	}
-	from, to, err := ParseTimeWindow(r, def, h.now())
+	from, to, err := handler.ParseTimeWindow(r, def, h.now())
 	if err != nil {
 		return insightRange{}, err
 	}
@@ -94,33 +95,33 @@ func partsFor(scope string) apmwindow.Parts {
 // ForScope 某个 scope 的处理函数
 func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		clusterID, ok := RequireClusterID(w, r)
+		clusterID, ok := handler.RequireClusterID(w, r)
 		if !ok {
 			return
 		}
 		rng, err := h.insightWindow(r, insightDefaultWindow)
 		if err != nil {
-			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 			return
 		}
-		env, ok := EnvParam(r)
+		env, ok := handler.EnvParam(r)
 		if !ok {
-			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "env 太长")
 			return
 		}
-		group, ok := EnvGroupParam(r)
+		group, ok := handler.EnvGroupParam(r)
 		if !ok {
-			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, EnvGroupInvalid)
+			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, handler.EnvGroupInvalid)
 			return
 		}
-		ns, ok := NamespaceParam(r)
+		ns, ok := handler.NamespaceParam(r)
 		if !ok {
-			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "namespace 太长")
+			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "namespace 太长")
 			return
 		}
-		loc, ok := ViewerZone(r)
+		loc, ok := handler.ViewerZone(r)
 		if !ok {
-			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "tz 要用 IANA 时区名，如 Asia/Tokyo")
+			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "tz 要用 IANA 时区名，如 Asia/Tokyo")
 			return
 		}
 		req := insight.Request{
@@ -131,11 +132,11 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			var werr error
 			req.APM, werr = h.window.APMIn(r.Context(), clusterID, rng.agent, partsFor(scope))
 			if werr != nil {
-				var we *WindowError
+				var we *handler.WindowError
 				if errors.As(werr, &we) {
-					WriteJSON(w, we.Status, map[string]string{"error": we.Message, "code": we.Code})
+					handler.WriteJSON(w, we.Status, map[string]string{"error": we.Message, "code": we.Code})
 				} else {
-					WriteInternalError(w, "按时间窗查询失败", werr)
+					handler.WriteInternalError(w, "按时间窗查询失败", werr)
 				}
 				return
 			}
@@ -145,13 +146,13 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 		done(err)
 		switch {
 		case errors.Is(err, insight.ErrInvalidParams):
-			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		case errors.Is(err, insight.ErrNotReady), errors.Is(err, insight.ErrNotFound), errors.Is(err, insight.ErrUnknownScope):
-			WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+			handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 		case err != nil:
-			writeError(w, http.StatusInternalServerError, "生成结论失败")
+			handler.WriteError(w, http.StatusInternalServerError, "生成结论失败")
 		default:
-			writeJSON(w, http.StatusOK, out)
+			handler.WriteJSON(w, http.StatusOK, out)
 		}
 	}
 }

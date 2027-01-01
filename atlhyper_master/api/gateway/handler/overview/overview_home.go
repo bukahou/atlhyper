@@ -1,8 +1,9 @@
-package handler
+package overview
 
 import (
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/service"
 )
 
@@ -18,45 +19,45 @@ func NewOverviewHomeHandler(svc service.QueryHome) *OverviewHomeHandler {
 
 // Apps GET /api/v2/overview/apps?cluster_id=
 func (h *OverviewHomeHandler) Apps(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	out, err := h.svc.GetHomeApps(r.Context(), clusterID)
 	switch {
 	case err != nil:
-		WriteServicesError(w, err, "读各应用现在怎样失败")
+		handler.WriteServicesError(w, err, "读各应用现在怎样失败")
 	case out == nil:
-		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "这个集群还没有数据")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "这个集群还没有数据")
 	default:
-		writeJSON(w, http.StatusOK, out)
+		handler.WriteJSON(w, http.StatusOK, out)
 	}
 }
 
 // MachineRows GET /api/v2/observe/machines?cluster_id=
 func (h *OverviewHomeHandler) MachineRows(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	out, err := h.svc.ListMachineRows(r.Context(), clusterID)
 	if err != nil {
-		WriteServicesError(w, err, "读各机器现在怎样失败")
+		handler.WriteServicesError(w, err, "读各机器现在怎样失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 // Machines GET /api/v2/overview/machines?cluster_id=
 func (h *OverviewHomeHandler) Machines(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	out, err := h.svc.GetHomeMachines(r.Context(), clusterID)
 	if err != nil {
-		WriteServicesError(w, err, "读各机器现在怎样失败")
+		handler.WriteServicesError(w, err, "读各机器现在怎样失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }

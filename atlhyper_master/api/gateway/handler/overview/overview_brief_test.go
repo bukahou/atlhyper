@@ -1,4 +1,4 @@
-package handler
+package overview
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/insight"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -105,11 +106,11 @@ func TestOverviewBrief_InvestigationByPermission(t *testing.T) {
 func TestOverviewBrief_NotReadyCode(t *testing.T) {
 	rec := httptest.NewRecorder()
 	NewOverviewBriefHandler(&fakeBriefer{err: insight.ErrNotReady}).Brief(rec, httptest.NewRequest(http.MethodGet, "/api/v2/overview/brief?cluster_id=c1", nil))
-	var body ViewError
+	var body handler.ViewError
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if rec.Code != http.StatusNotFound || body.Code != CodeNoSnapshot {
+	if rec.Code != http.StatusNotFound || body.Code != handler.CodeNoSnapshot {
 		t.Errorf("%d %+v", rec.Code, body)
 	}
 }

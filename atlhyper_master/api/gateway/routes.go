@@ -22,6 +22,7 @@ import (
 	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
 	k8sHandler "AtlHyper/atlhyper_master/api/gateway/handler/k8s"
 	observeHandler "AtlHyper/atlhyper_master/api/gateway/handler/observe"
+	overviewHandler "AtlHyper/atlhyper_master/api/gateway/handler/overview"
 	servicesHandler "AtlHyper/atlhyper_master/api/gateway/handler/services"
 	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	sloHandler "AtlHyper/atlhyper_master/api/gateway/handler/slo"
@@ -333,9 +334,9 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pClusterRead, "/api/v2/resources/counts", k8sHandler.NewResourceCountsHandler(r.service).Get)
 
 	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同
-	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Platform: r.platform, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups}), observeH)
-	r.route(mGet, pClusterRead, "/api/v2/overview/brief", handler.NewOverviewBriefHandler(insight.NewBriefer(r.service)).Brief)
-	homeH := handler.NewOverviewHomeHandler(r.service)
+	insightH := overviewHandler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Platform: r.platform, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups}), observeH)
+	r.route(mGet, pClusterRead, "/api/v2/overview/brief", overviewHandler.NewOverviewBriefHandler(insight.NewBriefer(r.service)).Brief)
+	homeH := overviewHandler.NewOverviewHomeHandler(r.service)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/overview/apps", homeH.Apps)
 	r.route(mGet, pMetricsRead, "/api/v2/overview/machines", homeH.Machines)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/machines", homeH.MachineRows)
