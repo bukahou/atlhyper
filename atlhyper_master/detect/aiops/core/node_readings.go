@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/common/timeptr"
 	"AtlHyper/model/cluster"
 )
 
@@ -80,7 +81,7 @@ func (r *nodeReadings) hold(clusterID string, snap *cluster.ClusterSnapshot, sub
 			if !one.odd || sr == nil {
 				continue
 			}
-			gap := aiops.EvidenceGap{Source: aiops.SourceNodeReadings, State: aiops.EvidenceNotCollected, LastSuccessAt: timeOrNil(one.lastAt)}
+			gap := aiops.EvidenceGap{Source: aiops.SourceNodeReadings, State: aiops.EvidenceNotCollected, LastSuccessAt: timeptr.OrNil(one.lastAt)}
 			if sr.Evidence == nil {
 				sr.Evidence = &aiops.SubjectEvidence{FreshRFinal: sr.RFinal}
 			} else {

@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/common/timeptr"
 )
 
 // outageTolerance 停机（两轮判断之间）超过这么久，重启后过线 / 回到线内的计时与恢复观察从现在起重新算：
@@ -32,25 +33,11 @@ func phaseByName(name string) (phase, bool) {
 	return phaseIdle, false
 }
 
-func optionalTime(at time.Time) *time.Time {
-	if at.IsZero() {
-		return nil
-	}
-	return &at
-}
-
-func timeOrZero(at *time.Time) time.Time {
-	if at == nil {
-		return time.Time{}
-	}
-	return *at
-}
-
 // toProgress 一条条件的进度 → 进度表的一行
 func (st *condState) toProgress(conditionID string, evaluatedAt time.Time) *database.AlertConditionProgress {
 	p := &database.AlertConditionProgress{
 		ConditionID: conditionID, ClusterID: st.clusterID, Phase: phaseNames[st.phase],
-		BreachSince: optionalTime(st.breachSince), ClearSince: optionalTime(st.clearSince), RecoveringAt: optionalTime(st.recovering),
+		BreachSince: timeptr.OrNil(st.breachSince), ClearSince: timeptr.OrNil(st.clearSince), RecoveringAt: timeptr.OrNil(st.recovering),
 		IncidentID: st.incidentID, Recurrence: st.recurrence, Occurrences: append([]time.Time(nil), st.occurrences...),
 		Subject: st.subject, RootCause: st.rootCause, Severity: st.severity, EvaluatedAt: evaluatedAt,
 	}
@@ -72,8 +59,8 @@ func stateFromProgress(p *database.AlertConditionProgress, now time.Time, open m
 			return nil, false
 		}
 	}
-	st := &condState{clusterID: p.ClusterID, phase: ph, breachSince: timeOrZero(p.BreachSince), clearSince: timeOrZero(p.ClearSince),
-		recovering: timeOrZero(p.RecoveringAt), incidentID: p.IncidentID, recurrence: p.Recurrence, occurrences: p.Occurrences,
+	st := &condState{clusterID: p.ClusterID, phase: ph, breachSince: timeptr.OrZero(p.BreachSince), clearSince: timeptr.OrZero(p.ClearSince),
+		recovering: timeptr.OrZero(p.RecoveringAt), incidentID: p.IncidentID, recurrence: p.Recurrence, occurrences: p.Occurrences,
 		subject: p.Subject, rootCause: p.RootCause, severity: p.Severity}
 	if p.DetectorKey != "" {
 		st.detector = &aiops.DetectorTrigger{Key: p.DetectorKey, Target: p.DetectorTarget}

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/notify/alert"
+	"AtlHyper/common/timeptr"
 )
 
 // apply 把一条提交的告警落到状态上；timing 是策略里反复合并的时长（见 reoccur.go）
@@ -55,7 +56,7 @@ func (p *AlertPipeline) openEpisode(incoming alert.Alert, now time.Time, timing 
 			state.lastNotifiedAt = *previous.LastNotifiedAt
 		}
 		if n := quickReoccurrence(previous, now, timing); n > 0 {
-			state.reoccurrences, state.reoccurNotifiedAt = n, timeOrZero(previous.ReoccurNotifiedAt)
+			state.reoccurrences, state.reoccurNotifiedAt = n, timeptr.OrZero(previous.ReoccurNotifiedAt)
 			nextInRound(alertFromRow(previous), &state.alert, now)
 			p.reoccur(state, alertFromRow(previous), now, timing)
 		}

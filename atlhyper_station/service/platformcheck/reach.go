@@ -3,6 +3,7 @@ package platformcheck
 import (
 	"time"
 
+	"AtlHyper/common/timeptr"
 	"AtlHyper/model/cluster"
 )
 
@@ -67,7 +68,7 @@ func (b *reachBook) observeNode(node string, targets []podTarget, got attempts, 
 		st.countNode(a.OK, at)
 		r.NodeOK = a.OK
 	}
-	r.NodeKnown, r.NodeFailStreak, r.NodeFailingSince = st.kubeletSeen, st.nodeStreak, timeOrNil(st.nodeSince)
+	r.NodeKnown, r.NodeFailStreak, r.NodeFailingSince = st.kubeletSeen, st.nodeStreak, timeptr.OrNil(st.nodeSince)
 
 	var counted, failed []podTarget
 	for _, t := range targets {
@@ -183,7 +184,7 @@ func (st *nodeState) count(r *cluster.NodeReach, at time.Time) {
 		}
 		st.streak++
 	}
-	r.FailStreak, r.FailingSince, r.LastOKAt = st.streak, timeOrNil(st.since), timeOrNil(st.lastOK)
+	r.FailStreak, r.FailingSince, r.LastOKAt = st.streak, timeptr.OrNil(st.since), timeptr.OrNil(st.lastOK)
 }
 
 // forget 已经不在的节点与工作负载不再记着
@@ -207,11 +208,4 @@ func (b *reachBook) forget(in *inputs) {
 			delete(b.tried, w)
 		}
 	}
-}
-
-func timeOrNil(t time.Time) *time.Time {
-	if t.IsZero() {
-		return nil
-	}
-	return &t
 }
