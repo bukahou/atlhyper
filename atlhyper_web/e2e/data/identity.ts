@@ -1,6 +1,6 @@
 /**
  * 认得出是谁：几种都有的一套数据 —— 同一个应用的正式与开发、没写环境的、只有一个服务的、二十多个服务的、两个应用里短名字相同的。
- * generated/ 里的是主控的代码算出来的（service/query/web_fixture_test.go 守着），页面照着后端真的会给的样子测。
+ * generated/ 里的是主控的代码算出来的（api/query 各子文件夹的 web_fixture_*_test.go 守着），页面照着后端真的会给的样子测。
  */
 import type { Handlers, Schemas } from "../support/routes";
 import directory from "./generated/directory.json";

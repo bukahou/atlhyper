@@ -2,29 +2,36 @@
 // 放在 service 包里，因为 query 包不能反向引用 service（会成环）
 package service
 
-import "AtlHyper/atlhyper_master/api/query"
+import (
+	"AtlHyper/atlhyper_master/api/query"
+	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
+	infraquery "AtlHyper/atlhyper_master/api/query/infra"
+	resourcesquery "AtlHyper/atlhyper_master/api/query/resources"
+	servicesquery "AtlHyper/atlhyper_master/api/query/services"
+	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
+)
 
 var (
-	_ QueryK8s             = (*query.K8sQuery)(nil)
-	_ QueryResourceDetail  = (*query.ResourceDetailQuery)(nil)
-	_ QueryOTel            = (*query.OTelQuery)(nil)
-	_ QueryMachines        = (*query.MachineQuery)(nil)
-	_ QueryHome            = (*query.HomeQuery)(nil)
-	_ QueryMiddleware      = (*query.MiddlewareQuery)(nil)
+	_ QueryK8s             = (*resourcesquery.K8sQuery)(nil)
+	_ QueryResourceDetail  = (*resourcesquery.ResourceDetailQuery)(nil)
+	_ QueryOTel            = (*infraquery.OTelQuery)(nil)
+	_ QueryMachines        = (*infraquery.MachineQuery)(nil)
+	_ QueryHome            = (*infraquery.HomeQuery)(nil)
+	_ QueryMiddleware      = (*infraquery.MiddlewareQuery)(nil)
 	_ QueryHistory         = (*query.HistoryQuery)(nil)
 	_ QuerySLO             = (*query.SLOQuery)(nil)
-	_ QueryAIOps           = (*query.AIOpsQuery)(nil)
+	_ QueryAIOps           = (*incidentsquery.AIOpsQuery)(nil)
 	_ QueryOverview        = (*query.OverviewQuery)(nil)
-	_ QueryAdmin           = (*query.AdminQuery)(nil)
-	_ QueryGitHub          = (*query.GitHubQuery)(nil)
-	_ QueryUser            = (*query.UserQuery)(nil)
-	_ QueryClusterRegistry = (*query.ClusterRegistryQuery)(nil)
-	_ QueryNotify          = (*query.NotifyQuery)(nil)
-	_ QueryServiceAccounts = (*query.ServiceAccountQuery)(nil)
-	_ QueryAbout           = (*query.AboutQuery)(nil)
+	_ QueryAdmin           = (*settingsquery.AdminQuery)(nil)
+	_ QueryGitHub          = (*settingsquery.GitHubQuery)(nil)
+	_ QueryUser            = (*settingsquery.UserQuery)(nil)
+	_ QueryClusterRegistry = (*settingsquery.ClusterRegistryQuery)(nil)
+	_ QueryNotify          = (*settingsquery.NotifyQuery)(nil)
+	_ QueryServiceAccounts = (*settingsquery.ServiceAccountQuery)(nil)
+	_ QueryAbout           = (*settingsquery.AboutQuery)(nil)
 	_ QueryChanges         = (*query.ChangeQuery)(nil)
-	_ QueryServices        = (*query.ServicesQuery)(nil)
-	_ QuerySearch          = (*query.SearchQuery)(nil)
-	_ QueryConformance     = (*query.ConformanceQuery)(nil)
+	_ QueryServices        = (*servicesquery.ServicesQuery)(nil)
+	_ QuerySearch          = (*resourcesquery.SearchQuery)(nil)
+	_ QueryConformance     = (*servicesquery.ConformanceQuery)(nil)
 	_ Query                = (*query.QueryService)(nil)
 )

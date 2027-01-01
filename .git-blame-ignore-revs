@@ -51,3 +51,9 @@ d7cd214087ea34a904c4674857f40dd5ae8e45f3 # 主控的包改名：changes/changes 
 02f48f1180e145d5f418a9e10557c4d9341485ac # ch/query 分出 machine：外面机器上的容器、日志、脚本
 21d88aea6ee43326678edf252a72d5f9283261ef # ch/query 分出 history：按整点小时的统计
 f3688924e2d71b3111c71104f3faf1f9358ac2ee # ch/query 分出 check：数据对不对、新不新、收没收到
+78d7898fbc414e24e6b001366561e113d1a950d5 # api/query 的测试替身与样例分到 querytest
+e6401678372dbeaf4bc6210550f97915e37ca6bf # api/query 分出 services：服务清单与详情、应用、依赖图
+01ba7465d9a3b4080655715957083fac897413b5 # api/query 分出 incidents：事件列表与详情、故障链、调查的步骤，chain 收进来
+8c209704c527f9eb19cce8276231aab1f1e81bf4 # api/query 分出 infra：节点、外面的机器、硬件、数据库与缓存、数据新不新、总览上的两张表
+14ccb11dd0c7e8fee97d4ea094abd3e9899fbd9e # api/query 分出 resources：K8s 资源的列表与详情、搜索、写操作之前的预览
+e403ea8657340c57971c5f5e01ec8a34084b0c48 # api/query 分出 settings：用户、服务账号、AI、GitHub、集群登记、通知、审计、关于页

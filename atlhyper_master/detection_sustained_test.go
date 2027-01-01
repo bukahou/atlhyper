@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/api/query/chain"
+	"AtlHyper/atlhyper_master/api/query/incidents/chain"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 )

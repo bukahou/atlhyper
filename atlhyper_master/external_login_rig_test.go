@@ -21,6 +21,7 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/api/query"
+	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/accountmail"
 	"AtlHyper/atlhyper_master/auth/externallogin"
@@ -98,7 +99,7 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 	}
 	r.accounts = accounts
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken,
-		NotifyRepos: query.NotifyRepos{SMTP: r.db.NotifySMTP, AccountMails: r.db.AccountMail}})
+		NotifyRepos: settingsquery.NotifyRepos{SMTP: r.db.NotifySMTP, AccountMails: r.db.AccountMail}})
 	userOps := newMemberService(r.config, r.db, sessions, accounts, programs, mail)
 	svc := service.NewService(q, nil, nil, nil, nil, userOps, nil, operations.NewNotifyService(operations.NotifyRepos{SMTP: r.db.NotifySMTP}, recentIdentity(r.config, sessions)), operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, recentIdentity(r.config, sessions)))
 	r.service = svc

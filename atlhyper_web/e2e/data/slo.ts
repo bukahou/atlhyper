@@ -1,4 +1,4 @@
-/** SLO 页：那张表是主控的代码算出来的（service/query/web_fixture_slo_test.go），曲线、出错来源是这里写的 */
+/** SLO 页：那张表是主控的代码算出来的（api/query/web_fixture_slo_test.go），曲线、出错来源是这里写的 */
 import type { Handlers, Schemas } from "../support/routes";
 import page from "./generated/slo-page.json";
 import calmPage from "./generated/slo-page-calm.json";

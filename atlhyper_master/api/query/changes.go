@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
 	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -33,10 +34,10 @@ type ChangeQuery struct {
 	events   database.ChangeEventRepository
 	commands database.CommandHistoryRepository
 	users    userNameReader
-	plans    planStepReader   // 可选：方案执行 / 已改回两种变更
-	audit    auditReader      // 可选：AtlHyper 自己的设置改了（审计记录）
-	watch    watchStartReader // 可选：从什么时候开始看这个集群（再往前没在看，不能说成没有变更）
-	clock    func() time.Time // 「刚发布几分钟」按它算
+	plans    planStepReader                  // 可选：方案执行 / 已改回两种变更
+	audit    auditReader                     // 可选：AtlHyper 自己的设置改了（审计记录）
+	watch    incidentsquery.WatchStartReader // 可选：从什么时候开始看这个集群（再往前没在看，不能说成没有变更）
+	clock    func() time.Time                // 「刚发布几分钟」按它算
 }
 
 // auditReader 审计记录（database.AuditRepository 满足）
@@ -54,7 +55,7 @@ func NewChangeQuery(events database.ChangeEventRepository, commands database.Com
 // 合并后按时间倒序取 [offset, offset+limit)；total 是各来源满足条件的总数（已认作某条变更来源的指令、方案下发的指令不算）
 func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error) {
 	out := &model.ChangeListResponse{Items: []model.ChangeItem{}, Filters: model.ChangeFilters{Kinds: record.Kinds, Origins: record.Origins}}
-	since, err := watchedWithin(ctx, q.watch, in.ClusterID, in.From)
+	since, err := incidentsquery.WatchedWithin(ctx, q.watch, in.ClusterID, in.From)
 	if err != nil {
 		return nil, err
 	}

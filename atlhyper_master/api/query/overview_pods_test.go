@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 )
@@ -29,7 +30,7 @@ func TestGetOverview_FinishedPodsAreNotUnready(t *testing.T) {
 		}
 		snap.Summary = snap.GenerateSummary()
 		snap.Summary.ReadyNodes = 1
-		o, err := (&OverviewQuery{store: &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c": snap}}}).GetOverview(context.Background(), "c")
+		o, err := (&OverviewQuery{store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c": snap}}}).GetOverview(context.Background(), "c")
 		if err != nil {
 			t.Fatal(err)
 		}

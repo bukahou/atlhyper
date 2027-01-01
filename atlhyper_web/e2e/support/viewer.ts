@@ -101,7 +101,7 @@ const TRIMS: Partial<Record<RouteKey, Trim>> = {
   }),
   "GET /api/v2/aiops/incidents/{id}/evidence": (body, can) => ({
     ...body,
-    // 事发时的日志是内容级（api/query/aiops_evidence.go）
+    // 事发时的日志是内容级（api/query/incidents/aiops_evidence.go）
     sections: (body.sections as Json[]).map((s) => ((s.title as Json).code === "evidence.logs_at_onset" && !can("logs.read") ? { ...s, items: [], locked: true, permission: "logs.read" } : s)),
   }),
   // 容器日志（没有服务名的）的正文与看 Pod 日志同一项权限（model.LogKindFor）

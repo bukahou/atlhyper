@@ -68,7 +68,7 @@ const node = (nodeName: string, cpuPct: number, memPct: number, status: Schemas[
   vmstat: { pgFaultPerSec: 1200, pgMajFaultPerSec: 0.2, pswpInPerSec: 0, pswpOutPerSec: 0 },
 });
 
-/** 几台机器的仪表，由主控的代码算（service/query/web_fixture_machines_test.go） */
+/** 几台机器的仪表，由主控的代码算（api/query/infra/web_fixture_machines_test.go） */
 export const machineGauges = (name: string) => gauges[name as keyof typeof gauges] as Schemas["NodeGauges"];
 
 export const nodes = [

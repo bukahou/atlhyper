@@ -46,6 +46,9 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/api/query"
+	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
+	infraquery "AtlHyper/atlhyper_master/api/query/infra"
+	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/accountmail"
 	"AtlHyper/atlhyper_master/auth/externallogin"
@@ -414,14 +417,14 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
-		Machines:   query.MachineDeps{Registry: outside, PublicURL: cfg.Server.PublicURL, Disks: capacitySvc, Health: health},
+		Machines:   infraquery.MachineDeps{Registry: outside, PublicURL: cfg.Server.PublicURL, Disks: capacitySvc, Health: health},
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
-		About:      query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
+		About:      settingsquery.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		LogGaps:    logGaps, Clocks: clocks, Telemetry: telemetryGaps, ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,
 		ActionPlanRepo: db.ActionPlans, LongHistory: hourStats,
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
-		Evidence: query.EvidenceSources{ProbeHosts: probeSvc, Agent: agentEvidence, Errors: errorGroups,
+		Evidence: incidentsquery.EvidenceSources{ProbeHosts: probeSvc, Agent: agentEvidence, Errors: errorGroups,
 			Profiles: profileSvc, Rightsizing: capacitySvc, PlanProfiles: profileSvc, Programs: agentEvidence},
 
 		ServiceColors:      serviceColors,
@@ -453,7 +456,7 @@ func NewMaster() (*Master, error) {
 			AIBudget: db.AIRoleBudget,
 			AIReport: db.AIReport,
 		},
-		GitHubRepos: query.GitHubRepos{
+		GitHubRepos: settingsquery.GitHubRepos{
 			GitHubInstall: db.GitHubInstall,
 		},
 		UserRepo:     db.User,
@@ -463,7 +466,7 @@ func NewMaster() (*Master, error) {
 		ClusterAuthStatus: agentAuthStatus,
 		ClusterProtocol:   agentProtocolStatus,
 
-		NotifyRepos: query.NotifyRepos{
+		NotifyRepos: settingsquery.NotifyRepos{
 			Policy: db.NotifyPolicy, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
 			SMTP: db.NotifySMTP, AccountMails: db.AccountMail, Windows: db.MaintenanceWindows, Clusters: db.Cluster,
