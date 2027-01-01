@@ -2,6 +2,8 @@
 //
 // 对外：NewQueryService(deps) 返回 *QueryService，满足 service.Query（Facade，调用方只认它）。
 // 对内：按功能域拆成小服务（见下面 QueryService 嵌入的那几个），各自只持有用到的依赖；*QueryService 嵌入它们，方法经嵌入提升。
+// 小服务按页面分在子目录里：services 服务页、incidents 事件页、infra 基础设施页、resources K8s 资源、settings 设置页；
+// 变更、总览、更长的历史、SLO 的留在这里。子目录不引用这里，测试用的替身在 querytest。
 // 新增功能域 = 新增一个小服务 + 在这里嵌入一行，调用方不用改。
 package query
 

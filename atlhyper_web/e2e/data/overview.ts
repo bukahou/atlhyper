@@ -1,4 +1,4 @@
-/** 总览的应用与机器两张表。homeApps* 是主控的代码算出来的（service/query/web_fixture_test.go 守着） */
+/** 总览的应用与机器两张表。homeApps* 是主控的代码算出来的（api/query/infra/web_fixture_machines_test.go 守着） */
 import type { Handlers, Schemas } from "../support/routes";
 import apps from "./generated/home-apps.json";
 import troubledApps from "./generated/home-apps-trouble.json";
