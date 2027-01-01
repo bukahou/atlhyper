@@ -3,9 +3,9 @@ package query
 import (
 	"slices"
 
+	"AtlHyper/atlhyper_master/machines"
+	"AtlHyper/atlhyper_master/machines/updates"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/machines"
-	"AtlHyper/atlhyper_master_v2/machines/updates"
 )
 
 // program 一台机器上的程序：哪一版、要不要更新、更新到哪一步了

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
-	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
+	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
+	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 )
 

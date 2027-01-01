@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master/auth/localaccounts"
+	"AtlHyper/atlhyper_master/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 

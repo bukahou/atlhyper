@@ -17,7 +17,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
+	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/common/logger/loggertest"
 )

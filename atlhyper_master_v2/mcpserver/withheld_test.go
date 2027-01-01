@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/auth/apitoken"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
-	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/model_v3/command"
 )
 

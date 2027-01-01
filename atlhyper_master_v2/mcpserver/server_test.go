@@ -15,10 +15,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"AtlHyper/atlhyper_master/auth/apitoken"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/model_v3/agent"
 )
 

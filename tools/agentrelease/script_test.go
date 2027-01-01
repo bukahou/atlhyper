@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/common/agentrelease"
 	"AtlHyper/common/buildinfo"
 )

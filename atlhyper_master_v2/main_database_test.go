@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/backup"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitefile"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/common/logger/loggertest"
 )
 

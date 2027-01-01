@@ -11,9 +11,9 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
+	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/common/logger"

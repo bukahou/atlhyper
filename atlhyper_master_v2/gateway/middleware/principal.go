@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/auth/session"
+	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/common/logger"
 )
 

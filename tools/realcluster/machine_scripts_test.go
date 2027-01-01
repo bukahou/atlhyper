@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/machines/scripts"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/severity"
-	"AtlHyper/atlhyper_master_v2/machines/scripts"
 )
 
 // 机器上的脚本：两个 systemd 定时器（一个成功、一个失败），cron 的两行（root 的、别的用户的），手工跑一次失败的

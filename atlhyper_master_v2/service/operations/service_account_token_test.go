@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/auth/apitoken"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 )
 
 var serviceAccountOpsNow = time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/notifier/channel/channeltest"
 )
 

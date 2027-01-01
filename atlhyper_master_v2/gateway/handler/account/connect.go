@@ -6,8 +6,8 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/auth/programaccess"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )

@@ -3,13 +3,13 @@ package atlhyper_master_v2
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master/auth/accountmail"
+	"AtlHyper/atlhyper_master/auth/localaccounts"
+	"AtlHyper/atlhyper_master/auth/membership"
+	"AtlHyper/atlhyper_master/auth/programaccess"
+	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/auth/accountmail"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
-	"AtlHyper/atlhyper_master_v2/auth/membership"
-	"AtlHyper/atlhyper_master_v2/auth/programaccess"
-	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/service/operations"
 )
 

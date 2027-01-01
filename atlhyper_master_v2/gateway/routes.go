@@ -10,8 +10,8 @@
 package gateway
 
 import (
+	"AtlHyper/atlhyper_master/auth/externallogin"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"net/http"
 
 	"AtlHyper/atlhyper_master/self/config"

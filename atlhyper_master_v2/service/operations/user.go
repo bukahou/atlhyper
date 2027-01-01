@@ -18,9 +18,9 @@ import (
 	"errors"
 	"fmt"
 
+	"AtlHyper/atlhyper_master/auth/localaccounts"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/common/logger"
 )
 

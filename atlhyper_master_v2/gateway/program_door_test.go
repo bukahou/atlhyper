@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/auth/programaccess"
+	"AtlHyper/atlhyper_master/auth/programaccess"
 	accountHandler "AtlHyper/atlhyper_master_v2/gateway/handler/account"
 )
 

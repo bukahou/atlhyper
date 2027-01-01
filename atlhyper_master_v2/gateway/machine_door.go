@@ -12,9 +12,9 @@ import (
 	"github.com/go-chi/httprate"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
+	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/shared/clientip"
 	"AtlHyper/atlhyper_master/shared/clustertoken"
-	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/machine"

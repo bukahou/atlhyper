@@ -11,10 +11,10 @@ import (
 	"github.com/go-chi/httprate"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"AtlHyper/atlhyper_master/auth/apitoken"
+	"AtlHyper/atlhyper_master/auth/programaccess"
 	"AtlHyper/atlhyper_master/shared/clientip"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
-	"AtlHyper/atlhyper_master_v2/auth/apitoken"
-	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 )
 
 // caller 入口认出的调用者：服务账号（凭它的访问令牌）或成员（经他允许过的程序）

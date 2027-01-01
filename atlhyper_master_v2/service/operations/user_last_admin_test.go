@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"AtlHyper/atlhyper_master/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 )
 
 // 「至少留一个管理员」只数进得来的：还没用设定码设密码的本地管理员不算 —— 只剩他的话，码丢了就没有人进得来。

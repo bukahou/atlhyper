@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
+	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
-	"AtlHyper/atlhyper_master_v2/machines"
 )
 
 // newMachines 不在 K8s 里的机器：登记着的从库里读回，读不出来就启动失败

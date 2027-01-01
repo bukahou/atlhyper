@@ -16,6 +16,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"AtlHyper/atlhyper_master/capacity"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -29,7 +30,6 @@ import (
 	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/alertcond"
-	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/atlhyper_master_v2/datahub"

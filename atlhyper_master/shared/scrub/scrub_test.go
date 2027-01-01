@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/auth/apitoken"
 	"AtlHyper/atlhyper_master/shared/clustertoken"
-	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 )
 
 // 夹具里的「凭据」全部是假的：取自厂商文档的示例值、全 x 的串、example.com，部分在运行时拼出（源码里没有完整的令牌字面值）

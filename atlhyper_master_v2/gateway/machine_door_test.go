@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/machine"
 )

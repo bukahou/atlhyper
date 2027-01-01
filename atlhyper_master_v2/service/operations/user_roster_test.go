@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
-	"AtlHyper/atlhyper_master_v2/auth/session"
 )
 
 // 加成员：逐个回结果，次序同填的；已经在名单里的（注册没注册都算）不动；同一个填了两遍只加一次

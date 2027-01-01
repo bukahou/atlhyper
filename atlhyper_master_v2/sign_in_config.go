@@ -4,14 +4,14 @@ import (
 	"database/sql"
 	"fmt"
 
+	"AtlHyper/atlhyper_master/auth/externallogin"
+	"AtlHyper/atlhyper_master/auth/localaccounts"
+	"AtlHyper/atlhyper_master/auth/programaccess"
+	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
-	"AtlHyper/atlhyper_master_v2/auth/externallogin"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
-	"AtlHyper/atlhyper_master_v2/auth/programaccess"
-	"AtlHyper/atlhyper_master_v2/auth/session"
 )
 
 // checkSignInConfig 本地账号、外部登录、外部程序几处的配置写没写对，在打开库之前看：打开库就会升级表结构，升完才报错的话，

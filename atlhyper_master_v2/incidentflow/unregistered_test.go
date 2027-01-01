@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
+	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 )
 
 // 加进名单、还没注册的人不在处理人的名单里，也转交不给他，等级写着什么都一样；注册之后就行

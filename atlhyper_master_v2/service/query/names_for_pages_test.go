@@ -3,10 +3,10 @@ package query
 import (
 	"testing"
 
+	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 )
 
 // 库里记成编号的换成邮箱；后来填了名字的写名字；别的写法、查不到的人照原样

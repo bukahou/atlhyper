@@ -13,16 +13,16 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
+	"AtlHyper/atlhyper_master/auth/localaccounts"
+	"AtlHyper/atlhyper_master/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master/auth/membership"
+	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
+	"AtlHyper/atlhyper_master/auth/programaccess"
+	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
-	"AtlHyper/atlhyper_master_v2/auth/membership"
-	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
-	"AtlHyper/atlhyper_master_v2/auth/programaccess"
-	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/common/logger/loggertest"
 )
 

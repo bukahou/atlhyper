@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/machines/items"
+	"AtlHyper/atlhyper_master/machines/scripts"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/machines/items"
-	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/model_v3/machine"
 )
 

@@ -9,8 +9,8 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
+	"AtlHyper/atlhyper_master/auth/localaccounts"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 )
 
 // 用户管理只管人：对服务账号的 id 做什么都按「用户不存在」处理，什么都不改
