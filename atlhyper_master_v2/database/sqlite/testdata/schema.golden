@@ -1,0 +1,1040 @@
+# 主库，第 123 版
+table account_mails: id INTEGER PRIMARY KEY AUTOINCREMENT
+table account_mails: kind TEXT NOT NULL
+table account_mails: status TEXT NOT NULL CHECK (status IN ('sending', 'success', 'failed'))
+table account_mails: error_kind TEXT NOT NULL DEFAULT ''
+table account_mails: sent_at TEXT NOT NULL
+table account_mails: CHECK (status = 'failed' OR error_kind = '')
+table action_plan_steps: plan_id TEXT NOT NULL
+table action_plan_steps: seq INTEGER NOT NULL
+table action_plan_steps: at TEXT NOT NULL
+table action_plan_steps: status TEXT NOT NULL
+table action_plan_steps: actor TEXT NOT NULL
+table action_plan_steps: command_id TEXT NOT NULL DEFAULT ''
+table action_plan_steps: code TEXT NOT NULL DEFAULT ''
+table action_plan_steps: confirmed_by TEXT NOT NULL DEFAULT ''
+table action_plan_steps: unmet TEXT NOT NULL DEFAULT ''
+table action_plan_steps: detail TEXT NOT NULL DEFAULT ''
+table action_plan_steps: PRIMARY KEY (plan_id, seq)
+table action_plans: id TEXT PRIMARY KEY
+table action_plans: cluster_id TEXT NOT NULL
+table action_plans: incident_id TEXT NOT NULL DEFAULT ''
+table action_plans: source TEXT NOT NULL
+table action_plans: report_id INTEGER NOT NULL DEFAULT 0
+table action_plans: title TEXT NOT NULL
+table action_plans: rationale TEXT NOT NULL DEFAULT ''
+table action_plans: change_json TEXT NOT NULL
+table action_plans: before_json TEXT NOT NULL DEFAULT ''
+table action_plans: criteria_json TEXT NOT NULL DEFAULT '[]'
+table action_plans: watch_seconds INTEGER NOT NULL
+table action_plans: reversible INTEGER NOT NULL
+table action_plans: status TEXT NOT NULL
+table action_plans: target_key TEXT NOT NULL
+table action_plans: created_at TEXT NOT NULL
+table action_plans: updated_at TEXT NOT NULL
+table action_plans: approved_by TEXT NOT NULL DEFAULT ''
+table action_plans: approved_at TEXT NOT NULL DEFAULT ''
+table action_plans: criteria_note TEXT NOT NULL DEFAULT ''
+table action_plans: reason_json TEXT NOT NULL DEFAULT ''
+table action_plans: approval_gaps TEXT NOT NULL DEFAULT ''
+table action_plans: target_uid TEXT NOT NULL DEFAULT ''
+table action_plans: target_created_at TEXT NOT NULL DEFAULT ''
+table action_plans: after_rollback TEXT NOT NULL DEFAULT ''
+table action_plans: needs_verification TEXT NOT NULL DEFAULT ''
+table action_plans: evidence_json TEXT NOT NULL DEFAULT ''
+table ai_autonomy: id INTEGER PRIMARY KEY CHECK (id = 1)
+table ai_autonomy: propose_plans INTEGER NOT NULL DEFAULT 0
+table ai_autonomy: auto_execute INTEGER NOT NULL DEFAULT 0
+table ai_autonomy: allowlist TEXT NOT NULL DEFAULT '[]'
+table ai_autonomy: updated_at TEXT NOT NULL
+table ai_autonomy: updated_by TEXT NOT NULL DEFAULT ''
+table ai_conversations: id INTEGER PRIMARY KEY AUTOINCREMENT
+table ai_conversations: user_id INTEGER NOT NULL
+table ai_conversations: cluster_id TEXT NOT NULL
+table ai_conversations: title TEXT
+table ai_conversations: message_count INTEGER DEFAULT 0
+table ai_conversations: total_input_tokens INTEGER DEFAULT 0
+table ai_conversations: total_output_tokens INTEGER DEFAULT 0
+table ai_conversations: total_tool_calls INTEGER DEFAULT 0
+table ai_conversations: created_at TEXT NOT NULL
+table ai_conversations: updated_at TEXT NOT NULL
+table ai_keys: id INTEGER PRIMARY KEY AUTOINCREMENT
+table ai_keys: name TEXT NOT NULL DEFAULT ''
+table ai_keys: provider TEXT NOT NULL
+table ai_keys: base_url TEXT NOT NULL DEFAULT ''
+table ai_keys: api_key TEXT NOT NULL DEFAULT ''
+table ai_keys: created_at TEXT NOT NULL
+table ai_keys: created_by INTEGER NOT NULL DEFAULT 0
+table ai_keys: updated_at TEXT NOT NULL
+table ai_keys: updated_by INTEGER NOT NULL DEFAULT 0
+table ai_messages: id INTEGER PRIMARY KEY AUTOINCREMENT
+table ai_messages: conversation_id INTEGER NOT NULL
+table ai_messages: role TEXT NOT NULL
+table ai_messages: content TEXT NOT NULL
+table ai_messages: tool_calls TEXT
+table ai_messages: created_at TEXT NOT NULL
+table ai_messages: refs TEXT NOT NULL DEFAULT ''
+table ai_messages: view_permission TEXT NOT NULL DEFAULT ''
+table ai_messages: sensitivity TEXT NOT NULL DEFAULT ''
+table ai_messages: access_label TEXT NOT NULL DEFAULT ''
+table ai_messages: withheld_reason TEXT NOT NULL DEFAULT ''
+table ai_messages: redactions TEXT NOT NULL DEFAULT ''
+table ai_messages: narrowed TEXT NOT NULL DEFAULT ''
+table ai_messages: end_reason TEXT NOT NULL DEFAULT ''
+table ai_messages: history_incomplete INTEGER NOT NULL DEFAULT 0
+table ai_messages: FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id) ON DELETE CASCADE
+table ai_provider_models: id INTEGER PRIMARY KEY AUTOINCREMENT
+table ai_provider_models: provider TEXT NOT NULL
+table ai_provider_models: model TEXT NOT NULL
+table ai_provider_models: display_name TEXT
+table ai_provider_models: is_default INTEGER DEFAULT 0
+table ai_provider_models: sort_order INTEGER DEFAULT 0
+table ai_provider_models: context_window INTEGER DEFAULT 0
+table ai_provider_models: created_at TEXT NOT NULL
+table ai_provider_models: UNIQUE(provider, model)
+table ai_providers: id INTEGER PRIMARY KEY AUTOINCREMENT
+table ai_providers: name TEXT NOT NULL
+table ai_providers: model TEXT NOT NULL
+table ai_providers: description TEXT
+table ai_providers: roles TEXT DEFAULT '[]'
+table ai_providers: context_window_override INTEGER DEFAULT 0
+table ai_providers: total_requests INTEGER DEFAULT 0
+table ai_providers: total_tokens INTEGER DEFAULT 0
+table ai_providers: total_cost REAL DEFAULT 0
+table ai_providers: last_used_at TEXT
+table ai_providers: last_error TEXT
+table ai_providers: last_error_at TEXT
+table ai_providers: status TEXT DEFAULT 'unknown'
+table ai_providers: status_checked_at TEXT
+table ai_providers: created_at TEXT NOT NULL
+table ai_providers: created_by INTEGER
+table ai_providers: updated_at TEXT NOT NULL
+table ai_providers: updated_by INTEGER
+table ai_providers: deleted_at TEXT
+table ai_providers: key_id INTEGER
+table ai_reports: id INTEGER PRIMARY KEY AUTOINCREMENT
+table ai_reports: incident_id TEXT
+table ai_reports: cluster_id TEXT NOT NULL
+table ai_reports: role TEXT NOT NULL
+table ai_reports: trigger TEXT NOT NULL
+table ai_reports: summary TEXT
+table ai_reports: root_cause_analysis TEXT
+table ai_reports: recommendations TEXT
+table ai_reports: similar_incidents TEXT
+table ai_reports: investigation_steps TEXT
+table ai_reports: evidence_chain TEXT
+table ai_reports: provider_name TEXT
+table ai_reports: model TEXT
+table ai_reports: input_tokens INTEGER DEFAULT 0
+table ai_reports: output_tokens INTEGER DEFAULT 0
+table ai_reports: duration_ms INTEGER DEFAULT 0
+table ai_reports: created_at TEXT NOT NULL
+table ai_reports: findings TEXT NOT NULL DEFAULT ''
+table ai_reports: proposals TEXT NOT NULL DEFAULT ''
+table ai_reports: requested_by TEXT NOT NULL DEFAULT ''
+table ai_reports: note TEXT NOT NULL DEFAULT ''
+table ai_reports: incident_severity TEXT NOT NULL DEFAULT ''
+table ai_reports: incident_members INTEGER NOT NULL DEFAULT 0
+table ai_reports: evidence_at TEXT NOT NULL DEFAULT ''
+table ai_reports: outdated TEXT NOT NULL DEFAULT ''
+table ai_role_budget: role TEXT PRIMARY KEY
+table ai_role_budget: daily_input_token_limit INTEGER DEFAULT 0
+table ai_role_budget: daily_output_token_limit INTEGER DEFAULT 0
+table ai_role_budget: daily_call_limit INTEGER DEFAULT 0
+table ai_role_budget: daily_input_tokens_used INTEGER DEFAULT 0
+table ai_role_budget: daily_output_tokens_used INTEGER DEFAULT 0
+table ai_role_budget: daily_calls_used INTEGER DEFAULT 0
+table ai_role_budget: daily_reset_at TEXT
+table ai_role_budget: monthly_input_token_limit INTEGER DEFAULT 0
+table ai_role_budget: monthly_output_token_limit INTEGER DEFAULT 0
+table ai_role_budget: monthly_call_limit INTEGER DEFAULT 0
+table ai_role_budget: monthly_input_tokens_used INTEGER DEFAULT 0
+table ai_role_budget: monthly_output_tokens_used INTEGER DEFAULT 0
+table ai_role_budget: monthly_calls_used INTEGER DEFAULT 0
+table ai_role_budget: monthly_reset_at TEXT
+table ai_role_budget: fallback_provider_id INTEGER
+table ai_role_budget: auto_trigger_min_severity TEXT DEFAULT 'critical'
+table ai_role_budget: auto_trigger_mode TEXT DEFAULT 'auto'
+table ai_role_budget: schedule_start_time TEXT DEFAULT ''
+table ai_role_budget: schedule_end_time TEXT DEFAULT ''
+table ai_role_budget: updated_at TEXT NOT NULL
+table ai_role_budget: daily_cache_read_tokens_used INTEGER NOT NULL DEFAULT 0
+table ai_role_budget: monthly_cache_read_tokens_used INTEGER NOT NULL DEFAULT 0
+table aiops_baseline_states: cluster_id TEXT NOT NULL
+table aiops_baseline_states: entity_key TEXT NOT NULL
+table aiops_baseline_states: metric_name TEXT NOT NULL
+table aiops_baseline_states: ema REAL NOT NULL
+table aiops_baseline_states: variance REAL NOT NULL
+table aiops_baseline_states: count INTEGER NOT NULL
+table aiops_baseline_states: updated_at INTEGER NOT NULL
+table aiops_baseline_states: clean_ema REAL
+table aiops_baseline_states: clean_variance REAL
+table aiops_baseline_states: clean_since INTEGER
+table aiops_baseline_states: PRIMARY KEY (cluster_id, entity_key, metric_name)
+table aiops_dependency_graph_snapshots: cluster_id TEXT PRIMARY KEY
+table aiops_dependency_graph_snapshots: snapshot BLOB NOT NULL
+table aiops_dependency_graph_snapshots: created_at TEXT DEFAULT CURRENT_TIMESTAMP
+table aiops_incident_entities: incident_id TEXT NOT NULL
+table aiops_incident_entities: entity_key TEXT NOT NULL
+table aiops_incident_entities: entity_type TEXT NOT NULL
+table aiops_incident_entities: r_local REAL NOT NULL DEFAULT 0
+table aiops_incident_entities: r_final REAL NOT NULL DEFAULT 0
+table aiops_incident_entities: role TEXT NOT NULL DEFAULT 'affected'
+table aiops_incident_entities: PRIMARY KEY (incident_id, entity_key)
+table aiops_incident_entities: FOREIGN KEY (incident_id) REFERENCES aiops_incidents(id) ON DELETE CASCADE
+table aiops_incident_impact_checks: incident_id TEXT NOT NULL
+table aiops_incident_impact_checks: source TEXT NOT NULL
+table aiops_incident_impact_checks: checked_at TEXT NOT NULL
+table aiops_incident_impact_checks: PRIMARY KEY (incident_id, source)
+table aiops_incident_impact_checks: FOREIGN KEY (incident_id) REFERENCES aiops_incidents(id) ON DELETE CASCADE
+table aiops_incident_impacts: incident_id TEXT NOT NULL
+table aiops_incident_impacts: entity_key TEXT NOT NULL
+table aiops_incident_impacts: cluster_id TEXT NOT NULL
+table aiops_incident_impacts: kind TEXT NOT NULL
+table aiops_incident_impacts: via TEXT NOT NULL DEFAULT ''
+table aiops_incident_impacts: edge TEXT NOT NULL DEFAULT ''
+table aiops_incident_impacts: source TEXT NOT NULL
+table aiops_incident_impacts: first_seen TEXT NOT NULL
+table aiops_incident_impacts: last_seen TEXT NOT NULL
+table aiops_incident_impacts: failed_calls INTEGER NOT NULL DEFAULT 0
+table aiops_incident_impacts: peak_error_pct REAL
+table aiops_incident_impacts: PRIMARY KEY (incident_id, entity_key)
+table aiops_incident_impacts: FOREIGN KEY (incident_id) REFERENCES aiops_incidents(id) ON DELETE CASCADE
+table aiops_incident_k8s_events: incident_id TEXT NOT NULL
+table aiops_incident_k8s_events: involved_kind TEXT NOT NULL
+table aiops_incident_k8s_events: namespace TEXT NOT NULL DEFAULT ''
+table aiops_incident_k8s_events: name TEXT NOT NULL
+table aiops_incident_k8s_events: type TEXT NOT NULL DEFAULT ''
+table aiops_incident_k8s_events: reason TEXT NOT NULL DEFAULT ''
+table aiops_incident_k8s_events: message TEXT NOT NULL DEFAULT ''
+table aiops_incident_k8s_events: message_hash TEXT NOT NULL
+table aiops_incident_k8s_events: first_at TEXT NOT NULL
+table aiops_incident_k8s_events: last_at TEXT NOT NULL
+table aiops_incident_k8s_events: count INTEGER NOT NULL DEFAULT 0
+table aiops_incident_k8s_events: PRIMARY KEY (incident_id, involved_kind, namespace, name, reason, message_hash)
+table aiops_incident_k8s_events: FOREIGN KEY (incident_id) REFERENCES aiops_incidents(id) ON DELETE CASCADE
+table aiops_incident_links: incident_id TEXT PRIMARY KEY
+table aiops_incident_links: cluster_id TEXT NOT NULL
+table aiops_incident_links: root_incident_id TEXT NOT NULL
+table aiops_incident_links: path TEXT NOT NULL DEFAULT '[]'
+table aiops_incident_links: linked_at TEXT NOT NULL
+table aiops_incident_links: unlinked_at TEXT
+table aiops_incident_links: FOREIGN KEY (incident_id) REFERENCES aiops_incidents(id) ON DELETE CASCADE
+table aiops_incident_recoveries: incident_id TEXT PRIMARY KEY
+table aiops_incident_recoveries: at TEXT NOT NULL
+table aiops_incident_recoveries: basis TEXT NOT NULL
+table aiops_incident_recoveries: FOREIGN KEY (incident_id) REFERENCES aiops_incidents(id) ON DELETE CASCADE
+table aiops_incident_signals: incident_id TEXT NOT NULL
+table aiops_incident_signals: entity_key TEXT NOT NULL
+table aiops_incident_signals: metric TEXT NOT NULL
+table aiops_incident_signals: first_seen TEXT NOT NULL
+table aiops_incident_signals: last_seen TEXT NOT NULL
+table aiops_incident_signals: hits INTEGER NOT NULL DEFAULT 1
+table aiops_incident_signals: max_score REAL NOT NULL DEFAULT 0
+table aiops_incident_signals: detail TEXT NOT NULL DEFAULT ''
+table aiops_incident_signals: reason TEXT NOT NULL DEFAULT ''
+table aiops_incident_signals: model_detail TEXT NOT NULL DEFAULT ''
+table aiops_incident_signals: usual TEXT NOT NULL DEFAULT ''
+table aiops_incident_signals: memory TEXT NOT NULL DEFAULT ''
+table aiops_incident_signals: PRIMARY KEY (incident_id, entity_key, metric)
+table aiops_incident_signals: FOREIGN KEY (incident_id) REFERENCES aiops_incidents(id) ON DELETE CASCADE
+table aiops_incident_timeline: id INTEGER PRIMARY KEY AUTOINCREMENT
+table aiops_incident_timeline: incident_id TEXT NOT NULL
+table aiops_incident_timeline: timestamp TEXT NOT NULL
+table aiops_incident_timeline: event_type TEXT NOT NULL
+table aiops_incident_timeline: entity_key TEXT
+table aiops_incident_timeline: detail TEXT
+table aiops_incident_timeline: model_detail TEXT NOT NULL DEFAULT ''
+table aiops_incident_timeline: FOREIGN KEY (incident_id) REFERENCES aiops_incidents(id) ON DELETE CASCADE
+table aiops_incidents: id TEXT PRIMARY KEY
+table aiops_incidents: cluster_id TEXT NOT NULL
+table aiops_incidents: state TEXT NOT NULL DEFAULT 'firing'
+table aiops_incidents: severity TEXT NOT NULL DEFAULT 'low'
+table aiops_incidents: subject TEXT NOT NULL
+table aiops_incidents: root_cause TEXT
+table aiops_incidents: peak_risk REAL NOT NULL DEFAULT 0
+table aiops_incidents: started_at TEXT NOT NULL
+table aiops_incidents: escalated_at TEXT
+table aiops_incidents: resolved_at TEXT
+table aiops_incidents: close_reason TEXT NOT NULL DEFAULT ''
+table aiops_incidents: duration_s INTEGER NOT NULL DEFAULT 0
+table aiops_incidents: recurrence INTEGER NOT NULL DEFAULT 0
+table aiops_incidents: summary TEXT
+table aiops_incidents: created_at TEXT NOT NULL
+table aiops_incidents: source TEXT NOT NULL DEFAULT 'detected'
+table aiops_incidents: condition_id TEXT NOT NULL DEFAULT ''
+table aiops_incidents: detector_key TEXT NOT NULL DEFAULT ''
+table aiops_incidents: detector_target TEXT NOT NULL DEFAULT ''
+table aiops_incidents: previous_incident_id TEXT NOT NULL DEFAULT ''
+table aiops_incidents: cogroup_id TEXT NOT NULL DEFAULT ''
+table aiops_incidents: cogroup_rule TEXT NOT NULL DEFAULT ''
+table aiops_incidents: expected_kind TEXT NOT NULL DEFAULT ''
+table aiops_incidents: expected_ref TEXT NOT NULL DEFAULT ''
+table aiops_incidents: expected_label TEXT NOT NULL DEFAULT ''
+table aiops_incidents: expected_until TEXT
+table aiops_incidents: expected_overdue_at TEXT
+table aiops_incidents: happened TEXT NOT NULL DEFAULT ''
+table aiops_incidents: times_real INTEGER NOT NULL DEFAULT 0
+table aiops_incidents: blamed TEXT NOT NULL DEFAULT ''
+table aiops_memory_trends: cluster_id TEXT PRIMARY KEY
+table aiops_memory_trends: trends BLOB NOT NULL
+table aiops_memory_trends: saved_at TEXT NOT NULL
+table aiops_risk_history: cluster_id TEXT NOT NULL
+table aiops_risk_history: at TEXT NOT NULL
+table aiops_risk_history: score REAL NOT NULL
+table aiops_risk_history: PRIMARY KEY (cluster_id, at)
+table alert_condition_progress: condition_id TEXT PRIMARY KEY
+table alert_condition_progress: cluster_id TEXT NOT NULL
+table alert_condition_progress: phase TEXT NOT NULL
+table alert_condition_progress: breach_since TEXT
+table alert_condition_progress: clear_since TEXT
+table alert_condition_progress: recovering_at TEXT
+table alert_condition_progress: incident_id TEXT NOT NULL DEFAULT ''
+table alert_condition_progress: recurrence INTEGER NOT NULL DEFAULT 0
+table alert_condition_progress: occurrences TEXT NOT NULL DEFAULT '[]'
+table alert_condition_progress: subject TEXT NOT NULL DEFAULT ''
+table alert_condition_progress: root_cause TEXT NOT NULL DEFAULT ''
+table alert_condition_progress: severity TEXT NOT NULL DEFAULT ''
+table alert_condition_progress: evaluated_at TEXT NOT NULL
+table alert_condition_progress: detector_key TEXT NOT NULL DEFAULT ''
+table alert_condition_progress: detector_target TEXT NOT NULL DEFAULT ''
+table alert_conditions: id TEXT PRIMARY KEY
+table alert_conditions: cluster_id TEXT NOT NULL
+table alert_conditions: name TEXT NOT NULL
+table alert_conditions: source TEXT NOT NULL
+table alert_conditions: target_json TEXT NOT NULL
+table alert_conditions: metric TEXT NOT NULL
+table alert_conditions: op TEXT NOT NULL
+table alert_conditions: threshold REAL NOT NULL
+table alert_conditions: unit TEXT NOT NULL
+table alert_conditions: for_seconds INTEGER NOT NULL
+table alert_conditions: severity TEXT NOT NULL
+table alert_conditions: enabled INTEGER NOT NULL
+table alert_conditions: created_by TEXT NOT NULL
+table alert_conditions: created_at TEXT NOT NULL
+table alert_conditions: updated_at TEXT NOT NULL
+table alerts: fingerprint TEXT PRIMARY KEY
+table alerts: source TEXT NOT NULL
+table alerts: cluster_id TEXT NOT NULL
+table alerts: severity TEXT NOT NULL
+table alerts: status TEXT NOT NULL
+table alerts: kind TEXT NOT NULL
+table alerts: title TEXT NOT NULL DEFAULT ''
+table alerts: summary TEXT NOT NULL DEFAULT ''
+table alerts: labels TEXT NOT NULL DEFAULT '{}'
+table alerts: details TEXT NOT NULL DEFAULT '{}'
+table alerts: starts_at TEXT NOT NULL
+table alerts: ends_at TEXT
+table alerts: updated_at TEXT NOT NULL
+table alerts: last_notified_at TEXT
+table alerts: last_notified_kind TEXT NOT NULL DEFAULT ''
+table alerts: last_notified_severity TEXT NOT NULL DEFAULT ''
+table alerts: notify_count INTEGER NOT NULL DEFAULT 0
+table alerts: suppressed_by TEXT NOT NULL DEFAULT ''
+table alerts: silenced_by INTEGER NOT NULL DEFAULT 0
+table alerts: reoccurrences INTEGER NOT NULL DEFAULT 0
+table alerts: reoccur_notified_at TEXT
+table alerts: resolve_held_until TEXT
+table alerts: settled_at TEXT
+table alerts: summary_facts TEXT NOT NULL DEFAULT ''
+table alerts: worsened_at TEXT
+table alerts: first_told_at TEXT
+table alerts: change_told_at TEXT
+table api_tokens: id INTEGER PRIMARY KEY AUTOINCREMENT
+table api_tokens: user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+table api_tokens: name TEXT NOT NULL
+table api_tokens: token_hash TEXT NOT NULL UNIQUE
+table api_tokens: token_prefix TEXT NOT NULL
+table api_tokens: expires_at TEXT
+table api_tokens: last_used_at TEXT
+table api_tokens: created_by TEXT NOT NULL DEFAULT ''
+table api_tokens: created_at TEXT NOT NULL
+table api_tokens: revoked_at TEXT
+table audit_logs: id INTEGER PRIMARY KEY AUTOINCREMENT
+table audit_logs: timestamp TEXT NOT NULL
+table audit_logs: user_id INTEGER
+table audit_logs: username TEXT
+table audit_logs: role INTEGER
+table audit_logs: source TEXT
+table audit_logs: action TEXT
+table audit_logs: resource TEXT
+table audit_logs: method TEXT
+table audit_logs: path TEXT NOT NULL DEFAULT ''
+table audit_logs: request_body TEXT
+table audit_logs: status_code INTEGER
+table audit_logs: success INTEGER
+table audit_logs: error_message TEXT
+table audit_logs: ip TEXT
+table audit_logs: user_agent TEXT
+table audit_logs: duration_ms INTEGER
+table audit_logs: command_id TEXT NOT NULL DEFAULT ''
+table audit_logs: target TEXT NOT NULL DEFAULT ''
+table audit_logs: cluster_id TEXT NOT NULL DEFAULT ''
+table audit_logs: plan_gaps TEXT NOT NULL DEFAULT ''
+table audit_logs: folded_count INTEGER NOT NULL DEFAULT 0
+table auth_refresh_tokens: token_hash TEXT PRIMARY KEY
+table auth_refresh_tokens: session_id TEXT NOT NULL REFERENCES auth_sessions(id) ON DELETE CASCADE
+table auth_refresh_tokens: parent_hash TEXT NOT NULL DEFAULT ''
+table auth_refresh_tokens: issued_at TEXT NOT NULL
+table auth_refresh_tokens: used_at TEXT
+table auth_sessions: id TEXT PRIMARY KEY
+table auth_sessions: user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+table auth_sessions: method TEXT NOT NULL CHECK (method IN ('password', 'oidc'))
+table auth_sessions: created_at TEXT NOT NULL
+table auth_sessions: last_used_at TEXT NOT NULL
+table auth_sessions: idle_expires_at TEXT NOT NULL
+table auth_sessions: expires_at TEXT NOT NULL
+table auth_sessions: revoked_at TEXT
+table auth_sessions: revoke_reason TEXT NOT NULL DEFAULT ''
+table auth_sessions: authenticated_at TEXT
+table auth_sessions: upstream TEXT
+table capacity_results: cluster_id TEXT NOT NULL
+table capacity_results: kind TEXT NOT NULL
+table capacity_results: key TEXT NOT NULL
+table capacity_results: computed_at TEXT NOT NULL
+table capacity_results: result_json TEXT NOT NULL
+table capacity_results: PRIMARY KEY (cluster_id, kind, key)
+table change_events: id TEXT PRIMARY KEY
+table change_events: cluster_id TEXT NOT NULL
+table change_events: at TEXT NOT NULL
+table change_events: kind TEXT NOT NULL
+table change_events: entity_key TEXT NOT NULL
+table change_events: detail TEXT NOT NULL DEFAULT '{}'
+table change_events: actor TEXT NOT NULL DEFAULT ''
+table change_events: source TEXT NOT NULL
+table change_events: origin TEXT NOT NULL DEFAULT ''
+table change_events: command_id TEXT NOT NULL DEFAULT ''
+table change_events: release_check TEXT NOT NULL DEFAULT ''
+table cluster_entry_components: id INTEGER PRIMARY KEY AUTOINCREMENT
+table cluster_entry_components: cluster_id TEXT NOT NULL
+table cluster_entry_components: namespace TEXT NOT NULL
+table cluster_entry_components: kind TEXT NOT NULL
+table cluster_entry_components: name TEXT NOT NULL
+table cluster_entry_components: note TEXT NOT NULL DEFAULT ''
+table cluster_entry_components: created_by TEXT NOT NULL DEFAULT ''
+table cluster_entry_components: created_at TEXT NOT NULL
+table cluster_entry_components: UNIQUE (cluster_id, namespace, kind, name)
+table cluster_events: id INTEGER PRIMARY KEY AUTOINCREMENT
+table cluster_events: dedup_key TEXT UNIQUE NOT NULL
+table cluster_events: cluster_id TEXT NOT NULL
+table cluster_events: namespace TEXT NOT NULL
+table cluster_events: name TEXT NOT NULL
+table cluster_events: type TEXT NOT NULL DEFAULT 'Warning'
+table cluster_events: reason TEXT NOT NULL
+table cluster_events: message TEXT
+table cluster_events: source_component TEXT
+table cluster_events: source_host TEXT
+table cluster_events: involved_kind TEXT
+table cluster_events: involved_name TEXT
+table cluster_events: involved_namespace TEXT
+table cluster_events: first_timestamp TEXT NOT NULL
+table cluster_events: last_timestamp TEXT NOT NULL
+table cluster_events: count INTEGER DEFAULT 1
+table cluster_events: created_at TEXT NOT NULL
+table cluster_events: updated_at TEXT NOT NULL
+table cluster_watch_started: cluster_id TEXT NOT NULL PRIMARY KEY
+table cluster_watch_started: started_at TEXT NOT NULL
+table clusters: cluster_id TEXT PRIMARY KEY
+table clusters: name TEXT NOT NULL DEFAULT ''
+table clusters: description TEXT NOT NULL DEFAULT ''
+table clusters: token_hash TEXT NOT NULL DEFAULT ''
+table clusters: token_prefix TEXT NOT NULL DEFAULT ''
+table clusters: token_issued_at TEXT
+table clusters: created_at TEXT NOT NULL
+table clusters: updated_at TEXT NOT NULL
+table code_registrations: namespace TEXT NOT NULL
+table code_registrations: service TEXT NOT NULL
+table code_registrations: environment TEXT
+table code_registrations: repo TEXT NOT NULL
+table code_registrations: subdir TEXT NOT NULL DEFAULT ''
+table code_registrations: created_at TEXT NOT NULL
+table code_registrations: updated_at TEXT NOT NULL
+table command_history: id INTEGER PRIMARY KEY AUTOINCREMENT
+table command_history: command_id TEXT UNIQUE NOT NULL
+table command_history: cluster_id TEXT NOT NULL
+table command_history: source TEXT
+table command_history: user_id INTEGER
+table command_history: action TEXT NOT NULL
+table command_history: target_kind TEXT
+table command_history: target_namespace TEXT
+table command_history: target_name TEXT
+table command_history: params TEXT
+table command_history: status TEXT NOT NULL
+table command_history: result TEXT
+table command_history: error_message TEXT
+table command_history: created_at TEXT NOT NULL
+table command_history: started_at TEXT
+table command_history: finished_at TEXT
+table command_history: duration_ms INTEGER
+table command_history: issuer TEXT NOT NULL DEFAULT ''
+table command_history: conflict_result TEXT NOT NULL DEFAULT ''
+table command_history: conflict_at TEXT NOT NULL DEFAULT ''
+table conformance_reports: cluster_id TEXT PRIMARY KEY
+table conformance_reports: checked_at TEXT NOT NULL
+table conformance_reports: report_json TEXT NOT NULL
+table day_stats: cluster_id TEXT NOT NULL
+table day_stats: part TEXT NOT NULL
+table day_stats: day TEXT NOT NULL
+table day_stats: scheme INTEGER NOT NULL
+table day_stats: source_rows INTEGER NOT NULL
+table day_stats: hours INTEGER NOT NULL
+table day_stats: payload BLOB NOT NULL
+table day_stats: computed_at TEXT NOT NULL
+table day_stats: PRIMARY KEY (cluster_id, part, day)
+table environment_dismissals: user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+table environment_dismissals: cluster_id TEXT NOT NULL
+table environment_dismissals: item TEXT NOT NULL
+table environment_dismissals: dismissed_at TEXT NOT NULL
+table environment_dismissals: PRIMARY KEY (user_id, cluster_id, item)
+table error_group_episodes: cluster_id TEXT NOT NULL
+table error_group_episodes: fingerprint TEXT NOT NULL
+table error_group_episodes: started_at TEXT NOT NULL
+table error_group_episodes: ended_at TEXT NOT NULL DEFAULT ''
+table error_group_episodes: count INTEGER NOT NULL
+table error_group_episodes: incident_id TEXT NOT NULL DEFAULT ''
+table error_group_episodes: PRIMARY KEY (cluster_id, fingerprint, started_at)
+table error_group_progress: cluster_id TEXT PRIMARY KEY
+table error_group_progress: refreshed_until TEXT NOT NULL
+table error_groups: cluster_id TEXT NOT NULL
+table error_groups: fingerprint TEXT NOT NULL
+table error_groups: service TEXT NOT NULL
+table error_groups: namespace TEXT NOT NULL
+table error_groups: error_type TEXT NOT NULL
+table error_groups: operation TEXT NOT NULL
+table error_groups: first_seen TEXT NOT NULL
+table error_groups: last_seen TEXT NOT NULL
+table error_groups: known_by TEXT NOT NULL DEFAULT ''
+table error_groups: known_at TEXT NOT NULL DEFAULT ''
+table error_groups: peer TEXT NOT NULL DEFAULT ''
+table error_groups: class TEXT NOT NULL DEFAULT ''
+table error_groups: scheme INTEGER NOT NULL DEFAULT 0
+table error_groups: status_code INTEGER NOT NULL DEFAULT 0
+table error_groups: method TEXT NOT NULL DEFAULT ''
+table error_groups: environment TEXT NOT NULL DEFAULT ''
+table error_groups: legacy_fingerprint TEXT NOT NULL DEFAULT ''
+table error_groups: split_from TEXT NOT NULL DEFAULT ''
+table error_groups: PRIMARY KEY (cluster_id, fingerprint)
+table github_installations: id INTEGER PRIMARY KEY
+table github_installations: installation_id INTEGER NOT NULL UNIQUE
+table github_installations: account_login TEXT NOT NULL
+table github_installations: created_at TEXT NOT NULL
+table goose_db_version: id INTEGER PRIMARY KEY AUTOINCREMENT
+table goose_db_version: version_id INTEGER NOT NULL
+table goose_db_version: is_applied INTEGER NOT NULL
+table goose_db_version: tstamp TIMESTAMP DEFAULT (datetime('now'))
+table hour_stats: cluster_id TEXT NOT NULL
+table hour_stats: part TEXT NOT NULL
+table hour_stats: hour TEXT NOT NULL
+table hour_stats: scheme INTEGER NOT NULL
+table hour_stats: source_rows INTEGER NOT NULL
+table hour_stats: payload BLOB NOT NULL
+table hour_stats: computed_at TEXT NOT NULL
+table hour_stats: PRIMARY KEY (cluster_id, part, hour)
+table idp_local_codes: purpose TEXT NOT NULL CHECK (length(CAST(purpose AS BLOB)) BETWEEN 1 AND 64)
+table idp_local_codes: subject TEXT NOT NULL CHECK (length(CAST(subject AS BLOB)) <= 255)
+table idp_local_codes: id TEXT NOT NULL UNIQUE
+table idp_local_codes: code_hash BLOB NOT NULL
+table idp_local_codes: payload TEXT NOT NULL DEFAULT '' CHECK (length(CAST(payload AS BLOB)) <= 1024)
+table idp_local_codes: attempts INTEGER NOT NULL DEFAULT 0
+table idp_local_codes: expires_at INTEGER NOT NULL
+table idp_local_codes: consumed_at INTEGER
+table idp_local_codes: PRIMARY KEY (purpose, subject)
+table idp_local_counters: dimension TEXT NOT NULL CHECK (length(CAST(dimension AS BLOB)) BETWEEN 1 AND 32)
+table idp_local_counters: counter_key TEXT NOT NULL CHECK (length(CAST(counter_key AS BLOB)) <= 255)
+table idp_local_counters: fail_count INTEGER NOT NULL
+table idp_local_counters: first_fail_at INTEGER NOT NULL
+table idp_local_counters: decay_from INTEGER NOT NULL
+table idp_local_counters: PRIMARY KEY (dimension, counter_key)
+table idp_local_epochs: epoch_key TEXT PRIMARY KEY CHECK (length(CAST(epoch_key AS BLOB)) <= 128)
+table idp_local_epochs: epoch INTEGER NOT NULL
+table idp_local_flows: flow_key TEXT PRIMARY KEY CHECK (length(CAST(flow_key AS BLOB)) BETWEEN 1 AND 128)
+table idp_local_flows: value BLOB NOT NULL
+table idp_local_flows: nonce TEXT NOT NULL
+table idp_local_flows: expires_at INTEGER NOT NULL
+table idp_local_passwords: user_id TEXT PRIMARY KEY CHECK (length(CAST(user_id AS BLOB)) BETWEEN 1 AND 128)
+table idp_local_passwords: password_hash TEXT NOT NULL CHECK (length(CAST(password_hash AS BLOB)) <= 255)
+table idp_local_passwords: must_change INTEGER NOT NULL DEFAULT 0 CHECK (must_change IN (0, 1))
+table idp_local_passwords: changed_at INTEGER
+table idp_local_sessions: id TEXT PRIMARY KEY
+table idp_local_sessions: user_id TEXT NOT NULL CHECK (length(CAST(user_id AS BLOB)) BETWEEN 1 AND 128)
+table idp_local_sessions: refresh_hash BLOB NOT NULL UNIQUE
+table idp_local_sessions: prev_hash BLOB
+table idp_local_sessions: family_hash BLOB UNIQUE
+table idp_local_sessions: created_at INTEGER NOT NULL
+table idp_local_sessions: last_active_at INTEGER NOT NULL
+table idp_local_sessions: expires_at INTEGER NOT NULL
+table idp_local_sessions: rotated_at INTEGER
+table idp_local_sessions: device_description TEXT NOT NULL DEFAULT '' CHECK (length(CAST(device_description AS BLOB)) <= 1024)
+table idp_local_sessions: device_source TEXT NOT NULL DEFAULT '' CHECK (length(CAST(device_source AS BLOB)) <= 255)
+table idp_local_sessions: methods TEXT NOT NULL DEFAULT '' CHECK (length(CAST(methods AS BLOB)) <= 255)
+table idp_local_sessions: assurance_level INTEGER NOT NULL DEFAULT 0
+table idp_local_sessions: authenticated_at INTEGER
+table idp_local_sessions: revoked INTEGER NOT NULL DEFAULT 0 CHECK (revoked IN (0, 1))
+table idp_mcp_auth_codes: id INTEGER PRIMARY KEY
+table idp_mcp_auth_codes: code_hash TEXT NOT NULL UNIQUE
+table idp_mcp_auth_codes: client_id TEXT NOT NULL CHECK (length(CAST(client_id AS BLOB)) <= 512)
+table idp_mcp_auth_codes: user_id TEXT NOT NULL CHECK (length(CAST(user_id AS BLOB)) BETWEEN 1 AND 128)
+table idp_mcp_auth_codes: redirect_uri TEXT NOT NULL CHECK (length(CAST(redirect_uri AS BLOB)) <= 2048)
+table idp_mcp_auth_codes: scope TEXT NOT NULL CHECK (length(CAST(scope AS BLOB)) <= 255)
+table idp_mcp_auth_codes: nonce TEXT NOT NULL DEFAULT '' CHECK (length(CAST(nonce AS BLOB)) <= 255)
+table idp_mcp_auth_codes: pkce_challenge TEXT NOT NULL CHECK (length(CAST(pkce_challenge AS BLOB)) <= 128)
+table idp_mcp_auth_codes: expires_at INTEGER NOT NULL
+table idp_mcp_auth_codes: consumed INTEGER NOT NULL DEFAULT 0 CHECK (consumed IN (0, 1))
+table idp_mcp_auth_codes: auth_time INTEGER
+table idp_mcp_auth_codes: resource TEXT NOT NULL DEFAULT '' CHECK (length(CAST(resource AS BLOB)) <= 512)
+table idp_mcp_consents: id INTEGER PRIMARY KEY
+table idp_mcp_consents: user_id TEXT NOT NULL CHECK (length(CAST(user_id AS BLOB)) BETWEEN 1 AND 128)
+table idp_mcp_consents: client_id TEXT NOT NULL CHECK (length(CAST(client_id AS BLOB)) <= 512)
+table idp_mcp_consents: resource TEXT NOT NULL DEFAULT '' CHECK (length(CAST(resource AS BLOB)) <= 512)
+table idp_mcp_consents: scope TEXT NOT NULL DEFAULT '' CHECK (length(CAST(scope AS BLOB)) <= 255)
+table idp_mcp_consents: created_at INTEGER NOT NULL
+table idp_mcp_consents: revoked_at INTEGER
+table idp_mcp_consents: claimed_name TEXT NOT NULL DEFAULT '' CHECK (length(claimed_name) <= 100)
+table idp_mcp_refresh_tokens: id INTEGER PRIMARY KEY
+table idp_mcp_refresh_tokens: token_hash TEXT NOT NULL UNIQUE
+table idp_mcp_refresh_tokens: family_id TEXT NOT NULL DEFAULT ''
+table idp_mcp_refresh_tokens: user_id TEXT NOT NULL CHECK (length(CAST(user_id AS BLOB)) BETWEEN 1 AND 128)
+table idp_mcp_refresh_tokens: client_id TEXT NOT NULL CHECK (length(CAST(client_id AS BLOB)) <= 512)
+table idp_mcp_refresh_tokens: scope TEXT NOT NULL CHECK (length(CAST(scope AS BLOB)) <= 255)
+table idp_mcp_refresh_tokens: expires_at INTEGER NOT NULL
+table idp_mcp_refresh_tokens: revoked INTEGER NOT NULL DEFAULT 0 CHECK (revoked IN (0, 1))
+table idp_mcp_refresh_tokens: replaced_at INTEGER
+table idp_mcp_refresh_tokens: auth_time INTEGER
+table idp_mcp_refresh_tokens: family_started_at INTEGER
+table idp_mcp_refresh_tokens: resource TEXT NOT NULL DEFAULT '' CHECK (length(CAST(resource AS BLOB)) <= 512)
+table idp_mcp_refresh_tokens: access_hash TEXT UNIQUE
+table idp_mcp_refresh_tokens: access_scope TEXT CHECK (length(CAST(access_scope AS BLOB)) <= 255)
+table idp_mcp_refresh_tokens: access_issued_at INTEGER
+table idp_mcp_refresh_tokens: access_expires_at INTEGER
+table idp_mcp_requests: id INTEGER PRIMARY KEY
+table idp_mcp_requests: handle_hash TEXT NOT NULL UNIQUE
+table idp_mcp_requests: request TEXT NOT NULL CHECK (length(CAST(request AS BLOB)) <= 4096)
+table idp_mcp_requests: expires_at INTEGER NOT NULL
+table idp_schema_versions: component TEXT NOT NULL
+table idp_schema_versions: version INTEGER NOT NULL
+table idp_schema_versions: PRIMARY KEY (component, version)
+table image_meta: digest TEXT NOT NULL
+table image_meta: platform TEXT NOT NULL DEFAULT ''
+table image_meta: repository TEXT NOT NULL
+table image_meta: source TEXT NOT NULL DEFAULT ''
+table image_meta: revision TEXT NOT NULL DEFAULT ''
+table image_meta: source_from TEXT NOT NULL DEFAULT ''
+table image_meta: revision_from TEXT NOT NULL DEFAULT ''
+table image_meta: status TEXT NOT NULL
+table image_meta: attempts INTEGER NOT NULL DEFAULT 0
+table image_meta: fetched_at TEXT NOT NULL
+table image_meta: PRIMARY KEY (digest, platform)
+table incident_owner_versions: incident_id TEXT PRIMARY KEY
+table incident_owner_versions: version INTEGER NOT NULL
+table incident_owners: incident_id TEXT PRIMARY KEY
+table incident_owners: user_id INTEGER NOT NULL
+table incident_owners: name TEXT NOT NULL
+table incident_owners: claimed_at TEXT NOT NULL
+table incident_owners: awaiting INTEGER NOT NULL DEFAULT 0
+table incident_postmortems: incident_id TEXT PRIMARY KEY
+table incident_postmortems: cluster_id TEXT NOT NULL
+table incident_postmortems: status TEXT NOT NULL
+table incident_postmortems: times_json TEXT NOT NULL DEFAULT ''
+table incident_postmortems: sections_json TEXT NOT NULL DEFAULT '{}'
+table incident_postmortems: items_json TEXT NOT NULL DEFAULT '[]'
+table incident_postmortems: draft_model TEXT NOT NULL DEFAULT ''
+table incident_postmortems: drafted_at TEXT NOT NULL DEFAULT ''
+table incident_postmortems: draft_error TEXT NOT NULL DEFAULT ''
+table incident_postmortems: updated_at TEXT NOT NULL
+table incident_postmortems: confirmed_by TEXT NOT NULL DEFAULT ''
+table incident_postmortems: confirmed_at TEXT NOT NULL DEFAULT ''
+table incident_postmortems: skip_reason TEXT NOT NULL DEFAULT ''
+table incident_postmortems: draft_evidence_at TEXT NOT NULL DEFAULT ''
+table incident_postmortems: draft_report_id INTEGER NOT NULL DEFAULT 0
+table incident_postmortems: edited INTEGER NOT NULL DEFAULT 0
+table known_service_envs: cluster_id TEXT NOT NULL
+table known_service_envs: namespace TEXT NOT NULL
+table known_service_envs: service TEXT NOT NULL
+table known_service_envs: k8s_namespace TEXT NOT NULL
+table known_service_envs: environment TEXT NOT NULL
+table known_service_envs: last_seen TEXT NOT NULL
+table known_service_envs: PRIMARY KEY (cluster_id, namespace, service, k8s_namespace)
+table machine_auto_update: cluster_id TEXT PRIMARY KEY
+table machine_items: machine_id TEXT NOT NULL REFERENCES machines(id) ON DELETE CASCADE
+table machine_items: kind TEXT NOT NULL
+table machine_items: name TEXT NOT NULL
+table machine_items: owner TEXT NOT NULL
+table machine_items: quiet INTEGER NOT NULL DEFAULT 0 CHECK (quiet IN (0, 1))
+table machine_items: seen_at TEXT NOT NULL
+table machine_items: state TEXT NOT NULL DEFAULT '{}'
+table machine_items: PRIMARY KEY (machine_id, kind, name, owner)
+table machine_silences: id INTEGER PRIMARY KEY AUTOINCREMENT
+table machine_silences: machine_id TEXT NOT NULL REFERENCES machines(id) ON DELETE CASCADE
+table machine_silences: lead_id TEXT NOT NULL REFERENCES machines(id) ON DELETE CASCADE
+table machine_silences: started_at TEXT NOT NULL
+table machine_silences: ended_at TEXT
+table machine_updates: machine_id TEXT PRIMARY KEY REFERENCES machines(id) ON DELETE CASCADE
+table machine_updates: id TEXT NOT NULL
+table machine_updates: version TEXT NOT NULL
+table machine_updates: from_version TEXT NOT NULL
+table machine_updates: asked_by TEXT NOT NULL
+table machine_updates: asked_at TEXT NOT NULL
+table machine_updates: phase TEXT NOT NULL
+table machine_updates: phase_at TEXT NOT NULL
+table machine_updates: reason TEXT NOT NULL DEFAULT ''
+table machines: id TEXT PRIMARY KEY
+table machines: cluster_id TEXT NOT NULL
+table machines: name TEXT NOT NULL
+table machines: token_hash TEXT NOT NULL
+table machines: token_issued_at TEXT NOT NULL
+table machines: sometimes_off INTEGER NOT NULL DEFAULT 0 CHECK (sometimes_off IN (0, 1))
+table machines: created_by TEXT NOT NULL
+table machines: created_at TEXT NOT NULL
+table machines: last_seen_at TEXT
+table machines: revoked_at TEXT
+table machines: collect TEXT NOT NULL DEFAULT '{"logs":"off","docker":false,"files":[]}'
+table machines: installed TEXT NOT NULL DEFAULT ''
+table machines: CHECK ((revoked_at IS NULL) = (token_hash != ''))
+table maintenance_windows: id INTEGER PRIMARY KEY AUTOINCREMENT
+table maintenance_windows: name TEXT NOT NULL
+table maintenance_windows: cluster_id TEXT NOT NULL DEFAULT ''
+table maintenance_windows: namespace TEXT NOT NULL DEFAULT ''
+table maintenance_windows: subject TEXT NOT NULL DEFAULT ''
+table maintenance_windows: kind TEXT NOT NULL CHECK (kind IN ('once', 'weekly'))
+table maintenance_windows: starts_at TEXT
+table maintenance_windows: ends_at TEXT
+table maintenance_windows: weekdays TEXT NOT NULL DEFAULT '[]'
+table maintenance_windows: start_time TEXT NOT NULL DEFAULT ''
+table maintenance_windows: duration_minutes INTEGER NOT NULL DEFAULT 0
+table maintenance_windows: time_zone TEXT NOT NULL DEFAULT ''
+table maintenance_windows: enabled INTEGER NOT NULL
+table maintenance_windows: created_by TEXT NOT NULL
+table maintenance_windows: created_at TEXT NOT NULL
+table maintenance_windows: updated_at TEXT NOT NULL
+table maintenance_windows: CHECK (kind != 'once' OR (starts_at IS NOT NULL AND ends_at IS NOT NULL AND starts_at < ends_at))
+table maintenance_windows: CHECK (kind != 'weekly' OR (weekdays != '[]' AND start_time != '' AND duration_minutes > 0 AND time_zone != ''))
+table new_usuals: id INTEGER PRIMARY KEY AUTOINCREMENT
+table new_usuals: cluster_id TEXT NOT NULL
+table new_usuals: service_key TEXT NOT NULL
+table new_usuals: entity_key TEXT NOT NULL
+table new_usuals: metric TEXT NOT NULL
+table new_usuals: incident_id TEXT NOT NULL
+table new_usuals: numbers TEXT NOT NULL
+table new_usuals: accepted_ms_p99 REAL NOT NULL DEFAULT 0
+table new_usuals: accepted_by TEXT NOT NULL
+table new_usuals: accepted_at TEXT NOT NULL
+table new_usuals: ended_at TEXT
+table new_usuals: end_reason TEXT NOT NULL DEFAULT ''
+table new_usuals: ended_by TEXT NOT NULL DEFAULT ''
+table node_boots: cluster_id TEXT NOT NULL
+table node_boots: node TEXT NOT NULL
+table node_boots: boot_id TEXT NOT NULL DEFAULT ''
+table node_boots: kernel_version TEXT NOT NULL DEFAULT ''
+table node_boots: seen_at TEXT NOT NULL
+table node_boots: PRIMARY KEY (cluster_id, node)
+table notify_deliveries: id INTEGER PRIMARY KEY AUTOINCREMENT
+table notify_deliveries: batch_id TEXT NOT NULL
+table notify_deliveries: fingerprint TEXT NOT NULL
+table notify_deliveries: alert_title TEXT NOT NULL
+table notify_deliveries: receiver_id INTEGER NOT NULL DEFAULT 0
+table notify_deliveries: receiver_name TEXT NOT NULL DEFAULT ''
+table notify_deliveries: receiver_type TEXT NOT NULL DEFAULT ''
+table notify_deliveries: kind TEXT NOT NULL
+table notify_deliveries: status TEXT NOT NULL
+table notify_deliveries: attempts INTEGER NOT NULL DEFAULT 0
+table notify_deliveries: last_error TEXT NOT NULL DEFAULT ''
+table notify_deliveries: next_attempt_at TEXT
+table notify_deliveries: created_at TEXT NOT NULL
+table notify_deliveries: updated_at TEXT NOT NULL
+table notify_deliveries: incident_id TEXT NOT NULL DEFAULT ''
+table notify_deliveries: error_kind TEXT NOT NULL DEFAULT ''
+table notify_deliveries: title_code TEXT NOT NULL DEFAULT ''
+table notify_deliveries: title_params TEXT NOT NULL DEFAULT '{}'
+table notify_deliveries: message_subject TEXT NOT NULL DEFAULT ''
+table notify_deliveries: message_body TEXT NOT NULL DEFAULT ''
+table notify_deliveries: message_format TEXT NOT NULL DEFAULT ''
+table notify_deliveries: reoccurrences INTEGER NOT NULL DEFAULT 0
+table notify_deliveries: what TEXT NOT NULL DEFAULT ''
+table notify_detectors: key TEXT PRIMARY KEY
+table notify_detectors: enabled INTEGER NOT NULL
+table notify_detectors: updated_at TEXT NOT NULL
+table notify_notices: id TEXT PRIMARY KEY
+table notify_notices: kind TEXT NOT NULL
+table notify_notices: cluster_id TEXT NOT NULL
+table notify_notices: incident_id TEXT NOT NULL
+table notify_notices: severity TEXT NOT NULL
+table notify_notices: subject TEXT NOT NULL DEFAULT ''
+table notify_notices: title TEXT NOT NULL DEFAULT ''
+table notify_notices: details TEXT NOT NULL DEFAULT '{}'
+table notify_notices: created_at TEXT NOT NULL
+table notify_policy: id INTEGER PRIMARY KEY CHECK (id = 1)
+table notify_policy: incident_alerts_enabled INTEGER NOT NULL DEFAULT 1
+table notify_policy: min_severity TEXT NOT NULL DEFAULT 'low'
+table notify_policy: notify_resolved INTEGER NOT NULL DEFAULT 1
+table notify_policy: warning_flap_threshold INTEGER NOT NULL DEFAULT 3
+table notify_policy: group_wait_seconds INTEGER NOT NULL DEFAULT 30
+table notify_policy: group_interval_seconds INTEGER NOT NULL DEFAULT 300
+table notify_policy: repeat_interval_seconds INTEGER NOT NULL DEFAULT 14400
+table notify_policy: k8s_event_alerts_enabled INTEGER NOT NULL DEFAULT 0
+table notify_policy: default_receiver_ids TEXT NOT NULL DEFAULT '[]'
+table notify_policy: updated_at TEXT NOT NULL
+table notify_policy: reoccur_window_seconds INTEGER NOT NULL DEFAULT 3600
+table notify_policy: reoccur_settle_seconds INTEGER NOT NULL DEFAULT 1800
+table notify_policy: reoccur_notice_interval_seconds INTEGER NOT NULL DEFAULT 1800
+table notify_receivers: id INTEGER PRIMARY KEY AUTOINCREMENT
+table notify_receivers: name TEXT UNIQUE NOT NULL
+table notify_receivers: type TEXT NOT NULL
+table notify_receivers: enabled INTEGER NOT NULL DEFAULT 1
+table notify_receivers: config TEXT NOT NULL
+table notify_receivers: created_at TEXT NOT NULL
+table notify_receivers: updated_at TEXT NOT NULL
+table notify_rules: id INTEGER PRIMARY KEY AUTOINCREMENT
+table notify_rules: name TEXT NOT NULL
+table notify_rules: position INTEGER NOT NULL
+table notify_rules: enabled INTEGER NOT NULL DEFAULT 1
+table notify_rules: cluster_ids TEXT NOT NULL DEFAULT '[]'
+table notify_rules: sources TEXT NOT NULL DEFAULT '[]'
+table notify_rules: min_severity TEXT NOT NULL DEFAULT 'low'
+table notify_rules: receiver_ids TEXT NOT NULL DEFAULT '[]'
+table notify_rules: group_wait_seconds INTEGER
+table notify_rules: group_interval_seconds INTEGER
+table notify_rules: repeat_interval_seconds INTEGER
+table notify_rules: created_at TEXT NOT NULL
+table notify_rules: updated_at TEXT NOT NULL
+table notify_silences: id INTEGER PRIMARY KEY AUTOINCREMENT
+table notify_silences: cluster_id TEXT NOT NULL DEFAULT ''
+table notify_silences: namespace TEXT NOT NULL DEFAULT ''
+table notify_silences: subject TEXT NOT NULL DEFAULT ''
+table notify_silences: starts_at TEXT NOT NULL
+table notify_silences: ends_at TEXT NOT NULL
+table notify_silences: comment TEXT NOT NULL
+table notify_silences: created_by TEXT NOT NULL
+table notify_silences: created_at TEXT NOT NULL
+table notify_smtp: id INTEGER PRIMARY KEY CHECK (id = 1)
+table notify_smtp: config TEXT NOT NULL
+table notify_smtp: updated_at TEXT NOT NULL
+table probe_first_answered: cluster_id TEXT NOT NULL
+table probe_first_answered: host TEXT NOT NULL
+table probe_first_answered: answered_at TEXT NOT NULL
+table probe_first_answered: PRIMARY KEY (cluster_id, host)
+table probe_first_opened: cluster_id TEXT NOT NULL
+table probe_first_opened: host TEXT NOT NULL
+table probe_first_opened: opened_at TEXT NOT NULL
+table probe_first_opened: PRIMARY KEY (cluster_id, host)
+table probe_outside_confirmed: cluster_id TEXT NOT NULL
+table probe_outside_confirmed: host TEXT NOT NULL
+table probe_outside_confirmed: confirmed_by TEXT NOT NULL
+table probe_outside_confirmed: confirmed_at TEXT NOT NULL
+table probe_outside_confirmed: PRIMARY KEY (cluster_id, host)
+table probe_targets: cluster_id TEXT NOT NULL
+table probe_targets: host TEXT NOT NULL
+table probe_targets: path TEXT NOT NULL DEFAULT '/'
+table probe_targets: expect TEXT NOT NULL DEFAULT '2xx'
+table probe_targets: interval_s INTEGER NOT NULL DEFAULT 30
+table probe_targets: fail_after INTEGER NOT NULL DEFAULT 3
+table probe_targets: updated_by TEXT NOT NULL DEFAULT ''
+table probe_targets: updated_at TEXT NOT NULL
+table probe_targets: PRIMARY KEY (cluster_id, host)
+table profiles: id TEXT PRIMARY KEY
+table profiles: cluster_id TEXT NOT NULL
+table profiles: namespace TEXT NOT NULL
+table profiles: service TEXT NOT NULL
+table profiles: pod TEXT NOT NULL
+table profiles: kind TEXT NOT NULL
+table profiles: seconds INTEGER NOT NULL
+table profiles: requested_by TEXT NOT NULL
+table profiles: captured_at TEXT NOT NULL
+table profiles: tree_gz BLOB NOT NULL
+table profiles: top_json TEXT NOT NULL
+table profiles: size_bytes INTEGER NOT NULL
+table profiles: environment TEXT
+table repo_config: id INTEGER PRIMARY KEY AUTOINCREMENT
+table repo_config: repo TEXT NOT NULL UNIQUE
+table repo_config: mapping_enabled INTEGER DEFAULT 0
+table repo_config: created_at TEXT NOT NULL
+table repo_config: updated_at TEXT NOT NULL
+table service_colors: cluster_id TEXT NOT NULL
+table service_colors: app TEXT NOT NULL
+table service_colors: service TEXT NOT NULL
+table service_colors: color INTEGER NOT NULL CHECK (color BETWEEN 0 AND 7)
+table service_colors: last_seen TEXT NOT NULL
+table service_colors: PRIMARY KEY (cluster_id, app, service)
+table settings: key TEXT PRIMARY KEY
+table settings: value TEXT
+table settings: description TEXT
+table settings: updated_at TEXT NOT NULL
+table settings: updated_by INTEGER
+table slo_route_mapping: id INTEGER PRIMARY KEY AUTOINCREMENT
+table slo_route_mapping: cluster_id TEXT NOT NULL
+table slo_route_mapping: domain TEXT NOT NULL
+table slo_route_mapping: path_prefix TEXT NOT NULL DEFAULT '/'
+table slo_route_mapping: ingress_name TEXT NOT NULL
+table slo_route_mapping: namespace TEXT NOT NULL
+table slo_route_mapping: tls INTEGER NOT NULL DEFAULT 1
+table slo_route_mapping: service_key TEXT NOT NULL
+table slo_route_mapping: service_name TEXT NOT NULL
+table slo_route_mapping: service_port INTEGER NOT NULL
+table slo_route_mapping: created_at TEXT NOT NULL
+table slo_route_mapping: updated_at TEXT NOT NULL
+table slo_route_mapping: UNIQUE(cluster_id, domain, path_prefix, service_key)
+table slo_targets: id INTEGER PRIMARY KEY AUTOINCREMENT
+table slo_targets: cluster_id TEXT NOT NULL
+table slo_targets: host TEXT NOT NULL
+table slo_targets: ingress_name TEXT NOT NULL
+table slo_targets: ingress_class TEXT NOT NULL DEFAULT 'nginx'
+table slo_targets: namespace TEXT NOT NULL
+table slo_targets: tls INTEGER NOT NULL DEFAULT 1
+table slo_targets: window_days INTEGER NOT NULL DEFAULT 7
+table slo_targets: availability_target REAL NOT NULL DEFAULT 99.00
+table slo_targets: p95_latency_target INTEGER NOT NULL DEFAULT 300
+table slo_targets: created_at TEXT NOT NULL
+table slo_targets: updated_at TEXT NOT NULL
+table slo_targets: UNIQUE(cluster_id, host)
+table sqlite_sequence: name
+table sqlite_sequence: seq
+table traced_service_workloads: cluster_id TEXT NOT NULL
+table traced_service_workloads: namespace TEXT NOT NULL
+table traced_service_workloads: service TEXT NOT NULL
+table traced_service_workloads: environment TEXT NOT NULL DEFAULT ''
+table traced_service_workloads: k8s_namespace TEXT NOT NULL DEFAULT ''
+table traced_service_workloads: deployment TEXT NOT NULL
+table traced_service_workloads: last_seen TEXT NOT NULL
+table traced_service_workloads: confirmed_at TEXT NOT NULL
+table traced_service_workloads: PRIMARY KEY (cluster_id, namespace, service, environment)
+table user_identities: id INTEGER PRIMARY KEY AUTOINCREMENT
+table user_identities: user_id INTEGER NOT NULL
+table user_identities: issuer TEXT NOT NULL
+table user_identities: subject TEXT NOT NULL
+table user_identities: created_at TEXT NOT NULL
+table user_identities: email TEXT
+table user_identities: UNIQUE (issuer, subject)
+table users: id INTEGER PRIMARY KEY AUTOINCREMENT
+table users: kind TEXT NOT NULL CHECK (kind IN ('local', 'social', 'service'))
+table users: username TEXT UNIQUE
+table users: password_hash TEXT NOT NULL
+table users: display_name TEXT
+table users: email TEXT
+table users: email_verified INTEGER NOT NULL DEFAULT 0 CHECK (email_verified IN (0, 1))
+table users: upstream TEXT
+table users: upstream_email TEXT
+table users: upstream_email_verified INTEGER NOT NULL DEFAULT 0 CHECK (upstream_email_verified IN (0, 1))
+table users: avatar_url TEXT
+table users: internal_id TEXT UNIQUE
+table users: role INTEGER DEFAULT 0
+table users: status INTEGER NOT NULL DEFAULT 1 CHECK (status IN (0, 1))
+table users: registered_at TEXT
+table users: added_by_id INTEGER
+table users: added_by TEXT
+table users: created_at TEXT NOT NULL
+table users: updated_at TEXT NOT NULL
+table users: last_login_at TEXT
+table users: last_login_ip TEXT
+table users: CHECK (kind = 'social' OR internal_id IS NULL)
+table users: CHECK (kind = 'social' OR username IS NOT NULL OR (kind = 'local' AND email IS NOT NULL))
+table workload_images: cluster_id TEXT NOT NULL
+table workload_images: entity_key TEXT NOT NULL
+table workload_images: images TEXT NOT NULL
+table workload_images: seen_at TEXT NOT NULL
+table workload_images: PRIMARY KEY (cluster_id, entity_key)
+table workload_revisions: cluster_id TEXT NOT NULL
+table workload_revisions: k8s_namespace TEXT NOT NULL
+table workload_revisions: kind TEXT NOT NULL
+table workload_revisions: workload TEXT NOT NULL
+table workload_revisions: container TEXT NOT NULL
+table workload_revisions: digest TEXT NOT NULL
+table workload_revisions: image_ref TEXT NOT NULL
+table workload_revisions: first_seen TEXT NOT NULL
+table workload_revisions: last_seen TEXT NOT NULL
+table workload_revisions: PRIMARY KEY (cluster_id, k8s_namespace, kind, workload, container, digest)
+CREATE INDEX account_mails_kind ON account_mails (kind, sent_at)
+CREATE INDEX idp_local_codes_expires ON idp_local_codes (expires_at)
+CREATE INDEX idp_local_codes_subject ON idp_local_codes (subject)
+CREATE INDEX idp_local_counters_decay ON idp_local_counters (decay_from)
+CREATE INDEX idp_local_epochs_epoch ON idp_local_epochs (epoch)
+CREATE INDEX idp_local_flows_expires ON idp_local_flows (expires_at)
+CREATE INDEX idp_local_sessions_expires ON idp_local_sessions (expires_at)
+CREATE INDEX idp_local_sessions_prev ON idp_local_sessions (prev_hash)
+CREATE INDEX idp_local_sessions_user ON idp_local_sessions (user_id)
+CREATE INDEX idp_mcp_auth_codes_client ON idp_mcp_auth_codes (client_id)
+CREATE INDEX idp_mcp_auth_codes_expires ON idp_mcp_auth_codes (expires_at)
+CREATE INDEX idp_mcp_auth_codes_grant ON idp_mcp_auth_codes (user_id, client_id)
+CREATE INDEX idp_mcp_consents_grant ON idp_mcp_consents (user_id, client_id, resource)
+CREATE INDEX idp_mcp_refresh_tokens_client ON idp_mcp_refresh_tokens (client_id)
+CREATE INDEX idp_mcp_refresh_tokens_family ON idp_mcp_refresh_tokens (family_id)
+CREATE INDEX idp_mcp_refresh_tokens_grant ON idp_mcp_refresh_tokens (user_id, client_id, resource, access_issued_at)
+CREATE INDEX idp_mcp_refresh_tokens_purge ON idp_mcp_refresh_tokens (family_started_at, expires_at)
+CREATE INDEX idp_mcp_requests_expires ON idp_mcp_requests (expires_at)
+CREATE INDEX idx_action_plan_steps_command ON action_plan_steps(command_id)
+CREATE INDEX idx_action_plans_incident ON action_plans(cluster_id, incident_id)
+CREATE UNIQUE INDEX idx_action_plans_inflight ON action_plans(cluster_id, target_key) WHERE status IN ('executing', 'watching', 'rolling_back')
+CREATE INDEX idx_action_plans_target ON action_plans(cluster_id, target_key, status)
+CREATE INDEX idx_action_plans_unverified ON action_plans(cluster_id, target_key) WHERE needs_verification != ''
+CREATE INDEX idx_ai_conv_cluster ON ai_conversations(cluster_id)
+CREATE INDEX idx_ai_conv_user ON ai_conversations(user_id, updated_at DESC)
+CREATE INDEX idx_ai_models_provider ON ai_provider_models(provider, sort_order)
+CREATE INDEX idx_ai_msg_conv ON ai_messages(conversation_id, created_at ASC)
+CREATE INDEX idx_ai_msg_retention ON ai_messages(role, sensitivity, withheld_reason, created_at)
+CREATE INDEX idx_ai_provider_deleted ON ai_providers(deleted_at)
+CREATE INDEX idx_ai_providers_key ON ai_providers(key_id)
+CREATE INDEX idx_ai_reports_cluster ON ai_reports(cluster_id, role, created_at DESC)
+CREATE INDEX idx_ai_reports_incident ON ai_reports(incident_id)
+CREATE INDEX idx_aiops_incident_entities_entity ON aiops_incident_entities(entity_key)
+CREATE INDEX idx_aiops_incident_impacts_cluster ON aiops_incident_impacts(cluster_id, entity_key)
+CREATE INDEX idx_aiops_incident_links_active ON aiops_incident_links(cluster_id, unlinked_at)
+CREATE INDEX idx_aiops_incident_timeline_inc ON aiops_incident_timeline(incident_id, timestamp ASC)
+CREATE INDEX idx_aiops_incidents_cluster ON aiops_incidents(cluster_id, started_at DESC)
+CREATE INDEX idx_aiops_incidents_cogroup ON aiops_incidents(cogroup_id) WHERE cogroup_id != ''
+CREATE INDEX idx_aiops_incidents_previous ON aiops_incidents(previous_incident_id) WHERE previous_incident_id != ''
+CREATE INDEX idx_aiops_incidents_state ON aiops_incidents(state)
+CREATE INDEX idx_aiops_incidents_subject ON aiops_incidents(cluster_id, subject, started_at DESC)
+CREATE INDEX idx_alert_conditions_cluster ON alert_conditions(cluster_id)
+CREATE INDEX idx_alerts_status_cluster ON alerts(status, cluster_id)
+CREATE INDEX idx_api_tokens_user ON api_tokens(user_id)
+CREATE INDEX idx_audit_resource ON audit_logs(resource, timestamp DESC)
+CREATE INDEX idx_audit_timestamp ON audit_logs(timestamp DESC)
+CREATE INDEX idx_audit_user ON audit_logs(user_id, timestamp DESC)
+CREATE INDEX idx_auth_refresh_tokens_session ON auth_refresh_tokens(session_id)
+CREATE INDEX idx_auth_sessions_user ON auth_sessions(user_id)
+CREATE INDEX idx_change_events_cluster_at ON change_events(cluster_id, at)
+CREATE INDEX idx_change_events_command ON change_events(cluster_id, command_id)
+CREATE INDEX idx_change_events_entity ON change_events(cluster_id, entity_key, at)
+CREATE UNIQUE INDEX idx_clusters_token_hash ON clusters(token_hash) WHERE token_hash != ''
+CREATE INDEX idx_cmd_cluster ON command_history(cluster_id, created_at DESC)
+CREATE INDEX idx_error_group_episodes_open ON error_group_episodes(cluster_id, ended_at)
+CREATE INDEX idx_error_groups_legacy ON error_groups(cluster_id, legacy_fingerprint)
+CREATE INDEX idx_error_groups_split_from ON error_groups(cluster_id, split_from)
+CREATE INDEX idx_events_cluster_time ON cluster_events(cluster_id, last_timestamp DESC)
+CREATE INDEX idx_events_involved ON cluster_events(cluster_id, involved_kind, involved_namespace, involved_name)
+CREATE INDEX idx_events_reason ON cluster_events(cluster_id, reason, last_timestamp DESC)
+CREATE INDEX idx_hour_stats_part_hour ON hour_stats (part, hour)
+CREATE INDEX idx_new_usuals_accepted ON new_usuals (accepted_at)
+CREATE INDEX idx_new_usuals_incident ON new_usuals (incident_id)
+CREATE INDEX idx_notify_deliveries_batch ON notify_deliveries(batch_id)
+CREATE INDEX idx_notify_deliveries_created ON notify_deliveries(created_at DESC)
+CREATE INDEX idx_notify_deliveries_fingerprint ON notify_deliveries(fingerprint)
+CREATE INDEX idx_notify_deliveries_status_next ON notify_deliveries(status, next_attempt_at)
+CREATE INDEX idx_notify_notices_created ON notify_notices (created_at)
+CREATE INDEX idx_profiles_requested_by ON profiles(requested_by, captured_at)
+CREATE INDEX idx_profiles_service ON profiles(cluster_id, namespace, service, captured_at)
+CREATE INDEX idx_route_mapping_domain ON slo_route_mapping(cluster_id, domain)
+CREATE INDEX idx_route_mapping_service ON slo_route_mapping(cluster_id, service_key)
+CREATE INDEX idx_slo_targets_cluster ON slo_targets(cluster_id)
+CREATE INDEX idx_user_identities_user ON user_identities(user_id)
+CREATE INDEX ix_workload_revisions_last_seen ON workload_revisions(last_seen)
+CREATE INDEX machine_silences_machine ON machine_silences (machine_id, started_at)
+CREATE UNIQUE INDEX machine_silences_open ON machine_silences (machine_id) WHERE ended_at IS NULL
+CREATE UNIQUE INDEX machines_name ON machines (cluster_id, name) WHERE revoked_at IS NULL
+CREATE UNIQUE INDEX machines_token ON machines (token_hash) WHERE revoked_at IS NULL
+CREATE UNIQUE INDEX users_member_email ON users (email) WHERE kind IN ('local', 'social') AND email IS NOT NULL
+CREATE UNIQUE INDEX ux_code_registrations ON code_registrations(namespace, service, environment IS NULL, ifnull(environment, ''))
+
+# 复发日志库，第 1 版
+table goose_db_version: id INTEGER PRIMARY KEY AUTOINCREMENT
+table goose_db_version: version_id INTEGER NOT NULL
+table goose_db_version: is_applied INTEGER NOT NULL
+table goose_db_version: tstamp TIMESTAMP DEFAULT (datetime('now'))
+table pending_recurrences: incident_id TEXT NOT NULL
+table pending_recurrences: recurred_at TEXT NOT NULL
+table pending_recurrences: state TEXT NOT NULL
+table pending_recurrences: event_type TEXT NOT NULL
+table pending_recurrences: entity_key TEXT NOT NULL DEFAULT ''
+table pending_recurrences: detail TEXT NOT NULL DEFAULT ''
+table pending_recurrences: journaled_at TEXT NOT NULL
+table pending_recurrences: PRIMARY KEY (incident_id, recurred_at)
+table sqlite_sequence: name
+table sqlite_sequence: seq
