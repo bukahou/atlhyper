@@ -8,10 +8,17 @@ import (
 	"AtlHyper/model/slo"
 )
 
-// trackedOTelSignals 标沿用的几路（主控按它们判各路这一轮是不是真查到）
-var trackedOTelSignals = []string{
-	cluster.OTelSignalAPMServices, cluster.OTelSignalLogs, cluster.OTelSignalRuntime,
-	cluster.OTelSignalNodeMetrics, cluster.OTelSignalIngressSLO, cluster.OTelSignalTopology,
+// trackedOTelSignals 标沿用的几路（主控按它们判各路这一轮是不是真查到）：otelLists 里写了 marked 的
+var trackedOTelSignals = markedLists(otelLists)
+
+func markedLists(lists []otelList) []string {
+	var names []string
+	for _, list := range lists {
+		if list.marked {
+			names = append(names, list.name)
+		}
+	}
+	return names
 }
 
 // ingressOrUnknown 查到了、一行都没有的入口统计：这段时间有样本的是没有请求，交空的一份；一个样本都没有的说不出有没有请求

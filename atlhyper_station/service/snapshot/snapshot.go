@@ -16,6 +16,7 @@
 //   - snapshot_kinds.go   — K8s 采集（每类资源的并发、记账、沿用在 kind_collector.go）
 //   - snapshot_counts.go  — Namespace、Node 的汇总数
 //   - otel_collector.go   — OTel 快照缓存与聚合
+//   - otel_lists.go       — 概览列表有哪几路、各从哪查
 //   - slo_collector.go    — SLO 多窗口数据采集
 package snapshot
 

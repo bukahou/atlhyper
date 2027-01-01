@@ -12,14 +12,12 @@ package snapshot
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_station/config"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/metrics"
-	"AtlHyper/model/slo"
 )
 
 // dashboardTTLOrDefault Dashboard 列表缓存 TTL：AGENT_OTEL_DASHBOARD_TTL，未配置时 30s。
@@ -59,139 +57,25 @@ func otelQueryTimeout() time.Duration {
 	return 30 * time.Second
 }
 
-// getOTelSnapshot 获取 OTel 快照。ctx 由调用方给出（Agent 关停时取消）；
+// getOTelSnapshot 获取 OTel 快照：列表各路见 otelLists。ctx 由调用方给出（Agent 关停时取消）；
 // 列表、新鲜度、各 SLO 窗口各自从它派生自己的超时预算，互不挤占。
 func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTelSnapshot {
-	ctx, cancelQueries := context.WithTimeout(rootCtx, otelQueryTimeout())
-	defer cancelQueries()
 	dashboardTTL := dashboardTTLOrDefault()
 
 	snapshot := &cluster.OTelSnapshot{}
 	now := time.Now()
 
-	var wg sync.WaitGroup
-	var mu sync.Mutex
-	// 列表各路这一轮查询失败的（OTelSignal*）：补回上一份之后据此标出沿用 / 没有可沿用的
-	failed := map[string]bool{}
-	markFailed := func(signal string) {
-		mu.Lock()
-		failed[signal] = true
-		mu.Unlock()
-	}
-
-	// ===== Dashboard 列表（TTL = 30s，需要新鲜度给 Concentrator） =====
+	// 列表各路这一轮查询失败的：补回上一份之后据此标出沿用 / 没有可沿用的
+	var failed map[string]bool
 
 	dashboardFresh := s.otelDashboardCache != nil && now.Sub(s.otelDashboardCacheTime) < dashboardTTL
 	if dashboardFresh {
 		reuseLists(snapshot, s.otelDashboardCache.snapshot)
 	} else if s.dashboardRepo != nil {
-		defaultSince := slo.IngressRecentWindow
-
-		// 7 路：APMOperations / MetricsNodes(+Summary) / APMServices / APMTopology /
-		// SLOIngress / RecentTraces / LogsSummary。
-		// RecentLogs 已移除(走 Command 按需查询); SLOServices/SLOEdges 已移除(SLO 去 mesh);
-		// MetricsSummary 不再单独查（见文件头）。
-		wg.Add(7)
-
-		go func() {
-			defer wg.Done()
-			result, err := s.dashboardRepo.ListAPMOperations(ctx)
-			if err != nil {
-				log.Warn("Dashboard APMOperations 查询失败", "err", err)
-				markFailed(listOperations)
-				return
-			}
-			mu.Lock()
-			snapshot.APMOperations = result
-			mu.Unlock()
-		}()
-
-		go func() {
-			defer wg.Done()
-			result, err := s.dashboardRepo.ListAllNodeMetrics(ctx)
-			if err != nil {
-				log.Warn("Dashboard MetricsNodes 查询失败", "err", err)
-				markFailed(cluster.OTelSignalNodeMetrics)
-				return
-			}
-			mu.Lock()
-			snapshot.MetricsNodes = result
-			snapshot.MetricsSummary = metrics.SummarizeNodes(result) // 同一份数据派生，不再二次扫描
-			mu.Unlock()
-		}()
-
-		go func() {
-			defer wg.Done()
-			result, err := s.dashboardRepo.ListAPMServices(ctx)
-			if err != nil {
-				log.Warn("Dashboard APMServices 查询失败", "err", err)
-				markFailed(cluster.OTelSignalAPMServices)
-				return
-			}
-			mu.Lock()
-			snapshot.APMServices, snapshot.APMServicesAt = result, now.UTC()
-			mu.Unlock()
-		}()
-
-		go func() {
-			defer wg.Done()
-			result, err := s.dashboardRepo.GetAPMTopology(ctx)
-			if err != nil {
-				log.Warn("Dashboard APMTopology 查询失败", "err", err)
-				markFailed(cluster.OTelSignalTopology)
-				return
-			}
-			mu.Lock()
-			snapshot.APMTopology = result
-			mu.Unlock()
-		}()
-
-		go func() {
-			defer wg.Done()
-			result, coverage, err := s.dashboardRepo.ListIngressSLO(ctx, defaultSince)
-			if err != nil {
-				log.Warn("Dashboard SLOIngress 查询失败", "err", err)
-				markFailed(cluster.OTelSignalIngressSLO)
-				return
-			}
-			mu.Lock()
-			s.applyRouteHostnames(ctx, result)
-			snapshot.SLOIngress = ingressOrUnknown(result, coverage)
-			mu.Unlock()
-		}()
-
-		// RecentTraces（500 条，用于 Trace 钻入；聚合统计已由 APMOperations 覆盖）
-		go func() {
-			defer wg.Done()
-			traces, err := s.dashboardRepo.ListRecentTraces(ctx, 500)
-			if err != nil {
-				log.Warn("Dashboard RecentTraces 查询失败", "err", err)
-				markFailed(listRecentTraces)
-				return
-			}
-			mu.Lock()
-			snapshot.RecentTraces = traces
-			mu.Unlock()
-		}()
-
-		// LogsSummary
-		go func() {
-			defer wg.Done()
-			summary, err := s.dashboardRepo.GetLogsSummary(ctx)
-			if err != nil {
-				log.Warn("Dashboard LogsSummary 查询失败", "err", err)
-				markFailed(cluster.OTelSignalLogs)
-				return
-			}
-			mu.Lock()
-			snapshot.LogsSummary = summary
-			mu.Unlock()
-		}()
-
-		s.queryOptionalLists(ctx, snapshot, &wg, &mu, markFailed)
+		queryCtx, cancelQueries := context.WithTimeout(rootCtx, otelQueryTimeout())
+		defer cancelQueries()
+		failed = s.queryLists(queryCtx, snapshot, now)
 	}
-
-	wg.Wait()
 
 	// 各信号最新数据时间：让页面能区分「没有流量」和「采集挂了」。
 	//
