@@ -4,7 +4,6 @@ package sqlite
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master/shared/severity"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/portable"
 )
@@ -13,7 +12,7 @@ type aIOpsIncidentDialect struct{ portable.AIOpsIncidentDialect }
 
 func (d *aIOpsIncidentDialect) RaiseSeverity(id, newSeverity string, peakRisk float64) (string, []any) {
 	return `UPDATE aiops_incidents SET
-			severity = CASE WHEN ` + severity.RankSQL("?") + ` > ` + severity.RankSQL("severity") + ` THEN ? ELSE severity END,
+			severity = CASE WHEN ` + portable.SeverityRank("?") + ` > ` + portable.SeverityRank("severity") + ` THEN ? ELSE severity END,
 			peak_risk = MAX(peak_risk, ?)
 		WHERE id = ?`, []any{newSeverity, newSeverity, peakRisk, id}
 }

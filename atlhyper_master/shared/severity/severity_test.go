@@ -14,10 +14,16 @@ func TestRank(t *testing.T) {
 	}
 }
 
-// 库里的比较与 Go 里的 Rank 是同一张表
-func TestRankSQL(t *testing.T) {
-	want := "CASE severity WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END"
-	if got := RankSQL("severity"); got != want {
-		t.Errorf("RankSQL =\n%s\nwant\n%s", got, want)
+// 给出去的是一份拷贝：改了它不影响档位
+func TestAscending(t *testing.T) {
+	levels := Ascending()
+	for i, level := range levels {
+		if Rank(level) != i+1 {
+			t.Errorf("%s 在第 %d 个，档位却是 %d", level, i+1, Rank(level))
+		}
+	}
+	levels[0] = Critical
+	if Rank(Low) != 1 {
+		t.Error("改了拿到的那份，档位跟着变了")
 	}
 }
