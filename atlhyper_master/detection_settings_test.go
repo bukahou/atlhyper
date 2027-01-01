@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"AtlHyper/atlhyper_master/notify/notifier/pipeline"
+	"AtlHyper/atlhyper_master/notify/pipeline"
 	"AtlHyper/atlhyper_master/store/database"
 )
 

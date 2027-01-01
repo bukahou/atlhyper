@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
-	"AtlHyper/atlhyper_master/notify/notifier"
-	"AtlHyper/atlhyper_master/notify/notifier/channel"
+	"AtlHyper/atlhyper_master/notify"
+	"AtlHyper/atlhyper_master/notify/channel"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -444,8 +444,8 @@ func TestTestReceiver(t *testing.T) {
 		wantText string
 	}{
 		{"成功", nil, http.StatusOK, "测试消息已发送"},
-		{"接收人不存在", notifier.ErrReceiverNotFound, http.StatusNotFound, "不存在"},
-		{"配置不完整", notifier.ErrReceiverConfigIncomplete, http.StatusBadRequest, "不完整"},
+		{"接收人不存在", notify.ErrReceiverNotFound, http.StatusNotFound, "不存在"},
+		{"配置不完整", notify.ErrReceiverConfigIncomplete, http.StatusBadRequest, "不完整"},
 		{"未配置发件设置：说明缺的是什么", channel.ErrSMTPNotConfigured, http.StatusBadRequest, `"problem":"smtp_missing"`},
 		{"发送失败：502 带原因", errors.New("Slack HTTP 404: no_service"), http.StatusBadGateway, "no_service"},
 	}

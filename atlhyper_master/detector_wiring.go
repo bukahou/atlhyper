@@ -18,7 +18,7 @@ import (
 	"AtlHyper/atlhyper_master/machines/containers"
 	"AtlHyper/atlhyper_master/machines/scripts"
 	"AtlHyper/atlhyper_master/middleware/middlewaretroubles"
-	"AtlHyper/atlhyper_master/notify/notifier/source"
+	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"

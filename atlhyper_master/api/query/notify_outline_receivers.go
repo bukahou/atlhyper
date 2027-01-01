@@ -6,7 +6,7 @@ import (
 	"errors"
 
 	"AtlHyper/atlhyper_master/api/convert"
-	"AtlHyper/atlhyper_master/notify/notifier/channel"
+	"AtlHyper/atlhyper_master/notify/channel"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )

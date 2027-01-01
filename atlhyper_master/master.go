@@ -70,7 +70,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/investigation"
-	"AtlHyper/atlhyper_master/notify/notifier"
+	"AtlHyper/atlhyper_master/notify"
 	"AtlHyper/atlhyper_master/onboard/conformance"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
 	"AtlHyper/atlhyper_master/self/config"
@@ -114,7 +114,7 @@ type Master struct {
 	machines      *machines.Service            // 不在 K8s 里的机器
 	selfProfile   *selfprofile.Server          // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
 	eventPersist  *persist.EventPersistService
-	alertManager  notifier.AlertManager
+	alertManager  notify.AlertManager
 	// AIOps 引擎与它的分析（事件变化触发的后台分析）
 	aiopsEngine   aiops.Engine
 	aiopsEnricher *investigation.Enricher
@@ -524,7 +524,7 @@ func NewMaster() (*Master, error) {
 		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, clocks, nodeAgents, missedTroubles(agentQueries, hourStats), opsLocation, writingLanguage))
+	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, clocks, nodeAgents, missedTroubles(agentQueries, hourStats), opsLocation, writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}

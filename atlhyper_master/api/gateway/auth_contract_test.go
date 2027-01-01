@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/auth/externallogin"
-	"AtlHyper/atlhyper_master/notify/notifier/channel"
+	"AtlHyper/atlhyper_master/notify/channel"
 	"AtlHyper/atlhyper_master/store/database"
 )
 

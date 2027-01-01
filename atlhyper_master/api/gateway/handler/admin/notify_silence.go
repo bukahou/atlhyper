@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
-	"AtlHyper/atlhyper_master/notify/notifier/silence"
+	"AtlHyper/atlhyper_master/notify/silence"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 

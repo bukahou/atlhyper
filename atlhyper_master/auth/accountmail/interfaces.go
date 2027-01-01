@@ -13,7 +13,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master/notify/notifier/channel"
+	"AtlHyper/atlhyper_master/notify/channel"
 	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master/store/database"
 )

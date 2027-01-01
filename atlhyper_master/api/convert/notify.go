@@ -5,8 +5,8 @@ package convert
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master/notify/notifier/alert"
-	"AtlHyper/atlhyper_master/notify/notifier/silence"
+	"AtlHyper/atlhyper_master/notify/alert"
+	"AtlHyper/atlhyper_master/notify/silence"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"

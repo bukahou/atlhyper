@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/auth/localaccounts/localaccountstest"
-	"AtlHyper/atlhyper_master/notify/notifier/channel/channeltest"
+	"AtlHyper/atlhyper_master/notify/channel/channeltest"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"

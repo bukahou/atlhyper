@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/datagap/whileblind"
 	"AtlHyper/atlhyper_master/detect/probes"
-	"AtlHyper/atlhyper_master/notify/notifier/source"
+	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/model/apm"
 )
 

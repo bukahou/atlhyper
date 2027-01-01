@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/maintenance"
-	"AtlHyper/atlhyper_master/notify/notifier/alert"
-	"AtlHyper/atlhyper_master/notify/notifier/routing"
-	"AtlHyper/atlhyper_master/notify/notifier/silence"
+	"AtlHyper/atlhyper_master/notify/alert"
+	"AtlHyper/atlhyper_master/notify/routing"
+	"AtlHyper/atlhyper_master/notify/silence"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )

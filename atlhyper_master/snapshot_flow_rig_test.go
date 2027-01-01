@@ -37,10 +37,10 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation"
-	"AtlHyper/atlhyper_master/notify/notifier"
-	"AtlHyper/atlhyper_master/notify/notifier/channel"
-	"AtlHyper/atlhyper_master/notify/notifier/source"
-	"AtlHyper/atlhyper_master/notify/notifier/template"
+	"AtlHyper/atlhyper_master/notify"
+	"AtlHyper/atlhyper_master/notify/channel"
+	"AtlHyper/atlhyper_master/notify/source"
+	"AtlHyper/atlhyper_master/notify/template"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
 	"AtlHyper/atlhyper_master/services/servicememory"
@@ -105,7 +105,7 @@ type flowMaster struct {
 	enricher   *investigation.Enricher
 	planner    *actions.PlanService
 	postmortem *postmortem.Service
-	notify     *notifier.Manager
+	notify     *notify.Manager
 	server     *agentsdk.Server
 	platform   *platformhealth.Tracker
 	telemetry  *telemetrygap.Memory
@@ -257,7 +257,7 @@ func (r *flowRig) assemble() {
 	if r.remembered != nil {
 		r.remembered.into(&notifyRepos)
 	}
-	m.notify, err = notifier.NewAlertManager(notifier.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Agents: m.store, PublicURL: "https://atlhyper.example.com", Language: r.language,
+	m.notify, err = notify.NewAlertManager(notify.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Agents: m.store, PublicURL: "https://atlhyper.example.com", Language: r.language,
 		PipelineTickInterval: 5 * time.Second, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Clocks: m.clocks, NodeAgents: m.nodeAgents, TraceShare: m.engine.(source.TraceShareReader), Missed: missedInScene(r.probed), Sender: flowSender{r}})
 	r.must(err)
 	m.planner.SubscribeActivity(m.notify.OnIncidentActivity)
