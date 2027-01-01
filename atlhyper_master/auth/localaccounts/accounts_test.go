@@ -442,7 +442,7 @@ func TestRootKeyRotation(t *testing.T) {
 		t.Errorf("口令与根密钥无关：%v", err)
 	}
 	_ = id
-	if _, err := NewLocalAccounts(Config{DB: r.db.Conn, Users: r.db.LocalAccount, Sessions: r.sessions, Roster: r.cfg.Roster, RootKey: "too-short"}); err == nil {
+	if _, err := NewLocalAccounts(Config{DB: r.db.Conn, Dialect: r.cfg.Dialect, Users: r.db.LocalAccount, Sessions: r.sessions, Roster: r.cfg.Roster, RootKey: "too-short"}); err == nil {
 		t.Error("根密钥太短时应当装配失败")
 	}
 }

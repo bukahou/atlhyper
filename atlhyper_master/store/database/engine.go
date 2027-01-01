@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
+	accountstore "github.com/bukahou/akasha/pkg/idp/localaccount/sqlstore"
+	programstore "github.com/bukahou/akasha/pkg/idp/store/sqlstore"
 )
 
 // Engine 一种数据库的一套。是哪一种只由 EngineFor 按 MASTER_DB_TYPE 定，之后因种类而不同的事都问它，⛔ 别处不认是哪一种
@@ -21,9 +24,17 @@ type Engine interface {
 	Dialect() Dialect
 	// CodeSchemaVersion 这版代码认得的最新表结构版本
 	CodeSchemaVersion() (int64, error)
+	// KernelDialects 身份内核自己的表用哪种写法
+	KernelDialects() KernelDialects
 	// KeptInLocalFile 库就是 cfg.Path 指的那一个文件，由本程序拷着备份与还原（store/backup）。
 	// 为假时：升级前不自动留备份，backup / restore 子命令拒绝，启动日志不写库文件在哪
 	KeptInLocalFile() bool
+}
+
+// KernelDialects 身份内核（github.com/bukahou/akasha/pkg/idp）分两处存：本地账号、外部程序的连接，各有一份写法
+type KernelDialects struct {
+	LocalAccounts accountstore.Dialect
+	ProgramAccess programstore.Dialect
 }
 
 // engines 登记过的，键是 MASTER_DB_TYPE 的取值

@@ -65,7 +65,7 @@ func newProgramAccess(cfg Config, offered []resource.Scope) (*ProgramAccess, err
 	if err != nil {
 		return nil, fmt.Errorf("从 MASTER_ENCRYPTION_KEY 派生密钥: %w", err)
 	}
-	records, err := sqlstore.NewMCPRecords(cfg.DB, sqlstore.SQLite)
+	records, err := sqlstore.NewMCPRecords(cfg.DB, cfg.Dialect)
 	if err != nil {
 		return nil, fmt.Errorf("装配外部程序连接的存储: %w", err)
 	}
@@ -142,7 +142,7 @@ func (a *ProgramAccess) Register(mux *http.ServeMux) {
 
 // CheckSchema 核对库里记着的身份内核的表结构版本够不够；不够就不该启动，否则要到有程序来连接时才报错
 func (a *ProgramAccess) CheckSchema(ctx context.Context) error {
-	if err := sqlstore.CheckSchema(ctx, a.cfg.DB, sqlstore.SQLite, sqlstore.ComponentMCPAccess); err != nil {
+	if err := sqlstore.CheckSchema(ctx, a.cfg.DB, a.cfg.Dialect, sqlstore.ComponentMCPAccess); err != nil {
 		return fmt.Errorf("外部程序的连接的表结构版本不够: %w", err)
 	}
 	return nil

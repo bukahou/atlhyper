@@ -16,7 +16,7 @@ const RootKey = "local-accounts-test-root-key-placeholder"
 // New 与主控同样的装配；change 改配置
 func New(t testing.TB, db *database.DB, sessions localaccounts.Sessions, change ...func(*localaccounts.Config)) *localaccounts.LocalAccounts {
 	t.Helper()
-	cfg := localaccounts.Config{DB: db.Conn, Users: db.LocalAccount, Sessions: sessions, Roster: membership.NewMembership(db.Members), RootKey: RootKey, SourceKnown: true}
+	cfg := localaccounts.Config{DB: db.Conn, Dialect: db.Engine.KernelDialects().LocalAccounts, Users: db.LocalAccount, Sessions: sessions, Roster: membership.NewMembership(db.Members), RootKey: RootKey, SourceKnown: true}
 	for _, c := range change {
 		c(&cfg)
 	}

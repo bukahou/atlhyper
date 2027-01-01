@@ -88,7 +88,7 @@ func newRig(t *testing.T, change ...func(*Config)) *rig {
 	now := func() time.Time { return r.at }
 	r.sessions = session.NewSessionManager(session.Config{Secret: "local-accounts-test-secret-placeholder", AccessTTL: 15 * time.Minute,
 		IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour, Now: now}, r.db.AuthSessions)
-	cfg := Config{DB: r.db.Conn, Users: r.db.LocalAccount, Sessions: r.sessions, Roster: membership.NewMembership(r.db.Members), RootKey: "local-accounts-test-root-key-placeholder", SourceKnown: true,
+	cfg := Config{DB: r.db.Conn, Dialect: r.db.Engine.KernelDialects().LocalAccounts, Users: r.db.LocalAccount, Sessions: r.sessions, Roster: membership.NewMembership(r.db.Members), RootKey: "local-accounts-test-root-key-placeholder", SourceKnown: true,
 		PublicURL: "https://atlhyper.example.com", Now: now, CredentialsReplaced: func(_ context.Context, id int64) error {
 			r.replaced = append(r.replaced, id)
 			if r.onReplaced != nil {

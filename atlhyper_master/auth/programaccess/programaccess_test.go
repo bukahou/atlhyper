@@ -56,7 +56,7 @@ func newRig(t *testing.T, change ...func(*Config)) *rig {
 // assemble 对着同一个库再装配一个（重启、换了配置之后的主控）
 func (r *rig) assemble(offered []resource.Scope, change ...func(*Config)) *ProgramAccess {
 	r.t.Helper()
-	cfg := Config{DB: r.db.Conn, Users: r.db.User, Waiting: r.db.MCPRequests, RootKey: "program-access-test-root-key-placeholder", Enabled: true, PublicURL: siteURL,
+	cfg := Config{DB: r.db.Conn, Dialect: r.db.Engine.KernelDialects().ProgramAccess, Users: r.db.User, Waiting: r.db.MCPRequests, RootKey: "program-access-test-root-key-placeholder", Enabled: true, PublicURL: siteURL,
 		TrustedPrograms: []string{"https://client.example.test/oauth/"}, Transport: DocumentTransport{Dial: r.site.Dial, RootCAs: r.site.RootCAs()}}
 	for _, c := range change {
 		c(&cfg)
@@ -341,7 +341,7 @@ func TestTrustedPrograms(t *testing.T) {
 	if got := strings.Join(r.TrustedPrograms(), " "); got != DefaultTrustedPrograms+" https://client.example.test/oauth/" {
 		t.Errorf("%s", got)
 	}
-	cfg := Config{DB: r.db.Conn, Users: r.db.User, Waiting: r.db.MCPRequests, RootKey: "program-access-test-root-key-placeholder", Enabled: true, PublicURL: siteURL + "/"}
+	cfg := Config{DB: r.db.Conn, Dialect: r.db.Engine.KernelDialects().ProgramAccess, Users: r.db.User, Waiting: r.db.MCPRequests, RootKey: "program-access-test-root-key-placeholder", Enabled: true, PublicURL: siteURL + "/"}
 	cfg.TrustedPrograms = []string{DefaultTrustedPrograms}
 	access, err := NewProgramAccess(cfg)
 	if err != nil || len(access.TrustedPrograms()) != 1 || access.Endpoint() != siteURL+"/mcp" {

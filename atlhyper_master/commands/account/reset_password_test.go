@@ -119,7 +119,7 @@ func TestResetPassword_CutsConnectedPrograms(t *testing.T) {
 	id := localaccountstest.Member(t, db, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
 	other := localaccountstest.Member(t, db, accounts, "carol", "correct horse battery", 1)
 	const program, endpoint = "https://claude.ai/oauth/example", "https://atlhyper.example.com/mcp"
-	running, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Users: db.User, Waiting: db.MCPRequests, RootKey: localaccountstest.RootKey, Enabled: true, PublicURL: "https://atlhyper.example.com"})
+	running, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Dialect: db.Engine.KernelDialects().ProgramAccess, Users: db.User, Waiting: db.MCPRequests, RootKey: localaccountstest.RootKey, Enabled: true, PublicURL: "https://atlhyper.example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

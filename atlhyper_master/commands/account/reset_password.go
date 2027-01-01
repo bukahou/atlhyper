@@ -169,12 +169,12 @@ func issue(ctx context.Context, cfg config.AccountRecovery, engine database.Engi
 // newAccounts 同主控的装配；不寄信
 func newAccounts(cfg config.AccountRecovery, db *database.DB) (*localaccounts.LocalAccounts, error) {
 	// 只用来断开：不管主控打没打开 MCP 入口都一样断，所以不用读它的那几项配置
-	programs, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Users: db.User, Waiting: db.MCPRequests, RootKey: cfg.Encryption.Key})
+	programs, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Dialect: db.Engine.KernelDialects().ProgramAccess, Users: db.User, Waiting: db.MCPRequests, RootKey: cfg.Encryption.Key})
 	if err != nil {
 		return nil, err
 	}
 	return localaccounts.NewLocalAccounts(localaccounts.Config{
-		DB: db.Conn, Users: db.LocalAccount, Sessions: session.NewSessionManager(session.Config{}, db.AuthSessions),
+		DB: db.Conn, Dialect: db.Engine.KernelDialects().LocalAccounts, Users: db.LocalAccount, Sessions: session.NewSessionManager(session.Config{}, db.AuthSessions),
 		Roster:  membership.NewMembership(db.Members),
 		RootKey: cfg.Encryption.Key, PreviousRootKeys: cfg.Encryption.PreviousKeys, PublicURL: cfg.PublicURL,
 		CredentialsReplaced: programs.DisconnectAll,

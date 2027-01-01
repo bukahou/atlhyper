@@ -33,7 +33,7 @@ func NewProgramAccess(ctx context.Context, cfg *config.AppConfig, db *database.D
 
 func programAccessConfig(cfg *config.AppConfig, db *database.DB, transport programaccess.DocumentTransport) programaccess.Config {
 	return programaccess.Config{
-		DB: db.Conn, Users: db.User, Waiting: db.MCPRequests, RootKey: cfg.Encryption.Key,
+		DB: db.Conn, Dialect: db.Engine.KernelDialects().ProgramAccess, Users: db.User, Waiting: db.MCPRequests, RootKey: cfg.Encryption.Key,
 		Enabled: cfg.MCP.Enabled, PublicURL: cfg.Server.PublicURL, TrustedPrograms: cfg.MCP.TrustedPrograms, Transport: transport,
 		Reconfirm: reconfirmSchedule(cfg),
 	}
