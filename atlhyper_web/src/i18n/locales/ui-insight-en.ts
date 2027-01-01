@@ -9,6 +9,7 @@ import { externalCodesEn } from "./ui-insight-external-en";
 import { releaseCodesEn } from "./ui-release-after-en";
 import { sloCodesEn } from "./ui-insight-slo-en";
 import { watchCodesEn, watchNodeMetricsEn } from "./ui-insight-watch-en";
+import { nodeCodesEn } from "./ui-insight-node-en";
 
 export const insightEn: typeof insightZh = {
   codes: {
@@ -43,28 +44,7 @@ export const insightEn: typeof insightZh = {
     "infra.no_readings": "No node readings, so CPU, memory and disk usage are unknown right now.",
     "infra.agents_unheard": "No node readings, so CPU, memory and disk usage are unknown right now. Every node has an Agent, so most likely the Agents cannot reach the Station.",
     "infra.cpu_pending": "CPU usage has no value yet. Check back in 30 seconds.",
-    "node.memory_tight": "Memory is at {pct}%.",
-    "node.pressure_from": "The pressure comes from {pod}.",
-    "node.disk": "The system disk is at {pct}%.",
-    "node.data_disk_days": "Data disk {mount} has {leftBytes} left and fills up in about {days} {days|day|days} at the current growth.",
-    "node.data_disk_left": "Data disk {mount} has only {leftBytes} ({leftPct}%) left.",
-    "node.other_disk": "The {mount} partition is at {pct}%.",
-    "node.ok": "Everything looks fine.",
-    "node.no_reading": "No readings from this node right now.",
-    "node.usage": "CPU is at {cpuPct}%, memory at {memoryPct}%.",
-    "node.usage_cpu_pending": "Memory {memoryPct}%. CPU usage has no value yet. Check back in 30 seconds.",
-    "node.memory_usage": "Memory {memoryPct}%.",
-    "node.pod_restarting": "{pod} has restarted {restarts} {restarts|time|times}.",
-    "node.pod_restarted_at": "{pod} last restarted at {at}, {restarts} {restarts|restart|restarts} in total.",
-    "node.others_restarted": "{count} other {count|Pod|Pods} also restarted in the last {span}.",
-    "node.others_ok": "The other {count} {count|Pod hasn’t|Pods haven’t} restarted in the last {span}.",
-    "node.nic_dropped": "Network interface {nic} disconnected recently ({count} {count|time|times}), last at {lastAt}.",
-    "node.nic_down": "Network interface {nic} disconnected at {lastAt} and hasn’t come back.",
-    "node.hardware": "Hardware: {part}. Worth checking.",
-    "node.hardware_ok": "All hardware checks passed.",
-    "node.conntrack": "The connection tracking table is {pct}% full. Once it fills up, new connections fail.",
-    "node.clock_unsynced": "Its clock isn’t being synchronized, so times on its logs and traces may be off. Check its time sync (NTP).",
-    "node.oom_killed": "Since boot, the system has killed {count} {count|process|processes} for lack of memory (containers over their own limit included).",
+    ...nodeCodesEn,
     "resource.ok": "No problems right now.",
     "resource.no_judgement": "AtlHyper doesn’t judge this kind of object yet.",
     "resource.pod_image_pull": "{container} can’t pull the image {image}.",
