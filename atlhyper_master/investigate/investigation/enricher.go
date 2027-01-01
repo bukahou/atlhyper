@@ -211,28 +211,17 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 	var trigger string
 	switch transition.Kind {
 	case aiops.TransitionCreated, aiops.TransitionExpectedOverdue: // 转成正常故障 = 从这时起当新开的一起
-		trigger = TriggerIncidentCreated
+		trigger = aiops.TriggerIncidentCreated
 	case aiops.TransitionEscalated:
-		trigger = TriggerStateEscalated
+		trigger = aiops.TriggerStateEscalated
 	case aiops.TransitionSeverityRaised, aiops.TransitionRecurred:
 		if transition.PreviousSeverity == "" {
 			return // 复发时严重度没升
 		}
-		trigger = TriggerSeverityRaised
+		trigger = aiops.TriggerSeverityRaised
 	default:
 		return
 	}
 	e.bgTrigger.submitTransition(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence,
 		FromSeverity: transition.PreviousSeverity, WeakOpening: transition.WeakOpening, Expected: transition.Expected != nil, NewVersionDown: transition.Serving != nil && transition.Serving.NewVersionDown, At: transition.At})
 }
-
-// 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）
-const (
-	TriggerIncidentCreated = "incident_created" // 自动调查：建事件时（后台分析；后台分析没做成时直接做的深度分析也记这个）
-	TriggerStateEscalated  = "state_escalated"  // 自动调查：事件升级时（同上）
-	// TriggerSeverityRaised 自动调查：严重度升档后第一次够到深度分析的自动门槛（开立时没到），只做深度分析、不另做摘要
-	TriggerSeverityRaised = "severity_raised"
-	TriggerManual         = "manual"          // 深度分析：用户点「深入调查」
-	TriggerAutoEscalation = "auto_escalation" // 深度分析：后台分析做完后按角色预算配置自动带出
-	TriggerAutoRegroup    = "auto_regroup"    // 深度分析：一组的代表有结论之后又有组员加入，自动重查一次（每组最多一次）
-)

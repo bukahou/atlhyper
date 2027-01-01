@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -35,7 +36,7 @@ func TestWritingLanguageFollowsSetting(t *testing.T) {
 		if src != nil {
 			e.SetWritingLanguage(src)
 		}
-		if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual, Note: "补充"}); err != nil {
+		if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual, Note: "补充"}); err != nil {
 			t.Fatal(err)
 		}
 		return svc.req

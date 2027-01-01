@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -26,11 +27,11 @@ func TestAutoInvestigation_CooldownNotRecorded(t *testing.T) {
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
 	e.recordCall("inc-cd") // 同一起的后台分析刚做完
-	if _, err := e.SummarizeBackground(ctx, "inc-cd", TriggerIncidentCreated); ai.ErrorCode(err) != ai.CodeCooldown {
+	if _, err := e.SummarizeBackground(ctx, "inc-cd", aiops.TriggerIncidentCreated); ai.ErrorCode(err) != ai.CodeCooldown {
 		t.Fatalf("冷却挡下的错误码应是 %s：%v（%s）", ai.CodeCooldown, err, ai.ErrorCode(err))
 	}
 
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 {
 		t.Fatalf("冷却时间内不调模型（调了 %d 次）", svc.callCount.Load())
 	}
@@ -69,7 +70,7 @@ func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-busy", Severity: "high", Trigger: TriggerIncidentCreated})
+		budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-busy", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 		close(done)
 	}()
 	time.Sleep(100 * time.Millisecond)
@@ -103,14 +104,14 @@ func TestBackgroundBusy_TimeoutNotRecorded(t *testing.T) {
 	waitCtx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()
 	startedAt := time.Now()
-	_, err := e.SummarizeBackground(waitCtx, "inc-full", TriggerIncidentCreated)
+	_, err := e.SummarizeBackground(waitCtx, "inc-full", aiops.TriggerIncidentCreated)
 	if ai.ErrorCode(err) != ai.CodeBackgroundBusy {
 		t.Fatalf("没等到空位的错误码应是 %s：%v（%s）", ai.CodeBackgroundBusy, err, ai.ErrorCode(err))
 	}
 	if svc.callCount.Load() != 0 {
 		t.Errorf("没等到空位不调模型（调了 %d 次）", svc.callCount.Load())
 	}
-	e.recordFailure("inc-full", failureOf("background", TriggerIncidentCreated, "", "", startedAt, err), err)
+	e.recordFailure("inc-full", failureOf("background", aiops.TriggerIncidentCreated, "", "", startedAt, err), err)
 	if n := len(failuresOf(t, db, "inc-full")); n != 0 {
 		t.Errorf("没等到空位的不记没查完（%d 条）", n)
 	}
@@ -138,7 +139,7 @@ func TestAutoInvestigation_CooldownStillLeadsToDeepAnalysis(t *testing.T) {
 			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
 			e.recordCall("inc-cd2") // 同一起的后台分析刚做完（例如人刚点过）
-			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd2", Severity: c.severity, Trigger: TriggerStateEscalated})
+			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd2", Severity: c.severity, Trigger: aiops.TriggerStateEscalated})
 			if svc.callCount.Load() != 0 {
 				t.Fatalf("冷却时间内不调后台模型（调了 %d 次）", svc.callCount.Load())
 			}

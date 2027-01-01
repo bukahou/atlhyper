@@ -55,7 +55,7 @@ func TestAutoDeepAnalysis_RunsWhenSummaryNotDone(t *testing.T) {
 			svc, _ := routedAI(t, db)
 			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
-			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: TriggerIncidentCreated})
+			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 			if _, ok := e.AnalysisStatus("inc-x"); !ok {
 				t.Fatal("摘要没做成时深度分析应照样自动发起")
 			}
@@ -70,7 +70,7 @@ func TestAutoDeepAnalysis_RunsWhenSummaryNotDone(t *testing.T) {
 				}
 			}
 			fs := analysisFailuresOf(t, db, "inc-x")
-			if len(fs) != 1 || fs[0].Trigger != TriggerIncidentCreated || !fs[0].Auto {
+			if len(fs) != 1 || fs[0].Trigger != aiops.TriggerIncidentCreated || !fs[0].Auto {
 				t.Fatalf("深度分析记成这次开立的自动调查：%+v", fs)
 			}
 		})
@@ -101,7 +101,7 @@ func TestAutoDeepAnalysis_RunsWhenSummaryFails(t *testing.T) {
 	bt := budgetTrigger(e, db)
 	svc.wait = bt.waitSummaries // 摘要与深度分析并行：这里让摘要先确定没做成，深度分析再落库
 
-	bt.processSync(triggerEvent{IncidentID: "inc-err", Severity: "high", Trigger: TriggerStateEscalated})
+	bt.processSync(triggerEvent{IncidentID: "inc-err", Severity: "high", Trigger: aiops.TriggerStateEscalated})
 	if _, ok := e.AnalysisStatus("inc-err"); !ok {
 		t.Fatal("摘要出错时深度分析应照样自动发起")
 	}
@@ -109,9 +109,9 @@ func TestAutoDeepAnalysis_RunsWhenSummaryFails(t *testing.T) {
 	var bg, an int
 	for _, f := range failuresOf(t, db, "inc-err") {
 		switch {
-		case f.Role == aiops.InvestigationRoleBackground && f.Trigger == TriggerStateEscalated:
+		case f.Role == aiops.InvestigationRoleBackground && f.Trigger == aiops.TriggerStateEscalated:
 			bg++
-		case f.Role == aiops.InvestigationRoleAnalysis && f.Trigger == TriggerStateEscalated:
+		case f.Role == aiops.InvestigationRoleAnalysis && f.Trigger == aiops.TriggerStateEscalated:
 			an++
 		}
 	}
@@ -141,7 +141,7 @@ func TestAutoDeepAnalysis_SummaryNotDoneStillFollowsAnalysisRules(t *testing.T) 
 			svc, _ := routedAI(t, db)
 			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
-			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: TriggerIncidentCreated})
+			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 			if _, ok := e.AnalysisStatus("inc-y"); ok {
 				t.Fatal("深度分析自己的规则不让，不应发起")
 			}
@@ -164,7 +164,7 @@ func TestAutoDeepAnalysis_BothBudgetsExhausted(t *testing.T) {
 	svc, _ := routedAI(t, db)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-z", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-z", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if _, ok := e.AnalysisStatus("inc-z"); ok {
 		t.Fatal("深度分析额度也用完，不应发起")
 	}
@@ -190,7 +190,7 @@ func TestAutoDeepAnalysis_SummaryDoneUnchanged(t *testing.T) {
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	bt := budgetTrigger(e, db)
 
-	evt := triggerEvent{IncidentID: "inc-ok", Severity: "high", Trigger: TriggerIncidentCreated}
+	evt := triggerEvent{IncidentID: "inc-ok", Severity: "high", Trigger: aiops.TriggerIncidentCreated}
 	bt.processSync(evt)
 	waitAnalysisDone(t, e, "inc-ok")
 	bt.processSync(evt) // 5 分钟内同一起再提交：去重
@@ -204,7 +204,7 @@ func TestAutoDeepAnalysis_SummaryDoneUnchanged(t *testing.T) {
 		t.Errorf("一次自动调查（%d 次）", n)
 	}
 	fs := analysisFailuresOf(t, db, "inc-ok")
-	if len(fs) != 1 || fs[0].Trigger != TriggerAutoEscalation {
+	if len(fs) != 1 || fs[0].Trigger != aiops.TriggerAutoEscalation {
 		t.Fatalf("摘要做完后带出的深度分析照旧记成 auto_escalation、只一次：%+v", fs)
 	}
 }
@@ -213,11 +213,11 @@ func TestAutoDeepAnalysis_SummaryDoneUnchanged(t *testing.T) {
 func TestAutoRunsOf_CountsDeepAnalysisWithoutSummary(t *testing.T) {
 	now := time.Now()
 	reports := []*database.AIReport{
-		{Role: "background", Trigger: TriggerIncidentCreated, CreatedAt: now.Add(-3 * time.Hour)},
-		{Role: "analysis", Trigger: TriggerAutoEscalation, CreatedAt: now.Add(-3*time.Hour + time.Minute)},
-		{Role: "analysis", Trigger: TriggerStateEscalated, CreatedAt: now.Add(-time.Hour), IncidentSeverity: "critical", IncidentMembers: 3},
-		{Role: "analysis", Trigger: TriggerManual, CreatedAt: now.Add(-30 * time.Minute)},
-		{Role: "analysis", Trigger: TriggerAutoRegroup, CreatedAt: now.Add(-20 * time.Minute)},
+		{Role: "background", Trigger: aiops.TriggerIncidentCreated, CreatedAt: now.Add(-3 * time.Hour)},
+		{Role: "analysis", Trigger: aiops.TriggerAutoEscalation, CreatedAt: now.Add(-3*time.Hour + time.Minute)},
+		{Role: "analysis", Trigger: aiops.TriggerStateEscalated, CreatedAt: now.Add(-time.Hour), IncidentSeverity: "critical", IncidentMembers: 3},
+		{Role: "analysis", Trigger: aiops.TriggerManual, CreatedAt: now.Add(-30 * time.Minute)},
+		{Role: "analysis", Trigger: aiops.TriggerAutoRegroup, CreatedAt: now.Add(-20 * time.Minute)},
 	}
 	runs := autoRunsOf(reports)
 	if len(runs) != 2 {
@@ -235,14 +235,14 @@ func TestAutoDeepAnalysis_RecurrenceGateCountsDeepOnlyRun(t *testing.T) {
 	createBudgetIncident(t, db, "inc-r")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
-	if err := db.AIReport.Create(ctx, &database.AIReport{IncidentID: "inc-r", ClusterID: "cluster-1", Role: "analysis", Trigger: TriggerIncidentCreated,
+	if err := db.AIReport.Create(ctx, &database.AIReport{IncidentID: "inc-r", ClusterID: "cluster-1", Role: "analysis", Trigger: aiops.TriggerIncidentCreated,
 		IncidentSeverity: "high", CreatedAt: time.Now().Add(-10 * time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
 	svc, _ := routedAI(t, db)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-r", Severity: "high", Trigger: TriggerStateEscalated, Recurrence: 1})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-r", Severity: "high", Trigger: aiops.TriggerStateEscalated, Recurrence: 1})
 	if _, ok := e.AnalysisStatus("inc-r"); ok {
 		t.Fatal("刚自动调查过（深度分析），复发后不重跑")
 	}

@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/resolve/actions"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 )
@@ -45,7 +46,7 @@ func TestRunAnalysis_CodeFindingsSavedWithReport(t *testing.T) {
 	reports := &captureReportRepo{}
 	svc := &codeScriptedAI{mockAIService: newMockAIService(`{}`)}
 	e := NewEnricher(repo, reports, svc)
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(svc.parts, ",") != report.CodeFindingsToolName {
@@ -75,7 +76,7 @@ func TestRunAnalysis_ReportChecksTargetsWithPlanModule(t *testing.T) {
 	sink := &checkingSink{snap: snap}
 	e := NewEnricher(repo, &captureReportRepo{}, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
 	e.SetPlanSink(sink)
-	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual})
+	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual})
 	if !errors.Is(err, toolkit.ErrInvalidParams) || !strings.Contains(err.Error(), "web") {
 		t.Fatalf("容器 web 不在对象里，报告要被退回：%v", err)
 	}
@@ -166,7 +167,7 @@ func TestRunAnalysis_WireOrderedChangeReachesPlans(t *testing.T) {
 	sink := &proposalSink{}
 	e := NewEnricher(repo, reports, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
 	e.SetPlanSink(sink)
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
 	if len(sink.got) != 1 || sink.got[0].Change == nil {

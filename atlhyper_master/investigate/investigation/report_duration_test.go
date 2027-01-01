@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -55,7 +56,7 @@ func TestReports_RecordLLMDuration(t *testing.T) {
 	if _, err := e.SummarizeBackground(context.Background(), "inc-test-001", "manual"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
 	if len(reports.saved) != 2 {
@@ -72,7 +73,7 @@ func TestReports_RecordLLMDuration(t *testing.T) {
 
 // 自动触发的深度分析曾被标成「手动触发」（TriggerAnalysis 写死了 "manual"）
 func TestTriggerAnalysis_RecordsTriggerSource(t *testing.T) {
-	for _, trigger := range []string{TriggerManual, TriggerAutoEscalation} {
+	for _, trigger := range []string{aiops.TriggerManual, aiops.TriggerAutoEscalation} {
 		repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
 		reports := &captureReportRepo{}
 		e := NewEnricher(repo, reports, &durationAIService{newMockAIService(`{}`)})

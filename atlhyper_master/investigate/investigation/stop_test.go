@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -14,7 +15,7 @@ func TestBackgroundTrigger_SubmitAfterStopRejected(t *testing.T) {
 	bt := &backgroundTrigger{queue: make(chan triggerEvent, 1)}
 	bt.Stop()
 	bt.Stop() // 重复停止不出错
-	err := bt.Submit(triggerEvent{IncidentID: "inc-1", Severity: "high", Trigger: TriggerIncidentCreated})
+	err := bt.Submit(triggerEvent{IncidentID: "inc-1", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := len(bt.queue); n != 0 || !errors.Is(err, errTriggerStopped) {
 		t.Fatalf("停止后不应再入队：队列里有 %d 个，%v", n, err)
 	}
@@ -23,7 +24,7 @@ func TestBackgroundTrigger_SubmitAfterStopRejected(t *testing.T) {
 // 对照：没停止时照常入队
 func TestBackgroundTrigger_SubmitWhileRunningAccepted(t *testing.T) {
 	bt := &backgroundTrigger{queue: make(chan triggerEvent, 1)}
-	if err := bt.Submit(triggerEvent{IncidentID: "inc-1", Severity: "high", Trigger: TriggerIncidentCreated}); err != nil || len(bt.queue) != 1 {
+	if err := bt.Submit(triggerEvent{IncidentID: "inc-1", Severity: "high", Trigger: aiops.TriggerIncidentCreated}); err != nil || len(bt.queue) != 1 {
 		t.Fatalf("运行中照常入队：队列里有 %d 个，%v", len(bt.queue), err)
 	}
 }
@@ -61,7 +62,7 @@ func TestBackgroundTrigger_StopCancelsInFlightBudgetRead(t *testing.T) {
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(throttleSummary))
 	bt := newBackgroundTrigger(e, budgets, time.UTC)
 
-	bt.Submit(triggerEvent{IncidentID: "inc-s", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.Submit(triggerEvent{IncidentID: "inc-s", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	select {
 	case <-budgets.entered:
 	case <-time.After(5 * time.Second):

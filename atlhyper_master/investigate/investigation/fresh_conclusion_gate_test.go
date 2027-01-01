@@ -46,7 +46,7 @@ func freshFixture(t *testing.T, id string) (*dedupFixture, *fakeChanges) {
 	f.e.SetChanges(ch)
 	f.addMember("shop/pod/checkout-1")
 	f.addSignal("shop/pod/checkout-1", "restart_count", f.now())
-	f.fire(0, TriggerIncidentCreated, "high")
+	f.fire(0, aiops.TriggerIncidentCreated, "high")
 	if n := f.svc.analyses.Load(); n != 1 {
 		t.Fatalf("开立那次应查（深度分析 %d 次）", n)
 	}
@@ -60,7 +60,7 @@ func (f *dedupFixture) now() time.Time { return time.Now().UTC() }
 func (f *dedupFixture) escalate(after time.Duration, sev string) {
 	f.t.Helper()
 	f.clock = f.now().Add(after)
-	f.bt.processSync(triggerEvent{IncidentID: f.id, Severity: sev, Trigger: TriggerStateEscalated})
+	f.bt.processSync(triggerEvent{IncidentID: f.id, Severity: sev, Trigger: aiops.TriggerStateEscalated})
 	if _, ok := f.e.AnalysisStatus(f.id); ok {
 		waitAnalysisDone(f.t, f.e, f.id)
 	}
@@ -112,14 +112,14 @@ func TestFreshConclusion_EscalationReusesConclusion(t *testing.T) {
 	}
 	reports, _ := f.db.AIReport.ListByIncident(context.Background(), f.id)
 	s := skips[0]
-	if !s.LastAt.Equal(reports[0].CreatedAt.UTC().Truncate(time.Second)) || s.ConfidencePct != 80 || s.Trigger != TriggerStateEscalated {
+	if !s.LastAt.Equal(reports[0].CreatedAt.UTC().Truncate(time.Second)) || s.ConfidencePct != 80 || s.Trigger != aiops.TriggerStateEscalated {
 		t.Errorf("沿用的依据：%+v（报告在 %s）", s, reports[0].CreatedAt)
 	}
 	if len(ch.asked) == 0 || slices.Contains(ch.asked[0].Kinds, record.KindCronJobStarted) || slices.Contains(ch.asked[0].Kinds, record.KindJobFinished) {
 		t.Errorf("要查过变更，定时任务照常跑不算变更：%+v", ch.asked)
 	}
 	// 人点的不受影响
-	if !f.e.TriggerAnalysis(AnalysisRequest{IncidentID: f.id, Trigger: TriggerManual, RequestedBy: "alice"}) {
+	if !f.e.TriggerAnalysis(AnalysisRequest{IncidentID: f.id, Trigger: aiops.TriggerManual, RequestedBy: "alice"}) {
 		t.Fatal("人点的照常开始")
 	}
 	waitAnalysisDone(t, f.e, f.id)
@@ -287,7 +287,7 @@ func TestFreshConclusion_Limits(t *testing.T) {
 // 组员加入后的重查是因为有了新的受影响对象（在别的几起里）：不受这条限制
 func TestFreshConclusion_RegroupNotAffected(t *testing.T) {
 	f, _ := freshFixture(t, "inc-f4")
-	if !f.bt.maybeTriggerAnalysisAs(triggerEvent{IncidentID: f.id, Severity: "high"}, TriggerAutoRegroup) {
+	if !f.bt.maybeTriggerAnalysisAs(triggerEvent{IncidentID: f.id, Severity: "high"}, aiops.TriggerAutoRegroup) {
 		t.Error("组员加入后的重查照常")
 	}
 	waitAnalysisDone(t, f.e, f.id)
@@ -295,7 +295,7 @@ func TestFreshConclusion_RegroupNotAffected(t *testing.T) {
 
 // 给模型的时间线写清沿用了哪一份、依据是什么
 func TestTimelineText_FreshConclusion(t *testing.T) {
-	detail, _ := json.Marshal(aiops.InvestigationSkip{Reason: aiops.InvestigationSkipFreshConclusion, Trigger: TriggerStateEscalated,
+	detail, _ := json.Marshal(aiops.InvestigationSkip{Reason: aiops.InvestigationSkipFreshConclusion, Trigger: aiops.TriggerStateEscalated,
 		LastAt: time.Date(2026, 12, 14, 3, 2, 0, 0, time.UTC), ConfidencePct: 90})
 	got := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationSkipped, Detail: string(detail)})
 	for _, want := range []string{"升级", "沿用", "2026-12-14T03:02:00Z", "90%", "没有新的"} {

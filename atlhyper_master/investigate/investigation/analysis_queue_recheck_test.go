@@ -61,10 +61,10 @@ func newQueueFixture(t *testing.T) *queueFixture {
 	e.SetIncidentDetails(f.details)
 	e.SetAutoModelGate(f.gate)
 	t.Cleanup(e.Stop)
-	f.bt.processSync(triggerEvent{IncidentID: "inc-first", Severity: "high", Trigger: TriggerIncidentCreated})
+	f.bt.processSync(triggerEvent{IncidentID: "inc-first", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	eventually(t, "第一起在查", func() bool { return svc.now.Load() == 1 })
 	f.bt.analysisHold = time.Second // 开立已过一分钟：到点，马上判
-	f.bt.processSync(triggerEvent{IncidentID: f.id, Severity: "high", Trigger: TriggerIncidentCreated})
+	f.bt.processSync(triggerEvent{IncidentID: f.id, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if job, _ := e.AnalysisStatus(f.id); job.QueuedBehind != 1 {
 		t.Fatalf("第二起应在排队：%+v", job)
 	}
@@ -153,7 +153,7 @@ func TestQueuedInvestigation_RecheckedWhenItsTurnComes(t *testing.T) {
 func TestQueuedInvestigation_ManualWinsOverRefusal(t *testing.T) {
 	f := newQueueFixture(t)
 	f.gate.watchOnly.Store(true)
-	if !f.e.TriggerAnalysis(AnalysisRequest{IncidentID: f.id, Trigger: TriggerManual, RequestedBy: "alice"}) {
+	if !f.e.TriggerAnalysis(AnalysisRequest{IncidentID: f.id, Trigger: aiops.TriggerManual, RequestedBy: "alice"}) {
 		t.Fatal("排队时人点了应马上开始")
 	}
 	f.svc.release <- struct{}{}

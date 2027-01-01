@@ -29,7 +29,7 @@ type autoRun struct {
 func autoRunsOf(reports []*database.AIReport) []autoRun {
 	var out []autoRun
 	for _, r := range reports {
-		if r.Trigger != TriggerIncidentCreated && r.Trigger != TriggerStateEscalated && r.Trigger != TriggerSeverityRaised {
+		if r.Trigger != aiops.TriggerIncidentCreated && r.Trigger != aiops.TriggerStateEscalated && r.Trigger != aiops.TriggerSeverityRaised {
 			continue
 		}
 		out = append(out, autoRun{at: r.CreatedAt, severity: r.IncidentSeverity, members: r.IncidentMembers})

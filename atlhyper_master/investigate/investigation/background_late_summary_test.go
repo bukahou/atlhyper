@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -21,7 +22,7 @@ func TestAutoDeepAnalysis_SummaryFailsAfterAnalysisSaved(t *testing.T) {
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	bt := budgetTrigger(e, db)
 
-	bt.process(triggerEvent{IncidentID: "inc-late", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.process(triggerEvent{IncidentID: "inc-late", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	select {
 	case <-svc.entered:
 	case <-time.After(5 * time.Second):
@@ -29,7 +30,7 @@ func TestAutoDeepAnalysis_SummaryFailsAfterAnalysisSaved(t *testing.T) {
 	}
 	waitAnalysisDone(t, e, "inc-late")
 	reports := reportsOf(t, db, "inc-late")
-	if len(reports) != 1 || reports[0].Role != "analysis" || reports[0].Trigger != TriggerAutoEscalation {
+	if len(reports) != 1 || reports[0].Role != "analysis" || reports[0].Trigger != aiops.TriggerAutoEscalation {
 		t.Fatalf("摘要还没结果时深度分析记成 auto_escalation：%+v", reports)
 	}
 
@@ -39,7 +40,7 @@ func TestAutoDeepAnalysis_SummaryFailsAfterAnalysisSaved(t *testing.T) {
 	if len(reports) != 1 || reports[0].Role != "analysis" {
 		t.Fatalf("只有深度分析那一份：%+v", reports)
 	}
-	if reports[0].Trigger != TriggerIncidentCreated {
+	if reports[0].Trigger != aiops.TriggerIncidentCreated {
 		t.Errorf("摘要失败后深度分析改记成这次开立的触发：%q", reports[0].Trigger)
 	}
 	if n := len(autoRunsOf(reports)); n != 1 {
@@ -57,7 +58,7 @@ func TestAutoDeepAnalysis_SummarySucceedsAfterAnalysisSaved(t *testing.T) {
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	bt := budgetTrigger(e, db)
 
-	bt.process(triggerEvent{IncidentID: "inc-ok", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.process(triggerEvent{IncidentID: "inc-ok", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	<-svc.entered
 	waitAnalysisDone(t, e, "inc-ok")
 	close(svc.release)
@@ -68,7 +69,7 @@ func TestAutoDeepAnalysis_SummarySucceedsAfterAnalysisSaved(t *testing.T) {
 	for _, r := range reports {
 		roles[r.Role] = r.Trigger
 	}
-	if len(reports) != 2 || roles["analysis"] != TriggerAutoEscalation || roles["background"] != TriggerIncidentCreated {
+	if len(reports) != 2 || roles["analysis"] != aiops.TriggerAutoEscalation || roles["background"] != aiops.TriggerIncidentCreated {
 		t.Fatalf("摘要与深度分析各一行：%v", roles)
 	}
 	if n := len(autoRunsOf(reports)); n != 1 {

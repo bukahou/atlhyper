@@ -60,12 +60,12 @@ type backgroundTrigger struct {
 type triggerEvent struct {
 	IncidentID string
 	Severity   string
-	Trigger    string // TriggerIncidentCreated / TriggerStateEscalated
+	Trigger    string // aiops.TriggerIncidentCreated / aiops.TriggerStateEscalated
 	// Recurrence 这起事件复发过几次（大于 0 时按 recurrence_gate 节流）
 	Recurrence int
-	// FromSeverity TriggerSeverityRaised：升档之前的那一档（判断是不是第一次够到深度分析的门槛）
+	// FromSeverity aiops.TriggerSeverityRaised：升档之前的那一档（判断是不是第一次够到深度分析的门槛）
 	FromSeverity string
-	// WeakOpening TriggerIncidentCreated：开立时只有一个弱信号撑着（aiops.IncidentTransition.WeakOpening），这次不自动调查
+	// WeakOpening aiops.TriggerIncidentCreated：开立时只有一个弱信号撑着（aiops.IncidentTransition.WeakOpening），这次不自动调查
 	WeakOpening bool
 	// Expected 开立时是计划内的中断：不自动调查
 	Expected bool
@@ -188,7 +188,7 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		return
 	}
 	// 严重度升档：只有开立时没到、这一次第一次够到深度分析的自动门槛才算一次触发（不是的不留痕：本来就不该查）
-	if evt.Trigger == TriggerSeverityRaised && !bt.firstReachesAnalysis(evt) {
+	if evt.Trigger == aiops.TriggerSeverityRaised && !bt.firstReachesAnalysis(evt) {
 		return
 	}
 
@@ -196,7 +196,7 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	wait, grouped := bt.enricher.coGroupGate(evt)
 	if wait > 0 {
 		log.Info("自动调查先等：同一时刻同一条检测开的事件可能归成一组", "incident", evt.IncidentID, "wait", wait.String())
-		if evt.Trigger == TriggerStateEscalated {
+		if evt.Trigger == aiops.TriggerStateEscalated {
 			wait += time.Millisecond // 开了马上就升级的，两个等到同一个时刻：开立的先走，查的是哪一种触发不看运气
 		}
 		time.AfterFunc(wait, func() { _ = bt.Submit(evt) }) // 到点时已停止的不再入队（Submit 留痕）
@@ -250,9 +250,9 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	// 真的去调了模型（摘要排上了，或深度分析开始了）才占这种触发的去重窗口
 	// 严重度升档的触发只补深度分析（摘要在开立 / 升级时已按后台分析的门槛做过或挡过）
 	// 深度分析从开立起先等一小段（analysis_hold.go）：排到点的，到点带出时才占去重窗口
-	if evt.Trigger != TriggerSeverityRaised && bt.summaryAllowed(evt) {
+	if evt.Trigger != aiops.TriggerSeverityRaised && bt.summaryAllowed(evt) {
 		run, queued := bt.enqueueSummary(evt)
-		started := bt.autoAnalysis(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: TriggerAutoEscalation, alongside: run}, !queued)
+		started := bt.autoAnalysis(evt, AnalysisRequest{IncidentID: evt.IncidentID, Trigger: aiops.TriggerAutoEscalation, alongside: run}, !queued)
 		if queued || started {
 			bt.markRan(evt, now)
 		}

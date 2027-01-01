@@ -34,8 +34,8 @@ func TestBackgroundTrigger_GroupedMemberSkipped(t *testing.T) {
 	e.SetCoGroups(fixedHolds{"inc-b": {GroupID: "inc-a"}})
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
-	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
-	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerStateEscalated})
+	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: aiops.TriggerStateEscalated})
 	if svc.callCount.Load() != 0 {
 		t.Fatalf("组里不是代表的不自动调查（调了 %d 次）", svc.callCount.Load())
 	}
@@ -63,16 +63,16 @@ func TestBackgroundTrigger_RepresentativeCappedNobodyInvestigated(t *testing.T) 
 	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: rep, entities: makeTestEntities(), timeline: makeTestTimeline(),
 		byEntity: []*database.AIOpsIncident{rep, old("inc-x"), old("inc-y")}}}
 	reports := &reportsByIncident{runs: map[string][]*database.AIReport{
-		"inc-x": {autoReport("inc-x", TriggerIncidentCreated, now.Add(-5*time.Hour)), autoReport("inc-x", TriggerStateEscalated, now.Add(-4*time.Hour))},
-		"inc-y": {autoReport("inc-y", TriggerIncidentCreated, now.Add(-3*time.Hour))},
+		"inc-x": {autoReport("inc-x", aiops.TriggerIncidentCreated, now.Add(-5*time.Hour)), autoReport("inc-x", aiops.TriggerStateEscalated, now.Add(-4*time.Hour))},
+		"inc-y": {autoReport("inc-y", aiops.TriggerIncidentCreated, now.Add(-3*time.Hour))},
 	}}
 	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, reports, svc)
 	e.SetCoGroups(fixedHolds{"inc-a": {GroupID: "inc-a", Representative: true}, "inc-b": {GroupID: "inc-a"}})
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
-	bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "high", Trigger: TriggerIncidentCreated})
-	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 {
 		t.Fatalf("代表被上限挡住，组里其余的也不查（调了 %d 次）", svc.callCount.Load())
 	}
@@ -96,7 +96,7 @@ func TestBackgroundTrigger_HoldResubmits(t *testing.T) {
 	e.SetCoGroups(fixedHolds{"inc-a": {Until: now.Add(50 * time.Millisecond), GroupID: "inc-a", Representative: true}})
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}, queue: make(chan triggerEvent, 4)}
 
-	bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 || len(bt.seen) != 0 {
 		t.Fatalf("还在等：不查、不记已触发（调了 %d 次）", svc.callCount.Load())
 	}

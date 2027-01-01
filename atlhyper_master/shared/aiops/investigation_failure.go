@@ -19,6 +19,17 @@ const (
 	InvestigationRoleBackground = "background" // 后台分析：自动调查的第一步
 )
 
+// 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）
+const (
+	TriggerIncidentCreated = "incident_created" // 自动调查：建事件时（后台分析；后台分析没做成时直接做的深度分析也记这个）
+	TriggerStateEscalated  = "state_escalated"  // 自动调查：事件升级时（同上）
+	// TriggerSeverityRaised 自动调查：严重度升档后第一次够到深度分析的自动门槛（开立时没到），只做深度分析、不另做摘要
+	TriggerSeverityRaised = "severity_raised"
+	TriggerManual         = "manual"          // 深度分析：用户点「深入调查」
+	TriggerAutoEscalation = "auto_escalation" // 深度分析：后台分析做完后按角色预算配置自动带出
+	TriggerAutoRegroup    = "auto_regroup"    // 深度分析：一组的代表有结论之后又有组员加入，自动重查一次（每组最多一次）
+)
+
 // InvestigationFailure 没查完的那一次：哪一步、怎么发起的、原因（ai 的错误分类）、什么时候开始的、交的报告被退回的情况
 type InvestigationFailure struct {
 	Role    string `json:"role"`    // InvestigationRole*

@@ -111,7 +111,7 @@ func backgroundReportsOf(t *testing.T, db *database.DB, id string) int {
 // 开立 30 秒就回落的：摘要照常马上做；深度分析排到开立后 2 分钟，到点风险已回落、累计异常 30 秒 ⇒ 不做，时间线记一条（码与参数）
 func TestAnalysisHold_QuickRecoverySkipsDeepAnalysis(t *testing.T) {
 	h := newHoldHarness(t, "inc-q")
-	h.bt.processSync(triggerEvent{IncidentID: "inc-q", Severity: "critical", Trigger: TriggerIncidentCreated, At: holdOpened})
+	h.bt.processSync(triggerEvent{IncidentID: "inc-q", Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
 	if _, ok := h.e.AnalysisStatus("inc-q"); ok {
 		t.Fatal("开立时不马上做深度分析")
 	}
@@ -144,7 +144,7 @@ func TestAnalysisHold_StillActiveRunsDeepAnalysis(t *testing.T) {
 	for name, d := range cases {
 		t.Run(name, func(t *testing.T) {
 			h := newHoldHarness(t, "inc-a")
-			h.bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "critical", Trigger: TriggerIncidentCreated, At: holdOpened})
+			h.bt.processSync(triggerEvent{IncidentID: "inc-a", Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
 			h.details["inc-a"] = d
 			h.fireDue(t)
 			if _, ok := h.e.AnalysisStatus("inc-a"); !ok {
@@ -161,8 +161,8 @@ func TestAnalysisHold_StillActiveRunsDeepAnalysis(t *testing.T) {
 // 对照：等的期间人点深度分析，马上开始（不等、不看很快自己恢复）
 func TestAnalysisHold_ManualNotHeld(t *testing.T) {
 	h := newHoldHarness(t, "inc-m")
-	h.bt.processSync(triggerEvent{IncidentID: "inc-m", Severity: "critical", Trigger: TriggerIncidentCreated, At: holdOpened})
-	if !h.e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-m", Trigger: TriggerManual, RequestedBy: "ops-a"}) {
+	h.bt.processSync(triggerEvent{IncidentID: "inc-m", Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
+	if !h.e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-m", Trigger: aiops.TriggerManual, RequestedBy: "ops-a"}) {
 		t.Fatal("人点的马上开始")
 	}
 	if _, ok := h.e.AnalysisStatus("inc-m"); !ok {
@@ -181,7 +181,7 @@ func TestAnalysisHold_PastDueJudgedAtOnce(t *testing.T) {
 	h := newHoldHarness(t, "inc-p")
 	h.clock = holdOpened.Add(3 * time.Minute)
 	h.details["inc-p"] = holdDetail("inc-p", true, 30)
-	h.bt.processSync(triggerEvent{IncidentID: "inc-p", Severity: "critical", Trigger: TriggerStateEscalated})
+	h.bt.processSync(triggerEvent{IncidentID: "inc-p", Severity: "critical", Trigger: aiops.TriggerStateEscalated})
 	if len(h.due) != 0 {
 		t.Fatal("过了点不再排")
 	}
@@ -191,7 +191,7 @@ func TestAnalysisHold_PastDueJudgedAtOnce(t *testing.T) {
 	h2 := newHoldHarness(t, "inc-p2")
 	h2.clock = holdOpened.Add(10 * time.Minute)
 	h2.details["inc-p2"] = holdDetail("inc-p2", false, 600)
-	h2.bt.processSync(triggerEvent{IncidentID: "inc-p2", Severity: "critical", Trigger: TriggerStateEscalated})
+	h2.bt.processSync(triggerEvent{IncidentID: "inc-p2", Severity: "critical", Trigger: aiops.TriggerStateEscalated})
 	if _, ok := h2.e.AnalysisStatus("inc-p2"); !ok {
 		t.Fatal("还在出问题的马上做")
 	}
@@ -201,9 +201,9 @@ func TestAnalysisHold_PastDueJudgedAtOnce(t *testing.T) {
 // 同一起事件排着一次时，又来的触发（升级）不另排：到点只判一次
 func TestAnalysisHold_OnePendingPerIncident(t *testing.T) {
 	h := newHoldHarness(t, "inc-o")
-	h.bt.processSync(triggerEvent{IncidentID: "inc-o", Severity: "high", Trigger: TriggerIncidentCreated, At: holdOpened})
+	h.bt.processSync(triggerEvent{IncidentID: "inc-o", Severity: "high", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
 	h.clock = holdOpened.Add(40 * time.Second)
-	h.bt.processSync(triggerEvent{IncidentID: "inc-o", Severity: "critical", Trigger: TriggerSeverityRaised, FromSeverity: "medium", At: h.clock})
+	h.bt.processSync(triggerEvent{IncidentID: "inc-o", Severity: "critical", Trigger: aiops.TriggerSeverityRaised, FromSeverity: "medium", At: h.clock})
 	if len(h.due) != 1 {
 		t.Fatalf("只排一次：%d", len(h.due))
 	}
@@ -231,10 +231,10 @@ func TestAnalysisHold_ResumedAfterRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	report("inc-r", ai.RoleBackground, TriggerIncidentCreated)
-	report("inc-done", ai.RoleBackground, TriggerIncidentCreated)
-	report("inc-done", ai.RoleAnalysis, TriggerAutoEscalation)
-	report("inc-noted", ai.RoleBackground, TriggerIncidentCreated)
+	report("inc-r", ai.RoleBackground, aiops.TriggerIncidentCreated)
+	report("inc-done", ai.RoleBackground, aiops.TriggerIncidentCreated)
+	report("inc-done", ai.RoleAnalysis, aiops.TriggerAutoEscalation)
+	report("inc-noted", ai.RoleBackground, aiops.TriggerIncidentCreated)
 	h.e.recordSkip(ctx, "inc-noted", holdOpened.Add(2*time.Minute), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipQuickRecovery})
 
 	h.clock = holdOpened.Add(50 * time.Second) // 开立后 50 秒重启

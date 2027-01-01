@@ -62,7 +62,7 @@ func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
 			grouped++
 			continue
 		}
-		if e.bgTrigger.Submit(triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, NewVersionDown: newVersionDown(inc), Recurrence: inc.Recurrence}) != nil {
+		if e.bgTrigger.Submit(triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: aiops.TriggerIncidentCreated, NewVersionDown: newVersionDown(inc), Recurrence: inc.Recurrence}) != nil {
 			continue // 已停止或队列满（Submit 留痕）
 		}
 		resumed++
@@ -130,8 +130,8 @@ func (e *Enricher) resumeDueAnalyses(ctx context.Context, rows []*database.AIOps
 		if !pending {
 			continue
 		}
-		evt := triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, NewVersionDown: newVersionDown(inc), Recurrence: inc.Recurrence, At: inc.CreatedAt}
-		evt.due = &dueAnalysis{req: AnalysisRequest{IncidentID: inc.ID, Trigger: TriggerAutoEscalation}, opened: inc.CreatedAt}
+		evt := triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: aiops.TriggerIncidentCreated, NewVersionDown: newVersionDown(inc), Recurrence: inc.Recurrence, At: inc.CreatedAt}
+		evt.due = &dueAnalysis{req: AnalysisRequest{IncidentID: inc.ID, Trigger: aiops.TriggerAutoEscalation}, opened: inc.CreatedAt}
 		wait := inc.CreatedAt.Add(e.bgTrigger.analysisHold).Sub(e.bgTrigger.clockNow())
 		if !e.bgTrigger.addPendingDue(inc.ID) {
 			continue
@@ -158,11 +158,11 @@ func (e *Enricher) dueAnalysisLost(ctx context.Context, incidentID string) (bool
 	}
 	summarized := false
 	for _, r := range reports {
-		auto := r.Trigger == TriggerIncidentCreated || r.Trigger == TriggerStateEscalated || r.Trigger == TriggerAutoEscalation || r.Trigger == TriggerSeverityRaised
+		auto := r.Trigger == aiops.TriggerIncidentCreated || r.Trigger == aiops.TriggerStateEscalated || r.Trigger == aiops.TriggerAutoEscalation || r.Trigger == aiops.TriggerSeverityRaised
 		switch {
 		case r.Role == ai.RoleAnalysis && auto:
 			return false, nil
-		case r.Role == ai.RoleBackground && (r.Trigger == TriggerIncidentCreated || r.Trigger == TriggerStateEscalated):
+		case r.Role == ai.RoleBackground && (r.Trigger == aiops.TriggerIncidentCreated || r.Trigger == aiops.TriggerStateEscalated):
 			summarized = true
 		}
 	}

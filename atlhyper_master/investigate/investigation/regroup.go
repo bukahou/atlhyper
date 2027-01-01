@@ -56,7 +56,7 @@ func (e *Enricher) regroupFailedBefore(ctx context.Context, groupID string) bool
 		return false
 	}
 	for _, f := range failures {
-		if f.Trigger == TriggerAutoRegroup {
+		if f.Trigger == aiops.TriggerAutoRegroup {
 			return true
 		}
 	}
@@ -89,7 +89,7 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 			continue
 		}
 		concluded = true
-		if r.Trigger == TriggerAutoRegroup {
+		if r.Trigger == aiops.TriggerAutoRegroup {
 			return // 这一组已自动重查过
 		}
 	}
@@ -117,7 +117,7 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 	if e.skipTestTool(ctx, groupID) {
 		return
 	}
-	if e.bgTrigger.maybeTriggerAnalysisAs(triggerEvent{IncidentID: groupID, Severity: sev}, TriggerAutoRegroup) {
+	if e.bgTrigger.maybeTriggerAnalysisAs(triggerEvent{IncidentID: groupID, Severity: sev}, aiops.TriggerAutoRegroup) {
 		log.Info("组员加入：代表自动重查一次", "group", groupID)
 	}
 }

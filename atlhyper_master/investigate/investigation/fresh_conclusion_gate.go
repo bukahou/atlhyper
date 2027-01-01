@@ -7,7 +7,7 @@
 //
 // 一切自动的深度分析（开立、升级、严重度升档、先等一小段到点的、复发后的）都过 maybeTriggerAnalysisReq，这条与去重、复发限次、
 // 很快自己恢复在那里按先后判；间隔沿用复发重查的那一个（model.AutoReinvestigateAfterSeconds）。没有查成的不留报告，照常再查。
-// 人点的不经这里，组员加入后的重查（TriggerAutoRegroup）就是因为有了新的受影响对象，也不受它限制
+// 人点的不经这里，组员加入后的重查（aiops.TriggerAutoRegroup）就是因为有了新的受影响对象，也不受它限制
 package investigation
 
 import (
@@ -131,7 +131,7 @@ func (bt *backgroundTrigger) concludedAlready(evt triggerEvent) bool {
 // reuseConclusion 这次自动深度分析沿用上一份结论、不再做：时间线记一条（同一起、同一种触发只记一条）并在日志里写上一份用了多少 token。
 // 读不到（库、变更）时说不清有没有新证据，照常查
 func (bt *backgroundTrigger) reuseConclusion(evt triggerEvent, trigger string) bool {
-	return trigger != TriggerAutoRegroup && bt.reuse(evt, func(conclusionState) bool { return true })
+	return trigger != aiops.TriggerAutoRegroup && bt.reuse(evt, func(conclusionState) bool { return true })
 }
 
 func (bt *backgroundTrigger) reuse(evt triggerEvent, applies func(conclusionState) bool) bool {

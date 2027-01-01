@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -74,7 +75,7 @@ func slotsSetup(t *testing.T, limit int) (*Enricher, *gatedAI) {
 }
 
 func autoRequest(id string) AnalysisRequest {
-	return AnalysisRequest{IncidentID: id, Trigger: TriggerAutoEscalation}
+	return AnalysisRequest{IncidentID: id, Trigger: aiops.TriggerAutoEscalation}
 }
 
 // 一下子来很多起：自动的同时最多查 limit 起，其余标成在排队（不算开始）；前面的查完，排着的接着开始，开始时刻从轮到算起
@@ -121,7 +122,7 @@ func TestAutoInvestigations_ManualDoesNotWait(t *testing.T) {
 	eventually(t, "第一起在查", func() bool { return svc.now.Load() == 1 })
 	e.TriggerAnalysis(autoRequest("inc-1"))
 
-	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-1", Trigger: TriggerManual, RequestedBy: "alice"}) {
+	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-1", Trigger: aiops.TriggerManual, RequestedBy: "alice"}) {
 		t.Fatal("排队时人点了，应马上开始")
 	}
 	eventually(t, "人点的在查", func() bool { return svc.now.Load() == 2 })

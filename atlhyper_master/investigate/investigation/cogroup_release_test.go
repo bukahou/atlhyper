@@ -46,12 +46,12 @@ func TestReleaseGroup_OnlyRepresentativeInvestigated(t *testing.T) {
 	e.SetCoGroups(holds)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
-	if wait, grouped := e.coGroupGate(triggerEvent{IncidentID: "inc-svc-1", Severity: "high", Trigger: TriggerStateEscalated}); grouped != "" || wait > 0 {
+	if wait, grouped := e.coGroupGate(triggerEvent{IncidentID: "inc-svc-1", Severity: "high", Trigger: aiops.TriggerStateEscalated}); grouped != "" || wait > 0 {
 		t.Fatalf("代表照常调查：wait=%v grouped=%q", wait, grouped)
 	}
 	for _, id := range ids[1:] {
-		bt.processSync(triggerEvent{IncidentID: id, Severity: "high", Trigger: TriggerIncidentCreated})
-		bt.processSync(triggerEvent{IncidentID: id, Severity: "high", Trigger: TriggerStateEscalated})
+		bt.processSync(triggerEvent{IncidentID: id, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
+		bt.processSync(triggerEvent{IncidentID: id, Severity: "high", Trigger: aiops.TriggerStateEscalated})
 	}
 	if svc.callCount.Load() != 0 {
 		t.Fatalf("组员不调模型（调了 %d 次）", svc.callCount.Load())

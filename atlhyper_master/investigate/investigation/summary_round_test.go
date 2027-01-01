@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -54,7 +55,7 @@ func TestSummarizeBackground_CacheIsPerRound(t *testing.T) {
 	now := time.Now().UTC()
 	f.recover(now.Add(-time.Minute))
 	for range 2 {
-		if _, err := e.SummarizeBackground(context.Background(), f.id, TriggerIncidentCreated); err != nil {
+		if _, err := e.SummarizeBackground(context.Background(), f.id, aiops.TriggerIncidentCreated); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,7 +63,7 @@ func TestSummarizeBackground_CacheIsPerRound(t *testing.T) {
 		t.Fatalf("同一轮用缓存：调了 %d 次", n)
 	}
 	f.recur(now.Add(3 * time.Hour))
-	if _, err := e.SummarizeBackground(context.Background(), f.id, TriggerStateEscalated); err != nil {
+	if _, err := e.SummarizeBackground(context.Background(), f.id, aiops.TriggerStateEscalated); err != nil {
 		t.Fatal(err)
 	}
 	if n := svc.callCount.Load(); n != 2 {

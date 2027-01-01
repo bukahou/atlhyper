@@ -41,14 +41,14 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 		byEntity: []*database.AIOpsIncident{inc, same("inc-a"), same("inc-b"), other}}}
 	lastAt := now.Add(-2 * time.Hour)
 	reports := &reportsByIncident{runs: map[string][]*database.AIReport{
-		"inc-a": {autoReport("inc-a", TriggerIncidentCreated, now.Add(-20*time.Hour))},
-		"inc-b": {autoReport("inc-b", TriggerIncidentCreated, now.Add(-3*time.Hour)), autoReport("inc-b", TriggerStateEscalated, lastAt)},
-		"inc-c": {autoReport("inc-c", TriggerIncidentCreated, now.Add(-time.Hour)), autoReport("inc-c", TriggerIncidentCreated, now.Add(-30*time.Minute))},
+		"inc-a": {autoReport("inc-a", aiops.TriggerIncidentCreated, now.Add(-20*time.Hour))},
+		"inc-b": {autoReport("inc-b", aiops.TriggerIncidentCreated, now.Add(-3*time.Hour)), autoReport("inc-b", aiops.TriggerStateEscalated, lastAt)},
+		"inc-c": {autoReport("inc-c", aiops.TriggerIncidentCreated, now.Add(-time.Hour)), autoReport("inc-c", aiops.TriggerIncidentCreated, now.Add(-30*time.Minute))},
 	}}
 	svc := newMockAIService(throttleSummary)
 	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
 
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 {
 		t.Fatalf("同一对象同一条检测 24 小时内已 3 次：不应再调模型（调了 %d 次）", svc.callCount.Load())
 	}
@@ -64,7 +64,7 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 	// 最早那次滑出 24 小时：照常查
 	reports.runs["inc-a"][0].CreatedAt = now.Add(-25 * time.Hour)
 	bt.seen = map[autoDedupKey]time.Time{}
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 || len(repo.added) != 1 {
 		t.Errorf("24 小时内只有 2 次：照常查（调了 %d 次、时间线 %d 条）", svc.callCount.Load(), len(repo.added))
 	}
@@ -91,13 +91,13 @@ func TestBackgroundTrigger_SubjectDailyCapForDetectedIncidents(t *testing.T) {
 	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline(),
 		byEntity: []*database.AIOpsIncident{inc, detected("inc-a"), detected("inc-b")}}}
 	reports := &reportsByIncident{runs: map[string][]*database.AIReport{
-		"inc-a": {autoReport("inc-a", TriggerIncidentCreated, now.Add(-9*time.Hour)), autoReport("inc-a", TriggerStateEscalated, now.Add(-8*time.Hour))},
-		"inc-b": {autoReport("inc-b", TriggerIncidentCreated, now.Add(-3*time.Hour))},
+		"inc-a": {autoReport("inc-a", aiops.TriggerIncidentCreated, now.Add(-9*time.Hour)), autoReport("inc-a", aiops.TriggerStateEscalated, now.Add(-8*time.Hour))},
+		"inc-b": {autoReport("inc-b", aiops.TriggerIncidentCreated, now.Add(-3*time.Hour))},
 	}}
 	svc := newMockAIService(throttleSummary)
 	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
 
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 || len(repo.added) != 1 || repo.added[0].EventType != aiops.TimelineInvestigationSkipped {
 		t.Errorf("同一主体的状态机事件 24 小时内已 3 次：跳过并记时间线（调了 %d 次、时间线 %+v）", svc.callCount.Load(), repo.added)
 	}

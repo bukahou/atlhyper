@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/untrusted"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/cluster"
@@ -60,7 +61,7 @@ func quickLookOn(t *testing.T, tools *fakeTools, containers ...cluster.PodContai
 		podWith("default", "web-1", cluster.PodContainerDetail{Name: "web"}), podWith("default", "web-2", cluster.PodContainerDetail{Name: "web"})}}})
 	e.SetAnalysisToolPolicy(2, func(p string) bool { return p == toolkit.PermPodLogsRead })
 	e.SetTools(tools)
-	if _, err := e.SummarizeBackground(t.Context(), inc.ID, TriggerIncidentCreated); err != nil {
+	if _, err := e.SummarizeBackground(t.Context(), inc.ID, aiops.TriggerIncidentCreated); err != nil {
 		t.Fatalf("初步看法照样要做成：%v", err)
 	}
 	return svc.user

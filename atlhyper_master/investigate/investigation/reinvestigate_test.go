@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -85,7 +86,7 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 	e.SetPlanSink(sink)
 	note := "这是测试对象，dd 是故意的，请按调大内存上限给方案"
 
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual, RequestedBy: "alice", Note: note}); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual, RequestedBy: "alice", Note: note}); err != nil {
 		t.Fatal(err)
 	}
 	if svc.req.System(nil) != prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, report.ReportName, codeReading(true), nil) {
@@ -99,7 +100,7 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 	if strings.Contains(svc.req.UserPrompt, "## 同一件事上一次查到哪了") {
 		t.Error("带说明时上一次的结论只写在说明那一段，不写两遍")
 	}
-	if len(reports.saved) != 1 || reports.saved[0].RequestedBy != "alice" || reports.saved[0].Note != note || reports.saved[0].Trigger != TriggerManual {
+	if len(reports.saved) != 1 || reports.saved[0].RequestedBy != "alice" || reports.saved[0].Note != note || reports.saved[0].Trigger != aiops.TriggerManual {
 		t.Fatalf("报告应记下谁与说明：%+v", reports.saved)
 	}
 	if len(sink.superseded) != 1 || sink.superseded[0] != "cluster-1|inc-test-001|0" || len(sink.proposed) != 1 || sink.proposed[0] != 100 {
@@ -108,7 +109,7 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 
 	// 不带说明：没有说明那一段；早先那次查到哪了写在「同一件事」一节，写明按几点的情况、不当成这一次的原因
 	svc.req = nil
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerAutoEscalation}); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerAutoEscalation}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(svc.req.UserPrompt, "补充的说明") || strings.Contains(svc.req.UserPrompt, "上一次调查的结论（") {

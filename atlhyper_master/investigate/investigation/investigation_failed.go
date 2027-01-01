@@ -22,7 +22,7 @@ const recordTimeout = 10 * time.Second
 // failureOf 没查完的那一次：哪一步、怎么发起的（人点的还是自动）、原因（ai 的错误分类）、开始时刻、退回的情况
 func failureOf(role, trigger, requestedBy, note string, startedAt time.Time, err error) aiops.InvestigationFailedDetail {
 	f := aiops.InvestigationFailedDetail{
-		InvestigationFailure: aiops.InvestigationFailure{Role: role, Trigger: trigger, Auto: trigger != TriggerManual, ErrorCode: ai.ErrorCode(err),
+		InvestigationFailure: aiops.InvestigationFailure{Role: role, Trigger: trigger, Auto: trigger != aiops.TriggerManual, ErrorCode: ai.ErrorCode(err),
 			StartedAt: startedAt.UTC(), RejectedParts: []string{}},
 		RequestedBy: requestedBy, Note: note,
 	}

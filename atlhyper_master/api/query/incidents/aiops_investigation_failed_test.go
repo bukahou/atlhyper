@@ -27,7 +27,7 @@ func TestGetIncidentInvestigation_FailedShowsStepsAndRejections(t *testing.T) {
 				Issues: []toolkit.ParamIssue{{Field: "proposals[1].change.limits.memory", Category: toolkit.IssueInvalidValue, Section: report.SectionChange, Value: "64MiB",
 					Detail: `写成 "64MiB"，不是 K8s 的数量写法；K8s 的写法是 64Mi`}}}}},
 		}}
-	failed := &aiops.InvestigationFailedDetail{InvestigationFailure: aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, Trigger: investigation.TriggerManual,
+	failed := &aiops.InvestigationFailedDetail{InvestigationFailure: aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, Trigger: aiops.TriggerManual,
 		ErrorCode: ai.CodeReportRejected, StartedAt: job.StartedAt, ReportRejections: 6, RejectedParts: []string{report.SectionChange}}, RequestedBy: "bob", Note: "dd 是故意的"}
 	q := &AIOpsQuery{aiopsAI: runningAnalyzer{job: job, failed: failed}}
 	got, err := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)

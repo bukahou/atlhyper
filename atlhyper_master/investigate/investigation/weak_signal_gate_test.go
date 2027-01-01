@@ -12,8 +12,8 @@ func TestBackgroundTrigger_WeakOpeningNotInvestigated(t *testing.T) {
 	inc := makeTestIncident()
 	bt, repo, svc, _ := linkedTrigger(map[string]string{})
 
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "medium", Trigger: TriggerIncidentCreated, WeakOpening: true})
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "medium", Trigger: TriggerIncidentCreated, WeakOpening: true})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "medium", Trigger: aiops.TriggerIncidentCreated, WeakOpening: true})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "medium", Trigger: aiops.TriggerIncidentCreated, WeakOpening: true})
 	if svc.callCount.Load() != 0 {
 		t.Fatalf("开立时只有一个弱信号不自动调查（调了 %d 次）", svc.callCount.Load())
 	}
@@ -27,7 +27,7 @@ func TestBackgroundTrigger_WeakOpeningNotInvestigated(t *testing.T) {
 	if got := timelineText(repo.added[0]); got != "开立时只有一个弱信号（低流量服务的一次失败这一类），开立时没有自动调查；升级时照常自动调查" {
 		t.Errorf("给模型的时间线：%q", got)
 	}
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerStateEscalated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerStateEscalated})
 	if svc.callCount.Load() != 1 {
 		t.Errorf("升级时照常查（调了 %d 次）", svc.callCount.Load())
 	}
@@ -37,7 +37,7 @@ func TestBackgroundTrigger_WeakOpeningNotInvestigated(t *testing.T) {
 func TestBackgroundTrigger_NotWeakOpeningInvestigated(t *testing.T) {
 	inc := makeTestIncident()
 	bt, repo, svc, _ := linkedTrigger(map[string]string{})
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "medium", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "medium", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 || len(repo.added) != 0 {
 		t.Errorf("照常查：调了 %d 次、时间线 %d 条", svc.callCount.Load(), len(repo.added))
 	}
@@ -50,10 +50,10 @@ func TestOnIncidentTransition_CarriesWeakOpening(t *testing.T) {
 	e.bgTrigger = bt
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionCreated, IncidentID: "inc-1", Severity: "medium", WeakOpening: true})
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionEscalated, IncidentID: "inc-1", Severity: "high"})
-	if got := <-bt.queue; got.Trigger != TriggerIncidentCreated || !got.WeakOpening {
+	if got := <-bt.queue; got.Trigger != aiops.TriggerIncidentCreated || !got.WeakOpening {
 		t.Errorf("建事件：%+v", got)
 	}
-	if got := <-bt.queue; got.Trigger != TriggerStateEscalated || got.WeakOpening {
+	if got := <-bt.queue; got.Trigger != aiops.TriggerStateEscalated || got.WeakOpening {
 		t.Errorf("升级：%+v", got)
 	}
 }

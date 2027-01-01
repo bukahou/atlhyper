@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -17,7 +18,7 @@ func TestAnalysisActorSystemWhenAuto(t *testing.T) {
 		return e
 	}
 	auto := &recordingAIService{mockAIService: newMockAIService(`{}`)}
-	if err := newE(auto).runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerIncidentCreated}); err != nil {
+	if err := newE(auto).runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerIncidentCreated}); err != nil {
 		t.Fatal(err)
 	}
 	if got := auto.req; got.Channel != toolbase.ChannelAnalysis || got.Actor != toolbase.SystemActor(2) || got.Via != "incident:inc-test-001" {
@@ -26,7 +27,7 @@ func TestAnalysisActorSystemWhenAuto(t *testing.T) {
 
 	bob := toolbase.UserActor(5, "bob", 3)
 	manual := &recordingAIService{mockAIService: newMockAIService(`{}`)}
-	if err := newE(manual).runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual, RequestedBy: "bob", Requester: &bob}); err != nil {
+	if err := newE(manual).runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual, RequestedBy: "bob", Requester: &bob}); err != nil {
 		t.Fatal(err)
 	}
 	if manual.req.Actor != bob {

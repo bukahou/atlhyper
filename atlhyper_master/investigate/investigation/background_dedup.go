@@ -72,11 +72,11 @@ func (bt *backgroundTrigger) noteSkipOnce(incidentID, reason string, now time.Ti
 // 开立排上了的，同一步的升级是同一件事，不另排（不然两次都要先等、两次都去触发深度分析）。
 // 开立只有一个弱信号（开立这次不查）、开立没排上、严重度变了、不是同一步的升级照常排
 func (bt *backgroundTrigger) submitTransition(evt triggerEvent) {
-	if evt.Trigger == TriggerStateEscalated && bt.openedTogether(evt) {
+	if evt.Trigger == aiops.TriggerStateEscalated && bt.openedTogether(evt) {
 		log.Info("开立即升级：与开立排的是同一次自动调查，不另排", "incident", evt.IncidentID)
 		return
 	}
-	if bt.Submit(evt) != nil || evt.Trigger != TriggerIncidentCreated || evt.WeakOpening || evt.At.IsZero() {
+	if bt.Submit(evt) != nil || evt.Trigger != aiops.TriggerIncidentCreated || evt.WeakOpening || evt.At.IsZero() {
 		return // 停止或队列满时 Submit 自己留痕
 	}
 	bt.mu.Lock()

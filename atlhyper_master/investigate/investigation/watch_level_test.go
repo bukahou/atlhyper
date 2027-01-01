@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/resolve/actions"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -31,9 +32,9 @@ func watchLevelEnricher(t *testing.T, level int) (*Enricher, *database.DB) {
 // 调查档照旧调（阳性对照：同一套设置，只差档位）
 func TestWatchLevel_NoAutomaticModelCalls(t *testing.T) {
 	triggers := []triggerEvent{
-		{IncidentID: "inc-w", Severity: "high", Trigger: TriggerIncidentCreated},
-		{IncidentID: "inc-w", Severity: "critical", Trigger: TriggerStateEscalated},
-		{IncidentID: "inc-w", Severity: "critical", Trigger: TriggerSeverityRaised, FromSeverity: "medium"},
+		{IncidentID: "inc-w", Severity: "high", Trigger: aiops.TriggerIncidentCreated},
+		{IncidentID: "inc-w", Severity: "critical", Trigger: aiops.TriggerStateEscalated},
+		{IncidentID: "inc-w", Severity: "critical", Trigger: aiops.TriggerSeverityRaised, FromSeverity: "medium"},
 	}
 	for _, evt := range triggers {
 		t.Run(evt.Trigger+"/只看", func(t *testing.T) {
@@ -62,7 +63,7 @@ func TestWatchLevel_NoAutomaticModelCalls(t *testing.T) {
 // 摘要排上队之后档位改成了只看：调模型之前再看一次，不再做（按没做成计）
 func TestWatchLevel_QueuedSummarySkipped(t *testing.T) {
 	e, db := watchLevelEnricher(t, model.AutonomyWatch)
-	if budgetTrigger(e, db).runSummary(triggerEvent{IncidentID: "inc-w", Severity: "high", Trigger: TriggerIncidentCreated}) {
+	if budgetTrigger(e, db).runSummary(triggerEvent{IncidentID: "inc-w", Severity: "high", Trigger: aiops.TriggerIncidentCreated}) {
 		t.Error("只看档下排着的摘要不应做成")
 	}
 	if n := routeCallsTotal(); n != 0 {
@@ -79,7 +80,7 @@ func TestWatchLevel_HumanRequestsStillCallModel(t *testing.T) {
 	if n := routeCallsTotal(); n != 1 {
 		t.Errorf("人点的摘要应调一次模型，调了 %d 次", n)
 	}
-	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-w", Trigger: TriggerManual, RequestedBy: "alice"}) {
+	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-w", Trigger: aiops.TriggerManual, RequestedBy: "alice"}) {
 		t.Fatal("人点的调查应发起")
 	}
 	waitAnalysisDone(t, e, "inc-w")

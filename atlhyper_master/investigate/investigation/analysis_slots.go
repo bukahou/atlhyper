@@ -2,6 +2,10 @@
 // 人点的不排队、也不占名额：点的人在等结果
 package investigation
 
+import (
+	"AtlHyper/atlhyper_master/shared/aiops"
+)
+
 // autoSlots 自动调查的名额，容量 = 同时最多几起；nil = 不限
 type autoSlots chan struct{}
 
@@ -10,7 +14,7 @@ func (e *Enricher) SetMaxAutoInvestigations(limit int) { e.autoSlots = make(auto
 
 // tryAcquire 不用等就能开始时 ok = true，结束时调 release；人点的总是能开始
 func (s autoSlots) tryAcquire(req AnalysisRequest) (release func(), ok bool) {
-	if s == nil || req.Trigger == TriggerManual {
+	if s == nil || req.Trigger == aiops.TriggerManual {
 		return func() {}, true
 	}
 	select {

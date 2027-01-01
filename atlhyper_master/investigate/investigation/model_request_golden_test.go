@@ -19,6 +19,7 @@ import (
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/llm"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/goldenfile"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
@@ -76,7 +77,7 @@ func TestModelRequest_SameAsRecorded(t *testing.T) {
 	analysis := &recordingAIService{mockAIService: newMockAIService(`{}`)}
 	e := NewEnricher(&mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}, &historyReportRepo{}, analysis)
 	e.SetAnalysisToolPolicy(audience, allow)
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
 	analysisTools := investigate("深入调查", analysis.req)

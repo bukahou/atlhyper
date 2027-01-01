@@ -25,7 +25,7 @@ func TestUpgrade_AnalysisInterrupted(t *testing.T) {
 	putBudget(t, old, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "off"})
 	putBudget(t, old, analysisAuto("medium", "auto"))
 	written := time.Now().UTC().Add(-30 * time.Second).Truncate(time.Second)
-	if err := old.AIReport.Create(ctx, &database.AIReport{IncidentID: "inc-done", ClusterID: "cluster-1", Role: aiops.InvestigationRoleAnalysis, Trigger: TriggerIncidentCreated,
+	if err := old.AIReport.Create(ctx, &database.AIReport{IncidentID: "inc-done", ClusterID: "cluster-1", Role: aiops.InvestigationRoleAnalysis, Trigger: aiops.TriggerIncidentCreated,
 		Findings: earlierFindings, DurationMs: 20_000, IncidentSeverity: "high", IncidentMembers: 1, CreatedAt: written}); err != nil {
 		t.Fatal(err)
 	}

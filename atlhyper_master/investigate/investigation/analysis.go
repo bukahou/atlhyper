@@ -44,7 +44,7 @@ type AnalysisRequest struct {
 func (e *Enricher) recountAnalysisAsAuto(reportID int64, evt triggerEvent) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	n, err := e.reportRepo.ReplaceTrigger(ctx, reportID, TriggerAutoEscalation, evt.Trigger)
+	n, err := e.reportRepo.ReplaceTrigger(ctx, reportID, aiops.TriggerAutoEscalation, evt.Trigger)
 	switch {
 	case err != nil:
 		log.Error("摘要没做成，已存下的深度分析没能改记成这次的自动调查（复发限次与每天上限会少数这一次）",

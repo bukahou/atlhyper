@@ -100,7 +100,7 @@ func renderedEvidence(pc *prompts.IncidentPromptContext) string {
 // previousConclusionFor 重新调查时上一次的结论（读库里的分析报告，时间按显示时区写）
 func previousConclusionFor(loc *time.Location, at time.Time) (*prompts.PreviousConclusion, error) {
 	e := NewEnricher(&mockIncidentRepo{}, &reportsByIncident{runs: map[string][]*database.AIReport{
-		"inc-a": {{IncidentID: "inc-a", Role: "analysis", Trigger: TriggerManual, RootCauseAnalysis: "入口网关", CreatedAt: at}},
+		"inc-a": {{IncidentID: "inc-a", Role: "analysis", Trigger: aiops.TriggerManual, RootCauseAnalysis: "入口网关", CreatedAt: at}},
 	}}, newMockAIService("{}"))
 	e.SetTimeZone(loc)
 	return e.previousConclusion(context.Background(), &incidentEvidence{incident: &database.AIOpsIncident{ID: "inc-a", State: "incident", StartedAt: at.Add(-time.Hour)}})

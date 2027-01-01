@@ -30,13 +30,13 @@ func TestOnIncidentTransition_OpenedAndEscalatedTogetherQueuedOnce(t *testing.T)
 		want     []string
 	}{
 		{"同一步开立即升级：只排开立", 4, tr(aiops.TransitionCreated, "critical", at), false, tr(aiops.TransitionEscalated, "critical", at),
-			[]string{TriggerIncidentCreated}},
+			[]string{aiops.TriggerIncidentCreated}},
 		{"之后另一步升级：照常排", 4, tr(aiops.TransitionCreated, "high", at), false, tr(aiops.TransitionEscalated, "high", at.Add(30*time.Second)),
-			[]string{TriggerIncidentCreated, TriggerStateEscalated}},
+			[]string{aiops.TriggerIncidentCreated, aiops.TriggerStateEscalated}},
 		{"开立时只有一个弱信号：升级照常排", 4, tr(aiops.TransitionCreated, "high", at), true, tr(aiops.TransitionEscalated, "high", at),
-			[]string{TriggerIncidentCreated, TriggerStateEscalated}},
+			[]string{aiops.TriggerIncidentCreated, aiops.TriggerStateEscalated}},
 		{"升级时严重度变了：照常排", 4, tr(aiops.TransitionCreated, "medium", at), false, tr(aiops.TransitionEscalated, "critical", at),
-			[]string{TriggerIncidentCreated, TriggerStateEscalated}},
+			[]string{aiops.TriggerIncidentCreated, aiops.TriggerStateEscalated}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -56,7 +56,7 @@ func TestOnIncidentTransition_OpenedAndEscalatedTogetherQueuedOnce(t *testing.T)
 	e.OnIncidentTransition(tr(aiops.TransitionCreated, "critical", at))
 	<-e.bgTrigger.queue
 	e.OnIncidentTransition(tr(aiops.TransitionEscalated, "critical", at))
-	if got := queued(e); len(got) != 1 || got[0] != TriggerStateEscalated {
+	if got := queued(e); len(got) != 1 || got[0] != aiops.TriggerStateEscalated {
 		t.Fatalf("开立没排上时升级照常排，实际 %v", got)
 	}
 }

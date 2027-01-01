@@ -61,9 +61,9 @@ func TestBackgroundTrigger_NodeGroupInvestigatedOnce(t *testing.T) {
 	e.SetCoGroups(holds)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 	for _, row := range rows[1:] {
-		bt.processSync(triggerEvent{IncidentID: row.ID, Severity: row.Severity, Trigger: TriggerIncidentCreated})
+		bt.processSync(triggerEvent{IncidentID: row.ID, Severity: row.Severity, Trigger: aiops.TriggerIncidentCreated})
 	}
-	bt.processSync(triggerEvent{IncidentID: "inc-node", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-node", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 {
 		t.Fatalf("只调查节点那一起：调了 %d 次", svc.callCount.Load())
 	}

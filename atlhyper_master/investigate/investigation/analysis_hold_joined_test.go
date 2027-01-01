@@ -28,7 +28,7 @@ func TestAnalysisHold_LinkedWhileWaiting(t *testing.T) {
 			h := newHoldHarness(t, id)
 			active := map[string]string{}
 			h.e.SetLinks(fakeLinks{active: active})
-			h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: TriggerIncidentCreated, At: holdOpened})
+			h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
 			if len(h.due) != 1 {
 				t.Fatalf("触发时还没归并，排一次到点的深度分析：%d", len(h.due))
 			}
@@ -64,7 +64,7 @@ func TestAnalysisHold_GroupedWhileWaiting(t *testing.T) {
 			}
 			holds := fixedHolds{}
 			h.e.SetCoGroups(holds)
-			h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: TriggerIncidentCreated, At: holdOpened})
+			h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
 			holds[id] = c.hold
 			h.details[id] = holdDetail(id, false, 120)
 			h.fireDue(t)
@@ -80,7 +80,7 @@ func TestAnalysisHold_LinkedNotedOnlyWhenItWouldRun(t *testing.T) {
 	putBudget(t, h.db, analysisAuto("high", "manual"))
 	active := map[string]string{}
 	h.e.SetLinks(fakeLinks{active: active})
-	h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: TriggerIncidentCreated, At: holdOpened})
+	h.bt.processSync(triggerEvent{IncidentID: id, Severity: "critical", Trigger: aiops.TriggerIncidentCreated, At: holdOpened})
 	active[id] = "inc-root"
 	h.details[id] = holdDetail(id, false, 120)
 	h.fireDue(t)

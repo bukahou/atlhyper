@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -105,7 +106,7 @@ func TestEnricher_StopRejectsNewAnalysis(t *testing.T) {
 	reports := &safeReportRepo{}
 	e := NewEnricher(repo, reports, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: reporttest.GoodReport})
 	e.Stop()
-	if e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}) {
+	if e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}) {
 		t.Fatal("停止后不应再开始深度分析")
 	}
 	if n := reports.count(); n != 0 {
@@ -122,7 +123,7 @@ func TestEnricher_LateAnalysisAfterStopWritesNothing(t *testing.T) {
 	e := NewEnricher(repo, reports, svc)
 	e.SetPlanSink(plans)
 	e.stopWait = 20 * time.Millisecond
-	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerAutoEscalation}) {
+	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerAutoEscalation}) {
 		t.Fatal("没开始")
 	}
 	<-svc.entered
@@ -142,7 +143,7 @@ func TestEnricher_AnalysisWithoutStopSaves(t *testing.T) {
 	svc := &lateAIService{mockAIService: newMockAIService(`{}`), entered: make(chan struct{}), release: make(chan struct{})}
 	e := NewEnricher(repo, reports, svc)
 	e.SetPlanSink(plans)
-	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerAutoEscalation}) {
+	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerAutoEscalation}) {
 		t.Fatal("没开始")
 	}
 	<-svc.entered
@@ -158,7 +159,7 @@ func TestEnricher_StopCancelsAnalysisWithoutFailureRecord(t *testing.T) {
 	repo := &stopTimelineRepo{mockIncidentRepo: mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}}
 	svc := &cancelAIService{mockAIService: newMockAIService(`{}`), entered: make(chan struct{})}
 	e := NewEnricher(repo, &safeReportRepo{}, svc)
-	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}) {
+	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}) {
 		t.Fatal("没开始")
 	}
 	<-svc.entered
@@ -195,7 +196,7 @@ func TestEnricher_StopSettlesQueuedSummaries(t *testing.T) {
 	e.EnableBackgroundTrigger(nil, time.UTC)
 	bt := e.bgTrigger
 	for i := 0; i <= summaryQueueSize; i++ {
-		evt := triggerEvent{IncidentID: "inc-test-001", Severity: "high", Trigger: TriggerIncidentCreated}
+		evt := triggerEvent{IncidentID: "inc-test-001", Severity: "high", Trigger: aiops.TriggerIncidentCreated}
 		if i == 0 {
 			if _, queued := bt.enqueueSummary(evt); !queued {
 				t.Fatal("第一个摘要没排上")

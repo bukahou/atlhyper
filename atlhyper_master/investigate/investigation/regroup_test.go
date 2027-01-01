@@ -23,7 +23,7 @@ func regroupSetup(t *testing.T, analysisMode string) (*database.DB, *Enricher) {
 	if err := db.AIOpsIncident.SetCoGroup(context.Background(), "inc-1", []string{"inc-1", "inc-2"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AIReport.Create(context.Background(), &database.AIReport{IncidentID: "inc-1", ClusterID: "cluster-1", Role: "analysis", Trigger: TriggerAutoEscalation,
+	if err := db.AIReport.Create(context.Background(), &database.AIReport{IncidentID: "inc-1", ClusterID: "cluster-1", Role: "analysis", Trigger: aiops.TriggerAutoEscalation,
 		Summary: "s", CreatedAt: at.Add(time.Minute)}); err != nil {
 		t.Fatal(err)
 	}

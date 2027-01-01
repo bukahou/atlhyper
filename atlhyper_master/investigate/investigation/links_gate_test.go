@@ -26,8 +26,8 @@ func TestBackgroundTrigger_LinkedMemberSkipped(t *testing.T) {
 	inc := makeTestIncident()
 	bt, repo, svc, _ := linkedTrigger(map[string]string{inc.ID: "inc-root"})
 
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "critical", Trigger: TriggerStateEscalated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "critical", Trigger: aiops.TriggerStateEscalated})
 	if svc.callCount.Load() != 0 {
 		t.Fatalf("归到源头下的不自动调查（调了 %d 次）", svc.callCount.Load())
 	}
@@ -49,12 +49,12 @@ func TestBackgroundTrigger_LinkedAfterStartKeepsRunningInvestigation(t *testing.
 	active := map[string]string{}
 	bt, repo, svc, _ := linkedTrigger(active)
 
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 || len(repo.added) != 0 {
 		t.Fatalf("没归到源头下的照常查：调了 %d 次、时间线 %d 条", svc.callCount.Load(), len(repo.added))
 	}
 	active[inc.ID] = "inc-root" // 这时才挂到源头下
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "critical", Trigger: TriggerStateEscalated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "critical", Trigger: aiops.TriggerStateEscalated})
 	if svc.callCount.Load() != 1 {
 		t.Errorf("挂上之后到的升级不再查（调了 %d 次）", svc.callCount.Load())
 	}
@@ -71,7 +71,7 @@ func TestManualAnalysisOnLinkedMember(t *testing.T) {
 	e.SetAnalysisToolPolicy(2, allowAll)
 	e.SetLinks(fakeLinks{active: map[string]string{inc.ID: "inc-root"}})
 	bob := toolbase.UserActor(5, "bob", 3)
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: inc.ID, Trigger: TriggerManual, RequestedBy: "bob", Requester: &bob}); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: inc.ID, Trigger: aiops.TriggerManual, RequestedBy: "bob", Requester: &bob}); err != nil {
 		t.Fatal(err)
 	}
 	if svc.req == nil {
@@ -83,7 +83,7 @@ func TestManualAnalysisOnLinkedMember(t *testing.T) {
 func TestRegroupSkippedWhenRepresentativeLinked(t *testing.T) {
 	at := time.Now().UTC()
 	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: probeIncident("inc-a", "a.example.com", at), entities: makeTestEntities(), timeline: makeTestTimeline()}}
-	reports := &reportsByIncident{runs: map[string][]*database.AIReport{"inc-a": {{IncidentID: "inc-a", Role: "analysis", Trigger: TriggerIncidentCreated, CreatedAt: at}}}}
+	reports := &reportsByIncident{runs: map[string][]*database.AIReport{"inc-a": {{IncidentID: "inc-a", Role: "analysis", Trigger: aiops.TriggerIncidentCreated, CreatedAt: at}}}}
 	svc := newMockAIService(`{}`)
 	run := func(active map[string]string) *Enricher {
 		e := NewEnricher(repo, reports, svc)

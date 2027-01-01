@@ -67,7 +67,7 @@ func TestAutoInvestigation_BudgetSkipRecorded(t *testing.T) {
 
 	svc, _ := routedAI(t, db) // 没配备用提供商
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := routeCallsTotal(); n != 0 {
 		t.Fatalf("额度用完不调模型（调了 %d 次）", n)
 	}
@@ -78,7 +78,7 @@ func TestAutoInvestigation_BudgetSkipRecorded(t *testing.T) {
 	}
 
 	// 升级再触发（新的去重表，等于过了 5 分钟）：同一原因不重复记
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerStateEscalated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: aiops.TriggerStateEscalated})
 	if n := len(budgetSkipsOf(t, db, "inc-b")); n != 1 {
 		t.Errorf("同一起同一原因只记一次（%d 条）", n)
 	}
@@ -101,7 +101,7 @@ func TestAutoDeepAnalysis_BudgetSkipRecorded(t *testing.T) {
 
 	svc, _ := routedAI(t, db) // 没配备用提供商
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-d", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-d", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := routeCallsTo("primary"); n != 1 {
 		t.Fatalf("后台分析照常调一次（%d 次）", n)
 	}
@@ -124,7 +124,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 1, DailyCallsUsed: 1, AutoTriggerMinSeverity: "critical"})
 	putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(`{}`))
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-low", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-low", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := len(budgetSkipsOf(t, db, "inc-low")); n != 0 {
 		t.Errorf("严重度不够不记（%d 条）", n)
 	}
@@ -134,7 +134,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", DailyCallLimit: 1, DailyCallsUsed: 1, AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
 	e = NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(throttleSummary))
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-man", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-man", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := len(budgetSkipsOf(t, db, "inc-man")); n != 0 {
 		t.Errorf("手动模式不记（%d 条）", n)
 	}
@@ -143,7 +143,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	createBudgetIncident(t, db, "inc-unc")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	e = NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIServiceErr(ai.ErrRoleNotAssigned))
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-unc", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-unc", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := len(budgetSkipsOf(t, db, "inc-unc")) + len(failuresOf(t, db, "inc-unc")); n != 0 {
 		t.Errorf("AI 没配不记（%d 条）", n)
 	}

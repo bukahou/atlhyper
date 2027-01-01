@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -55,7 +56,7 @@ func TestAutoDeepAnalysis_DoesNotWaitForSummary(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		bt.process(triggerEvent{IncidentID: "inc-p", Severity: "high", Trigger: TriggerIncidentCreated})
+		bt.process(triggerEvent{IncidentID: "inc-p", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 		close(done)
 	}()
 	select {
@@ -83,7 +84,7 @@ func TestAutoDeepAnalysis_DoesNotWaitForSummary(t *testing.T) {
 	for _, r := range reports {
 		roles[r.Role] = r.Trigger
 	}
-	if len(reports) != 2 || roles["background"] != TriggerIncidentCreated || roles["analysis"] != TriggerAutoEscalation {
+	if len(reports) != 2 || roles["background"] != aiops.TriggerIncidentCreated || roles["analysis"] != aiops.TriggerAutoEscalation {
 		t.Fatalf("两份报告各一行：%v（共 %d 份）", roles, len(reports))
 	}
 	if n := len(autoRunsOf(reports)); n != 1 {
@@ -103,14 +104,14 @@ func TestSummaryAndAnalysisSaveConcurrently(t *testing.T) {
 	errs := make(chan error, 2*rounds)
 	for i := 0; i < rounds; i++ {
 		go func() {
-			_, err := e.SummarizeBackground(context.Background(), "inc-c", TriggerIncidentCreated)
+			_, err := e.SummarizeBackground(context.Background(), "inc-c", aiops.TriggerIncidentCreated)
 			if errors.Is(err, ai.ErrCooldown) {
 				err = nil // 同一起的摘要刚做过：冷却挡下（原有的节流）
 			}
 			errs <- err
 		}()
 		go func() {
-			errs <- e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-c", Trigger: TriggerAutoEscalation})
+			errs <- e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-c", Trigger: aiops.TriggerAutoEscalation})
 		}()
 	}
 	for i := 0; i < 2*rounds; i++ {

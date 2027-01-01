@@ -11,7 +11,7 @@ import (
 
 // skipWeakOpening 这次是不是「开立时只有一个弱信号」：是的话不查，时间线记一条（同一起只记一条），返回真
 func (bt *backgroundTrigger) skipWeakOpening(evt triggerEvent, now time.Time) bool {
-	if evt.Trigger != TriggerIncidentCreated || !evt.WeakOpening {
+	if evt.Trigger != aiops.TriggerIncidentCreated || !evt.WeakOpening {
 		return false
 	}
 	log.Info("开立时只有一个弱信号，这次不自动调查", "incident", evt.IncidentID)

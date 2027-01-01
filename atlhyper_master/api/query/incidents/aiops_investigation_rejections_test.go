@@ -34,7 +34,7 @@ func (rejectingAI) Analyze(_ context.Context, req *ai.AnalyzeRequest) (*ai.Analy
 func rejectOnce(t *testing.T, db *database.DB, id string) *investigation.Enricher {
 	t.Helper()
 	e := investigation.NewEnricher(db.AIOpsIncident, db.AIReport, rejectingAI{})
-	if !e.TriggerAnalysis(investigation.AnalysisRequest{IncidentID: id, Trigger: investigation.TriggerManual, RequestedBy: "bob"}) {
+	if !e.TriggerAnalysis(investigation.AnalysisRequest{IncidentID: id, Trigger: aiops.TriggerManual, RequestedBy: "bob"}) {
 		t.Fatal("应启动")
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -119,7 +119,7 @@ func TestInvestigationFailure_RejectionsSurviveRestart(t *testing.T) {
 func TestInvestigationFailure_NothingBelowAfterRestart(t *testing.T) {
 	db := openInvestigationDB(t)
 	createIncident(t, db, "inc-t")
-	failOnce(t, db, fmt.Errorf("调模型: %w", context.DeadlineExceeded), investigation.AnalysisRequest{IncidentID: "inc-t", Trigger: investigation.TriggerManual})
+	failOnce(t, db, fmt.Errorf("调模型: %w", context.DeadlineExceeded), investigation.AnalysisRequest{IncidentID: "inc-t", Trigger: aiops.TriggerManual})
 	got, err := restartedQuery(db).GetIncidentInvestigation(context.Background(), "inc-t", allowAllPerms)
 	if err != nil {
 		t.Fatal(err)

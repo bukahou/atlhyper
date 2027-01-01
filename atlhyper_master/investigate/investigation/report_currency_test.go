@@ -86,7 +86,7 @@ func (f *currencyFixture) investigate(svc ai.AIService, reports database.AIRepor
 	f.t.Helper()
 	e := NewEnricher(f.db.AIOpsIncident, reports, svc)
 	e.SetPlanSink(f.plans)
-	f.must(e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: f.id, Trigger: TriggerManual, RequestedBy: "alice"}))
+	f.must(e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: f.id, Trigger: aiops.TriggerManual, RequestedBy: "alice"}))
 	rows, err := f.db.AIReport.ListByIncident(context.Background(), f.id)
 	f.must(err)
 	if len(rows) == 0 {
