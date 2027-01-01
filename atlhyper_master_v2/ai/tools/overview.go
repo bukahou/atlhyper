@@ -8,7 +8,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 )
@@ -91,7 +90,7 @@ func overviewCollection(snap *cluster.ClusterSnapshot, now time.Time) map[string
 	}
 	out := make(map[string]model.ListCollection, len(kinds))
 	for key, staleKind := range kinds {
-		out[key] = convert.ListCollectionOf(snap, staleKind, now)
+		out[key] = model.ListCollectionFrom(snap.CollectionOf(staleKind, now))
 	}
 	return out
 }

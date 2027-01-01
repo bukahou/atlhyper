@@ -47,7 +47,7 @@ func DeploymentDetail(src *cluster.Deployment, snap *cluster.ClusterSnapshot, up
 		CreatedAt:      stamp(src.Summary.CreatedAt),
 		UpdatedAt:      stampPtr(updatedAt),
 		Containers:     detailContainers(&src.Template),
-		Pods:           detailPods(pods, FindReplacedPods(snap)),
+		Pods:           detailPods(pods, cluster.FindReplacedPods(snap)),
 		PodsCollection: ownedPodsCollection(snap, "Deployment", now),
 		Services:       servicesSelecting(snap, src.Summary.Namespace, src.Template.Labels),
 		OwnWorkload:    own,
@@ -86,7 +86,7 @@ func StatefulSetDetail(src *cluster.StatefulSet, snap *cluster.ClusterSnapshot, 
 		CreatedAt:      stamp(src.Summary.CreatedAt),
 		VolumeClaims:   claims,
 		Containers:     detailContainers(&src.Template),
-		Pods:           detailPods(pods, FindReplacedPods(snap)),
+		Pods:           detailPods(pods, cluster.FindReplacedPods(snap)),
 		PodsCollection: ownedPodsCollection(snap, "StatefulSet", now),
 	}
 }
@@ -107,7 +107,7 @@ func DaemonSetDetail(src *cluster.DaemonSet, snap *cluster.ClusterSnapshot, now 
 		Strategy:       detailStrategy(src.Spec.UpdateStrategy),
 		CreatedAt:      stamp(sm.CreatedAt),
 		Containers:     detailContainers(&src.Template),
-		Pods:           detailPods(pods, FindReplacedPods(snap)),
+		Pods:           detailPods(pods, cluster.FindReplacedPods(snap)),
 		PodsCollection: ownedPodsCollection(snap, "DaemonSet", now),
 	}
 }
@@ -132,7 +132,7 @@ func JobDetail(src *cluster.Job, snap *cluster.ClusterSnapshot, now time.Time) m
 		Completions: src.Completions, Parallelism: src.Parallelism, BackoffLimit: src.BackoffLimit,
 		CreatedAt:      stamp(src.CreatedAt),
 		Containers:     detailContainers(&src.Template),
-		Pods:           detailPods(pods, FindReplacedPods(snap)),
+		Pods:           detailPods(pods, cluster.FindReplacedPods(snap)),
 		PodsCollection: ownedPodsCollection(snap, "Job", now),
 	}
 }
@@ -227,7 +227,7 @@ func PodDetail(src *cluster.Pod, snap *cluster.ClusterSnapshot) model.PodDetail 
 	return model.PodDetail{
 		Name: src.Summary.Name, Namespace: src.Summary.Namespace, Node: src.Summary.NodeName,
 		PodIP: src.Status.PodIP, HostIP: src.Status.HostIP, QoSClass: src.Status.QoSClass, Phase: src.Status.Phase,
-		StatusLevel: FindReplacedPods(snap).Level(src), StatusReason: PodStatusReason(src), Restarts: src.Status.Restarts,
+		StatusLevel: PodShownLevel(src, cluster.FindReplacedPods(snap)), StatusReason: PodStatusReason(src), Restarts: src.Status.Restarts,
 		CreatedAt: stamp(src.Summary.CreatedAt), Owner: podOwner(src, snap), Usage: PodUsage(src), Containers: cs,
 	}
 }

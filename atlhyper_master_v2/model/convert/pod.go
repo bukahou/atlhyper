@@ -11,7 +11,7 @@ import (
 )
 
 // PodItem 转换为列表项（扁平）
-func PodItem(src *cluster.Pod, replaced ReplacedPods) model.PodItem {
+func PodItem(src *cluster.Pod, replaced cluster.ReplacedPods) model.PodItem {
 	deployment := inferDeployment(src)
 	cpuText := CPUUsageText(src.Status.CPUUsage)
 	if cpuText == "" {
@@ -28,7 +28,7 @@ func PodItem(src *cluster.Pod, replaced ReplacedPods) model.PodItem {
 		Deployment:   deployment,
 		Ready:        src.Status.Ready,
 		Phase:        src.Status.Phase,
-		StatusLevel:  replaced.Level(src),
+		StatusLevel:  PodShownLevel(src, replaced),
 		StatusReason: PodStatusReason(src),
 		Restarts:     src.Status.Restarts,
 		CPUText:      cpuText,
@@ -69,7 +69,7 @@ func ratioPct(part, whole int64) float64 {
 }
 
 // PodItems 转换多个 Pod 为列表项
-func PodItems(src []cluster.Pod, replaced ReplacedPods) []model.PodItem {
+func PodItems(src []cluster.Pod, replaced cluster.ReplacedPods) []model.PodItem {
 	if src == nil {
 		return []model.PodItem{}
 	}

@@ -28,11 +28,11 @@ func (q *K8sQuery) GetNodePods(ctx context.Context, clusterID, nodeName, sortKey
 			running = append(running, p)
 		}
 	}
-	return &model.NodePods{Sort: sortKey, Pods: sortedNodePodRows(running, sortKey, nil), Finished: sortedNodePodRows(finished, sortKey, convert.FindReplacedPods(snapshot))}, nil
+	return &model.NodePods{Sort: sortKey, Pods: sortedNodePodRows(running, sortKey, nil), Finished: sortedNodePodRows(finished, sortKey, cluster.FindReplacedPods(snapshot))}, nil
 }
 
 // sortedNodePodRows 排序用的数与页面上写的数同源：用量取快照的原始读数，占上限取转换后的百分比
-func sortedNodePodRows(pods []cluster.Pod, sortKey string, replaced convert.ReplacedPods) []model.NodePodRow {
+func sortedNodePodRows(pods []cluster.Pod, sortKey string, replaced cluster.ReplacedPods) []model.NodePodRow {
 	type keyed struct {
 		row   model.NodePodRow
 		value float64

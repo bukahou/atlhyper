@@ -19,7 +19,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -222,7 +221,7 @@ func prependFields(brief workloadBrief, object string) (string, error) {
 
 func podsOfWorkload(snap *cluster.ClusterSnapshot, p queryClusterParams, pods []*cluster.Pod, now time.Time) *workloadPods {
 	out := &workloadPods{AsOf: snap.FetchedAt.UTC(), Total: len(pods), Items: []podLine{}, Probes: probesOf(snap, p)}
-	sorted, replaced := slices.Clone(pods), convert.FindReplacedPods(snap)
+	sorted, replaced := slices.Clone(pods), cluster.FindReplacedPods(snap)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		a, b := sorted[i], sorted[j]
 		if ra, rb := recentlyRestarted(a, now), recentlyRestarted(b, now); ra != rb {

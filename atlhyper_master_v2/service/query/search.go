@@ -134,12 +134,12 @@ func searchSnapshot(snap *cluster.ClusterSnapshot, add func(string, model.Search
 	for _, s := range untracedServices(snap) {
 		service(s.Summary.Namespace, s.Summary.Name)
 	}
-	replaced := convert.FindReplacedPods(snap)
+	replaced := cluster.FindReplacedPods(snap)
 	for i := range snap.Pods {
 		p := &snap.Pods[i]
 		// 状态与颜色与 Pod 清单同一条规则：给原因代码与阶段，页面用同一张文案表翻译（不给 K8s 原文）
 		tone := ""
-		switch replaced.Level(p) {
+		switch convert.PodShownLevel(p, replaced) {
 		case model.StatusError:
 			tone = "crit"
 		case model.StatusWarning:

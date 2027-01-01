@@ -54,9 +54,9 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 			return vi > vj
 		})
 	case model.PodSortAbnormal:
-		replaced := convert.FindReplacedPods(snapshot)
+		replaced := cluster.FindReplacedPods(snapshot)
 		sort.SliceStable(result, func(i, j int) bool {
-			ri, rj := replaced.Rank(&result[i]), replaced.Rank(&result[j])
+			ri, rj := convert.PodShownRank(&result[i], replaced), convert.PodShownRank(&result[j], replaced)
 			if ri != rj {
 				return ri < rj
 			}

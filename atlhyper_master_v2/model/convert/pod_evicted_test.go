@@ -44,13 +44,13 @@ func TestReplacedPods(t *testing.T) {
 		"没有上层、没有谁会来替它": {[]cluster.Pod{func() cluster.Pod { p := shell(""); p.Summary.OwnerKind = ""; return p }(), ownedPod("web-new", "web-1", gone.Add(time.Second), true, gone)}, model.StatusError},
 	} {
 		snap := &cluster.ClusterSnapshot{Pods: c.pods, ReplicaSets: rss}
-		item := PodItems(snap.Pods, FindReplacedPods(snap))[0]
+		item := PodItems(snap.Pods, cluster.FindReplacedPods(snap))[0]
 		if item.StatusLevel != c.want || item.StatusReason != "EvictedDisk" {
 			t.Errorf("%s：%s / %s，应为 %s / EvictedDisk", name, item.StatusLevel, item.StatusReason, c.want)
 		}
 		shells := 0
 		for i := range c.pods {
-			if FindReplacedPods(snap).Level(&c.pods[i]) == model.StatusError {
+			if PodShownLevel(&c.pods[i], cluster.FindReplacedPods(snap)) == model.StatusError {
 				shells++
 			}
 		}
