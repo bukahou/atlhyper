@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/onboard/conformance"
 	"AtlHyper/atlhyper_master/resolve/incidentflow"
 	"AtlHyper/atlhyper_master/self/config"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // newGateway 页面与接口的入口，连同接在同一个端口上的 MCP 与外部登录（后两样没启用时为 nil）
@@ -19,14 +20,14 @@ func newGateway(cfg *config.AppConfig, modules moduleParts, services servicePart
 	var mcpEntry gateway.MCPEntry
 	var err error
 	if modules.programs.Enabled() {
-		if mcpEntry, err = newMCPServer(cfg, services.facade, modules.db, modules.programs, modules.aiService.Tools(), tools.base); err != nil {
+		if mcpEntry, err = wiring.NewMCPServer(cfg, services.facade, modules.db, modules.programs, modules.aiService.Tools(), tools.base); err != nil {
 			return nil, nil, err
 		}
 	}
 
 	// 初始化 Gateway
 	// 外部登录（可选）
-	externalLogin, err := newExternalLogin(cfg, modules.db, services.facade, services.members.SignOutEverywhere, modules.sessions)
+	externalLogin, err := wiring.NewExternalLogin(cfg, modules.db, services.facade, services.members.SignOutEverywhere, modules.sessions)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -78,7 +79,7 @@ func newGateway(cfg *config.AppConfig, modules moduleParts, services servicePart
 		AuditRetention:     cfg.Database.AuditRetention,
 
 		ConversationRetention: cfg.Database.AIConversationRetention,
-		OwnAITools:            ownAITools(cfg, modules.aiService.Tools().Names(), modules.programs.Enabled(), modules.db.AIToolStats),
+		OwnAITools:            wiring.OwnAITools(cfg, modules.aiService.Tools().Names(), modules.programs.Enabled(), modules.db.AIToolStats),
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 

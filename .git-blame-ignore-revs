@@ -87,3 +87,5 @@ bb9b65cf2dbe078d12fa78e835bf3dc742ca3aef # 主控启动的接线：入口下面�
 6cf0e2b63183a2a60fc7f16af38768674667aed5 # 主控启动的接线：读代码仓的客户端与 AI 工具从 NewMaster 搬到 ai_tools_wiring.go
 dc9f2ee84bebb10bc8a2668a9cf5c5db0bb12c11 # 主控启动的接线：网关从 NewMaster 搬到 gateway_wiring.go、按保留期清理的清单搬到 upkeep.go；master.go 不到 300 行，从超长名单去掉
 25a27c6fce382ff5ab1582b42001b36d6674ed2e # 主控启动的接线：检测情形的测试也要用的六样搬进子包 atlhyper_master/wiring
+40553f1757334d71d49d06dfa6b7cac1c7093560 # 主控启动的接线：不在 K8s 里的机器、环境体检、整点统计、盯发布、自己的 AI 工具清单搬进子包 atlhyper_master/wiring
+760247ac2ab43335b919ab4b5ecb9b8cfd40584c # 主控启动的接线：打开主库、登录与成员、外部程序、发件设置搬进子包 atlhyper_master/wiring

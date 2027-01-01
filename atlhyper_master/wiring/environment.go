@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"AtlHyper/atlhyper_master/intake/datahub"
@@ -7,8 +7,8 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// newEnvironmentCheck 环境体检：从快照、各样数据的新鲜度与探测结果判
-func newEnvironmentCheck(db *database.DB, store datahub.Store, freshness envcheck.Freshness, probes envcheck.Probes, outside *machines.Service) *envcheck.Service {
+// NewEnvironmentCheck 环境体检：从快照、各样数据的新鲜度与探测结果判
+func NewEnvironmentCheck(db *database.DB, store datahub.Store, freshness envcheck.Freshness, probes envcheck.Probes, outside *machines.Service) *envcheck.Service {
 	return envcheck.NewEnvironmentService(envcheck.Sources{Store: store, Freshness: freshness, Probes: probes, Dismissals: db.EnvironmentDismissal, Machines: machineCounter{outside}}, nil)
 }
 

@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/code/codelocate/live"
+	"AtlHyper/atlhyper_master/intake/hourstats"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/services/profiles"
 )
@@ -39,6 +40,14 @@ func retentionJobs(cfg *config.AppConfig, modules moduleParts) []retentionJob {
 		{name: "剖析结果", keep: profiles.Retention, purge: modules.db.Profile.DeleteBefore},
 		{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: modules.db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
 	}...)
+}
+
+// hourStatsRetention 存着的统计各留多久
+func hourStatsRetention(hours *hourstats.Service) (jobs []retentionJob) {
+	for _, r := range hours.Retentions() {
+		jobs = append(jobs, retentionJob{name: r.Name, keep: r.Keep, purge: r.Purge})
+	}
+	return jobs
 }
 
 // runRetention 启动时清理一次，之后每小时一次；ctx 结束即退出

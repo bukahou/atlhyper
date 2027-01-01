@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"context"
@@ -15,19 +15,19 @@ import (
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 )
 
-// openMainDatabase 打开主库（迁移、种子）、设置凭据加密密钥、把旧密钥加密的凭据改用当前密钥重新加密、首次启动时登记集群。
+// OpenMainDatabase 打开主库（迁移、种子）、设置凭据加密密钥、把旧密钥加密的凭据改用当前密钥重新加密、首次启动时登记集群。
 // 返回实际打开的库路径（复发日志库放在它旁边）；失败时已打开的连接会关掉
-func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
+func OpenMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	dialect := sqlite.NewDialect()
 	first, err := firstClusterFrom(cfg.Bootstrap) // 写得不对时在建库之前就失败
 	if err != nil {
 		return nil, "", err
 	}
-	options, err := repoOptions(cfg)
+	options, err := RepoOptions(cfg)
 	if err != nil {
 		return nil, "", err
 	}
-	if err := checkSignInConfig(cfg); err != nil {
+	if err := CheckSignInConfig(cfg); err != nil {
 		return nil, "", err
 	}
 	dbPath := resolveDBPath(cfg.Database.Path)

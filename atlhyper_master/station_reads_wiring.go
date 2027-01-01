@@ -39,7 +39,7 @@ func newStationReads(data storageParts, engine aiops.Engine) stationReadParts {
 
 	// Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
 	// 长时间范围的链路统计与日志条数由按整点存下的小时合出来，存着的不够用时照旧整段现查
-	hourStats := newHourStats(data.db, cmdOps, data.store, engine)
+	hourStats := wiring.NewHourStats(data.db, cmdOps, data.store, engine)
 	agentQueries := agentquery.NewAgentQueryRunner(hourStats)
 	probeSvc.ShareQueries(agentQueries)
 	podMetrics := podmetrics.NewPodMetricsService(agentQueries, data.store)

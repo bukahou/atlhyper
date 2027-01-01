@@ -7,7 +7,7 @@
 //
 // 装配分段写，一段一个 *_wiring.go：入口下面的模块一段接一段在 newModules 里造（后一段要用的写在参数里），
 // 入口（查询与写入、Station、通知、AI 工具、网关）在 NewMaster 里从造好的模块里取。
-// 检测情形的测试也要用的几样装配在子包 wiring 里
+// 这个包只管先后；一样模块怎么造在子包 wiring 里，检测情形的测试也从那里取
 //
 // 架构设计:
 //   - 外部访问: Gateway → Query（读取）/ CommandService（写入）→ Store / CommandBus
