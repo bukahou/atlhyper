@@ -18,7 +18,7 @@ func TestFreshFinalRisks_DropsPropagatedShare(t *testing.T) {
 	s := NewScorer(nil)
 	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	s.SetClock(func() time.Time { return at })
-	s.Calculate("c1", g, []*aiops.AnomalyResult{podCrash}, nil)
+	s.Calculate("c1", g, []*aiops.AnomalyResult{podCrash})
 	full := s.GetEntityRisk("c1", "shop/service/api").RFinal
 	if full <= 0 {
 		t.Fatalf("前置条件：服务应从 Pod 传到风险，实际 %.3f", full)

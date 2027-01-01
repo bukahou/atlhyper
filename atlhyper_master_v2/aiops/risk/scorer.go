@@ -50,7 +50,6 @@ func (s *Scorer) Calculate(
 	clusterID string,
 	graph *aiops.DependencyGraph,
 	anomalies []*aiops.AnomalyResult,
-	sloCtx *SLOContext,
 ) *aiops.ClusterRisk {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -77,7 +76,7 @@ func (s *Scorer) Calculate(
 	s.entityMap[clusterID] = entityRisks
 
 	// 聚合 ClusterRisk
-	clusterRisk := Aggregate(clusterID, entityRisks, finalRisks, sloCtx, s.config, now)
+	clusterRisk := Aggregate(clusterID, entityRisks, finalRisks)
 	s.results[clusterID] = clusterRisk
 
 	return clusterRisk

@@ -64,16 +64,12 @@ func orDetail(model, detail string) string {
 // AnomaliesNamed 说「有几个对象有异常信号」时点名几个
 const AnomaliesNamed = 3
 
-// ClusterRisk 集群整体风险
+// ClusterRisk 集群里有异常信号的实体
 type ClusterRisk struct {
-	ClusterID     string  `json:"clusterId"`
-	Risk          float64 `json:"risk"`          // [0, 100]
-	Level         string  `json:"level"`         // "healthy" | "low" | "warning" | "critical"
-	TotalEntities int     `json:"totalEntities"` // 图中总实体数
-	AnomalyCount  int     `json:"anomalyCount"`  // 当前异常实体数
+	ClusterID    string
+	AnomalyCount int // 当前异常实体数
 	// Anomalies 异常实体里风险最高的几个（最多 AnomaliesNamed 个；只是被传到风险的不算）
-	Anomalies []*EntityRisk `json:"-"`
-	UpdatedAt int64         `json:"updatedAt"`
+	Anomalies []*EntityRisk
 }
 
 // EntityRiskDetail 实体风险详情
@@ -117,20 +113,6 @@ func RiskLevel(rFinal float64) string {
 	case rFinal >= 0.4:
 		return "medium"
 	case rFinal >= 0.2:
-		return "low"
-	default:
-		return "healthy"
-	}
-}
-
-// ClusterRiskLevel 从 ClusterRisk 映射到等级
-func ClusterRiskLevel(risk float64) string {
-	switch {
-	case risk >= 80:
-		return "critical"
-	case risk >= 50:
-		return "warning"
-	case risk >= 20:
 		return "low"
 	default:
 		return "healthy"

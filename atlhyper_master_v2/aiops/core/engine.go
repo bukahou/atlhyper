@@ -44,8 +44,7 @@ type engine struct {
 	incidentStore  *incident.Store
 	graphRepo      database.AIOpsGraphRepository
 	graphSaver     *graphSnapshotSaver // Start 时创建
-	sloRepo        database.SLORepository
-	detectors      detector.Gate // 自带检测的开关；nil = 全开
+	detectors      detector.Gate       // 自带检测的开关；nil = 全开
 
 	// 事件进行中累计证据的节流（同一事件每分钟最多一次）
 	signalThrottle signalThrottle
@@ -247,12 +246,8 @@ func (e *engine) OnSnapshot(clusterID string) {
 		}
 
 		// 3. 风险评分
-		clusterRisk := e.scorer.Calculate(clusterID, graph, results, e.buildSLOContext(clusterID))
-		if clusterRisk != nil {
-			log.Debug("集群风险评分", "cluster", clusterID,
-				"risk", clusterRisk.Risk, "level", clusterRisk.Level,
-				"anomalies", clusterRisk.AnomalyCount)
-		}
+		clusterRisk := e.scorer.Calculate(clusterID, graph, results)
+		log.Debug("风险评分", "cluster", clusterID, "anomalies", clusterRisk.AnomalyCount)
 
 		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）
 		if e.sm != nil {

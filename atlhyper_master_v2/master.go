@@ -251,7 +251,6 @@ func NewMaster() (*Master, error) {
 		BaselineRepo:      db.AIOpsBaseline,
 		IncidentRepo:      db.AIOpsIncident,
 		NewUsuals:         db.NewUsuals, MemoryTrends: db.MemoryTrends,
-		SLORepo:     db.SLO,
 		NodeReboots: changeRecorder, // 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
 		Releases:    changeRecorder,
 		Platform:    platformTracker,

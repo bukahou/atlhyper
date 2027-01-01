@@ -62,7 +62,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 		}),
 		toolkit.MustDefine(toolkit.Spec[clusterRiskParams]{
 			Name:        "get_cluster_risk",
-			Description: "集群当前的风险评分（0–100）与风险最高的实体。想知道「现在整体健康吗、哪里最可疑」时先用它。",
+			Description: "集群里风险最高的实体。想知道「现在整体健康吗、哪里最可疑」时先用它。",
 			Permission:  toolkit.PermAIOpsRead,
 			Sensitivity: toolkit.S0Shape,
 			Refine:      listLimit("top_n"),
@@ -216,15 +216,13 @@ func writeCausalNode(b *strings.Builder, indent string, n *aiops.CausalTreeNode)
 	}
 }
 
-// describeClusterRisk 集群风险与风险最高的几个实体
+// describeClusterRisk 风险最高的几个实体；还没算出来的与没有有风险的分开说
 func describeClusterRisk(cluster *aiops.ClusterRisk, top []*aiops.EntityRisk) string {
 	var b strings.Builder
-	if cluster != nil {
-		fmt.Fprintf(&b, "集群风险分 %.0f（%s）；共 %d 个实体，有异常的 %d 个\n", cluster.Risk, aiops.RiskLevelLabel(cluster.Level), cluster.TotalEntities, cluster.AnomalyCount)
-	} else {
-		b.WriteString("集群风险分：还没有算出来\n")
-	}
 	if len(top) == 0 {
+		if cluster == nil {
+			return "风险还没有算出来"
+		}
 		b.WriteString("没有有风险的实体")
 		return b.String()
 	}

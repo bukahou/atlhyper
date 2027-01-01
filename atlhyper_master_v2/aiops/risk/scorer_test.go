@@ -372,44 +372,6 @@ func TestPropagate_PropagationPaths(t *testing.T) {
 
 // ==================== ClusterRisk 聚合测试 ====================
 
-func TestAggregate_BasicClusterRisk(t *testing.T) {
-	entityRisks := map[string]*aiops.EntityRisk{
-		"default/service/api": {
-			EntityKey: "default/service/api",
-			RLocal:    0.5,
-			RFinal:    0.8,
-		},
-		"default/pod/api-1": {
-			EntityKey: "default/pod/api-1",
-			RLocal:    0.3,
-			RFinal:    0.3,
-		},
-	}
-	finalRisks := map[string]float64{
-		"default/service/api": 0.8,
-		"default/pod/api-1":   0.3,
-	}
-
-	config := DefaultRiskConfig()
-	now := time.Now().Unix()
-
-	clusterRisk := Aggregate("test", entityRisks, finalRisks, nil, config, now)
-
-	// Risk = w1 × max(R_final) × 100 = 0.5 × 0.8 × 100 = 40
-	expectedRisk := 40.0
-	if diff := math.Abs(clusterRisk.Risk - expectedRisk); diff > 0.2 {
-		t.Errorf("expected risk %.1f, got %.1f", expectedRisk, clusterRisk.Risk)
-	}
-	if clusterRisk.Level != "low" {
-		t.Errorf("expected level 'low', got '%s'", clusterRisk.Level)
-	}
-	// anomalyCount 统计 rLocal > 0 的实体
-	if clusterRisk.AnomalyCount != 2 {
-		t.Errorf("expected 2 anomalies, got %d", clusterRisk.AnomalyCount)
-	}
-}
-
-// 点名的异常实体：只有自己有异常信号的（被传到风险的不算），风险高的在前、一样高的按实体键，最多 AnomaliesNamed 个
 func TestAggregate_NamesAnomalies(t *testing.T) {
 	entityRisks, finalRisks := map[string]*aiops.EntityRisk{}, map[string]float64{}
 	add := func(key string, local, final float64) {
@@ -421,7 +383,7 @@ func TestAggregate_NamesAnomalies(t *testing.T) {
 	add("shop/pod/a", 0.2, 0.4)
 	add("shop/service/api", 0.6, 0.8)
 	add("shop/pod/c", 0.1, 0.1)
-	got := Aggregate("test", entityRisks, finalRisks, nil, DefaultRiskConfig(), time.Now().Unix())
+	got := Aggregate("test", entityRisks, finalRisks)
 	keys := []string{}
 	for _, a := range got.Anomalies {
 		keys = append(keys, a.EntityKey)
@@ -430,37 +392,6 @@ func TestAggregate_NamesAnomalies(t *testing.T) {
 		t.Errorf("点名 %v，共 %d 个", keys, got.AnomalyCount)
 	}
 }
-
-func TestAggregate_WithSLOContext(t *testing.T) {
-	entityRisks := map[string]*aiops.EntityRisk{
-		"default/service/api": {
-			EntityKey: "default/service/api",
-			RFinal:    0.6,
-		},
-	}
-	finalRisks := map[string]float64{
-		"default/service/api": 0.6,
-	}
-
-	sloCtx := &SLOContext{MaxBurnRate: 2.5}
-	config := DefaultRiskConfig()
-	now := time.Now().Unix()
-
-	clusterRisk := Aggregate("test", entityRisks, finalRisks, sloCtx, config, now)
-
-	// Risk = 0.5×0.6×100 + 0.3×1.0×100 = 30 + 30（BurnRate ≥ 2 → 燃烧因子 1）
-	if clusterRisk.Risk != 60 {
-		t.Errorf("expected risk 60, got %.1f", clusterRisk.Risk)
-	}
-
-	// 两项都满：最高实体风险 1、燃烧率 ≥ 2 → 80（默认权重下的最高分）
-	full := Aggregate("test", entityRisks, map[string]float64{"default/service/api": 1}, sloCtx, config, now)
-	if full.Risk != 80 || full.Level != "critical" {
-		t.Errorf("两项都满：%.1f %s", full.Risk, full.Level)
-	}
-}
-
-// ==================== Scorer 端到端测试 ====================
 
 func TestScorer_Calculate_E2E(t *testing.T) {
 	// 构建图: Node → Pod → Service
@@ -479,7 +410,7 @@ func TestScorer_Calculate_E2E(t *testing.T) {
 	}
 
 	scorer := NewScorer(nil)
-	clusterRisk := scorer.Calculate("test", graph, anomalies, nil)
+	clusterRisk := scorer.Calculate("test", graph, anomalies)
 
 	if clusterRisk == nil {
 		t.Fatal("expected non-nil cluster risk")
@@ -489,11 +420,8 @@ func TestScorer_Calculate_E2E(t *testing.T) {
 	if clusterRisk.ClusterID != "test" {
 		t.Errorf("expected cluster ID 'test', got '%s'", clusterRisk.ClusterID)
 	}
-	if clusterRisk.Risk < 0 || clusterRisk.Risk > 100 {
-		t.Errorf("cluster risk out of range: %.1f", clusterRisk.Risk)
-	}
-	if clusterRisk.TotalEntities != 3 {
-		t.Errorf("expected 3 entities, got %d", clusterRisk.TotalEntities)
+	if clusterRisk.AnomalyCount != 3 {
+		t.Errorf("有异常信号的实体应为 3 个，得到 %d", clusterRisk.AnomalyCount)
 	}
 
 	// 验证实体风险
@@ -528,7 +456,7 @@ func TestScorer_GetEntityRisk(t *testing.T) {
 	}
 
 	scorer := NewScorer(nil)
-	scorer.Calculate("test", graph, anomalies, nil)
+	scorer.Calculate("test", graph, anomalies)
 
 	risk := scorer.GetEntityRisk("test", "default/pod/api-1")
 	if risk == nil {
@@ -564,7 +492,7 @@ func TestScorer_UpdateFirstAnomalyTimes(t *testing.T) {
 	anomalies1 := []*aiops.AnomalyResult{
 		{EntityKey: "default/pod/api-1", MetricName: "restart_count", IsAnomaly: true, Score: 0.5},
 	}
-	scorer.Calculate("test", graph, anomalies1, nil)
+	scorer.Calculate("test", graph, anomalies1)
 
 	// 获取首次异常时间
 	entityRisk1 := scorer.GetEntityRisk("test", "default/pod/api-1")
@@ -577,7 +505,7 @@ func TestScorer_UpdateFirstAnomalyTimes(t *testing.T) {
 	anomalies2 := []*aiops.AnomalyResult{
 		{EntityKey: "default/pod/api-1", MetricName: "restart_count", IsAnomaly: true, Score: 0.6},
 	}
-	scorer.Calculate("test", graph, anomalies2, nil)
+	scorer.Calculate("test", graph, anomalies2)
 	entityRisk2 := scorer.GetEntityRisk("test", "default/pod/api-1")
 	if entityRisk2.FirstAnomaly != firstTime {
 		t.Error("first anomaly time should not change")
@@ -587,7 +515,7 @@ func TestScorer_UpdateFirstAnomalyTimes(t *testing.T) {
 	anomalies3 := []*aiops.AnomalyResult{
 		{EntityKey: "default/pod/api-1", MetricName: "restart_count", IsAnomaly: false, Score: 0.0},
 	}
-	scorer.Calculate("test", graph, anomalies3, nil)
+	scorer.Calculate("test", graph, anomalies3)
 	entityRisk3 := scorer.GetEntityRisk("test", "default/pod/api-1")
 	if entityRisk3 != nil && entityRisk3.FirstAnomaly != 0 {
 		t.Error("first anomaly time should be cleared after recovery")
@@ -617,29 +545,6 @@ func TestRiskLevel(t *testing.T) {
 		}
 	}
 }
-
-func TestClusterRiskLevel(t *testing.T) {
-	tests := []struct {
-		risk     float64
-		expected string
-	}{
-		{0, "healthy"},
-		{10, "healthy"},
-		{20, "low"},
-		{50, "warning"},
-		{80, "critical"},
-		{100, "critical"},
-	}
-
-	for _, tt := range tests {
-		got := aiops.ClusterRiskLevel(tt.risk)
-		if got != tt.expected {
-			t.Errorf("ClusterRiskLevel(%.0f) = %s, want %s", tt.risk, got, tt.expected)
-		}
-	}
-}
-
-// ==================== Enhanced: 权重配置测试 ====================
 
 func TestServiceWeights_Enhanced(t *testing.T) {
 	config := DefaultRiskConfig()
