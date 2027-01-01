@@ -35,15 +35,7 @@ func (d *aIOpsIncidentDialect) InsertIncident(inc *database.AIOpsIncident) (stri
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		[]any{inc.ID, inc.ClusterID, inc.State, inc.Severity, inc.Subject, inc.RootCause, inc.PeakRisk,
 			utcStamp(inc.StartedAt), inc.Summary, utcStamp(inc.CreatedAt), source, inc.ConditionID, inc.DetectorKey, inc.DetectorTarget, inc.PreviousIncidentID,
-			inc.ExpectedKind, inc.ExpectedRef, inc.ExpectedLabel, stampOrNull(inc.ExpectedUntil), inc.TimesReal}
-}
-
-// stampOrNull 没有时刻时写 NULL
-func stampOrNull(at *time.Time) any {
-	if at == nil {
-		return nil
-	}
-	return utcStamp(*at)
+			inc.ExpectedKind, inc.ExpectedRef, inc.ExpectedLabel, nullableStamp(inc.ExpectedUntil), inc.TimesReal}
 }
 
 // SetExpected 已转成正常故障的不动

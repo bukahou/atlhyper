@@ -1,10 +1,9 @@
-// 通知各表共用的列编解码：时间一律按 UTC 的 RFC 3339 存（字符串比较即时间比较），集合按 JSON 存
+// 通知各表共用的列编解码：集合按 JSON 存（时间列见 stamp_columns.go）
 package sqlite
 
 import (
 	"database/sql"
 	"encoding/json"
-	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -17,35 +16,6 @@ func (d *Dialect) NotifyReceiver() database.NotifyReceiverDialect { return &noti
 func (d *Dialect) NotifyRule() database.NotifyRuleDialect         { return &notifyRuleDialect{} }
 func (d *Dialect) NotifySilence() database.NotifySilenceDialect   { return &notifySilenceDialect{} }
 func (d *Dialect) NotifySMTP() database.NotifySMTPDialect         { return &notifySMTPDialect{} }
-
-// utcStamp 时间 → 列值
-func utcStamp(at time.Time) string { return database.Stamp(at) }
-
-// nullableStamp 可空时间 → 列值；nil 写 NULL
-func nullableStamp(at *time.Time) any {
-	if at == nil {
-		return nil
-	}
-	return utcStamp(*at)
-}
-
-// parseStamp 列值 → 时间；解析不了时返回零值
-func parseStamp(text string) time.Time {
-	at, _ := time.Parse(time.RFC3339, text)
-	return at
-}
-
-// parseNullableStamp 可空列 → 时间指针
-func parseNullableStamp(column sql.NullString) *time.Time {
-	if !column.Valid || column.String == "" {
-		return nil
-	}
-	at, err := time.Parse(time.RFC3339, column.String)
-	if err != nil {
-		return nil
-	}
-	return &at
-}
 
 // nullableInt 可空整数 → 列值
 func nullableInt(value *int) any {

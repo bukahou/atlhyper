@@ -1,7 +1,6 @@
 package sqlite
 
 import (
-	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
@@ -44,10 +43,10 @@ func (d *hourStatsDialect) ScanRow(row interface{ Scan(...any) error }) (databas
 		return r, err
 	}
 	var err error
-	if r.Hour, err = hourStatsTime("hour", hour); err != nil {
+	if r.Hour, err = parseRequiredStamp("hour_stats 的 hour", hour); err != nil {
 		return r, err
 	}
-	r.ComputedAt, err = hourStatsTime("computed_at", computed)
+	r.ComputedAt, err = parseRequiredStamp("hour_stats 的 computed_at", computed)
 	return r, err
 }
 
@@ -58,16 +57,8 @@ func (d *hourStatsDialect) ScanKey(row interface{ Scan(...any) error }) (databas
 		return k, err
 	}
 	var err error
-	k.Hour, err = hourStatsTime("hour", hour)
+	k.Hour, err = parseRequiredStamp("hour_stats 的 hour", hour)
 	return k, err
-}
-
-func hourStatsTime(column, s string) (time.Time, error) {
-	t, err := time.Parse(time.RFC3339, s)
-	if err != nil {
-		return t, fmt.Errorf("hour_stats 的 %s %q: %w", column, s, err)
-	}
-	return t, nil
 }
 
 var _ database.HourStatsDialect = (*hourStatsDialect)(nil)
