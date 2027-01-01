@@ -182,6 +182,7 @@ export const environmentJa: typeof environmentZh = {
     "environment.drops.other": "出せるのは Cilium だけで、ここでは {network} を使っています",
     "environment.drops.unknown": "出せるのは Cilium だけで、ここでは見つかりません",
     "environment.drops.unread": "どのネットワークを使っているか読めませんでした",
+    "environment.drops.not_queried": "今回はパケット破棄の数を取得できませんでした",
 
     "environment.store.ok": "使用量 {used}、今のペースであと {days} 日",
     "environment.store.steady": "使用量 {used}、古いデータは期限で消えるため増え続けません",

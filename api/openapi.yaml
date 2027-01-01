@@ -13198,6 +13198,7 @@ components:
       - environment.drops.other
       - environment.drops.unknown
       - environment.drops.unread
+      - environment.drops.not_queried
       - environment.store.ok
       - environment.store.steady
       - environment.store.new
