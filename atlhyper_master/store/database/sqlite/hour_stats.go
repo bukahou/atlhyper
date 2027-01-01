@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type hourStatsDialect struct{}
@@ -20,12 +21,12 @@ func (d *hourStatsDialect) Save(r *database.HourStatsRow) (string, []any) {
 	return `INSERT INTO hour_stats (` + hourStatsKeyColumns + `, payload, computed_at) VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(cluster_id, part, hour) DO UPDATE SET
 			scheme = excluded.scheme, source_rows = excluded.source_rows, payload = excluded.payload, computed_at = excluded.computed_at`,
-		[]any{r.ClusterID, r.Part, utcStamp(r.Hour), r.Scheme, r.SourceRows, payload, utcStamp(r.ComputedAt)}
+		[]any{r.ClusterID, r.Part, portable.UTCStamp(r.Hour), r.Scheme, r.SourceRows, payload, portable.UTCStamp(r.ComputedAt)}
 }
 
 func (d *hourStatsDialect) Load(clusterID, part string, from, to time.Time) (string, []any) {
 	return `SELECT ` + hourStatsKeyColumns + `, payload, computed_at FROM hour_stats
-		WHERE cluster_id = ? AND part = ? AND hour >= ? AND hour < ? ORDER BY hour`, []any{clusterID, part, utcStamp(from), utcStamp(to)}
+		WHERE cluster_id = ? AND part = ? AND hour >= ? AND hour < ? ORDER BY hour`, []any{clusterID, part, portable.UTCStamp(from), portable.UTCStamp(to)}
 }
 
 func (d *hourStatsDialect) Keys() (string, []any) {
@@ -33,7 +34,7 @@ func (d *hourStatsDialect) Keys() (string, []any) {
 }
 
 func (d *hourStatsDialect) DeleteBefore(part string, before time.Time) (string, []any) {
-	return `DELETE FROM hour_stats WHERE part = ? AND hour < ?`, []any{part, utcStamp(before)}
+	return `DELETE FROM hour_stats WHERE part = ? AND hour < ?`, []any{part, portable.UTCStamp(before)}
 }
 
 func (d *hourStatsDialect) ScanRow(row interface{ Scan(...any) error }) (database.HourStatsRow, error) {
@@ -43,10 +44,10 @@ func (d *hourStatsDialect) ScanRow(row interface{ Scan(...any) error }) (databas
 		return r, err
 	}
 	var err error
-	if r.Hour, err = parseRequiredStamp("hour_stats 的 hour", hour); err != nil {
+	if r.Hour, err = portable.ParseRequiredStamp("hour_stats 的 hour", hour); err != nil {
 		return r, err
 	}
-	r.ComputedAt, err = parseRequiredStamp("hour_stats 的 computed_at", computed)
+	r.ComputedAt, err = portable.ParseRequiredStamp("hour_stats 的 computed_at", computed)
 	return r, err
 }
 
@@ -57,7 +58,7 @@ func (d *hourStatsDialect) ScanKey(row interface{ Scan(...any) error }) (databas
 		return k, err
 	}
 	var err error
-	k.Hour, err = parseRequiredStamp("hour_stats 的 hour", hour)
+	k.Hour, err = portable.ParseRequiredStamp("hour_stats 的 hour", hour)
 	return k, err
 }
 

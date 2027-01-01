@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type tracedServiceWorkloadDialect struct{}
@@ -26,7 +27,7 @@ func (d *tracedServiceWorkloadDialect) Upsert(w database.TracedServiceWorkload) 
 			deployment = excluded.deployment,
 			last_seen = excluded.last_seen,
 			confirmed_at = excluded.confirmed_at`,
-		[]any{w.ClusterID, w.Namespace, w.Service, w.Environment, w.K8sNamespace, w.Deployment, utcStamp(w.LastSeen), utcStamp(w.ConfirmedAt)}
+		[]any{w.ClusterID, w.Namespace, w.Service, w.Environment, w.K8sNamespace, w.Deployment, portable.UTCStamp(w.LastSeen), portable.UTCStamp(w.ConfirmedAt)}
 }
 
 func (d *tracedServiceWorkloadDialect) Delete(k database.TracedServiceWorkloadKey) (string, []any) {
@@ -35,7 +36,7 @@ func (d *tracedServiceWorkloadDialect) Delete(k database.TracedServiceWorkloadKe
 }
 
 func (d *tracedServiceWorkloadDialect) DeleteConfirmedBefore(before time.Time) (string, []any) {
-	return `DELETE FROM traced_service_workloads WHERE confirmed_at < ?`, []any{utcStamp(before)}
+	return `DELETE FROM traced_service_workloads WHERE confirmed_at < ?`, []any{portable.UTCStamp(before)}
 }
 
 func (d *tracedServiceWorkloadDialect) ScanRow(row interface{ Scan(...any) error }) (database.TracedServiceWorkload, error) {
@@ -65,11 +66,11 @@ func (d *tracedServiceWorkloadDialect) UpsertKnownEnv(k database.KnownServiceEnv
 		ON CONFLICT(cluster_id, namespace, service, k8s_namespace) DO UPDATE SET
 			environment = excluded.environment,
 			last_seen = excluded.last_seen`,
-		[]any{k.ClusterID, k.Namespace, k.Service, k.K8sNamespace, k.Environment, utcStamp(k.LastSeen)}
+		[]any{k.ClusterID, k.Namespace, k.Service, k.K8sNamespace, k.Environment, portable.UTCStamp(k.LastSeen)}
 }
 
 func (d *tracedServiceWorkloadDialect) DeleteKnownEnvsSeenBefore(before time.Time) (string, []any) {
-	return `DELETE FROM known_service_envs WHERE last_seen < ?`, []any{utcStamp(before)}
+	return `DELETE FROM known_service_envs WHERE last_seen < ?`, []any{portable.UTCStamp(before)}
 }
 
 func (d *tracedServiceWorkloadDialect) ScanKnownEnv(row interface{ Scan(...any) error }) (database.KnownServiceEnv, error) {

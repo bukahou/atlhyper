@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type conformanceReportDialect struct{}
@@ -17,7 +18,7 @@ func (d *conformanceReportDialect) Save(r *database.ConformanceReport) (string, 
 	return `INSERT INTO conformance_reports (cluster_id, checked_at, report_json) VALUES (?, ?, ?)
 		ON CONFLICT(cluster_id) DO UPDATE SET checked_at = excluded.checked_at, report_json = excluded.report_json
 		WHERE excluded.checked_at >= conformance_reports.checked_at`,
-		[]any{r.ClusterID, utcStamp(r.CheckedAt), r.ReportJSON}
+		[]any{r.ClusterID, portable.UTCStamp(r.CheckedAt), r.ReportJSON}
 }
 
 func (d *conformanceReportDialect) List() (string, []any) {

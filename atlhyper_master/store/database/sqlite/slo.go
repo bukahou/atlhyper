@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type sloDialect struct{}
@@ -32,8 +33,8 @@ func (d *sloDialect) UpsertTarget(t *database.SLOTarget) (string, []any) {
 		updated_at = excluded.updated_at`
 	args := []any{
 		t.ClusterID, t.Host, t.IngressName, t.IngressClass, t.Namespace,
-		boolToInt(t.TLS), t.WindowDays, t.AvailabilityTarget, t.P95LatencyTarget,
-		utcStamp(t.CreatedAt), utcStamp(t.UpdatedAt),
+		portable.BoolToInt(t.TLS), t.WindowDays, t.AvailabilityTarget, t.P95LatencyTarget,
+		portable.UTCStamp(t.CreatedAt), portable.UTCStamp(t.UpdatedAt),
 	}
 	return query, args
 }
@@ -68,8 +69,8 @@ func (d *sloDialect) UpsertRouteMapping(m *database.SLORouteMapping) (string, []
 		updated_at = excluded.updated_at`
 	args := []any{
 		m.ClusterID, m.Domain, m.PathPrefix, m.IngressName, m.Namespace,
-		boolToInt(m.TLS), m.ServiceKey, m.ServiceName, m.ServicePort,
-		utcStamp(m.CreatedAt), utcStamp(m.UpdatedAt),
+		portable.BoolToInt(m.TLS), m.ServiceKey, m.ServiceName, m.ServicePort,
+		portable.UTCStamp(m.CreatedAt), portable.UTCStamp(m.UpdatedAt),
 	}
 	return query, args
 }

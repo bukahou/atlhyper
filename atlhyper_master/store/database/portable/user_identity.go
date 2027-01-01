@@ -1,5 +1,5 @@
-// SQLite UserIdentityDialect 实现
-package sqlite
+// UserIdentityDialect 里写法通用的语句
+package portable
 
 import "AtlHyper/atlhyper_master/store/database"
 

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type dayStatsDialect struct{}
@@ -16,12 +17,12 @@ func (d *dayStatsDialect) Save(r *database.DayStatsRow) (string, []any) {
 	return `INSERT INTO day_stats (` + dayStatsKeyColumns + `, payload, computed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(cluster_id, part, day) DO UPDATE SET scheme = excluded.scheme, source_rows = excluded.source_rows,
 			hours = excluded.hours, payload = excluded.payload, computed_at = excluded.computed_at`,
-		[]any{r.ClusterID, r.Part, utcStamp(r.Day), r.Scheme, r.SourceRows, r.Hours, r.Payload, utcStamp(r.ComputedAt)}
+		[]any{r.ClusterID, r.Part, portable.UTCStamp(r.Day), r.Scheme, r.SourceRows, r.Hours, r.Payload, portable.UTCStamp(r.ComputedAt)}
 }
 
 func (d *dayStatsDialect) Load(clusterID, part string, from, to time.Time) (string, []any) {
 	return `SELECT ` + dayStatsKeyColumns + `, payload, computed_at FROM day_stats
-		WHERE cluster_id = ? AND part = ? AND day >= ? AND day < ? ORDER BY day`, []any{clusterID, part, utcStamp(from), utcStamp(to)}
+		WHERE cluster_id = ? AND part = ? AND day >= ? AND day < ? ORDER BY day`, []any{clusterID, part, portable.UTCStamp(from), portable.UTCStamp(to)}
 }
 
 func (d *dayStatsDialect) Keys() (string, []any) {
@@ -29,7 +30,7 @@ func (d *dayStatsDialect) Keys() (string, []any) {
 }
 
 func (d *dayStatsDialect) DeleteBefore(before time.Time) (string, []any) {
-	return `DELETE FROM day_stats WHERE day < ?`, []any{utcStamp(before)}
+	return `DELETE FROM day_stats WHERE day < ?`, []any{portable.UTCStamp(before)}
 }
 
 func (d *dayStatsDialect) ScanRow(row interface{ Scan(...any) error }) (database.DayStatsRow, error) {
@@ -39,10 +40,10 @@ func (d *dayStatsDialect) ScanRow(row interface{ Scan(...any) error }) (database
 		return r, err
 	}
 	var err error
-	if r.Day, err = parseRequiredStamp("day_stats 的 day", day); err != nil {
+	if r.Day, err = portable.ParseRequiredStamp("day_stats 的 day", day); err != nil {
 		return r, err
 	}
-	r.ComputedAt, err = parseRequiredStamp("day_stats 的 computed_at", computed)
+	r.ComputedAt, err = portable.ParseRequiredStamp("day_stats 的 computed_at", computed)
 	return r, err
 }
 
@@ -53,7 +54,7 @@ func (d *dayStatsDialect) ScanKey(row interface{ Scan(...any) error }) (database
 		return k, err
 	}
 	var err error
-	k.Day, err = parseRequiredStamp("day_stats 的 day", day)
+	k.Day, err = portable.ParseRequiredStamp("day_stats 的 day", day)
 	return k, err
 }
 

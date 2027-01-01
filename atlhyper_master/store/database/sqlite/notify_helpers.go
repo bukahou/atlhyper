@@ -9,13 +9,19 @@ import (
 )
 
 // 各通知方言的取得方法（方言本身没有状态）
-func (d *Dialect) NotifyPolicy() database.NotifyPolicyDialect     { return &notifyPolicyDialect{} }
-func (d *Dialect) NotifyAlert() database.NotifyAlertDialect       { return &notifyAlertDialect{} }
+func (d *Dialect) NotifyPolicy() database.NotifyPolicyDialect { return &notifyPolicyDialect{} }
+
+func (d *Dialect) NotifyAlert() database.NotifyAlertDialect { return &notifyAlertDialect{} }
+
 func (d *Dialect) NotifyDelivery() database.NotifyDeliveryDialect { return &notifyDeliveryDialect{} }
+
 func (d *Dialect) NotifyReceiver() database.NotifyReceiverDialect { return &notifyReceiverDialect{} }
-func (d *Dialect) NotifyRule() database.NotifyRuleDialect         { return &notifyRuleDialect{} }
-func (d *Dialect) NotifySilence() database.NotifySilenceDialect   { return &notifySilenceDialect{} }
-func (d *Dialect) NotifySMTP() database.NotifySMTPDialect         { return &notifySMTPDialect{} }
+
+func (d *Dialect) NotifyRule() database.NotifyRuleDialect { return &notifyRuleDialect{} }
+
+func (d *Dialect) NotifySilence() database.NotifySilenceDialect { return &notifySilenceDialect{} }
+
+func (d *Dialect) NotifySMTP() database.NotifySMTPDialect { return &notifySMTPDialect{} }
 
 // nullableInt 可空整数 → 列值
 func nullableInt(value *int) any {

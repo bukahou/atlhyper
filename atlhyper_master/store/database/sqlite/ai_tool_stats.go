@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type aiToolStatsDialect struct{}
@@ -17,7 +18,7 @@ func (d *aiToolStatsDialect) CountToolCalls(q database.AuditToolCallQuery) (stri
 	const cluster = "CASE WHEN json_valid(request_body) THEN json_extract(request_body, '$.cluster') END"
 	query := "SELECT path, COALESCE(error_message, '') AS code, duration_ms, COUNT(*), COALESCE(SUM(" + chars + "), 0), COUNT(" + chars + ")" +
 		" FROM audit_logs WHERE resource = ? AND source = ? AND timestamp >= ? AND timestamp < ?"
-	args := []any{q.Resource, q.Source, utcStamp(q.Since), utcStamp(q.Until)}
+	args := []any{q.Resource, q.Source, portable.UTCStamp(q.Since), portable.UTCStamp(q.Until)}
 	if q.ClusterID != "" {
 		query += " AND COALESCE(" + cluster + ", '') IN ('', ?)"
 		args = append(args, q.ClusterID)
@@ -30,5 +31,5 @@ func (d *aiToolStatsDialect) SumReusedConclusions(clusterID, eventType, skipReas
 		FROM aiops_incident_timeline t JOIN aiops_incidents i ON i.id = t.incident_id
 		WHERE t.event_type = ? AND t.timestamp >= ? AND t.timestamp < ? AND i.cluster_id = ?
 		  AND json_valid(t.detail) AND json_extract(t.detail, '$.reason') = ?`,
-		[]any{eventType, utcStamp(since), utcStamp(until), clusterID, skipReason}
+		[]any{eventType, portable.UTCStamp(since), portable.UTCStamp(until), clusterID, skipReason}
 }

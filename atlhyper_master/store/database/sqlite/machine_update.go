@@ -4,6 +4,7 @@ import (
 	"database/sql"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 // MachineUpdate 见 database.Dialect
@@ -21,7 +22,7 @@ func (d *machineUpdateDialect) ScanRow(rows *sql.Rows) (*database.MachineUpdate,
 	if err := rows.Scan(&u.MachineID, &u.ID, &u.Version, &u.From, &u.AskedBy, &askedAt, &u.Phase, &phaseAt, &u.Reason); err != nil {
 		return nil, err
 	}
-	u.AskedAt, u.PhaseAt = parseStamp(askedAt), parseStamp(phaseAt)
+	u.AskedAt, u.PhaseAt = portable.ParseStamp(askedAt), portable.ParseStamp(phaseAt)
 	return u, nil
 }
 
@@ -29,7 +30,7 @@ func (d *machineUpdateDialect) Upsert(u *database.MachineUpdate) (string, []any)
 	return `INSERT INTO machine_updates (machine_id, id, version, from_version, asked_by, asked_at, phase, phase_at, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (machine_id) DO UPDATE SET id = excluded.id, version = excluded.version, from_version = excluded.from_version, asked_by = excluded.asked_by,
 			asked_at = excluded.asked_at, phase = excluded.phase, phase_at = excluded.phase_at, reason = excluded.reason`,
-		[]any{u.MachineID, u.ID, u.Version, u.From, u.AskedBy, utcStamp(u.AskedAt), u.Phase, utcStamp(u.PhaseAt), u.Reason}
+		[]any{u.MachineID, u.ID, u.Version, u.From, u.AskedBy, portable.UTCStamp(u.AskedAt), u.Phase, portable.UTCStamp(u.PhaseAt), u.Reason}
 }
 
 func (d *machineUpdateDialect) Delete(machineID string) (string, []any) {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type clusterDialect struct{}
@@ -14,19 +15,19 @@ type clusterDialect struct{}
 const clusterColumns = "cluster_id, name, description, token_hash, token_prefix, token_issued_at, created_at, updated_at"
 
 func (d *clusterDialect) Insert(cluster *database.Cluster, now time.Time) (string, []any) {
-	stamp := utcStamp(now)
+	stamp := portable.UTCStamp(now)
 	return `INSERT INTO clusters (cluster_id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
 		[]any{cluster.ClusterID, cluster.Name, cluster.Description, stamp, stamp}
 }
 
 func (d *clusterDialect) UpdateProfile(clusterID, name, description string, now time.Time) (string, []any) {
 	return `UPDATE clusters SET name = ?, description = ?, updated_at = ? WHERE cluster_id = ?`,
-		[]any{name, description, utcStamp(now), clusterID}
+		[]any{name, description, portable.UTCStamp(now), clusterID}
 }
 
 func (d *clusterDialect) UpdateToken(clusterID, tokenHash, tokenPrefix string, issuedAt, now time.Time) (string, []any) {
 	return `UPDATE clusters SET token_hash = ?, token_prefix = ?, token_issued_at = ?, updated_at = ? WHERE cluster_id = ?`,
-		[]any{tokenHash, tokenPrefix, utcStamp(issuedAt), utcStamp(now), clusterID}
+		[]any{tokenHash, tokenPrefix, portable.UTCStamp(issuedAt), portable.UTCStamp(now), clusterID}
 }
 
 func (d *clusterDialect) Delete(clusterID string) (string, []any) {

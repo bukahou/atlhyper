@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type aiReportDialect struct{}
@@ -25,12 +26,12 @@ const (
 
 func aiReportValues(r *database.AIReport) []any {
 	return []any{
-		nullString(r.IncidentID), r.ClusterID, r.Role, r.Trigger,
+		portable.NullString(r.IncidentID), r.ClusterID, r.Role, r.Trigger,
 		r.Summary, r.RootCauseAnalysis, r.Recommendations, r.SimilarIncidents,
 		r.InvestigationSteps, r.EvidenceChain, r.Findings, r.Proposals, r.RequestedBy, r.Note,
 		r.IncidentSeverity, r.IncidentMembers,
 		r.ProviderName, r.Model, r.InputTokens, r.OutputTokens, r.DurationMs,
-		optionalStamp(r.EvidenceAt), r.Outdated, utcStamp(r.CreatedAt),
+		portable.OptionalStamp(r.EvidenceAt), r.Outdated, portable.UTCStamp(r.CreatedAt),
 	}
 }
 
@@ -55,7 +56,7 @@ func (d *aiReportDialect) SelectByID(id int64) (string, []any) {
 }
 
 func (d *aiReportDialect) DeleteBefore(before time.Time) (string, []any) {
-	return `DELETE FROM ai_reports WHERE created_at < ?`, []any{utcStamp(before)}
+	return `DELETE FROM ai_reports WHERE created_at < ?`, []any{portable.UTCStamp(before)}
 }
 
 // stepRounds 一份报告的调查步骤逐轮展开（不是合法 JSON 数组时为空）；stepCalls 一轮里的调用（不是对象数组时为空）
@@ -82,7 +83,7 @@ func (d *aiReportDialect) ClearStepContentBefore(before time.Time) (string, []an
 			WHEN rd.type = 'object' THEN rd.value
 			ELSE json_quote(rd.value) END) ORDER BY rd.key)
 		FROM ` + stepRounds + ` rd)
-	WHERE created_at < ? AND EXISTS (SELECT 1 FROM ` + stepRounds + ` rd, ` + stepCalls + ` c WHERE ` + expiredStepCall + `)`, []any{utcStamp(before)}
+	WHERE created_at < ? AND EXISTS (SELECT 1 FROM ` + stepRounds + ` rd, ` + stepCalls + ` c WHERE ` + expiredStepCall + `)`, []any{portable.UTCStamp(before)}
 }
 
 func (d *aiReportDialect) ClearOutdated(id int64, from string) (string, []any) {
@@ -139,7 +140,7 @@ func (d *aiReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {
 		r.Model = model.String
 	}
 	r.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	if r.EvidenceAt, err = parseOptionalStamp(evidenceAt); err != nil {
+	if r.EvidenceAt, err = portable.ParseOptionalStamp(evidenceAt); err != nil {
 		return nil, fmt.Errorf("ai_reports.evidence_at: %w", err)
 	}
 
@@ -166,13 +167,5 @@ const selectAIReportColumns = `SELECT id, incident_id, cluster_id, role, trigger
 	incident_severity, incident_members,
 	provider_name, model, input_tokens, output_tokens, duration_ms,
 	evidence_at, outdated, created_at`
-
-// nullString 将空字符串转为 sql.NullString
-func nullString(s string) sql.NullString {
-	if s == "" {
-		return sql.NullString{}
-	}
-	return sql.NullString{String: s, Valid: true}
-}
 
 var _ database.AIReportDialect = (*aiReportDialect)(nil)

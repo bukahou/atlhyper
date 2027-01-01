@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type errorGroupDialect struct{}
@@ -22,7 +23,7 @@ const maxInheritFrom = 3
 // 新建时按 InheritFrom 继承第一次出现（取最早）与已知标记（几行都标过时取最早标的；已有的行不再继承：标记以这一行自己的为准）；
 // 拆之前是哪一种记下后不再清掉（后来某一段这一种全来自 span 事件时不算分出来的）
 func (d *errorGroupDialect) UpsertGroup(g *database.ErrorGroup) (string, []any) {
-	first := utcStamp(g.FirstSeen)
+	first := portable.UTCStamp(g.FirstSeen)
 	inherit := make([]any, maxInheritFrom)
 	for i := range inherit {
 		inherit[i] = ""
@@ -37,7 +38,7 @@ func (d *errorGroupDialect) UpsertGroup(g *database.ErrorGroup) (string, []any) 
 	rows := func() []any { return append([]any{g.ClusterID}, inherit...) }
 	args := []any{g.ClusterID, g.Fingerprint, g.Service, g.Namespace, g.ErrorType, g.Operation, g.Peer, g.Class, first}
 	args = append(args, rows()...)
-	args = append(args, first, utcStamp(g.LastSeen))
+	args = append(args, first, portable.UTCStamp(g.LastSeen))
 	args = append(args, rows()...)
 	args = append(args, rows()...)
 	args = append(args, g.Scheme, g.StatusCode, g.Method, g.Environment, g.LegacyFingerprint, g.SplitFrom)
@@ -81,7 +82,7 @@ func (d *errorGroupDialect) SelectGroup(clusterID, fingerprint string) (string, 
 
 func (d *errorGroupDialect) SetKnown(clusterID, fingerprint, by string, at time.Time) (string, []any) {
 	return `UPDATE error_groups SET known_by = ?, known_at = ? WHERE cluster_id = ? AND fingerprint = ?`,
-		[]any{by, utcStamp(at), clusterID, fingerprint}
+		[]any{by, portable.UTCStamp(at), clusterID, fingerprint}
 }
 
 func (d *errorGroupDialect) SelectRefreshedUntil(clusterID string) (string, []any) {
@@ -90,7 +91,7 @@ func (d *errorGroupDialect) SelectRefreshedUntil(clusterID string) (string, []an
 
 func (d *errorGroupDialect) UpsertRefreshedUntil(clusterID string, at time.Time) (string, []any) {
 	return `INSERT INTO error_group_progress (cluster_id, refreshed_until) VALUES (?, ?)
-		ON CONFLICT(cluster_id) DO UPDATE SET refreshed_until = excluded.refreshed_until`, []any{clusterID, utcStamp(at)}
+		ON CONFLICT(cluster_id) DO UPDATE SET refreshed_until = excluded.refreshed_until`, []any{clusterID, portable.UTCStamp(at)}
 }
 
 func (d *errorGroupDialect) ScanGroup(row interface{ Scan(...any) error }) (*database.ErrorGroup, error) {
@@ -99,9 +100,9 @@ func (d *errorGroupDialect) ScanGroup(row interface{ Scan(...any) error }) (*dat
 	if err := row.Scan(&g.ClusterID, &g.Fingerprint, &g.Service, &g.Namespace, &g.ErrorType, &g.Operation, &g.Peer, &g.Class, &first, &last, &g.KnownBy, &knownAt, &g.Scheme, &g.StatusCode, &g.Method, &g.Environment, &g.LegacyFingerprint, &g.SplitFrom); err != nil {
 		return nil, err
 	}
-	g.FirstSeen, g.LastSeen = parseStamp(first), parseStamp(last)
+	g.FirstSeen, g.LastSeen = portable.ParseStamp(first), portable.ParseStamp(last)
 	if knownAt != "" {
-		g.KnownAt = parseStamp(knownAt)
+		g.KnownAt = portable.ParseStamp(knownAt)
 	}
 	return g, nil
 }
@@ -116,21 +117,21 @@ func (d *errorGroupDialect) SelectOpenEpisode(clusterID, fingerprint string) (st
 func (d *errorGroupDialect) InsertEpisode(e *database.ErrorGroupEpisode) (string, []any) {
 	ended := ""
 	if !e.EndedAt.IsZero() {
-		ended = utcStamp(e.EndedAt)
+		ended = portable.UTCStamp(e.EndedAt)
 	}
 	return `INSERT INTO error_group_episodes (` + errorEpisodeCols + `) VALUES (?, ?, ?, ?, ?, ?)`,
-		[]any{e.ClusterID, e.Fingerprint, utcStamp(e.StartedAt), ended, e.Count, e.IncidentID}
+		[]any{e.ClusterID, e.Fingerprint, portable.UTCStamp(e.StartedAt), ended, e.Count, e.IncidentID}
 }
 
 func (d *errorGroupDialect) AddToEpisode(clusterID, fingerprint string, startedAt time.Time, n int64) (string, []any) {
 	return `UPDATE error_group_episodes SET count = count + ? WHERE cluster_id = ? AND fingerprint = ? AND started_at = ?`,
-		[]any{n, clusterID, fingerprint, utcStamp(startedAt)}
+		[]any{n, clusterID, fingerprint, portable.UTCStamp(startedAt)}
 }
 
 // FillEpisodeIncident 只补空的：已有事件号的一回不改
 func (d *errorGroupDialect) FillEpisodeIncident(clusterID, fingerprint string, startedAt time.Time, incidentID string) (string, []any) {
 	return `UPDATE error_group_episodes SET incident_id = ? WHERE cluster_id = ? AND fingerprint = ? AND started_at = ? AND incident_id = ''`,
-		[]any{incidentID, clusterID, fingerprint, utcStamp(startedAt)}
+		[]any{incidentID, clusterID, fingerprint, portable.UTCStamp(startedAt)}
 }
 
 func (d *errorGroupDialect) CloseQuietEpisodes(clusterID string, quietSince time.Time) (string, []any) {
@@ -138,7 +139,7 @@ func (d *errorGroupDialect) CloseQuietEpisodes(clusterID string, quietSince time
 			SELECT g.last_seen FROM error_groups g WHERE g.cluster_id = error_group_episodes.cluster_id AND g.fingerprint = error_group_episodes.fingerprint)
 		WHERE cluster_id = ? AND ended_at = '' AND EXISTS (
 			SELECT 1 FROM error_groups g WHERE g.cluster_id = error_group_episodes.cluster_id AND g.fingerprint = error_group_episodes.fingerprint AND g.last_seen < ?)`,
-		[]any{clusterID, utcStamp(quietSince)}
+		[]any{clusterID, portable.UTCStamp(quietSince)}
 }
 
 func (d *errorGroupDialect) SelectEpisodes(clusterID, fingerprint string, limit int) (string, []any) {
@@ -152,9 +153,9 @@ func (d *errorGroupDialect) ScanEpisode(row interface{ Scan(...any) error }) (*d
 	if err := row.Scan(&e.ClusterID, &e.Fingerprint, &started, &ended, &e.Count, &e.IncidentID); err != nil {
 		return nil, err
 	}
-	e.StartedAt = parseStamp(started)
+	e.StartedAt = portable.ParseStamp(started)
 	if ended != "" {
-		e.EndedAt = parseStamp(ended)
+		e.EndedAt = portable.ParseStamp(ended)
 	}
 	return e, nil
 }
@@ -178,7 +179,7 @@ func (d *errorGroupDialect) ScanEpisodeSummary(row interface{ Scan(...any) error
 	if err := row.Scan(&s.Fingerprint, &s.Episodes, &latest, &s.LatestIncidentID, &open); err != nil {
 		return nil, err
 	}
-	s.LatestStartedAt, s.LatestOpen = parseStamp(latest), open != 0
+	s.LatestStartedAt, s.LatestOpen = portable.ParseStamp(latest), open != 0
 	return s, nil
 }
 

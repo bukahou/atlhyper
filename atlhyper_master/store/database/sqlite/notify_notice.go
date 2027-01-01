@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type notifyNoticeDialect struct{}
@@ -19,7 +20,7 @@ func (d *notifyNoticeDialect) Insert(n *database.NotifyNotice) (string, []any) {
 		details = map[string]string{}
 	}
 	return `INSERT INTO notify_notices (` + notifyNoticeColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		[]any{n.ID, n.Kind, n.ClusterID, n.IncidentID, n.Severity, n.Subject, n.Title, encodeJSON(details), utcStamp(n.CreatedAt)}
+		[]any{n.ID, n.Kind, n.ClusterID, n.IncidentID, n.Severity, n.Subject, n.Title, encodeJSON(details), portable.UTCStamp(n.CreatedAt)}
 }
 
 func (d *notifyNoticeDialect) SelectByID(id string) (string, []any) {
@@ -37,7 +38,7 @@ func (d *notifyNoticeDialect) DeleteByID(id string) (string, []any) {
 }
 
 func (d *notifyNoticeDialect) DeleteBefore(before time.Time) (string, []any) {
-	return "DELETE FROM notify_notices WHERE created_at < ?", []any{utcStamp(before)}
+	return "DELETE FROM notify_notices WHERE created_at < ?", []any{portable.UTCStamp(before)}
 }
 
 func (d *notifyNoticeDialect) ScanRow(row *sql.Row) (*database.NotifyNotice, error) {
@@ -54,7 +55,7 @@ func scanNotifyNotice(row interface{ Scan(...any) error }) (*database.NotifyNoti
 	if err := row.Scan(&n.ID, &n.Kind, &n.ClusterID, &n.IncidentID, &n.Severity, &n.Subject, &n.Title, &details, &createdAt); err != nil {
 		return nil, err
 	}
-	n.Details, n.CreatedAt = jsonColumn{"notify_notices", n.ID, "details"}.stringMap(details), parseStamp(createdAt)
+	n.Details, n.CreatedAt = jsonColumn{"notify_notices", n.ID, "details"}.stringMap(details), portable.ParseStamp(createdAt)
 	return n, nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 // probeOpenedDialect 每个对外域名第一次怎样的时刻：打开成功、有回应各一张表，写法相同
@@ -26,7 +27,7 @@ func (d *probeOpenedDialect) SelectByCluster(clusterID string) (string, []any) {
 func (d *probeOpenedDialect) Upsert(clusterID, host string, openedAt time.Time) (string, []any) {
 	return fmt.Sprintf(`INSERT INTO %[1]s (cluster_id, host, %[2]s) VALUES (?, ?, ?)
 		ON CONFLICT(cluster_id, host) DO UPDATE SET %[2]s = min(%[2]s, excluded.%[2]s)`, d.table, d.column),
-		[]any{clusterID, host, utcStamp(openedAt)}
+		[]any{clusterID, host, portable.UTCStamp(openedAt)}
 }
 
 func (d *probeOpenedDialect) ScanRow(row interface{ Scan(...any) error }) (string, time.Time, error) {

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 // 事件成员的 K8s 事件（aiops_incident_k8s_events）
@@ -21,7 +22,7 @@ func (d *aIOpsIncidentDialect) UpsertK8sEvent(ev *database.AIOpsIncidentK8sEvent
 			last_at = MAX(last_at, excluded.last_at),
 			count = MAX(count, excluded.count)`,
 		[]any{ev.IncidentID, ev.InvolvedKind, ev.Namespace, ev.Name, ev.Type, ev.Reason, ev.Message, ev.MessageHash,
-			utcStamp(ev.FirstAt), utcStamp(ev.LastAt), ev.Count,
+			portable.UTCStamp(ev.FirstAt), portable.UTCStamp(ev.LastAt), ev.Count,
 			ev.IncidentID, limit, ev.IncidentID, ev.InvolvedKind, ev.Namespace, ev.Name, ev.Reason, ev.MessageHash}
 }
 
@@ -37,6 +38,6 @@ func (d *aIOpsIncidentDialect) ScanK8sEvent(rows *sql.Rows) (*database.AIOpsInci
 		&firstAt, &lastAt, &ev.Count); err != nil {
 		return nil, err
 	}
-	ev.FirstAt, ev.LastAt = parseStamp(firstAt), parseStamp(lastAt)
+	ev.FirstAt, ev.LastAt = portable.ParseStamp(firstAt), portable.ParseStamp(lastAt)
 	return ev, nil
 }

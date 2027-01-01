@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type changeEventDialect struct{}
@@ -13,7 +14,7 @@ type changeEventDialect struct{}
 func (d *changeEventDialect) Insert(e database.ChangeEvent) (string, []any) {
 	return `INSERT INTO change_events (id, cluster_id, at, kind, entity_key, detail, actor, source, origin, command_id, release_check)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		[]any{e.ID, e.ClusterID, utcStamp(e.At), e.Kind, e.EntityKey, e.Detail, e.Actor, e.Source, e.Origin, e.CommandID, e.ReleaseCheck}
+		[]any{e.ID, e.ClusterID, portable.UTCStamp(e.At), e.Kind, e.EntityKey, e.Detail, e.Actor, e.Source, e.Origin, e.CommandID, e.ReleaseCheck}
 }
 
 func (d *changeEventDialect) List(q database.ChangeEventQuery) (string, []any) {
@@ -29,10 +30,10 @@ func (d *changeEventDialect) Count(q database.ChangeEventQuery) (string, []any) 
 
 func (d *changeEventDialect) where(q database.ChangeEventQuery) (string, []any) {
 	conditions := []string{"cluster_id = ?", "at >= ?"}
-	args := []any{q.ClusterID, utcStamp(q.Since)}
+	args := []any{q.ClusterID, portable.UTCStamp(q.Since)}
 	if !q.Until.IsZero() {
 		conditions = append(conditions, "at < ?")
-		args = append(args, utcStamp(q.Until))
+		args = append(args, portable.UTCStamp(q.Until))
 	}
 	if q.EntityKey != "" {
 		conditions = append(conditions, "entity_key = ?")
@@ -71,7 +72,7 @@ func (d *changeEventDialect) LatestByKind(clusterID, kind string) (string, []any
 }
 
 func (d *changeEventDialect) DeleteBefore(before time.Time) (string, []any) {
-	return "DELETE FROM change_events WHERE at < ?", []any{utcStamp(before)}
+	return "DELETE FROM change_events WHERE at < ?", []any{portable.UTCStamp(before)}
 }
 
 func (d *changeEventDialect) AbsorbedCommandIDs(clusterID string, commandIDs []string) (string, []any) {
@@ -86,7 +87,7 @@ func (d *changeEventDialect) ScanRow(rows *sql.Rows) (database.ChangeEvent, erro
 	var e database.ChangeEvent
 	var at string
 	err := rows.Scan(&e.ID, &e.ClusterID, &at, &e.Kind, &e.EntityKey, &e.Detail, &e.Actor, &e.Source, &e.Origin, &e.CommandID, &e.ReleaseCheck)
-	e.At = parseStamp(at)
+	e.At = portable.ParseStamp(at)
 	return e, err
 }
 

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type capacityResultDialect struct{}
@@ -16,7 +17,7 @@ const capacityResultColumns = `cluster_id, kind, key, computed_at, result_json`
 func (d *capacityResultDialect) Upsert(r *database.CapacityResult) (string, []any) {
 	return `INSERT INTO capacity_results (` + capacityResultColumns + `) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(cluster_id, kind, key) DO UPDATE SET computed_at = excluded.computed_at, result_json = excluded.result_json`,
-		[]any{r.ClusterID, r.Kind, r.Key, utcStamp(r.ComputedAt), r.ResultJSON}
+		[]any{r.ClusterID, r.Kind, r.Key, portable.UTCStamp(r.ComputedAt), r.ResultJSON}
 }
 
 func (d *capacityResultDialect) List(clusterID, kind string) (string, []any) {

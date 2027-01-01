@@ -1,4 +1,4 @@
-package sqlite
+package portable
 
 import (
 	"database/sql"
@@ -21,17 +21,17 @@ func TestStampColumns_Write(t *testing.T) {
 		"零值":      {time.Time{}, "0001-01-01T00:00:00Z", ""},
 		"别的时区的零值": {time.Time{}.In(jst), "0001-01-01T00:00:00Z", ""},
 	} {
-		if got := utcStamp(c.at); got != c.stamp {
+		if got := UTCStamp(c.at); got != c.stamp {
 			t.Errorf("%s utcStamp：%q", name, got)
 		}
-		if got := nullableStamp(&c.at); got != c.stamp {
+		if got := NullableStamp(&c.at); got != c.stamp {
 			t.Errorf("%s nullableStamp：%v", name, got)
 		}
-		if got := optionalStamp(c.at); got != c.optional {
+		if got := OptionalStamp(c.at); got != c.optional {
 			t.Errorf("%s optionalStamp：%q", name, got)
 		}
 	}
-	if got := nullableStamp(nil); got != nil {
+	if got := NullableStamp(nil); got != nil {
 		t.Errorf("nil 写成 %v，应是 NULL", got)
 	}
 }
@@ -51,18 +51,18 @@ func TestStampColumns_Read(t *testing.T) {
 		"2026-01-02 03:04:05":       {},
 		"昨天":                        {},
 	} {
-		if got := parseStamp(text); !got.Equal(c.want) {
-			t.Errorf("parseStamp(%q)：%v", text, got)
+		if got := ParseStamp(text); !got.Equal(c.want) {
+			t.Errorf("ParseStamp(%q)：%v", text, got)
 		}
-		if got := parseNullableStamp(sql.NullString{String: text, Valid: true}); (got != nil) != c.valid || (got != nil && !got.Equal(c.want)) {
-			t.Errorf("parseNullableStamp(%q)：%v", text, got)
+		if got := ParseNullableStamp(sql.NullString{String: text, Valid: true}); (got != nil) != c.valid || (got != nil && !got.Equal(c.want)) {
+			t.Errorf("ParseNullableStamp(%q)：%v", text, got)
 		}
-		if got, err := parseOptionalStamp(text); !got.Equal(c.want) || (err == nil) != (c.valid || c.empty) {
-			t.Errorf("parseOptionalStamp(%q)：%v %v", text, got, err)
+		if got, err := ParseOptionalStamp(text); !got.Equal(c.want) || (err == nil) != (c.valid || c.empty) {
+			t.Errorf("ParseOptionalStamp(%q)：%v %v", text, got, err)
 		}
-		got, err := parseRequiredStamp("hour_stats 的 hour", text)
+		got, err := ParseRequiredStamp("hour_stats 的 hour", text)
 		if !got.Equal(c.want) || (err == nil) != c.valid {
-			t.Errorf("parseRequiredStamp(%q)：%v %v", text, got, err)
+			t.Errorf("ParseRequiredStamp(%q)：%v %v", text, got, err)
 		}
 		if err != nil && !strings.HasPrefix(err.Error(), `hour_stats 的 hour "`+text+`": `) {
 			t.Errorf("没写明是哪一列、存的是什么：%v", err)
@@ -71,7 +71,7 @@ func TestStampColumns_Read(t *testing.T) {
 			t.Errorf("parseValidityStamp(%q)：%v %v", text, got, err)
 		}
 	}
-	if got := parseNullableStamp(sql.NullString{}); got != nil {
+	if got := ParseNullableStamp(sql.NullString{}); got != nil {
 		t.Errorf("NULL 读成 %v", got)
 	}
 }

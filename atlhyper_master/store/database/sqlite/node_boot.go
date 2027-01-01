@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type nodeBootDialect struct{}
@@ -23,7 +24,7 @@ func (d *nodeBootDialect) Upsert(b database.NodeBoot) (string, []any) {
 			boot_id = excluded.boot_id,
 			kernel_version = excluded.kernel_version,
 			seen_at = excluded.seen_at`,
-		[]any{b.ClusterID, b.Node, b.BootID, b.KernelVersion, utcStamp(b.SeenAt)}
+		[]any{b.ClusterID, b.Node, b.BootID, b.KernelVersion, portable.UTCStamp(b.SeenAt)}
 }
 
 func (d *nodeBootDialect) ScanRow(row interface{ Scan(...any) error }) (database.NodeBoot, error) {

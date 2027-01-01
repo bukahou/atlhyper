@@ -1,9 +1,7 @@
 // AIOps 依赖图快照 SQLite 方言实现
 package sqlite
 
-import (
-	"database/sql"
-)
+import "database/sql"
 
 // aIOpsGraphDialect AIOps 依赖图 SQLite 方言
 type aIOpsGraphDialect struct{}

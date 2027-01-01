@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type notifyReceiverDialect struct{}
@@ -14,14 +15,14 @@ type notifyReceiverDialect struct{}
 const notifyReceiverColumns = "id, name, type, enabled, config, created_at, updated_at"
 
 func (d *notifyReceiverDialect) Insert(receiver *database.NotifyReceiver, encryptedConfig string, now time.Time) (string, []any) {
-	stamp := utcStamp(now)
+	stamp := portable.UTCStamp(now)
 	return `INSERT INTO notify_receivers (name, type, enabled, config, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		[]any{receiver.Name, receiver.Type, boolToInt(receiver.Enabled), encryptedConfig, stamp, stamp}
+		[]any{receiver.Name, receiver.Type, portable.BoolToInt(receiver.Enabled), encryptedConfig, stamp, stamp}
 }
 
 func (d *notifyReceiverDialect) Update(receiver *database.NotifyReceiver, encryptedConfig string, now time.Time) (string, []any) {
 	return `UPDATE notify_receivers SET name = ?, type = ?, enabled = ?, config = ?, updated_at = ? WHERE id = ?`,
-		[]any{receiver.Name, receiver.Type, boolToInt(receiver.Enabled), encryptedConfig, utcStamp(now), receiver.ID}
+		[]any{receiver.Name, receiver.Type, portable.BoolToInt(receiver.Enabled), encryptedConfig, portable.UTCStamp(now), receiver.ID}
 }
 
 func (d *notifyReceiverDialect) Delete(id int64) (string, []any) {
@@ -44,8 +45,8 @@ func (d *notifyReceiverDialect) ScanRow(rows *sql.Rows) (*database.NotifyReceive
 		return nil, "", err
 	}
 	receiver.Enabled = enabled == 1
-	receiver.CreatedAt = parseStamp(createdAt)
-	receiver.UpdatedAt = parseStamp(updatedAt)
+	receiver.CreatedAt = portable.ParseStamp(createdAt)
+	receiver.UpdatedAt = portable.ParseStamp(updatedAt)
 	return receiver, encryptedConfig, nil
 }
 

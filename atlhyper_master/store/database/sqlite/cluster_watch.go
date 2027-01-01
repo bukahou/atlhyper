@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type clusterWatchDialect struct{}
@@ -16,7 +17,7 @@ func (d *clusterWatchDialect) SelectStartedAt(clusterID string) (string, []any) 
 }
 
 func (d *clusterWatchDialect) InsertIfAbsent(clusterID string, at time.Time) (string, []any) {
-	return `INSERT INTO cluster_watch_started (cluster_id, started_at) VALUES (?, ?) ON CONFLICT(cluster_id) DO NOTHING`, []any{clusterID, utcStamp(at)}
+	return `INSERT INTO cluster_watch_started (cluster_id, started_at) VALUES (?, ?) ON CONFLICT(cluster_id) DO NOTHING`, []any{clusterID, portable.UTCStamp(at)}
 }
 
 func (d *clusterWatchDialect) ParseStartedAt(stored string) (time.Time, error) {

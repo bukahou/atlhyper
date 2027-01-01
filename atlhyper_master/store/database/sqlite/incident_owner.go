@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type incidentOwnerDialect struct{}
@@ -48,7 +49,7 @@ func (d *incidentOwnerDialect) ScanOwnership(row interface{ Scan(...any) error }
 func (d *incidentOwnerDialect) Upsert(o *database.IncidentOwner) (string, []any) {
 	return `INSERT INTO incident_owners (incident_id, user_id, name, claimed_at, awaiting) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(incident_id) DO UPDATE SET user_id = excluded.user_id, name = excluded.name, claimed_at = excluded.claimed_at, awaiting = excluded.awaiting`,
-		[]any{o.IncidentID, o.UserID, o.Name, utcStamp(o.ClaimedAt), o.Awaiting}
+		[]any{o.IncidentID, o.UserID, o.Name, portable.UTCStamp(o.ClaimedAt), o.Awaiting}
 }
 
 func (d *incidentOwnerDialect) Delete(id string) (string, []any) {

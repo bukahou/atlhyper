@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 // Machine 见 database.Dialect
@@ -17,7 +18,7 @@ func (d *machineDialect) Insert(m *database.Machine, limit int) (string, []any) 
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
 		WHERE (SELECT COUNT(*) FROM machines WHERE cluster_id = ? AND revoked_at IS NULL) < ?
 		ON CONFLICT DO NOTHING`,
-		[]any{m.ID, m.ClusterID, m.Name, m.TokenHash, utcStamp(m.TokenIssuedAt), boolToInt(m.SometimesOff), m.Collect, m.CreatedBy, utcStamp(m.CreatedAt), m.ClusterID, limit}
+		[]any{m.ID, m.ClusterID, m.Name, m.TokenHash, portable.UTCStamp(m.TokenIssuedAt), portable.BoolToInt(m.SometimesOff), m.Collect, m.CreatedBy, portable.UTCStamp(m.CreatedAt), m.ClusterID, limit}
 }
 
 func (d *machineDialect) CountByName(clusterID, name string) (string, []any) {
@@ -38,13 +39,13 @@ func (d *machineDialect) ScanRow(rows *sql.Rows) (*database.Machine, error) {
 	if err := rows.Scan(&m.ID, &m.ClusterID, &m.Name, &m.TokenHash, &issuedAt, &m.SometimesOff, &m.Collect, &m.Installed, &m.CreatedBy, &createdAt, &seenAt, &silentSince, &m.SilentWith); err != nil {
 		return nil, err
 	}
-	m.TokenIssuedAt, m.CreatedAt = parseStamp(issuedAt), parseStamp(createdAt)
-	m.LastSeenAt, m.SilentSince = parseNullableStamp(seenAt), parseNullableStamp(silentSince)
+	m.TokenIssuedAt, m.CreatedAt = portable.ParseStamp(issuedAt), portable.ParseStamp(createdAt)
+	m.LastSeenAt, m.SilentSince = portable.ParseNullableStamp(seenAt), portable.ParseNullableStamp(silentSince)
 	return m, nil
 }
 
 func (d *machineDialect) UpdateSometimesOff(id string, sometimesOff bool) (string, []any) {
-	return `UPDATE machines SET sometimes_off = ? WHERE id = ? AND revoked_at IS NULL`, []any{boolToInt(sometimesOff), id}
+	return `UPDATE machines SET sometimes_off = ? WHERE id = ? AND revoked_at IS NULL`, []any{portable.BoolToInt(sometimesOff), id}
 }
 
 func (d *machineDialect) UpdateCollect(id, collect string) (string, []any) {
@@ -56,20 +57,20 @@ func (d *machineDialect) UpdateInstalled(id, installed string) (string, []any) {
 }
 
 func (d *machineDialect) UpdateToken(id, tokenHash string, issuedAt time.Time) (string, []any) {
-	return `UPDATE machines SET token_hash = ?, token_issued_at = ? WHERE id = ? AND revoked_at IS NULL`, []any{tokenHash, utcStamp(issuedAt), id}
+	return `UPDATE machines SET token_hash = ?, token_issued_at = ? WHERE id = ? AND revoked_at IS NULL`, []any{tokenHash, portable.UTCStamp(issuedAt), id}
 }
 
 func (d *machineDialect) Revoke(id string, at time.Time) (string, []any) {
-	return `UPDATE machines SET token_hash = '', revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, []any{utcStamp(at), id}
+	return `UPDATE machines SET token_hash = '', revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, []any{portable.UTCStamp(at), id}
 }
 
 func (d *machineDialect) UpdateSeen(id string, at time.Time) (string, []any) {
-	return `UPDATE machines SET last_seen_at = ? WHERE id = ? AND revoked_at IS NULL`, []any{utcStamp(at), id}
+	return `UPDATE machines SET last_seen_at = ? WHERE id = ? AND revoked_at IS NULL`, []any{portable.UTCStamp(at), id}
 }
 
 func (d *machineDialect) InsertSilence(machineID, leadID string, startedAt time.Time) (string, []any) {
 	return `INSERT INTO machine_silences (machine_id, lead_id, started_at) VALUES (?, ?, ?)
-		ON CONFLICT (machine_id) WHERE ended_at IS NULL DO NOTHING`, []any{machineID, leadID, utcStamp(startedAt)}
+		ON CONFLICT (machine_id) WHERE ended_at IS NULL DO NOTHING`, []any{machineID, leadID, portable.UTCStamp(startedAt)}
 }
 
 func (d *machineDialect) TrimSilences(machineID string, keep int) (string, []any) {
@@ -78,7 +79,7 @@ func (d *machineDialect) TrimSilences(machineID string, keep int) (string, []any
 }
 
 func (d *machineDialect) CloseSilence(machineID string, endedAt time.Time) (string, []any) {
-	return `UPDATE machine_silences SET ended_at = ? WHERE machine_id = ? AND ended_at IS NULL`, []any{utcStamp(endedAt), machineID}
+	return `UPDATE machine_silences SET ended_at = ? WHERE machine_id = ? AND ended_at IS NULL`, []any{portable.UTCStamp(endedAt), machineID}
 }
 
 func (d *machineDialect) SelectSilences(machineID string, limit int) (string, []any) {
@@ -91,7 +92,7 @@ func (d *machineDialect) ScanSilence(rows *sql.Rows) (*database.MachineSilence, 
 	if err := rows.Scan(&startedAt, &endedAt); err != nil {
 		return nil, err
 	}
-	return &database.MachineSilence{StartedAt: parseStamp(startedAt), EndedAt: parseNullableStamp(endedAt)}, nil
+	return &database.MachineSilence{StartedAt: portable.ParseStamp(startedAt), EndedAt: portable.ParseNullableStamp(endedAt)}, nil
 }
 
 var _ database.MachineDialect = (*machineDialect)(nil)

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type codeLocateDialect struct{}
@@ -23,7 +24,7 @@ func (d *codeLocateDialect) UpsertImageMeta(m database.ImageMeta) (string, []any
 			repository = excluded.repository, source = excluded.source, revision = excluded.revision,
 			source_from = excluded.source_from, revision_from = excluded.revision_from,
 			status = excluded.status, attempts = excluded.attempts, fetched_at = excluded.fetched_at`,
-		[]any{m.Digest, m.Platform, m.Repository, m.Source, m.Revision, m.SourceFrom, m.RevisionFrom, m.Status, m.Attempts, utcStamp(m.FetchedAt)}
+		[]any{m.Digest, m.Platform, m.Repository, m.Source, m.Revision, m.SourceFrom, m.RevisionFrom, m.Status, m.Attempts, portable.UTCStamp(m.FetchedAt)}
 }
 
 func (d *codeLocateDialect) ScanImageMeta(row interface{ Scan(...any) error }) (database.ImageMeta, error) {
@@ -48,7 +49,7 @@ func (d *codeLocateDialect) UpsertWorkloadRevision(r database.WorkloadRevision) 
 		ON CONFLICT(cluster_id, k8s_namespace, kind, workload, container, digest) DO UPDATE SET
 			image_ref = CASE WHEN excluded.last_seen > workload_revisions.last_seen THEN excluded.image_ref ELSE workload_revisions.image_ref END,
 			last_seen = max(workload_revisions.last_seen, excluded.last_seen)`,
-		[]any{r.ClusterID, r.K8sNamespace, r.Kind, r.Workload, r.Container, r.Digest, r.ImageRef, utcStamp(r.FirstSeen), utcStamp(r.LastSeen)}
+		[]any{r.ClusterID, r.K8sNamespace, r.Kind, r.Workload, r.Container, r.Digest, r.ImageRef, portable.UTCStamp(r.FirstSeen), portable.UTCStamp(r.LastSeen)}
 }
 
 func (d *codeLocateDialect) SelectWorkloadRevisions(clusterID, k8sNamespace, kind, workload string, limit int) (string, []any) {
@@ -75,7 +76,7 @@ func (d *codeLocateDialect) ScanWorkloadRevision(row interface{ Scan(...any) err
 }
 
 func (d *codeLocateDialect) DeleteWorkloadRevisionsSeenBefore(before time.Time) (string, []any) {
-	return `DELETE FROM workload_revisions WHERE last_seen < ?`, []any{utcStamp(before)}
+	return `DELETE FROM workload_revisions WHERE last_seen < ?`, []any{portable.UTCStamp(before)}
 }
 
 var _ database.CodeLocateDialect = (*codeLocateDialect)(nil)

@@ -8,14 +8,6 @@ import (
 	sqlite3 "modernc.org/sqlite/lib"
 )
 
-// boolToInt 将 bool 转为 SQLite INTEGER (0/1)
-func boolToInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
-}
-
 // violatesConstraint 写入失败是否因为某一类约束（SQLite 的扩展结果码，驱动默认开启扩展结果码）。
 // 按结果码判断，不看错误文字
 func violatesConstraint(err error, extendedCode int) bool {

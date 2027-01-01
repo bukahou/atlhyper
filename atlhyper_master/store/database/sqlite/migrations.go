@@ -10,11 +10,10 @@ import (
 	"path"
 	"slices"
 
-	"github.com/pressly/goose/v3"
-
 	"AtlHyper/atlhyper_master/store/database/sqlite/schema"
 	"AtlHyper/atlhyper_master/store/database/sqlite/schemaguard"
 	"AtlHyper/common/logger"
+	"github.com/pressly/goose/v3"
 )
 
 var log = logger.Module("Migrations")

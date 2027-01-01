@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type notifyPolicyDialect struct{}
@@ -39,10 +40,10 @@ func (d *notifyPolicyDialect) Upsert(policy *database.NotifyPolicy, now time.Tim
 		receiverIDs = []int64{}
 	}
 	return query, []any{
-		boolToInt(policy.IncidentAlertsEnabled), policy.MinSeverity, boolToInt(policy.NotifyResolved),
+		portable.BoolToInt(policy.IncidentAlertsEnabled), policy.MinSeverity, portable.BoolToInt(policy.NotifyResolved),
 		policy.WarningFlapThreshold, policy.GroupWaitSeconds, policy.GroupIntervalSeconds,
 		policy.RepeatIntervalSeconds,
-		encodeJSON(receiverIDs), policy.ReoccurWindowSeconds, policy.ReoccurSettleSeconds, policy.ReoccurNoticeIntervalSeconds, utcStamp(now),
+		encodeJSON(receiverIDs), policy.ReoccurWindowSeconds, policy.ReoccurSettleSeconds, policy.ReoccurNoticeIntervalSeconds, portable.UTCStamp(now),
 	}
 }
 
@@ -60,7 +61,7 @@ func (d *notifyPolicyDialect) ScanRow(rows *sql.Rows) (*database.NotifyPolicy, e
 	policy.NotifyResolved = notifyResolved == 1
 	// 读不出来时照空的算：发给全部接收人，不会漏掉通知
 	policy.DefaultReceiverIDs, _ = listColumn[int64](jsonColumn{"notify_policy", 1, "default_receiver_ids"}, receiverIDs)
-	policy.UpdatedAt = parseStamp(updatedAt)
+	policy.UpdatedAt = portable.ParseStamp(updatedAt)
 	return policy, nil
 }
 

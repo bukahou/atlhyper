@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type eventDialect struct{}
@@ -16,7 +17,7 @@ type eventDialect struct{}
 // 重复到达，所以冲突时取较大值而不是相加。时间与消息只在新记录不比已存记录旧时更新，
 // 避免 K8s 事件过期后重新计数、或记录乱序到达时回退。
 func (d *eventDialect) Upsert(event *database.ClusterEvent) (string, []any) {
-	now := utcStamp(time.Now())
+	now := portable.UTCStamp(time.Now())
 	query := `
 		INSERT INTO cluster_events (
 			dedup_key, cluster_id, namespace, name, type, reason, message,
@@ -38,8 +39,8 @@ func (d *eventDialect) Upsert(event *database.ClusterEvent) (string, []any) {
 		event.Type, event.Reason, event.Message,
 		event.SourceComponent, event.SourceHost,
 		event.InvolvedKind, event.InvolvedName, event.InvolvedNamespace,
-		utcStamp(event.FirstTimestamp),
-		utcStamp(event.LastTimestamp),
+		portable.UTCStamp(event.FirstTimestamp),
+		portable.UTCStamp(event.LastTimestamp),
 		event.Count, now, now,
 	}
 	return query, args
@@ -62,7 +63,7 @@ func (d *eventDialect) ListByCluster(clusterID string, opts database.EventQueryO
 	}
 	if !opts.Since.IsZero() {
 		query += " AND last_timestamp >= ?"
-		args = append(args, utcStamp(opts.Since))
+		args = append(args, portable.UTCStamp(opts.Since))
 	}
 
 	query += " ORDER BY last_timestamp DESC"
@@ -94,7 +95,7 @@ func (d *eventDialect) ListByInvolvedResource(clusterID, kind, namespace, name s
 
 func (d *eventDialect) DeleteBefore(clusterID string, before time.Time) (string, []any) {
 	return "DELETE FROM cluster_events WHERE cluster_id = ? AND last_timestamp < ?",
-		[]any{clusterID, utcStamp(before)}
+		[]any{clusterID, portable.UTCStamp(before)}
 }
 
 func (d *eventDialect) DeleteOldest(clusterID string, count int64) (string, []any) {
@@ -121,7 +122,7 @@ func (d *eventDialect) CountByHourAndKind(clusterID string, since time.Time) (st
 		GROUP BY hour, involved_kind
 		ORDER BY hour ASC, count DESC
 	`
-	return query, []any{clusterID, utcStamp(since)}
+	return query, []any{clusterID, portable.UTCStamp(since)}
 }
 
 func (d *eventDialect) ScanRow(rows *sql.Rows) (*database.ClusterEvent, error) {

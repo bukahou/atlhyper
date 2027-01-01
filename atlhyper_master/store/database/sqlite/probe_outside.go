@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type probeOutsideDialect struct{}
@@ -18,7 +19,7 @@ func (d *probeOutsideDialect) SelectByCluster(clusterID string) (string, []any) 
 func (d *probeOutsideDialect) Upsert(row *database.ProbeOutside) (string, []any) {
 	return `INSERT INTO probe_outside_confirmed (cluster_id, host, confirmed_by, confirmed_at) VALUES (?, ?, ?, ?)
 		ON CONFLICT(cluster_id, host) DO UPDATE SET confirmed_by = excluded.confirmed_by, confirmed_at = excluded.confirmed_at`,
-		[]any{row.ClusterID, row.Host, row.ConfirmedBy, utcStamp(row.ConfirmedAt)}
+		[]any{row.ClusterID, row.Host, row.ConfirmedBy, portable.UTCStamp(row.ConfirmedAt)}
 }
 
 func (d *probeOutsideDialect) Delete(clusterID, host string) (string, []any) {

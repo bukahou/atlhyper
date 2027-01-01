@@ -230,7 +230,7 @@ func TestMigrate_CommandHistoryIssuer(t *testing.T) {
 		t.Errorf("旧行应为空串：%q", got)
 	}
 	fresh := openLatestTestDB(t)
-	d := &commandDialect{}
+	d := NewDialect().Command()
 	for name, db := range map[string]*sql.DB{"第 40 版的已有库": existing, "空库": fresh} {
 		q, args := d.Insert(&database.CommandHistory{CommandID: "cmd-new", ClusterID: "c1", Source: "ai", UserID: 7, Issuer: "chat:conv:42:user:7",
 			Action: "dynamic", Status: "pending", CreatedAt: time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)})

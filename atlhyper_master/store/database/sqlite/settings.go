@@ -2,13 +2,13 @@
 package sqlite
 
 import (
-	"database/sql"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
-type settingsDialect struct{}
+type settingsDialect struct{ portable.SettingsDialect }
 
 func (d *settingsDialect) SelectByKey(key string) (string, []any) {
 	return "SELECT key, value, description, updated_at, updated_by FROM settings WHERE key = ?", []any{key}
@@ -23,23 +23,12 @@ func (d *settingsDialect) Upsert(s *database.Setting) (string, []any) {
 	VALUES (?, ?, ?, ?, ?)
 	ON CONFLICT(key) DO UPDATE SET value = excluded.value, description = excluded.description,
 		updated_at = excluded.updated_at, updated_by = excluded.updated_by`
-	args := []any{s.Key, s.Value, s.Description, utcStamp(time.Now()), s.UpdatedBy}
+	args := []any{s.Key, s.Value, s.Description, portable.UTCStamp(time.Now()), s.UpdatedBy}
 	return query, args
 }
 
 func (d *settingsDialect) Delete(key string) (string, []any) {
 	return "DELETE FROM settings WHERE key = ?", []any{key}
-}
-
-func (d *settingsDialect) ScanRow(rows *sql.Rows) (*database.Setting, error) {
-	s := &database.Setting{}
-	var updatedAt string
-	err := rows.Scan(&s.Key, &s.Value, &s.Description, &updatedAt, &s.UpdatedBy)
-	if err != nil {
-		return nil, err
-	}
-	s.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
-	return s, nil
 }
 
 var _ database.SettingsDialect = (*settingsDialect)(nil)

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type newUsualDialect struct{}
@@ -16,12 +17,12 @@ const newUsualCols = `cluster_id, service_key, entity_key, metric, incident_id, 
 
 func (d *newUsualDialect) Insert(n *database.NewUsual) (string, []any) {
 	return `INSERT INTO new_usuals (cluster_id, service_key, entity_key, metric, incident_id, numbers, accepted_ms_p99, accepted_by, accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		[]any{n.ClusterID, n.ServiceKey, n.EntityKey, n.Metric, n.IncidentID, n.Numbers, n.P99Ms, n.AcceptedBy, utcStamp(n.AcceptedAt)}
+		[]any{n.ClusterID, n.ServiceKey, n.EntityKey, n.Metric, n.IncidentID, n.Numbers, n.P99Ms, n.AcceptedBy, portable.UTCStamp(n.AcceptedAt)}
 }
 
 func (d *newUsualDialect) End(id int64, at time.Time, reason, by string) (string, []any) {
 	return `UPDATE new_usuals SET ended_at = ?, end_reason = ?, ended_by = ? WHERE id = ? AND end_reason = ''`,
-		[]any{utcStamp(at), reason, by, id}
+		[]any{portable.UTCStamp(at), reason, by, id}
 }
 
 func (d *newUsualDialect) SelectByIncident(incidentID string) (string, []any) {
@@ -29,7 +30,7 @@ func (d *newUsualDialect) SelectByIncident(incidentID string) (string, []any) {
 }
 
 func (d *newUsualDialect) SelectSince(since time.Time) (string, []any) {
-	return `SELECT id, ` + newUsualCols + ` FROM new_usuals WHERE end_reason = '' OR ended_at >= ? ORDER BY id`, []any{utcStamp(since)}
+	return `SELECT id, ` + newUsualCols + ` FROM new_usuals WHERE end_reason = '' OR ended_at >= ? ORDER BY id`, []any{portable.UTCStamp(since)}
 }
 
 func (d *newUsualDialect) ScanRow(row interface{ Scan(...any) error }) (*database.NewUsual, error) {

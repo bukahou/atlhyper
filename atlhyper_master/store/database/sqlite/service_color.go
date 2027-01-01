@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type serviceColorDialect struct{}
@@ -20,7 +21,7 @@ func (serviceColorDialect) SelectAll() (string, []any) {
 func (serviceColorDialect) Upsert(c database.ServiceColor) (string, []any) {
 	return `INSERT INTO service_colors (` + serviceColorCols + `) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(cluster_id, app, service) DO UPDATE SET color = excluded.color, last_seen = excluded.last_seen`,
-		[]any{c.ClusterID, c.App, c.Service, c.Color, utcStamp(c.LastSeen)}
+		[]any{c.ClusterID, c.App, c.Service, c.Color, portable.UTCStamp(c.LastSeen)}
 }
 
 func (serviceColorDialect) Delete(c database.ServiceColor) (string, []any) {

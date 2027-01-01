@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 // ==================== AIConversation Dialect ====================
@@ -18,7 +19,7 @@ func (d *aiConversationDialect) Insert(conv *database.AIConversation) (string, [
 	args := []any{
 		conv.UserID, conv.ClusterID, conv.Title, conv.MessageCount,
 		conv.TotalInputTokens, conv.TotalOutputTokens, conv.TotalToolCalls,
-		utcStamp(conv.CreatedAt), utcStamp(conv.UpdatedAt),
+		portable.UTCStamp(conv.CreatedAt), portable.UTCStamp(conv.UpdatedAt),
 	}
 	return query, args
 }
@@ -28,7 +29,7 @@ func (d *aiConversationDialect) RecordActivity(id int64, usage database.AIConver
 		message_count = (SELECT COUNT(*) FROM ai_messages WHERE conversation_id = ai_conversations.id),
 		total_input_tokens = total_input_tokens + ?, total_output_tokens = total_output_tokens + ?, total_tool_calls = total_tool_calls + ?,
 		updated_at = ? WHERE id = ?`
-	return query, []any{usage.InputTokens, usage.OutputTokens, usage.ToolCalls, utcStamp(at), id}
+	return query, []any{usage.InputTokens, usage.OutputTokens, usage.ToolCalls, portable.UTCStamp(at), id}
 }
 
 func (d *aiConversationDialect) Delete(id int64) (string, []any) {
@@ -81,7 +82,7 @@ func (d *aiMessageDialect) Insert(msg *database.AIMessage) (string, []any) {
 	args := []any{
 		msg.ConversationID, msg.Role, msg.Content, msg.ToolCalls, msg.Refs,
 		msg.ViewPermission, msg.Sensitivity, msg.AccessLabel, msg.WithheldReason, msg.Redactions, msg.Narrowed,
-		msg.EndReason, msg.HistoryIncomplete, utcStamp(msg.CreatedAt),
+		msg.EndReason, msg.HistoryIncomplete, portable.UTCStamp(msg.CreatedAt),
 	}
 	return query, args
 }
@@ -105,7 +106,7 @@ const toolResultJSONCleared = `json_object(
 // ClearToolContentBefore 早于 before 的内容档工具结果：清原文（连同图），标「已过保留期」；行保留（工具调用与结果要成对）
 func (d *aiMessageDialect) ClearToolContentBefore(before time.Time) (string, []any) {
 	return `UPDATE ai_messages SET content = ` + toolResultJSONCleared + `, withheld_reason = 'expired'
-		WHERE role = 'tool' AND sensitivity = 'S1' AND withheld_reason = '' AND created_at < ?`, []any{utcStamp(before)}
+		WHERE role = 'tool' AND sensitivity = 'S1' AND withheld_reason = '' AND created_at < ?`, []any{portable.UTCStamp(before)}
 }
 
 func (d *aiMessageDialect) DeleteByConversation(convID int64) (string, []any) {

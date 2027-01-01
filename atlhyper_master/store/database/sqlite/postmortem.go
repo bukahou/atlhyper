@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type postmortemDialect struct{}
@@ -23,9 +24,9 @@ func (d *postmortemDialect) Upsert(p *database.IncidentPostmortem) (string, []an
 		items_json = excluded.items_json, draft_model = excluded.draft_model, drafted_at = excluded.drafted_at, draft_error = excluded.draft_error,
 		updated_at = excluded.updated_at, confirmed_by = excluded.confirmed_by, confirmed_at = excluded.confirmed_at, skip_reason = excluded.skip_reason,
 		draft_evidence_at = excluded.draft_evidence_at, draft_report_id = excluded.draft_report_id, edited = excluded.edited`,
-		[]any{p.IncidentID, p.ClusterID, p.Status, p.TimesJSON, p.SectionsJSON, p.ItemsJSON, p.DraftModel, optionalStamp(p.DraftedAt),
-			p.DraftError, utcStamp(p.UpdatedAt), p.ConfirmedBy, optionalStamp(p.ConfirmedAt), p.SkipReason,
-			optionalStamp(p.DraftEvidenceAt), p.DraftReportID, boolToInt(p.Edited)}
+		[]any{p.IncidentID, p.ClusterID, p.Status, p.TimesJSON, p.SectionsJSON, p.ItemsJSON, p.DraftModel, portable.OptionalStamp(p.DraftedAt),
+			p.DraftError, portable.UTCStamp(p.UpdatedAt), p.ConfirmedBy, portable.OptionalStamp(p.ConfirmedAt), p.SkipReason,
+			portable.OptionalStamp(p.DraftEvidenceAt), p.DraftReportID, portable.BoolToInt(p.Edited)}
 }
 
 func (d *postmortemDialect) Statuses(ids []string) (string, []any) {
@@ -48,13 +49,13 @@ func (d *postmortemDialect) ScanRow(rows *sql.Rows) (*database.IncidentPostmorte
 	if p.UpdatedAt, err = time.Parse(time.RFC3339, updated); err != nil {
 		return nil, fmt.Errorf("incident_postmortems.updated_at %q: %w", updated, err)
 	}
-	if p.DraftedAt, err = parseOptionalStamp(drafted); err != nil {
+	if p.DraftedAt, err = portable.ParseOptionalStamp(drafted); err != nil {
 		return nil, fmt.Errorf("incident_postmortems.drafted_at: %w", err)
 	}
-	if p.ConfirmedAt, err = parseOptionalStamp(confirmed); err != nil {
+	if p.ConfirmedAt, err = portable.ParseOptionalStamp(confirmed); err != nil {
 		return nil, fmt.Errorf("incident_postmortems.confirmed_at: %w", err)
 	}
-	if p.DraftEvidenceAt, err = parseOptionalStamp(evidence); err != nil {
+	if p.DraftEvidenceAt, err = portable.ParseOptionalStamp(evidence); err != nil {
 		return nil, fmt.Errorf("incident_postmortems.draft_evidence_at: %w", err)
 	}
 	p.Edited = edited != 0

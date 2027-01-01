@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type notifyDeliveryDialect struct{}
@@ -25,12 +26,12 @@ func (d *notifyDeliveryDialect) Insert(delivery *database.NotifyDelivery) (strin
 		delivery.BatchID, delivery.Fingerprint, delivery.AlertTitle, delivery.TitleCode, string(params), delivery.What,
 		delivery.ReceiverID, delivery.ReceiverName, delivery.ReceiverType,
 		delivery.Kind, delivery.Status, delivery.Attempts, delivery.LastError, delivery.ErrorKind, delivery.IncidentID, delivery.Reoccurrences,
-		nullableStamp(delivery.NextAttemptAt), utcStamp(delivery.CreatedAt), utcStamp(delivery.UpdatedAt),
+		portable.NullableStamp(delivery.NextAttemptAt), portable.UTCStamp(delivery.CreatedAt), portable.UTCStamp(delivery.UpdatedAt),
 	}
 }
 
 func (d *notifyDeliveryDialect) UpdateBatch(batchID string, fingerprints []string, result database.NotifyDeliveryResult) (string, []any) {
-	args := []any{result.Status, result.Attempts, result.LastError, result.ErrorKind, nullableStamp(result.NextAttemptAt), utcStamp(result.UpdatedAt)}
+	args := []any{result.Status, result.Attempts, result.LastError, result.ErrorKind, portable.NullableStamp(result.NextAttemptAt), portable.UTCStamp(result.UpdatedAt)}
 	message := ""
 	if m := result.Message; m != nil {
 		message = ", message_subject = ?, message_body = ?, message_format = ?"
@@ -83,7 +84,7 @@ func notifyDeliveryWhere(opts database.NotifyDeliveryQueryOpts) (string, []any) 
 }
 
 func (d *notifyDeliveryDialect) DeleteBefore(before time.Time) (string, []any) {
-	return "DELETE FROM notify_deliveries WHERE created_at < ?", []any{utcStamp(before)}
+	return "DELETE FROM notify_deliveries WHERE created_at < ?", []any{portable.UTCStamp(before)}
 }
 
 func (d *notifyDeliveryDialect) LatestByReceiver() (string, []any) {
@@ -108,9 +109,9 @@ func (d *notifyDeliveryDialect) ScanRow(rows *sql.Rows) (*database.NotifyDeliver
 	if delivery.TitleParams == nil {
 		delivery.TitleParams = map[string]string{}
 	}
-	delivery.NextAttemptAt = parseNullableStamp(nextAttemptAt)
-	delivery.CreatedAt = parseStamp(createdAt)
-	delivery.UpdatedAt = parseStamp(updatedAt)
+	delivery.NextAttemptAt = portable.ParseNullableStamp(nextAttemptAt)
+	delivery.CreatedAt = portable.ParseStamp(createdAt)
+	delivery.UpdatedAt = portable.ParseStamp(updatedAt)
 	return delivery, nil
 }
 

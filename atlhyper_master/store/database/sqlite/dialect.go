@@ -6,18 +6,19 @@ import (
 	"database/sql"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 // Dialect SQLite 方言
 type Dialect struct {
+	portable.Dialect // 整张表的语句都通用的
+
 	audit           *auditDialect
 	user            *userDialect
-	userIdentity    *userIdentityDialect
 	serviceAccount  *serviceAccountDialect
 	apiToken        *apiTokenDialect
 	event           *eventDialect
 	cluster         *clusterDialect
-	command         *commandDialect
 	settings        *settingsDialect
 	aiConversation  *aiConversationDialect
 	aiMessage       *aiMessageDialect
@@ -46,12 +47,10 @@ func NewDialect() *Dialect {
 	return &Dialect{
 		audit:           &auditDialect{},
 		user:            &userDialect{},
-		userIdentity:    &userIdentityDialect{},
 		serviceAccount:  &serviceAccountDialect{},
 		apiToken:        &apiTokenDialect{},
 		event:           &eventDialect{},
 		cluster:         &clusterDialect{},
-		command:         &commandDialect{},
 		settings:        &settingsDialect{},
 		aiConversation:  &aiConversationDialect{},
 		aiMessage:       &aiMessageDialect{},
@@ -78,12 +77,10 @@ func NewDialect() *Dialect {
 
 func (d *Dialect) Audit() database.AuditDialect                     { return d.audit }
 func (d *Dialect) User() database.UserDialect                       { return d.user }
-func (d *Dialect) UserIdentity() database.UserIdentityDialect       { return d.userIdentity }
 func (d *Dialect) ServiceAccount() database.ServiceAccountDialect   { return d.serviceAccount }
 func (d *Dialect) APIToken() database.APITokenDialect               { return d.apiToken }
 func (d *Dialect) Event() database.EventDialect                     { return d.event }
 func (d *Dialect) Cluster() database.ClusterDialect                 { return d.cluster }
-func (d *Dialect) Command() database.CommandDialect                 { return d.command }
 func (d *Dialect) Settings() database.SettingsDialect               { return d.settings }
 func (d *Dialect) AIConversation() database.AIConversationDialect   { return d.aiConversation }
 func (d *Dialect) AIMessage() database.AIMessageDialect             { return d.aiMessage }

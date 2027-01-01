@@ -1,7 +1,7 @@
-// SQLite SocialAccountDialect 实现：users 表里 kind = social 的行，与它们的外部身份
+// SocialAccountDialect 里写法通用的语句：users 表里 kind = social 的行，与它们的外部身份
 //
 // 读写账号的语句都带 kind 条件：拿本地账号或服务账号的 id 调用等同于不存在。
-package sqlite
+package portable
 
 import (
 	"database/sql"
@@ -13,7 +13,7 @@ import (
 type socialAccountDialect struct{}
 
 // SocialAccount 方言没有状态
-func (d *Dialect) SocialAccount() database.SocialAccountDialect { return socialAccountDialect{} }
+func (Dialect) SocialAccount() database.SocialAccountDialect { return socialAccountDialect{} }
 
 func (socialAccountDialect) SelectIdentity(issuer, subject string) (string, []any) {
 	return `SELECT id, user_id, issuer, subject, email, created_at FROM user_identities WHERE issuer = ? AND subject = ?`, []any{issuer, subject}
@@ -26,7 +26,7 @@ func (socialAccountDialect) ScanIdentity(row interface{ Scan(...any) error }) (*
 	if err := row.Scan(&i.ID, &i.UserID, &i.Issuer, &i.Subject, &email, &createdAt); err != nil {
 		return nil, err
 	}
-	i.Email, i.CreatedAt = email.String, parseStamp(createdAt)
+	i.Email, i.CreatedAt = email.String, ParseStamp(createdAt)
 	return i, nil
 }
 
@@ -48,17 +48,17 @@ func (socialAccountDialect) ScanUser(row interface{ Scan(...any) error }) (*data
 
 func (socialAccountDialect) InsertIdentity(i *database.SocialIdentity) (string, []any) {
 	return `INSERT INTO user_identities (user_id, issuer, subject, email, created_at) VALUES (?, ?, ?, ?, ?)`,
-		[]any{i.UserID, i.Issuer, i.Subject, nullString(i.Email), utcStamp(i.CreatedAt)}
+		[]any{i.UserID, i.Issuer, i.Subject, NullString(i.Email), UTCStamp(i.CreatedAt)}
 }
 
 func (socialAccountDialect) UpdateProfile(id int64, p database.SocialProfile, now time.Time) (string, []any) {
 	return `UPDATE users SET display_name = ?, upstream_email = ?, upstream_email_verified = ?, avatar_url = ?, updated_at = ? WHERE id = ? AND kind = ?`,
-		[]any{p.DisplayName, nullString(p.Email), boolToInt(p.EmailVerified), nullString(p.AvatarURL), utcStamp(now), id, database.UserKindSocial}
+		[]any{p.DisplayName, NullString(p.Email), BoolToInt(p.EmailVerified), NullString(p.AvatarURL), UTCStamp(now), id, database.UserKindSocial}
 }
 
 func (socialAccountDialect) RecordSignIn(id int64, upstream, ip string, now time.Time) (string, []any) {
 	return `UPDATE users SET last_login_at = ?, last_login_ip = ?, upstream = ? WHERE id = ? AND kind = ?`,
-		[]any{utcStamp(now), ip, nullString(upstream), id, database.UserKindSocial}
+		[]any{UTCStamp(now), ip, NullString(upstream), id, database.UserKindSocial}
 }
 
 func (socialAccountDialect) CountByUsername(username string) (string, []any) {

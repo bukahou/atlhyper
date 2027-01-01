@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type aiRoleBudgetDialect struct{}
@@ -23,10 +24,10 @@ func (d *aiRoleBudgetDialect) Upsert(b *database.AIRoleBudget) (string, []any) {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	var dailyResetAt, monthlyResetAt sql.NullString
 	if b.DailyResetAt != nil {
-		dailyResetAt = sql.NullString{String: utcStamp(*b.DailyResetAt), Valid: true}
+		dailyResetAt = sql.NullString{String: portable.UTCStamp(*b.DailyResetAt), Valid: true}
 	}
 	if b.MonthlyResetAt != nil {
-		monthlyResetAt = sql.NullString{String: utcStamp(*b.MonthlyResetAt), Valid: true}
+		monthlyResetAt = sql.NullString{String: portable.UTCStamp(*b.MonthlyResetAt), Valid: true}
 	}
 	args := []any{
 		b.Role,
@@ -36,7 +37,7 @@ func (d *aiRoleBudgetDialect) Upsert(b *database.AIRoleBudget) (string, []any) {
 		b.MonthlyInputTokensUsed, b.MonthlyOutputTokensUsed, b.MonthlyCallsUsed, b.MonthlyCacheReadTokensUsed, monthlyResetAt,
 		b.FallbackProviderID, b.AutoTriggerMinSeverity,
 		b.AutoTriggerMode, b.ScheduleStartTime, b.ScheduleEndTime,
-		utcStamp(b.UpdatedAt),
+		portable.UTCStamp(b.UpdatedAt),
 	}
 	return query, args
 }
@@ -59,7 +60,7 @@ func (d *aiRoleBudgetDialect) SelectAll() (string, []any) {
 }
 
 func (d *aiRoleBudgetDialect) IncrementUsage(role string, u database.AIBudgetUsage) (string, []any) {
-	now := utcStamp(time.Now())
+	now := portable.UTCStamp(time.Now())
 	return `UPDATE ai_role_budget SET
 		daily_input_tokens_used = daily_input_tokens_used + ?,
 		daily_output_tokens_used = daily_output_tokens_used + ?,
@@ -77,22 +78,22 @@ func (d *aiRoleBudgetDialect) IncrementUsage(role string, u database.AIBudgetUsa
 // ResetDailyUsage 上次日重置早于 periodStart 才清零：两次读取交错时，后到的那次不抹掉本期已经记下的用量
 // （重置时间按 database.Stamp 存，同一格式的字符串比较即时间先后）
 func (d *aiRoleBudgetDialect) ResetDailyUsage(role string, periodStart, now time.Time) (string, []any) {
-	stamp := utcStamp(now)
+	stamp := portable.UTCStamp(now)
 	return `UPDATE ai_role_budget SET
 		daily_input_tokens_used = 0, daily_output_tokens_used = 0, daily_calls_used = 0, daily_cache_read_tokens_used = 0,
 		daily_reset_at = ?, updated_at = ?
 		WHERE role = ? AND (daily_reset_at IS NULL OR daily_reset_at < ?)`,
-		[]any{stamp, stamp, role, utcStamp(periodStart)}
+		[]any{stamp, stamp, role, portable.UTCStamp(periodStart)}
 }
 
 // ResetMonthlyUsage 上次月重置早于 periodStart 才清零（同 ResetDailyUsage）
 func (d *aiRoleBudgetDialect) ResetMonthlyUsage(role string, periodStart, now time.Time) (string, []any) {
-	stamp := utcStamp(now)
+	stamp := portable.UTCStamp(now)
 	return `UPDATE ai_role_budget SET
 		monthly_input_tokens_used = 0, monthly_output_tokens_used = 0, monthly_calls_used = 0, monthly_cache_read_tokens_used = 0,
 		monthly_reset_at = ?, updated_at = ?
 		WHERE role = ? AND (monthly_reset_at IS NULL OR monthly_reset_at < ?)`,
-		[]any{stamp, stamp, role, utcStamp(periodStart)}
+		[]any{stamp, stamp, role, portable.UTCStamp(periodStart)}
 }
 
 func (d *aiRoleBudgetDialect) ScanRow(rows *sql.Rows) (*database.AIRoleBudget, error) {

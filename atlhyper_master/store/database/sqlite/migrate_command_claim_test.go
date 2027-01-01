@@ -14,7 +14,7 @@ import (
 func TestMigrate_CommandClaim(t *testing.T) {
 	t.Parallel()
 	existing := openTestDBAt(t, 87)
-	commands := &commandDialect{}
+	commands := NewDialect().Command()
 	insert := func(conn *sql.DB, id, status string) {
 		t.Helper()
 		q, args := commands.Insert(&database.CommandHistory{CommandID: id, ClusterID: "c1", Action: command.ActionRestart, Status: status, CreatedAt: time.Now()})

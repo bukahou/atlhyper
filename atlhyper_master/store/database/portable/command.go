@@ -1,5 +1,5 @@
-// SQLite CommandDialect 实现
-package sqlite
+// CommandDialect 里写法通用的语句
+package portable
 
 import (
 	"database/sql"
@@ -19,7 +19,7 @@ func (d *commandDialect) Insert(cmd *database.CommandHistory) (string, []any) {
 	args := []any{
 		cmd.CommandID, cmd.ClusterID, cmd.Source, cmd.UserID, cmd.Issuer, cmd.Action,
 		cmd.TargetKind, cmd.TargetNamespace, cmd.TargetName, cmd.Params, cmd.Status,
-		utcStamp(cmd.CreatedAt),
+		UTCStamp(cmd.CreatedAt),
 	}
 	return query, args
 }
@@ -27,11 +27,11 @@ func (d *commandDialect) Insert(cmd *database.CommandHistory) (string, []any) {
 func (d *commandDialect) UpdateFrom(cmd *database.CommandHistory, from []string) (string, []any) {
 	var startedAt, finishedAt *string
 	if cmd.StartedAt != nil {
-		s := utcStamp(*cmd.StartedAt)
+		s := UTCStamp(*cmd.StartedAt)
 		startedAt = &s
 	}
 	if cmd.FinishedAt != nil {
-		f := utcStamp(*cmd.FinishedAt)
+		f := UTCStamp(*cmd.FinishedAt)
 		finishedAt = &f
 	}
 	in, statuses := inList(from)
@@ -43,21 +43,21 @@ func (d *commandDialect) UpdateFrom(cmd *database.CommandHistory, from []string)
 
 func (d *commandDialect) Claim(cmdID string, at time.Time) (string, []any) {
 	return `UPDATE command_history SET status = ?, started_at = ? WHERE command_id = ? AND status = ?`,
-		[]any{command.StatusRunning, utcStamp(at), cmdID, command.StatusPending}
+		[]any{command.StatusRunning, UTCStamp(at), cmdID, command.StatusPending}
 }
 
 func (d *commandDialect) KeepConflict(cmdID, resultJSON string, at time.Time) (string, []any) {
 	return `UPDATE command_history SET conflict_result = ?, conflict_at = ? WHERE command_id = ? AND conflict_result = ''`,
-		[]any{resultJSON, utcStamp(at), cmdID}
+		[]any{resultJSON, UTCStamp(at), cmdID}
 }
 
 func (d *commandDialect) Revoke(cmdID, reason string, at time.Time) (string, []any) {
 	return `UPDATE command_history SET status = ?, error_message = ?, finished_at = ? WHERE command_id = ? AND status = ?`,
-		[]any{command.StatusRevoked, reason, utcStamp(at), cmdID, command.StatusPending}
+		[]any{command.StatusRevoked, reason, UTCStamp(at), cmdID, command.StatusPending}
 }
 
 func (d *commandDialect) DeleteBefore(before time.Time, keepPlanStatuses []string) (string, []any) {
-	query, args := "DELETE FROM command_history WHERE created_at < ?", []any{utcStamp(before)}
+	query, args := "DELETE FROM command_history WHERE created_at < ?", []any{UTCStamp(before)}
 	if len(keepPlanStatuses) == 0 {
 		return query, args
 	}
@@ -149,11 +149,11 @@ func (d *commandDialect) buildWhereClause(opts database.CommandQueryOpts) (strin
 	}
 	if !opts.Since.IsZero() {
 		conditions = append(conditions, "created_at >= ?")
-		args = append(args, utcStamp(opts.Since))
+		args = append(args, UTCStamp(opts.Since))
 	}
 	if !opts.Until.IsZero() {
 		conditions = append(conditions, "created_at < ?")
-		args = append(args, utcStamp(opts.Until))
+		args = append(args, UTCStamp(opts.Until))
 	}
 
 	if len(conditions) == 0 {

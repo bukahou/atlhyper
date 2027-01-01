@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type notifyAlertDialect struct{}
@@ -41,11 +42,11 @@ func (d *notifyAlertDialect) Upsert(alert *database.NotifyAlert) (string, []any)
 	return query, []any{
 		alert.Fingerprint, alert.Source, alert.ClusterID, alert.Severity, alert.Status, alert.Kind,
 		alert.Title, alert.Summary, alert.SummaryFacts, encodeJSON(labels), encodeJSON(details),
-		utcStamp(alert.StartsAt), nullableStamp(alert.EndsAt), utcStamp(alert.UpdatedAt),
-		nullableStamp(alert.LastNotifiedAt), alert.LastNotifiedKind, alert.LastNotifiedSeverity,
+		portable.UTCStamp(alert.StartsAt), portable.NullableStamp(alert.EndsAt), portable.UTCStamp(alert.UpdatedAt),
+		portable.NullableStamp(alert.LastNotifiedAt), alert.LastNotifiedKind, alert.LastNotifiedSeverity,
 		alert.NotifyCount, alert.SuppressedBy, alert.SilencedBy,
-		alert.Reoccurrences, nullableStamp(alert.ReoccurNotifiedAt), nullableStamp(alert.ResolveHeldUntil), nullableStamp(alert.SettledAt),
-		nullableStamp(alert.WorsenedAt), nullableStamp(alert.FirstToldAt), nullableStamp(alert.ChangeToldAt),
+		alert.Reoccurrences, portable.NullableStamp(alert.ReoccurNotifiedAt), portable.NullableStamp(alert.ResolveHeldUntil), portable.NullableStamp(alert.SettledAt),
+		portable.NullableStamp(alert.WorsenedAt), portable.NullableStamp(alert.FirstToldAt), portable.NullableStamp(alert.ChangeToldAt),
 	}
 }
 
@@ -62,7 +63,7 @@ func (d *notifyAlertDialect) SelectHeldResolved() (string, []any) {
 }
 
 func (d *notifyAlertDialect) DeleteResolvedBefore(before time.Time) (string, []any) {
-	return "DELETE FROM alerts WHERE status = 'resolved' AND ends_at IS NOT NULL AND ends_at < ?", []any{utcStamp(before)}
+	return "DELETE FROM alerts WHERE status = 'resolved' AND ends_at IS NOT NULL AND ends_at < ?", []any{portable.UTCStamp(before)}
 }
 
 func (d *notifyAlertDialect) ScanRow(rows *sql.Rows) (*database.NotifyAlert, error) {
@@ -79,16 +80,16 @@ func (d *notifyAlertDialect) ScanRow(rows *sql.Rows) (*database.NotifyAlert, err
 	}
 	alert.Labels = jsonColumn{"alerts", alert.Fingerprint, "labels"}.stringMap(labels)
 	alert.Details = jsonColumn{"alerts", alert.Fingerprint, "details"}.stringMap(details)
-	alert.StartsAt = parseStamp(startsAt)
-	alert.EndsAt = parseNullableStamp(endsAt)
-	alert.UpdatedAt = parseStamp(updatedAt)
-	alert.LastNotifiedAt = parseNullableStamp(lastNotifiedAt)
-	alert.ReoccurNotifiedAt = parseNullableStamp(reoccurNotifiedAt)
-	alert.ResolveHeldUntil = parseNullableStamp(resolveHeldUntil)
-	alert.SettledAt = parseNullableStamp(settledAt)
-	alert.WorsenedAt = parseNullableStamp(worsenedAt)
-	alert.FirstToldAt = parseNullableStamp(firstToldAt)
-	alert.ChangeToldAt = parseNullableStamp(changeToldAt)
+	alert.StartsAt = portable.ParseStamp(startsAt)
+	alert.EndsAt = portable.ParseNullableStamp(endsAt)
+	alert.UpdatedAt = portable.ParseStamp(updatedAt)
+	alert.LastNotifiedAt = portable.ParseNullableStamp(lastNotifiedAt)
+	alert.ReoccurNotifiedAt = portable.ParseNullableStamp(reoccurNotifiedAt)
+	alert.ResolveHeldUntil = portable.ParseNullableStamp(resolveHeldUntil)
+	alert.SettledAt = portable.ParseNullableStamp(settledAt)
+	alert.WorsenedAt = portable.ParseNullableStamp(worsenedAt)
+	alert.FirstToldAt = portable.ParseNullableStamp(firstToldAt)
+	alert.ChangeToldAt = portable.ParseNullableStamp(changeToldAt)
 	return alert, nil
 }
 

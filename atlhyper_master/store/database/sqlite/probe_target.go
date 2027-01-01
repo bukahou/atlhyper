@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type probeTargetDialect struct{}
@@ -22,7 +23,7 @@ func (d *probeTargetDialect) Upsert(t *database.ProbeTarget) (string, []any) {
 		ON CONFLICT(cluster_id, host) DO UPDATE SET path = excluded.path, expect = excluded.expect,
 		interval_s = excluded.interval_s, fail_after = excluded.fail_after,
 		updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-		[]any{t.ClusterID, t.Host, t.Path, t.Expect, t.IntervalSeconds, t.FailAfter, t.UpdatedBy, utcStamp(t.UpdatedAt)}
+		[]any{t.ClusterID, t.Host, t.Path, t.Expect, t.IntervalSeconds, t.FailAfter, t.UpdatedBy, portable.UTCStamp(t.UpdatedAt)}
 }
 
 func (d *probeTargetDialect) ScanRow(row interface{ Scan(...any) error }) (*database.ProbeTarget, error) {

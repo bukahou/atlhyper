@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 // MaintenanceWindow 见 database.Dialect
@@ -29,7 +30,7 @@ func (d *maintenanceWindowDialect) contentArgs(w *database.MaintenanceWindow) ([
 	if err != nil {
 		return nil, fmt.Errorf("星期几: %w", err)
 	}
-	return []any{w.Name, w.ClusterID, w.Namespace, w.Subject, w.Kind, nullableStamp(w.StartsAt), nullableStamp(w.EndsAt),
+	return []any{w.Name, w.ClusterID, w.Namespace, w.Subject, w.Kind, portable.NullableStamp(w.StartsAt), portable.NullableStamp(w.EndsAt),
 		string(weekdays), w.StartTime, w.DurationMinutes, w.TimeZone, w.Enabled}, nil
 }
 
@@ -41,7 +42,7 @@ func (d *maintenanceWindowDialect) Insert(w *database.MaintenanceWindow, limit i
 	return `INSERT INTO maintenance_windows (name, cluster_id, namespace, subject, kind, starts_at, ends_at, weekdays, start_time,
 			duration_minutes, time_zone, enabled, created_by, created_at, updated_at)
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM maintenance_windows) < ?`,
-		append(args, w.CreatedBy, utcStamp(now), utcStamp(now), limit), nil
+		append(args, w.CreatedBy, portable.UTCStamp(now), portable.UTCStamp(now), limit), nil
 }
 
 func (d *maintenanceWindowDialect) Update(w *database.MaintenanceWindow, now time.Time) (string, []any, error) {
@@ -51,7 +52,7 @@ func (d *maintenanceWindowDialect) Update(w *database.MaintenanceWindow, now tim
 	}
 	return `UPDATE maintenance_windows SET name = ?, cluster_id = ?, namespace = ?, subject = ?, kind = ?, starts_at = ?, ends_at = ?,
 			weekdays = ?, start_time = ?, duration_minutes = ?, time_zone = ?, enabled = ?, updated_at = ? WHERE id = ?`,
-		append(args, utcStamp(now), w.ID), nil
+		append(args, portable.UTCStamp(now), w.ID), nil
 }
 
 func (d *maintenanceWindowDialect) SelectByID(id int64) (string, []any) {
@@ -77,8 +78,8 @@ func (d *maintenanceWindowDialect) ScanRow(rows *sql.Rows) (*database.Maintenanc
 	if err := json.Unmarshal([]byte(weekdays), &w.Weekdays); err != nil {
 		return nil, fmt.Errorf("维护时段 %d 的星期几: %w", w.ID, err)
 	}
-	w.StartsAt, w.EndsAt = parseNullableStamp(startsAt), parseNullableStamp(endsAt)
-	w.CreatedAt, w.UpdatedAt = parseStamp(createdAt), parseStamp(updatedAt)
+	w.StartsAt, w.EndsAt = portable.ParseNullableStamp(startsAt), portable.ParseNullableStamp(endsAt)
+	w.CreatedAt, w.UpdatedAt = portable.ParseStamp(createdAt), portable.ParseStamp(updatedAt)
 	return w, nil
 }
 
