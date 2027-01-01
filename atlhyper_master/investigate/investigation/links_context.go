@@ -41,22 +41,6 @@ type LinkReader interface {
 // 现在归在源头下的一起不另外自动调查（不接时都没有）
 func (e *Enricher) SetLinks(r LinkReader) { e.links = r }
 
-// linkedRoot 这一起现在归在哪个源头下（不接归并关系时为空串）
-func (e *Enricher) linkedRoot(incidentID string) string {
-	if e.links == nil {
-		return ""
-	}
-	return e.links.LinkedRoot(incidentID)
-}
-
-// skipLinked 归到源头下的这一起不自动调查：时间线记一条（调查与复盘见源头）
-func (e *Enricher) skipLinked(ctx context.Context, incidentID, rootID string) {
-	ctx, cancel := context.WithTimeout(ctx, recordTimeout)
-	defer cancel()
-	log.Info("这一起归到源头下，调查与复盘见源头，不另外自动调查", "incident", incidentID, "root", rootID)
-	e.recordSkip(ctx, incidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipLinked, RootIncidentID: rootID})
-}
-
 // linkedIncident 归并关系里的另一起：它的记录、从受影响的一起走到源头的路径、主证据那一句（给模型的写法；没有证据为空）
 type linkedIncident struct {
 	row      *database.AIOpsIncident

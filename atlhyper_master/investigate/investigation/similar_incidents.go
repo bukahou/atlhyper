@@ -3,6 +3,7 @@ package investigation
 
 import (
 	"AtlHyper/atlhyper_master/store/database"
+	"slices"
 	"time"
 )
 
@@ -32,4 +33,9 @@ func excludeIncident(list []*database.AIOpsIncident, id string) []*database.AIOp
 		}
 	}
 	return out
+}
+
+// withoutExpected 去掉计划内的中断：给模型看的「这个对象以前出过的事件」不含它们，否则次数会把发布也算成故障
+func withoutExpected(list []*database.AIOpsIncident) []*database.AIOpsIncident {
+	return slices.DeleteFunc(slices.Clone(list), (*database.AIOpsIncident).IsExpected)
 }

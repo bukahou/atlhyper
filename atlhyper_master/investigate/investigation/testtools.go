@@ -1,12 +1,9 @@
 package investigation
 
 import (
-	"context"
 	"slices"
-	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/testtools"
 )
@@ -107,34 +104,4 @@ func (ev *incidentEvidence) hideTestTools(l testtools.List) {
 	ev.coGroup = hideIncidents(l, ev.coGroup)
 	ev.links.hide(l)
 	ev.snapshot, _ = toolkit.HideTestToolsIn(ev.snapshot, l)
-}
-
-// skipTestTool 主体在测试工具名单命名空间里的事件：不自动调查，时间线记一条（reason = test_tool）。读不到事件时照常（只留日志）
-func (e *Enricher) skipTestTool(ctx context.Context, incidentID string) bool {
-	if !e.testToolSubject(ctx, incidentID) {
-		return false
-	}
-	e.recordSkip(ctx, incidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipTestTool})
-	return true
-}
-
-// testToolSubject 主体在测试工具名单命名空间里的事件不自动调查（只判断，不记时间线）。读不到事件时照常（只留日志）
-func (e *Enricher) testToolSubject(ctx context.Context, incidentID string) bool {
-	if len(e.testTools.Namespaces) == 0 {
-		return false
-	}
-	inc, err := e.incidentRepo.GetByID(ctx, incidentID)
-	if err != nil || inc == nil {
-		log.Warn("读事件失败，按名单判断要不要自动调查时照常", "incident", incidentID, "err", err)
-		return false
-	}
-	ns := namespaceOf(inc.Subject)
-	if ns == "" {
-		ns = namespaceOf(inc.RootCause)
-	}
-	if !e.testTools.HasNamespace(ns) {
-		return false
-	}
-	log.Info("主体在测试工具名单里，不自动调查", "incident", incidentID)
-	return true
 }
