@@ -27,12 +27,6 @@ func (r *aiAutonomyRepo) Get(ctx context.Context) (*database.AIAutonomy, error) 
 	return a, err
 }
 
-func (r *aiAutonomyRepo) Save(ctx context.Context, a *database.AIAutonomy) error {
-	q, args := r.dialect.Upsert(a)
-	_, err := r.db.ExecContext(ctx, q, args...)
-	return err
-}
-
 // SaveWithTriggerMode 见接口：只改触发方式这一列，不整行覆盖（用量计数在并发累加）
 func (r *aiAutonomyRepo) SaveWithTriggerMode(ctx context.Context, a *database.AIAutonomy, role, mode string) error {
 	tx, err := r.db.BeginTx(ctx, nil)

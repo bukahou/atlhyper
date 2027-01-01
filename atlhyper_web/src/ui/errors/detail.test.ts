@@ -16,7 +16,7 @@ const origin = (o: Partial<Origin>): Origin => ({ verdict: "unknown", reasons: [
 const view = (v: Partial<ErrorCodeView>): ErrorCodeView =>
   ({
     source: { repo: "example-org/example-repo", revision: "", short: "abc1234", repoBasis: "image", revisionBasis: "image", sampleRevision: "pod", private: false },
-    method: "stack", precision: "line", reasons: [], frames: [], candidates: [], treeTruncated: false, samplePod: "", sampleAt: "", timeline: [], releasesBeforeEpisode: [],
+    method: "stack", precision: "line", reasons: [], frames: [], candidates: [], timeline: [], releasesBeforeEpisode: [],
     callPath: { inner: 0, listed: [], restOwn: 0, restLib: 0 }, headline: { kind: "undecided", unchangedSeconds: null, fix: "" }, primary: null, origin: origin({}), ...v,
   }) as ErrorCodeView;
 

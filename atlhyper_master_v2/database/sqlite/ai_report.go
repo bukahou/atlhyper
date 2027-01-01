@@ -55,33 +55,6 @@ func (d *aiReportDialect) SelectByID(id int64) (string, []any) {
 	return selectAIReportColumns + ` FROM ai_reports WHERE id = ?`, []any{id}
 }
 
-func (d *aiReportDialect) SelectByCluster(clusterID, role string, limit int) (string, []any) {
-	if role != "" {
-		return selectAIReportColumns + ` FROM ai_reports WHERE cluster_id = ? AND role = ?` + newestReportFirst + ` LIMIT ?`,
-			[]any{clusterID, role, limit}
-	}
-	return selectAIReportColumns + ` FROM ai_reports WHERE cluster_id = ?` + newestReportFirst + ` LIMIT ?`,
-		[]any{clusterID, limit}
-}
-
-func (d *aiReportDialect) UpdateResult(id int64, r *database.AIReport) (string, []any) {
-	return `UPDATE ai_reports SET
-		summary = ?, root_cause_analysis = ?, recommendations = ?,
-		investigation_steps = ?,
-		input_tokens = ?, output_tokens = ?, duration_ms = ?
-	WHERE id = ?`, []any{
-		r.Summary, r.RootCauseAnalysis, r.Recommendations,
-		r.InvestigationSteps,
-		r.InputTokens, r.OutputTokens, r.DurationMs,
-		id,
-	}
-}
-
-func (d *aiReportDialect) CountByClusterAndRole(clusterID, role string, since time.Time) (string, []any) {
-	return `SELECT COUNT(*) FROM ai_reports WHERE cluster_id = ? AND role = ? AND created_at >= ?`,
-		[]any{clusterID, role, utcStamp(since)}
-}
-
 func (d *aiReportDialect) DeleteBefore(before time.Time) (string, []any) {
 	return `DELETE FROM ai_reports WHERE created_at < ?`, []any{utcStamp(before)}
 }
@@ -111,10 +84,6 @@ func (d *aiReportDialect) ClearStepContentBefore(before time.Time) (string, []an
 			ELSE json_quote(rd.value) END) ORDER BY rd.key)
 		FROM ` + stepRounds + ` rd)
 	WHERE created_at < ? AND EXISTS (SELECT 1 FROM ` + stepRounds + ` rd, ` + stepCalls + ` c WHERE ` + expiredStepCall + `)`, []any{utcStamp(before)}
-}
-
-func (d *aiReportDialect) UpdateInvestigationSteps(id int64, steps string) (string, []any) {
-	return `UPDATE ai_reports SET investigation_steps = ? WHERE id = ?`, []any{steps, id}
 }
 
 func (d *aiReportDialect) ClearOutdated(id int64, from string) (string, []any) {

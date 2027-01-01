@@ -59,10 +59,6 @@ func (d *aiRoleBudgetDialect) SelectAll() (string, []any) {
 	return `SELECT ` + selectBudgetCols + ` FROM ai_role_budget ORDER BY role`, nil
 }
 
-func (d *aiRoleBudgetDialect) Delete(role string) (string, []any) {
-	return `DELETE FROM ai_role_budget WHERE role = ?`, []any{role}
-}
-
 func (d *aiRoleBudgetDialect) IncrementUsage(role string, u database.AIBudgetUsage) (string, []any) {
 	now := utcStamp(time.Now())
 	return `UPDATE ai_role_budget SET

@@ -4,7 +4,6 @@ package sqlite
 
 import (
 	"database/sql"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -61,35 +60,6 @@ func (d *notifyAlertDialect) SelectFiring() (string, []any) {
 
 func (d *notifyAlertDialect) SelectHeldResolved() (string, []any) {
 	return "SELECT " + notifyAlertColumns + " FROM alerts WHERE status = 'resolved' AND resolve_held_until IS NOT NULL ORDER BY starts_at, fingerprint", nil
-}
-
-func (d *notifyAlertDialect) List(opts database.NotifyAlertQueryOpts) (string, []any) {
-	where, args := notifyAlertWhere(opts)
-	page, pageArgs := pageClause(opts.Limit, opts.Offset)
-	return "SELECT " + notifyAlertColumns + " FROM alerts" + where + " ORDER BY starts_at DESC, fingerprint" + page,
-		append(args, pageArgs...)
-}
-
-func (d *notifyAlertDialect) Count(opts database.NotifyAlertQueryOpts) (string, []any) {
-	where, args := notifyAlertWhere(opts)
-	return "SELECT COUNT(*) FROM alerts" + where, args
-}
-
-func notifyAlertWhere(opts database.NotifyAlertQueryOpts) (string, []any) {
-	var conditions []string
-	var args []any
-	if opts.Status != "" {
-		conditions = append(conditions, "status = ?")
-		args = append(args, opts.Status)
-	}
-	if opts.ClusterID != "" {
-		conditions = append(conditions, "cluster_id = ?")
-		args = append(args, opts.ClusterID)
-	}
-	if len(conditions) == 0 {
-		return "", nil
-	}
-	return " WHERE " + strings.Join(conditions, " AND "), args
 }
 
 func (d *notifyAlertDialect) DeleteResolvedBefore(before time.Time) (string, []any) {

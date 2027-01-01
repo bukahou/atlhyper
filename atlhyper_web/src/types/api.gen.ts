@@ -8450,15 +8450,9 @@ export interface components {
         SLOV2LatencyDistributionResponse: {
             domain: string;
             totalRequests: number;
-            p50LatencyMs: number;
-            p95LatencyMs: number;
-            p99LatencyMs: number;
-            /** @description 看 30 天、90 天时没存着，为 null */
-            avgLatencyMs: number | null;
-            /** @description 入口的耗时只分很少几档：分位数是估的，平均不受影响 */
+            /** @description 入口的耗时只分很少几档：分位数是估的 */
             estimated: boolean;
             buckets: components["schemas"]["SLOV2LatencyBucket"][];
-            methods: components["schemas"]["SLOV2MethodBreakdown"][];
             statusCodes: components["schemas"]["SLOV2StatusCodeBreakdown"][];
             /** @description 这个域名背后各后端服务的请求与 5xx，5xx 多的在前 */
             backends: components["schemas"]["SLOV2BackendErrors"][];
@@ -8472,10 +8466,6 @@ export interface components {
             errors5xx: number;
             /** @description 占这个域名全部 5xx 的百分比（一位小数）；域名没有 5xx 时为 0 */
             sharePct: number;
-        };
-        SLOV2MethodBreakdown: {
-            method: string;
-            count: number;
         };
         SLOV2StatusCodeBreakdown: {
             /** @description 2xx / 3xx / 4xx / 5xx；看 30 天、90 天时只存了 4xx 与 5xx 各几个，其余的合在一起写作 2xx/3xx */
@@ -13579,8 +13569,6 @@ export interface components {
              * @enum {string}
              */
             emptyReason: "" | "no_drawable_members";
-            /** @description 源头不是事件记下的根因实体（另有成员开始出问题更早，以最早的为准）；页面不显示 */
-            rootDisagreement: boolean;
             /** @description 时间轴内、以及开始前 changesBeforeSeconds 之内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，这几条带 related；早于开始的带 beforeStartSeconds；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行 */
             changes: components["schemas"]["ChangeItem"][];
             /** @description 时间轴内、以及开始前 changesBeforeSeconds 之内其余的变更与作业（与这起事件的对象无关；早于开始的带 beforeStartSeconds；页面默认折叠；时间倒序，最多 30 条） */
@@ -13591,8 +13579,6 @@ export interface components {
             window: components["schemas"]["ChainWindow"];
             /** @description 所有环共用的时间点（UTC 的 RFC 3339） */
             timestamps: string[];
-            /** @description 最早出问题的一环到最晚的一环隔了多久；不到两环有起点时为 null */
-            propagationSeconds: number | null;
             lanes: components["schemas"]["ChainLane"][];
         };
         ChainRound: {
@@ -15285,7 +15271,6 @@ export interface components {
             /** @description owner/name（GitHub）；仓库不在 GitHub 时为空、repoUrl 有值 */
             repo: string;
             repoUrl: string;
-            repoHost: string;
             repoBasis: components["schemas"]["CodeBasis"];
             /** @description 仓库里的子目录（只来自登记） */
             subdir: string;
@@ -15379,12 +15364,6 @@ export interface components {
             /** @description 主位置；没有为 null */
             primary: components["schemas"]["ErrorCodePrimary"] | null;
             candidates: components["schemas"]["CodeCandidate"][];
-            /** @description 目录树太大，GitHub 没给全（逐个试读过） */
-            treeTruncated: boolean;
-            /** @description 用的哪条样例的 Pod；没有为空串 */
-            samplePod: string;
-            /** @description 那条样例的时刻（UTC RFC 3339）；没有为空串 */
-            sampleAt: string;
             origin: components["schemas"]["CodeOrigin"];
         };
         /** @description 用的是哪个仓库与提交、各靠什么认出来的 */
@@ -15535,7 +15514,6 @@ export interface components {
             short: string;
             title: string;
             message: string;
-            messageClipped: boolean;
             author: string;
             at: string;
             url: string;
@@ -16060,14 +16038,9 @@ export interface components {
         };
         /** @description 事件统计卡片（随事件列表一起返回，前端不自己数） */
         EventCards: {
-            categoriesCount: number;
             critical: number;
             error: number;
             info: number;
-            kindsCount: number;
-            /** @description critical + warning + error */
-            totalAlerts: number;
-            totalEvents: number;
             /** @description 不含 critical */
             warning: number;
         };

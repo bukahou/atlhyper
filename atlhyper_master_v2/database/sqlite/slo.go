@@ -19,11 +19,6 @@ func (d *sloDialect) SelectTargets(clusterID string) (string, []any) {
 		FROM slo_targets WHERE cluster_id = ? ORDER BY host`, []any{clusterID}
 }
 
-func (d *sloDialect) SelectTargetsByHost(clusterID, host string) (string, []any) {
-	return `SELECT id, cluster_id, host, ingress_name, ingress_class, namespace, tls, window_days, availability_target, p95_latency_target, created_at, updated_at
-		FROM slo_targets WHERE cluster_id = ? AND host = ?`, []any{clusterID, host}
-}
-
 func (d *sloDialect) UpsertTarget(t *database.SLOTarget) (string, []any) {
 	query := `INSERT INTO slo_targets (cluster_id, host, ingress_name, ingress_class, namespace, tls, window_days, availability_target, p95_latency_target, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -42,11 +37,6 @@ func (d *sloDialect) UpsertTarget(t *database.SLOTarget) (string, []any) {
 		utcStamp(t.CreatedAt), utcStamp(t.UpdatedAt),
 	}
 	return query, args
-}
-
-func (d *sloDialect) DeleteTarget(clusterID, host, timeRange string) (string, []any) {
-	return `DELETE FROM slo_targets WHERE cluster_id = ? AND host = ?`,
-		[]any{clusterID, host, timeRange}
 }
 
 func (d *sloDialect) ScanTarget(rows *sql.Rows) (*database.SLOTarget, error) {

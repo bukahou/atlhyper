@@ -97,7 +97,7 @@ func TestSync_PersistedRowsByMessageClass(t *testing.T) {
 		InvolvedKind: "Pod", InvolvedName: "checkout-7d9f8c6b5d-x2k4p", InvolvedNamespace: "shop",
 		FirstTimestamp: last.Add(-2 * time.Hour), LastTimestamp: last.Add(-time.Hour), Count: 9,
 	}
-	if err := db.Event.Upsert(ctx, legacy); err != nil {
+	if err := db.Event.UpsertBatch(ctx, []*database.ClusterEvent{legacy}); err != nil {
 		t.Fatal(err)
 	}
 

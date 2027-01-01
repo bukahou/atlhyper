@@ -28,7 +28,6 @@ const (
 // stubNotifyService 同时充当读与写两侧的替身，记录收到的参数
 type stubNotifyService struct {
 	policy            *model.NotifyPolicy
-	alerts            []model.NotifyAlert
 	deliveries        []model.NotifyDelivery
 	deliveryMessage   *model.NotifyDeliveryMessage
 	deliveryMessageID int64

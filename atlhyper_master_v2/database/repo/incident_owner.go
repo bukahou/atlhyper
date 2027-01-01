@@ -50,18 +50,6 @@ func (r *incidentOwnerRepo) Ownerships(ctx context.Context, ids []string) (map[s
 	return out, rows.Err()
 }
 
-func (r *incidentOwnerRepo) Set(ctx context.Context, o *database.IncidentOwner) error {
-	q, args := r.dialect.Upsert(o)
-	_, err := r.db.ExecContext(ctx, q, args...)
-	return err
-}
-
-func (r *incidentOwnerRepo) Delete(ctx context.Context, id string) error {
-	q, args := r.dialect.Delete(id)
-	_, err := r.db.ExecContext(ctx, q, args...)
-	return err
-}
-
 // Change 见接口。第一条语句是写（核对并推进版本），先拿到写锁：之后到提交为止别的连接改不了这起事件的处理人与状态
 func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) error {
 	tx, err := r.db.BeginTx(ctx, nil)

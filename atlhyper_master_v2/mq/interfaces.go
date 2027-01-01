@@ -22,8 +22,7 @@ const QueryBacklogRetryAfter = contract.QueryBacklogRetryAfter
 
 // 总线错误类别（定义在 contract 包）
 var (
-	ErrUnknownTopic = contract.ErrUnknownTopic
-	ErrQueueFull    = contract.ErrQueueFull
+	ErrQueueFull = contract.ErrQueueFull
 	// ErrQueryBacklogFull 排着的观测查询已满（同时是 ErrQueueFull）
 	ErrQueryBacklogFull = contract.ErrQueryBacklogFull
 	ErrWaitTimeout      = contract.ErrWaitTimeout

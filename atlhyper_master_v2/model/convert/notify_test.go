@@ -25,35 +25,6 @@ func TestNotifyPolicy(t *testing.T) {
 	}
 }
 
-func TestNotifyAlertItem(t *testing.T) {
-	ended, notified := notifyAt.Add(time.Hour), notifyAt.Add(time.Minute)
-	src := &database.NotifyAlert{
-		Fingerprint: "incident:inc-123", Source: "incident", ClusterID: "prod", Severity: "high", Status: "resolved", Kind: "resolved",
-		Title: "标题", Summary: "摘要",
-		Labels:   map[string]string{"subject": "shop/deployment/api"},
-		Details:  map[string]string{"incidentId": "inc-123"},
-		StartsAt: notifyAt, EndsAt: &ended, LastNotifiedAt: &notified, NotifyCount: 2, SuppressedBy: "cluster-offline", SilencedBy: 7,
-	}
-	got := NotifyAlertItem(src)
-	if got.Subject != "shop/deployment/api" || got.IncidentID != "inc-123" || got.NotifyCount != 2 ||
-		got.SuppressedBy != "cluster-offline" || got.SilencedBy != 7 {
-		t.Errorf("告警转换不对: %+v", got)
-	}
-	if got.StartsAt != "2026-11-15T01:00:00Z" || got.EndsAt != "2026-11-15T02:00:00Z" || got.LastNotifiedAt != "2026-11-15T01:01:00Z" {
-		t.Errorf("时间应统一为 UTC 的 RFC 3339: %+v", got)
-	}
-
-	// 持续中、还没通知过：两个时间是空串，不是 null
-	firing := NotifyAlertItem(&database.NotifyAlert{Fingerprint: "heartbeat:prod", StartsAt: notifyAt})
-	if firing.EndsAt != "" || firing.LastNotifiedAt != "" || firing.Subject != "" || firing.IncidentID != "" {
-		t.Errorf("没有的值应为空串: %+v", firing)
-	}
-	encoded, _ := json.Marshal(firing)
-	if strings.Contains(string(encoded), "null") {
-		t.Errorf("响应里不应出现 null: %s", encoded)
-	}
-}
-
 func TestNotifyDeliveryItem_NoReceiver(t *testing.T) {
 	got := NotifyDeliveryItem(&database.NotifyDelivery{ID: 1, BatchID: "b-1", Fingerprint: "incident:inc-1", AlertTitle: "标题",
 		Kind: "firing", Status: database.NotifyDeliveryNoReceiver, CreatedAt: notifyAt, UpdatedAt: notifyAt})

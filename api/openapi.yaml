@@ -17194,33 +17194,19 @@ components:
     SLOV2LatencyDistributionResponse:
       type: object
       additionalProperties: false
-      required: [domain, totalRequests, p50LatencyMs, p95LatencyMs, p99LatencyMs, avgLatencyMs, estimated, buckets, methods, statusCodes, backends]
+      required: [domain, totalRequests, estimated, buckets, statusCodes, backends]
       properties:
         domain:
           type: string
         totalRequests:
           type: integer
-        p50LatencyMs:
-          type: integer
-        p95LatencyMs:
-          type: integer
-        p99LatencyMs:
-          type: integer
-        avgLatencyMs:
-          type: integer
-          nullable: true
-          description: 看 30 天、90 天时没存着，为 null
         estimated:
           type: boolean
-          description: 入口的耗时只分很少几档：分位数是估的，平均不受影响
+          description: 入口的耗时只分很少几档：分位数是估的
         buckets:
           type: array
           items:
             $ref: '#/components/schemas/SLOV2LatencyBucket'
-        methods:
-          type: array
-          items:
-            $ref: '#/components/schemas/SLOV2MethodBreakdown'
         statusCodes:
           type: array
           items:
@@ -17249,15 +17235,6 @@ components:
         sharePct:
           type: number
           description: 占这个域名全部 5xx 的百分比（一位小数）；域名没有 5xx 时为 0
-    SLOV2MethodBreakdown:
-      type: object
-      additionalProperties: false
-      required: [method, count]
-      properties:
-        method:
-          type: string
-        count:
-          type: integer
     SLOV2StatusCodeBreakdown:
       type: object
       additionalProperties: false
@@ -26543,7 +26520,7 @@ components:
           type: string
     IncidentChain:
       type: object
-      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, otherChanges, changeSummary, rootDisagreement, emptyReason, round, changesBeforeSeconds, brief, timeline, spread]
+      required: [incidentId, window, timestamps, lanes, changes, otherChanges, changeSummary, emptyReason, round, changesBeforeSeconds, brief, timeline, spread]
       properties:
         spread:
           $ref: '#/components/schemas/ChainSpread'
@@ -26565,9 +26542,6 @@ components:
           type: string
           enum: ['', no_drawable_members]
           description: 链为空的原因：no_drawable_members = 成员都是画不成曲线的种类（Job、定时任务等），页面指到下面的关键证据；有行或没有成员时为空串
-        rootDisagreement:
-          type: boolean
-          description: 源头不是事件记下的根因实体（另有成员开始出问题更早，以最早的为准）；页面不显示
         changes:
           type: array
           description: 时间轴内、以及开始前 changesBeforeSeconds 之内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，这几条带 related；早于开始的带 beforeStartSeconds；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行
@@ -26593,10 +26567,6 @@ components:
           items:
             type: string
             format: date-time
-        propagationSeconds:
-          type: integer
-          nullable: true
-          description: 最早出问题的一环到最晚的一环隔了多久；不到两环有起点时为 null
         lanes:
           type: array
           items:
@@ -29869,7 +29839,7 @@ components:
     ServiceCodeSource:
       type: object
       additionalProperties: false
-      required: [namespace, service, environment, seen, state, missing, repo, repoUrl, repoHost, repoBasis, subdir, readable, live, registration, conflict, hints]
+      required: [namespace, service, environment, seen, state, missing, repo, repoUrl, repoBasis, subdir, readable, live, registration, conflict, hints]
       properties:
         namespace:
           type: string
@@ -29894,8 +29864,6 @@ components:
           type: string
           description: owner/name（GitHub）；仓库不在 GitHub 时为空、repoUrl 有值
         repoUrl:
-          type: string
-        repoHost:
           type: string
         repoBasis:
           $ref: '#/components/schemas/CodeBasis'
@@ -29985,7 +29953,7 @@ components:
       type: object
       additionalProperties: false
       description: 一种错误的代码位置（靠什么定位的、能定位到什么程度、原因码）与新旧判断
-      required: [source, method, precision, reasons, frames, primary, candidates, treeTruncated, samplePod, sampleAt, origin, callPath, headline, timeline, releasesBeforeEpisode]
+      required: [source, method, precision, reasons, frames, primary, candidates, origin, callPath, headline, timeline, releasesBeforeEpisode]
       properties:
         callPath:
           $ref: '#/components/schemas/ErrorCallPath'
@@ -30062,15 +30030,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CodeCandidate'
-        treeTruncated:
-          type: boolean
-          description: 目录树太大，GitHub 没给全（逐个试读过）
-        samplePod:
-          type: string
-          description: 用的哪条样例的 Pod；没有为空串
-        sampleAt:
-          type: string
-          description: 那条样例的时刻（UTC RFC 3339）；没有为空串
         origin:
           $ref: '#/components/schemas/CodeOrigin'
     CodeSourceRef:
@@ -30332,7 +30291,7 @@ components:
       type: object
       additionalProperties: false
       description: 一个提交改了什么（说明最多 6000 字符、最多 40 个文件、每个文件的改动最多 4000 字符）
-      required: [repo, sha, short, title, message, messageClipped, author, at, url, files, filesShown, filesTotal]
+      required: [repo, sha, short, title, message, author, at, url, files, filesShown, filesTotal]
       properties:
         repo:
           type: string
@@ -30344,8 +30303,6 @@ components:
           type: string
         message:
           type: string
-        messageClipped:
-          type: boolean
         author:
           type: string
         at:
@@ -31777,32 +31734,19 @@ components:
       additionalProperties: false
       description: 事件统计卡片（随事件列表一起返回，前端不自己数）
       properties:
-        categoriesCount:
-          type: integer
         critical:
           type: integer
         error:
           type: integer
         info:
           type: integer
-        kindsCount:
-          type: integer
-        totalAlerts:
-          description: critical + warning + error
-          type: integer
-        totalEvents:
-          type: integer
         warning:
           description: 不含 critical
           type: integer
       required:
-      - categoriesCount
       - critical
       - error
       - info
-      - kindsCount
-      - totalAlerts
-      - totalEvents
       - warning
       type: object
     EventListResponse:

@@ -17,7 +17,6 @@ type AIAutonomy struct {
 // AIAutonomyRepository AtlHyper 能做到哪一步
 type AIAutonomyRepository interface {
 	Get(ctx context.Context) (*AIAutonomy, error)
-	Save(ctx context.Context, a *AIAutonomy) error
 	// SaveWithTriggerMode 同一事务里改 role 的触发方式（只改这一列）并写档位；mode 为空时只写档位。
 	// role 没有设置时什么都不写，返回 ErrAIRoleBudgetMissing
 	SaveWithTriggerMode(ctx context.Context, a *AIAutonomy, role, mode string) error

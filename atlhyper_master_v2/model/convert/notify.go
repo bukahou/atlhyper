@@ -31,28 +31,6 @@ func NotifyPolicy(src *database.NotifyPolicy) model.NotifyPolicy {
 	}
 }
 
-// NotifyAlertItem 一条告警。主体与事件号分别取自标签与详情
-func NotifyAlertItem(src *database.NotifyAlert) model.NotifyAlert {
-	return model.NotifyAlert{
-		Fingerprint:    src.Fingerprint,
-		Source:         src.Source,
-		ClusterID:      src.ClusterID,
-		Severity:       src.Severity,
-		Status:         src.Status,
-		Kind:           src.Kind,
-		Title:          src.Title,
-		Summary:        src.Summary,
-		Subject:        src.Labels[alert.LabelSubject],
-		IncidentID:     src.Details[alert.DetailIncidentID],
-		StartsAt:       formatUTC(src.StartsAt),
-		EndsAt:         formatOptionalUTC(src.EndsAt),
-		LastNotifiedAt: formatOptionalUTC(src.LastNotifiedAt),
-		NotifyCount:    src.NotifyCount,
-		SuppressedBy:   src.SuppressedBy,
-		SilencedBy:     src.SilencedBy,
-	}
-}
-
 // NotifyDeliveryItem 一条送达记录
 func NotifyDeliveryItem(src *database.NotifyDelivery) model.NotifyDelivery {
 	var title *model.NotifyTitle

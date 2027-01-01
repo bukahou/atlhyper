@@ -133,7 +133,7 @@ func TestNotifyAlert_UpsertGetAndListFiring(t *testing.T) {
 	}
 }
 
-func TestNotifyAlert_ListFiltersCountAndCleanup(t *testing.T) {
+func TestNotifyAlert_FiringAndCleanup(t *testing.T) {
 	db := openNotifyTestDB(t)
 	ctx := context.Background()
 	for i, clusterID := range []string{"prod", "prod", "test"} {
@@ -147,30 +147,8 @@ func TestNotifyAlert_ListFiltersCountAndCleanup(t *testing.T) {
 		}
 	}
 
-	cases := []struct {
-		opts database.NotifyAlertQueryOpts
-		want int
-	}{
-		{database.NotifyAlertQueryOpts{}, 3},
-		{database.NotifyAlertQueryOpts{Status: "firing"}, 2},
-		{database.NotifyAlertQueryOpts{ClusterID: "prod"}, 2},
-		{database.NotifyAlertQueryOpts{Status: "resolved", ClusterID: "prod"}, 1},
-		{database.NotifyAlertQueryOpts{Status: "resolved", ClusterID: "test"}, 0},
-	}
-	for _, c := range cases {
-		total, err := db.NotifyAlert.Count(ctx, c.opts)
-		if err != nil || total != c.want {
-			t.Errorf("Count(%+v) = %d (%v)，期望 %d", c.opts, total, err, c.want)
-		}
-		list, err := db.NotifyAlert.List(ctx, c.opts)
-		if err != nil || len(list) != c.want {
-			t.Errorf("List(%+v) 返回 %d 条 (%v)，期望 %d", c.opts, len(list), err, c.want)
-		}
-	}
-
-	page, err := db.NotifyAlert.List(ctx, database.NotifyAlertQueryOpts{Limit: 1, Offset: 1})
-	if err != nil || len(page) != 1 || page[0].Fingerprint != "incident:inc-b" {
-		t.Errorf("分页应按开始时间新的在前取第二条，实际 %v (%v)", page, err)
+	if firing, err := db.NotifyAlert.ListFiring(ctx); err != nil || len(firing) != 2 || firing[0].Fingerprint != "incident:inc-a" || firing[1].Fingerprint != "incident:inc-c" {
+		t.Errorf("持续中的两条，按开始时间：%v (%v)", firing, err)
 	}
 
 	// 只清理已结束且结束得足够久的；持续中的不动
@@ -178,8 +156,11 @@ func TestNotifyAlert_ListFiltersCountAndCleanup(t *testing.T) {
 	if err != nil || deleted != 1 {
 		t.Errorf("应清理 1 条已结束的告警，实际 %d (%v)", deleted, err)
 	}
-	if total, _ := db.NotifyAlert.Count(ctx, database.NotifyAlertQueryOpts{}); total != 2 {
-		t.Errorf("清理后应剩 2 条，实际 %d", total)
+	if gone, _ := db.NotifyAlert.Get(ctx, "incident:inc-b"); gone != nil {
+		t.Errorf("已结束的那条应清掉：%+v", gone)
+	}
+	if firing, _ := db.NotifyAlert.ListFiring(ctx); len(firing) != 2 {
+		t.Errorf("持续中的不动，应剩 2 条，实际 %d", len(firing))
 	}
 }
 

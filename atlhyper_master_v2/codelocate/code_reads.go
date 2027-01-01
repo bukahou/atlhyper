@@ -140,10 +140,7 @@ func (l *Locator) CommitDetail(ctx context.Context, t CodeTarget, sha string) (*
 	out := model.CodeCommitDetail{Repo: sc.repo, SHA: c.SHA, Short: shortSHA(c.SHA), Title: c.Title(), Author: c.Author, At: database.Stamp(c.Date),
 		URL: commitURL(sc.repo, c.SHA), Files: []model.CodeCommitFile{}}
 	msg, _ := scrub.Text(c.Message)
-	if utf8.RuneCountInString(msg) > commitMessageRunes {
-		msg, out.MessageClipped = truncate.Runes(msg, commitMessageRunes, "…"), true
-	}
-	out.Message = msg
+	out.Message = truncate.Runes(msg, commitMessageRunes, "…")
 	if !c.FilesClipped {
 		n := len(c.Files)
 		out.FilesTotal = &n

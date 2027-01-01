@@ -26,9 +26,7 @@ func TestIncidentList_Filters(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := db.IncidentOwners.Set(ctx, &database.IncidentOwner{IncidentID: "a", UserID: 1, Name: "王", ClaimedAt: t0}); err != nil {
-		t.Fatal(err)
-	}
+	putOwnerWithoutVersion(t, db, &database.IncidentOwner{IncidentID: "a", UserID: 1, Name: "王", ClaimedAt: t0})
 	for id, st := range map[string]string{"e": "confirmed", "f": "draft"} {
 		if err := db.Postmortems.Save(ctx, &database.IncidentPostmortem{IncidentID: id, ClusterID: "c1", Status: st, SectionsJSON: "{}", ItemsJSON: "[]", UpdatedAt: t0}); err != nil {
 			t.Fatal(err)

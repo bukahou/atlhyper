@@ -115,7 +115,6 @@ type SettingsRepository interface {
 	GetByPrefix(ctx context.Context, prefix string) ([]*Setting, error)
 	Set(ctx context.Context, setting *Setting) error
 	Delete(ctx context.Context, key string) error
-	List(ctx context.Context) ([]*Setting, error)
 }
 
 // ==================== Dialect 接口 ====================
@@ -202,6 +201,5 @@ type SettingsDialect interface {
 	SelectByPrefix(prefix string) (query string, args []any)
 	Upsert(s *Setting) (query string, args []any)
 	Delete(key string) (query string, args []any)
-	SelectAll() (query string, args []any)
 	ScanRow(rows *sql.Rows) (*Setting, error)
 }

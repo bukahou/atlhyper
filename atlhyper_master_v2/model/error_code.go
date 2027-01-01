@@ -72,18 +72,14 @@ const (
 
 // ErrorCodeView GET /api/v2/errors/{fingerprint}/code
 type ErrorCodeView struct {
-	Source        CodeSourceRef     `json:"source"`
-	Method        string            `json:"method"`
-	Precision     string            `json:"precision"`
-	Reasons       []string          `json:"reasons"`
-	Frames        []ErrorCodeFrame  `json:"frames"`
-	Primary       *ErrorCodePrimary `json:"primary"`
-	Candidates    []CodeCandidate   `json:"candidates"`
-	TreeTruncated bool              `json:"treeTruncated"`
-	// Sample 用的是哪一条样例（Pod 与时刻；拿不到为空）
-	SamplePod string     `json:"samplePod"`
-	SampleAt  string     `json:"sampleAt"`
-	Origin    CodeOrigin `json:"origin"`
+	Source     CodeSourceRef     `json:"source"`
+	Method     string            `json:"method"`
+	Precision  string            `json:"precision"`
+	Reasons    []string          `json:"reasons"`
+	Frames     []ErrorCodeFrame  `json:"frames"`
+	Primary    *ErrorCodePrimary `json:"primary"`
+	Candidates []CodeCandidate   `json:"candidates"`
+	Origin     CodeOrigin        `json:"origin"`
 	// CallPath 先列哪几层、收起几层（归属按 Frames 的 class，出错的那一层按 Primary）
 	CallPath codeframe.CallPath `json:"callPath"`
 	// Headline 结论一句是哪一种；Timeline 来龙去脉的几个时刻（按先后）
@@ -258,17 +254,16 @@ type CodeSnippet struct {
 
 // CodeCommitDetail GET /api/v2/code/commits/{sha}
 type CodeCommitDetail struct {
-	Repo           string           `json:"repo"`
-	SHA            string           `json:"sha"`
-	Short          string           `json:"short"`
-	Title          string           `json:"title"`
-	Message        string           `json:"message"`
-	MessageClipped bool             `json:"messageClipped"`
-	Author         string           `json:"author"`
-	At             string           `json:"at"`
-	URL            string           `json:"url"`
-	Files          []CodeCommitFile `json:"files"`
-	FilesShown     int              `json:"filesShown"`
+	Repo       string           `json:"repo"`
+	SHA        string           `json:"sha"`
+	Short      string           `json:"short"`
+	Title      string           `json:"title"`
+	Message    string           `json:"message"`
+	Author     string           `json:"author"`
+	At         string           `json:"at"`
+	URL        string           `json:"url"`
+	Files      []CodeCommitFile `json:"files"`
+	FilesShown int              `json:"filesShown"`
 	// FilesTotal 这个提交改了几个文件；GitHub 分页了（超过一页）时为 null
 	FilesTotal *int `json:"filesTotal"`
 }

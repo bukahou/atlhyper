@@ -82,9 +82,6 @@ func TestBuild_RolesOnsetsAndDelays(t *testing.T) {
 	if n.DelayFromRootSeconds == nil || *n.DelayFromRootSeconds != 0 || s.OnsetIndex != nil || s.DelayFromRootSeconds != nil {
 		t.Errorf("源头延迟为 0，没有信号的没有起点：%v %v %v", n.DelayFromRootSeconds, s.OnsetIndex, s.DelayFromRootSeconds)
 	}
-	if c.PropagationSeconds == nil || *c.PropagationSeconds != 90 {
-		t.Errorf("传播时长：%v", c.PropagationSeconds)
-	}
 	// 节点画内存（快照）；服务交给 WithHistory 按时间轴另取（不用快照）；Pod 没有资源历史
 	if s.Status != "unavailable" || s.Reason != model.ChainReasonNoHistory || s.Metric != nil {
 		t.Errorf("服务的曲线等着按时间轴另取：%+v", s)
@@ -105,9 +102,6 @@ func TestBuild_NotCoveredBySnapshot(t *testing.T) {
 	c := Build(context.Background(), old, nil, snapWithSeries(), nil, t0)
 	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonNoHistory || l.Metric != nil {
 		t.Errorf("早于快照保留窗口的事件：%+v", l)
-	}
-	if c.PropagationSeconds != nil {
-		t.Errorf("没有信号时没有传播时长：%v", *c.PropagationSeconds)
 	}
 
 	c = Build(context.Background(), detailOf("", svc), nil, nil, nil, t0.Add(time.Hour))
@@ -228,9 +222,9 @@ func TestSourceDetail_EarliestMemberWins(t *testing.T) {
 		{EntityKey: old.EntityKey, Metric: "container_anomaly", FirstSeen: t0},
 		{EntityKey: fresh.EntityKey, Metric: "is_running", FirstSeen: t0.Add(3 * time.Hour)},
 	}
-	got, disagree := SourceDetail(detail, signals)
-	if got.RootCause != old.EntityKey || !disagree {
-		t.Fatalf("源头应是 api-old 且标出不一致：%s %v", got.RootCause, disagree)
+	got := SourceDetail(detail, signals)
+	if got.RootCause != old.EntityKey {
+		t.Fatalf("源头应是 api-old：%s", got.RootCause)
 	}
 	if detail.RootCause != fresh.EntityKey {
 		t.Error("不改传进来的详情")
@@ -243,9 +237,8 @@ func TestSourceDetail_EarliestMemberWins(t *testing.T) {
 		t.Errorf("新 Pod 比源头晚 3 小时：%v", d)
 	}
 
-	same, disagree := SourceDetail(detailOf(old.EntityKey, old, fresh), signals)
-	if same.RootCause != old.EntityKey || disagree {
-		t.Errorf("根因就是最早的：%s %v", same.RootCause, disagree)
+	if same := SourceDetail(detailOf(old.EntityKey, old, fresh), signals); same.RootCause != old.EntityKey {
+		t.Errorf("根因就是最早的：%s", same.RootCause)
 	}
 }
 

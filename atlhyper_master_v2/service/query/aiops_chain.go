@@ -96,7 +96,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	// 复发过的只看这一轮：时间轴、各环起点、变更与作业都从这一轮的起点算
 	detail, signals = chain.CurrentRound(detail, signals)
 	// 链上各处（角色、时延、运行时与外部行、变更结论）用同一个源头
-	detail, disagree := chain.SourceDetail(detail, signals)
+	detail = chain.SourceDetail(detail, signals)
 	detail = chain.GroupDetail(detail) // 合成一件的另外几起也画在这条链上
 	// 源头 / 受影响的那几起按各自根因信号开始变坏的时刻画（与本事件各环同一种时刻）
 	detail = chain.WithLinkedOnsets(ctx, detail, q.aiopsEngine.GetIncidentSignals)
@@ -121,11 +121,9 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 		chain.WithLinked(ctx, c, detail, signals, nil, snap, now) // 只排行，不取曲线（取证据时要找得到这几行）
 		chain.WithBlamed(c, detail)
 		chain.MarkEmpty(c, detail)
-		c.RootDisagreement = disagree
 		return c, snap, detail.ClusterID, nil
 	}
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
-	c.RootDisagreement = disagree
 	chain.PreferHosts(c, snap, hosts)
 	if st := chain.WithHistory(ctx, c, detail, q.history, snap, now); st.Asks > 0 {
 		chainLog.Info("故障链按时间轴取历史曲线", "incident", detail.ID, "asks", st.Asks, "elapsed", st.Elapsed, "window", c.Window.From+"/"+c.Window.To)

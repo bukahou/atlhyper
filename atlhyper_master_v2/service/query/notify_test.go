@@ -27,7 +27,7 @@ func newNotifyQueryService(t *testing.T) (*QueryService, *database.DB) {
 	repo.Init(db, sqlite.NewDialect())
 
 	q := NewQueryService(QueryServiceDeps{NotifyRepos: NotifyRepos{
-		Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
+		Policy: db.NotifyPolicy, Deliveries: db.NotifyDelivery,
 		Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
 	}})
 	q.now = func() time.Time { return notifyQueryNow }

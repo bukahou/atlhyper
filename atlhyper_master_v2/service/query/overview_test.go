@@ -428,9 +428,6 @@ type mockEventRepoForOverview struct {
 	clusterEvents    []*database.ClusterEvent
 }
 
-func (m *mockEventRepoForOverview) Upsert(ctx context.Context, event *database.ClusterEvent) error {
-	return nil
-}
 func (m *mockEventRepoForOverview) UpsertBatch(ctx context.Context, events []*database.ClusterEvent) error {
 	return nil
 }
@@ -438,9 +435,6 @@ func (m *mockEventRepoForOverview) ListByCluster(ctx context.Context, clusterID 
 	return m.clusterEvents, nil
 }
 func (m *mockEventRepoForOverview) ListByInvolvedResource(ctx context.Context, clusterID, kind, namespace, name string) ([]*database.ClusterEvent, error) {
-	return nil, nil
-}
-func (m *mockEventRepoForOverview) ListByType(ctx context.Context, clusterID, eventType string, since time.Time) ([]*database.ClusterEvent, error) {
 	return nil, nil
 }
 func (m *mockEventRepoForOverview) GetLatestEventID(ctx context.Context) (int64, error) {
@@ -457,9 +451,6 @@ func (m *mockEventRepoForOverview) DeleteOldest(ctx context.Context, clusterID s
 }
 func (m *mockEventRepoForOverview) CountByCluster(ctx context.Context, clusterID string) (int64, error) {
 	return 0, nil
-}
-func (m *mockEventRepoForOverview) CountByHour(ctx context.Context, clusterID string, hours int) ([]database.HourlyEventCount, error) {
-	return nil, nil
 }
 func (m *mockEventRepoForOverview) CountByHourAndKind(ctx context.Context, clusterID string, hours int) ([]database.HourlyKindCount, error) {
 	return m.hourlyKindCounts, m.hourlyErr

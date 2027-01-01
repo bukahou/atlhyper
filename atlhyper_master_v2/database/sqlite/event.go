@@ -61,17 +61,9 @@ func (d *eventDialect) ListByCluster(clusterID string, opts database.EventQueryO
 		query += " AND type = ?"
 		args = append(args, opts.Type)
 	}
-	if opts.Reason != "" {
-		query += " AND reason = ?"
-		args = append(args, opts.Reason)
-	}
 	if !opts.Since.IsZero() {
 		query += " AND last_timestamp >= ?"
 		args = append(args, utcStamp(opts.Since))
-	}
-	if !opts.Until.IsZero() {
-		query += " AND last_timestamp <= ?"
-		args = append(args, utcStamp(opts.Until))
 	}
 
 	query += " ORDER BY last_timestamp DESC"
@@ -101,19 +93,6 @@ func (d *eventDialect) ListByInvolvedResource(clusterID, kind, namespace, name s
 	return query, []any{clusterID, kind, namespace, name}
 }
 
-func (d *eventDialect) ListByType(clusterID, eventType string, since time.Time) (string, []any) {
-	query := `
-		SELECT id, dedup_key, cluster_id, namespace, name, type, reason, message,
-			source_component, source_host,
-			involved_kind, involved_name, involved_namespace,
-			first_timestamp, last_timestamp, count, created_at, updated_at
-		FROM cluster_events
-		WHERE cluster_id = ? AND type = ? AND last_timestamp >= ?
-		ORDER BY last_timestamp DESC
-	`
-	return query, []any{clusterID, eventType, utcStamp(since)}
-}
-
 func (d *eventDialect) DeleteBefore(clusterID string, before time.Time) (string, []any) {
 	return "DELETE FROM cluster_events WHERE cluster_id = ? AND last_timestamp < ?",
 		[]any{clusterID, utcStamp(before)}
@@ -121,20 +100,6 @@ func (d *eventDialect) DeleteBefore(clusterID string, before time.Time) (string,
 
 func (d *eventDialect) CountByCluster(clusterID string) (string, []any) {
 	return "SELECT COUNT(*) FROM cluster_events WHERE cluster_id = ?", []any{clusterID}
-}
-
-func (d *eventDialect) CountByHour(clusterID string, since time.Time) (string, []any) {
-	query := `
-		SELECT
-			strftime('%Y-%m-%dT%H', last_timestamp) as hour,
-			SUM(CASE WHEN type = 'Warning' THEN 1 ELSE 0 END) as warning_count,
-			SUM(CASE WHEN type = 'Normal' THEN 1 ELSE 0 END) as normal_count
-		FROM cluster_events
-		WHERE cluster_id = ? AND last_timestamp >= ?
-		GROUP BY hour
-		ORDER BY hour ASC
-	`
-	return query, []any{clusterID, utcStamp(since)}
 }
 
 func (d *eventDialect) CountByHourAndKind(clusterID string, since time.Time) (string, []any) {
@@ -169,14 +134,6 @@ func (d *eventDialect) ScanRow(rows *sql.Rows) (*database.ClusterEvent, error) {
 	e.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
 	e.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
 	return &e, nil
-}
-
-func (d *eventDialect) ScanHourlyCount(rows *sql.Rows) (*database.HourlyEventCount, error) {
-	var h database.HourlyEventCount
-	if err := rows.Scan(&h.Hour, &h.WarningCount, &h.NormalCount); err != nil {
-		return nil, err
-	}
-	return &h, nil
 }
 
 func (d *eventDialect) ScanHourlyKindCount(rows *sql.Rows) (*database.HourlyKindCount, error) {

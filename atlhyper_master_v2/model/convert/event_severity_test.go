@@ -35,10 +35,7 @@ func TestEventCardsOf(t *testing.T) {
 		{Type: "Normal", Reason: "Scheduled", InvolvedObject: model_v3.ResourceRef{Kind: "Node"}},
 	}, "c1")
 	cards := EventCardsOf(rows)
-	if cards.TotalEvents != 3 || cards.Critical != 1 || cards.Warning != 1 || cards.Info != 1 {
-		t.Errorf("cards = %+v", cards)
-	}
-	if cards.TotalAlerts != 2 || cards.KindsCount != 2 || cards.CategoriesCount != 3 {
+	if cards.Critical != 1 || cards.Warning != 1 || cards.Info != 1 {
 		t.Errorf("cards = %+v", cards)
 	}
 }

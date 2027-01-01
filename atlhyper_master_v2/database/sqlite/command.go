@@ -73,11 +73,6 @@ func (d *commandDialect) SelectByCommandID(cmdID string) (string, []any) {
 	return "SELECT id, command_id, cluster_id, source, user_id, issuer, action, target_kind, target_namespace, target_name, params, status, result, error_message, created_at, started_at, finished_at, duration_ms, conflict_result, conflict_at FROM command_history WHERE command_id = ?", []any{cmdID}
 }
 
-func (d *commandDialect) SelectByCluster(clusterID string, limit, offset int) (string, []any) {
-	return "SELECT id, command_id, cluster_id, source, user_id, issuer, action, target_kind, target_namespace, target_name, params, status, result, error_message, created_at, started_at, finished_at, duration_ms, conflict_result, conflict_at FROM command_history WHERE cluster_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?",
-		[]any{clusterID, limit, offset}
-}
-
 func (d *commandDialect) ScanRow(rows *sql.Rows) (*database.CommandHistory, error) {
 	cmd := &database.CommandHistory{}
 	var createdAt string
@@ -131,21 +126,9 @@ func (d *commandDialect) buildWhereClause(opts database.CommandQueryOpts) (strin
 		conditions = append(conditions, "cluster_id = ?")
 		args = append(args, opts.ClusterID)
 	}
-	if opts.Source != "" {
-		conditions = append(conditions, "source = ?")
-		args = append(args, opts.Source)
-	}
 	if opts.Status != "" {
 		conditions = append(conditions, "status = ?")
 		args = append(args, opts.Status)
-	}
-	if opts.Action != "" {
-		conditions = append(conditions, "action = ?")
-		args = append(args, opts.Action)
-	}
-	if opts.Search != "" {
-		conditions = append(conditions, "target_name LIKE ?")
-		args = append(args, "%"+opts.Search+"%")
 	}
 	if opts.TargetKind != "" {
 		conditions = append(conditions, "LOWER(target_kind) = LOWER(?)")

@@ -10,14 +10,11 @@ import (
 
 // ClusterEventRepository Event 持久化接口
 type ClusterEventRepository interface {
-	// 写入
-	Upsert(ctx context.Context, event *ClusterEvent) error
 	UpsertBatch(ctx context.Context, events []*ClusterEvent) error
 
 	// 查询
 	ListByCluster(ctx context.Context, clusterID string, opts EventQueryOpts) ([]*ClusterEvent, error)
 	ListByInvolvedResource(ctx context.Context, clusterID, kind, namespace, name string) ([]*ClusterEvent, error)
-	ListByType(ctx context.Context, clusterID, eventType string, since time.Time) ([]*ClusterEvent, error)
 
 	// 告警服务专用
 	GetLatestEventID(ctx context.Context) (int64, error)
@@ -29,7 +26,6 @@ type ClusterEventRepository interface {
 
 	// 统计
 	CountByCluster(ctx context.Context, clusterID string) (int64, error)
-	CountByHour(ctx context.Context, clusterID string, hours int) ([]HourlyEventCount, error)
 	CountByHourAndKind(ctx context.Context, clusterID string, hours int) ([]HourlyKindCount, error)
 }
 
@@ -65,7 +61,6 @@ type CommandHistoryRepository interface {
 	// Revoke 还没被取走的指令记为已撤回；已经不是等待中时返回 false、什么都不写
 	Revoke(ctx context.Context, cmdID, reason string, at time.Time) (bool, error)
 	GetByCommandID(ctx context.Context, cmdID string) (*CommandHistory, error)
-	ListByCluster(ctx context.Context, clusterID string, limit, offset int) ([]*CommandHistory, error)
 	// 新增：带筛选条件的列表查询
 	List(ctx context.Context, opts CommandQueryOpts) ([]*CommandHistory, error)
 	Count(ctx context.Context, opts CommandQueryOpts) (int64, error)
@@ -78,13 +73,10 @@ type EventDialect interface {
 	Upsert(event *ClusterEvent) (query string, args []any)
 	ListByCluster(clusterID string, opts EventQueryOpts) (query string, args []any)
 	ListByInvolvedResource(clusterID, kind, namespace, name string) (query string, args []any)
-	ListByType(clusterID, eventType string, since time.Time) (query string, args []any)
 	DeleteBefore(clusterID string, before time.Time) (query string, args []any)
 	CountByCluster(clusterID string) (query string, args []any)
-	CountByHour(clusterID string, since time.Time) (query string, args []any)
 	CountByHourAndKind(clusterID string, since time.Time) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*ClusterEvent, error)
-	ScanHourlyCount(rows *sql.Rows) (*HourlyEventCount, error)
 	ScanHourlyKindCount(rows *sql.Rows) (*HourlyKindCount, error)
 }
 
@@ -112,7 +104,6 @@ type CommandDialect interface {
 	// Revoke 还没被取走（等待中）的指令记为已撤回，写明原因
 	Revoke(cmdID, reason string, at time.Time) (query string, args []any)
 	SelectByCommandID(cmdID string) (query string, args []any)
-	SelectByCluster(clusterID string, limit, offset int) (query string, args []any)
 	// 新增：带筛选条件的查询
 	SelectWithOpts(opts CommandQueryOpts) (query string, args []any)
 	CountWithOpts(opts CommandQueryOpts) (query string, args []any)

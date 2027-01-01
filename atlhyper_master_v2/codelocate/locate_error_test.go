@@ -340,7 +340,7 @@ func TestLocateError_TruncatedTree(t *testing.T) {
 		files: map[string]string{"internal/billing/pay.go": "package billing"}}
 	ev := stackEvidence(tHist, model.ErrorStackFrame{Function: "shop/internal/billing.Pay", File: "/app/svc/internal/billing/pay.go", Line: 9})
 	v := locate(t, locateFixture(host, ev, twoReleases()), true)
-	if v.Primary == nil || v.Primary.RepoPath != "internal/billing/pay.go" || !v.TreeTruncated || host.calls["file"] > 5 {
+	if v.Primary == nil || v.Primary.RepoPath != "internal/billing/pay.go" || host.calls["file"] > 5 {
 		t.Errorf("截断后试读：%+v %v", v.Primary, host.calls)
 	}
 }

@@ -22,8 +22,6 @@ func (f *fakeOwners) Ownerships(_ context.Context, ids []string) (map[string]dat
 	}
 	return out, nil
 }
-func (f *fakeOwners) Set(context.Context, *database.IncidentOwner) error { return nil }
-func (f *fakeOwners) Delete(context.Context, string) error               { return nil }
 func (f *fakeOwners) Change(context.Context, database.OwnerChange) error { return nil }
 
 type fakeDeliveries struct {

@@ -27,26 +27,6 @@ type NotifyPolicy struct {
 	ReoccurNoticeIntervalSeconds int `json:"reoccurNoticeIntervalSeconds"`
 }
 
-// NotifyAlert 一条告警
-type NotifyAlert struct {
-	Fingerprint    string `json:"fingerprint"`
-	Source         string `json:"source"` // incident / heartbeat / telemetry / k8s_event / probe
-	ClusterID      string `json:"clusterId"`
-	Severity       string `json:"severity"` // low / medium / high / critical
-	Status         string `json:"status"`   // firing / resolved
-	Kind           string `json:"kind"`     // 最近一次变化：firing / escalated / recurred / flapping / resolved
-	Title          string `json:"title"`
-	Summary        string `json:"summary"`
-	Subject        string `json:"subject"`        // 主体键；心跳告警为空
-	IncidentID     string `json:"incidentId"`     // 对应的事件号；不是事件告警时为空
-	StartsAt       string `json:"startsAt"`       // RFC 3339
-	EndsAt         string `json:"endsAt"`         // 持续中为空串
-	LastNotifiedAt string `json:"lastNotifiedAt"` // 还没通知过为空串
-	NotifyCount    int    `json:"notifyCount"`
-	SuppressedBy   string `json:"suppressedBy"` // 被什么抑制（cluster-offline / root-incident / co-group / root-covered / maintenance-window）；空 = 没有
-	SilencedBy     int64  `json:"silencedBy"`   // 命中的静默 id；0 = 没有
-}
-
 // NotifyTitle 送达记录的标题：代码（incident_risk / agent_offline / telemetry_gap / probe_unreachable / cert_expiring / k8s_event）与参数
 type NotifyTitle struct {
 	Code   string            `json:"code"`

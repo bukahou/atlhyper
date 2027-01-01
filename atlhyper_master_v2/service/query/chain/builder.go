@@ -198,23 +198,8 @@ func noteOf(lane *model.ChainLane) string {
 	return model.ChainNoteNoSignal
 }
 
-// withDelays 每一环比源头晚多久，以及整条链的传播时长（最早起点到最晚起点）
+// withDelays 每一环比源头晚多久
 func withDelays(out *model.IncidentChain, onset map[string]time.Time, root string) {
-	var first, last time.Time
-	count := 0
-	for _, t := range onset {
-		if first.IsZero() || t.Before(first) {
-			first = t
-		}
-		if t.After(last) {
-			last = t
-		}
-		count++
-	}
-	if count >= 2 {
-		s := int(last.Sub(first).Seconds())
-		out.PropagationSeconds = &s
-	}
 	rootAt, ok := onset[root]
 	if !ok {
 		return

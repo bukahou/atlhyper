@@ -206,12 +206,6 @@ type LatencyBucket struct {
 	Inf   bool    `json:"inf"`   // 超出最后一个边界的那一桶（排在最后）
 }
 
-// MethodBreakdown HTTP 方法分布
-type MethodBreakdown struct {
-	Method string `json:"method"` // GET, POST, PUT, DELETE, OTHER
-	Count  int64  `json:"count"`
-}
-
 // StatusCodeBreakdown 状态码分布
 type StatusCodeBreakdown struct {
 	Code  string `json:"code"` // "2xx", "3xx", "4xx", "5xx"
@@ -222,15 +216,9 @@ type StatusCodeBreakdown struct {
 type LatencyDistributionResponse struct {
 	Domain        string `json:"domain"`
 	TotalRequests int64  `json:"totalRequests"`
-	P50LatencyMs  int    `json:"p50LatencyMs"`
-	P95LatencyMs  int    `json:"p95LatencyMs"`
-	P99LatencyMs  int    `json:"p99LatencyMs"`
-	// AvgLatencyMs 看 30 天、90 天时没存着，为 null
-	AvgLatencyMs *int `json:"avgLatencyMs"`
-	// Estimated 入口的耗时只分很少几档：分位数是估的，平均不受影响
+	// Estimated 入口的耗时只分很少几档：分位数是估的
 	Estimated   bool                  `json:"estimated"`
 	Buckets     []LatencyBucket       `json:"buckets"`
-	Methods     []MethodBreakdown     `json:"methods"`
 	StatusCodes []StatusCodeBreakdown `json:"statusCodes"`
 	// Backends 这个域名背后各后端服务的请求与 5xx（SLO 按后端服务记，能拆开）；5xx 多的在前
 	Backends []SLOBackendErrors `json:"backends"`

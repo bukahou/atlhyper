@@ -53,7 +53,6 @@ var _ mq.Producer = (*mockBus)(nil)
 // --- database.ClusterEventRepository ---
 type mockEventRepo struct{}
 
-func (m *mockEventRepo) Upsert(ctx context.Context, event *database.ClusterEvent) error { return nil }
 func (m *mockEventRepo) UpsertBatch(ctx context.Context, events []*database.ClusterEvent) error {
 	return nil
 }
@@ -61,9 +60,6 @@ func (m *mockEventRepo) ListByCluster(ctx context.Context, clusterID string, opt
 	return nil, nil
 }
 func (m *mockEventRepo) ListByInvolvedResource(ctx context.Context, clusterID, kind, namespace, name string) ([]*database.ClusterEvent, error) {
-	return nil, nil
-}
-func (m *mockEventRepo) ListByType(ctx context.Context, clusterID, eventType string, since time.Time) ([]*database.ClusterEvent, error) {
 	return nil, nil
 }
 func (m *mockEventRepo) GetLatestEventID(ctx context.Context) (int64, error) { return 0, nil }
@@ -78,9 +74,6 @@ func (m *mockEventRepo) DeleteOldest(ctx context.Context, clusterID string, keep
 }
 func (m *mockEventRepo) CountByCluster(ctx context.Context, clusterID string) (int64, error) {
 	return 0, nil
-}
-func (m *mockEventRepo) CountByHour(ctx context.Context, clusterID string, hours int) ([]database.HourlyEventCount, error) {
-	return nil, nil
 }
 func (m *mockEventRepo) CountByHourAndKind(ctx context.Context, clusterID string, hours int) ([]database.HourlyKindCount, error) {
 	return nil, nil
@@ -208,9 +201,6 @@ func (m *mockCommandRepo) Revoke(context.Context, string, string, time.Time) (bo
 func (m *mockCommandRepo) GetByCommandID(ctx context.Context, cmdID string) (*database.CommandHistory, error) {
 	return nil, nil
 }
-func (m *mockCommandRepo) ListByCluster(ctx context.Context, clusterID string, limit, offset int) ([]*database.CommandHistory, error) {
-	return nil, nil
-}
 func (m *mockCommandRepo) List(ctx context.Context, opts database.CommandQueryOpts) ([]*database.CommandHistory, error) {
 	return nil, nil
 }
@@ -236,9 +226,6 @@ func (m *mockAIProviderRepo) List(ctx context.Context) ([]*database.AIProvider, 
 func (m *mockAIProviderRepo) UpdateRoles(ctx context.Context, id int64, roles []string) error {
 	return nil
 }
-func (m *mockAIProviderRepo) FindByRole(ctx context.Context, role string) (*database.AIProvider, error) {
-	return nil, nil
-}
 func (m *mockAIProviderRepo) IncrementUsage(ctx context.Context, id int64, requests, tokens int64, cost float64) error {
 	return nil
 }
@@ -248,20 +235,10 @@ func (m *mockAIProviderRepo) UpdateStatus(ctx context.Context, id int64, status,
 
 type mockAIModelRepo struct{}
 
-func (m *mockAIModelRepo) Create(ctx context.Context, mod *database.AIProviderModel) error {
-	return nil
-}
-func (m *mockAIModelRepo) Delete(ctx context.Context, id int64) error { return nil }
-func (m *mockAIModelRepo) GetByID(ctx context.Context, id int64) (*database.AIProviderModel, error) {
-	return nil, nil
-}
 func (m *mockAIModelRepo) ListByProvider(ctx context.Context, provider string) ([]*database.AIProviderModel, error) {
 	return nil, nil
 }
 func (m *mockAIModelRepo) ListAll(ctx context.Context) ([]*database.AIProviderModel, error) {
-	return nil, nil
-}
-func (m *mockAIModelRepo) GetDefaultModel(ctx context.Context, provider string) (*database.AIProviderModel, error) {
 	return nil, nil
 }
 
@@ -276,7 +253,6 @@ func (m *mockAIBudgetRepo) ListAll(ctx context.Context) ([]*database.AIRoleBudge
 func (m *mockAIBudgetRepo) Upsert(ctx context.Context, budget *database.AIRoleBudget) error {
 	return nil
 }
-func (m *mockAIBudgetRepo) Delete(ctx context.Context, role string) error { return nil }
 func (m *mockAIBudgetRepo) IncrementUsage(ctx context.Context, role string, usage database.AIBudgetUsage) error {
 	return nil
 }
@@ -305,26 +281,14 @@ func (m *mockAIReportRepo) LatestQuickLooks(context.Context, string) (map[string
 func (m *mockAIReportRepo) ListByIncident(ctx context.Context, incidentID string) ([]*database.AIReport, error) {
 	return nil, nil
 }
-func (m *mockAIReportRepo) ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*database.AIReport, error) {
-	return nil, nil
-}
 func (m *mockAIReportRepo) ListRecent(ctx context.Context, role string, limit, offset int) ([]*database.AIReport, int, error) {
 	return nil, 0, nil
-}
-func (m *mockAIReportRepo) CountByClusterAndRole(ctx context.Context, clusterID, role string, since time.Time) (int, error) {
-	return 0, nil
 }
 func (m *mockAIReportRepo) ClearStepContentBefore(context.Context, time.Time) (int64, error) {
 	return 0, nil
 }
 func (m *mockAIReportRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	return 0, nil
-}
-func (m *mockAIReportRepo) UpdateInvestigationSteps(ctx context.Context, id int64, steps string) error {
-	return nil
-}
-func (m *mockAIReportRepo) UpdateResult(ctx context.Context, id int64, report *database.AIReport) error {
-	return nil
 }
 func (m *mockAIReportRepo) ClearOutdated(context.Context, int64, string) (bool, error) {
 	return false, nil
