@@ -260,8 +260,15 @@ func TestApplyScalarGauge(t *testing.T) {
 			t.Errorf("%s = %d, want %d", c.field, c.got, c.want)
 		}
 	}
-	if !nm.System.TimeSynced {
-		t.Error("TimeSynced 应为 true")
+	if !nm.System.TimeSynced || !nm.System.TimeSyncKnown {
+		t.Errorf("对时 = %v（读到 %v），应为 true（读到）", nm.System.TimeSynced, nm.System.TimeSyncKnown)
+	}
+	// 没在对时与没有这个指标要分得开
+	off, absent := &metrics.NodeMetrics{}, &metrics.NodeMetrics{}
+	applyScalarGauge(off, "node_timex_sync_status", 0, 1)
+	applyScalarGauge(absent, "node_timex_offset_seconds", 0, 1)
+	if off.System.TimeSynced || !off.System.TimeSyncKnown || absent.System.TimeSyncKnown {
+		t.Errorf("没在对时 = %+v，没有这个指标 = %+v", off.System, absent.System)
 	}
 
 	// 校时偏移换算成毫秒

@@ -805,6 +805,7 @@
         "procsBlocked": 51,
         "procsRunning": 10,
         "timeOffsetMs": 8.5,
+        "timeSyncKnown": true,
         "timeSynced": true
       },
       "tcp": {

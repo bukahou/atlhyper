@@ -30944,6 +30944,9 @@ components:
       - node.nic_down
       - node.hardware
       - node.hardware_ok
+      - node.conntrack
+      - node.clock_unsynced
+      - node.oom_killed
       - resource.ok
       - resource.no_judgement
       - resource.pod_image_pull
@@ -32865,6 +32868,9 @@ components:
         timeSynced:
           type: boolean
           description: 是否已与 NTP 源同步
+        timeSyncKnown:
+          type: boolean
+          description: 有没有读到对时状态；没读到时 timeSynced 为 false 不等于没在对时
       required:
       - arpEntries
       - conntrackEntries
@@ -32876,6 +32882,7 @@ components:
       - procsRunning
       - timeOffsetMs
       - timeSynced
+      - timeSyncKnown
       type: object
     NodeTCP:
       additionalProperties: false

@@ -63,7 +63,7 @@ const node = (nodeName: string, cpuPct: number, memPct: number, status: Schemas[
   memory: { availableBytes: 4 * GIB, buffersBytes: GIB, cachedBytes: 6 * GIB, freeBytes: 2 * GIB, oomKillTotal: 2, swapFreeBytes: 0, swapTotalBytes: 0, swapUsagePct: 0, totalBytes: 32 * GIB, usagePct: memPct },
   networks: [{ interface: "eth0", mtu: 1500, rxBytesPerSec: 2200000, rxDropPerSec: 0, rxErrPerSec: 0, rxPktPerSec: 2100, speedBps: 1e9, txBytesPerSec: 4100000, txDropPerSec: 0, txErrPerSec: 0, txPktPerSec: 3000, up: true }],
   psi: { cpuSomePct: 1.2, ioFullPct: 0.1, ioSomePct: 0.4, memFullPct: 0, memSomePct: 0.2 }, softnet: { droppedPerSec: 0, squeezedPerSec: 0 },
-  system: { arpEntries: 40, conntrackEntries: 8100, conntrackLimit: 262144, entropyBits: 256, filefdAllocated: 9000, filefdMax: 9000000, procsBlocked: 0, procsRunning: 3, timeOffsetMs: 0.3, timeSynced: true },
+  system: { arpEntries: 40, conntrackEntries: 8100, conntrackLimit: 262144, entropyBits: 256, filefdAllocated: 9000, filefdMax: 9000000, procsBlocked: 0, procsRunning: 3, timeOffsetMs: 0.3, timeSynced: true, timeSyncKnown: true },
   tcp: { alloc: 900, currEstab: 410, inUse: 500, socketsUsed: 1200, timeWait: 90 }, temperature: { cpuCritC: 100, cpuMaxC: 90, cpuTempC: 58, sensors: [{ chip: "coretemp", chipName: "coretemp", critC: 100, currentC: 58, maxC: 90, sensor: "Package id 0" }] },
   vmstat: { pgFaultPerSec: 1200, pgMajFaultPerSec: 0.2, pswpInPerSec: 0, pswpOutPerSec: 0 },
 });

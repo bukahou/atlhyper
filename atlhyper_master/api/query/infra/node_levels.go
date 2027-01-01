@@ -152,8 +152,10 @@ func systemLevels(sys *metrics.NodeSystem, view *model.NodeMetricsView, lv *mode
 	}
 	// D 状态进程：进程卡在不可中断 IO 上，是磁盘出问题的早期信号
 	lv.ProcsBlocked = model.WarnWhen(sys.ProcsBlocked > 0)
-	// 时钟漂移会让日志与 trace 的时间线对不上
-	lv.TimeSync = model.CritWhen(!sys.TimeSynced)
+	// 时钟漂移会让日志与 trace 的时间线对不上；没读到对时状态的不算没在对时
+	if sys.TimeSynced || sys.TimeSyncKnown {
+		lv.TimeSync = model.CritWhen(!sys.TimeSynced)
+	}
 	lv.Entropy = model.CritWhen(sys.EntropyBits < entropyLowBits)
 }
 

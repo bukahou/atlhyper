@@ -206,6 +206,8 @@ type NodeSystem struct {
 	// TimeOffsetMs / TimeSynced NTP 校时状态。时钟漂移会让日志与 trace 的时间线对不上
 	TimeOffsetMs float64 `json:"timeOffsetMs"`
 	TimeSynced   bool    `json:"timeSynced"`
+	// TimeSyncKnown 读到了对时状态；没读到时 TimeSynced 为 false 不等于没在对时
+	TimeSyncKnown bool `json:"timeSyncKnown"`
 }
 
 type NodeVMStat struct {

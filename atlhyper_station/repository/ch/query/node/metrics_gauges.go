@@ -133,7 +133,7 @@ func applyScalarGauge(nm *metrics.NodeMetrics, name string, val float64, cnt uin
 	case "node_timex_offset_seconds":
 		nm.System.TimeOffsetMs = sqlpart.RoundTo(val*1000, 3)
 	case "node_timex_sync_status":
-		nm.System.TimeSynced = val > 0
+		nm.System.TimeSynced, nm.System.TimeSyncKnown = val > 0, true
 
 	// ── 内存错误：用累计值而非速率，一次 OOM 后速率立刻归零，
 	//    但「这台机器杀过进程」必须一直看得见 ──

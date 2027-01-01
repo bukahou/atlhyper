@@ -90,7 +90,8 @@
     "procsBlocked": 0,
     "arpEntries": 0,
     "timeOffsetMs": 0,
-    "timeSynced": false
+    "timeSynced": false,
+    "timeSyncKnown": false
   },
   "vmstat": {
     "pgFaultPerSec": 0,

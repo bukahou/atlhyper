@@ -67,7 +67,9 @@ func TestMacIsNotJudgedByLinuxRules(t *testing.T) {
 
 // 同样的读数，不是 Mac 的照旧判
 func TestLinuxMachineIsStillJudged(t *testing.T) {
-	v := nodeMetricsView(busyMac(""), nil)
+	nm := busyMac("")
+	nm.System.TimeSyncKnown = true
+	v := nodeMetricsView(nm, nil)
 	if v.Levels.Memory != model.HardwareCrit || v.Levels.Swap != model.HardwareCrit || v.Levels.TimeSync != model.HardwareCrit || nodeStatus(&v).Code != model.NodeStatusMemoryTight {
 		t.Errorf("%+v", v.Levels)
 	}

@@ -1532,6 +1532,7 @@ snapshot.otel.machines[].system.filefdUnlimited: 布尔（空则不带）
 snapshot.otel.machines[].system.procsBlocked: int64
 snapshot.otel.machines[].system.procsRunning: int64
 snapshot.otel.machines[].system.timeOffsetMs: 小数
+snapshot.otel.machines[].system.timeSyncKnown: 布尔
 snapshot.otel.machines[].system.timeSynced: 布尔
 snapshot.otel.machines[].system: 对象
 snapshot.otel.machines[].tcp.alloc: int64
@@ -1697,6 +1698,7 @@ snapshot.otel.metricsNodes[].system.filefdUnlimited: 布尔（空则不带）
 snapshot.otel.metricsNodes[].system.procsBlocked: int64
 snapshot.otel.metricsNodes[].system.procsRunning: int64
 snapshot.otel.metricsNodes[].system.timeOffsetMs: 小数
+snapshot.otel.metricsNodes[].system.timeSyncKnown: 布尔
 snapshot.otel.metricsNodes[].system.timeSynced: 布尔
 snapshot.otel.metricsNodes[].system: 对象
 snapshot.otel.metricsNodes[].tcp.alloc: int64
