@@ -74,7 +74,7 @@ type AIOpsIncident struct {
 	BlamedJSON string
 }
 
-// IsExpected 现在按计划内的中断算：标了计划内、还没转成正常故障（与 repo 里 SQL 的 isExpected 同一个判断）
+// IsExpected 现在按计划内的中断算：标了计划内、还没转成正常故障（与方言里 SQL 的 isExpected 同一个判断）
 func (inc *AIOpsIncident) IsExpected() bool {
 	return inc.ExpectedKind != "" && inc.ExpectedOverdueAt == nil
 }
