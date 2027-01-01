@@ -94,3 +94,11 @@ c0b85da6169ef8cd1dca6754316065efe675757a # 检测情形的测试、它们的台�
 # 页面的文件夹分开
 b42ec497a69a51c997bd51aaa220187bb39ae0ca # 页面的 lib 分出 login、members、notify、ai
 62d9b58b2513d35265918c775f3bf637826c7bf8 # 事件页的部件分出 cause、plans、postmortem、spread
+
+# 几种数据库写法一样的语句搬进 store/database/portable
+7e2247596504c8ab2abbc6dcc316c61088e85692 # 新起 store/database/portable 放几种数据库写法一样的语句，SQLite 的方言嵌着它：先搬账号、会话、令牌、审计、设
+d345a983658578f92c4606e4c213b8b8425270d4 # 几种数据库写法一样的语句挪进 portable：AI 的对话、消息、密钥、报告、按角色的额度、自主档位
+cf02fa7d8aaf396212d3416d1b207dfc0031927e # 几种数据库写法一样的语句挪进 portable：事件、基线、依赖图、处理人、复盘、告警条件、变更记录。事件那个文件短了，去掉它超过 300 
+671b5d2f3103d02c867563b256873eb487259f72 # 几种数据库写法一样的语句挪进 portable：通知、维护时段、环境建议的忽略、AI 厂商，与存成 JSON 的列的读写
+f3b5f0d6bca6221f46488cbda601041d57ae8f4f # 几种数据库写法一样的语句挪进 portable：错误分组、集群事件、探测、SLO、按小时与按天的统计、规范对照、容量、剖析、代码登记、节点启
+46926f3644fa70f5438587e3fc56853af0f5d502 # 几种数据库写法一样的语句挪进 portable：集群、外面的机器、GitHub、代码定位、服务与镜像、平时水平、入口组件、重启

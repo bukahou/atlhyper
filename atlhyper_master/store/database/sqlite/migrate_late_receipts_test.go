@@ -31,7 +31,7 @@ func TestMigrate_LateReceipts(t *testing.T) {
 	}
 	fresh := openLatestTestDB(t)
 	seed(fresh)
-	commands, plans := &commandDialect{}, &actionPlanDialect{}
+	commands, plans := NewDialect().Command(), &actionPlanDialect{}
 	read := func(conn *sql.DB) (*database.CommandHistory, *database.ActionPlan) {
 		t.Helper()
 		q, args := commands.SelectByCommandID("cmd-1")

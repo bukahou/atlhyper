@@ -5,20 +5,15 @@
 package sqlite
 
 import (
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
-type userDialect struct{}
-
-// isPerson 人的账号的两种
-const isPerson = `kind IN ('` + database.UserKindLocal + `', '` + database.UserKindSocial + `')`
-
-const userColumns = `id, username, display_name, email, email_verified, role, status, kind, upstream, created_at, updated_at, last_login_at, last_login_ip, registered_at, added_by_id, added_by`
+type userDialect struct{ portable.UserDialect }
 
 // registeredAdmin 条件：a 这一行是启用着的管理员，用外部账号登录，或是设过口令的本地账号
 var registeredAdmin = fmt.Sprintf(`a.role = %d AND a.status = %d AND (a.kind = '%s' OR (a.kind = '%s' AND EXISTS (
@@ -38,7 +33,7 @@ var usableAdmin = registeredAdmin + ` AND (a.kind <> '` + database.UserKindSocia
 // openArgs 现在开着哪几家，providerOpen 的两个参数
 func openArgs(open database.OpenUpstreams) []any {
 	issuers, _ := json.Marshal(append([]string{}, open.Issuers...)) // 一串字符串，不会失败
-	return []any{boolToInt(!open.Known), string(issuers)}
+	return []any{portable.BoolToInt(!open.Known), string(issuers)}
 }
 
 // keepsAnAdmin 条件：这一行本来就不是启用中的管理员，或者另外还有进得来的管理员；要 openArgs 的两个参数
@@ -47,33 +42,13 @@ var keepsAnAdmin = fmt.Sprintf(`(NOT (role = %d AND status = %d) OR EXISTS (SELE
 
 // ChangeRole 改完仍是管理员的不用看还剩几个
 func (d *userDialect) ChangeRole(id int64, role int, open database.OpenUpstreams) (string, []any) {
-	return `UPDATE users SET role = ?, updated_at = ? WHERE id = ? AND ` + isPerson + ` AND (? = ? OR ` + keepsAnAdmin + `)`,
-		append([]any{role, utcStamp(time.Now()), id, role, database.UserRoleAdmin}, openArgs(open)...)
+	return `UPDATE users SET role = ?, updated_at = ? WHERE id = ? AND ` + portable.IsPerson + ` AND (? = ? OR ` + keepsAnAdmin + `)`,
+		append([]any{role, portable.UTCStamp(time.Now()), id, role, database.UserRoleAdmin}, openArgs(open)...)
 }
 
 func (d *userDialect) ChangeStatus(id int64, status int, open database.OpenUpstreams) (string, []any) {
-	return `UPDATE users SET status = ?, updated_at = ? WHERE id = ? AND ` + isPerson + ` AND (? = ? OR ` + keepsAnAdmin + `)`,
-		append([]any{status, utcStamp(time.Now()), id, status, database.UserStatusActive}, openArgs(open)...)
-}
-
-func (d *userDialect) Delete(id int64) (string, []any) {
-	return "DELETE FROM users WHERE id = ? AND " + isPerson, []any{id}
-}
-
-func (d *userDialect) DeleteIdentities(id int64) (string, []any) {
-	return "DELETE FROM user_identities WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE users.id = user_identities.user_id AND " + isPerson + ")", []any{id}
-}
-
-func (d *userDialect) SelectByID(id int64) (string, []any) {
-	return "SELECT " + userColumns + " FROM users WHERE id = ?", []any{id}
-}
-
-func (d *userDialect) SelectByUsername(username string) (string, []any) {
-	return "SELECT " + userColumns + " FROM users WHERE username = ?", []any{username}
-}
-
-func (d *userDialect) SelectPeople() (string, []any) {
-	return "SELECT " + userColumns + " FROM users WHERE " + isPerson + " ORDER BY id", nil
+	return `UPDATE users SET status = ?, updated_at = ? WHERE id = ? AND ` + portable.IsPerson + ` AND (? = ? OR ` + keepsAnAdmin + `)`,
+		append([]any{status, portable.UTCStamp(time.Now()), id, status, database.UserStatusActive}, openArgs(open)...)
 }
 
 func (d *userDialect) SelectUsableAdmins(open database.OpenUpstreams) (string, []any) {
@@ -88,41 +63,6 @@ func (d *userDialect) SelectLockedOutExternals(open database.OpenUpstreams) (str
 	return `SELECT id, why FROM (SELECT a.id, CASE WHEN NOT ` + providerOpen + ` THEN ? WHEN NOT ` + emailStillListed + ` THEN ? END AS why
 		FROM users a WHERE a.kind = ?) WHERE why IS NOT NULL`,
 		append(openArgs(open), string(database.LockoutProviderRemoved), string(database.LockoutEmailChanged), database.UserKindSocial)
-}
-
-func (d *userDialect) ScanRow(rows *sql.Rows) (*database.User, error) {
-	return scanUser(rows)
-}
-
-// scanUser 按 userColumns 的顺序扫描一个用户；before 是排在用户列之前的其它列（联表查询用）
-func scanUser(row interface{ Scan(...any) error }, before ...any) (*database.User, error) {
-	user := &database.User{}
-	var createdAt, updatedAt string
-	var username, displayName, email, upstream, addedBy sql.NullString
-	var lastLoginAt, lastLoginIP, registeredAt sql.NullString
-	var addedByID sql.NullInt64
-	dest := append(before,
-		&user.ID, &username, &displayName, &email, &user.EmailVerified,
-		&user.Role, &user.Status, &user.Kind, &upstream, &createdAt, &updatedAt, &lastLoginAt, &lastLoginIP,
-		&registeredAt, &addedByID, &addedBy,
-	)
-	if err := row.Scan(dest...); err != nil {
-		return nil, err
-	}
-	user.Username = username.String
-	user.Upstream = upstream.String
-	user.DisplayName = displayName.String
-	user.Email = email.String
-	user.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	user.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
-	if lastLoginAt.Valid {
-		t, _ := time.Parse(time.RFC3339, lastLoginAt.String)
-		user.LastLoginAt = &t
-	}
-	user.LastLoginIP = lastLoginIP.String
-	user.RegisteredAt = parseNullableStamp(registeredAt)
-	user.AddedByID, user.AddedBy = addedByID.Int64, addedBy.String
-	return user, nil
 }
 
 var _ database.UserDialect = (*userDialect)(nil)

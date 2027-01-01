@@ -4,11 +4,10 @@ import (
 	"context"
 	"database/sql"
 
-	accountstore "github.com/bukahou/akasha/pkg/idp/localaccount/sqlstore"
-	programstore "github.com/bukahou/akasha/pkg/idp/store/sqlstore"
-
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
+	accountstore "github.com/bukahou/akasha/pkg/idp/localaccount/sqlstore"
+	programstore "github.com/bukahou/akasha/pkg/idp/store/sqlstore"
 )
 
 // Engine SQLite 的一套（MASTER_DB_TYPE=sqlite）

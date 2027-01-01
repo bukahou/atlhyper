@@ -1,4 +1,5 @@
-// Package sqlguard 只有测试：发给主库的 SQL 只写在方言里（atlhyper_master/store/database/sqlite），换一种数据库时只要另写一份方言。
+// Package sqlguard 只有测试：发给主库的 SQL 只写在方言里，换一种数据库时只要另写一份方言。方言分两处：
+// 几种数据库写出来一样的在 atlhyper_master/store/database/portable，只有 SQLite 认的在 atlhyper_master/store/database/sqlite。
 //
 //   - 放接口的包与仓库层（atlhyper_master/store/database 下面除了方言）：不许有 SQL，连拼语句用的一小段也不许，语句向方言要
 //   - 主控的其余各包、common、model、cmd：不许写 SQL，也不许直接拿连接执行，要读写就经仓库
@@ -23,10 +24,18 @@ import (
 )
 
 const (
-	repoRoot   = "../.."
-	storeDir   = "atlhyper_master/store/database/"
-	dialectDir = storeDir + "sqlite/"
+	repoRoot    = "../.."
+	storeDir    = "atlhyper_master/store/database/"
+	portableDir = storeDir + "portable/"
+	sqliteDir   = storeDir + "sqlite/"
 )
+
+// dialectDirs 方言在哪：写 SQL 的地方只有这几处
+var dialectDirs = []string{portableDir, sqliteDir}
+
+func inDialect(path string) bool {
+	return slices.ContainsFunc(dialectDirs, func(dir string) bool { return strings.HasPrefix(path, dir) })
+}
 
 // watched 看哪几个文件夹
 var watched = []string{"atlhyper_master", "common", "model", "cmd"}
@@ -127,7 +136,7 @@ func executions(file *ast.File, set *token.FileSet) (out []finding) {
 
 // violations 一个文件里不合规则的地方；path 从仓根写起
 func violations(path string, file *ast.File, set *token.FileSet) (out []finding) {
-	if strings.HasPrefix(path, dialectDir) {
+	if inDialect(path) {
 		return nil
 	}
 	inStore := strings.HasPrefix(path, storeDir)
@@ -145,7 +154,7 @@ func violations(path string, file *ast.File, set *token.FileSet) (out []finding)
 // advice 怎么办
 func advice(path string) string {
 	if strings.HasPrefix(path, storeDir) {
-		return "语句写在 " + dialectDir + "，在 " + storeDir + "interfaces_*.go 那张表的方言接口里加一个方法，仓库层向方言要"
+		return "语句写在 " + portableDir + "（几种数据库写法一样的）或 " + sqliteDir + "（只有 SQLite 认的），在 " + storeDir + "interfaces_*.go 那张表的方言接口里加一个方法，仓库层向方言要"
 	}
 	return "在 " + storeDir + " 给那张表的仓库加一个方法（语句写在方言里），这里调仓库"
 }
@@ -196,7 +205,7 @@ func TestSQL_OnlyInDialect(t *testing.T) {
 	needed := map[string]bool{}
 	eachProgramFile(t, watched, func(path string, file *ast.File, set *token.FileSet) {
 		files++
-		if strings.HasPrefix(path, dialectDir) {
+		if inDialect(path) {
 			for _, l := range literals(file, set) {
 				if statement.MatchString(l.what) {
 					dialectStatements++

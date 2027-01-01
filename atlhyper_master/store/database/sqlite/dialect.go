@@ -6,93 +6,74 @@ import (
 	"database/sql"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 // Dialect SQLite 方言
 type Dialect struct {
-	audit           *auditDialect
-	user            *userDialect
-	userIdentity    *userIdentityDialect
-	serviceAccount  *serviceAccountDialect
-	apiToken        *apiTokenDialect
-	event           *eventDialect
-	cluster         *clusterDialect
-	command         *commandDialect
-	settings        *settingsDialect
-	aiConversation  *aiConversationDialect
-	aiMessage       *aiMessageDialect
-	aiKey           *aiKeyDialect
-	aiProvider      *aiProviderDialect
-	aiProviderModel *aiProviderModelDialect
-	slo             *sloDialect
-	aiRoleBudget    *aiRoleBudgetDialect
-	aiReport        *aiReportDialect
+	portable.Dialect // 整张表的语句都通用的
+
+	audit          *auditDialect
+	user           *userDialect
+	serviceAccount *serviceAccountDialect
+	apiToken       *apiTokenDialect
+	event          *eventDialect
+	cluster        *clusterDialect
+	settings       *settingsDialect
+	aiMessage      *aiMessageDialect
+	slo            *sloDialect
+	aiRoleBudget   *aiRoleBudgetDialect
+	aiReport       *aiReportDialect
 
 	aiopsBaseline *aIOpsBaselineDialect
 	aiopsGraph    *aIOpsGraphDialect
 	aiopsIncident *aIOpsIncidentDialect
 
-	gitHubInstall  *gitHubInstallDialect
-	changeEvent    *changeEventDialect
-	actionPlan     *actionPlanDialect
-	incidentOwner  *incidentOwnerDialect
-	aiAutonomy     *aiAutonomyDialect
-	alertCondition *alertConditionDialect
-	postmortem     *postmortemDialect
+	gitHubInstall *gitHubInstallDialect
+	actionPlan    *actionPlanDialect
+	incidentOwner *incidentOwnerDialect
+	aiAutonomy    *aiAutonomyDialect
+	postmortem    *postmortemDialect
 }
 
 // NewDialect 创建 SQLite 方言
 func NewDialect() *Dialect {
 	return &Dialect{
-		audit:           &auditDialect{},
-		user:            &userDialect{},
-		userIdentity:    &userIdentityDialect{},
-		serviceAccount:  &serviceAccountDialect{},
-		apiToken:        &apiTokenDialect{},
-		event:           &eventDialect{},
-		cluster:         &clusterDialect{},
-		command:         &commandDialect{},
-		settings:        &settingsDialect{},
-		aiConversation:  &aiConversationDialect{},
-		aiMessage:       &aiMessageDialect{},
-		aiKey:           &aiKeyDialect{},
-		aiProvider:      &aiProviderDialect{},
-		aiProviderModel: &aiProviderModelDialect{},
-		slo:             &sloDialect{},
-		aiRoleBudget:    &aiRoleBudgetDialect{},
-		aiReport:        &aiReportDialect{},
+		audit:          &auditDialect{},
+		user:           &userDialect{},
+		serviceAccount: &serviceAccountDialect{},
+		apiToken:       &apiTokenDialect{},
+		event:          &eventDialect{},
+		cluster:        &clusterDialect{},
+		settings:       &settingsDialect{},
+		aiMessage:      &aiMessageDialect{},
+		slo:            &sloDialect{},
+		aiRoleBudget:   &aiRoleBudgetDialect{},
+		aiReport:       &aiReportDialect{},
 
 		aiopsBaseline: &aIOpsBaselineDialect{},
 		aiopsGraph:    &aIOpsGraphDialect{},
 		aiopsIncident: &aIOpsIncidentDialect{},
 
-		gitHubInstall:  &gitHubInstallDialect{},
-		changeEvent:    &changeEventDialect{},
-		actionPlan:     &actionPlanDialect{},
-		incidentOwner:  &incidentOwnerDialect{},
-		aiAutonomy:     &aiAutonomyDialect{},
-		alertCondition: &alertConditionDialect{},
-		postmortem:     &postmortemDialect{},
+		gitHubInstall: &gitHubInstallDialect{},
+		actionPlan:    &actionPlanDialect{},
+		incidentOwner: &incidentOwnerDialect{},
+		aiAutonomy:    &aiAutonomyDialect{},
+		postmortem:    &postmortemDialect{},
 	}
 }
 
-func (d *Dialect) Audit() database.AuditDialect                     { return d.audit }
-func (d *Dialect) User() database.UserDialect                       { return d.user }
-func (d *Dialect) UserIdentity() database.UserIdentityDialect       { return d.userIdentity }
-func (d *Dialect) ServiceAccount() database.ServiceAccountDialect   { return d.serviceAccount }
-func (d *Dialect) APIToken() database.APITokenDialect               { return d.apiToken }
-func (d *Dialect) Event() database.EventDialect                     { return d.event }
-func (d *Dialect) Cluster() database.ClusterDialect                 { return d.cluster }
-func (d *Dialect) Command() database.CommandDialect                 { return d.command }
-func (d *Dialect) Settings() database.SettingsDialect               { return d.settings }
-func (d *Dialect) AIConversation() database.AIConversationDialect   { return d.aiConversation }
-func (d *Dialect) AIMessage() database.AIMessageDialect             { return d.aiMessage }
-func (d *Dialect) AIKey() database.AIKeyDialect                     { return d.aiKey }
-func (d *Dialect) AIProvider() database.AIProviderDialect           { return d.aiProvider }
-func (d *Dialect) AIProviderModel() database.AIProviderModelDialect { return d.aiProviderModel }
-func (d *Dialect) SLO() database.SLODialect                         { return d.slo }
-func (d *Dialect) AIRoleBudget() database.AIRoleBudgetDialect       { return d.aiRoleBudget }
-func (d *Dialect) AIReport() database.AIReportDialect               { return d.aiReport }
+func (d *Dialect) Audit() database.AuditDialect                   { return d.audit }
+func (d *Dialect) User() database.UserDialect                     { return d.user }
+func (d *Dialect) ServiceAccount() database.ServiceAccountDialect { return d.serviceAccount }
+func (d *Dialect) APIToken() database.APITokenDialect             { return d.apiToken }
+func (d *Dialect) Event() database.EventDialect                   { return d.event }
+func (d *Dialect) Cluster() database.ClusterDialect               { return d.cluster }
+func (d *Dialect) Settings() database.SettingsDialect             { return d.settings }
+func (d *Dialect) AIMessage() database.AIMessageDialect           { return d.aiMessage }
+func (d *Dialect) SLO() database.SLODialect                       { return d.slo }
+func (d *Dialect) AIRoleBudget() database.AIRoleBudgetDialect     { return d.aiRoleBudget }
+func (d *Dialect) AIReport() database.AIReportDialect             { return d.aiReport }
 
 func (d *Dialect) AIOpsBaseline() database.AIOpsBaselineDialect { return d.aiopsBaseline }
 func (d *Dialect) MemoryTrend() database.MemoryTrendDialect     { return memoryTrendDialect{} }
@@ -100,11 +81,9 @@ func (d *Dialect) AIOpsGraph() database.AIOpsGraphDialect       { return d.aiops
 func (d *Dialect) AIOpsIncident() database.AIOpsIncidentDialect { return d.aiopsIncident }
 
 func (d *Dialect) GitHubInstall() database.GitHubInstallDialect   { return d.gitHubInstall }
-func (d *Dialect) ChangeEvent() database.ChangeEventDialect       { return d.changeEvent }
 func (d *Dialect) ActionPlan() database.ActionPlanDialect         { return d.actionPlan }
 func (d *Dialect) IncidentOwner() database.IncidentOwnerDialect   { return d.incidentOwner }
 func (d *Dialect) AIAutonomy() database.AIAutonomyDialect         { return d.aiAutonomy }
-func (d *Dialect) AlertCondition() database.AlertConditionDialect { return d.alertCondition }
 func (d *Dialect) Postmortem() database.IncidentPostmortemDialect { return d.postmortem }
 func (d *Dialect) Migrate(db *sql.DB) error {
 	return migrate(db)

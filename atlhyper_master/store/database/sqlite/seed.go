@@ -6,13 +6,15 @@ package sqlite
 import (
 	"database/sql"
 	"time"
+
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 // initDefaultAIModels 初始化默认 AI 模型列表
 // 逐行 INSERT OR IGNORE（用户 2026-10-12 裁定 D2）：每次启动补齐缺失的内置模型，
 // 已有行（含用户改过的）不动。依赖 UNIQUE(provider, model)。
 func initDefaultAIModels(db *sql.DB) error {
-	now := utcStamp(time.Now())
+	now := portable.UTCStamp(time.Now())
 	models := []struct {
 		provider      string
 		model         string
@@ -86,7 +88,7 @@ func initDefaultRoleBudgets(db *sql.DB) error {
 		return nil
 	}
 
-	now := utcStamp(time.Now())
+	now := portable.UTCStamp(time.Now())
 	budgets := []struct {
 		role                    string
 		dailyInputTokenLimit    int

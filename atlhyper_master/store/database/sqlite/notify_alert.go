@@ -2,21 +2,14 @@
 package sqlite
 
 import (
-	"database/sql"
-	"time"
-
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
-type notifyAlertDialect struct{}
-
-const notifyAlertColumns = `fingerprint, source, cluster_id, severity, status, kind, title, summary, summary_facts, labels, details,
-	starts_at, ends_at, updated_at, last_notified_at, last_notified_kind, last_notified_severity,
-	notify_count, suppressed_by, silenced_by, reoccurrences, reoccur_notified_at, resolve_held_until, settled_at,
-	worsened_at, first_told_at, change_told_at`
+type notifyAlertDialect struct{ portable.NotifyAlertDialect }
 
 func (d *notifyAlertDialect) Upsert(alert *database.NotifyAlert) (string, []any) {
-	query := `INSERT INTO alerts (` + notifyAlertColumns + `)
+	query := `INSERT INTO alerts (` + portable.NotifyAlertColumns + `)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(fingerprint) DO UPDATE SET
 			source = excluded.source, cluster_id = excluded.cluster_id, severity = excluded.severity,
@@ -40,56 +33,13 @@ func (d *notifyAlertDialect) Upsert(alert *database.NotifyAlert) (string, []any)
 	}
 	return query, []any{
 		alert.Fingerprint, alert.Source, alert.ClusterID, alert.Severity, alert.Status, alert.Kind,
-		alert.Title, alert.Summary, alert.SummaryFacts, encodeJSON(labels), encodeJSON(details),
-		utcStamp(alert.StartsAt), nullableStamp(alert.EndsAt), utcStamp(alert.UpdatedAt),
-		nullableStamp(alert.LastNotifiedAt), alert.LastNotifiedKind, alert.LastNotifiedSeverity,
+		alert.Title, alert.Summary, alert.SummaryFacts, portable.EncodeJSON(labels), portable.EncodeJSON(details),
+		portable.UTCStamp(alert.StartsAt), portable.NullableStamp(alert.EndsAt), portable.UTCStamp(alert.UpdatedAt),
+		portable.NullableStamp(alert.LastNotifiedAt), alert.LastNotifiedKind, alert.LastNotifiedSeverity,
 		alert.NotifyCount, alert.SuppressedBy, alert.SilencedBy,
-		alert.Reoccurrences, nullableStamp(alert.ReoccurNotifiedAt), nullableStamp(alert.ResolveHeldUntil), nullableStamp(alert.SettledAt),
-		nullableStamp(alert.WorsenedAt), nullableStamp(alert.FirstToldAt), nullableStamp(alert.ChangeToldAt),
+		alert.Reoccurrences, portable.NullableStamp(alert.ReoccurNotifiedAt), portable.NullableStamp(alert.ResolveHeldUntil), portable.NullableStamp(alert.SettledAt),
+		portable.NullableStamp(alert.WorsenedAt), portable.NullableStamp(alert.FirstToldAt), portable.NullableStamp(alert.ChangeToldAt),
 	}
-}
-
-func (d *notifyAlertDialect) SelectByFingerprint(fingerprint string) (string, []any) {
-	return "SELECT " + notifyAlertColumns + " FROM alerts WHERE fingerprint = ?", []any{fingerprint}
-}
-
-func (d *notifyAlertDialect) SelectFiring() (string, []any) {
-	return "SELECT " + notifyAlertColumns + " FROM alerts WHERE status = 'firing' ORDER BY starts_at, fingerprint", nil
-}
-
-func (d *notifyAlertDialect) SelectHeldResolved() (string, []any) {
-	return "SELECT " + notifyAlertColumns + " FROM alerts WHERE status = 'resolved' AND resolve_held_until IS NOT NULL ORDER BY starts_at, fingerprint", nil
-}
-
-func (d *notifyAlertDialect) DeleteResolvedBefore(before time.Time) (string, []any) {
-	return "DELETE FROM alerts WHERE status = 'resolved' AND ends_at IS NOT NULL AND ends_at < ?", []any{utcStamp(before)}
-}
-
-func (d *notifyAlertDialect) ScanRow(rows *sql.Rows) (*database.NotifyAlert, error) {
-	alert := &database.NotifyAlert{}
-	var labels, details, startsAt, updatedAt string
-	var endsAt, lastNotifiedAt, reoccurNotifiedAt, resolveHeldUntil, settledAt, worsenedAt, firstToldAt, changeToldAt sql.NullString
-	err := rows.Scan(&alert.Fingerprint, &alert.Source, &alert.ClusterID, &alert.Severity, &alert.Status, &alert.Kind,
-		&alert.Title, &alert.Summary, &alert.SummaryFacts, &labels, &details,
-		&startsAt, &endsAt, &updatedAt, &lastNotifiedAt, &alert.LastNotifiedKind, &alert.LastNotifiedSeverity,
-		&alert.NotifyCount, &alert.SuppressedBy, &alert.SilencedBy,
-		&alert.Reoccurrences, &reoccurNotifiedAt, &resolveHeldUntil, &settledAt, &worsenedAt, &firstToldAt, &changeToldAt)
-	if err != nil {
-		return nil, err
-	}
-	alert.Labels = jsonColumn{"alerts", alert.Fingerprint, "labels"}.stringMap(labels)
-	alert.Details = jsonColumn{"alerts", alert.Fingerprint, "details"}.stringMap(details)
-	alert.StartsAt = parseStamp(startsAt)
-	alert.EndsAt = parseNullableStamp(endsAt)
-	alert.UpdatedAt = parseStamp(updatedAt)
-	alert.LastNotifiedAt = parseNullableStamp(lastNotifiedAt)
-	alert.ReoccurNotifiedAt = parseNullableStamp(reoccurNotifiedAt)
-	alert.ResolveHeldUntil = parseNullableStamp(resolveHeldUntil)
-	alert.SettledAt = parseNullableStamp(settledAt)
-	alert.WorsenedAt = parseNullableStamp(worsenedAt)
-	alert.FirstToldAt = parseNullableStamp(firstToldAt)
-	alert.ChangeToldAt = parseNullableStamp(changeToldAt)
-	return alert, nil
 }
 
 var _ database.NotifyAlertDialect = (*notifyAlertDialect)(nil)
