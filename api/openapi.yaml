@@ -32492,6 +32492,7 @@ components:
           type: string
         kernel:
           type: string
+          description: 内核版本；没读到时没有这一项
         levels:
           $ref: '#/components/schemas/NodeLevels'
         memory:
@@ -32564,7 +32565,6 @@ components:
         nic:
           $ref: '#/components/schemas/NodeNICView'
       required:
-      - kernel
       - nic
       - conntrackUsagePct
       - cpu
