@@ -82,7 +82,7 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 	// 查询日志
 	logs, err := h.svc.ListAuditLogs(ctx, opts)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "获取审计日志失败")
+		handler.WriteInternalError(w, "获取审计日志失败", err)
 		return
 	}
 

@@ -80,7 +80,7 @@ func (h *NodeMetricsHandler) machine(w http.ResponseWriter, r *http.Request) (*m
 	detail, err := h.machines.GetMachine(r.Context(), r.PathValue("id"))
 	switch {
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "读取机器失败")
+		handler.WriteInternalError(w, "读取机器失败", err)
 		return nil, false
 	case detail == nil:
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "没有这台机器")

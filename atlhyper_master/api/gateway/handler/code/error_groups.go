@@ -176,6 +176,6 @@ func writeErrorGroupsError(w http.ResponseWriter, err error) {
 	case errors.Is(err, errorgroups.ErrAgentQuery), errors.Is(err, model.ErrEnqueueFailed):
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 查询失败")
 	default:
-		handler.WriteError(w, http.StatusInternalServerError, "读取错误合并失败")
+		handler.WriteInternalError(w, "读取错误合并失败", err)
 	}
 }

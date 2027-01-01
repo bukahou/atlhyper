@@ -97,7 +97,7 @@ func (h *PostmortemHandler) do(w http.ResponseWriter, r *http.Request, fn func(i
 	case errors.Is(err, model.ErrPostmortemDrafting):
 		handler.WriteViewError(w, http.StatusConflict, handler.CodeDrafting, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "处理复盘失败")
+		handler.WriteInternalError(w, "处理复盘失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusOK, p)
 	}

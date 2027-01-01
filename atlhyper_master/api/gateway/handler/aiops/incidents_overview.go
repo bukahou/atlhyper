@@ -26,7 +26,7 @@ func (h *AIOpsIncidentHandler) Overview(w http.ResponseWriter, r *http.Request) 
 	}
 	out, err := h.svc.GetIncidentsOverview(r.Context(), clusterID, loc, time.Now())
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取事件汇总失败")
+		handler.WriteInternalError(w, "读取事件汇总失败", err)
 		return
 	}
 	if out == nil {

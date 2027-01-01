@@ -23,12 +23,12 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 
 	budgets, err := h.svc.ListAIRoleBudgets(ctx)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to list budgets")
+		handler.WriteInternalErrorNoCause(w, "failed to list budgets", err)
 		return
 	}
 	providers, err := h.svc.ListAIProviders(ctx)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 提供商失败")
+		handler.WriteInternalErrorNoCause(w, "读取 AI 提供商失败", err)
 		return
 	}
 	holders := roleHolders(providers)
@@ -248,7 +248,7 @@ func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request
 	budget.UpdatedAt = time.Now()
 
 	if err := h.svc.UpdateAIRoleBudget(ctx, budget); err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to update budget")
+		handler.WriteInternalErrorNoCause(w, "failed to update budget", err)
 		return
 	}
 

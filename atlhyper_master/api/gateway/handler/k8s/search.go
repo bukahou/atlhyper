@@ -42,7 +42,7 @@ func (h *SearchHandler) Search(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, model.ErrSearchQuery):
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "搜索失败")
+		handler.WriteInternalError(w, "搜索失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusOK, res)
 	}

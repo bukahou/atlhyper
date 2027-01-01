@@ -50,7 +50,7 @@ func (h *DetectorsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, detectorswitch.ErrUnknownDetector):
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "保存开关失败")
+		handler.WriteInternalError(w, "保存开关失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusOK, d)
 	}

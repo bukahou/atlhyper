@@ -123,7 +123,7 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	// 曲线只查这一个服务的：按链路里的名字查（请求里给的可以是 K8s Service 名）
 	tracedNs, tracedName, tracedEnv, err := h.svc.TracedServiceNamed(r.Context(), clusterID, ns, name, env)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取服务详情失败")
+		handler.WriteInternalError(w, "读取服务详情失败", err)
 		return
 	}
 	win, ok := h.apmWindow(w, r, clusterID, handler.APMRequest{Parts: apmwindow.Parts{Topology: true, Operations: true}, Series: true, Service: tracedName, Namespace: tracedNs, Env: tracedEnv})

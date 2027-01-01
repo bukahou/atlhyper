@@ -22,7 +22,7 @@ func (h *ObserveHandler) MetricsSummary(w http.ResponseWriter, r *http.Request) 
 		writeSnapshotMissing(w, nil)
 		return
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "读取节点指标概要失败")
+		handler.WriteInternalError(w, "读取节点指标概要失败", err)
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
@@ -42,7 +42,7 @@ func (h *ObserveHandler) MetricsNodeDetail(w http.ResponseWriter, r *http.Reques
 	case errors.Is(err, model.ErrSnapshotNotReady):
 		writeSnapshotMissing(w, nil)
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "读取节点失败")
+		handler.WriteInternalError(w, "读取节点失败", err)
 	case detail == nil:
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "节点未找到")
 	default:

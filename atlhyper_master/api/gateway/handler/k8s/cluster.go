@@ -23,7 +23,7 @@ func NewClusterHandler(svc service.Query) *ClusterHandler {
 func (h *ClusterHandler) List(w http.ResponseWriter, r *http.Request) {
 	clusters, err := h.svc.ListClusters(r.Context())
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to list clusters")
+		handler.WriteInternalError(w, "failed to list clusters", err)
 		return
 	}
 

@@ -122,12 +122,12 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	incidents, total, err := h.svc.GetAIOpsIncidents(r.Context(), opts)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取事件失败")
+		handler.WriteInternalError(w, "读取事件失败", err)
 		return
 	}
 	counts, err := h.svc.GetAIOpsIncidentCounts(r.Context(), opts.ClusterID, opts.Grouped)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "统计事件个数失败")
+		handler.WriteInternalError(w, "统计事件个数失败", err)
 		return
 	}
 

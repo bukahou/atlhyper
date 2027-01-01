@@ -150,7 +150,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 		case errors.Is(err, insight.ErrNotReady), errors.Is(err, insight.ErrNotFound), errors.Is(err, insight.ErrUnknownScope):
 			handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 		case err != nil:
-			handler.WriteError(w, http.StatusInternalServerError, "生成结论失败")
+			handler.WriteInternalError(w, "生成结论失败", err)
 		default:
 			handler.WriteJSON(w, http.StatusOK, out)
 		}

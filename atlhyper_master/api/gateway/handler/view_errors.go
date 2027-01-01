@@ -188,5 +188,5 @@ func WriteServicesError(w http.ResponseWriter, err error, msg string) {
 		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "数据尚未就绪")
 		return
 	}
-	writeError(w, http.StatusInternalServerError, msg)
+	WriteInternalError(w, msg, err)
 }

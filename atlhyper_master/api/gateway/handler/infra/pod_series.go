@@ -87,6 +87,6 @@ func writePodSeriesError(w http.ResponseWriter, err error) {
 	case errors.As(err, &agentErr):
 		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "暂时查不到 Pod 的资源曲线")
 	default:
-		handler.WriteError(w, http.StatusInternalServerError, "读取 Pod 的资源曲线失败")
+		handler.WriteInternalError(w, "读取 Pod 的资源曲线失败", err)
 	}
 }

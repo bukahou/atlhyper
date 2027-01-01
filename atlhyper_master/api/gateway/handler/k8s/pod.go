@@ -64,7 +64,7 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	pods, err := h.svc.GetPods(r.Context(), clusterID, opts)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "查询 Pod 失败")
+		handler.WriteInternalError(w, "查询 Pod 失败", err)
 		return
 	}
 
@@ -95,7 +95,7 @@ func (h *PodHandler) OnNode(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.svc.GetNodePods(r.Context(), clusterID, node, sortKey)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "查询 Pod 失败")
+		handler.WriteInternalError(w, "查询 Pod 失败", err)
 		return
 	}
 	if out == nil {

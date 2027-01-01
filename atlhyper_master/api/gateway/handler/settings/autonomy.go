@@ -31,7 +31,7 @@ func (h *AutonomyHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	a, err := h.svc.GetAutonomy(r.Context())
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取档位失败")
+		handler.WriteInternalError(w, "读取档位失败", err)
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, a)
