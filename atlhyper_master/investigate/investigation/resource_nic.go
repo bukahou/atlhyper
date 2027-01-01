@@ -18,19 +18,6 @@ const (
 	nicCoverSlack = 10 * time.Minute
 )
 
-// nodeNICs 快照里这台节点的网卡；没有快照、没有这台节点时为 nil（写不知道）
-func nodeNICs(snap *cluster.ClusterSnapshot, node string) []metrics.NodeNetwork {
-	if snap == nil || snap.OTel == nil {
-		return nil
-	}
-	for i := range snap.OTel.MetricsNodes {
-		if snap.OTel.MetricsNodes[i].NodeName == node {
-			return snap.OTel.MetricsNodes[i].Networks
-		}
-	}
-	return nil
-}
-
 // nicDropsText 这段时间断过的各网卡「eno1 断过 N 次（时刻……）」；verb 是网卡名后面、「断过」前面的话。没有断过的为空串
 func nicDropsText(nics []metrics.NodeNetwork, from, to time.Time, verb string, loc *time.Location) string {
 	var parts []string
