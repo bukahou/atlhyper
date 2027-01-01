@@ -20,7 +20,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/atlhyper_station/repository/ch/query"
+	machinequery "AtlHyper/atlhyper_station/repository/ch/query/machine"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
+	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/service/machineintake"
 	"AtlHyper/model/agentproto"
@@ -199,7 +201,7 @@ func checkMachineLogs(t *testing.T, client sdk.ClickHouseClient) {
 	if err := client.QueryRow(ctx, `SELECT count() FROM `+machine.LogsTable+` WHERE ServiceName != 'machine/`+machineOnce+`' OR mapContains(ResourceAttributes, 'k8s.pod.name') OR mapContains(LogAttributes, 'service.name')`).Scan(&claimed); err != nil || claimed != 0 {
 		t.Errorf("还带着自称的：%d 条 %v", claimed, err)
 	}
-	repo := query.NewMachineLogRepository(client)
+	repo := machinequery.NewMachineLogRepository(client)
 	got, err := repo.QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnce, TimeWindow: command.TimeWindow{Since: "1h"}, Overview: true})
 	if err != nil {
 		t.Fatal(err)
@@ -228,7 +230,7 @@ func checkMachineLogs(t *testing.T, client sdk.ClickHouseClient) {
 // checkContainers 只列最近一次看到的；进了两遍的那台与进一遍的一样
 func checkContainers(t *testing.T, client sdk.ClickHouseClient) {
 	t.Helper()
-	list, err := query.NewMachineContainerRepository(client).ListMachineContainers(context.Background())
+	list, err := machinequery.NewMachineContainerRepository(client).ListMachineContainers(context.Background())
 	if err != nil || len(list) != 2 || list[0].Machine != machineOnce || list[1].Machine != machineTwice {
 		t.Fatalf("%+v %v", list, err)
 	}
@@ -249,7 +251,7 @@ func checkContainers(t *testing.T, client sdk.ClickHouseClient) {
 // 冒充不了集群里的节点，也夹带不了别的指标；同一批进了两遍的，查出来的数与进一遍的一样
 func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 	ctx := context.Background()
-	repo := query.NewMetricsQueryRepository(client, nodes())
+	repo := nodequery.NewMetricsQueryRepository(client, nodes())
 	inCluster, err := repo.ListAllNodeMetrics(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -299,7 +301,7 @@ func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 	checkContainers(t, client)
 	checkMachineLogs(t, client)
 
-	daily, err := query.NewCapacityQueryRepository(client, nodes()).CapacityDaily(ctx, 24*time.Hour)
+	daily, err := podquery.NewCapacityQueryRepository(client, nodes()).CapacityDaily(ctx, 24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +346,7 @@ func scriptSamples(now, at time.Time, i int) []object {
 
 func checkScripts(t *testing.T, client sdk.ClickHouseClient) {
 	t.Helper()
-	list, err := query.NewMachineScriptRepository(client).ListMachineScripts(context.Background())
+	list, err := machinequery.NewMachineScriptRepository(client).ListMachineScripts(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

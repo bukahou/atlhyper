@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_station/repository/ch/query"
+	checkquery "AtlHyper/atlhyper_station/repository/ch/query/check"
+	tracequery "AtlHyper/atlhyper_station/repository/ch/query/trace"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/machine"
@@ -18,7 +19,7 @@ import (
 func checkSampling(t *testing.T, client sdk.ClickHouseClient, now time.Time) {
 	t.Helper()
 	ctx := context.Background()
-	services, err := query.NewTraceQueryRepository(client).ListServices(ctx, time.Hour, "", "")
+	services, err := tracequery.NewTraceQueryRepository(client).ListServices(ctx, time.Hour, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +36,7 @@ func checkSampling(t *testing.T, client sdk.ClickHouseClient, now time.Time) {
 			t.Errorf("%s：收到 %d 个、算成 %d 个，要 %d、%d", name, s.SpanCount, got, want.spans, want.estimated)
 		}
 	}
-	report, err := query.NewConformanceRepository(client).CheckConformance(ctx, now.Add(-time.Hour), now.Add(time.Minute), service)
+	report, err := checkquery.NewConformanceRepository(client).CheckConformance(ctx, now.Add(-time.Hour), now.Add(time.Minute), service)
 	if err != nil {
 		t.Fatal(err)
 	}

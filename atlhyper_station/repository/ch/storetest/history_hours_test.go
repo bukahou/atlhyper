@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_station/repository/ch/query"
+	historyquery "AtlHyper/atlhyper_station/repository/ch/query/history"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/command"
 	"AtlHyper/model/history"
@@ -19,7 +20,7 @@ import (
 func checkHistoryHours(t *testing.T, client sdk.ClickHouseClient, now time.Time) {
 	t.Helper()
 	ctx := context.Background()
-	repo := query.NewHistoryHoursRepository(client, nodes(), traefikBackends{})
+	repo := historyquery.NewHistoryHoursRepository(client, nodes(), traefikBackends{})
 	requests, errors, inBuckets := map[string]int64{}, map[string]int64{}, map[string]uint64{}
 	first := now.UTC().Truncate(time.Hour).Add(-time.Hour)
 	for hour := first; hour.Before(now); hour = hour.Add(time.Hour) { // 一小时一条：每小时头一份的增量要靠往前多看的那一截
@@ -49,7 +50,7 @@ func checkHistoryHours(t *testing.T, client sdk.ClickHouseClient, now time.Time)
 	if err != nil || cut {
 		t.Fatalf("各台机器按小时的统计：%v，行数到了上限 = %v", err, cut)
 	}
-	curves, err := query.NewMetricsQueryRepository(client, nodes()).GetNodeMetricsHistory(ctx, nodeName, rng.From, rng.To)
+	curves, err := nodequery.NewMetricsQueryRepository(client, nodes()).GetNodeMetricsHistory(ctx, nodeName, rng.From, rng.To)
 	if err != nil {
 		t.Fatal(err)
 	}

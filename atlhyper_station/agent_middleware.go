@@ -2,7 +2,7 @@ package atlhyper_station
 
 import (
 	"AtlHyper/atlhyper_station/config"
-	chquery "AtlHyper/atlhyper_station/repository/ch/query"
+	middlewarequery "AtlHyper/atlhyper_station/repository/ch/query/middleware"
 	redisrepo "AtlHyper/atlhyper_station/repository/redis"
 	"AtlHyper/atlhyper_station/repository/sqldb"
 	"AtlHyper/atlhyper_station/sdk"
@@ -16,7 +16,7 @@ func watchMiddleware(client sdk.ClickHouseClient, scraping bool, accounts middle
 	if client == nil {
 		return middlewaresvc.NewWatcher(nil, redisrepo.NewInfoRepository(), sqldb.NewStatusRepository(), accounts, false)
 	}
-	return middlewaresvc.NewWatcher(chquery.NewMiddlewareRepository(client), redisrepo.NewInfoRepository(), sqldb.NewStatusRepository(), accounts, scraping)
+	return middlewaresvc.NewWatcher(middlewarequery.NewMiddlewareRepository(client), redisrepo.NewInfoRepository(), sqldb.NewStatusRepository(), accounts, scraping)
 }
 
 func middlewareAccounts(cfg *config.AppConfig) middlewaresvc.AccountsAt {

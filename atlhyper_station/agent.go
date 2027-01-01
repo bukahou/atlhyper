@@ -23,7 +23,16 @@ import (
 	"AtlHyper/atlhyper_station/repository"
 	chrepo "AtlHyper/atlhyper_station/repository/ch"
 	"AtlHyper/atlhyper_station/repository/ch/memorytables"
-	chquery "AtlHyper/atlhyper_station/repository/ch/query"
+	checkquery "AtlHyper/atlhyper_station/repository/ch/query/check"
+	historyquery "AtlHyper/atlhyper_station/repository/ch/query/history"
+	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
+	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
+	machinequery "AtlHyper/atlhyper_station/repository/ch/query/machine"
+	middlewarequery "AtlHyper/atlhyper_station/repository/ch/query/middleware"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
+	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
+	probequery "AtlHyper/atlhyper_station/repository/ch/query/probe"
+	tracequery "AtlHyper/atlhyper_station/repository/ch/query/trace"
 	k8srepo "AtlHyper/atlhyper_station/repository/k8s"
 	"AtlHyper/atlhyper_station/scheduler"
 	sdkpkg "AtlHyper/atlhyper_station/sdk"
@@ -48,8 +57,8 @@ type Agent struct {
 	scheduler     *scheduler.Scheduler
 	chClient      sdkpkg.ClickHouseClient         // 可选，nil 时不启动
 	memory        *memorytables.Keeper            // 与 chClient 同时有
-	store         *chquery.StoreGate              // 存储从启动起就绪过没有（有 ClickHouse 时才有）
-	contractWith  chquery.ContractObjects         // 契约自检拿来对照的 K8s 对象
+	store         *checkquery.StoreGate           // 存储从启动起就绪过没有（有 ClickHouse 时才有）
+	contractWith  checkquery.ContractObjects      // 契约自检拿来对照的 K8s 对象
 	probeExport   bool                            // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
 	contractDelay time.Duration                   // 存储就绪后隔多久第一次契约自检
 	conformance   *snapshotsvc.ConformanceChecker // 接入体检的自查（有 ClickHouse 时才有）
@@ -123,7 +132,7 @@ func New() (*Agent, error) {
 	var probeQueryRepo repository.ProbeQueryRepository
 	var chClient sdkpkg.ClickHouseClient
 	var memory *memorytables.Keeper
-	var store *chquery.StoreGate
+	var store *checkquery.StoreGate
 	var machineIntake *machineintake.Forwarder // 不在 K8s 里的机器送来的
 	if cfg.ClickHouse.Endpoint != "" {
 		opened, err := chpkg.NewClient(cfg.ClickHouse.Endpoint, cfg.ClickHouse.Database, cfg.ClickHouse.Timeout, int64(cfg.ClickHouse.QueryMemoryMiB)<<20)
@@ -132,31 +141,31 @@ func New() (*Agent, error) {
 		} else {
 			chClient = opened
 			memory = memorytables.NewKeeper(opened, cfg.ClickHouse.HoldInMemory())
-			store = chquery.NewStoreGate(chClient)
-			traceQueryRepo = chquery.NewTraceQueryRepository(chClient)
-			logQueryRepo = chquery.NewLogQueryRepository(chClient)
-			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, kinds.Nodes)
-			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, kinds.Nodes)
-			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
+			store = checkquery.NewStoreGate(chClient)
+			traceQueryRepo = tracequery.NewTraceQueryRepository(chClient)
+			logQueryRepo = logquery.NewLogQueryRepository(chClient)
+			metricsQueryRepo = nodequery.NewMetricsQueryRepository(chClient, kinds.Nodes)
+			capacityQueryRepo = podquery.NewCapacityQueryRepository(chClient, kinds.Nodes)
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(podquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(ingressquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
 			machineIntake = machineintake.NewForwarder(machine.CollectorAddress, machine.CollectorAppsAddress)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithMachines(machineSources(chClient, metricsQueryRepo, machineIntake)))
-			sloQueryRepo = chquery.NewSLOQueryRepository(chClient, routeRepo)
-			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
-			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
+			sloQueryRepo = ingressquery.NewSLOQueryRepository(chClient, routeRepo)
+			runtimeRepo := tracequery.NewRuntimeQueryRepository(chClient)
+			conformance = snapshotsvc.NewConformanceChecker(checkquery.NewConformanceRepository(chClient), nil)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo),
-				snapshotsvc.WithServiceWorkloads(chquery.NewServiceWorkloadRepository(chClient)),
-				snapshotsvc.WithConformance(conformance), snapshotsvc.WithTelemetryIntake(chquery.NewCollectorIntakeRepository(chClient)))
+				snapshotsvc.WithServiceWorkloads(tracequery.NewServiceWorkloadRepository(chClient)),
+				snapshotsvc.WithConformance(conformance), snapshotsvc.WithTelemetryIntake(checkquery.NewCollectorIntakeRepository(chClient)))
 			commandOpts = append(commandOpts,
-				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
-				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithMiddlewareHistory(chquery.NewMiddlewareHistoryRepository(chClient)), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
-				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)),
+				commandsvc.WithGenAIQuery(tracequery.NewGenAIQueryRepository(chClient)),
+				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithMiddlewareHistory(middlewarequery.NewMiddlewareHistoryRepository(chClient)), commandsvc.WithHourStatsQuery(historyquery.NewHourStatsRepository(chClient)),
+				commandsvc.WithPodSeriesQuery(podquery.NewPodSeriesQueryRepository(chClient)),
 				commandsvc.WithIngressSeriesQuery(sloQueryRepo),
-				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(chquery.NewMachineLogRepository(chClient)))
-			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
+				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(machinequery.NewMachineLogRepository(chClient)))
+			freshnessQueryRepo := checkquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
-			probes := chquery.NewProbeQueryRepository(chClient)
+			probes := probequery.NewProbeQueryRepository(chClient)
 			probeQueryRepo = probes
-			commandOpts = append(commandOpts, commandsvc.WithHistoryHours(chquery.NewHistoryHoursRepository(chClient, kinds.Nodes, routeRepo), routeRepo, probes))
+			commandOpts = append(commandOpts, commandsvc.WithHistoryHours(historyquery.NewHistoryHoursRepository(chClient, kinds.Nodes, routeRepo), routeRepo, probes))
 			log.Info("ClickHouse 客户端初始化完成", "endpoint", config.RedactedEndpoint(cfg.ClickHouse.Endpoint))
 		}
 	}
@@ -230,7 +239,7 @@ func New() (*Agent, error) {
 		chClient:      chClient,
 		memory:        memory,
 		store:         store,
-		contractWith:  chquery.ContractObjects{Nodes: kinds.Nodes, Pods: kinds.Pods, Volumes: kinds.PersistentVolumes},
+		contractWith:  checkquery.ContractObjects{Nodes: kinds.Nodes, Pods: kinds.Pods, Volumes: kinds.PersistentVolumes},
 		probeExport:   cfg.Probe.OTLPEndpoint != "",
 		contractDelay: cfg.ClickHouse.ContractCheckDelay,
 		conformance:   conformance,

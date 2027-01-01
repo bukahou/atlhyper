@@ -11,7 +11,7 @@
 //	该故障潜伏 27 天无人察觉，直到有服务重新开始上报 trace 才暴露。
 //
 // 因此：升级 OTel Collector 后必须重新验证本文件的取值。Agent 启动时会做
-// 契约自检（见 repository/ch/query/contract.go），实际值与此处不符会打 ERROR 日志。
+// 契约自检（见 atlhyper_station/repository/ch/query/check/contract.go），实际值与此处不符会打 ERROR 日志。
 //
 // 查询真实取值:
 //

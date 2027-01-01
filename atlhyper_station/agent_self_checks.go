@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/config"
-	chquery "AtlHyper/atlhyper_station/repository/ch/query"
+	checkquery "AtlHyper/atlhyper_station/repository/ch/query/check"
 	"AtlHyper/model/apm"
 )
 
@@ -31,9 +31,9 @@ func (a *Agent) runSelfChecks(ctx context.Context) {
 	// 每 10 分钟重跑 —— 被观测应用往往在 Agent 启动之后才开始上报，只查一次会错过。
 	objects := a.contractWith
 	objects.NodeAgentsSince = config.GlobalConfig.ClickHouse.NodeAgentsSince(time.Now())
-	go chquery.RunEnumContractChecks(ctx, a.chClient, objects, a.contractDelay, 10*time.Minute)
+	go checkquery.RunEnumContractChecks(ctx, a.chClient, objects, a.contractDelay, 10*time.Minute)
 	if a.probeExport {
-		go chquery.RunProbeContractChecks(ctx, a.chClient, 10*time.Minute)
+		go checkquery.RunProbeContractChecks(ctx, a.chClient, 10*time.Minute)
 	}
 	// 接入体检：每 10 分钟自查一次各服务报了哪些属性名、指标名，结果随快照带给主控
 	if a.conformance != nil {

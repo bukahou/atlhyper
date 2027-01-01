@@ -4,7 +4,7 @@ package atlhyper_station
 
 import (
 	"AtlHyper/atlhyper_station/repository"
-	chquery "AtlHyper/atlhyper_station/repository/ch/query"
+	machinequery "AtlHyper/atlhyper_station/repository/ch/query/machine"
 	sdkpkg "AtlHyper/atlhyper_station/sdk"
 	snapshotsvc "AtlHyper/atlhyper_station/service/snapshot"
 )
@@ -12,8 +12,8 @@ import (
 func machineSources(client sdkpkg.ClickHouseClient, metrics repository.MetricsQueryRepository, drops snapshotsvc.MachineDrops) snapshotsvc.MachineSources {
 	return snapshotsvc.MachineSources{
 		Metrics:    metrics,
-		Scripts:    chquery.NewMachineScriptRepository(client),
-		Containers: chquery.NewMachineContainerRepository(client),
+		Scripts:    machinequery.NewMachineScriptRepository(client),
+		Containers: machinequery.NewMachineContainerRepository(client),
 		Drops:      drops,
 	}
 }

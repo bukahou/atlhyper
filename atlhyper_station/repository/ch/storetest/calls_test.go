@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -14,7 +15,16 @@ import (
 
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/atlhyper_station/repository/ch/query"
+	checkquery "AtlHyper/atlhyper_station/repository/ch/query/check"
+	historyquery "AtlHyper/atlhyper_station/repository/ch/query/history"
+	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
+	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
+	machinequery "AtlHyper/atlhyper_station/repository/ch/query/machine"
+	middlewarequery "AtlHyper/atlhyper_station/repository/ch/query/middleware"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
+	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
+	probequery "AtlHyper/atlhyper_station/repository/ch/query/probe"
+	tracequery "AtlHyper/atlhyper_station/repository/ch/query/trace"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/testutil/mock"
 	"AtlHyper/model/apm"
@@ -79,30 +89,30 @@ func as[T any](v T) repo { return repo{v, reflect.TypeFor[T]()} }
 // constructors 查 ClickHouse 的各个仓库，名字是它的构造函数
 func constructors(client sdk.ClickHouseClient) map[string]repo {
 	return map[string]repo{
-		"NewSLOQueryRepository":          as(query.NewSLOQueryRepository(client, traefikBackends{})),
-		"NewServiceWorkloadRepository":   as(query.NewServiceWorkloadRepository(client)),
-		"NewMachineLogRepository":        as(query.NewMachineLogRepository(client)),
-		"NewMachineContainerRepository":  as(query.NewMachineContainerRepository(client)),
-		"NewMachineScriptRepository":     as(query.NewMachineScriptRepository(client)),
-		"NewMetricsQueryRepository":      as(query.NewMetricsQueryRepository(client, nodes())),
-		"NewConformanceRepository":       as(query.NewConformanceRepository(client)),
-		"NewLogQueryRepository":          as(query.NewLogQueryRepository(client)),
-		"NewRuntimeQueryRepository":      as(query.NewRuntimeQueryRepository(client)),
-		"NewPodSeriesQueryRepository":    as(query.NewPodSeriesQueryRepository(client)),
-		"NewCollectorIntakeRepository":   as(query.NewCollectorIntakeRepository(client)),
-		"NewCapacityQueryRepository":     as(query.NewCapacityQueryRepository(client, nodes())),
-		"NewPacketDropRepository":        as(query.NewPacketDropRepository(client)),
-		"NewMiddlewareRepository":        as(query.NewMiddlewareRepository(client)),
-		"NewMiddlewareHistoryRepository": as(query.NewMiddlewareHistoryRepository(client)),
-		"NewStoredDataRepository":        as(query.NewStoredDataRepository(client)),
-		"NewTraceQueryRepository":        as(query.NewTraceQueryRepository(client)),
-		"NewSiteHistoryRepository":       as(query.NewSiteHistoryRepository(client)),
-		"NewGenAIQueryRepository":        as(query.NewGenAIQueryRepository(client)),
-		"NewFreshnessQueryRepository":    as(query.NewFreshnessQueryRepository(client)),
-		"NewProbeQueryRepository":        as(query.NewProbeQueryRepository(client)),
-		"NewStoreGate":                   as(query.NewStoreGate(client)),
-		"NewHourStatsRepository":         as(query.NewHourStatsRepository(client)),
-		"NewHistoryHoursRepository":      as(query.NewHistoryHoursRepository(client, nodes(), traefikBackends{})),
+		"NewSLOQueryRepository":          as(ingressquery.NewSLOQueryRepository(client, traefikBackends{})),
+		"NewServiceWorkloadRepository":   as(tracequery.NewServiceWorkloadRepository(client)),
+		"NewMachineLogRepository":        as(machinequery.NewMachineLogRepository(client)),
+		"NewMachineContainerRepository":  as(machinequery.NewMachineContainerRepository(client)),
+		"NewMachineScriptRepository":     as(machinequery.NewMachineScriptRepository(client)),
+		"NewMetricsQueryRepository":      as(nodequery.NewMetricsQueryRepository(client, nodes())),
+		"NewConformanceRepository":       as(checkquery.NewConformanceRepository(client)),
+		"NewLogQueryRepository":          as(logquery.NewLogQueryRepository(client)),
+		"NewRuntimeQueryRepository":      as(tracequery.NewRuntimeQueryRepository(client)),
+		"NewPodSeriesQueryRepository":    as(podquery.NewPodSeriesQueryRepository(client)),
+		"NewCollectorIntakeRepository":   as(checkquery.NewCollectorIntakeRepository(client)),
+		"NewCapacityQueryRepository":     as(podquery.NewCapacityQueryRepository(client, nodes())),
+		"NewPacketDropRepository":        as(podquery.NewPacketDropRepository(client)),
+		"NewMiddlewareRepository":        as(middlewarequery.NewMiddlewareRepository(client)),
+		"NewMiddlewareHistoryRepository": as(middlewarequery.NewMiddlewareHistoryRepository(client)),
+		"NewStoredDataRepository":        as(checkquery.NewStoredDataRepository(client)),
+		"NewTraceQueryRepository":        as(tracequery.NewTraceQueryRepository(client)),
+		"NewSiteHistoryRepository":       as(ingressquery.NewSiteHistoryRepository(client)),
+		"NewGenAIQueryRepository":        as(tracequery.NewGenAIQueryRepository(client)),
+		"NewFreshnessQueryRepository":    as(checkquery.NewFreshnessQueryRepository(client)),
+		"NewProbeQueryRepository":        as(probequery.NewProbeQueryRepository(client)),
+		"NewStoreGate":                   as(checkquery.NewStoreGate(client)),
+		"NewHourStatsRepository":         as(historyquery.NewHourStatsRepository(client)),
+		"NewHistoryHoursRepository":      as(historyquery.NewHistoryHoursRepository(client, nodes(), traefikBackends{})),
 	}
 }
 
@@ -131,7 +141,7 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 	hours := repos["NewHourStatsRepository"].value.(repository.HourStatsRepository)
 	history := repos["NewHistoryHoursRepository"].value.(repository.HistoryHoursRepository)
 	stored := repos["NewStoredDataRepository"].value.(repository.StoredDataRepository)
-	gate := repos["NewStoreGate"].value.(*query.StoreGate)
+	gate := repos["NewStoreGate"].value.(*checkquery.StoreGate)
 
 	from, start, end := now.Add(-time.Hour), now.Add(-time.Hour).Format(time.RFC3339), now.Add(time.Minute).Format(time.RFC3339)
 	prod := environment
@@ -140,7 +150,7 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 	hour := repository.HourStatsQuery{Ranges: []command.HourRange{{From: now.Truncate(time.Hour).Add(-time.Hour), To: now.Truncate(time.Hour).Add(time.Hour)}}}
 	hourOf := func(parts ...string) repository.HourStatsQuery { q := hour; q.Parts = parts; return q }
 	lastHour, probeRange := time.Hour, repository.ProbeRange{Since: time.Hour}
-	objects := query.ContractObjects{Nodes: nodes(), Pods: &mock.PodRepository{}, Volumes: &mock.PersistentVolumeRepository{}, NodeAgentsSince: from}
+	objects := checkquery.ContractObjects{Nodes: nodes(), Pods: &mock.PodRepository{}, Volumes: &mock.PersistentVolumeRepository{}, NodeAgentsSince: from}
 	owners := []metrics.PodOwner{{Name: "checkout-5d8f7c9b6"}}
 
 	return map[string][]call{
@@ -325,22 +335,22 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"NewMetricsQueryRepository.ListAllNodeMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.ListAllNodeMetrics(ctx)) }),
 		"NewMetricsQueryRepository.ListMachineMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.ListMachineMetrics(ctx)) }),
 		"NewMachineContainerRepository.ListMachineContainers": one(func(ctx context.Context) (any, error) {
-			return anyOf(query.NewMachineContainerRepository(client).ListMachineContainers(ctx))
+			return anyOf(machinequery.NewMachineContainerRepository(client).ListMachineContainers(ctx))
 		}),
 		"NewMachineLogRepository.QueryMachineLogs": {
 			{run: func(ctx context.Context) (any, error) {
-				return anyOf(query.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, TimeWindow: command.TimeWindow{Since: "1h"}, Overview: true}))
+				return anyOf(machinequery.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, TimeWindow: command.TimeWindow{Since: "1h"}, Overview: true}))
 			}},
 			{run: func(ctx context.Context) (any, error) {
-				return anyOf(query.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, Source: "container", Origin: "shop-web", Level: "error", Query: "refused", Limit: 5, Offset: 0,
+				return anyOf(machinequery.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, Source: "container", Origin: "shop-web", Level: "error", Query: "refused", Limit: 5, Offset: 0,
 					TimeWindow: command.TimeWindow{StartTime: now.Add(-time.Hour).Format(time.RFC3339), EndTime: now.Add(time.Hour).Format(time.RFC3339)}}))
 			}},
 			{run: func(ctx context.Context) (any, error) {
-				return anyOf(query.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, Level: "other", TimeWindow: command.TimeWindow{Since: "1h"}}))
+				return anyOf(machinequery.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, Level: "other", TimeWindow: command.TimeWindow{Since: "1h"}}))
 			}},
 		},
 		"NewMachineScriptRepository.ListMachineScripts": one(func(ctx context.Context) (any, error) {
-			return anyOf(query.NewMachineScriptRepository(client).ListMachineScripts(ctx))
+			return anyOf(machinequery.NewMachineScriptRepository(client).ListMachineScripts(ctx))
 		}),
 		"NewMetricsQueryRepository.GetNodeMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.GetNodeMetrics(ctx, nodeName)) }),
 		"NewMetricsQueryRepository.GetNodeMetricsSeries": {
@@ -477,31 +487,45 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 			}},
 		},
 
-		"VerifyMetricsCollected":      does(func(ctx context.Context) { query.VerifyMetricsCollected(ctx, client, true) }),
-		"VerifyOptionalSignals":       does(func(ctx context.Context) { query.VerifyOptionalSignals(ctx, client) }),
-		"VerifyKubeletStatsCollected": does(func(ctx context.Context) { query.VerifyKubeletStatsCollected(ctx, client, objects) }),
-		"VerifyEnumContracts":         does(func(ctx context.Context) { query.VerifyEnumContracts(ctx, client) }),
-		"VerifyNodeHostIDs":           does(func(ctx context.Context) { query.VerifyNodeHostIDs(ctx, client, nodes()) }),
-		"VerifyProbeMetricsCollected": does(func(ctx context.Context) { query.VerifyProbeMetricsCollected(ctx, client) }),
+		"VerifyMetricsCollected":      does(func(ctx context.Context) { checkquery.VerifyMetricsCollected(ctx, client, true) }),
+		"VerifyOptionalSignals":       does(func(ctx context.Context) { checkquery.VerifyOptionalSignals(ctx, client) }),
+		"VerifyKubeletStatsCollected": does(func(ctx context.Context) { checkquery.VerifyKubeletStatsCollected(ctx, client, objects) }),
+		"VerifyEnumContracts":         does(func(ctx context.Context) { checkquery.VerifyEnumContracts(ctx, client) }),
+		"VerifyNodeHostIDs":           does(func(ctx context.Context) { checkquery.VerifyNodeHostIDs(ctx, client, nodes()) }),
+		"VerifyProbeMetricsCollected": does(func(ctx context.Context) { checkquery.VerifyProbeMetricsCollected(ctx, client) }),
+		"NodeNamesByIP":               does(func(ctx context.Context) { _, _ = nodequery.NodeNamesByIP(client, nodes())(ctx) }),
+		"QueryActiveHostIDs":          one(func(ctx context.Context) (any, error) { return anyOf(nodequery.QueryActiveHostIDs(ctx, client)) }),
+		"IngressHistoryOf": does(func(ctx context.Context) {
+			_, _, _ = ingressquery.IngressHistoryOf(client, traefikBackends{})(ctx, "AND TimeUnix >= now() - INTERVAL 3600 SECOND", nil, 60)
+		}),
 		// 这两个自己一直循环：给一个就要到点的时限，跑得完头一轮
 		"RunEnumContractChecks": does(func(ctx context.Context) {
 			ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			defer cancel()
-			query.RunEnumContractChecks(ctx, client, objects, 0, time.Hour)
+			checkquery.RunEnumContractChecks(ctx, client, objects, 0, time.Hour)
 		}),
 		"RunProbeContractChecks": does(func(ctx context.Context) {
 			ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			defer cancel()
-			query.RunProbeContractChecks(ctx, client, time.Hour)
+			checkquery.RunProbeContractChecks(ctx, client, time.Hour)
 		}),
 	}
 }
 
-// exportedWithClient 两个包里对外的、收 ClickHouse 客户端的函数
+// exportedWithClient 查库的各个包里对外的、收 ClickHouse 客户端的函数
 func exportedWithClient(t *testing.T) []string {
 	t.Helper()
+	dirs := []string{".."}
+	if err := filepath.WalkDir("../query", func(path string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() && d.Name() != "querytest" {
+			dirs = append(dirs, path)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	var out []string
-	for _, dir := range []string{"..", "../query"} {
+	for _, dir := range dirs {
 		packages, err := parser.ParseDir(token.NewFileSet(), dir, func(f fs.FileInfo) bool { return !strings.HasSuffix(f.Name(), "_test.go") }, 0)
 		if err != nil {
 			t.Fatal(err)

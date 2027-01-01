@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	chquery "AtlHyper/atlhyper_station/repository/ch/query"
+	checkquery "AtlHyper/atlhyper_station/repository/ch/query/check"
 	"AtlHyper/atlhyper_station/sdk"
 	snapshotsvc "AtlHyper/atlhyper_station/service/snapshot"
 	"AtlHyper/common/logger/loggertest"
@@ -59,8 +59,8 @@ func TestSelfChecks_WaitForStore(t *testing.T) {
 		start := time.Now()
 		client := &lateStore{upAt: start.Add(7 * time.Minute)}
 		ctx, cancel := context.WithCancel(t.Context())
-		conformance := snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(client), nil)
-		a := &Agent{chClient: client, store: chquery.NewStoreGate(client), contractDelay: 5 * time.Minute, conformance: conformance}
+		conformance := snapshotsvc.NewConformanceChecker(checkquery.NewConformanceRepository(client), nil)
+		a := &Agent{chClient: client, store: checkquery.NewStoreGate(client), contractDelay: 5 * time.Minute, conformance: conformance}
 		a.startSelfChecks(ctx)
 		time.Sleep(13 * time.Minute)
 		cancel()

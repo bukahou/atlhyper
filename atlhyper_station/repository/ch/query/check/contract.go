@@ -1,0 +1,257 @@
+// contract.go 实现 ClickHouse 枚举契约自检。
+//
+// 存在理由:
+//
+//	otel_traces 的 SpanKind / StatusCode、otel_logs 的 SeverityText 等字符串取值由
+//	OTel Collector exporter 或应用侧 SDK 决定，不受本项目控制。2026-08 的一次 Collector
+//	升级把 SpanKind 从 protobuf 全名改成短名，导致所有 APM 查询的 WHERE 条件匹配不到
+//	任何行。
+//
+//	这类故障最难缠的地方在于【它不报错】—— SQL 执行成功、返回 0 行、日志无异常，
+//	表现只是"页面上没数据"，很容易被误判成"还没有流量"。该故障因此潜伏了 27 天。
+//
+// 本自检把静默失败变成一条 ERROR 日志。除启动时检查一次外还周期性重跑：
+// 被观测应用是之后才开始上报的（如 shop 后来才接入日志），启动时表为空查不到，
+// 周期检查保证数据到达后 interval 内能发现漂移。
+package check
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_station/model"
+	"AtlHyper/atlhyper_station/repository"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
+	"AtlHyper/atlhyper_station/sdk"
+	"AtlHyper/common/logger"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
+)
+
+// enumContract 描述一张表的一列及其预期取值。
+type enumContract struct {
+	table    string
+	column   string
+	expected []string
+	// filter 是可选的额外 WHERE 条件（不含 WHERE 关键字）。
+	//
+	// 大表必须带：otel_metrics_sum 有千万行级数据，裸 SELECT DISTINCT 会全表扫描
+	// 直至超时（实测 i/o timeout）。用指标名 + 时间窗口把扫描范围收敛到最近数据，
+	// 既避免超时，也让检查更精确（只看目标指标的取值）。
+	filter string
+}
+
+// enumContracts 是全部受检契约。新增信号源时在此登记。
+var enumContracts = []enumContract{
+	{table: "otel_traces", column: "SpanKind", expected: apm.ExpectedSpanKinds},
+	{table: "otel_traces", column: "StatusCode", expected: apm.ExpectedStatusCodes},
+	{table: "otel_logs", column: "SeverityText", expected: logmodel.ExpectedSeverityTexts},
+	// Ingress SLO 契约: status_class 由 Collector 从各 ingress 实现归一化而来
+	// (Envoy 的 envoy_response_code_class / Traefik 的 code 首字符 / ...)。
+	// 实现换代时若 transform 规则遗漏, 这里会第一时间报出来。
+	{
+		table:    "otel_metrics_sum",
+		column:   "Attributes['status_class']",
+		expected: expectedStatusClasses,
+		filter:   "MetricName = 'ingress_request_total' AND TimeUnix > now() - INTERVAL 15 MINUTE",
+	},
+}
+
+// expectedStatusClasses 是 ingress_request_total 的 status_class 取值域。
+var expectedStatusClasses = []string{"1", "2", "3", "4", "5"}
+
+// RunEnumContractChecks 隔 delay 执行第一次契约自检（0 = 马上），之后每 interval 重跑一次，直到 ctx 结束。
+// 存储就绪之后以 goroutine 调用；不阻塞、不返回错误 —— 可观测性缺失属于降级，
+// 不该让 Agent 起不来。objects 里没给的，靠它的那几项跳过。
+//
+// delay 给采集节点的部件比本程序晚起来的部署用：一启动就查，会把「还没送到」报成「没有采」。
+func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, objects ContractObjects, delay, interval time.Duration) {
+	if client == nil {
+		return
+	}
+	select {
+	case <-ctx.Done():
+		return
+	case <-time.After(delay):
+	}
+	verifyContracts(ctx, client, objects)
+
+	if interval <= 0 {
+		return
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			verifyContracts(ctx, client, objects)
+		}
+	}
+}
+
+// ContractObjects 自检时拿来对照的：K8s 对象，与装了什么
+type ContractObjects struct {
+	Nodes   repository.NodeRepository
+	Pods    repository.PodRepository
+	Volumes repository.PersistentVolumeRepository
+	// NodeAgentsSince 从什么时候起等各台节点上的 Agent 送节点指标来；没有装 Agent 时为零值
+	NodeAgentsSince time.Time
+}
+
+// verifyContracts 全部自检各做一次
+func verifyContracts(ctx context.Context, client sdk.ClickHouseClient, objects ContractObjects) {
+	VerifyEnumContracts(ctx, client)
+	VerifyMetricsCollected(ctx, client, metrics.NodeMetricsDue(objects.NodeAgentsSince, time.Now()))
+	VerifyKubeletStatsCollected(ctx, client, objects)
+	VerifyNodeHostIDs(ctx, client, objects.Nodes)
+	VerifyOptionalSignals(ctx, client)
+}
+
+// VerifyEnumContracts 检查每个契约列实际出现的取值是否都在预期集合内。
+//
+// 表/列为空时跳过（没有数据不代表契约错误，可能只是还没有服务上报）。
+func VerifyEnumContracts(ctx context.Context, client sdk.ClickHouseClient) {
+	for _, c := range enumContracts {
+		actual, err := distinctValues(ctx, client, c)
+		if err != nil {
+			logger.Warn("[契约自检] 查询失败", "table", c.table, "column", c.column, "err", err)
+			continue
+		}
+		if len(actual) == 0 {
+			logger.Info("[契约自检] 跳过：暂无数据", "table", c.table, "column", c.column)
+			continue
+		}
+
+		if unknown := diff(actual, c.expected); len(unknown) > 0 {
+			logger.Error("[契约漂移] ClickHouse 枚举取值与预期不符，相关查询将返回空或计数错误",
+				"table", c.table,
+				"column", c.column,
+				"实际", strings.Join(actual, ","),
+				"预期", strings.Join(c.expected, ","),
+				"未知值", strings.Join(unknown, ","),
+				"处理", "检查 Collector 版本 / 上报方 SDK，并更新 model 对应 enum.go")
+			continue
+		}
+		logger.Info("[契约自检] 通过", "table", c.table, "column", c.column, "实际", strings.Join(actual, ","))
+	}
+}
+
+// distinctValues 取某表某列的去重取值（上限 20 个，防止异常数据撑爆）。
+func distinctValues(ctx context.Context, client sdk.ClickHouseClient, c enumContract) ([]string, error) {
+	skips := sqlpart.NewScanSkips("distinctValues")
+	defer skips.Report()
+	// table / column / filter 均来自本文件内的白名单常量，非外部输入，无注入风险。
+	q := fmt.Sprintf("SELECT DISTINCT %s FROM %s", c.column, c.table)
+	if c.filter != "" {
+		q += " WHERE " + c.filter
+	}
+	q += " LIMIT 20"
+	rows, err := client.Query(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var values []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			skips.Add(err)
+			continue
+		}
+		if v != "" {
+			values = append(values, v)
+		}
+	}
+	return values, rows.Err()
+}
+
+// diff 返回 actual 中不在 expected 里的值。
+func diff(actual, expected []string) []string {
+	set := make(map[string]struct{}, len(expected))
+	for _, e := range expected {
+		set[e] = struct{}{}
+	}
+	var unknown []string
+	for _, a := range actual {
+		if _, ok := set[a]; !ok {
+			unknown = append(unknown, a)
+		}
+	}
+	return unknown
+}
+
+// ──────────────────────────────────────────────────────────────
+// 节点标识契约：K8s 节点能否对上 ClickHouse 的主机标识
+// ──────────────────────────────────────────────────────────────
+
+// hostIDColumn 是节点指标的主机标识列，写法由 Collector 给 node-exporter 打的 instance 标签决定。
+const hostIDColumn = "ResourceAttributes['net.host.name']"
+
+// VerifyNodeHostIDs 核对每个 K8s 节点的名字或 IP 是否出现在近期的主机标识里。
+//
+// 全部对不上说明 Collector 换了标识写法：按节点的查询（历史曲线、单节点详情）会静默返回空，
+// 页面只显示「暂无数据」。部分对不上通常是那几个节点没有 node-exporter 数据。
+func VerifyNodeHostIDs(ctx context.Context, client sdk.ClickHouseClient, nodes repository.NodeRepository) {
+	if client == nil || nodes == nil {
+		return
+	}
+	list, err := nodes.List(ctx, model.ListOptions{})
+	if err != nil {
+		logger.Warn("[契约自检] 节点标识核对：取 K8s 节点失败", "err", err)
+		return
+	}
+	hostIDs, err := nodequery.QueryActiveHostIDs(ctx, client)
+	if err != nil {
+		logger.Warn("[契约自检] 节点标识核对：查询失败", "table", "otel_metrics_gauge", "column", hostIDColumn, "err", err)
+		return
+	}
+	hostIDs = slices.DeleteFunc(hostIDs, func(id string) bool { _, outside := machine.NameOfHost(id); return outside })
+	if len(list) == 0 || len(hostIDs) == 0 {
+		logger.Info("[契约自检] 跳过：暂无数据", "table", "otel_metrics_gauge", "column", hostIDColumn)
+		return
+	}
+
+	unmatched := unmatchedNodes(list, hostIDs)
+	switch {
+	case len(unmatched) == len(list):
+		logger.Error("[契约漂移] K8s 节点与 ClickHouse 主机标识全部对不上，按节点的查询（历史曲线等）将返回空",
+			"table", "otel_metrics_gauge",
+			"column", hostIDColumn,
+			"节点", strings.Join(unmatched, ","),
+			"实际标识", strings.Join(hostIDs, ","),
+			"处理", "检查 Collector 给 node-exporter 打的 instance 标签，标识应为节点名或节点 IP")
+	case len(unmatched) > 0:
+		logger.Warn("[契约自检] 部分节点没有近期的主机指标，这些节点的曲线与卡片为空",
+			"table", "otel_metrics_gauge", "column", hostIDColumn, "节点", strings.Join(unmatched, ","))
+	default:
+		logger.Info("[契约自检] 通过", "table", "otel_metrics_gauge", "column", hostIDColumn, "节点", len(list))
+	}
+}
+
+// unmatchedNodes 返回名字和 IP 都不在主机标识里的节点名（按名字排序）。
+func unmatchedNodes(nodes []cluster.Node, hostIDs []string) []string {
+	var unmatched []string
+	for _, n := range nodes {
+		name := n.GetName()
+		if slices.Contains(hostIDs, name) {
+			continue
+		}
+		if ip := n.Addresses.InternalIP; ip != "" && slices.Contains(hostIDs, ip) {
+			continue
+		}
+		unmatched = append(unmatched, name)
+	}
+	sort.Strings(unmatched)
+	return unmatched
+}

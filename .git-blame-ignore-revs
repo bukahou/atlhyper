@@ -37,3 +37,17 @@ d7cd214087ea34a904c4674857f40dd5ae8e45f3 # 主控的包改名：changes/changes 
 457c3cbe49408f161bced62bfeb83ac286349f73 # 主控的包改名：commands/accountcommand → commands/account（重设密码的命令）
 802a2f88b7cdce7489590b08e0d10ef899d5c717 # 主控的包改名：commands/command → commands/backup（备份与还原的命令）
 91ac0194a32aba568f975f175f0924e36daaf440 # 删掉文件第一行上写着自己路径的注释（492 个文件），路径已经变了
+
+# 站点查 ClickHouse 的包按做的事分成子目录
+464c7dbb99296f16390aa7ed576ca6c22478148d # ch/query 分出 querytest：测试用的替身
+85810f858abf774a881d0dcf2b45a5fc3b18510e # ch/query 分出 sqlpart：各类查询共用的 SQL 零件
+32214b3b0577724563bab6744d80d72074506ae4 # ch/query 分出 node：节点与外面的机器的指标
+1d82b15ac3f0feeb6998328b612ce5ee5d0a1c48 # ch/query 分出 pod：Pod 与容器的用量
+36905476006a5c50e6a2f9794395acc93a66b707 # ch/query 分出 log：日志
+86826ef890db9f743a1b1bf5dd32c84d12f06c8e # ch/query 分出 trace：应用的链路、运行时、大模型调用
+8a0ae3defb01f2550ed00468e2d36f75a00c65a1 # ch/query 分出 ingress：入口的请求数与耗时
+2e56e0f9aef5c43c99e21bad0aabd3d427c8b8ea # ch/query 分出 probe：从外面探测网址
+8fbd0c6333c51da7521291356464d803df4f4f8f # ch/query 分出 middleware：数据库与缓存
+02f48f1180e145d5f418a9e10557c4d9341485ac # ch/query 分出 machine：外面机器上的容器、日志、脚本
+21d88aea6ee43326678edf252a72d5f9283261ef # ch/query 分出 history：按整点小时的统计
+f3688924e2d71b3111c71104f3faf1f9358ac2ee # ch/query 分出 check：数据对不对、新不新、收没收到
