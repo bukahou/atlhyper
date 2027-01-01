@@ -22,10 +22,13 @@ import (
 	"AtlHyper/atlhyper_master/services/genai"
 	"AtlHyper/atlhyper_master/services/profiles"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
+	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
+	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
+	servicesHandler "AtlHyper/atlhyper_master/api/gateway/handler/services"
+	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/externallogin"
@@ -40,7 +43,7 @@ import (
 // Sessions 网页登录的会话（auth/session.Manager 满足）：每个请求核对访问令牌；登录建会话，刷新、退出
 type Sessions interface {
 	middleware.AccessVerifier
-	handler.SessionAPI
+	accountHandler.SessionAPI
 }
 
 // Router 路由管理器
@@ -63,26 +66,26 @@ type Router struct {
 	notifyTester adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
 	planner      actions.Planner
 	autonomy     actions.AutonomySettings
-	writing      handler.WritingLanguageSettings
+	writing      settingsHandler.WritingLanguageSettings
 	conditions   alertcond.Conditions
 	detectors    detectorswitch.Switches
 	profiles     profiles.Profiles
 	capacity     capacity.Capacity
 	errorGroups  errorgroups.ErrorGroups
 	codeChanges  codechanges.CodeChanges
-	codeSources  handler.CodeSources
-	codeLocate   handler.CodeLocate
+	codeSources  codeHandler.CodeSources
+	codeLocate   codeHandler.CodeLocate
 	probes       probes.Probes
-	platform     handler.PlatformHealth // 可选，nil = 集群底层接口 404
-	environment  envcheck.Checker       // 可选，nil = 环境体检接口 404
-	entryPaths   entrypath.EntryPaths   // 可选，nil = 入口路径接口 503
-	machines     handler.MachineOps     // 不在 K8s 里的机器：登记、改、吊销
+	platform     infraHandler.PlatformHealth // 可选，nil = 集群底层接口 404
+	environment  envcheck.Checker            // 可选，nil = 环境体检接口 404
+	entryPaths   entrypath.EntryPaths        // 可选，nil = 入口路径接口 503
+	machines     infraHandler.MachineOps     // 不在 K8s 里的机器：登记、改、吊销
 	postmortems  postmortem.Postmortems
 	incidentFlow incidentflow.Owners
-	newUsuals    handler.NewUsuals
+	newUsuals    aiopsHandler.NewUsuals
 	podMetrics   podmetrics.PodMetrics
 	// conformanceRecheck 接入体检的立刻重查；nil = 接口 404
-	conformanceRecheck handler.ConformanceRechecker
+	conformanceRecheck servicesHandler.ConformanceRechecker
 	agentQueries       *agentquery.Runner
 	auditRetention     time.Duration
 	// ownAITools AtlHyper 自己的 AI 工具清单与不在链路里的记录；零值 = 「AI 应用」页按工具那一栏只有链路里见过的
@@ -116,7 +119,7 @@ func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
 func (r *Router) SetAutonomy(a actions.AutonomySettings) { r.autonomy = a }
 
 // SetWritingLanguage 注入后台调查与复盘的写作语言；nil = 接口返回 404
-func (r *Router) SetWritingLanguage(w handler.WritingLanguageSettings) { r.writing = w }
+func (r *Router) SetWritingLanguage(w settingsHandler.WritingLanguageSettings) { r.writing = w }
 
 // SetConditions 注入告警条件（A5）；nil = 列表为空、写操作 404
 func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }
@@ -134,16 +137,16 @@ func (r *Router) SetCapacity(c capacity.Capacity) { r.capacity = c }
 func (r *Router) SetCodeChanges(c codechanges.CodeChanges) { r.codeChanges = c }
 
 // SetCodeSources 注入代码来源；nil = 接口 404
-func (r *Router) SetCodeSources(c handler.CodeSources) { r.codeSources = c }
+func (r *Router) SetCodeSources(c codeHandler.CodeSources) { r.codeSources = c }
 
 // SetCodeLocate 出错的地方到代码、片段、提交、修改历史
-func (r *Router) SetCodeLocate(c handler.CodeLocate) { r.codeLocate = c }
+func (r *Router) SetCodeLocate(c codeHandler.CodeLocate) { r.codeLocate = c }
 
 // SetErrorGroups 注入错误合并（S4）；nil = 接口 404
 func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
 
 // SetPlatformHealth 注入集群底层的判断；nil = 接口 404
-func (r *Router) SetPlatformHealth(p handler.PlatformHealth) { r.platform = p }
+func (r *Router) SetPlatformHealth(p infraHandler.PlatformHealth) { r.platform = p }
 
 // SetEnvironment 注入环境体检；nil = 接口 404
 func (r *Router) SetEnvironment(c envcheck.Checker) { r.environment = c }
@@ -160,13 +163,13 @@ func (r *Router) SetPrograms(p accountHandler.Programs, visibleTo func(level int
 func (r *Router) SetEntryPaths(p entrypath.EntryPaths) { r.entryPaths = p }
 
 // SetMachines 注入不在 K8s 里的机器的登记
-func (r *Router) SetMachines(m handler.MachineOps) { r.machines = m }
+func (r *Router) SetMachines(m infraHandler.MachineOps) { r.machines = m }
 
 // SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
 
 // SetNewUsuals 注入「就当新的平时」（可选；没有时 404）
-func (r *Router) SetNewUsuals(n handler.NewUsuals) { r.newUsuals = n }
+func (r *Router) SetNewUsuals(n aiopsHandler.NewUsuals) { r.newUsuals = n }
 
 // SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
 func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
@@ -178,7 +181,9 @@ func (r *Router) SetPodMetrics(p podmetrics.PodMetrics) { r.podMetrics = p }
 func (r *Router) SetAgentQueries(q *agentquery.Runner) { r.agentQueries = q }
 
 // SetConformanceRecheck 注入接入体检的立刻重查；nil = 接口 404
-func (r *Router) SetConformanceRecheck(c handler.ConformanceRechecker) { r.conformanceRecheck = c }
+func (r *Router) SetConformanceRecheck(c servicesHandler.ConformanceRechecker) {
+	r.conformanceRecheck = c
+}
 
 // NewRouter 创建路由管理器
 func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client, sessions Sessions) *Router {

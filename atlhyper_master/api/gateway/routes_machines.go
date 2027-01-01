@@ -1,7 +1,7 @@
 package gateway
 
 import (
-	"AtlHyper/atlhyper_master/api/gateway/handler"
+	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
 	observeHandler "AtlHyper/atlhyper_master/api/gateway/handler/observe"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -9,7 +9,7 @@ import (
 // registerMachineRoutes 不在 K8s 里的机器。看的权限与节点的指标同一档；登记、改、换令牌、吊销要管理员。
 // 机器自己来送数据、要配置的那几处不在这里，见 machine_door.go
 func (r *Router) registerMachineRoutes(nodeMetricsH *observeHandler.NodeMetricsHandler) {
-	h := handler.NewMachinesHandler(r.service, r.machines)
+	h := infraHandler.NewMachinesHandler(r.service, r.machines)
 	r.route(mGet, pMetricsRead, "/api/v2/machines", h.List)
 	r.route(mGet, pMetricsRead, "/api/v2/machines/{id}", h.Get)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/machines/{id}/history", nodeMetricsH.MachineHistory)

@@ -10,7 +10,6 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/auth/localaccounts"
 	"AtlHyper/atlhyper_master/store/database"
@@ -55,8 +54,8 @@ func TestChangePassword_CookiesAndAnswer(t *testing.T) {
 		cleared, device := false, ""
 		for _, cookie := range rec.Result().Cookies() {
 			switch cookie.Name {
-			case handler.SessionCookieName:
-				cleared = cookie.Value == "" && cookie.MaxAge < 0 && cookie.Path == handler.SessionCookiePath
+			case SessionCookieName:
+				cleared = cookie.Value == "" && cookie.MaxAge < 0 && cookie.Path == SessionCookiePath
 			case DeviceCookieName:
 				device = cookie.Value
 			}

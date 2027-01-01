@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 )
@@ -74,9 +73,9 @@ func (w *webTab) send(method, path, body string) answer {
 	if w.device != "" {
 		req.AddCookie(&http.Cookie{Name: account.DeviceCookieName, Value: w.device})
 	}
-	if strings.HasPrefix(path, handler.SessionCookiePath) {
-		req.Header.Set(handler.SessionRequestHeader, handler.SessionRequestHeaderValue)
-		req.AddCookie(&http.Cookie{Name: handler.SessionCookieName, Value: w.refresh})
+	if strings.HasPrefix(path, account.SessionCookiePath) {
+		req.Header.Set(account.SessionRequestHeader, account.SessionRequestHeaderValue)
+		req.AddCookie(&http.Cookie{Name: account.SessionCookieName, Value: w.refresh})
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -86,7 +85,7 @@ func (w *webTab) send(method, path, body string) answer {
 	raw, _ := io.ReadAll(resp.Body)
 	for _, c := range resp.Cookies() {
 		switch c.Name {
-		case handler.SessionCookieName:
+		case account.SessionCookieName:
 			w.refresh = c.Value
 		case account.DeviceCookieName:
 			if !c.HttpOnly || !c.Secure || c.Path != "/" || c.SameSite != http.SameSiteLaxMode || c.MaxAge < 86400 {
@@ -95,7 +94,7 @@ func (w *webTab) send(method, path, body string) answer {
 			w.device = c.Value
 		}
 	}
-	var session handler.SessionResponse
+	var session account.SessionResponse
 	if json.Unmarshal(raw, &session) == nil && session.Data.AccessToken != "" {
 		w.access = session.Data.AccessToken
 	}
@@ -110,7 +109,7 @@ func (w *webTab) login(username, password string) answer {
 
 // me 这个浏览器现在是谁（访客为空串）
 func (w *webTab) me() string {
-	var body struct{ Data handler.AuthMeResponse }
+	var body struct{ Data account.AuthMeResponse }
 	w.send(http.MethodGet, "/api/v2/auth/me", "").into(&body)
 	if body.Data.User == nil {
 		return ""

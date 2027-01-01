@@ -18,7 +18,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
 
 	"AtlHyper/atlhyper_master/api/gateway"
-	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/api/query"
 	settingsquery "AtlHyper/atlhyper_master/api/query/settings"
@@ -259,7 +259,7 @@ func (b *browser) finish(callback string) landing {
 	}
 	l := landing{Values: fragment}
 	for _, c := range resp.Cookies() {
-		if c.Name == handler.SessionCookieName {
+		if c.Name == account.SessionCookieName {
 			l.refresh = c.Value
 		}
 	}
@@ -289,24 +289,24 @@ func (r *externalLoginRig) named(name string) int64 {
 }
 
 // me 页面到回调页之后做的：用 Cookie 里的刷新令牌换访问令牌，再问自己是谁、能做什么
-func (r *externalLoginRig) me(l landing) (access string, me handler.AuthMeResponse) {
+func (r *externalLoginRig) me(l landing) (access string, me account.AuthMeResponse) {
 	r.t.Helper()
 	if l.Get("ok") != "1" || l.refresh == "" {
 		r.t.Fatalf("没登录上：%v", l.Values)
 	}
 	req, _ := http.NewRequest(http.MethodPost, r.base+"/api/v2/auth/session/refresh", nil)
-	req.Header.Set(handler.SessionRequestHeader, handler.SessionRequestHeaderValue)
-	req.AddCookie(&http.Cookie{Name: handler.SessionCookieName, Value: l.refresh})
+	req.Header.Set(account.SessionRequestHeader, account.SessionRequestHeaderValue)
+	req.AddCookie(&http.Cookie{Name: account.SessionCookieName, Value: l.refresh})
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		r.t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	var renewed handler.SessionResponse
+	var renewed account.SessionResponse
 	if err := json.NewDecoder(resp.Body).Decode(&renewed); err != nil || resp.StatusCode != http.StatusOK {
 		r.t.Fatalf("换访问令牌：%d %v", resp.StatusCode, err)
 	}
-	var body struct{ Data handler.AuthMeResponse }
+	var body struct{ Data account.AuthMeResponse }
 	r.getJSON("/api/v2/auth/me", renewed.Data.AccessToken, &body)
 	return renewed.Data.AccessToken, body.Data
 }

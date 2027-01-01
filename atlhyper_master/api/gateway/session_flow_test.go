@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/gateway/handler"
+	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/api/query"
 	"AtlHyper/atlhyper_master/api/service"
@@ -75,12 +76,12 @@ func (f *sessionFlow) login() (access, refresh string) {
 
 func (f *sessionFlow) session(rec *httptest.ResponseRecorder) (access, refresh string) {
 	f.t.Helper()
-	var body handler.SessionResponse
+	var body accountHandler.SessionResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Data.AccessToken == "" {
 		f.t.Fatalf("响应里没有访问令牌：%s", rec.Body)
 	}
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == handler.SessionCookieName {
+		if c.Name == accountHandler.SessionCookieName {
 			refresh = c.Value
 		}
 	}
@@ -92,8 +93,8 @@ func (f *sessionFlow) session(rec *httptest.ResponseRecorder) (access, refresh s
 
 func (f *sessionFlow) post(path, refresh string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPost, path, nil)
-	req.Header.Set(handler.SessionRequestHeader, handler.SessionRequestHeaderValue)
-	req.AddCookie(&http.Cookie{Name: handler.SessionCookieName, Value: refresh})
+	req.Header.Set(accountHandler.SessionRequestHeader, accountHandler.SessionRequestHeaderValue)
+	req.AddCookie(&http.Cookie{Name: accountHandler.SessionCookieName, Value: refresh})
 	return f.do(req)
 }
 
@@ -195,7 +196,7 @@ func TestSessionFlow_ReuseRevokesAndAudits(t *testing.T) {
 func TestSessionFlow_LogoutAuditsOnlyEndedSession(t *testing.T) {
 	f := newSessionFlow(t)
 	noCookie := httptest.NewRequest(http.MethodPost, "/api/v2/auth/session/logout", nil)
-	noCookie.Header.Set(handler.SessionRequestHeader, handler.SessionRequestHeaderValue)
+	noCookie.Header.Set(accountHandler.SessionRequestHeader, accountHandler.SessionRequestHeaderValue)
 	for name, rec := range map[string]*httptest.ResponseRecorder{
 		"不带 Cookie":  f.do(noCookie),
 		"Cookie 认不出": f.post("/api/v2/auth/session/logout", "atlr_placeholder-not-a-session"),
@@ -257,7 +258,7 @@ func TestGateway_NoCrossOriginAccess(t *testing.T) {
 		req := httptest.NewRequest(method, path, nil)
 		req.Header.Set("Origin", "https://other.example.com")
 		req.Header.Set("Access-Control-Request-Method", http.MethodPost)
-		req.Header.Set("Access-Control-Request-Headers", strings.ToLower(handler.SessionRequestHeader))
+		req.Header.Set("Access-Control-Request-Headers", strings.ToLower(accountHandler.SessionRequestHeader))
 		return f.do(req)
 	}
 	me := fromElsewhere(http.MethodGet, "/api/v2/auth/me")

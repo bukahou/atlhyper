@@ -5,6 +5,7 @@
 //	slo_domains.go   — DomainsV2 / DomainDetail / DomainHistory（组装在 api/query/sloview）
 //	slo_targets.go   — UpdateTarget（目标写入与校验）
 //	slo_latency.go   — LatencyDistribution
+//	probes.go        — 从外面打开的曲线与探测配置
 package slo
 
 import (

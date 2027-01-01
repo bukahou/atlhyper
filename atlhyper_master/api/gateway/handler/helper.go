@@ -1,4 +1,5 @@
-// Handler 公共辅助函数
+// Package handler 各子目录的处理函数共用的零件：写响应与出错原因、取参数与时间窗、看权限与记「谁」。
+// 处理函数在子目录里，一个领域一个；子目录引用这里，这里不引用子目录。
 package handler
 
 import (
@@ -32,11 +33,6 @@ func WriteError(w http.ResponseWriter, status int, message string) {
 func WriteInternalError(w http.ResponseWriter, message string, err error) {
 	handlerLog.Error(message, "err", err)
 	WriteViewError(w, http.StatusInternalServerError, CodeInternal, message)
-}
-
-// writeJSON 包内便捷别名
-func writeJSON(w http.ResponseWriter, status int, data interface{}) {
-	WriteJSON(w, status, data)
 }
 
 // writeError 包内便捷别名

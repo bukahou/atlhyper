@@ -13,7 +13,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
 	"github.com/bukahou/akasha/pkg/idp/federation"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	"AtlHyper/atlhyper_master/auth/externallogin"
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
@@ -269,7 +269,7 @@ func TestExternalLogin_ConfirmAgainAfterSomeDays(t *testing.T) {
 	refresh(r.ops).want("密码登录的", 200, "")
 
 	alice := people["corp"]
-	var ended handler.SessionEndedFailure
+	var ended account.SessionEndedFailure
 	refused := refresh(alice.tab).want("到了天数", 401, "session_expired").into(&ended)
 	if ended.SignInAgain == nil || ended.SignInAgain.Provider != "corp" {
 		t.Errorf("要去哪一家没说清：%s", refused.raw)

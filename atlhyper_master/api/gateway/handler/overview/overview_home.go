@@ -1,0 +1,63 @@
+package overview
+
+import (
+	"net/http"
+
+	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/service"
+)
+
+// OverviewHomeHandler 总览上的「应用」「机器」两张表
+type OverviewHomeHandler struct {
+	svc service.QueryHome
+}
+
+// NewOverviewHomeHandler 创建 OverviewHomeHandler
+func NewOverviewHomeHandler(svc service.QueryHome) *OverviewHomeHandler {
+	return &OverviewHomeHandler{svc: svc}
+}
+
+// Apps GET /api/v2/overview/apps?cluster_id=
+func (h *OverviewHomeHandler) Apps(w http.ResponseWriter, r *http.Request) {
+	clusterID, ok := handler.RequireClusterID(w, r)
+	if !ok {
+		return
+	}
+	out, err := h.svc.GetHomeApps(r.Context(), clusterID)
+	switch {
+	case err != nil:
+		handler.WriteServicesError(w, err, "读各应用现在怎样失败")
+	case out == nil:
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "这个集群还没有数据")
+	default:
+		handler.WriteJSON(w, http.StatusOK, out)
+	}
+}
+
+// MachineRows GET /api/v2/observe/machines?cluster_id=
+func (h *OverviewHomeHandler) MachineRows(w http.ResponseWriter, r *http.Request) {
+	clusterID, ok := handler.RequireClusterID(w, r)
+	if !ok {
+		return
+	}
+	out, err := h.svc.ListMachineRows(r.Context(), clusterID)
+	if err != nil {
+		handler.WriteServicesError(w, err, "读各机器现在怎样失败")
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, out)
+}
+
+// Machines GET /api/v2/overview/machines?cluster_id=
+func (h *OverviewHomeHandler) Machines(w http.ResponseWriter, r *http.Request) {
+	clusterID, ok := handler.RequireClusterID(w, r)
+	if !ok {
+		return
+	}
+	out, err := h.svc.GetHomeMachines(r.Context(), clusterID)
+	if err != nil {
+		handler.WriteServicesError(w, err, "读各机器现在怎样失败")
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, out)
+}

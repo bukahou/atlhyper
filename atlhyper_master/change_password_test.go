@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 )
@@ -25,7 +24,7 @@ func TestChangePassword_SignsOutEverywhere(t *testing.T) {
 	if strings.Contains(changed.raw, "accessToken") || !strings.Contains(changed.raw, `"sessionsKept":false`) || !strings.Contains(changed.raw, `"programsKept":false`) {
 		t.Errorf("不给新的登录，写明都退干净了：%s", changed.raw)
 	}
-	if set := changed.header.Values("Set-Cookie"); here.refresh != "" || !strings.Contains(strings.Join(set, "\n"), handler.SessionCookieName+"=; Path="+handler.SessionCookiePath+"; Max-Age=0") {
+	if set := changed.header.Values("Set-Cookie"); here.refresh != "" || !strings.Contains(strings.Join(set, "\n"), account.SessionCookieName+"=; Path="+account.SessionCookiePath+"; Max-Age=0") {
 		t.Errorf("这个浏览器的登录 Cookie 要清掉：%v", set)
 	}
 	for name, tab := range map[string]*webTab{"改的这台": &copied, "另一个浏览器": there} {

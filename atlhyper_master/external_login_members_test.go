@@ -12,7 +12,7 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
@@ -58,7 +58,7 @@ func (r *externalLoginRig) wantRefused(what string, l landing, reason string, mo
 		ok = ok && l.Get(more[i]) == more[i+1]
 	}
 	if !ok {
-		r.t.Errorf("%s：%v（%s = %q），want %s %v", what, l.Values, handler.SessionCookieName, l.refresh, reason, more)
+		r.t.Errorf("%s：%v（%s = %q），want %s %v", what, l.Values, account.SessionCookieName, l.refresh, reason, more)
 	}
 }
 

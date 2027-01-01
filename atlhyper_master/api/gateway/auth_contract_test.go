@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master/api/gateway/handler"
+	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/auth/externallogin"
 	"AtlHyper/atlhyper_master/notify/channel"
@@ -58,7 +58,7 @@ func TestAPISpec_PermissionLevelsMatchTable(t *testing.T) {
 // 权限表与登录方式（没启用外部登录时为空列表）的响应与规格一致
 func TestAuthPublicEndpoints_MatchSpec(t *testing.T) {
 	rec := httptest.NewRecorder()
-	handler.GetPermissionTable(rec, httptest.NewRequest(http.MethodGet, "/api/v2/auth/permissions", nil))
+	accountHandler.GetPermissionTable(rec, httptest.NewRequest(http.MethodGet, "/api/v2/auth/permissions", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d", rec.Code)
 	}

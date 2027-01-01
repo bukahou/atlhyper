@@ -1,15 +1,34 @@
 package gateway
 
 import (
-	"AtlHyper/atlhyper_master/api/gateway/handler"
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
+	"AtlHyper/atlhyper_master/auth/externallogin"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
+// registerSignInRoutes 我是谁、权限表、登录（本地账号与外部登录）、本人的账号、成员管理
+func (r *Router) registerSignInRoutes() {
+	userH := adminHandler.NewUserHandler(r.service, r.service)
+	sessionH := accountHandler.NewSessionHandler(r.sessions)
+	authMeH := accountHandler.NewAuthMeHandler(r.service, r.localAccounts)
+	r.open(mGet, "/api/v2/auth/me", authMeH.Get)
+	r.open(mGet, "/api/v2/auth/permissions", accountHandler.GetPermissionTable)
+	r.registerAccountRoutes(sessionH)
+	// 外部登录：providers 恒注册（未启用时返回空列表，登录页据此不显示按钮）。
+	// 按模块条件注册的组（这里、AI 对话、GitHub）在 FullRouteTable 与测试路由器里都要打开，否则规格与权限守卫看不到
+	r.open(mGet, "/api/v2/auth/providers", r.externalLogin.Providers)
+	if r.externalLogin != nil {
+		r.open(mGet, externallogin.Mount+"/federation/{provider}/start", loginLimited(r.externalLogin.Begin))
+		r.openAudited(mGet, externallogin.Mount+"/federation/{provider}/callback", "login", "user", r.externalLogin.Finish)
+		r.open(mGet, externallogin.RefusedAccountPath, r.externalLogin.RefusedAccount)
+	}
+	r.registerMemberRoutes(userH)
+}
+
 // registerAccountRoutes 登录、设密码、续期与退出，与本人自己的账号
-func (r *Router) registerAccountRoutes(sessionH *handler.SessionHandler) {
+func (r *Router) registerAccountRoutes(sessionH *accountHandler.SessionHandler) {
 	accountH := accountHandler.NewAccountHandler(r.localAccounts, config.GlobalConfig.Server.ClientIPHeader)
 	r.open(mGet, "/api/v2/auth/account-rules", accountH.GetRules)
 	r.openCredentials(mPost, "/api/v2/user/login", "login", "user", accountH.Login)               // 成功、失败、锁住都记

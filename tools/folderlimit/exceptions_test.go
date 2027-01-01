@@ -20,7 +20,6 @@ var crowded = map[string]string{
 	"atlhyper_master/resolve/actions":        "一个方案从提出到收尾，都挂在同一个状态推进上",
 
 	// 几件事混在一起的
-	"atlhyper_master/api/gateway/handler":       "待拆：事件、方案、代码、机器的接口混着",
 	"atlhyper_master/investigate/investigation": "待拆：跑调查的、给模型写材料的、各种不查的判断混着",
 }
 

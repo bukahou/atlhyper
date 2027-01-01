@@ -29,10 +29,13 @@ import (
 	"AtlHyper/atlhyper_master/services/genai"
 	"AtlHyper/atlhyper_master/services/profiles"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
+	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
+	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
+	servicesHandler "AtlHyper/atlhyper_master/api/gateway/handler/services"
+	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/api/webui"
 	"AtlHyper/atlhyper_master/auth/externallogin"
@@ -62,17 +65,17 @@ type Server struct {
 	notifyTester       adminHandler.NotifyTester
 	planner            actions.Planner
 	autonomy           actions.AutonomySettings
-	writing            handler.WritingLanguageSettings
+	writing            settingsHandler.WritingLanguageSettings
 	conditions         alertcond.Conditions
 	detectors          detectorswitch.Switches
 	profiles           profiles.Profiles
 	capacity           capacity.Capacity
 	errorGroups        errorgroups.ErrorGroups
 	codeChanges        codechanges.CodeChanges
-	codeSources        handler.CodeSources
-	codeLocate         handler.CodeLocate
+	codeSources        codeHandler.CodeSources
+	codeLocate         codeHandler.CodeLocate
 	probes             probes.Probes
-	platform           handler.PlatformHealth
+	platform           infraHandler.PlatformHealth
 	environment        envcheck.Checker
 	mcp                MCPEntry
 	machines           Machines
@@ -80,9 +83,9 @@ type Server struct {
 	entryPaths         entrypath.EntryPaths
 	postmortems        postmortem.Postmortems
 	incidentFlow       incidentflow.Owners
-	newUsuals          handler.NewUsuals
+	newUsuals          aiopsHandler.NewUsuals
 	podMetrics         podmetrics.PodMetrics
-	conformanceRecheck handler.ConformanceRechecker
+	conformanceRecheck servicesHandler.ConformanceRechecker
 	agentQueries       *agentquery.Runner
 	auditRetention     time.Duration
 	// conversationRetention AI 对话多久没再提问就删
@@ -101,7 +104,7 @@ type MCPEntry interface {
 
 // Machines 不在 K8s 里的机器（machines.Service 满足）：设置页的登记，与机器自己来的那一侧
 type Machines interface {
-	handler.MachineOps
+	infraHandler.MachineOps
 	machines.Intake
 }
 
@@ -120,18 +123,18 @@ type Config struct {
 	Planner        actions.Planner              // 可选，nil 表示方案功能没有接上
 	Autonomy       actions.AutonomySettings     // 可选，nil 表示档位设置没有接上
 	// WritingLanguage 后台调查与复盘的写作语言；nil 表示没有接上
-	WritingLanguage handler.WritingLanguageSettings
-	Conditions      alertcond.Conditions    // 可选，nil 表示告警条件没有接上
-	Detectors       detectorswitch.Switches // 可选，nil 表示自带检测的开关没有接上
-	Profiles        profiles.Profiles       // 可选，nil 表示按需剖析没有接上
-	Capacity        capacity.Capacity       // 可选，nil 表示容量没有接上
-	ErrorGroups     errorgroups.ErrorGroups // 可选，nil 表示错误合并没有接上
-	CodeChanges     codechanges.CodeChanges // 可选，nil 表示代码改动没有接上
-	CodeSources     handler.CodeSources     // 可选，nil 表示代码来源没有接上
-	CodeLocate      handler.CodeLocate      // 可选，nil 表示定位到代码没有接上
-	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
-	PlatformHealth  handler.PlatformHealth  // 可选，nil 表示集群底层的检查没有接上
-	Environment     envcheck.Checker        // 可选，nil 表示环境体检没有接上
+	WritingLanguage settingsHandler.WritingLanguageSettings
+	Conditions      alertcond.Conditions        // 可选，nil 表示告警条件没有接上
+	Detectors       detectorswitch.Switches     // 可选，nil 表示自带检测的开关没有接上
+	Profiles        profiles.Profiles           // 可选，nil 表示按需剖析没有接上
+	Capacity        capacity.Capacity           // 可选，nil 表示容量没有接上
+	ErrorGroups     errorgroups.ErrorGroups     // 可选，nil 表示错误合并没有接上
+	CodeChanges     codechanges.CodeChanges     // 可选，nil 表示代码改动没有接上
+	CodeSources     codeHandler.CodeSources     // 可选，nil 表示代码来源没有接上
+	CodeLocate      codeHandler.CodeLocate      // 可选，nil 表示定位到代码没有接上
+	Probes          probes.Probes               // 可选，nil 表示外部探测没有接上
+	PlatformHealth  infraHandler.PlatformHealth // 可选，nil 表示集群底层的检查没有接上
+	Environment     envcheck.Checker            // 可选，nil 表示环境体检没有接上
 	// MCP MCP 入口，与网页同一个端口；nil 表示没有打开
 	MCP MCPEntry
 	// Machines 不在 K8s 里的机器：安装脚本与收它们送来的，与网页同一个端口（必填）
@@ -140,13 +143,13 @@ type Config struct {
 	Programs     accountHandler.Programs
 	EntryPaths   entrypath.EntryPaths   // 可选，nil 表示入口路径没有接上
 	Postmortems  postmortem.Postmortems // 可选，nil 表示复盘没有接上
-	NewUsuals    handler.NewUsuals      // 可选，nil 表示「就当新的平时」没有接上
+	NewUsuals    aiopsHandler.NewUsuals // 可选，nil 表示「就当新的平时」没有接上
 	IncidentFlow incidentflow.Owners    // 可选，nil 表示事件处理流程没有接上
 	PodMetrics   podmetrics.PodMetrics  // 可选，nil 表示 Pod 的资源曲线没有接上
 	// AgentQueries 全 Master 共用的查询执行器（相同的查询只查一次）；nil = 可观测各页自己用一个
 	AgentQueries *agentquery.Runner
 	// ConformanceRecheck 可选，nil 表示接入体检的立刻重查没有接上
-	ConformanceRecheck handler.ConformanceRechecker
+	ConformanceRecheck servicesHandler.ConformanceRechecker
 	AuditRetention     time.Duration // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
 	// ConversationRetention AI 对话多久没再提问就删（提问页照着说；<= 0 表示不清理）
 	ConversationRetention time.Duration
