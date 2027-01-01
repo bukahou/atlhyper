@@ -83,7 +83,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/service/sync"
 	"AtlHyper/atlhyper_master_v2/serviceidentity"
 	"AtlHyper/atlhyper_master_v2/serviceworkload"
-	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/atlhyper_master_v2/telemetry"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/common/logger"
@@ -222,7 +221,7 @@ func NewMaster() (*Master, error) {
 	log.Info("事件持久化服务初始化完成")
 
 	// 4.1 初始化 SLO 路由映射更新器（仅保留路由映射写入，时序数据已迁移至 OTelSnapshot + ClickHouse）
-	sloRouteUpdater := slo.NewRouteUpdater(db.SLO)
+	sloRouteUpdater := sync.NewRouteUpdater(db.SLO)
 	log.Info("SLO 路由映射更新器初始化完成")
 
 	// 4.2 自带检测的开关（和平时比、容器出问题、Agent 失联）

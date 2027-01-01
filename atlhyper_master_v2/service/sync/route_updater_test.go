@@ -1,4 +1,4 @@
-package slo
+package sync
 
 import (
 	"context"

@@ -1,10 +1,8 @@
-// Package slo SLO 路由映射更新器
-//
-// route_updater.go - 从 ClusterSnapshot 的路由（HTTPRoute 与 Ingress 合并）与 Ingress 资源自动构建路由映射
+// route_updater.go - SLO 路由映射更新器：从 ClusterSnapshot 的路由（HTTPRoute 与 Ingress 合并）与 Ingress 资源自动构建路由映射
 //
 // 一个域名背后的每个后端一条（Ingress 再按路径分），写入 slo_route_mapping 表，
 // 供 DomainsV2 API 按真实域名分组、按域名合并后端的读数。
-package slo
+package sync
 
 import (
 	"context"

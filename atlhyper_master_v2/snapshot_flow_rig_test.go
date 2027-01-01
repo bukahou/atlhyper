@@ -1,7 +1,6 @@
 package atlhyper_master_v2
 
 import (
-	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"bytes"
 	"cmp"
 	"context"
@@ -27,6 +26,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/changes"
+	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
@@ -49,7 +49,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/service/query"
 	eventsync "AtlHyper/atlhyper_master_v2/service/sync"
 	"AtlHyper/atlhyper_master_v2/serviceworkload"
-	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/command"
@@ -189,7 +188,7 @@ func (r *flowRig) assemble() {
 	m.store = datahub.NewStore(datahub.Config{HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	m.bus = mq.NewCommandBus()
 	m.events = eventsync.NewEventPersistService(m.store, db.Event, eventsync.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
-	routes := slo.NewRouteUpdater(db.SLO)
+	routes := eventsync.NewRouteUpdater(db.SLO)
 	recorder := changes.NewChangeRecorder(m.store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
 	journal, err := openRecurrenceJournal(r.dbPath)
 	r.must(err)
