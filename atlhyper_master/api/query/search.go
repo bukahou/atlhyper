@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"AtlHyper/atlhyper_master/api/convert"
+	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -131,7 +132,7 @@ func searchSnapshot(snap *cluster.ClusterSnapshot, add func(string, model.Search
 			service(s.Namespace, s.Name)
 		}
 	}
-	for _, s := range untracedServices(snap) {
+	for _, s := range servicesquery.UntracedServices(snap) {
 		service(s.Summary.Namespace, s.Summary.Name)
 	}
 	replaced := cluster.FindReplacedPods(snap)

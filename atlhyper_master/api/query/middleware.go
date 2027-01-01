@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/api/insight"
+	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/middleware/middlewareaccess"
 	"AtlHyper/atlhyper_master/middleware/middlewarehealth"
@@ -58,7 +59,7 @@ func (q *MiddlewareQuery) ListMiddleware(ctx context.Context, clusterID string) 
 		one.Main = middlewarehealth.MainGauge(one.Gauges)
 		one.Access = middlewareaccess.Of(&report.Systems[i], report)
 		out.Systems[i] = one
-		if troubleRank(out.Systems[i].Status.Tone) < troubleRank(model.ToneOK) {
+		if servicesquery.TroubleRank(out.Systems[i].Status.Tone) < servicesquery.TroubleRank(model.ToneOK) {
 			out.Troubled++
 		}
 	}
@@ -80,7 +81,7 @@ func (q *MiddlewareQuery) ListMiddleware(ctx context.Context, clusterID string) 
 // middlewareRank 有事的在前，没有数的在最后
 func middlewareRank(tone model.Tone) int {
 	if tone == model.ToneUnknown {
-		return troubleRank(model.ToneOK) + 1
+		return servicesquery.TroubleRank(model.ToneOK) + 1
 	}
-	return troubleRank(tone)
+	return servicesquery.TroubleRank(tone)
 }

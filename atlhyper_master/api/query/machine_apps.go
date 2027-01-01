@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
@@ -50,7 +51,7 @@ func machineApps(m machines.Machine, snap *cluster.ClusterSnapshot, drops []mach
 			}
 		}
 		if a := rows[s.ServiceRef]; a != nil {
-			one.Traced, one.RPS, one.ErrorPct, one.P95Ms = true, a.RPS, round2((1-a.SuccessRate)*100), a.P95Ms
+			one.Traced, one.RPS, one.ErrorPct, one.P95Ms = true, a.RPS, servicesquery.Round2((1-a.SuccessRate)*100), a.P95Ms
 		}
 		out.Services = append(out.Services, one)
 	}

@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 
+	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -27,7 +28,7 @@ func (q *HomeQuery) GetHomeApps(ctx context.Context, clusterID string) (*model.H
 	if err != nil || m == nil {
 		return nil, err
 	}
-	out := &model.HomeApps{Window: m.Window, Apps: homeApps(m)}
+	out := &model.HomeApps{Window: m.Window, Apps: servicesquery.HomeApps(m)}
 	for _, a := range out.Apps {
 		out.Fine += len(a.Services) - a.Troubled - a.Unknown
 	}

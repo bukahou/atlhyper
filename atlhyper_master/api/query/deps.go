@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/query/chain"
+	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
@@ -69,7 +70,7 @@ type QueryServiceDeps struct {
 	DeliveryRepo     database.NotifyDeliveryRepository     // 可选（没人认领时通知发出去多久了），nil = 不补
 	PodSeries        chain.PodSeriesReader                 // 可选（故障链 Pod 一环的内存曲线），nil = Pod 一环没有曲线
 	ProbeSeries      chain.ProbeSeriesReader               // 可选（故障链「外部」一行的探测曲线），nil = 外部一行没有曲线
-	ServiceColors    ServiceColorReader                    // 可选（页面上每个服务是第几种颜色），nil = 都是灰的
+	ServiceColors    servicesquery.ServiceColorReader      // 可选（页面上每个服务是第几种颜色），nil = 都是灰的
 	EntryPaths       entrypath.IncidentPaths               // 可选（入口事件路径上组件的变更算有关），nil = 按原来的规则
 	History          chain.HistoryReader                   // 可选（快照盖不住时间轴时的历史曲线），nil = 这些行只写「只有最近 1 小时」
 	ProbeStatus      ProbeStatusReader                     // 可选（Ingress 抽屉的证书），nil = 证书都是「探测里没有」

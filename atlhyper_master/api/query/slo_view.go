@@ -56,7 +56,7 @@ func (q *QueryService) GetSLODomainHistory(ctx context.Context, clusterID, host,
 
 // GetSLODomainErrors 入口的 5xx 按时间的分布：背后的服务有没有链路数据按快照里的对应规则认（serviceresolve.Resolver.TracedService）
 func (q *QueryService) GetSLODomainErrors(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainErrorsResponse, error) {
-	return sloview.ErrorsOverTime(ctx, q, clusterID, host, timeRange, q.traceLookup(clusterID))
+	return sloview.ErrorsOverTime(ctx, q, clusterID, host, timeRange, q.TraceLookup(clusterID))
 }
 
 // GetSLODomainLatency 入口在查看窗口里的延迟、状态码分布与按后端拆开的 5xx

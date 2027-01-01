@@ -2,7 +2,10 @@
 // 放在 service 包里，因为 query 包不能反向引用 service（会成环）
 package service
 
-import "AtlHyper/atlhyper_master/api/query"
+import (
+	"AtlHyper/atlhyper_master/api/query"
+	servicesquery "AtlHyper/atlhyper_master/api/query/services"
+)
 
 var (
 	_ QueryK8s             = (*query.K8sQuery)(nil)
@@ -23,8 +26,8 @@ var (
 	_ QueryServiceAccounts = (*query.ServiceAccountQuery)(nil)
 	_ QueryAbout           = (*query.AboutQuery)(nil)
 	_ QueryChanges         = (*query.ChangeQuery)(nil)
-	_ QueryServices        = (*query.ServicesQuery)(nil)
+	_ QueryServices        = (*servicesquery.ServicesQuery)(nil)
 	_ QuerySearch          = (*query.SearchQuery)(nil)
-	_ QueryConformance     = (*query.ConformanceQuery)(nil)
+	_ QueryConformance     = (*servicesquery.ConformanceQuery)(nil)
 	_ Query                = (*query.QueryService)(nil)
 )

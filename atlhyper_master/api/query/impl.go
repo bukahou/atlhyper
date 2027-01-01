@@ -6,6 +6,7 @@
 package query
 
 import (
+	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/store/database"
@@ -27,9 +28,9 @@ type QueryService struct {
 	*ServiceAccountQuery
 	*AboutQuery
 	*ChangeQuery
-	*ServicesQuery
+	*servicesquery.ServicesQuery
 	*SearchQuery
-	*ConformanceQuery
+	*servicesquery.ConformanceQuery
 	*MachineQuery
 	*HomeQuery
 	*MiddlewareQuery
@@ -96,13 +97,13 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.ResourceDetailQuery = NewResourceDetailQuery(deps.Store, q.ChangeQuery)
 	q.ResourceDetailQuery.probes, q.SLOQuery.probes = deps.ProbeStatus, deps.ProbeList
 	q.ResourceDetailQuery.sloDomains = q.SLOQuery
-	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
-	q.ServicesQuery.sloTargets = q.SLOQuery
-	q.ServicesQuery.releases = q.ChangeQuery
-	q.ServicesQuery.colors, q.ServicesQuery.stored = deps.ServiceColors, deps.LongHistory
+	q.ServicesQuery = servicesquery.NewServicesQuery(deps.Store, deps.AIOpsEngine)
+	q.ServicesQuery.SLOTargets = q.SLOQuery
+	q.ServicesQuery.Releases = q.ChangeQuery
+	q.ServicesQuery.Colors, q.ServicesQuery.Stored = deps.ServiceColors, deps.LongHistory
 	q.HomeQuery = &HomeQuery{graph: q.ServicesQuery, nodes: q.OTelQuery, outside: q.MachineQuery}
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
-	q.ConformanceQuery = NewConformanceQuery(deps.Store)
+	q.ConformanceQuery = servicesquery.NewConformanceQuery(deps.Store)
 	if deps.ErrorGroups != nil {
 		q.SearchQuery.SetErrorSource(deps.ErrorGroups)
 	}

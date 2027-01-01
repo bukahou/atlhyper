@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -67,7 +68,7 @@ func (q *HomeQuery) ListMachineRows(ctx context.Context, clusterID string) (*mod
 	}
 	for i := range out.Rows {
 		out.Rows[i].Tone = rowTone(&out.Rows[i])
-		if troubleRank(out.Rows[i].Tone) < troubleRank(model.ToneOK) {
+		if servicesquery.TroubleRank(out.Rows[i].Tone) < servicesquery.TroubleRank(model.ToneOK) {
 			out.Troubled++
 		}
 	}
@@ -78,9 +79,9 @@ func (q *HomeQuery) ListMachineRows(ctx context.Context, clusterID string) (*mod
 // rowRank 有事的在前；登记了还没装上的排最后
 func rowRank(r *model.MachineRow) int {
 	if r.State == model.MachineWaiting {
-		return troubleRank(model.ToneOK) + 1
+		return servicesquery.TroubleRank(model.ToneOK) + 1
 	}
-	return troubleRank(r.Tone)
+	return servicesquery.TroubleRank(r.Tone)
 }
 
 func nodeRow(n *model.NodeMetricsView, issues []model.HardwareIssue) model.MachineRow {
@@ -176,7 +177,7 @@ func rowTone(r *model.MachineRow) model.Tone {
 	}
 	worst := r.Status.Tone
 	for _, t := range tones {
-		if troubleRank(t) < troubleRank(worst) {
+		if servicesquery.TroubleRank(t) < servicesquery.TroubleRank(worst) {
 			worst = t
 		}
 	}

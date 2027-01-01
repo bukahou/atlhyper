@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/query/querytest"
+	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
@@ -26,7 +27,7 @@ func storeNotReady() *cluster.ClusterSnapshot {
 // 存储还没就绪：服务、依赖图、节点读数是没查到，不是一个都没有（空列表会让页面说「没有服务」，把有链路的说成没接链路）
 func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 	snap := storeNotReady()
-	services := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	services := servicesquery.NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
 	otel := NewOTelQuery(&querytest.SnapStore{Snap: snap}, nil)
 	ctx := context.Background()
 	for name, read := range map[string]func() error{
