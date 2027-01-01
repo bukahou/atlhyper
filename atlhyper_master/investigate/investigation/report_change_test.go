@@ -7,12 +7,13 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/command"
 )
 
 func withChange(change string) string {
-	return strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": `+change, 1)
+	return strings.Replace(reporttest.GoodReport, `"command": "kubectl set resources ..."`, `"change": `+change, 1)
 }
 
 // 改动不合格：各处一次列全、中文、带上交的值，常见写错给出 K8s 的写法（模型改一次就能交上）
@@ -78,7 +79,7 @@ func TestDescribeChangeProblem_EveryCodeHasChinese(t *testing.T) {
 
 // 字数、条数、把握这些退回也带上属于哪一栏（页面按栏说哪里不合格）
 func TestReportTool_IssuesCarrySection(t *testing.T) {
-	raw := strings.Replace(goodReport, `"basis": "比 checkout 早 1 分钟"`, `"basis": ""`, 1)
+	raw := strings.Replace(reporttest.GoodReport, `"basis": "比 checkout 早 1 分钟"`, `"basis": ""`, 1)
 	raw = strings.Replace(raw, `"confidence": 0.8`, `"confidence": 3`, 1)
 	raw = strings.Replace(raw, `"summary": "inventory-db-0 内存不够，被反复终止"`, `"summary": ""`, 1)
 	_, err := newReportTool(&reportBox{}, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(raw))

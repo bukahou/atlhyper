@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -38,7 +39,7 @@ func (d *durationAIService) Complete(ctx context.Context, req *ai.CompleteReques
 
 // Analyze 像真的模型一样用交报告的工具交一份
 func (d *durationAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(goodReport)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(reporttest.GoodReport)); err != nil {
 		return nil, err
 	}
 	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m", Duration: 11 * time.Second}, nil

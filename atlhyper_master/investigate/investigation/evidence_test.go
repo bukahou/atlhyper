@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/datahub"
+	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/cluster"
@@ -138,5 +139,15 @@ func TestPromptContext_DisplayTimeZone(t *testing.T) {
 	}
 	if ev.incident.StartedAt.Location() != time.UTC {
 		t.Errorf("库里取出来的原值不改：%v", ev.incident.StartedAt)
+	}
+}
+
+// 材料里写着程序数出来的比例，与标题同一个数
+func TestSummary_FailingPercent(t *testing.T) {
+	if got := buildSummary(reporttest.FailingIncident(60.6), nil); !strings.Contains(got, "请求失败的比例: 61%") {
+		t.Errorf("%s", got)
+	}
+	if got := buildSummary(&database.AIOpsIncident{ID: "inc-1"}, nil); strings.Contains(got, "请求失败的比例") {
+		t.Errorf("不知道的不写：%s", got)
 	}
 }

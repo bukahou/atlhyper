@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -22,7 +23,7 @@ func (s *changingAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.A
 	if s.before != nil {
 		s.before()
 	}
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(goodReport)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(reporttest.GoodReport)); err != nil {
 		return nil, err
 	}
 	if s.after != nil {

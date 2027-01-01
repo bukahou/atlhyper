@@ -164,9 +164,6 @@ func TestCauseForModel(t *testing.T) {
 	if got := causeLineForModel(r.InvestigationFindings); got != want {
 		t.Errorf("分两栏的：%s", got)
 	}
-	if got := findingsText(r.InvestigationFindings); strings.Count(got, "查询接口变慢") != 1 || strings.Contains(got, "根因") {
-		t.Errorf("复盘起草的材料：%s", got)
-	}
 	old := model.InvestigationFindings{RootCause: model.InvestigationRoot{Statement: "内存上限 16Mi 不够"}, Confidence: 0.88}
 	if got := causeLineForModel(old); got != "根因：内存上限 16Mi 不够（把握 88%）" {
 		t.Errorf("以前只有一句的：%s", got)

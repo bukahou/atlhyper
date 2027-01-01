@@ -206,3 +206,16 @@ func TestPrevious_SameMatterCarriesGap(t *testing.T) {
 		t.Errorf("不是同一种事不带结论：\n%s", pc.Previous)
 	}
 }
+
+// 带着上一次的调查时，都要求这一份单独读得懂，不教它拿上一次作比
+func TestPrompts_EachReportStandsAlone(t *testing.T) {
+	previous := func(repeats bool) string {
+		return prompts.BuildAnalysisUserPrompt(&prompts.IncidentPromptContext{IncidentSummary: "s", Previous: "还差：没读到路由的状态", PreviousRepeats: repeats})
+	}
+	for name, text := range map[string]string{"同一件事": previous(true), "同一对象别的事": previous(false),
+		"人补充说明后重新调查": prompts.BuildReinvestigationNote("alice", "看看网关", &prompts.PreviousConclusion{At: "03:00", Cause: "c"})} {
+		if !strings.Contains(text, "这一份要单独读得懂") || strings.Contains(text, "和上次一样") {
+			t.Errorf("%s：%s", name, text)
+		}
+	}
+}

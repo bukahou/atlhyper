@@ -12,10 +12,8 @@ import (
 	"sync"
 	"testing"
 
-	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/llm"
 	claude "AtlHyper/atlhyper_master/investigate/llm/anthropic"
-	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // claudeWireSchema 经 Claude 的适配层把工具定义（strict）发到假的服务端，取回请求里这个工具的 input_schema（与线上发出的字节相同）
@@ -233,64 +231,5 @@ func TestPostmortemTool_ClaudeWireSchema(t *testing.T) {
 	}
 	if !strings.Contains(schema.Properties.ActionItems.Description, "maxItems: 10") {
 		t.Errorf("actionItems 的说明里要有条数上限：%q", schema.Properties.ActionItems.Description)
-	}
-}
-
-// liveShapedReport 改了字段顺序之后 claude-haiku-5-5 在 strict 下实际交上来的形状（合成的测试内容）：
-// 字段按结构体顺序，改动里带着容器与改成多少
-const liveShapedReport = `{"failureExtent": "none", "summary": "Deployment demo/web-app 的容器 web 最近 1 小时因内存超限被终止 12 次，当前 limits.memory 为 32Mi。",
- "causes": {"direct": {"statement":"容器 web 反复被内存超限终止","entityKey":"demo/deployment/web-app","confidence":0.95},
-   "root": {"statement":"容器 web 的 limits.memory 为 32Mi，低于运行所需","entityKey":"demo/deployment/web-app","confidence":0.8}, "gap": ""},
- "confirmed": [{"statement":"容器 web 因内存超限被终止频繁发生","basis":"最近 1 小时被终止 12 次","entityKey":"demo/deployment/web-app","key":"oom-kill"}],
- "ruledOut": [], "open": [],
- "proposals": [{"title":"把容器 web 的 limits.memory 从 32Mi 提高到 64Mi","rationale":"32Mi 不够用，提高到 64Mi 以免反复被终止；requests 不改",
-   "change":{"kind":"set_resources","target":{"kind":"Deployment","namespace":"demo","name":"web-app"},"container":"web","limits":{"memory":"64Mi"}}}]}`
-
-// scriptedAIService 像真的模型一样交一份给定的报告
-type scriptedAIService struct {
-	*mockAIService
-	report string
-}
-
-func (s *scriptedAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(s.report)); err != nil {
-		return nil, err
-	}
-	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
-}
-
-type proposalSink struct{ got []model.InvestigationProposal }
-
-func (s *proposalSink) ProposeFromReport(_ context.Context, _, _ string, _ int64, proposals []model.InvestigationProposal) error {
-	s.got = append(s.got, proposals...)
-	return nil
-}
-
-func (s *proposalSink) ProposeForApproval(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error {
-	return s.ProposeFromReport(ctx, clusterID, incidentID, reportID, proposals)
-}
-
-func (s *proposalSink) SupersedeProposals(context.Context, string, string, int64) error { return nil }
-
-func (s *proposalSink) CheckTarget(string, model.PlanChange) (model.ChangeTargetCheck, error) {
-	return model.ChangeTargetCheck{Skipped: model.TargetCheckNoSnapshot}, nil
-}
-
-// 模型按发出去的顺序交上来的改动能交上，容器与改成多少原样交给方案模块
-func TestRunAnalysis_WireOrderedChangeReachesPlans(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
-	reports := &captureReportRepo{}
-	sink := &proposalSink{}
-	e := NewEnricher(repo, reports, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
-	e.SetPlanSink(sink)
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
-		t.Fatal(err)
-	}
-	if len(sink.got) != 1 || sink.got[0].Change == nil {
-		t.Fatalf("方案模块收到的建议：%+v", sink.got)
-	}
-	c := sink.got[0].Change
-	if c.Kind != model.ChangeSetResources || c.Container != "web" || c.Limits["memory"] != "64Mi" || len(c.Requests) != 0 || c.Validate() != nil {
-		t.Errorf("改动：%+v（%v）", c, c.Validate())
 	}
 }

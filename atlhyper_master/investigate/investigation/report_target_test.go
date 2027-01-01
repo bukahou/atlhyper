@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
@@ -31,19 +32,6 @@ func (f *snapshotTargets) CheckTarget(clusterID string, c model.PlanChange) (mod
 		return model.ChangeTargetCheck{}, f.err
 	}
 	return actions.TargetInSnapshot(f.snap, c), nil
-}
-
-// sandboxSnap shop-dev 里：Deployment plan-sandbox（容器 web、sidecar）、Deployment other、StatefulSet plan-sandbox-sts（容器 web）
-func sandboxSnap() *cluster.ClusterSnapshot {
-	return &cluster.ClusterSnapshot{
-		Deployments: []cluster.Deployment{
-			{Summary: cluster.DeploymentSummary{Name: "plan-sandbox", Namespace: "shop-dev"},
-				Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "web"}, {Name: "sidecar"}}}},
-			{Summary: cluster.DeploymentSummary{Name: "other", Namespace: "shop-dev"}},
-		},
-		StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Name: "plan-sandbox-sts", Namespace: "shop-dev"},
-			Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "web"}}}}},
-	}
 }
 
 const (
@@ -68,7 +56,7 @@ func issueAt(issues []toolkit.ParamIssue, field string) (toolkit.ParamIssue, boo
 
 // 容器名合法但不是这个对象的容器：退回，说明里写清交上来的值和对象实际有的容器（模型改一次就能交上）
 func TestReportTool_ContainerNotInClusterRejected(t *testing.T) {
-	targets := &snapshotTargets{snap: sandboxSnap()}
+	targets := &snapshotTargets{snap: reporttest.SandboxSnap()}
 	issues, err := submitWithTargets(t, targets, fmt.Sprintf(sandboxResources, "main"))
 	if !errors.Is(err, toolkit.ErrInvalidParams) || len(issues) != 1 {
 		t.Fatalf("要退回、只有一处：%v %+v", err, issues)
@@ -97,7 +85,7 @@ func TestReportTool_TargetNotInClusterRejected(t *testing.T) {
 		{"Deployment", "plan-sandbox-sts", []string{"同名的 StatefulSet", "target.kind"}},
 		{"DaemonSet", "log-agent", []string{"shop-dev 里没有 DaemonSet"}},
 	} {
-		issues, err := submitWithTargets(t, &snapshotTargets{snap: sandboxSnap()}, fmt.Sprintf(sandboxRestart, c.kind, c.name))
+		issues, err := submitWithTargets(t, &snapshotTargets{snap: reporttest.SandboxSnap()}, fmt.Sprintf(sandboxRestart, c.kind, c.name))
 		is, ok := issueAt(issues, "proposals[0].change.target")
 		if !errors.Is(err, toolkit.ErrInvalidParams) || !ok || len(issues) != 1 {
 			t.Fatalf("%s %s：要退回对象那一处：%v %+v", c.kind, c.name, err, issues)
@@ -120,7 +108,7 @@ func TestReportTool_TargetInClusterAccepted(t *testing.T) {
 		fmt.Sprintf(sandboxRestart, "StatefulSet", "plan-sandbox-sts"),
 		`{"kind": "scale", "target": {"kind": "Deployment", "namespace": "shop-dev", "name": "other"}, "replicas": 2}`,
 	} {
-		targets := &snapshotTargets{snap: sandboxSnap()}
+		targets := &snapshotTargets{snap: reporttest.SandboxSnap()}
 		if _, err := submitWithTargets(t, targets, change); err != nil || len(targets.calls) != 1 {
 			t.Errorf("%s：%v（核对 %v）", change, err, targets.calls)
 		}
@@ -133,7 +121,7 @@ func TestReportTool_TargetCheckSkippedPasses(t *testing.T) {
 	logger.Init(logger.Config{Format: "json", Output: &buf})
 	t.Cleanup(func() { logger.Init(logger.Config{}) })
 
-	stale := sandboxSnap()
+	stale := reporttest.SandboxSnap()
 	stale.StaleKinds = []cluster.StaleKind{{Kind: cluster.StaleKindDeployments, Unavailable: true}}
 	wrong := fmt.Sprintf(sandboxResources, "main")
 	for name, targets := range map[string]TargetChecker{
@@ -168,7 +156,7 @@ func TestReportTool_TargetCheckSkippedPasses(t *testing.T) {
 func TestReportTool_TargetCheckWithFormatProblems(t *testing.T) {
 	// 容器名写错 + 内存写法不对：两处一次列全
 	change := `{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "shop-dev", "name": "plan-sandbox"}, "container": "main", "limits": {"memory": "64MiB"}}`
-	issues, _ := submitWithTargets(t, &snapshotTargets{snap: sandboxSnap()}, change)
+	issues, _ := submitWithTargets(t, &snapshotTargets{snap: reporttest.SandboxSnap()}, change)
 	if _, ok := issueAt(issues, "proposals[0].change.container"); !ok || len(issues) != 2 {
 		t.Errorf("容器与内存两处：%+v", issues)
 	}
@@ -177,56 +165,25 @@ func TestReportTool_TargetCheckWithFormatProblems(t *testing.T) {
 		`{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "shop-dev", "name": "plan-sandbox"}, "limits": {"memory": "64Mi"}}`,
 		fmt.Sprintf(sandboxResources, "Web_1"),
 	} {
-		issues, _ := submitWithTargets(t, &snapshotTargets{snap: sandboxSnap()}, change)
+		issues, _ := submitWithTargets(t, &snapshotTargets{snap: reporttest.SandboxSnap()}, change)
 		is, ok := issueAt(issues, "proposals[0].change.container")
 		if !ok || len(issues) != 1 || !strings.Contains(is.Detail, "Deployment shop-dev/plan-sandbox 的容器是：web、sidecar") {
 			t.Errorf("%s：%+v", change, issues)
 		}
 	}
 	// 对象的写法不合格（名字带命名空间）：只报写法，不核对
-	targets := &snapshotTargets{snap: sandboxSnap()}
+	targets := &snapshotTargets{snap: reporttest.SandboxSnap()}
 	issues, _ = submitWithTargets(t, targets, fmt.Sprintf(sandboxRestart, "Deployment", "shop-dev/plan-sandbox"))
 	if _, ok := issueAt(issues, "proposals[0].change.target.name"); !ok || len(issues) != 1 || len(targets.calls) != 0 {
 		t.Errorf("只报写法、不核对：%+v（核对 %v）", issues, targets.calls)
 	}
 }
 
-// 深度分析的交报告工具用方案模块核对，按事件所在的集群
-func TestRunAnalysis_ReportChecksTargetsWithPlanModule(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
-	snap := sandboxSnap()
-	snap.Deployments[0].Summary.Namespace, snap.Deployments[0].Summary.Name = "demo", "web-app"
-	snap.Deployments[0].Template.Containers = []cluster.ContainerDetail{{Name: "app"}}
-	sink := &checkingSink{snapshotTargets: snapshotTargets{snap: snap}}
-	e := NewEnricher(repo, &captureReportRepo{}, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
-	e.SetPlanSink(sink)
-	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual})
-	if !errors.Is(err, toolkit.ErrInvalidParams) || !strings.Contains(err.Error(), "web") {
-		t.Fatalf("容器 web 不在对象里，报告要被退回：%v", err)
-	}
-	if len(sink.calls) != 1 || sink.calls[0] != "cluster-1|demo/deployment/web-app" {
-		t.Errorf("按事件所在的集群核对：%v", sink.calls)
-	}
-	if len(sink.got) != 0 {
-		t.Errorf("被退回的报告不建方案：%+v", sink.got)
-	}
-}
-
-// checkingSink 方案模块：收建议，也按给定的快照核对对象与容器
-type checkingSink struct {
-	proposalSink
-	snapshotTargets
-}
-
-func (s *checkingSink) CheckTarget(clusterID string, c model.PlanChange) (model.ChangeTargetCheck, error) {
-	return s.snapshotTargets.CheckTarget(clusterID, c)
-}
-
 const sandboxRollback = `{"kind": "rollback_image", "target": {"kind": "Deployment", "namespace": "shop-dev", "name": "plan-sandbox"}, "container": %q}`
 
 // sandboxHistory plan-sandbox 第一个容器 web 现在是 web:2；名下的 ReplicaSet 按版本号 1、2…… 依次是 images
 func sandboxHistory(images ...string) *cluster.ClusterSnapshot {
-	s := sandboxSnap()
+	s := reporttest.SandboxSnap()
 	s.Deployments[0].Template.Containers[0].Image = "web:2"
 	for i, img := range images {
 		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{Revision: strconv.Itoa(i + 1), Image: img,
@@ -279,7 +236,7 @@ func TestReportTool_RollbackUnresolvedRejected(t *testing.T) {
 
 // 报告里写了要改 sidecar：退回，说清 sidecar 还不能在这里改、能改的是哪几个，⛔ 不说成没有这个容器（模型会换个写法再试）
 func TestReportTool_SidecarRejected(t *testing.T) {
-	snap := sandboxSnap()
+	snap := reporttest.SandboxSnap()
 	snap.Deployments[0].Template.Sidecars = []cluster.ContainerDetail{{Name: "store"}}
 	issues, err := submitWithTargets(t, &snapshotTargets{snap: snap}, fmt.Sprintf(sandboxResources, "store"))
 	if !errors.Is(err, toolkit.ErrInvalidParams) || len(issues) != 1 {

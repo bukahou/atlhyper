@@ -9,25 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/model/command"
 )
 
 func allowAll(string) bool { return true }
-
-const goodReport = `{
-  "failureExtent": "none", "summary": "inventory-db-0 内存不够，被反复终止",
-  "causes": {
-    "direct": {"statement": "容器内存超限被终止", "entityKey": "data/pod/inventory-db-0", "confidence": 0.95},
-    "root": {"statement": "内存上限 512Mi 不够用", "entityKey": "data/statefulset/inventory-db", "confidence": 0.8},
-    "gap": ""
-  },
-  "confirmed": [{"statement": "它最早出问题", "basis": "比 checkout 早 1 分钟", "key": "db-first"}],
-  "ruledOut": [{"statement": "不是发布引起的", "basis": "最近 24 小时没有变更", "key": "recent-deploy"}],
-  "open": [],
-  "proposals": [{"title": "内存上限调到 1Gi", "rationale": "按数据量估算要 800Mi", "command": "kubectl set resources ..."}]
-}`
 
 func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 	box := &reportBox{}
@@ -37,9 +24,9 @@ func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 	}
 	for name, raw := range map[string]string{
 		"缺原因":     `{"failureExtent": "none", "summary":"x","confirmed":[],"ruledOut":[],"open":[],"proposals":[]}`,
-		"把握超出范围":  strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 3`, 1),
-		"未知字段":    strings.Replace(goodReport, `"summary"`, `"extra": 1, "summary"`, 1),
-		"根因一句话太长": strings.Replace(goodReport, "内存上限 512Mi 不够用", strings.Repeat("长", maxStatement+1), 1),
+		"把握超出范围":  strings.Replace(reporttest.GoodReport, `"confidence": 0.8`, `"confidence": 3`, 1),
+		"未知字段":    strings.Replace(reporttest.GoodReport, `"summary"`, `"extra": 1, "summary"`, 1),
+		"根因一句话太长": strings.Replace(reporttest.GoodReport, "内存上限 512Mi 不够用", strings.Repeat("长", maxStatement+1), 1),
 	} {
 		if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) {
 			t.Errorf("%s：应退回，得到 %v", name, err)
@@ -48,7 +35,7 @@ func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 	if box.take() != nil {
 		t.Fatal("不合格的报告不该收下")
 	}
-	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(goodReport)); err != nil {
+	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(reporttest.GoodReport)); err != nil {
 		t.Fatal(err)
 	}
 	r := box.take()
@@ -68,11 +55,11 @@ func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 func TestReportTool_ValidatesChange(t *testing.T) {
 	box := &reportBox{}
 	tool := newReportTool(box, "", nil, reportCode{})
-	bad := strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {"memory": "lots"}}`, 1)
+	bad := strings.Replace(reporttest.GoodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {"memory": "lots"}}`, 1)
 	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(bad)); !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("数量写错的改动要退回：%v", err)
 	}
-	good := strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {"memory": "1Gi"}}`, 1)
+	good := strings.Replace(reporttest.GoodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {"memory": "1Gi"}}`, 1)
 	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(good)); err != nil {
 		t.Fatal(err)
 	}
@@ -82,26 +69,6 @@ func TestReportTool_ValidatesChange(t *testing.T) {
 	if !strings.Contains(string(tool.InputSchema()), `"set_resources"`) {
 		t.Error("schema 里要有改动类型的枚举")
 	}
-}
-
-// 模型只输出文字、没有交报告：记失败（ai_no_report），不把文字当成报告存下
-func TestRunAnalysis_TextWithoutReportFails(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
-	reports := &captureReportRepo{}
-	e := NewEnricher(repo, reports, &textOnlyAIService{newMockAIService(`{}`)})
-	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: "manual"})
-	if !errors.Is(err, ai.ErrNoReport) || ai.ErrorCode(err) != ai.CodeNoReport {
-		t.Errorf("应记没交报告：%v", err)
-	}
-	if len(reports.saved) != 0 {
-		t.Errorf("不应存下报告：%d", len(reports.saved))
-	}
-}
-
-type textOnlyAIService struct{ *mockAIService }
-
-func (s *textOnlyAIService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
-	return &ai.AnalyzeResult{Response: `{"failureExtent": "none", "summary":"s","rootCauseAnalysis":"r"}`, ProviderName: "p", Model: "m"}, nil
 }
 
 // 交报告的参数结构要能原样交给 strict 的厂商（Claude 的 strict 工具只认结构）：
@@ -170,11 +137,11 @@ func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
 		raw        string
 		field, cat string
 	}{
-		"依据太长":      {strings.Replace(goodReport, "比 checkout 早 1 分钟", long, 1), "confirmed[0].basis", toolkit.IssueTooLong},
-		"不确定的没写依据":  {strings.Replace(goodReport, `"open": []`, `"open": [{"statement": "是否还有别的原因", "basis": "", "key": "other-cause"}]`, 1), "open[0].basis", toolkit.IssueEmpty},
-		"证实了的太多":    {strings.Replace(goodReport, `"confirmed": [{"statement": "它最早出问题", "basis": "比 checkout 早 1 分钟", "key": "db-first"}]`, `"confirmed": [`+nine+`]`, 1), "confirmed", toolkit.IssueTooMany},
-		"把握超出范围":    {strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 3`, 1), "causes.root.confidence", toolkit.IssueOutOfRange},
-		"改资源没写改成多少": {strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {}}`, 1), "proposals[0].change", toolkit.IssueInvalidValue},
+		"依据太长":      {strings.Replace(reporttest.GoodReport, "比 checkout 早 1 分钟", long, 1), "confirmed[0].basis", toolkit.IssueTooLong},
+		"不确定的没写依据":  {strings.Replace(reporttest.GoodReport, `"open": []`, `"open": [{"statement": "是否还有别的原因", "basis": "", "key": "other-cause"}]`, 1), "open[0].basis", toolkit.IssueEmpty},
+		"证实了的太多":    {strings.Replace(reporttest.GoodReport, `"confirmed": [{"statement": "它最早出问题", "basis": "比 checkout 早 1 分钟", "key": "db-first"}]`, `"confirmed": [`+nine+`]`, 1), "confirmed", toolkit.IssueTooMany},
+		"把握超出范围":    {strings.Replace(reporttest.GoodReport, `"confidence": 0.8`, `"confidence": 3`, 1), "causes.root.confidence", toolkit.IssueOutOfRange},
+		"改资源没写改成多少": {strings.Replace(reporttest.GoodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {}}`, 1), "proposals[0].change", toolkit.IssueInvalidValue},
 	} {
 		box := &reportBox{}
 		_, err := newReportTool(box, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(c.raw))
@@ -194,7 +161,7 @@ func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
 
 // 字数超了：退回的话给出留了余量的目标字数（模型数不准字数，只说「改短」常常改完还超、反复重交）
 func TestReportTool_TooLongGivesTargetWithMargin(t *testing.T) {
-	raw := strings.Replace(goodReport, "比 checkout 早 1 分钟", strings.Repeat("长", maxBasis+40), 1)
+	raw := strings.Replace(reporttest.GoodReport, "比 checkout 早 1 分钟", strings.Repeat("长", maxBasis+40), 1)
 	_, err := newReportTool(&reportBox{}, "", nil, reportCode{}).Call(context.Background(), "c1", allowAll, []byte(raw))
 	issues := toolkit.Issues(err)
 	if len(issues) != 1 || !strings.Contains(issues[0].Detail, fmt.Sprintf("删到 %d 字以内", maxBasis*4/5)) {
@@ -206,7 +173,7 @@ func TestReportTool_TooLongGivesTargetWithMargin(t *testing.T) {
 func TestReportTool_RejectsToolNamesInText(t *testing.T) {
 	box := &reportBox{}
 	tool := newReportTool(box, "", nil, reportCode{}, "query_logs", "query_traces")
-	raw := strings.Replace(goodReport, "最近 24 小时没有变更", "query_logs 在该时段没有任何日志", 1)
+	raw := strings.Replace(reporttest.GoodReport, "最近 24 小时没有变更", "query_logs 在该时段没有任何日志", 1)
 	_, err := tool.Call(context.Background(), "c1", allowAll, []byte(raw))
 	var issues *toolkit.ParamIssuesError
 	if !errors.As(err, &issues) || len(issues.Issues) != 1 {
@@ -218,7 +185,7 @@ func TestReportTool_RejectsToolNamesInText(t *testing.T) {
 	if box.take() != nil {
 		t.Fatal("不收")
 	}
-	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(goodReport)); err != nil {
+	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(reporttest.GoodReport)); err != nil {
 		t.Fatalf("没有工具名的照收：%v", err)
 	}
 }

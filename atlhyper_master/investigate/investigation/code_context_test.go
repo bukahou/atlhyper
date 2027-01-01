@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -45,7 +46,7 @@ func (f errorListFake) ErrorsOfIncident(_ context.Context, q errorgroups.Inciden
 var codeT0 = time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC)
 
 func locatedView() *model.ErrorCodeView {
-	return &model.ErrorCodeView{Source: model.CodeSourceRef{Repo: "example-org/example-repo", Revision: codeSHA, Short: "3333333", RepoBasis: "image", RevisionBasis: "image", SampleRevision: model.CodeSampleRevPod},
+	return &model.ErrorCodeView{Source: model.CodeSourceRef{Repo: "example-org/example-repo", Revision: reporttest.CodeSHA, Short: "3333333", RepoBasis: "image", RevisionBasis: "image", SampleRevision: model.CodeSampleRevPod},
 		Method: model.CodeMethodStack, Precision: model.CodePrecisionLine, Reasons: []string{},
 		Primary: &model.ErrorCodePrimary{RepoPath: "internal/checkout/api.go", Line: 188, Function: "checkout.Pay"},
 		Origin:  model.CodeOrigin{Verdict: "preexisting", Reasons: []string{"error_before_change"}}}
@@ -74,7 +75,7 @@ func TestCodeContext_Render(t *testing.T) {
 		{Fingerprint: "aaaaaaaaaaaaaaaa", Namespace: "shop", Service: "checkout", Count: 5},
 		{Fingerprint: "cccccccccccccccc", Namespace: "shop", Service: "cart", Count: 1}, // 第三种：不对
 	}
-	cand := &model.ErrorCodeView{Source: model.CodeSourceRef{Repo: "example-org/example-repo", Revision: codeSHA, Short: "3333333"}, Method: model.CodeMethodSearch,
+	cand := &model.ErrorCodeView{Source: model.CodeSourceRef{Repo: "example-org/example-repo", Revision: reporttest.CodeSHA, Short: "3333333"}, Method: model.CodeMethodSearch,
 		Precision: model.CodePrecisionCandidates, Reasons: []string{"no_stack"}, Candidates: []model.CodeCandidate{{RepoPath: "internal/gateway/routes.go"}},
 		Origin: model.CodeOrigin{Verdict: "unknown", Reasons: []string{"location_not_precise"}}}
 	loc := &codeLocatorFake{views: map[string]*model.ErrorCodeView{"aaaaaaaaaaaaaaaa": locatedView(), "bbbbbbbbbbbbbbbb": cand}}
