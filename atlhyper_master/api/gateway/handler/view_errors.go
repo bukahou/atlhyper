@@ -174,8 +174,8 @@ func WriteViewError(w http.ResponseWriter, status int, code ViewErrorCode, messa
 	WriteJSON(w, status, ViewError{Error: message, Code: code})
 }
 
-// writeServicesError 存储还没就绪、这几份没查到时 404 no_snapshot（不是「没有服务」，也不是「没有这个服务」），其余 500
-func writeServicesError(w http.ResponseWriter, err error, msg string) {
+// WriteServicesError 存储还没就绪、这几份没查到时 404 no_snapshot（不是「没有服务」，也不是「没有这个服务」），其余 500
+func WriteServicesError(w http.ResponseWriter, err error, msg string) {
 	if errors.Is(err, model.ErrSnapshotNotReady) {
 		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "数据尚未就绪")
 		return

@@ -1,4 +1,4 @@
-package handler
+package infra
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/capacity"
@@ -172,11 +173,11 @@ func TestCapacity_Responses(t *testing.T) {
 		if rec.Code != c.code {
 			t.Errorf("%s：期望 %d，实际 %d", c.name, c.code, rec.Code)
 		}
-		want := map[int]ViewErrorCode{http.StatusConflict: map[error]ViewErrorCode{model.ErrCapacityStale: CodeSuggestionStale, model.ErrCapacityTargetMissing: CodeTargetMissing, model.ErrCapacityLowerUnproven: CodeLowerUnproven}[c.err]}[c.code]
+		want := map[int]handler.ViewErrorCode{http.StatusConflict: map[error]handler.ViewErrorCode{model.ErrCapacityStale: handler.CodeSuggestionStale, model.ErrCapacityTargetMissing: handler.CodeTargetMissing, model.ErrCapacityLowerUnproven: handler.CodeLowerUnproven}[c.err]}[c.code]
 		if errors.Is(c.err, model.ErrCapacityNoSnapshot) {
-			want = CodeNoSnapshot
+			want = handler.CodeNoSnapshot
 		}
-		var body ViewError
+		var body handler.ViewError
 		if want != "" && (json.Unmarshal(rec.Body.Bytes(), &body) != nil || body.Code != want || strings.Contains(body.Error, "boom")) {
 			t.Errorf("%s：原因码 %q（不带底层的错误）：%s", c.name, want, rec.Body)
 		}

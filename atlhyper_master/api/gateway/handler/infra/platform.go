@@ -1,9 +1,10 @@
-package handler
+package infra
 
 import (
 	"context"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -23,12 +24,12 @@ func NewPlatformHandler(svc PlatformHealth) *PlatformHandler { return &PlatformH
 // Health GET /api/v2/observe/platform
 func (h *PlatformHandler) Health(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "集群底层的检查没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "集群底层的检查没有接上")
 		return
 	}
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": h.svc.PlatformHealth(r.Context(), clusterID)})
+	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": h.svc.PlatformHealth(r.Context(), clusterID)})
 }

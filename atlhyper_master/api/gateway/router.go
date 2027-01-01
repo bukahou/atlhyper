@@ -27,6 +27,7 @@ import (
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
 	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
+	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
 	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/service"
@@ -75,10 +76,10 @@ type Router struct {
 	codeSources  codeHandler.CodeSources
 	codeLocate   codeHandler.CodeLocate
 	probes       probes.Probes
-	platform     handler.PlatformHealth // 可选，nil = 集群底层接口 404
-	environment  envcheck.Checker       // 可选，nil = 环境体检接口 404
-	entryPaths   entrypath.EntryPaths   // 可选，nil = 入口路径接口 503
-	machines     handler.MachineOps     // 不在 K8s 里的机器：登记、改、吊销
+	platform     infraHandler.PlatformHealth // 可选，nil = 集群底层接口 404
+	environment  envcheck.Checker            // 可选，nil = 环境体检接口 404
+	entryPaths   entrypath.EntryPaths        // 可选，nil = 入口路径接口 503
+	machines     infraHandler.MachineOps     // 不在 K8s 里的机器：登记、改、吊销
 	postmortems  postmortem.Postmortems
 	incidentFlow incidentflow.Owners
 	newUsuals    aiopsHandler.NewUsuals
@@ -145,7 +146,7 @@ func (r *Router) SetCodeLocate(c codeHandler.CodeLocate) { r.codeLocate = c }
 func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
 
 // SetPlatformHealth 注入集群底层的判断；nil = 接口 404
-func (r *Router) SetPlatformHealth(p handler.PlatformHealth) { r.platform = p }
+func (r *Router) SetPlatformHealth(p infraHandler.PlatformHealth) { r.platform = p }
 
 // SetEnvironment 注入环境体检；nil = 接口 404
 func (r *Router) SetEnvironment(c envcheck.Checker) { r.environment = c }
@@ -162,7 +163,7 @@ func (r *Router) SetPrograms(p accountHandler.Programs, visibleTo func(level int
 func (r *Router) SetEntryPaths(p entrypath.EntryPaths) { r.entryPaths = p }
 
 // SetMachines 注入不在 K8s 里的机器的登记
-func (r *Router) SetMachines(m handler.MachineOps) { r.machines = m }
+func (r *Router) SetMachines(m infraHandler.MachineOps) { r.machines = m }
 
 // SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }

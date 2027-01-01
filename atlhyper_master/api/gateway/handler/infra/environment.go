@@ -1,10 +1,11 @@
-package handler
+package infra
 
 import (
 	"encoding/json"
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/onboard/envcheck"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -61,7 +62,7 @@ func (h *EnvironmentHandler) Dismiss(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxDismissBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil || in.ClusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId 与 items 都要给")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "clusterId 与 items 都要给")
 		return
 	}
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
@@ -75,7 +76,7 @@ func (h *EnvironmentHandler) Dismiss(w http.ResponseWriter, r *http.Request) {
 
 func (h *EnvironmentHandler) ready(w http.ResponseWriter) bool {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "环境体检没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "环境体检没有接上")
 		return false
 	}
 	return true
@@ -85,7 +86,7 @@ func (h *EnvironmentHandler) cluster(w http.ResponseWriter, r *http.Request) (st
 	if !h.ready(w) {
 		return "", false
 	}
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return "", false
 	}
@@ -97,16 +98,16 @@ func (h *EnvironmentHandler) write(w http.ResponseWriter, out any, err error) {
 		h.fail(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 func (h *EnvironmentHandler) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, envcheck.ErrNoCluster):
-		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "这个集群还没有数据")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "这个集群还没有数据")
 	case errors.Is(err, envcheck.ErrInvalidItems):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "没有这几样")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "没有这几样")
 	default:
-		WriteInternalError(w, "环境体检失败", err)
+		handler.WriteInternalError(w, "环境体检失败", err)
 	}
 }

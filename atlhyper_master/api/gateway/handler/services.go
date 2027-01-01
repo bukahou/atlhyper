@@ -79,7 +79,7 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.ListServiceRows(ctx, clusterID, win, apm.ServiceScope{Env: env, EnvGroup: group})
 	done(err)
 	if err != nil {
-		writeServicesError(w, err, "读取服务列表失败")
+		WriteServicesError(w, err, "读取服务列表失败")
 		return
 	}
 	if out == nil {
@@ -133,7 +133,7 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetServiceDetail(ctx, clusterID, ns, name, win, env)
 	done(err)
 	if err != nil {
-		writeServicesError(w, err, "读取服务详情失败")
+		WriteServicesError(w, err, "读取服务详情失败")
 		return
 	}
 	if out == nil {
@@ -157,7 +157,7 @@ func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetServiceMap(ctx, clusterID, win)
 	done(err)
 	if err != nil {
-		writeServicesError(w, err, "读取依赖图失败")
+		WriteServicesError(w, err, "读取依赖图失败")
 		return
 	}
 	if out == nil {

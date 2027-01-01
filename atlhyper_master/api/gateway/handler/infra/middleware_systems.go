@@ -1,8 +1,9 @@
-package handler
+package infra
 
 import (
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/service"
 )
 
@@ -18,17 +19,17 @@ func NewMiddlewareSystemsHandler(svc service.QueryMiddleware) *MiddlewareSystems
 
 // List GET /api/v2/observe/middleware?cluster_id=
 func (h *MiddlewareSystemsHandler) List(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	out, err := h.svc.ListMiddleware(r.Context(), clusterID)
 	if err != nil {
-		writeServicesError(w, err, "读中间件的状态失败")
+		handler.WriteServicesError(w, err, "读中间件的状态失败")
 		return
 	}
-	if !CanReadTraceContent(r) {
+	if !handler.CanReadTraceContent(r) {
 		out.HideAddresses()
 	}
-	writeJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }

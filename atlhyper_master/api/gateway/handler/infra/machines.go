@@ -1,4 +1,4 @@
-package handler
+package infra
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -76,7 +77,7 @@ func collectOf(c model.MachineCollect) machines.Collect {
 
 // List GET /api/v2/machines?cluster_id=
 func (h *MachinesHandler) List(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
@@ -88,7 +89,7 @@ func (h *MachinesHandler) List(w http.ResponseWriter, r *http.Request) {
 	for i := range out.Machines {
 		hideMaker(r, &out.Machines[i])
 	}
-	WriteJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 // Get GET /api/v2/machines/{id}
@@ -101,13 +102,13 @@ func (h *MachinesHandler) Get(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, database.ErrMachineNotFound)
 	default:
 		hideMaker(r, &out.Machine)
-		WriteJSON(w, http.StatusOK, out)
+		handler.WriteJSON(w, http.StatusOK, out)
 	}
 }
 
 // hideMaker 「谁建的」与变更记录的操作人同一条权限
 func hideMaker(r *http.Request, m *model.MachineView) {
-	if !CanSeeOperators(r) {
+	if !handler.CanSeeOperators(r) {
 		m.CreatedBy = ""
 		if m.Program.Update != nil {
 			m.Program.Update.By = ""
@@ -140,9 +141,9 @@ func (h *MachinesHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	switch id := r.PathValue("id"); {
 	case (in.SometimesOff == nil) == (in.Collect == nil):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "sometimesOff 与 collect 要正好写一样")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "sometimesOff 与 collect 要正好写一样")
 	case in.Collect != nil && in.Collect.Programs == nil:
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "collect 里没有写 programs：要写明每个程序的用量读不读")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "collect 里没有写 programs：要写明每个程序的用量读不读")
 	case in.Collect != nil:
 		h.done(w, r)(h.ops.SetCollect(r.Context(), id, collectOf(*in.Collect)))
 	default:
@@ -157,7 +158,7 @@ func (h *MachinesHandler) SetItemQuiet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Quiet == nil || in.Kind == "" || in.Name == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 kind、name 或 quiet")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 kind、name 或 quiet")
 		return
 	}
 	h.done(w, r)(h.ops.SetItemQuiet(r.Context(), r.PathValue("id"), database.MachineItemRef{Kind: in.Kind, Name: in.Name, Owner: in.User}, *in.Quiet))
@@ -193,7 +194,7 @@ func (h *MachinesHandler) UpdateAllPrograms(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if in.ClusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 clusterId")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 clusterId")
 		return
 	}
 	by, _ := middleware.GetActorName(r.Context())
@@ -203,7 +204,7 @@ func (h *MachinesHandler) UpdateAllPrograms(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
-	WriteJSON(w, http.StatusOK, model.MachineUpdateAllResult{Queued: n})
+	handler.WriteJSON(w, http.StatusOK, model.MachineUpdateAllResult{Queued: n})
 }
 
 // SetAutoUpdate PUT /api/v2/machines/programs/auto-update
@@ -213,7 +214,7 @@ func (h *MachinesHandler) SetAutoUpdate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if in.ClusterID == "" || in.Enabled == nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 clusterId 或 enabled")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 clusterId 或 enabled")
 		return
 	}
 	if err := h.ops.SetAutoUpdate(r.Context(), in.ClusterID, *in.Enabled); err != nil {
@@ -244,14 +245,14 @@ func (h *MachinesHandler) writeIssued(w http.ResponseWriter, r *http.Request, st
 		detail = &model.MachineDetail{Machine: model.MachineView{ID: m.ID, Name: m.Name, State: model.MachineWaiting}}
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	WriteJSON(w, status, model.MachineIssued{Machine: detail.Machine, Token: token})
+	handler.WriteJSON(w, status, model.MachineIssued{Machine: detail.Machine, Token: token})
 }
 
 func decodeMachine(w http.ResponseWriter, r *http.Request, into any) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMachineBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(into); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体读不懂")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求体读不懂")
 		return false
 	}
 	return true
@@ -259,12 +260,12 @@ func decodeMachine(w http.ResponseWriter, r *http.Request, into any) bool {
 
 func (h *MachinesHandler) fail(w http.ResponseWriter, err error) {
 	name := func(problem string, status int) {
-		WriteJSON(w, status, FieldError{Error: err.Error(), Code: CodeInvalidParams, Field: "name", Problem: problem})
+		handler.WriteJSON(w, status, handler.FieldError{Error: err.Error(), Code: handler.CodeInvalidParams, Field: "name", Problem: problem})
 	}
 	var collect *machines.CollectError
 	switch {
 	case errors.As(err, &collect):
-		WriteJSON(w, http.StatusBadRequest, FieldError{Error: err.Error(), Code: CodeInvalidParams, Field: "collect", Problem: collectProblem(collect.Err), Params: map[string]any{"path": collect.Path}})
+		handler.WriteJSON(w, http.StatusBadRequest, handler.FieldError{Error: err.Error(), Code: handler.CodeInvalidParams, Field: "collect", Problem: collectProblem(collect.Err), Params: map[string]any{"path": collect.Path}})
 	case errors.Is(err, machine.ErrInvalidName):
 		name(machineNameInvalid, http.StatusBadRequest)
 	case errors.Is(err, machines.ErrNameTaken):
@@ -272,15 +273,15 @@ func (h *MachinesHandler) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, database.ErrMachineLimitReached):
 		name(machineTooMany, http.StatusConflict)
 	case errors.Is(err, machines.ErrNoCluster):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这个集群")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "没有这个集群")
 	case errors.Is(err, machines.ErrCannotUpdate), errors.Is(err, machines.ErrNothingToUpdate):
-		WriteViewError(w, http.StatusConflict, CodeCannotUpdate, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeCannotUpdate, err.Error())
 	case errors.Is(err, database.ErrMachineItemNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这台机器上没有这一样")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这台机器上没有这一样")
 	case errors.Is(err, database.ErrMachineNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这台机器")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "没有这台机器")
 	default:
 		machinesLog.Error("外面的机器：处理失败", "err", err)
-		WriteError(w, http.StatusInternalServerError, "处理失败")
+		handler.WriteError(w, http.StatusInternalServerError, "处理失败")
 	}
 }

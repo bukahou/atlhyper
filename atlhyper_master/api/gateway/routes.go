@@ -18,6 +18,7 @@ import (
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
 	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
+	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
 	k8sHandler "AtlHyper/atlhyper_master/api/gateway/handler/k8s"
 	observeHandler "AtlHyper/atlhyper_master/api/gateway/handler/observe"
 	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
@@ -195,7 +196,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pEventsRead, "/api/v2/events", eventH.List)
 	r.route(mGet, pEventsRead, "/api/v2/events/by-resource", eventH.ListByResource)
 
-	capacityH := handler.NewCapacityHandler(r.capacity)
+	capacityH := infraHandler.NewCapacityHandler(r.capacity)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts", capacityH.Forecasts)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts/{key}", capacityH.ForecastDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/rightsizing", capacityH.Rightsizing)
@@ -204,10 +205,10 @@ func (r *Router) registerRoutes() {
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/node-metrics/{name}/history", nodeMetricsH.History)
 	r.agentRoute(mGet, pProgramsRead, "/api/v2/node-metrics/{name}/programs", nodeMetricsH.NodePrograms)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/platform", handler.NewPlatformHandler(r.platform).Health)
+	r.route(mGet, pMetricsRead, "/api/v2/observe/platform", infraHandler.NewPlatformHandler(r.platform).Health)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
-	podSeriesH := handler.NewPodSeriesHandler(r.podMetrics)
+	podSeriesH := infraHandler.NewPodSeriesHandler(r.podMetrics)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/metrics/pods/{namespace}/{name}/series", podSeriesH.Pod)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series", podSeriesH.Workload)
 
@@ -336,7 +337,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAPMSummaryRead, "/api/v2/overview/apps", homeH.Apps)
 	r.route(mGet, pMetricsRead, "/api/v2/overview/machines", homeH.Machines)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/machines", homeH.MachineRows)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/middleware", handler.NewMiddlewareSystemsHandler(r.service).List)
+	r.route(mGet, pMetricsRead, "/api/v2/observe/middleware", infraHandler.NewMiddlewareSystemsHandler(r.service).List)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/observe/middleware/history", observeHandler.NewMiddlewareHistoryHandler(r.service, r.service).Get)
 	r.route(mGet, pClusterRead, "/api/v2/search", k8sHandler.NewSearchHandler(r.service).Search)
 	for _, ir := range []struct {

@@ -34,6 +34,7 @@ import (
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
 	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
+	infraHandler "AtlHyper/atlhyper_master/api/gateway/handler/infra"
 	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/api/webui"
@@ -74,7 +75,7 @@ type Server struct {
 	codeSources        codeHandler.CodeSources
 	codeLocate         codeHandler.CodeLocate
 	probes             probes.Probes
-	platform           handler.PlatformHealth
+	platform           infraHandler.PlatformHealth
 	environment        envcheck.Checker
 	mcp                MCPEntry
 	machines           Machines
@@ -103,7 +104,7 @@ type MCPEntry interface {
 
 // Machines 不在 K8s 里的机器（machines.Service 满足）：设置页的登记，与机器自己来的那一侧
 type Machines interface {
-	handler.MachineOps
+	infraHandler.MachineOps
 	machines.Intake
 }
 
@@ -123,17 +124,17 @@ type Config struct {
 	Autonomy       actions.AutonomySettings     // 可选，nil 表示档位设置没有接上
 	// WritingLanguage 后台调查与复盘的写作语言；nil 表示没有接上
 	WritingLanguage settingsHandler.WritingLanguageSettings
-	Conditions      alertcond.Conditions    // 可选，nil 表示告警条件没有接上
-	Detectors       detectorswitch.Switches // 可选，nil 表示自带检测的开关没有接上
-	Profiles        profiles.Profiles       // 可选，nil 表示按需剖析没有接上
-	Capacity        capacity.Capacity       // 可选，nil 表示容量没有接上
-	ErrorGroups     errorgroups.ErrorGroups // 可选，nil 表示错误合并没有接上
-	CodeChanges     codechanges.CodeChanges // 可选，nil 表示代码改动没有接上
-	CodeSources     codeHandler.CodeSources // 可选，nil 表示代码来源没有接上
-	CodeLocate      codeHandler.CodeLocate  // 可选，nil 表示定位到代码没有接上
-	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
-	PlatformHealth  handler.PlatformHealth  // 可选，nil 表示集群底层的检查没有接上
-	Environment     envcheck.Checker        // 可选，nil 表示环境体检没有接上
+	Conditions      alertcond.Conditions        // 可选，nil 表示告警条件没有接上
+	Detectors       detectorswitch.Switches     // 可选，nil 表示自带检测的开关没有接上
+	Profiles        profiles.Profiles           // 可选，nil 表示按需剖析没有接上
+	Capacity        capacity.Capacity           // 可选，nil 表示容量没有接上
+	ErrorGroups     errorgroups.ErrorGroups     // 可选，nil 表示错误合并没有接上
+	CodeChanges     codechanges.CodeChanges     // 可选，nil 表示代码改动没有接上
+	CodeSources     codeHandler.CodeSources     // 可选，nil 表示代码来源没有接上
+	CodeLocate      codeHandler.CodeLocate      // 可选，nil 表示定位到代码没有接上
+	Probes          probes.Probes               // 可选，nil 表示外部探测没有接上
+	PlatformHealth  infraHandler.PlatformHealth // 可选，nil 表示集群底层的检查没有接上
+	Environment     envcheck.Checker            // 可选，nil 表示环境体检没有接上
 	// MCP MCP 入口，与网页同一个端口；nil 表示没有打开
 	MCP MCPEntry
 	// Machines 不在 K8s 里的机器：安装脚本与收它们送来的，与网页同一个端口（必填）

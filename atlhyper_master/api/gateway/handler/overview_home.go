@@ -25,7 +25,7 @@ func (h *OverviewHomeHandler) Apps(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetHomeApps(r.Context(), clusterID)
 	switch {
 	case err != nil:
-		writeServicesError(w, err, "读各应用现在怎样失败")
+		WriteServicesError(w, err, "读各应用现在怎样失败")
 	case out == nil:
 		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "这个集群还没有数据")
 	default:
@@ -41,7 +41,7 @@ func (h *OverviewHomeHandler) MachineRows(w http.ResponseWriter, r *http.Request
 	}
 	out, err := h.svc.ListMachineRows(r.Context(), clusterID)
 	if err != nil {
-		writeServicesError(w, err, "读各机器现在怎样失败")
+		WriteServicesError(w, err, "读各机器现在怎样失败")
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -55,7 +55,7 @@ func (h *OverviewHomeHandler) Machines(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.svc.GetHomeMachines(r.Context(), clusterID)
 	if err != nil {
-		writeServicesError(w, err, "读各机器现在怎样失败")
+		WriteServicesError(w, err, "读各机器现在怎样失败")
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
