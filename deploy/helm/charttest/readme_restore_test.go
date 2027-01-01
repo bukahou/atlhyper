@@ -13,7 +13,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/labels"
 
-	"AtlHyper/atlhyper_master/commands/command"
+	"AtlHyper/atlhyper_master/commands/backup"
 )
 
 var (
@@ -72,7 +72,7 @@ func TestREADME_BackupAndRestoreMatchChart(t *testing.T) {
 	}
 	// 子命令的名字程序认得（不认识的退出码是 2）
 	for _, args := range [][]string{{take[2], "--help"}, {container.Args[0], "--help"}} {
-		if code := command.Run(args, io.Discard, io.Discard); code != 0 {
+		if code := backup.Run(args, io.Discard, io.Discard); code != 0 {
 			t.Errorf("主控程序不认 %v", args)
 		}
 	}

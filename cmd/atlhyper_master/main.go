@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master"
 	"AtlHyper/atlhyper_master/commands/account"
-	"AtlHyper/atlhyper_master/commands/command"
+	"AtlHyper/atlhyper_master/commands/backup"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/common/logger"
 )
@@ -21,7 +21,7 @@ func main() {
 		if args[0] == account.ResetPassword {
 			os.Exit(account.Run(args[1:], os.Stdout, os.Stderr))
 		}
-		os.Exit(command.Run(args, os.Stdout, os.Stderr))
+		os.Exit(backup.Run(args, os.Stdout, os.Stderr))
 	}
 
 	// 加载配置（优先，日志配置也在其中）

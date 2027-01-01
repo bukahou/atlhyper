@@ -1,4 +1,4 @@
-package command
+package backup
 
 import (
 	"encoding/json"

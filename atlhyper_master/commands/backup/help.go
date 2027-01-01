@@ -1,4 +1,4 @@
-package command
+package backup
 
 const helpText = `AtlHyper 主控
 

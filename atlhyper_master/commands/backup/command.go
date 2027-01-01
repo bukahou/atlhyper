@@ -1,6 +1,6 @@
-// Package command 主控程序的 backup / backup verify / restore 子命令：参数、输出与退出码。
+// Package backup 主控程序的 backup / backup verify / restore 子命令：参数、输出与退出码。
 // 做法都在 backup 包，这里只负责读参数、把结果写给人（默认）或脚本（--json）看
-package command
+package backup
 
 import (
 	"context"
