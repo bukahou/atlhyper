@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/context";
 import { homeAppsQuery } from "@/queries/overview";
 import { msText, rpsText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
-import { windowText } from "@/lib/format/window";
+import { lastWindowText } from "@/lib/format/window";
 import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
 import { useIdentityTitle } from "@/ui/identity/ServiceName";
 import { ServiceTile } from "@/ui/identity/Tile";
@@ -33,7 +33,7 @@ export function HomeApps({ clusterId, className }: { clusterId: string; classNam
   const h = t.ui.home.apps;
   const units = t.ui.services.units;
   const query = useQuery(homeAppsQuery(clusterId));
-  const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
+  const win = query.data ? lastWindowText(query.data.window, t.ui.home.win) : "";
   return (
     <Card title={h.title} aside={<UiLink href={paths.serviceMap()}>{h.all}</UiLink>} className={className}>
       <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.apps.length === 0} empty={fill(h.empty, { window: win })}>
