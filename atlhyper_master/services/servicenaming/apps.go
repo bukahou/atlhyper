@@ -1,6 +1,6 @@
-// Package serviceidentity 服务的「身份」：是哪个应用、短名字、第几种颜色、属于哪一组环境。
+// Package servicenaming 服务的「身份」：是哪个应用、短名字、第几种颜色、属于哪一组环境。
 // 应用与名字的规则在 apps.go、names.go，颜色分好就记进库里（colors.go），合成给页面的一份在 directory.go
-package serviceidentity
+package servicenaming
 
 import (
 	"strings"

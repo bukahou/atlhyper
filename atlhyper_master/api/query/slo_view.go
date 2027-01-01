@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master/api/query/sloview"
-	"AtlHyper/atlhyper_master/services/serviceidentity"
+	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	slomodel "AtlHyper/model/slo"
@@ -38,7 +38,7 @@ func (q *QueryService) entryEnvironments(clusterID, only string) (sloview.Enviro
 	if err != nil {
 		return sloview.Environments{}, err
 	}
-	envs := serviceidentity.NewEnvIndex(serviceidentity.SeenIn(snap))
+	envs := servicenaming.NewEnvIndex(servicenaming.SeenIn(snap))
 	return sloview.Environments{Only: only, Of: func(d model.DomainSLOResponseV2) string {
 		for _, s := range d.Services {
 			if g := envs.OfEntity(aiops.EntityKey(s.Namespace, "service", s.ServiceName)); s.Namespace != "" {

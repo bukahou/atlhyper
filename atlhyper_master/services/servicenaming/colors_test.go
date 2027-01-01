@@ -1,4 +1,4 @@
-package serviceidentity
+package servicenaming
 
 import (
 	"context"

@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"slices"
 
-	"AtlHyper/atlhyper_master/services/serviceidentity"
+	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
@@ -35,7 +35,7 @@ const (
 
 // boxServices 依赖图按应用与环境分框：要紧的框在前，其余忙的在前。入口、数据库画进用到它的每一个框；
 // 两个框之间的调用在两边各画一块对方的服务（Guest），线不穿过别的框
-func boxServices(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, colors map[serviceidentity.ColorKey]int) {
+func boxServices(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, colors map[servicenaming.ColorKey]int) {
 	home := identifyNodes(m, snap, colors)
 	nodes := make(map[string]*model.ServiceMapNode, len(m.Nodes))
 	for i := range m.Nodes {
@@ -54,7 +54,7 @@ func boxServices(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, colors 
 }
 
 // identifyNodes 每个服务方块的身份，返回它在哪个框里
-func identifyNodes(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, colors map[serviceidentity.ColorKey]int) map[string]boxAt {
+func identifyNodes(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, colors map[servicenaming.ColorKey]int) map[string]boxAt {
 	refOf := func(n *model.ServiceMapNode) apm.ServiceRef {
 		return apm.ServiceRef{Namespace: n.Namespace, Name: n.Name, Environment: n.Environment}
 	}
@@ -79,8 +79,8 @@ func identifyNodes(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, color
 }
 
 // identitiesOf 这几个服务的身份；快照里没有自己的记录的（只被别人调过）也要有
-func identitiesOf(snap *cluster.ClusterSnapshot, refs []apm.ServiceRef, colors map[serviceidentity.ColorKey]int) map[apm.ServiceRef]model.ServiceIdentityView {
-	seen := serviceidentity.SeenIn(snap)
+func identitiesOf(snap *cluster.ClusterSnapshot, refs []apm.ServiceRef, colors map[servicenaming.ColorKey]int) map[apm.ServiceRef]model.ServiceIdentityView {
+	seen := servicenaming.SeenIn(snap)
 	at := map[apm.ServiceRef]int{}
 	for i, s := range seen {
 		at[apm.ServiceRef{Namespace: s.Namespace, Name: s.Name, Environment: s.Environment}] = i
@@ -88,10 +88,10 @@ func identitiesOf(snap *cluster.ClusterSnapshot, refs []apm.ServiceRef, colors m
 	for _, ref := range refs {
 		if _, ok := at[ref]; !ok {
 			at[ref] = len(seen)
-			seen = append(seen, serviceidentity.Seen{Namespace: ref.Namespace, Name: ref.Name, Environment: ref.Environment, Traced: true})
+			seen = append(seen, servicenaming.Seen{Namespace: ref.Namespace, Name: ref.Name, Environment: ref.Environment, Traced: true})
 		}
 	}
-	ids := serviceidentity.Identities(seen, colors)
+	ids := servicenaming.Identities(seen, colors)
 	out := make(map[apm.ServiceRef]model.ServiceIdentityView, len(refs))
 	for _, ref := range refs {
 		out[ref] = ids[at[ref]]

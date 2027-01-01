@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"AtlHyper/atlhyper_master/services/serviceidentity"
+	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
@@ -22,9 +22,9 @@ func (e incidentsEngine) GetIncidents(context.Context, aiops.IncidentQueryOpts) 
 	return e.list, len(e.list), e.err
 }
 
-type fixedColors map[serviceidentity.ColorKey]int
+type fixedColors map[servicenaming.ColorKey]int
 
-func (c fixedColors) Of(string) map[serviceidentity.ColorKey]int { return c }
+func (c fixedColors) Of(string) map[servicenaming.ColorKey]int { return c }
 
 func directorySnap() *cluster.ClusterSnapshot {
 	svc := func(ns, name, env string) apm.APMService {

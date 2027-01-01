@@ -79,7 +79,7 @@ import (
 	"AtlHyper/atlhyper_master/self/writinglang"
 	"AtlHyper/atlhyper_master/services/profiles"
 	"AtlHyper/atlhyper_master/services/runtimeview"
-	"AtlHyper/atlhyper_master/services/serviceidentity"
+	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/services/serviceworkload"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/codeframe"
@@ -267,7 +267,7 @@ func NewMaster() (*Master, error) {
 		log.Warn("接入体检的上一次结果没读回来，等 Station 下一次带", "err", err)
 	}
 	// 每个服务在页面上是第几种颜色：第一次见到时分好、记进库，要排在补上「见过的服务」之后
-	serviceColors := serviceidentity.NewColors(db.ServiceColors)
+	serviceColors := servicenaming.NewColors(db.ServiceColors)
 	if err := serviceColors.Load(context.Background()); err != nil {
 		log.Warn("服务的颜色没读回来，收到快照时再读", "err", err)
 	}
