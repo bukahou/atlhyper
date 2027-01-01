@@ -30,7 +30,6 @@ import (
 	"AtlHyper/atlhyper_master/detect/hosthealth"
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/intake/chainsource"
-	"AtlHyper/atlhyper_master/intake/clockdiff"
 	"AtlHyper/atlhyper_master/intake/hourstats"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/machines"
@@ -39,8 +38,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-
-	"go.opentelemetry.io/otel"
 
 	"AtlHyper/atlhyper_master/api/gateway"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
@@ -58,10 +55,6 @@ import (
 	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/code/github"
-	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
-	aiopsincident "AtlHyper/atlhyper_master/detect/aiops/incident"
-	"AtlHyper/atlhyper_master/detect/datagap/loggap"
-	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/detect/platformhealth"
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/intake/agentsdk"
@@ -83,7 +76,6 @@ import (
 	"AtlHyper/atlhyper_master/services/profiles"
 	"AtlHyper/atlhyper_master/services/runtimeview"
 	"AtlHyper/atlhyper_master/services/servicememory"
-	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/codeframe"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -183,99 +175,11 @@ func NewMaster() (*Master, error) {
 		log.Warn("AI Provider 种子初始化失败", "err", err)
 	}
 
-	// 4. 初始化 EventPersistService
-	eventPersist := persist.NewEventPersistService(
-		data.store,
-		data.db.Event,
-		persist.EventPersistConfig{
-			RetentionDays:   cfg.Event.RetentionDays,
-			MaxCount:        cfg.Event.MaxCount,
-			CleanupInterval: cfg.Event.CleanupInterval,
-			TestTools:       cfg.TestTools.List(),
-		},
-	)
-	log.Info("事件持久化服务初始化完成")
-
-	// 4.1 初始化 SLO 路由映射更新器（仅保留路由映射写入，时序数据已迁移至 OTelSnapshot + ClickHouse）
-	sloRouteUpdater := persist.NewRouteUpdater(data.db.SLO)
-	log.Info("SLO 路由映射更新器初始化完成")
-
-	// 4.2 自带检测的开关（和平时比、容器出问题、Agent 失联）
-	detectors, err := newDetectorSwitches(context.Background(), data.db.NotifyDetector, cfg.DataHub.HeartbeatExpire)
+	detection, err := newDetection(cfg, data)
 	if err != nil {
 		return nil, err
 	}
-
-	// 4.3 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点、节点重启）；AIOps 引擎读它比出来的节点重启
-	changeRecorder := record.NewChangeRecorder(data.store, data.db.ChangeEvents).WithCommands(data.db.Command).WithNodeBoots(data.db.NodeBoots).WithWorkloadImages(data.db.WorkloadImages).WithWatchStart(data.db.ClusterWatch)
-
-	// 4.4 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）；计划内的中断（维护时段、停旧起新的发布）不当故障报
-	recurJournal, err := openRecurrenceJournal(data.dbPath)
-	if err != nil {
-		return nil, fmt.Errorf("failed to open recurrence journal: %w", err)
-	}
-	telemetryGaps, clocks, nodeAgents := telemetrygap.NewMemory(), clockdiff.NewMemory(), newNodeAgents() // 监控数据断没断：引擎每份快照判一次，通知模块读同一份；各集群、各台节点的时钟差多少；各台节点上的 Agent 断没断
-	platformTracker := platformhealth.NewTracker()                                                        // 集群底层：引擎每份快照推进一次，页面与 AI 读最近一次的判断
-	var aiopsEngine aiops.Engine
-	aiopsEngine = aiopscore.NewEngine(aiopscore.EngineConfig{
-		RecurrenceJournal: recurJournal,
-		Meter:             otel.Meter(aiopsincident.MeterName),
-		Detectors:         detectors,
-		Store:             data.store,
-		GraphRepo:         data.db.AIOpsGraph,
-		BaselineRepo:      data.db.AIOpsBaseline,
-		IncidentRepo:      data.db.AIOpsIncident,
-		NewUsuals:         data.db.NewUsuals, MemoryTrends: data.db.MemoryTrends,
-		NodeReboots: changeRecorder, // 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
-		Releases:    changeRecorder,
-		Platform:    platformTracker,
-		Telemetry:   telemetryGaps,
-		Expected:    interruptionSources(data.db, data.store, changeRecorder),
-		// 事件成员的 K8s 事件：测试工具名单前缀的来源不记（与 K8s 事件落库同一份名单）
-		TestTools: cfg.TestTools.List(),
-	})
-	log.Info("AIOps 引擎初始化完成")
-
-	// 4.5 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
-	serviceWorkloads := servicememory.NewServiceWorkloadMemory(data.db.TracedServiceWorkloads)
-	conformanceMemory := conformance.NewReportMemory().WithStore(data.db.ConformanceReport)
-	if err := conformanceMemory.Restore(context.Background()); err != nil {
-		log.Warn("接入体检的上一次结果没读回来，等 Station 下一次带", "err", err)
-	}
-	// 每个服务在页面上是第几种颜色：第一次见到时分好、记进库，要排在补上「见过的服务」之后
-	serviceColors := servicenaming.NewColors(data.db.ServiceColors)
-	if err := serviceColors.Load(context.Background()); err != nil {
-		log.Warn("服务的颜色没读回来，收到快照时再读", "err", err)
-	}
-	logGaps := loggap.NewGapMemory() // 日志平时最长的空档（日志新鲜度判断流用），只在内存里
-
-	// 4.6 代码来源：按镜像摘要读 OCI 标注（公开镜像匿名读，结果按摘要存库）、每个工作负载跑过哪些摘要；后台每分钟一轮，只读快照
-	imageMeta := imagemeta.NewImageMetaCache(imagemeta.NewOCIReader(imageMetaRequestTimeout), data.db.CodeLocate, imagemeta.DefaultLimits)
-	codeHistory := live.NewWorkloadHistory(data.db.CodeLocate)
-	codeRefresher := codelocate.NewCodeSourceRefresher(data.store, data.store, imageMeta, codeHistory)
-
-	// 5. 初始化 Processor（写入路径）：收下快照就回 Agent，下面几步在后台按集群一份一份做
-	proc := processor.NewProcessor(processor.Config{
-		Store: data.store,
-		// 链路服务名对应、接入体检的完整结果（只带摘要的那几份补成记下的）
-		Enricher: processor.ChainEnrichers(serviceWorkloads, serviceColors, conformanceMemory, logGaps, clocks, nodeAgents, access.machines),
-		OnSnapshotReceived: func(clusterID string) {
-			// 同步事件到数据库
-			if err := eventPersist.Sync(clusterID); err != nil {
-				log.Error("事件同步失败", "cluster", clusterID, "err", err)
-			}
-			// 更新 SLO 路由映射（时序数据已迁移，仅保留路由映射更新）
-			if err := sloRouteUpdater.Sync(data.store, clusterID); err != nil {
-				log.Error("SLO 路由映射更新失败", "cluster", clusterID, "err", err)
-			}
-			// AIOps 引擎处理
-			aiopsEngine.OnSnapshot(clusterID)
-			// 变更记录
-			changeRecorder.OnSnapshot(clusterID)
-		},
-		Meter: otel.Meter(processor.MeterName),
-	})
-	log.Info("数据处理器初始化完成")
+	intake := newIntake(data, access.machines, detection)
 
 	// 6. 初始化 Operations（写入路径，AI Service 依赖 cmdOps）
 	cmdOps := operations.NewCommandService(data.bus, data.db.Command, storePresence{store: data.store})
@@ -284,13 +188,13 @@ func NewMaster() (*Master, error) {
 
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
 	probeSvc := probes.NewProbeService(data.db.ProbeTarget, data.db.ProbeOpened, data.db.SLO, cmdOps, data.store).WithReach(data.db.ProbeAnswered, data.db.ProbeOutside)
-	aiopsEngine.SetProbeFailures(probeSvc) // 被连带对象的域名一层：读自带检测已经读到的探测结果，不另查
+	detection.engine.SetProbeFailures(probeSvc) // 被连带对象的域名一层：读自带检测已经读到的探测结果，不另查
 	// 6.2 入口路径：声明的共用组件存库，网关那一段每次从快照推（集群设置、故障链的变更关联、调查的上下文共用）
-	entryPaths := newEntryPaths(data.db, data.store, aiopsEngine)
+	entryPaths := newEntryPaths(data.db, data.store, detection.engine)
 
 	// 6.3 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
 	// 长时间范围的链路统计与日志条数由按整点存下的小时合出来，存着的不够用时照旧整段现查
-	hourStats := newHourStats(data.db, cmdOps, data.store, aiopsEngine)
+	hourStats := newHourStats(data.db, cmdOps, data.store, detection.engine)
 	agentQueries := agentquery.NewAgentQueryRunner(hourStats)
 	probeSvc.ShareQueries(agentQueries)
 	podMetrics := podmetrics.NewPodMetricsService(agentQueries, data.store)
@@ -333,42 +237,42 @@ func NewMaster() (*Master, error) {
 	agentEvidence := chainsource.NewAgentEvidenceReader(agentQueries)
 	planner := actions.NewPlanService(data.db.ActionPlans, cmdOps, data.store, data.db.AIOpsIncident, autonomy, data.db.Audit)
 	// 成功条件按事件里出过的信号推（基线定平时上沿），期满时经 Agent 现查服务指标
-	planner.SetCriteriaSources(actions.CriteriaSources{Signals: data.db.AIOpsIncident, Baselines: aiopsEngine, Services: agentEvidence})
+	planner.SetCriteriaSources(actions.CriteriaSources{Signals: data.db.AIOpsIncident, Baselines: detection.engine, Services: agentEvidence})
 	planner.SetIncidentTimeline(data.db.AIOpsIncident) // 批准、执行完成与结果记进事件时间线
 	planner.SetCommandRecords(data.db.Command)         // 结果没回来的重启期满时、主控重启后接手时按指令号核对指令历史
 	// 调查给的方案按改动的对象挂到它自己的事件；新结论按报告认这起事件的调查更早给的方案
 	planner.SetIncidentRouting(actions.IncidentRouting{Entities: data.db.AIOpsIncident, Reports: data.db.AIReport})
 	// 自动执行前核对对象与事件有没有关系（后端自己的记录与依赖图），另拦系统命名空间与调到 0
-	planner.SetAutoGuard(actions.AutoGuard{Records: data.db.AIOpsIncident, Graph: aiopsEngine, OwnNamespace: ownNamespace})
+	planner.SetAutoGuard(actions.AutoGuard{Records: data.db.AIOpsIncident, Graph: detection.engine, OwnNamespace: ownNamespace})
 	aiopsEnricher.SetPlanSink(planner)
-	aiopsEnricher.SetPlanSource(planner)          // 事件里的方案（谁批准、改了什么、结果）进调查与复盘起草的上下文
-	aiopsEnricher.SetCoGroups(aiopsEngine)        // 同一时刻同一条检测开的几起归成一组：只自动调查代表那一起
-	aiopsEnricher.SetLinks(aiopsEngine)           // 拓扑归并的源头与受影响事件写进调查与复盘的上下文
-	aiopsEnricher.SetIncidentDetails(aiopsEngine) // 自动深度分析先等一小段，到点按事件详情判断很快自己恢复
-	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
-	aiopsEngine.SubscribeCoGroups(aiopsEnricher.OnCoGroupMember) // 代表有结论后又有组员加入：自动重查一次
+	aiopsEnricher.SetPlanSource(planner)               // 事件里的方案（谁批准、改了什么、结果）进调查与复盘起草的上下文
+	aiopsEnricher.SetCoGroups(detection.engine)        // 同一时刻同一条检测开的几起归成一组：只自动调查代表那一起
+	aiopsEnricher.SetLinks(detection.engine)           // 拓扑归并的源头与受影响事件写进调查与复盘的上下文
+	aiopsEnricher.SetIncidentDetails(detection.engine) // 自动深度分析先等一小段，到点按事件详情判断很快自己恢复
+	detection.engine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
+	detection.engine.SubscribeCoGroups(aiopsEnricher.OnCoGroupMember) // 代表有结论后又有组员加入：自动重查一次
 	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
-	conditions := alertcond.NewConditionService(data.db.AlertConditions, aiopsEngine, data.store)
-	aiopsEngine.SetConditionClearing(conditions)           // 条件与自带检测开的事件「已回落、确认中」与状态机的同一个判断（事件页、通知、自动调查）
-	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
-	conditions.SetProbes(probeSvc)                         // 探测条件：各域名的最新状态与回放用的分桶结果
-	conditions.SetExpected(aiopsEngine)                    // 要开事件时，先问是不是计划内的中断
-	conditions.SetMachines(access.machines)                // 自带检测「机器没有声音了」
-	conditions.SetDetectors(detectors, data.store)         // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
+	conditions := alertcond.NewConditionService(data.db.AlertConditions, detection.engine, data.store)
+	detection.engine.SetConditionClearing(conditions)        // 条件与自带检测开的事件「已回落、确认中」与状态机的同一个判断（事件页、通知、自动调查）
+	conditions.SetHistory(cmdOps, conditionHistoryTimeout)   // 回放「过去 7 天会触发几次」经 Agent 查历史
+	conditions.SetProbes(probeSvc)                           // 探测条件：各域名的最新状态与回放用的分桶结果
+	conditions.SetExpected(detection.engine)                 // 要开事件时，先问是不是计划内的中断
+	conditions.SetMachines(access.machines)                  // 自带检测「机器没有声音了」
+	conditions.SetDetectors(detection.detectors, data.store) // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	health := hosthealth.NewBook(data.store, data.db.CapacityResult)
-	capacitySvc := capacity.NewCapacityService(data.db.CapacityResult, cmdOps, data.store, data.store, planner, aiopsEngine, capacity.Config{Params: model.DefaultCapacityParams()})
+	capacitySvc := capacity.NewCapacityService(data.db.CapacityResult, cmdOps, data.store, data.store, planner, detection.engine, capacity.Config{Params: model.DefaultCapacityParams()})
 	capacitySvc.SetEarlierDays(hourStats)
 	wireObjectDetectors(conditions, capacitySvc, health, access.machines, data.store, data.db.Settings)
 	// 7.3.2 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
-	errorGroups := errorgroups.NewErrorGroupService(data.db.ErrorGroups, cmdOps, data.store, aiopsEngine, data.store)
+	errorGroups := errorgroups.NewErrorGroupService(data.db.ErrorGroups, cmdOps, data.store, detection.engine, data.store)
 	errorGroups.ShareQueries(agentQueries)
 	conditions.SetErrors(errorGroups)      // 错误条件：每分钟刷新的次数留在内存里按时间段数，回放按 5 分钟一格取历史
 	conditions.SetErrorBriefs(errorGroups) // 错误条件盯的是哪一种（服务、类型、操作）：事件详情与调查的上下文写出来
 	errorGroups.SetWatchers(conditions)    // 错误分组反查盯着它的条件开的事件
 	aiopsEnricher.SetConditionTargets(conditions)
 	aiopsEnricher.SetProbeTargets(probeSvc) // 自带检测开的事件：检测目标的路径、期望与门槛进调查的上下文
-	platformHealth := platformhealth.NewService(platformTracker, aiopsEngine)
+	platformHealth := platformhealth.NewService(detection.platformTracker, detection.engine)
 	aiopsEnricher.SetPlatformHealth(platformHealth) // 节点与入口的事件：集群底层的四行进调查的上下文
 	aiopsEnricher.SetEntryPaths(entryPaths)         // 入口事件：从外面到入口经过的组件（自动推的与声明的）进调查的上下文
 
@@ -380,12 +284,12 @@ func NewMaster() (*Master, error) {
 	planner.SetProfiles(profileSvc) // 抓剖析的方案批准后经它抓，结果按 plan:<编号> 挂回方案
 	// 事件升级、复发时判「服务慢而 CPU 不高」，满足就建议抓一次协程剖析（建方案；回调只入队）
 	profileHints := actions.NewProfileSuggester(planner, actions.ProfileSuggestDeps{Policy: autonomy, Signals: data.db.AIOpsIncident,
-		Snapshots: data.store, Targets: profileSvc, Baselines: aiopsEngine})
-	aiopsEngine.SubscribeTransitions(profileHints.OnTransition)
+		Snapshots: data.store, Targets: profileSvc, Baselines: detection.engine})
+	detection.engine.SubscribeTransitions(profileHints.OnTransition)
 	// 7.4 复盘（A4）：升级过的事件恢复时补记录，按档位用分析模型自动起草
-	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: data.db.Postmortems, Incidents: aiopsEngine, Deliveries: data.db.NotifyDelivery,
+	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: data.db.Postmortems, Incidents: detection.engine, Deliveries: data.db.NotifyDelivery,
 		Users: data.db.User, Drafter: aiopsEnricher, Level: autonomy, Reports: data.db.AIReport, TestTools: cfg.TestTools.List()})
-	aiopsEngine.SubscribeTransitions(postmortems.OnIncidentTransition)
+	detection.engine.SubscribeTransitions(postmortems.OnIncidentTransition)
 	log.Info("AIOps Enricher 初始化完成（后台自动分析已启用）")
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
@@ -393,14 +297,14 @@ func NewMaster() (*Master, error) {
 		Machines:   infraquery.MachineDeps{Registry: access.machines, PublicURL: cfg.Server.PublicURL, Disks: capacitySvc, Health: health},
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
 		About:      settingsquery.AboutDeps{SchemaVersion: data.db.SchemaVersion, StartedAt: startedAt},
-		LogGaps:    logGaps, Clocks: clocks, Telemetry: telemetryGaps, ChangeEventRepo: data.db.ChangeEvents, WatchStart: data.db.ClusterWatch,
+		LogGaps:    intake.logGaps, Clocks: detection.clocks, Telemetry: detection.telemetryGaps, ChangeEventRepo: data.db.ChangeEvents, WatchStart: data.db.ClusterWatch,
 		ActionPlanRepo: data.db.ActionPlans, LongHistory: hourStats,
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
 		Evidence: incidentsquery.EvidenceSources{ProbeHosts: probeSvc, Agent: agentEvidence, Errors: errorGroups,
 			Profiles: profileSvc, Rightsizing: capacitySvc, PlanProfiles: profileSvc, Programs: agentEvidence},
 
-		ServiceColors:      serviceColors,
+		ServiceColors:      intake.serviceColors,
 		IncidentOwnerRepo:  data.db.IncidentOwners,
 		AlertConditionRepo: data.db.AlertConditions,
 		ConditionTargets:   conditions,
@@ -419,7 +323,7 @@ func NewMaster() (*Master, error) {
 		Bus:                data.bus,
 		EventRepo:          data.db.Event,
 		SLORepo:            data.db.SLO,
-		AIOpsEngine:        aiopsEngine,
+		AIOpsEngine:        detection.engine,
 		AIOpsAI:            aiopsEnricher,
 		AdminRepos: query.AdminRepos{
 			Audit:      data.db.Audit,
@@ -473,7 +377,7 @@ func NewMaster() (*Master, error) {
 	// 组合统一 Service
 	svc := service.NewService(q, cmdOps, adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
 
-	releaseWatch := watchReleases(changeRecorder, svc, data.db, data.store, agentQueries, hourStats)
+	releaseWatch := watchReleases(detection.changes, svc, data.db, data.store, agentQueries, hourStats)
 
 	// 9. 初始化 AgentSDK
 	agentServer := agentsdk.NewServer(agentsdk.Config{
@@ -481,7 +385,7 @@ func NewMaster() (*Master, error) {
 		CommandTimeout: cfg.Timeout.CommandPoll,
 		Bus:            data.bus,
 		Parallel:       agentsdk.ParallelReads{Ops: cfg.AgentReads.PageQueries, AI: cfg.AgentReads.AIQueries},
-		Processor:      proc,
+		Processor:      intake.processor,
 		CmdRepo:        data.db.Command,
 		Gate:           planner,                 // 方案的指令交给 Agent 之前再核对一次：事件恢复了、自动执行关了的撤掉
 		NoteReceipt:    actions.NoteLateReceipt, // 方案已有结论之后才到的回执补记进方案与事件时间线
@@ -500,16 +404,16 @@ func NewMaster() (*Master, error) {
 		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, data.db, aiopsEngine, data.store, detectors, telemetryGaps, clocks, nodeAgents, missedTroubles(agentQueries, hourStats), opsLocation, writingLanguage))
+	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, data.db, detection.engine, data.store, detection.detectors, detection.telemetryGaps, detection.clocks, detection.nodeAgents, missedTroubles(agentQueries, hourStats), opsLocation, writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}
 	// 事件变化交给通知模块。回调只入队：引擎拿着事件写入队列的锁时调用它
 	aiopsEnricher.SetNotifyPolicy(alertMgr) // 起草复盘时这起事件适用的通知策略（从通知的实际配置渲染）
-	aiopsEngine.SubscribeTransitions(alertMgr.OnIncidentTransition)
-	aiopsEngine.SubscribeLinks(alertMgr.OnIncidentLink)
-	aiopsEngine.SubscribeImpacts(alertMgr.OnIncidentImpacts) // 被连带的对象写进源头那条的影响范围
-	aiopsEngine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
+	detection.engine.SubscribeTransitions(alertMgr.OnIncidentTransition)
+	detection.engine.SubscribeLinks(alertMgr.OnIncidentLink)
+	detection.engine.SubscribeImpacts(alertMgr.OnIncidentImpacts) // 被连带的对象写进源头那条的影响范围
+	detection.engine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
 	// 方案在等人批准、有了结果、3 档自己执行时发一条说明（跟着事件告警的路由）
 	planner.SubscribeActivity(alertMgr.OnIncidentActivity)
 	log.Info("通知模块初始化完成")
@@ -557,7 +461,7 @@ func NewMaster() (*Master, error) {
 		Overview:    svc,
 		Commands:    hourStats, // 按时间窗查服务统计时与服务页同一份数；其余原样下发
 		ToolTimeout: cfg.AI.ToolTimeout,
-		AIOps:       aiopsEngine,
+		AIOps:       detection.engine,
 		SummarizeIncident: func(ctx context.Context, incidentID string) (any, error) {
 			return aiopsEnricher.Summarize(ctx, incidentID)
 		},
@@ -583,7 +487,7 @@ func NewMaster() (*Master, error) {
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
 	// 代码来源（设置 · 代码来源、服务详情、AI 的 code_source、代码改动同一份）：仓库能不能读与 AI 的代码工具同一份范围
-	codeLocateDeps := codelocate.Deps{Snapshots: data.store, Registrations: data.db.CodeRegistrations, Images: imageMeta, History: data.db.CodeLocate, Errors: errorGroups}
+	codeLocateDeps := codelocate.Deps{Snapshots: data.store, Registrations: data.db.CodeRegistrations, Images: intake.imageMeta, History: data.db.CodeLocate, Errors: errorGroups}
 	var ghScope *aitools.GitHubRepoScope
 	if codeHost != nil {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库
@@ -610,7 +514,7 @@ func NewMaster() (*Master, error) {
 	aiService.SetToolBase(toolBase)
 	aiopsEnricher.SetTools(toolBase) // 初步看法的材料：退出过的容器最后的日志
 	// 回答旁「引用的数据」与「你还可以」：快照里的现值与曲线、事件状态、有没有等批准的方案
-	aiService.SetRefResolver(aitools.NewRefResolver(data.store, aiopsEngine, planner, podMetrics))
+	aiService.SetRefResolver(aitools.NewRefResolver(data.store, detection.engine, planner, podMetrics))
 	aiService.SetErrorGroupNames(errorGroups) // 步骤里按指纹查错误时写这种错误的名字
 	log.Info("AI 工具注册完成", "tools", aiService.Tools().Names())
 
@@ -662,17 +566,17 @@ func NewMaster() (*Master, error) {
 		CodeSources:        codeSources,
 		CodeLocate:         codeSources,
 		Profiles:           profileSvc,
-		Detectors:          detectors,
+		Detectors:          detection.detectors,
 		Probes:             probeSvc,
 		PlatformHealth:     platformHealth,
 		Environment:        environmentCheck,
 		EntryPaths:         entryPaths,
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,
-		NewUsuals:          aiopsEngine,
+		NewUsuals:          detection.engine,
 		PodMetrics:         podMetrics,
 		AgentQueries:       agentQueries,
-		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil).WithMemory(conformanceMemory).WithCodeSources(codeSources),
+		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil).WithMemory(intake.conformance).WithCodeSources(codeSources),
 		AuditRetention:     cfg.Database.AuditRetention,
 
 		ConversationRetention: cfg.Database.AIConversationRetention,
@@ -684,8 +588,8 @@ func NewMaster() (*Master, error) {
 		store:         data.store,
 		bus:           data.bus,
 		database:      data.db,
-		recurJournal:  recurJournal,
-		processor:     proc,
+		recurJournal:  detection.recurJournal,
+		processor:     intake.processor,
 		service:       svc,
 		agentSDK:      agentServer,
 		gateway:       gw,
@@ -694,9 +598,9 @@ func NewMaster() (*Master, error) {
 		programs:      access.programs,
 		machines:      access.machines,
 		selfProfile:   selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
-		eventPersist:  eventPersist,
+		eventPersist:  detection.eventPersist,
 		alertManager:  alertMgr,
-		aiopsEngine:   aiopsEngine,
+		aiopsEngine:   detection.engine,
 		aiopsEnricher: aiopsEnricher,
 		planner:       planner,
 		profileHints:  profileHints,
@@ -709,9 +613,9 @@ func NewMaster() (*Master, error) {
 		releaseWatch:  releaseWatch,
 		telemetry:     tel,
 
-		serviceWorkloads: serviceWorkloads,
-		imageMeta:        imageMeta,
-		codeRefresher:    codeRefresher,
+		serviceWorkloads: intake.serviceWorkloads,
+		imageMeta:        intake.imageMeta,
+		codeRefresher:    intake.codeRefresher,
 
 		lostResults: cmdOps,
 
