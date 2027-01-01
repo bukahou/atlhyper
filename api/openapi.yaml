@@ -15192,18 +15192,25 @@ components:
           description: 峰值严重度：只升不降
         subject:
           type: string
+          description: 主体键：同一工作负载的 Pod 归到一个主体，如 shop/deployment/api；其他实体的主体就是它自己
         subjectType:
           type: string
+          description: 主体的类型，由后端从 subject 解析：deployment / statefulset / daemonset / job / cronjob / pod / service / node / ingress …
         subjectNamespace:
           type: string
+          description: 主体的命名空间，由后端从 subject 解析；节点等集群级对象为空串
         subjectName:
           type: string
+          description: 主体的名称，由后端从 subject 解析
         rootCause:
           type: string
+          description: 当前的领头实体的键；Pod 重建后会更新
         peakRisk:
           type: number
+          description: 百分制 [0, 100] —— 列表、详情、事件模式里口径一致，前端不换算
         peakRiskLevel:
           type: string
+          description: 峰值风险的等级
         riskBasis:
           type: string
           enum: [engine, severity]
@@ -15212,6 +15219,7 @@ components:
           type: string
         escalatedAt:
           type: string
+          description: 首次升级为「事件中」的时间；没升级过为 null
           nullable: true
         resolvedAt:
           type: string
@@ -15236,6 +15244,7 @@ components:
           description: 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在
         recurrence:
           type: integer
+          description: 复发次数；警告级的反复也计入
         lastActiveAt:
           type: string
           format: date-time
@@ -15294,14 +15303,18 @@ components:
           description: 复盘状态；事件还在进行为空串
         rootIncidentId:
           type: string
+          description: 受影响事件：归到的源头事件号；不是受影响事件时为空串
         root:
           nullable: true
+          description: 受影响事件：源头的概要（平铺时「源头：<主体>」用）；否则 null
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentLinkRef'
         linkedCount:
           type: integer
+          description: 源头事件：当前归到它下面的受影响事件数；否则 0
         impacted:
           type: array
+          description: 只在 grouped=true 且本条是源头时给出，否则为空数组
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
         blamed:
@@ -15325,6 +15338,7 @@ components:
           - $ref: '#/components/schemas/AIOpsIncidentPlanRecovery'
         owner:
           nullable: true
+          description: 处理人（认领 / 转交后）；没人认领为 null
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentOwner'
         ownerVersion:
@@ -15337,6 +15351,7 @@ components:
           description: 这起事件上几份方案的执行结果待核实（要有人去集群里看过；核实之前同一对象不再自动执行）；没有为 0
         waitingSeconds:
           type: integer
+          description: 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null
           nullable: true
     ConditionTargetView:
       type: object
@@ -16000,12 +16015,14 @@ components:
           type: string
         root:
           nullable: true
+          description: 本事件归到某个源头时给出，否则 null
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentLinkRef'
         linkedCount:
           type: integer
         impacted:
           type: array
+          description: 本事件是源头时：归到它下面的受影响事件；否则空数组
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
         blamed:
@@ -16052,13 +16069,16 @@ components:
             $ref: '#/components/schemas/AIOpsIncidentTimeline'
         headline:
           nullable: true
+          description: null = 没有证据（原因见 evidenceStatus）
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentHeadline'
         evidenceStatus:
           type: string
+          description: recorded = 有证据；propagation_only = 只有依赖传播、本主体没有本地异常；not_recorded = 改版前的事件，当时没有记录证据
           enum: [recorded, propagation_only, not_recorded]
         subjectPresent:
           type: boolean
+          description: 主体的对象在当前快照里是否还在；false = 已删除；null / 缺省 = 不知道
           nullable: true
         impact:
           $ref: '#/components/schemas/AIOpsIncidentImpact'
@@ -16401,6 +16421,7 @@ components:
       properties:
         startedAt:
           type: string
+          description: 什么时候开始、出了什么事；旧事件没有记下的为 null
           format: date-time
         what:
           description: 出了什么事；旧事件没有记下的为 null
@@ -16411,12 +16432,15 @@ components:
           type: string
         subject:
           type: string
+          description: 主体键，如 shop/service/api
         subjectType:
           type: string
         subjectNamespace:
           type: string
+          description: 后端由 subject 解析出的命名空间（集群级对象为空串）
         subjectName:
           type: string
+          description: 后端由 subject 解析出的名称
         state:
           type: string
           enum: [healthy, warning, incident, recovery, stable]
@@ -16425,6 +16449,7 @@ components:
           enum: [low, medium, high, critical]
         path:
           type: array
+          description: 从受影响事件的成员沿依赖走到源头的成员；第一步的 edge 为空串
           items:
             $ref: '#/components/schemas/AIOpsLinkPathStep'
         linkedAt:

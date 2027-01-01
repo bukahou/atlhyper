@@ -7211,12 +7211,19 @@ export interface components {
              * @enum {string}
              */
             severity: "low" | "medium" | "high" | "critical";
+            /** @description 主体键：同一工作负载的 Pod 归到一个主体，如 shop/deployment/api；其他实体的主体就是它自己 */
             subject: string;
+            /** @description 主体的类型，由后端从 subject 解析：deployment / statefulset / daemonset / job / cronjob / pod / service / node / ingress … */
             subjectType: string;
+            /** @description 主体的命名空间，由后端从 subject 解析；节点等集群级对象为空串 */
             subjectNamespace: string;
+            /** @description 主体的名称，由后端从 subject 解析 */
             subjectName: string;
+            /** @description 当前的领头实体的键；Pod 重建后会更新 */
             rootCause: string;
+            /** @description 百分制 [0, 100] —— 列表、详情、事件模式里口径一致，前端不换算 */
             peakRisk: number;
+            /** @description 峰值风险的等级 */
             peakRiskLevel: string;
             /**
              * @description 峰值风险与成员风险的来历：engine = 引擎打分；severity = 条件 / 自带检测开的事件，风险是按严重度换算的常数，不当风险显示，看 severity
@@ -7224,6 +7231,7 @@ export interface components {
              */
             riskBasis: "engine" | "severity";
             startedAt: string;
+            /** @description 首次升级为「事件中」的时间；没升级过为 null */
             escalatedAt: string | null;
             resolvedAt: string | null;
             /**
@@ -7237,6 +7245,7 @@ export interface components {
             evidenceGaps: components["schemas"]["AIOpsEvidenceGap"][] | null;
             /** @description 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在 */
             durationS: number;
+            /** @description 复发次数；警告级的反复也计入 */
             recurrence: number;
             /**
              * Format: date-time
@@ -7285,9 +7294,13 @@ export interface components {
              * @enum {string}
              */
             postmortemStatus: "" | "none" | "draft" | "confirmed" | "skipped";
+            /** @description 受影响事件：归到的源头事件号；不是受影响事件时为空串 */
             rootIncidentId: string;
+            /** @description 受影响事件：源头的概要（平铺时「源头：<主体>」用）；否则 null */
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
+            /** @description 源头事件：当前归到它下面的受影响事件数；否则 0 */
             linkedCount: number;
+            /** @description 只在 grouped=true 且本条是源头时给出，否则为空数组 */
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
             /** @description 多出来的时间或失败，大半花在哪一个数据库、集群外面的地址上（按调用它的一侧记的算，它自己没有单独的检测）：源头是它；看不出为 null */
             blamed: components["schemas"]["AIOpsDependencyBlame"] | null;
@@ -7300,6 +7313,7 @@ export interface components {
             ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "plan_unclear" | "self_recovered" | "lost_closed" | "not_needed";
             /** @description ownerStatus = plan_recovered 或 plan_unclear 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
+            /** @description 处理人（认领 / 转交后）；没人认领为 null */
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             /**
              * Format: int64
@@ -7308,6 +7322,7 @@ export interface components {
             ownerVersion: number;
             /** @description 这起事件上几份方案的执行结果待核实（要有人去集群里看过；核实之前同一对象不再自动执行）；没有为 0 */
             plansToVerify: number;
+            /** @description 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null */
             waitingSeconds: number | null;
         };
         /** @description 告警条件盯的对象（事件详情、深度分析与复盘的上下文、AI 的事件工具同一份） */
@@ -7708,8 +7723,10 @@ export interface components {
             /** @enum {string} */
             postmortemStatus: "" | "none" | "draft" | "confirmed" | "skipped";
             rootIncidentId: string;
+            /** @description 本事件归到某个源头时给出，否则 null */
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
             linkedCount: number;
+            /** @description 本事件是源头时：归到它下面的受影响事件；否则空数组 */
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
             /** @description 多出来的时间或失败，大半花在哪一个数据库、集群外面的地址上（按调用它的一侧记的算，它自己没有单独的检测）：源头是它；看不出为 null */
             blamed: components["schemas"]["AIOpsDependencyBlame"] | null;
@@ -7733,9 +7750,14 @@ export interface components {
             waitingSeconds: number | null;
             entities: components["schemas"]["AIOpsIncidentEntity"][];
             timeline: components["schemas"]["AIOpsIncidentTimeline"][];
+            /** @description null = 没有证据（原因见 evidenceStatus） */
             headline: components["schemas"]["AIOpsIncidentHeadline"] | null;
-            /** @enum {string} */
+            /**
+             * @description recorded = 有证据；propagation_only = 只有依赖传播、本主体没有本地异常；not_recorded = 改版前的事件，当时没有记录证据
+             * @enum {string}
+             */
             evidenceStatus: "recorded" | "propagation_only" | "not_recorded";
+            /** @description 主体的对象在当前快照里是否还在；false = 已删除；null / 缺省 = 不知道 */
             subjectPresent: boolean | null;
             impact: components["schemas"]["AIOpsIncidentImpact"];
             evidence: components["schemas"]["AIOpsIncidentEvidence"][];
@@ -7944,19 +7966,26 @@ export interface components {
             source: "caller_edge" | "ingress_slo" | "probe";
         };
         AIOpsIncidentLinkRef: {
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description 什么时候开始、出了什么事；旧事件没有记下的为 null
+             */
             startedAt: string;
             /** @description 出了什么事；旧事件没有记下的为 null */
             what: components["schemas"]["IncidentWhat"] | null;
             incidentId: string;
+            /** @description 主体键，如 shop/service/api */
             subject: string;
             subjectType: string;
+            /** @description 后端由 subject 解析出的命名空间（集群级对象为空串） */
             subjectNamespace: string;
+            /** @description 后端由 subject 解析出的名称 */
             subjectName: string;
             /** @enum {string} */
             state: "healthy" | "warning" | "incident" | "recovery" | "stable";
             /** @enum {string} */
             severity: "low" | "medium" | "high" | "critical";
+            /** @description 从受影响事件的成员沿依赖走到源头的成员；第一步的 edge 为空串 */
             path?: components["schemas"]["AIOpsLinkPathStep"][];
             linkedAt?: string | null;
         };

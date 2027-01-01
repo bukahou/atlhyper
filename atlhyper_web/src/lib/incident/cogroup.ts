@@ -39,7 +39,7 @@ export function sharedText(shared: IncidentCoGroup["shared"], kinds: Record<stri
 }
 
 /** 按组的种类取文字：副本组用 replicas 里的几句，节点组用 node 里的几句，其余照旧 */
-function textsFor(g: Pick<IncidentCoGroup, "kind" | "shared" | "alike">, texts: CoGroupTexts): CoGroupTexts {
+function textsFor(g: Pick<IncidentCoGroup, "kind"> & Partial<Pick<IncidentCoGroup, "shared" | "alike">>, texts: CoGroupTexts): CoGroupTexts {
   if (g.kind === "together" && texts.together) {
     const t = texts.together;
     const [plain, shared] = g.alike === false ? [t.headUnlike, t.headUnlikeShared] : [t.head ?? texts.head, t.headShared]; // 各处的毛病不一样时不说「多半是同一个原因」

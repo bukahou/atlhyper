@@ -41,7 +41,7 @@ describe("recoveredText", () => {
   it("其余照旧", () => {
     expect(recoveredText("self_recovered", null, owner)).toBe("自己恢复的（没人认领）");
     expect(recoveredText("unclaimed", null, owner)).toBe("没人认领");
-    expect(recoveredText(undefined, undefined, owner)).toBe("没人认领");
+    expect(recoveredText(undefined, null, owner)).toBe("没人认领");
   });
 });
 

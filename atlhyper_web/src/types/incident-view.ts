@@ -5,7 +5,6 @@
  * 风险一律 0–100 整数；时间一律 UTC（RFC 3339），前端按浏览器时区显示。
  */
 import type { components } from "@/types/api.gen";
-import type { IncidentTimelineItem } from "./incident-timeline";
 
 type Schemas = components["schemas"];
 
@@ -41,84 +40,19 @@ export type IncidentSignal =
   | "cluster_dns"
   | "other";
 
-/** 结论那一句话的素材：主证据（evidence 里分数最高的一条） */
-export type IncidentHeadline = Schemas["AIOpsIncidentHeadline"];
-
 /** 影响数字；不适用的项为 null */
 export type IncidentImpact = Schemas["AIOpsIncidentImpact"];
-
-/** 关键证据：按信号类型去重，按最高分数从高到低 */
-type IncidentEvidence = Schemas["AIOpsIncidentEvidence"];
 
 /** 「比平时差」的几个数：现在、前几天这个时候、变差之前、从什么时候起 */
 export type WorseThanUsual = Schemas["AIOpsWorseThanUsual"];
 
-/** 成员：与 entities 一一对应，补上当前快照里的状态 */
-type IncidentMember = Schemas["AIOpsIncidentMember"];
-
 export type * from "./incident-timeline";
-
-/**
- * 证据的情况：recorded = 有证据；propagation_only = 只有依赖传播、本主体没有本地异常；
- * not_recorded = 改版前的事件，当时没有记录证据
- */
-type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
 
 /** 处理人那一栏的一个动作：claim / handoff / release；locked = 没有权限，出带锁的按钮 */
 /** 「就当新的平时」一栏与其中一项 */
 export type IncidentNewUsual = components["schemas"]["IncidentNewUsual"];export type IncidentOwnerAction = components["schemas"]["AIOpsIncidentOwnerAction"];
 
-/** 详情响应在原有字段之外新增的几项 */
-export interface IncidentDetailView {
-  /** 看的人在处理人那一栏能做的动作（后端按权限、处理人、是否在等接手给；页面照着出按钮） */
-  ownerActions: IncidentOwnerAction[];
-  /** 「就当新的平时」一栏；别的事件为 null，换版那一会儿旧版主控不给 */
-  newUsual?: IncidentNewUsual | null;
-  /** 服务实际恢复（后端按快照给）：风险已回落时给；at 为 null 时按 unknownReason 说明，改说风险回落的时刻；还在异常中为 null */
-  actualRecovery: components["schemas"]["AIOpsIncidentActualRecovery"] | null;
-  /** null = 没有证据（原因见 evidenceStatus） */
-  headline: IncidentHeadline | null;
-  evidenceStatus: IncidentEvidenceStatus;
-  /** 主体的对象在当前快照里是否还在；false = 已删除；null / 缺省 = 不知道 */
-  subjectPresent?: boolean | null;
-  /** 始终是对象；各项为 null = 不知道或不适用（如集群快照不可用） */
-  impact: IncidentImpact;
-  evidence: IncidentEvidence[];
-  members: IncidentMember[];
-  timelineView: IncidentTimelineItem[];
-  /** 顶上那句结论用哪个模板、填什么（后端选好） */
-  verdict: import("@/lib/incident/view-format").IncidentVerdict;
-  /** 同一主体在这起之前出过的事件；null = 读不到（不是没出过） */
-  similar: IncidentSimilar | null;
-  /** 这一起接在哪一起后面（那一起恢复后稳定够久又出问题，另开了这一起）；没有为 null */
-  previous: IncidentNeighbor | null;
-  /** 这一起后面另开了哪一起；没有为 null */
-  next: IncidentNeighbor | null;
-  /** 恢复后再出问题算不算同一起（后端按推进事件时同一条规则判）：reopen = 稳定满 recurWithinSeconds 另开一起；same = 一直记在这一起（只到过警告） */
-  recurRule: IncidentRecurRule;
-  /** 另开一起的门槛（秒） */
-  recurWithinSeconds: number;
-  /** 恢复观察中：观察期（秒）、从哪一刻起、预计何时关闭（后端按推进事件时同一条规则给）；不在恢复观察中为 null */
-  observation: { periodSeconds: number; since: string | null; closeAt: string | null } | null;
-}
-
 export type IncidentRecurRule = components["schemas"]["AIOpsIncidentDetail"]["recurRule"];
 
 /** 同一对象前后相接的另一起：编号、开始、异常结束（还在异常中为 null）、两起之间稳定了多久（秒，后端算好；不知道为 null） */
 export type IncidentNeighbor = Schemas["IncidentNeighbor"];
-
-/** 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起），后端算好 */
-interface IncidentSimilar {
-  windowDays: number;
-  count: number;
-  /** 一般持续多久（中位数，后端算；失联关闭的不算在内）；能算时长的不到 2 起为 null */
-  medianDurationS: number | null;
-  /** 最长的一起（后端算；失联关闭的不算在内） */
-  maxDurationS: number;
-  /** 中位数与最长按几起算的（后端给） */
-  measuredCount: number;
-  /** 失联关闭、没算进时长的几起（后端给） */
-  lostCount: number;
-  /** 最近的几起，新的在前 */
-  recent: { id: string; startedAt: string; durationS: number; severity: string; state: string; /** 那一起因失联关闭：不知道何时结束，不写时长 */ endUnknown: boolean }[];
-}

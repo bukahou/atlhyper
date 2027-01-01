@@ -13,10 +13,10 @@ import type { IncidentCoGroup } from "@/types/incident-grouping";
 
 const span = { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" };
 const member = (id: string, name: string) => ({ incidentId: id, subject: `_cluster/host/${name}`, subjectType: "host", subjectName: name, state: "incident", severity: "high" });
-const group = (representative: boolean): IncidentCoGroup => ({
+const group = (representative: boolean) => ({
   id: "inc-a", representative, size: 16, windowSeconds: 120,
   members: [member("inc-a", "a.example.com"), member("inc-b", "b.example.com")],
-});
+}) as IncidentCoGroup;
 
 describe("coGroupLines", () => {
   it("代表：这一组的调查在这里；组员：与另外 N−1 起同时发生、调查见代表（带代表的名字与编号）", () => {
@@ -40,10 +40,10 @@ describe("groupedSkipText", () => {
 
 // 同一组副本先后出同样的事（风险状态机开的）：页面、列表、时间线按这一种写，不写成「同一时刻同一条检测」
 describe("副本组", () => {
-  const replicas = (representative: boolean): IncidentCoGroup => ({
+  const replicas = (representative: boolean) => ({
     id: "inc-1", representative, kind: "replicas", size: 3, windowSeconds: 1800,
     members: [member("inc-1", "cache-0"), member("inc-2", "cache-1"), member("inc-3", "cache-2")],
-  });
+  }) as IncidentCoGroup;
   it("代表、组员、右上角、列表折叠（中日文）", () => {
     const rep = coGroupLines(replicas(true), incidentsZh.coGroup, span);
     expect(rep.head).toBe("这一组的调查在这里：同一组副本先后有 3 起出了同样的问题，只自动调查、自动起草复盘这一起");
@@ -70,10 +70,10 @@ describe("staleConclusionText", () => {
 });
 
 describe("节点组（一台节点出事时一起出的）", () => {
-  const nodeGroup = (representative: boolean): IncidentCoGroup => ({
+  const nodeGroup = (representative: boolean) => ({
     id: "inc-node", representative, kind: "node", size: 39, windowSeconds: 900,
     members: [{ incidentId: "inc-node", subject: "_cluster/node/node-a", subjectType: "node", subjectName: "node-a", state: "warning", severity: "high" }, member("inc-b", "b")],
-  });
+  }) as IncidentCoGroup;
   it("代表是节点那一起；组员写调查见节点那一起；右上角写节点开立前后多久；列表折叠与时间线；日文同义", () => {
     expect(coGroupTitle(nodeGroup(true), incidentsZh.coGroup)).toBe("一台节点出事时一起出的");
     const rep = coGroupLines(nodeGroup(true), incidentsZh.coGroup, span);
@@ -90,11 +90,11 @@ describe("节点组（一台节点出事时一起出的）", () => {
 });
 
 describe("同一次发布带出的几起", () => {
-  const release = (representative: boolean): IncidentCoGroup => ({
+  const release = (representative: boolean) => ({
     id: "inc-a", representative, size: 7, windowSeconds: 300, kind: "release",
     release: { origin: "argocd", app: "shop", revision: "abc1234" },
     members: [member("inc-a", "checkout"), member("inc-b", "gateway")],
-  });
+  }) as IncidentCoGroup;
   it("标题、代表与组员那一句写明是哪一次发布（应用与提交号由后端给）", () => {
     expect(coGroupTitle(release(true), incidentsZh.coGroup)).toBe("同一次发布带出的几起");
     expect(coGroupLines(release(true), incidentsZh.coGroup, span).head).toBe("这一组的调查在这里：同一次发布（shop，提交 abc1234）之后 7 个服务先后出了问题，只自动调查、自动起草复盘这一起");
@@ -123,7 +123,7 @@ describe("coGroupPostmortemText", () => {
 // 一个原因弄坏一片的几种：说得出共同的那一处就写出来，说不出不编
 describe("一个原因弄坏一片", () => {
   const shared = (kind: string, name: string, namespace = "", source = false, address = "") => ({ kind, namespace, name, address, source });
-  const one = (kind: IncidentCoGroup["kind"], representative: boolean, s: IncidentCoGroup["shared"]): IncidentCoGroup => ({ ...group(representative), kind, shared: s, size: 21 });
+  const one = (kind: IncidentCoGroup["kind"], representative: boolean, s: IncidentCoGroup["shared"]) => ({ ...group(representative), kind, shared: s, size: 21 }) as IncidentCoGroup;
 
   it("同一分钟一起坏的：看得出共同点与看不出各一句", () => {
     expect(coGroupTitle(one("together", true, null), incidentsZh.coGroup)).toBe("同一分钟一起坏的");

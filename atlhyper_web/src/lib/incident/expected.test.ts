@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { expectedJa } from "@/i18n/locales/ui-expected-ja";
 import { expectedZh } from "@/i18n/locales/ui-expected-zh";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
+import type { Incident } from "@/api/aiops";
 import type { components } from "@/types/api.gen";
 import type { IncidentTimelineItem } from "@/types/incident-view";
 import { isPlanned } from "@/lib/incident/format";
@@ -14,7 +15,7 @@ const turned: Expected = { ...rollout, overdueAt: "2026-01-05T03:12:00Z" };
 const at = (iso: string) => iso.slice(11, 16);
 const now = new Date("2026-01-05T22:10:00Z");
 const overdueItem = (reason: components["schemas"]["ExpectedOverdueDetail"]["reason"]): Pick<IncidentTimelineItem, "kind" | "expected"> => ({ kind: "expected_overdue", expected: { kind: "rollout", label: "checkout", reason } });
-const incident = (state: string, expected: Expected | null, timelineView: Pick<IncidentTimelineItem, "kind" | "expected">[] = [], closeReason: "" | "recovered" | "stale" = "") => ({ state, expected, timelineView, closeReason, clearing: null });
+const incident = (state: Incident["state"], expected: Expected | null, timelineView: Pick<IncidentTimelineItem, "kind" | "expected">[] = [], closeReason: "" | "recovered" | "stale" = "") => ({ state, expected, timelineView, closeReason, clearing: null });
 const clearing = { since: "2026-01-05T03:09:00Z", confirmAt: "2026-01-05T03:19:00Z", remainingSeconds: 600 };
 
 describe("isPlanned", () => {
