@@ -84,6 +84,16 @@ func PVCStatus(phase string) model.ViewStatus {
 // quotaNearRatio 配额用到这个比例算「快满了」
 const quotaNearRatio = 0.9
 
+func quotaTone(ratio float64) model.Tone {
+	switch {
+	case ratio >= 1:
+		return model.ToneCrit
+	case ratio >= quotaNearRatio:
+		return model.ToneWarn
+	}
+	return ""
+}
+
 // quotaUsage 配额每一项的已用 / 上限与占比（占比高的在前，读不懂的排最后，同档按名字），以及整体状态（看最高的一项）
 func quotaUsage(hard, used map[string]string) ([]model.QuotaUsage, model.ViewStatus) {
 	out := make([]model.QuotaUsage, 0, len(hard))
@@ -98,7 +108,7 @@ func quotaUsage(hard, used map[string]string) ([]model.QuotaUsage, model.ViewSta
 		uq, err2 := resource.ParseQuantity(u)
 		if err1 == nil && err2 == nil && hq.Sign() > 0 {
 			r := uq.AsApproximateFloat64() / hq.AsApproximateFloat64()
-			item.Ratio = &r
+			item.Ratio, item.Tone = &r, quotaTone(r)
 			if r > top {
 				top = r
 			}

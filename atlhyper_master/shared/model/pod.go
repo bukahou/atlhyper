@@ -24,4 +24,6 @@ type PodItem struct {
 type PodUsage struct {
 	CPULimitPct    *float64 `json:"cpuLimitPct"`
 	MemoryLimitPct *float64 `json:"memoryLimitPct"`
+	// MemoryTone 内存离上限近不近：warn / crit；不近、说不出时为空串
+	MemoryTone Tone `json:"memoryTone"`
 }

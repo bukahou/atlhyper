@@ -58,9 +58,25 @@ func PodUsage(src *cluster.Pod) model.PodUsage {
 	}
 	if used, ok := kube.ParseMemory(src.Status.MemoryUsage); ok && memAll && src.Status.MemoryUsage != "" {
 		v := ratioPct(used, memLimit)
-		out.MemoryLimitPct = &v
+		out.MemoryLimitPct, out.MemoryTone = &v, podMemoryTone(v)
 	}
 	return out
+}
+
+// Pod 内存用到上限的百分之几要看一眼、马上要满：满了会被系统强制结束，比节点的告警线（model.ResourceWarnPct）早一些
+const (
+	podMemoryWarnPct = 75.0
+	podMemoryCritPct = 90.0
+)
+
+func podMemoryTone(pct float64) model.Tone {
+	switch {
+	case pct >= podMemoryCritPct:
+		return model.ToneCrit
+	case pct >= podMemoryWarnPct:
+		return model.ToneWarn
+	}
+	return ""
 }
 
 func ratioPct(part, whole int64) float64 {

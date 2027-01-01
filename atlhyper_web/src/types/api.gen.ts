@@ -14776,6 +14776,11 @@ export interface components {
         K8sPodUsage: {
             cpuLimitPct: number | null;
             memoryLimitPct: number | null;
+            /**
+             * @description 内存离上限近不近；不近、说不出时为空串
+             * @enum {string}
+             */
+            memoryTone: "" | "warn" | "crit";
         };
         DetailRef: {
             /** @description 小写的 K8s 类型 */
@@ -15177,6 +15182,11 @@ export interface components {
             hard: string;
             /** @description 已用占上限的比例；读不懂时为 null */
             ratio: number | null;
+            /**
+             * @description 快满了 warn、满了 crit；其余与读不懂的为空串
+             * @enum {string}
+             */
+            tone: "" | "warn" | "crit";
         };
         LimitRangeLimit: {
             resource: string;

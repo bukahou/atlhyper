@@ -28626,7 +28626,7 @@ components:
       type: object
       additionalProperties: false
       description: 用量占上限的百分比；没有上限或没有用量读数时为 null
-      required: [cpuLimitPct, memoryLimitPct]
+      required: [cpuLimitPct, memoryLimitPct, memoryTone]
       properties:
         cpuLimitPct:
           type: number
@@ -28634,6 +28634,10 @@ components:
         memoryLimitPct:
           type: number
           nullable: true
+        memoryTone:
+          type: string
+          enum: ['', warn, crit]
+          description: 内存离上限近不近；不近、说不出时为空串
     DetailRef:
       type: object
       additionalProperties: false
@@ -29538,7 +29542,7 @@ components:
     K8sQuotaUsage:
       type: object
       additionalProperties: false
-      required: [resource, used, hard, ratio]
+      required: [resource, used, hard, ratio, tone]
       properties:
         resource:
           type: string
@@ -29550,6 +29554,10 @@ components:
           type: number
           description: 已用占上限的比例；读不懂时为 null
           nullable: true
+        tone:
+          type: string
+          enum: ['', warn, crit]
+          description: 快满了 warn、满了 crit；其余与读不懂的为空串
     LimitRangeLimit:
       type: object
       additionalProperties: false

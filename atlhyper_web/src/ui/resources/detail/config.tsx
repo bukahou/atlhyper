@@ -11,7 +11,6 @@ import { formatBytes } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import type { Tone } from "@/types/tone";
 import { Dot, MeterValue, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/lib/paths";
 import { toneOf } from "../KindTable";
@@ -116,8 +115,6 @@ export function ServiceAccountBody({ x }: { x: ServiceAccountDetail }) {
   );
 }
 
-const ratioTone = (r: number | null): Tone => (r === null ? "" : r >= 1 ? "crit" : r >= 0.9 ? "warn" : "");
-
 export function ResourceQuotaBody({ x }: { x: ResourceQuotaDetail }) {
   const { s, d } = useTexts();
   return (
@@ -130,7 +127,7 @@ export function ResourceQuotaBody({ x }: { x: ResourceQuotaDetail }) {
               u.ratio === null ? (
                 mono(`${u.used} / ${u.hard}`)
               ) : (
-                <MeterValue key={u.resource} value={Math.min(100, u.ratio * 100)} tone={ratioTone(u.ratio)}>
+                <MeterValue key={u.resource} value={Math.min(100, u.ratio * 100)} tone={u.tone}>
                   {`${u.used} / ${u.hard}`}
                 </MeterValue>
               ),

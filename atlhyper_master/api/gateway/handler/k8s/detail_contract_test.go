@@ -61,6 +61,7 @@ func TestDetailHandlers_MatchSpec(t *testing.T) {
 		probe(&pod.Containers[i].Readiness)
 		probe(&pod.Containers[i].Liveness)
 	}
+	pod.Usage.MemoryTone = model.ToneWarn
 
 	s := withSnapshot{}
 	cases := []struct {
@@ -149,10 +150,16 @@ func TestDetailHandlers_NetworkStorageConfig_MatchSpec(t *testing.T) {
 	for i := range ns.Counts {
 		ns.Counts[i].Collection = model.ListCollection{State: "reused"}
 	}
+	for i := range ns.Quotas {
+		ns.Quotas[i].Top.Tone = model.ToneWarn
+	}
 	ret := func(v any) func(context.Context, string, string, string) (*any, error) {
 		return func(context.Context, string, string, string) (*any, error) { return &v, nil }
 	}
 	s := withSnapshot{}
+	for i := range rq.Usage {
+		rq.Usage[i].Tone = model.ToneCrit
+	}
 	cases := []struct {
 		path       string
 		namespaced bool
