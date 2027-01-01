@@ -35,11 +35,11 @@ export function PlatformCard() {
   const tag = (tone: PlatformRow["tone"]) => <Tag tone={TONES[tone] ?? ""}>{s.tones[tone] ?? s.tones.unknown}</Tag>;
   const text = (phrase: PlatformPhrase) => platformText(phrase, s, t.ui.services.units, now);
 
-  if (d === null || (d?.tone === "ok" && d.drops?.tone !== "warn")) {
+  if (d?.tone === "ok" && d.drops?.tone !== "warn") {
     return (
       <Card className="c12">
         <div className="card-ln">
-          <span><Dot tone={d ? "ok" : ""} /> {d ? s.fine : s.oldMaster}</span>
+          <span><Dot tone="ok" /> {s.fine}</span>
           {seen && <span className="dim">{seen}</span>}
         </div>
       </Card>

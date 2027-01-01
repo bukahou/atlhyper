@@ -16480,7 +16480,7 @@ export interface components {
              * @enum {string}
              */
             hardwareProfile?: "desk" | "raspi5" | "raspi4" | "unknown";
-            kernel?: string;
+            kernel: string;
             levels: components["schemas"]["NodeLevels"];
             memory: components["schemas"]["NodeMemory"];
             networks: components["schemas"]["NodeNetwork"][];

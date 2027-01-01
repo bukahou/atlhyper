@@ -58,7 +58,7 @@ export function LockedCause({ x }: { x: IncidentDetail }) {
   if (!ready) return <AccessPending />;
   return (
     <div className="if-cause">
-      <h2>{c.title[x.investigationState ?? "none"]}</h2>
+      <h2>{c.title[x.investigationState]}</h2>
       <p className="mut">{c.body}</p>
       <p className="mut">{t.ui.glance.todo.locked}</p>
       <p className="mut2 sm">{`${lock.title}${c.sep}${lock.hint}`}</p>

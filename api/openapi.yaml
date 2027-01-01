@@ -32543,6 +32543,7 @@ components:
         nic:
           $ref: '#/components/schemas/NodeNICView'
       required:
+      - kernel
       - nic
       - conntrackUsagePct
       - cpu

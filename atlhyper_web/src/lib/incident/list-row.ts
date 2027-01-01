@@ -46,10 +46,10 @@ export function rowText(x: Incident, live: boolean, t: WhatTexts): RowText {
   const c = t.copy;
   const said = sayWhat(x.what, whoOf(x, c), live, t);
   const g = x.coGroup;
-  const dragged = [blamedText(x.blamed, c), draggedText(x.impacted ?? [], c)].filter(Boolean).join(c.sep);
+  const dragged = [blamedText(x.blamed, c), draggedText(x.impacted, c)].filter(Boolean).join(c.sep);
   if (!g || !g.representative || g.size < 2) return { title: said.title, notes: [...said.notes, dragged].filter(Boolean) };
   const site = g.kind === "simultaneous" && x.what?.kind === "unreachable";
-  const template = c.group[g.kind === "simultaneous" && !site ? "simultaneousOther" : (g.kind ?? "simultaneous")];
+  const template = c.group[g.kind === "simultaneous" && !site ? "simultaneousOther" : g.kind];
   const shared = sharedText(g.shared, c.shared);
   const oneCause = g.kind === "together" || g.kind === "dependency";
   const title = fill(template, { n: (oneCause && g.apps) || g.size, title: said.title, clause: said.clauses[0] ?? "", shared });

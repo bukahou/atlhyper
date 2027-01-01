@@ -13,8 +13,8 @@ export type IncidentMoment = components["schemas"]["IncidentMoment"];
 type Tone = "" | "crit" | "warn" | "ok" | "acc";
 
 /** 查到哪一步以调查结果为准（查的时候 3 秒一刷，详情里的那一份是打开页面时的）；没有权限、还没取到时用详情的 */
-export function investigationStateOf(inv: Pick<IncidentInvestigation, "status" | "conclusion"> | undefined, fromDetail: InvestigationState | undefined): InvestigationState {
-  if (!inv) return fromDetail ?? "none";
+export function investigationStateOf(inv: Pick<IncidentInvestigation, "status" | "conclusion"> | undefined, fromDetail: InvestigationState): InvestigationState {
+  if (!inv) return fromDetail;
   return inv.status === "done" ? inv.conclusion || "found" : inv.status;
 }
 

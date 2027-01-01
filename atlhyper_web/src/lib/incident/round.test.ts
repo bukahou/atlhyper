@@ -44,19 +44,19 @@ describe("beforeStartText", () => {
 
 describe("recurRuleText", () => {
   it("会另开的与一直并着的各一句；时长由后端给的门槛格式化", () => {
-    expect(recurRuleText({ recurRule: "reopen", recurWithinSeconds: 3600 }, zhIncidentDetail, insightZh.span)).toBe(
+    expect(recurRuleText({ recurRule: "reopen", recurWithinSeconds: 3600, expected: null }, zhIncidentDetail, insightZh.span)).toBe(
       "恢复后稳定满 1 小时再出问题，会另开一起新事件；不到 1 小时算这一起的复发",
     );
-    expect(recurRuleText({ recurRule: "same", recurWithinSeconds: 3600 }, zhIncidentDetail, insightZh.span)).toBe(
+    expect(recurRuleText({ recurRule: "same", recurWithinSeconds: 3600, expected: null }, zhIncidentDetail, insightZh.span)).toBe(
       "这起事件只到过警告：再出问题会一直记在这一起；升级到「事件中」之后才按 1 小时另开",
     );
     const planned = (kind: "window" | "rollout") => recurRuleText({ recurRule: "expected", recurWithinSeconds: 3600, expected: { kind } }, zhIncidentDetail, insightZh.span);
     expect(planned("rollout")).toBe("确认恢复就关闭，不另外观察；之后再出问题会另开一起新事件");
     expect(planned("window")).toBe("恢复后到时段结束就关闭，不另外观察；之后再出问题会另开一起新事件");
-    expect(recurRuleText({ recurRule: "reopen", recurWithinSeconds: 1800 }, zhIncidentDetail, insightZh.span)).toBe(
+    expect(recurRuleText({ recurRule: "reopen", recurWithinSeconds: 1800, expected: null }, zhIncidentDetail, insightZh.span)).toBe(
       "恢复后稳定满 30 分钟再出问题，会另开一起新事件；不到 30 分钟算这一起的复发",
     );
-    expect(recurRuleText({ recurRule: "same", recurWithinSeconds: 3600 }, jaIncidentDetail, insightJa.span)).toBe(
+    expect(recurRuleText({ recurRule: "same", recurWithinSeconds: 3600, expected: null }, jaIncidentDetail, insightJa.span)).toBe(
       "このインシデントは警告止まりです。再び問題が起きてもこのインシデントに記録し続けます。「インシデント中」に上がってからは 1 時間で区切って別のインシデントにします",
     );
   });

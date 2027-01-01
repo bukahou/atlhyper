@@ -1,6 +1,6 @@
 /**
  * 画不出来的块：收到的内容和这一版网页对不上。网页与主控是一起发的，对不上的是开着没刷新的网页：
- * 主控换了新版而它还是旧的，或主控退回旧版而它是新的（下文说的「旧版主控」就是这种）。
+ * 主控换了新版而它还是旧的，或主控退回旧版而它是新的。规格里该有的项没给，按没取到处理，⛔ 不在用的地方补一个「没有」。
  * 每一块出错时在这里登记一个「再试」，恢复或离开时注销；有没有还画不出来的由 hooks/useUnreadableRecovery 看着。
  */
 type Retry = () => void;
@@ -10,7 +10,6 @@ export class UnreadableResponse extends Error {}
 
 /**
  * 回应里的列表：后端没给这一项 = 回应和这一版对不上，按没取到处理（⛔ 不当成「没有」）；null 是 Go 的空切片，照空列表算。
- * 这一版才加的列表、旧版主控本来就没有的，不用它，在用的地方写明旧版怎么办。
  */
 export function listField<T>(value: T[] | null | undefined): T[] {
   if (value === undefined) throw new UnreadableResponse("the response has no list");
@@ -22,7 +21,6 @@ type AlwaysGiven<T> = { [K in keyof T]-?: object extends Pick<T, K> ? never : K 
 
 /**
  * 画一块离不开的几项都在，才算取到了；缺一项就按没取到处理：那几块各写没取到、别的块照常，⛔ 不当成「没有」。
- * 只列一直都有的项；后来才加、旧版主控没有的，在用的地方写明旧版怎么办。
  */
 export function withFields<T extends object>(data: T | null | undefined, ...fields: AlwaysGiven<T>[]): T {
   if (!data || fields.some((f) => data[f] === undefined)) throw new UnreadableResponse("the response lacks a required field");

@@ -6,7 +6,6 @@ import { after, changesData, checkoutRelease, daysOf, releaseRow, releaseRows, s
 import { calmBrief } from "./data/insights";
 import { appsOf, cartRelease, checkoutReleases, healthOf, services, servicesData } from "./data/services";
 import { ago, MINUTE } from "./data/time";
-import { OtherVersion } from "./support/routes";
 import { expect, test } from "./support/test";
 
 test("服务清单：变差了、还没好的写出什么时候发布、从多少到多少；别的行不写；手机上不用横着滚就看得全", async ({ page: p, app, t }) => {
@@ -21,13 +20,6 @@ test("服务清单：变差了、还没好的写出什么时候发布、从多�
   await app.settled();
   const box = (await row.locator(".tr-note").boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(390);
-});
-
-test("换版那一会儿主控还是旧的：清单上没有这一项，照旧显示", async ({ page: p, app, backend }) => {
-  backend.on("GET /api/v2/observe/services", () => new OtherVersion({ ...servicesData["GET /api/v2/observe/services"], apps: appsOf(services).map((a) => ({ ...a, services: services.map(({ release: _release, ...rest }) => rest) })) }));
-  await app.open(paths.services());
-  await expect(p.locator(".tr-note")).toHaveCount(0);
-  await expect(p.getByRole("table", { name: "shop", exact: true })).toBeVisible();
 });
 
 test("总览与变更页：每条发布写几个服务、之后有没有变差；还没好的是黄的、在变更页排在那一天最前，好了的不是；手机宽不横着滚", async ({ page: p, app, backend, t }) => {

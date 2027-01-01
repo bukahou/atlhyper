@@ -4,10 +4,10 @@
  */
 import type { Page } from "@playwright/test";
 import { changesData } from "./data/changes";
-import { ACTIVE_INCIDENT, rollbackPlan, rolledBackPlan, unverifiedPlan } from "./data/incidents";
+import { ACTIVE_INCIDENT } from "./data/incidents";
 import { defaultData } from "./data";
 import { NOW } from "./data/time";
-import { OtherVersion, type Schemas } from "./support/routes";
+import { OtherVersion } from "./support/routes";
 import { expect, test } from "./support/test";
 import { sentence } from "./support/wording";
 import { REFRESH } from "@/queries/refresh";
@@ -119,39 +119,11 @@ test("整套回应都认不出：外壳还在，每一块说没取到，不整�
   }
 });
 
-test("旧版主控不认「只要待核实的」：不把全部方案说成待核实；方案缺几项也照样画出来", async ({ page, app, backend, t }) => {
-  const old = (p: Schemas["ActionPlan"]) => {
-    const { previousUnverified: _p, facts: _f, needsVerification: _n, evidence: _e, ...rest } = p;
-    return rest;
-  };
-  backend.on("GET /api/v2/plans", () => new OtherVersion({ plans: [rollbackPlan, rolledBackPlan, unverifiedPlan].map(old) }));
-  await app.open(paths.incidents());
-  await expect(page.getByRole("table", { name: t.ui.incidents.table.title }).locator(`a[href="${paths.incident(ACTIVE_INCIDENT)}"]`).first()).toBeVisible();
-  await expect(page.getByText(sentence(t.ui.incidents.plans.verify.listTitle))).toHaveCount(0);
-
-  await app.open(paths.incident(ACTIVE_INCIDENT));
-  await expect(page.locator(".plan").filter({ hasText: rollbackPlan.title }).first()).toBeVisible();
-  await expect(page.getByText(t.ui.states.unreadable)).toHaveCount(0);
-});
-
-test("服务的三页写数据截至几点；旧版主控没给时刻时不写，页面照常画", async ({ page, app, backend, t }) => {
+test("服务的三页写数据截至几点", async ({ page, app, t }) => {
   const asOf = page.getByText(sentence(t.ui.services.asOf));
   const pages = [paths.services(), paths.serviceMap(), paths.service("shop", "checkout")];
   for (const path of pages) {
     await app.open(path);
     await expect(asOf.first(), path).toBeVisible();
-  }
-  const without = (key: keyof typeof defaultData) => {
-    const { window: _w, ...rest } = defaultData[key] as { window: unknown };
-    backend.on(key, () => new OtherVersion(rest));
-  };
-  without("GET /api/v2/observe/services");
-  without("GET /api/v2/observe/services/map");
-  without("GET /api/v2/observe/services/{namespace}/{name}");
-  for (const path of pages) {
-    await app.open(path);
-    await expect(page.getByText("checkout").first(), path).toBeVisible();
-    await expect(asOf, path).toHaveCount(0);
-    await expect(page.getByText(t.ui.states.unreadable)).toHaveCount(0);
   }
 });

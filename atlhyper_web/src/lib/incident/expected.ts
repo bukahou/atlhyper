@@ -12,7 +12,7 @@ import { isActive, isPlanned, SEVERITY_TONE, severityStrong } from "@/lib/incide
 
 export type ExpectedCopy = typeof expectedZh;
 type ExpectedView = components["schemas"]["IncidentExpected"];
-type WithExpected = { expected?: ExpectedView | null };
+type WithExpected = { expected: ExpectedView | null };
 
 /** 原因：哪一种 + 名字；没有名字时只写哪一种 */
 export function expectedCause(e: Pick<ExpectedView, "kind" | "label">, copy: ExpectedCopy): string {

@@ -107,8 +107,7 @@ export default function AIAppsPage() {
           <UsesTable uses={d} />
           <CallsCard calls={calls} />
           <DailyTokens uses={d} />
-          {/* 旧版主控不给这一项（前端先更新的那一会儿）：不出这一栏 */}
-          {d.tools?.unused && <ToolsTable uses={d} />}
+          <ToolsTable uses={d} />
         </>
       )}
       <BudgetCard budgets={budgets} />
