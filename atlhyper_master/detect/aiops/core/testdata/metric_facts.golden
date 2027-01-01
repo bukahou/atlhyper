@@ -1,0 +1,747 @@
+# 登记过的
+
+"apm_error_rate"
+  来自: "apm_services"
+  类别: apm_errors
+  叫法: 错误率
+  有原文的写法: apm_error_rate: 原文
+  没有原文的写法: 错误率 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: percent 50，平时 25
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.005/0.005/0.005/0.005/0.005
+  只有高才算坏: true；平时 400、现在 0 算异常 false
+  固定的线: 0.05
+  算风险: service 0.15 统计（0.1500 / 0.1500）；pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"apm_p99_latency"
+  来自: "apm_services"
+  类别: apm_latency
+  叫法: P99 延迟（毫秒）
+  有原文的写法: apm_p99_latency: 原文
+  没有原文的写法: P99 延迟（毫秒） 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: p99_ms 0.5，平时 0.25
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: true；平时 400、现在 0 算异常 false
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"apm_rps"
+  来自: "apm_services"
+  类别: request_volume
+  叫法: 每秒请求数
+  有原文的写法: apm_rps: 原文
+  没有原文的写法: 每秒请求数 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: per_second 0.5，平时 0.25
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service 0.05 统计（0.0500 / 0.0500）；pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"apm_high_error_rate"
+  来自: "apm_services"
+  类别: apm_errors
+  叫法: APM 高错误率
+  有原文的写法: APM 高错误率: 原文
+  没有原文的写法: APM 高错误率 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: percent 50，平时不写
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service 0.2 确定性（0.7000 / 0.0100）；pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"apm_high_p99_latency"
+  来自: "apm_services"
+  类别: apm_latency
+  叫法: APM 高延迟
+  有原文的写法: APM 高延迟: 原文
+  没有原文的写法: APM 高延迟 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: p99_ms 0.5，平时不写
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service 0.15 确定性（0.7000 / 0.0100）；pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"sustained_error_rate"
+  来自: "apm_services"
+  类别: apm_errors
+  叫法: 错误率比平时高很多
+  有原文的写法: 错误率比平时高很多: 原文
+  没有原文的写法: 错误率比平时高很多 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"sustained_latency"
+  来自: "apm_services"
+  类别: apm_latency
+  叫法: 比平时慢很多
+  有原文的写法: 比平时慢很多: 原文
+  没有原文的写法: 比平时慢很多 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"sustained_request_drop"
+  来自: "apm_services"
+  类别: request_drop
+  叫法: 请求比平时少很多
+  有原文的写法: 请求比平时少很多: 原文
+  没有原文的写法: 请求比平时少很多 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"sustained_error_logs"
+  来自: "logs"
+  类别: log_errors
+  叫法: 错误日志比平时多很多
+  有原文的写法: 错误日志比平时多很多: 原文
+  没有原文的写法: 错误日志比平时多很多 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"runtime_goroutines"
+  来自: "runtime"
+  类别: runtime
+  叫法: 协程数
+  有原文的写法: runtime_goroutines: 原文
+  没有原文的写法: 协程数 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: true；平时 400、现在 0 算异常 false
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"runtime_heap_bytes"
+  来自: "runtime"
+  类别: runtime
+  叫法: 堆内存（字节）
+  有原文的写法: runtime_heap_bytes: 原文
+  没有原文的写法: 堆内存（字节） 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: true；平时 400、现在 0 算异常 false
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"db_pool_saturated"
+  来自: "runtime"
+  类别: runtime
+  叫法: 数据库连接池占满
+  有原文的写法: db_pool_saturated: 原文
+  没有原文的写法: 数据库连接池占满 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 1
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"log_error_count"
+  来自: "logs"
+  类别: log_errors
+  叫法: 错误日志条数
+  有原文的写法: log_error_count: 原文
+  没有原文的写法: 错误日志条数 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: per_5m 0.5，平时 0.25
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0/0/0.1/2.449489742783178/20
+  只有高才算坏: true；平时 400、现在 0 算异常 false
+  固定的线: 没有
+  算风险: service 0.05 统计（0.0500 / 0.0500）；pod、node、job、cronjob、ingress、endpoint 0.1 统计（0.1000 / 0.1000）；logs 0.4 统计（0.4000 / 0.4000）
+
+"log_warn_count"
+  来自: "logs"
+  类别: other
+  叫法: 警告日志条数
+  有原文的写法: log_warn_count: 原文
+  没有原文的写法: 警告日志条数 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0/0/0.1/2.449489742783178/20
+  只有高才算坏: true；平时 400、现在 0 算异常 false
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、endpoint 0.1 统计（0.1000 / 0.1000）；logs 0.2 统计（0.2000 / 0.2000）
+
+"log_error_spike"
+  来自: "logs"
+  类别: log_errors
+  叫法: 日志错误尖峰
+  有原文的写法: 日志错误尖峰: 原文
+  没有原文的写法: 日志错误尖峰 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: per_5m 0.5，平时不写
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、endpoint 0.1 统计（0.1000 / 0.1000）；logs 0.4 确定性（0.7000 / 0.0100）
+
+"restart_count"
+  来自: "pods"
+  类别: restarts
+  叫法: 重启次数
+  有原文的写法: restart_count: 原文
+  没有原文的写法: 重启次数 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0/0/0/0/0
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0.2 两个都走（0.7000 / 0.2000）
+
+"max_container_restarts"
+  来自: "pods"
+  类别: restarts
+  叫法: 容器重启次数（最多的那个容器）
+  有原文的写法: max_container_restarts: 原文
+  没有原文的写法: 容器重启次数（最多的那个容器） 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0/0/0/0/0
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0.1 两个都走（0.7000 / 0.1000）
+
+"is_running"
+  来自: "pods"
+  类别: not_ready
+  叫法: 是否在运行
+  有原文的写法: is_running: 原文
+  没有原文的写法: 是否在运行 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0.1 两个都走（0.7000 / 0.1000）
+
+"not_ready_containers"
+  来自: "pods"
+  类别: not_ready
+  叫法: 没就绪的容器数
+  有原文的写法: not_ready_containers: 原文
+  没有原文的写法: 没就绪的容器数 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0.2 两个都走（0.7000 / 0.2000）
+
+"container_anomaly"
+  来自: "pods"
+  类别: container_crash
+  叫法: 容器异常
+  有原文的写法: 容器异常: 原文
+  没有原文的写法: 容器异常 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0.25 确定性（0.7000 / 0.0100）
+
+"critical_event"
+  来自: "events"
+  类别: k8s_event
+  叫法: K8s 事件
+  有原文的写法: K8s 事件 原文
+  没有原文的写法: K8s 事件 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0.15 确定性（0.7000 / 0.0100）
+
+"deployment_impact"
+  来自: "pods"
+  类别: workload_unavailable
+  叫法: 工作负载影响
+  有原文的写法: 工作负载影响: 原文
+  没有原文的写法: 工作负载影响 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；pod 0.25 确定性（0.7000 / 0.0100）
+
+"no_pods"
+  来自: "pods"
+  类别: workload_unavailable
+  叫法: 工作负载影响
+  有原文的写法: 工作负载影响: 原文
+  没有原文的写法: 工作负载影响 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"rollout_stuck"
+  来自: "deployments"
+  类别: rollout_stuck
+  叫法: 发布卡住
+  有原文的写法: 发布卡住: 原文
+  没有原文的写法: 发布卡住 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"memory_filling"
+  来自: "pods"
+  类别: memory_filling
+  叫法: 内存快到上限
+  有原文的写法: 内存快到上限: 原文
+  没有原文的写法: 内存快到上限 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"job_failed"
+  来自: "jobs"
+  类别: job_failed
+  叫法: Job 失败
+  有原文的写法: Job 失败: 原文
+  没有原文的写法: Job 失败 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；job、cronjob 0.3 确定性（0.7000 / 0.0100）
+
+"cpu_usage"
+  来自: "nodes"
+  类别: resource
+  叫法: CPU 使用率
+  有原文的写法: cpu_usage: 原文
+  没有原文的写法: CPU 使用率 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 90
+  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0.2 统计（0.2000 / 0.2000）
+
+"memory_usage"
+  来自: "nodes"
+  类别: resource
+  叫法: 内存使用率
+  有原文的写法: memory_usage: 原文
+  没有原文的写法: 内存使用率 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 90
+  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0.2 统计（0.2000 / 0.2000）
+
+"disk_usage"
+  来自: "node_metrics"
+  类别: resource
+  叫法: 磁盘使用率
+  有原文的写法: disk_usage: 原文
+  没有原文的写法: 磁盘使用率 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 90
+  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0.15 统计（0.1500 / 0.1500）
+
+"psi_cpu"
+  来自: "node_metrics"
+  类别: resource
+  叫法: CPU 压力（PSI）
+  有原文的写法: psi_cpu: 原文
+  没有原文的写法: CPU 压力（PSI） 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 50
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"psi_memory"
+  来自: "node_metrics"
+  类别: resource
+  叫法: 内存压力（PSI）
+  有原文的写法: psi_memory: 原文
+  没有原文的写法: 内存压力（PSI） 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 30
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"psi_io"
+  来自: "node_metrics"
+  类别: resource
+  叫法: IO 压力（PSI）
+  有原文的写法: psi_io: 原文
+  没有原文的写法: IO 压力（PSI） 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 50
+  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0.05 统计（0.0500 / 0.0500）
+
+"memory_pressure"
+  来自: "nodes"
+  类别: node_pressure
+  叫法: 节点压力
+  有原文的写法: 节点压力: 原文
+  没有原文的写法: 节点压力 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0.1 确定性（0.7000 / 0.0100）
+
+"disk_pressure"
+  来自: "nodes"
+  类别: node_pressure
+  叫法: 节点压力
+  有原文的写法: 节点压力: 原文
+  没有原文的写法: 节点压力 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0.05 确定性（0.7000 / 0.0100）
+
+"pid_pressure"
+  来自: "nodes"
+  类别: node_pressure
+  叫法: 节点压力
+  有原文的写法: 节点压力: 原文
+  没有原文的写法: 节点压力 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）；node 0.05 确定性（0.7000 / 0.0100）
+
+"node_down"
+  来自: "nodes"
+  类别: node_down
+  叫法: node_down
+  有原文的写法: node_down: 原文
+  没有原文的写法: node_down 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"error_rate"
+  来自: "ingress_slo"
+  类别: apm_errors
+  叫法: 入口错误率
+  有原文的写法: error_rate: 原文
+  没有原文的写法: 入口错误率 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: percent 0.5，平时 0.25
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.5/0.5/0.5/0.5/0.5
+  只有高才算坏: true；平时 400、现在 0 算异常 false
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、logs、endpoint 0.1 统计（0.1000 / 0.1000）；ingress 0.5 统计（0.5000 / 0.5000）
+
+"avg_latency"
+  来自: "ingress_slo"
+  类别: apm_latency
+  叫法: 入口平均延迟
+  有原文的写法: avg_latency: 原文
+  没有原文的写法: 入口平均延迟 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: avg_ms 0.5，平时 0.25
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: true；平时 400、现在 0 算异常 false
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、logs、endpoint 0.1 统计（0.1000 / 0.1000）；ingress 0.5 统计（0.5000 / 0.5000）
+
+"request_rate"
+  来自: ""
+  类别: other
+  叫法: 入口请求量
+  有原文的写法: request_rate: 原文
+  没有原文的写法: 入口请求量 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"platform_pod_network"
+  来自: ""
+  类别: pod_network
+  叫法: platform_pod_network
+  有原文的写法: platform_pod_network: 原文
+  没有原文的写法: platform_pod_network 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"platform_disk_write"
+  来自: ""
+  类别: disk_slow
+  叫法: platform_disk_write
+  有原文的写法: platform_disk_write: 原文
+  没有原文的写法: platform_disk_write 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"platform_etcd"
+  来自: ""
+  类别: etcd
+  叫法: platform_etcd
+  有原文的写法: platform_etcd: 原文
+  没有原文的写法: platform_etcd 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"platform_datastore"
+  来自: ""
+  类别: datastore
+  叫法: platform_datastore
+  有原文的写法: platform_datastore: 原文
+  没有原文的写法: platform_datastore 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"platform_dns"
+  来自: ""
+  类别: cluster_dns
+  叫法: platform_dns
+  有原文的写法: platform_dns: 原文
+  没有原文的写法: platform_dns 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+# 没登记的
+
+""
+  来自: ""
+  类别: other
+  叫法: 
+  有原文的写法: : 原文
+  没有原文的写法:  当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"something_new"
+  来自: ""
+  类别: other
+  叫法: something_new
+  有原文的写法: something_new: 原文
+  没有原文的写法: something_new 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"Apm_error_rate"
+  来自: ""
+  类别: apm_errors
+  叫法: Apm_error_rate
+  有原文的写法: Apm_error_rate: 原文
+  没有原文的写法: Apm_error_rate 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"runtime_threads"
+  来自: ""
+  类别: runtime
+  叫法: runtime_threads
+  有原文的写法: runtime_threads: 原文
+  没有原文的写法: runtime_threads 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"db_pool_waiting"
+  来自: ""
+  类别: runtime
+  叫法: db_pool_waiting
+  有原文的写法: db_pool_waiting: 原文
+  没有原文的写法: db_pool_waiting 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"io_pressure"
+  来自: ""
+  类别: node_pressure
+  叫法: io_pressure
+  有原文的写法: io_pressure: 原文
+  没有原文的写法: io_pressure 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"log_error_ratio"
+  来自: ""
+  类别: log_errors
+  叫法: log_error_ratio
+  有原文的写法: log_error_ratio: 原文
+  没有原文的写法: log_error_ratio 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"log_fatal_count"
+  来自: ""
+  类别: other
+  叫法: log_fatal_count
+  有原文的写法: log_fatal_count: 原文
+  没有原文的写法: log_fatal_count 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"grpc_latency_p50"
+  来自: ""
+  类别: apm_latency
+  叫法: grpc_latency_p50
+  有原文的写法: grpc_latency_p50: 原文
+  没有原文的写法: grpc_latency_p50 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"http_error_rate_5xx"
+  来自: ""
+  类别: apm_errors
+  叫法: http_error_rate_5xx
+  有原文的写法: http_error_rate_5xx: 原文
+  没有原文的写法: http_error_rate_5xx 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"swap_usage"
+  来自: ""
+  类别: resource
+  叫法: swap_usage
+  有原文的写法: swap_usage: 原文
+  没有原文的写法: swap_usage 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"psi_irq"
+  来自: ""
+  类别: resource
+  叫法: psi_irq
+  有原文的写法: psi_irq: 原文
+  没有原文的写法: psi_irq 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"service.error_rate"
+  来自: ""
+  类别: alert_condition
+  叫法: service.error_rate
+  有原文的写法: service.error_rate: 原文
+  没有原文的写法: service.error_rate 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"service.p95"
+  来自: ""
+  类别: alert_condition
+  叫法: service.p95
+  有原文的写法: service.p95: 原文
+  没有原文的写法: service.p95 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"service.rps"
+  来自: ""
+  类别: alert_condition
+  叫法: service.rps
+  有原文的写法: service.rps: 原文
+  没有原文的写法: service.rps 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"pod.memory_limit_pct"
+  来自: ""
+  类别: alert_condition
+  叫法: pod.memory_limit_pct
+  有原文的写法: pod.memory_limit_pct: 原文
+  没有原文的写法: pod.memory_limit_pct 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"node.temperature"
+  来自: ""
+  类别: alert_condition
+  叫法: node.temperature
+  有原文的写法: node.temperature: 原文
+  没有原文的写法: node.temperature 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
+
+"probe.consecutive_failures"
+  来自: ""
+  类别: alert_condition
+  叫法: probe.consecutive_failures
+  有原文的写法: probe.consecutive_failures: 原文
+  没有原文的写法: probe.consecutive_failures 当前 8.00，基线 2.00（偏离 3.5σ）
+  现在的数: 写不出
+  σ 的下限: 平时 -3/0/0.01/6/400 时 0.15000000000000002/0/0.0005/0.30000000000000004/20
+  只有高才算坏: false；平时 400、现在 0 算异常 true
+  固定的线: 没有
+  算风险: service、pod、node、job、cronjob、ingress、logs、endpoint 0.1 统计（0.1000 / 0.1000）
