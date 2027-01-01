@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/capacity"
+	"AtlHyper/atlhyper_master/code/codechanges"
 	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/detect/detector"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
@@ -26,11 +27,11 @@ import (
 	"AtlHyper/atlhyper_master/services/genai"
 	"AtlHyper/atlhyper_master/services/profiles"
 	"AtlHyper/atlhyper_master_v2/actions"
-	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 
 	"AtlHyper/atlhyper_master/auth/externallogin"
+	"AtlHyper/atlhyper_master/code/github"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -39,7 +40,6 @@ import (
 	accountHandler "AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"
-	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/atlhyper_master_v2/webui"
 	"AtlHyper/common/buildinfo"

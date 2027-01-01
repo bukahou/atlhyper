@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/code/github"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/github"
 )
 
 // 连接状态、发起连接（已装过 / 还没装）、安装回跳、断开的响应与规格一致

@@ -1,9 +1,9 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
-	"AtlHyper/atlhyper_master_v2/codelocate"
 )
 
 // codeReading 深度分析与复盘的「查代码」一段：工具名与上限从工具、定位到代码与报告的常量取（一处定义）；

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/code/codehost"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/codehost"
 )
 
 // fakeCommitGitHub 列提交与读一个提交；owner/private-repo 是私有仓库（不在可读名单）

@@ -11,11 +11,11 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master/code/codehost"
+	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/codehost"
-	"AtlHyper/atlhyper_master_v2/codelocate"
 )
 
 // CodeFindingsToolName 交代码两栏的工具：只在深度分析里与交报告一起给（不进注册表、不经 MCP），不开 strict

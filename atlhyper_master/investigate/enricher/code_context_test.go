@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/codelocate"
 )
 
 // codeLocatorFake 按指纹给定位结果，记下调了几次

@@ -11,9 +11,9 @@ import (
 	"net/http"
 	"strings"
 
+	"AtlHyper/atlhyper_master/code/github"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/common/logger"
 )
 

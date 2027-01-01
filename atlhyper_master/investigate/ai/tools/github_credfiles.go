@@ -3,7 +3,7 @@ package tools
 import (
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/codelocate/redact"
+	"AtlHyper/atlhyper_master/code/codelocate/redact"
 )
 
 // credentialFileParam 用法表的细分：参数 param 是凭据类文件的路径（名单在 redact）

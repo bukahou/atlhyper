@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/code/github"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/github"
 )
 
 // fakeGitHub 只实现安装管理需要的方法；仓库读取能力用嵌入的 nil 接口占位（被调用即 panic）

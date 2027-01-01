@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/scrub"
-	"AtlHyper/atlhyper_master_v2/codelocate"
 )
 
 // maxFoundPaths 按后缀或目录找路径最多给几条

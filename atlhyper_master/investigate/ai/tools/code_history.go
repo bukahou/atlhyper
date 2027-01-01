@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master/code/codehost"
+	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/codehost"
-	"AtlHyper/atlhyper_master_v2/codelocate"
 )
 
 // 两个版本之间最多列几个提交、几个文件

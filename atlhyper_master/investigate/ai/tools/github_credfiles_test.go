@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/code/codehost"
+	"AtlHyper/atlhyper_master/code/codelocate/redact"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/codehost"
-	"AtlHyper/atlhyper_master_v2/codelocate/redact"
 )
 
 // 公认的凭据类文件名（按文件名认，不看路径的目录部分、不分大小写）；反例原样当代码读
