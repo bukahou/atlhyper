@@ -44,7 +44,7 @@ func (r *maintenanceWindowRepo) Create(ctx context.Context, window *database.Mai
 
 func (r *maintenanceWindowRepo) GetByID(ctx context.Context, id int64) (*database.MaintenanceWindow, error) {
 	query, args := r.dialect.SelectByID(id)
-	window, found, err := queryNotifyRow(ctx, r.db, r.dialect.ScanRow, query, args...)
+	window, found, err := queryRow(ctx, r.db, r.dialect.ScanRow, query, args...)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (r *maintenanceWindowRepo) GetByID(ctx context.Context, id int64) (*databas
 
 func (r *maintenanceWindowRepo) List(ctx context.Context) ([]*database.MaintenanceWindow, error) {
 	query, args := r.dialect.SelectAll()
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *maintenanceWindowRepo) Update(ctx context.Context, window *database.MaintenanceWindow) error {
@@ -70,7 +70,7 @@ func (r *maintenanceWindowRepo) Delete(ctx context.Context, id int64) error {
 }
 
 func (r *maintenanceWindowRepo) requireOne(ctx context.Context, query string, args []any) error {
-	affected, err := execNotifyAffected(ctx, r.db, query, args...)
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err != nil {
 		return err
 	}

@@ -57,7 +57,7 @@ func (r *notifyReceiverRepo) Update(ctx context.Context, receiver *database.Noti
 	}
 	now := time.Now()
 	query, args := r.dialect.Update(receiver, encryptedConfig, now)
-	affected, err := execNotifyAffected(ctx, r.db, query, args...)
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err != nil {
 		if r.dialect.IsDuplicateName(err) {
 			return database.ErrNotifyReceiverNameTaken
@@ -73,7 +73,7 @@ func (r *notifyReceiverRepo) Update(ctx context.Context, receiver *database.Noti
 
 func (r *notifyReceiverRepo) Delete(ctx context.Context, id int64) error {
 	query, args := r.dialect.Delete(id)
-	affected, err := execNotifyAffected(ctx, r.db, query, args...)
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,7 @@ func (r *notifyReceiverRepo) Delete(ctx context.Context, id int64) error {
 
 func (r *notifyReceiverRepo) GetByID(ctx context.Context, id int64) (*database.NotifyReceiver, error) {
 	query, args := r.dialect.SelectByID(id)
-	receiver, found, err := queryNotifyRow(ctx, r.db, r.scanDecrypted, query, args...)
+	receiver, found, err := queryRow(ctx, r.db, r.scanDecrypted, query, args...)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func (r *notifyReceiverRepo) GetByID(ctx context.Context, id int64) (*database.N
 
 func (r *notifyReceiverRepo) List(ctx context.Context) ([]*database.NotifyReceiver, error) {
 	query, args := r.dialect.SelectAll()
-	return queryNotifyRows(ctx, r.db, r.scanDecrypted, query, args...)
+	return queryRows(ctx, r.db, r.scanDecrypted, query, args...)
 }
 
 // scanDecrypted 扫描一行并解密配置。

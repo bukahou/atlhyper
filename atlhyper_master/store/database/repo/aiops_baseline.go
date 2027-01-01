@@ -40,21 +40,7 @@ func (r *aiopsBaselineRepo) BatchUpsert(ctx context.Context, states []*database.
 // ListAll 查询所有基线状态
 func (r *aiopsBaselineRepo) ListAll(ctx context.Context) ([]*database.AIOpsBaselineState, error) {
 	query, args := r.dialect.SelectAll()
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var result []*database.AIOpsBaselineState
-	for rows.Next() {
-		s, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, s)
-	}
-	return result, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 // DeleteEntities 删除某个集群里若干实体的全部基线行，一个事务内完成

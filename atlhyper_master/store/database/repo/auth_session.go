@@ -49,7 +49,7 @@ func (r *authSessionRepo) Replace(ctx context.Context, oldID string, next *datab
 	}
 	defer tx.Rollback()
 	query, args := r.dialect.RevokeSessionOf(next.UserID, oldID, next.CreatedAt, database.SessionRevokeReplaced)
-	revoked, err := affected(tx.ExecContext(ctx, query, args...))
+	revoked, err := execAffected(ctx, tx, query, args...)
 	if err != nil || revoked == 0 {
 		return false, err
 	}
@@ -67,20 +67,12 @@ func (r *authSessionRepo) Revoke(ctx context.Context, sessionID string, at time.
 
 func (r *authSessionRepo) RevokeOthers(ctx context.Context, userID int64, keepID string, at time.Time, reason string) (int64, error) {
 	query, args := r.dialect.RevokeOthers(userID, keepID, at, reason)
-	return affected(r.db.ExecContext(ctx, query, args...))
+	return execAffected(ctx, r.db, query, args...)
 }
 
 func (r *authSessionRepo) RevokeCreatedBefore(ctx context.Context, before, at time.Time, reason string) (int64, error) {
 	query, args := r.dialect.RevokeCreatedBefore(before, at, reason)
-	return affected(r.db.ExecContext(ctx, query, args...))
-}
-
-// affected 一条写语句改了几行
-func affected(res sql.Result, err error) (int64, error) {
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return execAffected(ctx, r.db, query, args...)
 }
 
 // UseRefreshToken 事务的第一条语句是写（记下已用），先拿到写锁再读：
@@ -93,11 +85,7 @@ func (r *authSessionRepo) UseRefreshToken(ctx context.Context, tokenHash string,
 	defer tx.Rollback()
 
 	query, args := r.dialect.MarkTokenUsed(tokenHash, now)
-	res, err := tx.ExecContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	marked, err := res.RowsAffected()
+	marked, err := execAffected(ctx, tx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -167,12 +155,12 @@ func (r *authSessionRepo) RevokeByTokenHash(ctx context.Context, tokenHash strin
 
 func (r *authSessionRepo) RevokeUser(ctx context.Context, userID int64, at time.Time, reason string) (int64, error) {
 	query, args := r.dialect.RevokeUser(userID, at, reason)
-	return affected(r.db.ExecContext(ctx, query, args...))
+	return execAffected(ctx, r.db, query, args...)
 }
 
 func (r *authSessionRepo) DeleteEndedBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteEndedBefore(before)
-	return affected(r.db.ExecContext(ctx, query, args...))
+	return execAffected(ctx, r.db, query, args...)
 }
 
 var _ database.AuthSessionRepository = (*authSessionRepo)(nil)

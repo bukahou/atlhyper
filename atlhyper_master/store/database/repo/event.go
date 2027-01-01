@@ -59,11 +59,7 @@ func (r *eventRepo) ListByInvolvedResource(ctx context.Context, clusterID, kind,
 
 func (r *eventRepo) DeleteBefore(ctx context.Context, clusterID string, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteBefore(clusterID, before)
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+	return execAffected(ctx, r.db, query, args...)
 }
 
 func (r *eventRepo) DeleteOldest(ctx context.Context, clusterID string, keepCount int) (int64, error) {
@@ -80,59 +76,32 @@ func (r *eventRepo) DeleteOldest(ctx context.Context, clusterID string, keepCoun
 
 	deleteCount := total - int64(keepCount)
 	// 使用子查询删除最旧的记录
-	result, err := r.db.ExecContext(ctx, `
+	return execAffected(ctx, r.db, `
 		DELETE FROM cluster_events WHERE id IN (
 			SELECT id FROM cluster_events WHERE cluster_id = ?
 			ORDER BY last_timestamp ASC LIMIT ?
 		)
 	`, clusterID, deleteCount)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
 }
 
 func (r *eventRepo) CountByCluster(ctx context.Context, clusterID string) (int64, error) {
 	query, args := r.dialect.CountByCluster(clusterID)
-	var count int64
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&count)
-	return count, err
+	return countRows[int64](ctx, r.db, query, args...)
 }
 
 func (r *eventRepo) CountByHourAndKind(ctx context.Context, clusterID string, hours int) ([]database.HourlyKindCount, error) {
 	since := time.Now().Add(-time.Duration(hours) * time.Hour)
 	query, args := r.dialect.CountByHourAndKind(clusterID, since)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var results []database.HourlyKindCount
-	for rows.Next() {
-		h, err := r.dialect.ScanHourlyKindCount(rows)
+	scan := func(rows *sql.Rows) (database.HourlyKindCount, error) {
+		count, err := r.dialect.ScanHourlyKindCount(rows)
 		if err != nil {
-			return nil, err
+			return database.HourlyKindCount{}, err
 		}
-		results = append(results, *h)
+		return *count, nil
 	}
-	return results, rows.Err()
+	return queryRowsOrNil(ctx, r.db, scan, query, args...)
 }
 
 func (r *eventRepo) queryEvents(ctx context.Context, query string, args ...any) ([]*database.ClusterEvent, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var events []*database.ClusterEvent
-	for rows.Next() {
-		e, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		events = append(events, e)
-	}
-	return events, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }

@@ -24,20 +24,7 @@ func (r *conformanceReportRepo) Save(ctx context.Context, row *database.Conforma
 
 func (r *conformanceReportRepo) List(ctx context.Context) ([]*database.ConformanceReport, error) {
 	q, args := r.dialect.List()
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*database.ConformanceReport{}
-	for rows.Next() {
-		row, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanRow), q, args...)
 }
 
 var _ database.ConformanceReportRepository = (*conformanceReportRepo)(nil)

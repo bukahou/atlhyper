@@ -14,21 +14,7 @@ import (
 // List 按条件查询事件列表
 func (r *aiopsIncidentRepo) List(ctx context.Context, opts database.AIOpsIncidentQueryOpts) ([]*database.AIOpsIncident, error) {
 	query, args := buildIncidentListQuery(r.dialect.IncidentColumns(""), opts, false)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var result []*database.AIOpsIncident
-	for rows.Next() {
-		inc, err := r.dialect.ScanIncident(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, inc)
-	}
-	return result, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanIncident, query, args...)
 }
 
 // Count 按条件统计事件数量
@@ -63,7 +49,7 @@ func (r *aiopsIncidentRepo) ListByEntity(ctx context.Context, clusterID string, 
 	for _, k := range entityKeys {
 		args = append(args, k)
 	}
-	rows, err := r.db.QueryContext(ctx,
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanIncident,
 		`SELECT `+r.dialect.IncidentColumns("i.")+`
 		FROM aiops_incidents i
 		WHERE i.cluster_id = ? AND i.started_at >= ?
@@ -71,20 +57,6 @@ func (r *aiopsIncidentRepo) ListByEntity(ctx context.Context, clusterID string, 
 				SELECT 1 FROM aiops_incident_entities e WHERE e.incident_id = i.id AND e.entity_key IN (`+in+`)))
 		ORDER BY i.started_at DESC`,
 		args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var result []*database.AIOpsIncident
-	for rows.Next() {
-		inc, err := r.dialect.ScanIncident(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, inc)
-	}
-	return result, rows.Err()
 }
 
 // lastActiveExpr 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（时间都是 UTC 的 RFC 3339 串，按字符串比）

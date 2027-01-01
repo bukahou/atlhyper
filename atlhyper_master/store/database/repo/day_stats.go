@@ -34,21 +34,17 @@ func (r *dayStatsRepo) Save(ctx context.Context, rows []database.DayStatsRow) er
 
 func (r *dayStatsRepo) Load(ctx context.Context, clusterID, part string, from, to time.Time) ([]database.DayStatsRow, error) {
 	q, args := r.dialect.Load(clusterID, part, from, to)
-	return queryStats(ctx, r.db, q, args, r.dialect.ScanRow)
+	return queryRowsOrNil(ctx, r.db, perRow(r.dialect.ScanRow), q, args...)
 }
 
 func (r *dayStatsRepo) Keys(ctx context.Context) ([]database.DayStatsKey, error) {
 	q, args := r.dialect.Keys()
-	return queryStats(ctx, r.db, q, args, r.dialect.ScanKey)
+	return queryRowsOrNil(ctx, r.db, perRow(r.dialect.ScanKey), q, args...)
 }
 
 func (r *dayStatsRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	q, args := r.dialect.DeleteBefore(before)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return execAffected(ctx, r.db, q, args...)
 }
 
 var _ database.DayStatsRepository = (*dayStatsRepo)(nil)

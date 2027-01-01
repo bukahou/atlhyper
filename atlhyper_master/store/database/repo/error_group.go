@@ -41,20 +41,7 @@ func (r *errorGroupRepo) ListSplitFrom(ctx context.Context, clusterID, splitFrom
 }
 
 func (r *errorGroupRepo) queryGroups(ctx context.Context, q string, args []any) ([]*database.ErrorGroup, error) {
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*database.ErrorGroup{}
-	for rows.Next() {
-		g, err := r.dialect.ScanGroup(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, g)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanGroup), q, args...)
 }
 
 func (r *errorGroupRepo) GetGroup(ctx context.Context, clusterID, fingerprint string) (*database.ErrorGroup, bool, error) {
@@ -71,12 +58,7 @@ func (r *errorGroupRepo) GetGroup(ctx context.Context, clusterID, fingerprint st
 
 func (r *errorGroupRepo) SetKnown(ctx context.Context, clusterID, fingerprint, by string, at time.Time) (bool, error) {
 	q, args := r.dialect.SetKnown(clusterID, fingerprint, by, at)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n > 0, err
+	return execChanged(ctx, r.db, q, args...)
 }
 
 func (r *errorGroupRepo) RefreshedUntil(ctx context.Context, clusterID string) (time.Time, bool, error) {
@@ -122,90 +104,36 @@ func (r *errorGroupRepo) InsertEpisode(ctx context.Context, e *database.ErrorGro
 
 func (r *errorGroupRepo) FillEpisodeIncident(ctx context.Context, clusterID, fingerprint string, startedAt time.Time, incidentID string) (bool, error) {
 	q, args := r.dialect.FillEpisodeIncident(clusterID, fingerprint, startedAt, incidentID)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n > 0, err
+	return execChanged(ctx, r.db, q, args...)
 }
 
 func (r *errorGroupRepo) AddToEpisode(ctx context.Context, clusterID, fingerprint string, startedAt time.Time, n int64) error {
 	q, args := r.dialect.AddToEpisode(clusterID, fingerprint, startedAt, n)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return err
+	affected, err := execAffected(ctx, r.db, q, args...)
+	if err == nil && affected == 0 {
+		return errors.New("没有这一回")
 	}
-	if affected, err := res.RowsAffected(); err != nil || affected == 0 {
-		if err == nil {
-			err = errors.New("没有这一回")
-		}
-		return err
-	}
-	return nil
+	return err
 }
 
 func (r *errorGroupRepo) CloseQuietEpisodes(ctx context.Context, clusterID string, quietSince time.Time) (int64, error) {
 	q, args := r.dialect.CloseQuietEpisodes(clusterID, quietSince)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return execAffected(ctx, r.db, q, args...)
 }
 
 func (r *errorGroupRepo) ListEpisodes(ctx context.Context, clusterID, fingerprint string, limit int) ([]*database.ErrorGroupEpisode, error) {
 	q, args := r.dialect.SelectEpisodes(clusterID, fingerprint, limit)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*database.ErrorGroupEpisode{}
-	for rows.Next() {
-		e, err := r.dialect.ScanEpisode(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanEpisode), q, args...)
 }
 
 func (r *errorGroupRepo) EpisodeSummaries(ctx context.Context, clusterID string) ([]*database.ErrorEpisodeSummary, error) {
 	q, args := r.dialect.SelectEpisodeSummaries(clusterID)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*database.ErrorEpisodeSummary{}
-	for rows.Next() {
-		s, err := r.dialect.ScanEpisodeSummary(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanEpisodeSummary), q, args...)
 }
 
 func (r *errorGroupRepo) IncidentFingerprints(ctx context.Context, clusterID, incidentID string) ([]string, error) {
 	q, args := r.dialect.SelectIncidentFingerprints(clusterID, incidentID)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []string{}
-	for rows.Next() {
-		var fp string
-		if err := rows.Scan(&fp); err != nil {
-			return nil, err
-		}
-		out = append(out, fp)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, scanValue[string], q, args...)
 }
 
 // DeleteBefore 几条删除放在同一个事务里（先删回合再删种类）
@@ -217,11 +145,7 @@ func (r *errorGroupRepo) DeleteBefore(ctx context.Context, before time.Time) (in
 	defer func() { _ = tx.Rollback() }() // 提交后再回滚是空操作
 	var total int64
 	for _, q := range r.dialect.DeleteBefore() {
-		res, err := tx.ExecContext(ctx, q, database.Stamp(before))
-		if err != nil {
-			return 0, err
-		}
-		n, err := res.RowsAffected()
+		n, err := execAffected(ctx, tx, q, database.Stamp(before))
 		if err != nil {
 			return 0, err
 		}

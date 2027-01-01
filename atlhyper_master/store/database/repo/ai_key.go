@@ -52,12 +52,7 @@ func (r *aiKeyRepo) DeleteUnused(ctx context.Context, id int64) (bool, error) {
 // changed 执行一条语句，返回它改没改到行
 func (r *aiKeyRepo) changed(ctx context.Context, statement func() (string, []any)) (bool, error) {
 	query, args := statement()
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return false, err
-	}
-	n, err := result.RowsAffected()
-	return n > 0, err
+	return execChanged(ctx, r.db, query, args...)
 }
 
 func (r *aiKeyRepo) GetByID(ctx context.Context, id int64) (*database.AIKey, error) {
@@ -75,34 +70,17 @@ func (r *aiKeyRepo) List(ctx context.Context) ([]*database.AIKey, error) {
 }
 
 func (r *aiKeyRepo) read(ctx context.Context, query string, args []any) ([]*database.AIKey, error) {
-	keys, err := scanAIKeys(ctx, r.db, r.dialect, query, args)
+	keys, err := queryRowsOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 	for _, k := range keys {
 		k.APIKey, k.Unreadable = openAPIKey(k.APIKey, "key", k.ID)
 	}
 	return keys, err
 }
 
-func scanAIKeys(ctx context.Context, conn *sql.DB, dialect database.AIKeyDialect, query string, args []any) ([]*database.AIKey, error) {
-	rows, err := conn.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var keys []*database.AIKey
-	for rows.Next() {
-		k, err := dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		keys = append(keys, k)
-	}
-	return keys, rows.Err()
-}
-
 // loadRawAIKeys 全部模型密钥，密钥列是原样的密文
 func loadRawAIKeys(ctx context.Context, conn *sql.DB, dialect database.Dialect) ([]*database.AIKey, error) {
 	query, args := dialect.AIKey().SelectAll()
-	return scanAIKeys(ctx, conn, dialect.AIKey(), query, args)
+	return queryRowsOrNil(ctx, conn, dialect.AIKey().ScanRow, query, args...)
 }
 
 var _ database.AIKeyRepository = (*aiKeyRepo)(nil)

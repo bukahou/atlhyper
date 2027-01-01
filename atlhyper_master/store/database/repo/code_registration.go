@@ -19,20 +19,7 @@ func newCodeRegistrationRepo(db *sql.DB, dialect database.CodeRegistrationDialec
 
 func (r *codeRegistrationRepo) List(ctx context.Context) ([]database.CodeRegistration, error) {
 	q, args := r.dialect.SelectAll()
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []database.CodeRegistration{}
-	for rows.Next() {
-		reg, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, reg)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanRow), q, args...)
 }
 
 func (r *codeRegistrationRepo) Upsert(ctx context.Context, rows []database.CodeRegistration) error {
@@ -55,12 +42,7 @@ func (r *codeRegistrationRepo) Upsert(ctx context.Context, rows []database.CodeR
 
 func (r *codeRegistrationRepo) Delete(ctx context.Context, namespace, service string, env *string) (bool, error) {
 	q, args := r.dialect.Delete(namespace, service, env)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n > 0, err
+	return execChanged(ctx, r.db, q, args...)
 }
 
 var _ database.CodeRegistrationRepository = (*codeRegistrationRepo)(nil)

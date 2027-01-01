@@ -36,32 +36,13 @@ func (r *aiopsIncidentRepo) ListEverLinks(ctx context.Context, clusterID string)
 }
 
 func (r *aiopsIncidentRepo) listLinks(ctx context.Context, query string, args []any) ([]*database.AIOpsIncidentLink, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	result := []*database.AIOpsIncidentLink{}
-	for rows.Next() {
-		link, err := r.dialect.ScanLink(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, link)
-	}
-	return result, rows.Err()
+	return queryRows(ctx, r.db, r.dialect.ScanLink, query, args...)
 }
 
 // UpsertImpact 记一个被连带的对象（各项取大）；已有 limit 个对象而它是新的时不插入，stored 为假
 func (r *aiopsIncidentRepo) UpsertImpact(ctx context.Context, impact *database.AIOpsIncidentImpact, limit int) (bool, error) {
 	query, args := r.dialect.UpsertImpact(impact, limit)
-	res, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n > 0, err
+	return execChanged(ctx, r.db, query, args...)
 }
 
 // MarkImpactChecked 记下这一类证据取到过
@@ -84,37 +65,11 @@ func (r *aiopsIncidentRepo) ListActiveImpacts(ctx context.Context, clusterID str
 }
 
 func (r *aiopsIncidentRepo) listImpacts(ctx context.Context, query string, args []any) ([]*database.AIOpsIncidentImpact, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := []*database.AIOpsIncidentImpact{}
-	for rows.Next() {
-		impact, err := r.dialect.ScanImpact(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, impact)
-	}
-	return result, rows.Err()
+	return queryRows(ctx, r.db, r.dialect.ScanImpact, query, args...)
 }
 
 // ListImpactChecks 取到过的证据类别
 func (r *aiopsIncidentRepo) ListImpactChecks(ctx context.Context, incidentID string) ([]string, error) {
 	query, args := r.dialect.SelectImpactChecks(incidentID)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	sources := []string{}
-	for rows.Next() {
-		var source string
-		if err := rows.Scan(&source); err != nil {
-			return nil, err
-		}
-		sources = append(sources, source)
-	}
-	return sources, rows.Err()
+	return queryRows(ctx, r.db, scanValue[string], query, args...)
 }

@@ -22,7 +22,7 @@ func newMachineRepo(db *sql.DB, dialect database.MachineDialect) *machineRepo {
 
 func (r *machineRepo) Create(ctx context.Context, m *database.Machine, limit int) error {
 	query, args := r.dialect.Insert(m, limit)
-	affected, err := execNotifyAffected(ctx, r.db, query, args...)
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err != nil || affected > 0 {
 		return err
 	}
@@ -40,7 +40,7 @@ func (r *machineRepo) Create(ctx context.Context, m *database.Machine, limit int
 
 func (r *machineRepo) ListLive(ctx context.Context) ([]*database.Machine, error) {
 	query, args := r.dialect.SelectLive()
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *machineRepo) SetSometimesOff(ctx context.Context, id string, sometimesOff bool) error {
@@ -65,7 +65,7 @@ func (r *machineRepo) Revoke(ctx context.Context, id string, at time.Time) error
 
 func (r *machineRepo) requireOne(ctx context.Context) func(query string, args []any) error {
 	return func(query string, args []any) error {
-		affected, err := execNotifyAffected(ctx, r.db, query, args...)
+		affected, err := execAffected(ctx, r.db, query, args...)
 		if err == nil && affected == 0 {
 			err = database.ErrMachineNotFound
 		}
@@ -104,7 +104,7 @@ func (r *machineRepo) EndSilence(ctx context.Context, machineID string, endedAt 
 
 func (r *machineRepo) ListSilences(ctx context.Context, machineID string, limit int) ([]database.MachineSilence, error) {
 	query, args := r.dialect.SelectSilences(machineID, limit)
-	rows, err := queryNotifyRows(ctx, r.db, r.dialect.ScanSilence, query, args...)
+	rows, err := queryRows(ctx, r.db, r.dialect.ScanSilence, query, args...)
 	if err != nil {
 		return nil, err
 	}

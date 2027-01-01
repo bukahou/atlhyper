@@ -61,19 +61,4 @@ func (d *postmortemDialect) ScanRow(rows *sql.Rows) (*database.IncidentPostmorte
 	return p, nil
 }
 
-// optionalStamp 零值时间存空串
-func optionalStamp(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return utcStamp(t)
-}
-
-func parseOptionalStamp(s string) (time.Time, error) {
-	if s == "" {
-		return time.Time{}, nil
-	}
-	return time.Parse(time.RFC3339, s)
-}
-
 var _ database.IncidentPostmortemDialect = (*postmortemDialect)(nil)

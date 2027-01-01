@@ -26,21 +26,7 @@ func (r *memoryTrendRepo) Save(ctx context.Context, clusterID string, trends []b
 
 func (r *memoryTrendRepo) LoadAll(ctx context.Context) (map[string][]byte, error) {
 	query, args := r.dialect.SelectAll()
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string][]byte{}
-	for rows.Next() {
-		var id string
-		var trends []byte
-		if err := rows.Scan(&id, &trends); err != nil {
-			return nil, err
-		}
-		out[id] = trends
-	}
-	return out, rows.Err()
+	return queryMap(ctx, r.db, scanPair[string, []byte], query, args...)
 }
 
 var _ database.MemoryTrendRepository = (*memoryTrendRepo)(nil)

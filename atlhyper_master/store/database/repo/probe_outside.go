@@ -18,20 +18,14 @@ func newProbeOutsideRepo(db *sql.DB, dialect database.ProbeOutsideDialect) *prob
 
 func (r *probeOutsideRepo) List(ctx context.Context, clusterID string) (map[string]*database.ProbeOutside, error) {
 	q, args := r.dialect.SelectByCluster(clusterID)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]*database.ProbeOutside{}
-	for rows.Next() {
-		row, err := r.dialect.ScanRow(rows)
+	scan := func(rows *sql.Rows) (string, *database.ProbeOutside, error) {
+		outside, err := r.dialect.ScanRow(rows)
 		if err != nil {
-			return nil, err
+			return "", nil, err
 		}
-		out[row.Host] = row
+		return outside.Host, outside, nil
 	}
-	return out, rows.Err()
+	return queryMap(ctx, r.db, scan, q, args...)
 }
 
 func (r *probeOutsideRepo) Save(ctx context.Context, row *database.ProbeOutside) error {

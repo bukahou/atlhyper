@@ -23,16 +23,7 @@ func (r *serviceColorRepo) List(ctx context.Context) ([]database.ServiceColor, e
 	if err != nil {
 		return nil, fmt.Errorf("读服务的颜色: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var out []database.ServiceColor
-	for rows.Next() {
-		row, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
+	return collectRows(rows, nil, perRow(r.dialect.ScanRow))
 }
 
 func (r *serviceColorRepo) Upsert(ctx context.Context, rows []database.ServiceColor) error {

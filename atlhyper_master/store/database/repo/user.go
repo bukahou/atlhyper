@@ -30,7 +30,7 @@ func (r *userRepo) ChangeStatus(ctx context.Context, id int64, status int) error
 
 // guarded 执行一条带「至少留一个进得来的管理员」条件的写；一行都没改时说明是哪一种
 func (r *userRepo) guarded(ctx context.Context, on database.Queryer, id int64, query string, args []any) error {
-	n, err := affected(on.ExecContext(ctx, query, args...))
+	n, err := execAffected(ctx, on, query, args...)
 	if err != nil || n > 0 {
 		return err
 	}
@@ -78,76 +78,25 @@ func (r *userRepo) GetByUsername(ctx context.Context, username string) (*databas
 
 func (r *userRepo) ListPeople(ctx context.Context) ([]*database.User, error) {
 	query, args := r.dialect.SelectPeople()
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var users []*database.User
-	for rows.Next() {
-		user, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		users = append(users, user)
-	}
-	return users, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *userRepo) UsableAdmins(ctx context.Context) ([]int64, error) {
 	query, args := r.dialect.SelectUsableAdmins(r.open)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+	return queryRowsOrNil(ctx, r.db, scanValue[int64], query, args...)
 }
 
 func (r *userRepo) HasAdmin(ctx context.Context) (bool, error) {
 	query, args := r.dialect.CountAdmins()
-	var n int
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&n)
+	n, err := countRows[int](ctx, r.db, query, args...)
 	return n > 0, err
 }
 
 func (r *userRepo) LockedOutExternals(ctx context.Context) (map[int64]database.ExternalLockout, error) {
 	query, args := r.dialect.SelectLockedOutExternals(r.open)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[int64]database.ExternalLockout{}
-	for rows.Next() {
-		var id int64
-		var why database.ExternalLockout
-		if err := rows.Scan(&id, &why); err != nil {
-			return nil, err
-		}
-		out[id] = why
-	}
-	return out, rows.Err()
+	return queryMap(ctx, r.db, scanPair[int64, database.ExternalLockout], query, args...)
 }
 
 func (r *userRepo) queryOne(ctx context.Context, on database.Queryer, query string, args ...any) (*database.User, error) {
-	rows, err := on.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if !rows.Next() {
-		return nil, rows.Err() // 没有行是 nil, nil；读取出错要报出来
-	}
-	return r.dialect.ScanRow(rows)
+	return queryRowOrNil(ctx, on, r.dialect.ScanRow, query, args...)
 }

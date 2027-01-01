@@ -31,21 +31,7 @@ func (r *aiMessageRepo) Create(ctx context.Context, msg *database.AIMessage) err
 
 func (r *aiMessageRepo) ListByConversation(ctx context.Context, convID int64) ([]*database.AIMessage, error) {
 	query, args := r.dialect.SelectByConversation(convID)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var msgs []*database.AIMessage
-	for rows.Next() {
-		msg, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		msgs = append(msgs, msg)
-	}
-	return msgs, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *aiMessageRepo) DeleteByConversation(ctx context.Context, convID int64) error {
@@ -56,9 +42,5 @@ func (r *aiMessageRepo) DeleteByConversation(ctx context.Context, convID int64) 
 
 func (r *aiMessageRepo) ClearToolContentBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.ClearToolContentBefore(before)
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+	return execAffected(ctx, r.db, query, args...)
 }

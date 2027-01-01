@@ -30,7 +30,7 @@ func aiReportValues(r *database.AIReport) []any {
 		r.InvestigationSteps, r.EvidenceChain, r.Findings, r.Proposals, r.RequestedBy, r.Note,
 		r.IncidentSeverity, r.IncidentMembers,
 		r.ProviderName, r.Model, r.InputTokens, r.OutputTokens, r.DurationMs,
-		optStamp(r.EvidenceAt), r.Outdated, utcStamp(r.CreatedAt),
+		optionalStamp(r.EvidenceAt), r.Outdated, utcStamp(r.CreatedAt),
 	}
 }
 

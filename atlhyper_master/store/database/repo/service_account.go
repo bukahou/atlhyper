@@ -38,35 +38,12 @@ func (r *serviceAccountRepo) Create(ctx context.Context, account *database.User)
 
 func (r *serviceAccountRepo) List(ctx context.Context) ([]*database.User, error) {
 	query, args := r.dialect.SelectAll()
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	accounts := []*database.User{}
-	for rows.Next() {
-		account, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		accounts = append(accounts, account)
-	}
-	return accounts, rows.Err()
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *serviceAccountRepo) GetByID(ctx context.Context, id int64) (*database.User, error) {
 	query, args := r.dialect.SelectByID(id)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if !rows.Next() {
-		return nil, rows.Err() // 没有行是 nil, nil；读取出错要报出来
-	}
-	return r.dialect.ScanRow(rows)
+	return queryRowOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *serviceAccountRepo) Update(ctx context.Context, account *database.User) error {
@@ -81,11 +58,7 @@ func (r *serviceAccountRepo) Delete(ctx context.Context, id int64) error {
 
 // execOnServiceAccount 执行一条针对单个服务账号的写语句；没有命中任何行说明不存在（或不是服务账号）
 func (r *serviceAccountRepo) execOnServiceAccount(ctx context.Context, query string, args ...any) error {
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	affected, err := result.RowsAffected()
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err != nil {
 		return err
 	}

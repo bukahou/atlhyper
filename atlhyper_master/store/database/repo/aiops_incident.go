@@ -31,47 +31,17 @@ func (r *aiopsIncidentRepo) CreateIncident(ctx context.Context, inc *database.AI
 // GetByID 按 ID 查询事件
 func (r *aiopsIncidentRepo) GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error) {
 	query, args := r.dialect.SelectByID(id)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if !rows.Next() {
-		return nil, rows.Err() // 没有行是 nil, nil；读取出错要报出来
-	}
-	return r.dialect.ScanIncident(rows)
+	return queryRowOrNil(ctx, r.db, r.dialect.ScanIncident, query, args...)
 }
 
 // GetFollowing 接在这一起后面另开的那一起；没有为 nil, nil
 func (r *aiopsIncidentRepo) GetFollowing(ctx context.Context, id string) (*database.AIOpsIncident, error) {
 	query, args := r.dialect.SelectFollowing(id)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	if !rows.Next() {
-		return nil, rows.Err()
-	}
-	return r.dialect.ScanIncident(rows)
+	return queryRowOrNil(ctx, r.db, r.dialect.ScanIncident, query, args...)
 }
 
 func (r *aiopsIncidentRepo) queryIncidents(ctx context.Context, query string, args []any) ([]*database.AIOpsIncident, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*database.AIOpsIncident
-	for rows.Next() {
-		inc, err := r.dialect.ScanIncident(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, inc)
-	}
-	return out, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanIncident, query, args...)
 }
 
 // SetExpected 改一起计划内的中断的来源编号、名字与截止时刻
@@ -147,7 +117,7 @@ func (r *aiopsIncidentRepo) RecordRecurrence(ctx context.Context, id, state stri
 	defer func() { _ = tx.Rollback() }()
 	// 先写（拿到写锁）再分辨没写的原因：先读后写的事务在 WAL 下升级写锁时可能直接失败，不等忙等超时
 	query, args := r.dialect.Recur(id, state, entry.EventType, entry.Timestamp)
-	n, err := execRows(ctx, tx, query, args)
+	n, err := execAffected(ctx, tx, query, args...)
 	if err != nil {
 		return err
 	}
@@ -163,7 +133,7 @@ func (r *aiopsIncidentRepo) RecordRecurrence(ctx context.Context, id, state stri
 		return fmt.Errorf("事件 %s: %w", id, database.ErrRecurrenceNotApplied)
 	}
 	query, args = r.dialect.InsertTimeline(entry)
-	if n, err = execRows(ctx, tx, query, args); err != nil {
+	if n, err = execAffected(ctx, tx, query, args...); err != nil {
 		return err
 	}
 	if n != 1 {
@@ -189,11 +159,7 @@ func (r *aiopsIncidentRepo) DeleteResolvedBefore(ctx context.Context, before tim
 		}
 	}
 	query, args := r.dialect.DeleteResolvedBefore(before)
-	result, err := tx.ExecContext(ctx, query, args...)
-	if err != nil {
-		return 0, err
-	}
-	n, err := result.RowsAffected()
+	n, err := execAffected(ctx, tx, query, args...)
 	if err != nil {
 		return 0, err
 	}

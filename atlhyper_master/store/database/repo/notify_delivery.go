@@ -41,29 +41,29 @@ func (r *notifyDeliveryRepo) UpdateBatch(ctx context.Context, batchID string, fi
 
 func (r *notifyDeliveryRepo) ListUnfinished(ctx context.Context) ([]*database.NotifyDelivery, error) {
 	query, args := r.dialect.SelectUnfinished()
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *notifyDeliveryRepo) List(ctx context.Context, opts database.NotifyDeliveryQueryOpts) ([]*database.NotifyDelivery, error) {
 	query, args := r.dialect.List(opts)
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *notifyDeliveryRepo) Count(ctx context.Context, opts database.NotifyDeliveryQueryOpts) (int, error) {
 	query, args := r.dialect.Count(opts)
-	return queryNotifyCount(ctx, r.db, query, args...)
+	return countRows[int](ctx, r.db, query, args...)
 }
 
 func (r *notifyDeliveryRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteBefore(before)
-	return execNotifyAffected(ctx, r.db, query, args...)
+	return execAffected(ctx, r.db, query, args...)
 }
 
 var _ database.NotifyDeliveryRepository = (*notifyDeliveryRepo)(nil)
 
 func (r *notifyDeliveryRepo) LatestByReceiver(ctx context.Context) ([]*database.NotifyDelivery, error) {
 	query, args := r.dialect.LatestByReceiver()
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *notifyDeliveryRepo) GetMessage(ctx context.Context, id int64) (*database.NotifyDeliveryMessage, error) {

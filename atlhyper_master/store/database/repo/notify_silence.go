@@ -36,7 +36,7 @@ func (r *notifySilenceRepo) Create(ctx context.Context, silence *database.Notify
 
 func (r *notifySilenceRepo) GetByID(ctx context.Context, id int64) (*database.NotifySilence, error) {
 	query, args := r.dialect.SelectByID(id)
-	silence, found, err := queryNotifyRow(ctx, r.db, r.dialect.ScanRow, query, args...)
+	silence, found, err := queryRow(ctx, r.db, r.dialect.ScanRow, query, args...)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -45,12 +45,12 @@ func (r *notifySilenceRepo) GetByID(ctx context.Context, id int64) (*database.No
 
 func (r *notifySilenceRepo) List(ctx context.Context) ([]*database.NotifySilence, error) {
 	query, args := r.dialect.SelectAll()
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *notifySilenceRepo) SetEndsAt(ctx context.Context, id int64, endsAt time.Time) error {
 	query, args := r.dialect.UpdateEndsAt(id, endsAt)
-	affected, err := execNotifyAffected(ctx, r.db, query, args...)
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func (r *notifySilenceRepo) SetEndsAt(ctx context.Context, id int64, endsAt time
 
 func (r *notifySilenceRepo) DeleteEndedBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteEndedBefore(before)
-	return execNotifyAffected(ctx, r.db, query, args...)
+	return execAffected(ctx, r.db, query, args...)
 }
 
 var _ database.NotifySilenceRepository = (*notifySilenceRepo)(nil)

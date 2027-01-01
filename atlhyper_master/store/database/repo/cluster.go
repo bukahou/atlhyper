@@ -46,11 +46,7 @@ func (r *clusterRepo) Delete(ctx context.Context, clusterID string) error {
 
 // execOnRegistered 执行一条针对单个集群的写语句；没有命中任何行说明集群未登记
 func (r *clusterRepo) execOnRegistered(ctx context.Context, query string, args ...any) error {
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	affected, err := result.RowsAffected()
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err != nil {
 		return err
 	}
@@ -76,34 +72,11 @@ func (r *clusterRepo) GetByTokenHash(ctx context.Context, tokenHash string) (*da
 
 func (r *clusterRepo) List(ctx context.Context) ([]*database.Cluster, error) {
 	query, args := r.dialect.SelectAll()
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	clusters := []*database.Cluster{}
-	for rows.Next() {
-		cluster, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		clusters = append(clusters, cluster)
-	}
-	return clusters, rows.Err()
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *clusterRepo) queryOne(ctx context.Context, query string, args ...any) (*database.Cluster, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if !rows.Next() {
-		return nil, rows.Err()
-	}
-	return r.dialect.ScanRow(rows)
+	return queryRowOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 var _ database.ClusterRepository = (*clusterRepo)(nil)

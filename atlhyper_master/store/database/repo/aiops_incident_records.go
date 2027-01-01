@@ -18,21 +18,7 @@ func (r *aiopsIncidentRepo) AddEntity(ctx context.Context, entity *database.AIOp
 // GetEntities 查询事件关联的实体
 func (r *aiopsIncidentRepo) GetEntities(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentEntity, error) {
 	query, args := r.dialect.SelectEntities(incidentID)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var result []*database.AIOpsIncidentEntity
-	for rows.Next() {
-		e, err := r.dialect.ScanEntity(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, e)
-	}
-	return result, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanEntity, query, args...)
 }
 
 // AddTimeline 添加时间线事件
@@ -45,21 +31,7 @@ func (r *aiopsIncidentRepo) AddTimeline(ctx context.Context, entry *database.AIO
 // GetTimeline 查询事件时间线
 func (r *aiopsIncidentRepo) GetTimeline(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentTimeline, error) {
 	query, args := r.dialect.SelectTimeline(incidentID)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var result []*database.AIOpsIncidentTimeline
-	for rows.Next() {
-		t, err := r.dialect.ScanTimeline(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, t)
-	}
-	return result, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanTimeline, query, args...)
 }
 
 // UpsertSignal 累计一条信号记录
@@ -76,19 +48,5 @@ func (r *aiopsIncidentRepo) GetSignals(ctx context.Context, incidentID string) (
 }
 
 func (r *aiopsIncidentRepo) signals(ctx context.Context, query string, args []any) ([]*database.AIOpsIncidentSignal, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	result := []*database.AIOpsIncidentSignal{}
-	for rows.Next() {
-		signal, err := r.dialect.ScanSignal(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, signal)
-	}
-	return result, rows.Err()
+	return queryRows(ctx, r.db, r.dialect.ScanSignal, query, args...)
 }

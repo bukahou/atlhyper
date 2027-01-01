@@ -56,7 +56,7 @@ func (r *notifyRuleRepo) Create(ctx context.Context, rule *database.NotifyRule) 
 func (r *notifyRuleRepo) Update(ctx context.Context, rule *database.NotifyRule) error {
 	now := time.Now()
 	query, args := r.dialect.Update(rule, now)
-	affected, err := execNotifyAffected(ctx, r.db, query, args...)
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func (r *notifyRuleRepo) Update(ctx context.Context, rule *database.NotifyRule) 
 
 func (r *notifyRuleRepo) Delete(ctx context.Context, id int64) error {
 	query, args := r.dialect.Delete(id)
-	affected, err := execNotifyAffected(ctx, r.db, query, args...)
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err != nil {
 		return err
 	}
@@ -81,7 +81,7 @@ func (r *notifyRuleRepo) Delete(ctx context.Context, id int64) error {
 
 func (r *notifyRuleRepo) GetByID(ctx context.Context, id int64) (*database.NotifyRule, error) {
 	query, args := r.dialect.SelectByID(id)
-	rule, found, err := queryNotifyRow(ctx, r.db, r.dialect.ScanRow, query, args...)
+	rule, found, err := queryRow(ctx, r.db, r.dialect.ScanRow, query, args...)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (r *notifyRuleRepo) GetByID(ctx context.Context, id int64) (*database.Notif
 
 func (r *notifyRuleRepo) List(ctx context.Context) ([]*database.NotifyRule, error) {
 	query, args := r.dialect.SelectAll()
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 // Reorder 按给定顺序把位置改写为 1、2、3…。校验与改写在同一事务里：
@@ -102,21 +102,8 @@ func (r *notifyRuleRepo) Reorder(ctx context.Context, ids []int64) error {
 	}
 	defer tx.Rollback()
 
-	existing := map[int64]bool{}
-	rows, err := tx.QueryContext(ctx, "SELECT id FROM notify_rules")
+	existing, err := queryMap(ctx, tx, scanMember[int64], "SELECT id FROM notify_rules")
 	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return err
-		}
-		existing[id] = true
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return err
 	}
 

@@ -19,20 +19,7 @@ func newNodeBootRepo(db *sql.DB, dialect database.NodeBootDialect) *nodeBootRepo
 
 func (r *nodeBootRepo) ListByCluster(ctx context.Context, clusterID string) ([]database.NodeBoot, error) {
 	q, args := r.dialect.ListByCluster(clusterID)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []database.NodeBoot{}
-	for rows.Next() {
-		b, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, b)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanRow), q, args...)
 }
 
 func (r *nodeBootRepo) Upsert(ctx context.Context, rows []database.NodeBoot) error {

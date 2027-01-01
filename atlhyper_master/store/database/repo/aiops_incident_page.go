@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"AtlHyper/atlhyper_master/store/database"
@@ -34,25 +35,11 @@ func (r *aiopsIncidentRepo) HavingTimeline(ctx context.Context, incidentIDs []st
 		for _, id := range ids {
 			args = append(args, id)
 		}
-		if err := r.eachID(ctx, "SELECT DISTINCT incident_id FROM aiops_incident_timeline WHERE event_type = ? AND incident_id IN ("+placeholders(len(ids))+")", args, func(id string) { out[id] = true }); err != nil {
+		having, err := queryMap(ctx, r.db, scanMember[string], "SELECT DISTINCT incident_id FROM aiops_incident_timeline WHERE event_type = ? AND incident_id IN ("+placeholders(len(ids))+")", args...)
+		if err != nil {
 			return nil, err
 		}
+		maps.Copy(out, having)
 	}
 	return out, nil
-}
-
-func (r *aiopsIncidentRepo) eachID(ctx context.Context, query string, args []any, take func(string)) error {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return err
-		}
-		take(id)
-	}
-	return rows.Err()
 }

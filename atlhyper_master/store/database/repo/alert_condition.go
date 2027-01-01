@@ -32,9 +32,7 @@ func (r *alertConditionRepo) Get(ctx context.Context, id string) (*database.Aler
 
 func (r *alertConditionRepo) Count(ctx context.Context, clusterID string) (int, error) {
 	q, args := r.dialect.Count(clusterID)
-	var n int
-	err := r.db.QueryRowContext(ctx, q, args...).Scan(&n)
-	return n, err
+	return countRows[int](ctx, r.db, q, args...)
 }
 
 func (r *alertConditionRepo) Create(ctx context.Context, c *database.AlertCondition) error {
@@ -54,47 +52,16 @@ func (r *alertConditionRepo) Delete(ctx context.Context, id string) (bool, error
 }
 
 func (r *alertConditionRepo) exec(ctx context.Context, q string, args []any) (bool, error) {
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n > 0, err
+	return execChanged(ctx, r.db, q, args...)
 }
 
 func (r *alertConditionRepo) query(ctx context.Context, q string, args []any) ([]*database.AlertCondition, error) {
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*database.AlertCondition
-	for rows.Next() {
-		c, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRow, q, args...)
 }
 
 func (r *alertConditionRepo) ListProgress(ctx context.Context) ([]*database.AlertConditionProgress, error) {
 	q, args := r.dialect.SelectProgress()
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*database.AlertConditionProgress
-	for rows.Next() {
-		p, err := r.dialect.ScanProgress(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanProgress, q, args...)
 }
 
 func (r *alertConditionRepo) ReplaceProgress(ctx context.Context, list []*database.AlertConditionProgress) error {
