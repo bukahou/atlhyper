@@ -1,4 +1,4 @@
-package handler
+package code
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -32,7 +33,7 @@ const maxRegistrationBody = 64 << 10
 
 func (h *CodeSourcesHandler) ready(w http.ResponseWriter) bool {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "代码来源没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "代码来源没有接上")
 		return false
 	}
 	return true
@@ -43,16 +44,16 @@ func (h *CodeSourcesHandler) List(w http.ResponseWriter, r *http.Request) {
 	if !h.ready(w) {
 		return
 	}
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	res, err := h.svc.Sources(r.Context(), clusterID)
 	if err != nil {
-		WriteInternalError(w, "查代码来源失败", err)
+		handler.WriteInternalError(w, "查代码来源失败", err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, res)
+	handler.WriteJSON(w, http.StatusOK, res)
 }
 
 // Detail GET /api/v2/code/sources/{namespace}/{name}?cluster_id=&env= — 一个服务的代码来源（env 不带 = 没报环境的那一行）
@@ -60,10 +61,10 @@ func (h *CodeSourcesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	if !h.ready(w) {
 		return
 	}
-	clusterID := ClusterIDFromQuery(r)
-	env, ok := envParam(r)
+	clusterID := handler.ClusterIDFromQuery(r)
+	env, ok := handler.EnvParam(r)
 	if clusterID == "" || !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id，或 env 太长")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 cluster_id，或 env 太长")
 		return
 	}
 	res, err := h.svc.Source(r.Context(), clusterID, r.PathValue("namespace"), r.PathValue("name"), env)
@@ -71,9 +72,9 @@ func (h *CodeSourcesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, codelocate.ErrServiceNotFound), errors.Is(err, codelocate.ErrEnvironmentRequired), errors.Is(err, codelocate.ErrEnvironmentUnknown):
 		writeCodeReadError(w, err)
 	case err != nil:
-		WriteInternalError(w, "查代码来源失败", err)
+		handler.WriteInternalError(w, "查代码来源失败", err)
 	default:
-		WriteJSON(w, http.StatusOK, res)
+		handler.WriteJSON(w, http.StatusOK, res)
 	}
 }
 
@@ -100,7 +101,7 @@ func (h *CodeSourcesHandler) Register(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	var req registrationRequest
 	if err := dec.Decode(&req); err != nil || req.ClusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体要是 {\"clusterId\", \"items\": [{\"namespace\", \"service\", \"environment\", \"repo\", \"subdir\"}]}")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求体要是 {\"clusterId\", \"items\": [{\"namespace\", \"service\", \"environment\", \"repo\", \"subdir\"}]}")
 		return
 	}
 	items := make([]codelocate.RegistrationInput, len(req.Items))
@@ -114,11 +115,11 @@ func (h *CodeSourcesHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var inv *codelocate.InvalidRegistrationError
 	switch {
 	case errors.As(err, &inv):
-		WriteFieldProblem(w, "items", inv.Code, map[string]any{"index": inv.Index}, inv.Error())
+		handler.WriteFieldProblem(w, "items", inv.Code, map[string]any{"index": inv.Index}, inv.Error())
 	case err != nil:
-		WriteInternalError(w, "保存代码来源的登记失败", err)
+		handler.WriteInternalError(w, "保存代码来源的登记失败", err)
 	default:
-		WriteJSON(w, http.StatusOK, res)
+		handler.WriteJSON(w, http.StatusOK, res)
 	}
 }
 
@@ -127,18 +128,18 @@ func (h *CodeSourcesHandler) Unregister(w http.ResponseWriter, r *http.Request) 
 	if !h.ready(w) {
 		return
 	}
-	env, ok := envParam(r)
+	env, ok := handler.EnvParam(r)
 	if !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "env 太长")
 		return
 	}
 	err := h.svc.Unregister(r.Context(), r.PathValue("namespace"), r.PathValue("name"), env)
 	switch {
 	case errors.Is(err, codelocate.ErrRegistrationNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这条登记")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "没有这条登记")
 	case err != nil:
-		WriteInternalError(w, "删代码来源的登记失败", err)
+		handler.WriteInternalError(w, "删代码来源的登记失败", err)
 	default:
-		WriteJSON(w, http.StatusOK, map[string]string{"message": "已删除"})
+		handler.WriteJSON(w, http.StatusOK, map[string]string{"message": "已删除"})
 	}
 }

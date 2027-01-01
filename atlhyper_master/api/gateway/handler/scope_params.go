@@ -11,8 +11,8 @@ import (
 // maxEnvParamLen env 参数的长度上限（与 Agent 指令的上限一致）
 const maxEnvParamLen = 128
 
-// envParam 查询参数 env：不带 = nil（全部环境）；带了（含空值 env=，表示未标环境）= 指向它。超长时 ok 为假
-func envParam(r *http.Request) (env *string, ok bool) {
+// EnvParam 查询参数 env：不带 = nil（全部环境）；带了（含空值 env=，表示未标环境）= 指向它。超长时 ok 为假
+func EnvParam(r *http.Request) (env *string, ok bool) {
 	return optionalParam(r, "env", maxEnvParamLen)
 }
 
@@ -25,13 +25,13 @@ func EnvGroupParam(r *http.Request) (group string, ok bool) {
 	return group, group == "" || apm.ValidEnvGroup(group)
 }
 
-// namespaceParam 可选的 namespace 参数（与 env 同一种写法：没有 = 不分命名空间，namespace= 是没有命名空间的）
-func namespaceParam(r *http.Request) (namespace *string, ok bool) {
-	return optionalParam(r, "namespace", maxNamespaceParamLen)
+// NamespaceParam 可选的 namespace 参数（与 env 同一种写法：没有 = 不分命名空间，namespace= 是没有命名空间的）
+func NamespaceParam(r *http.Request) (namespace *string, ok bool) {
+	return optionalParam(r, "namespace", MaxNamespaceParamLen)
 }
 
-// maxNamespaceParamLen K8s 命名空间名的上限（服务命名空间按同一个上限）
-const maxNamespaceParamLen = 253
+// MaxNamespaceParamLen K8s 命名空间名的上限（服务命名空间按同一个上限）
+const MaxNamespaceParamLen = 253
 
 // optionalParam 可选参数：没有为 nil；有（含空串）时给它的值；超过 limit 个字节 ok = false
 func optionalParam(r *http.Request, name string, limit int) (v *string, ok bool) {

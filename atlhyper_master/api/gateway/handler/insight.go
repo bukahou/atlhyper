@@ -103,7 +103,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 			return
 		}
-		env, ok := envParam(r)
+		env, ok := EnvParam(r)
 		if !ok {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 			return
@@ -113,7 +113,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, EnvGroupInvalid)
 			return
 		}
-		ns, ok := namespaceParam(r)
+		ns, ok := NamespaceParam(r)
 		if !ok {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "namespace 太长")
 			return

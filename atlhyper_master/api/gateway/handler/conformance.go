@@ -45,7 +45,7 @@ func (h *ConformanceHandler) Service(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要带 cluster_id、命名空间与服务名")
 		return
 	}
-	env, ok := envParam(r)
+	env, ok := EnvParam(r)
 	if !ok {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 		return
@@ -68,7 +68,7 @@ func (h *ConformanceHandler) List(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	env, ok := envParam(r)
+	env, ok := EnvParam(r)
 	if !ok {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 		return
@@ -98,7 +98,7 @@ func (h *ConformanceHandler) Recheck(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要带 cluster_id、命名空间与服务名")
 		return
 	}
-	env, ok := envParam(r)
+	env, ok := EnvParam(r)
 	if !ok {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 		return

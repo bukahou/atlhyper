@@ -1,10 +1,11 @@
-package handler
+package code
 
 import (
 	"context"
 	"net/http"
 	"strings"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -30,21 +31,21 @@ func NewCodeFixesHandler(incidents IncidentInvestigations, code CodeLocate) *Cod
 func (h *CodeFixesHandler) List(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" || len(id) > 128 {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "事件编号不对")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "事件编号不对")
 		return
 	}
 	inv, err := h.incidents.GetIncidentInvestigation(r.Context(), id, nil) // 只用结论，不用步骤
 	if err != nil {
-		WriteInternalError(w, "读取调查结果失败", err)
+		handler.WriteInternalError(w, "读取调查结果失败", err)
 		return
 	}
 	fixes := inv.Findings.CodeFixes
 	out := model.CodeFixList{Items: make([]model.CodeFixView, 0, len(fixes))}
-	if h.code == nil || !CallerCan(r, middleware.PermCodeRead) {
+	if h.code == nil || !handler.CallerCan(r, middleware.PermCodeRead) {
 		for _, f := range fixes {
 			out.Items = append(out.Items, model.CodeFixView{InvestigationCodeFix: f, Lines: []model.CodeFixLine{}, NoDiff: model.CodeFixUnreadable})
 		}
-		WriteJSON(w, http.StatusOK, out)
+		handler.WriteJSON(w, http.StatusOK, out)
 		return
 	}
 	read := h.code.FixLines(r.Context(), fixes)
@@ -56,5 +57,5 @@ func (h *CodeFixesHandler) List(w http.ResponseWriter, r *http.Request) {
 		auditPrivate(r, "", strings.Join(repos, ","), strings.Join(targets, ";"))
 	}
 	out.Items = append(out.Items, read.Items...)
-	WriteJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }

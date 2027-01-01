@@ -33,6 +33,7 @@ import (
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
+	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
 	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/api/webui"
@@ -70,8 +71,8 @@ type Server struct {
 	capacity           capacity.Capacity
 	errorGroups        errorgroups.ErrorGroups
 	codeChanges        codechanges.CodeChanges
-	codeSources        handler.CodeSources
-	codeLocate         handler.CodeLocate
+	codeSources        codeHandler.CodeSources
+	codeLocate         codeHandler.CodeLocate
 	probes             probes.Probes
 	platform           handler.PlatformHealth
 	environment        envcheck.Checker
@@ -128,8 +129,8 @@ type Config struct {
 	Capacity        capacity.Capacity       // 可选，nil 表示容量没有接上
 	ErrorGroups     errorgroups.ErrorGroups // 可选，nil 表示错误合并没有接上
 	CodeChanges     codechanges.CodeChanges // 可选，nil 表示代码改动没有接上
-	CodeSources     handler.CodeSources     // 可选，nil 表示代码来源没有接上
-	CodeLocate      handler.CodeLocate      // 可选，nil 表示定位到代码没有接上
+	CodeSources     codeHandler.CodeSources // 可选，nil 表示代码来源没有接上
+	CodeLocate      codeHandler.CodeLocate  // 可选，nil 表示定位到代码没有接上
 	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
 	PlatformHealth  handler.PlatformHealth  // 可选，nil 表示集群底层的检查没有接上
 	Environment     envcheck.Checker        // 可选，nil 表示环境体检没有接上

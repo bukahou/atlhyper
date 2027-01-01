@@ -1,4 +1,4 @@
-package handler
+package code
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -49,7 +50,7 @@ func errorsWindowAt(r *http.Request, now time.Time) (from, to time.Time, err err
 		to = now.UTC().Truncate(errorsAlignTo)
 		return to.Add(-d), to, nil
 	}
-	from, to, err = ParseTimeWindow(r, errorsDefaultWindow, now.UTC().Truncate(errorsAlignTo))
+	from, to, err = handler.ParseTimeWindow(r, errorsDefaultWindow, now.UTC().Truncate(errorsAlignTo))
 	if err == nil && to.Sub(from) > errorsMaxWindow {
 		err = errors.New("时间范围最多 7 天")
 	}
@@ -59,93 +60,93 @@ func errorsWindowAt(r *http.Request, now time.Time) (from, to time.Time, err err
 // List GET /api/v2/errors?cluster_id&since|from&to&service&namespace&state&class&env
 func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "错误合并没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "错误合并没有接上")
 		return
 	}
 	q := r.URL.Query()
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	state := q.Get("state")
 	if state != "" && !validErrorState(state) {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "不认识的 state")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "不认识的 state")
 		return
 	}
 	class := q.Get("class")
 	if class != "" && class != model.ErrorClassServer && class != model.ErrorClassClient {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "class 只能是 server 或 client")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "class 只能是 server 或 client")
 		return
 	}
-	env, ok := envParam(r)
+	env, ok := handler.EnvParam(r)
 	if !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "env 太长")
 		return
 	}
-	group, ok := EnvGroupParam(r)
+	group, ok := handler.EnvGroupParam(r)
 	if !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, EnvGroupInvalid)
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, handler.EnvGroupInvalid)
 		return
 	}
-	ns, ok := namespaceParam(r)
+	ns, ok := handler.NamespaceParam(r)
 	if !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "namespace 太长")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "namespace 太长")
 		return
 	}
 	from, to, err := h.errorsWindow(r)
 	if err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
 	list, err := h.svc.List(r.Context(), errorgroups.ListQuery{
 		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), Namespace: ns, State: state, Class: class, Env: env, EnvGroup: group,
-		CanReadContent: CallerCan(r, middleware.PermTracesRead), FreshFirst: true,
+		CanReadContent: handler.CallerCan(r, middleware.PermTracesRead), FreshFirst: true,
 	})
 	if err != nil {
 		writeErrorGroupsError(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, list)
+	handler.WriteJSON(w, http.StatusOK, list)
 }
 
 // Detail GET /api/v2/errors/{fingerprint}?cluster_id&since|from&to
 func (h *ErrorGroupsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "错误合并没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "错误合并没有接上")
 		return
 	}
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	from, to, err := h.errorsWindow(r)
 	if err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
 	d, err := h.svc.Detail(r.Context(), errorgroups.DetailQuery{
 		ClusterID: clusterID, Fingerprint: r.PathValue("fingerprint"), From: from, To: to,
-		CanReadContent: CallerCan(r, middleware.PermTracesRead), CanReadLogs: CallerCan(r, middleware.PermLogsRead),
-		WithIncident: true, CanReadInvestigation: CanReadInvestigation(r),
+		CanReadContent: handler.CallerCan(r, middleware.PermTracesRead), CanReadLogs: handler.CallerCan(r, middleware.PermLogsRead),
+		WithIncident: true, CanReadInvestigation: handler.CanReadInvestigation(r),
 	})
 	if err != nil {
 		writeErrorGroupsError(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, d)
+	handler.WriteJSON(w, http.StatusOK, d)
 }
 
 // MarkKnown POST /api/v2/errors/{fingerprint}/known?cluster_id（标的人取自登录主体）
 func (h *ErrorGroupsHandler) MarkKnown(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "错误合并没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "错误合并没有接上")
 		return
 	}
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
-	if err := h.svc.MarkKnown(r.Context(), clusterID, r.PathValue("fingerprint"), ActorOf(r)); err != nil {
+	if err := h.svc.MarkKnown(r.Context(), clusterID, r.PathValue("fingerprint"), handler.ActorOf(r)); err != nil {
 		writeErrorGroupsError(w, err)
 		return
 	}
@@ -165,16 +166,16 @@ func validErrorState(s string) bool {
 func writeErrorGroupsError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, model.ErrErrorGroupNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这一种错误")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "没有这一种错误")
 	case errors.Is(err, errorgroups.ErrInvalidQuery):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "查询条件不合格")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "查询条件不合格")
 	case errors.Is(err, model.ErrClusterOffline):
-		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线")
+		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeClusterOffline, "集群不在线")
 	case errors.Is(err, context.DeadlineExceeded):
-		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Station 结果超时")
+		handler.WriteViewError(w, http.StatusGatewayTimeout, handler.CodeUpstreamTimeout, "等待 Station 结果超时")
 	case errors.Is(err, errorgroups.ErrAgentQuery), errors.Is(err, model.ErrEnqueueFailed):
-		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "Station 查询失败")
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 查询失败")
 	default:
-		WriteError(w, http.StatusInternalServerError, "读取错误合并失败")
+		handler.WriteError(w, http.StatusInternalServerError, "读取错误合并失败")
 	}
 }

@@ -26,6 +26,7 @@ import (
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
+	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
 	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/service"
@@ -71,8 +72,8 @@ type Router struct {
 	capacity     capacity.Capacity
 	errorGroups  errorgroups.ErrorGroups
 	codeChanges  codechanges.CodeChanges
-	codeSources  handler.CodeSources
-	codeLocate   handler.CodeLocate
+	codeSources  codeHandler.CodeSources
+	codeLocate   codeHandler.CodeLocate
 	probes       probes.Probes
 	platform     handler.PlatformHealth // 可选，nil = 集群底层接口 404
 	environment  envcheck.Checker       // 可选，nil = 环境体检接口 404
@@ -135,10 +136,10 @@ func (r *Router) SetCapacity(c capacity.Capacity) { r.capacity = c }
 func (r *Router) SetCodeChanges(c codechanges.CodeChanges) { r.codeChanges = c }
 
 // SetCodeSources 注入代码来源；nil = 接口 404
-func (r *Router) SetCodeSources(c handler.CodeSources) { r.codeSources = c }
+func (r *Router) SetCodeSources(c codeHandler.CodeSources) { r.codeSources = c }
 
 // SetCodeLocate 出错的地方到代码、片段、提交、修改历史
-func (r *Router) SetCodeLocate(c handler.CodeLocate) { r.codeLocate = c }
+func (r *Router) SetCodeLocate(c codeHandler.CodeLocate) { r.codeLocate = c }
 
 // SetErrorGroups 注入错误合并（S4）；nil = 接口 404
 func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }

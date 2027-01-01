@@ -1,4 +1,4 @@
-package handler
+package code
 
 import (
 	"bytes"
@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/code/codechanges"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
@@ -90,8 +91,8 @@ func TestCodeChanges_ReleaseOnly(t *testing.T) {
 				if rec.Code != http.StatusBadRequest {
 					t.Fatalf("写错的值应是参数错误：%d %s", rec.Code, rec.Body)
 				}
-				var body ViewError
-				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Code != CodeInvalidParams {
+				var body handler.ViewError
+				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Code != handler.CodeInvalidParams {
 					t.Fatalf("应带 invalid_params：%s", rec.Body)
 				}
 				if f.q.Service != "" {
@@ -127,8 +128,8 @@ func TestCodeChanges_InternalErrorIsLogged(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	var body ViewError
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Code != CodeInternal || strings.Contains(rec.Body.String(), "placeholder-db-locked") {
+	var body handler.ViewError
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Code != handler.CodeInternal || strings.Contains(rec.Body.String(), "placeholder-db-locked") {
 		t.Errorf("响应应只有说明与 internal：%s", rec.Body)
 	}
 	if !strings.Contains(buf.String(), "placeholder-db-locked") {

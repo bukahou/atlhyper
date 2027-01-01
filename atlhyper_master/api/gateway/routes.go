@@ -17,6 +17,7 @@ import (
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
+	codeHandler "AtlHyper/atlhyper_master/api/gateway/handler/code"
 	k8sHandler "AtlHyper/atlhyper_master/api/gateway/handler/k8s"
 	observeHandler "AtlHyper/atlhyper_master/api/gateway/handler/observe"
 	settingsHandler "AtlHyper/atlhyper_master/api/gateway/handler/settings"
@@ -374,22 +375,22 @@ func (r *Router) registerRoutes() {
 	detectorsH := settingsHandler.NewDetectorsHandler(r.detectors)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/detectors", detectorsH.List)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/detectors/{key}", "update", database.AuditResourceDetector, detectorsH.Update)
-	errorGroupsH := handler.NewErrorGroupsHandler(r.errorGroups)
+	errorGroupsH := codeHandler.NewErrorGroupsHandler(r.errorGroups)
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/errors", errorGroupsH.List)
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/errors/{fingerprint}", errorGroupsH.Detail)
-	codeChangesH := handler.NewCodeChangesHandler(r.codeChanges)
+	codeChangesH := codeHandler.NewCodeChangesHandler(r.codeChanges)
 	r.route(mGet, pCodeRead, "/api/v2/code/changes", codeChangesH.Changes)
-	codeSourcesH := handler.NewCodeSourcesHandler(r.codeSources)
+	codeSourcesH := codeHandler.NewCodeSourcesHandler(r.codeSources)
 	r.route(mGet, pCodeRead, "/api/v2/code/sources", codeSourcesH.List)
 	r.route(mGet, pCodeRead, "/api/v2/code/sources/{namespace}/{name}", codeSourcesH.Detail)
 	r.routeAudited(mPut, pGitHubManage, "/api/v2/code/registrations", "update", database.AuditResourceCodeRegistration, codeSourcesH.Register)
 	r.routeAudited(mDelete, pGitHubManage, "/api/v2/code/registrations/{namespace}/{name}", "delete", database.AuditResourceCodeRegistration, codeSourcesH.Unregister)
-	codeLocateH := handler.NewCodeLocateHandler(r.codeLocate)
+	codeLocateH := codeHandler.NewCodeLocateHandler(r.codeLocate)
 	r.agentRoute(mGet, pCodeRead, "/api/v2/errors/{fingerprint}/code", codeLocateH.ErrorCode)
 	r.routeAuditedOnDemand(mGet, pCodeRead, "/api/v2/code/snippet", "read", database.AuditResourceCodeSnippet, codeLocateH.Snippet)
 	r.routeAuditedOnDemand(mGet, pCodeRead, "/api/v2/code/commits/{sha}", "read", database.AuditResourceCodeCommit, codeLocateH.Commit)
 	r.route(mGet, pCodeRead, "/api/v2/code/history", codeLocateH.History)
-	codeFixesH := handler.NewCodeFixesHandler(r.service, r.codeLocate)
+	codeFixesH := codeHandler.NewCodeFixesHandler(r.service, r.codeLocate)
 	r.routeAuditedOnDemand(mGet, middleware.Permission(model.InvestigationPermission), "/api/v2/aiops/incidents/{id}/code-fixes", "read", database.AuditResourceCodeSnippet, codeFixesH.List)
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/errors/{fingerprint}/known", "update", "error_group", errorGroupsH.MarkKnown)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)

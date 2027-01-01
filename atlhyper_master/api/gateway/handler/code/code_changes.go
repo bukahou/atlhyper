@@ -1,10 +1,11 @@
-package handler
+package code
 
 import (
 	"errors"
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/code/codechanges"
 )
 
@@ -22,33 +23,33 @@ func NewCodeChangesHandler(svc codechanges.CodeChanges) *CodeChangesHandler {
 // Changes GET /api/v2/code/changes?cluster_id&namespace&service&env&from&to&release_only（env 不带 = 不分环境）
 func (h *CodeChangesHandler) Changes(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "代码改动没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "代码改动没有接上")
 		return
 	}
 	q := r.URL.Query()
-	from, to, err := ParseTimeWindow(r, time.Hour, h.now())
+	from, to, err := handler.ParseTimeWindow(r, time.Hour, h.now())
 	if err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
-	releaseOnly, err := ParseBoolQuery(q, "release_only")
+	releaseOnly, err := handler.ParseBoolQuery(q, "release_only")
 	if err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
-	env, ok := envParam(r)
+	env, ok := handler.EnvParam(r)
 	if !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "env 太长")
 		return
 	}
 	res, err := h.svc.Changes(r.Context(), codechanges.Query{ClusterID: q.Get("cluster_id"), Namespace: q.Get("namespace"), Service: q.Get("service"), Env: env,
 		Workload: q.Get("workload"), From: from, To: to, ReleaseOnly: releaseOnly})
 	switch {
 	case errors.Is(err, codechanges.ErrInvalidQuery):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case err != nil:
-		WriteInternalError(w, "查代码改动失败", err)
+		handler.WriteInternalError(w, "查代码改动失败", err)
 	default:
-		WriteJSON(w, http.StatusOK, res)
+		handler.WriteJSON(w, http.StatusOK, res)
 	}
 }

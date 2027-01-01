@@ -39,7 +39,7 @@ func serviceParams(w http.ResponseWriter, r *http.Request) (clusterID, namespace
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "cluster_id、namespace、service 都要给")
 		return "", "", "", nil, false
 	}
-	if env, ok = envParam(r); !ok {
+	if env, ok = EnvParam(r); !ok {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "env 太长")
 		return "", "", "", nil, false
 	}

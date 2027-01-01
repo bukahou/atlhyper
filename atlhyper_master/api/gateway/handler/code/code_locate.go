@@ -1,4 +1,4 @@
-package handler
+package code
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -37,7 +38,7 @@ const snippetDefaultAround = 8
 
 func (h *CodeLocateHandler) ready(w http.ResponseWriter) bool {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "定位到代码没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "定位到代码没有接上")
 		return false
 	}
 	return true
@@ -48,35 +49,35 @@ func (h *CodeLocateHandler) ErrorCode(w http.ResponseWriter, r *http.Request) {
 	if !h.ready(w) {
 		return
 	}
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	from, to, err := errorsWindowAt(r, h.now())
 	if err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
 	v, err := h.svc.LocateError(r.Context(), codelocate.ErrorQuery{ClusterID: clusterID, Fingerprint: r.PathValue("fingerprint"), From: from, To: to,
-		CanReadContent: CallerCan(r, middleware.PermTracesRead), EpisodeReleases: true})
+		CanReadContent: handler.CallerCan(r, middleware.PermTracesRead), EpisodeReleases: true})
 	if errors.Is(err, codelocate.ErrServiceNotFound) {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "定位到代码没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "定位到代码没有接上")
 		return
 	}
 	if err != nil {
 		writeErrorGroupsError(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, v)
+	handler.WriteJSON(w, http.StatusOK, v)
 }
 
 // codeTarget 按服务问的参数：cluster_id、namespace、service、env（可选：不带 = 没说哪个环境，带空值 = 没报环境的那一个）、revision（可选）
 func codeTarget(w http.ResponseWriter, r *http.Request) (codelocate.CodeTarget, bool) {
 	q := r.URL.Query()
-	t := codelocate.CodeTarget{ClusterID: ClusterIDFromQuery(r), Namespace: q.Get("namespace"), Service: q.Get("service"), Revision: q.Get("revision")}
-	env, ok := envParam(r)
-	if t.ClusterID == "" || t.Service == "" || !ok || len(t.Namespace) > maxNamespaceParamLen || len(t.Service) > 255 || len(t.Revision) > 40 {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id 或 service，或参数太长")
+	t := codelocate.CodeTarget{ClusterID: handler.ClusterIDFromQuery(r), Namespace: q.Get("namespace"), Service: q.Get("service"), Revision: q.Get("revision")}
+	env, ok := handler.EnvParam(r)
+	if t.ClusterID == "" || t.Service == "" || !ok || len(t.Namespace) > handler.MaxNamespaceParamLen || len(t.Service) > 255 || len(t.Revision) > 40 {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 cluster_id 或 service，或参数太长")
 		return t, false
 	}
 	t.Env = env
@@ -96,25 +97,25 @@ func intParam(r *http.Request, name string, def int) (int, bool) {
 func writeCodeReadError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, codelocate.ErrServiceNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群里没见过这个服务，也没有它的登记")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个集群里没见过这个服务，也没有它的登记")
 	case errors.Is(err, codelocate.ErrEnvironmentRequired):
-		WriteViewError(w, http.StatusConflict, CodeEnvironmentRequired, "这个服务在几个环境里跑的代码不一样，要用 env 说看哪一个")
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeEnvironmentRequired, "这个服务在几个环境里跑的代码不一样，要用 env 说看哪一个")
 	case errors.Is(err, codelocate.ErrEnvironmentUnknown):
-		WriteViewError(w, http.StatusNotFound, CodeEnvironmentUnknown, "见过这个服务，但不在给的环境里")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeEnvironmentUnknown, "见过这个服务，但不在给的环境里")
 	case errors.Is(err, codelocate.ErrFileTooLarge):
-		WriteViewError(w, http.StatusConflict, CodeFileTooLarge, "有这个文件，但太大没有读")
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeFileTooLarge, "有这个文件，但太大没有读")
 	case errors.Is(err, codelocate.ErrCodeNotReadable):
-		WriteViewError(w, http.StatusConflict, CodeCodeNotReadable, "这个服务的代码读不了")
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeCodeNotReadable, "这个服务的代码读不了")
 	case errors.Is(err, codelocate.ErrRevisionUnknown):
-		WriteViewError(w, http.StatusConflict, CodeRevisionUnknown, "不知道线上的提交，或给的提交不是这个服务跑过的")
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeRevisionUnknown, "不知道线上的提交，或给的提交不是这个服务跑过的")
 	case errors.Is(err, codelocate.ErrInvalidPath):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "路径、行或提交号不合格")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "路径、行或提交号不合格")
 	case errors.Is(err, codelocate.ErrCodeNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "仓库里没有")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "仓库里没有")
 	case errors.Is(err, codelocate.ErrCodeHostLimited):
-		WriteViewError(w, http.StatusServiceUnavailable, CodeCodeHostLimited, "GitHub 限流中，稍后再试")
+		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeCodeHostLimited, "GitHub 限流中，稍后再试")
 	default:
-		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "读 GitHub 没成功")
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "读 GitHub 没成功")
 	}
 }
 
@@ -140,7 +141,7 @@ func (h *CodeLocateHandler) Snippet(w http.ResponseWriter, r *http.Request) {
 	after, ok3 := intParam(r, "after", snippetDefaultAround)
 	path := r.URL.Query().Get("path")
 	if !ok1 || !ok2 || !ok3 || line < 1 || before < 0 || after < 0 || before > codelocate.SnippetMaxAround || after > codelocate.SnippetMaxAround || path == "" || len(path) > 1024 {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "path、line 必填；before / after 在 0–30")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "path、line 必填；before / after 在 0–30")
 		return
 	}
 	res, err := h.svc.Snippet(r.Context(), t, path, line, before, after)
@@ -151,7 +152,7 @@ func (h *CodeLocateHandler) Snippet(w http.ResponseWriter, r *http.Request) {
 	if res.Private {
 		auditPrivate(r, t.ClusterID, res.Repo, res.SHA+":"+res.Value.Path+"#L"+strconv.Itoa(res.Value.StartLine)+"-L"+strconv.Itoa(res.Value.StartLine+max(0, len(res.Value.Lines)-1)))
 	}
-	WriteJSON(w, http.StatusOK, res.Value)
+	handler.WriteJSON(w, http.StatusOK, res.Value)
 }
 
 // Commit GET /api/v2/code/commits/{sha}?… — 这个服务的仓库里一个提交改了什么
@@ -171,7 +172,7 @@ func (h *CodeLocateHandler) Commit(w http.ResponseWriter, r *http.Request) {
 	if res.Private {
 		auditPrivate(r, t.ClusterID, res.Repo, res.SHA)
 	}
-	WriteJSON(w, http.StatusOK, res.Value)
+	handler.WriteJSON(w, http.StatusOK, res.Value)
 }
 
 // History GET /api/v2/code/history?…&path&limit — 以线上提交为起点、改了这个文件或目录的提交
@@ -186,7 +187,7 @@ func (h *CodeLocateHandler) History(w http.ResponseWriter, r *http.Request) {
 	limit, ok := intParam(r, "limit", 20)
 	path := r.URL.Query().Get("path")
 	if !ok || limit < 1 || limit > codelocate.HistoryMaxLimit || len(path) > 1024 {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "limit 在 1–50，path 太长")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "limit 在 1–50，path 太长")
 		return
 	}
 	res, err := h.svc.PathHistory(r.Context(), t, path, limit)
@@ -194,5 +195,5 @@ func (h *CodeLocateHandler) History(w http.ResponseWriter, r *http.Request) {
 		writeCodeReadError(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, res.Value)
+	handler.WriteJSON(w, http.StatusOK, res.Value)
 }
