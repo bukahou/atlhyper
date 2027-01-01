@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/detect/aiops/baseline"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -19,8 +20,8 @@ func (f baselineFunc) GetBaseline(clusterID, entityKey string) *aiops.EntityBase
 	return f(clusterID, entityKey)
 }
 
-func nodeDetailStore() *mockStoreForOverview {
-	return &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {
+func nodeDetailStore() *querytest.MockStoreForOverview {
+	return &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": {
 		ClusterID: "c1",
 		Nodes:     []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-a"}}},
 		OTel:      &cluster.OTelSnapshot{MetricsNodes: []metrics.NodeMetrics{{NodeName: "node-a"}}},

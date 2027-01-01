@@ -1,4 +1,4 @@
-package query
+package querytest
 
 import (
 	"context"
@@ -23,12 +23,12 @@ func (noColorStore) Upsert(context.Context, []database.ServiceColor) error { ret
 func (noColorStore) Delete(context.Context, []database.ServiceColor) error { return nil }
 
 type fixtureEngine struct {
-	incidentsEngine
+	IncidentsEngine
 	healthy []*aiops.EntityRisk
 }
 
 func (e fixtureEngine) GetEntityRisks(string, string, int) []*aiops.EntityRisk {
-	if len(e.list) == 0 {
+	if len(e.List) == 0 {
 		return e.healthy
 	}
 	return append(slices.Clone(e.healthy), &aiops.EntityRisk{EntityKey: aiops.ServiceKey("shop-dev", "shop-history-dev", "dev"), EntityType: "service", RiskLevel: "high", RFinal: 80, Signals: []aiops.RiskSignal{{Metric: aiops.SignalAPMErrors}}},
@@ -39,9 +39,9 @@ func (fixtureEngine) GetBaseline(string, string) *aiops.EntityBaseline { return 
 
 func (fixtureEngine) GetGraph(string) *aiops.DependencyGraph { return nil }
 
-// shops 一份样例快照与配它的风险引擎、服务颜色，几种都有：同一个应用的正式与开发、没写环境的、只有一个服务的、二十多个服务的、两个应用里短名字相同的；
+// Shops 一份样例快照与配它的风险引擎、服务颜色，几种都有：同一个应用的正式与开发、没写环境的、只有一个服务的、二十多个服务的、两个应用里短名字相同的；
 // trouble 时开发里有一个服务出问题、一个受牵连
-func shops(t *testing.T, trouble bool) (*cluster.ClusterSnapshot, aiops.Engine, *servicenaming.Colors) {
+func Shops(t *testing.T, trouble bool) (*cluster.ClusterSnapshot, aiops.Engine, *servicenaming.Colors) {
 	t.Helper()
 	otel := &cluster.OTelSnapshot{APMTopology: &apm.Topology{}}
 	svc := func(k8s, ns, name, env string, rps, p95 float64) string {
@@ -122,7 +122,7 @@ func shops(t *testing.T, trouble bool) (*cluster.ClusterSnapshot, aiops.Engine, 
 	if trouble {
 		incidents = []*aiops.Incident{{ID: "inc-9", RootCause: aiops.ServiceKey("shop-dev", "shop-history-dev", "dev")}}
 	}
-	eng := fixtureEngine{incidentsEngine: incidentsEngine{list: incidents}}
+	eng := fixtureEngine{IncidentsEngine: IncidentsEngine{List: incidents}}
 	for _, a := range otel.APMServices {
 		eng.healthy = append(eng.healthy, &aiops.EntityRisk{EntityKey: aiops.ServiceKey(a.Namespace, a.Name, a.Environment), EntityType: "service", RiskLevel: "healthy"})
 	}

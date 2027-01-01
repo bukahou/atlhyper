@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
@@ -28,7 +29,7 @@ func TestServiceDetail_OperationsFrom(t *testing.T) {
 	asOf := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	snap := renamedDetailSnap()
 	kept := &operationsKept{at: asOf.Add(-7 * 24 * time.Hour)}
-	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
 	q.stored = kept
 	detail := func(days int) *model.ServiceDetailView {
 		window := model.WindowBetween(asOf.Add(-time.Duration(days)*24*time.Hour), asOf)

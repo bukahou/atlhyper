@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
@@ -19,7 +20,7 @@ func TestServicePages_WindowEndsAtDataTime(t *testing.T) {
 	justSeries := model.WindowLast(15, fetched.Add(30*time.Second))
 	snap := &cluster.ClusterSnapshot{ClusterID: "c1", FetchedAt: fetched, OTel: &cluster.OTelSnapshot{
 		APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop"}}, APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{{Id: "shop/checkout", Name: "checkout", Namespace: "shop"}}}}}
-	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
 	for name, c := range map[string]struct {
 		win  *model.APMWindow
 		want model.DataWindow

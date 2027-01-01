@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
@@ -19,13 +20,13 @@ func TestIncidentsOverview_WatchedSince(t *testing.T) {
 		"两周前装的": {now.AddDate(0, 0, -14), "<nil>"},
 	} {
 		q := NewAIOpsQuery(nil, emptyEngine{}, nil, nil)
-		q.watch = watchStub{at: tc.started}
+		q.watch = querytest.WatchStub{At: tc.started}
 		ov, err := q.GetIncidentsOverview(context.Background(), "c1", time.UTC, now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if deref(ov.WatchedSince) != tc.want {
-			t.Errorf("%s：%q，应为 %q", name, deref(ov.WatchedSince), tc.want)
+		if querytest.Deref(ov.WatchedSince) != tc.want {
+			t.Errorf("%s：%q，应为 %q", name, querytest.Deref(ov.WatchedSince), tc.want)
 		}
 	}
 }

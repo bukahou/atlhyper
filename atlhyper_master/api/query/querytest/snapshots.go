@@ -1,4 +1,4 @@
-package query
+package querytest
 
 import (
 	"time"
@@ -8,8 +8,8 @@ import (
 	"AtlHyper/model/kube"
 )
 
-// middlewareReport 各种读数都有的一份：一主一从加哨兵的 Redis，一个 TiDB 集群，PostgreSQL 与 MySQL，一个账号没有写对的 MariaDB
-const middlewareReport = `{"checkedAt":"2026-12-01T00:00:00Z","collecting":true,"systems":[
+// MiddlewareReport 各种读数都有的一份：一主一从加哨兵的 Redis，一个 TiDB 集群，PostgreSQL 与 MySQL，一个账号没有写对的 MariaDB
+const MiddlewareReport = `{"checkedAt":"2026-12-01T00:00:00Z","collecting":true,"systems":[
 {"id":"redis/shop/cache","kind":"redis","namespace":"shop","name":"cache","version":"8.0.1","state":"ok","lastSeenAt":"2026-11-30T23:59:30Z","instances":[
  {"pod":"cache-1","role":"redis","version":"8.0.1","state":"ok","lastSeenAt":"2026-11-30T23:59:30Z","startedAt":"2026-11-01T00:00:00Z","memoryBytes":104857600,"connections":120,
   "redis":{"primary":true,"evictionPolicy":"allkeys-lru","maxMemoryBytes":419430400,"maxConnections":10000,"commandsPerSecond":35.5,"hitPct":91.25,"evictedPerMinute":2,"rejectedConnections":3}},
@@ -32,7 +32,7 @@ const middlewareReport = `{"checkedAt":"2026-12-01T00:00:00Z","collecting":true,
  {"namespace":"shop","service":"search","system":"mysql","host":"db.example.com","port":"4000","count":9,"perSecond":0.01,"avgMs":3,"p95Ms":5},
  {"namespace":"shop","service":"search","system":"other_sql","host":"198.51.100.7","count":9,"perSecond":0.01,"avgMs":3,"p95Ms":5}]}`
 
-func unread(last time.Time, unavailable bool) *cluster.OTelSnapshot {
+func Unread(last time.Time, unavailable bool) *cluster.OTelSnapshot {
 	otel := &cluster.OTelSnapshot{Freshness: &cluster.SignalFreshness{}}
 	for _, kind := range []string{cluster.OTelSignalNodeMetrics, cluster.OTelSignalAPMServices, cluster.OTelSignalLogs, cluster.OTelSignalIngressSLO} {
 		otel.StaleSignals = append(otel.StaleSignals, cluster.StaleKind{Kind: kind, LastSuccessAt: last, Unavailable: unavailable})
@@ -40,9 +40,9 @@ func unread(last time.Time, unavailable bool) *cluster.OTelSnapshot {
 	return otel
 }
 
-// renamedSnap 链路里的服务名与 K8s 对象名不同：链路叫 gateway-dev（标了 Deployment gateway），
+// RenamedSnap 链路里的服务名与 K8s 对象名不同：链路叫 gateway-dev（标了 Deployment gateway），
 // K8s 的 Service 与 Deployment 都叫 gateway；入口 api.example.com 转给 Service shop/gateway
-func renamedSnap() *cluster.ClusterSnapshot {
+func RenamedSnap() *cluster.ClusterSnapshot {
 	now := time.Now()
 	replicas := int32(1)
 	ready := []cluster.PodCondition{{Type: "Ready", Status: "True"}}

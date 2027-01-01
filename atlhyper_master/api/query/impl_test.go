@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -15,7 +16,7 @@ import (
 
 // ==================== Minimal Mocks ====================
 
-var _ datahub.Store = (*mockStore)(nil)
+var _ datahub.Store = (*querytest.MockStore)(nil)
 
 // --- mq.Producer ---
 type mockBus struct{}
@@ -57,7 +58,7 @@ func (m *mockEventRepo) CountByHourAndKind(ctx context.Context, clusterID string
 
 var _ database.ClusterEventRepository = (*mockEventRepo)(nil)
 
-var _ aiops.Engine = (*mockAIOpsEngine)(nil)
+var _ aiops.Engine = (*querytest.MockAIOpsEngine)(nil)
 
 // --- Admin repo mocks ---
 type mockAuditRepo struct{}
@@ -194,11 +195,11 @@ func injected(service any, field string, want any) bool {
 }
 
 func TestNewQueryService_AllDeps(t *testing.T) {
-	store := &mockStore{}
+	store := &querytest.MockStore{}
 	bus := &mockBus{}
 	eventRepo := &mockEventRepo{}
 	sloRepo := &mockSLORepo{} // from slo_test.go (same package)
-	engine := &mockAIOpsEngine{}
+	engine := &querytest.MockAIOpsEngine{}
 
 	auditRepo := &mockAuditRepo{}
 	commandRepo := &mockCommandRepo{}
@@ -254,7 +255,7 @@ func TestNewQueryService_AllDeps(t *testing.T) {
 }
 
 func TestNewQueryService_OptionalNil(t *testing.T) {
-	store := &mockStore{}
+	store := &querytest.MockStore{}
 	bus := &mockBus{}
 	eventRepo := &mockEventRepo{}
 	sloRepo := &mockSLORepo{}

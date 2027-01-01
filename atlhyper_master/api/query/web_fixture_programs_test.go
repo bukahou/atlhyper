@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/metrics"
 )
@@ -99,5 +100,5 @@ func fixtureIncidentPrograms() map[string]model.IncidentPrograms {
 }
 
 func TestWebFixtures_Programs(t *testing.T) {
-	checkWebFixtures(t, map[string]any{"machine-programs": fixturePrograms(), "incident-programs": fixtureIncidentPrograms()})
+	querytest.CheckWebFixtures(t, map[string]any{"machine-programs": fixturePrograms(), "incident-programs": fixtureIncidentPrograms()})
 }

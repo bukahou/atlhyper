@@ -1,4 +1,4 @@
-package query
+package querytest
 
 import (
 	"bytes"
@@ -11,8 +11,8 @@ import (
 // fixtureDir 浏览器测试用的数据：由这里的代码算出来，页面照着后端真的会给的样子测
 const fixtureDir = "atlhyper_web/e2e/data/generated/"
 
-// checkWebFixtures 核对网页测试用的数据还是现在的代码算出来的；规则改了之后用 UPDATE_WEB_FIXTURES=1 重写一遍
-func checkWebFixtures(t *testing.T, views map[string]any) {
+// CheckWebFixtures 核对网页测试用的数据还是现在的代码算出来的；规则改了之后用 UPDATE_WEB_FIXTURES=1 重写一遍
+func CheckWebFixtures(t *testing.T, views map[string]any) {
 	t.Helper()
 	root := repoRoot(t)
 	for name, view := range views {

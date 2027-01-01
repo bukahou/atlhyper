@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
@@ -21,15 +22,15 @@ func reported(t *testing.T, body string) *MiddlewareQuery {
 	if err := json.Unmarshal([]byte(body), &snap); err != nil {
 		t.Fatal(err)
 	}
-	return &MiddlewareQuery{store: &snapStore{snap: &snap}}
+	return &MiddlewareQuery{store: &querytest.SnapStore{Snap: &snap}}
 }
 
 // 规格里写的每一个属性都给得出来
 func TestListMiddleware_MatchesSpec(t *testing.T) {
 	q := reported(t, `{"services":[{"summary":{"namespace":"shop","name":"cache"},"network":{"loadBalancerIngress":["198.51.100.7"]},"backends":{"summary":{},"endpoints":[
  {"targetRef":{"name":"cache-1"}},{"targetRef":{"name":"spare-0"}}]}},
- {"summary":{"namespace":"data","name":"main"},"network":{"loadBalancerIngress":["198.51.100.7"]},"backends":{"summary":{},"endpoints":[{"targetRef":{"name":"main-tidb-a"}}]}}],"pods":[{"summary":{"namespace":"shop","name":"cache-1"},"status":{"podIP":"10.0.0.1"}}],"middleware":`+middlewareReport+`}`)
-	q.engine = incidentsEngine{list: []*aiops.Incident{middlewareIncident("inc-1", "redis/cache", nil)}}
+ {"summary":{"namespace":"data","name":"main"},"network":{"loadBalancerIngress":["198.51.100.7"]},"backends":{"summary":{},"endpoints":[{"targetRef":{"name":"main-tidb-a"}}]}}],"pods":[{"summary":{"namespace":"shop","name":"cache-1"},"status":{"podIP":"10.0.0.1"}}],"middleware":`+querytest.MiddlewareReport+`}`)
+	q.engine = querytest.IncidentsEngine{List: []*aiops.Incident{middlewareIncident("inc-1", "redis/cache", nil)}}
 	got, err := q.ListMiddleware(t.Context(), "c1")
 	if err != nil || got.State != model.MiddlewareListed || len(got.Systems) != 7 {
 		t.Fatalf("%+v %v", got, err)
@@ -111,7 +112,7 @@ func TestListMiddleware_TroubledFirst(t *testing.T) {
 
 // 还没有收到过这个集群的快照：不说「没有」
 func TestListMiddleware_BeforeTheFirstSnapshot(t *testing.T) {
-	if got, err := (&MiddlewareQuery{store: &snapStore{}}).ListMiddleware(t.Context(), "c1"); !errors.Is(err, model.ErrSnapshotNotReady) {
+	if got, err := (&MiddlewareQuery{store: &querytest.SnapStore{}}).ListMiddleware(t.Context(), "c1"); !errors.Is(err, model.ErrSnapshotNotReady) {
 		t.Errorf("得到 %+v %v", got, err)
 	}
 }

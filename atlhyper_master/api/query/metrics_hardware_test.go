@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/metrics"
@@ -59,7 +60,7 @@ func hardwareFixtureSnapshot() *cluster.ClusterSnapshot {
 
 func hardwareService(t *testing.T) *OTelQuery {
 	t.Helper()
-	store := &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": hardwareFixtureSnapshot()}}
+	store := &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": hardwareFixtureSnapshot()}}
 	return &OTelQuery{store: store}
 }
 
@@ -186,7 +187,7 @@ func TestGetHardwareHealth_Summary(t *testing.T) {
 }
 
 func TestGetHardwareHealth_NoSnapshot(t *testing.T) {
-	svc := &OTelQuery{store: &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{}}}
+	svc := &OTelQuery{store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{}}}
 	resp, err := svc.GetHardwareHealth(context.Background(), "nope")
 	if err != nil {
 		t.Fatalf("缺快照不应报错: %v", err)

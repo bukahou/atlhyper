@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
 )
 
-// renamedDetailSnap renamedSnap 加上 gateway-dev 的接口统计：K8s Service 叫 gateway，链路里叫 gateway-dev
+// renamedDetailSnap querytest.RenamedSnap 加上 gateway-dev 的接口统计：K8s Service 叫 gateway，链路里叫 gateway-dev
 func renamedDetailSnap() *cluster.ClusterSnapshot {
-	snap := renamedSnap()
+	snap := querytest.RenamedSnap()
 	for i := range snap.OTel.APMServices {
 		if a := &snap.OTel.APMServices[i]; a.Name == "gateway-dev" {
 			a.RPS, a.SpanCount, a.SuccessRate, a.P50Ms, a.P95Ms, a.P99Ms = 12, 720, 0.95, 20, 90, 180
@@ -24,7 +25,7 @@ func renamedDetailSnap() *cluster.ClusterSnapshot {
 
 func detailOf(t *testing.T, snap *cluster.ClusterSnapshot, ns, name string, env *string) *model.ServiceDetailView {
 	t.Helper()
-	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
 	d, err := q.GetServiceDetail(context.Background(), "c1", ns, name, nil, env)
 	if err != nil {
 		t.Fatal(err)

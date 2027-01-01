@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
@@ -25,13 +26,13 @@ func TestGetSignalFreshness_StoreCannotBeQueried(t *testing.T) {
 		status        model.FreshnessStatus
 		metrics, logs string // 写着的最后时刻
 	}{
-		"查不了二十分钟，沿用着上一份":   {unread(long, false), telemetrygap.State{}, model.FreshnessStale, long.Format(time.RFC3339), long.Format(time.RFC3339)},
-		"刚有一轮没查成":          {unread(just, false), telemetrygap.State{}, model.FreshnessLive, just.Format(time.RFC3339), just.Format(time.RFC3339)},
-		"存储还没就绪，知道以前到哪一刻":  {unread(time.Time{}, true), telemetrygap.State{LastDataAt: just}, model.FreshnessStale, just.Format(time.RFC3339), ""},
-		"存储还没就绪，不知道以前有没有过": {unread(time.Time{}, true), telemetrygap.State{LastDataAt: just, NeverRead: true}, model.FreshnessStale, "", ""},
+		"查不了二十分钟，沿用着上一份":   {querytest.Unread(long, false), telemetrygap.State{}, model.FreshnessStale, long.Format(time.RFC3339), long.Format(time.RFC3339)},
+		"刚有一轮没查成":          {querytest.Unread(just, false), telemetrygap.State{}, model.FreshnessLive, just.Format(time.RFC3339), just.Format(time.RFC3339)},
+		"存储还没就绪，知道以前到哪一刻":  {querytest.Unread(time.Time{}, true), telemetrygap.State{LastDataAt: just}, model.FreshnessStale, just.Format(time.RFC3339), ""},
+		"存储还没就绪，不知道以前有没有过": {querytest.Unread(time.Time{}, true), telemetrygap.State{LastDataAt: just, NeverRead: true}, model.FreshnessStale, "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			q := &OTelQuery{telemetry: gapState{tc.gap}, store: &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{
+			q := &OTelQuery{telemetry: gapState{tc.gap}, store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{
 				"c1": {FetchedAt: now, Telemetry: cluster.TelemetryClickHouse, OTel: tc.otel}}}}
 			resp, err := q.GetSignalFreshness(context.Background(), "c1")
 			if err != nil {

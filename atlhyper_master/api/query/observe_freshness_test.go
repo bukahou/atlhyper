@@ -5,14 +5,15 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 )
 
 func freshnessSvc(t *testing.T, f *cluster.SignalFreshness) *OTelQuery {
 	t.Helper()
-	return &OTelQuery{store: &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
+	return &OTelQuery{store: &querytest.MockStoreForOverview{
+		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"c1": {OTel: &cluster.OTelSnapshot{Freshness: f}},
 		},
 	}}
@@ -137,7 +138,7 @@ func TestGetSignalFreshness_NilFromOldAgent(t *testing.T) {
 
 // 快照不存在（集群刚接入）
 func TestGetSignalFreshness_NoSnapshot(t *testing.T) {
-	svc := &OTelQuery{store: &mockStoreForOverview{}}
+	svc := &OTelQuery{store: &querytest.MockStoreForOverview{}}
 	resp, err := svc.GetSignalFreshness(context.Background(), "nope")
 	if err != nil {
 		t.Fatalf("缺快照不该报错: %v", err)
@@ -155,7 +156,7 @@ func TestGetSignalFreshness_SLOAndK8s(t *testing.T) {
 	now := time.Now()
 	withTraffic := now.Add(-3 * time.Minute)
 	snap := func(fetched time.Time) *OTelQuery {
-		return &OTelQuery{store: &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {
+		return &OTelQuery{store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": {
 			FetchedAt: fetched,
 			OTel: &cluster.OTelSnapshot{
 				Freshness: &cluster.SignalFreshness{MetricsAt: now.Add(-20 * time.Second)},

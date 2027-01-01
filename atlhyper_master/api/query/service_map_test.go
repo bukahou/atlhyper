@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/api/query/sloview"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -343,7 +344,7 @@ func TestServiceMap_SameNameDistinguished(t *testing.T) {
 func TestGetServiceMap_EntryWindow(t *testing.T) {
 	withTopology := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{}}}
 	for name, snap := range map[string]*cluster.ClusterSnapshot{"有拓扑": withTopology, "没有拓扑": {OTel: &cluster.OTelSnapshot{}}} {
-		q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+		q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
 		m, err := q.GetServiceMap(t.Context(), "c1", nil)
 		if err != nil || m == nil {
 			t.Fatalf("%s：%v %v", name, m, err)

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
@@ -152,13 +153,13 @@ func TestServiceListView_Untraced(t *testing.T) {
 }
 
 func TestServicesQuery_NoTraceData(t *testing.T) {
-	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {}}}, nil)
+	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": {}}}, nil)
 	v, err := q.ListServiceRows(t.Context(), "c1", nil, apm.ServiceScope{})
 	if err != nil || v == nil || len(v.Items) != 0 || v.Items == nil || v.Facets.Namespaces == nil || v.Untraced == nil {
 		t.Errorf("有快照但没有链路数据：空列表，不是 nil：%+v %v", v, err)
 	}
 	withSvc := &cluster.ClusterSnapshot{Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "controller"}, Selector: map[string]string{"app": "c"}}}}
-	q2 := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": withSvc}}, nil)
+	q2 := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": withSvc}}, nil)
 	if d, err := q2.GetServiceDetail(t.Context(), "c1", "ops", "controller", nil, nil); err != nil || d == nil || d.Service.Traced {
 		t.Errorf("快照里完全没有链路数据时，有同名 Service 的详情照样能取：%+v %v", d, err)
 	}

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/intake/podmetrics"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -16,7 +17,7 @@ import (
 )
 
 type chainEngine struct {
-	mockAIOpsEngine
+	querytest.MockAIOpsEngine
 	detail *aiops.IncidentDetail
 }
 
@@ -125,7 +126,7 @@ func TestIncidentChain_ExternalFollowsTriggeringHost(t *testing.T) {
 		Members: []aiops.IncidentMember{ing},
 	}}
 	snap := &cluster.ClusterSnapshot{Routes: cluster.HostRoutesFrom(map[string][]string{"a.example.com": {"shop/web"}, "b.example.com": {"shop/web"}})}
-	q := NewAIOpsQuery(&mockStoreForK8s{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, engine, nil, nil)
+	q := NewAIOpsQuery(&querytest.MockStoreForK8s{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, engine, nil, nil)
 	q.conditions = conditionList{rows: []*database.AlertCondition{
 		{ID: "cond-a", TargetJSON: `{"kind":"host","name":"a.example.com"}`},
 		{ID: "cond-b", TargetJSON: `{"kind":"host","name":"b.example.com"}`},
@@ -165,7 +166,7 @@ func TestIncidentChain_ExternalFollowsDetectorHost(t *testing.T) {
 		Members: []aiops.IncidentMember{ing},
 	}}
 	snap := &cluster.ClusterSnapshot{Routes: cluster.HostRoutesFrom(map[string][]string{"a.example.com": {"shop/web"}, "b.example.com": {"shop/web"}})}
-	q := NewAIOpsQuery(&mockStoreForK8s{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, engine, nil, nil)
+	q := NewAIOpsQuery(&querytest.MockStoreForK8s{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, engine, nil, nil)
 	hostsOf := func() map[string]string {
 		c, err := q.GetIncidentChain(context.Background(), "inc-1", now)
 		if err != nil {

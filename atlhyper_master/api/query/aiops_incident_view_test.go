@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
@@ -139,7 +140,7 @@ func TestEnrichIncidentDetail_IngressHost(t *testing.T) {
 
 // 主体是服务：同名 K8s Service 在，或链路里见过（链路名主体没有同名的 K8s Service）都算还在
 func TestSubjectPresent_Service(t *testing.T) {
-	snap := renamedSnap()
+	snap := querytest.RenamedSnap()
 	snap.OTel.APMServices = nil
 	snap.OTel.ServiceWorkloads = []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}
 	for subject, want := range map[string]bool{

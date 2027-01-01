@@ -3,6 +3,7 @@ package query
 import (
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
@@ -11,7 +12,7 @@ import (
 
 // baselineEngine 只给基线的引擎
 type baselineEngine struct {
-	mockAIOpsEngine
+	querytest.MockAIOpsEngine
 	baselines map[string]*aiops.EntityBaseline
 }
 
@@ -40,7 +41,7 @@ func TestServiceDetail_P99Band(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			eng := &baselineEngine{baselines: map[string]*aiops.EntityBaseline{key: {States: c.states}}}
-			q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": checkoutSnap()}}, eng)
+			q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": checkoutSnap()}}, eng)
 			d, err := q.GetServiceDetail(t.Context(), "c1", "shop", "checkout", nil, nil)
 			if err != nil || d == nil {
 				t.Fatalf("%v %v", d, err)
@@ -63,7 +64,7 @@ func TestServiceDetail_Usage(t *testing.T) {
 	snap.Pods[0].Status.CPUUsage, snap.Pods[0].Status.MemoryUsage = "100m", "256Mi" // 20%、50%
 	snap.Pods[1].Containers = limits("", "512Mi")                                   // 没写 CPU 上限
 	snap.Pods[1].Status.CPUUsage, snap.Pods[1].Status.MemoryUsage = "900m", "500Mi" // 内存 97.7%
-	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
 	d, err := q.GetServiceDetail(t.Context(), "c1", "shop", "checkout", nil, nil)
 	if err != nil || d == nil {
 		t.Fatalf("%v %v", d, err)
@@ -80,7 +81,7 @@ func TestServiceDetail_Usage(t *testing.T) {
 	}
 
 	bare := checkoutSnap()
-	q = NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": bare}}, nil)
+	q = NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": bare}}, nil)
 	if d, _ := q.GetServiceDetail(t.Context(), "c1", "shop", "checkout", nil, nil); d == nil || d.Usage.CPU != nil || d.Usage.Memory != nil {
 		t.Errorf("没有用量与上限时两项都为 null：%+v", d)
 	}

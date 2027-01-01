@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -42,8 +43,8 @@ func TestIncidentsOverview(t *testing.T) {
 	if len(o.Recurring) != 2 || o.Recurring[0].Name != "inventory-db-0" || o.Recurring[0].Type != "pod" || o.Recurring[0].Namespace == "" {
 		t.Errorf("反复出现的带类型与命名空间（同名的入口与工作负载分得开）：%+v", o.Recurring)
 	}
-	if deref(o.LastResolvedAt) != "2026-11-24T03:25:00Z" {
-		t.Errorf("最后一起结束的是并进源头的 child（03:05 + 20 分钟）：%s", deref(o.LastResolvedAt))
+	if querytest.Deref(o.LastResolvedAt) != "2026-11-24T03:25:00Z" {
+		t.Errorf("最后一起结束的是并进源头的 child（03:05 + 20 分钟）：%s", querytest.Deref(o.LastResolvedAt))
 	}
 	if empty := incidentsOverview(nil, nil, nil, nil, nil, weekStart, tokyo); empty.MTTRSeconds != nil || empty.ActiveFirst != nil || empty.Recurring == nil || len(empty.Daily) != 7 {
 		t.Errorf("没有事件时：平均恢复为 null，天数照样 7 个：%+v", empty)
@@ -98,7 +99,7 @@ func TestLastResolved_CountsRecovering(t *testing.T) {
 		{State: aiops.StateStable, StartedAt: older, DurationS: 600, ResolvedAt: &closed},
 	})
 	if got == nil || *got != "2026-11-29T11:10:00Z" {
-		t.Errorf("观察期中的那起 11:10 结束，应从它算，得到 %v", deref(got))
+		t.Errorf("观察期中的那起 11:10 结束，应从它算，得到 %v", querytest.Deref(got))
 	}
 	// 还在异常中的没有结束时刻，不算
 	if got := lastResolved([]*aiops.Incident{{State: aiops.StateIncident, StartedAt: recent, DurationS: 600}}); got != nil {

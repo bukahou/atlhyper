@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
@@ -28,8 +29,8 @@ func middlewareIncident(id, name string, resolved *time.Time) *aiops.Incident {
 // 页面直接照着画的几样都给得出来：一共用了多少、清单上写哪一个数、结论、出过的事
 func TestListMiddleware_View(t *testing.T) {
 	resolved := time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC)
-	q := reported(t, `{"services":[{"summary":{"namespace":"shop","name":"cache"},"backends":{"summary":{},"endpoints":[{"targetRef":{"name":"cache-1"}}]}}],"pods":[{"summary":{"namespace":"shop","name":"cache-1"},"status":{"podIP":"10.0.0.1"}}],"middleware":`+middlewareReport+`}`)
-	q.engine = incidentsEngine{list: []*aiops.Incident{
+	q := reported(t, `{"services":[{"summary":{"namespace":"shop","name":"cache"},"backends":{"summary":{},"endpoints":[{"targetRef":{"name":"cache-1"}}]}}],"pods":[{"summary":{"namespace":"shop","name":"cache-1"},"status":{"podIP":"10.0.0.1"}}],"middleware":`+querytest.MiddlewareReport+`}`)
+	q.engine = querytest.IncidentsEngine{List: []*aiops.Incident{
 		middlewareIncident("inc-1", "redis/cache", nil),
 		{ID: "inc-2", SubjectType: "deployment", SubjectNamespace: "shop", SubjectName: "redis/cache"},
 		middlewareIncident("inc-3", "redis/other", nil),
@@ -60,8 +61,8 @@ func TestListMiddleware_View(t *testing.T) {
 
 // 事件没有查成时是 null，不是没有出过事；别的照给
 func TestListMiddleware_IncidentsUnread(t *testing.T) {
-	q := reported(t, `{"middleware":`+middlewareReport+`}`)
-	q.engine = incidentsEngine{err: errors.New("库读不了")}
+	q := reported(t, `{"middleware":`+querytest.MiddlewareReport+`}`)
+	q.engine = querytest.IncidentsEngine{Err: errors.New("库读不了")}
 	got, err := q.ListMiddleware(t.Context(), "c1")
 	if err != nil || len(got.Systems) == 0 {
 		t.Fatalf("%+v %v", got, err)

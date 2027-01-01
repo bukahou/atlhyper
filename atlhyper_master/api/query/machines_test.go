@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/machines/containers"
 	"AtlHyper/atlhyper_master/machines/scripts"
@@ -79,7 +80,7 @@ func (f *fakeRegistry) Silences(context.Context, string, int) ([]database.Machin
 func (f *fakeRegistry) LastReading(m machines.Machine) *metrics.NodeMetrics { return f.last[m.Name] }
 
 type machineStore struct {
-	mockStore
+	querytest.MockStore
 	snap   *cluster.ClusterSnapshot
 	status string
 }

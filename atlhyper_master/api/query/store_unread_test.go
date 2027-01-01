@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
@@ -13,7 +14,7 @@ import (
 
 func storeNotReady() *cluster.ClusterSnapshot {
 	snap := &cluster.ClusterSnapshot{FetchedAt: time.Now(), Telemetry: cluster.TelemetryClickHouse,
-		OTel:     unread(time.Time{}, true),
+		OTel:     querytest.Unread(time.Time{}, true),
 		Nodes:    []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-1", Ready: "True"}, Allocatable: cluster.NodeResources{CPU: "4", Memory: "8Gi", Pods: "110"}}},
 		Pods:     []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-1"}, Status: cluster.PodStatus{Phase: "Running"}}},
 		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}, Selector: map[string]string{"app": "checkout"}}},
@@ -25,8 +26,8 @@ func storeNotReady() *cluster.ClusterSnapshot {
 // 存储还没就绪：服务、依赖图、节点读数是没查到，不是一个都没有（空列表会让页面说「没有服务」，把有链路的说成没接链路）
 func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 	snap := storeNotReady()
-	services := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
-	otel := NewOTelQuery(&snapStore{snap: snap}, nil)
+	services := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	otel := NewOTelQuery(&querytest.SnapStore{Snap: snap}, nil)
 	ctx := context.Background()
 	for name, read := range map[string]func() error{
 		"服务列表": func() error { _, err := services.ListServiceRows(ctx, "c1", nil, apm.ServiceScope{}); return err },
@@ -52,7 +53,7 @@ func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 
 // K8s 自己知道的照常：基础设施页有几台节点、几个 Pod、申请了多少；用量是不知道
 func TestStoreNotReady_InfraSummaryKeepsK8s(t *testing.T) {
-	sum, err := NewOTelQuery(&snapStore{snap: storeNotReady()}, nil).GetInfraSummary(context.Background(), "c1")
+	sum, err := NewOTelQuery(&querytest.SnapStore{Snap: storeNotReady()}, nil).GetInfraSummary(context.Background(), "c1")
 	if err != nil {
 		t.Fatal(err)
 	}

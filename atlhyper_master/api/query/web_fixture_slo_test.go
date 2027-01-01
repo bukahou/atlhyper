@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/insight"
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/api/query/sloview"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
@@ -187,5 +188,5 @@ func (f fixtureSLOSource) GetSLOEntryHistory(context.Context, string) (*slo.Entr
 func TestWebFixtures_SLO(t *testing.T) {
 	sloPage, sloLine := fixtureSLO(t, true)
 	sloCalm, sloCalmLine := fixtureSLO(t, false)
-	checkWebFixtures(t, map[string]any{"slo-page": sloPage, "slo-line": sloLine, "slo-page-calm": sloCalm, "slo-line-calm": sloCalmLine})
+	querytest.CheckWebFixtures(t, map[string]any{"slo-page": sloPage, "slo-line": sloLine, "slo-page-calm": sloCalm, "slo-line-calm": sloCalmLine})
 }

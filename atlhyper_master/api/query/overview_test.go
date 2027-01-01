@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	agentmodel "AtlHyper/model/agent"
@@ -77,8 +78,8 @@ func makeTestEvents() []cluster.Event {
 
 func TestGetEvents_NoFilter(t *testing.T) {
 	events := makeTestEvents()
-	store := &mockStoreForOverview{
-		events: map[string][]cluster.Event{"cluster-1": events},
+	store := &querytest.MockStoreForOverview{
+		Events: map[string][]cluster.Event{"cluster-1": events},
 	}
 	svc := &OverviewQuery{store: store}
 
@@ -93,8 +94,8 @@ func TestGetEvents_NoFilter(t *testing.T) {
 
 func TestGetEvents_TypeFilter(t *testing.T) {
 	events := makeTestEvents()
-	store := &mockStoreForOverview{
-		events: map[string][]cluster.Event{"cluster-1": events},
+	store := &querytest.MockStoreForOverview{
+		Events: map[string][]cluster.Event{"cluster-1": events},
 	}
 	svc := &OverviewQuery{store: store}
 
@@ -114,8 +115,8 @@ func TestGetEvents_TypeFilter(t *testing.T) {
 
 func TestGetEvents_ReasonFilter(t *testing.T) {
 	events := makeTestEvents()
-	store := &mockStoreForOverview{
-		events: map[string][]cluster.Event{"cluster-1": events},
+	store := &querytest.MockStoreForOverview{
+		Events: map[string][]cluster.Event{"cluster-1": events},
 	}
 	svc := &OverviewQuery{store: store}
 
@@ -133,8 +134,8 @@ func TestGetEvents_ReasonFilter(t *testing.T) {
 
 func TestGetEvents_SinceFilter(t *testing.T) {
 	events := makeTestEvents()
-	store := &mockStoreForOverview{
-		events: map[string][]cluster.Event{"cluster-1": events},
+	store := &querytest.MockStoreForOverview{
+		Events: map[string][]cluster.Event{"cluster-1": events},
 	}
 	svc := &OverviewQuery{store: store}
 
@@ -151,8 +152,8 @@ func TestGetEvents_SinceFilter(t *testing.T) {
 
 func TestGetEvents_Pagination(t *testing.T) {
 	events := makeTestEvents()
-	store := &mockStoreForOverview{
-		events: map[string][]cluster.Event{"cluster-1": events},
+	store := &querytest.MockStoreForOverview{
+		Events: map[string][]cluster.Event{"cluster-1": events},
 	}
 	svc := &OverviewQuery{store: store}
 
@@ -174,7 +175,7 @@ func TestGetEvents_Pagination(t *testing.T) {
 }
 
 func TestGetEvents_NoSnapshot(t *testing.T) {
-	store := &mockStoreForOverview{events: map[string][]cluster.Event{}}
+	store := &querytest.MockStoreForOverview{Events: map[string][]cluster.Event{}}
 	svc := &OverviewQuery{store: store}
 
 	result, _, err := svc.GetEvents(context.Background(), "unknown-cluster", model.EventQueryOpts{})
@@ -190,8 +191,8 @@ func TestGetEvents_NoSnapshot(t *testing.T) {
 
 func TestGetEventsByResource_Found(t *testing.T) {
 	events := makeTestEvents()
-	store := &mockStoreForOverview{
-		events: map[string][]cluster.Event{"cluster-1": events},
+	store := &querytest.MockStoreForOverview{
+		Events: map[string][]cluster.Event{"cluster-1": events},
 	}
 	svc := &OverviewQuery{store: store}
 
@@ -212,8 +213,8 @@ func TestGetEventsByResource_Found(t *testing.T) {
 
 func TestGetEventsByResource_NotFound(t *testing.T) {
 	events := makeTestEvents()
-	store := &mockStoreForOverview{
-		events: map[string][]cluster.Event{"cluster-1": events},
+	store := &querytest.MockStoreForOverview{
+		Events: map[string][]cluster.Event{"cluster-1": events},
 	}
 	svc := &OverviewQuery{store: store}
 
@@ -236,8 +237,8 @@ func TestGetAgentStatus_Delegate(t *testing.T) {
 		LastHeartbeat: now,
 		LastSnapshot:  now.Add(-30 * time.Second),
 	}
-	store := &mockStoreForOverview{
-		agentStatuses: map[string]*agentmodel.AgentStatus{
+	store := &querytest.MockStoreForOverview{
+		AgentStatuses: map[string]*agentmodel.AgentStatus{
 			"cluster-1": injectedStatus,
 		},
 	}
@@ -293,12 +294,12 @@ func TestGetCommandStatus_Delegate(t *testing.T) {
 
 func TestListClusters_WithSnapshots(t *testing.T) {
 	now := time.Date(2025, 6, 1, 12, 0, 0, 0, time.UTC)
-	store := &mockStoreForOverview{
-		agents: []agentmodel.AgentInfo{
+	store := &querytest.MockStoreForOverview{
+		Agents: []agentmodel.AgentInfo{
 			{ClusterID: "cluster-1", Status: "online", LastHeartbeat: now},
 			{ClusterID: "cluster-2", Status: "offline", LastHeartbeat: now.Add(-5 * time.Minute)},
 		},
-		snapshots: map[string]*cluster.ClusterSnapshot{
+		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				Nodes: []cluster.Node{
 					{Summary: cluster.NodeSummary{Name: "node-1"}},
@@ -364,7 +365,7 @@ func TestListClusters_WithSnapshots(t *testing.T) {
 }
 
 func TestListClusters_Empty(t *testing.T) {
-	store := &mockStoreForOverview{agents: []agentmodel.AgentInfo{}}
+	store := &querytest.MockStoreForOverview{Agents: []agentmodel.AgentInfo{}}
 	svc := &OverviewQuery{store: store}
 
 	result, err := svc.ListClusters(context.Background())
@@ -411,7 +412,7 @@ func (m *mockEventRepoForOverview) CountByHourAndKind(ctx context.Context, clust
 // --- GetOverview 测试用例 ---
 
 func TestGetOverview_NoSnapshot(t *testing.T) {
-	store := &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{}}
+	store := &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{}}
 	svc := &OverviewQuery{store: store}
 
 	overview, err := svc.GetOverview(context.Background(), "unknown-cluster")
@@ -425,8 +426,8 @@ func TestGetOverview_NoSnapshot(t *testing.T) {
 
 func TestGetOverview_BasicCards(t *testing.T) {
 	// 最小快照：2 nodes (1 ready), 3 pods (2 running)
-	store := &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
+	store := &querytest.MockStoreForOverview{
+		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				Summary: cluster.ClusterSummary{
 					TotalNodes: 2,
@@ -490,8 +491,8 @@ func TestGetOverview_BasicCards(t *testing.T) {
 }
 
 func TestGetOverview_WorkloadStats(t *testing.T) {
-	store := &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
+	store := &querytest.MockStoreForOverview{
+		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes:   []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-1"}, Allocatable: cluster.NodeResources{CPU: "4", Memory: "8Gi"}}},
@@ -593,8 +594,8 @@ func TestGetOverview_WorkloadStats(t *testing.T) {
 
 func TestGetOverview_NodeUsageAndPeak(t *testing.T) {
 	// 2 个节点有 Metrics 数据
-	store := &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
+	store := &querytest.MockStoreForOverview{
+		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				Summary: cluster.ClusterSummary{TotalNodes: 2, ReadyNodes: 2},
 				Nodes: []cluster.Node{
@@ -669,8 +670,8 @@ func TestGetOverview_NodeUsageAndPeak(t *testing.T) {
 
 func TestGetOverview_NoMetrics(t *testing.T) {
 	// 节点没有 Metrics 数据
-	store := &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
+	store := &querytest.MockStoreForOverview{
+		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes: []cluster.Node{
@@ -739,8 +740,8 @@ func TestGetOverview_AlertsFromDB(t *testing.T) {
 		},
 	}
 
-	store := &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
+	store := &querytest.MockStoreForOverview{
+		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes:   []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}, Allocatable: cluster.NodeResources{CPU: "2", Memory: "4Gi"}}},
@@ -790,8 +791,8 @@ func TestGetOverview_AlertsFromDB(t *testing.T) {
 }
 
 func TestGetOverview_NilEventRepo(t *testing.T) {
-	store := &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
+	store := &querytest.MockStoreForOverview{
+		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				Summary: cluster.ClusterSummary{TotalNodes: 1, ReadyNodes: 1},
 				Nodes:   []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}, Allocatable: cluster.NodeResources{CPU: "2", Memory: "4Gi"}}},
@@ -838,7 +839,7 @@ func TestGetOverview_AlertsIgnoreProcessTimezone(t *testing.T) {
 		hourlyKindCounts: []database.HourlyKindCount{{Hour: now.UTC().Format("2006-01-02T15"), Kind: "Pod", Count: 3}},
 		clusterEvents:    []*database.ClusterEvent{{ClusterID: "cluster-1", InvolvedKind: "Pod", LastTimestamp: lastSeen}},
 	}
-	store := &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"cluster-1": {}}}
+	store := &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"cluster-1": {}}}
 	svc := &OverviewQuery{store: store, eventRepo: eventRepo}
 
 	overview, err := svc.GetOverview(context.Background(), "cluster-1")
@@ -857,7 +858,7 @@ func TestGetOverview_AlertsIgnoreProcessTimezone(t *testing.T) {
 // 读告警统计失败：报错，不显示成「0 条告警」
 func TestGetOverview_AlertQueryFailureIsAnError(t *testing.T) {
 	eventRepo := &mockEventRepoForOverview{hourlyErr: errors.New("database is locked")}
-	store := &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"cluster-1": {}}}
+	store := &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"cluster-1": {}}}
 	svc := &OverviewQuery{store: store, eventRepo: eventRepo}
 	if _, err := svc.GetOverview(context.Background(), "cluster-1"); err == nil {
 		t.Fatal("读告警统计失败时应返回错误")
@@ -866,7 +867,7 @@ func TestGetOverview_AlertQueryFailureIsAnError(t *testing.T) {
 
 func TestGetEventsByResource_KindIgnoresCase(t *testing.T) {
 	ref := kube.ResourceRef{Kind: "PersistentVolumeClaim", Namespace: "data", Name: "pvc-a"}
-	store := &mockStoreForOverview{events: map[string][]cluster.Event{"c1": {
+	store := &querytest.MockStoreForOverview{Events: map[string][]cluster.Event{"c1": {
 		{InvolvedObject: ref, Reason: "Bound"},
 		{InvolvedObject: kube.ResourceRef{Kind: "Pod", Namespace: "data", Name: "pvc-a"}, Reason: "Other"},
 	}}}
@@ -881,7 +882,7 @@ func TestGetEventsByResource_KindIgnoresCase(t *testing.T) {
 
 func TestGetEvents_NewestFirst(t *testing.T) {
 	now := time.Now()
-	store := &mockStoreForOverview{events: map[string][]cluster.Event{"c1": {
+	store := &querytest.MockStoreForOverview{Events: map[string][]cluster.Event{"c1": {
 		{CommonMeta: kube.CommonMeta{Name: "old"}, LastTimestamp: now.Add(-time.Hour)},
 		{CommonMeta: kube.CommonMeta{Name: "new"}, LastTimestamp: now},
 	}}}

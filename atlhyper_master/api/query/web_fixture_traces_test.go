@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/convert"
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/services/tracesteps"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
@@ -124,7 +125,7 @@ func fixtureTrace() *apm.TraceDetail {
 func TestWebFixtures_Traces(t *testing.T) {
 	trace := fixtureTrace()
 	operations, latency, requests := fixtureOperations(t)
-	checkWebFixtures(t, map[string]any{
+	querytest.CheckWebFixtures(t, map[string]any{
 		"trace-operations": operations, "operation-latency": latency, "operation-requests": requests,
 		"trace": map[string]any{"traceId": trace.TraceId, "durationMs": trace.DurationMs, "serviceCount": 7, "spanCount": len(trace.Spans), "spans": trace.Spans, "hasError": false, "focusSpanId": trace.Spans[0].SpanId, "flow": tracesteps.Of(trace)},
 	})

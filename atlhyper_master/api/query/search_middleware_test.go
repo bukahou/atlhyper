@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 )
@@ -12,7 +13,7 @@ import (
 // 按名字、种类都搜得到，指到清单里的编号
 func TestSearchSnapshot_Middleware(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{}
-	if err := json.Unmarshal([]byte(`{"middleware":`+middlewareReport+`}`), snap); err != nil {
+	if err := json.Unmarshal([]byte(`{"middleware":`+querytest.MiddlewareReport+`}`), snap); err != nil {
 		t.Fatal(err)
 	}
 	var found []string

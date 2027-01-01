@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/model/apm"
@@ -39,7 +40,7 @@ func TestServiceDirectory_OpenIncidentsPerEnvironment(t *testing.T) {
 		{ID: "no-service", RootCause: aiops.EntityKey("blog-dev", "pod", "blog-0"), Subject: aiops.EntityKey("blog-dev", "deployment", "blog")},
 		{ID: "node", RootCause: aiops.EntityKey(aiops.ClusterScope, "node", "node-1"), Subject: aiops.EntityKey(aiops.ClusterScope, "node", "node-1")},
 	}
-	q := NewServicesQuery(&snapStore{snap: directorySnap()}, incidentsEngine{list: incidents})
+	q := NewServicesQuery(&querytest.SnapStore{Snap: directorySnap()}, querytest.IncidentsEngine{List: incidents})
 	q.colors = fixedColors{{App: "shop", Service: "shop-api"}: 5}
 	groups, err := q.IncidentEnvGroups(context.Background(), "c1", incidents)
 	if err != nil {
@@ -69,14 +70,14 @@ func TestServiceDirectory_OpenIncidentsPerEnvironment(t *testing.T) {
 
 // 事件没读到不能当成都没有事件
 func TestServiceDirectory_IncidentsUnread(t *testing.T) {
-	q := NewServicesQuery(&snapStore{snap: directorySnap()}, incidentsEngine{err: errors.New("库读不了")})
+	q := NewServicesQuery(&querytest.SnapStore{Snap: directorySnap()}, querytest.IncidentsEngine{Err: errors.New("库读不了")})
 	if out, err := q.GetServiceDirectory(context.Background(), "c1"); err == nil {
 		t.Errorf("want 出错，得到 %+v", out)
 	}
 }
 
 func TestServiceDirectory_NoSnapshot(t *testing.T) {
-	q := NewServicesQuery(&snapStore{}, nil)
+	q := NewServicesQuery(&querytest.SnapStore{}, nil)
 	if out, err := q.GetServiceDirectory(context.Background(), "c1"); out != nil || err != nil {
 		t.Errorf("%+v %v，want 都为空", out, err)
 	}

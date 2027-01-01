@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
@@ -12,7 +13,7 @@ import (
 
 // 服务详情按对应规则找工作负载：链路名与 K8s 名不同也能取到标题的类型与就绪数、配置、K8s 事件
 func TestServiceDetail_WorkloadByServiceRule(t *testing.T) {
-	d := serviceDetail(renamedSnap(), "c1", "shop", "gateway-dev", nil, nil)
+	d := serviceDetail(querytest.RenamedSnap(), "c1", "shop", "gateway-dev", nil, nil)
 	if d == nil {
 		t.Fatal("链路里有的服务应当找到")
 	}
@@ -27,7 +28,7 @@ func TestServiceDetail_WorkloadByServiceRule(t *testing.T) {
 
 // 服务列表：链路里的服务与「没有链路数据的服务」按对应规则去重，同一个服务只出现一次
 func TestServiceListView_UntracedDedupByRule(t *testing.T) {
-	v := serviceListView(renamedSnap(), nil, nil, recentReleases{}, apm.ServiceScope{})
+	v := serviceListView(querytest.RenamedSnap(), nil, nil, recentReleases{}, apm.ServiceScope{})
 	for _, r := range v.Untraced {
 		if r.Namespace == "shop" && r.Name == "gateway" {
 			t.Errorf("K8s Service gateway 与链路里的 gateway-dev 是同一个服务，不再另列一行：%+v", v.Untraced)
@@ -43,7 +44,7 @@ func TestServiceListView_UntracedDedupByRule(t *testing.T) {
 func TestServiceStatus_ByServiceRule(t *testing.T) {
 	traceKey := aiops.EntityKey("shop", "service", "gateway-dev")
 	risks := map[string]*aiops.EntityRisk{traceKey: {EntityKey: traceKey, EntityType: "service", RFinal: 0.5, RiskLevel: "medium"}}
-	snap := renamedSnap()
+	snap := querytest.RenamedSnap()
 
 	v := serviceListView(snap, risks, nil, recentReleases{}, apm.ServiceScope{})
 	for _, r := range v.Items {
@@ -66,7 +67,7 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 	}
 
 	// 服务闲着：所选时段的服务列表里没有它，Agent / Master 记着对应；K8s 名那一行取到链路名实体
-	idle := renamedSnap()
+	idle := querytest.RenamedSnap()
 	idle.OTel.APMServices = idle.OTel.APMServices[1:]
 	idle.OTel.ServiceWorkloads = []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}
 	found := false
@@ -92,7 +93,7 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 
 // 依赖图入口层：路由的后端是 K8s Service 名，按对应规则连到链路里的服务，它排在「网关与前端」层
 func TestServiceMap_EntryByServiceRule(t *testing.T) {
-	m := serviceMap(renamedSnap(), nil, nil)
+	m := serviceMap(querytest.RenamedSnap(), nil, nil)
 	entry, linked := false, false
 	for _, n := range m.Nodes {
 		if n.ID == "entry:api.example.com" {
@@ -114,7 +115,7 @@ func TestServiceMap_EntryByServiceRule(t *testing.T) {
 
 // 源头：事件的主体是工作负载、或源头是 K8s Service 名时，按对应规则落到链路名那一行 / 那个节点
 func TestIncidentRoots_ByServiceRule(t *testing.T) {
-	snap := renamedSnap()
+	snap := querytest.RenamedSnap()
 	byWorkload := rootsOf([]*aiops.Incident{{ID: "inc-1", RootCause: "shop/pod/gateway-7d-a", Subject: "shop/deployment/gateway"}})
 	if id := byWorkload.idOf(snap, "shop", "gateway-dev", nil); id != "inc-1" {
 		t.Errorf("主体是 Deployment gateway：落到 gateway-dev，得到 %q", id)
@@ -149,7 +150,7 @@ func (f fakeSLOTargets) GetSLOTargets(context.Context, string) ([]model.SLOTarge
 
 // 延迟图的目标线：路由后端写的是 K8s Service 名，链路名那个服务照样取到所在域名的目标
 func TestServiceDetail_LatencyTargetByServiceRule(t *testing.T) {
-	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": renamedSnap()}}, nil)
+	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": querytest.RenamedSnap()}}, nil)
 	q.sloTargets = fakeSLOTargets{{Host: "api.example.com", P95LatencyTarget: 300}}
 	d, err := q.GetServiceDetail(context.Background(), "c1", "shop", "gateway-dev", nil, nil)
 	if err != nil || d == nil {
@@ -167,7 +168,7 @@ func TestServiceDetail_LatencyTargetByServiceRule(t *testing.T) {
 // 链路名的服务在所选时段里没有请求：最近 7 天见过（Agent 记下的对应里有）就照样能打开详情（没有链路数据的样子），
 // 运行时、剖析页签才有地方显示
 func TestServiceDetail_IdleTracedService(t *testing.T) {
-	snap := renamedSnap()
+	snap := querytest.RenamedSnap()
 	snap.OTel = &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}}
 	d := serviceDetail(snap, "c1", "shop", "gateway-dev", nil, nil)
 	if d == nil {

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/metrics"
 )
@@ -13,8 +14,8 @@ func TestGetOTelSnapshot_Found(t *testing.T) {
 	otel := &cluster.OTelSnapshot{
 		MetricsNodes: make([]metrics.NodeMetrics, 5),
 	}
-	store := &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
+	store := &querytest.MockStoreForOverview{
+		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {OTel: otel},
 		},
 	}
@@ -36,8 +37,8 @@ func TestGetOTelSnapshot_Found(t *testing.T) {
 }
 
 func TestGetOTelSnapshot_NoOTel(t *testing.T) {
-	store := &mockStoreForOverview{
-		snapshots: map[string]*cluster.ClusterSnapshot{
+	store := &querytest.MockStoreForOverview{
+		Snapshots: map[string]*cluster.ClusterSnapshot{
 			"cluster-1": {
 				// OTel = nil
 				Nodes: []cluster.Node{{Summary: cluster.NodeSummary{Name: "n1"}}},
@@ -56,7 +57,7 @@ func TestGetOTelSnapshot_NoOTel(t *testing.T) {
 }
 
 func TestGetOTelSnapshot_NoSnapshot(t *testing.T) {
-	store := &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{}}
+	store := &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{}}
 	svc := &OTelQuery{store: store}
 
 	result, err := svc.GetOTelSnapshot(context.Background(), "unknown-cluster")
@@ -80,7 +81,7 @@ func TestGetOTelTimeline_Delegate(t *testing.T) {
 			Snapshot:  &cluster.OTelSnapshot{MetricsNodes: make([]metrics.NodeMetrics, 2)},
 		},
 	}
-	store := &mockStoreForOverview{otelTimeline: entries}
+	store := &querytest.MockStoreForOverview{OtelTimeline: entries}
 	svc := &OTelQuery{store: store}
 
 	result, err := svc.GetOTelTimeline(context.Background(), "cluster-1", now.Add(-10*time.Minute))
@@ -96,7 +97,7 @@ func TestGetOTelTimeline_Delegate(t *testing.T) {
 }
 
 func TestGetOTelTimeline_Empty(t *testing.T) {
-	store := &mockStoreForOverview{otelTimeline: nil}
+	store := &querytest.MockStoreForOverview{OtelTimeline: nil}
 	svc := &OTelQuery{store: store}
 
 	result, err := svc.GetOTelTimeline(context.Background(), "cluster-1", time.Now().Add(-1*time.Hour))

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/metrics"
@@ -142,8 +143,8 @@ func fixtureGauges() map[string]model.NodeGauges {
 // graphOfShops 样例里几个应用的依赖图（服务页那边算的）
 func graphOfShops(t *testing.T, trouble bool) *model.ServiceMapView {
 	t.Helper()
-	snap, engine, colors := shops(t, trouble)
-	q := NewServicesQuery(&snapStore{snap: snap}, engine)
+	snap, engine, colors := querytest.Shops(t, trouble)
+	q := NewServicesQuery(&querytest.SnapStore{Snap: snap}, engine)
 	q.colors = colors
 	graph, err := q.GetServiceMap(t.Context(), "c1", nil)
 	if err != nil {
@@ -162,7 +163,7 @@ func homeAppsOf(t *testing.T, graph *model.ServiceMapView) *model.HomeApps {
 }
 
 func TestWebFixtures_Machines(t *testing.T) {
-	checkWebFixtures(t, map[string]any{
+	querytest.CheckWebFixtures(t, map[string]any{
 		"machine-gauges": fixtureGauges(), "machine-rows": fixtureRows(t), "machine-volumes": fixtureVolumes(),
 		"home-apps": homeAppsOf(t, graphOfShops(t, false)), "home-apps-trouble": homeAppsOf(t, graphOfShops(t, true)),
 	})

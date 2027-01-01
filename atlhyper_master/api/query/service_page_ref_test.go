@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/kube"
@@ -22,7 +23,7 @@ func TestServicePageRef_ByK8sPlacement(t *testing.T) {
 			{Namespace: "shop", Name: "checkout", Environment: "prod", K8sNamespace: "shop-prod", WorkloadKind: "Deployment", WorkloadName: "checkout"},
 		}},
 	}
-	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
+	q := NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
 	if got := q.ServicePageRef(context.Background(), "c1", "shop-prod/checkout-http"); got != "shop/checkout" {
 		t.Errorf("按 K8s 落点反查：%q", got)
 	}

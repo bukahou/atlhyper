@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/metrics"
@@ -12,7 +13,7 @@ import (
 
 func nodeViews(t *testing.T, nodes ...metrics.NodeMetrics) []model.NodeMetricsView {
 	t.Helper()
-	store := &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{
+	store := &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{
 		"c1": {OTel: &cluster.OTelSnapshot{MetricsNodes: nodes}},
 	}}
 	views, err := (&OTelQuery{store: store}).ListNodeMetricsViews(context.Background(), "c1")
@@ -118,7 +119,7 @@ func TestListNodeMetricsViews_UnavailableIsUnknown(t *testing.T) {
 }
 
 func TestListNodeMetricsViews_NoSnapshot(t *testing.T) {
-	svc := &OTelQuery{store: &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{}}}
+	svc := &OTelQuery{store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{}}}
 	if _, err := svc.ListNodeMetricsViews(context.Background(), "nope"); !errors.Is(err, model.ErrSnapshotNotReady) {
 		t.Fatalf("没有快照应返回 ErrSnapshotNotReady，实际 %v", err)
 	}

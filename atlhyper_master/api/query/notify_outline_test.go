@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/notify/alert"
 	"AtlHyper/atlhyper_master/notify/routing"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -280,5 +281,5 @@ func TestNotifyOutline_QuietAndLast(t *testing.T) {
 }
 
 func TestWebFixtures_NotifyOutline(t *testing.T) {
-	checkWebFixtures(t, map[string]any{"../../../src/mock/notify/outline": fixtureNotifyOutline(t)})
+	querytest.CheckWebFixtures(t, map[string]any{"../../../src/mock/notify/outline": fixtureNotifyOutline(t)})
 }

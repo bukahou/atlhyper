@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -131,7 +132,7 @@ func TestGetIncidentPrograms(t *testing.T) {
 			c.detail.ID, c.detail.ClusterID, c.detail.StartedAt = "inc-1", "c1", start
 			engine := &signalEngine{chainEngine: chainEngine{detail: &c.detail}, signals: c.signals}
 			snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{Machines: []metrics.NodeMetrics{{NodeName: "nas-1"}, {NodeName: "mac-1", Platform: "darwin"}}}}
-			q := NewAIOpsQuery(&mockStoreForK8s{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, engine, nil, nil)
+			q := NewAIOpsQuery(&querytest.MockStoreForK8s{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, engine, nil, nil)
 			q.evidence = EvidenceSources{Programs: usage}
 			out, err := q.GetIncidentPrograms(context.Background(), "inc-1", now)
 			if err != nil {

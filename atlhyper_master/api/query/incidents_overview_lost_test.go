@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -32,8 +33,8 @@ func TestIncidentsOverview_LostClosedNotRecovery(t *testing.T) {
 		t.Errorf("口径：%+v", o.MTTR)
 	}
 	// 失联关闭的那起比另两起都结束得晚，但它不是恢复：最后恢复是恢复观察中那起的 04:00
-	if deref(o.LastResolvedAt) != "2026-11-25T04:00:00Z" {
-		t.Errorf("最后恢复不含失联关闭的：%s", deref(o.LastResolvedAt))
+	if querytest.Deref(o.LastResolvedAt) != "2026-11-25T04:00:00Z" {
+		t.Errorf("最后恢复不含失联关闭的：%s", querytest.Deref(o.LastResolvedAt))
 	}
 	if o.Last7d != 3 {
 		t.Errorf("最近 7 天的数照样含它：%d", o.Last7d)
@@ -42,7 +43,7 @@ func TestIncidentsOverview_LostClosedNotRecovery(t *testing.T) {
 	// 只有失联关闭的：没有可算的恢复
 	only := incidentsOverview([]*aiops.Incident{lost}, nil, nil, []*aiops.Incident{lost}, nil, weekStart, tokyo)
 	if only.MTTRSeconds != nil || only.LastResolvedAt != nil || only.MTTR.Closed != 0 || only.MTTR.Lost != 1 {
-		t.Errorf("只有失联关闭的：平均恢复与最后恢复都为空：%v %v %+v", only.MTTRSeconds, deref(only.LastResolvedAt), only.MTTR)
+		t.Errorf("只有失联关闭的：平均恢复与最后恢复都为空：%v %v %+v", only.MTTRSeconds, querytest.Deref(only.LastResolvedAt), only.MTTR)
 	}
 }
 
@@ -54,8 +55,8 @@ func TestIncidentsOverview_LegacyCloseReasonStillRecovered(t *testing.T) {
 	closedAt := start.Add(48 * time.Hour)
 	legacy := []*aiops.Incident{{ID: "old", Severity: "low", State: aiops.StateStable, StartedAt: start, ResolvedAt: &closedAt, DurationS: 900}}
 	o := incidentsOverview(legacy, nil, nil, legacy, nil, weekStart, tokyo)
-	if o.MTTRSeconds == nil || *o.MTTRSeconds != 900 || o.MTTR.Closed != 1 || o.MTTR.Lost != 0 || deref(o.LastResolvedAt) != "2026-11-25T01:15:00Z" {
-		t.Errorf("旧数据：%v %+v %s", o.MTTRSeconds, o.MTTR, deref(o.LastResolvedAt))
+	if o.MTTRSeconds == nil || *o.MTTRSeconds != 900 || o.MTTR.Closed != 1 || o.MTTR.Lost != 0 || querytest.Deref(o.LastResolvedAt) != "2026-11-25T01:15:00Z" {
+		t.Errorf("旧数据：%v %+v %s", o.MTTRSeconds, o.MTTR, querytest.Deref(o.LastResolvedAt))
 	}
 }
 

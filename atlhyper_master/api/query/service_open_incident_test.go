@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
@@ -28,7 +29,7 @@ func TestOpenIncident_ListDetailMapAgree(t *testing.T) {
 		APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", Environment: "prod", SpanCount: 100, SuccessRate: 1}},
 		APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{{Id: apm.ServiceNodeID("shop", "checkout", "prod"), Name: "checkout", Namespace: "shop", Environment: "prod", Type: "service", SuccessRate: 1}}},
 	}}
-	q := NewServicesQuery(&snapStore{snap: snap}, openIncidentEngine{})
+	q := NewServicesQuery(&querytest.SnapStore{Snap: snap}, openIncidentEngine{})
 	want := model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceOpenIncident}
 	list, err := q.ListServiceRows(context.Background(), "c1", nil, apm.ServiceScope{})
 	if err != nil || list.Items[0].Status != want {

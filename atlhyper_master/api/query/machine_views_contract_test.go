@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/metrics"
@@ -18,7 +19,7 @@ var sparseNodes = []metrics.NodeMetrics{
 }
 
 func TestMachineViews_SparseDataMatchesSpec(t *testing.T) {
-	q := &OTelQuery{store: &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {OTel: &cluster.OTelSnapshot{MetricsNodes: sparseNodes}}}}}
+	q := &OTelQuery{store: &querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": {OTel: &cluster.OTelSnapshot{MetricsNodes: sparseNodes}}}}}
 	rows, err := (&HomeQuery{nodes: q, outside: homeStub{outside: []model.MachineView{{Name: "vm-1", State: model.MachineWaiting, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.NodeStatusUnknown}, Docker: model.MachineDockerWaiting}}}}).ListMachineRows(t.Context(), "c1")
 	if err != nil || len(rows.Rows) != 3 {
 		t.Fatalf("%+v %v", rows, err)
