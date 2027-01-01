@@ -13,7 +13,8 @@ import (
 // maxRecentReleases 找各工作负载最近一次发布时最多读几条
 const maxRecentReleases = 500
 
-func (q *ChangeQuery) recentReleases(ctx context.Context, clusterID string) (recentReleases, error) {
+// RecentReleases 见 recentReleaseReader（服务页用）
+func (q *ChangeQuery) RecentReleases(ctx context.Context, clusterID string) (recentReleases, error) {
 	out := recentReleases{byWorkload: map[string][]model.ChangeItem{}, now: q.clock()}
 	if q.events == nil {
 		return out, nil

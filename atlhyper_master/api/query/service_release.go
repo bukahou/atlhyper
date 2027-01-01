@@ -14,7 +14,7 @@ import (
 
 // recentReleaseReader 各工作负载最近一次发布（ChangeQuery 满足）
 type recentReleaseReader interface {
-	recentReleases(ctx context.Context, clusterID string) (recentReleases, error)
+	RecentReleases(ctx context.Context, clusterID string) (recentReleases, error)
 }
 
 // recentReleases 各工作负载在 releasecompare.FollowFor 以内的发布；更早的不算（那次的结论不再挂在服务上）
@@ -51,7 +51,7 @@ func (q *ServicesQuery) releasesOf(ctx context.Context, clusterID string) (recen
 	if q.releases == nil {
 		return recentReleases{}, nil
 	}
-	return q.releases.recentReleases(ctx, clusterID)
+	return q.releases.RecentReleases(ctx, clusterID)
 }
 
 // withRelease 发布之后变差了、现在还没好的写在这一行上；好了的、看不出的不写
