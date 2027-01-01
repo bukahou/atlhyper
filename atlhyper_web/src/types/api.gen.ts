@@ -12407,8 +12407,12 @@ export interface components {
         };
         CmdStatus: {
             commandId: string;
+            /** @description 指令所属的集群 */
             clusterId?: string;
-            /** @enum {string} */
+            /**
+             * @description unknown = 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来，可能已经执行
+             * @enum {string}
+             */
             status: "pending" | "running" | "success" | "failed" | "timeout" | "unknown" | "revoked";
             result?: components["schemas"]["CmdResult"];
             /** @description 下发者：页面上的操作为 user:<用户 id>；AI 读集群时为 <通道>:<经由>:<谁>，如 chat:conv:<对话编号>:user:<用户 id>、 analysis:incident:<事件编号>:user:<用户 id>（手动发起的深度分析，复盘为 postmortem:…）、analysis:incident:<事件编号>:system（自动触发）、 mcp:token:<令牌编号>:service_account:<服务账号 id>；早于记下发者的历史为空串 */
@@ -12578,8 +12582,10 @@ export interface components {
         };
         /** @description 一格里的请求。没有请求的那一格（只有主控存着的历史会给）没有 successRate 与延迟 */
         APMTimePoint: {
+            /** @description ISO 8601 */
             timestamp: string;
             rps: number;
+            /** @description 0–1；没有请求的那一格不给成功率与延迟（只有起点早于 8 天的历史里会有这样的格子） */
             successRate?: number;
             avgMs?: number;
             p50Ms?: number;

@@ -24646,8 +24646,10 @@ components:
           type: string
         clusterId:
           type: string
+          description: 指令所属的集群
         status:
           type: string
+          description: unknown = 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来，可能已经执行
           enum: [pending, running, success, failed, timeout, unknown, revoked]
         result:
           $ref: '#/components/schemas/CmdResult'
@@ -24951,10 +24953,12 @@ components:
       properties:
         timestamp:
           type: string
+          description: ISO 8601
         rps:
           type: number
         successRate:
           type: number
+          description: 0–1；没有请求的那一格不给成功率与延迟（只有起点早于 8 天的历史里会有这样的格子）
         avgMs:
           type: number
         p50Ms:
