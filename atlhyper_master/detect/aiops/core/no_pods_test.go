@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 要几个副本、却一个 Pod 都没有：有过 Pod 的满三分钟，刚建出来、停着又开起来的满十分钟；缩到 0 的、换版本短暂没有的不算

@@ -1,8 +1,8 @@
 package service
 
 import (
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/middleware"
 )
 
 // MiddlewareWatcher 认得出的数据库与缓存、各自现在怎样

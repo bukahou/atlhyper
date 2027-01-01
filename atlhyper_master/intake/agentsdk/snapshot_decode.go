@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"strings"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // decodeSnapshot 边收边解：最外层与遥测（otel）一层的列表逐个元素解，手里只留正在解的那一个元素的原文。

@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/command"
+	"AtlHyper/model/probe"
 )
 
 // 「这个域名以前打没打开成功过」：第一次打开成功的时刻记在库里（记过就不再查），没记过的从历史里找。

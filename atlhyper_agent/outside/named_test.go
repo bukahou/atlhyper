@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/namedfiles"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 func appendLine(t *testing.T, file, line string) {

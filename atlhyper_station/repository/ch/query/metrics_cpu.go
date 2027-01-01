@@ -5,7 +5,7 @@ package query
 import (
 	"context"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // fillCPU 填充 CPU 指标；rated = 用量算得出来（要两次采样）

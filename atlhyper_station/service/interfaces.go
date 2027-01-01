@@ -14,9 +14,9 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // SnapshotService 快照采集服务接口

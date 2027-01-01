@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // 自带检测「数据库、缓存出问题」：集群里认得出的一套 TiDB、Redis……。一套一件，换了实例、又多了一样不对都还是这一件

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 工作负载主体挂上这一轮真采到的副本数；这一类沿用上一轮时不挂（不封顶），别的主体不挂

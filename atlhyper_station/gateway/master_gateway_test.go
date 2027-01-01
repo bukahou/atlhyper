@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // newTestGateway creates a masterGateway pointing at the given test server URL.

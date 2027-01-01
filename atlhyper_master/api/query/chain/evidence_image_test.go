@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // imageSnap 一个 StatefulSet（不在滚动更新中）与它的 Pod：app 容器的镜像是 podImage，另有模板里没有的旁路容器

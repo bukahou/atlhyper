@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // RouteRepository 路由映射仓库 —— 后端服务 → 对外域名

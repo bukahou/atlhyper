@@ -29,7 +29,7 @@ import (
 	"AtlHyper/atlhyper_station/querytrack"
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/service"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // commandService 指令执行服务实现

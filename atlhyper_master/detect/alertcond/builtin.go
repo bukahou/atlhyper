@@ -11,9 +11,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/severity"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/probe"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/probe"
 )
 
 // 自带检测「从外面打不开」「证书快到期」：每个对外域名各有一条隐含的条件，与用户条件同一个推进函数（持续、开事件或并进、

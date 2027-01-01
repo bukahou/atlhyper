@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }

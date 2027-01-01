@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // busyMac 一台正在转码的 Mac：处理器用满、很热，内存与交换区用了大半（macOS 平时就这样），盘里还有地方

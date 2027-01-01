@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/slo"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/history"
+	"AtlHyper/model/history"
 )
 
 // countedLoads 读了几次按小时的

@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // simOperation 一个接口：平时每秒几个、中位数多少毫秒、离散程度；more、slower 是那一刻变成几倍（nil = 照平时）

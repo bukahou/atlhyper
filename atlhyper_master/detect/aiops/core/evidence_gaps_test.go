@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 0–60 秒每 10 秒一份新鲜的 Pod 异常（CrashLoopBackOff），之后 6 份里 Pod 是 Agent 沿用的上一份：

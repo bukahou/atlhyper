@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // snapStore 只给一份快照（其余方法沿用 mockStore 的空实现）

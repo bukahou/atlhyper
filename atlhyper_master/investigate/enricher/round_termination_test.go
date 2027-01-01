@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // recurredPodIncident 一起 Pod 事件：t0 开始，7 分钟后进恢复观察，之后隔 gap 又复发（完整时间线，同一起）

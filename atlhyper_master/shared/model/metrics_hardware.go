@@ -5,7 +5,7 @@
 // 指针字段为 nil → JSON null → 前端显示「无数据」；绝不用零值冒充正常。
 package model
 
-import "AtlHyper/model_v3/metrics"
+import "AtlHyper/model/metrics"
 
 // HardwareStatus 单格 / 节点的健康状态
 type HardwareStatus string

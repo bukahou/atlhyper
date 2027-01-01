@@ -3,7 +3,7 @@ package query
 import (
 	"AtlHyper/atlhyper_master/middleware/middlewarehealth"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // searchMiddleware 认得出的数据库与缓存，按名字、种类都找得到；颜色与清单同一次判断。只从链路里看到的没有名字，不在里面

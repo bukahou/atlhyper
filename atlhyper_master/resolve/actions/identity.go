@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 方案改的是不是同一个对象：同名删掉重建的对象 UID 不同。建方案时按那时的快照记下（rememberTarget），批准时核对过是同一个之后

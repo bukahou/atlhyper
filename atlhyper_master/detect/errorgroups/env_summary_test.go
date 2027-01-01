@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // summaryFromItems 按列出来的几种重新数一遍（不筛状态时列表就是这个范围里的全部）：页面的数字格与结论那句话都只读概况，

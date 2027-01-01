@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // 「Job 失败」的事件：调查的上下文里写出 Job 为什么失败（K8s 的原因与信息、重试上限、失败次数）

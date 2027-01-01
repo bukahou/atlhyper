@@ -10,9 +10,9 @@ import (
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/kube"
 )
 
 // fakeRecords 指令历史：按指令号给出记下的行；err 非空时查询出错

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // containerUsageQuery 各容器在窗口内的 P95 与最大值（kubeletstats 每 30 秒一个点），

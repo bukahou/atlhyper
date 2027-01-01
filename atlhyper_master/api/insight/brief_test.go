@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 var briefNow = time.Date(2026, 11, 30, 5, 32, 0, 0, time.UTC)

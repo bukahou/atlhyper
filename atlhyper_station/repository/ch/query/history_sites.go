@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	"AtlHyper/model/slo"
 )
 
 // siteHourLead 往前多看多久：计数器的增量要有前一份才算得出，每小时的头一份的增量记在这一小时；

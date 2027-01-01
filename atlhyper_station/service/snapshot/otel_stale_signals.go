@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // trackedOTelSignals 标沿用的几路（主控按它们判各路这一轮是不是真查到）

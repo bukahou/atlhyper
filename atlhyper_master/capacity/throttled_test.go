@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // throttledFor 最近一天里被限过的时间段合起来 minutes 分钟、占 pct%（每段 100 毫秒）

@@ -10,9 +10,9 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // rolledBackService 一个有服务指标条件的方案，期满 P99 没回到平时、已改回；返回改回的时刻

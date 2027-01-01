@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // resourceStaleKinds 小写的 K8s 类型（资源页、命名空间抽屉里的 kind）→ 这一类在快照里的采集器类别名

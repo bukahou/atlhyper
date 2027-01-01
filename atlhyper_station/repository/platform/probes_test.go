@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // fakeNet 假的往外连：每次调用按 took 推时钟、返回给定的结果

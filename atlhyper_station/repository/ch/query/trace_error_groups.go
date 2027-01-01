@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // trace_error_groups.go — 错误合并（S4）

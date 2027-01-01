@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // recordedOwnerKinds 属主链上 AtlHyper 记变更的 K8s 类型：快照比对的发布、扩缩容记在 Deployment / StatefulSet / DaemonSet 上，

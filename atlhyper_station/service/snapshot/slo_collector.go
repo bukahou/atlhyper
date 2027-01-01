@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/service/probededuct"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 // sloWindowConfig 窗口配置

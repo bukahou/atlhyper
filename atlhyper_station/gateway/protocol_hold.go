@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/probe"
 )
 
 var log = logger.Module("Gateway")

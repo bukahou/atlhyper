@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 // svcHistogram 一个后端合起来的分布（增量）

@@ -10,8 +10,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/slo"
 )
 
 // watchItems 「值得看一眼」最多列几件

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // inputs 一轮检查要用的东西，全部从最近一份快照里取好；取完不再改

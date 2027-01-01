@@ -3,7 +3,7 @@ package query
 import (
 	"testing"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // /dev/root 的几行归到真的那块盘上，读写才对得上；认不出的标成取不到，⛔ 不留着 0 当真的

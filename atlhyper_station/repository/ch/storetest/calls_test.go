@@ -17,11 +17,11 @@ import (
 	"AtlHyper/atlhyper_station/repository/ch/query"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/metrics"
 )
 
 // 送进去的数据里用的名字，查询按它们筛

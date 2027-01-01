@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 小集群里另外几种样子：先停再起的换 Pod、DaemonSet、只有一个副本慢、上游跟着等、节点赶走 Pod、Argo CD 同步带来的发布

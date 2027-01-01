@@ -2,7 +2,7 @@ package machines
 
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // SilentMachines 现在没有声音的几起，写成检测要的样子（alertcond.SilentMachineSource）

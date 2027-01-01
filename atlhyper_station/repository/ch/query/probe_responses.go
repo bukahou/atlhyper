@@ -12,7 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // probeLastFailureWhere 一个域名在这段时间里没打开的：状态码类别不在打得开的类别里（没收到回应的类别为空，也算）

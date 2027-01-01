@@ -8,7 +8,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 我们自己的程序用的：几块在同一个进程里，各是一个采集器。

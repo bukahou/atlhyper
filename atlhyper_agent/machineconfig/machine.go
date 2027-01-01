@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"slices"
 
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // otherStates 每个单元的每种状态各一条，只有现在的那一种是 1，其余的不送

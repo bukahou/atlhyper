@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/machines/items"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // Kind 记在库里的种类

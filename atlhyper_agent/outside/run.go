@@ -19,7 +19,7 @@ import (
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/embeddedcollector"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 var log = logger.Module("Agent")

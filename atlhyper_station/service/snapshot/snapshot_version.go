@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // snapshotVersioner 给快照编「进程标识 + 序号」，另写上 Agent 自己所在的命名空间。

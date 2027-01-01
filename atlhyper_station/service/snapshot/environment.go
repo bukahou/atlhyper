@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // environmentTimeout 认一次环境最多多久

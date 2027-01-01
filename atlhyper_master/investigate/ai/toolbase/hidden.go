@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 // 测试工具名单在工具结果上的规则（只在这一处）：名单命名空间里的对象、来源命中名单前缀的 K8s 事件不交给 AtlHyper 自己的 AI。

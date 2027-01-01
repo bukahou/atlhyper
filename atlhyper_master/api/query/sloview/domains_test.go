@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 路由映射表为空时走 fallback。此时域名必须取 DisplayName —— Agent 侧的

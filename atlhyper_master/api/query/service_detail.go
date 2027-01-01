@@ -16,8 +16,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // GetServiceDetail 一个服务的详情；没有快照，或链路里（含最近 7 天见过的）没有、也没有同名带选择器的 K8s Service 时返回 (nil, nil)；

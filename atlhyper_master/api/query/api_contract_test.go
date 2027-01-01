@@ -10,8 +10,8 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/convert"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // 代理什么都没采到时（数组缺省、读数为零），接口输出仍须符合规格：数组是数组（⛔ null），等级在枚举里

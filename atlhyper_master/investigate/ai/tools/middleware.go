@@ -11,8 +11,8 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/command"
+	"AtlHyper/model/middleware"
 )
 
 // MiddlewareReader 集群里的数据库与缓存（service.Query 满足）

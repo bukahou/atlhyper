@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	logmodel "AtlHyper/model/log"
 )
 
 // 事件的证据在快照之外从哪里取

@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 // countFixture 进行中的四起，按「看得到、名单里、看得到、名单里」排；查询层的分页与排除照真实的口径（fixturePages）

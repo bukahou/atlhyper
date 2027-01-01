@@ -3,9 +3,9 @@ package repository
 import (
 	"context"
 
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // MachineMetricsRepository 不在 K8s 里的机器现在的指标

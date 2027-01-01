@@ -12,7 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_station/sdk"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 命名空间的取法：service.namespace，其次 k8s.namespace.name；都没有时为空串（不再记成 default，主控另用占位）

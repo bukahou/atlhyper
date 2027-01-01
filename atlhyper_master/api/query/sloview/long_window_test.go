@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
-	"AtlHyper/model_v3/history"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/history"
+	slomodel "AtlHyper/model/slo"
 )
 
 // longSource 快照之外另有主控存着的各小时；reads 是问了几次

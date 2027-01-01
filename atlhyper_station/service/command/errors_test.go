@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func TestResultCode(t *testing.T) {

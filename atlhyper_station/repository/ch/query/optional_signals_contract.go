@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // optionalSignalsWindow 运行时指标与大模型调用的自检看多久（服务 15 秒报一次运行时指标；大模型调用按需）

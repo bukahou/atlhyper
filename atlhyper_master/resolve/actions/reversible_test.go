@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 待批准时说的「找不到 / 核对不了」与批准时同一个 TargetInSnapshot 的结果一致：

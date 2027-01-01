@@ -16,9 +16,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // fixtureDir 浏览器测试用的数据：由这里的代码算出来，页面照着后端真的会给的样子测

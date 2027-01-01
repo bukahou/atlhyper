@@ -1,8 +1,8 @@
 package machineconfig
 
 import (
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // DockerSocket Docker 听在哪

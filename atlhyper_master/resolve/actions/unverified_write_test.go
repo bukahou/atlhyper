@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // Agent 说「写没写上分不清」：不当成没执行（没记失败、没写「集群没有改动」），历史记结果未知，照常观察、不再下发。

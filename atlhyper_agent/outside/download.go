@@ -16,7 +16,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/replace"
 	"AtlHyper/common/agentrelease"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // thisPlatform 这台是哪一种机器

@@ -22,8 +22,8 @@ import (
 
 	"AtlHyper/atlhyper_station/repository/ch/query"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/apm"
 )
 
 // 外面的机器上的应用：两台机器上各跑一份，自称就是集群里 shop 的那个 checkout（连 Pod、节点都写着它的）

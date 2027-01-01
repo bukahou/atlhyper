@@ -3,7 +3,7 @@ package query
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // usualLookup 一项指标的基线；没有学过为 nil

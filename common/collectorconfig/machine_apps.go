@@ -1,7 +1,7 @@
 package collectorconfig
 
 import (
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 外面的机器上的应用送来的链路、指标、日志：壳整理过（appshape）才交到这个只听本机的口，服务归在 K8s 里不可能有的命名空间下面，

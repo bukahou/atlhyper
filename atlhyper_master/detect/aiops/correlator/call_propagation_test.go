@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/risk"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 按 Agent 上报的拓扑建图后传播：调用方每次都读到被调方算完的分，单向与互相调用都一样

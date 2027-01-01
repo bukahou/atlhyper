@@ -1,8 +1,8 @@
 package correlator
 
 import (
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // entryServices 对外入口后面的服务（namespace/service），不重复：路由配置里写着的，加上最近有入口指标的。

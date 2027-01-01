@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func service(namespace, name string, ports ...cluster.ServicePort) cluster.Service {

@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
-	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 30 天、90 天：快照里没有（ClickHouse 只留 7 天），由主控存着的各小时合出来，放进这一次用的快照的浅拷贝，后面照旧走同一套算法。

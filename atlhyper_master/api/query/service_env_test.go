@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // envSnap 同一个命名空间、同名的服务在 dev 与 prod 两个环境里各有数据；另一个命名空间里有同名的服务（没报环境）

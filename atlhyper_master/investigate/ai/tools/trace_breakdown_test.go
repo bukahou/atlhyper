@@ -7,9 +7,9 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // probeTraffic 有人在持续请求 /crash：带不带上一段、报的程序名、来源地址都数得出来

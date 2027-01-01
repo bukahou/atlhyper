@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/command"
+	"AtlHyper/model/probe"
 )
 
 // seriesWindows 曲线可选的窗口 → 回看与格宽（格数都在 Agent 的上限内）

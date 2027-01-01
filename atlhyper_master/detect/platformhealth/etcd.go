@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // credible 这几条的不正常能不能当依据：里面有哪一条答过（同样的问法、同样的权限）。

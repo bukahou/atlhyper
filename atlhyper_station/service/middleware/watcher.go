@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/middleware"
 )
 
 const (

@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/log"
 )
 
 // logRepository Log 查询仓库

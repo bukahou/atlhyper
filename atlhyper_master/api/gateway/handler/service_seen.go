@@ -1,6 +1,6 @@
 package handler
 
-import "AtlHyper/model_v3/cluster"
+import "AtlHyper/model/cluster"
 
 // ServiceSeen 快照里见没见过这个链路服务名：最近 15 分钟的服务清单、7 天里在链路里见过的（服务 → 工作负载、服务的环境）、
 // 接入体检查过的，任一处有就算。按服务名下发 Agent 现查的接口先核对它，没见过的名字不下发（每个新名字都是一条新指令）

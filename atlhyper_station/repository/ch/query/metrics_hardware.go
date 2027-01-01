@@ -5,7 +5,7 @@ package query
 import (
 	"context"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // fillHardware 填充风扇 / 散热设备 / 欠压告警。

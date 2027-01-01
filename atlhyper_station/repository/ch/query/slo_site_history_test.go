@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 var siteStart = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

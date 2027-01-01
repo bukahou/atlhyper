@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/nodedown"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 出事的节点：主体风险定为「高」那一档、领头是节点自己并带一条「节点不就绪 / 重启」（原因码在信号上，不从文字里取）；

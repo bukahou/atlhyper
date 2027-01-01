@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 曲线每个点是那一个时间桶里的请求（不是滚动窗口）；点数随范围变粗：服务详情 60–180 个点，服务列表的迷你曲线不超过约 30 个（桶长取整）

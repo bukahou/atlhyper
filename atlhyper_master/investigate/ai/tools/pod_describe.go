@@ -9,7 +9,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // query_cluster describe Pod 交给模型的要点。Agent 读到的是 API Server 的原始 Pod 对象，字段名（restartCount 等）

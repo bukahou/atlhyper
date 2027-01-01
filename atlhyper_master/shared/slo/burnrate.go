@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"time"
 
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // maxBurnRate 目标定为 100%（没有错误预算）时的燃烧率上限。

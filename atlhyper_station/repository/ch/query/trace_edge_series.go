@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // maxEdgeSeriesRows 调用关系曲线一共最多读多少行（调用关系 × 格；dev / prod 共用 ClickHouse）

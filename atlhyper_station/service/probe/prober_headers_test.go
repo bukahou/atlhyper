@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // 每次探测记下回应的 Server 头与媒体类型：网关自己回的 404（text/plain、网关的 Server）与应用回的（application/json、

@@ -13,10 +13,10 @@ import (
 	"AtlHyper/atlhyper_master/machines/updates"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 var machineNow = time.Date(2026, 12, 29, 6, 0, 0, 0, time.UTC)

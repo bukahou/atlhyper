@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // History GET /api/v2/slo/domains/history：入口的错误预算曲线。每一点是到那一刻为止、目标窗口里的剩余预算（滚动，与表里同一个口径），

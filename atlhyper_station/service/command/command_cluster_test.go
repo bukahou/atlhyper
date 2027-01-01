@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 指令带着它所属的集群：与本 Agent 的集群不一致时不执行，并回报一条失败结果。

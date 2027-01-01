@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/log"
 )
 
 // 日志概要的统计口径：时间窗与「什么算 ERROR」。总的 ERROR 计数（SeverityCounts["ERROR"]）与按服务的

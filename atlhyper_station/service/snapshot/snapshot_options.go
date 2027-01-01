@@ -5,8 +5,8 @@ package snapshot
 import (
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/service"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
 )
 
 // SnapshotOption 快照服务的可选依赖

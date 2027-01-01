@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // targetPoints 不指定格宽时，一条曲线大约几格

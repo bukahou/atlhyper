@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 func cpuLimited(name, limit string) cluster.ContainerDetail {

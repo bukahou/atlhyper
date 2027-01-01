@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/sustained"
 	"AtlHyper/atlhyper_master/intake/clockdiff"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // byMinute 这条异常看得到每分钟的数：服务的错误率、P99 过线

@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/api/convert"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // layoutKind 一类资源：小写的 K8s 类型、属于哪个页签（采集器类别名见 convert.StaleKindOf）

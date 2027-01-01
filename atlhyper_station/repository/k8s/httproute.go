@@ -12,7 +12,7 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/rest"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // FetchHTTPRouteObjects 列出全集群 HTTPRoute，整理成资源页要的形状；集群没装 Gateway API 时为空、不算出错

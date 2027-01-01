@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
 )
 
 // 写明起止的照起止，⛔ 不看同时带着的 since（那是给旧的 Station 的）；没写的到现在为止

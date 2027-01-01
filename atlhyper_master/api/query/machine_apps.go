@@ -8,9 +8,9 @@ import (
 
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
 )
 
 const (

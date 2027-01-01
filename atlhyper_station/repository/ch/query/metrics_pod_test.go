@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 var podT0 = time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)

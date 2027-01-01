@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // ExtractMetrics 从快照和 OTelSnapshot 中提取所有实体指标

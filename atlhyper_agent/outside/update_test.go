@@ -19,7 +19,7 @@ import (
 	"AtlHyper/atlhyper_agent/replace"
 	"AtlHyper/common/agentrelease"
 	"AtlHyper/common/buildinfo"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 const newProgram = "a newer program"

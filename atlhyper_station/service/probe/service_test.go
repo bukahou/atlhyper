@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 func TestComposeTargets(t *testing.T) {

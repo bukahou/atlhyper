@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // 接受 [下限, 主控版本]：等于下限、在中间、等于上限照收；低于下限、高于主控、不带或读不懂都拒，各有各的码

@@ -11,7 +11,7 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // reported 主控收到的一份快照：body 是 Station 送来的原文

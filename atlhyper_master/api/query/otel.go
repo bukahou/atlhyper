@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/datahub"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // OTelQuery OTel 快照 / 时间线与据此算出的指标视图：硬件健康、节点对比、信号新鲜度（满足 service.QueryOTel）

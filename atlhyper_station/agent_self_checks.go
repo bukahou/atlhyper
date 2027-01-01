@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_station/config"
 	chquery "AtlHyper/atlhyper_station/repository/ch/query"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // storeRetry 存储还没就绪时隔多久再问一次

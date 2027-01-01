@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 type fakeDrops struct {

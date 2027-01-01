@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 var placed = &middleware.AccountPlace{Namespace: "tools", Secret: "atlhyper-middleware", Workload: "atlhyper-station"}

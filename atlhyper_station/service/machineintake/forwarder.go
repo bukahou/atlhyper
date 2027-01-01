@@ -17,8 +17,8 @@ import (
 
 	"AtlHyper/atlhyper_station/service/machineintake/logshape"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/machine"
 )
 
 const (

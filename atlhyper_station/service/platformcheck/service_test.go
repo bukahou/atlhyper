@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 还没有快照、还没查完第一轮：不是「没有这一段」，而是「还没查过」

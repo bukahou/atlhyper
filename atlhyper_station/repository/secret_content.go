@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // SecretContentRepository 现场读 Secret 的内容，与判断一个 Secret、一个工作负载是不是 AtlHyper 自己的要的 Pod

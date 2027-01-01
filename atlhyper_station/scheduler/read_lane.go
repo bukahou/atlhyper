@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/gateway"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 只读指令的通道：互不相干的查询同时跑几条，不排成一串，也不挡会改集群的指令。上限由 Master 给（随响应）。

@@ -8,9 +8,9 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/kube"
 )
 
 // request 一个 Pod 申请的 CPU（毫核）与内存（字节）；unknown = 有一项的写法认不出，两个数不全

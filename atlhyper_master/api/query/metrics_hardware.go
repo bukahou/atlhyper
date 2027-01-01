@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // GetHardwareHealth 产出硬件健康矩阵 + 速览。

@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/self/telemetry"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // serviceListReader 只用这几个方法（service.Query 满足）

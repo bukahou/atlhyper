@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // steadyOps 每小时固定个数的接口统计：发布（released）之后登录的 P95 从 300 毫秒涨到 1400；服务列表给同样个数

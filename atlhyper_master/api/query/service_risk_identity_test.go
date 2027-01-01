@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // K8s Service（shop-dev/checkout）背后的服务在链路里是 shop 命名空间、dev 环境的 checkout：实体键按反查到的身份拼

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 const (

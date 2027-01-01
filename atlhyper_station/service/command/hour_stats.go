@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_station/querytrack"
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // WithHourStatsQuery 按整点小时的统计（query_traces 与 query_logs 的 hour_stats 子动作）

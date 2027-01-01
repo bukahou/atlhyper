@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // usualEvictedQuery 一小时涨了多少按那一小时里最大与最小的差算；重启过的那一小时差得不对，取 95 分位时影响不到

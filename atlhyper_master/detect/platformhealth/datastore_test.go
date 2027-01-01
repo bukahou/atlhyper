@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // k3s 默认不用 etcd：同样的判法，页面、原因、证据里一个 etcd 都不出现

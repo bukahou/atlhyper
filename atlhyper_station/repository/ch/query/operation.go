@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // operation.go — 链路段属性的新旧名字、操作名、对端在 ClickHouse 里的写法。

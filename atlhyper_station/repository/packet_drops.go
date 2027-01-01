@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // PacketDropRepository 各节点的网络层丢了多少包、为什么（每轮随快照上报，只给事件与调查作证据）

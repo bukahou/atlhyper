@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // baselineRollouts Master 启动后的第一份快照只能当基线，比不出停机期间的发布（Master 自己的发布必在其中）。

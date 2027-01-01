@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/testtools"
 )
 
 const hiddenNS = "example-testing"

@@ -6,10 +6,10 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/metrics"
 )
 
 // readerTTL 同一段时间的结果缓存多久（点一环的证据时常连着点几次）

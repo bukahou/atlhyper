@@ -9,8 +9,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // 功能三①：异常时长与 48h 观察期分开写（曾把累计到当前时刻的 2.4h 当成持续时间）

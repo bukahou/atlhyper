@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 func machineRows(t *testing.T, s homeStub) *model.MachineRows {

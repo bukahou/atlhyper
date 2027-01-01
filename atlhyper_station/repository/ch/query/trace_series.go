@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // maxServiceSeriesPoints 一个服务的曲线最多读多少个桶；maxServicesSeriesRows 各服务的曲线一共最多读多少行

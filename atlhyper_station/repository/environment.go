@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // EnvironmentRepository 看这个集群是什么样（版本、装着哪几种入口、API server 上有哪几组接口）。

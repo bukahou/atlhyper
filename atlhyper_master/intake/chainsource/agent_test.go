@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 type fakeQuerier struct {

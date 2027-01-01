@@ -11,7 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_station/gateway"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // rejectedByMaster 模拟 Master 以 401 拒绝请求时网关返回的错误

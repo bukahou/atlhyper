@@ -11,7 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // dropsClient 丢包的四条查询用备好的行；空串 = 查询失败

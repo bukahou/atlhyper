@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_station/concentrator"
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // 每分钟的曲线（总览的请求量、错误率、P95，各节点的 CPU、内存等）只在本进程内存里，重启就没了；要的数 ClickHouse 里都有，启动后补一次

@@ -8,8 +8,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/podmetrics"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
 )
 
 // PodSeriesReader Pod 的资源曲线（podmetrics 满足）；nil = Pod 一环没有曲线

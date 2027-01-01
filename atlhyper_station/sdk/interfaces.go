@@ -21,7 +21,7 @@
 package sdk
 
 import (
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 	"context"
 	"time"
 

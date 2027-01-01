@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // maxRuntimeQuantileRows 按格算分位数的那条查询最多读多少行（每格 × 每个 Pod × 每条序列一行）

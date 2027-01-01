@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 四个入口：shop/web 同时服务两个域名；另一个命名空间里也有叫 web 的服务；api 只有一个

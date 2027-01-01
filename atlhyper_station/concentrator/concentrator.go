@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/slo"
 )
 
 const ringCapacity = 60 // 60 分钟 = 1 小时

@@ -23,7 +23,7 @@ import (
 	"unicode/utf8"
 
 	"AtlHyper/common/buildinfo"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // maxBodyRead 读回应体的上限：只为把这次请求走完，不关心内容

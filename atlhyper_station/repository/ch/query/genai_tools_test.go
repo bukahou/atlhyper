@@ -9,7 +9,7 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2/lib/column"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 每次调用各个工具的明细跟着原来那一条查询一起取，不另发查询：同一个聚合里收成（工具名、耗时、失败类别、结果字符数）

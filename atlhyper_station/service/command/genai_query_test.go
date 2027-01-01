@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 type fakeGenAIRepo struct {

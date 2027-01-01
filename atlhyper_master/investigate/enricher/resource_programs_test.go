@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
 )
 
 // programsSource 只答「谁在用」

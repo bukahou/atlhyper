@@ -10,8 +10,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // 开始前后几分钟里哪台节点的网口断过：写哪台、几次、什么时候；断了没连回来的另一种说法；很多台一起断的只写一句

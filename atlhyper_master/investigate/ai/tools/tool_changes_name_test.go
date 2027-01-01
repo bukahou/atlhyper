@@ -8,10 +8,10 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/testtools"
 )
 
 // namedSnapshot 链路里的服务名与工作负载不同名：checkout-svc → Deployment checkout；ledger 两个环境落在两个工作负载；

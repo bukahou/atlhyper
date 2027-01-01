@@ -15,7 +15,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/common/envkeys"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // Settings 安装脚本写好的。Linux 上由 systemd 读了交过来，Mac 上自己去读，见 readWritten

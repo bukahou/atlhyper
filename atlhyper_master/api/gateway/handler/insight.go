@@ -11,8 +11,8 @@ import (
 	"AtlHyper/atlhyper_master/self/telemetry"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // insightDefaultWindow 结论看的时间窗（不给 from / to 时）

@@ -14,8 +14,8 @@ import (
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // snapshotTargets 按给定的快照、用方案模块同一套规则核对（err 不为空时当成快照读不到）

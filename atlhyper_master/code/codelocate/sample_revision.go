@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/code/codelocate/live"
 	"AtlHyper/atlhyper_master/code/codelocate/source"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 版本历史的时刻有多不准：第一次看到最多晚一轮快照，最后看到隔一阵才写一次库。

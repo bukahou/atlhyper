@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
 )
 
 const quietService = "shop/service/checkout"

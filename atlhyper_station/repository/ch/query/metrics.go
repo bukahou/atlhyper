@@ -11,8 +11,8 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // metricsRepository Metrics 查询仓库

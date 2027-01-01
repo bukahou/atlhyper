@@ -8,18 +8,18 @@
 package repository
 
 import (
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 	"context"
 	"errors"
 	"time"
 
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/log"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/slo"
 )
 
 // ErrTraceNotFound 没有这条链路（编号不对，或已过保留期）；与查询失败分开

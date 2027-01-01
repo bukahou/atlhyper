@@ -15,10 +15,10 @@ import (
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
 )
 
 // 以前调查卡住的几种情形，各走一遍真的工具（权限、收窄、长度上限、界线都在）：假模型按固定的步骤调工具，⛔ 不看结果的内容；

@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // SLO 入口「看 <服务>」：K8s Service 的命名空间与链路服务的不同时，按 K8s 落点反查到链路服务的命名空间与名字；

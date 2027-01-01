@@ -10,8 +10,8 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/command"
+	"AtlHyper/model/middleware"
 )
 
 // MiddlewareHistoryHandler 一套数据库、缓存的曲线

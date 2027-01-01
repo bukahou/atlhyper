@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // configOptions 编辑时可选的范围（与 Agent 兜底的校验同一份常量）

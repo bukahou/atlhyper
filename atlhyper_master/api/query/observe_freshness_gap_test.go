@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/datagap/loggap"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // logsStatus 指标与链路都在来、日志 lag 之前最后一次来时，日志一项的状态

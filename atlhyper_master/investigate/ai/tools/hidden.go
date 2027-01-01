@@ -6,7 +6,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 // 结果在交出前改写成给人读的文字（事件主体、变更行）的工具，在读到数据时就按名单去掉

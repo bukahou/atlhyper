@@ -6,8 +6,8 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // 下发写指令时带上期望改的对象（UID 与 generation），Agent 真正写之前自己再读一次对象比对，不是期望的那一个就不写、

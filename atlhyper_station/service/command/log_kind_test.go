@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	"AtlHyper/model/log"
 )
 
 // 指令里写了只要应用日志：列表与柱图都照做；没写（旧版 Master）与写了都要时两类都给；写法不认识的拒绝执行

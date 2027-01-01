@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_station/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // handleScale 处理扩缩容指令

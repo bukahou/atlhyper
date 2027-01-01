@@ -3,9 +3,9 @@ package repository
 import (
 	"context"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	"AtlHyper/model/log"
 )
 
 // HourStatsQuery 按整点小时算统计：要哪几份、哪几段时间；Background 为真时没有人在等

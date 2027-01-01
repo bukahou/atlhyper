@@ -5,7 +5,7 @@ package k8s
 import (
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 
 	appsv1 "k8s.io/api/apps/v1"
 )

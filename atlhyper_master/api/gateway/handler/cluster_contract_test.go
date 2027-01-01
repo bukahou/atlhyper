@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/service"
-	"AtlHyper/model_v3/agent"
+	"AtlHyper/model/agent"
 )
 
 type clustersQuery struct {

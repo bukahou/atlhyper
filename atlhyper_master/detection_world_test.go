@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/probe"
 )
 
 // nodeGrace 节点失联后多久被标成不就绪；nodeEvict 再过多久上面的 Pod 被赶走、在别处重建

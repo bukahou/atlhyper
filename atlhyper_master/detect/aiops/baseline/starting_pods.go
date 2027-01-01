@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // unreadyExcused 「没就绪」「没在运行」不算异常的 Pod（键「命名空间/名字」）：滚动更新中正被换掉的，与还在起的

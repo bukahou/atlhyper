@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 计数器只在真丢过之后才有序列，所以「没有序列」分不清是没丢还是没抓到：另看抓取自带的 up（每台每次抓取都有一行）。

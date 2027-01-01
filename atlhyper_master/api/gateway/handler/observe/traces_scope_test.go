@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 链路列表按命名空间 / 环境筛（默认窗口）：快照这段时间里同名的服务只有所选的那一个时照旧读快照（不多查 ClickHouse）；

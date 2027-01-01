@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // 中间件自己的状态：按容器镜像认出 TiDB 一家与 Redis，各起一份接收器去收，装了新的自己加上，没有的不占资源。

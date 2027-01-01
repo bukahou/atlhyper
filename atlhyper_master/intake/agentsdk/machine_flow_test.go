@@ -17,8 +17,8 @@ import (
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_station/gateway"
 	"AtlHyper/atlhyper_station/service/machineintake"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/machine"
 )
 
 type oneCluster struct{}

@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/severity"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 条件看什么：指标（快照里的当前值）、从外面探测（S1）、某一种错误（S4 的指纹）

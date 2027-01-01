@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // 一个接口的分布与一个个请求，数的和接口统计是同一批：只要这个服务、它收到请求的那一段、同一条规则认出来的操作名

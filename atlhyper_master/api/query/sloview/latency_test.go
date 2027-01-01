@@ -3,7 +3,7 @@ package sloview
 import (
 	"testing"
 
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 这段时间没有请求的入口：各分布是空数组，不是 null（前端按数组读）

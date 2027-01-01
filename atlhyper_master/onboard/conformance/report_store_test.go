@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 func openReports(t *testing.T) database.ConformanceReportRepository {

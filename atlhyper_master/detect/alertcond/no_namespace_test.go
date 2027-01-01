@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 不报命名空间的服务以前记成 default：盯着「default/它」建的条件，换成空命名空间之后照样读得到（实体键用新的占位）

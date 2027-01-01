@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/log"
 
 	_ "modernc.org/sqlite"
 )

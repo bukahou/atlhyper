@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 上报方即使没有清理，清单副本注解也不得进入存储。

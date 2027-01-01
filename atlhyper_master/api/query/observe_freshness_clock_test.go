@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/datagap/loggap"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 var freshnessNow = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)

@@ -7,7 +7,7 @@ import (
 	"maps"
 	"slices"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // nodeDisksNowQuery 各已挂载分区最近一次的容量、剩余、inode、只读（容量 gauge）

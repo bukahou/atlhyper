@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/history"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/history"
+	slomodel "AtlHyper/model/slo"
 )
 
 const (

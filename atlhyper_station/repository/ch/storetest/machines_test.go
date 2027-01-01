@@ -23,11 +23,11 @@ import (
 	"AtlHyper/atlhyper_station/repository/ch/query"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/service/machineintake"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/machine/macreading"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/command"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/machine/macreading"
+	"AtlHyper/model/metrics"
 )
 
 // 两台机器送的数一样，twice 的每一批都送了两遍（回执没送到、Station 又重启过的那种重送）。

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func terminatingPod(namespace, name string, deadline time.Time, grace int64, containers ...cluster.PodContainerDetail) cluster.Pod {

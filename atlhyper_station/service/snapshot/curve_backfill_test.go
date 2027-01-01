@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/concentrator"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/slo"
 )
 
 // fakeSiteHistory 每分钟一个点，请求量 7；查一次要 takes 这么久

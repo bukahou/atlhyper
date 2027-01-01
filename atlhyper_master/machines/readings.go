@@ -4,8 +4,8 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // readingWhileHeard 最近这么久之内还收到过它的数据，快照里的指标才当成它现在的。停下来之后 Station 还会列着它几分钟，

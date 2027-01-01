@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // healthClient 两条查询各给备好的行；为空 = 那一条没有查成

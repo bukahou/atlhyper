@@ -2,7 +2,7 @@
 // 同一份 APM 读数只算一次：服务列表是最近 15 分钟窗口的统计，没有新请求时每轮读到的都是同一批请求
 package processor
 
-import "AtlHyper/model_v3/apm"
+import "AtlHyper/model/apm"
 
 // apmReadings 上一次处理的那份快照里，一个集群每个服务的最新服务端 span 时间、最近一个慢请求的时间与窗口里的失败数（只在这个集群的接收锁内用）
 type apmReadings struct {

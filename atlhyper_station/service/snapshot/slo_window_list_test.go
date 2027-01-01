@@ -3,7 +3,7 @@ package snapshot
 import (
 	"testing"
 
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 // Agent 实际采集的窗口必须与共享的窗口列表一致：Master 与 AI 工具按那份列表校验参数

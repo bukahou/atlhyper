@@ -16,12 +16,12 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/testtools"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/testtools"
 )
 
 func openRepo(t *testing.T) database.ErrorGroupRepository {

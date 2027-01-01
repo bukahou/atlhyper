@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // kindSnap 一种工作负载 shop/web 的快照：available 个副本可用（要 2 个），generation 是设定的代数、observed 是控制器处理到的代数

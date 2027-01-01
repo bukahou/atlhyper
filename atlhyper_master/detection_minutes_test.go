@@ -5,8 +5,8 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	logmodel "AtlHyper/model/log"
 )
 
 // oldAgents 都按旧版 Agent 放（服务统计与错误日志不带每分钟的数）：该和以前判得一样

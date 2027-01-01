@@ -18,7 +18,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // ReportName 交报告工具的名字

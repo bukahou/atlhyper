@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // k8sOnlySnapshot 没有装遥测的集群：两台节点，node-1 有 metrics-server 的用量，node-2 没有且没就绪

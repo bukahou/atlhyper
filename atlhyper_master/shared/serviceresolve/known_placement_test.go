@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 var knownPlacementAt = time.Date(2026, 1, 8, 0, 0, 0, 0, time.UTC)

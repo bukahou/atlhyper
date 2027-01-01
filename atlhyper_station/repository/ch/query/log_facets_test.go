@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // facetlessClient 分布那几条查不了，别的照 kindClient

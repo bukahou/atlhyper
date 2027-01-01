@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // heldCodes 批准被拦下的错误 → 时间线上写的原因；没列的（读写出错）记 error

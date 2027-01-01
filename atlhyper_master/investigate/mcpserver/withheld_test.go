@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 const tokenLevel2 = "atlp_placeholder-level2-not-real"

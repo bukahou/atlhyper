@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // firstReadyWithin StatefulSet / DaemonSet 的新 Pod 起到就绪能用多久

@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 const (

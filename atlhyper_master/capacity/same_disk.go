@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // MachineRegistry 登记着哪些不在 K8s 里的机器（machines.Service 满足）

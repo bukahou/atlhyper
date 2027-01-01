@@ -12,7 +12,7 @@ import (
 
 	"github.com/lib/pq"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // postgresStatus 备库的落后：收到的都放完了就是 0，不看上一笔是多久以前的（主上没有人写时它会一直变大）。

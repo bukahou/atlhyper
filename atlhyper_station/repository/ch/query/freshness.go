@@ -15,7 +15,7 @@ import (
 	"AtlHyper/atlhyper_station/repository/ch/memorytables"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 type freshnessRepository struct {

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/notify/notifier/alert"
-	agentmodel "AtlHyper/model_v3/agent"
+	agentmodel "AtlHyper/model/agent"
 )
 
 // sourceStoreTimeout 来源单次读库的超时

@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/nodedown"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // all_down.go 确定全断的：工作负载一个能接请求的副本都没有、节点失联。这两种再等也看不出别的来，满一段时间就升级，

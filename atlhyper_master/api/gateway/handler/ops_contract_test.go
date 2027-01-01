@@ -10,7 +10,7 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 写操作：下发后的响应、参数不对的响应与规格一致

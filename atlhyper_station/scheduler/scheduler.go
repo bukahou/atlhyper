@@ -12,7 +12,7 @@ import (
 	"AtlHyper/atlhyper_station/gateway"
 	"AtlHyper/atlhyper_station/service"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 var log = logger.Module("Scheduler")

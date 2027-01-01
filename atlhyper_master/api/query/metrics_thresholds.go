@@ -9,8 +9,8 @@
 package query
 
 import (
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // tempThreshold 一类传感器的告警 / 危险温度

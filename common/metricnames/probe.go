@@ -7,7 +7,7 @@
 
 package metricnames
 
-import "AtlHyper/model_v3/apm"
+import "AtlHyper/model/apm"
 
 // ProbeServiceName 探测指标的 service.name（ClickHouse 的 ServiceName 列是主键的第一列，查询都带上它）
 const ProbeServiceName = "atlhyper-probe"

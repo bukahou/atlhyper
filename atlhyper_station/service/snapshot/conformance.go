@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // conformanceCheckTimeout 一次自查（三条查询）的预算

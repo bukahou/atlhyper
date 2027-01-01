@@ -1,11 +1,11 @@
 package mock
 
 import (
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 	"context"
 
 	"AtlHyper/atlhyper_station/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // PodRepository mock

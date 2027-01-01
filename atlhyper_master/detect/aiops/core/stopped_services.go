@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // stopped_services.go 人停掉的服务：背后的工作负载期望数是 0，或者已经删掉。没有请求是应该的，不算请求少了。

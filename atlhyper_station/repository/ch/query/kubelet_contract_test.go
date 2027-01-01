@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_station/testutil/mock"
 	"AtlHyper/common/logger/loggertest"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func podWith(phase string, volumes ...cluster.VolumeSpec) cluster.Pod {

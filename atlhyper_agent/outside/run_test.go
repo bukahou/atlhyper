@@ -25,8 +25,8 @@ import (
 
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_agent/sight"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // runs 读机器的库一个进程只能设一次：这个包里的测试都用同一个目录

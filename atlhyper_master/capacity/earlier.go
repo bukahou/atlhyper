@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/history"
+	"AtlHyper/model/machine"
 )
 
 // EarlierDays 主控存着的按天的历史（hourstats.Service 满足）

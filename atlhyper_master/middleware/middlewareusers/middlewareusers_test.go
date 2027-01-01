@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/middleware"
 )
 
 func pod(namespace, name, ip string) cluster.Pod {

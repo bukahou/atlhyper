@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 累计值：同一次运行里最大减最小，几次运行相加；只有一个点的说不出过了多久，不要

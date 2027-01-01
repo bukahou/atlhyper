@@ -1,6 +1,6 @@
 package sustained
 
-import "AtlHyper/model_v3/apm"
+import "AtlHyper/model/apm"
 
 // recentTraffic 现在的请求：看 5 分钟还是 15 分钟、每秒几个
 type recentTraffic struct {

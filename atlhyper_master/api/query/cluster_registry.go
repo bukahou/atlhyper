@@ -10,8 +10,8 @@ import (
 	"AtlHyper/atlhyper_master/api/convert"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/agentproto"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/agentproto"
 )
 
 // ClusterRegistryReader 集群注册表的只读部分。

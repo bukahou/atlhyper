@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"AtlHyper/common/agentrelease"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 const (

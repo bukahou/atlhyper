@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 第 89 版：指令历史留得下相反的另一份回执，方案能标待核实。第 88 版已有的行升级后两样都是空的，读得出来；

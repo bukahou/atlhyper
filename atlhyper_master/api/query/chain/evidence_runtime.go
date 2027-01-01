@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // runtimeRows 运行时这一环列哪几项、用什么单位（按这个顺序；没有的项不列）

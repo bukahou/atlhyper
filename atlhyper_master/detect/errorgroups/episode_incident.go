@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // incidentMatcher 一轮合并里认一种错误属于哪起进行中的事件：对上事件的服务之后，挂不挂与 ErrorsOfIncident 同一个判断（attachTier）。

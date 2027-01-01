@@ -16,8 +16,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/command"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/command"
 )
 
 var log = logger.Module("HourStats")

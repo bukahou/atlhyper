@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"

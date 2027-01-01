@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 func conformanceQueries(t *testing.T) []string {

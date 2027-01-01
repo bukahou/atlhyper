@@ -20,8 +20,8 @@ import (
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_station/gateway"
 	"AtlHyper/atlhyper_station/scheduler"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // 主控的指令通道与真的 Agent 调度器接在一起（中间是真的 HTTP），只有 Agent 执行指令那一步是可控的假查询：

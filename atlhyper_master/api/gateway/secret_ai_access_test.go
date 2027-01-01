@@ -12,8 +12,8 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // AI（页面提问、自动调查、MCP 用的是同一套工具）按问的人的等级走，也拿不到 Secret 的内容：哪一级、哪种写法都不下发

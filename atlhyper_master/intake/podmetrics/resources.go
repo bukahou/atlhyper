@@ -3,9 +3,9 @@ package podmetrics
 import (
 	"sort"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/metrics"
 )
 
 // containerResources 一个容器的申请量与上限（K8s 原样的写法，如 "500m"、"512Mi"）

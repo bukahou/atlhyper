@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 type siteHistoryRepository struct {

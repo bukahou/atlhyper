@@ -18,7 +18,7 @@ import (
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 const machineToken = "atlm_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"

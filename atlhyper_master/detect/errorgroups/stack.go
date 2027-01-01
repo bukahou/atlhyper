@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/codeframe"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // codeLocationOf 没有调用栈时给的源码位置：样例里第一个带源码位置的（同一段日志记录上的）；都没有为 nil

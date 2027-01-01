@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // flowApp 一个工作负载此刻的样子；快照按它现拼

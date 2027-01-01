@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 人缩到 0 的服务，域名打不开是应该的；从 0 开回来的头几分钟也是。工作负载被删掉的不算：路由还指着它

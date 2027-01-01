@@ -19,8 +19,8 @@ import (
 	"strings"
 	"unicode"
 
-	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	slomodel "AtlHyper/model/slo"
 )
 
 // traefikNames 见 repository.BackendNames

@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // 编出来的程序自己跑起来：名单由它写，指标与点名的文件到得了主控，停得干净；用多少内存与处理器写在日志里

@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/datagap/nodeagents"
 	"AtlHyper/atlhyper_master/notify/notifier/alert"
 	"AtlHyper/atlhyper_master/store/database"
-	agentmodel "AtlHyper/model_v3/agent"
+	agentmodel "AtlHyper/model/agent"
 )
 
 type fakeNodeAgents []nodeagents.Node

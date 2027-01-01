@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/kube"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 链路名与路由后端（K8s Service 名）互查：服务页、SLO「看 <服务>」、延迟目标线都按它

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func link(to string) *model.EnvironmentHow {

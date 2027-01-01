@@ -50,8 +50,8 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/command"
 )
 
 // flowRig 主控里从收快照到开事件、归组、通知、调查、方案的整条路，按 NewMaster 的次序接起来：真的库与各服务，

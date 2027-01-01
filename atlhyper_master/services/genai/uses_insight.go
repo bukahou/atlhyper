@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // uses_insight.go 「AI 应用」页顶上那句

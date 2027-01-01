@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 func latest(samples []middleware.Sample, metric, label string) *middleware.Sample {

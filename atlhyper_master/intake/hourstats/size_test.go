@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 一个大一点的集群存多大、合一次多久：每小时 200 个接口、每个 40 个请求，60 条服务之间的调用、120 组调用一侧。

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // middlewareHistory 一套数据库、缓存各实例的曲线

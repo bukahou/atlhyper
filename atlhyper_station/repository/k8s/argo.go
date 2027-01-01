@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"

@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/detect/aiops/correlator"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
 )
 
 // withLogs 同名快照加上日志概要（与 Agent 报上来的同形：集群级的各级别计数 + 按服务的 ERROR 条数，命名空间与 APM 服务同一取法）

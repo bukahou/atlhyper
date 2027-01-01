@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // MinAgentProtocol 主控接受的最低代理协议版本（含）。抬高之前先在集群管理页确认各集群的代理都已不低于新下限；

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // SchedulerConfig 调度器配置

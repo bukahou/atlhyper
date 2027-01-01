@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // maxServiceWorkloads 一次最多读多少个服务，远多于正常集群

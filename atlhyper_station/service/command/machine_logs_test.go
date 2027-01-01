@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/command"
+	"AtlHyper/model/machine"
 )
 
 type fakeMachineLogs struct {

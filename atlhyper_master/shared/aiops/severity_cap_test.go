@@ -3,7 +3,7 @@ package aiops
 import (
 	"testing"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 工作负载的严重度按可用副本封顶：可用不少于期望（期望 > 0）时风险到了「严重」也只到「高」；别的情况照风险映射

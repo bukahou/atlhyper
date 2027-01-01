@@ -3,8 +3,8 @@ package concentrator
 import (
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // NodePoint 一台节点的一份读数 → 这一分钟的点

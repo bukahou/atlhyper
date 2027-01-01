@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 改动的类型

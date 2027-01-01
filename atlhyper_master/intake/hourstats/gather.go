@@ -18,10 +18,10 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	logmodel "AtlHyper/model/log"
 )
 
 // errUseDirect 存着的不够用，或 Agent 给不了差的那几段：改为整段现查

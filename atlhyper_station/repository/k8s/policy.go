@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"

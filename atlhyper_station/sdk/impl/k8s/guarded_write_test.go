@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_station/service"
 	commandsvc "AtlHyper/atlhyper_station/service/command"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"

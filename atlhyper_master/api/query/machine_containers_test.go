@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/machines/containers"
 	"AtlHyper/atlhyper_master/machines/items"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 func (f *fakeRegistry) Containers(machines.Machine) ([]containers.Container, time.Time, bool) {

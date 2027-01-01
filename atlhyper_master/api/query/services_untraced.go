@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // untracedServices 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序。

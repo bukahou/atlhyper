@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 外面的应用：自己的口、自己的队，写进与集群同一批表；不认 Pod，也不与机器自己的混

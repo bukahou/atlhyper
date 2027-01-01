@@ -14,8 +14,8 @@ import (
 	trace "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/machine"
 )
 
 // clockAt 钟停在这里：上限按整分钟算，机器慢时一条测试会跨过去

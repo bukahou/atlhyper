@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/correlator"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // ended_pods.go 已经跑完或被赶走的 Pod：对象会一直留着、还写着原来的节点。工作负载的毛病只是它留下的，照旧归在节点下面；

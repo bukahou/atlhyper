@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/kube"
 )
 
 // Pod 用量是各容器之和：K8s 认的写法都算得上；有一个容器认不出时那一项不知道，不少算

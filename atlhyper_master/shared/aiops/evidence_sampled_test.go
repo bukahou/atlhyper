@@ -3,7 +3,7 @@ package aiops
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 一成链路的服务收到 18 个、一共约 180 个请求：不是低流量

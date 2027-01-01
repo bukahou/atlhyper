@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/log"
 )
 
 // QueryHistogram 查询直方图（服务端聚合，~30 桶）

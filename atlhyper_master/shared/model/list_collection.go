@@ -5,7 +5,7 @@ package model
 import (
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // ListCollection 一类资源这一轮的采集情况。列表为空时据它分「集群里没有」与「没采到」，⛔ 不从说法里猜。

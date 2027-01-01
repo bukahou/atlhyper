@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // replicaSignals 按副本归组的信号：容器一级的问题（才有容器名可比）

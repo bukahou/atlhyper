@@ -6,9 +6,9 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/metrics"
 )
 
 // lab 一个集群的一串快照：每份之间 30 秒，检查结果由 Agent 那边的规则自己数轮数

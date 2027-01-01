@@ -12,8 +12,8 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // platformWorld 一个集群的底层此刻的样子；键 → 从什么时候坏的。Agent 每 30 秒查一轮，这里按时刻算出它数到第几轮

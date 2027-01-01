@@ -3,7 +3,7 @@ package core
 import (
 	"AtlHyper/atlhyper_master/detect/aiops/baseline"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // heldCronFailures 定时任务失败开的事件还开着，那个失败的 Job 却已经被清理掉：定时任务有一次更晚的成功（或被暂停、删掉）之前接着算。

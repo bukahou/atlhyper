@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 // world 造出来的一个集群：一批段与日志，和按它们回答查询的 Agent

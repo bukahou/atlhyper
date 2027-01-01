@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func problemRows(ps []command.Problem) (out []string) {

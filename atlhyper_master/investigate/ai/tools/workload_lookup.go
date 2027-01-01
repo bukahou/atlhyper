@@ -10,8 +10,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/testtools"
 )
 
 // nameMeaning 这个名字是按什么认到工作负载的

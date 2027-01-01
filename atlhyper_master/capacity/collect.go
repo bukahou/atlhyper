@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // collectDaily 节点内存、各块盘与 PVC 的每天最大值 → 各自一项；known 是这个集群已经存着的各块盘

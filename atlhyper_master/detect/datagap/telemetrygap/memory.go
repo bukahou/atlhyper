@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/clockdiff"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // StaleAfter 最新一条数据比现在旧这么多就算断（页面上「数据过期」的指标一项用同一个数）

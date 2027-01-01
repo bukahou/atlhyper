@@ -1,7 +1,7 @@
 package scheduler
 
 import (
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 	"context"
 	"errors"
 	"fmt"
@@ -13,7 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_station/gateway"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func fastBackoff() wait.Backoff {

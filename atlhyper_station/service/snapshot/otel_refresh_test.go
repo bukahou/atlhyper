@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // nodeReadingsRepo 列表里只有节点读数这一路由 list 给，其余几路都当场返回空的

@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_station/service"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 var log = logger.Module("Probe")

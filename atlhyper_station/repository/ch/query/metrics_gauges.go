@@ -6,7 +6,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // fillScalarGauges 一次查回该节点全部「标量 gauge」指标。

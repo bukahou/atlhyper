@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/log"
 )
 
 // 按服务那一条查询顺带取各服务最新一条的时间：日志量前 10 个仍是 TopServices，各服务（不只前 10 个）的最新时刻进 ServiceLatest；

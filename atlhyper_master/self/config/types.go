@@ -5,7 +5,7 @@ package config
 import (
 	"time"
 
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 // ServerConfig 服务器配置

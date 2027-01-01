@@ -36,8 +36,8 @@ import (
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/selfresource"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
 )
 
 var log = logger.Module("Agent")

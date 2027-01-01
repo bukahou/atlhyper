@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 var log = logger.Module("Observe")

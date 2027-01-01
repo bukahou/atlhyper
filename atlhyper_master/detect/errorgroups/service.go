@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 var log = logger.Module("ErrorGroups")

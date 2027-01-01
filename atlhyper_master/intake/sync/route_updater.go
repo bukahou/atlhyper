@@ -12,8 +12,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	slomodel "AtlHyper/model/slo"
 )
 
 var routeLog = logger.Module("SLORoute")

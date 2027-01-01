@@ -3,7 +3,7 @@ package query
 import (
 	"AtlHyper/atlhyper_master/machines/scripts"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // scriptViews 一台机器上的脚本；机器上已经没有了的不列。一个都没有看到过时 counts 为 nil

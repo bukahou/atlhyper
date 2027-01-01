@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 func apmSnap(clusterID string, seq uint64, latest ...int64) *cluster.ClusterSnapshot {

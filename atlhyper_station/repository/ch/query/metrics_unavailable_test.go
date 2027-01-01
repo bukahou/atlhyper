@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_station/sdk"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 
 	_ "modernc.org/sqlite"
 )

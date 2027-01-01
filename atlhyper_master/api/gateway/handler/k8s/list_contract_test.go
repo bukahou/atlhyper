@@ -11,7 +11,7 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 只实现 7 类列表用到的查询，其余方法不会被调用

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"AtlHyper/common/buildinfo"
-	"AtlHyper/model_v3/agent"
+	"AtlHyper/model/agent"
 )
 
 // 心跳带上自己的版本：Master 的集群页与关于页靠它显示 Agent 版本

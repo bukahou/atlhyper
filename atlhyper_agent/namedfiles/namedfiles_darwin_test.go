@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 func only(t *testing.T, pattern string) (machine.ReadState, map[string]string) {

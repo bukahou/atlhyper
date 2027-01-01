@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 坏了几成从坏的那一刻起算：半好半坏的头一分钟、没坏的那几分钟都不算进去；请求太少的、早就全是坏的、已经好了的照原来的数

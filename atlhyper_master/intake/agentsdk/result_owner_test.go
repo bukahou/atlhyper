@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/mq/memory"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func postResultAs(t *testing.T, s *Server, reporter string, result command.Result) int {

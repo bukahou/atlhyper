@@ -3,7 +3,7 @@ package convert
 import (
 	"testing"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func TestPodUsage(t *testing.T) {

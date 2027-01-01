@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // throttlingView CPU 曲线带来的被限流的情况，按容器合起来，补上没有数的容器各是为什么没有。

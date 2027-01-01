@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // ErrMasterRejectedIdentity Master 以 401 / 403 拒绝了请求：

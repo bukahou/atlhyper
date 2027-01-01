@@ -3,7 +3,7 @@ package model
 import (
 	"slices"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // MiddlewareListState 中间件清单是哪一种情形：三种「没有」分得开

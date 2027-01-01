@@ -13,7 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_station/querytrack"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 
 	ch "github.com/ClickHouse/clickhouse-go/v2"
 )

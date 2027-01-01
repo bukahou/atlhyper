@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/correlator"
 	"AtlHyper/atlhyper_master/detect/aiops/grouping"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // log_writers.go 集群的错误日志激增是谁写的。「比它自己平时多」只在刚变多的几分钟里成立，学成平时之后就看不出了，

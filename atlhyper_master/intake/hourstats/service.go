@@ -12,7 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // unsupportedFor 旧版 Agent 不认按小时的查询：这么久之内不再问它（升级后自己会认出来）

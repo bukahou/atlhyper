@@ -3,8 +3,8 @@ package convert
 import (
 	"testing"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 func TestServiceDetail_BackendsFromSelector(t *testing.T) {

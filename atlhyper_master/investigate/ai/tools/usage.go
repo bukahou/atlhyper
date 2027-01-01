@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/podmetrics"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // actionUsage query_cluster 看 CPU、内存用量的动作

@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/api/query"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // collectionStub 各类列表的数据照 moreStub，快照可换（看这一类这一轮采没采到）

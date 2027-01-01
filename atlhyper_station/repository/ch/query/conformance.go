@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // conformance.go 接入体检的自查：时间窗里每个服务（命名空间，服务名，环境）报了哪些属性名、指标名。

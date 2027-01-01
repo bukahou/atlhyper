@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // errorGroups 错误合并的查询：能由各小时给出请求数时，让 Agent 不查那一条；ok 为假时照原样下发

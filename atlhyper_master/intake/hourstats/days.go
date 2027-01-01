@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/history"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/history"
 )
 
 const daySeconds = int64(24 * time.Hour / time.Second)

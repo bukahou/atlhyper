@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // historyTable 按 List 的筛选（状态、创建时间早于、分页，新的在前）与 UpdateFrom 工作的指令历史

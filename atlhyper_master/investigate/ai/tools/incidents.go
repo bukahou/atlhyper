@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 // 事件类问题先用事件自己的事实：页面上的阶段（进行中 / 恢复观察 / 已关闭）、处理人与是否按方案恢复、调查结论与把握、方案与结果。

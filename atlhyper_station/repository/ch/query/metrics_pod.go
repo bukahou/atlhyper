@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // maxPodSeriesRows 结果最多几格（与指令参数的上限一致，多出来截断）

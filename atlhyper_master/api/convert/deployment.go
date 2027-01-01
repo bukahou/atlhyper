@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // DeploymentItemAt 转换为列表项（扁平），latest = 变更记录里每个对象最近一次发布的时间（实体键 → 时间）

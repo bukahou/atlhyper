@@ -3,10 +3,10 @@ package serviceresolve
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/kube"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // K8s Service 背后的服务身份按 K8s 落点反查：服务的命名空间（shop）与 K8s 命名空间（shop-dev）不同时，

@@ -12,10 +12,10 @@ import (
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	slomodel "AtlHyper/model/slo"
 )
 
 // CommandRunner 经 Agent 执行只读指令并等结果（operations.CommandService 满足）

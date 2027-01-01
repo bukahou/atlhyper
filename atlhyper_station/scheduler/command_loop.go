@@ -11,7 +11,7 @@ import (
 	"k8s.io/client-go/util/retry"
 
 	"AtlHyper/atlhyper_station/gateway"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // defaultReportBackoff 回报重试：最多 4 次，间隔 0.5s → 1s → 2s

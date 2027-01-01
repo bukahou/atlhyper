@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // dev / prod 共用 ClickHouse：错误合并的每条查询都要带时间范围与 LIMIT，只看出错的 span

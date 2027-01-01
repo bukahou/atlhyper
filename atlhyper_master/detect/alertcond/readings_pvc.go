@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // pvcReadings 存储卷用量占容量的比例（容量不知道的不算）。挂在 Pod 上的读数落在那个 Pod（按名字排第一个；事件主体随之是它的工作负载，

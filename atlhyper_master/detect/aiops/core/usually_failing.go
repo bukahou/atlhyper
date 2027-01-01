@@ -5,8 +5,8 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/correlator"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // unlikeUsualFailures 服务的失败比例过了线、可是按它平时的失败比例碰巧也凑得出来的，不算异常

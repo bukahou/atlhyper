@@ -7,9 +7,9 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/kube"
 )
 
 // AtlHyper 自己的凭据谁都不给看：读 Secret 与 ConfigMap 内容的指令，下发之前按快照判一次，结果交出去之前再判一次。

@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/slo"
 )
 
 func TestConcentrator_IngestAndFlush(t *testing.T) {

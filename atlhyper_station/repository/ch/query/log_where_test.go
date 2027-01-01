@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/log"
 )
 
 // 起止时间写错时报错：不能变成「不加时间条件」的全表扫描

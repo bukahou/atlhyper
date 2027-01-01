@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 func TestMiddlewareCurves(t *testing.T) {

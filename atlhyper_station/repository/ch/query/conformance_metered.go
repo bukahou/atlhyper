@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // conformance_metered.go 应用自己的请求指标与收到的链路对一对，看是不是只送来了一部分（apm.MeteredRequests）。

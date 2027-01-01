@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_station/gateway"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/command"
 )
 
 // laneMaster 假的 Master：只读与会改集群的各一条队列，limit 是给的上限；old 时像旧版那样不认识分开取

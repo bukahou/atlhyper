@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"time"
 
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // maxProfileBytes 剖析文件的上限（gzip 的 protobuf；常见的几百 KB，超了说明目标异常，不往回传）

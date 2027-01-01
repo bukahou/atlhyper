@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 正常跑完的任务（Succeeded）不算「没就绪」：不进分母，集群健康也不因它们变差。失败的、排着的照算

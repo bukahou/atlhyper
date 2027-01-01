@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // memory_kill.go 容器内存撑满被终止：多半马上又起来了，事件到不了升级，也就没人知道，而它多半还会再来。

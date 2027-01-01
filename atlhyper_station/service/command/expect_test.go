@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 const uidA = "00000000-0000-0000-0000-00000000000a"

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // Service 后面的工作负载：一个 Pod 都没有时按 Deployment 的模板标签认；StatefulSet 靠选中的 Pod 认；

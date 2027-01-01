@@ -3,7 +3,7 @@
 package k8s
 
 import (
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 
 	corev1 "k8s.io/api/core/v1"
 )

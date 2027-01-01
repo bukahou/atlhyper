@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 type ctxKey struct{}

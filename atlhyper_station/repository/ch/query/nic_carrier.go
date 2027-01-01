@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 网卡断过几次：内核的载波变化计数（断开、连回各加 1，开机清零）在一段时间里的增量。

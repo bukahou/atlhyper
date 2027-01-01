@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 服务停没停：背后的工作负载要 0 个副本、或删掉了才算；要几个却一个 Pod 都没有的不算；这一类没采到时照上一次的

@@ -13,8 +13,8 @@ import (
 	"net/url"
 	"time"
 
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/command"
 )
 
 // defaultCommandTTL 指令从创建到被 Agent 取走的最长等待时间。

@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // probeRowLimit 每条查询的行数上限（dev / prod 共用 ClickHouse，查询一律带时间范围与 LIMIT）

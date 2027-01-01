@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 节点历史里与 1 小时内预聚合同一口径的三项：内存压力（PSI 内存 some）、主磁盘读 + 写、在用网卡收 + 发（不算 lo）。

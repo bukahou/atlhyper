@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 分法第 5 版：错误类型在 span 事件没有时取同一段日志记录里的。以前「异常类型为空」的那一种（拆之前那一种），

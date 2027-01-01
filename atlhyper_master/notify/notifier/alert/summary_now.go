@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // now 出了什么事、现在怎样。隔了一阵子才说的，写明里面的数是什么时候的

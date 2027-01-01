@@ -10,9 +10,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/severity"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // 已经说过的要好得多了才算好：剩多少、几天满就在线上来回时不反复说

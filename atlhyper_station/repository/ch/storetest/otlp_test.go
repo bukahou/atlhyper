@@ -16,8 +16,8 @@ import (
 	"AtlHyper/atlhyper_station/service/probe"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/common/selfresource"
-	"AtlHyper/model_v3/apm"
-	probemodel "AtlHyper/model_v3/probe"
+	"AtlHyper/model/apm"
+	probemodel "AtlHyper/model/probe"
 )
 
 type object = map[string]any

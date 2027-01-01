@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 档位

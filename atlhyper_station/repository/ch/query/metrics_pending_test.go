@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // oneSample 每个指标只有一次采样的一台节点：瞬时值查得到，要两次采样才算得出的（max(TimeUnix) > min(TimeUnix)）一行都没有。

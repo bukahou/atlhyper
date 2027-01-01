@@ -6,7 +6,7 @@ package serviceresolve
 import (
 	"sync"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // Resolver 一份快照上的认定规则。只读快照，不改它；零成本包一层，按值传

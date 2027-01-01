@@ -22,10 +22,10 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/probe"
 )
 
 // detectorParams 设置页「怎么判断」的参数，取自各检测自己的常量（不另写一份）

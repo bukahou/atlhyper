@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // slowStart Deployment shop/api 滚动更新中：两个旧副本还在接请求，新版本的 Pod 建出来 age 了、在跑但没就绪

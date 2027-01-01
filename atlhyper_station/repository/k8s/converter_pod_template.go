@@ -5,7 +5,7 @@ package k8s
 import (
 	"strings"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"

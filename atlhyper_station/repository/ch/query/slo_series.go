@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 // ingressSeriesTimeFilter 按一段绝对时间取（参数：起、止）

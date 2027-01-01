@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/machine"
 )
 
 // Result 一个服务的判定：检查项、收到了但不认识的名字（全部，未按权限裁剪）与汇总

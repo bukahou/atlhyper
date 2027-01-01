@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // 定时器触发的那一次怎样了

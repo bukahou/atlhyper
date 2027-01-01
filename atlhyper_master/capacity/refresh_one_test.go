@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
 )
 
 // 手动重算一项：只改写这一项（别的照旧），按最新的每天最大值；一分钟内同一集群的几次重算共用一次 Agent 查询

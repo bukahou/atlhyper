@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // trace_operation.go 一个接口的请求：次数与耗时分布、慢的与失败的那几个。只读这个服务的行（表按服务名排），

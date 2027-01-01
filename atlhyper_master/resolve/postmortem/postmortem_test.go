@@ -2,7 +2,7 @@ package postmortem
 
 import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 	"context"
 	"encoding/json"
 	"errors"

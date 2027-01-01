@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 var orderBase = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)

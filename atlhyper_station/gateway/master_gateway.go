@@ -2,8 +2,8 @@ package gateway
 
 import (
 	"AtlHyper/common/buildinfo"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/agentproto"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -16,9 +16,9 @@ import (
 	"time"
 
 	"AtlHyper/common"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/probe"
 )
 
 // masterGateway Master 通信实现

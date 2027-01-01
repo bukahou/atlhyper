@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/command"
+	"AtlHyper/model/machine"
 )
 
 const (

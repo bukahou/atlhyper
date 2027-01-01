@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 带着哪几种架构的就有哪几个校验和；一份都没有带时不说自己带着哪一版

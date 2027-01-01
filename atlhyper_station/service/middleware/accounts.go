@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/common/logger"
 	"AtlHyper/common/secretdir"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // AccountsAt 用户给的只读账号挂在哪，与 Station 自己是谁

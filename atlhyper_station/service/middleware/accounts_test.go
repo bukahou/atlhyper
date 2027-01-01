@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/middleware"
 )
 
 const fakePassword = "not-a-real-password"

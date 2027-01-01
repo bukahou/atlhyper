@@ -23,7 +23,7 @@ import (
 	"k8s.io/client-go/dynamic"
 
 	"AtlHyper/common/logger"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 新旧两个接口组：3.x 只剩前一个，2.x 的旧资源在后一个里

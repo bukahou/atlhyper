@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // rawPoint ClickHouse 原始时序数据点（用于 rate 计算）

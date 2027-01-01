@@ -3,7 +3,7 @@ package aiops
 import (
 	"strconv"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // IncidentVerdict 详情顶上那句结论：用哪个模板、填什么。判断都在这里，页面只按 Template / Suffix 取模板填空

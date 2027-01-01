@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // Gateway 列表项：监听、允许的域名与证书的名字（去重）、挂了几条路由、状态（正常 / 不正常 / 还没有状态）

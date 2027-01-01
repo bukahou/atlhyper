@@ -5,7 +5,7 @@ package model
 
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 调查的状态

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // collected 采得到的入口：页面上叫什么，它的 Pod 带什么标签（与采集器找它的是同一个），指标端口叫什么

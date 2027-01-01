@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // 最近几次带上回应头：记下了的（含回应里没有 Server 头的空串）HeadersKnown = true；

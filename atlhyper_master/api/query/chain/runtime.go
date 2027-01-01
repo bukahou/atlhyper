@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // RuntimeSeriesReader 一个服务在一段时间里的运行时曲线（各 Pod 合计）；runtimeview.Reader 满足

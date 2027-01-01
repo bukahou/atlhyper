@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // slowSnapElsewhere 同 slowSnap，但服务报的命名空间（shop）与它跑在的 K8s 命名空间（data）不同，环境 prod

@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/command"
+	"AtlHyper/model/probe"
 )
 
 // 用 https 还是 http 打开一个入口。

@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/command"
 )
 
 // 话题：入队时按来源分。每个集群每个话题两条队列：会改集群的一条，只读的一条（command.RunsInParallel）

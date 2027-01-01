@@ -15,7 +15,7 @@ import (
 	"k8s.io/client-go/rest"
 
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 var gatewayGVR = schema.GroupVersionResource{Group: "gateway.networking.k8s.io", Version: "v1", Resource: "gateways"}

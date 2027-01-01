@@ -23,7 +23,7 @@
 //	套一层 machine_cpu_* 之类的别名只会为一致性牺牲可读性。
 package query
 
-import "AtlHyper/model_v3/metrics"
+import "AtlHyper/model/metrics"
 
 // hardwareDependentMetrics 清单里只有特定硬件才提供的指标（值为说明）。
 //

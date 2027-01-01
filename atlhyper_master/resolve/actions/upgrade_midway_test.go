@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 上一个发布版的表结构（第 84 版起是后来的）

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 var testHidden = testtools.List{Namespaces: testtools.Namespaces{"example-testing"}, EventAPIPrefixes: testtools.EventAPIPrefixes{"testing.example.com/"}}

@@ -9,7 +9,7 @@ import (
 	k8srepo "AtlHyper/atlhyper_station/repository/k8s"
 	"AtlHyper/atlhyper_station/service"
 	commandsvc "AtlHyper/atlhyper_station/service/command"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"

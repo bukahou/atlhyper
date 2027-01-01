@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	"AtlHyper/model/slo"
 )
 
 // 故障链按事件自己的时间轴取的历史曲线（服务、入口、依赖一律经 Agent 按格取）。

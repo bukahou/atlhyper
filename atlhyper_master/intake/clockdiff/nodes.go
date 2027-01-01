@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // nodes.go 一台节点的时钟与别的机器差多少。

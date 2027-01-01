@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/scrub"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // MaxToolCallsPerRound 对话与深度分析每轮最多执行的工具调用数（提示词从这里渲染）

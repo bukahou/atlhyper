@@ -10,8 +10,8 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/risk"
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
 )
 
 // 活跃实体：有错误日志的服务与 APM 服务一样算作活跃实体（同一拼法）；旧版 Agent 没有按服务的计数时只有 logs/global

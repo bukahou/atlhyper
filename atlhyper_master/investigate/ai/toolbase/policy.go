@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // channelPolicy 一个通道的规则：上限、放不放行写效果、留不留、审计记什么、指令历史记什么来源

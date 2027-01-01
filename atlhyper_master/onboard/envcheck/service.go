@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
 )
 
 var log = logger.Module("EnvCheck")

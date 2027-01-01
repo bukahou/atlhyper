@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // healthSamples 一块固态盘（先说自己快坏了，最近一批又说好的）、一块接在 USB 上的、一块最近一批里已经没有的；

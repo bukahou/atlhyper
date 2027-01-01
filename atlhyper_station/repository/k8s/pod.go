@@ -7,8 +7,8 @@ import (
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // podRepository Pod 仓库实现

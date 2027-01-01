@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // NodeCordonRequest Node 封锁/解封请求

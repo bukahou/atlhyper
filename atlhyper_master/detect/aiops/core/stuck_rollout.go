@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/stuckrollout"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 发布卡住的风险分：旧版本还在接请求时封在「中」；一个能接请求的都没有时到「高」

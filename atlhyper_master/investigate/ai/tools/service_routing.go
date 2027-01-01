@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/testtools"
 )
 
 // routedBackend 域名转给的一个 K8s Service 与它对应的工作负载、链路里的服务（命名空间、名字、环境：查 query_service 用这三项）

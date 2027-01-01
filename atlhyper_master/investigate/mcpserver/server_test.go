@@ -19,7 +19,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/agent"
+	"AtlHyper/model/agent"
 )
 
 // 测试用占位令牌（⛔ 不是真实令牌）

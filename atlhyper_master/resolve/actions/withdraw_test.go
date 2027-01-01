@@ -12,7 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func lastStep(p *model.ActionPlan) model.PlanStep { return p.Steps[len(p.Steps)-1] }

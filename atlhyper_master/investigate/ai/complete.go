@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/llm"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // CompleteRequest 看着给好的材料写一份结果，不给查东西的工具

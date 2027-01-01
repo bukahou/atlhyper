@@ -15,8 +15,8 @@ import (
 	logs "go.opentelemetry.io/proto/otlp/logs/v1"
 	"google.golang.org/protobuf/proto"
 
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/machine"
 )
 
 // collector 假的采集器：按请求体里写的状态码回，记下收到的

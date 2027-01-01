@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 下一次：没写时区按 UTC；写了按它；简写与 CRON_TZ 前缀都认；暂停、读不懂为 nil

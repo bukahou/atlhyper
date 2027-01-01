@@ -8,8 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // ProbeSeriesReader 一个域名从外面探测的分桶结果（[from, to)、每格 bucket）；probes.Service 满足

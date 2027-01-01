@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 有几个容器的 Pod 各记各的内存；只有一个容器的不重复带（就是 Pod 的用量）；metrics 里没有的那个留空

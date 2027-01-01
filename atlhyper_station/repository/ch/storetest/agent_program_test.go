@@ -24,7 +24,7 @@ import (
 	"go.opentelemetry.io/collector/pdata/pmetric/pmetricotlp"
 
 	"AtlHyper/common/collectorconfig"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // officialNodeExporter 以前每台节点上装的那一个：库里已有的数据是它的样子，自己读出来的要和它一样。⛔ 不跟着升

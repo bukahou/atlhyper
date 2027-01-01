@@ -4,7 +4,7 @@ import (
 	"runtime"
 
 	"AtlHyper/atlhyper_agent/nodemetrics/mac"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // system 这台是什么系统，收得了哪几样

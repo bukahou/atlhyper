@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // dockerGate 问 Docker 都从这里过：自己开一个套接字转过去，采集器连的是它。

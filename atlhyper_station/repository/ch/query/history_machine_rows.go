@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/history"
+	"AtlHyper/model/metrics"
 )
 
 // machineRows 一台机器一小时里查到的各行，按项分好

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // 入口一类事件的服务恢复：最近一次没打开之后第一次打得开的那次（新 → 旧）；最近一次就没打开、都打得开、没有结果时为零

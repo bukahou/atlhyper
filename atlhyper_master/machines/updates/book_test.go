@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/machines/updates/updatestest"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 var errDisk = errors.New("写不了")

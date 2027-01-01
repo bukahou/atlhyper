@@ -3,7 +3,7 @@
 package enricher
 
 import (
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 	"fmt"
 	"math"
 	"strings"
@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 条目上限常量 — 防止超长 Prompt

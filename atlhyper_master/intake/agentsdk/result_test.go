@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // fakeCmdRepo 只实现 persistResult 用到的两个方法，其余方法未实现（调用即 panic）。

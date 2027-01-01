@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/services/genai"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 「AI 应用」页（数来自链路里按大模型约定记的段；组装在 genai 模块）

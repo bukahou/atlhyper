@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/service"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 
 	"context"
 

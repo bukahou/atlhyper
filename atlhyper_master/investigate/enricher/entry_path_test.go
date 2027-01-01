@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/services/entrypath"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // fakeEntryPaths 记下被问到的事件主体与域名，按给定的声明返回一条路径

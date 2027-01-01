@@ -4,8 +4,8 @@ import (
 	"net/http"
 
 	"AtlHyper/atlhyper_master/api/gateway/handler"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 // logSources 两种来源各有几条；说不出来时为 null（正按另一种筛着）

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 var nicT0 = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)

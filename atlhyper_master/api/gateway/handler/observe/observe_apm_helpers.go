@@ -2,7 +2,7 @@
 // APM 时序辅助函数（从 observe_timeline.go 拆分）
 package observe
 
-import "AtlHyper/model_v3/apm"
+import "AtlHyper/model/apm"
 
 // sliceContains 检查字符串切片是否包含目标值
 func sliceContains(ss []string, target string) bool {

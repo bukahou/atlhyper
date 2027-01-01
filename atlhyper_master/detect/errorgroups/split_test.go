@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // 分法第 5 版：只把异常记在日志里的服务，以前异常类型为空的那一种按日志里的异常类型分成几种

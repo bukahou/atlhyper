@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // maxHostLength DNS 名字的上限

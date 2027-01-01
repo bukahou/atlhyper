@@ -11,7 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 var (

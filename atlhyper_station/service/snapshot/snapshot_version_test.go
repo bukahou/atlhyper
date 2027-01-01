@@ -3,7 +3,7 @@ package snapshot
 import (
 	"testing"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 同一进程：标识不变、序号从 1 起逐份加 1；另起一个进程（新的编号器）标识不同、序号重新从 1 起

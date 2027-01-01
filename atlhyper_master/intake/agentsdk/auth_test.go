@@ -1,7 +1,7 @@
 package agentsdk
 
 import (
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -15,8 +15,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/clustertoken"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // fakeDirectory 内存里的集群注册表：令牌哈希 -> 集群

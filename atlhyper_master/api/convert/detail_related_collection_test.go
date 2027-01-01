@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // 详情里一节关联资源（工作负载的 Pod、CronJob 的运行记录、Service 后面的 Pod、「谁在用」）这一轮采没采到：

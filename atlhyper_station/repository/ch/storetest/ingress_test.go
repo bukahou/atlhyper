@@ -16,8 +16,8 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // traffic 假的入口的一条计数器：一组标签、来了多少请求、每个多久（秒）

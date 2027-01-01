@@ -4,9 +4,9 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/metrics"
 )
 
 // 节点的读数从哪来：装了遥测时是采集器抓的 node-exporter；没有装时按 K8s 的节点与 metrics-server 拼出 CPU、内存用量，

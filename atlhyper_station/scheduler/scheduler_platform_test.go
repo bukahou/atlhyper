@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // slowPlatformCheck 一轮要 takes；第 readyAt 轮起才查得成

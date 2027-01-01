@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // Fingerprint 同一种错误的指纹：服务、错误类型、出错的操作三项，出错的是调用别人的那一段时再加上调的是谁，

@@ -12,7 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/api/query"
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // fixedSnapshot 快照固定为 snap

@@ -3,7 +3,7 @@ package query
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // serviceRiskIndex 按服务取 AIOps 风险。引擎里一个服务只有一个实体：K8s Service 名与链路服务名不同时，

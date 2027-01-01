@@ -6,7 +6,7 @@ import (
 	"context"
 	"sync"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // queryOptionalLists 与必有的几路一起并行查（wg 由调用方等），结果写进 snapshot（经 mu）

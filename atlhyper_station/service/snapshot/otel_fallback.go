@@ -2,7 +2,7 @@
 // OTel 快照的逐信号回退
 package snapshot
 
-import "AtlHyper/model_v3/cluster"
+import "AtlHyper/model/cluster"
 
 // 概览列表里主控不按它们判断的几路：没查到时照样沿用上一份，只是不标进 StaleSignals（那里的几路见 trackedOTelSignals）
 const (

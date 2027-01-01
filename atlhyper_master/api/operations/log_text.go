@@ -6,8 +6,8 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 // 日志正文的守门：容器日志的正文与直接看 Pod 日志同一项权限，要哪一类日志由各入口按权限写进查询（model.LogKindFor）。

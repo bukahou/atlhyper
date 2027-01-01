@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // ──────────────────────────────────────────────────────────────

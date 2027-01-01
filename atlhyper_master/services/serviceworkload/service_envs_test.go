@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 记下见过的服务环境：服务闲下来照样给；同一个落点只留最近一次的环境；7 天没见过的忘掉；每分钟曲线只补没有落点记录的服务

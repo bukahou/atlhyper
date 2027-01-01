@@ -9,7 +9,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 var here = Here{Master: "https://atlhyper.example.com", Token: "atlm_x$y", Runs: "/runs/*", NamedFiles: "/var/lib/atlhyper-machine/named", Journal: true, DockerRoot: "/var/lib/docker", DockerSocket: DockerSocket, AppsHTTP: 14318, AppsGRPC: 14317, Bridge: "172.17.0.1"}

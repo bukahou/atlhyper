@@ -1,6 +1,6 @@
 package query
 
-import "AtlHyper/model_v3/apm"
+import "AtlHyper/model/apm"
 
 // span_weight.go 应用只送一部分链路时，每秒次数、给人看的个数按采样的比例乘回去；错误率、耗时不用乘。
 //

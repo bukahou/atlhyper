@@ -18,8 +18,8 @@ import (
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger/loggertest"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 type fakeCommands struct {

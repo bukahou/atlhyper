@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository/ch"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 // 每档窗口带上查询交回的样本情况（有样本、请求数没增加的后端），主控据此分「零流量」与「没采到」

@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/machine"
 )
 
 // GetTraceDetail 查询 Trace 详情（所有 Span）

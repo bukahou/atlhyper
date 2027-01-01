@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // SiteHistoryRepository 全站入口最近一段的每分钟曲线

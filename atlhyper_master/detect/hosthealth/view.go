@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // View 一台机器的，给页面照着画；outside 是不在 K8s 里的机器。b 为 nil 时没有以前的可比

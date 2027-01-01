@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // mostlyShare 一个服务的时间有这么大一部分花在同一处才说「主要是」

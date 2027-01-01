@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // handleQueryProbes 处理外部探测查询指令：只按本 Agent 的集群取（页面按集群看）

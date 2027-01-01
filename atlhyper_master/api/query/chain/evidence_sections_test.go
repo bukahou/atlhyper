@@ -8,10 +8,10 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/apm"
-	logmodel "AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/probe"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/probe"
+	"AtlHyper/model/slo"
 )
 
 func secCodes(sec model.EvidenceSection) []string {

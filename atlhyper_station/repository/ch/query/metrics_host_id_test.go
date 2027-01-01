@@ -13,7 +13,7 @@ import (
 
 	agentmodel "AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 
 	_ "modernc.org/sqlite"
 )

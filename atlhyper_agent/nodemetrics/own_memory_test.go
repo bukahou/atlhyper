@@ -9,7 +9,7 @@ import (
 	"go.opentelemetry.io/collector/pdata/pmetric"
 
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // readOnce 照一种读法读一次，读到的是 text

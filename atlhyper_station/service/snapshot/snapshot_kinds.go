@@ -6,7 +6,7 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_station/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // kindCollectors 20 类 K8s 资源的采集器，结果写入 snapshot

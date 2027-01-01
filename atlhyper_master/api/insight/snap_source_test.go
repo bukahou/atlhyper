@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // snapSource 固定的快照与进行中的事件；按 expected 筛

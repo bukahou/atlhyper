@@ -5,9 +5,9 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // 同一个（命名空间，服务名）两个环境，落在两个 K8s 命名空间（各一个同名 Deployment，dev 的有 2 个 Pod、prod 的 1 个）

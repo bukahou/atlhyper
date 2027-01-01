@@ -3,10 +3,10 @@ package serviceresolve
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/kube"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // twoEnvSnapshot 同名服务 shop/checkout 在两个环境：dev 跑在 K8s 命名空间 shop-dev、prod 跑在 shop-prod，

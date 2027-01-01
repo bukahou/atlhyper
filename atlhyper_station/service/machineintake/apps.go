@@ -5,8 +5,8 @@ import (
 
 	"AtlHyper/atlhyper_station/service/machineintake/appshape"
 	"AtlHyper/atlhyper_station/service/machineintake/quota"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/machine"
 )
 
 // appKind 应用的一种数据：怎么整理、在采集器那边是哪条路径、每分钟最多收多少

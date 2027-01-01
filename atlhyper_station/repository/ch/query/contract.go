@@ -27,11 +27,11 @@ import (
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // enumContract 描述一张表的一列及其预期取值。

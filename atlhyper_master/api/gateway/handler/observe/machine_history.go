@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	"AtlHyper/model/machine"
 )
 
 // MachineHistory GET /api/v2/machines/{id}/history：一台不在 K8s 里的机器的指标历史，与节点的同一个样子。

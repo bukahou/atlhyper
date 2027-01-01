@@ -23,7 +23,7 @@ import (
 
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 const (

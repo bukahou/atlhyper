@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 错误页的时间范围：默认最近 1 小时，最多 7 天（ClickHouse 只留 7 天）；since 的终点对齐到 30 秒，

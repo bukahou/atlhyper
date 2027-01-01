@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // Intake 机器来的那一侧用（网关的 /ingest/）

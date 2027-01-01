@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	"AtlHyper/model/slo"
 )
 
 // HistoryHoursRepository 各台机器、各后端按整点小时的统计：主控存成更长的历史。background 为真时没有人在等

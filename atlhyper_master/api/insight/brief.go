@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // BriefSource 总览简报的数据（service.Query 满足）：除了调查结论，都是总览同样权限能看到的

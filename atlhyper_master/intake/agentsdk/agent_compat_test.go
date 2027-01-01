@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/gateway"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/command"
 )
 
 // 升级时两边会错开几分钟：回报结果这一条，新旧四种组合都要能用。协议版本没有变，区别只在状态码：

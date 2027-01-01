@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // Derive 整个集群从对象关系推出来的那一段：每个被路由挂上的 Gateway（挂了哪些路由、哪些域名、背后的工作负载），

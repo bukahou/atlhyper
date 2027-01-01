@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/common/logger"
-	agentmodel "AtlHyper/model_v3/agent"
+	agentmodel "AtlHyper/model/agent"
 )
 
 // captureLogs 把全局日志换成 JSON 写进缓冲，测试结束换回默认

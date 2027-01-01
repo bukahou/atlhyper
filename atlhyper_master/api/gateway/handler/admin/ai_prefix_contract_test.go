@@ -12,7 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 type aiWriteSvc struct {

@@ -13,7 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // noAnswer 指令照常下发，等结果的一方等不到（Agent 取走之后断开）；onWait 在等的时候做的事

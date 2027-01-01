@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // fakeProbes 探测页同一份数据：最近几次、按格的次数与失败数、认不认得这个域名

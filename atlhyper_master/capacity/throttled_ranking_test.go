@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/metrics"
 )
 
 // 全集群的排名：按占比从高到低，几个 Pod 合成一条写最厉害的那个；没被限过的、认不出是哪个工作负载的不算；太多时只留前面的、照写一共几个

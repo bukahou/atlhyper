@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/slo"
 )
 
 // listsRepo 概览的每一路这一轮怎样：有、查到了但一行都没有、没查到

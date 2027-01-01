@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/code/codelocate/imagemeta"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 const (

@@ -14,7 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/nodemetrics/programs"
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 const programScope = "AtlHyper/atlhyper_agent/nodemetrics/programs"

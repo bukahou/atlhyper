@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/risk"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 统计判断的 σ 与「平时的范围」同一个下限（aiops.UsualSigma）：基线从没波动过时，

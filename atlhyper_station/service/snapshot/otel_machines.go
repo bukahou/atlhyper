@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // queryMachines 不在 K8s 里的机器：指标、脚本、容器各查各的，一路没查到不影响别的

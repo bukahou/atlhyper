@@ -3,10 +3,10 @@ package serviceresolve
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/kube"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // K8s Service 反查链路服务按工作负载对上时比完整的对象身份（落点的 K8s 命名空间 / 类型 / 名字）：

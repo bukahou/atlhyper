@@ -1,6 +1,6 @@
 package model
 
-import logmodel "AtlHyper/model_v3/log"
+import logmodel "AtlHyper/model/log"
 
 // LogServiceFacet 日志页左侧服务分布的一行：一个（服务，环境）这段时间、这组筛选下的条数
 type LogServiceFacet struct {

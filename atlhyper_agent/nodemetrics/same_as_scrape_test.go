@@ -28,8 +28,8 @@ import (
 	"AtlHyper/atlhyper_agent/nodemetrics/readset"
 	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 var thisMachine = Paths{Proc: "/proc", Sys: "/sys", Root: "/"}

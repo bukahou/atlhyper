@@ -7,7 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/api/convert"
 	"AtlHyper/atlhyper_master/api/gateway/handler"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 type snapshotReader interface {

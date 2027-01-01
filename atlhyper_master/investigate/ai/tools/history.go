@@ -10,9 +10,9 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
 )
 
 // history.go 7 天以前的：主控存着的按小时、按天的统计（页面 90 天、1 年看的同一份），合成几十行再给模型

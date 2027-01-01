@@ -18,7 +18,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"AtlHyper/atlhyper_station/service/machineintake/otlpbody"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 var now = time.Date(2027, 1, 2, 3, 4, 30, 0, time.UTC)

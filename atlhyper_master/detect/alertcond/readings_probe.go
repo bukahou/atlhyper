@@ -5,8 +5,8 @@ package alertcond
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // probeReadings 从外面探测：这个域名有探测结果时的连续失败次数、证书剩余天数（证书没读到时没有）。

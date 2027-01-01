@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // flushClient 磁盘的三条查询：分区一块、整盘读写一组、刷写用备好的行；flush 为空 = 查询失败

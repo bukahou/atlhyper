@@ -6,7 +6,7 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // ConformanceRechecker 接入体检现查一个服务名（snapshot.ConformanceChecker 满足）

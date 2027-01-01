@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // StatefulSet、DaemonSet 的重启弹窗：现在几个、几个就绪（没就绪的提醒），会替换几个 Pod；归 Argo 管时说明重启不会被改回

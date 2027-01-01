@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // rememberedPlan 主控上一次说的收什么，记在盘上：机器重启时连不上主控，照样收、照样存着

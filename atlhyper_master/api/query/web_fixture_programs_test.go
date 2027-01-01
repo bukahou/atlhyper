@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // fixturePrograms 谁在用：一台外面的机器（备份脚本从 24 分钟前开始吃 CPU、写盘），一个节点（Pod 合成一行）

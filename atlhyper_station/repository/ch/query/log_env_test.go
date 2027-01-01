@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/log"
 )
 
 // 日志按环境筛：给了环境时加一个条件（与链路同一个取法），给空串 = 只要没报环境的；不给时与以前逐字相同

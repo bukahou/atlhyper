@@ -9,7 +9,7 @@ import (
 	"time"
 
 	mq "AtlHyper/atlhyper_master/intake/mq/contract"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 几条长轮询同时等：一条指令只给一个，来几条就有几条被取走（不会有排着却没人醒来取的）

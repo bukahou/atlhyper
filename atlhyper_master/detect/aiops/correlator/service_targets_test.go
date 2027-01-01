@@ -5,9 +5,9 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // targetsSnap K8s 命名空间 shop 里一个工作负载 gateway（一个 Pod，K8s Service gateway 选中它）；链路里主名 shop/gateway@dev 与 rows

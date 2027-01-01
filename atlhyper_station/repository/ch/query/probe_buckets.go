@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 func buildProbeBucketCountQuery(where string, bucketSec int64) string {

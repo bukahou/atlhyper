@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 刷写的两项是累计值：平均 = 耗时的增量 ÷ 次数的增量。不是哪里都有（optionalMetrics），没有时不带这个数，主控改看写入平均。

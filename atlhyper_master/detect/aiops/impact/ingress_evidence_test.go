@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 收到的快照里入口那一项怎么写，算不算看过入口：没有请求是看过；没带的（一直省掉空列表的旧版 Station、没查到、没有入口的指标）是不知道

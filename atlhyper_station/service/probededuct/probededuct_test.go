@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 func TestSubtractProbeResponses(t *testing.T) {

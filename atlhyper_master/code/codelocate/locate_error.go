@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/codeframe"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 帧映射的范围：只看最上面 framesConsidered 帧；目录树被截断时一次最多试读 maxProbeReads 次；

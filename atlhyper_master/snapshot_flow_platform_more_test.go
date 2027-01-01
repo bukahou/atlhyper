@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // 一个 DNS 的 Pod 不答：在 DNS 的工作负载上开一起「中」，不升级、不通知；全不答：「严重」，不因为 K8s 说副本够数就封住

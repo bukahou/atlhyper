@@ -2,7 +2,7 @@ package core
 
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // repeatedServiceKeys 这一轮服务统计不是新证据的服务实体（aiops.ServiceStatsNotNew：同一批请求，或这一路是沿用的）

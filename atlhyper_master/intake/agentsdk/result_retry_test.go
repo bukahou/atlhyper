@@ -14,7 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/mq/memory"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // flakyCmdRepo RecordResult 前 failUpdates 次失败；只有成功的才写进 row

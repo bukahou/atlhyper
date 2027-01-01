@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/datagap/loggap"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
 )
 
 // 没有装遥测（Agent 说没接存储）：四个信号都是 not_installed，K8s 一项照常。

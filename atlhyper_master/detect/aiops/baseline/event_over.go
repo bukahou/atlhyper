@@ -3,7 +3,7 @@ package baseline
 import (
 	"slices"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // podEventOver 这条 critical 事件说的那件事过去了没有。K8s 的事件只记发生过，不记什么时候好的，好没好看 Pod 现在的样子：

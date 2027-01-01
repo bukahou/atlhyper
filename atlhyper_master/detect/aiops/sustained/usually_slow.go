@@ -3,7 +3,7 @@ package sustained
 import (
 	"time"
 
-	logmodel "AtlHyper/model_v3/log"
+	logmodel "AtlHyper/model/log"
 )
 
 // usually_slow.go 服务 P99 五秒、集群错误日志五百条这两条线：出报表、等模型回话的服务平时就慢，话多的集群平时就有几百条错误日志

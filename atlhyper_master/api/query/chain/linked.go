@@ -9,9 +9,9 @@ import (
 	"AtlHyper/atlhyper_master/services/callgraph"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // WithLinked 拓扑归并带出来的行（须在其余各步之后、MarkEmpty 之前调用）：

@@ -3,9 +3,9 @@ package snapshot
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
 )
 
 // 一路没查到不得抹掉别的几路：没查到的换成上一份的，查到了的留着这一轮的（空的也是）；没有上一份时不凭空造

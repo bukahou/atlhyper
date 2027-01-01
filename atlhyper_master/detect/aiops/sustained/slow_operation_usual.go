@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // slow_operation_usual.go 一个接口平时的样子：取哪几个小时、怎么比与整个服务相同（usual.go）。读过的小时按接口留着，

@@ -3,7 +3,7 @@ package concentrator
 import (
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // KeptMinutes 各种时序留多少分钟（补的时候要这么多）

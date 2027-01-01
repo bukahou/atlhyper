@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/slo"
-	"AtlHyper/model_v3/history"
+	"AtlHyper/model/history"
 )
 
 // entryMerges 各集群合好的那一份；一个集群同时只合一遍

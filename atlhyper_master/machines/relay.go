@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // 转交数据的上限。攒在内存里的只是「正在等 Station 取走、存下」的，机器那边都还留着，满了让它晚点再送

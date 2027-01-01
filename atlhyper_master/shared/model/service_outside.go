@@ -1,9 +1,9 @@
 package model
 
 import (
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
 )
 
 // ServiceOutside 一个服务跑在外面的哪几台机器上

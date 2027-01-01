@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // fakePassword 带着各家的写法里有特别意思的几个字符

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"sort"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // sidecar（cluster.PodTemplate.Sidecars）换镜像、改资源、改别的、加减一个，也是一次发布；详情里写明改到的是哪几个，

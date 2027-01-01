@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // 主控判出来的状态。其余的状态代号就是 Station 报的（model_v3/middleware 的 State*）

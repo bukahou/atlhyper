@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 // 入口请求数在探测次数上下时扣的结果连续：扣减量 = 两者里较小的那个，扣到 0 为止。

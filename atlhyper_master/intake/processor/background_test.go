@@ -12,8 +12,8 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // slowRig 回调能卡住的 Processor：每次回调先报 entered，等 release 放一次

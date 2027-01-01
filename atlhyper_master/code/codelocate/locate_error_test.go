@@ -15,7 +15,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 var (

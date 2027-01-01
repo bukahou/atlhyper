@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/machines/items"
 	"AtlHyper/atlhyper_master/machines/items/itemstest"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // bench 一台机器：时间由测试拨

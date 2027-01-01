@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 func namesOf(list []metrics.NodeMetrics) []string {

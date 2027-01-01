@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 // histogramOf 柱图、各级别条数，与同一段时间、同样筛选条件下按服务、命名空间、环境的条数

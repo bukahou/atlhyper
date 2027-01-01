@@ -17,7 +17,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/modeltime"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 var log = logger.Module("AI-Chat")

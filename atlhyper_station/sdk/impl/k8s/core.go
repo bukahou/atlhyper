@@ -20,7 +20,7 @@ import (
 	"io"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"

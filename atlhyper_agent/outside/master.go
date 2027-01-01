@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/common/buildinfo"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 const (

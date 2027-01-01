@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // 一次没打开的是谁回的：网关自己回的 404（媒体类型与正常时不同、带网关的 Server 头）⇒ different；

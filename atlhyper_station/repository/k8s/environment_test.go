@@ -9,7 +9,7 @@ import (
 
 	"k8s.io/client-go/rest"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func environmentFrom(t *testing.T, answers map[string]string) cluster.Environment {

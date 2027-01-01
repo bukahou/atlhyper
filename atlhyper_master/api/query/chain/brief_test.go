@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // errorPoints 每分钟 60 个请求：开始前 8 分钟都成功，t0 起 20 分钟里每分钟 12 个失败，之后又都成功

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // QueryHistory 更长的历史：主控自己存着的，按小时留 90 天、按天留 1 年（天数见 history.KeepHours、history.KeepDays）。

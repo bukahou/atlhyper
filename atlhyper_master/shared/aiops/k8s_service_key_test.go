@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // K8s Service 的实体并到链路实体：服务的命名空间与 K8s 命名空间不同时按反查到的（命名空间，服务名，环境）；

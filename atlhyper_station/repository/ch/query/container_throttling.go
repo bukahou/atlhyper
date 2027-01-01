@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // throttlingLimit 结果最多几行（Pod × 容器），与容量的实际用量同一个上限

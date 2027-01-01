@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/kube"
 )
 
 // ownWorkloadSnapshot 主控、Station、每台节点上的 Agent 都在 ops 命名空间里，旁边有别的应用；ops-two 里是另一套，变量整份引入

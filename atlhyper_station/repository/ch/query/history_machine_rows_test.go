@@ -3,8 +3,8 @@ package query
 import (
 	"testing"
 
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/history"
+	"AtlHyper/model/metrics"
 )
 
 func band(lo, avg, hi float64) history.Band { return history.Band{Lo: lo, Avg: avg, Hi: hi, N: 60} }

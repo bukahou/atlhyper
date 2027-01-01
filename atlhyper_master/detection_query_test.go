@@ -7,12 +7,12 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	logmodel "AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/metrics"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/metrics"
+	slomodel "AtlHyper/model/slo"
 )
 
 func (c *sceneCron) addTo(snap *cluster.ClusterSnapshot, now time.Time) {

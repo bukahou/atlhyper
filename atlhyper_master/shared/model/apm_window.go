@@ -3,8 +3,8 @@
 package model
 
 import (
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // APMWindow 按顶栏时间窗查到的链路统计；为 nil 的项沿用快照（最近 15 分钟）

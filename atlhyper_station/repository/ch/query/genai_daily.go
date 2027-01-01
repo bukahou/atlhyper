@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // maxGenAIDailyRows 每天每个用途一行，7 天 × 几十个用途足够

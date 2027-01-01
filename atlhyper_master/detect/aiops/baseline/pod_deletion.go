@@ -2,7 +2,7 @@ package baseline
 
 import (
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // notReadyMetrics 「没就绪 / 不在运行」这一类的指标：Pod 正在被删除时它们的原因就是删除

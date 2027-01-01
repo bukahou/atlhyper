@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/mq"
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // Station 平时一直有几条长轮询在等下一条指令（一次最长一分钟）：停止时让它们当场空手回去，不等满上限

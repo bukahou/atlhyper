@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/agentproto"
 )
 
 // ClusterRegistryItem 把一个集群的登记信息、在线状态与认证状态拼成集群管理页的一行。

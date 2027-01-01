@@ -4,8 +4,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // withAPMWindow 用按时间窗查到的链路统计覆盖快照里的那份（见 model.APMWindow.Apply）

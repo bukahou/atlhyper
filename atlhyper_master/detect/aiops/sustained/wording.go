@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 var reasonOfKind = [kindCount]string{aiops.ReasonAboveUsual, aiops.ReasonAboveUsual, aiops.ReasonFewRequests, aiops.ReasonAboveUsual}

@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/log"
 )
 
 // 同名服务两个环境：日志带了环境时错误数各落在各自环境的服务实体上（以前两行都认不准环境、落在不带环境的键上）；

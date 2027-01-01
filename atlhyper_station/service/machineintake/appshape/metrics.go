@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_station/service/machineintake/otlpbody"
 	"AtlHyper/atlhyper_station/service/machineintake/quota"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // maxBuckets 一个直方图最多几个桶

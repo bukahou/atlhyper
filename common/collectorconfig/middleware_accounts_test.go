@@ -11,7 +11,7 @@ import (
 
 	"go.opentelemetry.io/collector/confmap"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // oddPasswords 用户已经有的密码什么样都可能

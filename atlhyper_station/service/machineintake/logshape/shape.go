@@ -17,7 +17,7 @@ import (
 
 	"AtlHyper/atlhyper_station/service/machineintake/otlpbody"
 	"AtlHyper/atlhyper_station/service/machineintake/quota"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 const (

@@ -8,9 +8,9 @@ import (
 
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // NodePrograms GET /api/v2/node-metrics/{name}/programs：一个节点上谁在用

@@ -3,7 +3,7 @@ package scheduler
 import (
 	"testing"
 
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 func TestCommandTarget(t *testing.T) {

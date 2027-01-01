@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/common/agentrelease"
 	"AtlHyper/common/buildinfo"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 //go:embed install.sh

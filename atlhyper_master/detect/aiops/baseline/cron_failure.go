@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 定时任务的失败要等它下一次成功才算过去：每晚的备份失败了，没人补跑的话，到第二晚之前就是没有备份。

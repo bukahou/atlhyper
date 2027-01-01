@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/detect/aiops/stuckrollout"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // attachServing 给工作负载主体挂上这一轮真采到的副本数；这一类沿用上一轮或没采到、快照里没有这个对象的不挂（不封顶）

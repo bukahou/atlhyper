@@ -3,8 +3,8 @@ package callgraph
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 新版 Agent：调用方带环境与 K8s 命名空间。短主机名在调用方的 K8s 命名空间里认，被调方按 K8s 落点反查服务身份；

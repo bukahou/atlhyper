@@ -12,7 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // next 接下来备哪几个相连的小时：从最近的往前。上次核对之后又定下来的小时也算要备的

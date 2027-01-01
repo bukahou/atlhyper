@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // renamedDetailSnap renamedSnap 加上 gateway-dev 的接口统计：K8s Service 叫 gateway，链路里叫 gateway-dev

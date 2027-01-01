@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/k8sevents"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // recordK8sEvents 本轮成员的 K8s 事件。K8s 事件这一类这一轮不是采到的（沿用上一轮、没采到、Agent 停推）时整轮不记

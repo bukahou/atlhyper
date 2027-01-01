@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // 库里按旧分法记下的一种错误（分法版本低于现在的）：分法变了以后没再出现时，条件读不到（不是 0），名目与详情都标出来；

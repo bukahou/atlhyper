@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 第 88 版：交给 Agent 之前先记执行中，等待中从此只表示没被取走。第 87 版留在等待中的分不清交没交出去，按已取走算；

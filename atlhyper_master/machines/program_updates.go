@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/machines/updates"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 从网页更新机器上的程序：上面的与主控带着的谁新谁旧、能不能从网页换。先后与进度在 updates 包里

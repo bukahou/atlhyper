@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 func profilePod(ports ...cluster.ContainerPort) *mock.PodRepository {

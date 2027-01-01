@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 对象不存在：client-go 的 NotFound 与动态查询的 HTTP 404 都归「查不到对象」，按类型判（⛔ 不看文字）

@@ -3,7 +3,7 @@ package errorgroups
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 「都出在哪」：一个维度只有一个取值、且这段时间出错的请求全在它上面时不列比例（永远是 100%），写成一句；两个以上取值才列

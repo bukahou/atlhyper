@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_station/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // =============================================================================

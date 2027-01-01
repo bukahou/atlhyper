@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // query_probes 读外部探测（从集群外面访问对外域名）的结果，与探测页同一份（probes.Service）：最近几次、按格的次数与失败数。

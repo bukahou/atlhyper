@@ -8,8 +8,8 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/statemachine"
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // evidenceKinds 状态机判断要看的 K8s 几类（采集器类别名）：Pod 的异常与归属、事件、Job 与定时任务、节点，判对象在不在用的 Service、Ingress

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/log"
 )
 
 // feedServices 从 start 起每 30 秒喂一份快照，持续 d：集群日志一直在推进；每个服务按 every 打一条日志（stopAt 之后不再打）

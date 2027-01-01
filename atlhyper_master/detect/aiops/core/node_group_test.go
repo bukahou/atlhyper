@@ -10,8 +10,8 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/nodedown"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // 一台节点重启时的形状（按一次真实的重启：节点 18 个 Deployment、7 个 DaemonSet、3 个 StatefulSet 的 Pod 与 1 个静态 Pod 各开一起，

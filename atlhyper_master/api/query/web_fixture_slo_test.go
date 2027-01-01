@@ -12,9 +12,9 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
 	"AtlHyper/atlhyper_master/shared/slo"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/probe"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/probe"
+	slomodel "AtlHyper/model/slo"
 )
 
 // fixtureEntry SLO 页假数据里的一个网址：背后的服务、最近 7 天与 3 天各多少请求、错了几次、P95

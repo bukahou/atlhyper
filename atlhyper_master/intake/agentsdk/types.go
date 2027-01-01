@@ -3,7 +3,7 @@
 package agentsdk
 
 import (
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // HeartbeatResponse 心跳响应

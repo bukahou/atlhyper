@@ -12,7 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func TestHostsInRule(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
 	"strings"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/slo"
 )
 
 // EntityRef 指向某个集群里的某个实体。

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // change 随时刻变的一项（失败比例、慢几倍、请求是平时的几倍）；nil = 照平时

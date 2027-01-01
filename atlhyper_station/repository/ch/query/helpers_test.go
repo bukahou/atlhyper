@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 // 服务命名空间只有一种取法：主控按「命名空间 + 服务名」拼服务实体键，按服务分组的查询各取各的，

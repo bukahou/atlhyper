@@ -16,7 +16,7 @@ import (
 
 	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/embeddedcollector"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // podToken 配置里写着的令牌在哪，这台机器上没有

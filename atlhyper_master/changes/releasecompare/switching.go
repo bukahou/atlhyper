@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // switching.go 换版那几分钟：旧的停下来时断掉几个请求、新的刚起来缓存还空着，慢一下、错几个是换版本身带的，换完就没有了。

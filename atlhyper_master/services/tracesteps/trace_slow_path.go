@@ -3,7 +3,7 @@ package tracesteps
 import (
 	"math"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // SlowPath 一条请求里最费时的一条路：从入口到自己花时间最多的那一段（或连着重复的那一组），别的只给个数与时长

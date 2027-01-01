@@ -3,7 +3,7 @@ package command
 import (
 	"context"
 
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // handleCheckConformance 接入体检现查一个服务名，交回这次的结果

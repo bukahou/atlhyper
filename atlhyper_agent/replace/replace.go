@@ -17,7 +17,7 @@ import (
 	"AtlHyper/common/agentrelease"
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 var log = logger.Module("Replace")

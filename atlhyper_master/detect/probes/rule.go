@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // outcome 一次探测算什么

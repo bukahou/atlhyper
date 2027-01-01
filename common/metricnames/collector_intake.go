@@ -5,7 +5,7 @@
 
 package metricnames
 
-import "AtlHyper/model_v3/cluster"
+import "AtlHyper/model/cluster"
 
 // IntakeSignalSuffixes 采集器给每种信号的那一份各起一个名字
 var IntakeSignalSuffixes = []struct{ Signal, Suffix string }{

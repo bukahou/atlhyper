@@ -5,7 +5,7 @@ import (
 
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 选择器的取值与 K8s 一致：每一项要求 Pod 带这个键且值相等（值为空串也要有这个键）；空选择器不选任何 Pod

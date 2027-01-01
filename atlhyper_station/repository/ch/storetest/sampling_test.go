@@ -10,8 +10,8 @@ import (
 
 	"AtlHyper/atlhyper_station/repository/ch/query"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/machine"
 )
 
 // checkSampling 只送来一成链路的服务按比例乘回去，全送来的一个都不多；应用自己数过请求的，对得出送来了几成

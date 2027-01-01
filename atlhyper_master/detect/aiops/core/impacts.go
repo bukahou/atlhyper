@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/impact"
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 	"time"
 )
 

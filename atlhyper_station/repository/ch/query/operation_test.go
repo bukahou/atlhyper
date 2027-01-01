@@ -13,7 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // sqlCapture 记下每条查询的文本，结果一律为空（只看查询怎么写）

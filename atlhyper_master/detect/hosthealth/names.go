@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // namesOf 这几块盘各是记录里的哪一块。没有序列号可认：型号与大小一样的几块里，开机小时数、写入量只会变大，

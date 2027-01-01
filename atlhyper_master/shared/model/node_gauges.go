@@ -1,6 +1,6 @@
 package model
 
-import "AtlHyper/model_v3/metrics"
+import "AtlHyper/model/metrics"
 
 // NodeGauges 一台机器现在怎样：详情最上面那一排仪表，K8s 节点与不在 K8s 里的机器同一套
 type NodeGauges struct {

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
 )
 
 // 直接读一个小时：备好的给出各服务的请求数与日志条数，与造的数据一条条数出来的相同；没备好的说没有；没有数据的小时是空的，不是没有

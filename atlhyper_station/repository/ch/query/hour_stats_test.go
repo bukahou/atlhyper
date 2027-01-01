@@ -12,9 +12,9 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	"AtlHyper/model/log"
 )
 
 // cannedRows 按查询里的一段文字给出准备好的行（列的类型与 ClickHouse 驱动给的相同，含数组列）

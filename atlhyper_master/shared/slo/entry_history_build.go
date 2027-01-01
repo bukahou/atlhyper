@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/history"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/history"
+	slomodel "AtlHyper/model/slo"
 )
 
 // siteSum 一份合计：个数相加，耗时分布逐桶相加

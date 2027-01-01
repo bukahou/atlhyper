@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	slomodel "AtlHyper/model_v3/slo"
+	"AtlHyper/model/cluster"
+	slomodel "AtlHyper/model/slo"
 )
 
 // windowSource 有路由映射的集群（dev 的样子）：每个域名一个后端，快照里各窗口的入口数据分别给

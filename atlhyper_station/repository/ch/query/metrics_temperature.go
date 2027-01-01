@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // fillTemperature 填充温度指标：所有 hwmon 传感器 + 可读 chip 名。

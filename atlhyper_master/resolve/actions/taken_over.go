@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // 改动执行之后，对象被别处接管就停下交给人：方案改过的字段又被别人写过（哪怕写回了同样的值）、对象换过、归 HPA 或 Argo CD 管。

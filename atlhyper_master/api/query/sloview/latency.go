@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // DomainDistribution 一个入口在 source 那份入口统计里合起来的分布：先反查它背后是哪些服务（windowed 是同一窗口的统计，

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 // GetIngressSLOHistory 查询 Ingress SLO 时序数据

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 	"AtlHyper/tools/bigcluster/agentside"
 	"AtlHyper/tools/bigcluster/telemetry"
 	"AtlHyper/tools/bigcluster/world"

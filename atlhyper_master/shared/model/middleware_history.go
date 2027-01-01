@@ -4,8 +4,8 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/command"
+	"AtlHyper/model/middleware"
 )
 
 // MiddlewareHistory 一套数据库、缓存最近一段时间的曲线。没有数的那几格没有点

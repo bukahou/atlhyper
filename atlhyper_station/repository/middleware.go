@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // MiddlewareRepository 采集器收来的中间件指标

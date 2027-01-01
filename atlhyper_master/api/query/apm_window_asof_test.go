@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 服务列表、依赖图、服务详情写的起止：终点是数据的时刻。用快照的按快照采集的时刻，现查的按查的时刻，⛔ 不写成现在；

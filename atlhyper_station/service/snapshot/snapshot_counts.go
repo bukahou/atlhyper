@@ -6,7 +6,7 @@ import (
 	"math"
 	"strconv"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // calculateNamespaceResources 给每个命名空间数出有几个 Pod，并把它的 ResourceQuota、LimitRange 挂上去

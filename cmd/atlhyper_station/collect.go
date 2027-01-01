@@ -18,7 +18,7 @@ import (
 	"AtlHyper/common/embeddedcollector"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/secretdir"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // stopSeparateWithin 主要那一份停好之后，再等只管中间件的那一份多久

@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/service/machineintake/quota"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // Limits 各台机器收了多少日志

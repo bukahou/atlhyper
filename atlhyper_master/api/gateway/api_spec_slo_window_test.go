@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // SLO 接口的 time_range 枚举与代码里的窗口清单一致

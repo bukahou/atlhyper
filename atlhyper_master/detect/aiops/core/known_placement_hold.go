@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 闲下来的服务按主控记下的 K8s 落点认（ClusterSnapshot 读见过的服务环境里的 K8s 命名空间）之后，服务命名空间与 K8s 命名空间

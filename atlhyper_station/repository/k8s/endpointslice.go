@@ -3,8 +3,8 @@ package k8s
 import (
 	"sort"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 
 	discoveryv1 "k8s.io/api/discovery/v1"
 )

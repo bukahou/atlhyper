@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/history"
+	"AtlHyper/model/log"
 )
 
 // 主控存着按这些语句算好的小时，语句一改，新旧两种取法就会加在一起。

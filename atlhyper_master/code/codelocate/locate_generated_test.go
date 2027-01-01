@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/code/codehost"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 const (

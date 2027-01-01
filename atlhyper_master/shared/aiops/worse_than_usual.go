@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // ServiceHourReader 各服务已经过去的整点小时的统计（hourstats.Service 满足），「持续变差」拿它当平时；还没备好的小时为 nil

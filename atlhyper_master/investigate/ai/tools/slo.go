@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // query_slo 的结果直接取 SLO 页同一个函数（GetSLODomains）：目标、目标窗口的读数、错误预算、达标与否、多久用完

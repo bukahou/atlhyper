@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 func programCells(at time.Time, times uint64, metric, direction string, total float64, rows ...programCell) []programCell {

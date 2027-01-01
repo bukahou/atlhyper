@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/slo"
 )
 
 // twoEnvsSnap 应用 shop 的正式与开发（用同一个库名的数据库）、没写环境的 bots 调 shop 的正式

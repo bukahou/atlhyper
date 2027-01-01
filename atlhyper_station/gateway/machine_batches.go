@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // ErrMachinesUnsupported Master 是旧版，没有「不在 K8s 里的机器」这一样

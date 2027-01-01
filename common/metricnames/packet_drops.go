@@ -6,7 +6,7 @@
 
 package metricnames
 
-import "AtlHyper/model_v3/metrics"
+import "AtlHyper/model/metrics"
 
 const (
 	MetricPacketDrops = "hubble_drop_total"

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 func (r *traceRepository) scanErrorGroups(ctx context.Context, e errorSQL, limit int) ([]apm.ErrorGroupStat, bool, error) {

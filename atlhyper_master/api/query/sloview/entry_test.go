@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // 依赖图入口节点的「现在」：最近 5 分钟这个域名各后端的请求合起来，错误率与 P95 对这个域名的 SLO 目标

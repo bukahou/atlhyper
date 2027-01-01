@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // 正式这一组：写了 production、prod 的，加上没写环境、命名空间结尾也看不出是别的环境的（没有它，没写环境的服务会从「正式」里消失）

@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/grouping"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // ProbeMaxAge 探测状态读到多久以内算这一轮的（自带检测每 30 秒读一次；更旧的不用，域名那一类记成没取到）

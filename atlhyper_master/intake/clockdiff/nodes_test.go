@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // nodesPlay 每十秒一份快照放一小时；各台 kubelet 五分钟写一次心跳，用自己的钟（off 说这一刻快多少）；station 是写快照那台快多少

@@ -13,7 +13,7 @@ import (
 	stationconfig "AtlHyper/atlhyper_station/config"
 	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/metricnames"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 type component = map[string]any

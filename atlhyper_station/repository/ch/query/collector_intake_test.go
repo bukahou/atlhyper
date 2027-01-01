@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 var intakeNow = time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)

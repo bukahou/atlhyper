@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_station/model"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/command"
+	"AtlHyper/model/testtools"
 )
 
 // handleDynamic 处理 AI 动态查询指令

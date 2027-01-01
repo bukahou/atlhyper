@@ -15,7 +15,7 @@ import (
 
 	"AtlHyper/atlhyper_agent/replace"
 	"AtlHyper/common/agentrelease"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 const installedAt = 1767088800

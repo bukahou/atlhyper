@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master/api/convert"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // GetNodePods 节点详情的 Pod 表：没结束的与已结束的分两组，两组按同一个键从高到低排，没有值的在最后，同值按名字；

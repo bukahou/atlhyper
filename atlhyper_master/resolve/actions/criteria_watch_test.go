@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // serviceHarness 一个改内存的方案，事件里服务 db-api 出过延迟异常（平时 200 毫秒，上沿 260）；批准、执行完，进入观察

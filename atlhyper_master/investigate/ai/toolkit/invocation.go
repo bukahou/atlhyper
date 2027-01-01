@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/command"
+	"AtlHyper/model/testtools"
 )
 
 // Invocation 一次工具调用替谁做（由 investigate/ai/toolbase 放进 ctx）：经 Agent 下发的指令按它填下发者，

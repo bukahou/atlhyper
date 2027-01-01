@@ -2,7 +2,7 @@ package query
 
 import (
 	"AtlHyper/atlhyper_master/api/convert"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // abnormalCounts 每类不正常的个数（规则在 convert.AbnormalCounts，命名空间抽屉共用）

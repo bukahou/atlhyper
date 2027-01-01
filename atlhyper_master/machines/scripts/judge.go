@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // minUsual 成功过几次才说平时用多久

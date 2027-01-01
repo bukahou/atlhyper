@@ -11,8 +11,8 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
 )
 
 // fakeWorld 几个集群的事实

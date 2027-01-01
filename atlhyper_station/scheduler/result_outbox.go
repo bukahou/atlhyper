@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/gateway"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 会改集群的指令执行完，结果 Master 没存下（连不上、写不进库、升级中）时留着，按退避再报，存下为止。

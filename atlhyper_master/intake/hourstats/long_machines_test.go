@@ -8,7 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/history"
+	"AtlHyper/model/history"
 )
 
 const day = 24 * time.Hour

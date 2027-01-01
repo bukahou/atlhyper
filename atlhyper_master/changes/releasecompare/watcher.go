@@ -13,8 +13,8 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/cluster"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/cluster"
 )
 
 var watchLog = logger.Module("ReleaseWatch")

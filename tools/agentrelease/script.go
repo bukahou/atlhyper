@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"AtlHyper/common/agentrelease"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // macPlatform Mac 用的程序有自己的版本，写在它的发布说明里

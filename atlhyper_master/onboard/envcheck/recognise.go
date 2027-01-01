@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 认得出的入口：IngressClass / GatewayClass 写着的控制器 → 产品名。控制器名是各家自己定的标准字段，不看类的名字

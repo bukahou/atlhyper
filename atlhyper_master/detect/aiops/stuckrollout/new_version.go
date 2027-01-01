@@ -5,7 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // OldVersionServing 正在换版本的 Deployment：能接请求的够数，坏的都不在接请求的那一版里。broken 为真 = 没起来的那几版说得出是起不来

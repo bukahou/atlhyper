@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	"AtlHyper/model/slo"
 )
 
 type hoursOfTwoSites struct {

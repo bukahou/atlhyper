@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
 	"AtlHyper/atlhyper_master/detect/aiops/correlator"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 服务的事件按它背后的工作负载认发布：工作负载自己好着（副本都就绪，只是请求在失败）时，同一次同步发布的几个服务归成一组。

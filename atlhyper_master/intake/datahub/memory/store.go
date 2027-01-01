@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"AtlHyper/common/logger"
-	agentmodel "AtlHyper/model_v3/agent"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	agentmodel "AtlHyper/model/agent"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 var log = logger.Module("MemoryStore")

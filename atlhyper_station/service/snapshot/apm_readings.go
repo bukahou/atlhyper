@@ -1,6 +1,6 @@
 package snapshot
 
-import "AtlHyper/model_v3/apm"
+import "AtlHyper/model/apm"
 
 // apmReadingMemory 每个服务上一次进时序时的最新服务端 span 时间。
 // 服务列表是最近 15 分钟窗口的统计：没有新请求时每次查到的都是同一批请求，只在第一次进时序

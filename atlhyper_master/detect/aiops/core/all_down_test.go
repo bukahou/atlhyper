@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/nodedown"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 func cartWith(created time.Time, desired, available int32) *cluster.ClusterSnapshot {

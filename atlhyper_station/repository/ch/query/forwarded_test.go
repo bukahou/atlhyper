@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 三个服务都记在同一个工作负载上：是转发来的，服务列表与「服务 → Deployment」都不带落点

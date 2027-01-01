@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // plainHours 每个整点小时一百个请求，耗时、错误日志各是多少由 of 说；of 为假 = 没有这一小时

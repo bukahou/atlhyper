@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // daysHours 每个整点小时里 shop/gateway 有 60 个请求；几天前的 P95 照 p95（第 0 个是昨天），0 = 没存着

@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // fillPSI 填充 Pressure Stall Info；rated = 算得出来（要两次采样；内核没开 PSI 的机器一直没有）

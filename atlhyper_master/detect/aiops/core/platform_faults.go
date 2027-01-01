@@ -15,7 +15,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/nodedown"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // platformGroupWindow 几台节点的事、节点与「从外面打不开」相隔多久之内算同一时刻（与节点组的窗口相同）

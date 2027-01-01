@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // specEnum 规格里某个枚举的全部取值

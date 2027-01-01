@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 快照里见过的服务名：最近 15 分钟的服务清单、7 天里在链路里见过的（服务 → 工作负载、服务的环境）、接入体检查过的，任一处有就算

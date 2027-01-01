@@ -9,8 +9,8 @@ import (
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/log"
+	"AtlHyper/model/command"
+	"AtlHyper/model/log"
 )
 
 // 日志查询：来源 AI 按名单收窄（名单外的属性去掉、每条带去掉的个数、结果报合计）；同一个查询来源 web（页面）原样 —— 阳性对照

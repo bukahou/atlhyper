@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 )
 
 // maxReceiptsBody 回执的请求体上限：一次最多取走几十批，每条不到一百字节

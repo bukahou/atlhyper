@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	slomodel "AtlHyper/model_v3/slo"
+	slomodel "AtlHyper/model/slo"
 )
 
 // QuerySLOView SLO 入口页的组装（门面上组合 OTel 与 SLO 两个小服务）

@@ -16,10 +16,10 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/config"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/slo"
 )
 
 // dashboardTTLOrDefault Dashboard 列表缓存 TTL：AGENT_OTEL_DASHBOARD_TTL，未配置时 30s。

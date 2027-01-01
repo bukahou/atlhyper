@@ -16,7 +16,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/untrusted"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/truncate"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/testtools"
 )
 
 var log = logger.Module("AI-ToolBase")

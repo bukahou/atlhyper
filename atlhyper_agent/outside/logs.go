@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_agent/machineconfig"
 	"AtlHyper/atlhyper_agent/namedfiles"
 	"AtlHyper/atlhyper_agent/nodemetrics"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // lookAtLogs 系统日志现在读不读得了

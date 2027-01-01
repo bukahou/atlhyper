@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	logmodel "AtlHyper/model/log"
 )
 
 // 造一个服务的请求：每 30 秒一格，照 Agent 的口径滚成「最近 15 分钟」；按小时的统计从同一份流量里加

@@ -2,7 +2,7 @@ package actions
 
 import (
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // HPAFor 改动的对象归不归 HPA 管、这个改动会不会被 HPA 改回（方案与资源页的操作弹窗共用这一个判断）：

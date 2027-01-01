@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 	"AtlHyper/tools/bigcluster/kubeapi"
 	"AtlHyper/tools/bigcluster/telemetry"
 	"AtlHyper/tools/bigcluster/world"

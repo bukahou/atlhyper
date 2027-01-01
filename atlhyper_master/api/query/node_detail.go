@@ -5,8 +5,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // GetNodeDetail 单个节点：节点表那一行的全部内容 + 硬件与系统。没有快照时 ErrSnapshotNotReady；没有这个节点时 (nil, nil)

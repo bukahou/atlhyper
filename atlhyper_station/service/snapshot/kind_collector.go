@@ -4,7 +4,7 @@ import (
 	"sort"
 	"sync"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // maxReuseRounds 一类资源连续失败时最多沿用旧数据的轮数；再失败就留空并标成不可用

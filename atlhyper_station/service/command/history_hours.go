@@ -9,9 +9,9 @@ import (
 	"AtlHyper/atlhyper_station/querytrack"
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/service/probededuct"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	"AtlHyper/model/slo"
 )
 
 // historyHours 各台机器、各网址按小时的统计要用的几处来源

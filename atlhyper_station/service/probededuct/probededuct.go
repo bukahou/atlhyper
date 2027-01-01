@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/slo"
 )
 
 // SubtractProbeResponses 入口统计里扣掉 AtlHyper 自己的外部探测。

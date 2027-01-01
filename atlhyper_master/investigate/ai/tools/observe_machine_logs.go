@@ -11,9 +11,9 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/truncate"
-	"AtlHyper/model_v3/command"
-	logmodel "AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/command"
+	logmodel "AtlHyper/model/log"
+	"AtlHyper/model/machine"
 )
 
 // maxLogOrigins 从哪来的最多列几个

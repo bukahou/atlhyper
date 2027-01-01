@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 // ProbeResponses 一个域名一段时间里探测收到回应的次数，按状态码类别分

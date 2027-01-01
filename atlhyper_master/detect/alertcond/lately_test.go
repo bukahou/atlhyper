@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/severity"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // minuteSnap 一份快照：checkout 每分钟 perMinute 个请求，从 broke 起坏了 bad 这么久，那时失败 share、一个请求多花 slow；now 是这一刻

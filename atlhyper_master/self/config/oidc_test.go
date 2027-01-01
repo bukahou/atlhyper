@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/model_v3/owncred"
-	"AtlHyper/model_v3/owncred/owncredtest"
+	"AtlHyper/model/owncred"
+	"AtlHyper/model/owncred/owncredtest"
 )
 
 // oneProvider 只有一家时的写法

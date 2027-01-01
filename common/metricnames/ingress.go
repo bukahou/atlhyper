@@ -4,7 +4,7 @@
 
 package metricnames
 
-import "AtlHyper/model_v3/cluster"
+import "AtlHyper/model/cluster"
 
 // 入口流量
 const (

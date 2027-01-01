@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/cluster"
 )
 
 // 426 认成协议版本被拒：新主控回的 JSON 取出码与双方版本；旧主控回的一句文字照样认出，码为空、原文留在 Detail。

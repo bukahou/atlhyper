@@ -4,7 +4,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // Gauges 一套的几个仪表：只有说得出占几成、或只该写一个数的那几样；每秒几次这一类看曲线。

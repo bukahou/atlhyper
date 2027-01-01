@@ -3,7 +3,7 @@ package platformcheck
 import (
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // reachBook 节点之间：各工作负载连上过没有（先学后判）、各节点连着几轮不通

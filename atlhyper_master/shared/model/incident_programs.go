@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 事件页上的「主要是谁」：节点或外面的机器上 CPU、内存、磁盘出事时，开始那会儿谁在用。

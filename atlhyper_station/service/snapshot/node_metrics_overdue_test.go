@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // 各台节点上装了 Agent、节点指标查得了满 5 分钟、一台节点的读数都没有：快照里说一声；有读数、没装、还没到时候的不说

@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // ArgoFor 改动的对象归不归 Argo CD 管、按同步策略会怎样（方案与资源页的操作弹窗共用这一个判断）：

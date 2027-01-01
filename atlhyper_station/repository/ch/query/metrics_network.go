@@ -5,7 +5,7 @@ package query
 import (
 	"context"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // fillNetworks 填充网络指标；rated = 收发算得出来（要两次采样）

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/probe"
 )
 
 func trusting(srv *httptest.Server) *tls.Config {

@@ -1,6 +1,6 @@
 package query
 
-import "AtlHyper/model_v3/cluster"
+import "AtlHyper/model/cluster"
 
 // podPhases 各种状态的 Pod 有几个
 type podPhases struct {

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // fakeBus 按顺序吐出预置的指令，吐完后返回 nil（相当于长轮询超时）；记录收到的确认

@@ -9,10 +9,10 @@ import (
 
 	"AtlHyper/atlhyper_station/concentrator"
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/slo"
 )
 
 // serviceListRepo 服务列表查询可控：失败、成功但为空、成功且带某个最新 span 时间

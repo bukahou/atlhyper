@@ -10,9 +10,9 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/k8sevents"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
-	"AtlHyper/model_v3/testtools"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
+	"AtlHyper/model/testtools"
 )
 
 // podEvent 与 Agent 报上来的同形：对象是 checkout 的 Pod

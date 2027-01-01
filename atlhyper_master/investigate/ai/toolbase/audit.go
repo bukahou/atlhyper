@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/scrub"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/truncate"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 失败的类别（审计的错误信息、MCP 的错误码都用它；按错误类型判，⛔ 不看文字）

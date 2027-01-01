@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // slow_operation.go 一个接口和它自己平时比。占不到二十分之一请求的接口慢得再厉害，整个服务的 P95 也不动，judge.go 那几种都看不见。

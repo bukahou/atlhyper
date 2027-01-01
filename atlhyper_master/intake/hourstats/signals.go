@@ -3,10 +3,10 @@
 package hourstats
 
 import (
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	logmodel "AtlHyper/model/log"
 )
 
 // 两组：Station 认不认、备不成时隔多久再试都按组记，一组停下来不耽误另一组

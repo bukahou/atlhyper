@@ -3,8 +3,8 @@ package serviceresolve
 import (
 	"slices"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/kube"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // SelectedWorkloadKey K8s Service 选中的 Pod 同属的工作负载（「类型/名字」，与 ServiceTarget.WorkloadKey 同一写法），只看 K8s：

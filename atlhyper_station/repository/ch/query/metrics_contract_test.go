@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/common/logger/loggertest"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 const nodeMetricsMissing = "[契约漂移] Station 查询的 node-exporter 指标未被采集，对应卡片将空白"

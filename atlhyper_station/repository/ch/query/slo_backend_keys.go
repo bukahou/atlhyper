@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/slo"
 )
 
 // backendKeys 指标里的后端 → 服务键。一次查询用一个；要对名字的时候才去读集群里的服务与路由

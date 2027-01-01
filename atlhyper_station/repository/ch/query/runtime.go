@@ -10,7 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 服务自己上报的运行时指标（协程、内存、回收停顿、连接池）。指标名只认 model_v3/apm 的统一名清单。

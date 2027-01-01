@@ -11,7 +11,7 @@ import (
 
 	"AtlHyper/common/agentrelease"
 	"AtlHyper/common/buildinfo"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // withScript 主控带着 v2（amd64），旁边放着安装脚本的说明；describe 说的是哪一份、什么时候的、用哪把钥匙签（nil = 不签）

@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/processor"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 同一个持续崩溃的 Pod，经真实的 Processor 与引擎跑完整的「开立 → 提级 → 升级」。

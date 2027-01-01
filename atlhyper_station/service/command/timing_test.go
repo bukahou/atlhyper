@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_station/querytrack"
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // trackedTraces 查询时像 ClickHouse 客户端那样记一条用时

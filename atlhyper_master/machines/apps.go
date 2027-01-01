@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/machine"
 )
 
 // 外面的机器上跑着哪些服务：按收到的请求认（Station 的服务列表带着是哪几台），闲下来的也记着。

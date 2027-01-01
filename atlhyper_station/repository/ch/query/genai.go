@@ -12,8 +12,8 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
 )
 
 // 调用大模型的链路查询。属性名只认 model_v3/apm 里登记的大模型约定（约定改名只改那里）。

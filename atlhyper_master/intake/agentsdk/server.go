@@ -18,8 +18,8 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/agentproto"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/model/agentproto"
+	"AtlHyper/model/probe"
 )
 
 var log = logger.Module("AgentSDK")

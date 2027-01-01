@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"strings"
 
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/metrics"
 )
 
 // ClusterNodesOnly 不按哪一台筛、只要集群里的节点时加的条件

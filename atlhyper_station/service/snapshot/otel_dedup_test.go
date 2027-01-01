@@ -9,8 +9,8 @@ import (
 	"AtlHyper/atlhyper_station/config"
 	"AtlHyper/atlhyper_station/repository/ch"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/slo"
+	"AtlHyper/model/metrics"
+	"AtlHyper/model/slo"
 )
 
 // 2026-09-11 ClickHouse 负载排查：Dashboard 刷新时 GetMetricsSummary 内部就是

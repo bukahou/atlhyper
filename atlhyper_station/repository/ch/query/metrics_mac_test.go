@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/machine"
-	"AtlHyper/model_v3/machine/macreading"
+	"AtlHyper/model/machine"
+	"AtlHyper/model/machine/macreading"
 )
 
 // macStore 库里只有那台 Mac 报过的：照查询里点名的指标、要的几列给行。查到了它有的、却不认得要哪几列时报错

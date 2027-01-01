@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 var log = logger.Module("GenAI")

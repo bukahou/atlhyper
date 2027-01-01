@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // expectKinds 能核对期望的对象类型（与写动作的三种工作负载一致）

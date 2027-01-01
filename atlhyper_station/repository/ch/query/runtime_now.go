@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // runtimeNowWindow 「最新值」往回看多久：各 Pod 在这段时间里最后上报的值（上报间隔通常 15–60 秒）

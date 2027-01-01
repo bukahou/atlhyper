@@ -9,7 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_station/gateway"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 var errNotStored = &gateway.StatusError{Code: 503, Detail: "result not stored"}

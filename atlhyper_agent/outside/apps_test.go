@@ -24,7 +24,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // 开在哪一对：先用原来的；两个里有一个让人占了就两个一起换；都有人占说不行；记在盘上的读得回来

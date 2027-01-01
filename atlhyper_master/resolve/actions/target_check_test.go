@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // targetSnap data 命名空间里：Deployment db（容器 postgres、exporter）、Deployment cache、StatefulSet queue；别的命名空间里的 Deployment web

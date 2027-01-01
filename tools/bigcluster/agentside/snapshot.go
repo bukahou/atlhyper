@@ -9,7 +9,7 @@ import (
 	discoveryv1 "k8s.io/api/discovery/v1"
 
 	k8srepo "AtlHyper/atlhyper_station/repository/k8s"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 	"AtlHyper/tools/bigcluster/world"
 )
 

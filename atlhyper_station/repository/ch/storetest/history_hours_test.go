@@ -10,9 +10,9 @@ import (
 
 	"AtlHyper/atlhyper_station/repository/ch/query"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	"AtlHyper/model/metrics"
 )
 
 // checkHistoryHours 按小时存的与页面上现查的是同一回事：各网址各小时相加等于打进去的，各台机器的平均等于节点历史那条曲线的平均

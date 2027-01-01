@@ -1,7 +1,7 @@
 package gateway
 
 import (
-	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model/agentproto"
 	"context"
 	"errors"
 	"net/http"
@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
 )
 
 // 测试用的令牌：明显是占位值，不是真实令牌

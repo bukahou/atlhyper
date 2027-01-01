@@ -12,7 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/scrub"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // 调查的各步：报告里存的与进行中的记录同一形状，按看的人现在的权限与保留期裁剪后摊平成一步一个工具

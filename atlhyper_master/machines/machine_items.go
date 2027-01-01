@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/machines/containers"
 	"AtlHyper/atlhyper_master/machines/scripts"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/machine"
+	"AtlHyper/model/machine"
 )
 
 // noteScripts 记下快照里的脚本；没有登记的、吊销了的机器的不记

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/cluster"
+	"AtlHyper/model/command"
+	"AtlHyper/model/metrics"
 )
 
 // fakeNodeHistory 节点历史（经 Agent 的 get_history）：按节点回各项曲线；err 不为空时一律失败；block 时等到时限

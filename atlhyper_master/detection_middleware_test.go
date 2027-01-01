@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/middleware/middlewaretroubles"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/middleware"
+	"AtlHyper/model/middleware"
 )
 
 // 集群里的 Redis：不会淘汰的快满了该说；会淘汰的占满了、一开始就连不上的不该说

@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 高错误率的证据值与基线的错误率按次数取（次数与成功率对得上时），不取四舍五入过的成功率：15001/100000 是 0.15001，不是 0.15；

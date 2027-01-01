@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 	"time"
 
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/model/apm"
 )
 
 // 检测情形里的请求与错误日志：按 30 秒一格随机生成，再照 Agent 的查询口径滚动汇总

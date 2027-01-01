@@ -15,9 +15,9 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/sdk"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/history"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/command"
+	"AtlHyper/model/history"
+	"AtlHyper/model/metrics"
 )
 
 // maxMachineHourRows 一条查询最多几行（机器 × 小时 × 那一项有几样）

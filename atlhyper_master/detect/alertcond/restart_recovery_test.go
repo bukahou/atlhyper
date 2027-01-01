@@ -6,7 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	agentmodel "AtlHyper/model_v3/agent"
+	agentmodel "AtlHyper/model/agent"
 )
 
 // restartBuiltin 重启：同一个库与事件，新的服务实例接上自带检测并恢复进度（时钟拨到 at）

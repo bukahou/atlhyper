@@ -3,7 +3,7 @@ package model
 import (
 	"testing"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 const gib = int64(1) << 30

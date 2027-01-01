@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // endpointBook 每个 API server、每个 DNS 地址：连着几轮不正常、最近一次答得对

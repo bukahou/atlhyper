@@ -3,8 +3,8 @@ package serviceresolve
 import (
 	"testing"
 
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 )
 
 // 跑在外面的机器上的服务，不管数据里带着什么落点，都不认成集群里的工作负载；集群里同名的照样认

@@ -24,7 +24,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/self/config"
-	"AtlHyper/model_v3/agent"
+	"AtlHyper/model/agent"
 )
 
 // oneCluster 有一个集群在上报：list_clusters 这个工具真的跑得起来

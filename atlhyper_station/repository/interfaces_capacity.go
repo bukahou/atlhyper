@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/metrics"
 )
 
 // CapacityQueryRepository 容量（S6）的两份原料：每天的最大用量、各容器的实际用量

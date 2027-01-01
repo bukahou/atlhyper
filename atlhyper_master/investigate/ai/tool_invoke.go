@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/shared/scrub"
 	"AtlHyper/common/truncate"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model/command"
 )
 
 // toolDefinitions 发给模型的工具清单（底座没接上时一个也不给）

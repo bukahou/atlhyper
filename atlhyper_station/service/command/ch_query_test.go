@@ -12,10 +12,10 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/testutil/mock"
-	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/log"
-	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model/apm"
+	"AtlHyper/model/command"
+	"AtlHyper/model/log"
+	"AtlHyper/model/metrics"
 )
 
 // newTestService 创建包含 ClickHouse mock 的测试服务

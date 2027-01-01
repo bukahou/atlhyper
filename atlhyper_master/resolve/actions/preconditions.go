@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model/cluster"
 )
 
 // 方案执行前要齐的几项（model.PlanNeed*）。哪几项对哪种方案适用、怎么核对只在这里定，自动执行与人批准、详情都走 gapsOf：
