@@ -63,16 +63,16 @@ func TestComputeLocalRisks_SingleAnomaly(t *testing.T) {
 // Service: all statistical
 func TestComputeLocalRisks_MultipleMetrics(t *testing.T) {
 	anomalies := []*aiops.AnomalyResult{
-		{EntityKey: "default/service/api", MetricName: "error_rate", IsAnomaly: true, Score: 1.0},
-		{EntityKey: "default/service/api", MetricName: "avg_latency", IsAnomaly: true, Score: 0.5},
-		{EntityKey: "default/service/api", MetricName: "request_rate", IsAnomaly: false, Score: 0.3},
+		{EntityKey: "default/service/api", MetricName: "apm_p99_latency", IsAnomaly: true, Score: 1.0},
+		{EntityKey: "default/service/api", MetricName: "apm_rps", IsAnomaly: true, Score: 0.5},
+		{EntityKey: "default/service/api", MetricName: "log_error_count", IsAnomaly: false, Score: 0.3},
 	}
 	config := DefaultRiskConfig()
 
 	risks := ComputeLocalRisks(anomalies, config)
-	// error_rate: 0.10 × 1.0 = 0.10
-	// avg_latency: 0.05 × 0.5 = 0.025
-	// request_rate: not anomaly, skip
+	// apm_p99_latency: 0.10 × 1.0 = 0.10
+	// apm_rps: 0.05 × 0.5 = 0.025
+	// log_error_count: not anomaly, skip
 	expected := 0.125
 	if diff := math.Abs(risks["default/service/api"] - expected); diff > 0.001 {
 		t.Errorf("expected %.3f, got %.3f", expected, risks["default/service/api"])
@@ -82,9 +82,9 @@ func TestComputeLocalRisks_MultipleMetrics(t *testing.T) {
 // Service: all statistical, clamped
 func TestComputeLocalRisks_Clamped(t *testing.T) {
 	anomalies := []*aiops.AnomalyResult{
-		{EntityKey: "default/service/api", MetricName: "error_rate", IsAnomaly: true, Score: 1.0},
-		{EntityKey: "default/service/api", MetricName: "avg_latency", IsAnomaly: true, Score: 1.0},
-		{EntityKey: "default/service/api", MetricName: "request_rate", IsAnomaly: true, Score: 1.0},
+		{EntityKey: "default/service/api", MetricName: "apm_p99_latency", IsAnomaly: true, Score: 1.0},
+		{EntityKey: "default/service/api", MetricName: "apm_rps", IsAnomaly: true, Score: 1.0},
+		{EntityKey: "default/service/api", MetricName: "log_error_count", IsAnomaly: true, Score: 1.0},
 	}
 	config := DefaultRiskConfig()
 
@@ -130,8 +130,8 @@ func TestComputeLocalRisks_NodeStatistical(t *testing.T) {
 
 func TestComputeLocalRisks_ServiceStatistical(t *testing.T) {
 	anomalies := []*aiops.AnomalyResult{
-		{EntityKey: "default/service/api", MetricName: "error_rate", IsAnomaly: true, Score: 1.0},
-		{EntityKey: "default/service/api", MetricName: "avg_latency", IsAnomaly: true, Score: 0.5},
+		{EntityKey: "default/service/api", MetricName: "apm_p99_latency", IsAnomaly: true, Score: 1.0},
+		{EntityKey: "default/service/api", MetricName: "apm_rps", IsAnomaly: true, Score: 0.5},
 	}
 	config := DefaultRiskConfig()
 
@@ -475,7 +475,7 @@ func TestScorer_Calculate_E2E(t *testing.T) {
 	anomalies := []*aiops.AnomalyResult{
 		{EntityKey: "_cluster/node/node1", MetricName: "cpu_usage", IsAnomaly: true, Score: 0.9},
 		{EntityKey: "default/pod/api-1", MetricName: "restart_count", IsAnomaly: true, Score: 0.5},
-		{EntityKey: "default/service/api", MetricName: "error_rate", IsAnomaly: true, Score: 0.7},
+		{EntityKey: "default/service/api", MetricName: "apm_p99_latency", IsAnomaly: true, Score: 0.7},
 	}
 
 	scorer := NewScorer(nil)
