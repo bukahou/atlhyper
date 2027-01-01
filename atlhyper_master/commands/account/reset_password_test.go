@@ -1,4 +1,4 @@
-package accountcommand
+package account
 
 import (
 	"bytes"

@@ -1,8 +1,8 @@
-// Package accountcommand 主控程序的 reset-password 子命令：给一个人一条设密码的链接。
+// Package account 主控程序的 reset-password 子命令：给一个人一条设密码的链接。
 //
 // 平时忘了密码，凭寄到邮箱的验证码自己设。收不到（没配发信、发信坏了、账号没有邮箱）、或唯一的管理员只有外部账号而那边登不上时，
 // 网页上没有路可走；能在主控的容器里跑命令的人用它。主控正开着时也能用：口令、设定码、登录都在库里，每次请求都从库里看
-package accountcommand
+package account
 
 import (
 	"context"
