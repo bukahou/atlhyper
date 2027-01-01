@@ -58,6 +58,9 @@ func newProgramAccess(cfg Config, offered []resource.Scope) (*ProgramAccess, err
 	if cfg.Users == nil {
 		return nil, errors.New("外部程序的连接缺少账号的仓库")
 	}
+	if cfg.Waiting == nil {
+		return nil, errors.New("外部程序的连接缺少连接请求的仓库")
+	}
 	secret, err := localaccount.DeriveKey([]byte(cfg.RootKey), keyLabel)
 	if err != nil {
 		return nil, fmt.Errorf("从 MASTER_ENCRYPTION_KEY 派生密钥: %w", err)
@@ -85,7 +88,7 @@ func newProgramAccess(cfg Config, offered []resource.Scope) (*ProgramAccess, err
 		Secret:          string(secret),
 		TrustedPrograms: a.trusted,
 		Accounts:        usableMembers{users: cfg.Users, reconfirm: cfg.Reconfirm},
-		Records:         boundedRecords{records, cfg.DB},
+		Records:         boundedRecords{records, cfg.Waiting},
 		RequestPage:     func(handle string) string { return pageAddress(RequestParam, handle) },
 		RequestFailed:   requestFailed,
 		SourceKey:       func(ctx context.Context) string { return clientip.Source(sourceFrom(ctx)) }, DocumentTransport: cfg.Transport,

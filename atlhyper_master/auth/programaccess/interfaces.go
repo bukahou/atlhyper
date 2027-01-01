@@ -18,6 +18,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/bukahou/akasha/pkg/idp/mcpaccess"
 
@@ -50,14 +51,22 @@ type Users interface {
 	GetByID(ctx context.Context, id int64) (*database.User, error)
 }
 
+// WaitingRequests 等人点允许的连接请求：数有几个、清过期的（内核自己的存储不给这两样）
+type WaitingRequests interface {
+	// Count 一共几个，其中到 now 已经过期的几个
+	Count(ctx context.Context, now time.Time) (all, expired int, err error)
+	DeleteExpired(ctx context.Context, now time.Time) error
+}
+
 // DocumentTransport 取程序的说明文件时怎么连到对方；零值 = 只连公网地址、用系统根证书（测试换成本机的）
 type DocumentTransport = mcpaccess.DocumentTransport
 
 // Config 装配要的
 type Config struct {
 	// DB 放身份内核自己的表（迁移 00111）
-	DB    *sql.DB
-	Users Users
+	DB      *sql.DB
+	Users   Users
+	Waiting WaitingRequests
 	// RootKey 派生密钥用的根密钥（MASTER_ENCRYPTION_KEY）。换掉它：正开着的允许页要重来，已经连着的不受影响
 	RootKey string
 	// Enabled 打开 MCP 入口；关着时只有断开与清除能用（以前开过的话，库里还有记录）

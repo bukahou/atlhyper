@@ -2,7 +2,6 @@ package programaccess
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -71,7 +70,7 @@ func checkAuthorizeSize(r *http.Request) error {
 // boundedRecords 内核的存储，等人点允许的请求最多留 maxWaiting 个
 type boundedRecords struct {
 	*sqlstore.MCPRecords
-	db *sql.DB
+	waiting WaitingRequests
 }
 
 var _ store.MCPRecords = boundedRecords{}
@@ -79,13 +78,13 @@ var _ store.MCPRecords = boundedRecords{}
 // ParkRequest 过期的先清掉（内核一小时清一次，而且过期后再留一小时）；还是满的就不留新的，已经在等的不受影响。
 // 数完与写进去之间没有锁：同时来的几个可能都写进去，多出来的不超过同时在处理的个数
 func (b boundedRecords) ParkRequest(ctx context.Context, p *store.ParkedRequest) error {
-	now := time.Now().Unix()
-	var all, expired int
-	if err := b.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(expires_at <= ?), 0) FROM idp_mcp_requests`, now).Scan(&all, &expired); err != nil {
+	now := time.Now()
+	all, expired, err := b.waiting.Count(ctx, now)
+	if err != nil {
 		return fmt.Errorf("数等人点允许的请求: %w", err)
 	}
 	if expired > 0 {
-		if _, err := b.db.ExecContext(ctx, `DELETE FROM idp_mcp_requests WHERE expires_at <= ?`, now); err != nil {
+		if err := b.waiting.DeleteExpired(ctx, now); err != nil {
 			return fmt.Errorf("清掉过期的连接请求: %w", err)
 		}
 	}

@@ -50,6 +50,7 @@ func Init(db *database.DB, dialect database.Dialect, more ...Option) {
 	db.ServiceAccount = newServiceAccountRepo(db.Conn, dialect.ServiceAccount())
 	db.APIToken = newAPITokenRepo(db.Conn, dialect.APIToken())
 	db.AuthSessions = newAuthSessionRepo(db.Conn, dialect.AuthSession())
+	db.MCPRequests = newMCPRequestRepo(db.Conn, dialect.MCPRequest())
 	db.Event = newEventRepo(db.Conn, dialect.Event())
 	db.NotifyPolicy = newNotifyPolicyRepo(db.Conn, dialect.NotifyPolicy())
 	db.NotifyAlert = newNotifyAlertRepo(db.Conn, dialect.NotifyAlert())
