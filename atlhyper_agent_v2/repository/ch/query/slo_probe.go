@@ -157,7 +157,7 @@ func subtractLatency(it *slo.IngressSLO, d repository.ProbeDurations) {
 		return
 	}
 	p := percentilesOf(it.LatencyBuckets, 0.50, 0.90, 0.95, 0.99)
-	it.P50Ms, it.P90Ms, it.P95Ms, it.P99Ms = p[0], p[1], p[2], p[3]
+	it.P90Ms, it.P95Ms, it.P99Ms = p[1], p[2], p[3]
 	if left := before - d.Total(); left > 0 {
 		it.AvgMs = roundTo(max(0, it.AvgMs*float64(before)-d.Sum)/float64(left), 2)
 	} else {

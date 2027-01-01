@@ -63,7 +63,7 @@ func TestServiceAccountFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	caller, err := authenticator.Authenticate(ctx, issued.Token)
-	if err != nil || caller.UserID != accountID || caller.Username != "chatbot" || caller.Level != 0 || caller.TokenName != "prod" {
+	if err != nil || caller.UserID != accountID || caller.Username != "chatbot" || caller.Level != 0 {
 		t.Fatalf("签发的令牌应能通过校验：%+v, %v", caller, err)
 	}
 	view, _ := svc.GetServiceAccount(ctx, accountID)

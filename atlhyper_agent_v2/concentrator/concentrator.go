@@ -63,7 +63,7 @@ func (c *Concentrator) Ingest(
 		ring.put(minute, NodePoint(node, truncated))
 	}
 
-	// SLO Ingress（7 字段）
+	// SLO Ingress
 	for i := range sloIngress {
 		svc := &sloIngress[i]
 		ring, ok := c.sloRings[svc.ServiceKey]
@@ -75,7 +75,6 @@ func (c *Concentrator) Ingest(
 			Timestamp:   truncated,
 			RPS:         svc.RPS,
 			SuccessRate: svc.SuccessRate,
-			P50Ms:       svc.P50Ms,
 			P95Ms:       svc.P95Ms,
 			P99Ms:       svc.P99Ms,
 			ErrorRate:   svc.ErrorRate,

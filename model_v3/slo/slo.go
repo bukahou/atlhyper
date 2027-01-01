@@ -17,7 +17,6 @@ type IngressSLO struct {
 	RPS           float64           `json:"rps"`
 	SuccessRate   float64           `json:"successRate"` // 百分数（0-100）
 	ErrorRate     float64           `json:"errorRate"`   // 百分数（0-100）；与 APM 的比率（0-1）不同
-	P50Ms         float64           `json:"p50Ms"`
 	P90Ms         float64           `json:"p90Ms"`
 	P95Ms         float64           `json:"p95Ms"`
 	P99Ms         float64           `json:"p99Ms"`
@@ -30,8 +29,6 @@ type IngressSLO struct {
 	LatencyBuckets []LatencyBucket `json:"latencyBuckets,omitempty"`
 	// LatencyCoarse 入口的耗时只分很少几档（见 Histogram.Coarse）：分位数落在一大格里，是估的；AvgMs 不受影响
 	LatencyCoarse bool `json:"latencyCoarse,omitempty"`
-	// HTTP 方法分布
-	Methods []MethodCount `json:"methods,omitempty"`
 }
 
 // LatencyBucket 延迟分布桶
@@ -40,12 +37,6 @@ type LatencyBucket struct {
 	Count int64   `json:"count"` // 请求数
 	// Inf 超出最后一个边界的那一桶（没有上界）。旧版 Agent 不带，把它写成 LE 0
 	Inf bool `json:"inf,omitempty"`
-}
-
-// MethodCount HTTP 方法计数
-type MethodCount struct {
-	Method string `json:"method"`
-	Count  int64  `json:"count"`
 }
 
 // StatusClassRest 既不是 4xx 也不是 5xx 的合在一起的一类：更长的历史只存这两类各几个

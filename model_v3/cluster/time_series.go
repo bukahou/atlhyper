@@ -73,7 +73,6 @@ type SLOTimePoint struct {
 	Timestamp   time.Time `json:"timestamp"`
 	RPS         float64   `json:"rps"`
 	SuccessRate float64   `json:"successRate"`
-	P50Ms       float64   `json:"p50Ms"`
 	// P95Ms 旧版 Agent 不上报，为 0
 	P95Ms     float64 `json:"p95Ms,omitempty"`
 	P99Ms     float64 `json:"p99Ms"`

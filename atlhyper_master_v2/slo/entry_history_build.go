@@ -56,7 +56,7 @@ func (s *siteSum) ingress(backend, name string, held time.Duration) slomodel.Ing
 		RPS:         apm.RoundRPS(float64(s.requests) / held.Seconds()),
 		SuccessRate: apm.RoundTo(float64(s.requests-s.errors)/float64(s.requests)*100, 2),
 		ErrorRate:   apm.RoundTo(float64(s.errors)/float64(s.requests)*100, 2),
-		P50Ms:       p[0], P90Ms: p[1], P95Ms: p[2], P99Ms: p[3],
+		P90Ms:       p[1], P95Ms: p[2], P99Ms: p[3],
 		StatusCodes: s.statusCodes(), TotalRequests: s.requests, TotalErrors: s.errors,
 		LatencyBuckets: (&history.SiteLatency{Bounds: bounds, Counts: counts}).Buckets(),
 		LatencyCoarse:  s.latency.Coarse(),

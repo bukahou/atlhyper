@@ -93,8 +93,8 @@ func TestSubtractProbeResponses_Latency(t *testing.T) {
 	if got[0] != 60 || got[1] != 20 || got[2] != 0 || got[3] != 2 {
 		t.Errorf("按桶扣：%v", got)
 	}
-	if it.P50Ms <= 0 || it.P50Ms > 10 || it.P95Ms > 100 {
-		t.Errorf("分位数按扣过的桶重算：p50=%v p95=%v", it.P50Ms, it.P95Ms)
+	if it.P95Ms <= 10 || it.P95Ms > 50 { // 没扣之前落在 50~100
+		t.Errorf("分位数按扣过的桶重算：p95=%v", it.P95Ms)
 	}
 	if it.AvgMs != 30 { // (40×100 − 80×20) / 80
 		t.Errorf("平均延迟：%v", it.AvgMs)

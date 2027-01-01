@@ -27,49 +27,31 @@ type ServiceSummary struct {
 	Namespace    string    `json:"namespace"`
 	Type         string    `json:"type"`
 	CreatedAt    time.Time `json:"createdAt"`
-	Age          string    `json:"age"`
-	PortsCount   int       `json:"portsCount"`
-	HasSelector  bool      `json:"hasSelector"`
-	Badges       []string  `json:"badges,omitempty"`
 	ClusterIP    string    `json:"clusterIP,omitempty"`
 	ExternalName string    `json:"externalName,omitempty"`
 }
 
 type ServiceSpec struct {
-	Type                          string   `json:"type"`
-	SessionAffinity               string   `json:"sessionAffinity,omitempty"`
-	SessionAffinityTimeoutSeconds *int32   `json:"sessionAffinityTimeoutSeconds,omitempty"`
-	ExternalTrafficPolicy         string   `json:"externalTrafficPolicy,omitempty"`
-	InternalTrafficPolicy         string   `json:"internalTrafficPolicy,omitempty"`
-	IPFamilies                    []string `json:"ipFamilies,omitempty"`
-	IPFamilyPolicy                string   `json:"ipFamilyPolicy,omitempty"`
-	ClusterIPs                    []string `json:"clusterIPs,omitempty"`
-	ExternalIPs                   []string `json:"externalIPs,omitempty"`
-	LoadBalancerClass             string   `json:"loadBalancerClass,omitempty"`
-	LoadBalancerSourceRanges      []string `json:"loadBalancerSourceRanges,omitempty"`
-	PublishNotReadyAddresses      bool     `json:"publishNotReadyAddresses,omitempty"`
-	AllocateLoadBalancerNodePorts *bool    `json:"allocateLoadBalancerNodePorts,omitempty"`
-	HealthCheckNodePort           int32    `json:"healthCheckNodePort,omitempty"`
-	ExternalName                  string   `json:"externalName,omitempty"`
+	Type                  string   `json:"type"`
+	SessionAffinity       string   `json:"sessionAffinity,omitempty"`
+	InternalTrafficPolicy string   `json:"internalTrafficPolicy,omitempty"`
+	ClusterIPs            []string `json:"clusterIPs,omitempty"`
+	ExternalIPs           []string `json:"externalIPs,omitempty"`
+	ExternalName          string   `json:"externalName,omitempty"`
 }
 
 type ServicePort struct {
-	Name        string `json:"name,omitempty"`
-	Protocol    string `json:"protocol"`
-	Port        int32  `json:"port"`
-	TargetPort  string `json:"targetPort"`
-	NodePort    int32  `json:"nodePort,omitempty"`
-	AppProtocol string `json:"appProtocol,omitempty"`
+	Name       string `json:"name,omitempty"`
+	Protocol   string `json:"protocol"`
+	Port       int32  `json:"port"`
+	TargetPort string `json:"targetPort"`
+	NodePort   int32  `json:"nodePort,omitempty"`
 }
 
 type ServiceNetwork struct {
-	ClusterIPs            []string `json:"clusterIPs,omitempty"`
-	ExternalIPs           []string `json:"externalIPs,omitempty"`
-	LoadBalancerIngress   []string `json:"loadBalancerIngress,omitempty"`
-	IPFamilies            []string `json:"ipFamilies,omitempty"`
-	IPFamilyPolicy        string   `json:"ipFamilyPolicy,omitempty"`
-	ExternalTrafficPolicy string   `json:"externalTrafficPolicy,omitempty"`
-	InternalTrafficPolicy string   `json:"internalTrafficPolicy,omitempty"`
+	ClusterIPs          []string `json:"clusterIPs,omitempty"`
+	ExternalIPs         []string `json:"externalIPs,omitempty"`
+	LoadBalancerIngress []string `json:"loadBalancerIngress,omitempty"`
 }
 
 type ServiceBackends struct {

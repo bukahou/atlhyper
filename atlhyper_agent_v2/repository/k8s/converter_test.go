@@ -1,6 +1,8 @@
 package k8s
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -210,9 +212,6 @@ func TestFormatDuration(t *testing.T) {
 func TestConvertPod_BasicFields(t *testing.T) {
 	pod := makeK8sPod("web-abc", "default", "Running", func(p *corev1.Pod) {
 		p.Spec.NodeName = "node-1"
-		p.Spec.RestartPolicy = corev1.RestartPolicyAlways
-		p.Spec.ServiceAccountName = "my-sa"
-		p.Spec.DNSPolicy = corev1.DNSClusterFirst
 		p.Spec.HostNetwork = true
 		p.Labels = map[string]string{"app": "web"}
 		p.Annotations = map[string]string{"note": "test"}
@@ -291,12 +290,6 @@ func TestConvertPod_BasicFields(t *testing.T) {
 	}
 
 	// Spec
-	if result.Spec.RestartPolicy != "Always" {
-		t.Errorf("RestartPolicy = %q, want %q", result.Spec.RestartPolicy, "Always")
-	}
-	if result.Spec.ServiceAccountName != "my-sa" {
-		t.Errorf("ServiceAccountName = %q, want %q", result.Spec.ServiceAccountName, "my-sa")
-	}
 	if !result.Spec.HostNetwork {
 		t.Errorf("HostNetwork = false, want true")
 	}
@@ -610,7 +603,7 @@ func TestConvertPod_InitContainers(t *testing.T) {
 	}
 }
 
-func TestConvertPod_Tolerations(t *testing.T) {
+func TestConvertPodTemplate_Tolerations(t *testing.T) {
 	tolSec := int64(300)
 	pod := makeK8sPod("tol-test", "ns", "Running", func(p *corev1.Pod) {
 		p.Spec.Containers = []corev1.Container{{Name: "app", Image: "img"}}
@@ -624,11 +617,11 @@ func TestConvertPod_Tolerations(t *testing.T) {
 		}
 	})
 
-	result := ConvertPod(pod)
-	if len(result.Spec.Tolerations) != 1 {
-		t.Fatalf("Tolerations count = %d, want 1", len(result.Spec.Tolerations))
+	result := convertPodTemplate(&pod.Spec)
+	if len(result.Tolerations) != 1 {
+		t.Fatalf("Tolerations count = %d, want 1", len(result.Tolerations))
 	}
-	tol := result.Spec.Tolerations[0]
+	tol := result.Tolerations[0]
 	if tol.Key != "node.kubernetes.io/not-ready" {
 		t.Errorf("Toleration.Key = %q", tol.Key)
 	}
@@ -637,7 +630,7 @@ func TestConvertPod_Tolerations(t *testing.T) {
 	}
 }
 
-func TestConvertPod_Affinity(t *testing.T) {
+func TestConvertPodTemplate_Affinity(t *testing.T) {
 	pod := makeK8sPod("aff-test", "ns", "Running", func(p *corev1.Pod) {
 		p.Spec.Containers = []corev1.Container{{Name: "app", Image: "img"}}
 		p.Spec.Affinity = &corev1.Affinity{
@@ -646,18 +639,18 @@ func TestConvertPod_Affinity(t *testing.T) {
 		}
 	})
 
-	result := ConvertPod(pod)
-	if result.Spec.Affinity == nil {
+	result := convertPodTemplate(&pod.Spec)
+	if result.Affinity == nil {
 		t.Fatal("Affinity is nil, want non-nil")
 	}
-	if result.Spec.Affinity.NodeAffinity != "已配置" {
-		t.Errorf("NodeAffinity = %q, want %q", result.Spec.Affinity.NodeAffinity, "已配置")
+	if result.Affinity.NodeAffinity != "已配置" {
+		t.Errorf("NodeAffinity = %q, want %q", result.Affinity.NodeAffinity, "已配置")
 	}
-	if result.Spec.Affinity.PodAntiAffinity != "已配置" {
-		t.Errorf("PodAntiAffinity = %q, want %q", result.Spec.Affinity.PodAntiAffinity, "已配置")
+	if result.Affinity.PodAntiAffinity != "已配置" {
+		t.Errorf("PodAntiAffinity = %q, want %q", result.Affinity.PodAntiAffinity, "已配置")
 	}
-	if result.Spec.Affinity.PodAffinity != "" {
-		t.Errorf("PodAffinity = %q, want empty (not configured)", result.Spec.Affinity.PodAffinity)
+	if result.Affinity.PodAffinity != "" {
+		t.Errorf("PodAffinity = %q, want empty (not configured)", result.Affinity.PodAffinity)
 	}
 }
 
@@ -718,14 +711,10 @@ func TestConvertPod_Probes(t *testing.T) {
 		t.Errorf("ReadinessProbe.Type = %q, want %q", c.ReadinessProbe.Type, "tcpSocket")
 	}
 
-	if c.StartupProbe == nil {
-		t.Fatal("StartupProbe is nil")
-	}
-	if c.StartupProbe.Type != "exec" {
-		t.Errorf("StartupProbe.Type = %q, want %q", c.StartupProbe.Type, "exec")
-	}
-	if c.StartupProbe.Command != "cat /tmp/healthy" {
-		t.Errorf("StartupProbe.Command = %q, want %q", c.StartupProbe.Command, "cat /tmp/healthy")
+	// 启动探针只有工作负载的模板带
+	startup := convertPodTemplate(&pod.Spec).Containers[0].StartupProbe
+	if startup == nil || startup.Type != "exec" || startup.Command != "cat /tmp/healthy" {
+		t.Errorf("StartupProbe = %+v, want exec cat /tmp/healthy", startup)
 	}
 }
 
@@ -980,99 +969,6 @@ func TestConvertNode_ReadyStatusUnknown(t *testing.T) {
 // TestConvertDeployment
 // =============================================================================
 
-func TestConvertDeployment_RolloutPhases(t *testing.T) {
-	tests := []struct {
-		name       string
-		conditions []appsv1.DeploymentCondition
-		paused     bool
-		wantPhase  string
-		wantBadges []string
-	}{
-		{
-			name: "Available",
-			conditions: []appsv1.DeploymentCondition{
-				{Type: appsv1.DeploymentAvailable, Status: corev1.ConditionTrue},
-			},
-			wantPhase:  "Available",
-			wantBadges: []string{"Available"},
-		},
-		{
-			name: "Progressing only",
-			conditions: []appsv1.DeploymentCondition{
-				{Type: appsv1.DeploymentProgressing, Status: corev1.ConditionTrue, Message: "updating"},
-			},
-			wantPhase:  "Progressing",
-			wantBadges: []string{"Progressing"},
-		},
-		{
-			name: "Available + Progressing keeps Available phase",
-			conditions: []appsv1.DeploymentCondition{
-				{Type: appsv1.DeploymentAvailable, Status: corev1.ConditionTrue},
-				{Type: appsv1.DeploymentProgressing, Status: corev1.ConditionTrue, Message: "in progress"},
-			},
-			wantPhase:  "Available",
-			wantBadges: []string{"Available", "Progressing"},
-		},
-		{
-			name: "ProgressDeadlineExceeded",
-			conditions: []appsv1.DeploymentCondition{
-				{Type: appsv1.DeploymentProgressing, Status: corev1.ConditionFalse, Reason: "ProgressDeadlineExceeded", Message: "deadline"},
-			},
-			wantPhase:  "Failed",
-			wantBadges: []string{"Failed"},
-		},
-		{
-			name: "ReplicaFailure",
-			conditions: []appsv1.DeploymentCondition{
-				{Type: appsv1.DeploymentReplicaFailure, Status: corev1.ConditionTrue, Message: "quota exceeded"},
-			},
-			wantPhase:  "Failed",
-			wantBadges: []string{"ReplicaFailure"},
-		},
-		{
-			name:       "No conditions",
-			conditions: nil,
-			wantPhase:  "Unknown",
-			wantBadges: nil,
-		},
-		{
-			name: "Paused adds badge",
-			conditions: []appsv1.DeploymentCondition{
-				{Type: appsv1.DeploymentAvailable, Status: corev1.ConditionTrue},
-			},
-			paused:     true,
-			wantPhase:  "Available",
-			wantBadges: []string{"Available", "Paused"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			deploy := makeK8sDeployment("test", "ns", 3, func(d *appsv1.Deployment) {
-				d.Status.Conditions = tt.conditions
-				d.Spec.Paused = tt.paused
-			})
-			result := ConvertDeployment(deploy)
-
-			if result.Rollout == nil {
-				t.Fatal("Rollout is nil")
-			}
-			if result.Rollout.Phase != tt.wantPhase {
-				t.Errorf("Phase = %q, want %q", result.Rollout.Phase, tt.wantPhase)
-			}
-			if len(result.Rollout.Badges) != len(tt.wantBadges) {
-				t.Errorf("Badges = %v, want %v", result.Rollout.Badges, tt.wantBadges)
-			} else {
-				for i, b := range tt.wantBadges {
-					if result.Rollout.Badges[i] != b {
-						t.Errorf("Badge[%d] = %q, want %q", i, result.Rollout.Badges[i], b)
-					}
-				}
-			}
-		})
-	}
-}
-
 func TestConvertDeployment_BasicFields(t *testing.T) {
 	deploy := makeK8sDeployment("web", "prod", 3, func(d *appsv1.Deployment) {
 		d.Spec.Strategy.Type = appsv1.RollingUpdateDeploymentStrategyType
@@ -1102,9 +998,6 @@ func TestConvertDeployment_BasicFields(t *testing.T) {
 	}
 	if result.Summary.Strategy != "RollingUpdate" {
 		t.Errorf("Strategy = %q, want %q", result.Summary.Strategy, "RollingUpdate")
-	}
-	if result.Summary.Age != "10d" {
-		t.Errorf("Age = %q, want %q", result.Summary.Age, "10d")
 	}
 	if result.Labels["app"] != "web" {
 		t.Errorf("Labels = %v", result.Labels)
@@ -1142,68 +1035,6 @@ func TestConvertDeployment_NilReplicas(t *testing.T) {
 // TestConvertService
 // =============================================================================
 
-func TestConvertService_Badges(t *testing.T) {
-	tests := []struct {
-		name       string
-		svcType    corev1.ServiceType
-		clusterIP  string
-		extName    string
-		wantBadges []string
-	}{
-		{
-			name:       "LoadBalancer has LB badge",
-			svcType:    corev1.ServiceTypeLoadBalancer,
-			clusterIP:  "10.96.0.1",
-			wantBadges: []string{"LB"},
-		},
-		{
-			name:       "NodePort has NodePort badge",
-			svcType:    corev1.ServiceTypeNodePort,
-			clusterIP:  "10.96.0.2",
-			wantBadges: []string{"NodePort"},
-		},
-		{
-			name:       "Headless service has Headless badge",
-			svcType:    corev1.ServiceTypeClusterIP,
-			clusterIP:  "None",
-			wantBadges: []string{"Headless"},
-		},
-		{
-			name:       "ClusterIP with no special features",
-			svcType:    corev1.ServiceTypeClusterIP,
-			clusterIP:  "10.96.0.3",
-			wantBadges: []string{},
-		},
-		{
-			name:       "ExternalName badge added",
-			svcType:    corev1.ServiceTypeExternalName,
-			extName:    "ext.example.com",
-			wantBadges: []string{"ExternalName"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			svc := makeK8sService("test-svc", "ns", tt.svcType, func(s *corev1.Service) {
-				s.Spec.ClusterIP = tt.clusterIP
-				s.Spec.ExternalName = tt.extName
-			})
-
-			result := ConvertService(svc)
-
-			if len(result.Summary.Badges) != len(tt.wantBadges) {
-				t.Errorf("Badges = %v, want %v", result.Summary.Badges, tt.wantBadges)
-				return
-			}
-			for i, b := range tt.wantBadges {
-				if result.Summary.Badges[i] != b {
-					t.Errorf("Badge[%d] = %q, want %q", i, result.Summary.Badges[i], b)
-				}
-			}
-		})
-	}
-}
-
 func TestConvertService_BasicFields(t *testing.T) {
 	svc := makeK8sService("my-svc", "prod", corev1.ServiceTypeClusterIP, func(s *corev1.Service) {
 		s.Spec.ClusterIP = "10.96.0.1"
@@ -1223,17 +1054,8 @@ func TestConvertService_BasicFields(t *testing.T) {
 	if result.Summary.Type != "ClusterIP" {
 		t.Errorf("Type = %q, want %q", result.Summary.Type, "ClusterIP")
 	}
-	if result.Summary.PortsCount != 2 {
-		t.Errorf("PortsCount = %d, want 2", result.Summary.PortsCount)
-	}
-	if !result.Summary.HasSelector {
-		t.Errorf("HasSelector = false, want true")
-	}
 	if result.Summary.ClusterIP != "10.96.0.1" {
 		t.Errorf("ClusterIP = %q", result.Summary.ClusterIP)
-	}
-	if result.Summary.Age != "10d" {
-		t.Errorf("Age = %q, want %q", result.Summary.Age, "10d")
 	}
 
 	// Ports
@@ -1765,83 +1587,6 @@ func TestConvertStatefulSet_BasicFields(t *testing.T) {
 	}
 }
 
-func TestConvertStatefulSet_Rollout(t *testing.T) {
-	tests := []struct {
-		name            string
-		replicas        int32
-		readyReplicas   int32
-		updatedReplicas int32
-		currentRevision string
-		updateRevision  string
-		wantPhase       string
-		wantBadgeCount  int
-	}{
-		{
-			name:            "Complete - all ready and updated",
-			replicas:        3,
-			readyReplicas:   3,
-			updatedReplicas: 3,
-			currentRevision: "rev-1",
-			updateRevision:  "rev-1",
-			wantPhase:       "Complete",
-			wantBadgeCount:  0,
-		},
-		{
-			name:            "Progressing - updated < replicas",
-			replicas:        3,
-			readyReplicas:   3,
-			updatedReplicas: 1,
-			currentRevision: "rev-1",
-			updateRevision:  "rev-2",
-			wantPhase:       "Progressing",
-			wantBadgeCount:  2, // "Updating" + "NewRevision"
-		},
-		{
-			name:            "Progressing - ready < replicas",
-			replicas:        3,
-			readyReplicas:   1,
-			updatedReplicas: 3,
-			currentRevision: "rev-1",
-			updateRevision:  "rev-1",
-			wantPhase:       "Progressing",
-			wantBadgeCount:  1, // "Scaling"
-		},
-		{
-			name:            "NewRevision badge when revisions differ",
-			replicas:        3,
-			readyReplicas:   3,
-			updatedReplicas: 3,
-			currentRevision: "rev-1",
-			updateRevision:  "rev-2",
-			wantPhase:       "Complete",
-			wantBadgeCount:  1, // "NewRevision"
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			sts := makeK8sStatefulSet("test", "ns", tt.replicas, func(s *appsv1.StatefulSet) {
-				s.Status.ReadyReplicas = tt.readyReplicas
-				s.Status.UpdatedReplicas = tt.updatedReplicas
-				s.Status.CurrentRevision = tt.currentRevision
-				s.Status.UpdateRevision = tt.updateRevision
-			})
-
-			result := ConvertStatefulSet(sts)
-
-			if result.Rollout == nil {
-				t.Fatal("Rollout is nil")
-			}
-			if result.Rollout.Phase != tt.wantPhase {
-				t.Errorf("Phase = %q, want %q", result.Rollout.Phase, tt.wantPhase)
-			}
-			if len(result.Rollout.Badges) != tt.wantBadgeCount {
-				t.Errorf("Badges = %v (count %d), want count %d", result.Rollout.Badges, len(result.Rollout.Badges), tt.wantBadgeCount)
-			}
-		})
-	}
-}
-
 func TestConvertStatefulSet_VolumeClaimTemplates(t *testing.T) {
 	sts := makeK8sStatefulSet("db", "ns", 1, func(s *appsv1.StatefulSet) {
 		storageClass := "fast-ssd"
@@ -1910,95 +1655,6 @@ func TestConvertDaemonSet_BasicFields(t *testing.T) {
 	}
 	if result.Summary.Age != "10d" {
 		t.Errorf("Age = %q, want %q", result.Summary.Age, "10d")
-	}
-}
-
-func TestConvertDaemonSet_Rollout(t *testing.T) {
-	tests := []struct {
-		name             string
-		desired          int32
-		updated          int32
-		ready            int32
-		misscheduled     int32
-		unavailable      int32
-		wantPhase        string
-		wantBadgeContain []string
-	}{
-		{
-			name:             "Complete",
-			desired:          3,
-			updated:          3,
-			ready:            3,
-			wantPhase:        "Complete",
-			wantBadgeContain: []string{},
-		},
-		{
-			name:             "Progressing - updating",
-			desired:          3,
-			updated:          1,
-			ready:            3,
-			wantPhase:        "Progressing",
-			wantBadgeContain: []string{"Updating"},
-		},
-		{
-			name:             "Progressing - not ready",
-			desired:          3,
-			updated:          3,
-			ready:            1,
-			wantPhase:        "Progressing",
-			wantBadgeContain: []string{"Scaling"},
-		},
-		{
-			name:             "Misscheduled badge",
-			desired:          3,
-			updated:          3,
-			ready:            3,
-			misscheduled:     1,
-			wantPhase:        "Complete",
-			wantBadgeContain: []string{"Misscheduled"},
-		},
-		{
-			name:             "Unavailable badge",
-			desired:          3,
-			updated:          3,
-			ready:            3,
-			unavailable:      1,
-			wantPhase:        "Complete",
-			wantBadgeContain: []string{"Unavailable"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ds := makeK8sDaemonSet("test", "ns", func(d *appsv1.DaemonSet) {
-				d.Status.DesiredNumberScheduled = tt.desired
-				d.Status.UpdatedNumberScheduled = tt.updated
-				d.Status.NumberReady = tt.ready
-				d.Status.NumberMisscheduled = tt.misscheduled
-				d.Status.NumberUnavailable = tt.unavailable
-			})
-
-			result := ConvertDaemonSet(ds)
-
-			if result.Rollout == nil {
-				t.Fatal("Rollout is nil")
-			}
-			if result.Rollout.Phase != tt.wantPhase {
-				t.Errorf("Phase = %q, want %q", result.Rollout.Phase, tt.wantPhase)
-			}
-			for _, wantBadge := range tt.wantBadgeContain {
-				found := false
-				for _, b := range result.Rollout.Badges {
-					if b == wantBadge {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("Badges %v does not contain %q", result.Rollout.Badges, wantBadge)
-				}
-			}
-		})
 	}
 }
 
@@ -2722,5 +2378,15 @@ func TestConvertPodContainer_LastTerminationExitCode(t *testing.T) {
 	}
 	if got := convertPodContainer(spec, corev1.ContainerStatus{Name: "app"}); got.LastTerminationExitCode != nil {
 		t.Errorf("没有上一次结束：%v", *got.LastTerminationExitCode)
+	}
+}
+
+// 容器的终止信息、等待说明里的文字不送给主控：容器可以把日志尾部写进终止信息。原因、退出码照送（阳性对照）
+func TestConvertPodContainer_NoTerminationMessage(t *testing.T) {
+	ended := corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: 1, Reason: "Error", Message: "log tail"}}
+	got := convertPodContainer(&corev1.Container{Name: "app"}, corev1.ContainerStatus{Name: "app", State: ended, LastTerminationState: ended})
+	b, err := json.Marshal(got)
+	if err != nil || strings.Contains(string(b), "log tail") || !strings.Contains(string(b), `"lastTerminationReason":"Error"`) {
+		t.Errorf("%s %v", b, err)
 	}
 }

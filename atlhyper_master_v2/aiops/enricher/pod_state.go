@@ -109,7 +109,6 @@ func snapshotIncidentPods(snap *cluster.ClusterSnapshot, entities []*database.AI
 
 // describeContainer 一行描述：当前状态 | 重启次数 | 上次退出（原因 @ 时间；重启 0 次且没有记录时写只说明这个实例上没有）。startedAt 不为零时，上次退出早于
 // startedAt − baseline.RecentCrashWindow 的加一句「早于这次事件开始，不是这次的原因」（上一次退出的原因一直留在状态里，直到下一次退出）。
-// ⛔ 不带终止信息的文字：容器可以把日志尾部写成终止信息（terminationMessagePolicy: FallbackToLogsOnError），属于凭据档，不交给 AI
 func describeContainer(c cluster.PodContainerDetail, round incidentRound) string {
 	state := c.State
 	if c.StateReason != "" {

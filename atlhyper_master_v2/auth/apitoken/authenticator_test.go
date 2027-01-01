@@ -114,20 +114,9 @@ func TestAuthenticate_ValidToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("有效令牌应通过：%v", err)
 	}
-	want := Caller{UserID: 7, Username: "chatbot", Level: 2, TokenID: 42, TokenName: "chatbot-prod", ExpiresAt: expiresAt}
+	want := Caller{UserID: 7, Username: "chatbot", Level: 2, TokenID: 42}
 	if caller != want {
 		t.Errorf("Caller = %+v\nwant     %+v", caller, want)
-	}
-}
-
-func TestAuthenticate_NoExpiryMeansZeroExpiresAt(t *testing.T) {
-	store, users, plaintext := fixture(t, nil)
-	caller, err := authenticate(store, users, plaintext)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !caller.ExpiresAt.IsZero() {
-		t.Errorf("不过期的令牌 ExpiresAt 应为零值，实际 %v", caller.ExpiresAt)
 	}
 }
 

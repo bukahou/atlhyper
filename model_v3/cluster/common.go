@@ -47,13 +47,6 @@ type WorkloadCondition struct {
 	LastTransitionTime string `json:"lastTransitionTime,omitempty"`
 }
 
-// WorkloadRollout 工作负载发布状态
-type WorkloadRollout struct {
-	Phase   string   `json:"phase"`
-	Message string   `json:"message,omitempty"`
-	Badges  []string `json:"badges,omitempty"`
-}
-
 // ============================================================
 // Pod 模板及容器（Deployment/StatefulSet/DaemonSet/Job 共用）
 // ============================================================

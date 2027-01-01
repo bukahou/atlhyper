@@ -51,9 +51,8 @@ func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 	var history model.SLODomainHistoryResponse
 	contract.Fill(&history)
 	ingress := []slomodel.IngressSLO{{
-		ServiceKey: "shop-web", TotalRequests: 10, RPS: 1, P50Ms: 5, P95Ms: 20, P99Ms: 40, AvgMs: 8,
+		ServiceKey: "shop-web", TotalRequests: 10, RPS: 1, P95Ms: 20, P99Ms: 40, AvgMs: 8,
 		StatusCodes:    []slomodel.StatusCodeCount{{Code: "200", Count: 10}},
-		Methods:        []slomodel.MethodCount{{Method: "GET", Count: 10}},
 		LatencyBuckets: []slomodel.LatencyBucket{{LE: 10, Count: 6}, {LE: 50, Count: 3}, {Inf: true, Count: 1}},
 	}}
 	var errorsResp model.SLODomainErrorsResponse

@@ -32,17 +32,9 @@ type PodSummary struct {
 
 // PodSpec Pod 规格
 type PodSpec struct {
-	RestartPolicy                 string            `json:"restartPolicy,omitempty"`
-	ServiceAccountName            string            `json:"serviceAccountName,omitempty"`
-	NodeSelector                  map[string]string `json:"nodeSelector,omitempty"`
-	Tolerations                   []Toleration      `json:"tolerations,omitempty"`
-	Affinity                      *Affinity         `json:"affinity,omitempty"`
-	DNSPolicy                     string            `json:"dnsPolicy,omitempty"`
-	HostNetwork                   bool              `json:"hostNetwork,omitempty"`
-	RuntimeClassName              string            `json:"runtimeClassName,omitempty"`
-	PriorityClassName             string            `json:"priorityClassName,omitempty"`
-	TerminationGracePeriodSeconds *int64            `json:"terminationGracePeriodSeconds,omitempty"`
-	ImagePullSecrets              []string          `json:"imagePullSecrets,omitempty"`
+	HostNetwork                   bool     `json:"hostNetwork,omitempty"`
+	TerminationGracePeriodSeconds *int64   `json:"terminationGracePeriodSeconds,omitempty"`
+	ImagePullSecrets              []string `json:"imagePullSecrets,omitempty"`
 }
 
 // PodStatus Pod 状态
@@ -87,33 +79,27 @@ type PodContainerDetail struct {
 	// Image 运行中的镜像（容器状态里的；还没有状态时为 spec 写的）
 	Image string `json:"image"`
 	// SpecImage Pod spec 里写的镜像；ImageID 运行中的镜像 ID（容器状态的 imageID）。旧版 Agent 不带
-	SpecImage       string          `json:"specImage,omitempty"`
-	ImageID         string          `json:"imageId,omitempty"`
-	ImagePullPolicy string          `json:"imagePullPolicy,omitempty"`
-	Command         []string        `json:"command,omitempty"`
-	Args            []string        `json:"args,omitempty"`
-	WorkingDir      string          `json:"workingDir,omitempty"`
-	Ports           []ContainerPort `json:"ports,omitempty"`
-	Envs            []EnvVar        `json:"envs,omitempty"`
+	SpecImage string          `json:"specImage,omitempty"`
+	ImageID   string          `json:"imageId,omitempty"`
+	Command   []string        `json:"command,omitempty"`
+	Args      []string        `json:"args,omitempty"`
+	Ports     []ContainerPort `json:"ports,omitempty"`
+	Envs      []EnvVar        `json:"envs,omitempty"`
 	// EnvFrom 整份引用的 ConfigMap / Secret（见 ContainerDetail.EnvFrom）；旧版 Agent 不带
-	EnvFrom      []EnvFromSource   `json:"envFrom,omitempty"`
-	VolumeMounts []VolumeMount     `json:"volumeMounts,omitempty"`
-	Requests     map[string]string `json:"requests,omitempty"`
-	Limits       map[string]string `json:"limits,omitempty"`
+	EnvFrom  []EnvFromSource   `json:"envFrom,omitempty"`
+	Requests map[string]string `json:"requests,omitempty"`
+	Limits   map[string]string `json:"limits,omitempty"`
 	// MemoryUsage 这个容器用着的内存（K8s 的写法）。只有一个容器的 Pod 不带：就是 Pod 的 Status.MemoryUsage；旧版 Agent 不带
 	MemoryUsage    string `json:"memoryUsage,omitempty"`
 	LivenessProbe  *Probe `json:"livenessProbe,omitempty"`
 	ReadinessProbe *Probe `json:"readinessProbe,omitempty"`
-	StartupProbe   *Probe `json:"startupProbe,omitempty"`
 
-	State                  string `json:"state"`
-	StateReason            string `json:"stateReason,omitempty"`
-	StateMessage           string `json:"stateMessage,omitempty"`
-	Ready                  bool   `json:"ready"`
-	RestartCount           int32  `json:"restartCount"`
-	LastTerminationReason  string `json:"lastTerminationReason,omitempty"`
-	LastTerminationMessage string `json:"lastTerminationMessage,omitempty"`
-	LastTerminationTime    string `json:"lastTerminationTime,omitempty"`
+	State                 string `json:"state"`
+	StateReason           string `json:"stateReason,omitempty"`
+	Ready                 bool   `json:"ready"`
+	RestartCount          int32  `json:"restartCount"`
+	LastTerminationReason string `json:"lastTerminationReason,omitempty"`
+	LastTerminationTime   string `json:"lastTerminationTime,omitempty"`
 	// LastTerminationExitCode 上一次结束的退出码；没有上一次结束的记录、或旧版 Agent 不带时为 nil（不知道，不是 0）
 	LastTerminationExitCode *int32 `json:"lastTerminationExitCode,omitempty"`
 }

@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-// States 成员页要的：这几个本地账号设没设过口令、锁到什么时候。内核没有列出的方法，直接读它的两张表，锁没锁按它的规则判。
+// States 成员页要的：这几个本地账号锁到什么时候。内核没有列出的方法，直接读它的计数表，锁没锁按它的规则判。
 //
 // 计数里的登录名是别人填的原文，可能是误填的口令：只按已有账号的名字去取，对不上的一概不读出来
 func (a *LocalAccounts) States(ctx context.Context, users []*database.User) (map[int64]AccountState, error) {
@@ -26,16 +26,12 @@ func (a *LocalAccounts) States(ctx context.Context, users []*database.User) (map
 	if len(keys) == 0 {
 		return out, nil
 	}
-	holders, err := a.cfg.Users.PasswordHolders(ctx)
-	if err != nil {
-		return nil, err
-	}
 	counters, err := a.cfg.Users.SignInCounters(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
 	for id, own := range keysOf {
-		out[id] = AccountState{HasPassword: holders[id], LockedUntil: a.lockedUntil(own, counters)}
+		out[id] = AccountState{LockedUntil: a.lockedUntil(own, counters)}
 	}
 	return out, nil
 }

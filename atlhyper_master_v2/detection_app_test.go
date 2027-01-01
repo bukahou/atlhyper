@@ -246,8 +246,8 @@ func (w *sceneWorld) addApp(snap *cluster.ClusterSnapshot, a *sceneApp, now time
 	template := cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: a.name, Image: a.image(a.rev), Limits: map[string]string{"memory": cmp.Or(a.limits[a.rev], "512Mi")}}}}
 	uid, generation := fmt.Sprintf("00000000-0000-0000-0000-%012d", a.index+1), int64(a.rev+1)
 	if a.daemon {
-		addDaemonSet(snap, a, cluster.DaemonSetStatus{ObservedGeneration: generation, DesiredNumberScheduled: want, CurrentNumberScheduled: total, NumberReady: ready, NumberAvailable: ready,
-			NumberUnavailable: want - ready, UpdatedNumberScheduled: updated}, uid, template)
+		addDaemonSet(snap, a, cluster.DaemonSetStatus{ObservedGeneration: generation, DesiredNumberScheduled: want, NumberAvailable: ready,
+			UpdatedNumberScheduled: updated}, total, uid, template)
 		return
 	}
 	if a.stateful {
@@ -259,7 +259,7 @@ func (w *sceneWorld) addApp(snap *cluster.ClusterSnapshot, a *sceneApp, now time
 		}
 		snap.StatefulSets = append(snap.StatefulSets, cluster.StatefulSet{
 			Summary: cluster.StatefulSetSummary{UID: uid, Generation: generation, Name: a.name, Namespace: a.ns, Replicas: want, Ready: ready, Current: total, Updated: updated, Available: ready, CreatedAt: a.born},
-			Status: cluster.StatefulSetStatus{ObservedGeneration: generation, Replicas: total, ReadyReplicas: ready, CurrentReplicas: total, UpdatedReplicas: updated, AvailableReplicas: ready,
+			Status: cluster.StatefulSetStatus{ObservedGeneration: generation, UpdatedReplicas: updated,
 				CurrentRevision: from, UpdateRevision: fmt.Sprintf("%s-%d", a.name, a.rev+1)},
 			Template: template, Labels: map[string]string{}})
 		return
@@ -273,9 +273,8 @@ func (w *sceneWorld) addApp(snap *cluster.ClusterSnapshot, a *sceneApp, now time
 			Unavailable: max(want-ready, 0), CreatedAt: a.born},
 		Spec:     cluster.DeploymentSpec{Replicas: &want, Selector: &cluster.LabelSelector{MatchLabels: labels}, Strategy: &cluster.DeploymentStrategy{Type: strategy}},
 		Template: template,
-		Status: cluster.DeploymentStatus{ObservedGeneration: generation, Replicas: total, UpdatedReplicas: updated, ReadyReplicas: ready, AvailableReplicas: ready,
-			UnavailableReplicas: max(want-ready, 0)},
-		Labels: map[string]string{}})
+		Status:   cluster.DeploymentStatus{ObservedGeneration: generation, Replicas: total, UpdatedReplicas: updated, AvailableReplicas: ready},
+		Labels:   map[string]string{}})
 	w.annotate(&snap.Deployments[len(snap.Deployments)-1], a, now)
 	for rev := range a.rev + 1 {
 		if a.replaced(rev) {
