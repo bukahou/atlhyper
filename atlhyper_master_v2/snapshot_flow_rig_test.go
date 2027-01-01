@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/capacity"
+	"AtlHyper/atlhyper_master/services/serviceworkload"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -48,7 +49,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/service/operations"
 	"AtlHyper/atlhyper_master_v2/service/query"
 	eventsync "AtlHyper/atlhyper_master_v2/service/sync"
-	"AtlHyper/atlhyper_master_v2/serviceworkload"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/command"

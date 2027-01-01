@@ -3,7 +3,7 @@
 package atlhyper_master_v2
 
 import (
-	"AtlHyper/atlhyper_master_v2/genai"
+	"AtlHyper/atlhyper_master/services/genai"
 	"context"
 	"slices"
 

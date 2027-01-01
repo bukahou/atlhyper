@@ -3,7 +3,7 @@ package tools
 // service_routing.go 域名、K8s 的 Service、链路里的服务名怎么对应
 
 import (
-	"AtlHyper/atlhyper_master_v2/entrypath"
+	"AtlHyper/atlhyper_master/services/entrypath"
 	"slices"
 	"strings"
 

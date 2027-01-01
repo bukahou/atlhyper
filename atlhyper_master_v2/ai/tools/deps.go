@@ -4,7 +4,7 @@
 package tools
 
 import (
-	"AtlHyper/atlhyper_master_v2/entrypath"
+	"AtlHyper/atlhyper_master/services/entrypath"
 	"context"
 	"time"
 

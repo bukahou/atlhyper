@@ -3,9 +3,9 @@ package query
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master/services/serviceidentity"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/serviceidentity"
 )
 
 // ServiceColorReader 记下的服务颜色（serviceidentity.Colors 满足）

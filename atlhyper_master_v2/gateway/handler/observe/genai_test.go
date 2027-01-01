@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/services/genai"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/genai"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 )

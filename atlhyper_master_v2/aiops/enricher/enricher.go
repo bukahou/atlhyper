@@ -4,9 +4,9 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master/services/entrypath"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/modeltime"
-	"AtlHyper/atlhyper_master_v2/entrypath"
 	"context"
 	"sync"
 	"time"
