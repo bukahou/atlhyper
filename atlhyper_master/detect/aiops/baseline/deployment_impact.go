@@ -121,5 +121,8 @@ func deploymentImpactScore(ratio float64) float64 {
 
 // unavailableText 事件里写的那一句；页面从「不可用 N%」里取比例
 func unavailableText(kind, namespace, name string, ratio float64) string {
-	return fmt.Sprintf("%s %s/%s 不可用 %.0f%%", kind, namespace, name, ratio*100)
+	return fmt.Sprintf("%s %s/%s 不可用 %s%%", kind, namespace, name, unavailablePercent(ratio))
 }
+
+// unavailablePercent 不可用的百分比，也是这种信号的原因码
+func unavailablePercent(ratio float64) string { return fmt.Sprintf("%.0f", ratio*100) }

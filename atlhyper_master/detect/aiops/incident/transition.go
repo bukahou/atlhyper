@@ -55,9 +55,9 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 			writes = s.followedByWrites(transition)
 			break
 		}
-		writes = s.closedWrites(transition, aiops.CloseReasonRecovered, "事件已关闭: 恢复观察期满")
+		writes = s.closedWrites(transition, aiops.CloseReasonRecovered)
 	case aiops.TransitionClosedStale:
-		writes = s.closedWrites(transition, aiops.CloseReasonStale, "事件已关闭: 主体长时间没有数据（对象已删除或 Station 断连）")
+		writes = s.closedWrites(transition, aiops.CloseReasonStale)
 	case aiops.TransitionNewUsual:
 		writes = s.newUsualWrites(transition)
 	case aiops.TransitionConditionMatched:
@@ -115,7 +115,7 @@ func (s *Store) createdWrites(t aiops.IncidentTransition, risk *aiops.SubjectRis
 		{"创建事件 " + id, func(ctx context.Context) error { return s.repo.CreateIncident(ctx, inc) }},
 	}
 	writes = append(writes, s.memberWrites(id, t.RootCause, risk)...)
-	writes = append(writes, s.timelineWrite(id, t.At, aiops.TimelineStateChange, t.RootCause, "状态变更: healthy → warning"))
+	writes = append(writes, s.timelineWrite(id, t.At, aiops.TimelineStateChange, t.RootCause, stateChangeDetail(aiops.StateChangeDetail{To: aiops.StateWarning})))
 	writes = append(writes, s.leadSignalWrites(id, t.At, risk)...)
 
 	log.Info("事件已创建", "id", id, "subject", t.SubjectKey, "rootCause", t.RootCause, "severity", t.Severity)
@@ -132,7 +132,7 @@ func (s *Store) escalatedWrites(t aiops.IncidentTransition, risk *aiops.SubjectR
 	}
 	writes = append(writes, s.leadWrites(t, risk)...)
 	writes = append(writes, s.timelineWrite(id, t.At, aiops.TimelineStateChange, t.RootCause,
-		fmt.Sprintf("状态变更 → %s (风险 %s)", aiops.StateIncident, displayRisk(t.RFinal))))
+		stateChangeDetail(aiops.StateChangeDetail{To: aiops.StateIncident, Risk: displayRisk(t.RFinal)})))
 	return append(writes, s.leadSignalWrites(id, t.At, risk)...)
 }
 
@@ -142,7 +142,7 @@ func (s *Store) severityRaisedWrites(t aiops.IncidentTransition, risk *aiops.Sub
 	writes := []pendingWrite{s.severityWrite(t)}
 	writes = append(writes, s.leadWrites(t, risk)...)
 	writes = append(writes, s.timelineWrite(id, t.At, aiops.TimelineSeverityRaised, t.RootCause,
-		fmt.Sprintf("严重度升高 → %s (风险 %s)", t.Severity, displayRisk(t.RFinal))))
+		stateChangeDetail(aiops.StateChangeDetail{Severity: t.Severity, Risk: displayRisk(t.RFinal)})))
 	return append(writes, s.leadSignalWrites(id, t.At, risk)...)
 }
 
@@ -208,9 +208,9 @@ func sameMatcher(a, b aiops.ConditionMatchDetail) bool {
 // recoveryStartedWrites → 恢复观察：状态、至今的峰值风险、时间线。成员不动（这一轮的风险已经回落）
 func (s *Store) recoveryStartedWrites(t aiops.IncidentTransition) []pendingWrite {
 	id := t.IncidentID
-	detail := fmt.Sprintf("状态变更 → %s (风险 %s)", aiops.StateRecovery, displayRisk(t.RFinal))
-	if t.SubjectGone {
-		detail = fmt.Sprintf("状态变更 → %s (%s)", aiops.StateRecovery, subjectGoneNote)
+	detail := aiops.StateChangeDetail{To: aiops.StateRecovery, Risk: displayRisk(t.RFinal)}
+	if t.SubjectGone { // 不是风险回落
+		detail = aiops.StateChangeDetail{To: aiops.StateRecovery, Reason: TimelineReasonSubjectDeleted}
 	}
 	ended := t.AnomalyEndedAt()
 	writes := []pendingWrite{
@@ -223,8 +223,8 @@ func (s *Store) recoveryStartedWrites(t aiops.IncidentTransition) []pendingWrite
 		// 复发过的事件按时间线分段，每一段的结束取这一条
 		writes = append(writes, s.timelineWrite(id, ended, aiops.TimelineRiskCleared, t.RootCause, ""))
 	}
-	// 独立类型：进入恢复观察的时刻据此结构化识别（文案前缀不变，旧数据仍靠它兼容）
-	return append(writes, s.timelineWrite(id, t.At, aiops.TimelineRecoveryStarted, t.RootCause, detail))
+	// 独立类型：进入恢复观察的时刻据此识别
+	return append(writes, s.timelineWrite(id, t.At, aiops.TimelineRecoveryStarted, t.RootCause, stateChangeDetail(detail)))
 }
 
 // followedByWrites 恢复后稳定够久又出问题、另开了一起：这一起按已恢复关闭（异常时长沿用进入恢复观察时记下的），
@@ -242,12 +242,12 @@ func (s *Store) followedByWrites(t aiops.IncidentTransition) []pendingWrite {
 }
 
 // closedWrites 关闭：至今的峰值风险、结束时间与关闭原因、时间线。严重度是峰值，关闭时保留
-func (s *Store) closedWrites(t aiops.IncidentTransition, reason, detail string) []pendingWrite {
+func (s *Store) closedWrites(t aiops.IncidentTransition, reason string) []pendingWrite {
 	id := t.IncidentID
 	return []pendingWrite{
 		s.peakRiskWrite(t),
 		{"关闭事件 " + id, func(ctx context.Context) error { return s.repo.Resolve(ctx, id, t.At, reason) }},
-		s.timelineWrite(id, t.At, aiops.TimelineStateChange, t.RootCause, detail),
+		s.timelineWrite(id, t.At, aiops.TimelineStateChange, t.RootCause, stateChangeDetail(aiops.StateChangeDetail{To: aiops.StateStable, Reason: reason})),
 	}
 }
 

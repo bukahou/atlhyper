@@ -238,8 +238,8 @@ func TestApplyTransition_SeverityRaised(t *testing.T) {
 	for _, entry := range detail.Timeline {
 		if entry.EventType == aiops.TimelineSeverityRaised {
 			found = true
-			if entry.Detail != "严重度升高 → high (风险 75)" {
-				t.Errorf("时间线文案 = %q", entry.Detail)
+			if entry.Detail != `{"severity":"high","risk":75}` {
+				t.Errorf("时间线内容 = %q", entry.Detail)
 			}
 		}
 	}
