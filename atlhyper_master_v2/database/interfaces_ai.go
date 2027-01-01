@@ -40,7 +40,6 @@ type AIProviderRepository interface {
 
 	// 角色路由
 	UpdateRoles(ctx context.Context, id int64, roles []string) error
-	FindByRole(ctx context.Context, role string) (*AIProvider, error)
 
 	// 统计更新
 	IncrementUsage(ctx context.Context, id int64, requests, tokens int64, cost float64) error
@@ -49,12 +48,8 @@ type AIProviderRepository interface {
 
 // AIProviderModelRepository 提供商模型管理接口
 type AIProviderModelRepository interface {
-	Create(ctx context.Context, m *AIProviderModel) error
-	Delete(ctx context.Context, id int64) error
-	GetByID(ctx context.Context, id int64) (*AIProviderModel, error)
 	ListByProvider(ctx context.Context, provider string) ([]*AIProviderModel, error)
 	ListAll(ctx context.Context) ([]*AIProviderModel, error)
-	GetDefaultModel(ctx context.Context, provider string) (*AIProviderModel, error)
 }
 
 // ==================== AI Role Budget Repository 接口 ====================
@@ -64,7 +59,6 @@ type AIRoleBudgetRepository interface {
 	Get(ctx context.Context, role string) (*AIRoleBudget, error)
 	ListAll(ctx context.Context) ([]*AIRoleBudget, error)
 	Upsert(ctx context.Context, budget *AIRoleBudget) error
-	Delete(ctx context.Context, role string) error
 	IncrementUsage(ctx context.Context, role string, usage AIBudgetUsage) error
 	// ResetDailyUsage / ResetMonthlyUsage 只在库里记的上次重置早于 periodStart（或从没重置过）时清零并把重置时间记为 now，
 	// 判断与清零是同一条语句；返回这次是否清了（false = 本期已经有人清过，库里的用量是本期的）
@@ -87,13 +81,9 @@ type AIReportRepository interface {
 	LatestQuickLooks(ctx context.Context, clusterID string) (map[string]*AIReport, error)
 	// GetByID 一份报告；没有时 (nil, nil)
 	GetByID(ctx context.Context, id int64) (*AIReport, error)
-	ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*AIReport, error)
-	CountByClusterAndRole(ctx context.Context, clusterID, role string, since time.Time) (int, error)
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
 	// ClearStepContentBefore 早于 before 的深度分析报告：调查步骤里内容档的结果摘要清空（标「已过保留期」），返回改了几份报告
 	ClearStepContentBefore(ctx context.Context, before time.Time) (int64, error)
-	UpdateInvestigationSteps(ctx context.Context, id int64, steps string) error
-	UpdateResult(ctx context.Context, id int64, report *AIReport) error
 	// ReplaceTrigger 第 id 行的触发还是 from 时改成 to；返回改了几行（已不是 from 时为 0）
 	ReplaceTrigger(ctx context.Context, id int64, from, to string) (int64, error)
 	// ClearOutdated 第 id 行的 Outdated 还是 from 时清空；返回这次是否清了
@@ -139,12 +129,8 @@ type AIProviderDialect interface {
 
 // AIProviderModelDialect 提供商模型 SQL 方言
 type AIProviderModelDialect interface {
-	Insert(m *AIProviderModel) (query string, args []any)
-	Delete(id int64) (query string, args []any)
-	SelectByID(id int64) (query string, args []any)
 	SelectByProvider(provider string) (query string, args []any)
 	SelectAll() (query string, args []any)
-	SelectDefault(provider string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIProviderModel, error)
 }
 
@@ -153,7 +139,6 @@ type AIRoleBudgetDialect interface {
 	Upsert(b *AIRoleBudget) (query string, args []any)
 	SelectByRole(role string) (query string, args []any)
 	SelectAll() (query string, args []any)
-	Delete(role string) (query string, args []any)
 	IncrementUsage(role string, usage AIBudgetUsage) (query string, args []any)
 	ResetDailyUsage(role string, periodStart, now time.Time) (query string, args []any)
 	ResetMonthlyUsage(role string, periodStart, now time.Time) (query string, args []any)
@@ -166,12 +151,8 @@ type AIReportDialect interface {
 	InsertIfIncident(r *AIReport, mark IncidentMark) (query string, args []any)
 	SelectByIncident(incidentID string) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
-	SelectByCluster(clusterID, role string, limit int) (query string, args []any)
-	CountByClusterAndRole(clusterID, role string, since time.Time) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
 	ClearStepContentBefore(before time.Time) (query string, args []any)
-	UpdateInvestigationSteps(id int64, steps string) (query string, args []any)
-	UpdateResult(id int64, r *AIReport) (query string, args []any)
 	ReplaceTrigger(id int64, from, to string) (query string, args []any)
 	ClearOutdated(id int64, from string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIReport, error)

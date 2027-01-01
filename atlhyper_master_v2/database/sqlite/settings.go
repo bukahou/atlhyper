@@ -32,10 +32,6 @@ func (d *settingsDialect) Delete(key string) (string, []any) {
 	return "DELETE FROM settings WHERE key = ?", []any{key}
 }
 
-func (d *settingsDialect) SelectAll() (string, []any) {
-	return "SELECT key, value, description, updated_at, updated_by FROM settings", nil
-}
-
 func (d *settingsDialect) ScanRow(rows *sql.Rows) (*database.Setting, error) {
 	s := &database.Setting{}
 	var updatedAt string

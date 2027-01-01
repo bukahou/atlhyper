@@ -223,6 +223,8 @@ func (r *readRig) seedArgs(ctx context.Context, method reflect.Type, name, full 
 			r.samples.fill(value, "", "", 0)
 		case in.Kind() == reflect.Int || in.Kind() == reflect.Int64:
 			value.SetInt(10)
+		case full == "AIAutonomy.SaveWithTriggerMode" && in.Kind() == reflect.String:
+			// 角色与触发方式给空：只写档位这一行
 		default:
 			return nil, false
 		}

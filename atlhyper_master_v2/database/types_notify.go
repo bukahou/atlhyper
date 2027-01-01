@@ -84,14 +84,6 @@ type NotifyAlert struct {
 	ChangeToldAt *time.Time
 }
 
-// NotifyAlertQueryOpts 告警列表的查询条件
-type NotifyAlertQueryOpts struct {
-	Status    string // 空 = 全部
-	ClusterID string // 空 = 全部
-	Limit     int
-	Offset    int
-}
-
 // 送达记录的状态
 const (
 	NotifyDeliveryPending    = "pending"     // 已建批次，尚未发出

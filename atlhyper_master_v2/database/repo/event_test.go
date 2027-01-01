@@ -60,10 +60,10 @@ func TestEventUpsert_FollowsGrowth(t *testing.T) {
 	ctx := context.Background()
 	last := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-	if err := db.Event.Upsert(ctx, warningEvent(3, last, "back-off 10s")); err != nil {
+	if err := db.Event.UpsertBatch(ctx, []*database.ClusterEvent{warningEvent(3, last, "back-off 10s")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Event.Upsert(ctx, warningEvent(7, last.Add(5*time.Minute), "back-off 40s")); err != nil {
+	if err := db.Event.UpsertBatch(ctx, []*database.ClusterEvent{warningEvent(7, last.Add(5*time.Minute), "back-off 40s")}); err != nil {
 		t.Fatal(err)
 	}
 	got := storedEvent(t, db)
@@ -84,10 +84,10 @@ func TestEventUpsert_OlderRecordDoesNotRegress(t *testing.T) {
 	ctx := context.Background()
 	last := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-	if err := db.Event.Upsert(ctx, warningEvent(7, last, "back-off 40s")); err != nil {
+	if err := db.Event.UpsertBatch(ctx, []*database.ClusterEvent{warningEvent(7, last, "back-off 40s")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Event.Upsert(ctx, warningEvent(1, last.Add(-10*time.Minute), "back-off 10s")); err != nil {
+	if err := db.Event.UpsertBatch(ctx, []*database.ClusterEvent{warningEvent(1, last.Add(-10*time.Minute), "back-off 10s")}); err != nil {
 		t.Fatal(err)
 	}
 	got := storedEvent(t, db)

@@ -30,18 +30,9 @@ type ClusterEvent struct {
 // EventQueryOpts 查询选项
 type EventQueryOpts struct {
 	Type   string    // 过滤类型: Normal / Warning
-	Reason string    // 过滤原因
 	Since  time.Time // 起始时间
-	Until  time.Time // 结束时间
 	Limit  int       // 限制条数
 	Offset int       // 偏移量
-}
-
-// HourlyEventCount 每小时事件统计
-type HourlyEventCount struct {
-	Hour         string // 格式: 2006-01-02T15
-	WarningCount int
-	NormalCount  int
 }
 
 // HourlyKindCount 每小时按资源类型统计
@@ -129,10 +120,7 @@ const (
 // CommandQueryOpts 命令查询选项
 type CommandQueryOpts struct {
 	ClusterID string   // 集群 ID
-	Source    string   // web / ai
 	Status    string   // pending / running / success / failed / timeout
-	Action    string   // restart / scale / delete_pod / cordon / uncordon
-	Search    string   // 模糊搜索目标名称
 	Actions   []string // 动作属于其中之一（空 = 不限）
 	// 目标对象精确匹配（空 = 不限）；类型不分大小写
 	TargetKind      string

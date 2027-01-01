@@ -175,7 +175,7 @@ func (r *flowRig) seed() {
 	r.must(r.db.NotifyReceiver.Create(ctx, &database.NotifyReceiver{Name: "oncall", Type: "slack", Enabled: true, Slack: &database.SlackConfig{WebhookURL: "https://hooks.example.com/oncall"}}))
 	allow, err := json.Marshal([]model.AutonomyRule{{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}}, {Change: model.ChangeScale, TargetKinds: []string{"Deployment"}}})
 	r.must(err)
-	r.must(r.db.AIAutonomy.Save(ctx, &database.AIAutonomy{ProposePlans: true, AutoExecute: true, AllowlistJSON: string(allow), UpdatedAt: now, UpdatedBy: "alice"}))
+	r.must(r.db.AIAutonomy.SaveWithTriggerMode(ctx, &database.AIAutonomy{ProposePlans: true, AutoExecute: true, AllowlistJSON: string(allow), UpdatedAt: now, UpdatedBy: "alice"}, "", ""))
 	for _, b := range []*database.AIRoleBudget{{Role: "background", AutoTriggerMinSeverity: "low"}, {Role: "analysis", AutoTriggerMinSeverity: "low", AutoTriggerMode: "auto"}} {
 		b.DailyResetAt, b.MonthlyResetAt = &now, &now
 		r.must(r.db.AIRoleBudget.Upsert(ctx, b))

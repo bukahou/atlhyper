@@ -91,7 +91,7 @@ func TestAutonomy_Invalid(t *testing.T) {
 
 func TestAutonomy_NoAnalysisRole(t *testing.T) {
 	s, db := autonomyForTest(t, "")
-	if err := db.AIRoleBudget.Delete(context.Background(), analysisRole); err != nil {
+	if _, err := db.Conn.Exec(`DELETE FROM ai_role_budget WHERE role = ?`, analysisRole); err != nil {
 		t.Fatal(err)
 	}
 	if a, err := s.GetAutonomy(context.Background()); err != nil || a.Level != 1 {

@@ -150,11 +150,6 @@ func (r *commandRepo) GetByCommandID(ctx context.Context, cmdID string) (*databa
 	return r.queryOne(ctx, query, args...)
 }
 
-func (r *commandRepo) ListByCluster(ctx context.Context, clusterID string, limit, offset int) ([]*database.CommandHistory, error) {
-	query, args := r.dialect.SelectByCluster(clusterID, limit, offset)
-	return r.queryAll(ctx, query, args...)
-}
-
 func (r *commandRepo) List(ctx context.Context, opts database.CommandQueryOpts) ([]*database.CommandHistory, error) {
 	query, args := r.dialect.SelectWithOpts(opts)
 	return r.queryAll(ctx, query, args...)

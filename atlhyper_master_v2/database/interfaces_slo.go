@@ -12,9 +12,7 @@ import (
 type SLORepository interface {
 	// Targets
 	GetTargets(ctx context.Context, clusterID string) ([]*SLOTarget, error)
-	GetTargetsByHost(ctx context.Context, clusterID, host string) ([]*SLOTarget, error)
 	UpsertTarget(ctx context.Context, t *SLOTarget) error
-	DeleteTarget(ctx context.Context, clusterID, host, timeRange string) error
 
 	// Route Mapping
 	UpsertRouteMapping(ctx context.Context, m *SLORouteMapping) error
@@ -31,9 +29,7 @@ type SLORepository interface {
 type SLODialect interface {
 	// Targets
 	SelectTargets(clusterID string) (query string, args []any)
-	SelectTargetsByHost(clusterID, host string) (query string, args []any)
 	UpsertTarget(t *SLOTarget) (query string, args []any)
-	DeleteTarget(clusterID, host, timeRange string) (query string, args []any)
 	ScanTarget(rows *sql.Rows) (*SLOTarget, error)
 
 	// Route Mapping

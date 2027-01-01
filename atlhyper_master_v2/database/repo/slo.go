@@ -40,25 +40,6 @@ func (r *sloRepo) GetTargets(ctx context.Context, clusterID string) ([]*database
 	return targets, rows.Err()
 }
 
-func (r *sloRepo) GetTargetsByHost(ctx context.Context, clusterID, host string) ([]*database.SLOTarget, error) {
-	query, args := r.dialect.SelectTargetsByHost(clusterID, host)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var targets []*database.SLOTarget
-	for rows.Next() {
-		t, err := r.dialect.ScanTarget(rows)
-		if err != nil {
-			return nil, err
-		}
-		targets = append(targets, t)
-	}
-	return targets, rows.Err()
-}
-
 func (r *sloRepo) UpsertTarget(ctx context.Context, t *database.SLOTarget) error {
 	query, args := r.dialect.UpsertTarget(t)
 	result, err := r.db.ExecContext(ctx, query, args...)
@@ -70,12 +51,6 @@ func (r *sloRepo) UpsertTarget(ctx context.Context, t *database.SLOTarget) error
 		t.ID = id
 	}
 	return nil
-}
-
-func (r *sloRepo) DeleteTarget(ctx context.Context, clusterID, host, timeRange string) error {
-	query, args := r.dialect.DeleteTarget(clusterID, host, timeRange)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
 }
 
 // ==================== Route Mapping ====================

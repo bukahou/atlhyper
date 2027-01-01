@@ -44,16 +44,6 @@ func (r *notifyAlertRepo) ListHeldResolved(ctx context.Context) ([]*database.Not
 	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
-func (r *notifyAlertRepo) List(ctx context.Context, opts database.NotifyAlertQueryOpts) ([]*database.NotifyAlert, error) {
-	query, args := r.dialect.List(opts)
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
-}
-
-func (r *notifyAlertRepo) Count(ctx context.Context, opts database.NotifyAlertQueryOpts) (int, error) {
-	query, args := r.dialect.Count(opts)
-	return queryNotifyCount(ctx, r.db, query, args...)
-}
-
 func (r *notifyAlertRepo) DeleteResolvedBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteResolvedBefore(before)
 	return execNotifyAffected(ctx, r.db, query, args...)

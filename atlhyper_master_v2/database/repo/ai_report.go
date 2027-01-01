@@ -78,38 +78,6 @@ func (r *aiReportRepo) GetByID(ctx context.Context, id int64) (*database.AIRepor
 	return r.dialect.ScanRow(rows)
 }
 
-func (r *aiReportRepo) ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*database.AIReport, error) {
-	query, args := r.dialect.SelectByCluster(clusterID, role, limit)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var reports []*database.AIReport
-	for rows.Next() {
-		report, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		reports = append(reports, report)
-	}
-	return reports, rows.Err()
-}
-
-func (r *aiReportRepo) UpdateResult(ctx context.Context, id int64, report *database.AIReport) error {
-	query, args := r.dialect.UpdateResult(id, report)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
-}
-
-func (r *aiReportRepo) CountByClusterAndRole(ctx context.Context, clusterID, role string, since time.Time) (int, error) {
-	query, args := r.dialect.CountByClusterAndRole(clusterID, role, since)
-	var count int
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&count)
-	return count, err
-}
-
 func (r *aiReportRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteBefore(before)
 	result, err := r.db.ExecContext(ctx, query, args...)
@@ -126,12 +94,6 @@ func (r *aiReportRepo) ClearStepContentBefore(ctx context.Context, before time.T
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-func (r *aiReportRepo) UpdateInvestigationSteps(ctx context.Context, id int64, steps string) error {
-	query, args := r.dialect.UpdateInvestigationSteps(id, steps)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
 }
 
 func (r *aiReportRepo) ClearOutdated(ctx context.Context, id int64, from string) (bool, error) {

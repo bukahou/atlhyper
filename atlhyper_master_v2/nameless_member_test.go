@@ -142,7 +142,7 @@ func TestNamelessMember_EmailStaysOnThePages(t *testing.T) {
 				id, email, "1999-12-01T00:00:00Z", "1999-12-01T00:00:00Z", "1999-12-01T00:00:00Z")
 			p.must(err)
 		}
-		p.must(p.db.AIAutonomy.Save(ctx, &database.AIAutonomy{ProposePlans: true, AllowlistJSON: "[]", UpdatedAt: time.Now().UTC(), UpdatedBy: "ops"}))
+		p.must(p.db.AIAutonomy.SaveWithTriggerMode(ctx, &database.AIAutonomy{ProposePlans: true, AllowlistJSON: "[]", UpdatedAt: time.Now().UTC(), UpdatedBy: "ops"}, "", ""))
 		p.script[subject] = flowInvestigation{takes: 20 * time.Second, changes: []string{`{"kind":"restart","target":{"kind":"Deployment","namespace":"shop","name":"orders"}}`}}
 		out := p.outlets(t)
 		p.losesAll("orders", p.broke)

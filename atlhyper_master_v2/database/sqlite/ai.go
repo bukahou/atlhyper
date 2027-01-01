@@ -138,30 +138,12 @@ var _ database.AIMessageDialect = (*aiMessageDialect)(nil)
 
 type aiProviderModelDialect struct{}
 
-func (d *aiProviderModelDialect) Insert(m *database.AIProviderModel) (string, []any) {
-	query := `INSERT INTO ai_provider_models (provider, model, display_name, is_default, sort_order, context_window, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
-	args := []any{m.Provider, m.Model, m.DisplayName, m.IsDefault, m.SortOrder, m.ContextWindow, utcStamp(m.CreatedAt)}
-	return query, args
-}
-
-func (d *aiProviderModelDialect) Delete(id int64) (string, []any) {
-	return "DELETE FROM ai_provider_models WHERE id = ?", []any{id}
-}
-
-func (d *aiProviderModelDialect) SelectByID(id int64) (string, []any) {
-	return selectAIProviderModelColumns + " FROM ai_provider_models WHERE id = ?", []any{id}
-}
-
 func (d *aiProviderModelDialect) SelectByProvider(provider string) (string, []any) {
 	return selectAIProviderModelColumns + " FROM ai_provider_models WHERE provider = ? ORDER BY sort_order ASC", []any{provider}
 }
 
 func (d *aiProviderModelDialect) SelectAll() (string, []any) {
 	return selectAIProviderModelColumns + " FROM ai_provider_models ORDER BY provider, sort_order ASC", nil
-}
-
-func (d *aiProviderModelDialect) SelectDefault(provider string) (string, []any) {
-	return selectAIProviderModelColumns + " FROM ai_provider_models WHERE provider = ? AND is_default = 1 LIMIT 1", []any{provider}
 }
 
 const selectAIProviderModelColumns = "SELECT id, provider, model, display_name, is_default, sort_order, context_window, created_at"

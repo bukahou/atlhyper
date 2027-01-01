@@ -466,7 +466,7 @@ func NewMaster() (*Master, error) {
 		ClusterProtocol:   agentProtocolStatus,
 
 		NotifyRepos: query.NotifyRepos{
-			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
+			Policy: db.NotifyPolicy, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
 			SMTP: db.NotifySMTP, AccountMails: db.AccountMail, Windows: db.MaintenanceWindows, Clusters: db.Cluster,
 		},

@@ -20,15 +20,9 @@ type mockSLORepo struct {
 func (m *mockSLORepo) GetTargets(ctx context.Context, clusterID string) ([]*database.SLOTarget, error) {
 	return nil, nil
 }
-func (m *mockSLORepo) GetTargetsByHost(ctx context.Context, clusterID, host string) ([]*database.SLOTarget, error) {
-	return nil, nil
-}
 func (m *mockSLORepo) UpsertTarget(ctx context.Context, t *database.SLOTarget) error {
 	m.upsertedTarget = t
 	return m.err
-}
-func (m *mockSLORepo) DeleteTarget(ctx context.Context, clusterID, host, timeRange string) error {
-	return nil
 }
 func (m *mockSLORepo) UpsertRouteMapping(ctx context.Context, rm *database.SLORouteMapping) error {
 	return nil

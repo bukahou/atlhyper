@@ -58,12 +58,6 @@ func (r *aiRoleBudgetRepo) Upsert(ctx context.Context, budget *database.AIRoleBu
 	return err
 }
 
-func (r *aiRoleBudgetRepo) Delete(ctx context.Context, role string) error {
-	query, args := r.dialect.Delete(role)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
-}
-
 func (r *aiRoleBudgetRepo) IncrementUsage(ctx context.Context, role string, usage database.AIBudgetUsage) error {
 	query, args := r.dialect.IncrementUsage(role, usage)
 	_, err := r.db.ExecContext(ctx, query, args...)

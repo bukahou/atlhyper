@@ -98,22 +98,6 @@ func (r *aiProviderRepo) UpdateRoles(ctx context.Context, id int64, roles []stri
 	return err
 }
 
-func (r *aiProviderRepo) FindByRole(ctx context.Context, role string) (*database.AIProvider, error) {
-	// 查询所有 provider，在应用层过滤角色（SQLite JSON 查询能力有限）
-	providers, err := r.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, p := range providers {
-		for _, r := range p.Roles {
-			if r == role {
-				return p, nil
-			}
-		}
-	}
-	return nil, nil
-}
-
 func (r *aiProviderRepo) IncrementUsage(ctx context.Context, id int64, requests, tokens int64, cost float64) error {
 	query, args := r.dialect.IncrementUsage(id, requests, tokens, cost)
 	_, err := r.db.ExecContext(ctx, query, args...)

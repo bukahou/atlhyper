@@ -76,10 +76,6 @@ func (m *mockCommandRepo) GetByCommandID(ctx context.Context, cmdID string) (*da
 	return nil, nil
 }
 
-func (m *mockCommandRepo) ListByCluster(ctx context.Context, clusterID string, limit, offset int) ([]*database.CommandHistory, error) {
-	return nil, nil
-}
-
 func (m *mockCommandRepo) List(ctx context.Context, opts database.CommandQueryOpts) ([]*database.CommandHistory, error) {
 	return nil, nil
 }

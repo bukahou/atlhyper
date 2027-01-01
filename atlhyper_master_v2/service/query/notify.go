@@ -21,12 +21,6 @@ type NotifyPolicyReader interface {
 	Get(ctx context.Context) (*database.NotifyPolicy, error)
 }
 
-// NotifyAlertReader 告警（只读）
-type NotifyAlertReader interface {
-	List(ctx context.Context, opts database.NotifyAlertQueryOpts) ([]*database.NotifyAlert, error)
-	Count(ctx context.Context, opts database.NotifyAlertQueryOpts) (int, error)
-}
-
 // NotifyDeliveryReader 送达记录（只读）
 type NotifyDeliveryReader interface {
 	List(ctx context.Context, opts database.NotifyDeliveryQueryOpts) ([]*database.NotifyDelivery, error)
@@ -66,7 +60,6 @@ type AccountMailReader interface {
 // NotifyRepos 通知查询所需的仓库集合，对应 QueryNotify 接口
 type NotifyRepos struct {
 	Policy     NotifyPolicyReader
-	Alerts     NotifyAlertReader
 	Deliveries NotifyDeliveryReader
 	Receivers  NotifyReceiverReader
 	Rules      NotifyRuleReader

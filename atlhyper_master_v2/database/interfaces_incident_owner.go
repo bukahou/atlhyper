@@ -29,8 +29,6 @@ type IncidentOwnerRepository interface {
 	// Ownerships 一批事件的处理人与版本（事件编号 → 两样），一条语句读出来：页面拿着版本去改处理人，
 	// 版本要是另一次读到的，就能带着新版本、按旧处理人去改
 	Ownerships(ctx context.Context, incidentIDs []string) (map[string]IncidentOwnership, error)
-	Set(ctx context.Context, owner *IncidentOwner) error
-	Delete(ctx context.Context, incidentID string) error
 	// Change 有条件地改处理人，同一个事务：事件仍在进行（warning / incident）且处理人版本仍是 Expected 时版本前进一次，
 	// 再写处理人（Owner 为 nil = 清掉）与一条时间线；每一步影响的行数不对整笔回滚。
 	// 不成时：事件不存在 ErrOwnerIncidentMissing；不在进行中 ErrOwnerIncidentInactive；版本已变 ErrOwnerVersionChanged；

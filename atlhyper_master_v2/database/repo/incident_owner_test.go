@@ -9,6 +9,14 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
+// putOwnerWithoutVersion 直接写一行处理人，不带版本（改版前就有的行）
+func putOwnerWithoutVersion(t *testing.T, db *database.DB, o *database.IncidentOwner) {
+	t.Helper()
+	if _, err := db.Conn.Exec(`INSERT INTO incident_owners (incident_id, user_id, name, claimed_at) VALUES (?, ?, ?, ?)`, o.IncidentID, o.UserID, o.Name, database.Stamp(o.ClaimedAt)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestIncidentOwners(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
@@ -16,12 +24,18 @@ func TestIncidentOwners(t *testing.T) {
 	if o, err := db.IncidentOwners.Get(ctx, "inc-1"); o != nil || err != nil {
 		t.Fatalf("没人认领：%+v %v", o, err)
 	}
-	if err := db.IncidentOwners.Set(ctx, &database.IncidentOwner{IncidentID: "inc-1", UserID: 3, Name: "alice", ClaimedAt: at}); err != nil {
+	if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: "inc-1", ClusterID: "c1", State: "warning", Severity: "high", Subject: "shop/deployment/checkout", StartedAt: at, CreatedAt: at}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.IncidentOwners.Set(ctx, &database.IncidentOwner{IncidentID: "inc-1", UserID: 4, Name: "bob", ClaimedAt: at.Add(time.Minute)}); err != nil {
-		t.Fatal(err)
+	change := func(expected int64, o *database.IncidentOwner) {
+		t.Helper()
+		entry := &database.AIOpsIncidentTimeline{IncidentID: "inc-1", Timestamp: at, EventType: "claimed", Detail: "{}"}
+		if err := db.IncidentOwners.Change(ctx, database.OwnerChange{IncidentID: "inc-1", Expected: expected, Owner: o, Timeline: entry}); err != nil {
+			t.Fatal(err)
+		}
 	}
+	change(0, &database.IncidentOwner{IncidentID: "inc-1", UserID: 3, Name: "alice", ClaimedAt: at})
+	change(1, &database.IncidentOwner{IncidentID: "inc-1", UserID: 4, Name: "bob", ClaimedAt: at.Add(time.Minute)})
 	o, err := db.IncidentOwners.Get(ctx, "inc-1")
 	if err != nil || o.UserID != 4 || o.Name != "bob" || !o.ClaimedAt.Equal(at.Add(time.Minute)) {
 		t.Errorf("转交后覆盖：%+v %v", o, err)
@@ -30,9 +44,7 @@ func TestIncidentOwners(t *testing.T) {
 	if err != nil || many["inc-1"].Owner == nil || many["inc-1"].Owner.Name != "bob" || !many["inc-1"].Owner.ClaimedAt.Equal(at.Add(time.Minute)) || many["inc-2"].Owner != nil {
 		t.Errorf("一批：%+v %v", many, err)
 	}
-	if err := db.IncidentOwners.Delete(ctx, "inc-1"); err != nil {
-		t.Fatal(err)
-	}
+	change(2, nil)
 	if o, _ := db.IncidentOwners.Get(ctx, "inc-1"); o != nil {
 		t.Error("放手后没有处理人")
 	}
@@ -73,9 +85,7 @@ func TestIncidentOwners_Change(t *testing.T) {
 	}
 
 	// 改版前的处理人行（没有版本）：读出来版本 0，带 0 照常改
-	if err := db.IncidentOwners.Set(ctx, owner("inc-live", 3)); err != nil {
-		t.Fatal(err)
-	}
+	putOwnerWithoutVersion(t, db, owner("inc-live", 3))
 	if v := version("inc-live"); v != 0 {
 		t.Fatalf("没有版本的事件按 0：%d", v)
 	}
