@@ -38,25 +38,21 @@ type PodRepository interface {
 // NodeRepository Node 数据访问接口
 type NodeRepository interface {
 	List(ctx context.Context, opts model.ListOptions) ([]cluster.Node, error)
-	Get(ctx context.Context, name string) (*cluster.Node, error)
 }
 
 // DeploymentRepository Deployment 数据访问接口
 type DeploymentRepository interface {
 	List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Deployment, error)
-	Get(ctx context.Context, namespace, name string) (*cluster.Deployment, error)
 }
 
 // StatefulSetRepository StatefulSet 数据访问接口
 type StatefulSetRepository interface {
 	List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.StatefulSet, error)
-	Get(ctx context.Context, namespace, name string) (*cluster.StatefulSet, error)
 }
 
 // DaemonSetRepository DaemonSet 数据访问接口
 type DaemonSetRepository interface {
 	List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.DaemonSet, error)
-	Get(ctx context.Context, namespace, name string) (*cluster.DaemonSet, error)
 }
 
 // ReplicaSetRepository ReplicaSet 数据访问接口
@@ -67,31 +63,26 @@ type ReplicaSetRepository interface {
 // ServiceRepository Service 数据访问接口
 type ServiceRepository interface {
 	List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Service, error)
-	Get(ctx context.Context, namespace, name string) (*cluster.Service, error)
 }
 
 // IngressRepository Ingress 数据访问接口
 type IngressRepository interface {
 	List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Ingress, error)
-	Get(ctx context.Context, namespace, name string) (*cluster.Ingress, error)
 }
 
 // ConfigMapRepository ConfigMap 数据访问接口
 type ConfigMapRepository interface {
 	List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.ConfigMap, error)
-	Get(ctx context.Context, namespace, name string) (*cluster.ConfigMap, error)
 }
 
 // SecretRepository Secret 数据访问接口
 type SecretRepository interface {
 	List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Secret, error)
-	Get(ctx context.Context, namespace, name string) (*cluster.Secret, error)
 }
 
 // NamespaceRepository Namespace 数据访问接口
 type NamespaceRepository interface {
 	List(ctx context.Context, opts model.ListOptions) ([]cluster.Namespace, error)
-	Get(ctx context.Context, name string) (*cluster.Namespace, error)
 }
 
 // EventRepository Event 数据访问接口
@@ -102,13 +93,11 @@ type EventRepository interface {
 // JobRepository Job 数据访问接口
 type JobRepository interface {
 	List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.Job, error)
-	Get(ctx context.Context, namespace, name string) (*cluster.Job, error)
 }
 
 // CronJobRepository CronJob 数据访问接口
 type CronJobRepository interface {
 	List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.CronJob, error)
-	Get(ctx context.Context, namespace, name string) (*cluster.CronJob, error)
 }
 
 // PersistentVolumeRepository PV 数据访问接口
@@ -344,7 +333,6 @@ type PodSeriesQueryRepository interface {
 
 // MetricsDashboardRepository Metrics Dashboard 数据采集
 type MetricsDashboardRepository interface {
-	GetMetricsSummary(ctx context.Context) (*metrics.Summary, error)
 	ListAllNodeMetrics(ctx context.Context) ([]metrics.NodeMetrics, error)
 }
 

@@ -36,13 +36,3 @@ func (r *jobRepository) List(ctx context.Context, namespace string, opts model.L
 	}
 	return jobs, nil
 }
-
-// Get 获取单个 Job
-func (r *jobRepository) Get(ctx context.Context, namespace, name string) (*cluster.Job, error) {
-	k8sJob, err := r.client.GetJob(ctx, namespace, name)
-	if err != nil {
-		return nil, err
-	}
-	job := ConvertJob(k8sJob)
-	return &job, nil
-}

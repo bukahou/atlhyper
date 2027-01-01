@@ -36,13 +36,3 @@ func (r *ingressRepository) List(ctx context.Context, namespace string, opts mod
 	}
 	return ingresses, nil
 }
-
-// Get 获取单个 Ingress
-func (r *ingressRepository) Get(ctx context.Context, namespace, name string) (*cluster.Ingress, error) {
-	k8sIngress, err := r.client.GetIngress(ctx, namespace, name)
-	if err != nil {
-		return nil, err
-	}
-	ingress := ConvertIngress(k8sIngress)
-	return &ingress, nil
-}

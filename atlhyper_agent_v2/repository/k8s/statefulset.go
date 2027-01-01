@@ -36,13 +36,3 @@ func (r *statefulSetRepository) List(ctx context.Context, namespace string, opts
 	}
 	return statefulSets, nil
 }
-
-// Get 获取单个 StatefulSet
-func (r *statefulSetRepository) Get(ctx context.Context, namespace, name string) (*cluster.StatefulSet, error) {
-	k8sStatefulSet, err := r.client.GetStatefulSet(ctx, namespace, name)
-	if err != nil {
-		return nil, err
-	}
-	statefulSet := ConvertStatefulSet(k8sStatefulSet)
-	return &statefulSet, nil
-}

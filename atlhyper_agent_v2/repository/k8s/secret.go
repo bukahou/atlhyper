@@ -36,13 +36,3 @@ func (r *secretRepository) List(ctx context.Context, namespace string, opts mode
 	}
 	return secrets, nil
 }
-
-// Get 获取单个 Secret
-func (r *secretRepository) Get(ctx context.Context, namespace, name string) (*cluster.Secret, error) {
-	k8sSecret, err := r.client.GetSecret(ctx, namespace, name)
-	if err != nil {
-		return nil, err
-	}
-	secret := ConvertSecret(k8sSecret)
-	return &secret, nil
-}

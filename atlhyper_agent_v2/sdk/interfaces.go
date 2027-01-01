@@ -53,7 +53,6 @@ type K8sClient interface {
 	// =========================================================================
 
 	ListNodes(ctx context.Context, opts ListOptions) ([]corev1.Node, error)
-	GetNode(ctx context.Context, name string) (*corev1.Node, error)
 	ListNodeMetrics(ctx context.Context) (map[string]NodeMetrics, error)
 	ListPodMetrics(ctx context.Context) (map[string]PodMetrics, error)
 	CordonNode(ctx context.Context, name string, guard command.WriteGuard) error
@@ -99,7 +98,6 @@ type K8sClient interface {
 	// =========================================================================
 
 	ListServices(ctx context.Context, namespace string, opts ListOptions) ([]corev1.Service, error)
-	GetService(ctx context.Context, namespace, name string) (*corev1.Service, error)
 	// ListEndpointSlices Service 的后端分片（discovery.k8s.io/v1；要 endpointslices 的 list 权限）
 	ListEndpointSlices(ctx context.Context, namespace string) ([]discoveryv1.EndpointSlice, error)
 
@@ -108,7 +106,6 @@ type K8sClient interface {
 	// =========================================================================
 
 	ListIngresses(ctx context.Context, namespace string, opts ListOptions) ([]networkingv1.Ingress, error)
-	GetIngress(ctx context.Context, namespace, name string) (*networkingv1.Ingress, error)
 
 	// =========================================================================
 	// ConfigMap 操作
@@ -142,14 +139,12 @@ type K8sClient interface {
 	// =========================================================================
 
 	ListJobs(ctx context.Context, namespace string, opts ListOptions) ([]batchv1.Job, error)
-	GetJob(ctx context.Context, namespace, name string) (*batchv1.Job, error)
 
 	// =========================================================================
 	// CronJob 操作
 	// =========================================================================
 
 	ListCronJobs(ctx context.Context, namespace string, opts ListOptions) ([]batchv1.CronJob, error)
-	GetCronJob(ctx context.Context, namespace, name string) (*batchv1.CronJob, error)
 
 	// =========================================================================
 	// PV/PVC 操作

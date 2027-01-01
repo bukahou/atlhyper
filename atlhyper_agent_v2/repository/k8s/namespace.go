@@ -36,13 +36,3 @@ func (r *namespaceRepository) List(ctx context.Context, opts model.ListOptions) 
 	}
 	return namespaces, nil
 }
-
-// Get 获取单个 Namespace
-func (r *namespaceRepository) Get(ctx context.Context, name string) (*cluster.Namespace, error) {
-	k8sNamespace, err := r.client.GetNamespace(ctx, name)
-	if err != nil {
-		return nil, err
-	}
-	namespace := ConvertNamespace(k8sNamespace)
-	return &namespace, nil
-}
