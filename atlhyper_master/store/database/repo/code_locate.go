@@ -20,20 +20,7 @@ func newCodeLocateRepo(db *sql.DB, dialect database.CodeLocateDialect) *codeLoca
 
 func (r *codeLocateRepo) ListImageMeta(ctx context.Context) ([]database.ImageMeta, error) {
 	q, args := r.dialect.SelectImageMeta()
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []database.ImageMeta{}
-	for rows.Next() {
-		m, err := r.dialect.ScanImageMeta(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, m)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanImageMeta), q, args...)
 }
 
 func (r *codeLocateRepo) UpsertImageMeta(ctx context.Context, m database.ImageMeta) error {
@@ -62,29 +49,12 @@ func (r *codeLocateRepo) UpsertWorkloadRevisions(ctx context.Context, rows []dat
 
 func (r *codeLocateRepo) ListWorkloadRevisions(ctx context.Context, clusterID, k8sNamespace, kind, workload string, limit int) ([]database.WorkloadRevision, error) {
 	q, args := r.dialect.SelectWorkloadRevisions(clusterID, k8sNamespace, kind, workload, limit)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []database.WorkloadRevision{}
-	for rows.Next() {
-		w, err := r.dialect.ScanWorkloadRevision(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, w)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanWorkloadRevision), q, args...)
 }
 
 func (r *codeLocateRepo) DeleteWorkloadRevisionsSeenBefore(ctx context.Context, before time.Time) (int64, error) {
 	q, args := r.dialect.DeleteWorkloadRevisionsSeenBefore(before)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return execAffected(ctx, r.db, q, args...)
 }
 
 var _ database.CodeLocateRepository = (*codeLocateRepo)(nil)

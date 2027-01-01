@@ -20,20 +20,7 @@ func newTracedServiceWorkloadRepo(db *sql.DB, dialect database.TracedServiceWork
 
 func (r *tracedServiceWorkloadRepo) ListAll(ctx context.Context) ([]database.TracedServiceWorkload, error) {
 	q, args := r.dialect.SelectAll()
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []database.TracedServiceWorkload{}
-	for rows.Next() {
-		w, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, w)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanRow), q, args...)
 }
 
 func (r *tracedServiceWorkloadRepo) Upsert(ctx context.Context, rows []database.TracedServiceWorkload) error {
@@ -68,29 +55,12 @@ func (r *tracedServiceWorkloadRepo) Delete(ctx context.Context, keys []database.
 
 func (r *tracedServiceWorkloadRepo) DeleteConfirmedBefore(ctx context.Context, before time.Time) (int64, error) {
 	q, args := r.dialect.DeleteConfirmedBefore(before)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return execAffected(ctx, r.db, q, args...)
 }
 
 func (r *tracedServiceWorkloadRepo) ListKnownEnvs(ctx context.Context) ([]database.KnownServiceEnv, error) {
 	q, args := r.dialect.SelectKnownEnvs()
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []database.KnownServiceEnv{}
-	for rows.Next() {
-		k, err := r.dialect.ScanKnownEnv(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, k)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanKnownEnv), q, args...)
 }
 
 func (r *tracedServiceWorkloadRepo) UpsertKnownEnvs(ctx context.Context, rows []database.KnownServiceEnv) error {
@@ -110,11 +80,7 @@ func (r *tracedServiceWorkloadRepo) UpsertKnownEnvs(ctx context.Context, rows []
 
 func (r *tracedServiceWorkloadRepo) DeleteKnownEnvsSeenBefore(ctx context.Context, before time.Time) (int64, error) {
 	q, args := r.dialect.DeleteKnownEnvsSeenBefore(before)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return execAffected(ctx, r.db, q, args...)
 }
 
 // inTx 在一个事务里执行；fn 出错时回滚（提交之后的回滚是空操作）

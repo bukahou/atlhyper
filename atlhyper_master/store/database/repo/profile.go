@@ -35,20 +35,7 @@ func (r *profileRepo) Get(ctx context.Context, id string) (*database.Profile, er
 
 func (r *profileRepo) ListByService(ctx context.Context, clusterID, namespace, service string, env *string, limit int) ([]*database.Profile, error) {
 	q, args := r.dialect.SelectByService(clusterID, namespace, service, env, limit)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*database.Profile{}
-	for rows.Next() {
-		p, err := r.dialect.ScanSummary(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanSummary), q, args...)
 }
 
 func (r *profileRepo) GetByRequester(ctx context.Context, requestedBy string) (*database.Profile, error) {
@@ -62,11 +49,7 @@ func (r *profileRepo) GetByRequester(ctx context.Context, requestedBy string) (*
 
 func (r *profileRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	q, args := r.dialect.DeleteBefore(before)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return execAffected(ctx, r.db, q, args...)
 }
 
 var _ database.ProfileRepository = (*profileRepo)(nil)

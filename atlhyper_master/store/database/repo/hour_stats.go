@@ -34,39 +34,18 @@ func (r *hourStatsRepo) Save(ctx context.Context, rows []database.HourStatsRow) 
 
 func (r *hourStatsRepo) Load(ctx context.Context, clusterID, part string, from, to time.Time) ([]database.HourStatsRow, error) {
 	q, args := r.dialect.Load(clusterID, part, from, to)
-	return queryStats(ctx, r.db, q, args, r.dialect.ScanRow)
+	return queryRowsOrNil(ctx, r.db, perRow(r.dialect.ScanRow), q, args...)
 }
 
 func (r *hourStatsRepo) Keys(ctx context.Context) ([]database.HourStatsKey, error) {
 	q, args := r.dialect.Keys()
-	return queryStats(ctx, r.db, q, args, r.dialect.ScanKey)
-}
-
-func queryStats[T any](ctx context.Context, db *sql.DB, q string, args []any, scan func(row interface{ Scan(...any) error }) (T, error)) ([]T, error) {
-	rows, err := db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []T
-	for rows.Next() {
-		row, err := scan(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
+	return queryRowsOrNil(ctx, r.db, perRow(r.dialect.ScanKey), q, args...)
 }
 
 func (r *hourStatsRepo) DeleteBefore(ctx context.Context, parts []string, before time.Time) (deleted int64, err error) {
 	for _, part := range parts {
 		q, args := r.dialect.DeleteBefore(part, before)
-		res, err := r.db.ExecContext(ctx, q, args...)
-		if err != nil {
-			return deleted, err
-		}
-		n, err := res.RowsAffected()
+		n, err := execAffected(ctx, r.db, q, args...)
 		if err != nil {
 			return deleted, err
 		}

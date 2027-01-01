@@ -18,20 +18,7 @@ func newProbeTargetRepo(db *sql.DB, dialect database.ProbeTargetDialect) *probeT
 
 func (r *probeTargetRepo) List(ctx context.Context, clusterID string) ([]*database.ProbeTarget, error) {
 	q, args := r.dialect.SelectByCluster(clusterID)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*database.ProbeTarget{}
-	for rows.Next() {
-		t, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, t)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanRow), q, args...)
 }
 
 func (r *probeTargetRepo) Upsert(ctx context.Context, t *database.ProbeTarget) error {

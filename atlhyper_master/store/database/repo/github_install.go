@@ -24,15 +24,7 @@ func (r *gitHubInstallRepo) Upsert(ctx context.Context, inst *database.GitHubIns
 
 func (r *gitHubInstallRepo) Get(ctx context.Context) (*database.GitHubInstallation, error) {
 	query, args := r.dialect.Select()
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	if !rows.Next() {
-		return nil, rows.Err() // 没有行是 nil, nil；读取出错要报出来
-	}
-	return r.dialect.ScanRow(rows)
+	return queryRowOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *gitHubInstallRepo) Delete(ctx context.Context) error {

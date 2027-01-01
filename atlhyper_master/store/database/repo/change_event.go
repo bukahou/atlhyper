@@ -38,27 +38,12 @@ func (r *changeEventRepo) InsertBatch(ctx context.Context, events []database.Cha
 
 func (r *changeEventRepo) List(ctx context.Context, q database.ChangeEventQuery) ([]database.ChangeEvent, error) {
 	query, args := r.dialect.List(q)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []database.ChangeEvent{}
-	for rows.Next() {
-		e, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *changeEventRepo) Count(ctx context.Context, q database.ChangeEventQuery) (int64, error) {
 	query, args := r.dialect.Count(q)
-	var n int64
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&n)
-	return n, err
+	return countRows[int64](ctx, r.db, query, args...)
 }
 
 func (r *changeEventRepo) SetReleaseCheck(ctx context.Context, ids []string, check string) error {
@@ -92,32 +77,15 @@ func (r *changeEventRepo) LatestByKind(ctx context.Context, clusterID, kind stri
 
 func (r *changeEventRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteBefore(before)
-	res, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return execAffected(ctx, r.db, query, args...)
 }
 
 var _ database.ChangeEventRepository = (*changeEventRepo)(nil)
 
 func (r *changeEventRepo) AbsorbedCommandIDs(ctx context.Context, clusterID string, commandIDs []string) (map[string]bool, error) {
-	out := map[string]bool{}
 	if len(commandIDs) == 0 {
-		return out, nil
+		return map[string]bool{}, nil
 	}
 	query, args := r.dialect.AbsorbedCommandIDs(clusterID, commandIDs)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out[id] = true
-	}
-	return out, rows.Err()
+	return queryMap(ctx, r.db, scanMember[string], query, args...)
 }

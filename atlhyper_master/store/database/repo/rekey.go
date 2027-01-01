@@ -164,23 +164,11 @@ type storedReceiver struct {
 func loadRawNotifyReceivers(ctx context.Context, conn *sql.DB, dialect database.Dialect) ([]storedReceiver, error) {
 	d := dialect.NotifyReceiver()
 	query, args := d.SelectAll()
-	rows, err := conn.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	var receivers []storedReceiver
-	for rows.Next() {
+	scan := func(rows *sql.Rows) (storedReceiver, error) {
 		receiver, config, err := d.ScanRow(rows)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		receivers = append(receivers, storedReceiver{receiver, config})
+		return storedReceiver{receiver, config}, err
 	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	return receivers, rows.Err()
+	return queryRowsOrNil(ctx, conn, scan, query, args...)
 }
 
 func rekeyNotifyReceivers(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {

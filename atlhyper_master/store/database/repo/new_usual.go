@@ -68,20 +68,7 @@ func (r *newUsualRepo) ListSince(ctx context.Context, since time.Time) ([]*datab
 
 func (r *newUsualRepo) list(ctx context.Context) func(query string, args []any) ([]*database.NewUsual, error) {
 	return func(query string, args []any) ([]*database.NewUsual, error) {
-		rows, err := r.db.QueryContext(ctx, query, args...)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		var out []*database.NewUsual
-		for rows.Next() {
-			n, err := r.dialect.ScanRow(rows)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, n)
-		}
-		return out, rows.Err()
+		return queryRowsOrNil(ctx, r.db, perRow(r.dialect.ScanRow), query, args...)
 	}
 }
 

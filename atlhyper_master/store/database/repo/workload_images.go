@@ -12,24 +12,19 @@ import (
 type workloadImagesRepo struct{ db *sql.DB }
 
 func (r *workloadImagesRepo) ListByCluster(ctx context.Context, clusterID string) ([]database.WorkloadImages, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT entity_key, images, seen_at FROM workload_images WHERE cluster_id = ? ORDER BY entity_key`, clusterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []database.WorkloadImages{}
-	for rows.Next() {
+	scan := func(rows *sql.Rows) (database.WorkloadImages, error) {
 		w := database.WorkloadImages{ClusterID: clusterID}
 		var seenAt string
-		if err := rows.Scan(&w.EntityKey, &w.Images, &seenAt); err != nil {
-			return nil, err
+		err := rows.Scan(&w.EntityKey, &w.Images, &seenAt)
+		if err != nil {
+			return w, err
 		}
 		if w.SeenAt, err = time.Parse(time.RFC3339, seenAt); err != nil {
-			return nil, fmt.Errorf("%s 上次见到的镜像的 seen_at %q: %w", w.EntityKey, seenAt, err)
+			return w, fmt.Errorf("%s 上次见到的镜像的 seen_at %q: %w", w.EntityKey, seenAt, err)
 		}
-		out = append(out, w)
+		return w, nil
 	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, scan, `SELECT entity_key, images, seen_at FROM workload_images WHERE cluster_id = ? ORDER BY entity_key`, clusterID)
 }
 
 func (r *workloadImagesRepo) Save(ctx context.Context, clusterID string, rows []database.WorkloadImages, gone []string) error {

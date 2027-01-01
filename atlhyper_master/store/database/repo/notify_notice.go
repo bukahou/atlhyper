@@ -35,20 +35,7 @@ func (r *notifyNoticeRepo) Get(ctx context.Context, id string) (*database.Notify
 
 func (r *notifyNoticeRepo) ListUndelivered(ctx context.Context, kind string) ([]*database.NotifyNotice, error) {
 	query, args := r.dialect.SelectUndelivered(kind)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*database.NotifyNotice
-	for rows.Next() {
-		notice, err := r.dialect.ScanRows(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, notice)
-	}
-	return out, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRows, query, args...)
 }
 
 func (r *notifyNoticeRepo) Delete(ctx context.Context, id string) error {
@@ -59,11 +46,7 @@ func (r *notifyNoticeRepo) Delete(ctx context.Context, id string) error {
 
 func (r *notifyNoticeRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteBefore(before)
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+	return execAffected(ctx, r.db, query, args...)
 }
 
 var _ database.NotifyNoticeRepository = (*notifyNoticeRepo)(nil)

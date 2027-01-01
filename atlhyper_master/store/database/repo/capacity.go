@@ -25,20 +25,7 @@ func (r *capacityResultRepo) Upsert(ctx context.Context, row *database.CapacityR
 
 func (r *capacityResultRepo) List(ctx context.Context, clusterID, kind string) ([]*database.CapacityResult, error) {
 	q, args := r.dialect.List(clusterID, kind)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*database.CapacityResult{}
-	for rows.Next() {
-		row, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, perRow(r.dialect.ScanRow), q, args...)
 }
 
 func (r *capacityResultRepo) Get(ctx context.Context, clusterID, kind, key string) (*database.CapacityResult, error) {

@@ -31,35 +31,15 @@ func (r *auditRepo) Create(ctx context.Context, log *database.AuditLog) error {
 
 func (r *auditRepo) List(ctx context.Context, opts database.AuditQueryOpts) ([]*database.AuditLog, error) {
 	query, args := r.dialect.List(opts)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var logs []*database.AuditLog
-	for rows.Next() {
-		log, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		logs = append(logs, log)
-	}
-	return logs, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *auditRepo) Count(ctx context.Context, opts database.AuditQueryOpts) (int64, error) {
 	query, args := r.dialect.Count(opts)
-	var count int64
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&count)
-	return count, err
+	return countRows[int64](ctx, r.db, query, args...)
 }
 
 func (r *auditRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteBefore(before)
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+	return execAffected(ctx, r.db, query, args...)
 }

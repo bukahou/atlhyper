@@ -19,20 +19,7 @@ func newEnvironmentDismissalRepo(db *sql.DB, dialect database.EnvironmentDismiss
 
 func (r *environmentDismissalRepo) List(ctx context.Context, userID int64, clusterID string) ([]string, error) {
 	q, args := r.dialect.SelectItems(userID, clusterID)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var item string
-		if err := rows.Scan(&item); err != nil {
-			return nil, err
-		}
-		out = append(out, item)
-	}
-	return out, rows.Err()
+	return queryRowsOrNil(ctx, r.db, scanValue[string], q, args...)
 }
 
 func (r *environmentDismissalRepo) Save(ctx context.Context, userID int64, clusterID string, items []string, at time.Time) error {

@@ -19,20 +19,8 @@ func newProbeOpenedRepo(db *sql.DB, dialect database.ProbeOpenedDialect) *probeO
 
 func (r *probeOpenedRepo) List(ctx context.Context, clusterID string) (map[string]time.Time, error) {
 	q, args := r.dialect.SelectByCluster(clusterID)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]time.Time{}
-	for rows.Next() {
-		host, at, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out[host] = at
-	}
-	return out, rows.Err()
+	scan := func(rows *sql.Rows) (string, time.Time, error) { return r.dialect.ScanRow(rows) }
+	return queryMap(ctx, r.db, scan, q, args...)
 }
 
 func (r *probeOpenedRepo) Save(ctx context.Context, clusterID string, openedAt map[string]time.Time) error {

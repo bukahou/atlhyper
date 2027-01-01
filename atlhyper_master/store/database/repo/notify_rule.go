@@ -102,21 +102,8 @@ func (r *notifyRuleRepo) Reorder(ctx context.Context, ids []int64) error {
 	}
 	defer tx.Rollback()
 
-	existing := map[int64]bool{}
-	rows, err := tx.QueryContext(ctx, "SELECT id FROM notify_rules")
+	existing, err := queryMap(ctx, tx, scanMember[int64], "SELECT id FROM notify_rules")
 	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return err
-		}
-		existing[id] = true
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return err
 	}
 

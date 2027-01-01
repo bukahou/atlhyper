@@ -19,21 +19,11 @@ func newNotifyDetectorRepo(db *sql.DB, dialect database.NotifyDetectorDialect) *
 
 func (r *notifyDetectorRepo) List(ctx context.Context) (map[string]bool, error) {
 	q, args := r.dialect.SelectAll()
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
+	scan := func(rows *sql.Rows) (string, bool, error) {
+		key, enabled, err := scanPair[string, int](rows)
+		return key, enabled != 0, err
 	}
-	defer rows.Close()
-	out := map[string]bool{}
-	for rows.Next() {
-		var key string
-		var enabled int
-		if err := rows.Scan(&key, &enabled); err != nil {
-			return nil, err
-		}
-		out[key] = enabled != 0
-	}
-	return out, rows.Err()
+	return queryMap(ctx, r.db, scan, q, args...)
 }
 
 func (r *notifyDetectorRepo) Set(ctx context.Context, key string, enabled bool, at time.Time) error {

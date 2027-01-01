@@ -22,21 +22,7 @@ func newSLORepo(db *sql.DB, dialect database.SLODialect) *sloRepo {
 
 func (r *sloRepo) GetTargets(ctx context.Context, clusterID string) ([]*database.SLOTarget, error) {
 	query, args := r.dialect.SelectTargets(clusterID)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var targets []*database.SLOTarget
-	for rows.Next() {
-		t, err := r.dialect.ScanTarget(rows)
-		if err != nil {
-			return nil, err
-		}
-		targets = append(targets, t)
-	}
-	return targets, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanTarget, query, args...)
 }
 
 func (r *sloRepo) UpsertTarget(ctx context.Context, t *database.SLOTarget) error {
@@ -83,59 +69,17 @@ func (r *sloRepo) GetRouteMappingByServiceKey(ctx context.Context, clusterID, se
 
 func (r *sloRepo) GetRouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*database.SLORouteMapping, error) {
 	query, args := r.dialect.SelectRouteMappingsByDomain(clusterID, domain)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var mappings []*database.SLORouteMapping
-	for rows.Next() {
-		m, err := r.dialect.ScanRouteMapping(rows)
-		if err != nil {
-			return nil, err
-		}
-		mappings = append(mappings, m)
-	}
-	return mappings, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRouteMapping, query, args...)
 }
 
 func (r *sloRepo) GetAllRouteMappings(ctx context.Context, clusterID string) ([]*database.SLORouteMapping, error) {
 	query, args := r.dialect.SelectAllRouteMappings(clusterID)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var mappings []*database.SLORouteMapping
-	for rows.Next() {
-		m, err := r.dialect.ScanRouteMapping(rows)
-		if err != nil {
-			return nil, err
-		}
-		mappings = append(mappings, m)
-	}
-	return mappings, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRouteMapping, query, args...)
 }
 
 func (r *sloRepo) GetAllDomains(ctx context.Context, clusterID string) ([]string, error) {
 	query, args := r.dialect.SelectAllDomains(clusterID)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var domains []string
-	for rows.Next() {
-		var domain string
-		if err := rows.Scan(&domain); err != nil {
-			return nil, err
-		}
-		domains = append(domains, domain)
-	}
-	return domains, rows.Err()
+	return queryRowsOrNil(ctx, r.db, scanValue[string], query, args...)
 }
 
 func (r *sloRepo) DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix, serviceKey string) error {

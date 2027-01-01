@@ -19,35 +19,12 @@ func newSettingsRepo(db *sql.DB, dialect database.SettingsDialect) *settingsRepo
 
 func (r *settingsRepo) Get(ctx context.Context, key string) (*database.Setting, error) {
 	query, args := r.dialect.SelectByKey(key)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if !rows.Next() {
-		return nil, rows.Err() // 没有行是 nil, nil；读取出错要报出来
-	}
-	return r.dialect.ScanRow(rows)
+	return queryRowOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *settingsRepo) GetByPrefix(ctx context.Context, prefix string) ([]*database.Setting, error) {
 	query, args := r.dialect.SelectByPrefix(prefix)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var settings []*database.Setting
-	for rows.Next() {
-		s, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		settings = append(settings, s)
-	}
-	return settings, rows.Err()
+	return queryRowsOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *settingsRepo) Set(ctx context.Context, s *database.Setting) error {
