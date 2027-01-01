@@ -56,6 +56,7 @@ import (
 	"AtlHyper/atlhyper_master/services/servicememory"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/wiring"
 	"AtlHyper/common/logger"
 )
 
@@ -126,6 +127,9 @@ func readStartup(cfg *config.AppConfig) (startupParts, error) {
 	// 运维时区写错同样启动即失败（不静默退回 UTC）
 	opsLocation, err := cfg.Server.Location()
 	if err != nil {
+		return startupParts{}, err
+	}
+	if err := wiring.CheckAISeed(cfg.AI.Seed); err != nil {
 		return startupParts{}, err
 	}
 	// AtlHyper 自己的链路（OTLP，经采集器进 ClickHouse）；没配导出地址时不导出

@@ -184,11 +184,10 @@ func toProviderResponse(p *database.AIProvider) ProviderResponse {
 // ==================== Helpers ====================
 
 // loadModelsGrouped プロバイダー別モデル一覧取得
-func (h *AIProviderHandler) loadModelsGrouped(ctx context.Context) []ProviderModelInfo {
+func (h *AIProviderHandler) loadModelsGrouped(ctx context.Context) ([]ProviderModelInfo, error) {
 	models, err := h.svc.ListAIModels(ctx)
 	if err != nil {
-		log.Warn("读取模型目录失败，可选模型先给空", "err", err)
-		return []ProviderModelInfo{}
+		return nil, err
 	}
 
 	grouped := make(map[string][]string)
@@ -209,7 +208,7 @@ func (h *AIProviderHandler) loadModelsGrouped(ctx context.Context) []ProviderMod
 		}
 	}
 
-	return result
+	return result, nil
 }
 
 // maskAPIKey 展示用掩码：前 4 位 + **** + 后 4 位（≤ 8 位全部遮住）

@@ -86,7 +86,11 @@ func (h *AIProviderHandler) listProviders(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	models := h.loadModelsGrouped(ctx)
+	models, err := h.loadModelsGrouped(ctx)
+	if err != nil {
+		handler.WriteInternalErrorNoCause(w, "读取型号目录失败", err)
+		return
+	}
 	resp := ProviderListResponse{
 		Providers:       make([]ProviderResponse, 0, len(providers)),
 		Keys:            make([]AIKeyResponse, 0, len(keys)),

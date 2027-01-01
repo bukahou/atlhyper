@@ -153,7 +153,7 @@ type AIConfig struct {
 // 通过环境变量注入，首次启动时自动创建 AI Provider 并激活
 // 已有 Provider 数据时跳过（不覆盖 Web UI 配置）
 type AISeed struct {
-	Provider string `env:"MASTER_AI_SEED_PROVIDER"` // 提供商类型: gemini / openai / anthropic / ollama；为空则不初始化
+	Provider string `env:"MASTER_AI_SEED_PROVIDER"` // 哪一家（登记过的名字，写错的启动就报错）；为空则不初始化
 	Name     string `env:"MASTER_AI_SEED_NAME"`     // 显示名称
 	APIKey   string `env:"MASTER_AI_SEED_API_KEY"`  // API Key（Ollama 可为空）
 	Model    string `env:"MASTER_AI_SEED_MODEL"`    // 模型名称
