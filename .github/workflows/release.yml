@@ -129,8 +129,6 @@ jobs:
               - 'atlhyper_web/**'
               - 'atlhyper_agent/**'
               - 'cmd/atlhyper_agent/**'
-              - 'atlhyper_station/**'
-              - 'atlhyper_agent_v2/**'
 
       - name: Decide components & tags
         id: pack

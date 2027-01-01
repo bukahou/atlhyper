@@ -2,6 +2,7 @@ package releaseplan
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -229,8 +230,8 @@ func TestWorkflow_ComponentFilters(t *testing.T) {
 		}
 	}
 	for component, paths := range map[string][]string{
-		"station":    {"atlhyper_station/**", "atlhyper_agent_v2/**", "cmd/atlhyper_station/**"},
-		"controller": {"atlhyper_master_v2/**", "cmd/atlhyper_master_v2/**", "atlhyper_web/**"}, // 页面编在主控里
+		"station":    {"atlhyper_station/**", "atlhyper_agent_v2/**", "cmd/atlhyper_station/**", "atlhyper_agent/**", "cmd/atlhyper_agent/**"},
+		"controller": {"atlhyper_master_v2/**", "cmd/atlhyper_master_v2/**", "atlhyper_web/**", "atlhyper_agent/**", "cmd/atlhyper_agent/**"}, // 页面编在主控里，外面的机器用的程序也装在它的镜像里
 	} {
 		for _, path := range paths {
 			if !slices.Contains(filters[component], any(path)) {
@@ -238,8 +239,76 @@ func TestWorkflow_ComponentFilters(t *testing.T) {
 			}
 		}
 	}
+	for component, entries := range filters {
+		for _, path := range flatPaths(entries) {
+			if _, err := os.Stat(filepath.Join("../..", strings.TrimSuffix(path, "/**"))); err != nil {
+				t.Errorf("%s 的名单里写着 %s，仓里没有：改到真的那一处时不会重新构建。改成现在的位置，或删掉这一行", component, path)
+			}
+		}
+	}
+	for _, path := range []string{"atlhyper_station/**", "atlhyper_agent_v2/**"} {
+		if slices.Contains(filters["controller"], any(path)) {
+			t.Errorf("主控的镜像里没有站点的代码，改了 %s 不用重新构建它", path)
+		}
+	}
 	if slices.Contains(filters["station"], any("atlhyper_web/**")) {
 		t.Error("只改页面不用重新构建 Station")
+	}
+}
+
+// flatPaths 一个组件的名单：引用别的名单的那一条（YAML 里的 *shared）摊开
+func flatPaths(entries []any) (paths []string) {
+	for _, entry := range entries {
+		switch v := entry.(type) {
+		case string:
+			paths = append(paths, v)
+		case []any:
+			paths = append(paths, flatPaths(v)...)
+		}
+	}
+	return paths
+}
+
+// 镜像里的程序用到仓里的哪个文件夹，那个组件的名单就要管到它；名单里写着的代码文件夹也都真的用到
+func TestWorkflow_ComponentFiltersMatchImports(t *testing.T) {
+	w, _ := readWorkflow(t)
+	var filters map[string][]any
+	raw, _ := w.step(t, "plan", "Path filter").With["filters"].(string)
+	if err := yaml.Unmarshal([]byte(raw), &filters); err != nil {
+		t.Fatal(err)
+	}
+	for component, programs := range map[string][]string{
+		"station":    {"./cmd/atlhyper_station", "./cmd/atlhyper_agent"},
+		"controller": {"./cmd/atlhyper_master_v2", "./cmd/atlhyper_agent"},
+	} {
+		list := exec.Command("go", append([]string{"list", "-deps", "-f", "{{if not .Standard}}{{.ImportPath}}{{end}}"}, programs...)...)
+		list.Dir = "../.."
+		out, err := list.Output()
+		if err != nil {
+			t.Fatalf("go list %v：%v", programs, err)
+		}
+		paths := flatPaths(filters[component])
+		used := map[string]bool{}
+		for pkg := range strings.Lines(string(out)) {
+			dir, ours := strings.CutPrefix(strings.TrimSpace(pkg), "AtlHyper/")
+			if !ours {
+				continue
+			}
+			i := slices.IndexFunc(paths, func(path string) bool { return strings.HasPrefix(dir+"/", strings.TrimSuffix(path, "**")) })
+			if i < 0 {
+				t.Errorf("%s 的镜像里有 %s，名单没有管到它：改了不会重新构建", component, dir)
+				continue
+			}
+			used[paths[i]] = true
+		}
+		if len(used) < 4 {
+			t.Fatalf("%s 只对上 %d 条，查的地方不对", component, len(used))
+		}
+		for _, path := range paths {
+			if program := strings.HasPrefix(path, "atlhyper_") || strings.HasPrefix(path, "cmd/"); program && path != "atlhyper_web/**" && !used[path] {
+				t.Errorf("%s 的名单里有 %s，镜像里没有它的代码：改了它也会白白重新构建", component, path)
+			}
+		}
 	}
 }
 
