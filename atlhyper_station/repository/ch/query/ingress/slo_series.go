@@ -1,4 +1,4 @@
-package query
+package ingress
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 	"AtlHyper/model/slo"
 )
 
-// ingressSeriesTimeFilter 按一段绝对时间取（参数：起、止）
-const ingressSeriesTimeFilter = "AND TimeUnix >= ? AND TimeUnix < ?"
+// IngressSeriesTimeFilter 按一段绝对时间取（参数：起、止）
+const IngressSeriesTimeFilter = "AND TimeUnix >= ? AND TimeUnix < ?"
 
 // IngressSeries 各入口（按后端服务）在 [from, to) 里按格的请求数、5xx / 4xx 个数与错误率（百分数）。
 // 与快照里入口的错误率同一个算法（请求计数按实例做重置安全的增量），不扣探测；不算延迟
@@ -21,7 +21,7 @@ func (r *sloRepository) IngressSeries(ctx context.Context, from, to time.Time, s
 	if bucketSec <= 0 {
 		return nil, fmt.Errorf("ingress series: 格宽须为正")
 	}
-	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(ingressSeriesTimeFilter, bucketSec), twice(from.UTC(), to.UTC())...)
+	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(IngressSeriesTimeFilter, bucketSec), twice(from.UTC(), to.UTC())...)
 	if err != nil {
 		return nil, fmt.Errorf("query ingress series: %w", err)
 	}

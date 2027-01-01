@@ -1,4 +1,4 @@
-package query
+package ingress
 
 import (
 	"strings"
@@ -7,7 +7,7 @@ import (
 
 // 入口按一段绝对时间、指定格宽取历史：带起止与格宽，参数个数与占位符一致
 func TestIngressSeriesQuery_Bounded(t *testing.T) {
-	q := buildIngressHistoryQuery(ingressSeriesTimeFilter, 300)
+	q := buildIngressHistoryQuery(IngressSeriesTimeFilter, 300)
 	if !strings.Contains(q, "INTERVAL 300 SECOND") {
 		t.Errorf("格宽不是调用方给的\n%s", q)
 	}

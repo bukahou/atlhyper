@@ -1,4 +1,4 @@
-package query
+package ingress
 
 import (
 	"context"
@@ -84,7 +84,7 @@ func sitePointAt(byMinute map[int64]*siteMinuteStats, minute int64) (cluster.SLO
 
 // readCounts 每分钟的请求数与 5xx（与 SLO 历史同一条查询，不分后端）
 func (r *siteHistoryRepository) readCounts(ctx context.Context, from, to time.Time, at func(time.Time) *siteMinuteStats) error {
-	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(ingressSeriesTimeFilter, 60), twice(from, to)...)
+	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(IngressSeriesTimeFilter, 60), twice(from, to)...)
 	if err != nil {
 		return fmt.Errorf("query site history counts: %w", err)
 	}
@@ -110,7 +110,7 @@ func (r *siteHistoryRepository) readCounts(ctx context.Context, from, to time.Ti
 
 // readBuckets 每分钟的延迟分布
 func (r *siteHistoryRepository) readBuckets(ctx context.Context, from, to time.Time, at func(time.Time) *siteMinuteStats) error {
-	return readIngressHistograms(ctx, r.client, buildIngressLatencyQuery(ingressSeriesTimeFilter, 60), twice(from, to), func(d durationIncrement) error {
+	return readIngressHistograms(ctx, r.client, buildIngressLatencyQuery(IngressSeriesTimeFilter, 60), twice(from, to), func(d durationIncrement) error {
 		if d.svc != "" {
 			at(d.at).buckets.Add(d.bounds, d.counts)
 		}

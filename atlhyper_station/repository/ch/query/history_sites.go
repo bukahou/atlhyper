@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/model/command"
 	"AtlHyper/model/history"
@@ -19,7 +20,7 @@ const siteHourLead = 10 * time.Minute
 // SiteHours 见 repository.HistoryHoursRepository。耗时分布没查到时整个算失败：存下来就改不了了，不存半份
 func (r *historyHoursRepository) SiteHours(ctx context.Context, rng command.HourRange) ([]slo.SLOHistoryPoint, error) {
 	from := rng.From.UTC()
-	points, latencyErr, err := r.slo(ctx, ingressSeriesTimeFilter, []any{from.Add(-siteHourLead), rng.To.UTC()}, 3600)
+	points, latencyErr, err := r.slo(ctx, ingressquery.IngressSeriesTimeFilter, []any{from.Add(-siteHourLead), rng.To.UTC()}, 3600)
 	if err == nil {
 		err = latencyErr
 	}

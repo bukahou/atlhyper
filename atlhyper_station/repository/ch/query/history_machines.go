@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
@@ -28,12 +29,12 @@ const maxMachineHourRows = 50000
 type historyHoursRepository struct {
 	client sdk.ClickHouseClient
 	nodes  func(context.Context) (map[string]string, error) // 节点 IP → 节点名
-	slo    IngressHistory
+	slo    ingressquery.IngressHistory
 }
 
 // NewHistoryHoursRepository 创建按小时统计机器与网址的查询仓库
 func NewHistoryHoursRepository(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository, backends repository.BackendNameSource) repository.HistoryHoursRepository {
-	return &historyHoursRepository{client: client, slo: IngressHistoryOf(client, backends), nodes: nodequery.NodeNamesByIP(client, nodeRepo)}
+	return &historyHoursRepository{client: client, slo: ingressquery.IngressHistoryOf(client, backends), nodes: nodequery.NodeNamesByIP(client, nodeRepo)}
 }
 
 // 一行是哪一项

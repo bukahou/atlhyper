@@ -1,4 +1,4 @@
-package query
+package ingress
 
 import (
 	"strings"
@@ -11,7 +11,7 @@ import (
 func TestIngressHistoryQuery_KeepsIncrementsAcrossBuckets(t *testing.T) {
 	for name, q := range map[string]string{
 		"快照的历史": buildIngressHistoryQuery("AND TimeUnix >= now() - INTERVAL 3600 SECOND", 300),
-		"按起止取":  buildIngressHistoryQuery(ingressSeriesTimeFilter, 300),
+		"按起止取":  buildIngressHistoryQuery(IngressSeriesTimeFilter, 300),
 	} {
 		idx := strings.Index(q, "(PARTITION BY ResourceAttributes")
 		if idx < 0 {

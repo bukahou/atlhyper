@@ -23,7 +23,6 @@ var crowded = map[string]string{
 	"atlhyper_master/api/query":                 "待拆：几个领域的查询混着",
 	"atlhyper_master/api/gateway/handler":       "待拆：事件、方案、代码、机器的接口混着",
 	"atlhyper_master/investigate/investigation": "待拆：跑调查的、给模型写材料的、各种不查的判断混着",
-	"atlhyper_station/repository/ch/query":      "待拆：日志、机器、指标、AI 调用、容量的查询混着",
 }
 
 // deep 从程序的文件夹往下超过 4 层的文件夹与理由

@@ -1,4 +1,4 @@
-package query
+package ingress
 
 import (
 	"strings"
@@ -176,8 +176,8 @@ func TestIngressSQL_PartitionsByInstance(t *testing.T) {
 		"latency": buildIngressLatencyQuery("AND 1=1", 60),
 	}
 	for name, q := range cases {
-		if !strings.Contains(q, labelInstance) {
-			t.Errorf("%s 查询未按实例区分（缺 %s）—— 多个 envoy 实例的计数器会互相污染", name, labelInstance)
+		if !strings.Contains(q, LabelInstance) {
+			t.Errorf("%s 查询未按实例区分（缺 %s）—— 多个 envoy 实例的计数器会互相污染", name, LabelInstance)
 		}
 	}
 }
@@ -197,7 +197,7 @@ func TestIngressSQL_InstanceInPartitionClause(t *testing.T) {
 			t.Fatalf("%s 的 PARTITION BY 后没有 ORDER BY", name)
 		}
 		// 端口与路由也是：少一个，两条各自累积的计数器会混在一起做差
-		for _, label := range []string{labelInstance, "'namespace'", "'service'", "'port'", "'route'", "'status_class'"} {
+		for _, label := range []string{LabelInstance, "'namespace'", "'service'", "'port'", "'route'", "'status_class'"} {
 			if !strings.Contains(q[idx:idx+end], label) {
 				t.Errorf("%s 的 PARTITION BY 子句里没有 %s:\n%s", name, label, q[idx:idx+end])
 			}

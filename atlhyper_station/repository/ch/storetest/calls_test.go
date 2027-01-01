@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query"
+	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
@@ -84,7 +85,7 @@ func as[T any](v T) repo { return repo{v, reflect.TypeFor[T]()} }
 // constructors 查 ClickHouse 的各个仓库，名字是它的构造函数
 func constructors(client sdk.ClickHouseClient) map[string]repo {
 	return map[string]repo{
-		"NewSLOQueryRepository":          as(query.NewSLOQueryRepository(client, traefikBackends{})),
+		"NewSLOQueryRepository":          as(ingressquery.NewSLOQueryRepository(client, traefikBackends{})),
 		"NewServiceWorkloadRepository":   as(tracequery.NewServiceWorkloadRepository(client)),
 		"NewMachineLogRepository":        as(query.NewMachineLogRepository(client)),
 		"NewMachineContainerRepository":  as(query.NewMachineContainerRepository(client)),
@@ -101,7 +102,7 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 		"NewMiddlewareHistoryRepository": as(query.NewMiddlewareHistoryRepository(client)),
 		"NewStoredDataRepository":        as(query.NewStoredDataRepository(client)),
 		"NewTraceQueryRepository":        as(tracequery.NewTraceQueryRepository(client)),
-		"NewSiteHistoryRepository":       as(query.NewSiteHistoryRepository(client)),
+		"NewSiteHistoryRepository":       as(ingressquery.NewSiteHistoryRepository(client)),
 		"NewGenAIQueryRepository":        as(tracequery.NewGenAIQueryRepository(client)),
 		"NewFreshnessQueryRepository":    as(query.NewFreshnessQueryRepository(client)),
 		"NewProbeQueryRepository":        as(query.NewProbeQueryRepository(client)),
@@ -491,7 +492,7 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"NodeNamesByIP":               does(func(ctx context.Context) { _, _ = nodequery.NodeNamesByIP(client, nodes())(ctx) }),
 		"QueryActiveHostIDs":          one(func(ctx context.Context) (any, error) { return anyOf(nodequery.QueryActiveHostIDs(ctx, client)) }),
 		"IngressHistoryOf": does(func(ctx context.Context) {
-			_, _, _ = query.IngressHistoryOf(client, traefikBackends{})(ctx, "AND TimeUnix >= now() - INTERVAL 3600 SECOND", nil, 60)
+			_, _, _ = ingressquery.IngressHistoryOf(client, traefikBackends{})(ctx, "AND TimeUnix >= now() - INTERVAL 3600 SECOND", nil, 60)
 		}),
 		// 这两个自己一直循环：给一个就要到点的时限，跑得完头一轮
 		"RunEnumContractChecks": does(func(ctx context.Context) {

@@ -1,6 +1,6 @@
 // slo_histogram.go 入口的耗时分布：累积计数相减成每一格的增量，再合成一个服务的桶、平均与分位。
 
-package query
+package ingress
 
 import (
 	"context"

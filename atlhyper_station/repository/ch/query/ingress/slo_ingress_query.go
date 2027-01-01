@@ -1,6 +1,6 @@
 // slo_ingress_query.go 入口流量的统一指标名、标签，与按它们写的查询。
 
-package query
+package ingress
 
 import (
 	"fmt"
@@ -25,19 +25,19 @@ import (
 
 // 契约 label
 const (
-	labelNamespace   = "namespace"
-	labelService     = "service"
+	LabelNamespace   = "namespace"
+	LabelService     = "service"
 	labelStatusClass = "status_class"
 	labelPort        = "port"
 	labelRoute       = "route"
 )
 
-// labelInstance 上报实例标识（ResourceAttributes，非契约 label）。
+// LabelInstance 上报实例标识（ResourceAttributes，非契约 label）。
 //
 // 入口通常每节点一个或好几个副本，每个进程维护自己的累积计数器。
 // 跨时间做差之前必须先按实例分区，否则不同实例的计数序列交错排序，每次切换实例都会产生一个巨大的假增量，
 // 直方图的差值还会变负。这与底层是哪种入口无关。
-const labelInstance = "service.instance.id"
+const LabelInstance = "service.instance.id"
 
 // ⚠️ 单位约定：时长的桶边界与合计都是【毫秒】。各种入口自己的单位在采集那一侧换好，这里一律按毫秒取用。
 
@@ -57,9 +57,9 @@ func isClientErrorStatusClass(class string) bool {
 // ingressSeries 一条累积计数器由这几个一起认：少一个，两条计数器会混在一起做差。
 // 分组、分区、取列都从这里来
 var ingressSeries = []struct{ column, name string }{
-	{"ResourceAttributes['" + labelInstance + "']", "inst"},
-	{"Attributes['" + labelNamespace + "']", "ns"},
-	{"Attributes['" + labelService + "']", "svc"},
+	{"ResourceAttributes['" + LabelInstance + "']", "inst"},
+	{"Attributes['" + LabelNamespace + "']", "ns"},
+	{"Attributes['" + LabelService + "']", "svc"},
 	{"Attributes['" + labelPort + "']", "port"},
 	{"Attributes['" + labelRoute + "']", "route"},
 }
@@ -96,7 +96,7 @@ func ingressSeenQuery(timeFilter string) string {
 		    FROM otel_metrics_sum
 		    WHERE MetricName IN ('%s', '%s')
 		      %s
-		    GROUP BY inst`, labelInstance, metricnames.MetricIngressSeen, metricnames.MetricIngressTimeouts, timeFilter)
+		    GROUP BY inst`, LabelInstance, metricnames.MetricIngressSeen, metricnames.MetricIngressTimeouts, timeFilter)
 }
 
 // bornLater 这条计数器第一次出现时，那个实例早就在抓了：它是从零开始数的，第一份读数整个都是这段时间里来的。

@@ -24,6 +24,7 @@ import (
 	chrepo "AtlHyper/atlhyper_station/repository/ch"
 	"AtlHyper/atlhyper_station/repository/ch/memorytables"
 	chquery "AtlHyper/atlhyper_station/repository/ch/query"
+	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
@@ -141,10 +142,10 @@ func New() (*Agent, error) {
 			logQueryRepo = logquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = nodequery.NewMetricsQueryRepository(chClient, kinds.Nodes)
 			capacityQueryRepo = podquery.NewCapacityQueryRepository(chClient, kinds.Nodes)
-			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(podquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(podquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(ingressquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
 			machineIntake = machineintake.NewForwarder(machine.CollectorAddress, machine.CollectorAppsAddress)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithMachines(machineSources(chClient, metricsQueryRepo, machineIntake)))
-			sloQueryRepo = chquery.NewSLOQueryRepository(chClient, routeRepo)
+			sloQueryRepo = ingressquery.NewSLOQueryRepository(chClient, routeRepo)
 			runtimeRepo := tracequery.NewRuntimeQueryRepository(chClient)
 			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo),

@@ -12,6 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query"
+	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 )
 
 // 每一种查询在真的 ClickHouse 上跑一遍：能执行、读得进来、读得回送进去的
@@ -27,7 +28,7 @@ func TestQueriesOnRealStore(t *testing.T) {
 	playIngress(t, fakes)
 
 	noted := &failures{ClickHouseClient: client}
-	slo := query.NewSLOQueryRepository(noted, traefikBackends{})
+	slo := ingressquery.NewSLOQueryRepository(noted, traefikBackends{})
 	// 指标最多攒 15 秒写一批；node-exporter 的几个增量要有两份以上的样本
 	waitFor(t, "入口的数一直没有到齐", 90*time.Second, func() bool {
 		items, _, err := slo.ListIngressSLO(context.Background(), time.Hour)

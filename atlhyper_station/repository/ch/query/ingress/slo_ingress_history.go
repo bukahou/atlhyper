@@ -1,6 +1,6 @@
 // slo_ingress_history.go 一个入口服务按时间桶的请求数、错误与延迟。
 
-package query
+package ingress
 
 import (
 	"context"

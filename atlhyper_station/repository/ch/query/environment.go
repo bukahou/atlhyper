@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
@@ -77,7 +78,7 @@ func ingressScrapesQuery(window time.Duration) string {
 		    GROUP BY job
 		) AS requests USING (job)
 		GROUP BY job
-		ORDER BY job`, labelInstance, jobs, int64(ingressStillThere/time.Second), labelNamespace, labelService, metricnames.MetricIngressRequests, int64(window/time.Second))
+		ORDER BY job`, ingressquery.LabelInstance, jobs, int64(ingressStillThere/time.Second), ingressquery.LabelNamespace, ingressquery.LabelService, metricnames.MetricIngressRequests, int64(window/time.Second))
 }
 
 func (r *storedDataRepository) IngressScrapes(ctx context.Context, window time.Duration) ([]cluster.IngressScrape, error) {
