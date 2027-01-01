@@ -11,7 +11,6 @@ export const glanceZh = {
     episodes: "中间好过，前后坏了 {n} 次，加起来 {d}",
     dragged: "牵连 {names}",
     draggedMore: "牵连 {names} 等 {n} 个",
-    owner: "处理人：{who}",
   },
   why: {
     title: "为什么",
@@ -23,7 +22,6 @@ export const glanceZh = {
     furtherLikely: "再往前（没证实）：{s}",
     see: "看曲线",
     more: "还有 {n} 条依据",
-    none: "没有列出依据。",
   },
   todo: {
     title: "怎么办",
@@ -48,7 +46,6 @@ export const glanceZh = {
     late: "晚 {d}",
     early: "早 {d}",
     same: "同一刻",
-    from: "{at} 开始",
     replicas: "能用的副本 · 共 {n} 个",
     replicasIntact: "有容器出了问题；能用的副本没少，{n} 个都在",
     newVersion: "新版本一个都没起来；能用的副本没少，{n} 个都在",

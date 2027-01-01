@@ -19,7 +19,6 @@ export const historyEn: typeof historyZh = {
   size: "{size} in total",
   requests: "{n} in total",
   overall: "Whole range",
-  perHour: "{n} per hour on average",
   fewestMost: "Quietest hour {fewest}, busiest {most}",
   slowest: "Slowest hour {time}: {ms}",
   noRequests: "No requests in this range.",

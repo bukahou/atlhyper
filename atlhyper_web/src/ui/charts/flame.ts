@@ -32,8 +32,8 @@ export function flameRows(root: FlameNode, width: number): { rows: FlameRow[]; d
 }
 
 /** 按宽度截断名字（等宽字体按字数估）；放不下两个字时不写 */
-export function clipLabel(text: string, px: number, charW = 6.6): string {
-  const max = Math.floor(px / charW);
+export function clipLabel(text: string, px: number): string {
+  const max = Math.floor(px / 6.6);
   if (max < 3) return "";
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }

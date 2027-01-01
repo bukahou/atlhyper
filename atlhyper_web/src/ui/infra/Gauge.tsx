@@ -42,11 +42,11 @@ function sparkPath(points: TimePoint[]): string {
   return points.map((p) => `${(42 + ((p.t - t0) / (t1 - t0 || 1)) * 76).toFixed(1)},${(126 - (Math.min(Math.max(p.v, 0), 100) / 100) * 26).toFixed(1)}`).join("L");
 }
 
-export function Gauge({ g, className }: { g: GaugeView; className?: string }) {
+export function Gauge({ g }: { g: GaugeView }) {
   const ring = g.spark === undefined;
   const line = g.spark && g.spark.length > 1 ? sparkPath(g.spark) : "";
   return (
-    <Tile className={`gauge m-${g.metric}${g.tone ? ` ${g.tone}` : ""}${className ? ` ${className}` : ""}`} title={<>{g.title}{g.tag}</>} aside={g.size && <span>{g.size}</span>}>
+    <Tile className={`gauge m-${g.metric}${g.tone ? ` ${g.tone}` : ""}`} title={<>{g.title}{g.tag}</>} aside={g.size && <span>{g.size}</span>}>
       <div className="ga">
         <svg viewBox="0 0 160 138" aria-hidden="true">
           <path className="ga-trk" d={arcPath(100, ring)} />

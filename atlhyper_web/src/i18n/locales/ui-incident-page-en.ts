@@ -48,7 +48,6 @@ export const incidentPageEn: IncidentPageTranslations = {
     notAfter: "by {at}",
   },
   fix: {
-    title: "Suggested code change",
     note: "Suggested by AtlHyper. Not compiled or tested.",
     copy: "Copy",
     copied: "Copied",
@@ -77,7 +76,7 @@ export const incidentPageEn: IncidentPageTranslations = {
     release: "Release",
     view: "View",
   },
-  timeline: { title: "Timeline", hint: "The incident and related changes, in order", noChange: "No changes related to this incident.", changesLoading: "Loading related changes…", changesFailed: "Couldn’t load related changes. Only the incident’s own entries are shown.", window: "View all cluster changes in this period" },
+  timeline: { noChange: "No changes related to this incident.", changesLoading: "Loading related changes…", changesFailed: "Couldn’t load related changes. Only the incident’s own entries are shown.", window: "View all cluster changes in this period" },
   folds: {
     processAside: "{n} {n|step|steps} · took {d} · {model}",
     processHistory: "{n} earlier {n|investigation|investigations}",

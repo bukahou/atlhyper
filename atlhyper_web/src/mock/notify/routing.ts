@@ -13,9 +13,6 @@ function minutesFromNow(minutes: number): string {
   return new Date(Date.now() + minutes * 60_000).toISOString();
 }
 
-/** 演示用的集群：规则与静默的集群选项在演示模式下用它，不读真实的集群列表 */
-export const MOCK_NOTIFY_CLUSTER_IDS: string[] = ["prod", "staging"];
-
 /** 策略：后端的默认值 */
 export const MOCK_NOTIFY_POLICY: NotifyPolicy = {
   incidentAlertsEnabled: true,

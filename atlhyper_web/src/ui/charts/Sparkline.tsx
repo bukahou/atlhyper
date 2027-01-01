@@ -9,7 +9,7 @@ import { sparkGeometry } from "./sparkline";
 
 const TONE_COLOR: Record<string, string> = { warn: "var(--warn-fill)", crit: "var(--crit)", ok: "var(--ok)" };
 
-export function Sparkline({ values, tone = "", fill = true }: { values: number[]; tone?: Tone; fill?: boolean }) {
+export function Sparkline({ values, tone = "" }: { values: number[]; tone?: Tone }) {
   const gid = useId();
   const g = sparkGeometry(values);
   if (!g) return <svg className="spark" viewBox="0 0 120 28" aria-hidden="true" />;
@@ -22,7 +22,7 @@ export function Sparkline({ values, tone = "", fill = true }: { values: number[]
           <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
         </linearGradient>
       </defs>
-      {fill && <path d={g.area} fill={`url(#${gid})`} />}
+      <path d={g.area} fill={`url(#${gid})`} />
       <path d={g.line} fill="none" style={{ stroke: color }} strokeWidth={1.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );

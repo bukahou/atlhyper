@@ -55,7 +55,6 @@ export const incidentPageZh = {
     notAfter: "不晚于 {at}",
   },
   fix: {
-    title: "建议这样改",
     note: "AtlHyper 的建议，没编译也没测试过",
     copy: "复制",
     copied: "已复制",
@@ -84,7 +83,7 @@ export const incidentPageZh = {
     release: "发布",
     view: "去看",
   },
-  timeline: { title: "时间线", hint: "事件与有关的变更排在一起", noChange: "没有和这起事件有关的变更。", changesLoading: "有关的变更还在取…", changesFailed: "有关的变更没取到，上面只有事件自己的变化。", window: "看这段时间全集群的变更" },
+  timeline: { noChange: "没有和这起事件有关的变更。", changesLoading: "有关的变更还在取…", changesFailed: "有关的变更没取到，上面只有事件自己的变化。", window: "看这段时间全集群的变更" },
   folds: {
     processAside: "{n} 步 · 用时 {d} · {model}",
     processHistory: "以前还查过 {n} 次",

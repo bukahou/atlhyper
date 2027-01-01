@@ -8,8 +8,8 @@ import { useIdentity } from "./useIdentity";
 
 const KINDS = new Set(["service", "deployment", "statefulset", "daemonset"]);
 
-export function ObjectTile({ kind, namespace, name, environment, otherwise = null }: { kind?: string; namespace?: string; name?: string; environment?: string; /** 认不出时画什么 */ otherwise?: ReactNode }) {
-  const of = useIdentity()({ name: name ?? "", namespace, environment });
+export function ObjectTile({ kind, namespace, name, otherwise = null }: { kind?: string; namespace?: string; name?: string; /** 认不出时画什么 */ otherwise?: ReactNode }) {
+  const of = useIdentity()({ name: name ?? "", namespace });
   const title = useIdentityTitle();
   if (!KINDS.has(kind?.toLowerCase() ?? "") || !of.known) return otherwise;
   return (

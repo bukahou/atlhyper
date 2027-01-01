@@ -4,7 +4,6 @@
 import type { profilesZh } from "./ui-profiles-zh";
 
 export const profilesEn: typeof profilesZh = {
-  tab: "Profiles",
   capture: "Capture profile",
   kinds: { cpu: "CPU time", heap: "What uses memory", goroutine: "Where goroutines wait" },
   kindShort: { cpu: "CPU", heap: "heap", goroutine: "goroutine" },

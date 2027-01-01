@@ -48,31 +48,6 @@ export type NotifyAlertStatus = "firing" | "resolved";
 /** 告警最近一次变化 */
 type NotifyAlertKind = "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "reoccurring";
 
-export interface NotifyAlert {
-  fingerprint: string;
-  source: NotifyAlertSource;
-  clusterId: string;
-  severity: NotifySeverity;
-  status: NotifyAlertStatus;
-  kind: NotifyAlertKind;
-  title: string;
-  summary: string;
-  /** 主体键，如 shop/deployment/api；心跳告警没有主体，为空串 */
-  subject: string;
-  /** 对应的 AIOps 事件号；不是事件来源的告警为空串 */
-  incidentId: string;
-  startsAt: string;
-  /** 仍在持续时为空串 */
-  endsAt: string;
-  /** 还没发过通知时为空串 */
-  lastNotifiedAt: string;
-  notifyCount: number;
-  /** 被什么抑制，如 "cluster-offline"；没有被抑制为空串 */
-  suppressedBy: string;
-  /** 命中的静默的 id；没有被静默为 0 */
-  silencedBy: number;
-}
-
 /** 说明类消息的种类：事件处理过程中的一步（与后端 aiops.ActivityKinds 一一对应） */
 type NotifyNoticeKind =
   | "owner_claimed"

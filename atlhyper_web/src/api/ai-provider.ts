@@ -28,17 +28,6 @@ export type AIKey = components["schemas"]["AIKey"];
 export type AIKeyCreateRequest = components["schemas"]["AIKeyCreateRequest"];
 export type AIKeyUpdateRequest = components["schemas"]["AIKeyUpdateRequest"];
 
-export interface RoleOverview {
-  role: string;
-  roleName: string;
-  provider: {
-    id: number;
-    name: string;
-    model: string;
-    contextWindow: number;
-  } | null;
-}
-
 /** 一个用途的预算：限额、已用、自动触发设置、现在持有它的模型（类型由 api/openapi.yaml 生成） */
 export type RoleBudget = components["schemas"]["AIRoleBudget"];
 

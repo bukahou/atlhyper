@@ -40,8 +40,6 @@ export const incidentsZh = {
   subjectType: { node_hardware: "盘与内存", machine_hardware: "盘与内存", database: "数据库", outside: "集群外面的地址", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", machine: "机器", machine_script: "脚本", machine_container: "容器", node_disk: "盘", machine_disk: "盘", ingress: "入口", dependency: "依赖", external: "外部", runtime: "运行时", logs: whatZh.clusterLogs, host: "域名" } as Record<string, string>,
   detail: { notFound: "找不到这起事件（可能已经过了保留期）。" },
   chain: {
-    title: "故障链",
-    propagation: "从最早出问题的一环到最晚的一环隔了 {d}",
     root: "源头",
     after: "晚 {d}",
     changesAside: "列故障链时间轴内与开始前 {before}之内的（与这起事件的对象无关的折叠）；结论还看了开始前 24 小时",
@@ -62,10 +60,9 @@ export const incidentsZh = {
     onsetAt: "{time} 开始",
     metric: { "service.error_rate": "错误率", "runtime.goroutines": "协程 / 线程数", "runtime.heap_bytes": "堆内存", "db.pool.used": "连接池在用", "external.total_ms": "从外面打开", "ingress.error_rate": "错误率", "service.p95": "P95 延迟", "dependency.p95": "调用 P95", "call.error_rate": "调它失败的比例", "node.memory": "内存使用率", "pod.memory_limit": "内存占上限", "pod.memory": "内存" } as Record<string, string>,
     reason: { no_pod_metrics: "这段时间里没有这个 Pod 的资源数据", query_failed: "取曲线失败（查询出错）", no_series: "这段时间里没有它的数据", no_history: "只保留最近 1 小时的曲线，事件那一段已经不在了", too_long: "时间轴太长（约 5 天以上），曲线一次取不完", beyond_retention: "事件那一段早于数据的保留期（约 7 天），曲线取不到了", timeout: "取曲线超时，稍后再看", agent_offline: "集群的 Station 不在线，取不了曲线" } as Record<string, string>,
-    legend: { onset: "开始出问题之后", mark: "K8s 事件" },
+    legend: { },
     mark: { oom_killed: "内存超限被终止", killed: "被终止", backoff: "退避重启", unhealthy: "健康检查失败" } as Record<string, string>,
     empty: "这起事件没有可以排进链里的成员（服务、Pod、节点）。",
-    pickHint: "点一行，下面换成这一环的证据",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时" },
     // 拓扑归并带出来的行（哪些行、角色、合掉几个由后端定）
     linked: {
@@ -127,7 +124,6 @@ export const incidentsZh = {
     rejections: "被退回（{n} 处）",
     retry: "重新调查",
     confidence: "把握 {pct}%",
-    columns: { confirmed: "证实了", ruledOut: "排除了", open: "还不确定" },
     steps: "调查过程（{n} 步）",
     meta: "{time} · 用时 {d} · {model}",
     legacy: "这是改版前的报告，只有文字结论。",

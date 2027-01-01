@@ -4,7 +4,6 @@
 import type { UiTranslations } from "@/types/i18n-ui";
 
 export const profilesJa: UiTranslations["profiles"] = {
-  tab: "プロファイル",
   capture: "プロファイルを取得",
   kinds: { cpu: "CPU 時間", heap: "メモリを使っているもの", goroutine: "ゴルーチンが止まっている場所" },
   kindShort: { cpu: "CPU", heap: "ヒープ", goroutine: "ゴルーチン" },

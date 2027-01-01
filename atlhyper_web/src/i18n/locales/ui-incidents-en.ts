@@ -37,8 +37,6 @@ export const incidentsEn: typeof incidentsZh = {
   subjectType: { node_hardware: "Disks and memory", machine_hardware: "Disks and memory", database: "Database", outside: "Address outside the cluster", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "Service", node: "Node", machine: "Machine", machine_script: "Script", machine_container: "Container", node_disk: "Disk", machine_disk: "Disk", ingress: "Ingress", dependency: "Dependency", external: "External", runtime: "Runtime", logs: whatEn.clusterLogs, host: "Domain" },
   detail: { notFound: "Can’t find this incident. It may be past its retention period." },
   chain: {
-    title: "Fault chain",
-    propagation: "{d} from the first link to the last",
     root: "Source",
     after: "{d} later",
     changesAside: "Changes during the fault chain and up to {before} before it, unrelated ones folded. The conclusion also considers the 24h before the start.",
@@ -59,10 +57,9 @@ export const incidentsEn: typeof incidentsZh = {
     onsetAt: "Started {time}",
     metric: { "service.error_rate": "Error rate", "runtime.goroutines": "Goroutines / threads", "runtime.heap_bytes": "Heap", "db.pool.used": "Pool connections in use", "external.total_ms": "Load time from outside", "ingress.error_rate": "Error rate", "service.p95": "P95 latency", "dependency.p95": "Call P95", "call.error_rate": "Failed calls to it", "node.memory": "Memory usage", "pod.memory_limit": "Memory vs. limit", "pod.memory": "Memory" },
     reason: { no_pod_metrics: "No resource data for this Pod in this period", query_failed: "Couldn’t load the chart (query error)", no_series: "No data for it in this period", no_history: "Only the last hour of this chart is kept, so the incident’s period is gone", too_long: "The time axis is too long (more than about 5 days) to load at once", beyond_retention: "The incident is older than the data retention (about 7 days)", timeout: "Loading the chart timed out. Try again later.", agent_offline: "The cluster’s Station is offline, so the chart can’t be loaded" },
-    legend: { onset: "After the problem started", mark: "Kubernetes event" },
+    legend: { },
     mark: { oom_killed: "OOM killed", killed: "Killed", backoff: "Restart back-off", unhealthy: "Failed health check" },
     empty: "This incident has no members that fit in a chain (service, Pod or node).",
-    pickHint: "Click a row to see its evidence below",
     delay: { s: "{n} s", ms: "{m}m {s}s", m: "{m} min", h: "{h}h {m}m", hOnly: "{h}h" },
     linked: {
       linkedRoot: "Source incident",
@@ -154,7 +151,6 @@ export const incidentsEn: typeof incidentsZh = {
     rejections: "Rejected ({n})",
     retry: "Investigate again",
     confidence: "{pct}% confidence",
-    columns: { confirmed: "Confirmed", ruledOut: "Ruled out", open: "Still uncertain" },
     steps: "Investigation steps ({n})",
     meta: "{time} · took {d} · {model}",
     legacy: "This report is older than the current format and only has a text conclusion.",

@@ -48,7 +48,6 @@ export const incidentPageJa: IncidentPageTranslations = {
     notAfter: "{at} 以前",
   },
   fix: {
-    title: "修正案",
     note: "AtlHyper の提案です。コンパイルもテストもしていません",
     copy: "コピー",
     copied: "コピーしました",
@@ -77,7 +76,7 @@ export const incidentPageJa: IncidentPageTranslations = {
     release: "リリース",
     view: "見る",
   },
-  timeline: { title: "タイムライン", hint: "インシデントと関連する変更を並べています", noChange: "このインシデントに関連する変更はありません。", changesLoading: "関連する変更を取得しています…", changesFailed: "関連する変更を取得できませんでした。上にはインシデント自体の変化だけを表示しています。", window: "この時間帯のクラスター全体の変更を見る" },
+  timeline: { noChange: "このインシデントに関連する変更はありません。", changesLoading: "関連する変更を取得しています…", changesFailed: "関連する変更を取得できませんでした。上にはインシデント自体の変化だけを表示しています。", window: "この時間帯のクラスター全体の変更を見る" },
   folds: {
     processAside: "{n} ステップ · 所要 {d} · {model}",
     processHistory: "以前にも {n} 回調査",

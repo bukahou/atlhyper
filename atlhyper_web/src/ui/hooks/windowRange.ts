@@ -7,13 +7,13 @@ import type { UiRange, UiRangePreset } from "@/ui/hooks/useUiRange";
 
 const PRESET_MS: Record<UiRangePreset, number> = { "15m": 15 * 60_000, "1h": 3_600_000, "24h": 86_400_000, "7d": 7 * 86_400_000 };
 
-export function windowRangeOf(range: UiRange, now: () => number = Date.now): WindowRange {
+export function windowRangeOf(range: UiRange): WindowRange {
   if (range.kind === "custom") return { key: `${range.from}~${range.to}`, resolve: () => ({ from: range.from, to: range.to }) };
   const span = PRESET_MS[range.preset];
   return {
     key: range.preset,
     resolve: () => {
-      const end = now();
+      const end = Date.now();
       return { from: new Date(end - span).toISOString(), to: new Date(end).toISOString() };
     },
   };

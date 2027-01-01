@@ -18,7 +18,6 @@ export const homeZh = {
     todo: "怎么办",
     causeNone: "还没有查过",
     earlier: "这是 {at} 那次查的，这一次还没有结论",
-    gap: "还差：{s}",
     adviceNone: "没有给出建议",
     advicePending: "查完才有建议",
     see: "看怎么处理",

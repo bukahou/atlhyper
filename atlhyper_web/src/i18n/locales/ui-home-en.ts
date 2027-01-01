@@ -20,7 +20,6 @@ export const homeEn: typeof homeZh = {
     todo: "What to do",
     causeNone: "Not investigated yet",
     earlier: "From the investigation at {at}; no conclusion for this round yet",
-    gap: "Still missing: {s}",
     adviceNone: "No suggestion was given",
     advicePending: "Suggestions come when the investigation finishes",
     see: "See how to fix it",

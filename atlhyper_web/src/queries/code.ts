@@ -80,31 +80,31 @@ export function errorCodeQuery(clusterId: string, fingerprint: string, range: Ti
 }
 
 /** 一个文件的几行（按提交寻址，结果不会变） */
-export function codeSnippetQuery(clusterId: string, t: CodeTarget, path: string, line: number, around: number, enabled = true) {
+export function codeSnippetQuery(clusterId: string, t: CodeTarget, path: string, line: number, around: number) {
   return queryOptions({
     queryKey: ["code-snippet", clusterId, t, path, line, around],
     queryFn: async ({ signal }) => withFields(await getCodeSnippet(clusterId, t, path, line, around, signal), "lines"),
     staleTime: Infinity,
-    enabled: enabled && clusterId !== "" && path !== "" && line > 0,
+    enabled: clusterId !== "" && path !== "" && line > 0,
   });
 }
 
 /** 一个提交改了什么 */
-export function codeCommitQuery(clusterId: string, t: CodeTarget, sha: string, enabled = true) {
+export function codeCommitQuery(clusterId: string, t: CodeTarget, sha: string) {
   return queryOptions({
     queryKey: ["code-commit", clusterId, t, sha],
     queryFn: ({ signal }) => getCodeCommit(clusterId, t, sha, signal),
     staleTime: Infinity,
-    enabled: enabled && clusterId !== "" && sha !== "",
+    enabled: clusterId !== "" && sha !== "",
   });
 }
 
 /** 文件或目录的修改历史 */
-export function codeHistoryQuery(clusterId: string, t: CodeTarget, path: string, limit: number, enabled = true) {
+export function codeHistoryQuery(clusterId: string, t: CodeTarget, path: string, limit: number) {
   return queryOptions({
     queryKey: ["code-history", clusterId, t, path, limit],
     queryFn: ({ signal }) => getCodePathHistory(clusterId, t, path, limit, signal),
     staleTime: REFRESH.slow,
-    enabled: enabled && clusterId !== "",
+    enabled: clusterId !== "",
   });
 }
