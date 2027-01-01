@@ -50,10 +50,7 @@ func Aggregate(
 		risk = 100
 	}
 
-	// 4. Top 5 实体
-	topEntities := topN(entityRisks, 5)
-
-	// 5. 异常计数（有局部风险的实体即为异常）
+	// 4. 异常计数（有局部风险的实体即为异常）
 	anomalies := map[string]*aiops.EntityRisk{}
 	for key := range finalRisks {
 		if entityRisks[key] != nil && entityRisks[key].RLocal > 0 {
@@ -65,7 +62,6 @@ func Aggregate(
 		ClusterID:     clusterID,
 		Risk:          math.Round(risk*10) / 10,
 		Level:         aiops.ClusterRiskLevel(risk),
-		TopEntities:   topEntities,
 		TotalEntities: len(entityRisks),
 		AnomalyCount:  len(anomalies),
 		Anomalies:     topN(anomalies, aiops.AnomaliesNamed),

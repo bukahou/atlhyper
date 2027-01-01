@@ -23,22 +23,12 @@ func (q *AIOpsQuery) MemoryNearLimit(clusterID string) []aiops.MemoryNearLimit {
 	return q.aiopsEngine.MemoryNearLimit(clusterID)
 }
 
-// GetAIOpsClusterRisk 获取集群风险评分，附最近 1 小时每分钟的风险分
+// GetAIOpsClusterRisk 获取集群风险评分
 func (q *AIOpsQuery) GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error) {
 	if q.aiopsEngine == nil {
 		return nil, nil
 	}
-	current := q.aiopsEngine.GetClusterRisk(clusterID)
-	if current == nil {
-		return nil, nil
-	}
-	series, err := q.aiopsEngine.GetClusterRiskSeries(ctx, clusterID, time.Now().Add(-time.Hour))
-	if err != nil {
-		return nil, err
-	}
-	out := *current // 引擎返回的是它内部的那份，不改它
-	out.Series = series
-	return &out, nil
+	return q.aiopsEngine.GetClusterRisk(clusterID), nil
 }
 
 // withPostmortemRules 「等复盘」筛选的规则出自复盘模型：没完成的状态、默认要复盘的严重度

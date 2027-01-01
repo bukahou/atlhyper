@@ -199,7 +199,7 @@ func (r *flowRig) assemble() {
 	m.detectors = detectors
 	m.platform, m.telemetry, m.clocks, m.nodeAgents = platformhealth.NewTracker(), telemetrygap.NewMemory(), clockdiff.NewMemory(), nodeagents.NewMemory()
 	m.engine = aiopscore.NewEngine(aiopscore.EngineConfig{RecurrenceJournal: journal, Detectors: detectors, Store: m.store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline,
-		IncidentRepo: r.incidents, NewUsuals: db.NewUsuals, MemoryTrends: db.MemoryTrends, SLORepo: db.SLO, RiskHistoryRepo: db.AIOpsRiskHistory, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
+		IncidentRepo: r.incidents, NewUsuals: db.NewUsuals, MemoryTrends: db.MemoryTrends, SLORepo: db.SLO, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
 	entryPaths := newEntryPaths(db, m.store, m.engine)
 	m.releases = watchScene(r.probed, m, recorder)
 	m.workloads = serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)

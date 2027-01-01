@@ -38,10 +38,8 @@ type EngineConfig struct {
 	// NewUsuals 「持续变差」里被人认作新的平时的几项；nil = 不能认
 	NewUsuals database.NewUsualRepository
 	// MemoryTrends 各容器的内存走势落在哪里；nil = 不落库，主控重启后从头看起
-	MemoryTrends database.MemoryTrendRepository
-	// RiskHistoryRepo 集群风险分的历史；为 nil 时不记
-	RiskHistoryRepo database.AIOpsRiskHistoryRepository
-	FlushInterval   time.Duration
+	MemoryTrends  database.MemoryTrendRepository
+	FlushInterval time.Duration
 	// Detectors 自带检测的开关（和平时比、容器出问题）；nil = 全开
 	Detectors detector.Gate
 	// NodeReboots 变更记录器比出来的节点重启（节点不就绪或重启当根因）；nil = 只看节点的 Ready 条件
@@ -84,7 +82,6 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		incidentStore: incStore,
 		graphRepo:     cfg.GraphRepo,
 		sloRepo:       cfg.SLORepo,
-		riskRepo:      cfg.RiskHistoryRepo,
 		detectors:     cfg.Detectors,
 		newUsuals:     newUsuals{repo: cfg.NewUsuals},
 		memory:        memoryTrends{tracker: memoryfill.NewTracker(), repo: cfg.MemoryTrends},

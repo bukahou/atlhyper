@@ -66,8 +66,6 @@ type DB struct {
 	AIOpsGraph    AIOpsGraphRepository
 	MemoryTrends  MemoryTrendRepository
 	AIOpsIncident AIOpsIncidentRepository
-	// AIOpsRiskHistory 集群风险分的历史（接口定义见 interfaces_risk_history.go）
-	AIOpsRiskHistory AIOpsRiskHistoryRepository
 	// ActionPlans 方案（接口定义见 interfaces_action_plan.go）
 	ActionPlans ActionPlanRepository
 	// IncidentOwners 事件的处理人（接口定义见 interfaces_incident_owner.go）
@@ -180,7 +178,6 @@ type Dialect interface {
 	AIOpsGraph() AIOpsGraphDialect
 	MemoryTrend() MemoryTrendDialect
 	AIOpsIncident() AIOpsIncidentDialect
-	AIOpsRiskHistory() AIOpsRiskHistoryDialect
 	ActionPlan() ActionPlanDialect
 	IncidentOwner() IncidentOwnerDialect
 	AIAutonomy() AIAutonomyDialect

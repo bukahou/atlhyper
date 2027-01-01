@@ -100,7 +100,6 @@ func Init(db *database.DB, dialect database.Dialect, more ...Option) {
 	db.AIOpsGraph = newAIOpsGraphRepo(db.Conn, dialect.AIOpsGraph())
 	db.MemoryTrends = newMemoryTrendRepo(db.Conn, dialect.MemoryTrend())
 	db.AIOpsIncident = newAIOpsIncidentRepo(db.Conn, dialect.AIOpsIncident())
-	db.AIOpsRiskHistory = newAIOpsRiskHistoryRepo(db.Conn, dialect.AIOpsRiskHistory())
 	db.ActionPlans = newActionPlanRepo(db.Conn, dialect.ActionPlan(), dialect.Command(), receipts)
 	db.IncidentOwners = newIncidentOwnerRepo(db.Conn, dialect.IncidentOwner(), dialect.AIOpsIncident().InsertTimeline)
 	db.AIAutonomy = newAIAutonomyRepo(db.Conn, dialect.AIAutonomy())

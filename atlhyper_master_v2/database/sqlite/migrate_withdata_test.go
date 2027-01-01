@@ -17,6 +17,8 @@ var droppedByMigration = map[string]int64{
 	"github_repo_services": 80,
 	// 名单搬进 users：还没注册的一行就是一个加过的邮箱
 	"preapproved_emails": 114,
+	// 集群风险分每分钟一点的历史：没有地方读
+	"aiops_risk_history": 124,
 }
 
 // unexpectedlyDropped 种过数据、升级后不见了、又没登记为有意删掉的表

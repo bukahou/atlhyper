@@ -49,7 +49,7 @@ func TestSnapshotStress_ManyClustersWhilePagesRead(t *testing.T) {
 	recorder := changes.NewChangeRecorder(store, db.ChangeEvents)
 	events := eventsync.NewEventPersistService(store, db.Event, eventsync.EventPersistConfig{RetentionDays: 30, MaxCount: 1000, CleanupInterval: time.Hour})
 	engine := aiopscore.NewEngine(aiopscore.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: incidents, SLORepo: db.SLO,
-		RiskHistoryRepo: db.AIOpsRiskHistory, NodeReboots: recorder, Releases: recorder, Expected: interruptionSources(db, store, recorder), Now: now})
+		NodeReboots: recorder, Releases: recorder, Expected: interruptionSources(db, store, recorder), Now: now})
 	var mu sync.Mutex
 	published := map[string][]aiops.IncidentTransition{}
 	engine.SubscribeTransitions(func(tr aiops.IncidentTransition) {

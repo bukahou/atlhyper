@@ -36,7 +36,6 @@ type Dialect struct {
 	gitHubInstall  *gitHubInstallDialect
 	repoConfig     *repoConfigDialect
 	changeEvent    *changeEventDialect
-	riskHistory    *aiopsRiskHistoryDialect
 	actionPlan     *actionPlanDialect
 	incidentOwner  *incidentOwnerDialect
 	aiAutonomy     *aiAutonomyDialect
@@ -72,7 +71,6 @@ func NewDialect() *Dialect {
 		gitHubInstall:  &gitHubInstallDialect{},
 		repoConfig:     &repoConfigDialect{},
 		changeEvent:    &changeEventDialect{},
-		riskHistory:    &aiopsRiskHistoryDialect{},
 		actionPlan:     &actionPlanDialect{},
 		incidentOwner:  &incidentOwnerDialect{},
 		aiAutonomy:     &aiAutonomyDialect{},
@@ -104,15 +102,14 @@ func (d *Dialect) MemoryTrend() database.MemoryTrendDialect     { return memoryT
 func (d *Dialect) AIOpsGraph() database.AIOpsGraphDialect       { return d.aiopsGraph }
 func (d *Dialect) AIOpsIncident() database.AIOpsIncidentDialect { return d.aiopsIncident }
 
-func (d *Dialect) GitHubInstall() database.GitHubInstallDialect       { return d.gitHubInstall }
-func (d *Dialect) RepoConfig() database.RepoConfigDialect             { return d.repoConfig }
-func (d *Dialect) ChangeEvent() database.ChangeEventDialect           { return d.changeEvent }
-func (d *Dialect) AIOpsRiskHistory() database.AIOpsRiskHistoryDialect { return d.riskHistory }
-func (d *Dialect) ActionPlan() database.ActionPlanDialect             { return d.actionPlan }
-func (d *Dialect) IncidentOwner() database.IncidentOwnerDialect       { return d.incidentOwner }
-func (d *Dialect) AIAutonomy() database.AIAutonomyDialect             { return d.aiAutonomy }
-func (d *Dialect) AlertCondition() database.AlertConditionDialect     { return d.alertCondition }
-func (d *Dialect) Postmortem() database.IncidentPostmortemDialect     { return d.postmortem }
+func (d *Dialect) GitHubInstall() database.GitHubInstallDialect   { return d.gitHubInstall }
+func (d *Dialect) RepoConfig() database.RepoConfigDialect         { return d.repoConfig }
+func (d *Dialect) ChangeEvent() database.ChangeEventDialect       { return d.changeEvent }
+func (d *Dialect) ActionPlan() database.ActionPlanDialect         { return d.actionPlan }
+func (d *Dialect) IncidentOwner() database.IncidentOwnerDialect   { return d.incidentOwner }
+func (d *Dialect) AIAutonomy() database.AIAutonomyDialect         { return d.aiAutonomy }
+func (d *Dialect) AlertCondition() database.AlertConditionDialect { return d.alertCondition }
+func (d *Dialect) Postmortem() database.IncidentPostmortemDialect { return d.postmortem }
 func (d *Dialect) Migrate(db *sql.DB) error {
 	return migrate(db)
 }

@@ -44,8 +44,6 @@ type engine struct {
 	incidentStore  *incident.Store
 	graphRepo      database.AIOpsGraphRepository
 	graphSaver     *graphSnapshotSaver // Start 时创建
-	riskRepo       database.AIOpsRiskHistoryRepository
-	riskHistory    *riskHistoryRecorder // Start 时创建；riskRepo 为 nil 时不记
 	sloRepo        database.SLORepository
 	detectors      detector.Gate // 自带检测的开关；nil = 全开
 
@@ -254,9 +252,6 @@ func (e *engine) OnSnapshot(clusterID string) {
 			log.Debug("集群风险评分", "cluster", clusterID,
 				"risk", clusterRisk.Risk, "level", clusterRisk.Level,
 				"anomalies", clusterRisk.AnomalyCount)
-			if e.riskHistory != nil {
-				e.riskHistory.Observe(clusterID, clusterRisk.Risk, e.clockNow())
-			}
 		}
 
 		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）

@@ -4,7 +4,6 @@ package core
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -111,22 +110,6 @@ func (e *engine) IncidentLinks(ctx context.Context, clusterID, incidentID string
 		return nil, nil
 	}
 	return e.incidentStore.IncidentLinks(ctx, clusterID, incidentID)
-}
-
-// GetClusterRiskSeries 集群风险分 since 之后每分钟的点
-func (e *engine) GetClusterRiskSeries(ctx context.Context, clusterID string, since time.Time) ([]aiops.RiskPoint, error) {
-	if e.riskRepo == nil {
-		return []aiops.RiskPoint{}, nil
-	}
-	rows, err := e.riskRepo.ListSince(ctx, clusterID, since)
-	if err != nil {
-		return nil, fmt.Errorf("读集群 %s 的风险分历史: %w", clusterID, err)
-	}
-	out := make([]aiops.RiskPoint, len(rows))
-	for i, p := range rows {
-		out[i] = aiops.RiskPoint{At: p.At, Score: p.Score}
-	}
-	return out, nil
 }
 
 // GetIncidentSignals 事件里每个成员各自的异常指标

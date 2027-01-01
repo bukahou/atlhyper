@@ -122,9 +122,6 @@ func (m *mockAIOpsEngine) CouldNotTell(string) bool          { return false }
 func (m *mockAIOpsEngine) GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error) {
 	return nil, nil
 }
-func (m *mockAIOpsEngine) GetClusterRiskSeries(ctx context.Context, clusterID string, since time.Time) ([]aiops.RiskPoint, error) {
-	return nil, nil
-}
 func (m *mockAIOpsEngine) GetIncidentSignals(ctx context.Context, incidentID string) ([]aiops.MemberSignal, error) {
 	return nil, nil
 }

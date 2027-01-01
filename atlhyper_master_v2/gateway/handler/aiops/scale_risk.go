@@ -50,16 +50,6 @@ func ScaleEntityRisks(src []*aiops.EntityRisk) []*aiops.EntityRisk {
 	return result
 }
 
-// ScaleClusterRisk 转换 ClusterRisk（Risk 已是 0-100，只转 TopEntities）
-func ScaleClusterRisk(src *aiops.ClusterRisk) *aiops.ClusterRisk {
-	if src == nil {
-		return nil
-	}
-	cp := *src
-	cp.TopEntities = ScaleEntityRisks(cp.TopEntities)
-	return &cp
-}
-
 // ScaleEntityRiskDetail 转换 EntityRiskDetail（含 CausalTree 递归）
 func ScaleEntityRiskDetail(src *aiops.EntityRiskDetail) *aiops.EntityRiskDetail {
 	if src == nil {
