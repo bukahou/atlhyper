@@ -1,7 +1,7 @@
 // machine_scripts.go 外面机器上的脚本：systemd 定时器的（node-exporter 给上一次触发的时刻与单元现在的状态），
 // 与 cron 里加了 atlhyper-run 的（它自己写下的几个数）。一次抓取里的各个数是同一个时刻，按它对在一起。
 
-package query
+package machine
 
 import (
 	"cmp"

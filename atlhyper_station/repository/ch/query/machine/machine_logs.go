@@ -1,6 +1,6 @@
 // machine_logs.go 外面的机器的日志：单独一张表（machine.LogsTable），ServiceName 是哪台机器，来源写在属性里。
 
-package query
+package machine
 
 import (
 	"context"

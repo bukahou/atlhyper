@@ -1,7 +1,7 @@
 // machine_containers.go 外面的机器上的 Docker 容器。在跑的由 docker_stats 报，停着的只有目录还在（file_stats 报有哪些目录、
 // 一共几个，一个都没有时也报）。两样各自一次看完全部、写的是同一个时刻：每台各取最近的那一次。
 
-package query
+package machine
 
 import (
 	"context"

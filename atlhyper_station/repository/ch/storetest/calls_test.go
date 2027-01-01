@@ -18,6 +18,7 @@ import (
 	"AtlHyper/atlhyper_station/repository/ch/query"
 	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
+	machinequery "AtlHyper/atlhyper_station/repository/ch/query/machine"
 	middlewarequery "AtlHyper/atlhyper_station/repository/ch/query/middleware"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
@@ -89,9 +90,9 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 	return map[string]repo{
 		"NewSLOQueryRepository":          as(ingressquery.NewSLOQueryRepository(client, traefikBackends{})),
 		"NewServiceWorkloadRepository":   as(tracequery.NewServiceWorkloadRepository(client)),
-		"NewMachineLogRepository":        as(query.NewMachineLogRepository(client)),
-		"NewMachineContainerRepository":  as(query.NewMachineContainerRepository(client)),
-		"NewMachineScriptRepository":     as(query.NewMachineScriptRepository(client)),
+		"NewMachineLogRepository":        as(machinequery.NewMachineLogRepository(client)),
+		"NewMachineContainerRepository":  as(machinequery.NewMachineContainerRepository(client)),
+		"NewMachineScriptRepository":     as(machinequery.NewMachineScriptRepository(client)),
 		"NewMetricsQueryRepository":      as(nodequery.NewMetricsQueryRepository(client, nodes())),
 		"NewConformanceRepository":       as(query.NewConformanceRepository(client)),
 		"NewLogQueryRepository":          as(logquery.NewLogQueryRepository(client)),
@@ -333,22 +334,22 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"NewMetricsQueryRepository.ListAllNodeMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.ListAllNodeMetrics(ctx)) }),
 		"NewMetricsQueryRepository.ListMachineMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.ListMachineMetrics(ctx)) }),
 		"NewMachineContainerRepository.ListMachineContainers": one(func(ctx context.Context) (any, error) {
-			return anyOf(query.NewMachineContainerRepository(client).ListMachineContainers(ctx))
+			return anyOf(machinequery.NewMachineContainerRepository(client).ListMachineContainers(ctx))
 		}),
 		"NewMachineLogRepository.QueryMachineLogs": {
 			{run: func(ctx context.Context) (any, error) {
-				return anyOf(query.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, TimeWindow: command.TimeWindow{Since: "1h"}, Overview: true}))
+				return anyOf(machinequery.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, TimeWindow: command.TimeWindow{Since: "1h"}, Overview: true}))
 			}},
 			{run: func(ctx context.Context) (any, error) {
-				return anyOf(query.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, Source: "container", Origin: "shop-web", Level: "error", Query: "refused", Limit: 5, Offset: 0,
+				return anyOf(machinequery.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, Source: "container", Origin: "shop-web", Level: "error", Query: "refused", Limit: 5, Offset: 0,
 					TimeWindow: command.TimeWindow{StartTime: now.Add(-time.Hour).Format(time.RFC3339), EndTime: now.Add(time.Hour).Format(time.RFC3339)}}))
 			}},
 			{run: func(ctx context.Context) (any, error) {
-				return anyOf(query.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, Level: "other", TimeWindow: command.TimeWindow{Since: "1h"}}))
+				return anyOf(machinequery.NewMachineLogRepository(client).QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnceName, Level: "other", TimeWindow: command.TimeWindow{Since: "1h"}}))
 			}},
 		},
 		"NewMachineScriptRepository.ListMachineScripts": one(func(ctx context.Context) (any, error) {
-			return anyOf(query.NewMachineScriptRepository(client).ListMachineScripts(ctx))
+			return anyOf(machinequery.NewMachineScriptRepository(client).ListMachineScripts(ctx))
 		}),
 		"NewMetricsQueryRepository.GetNodeMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.GetNodeMetrics(ctx, nodeName)) }),
 		"NewMetricsQueryRepository.GetNodeMetricsSeries": {

@@ -20,7 +20,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/atlhyper_station/repository/ch/query"
+	machinequery "AtlHyper/atlhyper_station/repository/ch/query/machine"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
 	"AtlHyper/atlhyper_station/sdk"
@@ -201,7 +201,7 @@ func checkMachineLogs(t *testing.T, client sdk.ClickHouseClient) {
 	if err := client.QueryRow(ctx, `SELECT count() FROM `+machine.LogsTable+` WHERE ServiceName != 'machine/`+machineOnce+`' OR mapContains(ResourceAttributes, 'k8s.pod.name') OR mapContains(LogAttributes, 'service.name')`).Scan(&claimed); err != nil || claimed != 0 {
 		t.Errorf("还带着自称的：%d 条 %v", claimed, err)
 	}
-	repo := query.NewMachineLogRepository(client)
+	repo := machinequery.NewMachineLogRepository(client)
 	got, err := repo.QueryMachineLogs(ctx, command.QueryMachineLogsParams{Machine: machineOnce, TimeWindow: command.TimeWindow{Since: "1h"}, Overview: true})
 	if err != nil {
 		t.Fatal(err)
@@ -230,7 +230,7 @@ func checkMachineLogs(t *testing.T, client sdk.ClickHouseClient) {
 // checkContainers 只列最近一次看到的；进了两遍的那台与进一遍的一样
 func checkContainers(t *testing.T, client sdk.ClickHouseClient) {
 	t.Helper()
-	list, err := query.NewMachineContainerRepository(client).ListMachineContainers(context.Background())
+	list, err := machinequery.NewMachineContainerRepository(client).ListMachineContainers(context.Background())
 	if err != nil || len(list) != 2 || list[0].Machine != machineOnce || list[1].Machine != machineTwice {
 		t.Fatalf("%+v %v", list, err)
 	}
@@ -346,7 +346,7 @@ func scriptSamples(now, at time.Time, i int) []object {
 
 func checkScripts(t *testing.T, client sdk.ClickHouseClient) {
 	t.Helper()
-	list, err := query.NewMachineScriptRepository(client).ListMachineScripts(context.Background())
+	list, err := machinequery.NewMachineScriptRepository(client).ListMachineScripts(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

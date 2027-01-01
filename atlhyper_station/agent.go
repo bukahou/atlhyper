@@ -26,6 +26,7 @@ import (
 	chquery "AtlHyper/atlhyper_station/repository/ch/query"
 	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
+	machinequery "AtlHyper/atlhyper_station/repository/ch/query/machine"
 	middlewarequery "AtlHyper/atlhyper_station/repository/ch/query/middleware"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
@@ -158,7 +159,7 @@ func New() (*Agent, error) {
 				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithMiddlewareHistory(middlewarequery.NewMiddlewareHistoryRepository(chClient)), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
 				commandsvc.WithPodSeriesQuery(podquery.NewPodSeriesQueryRepository(chClient)),
 				commandsvc.WithIngressSeriesQuery(sloQueryRepo),
-				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(chquery.NewMachineLogRepository(chClient)))
+				commandsvc.WithConformanceRecheck(conformance), commandsvc.WithMachineLogsQuery(machinequery.NewMachineLogRepository(chClient)))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
 			probes := probequery.NewProbeQueryRepository(chClient)
