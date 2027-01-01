@@ -2,8 +2,6 @@ package aiops
 
 import (
 	"time"
-
-	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // 恢复观察期：期满且期间没有再出问题才关闭（风险状态机、告警条件与自带检测都按它）
@@ -22,7 +20,7 @@ func ObservationPeriodOf(source string, reachedIncident, expected bool) time.Dur
 	if expected {
 		return ObservationExpected
 	}
-	if source == database.IncidentSourceDetected && !reachedIncident {
+	if source == IncidentSourceDetected && !reachedIncident {
 		return ObservationNeverEscalated
 	}
 	return ObservationEscalated
