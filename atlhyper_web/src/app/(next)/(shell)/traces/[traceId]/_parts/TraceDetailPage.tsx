@@ -24,7 +24,7 @@ import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { PathCard } from "./PathCard";
 import { StepDetail } from "./StepDetail";
 import { TimeCard } from "./TimeCard";

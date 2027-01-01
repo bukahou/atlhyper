@@ -4,7 +4,7 @@
  */
 import { manyApps } from "../data/identity";
 import { getTranslations } from "@/i18n";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { NEW_ERROR } from "../data/errors";
 import { ACTIVE_INCIDENT } from "../data/incidents";
 import { PROBLEM_POD } from "../data/infra";

@@ -26,7 +26,7 @@ import { AccessPending } from "@/ui/states/Connection";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export default function AskNewPage() {
   const { t } = useI18n();

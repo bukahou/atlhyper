@@ -6,7 +6,7 @@
 import { useI18n } from "@/i18n/context";
 import { UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export type ServicesView = "list" | "map" | "conformance";
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resourcesZh } from "@/i18n/locales/ui-resources-zh";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ownerHref } from "./owner-href";
 
 describe("ownerHref", () => {

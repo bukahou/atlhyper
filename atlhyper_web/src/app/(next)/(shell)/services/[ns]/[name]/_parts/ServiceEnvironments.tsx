@@ -7,7 +7,7 @@
 import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { Tag, UiLink } from "@/ui/primitives/basic";
-import { paths, type ServiceTab } from "@/ui/paths";
+import { paths, type ServiceTab } from "@/lib/paths";
 
 export function ServiceEnvironments({ detail, tab }: { detail: ServiceDetailView; tab: ServiceTab }) {
   const { t } = useI18n();

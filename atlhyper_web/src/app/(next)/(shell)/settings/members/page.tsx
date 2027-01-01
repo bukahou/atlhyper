@@ -25,7 +25,7 @@ import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { AccountsCard } from "./_parts/AccountsCard";
 import { LevelsCard } from "./_parts/LevelsCard";
 import { MemberDialogs, resumedDialog, type MemberDialog } from "./_parts/MemberDialogs";

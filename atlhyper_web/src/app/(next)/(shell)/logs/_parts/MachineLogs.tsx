@@ -21,7 +21,7 @@ import { LogBars, LogLegend } from "@/ui/logs/LogBars";
 import { LogDropNote } from "@/ui/logs/LogDropNote";
 import { LogsOf } from "@/ui/logs/LogsOf";
 import { MachineLogRows } from "@/ui/logs/MachineLogRows";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, Chip } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { Card, Empty, PageHeader } from "@/ui/primitives/layout";

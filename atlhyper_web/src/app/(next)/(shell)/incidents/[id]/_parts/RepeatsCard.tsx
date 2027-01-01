@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
 import { clockText, shortDateTime } from "@/lib/format/time";
 import { durationLabel } from "@/lib/incident/format";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { summaryText } from "./IncidentSimilarCard";
 import { Card } from "@/ui/primitives/layout";

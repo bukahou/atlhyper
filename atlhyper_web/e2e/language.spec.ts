@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { getTranslations } from "@/i18n";
 import { HTML_LANG, LANGUAGE_NAMES } from "@/i18n/language-preference";
 import { ROOT_TEXTS } from "@/i18n/locales/root-texts";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { defaultData } from "./data";
 import { HOST } from "./data/slo";
 import { ago, HOUR } from "./data/time";

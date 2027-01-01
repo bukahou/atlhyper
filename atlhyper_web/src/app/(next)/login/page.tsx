@@ -21,7 +21,7 @@ import { AccountFailureNote } from "@/ui/account/AccountFailureNote";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Brand } from "@/ui/shell/Sidebar";
-import { paths, safeReturnPath } from "@/ui/paths";
+import { paths, safeReturnPath } from "@/lib/paths";
 
 function LoginForm() {
   const { t } = useI18n();

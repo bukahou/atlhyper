@@ -3,7 +3,7 @@
  */
 import { knowsAccount, type ExternalLoginFailure } from "@/lib/auth-callback";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { me } from "./data/session";
 import { expectFits } from "./support/fits";
 import { addProbe } from "./support/page-checks";

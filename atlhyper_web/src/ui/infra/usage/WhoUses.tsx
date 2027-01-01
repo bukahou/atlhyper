@@ -14,7 +14,7 @@ import { useMoment } from "@/ui/charts/shared-moment";
 import { fill } from "@/lib/format/template";
 import { clockText, seriesCrossesDays } from "@/lib/format/time";
 import { usePageRange, usePageRangeSpan } from "@/ui/hooks/usePageRange";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, Seg } from "@/ui/primitives/basic";
 import { PlainLine } from "@/ui/primitives/FoldCard";
 import { Card } from "@/ui/primitives/layout";

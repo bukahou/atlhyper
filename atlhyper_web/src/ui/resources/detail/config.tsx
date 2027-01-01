@@ -12,7 +12,7 @@ import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Dot, MeterValue, UiLink, type Tone } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { toneOf } from "../KindTable";
 import { statusTag } from "../lists/status";
 import { CollectedCount } from "@/ui/states/Collection";

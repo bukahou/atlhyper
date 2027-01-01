@@ -20,7 +20,7 @@ import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { AiLine } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { Locked } from "@/ui/states/Locked";

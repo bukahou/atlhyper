@@ -9,7 +9,7 @@ import { grouped } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { uiRangeParams, type UiRange } from "@/ui/hooks/useUiRange";
 import { ServiceName } from "@/ui/identity/ServiceName";
-import { paths, type PathRange } from "@/ui/paths";
+import { paths, type PathRange } from "@/lib/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { useNoTelemetry } from "@/ui/states/NoTelemetry";

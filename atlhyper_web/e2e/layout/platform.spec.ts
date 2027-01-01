@@ -1,7 +1,7 @@
 /** 基础设施页的「集群底层」：都正常收成一行；有问题、不知道时四行都列；旧版主控、访客、手机宽度 */
 import { LANGUAGES } from "@/i18n/language-preference";
 import type { Page } from "@playwright/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ACTIVE_INCIDENT } from "../data/incidents";
 import { infraData } from "../data/infra";
 import { Failure, type Schemas } from "../support/routes";

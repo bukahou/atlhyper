@@ -10,7 +10,7 @@ import type { ChainChartLane } from "@/ui/charts/ChainChart";
 import { formatBytes, msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { Tag, UiLink } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { calledByText, laneNameText, linkedLaneText, localRootText } from "@/lib/incident/chain-linked";
 import { delayLabel } from "@/lib/incident/format";
 import { memberHref } from "./links";

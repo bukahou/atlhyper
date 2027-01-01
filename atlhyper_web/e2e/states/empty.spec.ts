@@ -1,7 +1,7 @@
 /** 没有数据的三种情形各说各的，都给下一步：一个集群都没接、接上了还没采到、按现在的筛选没有 */
 import type { Page } from "@playwright/test";
 import type { getTranslations } from "@/i18n";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ACTIVE_INCIDENT } from "../data/incidents";
 import { conversations, sessionData } from "../data/session";
 import { telemetryData } from "../data/telemetry";

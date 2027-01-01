@@ -21,7 +21,7 @@ import { Card, Empty } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ServicesViewSwitch } from "@/ui/services/ServicesViewSwitch";
 
 export default function ServiceConformancePage() {

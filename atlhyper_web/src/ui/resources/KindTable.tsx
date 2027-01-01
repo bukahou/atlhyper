@@ -23,7 +23,7 @@ import type { ListCollection } from "@/api/list-collection";
 import { useCommandSettle } from "@/hooks/useCommandSettle";
 import { changeKeys } from "@/queries/keys-ui";
 import { clusterKeys, type ClusterResourceKind } from "@/queries/keys";
-import { parseResourceRef, paths } from "@/ui/paths";
+import { parseResourceRef, paths } from "@/lib/paths";
 import { ResourceDrawer, type DrawerTarget } from "./ResourceDrawer";
 import { KIND_PAGE, pageOf } from "./paging";
 

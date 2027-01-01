@@ -10,7 +10,7 @@ import { traceIdIn, type OperationFilter } from "@/lib/traces/operations";
 import { grouped } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { ServiceName } from "@/ui/identity/ServiceName";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, Chip } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 

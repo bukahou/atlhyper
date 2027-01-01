@@ -13,7 +13,7 @@ import { shortDateTime } from "@/lib/format/time";
 import { UiLink } from "@/ui/primitives/basic";
 import { useSelectedInView } from "@/ui/hooks/useSelectedInView";
 import { Icon } from "@/ui/primitives/icons";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { tabGapNote } from "./tab-gaps";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { notFetched } from "@/lib/view-error";

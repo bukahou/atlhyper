@@ -15,7 +15,7 @@ import type { IncidentTimelineItem } from "@/types/incident-view";
 import { fill } from "@/lib/format/template";
 import { shortDateTime, windowText } from "@/lib/format/time";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { Fold } from "./Fold";
 import { MomentLine } from "./MomentLine";

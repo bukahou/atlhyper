@@ -14,7 +14,7 @@ import { fill } from "@/lib/format/template";
 import { useNow } from "@/ui/hooks/useNow";
 import { durationLabel, incidentStateText, isActive, SEVERITY_TONE } from "@/lib/incident/format";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";

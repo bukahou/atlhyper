@@ -7,7 +7,7 @@ import { AskButton } from "@/ui/ask/AskButton";
 import { OtherTile } from "@/ui/identity/Tile";
 import { toneOf } from "@/ui/middleware/SystemsTable";
 import { statusText, systemName } from "@/ui/middleware/texts";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { PageHeader } from "@/ui/primitives/layout";
 

@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import type { getTranslations } from "@/i18n";
 import { installCommand, REMOVE_COMMAND, RUN_PREFIX, updateCommand } from "@/lib/machine-command";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { machine, machineDetail, machineList, machineLogs, machines, MACHINE_TOKEN, SILENT, WITH_DOCKER } from "./data/machines";
 import { ago, MINUTE, NOW } from "./data/time";
 import { addProbe } from "./support/page-checks";

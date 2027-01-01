@@ -26,7 +26,7 @@ import { RecentChanges } from "@/ui/resources/RecentChanges";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths, SERVICE_TABS, type ServiceTab } from "@/ui/paths";
+import { paths, SERVICE_TABS, type ServiceTab } from "@/lib/paths";
 import { ServiceCalls } from "./ServiceCalls";
 import { ServiceChartsWithReleases } from "./ServiceReleases";
 import { ServiceConfig } from "./ServiceConfig";

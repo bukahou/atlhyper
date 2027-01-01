@@ -20,7 +20,7 @@ import { CopyLine } from "@/ui/primitives/CopyLine";
 import { Card, CardBody } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function ScriptsCard({ query }: { query: UseQueryResult<MachineDetail> }) {
   const { t } = useI18n();

@@ -6,7 +6,7 @@ import { longTrace, TRACE_ID } from "./data/telemetry";
 import { Failure, type Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const causes = investigation.findings.causes!;
 

@@ -17,7 +17,7 @@ import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useNow } from "@/ui/hooks/useNow";
 import { AccessPending } from "@/ui/states/Connection";
 import { useSessionReady } from "@/hooks/useSessionReady";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 

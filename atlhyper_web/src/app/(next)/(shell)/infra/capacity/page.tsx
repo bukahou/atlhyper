@@ -25,7 +25,7 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { Locked } from "@/ui/states/Locked";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ForecastChartCard } from "./_parts/ForecastChartCard";
 import { ForecastsTable } from "./_parts/ForecastsTable";
 import { NearLimitCard } from "./_parts/NearLimitCard";

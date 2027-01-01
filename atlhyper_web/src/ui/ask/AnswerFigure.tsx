@@ -13,7 +13,7 @@ import { fill } from "@/lib/format/template";
 import { useChainLanes } from "@/ui/incidents/useChainLanes";
 import { UiLink } from "@/ui/primitives/basic";
 import { memberHref } from "@/ui/incidents/links";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { flowOfSpans } from "@/ui/traces/flow-of-spans";
 import { TraceSteps } from "@/ui/traces/TraceSteps";
 

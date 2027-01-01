@@ -3,7 +3,7 @@
  * 加了新页面、新页签，在这里加一行。
  */
 import type { Page } from "@playwright/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { AI_CALL } from "./data/ai";
 import { CLIENT_ERROR, NEW_ERROR, OLD_ERROR, UNLOCATED_ERROR } from "./data/errors";
 import { ACTIVE_INCIDENT, plannedIncident } from "./data/incidents";

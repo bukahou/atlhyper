@@ -37,7 +37,7 @@ import { AccessPending } from "@/ui/states/Connection";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { Locked, LockedAction } from "@/ui/states/Locked";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: boolean }) {
   const { t } = useI18n();

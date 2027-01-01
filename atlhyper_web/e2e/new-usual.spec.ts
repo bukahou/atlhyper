@@ -2,7 +2,7 @@
 import { ACTIVE_INCIDENT, incidentDetail } from "./data/incidents";
 import { ago, HOUR } from "./data/time";
 import { expect, test } from "./support/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import type { IncidentNewUsual } from "@/types/incident-view";
 
 const since = ago(26 * HOUR);

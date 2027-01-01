@@ -19,7 +19,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { delayLabel } from "@/lib/incident/format";
 import { investigationFailureReason } from "@/ui/incidents/investigation-failure";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { InvestigationHistory } from "./InvestigationHistory";
 import { InvestigationSteps } from "./InvestigationSteps";

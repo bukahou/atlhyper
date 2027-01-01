@@ -1,5 +1,5 @@
 /** 顶栏的时间范围：只在管用的页面出现；不管用的页面不出现，也不提示「超出保留期」 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ACTIVE_INCIDENT } from "../data/incidents";
 import { ago, DAY } from "../data/time";
 import { expect, test } from "../support/test";

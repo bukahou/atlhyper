@@ -8,7 +8,7 @@ import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { toneOf } from "@/ui/middleware/SystemsTable";
 import { findingNote, statusText } from "@/ui/middleware/texts";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { AiLine, Card } from "@/ui/primitives/layout";
 import { NeedText } from "@/ui/states/Locked";

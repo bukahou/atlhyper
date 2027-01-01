@@ -14,7 +14,7 @@ import { CodeField, ResendButton } from "@/ui/account/MailedCodeFields";
 import { useMailedCode } from "@/ui/account/useMailedCode";
 import { useReauth } from "@/ui/account/useReauth";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 

@@ -8,7 +8,7 @@ import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { expectedNotice } from "@/lib/incident/expected";
 import { shortDateTime } from "@/lib/format/time";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { isPlanned } from "@/lib/incident/format";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";

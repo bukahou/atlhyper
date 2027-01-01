@@ -18,7 +18,7 @@ import { FoldCard } from "@/ui/primitives/FoldCard";
 import { Card, CardBody, Kv } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { Locked } from "@/ui/states/Locked";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { isNotFound } from "@/lib/view-error";
 

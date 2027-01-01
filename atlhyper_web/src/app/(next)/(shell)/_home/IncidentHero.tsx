@@ -26,7 +26,7 @@ import { OwnerActs } from "@/ui/incidents/OwnerActs";
 import { useSpreadIdentity } from "@/ui/incidents/useSpreadIdentity";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { plansWaitingText } from "@/ui/plans/waiting-text";
 import { Btn, Dot, Pill, Skeleton, UiLink } from "@/ui/primitives/basic";
 import { LoadFailed } from "@/ui/states/LoadFailed";

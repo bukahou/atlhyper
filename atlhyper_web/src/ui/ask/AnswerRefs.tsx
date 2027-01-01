@@ -15,7 +15,7 @@ import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, UiLink } from "@/ui/primitives/basic";
-import { parseResourceRef, paths } from "@/ui/paths";
+import { parseResourceRef, paths } from "@/lib/paths";
 import { ScaleModal } from "@/ui/resources/ops/DeploymentOps";
 import { LockedAction } from "@/ui/states/Locked";
 import { namespaceText } from "@/ui/services/outside";

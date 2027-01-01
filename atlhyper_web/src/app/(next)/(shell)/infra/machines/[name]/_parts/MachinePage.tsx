@@ -24,7 +24,7 @@ import { MachineGauges } from "@/ui/infra/MachineGauges";
 import { WhoUses } from "@/ui/infra/usage/WhoUses";
 import { ChangeCollect } from "@/ui/machines/ChangeCollect";
 import { unreadTexts } from "@/ui/machines/collect-text";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";

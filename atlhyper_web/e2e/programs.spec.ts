@@ -5,7 +5,7 @@
 import type { Page } from "@playwright/test";
 import type { components } from "@/types/api.gen";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { connectPrompt, me, sessionData } from "./data/session";
 import { expectFits } from "./support/fits";
 import { addProbe } from "./support/page-checks";

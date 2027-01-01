@@ -10,7 +10,7 @@ import { coGroupTitle } from "@/lib/incident/cogroup";
 import { neighborLines } from "@/lib/incident/neighbors";
 import { impactLine, peakText } from "@/lib/incident/view-format";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { COGROUP_ANCHOR } from "./IncidentCoGroupCard";
 import { AFFECTED_ANCHOR, IMPACTED_ANCHOR } from "./IncidentLinksCard";

@@ -22,7 +22,7 @@ import { uiRangeParams, uiRangeWindow } from "@/ui/hooks/useUiRange";
 import { useNow } from "@/ui/hooks/useNow";
 import { usePageRange } from "@/ui/hooks/usePageRange";
 import { crossesDays } from "@/lib/format/time";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
 import { Chip } from "@/ui/primitives/basic";
 import { useCrumbs } from "@/ui/shell/crumbs";

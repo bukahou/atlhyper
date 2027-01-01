@@ -15,7 +15,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
-import { paths, type PathRange } from "@/ui/paths";
+import { paths, type PathRange } from "@/lib/paths";
 import { NeedText } from "@/ui/states/Locked";
 import { NoMatch } from "@/ui/states/NoMatch";
 import { isOutside } from "@/ui/services/outside";

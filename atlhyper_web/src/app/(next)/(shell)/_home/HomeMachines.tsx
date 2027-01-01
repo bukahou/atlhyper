@@ -10,7 +10,7 @@ import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { volumeText } from "@/ui/infra/disk-text";
 import { healthNoteText } from "@/ui/infra/health-text";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Meter, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";

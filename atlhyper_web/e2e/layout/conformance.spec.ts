@@ -1,5 +1,5 @@
 /** 接入体检的一览：有缺的服务一个一行、直接写缺什么；都报齐的收成一行；点一样只看缺它的 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { fill } from "@/lib/format/template";
 import { servicesData } from "../data/services";
 import { expectFits } from "../support/fits";

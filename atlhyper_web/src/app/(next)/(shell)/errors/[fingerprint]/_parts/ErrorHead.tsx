@@ -15,7 +15,7 @@ import { AskButton } from "@/ui/ask/AskButton";
 import { setAskDraft } from "@/ui/ask/pending";
 import { errorAskDraft, errorStateTone, errorSubline, errorTitle } from "@/ui/errors/format";
 import { fill } from "@/lib/format/template";
-import { paths, type PathRange } from "@/ui/paths";
+import { paths, type PathRange } from "@/lib/paths";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { PageHeader } from "@/ui/primitives/layout";

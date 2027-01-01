@@ -14,7 +14,7 @@ import { OtherTile, ServiceTile } from "@/ui/identity/Tile";
 import { Btn, Dot, type Tone } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { MiddlewareLinks } from "@/ui/middleware/MiddlewareLinks";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { mapNodeName } from "@/ui/services/map-name";
 import { mapNodeTone } from "@/ui/services/map-tone";
 import type { MapBox } from "@/ui/services/map-layout";

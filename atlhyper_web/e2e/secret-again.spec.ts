@@ -1,5 +1,5 @@
 /** 换了地址要重新填密钥：规则在后端，页面把原因写在那一项下面，填了就能存 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 

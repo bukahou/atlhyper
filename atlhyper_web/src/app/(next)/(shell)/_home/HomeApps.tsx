@@ -12,7 +12,7 @@ import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
 import { useIdentityTitle } from "@/ui/identity/ServiceName";
 import { ServiceTile } from "@/ui/identity/Tile";
 import { useIdentity } from "@/ui/identity/useIdentity";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";

@@ -12,7 +12,7 @@ import { useConnectionStore } from "@/store/connectionStore";
 import { fill } from "@/lib/format/template";
 import { objectHref } from "@/ui/incidents/links";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { LoadFailed } from "@/ui/states/LoadFailed";

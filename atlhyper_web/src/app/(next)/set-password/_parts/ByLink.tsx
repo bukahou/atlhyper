@@ -13,7 +13,7 @@ import { NewPasswordFields, samePassword } from "@/ui/account/NewPasswordFields"
 import { fill } from "@/lib/format/template";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { OtherSignedIn } from "./OtherSignedIn";
 import { hasMoreToSay, PasswordSet } from "./PasswordSet";
 import { usePasswordSetting } from "./usePasswordSetting";

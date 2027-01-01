@@ -20,7 +20,7 @@ import { incidentChainQuery, incidentDetailQuery, investigationQuery } from "@/q
 import { plansQuery } from "@/queries/plans";
 import { useNow } from "@/ui/hooks/useNow";
 import { isActive } from "@/lib/incident/format";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { isNotFound } from "@/lib/view-error";

@@ -21,7 +21,7 @@ import { levelText } from "@/lib/incident/worse-than-usual";
 import { failedTimelineText } from "@/ui/incidents/investigation-failure";
 import { aiCodeMessage } from "@/lib/ai-error";
 import { UiLink } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { timelineGapsText } from "@/ui/plans/gaps-text";
 import { takenOverText } from "@/ui/plans/plan-note";
 

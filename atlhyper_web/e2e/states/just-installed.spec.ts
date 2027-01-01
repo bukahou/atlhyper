@@ -2,7 +2,7 @@
  * 刚装好：后端给出从什么时候才开始看这个集群（recordedSince / watchedSince）时，不把装之前那段说成「没有变更」「没有事件」；
  * 一直在看的（不带这一项）照旧说。
  */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { changesData } from "../data/changes";
 import { incidentsData } from "../data/incidents";
 import { calmBrief } from "../data/insights";

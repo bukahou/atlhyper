@@ -10,7 +10,7 @@ import { machineErrorLogsQuery } from "@/queries/machines";
 import { grouped } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { MachineLogRows } from "@/ui/logs/MachineLogRows";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";

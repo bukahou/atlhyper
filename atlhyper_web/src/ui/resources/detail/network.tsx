@@ -9,7 +9,7 @@ import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Dot, Tag, UiLink } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { statusTag } from "../lists/status";
 import { toneOf } from "../KindTable";
 import { Kv, mono, RefRows, Section } from "./blocks";

@@ -1,5 +1,5 @@
 /** 总览的先后：现在有没有事、提问框在最上面；没有事的块不出现；应用与机器各一张表 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { calmBrief } from "../data/insights";
 import { changesData, checkoutRelease, isRoutine, single } from "../data/changes";
 import { fill } from "@/lib/format/template";

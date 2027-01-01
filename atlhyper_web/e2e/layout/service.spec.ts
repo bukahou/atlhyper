@@ -1,6 +1,6 @@
 /** 服务详情的版面：没有异常时三张图在第一屏，左右两张卡不留大片空白 */
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { changes, single } from "../data/changes";
 import { checkoutDetail, checkoutReleases, servicesData, usageSeries } from "../data/services";
 import { ago, DAY, HOUR } from "../data/time";

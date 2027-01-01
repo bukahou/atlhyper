@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { insightsData } from "./data/insights";
 import { activeIncident, gitPlan, resolvedIncidents } from "./data/incidents";
-import { paths } from "../src/ui/paths";
+import { paths } from "../src/lib/paths";
 import { expect, test } from "./support/test";
 
 const brief = insightsData["GET /api/v2/overview/brief"];

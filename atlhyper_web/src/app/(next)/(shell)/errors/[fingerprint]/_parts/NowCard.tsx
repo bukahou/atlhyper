@@ -14,7 +14,7 @@ import { grouped } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { ago, shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { MeterValue, UiLink } from "@/ui/primitives/basic";
 
 export function NowCard({ d }: { d: ErrorGroupDetail }) {

@@ -5,7 +5,7 @@
 import type { Page } from "@playwright/test";
 import type { getTranslations } from "@/i18n";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { accountRules, codeMailed, me } from "./data/session";
 import { NOW } from "./data/time";
 import type { FakeBackend } from "./support/backend";

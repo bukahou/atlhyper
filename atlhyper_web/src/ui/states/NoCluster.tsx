@@ -10,7 +10,7 @@ import { useI18n } from "@/i18n/context";
 import { useLockText } from "@/ui/hooks/useLockText";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 

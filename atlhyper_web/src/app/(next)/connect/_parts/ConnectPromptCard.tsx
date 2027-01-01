@@ -16,7 +16,7 @@ import { useAuthStore } from "@/store/authStore";
 import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Note } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 interface Props {
   prompt: ConnectPrompt;

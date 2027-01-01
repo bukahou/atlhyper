@@ -1,6 +1,6 @@
 /** 依赖图：按应用与环境分框、点一块只亮有关的、详情当场看得到、颜色只给该给的 */
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { devInTrouble, manyApps } from "./data/identity";
 import { graph } from "./data/services";
 import { all } from "./support/many";

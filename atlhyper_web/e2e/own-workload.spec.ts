@@ -1,5 +1,5 @@
 /** 工作负载的操作按钮：AtlHyper 自己的不给调副本数、换镜像，写明原因与去哪改，重启照旧；别的应用的照旧 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { OWN_WORKLOAD } from "./data/infra";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";

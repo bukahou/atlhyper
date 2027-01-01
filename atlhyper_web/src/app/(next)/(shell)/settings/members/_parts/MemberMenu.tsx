@@ -5,7 +5,7 @@ import type { MemberAction, MemberListItem } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
 import { Popover, PopoverButton } from "@/ui/overlays/Popover";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 
 const MENU = ["setup_code", "change_email", "reregister", "end_logins", "unlock", "delete"] as const satisfies readonly MemberAction[];

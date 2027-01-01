@@ -5,7 +5,7 @@ import type { MiddlewareSystem } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
 import { msText, percentText, rpsText } from "@/lib/format/number";
 import { ServiceName } from "@/ui/identity/ServiceName";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { PlainLine } from "@/ui/primitives/FoldCard";
 import { Card } from "@/ui/primitives/layout";
 import { useFirstRows } from "@/ui/primitives/MoreRows";

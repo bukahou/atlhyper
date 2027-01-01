@@ -2,7 +2,7 @@
 import { ACTIVE_INCIDENT, incidentDetail } from "./data/incidents";
 import { ago, MINUTE } from "./data/time";
 import { expect, test } from "./support/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const detail = "GET /api/v2/aiops/incidents/{id}";
 const base = { affectedMembers: 1, detail: "", firstSeen: ago(40 * MINUTE), lastSeen: ago(MINUTE), hits: 40, maxScore: 0.8, memory: null };

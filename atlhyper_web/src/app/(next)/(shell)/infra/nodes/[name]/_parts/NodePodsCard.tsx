@@ -17,7 +17,7 @@ import { SortHeader } from "@/ui/primitives/SortHeader";
 import { Table, type Row } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { CollectedBody, collectionEmpty, useCollectionView } from "@/ui/states/Collection";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const LEVEL_TONE: Record<string, Tone> = { error: "crit", warning: "warn", success: "ok" };
 const SORT_COL: Record<NodePodSort, "cpu" | "cpuPct" | "memory" | "memoryPct"> = { cpu: "cpu", cpu_pct: "cpuPct", memory: "memory", memory_pct: "memoryPct" };

@@ -12,7 +12,7 @@ import { fill } from "@/lib/format/template";
 import { ago } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Dot, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ownerHref } from "../owner-href";
 import { Related } from "./Related";
 

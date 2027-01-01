@@ -1,6 +1,6 @@
 /** Secret 抽屉里的「内容」：AtlHyper 自己用的谁都不给看，写明原因、键名照给；别的应用的照旧按权限 */
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { APP_SECRET, OWN_SECRET } from "./data/infra";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";

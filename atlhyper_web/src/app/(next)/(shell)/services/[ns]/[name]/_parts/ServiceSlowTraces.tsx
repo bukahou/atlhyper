@@ -14,7 +14,7 @@ import { UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { TraceTable } from "@/ui/traces/TraceTable";
 import { uiRangeParams, useRangeCrossesDays, useUiRange } from "@/ui/hooks/useUiRange";
 

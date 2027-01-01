@@ -9,7 +9,7 @@ import { msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { ServiceName } from "@/ui/identity/ServiceName";
 import { Kv } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 
 export function StepDetail({ step, spans }: { step: TraceStep; spans: Span[] }) {

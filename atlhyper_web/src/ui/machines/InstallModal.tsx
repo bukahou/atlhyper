@@ -13,7 +13,7 @@ import { installCommand, readMasterAddress, REMOVE_COMMAND } from "@/lib/machine
 import { machineQuery, machinesQuery } from "@/queries/machines";
 import { fill } from "@/lib/format/template";
 import { Modal } from "@/ui/overlays/Modal";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, Spinner } from "@/ui/primitives/basic";
 import { CopyLine } from "@/ui/primitives/CopyLine";
 import { Field, Note } from "@/ui/primitives/layout";

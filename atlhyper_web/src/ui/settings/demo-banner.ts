@@ -3,7 +3,7 @@
  * 没登录的给「登录」，已登录但等级不够的请管理员开通（⛔ 不把已登录的人带去登录页）。
  */
 import type { Permission } from "@/types/auth";
-import type { SettingsSection } from "@/ui/paths";
+import type { SettingsSection } from "@/lib/paths";
 import { fill } from "@/lib/format/template";
 import type { LockText } from "@/ui/hooks/useLockText";
 

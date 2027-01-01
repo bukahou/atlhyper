@@ -1,6 +1,6 @@
 /** 服务清单的版面：按应用分块，有问题的在前；只有一个服务的合在一块；没有链路数据的收成一行 */
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { devInTrouble, manyApps } from "../data/identity";
 import type { FakeBackend } from "../support/backend";
 import { expect, test } from "../support/test";

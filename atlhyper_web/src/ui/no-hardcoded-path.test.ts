@@ -1,5 +1,5 @@
 /**
- * 页面地址只能来自 ui/paths.ts：改一个页面的地址只改一处，不漏改。
+ * 页面地址只能来自 lib/paths.ts：改一个页面的地址只改一处，不漏改。
  *
  * 检查 src/ui 与 src/app 下：href、router.push / replace、redirect 的字符串参数不能以 / 开头。
  */
@@ -10,7 +10,6 @@ import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(__dirname, "..");
 const DIRS = [path.join(SRC, "ui"), path.join(SRC, "app")];
-const ALLOWED = new Set([path.join(SRC, "ui", "paths.ts")]);
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -43,7 +42,7 @@ export function hardcodedPaths(fileName: string, text: string): string[] {
   return found;
 }
 
-describe("页面地址只来自 ui/paths.ts", () => {
+describe("页面地址只来自 lib/paths.ts", () => {
   it("守卫本身认得出写死的地址", () => {
     expect(hardcodedPaths("x.tsx", `const a = <a href="/settings">x</a>; router.push("/overview");`)).toEqual([
       `href="/settings"`,
@@ -53,9 +52,9 @@ describe("页面地址只来自 ui/paths.ts", () => {
   });
 
   it("src/ui 与 src/app 里没有写死的地址", () => {
-    const offenders = DIRS.flatMap(files)
-      .filter((f) => !ALLOWED.has(f))
-      .flatMap((f) => hardcodedPaths(f, readFileSync(f, "utf8")).map((v) => `${path.relative(SRC, f)}: ${v}`));
+    const checked = DIRS.flatMap(files);
+    expect(checked.length).toBeGreaterThan(500); // 目录走错时什么都查不到，也就什么都不报
+    const offenders = checked.flatMap((f) => hardcodedPaths(f, readFileSync(f, "utf8")).map((v) => `${path.relative(SRC, f)}: ${v}`));
     expect(offenders).toEqual([]);
   });
 });

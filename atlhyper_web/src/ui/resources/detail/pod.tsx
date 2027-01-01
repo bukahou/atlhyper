@@ -19,7 +19,7 @@ import { fill } from "@/lib/format/template";
 import { shortDateTime, spanText } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { MeterValue, UiLink, type Tone } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ContainerCard, Kv, mono, OwnerLine, Section } from "./blocks";
 import { EnvValue } from "../EnvValue";
 

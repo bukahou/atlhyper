@@ -19,7 +19,7 @@ import { Card, Kv } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { useGenAIText } from "./text";
 
 /** 最近 7 天集群里没有服务上报大模型段（后端判 instrumented: false）：写明缺什么、怎么接 */

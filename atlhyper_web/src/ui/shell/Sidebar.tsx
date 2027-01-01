@@ -18,7 +18,7 @@ import { fill } from "@/lib/format/template";
 import { Icon } from "@/ui/primitives/icons";
 import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
 import { PopoverButton } from "@/ui/overlays/Popover";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useAccessPendingText } from "@/ui/states/Connection";
 import { clusterLabel } from "./cluster-label";

@@ -3,7 +3,7 @@
  */
 import type { Page } from "@playwright/test";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ADDRESS, cache, CACHE, evicting, ledger, locked, LOCKED, middlewareList, orders, ORDERS, ORDERS_KEY, outside, OUTSIDE, saying, stock, TIDB, tidb, troubledList, withoutAddresses } from "./data/middleware";
 import { Broken, Failure } from "./support/routes";
 import { expect, test } from "./support/test";

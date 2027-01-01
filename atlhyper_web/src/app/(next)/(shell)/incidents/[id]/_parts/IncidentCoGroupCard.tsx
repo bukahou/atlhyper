@@ -10,7 +10,7 @@ import { coGroupLines, coGroupTitle } from "@/lib/incident/cogroup";
 import { memberName } from "@/lib/incident/list-row";
 import { Dot, Tag, UiLink } from "@/ui/primitives/basic";
 import { SEVERITY_TONE } from "@/lib/incident/format";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Fold } from "./Fold";
 
 export const COGROUP_ANCHOR = "incident-cogroup";

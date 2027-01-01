@@ -10,7 +10,7 @@ import { fill } from "@/lib/format/template";
 import { useNow } from "@/ui/hooks/useNow";
 import { useMachineMenu } from "@/ui/machines/MachineMenu";
 import { machineState } from "@/ui/machines/state-text";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { PageHeader } from "@/ui/primitives/layout";
 

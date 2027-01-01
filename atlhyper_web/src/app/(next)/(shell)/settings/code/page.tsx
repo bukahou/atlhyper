@@ -19,7 +19,7 @@ import { Tabs } from "@/ui/primitives/layout";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
-import { CODE_SETTINGS_TABS, paths, type CodeSettingsTab } from "@/ui/paths";
+import { CODE_SETTINGS_TABS, paths, type CodeSettingsTab } from "@/lib/paths";
 import { GitHubTab } from "./_parts/GitHubTab";
 import { RegisterModal } from "./_parts/RegisterModal";
 import { ServiceSourcesCard } from "./_parts/ServiceSourcesCard";

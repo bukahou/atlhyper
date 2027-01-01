@@ -1,6 +1,6 @@
 /** 节点详情与外面机器的详情：同一套仪表与面积图；取不到的不占一格；指着哪一刻，几张图一起看那一刻 */
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { infraData, machineGauges } from "../data/infra";
 import { SILENT } from "../data/machines";
 import { expect, test } from "../support/test";

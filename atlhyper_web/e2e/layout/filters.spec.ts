@@ -1,5 +1,5 @@
 /** 筛选：每组写明管什么；窄屏收成一行，点开再选，已选的看得见 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { manyApps } from "../data/identity";
 import { servicesData } from "../data/services";
 import { expect, test } from "../support/test";

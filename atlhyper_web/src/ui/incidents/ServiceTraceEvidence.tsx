@@ -4,7 +4,7 @@
  * 故障链服务一环的链路证据：这段时间最慢的两条请求、慢的和快的差在哪（相关性分析）。
  * 都是内容级数据（traces.read），时间段取故障链的时间轴；接口与服务详情、链路页同一份。
  */
-import type { ServiceRef } from "@/ui/paths";
+import type { ServiceRef } from "@/lib/paths";
 import { useQuery } from "@tanstack/react-query";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";

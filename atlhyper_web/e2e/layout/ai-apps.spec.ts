@@ -1,5 +1,5 @@
 /** AI 应用：没有调用时只有一句话和最近一次；有调用时先是花了多少、失败几次、慢不慢，再是清单。一次调用照一条链路的样子 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { fill } from "@/lib/format/template";
 import { AI_CALL, aiData } from "../data/ai";
 import { ago, HOUR } from "../data/time";

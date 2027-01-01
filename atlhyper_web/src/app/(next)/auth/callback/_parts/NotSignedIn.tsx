@@ -11,7 +11,7 @@ import { authProvidersQuery, externalLoginURL, refusedAccountQuery } from "@/que
 import { fill } from "@/lib/format/template";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Kv, Note } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function NotSignedIn({ failure: { reason, next, registeredWith } }: { failure: Extract<AuthCallbackResult, { kind: "error" }> }) {
   const { t } = useI18n();

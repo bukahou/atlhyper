@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { useCan } from "@/hooks/useCan";
 import { Btn } from "@/ui/primitives/basic";
 import { LockedAction } from "@/ui/states/Locked";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function AskButton({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
   const can = useCan();

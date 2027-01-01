@@ -27,7 +27,7 @@ import { Hint } from "@/ui/primitives/Hint";
 import { Icon } from "@/ui/primitives/icons";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths, type PathRange } from "@/ui/paths";
+import { paths, type PathRange } from "@/lib/paths";
 import { ErrorsChart } from "./_parts/ErrorsChart";
 import { ErrorsTable } from "./_parts/ErrorsTable";
 

@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { incidentChainQuery } from "@/queries/aiops";
 import { Btn } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function ViewErrorButton({ incidentId, fingerprint }: { incidentId: string; fingerprint: string }) {
   const { t } = useI18n();

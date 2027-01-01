@@ -29,7 +29,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { NodeHeader } from "./NodeHeader";
 import { NodePodsCard } from "./NodePodsCard";
 import { NodeSystemCard } from "./NodeSystemCard";

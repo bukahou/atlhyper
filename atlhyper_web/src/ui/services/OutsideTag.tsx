@@ -3,7 +3,7 @@
 /** 这个服务跑在外面的哪几台机器上，每台点得进去；集群里的服务不显示 */
 import type { ServiceRow } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Tag, UiLink } from "@/ui/primitives/basic";
 
 export function OutsideTag({ outside, plain }: { outside: ServiceRow["outside"]; /** 整行已经是链接时只写字 */ plain?: boolean }) {

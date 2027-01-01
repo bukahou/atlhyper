@@ -10,7 +10,7 @@ import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import { incidentProgramsQuery } from "@/queries/aiops";
 import { usageLine } from "@/ui/infra/usage/incident-usage";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { fill } from "@/lib/format/template";
 import { LoadFailed } from "@/ui/states/LoadFailed";

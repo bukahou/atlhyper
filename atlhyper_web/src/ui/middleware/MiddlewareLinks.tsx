@@ -4,7 +4,7 @@
 import type { MiddlewareRef } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { systemName } from "./texts";
 

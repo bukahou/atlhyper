@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { memberHref } from "./links";
 
 describe("memberHref", () => {

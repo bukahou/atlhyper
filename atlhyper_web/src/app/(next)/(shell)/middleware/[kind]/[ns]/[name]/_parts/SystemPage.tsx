@@ -13,7 +13,7 @@ import { fill } from "@/lib/format/template";
 import { useUiRange } from "@/ui/hooks/useUiRange";
 import { chartSpan } from "@/ui/infra/chart-span";
 import { systemName } from "@/ui/middleware/texts";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";

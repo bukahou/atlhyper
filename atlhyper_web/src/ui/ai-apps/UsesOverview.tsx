@@ -9,7 +9,7 @@ import { StackedBars, type BarLayer } from "@/ui/charts/StackedBars";
 import { ChartCard } from "@/ui/charts/TimeChart";
 import { compactNumber } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { useGenAIText } from "./text";
 

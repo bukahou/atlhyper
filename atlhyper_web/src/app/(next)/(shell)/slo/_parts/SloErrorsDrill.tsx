@@ -15,7 +15,7 @@ import { grouped } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { rangeText, shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 
 /** 错误预算按的窗口与那段时间的 5xx；目标窗口这一轮没采到时为空串 */

@@ -1,5 +1,5 @@
 /** 入口的耗时只分很少几档：P95 写成「约」，选中它时说明是估的、怎么分得细一些；别的入口不带 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { HOST, sloData } from "./data/slo";
 import { expect, test } from "./support/test";
 import { expectFits } from "./support/fits";

@@ -1,5 +1,5 @@
 /** 依赖图的版面：字不缩小、写得看懂、块不互相盖住；二十多个服务的应用照样看得清 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { manyApps } from "../data/identity";
 import { graph } from "../data/services";
 import { all } from "../support/many";

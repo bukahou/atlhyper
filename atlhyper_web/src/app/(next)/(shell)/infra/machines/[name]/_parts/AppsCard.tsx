@@ -11,7 +11,7 @@ import { ago } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { composeExample, dockerRunExample, firewallCommand, plainExample } from "@/ui/machines/app-address";
 import { NotCollected } from "@/ui/machines/ChangeCollect";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { CopyLine } from "@/ui/primitives/CopyLine";
 import { Tag } from "@/ui/primitives/basic";
 import { Card, CardBody, Note } from "@/ui/primitives/layout";

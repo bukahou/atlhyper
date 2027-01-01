@@ -7,7 +7,7 @@
 import type { ActionPlan } from "@/api/plans";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { useProfileNoteText } from "@/ui/profiles/note-text";
 import { NeedText } from "@/ui/states/Locked";

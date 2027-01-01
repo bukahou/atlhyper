@@ -19,7 +19,7 @@ import { useMailedCode, type MailedCodeState } from "@/ui/account/useMailedCode"
 import { fill } from "@/lib/format/template";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { OtherSignedIn } from "./OtherSignedIn";
 import { hasMoreToSay, PasswordSet } from "./PasswordSet";
 import { usePasswordSetting } from "./usePasswordSetting";

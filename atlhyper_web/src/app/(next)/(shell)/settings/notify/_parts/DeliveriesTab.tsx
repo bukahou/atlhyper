@@ -14,7 +14,7 @@ import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
 import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import type { Mode } from "./mode";
 import { useDeliveryTitle } from "@/ui/settings/delivery-title";
 import { deliveryKindText } from "@/lib/notify-title";

@@ -1,7 +1,7 @@
 /** SLO 看 90 天、按 30 天判：顶上的几档、那一段里的读数、存着的不满时怎么写、按天的柱、改目标 */
 import { customRangeValue } from "@/ui/hooks/useUiRange";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { HOST } from "./data/slo";
 import { sloKept, storedSloPage } from "./data/slo-long";
 import { ago, DAY, NOW } from "./data/time";

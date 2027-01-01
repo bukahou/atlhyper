@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/context";
 import { msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { rowTime } from "@/lib/format/time";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Tag, UiLink } from "@/ui/primitives/basic";
 
 export function RequestList({ rows, withDate }: { rows: OperationRequest[]; withDate: boolean }) {

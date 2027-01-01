@@ -4,7 +4,7 @@ import { CLUSTER } from "./data/session";
 import { NOW } from "./data/time";
 import { expect, test } from "./support/test";
 import { sentence } from "./support/wording";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 type Texts = ReturnType<typeof import("@/i18n").getTranslations>;
 

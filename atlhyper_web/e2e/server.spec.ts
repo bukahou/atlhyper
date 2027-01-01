@@ -1,6 +1,6 @@
 /** 主控给网页的规矩：响应头、压缩、缓存、旧地址、找不到的地址。直接问主控，不经浏览器里的假后端（页面怎么找、参数怎么填的细节在 Go 那边测） */
 import { expect, test } from "@playwright/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const SAFETY_HEADERS = {
   "x-frame-options": "DENY",

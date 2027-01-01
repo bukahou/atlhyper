@@ -25,7 +25,7 @@ import { Tabs } from "@/ui/primitives/layout";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { LockedAction } from "@/ui/states/Locked";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
-import { NOTIFY_TABS, paths, type NotifyTab } from "@/ui/paths";
+import { NOTIFY_TABS, paths, type NotifyTab } from "@/lib/paths";
 import { OutlineTab } from "./_parts/OutlineTab";
 import { ReceiversTab } from "./_parts/ReceiversTab";
 import { ReceiverModal } from "./_parts/ReceiverModal";

@@ -16,7 +16,7 @@ import type { GaugeKey } from "@/ui/infra/gauge-text";
 import { MiniGauge } from "@/ui/infra/MiniGauge";
 import { rowCalm, rowTroubles, type MachineRow } from "@/ui/infra/row-text";
 import { AddMachine } from "@/ui/machines/AddMachine";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, Dot, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";

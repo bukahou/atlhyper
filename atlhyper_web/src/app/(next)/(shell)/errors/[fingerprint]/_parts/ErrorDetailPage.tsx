@@ -17,7 +17,7 @@ import { errorDetailQuery } from "@/queries/errors";
 import { errorTitle } from "@/ui/errors/format";
 import { usePageRange } from "@/ui/hooks/usePageRange";
 import { uiRangeParams } from "@/ui/hooks/useUiRange";
-import { paths, type PathRange } from "@/ui/paths";
+import { paths, type PathRange } from "@/lib/paths";
 import { Empty } from "@/ui/primitives/layout";
 import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";

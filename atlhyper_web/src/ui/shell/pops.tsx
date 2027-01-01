@@ -27,7 +27,7 @@ import { Dot, Seg, UiLink } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
 import { Popover } from "@/ui/overlays/Popover";
 import { Locked } from "@/ui/states/Locked";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useDeliveryTitle } from "@/ui/settings/delivery-title";
 import { useShownRange } from "./useShownRange";

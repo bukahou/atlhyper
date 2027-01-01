@@ -5,7 +5,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { isInternalPath } from "@/ui/paths";
+import { isInternalPath } from "@/lib/paths";
 import { Icon, type IconName } from "./icons";
 
 export type Tone = "" | "ok" | "warn" | "crit" | "acc";

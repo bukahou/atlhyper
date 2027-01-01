@@ -9,7 +9,7 @@ import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Dot, Tag } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { durationText } from "../change-text";
 import { ContainerCard, Kv, mono, OwnerLine, PodRows, Section, type DetailTexts } from "./blocks";
 import { Related } from "./Related";

@@ -13,7 +13,7 @@ import { fill } from "@/lib/format/template";
 import { useNow } from "@/ui/hooks/useNow";
 import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
 import { ServiceName } from "@/ui/identity/ServiceName";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Dot, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { useFirstRows } from "@/ui/primitives/MoreRows";

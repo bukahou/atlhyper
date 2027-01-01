@@ -18,7 +18,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { OtherTile, ServiceTile } from "@/ui/identity/Tile";
 import { InsightLine } from "@/ui/insight/InsightLine";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, Dot } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { asOfText } from "@/ui/services/as-of";

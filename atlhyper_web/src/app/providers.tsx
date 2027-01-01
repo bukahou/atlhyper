@@ -6,7 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import { useFullTextOnHover } from "@/ui/hooks/useFullTextOnHover";
 import { useSessionExpiry } from "@/hooks/useSessionExpiry";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { I18nProvider, useI18n } from "@/i18n/context";
 import { HTML_LANG } from "@/i18n/language-preference";
 import { ROOT_TEXTS } from "@/i18n/locales/root-texts";

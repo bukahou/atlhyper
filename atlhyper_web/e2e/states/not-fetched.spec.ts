@@ -6,7 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 import { activeIncident, investigation, resolvedIncidents } from "../data/incidents";
 import { defaultData } from "../data";
 import { MOCK_NOTIFY_RECEIVERS } from "@/mock/notify";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { skipRetryWait } from "../support/retry";
 import { Broken, type RouteKey, type Schemas } from "../support/routes";
 import type { FakeBackend } from "../support/backend";

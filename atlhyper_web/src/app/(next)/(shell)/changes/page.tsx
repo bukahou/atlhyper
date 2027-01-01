@@ -27,7 +27,7 @@ import { ChangeDays } from "@/ui/resources/ChangeDays";
 import { changesEmptyText } from "@/ui/resources/changes-empty";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { notFetched } from "@/lib/view-error";
 
 /** 一页至少这么多行，到那一天完为止 */

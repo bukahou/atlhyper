@@ -12,7 +12,7 @@ import { MOCK_NOTIFY_OUTLINE } from "@/mock/notify";
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { paths, type NotifyTab } from "@/ui/paths";
+import { paths, type NotifyTab } from "@/lib/paths";
 import { Btn, Dot, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Hint } from "@/ui/primitives/Hint";
 import { Card } from "@/ui/primitives/layout";

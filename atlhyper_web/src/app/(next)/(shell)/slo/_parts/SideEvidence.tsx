@@ -13,7 +13,7 @@ import { grouped, msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { spanText } from "@/lib/format/time";
 import { ServiceName } from "@/ui/identity/ServiceName";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Meter, UiLink, type Tone } from "@/ui/primitives/basic";
 import { budgetLeftText } from "@/ui/slo/budget";
 import { isStoredWindow } from "@/ui/slo/view-window";

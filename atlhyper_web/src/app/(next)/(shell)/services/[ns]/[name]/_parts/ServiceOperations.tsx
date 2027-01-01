@@ -8,7 +8,7 @@ import type { ServiceDetailView, ServiceOperation } from "@/api/observe-services
 import { useI18n } from "@/i18n/context";
 import { grouped, msText, percentText, rpsText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
-import { paths, type ServiceRef } from "@/ui/paths";
+import { paths, type ServiceRef } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { Table, type Column } from "@/ui/primitives/table";

@@ -1,7 +1,7 @@
 /** 设置的版面 */
 import type { Page } from "@playwright/test";
 import { LANGUAGES, LANGUAGE_NAMES } from "@/i18n/language-preference";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { sessionData } from "../data/session";
 import { settingsData } from "../data/settings";
 import { expect, test } from "../support/test";

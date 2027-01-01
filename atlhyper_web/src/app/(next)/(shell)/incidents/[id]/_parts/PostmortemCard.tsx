@@ -21,7 +21,7 @@ import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { durationLabel } from "@/lib/incident/format";
 import { postmortemMarkdown } from "@/ui/incidents/postmortem-md";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Locked, LockedAction } from "@/ui/states/Locked";

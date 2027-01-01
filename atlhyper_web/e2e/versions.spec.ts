@@ -11,7 +11,7 @@ import { OtherVersion, type Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
 import { sentence } from "./support/wording";
 import { REFRESH } from "@/queries/refresh";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const WEB_VERSION = "**/web-version";
 

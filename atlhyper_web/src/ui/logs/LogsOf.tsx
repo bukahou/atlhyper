@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n/context";
 import { notFetched } from "@/lib/view-error";
 import { machinesQuery } from "@/queries/machines";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 
 export function LogsOf({ machine }: { machine: string }) {

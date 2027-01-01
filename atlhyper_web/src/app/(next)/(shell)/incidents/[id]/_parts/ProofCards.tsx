@@ -16,7 +16,7 @@ import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { SlowDifference } from "@/ui/incidents/ServiceTraceEvidence";
 import { ServiceLaneFocus } from "@/ui/incidents/ServiceLaneFocus";
-import { paths, type ServiceRef } from "@/ui/paths";
+import { paths, type ServiceRef } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";

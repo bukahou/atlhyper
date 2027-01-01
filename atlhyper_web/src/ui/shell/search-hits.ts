@@ -4,7 +4,7 @@
 import type { SearchHit } from "@/api/search";
 import type { IconName } from "@/ui/primitives/icons";
 import { fill } from "@/lib/format/template";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export interface SearchCopy {
   service: string;

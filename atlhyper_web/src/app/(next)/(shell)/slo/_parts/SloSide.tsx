@@ -12,7 +12,7 @@ import { grouped, msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { ServiceName } from "@/ui/identity/ServiceName";
 import { useNow } from "@/ui/hooks/useNow";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { availabilityText, targetSpanText } from "@/ui/slo/budget";

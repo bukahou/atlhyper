@@ -7,7 +7,7 @@ import { formatBytes, grouped } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { toneOf } from "@/ui/middleware/SystemsTable";
 import { isPrimary, primaryText, replicationText, statusText, workText } from "@/ui/middleware/texts";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Dot, MeterValue, Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table, type Column } from "@/ui/primitives/table";

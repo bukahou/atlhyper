@@ -11,7 +11,7 @@ import { useHydrated } from "@/hooks/useHydrated";
 import { parseAuthCallbackFragment, type AuthCallbackResult } from "@/lib/auth-callback";
 import { useAuthStore } from "@/store/authStore";
 import { Brand } from "@/ui/shell/Sidebar";
-import { safeReturnPath } from "@/ui/paths";
+import { safeReturnPath } from "@/lib/paths";
 import { NotSignedIn } from "./_parts/NotSignedIn";
 
 export default function AuthCallbackPage() {

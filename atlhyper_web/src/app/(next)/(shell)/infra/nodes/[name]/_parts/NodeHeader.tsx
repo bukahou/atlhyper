@@ -9,7 +9,7 @@ import { formatBytes } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
 import { PageHeader } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { NodeScheduleAction } from "@/ui/resources/ops/NodeOps";
 import { AskButton } from "@/ui/ask/AskButton";
 

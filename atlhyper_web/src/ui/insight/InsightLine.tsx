@@ -14,7 +14,7 @@ import { useConnectionStore } from "@/store/connectionStore";
 import { fill } from "@/lib/format/template";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { AiLine } from "@/ui/primitives/layout";
-import { parseResourceRef, paths } from "@/ui/paths";
+import { parseResourceRef, paths } from "@/lib/paths";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";
 import { usePhraseText } from "./usePhraseText";
 
