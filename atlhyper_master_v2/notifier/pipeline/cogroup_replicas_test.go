@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
+	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/processor"
 	eventsync "AtlHyper/atlhyper_master/intake/sync"
@@ -18,7 +19,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/changes"
 )
 

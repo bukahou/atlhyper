@@ -3,9 +3,9 @@ package query
 import (
 	"slices"
 
+	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/aiops/incident"
 )
 
 // ServiceStatus 服务的状态：中风险及以上时，自己有异常信号的按最要紧的那一种写（model.ServiceFailing 起的三种），

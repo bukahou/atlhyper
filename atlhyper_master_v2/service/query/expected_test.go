@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/aiops/core"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/aiops/core"
 )
 
 // 首页与侧栏的数、近 7 天的起数、反复出问题的对象、服务页与依赖图的源头：计划内的中断都不算，另给一个数；转成正常故障后全都算

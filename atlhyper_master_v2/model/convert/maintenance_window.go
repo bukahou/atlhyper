@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/maintenance"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/maintenance"
 )
 
 // MaintenanceWindowItem 一条维护时段；状态与这一次（下一次）的起止由给定时刻算出，算不出来时返回错误

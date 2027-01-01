@@ -4,8 +4,8 @@ package query
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master/detect/hosthealth"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/hosthealth"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )

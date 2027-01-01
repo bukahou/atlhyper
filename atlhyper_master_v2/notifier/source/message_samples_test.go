@@ -11,13 +11,13 @@ import (
 	"time"
 	"unicode"
 
+	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/template"
-	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	agentmodel "AtlHyper/model_v3/agent"
 )
 

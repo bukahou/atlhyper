@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/aiops/incident"
 )
 
 // EventHistoryReader 持久化 K8s event 的最小读接口（database.EventRepository 满足）

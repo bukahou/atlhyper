@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/model_v3/probe"
 )
 

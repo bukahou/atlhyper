@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/errorgroups"
 )
 
 var focusNow = time.Date(2026, 12, 3, 5, 0, 0, 0, time.UTC)

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/cluster"
 )
 

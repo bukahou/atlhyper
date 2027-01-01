@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
-	"AtlHyper/atlhyper_master_v2/telemetrygap"
 )
 
 const (

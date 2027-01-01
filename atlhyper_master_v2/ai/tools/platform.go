@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/platformhealth"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/platformhealth"
 )
 
 // PlatformReader 基础设施页「集群底层」那一块（platformhealth.Service 满足）

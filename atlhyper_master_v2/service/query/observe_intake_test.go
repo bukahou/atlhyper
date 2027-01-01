@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/loggap"
+	"AtlHyper/atlhyper_master/detect/datagap/loggap"
 	"AtlHyper/model_v3/cluster"
 )
 

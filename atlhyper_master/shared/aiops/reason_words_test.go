@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/detect/aiops/baseline"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 )
 
 // detectorCodes 检测会给的容器原因码：容器异常检测的全部原因与 Pod 正在被删除

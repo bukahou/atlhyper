@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 )
 
 func oneCauseRows(kind string, shared *aiops.SharedObject, n int) []*database.AIOpsIncident {

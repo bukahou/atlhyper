@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
+	"AtlHyper/atlhyper_master/detect/aiops/expected"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/processor"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -16,8 +18,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
-	"AtlHyper/atlhyper_master_v2/aiops/expected"
 )
 
 // slowWindows 读维护时段每次多等一会儿

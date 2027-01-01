@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/severity"
-	"AtlHyper/atlhyper_master_v2/aiops/incident"
 )
 
 // regroupOnce 这次运行里已经为哪些组自动重查过（库里的报告与时间线里没查完的记录是另一道：重启后靠它们认）

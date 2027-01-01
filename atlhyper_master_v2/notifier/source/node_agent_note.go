@@ -3,7 +3,7 @@ package source
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/nodeagents"
+	"AtlHyper/atlhyper_master/detect/datagap/nodeagents"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 

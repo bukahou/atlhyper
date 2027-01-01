@@ -3,8 +3,8 @@ package query
 import (
 	"testing"
 
+	"AtlHyper/atlhyper_master/detect/aiops/correlator"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )

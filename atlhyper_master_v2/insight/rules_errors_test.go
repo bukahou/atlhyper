@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/atlhyper_master_v2/errorgroups"
 )
 
 type fakeErrors struct {

@@ -3,10 +3,10 @@ package insight
 import (
 	"math"
 
+	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/atlhyper_master_v2/aiops/incident"
 )
 
 // nodeConditions 节点自己报告的状态：信号名 → K8s 的写法

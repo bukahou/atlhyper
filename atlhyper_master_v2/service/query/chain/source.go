@@ -3,8 +3,8 @@ package chain
 import (
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/incident"
 )
 
 // SourceDetail 按源头的判断（incident.Source：记下的根因实体；另有画成一环的成员开始出问题更早时取最早的）

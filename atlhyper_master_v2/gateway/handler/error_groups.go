@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/model_v3/command"
 )

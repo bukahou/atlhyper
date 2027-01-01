@@ -5,11 +5,11 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
+	"AtlHyper/atlhyper_master/detect/datagap/whileblind"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
-	"AtlHyper/atlhyper_master_v2/telemetrygap"
-	"AtlHyper/atlhyper_master_v2/whileblind"
 )
 
 // missed.go 监控数据断着的那一段里坏过又好了的：不另发，补在「监控数据又有了」那一条里。

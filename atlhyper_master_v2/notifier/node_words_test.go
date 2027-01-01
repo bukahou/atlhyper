@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/detect/aiops/nodedown"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/wording"
-	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 

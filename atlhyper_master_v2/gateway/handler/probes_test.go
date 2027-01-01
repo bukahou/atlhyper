@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/probe"
 )

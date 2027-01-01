@@ -3,10 +3,10 @@ package atlhyper_master_v2
 import (
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/middleware/middlewaretroubles"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/model_v3/middleware"
 )
 

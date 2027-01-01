@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
-	"AtlHyper/atlhyper_master_v2/errorgroups"
 )
 
 // ErrorsSource 错误页的数据：就是这一页自己显示的列表（errorgroups.Service 满足）

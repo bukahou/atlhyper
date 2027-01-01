@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
+	"AtlHyper/atlhyper_master/detect/aiops/incident"
+	"AtlHyper/atlhyper_master/detect/platformhealth"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
-	"AtlHyper/atlhyper_master_v2/aiops/incident"
-	"AtlHyper/atlhyper_master_v2/platformhealth"
 )
 
 // PlatformHealthReader 集群底层正不正常（platformhealth.Service 满足）
