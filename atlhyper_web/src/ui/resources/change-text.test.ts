@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ChangeItem } from "@/api/changes";
 import { resourcesJa } from "@/i18n/locales/ui-resources-ja";
@@ -59,6 +61,13 @@ describe("changeText", () => {
 
   it("Job 结束：结果与用时", () => {
     expect(changeText(item("job_finished", { result: "failed", durationSeconds: 300 }), resourcesZh).sub).toEqual(["失败 · 5 分钟"]);
+  });
+
+  it("用时：与给模型写变更的那一份同一张表，两边写出来的字一样", () => {
+    const table = path.resolve(__dirname, "../../../../atlhyper_master/changes/record/testdata/durations.json");
+    const spans = JSON.parse(readFileSync(table, "utf8")) as { seconds: number; text: string }[];
+    expect(spans.length).toBeGreaterThan(10);
+    for (const { seconds, text } of spans) expect(durationText(seconds, resourcesZh), `${seconds} 秒`).toBe(text);
   });
 
   it("作业的开始与结束不写「谁改的」：认不出谁起的不写来源，定时任务、手动建的照写", () => {

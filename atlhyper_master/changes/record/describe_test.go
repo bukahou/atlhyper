@@ -1,6 +1,7 @@
 package record
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,10 +36,23 @@ func TestPhrases_SameAsChangeList(t *testing.T) {
 			assertPair(t, m.where, changeBlock, key, text)
 		}
 	}
-	// 用时：页面与事件页同一份说法（小时后面还接分钟，这里只写整小时），单位的写法一样
-	duration := strings.ReplaceAll(between(t, readLocale(t, filepath.Join(locales, "ui-incidents-zh.ts")), "\n  duration: {", "},\n"), "{h}", "{n}")
-	for key, unit := range map[string]string{"durationS": "s", "durationM": "m", "durationH": "hOnly"} {
-		assertPair(t, "duration", duration, unit, durationText[key])
+	duration := between(t, readLocale(t, filepath.Join(locales, "ui-incidents-zh.ts")), "\n  duration: {", "},\n")
+	for unit, text := range durationText {
+		assertPair(t, "duration", duration, unit, text)
+	}
+	// 用时的规则（到几秒进位、到多久换单位、零头写不写）：同一张表两边各核一遍，
+	// 页面那一边在 atlhyper_web/src/ui/resources/change-text.test.ts
+	var spans []struct {
+		Seconds int64  `json:"seconds"`
+		Text    string `json:"text"`
+	}
+	if err := json.Unmarshal([]byte(readLocale(t, filepath.Join("testdata", "durations.json"))), &spans); err != nil || len(spans) == 0 {
+		t.Fatalf("读用时的对照表: %v（%d 条）", err, len(spans))
+	}
+	for _, s := range spans {
+		if got := durationWords(&s.Seconds); got != s.Text {
+			t.Errorf("用时 %d 秒写成 %q，页面写 %q", s.Seconds, got, s.Text)
+		}
 	}
 	assertPair(t, "", resources, "none", noneText)
 

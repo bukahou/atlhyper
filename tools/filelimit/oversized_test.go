@@ -12,7 +12,7 @@ var oversized = map[string]int{
 	"atlhyper_master/api/query/resources/resource_detail.go":    430,
 	"atlhyper_master/api/service/interfaces.go":                 371,
 	"atlhyper_master/capacity/forecast.go":                      315,
-	"atlhyper_master/changes/record/describe.go":                333,
+	"atlhyper_master/changes/record/describe.go":                313,
 	"atlhyper_master/detect/aiops/baseline/extractor.go":        526,
 	"atlhyper_master/detect/aiops/cogroup/cogroup.go":           450,
 	"atlhyper_master/detect/aiops/incident/store.go":            329,
