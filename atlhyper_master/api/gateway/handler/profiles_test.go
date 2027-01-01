@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/services/profiles"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -119,5 +120,15 @@ func TestProfiles_Responses(t *testing.T) {
 	}
 	if rec := serve(nil, http.MethodGet, "/api/v2/profiles/targets"+q, ""); rec.Code != http.StatusNotFound {
 		t.Errorf("没接上：%d", rec.Code)
+	}
+}
+
+// 抓一次剖析：对象是抓的那个 Pod
+func TestProfiles_CaptureRecordsAuditTarget(t *testing.T) {
+	h := NewProfilesHandler(&fakeProfiles{})
+	body := `{"clusterId":"c1","namespace":"shop","service":"checkout","pod":"checkout-1","kind":"cpu","seconds":10}`
+	got := handlertest.AuditedTarget(t, "profile", "POST /api/v2/profiles", http.MethodPost, "/api/v2/profiles", body, h.Capture)
+	if got == nil || got.Namespace != "shop" || got.Name != "checkout-1" {
+		t.Errorf("对象：%+v", got)
 	}
 }

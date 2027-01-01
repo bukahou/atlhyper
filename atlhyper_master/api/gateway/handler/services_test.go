@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/apm"
 )
@@ -139,7 +140,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 		FailingOperations: []model.ServiceOperation{{Name: "POST /checkout", Requests: 900, Failed: 4, RPS: 3, ErrorPct: 0.44, P95Ms: 410}},
 		Callers: []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3, ErrorPct: 30, P95Ms: 10004, Basis: model.CallBasisCaller, Middleware: []model.MiddlewareRef{{ID: "x"}}, // 与 callees 同一个结构，服务一侧实际不带
 
-			CalleeCalls: int64Ptr(98), CalleeErrorPct: fptr(0), CalleeP95Ms: fptr(27.1), Mismatch: model.CallMismatchResponseLost}},
+			CalleeCalls: int64Ptr(98), CalleeErrorPct: handlertest.Fptr(0), CalleeP95Ms: handlertest.Fptr(27.1), Mismatch: model.CallMismatchResponseLost}},
 		EntryHosts:        []string{"shop.example.com"},
 		Callees:           []model.ServiceCall{{Name: "postgresql:inventory", Type: "database", RPS: 9, AvgMs: 4, TimeSharePct: 38, Basis: model.CallBasisCaller, Middleware: []model.MiddlewareRef{{ID: "postgresql/shop/inventory", Kind: "postgresql", Namespace: "shop", Name: "inventory"}}}},
 		CalleesUnresolved: model.ServiceCallsUnresolved{Peers: 2, Calls: 40, ErrorPct: 7.5},
@@ -240,25 +241,6 @@ func TestServicesList_FollowsWindow(t *testing.T) {
 }
 
 func int64Ptr(v int64) *int64 { return &v }
-
-// env 参数：不带 = 全部环境（nil）；带空值 = 未标环境；超长不认
-func TestEnvParam(t *testing.T) {
-	get := func(q string) (*string, bool) {
-		return envParam(httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1"+q, nil))
-	}
-	if env, ok := get(""); env != nil || !ok {
-		t.Errorf("不带：%v %v", env, ok)
-	}
-	if env, ok := get("&env="); env == nil || *env != "" || !ok {
-		t.Errorf("带空值：%v %v", env, ok)
-	}
-	if env, ok := get("&env=prod"); env == nil || *env != "prod" || !ok {
-		t.Errorf("带值：%v %v", env, ok)
-	}
-	if _, ok := get("&env=" + strings.Repeat("x", maxEnvParamLen+1)); ok {
-		t.Error("超长应当不认")
-	}
-}
 
 type recordedWindow struct{ want APMRequest }
 

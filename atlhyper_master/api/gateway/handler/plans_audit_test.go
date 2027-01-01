@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -43,7 +44,7 @@ func approveAudited(t *testing.T, plan *model.ActionPlan) (*httptest.ResponseRec
 
 // 批准后指令没能下发（方案失败、代码 not_issued）：审计记失败、不带指令号（指令历史里没有这条）；响应照旧给方案
 func TestPlans_ApproveNotIssuedAuditedAsFailure(t *testing.T) {
-	plan := fullPlan()
+	plan := handlertest.FullPlan()
 	plan.Status = model.PlanFailed
 	plan.Steps = []model.PlanStep{
 		{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-9"},
@@ -63,7 +64,7 @@ func TestPlans_ApproveNotIssuedAuditedAsFailure(t *testing.T) {
 
 // 阳性对照：真的下发了的，审计照旧记成功并带指令号（指令后来失败时审计跟着显示失败）
 func TestPlans_ApproveIssuedAuditedWithCommand(t *testing.T) {
-	plan := fullPlan()
+	plan := handlertest.FullPlan()
 	plan.Status = model.PlanExecuting
 	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8", Unmet: []model.PlanCriterionResult{}}}
 	_, l := approveAudited(t, plan)
@@ -96,7 +97,7 @@ func TestPlans_ApproveResultPendingRecordedAsFailure(t *testing.T) {
 
 // 人批准时缺的几项照常执行，批准那一刻缺的几项记进这次的审计；没记（改版前）的不写
 func TestPlans_ApproveRecordsGapsInAudit(t *testing.T) {
-	plan := fullPlan()
+	plan := handlertest.FullPlan()
 	plan.Status = model.PlanExecuting
 	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8", Unmet: []model.PlanCriterionResult{}}}
 	plan.ApprovalGaps = []model.PlanNeedGap{{Need: model.PlanNeedFreshData}, {Need: model.PlanNeedEvidence, Unverified: true}}
@@ -136,5 +137,15 @@ func TestPlans_ApproveSupersededConflict(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("没有写入审计记录")
+	}
+}
+
+// 手动建方案：对象是方案要改的那个对象（与容量页建方案同一种写法：命名空间 + 类型/名字）
+func TestPlans_CreateRecordsAuditTarget(t *testing.T) {
+	h := NewPlansHandler(&fakePlanner{})
+	body := `{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"Deployment","namespace":"shop-dev","name":"plan-sandbox"},"replicas":2}}`
+	got := handlertest.AuditedTarget(t, "action_plan", "POST /api/v2/plans", http.MethodPost, "/api/v2/plans", body, h.Create)
+	if got == nil || got.Namespace != "shop-dev" || got.Name != "deployment/plan-sandbox" {
+		t.Errorf("对象：%+v", got)
 	}
 }

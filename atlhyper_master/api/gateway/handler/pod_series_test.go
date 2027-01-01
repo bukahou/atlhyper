@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/intake/podmetrics"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -22,11 +23,11 @@ type fakePodMetrics struct {
 
 func podSeriesView() *model.PodSeriesView {
 	at, high, worst := "2026-12-01T03:01:50Z", model.ThrottlingLevelHigh, "checkout-2"
-	return &model.PodSeriesView{Metric: "memory", Unit: model.PodUnitBytes, Limit: fptr(512 << 20), Request: fptr(256 << 20), StepSeconds: 30,
-		Points:    []model.PodSeriesPoint{{At: "2026-12-01T03:00:00Z", Value: 300 << 20, Max: 320 << 20, LimitRatio: fptr(58.6), MaxLimitRatio: fptr(62.5), Pods: 2}},
+	return &model.PodSeriesView{Metric: "memory", Unit: model.PodUnitBytes, Limit: handlertest.Fptr(512 << 20), Request: handlertest.Fptr(256 << 20), StepSeconds: 30,
+		Points:    []model.PodSeriesPoint{{At: "2026-12-01T03:00:00Z", Value: 300 << 20, Max: 320 << 20, LimitRatio: handlertest.Fptr(58.6), MaxLimitRatio: handlertest.Fptr(62.5), Pods: 2}},
 		Freshness: model.PodSeriesFreshness{LastAt: &at},
 		Throttling: &model.PodThrottling{Status: model.ThrottlingMeasured, Level: &high, Containers: []model.ContainerThrottling{{Name: "app", Status: model.ThrottlingMeasured,
-			Level: &high, Pct: fptr(20), WorstPod: &worst, WorstPct: fptr(35), StoppedSeconds: fptr(34)}}}}
+			Level: &high, Pct: handlertest.Fptr(20), WorstPod: &worst, WorstPct: handlertest.Fptr(35), StoppedSeconds: handlertest.Fptr(34)}}}}
 }
 
 func (f *fakePodMetrics) PodSeries(_ context.Context, _, ns, pod, metric string, w podmetrics.Window) (*model.PodSeriesView, error) {

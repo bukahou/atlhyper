@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/shared/codeframe"
@@ -148,7 +149,7 @@ func TestErrorCode_HeadlineKindsMatchSpec(t *testing.T) {
 // 私有仓库的片段与提交改动：每次读记一条审计（对象是仓库与「提交:路径#行」，⛔ 不记代码）；公开的不记
 func TestCodeLocate_PrivateReadsAudited(t *testing.T) {
 	for _, private := range []bool{true, false} {
-		repo := &capturingAudit{records: make(chan *database.AuditLog, 2)}
+		repo := &handlertest.CapturingAudit{Records: make(chan *database.AuditLog, 2)}
 		h := newLocateHandler(&fakeLocate{private: private})
 		mux := http.NewServeMux()
 		mw := middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "read", Resource: database.AuditResourceCodeSnippet, OnDemand: true})
@@ -159,7 +160,7 @@ func TestCodeLocate_PrivateReadsAudited(t *testing.T) {
 			t.Fatalf("片段：%d", rec.Code)
 		}
 		select {
-		case log := <-repo.records:
+		case log := <-repo.Records:
 			if !private {
 				t.Errorf("公开仓库不该记：%+v", log)
 			} else if log.Target == nil || log.Target.Namespace != "example-org/example-repo" || !strings.HasSuffix(log.Target.Name, ":shop/pay.go#L8-L10") ||

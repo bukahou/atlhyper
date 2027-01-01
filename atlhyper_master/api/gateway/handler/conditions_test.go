@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -132,5 +133,14 @@ func TestConditions_Responses(t *testing.T) {
 			continue
 		}
 		contract.AssertResponse(t, c.method, c.spec, c.code, rec.Body.Bytes())
+	}
+}
+
+// 新建告警条件：对象是新条件的编号（与修改、删除的对象一栏同一种写法）
+func TestConditions_CreateRecordsAuditTarget(t *testing.T) {
+	h := NewConditionsHandler(&fakeConditions{})
+	got := handlertest.AuditedTarget(t, "alert_condition", "POST /api/v2/notify/conditions", http.MethodPost, "/api/v2/notify/conditions", conditionBody, h.Create)
+	if got == nil || got.Kind != "alert_condition" || got.Name != "cond-1" {
+		t.Errorf("对象：%+v", got)
 	}
 }

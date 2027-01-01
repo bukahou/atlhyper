@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -204,7 +205,7 @@ func TestChanges_NamesForPages(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/v2/changes?cluster_id=c1", nil)
 	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{Level: middleware.RoleOperator, UserID: 1}))
 	rec := httptest.NewRecorder()
-	middleware.WithPeopleNames(pageNames{})(http.HandlerFunc(h.List)).ServeHTTP(rec, req)
+	middleware.WithPeopleNames(handlertest.PageNames{})(http.HandlerFunc(h.List)).ServeHTTP(rec, req)
 	if body := rec.Body.String(); !strings.Contains(body, `"actor":"lin@example.com"`) || !strings.Contains(body, `"actor":"bob"`) || strings.Contains(body, "#7") {
 		t.Errorf("%s", body)
 	}
@@ -222,7 +223,7 @@ func TestChanges_ByDay(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v2/changes?cluster_id=c1&by_day=true"+query, nil)
 		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{Level: middleware.RoleOperator, UserID: 1}))
 		rec := httptest.NewRecorder()
-		middleware.WithPeopleNames(pageNames{})(http.HandlerFunc(h.List)).ServeHTTP(rec, req)
+		middleware.WithPeopleNames(handlertest.PageNames{})(http.HandlerFunc(h.List)).ServeHTTP(rec, req)
 		return rec
 	}
 	rec := call("&tz=Asia/Tokyo")
@@ -236,14 +237,4 @@ func TestChanges_ByDay(t *testing.T) {
 	if rec := call("&tz=%2B09:00"); rec.Code != http.StatusBadRequest {
 		t.Errorf("偏移写法不认：%d", rec.Code)
 	}
-}
-
-// pageNames 编号 7 的那个人没有名字
-type pageNames struct{}
-
-func (pageNames) NameForPages(_ context.Context, recorded string) string {
-	if recorded == "#7" {
-		return "lin@example.com"
-	}
-	return recorded
 }
