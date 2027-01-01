@@ -94,7 +94,7 @@ func createIncident(t *testing.T, db *database.DB, id string) {
 
 func createConclusion(t *testing.T, db *database.DB, id string, at time.Time, rootCause string) int64 {
 	t.Helper()
-	r := &database.AIReport{IncidentID: id, ClusterID: "cluster-1", Role: "analysis", Trigger: investigation.TriggerManual, RequestedBy: "alice",
+	r := &database.AIReport{IncidentID: id, ClusterID: "cluster-1", Role: "analysis", Trigger: aiops.TriggerManual, RequestedBy: "alice",
 		Findings: fmt.Sprintf(`{"summary":"s","rootCause":{"statement":%q},"confirmed":[],"ruledOut":[],"open":[],"confidence":0.8}`, rootCause), Proposals: "[]", CreatedAt: at}
 	if err := db.AIReport.Create(context.Background(), r); err != nil {
 		t.Fatal(err)
@@ -110,14 +110,14 @@ func TestInvestigationFailure_SurvivesRestart(t *testing.T) {
 	createIncident(t, db, "inc-1")
 	first := createConclusion(t, db, "inc-1", time.Now().UTC().Add(-30*time.Minute), "隧道断了")
 
-	failOnce(t, db, fmt.Errorf("调模型: %w", ai.ErrBudgetExhausted), investigation.AnalysisRequest{IncidentID: "inc-1", Trigger: investigation.TriggerManual,
+	failOnce(t, db, fmt.Errorf("调模型: %w", ai.ErrBudgetExhausted), investigation.AnalysisRequest{IncidentID: "inc-1", Trigger: aiops.TriggerManual,
 		RequestedBy: "bob", Note: "看一下 DNS"})
 
 	rows := failedRows(t, db, "inc-1")
 	if len(rows) != 1 {
 		t.Fatalf("时间线应有一条 investigation_failed：%+v", rows)
 	}
-	if d := rows[0]; d.ErrorCode != ai.CodeBudgetExhausted || d.RequestedBy != "bob" || d.Note != "看一下 DNS" || d.Auto || d.Trigger != investigation.TriggerManual ||
+	if d := rows[0]; d.ErrorCode != ai.CodeBudgetExhausted || d.RequestedBy != "bob" || d.Note != "看一下 DNS" || d.Auto || d.Trigger != aiops.TriggerManual ||
 		d.Role != aiops.InvestigationRoleAnalysis || d.StartedAt.IsZero() {
 		t.Fatalf("那一条的内容：%+v", d)
 	}
@@ -135,7 +135,7 @@ func TestInvestigationFailure_SurvivesRestart(t *testing.T) {
 	}
 
 	// 再失败一次：各记一条，不合并；lastFailure 是最近那一次
-	failOnce(t, db, fmt.Errorf("调模型: %w", ai.ErrBudgetExhausted), investigation.AnalysisRequest{IncidentID: "inc-1", Trigger: investigation.TriggerManual, RequestedBy: "carol"})
+	failOnce(t, db, fmt.Errorf("调模型: %w", ai.ErrBudgetExhausted), investigation.AnalysisRequest{IncidentID: "inc-1", Trigger: aiops.TriggerManual, RequestedBy: "carol"})
 	if n := len(failedRows(t, db, "inc-1")); n != 2 {
 		t.Fatalf("连着失败两次记两条（%d 条）", n)
 	}
@@ -159,7 +159,7 @@ func TestInvestigationFailure_FirstRunFailedSurvivesRestart(t *testing.T) {
 	db := openInvestigationDB(t)
 	createIncident(t, db, "inc-2")
 	rejected := &ai.ReportRejectedError{Rejections: 3, Issues: []toolkit.ParamIssue{{Field: "proposals[0].change", Category: toolkit.IssueInvalidValue, Section: report.SectionChange}}}
-	failOnce(t, db, rejected, investigation.AnalysisRequest{IncidentID: "inc-2", Trigger: investigation.TriggerManual, RequestedBy: "bob", Note: "dd 是故意的"})
+	failOnce(t, db, rejected, investigation.AnalysisRequest{IncidentID: "inc-2", Trigger: aiops.TriggerManual, RequestedBy: "bob", Note: "dd 是故意的"})
 
 	got, err := restartedQuery(db).GetIncidentInvestigation(context.Background(), "inc-2", allowAllPerms)
 	if err != nil {

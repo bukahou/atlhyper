@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 )
 
@@ -29,8 +30,8 @@ func (s *rejectingAIService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.A
 
 // 交了报告但都被退回：失败的错误码是 ai_report_rejected；状态里记退回了几次、最后一次哪几栏不合格（去重、按出现的先后）
 func TestRunAnalysis_RejectedReportFailsWithItsOwnCode(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
-	reports := &captureReportRepo{}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
+	reports := &casefiletest.CaptureReportRepo{}
 	svc := &rejectingAIService{mockAIService: newMockAIService(`{}`), rejections: 6, issues: []toolkit.ParamIssue{
 		{Field: "proposals[0].change.limits.memory", Category: toolkit.IssueInvalidValue, Section: report.SectionChange},
 		{Field: "confirmed[0].basis", Category: toolkit.IssueEmpty, Section: report.SectionConfirmed},
@@ -40,8 +41,8 @@ func TestRunAnalysis_RejectedReportFailsWithItsOwnCode(t *testing.T) {
 	e := NewEnricher(repo, reports, svc)
 	req := AnalysisRequest{IncidentID: "inc-test-001", Trigger: "manual"}
 	err := e.runAnalysis(context.Background(), req)
-	if ai.ErrorCode(err) != ai.CodeReportRejected || len(reports.saved) != 0 {
-		t.Fatalf("错误码 %s（%v），存下 %d 份", ai.ErrorCode(err), err, len(reports.saved))
+	if ai.ErrorCode(err) != ai.CodeReportRejected || len(reports.Saved) != 0 {
+		t.Fatalf("错误码 %s（%v），存下 %d 份", ai.ErrorCode(err), err, len(reports.Saved))
 	}
 
 	jobs := newAnalysisJobs(time.Now)

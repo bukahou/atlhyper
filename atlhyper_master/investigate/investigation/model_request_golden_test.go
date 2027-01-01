@@ -17,8 +17,11 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/llm"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/goldenfile"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
@@ -74,16 +77,16 @@ func TestModelRequest_SameAsRecorded(t *testing.T) {
 	}
 
 	analysis := &recordingAIService{mockAIService: newMockAIService(`{}`)}
-	e := NewEnricher(&mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}, &historyReportRepo{}, analysis)
+	e := NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, &casefiletest.HistoryReportRepo{}, analysis)
 	e.SetAnalysisToolPolicy(audience, allow)
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
 	analysisTools := investigate("深入调查", analysis.req)
-	section("深入调查的系统提示词里「查代码」一段，没有接 GitHub 时", goldenfile.Text(codeReading(true).Render(func(name string) bool { return name == report.CodeFindingsToolName })))
+	section("深入调查的系统提示词里「查代码」一段，没有接 GitHub 时", goldenfile.Text(casefile.CodeReading(true).Render(func(name string) bool { return name == report.CodeFindingsToolName })))
 
 	draft := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-	e = NewEnricher(sandboxIncident(), &historyReportRepo{}, draft)
+	e = NewEnricher(casefiletest.SandboxIncident(), &casefiletest.HistoryReportRepo{}, draft)
 	e.SetAnalysisToolPolicy(audience, allow)
 	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
 		t.Fatal(err)
@@ -91,7 +94,7 @@ func TestModelRequest_SameAsRecorded(t *testing.T) {
 	postmortemTools := investigate("复盘起草", draft.req)
 
 	look := &recordingComplete{mockAIService: newMockAIService(throttleSummary)}
-	e = NewEnricher(&mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}, nil, look)
+	e = NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, nil, look)
 	if _, err := e.Summarize(context.Background(), "inc-test-001"); err != nil {
 		t.Fatal(err)
 	}

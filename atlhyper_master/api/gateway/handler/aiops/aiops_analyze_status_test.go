@@ -11,6 +11,7 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 type fakeTrigger struct {
@@ -75,7 +76,7 @@ func TestAnalyzeHandler_Note(t *testing.T) {
 		t.Errorf("发起的人（下发者）：%+v", f.last.Requester)
 	}
 	f.last.Requester = nil
-	if f.last != (investigation.AnalysisRequest{IncidentID: "inc-1", Trigger: investigation.TriggerManual, RequestedBy: "#3", Note: "这是测试对象，dd 是故意的"}) {
+	if f.last != (investigation.AnalysisRequest{IncidentID: "inc-1", Trigger: aiops.TriggerManual, RequestedBy: "#3", Note: "这是测试对象，dd 是故意的"}) {
 		t.Errorf("交给分析的：%+v", f.last)
 	}
 	ok := strings.Repeat("长", investigation.MaxAnalysisNote)

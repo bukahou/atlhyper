@@ -7,7 +7,7 @@
 //
 // 一切自动的深度分析（开立、升级、严重度升档、先等一小段到点的、复发后的）都过 maybeTriggerAnalysisReq，这条与去重、复发限次、
 // 很快自己恢复在那里按先后判；间隔沿用复发重查的那一个（model.AutoReinvestigateAfterSeconds）。没有查成的不留报告，照常再查。
-// 人点的不经这里，组员加入后的重查（TriggerAutoRegroup）就是因为有了新的受影响对象，也不受它限制
+// 人点的不经这里，组员加入后的重查（aiops.TriggerAutoRegroup）就是因为有了新的受影响对象，也不受它限制
 package investigation
 
 import (
@@ -20,6 +20,7 @@ import (
 
 	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/severity"
@@ -81,7 +82,7 @@ func (s conclusionState) stillHolds(now time.Time) bool {
 	if s.unbroken() {
 		return !newSignalKinds(s.signals, since) && (s.blamed == nil || !s.blamed.Since.After(since))
 	}
-	if _, wellFounded := s.confidence(); !wellFounded || fromEarlierRound(since, s.roundStart) {
+	if _, wellFounded := s.confidence(); !wellFounded || casefile.FromEarlierRound(since, s.roundStart) {
 		return false
 	}
 	if s.report.IncidentSeverity != "" && severity.Rank(s.severity) > severity.Rank(s.report.IncidentSeverity) {
@@ -131,7 +132,7 @@ func (bt *backgroundTrigger) concludedAlready(evt triggerEvent) bool {
 // reuseConclusion 这次自动深度分析沿用上一份结论、不再做：时间线记一条（同一起、同一种触发只记一条）并在日志里写上一份用了多少 token。
 // 读不到（库、变更）时说不清有没有新证据，照常查
 func (bt *backgroundTrigger) reuseConclusion(evt triggerEvent, trigger string) bool {
-	return trigger != TriggerAutoRegroup && bt.reuse(evt, func(conclusionState) bool { return true })
+	return trigger != aiops.TriggerAutoRegroup && bt.reuse(evt, func(conclusionState) bool { return true })
 }
 
 func (bt *backgroundTrigger) reuse(evt triggerEvent, applies func(conclusionState) bool) bool {
@@ -167,35 +168,35 @@ func (bt *backgroundTrigger) reuse(evt triggerEvent, applies func(conclusionStat
 // conclusionStateOf 从库里读这起事件最近一份深度分析与现在的样子
 func (e *Enricher) conclusionStateOf(ctx context.Context, evt triggerEvent) (conclusionState, *database.AIOpsIncident, error) {
 	s := conclusionState{severity: evt.Severity}
-	if e.reportRepo == nil || e.changes == nil {
+	if e.sources.ReportRepo == nil || e.changes == nil {
 		return s, nil, nil
 	}
-	reports, err := e.reportRepo.ListByIncident(ctx, evt.IncidentID)
+	reports, err := e.sources.ReportRepo.ListByIncident(ctx, evt.IncidentID)
 	if err != nil {
 		return s, nil, fmt.Errorf("读调查报告: %w", err)
 	}
 	if s.report = database.LatestReport(reports, aiops.InvestigationRoleAnalysis, nil); s.report == nil {
 		return s, nil, nil
 	}
-	inc, err := e.incidentRepo.GetByID(ctx, evt.IncidentID)
+	inc, err := e.sources.IncidentRepo.GetByID(ctx, evt.IncidentID)
 	if err != nil || inc == nil {
 		return conclusionState{}, nil, fmt.Errorf("读事件: %w", err)
 	}
-	timeline, err := e.incidentRepo.GetTimeline(ctx, inc.ID)
+	timeline, err := e.sources.IncidentRepo.GetTimeline(ctx, inc.ID)
 	if err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读时间线: %w", err)
 	}
-	segments := segmentsOf(inc, timeline)
+	segments := casefile.SegmentsOf(inc, timeline)
 	s.roundStart, s.segmentStart = segments[incident.RoundStart(segments)].StartedAt, segments[len(segments)-1].StartedAt
-	entities, err := e.incidentRepo.GetEntities(ctx, inc.ID)
+	entities, err := e.sources.IncidentRepo.GetEntities(ctx, inc.ID)
 	if err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读成员: %w", err)
 	}
 	s.members, s.blamed = len(entities), aiops.ParseBlame(inc.BlamedJSON)
-	if s.signals, err = e.incidentRepo.GetSignals(ctx, inc.ID); err != nil {
+	if s.signals, err = e.sources.IncidentRepo.GetSignals(ctx, inc.ID); err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读信号: %w", err)
 	}
-	if s.impacts, err = e.incidentRepo.ListImpacts(ctx, inc.ID); err != nil {
+	if s.impacts, err = e.sources.IncidentRepo.ListImpacts(ctx, inc.ID); err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读被连带的对象: %w", err)
 	}
 	return s, inc, nil

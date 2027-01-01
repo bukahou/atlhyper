@@ -8,18 +8,14 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
 )
 
-// IncidentDetailReader 事件详情，与事件页同一份（进行中、风险已回落在确认的带 Clearing，累计异常只算到回落）；aiops.Engine 满足
-type IncidentDetailReader interface {
-	GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
-}
-
 // SetIncidentDetails 接上事件详情：自动深度分析到点时据此判断很快自己恢复（不接时不等，开立后马上判断）
-func (e *Enricher) SetIncidentDetails(r IncidentDetailReader) { e.details = r }
+func (e *Enricher) SetIncidentDetails(r casefile.IncidentDetailReader) { e.sources.Details = r }
 
 // autoAnalysisHold 生产上自动深度分析从开立起先等多久（newBackgroundTrigger 用；测试里按字面拼的触发器为 0 = 不等）
 const autoAnalysisHold = time.Duration(model.AutoAnalysisHoldSeconds) * time.Second
@@ -36,7 +32,7 @@ type dueAnalysis struct {
 // autoAnalysis 自动调查里的深度分析：开立后还没到等的时长就排到点再判（返回 false，到点带出时再占去重窗口）；
 // 已到点就马上判（含很快自己恢复的判断）。不等（没配等多久、没接事件详情）时照原来马上判
 func (bt *backgroundTrigger) autoAnalysis(evt triggerEvent, req AnalysisRequest, markRan bool) bool {
-	if bt.analysisHold <= 0 || bt.enricher.details == nil {
+	if bt.analysisHold <= 0 || bt.enricher.sources.Details == nil {
 		return bt.maybeTriggerAnalysisReq(evt, req)
 	}
 	opened := bt.analysisOpenedAt(evt)
@@ -56,7 +52,7 @@ func (bt *backgroundTrigger) autoAnalysis(evt triggerEvent, req AnalysisRequest,
 func (bt *backgroundTrigger) analysisOpenedAt(evt triggerEvent) time.Time {
 	ctx, cancel := context.WithTimeout(bt.lifetime(), 10*time.Second)
 	defer cancel()
-	row, err := bt.enricher.incidentRepo.GetByID(ctx, evt.IncidentID)
+	row, err := bt.enricher.sources.IncidentRepo.GetByID(ctx, evt.IncidentID)
 	if err != nil || row == nil {
 		log.Warn("读事件的开立时刻失败，按这次变化的时刻算等到几点", "incident", evt.IncidentID, "err", err)
 		return evt.At
@@ -100,7 +96,7 @@ func (bt *backgroundTrigger) analysisAtDue(evt triggerEvent, req AnalysisRequest
 
 // withDetail 带上事件现在的详情，严重度取现在的峰值；读不到时照原样、不看是否很快自己恢复
 func (bt *backgroundTrigger) withDetail(ctx context.Context, evt triggerEvent, req AnalysisRequest) (triggerEvent, AnalysisRequest) {
-	d, err := bt.enricher.details.GetIncidentDetail(ctx, evt.IncidentID)
+	d, err := bt.enricher.sources.Details.GetIncidentDetail(ctx, evt.IncidentID)
 	if err != nil || d == nil {
 		log.Warn("读不到事件详情，自动深度分析照常判断（不看是否很快自己恢复）", "incident", evt.IncidentID, "err", err)
 	} else if d.Severity != "" {

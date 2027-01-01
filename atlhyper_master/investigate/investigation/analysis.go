@@ -6,6 +6,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -44,7 +45,7 @@ type AnalysisRequest struct {
 func (e *Enricher) recountAnalysisAsAuto(reportID int64, evt triggerEvent) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	n, err := e.reportRepo.ReplaceTrigger(ctx, reportID, TriggerAutoEscalation, evt.Trigger)
+	n, err := e.sources.ReportRepo.ReplaceTrigger(ctx, reportID, aiops.TriggerAutoEscalation, evt.Trigger)
 	switch {
 	case err != nil:
 		log.Error("摘要没做成，已存下的深度分析没能改记成这次的自动调查（复发限次与每天上限会少数这一次）",
@@ -132,12 +133,12 @@ func (e *Enricher) AnalysisStatus(incidentID string) (AnalysisJob, bool) {
 func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 	incidentID := req.IncidentID
 	// 1. 查齐证据（与后台摘要同一份；深度分析可调工具，不截断）
-	ev, err := e.assembleIncidentContext(ctx, incidentID)
+	ev, err := e.sources.AssembleIncidentContext(ctx, incidentID)
 	if err != nil {
 		return err
 	}
-	incident := ev.incident
-	incidentCtx := e.analysisContext(ctx, ev, req)
+	incident := ev.Incident
+	incidentCtx := e.sources.AnalysisContext(ctx, ev, req.Note)
 	userPrompt := prompts.BuildAnalysisUserPrompt(incidentCtx)
 	if req.Note != "" {
 		prev, err := e.previousConclusion(ctx, ev)
@@ -146,25 +147,25 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		}
 		userPrompt += prompts.BuildReinvestigationNote(req.RequestedBy, req.Note, prev)
 	}
-	box := &report.ReportBox{Lang: e.writingLanguage(ctx), Failing: report.FailingPercentOf(incident)}
+	box := &report.ReportBox{Lang: e.sources.WritingLanguage(ctx), Failing: report.FailingPercentOf(incident)}
 	userPrompt = e.forModel(userPrompt + prompts.WritingLanguageLine(box.Lang))
 
 	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling；模型调用 submit_report 交报告即收尾）
-	run, code := e.reportCodeFor(ev)
+	run, code := e.sources.ReportCodeFor(ev)
 	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
 		ClusterID:  incident.ClusterID,
 		Role:       ai.RoleAnalysis,
 		Agent:      apm.GenAIAgentIncidentAnalysis,
 		IncidentID: incident.ID,
 		SystemPromptFor: func(offered func(string) bool) string {
-			return prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, report.ReportName, codeReading(true), offered)
+			return prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, report.ReportName, casefile.CodeReading(true), offered)
 		},
 		UserPrompt: userPrompt,
-		Allow:      e.analysisAllow,
+		Allow:      e.sources.AnalysisAllow,
 		Channel:    toolbase.ChannelAnalysis,
 		Actor:      e.requester(req.Requester),
 		Via:        toolbase.ViaIncident(incident.ID),
-		TimeZone:   e.displayZone(),
+		TimeZone:   e.sources.DisplayZone(),
 		Finish:     report.NewReportTool(box, incident.ID, e.plans, code, e.aiService.Tools().Names()...),
 		// 代码两栏另用一个不开 strict 的工具先交：并进交报告的 strict 结构时厂商编出的语法太大、整次调用被拒
 		ReportParts: []*toolkit.Tool{report.NewCodeFindingsTool(box, code, e.aiService.Tools().Names()...)},
@@ -201,11 +202,11 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 
 // saveAnalysisReport 保存深度分析报告：rep 是 submit_report 交的结构化报告。
 // 存下后先作废这起事件更早报告里还待批准的方案，再按这份建方案；查的时候事件已恢复或又开始新的一轮的只存报告（标明，见 createReport）
-func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, ev *incidentEvidence, result *ai.AnalyzeResult, rep *report.Report) error {
-	if e.reportRepo == nil {
+func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, ev *casefile.IncidentEvidence, result *ai.AnalyzeResult, rep *report.Report) error {
+	if e.sources.ReportRepo == nil {
 		return nil
 	}
-	incident := ev.incident
+	incident := ev.Incident
 	incidentID := req.IncidentID
 
 	findings, proposals, err := report.StoredReport(rep)
@@ -241,7 +242,7 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 		OutputTokens:       result.OutputTokens,
 		DurationMs:         result.Duration.Milliseconds(),
 		IncidentSeverity:   incident.Severity,
-		IncidentMembers:    len(ev.entities),
+		IncidentMembers:    len(ev.Entities),
 		CreatedAt:          time.Now(),
 	}
 
@@ -278,12 +279,12 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 }
 
 // previousConclusion 这起事件上一次深度分析的结论；没有时 nil
-func (e *Enricher) previousConclusion(ctx context.Context, ev *incidentEvidence) (*prompts.PreviousConclusion, error) {
-	if e.reportRepo == nil {
+func (e *Enricher) previousConclusion(ctx context.Context, ev *casefile.IncidentEvidence) (*prompts.PreviousConclusion, error) {
+	if e.sources.ReportRepo == nil {
 		return nil, nil
 	}
-	incidentID := ev.incident.ID
-	reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
+	incidentID := ev.Incident.ID
+	reports, err := e.sources.ReportRepo.ListByIncident(ctx, incidentID)
 	if err != nil {
 		return nil, fmt.Errorf("读事件 %s 以前的分析报告: %w", incidentID, err)
 	}
@@ -291,7 +292,7 @@ func (e *Enricher) previousConclusion(ctx context.Context, ev *incidentEvidence)
 	if r == nil {
 		return nil, nil
 	}
-	prev := &prompts.PreviousConclusion{At: asOfNote(r, ev.incident, ev.timeline, e.location), Cause: "根因：" + r.RootCauseAnalysis}
+	prev := &prompts.PreviousConclusion{At: casefile.AsOfNote(r, ev.Incident, ev.Timeline, e.sources.Location), Cause: "根因：" + r.RootCauseAnalysis}
 	if r.Findings == "" {
 		return prev, nil
 	}

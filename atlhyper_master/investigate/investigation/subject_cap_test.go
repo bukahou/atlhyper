@@ -1,25 +1,15 @@
 package investigation
 
 import (
-	"context"
 	"encoding/json"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
-
-// reportsByIncident 各起事件各自的调查记录
-type reportsByIncident struct {
-	captureReportRepo
-	runs map[string][]*database.AIReport
-}
-
-func (r *reportsByIncident) ListByIncident(_ context.Context, id string) ([]*database.AIReport, error) {
-	return r.runs[id], nil
-}
 
 func autoReport(id, trigger string, at time.Time) *database.AIReport {
 	return &database.AIReport{IncidentID: id, Role: "background", Trigger: trigger, IncidentSeverity: "high", IncidentMembers: 1, CreatedAt: at}
@@ -37,18 +27,18 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 	inc.State, inc.StartedAt, inc.PreviousIncidentID = "incident", now.Add(-time.Minute), "inc-b"
 	other := same("inc-c")
 	other.Source, other.DetectorKey, other.DetectorTarget, other.ConditionID = database.IncidentSourceCondition, "", "", "cond-1"
-	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline(),
-		byEntity: []*database.AIOpsIncident{inc, same("inc-a"), same("inc-b"), other}}}
+	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline(),
+		ByEntity: []*database.AIOpsIncident{inc, same("inc-a"), same("inc-b"), other}}}
 	lastAt := now.Add(-2 * time.Hour)
-	reports := &reportsByIncident{runs: map[string][]*database.AIReport{
-		"inc-a": {autoReport("inc-a", TriggerIncidentCreated, now.Add(-20*time.Hour))},
-		"inc-b": {autoReport("inc-b", TriggerIncidentCreated, now.Add(-3*time.Hour)), autoReport("inc-b", TriggerStateEscalated, lastAt)},
-		"inc-c": {autoReport("inc-c", TriggerIncidentCreated, now.Add(-time.Hour)), autoReport("inc-c", TriggerIncidentCreated, now.Add(-30*time.Minute))},
+	reports := &casefiletest.ReportsByIncident{Runs: map[string][]*database.AIReport{
+		"inc-a": {autoReport("inc-a", aiops.TriggerIncidentCreated, now.Add(-20*time.Hour))},
+		"inc-b": {autoReport("inc-b", aiops.TriggerIncidentCreated, now.Add(-3*time.Hour)), autoReport("inc-b", aiops.TriggerStateEscalated, lastAt)},
+		"inc-c": {autoReport("inc-c", aiops.TriggerIncidentCreated, now.Add(-time.Hour)), autoReport("inc-c", aiops.TriggerIncidentCreated, now.Add(-30*time.Minute))},
 	}}
 	svc := newMockAIService(throttleSummary)
 	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
 
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 {
 		t.Fatalf("同一对象同一条检测 24 小时内已 3 次：不应再调模型（调了 %d 次）", svc.callCount.Load())
 	}
@@ -62,20 +52,11 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 	}
 
 	// 最早那次滑出 24 小时：照常查
-	reports.runs["inc-a"][0].CreatedAt = now.Add(-25 * time.Hour)
+	reports.Runs["inc-a"][0].CreatedAt = now.Add(-25 * time.Hour)
 	bt.seen = map[autoDedupKey]time.Time{}
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 || len(repo.added) != 1 {
 		t.Errorf("24 小时内只有 2 次：照常查（调了 %d 次、时间线 %d 条）", svc.callCount.Load(), len(repo.added))
-	}
-}
-
-// 给模型的时间线：按对象算的那一条写明是跨事件算的
-func TestTimelineText_SubjectCap(t *testing.T) {
-	raw, _ := json.Marshal(aiops.InvestigationSkip{Reason: aiops.InvestigationSkipDailyCap, Scope: aiops.InvestigationScopeSubject, Runs: 3, PerDay: 3})
-	got := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationSkipped, Detail: string(raw)})
-	if got != "新开的这一起没有自动调查：同一对象、同一条检测 24 小时内已自动调查 3 次（跨事件算）" {
-		t.Errorf("%q", got)
 	}
 }
 
@@ -88,16 +69,16 @@ func TestBackgroundTrigger_SubjectDailyCapForDetectedIncidents(t *testing.T) {
 	}
 	inc := detected("inc-new")
 	inc.State, inc.StartedAt, inc.PreviousIncidentID = "warning", now.Add(-time.Minute), "inc-b"
-	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline(),
-		byEntity: []*database.AIOpsIncident{inc, detected("inc-a"), detected("inc-b")}}}
-	reports := &reportsByIncident{runs: map[string][]*database.AIReport{
-		"inc-a": {autoReport("inc-a", TriggerIncidentCreated, now.Add(-9*time.Hour)), autoReport("inc-a", TriggerStateEscalated, now.Add(-8*time.Hour))},
-		"inc-b": {autoReport("inc-b", TriggerIncidentCreated, now.Add(-3*time.Hour))},
+	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline(),
+		ByEntity: []*database.AIOpsIncident{inc, detected("inc-a"), detected("inc-b")}}}
+	reports := &casefiletest.ReportsByIncident{Runs: map[string][]*database.AIReport{
+		"inc-a": {autoReport("inc-a", aiops.TriggerIncidentCreated, now.Add(-9*time.Hour)), autoReport("inc-a", aiops.TriggerStateEscalated, now.Add(-8*time.Hour))},
+		"inc-b": {autoReport("inc-b", aiops.TriggerIncidentCreated, now.Add(-3*time.Hour))},
 	}}
 	svc := newMockAIService(throttleSummary)
 	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
 
-	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 || len(repo.added) != 1 || repo.added[0].EventType != aiops.TimelineInvestigationSkipped {
 		t.Errorf("同一主体的状态机事件 24 小时内已 3 次：跳过并记时间线（调了 %d 次、时间线 %+v）", svc.callCount.Load(), repo.added)
 	}

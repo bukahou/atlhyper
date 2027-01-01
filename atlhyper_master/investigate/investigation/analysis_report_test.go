@@ -4,16 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/resolve/actions"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/cluster"
 )
 
@@ -30,10 +35,10 @@ func (s *codeScriptedAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*
 		s.parts = append(s.parts, p.Name())
 	}
 	aitools.SeenCodeIn(req.Run).Add("example-org/example-repo", reporttest.CodeSHA) // 读代码的工具记下的
-	if _, err := req.ReportParts[0].Call(ctx, req.ClusterID, allowAll, []byte(reporttest.CodeColumnsJSON(reporttest.GoodLocation, reporttest.GoodFix))); err != nil {
+	if _, err := req.ReportParts[0].Call(ctx, req.ClusterID, casefiletest.AllowAll, []byte(reporttest.CodeColumnsJSON(reporttest.GoodLocation, reporttest.GoodFix))); err != nil {
 		return nil, err
 	}
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(reporttest.GoodReport)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, casefiletest.AllowAll, []byte(reporttest.GoodReport)); err != nil {
 		return nil, err
 	}
 	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
@@ -41,11 +46,11 @@ func (s *codeScriptedAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*
 
 // 深度分析：交代码两栏的工具与交报告一起给，系统提示词点名它；先交的两栏随报告存进 findings
 func TestRunAnalysis_CodeFindingsSavedWithReport(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
-	reports := &captureReportRepo{}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
+	reports := &casefiletest.CaptureReportRepo{}
 	svc := &codeScriptedAI{mockAIService: newMockAIService(`{}`)}
 	e := NewEnricher(repo, reports, svc)
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(svc.parts, ",") != report.CodeFindingsToolName {
@@ -54,28 +59,28 @@ func TestRunAnalysis_CodeFindingsSavedWithReport(t *testing.T) {
 	if !strings.Contains(svc.system, "用 "+report.CodeFindingsToolName+" 交，先交它再交报告") {
 		t.Errorf("系统提示词要点名交代码两栏的工具：\n%s", svc.system)
 	}
-	if len(reports.saved) != 1 {
-		t.Fatalf("存了 %d 份报告", len(reports.saved))
+	if len(reports.Saved) != 1 {
+		t.Fatalf("存了 %d 份报告", len(reports.Saved))
 	}
 	var f model.InvestigationFindings
-	if err := json.Unmarshal([]byte(reports.saved[0].Findings), &f); err != nil {
+	if err := json.Unmarshal([]byte(reports.Saved[0].Findings), &f); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.CodeLocations) != 1 || f.CodeLocations[0].Revision != reporttest.CodeSHA || len(f.CodeFixes) != 1 || f.Summary == "" {
-		t.Errorf("findings：%s", reports.saved[0].Findings)
+		t.Errorf("findings：%s", reports.Saved[0].Findings)
 	}
 }
 
 // 深度分析的交报告工具用方案模块核对，按事件所在的集群
 func TestRunAnalysis_ReportChecksTargetsWithPlanModule(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	snap := reporttest.SandboxSnap()
 	snap.Deployments[0].Summary.Namespace, snap.Deployments[0].Summary.Name = "demo", "web-app"
 	snap.Deployments[0].Template.Containers = []cluster.ContainerDetail{{Name: "app"}}
 	sink := &checkingSink{snap: snap}
-	e := NewEnricher(repo, &captureReportRepo{}, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
+	e := NewEnricher(repo, &casefiletest.CaptureReportRepo{}, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
 	e.SetPlanSink(sink)
-	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual})
+	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual})
 	if !errors.Is(err, toolkit.ErrInvalidParams) || !strings.Contains(err.Error(), "web") {
 		t.Fatalf("容器 web 不在对象里，报告要被退回：%v", err)
 	}
@@ -101,15 +106,15 @@ func (s *checkingSink) CheckTarget(clusterID string, c model.PlanChange) (model.
 
 // 模型只输出文字、没有交报告：记失败（ai_no_report），不把文字当成报告存下
 func TestRunAnalysis_TextWithoutReportFails(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
-	reports := &captureReportRepo{}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
+	reports := &casefiletest.CaptureReportRepo{}
 	e := NewEnricher(repo, reports, &textOnlyAIService{newMockAIService(`{}`)})
 	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: "manual"})
 	if !errors.Is(err, ai.ErrNoReport) || ai.ErrorCode(err) != ai.CodeNoReport {
 		t.Errorf("应记没交报告：%v", err)
 	}
-	if len(reports.saved) != 0 {
-		t.Errorf("不应存下报告：%d", len(reports.saved))
+	if len(reports.Saved) != 0 {
+		t.Errorf("不应存下报告：%d", len(reports.Saved))
 	}
 }
 
@@ -136,7 +141,7 @@ type scriptedAIService struct {
 }
 
 func (s *scriptedAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(s.report)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, casefiletest.AllowAll, []byte(s.report)); err != nil {
 		return nil, err
 	}
 	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
@@ -161,12 +166,12 @@ func (s *proposalSink) CheckTarget(string, model.PlanChange) (model.ChangeTarget
 
 // 模型按发出去的顺序交上来的改动能交上，容器与改成多少原样交给方案模块
 func TestRunAnalysis_WireOrderedChangeReachesPlans(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
-	reports := &captureReportRepo{}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
+	reports := &casefiletest.CaptureReportRepo{}
 	sink := &proposalSink{}
 	e := NewEnricher(repo, reports, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
 	e.SetPlanSink(sink)
-	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
 	if len(sink.got) != 1 || sink.got[0].Change == nil {
@@ -175,5 +180,30 @@ func TestRunAnalysis_WireOrderedChangeReachesPlans(t *testing.T) {
 	c := sink.got[0].Change
 	if c.Kind != model.ChangeSetResources || c.Container != "web" || c.Limits["memory"] != "64Mi" || len(c.Requests) != 0 || c.Validate() != nil {
 		t.Errorf("改动：%+v（%v）", c, c.Validate())
+	}
+}
+
+// 存下的一份：几样都在 findings 里，读回来与刚做完的一样；以前存的只有文字
+func TestQuickLook_SavedAndReadBack(t *testing.T) {
+	reports := &casefiletest.CaptureReportRepo{}
+	e := NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, reports, newMockAIService(throttleSummary))
+	made, err := e.Summarize(context.Background(), "inc-test-001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reports.Saved) != 1 {
+		t.Fatalf("存了 %d 份", len(reports.Saved))
+	}
+	saved := reports.Saved[0]
+	if saved.Role != "background" || saved.RootCauseAnalysis != "内存上限不够用" || saved.Summary != "" || saved.Recommendations != "" {
+		t.Fatalf("存下的：%+v", saved)
+	}
+	read, err := reportToSummarizeResponse(saved)
+	if err != nil || !reflect.DeepEqual(read.QuickLook, made.QuickLook) || read.Text != "" {
+		t.Errorf("读回来：%+v %v", read, err)
+	}
+	old, err := reportToSummarizeResponse(&database.AIReport{RootCauseAnalysis: "1. 现象", Summary: "变慢了", SimilarIncidents: "null", CreatedAt: time.Now()})
+	if err != nil || old.QuickLook != nil || old.Text != "1. 现象\n变慢了" {
+		t.Errorf("以前存的：%+v %v", old, err)
 	}
 }

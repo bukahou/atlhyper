@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -21,7 +23,7 @@ func releaseIncident(id, name, group string, at time.Time) *database.AIOpsIncide
 
 // 同一次发布的 7 起：只有代表过得了归组这一关（开立与升级两种触发都是），其余 6 起不调模型、各在时间线记一条（写成同一次发布）
 func TestReleaseGroup_OnlyRepresentativeInvestigated(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	at := time.Now().UTC().Add(-10 * time.Minute).Truncate(time.Second)
 	ids := []string{}
 	for i, name := range []string{"svc-1", "svc-2", "svc-3", "svc-4", "svc-5", "svc-6", "svc-7"} {
@@ -46,12 +48,12 @@ func TestReleaseGroup_OnlyRepresentativeInvestigated(t *testing.T) {
 	e.SetCoGroups(holds)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
-	if wait, grouped := e.coGroupGate(triggerEvent{IncidentID: "inc-svc-1", Severity: "high", Trigger: TriggerStateEscalated}); grouped != "" || wait > 0 {
+	if wait, grouped := e.coGroupGate(triggerEvent{IncidentID: "inc-svc-1", Severity: "high", Trigger: aiops.TriggerStateEscalated}); grouped != "" || wait > 0 {
 		t.Fatalf("代表照常调查：wait=%v grouped=%q", wait, grouped)
 	}
 	for _, id := range ids[1:] {
-		bt.processSync(triggerEvent{IncidentID: id, Severity: "high", Trigger: TriggerIncidentCreated})
-		bt.processSync(triggerEvent{IncidentID: id, Severity: "high", Trigger: TriggerStateEscalated})
+		bt.processSync(triggerEvent{IncidentID: id, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
+		bt.processSync(triggerEvent{IncidentID: id, Severity: "high", Trigger: aiops.TriggerStateEscalated})
 	}
 	if svc.callCount.Load() != 0 {
 		t.Fatalf("组员不调模型（调了 %d 次）", svc.callCount.Load())
@@ -65,7 +67,7 @@ func TestReleaseGroup_OnlyRepresentativeInvestigated(t *testing.T) {
 		for _, row := range timeline {
 			if row.EventType == aiops.TimelineInvestigationSkipped {
 				notes++
-				if got := timelineText(row); !strings.Contains(got, "另外 6 起是同一次发布带出的") || !strings.Contains(got, "inc-svc-1") {
+				if got := casefile.TimelineText(row); !strings.Contains(got, "另外 6 起是同一次发布带出的") || !strings.Contains(got, "inc-svc-1") {
 					t.Errorf("%s 时间线写法：%q", id, got)
 				}
 			}
@@ -74,9 +76,11 @@ func TestReleaseGroup_OnlyRepresentativeInvestigated(t *testing.T) {
 			t.Errorf("%s 开立与升级只记一条：%d", id, notes)
 		}
 	}
-	rows, _ := db.AIOpsIncident.ListCoGroup(t.Context(), "inc-svc-1")
-	rep, _ := db.AIOpsIncident.GetByID(t.Context(), "inc-svc-1")
-	got := describeCoGroup(rep, rows, "")
+	ev, err := e.sources.AssembleIncidentContext(t.Context(), "inc-svc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ev.PromptContext(0).CoGroup
 	for _, want := range []string{"同一次发布（同步应用 shop，提交 abc1234）", "7 个工作负载", "这一起是代表", "这次发布改了什么"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("代表的上下文缺「%s」：\n%s", want, got)
@@ -87,7 +91,7 @@ func TestReleaseGroup_OnlyRepresentativeInvestigated(t *testing.T) {
 // 代表已经不在进行、或组员比代表更重：这一起单独自动调查；副本组照旧（组员一律不查）
 func TestReleaseGroup_MemberAloneWhenRepresentativeEndedOrHeavier(t *testing.T) {
 	ctx := context.Background()
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	at := time.Now().UTC().Add(-10 * time.Minute).Truncate(time.Second)
 	rep := releaseIncident("inc-1", "svc-1", "", at)
 	rep.Severity = "medium"

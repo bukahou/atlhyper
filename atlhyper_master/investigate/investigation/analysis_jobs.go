@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 分析状态
@@ -64,7 +65,7 @@ func (a *analysisJobs) start(req AnalysisRequest, queuedBehind int) *AnalysisJob
 	defer a.mu.Unlock()
 	a.pruneLocked()
 	if j, ok := a.jobs[req.IncidentID]; ok && j.State == JobRunning {
-		if j.QueuedBehind == 0 || req.Trigger != TriggerManual {
+		if j.QueuedBehind == 0 || req.Trigger != aiops.TriggerManual {
 			return nil
 		}
 		close(j.replaced)

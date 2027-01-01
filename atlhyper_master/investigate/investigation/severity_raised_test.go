@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -14,8 +15,8 @@ import (
 // raisedSetup 一起事件、后台额度用完（不做摘要）、深度分析门槛 high、自动；返回深度分析记成哪些触发
 func raisedSetup(t *testing.T, id string) (*database.DB, *Enricher, *backgroundTrigger) {
 	t.Helper()
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, id)
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, id)
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc, _ := routedAI(t, db)
@@ -57,7 +58,7 @@ func analysisTriggers(t *testing.T, db *database.DB, id string) []string {
 // 同一次再提交被去重挡住
 func TestSeverityRaised_FirstReachTriggersAnalysis(t *testing.T) {
 	db, e, bt := raisedSetup(t, "inc-s")
-	evt := triggerEvent{IncidentID: "inc-s", Severity: "high", FromSeverity: "medium", Trigger: TriggerSeverityRaised}
+	evt := triggerEvent{IncidentID: "inc-s", Severity: "high", FromSeverity: "medium", Trigger: aiops.TriggerSeverityRaised}
 	bt.processSync(evt)
 	if _, ok := e.AnalysisStatus("inc-s"); !ok {
 		t.Fatal("升档第一次够到门槛应自动做深度分析")
@@ -65,7 +66,7 @@ func TestSeverityRaised_FirstReachTriggersAnalysis(t *testing.T) {
 	waitAnalysisDone(t, e, "inc-s")
 	bt.processSync(evt)
 	waitAnalysisDone(t, e, "inc-s")
-	if got := analysisTriggers(t, db, "inc-s"); len(got) != 1 || got[0] != TriggerSeverityRaised {
+	if got := analysisTriggers(t, db, "inc-s"); len(got) != 1 || got[0] != aiops.TriggerSeverityRaised {
 		t.Fatalf("深度分析一次、记成 severity_raised：%v", got)
 	}
 	reports, _ := db.AIReport.ListByIncident(context.Background(), "inc-s")
@@ -84,7 +85,7 @@ func TestSeverityRaised_NotFirstReachNoTrigger(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			db, e, bt := raisedSetup(t, "inc-n")
-			bt.processSync(triggerEvent{IncidentID: "inc-n", Severity: c.to, FromSeverity: c.from, Trigger: TriggerSeverityRaised})
+			bt.processSync(triggerEvent{IncidentID: "inc-n", Severity: c.to, FromSeverity: c.from, Trigger: aiops.TriggerSeverityRaised})
 			if _, ok := e.AnalysisStatus("inc-n"); ok {
 				t.Fatal("不应自动做深度分析")
 			}
@@ -104,11 +105,11 @@ func TestSeverityRaised_DailyCapStillApplies(t *testing.T) {
 	now := time.Now().UTC()
 	for i := range model.AutoInvestigationsPerDay {
 		if err := db.AIReport.Create(context.Background(), &database.AIReport{IncidentID: "inc-c", ClusterID: "cluster-1", Role: "background",
-			Trigger: TriggerStateEscalated, IncidentSeverity: "medium", CreatedAt: now.Add(-time.Duration(i+1) * time.Hour)}); err != nil {
+			Trigger: aiops.TriggerStateEscalated, IncidentSeverity: "medium", CreatedAt: now.Add(-time.Duration(i+1) * time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	bt.processSync(triggerEvent{IncidentID: "inc-c", Severity: "high", FromSeverity: "medium", Trigger: TriggerSeverityRaised})
+	bt.processSync(triggerEvent{IncidentID: "inc-c", Severity: "high", FromSeverity: "medium", Trigger: aiops.TriggerSeverityRaised})
 	if _, ok := e.AnalysisStatus("inc-c"); ok {
 		t.Fatal("每天上限到了，不应自动做深度分析")
 	}
@@ -122,10 +123,10 @@ func TestSeverityRaised_DailyCapStillApplies(t *testing.T) {
 func TestSeverityRaised_RecurrenceGateStillApplies(t *testing.T) {
 	db, e, bt := raisedSetup(t, "inc-r")
 	if err := db.AIReport.Create(context.Background(), &database.AIReport{IncidentID: "inc-r", ClusterID: "cluster-1", Role: "analysis",
-		Trigger: TriggerIncidentCreated, IncidentSeverity: "high", CreatedAt: time.Now().Add(-10 * time.Minute)}); err != nil {
+		Trigger: aiops.TriggerIncidentCreated, IncidentSeverity: "high", CreatedAt: time.Now().Add(-10 * time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
-	bt.processSync(triggerEvent{IncidentID: "inc-r", Severity: "high", FromSeverity: "medium", Trigger: TriggerSeverityRaised, Recurrence: 1})
+	bt.processSync(triggerEvent{IncidentID: "inc-r", Severity: "high", FromSeverity: "medium", Trigger: aiops.TriggerSeverityRaised, Recurrence: 1})
 	if _, ok := e.AnalysisStatus("inc-r"); ok {
 		t.Fatal("复发后刚自动调查过，不应再查")
 	}
@@ -137,8 +138,8 @@ func TestSeverityRaised_RecurrenceGateStillApplies(t *testing.T) {
 // 受影响的事件（归在源头下）不因升档触发：时间线记 linked
 func TestSeverityRaised_LinkedMemberSkipped(t *testing.T) {
 	db, e, bt := raisedSetup(t, "inc-l")
-	e.SetLinks(fakeLinks{active: map[string]string{"inc-l": "inc-root"}})
-	bt.processSync(triggerEvent{IncidentID: "inc-l", Severity: "high", FromSeverity: "medium", Trigger: TriggerSeverityRaised})
+	e.SetLinks(casefiletest.FakeLinks{Active: map[string]string{"inc-l": "inc-root"}})
+	bt.processSync(triggerEvent{IncidentID: "inc-l", Severity: "high", FromSeverity: "medium", Trigger: aiops.TriggerSeverityRaised})
 	if _, ok := e.AnalysisStatus("inc-l"); ok {
 		t.Fatal("归在源头下的不因升档自动调查")
 	}
@@ -150,16 +151,16 @@ func TestSeverityRaised_LinkedMemberSkipped(t *testing.T) {
 // 事件变化 → 触发：单独升档、复发时一起升档的都交成 severity_raised（带升档之前的那一档）；复发没升档、关闭等不交。
 // 复发另交一条「又出问题」（不是调查触发）
 func TestOnIncidentTransition_SeverityRaisedSubmitted(t *testing.T) {
-	e := NewEnricher(&mockIncidentRepo{}, nil, newMockAIService(""))
+	e := NewEnricher(&casefiletest.MockIncidentRepo{}, nil, newMockAIService(""))
 	e.bgTrigger = &backgroundTrigger{enricher: e, queue: make(chan triggerEvent, 8)}
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionSeverityRaised, IncidentID: "inc-1", Severity: "high", PreviousSeverity: "medium"})
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecurred, IncidentID: "inc-2", Severity: "high", PreviousSeverity: "low", Recurrence: 2})
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecurred, IncidentID: "inc-3", Severity: "high", Recurrence: 1})
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionClosed, IncidentID: "inc-4", Severity: "high"})
 	want := []triggerEvent{
-		{IncidentID: "inc-1", Severity: "high", FromSeverity: "medium", Trigger: TriggerSeverityRaised},
+		{IncidentID: "inc-1", Severity: "high", FromSeverity: "medium", Trigger: aiops.TriggerSeverityRaised},
 		{IncidentID: "inc-2", recurred: true},
-		{IncidentID: "inc-2", Severity: "high", FromSeverity: "low", Trigger: TriggerSeverityRaised, Recurrence: 2},
+		{IncidentID: "inc-2", Severity: "high", FromSeverity: "low", Trigger: aiops.TriggerSeverityRaised, Recurrence: 2},
 		{IncidentID: "inc-3", recurred: true},
 	}
 	for _, w := range want {

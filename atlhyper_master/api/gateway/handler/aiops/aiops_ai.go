@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // AnalyzeTrigger 深度分析触发接口
@@ -74,7 +75,7 @@ func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) 
 	middleware.RecordAuditTarget(r.Context(), "", req.IncidentID)
 	requester := handler.RequesterOf(r)
 	started := h.trigger.TriggerAnalysis(investigation.AnalysisRequest{
-		IncidentID: req.IncidentID, Trigger: investigation.TriggerManual,
+		IncidentID: req.IncidentID, Trigger: aiops.TriggerManual,
 		// 重新调查时写进提示词：没有名字的人是编号
 		RequestedBy: middleware.GetPrincipal(r.Context()).OutsideName, Requester: &requester, Note: note,
 	})

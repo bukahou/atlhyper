@@ -56,7 +56,7 @@ func (e *Enricher) regroupFailedBefore(ctx context.Context, groupID string) bool
 		return false
 	}
 	for _, f := range failures {
-		if f.Trigger == TriggerAutoRegroup {
+		if f.Trigger == aiops.TriggerAutoRegroup {
 			return true
 		}
 	}
@@ -66,7 +66,7 @@ func (e *Enricher) regroupFailedBefore(ctx context.Context, groupID string) bool
 // reinvestigateOnRegroup 代表已有深度分析的结论、这一组还没自动重查过：照自动带出深度分析的规则重查一次。
 // 代表还没有结论时不用（它的调查进行时读的就是整组）
 func (e *Enricher) reinvestigateOnRegroup(groupID string) {
-	if e.bgTrigger == nil || e.reportRepo == nil {
+	if e.bgTrigger == nil || e.sources.ReportRepo == nil {
 		return
 	}
 	if root := e.linkedRoot(groupID); root != "" {
@@ -78,7 +78,7 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 	if !e.autoModelAllowed(ctx, groupID) {
 		return // 0 档：不占「这一组已重查过」，回到 1 档以上后组员再加入时照常重查
 	}
-	reports, err := e.reportRepo.ListByIncident(ctx, groupID)
+	reports, err := e.sources.ReportRepo.ListByIncident(ctx, groupID)
 	if err != nil {
 		log.Warn("读代表的调查报告失败，这次不自动重查", "group", groupID, "err", err)
 		return
@@ -89,7 +89,7 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 			continue
 		}
 		concluded = true
-		if r.Trigger == TriggerAutoRegroup {
+		if r.Trigger == aiops.TriggerAutoRegroup {
 			return // 这一组已自动重查过
 		}
 	}
@@ -100,7 +100,7 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 		log.Info("组员加入，但代表 24 小时内自动调查次数已满，不自动重查", "group", groupID, "runs24h", n)
 		return
 	}
-	rep, err := e.incidentRepo.GetByID(ctx, groupID)
+	rep, err := e.sources.IncidentRepo.GetByID(ctx, groupID)
 	if err != nil || rep == nil {
 		log.Warn("读代表失败，这次不自动重查", "group", groupID, "err", err)
 		return
@@ -109,7 +109,7 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 		return
 	}
 	sev := rep.Severity
-	if rows, err := e.incidentRepo.ListCoGroup(ctx, groupID); err == nil && len(rows) >= model.ReplicaGroupHighAtIncidents {
+	if rows, err := e.sources.IncidentRepo.ListCoGroup(ctx, groupID); err == nil && len(rows) >= model.ReplicaGroupHighAtIncidents {
 		if kind, _ := incident.CoGroupKindOf(rows); kind == model.CoGroupKindReplicas && !severity.AtLeast(sev, "high") {
 			sev = "high" // 与通知里组的严重度同一条规则
 		}
@@ -117,7 +117,7 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 	if e.skipTestTool(ctx, groupID) {
 		return
 	}
-	if e.bgTrigger.maybeTriggerAnalysisAs(triggerEvent{IncidentID: groupID, Severity: sev}, TriggerAutoRegroup) {
+	if e.bgTrigger.maybeTriggerAnalysisAs(triggerEvent{IncidentID: groupID, Severity: sev}, aiops.TriggerAutoRegroup) {
 		log.Info("组员加入：代表自动重查一次", "group", groupID)
 	}
 }

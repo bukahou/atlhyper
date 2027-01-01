@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -16,9 +18,9 @@ const throttleSummary = `{"verdict":"likely","likely":"内存上限不够用","b
 // 同一起事件刚做完后台分析（冷却时间内，例如人刚点过）又自动触发：错误码是自己的（不是调用模型失败），
 // 不调模型、不记「自动调查没有完成」，重启后不算已定（接着定时照常查）
 func TestAutoInvestigation_CooldownNotRecorded(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
-	createBudgetIncident(t, db, "inc-cd")
+	casefiletest.CreateBudgetIncident(t, db, "inc-cd")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	// 只看后台分析这一段：深度分析设成手动（冷却挡下后照常判断要不要带出深度分析，见下一条）
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
@@ -26,11 +28,11 @@ func TestAutoInvestigation_CooldownNotRecorded(t *testing.T) {
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
 	e.recordCall("inc-cd") // 同一起的后台分析刚做完
-	if _, err := e.SummarizeBackground(ctx, "inc-cd", TriggerIncidentCreated); ai.ErrorCode(err) != ai.CodeCooldown {
+	if _, err := e.SummarizeBackground(ctx, "inc-cd", aiops.TriggerIncidentCreated); ai.ErrorCode(err) != ai.CodeCooldown {
 		t.Fatalf("冷却挡下的错误码应是 %s：%v（%s）", ai.CodeCooldown, err, ai.ErrorCode(err))
 	}
 
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 {
 		t.Fatalf("冷却时间内不调模型（调了 %d 次）", svc.callCount.Load())
 	}
@@ -58,8 +60,8 @@ func fillBackgroundSlots(e *Enricher) func() {
 
 // 同时进行的后台分析已满：等空位再查（不是直接放弃）；空出来之后这一次照常做完、存下自动调查的报告
 func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-busy")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-busy")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	// 只看后台分析：深度分析设成手动，不随后自动带出（否则它在自己的协程里跑到测试结束之后）
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
@@ -69,7 +71,7 @@ func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-busy", Severity: "high", Trigger: TriggerIncidentCreated})
+		budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-busy", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 		close(done)
 	}()
 	time.Sleep(100 * time.Millisecond)
@@ -92,9 +94,9 @@ func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
 
 // 等空位等到了时限：错误码是自己的（不是调用模型失败），不调模型、不记没查完，重启后不算已定
 func TestBackgroundBusy_TimeoutNotRecorded(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
-	createBudgetIncident(t, db, "inc-full")
+	casefiletest.CreateBudgetIncident(t, db, "inc-full")
 	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	release := fillBackgroundSlots(e)
@@ -103,14 +105,14 @@ func TestBackgroundBusy_TimeoutNotRecorded(t *testing.T) {
 	waitCtx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()
 	startedAt := time.Now()
-	_, err := e.SummarizeBackground(waitCtx, "inc-full", TriggerIncidentCreated)
+	_, err := e.SummarizeBackground(waitCtx, "inc-full", aiops.TriggerIncidentCreated)
 	if ai.ErrorCode(err) != ai.CodeBackgroundBusy {
 		t.Fatalf("没等到空位的错误码应是 %s：%v（%s）", ai.CodeBackgroundBusy, err, ai.ErrorCode(err))
 	}
 	if svc.callCount.Load() != 0 {
 		t.Errorf("没等到空位不调模型（调了 %d 次）", svc.callCount.Load())
 	}
-	e.recordFailure("inc-full", failureOf("background", TriggerIncidentCreated, "", "", startedAt, err), err)
+	e.recordFailure("inc-full", failureOf("background", aiops.TriggerIncidentCreated, "", "", startedAt, err), err)
 	if n := len(failuresOf(t, db, "inc-full")); n != 0 {
 		t.Errorf("没等到空位的不记没查完（%d 条）", n)
 	}
@@ -130,15 +132,15 @@ func TestAutoInvestigation_CooldownStillLeadsToDeepAnalysis(t *testing.T) {
 		{"严重度不够", "medium", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			db := openResumeDB(t)
-			createBudgetIncident(t, db, "inc-cd2")
+			db := casefiletest.OpenResumeDB(t)
+			casefiletest.CreateBudgetIncident(t, db, "inc-cd2")
 			putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 			putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto"})
 			svc := failingAnalyzeService{mockAIService: newMockAIService(throttleSummary), err: errors.New("桩：深度分析不真的跑")}
 			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
 			e.recordCall("inc-cd2") // 同一起的后台分析刚做完（例如人刚点过）
-			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd2", Severity: c.severity, Trigger: TriggerStateEscalated})
+			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd2", Severity: c.severity, Trigger: aiops.TriggerStateEscalated})
 			if svc.callCount.Load() != 0 {
 				t.Fatalf("冷却时间内不调后台模型（调了 %d 次）", svc.callCount.Load())
 			}

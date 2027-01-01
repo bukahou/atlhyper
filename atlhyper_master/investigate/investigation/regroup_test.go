@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -13,9 +14,9 @@ import (
 // regroupSetup 代表 inc-1 已有一份深度分析的结论；组员 inc-2 随后加入
 func regroupSetup(t *testing.T, analysisMode string) (*database.DB, *Enricher) {
 	t.Helper()
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	at := time.Now().UTC().Add(-20 * time.Minute).Truncate(time.Second)
-	for _, inc := range []*database.AIOpsIncident{crashIncident("inc-1", "cache-0", "", at), crashIncident("inc-2", "cache-1", "", at.Add(8*time.Minute))} {
+	for _, inc := range []*database.AIOpsIncident{casefiletest.CrashIncident("inc-1", "cache-0", "", at), casefiletest.CrashIncident("inc-2", "cache-1", "", at.Add(8*time.Minute))} {
 		if err := db.AIOpsIncident.CreateIncident(context.Background(), inc); err != nil {
 			t.Fatal(err)
 		}
@@ -23,7 +24,7 @@ func regroupSetup(t *testing.T, analysisMode string) (*database.DB, *Enricher) {
 	if err := db.AIOpsIncident.SetCoGroup(context.Background(), "inc-1", []string{"inc-1", "inc-2"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AIReport.Create(context.Background(), &database.AIReport{IncidentID: "inc-1", ClusterID: "cluster-1", Role: "analysis", Trigger: TriggerAutoEscalation,
+	if err := db.AIReport.Create(context.Background(), &database.AIReport{IncidentID: "inc-1", ClusterID: "cluster-1", Role: "analysis", Trigger: aiops.TriggerAutoEscalation,
 		Summary: "s", CreatedAt: at.Add(time.Minute)}); err != nil {
 		t.Fatal(err)
 	}

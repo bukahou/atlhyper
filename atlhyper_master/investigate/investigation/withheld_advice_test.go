@@ -25,7 +25,7 @@ func TestWithheldAdvice_RestoredWhenSameRoundRecurs(t *testing.T) {
 		"还在恢复观察":   {func(*currencyFixture) {}, model.ReportOutdatedRecovered, false},
 		"有更新的结论": {func(f *currencyFixture) {
 			f.recur(soon.Add(5 * time.Minute))
-			f.must(f.db.AIReport.Create(context.Background(), &database.AIReport{IncidentID: f.id, ClusterID: "cluster-1", Role: "analysis", Trigger: TriggerManual, CreatedAt: soon.Add(10 * time.Minute)}))
+			f.must(f.db.AIReport.Create(context.Background(), &database.AIReport{IncidentID: f.id, ClusterID: "cluster-1", Role: "analysis", Trigger: aiops.TriggerManual, CreatedAt: soon.Add(10 * time.Minute)}))
 		}, model.ReportOutdatedRecovered, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -34,7 +34,7 @@ func TestWithheldAdvice_RestoredWhenSameRoundRecurs(t *testing.T) {
 			e := NewEnricher(f.db.AIOpsIncident, f.db.AIReport, svc)
 			e.SetPlanSink(f.plans)
 			e.bgTrigger = budgetTrigger(e, f.db)
-			f.must(e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: f.id, Trigger: TriggerIncidentCreated}))
+			f.must(e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: f.id, Trigger: aiops.TriggerIncidentCreated}))
 			rows, _ := f.db.AIReport.ListByIncident(context.Background(), f.id)
 			if len(rows) != 1 || rows[0].Outdated != model.ReportOutdatedRecovered || len(f.plans.proposed) != 0 {
 				t.Fatalf("前提：查的时候恢复了，标明、不建方案：%+v %v", rows, f.plans.proposed)
@@ -71,7 +71,7 @@ func TestWithheldAdvice_RecurrenceThenIntervalSkip(t *testing.T) {
 	e.bgTrigger.queue = make(chan triggerEvent, 4)
 	putBudget(t, f.db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "off"})
 	putBudget(t, f.db, analysisAuto("medium", "auto"))
-	f.must(e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: f.id, Trigger: TriggerIncidentCreated}))
+	f.must(e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: f.id, Trigger: aiops.TriggerIncidentCreated}))
 
 	f.recur(now.Add(5 * time.Minute))
 	for _, kind := range []aiops.TransitionKind{aiops.TransitionRecurred, aiops.TransitionEscalated} {

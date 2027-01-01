@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -34,7 +35,7 @@ func (f *fakePolicyDescriber) DescribeIncidentPolicy(_ context.Context, clusterI
 
 // 起草复盘：这起事件适用的通知策略放进每次的用户消息，系统提示词不变
 func TestDraftPostmortem_CarriesNotifyPolicy(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	svc := &promptCapturingAIService{mockAIService: newMockAIService(`{}`)}
 	e := NewEnricher(repo, nil, svc)
 	describer := &fakePolicyDescriber{lines: []string{"开立（警告）：不发", "升级为事件：发「触发」"}}
@@ -47,7 +48,7 @@ func TestDraftPostmortem_CarriesNotifyPolicy(t *testing.T) {
 		!strings.Contains(svc.req.UserPrompt, "- 升级为事件：发「触发」") {
 		t.Errorf("用户消息里应有这起事件的通知策略：\n%s", svc.req.UserPrompt)
 	}
-	if describer.cluster != makeTestIncident().ClusterID || describer.severity != makeTestIncident().Severity {
+	if describer.cluster != casefiletest.MakeTestIncident().ClusterID || describer.severity != casefiletest.MakeTestIncident().Severity {
 		t.Errorf("应按这起事件的集群与严重度取策略：%+v", describer)
 	}
 	system := svc.req.SystemPrompt

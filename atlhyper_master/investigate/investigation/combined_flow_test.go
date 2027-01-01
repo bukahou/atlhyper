@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -28,7 +29,7 @@ func (s *scriptedRuns) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(reporttest.GoodReport)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, casefiletest.AllowAll, []byte(reporttest.GoodReport)); err != nil {
 		return nil, err
 	}
 	if s.after != nil {
@@ -43,7 +44,7 @@ func (s *scriptedRuns) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai
 func TestFlow_RecoveredConclusionQueuedAndReused(t *testing.T) {
 	ctx := context.Background()
 	f := newCurrencyFixture(t)
-	createBudgetIncident(t, f.db, "inc-busy")
+	casefiletest.CreateBudgetIncident(t, f.db, "inc-busy")
 	putBudget(t, f.db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "off"})
 	putBudget(t, f.db, analysisAuto("medium", "auto"))
 	began := time.Now().UTC()

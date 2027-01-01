@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -35,7 +35,7 @@ func failuresOf(t *testing.T, db *database.DB, id string) []aiops.InvestigationF
 
 // 自动调查（后台分析）调模型失败：时间线记一条（自动、错误码、开始时刻）；主控重启后不再自动重试它
 func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
 	at := time.Now().UTC().Add(-60 * time.Second).Truncate(time.Second)
 	inc := &database.AIOpsIncident{ID: "inc-x", ClusterID: "cluster-1", State: "warning", Severity: "high", Subject: "shop/deployment/web",
@@ -47,7 +47,7 @@ func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T
 	svc := newMockAIServiceErr(fmt.Errorf("调模型: %w", context.DeadlineExceeded))
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
-	bt.processSync(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.processSync(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 {
 		t.Fatalf("应调一次模型（%d 次）", svc.callCount.Load())
 	}
@@ -55,7 +55,7 @@ func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T
 	if len(rows) != 1 {
 		t.Fatalf("应记一条 investigation_failed：%+v", rows)
 	}
-	if d := rows[0]; !d.Auto || d.RequestedBy != "" || d.ErrorCode != ai.CodeTimeout || d.Trigger != TriggerIncidentCreated ||
+	if d := rows[0]; !d.Auto || d.RequestedBy != "" || d.ErrorCode != ai.CodeTimeout || d.Trigger != aiops.TriggerIncidentCreated ||
 		d.Role != aiops.InvestigationRoleBackground || d.StartedAt.IsZero() {
 		t.Fatalf("那一条：%+v", d)
 	}
@@ -72,7 +72,7 @@ func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T
 
 // AI 没配（后台分析的角色没分配提供商）是配置状态，不记；重启后照上一批的规则再定一次（不花钱）
 func TestAutoInvestigation_UnconfiguredNotRecorded(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
 	at := time.Now().UTC().Add(-60 * time.Second).Truncate(time.Second)
 	if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: "inc-y", ClusterID: "cluster-1", State: "warning", Severity: "high",
@@ -80,7 +80,7 @@ func TestAutoInvestigation_UnconfiguredNotRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIServiceErr(ai.ErrRoleNotAssigned))
-	(&backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}).processSync(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: TriggerIncidentCreated})
+	(&backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}).processSync(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := len(failuresOf(t, db, "inc-y")); n != 0 {
 		t.Fatalf("AI 没配不记（%d 条）", n)
 	}
@@ -103,7 +103,7 @@ func (f failingAnalyzeService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai
 
 // 自动带出的深度分析没查完：同样记一条（自动、深度分析）；人点的不算自动调查已定
 func TestAutoDeepAnalysisFailure_Recorded(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
 	at := time.Now().UTC().Add(-60 * time.Second).Truncate(time.Second)
 	if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: "inc-z", ClusterID: "cluster-1", State: "incident", Severity: "high",
@@ -112,8 +112,8 @@ func TestAutoDeepAnalysisFailure_Recorded(t *testing.T) {
 	}
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, failingAnalyzeService{mockAIService: newMockAIService(`{}`), err: fmt.Errorf("x: %w", ai.ErrBudgetExhausted)})
 	for _, req := range []AnalysisRequest{
-		{IncidentID: "inc-z", Trigger: TriggerManual, RequestedBy: "bob", Note: "看一下"},
-		{IncidentID: "inc-z", Trigger: TriggerAutoEscalation},
+		{IncidentID: "inc-z", Trigger: aiops.TriggerManual, RequestedBy: "bob", Note: "看一下"},
+		{IncidentID: "inc-z", Trigger: aiops.TriggerAutoEscalation},
 	} {
 		if !e.TriggerAnalysis(req) {
 			t.Fatal("应启动")
@@ -123,13 +123,13 @@ func TestAutoDeepAnalysisFailure_Recorded(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := req.Trigger != TriggerManual; decided != want {
+		if want := req.Trigger != aiops.TriggerManual; decided != want {
 			t.Errorf("%s 失败后自动调查算不算已定：%v，应为 %v", req.Trigger, decided, want)
 		}
 	}
 	rows := failuresOf(t, db, "inc-z")
 	if len(rows) != 2 || rows[0].Auto || rows[0].RequestedBy != "bob" || rows[0].Note != "看一下" ||
-		!rows[1].Auto || rows[1].Trigger != TriggerAutoEscalation || rows[1].Role != aiops.InvestigationRoleAnalysis || rows[1].ErrorCode != ai.CodeBudgetExhausted {
+		!rows[1].Auto || rows[1].Trigger != aiops.TriggerAutoEscalation || rows[1].Role != aiops.InvestigationRoleAnalysis || rows[1].ErrorCode != ai.CodeBudgetExhausted {
 		t.Fatalf("各记一条：%+v", rows)
 	}
 }
@@ -145,26 +145,5 @@ func waitAnalysisDone(t *testing.T, e *Enricher, id string) {
 			t.Fatal("深度分析没在 5 秒内结束")
 		}
 		time.Sleep(10 * time.Millisecond)
-	}
-}
-
-// 给模型的时间线：调查没有完成写成话（谁点的、原因的说法、补充说明），不给错误码与 JSON
-func TestTimelineText_InvestigationFailed(t *testing.T) {
-	manual := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationFailed,
-		Detail: `{"role":"analysis","trigger":"manual","auto":false,"errorCode":"ai_budget_exhausted","startedAt":"2026-12-08T09:00:00Z","requestedBy":"bob","note":"看一下 DNS"}`})
-	for _, want := range []string{"bob", "调查没有完成", "预算", "看一下 DNS"} {
-		if !strings.Contains(manual, want) {
-			t.Errorf("人点的缺「%s」：%s", want, manual)
-		}
-	}
-	auto := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationFailed,
-		Detail: `{"role":"background","trigger":"incident_created","auto":true,"errorCode":"ai_timeout","startedAt":"2026-12-08T09:00:00Z"}`})
-	if !strings.Contains(auto, "自动调查没有完成") || !strings.Contains(auto, "超时") {
-		t.Errorf("自动的：%s", auto)
-	}
-	for _, text := range []string{manual, auto} {
-		if strings.Contains(text, "ai_") || strings.Contains(text, "{") {
-			t.Errorf("不给错误码与 JSON：%s", text)
-		}
 	}
 }

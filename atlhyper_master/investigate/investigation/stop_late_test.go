@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -23,7 +25,7 @@ type lateAIService struct {
 func (s *lateAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
 	close(s.entered)
 	<-s.release
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(reporttest.GoodReport)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, casefiletest.AllowAll, []byte(reporttest.GoodReport)); err != nil {
 		return nil, err
 	}
 	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
@@ -90,7 +92,7 @@ func (s *countingPlans) count() int {
 
 // stopTimelineRepo 数写进时间线的条数（并发安全）
 type stopTimelineRepo struct {
-	mockIncidentRepo
+	casefiletest.MockIncidentRepo
 	added atomic.Int64
 }
 
@@ -101,11 +103,11 @@ func (r *stopTimelineRepo) AddTimeline(context.Context, *database.AIOpsIncidentT
 
 // 停止之后不再接深度分析（人点的与自动带出的同一个入口）
 func TestEnricher_StopRejectsNewAnalysis(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	reports := &safeReportRepo{}
 	e := NewEnricher(repo, reports, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: reporttest.GoodReport})
 	e.Stop()
-	if e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}) {
+	if e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}) {
 		t.Fatal("停止后不应再开始深度分析")
 	}
 	if n := reports.count(); n != 0 {
@@ -115,14 +117,14 @@ func TestEnricher_StopRejectsNewAnalysis(t *testing.T) {
 
 // 停止时模型还没回（不理会取消）：之后迟到的结果不存报告、不交建议
 func TestEnricher_LateAnalysisAfterStopWritesNothing(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	reports := &safeReportRepo{}
 	plans := &countingPlans{}
 	svc := &lateAIService{mockAIService: newMockAIService(`{}`), entered: make(chan struct{}), release: make(chan struct{})}
 	e := NewEnricher(repo, reports, svc)
 	e.SetPlanSink(plans)
 	e.stopWait = 20 * time.Millisecond
-	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerAutoEscalation}) {
+	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerAutoEscalation}) {
 		t.Fatal("没开始")
 	}
 	<-svc.entered
@@ -136,13 +138,13 @@ func TestEnricher_LateAnalysisAfterStopWritesNothing(t *testing.T) {
 
 // 对照：没停止时同一个模型交上来的报告照常存、建议照常交
 func TestEnricher_AnalysisWithoutStopSaves(t *testing.T) {
-	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	reports := &safeReportRepo{}
 	plans := &countingPlans{}
 	svc := &lateAIService{mockAIService: newMockAIService(`{}`), entered: make(chan struct{}), release: make(chan struct{})}
 	e := NewEnricher(repo, reports, svc)
 	e.SetPlanSink(plans)
-	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerAutoEscalation}) {
+	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerAutoEscalation}) {
 		t.Fatal("没开始")
 	}
 	<-svc.entered
@@ -155,10 +157,10 @@ func TestEnricher_AnalysisWithoutStopSaves(t *testing.T) {
 
 // 停止取消进行中的深度分析（合作的模型随之返回）：Stop 返回时它已结束，不记「没有完成」（重启后按没做的再定）
 func TestEnricher_StopCancelsAnalysisWithoutFailureRecord(t *testing.T) {
-	repo := &stopTimelineRepo{mockIncidentRepo: mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}}
+	repo := &stopTimelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
 	svc := &cancelAIService{mockAIService: newMockAIService(`{}`), entered: make(chan struct{})}
 	e := NewEnricher(repo, &safeReportRepo{}, svc)
-	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}) {
+	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}) {
 		t.Fatal("没开始")
 	}
 	<-svc.entered
@@ -189,13 +191,13 @@ func (s *blockingSummaryAI) Complete(ctx context.Context, req *ai.CompleteReques
 
 // 一个摘要正在调模型、其余排满队列时停止：Stop 返回时排着与进行中的都已结束（没开始的不再调模型），不记「没有完成」
 func TestEnricher_StopSettlesQueuedSummaries(t *testing.T) {
-	repo := &stopTimelineRepo{mockIncidentRepo: mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}}
+	repo := &stopTimelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
 	svc := &blockingSummaryAI{mockAIService: newMockAIService(throttleSummary), entered: make(chan struct{})}
 	e := NewEnricher(repo, &safeReportRepo{}, svc)
 	e.EnableBackgroundTrigger(nil, time.UTC)
 	bt := e.bgTrigger
 	for i := 0; i <= summaryQueueSize; i++ {
-		evt := triggerEvent{IncidentID: "inc-test-001", Severity: "high", Trigger: TriggerIncidentCreated}
+		evt := triggerEvent{IncidentID: "inc-test-001", Severity: "high", Trigger: aiops.TriggerIncidentCreated}
 		if i == 0 {
 			if _, queued := bt.enqueueSummary(evt); !queued {
 				t.Fatal("第一个摘要没排上")

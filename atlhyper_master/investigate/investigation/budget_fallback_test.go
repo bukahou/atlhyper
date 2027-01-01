@@ -9,7 +9,9 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/budget"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/llm"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -88,15 +90,15 @@ func routedAI(t *testing.T, db *database.DB) (ai.AIService, routedProviders) {
 
 // 主额度用完、配了备用提供商：自动调查照常（后台分析与随后的深度分析都用各自的备用），不记额度用完
 func TestAutoInvestigation_UsesFallbackWhenPrimaryBudgetExhausted(t *testing.T) {
-	db := openResumeDB(t)
-	createBudgetIncident(t, db, "inc-fb")
+	db := casefiletest.OpenResumeDB(t)
+	casefiletest.CreateBudgetIncident(t, db, "inc-fb")
 	svc, ids := routedAI(t, db)
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium", FallbackProviderID: &ids.bgFallback})
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", MonthlyOutputTokenLimit: 1000, MonthlyOutputTokensUsed: 1200, AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto",
 		FallbackProviderID: &ids.anFallback})
 
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
-	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-fb", Severity: "high", Trigger: TriggerIncidentCreated})
+	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-fb", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 
 	if n := len(budgetSkipsOf(t, db, "inc-fb")); n != 0 {
 		t.Errorf("备用可用时不记额度用完（%d 条）", n)
@@ -111,7 +113,7 @@ func TestAutoInvestigation_UsesFallbackWhenPrimaryBudgetExhausted(t *testing.T) 
 			bg = r
 		}
 	}
-	if bg == nil || bg.ProviderName != "备用-后台" || bg.Trigger != TriggerIncidentCreated {
+	if bg == nil || bg.ProviderName != "备用-后台" || bg.Trigger != aiops.TriggerIncidentCreated {
 		t.Fatalf("后台分析应照常做、用备用提供商：%+v", bg)
 	}
 	job, ok := e.AnalysisStatus("inc-fb")
@@ -130,7 +132,7 @@ func TestAutoInvestigation_UsesFallbackWhenPrimaryBudgetExhausted(t *testing.T) 
 // 主额度用完、备用不可用（没配，或配的已删除）：自动调查不调模型、记一条额度用完（写的是主额度那一项）；
 // 人点的（同一个后台分析）走同一处判断，得到同一个「额度用完」
 func TestAutoInvestigation_BudgetSkipWhenNoUsableFallback(t *testing.T) {
-	db := openResumeDB(t)
+	db := casefiletest.OpenResumeDB(t)
 	svc, ids := routedAI(t, db)
 	if err := db.AIProvider.Delete(context.Background(), ids.bgFallback); err != nil {
 		t.Fatal(err)
@@ -139,11 +141,11 @@ func TestAutoInvestigation_BudgetSkipWhenNoUsableFallback(t *testing.T) {
 		id       string
 		fallback *int64
 	}{{"inc-nofb", nil}, {"inc-gone", &ids.bgFallback}} {
-		createBudgetIncident(t, db, c.id)
+		casefiletest.CreateBudgetIncident(t, db, c.id)
 		putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium", FallbackProviderID: c.fallback})
 		putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析
 		e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
-		budgetTrigger(e, db).processSync(triggerEvent{IncidentID: c.id, Severity: "high", Trigger: TriggerIncidentCreated})
+		budgetTrigger(e, db).processSync(triggerEvent{IncidentID: c.id, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 		if n := routeCallsTotal(); n != 0 {
 			t.Fatalf("%s：不调模型（调了 %d 次）", c.id, n)
 		}
