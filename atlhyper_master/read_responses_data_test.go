@@ -40,7 +40,7 @@ var readSamples = map[string]any{
 	"IncidentPostmortem.Status": "draft", "IncidentPostmortem.TimesJSON": "", "IncidentPostmortem.ItemsJSON": `[{"text":"加一条磁盘告警","ownerUserId":1}]`,
 	"IncidentPostmortem.SectionsJSON": `{"summary":"发生了什么","impact":"影响","rootCause":"根因","recovery":"怎么恢复的","improvements":["可以更好的"]}`,
 	"ServiceColor.Color":              3, "HourStats.Scheme": 1,
-	"MaintenanceWindow.Kind": "once", "NotifyReceiver.Type": "slack", "Profile.TreeGz": gzipped(`{"name":"root","total":10,"self":0,"children":[{"name":"main.handle","total":10,"self":10}]}`), "DayStatsRow.Payload": []byte("{}"),
+	"MaintenanceWindow.Kind": "once", "NotifyReceiver.Type": "slack", "NotifyReceiver.Config": `{"webhookUrl":"https://example.com/page"}`, "Profile.TreeGz": gzipped(`{"name":"root","total":10,"self":0,"children":[{"name":"main.handle","total":10,"self":10}]}`), "DayStatsRow.Payload": []byte("{}"),
 }
 
 // sampleJSON 存成一列 JSON 的那种记录，填满
