@@ -8,7 +8,6 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/schema"
 )
 
@@ -29,7 +28,7 @@ func UpgradeFrom(t testing.TB, db *database.DB, version int64, asOld func(conn *
 	if err := db.Conn.Close(); err != nil {
 		t.Fatal(err)
 	}
-	upgraded, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path}, sqlite.NewDialect())
+	upgraded, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path})
 	if err != nil {
 		t.Fatalf("从第 %d 版升级：%v", version, err)
 	}

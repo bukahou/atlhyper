@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
+	"github.com/bukahou/akasha/pkg/idp/localaccount/sqlstore"
 
 	"AtlHyper/atlhyper_master/auth/accountmail"
 	"AtlHyper/atlhyper_master/auth/membership"
@@ -73,7 +74,9 @@ type Mail interface {
 // Config 装配本地账号要的
 type Config struct {
 	// DB 放身份内核自己的表（迁移 00110）
-	DB       *sql.DB
+	DB *sql.DB
+	// Dialect 那几张表用哪种写法，要与 DB 是同一种数据库（database.Engine.KernelDialects）
+	Dialect  sqlstore.Dialect
 	Users    database.LocalAccountRepository
 	Sessions Sessions
 	// Roster 成员名单：谁能凭寄到邮箱的码设口令；设了第一个口令就算注册过

@@ -1,4 +1,4 @@
-package database
+package sqlite
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // 用真实的 SQLite 造一次锁冲突，确认驱动返回的错误确实被识别为「暂时性」。
@@ -46,10 +48,10 @@ func TestIsTransientWriteError_RealBusyError(t *testing.T) {
 	if busyErr == nil {
 		t.Fatal("期望写入因锁冲突失败")
 	}
-	if !IsTransientWriteError(busyErr) {
+	if !database.IsTransientWriteError(busyErr) {
 		t.Errorf("锁冲突应识别为暂时性错误，实际错误: %v", busyErr)
 	}
-	if !IsTransientWriteError(fmt.Errorf("写事件: %w", busyErr)) {
+	if !database.IsTransientWriteError(fmt.Errorf("写事件: %w", busyErr)) {
 		t.Errorf("包装过的锁冲突同样是暂时性的: %v", busyErr)
 	}
 
@@ -66,7 +68,7 @@ func TestIsTransientWriteError_RealBusyError(t *testing.T) {
 	if deadlineErr == nil {
 		t.Fatal("期望写入因超时失败")
 	}
-	if !IsTransientWriteError(deadlineErr) {
+	if !database.IsTransientWriteError(deadlineErr) {
 		t.Errorf("等锁超时应识别为暂时性错误，实际错误: %v", deadlineErr)
 	}
 }
@@ -88,7 +90,7 @@ func TestIsTransientWriteError_RealConstraintError(t *testing.T) {
 	if dupErr == nil {
 		t.Fatal("期望主键冲突")
 	}
-	if IsTransientWriteError(dupErr) {
+	if database.IsTransientWriteError(dupErr) {
 		t.Errorf("约束冲突不是暂时性的: %v", dupErr)
 	}
 }
@@ -109,7 +111,7 @@ func TestIsTransientWriteError_OtherErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := IsTransientWriteError(tt.err); got != tt.want {
+			if got := database.IsTransientWriteError(tt.err); got != tt.want {
 				t.Errorf("IsTransientWriteError(%v) = %v, want %v", tt.err, got, tt.want)
 			}
 		})

@@ -22,8 +22,8 @@ import (
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
+	_ "AtlHyper/atlhyper_master/store/database/engines" // 登记认得的那几种数据库
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/common/logger"
 )
 
@@ -75,14 +75,14 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "用法：%s <账号、邮箱或编号> [%s]（说明见 --help）\n", ResetPassword, switchFlag)
 		return exitUsage
 	}
-	cfg, err := config.LoadAccountRecovery()
+	cfg, engine, err := loadConfig()
 	if err != nil {
 		fmt.Fprintf(stderr, "配置无效：%v\n要在主控的容器里跑，用主控自己的那几个环境变量\n", err)
 		return exitUsage
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
-	done, err := issue(ctx, cfg, req, stderr)
+	done, err := issue(ctx, cfg, engine, req, stderr)
 	var refused refusal
 	switch {
 	case errors.As(err, &refused):
@@ -100,6 +100,19 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
+// loadConfig 主控自己的那几个环境变量，与它用的那种数据库（MASTER_DB_TYPE，没配时与主控同一个默认值）
+func loadConfig() (config.AccountRecovery, database.Engine, error) {
+	cfg, err := config.LoadAccountRecovery()
+	if err != nil {
+		return cfg, nil, err
+	}
+	engine, err := database.EngineFor(cfg.Database.Type)
+	if err != nil {
+		return cfg, nil, fmt.Errorf("MASTER_DB_TYPE: %w", err)
+	}
+	return cfg, engine, nil
+}
+
 // issued 给出去的链接；was 动手之前他是什么样
 type issued struct {
 	code *localaccounts.SetupCode
@@ -108,8 +121,8 @@ type issued struct {
 	hadPassword bool
 }
 
-func issue(ctx context.Context, cfg config.AccountRecovery, req request, stderr io.Writer) (*issued, error) {
-	db, err := openMasterDatabase(cfg.Database)
+func issue(ctx context.Context, cfg config.AccountRecovery, engine database.Engine, req request, stderr io.Writer) (*issued, error) {
+	db, err := openMasterDatabase(cfg.Database, engine)
 	if err != nil {
 		return nil, err
 	}
@@ -156,12 +169,12 @@ func issue(ctx context.Context, cfg config.AccountRecovery, req request, stderr 
 // newAccounts 同主控的装配；不寄信
 func newAccounts(cfg config.AccountRecovery, db *database.DB) (*localaccounts.LocalAccounts, error) {
 	// 只用来断开：不管主控打没打开 MCP 入口都一样断，所以不用读它的那几项配置
-	programs, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Users: db.User, Waiting: db.MCPRequests, RootKey: cfg.Encryption.Key})
+	programs, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Dialect: db.Engine.KernelDialects().ProgramAccess, Users: db.User, Waiting: db.MCPRequests, RootKey: cfg.Encryption.Key})
 	if err != nil {
 		return nil, err
 	}
 	return localaccounts.NewLocalAccounts(localaccounts.Config{
-		DB: db.Conn, Users: db.LocalAccount, Sessions: session.NewSessionManager(session.Config{}, db.AuthSessions),
+		DB: db.Conn, Dialect: db.Engine.KernelDialects().LocalAccounts, Users: db.LocalAccount, Sessions: session.NewSessionManager(session.Config{}, db.AuthSessions),
 		Roster:  membership.NewMembership(db.Members),
 		RootKey: cfg.Encryption.Key, PreviousRootKeys: cfg.Encryption.PreviousKeys, PublicURL: cfg.PublicURL,
 		CredentialsReplaced: programs.DisconnectAll,
@@ -207,27 +220,27 @@ func switchToPassword(ctx context.Context, db *database.DB, req request, user *d
 }
 
 // openMasterDatabase 主控的库：要已经在、表结构就是这一版的。⛔ 不建库、不升级 —— 那是主控启动时做的事
-func openMasterDatabase(cfg config.DatabaseConfig) (*database.DB, error) {
+func openMasterDatabase(cfg config.DatabaseConfig, engine database.Engine) (*database.DB, error) {
 	path, _ := config.ResolveDBPath(cfg.Path)
-	if _, err := os.Stat(path); err != nil {
+	if _, err := os.Stat(path); err != nil && engine.KeptInLocalFile() {
 		return nil, refusal(fmt.Sprintf("%s 没有主控的库（由 MASTER_DB_PATH 决定）", path))
 	}
-	conn, err := database.OpenSQLiteFile(path)
+	conn, err := engine.Open(database.Config{Type: cfg.Type, Path: path})
 	if err != nil {
 		return nil, err
 	}
-	dialect := sqlite.NewDialect()
+	dialect := engine.Dialect()
 	version, err := dialect.SchemaVersion(conn)
 	if err != nil {
 		conn.Close()
 		return nil, err
 	}
-	want, err := sqlite.CodeSchemaVersion()
+	want, err := engine.CodeSchemaVersion()
 	if err != nil || version != want {
 		conn.Close()
 		return nil, errors.Join(err, refusal(fmt.Sprintf("库的表结构是第 %d 版，这个程序认得的是第 %d 版：用正在跑的那个主控自己的程序（在它的容器里跑）", version, want)))
 	}
-	db := &database.DB{Conn: conn, SchemaVersion: version}
+	db := &database.DB{Conn: conn, Engine: engine, SchemaVersion: version}
 	repo.Init(db, dialect)
 	return db, nil
 }

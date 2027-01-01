@@ -53,7 +53,7 @@ func NewLocalAccounts(ctx context.Context, cfg *config.AppConfig, db *database.D
 
 func localAccountsConfig(cfg *config.AppConfig, db *database.DB, sessions localaccounts.Sessions, programs *programaccess.ProgramAccess, mail *accountmail.Mailer) localaccounts.Config {
 	return localaccounts.Config{
-		DB: db.Conn, Users: db.LocalAccount, Sessions: sessions, Roster: membership.NewMembership(db.Members), Mail: mail,
+		DB: db.Conn, Dialect: db.Engine.KernelDialects().LocalAccounts, Users: db.LocalAccount, Sessions: sessions, Roster: membership.NewMembership(db.Members), Mail: mail,
 		RootKey: cfg.Encryption.Key, PreviousRootKeys: cfg.Encryption.PreviousKeys,
 		SourceKnown: cfg.Server.ClientIPHeader != "", PublicURL: cfg.Server.PublicURL,
 		CredentialsReplaced: programs.DisconnectAll,

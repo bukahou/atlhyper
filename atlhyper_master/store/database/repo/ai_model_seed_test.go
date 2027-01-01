@@ -5,12 +5,12 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
+	_ "AtlHyper/atlhyper_master/store/database/sqlite" // 登记 SQLite
 )
 
 func openAt(t *testing.T, path string) *database.DB {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path}, sqlite.NewDialect())
+	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: path})
 	if err != nil {
 		t.Fatal(err)
 	}

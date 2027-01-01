@@ -44,7 +44,7 @@ func NewLocalAccounts(cfg Config) (*LocalAccounts, error) {
 	if now == nil {
 		now = time.Now
 	}
-	store, err := sqlstore.NewStore(cfg.DB, sqlstore.SQLite, sqlstore.WithClock(now))
+	store, err := sqlstore.NewStore(cfg.DB, cfg.Dialect, sqlstore.WithClock(now))
 	if err != nil {
 		return nil, fmt.Errorf("装配本地账号的存储: %w", err)
 	}
@@ -125,7 +125,7 @@ func deriveKeys(root string, previous []string) (localaccount.KeyRing, error) {
 
 // CheckSchema 核对库里记着的身份内核的表结构版本够不够（升了内核而没加迁移就不够）；不够就不该启动，否则要到有人登录时才报错
 func (a *LocalAccounts) CheckSchema(ctx context.Context) error {
-	if err := sqlstore.CheckSchema(ctx, a.cfg.DB, sqlstore.SQLite); err != nil {
+	if err := sqlstore.CheckSchema(ctx, a.cfg.DB, a.cfg.Dialect); err != nil {
 		return fmt.Errorf("本地账号的表结构版本不够: %w", err)
 	}
 	return nil

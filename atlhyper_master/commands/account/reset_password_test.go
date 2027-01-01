@@ -119,7 +119,7 @@ func TestResetPassword_CutsConnectedPrograms(t *testing.T) {
 	id := localaccountstest.Member(t, db, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
 	other := localaccountstest.Member(t, db, accounts, "carol", "correct horse battery", 1)
 	const program, endpoint = "https://claude.ai/oauth/example", "https://atlhyper.example.com/mcp"
-	running, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Users: db.User, Waiting: db.MCPRequests, RootKey: localaccountstest.RootKey, Enabled: true, PublicURL: "https://atlhyper.example.com"})
+	running, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Dialect: db.Engine.KernelDialects().ProgramAccess, Users: db.User, Waiting: db.MCPRequests, RootKey: localaccountstest.RootKey, Enabled: true, PublicURL: "https://atlhyper.example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,5 +335,31 @@ func TestResetPassword_ByEmail(t *testing.T) {
 	}
 	if _, stdout, _ := run("new@example.com"); strings.Contains(stdout, "旧密码") {
 		t.Errorf("他还没设过密码：%s", stdout)
+	}
+}
+
+// 库是哪一种与主控看同一个 MASTER_DB_TYPE：没登记的按配置不对退出、指出变量名，不给链接；没配时照默认的
+func TestResetPassword_DatabaseType(t *testing.T) {
+	db, _, accounts := runningMaster(t)
+	localaccountstest.Member(t, db, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
+	t.Setenv("MASTER_DB_TYPE", "mysql")
+	exit, stdout, stderr := run("ops")
+	if exit != exitUsage || stdout != "" || !strings.Contains(stderr, "MASTER_DB_TYPE: unsupported database type: mysql") {
+		t.Errorf("退出码 %d\n%s\n%s", exit, stdout, stderr)
+	}
+	if _, err := accounts.SignIn(context.Background(), "ops", "the-forgotten-password", localaccounts.Client{}); err != nil {
+		t.Errorf("什么都没做，原来的密码应照旧：%v", err)
+	}
+	for _, kind := range []string{"", "sqlite"} {
+		t.Setenv("MASTER_DB_TYPE", kind)
+		if exit, _, stderr := run("ops"); exit != exitOK {
+			t.Errorf("%q：退出码 %d\n%s", kind, exit, stderr)
+		}
+	}
+	if err := os.Unsetenv("MASTER_DB_TYPE"); err != nil { // t.Setenv 在测试结束时放回原来的值
+		t.Fatal(err)
+	}
+	if exit, _, stderr := run("ops"); exit != exitOK {
+		t.Errorf("没配：退出码 %d\n%s", exit, stderr)
 	}
 }

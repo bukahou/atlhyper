@@ -23,7 +23,7 @@ func markAppliedVersion(t *testing.T, path string, version int64) {
 }
 
 func openMasterDB(path string) (*database.DB, error) {
-	return database.NewDatabase(database.Config{Type: "sqlite", Path: path}, NewDialect())
+	return database.NewDatabase(database.Config{Type: "sqlite", Path: path})
 }
 
 // 库被更新的版本升级过（版本表里有这版代码不认得的迁移）、又换回这版镜像：启动失败，不照常起来按旧规则写新表

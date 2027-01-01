@@ -11,14 +11,13 @@ import (
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/backup"
 	"AtlHyper/atlhyper_master/store/database"
+	_ "AtlHyper/atlhyper_master/store/database/engines" // 登记认得的那几种数据库
 	"AtlHyper/atlhyper_master/store/database/repo"
-	"AtlHyper/atlhyper_master/store/database/sqlite"
 )
 
 // OpenMainDatabase 打开主库（迁移、种子）、设置凭据加密密钥、把旧密钥加密的凭据改用当前密钥重新加密、首次启动时登记集群。
 // 返回实际打开的库路径（复发日志库放在它旁边）；失败时已打开的连接会关掉
 func OpenMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
-	dialect := sqlite.NewDialect()
 	first, err := firstClusterFrom(cfg.Bootstrap) // 写得不对时在建库之前就失败
 	if err != nil {
 		return nil, "", err
@@ -27,7 +26,11 @@ func OpenMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	if err := checkSignInConfig(cfg); err != nil {
+	engine, err := database.EngineFor(cfg.Database.Type)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to init database: %w", err)
+	}
+	if err := checkSignInConfig(cfg, engine); err != nil {
 		return nil, "", err
 	}
 	dbPath := resolveDBPath(cfg.Database.Path)
@@ -37,16 +40,16 @@ func OpenMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	db, err := database.NewDatabase(database.Config{
 		Type:          cfg.Database.Type,
 		Path:          dbPath,
-		BeforeMigrate: func() error { return backUpBeforeUpgrade(dbPath) },
-	}, dialect)
+		BeforeMigrate: func() error { return backUpBeforeUpgrade(engine, dbPath) },
+	})
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to init database: %w", err)
 	}
-	if err := prepareStoredSecrets(cfg, db, dialect, options); err != nil {
+	if err := prepareStoredSecrets(cfg, db, engine.Dialect(), options); err != nil {
 		db.Conn.Close()
 		return nil, "", err
 	}
-	if err := registerFirstCluster(context.Background(), db, dialect, first); err != nil {
+	if err := registerFirstCluster(context.Background(), db, engine.Dialect(), first); err != nil {
 		db.Conn.Close()
 		return nil, "", err
 	}
@@ -60,8 +63,12 @@ func OpenMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 // keepBeforeUpgrade 自动留备份的做法（测试里换掉）
 var keepBeforeUpgrade = backup.KeepBeforeUpgrade
 
-// backUpBeforeUpgrade 已有的库要升级表结构时先自动留一份备份；没留成就不升级（启动失败），错误里写明原因与怎么办
-func backUpBeforeUpgrade(dbPath string) error {
+// backUpBeforeUpgrade 已有的库要升级表结构时先自动留一份备份；没留成就不升级（启动失败），错误里写明原因与怎么办。
+// 不由本程序备份的数据库没有这一步
+func backUpBeforeUpgrade(engine database.Engine, dbPath string) error {
+	if !engine.KeptInLocalFile() {
+		return nil
+	}
 	program, err := backup.CurrentProgram()
 	if err != nil {
 		return err

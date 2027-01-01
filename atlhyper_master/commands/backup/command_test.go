@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master/store/backup"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 )
 
@@ -82,7 +83,7 @@ func TestRun_BackupVerifyRestore(t *testing.T) {
 // 备份里有没做完的方案（已批准、还没结束的）：还原后说清有几份、主控起来后会怎么处理；没有时不提
 func TestRun_RestoreTellsUnfinishedPlans(t *testing.T) {
 	databasePath := useDatabase(t)
-	db, err := database.OpenSQLiteFile(databasePath)
+	db, err := sqliteconn.OpenFile(databasePath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,11 +182,29 @@ func TestRun_Usage(t *testing.T) {
 	}
 }
 
+// elsewhere 不由本程序备份的数据库；其余照 SQLite
+type elsewhere struct{ database.Engine }
+
+func (elsewhere) KeptInLocalFile() bool { return false }
+
+func init() {
+	engine, err := database.EngineFor("sqlite")
+	if err != nil {
+		panic(err)
+	}
+	database.RegisterEngine("elsewhere", elsewhere{engine})
+}
+
 // 数据库配置写错时按参数不对退出，并指出变量名
 func TestRun_BadConfig(t *testing.T) {
 	useDatabase(t)
 	t.Setenv("MASTER_DB_TYPE", "postgres")
 	if exit, _, stderr := run("backup", filepath.Join(t.TempDir(), "b1")); exit != exitUsage || !strings.Contains(stderr, "MASTER_DB_TYPE") {
+		t.Errorf("退出码 %d，%s", exit, stderr)
+	}
+	// 认得、但不由本程序备份的数据库：一样拒绝
+	t.Setenv("MASTER_DB_TYPE", "elsewhere")
+	if exit, _, stderr := run("backup", filepath.Join(t.TempDir(), "b2")); exit != exitUsage || !strings.Contains(stderr, "MASTER_DB_TYPE 是 elsewhere，备份与还原只支持 sqlite") {
 		t.Errorf("退出码 %d，%s", exit, stderr)
 	}
 	t.Setenv("MASTER_DB_TYPE", "")

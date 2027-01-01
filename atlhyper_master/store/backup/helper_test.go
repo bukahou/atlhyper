@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/store/database/sqlite/sqliteconn"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitefile"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master/store/recurjournal"
@@ -47,7 +48,7 @@ func playRole(role, databasePath, dir string, number int) int {
 	}
 	switch role {
 	case "hold": // 像主控那样开着库，直到标准输入关掉
-		db, err := database.OpenSQLiteFile(databasePath)
+		db, err := sqliteconn.OpenFile(databasePath)
 		if err != nil {
 			return reportHelper(err)
 		}
@@ -181,7 +182,7 @@ func writeMarker(t testing.TB, databasePath, marker string) {
 
 func openDatabase(t testing.TB, path string) *sql.DB {
 	t.Helper()
-	db, err := database.OpenSQLiteFile(path)
+	db, err := sqliteconn.OpenFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

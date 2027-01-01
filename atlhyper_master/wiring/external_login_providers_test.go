@@ -323,7 +323,7 @@ func TestExternalLogin_NamesTheProviderWrittenWrong(t *testing.T) {
 		config.OIDCProvider{Name: "google", Issuer: "https://accounts.google.com", ClientID: "a", ClientSecret: "b"},
 		config.OIDCProvider{Name: "corp", Issuer: "http://id.example.com", ClientID: "a", ClientSecret: "b"},
 	)(cfg)
-	if err := checkSignInConfig(cfg); err == nil || !strings.Contains(err.Error(), "corp") || !strings.Contains(err.Error(), "MASTER_OIDC_") {
+	if err := checkSignInConfig(cfg, sqliteEngine(t)); err == nil || !strings.Contains(err.Error(), "corp") || !strings.Contains(err.Error(), "MASTER_OIDC_") {
 		t.Errorf("%v", err)
 	}
 }

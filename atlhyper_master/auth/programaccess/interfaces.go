@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/bukahou/akasha/pkg/idp/mcpaccess"
+	"github.com/bukahou/akasha/pkg/idp/store/sqlstore"
 
 	"AtlHyper/atlhyper_master/auth/reconfirm"
 	"AtlHyper/atlhyper_master/store/database"
@@ -64,7 +65,9 @@ type DocumentTransport = mcpaccess.DocumentTransport
 // Config 装配要的
 type Config struct {
 	// DB 放身份内核自己的表（迁移 00111）
-	DB      *sql.DB
+	DB *sql.DB
+	// Dialect 那几张表用哪种写法，要与 DB 是同一种数据库（database.Engine.KernelDialects）
+	Dialect sqlstore.Dialect
 	Users   Users
 	Waiting WaitingRequests
 	// RootKey 派生密钥用的根密钥（MASTER_ENCRYPTION_KEY）。换掉它：正开着的允许页要重来，已经连着的不受影响

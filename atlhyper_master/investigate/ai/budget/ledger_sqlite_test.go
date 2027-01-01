@@ -13,7 +13,7 @@ import (
 
 func openBudgetDB(t *testing.T) *database.DB {
 	t.Helper()
-	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "budget.db")}, sqlite.NewDialect())
+	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "budget.db")})
 	if err != nil {
 		t.Fatal(err)
 	}
