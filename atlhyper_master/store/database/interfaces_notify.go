@@ -155,6 +155,7 @@ type NotifyRuleDialect interface {
 	Delete(id int64) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	SelectAll() (query string, args []any)
+	SelectIDs() (query string, args []any)
 	SelectMaxPosition() (query string, args []any)
 	ScanRow(rows *sql.Rows) (*NotifyRule, error)
 }

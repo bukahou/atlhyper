@@ -156,4 +156,7 @@ type AIReportDialect interface {
 	ReplaceTrigger(id int64, from, to string) (query string, args []any)
 	ClearOutdated(id int64, from string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIReport, error)
+	// SelectLatest 各起事件这个角色最近的一份，用 ScanLatest 读；只取编号、事件号、摘要、根因与发现
+	SelectLatest(clusterID, role string) (query string, args []any)
+	ScanLatest(rows *sql.Rows) (*AIReport, error)
 }

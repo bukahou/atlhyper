@@ -97,6 +97,15 @@ func (d *eventDialect) DeleteBefore(clusterID string, before time.Time) (string,
 		[]any{clusterID, utcStamp(before)}
 }
 
+func (d *eventDialect) DeleteOldest(clusterID string, count int64) (string, []any) {
+	return `
+		DELETE FROM cluster_events WHERE id IN (
+			SELECT id FROM cluster_events WHERE cluster_id = ?
+			ORDER BY last_timestamp ASC LIMIT ?
+		)
+	`, []any{clusterID, count}
+}
+
 func (d *eventDialect) CountByCluster(clusterID string) (string, []any) {
 	return "SELECT COUNT(*) FROM cluster_events WHERE cluster_id = ?", []any{clusterID}
 }

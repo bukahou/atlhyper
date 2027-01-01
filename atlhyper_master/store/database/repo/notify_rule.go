@@ -102,7 +102,8 @@ func (r *notifyRuleRepo) Reorder(ctx context.Context, ids []int64) error {
 	}
 	defer tx.Rollback()
 
-	existing, err := queryMap(ctx, tx, scanMember[int64], "SELECT id FROM notify_rules")
+	query, args := r.dialect.SelectIDs()
+	existing, err := queryMap(ctx, tx, scanMember[int64], query, args...)
 	if err != nil {
 		return err
 	}
