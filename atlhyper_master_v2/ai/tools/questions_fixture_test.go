@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 	slomodel "AtlHyper/model_v3/slo"
@@ -282,6 +283,11 @@ func (e *fixtureErrors) Detail(_ context.Context, q errorgroups.DetailQuery) (*m
 		return nil, model.ErrErrorGroupNotFound
 	}
 	return e.detail, nil
+}
+
+// SLODomainDistribution 与查询层同一个函数
+func (fixturePages) SLODomainDistribution(domain string, source, windowed, recent []slomodel.IngressSLO, mappings []*model.SLORouteMapping) model.LatencyDistributionResponse {
+	return sloview.DomainDistribution(domain, source, windowed, recent, mappings)
 }
 
 func (p fixturePages) GetSLODomainLatency(context.Context, string, string, string) (*model.LatencyDistributionResponse, error) {

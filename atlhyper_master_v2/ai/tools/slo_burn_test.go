@@ -143,6 +143,11 @@ func (twoBackendSLO) GetSLOEntryHistory(context.Context, string) (*slo.EntryHist
 	return nil, errors.New("都是 7 天以内的，不该来读更长的历史")
 }
 
+// SLODomainDistribution 与查询层同一个函数
+func (realSLOPage) SLODomainDistribution(domain string, source, windowed, recent []slomodel.IngressSLO, mappings []*model.SLORouteMapping) model.LatencyDistributionResponse {
+	return sloview.DomainDistribution(domain, source, windowed, recent, mappings)
+}
+
 func (p realSLOPage) GetSLODomainLatency(ctx context.Context, clusterID, host, window string) (*model.LatencyDistributionResponse, error) {
 	return sloview.Latency(ctx, p.src, clusterID, host, window, nil)
 }

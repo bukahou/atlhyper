@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	slomodel "AtlHyper/model_v3/slo"
 )
 
@@ -244,8 +243,7 @@ func withDomainStatusCodes(ctx context.Context, d Deps, clusterID, window string
 			return fmt.Errorf("读取路由映射失败: %w", err)
 		}
 	}
-	keys := sloview.ServiceKeysForDomain(dom.Domain, sloview.IngressForLookup(windowed, otel.SLOIngress), mappings)
-	dist := sloview.LatencyDistribution(dom.Domain, source, keys, nil)
+	dist := d.SLOView.SLODomainDistribution(dom.Domain, source, windowed, otel.SLOIngress, mappings)
 	dom.StatusCodesWindow, dom.StatusCodes, dom.Errors5xxByBackend = window, dist.StatusCodes, dist.Backends
 	return nil
 }

@@ -9,6 +9,12 @@ import (
 	slomodel "AtlHyper/model_v3/slo"
 )
 
+// DomainDistribution 一个入口在 source 那份入口统计里合起来的分布：先反查它背后是哪些服务（windowed 是同一窗口的统计，
+// 没有时用 recent，即最近 5 分钟的），再合并。AI 的入口 SLO 工具用
+func DomainDistribution(domain string, source, windowed, recent []slomodel.IngressSLO, mappings []*model.SLORouteMapping) model.LatencyDistributionResponse {
+	return LatencyDistribution(domain, source, ServiceKeysForDomain(domain, IngressForLookup(windowed, recent), mappings), nil)
+}
+
 // LatencyDistribution 合并这个域名背后各服务的入口统计（延迟分布、状态码、按后端拆开的 5xx）；没有请求时各分布是空数组（不是 null）。
 // SLO 页与 AI 的入口 SLO 工具用同一个。
 // page 给后端服务的服务页名字（namespace/name，见 service.QueryServices.ServicePageRef）；nil 时就是服务自己的名字

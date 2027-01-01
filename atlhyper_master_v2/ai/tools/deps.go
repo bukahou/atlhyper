@@ -15,6 +15,7 @@ import (
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	slomodel "AtlHyper/model_v3/slo"
 )
 
 // CommandRunner 经 Agent 执行只读指令并等结果（operations.CommandService 满足）
@@ -123,6 +124,8 @@ type SLOViewReader interface {
 	GetSLODomainErrors(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainErrorsResponse, error)
 	// GetSLODomainLatency 入口的延迟与状态码分布（GET /api/v2/slo/domains/latency 调的同一个函数）
 	GetSLODomainLatency(ctx context.Context, clusterID, host, timeRange string) (*model.LatencyDistributionResponse, error)
+	// SLODomainDistribution 快照里那份入口统计按这个域名合起来（与 SLO 页入口详情同一个合并函数）；背后是哪些服务先按 mappings 认，再从 windowed、recent 反查
+	SLODomainDistribution(domain string, source, windowed, recent []slomodel.IngressSLO, mappings []*model.SLORouteMapping) model.LatencyDistributionResponse
 }
 
 // ErrorGroupReader 错误页的两个读接口（errorgroups.ErrorGroups 满足）

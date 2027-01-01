@@ -7,6 +7,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"AtlHyper/atlhyper_master_v2/serviceidentity"
+	slomodel "AtlHyper/model_v3/slo"
 )
 
 // ProbeListReader 从外面打开各个网址的结果（probes.Service 满足）
@@ -61,6 +62,11 @@ func (q *QueryService) GetSLODomainErrors(ctx context.Context, clusterID, host, 
 // GetSLODomainLatency 入口在查看窗口里的延迟、状态码分布与按后端拆开的 5xx
 func (q *QueryService) GetSLODomainLatency(ctx context.Context, clusterID, host, timeRange string) (*model.LatencyDistributionResponse, error) {
 	return sloview.Latency(ctx, q, clusterID, host, timeRange, func(ref string) string { return q.ServicePageRef(ctx, clusterID, ref) })
+}
+
+// SLODomainDistribution 一个入口在给的那份入口统计里合起来的分布（见 sloview.DomainDistribution）
+func (q *QueryService) SLODomainDistribution(domain string, source, windowed, recent []slomodel.IngressSLO, mappings []*model.SLORouteMapping) model.LatencyDistributionResponse {
+	return sloview.DomainDistribution(domain, source, windowed, recent, mappings)
 }
 
 // GetSLOSummary 各入口按目标窗口达标与否的汇总（与 SLO 页同一份）
