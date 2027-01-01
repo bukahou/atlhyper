@@ -28,7 +28,7 @@ import { Btn, Tag, UiLink } from "@/ui/primitives/basic";
 import { Locked, LockedAction } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { PostmortemEditor } from "./PostmortemEditor";
-import { Fold } from "./Fold";
+import { Fold } from "../Fold";
 
 export const POSTMORTEM_ANCHOR = "incident-postmortem";
 

@@ -30,13 +30,13 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { EvidenceGapsBar } from "./EvidenceGapsBar";
 import { ExpectedBar } from "./ExpectedBar";
 import { IncidentHead } from "./IncidentHead";
-import { IncidentRootBar } from "./IncidentRootBar";
+import { IncidentRootBar } from "./spread/IncidentRootBar";
 import { MoreFolds } from "./MoreFolds";
-import { hasPlans, needsEyes, PlansCard } from "./PlansCard";
-import { ProofCards } from "./ProofCards";
-import { SPREAD_ANCHOR, SpreadCard, useNamedLane } from "./SpreadCard";
-import { TodoCard } from "./TodoCard";
-import { WhyCard } from "./WhyCard";
+import { hasPlans, needsEyes, PlansCard } from "./plans/PlansCard";
+import { ProofCards } from "./cause/ProofCards";
+import { SPREAD_ANCHOR, SpreadCard, useNamedLane } from "./spread/SpreadCard";
+import { TodoCard } from "./plans/TodoCard";
+import { WhyCard } from "./cause/WhyCard";
 
 export function IncidentDetailPage() {
   const { t } = useI18n();

@@ -15,7 +15,7 @@ import { Dot, UiLink } from "@/ui/primitives/basic";
 import { SEVERITY_TONE } from "@/lib/incident/format";
 import { paths } from "@/lib/paths";
 import { labelText, showAffected } from "@/lib/incident/affected";
-import { Fold } from "./Fold";
+import { Fold } from "../Fold";
 import { IncidentAffectedList } from "./IncidentAffected";
 
 export const IMPACTED_ANCHOR = "incident-impacted";

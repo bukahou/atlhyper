@@ -8,12 +8,12 @@ import { useI18n } from "@/i18n/context";
 import { observationText, recurRuleText } from "@/lib/incident/round";
 import { verdictMetaParts } from "@/lib/incident/view-format";
 import { isPlanned } from "@/lib/incident/format";
-import { EffectsFold } from "./EffectsFold";
+import { EffectsFold } from "./spread/EffectsFold";
 import { TimelineFold } from "./TimelineFold";
-import { IncidentEvidenceCard } from "./IncidentEvidenceCard";
-import { IncidentSimilarCard } from "./IncidentSimilarCard";
-import { InvestigationProcess } from "./InvestigationProcess";
-import { PostmortemCard } from "./PostmortemCard";
+import { IncidentEvidenceCard } from "./cause/IncidentEvidenceCard";
+import { IncidentSimilarCard } from "./cause/IncidentSimilarCard";
+import { InvestigationProcess } from "./cause/InvestigationProcess";
+import { PostmortemCard } from "./postmortem/PostmortemCard";
 
 export function MoreFolds({ x, investigation, chain, now }: { x: IncidentDetail; investigation: IncidentInvestigation | undefined; chain: UseQueryResult<IncidentChain>; now: Date }) {
   const { t } = useI18n();

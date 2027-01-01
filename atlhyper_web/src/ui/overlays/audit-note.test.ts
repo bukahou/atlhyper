@@ -11,7 +11,7 @@ const SRC = path.resolve(__dirname, "../..");
 /** 自己的说明句里已写明会记进审计的（文件 → 哪一句） */
 const OWN_WORDING: Record<string, string> = {
   "app/(next)/(shell)/slo/_parts/TargetModal.tsx": "slo.targets.what",
-  "app/(next)/(shell)/incidents/[id]/_parts/ReinvestigateButton.tsx": "incidents.reinvestigateHint",
+  "app/(next)/(shell)/incidents/[id]/_parts/cause/ReinvestigateButton.tsx": "incidents.reinvestigateHint",
   "ui/resources/ops/PodOps.tsx": "ops.logs.note",
 };
 

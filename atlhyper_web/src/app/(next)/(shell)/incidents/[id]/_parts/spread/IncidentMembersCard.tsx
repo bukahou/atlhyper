@@ -14,7 +14,7 @@ import type { Tone } from "@/types/tone";
 import { MeterValue, Tag, UiLink } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { memberHref } from "@/ui/incidents/links";
-import { Fold } from "./Fold";
+import { Fold } from "../Fold";
 
 const STATUS_TONE: Record<string, Tone> = { ok: "", pending: "warn", bad: "crit" };
 
