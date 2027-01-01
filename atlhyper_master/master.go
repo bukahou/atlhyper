@@ -132,25 +132,34 @@ type Master struct {
 	codeRefresher *codelocate.Refresher
 }
 
-// NewMaster 创建并初始化 Master 实例
-func NewMaster() (*Master, error) {
-	startedAt := time.Now()
-	cfg := &config.GlobalConfig
+// startupParts 打开任何资源之前就定下来的
+type startupParts struct {
+	startedAt     time.Time
+	agentEntry    agentEntrySettings
+	location      *time.Location // 运维时区
+	telemetry     *telemetry.Provider
+	agentAuth     *agentsdk.AuthStatusTracker
+	agentProtocol *agentsdk.ProtocolStatusTracker
+}
 
-	// 0. 校验 Agent 入口配置：认证模式写错时在打开任何资源之前就失败
+// readStartup 配置写错的在这里就启动失败
+func readStartup(cfg *config.AppConfig) (startupParts, error) {
+	startedAt := time.Now()
+
+	// 校验 Agent 入口配置：认证模式写错时在打开任何资源之前就失败
 	agentEntry, err := resolveAgentEntrySettings(cfg.AgentSDK)
 	if err != nil {
-		return nil, fmt.Errorf("Station 入口配置无效: %w", err)
+		return startupParts{}, fmt.Errorf("Station 入口配置无效: %w", err)
 	}
 	// 运维时区写错同样启动即失败（不静默退回 UTC）
 	opsLocation, err := cfg.Server.Location()
 	if err != nil {
-		return nil, err
+		return startupParts{}, err
 	}
 	// AtlHyper 自己的链路（OTLP，经采集器进 ClickHouse）；没配导出地址时不导出
 	tel, err := telemetry.Setup(context.Background(), cfg.Telemetry)
 	if err != nil {
-		return nil, fmt.Errorf("初始化 OpenTelemetry: %w", err)
+		return startupParts{}, fmt.Errorf("初始化 OpenTelemetry: %w", err)
 	}
 
 	// 各集群最近一次上报是否带了有效令牌：Agent 入口写，集群管理页读
@@ -158,6 +167,16 @@ func NewMaster() (*Master, error) {
 	// 各集群代理的协议版本与因版本被拒的情况：Agent 入口写，集群管理页读
 	agentProtocolStatus := agentsdk.NewProtocolStatusTracker(time.Now)
 
+	return startupParts{startedAt: startedAt, agentEntry: agentEntry, location: opsLocation, telemetry: tel, agentAuth: agentAuthStatus, agentProtocol: agentProtocolStatus}, nil
+}
+
+// NewMaster 创建并初始化 Master 实例
+func NewMaster() (*Master, error) {
+	cfg := &config.GlobalConfig
+	startup, err := readStartup(cfg)
+	if err != nil {
+		return nil, err
+	}
 	data, err := openStorage(cfg)
 	if err != nil {
 		return nil, err
@@ -167,7 +186,7 @@ func NewMaster() (*Master, error) {
 		return nil, err
 	}
 
-	// 3.2 种子 AI Provider（从环境变量自动创建，仅首次无数据时生效）
+	// 种子 AI Provider（从环境变量自动创建，仅首次无数据时生效）
 	if err := database.SeedAIProvider(context.Background(), data.db, database.AIProviderSeed(cfg.AI.Seed)); err != nil {
 		log.Warn("AI Provider 种子初始化失败", "err", err)
 	}
@@ -201,8 +220,8 @@ func NewMaster() (*Master, error) {
 		return middleware.Allowed(analysisAudience, middleware.Permission(p))
 	})
 	aiopsEnricher.SetMaxAutoInvestigations(cfg.AI.MaxAutoInvestigations)
-	aiopsEnricher.EnableBackgroundTrigger(data.db.AIRoleBudget, opsLocation)
-	aiopsEnricher.SetTimeZone(opsLocation) // 调查与复盘正文里的时间按运维时区写（与页面、通知一致）
+	aiopsEnricher.EnableBackgroundTrigger(data.db.AIRoleBudget, startup.location)
+	aiopsEnricher.SetTimeZone(startup.location) // 调查与复盘正文里的时间按运维时区写（与页面、通知一致）
 	// 后台写作语言：后台调查、复盘起草、后台摘要与通知、邮件都按它（设置 · AI；对话跟提问人的界面语言）
 	writingLanguage := writinglang.NewWritingLanguageSettings(data.db.Settings)
 	aiopsEnricher.SetWritingLanguage(writingLanguage)
@@ -277,7 +296,7 @@ func NewMaster() (*Master, error) {
 	q := query.NewQueryService(query.QueryServiceDeps{
 		Machines:   infraquery.MachineDeps{Registry: access.machines, PublicURL: cfg.Server.PublicURL, Disks: capacitySvc, Health: health},
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
-		About:      settingsquery.AboutDeps{SchemaVersion: data.db.SchemaVersion, StartedAt: startedAt},
+		About:      settingsquery.AboutDeps{SchemaVersion: data.db.SchemaVersion, StartedAt: startup.startedAt},
 		LogGaps:    intake.logGaps, Clocks: detection.clocks, Telemetry: detection.telemetryGaps, ChangeEventRepo: data.db.ChangeEvents, WatchStart: data.db.ClusterWatch,
 		ActionPlanRepo: data.db.ActionPlans, LongHistory: reads.hourStats,
 
@@ -321,8 +340,8 @@ func NewMaster() (*Master, error) {
 		IdentityRepo: data.db.UserIdentity, LocalAccounts: access.localAccounts,
 
 		ClusterRepo:       data.db.Cluster,
-		ClusterAuthStatus: agentAuthStatus,
-		ClusterProtocol:   agentProtocolStatus,
+		ClusterAuthStatus: startup.agentAuth,
+		ClusterProtocol:   startup.agentProtocol,
 
 		NotifyRepos: settingsquery.NotifyRepos{
 			Policy: data.db.NotifyPolicy, Deliveries: data.db.NotifyDelivery,
@@ -371,21 +390,21 @@ func NewMaster() (*Master, error) {
 		Gate:           planner,                 // 方案的指令交给 Agent 之前再核对一次：事件恢复了、自动执行关了的撤掉
 		NoteReceipt:    actions.NoteLateReceipt, // 方案已有结论之后才到的回执补记进方案与事件时间线
 
-		AuthMode:         agentEntry.authMode,
+		AuthMode:         startup.agentEntry.authMode,
 		Clusters:         data.db.Cluster,
-		AuthStatus:       agentAuthStatus,
-		MaxSnapshotBytes: agentEntry.maxSnapshotBytes,
+		AuthStatus:       startup.agentAuth,
+		MaxSnapshotBytes: startup.agentEntry.maxSnapshotBytes,
 		ProbeTargets:     reads.probes,
-		ProtocolStatus:   agentProtocolStatus,
+		ProtocolStatus:   startup.agentProtocol,
 		Machines:         access.machines,
 	})
 	log.Info("AgentSDK 初始化完成",
 		"port", cfg.Server.AgentSDKPort,
-		"authMode", agentEntry.authMode,
+		"authMode", startup.agentEntry.authMode,
 		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, data.db, detection.engine, data.store, detection.detectors, detection.telemetryGaps, detection.clocks, detection.nodeAgents, missedTroubles(reads.queries, reads.hourStats), opsLocation, writingLanguage))
+	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, data.db, detection.engine, data.store, detection.detectors, detection.telemetryGaps, detection.clocks, detection.nodeAgents, missedTroubles(reads.queries, reads.hourStats), startup.location, writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}
@@ -592,7 +611,7 @@ func NewMaster() (*Master, error) {
 		errorGroups:   errorGroups,
 		hourStats:     reads.hourStats,
 		releaseWatch:  releaseWatch,
-		telemetry:     tel,
+		telemetry:     startup.telemetry,
 
 		serviceWorkloads: intake.serviceWorkloads,
 		imageMeta:        intake.imageMeta,
