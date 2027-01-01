@@ -15,6 +15,8 @@ var (
 	nvmeDisk       = regexp.MustCompile(`^nvme\d+n\d+$`)
 	nvmeController = regexp.MustCompile(`^nvme\d+$`)
 	scsiDisk       = regexp.MustCompile(`^sd[a-z]+$`)
+	// cephVolume Ceph 映射过来的存储卷（多半是给 Pod 用的）：数据在别的机器的盘上，它自己没有健康可说
+	cephVolume = regexp.MustCompile(`^rbd\d+$`)
 )
 
 // drive 从 /sys 看到的一块盘
@@ -25,7 +27,7 @@ type drive struct {
 	written   uint64 // 开机以来写了多少字节
 }
 
-// findDrives 列出真的盘：分区、LVM、软 RAID、loop 都不算。只看 /sys，一块盘都不碰
+// findDrives 列出真的盘：分区、LVM、软 RAID、loop、Ceph 的存储卷都不算。只看 /sys，一块盘都不碰
 func findDrives(p Places) ([]drive, error) {
 	entries, err := os.ReadDir(filepath.Join(p.Sys, "block"))
 	if err != nil {
@@ -35,6 +37,9 @@ func findDrives(p Places) ([]drive, error) {
 	controllers := map[string]bool{}
 	for _, entry := range entries {
 		name := entry.Name()
+		if cephVolume.MatchString(name) {
+			continue
+		}
 		dir, err := filepath.EvalSymlinks(filepath.Join(p.Sys, "block", name))
 		if err != nil {
 			continue // 刚拔掉

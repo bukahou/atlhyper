@@ -65,6 +65,7 @@ func newMachine(t *testing.T) (machine, Places) {
 	m.block("sdd", "devices/pci0/host3/target3/3:0:0:0", "QEMU    ", "HARDDISK", "1")
 	m.block("vda", "devices/pci0/virtio1", "0x1af4", "", "1")
 	m.block("dm-0", "devices/virtual", "", "", "0")
+	m.block("rbd0", "devices/rbd/0", "", "", "0")
 	m.put("devices/pci1/nvme/nvme0/transport", "pcie")
 	m.block("nvme0n1", "devices/pci1/nvme/nvme0", "", "EXAMPLE NVMe", "0")
 	return m, Places{Dev: "/dev", Sys: m.sys, Report: filepath.Join(t.TempDir(), "health.json")}
