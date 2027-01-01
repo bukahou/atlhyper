@@ -1,6 +1,6 @@
 /** 每次发布之后有没有变差：服务清单、总览、变更三处写的是同一份 */
 import { releaseAfterText } from "@/ui/release/after-text";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { after, changesData, checkoutRelease, daysOf, releaseRow, releaseRows, single } from "./data/changes";
 import { calmBrief } from "./data/insights";

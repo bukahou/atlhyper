@@ -4,7 +4,7 @@
 import type { MachineCollect, MachineLacks } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
 import type { FieldProblem } from "@/lib/field-problem";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Seg, Tag } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 import { DOCKER_TAKES, lackNames } from "./collect-text";

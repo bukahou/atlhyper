@@ -1,7 +1,7 @@
 /**
  * 应用只送来一部分链路时的说法：标签上写百分之几，悬停说请求数是乘回去的还是收到的。比例由后端给。
  */
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export interface Sampling {
   percent: number;

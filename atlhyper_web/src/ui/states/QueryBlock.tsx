@@ -15,7 +15,7 @@ import type { Permission } from "@/types/auth";
 import type { EnvironmentPage } from "@/types/environment";
 import type { FreshnessSignal } from "@/types/observe";
 import { MissingReason } from "@/ui/environment/MissingReason";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import type { UiRange } from "@/ui/hooks/useUiRange";
 import { Icon } from "@/ui/primitives/icons";
 import { Empty } from "@/ui/primitives/layout";

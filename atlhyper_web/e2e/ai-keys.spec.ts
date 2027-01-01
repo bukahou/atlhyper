@@ -1,6 +1,6 @@
 /** 设置 · AI 的密钥：一家厂商填一次，接多少个模型都用它；换了去处要重新填；还有模型在用时不给删、先说清楚 */
 import type { ProviderListResponse } from "@/api/ai-provider";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { mockProviderList } from "@/mock/ai-settings/data";
 import { Failure } from "./support/routes";

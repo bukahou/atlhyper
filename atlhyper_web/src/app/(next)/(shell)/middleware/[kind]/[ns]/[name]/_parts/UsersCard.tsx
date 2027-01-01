@@ -3,7 +3,7 @@
 /** 哪几个服务在用它、用多少（调用方记的，用得多的在前）；点一行进那个服务。没有人用、没有报过收成一行 */
 import type { MiddlewareSystem } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { msText, percentText, rpsText } from "@/ui/format/number";
+import { msText, percentText, rpsText } from "@/lib/format/number";
 import { ServiceName } from "@/ui/identity/ServiceName";
 import { paths } from "@/ui/paths";
 import { PlainLine } from "@/ui/primitives/FoldCard";

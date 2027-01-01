@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import type { CodeFixView, IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { incidentCodeFixesQuery } from "@/queries/aiops";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Card } from "@/ui/primitives/layout";
 import { CODE_ANCHOR } from "./TodoCard";
 

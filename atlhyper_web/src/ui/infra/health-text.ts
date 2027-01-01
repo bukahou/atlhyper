@@ -2,7 +2,7 @@
 import { hardwareItem } from "@/lib/incident/script-text";
 import type { components } from "@/types/api.gen";
 import type { Translations } from "@/types/i18n";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 type Schemas = components["schemas"];
 export type HostHealth = Schemas["HostHealth"];

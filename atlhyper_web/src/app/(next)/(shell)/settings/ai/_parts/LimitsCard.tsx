@@ -7,7 +7,7 @@
 import type { AIAutonomy, AutonomyRule } from "@/api/ai-autonomy";
 import { useI18n } from "@/i18n/context";
 import { inertNamespaces } from "@/lib/protected-namespace";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { FoldCard } from "@/ui/primitives/FoldCard";
 import { LockedAction } from "@/ui/states/Locked";

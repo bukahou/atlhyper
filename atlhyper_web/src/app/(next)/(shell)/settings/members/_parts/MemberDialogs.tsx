@@ -13,7 +13,7 @@ import { memberWriteFailure } from "@/lib/member-input";
 import { memberLabel } from "@/lib/member-label";
 import { deleteUserMutation, issueSetupCodeMutation, updateUserRoleMutation, type SetupCode } from "@/queries/admin";
 import { accountRulesQuery } from "@/queries/session";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import type { Reauth } from "@/ui/account/useReauth";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { AddMembersModal, type AddMembersDraft } from "./AddMembersModal";

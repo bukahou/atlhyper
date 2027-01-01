@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
 import { triggerAnalysisMutation } from "@/queries/aiops-ai";
 import { useReinvestigateNotes } from "@/store/reinvestigateNotes";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";

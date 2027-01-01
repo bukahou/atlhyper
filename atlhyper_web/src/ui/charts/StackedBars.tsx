@@ -6,7 +6,7 @@
  * missing 为真的几格没有数（不是 0）：压一层灰，不能点，左右键跳过。
  */
 import { useState } from "react";
-import { clockText, seriesCrossesDays } from "@/ui/format/time";
+import { clockText, seriesCrossesDays } from "@/lib/format/time";
 import { barsGeometry, nextBar } from "./bars";
 import { useMeasuredWidth } from "./useMeasuredWidth";
 

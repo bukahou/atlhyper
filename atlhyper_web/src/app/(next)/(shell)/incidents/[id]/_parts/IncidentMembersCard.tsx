@@ -9,7 +9,7 @@ import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import { fillTemplate, memberRebuiltNote, memberStatusText } from "@/lib/incident/view-format";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { MeterValue, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { memberHref } from "@/ui/incidents/links";

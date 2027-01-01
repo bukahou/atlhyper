@@ -5,7 +5,7 @@
  * 别的应用也有这个短名字时，前面写上应用名。
  */
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import type { ServiceRef, ShownIdentity } from "./directory";
 import { ServiceTile } from "./Tile";
 import { useIdentity } from "./useIdentity";

@@ -5,9 +5,9 @@
  */
 import type { CapacityForecastList } from "@/api/capacity";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
-import { shortDateTime, spanText } from "@/ui/format/time";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { shortDateTime, spanText } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { objectHref } from "@/ui/incidents/links";
 import { MeterValue, Tag, UiLink } from "@/ui/primitives/basic";

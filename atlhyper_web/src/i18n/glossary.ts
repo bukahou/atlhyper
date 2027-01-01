@@ -3,7 +3,7 @@
  * 与英文 README 的用词一致。
  *
  * 写法：短句、现在时、主动语态，先说结论；按钮用动词开头；标题用句子式大小写；引号撇号用 “ ” ’。
- * 单复数写「{n} {n|Pod|Pods}」（ui/format/template.ts）。
+ * 单复数写「{n} {n|Pod|Pods}」（lib/format/template.ts）。
  * 时长：45 s、5 min、3h、1h 20m、2d 3h、7 days；一段时间窗里小时写全（last 24 hours）；时刻与日期照旧 12-04 09:30。
  * 计数后面没有名词时写「3×」。没有权限写「Seeing … needs {need}」。
  *

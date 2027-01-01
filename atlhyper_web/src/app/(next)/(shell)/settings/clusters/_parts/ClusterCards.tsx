@@ -3,8 +3,8 @@
 import type { ClusterRegistryItem } from "@/api/cluster-registry";
 import type { EnvironmentCluster } from "@/types/environment";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { ago, shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { ago, shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Dot, Tag } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IncidentDetail } from "@/api/aiops";
 import { zh } from "@/i18n/locales/zh";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { factsOf } from "./facts";
 
 const now = new Date("2026-12-01T13:30:00Z");

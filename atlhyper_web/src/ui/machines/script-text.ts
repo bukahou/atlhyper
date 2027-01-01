@@ -1,7 +1,7 @@
 /** 外面的机器上的一个脚本写成几句：现在怎样、平时怎样、为什么不判它没按时跑。都由后端判，这里只填字 */
 import type { Machine, MachineScript } from "@/api/machines";
 import type { Translations } from "@/types/i18n";
-import { fill, fillCount } from "@/ui/format/template";
+import { fill, fillCount } from "@/lib/format/template";
 import { durationLabel } from "@/ui/incidents/format";
 import type { Tone } from "@/ui/primitives/basic";
 

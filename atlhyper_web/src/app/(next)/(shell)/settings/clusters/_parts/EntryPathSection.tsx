@@ -13,7 +13,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useI18n } from "@/i18n/context";
 import { MOCK_ENTRY_PATH } from "@/mock/entry-path";
 import { entryPathQuery } from "@/queries/entry-path";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { FoldCard } from "@/ui/primitives/FoldCard";
 import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";

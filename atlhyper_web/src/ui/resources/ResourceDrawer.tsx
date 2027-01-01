@@ -13,7 +13,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { insightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { resourceEventsQuery } from "@/queries/cluster";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Dot, type Tone } from "@/ui/primitives/basic";
 import { Drawer } from "@/ui/overlays/Drawer";

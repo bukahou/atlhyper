@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
 import { AskButton } from "@/ui/ask/AskButton";
-import { grouped } from "@/ui/format/number";
+import { grouped } from "@/lib/format/number";
 import { LogsOf } from "@/ui/logs/LogsOf";
 import { Chip } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";

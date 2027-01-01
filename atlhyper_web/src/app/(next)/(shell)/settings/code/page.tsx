@@ -14,7 +14,7 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { codeSourcesQuery, unregisterCodeSourceMutation } from "@/queries/code";
 import { MOCK_CODE_SOURCES } from "@/mock/code/data";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Tabs } from "@/ui/primitives/layout";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";

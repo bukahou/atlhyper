@@ -14,7 +14,7 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { viewErrorCode } from "@/lib/view-error";
 import { refreshCapacityForecastMutation } from "@/queries/capacity";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { diskVolumesText, forecastLabel, forecastSub, jumpsText } from "@/ui/capacity/capacity-text";
 import { ForecastChart } from "@/ui/charts/ForecastChart";
 import { Btn, Skeleton } from "@/ui/primitives/basic";

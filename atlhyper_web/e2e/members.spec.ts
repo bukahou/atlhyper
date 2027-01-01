@@ -3,8 +3,8 @@
  */
 import type { Locator, Page } from "@playwright/test";
 import type { getTranslations } from "@/i18n";
-import { fill } from "@/ui/format/template";
-import { shortDate, shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDate, shortDateTime } from "@/lib/format/time";
 import { paths } from "@/ui/paths";
 import { accountRules } from "./data/session";
 import { member, memberList, members } from "./data/settings";

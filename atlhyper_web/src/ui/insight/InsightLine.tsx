@@ -11,7 +11,7 @@ import { useI18n } from "@/i18n/context";
 import { isUnreadable } from "@/lib/unreadable";
 import { isNotFound, viewErrorCode } from "@/lib/view-error";
 import { useConnectionStore } from "@/store/connectionStore";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { AiLine } from "@/ui/primitives/layout";
 import { parseResourceRef, paths } from "@/ui/paths";

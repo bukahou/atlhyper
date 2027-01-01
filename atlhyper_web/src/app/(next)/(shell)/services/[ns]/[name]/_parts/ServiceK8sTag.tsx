@@ -6,7 +6,7 @@
  */
 import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Tag } from "@/ui/primitives/basic";
 
 export function ServiceK8sTag({ service }: { service: ServiceDetailView["service"] }) {

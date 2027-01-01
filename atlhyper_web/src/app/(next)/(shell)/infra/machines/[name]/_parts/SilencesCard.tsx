@@ -4,8 +4,8 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { MachineDetail } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime, spanText } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime, spanText } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";

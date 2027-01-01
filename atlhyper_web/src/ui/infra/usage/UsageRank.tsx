@@ -3,7 +3,7 @@
 /** 一样东西的排行：前五个，其余的点开看，「其他」一直在最后。行数不跟着指着的那一刻变，下面的图不会跟着跳 */
 import { useState } from "react";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Tile } from "../Tile";
 import { amount, ranking, rowName, type RankLine, type Spot, type UsageList } from "./usage-view";
 

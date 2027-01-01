@@ -12,7 +12,7 @@ import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import { ReleaseCommits } from "@/ui/code/ReleaseCommits";
 import { releaseAfterText } from "@/ui/release/after-text";
-import { clockText, shortDateTime } from "@/ui/format/time";
+import { clockText, shortDateTime } from "@/lib/format/time";
 import { Icon } from "@/ui/primitives/icons";
 import { changeEntityLabel, changeLine, changeText } from "./change-text";
 

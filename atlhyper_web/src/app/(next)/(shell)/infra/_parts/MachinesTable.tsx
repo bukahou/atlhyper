@@ -10,7 +10,7 @@ import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import { machineRowsQuery } from "@/queries/infra";
 import { machinesQuery } from "@/queries/machines";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useNow } from "@/ui/hooks/useNow";
 import type { GaugeKey } from "@/ui/infra/gauge-text";
 import { MiniGauge } from "@/ui/infra/MiniGauge";

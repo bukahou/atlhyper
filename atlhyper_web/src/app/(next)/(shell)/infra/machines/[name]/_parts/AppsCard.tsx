@@ -4,11 +4,10 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { MachineDetail } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
 import type { Translations } from "@/types/i18n";
-import { fill } from "@/ui/format/template";
-import { grouped, msText, percentText, rpsText } from "@/ui/format/number";
-import { ago } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { formatBytes, grouped, msText, percentText, rpsText } from "@/lib/format/number";
+import { ago } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { composeExample, dockerRunExample, firewallCommand, plainExample } from "@/ui/machines/app-address";
 import { NotCollected } from "@/ui/machines/ChangeCollect";

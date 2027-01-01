@@ -2,8 +2,8 @@
 
 /** 存着的历史图上面的一句：一个点是多长、线与带各是什么；从哪一刻起才有数（比选的晚时才写），图因此从近一点画起时也写明 */
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime, spanText } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime, spanText } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { drawnSpan } from "./history";
 

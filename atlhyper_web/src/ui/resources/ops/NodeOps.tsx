@@ -12,7 +12,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { nodeSchedulingMutation } from "@/queries/cluster-mutations";
 import { clusterKeys } from "@/queries/keys";
 import { changeKeys, infraKeys } from "@/queries/keys-ui";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { LockedAction } from "@/ui/states/Locked";
 import { OpsModal, useOpsPreview } from "./OpsModal";

@@ -19,7 +19,7 @@ import { useAuthStore } from "@/store/authStore";
 import type { MaintenanceWindow } from "@/api/maintenance";
 import type { NotifyReceiver, NotifyRule, NotifySilence, NotifySMTP } from "@/types/notify";
 import { useReauth } from "@/ui/account/useReauth";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Tabs } from "@/ui/primitives/layout";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";

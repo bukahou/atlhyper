@@ -5,7 +5,7 @@
  * 那一刻各层是多少写在格子的标题里（见 valueAt），不弹一块盖住图的提示。
  */
 import { useMemo, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { clockText, seriesCrossesDays } from "@/ui/format/time";
+import { clockText, seriesCrossesDays } from "@/lib/format/time";
 import { areaGeometry } from "./area";
 import { MarkLine } from "./MarkLine";
 import { drawMarks, type MergedMarkText, type TimeMark } from "./marks";

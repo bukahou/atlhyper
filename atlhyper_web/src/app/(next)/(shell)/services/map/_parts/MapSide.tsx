@@ -6,9 +6,9 @@
  */
 import type { ServiceMapNode, ServiceMapView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { msText, percentText, rpsText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { spanText } from "@/ui/format/time";
+import { msText, percentText, rpsText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { spanText } from "@/lib/format/time";
 import { EnvTag } from "@/ui/identity/ServiceName";
 import { OtherTile, ServiceTile } from "@/ui/identity/Tile";
 import { Btn, Dot, type Tone } from "@/ui/primitives/basic";

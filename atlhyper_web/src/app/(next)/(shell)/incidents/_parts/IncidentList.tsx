@@ -14,7 +14,7 @@ import type { PlannedRepeat } from "@/api/incident-list";
 import { useI18n } from "@/i18n/context";
 import { causeText, foldMembers, plannedRow, repeatText, rowText, whenText } from "@/lib/incident/list-row";
 import { useNow } from "@/ui/hooks/useNow";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
 import { durationLabel, incidentStateText, isActive, isPlanned, SEVERITY_TONE, severityStrong } from "@/ui/incidents/format";
 import { Tag, UiLink } from "@/ui/primitives/basic";

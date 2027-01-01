@@ -10,7 +10,7 @@ import { NOTIFY_POLICY_RANGES, policyNumberDraft, policyNumberProblems, policyWi
 import { notifyFailureText } from "@/lib/notify-failure";
 import { NOTIFY_SEVERITIES, type NotifyPolicy, type NotifyReceiver } from "@/types/notify";
 import { MOCK_NOTIFY_POLICY, MOCK_NOTIFY_RECEIVERS } from "@/mock/notify";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn, Chip, Seg, Skeleton, Switch } from "@/ui/primitives/basic";
 import { Card, Note } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";

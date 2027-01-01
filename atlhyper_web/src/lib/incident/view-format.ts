@@ -7,8 +7,8 @@
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import type { components } from "@/types/api.gen";
 import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
-import { pickPlural } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { pickPlural } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { activeDurationText, durationLabel, type DurationUnits } from "@/ui/incidents/format";
 
 /** 把模板里的 {key} 换成对应的值（单复数「{n|one|other}」与 fill 同一套）；没提供的占位原样保留，方便发现漏填 */

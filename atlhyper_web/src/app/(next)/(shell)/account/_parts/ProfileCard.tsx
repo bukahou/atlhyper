@@ -10,7 +10,7 @@ import { useI18n } from "@/i18n/context";
 import { memberLabel } from "@/lib/member-label";
 import type { OwnAccount, UserInfo } from "@/types/auth";
 import { useProviderName } from "@/ui/account/useProviderName";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Card, CardBody, Kv, Note } from "@/ui/primitives/layout";
 import { AddEmail } from "./AddEmail";
 import { RenameModal } from "./RenameModal";

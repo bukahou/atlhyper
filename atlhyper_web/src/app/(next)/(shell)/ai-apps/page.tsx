@@ -6,10 +6,10 @@
  * 汇总与按用途是聚合（访客可看）；最近的调用要 traces.read；AtlHyper 自己的预算要 ai.settings.read。时间范围跟顶栏。
  */
 import { useState } from "react";
-import { deviceTimeZone } from "@/ui/format/time";
+import { deviceTimeZone } from "@/lib/format/time";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { distinguishText } from "@/ui/services/distinguish";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";

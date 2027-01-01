@@ -31,7 +31,7 @@ import type { ListCollection } from "@/api/list-collection";
 import { useCollectionView } from "@/ui/states/Collection";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { NotFoundView } from "@/ui/states/NotFoundView";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { notFetched } from "@/lib/view-error";
 import { placeholderParams } from "@/lib/placeholder-params";
 

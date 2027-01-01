@@ -4,7 +4,7 @@
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Postmortem } from "@/api/postmortem";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export interface PostmortemMdCopy {
   md: { title: string; incident: string; times: string; drafted: string; line: string; note: string; owner: string };

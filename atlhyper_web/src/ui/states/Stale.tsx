@@ -10,8 +10,8 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import type { FreshnessSignal } from "@/types/observe";
 import { signalFreshnessQuery } from "@/queries/observe-freshness";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { Icon } from "@/ui/primitives/icons";
 
 /** 这个信号在后端的新鲜度；没传信号、还没取到时为 undefined */

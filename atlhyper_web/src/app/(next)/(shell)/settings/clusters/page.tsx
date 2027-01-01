@@ -14,7 +14,7 @@ import { environmentClustersQuery } from "@/queries/environment";
 import { clusterWriteFailure } from "@/lib/cluster-registry-input";
 import { notFetched } from "@/lib/view-error";
 import { MOCK_CLUSTER_REGISTRY } from "@/mock/cluster-registry";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { FoldCard } from "@/ui/primitives/FoldCard";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";

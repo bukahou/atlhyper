@@ -4,7 +4,7 @@
  */
 import type { IncidentChain, IncidentInvestigation, InvestigationPoint } from "@/api/aiops";
 import type { glanceZh } from "@/i18n/locales/ui-glance-zh";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 type WhyCopy = (typeof glanceZh)["why"];
 type Findings = IncidentInvestigation["findings"];

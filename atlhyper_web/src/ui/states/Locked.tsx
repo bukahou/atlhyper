@@ -12,7 +12,7 @@ import { useLockText } from "@/ui/hooks/useLockText";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { AccessPending, useAccessPendingText } from "./Connection";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 /** 权限还没取到时（取到之前一律视为无权限）先显示「正在确认权限」或「连不上」，取到了还没有才显示锁 */
 export function Locked({ need, note }: { need: Permission; note?: ReactNode }) {

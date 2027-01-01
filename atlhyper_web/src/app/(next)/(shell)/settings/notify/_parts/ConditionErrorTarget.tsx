@@ -9,7 +9,7 @@ import Link from "next/link";
 import type { AlertCondition } from "@/api/conditions";
 import { useI18n } from "@/i18n/context";
 import { errorSubline, errorTitle } from "@/ui/errors/format";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 
 export function ConditionErrorTarget({ cond }: { cond: AlertCondition }) {

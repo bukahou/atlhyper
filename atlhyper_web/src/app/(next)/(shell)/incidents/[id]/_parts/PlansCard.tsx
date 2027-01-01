@@ -10,7 +10,7 @@ import Link from "next/link";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ActionPlan, PlanListing as Listing } from "@/api/plans";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { PlanList } from "@/ui/plans/PlanList";
 import { Card } from "@/ui/primitives/layout";

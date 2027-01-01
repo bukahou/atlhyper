@@ -6,8 +6,8 @@ import type { components } from "@/types/api.gen";
 import type { whatZh } from "@/i18n/locales/ui-what-zh";
 import { signalReasonText, type ReasonTexts } from "@/lib/incident/view-format";
 import type { IncidentSignal } from "@/types/incident-view";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { sayContainer, sayDisk, sayHardware, sayMiddleware, sayScript } from "./script-text";
 
 export type IncidentWhat = components["schemas"]["IncidentWhat"];

@@ -1,8 +1,8 @@
 /** 一块盘怎么写：要不要注意、大约哪天满都由后端判，这里只填模板 */
-import { formatBytes } from "@/lib/format";
+import { formatBytes } from "@/lib/format/number";
 import type { components } from "@/types/api.gen";
 import type { Translations } from "@/types/i18n";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export type NodeVolume = components["schemas"]["NodeVolume"];
 type DiskText = Translations["ui"]["infra"]["node"]["disks"];

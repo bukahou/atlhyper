@@ -7,8 +7,8 @@
 import type { GenAIUses } from "@/api/genai";
 import { StackedBars, type BarLayer } from "@/ui/charts/StackedBars";
 import { ChartCard } from "@/ui/charts/TimeChart";
-import { compactNumber } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { compactNumber } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { useGenAIText } from "./text";

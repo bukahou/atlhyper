@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { spanText } from "@/ui/format/time";
-import { fill } from "@/ui/format/template";
+import { spanText } from "@/lib/format/time";
+import { fill } from "@/lib/format/template";
 import { ja } from "./ja";
 import { zh } from "./zh";
 

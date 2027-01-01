@@ -6,7 +6,7 @@ import { useCan } from "@/hooks/useCan";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { useI18n } from "@/i18n/context";
 import { expectedNotice } from "@/lib/incident/expected";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { useLockText } from "@/ui/hooks/useLockText";

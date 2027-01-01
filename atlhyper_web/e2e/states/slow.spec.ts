@@ -1,7 +1,7 @@
 /** 查得久的时候：等过一秒写明在查多长的一段，数据一到就换成内容；一秒内就好的不闪这句话 */
 import { paths } from "@/ui/paths";
-import { windowText } from "@/ui/format/time";
-import { fill } from "@/ui/format/template";
+import { windowText } from "@/lib/format/time";
+import { fill } from "@/lib/format/template";
 import { servicesData } from "../data/services";
 import { expect, test } from "../support/test";
 

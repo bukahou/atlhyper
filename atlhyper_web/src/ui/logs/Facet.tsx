@@ -1,6 +1,6 @@
 /** 日志页左侧分布里的一行：名字、占多少、几条；给了 onClick 的点一下就按它筛 */
 import type { ReactNode } from "react";
-import { grouped } from "@/ui/format/number";
+import { grouped } from "@/lib/format/number";
 import { Meter, type Tone } from "@/ui/primitives/basic";
 
 export function Facet({ label, count, max, tone = "", on, onClick }: { label: ReactNode; count: number | null; max: number; tone?: Tone; on?: boolean; onClick?: () => void }) {

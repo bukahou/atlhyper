@@ -6,8 +6,8 @@
  */
 import type { GenAITools, GenAIUses } from "@/api/genai";
 import { useI18n } from "@/i18n/context";
-import { compactNumber } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { compactNumber } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { Tag } from "@/ui/primitives/basic";
 import { FoldCard } from "@/ui/primitives/FoldCard";
 import { Card } from "@/ui/primitives/layout";

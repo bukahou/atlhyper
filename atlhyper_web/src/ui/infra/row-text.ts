@@ -1,7 +1,7 @@
 /** 一台机器有没有事，写成几句：没有声音的只说这一样，其余按状态、硬件、网卡、脚本、容器。算不算事由后端判，这里只填模板 */
 import type { components } from "@/types/api.gen";
 import type { Translations } from "@/types/i18n";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { containersSummary } from "@/ui/machines/container-text";
 import { scriptsSummary } from "@/ui/machines/script-text";
 import { machineState, type MachineStateText } from "@/ui/machines/state-text";

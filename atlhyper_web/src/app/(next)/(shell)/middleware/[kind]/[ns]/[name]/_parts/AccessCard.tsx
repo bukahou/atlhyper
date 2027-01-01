@@ -3,7 +3,7 @@
 /** 要只读账号才看得到自己的数的一套怎么给：三步都由后端写好整段，这里只摆出来、能复制。密码是占位的，由他自己在命令里换，⛔ 页面不收 */
 import type { MiddlewareSystem } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { CopyLine } from "@/ui/primitives/CopyLine";
 import { Card, CardBody } from "@/ui/primitives/layout";
 

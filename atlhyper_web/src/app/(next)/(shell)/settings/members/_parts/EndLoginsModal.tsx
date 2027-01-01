@@ -9,7 +9,7 @@ import { memberWriteFailure } from "@/lib/member-input";
 import { memberLabel } from "@/lib/member-label";
 import { endUserLoginsMutation } from "@/queries/admin";
 import { useProviderName } from "@/ui/account/useProviderName";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Note } from "@/ui/primitives/layout";
 

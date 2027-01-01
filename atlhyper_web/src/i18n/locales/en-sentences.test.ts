@@ -4,10 +4,10 @@
 import { describe, expect, it } from "vitest";
 import { headlineSentence, impactLine, verdictMetaParts } from "@/lib/incident/view-format";
 import { expectedCause } from "@/lib/incident/expected";
-import { msText, rpsText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { ago, spanText } from "@/ui/format/time";
-import { windowText } from "@/ui/format/window";
+import { msText, rpsText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { ago, spanText } from "@/lib/format/time";
+import { windowText } from "@/lib/format/window";
 import { changeText } from "@/ui/incidents/plan-text";
 import { delayLabel, durationLabel } from "@/ui/incidents/format";
 import { postmortemMarkdown } from "@/ui/incidents/postmortem-md";

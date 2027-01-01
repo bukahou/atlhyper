@@ -14,7 +14,7 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { sloDomainsForRangeQuery } from "@/queries/observe-slo";
 import { MissingReason } from "@/ui/environment/MissingReason";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
 import { longRangeParams, useLongUiRange } from "@/ui/hooks/useUiRange";
 import { paths } from "@/ui/paths";

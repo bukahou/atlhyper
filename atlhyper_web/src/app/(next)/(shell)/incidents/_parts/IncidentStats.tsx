@@ -8,7 +8,7 @@ import { subjectNameOf } from "@/lib/incident/object-name";
 import type { IncidentsOverview } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { last7dNoteText } from "@/lib/incident/expected";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { durationLabel } from "@/ui/incidents/format";
 import { Stat } from "@/ui/primitives/layout";
 import { PendingStats } from "@/ui/states/PendingStats";

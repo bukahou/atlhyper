@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import type { MachineItemQuietInput } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
 import { quietMachineItemMutation } from "@/queries/machines";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Popover, PopoverButton } from "@/ui/overlays/Popover";
 
 /** item.quiet 是现在提不提醒 */

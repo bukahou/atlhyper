@@ -9,7 +9,7 @@ import type { ResourceGroup } from "@/api/resources";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { infraSummaryQuery, resourceCountsQuery } from "@/queries/infra";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { UiLink } from "@/ui/primitives/basic";
 import { useSelectedInView } from "@/ui/hooks/useSelectedInView";
 import { Icon } from "@/ui/primitives/icons";

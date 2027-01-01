@@ -3,8 +3,8 @@
 /** 哪里不对，一样一行，要紧的在前（后端排）。没有不对时只有一句：正常，或为什么没有它自己的数、最近一次收到是什么时候 */
 import type { MiddlewareSystem } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { toneOf } from "@/ui/middleware/SystemsTable";
 import { findingNote, statusText } from "@/ui/middleware/texts";

@@ -3,7 +3,7 @@
  */
 import type { GenAIUse } from "@/api/genai";
 import { useI18n } from "@/i18n/context";
-import { msText } from "@/ui/format/number";
+import { msText } from "@/lib/format/number";
 
 export function useGenAIText() {
   const { t } = useI18n();

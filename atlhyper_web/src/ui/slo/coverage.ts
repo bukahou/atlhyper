@@ -1,5 +1,5 @@
 import type { components } from "@/types/api.gen";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export type BackendCoverage = components["schemas"]["SLOV2SLOBackendCoverage"];
 

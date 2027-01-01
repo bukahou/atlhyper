@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/context";
 import { LogDropNote } from "@/ui/logs/LogDropNote";
 import { unreadTexts } from "@/ui/machines/collect-text";
 import { RerunCommand } from "@/ui/machines/RerunCommand";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Card, CardBody, Note } from "@/ui/primitives/layout";
 
 export function CollectNotes({ machine: m, list, drop }: { machine: Machine; list: MachineList | undefined; drop: MachineDetail["logDrop"] | undefined }) {

@@ -11,7 +11,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useI18n } from "@/i18n/context";
 import { machineProgramsQuery } from "@/queries/machine-programs";
 import { machineHistoryQuery, machineQuery, machinesQuery } from "@/queries/machines";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useLongPageRange } from "@/ui/hooks/usePageRange";
 import { isLongPreset, withinWeek } from "@/ui/hooks/useUiRange";
 import { toPoints } from "@/ui/infra/chart-series";

@@ -6,8 +6,8 @@
  */
 import type { ProbeSeries } from "@/api/probes";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Icon } from "@/ui/primitives/icons";
 

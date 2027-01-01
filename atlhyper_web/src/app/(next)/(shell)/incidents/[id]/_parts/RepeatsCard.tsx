@@ -3,8 +3,8 @@
 /** 以前几次的时刻：一次一行，红点是那一天里出事的时刻；同一时刻反复的一眼看得出来。几次与各次的起止由后端给 */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { clockText, shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { clockText, shortDateTime } from "@/lib/format/time";
 import { durationLabel } from "@/ui/incidents/format";
 import { paths } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";

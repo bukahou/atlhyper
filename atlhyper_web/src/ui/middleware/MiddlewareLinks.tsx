@@ -3,7 +3,7 @@
 /** 别处说到的数据库是中间件里的哪几套，点过去看它自己的状态。只从链路里看到的没有名字，写「看它怎样」 */
 import type { MiddlewareRef } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { systemName } from "./texts";

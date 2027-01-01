@@ -2,7 +2,7 @@
 
 import type { RoleBudget } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
-import { compactNumber, grouped } from "@/ui/format/number";
+import { compactNumber, grouped } from "@/lib/format/number";
 import { Btn, MeterValue, UiLink } from "@/ui/primitives/basic";
 import { Hint } from "@/ui/primitives/Hint";
 import { LongText } from "@/ui/primitives/LongText";

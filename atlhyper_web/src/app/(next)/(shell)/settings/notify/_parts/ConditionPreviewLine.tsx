@@ -9,8 +9,8 @@ import { useMutation } from "@tanstack/react-query";
 import type { ConditionInput } from "@/api/conditions";
 import { useI18n } from "@/i18n/context";
 import { previewConditionMutation } from "@/queries/conditions";
-import { fill } from "@/ui/format/template";
-import { shortDateTime, spanText } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime, spanText } from "@/lib/format/time";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 

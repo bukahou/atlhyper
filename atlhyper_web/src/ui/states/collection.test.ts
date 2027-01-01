@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { uiJa } from "@/i18n/locales/ui-ja";
 import { uiZh } from "@/i18n/locales/ui-zh";
 import type { ListCollection } from "@/api/list-collection";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { collectionView, countView, detailMissingText, relatedView } from "./collection";
 
 const s = uiZh.states.collection;

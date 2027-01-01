@@ -13,7 +13,7 @@ import { useI18n } from "@/i18n/context";
 import { AreaChart } from "@/ui/charts/AreaChart";
 import { valueAt } from "@/ui/charts/area";
 import { useMoment } from "@/ui/charts/shared-moment";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { usePageRangeSpan } from "@/ui/hooks/usePageRange";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { LoadFailed } from "@/ui/states/LoadFailed";

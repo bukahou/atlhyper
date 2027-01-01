@@ -4,7 +4,7 @@
  */
 import type { Permission } from "@/types/auth";
 import type { SettingsSection } from "@/ui/paths";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import type { LockText } from "@/ui/hooks/useLockText";
 
 /** 每个设置分区看真实数据要的权限（页面的演示 / 真实判断与横幅共用这一份） */

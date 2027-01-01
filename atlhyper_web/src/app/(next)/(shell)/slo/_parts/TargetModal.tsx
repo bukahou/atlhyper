@@ -13,7 +13,7 @@ import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { sloDomainsForRangeQuery, upsertSLOTargetMutation } from "@/queries/observe-slo";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
 import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";

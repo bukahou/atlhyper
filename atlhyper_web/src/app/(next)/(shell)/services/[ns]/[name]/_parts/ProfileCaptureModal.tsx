@@ -11,7 +11,7 @@ import type { ProfileKind, ProfileTargets } from "@/api/profiles";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { captureProfileMutation } from "@/queries/profiles";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Field } from "@/ui/primitives/layout";
 

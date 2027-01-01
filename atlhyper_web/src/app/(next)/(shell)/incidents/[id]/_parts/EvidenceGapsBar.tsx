@@ -6,8 +6,8 @@
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { Icon } from "@/ui/primitives/icons";
 
 export function EvidenceGapsBar({ detail, now }: { detail: IncidentDetail; now: Date }) {

@@ -7,8 +7,8 @@
 import type { IncidentTimelineItem } from "@/types/incident-view";
 import { useI18n } from "@/i18n/context";
 import { fillTemplate } from "@/lib/incident/view-format";
-import { fill } from "@/ui/format/template";
-import { shortDateTime, spanText } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime, spanText } from "@/lib/format/time";
 import { planTimelineText } from "@/ui/incidents/owner-text";
 import { followedByText } from "@/lib/incident/neighbors";
 import { severityCapText } from "@/lib/incident/severity-cap";

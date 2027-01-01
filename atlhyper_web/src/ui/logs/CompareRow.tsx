@@ -3,7 +3,7 @@
 /** 选了服务时对照它的 P95，与上面的柱图同一段时间、左右对齐（只是并排对照，不合并数据）；说不出来、这段时间没有请求的不占地方 */
 import { useI18n } from "@/i18n/context";
 import type { LogHistogramResult } from "@/types/model/log";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { compareLines } from "./compare";
 
 const WIDTH = 1000;

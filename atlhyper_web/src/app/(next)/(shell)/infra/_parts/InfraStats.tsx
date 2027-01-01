@@ -7,8 +7,8 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { InfraSummary } from "@/types/node-metrics";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { Stat } from "@/ui/primitives/layout";
 import { PendingStats } from "@/ui/states/PendingStats";
 

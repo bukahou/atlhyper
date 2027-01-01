@@ -11,7 +11,7 @@ import type { ActionPlan, PlanVerification } from "@/api/plans";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import { verifyPlanMutation } from "@/queries/plans";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn, Seg } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";

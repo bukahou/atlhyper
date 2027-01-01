@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useI18n } from "@/i18n/context";
 import { middlewareHistoryQuery, middlewareQuery } from "@/queries/middleware";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useUiRange } from "@/ui/hooks/useUiRange";
 import { chartSpan } from "@/ui/infra/chart-span";
 import { systemName } from "@/ui/middleware/texts";

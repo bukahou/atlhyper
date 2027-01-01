@@ -7,7 +7,7 @@ import { signalReasonText } from "@/lib/incident/view-format";
 import type { IncidentSignal } from "@/types/incident-view";
 import { deliveryTitleText } from "@/lib/notify-title";
 import type { NotifyDelivery } from "@/types/notify";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
 

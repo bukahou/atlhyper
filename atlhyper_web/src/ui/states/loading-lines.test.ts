@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ja } from "@/i18n/locales/ja";
 import { zh } from "@/i18n/locales/zh";
-import { fill } from "@/ui/format/template";
-import { windowText } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { windowText } from "@/lib/format/time";
 import { rangeSeconds } from "./LoadingLines";
 
 describe("加载中说在查多长的一段", () => {

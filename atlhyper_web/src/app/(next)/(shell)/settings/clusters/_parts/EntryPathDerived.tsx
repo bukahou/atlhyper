@@ -3,7 +3,7 @@
 /** 入口路径上半：从路由与网关对象推出来的网关与原生 Ingress（只读；推不出的原因由后端给代码） */
 import type { EntryPathView } from "@/api/entry-path";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export function EntryPathDerived({ derived }: { derived: EntryPathView["derived"] }) {
   const { t } = useI18n();

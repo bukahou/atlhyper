@@ -1,8 +1,8 @@
 /** 一台机器上的程序写成两句：是哪一版；现在怎样（正在换的写到哪一步了，没有换成的写没有换成，别的写与主控带着的比怎样）。都由后端判 */
 import type { Machine } from "@/api/machines";
 import type { Translations } from "@/types/i18n";
-import { fill } from "@/ui/format/template";
-import { ago } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { ago } from "@/lib/format/time";
 
 export type ProgramTone = "" | "warn" | "busy";
 

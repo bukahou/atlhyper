@@ -2,7 +2,7 @@
  * 设密码：第一次来、忘了密码都是这一页。填邮箱收验证码、再设新密码，设好就登录进来；没配发信的安装凭管理员给的链接。
  */
 import type { Page } from "@playwright/test";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { accountRules, codeMailed, me } from "./data/session";
 import { NOW } from "./data/time";

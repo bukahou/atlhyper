@@ -3,8 +3,8 @@
 /** 收起的「调查过程」：每一步查了什么、谁发起、用时与模型、以前的几次，以及重新调查与补充说明重新调查两个按钮 */
 import type { IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { delayLabel } from "@/ui/incidents/format";
 import { Fold } from "./Fold";

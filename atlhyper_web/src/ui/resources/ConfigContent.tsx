@@ -12,7 +12,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { configMapDataQuery, secretDataQuery } from "@/queries/cluster-content";
 import type { NamespacedTarget } from "@/queries/keys";
 import { resourceDetailQuery } from "@/queries/resource-detail";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { Note } from "@/ui/primitives/layout";

@@ -9,7 +9,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { OverviewBrief } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
 import { useConnectionStore } from "@/store/connectionStore";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { objectHref } from "@/ui/incidents/links";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";

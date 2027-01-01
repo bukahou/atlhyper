@@ -11,7 +11,7 @@ import type { CronJobItem } from "@/api/cronjob";
 import { useI18n } from "@/i18n/context";
 import { cronJobListQuery, daemonSetListQuery, jobListQuery, statefulSetListQuery } from "@/queries/cluster-workload";
 import { deploymentListQuery } from "@/queries/cluster-lists";
-import { ago, shortDateTime } from "@/ui/format/time";
+import { ago, shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Tag } from "@/ui/primitives/basic";
 import { durationText } from "../change-text";

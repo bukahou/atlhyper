@@ -3,7 +3,7 @@
 /** 一行里写谁在用：用得多的几个写名字（先后由后端给），其余写还有几个 */
 import type { MiddlewareUser } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { ServiceName } from "@/ui/identity/ServiceName";
 
 const NAMED = 2;

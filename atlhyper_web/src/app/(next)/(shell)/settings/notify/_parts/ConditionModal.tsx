@@ -12,8 +12,8 @@ import type { AlertCondition, ConditionInput, ConditionMetric, ConditionTarget }
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { conditionsQuery, saveConditionMutation } from "@/queries/conditions";
-import { fill } from "@/ui/format/template";
-import { spanText } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { spanText } from "@/lib/format/time";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { toConditionInput } from "./condition-input";

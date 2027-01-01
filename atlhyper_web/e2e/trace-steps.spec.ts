@@ -1,5 +1,5 @@
 /** 一条链路：每一步是谁做的看颜色与图标，红的只给出错，两边各记一段的合成一行、点开看得到两边 */
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { browseTrace, manyApps } from "./data/identity";
 import { TRACE_ID } from "./data/telemetry";

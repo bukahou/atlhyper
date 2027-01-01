@@ -7,7 +7,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useI18n } from "@/i18n/context";
 import { notFetched } from "@/lib/view-error";
 import { machinesQuery } from "@/queries/machines";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 

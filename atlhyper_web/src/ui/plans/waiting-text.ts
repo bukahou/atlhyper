@@ -2,7 +2,7 @@
  * 在等人的方案怎么说（纯函数，只做展示映射）：等批准，还是批准了也不会执行、要去 git 或 HPA 里改（后端给 manualEdit）。
  */
 import type { ActionPlan } from "@/api/plans";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 type ManualEdit = ActionPlan["manualEdit"];
 

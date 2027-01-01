@@ -4,7 +4,7 @@
  */
 import type { Page } from "@playwright/test";
 import type { getTranslations } from "@/i18n";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { accountRules, codeMailed, me } from "./data/session";
 import { NOW } from "./data/time";

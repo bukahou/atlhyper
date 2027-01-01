@@ -9,7 +9,7 @@ import { permissionTableQuery } from "@/queries/admin";
 import { useI18n } from "@/i18n/context";
 import { useAuthStore } from "@/store/authStore";
 import type { Permission } from "@/types/auth";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export interface LockText {
   title: string; // 「要『运维』权限才能看」

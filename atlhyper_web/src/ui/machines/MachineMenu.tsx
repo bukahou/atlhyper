@@ -11,7 +11,7 @@ import type { Machine } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
 import { REMOVE_COMMAND } from "@/lib/machine-command";
 import { removeMachineMutation, rotateMachineTokenMutation, updateMachineMutation } from "@/queries/machines";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Popover, PopoverButton } from "@/ui/overlays/Popover";
 import { CopyLine } from "@/ui/primitives/CopyLine";

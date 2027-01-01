@@ -4,9 +4,9 @@
 import type { WorseCopy } from "@/types/i18n-incident";
 import type { NewUsualTranslations } from "@/i18n/locales/new-usual";
 import type { IncidentNewUsual, WorseThanUsual } from "@/types/incident-view";
-import { msText } from "@/ui/format/number";
+import { msText } from "@/lib/format/number";
 import { shareText } from "@/lib/incident/what";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 /** 一个数：毫秒带单位（长的写成秒），其余只写数 */
 function amount(unit: WorseThanUsual["unit"], v: number, msUnits: { ms: string; s: string }): string {

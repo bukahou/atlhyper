@@ -13,7 +13,7 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { viewErrorCode } from "@/lib/view-error";
 import { notCollectedOf, resourceDetailQuery } from "@/queries/resource-detail";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { CollectedBody, useCollectionView } from "@/ui/states/Collection";
 import { detailMissingText } from "@/ui/states/collection";
 import { QueryBlock } from "@/ui/states/QueryBlock";

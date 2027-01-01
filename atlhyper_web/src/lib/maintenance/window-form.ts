@@ -4,8 +4,8 @@
  */
 import type { MaintenanceLimits, MaintenanceWindow, MaintenanceWindowRequest } from "@/api/maintenance";
 import { parseLocalInputValue, toLocalInputValue } from "@/lib/notify-silence-input";
-import { fill } from "@/ui/format/template";
-import { deviceTimeZone } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { deviceTimeZone } from "@/lib/format/time";
 import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
 import { dayText, scopeText, weeklyStartText, type MaintenanceCopy } from "./window-text";
 import { allTimeZones } from "./zoned-time";

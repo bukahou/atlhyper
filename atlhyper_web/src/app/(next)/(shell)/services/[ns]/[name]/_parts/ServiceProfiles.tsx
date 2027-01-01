@@ -14,7 +14,7 @@ import { useProfileNoteText } from "@/ui/profiles/note-text";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { profileDetailQuery, profileListQuery, profileTargetsQuery } from "@/queries/profiles";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { AiLine, Card, CardBody, Note } from "@/ui/primitives/layout";
 import { Locked, LockedAction } from "@/ui/states/Locked";

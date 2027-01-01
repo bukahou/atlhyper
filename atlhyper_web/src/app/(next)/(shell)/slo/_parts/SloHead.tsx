@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { sloInsightQuery } from "@/queries/insight";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { Popover, PopoverButton } from "@/ui/overlays/Popover";
 import { Dot, type Tone } from "@/ui/primitives/basic";

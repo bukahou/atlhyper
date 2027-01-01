@@ -8,7 +8,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import type { components } from "@/types/api.gen";
 import { useI18n } from "@/i18n/context";
 import { authProvidersQuery, confirmIdentityMutation, externalLoginURL } from "@/queries/session";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { AccountFailureNote } from "./AccountFailureNote";

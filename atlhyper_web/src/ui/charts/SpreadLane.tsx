@@ -7,7 +7,7 @@
 import { useId } from "react";
 import type { IncidentChain } from "@/api/aiops";
 import type { SpreadRow } from "@/lib/incident/spread";
-import { clockText, seriesCrossesDays } from "@/ui/format/time";
+import { clockText, seriesCrossesDays } from "@/lib/format/time";
 import { useMeasuredWidth } from "./useMeasuredWidth";
 
 const TOP = 18;

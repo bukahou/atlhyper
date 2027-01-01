@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { longestNumber } from "@/ui/format/number";
+import { longestNumber } from "@/lib/format/number";
 
 const read = (...p: string[]) => readFileSync(path.join(__dirname, "..", "..", ...p), "utf8");
 /** 等宽字体 12.5px 一个字约 7.5px */

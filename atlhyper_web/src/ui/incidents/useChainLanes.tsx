@@ -7,9 +7,8 @@
 import type { ChainLane, IncidentChain } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import type { ChainChartLane } from "@/ui/charts/ChainChart";
-import { formatBytes } from "@/lib/format";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { formatBytes, msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { Tag, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 import { calledByText, laneNameText, linkedLaneText, localRootText } from "@/lib/incident/chain-linked";

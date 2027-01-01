@@ -14,7 +14,7 @@ import { useCan } from "@/hooks/useCan";
 import { aiAutonomyQuery, aiBudgetsQuery, aiProvidersQuery, aiWritingLanguageQuery, deleteAIProviderMutation, updateAIAutonomyMutation, updateAIWritingLanguageMutation } from "@/queries/ai-settings";
 import { demoDataIn } from "@/mock/demo-names";
 import { mockAutonomy, mockBudgets, mockProviderList, mockWritingLanguage } from "@/mock/ai-settings";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Hint } from "@/ui/primitives/Hint";
 import { Card } from "@/ui/primitives/layout";

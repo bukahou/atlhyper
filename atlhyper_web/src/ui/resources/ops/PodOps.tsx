@@ -11,7 +11,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { podLogsQuery } from "@/queries/cluster-content";
 import { restartPodMutation } from "@/queries/cluster-mutations";
 import type { NamespacedTarget } from "@/queries/keys";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Modal } from "@/ui/overlays/Modal";
 import { Chip } from "@/ui/primitives/basic";
 import { Note } from "@/ui/primitives/layout";

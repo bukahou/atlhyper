@@ -10,7 +10,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { notifyFailureText } from "@/lib/notify-failure";
 import { notFetched } from "@/lib/view-error";
 import { NOTIFY_ALERT_SOURCES, NOTIFY_SEVERITIES, type NotifyAlertSource, type NotifySeverity } from "@/types/notify";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn, Seg } from "@/ui/primitives/basic";
 import { AiLine, Field, Note } from "@/ui/primitives/layout";
 import { Modal } from "@/ui/overlays/Modal";

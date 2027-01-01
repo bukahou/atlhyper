@@ -7,7 +7,7 @@
  */
 import type { ConditionList } from "@/api/conditions";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Field, Note } from "@/ui/primitives/layout";
 
 /** 选「各环境都算」时 select 的值（环境名不会是它；空串留给「未标环境」） */

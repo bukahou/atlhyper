@@ -11,7 +11,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { ServiceTile } from "@/ui/identity/Tile";
 import { useIdentity } from "@/ui/identity/useIdentity";
 import { Btn, Dot, type Tone } from "@/ui/primitives/basic";

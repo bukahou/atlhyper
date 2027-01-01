@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/context";
 import { confirmProbeOutsideMutation } from "@/queries/probes";
 import type { EnvironmentHow } from "@/types/environment";
 import { environmentLink } from "@/ui/environment/links";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useCan } from "@/hooks/useCan";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { CopyLine } from "@/ui/primitives/CopyLine";

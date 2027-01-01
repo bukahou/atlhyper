@@ -10,7 +10,7 @@ import { useI18n } from "@/i18n/context";
 import { acceptSetupCodeMutation, accountRulesQuery } from "@/queries/session";
 import { AccountFailureNote } from "@/ui/account/AccountFailureNote";
 import { NewPasswordFields, samePassword } from "@/ui/account/NewPasswordFields";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";

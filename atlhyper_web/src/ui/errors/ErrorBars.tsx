@@ -3,7 +3,7 @@
 /**
  * 侧卡里的小柱图：每个时段出现几次。悬停一根柱写那一刻的次数；下面三个时刻是起点、中间、终点。
  */
-import { crossesDays, clockText } from "@/ui/format/time";
+import { crossesDays, clockText } from "@/lib/format/time";
 
 export function ErrorBars({ counts, times, end, label, title, muted }: { counts: number[]; times: string[]; end: string; label: string; title: (at: string, n: number) => string; muted: boolean }) {
   const max = Math.max(1, ...counts);

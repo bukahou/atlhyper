@@ -14,7 +14,7 @@ import { rowText } from "@/lib/incident/list-row";
 import { incidentTones } from "@/lib/incident/expected";
 import { AskButton } from "@/ui/ask/AskButton";
 import { setAskDraft } from "@/ui/ask/pending";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { incidentStateText, isActive, isPlanned, severityStrong } from "@/ui/incidents/format";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
 import { usePhraseText } from "@/ui/insight/usePhraseText";

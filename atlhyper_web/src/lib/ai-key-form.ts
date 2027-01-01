@@ -4,7 +4,7 @@
  */
 import { isAxiosError } from "axios";
 import type { AIKey, AIKeyCreateRequest, AIProviderKind, ProviderModelInfo } from "@/api/ai-provider";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export interface KeyDraft {
   /** 备注名，可空 */

@@ -14,7 +14,7 @@ import { fieldProblemOf } from "@/lib/field-problem";
 import { registrationItems, serviceKey, type RegistrationEnvMode } from "@/lib/code-sources";
 import { registerCodeSourcesMutation } from "@/queries/code";
 import { githubConnectionQuery, githubReposQuery } from "@/queries/github";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";

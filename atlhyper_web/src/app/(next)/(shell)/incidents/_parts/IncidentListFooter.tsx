@@ -2,7 +2,7 @@
 
 /** 事件列表的表尾：已加载几起、共几起，没列完时可以再加载；只看反复出现的时一行是一个对象，写几个对象与怎么算的 */
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 
 export function IncidentListFooter({ objects, shown, total, page, busy, onMore }: { objects?: string; shown: number; total: number; page: number; busy: boolean; onMore: () => void }) {

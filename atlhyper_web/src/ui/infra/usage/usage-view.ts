@@ -1,9 +1,9 @@
 /** 谁在用 → 页面上画什么（纯函数）：指着的那一刻是第几格、那一格的排行、每一行叫什么。谁先谁后、各是多少都由后端给 */
 import type { MachinePrograms } from "@/api/machines";
-import { formatBytes } from "@/lib/format";
+import { formatBytes } from "@/lib/format/number";
 import type { Translations } from "@/types/i18n";
 import type { AreaLayer } from "@/ui/charts/AreaChart";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { bytesRate, figureText } from "../units";
 
 export type UsageList = MachinePrograms["lists"][number];

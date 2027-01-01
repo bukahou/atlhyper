@@ -2,7 +2,7 @@
 import { paths } from "@/ui/paths";
 import { calmBrief } from "../data/insights";
 import { changesData, checkoutRelease, isRoutine, single } from "../data/changes";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { manyApps } from "../data/identity";
 import { homeApps, homeAppsTrouble, overviewData } from "../data/overview";
 import { expect, test } from "../support/test";

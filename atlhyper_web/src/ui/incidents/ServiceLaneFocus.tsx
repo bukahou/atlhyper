@@ -7,7 +7,7 @@
 import type { LaneEvidence } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { laneFocus } from "@/lib/incident/lane-focus";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 import { ErrorGroupEvidence } from "./ErrorGroupEvidence";

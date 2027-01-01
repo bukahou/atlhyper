@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactNumber, coresFromMilli, grouped, msText, rpsText } from "./number";
+import { compactNumber, coresFromMilli, formatBytes, grouped, msText, rpsText } from "./number";
 
 describe("数字写法", () => {
   it("大数用 K / M / B，保留一位小数，去掉多余的 0", () => {
@@ -46,5 +46,22 @@ describe("coresFromMilli", () => {
     expect(coresFromMilli(8825)).toBe("8.83");
     expect(coresFromMilli(1500)).toBe("1.5");
     expect(coresFromMilli(0)).toBe("0");
+  });
+});
+
+describe("formatBytes", () => {
+  it("按 1024 进位，单位写 KiB / MiB / GiB（与 K8s 的 Mi / Gi 是同一个东西）", () => {
+    expect(formatBytes(0)).toBe("0 B");
+    expect(formatBytes(512)).toBe("512 B");
+    expect(formatBytes(1536)).toBe("1.5 KiB");
+    expect(formatBytes(16 * 1024 ** 2)).toBe("16 MiB");
+    expect(formatBytes(1.5 * 1024 ** 3)).toBe("1.5 GiB");
+  });
+
+  it("不到 1 字节的（每秒平均）、少了多少的（负数）、比最大的单位还大的，单位都写得出来", () => {
+    expect(formatBytes(0.5)).toBe("0.5 B");
+    expect(formatBytes(0.001)).toBe("0 B");
+    expect(formatBytes(-1536)).toBe("-1.5 KiB");
+    expect(formatBytes(2048 * 1024 ** 5)).toBe("2048 PiB");
   });
 });

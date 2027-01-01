@@ -1,5 +1,5 @@
 /** 链路瀑布图与日志列表：名字看得全，连着重复的查询合成一行；链路页的接口清单与点开的一行 */
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { chattyTrace, telemetryData, TRACE_ID } from "../data/telemetry";
 import { expect, test } from "../support/test";

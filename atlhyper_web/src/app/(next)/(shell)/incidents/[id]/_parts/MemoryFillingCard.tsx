@@ -5,11 +5,11 @@
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
+import { formatBytes } from "@/lib/format/number";
 import { memoryFillingChart } from "@/lib/incident/memory-filling";
 import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 
 const bytes = (v: number) => formatBytes(v, 0);
 

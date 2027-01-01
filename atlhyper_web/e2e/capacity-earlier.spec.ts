@@ -1,6 +1,6 @@
 /** 容量预测：主控存着更早的接在左边画，预测照旧只用最近那一段；太长时先画一半，点开看全部 */
 import type { Page } from "@playwright/test";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { infraData } from "./data/infra";
 import { ago, DAY } from "./data/time";

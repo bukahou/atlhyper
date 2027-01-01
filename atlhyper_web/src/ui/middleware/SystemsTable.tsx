@@ -6,8 +6,8 @@
  */
 import type { MiddlewareSystem } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { msText, percentText, rpsText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { msText, percentText, rpsText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { MiniArc } from "@/ui/infra/MiniGauge";
 import { paths } from "@/ui/paths";
 import { Dot, Tag, type Tone } from "@/ui/primitives/basic";

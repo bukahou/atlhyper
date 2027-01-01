@@ -3,7 +3,7 @@
 /** TiDB 整个集群的存储（当主的 PD 说的）：存储节点、副本齐不齐；空间在旁边的仪表上。别的种类没有这一块 */
 import type { MiddlewareSystem } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Card, CardBody, Kv } from "@/ui/primitives/layout";
 
 export function StorageCard({ system: x }: { system: MiddlewareSystem }) {

@@ -5,8 +5,8 @@
  */
 import type { NodeDetail } from "@/types/node-metrics";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
 import { PageHeader } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";

@@ -7,8 +7,8 @@
 import type { IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { Markdown } from "@/ui/ask/Markdown";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 
 export function QuickLook({ look, now }: { look: NonNullable<IncidentInvestigation["quickLook"]>; now: Date }) {
   const { t } = useI18n();

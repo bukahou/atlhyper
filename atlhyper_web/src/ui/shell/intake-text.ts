@@ -3,9 +3,9 @@
  */
 import type { TelemetryIntake } from "@/types/observe";
 import type { popsZh } from "@/i18n/locales/ui-pops-zh";
-import { fill } from "@/ui/format/template";
-import { grouped } from "@/ui/format/number";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { grouped } from "@/lib/format/number";
+import { shortDateTime } from "@/lib/format/time";
 
 type Texts = Pick<typeof popsZh, "signals" | "intakeLost" | "intakeLostItem" | "intakeRefused" | "intakeFilling" | "silentServiceSep">;
 

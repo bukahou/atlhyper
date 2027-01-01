@@ -14,7 +14,7 @@ import { useAuthStore } from "@/store/authStore";
 import { clusterListQuery } from "@/queries/session";
 import { incidentStatsQuery } from "@/queries/aiops";
 import { conversationListQuery } from "@/queries/ai-chat";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Icon } from "@/ui/primitives/icons";
 import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
 import { PopoverButton } from "@/ui/overlays/Popover";

@@ -11,7 +11,7 @@ import { env } from "@/config/env";
 import type { components } from "@/types/api.gen";
 import { Conversation, Message, StreamSegment, ChatDone } from "@/types/ai-chat";
 import { readChatStream, type ChatStreamFailure } from "@/lib/chat-sse";
-import { deviceTimeZone } from "@/ui/format/time";
+import { deviceTimeZone } from "@/lib/format/time";
 
 // ============================================================
 // CRUD 接口

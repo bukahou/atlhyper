@@ -8,7 +8,7 @@ import { useState } from "react";
 import type { CodeSourceList, ServiceCodeSource } from "@/api/code";
 import { useI18n } from "@/i18n/context";
 import { filterSources, serviceKey } from "@/lib/code-sources";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn, SwitchField, Tag } from "@/ui/primitives/basic";
 import { Hint } from "@/ui/primitives/Hint";
 import { LongText } from "@/ui/primitives/LongText";

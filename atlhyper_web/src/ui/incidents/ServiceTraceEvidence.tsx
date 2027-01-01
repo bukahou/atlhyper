@@ -10,7 +10,7 @@ import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import { apmCorrelationsQuery, apmTracesQuery } from "@/queries/observe-apm";
 import { useSessionReady } from "@/hooks/useSessionReady";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { TraceTable } from "@/ui/traces/TraceTable";

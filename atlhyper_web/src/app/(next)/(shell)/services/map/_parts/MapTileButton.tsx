@@ -3,7 +3,7 @@
 /** 框里的一块：图标、短名字、每秒多少请求与 P95、好不好。别的框里的服务用虚线框，写明是哪个应用的 */
 import type { ServiceMapNode } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { msText, rpsText } from "@/ui/format/number";
+import { msText, rpsText } from "@/lib/format/number";
 import { OtherTile, ServiceTile } from "@/ui/identity/Tile";
 import { Dot } from "@/ui/primitives/basic";
 import type { BoxLayout, MapTile } from "@/ui/services/map-layout";

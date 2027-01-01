@@ -14,10 +14,9 @@ import type { EvidenceRow } from "@/api/aiops";
 import type { Permission } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
 import { laneEvidenceQuery } from "@/queries/aiops";
-import { formatBytes } from "@/lib/format";
-import { msText, rpsText } from "@/ui/format/number";
+import { formatBytes, msText, rpsText } from "@/lib/format/number";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn, Dot } from "@/ui/primitives/basic";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 

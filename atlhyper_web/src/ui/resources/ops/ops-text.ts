@@ -4,7 +4,7 @@
 import { isAxiosError } from "axios";
 import type { OpsPreviewPhrase } from "@/api/ops-preview";
 import type { opsZh } from "@/i18n/locales/ui-ops-zh";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 type Params = Record<string, string | number>;
 

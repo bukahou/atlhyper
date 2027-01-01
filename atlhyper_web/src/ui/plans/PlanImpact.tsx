@@ -6,9 +6,8 @@
  */
 import type { ActionPlan } from "@/api/plans";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { coresFromMilli } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { coresFromMilli, formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { Tag, type Tone } from "@/ui/primitives/basic";
 
 type Impact = NonNullable<ActionPlan["impact"]>;

@@ -5,9 +5,9 @@
  * 哪几块、要不要注意由后端给；节点与外面的机器同一套。盘自己记着的健康（寿命、坏扇区）写在同一格里：一块盘上有几个分区的写在头一格。
  */
 import type { ReactNode } from "react";
-import { formatBytes } from "@/lib/format";
+import { formatBytes } from "@/lib/format/number";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Tag, type Tone } from "@/ui/primitives/basic";
 import { Hint } from "@/ui/primitives/Hint";
 import { StaleMark } from "@/ui/states/Stale";

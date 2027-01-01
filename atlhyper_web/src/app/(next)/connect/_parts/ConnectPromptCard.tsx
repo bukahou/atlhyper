@@ -13,7 +13,7 @@ import { connectFailure, type ConnectFailure } from "@/lib/connect-failure";
 import { leaveTo } from "@/lib/leave-page";
 import { decideConnectionMutation, type ConnectPrompt } from "@/queries/programs";
 import { useAuthStore } from "@/store/authStore";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Note } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";

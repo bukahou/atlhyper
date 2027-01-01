@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes } from "@/lib/format";
+import { formatBytes } from "@/lib/format/number";
 import { niceMaxBinary, timeChartGeometry } from "./timechart";
 
 const GiB = 1024 ** 3;

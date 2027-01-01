@@ -1,7 +1,7 @@
 import type { NotifyDelivery } from "@/types/notify";
 import { hardwareTitle } from "@/lib/incident/script-text";
 import { sayWhat, type WhatTexts } from "@/lib/incident/what";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 /** 对方（Slack、邮件服务器）给的失败类别：原文另有内容，页面收起来给看；其余是主控自己决定不发的，类别那句已经说全 */
 const PEER_FAILURES = new Set<string>(["timeout", "unreachable", "rejected", "auth", "config", "other"]);

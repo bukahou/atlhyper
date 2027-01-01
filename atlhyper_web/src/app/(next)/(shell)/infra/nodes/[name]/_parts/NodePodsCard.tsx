@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { NodePodRow, NodePodSort } from "@/api/pod";
 import { useI18n } from "@/i18n/context";
 import { nodePodsQuery } from "@/queries/infra";
-import { capitalized, fill } from "@/ui/format/template";
+import { capitalized, fill } from "@/lib/format/template";
 import { Btn, Dot, MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { SortHeader } from "@/ui/primitives/SortHeader";

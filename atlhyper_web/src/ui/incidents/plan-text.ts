@@ -2,7 +2,7 @@
  * 方案改动的一句话写法（纯函数，只做展示映射）：后端给的是类型化的改动，这里按类型套模板。
  */
 import type { PlanChange } from "@/api/plans";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export interface ChangeCopy {
   scale: string;

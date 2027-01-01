@@ -8,7 +8,7 @@ import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { evidenceTone, saysNotReady, signalLabel, signalReasonText, fillTemplate } from "@/lib/incident/view-format";
 import { worseOperationText, worseText } from "@/lib/incident/worse-than-usual";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import { Dot, type Tone } from "@/ui/primitives/basic";

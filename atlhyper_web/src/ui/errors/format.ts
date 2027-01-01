@@ -3,7 +3,7 @@
  */
 import type { ErrorGroupClass, ErrorGroupState } from "@/api/errors";
 import type { Tone } from "@/ui/primitives/basic";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 /** 新出现、又出现标红，变多标黄，其余不上色 */
 export const ERROR_STATE_TONE: Record<ErrorGroupState, Tone> = { new: "crit", back: "crit", rising: "warn", ongoing: "", known: "" };

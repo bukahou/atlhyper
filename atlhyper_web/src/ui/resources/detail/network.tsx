@@ -5,8 +5,8 @@
  */
 import type { DetailPolicyRule, IngressDetail, K8sServiceDetail, NetworkPolicyDetail, PVCDetail, PVDetail } from "@/api/resource-detail";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Dot, Tag, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";

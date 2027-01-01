@@ -7,8 +7,8 @@
 import type { ReactNode } from "react";
 import type { ListCollection } from "@/api/list-collection";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { Icon } from "@/ui/primitives/icons";
 import { collectionView, countView, type CollectionView } from "./collection";
 

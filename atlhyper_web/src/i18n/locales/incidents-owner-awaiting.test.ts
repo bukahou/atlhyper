@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { incidentsZh } from "./ui-incidents-zh";
 import { incidentsJa } from "./ui-incidents-ja";
 

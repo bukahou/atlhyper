@@ -8,7 +8,7 @@ import { movedRuleIds, ruleBodyFromDraft, ruleDraftFrom } from "@/lib/notify-rul
 import { notifyFailureText } from "@/lib/notify-failure";
 import type { NotifyRule } from "@/types/notify";
 import { MOCK_NOTIFY_RULES } from "@/mock/notify";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn, Switch } from "@/ui/primitives/basic";
 import { Hint } from "@/ui/primitives/Hint";
 import { AiLine, Card } from "@/ui/primitives/layout";

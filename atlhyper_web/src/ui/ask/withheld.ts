@@ -4,7 +4,7 @@
  */
 import type { ToolWithheld } from "@/types/ai-chat";
 import type { askZh } from "@/i18n/locales/ui-ask-zh";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 
 export function withheldText(s: (typeof askZh)["withheld"], w: ToolWithheld): string {

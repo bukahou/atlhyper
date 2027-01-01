@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n/context";
 import { PlotTile } from "@/ui/charts/PlotTile";
 import { SharedMoment, useMoment } from "@/ui/charts/shared-moment";
 import { valueAt } from "@/ui/charts/area";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useUiRangeSpan } from "@/ui/hooks/useUiRange";
 import { Tiles } from "@/ui/infra/Tile";
 import { curveCharts, type CurveChart } from "@/ui/middleware/curves";

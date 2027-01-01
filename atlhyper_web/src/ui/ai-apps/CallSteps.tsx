@@ -6,8 +6,8 @@
  */
 import { useState, type CSSProperties } from "react";
 import type { GenAICall, GenAIStep } from "@/api/genai";
-import { grouped } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { grouped } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { Tag } from "@/ui/primitives/basic";
 import { Kv } from "@/ui/primitives/layout";
 import { useGenAIText } from "./text";

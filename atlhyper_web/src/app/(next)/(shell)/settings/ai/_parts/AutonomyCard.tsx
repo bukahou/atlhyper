@@ -6,8 +6,8 @@
  */
 import type { AIAutonomy } from "@/api/ai-autonomy";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { Tag } from "@/ui/primitives/basic";
 import { Hint } from "@/ui/primitives/Hint";
 import { Card } from "@/ui/primitives/layout";

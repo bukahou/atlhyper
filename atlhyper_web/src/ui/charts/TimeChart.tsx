@@ -4,7 +4,7 @@
  * 时间折线图（一条线 + 面积）：量出容器宽度后按像素画，文字不变形；悬停显示竖线、圆点和时间与数值。
  */
 import { useId, useState, type ReactNode } from "react";
-import { clockText, seriesCrossesDays } from "@/ui/format/time";
+import { clockText, seriesCrossesDays } from "@/lib/format/time";
 import { nearestIndex, timeChartGeometry, type AxisScale, type TimeSpan, type TimeChartGeometry, type TimePoint } from "./timechart";
 import { MarkLine } from "./MarkLine";
 import { drawMarks, type DrawnMark, type TimeMark } from "./marks";

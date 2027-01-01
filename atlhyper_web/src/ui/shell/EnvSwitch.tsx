@@ -7,7 +7,7 @@
 import { usePathname } from "next/navigation";
 import type { EnvironmentGroup } from "@/api/service-directory";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { isNotFound } from "@/lib/view-error";
 import { useEnvChoice } from "@/ui/hooks/useEnvGroup";
 import { Chip } from "@/ui/primitives/basic";

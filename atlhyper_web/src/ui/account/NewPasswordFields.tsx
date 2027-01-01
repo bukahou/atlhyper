@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { accountRulesQuery } from "@/queries/session";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Field } from "@/ui/primitives/layout";
 
 export interface NewPasswordDraft {

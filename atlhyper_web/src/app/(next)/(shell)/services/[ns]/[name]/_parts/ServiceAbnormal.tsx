@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Card } from "@/ui/primitives/layout";
 import { Dot } from "@/ui/primitives/basic";
 import { metricValueText, usualRangeText } from "@/ui/services/usual-range";

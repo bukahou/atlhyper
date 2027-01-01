@@ -7,7 +7,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { RangeChip, RangeGroup } from "@/ui/shell/RangeFilter";
 import { EnvChip, EnvFilterGroup } from "@/ui/shell/EnvSwitch";
 import { useFilterBarPresent, useIsEnvInUse, useIsRangeInUse } from "@/ui/shell/range-use";

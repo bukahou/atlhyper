@@ -4,7 +4,7 @@
 import type { AIKey, ProviderModelInfo } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
 import { keyRequirementOf, vendorOptions, type KeyDraft } from "@/lib/ai-key-form";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Field } from "@/ui/primitives/layout";
 
 export function KeyFields({ draft, editing, models, onChange }: { draft: KeyDraft; editing: AIKey | null; models: ProviderModelInfo[]; onChange: (draft: KeyDraft) => void }) {

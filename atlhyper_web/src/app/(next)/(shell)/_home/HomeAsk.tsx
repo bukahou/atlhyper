@@ -14,7 +14,7 @@ import { conversationListQuery } from "@/queries/ai-chat";
 import { useAuthStore } from "@/store/authStore";
 import { AskBox } from "@/ui/ask/AskBox";
 import { setAskDraft } from "@/ui/ask/pending";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useLockText } from "@/ui/hooks/useLockText";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";

@@ -21,7 +21,7 @@ import { NAV } from "./nav";
 import { useEscapeLayer } from "@/ui/overlays/useEscapeLayer";
 import { useFocusScope } from "@/ui/overlays/useFocusScope";
 import { defaultHit, defaultPage, hitHref, hitIcon, hitSubtitle } from "./search-hits";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 interface Item {
   key: string;

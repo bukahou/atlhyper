@@ -10,7 +10,7 @@ import { useI18n } from "@/i18n/context";
 import { rowText, whenText } from "@/lib/incident/list-row";
 import { recentNote } from "@/lib/incident/recent";
 import { incidentPageQuery } from "@/queries/aiops";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useNow } from "@/ui/hooks/useNow";
 import { durationLabel, incidentStateText, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
 import { useWhatTexts } from "@/ui/incidents/useWhat";

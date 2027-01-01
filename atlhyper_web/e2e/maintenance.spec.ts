@@ -4,7 +4,7 @@ import { ago, DAY, NOW } from "./data/time";
 import type { FakeBackend } from "./support/backend";
 import type { Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 
 type Window = Schemas["MaintenanceWindow"];

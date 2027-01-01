@@ -19,7 +19,7 @@ import { useAuthStore } from "@/store/authStore";
 import { MOCK_MEMBERS } from "@/mock/users";
 import { MOCK_SERVICE_ACCOUNTS, MOCK_SERVICE_ACCOUNT_LIMITS } from "@/mock/service-accounts";
 import { useReauth } from "@/ui/account/useReauth";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";

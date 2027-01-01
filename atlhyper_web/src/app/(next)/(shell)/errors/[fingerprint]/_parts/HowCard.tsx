@@ -11,8 +11,8 @@ import { useI18n } from "@/i18n/context";
 import { CodeChangesList } from "@/ui/code/CodeChangesList";
 import { CommitFiles } from "@/ui/code/CommitFiles";
 import { PathHistory } from "@/ui/code/PathHistory";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import type { CodeLayer } from "./MainCard";
 

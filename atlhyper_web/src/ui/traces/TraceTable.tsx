@@ -5,9 +5,9 @@
  */
 import type { TraceSummary } from "@/types/model/apm";
 import { useI18n } from "@/i18n/context";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { rowTime, seriesCrossesDays } from "@/ui/format/time";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { rowTime, seriesCrossesDays } from "@/lib/format/time";
 import { MeterValue, Tag } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";

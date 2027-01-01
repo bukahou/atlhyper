@@ -1,6 +1,6 @@
 /** 设置 → 通知的发件设置：登录的验证码也用它寄，所以只有管理员能改、改之前先确认是本人；由部署配置给的只能看；最近给成员寄的信寄成没有；没配时写明哪几件事做不了 */
 import type { Page } from "@playwright/test";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { settingsData } from "./data/settings";
 import { ago, HOUR, MINUTE } from "./data/time";

@@ -1,5 +1,5 @@
 /** 日志页的先后：搜索在最上面，日志从第一屏就开始；级别的条数就是筛选；细柱图拖一段只看那一段 */
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { paths } from "@/ui/paths";
 import { containerLogs, logs, telemetryData } from "../data/telemetry";
 import { machines } from "../data/machines";

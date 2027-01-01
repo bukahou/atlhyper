@@ -1,7 +1,7 @@
 /** 事件开始那会儿谁在用 → 一句话（纯函数）。是谁、各多少、看哪一刻都由后端给 */
 import type { IncidentPrograms } from "@/api/aiops";
 import type { Translations } from "@/types/i18n";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { amount, rowName } from "./usage-view";
 
 type Usage = IncidentPrograms["items"][number];

@@ -3,9 +3,8 @@
 /** 各实例：角色、谁是主、怎样、内存、连接、在忙什么、落后多少、盘。主在前（后端排）；一样都没有的列不画，点一行看那个 Pod */
 import type { MiddlewareInstance, MiddlewareSystem, MiddlewareUsage } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { grouped } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { formatBytes, grouped } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { toneOf } from "@/ui/middleware/SystemsTable";
 import { isPrimary, primaryText, replicationText, statusText, workText } from "@/ui/middleware/texts";
 import { paths } from "@/ui/paths";

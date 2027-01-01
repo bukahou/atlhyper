@@ -9,8 +9,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useI18n } from "@/i18n/context";
 import { overviewBriefQuery } from "@/queries/insight";
-import { fill } from "@/ui/format/template";
-import { deviceTimeZone } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { deviceTimeZone } from "@/lib/format/time";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import type { IconName } from "@/ui/primitives/icons";
 

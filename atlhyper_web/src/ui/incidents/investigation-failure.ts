@@ -5,7 +5,7 @@
  */
 import type { IncidentInvestigation } from "@/api/aiops";
 import type { IncidentTimelineItem } from "@/types/incident-view";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 interface FailureTexts {
   rejected: string;

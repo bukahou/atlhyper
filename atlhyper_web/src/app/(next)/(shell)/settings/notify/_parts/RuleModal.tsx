@@ -11,7 +11,7 @@ import { NOTIFY_POLICY_RANGES } from "@/lib/notify-policy-input";
 import { notifyFailureText } from "@/lib/notify-failure";
 import { notFetched } from "@/lib/view-error";
 import { NOTIFY_ALERT_SOURCES, NOTIFY_SEVERITIES, type NotifyRule } from "@/types/notify";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Chip, Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 import { ListInput } from "@/ui/primitives/ListInput";

@@ -9,7 +9,7 @@ import type { TraceOperation } from "@/api/observe-apm";
 import { useI18n } from "@/i18n/context";
 import type { TimeRangeParams } from "@/lib/time-range";
 import { apmCorrelationsQuery } from "@/queries/observe-apm";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { MeterValue } from "@/ui/primitives/basic";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 

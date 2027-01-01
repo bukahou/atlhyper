@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// placeholder 「{name}」，或按参数取一个词的「{n|Pod|Pods}」（与前端 ui/format/template.ts 同一种写法）
+// placeholder 「{name}」，或按参数取一个词的「{n|Pod|Pods}」（与前端 lib/format/template.ts 同一种写法）
 var placeholder = regexp.MustCompile(`\{(\w+)(?:\|([^|{}]*)\|([^|{}]*))?\}`)
 
 // ShortTime 写进句子里的时刻：带时区，按那个时刻自己的时区写

@@ -4,7 +4,7 @@
  */
 import type { ListCollection } from "@/api/list-collection";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export type CollectionTexts = UiTranslations["states"]["collection"];
 

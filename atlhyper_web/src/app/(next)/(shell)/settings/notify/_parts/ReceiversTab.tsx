@@ -9,8 +9,8 @@ import { receiverSettingsOf, sealCredential } from "@/lib/notify-receiver-input"
 import { notifyFailureText } from "@/lib/notify-failure";
 import type { NotifyReceiver, NotifySMTP } from "@/types/notify";
 import { MOCK_NOTIFY_RECEIVERS, MOCK_NOTIFY_SMTP } from "@/mock/notify";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Switch } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";

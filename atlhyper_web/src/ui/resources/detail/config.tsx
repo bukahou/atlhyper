@@ -7,9 +7,9 @@
 import type { ReactNode } from "react";
 import type { ConfigMapDetail, LimitRangeDetail, NamespaceDetail, ResourceQuotaDetail, SecretDetail, ServiceAccountDetail } from "@/api/resource-detail";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Dot, MeterValue, UiLink, type Tone } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";

@@ -4,7 +4,7 @@
 import type { ProbeItem } from "@/api/probes";
 import { useI18n } from "@/i18n/context";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Tag, type Tone } from "@/ui/primitives/basic";
 
 const TAG_TONE: Record<string, Tone> = { unreachable: "crit", failing: "warn", cert_expiring: "warn" };

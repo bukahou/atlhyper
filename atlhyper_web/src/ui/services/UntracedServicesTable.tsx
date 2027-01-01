@@ -7,7 +7,7 @@
 import { ServiceName } from "@/ui/identity/ServiceName";
 import type { ServiceRow } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
 
