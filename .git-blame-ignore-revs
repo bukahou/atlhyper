@@ -90,3 +90,7 @@ dc9f2ee84bebb10bc8a2668a9cf5c5db0bb12c11 # 主控启动的接线：网关从 New
 40553f1757334d71d49d06dfa6b7cac1c7093560 # 主控启动的接线：不在 K8s 里的机器、环境体检、整点统计、盯发布、自己的 AI 工具清单搬进子包 atlhyper_master/wiring
 760247ac2ab43335b919ab4b5ecb9b8cfd40584c # 主控启动的接线：打开主库、登录与成员、外部程序、发件设置搬进子包 atlhyper_master/wiring
 c0b85da6169ef8cd1dca6754316065efe675757a # 检测情形的测试、它们的台子与对照搬进 atlhyper_master/scenarios
+
+# 页面的文件夹分开
+b42ec497a69a51c997bd51aaa220187bb39ae0ca # 页面的 lib 分出 login、members、notify、ai
+62d9b58b2513d35265918c775f3bf637826c7bf8 # 事件页的部件分出 cause、plans、postmortem、spread
