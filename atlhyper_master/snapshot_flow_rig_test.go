@@ -52,6 +52,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/wiring"
 	"AtlHyper/model/agentproto"
 	"AtlHyper/model/command"
 )
@@ -192,16 +193,16 @@ func (r *flowRig) assemble() {
 	m.events = persist.NewEventPersistService(m.store, db.Event, persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
 	routes := persist.NewRouteUpdater(db.SLO)
 	recorder := record.NewChangeRecorder(m.store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
-	journal, err := openRecurrenceJournal(r.dbPath)
+	journal, err := wiring.OpenRecurrenceJournal(r.dbPath)
 	r.must(err)
 	m.journal = journal
-	detectors, err := newDetectorSwitches(ctx, db.NotifyDetector, 45*time.Second)
+	detectors, err := wiring.NewDetectorSwitches(ctx, db.NotifyDetector, 45*time.Second)
 	r.must(err)
 	m.detectors = detectors
 	m.platform, m.telemetry, m.clocks, m.nodeAgents = platformhealth.NewTracker(), telemetrygap.NewMemory(), clockdiff.NewMemory(), nodeagents.NewMemory()
 	m.engine = aiopscore.NewEngine(aiopscore.EngineConfig{RecurrenceJournal: journal, Detectors: detectors, Store: m.store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline,
-		IncidentRepo: r.incidents, NewUsuals: db.NewUsuals, MemoryTrends: db.MemoryTrends, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
-	entryPaths := newEntryPaths(db, m.store, m.engine)
+		IncidentRepo: r.incidents, NewUsuals: db.NewUsuals, MemoryTrends: db.MemoryTrends, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: wiring.InterruptionSources(db, m.store, recorder)})
+	entryPaths := wiring.NewEntryPaths(db, m.store, m.engine)
 	m.releases = watchScene(r.probed, m, recorder)
 	m.workloads = servicememory.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: processor.ChainEnrichers(m.workloads, m.clocks, m.nodeAgents), OnSnapshotReceived: func(clusterID string) {
@@ -231,7 +232,7 @@ func (r *flowRig) assemble() {
 			m.conditions.SetDisks(m.capacity)
 		}
 	}
-	cmdOps := operations.NewCommandService(m.bus, db.Command, storePresence{store: m.store})
+	cmdOps := operations.NewCommandService(m.bus, db.Command, wiring.StorePresence{Store: m.store})
 	m.enricher = investigation.NewEnricher(casefile.Sources{
 		IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport, Store: m.store, Events: db.Event,
 		AnalysisLevel: 2, AnalysisAllow: func(string) bool { return true },
@@ -255,7 +256,7 @@ func (r *flowRig) assemble() {
 	m.enricher.SetEntryPaths(entryPaths)
 	m.postmortem = postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: m.engine, Deliveries: db.NotifyDelivery, Users: db.User, Drafter: m.enricher, Level: autonomy, Reports: db.AIReport})
 	m.server = agentsdk.NewServer(agentsdk.Config{CommandTimeout: time.Millisecond, Bus: m.bus, Processor: m.proc, CmdRepo: db.Command, Gate: m.planner, NoteReceipt: actions.NoteLateReceipt, AuthMode: agentsdk.AuthModeOff})
-	notifyRepos := notifyPipelineRepos(db, m.engine)
+	notifyRepos := wiring.NotifyPipelineRepos(db, m.engine)
 	if r.remembered != nil {
 		r.remembered.into(&notifyRepos)
 	}

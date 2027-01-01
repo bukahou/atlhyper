@@ -37,6 +37,7 @@ func TestNeedsOf(t *testing.T) {
 		"只改接口的处理":      {files: []string{"atlhyper_master/api/gateway/handler/observe/x.go"}, race: []string{"./atlhyper_master/api/gateway/handler/observe"}},
 		"主控给网页的那一层":    {files: []string{"atlhyper_master/api/webui/x.go"}, race: []string{"./atlhyper_master/api/webui"}, browser: true},
 		"主控怎么装起来":      {files: []string{"atlhyper_master/master.go"}, heavy: []string{sim}, race: []string{sim}, browser: true},
+		"主控启动时接线的子包":   {files: []string{"atlhyper_master/wiring/entry_paths.go"}, heavy: []string{sim}, race: []string{sim}, browser: true},
 		"公用的包":         {files: []string{"common/logger/x.go"}, heavy: []string{agent, sim, sustain, sqlite}, race: []string{"./common/logger"}, browser: true},
 		"换了依赖":         {files: []string{"go.sum"}, heavy: []string{agent, sim, sustain, sqlite}, browser: true},
 		"整个删掉的包归上一层":   {files: []string{"atlhyper_master/no_such_package/x.go"}, heavy: []string{sim}},

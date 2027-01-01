@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master/wiring"
 	"AtlHyper/tools/bigcluster/agentside"
 	"AtlHyper/tools/bigcluster/telemetry"
 	"AtlHyper/tools/bigcluster/world"
@@ -30,7 +31,7 @@ func sizedCluster(t testing.TB) (next func() (time.Duration, uint64)) {
 	recorder := record.NewChangeRecorder(store, db.ChangeEvents)
 	events := persist.NewEventPersistService(store, db.Event, persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
 	engine := aiopscore.NewEngine(aiopscore.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: db.AIOpsIncident,
-		NodeReboots: recorder, Releases: recorder, Expected: interruptionSources(db, store, recorder)})
+		NodeReboots: recorder, Releases: recorder, Expected: wiring.InterruptionSources(db, store, recorder)})
 	proc := processor.NewProcessor(processor.Config{Store: store, OnSnapshotReceived: func(clusterID string) {
 		_ = events.Sync(clusterID)
 		engine.OnSnapshot(clusterID)

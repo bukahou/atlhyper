@@ -10,13 +10,16 @@ import (
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/detect/hosthealth"
 	"AtlHyper/atlhyper_master/detect/platformhealth"
+	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/machines"
+	"AtlHyper/atlhyper_master/middleware/middlewaretroubles"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/services/profiles"
 	"AtlHyper/atlhyper_master/shared/codeframe"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/store/database"
 )
 
 // conditionHistoryTimeout 告警条件回放时，每条历史查询指令最多等多久（7 天的历史在 ClickHouse 里聚合）
@@ -81,4 +84,13 @@ func newWatching(cfg *config.AppConfig, data storageParts, outside *machines.Ser
 		conditions: conditions, health: health, capacity: capacitySvc, errorGroups: errorGroups, platformHealth: platformHealth,
 		profiles: profileSvc, profileHints: profileHints, postmortems: postmortems,
 	}
+}
+
+// wireObjectDetectors 自带检测「盘快满了」由容量的预测判，吊销了的机器的盘不再列、不再判；「盘或内存要坏了」由 hosthealth 判；「数据库、缓存出问题」说过什么记在设置表里
+func wireObjectDetectors(conditions *alertcond.Service, forecasts *capacity.Service, health *hosthealth.Book, outside *machines.Service, store datahub.Store, settings database.SettingsRepository) {
+	forecasts.SetMachines(outside)
+	conditions.SetDisks(forecasts)
+	health.SetMachines(outside)
+	conditions.SetHardware(health)
+	conditions.SetMiddleware(middlewaretroubles.NewWatcher(store, store, settings))
 }

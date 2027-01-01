@@ -30,6 +30,7 @@ import (
 	"AtlHyper/atlhyper_master/services/servicenaming"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/atlhyper_master/wiring"
 )
 
 // detectionParts 每收一份快照要推进一遍的：事件落库、变更记录、AIOps 引擎，与引擎顺带判出来、别处也要读的几样
@@ -66,7 +67,7 @@ func newDetection(cfg *config.AppConfig, data storageParts) (detectionParts, err
 	log.Info("SLO 路由映射更新器初始化完成")
 
 	// 自带检测的开关（和平时比、容器出问题、Agent 失联）
-	detectors, err := newDetectorSwitches(context.Background(), data.db.NotifyDetector, cfg.DataHub.HeartbeatExpire)
+	detectors, err := wiring.NewDetectorSwitches(context.Background(), data.db.NotifyDetector, cfg.DataHub.HeartbeatExpire)
 	if err != nil {
 		return detectionParts{}, err
 	}
@@ -75,7 +76,7 @@ func newDetection(cfg *config.AppConfig, data storageParts) (detectionParts, err
 	changeRecorder := record.NewChangeRecorder(data.store, data.db.ChangeEvents).WithCommands(data.db.Command).WithNodeBoots(data.db.NodeBoots).WithWorkloadImages(data.db.WorkloadImages).WithWatchStart(data.db.ClusterWatch)
 
 	// 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）；计划内的中断（维护时段、停旧起新的发布）不当故障报
-	recurJournal, err := openRecurrenceJournal(data.dbPath)
+	recurJournal, err := wiring.OpenRecurrenceJournal(data.dbPath)
 	if err != nil {
 		return detectionParts{}, fmt.Errorf("failed to open recurrence journal: %w", err)
 	}
@@ -94,7 +95,7 @@ func newDetection(cfg *config.AppConfig, data storageParts) (detectionParts, err
 		Releases:    changeRecorder,
 		Platform:    platformTracker,
 		Telemetry:   telemetryGaps,
-		Expected:    interruptionSources(data.db, data.store, changeRecorder),
+		Expected:    wiring.InterruptionSources(data.db, data.store, changeRecorder),
 		// 事件成员的 K8s 事件：测试工具名单前缀的来源不记（与 K8s 事件落库同一份名单）
 		TestTools: cfg.TestTools.List(),
 	})
