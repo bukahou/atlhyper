@@ -33,7 +33,7 @@ export function NewUsualItem({ x, now }: { x: IncidentDetail; now: Date }) {
     time,
     levels: v.items.map((i) => levelText(i.usual, worse, units)).join(s.sep),
     names: v.blockers.map((b) => t.aiops.detail.signalName[b as keyof typeof t.aiops.detail.signalName] ?? b).join(s.sep),
-    lasting: durationLabel(Math.max(0, Math.round((now.getTime() - Math.min(...v.items.map((i) => Date.parse(i.usual.since)))) / 1000)), t.ui.incidents.duration),
+    lasting: v.since ? durationLabel(Math.max(0, Math.round((now.getTime() - Date.parse(v.since)) / 1000)), t.ui.incidents.duration) : "",
   });
   const fail = (e: unknown) => {
     setAsking(false);

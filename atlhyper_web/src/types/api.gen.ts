@@ -7861,6 +7861,11 @@ export interface components {
         /** @description 「持续变差」的事件一直没回来，人可以把现在的水平认作新的平时 */
         IncidentNewUsual: {
             /**
+             * Format: date-time
+             * @description 还没认的：能认的几项里最早的从什么时候起一直这样；认过了的为 null
+             */
+            since: string | null;
+            /**
              * @description waiting = 还不满一天；available = 能认；blocked = 满了一天，但这一起里还有别的问题没好；accepted = 认过了、还算数；ended = 认过了、已经不算数
              * @enum {string}
              */

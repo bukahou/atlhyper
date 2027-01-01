@@ -16264,8 +16264,13 @@ components:
       type: object
       additionalProperties: false
       description: 「持续变差」的事件一直没回来，人可以把现在的水平认作新的平时
-      required: [status, action, items, availableAt, blockers, acceptedBy, acceptedAt, until, undoneBy, endedAt]
+      required: [status, action, items, since, availableAt, blockers, acceptedBy, acceptedAt, until, undoneBy, endedAt]
       properties:
+        since:
+          type: string
+          format: date-time
+          nullable: true
+          description: 还没认的：能认的几项里最早的从什么时候起一直这样；认过了的为 null
         status:
           type: string
           enum: [waiting, available, blocked, accepted, ended]

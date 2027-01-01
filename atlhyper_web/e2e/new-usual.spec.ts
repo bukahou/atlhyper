@@ -7,7 +7,7 @@ import type { IncidentNewUsual } from "@/types/incident-view";
 
 const since = ago(26 * HOUR);
 const offer: IncidentNewUsual = {
-  status: "available", action: "accept", availableAt: null, blockers: [], acceptedBy: "", acceptedAt: null, until: null, undoneBy: "", endedAt: null,
+  status: "available", action: "accept", since, availableAt: null, blockers: [], acceptedBy: "", acceptedAt: null, until: null, undoneBy: "", endedAt: null,
   items: [{ entityKey: "shop/service/checkout", metric: "sustained_latency", endReason: "", usual: { unit: "ms", now: 480, sameTime: 240, days: 7, earlier: 231, since } }],
 };
 const detail = "GET /api/v2/aiops/incidents/{id}";
