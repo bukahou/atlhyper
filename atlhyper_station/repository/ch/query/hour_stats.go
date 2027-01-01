@@ -46,7 +46,7 @@ func NewHourStatsRepository(client sdk.ClickHouseClient) repository.HourStatsRep
 func hourWindow(ranges []command.HourRange, before, after time.Duration) (string, []any) {
 	rs := make([]timeRange, len(ranges))
 	for i, r := range ranges {
-		rs[i] = timeRange{r.From.UTC().Add(-before), r.To.UTC()}
+		rs[i] = timeRange{from: r.From.UTC().Add(-before), to: r.To.UTC()}
 	}
 	return spanRangesCond(rs, after)
 }
