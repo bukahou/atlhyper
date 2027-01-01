@@ -93,7 +93,6 @@ export const servicesZh = {
         apm_rps: "请求量",
         error_rate: "入口错误率",
         avg_latency: "入口平均延迟",
-        request_rate: "入口请求量",
         log_error_count: "错误日志条数",
         log_warn_count: "警告日志条数",
       } as Record<string, string>,

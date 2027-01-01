@@ -83,7 +83,6 @@ export const servicesJa: typeof servicesZh = {
         apm_rps: "リクエスト数",
         error_rate: "エントリーのエラー率",
         avg_latency: "エントリーの平均レイテンシ",
-        request_rate: "エントリーのリクエスト数",
         log_error_count: "エラーログ件数",
         log_warn_count: "警告ログ件数",
       } as Record<string, string>,

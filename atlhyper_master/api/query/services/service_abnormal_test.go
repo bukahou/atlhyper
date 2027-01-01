@@ -1,6 +1,8 @@
 package services
 
 import (
+	"os"
+	"regexp"
 	"testing"
 
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -72,5 +74,30 @@ func TestMetricRanges_SmallRPS(t *testing.T) {
 	a := abnormalMetrics(b)
 	if len(a) != 1 || a[0].Current != 0.0311 || a[0].Baseline != 0.00222 {
 		t.Errorf("异常里的请求量同样按有效数字：%+v", a)
+	}
+}
+
+// 页面给「不在平时范围里」的指标写的叫法，每一个都是指标表里有的（不会产生的指标不留叫法）
+func TestAbnormalMetricLabels_Registered(t *testing.T) {
+	block := regexp.MustCompile(`(?s)\n {6}metrics: \{\n(.*?)\n {6}\}`)
+	key := regexp.MustCompile(`(?m)^ +(\w+): "`)
+	for _, lang := range []string{"zh", "ja", "en"} {
+		src, err := os.ReadFile("../../../../atlhyper_web/src/i18n/locales/ui-services-" + lang + ".ts")
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := block.FindSubmatch(src)
+		if found == nil {
+			t.Fatalf("%s：找不到指标的叫法", lang)
+		}
+		keys := key.FindAllSubmatch(found[1], -1)
+		if len(keys) < 5 {
+			t.Fatalf("%s：只找到 %d 个叫法", lang, len(keys))
+		}
+		for _, k := range keys {
+			if name := string(k[1]); aiops.MetricLabel(name) == name {
+				t.Errorf("%s：%s 不在指标表里", lang, name)
+			}
+		}
 	}
 }

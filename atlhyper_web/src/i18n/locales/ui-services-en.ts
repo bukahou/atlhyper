@@ -83,7 +83,6 @@ export const servicesEn: typeof servicesZh = {
         apm_rps: "Requests",
         error_rate: "Ingress error rate",
         avg_latency: "Ingress average latency",
-        request_rate: "Ingress requests",
         log_error_count: "Error logs",
         log_warn_count: "Warning logs",
       },
