@@ -37,59 +37,6 @@ type APMWindowFetcher interface {
 	FetchAPMWindow(r *http.Request, clusterID string, want APMRequest) (*model.APMWindow, error)
 }
 
-// APMRequest 这一页要哪些：服务统计之外的 Parts；Series 查同一个时间窗的分桶曲线（Service 非空时只查这个服务的，
-// Env 非 nil 时只查这个环境的）
-type APMRequest struct {
-	Parts              apmwindow.Parts
-	Series             bool
-	Service, Namespace string
-	Env                *string
-}
-
-// maxEnvParamLen env 参数的长度上限（与 Agent 指令的上限一致）
-const maxEnvParamLen = 128
-
-// envParam 查询参数 env：不带 = nil（全部环境）；带了（含空值 env=，表示未标环境）= 指向它。超长时 ok 为假
-func envParam(r *http.Request) (env *string, ok bool) {
-	return optionalParam(r, "env", maxEnvParamLen)
-}
-
-// EnvGroupInvalid env_group 写得不对时给看的人的一句
-const EnvGroupInvalid = "env_group 要写成 production、dev 这样的一组"
-
-// EnvGroupParam 查询参数 env_group：只看这一组环境的（apm.EnvGroupOf）；不带 = 空串（全部）。不认识的写法时 ok 为假
-func EnvGroupParam(r *http.Request) (group string, ok bool) {
-	group = r.URL.Query().Get("env_group")
-	return group, group == "" || apm.ValidEnvGroup(group)
-}
-
-// namespaceParam 可选的 namespace 参数（与 env 同一种写法：没有 = 不分命名空间，namespace= 是没有命名空间的）
-func namespaceParam(r *http.Request) (namespace *string, ok bool) {
-	return optionalParam(r, "namespace", maxNamespaceParamLen)
-}
-
-// maxNamespaceParamLen K8s 命名空间名的上限（服务命名空间按同一个上限）
-const maxNamespaceParamLen = 253
-
-// optionalParam 可选参数：没有为 nil；有（含空串）时给它的值；超过 limit 个字节 ok = false
-func optionalParam(r *http.Request, name string, limit int) (v *string, ok bool) {
-	q := r.URL.Query()
-	if !q.Has(name) {
-		return nil, true
-	}
-	s := q.Get(name)
-	return &s, len(s) <= limit
-}
-
-// WindowError 按时间窗查询失败：状态码、原因代码与一句说明（不含 Agent 原文）
-type WindowError struct {
-	Status  int
-	Code    string
-	Message string
-}
-
-func (e *WindowError) Error() string { return e.Message }
-
 // apmWindow 这次请求的时间窗统计；失败时已写好响应并返回 false
 func (h *ServicesHandler) apmWindow(w http.ResponseWriter, r *http.Request, clusterID string, want APMRequest) (*model.APMWindow, bool) {
 	if h.window == nil {
@@ -158,15 +105,6 @@ func (h *ServicesHandler) Directory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
-}
-
-// writeServicesError 存储还没就绪、这几份没查到时 404 no_snapshot（不是「没有服务」，也不是「没有这个服务」），其余 500
-func writeServicesError(w http.ResponseWriter, err error, msg string) {
-	if errors.Is(err, model.ErrSnapshotNotReady) {
-		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "数据尚未就绪")
-		return
-	}
-	writeError(w, http.StatusInternalServerError, msg)
 }
 
 // Detail GET /api/v2/observe/services/{namespace}/{name}：一个服务的详情（name 是链路里的服务名或 K8s Service 名）；两边都没有时 404 not_found

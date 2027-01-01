@@ -30,7 +30,7 @@ func (h *PodSeriesHandler) params(w http.ResponseWriter, r *http.Request) (clust
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "Pod 曲线没有接上")
 		return "", win, false
 	}
-	if clusterID, ok = clusterParam(w, r); !ok {
+	if clusterID, ok = RequireClusterID(w, r); !ok {
 		return "", win, false
 	}
 	from, to, err := ParseTimeWindow(r, podSeriesDefaultWindow, time.Now())

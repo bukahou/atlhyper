@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
@@ -171,4 +172,13 @@ func WriteInputProblem(w http.ResponseWriter, status int, p *model.InputProblem)
 // WriteViewError 写带原因代码的出错响应
 func WriteViewError(w http.ResponseWriter, status int, code ViewErrorCode, message string) {
 	WriteJSON(w, status, ViewError{Error: message, Code: code})
+}
+
+// writeServicesError 存储还没就绪、这几份没查到时 404 no_snapshot（不是「没有服务」，也不是「没有这个服务」），其余 500
+func writeServicesError(w http.ResponseWriter, err error, msg string) {
+	if errors.Is(err, model.ErrSnapshotNotReady) {
+		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "数据尚未就绪")
+		return
+	}
+	writeError(w, http.StatusInternalServerError, msg)
 }
