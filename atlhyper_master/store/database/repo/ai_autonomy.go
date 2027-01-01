@@ -36,11 +36,7 @@ func (r *aiAutonomyRepo) SaveWithTriggerMode(ctx context.Context, a *database.AI
 	defer func() { _ = tx.Rollback() }()
 	if mode != "" {
 		q, args := r.dialect.SetTriggerMode(role, mode, a.UpdatedAt)
-		res, err := tx.ExecContext(ctx, q, args...)
-		if err != nil {
-			return err
-		}
-		n, err := res.RowsAffected()
+		n, err := execAffected(ctx, tx, q, args...)
 		if err != nil {
 			return err
 		}

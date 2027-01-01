@@ -20,16 +20,7 @@ func newAIRoleBudgetRepo(db *sql.DB, dialect database.AIRoleBudgetDialect) *aiRo
 
 func (r *aiRoleBudgetRepo) Get(ctx context.Context, role string) (*database.AIRoleBudget, error) {
 	query, args := r.dialect.SelectByRole(role)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if rows.Next() {
-		return r.dialect.ScanRow(rows)
-	}
-	return nil, rows.Err() // 没有行是 nil, nil；读取出错要报出来
+	return queryRowOrNil(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *aiRoleBudgetRepo) ListAll(ctx context.Context) ([]*database.AIRoleBudget, error) {
@@ -75,11 +66,7 @@ func (r *aiRoleBudgetRepo) ResetMonthlyUsage(ctx context.Context, role string, p
 
 // execReset 执行带周期条件的清零，按影响行数说这次是否清了
 func (r *aiRoleBudgetRepo) execReset(ctx context.Context, query string, args []any) (bool, error) {
-	res, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
+	n, err := execAffected(ctx, r.db, query, args...)
 	if err != nil {
 		return false, err
 	}

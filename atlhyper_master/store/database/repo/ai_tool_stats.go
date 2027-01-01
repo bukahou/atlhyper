@@ -24,16 +24,12 @@ func (r *aiToolStatsRepo) CountToolCalls(ctx context.Context, q database.AuditTo
 	if err != nil {
 		return nil, fmt.Errorf("数审计里的工具调用: %w", err)
 	}
-	defer rows.Close()
-	out := []database.AuditToolCallCount{}
-	for rows.Next() {
-		var c database.AuditToolCallCount
+	return collectRows(rows, []database.AuditToolCallCount{}, func(rows *sql.Rows) (c database.AuditToolCallCount, err error) {
 		if err := rows.Scan(&c.Path, &c.Code, &c.DurationMs, &c.Count, &c.ResultChars, &c.Sized); err != nil {
-			return nil, fmt.Errorf("读审计里的工具调用: %w", err)
+			return c, fmt.Errorf("读审计里的工具调用: %w", err)
 		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
+		return c, nil
+	})
 }
 
 func (r *aiToolStatsRepo) SumReusedConclusions(ctx context.Context, clusterID, eventType, skipReason string, since, until time.Time) (database.ReusedConclusions, error) {
