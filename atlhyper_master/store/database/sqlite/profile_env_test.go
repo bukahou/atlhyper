@@ -10,7 +10,7 @@ import (
 // 剖析页签按环境列：只列这个环境的与不知道环境的（加环境之前抓的，阳性对照）；不带环境时都列（与以前一样）
 func TestProfileSelectByService_Env(t *testing.T) {
 	db := openLatestTestDB(t)
-	d := &profileDialect{}
+	d := NewDialect().Profile()
 	at := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
 	prod, dev := "prod", "dev"
 	for i, env := range []*string{nil, &prod, &dev} {

@@ -2,14 +2,13 @@
 package sqlite
 
 import (
-	"database/sql"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
-type eventDialect struct{}
+type eventDialect struct{ portable.EventDialect }
 
 // Upsert 按去重键写入事件。
 //
@@ -46,58 +45,6 @@ func (d *eventDialect) Upsert(event *database.ClusterEvent) (string, []any) {
 	return query, args
 }
 
-func (d *eventDialect) ListByCluster(clusterID string, opts database.EventQueryOpts) (string, []any) {
-	query := `
-		SELECT id, dedup_key, cluster_id, namespace, name, type, reason, message,
-			source_component, source_host,
-			involved_kind, involved_name, involved_namespace,
-			first_timestamp, last_timestamp, count, created_at, updated_at
-		FROM cluster_events
-		WHERE cluster_id = ?
-	`
-	args := []any{clusterID}
-
-	if opts.Type != "" {
-		query += " AND type = ?"
-		args = append(args, opts.Type)
-	}
-	if !opts.Since.IsZero() {
-		query += " AND last_timestamp >= ?"
-		args = append(args, portable.UTCStamp(opts.Since))
-	}
-
-	query += " ORDER BY last_timestamp DESC"
-
-	if opts.Limit > 0 {
-		query += " LIMIT ?"
-		args = append(args, opts.Limit)
-	}
-	if opts.Offset > 0 {
-		query += " OFFSET ?"
-		args = append(args, opts.Offset)
-	}
-
-	return query, args
-}
-
-func (d *eventDialect) ListByInvolvedResource(clusterID, kind, namespace, name string) (string, []any) {
-	query := `
-		SELECT id, dedup_key, cluster_id, namespace, name, type, reason, message,
-			source_component, source_host,
-			involved_kind, involved_name, involved_namespace,
-			first_timestamp, last_timestamp, count, created_at, updated_at
-		FROM cluster_events
-		WHERE cluster_id = ? AND involved_kind = ? AND involved_namespace = ? AND involved_name = ?
-		ORDER BY last_timestamp DESC
-	`
-	return query, []any{clusterID, kind, namespace, name}
-}
-
-func (d *eventDialect) DeleteBefore(clusterID string, before time.Time) (string, []any) {
-	return "DELETE FROM cluster_events WHERE cluster_id = ? AND last_timestamp < ?",
-		[]any{clusterID, portable.UTCStamp(before)}
-}
-
 func (d *eventDialect) DeleteOldest(clusterID string, count int64) (string, []any) {
 	return `
 		DELETE FROM cluster_events WHERE id IN (
@@ -105,10 +52,6 @@ func (d *eventDialect) DeleteOldest(clusterID string, count int64) (string, []an
 			ORDER BY last_timestamp ASC LIMIT ?
 		)
 	`, []any{clusterID, count}
-}
-
-func (d *eventDialect) CountByCluster(clusterID string) (string, []any) {
-	return "SELECT COUNT(*) FROM cluster_events WHERE cluster_id = ?", []any{clusterID}
 }
 
 func (d *eventDialect) CountByHourAndKind(clusterID string, since time.Time) (string, []any) {
@@ -123,34 +66,6 @@ func (d *eventDialect) CountByHourAndKind(clusterID string, since time.Time) (st
 		ORDER BY hour ASC, count DESC
 	`
 	return query, []any{clusterID, portable.UTCStamp(since)}
-}
-
-func (d *eventDialect) ScanRow(rows *sql.Rows) (*database.ClusterEvent, error) {
-	var e database.ClusterEvent
-	var firstTS, lastTS, createdAt, updatedAt string
-	err := rows.Scan(
-		&e.ID, &e.DedupKey, &e.ClusterID, &e.Namespace, &e.Name,
-		&e.Type, &e.Reason, &e.Message,
-		&e.SourceComponent, &e.SourceHost,
-		&e.InvolvedKind, &e.InvolvedName, &e.InvolvedNamespace,
-		&firstTS, &lastTS, &e.Count, &createdAt, &updatedAt,
-	)
-	if err != nil {
-		return nil, err
-	}
-	e.FirstTimestamp, _ = time.Parse(time.RFC3339, firstTS)
-	e.LastTimestamp, _ = time.Parse(time.RFC3339, lastTS)
-	e.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	e.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
-	return &e, nil
-}
-
-func (d *eventDialect) ScanHourlyKindCount(rows *sql.Rows) (*database.HourlyKindCount, error) {
-	var h database.HourlyKindCount
-	if err := rows.Scan(&h.Hour, &h.Kind, &h.Count); err != nil {
-		return nil, err
-	}
-	return &h, nil
 }
 
 var _ database.EventDialect = (*eventDialect)(nil)

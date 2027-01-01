@@ -3,21 +3,11 @@
 package sqlite
 
 import (
-	"database/sql"
-	"time"
-
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
-type sloDialect struct{}
-
-// ==================== Targets ====================
-
-func (d *sloDialect) SelectTargets(clusterID string) (string, []any) {
-	return `SELECT id, cluster_id, host, ingress_name, ingress_class, namespace, tls, window_days, availability_target, p95_latency_target, created_at, updated_at
-		FROM slo_targets WHERE cluster_id = ? ORDER BY host`, []any{clusterID}
-}
+type sloDialect struct{ portable.SLODialect }
 
 func (d *sloDialect) UpsertTarget(t *database.SLOTarget) (string, []any) {
 	query := `INSERT INTO slo_targets (cluster_id, host, ingress_name, ingress_class, namespace, tls, window_days, availability_target, p95_latency_target, created_at, updated_at)
@@ -39,22 +29,6 @@ func (d *sloDialect) UpsertTarget(t *database.SLOTarget) (string, []any) {
 	return query, args
 }
 
-func (d *sloDialect) ScanTarget(rows *sql.Rows) (*database.SLOTarget, error) {
-	t := &database.SLOTarget{}
-	var tls int
-	var createdAt, updatedAt string
-	err := rows.Scan(&t.ID, &t.ClusterID, &t.Host, &t.IngressName, &t.IngressClass,
-		&t.Namespace, &tls, &t.WindowDays, &t.AvailabilityTarget, &t.P95LatencyTarget,
-		&createdAt, &updatedAt)
-	if err != nil {
-		return nil, err
-	}
-	t.TLS = tls == 1
-	t.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	t.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
-	return t, nil
-}
-
 // ==================== Route Mapping ====================
 
 func (d *sloDialect) UpsertRouteMapping(m *database.SLORouteMapping) (string, []any) {
@@ -73,50 +47,6 @@ func (d *sloDialect) UpsertRouteMapping(m *database.SLORouteMapping) (string, []
 		portable.UTCStamp(m.CreatedAt), portable.UTCStamp(m.UpdatedAt),
 	}
 	return query, args
-}
-
-func (d *sloDialect) SelectRouteMappingByServiceKey(clusterID, serviceKey string) (string, []any) {
-	return `SELECT id, cluster_id, domain, path_prefix, ingress_name, namespace, tls, service_key, service_name, service_port, created_at, updated_at
-		FROM slo_route_mapping WHERE cluster_id = ? AND service_key = ?`,
-		[]any{clusterID, serviceKey}
-}
-
-func (d *sloDialect) SelectRouteMappingsByDomain(clusterID, domain string) (string, []any) {
-	return `SELECT id, cluster_id, domain, path_prefix, ingress_name, namespace, tls, service_key, service_name, service_port, created_at, updated_at
-		FROM slo_route_mapping WHERE cluster_id = ? AND domain = ? ORDER BY path_prefix, service_key`,
-		[]any{clusterID, domain}
-}
-
-func (d *sloDialect) SelectAllRouteMappings(clusterID string) (string, []any) {
-	return `SELECT id, cluster_id, domain, path_prefix, ingress_name, namespace, tls, service_key, service_name, service_port, created_at, updated_at
-		FROM slo_route_mapping WHERE cluster_id = ? ORDER BY domain, path_prefix, service_key`,
-		[]any{clusterID}
-}
-
-func (d *sloDialect) SelectAllDomains(clusterID string) (string, []any) {
-	return `SELECT DISTINCT domain FROM slo_route_mapping WHERE cluster_id = ? ORDER BY domain`,
-		[]any{clusterID}
-}
-
-func (d *sloDialect) DeleteRouteMapping(clusterID, domain, pathPrefix, serviceKey string) (string, []any) {
-	return `DELETE FROM slo_route_mapping WHERE cluster_id = ? AND domain = ? AND path_prefix = ? AND service_key = ?`,
-		[]any{clusterID, domain, pathPrefix, serviceKey}
-}
-
-func (d *sloDialect) ScanRouteMapping(rows *sql.Rows) (*database.SLORouteMapping, error) {
-	m := &database.SLORouteMapping{}
-	var tls int
-	var createdAt, updatedAt string
-	err := rows.Scan(&m.ID, &m.ClusterID, &m.Domain, &m.PathPrefix, &m.IngressName,
-		&m.Namespace, &tls, &m.ServiceKey, &m.ServiceName, &m.ServicePort,
-		&createdAt, &updatedAt)
-	if err != nil {
-		return nil, err
-	}
-	m.TLS = tls == 1
-	m.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
-	m.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
-	return m, nil
 }
 
 var _ database.SLODialect = (*sloDialect)(nil)

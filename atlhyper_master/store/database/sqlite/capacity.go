@@ -1,14 +1,11 @@
 package sqlite
 
 import (
-	"fmt"
-	"time"
-
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
-type capacityResultDialect struct{}
+type capacityResultDialect struct{ portable.CapacityResultDialect }
 
 func (d *Dialect) CapacityResult() database.CapacityResultDialect { return &capacityResultDialect{} }
 
@@ -30,20 +27,6 @@ func (d *capacityResultDialect) Get(clusterID, kind, key string) (string, []any)
 
 func (d *capacityResultDialect) Delete(clusterID, kind, key string) (string, []any) {
 	return `DELETE FROM capacity_results WHERE cluster_id = ? AND kind = ? AND key = ?`, []any{clusterID, kind, key}
-}
-
-func (d *capacityResultDialect) ScanRow(row interface{ Scan(...any) error }) (*database.CapacityResult, error) {
-	r := &database.CapacityResult{}
-	var at string
-	if err := row.Scan(&r.ClusterID, &r.Kind, &r.Key, &at, &r.ResultJSON); err != nil {
-		return nil, err
-	}
-	t, err := time.Parse(time.RFC3339, at)
-	if err != nil {
-		return nil, fmt.Errorf("capacity_results 的 computed_at %q: %w", at, err)
-	}
-	r.ComputedAt = t
-	return r, nil
 }
 
 var _ database.CapacityResultDialect = (*capacityResultDialect)(nil)
