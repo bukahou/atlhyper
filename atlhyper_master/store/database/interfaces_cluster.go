@@ -70,6 +70,8 @@ type EventDialect interface {
 	ListByCluster(clusterID string, opts EventQueryOpts) (query string, args []any)
 	ListByInvolvedResource(clusterID, kind, namespace, name string) (query string, args []any)
 	DeleteBefore(clusterID string, before time.Time) (query string, args []any)
+	// DeleteOldest 删掉最近一次发生得最早的 count 条
+	DeleteOldest(clusterID string, count int64) (query string, args []any)
 	CountByCluster(clusterID string) (query string, args []any)
 	CountByHourAndKind(clusterID string, since time.Time) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*ClusterEvent, error)

@@ -20,6 +20,7 @@ type DB struct {
 	ServiceAccount ServiceAccountRepository // 服务账号与访问令牌的接口定义见 interfaces_service_account.go
 	APIToken       APITokenRepository
 	AuthSessions   AuthSessionRepository // 网页登录的会话与刷新令牌，接口定义见 interfaces_auth_session.go
+	MCPRequests    MCPRequestRepository  // 外部程序等人点允许的连接请求，接口定义见 interfaces_mcp_request.go
 	Event          ClusterEventRepository
 	NotifyPolicy   NotifyPolicyRepository // 到 NotifySMTP 为止的接口定义见 interfaces_notify.go
 	NotifyAlert    NotifyAlertRepository
@@ -131,6 +132,7 @@ type Dialect interface {
 	ServiceAccount() ServiceAccountDialect
 	APIToken() APITokenDialect
 	AuthSession() AuthSessionDialect
+	MCPRequest() MCPRequestDialect
 	Event() EventDialect
 	NotifyPolicy() NotifyPolicyDialect
 	NotifyAlert() NotifyAlertDialect
@@ -183,6 +185,7 @@ type Dialect interface {
 	TracedServiceWorkload() TracedServiceWorkloadDialect
 	ServiceColor() ServiceColorDialect
 	NodeBoot() NodeBootDialect
+	WorkloadImages() WorkloadImagesDialect
 	NewUsual() NewUsualDialect
 	AIToolStats() AIToolStatsDialect
 	GitHubInstall() GitHubInstallDialect

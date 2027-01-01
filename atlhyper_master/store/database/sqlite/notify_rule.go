@@ -61,6 +61,10 @@ func (d *notifyRuleDialect) SelectAll() (string, []any) {
 	return "SELECT " + notifyRuleColumns + " FROM notify_rules ORDER BY position, id", nil
 }
 
+func (d *notifyRuleDialect) SelectIDs() (string, []any) {
+	return "SELECT id FROM notify_rules", nil
+}
+
 func (d *notifyRuleDialect) SelectMaxPosition() (string, []any) {
 	return "SELECT COALESCE(MAX(position), 0) FROM notify_rules", nil
 }

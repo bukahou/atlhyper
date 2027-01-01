@@ -50,6 +50,7 @@ func Init(db *database.DB, dialect database.Dialect, more ...Option) {
 	db.ServiceAccount = newServiceAccountRepo(db.Conn, dialect.ServiceAccount())
 	db.APIToken = newAPITokenRepo(db.Conn, dialect.APIToken())
 	db.AuthSessions = newAuthSessionRepo(db.Conn, dialect.AuthSession())
+	db.MCPRequests = newMCPRequestRepo(db.Conn, dialect.MCPRequest())
 	db.Event = newEventRepo(db.Conn, dialect.Event())
 	db.NotifyPolicy = newNotifyPolicyRepo(db.Conn, dialect.NotifyPolicy())
 	db.NotifyAlert = newNotifyAlertRepo(db.Conn, dialect.NotifyAlert())
@@ -112,7 +113,7 @@ func Init(db *database.DB, dialect database.Dialect, more ...Option) {
 	db.CodeLocate = newCodeLocateRepo(db.Conn, dialect.CodeLocate())
 	db.ChangeEvents = newChangeEventRepo(db.Conn, dialect.ChangeEvent())
 	db.NodeBoots = newNodeBootRepo(db.Conn, dialect.NodeBoot())
-	db.WorkloadImages = &workloadImagesRepo{db: db.Conn}
+	db.WorkloadImages = newWorkloadImagesRepo(db.Conn, dialect.WorkloadImages())
 	db.NewUsuals = newNewUsualRepo(db.Conn, dialect.NewUsual())
 	db.AIToolStats = newAIToolStatsRepo(db.Conn, dialect.AIToolStats())
 }

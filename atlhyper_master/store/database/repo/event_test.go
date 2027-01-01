@@ -126,3 +126,31 @@ func TestEventUpsert_BackfillsSourceHost(t *testing.T) {
 		t.Fatalf("空值不应覆盖已知主机，source_host = %q", got)
 	}
 }
+
+// 超过上限时删最近一次发生得最早的；没超过的不动，别的集群不受影响
+func TestEventDeleteOldest_KeepsNewest(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	last := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	for i, row := range []struct{ key, cluster string }{{"oldest", "c1"}, {"middle", "c1"}, {"newest", "c1"}, {"other", "c2"}} {
+		event := warningEvent(1, last.Add(time.Duration(i)*time.Minute), "x")
+		event.DedupKey, event.ClusterID = row.key, row.cluster
+		if err := db.Event.UpsertBatch(ctx, []*database.ClusterEvent{event}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, step := range []struct {
+		keep    int
+		deleted int64
+	}{{3, 0}, {1, 2}} {
+		if n, err := db.Event.DeleteOldest(ctx, "c1", step.keep); err != nil || n != step.deleted {
+			t.Fatalf("留 %d 条：删了 %d 条（%v），应为 %d", step.keep, n, err, step.deleted)
+		}
+	}
+	if left := storedEvent(t, db); left.DedupKey != "newest" {
+		t.Errorf("留下的是 %s，应为最新的", left.DedupKey)
+	}
+	if n, err := db.Event.CountByCluster(ctx, "c2"); err != nil || n != 1 {
+		t.Errorf("别的集群剩 %d 条（%v），应为 1", n, err)
+	}
+}

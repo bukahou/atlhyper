@@ -146,6 +146,19 @@ func (d *aiReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {
 	return r, nil
 }
 
+func (d *aiReportDialect) SelectLatest(clusterID, role string) (string, []any) {
+	return `SELECT r.id, r.incident_id, COALESCE(r.summary, ''), COALESCE(r.root_cause_analysis, ''), r.findings FROM ai_reports r
+		JOIN (SELECT MAX(id) AS id FROM ai_reports WHERE cluster_id = ? AND role = ? AND incident_id != '' GROUP BY incident_id) latest ON latest.id = r.id`, []any{clusterID, role}
+}
+
+func (d *aiReportDialect) ScanLatest(rows *sql.Rows) (*database.AIReport, error) {
+	r := &database.AIReport{}
+	if err := rows.Scan(&r.ID, &r.IncidentID, &r.Summary, &r.RootCauseAnalysis, &r.Findings); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
 // selectAIReportColumns 共用的 SELECT 列列表
 const selectAIReportColumns = `SELECT id, incident_id, cluster_id, role, trigger,
 	summary, root_cause_analysis, recommendations, similar_incidents,

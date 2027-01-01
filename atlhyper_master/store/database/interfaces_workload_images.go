@@ -19,3 +19,13 @@ type WorkloadImagesRepository interface {
 	// Save 写入（同一个对象整行替换）并删掉 gone 里已经不在的对象；一个事务里写完，失败时都不写
 	Save(ctx context.Context, clusterID string, rows []WorkloadImages, gone []string) error
 }
+
+// WorkloadImagesDialect 工作负载上次见到的镜像的 SQL 方言
+type WorkloadImagesDialect interface {
+	ListByCluster(clusterID string) (query string, args []any)
+	// Upsert 写进 clusterID 这个集群；row 里的 ClusterID 不看
+	Upsert(clusterID string, row WorkloadImages) (query string, args []any)
+	Delete(clusterID, entityKey string) (query string, args []any)
+	// ScanRow 读 ListByCluster 的一行；ClusterID 不在查出来的列里，由调用方填
+	ScanRow(row interface{ Scan(...any) error }) (WorkloadImages, error)
+}

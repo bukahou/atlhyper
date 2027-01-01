@@ -167,10 +167,29 @@ type AIOpsIncidentDialect interface {
 	Recur(id, state, eventType string, at time.Time) (string, []any)
 	// CountTimelineAt 这起事件在 at 这一时刻（秒）有几条 eventType 类的时间线
 	CountTimelineAt(incidentID, eventType string, at time.Time) (string, []any)
+	// SelectIncidents 按条件列出；CountIncidents 同样的条件（次序、Limit、Offset 除外）有几起
+	SelectIncidents(opts AIOpsIncidentQueryOpts) (string, []any)
+	CountIncidents(opts AIOpsIncidentQueryOpts) (string, []any)
+	// SelectIncidentsByEntity 主体是其中一个键，或成员实体里有其中一个键；entityKeys 至少一个
+	SelectIncidentsByEntity(clusterID string, entityKeys []string, since time.Time) (string, []any)
+	// CountSince 到 SelectTopSubjects 是 since 起开始的事件的统计，计划内的中断（转成正常故障的除外）都不算
+	CountSince(clusterID string, since time.Time) (string, []any)
+	// CountActiveSince 仍在异常中的（警告 / 事件中）；恢复观察中的问题已经消失，不算
+	CountActiveSince(clusterID string, since time.Time) (string, []any)
+	// AverageDurationSince 已解决的平均时长（秒），一起都没有时是 NULL；失联关闭的（stale）、人认作新的平时的（new_usual）不算恢复，与 aiops.RecoveryOf 同一判断
+	AverageDurationSince(clusterID string, since time.Time) (string, []any)
+	CountRecurringSince(clusterID string, since time.Time) (string, []any)
+	// CountBySeveritySince、CountByStateSince 每行一个严重度（状态）与它的起数
+	CountBySeveritySince(clusterID string, since time.Time) (string, []any)
+	CountByStateSince(clusterID string, since time.Time) (string, []any)
+	// SelectTopSubjects 每行一个主体与它的起数，多的在前
+	SelectTopSubjects(clusterID string, since time.Time, limit int) (string, []any)
 	InsertEntity(entity *AIOpsIncidentEntity) (string, []any)
 	SelectEntities(incidentID string) (string, []any)
 	InsertTimeline(entry *AIOpsIncidentTimeline) (string, []any)
 	SelectTimeline(incidentID string) (string, []any)
+	// SelectHavingTimeline 这几起里，时间线上有过这一类记录的事件号（不重复）
+	SelectHavingTimeline(eventType string, incidentIDs ...string) (string, []any)
 	UpsertSignal(signal *AIOpsIncidentSignal) (string, []any)
 	SelectSignals(incidentIDs ...string) (string, []any)
 	ScanSignal(rows *sql.Rows) (*AIOpsIncidentSignal, error)

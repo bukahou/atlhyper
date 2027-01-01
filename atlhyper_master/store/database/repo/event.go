@@ -75,13 +75,8 @@ func (r *eventRepo) DeleteOldest(ctx context.Context, clusterID string, keepCoun
 	}
 
 	deleteCount := total - int64(keepCount)
-	// 使用子查询删除最旧的记录
-	return execAffected(ctx, r.db, `
-		DELETE FROM cluster_events WHERE id IN (
-			SELECT id FROM cluster_events WHERE cluster_id = ?
-			ORDER BY last_timestamp ASC LIMIT ?
-		)
-	`, clusterID, deleteCount)
+	query, args := r.dialect.DeleteOldest(clusterID, deleteCount)
+	return execAffected(ctx, r.db, query, args...)
 }
 
 func (r *eventRepo) CountByCluster(ctx context.Context, clusterID string) (int64, error) {

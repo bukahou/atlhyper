@@ -31,11 +31,8 @@ func (r *aiopsIncidentRepo) SignalsOf(ctx context.Context, incidentIDs []string)
 func (r *aiopsIncidentRepo) HavingTimeline(ctx context.Context, incidentIDs []string, eventType string) (map[string]bool, error) {
 	out := map[string]bool{}
 	for ids := range slices.Chunk(incidentIDs, idsPerQuery) {
-		args := []any{eventType}
-		for _, id := range ids {
-			args = append(args, id)
-		}
-		having, err := queryMap(ctx, r.db, scanMember[string], "SELECT DISTINCT incident_id FROM aiops_incident_timeline WHERE event_type = ? AND incident_id IN ("+placeholders(len(ids))+")", args...)
+		query, args := r.dialect.SelectHavingTimeline(eventType, ids...)
+		having, err := queryMap(ctx, r.db, scanMember[string], query, args...)
 		if err != nil {
 			return nil, err
 		}

@@ -41,7 +41,7 @@ var (
 // Off 没打开 MCP 入口的那一种：只有断开与清除能用
 func Off(t testing.TB, db *database.DB) *programaccess.ProgramAccess {
 	t.Helper()
-	programs, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Users: db.User, RootKey: RootKey})
+	programs, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Users: db.User, Waiting: db.MCPRequests, RootKey: RootKey})
 	if err != nil {
 		t.Fatal(err)
 	}

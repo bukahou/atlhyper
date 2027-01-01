@@ -20,10 +20,13 @@ func (r *aiReportRepo) LatestQuickLooks(ctx context.Context, clusterID string) (
 // latestOf 各起事件这个角色最近的一份
 func (r *aiReportRepo) latestOf(ctx context.Context, clusterID, role string) (map[string]*database.AIReport, error) {
 	scan := func(rows *sql.Rows) (string, *database.AIReport, error) {
-		report := &database.AIReport{ClusterID: clusterID, Role: role}
-		err := rows.Scan(&report.ID, &report.IncidentID, &report.Summary, &report.RootCauseAnalysis, &report.Findings)
-		return report.IncidentID, report, err
+		report, err := r.dialect.ScanLatest(rows)
+		if err != nil {
+			return "", nil, err
+		}
+		report.ClusterID, report.Role = clusterID, role
+		return report.IncidentID, report, nil
 	}
-	return queryMap(ctx, r.db, scan, `SELECT r.id, r.incident_id, COALESCE(r.summary, ''), COALESCE(r.root_cause_analysis, ''), r.findings FROM ai_reports r
-		JOIN (SELECT MAX(id) AS id FROM ai_reports WHERE cluster_id = ? AND role = ? AND incident_id != '' GROUP BY incident_id) latest ON latest.id = r.id`, clusterID, role)
+	query, args := r.dialect.SelectLatest(clusterID, role)
+	return queryMap(ctx, r.db, scan, query, args...)
 }
