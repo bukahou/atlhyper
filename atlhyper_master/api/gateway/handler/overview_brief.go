@@ -22,9 +22,8 @@ func NewOverviewBriefHandler(briefs insight.BriefBuilder) *OverviewBriefHandler 
 
 // Brief GET /api/v2/overview/brief?cluster_id=&tz=：tz 是看的人的时区（IANA 名，缺省 UTC），只用来按日历切「最近 7 天」
 func (h *OverviewBriefHandler) Brief(w http.ResponseWriter, r *http.Request) {
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	loc, ok := viewerZone(r)

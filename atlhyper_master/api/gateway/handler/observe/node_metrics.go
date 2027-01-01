@@ -60,9 +60,8 @@ func (h *NodeMetricsHandler) History(w http.ResponseWriter, r *http.Request) {
 //   - ≤60min: Concentrator 预聚合（1min 精度）
 //   - >60min: Command → Agent → ClickHouse
 func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, nodeName string) {
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		writeInvalidQuery(w, "cluster_id is required")
+	clusterID, ok := handler.RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 

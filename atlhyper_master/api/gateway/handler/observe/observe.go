@@ -107,12 +107,6 @@ func writeSnapshotMissing(w http.ResponseWriter, err error) {
 	handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "数据尚未就绪")
 }
 
-// requireClusterID 提取并校验 cluster_id 参数
-func requireClusterID(r *http.Request) (string, bool) {
-	clusterID := r.URL.Query().Get("cluster_id")
-	return clusterID, clusterID != ""
-}
-
 // maxWindowMinutes 观测查询的时间窗上限（规则在 apmwindow）
 const maxWindowMinutes = apmwindow.MaxWindowMinutes
 

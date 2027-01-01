@@ -43,9 +43,8 @@ func envQueryParam(w http.ResponseWriter, q url.Values) (*string, bool) {
 // TracesOperations GET /api/v2/observe/traces/operations：每个接口一行，占用时间多的在前（sort 可以换一列）。
 // 默认的 15 分钟读快照，其余时间窗经 Agent 查：与服务详情的接口表同一份结果（长的时间由各小时的统计合出来）
 func (h *ObserveHandler) TracesOperations(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := requireClusterID(r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
 	group, ok := handler.EnvGroupParam(r)
@@ -126,8 +125,8 @@ func (h *ObserveHandler) usualSlowest(ctx context.Context, clusterID string, ote
 // operationQuery 点开的是哪个接口、哪段时间；参数不对时已经回了 400，ok 为假
 func operationQuery(w http.ResponseWriter, r *http.Request) (clusterID string, p command.QueryTracesParams, ttl time.Duration, ok bool) {
 	q := r.URL.Query()
-	clusterID, ok = requireClusterID(r)
-	if !ok || q.Get("service") == "" || q.Get("operation") == "" {
+	clusterID = handler.ClusterIDFromQuery(r)
+	if clusterID == "" || q.Get("service") == "" || q.Get("operation") == "" {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "须给出 cluster_id、service 与 operation")
 		return "", p, 0, false
 	}

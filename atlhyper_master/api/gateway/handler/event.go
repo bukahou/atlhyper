@@ -37,9 +37,8 @@ func (h *EventHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	// 解析查询参数
 	params := r.URL.Query()
-	clusterID := params.Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "cluster_id required")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 

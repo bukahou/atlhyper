@@ -122,9 +122,8 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	clusterID, ok := requireClusterID(r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
-		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 

@@ -72,9 +72,8 @@ func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	clusterID := q.Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	state := q.Get("state")
@@ -124,9 +123,8 @@ func (h *ErrorGroupsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "错误合并没有接上")
 		return
 	}
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	from, to, err := h.errorsWindow(r)
@@ -152,9 +150,8 @@ func (h *ErrorGroupsHandler) MarkKnown(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "错误合并没有接上")
 		return
 	}
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	if err := h.svc.MarkKnown(r.Context(), clusterID, r.PathValue("fingerprint"), actorOf(r)); err != nil {

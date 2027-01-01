@@ -76,9 +76,8 @@ func collectOf(c model.MachineCollect) machines.Collect {
 
 // List GET /api/v2/machines?cluster_id=
 func (h *MachinesHandler) List(w http.ResponseWriter, r *http.Request) {
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	out, err := h.query.ListMachines(r.Context(), clusterID)

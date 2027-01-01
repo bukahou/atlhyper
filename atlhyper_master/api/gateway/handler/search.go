@@ -23,9 +23,8 @@ func NewSearchHandler(svc service.QuerySearch) *SearchHandler {
 // Search GET /api/v2/search?cluster_id=&q=&limit=
 func (h *SearchHandler) Search(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	clusterID := q.Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	limit := 0

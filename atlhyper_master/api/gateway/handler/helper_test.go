@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -35,5 +37,20 @@ func TestClusterIDFromQuery(t *testing.T) {
 				t.Errorf("ClusterIDFromQuery(%q) = %q, want %q", tt.query, got, tt.want)
 			}
 		})
+	}
+}
+
+// 没给集群时写 400 invalid_params、返回 false；给了时什么都不写
+func TestRequireClusterID(t *testing.T) {
+	rec := httptest.NewRecorder()
+	if id, ok := RequireClusterID(rec, httptest.NewRequest(http.MethodGet, "/", nil)); ok || id != "" || rec.Code != http.StatusBadRequest {
+		t.Errorf("没给：%q %v %d", id, ok, rec.Code)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"error":"缺少 cluster_id","code":"invalid_params"}` {
+		t.Errorf("没给时的响应：%s", got)
+	}
+	rec = httptest.NewRecorder()
+	if id, ok := RequireClusterID(rec, httptest.NewRequest(http.MethodGet, "/?cluster_id=c1", nil)); !ok || id != "c1" || rec.Body.Len() != 0 {
+		t.Errorf("给了：%q %v %s", id, ok, rec.Body)
 	}
 }

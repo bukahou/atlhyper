@@ -35,9 +35,8 @@ func (h *ProbesHandler) ready(w http.ResponseWriter) bool {
 }
 
 func clusterParam(w http.ResponseWriter, r *http.Request) (string, bool) {
-	id := r.URL.Query().Get("cluster_id")
-	if id == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	id, ok := RequireClusterID(w, r)
+	if !ok {
 		return "", false
 	}
 	return id, true

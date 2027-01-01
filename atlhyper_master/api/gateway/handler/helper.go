@@ -49,6 +49,16 @@ func ClusterIDFromQuery(r *http.Request) string {
 	return r.URL.Query().Get("cluster_id")
 }
 
+// RequireClusterID 取集群 ID；没给时写 400 invalid_params 并返回 false
+func RequireClusterID(w http.ResponseWriter, r *http.Request) (string, bool) {
+	clusterID := ClusterIDFromQuery(r)
+	if clusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+		return "", false
+	}
+	return clusterID, true
+}
+
 // RetentionDays 保留期折成天给页面照着说（不足一天按一天）；<= 0（不清理）为 0
 func RetentionDays(d time.Duration) int {
 	if d <= 0 {

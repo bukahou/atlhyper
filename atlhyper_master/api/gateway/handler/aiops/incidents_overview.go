@@ -11,9 +11,8 @@ import (
 // tz 是看的人的时区（IANA 名，如 Asia/Tokyo；缺省 UTC），只用来把「最近 7 天每天几起」按看的人的日历切
 func (h *AIOpsIncidentHandler) Overview(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	clusterID := q.Get("cluster_id")
-	if clusterID == "" {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := handler.RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	loc := time.UTC

@@ -107,9 +107,8 @@ func (h *ObserveHandler) GenAIContent(w http.ResponseWriter, r *http.Request) {
 }
 
 func genaiWindowParams(w http.ResponseWriter, r *http.Request) (clusterID string, from, to time.Time, ok bool) {
-	clusterID, ok = requireClusterID(r)
+	clusterID, ok = handler.RequireClusterID(w, r)
 	if !ok {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 cluster_id")
 		return "", time.Time{}, time.Time{}, false
 	}
 	from, to, err := handler.ParseTimeWindow(r, genaiDefaultWindow, time.Now())
@@ -121,11 +120,11 @@ func genaiWindowParams(w http.ResponseWriter, r *http.Request) (clusterID string
 }
 
 func genaiCallParams(w http.ResponseWriter, r *http.Request) (clusterID, traceID, spanID, service string, ok bool) {
-	clusterID, ok = requireClusterID(r)
+	if clusterID, ok = handler.RequireClusterID(w, r); !ok {
+		return "", "", "", "", false
+	}
 	traceID, spanID, service = r.PathValue("traceId"), r.PathValue("spanId"), r.URL.Query().Get("service")
 	switch {
-	case !ok:
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 cluster_id")
 	case traceID == "" || spanID == "" || len(traceID) > maxIDParam || len(spanID) > maxIDParam:
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "traceId / spanId 必填且不超过 128 个字符")
 	case service == "":

@@ -228,9 +228,8 @@ func (h *AIOpsIncidentHandler) Stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clusterID := handler.ClusterIDFromQuery(r)
-	if clusterID == "" {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "missing cluster_id parameter")
+	clusterID, ok := handler.RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 

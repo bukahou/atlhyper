@@ -26,9 +26,8 @@ func (h *PlatformHandler) Health(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "集群底层的检查没有接上")
 		return
 	}
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": h.svc.PlatformHealth(r.Context(), clusterID)})

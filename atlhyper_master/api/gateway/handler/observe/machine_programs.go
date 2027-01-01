@@ -15,9 +15,8 @@ import (
 
 // NodePrograms GET /api/v2/node-metrics/{name}/programs：一个节点上谁在用
 func (h *NodeMetricsHandler) NodePrograms(w http.ResponseWriter, r *http.Request) {
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		writeInvalidQuery(w, "cluster_id is required")
+	clusterID, ok := handler.RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	h.programs(w, r, clusterID, r.PathValue("name"))

@@ -110,9 +110,8 @@ func (h *ServicesHandler) apmWindow(w http.ResponseWriter, r *http.Request, clus
 
 // List 服务列表（数与迷你曲线按顶栏的时间窗，默认最近 15 分钟；按影响排序）；集群还没有快照时 404 not_found，没有链路数据时 200 + 空列表
 func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
-	clusterID := ClusterIDFromQuery(r)
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	env, ok := envParam(r)
@@ -145,9 +144,8 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 
 // Directory GET /api/v2/observe/services/directory：见过的服务的身份与环境清单；集群还没有快照时 404 not_found
 func (h *ServicesHandler) Directory(w http.ResponseWriter, r *http.Request) {
-	clusterID := ClusterIDFromQuery(r)
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	out, err := h.svc.GetServiceDirectory(r.Context(), clusterID)
@@ -209,9 +207,8 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 
 // Map GET /api/v2/observe/services/map：依赖图；集群还没有快照时 404 not_found，没有拓扑数据时 200 + 空图
 func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
-	clusterID := ClusterIDFromQuery(r)
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Parts: apmwindow.Parts{Topology: true}})

@@ -30,9 +30,8 @@ func (h *NamespaceHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
+	clusterID, ok := handler.RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	snap, ok := requireSnapshot(w, r, h.svc, clusterID)

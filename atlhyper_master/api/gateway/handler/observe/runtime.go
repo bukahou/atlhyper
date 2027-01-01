@@ -22,9 +22,8 @@ const (
 // ServiceRuntime GET /api/v2/observe/runtime/{namespace}/{service}?cluster_id&from&to&env：
 // 服务自己上报的运行时指标（各 Pod 合计）；没上报时 instrumented 为 false。带了 env（含空值 = 未标环境）只看这个环境的
 func (h *ObserveHandler) ServiceRuntime(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := requireClusterID(r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
 	ns, service := r.PathValue("namespace"), r.PathValue("service")
