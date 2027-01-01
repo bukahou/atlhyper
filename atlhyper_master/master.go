@@ -1,4 +1,4 @@
-// Package atlhyper_master Master V2 核心包
+// Package atlhyper_master 主控的核心包
 //
 // 本包提供 Master 的启动器，负责:
 //   - 初始化所有依赖 (Store, CommandBus, Database, Processor, Query, CommandService, AgentSDK, Gateway)
@@ -62,7 +62,7 @@ import (
 
 var log = logger.Module("Master")
 
-// Master 是 Master V2 的主结构体
+// Master 是主控的主结构体
 type Master struct {
 	store        datahub.Store
 	bus          mq.CommandBus
@@ -157,12 +157,17 @@ type moduleParts struct {
 	watchingParts
 }
 
-// newModules 一段造好了才轮到下一段：后一段要用的，写在它的参数里
-func newModules(cfg *config.AppConfig, opsLocation *time.Location) (moduleParts, error) {
+// newModules 一段造好了才轮到下一段：后一段要用的，写在它的参数里。库打开之后哪一段失败，都先关库再返回
+func newModules(cfg *config.AppConfig, opsLocation *time.Location) (_ moduleParts, err error) {
 	data, err := openStorage(cfg)
 	if err != nil {
 		return moduleParts{}, err
 	}
+	defer func() {
+		if err != nil {
+			closeStores(data.db, nil)
+		}
+	}()
 	access, err := newAccess(cfg, data)
 	if err != nil {
 		return moduleParts{}, err
@@ -185,8 +190,20 @@ func newModules(cfg *config.AppConfig, opsLocation *time.Location) (moduleParts,
 	return moduleParts{data, access, detection, intake, reads, investigating, watching}, nil
 }
 
+// closeStores 关掉主库与复发日志（没打开的为 nil）：停机的最后一步，与启动到一半失败时
+func closeStores(db *database.DB, journal database.RecurrenceJournal) {
+	if journal != nil {
+		if err := journal.Close(); err != nil {
+			log.Error("关闭复发日志库失败", "err", err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		log.Error("关闭数据库失败", "err", err)
+	}
+}
+
 // NewMaster 创建并初始化 Master 实例
-func NewMaster() (*Master, error) {
+func NewMaster() (_ *Master, err error) {
 	cfg := &config.GlobalConfig
 	startup, err := readStartup(cfg)
 	if err != nil {
@@ -196,6 +213,11 @@ func NewMaster() (*Master, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() {
+		if err != nil {
+			closeStores(modules.db, modules.recurJournal)
+		}
+	}()
 
 	services := newServices(cfg, startup, modules)
 
