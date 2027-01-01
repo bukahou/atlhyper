@@ -1,4 +1,4 @@
-// Master V2 启动入口
+// 主控的启动入口
 package main
 
 import (
@@ -32,7 +32,7 @@ func main() {
 		Format: config.GlobalConfig.Log.Format,
 	})
 
-	log.Info("AtlHyper Master V2 starting...")
+	log.Info("AtlHyper Master starting...")
 
 	// 创建 Master 实例
 	master, err := atlhyper_master.NewMaster()
