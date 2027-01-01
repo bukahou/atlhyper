@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/changes/record"
 	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
 	aiopsincident "AtlHyper/atlhyper_master/detect/aiops/incident"
+	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/detect/datagap/nodeagents"
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/detect/detectorswitch"
@@ -17,7 +18,11 @@ import (
 	"AtlHyper/atlhyper_master/intake/clockdiff"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/persist"
+	"AtlHyper/atlhyper_master/middleware/middlewaretroubles"
+	"AtlHyper/atlhyper_master/notify"
+	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -111,4 +116,38 @@ func (d *Detection) OnSnapshot(clusterID string) {
 	}
 	d.Engine.OnSnapshot(clusterID)
 	d.Changes.OnSnapshot(clusterID)
+}
+
+// NewConditions 告警条件与走同一条路的自带检测：过线并持续够久就经引擎开事件。从哪里读数由调用的一方接着填
+func (d *Detection) NewConditions(db *database.DB, probed alertcond.ProbeReader) *alertcond.Service {
+	conditions := alertcond.NewConditionService(db.AlertConditions, d.Engine, d.store)
+	d.Engine.SetConditionClearing(conditions)                                              // 条件与自带检测开的事件「已回落、确认中」与状态机的同一个判断（事件页、通知、自动调查）
+	conditions.SetProbes(probed)                                                           // 探测条件：各域名的最新状态与回放用的分桶结果
+	conditions.SetExpected(d.Engine)                                                       // 要开事件时，先问是不是计划内的中断
+	conditions.SetDetectors(d.Detectors, d.store)                                          // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
+	conditions.SetMiddleware(middlewaretroubles.NewWatcher(d.store, d.store, db.Settings)) // 自带检测「数据库、缓存出问题」说过什么记在设置表里
+	return conditions
+}
+
+// NotifierConfig 通知模块的配置：告警来源读哪里、自带检测里只发告警的几项开没开。网址、时区、语言与断着时漏掉的由调用的一方接着填
+func (d *Detection) NotifierConfig(db *database.DB, heartbeatExpire time.Duration) notify.Config {
+	traces, _ := d.Engine.(source.TraceShareReader)
+	enabled := func(detector model.DetectorKey) func() bool {
+		return func() bool { return d.Detectors.Enabled(detector) }
+	}
+	return notify.Config{
+		Repos:                  NotifyPipelineRepos(db, d.Engine),
+		SMTP:                   db.NotifySMTP,
+		Agents:                 d.store,
+		HeartbeatCheckInterval: heartbeatExpire / 2,
+		HeartbeatOfflineAfter:  heartbeatExpire,
+		HeartbeatEnabled:       enabled(model.DetectorAgentOffline),
+		Telemetry:              d.TelemetryGaps,
+		Clocks:                 d.Clocks,
+		TraceShare:             traces,
+		TelemetryGapEnabled:    enabled(model.DetectorTelemetryGap),
+		NodeAgents:             d.NodeAgents,
+		NodeAgentEnabled:       enabled(model.DetectorNodeAgentGone),
+		PlanWaitingEnabled:     enabled(model.DetectorPlanWaiting),
+	}
 }

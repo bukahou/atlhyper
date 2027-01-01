@@ -10,16 +10,13 @@ import (
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/detect/hosthealth"
 	"AtlHyper/atlhyper_master/detect/platformhealth"
-	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/machines"
-	"AtlHyper/atlhyper_master/middleware/middlewaretroubles"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/services/profiles"
 	"AtlHyper/atlhyper_master/shared/codeframe"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/wiring"
 )
 
@@ -41,18 +38,14 @@ type watchingParts struct {
 // newWatching 造好一样就接上它要的与要它的（引擎、调查、方案）；复盘最后造，订阅排在调查与剖析建议之后
 func newWatching(cfg *config.AppConfig, data storageParts, outside *machines.Service, detection *wiring.Detection, reads stationReadParts, investigating investigatingParts) watchingParts {
 	// 告警条件：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
-	conditions := alertcond.NewConditionService(data.db.AlertConditions, detection.Engine, data.store)
-	detection.Engine.SetConditionClearing(conditions)              // 条件与自带检测开的事件「已回落、确认中」与状态机的同一个判断（事件页、通知、自动调查）
+	conditions := detection.NewConditions(data.db, reads.probes)
 	conditions.SetHistory(reads.commands, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
-	conditions.SetProbes(reads.probes)                             // 探测条件：各域名的最新状态与回放用的分桶结果
-	conditions.SetExpected(detection.Engine)                       // 要开事件时，先问是不是计划内的中断
 	conditions.SetMachines(outside)                                // 自带检测「机器没有声音了」
-	conditions.SetDetectors(detection.Detectors, data.store)       // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 容量：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	health := hosthealth.NewBook(data.store, data.db.CapacityResult)
 	capacitySvc := capacity.NewCapacityService(data.db.CapacityResult, reads.commands, data.store, data.store, investigating.planner, detection.Engine, capacity.Config{Params: model.DefaultCapacityParams()})
 	capacitySvc.SetEarlierDays(reads.hourStats)
-	wireObjectDetectors(conditions, capacitySvc, health, outside, data.store, data.db.Settings)
+	wireObjectDetectors(conditions, capacitySvc, health, outside)
 	// 错误合并：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
 	errorGroups := errorgroups.NewErrorGroupService(data.db.ErrorGroups, reads.commands, data.store, detection.Engine, data.store)
 	errorGroups.ShareQueries(reads.queries)
@@ -87,11 +80,10 @@ func newWatching(cfg *config.AppConfig, data storageParts, outside *machines.Ser
 	}
 }
 
-// wireObjectDetectors 自带检测「盘快满了」由容量的预测判，吊销了的机器的盘不再列、不再判；「盘或内存要坏了」由 hosthealth 判；「数据库、缓存出问题」说过什么记在设置表里
-func wireObjectDetectors(conditions *alertcond.Service, forecasts *capacity.Service, health *hosthealth.Book, outside *machines.Service, store datahub.Store, settings database.SettingsRepository) {
+// wireObjectDetectors 自带检测「盘快满了」由容量的预测判，吊销了的机器的盘不再列、不再判；「盘或内存要坏了」由 hosthealth 判
+func wireObjectDetectors(conditions *alertcond.Service, forecasts *capacity.Service, health *hosthealth.Book, outside *machines.Service) {
 	forecasts.SetMachines(outside)
 	conditions.SetDisks(forecasts)
 	health.SetMachines(outside)
 	conditions.SetHardware(health)
-	conditions.SetMiddleware(middlewaretroubles.NewWatcher(store, store, settings))
 }

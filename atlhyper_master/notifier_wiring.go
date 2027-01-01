@@ -5,19 +5,13 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/atlhyper_master/detect/datagap/nodeagents"
-	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/detect/datagap/whileblind"
-	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
-	"AtlHyper/atlhyper_master/intake/clockdiff"
-	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/notify"
 	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/self/writinglang"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/wiring"
@@ -28,28 +22,12 @@ func missedTroubles(apm apmwindow.Querier, hours aiops.ServiceHourReader) source
 	return whileblind.NewReader(apm, hours)
 }
 
-// notifierConfig 通知模块的配置：告警来源读哪里、自带检测里只发告警的几项开没开
-func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detectorswitch.SwitchService, telemetry *telemetrygap.Memory, clocks *clockdiff.Memory, nodeAgents *nodeagents.Memory, missed source.MissedReader, location *time.Location, language *writinglang.Settings) notify.Config {
-	traces, _ := engine.(source.TraceShareReader)
-	return notify.Config{
-		Repos:                  wiring.NotifyPipelineRepos(db, engine),
-		SMTP:                   db.NotifySMTP,
-		Agents:                 store,
-		PublicURL:              cfg.Server.PublicURL,
-		Location:               location,
-		Language:               func() wording.Language { return backgroundLanguage(language) },
-		HeartbeatCheckInterval: cfg.DataHub.HeartbeatExpire / 2,
-		HeartbeatOfflineAfter:  cfg.DataHub.HeartbeatExpire,
-		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
-		Telemetry:              telemetry,
-		Missed:                 missed,
-		Clocks:                 clocks,
-		TraceShare:             traces,
-		TelemetryGapEnabled:    func() bool { return detectors.Enabled(model.DetectorTelemetryGap) },
-		NodeAgents:             nodeAgents,
-		NodeAgentEnabled:       func() bool { return detectors.Enabled(model.DetectorNodeAgentGone) },
-		PlanWaitingEnabled:     func() bool { return detectors.Enabled(model.DetectorPlanWaiting) },
-	}
+// notifierConfig 通知模块的配置：detection 给的之外，再填网址、时区、后台写作语言与断着时漏掉的
+func notifierConfig(cfg *config.AppConfig, db *database.DB, detection *wiring.Detection, missed source.MissedReader, location *time.Location, language *writinglang.Settings) notify.Config {
+	out := detection.NotifierConfig(db, cfg.DataHub.HeartbeatExpire)
+	out.PublicURL, out.Location, out.Missed = cfg.Server.PublicURL, location, missed
+	out.Language = func() wording.Language { return backgroundLanguage(language) }
+	return out
 }
 
 // writingLanguageTimeout 读后台写作语言的时限：通知在管道的协程里写，等不起
@@ -65,7 +43,7 @@ func backgroundLanguage(settings *writinglang.Settings) wording.Language {
 // newNotifier 通知模块，并订阅引擎与方案的变化。订阅排在调查、剖析建议、复盘之后
 func newNotifier(cfg *config.AppConfig, opsLocation *time.Location, modules moduleParts) (*notify.Manager, error) {
 	// 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, modules.db, modules.Engine, modules.store, modules.Detectors, modules.TelemetryGaps, modules.Clocks, modules.NodeAgents, missedTroubles(modules.queries, modules.hourStats), opsLocation, modules.writingLanguage))
+	alertMgr, err := notify.NewAlertManager(notifierConfig(cfg, modules.db, modules.Detection, missedTroubles(modules.queries, modules.hourStats), opsLocation, modules.writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}

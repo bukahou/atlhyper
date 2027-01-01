@@ -46,7 +46,6 @@ import (
 	"AtlHyper/atlhyper_master/notify"
 	"AtlHyper/atlhyper_master/notify/channel"
 	"AtlHyper/atlhyper_master/notify/channel/slack"
-	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/atlhyper_master/notify/template"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
@@ -211,12 +210,7 @@ func (r *flowRig) assemble() {
 	if r.probed != nil {
 		probeSvc := probes.NewProbeService(db.ProbeTarget, db.ProbeOpened, db.SLO, r.probed, m.store).WithReach(db.ProbeAnswered, db.ProbeOutside)
 		m.engine.SetProbeFailures(probeSvc)
-		m.conditions = alertcond.NewConditionService(db.AlertConditions, m.engine, m.store)
-		m.engine.SetConditionClearing(m.conditions)
-		m.conditions.SetProbes(probeSvc)
-		m.conditions.SetExpected(m.engine)
-		m.conditions.SetDetectors(m.detectors, m.store)
-		wireSceneMiddleware(m.conditions, m.store, db.Settings)
+		m.conditions = detection.NewConditions(db, probeSvc)
 		if disks, ok := r.probed.(dailyDisks); ok && disks.hasDataDisks() { // 假集群给得出各块盘每天的用量
 			m.capacity = capacity.NewCapacityService(db.CapacityResult, dailyDiskRunner{disks}, m.store, m.store, nil, nil, capacity.Config{Params: model.DefaultCapacityParams(), RefreshEvery: 10 * time.Minute})
 			m.conditions.SetDisks(m.capacity)
@@ -246,12 +240,13 @@ func (r *flowRig) assemble() {
 	m.enricher.SetEntryPaths(entryPaths)
 	m.postmortem = postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: m.engine, Deliveries: db.NotifyDelivery, Users: db.User, Drafter: m.enricher, Level: autonomy, Reports: db.AIReport})
 	m.server = agentsdk.NewServer(agentsdk.Config{CommandTimeout: time.Millisecond, Bus: m.bus, Processor: m.proc, CmdRepo: db.Command, Gate: m.planner, NoteReceipt: actions.NoteLateReceipt, AuthMode: agentsdk.AuthModeOff})
-	notifyRepos := wiring.NotifyPipelineRepos(db, m.engine)
+	alerts := detection.NotifierConfig(db, 45*time.Second)
 	if r.remembered != nil {
-		r.remembered.into(&notifyRepos)
+		r.remembered.into(&alerts.Repos)
 	}
-	m.notify, err = notify.NewAlertManager(notify.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Agents: m.store, PublicURL: "https://atlhyper.example.com", Language: r.language,
-		PipelineTickInterval: 5 * time.Second, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Clocks: m.clocks, NodeAgents: m.nodeAgents, TraceShare: m.engine.(source.TraceShareReader), Missed: missedInScene(r.probed), Sender: flowSender{r}})
+	alerts.PublicURL, alerts.Language, alerts.Missed, alerts.Sender = "https://atlhyper.example.com", r.language, missedInScene(r.probed), flowSender{r}
+	alerts.PipelineTickInterval, alerts.HeartbeatCheckInterval = 5*time.Second, 22*time.Second // 整秒的：与别的循环错得开
+	m.notify, err = notify.NewAlertManager(alerts)
 	r.must(err)
 	m.planner.SubscribeActivity(m.notify.OnIncidentActivity)
 	r.record()
