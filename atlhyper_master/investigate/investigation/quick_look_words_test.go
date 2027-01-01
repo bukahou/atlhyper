@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -43,12 +44,12 @@ func TestQuickLookTool_RejectsOnceThenMends(t *testing.T) {
 	bad := model.QuickLookFindings{Verdict: "likely", Likely: "_cluster/node/worker-3 的内存不够用。Pod 被赶走了。",
 		Basis:   []string{long, "错误 9f2c1d0ab3e4 在涨", "上次退出是内存超限", "剩余内存 120 MiB", "第五条"},
 		Missing: "没看 default/pod/api-abc 的堆"}
-	box := &quickLookBox{}
-	tool := newQuickLookTool(box, internalWordsOf(quickLookEvidence(), "submit_quick_look"))
+	box := &report.QuickLookBox{}
+	tool := report.NewQuickLookTool(box, internalWordsOf(quickLookEvidence(), "submit_quick_look"))
 	if got, want := submitQuickLook(t, tool, bad), []string{"likely too_many", "basis too_many", "basis[0] too_long", "basis[1] invalid_value"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("退回的各处：%v，要 %v", got, want)
 	}
-	if box.take() != nil {
+	if box.Take() != nil {
 		t.Fatal("退回的不收下")
 	}
 	if got := submitQuickLook(t, tool, bad); got != nil {
@@ -57,7 +58,7 @@ func TestQuickLookTool_RejectsOnceThenMends(t *testing.T) {
 	want := model.QuickLookFindings{Verdict: "likely", Likely: "节点 worker-3 的内存不够用",
 		Basis:   []string{"节点 worker-3 的内存从 04:10 起一直在涨，涨到上限之后容器被终止。", "上次退出是内存超限", "剩余内存 120 MiB"},
 		Missing: "没看 Pod default/api-abc 的堆"}
-	if got := box.take(); got == nil || !reflect.DeepEqual(*got, want) {
+	if got := box.Take(); got == nil || !reflect.DeepEqual(*got, want) {
 		t.Errorf("收下的：%+v\n要 %+v", got, want)
 	}
 }
@@ -69,33 +70,16 @@ func TestQuickLookTool_VerdictMatchesSentence(t *testing.T) {
 		"说不出却写了":      {Verdict: "unclear", Likely: "多半是内存"},
 		"最可能那句写着错误指纹": {Verdict: "likely", Likely: "错误 9f2c1d0ab3e4 变多"},
 	} {
-		tool := newQuickLookTool(&quickLookBox{}, internalWordsOf(quickLookEvidence(), "submit_quick_look"))
+		tool := report.NewQuickLookTool(&report.QuickLookBox{}, internalWordsOf(quickLookEvidence(), "submit_quick_look"))
 		for i := range 2 {
 			if got := submitQuickLook(t, tool, f); len(got) != 1 || !strings.HasPrefix(got[0], "likely ") {
 				t.Errorf("%s 第 %d 次：%v", name, i+1, got)
 			}
 		}
 	}
-	box := &quickLookBox{}
-	if got := submitQuickLook(t, newQuickLookTool(box, internalWords{}), model.QuickLookFindings{Verdict: "unclear", Missing: "数据库那边的慢查询"}); got != nil || box.take() == nil {
+	box := &report.QuickLookBox{}
+	if got := submitQuickLook(t, report.NewQuickLookTool(box, report.InternalWords{}), model.QuickLookFindings{Verdict: "unclear", Missing: "数据库那边的慢查询"}); got != nil || box.Take() == nil {
 		t.Errorf("说不出的照实收下：%v", got)
-	}
-}
-
-func TestClipToSentence(t *testing.T) {
-	for in, want := range map[string]string{
-		"短的。": "短的。",
-		"第一句完了。第二句太长了放不下":      "第一句完了。",
-		"一句里有停顿，后面还有很多字放不下":    "一句里有停顿…",
-		"一二三四五六七八九十一二三四五":      "一二三四五六七八九…",
-		"First one. Second is": "First…",
-	} {
-		if got := clipToSentence(in, 10); got != want {
-			t.Errorf("%q → %q，要 %q", in, got, want)
-		}
-	}
-	if got := clipToSentence("It ran out of memory. Then restarted twice", 30); got != "It ran out of memory." {
-		t.Errorf("英文截在句号上：%q", got)
 	}
 }
 
@@ -121,28 +105,5 @@ func TestQuickLook_SavedAndReadBack(t *testing.T) {
 	old, err := reportToSummarizeResponse(&database.AIReport{RootCauseAnalysis: "1. 现象", Summary: "变慢了", SimilarIncidents: "null", CreatedAt: time.Now()})
 	if err != nil || old.QuickLook != nil || old.Text != "1. 现象\n变慢了" {
 		t.Errorf("以前存的：%+v %v", old, err)
-	}
-}
-
-// 按 strict 发给厂商的参数结构：每个字段都必填，verdict 是枚举，上限写在字段说明里（strict 会去掉长度约束）
-func TestQuickLookTool_WireSchema(t *testing.T) {
-	raw := claudeWireSchema(t, newQuickLookTool(&quickLookBox{}, internalWords{}).Definition())
-	var got struct {
-		Required   []string `json:"required"`
-		Properties map[string]struct {
-			Enum        []string `json:"enum"`
-			Description string   `json:"description"`
-		} `json:"properties"`
-	}
-	if err := json.Unmarshal(raw, &got); err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(got.Required, []string{"verdict", "likely", "basis", "missing"}) || !reflect.DeepEqual(got.Properties["verdict"].Enum, []string{"likely", "unclear"}) {
-		t.Errorf("结构：%s", raw)
-	}
-	for _, f := range []string{"likely", "basis", "missing"} {
-		if !strings.Contains(got.Properties[f].Description, "不超过 120 字") {
-			t.Errorf("%s 的说明没写上限：%s", f, got.Properties[f].Description)
-		}
 	}
 }

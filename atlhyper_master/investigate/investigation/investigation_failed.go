@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/truncate"
@@ -116,7 +117,7 @@ func (e *Enricher) rejectedPoints(incidentID string, f aiops.InvestigationFailed
 	if job, ok := e.jobs.get(incidentID); ok && job.StartedAt.Equal(f.StartedAt) {
 		for _, step := range job.Steps {
 			for _, call := range step.ToolCalls {
-				if call.Tool == ReportName || call.Tool == CodeFindingsToolName { // 代码两栏的退回与报告的同样列出
+				if call.Tool == report.ReportName || call.Tool == report.CodeFindingsToolName { // 代码两栏的退回与报告的同样列出
 					out = appendPoints(out, step.Round, call.Issues)
 				}
 			}
@@ -135,7 +136,7 @@ func appendPoints(out []aiops.InvestigationRejectedPoint, round int, issues []to
 	for _, is := range issues {
 		section := is.Section
 		if section == "" {
-			section = SectionStructure
+			section = report.SectionStructure
 		}
 		out = append(out, aiops.InvestigationRejectedPoint{Round: round, Field: is.Field, Section: section, Category: is.Category,
 			Detail: truncate.Runes(is.Detail, maxRejectionDetail, "…")})

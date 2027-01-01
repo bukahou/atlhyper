@@ -8,36 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
-	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/model"
 )
-
-func TestPostmortemTool_ValidatesAndKeeps(t *testing.T) {
-	box := &postmortemBox{}
-	tool := newPostmortemTool(box)
-	long := strings.Repeat("长", 2001)
-	for name, raw := range map[string]string{
-		"缺 sections": `{"actionItems":[]}`,
-		"正文太长":       `{"sections":{"summary":"` + long + `","impact":"","rootCause":"","recovery":"","improvements":[]},"actionItems":[]}`,
-		"后续事项是空的":    `{"sections":{"summary":"a","impact":"","rootCause":"","recovery":"","improvements":[]},"actionItems":[{"text":""}]}`,
-		"多了字段":       `{"sections":{"summary":"a","impact":"","rootCause":"","recovery":"","improvements":[]},"actionItems":[],"x":1}`,
-	} {
-		if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) {
-			t.Errorf("%s：应退回，实际 %v", name, err)
-		}
-	}
-	if box.take() != nil {
-		t.Fatal("不合格的不收")
-	}
-	good := `{"sections":{"summary":"库内存超限","impact":"下单失败 13 分钟","rootCause":"上限太小","recovery":"调大上限","improvements":["早点告警"]},"actionItems":[{"text":"加告警条件"}]}`
-	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(good)); err != nil {
-		t.Fatal(err)
-	}
-	got := box.take()
-	if got == nil || got.Sections.RootCause != "上限太小" || len(got.items()) != 1 || got.items()[0].Text != "加告警条件" {
-		t.Errorf("收下：%+v", got)
-	}
-}
 
 func TestPostmortemUserPrompt_Times(t *testing.T) {
 	n := int64(185)
@@ -59,15 +31,15 @@ func TestDraftPostmortem_NoDraftIsNoReport(t *testing.T) {
 	}
 }
 
-// 复盘正文里出现工具名：退回
-func TestPostmortemTool_RejectsToolNames(t *testing.T) {
-	box := &postmortemBox{}
-	tool := newPostmortemTool(box, "query_logs")
-	raw := `{"sections":{"summary":"库内存超限","impact":"下单失败 13 分钟","rootCause":"上限太小","recovery":"调大上限","improvements":["query_logs 查不到日志时早点告警"]},"actionItems":[{"text":"加告警条件"}]}`
-	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) || !strings.Contains(err.Error(), "query_logs") {
-		t.Fatalf("应退回并说出是哪个名字：%v", err)
-	}
-	if box.take() != nil {
-		t.Fatal("不收")
+// 复盘起草的材料里，分两栏的原因只写一遍，不再另说「根因」
+func TestFindingsText_CausesOnce(t *testing.T) {
+	got := findingsText(model.InvestigationFindings{
+		Causes: &model.InvestigationCauses{Direct: model.InvestigationCause{Statement: "查询接口变慢", Confidence: 0.9, Clear: true},
+			Root: model.InvestigationCause{Statement: "存储慢", Confidence: 0.4}, Gap: "看不到存储自己的指标"},
+		RootCause:  model.InvestigationRoot{Statement: "直接原因：查询接口变慢。根本原因还不确定（最可能：存储慢）。还差：看不到存储自己的指标。"},
+		Confidence: 0.4,
+	})
+	if strings.Count(got, "查询接口变慢") != 1 || strings.Contains(got, "根因") {
+		t.Errorf("复盘起草的材料：%s", got)
 	}
 }

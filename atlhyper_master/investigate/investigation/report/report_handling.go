@@ -1,6 +1,6 @@
 // 交报告工具说明里「写进 change 的改动会怎样」那一段：按档位的处理方式（model.HandlingAt，方案服务也按它）
 // 与改动能不能改回去（PlanChange.Reversible）渲染，⛔ 不手写一份
-package investigation
+package report
 
 import (
 	"slices"

@@ -12,6 +12,8 @@ import (
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -237,4 +239,18 @@ func hiddenRepo(v *model.ErrorCodeView) bool {
 		}
 	}
 	return false
+}
+
+// reportCodeFor 一次深度分析：建这一次的 Run（读代码的工具与交报告共用），先记下上下文里后端定位用的仓库与提交
+func (e *Enricher) reportCodeFor(ev *incidentEvidence) (*toolkit.Run, report.ReportCode) {
+	run := toolkit.NewRun()
+	seen := aitools.SeenCodeIn(run)
+	for _, ref := range ev.code.seen() {
+		seen.Add(ref[0], ref[1])
+	}
+	c := report.ReportCode{Seen: seen, Origin: ev.code.primaryOrigin()}
+	if e.code != nil {
+		c.Host = e.code.host
+	}
+	return run, c
 }

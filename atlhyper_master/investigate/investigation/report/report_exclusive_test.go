@@ -1,4 +1,4 @@
-package investigation
+package report
 
 import (
 	"context"
@@ -28,9 +28,9 @@ func conflictReport(keyed bool) string {
 // 同一个判断不能既证实又排除：标识相同时退回后出现的那一处（按结构，⛔ 不比对正文）；没有标识的也收不下
 func TestReportTool_SameJudgmentInTwoListsRejected(t *testing.T) {
 	for _, keyed := range []bool{false, true} {
-		box := &reportBox{}
-		_, err := newReportTool(box, "", nil, reportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(conflictReport(keyed)))
-		if !errors.Is(err, toolkit.ErrInvalidParams) || box.take() != nil {
+		box := &ReportBox{}
+		_, err := NewReportTool(box, "", nil, ReportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(conflictReport(keyed)))
+		if !errors.Is(err, toolkit.ErrInvalidParams) || box.Take() != nil {
 			t.Errorf("keyed=%v：既证实又排除的报告不能收下，得到 %v", keyed, err)
 			continue
 		}
@@ -54,13 +54,13 @@ func TestReportTool_SameJudgmentInTwoListsRejected(t *testing.T) {
 func TestReportTool_DistinctKeysAccepted(t *testing.T) {
 	raw := strings.Replace(conflictReport(true), `"ruledOut": [{"statement": "入口请求全部失败", "basis": "最近 5 分钟入口成功率为 0", "key": "gateway-all-failing"}]`,
 		`"ruledOut": [{"statement": "一小时前入口请求没有失败", "basis": "一小时前成功率 100%", "key": "gateway-failing-earlier"}]`, 1)
-	box := &reportBox{}
-	if _, err := newReportTool(box, "", nil, reportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(raw)); err != nil || box.take() == nil {
+	box := &ReportBox{}
+	if _, err := NewReportTool(box, "", nil, ReportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(raw)); err != nil || box.Take() == nil {
 		t.Fatalf("标识不同要收下：%v", err)
 	}
 	dup := `{"failureExtent": "none", "summary": "s", "causes": {"direct": {"statement": "r", "entityKey": "", "confidence": 0.9}, "root": {"statement": "s", "entityKey": "", "confidence": 0.8}, "gap": ""}, "confirmed": [
   {"statement": "a", "basis": "b", "key": "k1"}, {"statement": "c", "basis": "d", "key": "k1"}], "ruledOut": [], "open": [], "proposals": []}`
-	if _, err := newReportTool(&reportBox{}, "", nil, reportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(dup)); !errors.Is(err, toolkit.ErrInvalidParams) {
+	if _, err := NewReportTool(&ReportBox{}, "", nil, ReportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(dup)); !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("同一栏里同一个标识写两条要退回：%v", err)
 	}
 }

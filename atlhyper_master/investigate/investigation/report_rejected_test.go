@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 )
 
 // rejectingAIService 交报告一直被退回：分析结束时没收下报告，结果里带退回了几次与最后一次的各处
@@ -31,9 +32,9 @@ func TestRunAnalysis_RejectedReportFailsWithItsOwnCode(t *testing.T) {
 	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
 	reports := &captureReportRepo{}
 	svc := &rejectingAIService{mockAIService: newMockAIService(`{}`), rejections: 6, issues: []toolkit.ParamIssue{
-		{Field: "proposals[0].change.limits.memory", Category: toolkit.IssueInvalidValue, Section: SectionChange},
-		{Field: "confirmed[0].basis", Category: toolkit.IssueEmpty, Section: SectionConfirmed},
-		{Field: "proposals[0].change.container", Category: toolkit.IssueInvalidValue, Section: SectionChange},
+		{Field: "proposals[0].change.limits.memory", Category: toolkit.IssueInvalidValue, Section: report.SectionChange},
+		{Field: "confirmed[0].basis", Category: toolkit.IssueEmpty, Section: report.SectionConfirmed},
+		{Field: "proposals[0].change.container", Category: toolkit.IssueInvalidValue, Section: report.SectionChange},
 		{Category: toolkit.IssueSchema},
 	}}
 	e := NewEnricher(repo, reports, svc)
@@ -48,7 +49,7 @@ func TestRunAnalysis_RejectedReportFailsWithItsOwnCode(t *testing.T) {
 	jobs.finish(req.IncidentID, err)
 	job, _ := jobs.get(req.IncidentID)
 	if job.ErrorCode != ai.CodeReportRejected || job.ReportRejections != 6 ||
-		!reflect.DeepEqual(job.RejectedParts, []string{SectionChange, SectionConfirmed, SectionStructure}) {
+		!reflect.DeepEqual(job.RejectedParts, []string{report.SectionChange, report.SectionConfirmed, report.SectionStructure}) {
 		t.Errorf("状态：%+v", job)
 	}
 

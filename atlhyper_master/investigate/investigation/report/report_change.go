@@ -1,6 +1,6 @@
 // 交报告时改动一栏的退回说明：按改动不合格的各处（model.PlanChange.Problems，与执行前同一套规则）写成中文，
 // 一次列全、带上交的值，常见写错给出 K8s 的写法，让模型改一次就能交上
-package investigation
+package report
 
 import (
 	"bytes"

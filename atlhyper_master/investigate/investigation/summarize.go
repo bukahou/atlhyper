@@ -4,6 +4,7 @@ package investigation
 import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"context"
@@ -123,18 +124,18 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 	prompt.User = e.forModel(prompt.User + e.writingLanguageLine(ctx))
 
 	// 6. 通过 ai.AIService 调用 LLM（预算扣减在 Complete 内部处理）：用交初步看法的工具交，只写文字没交的按没做成
-	box := &quickLookBox{}
+	box := &report.QuickLookBox{}
 	completeResult, err := e.aiService.Complete(ctx, &ai.CompleteRequest{
 		Role:         ai.RoleBackground,
 		SystemPrompt: prompt.System,
 		UserPrompt:   prompt.User,
 		IncidentID:   incidentID,
-		Finish:       newQuickLookTool(box, internalWordsOf(ev, prompts.QuickLookTool)),
+		Finish:       report.NewQuickLookTool(box, internalWordsOf(ev, prompts.QuickLookTool)),
 	})
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("LLM 调用失败: %w", err)
 	}
-	look := box.take()
+	look := box.Take()
 	if look == nil {
 		return nil, nil, nil, fmt.Errorf("%w：调用结束却没收到初步看法", ai.ErrNoReport)
 	}

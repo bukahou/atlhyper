@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -157,7 +158,7 @@ func TestInvestigationFailure_SurvivesRestart(t *testing.T) {
 func TestInvestigationFailure_FirstRunFailedSurvivesRestart(t *testing.T) {
 	db := openInvestigationDB(t)
 	createIncident(t, db, "inc-2")
-	rejected := &ai.ReportRejectedError{Rejections: 3, Issues: []toolkit.ParamIssue{{Field: "proposals[0].change", Category: toolkit.IssueInvalidValue, Section: investigation.SectionChange}}}
+	rejected := &ai.ReportRejectedError{Rejections: 3, Issues: []toolkit.ParamIssue{{Field: "proposals[0].change", Category: toolkit.IssueInvalidValue, Section: report.SectionChange}}}
 	failOnce(t, db, rejected, investigation.AnalysisRequest{IncidentID: "inc-2", Trigger: investigation.TriggerManual, RequestedBy: "bob", Note: "dd 是故意的"})
 
 	got, err := restartedQuery(db).GetIncidentInvestigation(context.Background(), "inc-2", allowAllPerms)
@@ -165,7 +166,7 @@ func TestInvestigationFailure_FirstRunFailedSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Status != model.InvestigationFailed || got.ErrorCode != ai.CodeReportRejected || got.ReportRejections != 3 ||
-		!reflect.DeepEqual(got.RejectedParts, []string{investigation.SectionChange}) || got.RequestedBy != "bob" || got.Note != "dd 是故意的" || got.StartedAt == "" {
+		!reflect.DeepEqual(got.RejectedParts, []string{report.SectionChange}) || got.RequestedBy != "bob" || got.Note != "dd 是故意的" || got.StartedAt == "" {
 		t.Fatalf("重启后仍是 failed：%+v", got)
 	}
 	if got.Steps == nil || got.LastFailure != nil {

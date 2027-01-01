@@ -1,4 +1,4 @@
-package investigation
+package report
 
 import (
 	"errors"
@@ -6,12 +6,13 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/model/cluster"
 )
 
 // 改的是 AtlHyper 自己的工作负载：换镜像、回到上一次的镜像、改副本数的报告退回，说明里写去哪改；重启照收
 func TestReportTool_OwnWorkloadChangeRejected(t *testing.T) {
-	snap := sandboxSnap()
+	snap := reporttest.SandboxSnap()
 	snap.Deployments[0].Template.Containers[0].Envs = []cluster.EnvVar{{Name: "MASTER_JWT_SECRET", ValueFrom: "secret:one"}}
 	const target = `"target": {"kind": "Deployment", "namespace": "shop-dev", "name": "plan-sandbox"}`
 	for _, change := range []string{

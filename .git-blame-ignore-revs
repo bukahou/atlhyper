@@ -68,3 +68,5 @@ fd0a174b00486eed02ab3f7f98b62228e272d9ca # gateway/handler 分出 code，代码�
 bf7fdb17761c5fa8c431846743361a3cf459831a # gateway/handler 分出 changes，变更记录与发布前后的对比
 017408616501c450398a55ee069f4af2244ed2d1 # gateway/handler 分出 overview，总览的几张表与每页顶上那句结论
 2ed36f6ec32ac1152b1ece0cc6e7bd182e1aed1b # 登记路由按领域拆开：routes.go 只留入口与别名，各领域的在 routes_<领域>.go
+25cf1857efdf1a657883974fafaafff2e7714d5c # 事件调查：交复盘稿的工具、取内部叫法的、核对代码位置要的东西挪到各自的文件（同一个包里）
+2b0390e2a6faf1dffced77f7f0814f1960f7d8e5 # 事件调查分子包：分出 report（收模型交的结论、逐处检查）

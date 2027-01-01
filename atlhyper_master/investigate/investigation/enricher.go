@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
@@ -147,7 +148,7 @@ type PlanSink interface {
 	// SupersedeProposals 事件有了新的调查结论：更早报告里还待批准的方案作废
 	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
 	// TargetChecker 交报告时核对改动的对象与容器在不在集群里（没接上方案模块时不核对）
-	TargetChecker
+	report.TargetChecker
 }
 
 // SetPlanSink 分析报告存下后，把带类型化改动的建议交给方案模块

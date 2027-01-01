@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -22,7 +23,7 @@ type lateAIService struct {
 func (s *lateAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
 	close(s.entered)
 	<-s.release
-	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(goodReport)); err != nil {
+	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(reporttest.GoodReport)); err != nil {
 		return nil, err
 	}
 	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
@@ -102,7 +103,7 @@ func (r *stopTimelineRepo) AddTimeline(context.Context, *database.AIOpsIncidentT
 func TestEnricher_StopRejectsNewAnalysis(t *testing.T) {
 	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
 	reports := &safeReportRepo{}
-	e := NewEnricher(repo, reports, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: goodReport})
+	e := NewEnricher(repo, reports, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: reporttest.GoodReport})
 	e.Stop()
 	if e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}) {
 		t.Fatal("停止后不应再开始深度分析")

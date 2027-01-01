@@ -1,4 +1,4 @@
-package investigation
+package report
 
 // reportColumns 报告里给人直接看的三列：总结、根因那一段话、建议
 type reportColumns struct {
@@ -15,8 +15,8 @@ type Recommendation struct {
 	Impact   string `json:"impact"`
 }
 
-// reportAsSummary 结构化报告也写进旧的三列（总结、根因分析、建议），旧界面与报告列表照常能看
-func reportAsSummary(r *report) reportColumns {
+// ReportAsSummary 结构化报告也写进旧的三列（总结、根因分析、建议），旧界面与报告列表照常能看
+func ReportAsSummary(r *Report) reportColumns {
 	recs := make([]Recommendation, len(r.Proposals))
 	for i, p := range r.Proposals {
 		recs[i] = Recommendation{Priority: i + 1, Action: p.Title, Reason: p.Rationale}

@@ -1,5 +1,5 @@
 // 交报告里的原因：直接原因与根本原因两栏的参数说明、逐处检查，收下时拼成的那一段话
-package investigation
+package report
 
 import (
 	"fmt"
@@ -85,7 +85,7 @@ func (l *issueList) optionalText(section, field, v string, n int) {
 }
 
 // fillFromCauses 收下报告时由后端补的几项：两样各查清没有、只有一段话的地方用的那段话（按 lang 写）与它的实体、对根本原因的把握
-func (r *report) fillFromCauses(lang string) {
+func (r *Report) fillFromCauses(lang string) {
 	c := r.Causes
 	if c == nil {
 		return
@@ -95,7 +95,7 @@ func (r *report) fillFromCauses(lang string) {
 	if entity == "" || (!c.Root.Clear && c.Direct.EntityKey != "") {
 		entity = c.Direct.EntityKey
 	}
-	r.RootCause = model.InvestigationRoot{Statement: combinedCause(*c, lang), EntityKey: entity}
+	r.RootCause = model.InvestigationRoot{Statement: CombinedCause(*c, lang), EntityKey: entity}
 	r.Confidence = c.Root.Confidence
 }
 
@@ -108,15 +108,15 @@ var causeWordsByLanguage = map[string]causeWords{
 	"en": {direct: "Direct cause: ", directUnclear: "Direct cause still uncertain", root: "Root cause: ", rootUnclear: "Root cause still uncertain", likely: " (most likely: %s)", gap: "Still missing: ", stop: ". "},
 }
 
-// combinedCause 两样原因写成一段话：存进 rootCause 与旧的根因列，给只认一段话的地方（对外接口、旧的列、再次调查时带的结论）。
+// CombinedCause 两样原因写成一段话：存进 rootCause 与旧的根因列，给只认一段话的地方（对外接口、旧的列、再次调查时带的结论）。
 // 没查清的照实写还不确定；认不出的语言按默认的写。⛔ 别处不从这段话里再拆出两样（两样在 causes 里）
-func combinedCause(c model.InvestigationCauses, lang string) string {
+func CombinedCause(c model.InvestigationCauses, lang string) string {
 	w, ok := causeWordsByLanguage[lang]
 	if !ok {
 		w = causeWordsByLanguage[prompts.DefaultWritingLanguage]
 	}
 	sentence := func(x model.InvestigationCause, clear, unclear string) string {
-		statement := trimSentence(x.Statement)
+		statement := TrimSentence(x.Statement)
 		switch {
 		case x.Clear:
 			return clear + statement
@@ -126,28 +126,28 @@ func combinedCause(c model.InvestigationCauses, lang string) string {
 		return unclear + fmt.Sprintf(w.likely, statement)
 	}
 	parts := []string{sentence(c.Direct, w.direct, w.directUnclear), sentence(c.Root, w.root, w.rootUnclear)}
-	if gap := trimSentence(c.Gap); gap != "" {
+	if gap := TrimSentence(c.Gap); gap != "" {
 		parts = append(parts, w.gap+gap)
 	}
 	return strings.TrimSpace(strings.Join(parts, w.stop) + w.stop)
 }
 
-// trimSentence 去掉首尾空白与句末的句号（拼接时统一加）
-func trimSentence(s string) string { return strings.TrimRight(strings.TrimSpace(s), "。.") }
+// TrimSentence 去掉首尾空白与句末的句号（拼接时统一加）
+func TrimSentence(s string) string { return strings.TrimRight(strings.TrimSpace(s), "。.") }
 
-// causeForModel 带进提示词的原因，写明把握说的是哪一样；以前只有一句的照旧是那一句与一个把握
-func causeForModel(f model.InvestigationFindings) string {
+// CauseForModel 带进提示词的原因，写明把握说的是哪一样；以前只有一句的照旧是那一句与一个把握
+func CauseForModel(f model.InvestigationFindings) string {
 	pct := func(v float64) int { return int(math.Round(v * 100)) }
 	if f.Causes == nil {
 		return fmt.Sprintf("%s（把握 %d%%）", f.RootCause.Statement, pct(f.Confidence))
 	}
-	return fmt.Sprintf("%s（把握：直接原因 %d%%，根本原因 %d%%）", trimSentence(f.RootCause.Statement), pct(f.Causes.Direct.Confidence), pct(f.Causes.Root.Confidence))
+	return fmt.Sprintf("%s（把握：直接原因 %d%%，根本原因 %d%%）", TrimSentence(f.RootCause.Statement), pct(f.Causes.Direct.Confidence), pct(f.Causes.Root.Confidence))
 }
 
-// causeLineForModel 单独成一行时的写法：分两栏的那段话里已经写着直接原因与根本原因，以前只有一句的前面写「根因：」
-func causeLineForModel(f model.InvestigationFindings) string {
+// CauseLineForModel 单独成一行时的写法：分两栏的那段话里已经写着直接原因与根本原因，以前只有一句的前面写「根因：」
+func CauseLineForModel(f model.InvestigationFindings) string {
 	if f.Causes == nil {
-		return "根因：" + causeForModel(f)
+		return "根因：" + CauseForModel(f)
 	}
-	return causeForModel(f)
+	return CauseForModel(f)
 }

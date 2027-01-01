@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/grouping"
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/untrusted"
@@ -172,7 +173,7 @@ func (e *Enricher) rootFindingOf(ctx context.Context, root *database.AIOpsIncide
 	if err := json.Unmarshal([]byte(r.Findings), &f); err != nil || f.RootCause.Statement == "" {
 		return nil
 	}
-	return &rootFinding{cause: causeForModel(f), asOf: asOfNote(r, root, timeline, e.location)}
+	return &rootFinding{cause: report.CauseForModel(f), asOf: asOfNote(r, root, timeline, e.location)}
 }
 
 // structured 交了结构化结论的报告（旧的文字报告没有）
