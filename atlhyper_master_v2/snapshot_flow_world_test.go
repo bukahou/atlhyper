@@ -132,7 +132,7 @@ func (c *flowCluster) addApp(snap *cluster.ClusterSnapshot, a *flowApp, index in
 			Replicas: replicas, Updated: replicas, Ready: ready, Available: ready, Unavailable: replicas - ready, CreatedAt: c.born},
 		Spec:     cluster.DeploymentSpec{Replicas: &replicas, Selector: &cluster.LabelSelector{MatchLabels: labels}, Strategy: &cluster.DeploymentStrategy{Type: strategy}},
 		Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "app", Image: image, Limits: map[string]string{"memory": "512Mi"}}}},
-		Status:   cluster.DeploymentStatus{ObservedGeneration: a.generation(), Replicas: replicas, UpdatedReplicas: replicas, ReadyReplicas: ready, AvailableReplicas: ready, UnavailableReplicas: replicas - ready},
+		Status:   cluster.DeploymentStatus{ObservedGeneration: a.generation(), Replicas: replicas, UpdatedReplicas: replicas, AvailableReplicas: ready},
 		Labels:   map[string]string{},
 	}
 	if a.restartedAt != "" {

@@ -59,10 +59,10 @@ func (w *sceneWorld) addInPlace(a *sceneApp) *sceneApp {
 	return a
 }
 
-func addDaemonSet(snap *cluster.ClusterSnapshot, a *sceneApp, status cluster.DaemonSetStatus, uid string, template cluster.PodTemplate) {
+func addDaemonSet(snap *cluster.ClusterSnapshot, a *sceneApp, status cluster.DaemonSetStatus, running int32, uid string, template cluster.PodTemplate) {
 	snap.DaemonSets = append(snap.DaemonSets, cluster.DaemonSet{
 		Summary: cluster.DaemonSetSummary{UID: uid, Generation: status.ObservedGeneration, Name: a.name, Namespace: a.ns, DesiredNumberScheduled: status.DesiredNumberScheduled,
-			CurrentNumberScheduled: status.CurrentNumberScheduled, NumberReady: status.NumberReady, NumberAvailable: status.NumberAvailable, NumberUnavailable: status.NumberUnavailable,
+			CurrentNumberScheduled: running, NumberReady: status.NumberAvailable, NumberAvailable: status.NumberAvailable, NumberUnavailable: status.DesiredNumberScheduled - status.NumberAvailable,
 			UpdatedNumberScheduled: status.UpdatedNumberScheduled, CreatedAt: a.born},
 		Status: status, Template: template, Labels: map[string]string{}})
 }

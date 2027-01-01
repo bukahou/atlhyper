@@ -3,7 +3,6 @@
 package k8s
 
 import (
-	"strings"
 	"time"
 
 	"AtlHyper/model_v3/cluster"
@@ -26,16 +25,6 @@ func ConvertStatefulSet(k8sSts *appsv1.StatefulSet) cluster.StatefulSet {
 		replicas = *k8sSts.Spec.Replicas
 	}
 
-	// 构建 selector 字符串
-	selectorStr := ""
-	if k8sSts.Spec.Selector != nil && len(k8sSts.Spec.Selector.MatchLabels) > 0 {
-		pairs := make([]string, 0)
-		for k, v := range k8sSts.Spec.Selector.MatchLabels {
-			pairs = append(pairs, k+"="+v)
-		}
-		selectorStr = strings.Join(pairs, ",")
-	}
-
 	sts := cluster.StatefulSet{
 		// Summary
 		Summary: cluster.StatefulSetSummary{
@@ -51,7 +40,6 @@ func ConvertStatefulSet(k8sSts *appsv1.StatefulSet) cluster.StatefulSet {
 			CreatedAt:   createdAt,
 			Age:         age,
 			ServiceName: k8sSts.Spec.ServiceName,
-			Selector:    selectorStr,
 		},
 
 		// Spec
@@ -62,9 +50,6 @@ func ConvertStatefulSet(k8sSts *appsv1.StatefulSet) cluster.StatefulSet {
 
 		// Status
 		Status: convertStatefulSetStatus(k8sSts),
-
-		// Rollout
-		Rollout: determineStatefulSetRollout(k8sSts),
 
 		// 元数据
 		Labels:        k8sSts.Labels,
@@ -78,11 +63,9 @@ func ConvertStatefulSet(k8sSts *appsv1.StatefulSet) cluster.StatefulSet {
 // convertStatefulSetSpec 转换 StatefulSet Spec
 func convertStatefulSetSpec(k8sSts *appsv1.StatefulSet) cluster.StatefulSetSpec {
 	spec := cluster.StatefulSetSpec{
-		Replicas:             k8sSts.Spec.Replicas,
-		ServiceName:          k8sSts.Spec.ServiceName,
-		PodManagementPolicy:  string(k8sSts.Spec.PodManagementPolicy),
-		MinReadySeconds:      k8sSts.Spec.MinReadySeconds,
-		RevisionHistoryLimit: k8sSts.Spec.RevisionHistoryLimit,
+		Replicas:            k8sSts.Spec.Replicas,
+		ServiceName:         k8sSts.Spec.ServiceName,
+		PodManagementPolicy: string(k8sSts.Spec.PodManagementPolicy),
 	}
 
 	// Update Strategy
@@ -95,21 +78,6 @@ func convertStatefulSetSpec(k8sSts *appsv1.StatefulSet) cluster.StatefulSetSpec 
 			if k8sSts.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable != nil {
 				spec.UpdateStrategy.MaxUnavailable = k8sSts.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable.String()
 			}
-		}
-	}
-
-	// Selector
-	if k8sSts.Spec.Selector != nil {
-		spec.Selector = &cluster.LabelSelector{
-			MatchLabels: k8sSts.Spec.Selector.MatchLabels,
-		}
-	}
-
-	// PVC Retention Policy
-	if k8sSts.Spec.PersistentVolumeClaimRetentionPolicy != nil {
-		spec.PersistentVolumeClaimRetentionPolicy = &cluster.PVCRetentionPolicy{
-			WhenDeleted: string(k8sSts.Spec.PersistentVolumeClaimRetentionPolicy.WhenDeleted),
-			WhenScaled:  string(k8sSts.Spec.PersistentVolumeClaimRetentionPolicy.WhenScaled),
 		}
 	}
 
@@ -139,59 +107,10 @@ func convertStatefulSetSpec(k8sSts *appsv1.StatefulSet) cluster.StatefulSetSpec 
 func convertStatefulSetStatus(k8sSts *appsv1.StatefulSet) cluster.StatefulSetStatus {
 	status := cluster.StatefulSetStatus{
 		ObservedGeneration: k8sSts.Status.ObservedGeneration,
-		Replicas:           k8sSts.Status.Replicas,
-		ReadyReplicas:      k8sSts.Status.ReadyReplicas,
-		CurrentReplicas:    k8sSts.Status.CurrentReplicas,
 		UpdatedReplicas:    k8sSts.Status.UpdatedReplicas,
-		AvailableReplicas:  k8sSts.Status.AvailableReplicas,
 		CurrentRevision:    k8sSts.Status.CurrentRevision,
 		UpdateRevision:     k8sSts.Status.UpdateRevision,
-		CollisionCount:     k8sSts.Status.CollisionCount,
-	}
-
-	// Conditions
-	for _, c := range k8sSts.Status.Conditions {
-		status.Conditions = append(status.Conditions, cluster.WorkloadCondition{
-			Type:               string(c.Type),
-			Status:             string(c.Status),
-			Reason:             c.Reason,
-			Message:            c.Message,
-			LastTransitionTime: c.LastTransitionTime.Format(time.RFC3339),
-		})
 	}
 
 	return status
-}
-
-// determineStatefulSetRollout 判断 StatefulSet 发布状态
-func determineStatefulSetRollout(k8sSts *appsv1.StatefulSet) *cluster.WorkloadRollout {
-	rollout := &cluster.WorkloadRollout{
-		Phase:  "Complete",
-		Badges: make([]string, 0),
-	}
-
-	replicas := int32(1)
-	if k8sSts.Spec.Replicas != nil {
-		replicas = *k8sSts.Spec.Replicas
-	}
-
-	// 判断状态
-	if k8sSts.Status.UpdatedReplicas < replicas {
-		rollout.Phase = "Progressing"
-		rollout.Message = "Rolling update in progress"
-		rollout.Badges = append(rollout.Badges, "Updating")
-	} else if k8sSts.Status.ReadyReplicas < replicas {
-		rollout.Phase = "Progressing"
-		rollout.Message = "Waiting for pods to be ready"
-		rollout.Badges = append(rollout.Badges, "Scaling")
-	} else if k8sSts.Status.ReadyReplicas == 0 && replicas > 0 {
-		rollout.Phase = "Degraded"
-		rollout.Message = "No pods are ready"
-	}
-
-	if k8sSts.Status.CurrentRevision != k8sSts.Status.UpdateRevision {
-		rollout.Badges = append(rollout.Badges, "NewRevision")
-	}
-
-	return rollout
 }

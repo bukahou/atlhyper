@@ -4,12 +4,10 @@ package k8s
 
 import (
 	"strings"
-	"time"
 
 	"AtlHyper/model_v3/cluster"
 
 	appsv1 "k8s.io/api/apps/v1"
-	corev1 "k8s.io/api/core/v1"
 )
 
 // =============================================================================
@@ -18,9 +16,6 @@ import (
 
 // ConvertDeployment 转换 K8s Deployment 到 model_v3
 func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
-	age := time.Since(k8sDeploy.CreationTimestamp.Time)
-	ageStr := formatDuration(age)
-
 	// 构建 selector 字符串
 	selectorStr := ""
 	if k8sDeploy.Spec.Selector != nil {
@@ -50,7 +45,6 @@ func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 			Unavailable: k8sDeploy.Status.UnavailableReplicas,
 			Paused:      k8sDeploy.Spec.Paused,
 			CreatedAt:   k8sDeploy.CreationTimestamp.Time,
-			Age:         ageStr,
 			Selector:    selectorStr,
 		},
 		Labels:        k8sDeploy.Labels,
@@ -61,8 +55,6 @@ func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 	// Spec
 	deploy.Spec = cluster.DeploymentSpec{
 		Replicas:                k8sDeploy.Spec.Replicas,
-		MinReadySeconds:         k8sDeploy.Spec.MinReadySeconds,
-		RevisionHistoryLimit:    k8sDeploy.Spec.RevisionHistoryLimit,
 		ProgressDeadlineSeconds: k8sDeploy.Spec.ProgressDeadlineSeconds,
 	}
 
@@ -96,13 +88,10 @@ func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 
 	// Status
 	deploy.Status = cluster.DeploymentStatus{
-		ObservedGeneration:  k8sDeploy.Status.ObservedGeneration,
-		Replicas:            k8sDeploy.Status.Replicas,
-		UpdatedReplicas:     k8sDeploy.Status.UpdatedReplicas,
-		ReadyReplicas:       k8sDeploy.Status.ReadyReplicas,
-		AvailableReplicas:   k8sDeploy.Status.AvailableReplicas,
-		UnavailableReplicas: k8sDeploy.Status.UnavailableReplicas,
-		CollisionCount:      k8sDeploy.Status.CollisionCount,
+		ObservedGeneration: k8sDeploy.Status.ObservedGeneration,
+		Replicas:           k8sDeploy.Status.Replicas,
+		UpdatedReplicas:    k8sDeploy.Status.UpdatedReplicas,
+		AvailableReplicas:  k8sDeploy.Status.AvailableReplicas,
 	}
 
 	// Conditions
@@ -122,49 +111,5 @@ func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 	deploy.Template.Labels = k8sDeploy.Spec.Template.Labels
 	deploy.Template.Annotations = cluster.ReportableAnnotations(k8sDeploy.Spec.Template.Annotations)
 
-	// Rollout phase
-	deploy.Rollout = determineRolloutPhase(k8sDeploy)
-
 	return deploy
-}
-
-// determineRolloutPhase 判断 Rollout 阶段
-func determineRolloutPhase(deploy *appsv1.Deployment) *cluster.DeploymentRollout {
-	rollout := &cluster.DeploymentRollout{
-		Phase: "Unknown",
-	}
-
-	for _, cond := range deploy.Status.Conditions {
-		switch cond.Type {
-		case appsv1.DeploymentAvailable:
-			if cond.Status == corev1.ConditionTrue {
-				rollout.Phase = "Available"
-				rollout.Badges = append(rollout.Badges, "Available")
-			}
-		case appsv1.DeploymentProgressing:
-			if cond.Status == corev1.ConditionTrue {
-				if rollout.Phase != "Available" {
-					rollout.Phase = "Progressing"
-				}
-				rollout.Badges = append(rollout.Badges, "Progressing")
-				rollout.Message = cond.Message
-			} else if cond.Reason == "ProgressDeadlineExceeded" {
-				rollout.Phase = "Failed"
-				rollout.Badges = append(rollout.Badges, "Failed")
-				rollout.Message = cond.Message
-			}
-		case appsv1.DeploymentReplicaFailure:
-			if cond.Status == corev1.ConditionTrue {
-				rollout.Phase = "Failed"
-				rollout.Badges = append(rollout.Badges, "ReplicaFailure")
-				rollout.Message = cond.Message
-			}
-		}
-	}
-
-	if deploy.Spec.Paused {
-		rollout.Badges = append(rollout.Badges, "Paused")
-	}
-
-	return rollout
 }

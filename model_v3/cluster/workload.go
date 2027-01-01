@@ -12,7 +12,6 @@ type StatefulSet struct {
 	Spec        StatefulSetSpec    `json:"spec"`
 	Template    PodTemplate        `json:"template"`
 	Status      StatefulSetStatus  `json:"status"`
-	Rollout     *WorkloadRollout   `json:"rollout,omitempty"`
 	Labels      map[string]string  `json:"labels,omitempty"`
 	Annotations map[string]string  `json:"annotations,omitempty"`
 	// FieldManagers 谁最近改过它（Master 判变更的来源用）；旧版 Agent 不报
@@ -38,19 +37,14 @@ type StatefulSetSummary struct {
 	CreatedAt   time.Time `json:"createdAt"`
 	Age         string    `json:"age"`
 	ServiceName string    `json:"serviceName,omitempty"`
-	Selector    string    `json:"selector,omitempty"`
 }
 
 type StatefulSetSpec struct {
-	Replicas                             *int32                `json:"replicas,omitempty"`
-	ServiceName                          string                `json:"serviceName,omitempty"`
-	PodManagementPolicy                  string                `json:"podManagementPolicy,omitempty"`
-	UpdateStrategy                       *UpdateStrategy       `json:"updateStrategy,omitempty"`
-	RevisionHistoryLimit                 *int32                `json:"revisionHistoryLimit,omitempty"`
-	MinReadySeconds                      int32                 `json:"minReadySeconds,omitempty"`
-	PersistentVolumeClaimRetentionPolicy *PVCRetentionPolicy   `json:"persistentVolumeClaimRetentionPolicy,omitempty"`
-	Selector                             *LabelSelector        `json:"selector,omitempty"`
-	VolumeClaimTemplates                 []VolumeClaimTemplate `json:"volumeClaimTemplates,omitempty"`
+	Replicas             *int32                `json:"replicas,omitempty"`
+	ServiceName          string                `json:"serviceName,omitempty"`
+	PodManagementPolicy  string                `json:"podManagementPolicy,omitempty"`
+	UpdateStrategy       *UpdateStrategy       `json:"updateStrategy,omitempty"`
+	VolumeClaimTemplates []VolumeClaimTemplate `json:"volumeClaimTemplates,omitempty"`
 }
 
 type UpdateStrategy struct {
@@ -58,11 +52,6 @@ type UpdateStrategy struct {
 	Partition      *int32 `json:"partition,omitempty"`
 	MaxUnavailable string `json:"maxUnavailable,omitempty"`
 	MaxSurge       string `json:"maxSurge,omitempty"`
-}
-
-type PVCRetentionPolicy struct {
-	WhenDeleted string `json:"whenDeleted,omitempty"`
-	WhenScaled  string `json:"whenScaled,omitempty"`
 }
 
 type VolumeClaimTemplate struct {
@@ -74,16 +63,10 @@ type VolumeClaimTemplate struct {
 }
 
 type StatefulSetStatus struct {
-	ObservedGeneration int64               `json:"observedGeneration,omitempty"`
-	Replicas           int32               `json:"replicas"`
-	ReadyReplicas      int32               `json:"readyReplicas,omitempty"`
-	CurrentReplicas    int32               `json:"currentReplicas,omitempty"`
-	UpdatedReplicas    int32               `json:"updatedReplicas,omitempty"`
-	AvailableReplicas  int32               `json:"availableReplicas,omitempty"`
-	CurrentRevision    string              `json:"currentRevision,omitempty"`
-	UpdateRevision     string              `json:"updateRevision,omitempty"`
-	CollisionCount     *int32              `json:"collisionCount,omitempty"`
-	Conditions         []WorkloadCondition `json:"conditions,omitempty"`
+	ObservedGeneration int64  `json:"observedGeneration,omitempty"`
+	UpdatedReplicas    int32  `json:"updatedReplicas,omitempty"`
+	CurrentRevision    string `json:"currentRevision,omitempty"`
+	UpdateRevision     string `json:"updateRevision,omitempty"`
 }
 
 func (s *StatefulSet) GetName() string      { return s.Summary.Name }
@@ -103,7 +86,6 @@ type DaemonSet struct {
 	Spec        DaemonSetSpec     `json:"spec"`
 	Template    PodTemplate       `json:"template"`
 	Status      DaemonSetStatus   `json:"status"`
-	Rollout     *WorkloadRollout  `json:"rollout,omitempty"`
 	Labels      map[string]string `json:"labels,omitempty"`
 	Annotations map[string]string `json:"annotations,omitempty"`
 	// FieldManagers 谁最近改过它（Master 判变更的来源用）；旧版 Agent 不报
@@ -126,27 +108,17 @@ type DaemonSetSummary struct {
 	UpdatedNumberScheduled int32     `json:"updatedNumberScheduled"`
 	CreatedAt              time.Time `json:"createdAt"`
 	Age                    string    `json:"age"`
-	Selector               string    `json:"selector,omitempty"`
 }
 
 type DaemonSetSpec struct {
-	UpdateStrategy       *UpdateStrategy `json:"updateStrategy,omitempty"`
-	MinReadySeconds      int32           `json:"minReadySeconds,omitempty"`
-	RevisionHistoryLimit *int32          `json:"revisionHistoryLimit,omitempty"`
-	Selector             *LabelSelector  `json:"selector,omitempty"`
+	UpdateStrategy *UpdateStrategy `json:"updateStrategy,omitempty"`
 }
 
 type DaemonSetStatus struct {
-	ObservedGeneration     int64               `json:"observedGeneration,omitempty"`
-	DesiredNumberScheduled int32               `json:"desiredNumberScheduled"`
-	CurrentNumberScheduled int32               `json:"currentNumberScheduled"`
-	NumberReady            int32               `json:"numberReady"`
-	NumberAvailable        int32               `json:"numberAvailable,omitempty"`
-	NumberUnavailable      int32               `json:"numberUnavailable,omitempty"`
-	NumberMisscheduled     int32               `json:"numberMisscheduled"`
-	UpdatedNumberScheduled int32               `json:"updatedNumberScheduled,omitempty"`
-	CollisionCount         *int32              `json:"collisionCount,omitempty"`
-	Conditions             []WorkloadCondition `json:"conditions,omitempty"`
+	ObservedGeneration     int64 `json:"observedGeneration,omitempty"`
+	DesiredNumberScheduled int32 `json:"desiredNumberScheduled"`
+	NumberAvailable        int32 `json:"numberAvailable,omitempty"`
+	UpdatedNumberScheduled int32 `json:"updatedNumberScheduled,omitempty"`
 }
 
 func (d *DaemonSet) GetName() string      { return d.Summary.Name }

@@ -9,14 +9,13 @@ import (
 
 // Deployment K8s Deployment 资源模型
 type Deployment struct {
-	Summary     DeploymentSummary  `json:"summary"`
-	Spec        DeploymentSpec     `json:"spec"`
-	Template    PodTemplate        `json:"template"`
-	Status      DeploymentStatus   `json:"status"`
-	Rollout     *DeploymentRollout `json:"rollout,omitempty"`
-	ReplicaSets []ReplicaSetBrief  `json:"replicaSets,omitempty"`
-	Annotations map[string]string  `json:"annotations,omitempty"`
-	Labels      map[string]string  `json:"labels,omitempty"`
+	Summary     DeploymentSummary `json:"summary"`
+	Spec        DeploymentSpec    `json:"spec"`
+	Template    PodTemplate       `json:"template"`
+	Status      DeploymentStatus  `json:"status"`
+	ReplicaSets []ReplicaSetBrief `json:"replicaSets,omitempty"`
+	Annotations map[string]string `json:"annotations,omitempty"`
+	Labels      map[string]string `json:"labels,omitempty"`
 	// FieldManagers 谁最近改过它（Master 判变更的来源用）；旧版 Agent 不报
 	FieldManagers []FieldManager `json:"fieldManagers,omitempty"`
 }
@@ -37,7 +36,6 @@ type DeploymentSummary struct {
 	Unavailable int32     `json:"unavailable,omitempty"`
 	Paused      bool      `json:"paused,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
-	Age         string    `json:"age"`
 	Selector    string    `json:"selector,omitempty"`
 }
 
@@ -46,8 +44,6 @@ type DeploymentSpec struct {
 	Replicas                *int32              `json:"replicas,omitempty"`
 	Selector                *LabelSelector      `json:"selector,omitempty"`
 	Strategy                *DeploymentStrategy `json:"strategy,omitempty"`
-	MinReadySeconds         int32               `json:"minReadySeconds,omitempty"`
-	RevisionHistoryLimit    *int32              `json:"revisionHistoryLimit,omitempty"`
 	ProgressDeadlineSeconds *int32              `json:"progressDeadlineSeconds,omitempty"`
 }
 
@@ -65,14 +61,11 @@ type RollingUpdateStrategy struct {
 
 // DeploymentStatus 状态
 type DeploymentStatus struct {
-	ObservedGeneration  int64                 `json:"observedGeneration,omitempty"`
-	Replicas            int32                 `json:"replicas"`
-	UpdatedReplicas     int32                 `json:"updatedReplicas,omitempty"`
-	ReadyReplicas       int32                 `json:"readyReplicas,omitempty"`
-	AvailableReplicas   int32                 `json:"availableReplicas,omitempty"`
-	UnavailableReplicas int32                 `json:"unavailableReplicas,omitempty"`
-	CollisionCount      *int32                `json:"collisionCount,omitempty"`
-	Conditions          []DeploymentCondition `json:"conditions,omitempty"`
+	ObservedGeneration int64                 `json:"observedGeneration,omitempty"`
+	Replicas           int32                 `json:"replicas"`
+	UpdatedReplicas    int32                 `json:"updatedReplicas,omitempty"`
+	AvailableReplicas  int32                 `json:"availableReplicas,omitempty"`
+	Conditions         []DeploymentCondition `json:"conditions,omitempty"`
 }
 
 // DeploymentCondition 状态条件
@@ -83,13 +76,6 @@ type DeploymentCondition struct {
 	Message            string    `json:"message,omitempty"`
 	LastUpdateTime     time.Time `json:"lastUpdateTime,omitempty"`
 	LastTransitionTime time.Time `json:"lastTransitionTime,omitempty"`
-}
-
-// DeploymentRollout 滚动更新状态
-type DeploymentRollout struct {
-	Phase   string   `json:"phase"`
-	Message string   `json:"message,omitempty"`
-	Badges  []string `json:"badges,omitempty"`
 }
 
 // ReplicaSetBrief ReplicaSet 简要信息
