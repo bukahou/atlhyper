@@ -247,7 +247,7 @@ func (a *hiddenAgent) ExecuteCommandSync(_ context.Context, req *model.CreateCom
 		if hidden {
 			logs = append(logs, `{"body":"tool","serviceName":"tool-a","resource":{"k8s.namespace.name":"`+hiddenNS+`"}}`)
 		}
-		out = `{"logs":[` + strings.Join(logs, ",") + `],"total":` + strconv.Itoa(len(logs)) + `,"facets":{}}`
+		out = `{"logs":[` + strings.Join(logs, ",") + `],"total":` + strconv.Itoa(len(logs)) + `}`
 	case command.ActionQueryTraces:
 		traces := []string{`{"traceId":"t1","rootService":"web","namespace":"shop"}`}
 		if hidden {

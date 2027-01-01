@@ -57,7 +57,7 @@ describe("traceLogsQuery", () => {
   });
 
   it("按 traceId 取整条链路的日志，把取消信号交给数据源", async () => {
-    datasource.queryLogs.mockResolvedValue({ logs: [{ body: "boom" }], total: 1, facets: {} });
+    datasource.queryLogs.mockResolvedValue({ logs: [{ body: "boom" }], total: 1 });
 
     const logs = await new QueryClient().fetchQuery(traceLogsQuery("c1", "t1", 30, true));
 
@@ -75,7 +75,7 @@ describe("traceLogsQuery", () => {
 
 
 describe("logPagesQuery", () => {
-  const page = (nextOffset: number | null) => ({ logs: [], total: 3000, facets: { services: [], severities: [], scopes: [] }, window: { from: "a", to: "b" }, nextOffset, maxRows: 2000 });
+  const page = (nextOffset: number | null) => ({ logs: [], total: 3000, window: { from: "a", to: "b" }, nextOffset, maxRows: 2000 });
   it("往前翻按后端给的 nextOffset；没有（到头或到上限）就停", () => {
     const q = logPagesQuery("c1", { ...filter, ...lastHour }, true, true);
     expect(q.initialPageParam).toBe(0);

@@ -261,17 +261,6 @@ result.output（query_logs/hour_stats）.scheme: int
 result.output（query_logs/hour_stats）.truncated: 布尔（空则不带）
 result.output（query_logs/hour_stats）: 对象?
 result.output（query_logs）.containerLogs: int64?（空则不带）
-result.output（query_logs）.facets.scopes[].count: int64
-result.output（query_logs）.facets.scopes[].value: 字符串
-result.output（query_logs）.facets.scopes[]: 对象
-result.output（query_logs）.facets.services[].count: int64
-result.output（query_logs）.facets.services[].value: 字符串
-result.output（query_logs）.facets.services[]: 对象
-result.output（query_logs）.facets.severities[].count: int64
-result.output（query_logs）.facets.severities[].value: 字符串
-result.output（query_logs）.facets.severities[]: 对象
-result.output（query_logs）.facets: 对象
-result.output（query_logs）.facetsFailed: 布尔（空则不带）
 result.output（query_logs）.logs[].attributes{}: 字符串
 result.output（query_logs）.logs[].body: 字符串
 result.output（query_logs）.logs[].level: 字符串
@@ -293,17 +282,6 @@ result.output（query_logs）.logs[]: 对象
 result.output（query_logs）.total: int64
 result.output（query_logs）: 对象?
 result.output（query_logs，来源是 AI）.containerLogs: int64?（空则不带）
-result.output（query_logs，来源是 AI）.facets.scopes[].count: int64
-result.output（query_logs，来源是 AI）.facets.scopes[].value: 字符串
-result.output（query_logs，来源是 AI）.facets.scopes[]: 对象
-result.output（query_logs，来源是 AI）.facets.services[].count: int64
-result.output（query_logs，来源是 AI）.facets.services[].value: 字符串
-result.output（query_logs，来源是 AI）.facets.services[]: 对象
-result.output（query_logs，来源是 AI）.facets.severities[].count: int64
-result.output（query_logs，来源是 AI）.facets.severities[].value: 字符串
-result.output（query_logs，来源是 AI）.facets.severities[]: 对象
-result.output（query_logs，来源是 AI）.facets: 对象
-result.output（query_logs，来源是 AI）.facetsFailed: 布尔（空则不带）
 result.output（query_logs，来源是 AI）.logs[].attributes{}: 字符串
 result.output（query_logs，来源是 AI）.logs[].body: 字符串
 result.output（query_logs，来源是 AI）.logs[].droppedAttributes: int（空则不带）

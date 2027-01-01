@@ -27,26 +27,10 @@ type Entry struct {
 	Request *Request `json:"request,omitempty"`
 }
 
-// Facet 分面统计项
-type Facet struct {
-	Value string `json:"value"`
-	Count int64  `json:"count"`
-}
-
-// Facets 所有分面
-type Facets struct {
-	Services   []Facet `json:"services"`
-	Severities []Facet `json:"severities"`
-	Scopes     []Facet `json:"scopes"`
-}
-
 // QueryResult 日志搜索结果
 type QueryResult struct {
-	Logs   []Entry `json:"logs"`
-	Total  int64   `json:"total"`
-	Facets Facets  `json:"facets"`
-	// FacetsFailed 按服务、级别的分布这一次没查到：Facets 是空的，⛔ 不当成没有
-	FacetsFailed bool `json:"facetsFailed,omitempty"`
+	Logs  []Entry `json:"logs"`
+	Total int64   `json:"total"`
 	// ContainerLogs 见 HistogramResult.ContainerLogs
 	ContainerLogs *int64 `json:"containerLogs,omitempty"`
 }
