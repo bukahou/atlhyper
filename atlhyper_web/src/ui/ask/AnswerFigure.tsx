@@ -21,7 +21,7 @@ import { TraceSteps } from "@/ui/traces/TraceSteps";
 export function AnswerFigure({ figure }: { figure: Figure }) {
   const { t } = useI18n();
   const s = t.ui.ask.figure;
-  const lanes = useChainLanes(true);
+  const lanes = useChainLanes();
   const router = useRouter();
   if (figure.kind === "chain" && figure.chain) {
     const c = figure.chain;
@@ -31,7 +31,7 @@ export function AnswerFigure({ figure }: { figure: Figure }) {
           <b>{s.chain}</b>
           <UiLink href={paths.incident(c.incidentId)}>{s.openIncident}</UiLink>
         </figcaption>
-        {c.lanes.length === 0 ? <div className="empty">{t.ui.incidents.chain.empty}</div> : <ChainChart compact rowH={40} lanes={lanes(c)} times={c.timestamps} label={s.chain} onSelect={(k) => router.push(paths.incident(c.incidentId, c.lanes[k].entity.key))} />}
+        {c.lanes.length === 0 ? <div className="empty">{t.ui.incidents.chain.empty}</div> : <ChainChart rowH={40} lanes={lanes(c)} times={c.timestamps} label={s.chain} onSelect={(k) => router.push(paths.incident(c.incidentId, c.lanes[k].entity.key))} />}
       </figure>
     );
   }

@@ -64,7 +64,6 @@ export const incidentPageEn: IncidentPageTranslations = {
   },
   newUsual: newUsualEn,
   side: {
-    peak: "Peak {v}",
     impact: "Impact",
     affected: "Also affected",
     affectedAll: "View all",

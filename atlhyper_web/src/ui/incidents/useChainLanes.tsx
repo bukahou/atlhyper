@@ -2,7 +2,7 @@
 
 /**
  * 故障链接口的一环 → 图上的一行：左列（类型、源头、名字可点、画的什么或取不到的原因）、右列（源头 / 晚多久、开始时刻）、
- * 起点旁的字、标记的说法、值的写法。事件详情与总览共用；compact 时左列收成一行名字 + 一行说明。
+ * 起点旁的字、标记的说法、值的写法。左列是一行名字 + 一行说明。
  */
 import type { ChainLane, IncidentChain } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
@@ -21,8 +21,7 @@ const clock = (iso: string) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-/** showPeak：已回落的事件，有问题的几环右侧写最高到过多少（现在的值多半已经回到平时） */
-export function useChainLanes(compact = false, showPeak = false): (chain: IncidentChain) => ChainChartLane[] {
+export function useChainLanes(): (chain: IncidentChain) => ChainChartLane[] {
   const { t } = useI18n();
   const s = t.ui.incidents;
   const c = s.chain;
@@ -38,8 +37,7 @@ export function useChainLanes(compact = false, showPeak = false): (chain: Incide
     const delay = l.delayFromRootSeconds;
     const type = l.type === "more" ? "" : (s.subjectType[l.type] ?? l.type);
     const curve = l.status === "ok" && l.metric ? (c.metric[l.metric.key] ?? l.metric.key) : (c.reason[l.reason] ?? l.reason);
-    const what = linked ? [l.metric ? curve : "", linked.what].filter(Boolean).join(" · ") : curve;
-    const compactWhat = [type, what].filter(Boolean).join(" · ");
+    const what = [type, ...(linked ? [l.metric ? curve : "", linked.what] : [curve])].filter(Boolean).join(" · ");
     const label = laneNameText(l, g) || (s.subjectType[l.entity.kind] ?? "");
     const name = linked?.name ?? (href ? <UiLink href={href}>{label}</UiLink> : label);
     const tag = linked?.tag ?? local?.tag ?? (l.role === "root" ? { text: c.root, tone: "crit" as const } : null);
@@ -75,28 +73,19 @@ export function useChainLanes(compact = false, showPeak = false): (chain: Incide
       }),
       dim: l.role === "context" || l.role === "impacted_more" || l.role === "affected_more",
       format,
-      left: compact ? (
+      // 说明一行放不下时省略号截断（行高固定）：悬停看全文
+      left: (
         <>
           <b>
             {name} {root}
           </b>
-          <small title={compactWhat}>{compactWhat}</small>
-        </>
-      ) : (
-        <>
-          <span className="row">
-            {type && <span className="tag line">{type}</span>}
-            {root}
-          </span>
-          <b>{name}</b>
-          {/* 一行放不下时省略号截断（行高固定）：悬停看全文 */}
           <small title={what}>{what}</small>
         </>
       ),
       // 右侧：现在的值 + 一句说明（说明按后端给的码出字）
       right: (
         <>
-          <strong>{showPeak && l.health === "problem" && l.peak ? fill(t.ui.incidentPage.side.peak, { v: format(l.peak.value) }) : l.current ? format(l.current.value) : "—"}</strong>
+          <strong>{l.current ? format(l.current.value) : "—"}</strong>
           <small>
             {note}
             {linked?.incidentId && (

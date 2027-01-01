@@ -5,12 +5,9 @@
  */
 import { useId, useState, type ReactNode } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
-import type { FreshnessSignal } from "@/types/observe";
-import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
-import { StaleMark } from "@/ui/states/Stale";
-import { nearestIndex, timeChartGeometry, type AxisScale, type TimeSpan, type TimeChartGeometry, type TimePoint, type UsualBand } from "./timechart";
+import { nearestIndex, timeChartGeometry, type AxisScale, type TimeSpan, type TimeChartGeometry, type TimePoint } from "./timechart";
 import { MarkLine } from "./MarkLine";
-import { drawMarks, type DrawnMark, type MergedMarkText, type TimeMark } from "./marks";
+import { drawMarks, type DrawnMark, type TimeMark } from "./marks";
 import { useMeasuredWidth } from "./useMeasuredWidth";
 
 const HEIGHT = 170;
@@ -27,24 +24,21 @@ function threeTicks(g: TimeChartGeometry): { t: number; x: number }[] {
 
 /**
  * refLine：一条虚线参考线（如上限、目标），标签写在线的右端上方。
- * extra：附加的细线（如 P50 / P99），与主线同一纵轴、同一时间点；悬停时一起显示
  * span：所看的那一段时间，横轴照它画；主控刚启动只有几秒数据时，四个刻度才不会是同一个时刻
  * breakMs：相邻两点隔得比它还久时断开（中间没有数的那几天）
- * band：平时的范围（后端按基线算好的上下沿），画成一条横带，标签写在带的右端上方
  */
-
-export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [], mergedMark, scale, span, breakMs, callout }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[]; mergedMark?: MergedMarkText; scale?: AxisScale; span?: TimeSpan; breakMs?: number; callout?: { t: number; v: number; text: string } }) {
+export function TimeChart({ points, yMax, format, label, empty, refLine, marks = [], scale, span, breakMs }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; marks?: TimeMark[]; scale?: AxisScale; span?: TimeSpan; breakMs?: number }) {
   const [box, width] = useMeasuredWidth();
   const [hover, setHover] = useState<number | null>(null);
   const gid = useId();
-  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points), band, scale, span, breakMs);
+  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, scale, span, breakMs);
   // 跨天的范围（如 7 天）刻度与提示带日期
   const withDate = seriesCrossesDays([...(span ? [span.from, span.to] : []), ...points.map((p) => p.t)].sort((a, b) => a - b));
   const clock = (t: number) => clockText(t, withDate);
   // 带日期的刻度长：图窄时四个写不下，改三个
   const xTicks = !g ? [] : withDate && g.plot.right - g.plot.left < DATED_TICKS_WIDTH ? threeTicks(g) : g.xTicks;
 
-  const drawnMarks: DrawnMark[] = g ? drawMarks(marks, g.xAt, mergedMark, g.plot.right) : [];
+  const drawnMarks: DrawnMark[] = g ? drawMarks(marks, g.xAt, undefined, g.plot.right) : [];
 
   return (
     <div className={`chart${hover !== null ? " hov" : ""}`} ref={box} role="img" aria-label={label}>
@@ -68,14 +62,10 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
             {xTicks.map((t, i) => (
               <text key={i} className="xl" x={t.x} y={HEIGHT - 4} textAnchor={i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "middle"}>{clock(t.t)}</text>
             ))}
-            {band && g.band && (
-              <rect className="bd" x={g.plot.left} y={g.band.top} width={g.plot.right - g.plot.left} height={Math.max(g.band.bottom - g.band.top, 1)} />
-            )}
             {refLine && g.refY !== null && (
               <line className="th" x1={g.plot.left} x2={g.plot.right} y1={g.refY} y2={g.refY} />
             )}
             <path d={g.area} fill={`url(#${gid})`} />
-            {g.extraLines.map((d, i) => d && <path key={i} className={`ln s${i + 2} dim`} d={d} />)}
             <path className="ln" d={g.line} />
             {hover !== null && (
               <>
@@ -87,17 +77,13 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
             {/* 竖标记画在悬停层上面：点得到 */}
             {drawnMarks.map((m, i) => <MarkLine key={i} mark={m} top={g.plot.top} bottom={g.plot.bottom} />)}
             {/* 线旁边的字：靠哪边写得下就写哪边 */}
-            {[...drawnMarks.flatMap((m) => (m.text && m.count === 1 ? [{ x: m.x as number | null, y: g.plot.top + 10, text: m.text, cls: " rel-t" }] : [])),
-              ...(callout ? [{ x: g.xAt(callout.t), y: g.plot.top + 26, text: callout.text, cls: "" }] : [])].map((n) => n.x !== null && (
-              <text key={n.text} className={`thl over${n.cls}`} x={n.x + (n.x > width / 2 ? -10 : 10)} y={n.y} textAnchor={n.x > width / 2 ? "end" : "start"}>{n.text}</text>
+            {drawnMarks.map((m) => m.text && (
+              <text key={m.text} className="thl over rel-t" x={m.x + (m.x > width / 2 ? -10 : 10)} y={g.plot.top + 10} textAnchor={m.x > width / 2 ? "end" : "start"}>{m.text}</text>
             ))}
-            {/* 两条线的说明画在最上面、带底色描边：不被曲线和竖标记穿过 */}
-            {[
-              [band?.label, g.labels.bandLabelY],
-              [refLine?.label, g.labels.refLabelY],
-            ].map(([text, y]) => text && y !== null && (
-              <text key={text} className="thl over" x={g.plot.right - 4} y={y} textAnchor="end">{text}</text>
-            ))}
+            {/* 参考线的说明画在最上面、带底色描边：不被曲线和竖标记穿过 */}
+            {refLine && g.refLabelY !== null && (
+              <text className="thl over" x={g.plot.right - 4} y={g.refLabelY} textAnchor="end">{refLine.label}</text>
+            )}
           </svg>
           {hover !== null && (
             <div className="tt" style={{ left: Math.min(g.coords[hover].x + 14, width - 150), top: 0 }}>
@@ -107,16 +93,6 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
                 {label}
                 <em>{format(points[hover].v)}</em>
               </span>
-              {extra.map((e, i) => {
-                const p = e.points.find((q) => q.t === points[hover].t);
-                return p ? (
-                  <span key={e.label}>
-                    <i className={`s${i + 2}`} />
-                    {e.label}
-                    <em>{format(p.v)}</em>
-                  </span>
-                ) : null;
-              })}
             </div>
           )}
         </>
@@ -126,9 +102,7 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
 }
 
 /** 图表卡片：标题、说明、当前值 + 图 */
-/** signal：图的数据来自哪个信号（后端判它断了时图变淡并标「数据旧了」） */
-export function ChartCard({ title, sub, value, unit, className = "c4", signal, children }: { title: ReactNode; sub?: ReactNode; value?: ReactNode; unit?: ReactNode; className?: string; signal?: FreshnessSignal; children: ReactNode }) {
-  const noTelemetry = useNoTelemetry() && signal !== undefined && signal !== "k8s";
+export function ChartCard({ title, sub, value, unit, className = "c4", children }: { title: ReactNode; sub?: ReactNode; value?: ReactNode; unit?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section className={`card cc ${className}`}>
       <div className="cc-hd">
@@ -143,7 +117,7 @@ export function ChartCard({ title, sub, value, unit, className = "c4", signal, c
           </strong>
         )}
       </div>
-      {noTelemetry ? <NoTelemetry /> : <StaleMark signal={signal}>{children}</StaleMark>}
+      {children}
     </section>
   );
 }

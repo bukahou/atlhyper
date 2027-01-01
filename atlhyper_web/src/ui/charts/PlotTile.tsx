@@ -12,7 +12,7 @@ import { useMoment } from "./shared-moment";
 
 export const PLOT_HEIGHT = 160;
 
-interface PlotTileProps extends Omit<AreaChartProps, "label"> {
+interface PlotTileProps extends Omit<AreaChartProps, "label" | "height"> {
   className?: string;
   title: string;
   /** 没有指着图时的那个数；没有数据时不给 */

@@ -71,7 +71,6 @@ export const incidentPageZh = {
   },
   newUsual: newUsualZh,
   side: {
-    peak: "最高 {v}",
     impact: "影响",
     affected: "被连带",
     affectedAll: "看全部",

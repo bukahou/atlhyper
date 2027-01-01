@@ -64,7 +64,6 @@ export const incidentPageJa: IncidentPageTranslations = {
   },
   newUsual: newUsualJa,
   side: {
-    peak: "最大 {v}",
     impact: "影響",
     affected: "影響先",
     affectedAll: "すべて見る",
