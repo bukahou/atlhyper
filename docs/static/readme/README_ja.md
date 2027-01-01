@@ -953,7 +953,7 @@ export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
-go run ./cmd/atlhyper_master_v2
+go run ./cmd/atlhyper_master
 # API: :8080, Station エンドポイント: :8081
 # SQLite ファイル: data/master.db
 ```
@@ -985,7 +985,7 @@ go run ./cmd/atlhyper_station
 
 ```bash
 (cd atlhyper_web && npm ci --legacy-peer-deps && npm run build)
-go build -tags webui -o atlhyper-controller ./cmd/atlhyper_master_v2
+go build -tags webui -o atlhyper-controller ./cmd/atlhyper_master
 ```
 
 ### Web のテスト
@@ -1014,7 +1014,7 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 
 ### 設定リファレンス
 
-ここに載せていない既定値（各種の上限、保持期間、タイムアウト）は `atlhyper_master_v2/config/types.go` と `atlhyper_agent_v2/config/types.go` にあります。
+ここに載せていない既定値（各種の上限、保持期間、タイムアウト）は `atlhyper_master/self/config/types.go` と `atlhyper_agent_v2/config/types.go` にあります。
 
 #### Master
 
@@ -1235,22 +1235,25 @@ master:
 
 ```
 atlhyper/
-├── atlhyper_master_v2/     # Master
-│   ├── gateway/            #   HTTP API、ログイン、権限表
-│   ├── service/            #   ゲートウェイが使うクエリと操作の入口
-│   ├── agentsdk/           #   Station エンドポイント（スナップショット、コマンド、ハートビート）
-│   ├── processor/          #   スナップショットの処理
-│   ├── datahub/            #   最新スナップショットのメモリ上の保存先
-│   ├── mq/                 #   コマンドキュー
-│   ├── database/           #   SQLite の保存とマイグレーション
-│   ├── aiops/              #   AIOps エンジン（依存グラフ、ベースライン、リスク、状態機械、インシデント）
-│   ├── ai/                 #   モデルのアダプター、ツール、調査、対話
-│   ├── actions/            #   変更プラン（承認、実行、監視、元に戻す）
-│   ├── notifier/           #   通知パイプラインとチャネル
-│   ├── mcpserver/          #   MCP エンドポイント
+├── atlhyper_master/        # Master
+│   ├── api/                #   HTTP API、ログイン、権限表、クエリと操作の入口、Web ページ
+│   ├── intake/             #   Station エンドポイント（スナップショット、コマンド、ハートビート）、スナップショットの処理、メモリ上の保存先、コマンドキュー
+│   ├── detect/             #   AIOps エンジン（依存グラフ、ベースライン、リスク、状態機械、インシデント）、エラーのグループ化、プローブ、データの途切れ
+│   ├── investigate/        #   モデルのアダプター、ツール、調査、対話、MCP エンドポイント
+│   ├── resolve/            #   変更プラン（承認、実行、監視、元に戻す）、インシデント対応、ポストモーテム
+│   ├── notify/             #   通知パイプラインとチャネル
 │   ├── auth/               #   セッション、外部ログイン、トークン
-│   └── ...                 #   機能ごとに 1 ディレクトリ：changes、errorgroups、capacity、
-│                           #   probes、slo、postmortem、profiles、genai、insight、github など
+│   ├── changes/            #   変更の記録、リリース前後の比較
+│   ├── code/               #   コードホスティング（GitHub）、エラーからコードを特定
+│   ├── services/           #   サービスの識別、入口の経路、呼び出しグラフ、ランタイム、プロファイル、AI 呼び出し
+│   ├── middleware/         #   データベースとキャッシュ：健全性、問題、利用元、接続
+│   ├── machines/           #   クラスター外のマシン
+│   ├── capacity/           #   キャパシティ
+│   ├── onboard/            #   導入時のチェックと適合性の確認
+│   ├── store/              #   SQLite の保存とマイグレーション、バックアップ
+│   ├── self/               #   設定、Master 自身のテレメトリとプロファイル
+│   ├── commands/           #   コマンドライン（アカウント、バックアップ）
+│   └── shared/             #   どのグループからも使える型、コード、関数
 │
 ├── atlhyper_station/       # Station：その Collector と、各 Agent の Collector の設定
 ├── atlhyper_agent_v2/      # Station：Kubernetes を読み、クエリとコマンドを実行するプログラム

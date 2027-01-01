@@ -952,7 +952,7 @@ export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
-go run ./cmd/atlhyper_master_v2
+go run ./cmd/atlhyper_master
 # 接口: :8080, Station 入口: :8081
 # SQLite 文件: data/master.db
 ```
@@ -984,7 +984,7 @@ go run ./cmd/atlhyper_station
 
 ```bash
 (cd atlhyper_web && npm ci --legacy-peer-deps && npm run build)
-go build -tags webui -o atlhyper-controller ./cmd/atlhyper_master_v2
+go build -tags webui -o atlhyper-controller ./cmd/atlhyper_master
 ```
 
 ### 网页测试
@@ -1013,7 +1013,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 
 ### 配置参考
 
-下表没有列出的默认值（各种上限、保留期、超时）见 `atlhyper_master_v2/config/types.go` 和 `atlhyper_agent_v2/config/types.go`。
+下表没有列出的默认值（各种上限、保留期、超时）见 `atlhyper_master/self/config/types.go` 和 `atlhyper_agent_v2/config/types.go`。
 
 #### Master
 
@@ -1234,22 +1234,25 @@ master:
 
 ```
 atlhyper/
-├── atlhyper_master_v2/     # Master
-│   ├── gateway/            #   HTTP API、登录、权限表
-│   ├── service/            #   网关调用的查询与操作入口
-│   ├── agentsdk/           #   Station 入口（快照、指令、心跳）
-│   ├── processor/          #   快照处理
-│   ├── datahub/            #   最新快照的内存存储
-│   ├── mq/                 #   指令队列
-│   ├── database/           #   SQLite 存储与迁移
-│   ├── aiops/              #   AIOps 引擎（依赖图、基线、风险、状态机、事件）
-│   ├── ai/                 #   模型适配、工具、调查、对话
-│   ├── actions/            #   改动方案（批准、执行、观察、改回）
-│   ├── notifier/           #   通知管道与渠道
-│   ├── mcpserver/          #   MCP 入口
+├── atlhyper_master/        # Master
+│   ├── api/                #   HTTP API、登录、权限表；查询与操作入口；网页
+│   ├── intake/             #   Station 入口（快照、指令、心跳）、快照处理、最新快照的内存存储、指令队列
+│   ├── detect/             #   AIOps 引擎（依赖图、基线、风险、状态机、事件）、错误分组、探测、数据断档
+│   ├── investigate/        #   模型适配、工具、调查、对话、MCP 入口
+│   ├── resolve/            #   改动方案（批准、执行、观察、改回）、事件处理、复盘
+│   ├── notify/             #   通知管道与渠道
 │   ├── auth/               #   会话、外部登录、令牌
-│   └── ...                 #   每个功能一个目录：changes、errorgroups、capacity、
-│                           #   probes、slo、postmortem、profiles、genai、insight、github ……
+│   ├── changes/            #   发生过的变更、版本前后对比
+│   ├── code/               #   代码仓（GitHub）、从报错找到代码
+│   ├── services/           #   认出服务、入口路径、调用图、运行时、剖析、AI 调用
+│   ├── middleware/         #   数据库与缓存：健康、毛病、谁在用、怎么连
+│   ├── machines/           #   集群外面的机器
+│   ├── capacity/           #   容量
+│   ├── onboard/            #   接入检查与体检
+│   ├── store/              #   SQLite 存储与迁移、备份
+│   ├── self/               #   配置、主控自己的遥测与剖析
+│   ├── commands/           #   命令行（账号、备份）
+│   └── shared/             #   各组都能用的类型、代码与函数
 │
 ├── atlhyper_station/       # Station：它的 Collector 与每个 Agent 里那一个的配置
 ├── atlhyper_agent_v2/      # Station：读 Kubernetes、查询、执行指令的程序
