@@ -29,17 +29,11 @@ func (r *aiopsGraphRepo) Save(ctx context.Context, clusterID string, snapshot []
 // Load 加载图快照
 func (r *aiopsGraphRepo) Load(ctx context.Context, clusterID string) ([]byte, error) {
 	query, args := r.dialect.SelectByCluster(clusterID)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if rows.Next() {
+	data, _, err := queryRow(ctx, r.db, func(rows *sql.Rows) ([]byte, error) {
 		_, data, err := r.dialect.ScanSnapshot(rows)
 		return data, err
-	}
-	return nil, nil
+	}, query, args...)
+	return data, err
 }
 
 // ListClusterIDs 列出所有有图快照的集群 ID
