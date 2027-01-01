@@ -11,7 +11,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -30,7 +30,7 @@ func (f *fakeChangesSvc) ListChanges(_ context.Context, q model.ChangeListQuery)
 
 func (f *fakeChangesSvc) ListChangeRows(ctx context.Context, q model.ChangeListQuery) (*model.ChangeRowsResponse, error) {
 	out, err := f.ListChanges(ctx, q)
-	res := &model.ChangeRowsResponse{Rows: changes.ReleaseRows(out.Items), Total: out.Total, Filters: out.Filters}
+	res := &model.ChangeRowsResponse{Rows: record.ReleaseRows(out.Items), Total: out.Total, Filters: out.Filters}
 	if q.Zone != nil { // 头一条当平常事
 		res.Days = []model.ChangeDay{{Date: "2026-11-30", Rows: res.Rows[1:], Routine: res.Rows[:1], Kinds: []model.ChangeCount{{Kind: res.Rows[0].Items[0].Kind, Count: 1}}}}
 		res.Rows = []model.ChangeRow{}

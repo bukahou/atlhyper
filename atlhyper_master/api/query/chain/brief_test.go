@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
@@ -117,7 +117,7 @@ func TestBrief_SuspectDeploy(t *testing.T) {
 	d, now := oldIncident(svc)
 	c := Build(context.Background(), d, []aiops.MemberSignal{{EntityKey: svc.EntityKey, Metric: aiops.MetricAPMHighErrorRate, FirstSeen: t0}}, nil, nil, now)
 	onset := t0
-	WithChanges(c, []model.ChangeItem{{ID: "1", At: utc(t0.Add(-2 * time.Minute)), Kind: changes.KindRollout, Entity: model.ChangeEntity{Key: "shop/deployment/checkout", Kind: "deployment", Namespace: "shop", Name: "checkout"},
+	WithChanges(c, []model.ChangeItem{{ID: "1", At: utc(t0.Add(-2 * time.Minute)), Kind: record.KindRollout, Entity: model.ChangeEntity{Key: "shop/deployment/checkout", Kind: "deployment", Namespace: "shop", Name: "checkout"},
 		Detail: []byte(`{"images":[{"container":"app","from":"registry.example.com/shop/checkout:3.5.5-aaa1111","to":"registry.example.com/shop/checkout:3.5.6-abc1234"}]}`)}}, &onset, t0, "shop", time.Time{}, nil, nil)
 	WithBrief(c, d, nil)
 	s := c.Brief.Suspect

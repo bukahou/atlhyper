@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -34,7 +34,7 @@ func (q *ChangeQuery) recentReleases(ctx context.Context, clusterID string) (rec
 	if q.events == nil {
 		return out, nil
 	}
-	rows, err := q.events.List(ctx, database.ChangeEventQuery{ClusterID: clusterID, Since: out.now.Add(-releasecompare.FollowFor), Kinds: []string{changes.KindRollout}, Limit: maxRecentReleases})
+	rows, err := q.events.List(ctx, database.ChangeEventQuery{ClusterID: clusterID, Since: out.now.Add(-releasecompare.FollowFor), Kinds: []string{record.KindRollout}, Limit: maxRecentReleases})
 	if err != nil {
 		return out, fmt.Errorf("读最近的发布: %w", err)
 	}

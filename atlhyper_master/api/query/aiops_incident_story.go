@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/query/chain"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/code/codelocate"
 	"AtlHyper/atlhyper_master/detect/aiops/expected"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -50,7 +50,7 @@ func (q *AIOpsQuery) expectedRelease(ctx context.Context, detail *aiops.Incident
 	}
 	workloads := expected.RolloutWorkloads(x.Ref)
 	resp, err := q.changes.ListChanges(ctx, model.ChangeListQuery{ClusterID: detail.ClusterID, From: detail.StartedAt.Add(-expectedReleaseBefore), To: detail.StartedAt.Add(time.Minute),
-		Kinds: []string{changes.KindRollout}, Limit: 200})
+		Kinds: []string{record.KindRollout}, Limit: 200})
 	if err != nil {
 		chainLog.Warn("读计划内的那次发布失败", "incident", detail.ID, "err", err)
 		return nil

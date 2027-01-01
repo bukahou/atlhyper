@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -115,7 +115,7 @@ func TestFreshConclusion_EscalationReusesConclusion(t *testing.T) {
 	if !s.LastAt.Equal(reports[0].CreatedAt.UTC().Truncate(time.Second)) || s.ConfidencePct != 80 || s.Trigger != TriggerStateEscalated {
 		t.Errorf("沿用的依据：%+v（报告在 %s）", s, reports[0].CreatedAt)
 	}
-	if len(ch.asked) == 0 || slices.Contains(ch.asked[0].Kinds, changes.KindCronJobStarted) || slices.Contains(ch.asked[0].Kinds, changes.KindJobFinished) {
+	if len(ch.asked) == 0 || slices.Contains(ch.asked[0].Kinds, record.KindCronJobStarted) || slices.Contains(ch.asked[0].Kinds, record.KindJobFinished) {
 		t.Errorf("要查过变更，定时任务照常跑不算变更：%+v", ch.asked)
 	}
 	// 人点的不受影响
@@ -138,10 +138,10 @@ func TestFreshConclusion_NewEvidenceInvestigates(t *testing.T) {
 			f.addSignal("shop/pod/checkout-1", "error_rate", f.now().Add(3*time.Minute))
 		},
 		"同命名空间有新的发布": func(f *dedupFixture, ch *fakeChanges) {
-			ch.items = append(ch.items, inShop(changes.KindRollout, f.now().Add(3*time.Minute)))
+			ch.items = append(ch.items, inShop(record.KindRollout, f.now().Add(3*time.Minute)))
 		},
 		"节点上的新变更": func(f *dedupFixture, ch *fakeChanges) {
-			it := inShop(changes.KindNodeRebooted, f.now().Add(3*time.Minute))
+			it := inShop(record.KindNodeRebooted, f.now().Add(3*time.Minute))
 			it.Entity.Key = "_cluster/node/worker-1"
 			ch.items = append(ch.items, it)
 		},
@@ -225,8 +225,8 @@ func TestFreshConclusion_UnrelatedChangesIgnored(t *testing.T) {
 	f, ch := freshFixture(t, "inc-f3")
 	at := f.now().Add(3 * time.Minute).Format(time.RFC3339)
 	ch.items = []model.ChangeItem{
-		{Kind: changes.KindRollout, At: at, Entity: model.ChangeEntity{Key: "lab/deployment/other"}},
-		{Kind: changes.KindCronJobStarted, At: at, Entity: model.ChangeEntity{Key: "shop/cronjob/nightly"}},
+		{Kind: record.KindRollout, At: at, Entity: model.ChangeEntity{Key: "lab/deployment/other"}},
+		{Kind: record.KindCronJobStarted, At: at, Entity: model.ChangeEntity{Key: "shop/cronjob/nightly"}},
 	}
 	f.escalate(6*time.Minute, "high")
 	if n := f.svc.analyses.Load(); n != 1 || len(f.reused()) != 1 {

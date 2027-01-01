@@ -19,7 +19,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -36,8 +36,8 @@ type ChangesReader interface {
 func (e *Enricher) SetChanges(r ChangesReader) { e.changes = r }
 
 // freshChangeKinds 哪些变更算「新的证据」：照常跑的定时任务与 Job、AtlHyper 自己的设置不算
-var freshChangeKinds = []string{changes.KindRollout, changes.KindScale, changes.KindConfigChanged, changes.KindNodeCordoned, changes.KindNodeUncordoned,
-	changes.KindNodeRebooted, changes.KindNodeNICDown, changes.KindCommand, changes.KindPlanExecuted, changes.KindPlanRolledBack, changes.KindPodImageChanged}
+var freshChangeKinds = []string{record.KindRollout, record.KindScale, record.KindConfigChanged, record.KindNodeCordoned, record.KindNodeUncordoned,
+	record.KindNodeRebooted, record.KindNodeNICDown, record.KindCommand, record.KindPlanExecuted, record.KindPlanRolledBack, record.KindPodImageChanged}
 
 // maxFreshChanges 一次最多看几条变更：只要其中有一条相干的就照常查
 const maxFreshChanges = 200

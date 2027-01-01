@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -115,7 +115,7 @@ func TestLongHistory_NICDrops(t *testing.T) {
 	var asked []string
 	drops := &nicChanges{}
 	rec := longHistoryRoutes(storedQuery{asked: &asked, machines: storedMachines(start, now)}, nil, drops)["/api/v2/node-metrics/{name}/history"](spanQuery(now.Add(-100*24*time.Hour), now))
-	if !strings.Contains(rec.Body.String(), `"nic":"eno1"`) || !drops.asked.From.Equal(start) || !drops.asked.To.Equal(now) || drops.asked.Kinds[0] != changes.KindNodeNICDown {
+	if !strings.Contains(rec.Body.String(), `"nic":"eno1"`) || !drops.asked.From.Equal(start) || !drops.asked.To.Equal(now) || drops.asked.Kinds[0] != record.KindNodeNICDown {
 		t.Errorf("网卡断开的标记：%+v %s", drops.asked, rec.Body)
 	}
 }

@@ -11,7 +11,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/service"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
 )
@@ -27,8 +27,8 @@ func (f *nicChanges) ListChanges(_ context.Context, q model.ChangeListQuery) (*m
 		return nil, f.fail
 	}
 	return &model.ChangeListResponse{Items: []model.ChangeItem{
-		{At: "2026-12-20T00:51:00Z", Kind: changes.KindNodeNICDown, Detail: []byte(`{"nic":"eno1","times":3,"spanSeconds":600}`)},
-		{At: "2026-12-19T22:00:00Z", Kind: changes.KindNodeNICDown, Detail: []byte(`{"nic":"eno1","times":1}`)},
+		{At: "2026-12-20T00:51:00Z", Kind: record.KindNodeNICDown, Detail: []byte(`{"nic":"eno1","times":3,"spanSeconds":600}`)},
+		{At: "2026-12-19T22:00:00Z", Kind: record.KindNodeNICDown, Detail: []byte(`{"nic":"eno1","times":1}`)},
 	}}, nil
 }
 
@@ -75,7 +75,7 @@ func TestNodeHistory_NICDropMarks(t *testing.T) {
 	if len(got.NICDrops) != 2 || got.NICDrops[0].At != "2026-12-19T22:00:00Z" || got.NICDrops[1] != (model.NICDropMark{At: "2026-12-20T00:51:00Z", NIC: "eno1", Times: 3}) {
 		t.Errorf("按时间先后：%+v", got.NICDrops)
 	}
-	if q := src.asked; q.EntityKey != "_cluster/node/node-1" || len(q.Kinds) != 1 || q.Kinds[0] != changes.KindNodeNICDown || q.To.Sub(q.From) != time.Hour {
+	if q := src.asked; q.EntityKey != "_cluster/node/node-1" || len(q.Kinds) != 1 || q.Kinds[0] != record.KindNodeNICDown || q.To.Sub(q.From) != time.Hour {
 		t.Errorf("只查这台节点、这一段、这一种：%+v", q)
 	}
 	if got := nodeHistory(t, &nicChanges{fail: errors.New("库忙")}); got.NICDrops == nil || len(got.NICDrops) != 0 || len(got.Data["cpu"]) != 1 {

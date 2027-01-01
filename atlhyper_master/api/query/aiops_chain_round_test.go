@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/services/entrypath"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -22,7 +22,7 @@ type fixedChanges struct {
 }
 
 func (f *fixedChanges) ListChanges(_ context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error) {
-	if slices.Equal(in.Kinds, []string{changes.KindNodeNICDown}) {
+	if slices.Equal(in.Kinds, []string{record.KindNodeNICDown}) {
 		f.askedNIC = in
 		return &model.ChangeListResponse{Items: f.nic}, nil
 	}
@@ -52,7 +52,7 @@ func TestIncidentChain_ChangesShortlyBeforeRound(t *testing.T) {
 	}
 	detail.IncidentEpisodes = aiops.IncidentEpisodes{LastActiveAt: last, Episodes: 3, RoundStartedAt: round, RoundFirstEpisode: 2}
 	item := func(ns, name string, at time.Time) model.ChangeItem {
-		return model.ChangeItem{ID: name, At: at.UTC().Format(time.RFC3339), Kind: changes.KindRollout,
+		return model.ChangeItem{ID: name, At: at.UTC().Format(time.RFC3339), Kind: record.KindRollout,
 			Entity: model.ChangeEntity{Key: ns + "/deployment/" + name, Kind: "deployment", Namespace: ns, Name: name}, Detail: []byte("{}")}
 	}
 	src := &fixedChanges{items: []model.ChangeItem{
@@ -61,7 +61,7 @@ func TestIncidentChain_ChangesShortlyBeforeRound(t *testing.T) {
 		item("edge", "tunnel", round.Add(-3*time.Hour)),     // 太早：不算「不久前」
 		item("edge", "tunnel", last.Add(2*time.Minute)),     // 时间轴内
 	}}
-	src.nic = []model.ChangeItem{{Kind: changes.KindNodeNICDown, At: round.Add(-time.Minute).Format(time.RFC3339), Entity: model.ChangeEntity{Kind: "node", Name: "node-2"}, Detail: []byte(`{"nic":"eno1","times":3}`)}}
+	src.nic = []model.ChangeItem{{Kind: record.KindNodeNICDown, At: round.Add(-time.Minute).Format(time.RFC3339), Entity: model.ChangeEntity{Kind: "node", Name: "node-2"}, Detail: []byte(`{"nic":"eno1","times":3}`)}}
 	q := NewAIOpsQuery(nil, &chainEngine{detail: detail}, nil, nil)
 	q.changes = src
 	q.entryPaths = fixedEntryPath{path: &entrypath.Path{Hosts: []string{"shop.example.com"},

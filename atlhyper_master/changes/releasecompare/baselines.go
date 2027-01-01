@@ -3,7 +3,7 @@ package releasecompare
 import (
 	"context"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
@@ -21,7 +21,7 @@ type ReleaseBaselines struct {
 	ranges    UsualRanges
 }
 
-var _ changes.ReleaseBaselines = (*ReleaseBaselines)(nil)
+var _ record.ReleaseBaselines = (*ReleaseBaselines)(nil)
 
 // NewReleaseBaselines 创建；snapshots 认工作负载背后的服务，ranges 取它们现在（即发布那一刻）平时的范围
 func NewReleaseBaselines(snapshots SnapshotReader, ranges UsualRanges) *ReleaseBaselines {

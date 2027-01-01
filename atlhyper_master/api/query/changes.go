@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -53,14 +53,14 @@ func NewChangeQuery(events database.ChangeEventRepository, commands database.Com
 // ListChanges 几个来源（快照比对的记录、方案的步骤、AtlHyper 下发的写指令、设置的修改）各取最多 offset+limit 条，
 // 合并后按时间倒序取 [offset, offset+limit)；total 是各来源满足条件的总数（已认作某条变更来源的指令、方案下发的指令不算）
 func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error) {
-	out := &model.ChangeListResponse{Items: []model.ChangeItem{}, Filters: model.ChangeFilters{Kinds: changes.Kinds, Origins: changes.Origins}}
+	out := &model.ChangeListResponse{Items: []model.ChangeItem{}, Filters: model.ChangeFilters{Kinds: record.Kinds, Origins: record.Origins}}
 	since, err := watchedWithin(ctx, q.watch, in.ClusterID, in.From)
 	if err != nil {
 		return nil, err
 	}
 	out.RecordedSince = since
 	fetch := in.Offset + in.Limit
-	atlhyper := wantsOrigin(in.Origins, changes.OriginAtlHyper)
+	atlhyper := wantsOrigin(in.Origins, record.OriginAtlHyper)
 	names := map[int64]string{}
 	// 按设置关联的对象（入口的域名、告警条件……）筛时只有设置的修改
 	k8sSide := !isSettingEntity(in.EntityKey)
@@ -105,7 +105,7 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 		out.Total += total
 	}
 
-	if q.audit != nil && atlhyper && wantsKind(in.Kinds, changes.KindSettingChanged) && in.Namespace == "" {
+	if q.audit != nil && atlhyper && wantsKind(in.Kinds, record.KindSettingChanged) && in.Namespace == "" {
 		items, total, err := q.settingItems(ctx, in, fetch)
 		if err != nil {
 			return nil, err
@@ -206,7 +206,7 @@ func k8sKinds(kinds []string) []string {
 	}
 	out := []string{}
 	for _, k := range kinds {
-		if k != changes.KindCommand && k != changes.KindPlanExecuted && k != changes.KindPlanRolledBack && k != changes.KindSettingChanged {
+		if k != record.KindCommand && k != record.KindPlanExecuted && k != record.KindPlanRolledBack && k != record.KindSettingChanged {
 			out = append(out, k)
 		}
 	}
@@ -233,13 +233,13 @@ func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, s
 			total--
 			continue
 		}
-		item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(st.TargetKey), Detail: detail, Source: changes.SourceAtlHyper, Origin: changes.OriginAtlHyper}
+		item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(st.TargetKey), Detail: detail, Source: record.SourceAtlHyper, Origin: record.OriginAtlHyper}
 		switch st.Status {
 		case model.PlanWatching:
 			if model.PlanWatchMarker(st.Code) {
 				continue // 标记步（滚动完成、等控制器）状态也是观察中：方案执行按执行完成那一步记
 			}
-			item.ID, item.Kind = "plan:"+st.PlanID+":executed", changes.KindPlanExecuted
+			item.ID, item.Kind = "plan:"+st.PlanID+":executed", record.KindPlanExecuted
 			if in.WithActor {
 				item.Actor = st.ApprovedBy
 			}
@@ -248,7 +248,7 @@ func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, s
 				total--
 				continue // 改回之后接着看的那几步状态也是已改回：改回只按改回去完成那一步记
 			}
-			item.ID, item.Kind = "plan:"+st.PlanID+":rolled_back", changes.KindPlanRolledBack
+			item.ID, item.Kind = "plan:"+st.PlanID+":rolled_back", record.KindPlanRolledBack
 		default:
 			continue
 		}
@@ -269,9 +269,9 @@ func planStatuses(kinds []string) []string {
 	out := []string{}
 	for _, k := range kinds {
 		switch k {
-		case changes.KindPlanExecuted:
+		case record.KindPlanExecuted:
 			out = append(out, model.PlanWatching)
-		case changes.KindPlanRolledBack:
+		case record.KindPlanRolledBack:
 			out = append(out, model.PlanRolledBack)
 		}
 	}
@@ -283,7 +283,7 @@ func wantsCommands(kinds []string) bool {
 		return true
 	}
 	for _, k := range kinds {
-		if k == changes.KindCommand {
+		if k == record.KindCommand {
 			return true
 		}
 	}
@@ -298,8 +298,8 @@ func eventItem(e database.ChangeEvent, withActor bool, now time.Time) model.Chan
 	if !json.Valid(item.Detail) {
 		item.Detail = json.RawMessage("{}")
 	}
-	if item.Kind == changes.KindRollout {
-		changes.SetVersions(&item)
+	if item.Kind == record.KindRollout {
+		record.SetVersions(&item)
 		item.Check = releaseCheckOf(e)
 		item.After = releasecompare.AfterOf([]model.ChangeItem{item}, now)
 	}
@@ -323,8 +323,8 @@ func (q *ChangeQuery) commandItem(ctx context.Context, c *database.CommandHistor
 	key := aiops.EntityKey(c.TargetNamespace, strings.ToLower(c.TargetKind), c.TargetName)
 	detail, _ := json.Marshal(map[string]string{"action": c.Action, "status": c.Status, "commandId": c.CommandID})
 	item := model.ChangeItem{
-		ID: "cmd:" + c.CommandID, At: database.Stamp(c.CreatedAt), Kind: changes.KindCommand, Entity: changeEntity(key),
-		Detail: detail, Source: changes.SourceAtlHyper, Origin: changes.OriginAtlHyper,
+		ID: "cmd:" + c.CommandID, At: database.Stamp(c.CreatedAt), Kind: record.KindCommand, Entity: changeEntity(key),
+		Detail: detail, Source: record.SourceAtlHyper, Origin: record.OriginAtlHyper,
 	}
 	if withActor {
 		item.Actor = q.userName(ctx, c.UserID, names)

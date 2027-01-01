@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/code/codelocate/source"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -184,6 +184,6 @@ func suspectOf(d *deployCandidate, onset time.Time) *model.ChainSuspect {
 
 // RolloutTags 一次发布换镜像的前后标签（几个容器一起换时取第一个，sidecar 不算）；不是换镜像、镜像没有标签为空串
 func RolloutTags(detail json.RawMessage) (from, to string) {
-	a, b := changes.FirstImageChange(detail)
+	a, b := record.FirstImageChange(detail)
 	return source.ImageTag(a), source.ImageTag(b)
 }

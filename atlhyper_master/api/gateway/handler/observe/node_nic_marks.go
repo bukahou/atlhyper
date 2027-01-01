@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
@@ -29,7 +29,7 @@ func nicDropMarks(ctx context.Context, src NodeChanges, clusterID, nodeName stri
 		return marks
 	}
 	resp, err := src.ListChanges(ctx, model.ChangeListQuery{ClusterID: clusterID, From: start, To: end,
-		EntityKey: aiops.EntityKey("", "node", nodeName), Kinds: []string{changes.KindNodeNICDown}, Limit: maxNICDropMarks})
+		EntityKey: aiops.EntityKey("", "node", nodeName), Kinds: []string{record.KindNodeNICDown}, Limit: maxNICDropMarks})
 	if err != nil {
 		nodeLog.Warn("读网卡断开的记录失败，曲线上不标", "node", nodeName, "err", err)
 		return marks

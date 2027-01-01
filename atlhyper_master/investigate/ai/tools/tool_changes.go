@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -241,7 +241,7 @@ func changesText(scope string, minutes int, out *model.ChangeListResponse, ancho
 		fmt.Fprintf(&b, "%s最近 %d 分钟的变更共 %d 条（新的在前）：\n", scope, minutes, len(out.Items))
 	}
 	for _, it := range out.Items {
-		title, sub := changes.Describe(it)
+		title, sub := record.Describe(it)
 		if after := releasecompare.DescribeAfter(it, time.Now()); after != "" {
 			sub = append(sub, after)
 		}

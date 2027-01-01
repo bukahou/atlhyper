@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/serviceresolve"
 	"AtlHyper/model/cluster"
@@ -195,7 +195,7 @@ func TestOutcomes_StoredBefore(t *testing.T) {
 	if err := json.Unmarshal([]byte(stored), check); err != nil {
 		t.Fatal(err)
 	}
-	it := model.ChangeItem{At: "2026-03-02T09:40:10Z", Kind: changes.KindRollout, Detail: json.RawMessage("{}"), Check: check}
+	it := model.ChangeItem{At: "2026-03-02T09:40:10Z", Kind: record.KindRollout, Detail: json.RawMessage("{}"), Check: check}
 	got := OutcomesOf(it, time.Date(2026, 3, 2, 12, 0, 0, 0, time.UTC))
 	if len(got) != 1 || got[0].State != model.ReleaseRecovered || got[0].Switching != nil || len(got[0].Worse) != 1 || got[0].Worse[0].After != 131.6 || got[0].Worse[0].Settled != nil {
 		t.Errorf("%+v", got)
@@ -207,7 +207,7 @@ func TestDescribeBlip(t *testing.T) {
 	c := &model.ReleaseCompare{Before: win(30, 600, .1, 60, 120), After: win(30, 600, 2, 90, 450)}
 	c.After.Failed = 12
 	_ = judgeCompare(c, usualOfWeb, true, reading(win(5, 100, 0, 60, 120), settledFrom(4, 30, 520, 0, 60, 120)))
-	it := model.ChangeItem{At: c.After.From, Kind: changes.KindRollout, Detail: json.RawMessage("{}"), Check: &model.ReleaseCheck{Judged: true, Final: true, Services: []model.CheckedService{{Name: "web", Compare: c}}}}
+	it := model.ChangeItem{At: c.After.From, Kind: record.KindRollout, Detail: json.RawMessage("{}"), Check: &model.ReleaseCheck{Judged: true, Final: true, Services: []model.CheckedService{{Name: "web", Compare: c}}}}
 	const want = "换版时出过错（换版那 4 分钟里 80 个请求失败了 12 个，换完之后错误率 0%）、换版时慢了一下（发布后合起来到了 450 毫秒，P99 平时最多 200 毫秒，换完之后 120 毫秒），之后没有变差"
 	if got := DescribeAfter(it, time.Date(2026, 3, 2, 12, 0, 0, 0, time.UTC)); got != want {
 		t.Errorf("%s\n要 %s", got, want)

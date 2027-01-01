@@ -17,7 +17,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/query"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -120,7 +120,7 @@ type play struct {
 	apps  []*playApp
 	db    *database.DB
 	store *memory.MemoryStore
-	rec   *changes.ChangeRecorder
+	rec   *record.ChangeRecorder
 	watch *releasecompare.Watcher
 	q     *query.QueryService
 
@@ -149,7 +149,7 @@ func newPlay(t testing.TB, apps ...*playApp) *play {
 
 // restart 主控重启：内存里的都没了，库还在
 func (p *play) restart() {
-	p.rec = changes.NewChangeRecorder(p.store, p.db.ChangeEvents).WithReleaseBaselines(releasecompare.NewReleaseBaselines(p, p))
+	p.rec = record.NewChangeRecorder(p.store, p.db.ChangeEvents).WithReleaseBaselines(releasecompare.NewReleaseBaselines(p, p))
 	p.watch = releasecompare.NewReleaseWatcher(releasecompare.WatchDeps{Releases: p.db.ChangeEvents, Clusters: p.store, APM: p, Hours: p, Now: func() time.Time { return p.now().Add(p.ahead) }})
 }
 
@@ -448,7 +448,7 @@ func (p *play) ServiceUsualRanges(_ context.Context, _, ns, name string, _ *stri
 // rows 变更页与总览看到的行，新的在前
 func (p *play) rows() []model.ChangeRow {
 	p.t.Helper()
-	got, err := p.q.ListChangeRows(context.Background(), model.ChangeListQuery{ClusterID: playCluster, From: p.now().Add(-24 * time.Hour), To: p.now().Add(time.Second), Kinds: []string{changes.KindRollout}, Limit: 50})
+	got, err := p.q.ListChangeRows(context.Background(), model.ChangeListQuery{ClusterID: playCluster, From: p.now().Add(-24 * time.Hour), To: p.now().Add(time.Second), Kinds: []string{record.KindRollout}, Limit: 50})
 	if err != nil {
 		p.t.Fatal(err)
 	}

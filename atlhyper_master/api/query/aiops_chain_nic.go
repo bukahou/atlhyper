@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/api/query/chain"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -18,7 +18,7 @@ func (q *AIOpsQuery) nicDropRows(ctx context.Context, clusterID string) chain.NI
 		return nil
 	}
 	return func(from, to time.Time) []model.ChangeItem {
-		resp, err := q.changes.ListChanges(ctx, model.ChangeListQuery{ClusterID: clusterID, From: from, To: to, Kinds: []string{changes.KindNodeNICDown}, Limit: maxNICDropRows})
+		resp, err := q.changes.ListChanges(ctx, model.ChangeListQuery{ClusterID: clusterID, From: from, To: to, Kinds: []string{record.KindNodeNICDown}, Limit: maxNICDropRows})
 		if err != nil {
 			chainLog.Warn("读网卡断开的记录失败，事件页不写同一时刻的断线", "cluster", clusterID, "err", err)
 			return nil

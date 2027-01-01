@@ -52,7 +52,7 @@ import (
 	"AtlHyper/atlhyper_master/auth/localaccounts"
 	"AtlHyper/atlhyper_master/auth/programaccess"
 	"AtlHyper/atlhyper_master/auth/session"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/code/github"
 	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
@@ -231,7 +231,7 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 4.3 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点、节点重启）；AIOps 引擎读它比出来的节点重启
-	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots).WithWorkloadImages(db.WorkloadImages).WithWatchStart(db.ClusterWatch)
+	changeRecorder := record.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots).WithWorkloadImages(db.WorkloadImages).WithWatchStart(db.ClusterWatch)
 
 	// 4.4 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）；计划内的中断（维护时段、停旧起新的发布）不当故障报
 	recurJournal, err := openRecurrenceJournal(dbPath)
@@ -753,7 +753,7 @@ func NewMaster() (*Master, error) {
 			{name: "AI 调查步骤摘要", keep: cfg.Database.AIToolResultRetention, purge: db.AIReport.ClearStepContentBefore},
 			// 对话从最后一次提问算：还在用的对话不会因为建得早被删
 			{name: "AI 对话", keep: cfg.Database.AIConversationRetention, purge: db.AIConversation.DeleteInactiveBefore},
-			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
+			{name: "变更记录", keep: record.Keep, purge: db.ChangeEvents.DeleteBefore},
 			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
 			{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
 		}...),

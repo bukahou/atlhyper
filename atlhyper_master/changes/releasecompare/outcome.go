@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -22,7 +22,7 @@ const (
 // 只读存着的那一份：总览、变更、服务清单、服务详情、AI 工具都从这里来
 func OutcomesOf(it model.ChangeItem, now time.Time) []model.ReleaseOutcome {
 	at, err := time.Parse(time.RFC3339, it.At)
-	if it.Kind != changes.KindRollout || it.Check == nil || err != nil {
+	if it.Kind != record.KindRollout || it.Check == nil || err != nil {
 		return nil
 	}
 	c, minutes := it.Check, func(to time.Time) int { return max(0, int(to.Sub(at)/time.Minute)) }

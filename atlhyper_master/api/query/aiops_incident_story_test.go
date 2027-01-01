@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -57,8 +57,8 @@ func TestIncidentStory(t *testing.T) {
 	}
 	recovered := func(d *aiops.IncidentDetail) { d.State, d.DurationS = aiops.StateRecovery, 19*60 }
 	rollout := &fixedChanges{items: []model.ChangeItem{
-		{At: storyMin(-1).Format(time.RFC3339), Kind: changes.KindRollout, Entity: model.ChangeEntity{Key: "staging/deployment/checkout", Namespace: "staging", Name: "checkout"}, Detail: []byte(`{}`)},
-		{At: storyMin(-2).Format(time.RFC3339), Kind: changes.KindRollout, Entity: model.ChangeEntity{Key: "shop/deployment/checkout", Namespace: "shop", Name: "checkout"}, Detail: []byte(`{"images":[{"container":"app","from":"example/checkout:3.5.5-aaa1111","to":"example/checkout:3.5.6-abc1234"}]}`)},
+		{At: storyMin(-1).Format(time.RFC3339), Kind: record.KindRollout, Entity: model.ChangeEntity{Key: "staging/deployment/checkout", Namespace: "staging", Name: "checkout"}, Detail: []byte(`{}`)},
+		{At: storyMin(-2).Format(time.RFC3339), Kind: record.KindRollout, Entity: model.ChangeEntity{Key: "shop/deployment/checkout", Namespace: "shop", Name: "checkout"}, Detail: []byte(`{"images":[{"container":"app","from":"example/checkout:3.5.5-aaa1111","to":"example/checkout:3.5.6-abc1234"}]}`)},
 	}}
 	for _, c := range []struct {
 		name    string

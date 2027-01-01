@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -26,9 +26,9 @@ func (q *ChangeQuery) ListChangeRows(ctx context.Context, in model.ChangeListQue
 		if err != nil {
 			return nil, err
 		}
-		rows := changes.ReleaseRows(res.Items)
+		rows := record.ReleaseRows(res.Items)
 		if in.WithoutRoutine {
-			rows = slices.DeleteFunc(rows, func(r model.ChangeRow) bool { return changes.Routine(r.Items[0]) })
+			rows = slices.DeleteFunc(rows, func(r model.ChangeRow) bool { return record.Routine(r.Items[0]) })
 		}
 		end := want
 		if in.Zone != nil {
@@ -59,5 +59,5 @@ func rowsSettled(rows []model.ChangeRow, want int, items []model.ChangeItem) boo
 	}
 	last, err1 := time.Parse(time.RFC3339, rows[want-1].At)
 	oldest, err2 := time.Parse(time.RFC3339, items[len(items)-1].At)
-	return err1 != nil || err2 != nil || last.Sub(oldest) > changes.ReleaseWithin
+	return err1 != nil || err2 != nil || last.Sub(oldest) > record.ReleaseWithin
 }

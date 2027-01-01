@@ -19,7 +19,7 @@ import (
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/api/query"
 	"AtlHyper/atlhyper_master/capacity"
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	aiopscore "AtlHyper/atlhyper_master/detect/aiops/core"
 	"AtlHyper/atlhyper_master/detect/alertcond"
@@ -189,7 +189,7 @@ func (r *flowRig) assemble() {
 	m.bus = mq.NewCommandBus()
 	m.events = persist.NewEventPersistService(m.store, db.Event, persist.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
 	routes := persist.NewRouteUpdater(db.SLO)
-	recorder := changes.NewChangeRecorder(m.store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
+	recorder := record.NewChangeRecorder(m.store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
 	journal, err := openRecurrenceJournal(r.dbPath)
 	r.must(err)
 	m.journal = journal

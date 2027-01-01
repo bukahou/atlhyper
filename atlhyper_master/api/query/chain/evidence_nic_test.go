@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/changes/changes"
+	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/phrases"
 	"AtlHyper/model/cluster"
@@ -106,7 +106,7 @@ func TestRelatedKeys_ServiceNodes(t *testing.T) {
 	if !related["_cluster/node/n1"] {
 		t.Fatalf("服务的 Pod 所在节点有关：%v", related)
 	}
-	WithChanges(c, []model.ChangeItem{{At: nicFrom.Add(5 * time.Minute).Format(time.RFC3339), Kind: changes.KindNodeNICDown, Entity: model.ChangeEntity{Key: "_cluster/node/n1", Kind: "node", Name: "n1"}}},
+	WithChanges(c, []model.ChangeItem{{At: nicFrom.Add(5 * time.Minute).Format(time.RFC3339), Kind: record.KindNodeNICDown, Entity: model.ChangeEntity{Key: "_cluster/node/n1", Kind: "node", Name: "n1"}}},
 		nil, nicFrom.Add(6*time.Minute), "shop", time.Time{}, related, nil)
 	if len(c.Changes) != 1 || len(c.OtherChanges) != 0 {
 		t.Errorf("列在有关的变更里：%+v %+v", c.Changes, c.OtherChanges)
