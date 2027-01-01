@@ -10,6 +10,8 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
+	"AtlHyper/atlhyper_master/investigate/investigation/report"
+	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
@@ -35,13 +37,12 @@ func TestDraftPostmortem_NoDraftIsNoReport(t *testing.T) {
 
 // 复盘起草的材料里，分两栏的原因只写一遍，不再另说「根因」
 func TestFindingsText_CausesOnce(t *testing.T) {
-	got := findingsText(model.InvestigationFindings{
-		Causes: &model.InvestigationCauses{Direct: model.InvestigationCause{Statement: "查询接口变慢", Confidence: 0.9, Clear: true},
-			Root: model.InvestigationCause{Statement: "存储慢", Confidence: 0.4}, Gap: "看不到存储自己的指标"},
-		RootCause:  model.InvestigationRoot{Statement: "直接原因：查询接口变慢。根本原因还不确定（最可能：存储慢）。还差：看不到存储自己的指标。"},
-		Confidence: 0.4,
-	})
-	if strings.Count(got, "查询接口变慢") != 1 || strings.Contains(got, "根因") {
+	box := &report.ReportBox{}
+	raw := reporttest.ReportWithCauses(reporttest.CauseJSON("查询接口变慢", 0.9), reporttest.CauseJSON("存储慢", 0.4), "看不到存储自己的指标")
+	if _, err := report.NewReportTool(box, "", nil, report.ReportCode{}).Call(context.Background(), "c1", casefiletest.AllowAll, []byte(raw)); err != nil {
+		t.Fatalf("应收下：%v", err)
+	}
+	if got := findingsText(box.Take().InvestigationFindings); strings.Count(got, "查询接口变慢") != 1 || strings.Contains(got, "根因") {
 		t.Errorf("复盘起草的材料：%s", got)
 	}
 }

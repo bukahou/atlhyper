@@ -2,6 +2,8 @@
 package reporttest
 
 import (
+	"fmt"
+
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/cluster"
@@ -20,6 +22,17 @@ const GoodReport = `{
   "open": [],
   "proposals": [{"title": "内存上限调到 1Gi", "rationale": "按数据量估算要 800Mi", "command": "kubectl set resources ..."}]
 }`
+
+// ReportWithCauses 一份只有原因两栏不同的报告；direct、root 用 CauseJSON 写
+func ReportWithCauses(direct, root, gap string) string {
+	return fmt.Sprintf(`{"failureExtent": "none", "summary": "查链路的页面变慢", "causes": {"direct": %s, "root": %s, "gap": %q},
+  "confirmed": [], "ruledOut": [], "open": [], "proposals": []}`, direct, root, gap)
+}
+
+// CauseJSON 一样原因：没有写是哪个实体
+func CauseJSON(statement string, confidence float64) string {
+	return fmt.Sprintf(`{"statement": %q, "entityKey": "", "confidence": %g}`, statement, confidence)
+}
 
 // CodeSHA 样例仓库里对到的那个提交
 const CodeSHA = "3333333333333333333333333333333333333333"
