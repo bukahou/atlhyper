@@ -1,0 +1,38 @@
+package k8s
+
+import (
+	"context"
+
+	"AtlHyper/atlhyper_station/model"
+	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/sdk"
+	"AtlHyper/model_v3/cluster"
+)
+
+// configMapRepository ConfigMap 仓库实现
+type configMapRepository struct {
+	client sdk.K8sClient
+}
+
+// NewConfigMapRepository 创建 ConfigMap 仓库
+func NewConfigMapRepository(client sdk.K8sClient) repository.ConfigMapRepository {
+	return &configMapRepository{client: client}
+}
+
+// List 列出 ConfigMap
+func (r *configMapRepository) List(ctx context.Context, namespace string, opts model.ListOptions) ([]cluster.ConfigMap, error) {
+	k8sConfigMaps, err := r.client.ListConfigMaps(ctx, namespace, sdk.ListOptions{
+		LabelSelector: opts.LabelSelector,
+		FieldSelector: opts.FieldSelector,
+		Limit:         opts.Limit,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	configMaps := make([]cluster.ConfigMap, 0, len(k8sConfigMaps))
+	for i := range k8sConfigMaps {
+		configMaps = append(configMaps, ConvertConfigMap(&k8sConfigMaps[i]))
+	}
+	return configMaps, nil
+}

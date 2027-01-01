@@ -1,0 +1,273 @@
+// Package snapshot OTel 数据采集
+//
+// 本文件实现 OTel 快照的缓存与聚合逻辑：
+//   - Dashboard 列表（TTL=AGENT_OTEL_DASHBOARD_TTL，默认 30s）：Services / Topology / Logs 等需要新鲜度的数据
+//   - Concentrator 时序摄入与输出
+//
+// ⚠️ 每次 Dashboard 刷新对 ClickHouse 是一次全节点扫描（8 节点 × 17 条 SQL）。
+// MetricsSummary 必须从本周期取回的列表派生（metrics.SummarizeNodes），
+// ⛔ 不得再单独调 GetMetricsSummary —— 它内部就是同一次扫描，
+// 2026-09-11 前正是这样跑了两遍，占单 agent 查询量 48%。
+package snapshot
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"AtlHyper/atlhyper_station/config"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model_v3/slo"
+)
+
+// dashboardTTLOrDefault Dashboard 列表缓存 TTL：AGENT_OTEL_DASHBOARD_TTL，未配置时 30s。
+//
+// 做成可配是为了 dev 环境：它与 prod 共用同一个 ClickHouse，却复制了 prod 的全部查询
+// （实测两者各 8.6 qps，一模一样）。dev 放宽到分钟级就能把它的份额砍掉大半，
+// 而不必让 dev 放弃 OTel 页面。
+func dashboardTTLOrDefault() time.Duration {
+	if ttl := config.GlobalConfig.Scheduler.OTelDashboardTTL; ttl > 0 {
+		return ttl
+	}
+	return 30 * time.Second
+}
+
+// Concentrator 在每次 Dashboard 数据刷新时摄入数据并输出预聚合时序。
+// RefreshOTel 刷新 OTel 概览并留给 Collect 使用
+func (s *snapshotService) RefreshOTel(ctx context.Context) {
+	if s.dashboardRepo == nil {
+		return
+	}
+	if s.store != nil && !s.store.Ready(ctx) {
+		if ctx.Err() == nil {
+			s.otelLatest.Store(s.storeNotReady())
+		}
+		return
+	}
+	if snap := s.getOTelSnapshot(ctx); snap != nil && ctx.Err() == nil {
+		s.otelLatest.Store(snap)
+	}
+}
+
+// otelQueryTimeout 列表查询的预算（沿用快照采集超时，默认 30 秒）
+func otelQueryTimeout() time.Duration {
+	if d := config.GlobalConfig.Timeout.SnapshotCollect; d > 0 {
+		return d
+	}
+	return 30 * time.Second
+}
+
+// getOTelSnapshot 获取 OTel 快照。ctx 由调用方给出（Agent 关停时取消）；
+// 列表、新鲜度、各 SLO 窗口各自从它派生自己的超时预算，互不挤占。
+func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTelSnapshot {
+	ctx, cancelQueries := context.WithTimeout(rootCtx, otelQueryTimeout())
+	defer cancelQueries()
+	dashboardTTL := dashboardTTLOrDefault()
+
+	snapshot := &cluster.OTelSnapshot{}
+	now := time.Now()
+
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	// 列表各路这一轮查询失败的（OTelSignal*）：补回上一份之后据此标出沿用 / 没有可沿用的
+	failed := map[string]bool{}
+	markFailed := func(signal string) {
+		mu.Lock()
+		failed[signal] = true
+		mu.Unlock()
+	}
+
+	// ===== Dashboard 列表（TTL = 30s，需要新鲜度给 Concentrator） =====
+
+	dashboardFresh := s.otelDashboardCache != nil && now.Sub(s.otelDashboardCacheTime) < dashboardTTL
+	if dashboardFresh {
+		reuseLists(snapshot, s.otelDashboardCache.snapshot)
+	} else if s.dashboardRepo != nil {
+		defaultSince := slo.IngressRecentWindow
+
+		// 7 路：APMOperations / MetricsNodes(+Summary) / APMServices / APMTopology /
+		// SLOIngress / RecentTraces / LogsSummary。
+		// RecentLogs 已移除(走 Command 按需查询); SLOServices/SLOEdges 已移除(SLO 去 mesh);
+		// MetricsSummary 不再单独查（见文件头）。
+		wg.Add(7)
+
+		go func() {
+			defer wg.Done()
+			result, err := s.dashboardRepo.ListAPMOperations(ctx)
+			if err != nil {
+				log.Warn("Dashboard APMOperations 查询失败", "err", err)
+				markFailed(listOperations)
+				return
+			}
+			mu.Lock()
+			snapshot.APMOperations = result
+			mu.Unlock()
+		}()
+
+		go func() {
+			defer wg.Done()
+			result, err := s.dashboardRepo.ListAllNodeMetrics(ctx)
+			if err != nil {
+				log.Warn("Dashboard MetricsNodes 查询失败", "err", err)
+				markFailed(cluster.OTelSignalNodeMetrics)
+				return
+			}
+			mu.Lock()
+			snapshot.MetricsNodes = result
+			snapshot.MetricsSummary = metrics.SummarizeNodes(result) // 同一份数据派生，不再二次扫描
+			mu.Unlock()
+		}()
+
+		go func() {
+			defer wg.Done()
+			result, err := s.dashboardRepo.ListAPMServices(ctx)
+			if err != nil {
+				log.Warn("Dashboard APMServices 查询失败", "err", err)
+				markFailed(cluster.OTelSignalAPMServices)
+				return
+			}
+			mu.Lock()
+			snapshot.APMServices, snapshot.APMServicesAt = result, now.UTC()
+			mu.Unlock()
+		}()
+
+		go func() {
+			defer wg.Done()
+			result, err := s.dashboardRepo.GetAPMTopology(ctx)
+			if err != nil {
+				log.Warn("Dashboard APMTopology 查询失败", "err", err)
+				markFailed(cluster.OTelSignalTopology)
+				return
+			}
+			mu.Lock()
+			snapshot.APMTopology = result
+			mu.Unlock()
+		}()
+
+		go func() {
+			defer wg.Done()
+			result, coverage, err := s.dashboardRepo.ListIngressSLO(ctx, defaultSince)
+			if err != nil {
+				log.Warn("Dashboard SLOIngress 查询失败", "err", err)
+				markFailed(cluster.OTelSignalIngressSLO)
+				return
+			}
+			mu.Lock()
+			s.applyRouteHostnames(ctx, result)
+			snapshot.SLOIngress = ingressOrUnknown(result, coverage)
+			mu.Unlock()
+		}()
+
+		// RecentTraces（500 条，用于 Trace 钻入；聚合统计已由 APMOperations 覆盖）
+		go func() {
+			defer wg.Done()
+			traces, err := s.dashboardRepo.ListRecentTraces(ctx, 500)
+			if err != nil {
+				log.Warn("Dashboard RecentTraces 查询失败", "err", err)
+				markFailed(listRecentTraces)
+				return
+			}
+			mu.Lock()
+			snapshot.RecentTraces = traces
+			mu.Unlock()
+		}()
+
+		// LogsSummary
+		go func() {
+			defer wg.Done()
+			summary, err := s.dashboardRepo.GetLogsSummary(ctx)
+			if err != nil {
+				log.Warn("Dashboard LogsSummary 查询失败", "err", err)
+				markFailed(cluster.OTelSignalLogs)
+				return
+			}
+			mu.Lock()
+			snapshot.LogsSummary = summary
+			mu.Unlock()
+		}()
+
+		s.queryOptionalLists(ctx, snapshot, &wg, &mu, markFailed)
+	}
+
+	wg.Wait()
+
+	// 各信号最新数据时间：让页面能区分「没有流量」和「采集挂了」。
+	//
+	// 必须在下面的 early return 之前采集：它是元信息，与其他查询的成败无关，
+	// 而且查询失败时更需要它 —— 那种情况下上报的是旧缓存，用户必须知道数据有多旧。
+	if s.dashboardRepo != nil {
+		// 独立预算（从 rootCtx 派生）：走到这里时列表查询的预算可能已经耗尽，
+		// 实测三张表的 max() 合计约 2 秒
+		freshCtx, cancelFresh := context.WithTimeout(rootCtx, 10*time.Second)
+		defer cancelFresh()
+
+		if f, err := s.dashboardRepo.GetSignalFreshness(freshCtx); err != nil {
+			log.Warn("采集信号新鲜度失败", "err", err)
+		} else if f == nil {
+			log.Warn("信号新鲜度为空 —— 检查 ClickHouse 客户端是否注入")
+		} else {
+			snapshot.Freshness = f
+		}
+	}
+
+	restoreFailedFromPrev(snapshot, s.otelCache, failed)
+	if !dashboardFresh && s.dashboardRepo != nil {
+		snapshot.StaleSignals = s.otelSignals.staleSignals(failed, now)
+	}
+	if s.serviceWorkloads != nil {
+		snapshot.ServiceWorkloads = s.serviceWorkloads.observe(rootCtx, now, snapshot.APMServices)
+	}
+	if s.nodeAgents && s.nodeAgentsSince.IsZero() && snapshot.MetricsNodes != nil {
+		s.nodeAgentsSince = now
+	}
+	snapshot.NodeAgentsInstalled = s.nodeAgents
+	// 查到了、一台都没有（nil 是没查到）
+	snapshot.NodeMetricsOverdue = snapshot.MetricsNodes != nil && len(snapshot.MetricsNodes) == 0 && metrics.NodeMetricsDue(s.nodeAgentsSince, now)
+	snapshot.PackMinutes()
+
+	// 更新缓存
+	if !dashboardFresh {
+		s.otelDashboardCache = &dashboardCacheData{snapshot: snapshot}
+		s.otelDashboardCacheTime = now
+	}
+	s.otelCache = snapshot
+
+	// Concentrator: 摄入当前数据 + 输出预聚合时序
+	if s.conc != nil {
+		// 回退来的信号传 nil：它们不是本轮新采样点，重复摄入会让
+		// 预聚合时序把「查询失败」伪装成「值保持不变」。
+		ingestNodes := snapshot.MetricsNodes
+		if failed[cluster.OTelSignalNodeMetrics] {
+			ingestNodes = nil
+		}
+		ingestSLO := snapshot.SLOIngress
+		if failed[cluster.OTelSignalIngressSLO] {
+			ingestSLO = nil
+		}
+		// 服务统计只在本轮真查到时进时序，且只进有新请求的服务：命中缓存、沿用上一份、同一批请求都不是新读数
+		var ingestAPM []apm.APMService
+		if !dashboardFresh && !failed[cluster.OTelSignalAPMServices] {
+			ingestAPM = s.apmReadings.newReadings(snapshot.APMServices)
+		}
+		s.conc.Ingest(ingestNodes, ingestSLO, ingestAPM, now)
+		if len(ingestSLO) > 0 {
+			s.backfillSite(rootCtx, now)
+		}
+		if len(ingestNodes) > 0 {
+			s.backfillNodes(rootCtx, ingestNodes)
+		}
+		snapshot.NodeMetricsSeries = s.conc.FlushNodeSeries()
+		snapshot.SLOTimeSeries = s.conc.FlushSLOSeries()
+		snapshot.SLOSiteSeries = s.conc.FlushSiteSeries()
+		snapshot.APMTimeSeries = s.conc.FlushAPMSeries()
+	}
+
+	// 多窗口 SLO 数据采集（带独立 TTL 缓存）
+	if s.dashboardRepo != nil {
+		snapshot.SLOWindows = s.collectSLOWindows(rootCtx, now)
+	}
+
+	return snapshot
+}

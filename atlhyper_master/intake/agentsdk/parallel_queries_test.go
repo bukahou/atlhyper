@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_agent_v2/gateway"
-	"AtlHyper/atlhyper_agent_v2/scheduler"
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/intake/agentsdk"
@@ -20,6 +18,8 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_station/gateway"
+	"AtlHyper/atlhyper_station/scheduler"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )

@@ -15,11 +15,11 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"k8s.io/client-go/tools/clientcmd"
 
-	agent "AtlHyper/atlhyper_agent_v2"
-	agentconfig "AtlHyper/atlhyper_agent_v2/config"
 	master "AtlHyper/atlhyper_master"
 	"AtlHyper/atlhyper_master/intake/processor"
 	masterconfig "AtlHyper/atlhyper_master/self/config"
+	agent "AtlHyper/atlhyper_station"
+	agentconfig "AtlHyper/atlhyper_station/config"
 	"AtlHyper/common/logger"
 )
 

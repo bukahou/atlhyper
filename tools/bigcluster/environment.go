@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	agentconfig "AtlHyper/atlhyper_agent_v2/config"
 	"AtlHyper/atlhyper_master/shared/model"
+	agentconfig "AtlHyper/atlhyper_station/config"
 	"AtlHyper/tools/bigcluster/world"
 )
 
