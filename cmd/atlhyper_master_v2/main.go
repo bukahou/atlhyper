@@ -6,10 +6,10 @@ import (
 	"context"
 	"os"
 
+	"AtlHyper/atlhyper_master/commands/accountcommand"
+	"AtlHyper/atlhyper_master/commands/command"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master_v2"
-	"AtlHyper/atlhyper_master_v2/accountcommand"
-	"AtlHyper/atlhyper_master_v2/backup/command"
 	"AtlHyper/common/logger"
 )
 
