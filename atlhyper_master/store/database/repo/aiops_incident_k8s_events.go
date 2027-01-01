@@ -16,18 +16,5 @@ func (r *aiopsIncidentRepo) UpsertK8sEvent(ctx context.Context, ev *database.AIO
 // ListK8sEvents 一起事件记下的 K8s 事件
 func (r *aiopsIncidentRepo) ListK8sEvents(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentK8sEvent, error) {
 	query, args := r.dialect.SelectK8sEvents(incidentID)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	result := []*database.AIOpsIncidentK8sEvent{}
-	for rows.Next() {
-		ev, err := r.dialect.ScanK8sEvent(rows)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, ev)
-	}
-	return result, rows.Err()
+	return queryRows(ctx, r.db, r.dialect.ScanK8sEvent, query, args...)
 }

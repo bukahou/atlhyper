@@ -45,21 +45,7 @@ func (r *aiopsGraphRepo) Load(ctx context.Context, clusterID string) ([]byte, er
 // ListClusterIDs 列出所有有图快照的集群 ID
 func (r *aiopsGraphRepo) ListClusterIDs(ctx context.Context) ([]string, error) {
 	query, args := r.dialect.SelectAllClusterIDs()
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var result []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		result = append(result, id)
-	}
-	return result, rows.Err()
+	return queryRowsOrNil(ctx, r.db, scanValue[string], query, args...)
 }
 
 // 确保实现了接口

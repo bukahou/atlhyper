@@ -52,44 +52,26 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 	}
 
 	// 按严重程度分组统计
-	bySeverity := make(map[string]int)
 	sevRows, err := r.db.QueryContext(ctx,
 		`SELECT severity, COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ?`+notExpected+` GROUP BY severity`,
 		clusterID, sinceStr)
 	if err != nil {
 		return nil, fmt.Errorf("按严重程度统计失败: %w", err)
 	}
-	defer sevRows.Close()
-	for sevRows.Next() {
-		var sev string
-		var cnt int
-		if err := sevRows.Scan(&sev, &cnt); err != nil {
-			return nil, err
-		}
-		bySeverity[sev] = cnt
-	}
-	if err := sevRows.Err(); err != nil {
+	bySeverity, err := collectMap(sevRows, scanPair[string, int])
+	if err != nil {
 		return nil, err
 	}
 
 	// 按状态分组统计
-	byState := make(map[string]int)
 	stateRows, err := r.db.QueryContext(ctx,
 		`SELECT state, COUNT(*) FROM aiops_incidents WHERE cluster_id = ? AND started_at >= ?`+notExpected+` GROUP BY state`,
 		clusterID, sinceStr)
 	if err != nil {
 		return nil, fmt.Errorf("按状态统计失败: %w", err)
 	}
-	defer stateRows.Close()
-	for stateRows.Next() {
-		var st string
-		var cnt int
-		if err := stateRows.Scan(&st, &cnt); err != nil {
-			return nil, err
-		}
-		byState[st] = cnt
-	}
-	if err := stateRows.Err(); err != nil {
+	byState, err := collectMap(stateRows, scanPair[string, int])
+	if err != nil {
 		return nil, err
 	}
 
@@ -112,23 +94,13 @@ func (r *aiopsIncidentRepo) GetIncidentStats(ctx context.Context, clusterID stri
 // 按主体而不是领头实体分组：Pod 重建会换名字，按 Pod 分组会把同一个工作负载拆散
 func (r *aiopsIncidentRepo) TopRootCauses(ctx context.Context, clusterID string, since time.Time, limit int) ([]database.AIOpsRootCauseCount, error) {
 	sinceStr := database.Stamp(since)
-	rows, err := r.db.QueryContext(ctx,
+	scan := func(rows *sql.Rows) (rc database.AIOpsRootCauseCount, err error) {
+		err = rows.Scan(&rc.EntityKey, &rc.Count)
+		return rc, err
+	}
+	return queryRowsOrNil(ctx, r.db, scan,
 		`SELECT subject, COUNT(*) as cnt FROM aiops_incidents
 		WHERE cluster_id = ? AND started_at >= ? AND subject != ''`+notExpected+`
 		GROUP BY subject ORDER BY cnt DESC LIMIT ?`,
 		clusterID, sinceStr, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var result []database.AIOpsRootCauseCount
-	for rows.Next() {
-		var rc database.AIOpsRootCauseCount
-		if err := rows.Scan(&rc.EntityKey, &rc.Count); err != nil {
-			return nil, err
-		}
-		result = append(result, rc)
-	}
-	return result, rows.Err()
 }

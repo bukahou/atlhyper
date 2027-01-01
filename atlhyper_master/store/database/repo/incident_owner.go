@@ -30,24 +30,12 @@ func (r *incidentOwnerRepo) Get(ctx context.Context, id string) (*database.Incid
 }
 
 func (r *incidentOwnerRepo) Ownerships(ctx context.Context, ids []string) (map[string]database.IncidentOwnership, error) {
-	out := make(map[string]database.IncidentOwnership, len(ids))
 	if len(ids) == 0 {
-		return out, nil
+		return map[string]database.IncidentOwnership{}, nil
 	}
 	q, args := r.dialect.SelectOwnerships(ids)
-	rows, err := r.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		id, o, err := r.dialect.ScanOwnership(rows)
-		if err != nil {
-			return nil, err
-		}
-		out[id] = o
-	}
-	return out, rows.Err()
+	scan := func(rows *sql.Rows) (string, database.IncidentOwnership, error) { return r.dialect.ScanOwnership(rows) }
+	return queryMap(ctx, r.db, scan, q, args...)
 }
 
 // Change 见接口。第一条语句是写（核对并推进版本），先拿到写锁：之后到提交为止别的连接改不了这起事件的处理人与状态
@@ -58,7 +46,7 @@ func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) 
 	}
 	defer func() { _ = tx.Rollback() }()
 	q, args := r.dialect.AdvanceVersion(c.IncidentID, c.Expected)
-	n, err := execRows(ctx, tx, q, args)
+	n, err := execAffected(ctx, tx, q, args...)
 	if err != nil {
 		return fmt.Errorf("核对处理人版本: %w", err)
 	}
@@ -70,7 +58,7 @@ func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) 
 	} else {
 		q, args = r.dialect.Delete(c.IncidentID)
 	}
-	if n, err = execRows(ctx, tx, q, args); err != nil {
+	if n, err = execAffected(ctx, tx, q, args...); err != nil {
 		return fmt.Errorf("改处理人: %w", err)
 	}
 	if n != 1 {
@@ -80,7 +68,7 @@ func (r *incidentOwnerRepo) Change(ctx context.Context, c database.OwnerChange) 
 		return fmt.Errorf("改处理人影响了 %d 行", n)
 	}
 	q, args = r.insertTimeline(c.Timeline)
-	if n, err = execRows(ctx, tx, q, args); err != nil {
+	if n, err = execAffected(ctx, tx, q, args...); err != nil {
 		return fmt.Errorf("记时间线: %w", err)
 	}
 	if n != 1 {
@@ -103,15 +91,6 @@ func (r *incidentOwnerRepo) whyNotAdvanced(ctx context.Context, tx *sql.Tx, inci
 	default:
 		return database.ErrOwnerVersionChanged
 	}
-}
-
-// execRows 执行一条写语句，返回影响的行数
-func execRows(ctx context.Context, tx *sql.Tx, q string, args []any) (int64, error) {
-	res, err := tx.ExecContext(ctx, q, args...)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
 }
 
 var _ database.IncidentOwnerRepository = (*incidentOwnerRepo)(nil)
