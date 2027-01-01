@@ -8,11 +8,11 @@ import { useQuery } from "@tanstack/react-query";
 import type { GatewayItem, HPAItem, HTTPRouteItem } from "@/api/scaling-routing";
 import { useI18n } from "@/i18n/context";
 import { gatewayListQuery, hpaListQuery, httpRouteListQuery } from "@/queries/cluster-policy";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { UiLink } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { KindTable, toneOf, type KindFilter } from "../KindTable";
 import { gatewayListenerText, parentRef } from "../gateway-text";
 

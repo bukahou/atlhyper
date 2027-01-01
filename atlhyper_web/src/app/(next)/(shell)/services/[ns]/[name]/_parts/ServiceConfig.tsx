@@ -10,12 +10,12 @@ import { useI18n } from "@/i18n/context";
 import { useCommandSettle } from "@/hooks/useCommandSettle";
 import { serviceKeys, changeKeys } from "@/queries/keys-ui";
 import { clusterKeys } from "@/queries/keys";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { UiLink } from "@/ui/primitives/basic";
 import { Card, Empty, Kv } from "@/ui/primitives/layout";
 import { EnvValue } from "@/ui/resources/EnvValue";
 import { ResourceActions } from "@/ui/resources/ops/ResourceActions";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
   const { t } = useI18n();

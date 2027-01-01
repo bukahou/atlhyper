@@ -12,7 +12,7 @@ import { completeGitHubInstallationMutation } from "@/queries/github";
 import { Btn } from "@/ui/primitives/basic";
 import { Note } from "@/ui/primitives/layout";
 import { Brand } from "@/ui/shell/Sidebar";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 function GitHubCallback() {
   const { t } = useI18n();

@@ -38,6 +38,10 @@ function htmlStrings(file: string, text: string): string[] {
 describe("前端不以 HTML 渲染内容", () => {
   const srcDir = path.resolve(__dirname, "..");
 
+  it("扫描到了文件", () => {
+    expect(sourceFiles(srcDir).length).toBeGreaterThan(900); // 目录走错时什么都查不到，也就什么都不报
+  });
+
   it("src/ 下没有原始 HTML 注入写法", () => {
     const hits = sourceFiles(srcDir).flatMap((file) => {
       const text = readFileSync(file, "utf8");

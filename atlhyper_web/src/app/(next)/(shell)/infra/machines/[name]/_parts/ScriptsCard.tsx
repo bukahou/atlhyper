@@ -9,10 +9,10 @@ import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import type { Translations } from "@/types/i18n";
 import { ALLOW_USER_COMMAND, RUN_PREFIX } from "@/lib/machine-command";
-import { fill, fillCount } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill, fillCount } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { ItemMenu } from "@/ui/machines/ItemMenu";
 import { scriptState, scriptUsual } from "@/ui/machines/script-text";
 import { Tag, UiLink } from "@/ui/primitives/basic";
@@ -20,7 +20,7 @@ import { CopyLine } from "@/ui/primitives/CopyLine";
 import { Card, CardBody } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function ScriptsCard({ query }: { query: UseQueryResult<MachineDetail> }) {
   const { t } = useI18n();

@@ -1,6 +1,6 @@
 /** 只用键盘：一下就到正文，浮层打开时焦点进去、Tab 在里面转、Esc 关掉后回到原处，点一行才能选的地方回车也能选 */
 import type { Locator, Page } from "@playwright/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { AI_CALL } from "../data/ai";
 import { HOST } from "../data/slo";
 import { ACTIVE_INCIDENT } from "../data/incidents";

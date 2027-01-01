@@ -4,8 +4,8 @@
 import type { Machine, MachineList } from "@/api/machines";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { ago } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { ago } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { failedStill } from "@/ui/machines/program-text";
 import { RerunCommand } from "@/ui/machines/RerunCommand";

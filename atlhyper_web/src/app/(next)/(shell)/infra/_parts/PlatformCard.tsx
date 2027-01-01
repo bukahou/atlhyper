@@ -12,11 +12,12 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { platformText, rawReason } from "@/lib/platform/row-text";
 import { platformHealthQuery } from "@/queries/platform";
 import type { PlatformPhrase, PlatformRow } from "@/types/platform";
-import { fill } from "@/ui/format/template";
-import { ago } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { ago } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { paths } from "@/ui/paths";
-import { Dot, Tag, type Tone, UiLink } from "@/ui/primitives/basic";
+import { paths } from "@/lib/paths";
+import type { Tone } from "@/types/tone";
+import { Dot, Tag, UiLink } from "@/ui/primitives/basic";
 import { Card, CardBody, Kv } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 

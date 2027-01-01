@@ -10,8 +10,8 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { environmentBriefQuery } from "@/queries/environment";
 import type { EnvironmentPage } from "@/types/environment";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { useEnvironmentText } from "./useEnvironmentText";
 

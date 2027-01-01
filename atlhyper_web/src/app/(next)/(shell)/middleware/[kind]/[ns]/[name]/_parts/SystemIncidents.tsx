@@ -3,10 +3,10 @@
 /** 它最近出过的事，还没好的在前；点一行进事件页。没有出过、没有查成各写一行 */
 import type { MiddlewareIncident } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { PlainLine } from "@/ui/primitives/FoldCard";
 import { Card } from "@/ui/primitives/layout";

@@ -4,7 +4,7 @@
  */
 import type { ResourceGroupGap } from "@/api/resources";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export type TabGapTexts = UiTranslations["infra"]["tabGaps"];
 

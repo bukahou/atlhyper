@@ -6,7 +6,7 @@
  */
 import type { ToolNarrowed } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export function EgressNote({ redacted, narrowed, lead }: { redacted: number; narrowed: ToolNarrowed | null; lead?: string }) {
   const { t } = useI18n();

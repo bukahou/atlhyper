@@ -2,8 +2,8 @@
  * 用密码登录：登录没成的说法、第一次来与忘了密码的入口；成员页上先确认是本人的小窗（设密码在 set-password.spec.ts，改密码在 change-password.spec.ts）。
  */
 import type { components } from "@/types/api.gen";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { accountRules, codeMailed, me } from "./data/session";
 import { expectFits } from "./support/fits";
 import { addProbe } from "./support/page-checks";

@@ -1,7 +1,7 @@
 /** 设置 · 通知的「现在」：什么事会通知、发到哪里。数据由主控的代码算出来（src/mock/notify/outline.json） */
 import { MOCK_NOTIFY_OUTLINE } from "@/mock/notify";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import type { Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
 

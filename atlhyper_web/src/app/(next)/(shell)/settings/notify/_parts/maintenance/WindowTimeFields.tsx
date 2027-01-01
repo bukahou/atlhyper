@@ -6,10 +6,10 @@ import { useI18n } from "@/i18n/context";
 import { dayText, WEEK } from "@/lib/maintenance/window-text";
 import { durationChoices, timeZoneChoices, toggleWeekday, type MaintenanceDraft } from "@/lib/maintenance/window-form";
 import { knowsTimeZone } from "@/lib/maintenance/zoned-time";
-import { fill } from "@/ui/format/template";
-import { deviceTimeZone } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { deviceTimeZone } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { Chip } from "@/ui/primitives/basic";
 import { FormGroup } from "./FormGroup";
 

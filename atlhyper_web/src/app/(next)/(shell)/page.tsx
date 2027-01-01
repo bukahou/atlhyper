@@ -10,7 +10,7 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { overviewBriefQuery } from "@/queries/insight";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { deviceTimeZone } from "@/ui/format/time";
+import { deviceTimeZone } from "@/lib/format/time";
 import { EnvironmentNotice } from "@/ui/environment/EnvironmentNotice";
 import { UnverifiedPlans } from "@/ui/plans/UnverifiedPlans";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";

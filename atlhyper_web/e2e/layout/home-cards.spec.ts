@@ -1,6 +1,6 @@
 /** 服务清单 1440 宽不用横着滚，出事的服务在第一行；总览的事件卡把失联关闭的写成失联关闭，不写「持续多久后恢复」 */
 import { LANGUAGES } from "@/i18n/language-preference";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { incidentsData, resolvedIncidents } from "../data/incidents";
 import { appsOf, servicesData } from "../data/services";
 import { expect, test } from "../support/test";

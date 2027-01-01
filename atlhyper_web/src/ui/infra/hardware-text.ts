@@ -1,7 +1,7 @@
 /** 一处要注意的硬件写成话；判定在后端 */
 import type { components } from "@/types/api.gen";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 type HardwareIssue = components["schemas"]["HardwareIssue"];
 type HardwareCopy = UiTranslations["infra"]["hardware"];

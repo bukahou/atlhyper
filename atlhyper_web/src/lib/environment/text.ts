@@ -4,9 +4,9 @@
  */
 import type { EnvironmentKey, EnvironmentPhrase } from "@/types/environment";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
-import { ago, shortDateTime } from "@/ui/format/time";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { ago, shortDateTime } from "@/lib/format/time";
 
 type Copy = Pick<UiTranslations, "environment" | "join" | "time">;
 

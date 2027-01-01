@@ -4,7 +4,7 @@
 import { useI18n } from "@/i18n/context";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function QuietChoice({ here }: { here: "silence" | "window" }) {
   const { t } = useI18n();

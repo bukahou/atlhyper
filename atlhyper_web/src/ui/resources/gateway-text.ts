@@ -3,7 +3,7 @@
  */
 import type { GatewayItem } from "@/api/scaling-routing";
 import type { resourcesZh } from "@/i18n/locales/ui-resources-zh";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 type Texts = Pick<typeof resourcesZh, "gatewayListener" | "gatewayAnyHost">;
 

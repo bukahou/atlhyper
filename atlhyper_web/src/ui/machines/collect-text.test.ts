@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Machine } from "@/api/machines";
 import { getTranslations } from "@/i18n";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { addsFiles, collectText, DEFAULT_COLLECT, filesOf, unreadTexts } from "./collect-text";
 
 const NONE = { why: "", collect: [], measures: [] } as Machine["lacks"];

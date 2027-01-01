@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseResourceRef, paths } from "@/ui/paths";
+import { parseResourceRef, paths } from "@/lib/paths";
 
 describe("详情抽屉的地址参数", () => {
   it("带命名空间的对象写成 namespace/name，集群级对象只有 name", () => {

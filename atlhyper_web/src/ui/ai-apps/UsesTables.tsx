@@ -9,9 +9,9 @@ import type { GenAICallList, GenAIUse, GenAIUses } from "@/api/genai";
 import type { RoleBudget } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
 import { Sparkline } from "@/ui/charts/Sparkline";
-import { compactNumber, grouped } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { compactNumber, grouped } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { MeterValue, Tag, UiLink } from "@/ui/primitives/basic";
 import { FoldCard } from "@/ui/primitives/FoldCard";
@@ -19,7 +19,7 @@ import { Card, Kv } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { useGenAIText } from "./text";
 
 /** 最近 7 天集群里没有服务上报大模型段（后端判 instrumented: false）：写明缺什么、怎么接 */

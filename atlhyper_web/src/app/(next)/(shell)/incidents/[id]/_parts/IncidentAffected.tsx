@@ -9,7 +9,7 @@ import { useI18n } from "@/i18n/context";
 import { affectedLimitText, affectedRowText, affectedUncheckedText } from "@/lib/incident/affected";
 import { fillTemplate } from "@/lib/incident/view-format";
 import { Tag } from "@/ui/primitives/basic";
-import { rowTime } from "@/ui/format/time";
+import { rowTime } from "@/lib/format/time";
 
 export function IncidentAffectedList({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();

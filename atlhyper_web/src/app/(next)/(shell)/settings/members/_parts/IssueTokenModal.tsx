@@ -12,7 +12,7 @@ import type { ServiceAccountView } from "@/api/service-accounts";
 import { useI18n } from "@/i18n/context";
 import { issueAPITokenMutation } from "@/queries/service-accounts";
 import { API_TOKEN_NAME_MAX_CHARS, parseExpiryDays, serviceAccountFailure, tokenRequestProblem } from "@/lib/service-account-input";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";

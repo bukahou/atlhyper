@@ -4,9 +4,9 @@
  */
 import type { MaintenanceWindow } from "@/api/maintenance";
 import type { maintenanceZh } from "@/i18n/locales/ui-maintenance-zh";
-import { fill } from "@/ui/format/template";
-import { spanText } from "@/ui/format/time";
-import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
+import { fill } from "@/lib/format/template";
+import { spanText } from "@/lib/format/time";
+import { durationLabel, type DurationUnits } from "@/lib/incident/format";
 import { knowsTimeZone, zonedMoment } from "./zoned-time";
 
 export type MaintenanceCopy = typeof maintenanceZh;

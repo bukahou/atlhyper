@@ -3,9 +3,9 @@
  */
 import type { Detector, DetectorReason } from "@/api/detectors";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { spanText } from "@/ui/format/time";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { spanText } from "@/lib/format/time";
 
 type NotifyCopy = UiTranslations["notify"];
 

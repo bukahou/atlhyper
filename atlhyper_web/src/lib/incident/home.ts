@@ -3,7 +3,7 @@
  */
 import type { IncidentChain } from "@/api/aiops";
 import type { homeZh } from "@/i18n/locales/ui-home-zh";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { amountText, type IncidentWhat, type WhatCopy } from "./what";
 
 type NowCopy = (typeof homeZh)["now"];

@@ -4,7 +4,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { MachineLogEntry } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
-import { rowTime } from "@/ui/format/time";
+import { rowTime } from "@/lib/format/time";
 import { rowTimes } from "@/ui/logs/list-hint";
 import { logLevelTone } from "@/ui/logs/log-level";
 import { Tag } from "@/ui/primitives/basic";

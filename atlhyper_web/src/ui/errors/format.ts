@@ -2,8 +2,8 @@
  * 错误页与错误详情共用的展示映射：状态的颜色、分桶的刻度时刻、带进提问页的那句。只做展示，不做判断。
  */
 import type { ErrorGroupClass, ErrorGroupState } from "@/api/errors";
-import type { Tone } from "@/ui/primitives/basic";
-import { fill } from "@/ui/format/template";
+import type { Tone } from "@/types/tone";
+import { fill } from "@/lib/format/template";
 
 /** 新出现、又出现标红，变多标黄，其余不上色 */
 export const ERROR_STATE_TONE: Record<ErrorGroupState, Tone> = { new: "crit", back: "crit", rising: "warn", ongoing: "", known: "" };

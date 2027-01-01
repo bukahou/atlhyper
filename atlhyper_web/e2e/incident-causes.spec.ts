@@ -4,8 +4,8 @@ import type { Page } from "@playwright/test";
 import { ACTIVE_INCIDENT, halfInvestigation, incidentDetail, investigation, oldInvestigation, unclearInvestigation } from "./data/incidents";
 import type { Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 
 const INVESTIGATION = "GET /api/v2/aiops/incidents/{id}/investigation";
 const incident = paths.incident(ACTIVE_INCIDENT);

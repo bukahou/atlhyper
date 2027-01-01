@@ -1,7 +1,7 @@
 /** 一台有数据的机器上现在要看的几样，写成一句：失败了的、该跑没跑的脚本，停了的容器。都由后端判；有人让它不提醒的不提 */
 import type { MachineDetail } from "@/api/machines";
 import type { Translations } from "@/types/i18n";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 const SHOWN = 3;
 

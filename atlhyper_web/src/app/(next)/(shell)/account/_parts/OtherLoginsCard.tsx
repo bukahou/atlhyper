@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/context";
 import { viewErrorCode } from "@/lib/view-error";
 import { endOtherLoginsMutation } from "@/queries/programs";
 import { ProgramsKeptNote } from "@/ui/account/ProgramsKeptNote";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, CardBody, Note } from "@/ui/primitives/layout";
 

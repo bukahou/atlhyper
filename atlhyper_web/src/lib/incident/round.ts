@@ -4,8 +4,8 @@
 import type { IncidentChain } from "@/api/aiops";
 import type { IncidentRecurRule } from "@/types/incident-view";
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
-import { clockText, rangeText, shortDateTime, windowText } from "@/ui/format/time";
-import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
+import { clockText, rangeText, shortDateTime, windowText } from "@/lib/format/time";
+import { durationLabel, type DurationUnits } from "@/lib/incident/format";
 import { fillTemplate } from "./view-format";
 
 type RoundTexts = { roundAxis: string; roundAxisOne: string; roundSegment: string; roundSegmentOpen: string };

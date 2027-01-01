@@ -4,7 +4,7 @@
 import type { MachineDetail } from "@/api/machines";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { lackNames } from "@/ui/machines/collect-text";
 import { ChangeCollect } from "@/ui/machines/ChangeCollect";
 import { FoldLine, PlainLine } from "@/ui/primitives/FoldCard";

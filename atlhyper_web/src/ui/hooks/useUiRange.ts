@@ -4,7 +4,7 @@
  * 顶栏的时间范围（所有带时间的块共用）。固定的几档存描述，自定义存起止；取数那一刻再换算（查询键里放描述）。
  */
 import { useSyncExternalStore } from "react";
-import { crossesDays } from "@/ui/format/time";
+import { crossesDays } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { useLongRangeInUse, useRangeInUse } from "@/ui/shell/range-use";
 import { createLocalPreferenceStore } from "@/lib/local-preference-store";

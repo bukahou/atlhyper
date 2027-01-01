@@ -9,7 +9,7 @@ import { useI18n } from "@/i18n/context";
 import { fillTemplate } from "@/lib/incident/view-format";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { LinkPath } from "./IncidentLinksCard";
 
 export function IncidentRootBar({ detail }: { detail: IncidentDetail }) {

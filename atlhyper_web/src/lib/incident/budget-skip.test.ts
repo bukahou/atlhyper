@@ -4,7 +4,7 @@ import { jaIncidentDetail } from "@/i18n/locales/incident-ja";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { budgetSkipText } from "./budget-skip";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 const rolesZh = { chat: "调查（提问）", analysis: "深度分析", background: "事件摘要" };
 const rolesJa = { chat: "調査（質問）", analysis: "詳細分析", background: "インシデント要約" };

@@ -7,8 +7,8 @@
 import { useI18n } from "@/i18n/context";
 import { useAuthStore } from "@/store/authStore";
 import { useConnectionStore } from "@/store/connectionStore";
-import { shortDateTime } from "@/ui/format/time";
-import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/lib/format/time";
+import { fill } from "@/lib/format/template";
 import { Icon } from "@/ui/primitives/icons";
 
 /** 毫秒时刻 → 界面上的短时刻（今天只写几点几分） */

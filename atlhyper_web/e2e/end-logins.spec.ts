@@ -3,8 +3,8 @@
  */
 import type { Page } from "@playwright/test";
 import type { components } from "@/types/api.gen";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { me } from "./data/session";
 import { addProbe } from "./support/page-checks";
 import { Failure } from "./support/routes";

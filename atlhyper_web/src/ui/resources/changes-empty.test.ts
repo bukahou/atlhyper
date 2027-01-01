@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { changesEmptyText } from "./changes-empty";
 
 describe("变更列表空着时写什么", () => {

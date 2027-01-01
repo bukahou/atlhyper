@@ -1,5 +1,5 @@
 /** 发送记录的标题：知道出了什么事的，写事件列表上的同一句；以前的记录没有这一样，照原来的写 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { settingsData } from "./data/settings";
 import { expect, test } from "./support/test";
 

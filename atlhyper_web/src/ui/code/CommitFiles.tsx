@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { CodeTarget } from "@/api/code";
 import { useI18n } from "@/i18n/context";
 import { codeCommitQuery } from "@/queries/code";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 
 export function CommitFiles({ clusterId, target, sha }: { clusterId: string; target: CodeTarget; sha: string }) {

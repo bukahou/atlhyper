@@ -2,7 +2,7 @@
  * 跑在外面的机器上的服务：命名空间的写法与主控的 machine.OutsideNamespace 同一个规则（Go 一侧有测试核对这个常量），
  * 这里只管怎么写给人看；是不是外面的、在哪几台机器上，后端在服务的 outside 里给。
  */
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export const OUTSIDE_NAMESPACE = "_outside";
 

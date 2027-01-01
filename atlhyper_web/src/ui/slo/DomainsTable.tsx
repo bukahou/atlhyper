@@ -6,11 +6,12 @@
  */
 import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
 import { EnvTag } from "@/ui/identity/ServiceName";
 import { useIdentity } from "@/ui/identity/useIdentity";
-import { Dot, MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
+import { Dot, MeterValue, Tag } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { availabilityText, budgetLeftText, msPair, targetSpanText } from "@/ui/slo/budget";
 import { coverageMark, coverageNote } from "@/ui/slo/coverage";

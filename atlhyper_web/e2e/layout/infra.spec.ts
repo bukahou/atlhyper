@@ -1,6 +1,6 @@
 /** 基础设施的版面：切页签时页签不动，都正常的收成一行，长名单不撑高数字卡 */
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { infraData } from "../data/infra";
 import { expectFits } from "../support/fits";
 import { addProbe } from "../support/page-checks";

@@ -1,5 +1,5 @@
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 
 /**
  * 还能错的剩多少的写法（只做显示）：用完了（≤ 0；超支时后端给负数，下限 -100）写「已用完」、不带单位，不写负数；

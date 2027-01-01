@@ -7,7 +7,7 @@ import type { Machine } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
 import { fieldProblemOf } from "@/lib/field-problem";
 import { machinesQuery, updateMachineMutation } from "@/queries/machines";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 import { Note } from "@/ui/primitives/layout";

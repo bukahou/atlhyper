@@ -1,8 +1,8 @@
 /** 仪表上的字：多少、标题右边一句、下面一句。比平时高没高、算不算事都由后端判，这里只填模板 */
 import type { components } from "@/types/api.gen";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { bitsRate, bytesRate, celsius, figureText, percent, type Figure } from "./units";
 
 export type NodeGauges = components["schemas"]["NodeGauges"];

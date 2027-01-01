@@ -3,9 +3,9 @@
 import type { AIProvider, ProviderModelInfo } from "@/api/ai-provider";
 import { aiKnownCodeMessage } from "@/lib/ai-error";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { compactNumber, grouped } from "@/ui/format/number";
-import { ago } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { compactNumber, grouped } from "@/lib/format/number";
+import { ago } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Dot, Tag } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";

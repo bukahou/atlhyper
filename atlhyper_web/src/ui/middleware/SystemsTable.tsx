@@ -6,11 +6,12 @@
  */
 import type { MiddlewareSystem } from "@/api/middleware";
 import { useI18n } from "@/i18n/context";
-import { msText, percentText, rpsText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { msText, percentText, rpsText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { MiniArc } from "@/ui/infra/MiniGauge";
-import { paths } from "@/ui/paths";
-import { Dot, Tag, type Tone } from "@/ui/primitives/basic";
+import { paths } from "@/lib/paths";
+import type { Tone } from "@/types/tone";
+import { Dot, Tag } from "@/ui/primitives/basic";
 import { Table, type Column } from "@/ui/primitives/table";
 import { SystemName } from "./SystemName";
 import { mainText, statusText } from "./texts";

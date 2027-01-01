@@ -1,6 +1,6 @@
 /** 没有深入查过、只有自动写的初步看法：事件页、列表、总览都看得到，写明没有查证过，不说「还没查过」「没有查」 */
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { ACTIVE_INCIDENT, activeIncident, incidentsData, notInvestigated } from "./data/incidents";
 import { insightsData } from "./data/insights";
 import { ago, MINUTE } from "./data/time";

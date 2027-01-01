@@ -3,8 +3,8 @@
 /** 没有数据时说清楚：多久了、最近一次在什么时候、可能是什么、磁盘上一次用了多少；有数据时写要看的脚本与容器，都好时不占地方 */
 import type { Machine, MachineDetail, MachineList } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { attentionText } from "@/ui/machines/attention-text";
 import { silentSpan } from "@/ui/machines/state-text";

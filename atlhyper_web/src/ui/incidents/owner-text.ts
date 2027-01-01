@@ -3,7 +3,7 @@
  */
 import type { Incident } from "@/api/aiops";
 import type { IncidentTimelinePlan } from "@/types/incident-view";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export interface OwnerCopy {
   none: string;

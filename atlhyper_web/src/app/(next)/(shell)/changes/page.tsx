@@ -15,8 +15,8 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { changesPagesQuery } from "@/queries/changes";
 import { namespaceListQuery } from "@/queries/cluster-lists";
-import { fill } from "@/ui/format/template";
-import { deviceTimeZone, shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { deviceTimeZone, shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeWindow, useUiRange } from "@/ui/hooks/useUiRange";
 import { FilterBar } from "@/ui/primitives/FilterBar";
@@ -27,7 +27,7 @@ import { ChangeDays } from "@/ui/resources/ChangeDays";
 import { changesEmptyText } from "@/ui/resources/changes-empty";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { notFetched } from "@/lib/view-error";
 
 /** 一页至少这么多行，到那一天完为止 */

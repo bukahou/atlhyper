@@ -6,11 +6,12 @@
  */
 import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
+import { formatBytes } from "@/lib/format/number";
 import { useNow } from "@/ui/hooks/useNow";
-import { shortDateTime } from "@/ui/format/time";
-import { fill } from "@/ui/format/template";
-import { Tag, type Tone } from "@/ui/primitives/basic";
+import { shortDateTime } from "@/lib/format/time";
+import { fill } from "@/lib/format/template";
+import type { Tone } from "@/types/tone";
+import { Tag } from "@/ui/primitives/basic";
 import { PlainLine } from "@/ui/primitives/FoldCard";
 import { Hint } from "@/ui/primitives/Hint";
 import { Card } from "@/ui/primitives/layout";

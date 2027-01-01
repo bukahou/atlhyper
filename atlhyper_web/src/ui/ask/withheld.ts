@@ -4,8 +4,8 @@
  */
 import type { ToolWithheld } from "@/types/ai-chat";
 import type { askZh } from "@/i18n/locales/ui-ask-zh";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 
 export function withheldText(s: (typeof askZh)["withheld"], w: ToolWithheld): string {
   const what = s.dataLabel[w.label] || s.dataLabel[""];

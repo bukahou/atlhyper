@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/context";
 import { PasswordLeftovers } from "@/ui/account/PasswordLeftovers";
 import { Btn } from "@/ui/primitives/basic";
 import { Note } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import type { PasswordSetAnswer } from "./usePasswordSetting";
 
 export const hasMoreToSay = (answer: PasswordSetAnswer | undefined): answer is PasswordSetAnswer =>

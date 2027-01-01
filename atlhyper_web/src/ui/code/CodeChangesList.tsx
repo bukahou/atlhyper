@@ -9,11 +9,11 @@ import type { CodeChangesParams, CodeCommit } from "@/api/code";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { codeChangesQuery } from "@/queries/code";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { UiLink } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 
 /** 镜像只留标签（team/web:dev-2c6be38 → dev-2c6be38；按摘要钉住的 team/web:1.0-2c6be38@sha256:… → 1.0-2c6be38） */

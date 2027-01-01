@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import type { MaintenanceWindow } from "@/api/maintenance";
 import { useI18n } from "@/i18n/context";
 import { occurrenceText, scheduleText, scopeText, type Viewer } from "@/lib/maintenance/window-text";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { LockedAction } from "@/ui/states/Locked";
 

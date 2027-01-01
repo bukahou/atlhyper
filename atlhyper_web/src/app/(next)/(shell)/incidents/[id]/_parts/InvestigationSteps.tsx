@@ -8,7 +8,7 @@ import type { IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { WithheldNote } from "@/ui/ask/WithheldNote";
 import { EgressNote } from "@/ui/ask/EgressNote";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 type Step = IncidentInvestigation["steps"][number];
 

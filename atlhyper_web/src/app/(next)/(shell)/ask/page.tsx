@@ -16,8 +16,8 @@ import { useAuthStore } from "@/store/authStore";
 import { conversationListQuery, conversationRetentionNote, createConversationMutation } from "@/queries/ai-chat";
 import { AskBox } from "@/ui/ask/AskBox";
 import { clearAskDraft, readAskDraft, setPendingQuestion } from "@/ui/ask/pending";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Skeleton, UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
@@ -26,7 +26,7 @@ import { AccessPending } from "@/ui/states/Connection";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export default function AskNewPage() {
   const { t } = useI18n();

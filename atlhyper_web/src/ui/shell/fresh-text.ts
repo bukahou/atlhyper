@@ -1,9 +1,9 @@
 /**
  * 顶栏新鲜度弹层里的两句说法：哪些服务的日志可能断了、集群的时钟与主控差多少（判断由后端做；这里只填模板）。
  */
-import { fill } from "@/ui/format/template";
-import { ago } from "@/ui/format/time";
-import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
+import { fill } from "@/lib/format/template";
+import { ago } from "@/lib/format/time";
+import { durationLabel, type DurationUnits } from "@/lib/incident/format";
 
 export interface SilentServicesTexts {
   silentServices: string;

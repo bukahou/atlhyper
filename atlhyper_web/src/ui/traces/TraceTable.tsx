@@ -5,12 +5,12 @@
  */
 import type { TraceSummary } from "@/types/model/apm";
 import { useI18n } from "@/i18n/context";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { rowTime, seriesCrossesDays } from "@/ui/format/time";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { rowTime, seriesCrossesDays } from "@/lib/format/time";
 import { MeterValue, Tag } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 /** 服务端的错标红；全是调用方的问题的不标（错误页同一个规矩） */
 const toneOf = (x: TraceSummary) => (x.errorClass === "client" ? "" : x.hasError ? "crit" : "");

@@ -3,9 +3,9 @@
 /** 一行右边的「⋯」：能做的几件，照后端给的 actions 列，次序固定；自己那一行指到「我的账号」 */
 import type { MemberAction, MemberListItem } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Popover, PopoverButton } from "@/ui/overlays/Popover";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 
 const MENU = ["setup_code", "change_email", "reregister", "end_logins", "unlock", "delete"] as const satisfies readonly MemberAction[];

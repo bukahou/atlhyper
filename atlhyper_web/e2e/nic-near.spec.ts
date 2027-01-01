@@ -1,5 +1,5 @@
 /** 事件开始前后几分钟里有节点的网口断过：没查过、查清了、没有权限看结论的，页头都写得出，只说同一时刻 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ACTIVE_INCIDENT, activeIncident, incidentsData, notInvestigated } from "./data/incidents";
 import { ago, MINUTE } from "./data/time";
 import { expect, test } from "./support/test";

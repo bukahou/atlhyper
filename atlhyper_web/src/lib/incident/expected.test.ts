@@ -4,7 +4,7 @@ import { expectedZh } from "@/i18n/locales/ui-expected-zh";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import type { components } from "@/types/api.gen";
 import type { IncidentTimelineItem } from "@/types/incident-view";
-import { isPlanned } from "@/ui/incidents/format";
+import { isPlanned } from "@/lib/incident/format";
 import { expectedCause, expectedNotice, expectedTimelineText, incidentTones, last7dNoteText } from "./expected";
 
 type Expected = components["schemas"]["IncidentExpected"];

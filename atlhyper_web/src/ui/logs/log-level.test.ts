@@ -27,7 +27,9 @@ describe("日志级别配色", () => {
   it("页面里没有另写的 severity 原值 → 颜色表", () => {
     // 日志原值（ERROR、SEVERE、WARN、WARNING 等大写）配色的写法：对象字面量的键，或拿 severity 和大写原值比较
     const pattern = /\b(SEVERE|WARNING)\s*:|\.severity\s*===?\s*"[A-Z]/;
-    const hits = sourceFiles(SRC)
+    const files = sourceFiles(SRC);
+    expect(files.length).toBeGreaterThan(900); // 目录走错时什么都查不到，也就什么都不报
+    const hits = files
       .filter((f) => pattern.test(readFileSync(f, "utf8")))
       .map((f) => path.relative(SRC, f));
     expect(hits).toEqual([]);

@@ -5,11 +5,10 @@ import { objectName } from "@/lib/incident/object-name";
 import type { IncidentChain } from "@/api/aiops";
 import type { components } from "@/types/api.gen";
 import type { glanceZh } from "@/i18n/locales/ui-glance-zh";
-import { formatBytes } from "@/lib/format";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { clockText, shortDateTime } from "@/ui/format/time";
-import { delayLabel } from "@/ui/incidents/format";
+import { formatBytes, msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { clockText, shortDateTime } from "@/lib/format/time";
+import { delayLabel } from "@/lib/incident/format";
 
 export type SpreadRow = components["schemas"]["SpreadRow"];
 type Copy = (typeof glanceZh)["spread"];

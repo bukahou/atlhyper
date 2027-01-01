@@ -16,12 +16,12 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { MAX_SEARCH_QUERY, searchQuery } from "@/queries/search";
 import { setAskDraft } from "@/ui/ask/pending";
 import { Icon, type IconName } from "@/ui/primitives/icons";
-import { paths, isInternalPath, SETTINGS_SECTIONS } from "@/ui/paths";
+import { paths, isInternalPath, SETTINGS_SECTIONS } from "@/lib/paths";
 import { NAV } from "./nav";
 import { useEscapeLayer } from "@/ui/overlays/useEscapeLayer";
 import { useFocusScope } from "@/ui/overlays/useFocusScope";
 import { defaultHit, defaultPage, hitHref, hitIcon, hitSubtitle } from "./search-hits";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 interface Item {
   key: string;

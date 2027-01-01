@@ -8,13 +8,14 @@
 import type { ServiceApp, ServiceRow } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { Sparkline, SparkValue } from "@/ui/charts/Sparkline";
-import { msText, percentText, rpsText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { msText, percentText, rpsText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { useNow } from "@/ui/hooks/useNow";
 import { EnvGroupTag } from "@/ui/identity/EnvGroupTag";
 import { ServiceName } from "@/ui/identity/ServiceName";
-import { paths } from "@/ui/paths";
-import { Dot, Tag, type Tone } from "@/ui/primitives/basic";
+import { paths } from "@/lib/paths";
+import type { Tone } from "@/types/tone";
+import { Dot, Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { useFirstRows } from "@/ui/primitives/MoreRows";
 import { Table } from "@/ui/primitives/table";

@@ -1,6 +1,6 @@
 /** 环境不一样时数字怎么说：应用只送来一部分链路、从集群里面连不上自己的域名、k3s 不用 etcd */
-import { paths } from "@/ui/paths";
-import { fill } from "@/ui/format/template";
+import { paths } from "@/lib/paths";
+import { fill } from "@/lib/format/template";
 import { infraData } from "./data/infra";
 import { servicesData } from "./data/services";
 import { CLUSTER } from "./data/session";

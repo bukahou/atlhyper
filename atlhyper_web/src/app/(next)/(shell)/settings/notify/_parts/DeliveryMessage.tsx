@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { notifyDeliveryMessageQuery } from "@/queries/notify";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 export function DeliveryMessage({ id }: { id: number }) {

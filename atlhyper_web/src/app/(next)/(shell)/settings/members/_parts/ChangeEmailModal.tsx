@@ -16,7 +16,7 @@ import { accountRulesQuery } from "@/queries/session";
 import type { MemberListItem } from "@/types/auth";
 import { useProviderName } from "@/ui/account/useProviderName";
 import type { Reauth } from "@/ui/account/useReauth";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Field, Note } from "@/ui/primitives/layout";

@@ -4,7 +4,7 @@
 import type { ServiceApp } from "@/api/observe-services";
 import type { HomeApp } from "@/api/overview";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useIdentity } from "@/ui/identity/useIdentity";
 import { Dot } from "@/ui/primitives/basic";
 

@@ -1,6 +1,6 @@
 /** 「方案等你处理」的开关：默认开着，关掉后记得住 */
 import { MOCK_DETECTORS } from "@/mock/notify/detectors";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { expect, test } from "./support/test";
 
 test("默认开着；关掉后发出去的是关，刷新后仍是关着的，再打开也行", async ({ page, app, backend, t }) => {

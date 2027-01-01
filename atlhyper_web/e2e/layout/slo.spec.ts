@@ -6,8 +6,8 @@ import type { Schemas } from "../support/routes";
 import { expect, test } from "../support/test";
 import { expectFits } from "../support/fits";
 import { addProbe } from "../support/page-checks";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import type { UiTranslations } from "@/types/i18n-ui";
 
 const LIST = "GET /api/v2/slo/domains/v2";

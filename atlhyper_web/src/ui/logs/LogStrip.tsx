@@ -8,9 +8,9 @@ import { useRef, useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
-import { grouped } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { rowTime } from "@/ui/format/time";
+import { grouped } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { rowTime } from "@/lib/format/time";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { pickedSpan, stripBars } from "./strip";
 

@@ -1,5 +1,5 @@
 /** 一行里的小柱子：每个时段几次。没有的那一格空着，看得出是断断续续还是一直有 */
-import type { Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
 
 /** 最多画几根：再多时挨着的几格加在一起 */
 const MAX_BARS = 30;

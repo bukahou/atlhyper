@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deviceTimeZone } from "@/ui/format/time";
+import { deviceTimeZone } from "@/lib/format/time";
 import { streamChat } from "./ai";
 
 afterEach(() => {

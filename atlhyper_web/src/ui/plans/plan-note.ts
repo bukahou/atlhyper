@@ -3,8 +3,8 @@
  */
 import type { ActionPlan } from "@/api/plans";
 import type { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { unmetText } from "./criteria-text";
 
 type StepCode = Exclude<ActionPlan["steps"][number]["code"], "">;

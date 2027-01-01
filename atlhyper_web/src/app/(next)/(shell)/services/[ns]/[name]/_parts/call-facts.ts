@@ -4,8 +4,8 @@
  */
 import type { ServiceCall, ServiceCallsUnresolved } from "@/api/observe-services";
 import type { servicesZh } from "@/i18n/locales/ui-services-zh";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 
 type CallsTexts = (typeof servicesZh)["detail"]["calls"];
 type Units = { ms: string; s: string };

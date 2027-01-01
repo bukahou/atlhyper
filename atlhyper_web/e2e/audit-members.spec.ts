@@ -1,5 +1,5 @@
 /** 审计里和成员有关的记录：改了邮箱、没登录上的原因写成话；批准与预先批准已经没有了，以前的记录照样看得懂 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ago, MINUTE } from "./data/time";
 import type { Schemas } from "./support/routes";
 import { expect, test } from "./support/test";

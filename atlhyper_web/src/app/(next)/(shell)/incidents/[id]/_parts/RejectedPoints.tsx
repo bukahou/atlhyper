@@ -6,7 +6,7 @@
  */
 import type { IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { rejectedPointLines } from "@/ui/incidents/investigation-failure";
 
 export function RejectedPoints({ points, open }: { points: IncidentInvestigation["rejections"]; open?: boolean }) {

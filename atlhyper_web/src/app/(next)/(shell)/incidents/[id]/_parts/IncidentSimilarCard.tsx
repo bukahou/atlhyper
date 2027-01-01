@@ -6,14 +6,14 @@
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { durationLabel } from "@/ui/incidents/format";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { durationLabel } from "@/lib/incident/format";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { UiLink } from "@/ui/primitives/basic";
 import { Empty } from "@/ui/primitives/layout";
 import { Fold } from "./Fold";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();

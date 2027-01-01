@@ -5,11 +5,12 @@
  */
 import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Dot, UiLink, type Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
+import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const SEVERITY_TONE: Record<string, Tone> = { critical: "crit", error: "crit", warning: "warn", info: "" };
 

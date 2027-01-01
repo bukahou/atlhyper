@@ -5,8 +5,8 @@
  * 页面有自己的筛选时放在那一行里（FilterBar 登记自己在场）；没有的页由外壳出一行（NarrowRangeBar）。宽屏都不显示（样式里收起）。
  */
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { PopoverButton } from "@/ui/overlays/Popover";
 import { Chip } from "@/ui/primitives/basic";

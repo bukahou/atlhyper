@@ -11,7 +11,7 @@ import { Btn, Chip, Kbd, LockedBtn, Meter, MeterValue, Pill, Seg, Spinner, Switc
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { Icon } from "@/ui/primitives/icons";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const SWATCHES = ["bg", "surface", "raised", "fg", "fg2", "fg3", "accent", "series", "s2", "s3", "crit", "warn", "ok"] as const;
 const TYPE_SCALE: { size: number; weight: number; mono?: boolean }[] = [

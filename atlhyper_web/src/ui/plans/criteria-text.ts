@@ -4,7 +4,7 @@
  */
 import type { ActionPlan } from "@/api/plans";
 import type { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 type PlanTexts = (typeof incidentsZh)["plans"];
 type Criterion = ActionPlan["criteria"][number];

@@ -1,6 +1,6 @@
 /** 环境在最上面选一次，每一页跟着；事件一直列全部 */
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { devInTrouble, manyApps } from "./data/identity";
 import { incidentsData } from "./data/incidents";
 import type { FakeBackend } from "./support/backend";

@@ -18,7 +18,7 @@ import { useAuthStore } from "@/store/authStore";
 import { Btn } from "@/ui/primitives/basic";
 import { Note } from "@/ui/primitives/layout";
 import { Brand } from "@/ui/shell/Sidebar";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ConnectPromptCard } from "./_parts/ConnectPromptCard";
 
 /** 这几种再试一次可能就好，别的要回到程序里重来 */

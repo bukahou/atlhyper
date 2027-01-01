@@ -1,6 +1,6 @@
 /** 变更列表的版面：一屏放得下多少、每条先写什么。量的是画出来的位置，不是有没有那个字 */
-import { paths } from "@/ui/paths";
-import { fill } from "@/ui/format/template";
+import { paths } from "@/lib/paths";
+import { fill } from "@/lib/format/template";
 import { after, changes, checkoutRelease, daysOf, releaseRow, single } from "../data/changes";
 import { ago, lastDay, MINUTE } from "../data/time";
 import { expect, test } from "../support/test";

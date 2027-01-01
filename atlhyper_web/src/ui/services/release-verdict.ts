@@ -3,8 +3,8 @@
  */
 import type { components } from "@/types/api.gen";
 import type { servicesZh } from "@/i18n/locales/ui-services-zh";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 
 type Compare = Pick<components["schemas"]["ReleaseCompare"], "verdict" | "settled" | "switching">;
 type Verdict = components["schemas"]["ReleaseVerdict"];

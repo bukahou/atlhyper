@@ -1,6 +1,6 @@
 /** 对象没有自己名字的（整个集群的错误日志）写成话，不把内部的写法露在页面上：总览、列表、事件页 */
 import { LANGUAGES } from "@/i18n/language-preference";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ACTIVE_INCIDENT, activeIncident, chain, incidentDetail, incidentsData } from "./data/incidents";
 import type { Schemas } from "./support/routes";
 import { expect, test } from "./support/test";

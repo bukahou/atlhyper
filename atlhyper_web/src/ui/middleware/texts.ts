@@ -1,10 +1,9 @@
 /** 中间件页上的字：状态、仪表、各实例在忙什么（纯函数）。好坏、占几成、先后都由后端给，这里只填模板 */
 import type { MiddlewareFinding, MiddlewareGauge, MiddlewareInstance, MiddlewareSystem, MiddlewareTracesOnly } from "@/api/middleware";
-import { formatBytes } from "@/lib/format";
 import { middlewareNote } from "@/lib/incident/script-text";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { grouped, msText, percentText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { formatBytes, grouped, msText, percentText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import type { Figure } from "@/ui/infra/units";
 
 export type MiddlewareCopy = UiTranslations["middleware"];

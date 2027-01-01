@@ -9,7 +9,7 @@ import type { ErrorCodeView } from "@/api/code";
 import type { ErrorGroupDetail, ErrorStackFrame } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
 import { callPathView, locationOf, shortFunction } from "@/ui/errors/detail";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Card } from "@/ui/primitives/layout";
 
 type Frame = Omit<ErrorStackFrame, "class"> & { class: ErrorCodeView["frames"][number]["class"]; repoPath?: string; url?: string };

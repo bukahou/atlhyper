@@ -2,8 +2,8 @@
  * 中间件：清单（有事、都好、没报过、关着、一套都没有、要密码、只从链路里看得到的）、一套的详情、从依赖图与服务详情点过来。
  */
 import type { Page } from "@playwright/test";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { ADDRESS, cache, CACHE, evicting, ledger, locked, LOCKED, middlewareList, orders, ORDERS, ORDERS_KEY, outside, OUTSIDE, saying, stock, TIDB, tidb, troubledList, withoutAddresses } from "./data/middleware";
 import { Broken, Failure } from "./support/routes";
 import { expect, test } from "./support/test";

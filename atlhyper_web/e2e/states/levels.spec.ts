@@ -5,8 +5,8 @@
  */
 import type { Page } from "@playwright/test";
 import { getTranslations } from "@/i18n";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { AI_CALL } from "../data/ai";
 import { NEW_ERROR, UNLOCATED_ERROR } from "../data/errors";
 import { ACTIVE_INCIDENT, activeIncident, plannedIncident } from "../data/incidents";

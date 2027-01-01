@@ -39,6 +39,7 @@ describe("按钮与开关看得出是做什么的", () => {
 
   it("全站只有图标的按钮都有悬停说明", () => {
     const files = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"));
+    expect(files.length).toBeGreaterThan(300); // 目录走错时什么都查不到，也就什么都不报
     expect(files.flatMap((f) => iconOnlyWithoutTitle(f, readFileSync(path.join(SRC, f), "utf8")).map((line) => `${f}:${line}`))).toEqual([]);
   });
 

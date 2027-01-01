@@ -5,9 +5,9 @@ import { subjectNameOf } from "@/lib/incident/object-name";
 import type { Incident } from "@/api/aiops";
 import type { PlannedRepeat } from "@/api/incident-list";
 import type { incidentListZh } from "@/i18n/locales/ui-incident-list-zh";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
-import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
+import { durationLabel, type DurationUnits } from "@/lib/incident/format";
 import { placeText, sharedText } from "./cogroup";
 import { sayWhat, type IncidentWhat, type WhatTexts } from "./what";
 

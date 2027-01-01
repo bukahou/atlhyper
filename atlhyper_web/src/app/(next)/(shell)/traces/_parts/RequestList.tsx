@@ -3,10 +3,10 @@
 /** 一个接口的几次请求，一次一行，点了进那条链路。耗时是这个接口自己那一段的，不是整条链路的 */
 import type { OperationRequest } from "@/api/observe-apm";
 import { useI18n } from "@/i18n/context";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { rowTime } from "@/ui/format/time";
-import { paths } from "@/ui/paths";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { rowTime } from "@/lib/format/time";
+import { paths } from "@/lib/paths";
 import { Tag, UiLink } from "@/ui/primitives/basic";
 
 export function RequestList({ rows, withDate }: { rows: OperationRequest[]; withDate: boolean }) {

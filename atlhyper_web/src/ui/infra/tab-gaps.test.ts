@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { infraJa } from "@/i18n/locales/ui-infra-ja";
 import { infraZh } from "@/i18n/locales/ui-infra-zh";
 import type { ResourceGroupGap } from "@/api/resources";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { tabGapNote } from "./tab-gaps";
 
 const s = infraZh.tabGaps;

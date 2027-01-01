@@ -12,7 +12,7 @@ import { useSelectedInView } from "@/ui/hooks/useSelectedInView";
 import { Icon, type IconName } from "@/ui/primitives/icons";
 import { PageHeader } from "@/ui/primitives/layout";
 import { Skeleton, UiLink } from "@/ui/primitives/basic";
-import { paths, SETTINGS_SECTIONS, type SettingsSection } from "@/ui/paths";
+import { paths, SETTINGS_SECTIONS, type SettingsSection } from "@/lib/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useLockText } from "@/ui/hooks/useLockText";
 import { useAuthStore } from "@/store/authStore";

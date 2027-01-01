@@ -1,7 +1,7 @@
 /** 日志页对照的 P95 与上面的柱图左右对齐：24 小时里只有几个小时有请求的服务，曲线画在那几个小时下面，没有请求的断开 */
 import { telemetryData } from "./data/telemetry";
 import { ago, HOUR, NOW } from "./data/time";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { expect, test } from "./support/test";
 
 test("对照 P95：只在有请求的那几格下面画", async ({ page, app, backend, t }) => {

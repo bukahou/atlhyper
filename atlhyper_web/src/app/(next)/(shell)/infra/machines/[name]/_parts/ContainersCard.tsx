@@ -5,8 +5,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { MachineContainer, MachineDetail } from "@/api/machines";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { percentText } from "@/ui/format/number";
+import { formatBytes, percentText } from "@/lib/format/number";
 import { useNow } from "@/ui/hooks/useNow";
 import { containersAside, containerState } from "@/ui/machines/container-text";
 import { ItemMenu } from "@/ui/machines/ItemMenu";
@@ -14,7 +13,7 @@ import { Tag, UiLink } from "@/ui/primitives/basic";
 import { Card, CardBody, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function ContainersCard({ query }: { query: UseQueryResult<MachineDetail> }) {
   const { t } = useI18n();

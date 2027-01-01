@@ -3,7 +3,7 @@
 /** 一个环境变量的值：引用写来自哪里；字面值由后端裁剪，没权限的、谁都不给看的各写明原因 */
 import type { components } from "@/types/api.gen";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Icon } from "@/ui/primitives/icons";
 import { NeedText } from "@/ui/states/Locked";
 

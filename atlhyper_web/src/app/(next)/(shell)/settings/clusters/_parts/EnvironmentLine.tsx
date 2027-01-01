@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/context";
 import { useClusterStore } from "@/store/clusterStore";
 import type { EnvironmentCluster } from "@/types/environment";
 import { useEnvironmentText } from "@/ui/environment/useEnvironmentText";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function EnvironmentLine({ check }: { check: EnvironmentCluster | undefined }) {
   const { t } = useI18n();

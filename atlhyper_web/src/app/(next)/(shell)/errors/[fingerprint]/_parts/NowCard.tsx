@@ -10,11 +10,11 @@ import { useI18n } from "@/i18n/context";
 import { atText, episodeRange, incidentNote, podTail, recurrenceText, shareRows } from "@/ui/errors/detail";
 import { ErrorBars } from "@/ui/errors/ErrorBars";
 import { bucketTimes } from "@/ui/errors/format";
-import { grouped } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { ago, shortDateTime } from "@/ui/format/time";
+import { grouped } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { ago, shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { MeterValue, UiLink } from "@/ui/primitives/basic";
 
 export function NowCard({ d }: { d: ErrorGroupDetail }) {

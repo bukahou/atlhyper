@@ -14,7 +14,7 @@ import { UiLink } from "@/ui/primitives/basic";
 import { Note } from "@/ui/primitives/layout";
 import { Brand } from "@/ui/shell/Sidebar";
 import { LoadingLines } from "@/ui/states/LoadingLines";
-import { paths, safeReturnPath } from "@/ui/paths";
+import { paths, safeReturnPath } from "@/lib/paths";
 import { ByLink } from "./_parts/ByLink";
 import { ByMailedCode, SET_PASSWORD } from "./_parts/ByMailedCode";
 

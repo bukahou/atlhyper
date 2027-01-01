@@ -3,7 +3,7 @@
 /** 没有链路数据的服务：平时收成一行，写明几个；点开、或正在筛时列出来（先后由后端给）。点一行进服务详情 */
 import type { ServiceRow } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { FoldCard } from "@/ui/primitives/FoldCard";
 import { UntracedServicesTable } from "./UntracedServicesTable";
 

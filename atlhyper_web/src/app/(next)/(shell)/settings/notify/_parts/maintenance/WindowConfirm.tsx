@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n/context";
 import { maintenanceFailureText } from "@/lib/maintenance/failure";
 import { requestFromWindow } from "@/lib/maintenance/window-form";
 import { deleteMaintenanceWindowMutation, saveMaintenanceWindowMutation } from "@/queries/maintenance";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 
 export function WindowConfirm({ action, target, onClose }: { action: "disable" | "enable" | "delete"; target: MaintenanceWindow; onClose: () => void }) {

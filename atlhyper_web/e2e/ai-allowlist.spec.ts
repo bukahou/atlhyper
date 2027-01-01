@@ -1,6 +1,6 @@
 /** 设置 · AI 的白名单：写了不会生效的命名空间，填的时候与存下之后都写明 */
 import { mockAutonomy } from "@/mock/ai-settings/data";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { expect, test } from "./support/test";
 
 test("系统与 AtlHyper 自己的命名空间写进白名单时提示不会生效，去掉就不提示；别的命名空间不提示", async ({ page, app, backend, t }) => {

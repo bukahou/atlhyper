@@ -1,6 +1,6 @@
 /** 事件详情的版面：要人批准的在第一屏；没有要做的不占地方；同一件事不说两遍；颜色只说是谁、好不好 */
 import type { Page } from "@playwright/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { chain, incidentDetail, rollbackPlan } from "../data/incidents";
 import { incidentKinds } from "../data/incident-kinds";
 import type { FakeBackend } from "../support/backend";

@@ -1,9 +1,8 @@
 /**
  * 服务指标的值与「平时的范围」怎么写（只做显示）。后端给单位与两端的数（服务详情的 ranges），这里按语言写成一句话。
  */
-import { formatBytes } from "@/lib/format";
-import { MS_STEP, RPS_STEP, msText, msTiny, rpsText, rpsTiny } from "@/ui/format/number";
-import { fill, fillCount } from "@/ui/format/template";
+import { formatBytes, MS_STEP, msText, msTiny, RPS_STEP, rpsText, rpsTiny } from "@/lib/format/number";
+import { fill, fillCount } from "@/lib/format/template";
 
 /** 单位文字（服务语言文件的 units） */
 export interface MetricUnits {

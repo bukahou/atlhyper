@@ -1,5 +1,5 @@
 /** 跑在外面的机器上的服务：列表、详情写明在哪几台机器上、点得进去；没有 Pod、发布、事件这几块 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { addProbe } from "./support/page-checks";
 import { expect, test } from "./support/test";
 import { appsOf, outsideDetail, outsideService, servicesData } from "./data/services";

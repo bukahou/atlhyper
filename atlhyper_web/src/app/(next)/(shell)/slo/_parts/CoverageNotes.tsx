@@ -5,7 +5,7 @@
  */
 import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { environmentLink } from "@/ui/environment/links";
 import { UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";

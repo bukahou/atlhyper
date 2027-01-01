@@ -8,13 +8,12 @@ import type { AnswerFigure as Figure } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
 import { ChainChart } from "@/ui/charts/ChainChart";
 import { TimeChart } from "@/ui/charts/TimeChart";
-import { formatBytes } from "@/lib/format";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { formatBytes, msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import { useChainLanes } from "@/ui/incidents/useChainLanes";
 import { UiLink } from "@/ui/primitives/basic";
 import { memberHref } from "@/ui/incidents/links";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { flowOfSpans } from "@/ui/traces/flow-of-spans";
 import { TraceSteps } from "@/ui/traces/TraceSteps";
 

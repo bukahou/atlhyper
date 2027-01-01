@@ -13,7 +13,7 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { toast } from "@/lib/toast";
 import { opsPreviewQuery } from "@/queries/ops-preview";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { argoLead } from "@/ui/plans/argo-text";
 import { PlanImpact } from "@/ui/plans/PlanImpact";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";

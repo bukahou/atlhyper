@@ -4,7 +4,7 @@
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
 import { StackedBars } from "@/ui/charts/StackedBars";
-import { grouped } from "@/ui/format/number";
+import { grouped } from "@/lib/format/number";
 
 export function LogLegend() {
   const s = useI18n().t.ui.logs;

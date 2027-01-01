@@ -11,7 +11,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import type { RestartableWorkload } from "@/api/workload";
 import { restartDeploymentMutation, restartWorkloadMutation, scaleDeploymentMutation, updateDeploymentImageMutation } from "@/queries/cluster-mutations";
 import type { NamespacedTarget } from "@/queries/keys";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Field } from "@/ui/primitives/layout";
 import { OpsModal, useOpsPreview } from "./OpsModal";
 

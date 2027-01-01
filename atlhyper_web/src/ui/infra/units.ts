@@ -1,5 +1,5 @@
 /** 机器上各样读数怎么写：数与单位分开（仪表里数字大、单位小），连着写的用 text */
-import { formatBytes } from "@/lib/format";
+import { formatBytes } from "@/lib/format/number";
 
 export interface Figure {
   num: string;

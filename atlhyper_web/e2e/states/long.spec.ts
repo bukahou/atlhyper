@@ -1,6 +1,6 @@
 /** 名字到 K8s 允许的最长、列表上百条、数很大、报错好几屏：不撑宽、不压住、数不被截；中、日、英文各一遍 */
 import { LANGUAGES } from "@/i18n/language-preference";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { AI_CALL } from "../data/ai";
 import { NEW_ERROR } from "../data/errors";
 import { ACTIVE_INCIDENT } from "../data/incidents";

@@ -7,7 +7,7 @@ import type { AIKey } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
 import { keyFailureText } from "@/lib/ai-key-form";
 import { deleteAIKeyMutation } from "@/queries/ai-settings";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Modal } from "@/ui/overlays/Modal";

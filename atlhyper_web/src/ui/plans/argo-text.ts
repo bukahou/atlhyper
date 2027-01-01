@@ -3,7 +3,7 @@
  * 这里按同步策略选一句。方案与资源页的操作弹窗各有一套文案，键相同。
  */
 import type { ActionPlan } from "@/api/plans";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 type Argo = NonNullable<ActionPlan["argo"]>;
 

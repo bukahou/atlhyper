@@ -3,8 +3,8 @@
 /** 一个接口的请求各花了多久：一根柱子一段，慢的（P95 起）标黄，点一根只看那一段的。每根宽的比例相同，几毫秒与几秒的都看得清 */
 import type { OperationLatency } from "@/api/observe-apm";
 import { useI18n } from "@/i18n/context";
-import { grouped, msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { grouped, msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 
 type Bar = OperationLatency["bars"][number];
 

@@ -3,8 +3,8 @@
  */
 import type { components } from "@/types/api.gen";
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
-import { compactNumber } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { compactNumber } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 
 type Skip = Pick<components["schemas"]["InvestigationSkip"], "trigger" | "confidencePct" | "lastTokens">;
 

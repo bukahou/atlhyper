@@ -5,11 +5,10 @@
  */
 import type { Profile } from "@/api/profiles";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
 import { FlameChart } from "@/ui/charts/FlameChart";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { formatBytes, msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { MeterValue, Skeleton } from "@/ui/primitives/basic";
 import { Card, CardBody } from "@/ui/primitives/layout";

@@ -1,5 +1,5 @@
 import type { IconName } from "@/ui/primitives/icons";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export type NavKey = "home" | "incidents" | "changes" | "map" | "services" | "middleware" | "errors" | "aiApps" | "infra" | "workloads" | "capacity" | "logs" | "traces" | "slo";
 

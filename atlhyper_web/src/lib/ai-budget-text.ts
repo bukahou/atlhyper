@@ -2,7 +2,7 @@
  * AI 额度用完时的一句话：哪个用途、哪个周期、什么时候恢复（后端在错误分段里给结构化字段，这里只填模板）。
  */
 import type { ChatBudgetExhaustion } from "@/types/ai-chat";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export interface BudgetExhaustedTexts {
   /** {role} {period} {time} */

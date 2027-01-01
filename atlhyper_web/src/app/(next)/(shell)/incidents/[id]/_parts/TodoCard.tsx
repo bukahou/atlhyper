@@ -10,7 +10,7 @@ import type { IncidentDetail, IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { adviceNote, adviceWrittenAt } from "@/lib/incident/advice";
 import type { Todo } from "@/lib/incident/todo";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { Btn } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { NewUsualItem } from "./NewUsualItem";

@@ -10,7 +10,7 @@ import type { Detector, DetectorList } from "@/api/detectors";
 import { useI18n } from "@/i18n/context";
 import { detectorsQuery, setDetectorMutation } from "@/queries/detectors";
 import { MOCK_DETECTORS } from "@/mock/notify";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Switch } from "@/ui/primitives/basic";
 import { Hint } from "@/ui/primitives/Hint";
 import { LongText } from "@/ui/primitives/LongText";

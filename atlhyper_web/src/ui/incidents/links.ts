@@ -2,7 +2,7 @@
  * 事件成员 → 新界面里能打开它的页面：入口有域名时到域名详情（SLO），否则 Pod / Service / Ingress 到资源页的抽屉，
  * 节点、外面的机器（与它上面的脚本）、数据库与缓存到各自的页；其余类型没有页面。域名由后端对好（成员与故障链的 host）。
  */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function memberHref(type: string, namespace: string, name: string, host?: string | null): string | null {
   switch (type) {

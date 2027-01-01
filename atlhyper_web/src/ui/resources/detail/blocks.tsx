@@ -7,12 +7,13 @@ import type { ReactNode } from "react";
 import type { DetailContainer, DetailPod, DetailProbe, DetailRef, DetailResources } from "@/api/resource-detail";
 import type { ListCollection } from "@/api/list-collection";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
-import { ago } from "@/ui/format/time";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { ago } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Dot, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import type { Tone } from "@/types/tone";
+import { Dot, Tag, UiLink } from "@/ui/primitives/basic";
+import { paths } from "@/lib/paths";
 import { ownerHref } from "../owner-href";
 import { Related } from "./Related";
 

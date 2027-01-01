@@ -6,15 +6,16 @@
  */
 import type { ServiceMapNode, ServiceMapView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { msText, percentText, rpsText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { spanText } from "@/ui/format/time";
+import { msText, percentText, rpsText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { spanText } from "@/lib/format/time";
 import { EnvTag } from "@/ui/identity/ServiceName";
 import { OtherTile, ServiceTile } from "@/ui/identity/Tile";
-import { Btn, Dot, type Tone } from "@/ui/primitives/basic";
+import type { Tone } from "@/types/tone";
+import { Btn, Dot } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { MiddlewareLinks } from "@/ui/middleware/MiddlewareLinks";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { mapNodeName } from "@/ui/services/map-name";
 import { mapNodeTone } from "@/ui/services/map-tone";
 import type { MapBox } from "@/ui/services/map-layout";

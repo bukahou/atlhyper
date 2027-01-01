@@ -16,15 +16,15 @@ import type { IncidentOwnerAction } from "@/types/incident-view";
 import { useI18n } from "@/i18n/context";
 import { notFetched } from "@/lib/view-error";
 import { assignableQuery, incidentOwnerMutation } from "@/queries/aiops";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { LockedAction } from "@/ui/states/Locked";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel } from "@/lib/incident/format";
 import { recoveredText } from "@/ui/incidents/owner-text";
 
 export function OwnerActs({

@@ -16,12 +16,12 @@ import { accountFailure } from "@/lib/account-failure";
 import { loginDraft } from "@/lib/login-draft";
 import { useAuthStore, type PasswordChange } from "@/store/authStore";
 import type { AuthProvider } from "@/types/auth";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { AccountFailureNote } from "@/ui/account/AccountFailureNote";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Brand } from "@/ui/shell/Sidebar";
-import { paths, safeReturnPath } from "@/ui/paths";
+import { paths, safeReturnPath } from "@/lib/paths";
 
 function LoginForm() {
   const { t } = useI18n();

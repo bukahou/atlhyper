@@ -10,7 +10,7 @@ import { changesQuery } from "@/queries/changes";
 import { useNow } from "@/ui/hooks/useNow";
 import { UiLink } from "@/ui/primitives/basic";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ChangeRow } from "./ChangeRow";
 import { changesEmptyText } from "./changes-empty";
 

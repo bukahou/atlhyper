@@ -12,7 +12,7 @@ import { useI18n } from "@/i18n/context";
 import type { LaneFocus } from "@/lib/incident/lane-focus";
 import { apmTracesQuery } from "@/queries/observe-apm";
 import { UiLink } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { TraceTable } from "@/ui/traces/TraceTable";

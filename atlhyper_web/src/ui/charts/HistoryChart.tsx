@@ -6,8 +6,8 @@
  */
 import { useMemo, type PointerEvent, type ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { shortDate, shortDateTime, windowText } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDate, shortDateTime, windowText } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { historyGeometry, type HistoryCell } from "./history";
 import { MarkLine } from "./MarkLine";

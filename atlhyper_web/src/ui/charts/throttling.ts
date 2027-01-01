@@ -4,7 +4,7 @@
  */
 import type { PodSeriesView, PodThrottling } from "@/api/pod-series";
 import type { podSeriesZh } from "@/i18n/locales/ui-podseries-zh";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import type { PodSeriesScope } from "./podseries";
 
 export interface ThrottlingLine {

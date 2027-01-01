@@ -7,9 +7,9 @@ import type { ErrorGroupList } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { bucketTimes } from "@/ui/errors/format";
-import { grouped } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { grouped } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 
 export function ErrorsChart({ list }: { list: ErrorGroupList }) {
   const { t } = useI18n();

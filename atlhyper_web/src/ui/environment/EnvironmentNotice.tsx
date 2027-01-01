@@ -7,8 +7,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { dismissEnvironmentMutation, environmentBriefQuery } from "@/queries/environment";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
 import { useEnvironmentText } from "./useEnvironmentText";
 

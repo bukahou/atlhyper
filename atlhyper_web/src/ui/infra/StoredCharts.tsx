@@ -7,13 +7,13 @@
 import { useMemo } from "react";
 import type { NicDropMark } from "@/api/node-metrics";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
+import { formatBytes } from "@/lib/format/number";
 import type { StoredHistory } from "@/types/node-metrics";
 import { cellAt, drawnSpan } from "@/ui/charts/history";
 import { HistoryChart, type HistoryLine } from "@/ui/charts/HistoryChart";
 import { HistoryNote } from "@/ui/charts/HistoryNote";
 import { useMoment } from "@/ui/charts/shared-moment";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { StaleMark } from "@/ui/states/Stale";
 import { storedCharts, type StoredChart, type StoredKind } from "./stored-charts";

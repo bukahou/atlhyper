@@ -6,7 +6,7 @@ import { sessionData } from "./data/session";
 import { ago, HOUR } from "./data/time";
 import type { Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 test("往下滚时，页面的字不从顶栏后面透出来", async ({ page, app }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));

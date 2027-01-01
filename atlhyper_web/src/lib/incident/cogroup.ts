@@ -4,7 +4,7 @@
 import { subjectNameOf, type NameCopy } from "@/lib/incident/object-name";
 import type { IncidentCoGroup } from "@/types/incident-grouping";
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
-import { windowText } from "@/ui/format/time";
+import { windowText } from "@/lib/format/time";
 import { fillTemplate } from "./view-format";
 
 export interface CoGroupTexts {

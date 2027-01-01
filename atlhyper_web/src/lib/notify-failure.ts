@@ -2,7 +2,7 @@
  * 通知设置页写操作失败的归类（纯函数）
  */
 import { isAxiosError } from "axios";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 /** 后端判出的哪一项不合格：代码与字段名 → 话（通知设置与维护时段共用），以及「还有谁在用」怎么写 */
 export interface NotifyProblemCopy {

@@ -2,7 +2,7 @@
  * 告警条件的展示写法（纯函数，只做文案映射与数字格式；判断都在后端）
  */
 import type { AlertCondition, ConditionTarget, ConditionUnit } from "@/api/conditions";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export interface ConditionCopy {
   target: { service: string; serviceEnv: string; envUnlabeled: string; podAll: string; podWorkload: string; nodeAll: string; node: string; host: string; errorGroup: string; pvcAll: string; pvc: string };

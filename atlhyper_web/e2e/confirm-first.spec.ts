@@ -2,8 +2,8 @@
  * 成员页上要「先确认是本人」的另外几件：重新启用一个管理员、签服务账号的令牌。接口说要才弹小窗；要去外部登录那边确认的，回来接着做。
  */
 import type { components } from "@/types/api.gen";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { me } from "./data/session";
 import { member, memberList } from "./data/settings";
 import { addProbe } from "./support/page-checks";

@@ -8,7 +8,7 @@ import type { Machine } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
 import { viewErrorCode } from "@/lib/view-error";
 import { updateAllProgramsMutation, updateProgramMutation } from "@/queries/machines";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn } from "@/ui/primitives/basic";
 

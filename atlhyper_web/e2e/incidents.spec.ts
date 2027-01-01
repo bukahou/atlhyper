@@ -5,8 +5,8 @@ import { ago, MINUTE } from "./data/time";
 import { longTrace, TRACE_ID } from "./data/telemetry";
 import { Failure, type Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 
 const causes = investigation.findings.causes!;
 

@@ -9,7 +9,7 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { createConversation, deleteConversation, getConversations, getMessages, type ConversationList } from "@/api/ai";
 import type { Conversation } from "@/types/ai-chat";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { aiChatKeys } from "./keys";
 
 /** 对话列表，连同有没有给对话分配模型（chatReady）、多少天没再提问的对话会自动删除 */

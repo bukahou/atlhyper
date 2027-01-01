@@ -14,7 +14,7 @@ import { Btn } from "@/ui/primitives/basic";
 import { ListInput } from "@/ui/primitives/ListInput";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { autonomyFailureKey } from "@/lib/autonomy-failure";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { inertNamespaces } from "@/lib/protected-namespace";
 
 export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAutonomy; level: number; onClose: () => void }) {

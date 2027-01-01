@@ -7,11 +7,10 @@
 import { objectName } from "@/lib/incident/object-name";
 import type { InsightPhrase } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { compactNumber, grouped, msText, percentText, rpsText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { shortDateTime, windowText } from "@/ui/format/time";
-import { delayLabel } from "@/ui/incidents/format";
+import { compactNumber, formatBytes, grouped, msText, percentText, rpsText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { shortDateTime, windowText } from "@/lib/format/time";
+import { delayLabel } from "@/lib/incident/format";
 
 type Params = Record<string, string | number>;
 

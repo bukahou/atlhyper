@@ -4,9 +4,9 @@
 import type { components } from "@/types/api.gen";
 import type { releaseAfterZh } from "@/i18n/locales/ui-release-after-zh";
 import type { servicesZh } from "@/i18n/locales/ui-services-zh";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 
 export type ReleaseAfter = components["schemas"]["ReleaseAfter"];
 export type ReleaseOutcome = components["schemas"]["ReleaseOutcome"];

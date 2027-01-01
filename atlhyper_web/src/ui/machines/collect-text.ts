@@ -1,7 +1,7 @@
 /** 外面的机器上收什么写成一句；要收却读不了的各写一句 */
 import type { Machine, MachineCollect, MachineLack, MachineRead } from "@/api/machines";
 import type { Translations } from "@/types/i18n";
-import { fill, fillCount } from "@/ui/format/template";
+import { fill, fillCount } from "@/lib/format/template";
 
 /** 新加一台时先选好的：每个程序的用量、系统日志警告以上、Docker 开着；应用的链路不收：没接 OpenTelemetry 的用不上，又要在本机开口 */
 export const DEFAULT_COLLECT: MachineCollect = { logs: "warning", docker: true, files: [], apps: false, programs: true };

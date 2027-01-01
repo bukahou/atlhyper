@@ -4,9 +4,9 @@
  */
 import type { CapacityForecast, ResourceUse } from "@/api/capacity";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
-import type { Tone } from "@/ui/primitives/basic";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import type { Tone } from "@/types/tone";
 
 type CapacityCopy = UiTranslations["capacity"];
 

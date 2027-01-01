@@ -1,6 +1,6 @@
 /** 存下的规则读不出来：写明现在不用、怎么改，开关锁着（按下去会把空的存成「全部集群」）；读得出来的那几条照旧 */
 import { MOCK_NOTIFY_RULES } from "@/mock/notify";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { expect, test } from "./support/test";
 
 test("读不出来的规则：说现在不用，开关按不动，还能编辑", async ({ page, app, backend, t }) => {

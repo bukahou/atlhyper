@@ -4,9 +4,9 @@
  */
 import type { PlatformPhrase } from "@/types/platform";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 
 type PlatformCopy = UiTranslations["platform"];
 

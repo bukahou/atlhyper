@@ -2,7 +2,7 @@
 import { ACTIVE_INCIDENT, activeIncident, incidentDetail, notInvestigated } from "./data/incidents";
 import type { Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const NAMES = ["tunnel", "billing", "contacts", "gallery"];
 

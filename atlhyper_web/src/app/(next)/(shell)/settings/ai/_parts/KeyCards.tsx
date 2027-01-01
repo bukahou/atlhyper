@@ -4,7 +4,7 @@
 import type { AIKey, ProviderModelInfo } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
 import { vendorName } from "@/lib/ai-key-form";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { LockedAction } from "@/ui/states/Locked";

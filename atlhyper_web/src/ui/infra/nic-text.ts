@@ -3,8 +3,8 @@
  */
 import type { infraZh } from "@/i18n/locales/ui-infra-zh";
 import type { NodeMetricsView } from "@/types/node-metrics";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 
 export type NodeNic = NodeMetricsView["nic"];
 export type Nic = NodeNic["nics"][number];

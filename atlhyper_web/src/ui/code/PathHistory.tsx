@@ -7,8 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { CodeTarget } from "@/api/code";
 import { useI18n } from "@/i18n/context";
 import { codeHistoryQuery } from "@/queries/code";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 

@@ -6,9 +6,9 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { NodeDetail } from "@/types/node-metrics";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
-import { spanText } from "@/ui/format/time";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { spanText } from "@/lib/format/time";
 import { NodeNics } from "@/ui/infra/NodeNics";
 import { Card, Kv } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";

@@ -1,5 +1,5 @@
 /** 90 天、1 年：只在看得了更早的页出现，别的页落回 7 天；节点、机器、服务的图由主控存着的历史画 */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { customRangeValue } from "@/ui/hooks/useUiRange";
 import { checkoutDetail } from "./data/services";
 import { ago, DAY, NOW } from "./data/time";

@@ -4,10 +4,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { Tone } from "@/types/tone";
 import { useSelectedInView } from "@/ui/hooks/useSelectedInView";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";
 import { Icon, type IconName } from "./icons";
-import { Dot, type Tone } from "./basic";
+import { Dot } from "./basic";
 
 export function Card({ id, title, aside, children, className, pad }: { id?: string; title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
   return (

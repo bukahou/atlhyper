@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { isInternalPath } from "@/ui/paths";
+import { isInternalPath } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 
 /** 名字就是地址本身：直接写的网址解析后会转码（后面紧跟的中文、日文也算进去）、补上 http:// 或 mailto: */

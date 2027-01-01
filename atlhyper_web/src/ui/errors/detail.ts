@@ -4,9 +4,9 @@
 import type { ErrorCodeView } from "@/api/code";
 import type { ErrorDimension, ErrorGroupDetail } from "@/api/errors";
 import type { errorsZh } from "@/i18n/locales/ui-errors-zh";
-import { fill } from "@/ui/format/template";
-import { rangeText, shortDateTime, spanText } from "@/ui/format/time";
-import type { Tone } from "@/ui/primitives/basic";
+import { fill } from "@/lib/format/template";
+import { rangeText, shortDateTime, spanText } from "@/lib/format/time";
+import type { Tone } from "@/types/tone";
 
 type Words = typeof errorsZh.detail;
 type SpanWords = { minutes: string; hours: string; days: string };

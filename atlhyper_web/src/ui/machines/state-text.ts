@@ -1,9 +1,9 @@
 /** 一台不在 K8s 里的机器现在怎样，写成一句；状态由后端判 */
 import type { Machine } from "@/api/machines";
 import type { Translations } from "@/types/i18n";
-import { fill } from "@/ui/format/template";
-import { ago, spanText } from "@/ui/format/time";
-import type { Tone } from "@/ui/primitives/basic";
+import { fill } from "@/lib/format/template";
+import { ago, spanText } from "@/lib/format/time";
+import type { Tone } from "@/types/tone";
 
 export interface MachineStateText {
   tone: Tone;

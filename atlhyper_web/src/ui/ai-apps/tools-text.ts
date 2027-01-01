@@ -3,8 +3,8 @@
  */
 import type { GenAIToolItem, GenAITools } from "@/api/genai";
 import type { aiAppsZh } from "@/i18n/locales/ui-aiapps-zh";
-import { compactNumber, msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { compactNumber, msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 
 type AIAppsText = typeof aiAppsZh;
 

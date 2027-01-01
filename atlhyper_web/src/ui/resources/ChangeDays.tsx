@@ -7,7 +7,7 @@
 import { useState } from "react";
 import type { ChangeDay } from "@/api/changes";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Icon } from "@/ui/primitives/icons";
 import { ChangeRow } from "./ChangeRow";
 import { dayLabel } from "./day-label";

@@ -6,7 +6,7 @@
  */
 
 import type { components } from "@/types/api.gen";
-import { safeReturnPath } from "@/ui/paths";
+import { safeReturnPath } from "@/lib/paths";
 
 export type ExternalLoginFailure = components["schemas"]["ExternalLoginFailureReason"];
 

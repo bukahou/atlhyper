@@ -5,7 +5,7 @@
  * 每条带在起点之后改成红色；各环起点按时间连成虚线，起点旁写比源头晚多久。悬停显示那一刻各环的值与 K8s 事件。
  */
 import { useId, useState, type ReactNode } from "react";
-import { clockText, seriesCrossesDays } from "@/ui/format/time";
+import { clockText, seriesCrossesDays } from "@/lib/format/time";
 import { chainGeometry } from "./chain";
 import { useMeasuredWidth } from "./useMeasuredWidth";
 import { pickable } from "@/ui/primitives/pickable";

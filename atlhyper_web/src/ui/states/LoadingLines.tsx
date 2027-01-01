@@ -6,8 +6,8 @@
  */
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { windowText } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { windowText } from "@/lib/format/time";
 import { uiRangeWindow, type UiRange } from "@/ui/hooks/useUiRange";
 import { Skeleton } from "@/ui/primitives/basic";
 

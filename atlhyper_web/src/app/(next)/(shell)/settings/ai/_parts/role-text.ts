@@ -5,8 +5,8 @@ import type { AIAutonomy } from "@/api/ai-autonomy";
 import type { RoleBudget } from "@/api/ai-provider";
 import { roleAutoTrigger } from "@/lib/ai-budget-form";
 import type { UiTranslations } from "@/types/i18n-ui";
-import { fill } from "@/ui/format/template";
-import { spanText } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { spanText } from "@/lib/format/time";
 
 type AiTexts = UiTranslations["ai"];
 

@@ -10,14 +10,14 @@ import type { ErrorGroupDetail } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
 import { atLine, headlineView, locationOf, momentsView, notLocatedView, shortFunction } from "@/ui/errors/detail";
 import { ErrorLines } from "@/ui/errors/ErrorLines";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useLockText } from "@/ui/hooks/useLockText";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useNow } from "@/ui/hooks/useNow";
 import { AccessPending } from "@/ui/states/Connection";
 import { useSessionReady } from "@/hooks/useSessionReady";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 

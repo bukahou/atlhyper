@@ -37,7 +37,8 @@ describe("整个集群的错误日志没有自己的名字：到处写成话", (
 const ROOT = path.resolve(__dirname, "../..");
 const filesUnder = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(path.join(dir, n)).isDirectory() ? filesUnder(path.join(dir, n)) : [path.join(dir, n)]));
 it("app/ 与 ui/ 里没有把主体名直接写进页面的", () => {
-  const raw = ["app", "ui"].flatMap((d) => filesUnder(path.join(ROOT, d))).filter((f) => f.endsWith(".tsx") && !f.includes(".test."))
-    .filter((f) => readFileSync(f, "utf8").split("\n").some((line) => /\.subjectName\b/.test(line)));
+  const files = ["app", "ui"].flatMap((d) => filesUnder(path.join(ROOT, d))).filter((f) => f.endsWith(".tsx") && !f.includes(".test."));
+  expect(files.length).toBeGreaterThan(300); // 目录走错时什么都查不到，也就什么都不报
+  const raw = files.filter((f) => readFileSync(f, "utf8").split("\n").some((line) => /\.subjectName\b/.test(line)));
   expect(raw.map((f) => path.relative(ROOT, f))).toEqual([]);
 });

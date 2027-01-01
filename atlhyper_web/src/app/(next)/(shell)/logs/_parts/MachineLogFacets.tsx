@@ -4,7 +4,7 @@
 import type { CSSProperties } from "react";
 import type { MachineLogEntry, MachineLogPage } from "@/api/machines";
 import { useI18n } from "@/i18n/context";
-import { longestNumber } from "@/ui/format/number";
+import { longestNumber } from "@/lib/format/number";
 import { Facet } from "@/ui/logs/Facet";
 import { logLevelTone } from "@/ui/logs/log-level";
 import { Skeleton } from "@/ui/primitives/basic";

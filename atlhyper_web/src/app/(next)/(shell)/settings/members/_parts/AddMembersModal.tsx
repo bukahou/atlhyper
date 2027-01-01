@@ -10,7 +10,7 @@ import { memberWriteFailure, pastedEmails } from "@/lib/member-input";
 import { addMembersMutation, type AddedMember } from "@/queries/admin";
 import { accountRulesQuery, authProvidersQuery } from "@/queries/session";
 import type { Reauth } from "@/ui/account/useReauth";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Modal } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";

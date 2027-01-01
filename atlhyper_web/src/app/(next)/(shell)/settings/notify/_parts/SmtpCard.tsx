@@ -7,8 +7,8 @@
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import type { AccountMail, NotifySMTP } from "@/types/notify";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, CardBody, Kv, Note } from "@/ui/primitives/layout";

@@ -6,11 +6,11 @@
 import type { ErrorGroupDetail } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
 import { podTail, samplesLead } from "@/ui/errors/detail";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { rowTime, seriesCrossesDays } from "@/ui/format/time";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { rowTime, seriesCrossesDays } from "@/lib/format/time";
 import { logLevelTone } from "@/ui/logs/log-level";
-import { paths, type PathRange } from "@/ui/paths";
+import { paths, type PathRange } from "@/lib/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { NeedText } from "@/ui/states/Locked";

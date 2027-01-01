@@ -5,11 +5,12 @@
  */
 import type { NodeDetail } from "@/types/node-metrics";
 import { useI18n } from "@/i18n/context";
-import { formatBytes } from "@/lib/format";
-import { fill } from "@/ui/format/template";
-import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
+import { formatBytes } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import type { Tone } from "@/types/tone";
+import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { PageHeader } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { NodeScheduleAction } from "@/ui/resources/ops/NodeOps";
 import { AskButton } from "@/ui/ask/AskButton";
 

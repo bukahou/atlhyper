@@ -10,7 +10,7 @@ import { conversations } from "./data/session";
 import { TRACE_ID } from "./data/telemetry";
 import type { RouteKey } from "./support/routes";
 import { expect, test } from "./support/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const conversation = String(conversations[0].id);
 

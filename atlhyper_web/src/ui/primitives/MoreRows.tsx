@@ -5,7 +5,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export function useFirstRows<T>(rows: T[], limit: number): { shown: T[]; more: ReactNode } {
   const { t } = useI18n();

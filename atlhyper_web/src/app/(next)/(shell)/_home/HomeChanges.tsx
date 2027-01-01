@@ -4,10 +4,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { changesQuery } from "@/queries/changes";
-import { fill } from "@/ui/format/template";
-import { windowText } from "@/ui/format/window";
+import { fill } from "@/lib/format/template";
+import { windowText } from "@/lib/format/window";
 import { useNow } from "@/ui/hooks/useNow";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { ChangeRow } from "@/ui/resources/ChangeRow";

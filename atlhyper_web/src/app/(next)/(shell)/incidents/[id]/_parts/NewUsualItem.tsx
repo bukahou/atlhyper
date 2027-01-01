@@ -13,9 +13,9 @@ import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { aloneOf, levelText, newUsualText, worseText } from "@/lib/incident/worse-than-usual";
 import { incidentNewUsualMutation } from "@/queries/aiops";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
-import { durationLabel } from "@/ui/incidents/format";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
+import { durationLabel } from "@/lib/incident/format";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 

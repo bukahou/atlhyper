@@ -2,7 +2,7 @@
  * 节点与机器页的「谁在用」：排行、指着图上哪一刻看那一刻、停在那里；没有权限、说不出时各写什么。
  */
 import type { Page } from "@playwright/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { machinePrograms } from "./data/machines";
 import { ago, HOUR } from "./data/time";
 import type { Schemas } from "./support/routes";

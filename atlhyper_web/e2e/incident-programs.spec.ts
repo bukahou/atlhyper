@@ -3,7 +3,7 @@
  * 没有权限的不发请求、不留空；与用量无关的事件没有这一句
  */
 import type { Page } from "@playwright/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ACTIVE_INCIDENT } from "./data/incidents";
 import { incidentKinds } from "./data/incident-kinds";
 import type { FakeBackend } from "./support/backend";

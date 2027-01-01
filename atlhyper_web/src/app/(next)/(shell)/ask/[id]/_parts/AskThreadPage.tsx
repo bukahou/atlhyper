@@ -27,8 +27,8 @@ import { takePendingQuestion } from "@/ui/ask/pending";
 import { liveTurn, turnsOf, type ThreadTurn } from "@/ui/ask/thread";
 import { WithheldNote } from "@/ui/ask/WithheldNote";
 import { EgressNote } from "@/ui/ask/EgressNote";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
@@ -37,7 +37,7 @@ import { AccessPending } from "@/ui/states/Connection";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { Locked, LockedAction } from "@/ui/states/Locked";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: boolean }) {
   const { t } = useI18n();

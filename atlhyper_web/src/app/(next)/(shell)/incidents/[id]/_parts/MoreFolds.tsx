@@ -7,7 +7,7 @@ import type { IncidentChain, IncidentDetail, IncidentInvestigation } from "@/api
 import { useI18n } from "@/i18n/context";
 import { observationText, recurRuleText } from "@/lib/incident/round";
 import { verdictMetaParts } from "@/lib/incident/view-format";
-import { isPlanned } from "@/ui/incidents/format";
+import { isPlanned } from "@/lib/incident/format";
 import { EffectsFold } from "./EffectsFold";
 import { TimelineFold } from "./TimelineFold";
 import { IncidentEvidenceCard } from "./IncidentEvidenceCard";

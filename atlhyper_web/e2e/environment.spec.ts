@@ -1,6 +1,6 @@
 /** 环境体检：缺什么、为什么、怎么开；总览那一条；几页空着时直接说原因；设置里每个集群一行 */
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { FRESH_K3S, TRAEFIK } from "./data/environment";
 import { servicesData } from "./data/services";
 import { CLUSTER, sessionData } from "./data/session";

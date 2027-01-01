@@ -15,7 +15,7 @@ import { useI18n } from "@/i18n/context";
 import { ingressListQuery, namespaceListQuery } from "@/queries/cluster-lists";
 import { networkPolicyListQuery, serviceAccountListQuery } from "@/queries/cluster-policy";
 import { pvcListQuery, pvListQuery } from "@/queries/cluster-storage";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { CollectedCount } from "@/ui/states/Collection";
 import { KindTable, toneOf, type KindFilter } from "../KindTable";

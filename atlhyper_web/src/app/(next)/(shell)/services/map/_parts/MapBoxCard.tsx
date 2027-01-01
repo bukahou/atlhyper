@@ -6,7 +6,7 @@
  */
 import type { ServiceMapView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { useMeasuredWidth } from "@/ui/charts/useMeasuredWidth";
 import { EnvTag } from "@/ui/identity/ServiceName";
 import { Dot, Tag } from "@/ui/primitives/basic";

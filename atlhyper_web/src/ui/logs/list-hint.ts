@@ -1,9 +1,9 @@
 /**
  * 日志列表上的两处写法（纯函数）：右上角那一句、展开一行后的时间。
  */
-import { grouped } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { rowTime } from "@/ui/format/time";
+import { grouped } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { rowTime } from "@/lib/format/time";
 
 export interface ListHintTexts {
   hint: string;

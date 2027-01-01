@@ -7,7 +7,7 @@
  */
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
-import { longestNumber } from "@/ui/format/number";
+import { longestNumber } from "@/lib/format/number";
 import { Facet } from "@/ui/logs/Facet";
 import { Skeleton } from "@/ui/primitives/basic";
 import { ServiceName } from "@/ui/identity/ServiceName";

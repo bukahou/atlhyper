@@ -4,7 +4,7 @@ import { calmBrief } from "./data/insights";
 import { CLUSTER, conversations } from "./data/session";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const QUESTION = "Why did checkout get slow in the last 24 hours, and is it the release at 11:08 or the orders database that should be fixed first?";
 

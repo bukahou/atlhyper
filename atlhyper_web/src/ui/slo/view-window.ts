@@ -5,10 +5,10 @@
 import type { SLOErrorBucket } from "@/api/slo";
 import type { sloZh } from "@/i18n/locales/ui-slo-zh";
 import type { DomainSLOListResponseV2, DomainSLOV2 } from "@/types/slo";
-import { grouped, msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
-import { delayLabel } from "@/ui/incidents/format";
+import { grouped, msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
+import { delayLabel } from "@/lib/incident/format";
 import { availabilityText } from "@/ui/slo/budget";
 
 type SloText = typeof sloZh;

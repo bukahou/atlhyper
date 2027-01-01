@@ -1,6 +1,6 @@
 /** 「画好了」自己等得对：机器很忙、一帧要画很久时，改了视口宽度也等到图按新宽度画完再量；滑进来的那一下做完再量 */
 import type { Page } from "@playwright/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { HOST } from "./data/slo";
 import { expect, test } from "./support/test";
 

@@ -10,14 +10,15 @@ import { useQuery } from "@tanstack/react-query";
 import type { NodePodRow, NodePodSort } from "@/api/pod";
 import { useI18n } from "@/i18n/context";
 import { nodePodsQuery } from "@/queries/infra";
-import { capitalized, fill } from "@/ui/format/template";
-import { Btn, Dot, MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
+import { capitalized, fill } from "@/lib/format/template";
+import type { Tone } from "@/types/tone";
+import { Btn, Dot, MeterValue, Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { SortHeader } from "@/ui/primitives/SortHeader";
 import { Table, type Row } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { CollectedBody, collectionEmpty, useCollectionView } from "@/ui/states/Collection";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const LEVEL_TONE: Record<string, Tone> = { error: "crit", warning: "warn", success: "ok" };
 const SORT_COL: Record<NodePodSort, "cpu" | "cpuPct" | "memory" | "memoryPct"> = { cpu: "cpu", cpu_pct: "cpuPct", memory: "memory", memory_pct: "memoryPct" };

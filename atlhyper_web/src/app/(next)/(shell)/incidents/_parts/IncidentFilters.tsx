@@ -4,7 +4,7 @@
 import type { IncidentCounts } from "@/api/incident-list";
 import { useI18n } from "@/i18n/context";
 import type { IncidentFilter } from "@/queries/aiops";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 /** 「计划内」与几种筛选并排选，另走一个查询 */
 export const PLANNED = "planned";

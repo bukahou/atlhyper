@@ -8,8 +8,8 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { TraceFlow, TraceStep } from "@/types/model/apm";
 import { useI18n } from "@/i18n/context";
-import { msText } from "@/ui/format/number";
-import { fill } from "@/ui/format/template";
+import { msText } from "@/lib/format/number";
+import { fill } from "@/lib/format/template";
 import type { ShownIdentity } from "@/ui/identity/directory";
 import { OtherTile, ServiceTile } from "@/ui/identity/Tile";
 import { useIdentityTitle } from "@/ui/identity/ServiceName";

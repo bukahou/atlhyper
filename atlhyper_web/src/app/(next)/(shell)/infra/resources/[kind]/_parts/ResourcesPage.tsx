@@ -26,12 +26,12 @@ import { GatewayList, HPAList, HTTPRouteList } from "@/ui/resources/lists/scalin
 import { useSelectedInView } from "@/ui/hooks/useSelectedInView";
 import { useRangeInUse } from "@/ui/shell/range-use";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import type { ListCollection } from "@/api/list-collection";
 import { useCollectionView } from "@/ui/states/Collection";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { NotFoundView } from "@/ui/states/NotFoundView";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { notFetched } from "@/lib/view-error";
 import { placeholderParams } from "@/lib/placeholder-params";
 

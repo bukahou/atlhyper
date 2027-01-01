@@ -1,6 +1,6 @@
 /** 多行的输入框写几行就有几行高：只有一行高时，写到第二行就看不到前面写了什么 */
 import { ACTIVE_INCIDENT } from "./data/incidents";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { expect, test } from "./support/test";
 
 test("重新调查的补充说明、加成员：按几行画就看得到几行", async ({ page, app, t }) => {

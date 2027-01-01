@@ -1,7 +1,7 @@
 /**
  * 同名的服务（列表的行、依赖图的方块）靠什么分开：标不标、标哪一样由后端给（distinguishBy），这里只按码取值与说法。
  */
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { namespaceText } from "./outside";
 
 export interface DistinguishInput {

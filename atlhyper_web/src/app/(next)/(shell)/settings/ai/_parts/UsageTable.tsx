@@ -2,14 +2,14 @@
 
 import type { RoleBudget } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
-import { compactNumber, grouped } from "@/ui/format/number";
+import { compactNumber, grouped } from "@/lib/format/number";
 import { Btn, MeterValue, UiLink } from "@/ui/primitives/basic";
 import { Hint } from "@/ui/primitives/Hint";
 import { LongText } from "@/ui/primitives/LongText";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { roleName, roleWhen } from "./role-text";
 
 /** 用量 / 上限的量条；上限 0 = 不限，不画比例。配色由后端给（提醒门槛只在后端） */

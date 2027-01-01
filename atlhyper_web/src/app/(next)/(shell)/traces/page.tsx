@@ -16,7 +16,7 @@ import { useEnvGroup } from "@/ui/hooks/useEnvGroup";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { usePageRange } from "@/ui/hooks/usePageRange";
 import { uiRangeParams } from "@/ui/hooks/useUiRange";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { Card } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";

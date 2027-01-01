@@ -1,7 +1,7 @@
 /** 写了补充说明点「重新调查」，后台正好在查：这次的说明没有带上，要说出来，写的字留着，查完能接着用 */
 import { ACTIVE_INCIDENT, investigation } from "./data/incidents";
 import { incidentKinds } from "./data/incident-kinds";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { expect, test } from "./support/test";
 
 const INVESTIGATION = "GET /api/v2/aiops/incidents/{id}/investigation";

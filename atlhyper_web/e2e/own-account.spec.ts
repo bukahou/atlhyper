@@ -1,8 +1,8 @@
 /**
  * 我的账号：名字、邮箱、等级，改名字；没有邮箱的老账号补一个（先确认是本人，再凭验证码），以前填的邮箱确认一次。改密码在 change-password.spec.ts。
  */
-import { fill } from "@/ui/format/template";
-import { paths } from "@/ui/paths";
+import { fill } from "@/lib/format/template";
+import { paths } from "@/lib/paths";
 import { accountRules, codeMailed, me } from "./data/session";
 import { expectFits } from "./support/fits";
 import { addProbe } from "./support/page-checks";

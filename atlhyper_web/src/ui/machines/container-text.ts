@@ -1,9 +1,9 @@
 /** 外面的机器上的 Docker 容器写成几句；停没停、算不算出了事都由后端判，这里只填字 */
 import type { Machine, MachineContainer } from "@/api/machines";
 import type { Translations } from "@/types/i18n";
-import { fill, fillCount } from "@/ui/format/template";
-import { durationLabel } from "@/ui/incidents/format";
-import type { Tone } from "@/ui/primitives/basic";
+import { fill, fillCount } from "@/lib/format/template";
+import { durationLabel } from "@/lib/incident/format";
+import type { Tone } from "@/types/tone";
 
 export function containerState(x: MachineContainer, now: Date, t: Translations): { tone: Tone; text: string } {
   const s = t.ui.machines.containers.state;

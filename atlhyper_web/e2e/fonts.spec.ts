@@ -2,7 +2,7 @@
  * 字体的先后。笼统的名字（monospace、sans-serif……）后面写什么都轮不到：它自己就有中文，而中文 Windows 上 monospace 是点阵的宋体。
  * 所以中文、日文的字体要写在第一个笼统的名字前面。
  */
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { expect, test } from "./support/test";
 
 const GENERIC = ["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded"];

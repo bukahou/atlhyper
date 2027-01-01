@@ -3,7 +3,7 @@
  */
 import type { ActionPlan } from "@/api/plans";
 import type { PlanNeedGap } from "@/types/incident-view";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 
 export interface PlanGapsCopy {
   /** 每一种缺项的说法（规格生成的枚举，少键编译不过） */

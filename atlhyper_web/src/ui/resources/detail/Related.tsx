@@ -8,7 +8,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { ListCollection } from "@/api/list-collection";
 import { useI18n } from "@/i18n/context";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime } from "@/lib/format/time";
 import { CollectedBody, collectionEmpty } from "@/ui/states/Collection";
 import { relatedView } from "@/ui/states/collection";
 

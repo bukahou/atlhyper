@@ -3,7 +3,7 @@ import { CLIENT_ERROR, errorsData, groups, NEW_ERROR, OLD_ERROR, UNLOCATED_ERROR
 import { expectOnFirstScreen } from "./layout/support";
 import { expect, test } from "./support/test";
 import { sentence } from "./support/wording";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 test("新引入：写明是哪次发布带来的、列出出错那一行，以前没有过才说第一次出现", async ({ page, app, t }) => {
   const x = t.ui.errors.detail;

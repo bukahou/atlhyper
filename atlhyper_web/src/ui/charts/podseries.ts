@@ -3,7 +3,7 @@
  * 工作负载（多个 Pod）：线与右上角是最高的 Pod，标题下写最后一格的平均；单个 Pod：线与右上角是它自己的值，标题下写占上限多少。
  */
 import type { PodSeriesView } from "@/api/pod-series";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import type { TimePoint } from "./timechart";
 
 export type PodSeriesScope = "workload" | "pod";

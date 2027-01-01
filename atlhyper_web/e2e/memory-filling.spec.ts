@@ -2,7 +2,7 @@
 import { ACTIVE_INCIDENT, incidentDetail } from "./data/incidents";
 import { ago, HOUR, MINUTE } from "./data/time";
 import { expect, test } from "./support/test";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 const MIB = 1024 * 1024;
 const detail = "GET /api/v2/aiops/incidents/{id}";

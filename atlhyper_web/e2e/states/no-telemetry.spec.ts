@@ -4,7 +4,7 @@
  * 装了而现在没有数据的（absent）是另一回事，不说成没有装。
  */
 import type { components } from "@/types/api.gen";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { sessionData } from "../data/session";
 import { TRACE_ID } from "../data/telemetry";
 import { NEW_ERROR } from "../data/errors";

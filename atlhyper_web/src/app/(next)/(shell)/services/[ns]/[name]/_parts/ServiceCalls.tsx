@@ -11,11 +11,11 @@ import { OtherTile } from "@/ui/identity/Tile";
 import { MiddlewareLinks } from "@/ui/middleware/MiddlewareLinks";
 import type { ServiceCall, ServiceCallsUnresolved } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { rpsText } from "@/ui/format/number";
+import { rpsText } from "@/lib/format/number";
 import { Meter, UiLink } from "@/ui/primitives/basic";
 import { useFirstRows } from "@/ui/primitives/MoreRows";
 import { Card } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { callFacts, unresolvedText } from "./call-facts";
 
 /** 两个方向各先列几个 */

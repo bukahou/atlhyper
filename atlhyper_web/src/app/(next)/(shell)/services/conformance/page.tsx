@@ -11,8 +11,8 @@ import type { ConformanceListView, ConformanceRow } from "@/api/conformance";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { conformanceListQuery } from "@/queries/conformance";
-import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { fill } from "@/lib/format/template";
+import { shortDateTime } from "@/lib/format/time";
 import { ServiceName } from "@/ui/identity/ServiceName";
 import { Btn, Chip } from "@/ui/primitives/basic";
 import { FoldCard } from "@/ui/primitives/FoldCard";
@@ -21,7 +21,7 @@ import { Card, Empty } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 import { ServicesViewSwitch } from "@/ui/services/ServicesViewSwitch";
 
 export default function ServiceConformancePage() {

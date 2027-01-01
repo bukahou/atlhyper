@@ -6,7 +6,7 @@
  */
 import type { ActionPlan } from "@/api/plans";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { argoLead } from "./argo-text";
 
 type Argo = NonNullable<ActionPlan["argo"]>;

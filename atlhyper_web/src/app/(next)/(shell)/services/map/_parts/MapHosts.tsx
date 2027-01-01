@@ -5,9 +5,9 @@
  */
 import type { ServiceMapView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
+import { fill } from "@/lib/format/template";
 import { Tag, UiLink } from "@/ui/primitives/basic";
-import { paths } from "@/ui/paths";
+import { paths } from "@/lib/paths";
 
 export function MapHosts({ graph, picked, onPick }: { graph: ServiceMapView; picked: string; onPick: (node: string) => void }) {
   const { t } = useI18n();
