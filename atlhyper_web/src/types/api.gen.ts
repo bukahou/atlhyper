@@ -4756,7 +4756,7 @@ export interface components {
             };
         };
         /**
-         * @description AI 调用与调查没做成的原因（atlhyper_master_v2/ai.ErrorCodes，页面按码取说法）。ai_no_report = 模型没调交报告的工具；ai_report_rejected = 交了但每次都被退回；ai_output_truncated = 某一轮输出到了上限被截断；ai_input_budget = 材料放不进模型的上下文窗口；ai_refused 含被安全审核拦下
+         * @description AI 调用与调查没做成的原因（atlhyper_master/investigate/ai.ErrorCodes，页面按码取说法）。ai_no_report = 模型没调交报告的工具；ai_report_rejected = 交了但每次都被退回；ai_output_truncated = 某一轮输出到了上限被截断；ai_input_budget = 材料放不进模型的上下文窗口；ai_refused 含被安全审核拦下
          * @enum {string}
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
@@ -12475,7 +12475,7 @@ export interface components {
             name: string;
         };
         /**
-         * @description 一种工具用法读的是哪类数据（与 ai/toolkit 的稳定键一致，测试核对）；形状类数据为空串
+         * @description 一种工具用法读的是哪类数据（与 investigate/ai/toolkit 的稳定键一致，测试核对）；形状类数据为空串
          * @enum {string}
          */
         AIDataLabel: "" | "container_logs" | "configmap_data" | "logs" | "traces" | "workload_object" | "code" | "credential_file" | "programs";

@@ -1,5 +1,5 @@
 随机情形的一小批。门槛在 detection_random_limits_test.go；改了检测之后变了，对着看是变好还是变坏。
-重写：go test ./atlhyper_master_v2 -run TestRandomScenarios -update-detection
+重写：go test ./atlhyper_master -run TestRandomScenarios -update-detection
 
 12 个种子，8 个没有不该有的表现；安排了 16 件故障，其中明显的 15 处；开了 57 起，发了 41 条通知
 几样运维动作赶在一起：1 个种子，1 个没有不该有的表现；0 件故障，开了 3 起，2 条通知。没有故障的 1 个，其中 0 个安安静静，另外的开了 1 起中以上、发了 2 条
