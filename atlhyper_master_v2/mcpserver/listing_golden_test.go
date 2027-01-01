@@ -8,7 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"AtlHyper/atlhyper_master_v2/goldenfile"
+	"AtlHyper/atlhyper_master/shared/goldenfile"
 )
 
 var updateListing = flag.Bool("update-listing", false, "按现在的代码重写 testdata/listing.golden")

@@ -12,9 +12,9 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"

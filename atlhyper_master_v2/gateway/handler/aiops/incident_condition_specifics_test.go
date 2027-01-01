@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 自定告警条件的名字与阈值：没有通知设置权限的人（访客、1 级）在事件列表与详情里都拿不到；2 级拿得到

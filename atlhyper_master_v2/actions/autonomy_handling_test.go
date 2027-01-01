@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 方案服务读到的处理方式与 model.HandlingAt 一致（给模型的交报告说明按 HandlingAt 写）

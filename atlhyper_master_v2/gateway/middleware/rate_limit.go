@@ -7,7 +7,7 @@ import (
 
 	"github.com/go-chi/httprate"
 
-	"AtlHyper/atlhyper_master_v2/gateway/clientip"
+	"AtlHyper/atlhyper_master/shared/clientip"
 )
 
 // RateLimitByClientIP 按客户端地址限流（每分钟 perMinute 次，超出返回 429）。

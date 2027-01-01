@@ -3,8 +3,8 @@ package chain
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 )
 
 // 调查结论按实体键对：根因 > 排除 > 证实 > 不确定；对不上不给（退回规则）

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 变慢按 P99 判：P95 涨了写 P95 从多少到多少，P95 没涨写 P99，发布前没有请求时写 P99 与平时最多多少

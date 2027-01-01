@@ -30,6 +30,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/config"
@@ -39,7 +40,6 @@ import (
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"
 	"AtlHyper/atlhyper_master_v2/github"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/atlhyper_master_v2/webui"
 	"AtlHyper/common/buildinfo"

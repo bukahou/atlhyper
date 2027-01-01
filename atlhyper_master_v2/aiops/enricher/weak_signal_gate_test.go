@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 开立时只有一个弱信号：开立这次不调模型，时间线记一条 weak_signal（再来一次开立也只记一条）；之后的升级照常查

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // ProbeCriteria 一个域名打开哪个地址、怎样算没打开（调查的上下文写检测目标用）：配置过的取库里的，否则默认值；

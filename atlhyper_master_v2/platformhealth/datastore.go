@@ -1,8 +1,8 @@
 package platformhealth
 
 import (
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // storeNames K8s 自己的数据存在哪、怎么叫。判法一样（API server 的健康检查里那一项就叫 etcd，后面是什么都答），

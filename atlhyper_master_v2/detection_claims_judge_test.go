@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 20001 号起另外判的：几处合成一件合得对不对、源头说得对不对、看不见的时候说没说。真相是剧本里排的：哪几处是同一件事弄坏的

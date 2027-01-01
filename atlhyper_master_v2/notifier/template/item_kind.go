@@ -1,8 +1,8 @@
 package template
 
 import (
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // itemKindText 这一条的变化怎么说：人认作了新的平时的也是「结束」，但不是恢复；合成一件的又牵连进来几个，不是变重

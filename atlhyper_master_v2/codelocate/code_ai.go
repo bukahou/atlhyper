@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
+	"AtlHyper/atlhyper_master/shared/scrub"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate/redact"
 	"AtlHyper/common/truncate"

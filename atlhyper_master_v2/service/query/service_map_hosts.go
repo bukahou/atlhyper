@@ -5,7 +5,7 @@ package query
 import (
 	"sort"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // mapHosts 按节点归组：每个节点上的服务方块（按名字），有异常（warn / crit）的服务多的节点在前，再按节点名

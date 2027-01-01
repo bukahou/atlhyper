@@ -11,10 +11,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/truncate"
 )
 

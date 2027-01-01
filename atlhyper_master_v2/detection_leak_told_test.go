@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 内存快到上限，走完整条路（真的库与各服务）：第一次说一条，之后一天一次；怎么结束的写明白；关掉就不说

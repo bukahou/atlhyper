@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 「以前出过类似的」写一般持续多久（中位数）与最长：一起很长的不把一般值拉高；只有 1 起不写中位数；2 起取两者之间

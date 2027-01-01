@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 var renderNow = time.Date(2026, 11, 15, 12, 5, 0, 0, time.UTC)

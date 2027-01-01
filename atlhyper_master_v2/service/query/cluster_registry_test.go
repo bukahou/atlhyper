@@ -11,8 +11,8 @@ import (
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/agentproto"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // fakeClusterRegistry 注册表的假实现：只支持读（查询层不写注册表）

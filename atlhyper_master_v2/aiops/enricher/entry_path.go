@@ -3,9 +3,9 @@ package enricher
 import (
 	"slices"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/entrypath"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // SetEntryPaths 接上入口路径：入口事件的调查与复盘上下文写出从外面到入口经过的组件

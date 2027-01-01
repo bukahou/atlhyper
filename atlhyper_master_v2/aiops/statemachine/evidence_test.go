@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // withFresh 主体风险带上「只按新证据算」的那一份

@@ -12,8 +12,8 @@ import (
 	"github.com/go-chi/httprate"
 
 	"AtlHyper/atlhyper_agent/machineconfig"
-	"AtlHyper/atlhyper_master_v2/agentsdk/clustertoken"
-	"AtlHyper/atlhyper_master_v2/gateway/clientip"
+	"AtlHyper/atlhyper_master/shared/clientip"
+	"AtlHyper/atlhyper_master/shared/clustertoken"
 	"AtlHyper/atlhyper_master_v2/machines"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/agentproto"

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 开立即升级（告警条件、自带检测同一步发出开立与升级，时刻相同）：同一起只排一次自动调查，按开立排；

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // autonomyWords 档位给模型的叫法

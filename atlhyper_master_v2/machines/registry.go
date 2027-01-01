@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/auth/opaquetoken"
+	"AtlHyper/atlhyper_master/shared/opaquetoken"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/machine"

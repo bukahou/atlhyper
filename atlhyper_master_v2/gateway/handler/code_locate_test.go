@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/codeframe"
+	"AtlHyper/atlhyper_master/shared/codeframe"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // fakeLocate 记下收到的条件；private 决定读到的是不是私有仓库

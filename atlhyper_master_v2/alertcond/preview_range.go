@@ -3,7 +3,7 @@ package alertcond
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // previewVolumeStep 存储卷回放每格多长（用量变得慢；7 天 336 格，命名空间里所有 PVC 时最多 20 个）

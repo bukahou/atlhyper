@@ -1,6 +1,6 @@
 package tools
 
-import "AtlHyper/atlhyper_master_v2/model"
+import "AtlHyper/atlhyper_master/shared/model"
 
 // usageThrottling 一个 Pod 或工作负载被限流的情况。Collected 为 false 时没有数，Note 说为什么
 type usageThrottling struct {

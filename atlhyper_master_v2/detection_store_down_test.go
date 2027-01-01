@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // Station 重启之后存储没起来：K8s 的状态在来，链路、日志、指标、SLO 一份都没有，也没有上一份可沿用

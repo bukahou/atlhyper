@@ -6,7 +6,7 @@
 // 每一项都带依据（Basis*）。纯函数，不读库、不调外部。
 package source
 
-import "AtlHyper/atlhyper_master_v2/model"
+import "AtlHyper/atlhyper_master/shared/model"
 
 // 依据：这一项靠什么认出来的
 const (

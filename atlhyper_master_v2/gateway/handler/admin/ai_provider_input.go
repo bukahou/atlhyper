@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // baseURLProblem 接口地址哪里不合格；空串（用默认地址）与合格的返回空串

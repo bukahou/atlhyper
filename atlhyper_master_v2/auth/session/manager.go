@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"AtlHyper/atlhyper_master_v2/auth/opaquetoken"
+	"AtlHyper/atlhyper_master/shared/opaquetoken"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 

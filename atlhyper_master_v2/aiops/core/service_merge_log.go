@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // serviceMergeLog 各集群上一次记下的服务实体合并；变化时记一条日志（哪些 K8s Service 并到了哪个链路服务上），平时不重复记

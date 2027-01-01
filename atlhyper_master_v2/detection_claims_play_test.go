@@ -7,10 +7,10 @@ import (
 	"math/rand/v2"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/service/query"

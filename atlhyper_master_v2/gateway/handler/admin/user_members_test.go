@@ -8,11 +8,11 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 唯一进得来的管理员：不能删除、停用、降级；另外还有进得来的时可以

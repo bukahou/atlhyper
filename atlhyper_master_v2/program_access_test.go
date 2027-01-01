@@ -10,11 +10,11 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 const programHost = "client.example.test"

@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/shared/model"
 	aiPkg "AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // fakeConvAI 只实现会话读删；记录调用方传入的用户，模拟「会话属于用户 1」

@@ -3,9 +3,9 @@ package incident
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // AdviceStatusOf 一份调查结论（writtenAt 写的）里的建议现在还适不适用，与从什么时候起不适用：

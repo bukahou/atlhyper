@@ -4,21 +4,21 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/ai/writinglang"
-	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/nodeagents"
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/notifier/source"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/atlhyper_master_v2/whileblind"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // newNodeAgents 各台节点上的 Agent 断没断：每份快照判一次，通知模块读

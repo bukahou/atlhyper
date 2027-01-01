@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 10001 号起的情形另外判的：维护时段、内存漏、认作新的平时、数据断断续续、两个集群。通知的字在 detection_more_texts_test.go

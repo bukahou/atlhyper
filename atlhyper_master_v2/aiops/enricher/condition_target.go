@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // ConditionTargetDescriber 告警条件盯的对象（alertcond.Service 满足）

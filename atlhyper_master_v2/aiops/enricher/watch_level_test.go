@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // watchLevelEnricher 真的档位服务（与线上同一份：0 档把深度分析的触发方式写成手动）+ 真的 AI 服务（模型换成 routeFakeProvider）。

@@ -8,7 +8,7 @@ import (
 	"errors"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // Request 一次求结论

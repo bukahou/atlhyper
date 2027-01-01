@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 func gz(t *testing.T, b []byte) []byte {

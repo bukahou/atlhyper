@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 查事件的两个工具带上同一时刻一起出问题的组：组编号（= 代表）、是不是代表、组里几起；不在组里不带

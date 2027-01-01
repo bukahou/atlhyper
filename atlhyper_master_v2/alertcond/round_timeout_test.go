@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // stuckProbes 读探测状态一直等到这一轮的时限用完（用取消代替真等）

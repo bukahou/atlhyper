@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/modeltime"
-	"AtlHyper/atlhyper_master_v2/ai/untrusted"
+	"AtlHyper/atlhyper_master/shared/modeltime"
+	"AtlHyper/atlhyper_master/shared/untrusted"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/truncate"
 )

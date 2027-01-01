@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 模型密钥：一把密钥（连同厂商与接口地址）下面可以接任意多个模型。密钥只写不读，给出去的只有掩码。

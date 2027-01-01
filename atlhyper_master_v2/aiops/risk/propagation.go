@@ -9,7 +9,7 @@ import (
 	"slices"
 	"sort"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // Propagate 沿依赖图传播风险

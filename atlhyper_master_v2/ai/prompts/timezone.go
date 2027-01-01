@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/modeltime"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/modeltime"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // AskerTimeZone 附在这一次用户消息后面的一行：提问时的现在时刻（按提问人设备的时区、带偏移）与时区

@@ -5,7 +5,7 @@ package database
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // NotifyPolicy 全局通知策略（单行）

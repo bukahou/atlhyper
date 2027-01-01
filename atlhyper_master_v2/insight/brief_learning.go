@@ -3,7 +3,7 @@ package insight
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // learningFor 开始看一个集群之后多久以内算「刚开始看」：和平时比要先学满 aiops.ColdStartMinCount 次采样，快照十几到几十秒一份，约半小时到一小时

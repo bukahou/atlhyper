@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // extra_reads.go 判一次发布时，要用才看的几样

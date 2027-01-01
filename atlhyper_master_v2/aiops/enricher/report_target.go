@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"strings"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // TargetChecker 改动的对象与容器在不在集群里（actions.Planner 满足）

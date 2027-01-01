@@ -6,7 +6,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // restoreRetryWaits 启动时读没关闭的事件失败后，隔多久再读（逐次加长）；全部用完仍失败则启动失败

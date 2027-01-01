@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 人的动作：把服务缩到 0 再开回来、退回上一版、认作新的平时之后又变

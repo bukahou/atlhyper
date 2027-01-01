@@ -13,9 +13,9 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // Kind 哪种信（database.AccountMail*）

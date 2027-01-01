@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
-	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // basisDrafter 起草：按 evidenceAt 的情况、依据 reportID 那份调查写；during 在写的时候让事件变一下

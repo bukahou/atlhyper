@@ -3,7 +3,7 @@ package baseline
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 同一份读数再到（Repeat）：沿用上一次的判定、不学（计数与 EMA 不变）；从没学过的不出结果、也不建状态

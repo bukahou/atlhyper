@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 被连带的对象比上一轮多了（调用方失败、入口、对外的域名探测）：记成这起事件开立之后的新依据；

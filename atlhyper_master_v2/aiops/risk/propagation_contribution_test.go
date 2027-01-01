@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // replicaGraph 一个服务选中 n 个 Pod，只有第一个 Pod 有风险（1）；服务自身分为 self

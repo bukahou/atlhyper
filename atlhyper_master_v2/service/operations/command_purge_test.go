@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
 )
 

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // one_cause.go 一个原因弄坏一片的几种（aiops/onecause 判）：同一分钟一起坏的、共同的入口、共同的数据库或外部地址。

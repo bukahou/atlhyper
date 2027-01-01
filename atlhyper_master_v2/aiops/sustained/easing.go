@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 「在好转」：坏的停了以后，最近 5 分钟的合计还要几分钟才回得来（15 分钟的合计要更久），这几分钟里看上去还差着，其实没有新的坏的进来。

@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/serviceresolve"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/serviceresolve"
 )
 
 // traceLookup 这个集群的 K8s Service 在链路里的名字（serviceresolve.Resolver.TracedService）；没有快照时一律当作没有链路数据

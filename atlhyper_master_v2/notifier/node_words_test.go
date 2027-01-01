@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // 节点连不上了的那一条里带一句它的监控也断了（不另发）；重启过、别的问题不带

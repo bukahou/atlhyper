@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 var webEntry = regexp.MustCompile(`(?m)^\s*"(platform\.[a-z_.]+)": "([^"]*)",$`)

@@ -5,7 +5,7 @@ package alert
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // Source 告警来源（定义在 model：通知设置的校验也认它）

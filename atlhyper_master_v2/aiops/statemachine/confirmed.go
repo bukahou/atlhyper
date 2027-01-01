@@ -5,7 +5,7 @@ package statemachine
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // confirmedFor 正在满足的出口是不是抬升类（通往警告、事件中），而且单凭已经确认过的那一份就满足。

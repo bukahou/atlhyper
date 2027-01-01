@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/codehost"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 const codeSHA = "3333333333333333333333333333333333333333"

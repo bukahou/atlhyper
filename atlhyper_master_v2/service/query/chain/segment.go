@@ -3,8 +3,8 @@ package chain
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // CurrentRound 复发过的事件只看这一轮（最后一段与之前挨得近的几段，见 incident.RoundStart）：时间轴、各环的起点、变更与作业都按这一轮的起点算。

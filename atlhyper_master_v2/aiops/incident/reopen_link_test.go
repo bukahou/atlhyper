@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 恢复后稳定够久另开一起：旧的关闭（已恢复）并在时间线记一条「另开了一起」，新的记下前一起；两边的详情互相指得到

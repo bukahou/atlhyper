@@ -5,7 +5,8 @@ import (
 	"math"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/memoryfill"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
@@ -19,7 +20,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/machines/containers"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
 	"AtlHyper/atlhyper_master_v2/middlewaretroubles"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/nodeagents"
 	"AtlHyper/atlhyper_master_v2/notifier/source"
 	"AtlHyper/model_v3/apm"

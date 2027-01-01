@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // sayWaiting 刚建好的几份里还在等人的，合在一起告诉监听者一次。

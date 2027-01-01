@@ -3,8 +3,8 @@ package alert
 import (
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // MissedListed 断着的时候坏过又好了的，最多写几个

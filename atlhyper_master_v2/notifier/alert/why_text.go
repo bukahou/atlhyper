@@ -1,8 +1,8 @@
 package alert
 
 import (
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // WhyText 这起事件是什么问题，写成放在「原因：」后面的一小句：「容器反复被终止」「服务 shop/web · 链路错误率升高」。

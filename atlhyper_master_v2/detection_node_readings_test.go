@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 一台节点磁盘快满、那台的 Agent 随后没了：事件停在原处，写明这台的读数断了、最后一次什么时候；主控中间重启也一样。

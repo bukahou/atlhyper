@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/detector"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 请求体只有一个布尔值

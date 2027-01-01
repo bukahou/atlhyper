@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // computeTimes 四个时间：发现 = 第一条异常 → 开立；通知 = 开立 → 第一次发出通知；

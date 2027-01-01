@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/codelocate/origin"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 几行话：定位到行、只有候选、定位不到、读不了的仓库不写名字；⛔ 不含代码内容

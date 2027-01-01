@@ -3,7 +3,7 @@ package actions
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 搁置太久：主控停了很久才起来、或还原了一份方案没做完时做的备份，库里还写着观察中 / 改回去中 / 执行中，而期限早就过了。

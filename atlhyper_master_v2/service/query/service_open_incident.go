@@ -1,6 +1,6 @@
 package query
 
-import "AtlHyper/atlhyper_master_v2/model"
+import "AtlHyper/atlhyper_master/shared/model"
 
 // withIncident 记下源头落在这个服务上的那起事件。事件还没好、眼下的风险分却已经不高的，不写成正常：
 // 风险分看的是这一刻，事件要稳住一阵才算好，两处说的不能打架

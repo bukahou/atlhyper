@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"slices"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/truncate"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"

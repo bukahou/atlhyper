@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // CallTarget 一次工具调用看的是什么对象（从参数里取，写成 命名空间/名字）；参数里没有对象时为空串。

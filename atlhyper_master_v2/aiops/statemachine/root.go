@@ -5,7 +5,7 @@ package statemachine
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // followRoot 事件的根因实体（故障链的源头）跟着本轮的领头走，但只在领头「开始出问题更早」时才换：

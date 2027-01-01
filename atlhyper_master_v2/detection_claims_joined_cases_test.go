@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 几处说成一件：该合的合了没有，不相干的有没有混进来，源头说得对不对

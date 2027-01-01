@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/codelocate"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // CodeLocate 出错的地方到代码、片段、提交、修改历史（codelocate.Locator 满足）

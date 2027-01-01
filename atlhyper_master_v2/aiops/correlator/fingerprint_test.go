@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 func graphOf(updatedAt time.Time, nodes []string, edges [][3]string) *aiops.DependencyGraph {

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 const (

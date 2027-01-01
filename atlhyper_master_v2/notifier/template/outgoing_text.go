@@ -4,7 +4,7 @@ package template
 import (
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/ai/untrusted"
+	"AtlHyper/atlhyper_master/shared/untrusted"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 

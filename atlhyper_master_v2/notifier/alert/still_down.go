@@ -3,8 +3,8 @@ package alert
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // minBlind 看不到的那一段不到这么久，不单独写

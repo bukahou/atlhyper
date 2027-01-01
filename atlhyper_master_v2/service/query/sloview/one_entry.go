@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/slo"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/slo"
 	"AtlHyper/model_v3/cluster"
 	slomodel "AtlHyper/model_v3/slo"
 )

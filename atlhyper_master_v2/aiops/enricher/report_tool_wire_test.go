@@ -12,10 +12,10 @@ import (
 	"sync"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	claude "AtlHyper/atlhyper_master_v2/ai/llm/anthropic"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // claudeWireSchema 经 Claude 的适配层把工具定义（strict）发到假的服务端，取回请求里这个工具的 input_schema（与线上发出的字节相同）

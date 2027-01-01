@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // blindUntilOverdue 停旧起新的发布，断着的时候外部探测的结果一直没来：到点了读不到数据，转成正常故障。返回转的那一秒

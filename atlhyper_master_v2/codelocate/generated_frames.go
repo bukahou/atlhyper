@@ -6,10 +6,10 @@ import (
 	"context"
 	"sync"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate/frames"
 	"AtlHyper/atlhyper_master_v2/codelocate/origin"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // isGenerated 这个文件是不是生成的（文件头的公认标记）；一个文件只读一次，与片段同一份缓存。

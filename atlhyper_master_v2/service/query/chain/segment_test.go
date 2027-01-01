@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // recurredDetail 三段的事件：第 1 段在 t0，第 2 段 4 小时后（另一次故障），第 3 段在第 2 段恢复后 20 分钟（同一轮）

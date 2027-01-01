@@ -3,8 +3,8 @@ package insight
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 )
 
 // 入口方块按 SLO 判红时（方块的颜色），顶上那句不说「都正常」，点出入口

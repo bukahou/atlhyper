@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 错误分组：调错误页同一个入口（errorgroups.ErrorGroups）。样例信息、被调的路径与对端、堆栈、样例请求的日志是内容级：

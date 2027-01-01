@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops/severity"
-	"AtlHyper/atlhyper_master_v2/aiops/subject"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/severity"
+	"AtlHyper/atlhyper_master/shared/subject"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/metrics"

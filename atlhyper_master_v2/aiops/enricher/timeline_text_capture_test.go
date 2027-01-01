@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 抓剖析的方案在调查 / 复盘上下文里：不说「观察期满，达标，改动保留」，说抓到了没有

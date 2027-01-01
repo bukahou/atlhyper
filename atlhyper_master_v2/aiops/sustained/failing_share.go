@@ -3,7 +3,7 @@ package sustained
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // failing_share.go 给人看的「现在几成的请求失败」：判断看的是最近几分钟的合计，刚坏的头几分钟里它还装着没坏的那一段，

@@ -3,7 +3,7 @@ package changes
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 一分钟内的两次发布合成一行：换到哪一版也跟着是最后那一版

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/agentquery/logstation"
 	"AtlHyper/atlhyper_master_v2/ai"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
@@ -18,7 +19,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/github"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/model_v3/command"
 )

@@ -5,7 +5,7 @@ package silence
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops/subject"
+	"AtlHyper/atlhyper_master/shared/subject"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )

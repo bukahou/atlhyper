@@ -4,8 +4,8 @@ import (
 	"math"
 	"strconv"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // containerNow 外面的机器上的容器停了：什么时候停的、停之前开了多久

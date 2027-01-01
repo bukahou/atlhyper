@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // samplingNote 应用只送来一部分链路时写给模型的一句；全送的为空串

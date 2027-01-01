@@ -3,7 +3,7 @@ package statemachine
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // real_span.go 知道主体真的从哪一刻坏起、哪一刻好了的（aiops.RealSpan），事件的开始、结束按它，不按风险过线的时刻；

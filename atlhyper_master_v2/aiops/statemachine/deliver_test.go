@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // gatedHandler 记下交来的变化；gate 非空时每条先过它

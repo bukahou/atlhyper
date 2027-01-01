@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 交给模型与 MCP 客户端的结论：分两栏的说清把握说的是哪一样、各自查清没有，原因只写一遍；

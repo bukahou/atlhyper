@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // capacity.go 容量工具的结果：预测、全集群被限流的排名、一直贴着内存上限的容器

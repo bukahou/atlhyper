@@ -3,7 +3,7 @@ package operations
 import (
 	"fmt"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // historySource 指令历史里记的来源：调用方另给了就用它（如 3 档自己执行的方案记 ai），否则同下发通道

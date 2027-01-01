@@ -3,7 +3,7 @@ package statemachine
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // pausedAtMost 开立、升级、复发正在计的，依据断得不到这么久只停表：遥测断断续续时，每断一次从头计就永远等不满

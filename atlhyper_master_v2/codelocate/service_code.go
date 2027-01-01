@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/codelocate/origin"
 	"AtlHyper/atlhyper_master_v2/codelocate/source"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // serviceCode 一个服务能读的代码来源：仓库、线上各 Pod 的提交、落点、版本历史

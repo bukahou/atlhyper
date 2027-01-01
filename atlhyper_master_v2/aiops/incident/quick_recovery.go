@@ -3,8 +3,8 @@
 package incident
 
 import (
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // QuickSelfRecovered 很快自己恢复的：累计异常不到 model.PostmortemQuickRecoverySeconds（时长不知道或为 0 的不算）、

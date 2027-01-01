@@ -3,8 +3,8 @@ package chain
 import (
 	"math"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 )
 
 // WhyFromInvestigation 调查结论里关于这个实体的那条（按实体键对）：原因 > 排除 > 证实 > 不确定；对不上返回 nil。

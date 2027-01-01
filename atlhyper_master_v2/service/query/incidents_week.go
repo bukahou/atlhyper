@@ -3,8 +3,8 @@ package query
 import (
 	"slices"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // withWeekSummary 最近 7 天的几件：查清几件、一半多久之内好、最常见的是哪一种

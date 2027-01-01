@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // resourceCountsReader 只用这一个方法（service.Query 满足）

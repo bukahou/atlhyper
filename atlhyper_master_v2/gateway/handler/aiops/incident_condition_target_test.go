@@ -6,9 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 访客（0 级）看条件开的事件：给盯的是哪一种错误（指纹、服务、类型）；调用别人出的错，被调的路径是内容级，隐去（与错误页同一条规则）

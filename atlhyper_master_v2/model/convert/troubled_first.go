@@ -3,7 +3,7 @@ package convert
 import (
 	"slices"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // TroubledFirst 清单里不正常的在前：出错 → 有问题 → 其余，同一档照原来的先后。哪些行不正常与 AbnormalCounts 同一套规则；

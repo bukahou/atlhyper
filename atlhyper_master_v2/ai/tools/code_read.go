@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
-	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
+	"AtlHyper/atlhyper_master/shared/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/codelocate"
 )

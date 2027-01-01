@@ -3,8 +3,8 @@ package releasecompare_test
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 )
 
 // 发布之前就在变差的：不算到这次发布头上

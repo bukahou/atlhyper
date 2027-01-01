@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 退出登录，不改账号：本人退出别处的，管理员退出一个成员的全部（用外部账号登录的没有密码可以收回，怀疑被盗时用它）。

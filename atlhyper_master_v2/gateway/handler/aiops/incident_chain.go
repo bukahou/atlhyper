@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // Chain GET /api/v2/aiops/incidents/{id}/chain：一起事件的故障链（一环一行，共用时间轴）、第一屏要的归纳、

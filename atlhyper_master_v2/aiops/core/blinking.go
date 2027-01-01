@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // blinking.go 断一分钟、好一分钟来回好几次的工作负载：每次都在「连着两分钟」之前就好了，单看哪一次都不够开事件，

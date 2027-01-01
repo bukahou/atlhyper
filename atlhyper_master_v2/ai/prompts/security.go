@@ -2,7 +2,7 @@
 // L0 安全约束提示词（所有角色共用，不可覆盖）
 package prompts
 
-import "AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
+import "AtlHyper/atlhyper_master/shared/scrub"
 
 // Security L0 安全约束。只写与具体工具无关的规则：能做什么由提供给模型的工具决定，
 // 硬约束（动作与资源类型的允许名单、系统命名空间）在代码里执行，⛔ 不在这里复述名单（复述的那份会与代码对不上）。

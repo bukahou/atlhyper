@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 )
 
 // 看了不满 7 天：不说「最近 7 天没有事件」，说从什么时候开始看、到现在没有

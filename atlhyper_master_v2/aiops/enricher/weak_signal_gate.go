@@ -7,7 +7,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // skipWeakOpening 这次是不是「开立时只有一个弱信号」：是的话不查，时间线记一条（同一起只记一条），返回真

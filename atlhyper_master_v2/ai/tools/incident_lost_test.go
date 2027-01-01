@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 失联关闭的事件：行里带关闭原因与「不算恢复」，模型不把关闭时刻当恢复时刻

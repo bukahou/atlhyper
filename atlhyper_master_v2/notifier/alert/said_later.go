@@ -3,7 +3,7 @@ package alert
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // said_later.go 隔了一阵子才说出去的那一句怎么写

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // NodesWithoutReadings K8s 里有、这一轮却没有读数的节点：连不上的、上面的 Agent 没有送到的

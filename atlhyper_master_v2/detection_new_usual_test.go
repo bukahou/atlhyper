@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 「就当新的平时」走完整条路（真的库与各服务）：认下之后停在那里不再报，再差很多照报，自己好了之后再变差照原来的报，主控重启仍认得，能撤回

@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // nodeMember 模拟引擎发来的节点组组员（代表是节点那一起）

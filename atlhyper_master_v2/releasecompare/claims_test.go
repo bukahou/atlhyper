@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 发布之后说的变没变差，与真相一致不一致。said 是现在说的；wrong 写着现在哪里说得不对（空 = 对）

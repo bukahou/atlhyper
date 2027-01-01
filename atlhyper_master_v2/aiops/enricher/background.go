@@ -4,7 +4,7 @@
 package enricher
 
 import (
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"context"
 	"errors"
 	"sync"

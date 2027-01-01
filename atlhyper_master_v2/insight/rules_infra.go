@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 )
 
 // PlatformSource 集群底层正不正常（platformhealth.Service 满足；与页面「集群底层」那一块同一份）

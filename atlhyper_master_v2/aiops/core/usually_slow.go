@@ -3,7 +3,7 @@ package core
 import (
 	"slices"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // unlikeUsual 过了固定的线（P99 五秒、集群错误日志五百条）的里头，去掉平时就这样的

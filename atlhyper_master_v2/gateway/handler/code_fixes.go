@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // IncidentInvestigations 一起事件最近一次调查（service.Query 满足）

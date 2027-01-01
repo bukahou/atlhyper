@@ -3,7 +3,7 @@ package incident
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 通知标题写的「什么问题」：与事件页的主证据同一个判断（原因类信号优先于工作负载不可用）

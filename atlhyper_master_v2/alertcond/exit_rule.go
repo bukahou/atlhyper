@@ -3,7 +3,7 @@ package alertcond
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // exitRule 事件进行中怎样算回到线内

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 方案挂的事件已经结束、同一个对象又另开了一起时：旧事件上的方案继续看完（达标、没法判照常记），但没达标也不自动改回——

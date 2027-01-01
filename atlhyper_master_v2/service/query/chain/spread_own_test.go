@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 源头那一行的起止就是事件记下的（列表、标题、通知说的同一份），曲线只用来分出中间好没好过；复发过的一段一段照记下的

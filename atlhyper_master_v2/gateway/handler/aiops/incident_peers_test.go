@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 被调方的主机来自链路属性：没有链路权限的人在事件列表、详情、故障链里都拿不到；有的拿得到。数据库的种类与库名在服务拓扑上人人看得到，照给

@@ -1,6 +1,6 @@
 package service
 
-import "AtlHyper/atlhyper_master_v2/aiops"
+import "AtlHyper/atlhyper_master/shared/aiops"
 
 // QueryNearLimit 还没出事、已经贴着上限的
 type QueryNearLimit interface {

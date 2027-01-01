@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/agentsdk/clustertoken"
+	"AtlHyper/atlhyper_master/shared/clustertoken"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // fakeClusterRegistryWriter 注册表写接口的假实现，行为与真实仓库一致：

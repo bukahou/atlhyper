@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/goldenfile"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/recurjournal"
-	"AtlHyper/atlhyper_master_v2/goldenfile"
 )
 
 var updateSchema = flag.Bool("update-schema", false, "按现在的代码重写 testdata/schema.golden")

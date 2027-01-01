@@ -5,7 +5,7 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // MergeWithin 同一个对象的几次发布隔多久以内算同一次（一次同步常在几十秒内出两个版本）

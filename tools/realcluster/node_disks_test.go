@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent/diskhealth"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // nodeDisksRead 照说明书打开节点的盘的健康：打开之前说得出怎么才有；打开之后读盘的 Pod 起得来，Agent 读得到它写的，

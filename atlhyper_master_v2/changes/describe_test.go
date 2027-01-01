@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 变更列表（前端 ui-resources-zh.ts 的 change 一节、plan-change-kinds.ts）与给模型的说法一字不差：

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 	slomodel "AtlHyper/model_v3/slo"
 )
 

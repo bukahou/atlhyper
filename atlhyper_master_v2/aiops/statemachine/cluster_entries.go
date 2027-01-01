@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // clusterEntries 一个集群的条目与它还没交出去的变化。

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // submitQuickLook 用这一次的工具交一份，返回退回的各处（没退回为空）

@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 一步结果没给出来的原因与数据类别：规格的枚举与后端的取值是同一组（页面按枚举出中日文，漏一个页面就没有文案）

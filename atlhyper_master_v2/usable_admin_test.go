@@ -6,8 +6,8 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // lower 用这条登录把一个人降到 0 级

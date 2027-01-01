@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 受影响那一起早开立、但它的根因信号比源头晚变坏：两边按同一种时刻（信号开始变坏）比，写「晚 2 分」，起点落在它自己信号变坏那一格

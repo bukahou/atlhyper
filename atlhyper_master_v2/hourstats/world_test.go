@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"

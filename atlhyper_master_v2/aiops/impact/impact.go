@@ -11,8 +11,8 @@ import (
 	"math"
 	"sort"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // MaxSteps 从成员往上游最多走几层（调用、入口各算一层；成员背后的 Service、节点上的 Pod 不算层；域名跟着入口，不另算）

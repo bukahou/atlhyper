@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 复发过的事件：列表里除了共几段、最后一段的开始，还给这一轮的起点与从第几段起（判断什么时候开始按它）

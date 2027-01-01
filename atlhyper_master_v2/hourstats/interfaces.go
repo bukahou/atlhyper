@@ -14,7 +14,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/common/logger"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/command"

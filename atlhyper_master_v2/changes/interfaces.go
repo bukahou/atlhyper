@@ -7,7 +7,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // Keep 变更记录保留多久（主控的定期清理按它删）

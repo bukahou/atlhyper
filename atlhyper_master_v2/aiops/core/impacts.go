@@ -6,7 +6,7 @@ package core
 import (
 	"context"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/grouping"
 	"AtlHyper/atlhyper_master_v2/aiops/impact"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"

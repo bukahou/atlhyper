@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 允许页说的「它能看什么」取自真实的开放名单与权限表：每一级看得到的都列出来，看不到的不列；

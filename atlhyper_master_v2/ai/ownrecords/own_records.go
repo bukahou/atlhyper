@@ -4,11 +4,11 @@ package ownrecords
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
-	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/genai"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // dbRecords genai.OwnRecords 的实现：审计表与事件时间线

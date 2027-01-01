@@ -1,8 +1,8 @@
 package statemachine
 
 import (
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/severity"
 )
 
 // raiseSeverity 本轮风险（只按新证据算的那一份）对应的严重度高于已记录的峰值时升档，返回是否升了。

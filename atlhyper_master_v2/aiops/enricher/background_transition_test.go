@@ -3,7 +3,7 @@ package enricher
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 后台分析订阅事件变化：只有建事件与升级会触发，触发名与此前保持一致（报告的 trigger 字段、前端文案都认它）；

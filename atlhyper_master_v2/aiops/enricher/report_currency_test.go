@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // changingAI 深度分析：交报告之前、之后各可以让事件变一下（模拟查的几分钟里事件变了）

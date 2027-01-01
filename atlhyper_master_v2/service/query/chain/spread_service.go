@@ -1,8 +1,8 @@
 package chain
 
 import (
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // spread_service.go 「怎么传开的」每一处是哪个服务，页面照它画图标与颜色

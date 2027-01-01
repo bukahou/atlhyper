@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // RenderNotice 把一条说明渲染成发给某类接收人的一条消息：[集群] 主体 · 一句话，下面是逐行的字段与事件链接

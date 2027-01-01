@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/datahub"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"

@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 给 AI 的事件计数：先按测试工具名单去掉主体在名单命名空间里的事件（查询层，见 aiops.IncidentQueryOpts.ExcludeSubjectNamespaces），

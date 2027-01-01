@@ -4,8 +4,8 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 「怎么传开的」：一处一行，每一处从它自己开始坏的时刻到好了的时刻。发现的时刻（信号第一次记下）总晚一点，

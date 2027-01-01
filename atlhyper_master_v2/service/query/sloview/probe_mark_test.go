@@ -3,7 +3,7 @@ package sloview
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 列表里写不写从外面打开的结果：有请求、说得出好坏的网址，只是没填检查地址就不写；一个请求都没有的照旧写

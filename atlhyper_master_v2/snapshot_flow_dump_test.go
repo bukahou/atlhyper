@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // flowTables 比对哪些表的整张内容。orderBy 非空的按它排（先后也是结果的一部分），其余按内容排

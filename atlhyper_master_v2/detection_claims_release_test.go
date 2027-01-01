@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 每次发布之后说的有没有变差，与真相比。真相：发布前五分钟、换完三分钟之后到半小时（或后一版）为止，这个服务自己失败几成、慢几倍

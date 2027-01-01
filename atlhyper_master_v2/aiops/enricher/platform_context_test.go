@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 type fakePlatform struct {

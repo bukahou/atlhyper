@@ -10,7 +10,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"AtlHyper/atlhyper_agent/diskhealth"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 规格里列的取值与代码里的是同一份；读不到的原因与读盘的小程序会写的一样

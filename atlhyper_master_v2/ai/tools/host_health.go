@@ -3,7 +3,7 @@ package tools
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // hostHealthForModel 一台机器自己的盘、软 RAID、ZFS 的池、内存纠错，与节点页、机器页同一份

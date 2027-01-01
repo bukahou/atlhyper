@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/auth/session"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 type fakeLogins struct {

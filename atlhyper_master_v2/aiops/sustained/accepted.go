@@ -3,7 +3,7 @@ package sustained
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // accepted.go 人把一段变差认作了新的平时：那一段接着看（自己回没回到原来、被它带差的那些还要靠它说明），但不再报；

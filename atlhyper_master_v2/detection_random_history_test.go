@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 放完之后，把平台做的事整理成按起、按条的样子，给判定用

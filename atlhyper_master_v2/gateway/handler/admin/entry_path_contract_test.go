@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // stubEntryPaths 返回填满的视图与声明，校验响应形状与规格一致

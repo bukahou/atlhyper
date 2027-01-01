@@ -7,9 +7,9 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/federation"
 
+	"AtlHyper/atlhyper_master/shared/clientip"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/gateway/clientip"
 )
 
 // webCallbackPath 页面的回调页：成没成、原因码、登录后回到哪都放在地址的片段里（片段不发往服务器、不进访问日志）；⛔ 不带令牌

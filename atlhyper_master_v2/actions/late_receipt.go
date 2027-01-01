@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"slices"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // NoteLateReceipt 见 database.PlanReceiptRule：方案已有结论之后才到的回执、或同一条指令报了相反的结果，补一步（状态不变）并记进事件时间线；

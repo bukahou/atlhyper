@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/goldenfile"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
@@ -19,9 +22,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/goldenfile"
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 var updateModelRequest = flag.Bool("update-model-request", false, "按现在的代码重写 testdata/model_request.golden")

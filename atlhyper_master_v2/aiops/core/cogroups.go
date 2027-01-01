@@ -7,10 +7,10 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // coGroupRestoreSince 启动时放回多久之内开立的（窗口判断最多用到两个窗口；取两种组里较长的那个窗口）

@@ -1,6 +1,6 @@
 package releasecompare
 
-import "AtlHyper/atlhyper_master_v2/model"
+import "AtlHyper/atlhyper_master/shared/model"
 
 // slight.go 高过了平时、可是只慢了几毫秒的：每个请求不到一毫秒的服务，差零点几毫秒就是平时的一倍半，谁也感觉不到。
 

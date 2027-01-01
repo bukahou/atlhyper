@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 牵连进来的那一起坏过两次：中间好着的时间不画成坏的，一段一段照它自己记下的；有曲线的，各段之内再按曲线分。

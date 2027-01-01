@@ -6,7 +6,7 @@ import (
 	"io"
 	"net/http"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 )
 

@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // ErrorEvidenceReader 一种错误的样例与第一次出现（errorgroups.Service 满足）

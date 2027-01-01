@@ -6,8 +6,8 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // defaultSLOWindowDays SLO 默认滚动窗口。取 7 天对齐 ClickHouse 的 TTL ——

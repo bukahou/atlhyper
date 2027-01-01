@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/agentsdk/clustertoken"
+	"AtlHyper/atlhyper_master/shared/clustertoken"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 

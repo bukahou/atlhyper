@@ -3,7 +3,7 @@ package atlhyper_master_v2
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // 10001 号起的剧本怎么放：搭集群、各服务随时刻变的样子、到点了动哪里

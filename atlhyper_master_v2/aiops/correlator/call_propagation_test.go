@@ -4,7 +4,7 @@ package correlator
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // rollbackIntentRepo 第一次把观察中写成「改回去中」时：出错（fail），或在这之前另一方已把方案写成了失败（影响 0 行）

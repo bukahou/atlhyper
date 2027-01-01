@@ -3,9 +3,9 @@ package alertcond
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/severity"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/severity"
 )
 
 // 自带检测「机器没有声音了」：不在 K8s 里的机器满一段时间没有数据就开事件，与另外两项自带检测同一个推进函数。

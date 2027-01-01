@@ -8,7 +8,7 @@ package apitoken
 import (
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/auth/opaquetoken"
+	"AtlHyper/atlhyper_master/shared/opaquetoken"
 )
 
 // plaintextPrefix 访问令牌的固定开头，便于在配置与日志里一眼认出这是什么

@@ -5,9 +5,9 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // ActivityOf 事件实际出问题的几段：开始与每次复发各起一段，进入恢复观察止一段。

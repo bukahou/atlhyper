@@ -13,6 +13,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
 	"github.com/bukahou/akasha/pkg/idp/federation"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
@@ -21,7 +22,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // fakeProvider 照几家的写法配的一家，对着 up

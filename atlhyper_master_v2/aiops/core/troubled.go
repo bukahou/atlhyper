@@ -3,8 +3,8 @@ package core
 import (
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/subject"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
-	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/model_v3/cluster"
 )
 

@@ -5,7 +5,7 @@ package statemachine
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // escalatedDip 升级的计时里容许短暂掉下来这么久

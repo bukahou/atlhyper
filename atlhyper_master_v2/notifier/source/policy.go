@@ -6,12 +6,12 @@ package source
 import (
 	"fmt"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/severity"
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/template"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // maxFlapProbe 找「警告反复第几次发」时最多试到第几次（策略的阈值远小于它）

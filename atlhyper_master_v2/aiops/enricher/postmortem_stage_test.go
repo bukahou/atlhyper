@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 起草复盘的提示词按事件现在的阶段写：系统提示词不预设「已经恢复」（逐字不变，阶段写在用户消息里）；

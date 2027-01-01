@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 批准了也不会执行的方案：给模型的材料写明要人去哪里改，不说「人批准照常执行」；批准了就会执行的照旧

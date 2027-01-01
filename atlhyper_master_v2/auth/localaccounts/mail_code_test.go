@@ -12,12 +12,12 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	"github.com/bukahou/akasha/pkg/idp/localaccount/messages"
 
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/auth/accountmail"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // mailbox 收下要寄的信，不真的寄；放到请求之外的事攒着，由测试决定什么时候做

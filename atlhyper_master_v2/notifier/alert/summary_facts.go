@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // SummaryCode 告警那一句说的是哪一种事

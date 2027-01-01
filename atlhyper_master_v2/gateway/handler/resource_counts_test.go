@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 type fakeCounts struct{ out *model.ResourceCounts }

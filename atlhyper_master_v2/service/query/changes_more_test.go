@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 每条变更带来源：快照比对记下的照记录（早于记来源的已由迁移补上）；指令与方案都是 AtlHyper

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // promptCapturingAIService 记下交给模型的请求，不交复盘稿

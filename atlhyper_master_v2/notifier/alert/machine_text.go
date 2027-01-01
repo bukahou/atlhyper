@@ -4,8 +4,8 @@ import (
 	"math"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // silentMachines 说的是机器没有声音了时给出是哪几台；别的为 nil

@@ -3,8 +3,8 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/aiops"
 	"context"
 	"time"
 )

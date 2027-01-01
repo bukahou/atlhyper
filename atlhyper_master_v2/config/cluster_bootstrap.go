@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/agentsdk/clustertoken"
+	"AtlHyper/atlhyper_master/shared/clustertoken"
 )
 
 // ClusterBootstrapConfig 首次启动时登记哪个集群、它的 Agent 用哪枚令牌（安装包用：主控与 Agent 从同一处拿到同一枚）。

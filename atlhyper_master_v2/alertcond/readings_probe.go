@@ -3,8 +3,8 @@ package alertcond
 // readings_probe.go 域名探测的读数
 
 import (
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
 )

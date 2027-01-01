@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // AtlHyper 自己的设置改了：出处只有审计记录（不另存一份）。这里决定哪几类设置进时间线、各关联哪种对象。

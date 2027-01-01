@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 只取按服务的错误日志条数判成异常的：集群级的、别的指标、没判成异常的都不算

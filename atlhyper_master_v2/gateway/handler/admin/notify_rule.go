@@ -6,7 +6,7 @@ import (
 	"context"
 	"net/http"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // ListRules 全部路由规则，按 position 从小到大

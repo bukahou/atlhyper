@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // abnormalMetrics 引擎按基线判出的这个服务的异常（分数高的在前），值换成显示单位：

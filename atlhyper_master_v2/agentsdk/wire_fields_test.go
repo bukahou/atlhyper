@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
-	"AtlHyper/atlhyper_master_v2/goldenfile"
+	"AtlHyper/atlhyper_master/shared/goldenfile"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/apm"

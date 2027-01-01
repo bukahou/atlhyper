@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // clauseWith 说明里含 s 的那一句（按「；」「。」断句）；没有为空

@@ -3,7 +3,7 @@ package statemachine
 import (
 	"context"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // LiveIncident 一起还在进行（警告、事件中）的事件在哪个集群、主体是谁；不在进行中时 ok 为假

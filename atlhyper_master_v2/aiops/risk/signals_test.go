@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 每个实体挂上推高本地风险的信号：只取 IsAnomaly，按 Score 倒序，最多 3 条

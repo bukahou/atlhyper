@@ -6,7 +6,7 @@
 // R_local = max(channel1, channel2)
 package risk
 
-import "AtlHyper/atlhyper_master_v2/aiops"
+import "AtlHyper/atlhyper_master/shared/aiops"
 
 // breadthBoost 返回确定性通道的广度因子
 //

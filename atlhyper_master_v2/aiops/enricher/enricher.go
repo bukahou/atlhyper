@@ -4,16 +4,16 @@
 package enricher
 
 import (
-	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/modeltime"
 	"AtlHyper/atlhyper_master_v2/entrypath"
-	"AtlHyper/atlhyper_master_v2/model"
 	"context"
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
-	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/common/logger"

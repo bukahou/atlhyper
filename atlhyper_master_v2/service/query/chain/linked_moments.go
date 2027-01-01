@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 源头与受影响的那几起另外要读的：各自什么时候开始变坏、坏过几次时的各段

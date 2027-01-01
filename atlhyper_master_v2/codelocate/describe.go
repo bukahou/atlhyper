@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/modeltime"
 	"AtlHyper/atlhyper_master_v2/codelocate/origin"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 码 → 给模型看的话（调查上下文「代码位置」一节与读代码的工具共用；页面的中日文在前端按同一套码取）

@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // 事件开始前 24 小时里才开始看这个集群：第一次启动不是「重启过」，也不说「没有变更」「没有发布」；点名的发布照常

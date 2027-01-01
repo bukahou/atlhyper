@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // runningAnalyzer 内存里的那一次（job）与时间线里记下的最近一次没查完（failed，可为 nil）

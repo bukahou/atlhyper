@@ -3,7 +3,7 @@ package actions
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 判定函数：只增不减的指标随时可判没达标；其余期满才判；服务指标样本不够 → 数据不够；读不到 → 期满前等、期满后没数据

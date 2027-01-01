@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // AdviceToolName 在回答里列建议的工具：每条建议的依据与没查证过的那一点是单独的字段，页面分开写，不混在正文里

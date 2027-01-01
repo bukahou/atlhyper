@@ -3,7 +3,7 @@ package sustained
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // UsuallyFailing 这个服务平时就有这么些失败：requests 个请求里失败 failures 个，按它平时的失败比例碰巧也凑得出来（aiops.FailuresByChance）

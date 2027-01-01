@@ -3,7 +3,7 @@ package localaccounts
 import (
 	"context"
 
-	"AtlHyper/atlhyper_master_v2/gateway/clientip"
+	"AtlHyper/atlhyper_master/shared/clientip"
 )
 
 type sourceKey struct{}

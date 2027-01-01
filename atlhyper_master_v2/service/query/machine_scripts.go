@@ -1,8 +1,8 @@
 package query
 
 import (
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/machines/scripts"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/machine"
 )
 

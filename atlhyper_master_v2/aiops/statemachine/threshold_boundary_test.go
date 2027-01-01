@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 四个门槛都是严格比较（风险正好等于门槛不算越过），持续时长是「满了就算」（正好持续到 hold 那一轮生效）。

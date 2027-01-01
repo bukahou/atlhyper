@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // autoDedupWindow 同一起事件、同一种触发（开立 / 升级）真的调过模型之后这么久内，同一种触发不再自动调查

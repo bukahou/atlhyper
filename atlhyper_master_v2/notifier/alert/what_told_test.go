@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 送达记录的标题与发出去的那一句说的是同一件事：同一种说法、同一个数；恢复时数已经回到平时的不写数

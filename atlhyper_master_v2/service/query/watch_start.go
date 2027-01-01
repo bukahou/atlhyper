@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // watchStartReader 从什么时候开始看一个集群，没记过为零值（database.ClusterWatchRepository 满足）

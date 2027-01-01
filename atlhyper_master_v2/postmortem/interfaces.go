@@ -8,9 +8,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"context"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // Postmortems 复盘的对外入口（网关只认它）

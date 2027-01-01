@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // runMin 连着几步同一种才收成一行；maxRunTexts 缓存的几种操作最多写几个

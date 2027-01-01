@@ -7,8 +7,8 @@ import (
 
 	"github.com/go-chi/httprate"
 
+	"AtlHyper/atlhyper_master/shared/clientip"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
-	"AtlHyper/atlhyper_master_v2/gateway/clientip"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 

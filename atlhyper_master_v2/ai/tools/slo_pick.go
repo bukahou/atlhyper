@@ -5,9 +5,9 @@ import (
 	"slices"
 	"strings"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // query_slo 的 domain 按哪个入口：域名；后端服务键；命名空间/名字；事件主体的写法 命名空间/ingress/名字；只有名字。

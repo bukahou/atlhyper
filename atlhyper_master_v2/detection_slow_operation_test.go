@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 一个平时就慢的接口只占百分之几的请求：它再慢几倍，整个服务的 P95 也看不出来，要拿它和自己平时比

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 一个服务坏了半小时、好了四十分钟又坏：第二次通知里写的平时、平时的范围（发布时记下的上沿取自它）还是没坏时的样子，

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 从真的坏到开事件、到告诉人，从真的好到写成已恢复，各要多久；说的起止与真的差多少。

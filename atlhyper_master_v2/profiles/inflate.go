@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // maxInflatedProfileBytes 解压后的上限。Agent 只限了压缩后的 8 MiB；压缩比极高的文件解开能到几个 GiB，

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 计划内的中断：条件（用户定的与自带检测，不管看哪个指标）过线要开事件时，先问这一次是不是计划内的（策略只能停旧起新的

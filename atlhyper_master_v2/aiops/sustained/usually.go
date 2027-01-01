@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // usually.go 过了固定的线的，先看它平时是不是就这样。平时的取法与「持续变差」同一份按小时的统计

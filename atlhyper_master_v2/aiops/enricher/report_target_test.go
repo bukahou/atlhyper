@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/kube"

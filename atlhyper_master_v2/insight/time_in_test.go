@@ -3,8 +3,8 @@ package insight
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 )
 
 // 占比过半才说「主要」：1.4% 不是主要，换一句只说下游里最多的是谁；94.8% 照旧；不到 1% 不说；正好一半不算过半

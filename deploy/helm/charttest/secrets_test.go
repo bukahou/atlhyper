@@ -6,7 +6,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 
-	"AtlHyper/atlhyper_master_v2/agentsdk/clustertoken"
+	"AtlHyper/atlhyper_master/shared/clustertoken"
 )
 
 const (

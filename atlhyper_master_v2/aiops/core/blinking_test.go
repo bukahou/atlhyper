@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 断一阵好一阵的：断够三次、加起来三分钟之后，中间好的那一小段接着用断着时的风险；次数或时间不够、好了三分钟、这一轮证据不全的不接

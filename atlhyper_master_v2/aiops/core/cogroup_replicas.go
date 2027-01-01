@@ -7,7 +7,7 @@ package core
 import (
 	"sort"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/model_v3/cluster"

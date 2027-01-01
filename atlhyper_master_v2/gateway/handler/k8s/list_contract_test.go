@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/model_v3/cluster"
 )

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 恢复的两个数：两段各 5 分钟、中间好了 50 分钟的一起 ⇒ 首次异常到最终回落 3,600 秒，几段相加 600 秒；

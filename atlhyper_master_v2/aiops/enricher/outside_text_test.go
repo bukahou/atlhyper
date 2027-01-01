@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/untrusted/untrustedtest"
+	"AtlHyper/atlhyper_master/shared/untrusted/untrustedtest"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 

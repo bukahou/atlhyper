@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // aiops_quick_look.go 自动摘要：事件一开就快速看一眼写下的初步看法。没有深入查过的先给它看，深入查过的只看结论

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 读事件失败时：详情、链、结论的「还适不适用」都说读失败，不说成没有这起事件、也不把旧建议当成照常

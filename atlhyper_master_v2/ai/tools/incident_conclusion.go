@@ -5,8 +5,8 @@ import (
 	"context"
 	"math"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // conclusionAllowed 调用人能不能读调查结论（与网页的调查接口同一个权限；对话按提问人、MCP 按令牌的等级）

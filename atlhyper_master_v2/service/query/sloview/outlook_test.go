@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/slo"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/slo"
 )
 
 // judged 一个判过的入口：目标 99.9%、300 毫秒、7 天

@@ -11,7 +11,7 @@ package aiops
 import (
 	"math"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // toPercent 将 [0,1] 转换为 [0,100] 整数

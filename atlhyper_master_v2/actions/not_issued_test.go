@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 批准后指令没能下发（如指令历史写不进）：方案记失败，说明是「没下发、集群没有改动」，不当成已下发去等结果

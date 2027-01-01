@@ -1,9 +1,9 @@
 package mcpserver
 
 import (
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // dataKinds 权限 → 它在允许页上叫什么，按页面写出来的先后。开放的工具用到的权限都要在这里（visible_test.go 核对）

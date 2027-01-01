@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 给模型的传播路径：写依赖本身的风险分与评分算出来的净增加（0–100 的刻度，与风险分同一刻度），⛔ 不写依赖的分乘边权

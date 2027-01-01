@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops/subject"
+	"AtlHyper/atlhyper_master/shared/subject"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 

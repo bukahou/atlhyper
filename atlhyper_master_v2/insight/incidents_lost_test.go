@@ -3,8 +3,8 @@ package insight
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 )
 
 // 最近 7 天有失联关闭的：不说「都已恢复」，说其中几起因失联关闭、不知道有没有恢复；平均恢复时间只数已恢复的

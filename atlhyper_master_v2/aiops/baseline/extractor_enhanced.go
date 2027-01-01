@@ -10,7 +10,7 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	logmodel "AtlHyper/model_v3/log"

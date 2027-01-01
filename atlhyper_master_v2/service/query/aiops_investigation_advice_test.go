@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 事件恢复 / 关闭后，之前写的结论标明建议的时效（哪种、从什么时候起）；还在异常中的照常。以前存的结论与建议照样读出来

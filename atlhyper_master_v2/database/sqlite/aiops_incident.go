@@ -3,7 +3,7 @@
 package sqlite
 
 import (
-	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/atlhyper_master/shared/severity"
 	"database/sql"
 	"strings"
 	"time"

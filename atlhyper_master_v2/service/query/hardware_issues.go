@@ -3,7 +3,7 @@ package query
 import (
 	"sort"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // hardwareIssues 从各节点的硬件格里挑出要注意的项，并数一共判定了多少项

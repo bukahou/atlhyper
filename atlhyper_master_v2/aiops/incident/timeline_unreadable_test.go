@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 结构化的时间线记录在库里坏了（JSON 读不出）：展示记录只给固定的原因码，⛔ 不把原文放进 detail——原文可能带人名、留言，

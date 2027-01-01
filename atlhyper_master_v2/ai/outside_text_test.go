@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/untrusted"
+	"AtlHyper/atlhyper_master/shared/untrusted/untrustedtest"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/ai/untrusted"
-	"AtlHyper/atlhyper_master_v2/ai/untrusted/untrustedtest"
 )
 
 // outsideTextTools 三个查东西的工具，结果里都带着 sample：JSON 的一个字段、一段文字、失败的说明

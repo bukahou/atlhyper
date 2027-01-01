@@ -1,8 +1,8 @@
 package tools
 
 import (
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
 // 工具参数 → 引用的对象（各工具的 Refs 共用）

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // sampling.go 链路改成只采一部分：好几个服务的请求同一刻少到差不多的比例，而入口自己数的请求没少。真的少了请求，入口也会少；

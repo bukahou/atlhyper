@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 监控自己看不见了、时钟不对、链路晚到；证书、用户自己写的条件、两个集群里同名的服务

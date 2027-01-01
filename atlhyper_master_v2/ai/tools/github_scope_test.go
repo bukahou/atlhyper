@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // fakeRepoGitHub 记录可见性查询次数与文件读取

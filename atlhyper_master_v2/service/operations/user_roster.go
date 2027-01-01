@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"slices"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 成员名单：加进来，改邮箱（邮箱不变就是让他重新注册）。放不放进来的判断在 auth/membership。

@@ -3,7 +3,7 @@ package tracesteps
 import (
 	"strconv"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // pathOf 请求经过了谁：每个服务一块，用到的数据库、外面的对方每种一块；同一个服务里面的步不画

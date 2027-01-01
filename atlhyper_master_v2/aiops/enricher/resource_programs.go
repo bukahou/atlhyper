@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/modeltime"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/modeltime"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/metrics"
 )

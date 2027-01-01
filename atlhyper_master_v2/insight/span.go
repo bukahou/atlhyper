@@ -3,7 +3,7 @@ package insight
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // ParamSpan 结论句说的那段时间（秒）：页面上的模板写作 {span}，由前端按语言写成「7 天」「1 小时」

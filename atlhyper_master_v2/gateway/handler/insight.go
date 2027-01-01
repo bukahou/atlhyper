@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/insight"
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/telemetry"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"

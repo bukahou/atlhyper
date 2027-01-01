@@ -6,13 +6,13 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/clientip"
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/gateway/clientip"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // Rules 页面照着说的几个数

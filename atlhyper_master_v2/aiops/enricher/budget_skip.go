@@ -10,8 +10,8 @@ import (
 	"errors"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
 // autoCallable 自动调查调用之前定这次能不能调：与人点的调查调用时同一处判断（ai.AIService.RouteRole，含额度用完换备用提供商）。

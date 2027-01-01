@@ -8,13 +8,13 @@ import (
 	"testing/synctest"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/goldenfile"
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/goldenfile"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 var updateChatRequest = flag.Bool("update-chat-request", false, "按现在的代码重写 testdata/chat_request.golden")

@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/pprof/profile"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // testClassifier 测试用的规则：模块缓存与 Go 安装目录下的是库，其余是自己的代码；gopark 是等待函数

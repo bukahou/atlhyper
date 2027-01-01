@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 深度分析与复盘起草替谁做：手动发起的是那个人；自动触发的是 AtlHyper 自己，按被授权的那一级记；

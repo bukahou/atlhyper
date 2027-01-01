@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/modeltime"
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/modeltime"
 )
 
 // renderNodes 「节点这段时间的资源」一节；没有 Pod / 节点对象时只写网卡断过的节点（都没断过为空）

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // party_text.go 一个原因弄坏一片的几种合成的那一条：真的坏了的各处逐个写出名字与毛病

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 事件中风险回落满 10 分钟进入恢复观察：结束时刻是风险降下去的那一刻（与开始扣回 2 分钟对称），不是保持期满的这一刻

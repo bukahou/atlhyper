@@ -1,6 +1,6 @@
 package alert
 
-import "AtlHyper/atlhyper_master_v2/aiops"
+import "AtlHyper/atlhyper_master/shared/aiops"
 
 // What 这一条说的是出了什么事，给送达记录的标题用：与事件列表、事件页同一种结构，页面按自己的语言写成同一句。
 // 不是事件的、一组合成的（标题另有说法）、说不出的为 nil

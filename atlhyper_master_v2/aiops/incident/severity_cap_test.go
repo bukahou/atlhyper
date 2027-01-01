@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 严重度封顶：落一条时间线（结构化），同一起再来一次（重启后状态机重报）不重复；读回是 severity_capped，带封顶的内容

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 曲线高过「平时 + 这么多份额 ×（最高 − 平时）」的那几格算坏着；最高比平时高不到 minRise 倍（比例类不到 minRisePoints 个百分点）的看不出坏

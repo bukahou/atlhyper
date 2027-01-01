@@ -3,7 +3,7 @@ package capacity
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 申请的写法认不出：这一项判不了（no_data），不当成「没写申请」，也不当 0 去算；K8s 认的写法（65536k）照常算

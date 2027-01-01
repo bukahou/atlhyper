@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 容器内存撑满被终止、马上又起来了，走完整条路（真的库与各服务）：告诉人一次，24 小时里不每次都发

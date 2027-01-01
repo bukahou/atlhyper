@@ -5,7 +5,7 @@ package grouping
 import (
 	"slices"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // walker 一次归组用到的索引：实体 → 所属事件、边 → 类型

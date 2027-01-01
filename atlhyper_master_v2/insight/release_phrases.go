@@ -3,8 +3,8 @@ package insight
 import (
 	"cmp"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 )
 
 // releaseWords 同一件事在两处的说法：服务详情（一句完整的话）、总览「值得看一眼」（小字）

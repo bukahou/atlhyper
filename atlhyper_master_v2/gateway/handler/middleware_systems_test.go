@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/insight"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 type fakeMiddleware struct {

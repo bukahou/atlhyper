@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 恢复观察中的事件：详情带观察期与预计关闭时刻（进入恢复观察 + 观察期）；升级过的 48 小时、只到过警告的 6 小时

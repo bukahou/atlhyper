@@ -8,10 +8,10 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master/shared/codeframe"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/codelocate"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 定位一种错误：默认看最近 24 小时的样例（最多与错误页同一个 7 天），自己代码的帧最多给几帧

@@ -3,7 +3,7 @@ package query
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 温度偏高的写比别的节点高多少（同一种部件，别的节点里中间那个）；不高、或没有别的节点可比时不写

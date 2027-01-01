@@ -5,7 +5,7 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 const dayLayout = "2006-01-02"

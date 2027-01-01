@@ -3,7 +3,7 @@ package aiops
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 峰值风险的等级在出接口时按 0–1 的原值分档（与实体风险同一分档），分数再换成百分制

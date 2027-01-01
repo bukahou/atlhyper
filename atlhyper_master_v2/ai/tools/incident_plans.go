@@ -3,9 +3,9 @@ package tools
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // addPlans 方案几项：plansStatus 读到没有（unavailable 时 plans 也是这个状态，不是空数组）；plans 没结束的都在、已结束的最多 maxIncidentPlans 份，

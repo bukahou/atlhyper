@@ -3,7 +3,7 @@ package errorgroups
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // stateInput 判一种错误的状态要的东西

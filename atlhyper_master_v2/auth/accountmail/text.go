@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // copyText 一种语言的几句话。{site} 是哪一个 AtlHyper，{code} 码，{minutes} 码管几分钟

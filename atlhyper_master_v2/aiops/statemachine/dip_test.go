@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 往升级计时的时候短暂掉下来：75 秒以内接着计，再久、或低到算恢复的从头来；开事件的计时一点都不容

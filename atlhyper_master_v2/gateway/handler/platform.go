@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // PlatformHealth 集群底层正不正常（platformhealth.Service 满足）

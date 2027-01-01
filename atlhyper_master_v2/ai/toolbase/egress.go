@@ -7,8 +7,8 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
-	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
-	"AtlHyper/atlhyper_master_v2/ai/untrusted"
+	"AtlHyper/atlhyper_master/shared/scrub"
+	"AtlHyper/atlhyper_master/shared/untrusted"
 )
 
 // EgressRedactionsMetric 出口兜底遮挡的计数（属性 channel、kind、tool）；经 Master 已有的指标导出

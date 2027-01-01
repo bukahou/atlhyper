@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model_v3/history"
 	"AtlHyper/model_v3/metrics"
 )

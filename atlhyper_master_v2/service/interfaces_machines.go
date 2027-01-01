@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 机器与中间件自己现在怎样

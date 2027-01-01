@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // quickDetail 恢复观察中、默认要复盘的一起：累计异常 activeSeconds 秒，时间线里只有状态变化（没人认领、没方案）

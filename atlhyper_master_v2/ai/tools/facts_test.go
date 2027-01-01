@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 不给 window 时只按目标窗口回答（与 SLO 页的达标、预算同一个口径）；给了 window 才另带这段时间的读数，并写明是哪一段

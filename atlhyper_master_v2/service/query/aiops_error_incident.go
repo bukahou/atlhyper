@@ -4,8 +4,8 @@ import (
 	"context"
 	"math"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 )
 

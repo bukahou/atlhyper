@@ -5,10 +5,10 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/codeframe"
+	"AtlHyper/atlhyper_master/shared/codeframe"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/codelocate/origin"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // sameMomentWithin 这一回开始与第一次出错差在这么多以内就是同一个时刻（第一回），不另列

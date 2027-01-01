@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 打不开开的事件：还打不开时不算回落；打得开了算回落（回到线内的时刻、再保持 ProbeRecoverSeconds 进入恢复观察）；

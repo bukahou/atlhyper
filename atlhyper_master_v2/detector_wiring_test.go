@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 设置页「和平时比」写的 σ 下限与异常检测实际用的同一份：按 aiops.UsualSigma 的结果核对，不只核对常量

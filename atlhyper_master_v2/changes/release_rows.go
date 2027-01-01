@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/codelocate/source"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // ReleaseWithin 同一个应用的几个组件隔多久以内换到同一个版本算同一次发布（各组件的镜像分别构建完，会先后同步）

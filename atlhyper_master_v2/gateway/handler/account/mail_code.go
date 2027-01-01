@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // 还没登录的人凭寄到邮箱的验证码设密码。⛔ 回答里不能看出这个邮箱在不在名单里：第一步只有「不像邮箱」「没配发信」「来得太勤」三种别的回答

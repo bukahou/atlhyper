@@ -3,8 +3,8 @@ package alert
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/subject"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/subject"
 )
 
 // onceADay 一天说一次够用的三种：定时任务失败（急不过下一次运行），内存快到上限（第一条里写了大约什么时候到），一个服务比平时差、一整天都没回来

@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // Rightsizing 见 Capacity（从容量页生成的方案现取，状态随时在变）

@@ -1,9 +1,9 @@
 package alertcond
 
 import (
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/severity"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/severity"
 )
 
 // 自带检测「脚本失败了」「脚本没按时跑」「容器停了」「盘快满了」：说的是一台机器上的一样东西；「盘或内存要坏了」说的是一台机器；「数据库、缓存出问题」说的是集群里的一套中间件。

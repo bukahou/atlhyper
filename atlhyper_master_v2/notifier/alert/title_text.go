@@ -4,8 +4,8 @@ import (
 	"cmp"
 	"strings"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // TitleText 告警的标题用一种语言写，内容与送达记录的标题（TitlePhraseOf）相同；

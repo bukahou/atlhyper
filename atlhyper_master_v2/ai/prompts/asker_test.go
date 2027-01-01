@@ -1,7 +1,7 @@
 package prompts
 
 import (
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/wording"
 	"slices"
 	"strings"
 	"testing"

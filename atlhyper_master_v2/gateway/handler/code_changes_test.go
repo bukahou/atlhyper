@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/codechanges"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 )
 

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/wording"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
-	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // 一片都好了、归在下面的还有没好的：不说「全都好了」。只剩错误日志、已经降下来在确认的，不算没好；还降不下来的照写

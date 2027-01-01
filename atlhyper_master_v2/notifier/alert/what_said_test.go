@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // whatSamples 「出了什么事」的共用样例：通知写的句子与页面拿到的那几样，页面的测试拿同一份核对两边的字对得上

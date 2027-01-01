@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // QueryIncidentEvidence 一起事件的证据：按看的人的权限裁的，与单独要一项权限的

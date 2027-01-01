@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // lowTraffic 主体风险带上低流量服务失败信号的升级依据：other 是去掉这些信号后别的信号的风险，newFailure 是这一轮有没有新的失败

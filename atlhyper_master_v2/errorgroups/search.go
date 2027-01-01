@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // maxSearchGroups ⌘K 搜索最多在多少种里找（最近出现的在前）

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/wording"
 )
 
 // nodeNotReady 与 nodedown.ReasonNotReady 同一个值（那个包经 model 引用本包，这里引不了它；node_words_test.go 核对）

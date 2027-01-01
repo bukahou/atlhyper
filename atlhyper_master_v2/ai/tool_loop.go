@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
+	"AtlHyper/atlhyper_master/shared/untrusted"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 )
 
 // toolLoop 一次「问模型 → 调工具 → 再问」的循环，对话与调查（深度分析、复盘起草）共用。共同的规则只在这里：

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 方案挂的事件：默认都还在进行；close 之后按「已关闭」返回（与库里关闭后的样子一致：恢复时刻、状态 stable）

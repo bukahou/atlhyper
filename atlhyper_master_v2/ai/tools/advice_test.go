@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 建议的依据与没查证过的那一点分开交：都没写的退回；交上的原样成一块给页面，模型只拿到一句确认

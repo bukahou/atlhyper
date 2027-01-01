@@ -3,7 +3,7 @@ package core
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // clearingReader 「风险已回落、正在等保持期」的判断进度（状态机的，与条件 / 自带检测的）

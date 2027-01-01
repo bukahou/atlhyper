@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"math"
 
-	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/phrases"
+	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/phrases"
 )
 
 // CapacitySource 容量页的数据：就是页面自己显示的预测列表（capacity.Service 满足）

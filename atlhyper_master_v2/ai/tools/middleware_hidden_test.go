@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // hiddenMiddleware withHidden 时多一套名单命名空间里的 Redis、一个名单里的在用的服务、一处只有名单里的在用的

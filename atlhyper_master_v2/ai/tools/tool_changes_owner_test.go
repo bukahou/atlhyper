@@ -10,7 +10,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/kube"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // keyedChangesReader 按对象键 / 命名空间各回各的变更，记下每次查询

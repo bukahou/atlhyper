@@ -8,9 +8,9 @@ import (
 	"sort"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/model_v3/agent"
 )

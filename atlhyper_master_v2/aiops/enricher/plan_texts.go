@@ -1,6 +1,6 @@
 package enricher
 
-import "AtlHyper/atlhyper_master_v2/model"
+import "AtlHyper/atlhyper_master/shared/model"
 
 // planCodeTexts 方案步骤说明代码的意思
 var planCodeTexts = map[string]string{

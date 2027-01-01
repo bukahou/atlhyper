@@ -4,7 +4,7 @@ import (
 	"slices"
 	"sort"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // similarOf 以前出过的几起（同一主体、这一起之前）：最近几起照列（新的在前）；一般持续多久与最长只按知道何时结束的算，

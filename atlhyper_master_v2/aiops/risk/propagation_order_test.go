@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 三条等权依赖、自身为 0：边的六种先后算出的分逐位相同，等级相同（0.15、0.41、0.94 的平均 × 0.4 正好在「低」的门槛上）

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
+	"AtlHyper/atlhyper_master/shared/scrub"
 )
 
 // 安全约束告诉模型占位是什么、不要猜原值、不要绕路去取或向用户要；占位的开头从兜底的常量渲染（改了这里跟着变）

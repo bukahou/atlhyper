@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // 给模型的方案经过写清是哪个服务没达标、读到多少；没法判的写原因；没记的不加

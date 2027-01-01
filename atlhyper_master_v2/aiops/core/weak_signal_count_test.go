@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 主体的成员里有几条低流量服务的失败信号就记几条（一个服务一条）：两个服务各失败一次的主体不是「只有一个弱信号」

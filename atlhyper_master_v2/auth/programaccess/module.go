@@ -18,9 +18,9 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/resource"
 	"github.com/bukahou/akasha/pkg/idp/store/sqlstore"
 
+	"AtlHyper/atlhyper_master/shared/clientip"
 	"AtlHyper/atlhyper_master_v2/auth/reconfirm"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/gateway/clientip"
 	"AtlHyper/common/logger"
 )
 

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // same_minute.go 本来互不相干的几处，是不是同一刻一起坏的

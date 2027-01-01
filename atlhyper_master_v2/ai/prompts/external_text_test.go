@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
-	"AtlHyper/atlhyper_master_v2/ai/untrusted"
-	"AtlHyper/atlhyper_master_v2/ai/untrusted/untrustedtest"
+	"AtlHyper/atlhyper_master/shared/scrub"
+	"AtlHyper/atlhyper_master/shared/untrusted"
+	"AtlHyper/atlhyper_master/shared/untrusted/untrustedtest"
 )
 
 // filledContext 事件证据的每一节都写成 text（时区那一行、平台自己的规则是我们写的，除外）：以后加的节没放进界线时，下面的测试会报

@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // coGroupKindText 各种组在工具说明里怎么说（每一种 model.CoGroupKinds 都要有）

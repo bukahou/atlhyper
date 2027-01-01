@@ -13,8 +13,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	agentconfig "AtlHyper/atlhyper_agent_v2/config"
+	"AtlHyper/atlhyper_master/shared/model"
 	masterconfig "AtlHyper/atlhyper_master_v2/config"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // envKeys 一个组件认得的环境变量（配置结构体的 env 标签）

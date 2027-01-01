@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 只用新证据重算：拿掉 Pod 上的异常后，Pod 与从它传过来的服务风险一起变成 0；评分器里记下的风险不变

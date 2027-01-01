@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // storedMachine 主控存着的一台机器：从 from 起每天一格，内存最高 60、根分区最高 40

@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 const codeTestSHA = "3333333333333333333333333333333333333333"

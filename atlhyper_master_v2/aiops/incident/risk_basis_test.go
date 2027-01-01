@@ -3,7 +3,7 @@ package incident
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 条件与自带检测开的事件：风险是按严重度换算的常数，不是测出来的。事件标出风险的来历，时间线不带这个常数

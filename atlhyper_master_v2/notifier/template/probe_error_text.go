@@ -1,6 +1,6 @@
 package template
 
-import "AtlHyper/atlhyper_master_v2/wording"
+import "AtlHyper/atlhyper_master/shared/wording"
 
 // probeErrorText 外部探测最近一次失败：失败类别（probe.Error*）的说法，或状态码（收到了回应但不算打得开）
 func probeErrorText(c *wording.Copy, code string) string {

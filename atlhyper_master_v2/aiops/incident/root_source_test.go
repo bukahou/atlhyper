@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 事件进行中的按轮记录：源头由状态机给，本轮的领头（滚动出来的健康新 Pod）不取代它，也不当 root_cause

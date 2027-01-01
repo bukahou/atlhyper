@@ -3,9 +3,9 @@ package aiops
 import (
 	"net/http"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 func (h *AIOpsIncidentHandler) withCauses(r *http.Request, clusterID string, list []*aiops.Incident) ([]model.IncidentRow, error) {

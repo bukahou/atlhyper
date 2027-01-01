@@ -4,8 +4,8 @@ import (
 	"cmp"
 	"slices"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // one_cause.go 一个原因弄坏一片、合成一件的几起画在同一条链上：共同的入口由那个组件带着各入口；

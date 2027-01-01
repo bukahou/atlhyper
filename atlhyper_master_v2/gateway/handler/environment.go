@@ -5,9 +5,9 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/envcheck"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 const maxDismissBody = 4 << 10

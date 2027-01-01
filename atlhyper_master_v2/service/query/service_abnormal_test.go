@@ -3,7 +3,7 @@ package query
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // 只列判为异常的、分数高的在前，值换成显示单位（链路错误率从比例换成百分比）

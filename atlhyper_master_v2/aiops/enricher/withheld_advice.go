@@ -8,9 +8,9 @@ import (
 	"context"
 	"encoding/json"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // restoreWithheldAdvice 这起事件最近一份深度分析是因恢复而没给方案的、事件又在出问题且还是同一轮：补建方案。

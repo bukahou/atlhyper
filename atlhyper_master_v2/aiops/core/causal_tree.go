@@ -5,7 +5,7 @@ package core
 import (
 	"slices"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master/shared/aiops"
 )
 
 // buildCausalTree 以查询实体为中心，利用依赖图构建因果树

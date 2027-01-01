@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // ErrUnknownDetector 没有这一项自带检测

@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master/shared/clientip"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/gateway/clientip"
 	"AtlHyper/common/logger"
 )
 
