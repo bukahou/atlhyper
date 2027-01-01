@@ -31,7 +31,7 @@ func (s *Store) recurredWrites(ctx context.Context, t aiops.IncidentTransition, 
 		at = t.EpisodeStartedAt
 	}
 	entry := &database.AIOpsIncidentTimeline{IncidentID: id, Timestamp: at, EventType: aiops.TimelineRecurrence,
-		EntityKey: t.RootCause, Detail: fmt.Sprintf("复发 (风险 %s)", displayRisk(t.RFinal))}
+		EntityKey: t.RootCause, Detail: stateChangeDetail(aiops.StateChangeDetail{To: aiops.StateWarning, Risk: displayRisk(t.RFinal)})}
 	journaled := s.journalRecurrence(ctx, string(aiops.StateWarning), entry)
 
 	writes := []pendingWrite{

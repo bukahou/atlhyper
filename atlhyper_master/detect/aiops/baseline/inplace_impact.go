@@ -110,6 +110,7 @@ func impactOf(pod *cluster.Pod, kind, namespace, name string, ratio float64, now
 		Score:        score,
 		IsAnomaly:    true,
 		DetectedAt:   now,
+		Reason:       unavailablePercent(ratio),
 		Detail:       unavailableText(kind, namespace, name, ratio),
 	}
 }

@@ -10,62 +10,71 @@ import (
 	"AtlHyper/model/probe"
 )
 
-// now 出了什么事、现在怎样。隔了一阵子才说的，写明里面的数是什么时候的
+// now 出了什么事、现在怎样。是哪一种、先说哪一样与页面同一个判断（aiops.WhatOf），这里只按那一种挑句子。
+// 隔了一阵子才说的，写明里面的数是什么时候的
 func (f *SummaryFacts) now(c *wording.Copy) string {
-	switch {
-	case f.Condition != nil:
+	what := aiops.WhatOf(f.happened())
+	if what == nil {
+		return c.Now.NoOwnSignal
+	}
+	switch what.Kind {
+	case aiops.WhatNoOwnSignal:
+		if f.Serving == nil {
+			return c.Now.NoOwnSignal
+		} // 要 0 个副本的工作负载：页面照样说它自己没有异常，通知这里什么都不说（见 serving）
+	case aiops.WhatConditionLine:
 		return aiops.AsOfThen(c, conditionCrossed(c, f.Condition), f.numbersAt)
-	case f.silentMachines() != nil:
+	case aiops.WhatMachineSilent:
 		return f.machinesQuiet(c, f.silentMachines())
-	case f.Detector.ScriptOf() != nil:
+	case aiops.WhatScriptFailed, aiops.WhatScriptLate:
 		return f.scriptNow(c, f.Detector.ScriptOf())
-	case f.Detector.ContainerOf() != nil:
+	case aiops.WhatContainerStopped:
 		return containerNow(c, f.Detector.ContainerOf())
-	case f.Detector.DiskOf() != nil:
+	case aiops.WhatDiskFilling:
 		return diskNow(c, f.Detector.DiskOf())
-	case f.Detector.HardwareOf() != nil:
+	case aiops.WhatHardwareFailing:
 		return joined(c, f.Detector.HardwareOf().NotesIn(c)...)
-	case f.Detector.MiddlewareOf() != nil:
+	case aiops.WhatMiddlewareTrouble:
 		return joined(c, f.Detector.MiddlewareOf().NotesIn(c)...)
-	case f.Detector != nil:
+	case aiops.WhatUnreachable, aiops.WhatCertExpiring:
 		return joined(c, f.detected(c), f.whyUnreachable(c), f.behind(c))
-	case f.saysMemoryKill():
+	case aiops.WhatMemoryKilled:
 		if r := f.Serving; r != nil && r.Available < r.Desired { // 断着几个副本是那一刻的数
 			return aiops.AsOfThen(c, f.MemoryKill.WordsIn(c, f.serving(c)), f.numbersAt)
 		}
 		return f.MemoryKill.WordsIn(c, "")
-	case f.Problem == nil && f.Serving == nil:
-		return c.Now.NoOwnSignal
-	case f.Problem != nil && f.Problem.Memory != nil: // 再提醒时用的是现在的数
+	case aiops.WhatMemoryFilling: // 再提醒时用的是现在的数
 		return f.Problem.Memory.SoonIn(c, f.At)
 	}
-	return aiops.AsOfThen(c, f.problemNow(c), f.numbersAt)
+	return aiops.AsOfThen(c, f.problemNow(c, what), f.numbersAt)
+}
+
+// happened 判断是哪一种要的几样
+func (f *SummaryFacts) happened() *aiops.Happened {
+	return &aiops.Happened{At: f.At, Problem: f.Problem, MemoryKill: f.MemoryKill, Condition: f.Condition, Detector: f.Detector,
+		Serving: f.Serving, Behind: f.Behind, Raised: f.saysRaised()}
 }
 
 // problemNow 检测看出来的问题：什么事（带数）；是哪个接口、哪几个服务；工作负载还接不接得了请求
-func (f *SummaryFacts) problemNow(c *wording.Copy) string {
+func (f *SummaryFacts) problemNow(c *wording.Copy, what *aiops.IncidentWhat) string {
 	p, n := f.Problem, &c.Now
-	if p == nil {
-		return f.serving(c)
-	}
 	switch {
-	case p.Rollout != nil:
-		return wording.Fill(c.Summary.RolloutProblem, "problem", aiops.ProblemLabelIn(c, p.Signal, ""), "rest", p.Rollout.WordsIn(c, f.At))
-	case p.NoPods != nil:
-		return wording.Fill(n.NoPods, "n", p.NoPods.Desired)
-	case p.Usual != nil:
-		what := p.Usual.BriefIn(c)
-		if !f.At.IsZero() {
-			what = wording.Fill(n.Lasting, "what", what, "span", aiops.SpanWordsIn(c, f.At.Sub(p.Usual.Since)))
-		}
-		return joined(c, what, cmp.Or(p.Usual.OperationIn(c), logServices(c, p.LogServices)))
-	case p.Level != nil:
-		return joined(c, p.Level.WordsIn(c), logServices(c, p.LogServices), f.serving(c))
-	case p.Signal == aiops.SignalWorkloadUnavailable && f.Serving != nil && !f.Serving.OnlyNewVersionDown(p):
+	case p == nil || what.Kind == aiops.WhatUnavailable || what.Kind == aiops.WhatSignal && p.Signal == aiops.SignalWorkloadUnavailable && f.Serving != nil:
 		return f.serving(c)
-	}
-	if f.Serving.OnlyNewVersionDown(p) {
+	case what.Kind == aiops.WhatRollout:
+		return wording.Fill(c.Summary.RolloutProblem, "problem", aiops.ProblemLabelIn(c, p.Signal, ""), "rest", p.Rollout.WordsIn(c, f.At))
+	case what.Kind == aiops.WhatNoPods:
+		return wording.Fill(n.NoPods, "n", p.NoPods.Desired)
+	case what.Kind == aiops.WhatNewVersion:
 		return wording.Fill(n.NewVersionDown, "why", brokenWords(c, p))
+	case what.Number != nil && p.Usual != nil:
+		lasting := p.Usual.BriefIn(c)
+		if !f.At.IsZero() {
+			lasting = wording.Fill(n.Lasting, "what", lasting, "span", aiops.SpanWordsIn(c, f.At.Sub(p.Usual.Since)))
+		}
+		return joined(c, lasting, cmp.Or(p.Usual.OperationIn(c), logServices(c, p.LogServices)))
+	case what.Number != nil:
+		return joined(c, p.Level.WordsIn(c), logServices(c, p.LogServices), f.serving(c))
 	}
 	if p.Signal == aiops.SignalContainerCrash && p.Reason == aiops.ReasonPodTerminating && f.short() {
 		return joined(c, n.PodDeleting, f.serving(c))

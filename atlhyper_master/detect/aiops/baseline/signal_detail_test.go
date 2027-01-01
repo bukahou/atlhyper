@@ -27,6 +27,9 @@ func TestExtractEventAnomalies_DetailUsesLatestEvent(t *testing.T) {
 	if r == nil {
 		t.Fatal("应生成 critical_event")
 	}
+	if r.Reason != "Failed" {
+		t.Errorf("K8s 事件要带上原因码，实际 %q", r.Reason)
+	}
 	if !strings.HasPrefix(r.Detail, "Failed: Failed to pull image: ") {
 		t.Errorf("应取最近一条事件，Detail = %q", r.Detail)
 	}
@@ -60,6 +63,9 @@ func TestExtractDeploymentImpact_DetailNamesDeployment(t *testing.T) {
 	r := findResult(extractDeploymentImpact(snap, time.Now().Unix()), "default/pod/web-1", "deployment_impact")
 	if r == nil || r.Detail != "Deployment default/web 不可用 75%" {
 		t.Errorf("got %+v", r)
+	}
+	if !strings.Contains(r.Detail, "不可用 "+r.Reason+"%") || r.Reason == "" {
+		t.Errorf("工作负载不可用要带上不可用的百分比，实际 %q（%s）", r.Reason, r.Detail)
 	}
 }
 

@@ -562,13 +562,13 @@ func TestServiceWeights_Enhanced(t *testing.T) {
 		}
 	}
 
-	// 权重之和：打分是加权和、不除以总权重，这里钉住的是合计没有被无意改动
+	// 权重之和：统计通道是加权和、不除以总权重，这里钉住的是合计没有被无意改动（只走确定性通道的没有权重）
 	var sum float64
 	for _, cfg := range serviceConfigs {
 		sum += cfg.Weight
 	}
-	if math.Abs(sum-1.00) > 0.001 {
-		t.Errorf("service 权重之和应为 1.00, got %.3f", sum)
+	if math.Abs(sum-0.65) > 0.001 {
+		t.Errorf("service 权重之和应为 0.65, got %.3f", sum)
 	}
 }
 
@@ -588,13 +588,13 @@ func TestNodeWeights_Enhanced(t *testing.T) {
 		}
 	}
 
-	// 权重之和 = 1.0
+	// 统计通道的权重之和
 	var sum float64
 	for _, cfg := range nodeConfigs {
 		sum += cfg.Weight
 	}
-	if math.Abs(sum-1.0) > 0.001 {
-		t.Errorf("node 权重之和应为 1.0, got %.3f", sum)
+	if math.Abs(sum-0.80) > 0.001 {
+		t.Errorf("node 权重之和应为 0.80, got %.3f", sum)
 	}
 }
 
@@ -611,12 +611,12 @@ func TestLogsEntityWeights(t *testing.T) {
 		t.Error("logs 权重配置缺少 log_error_count")
 	}
 
-	// 权重之和 = 1.0
+	// 统计通道的权重之和
 	var sum float64
 	for _, cfg := range logsConfigs {
 		sum += cfg.Weight
 	}
-	if math.Abs(sum-1.0) > 0.001 {
-		t.Errorf("logs 权重之和应为 1.0, got %.3f", sum)
+	if math.Abs(sum-0.60) > 0.001 {
+		t.Errorf("logs 权重之和应为 0.60, got %.3f", sum)
 	}
 }

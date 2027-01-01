@@ -304,9 +304,10 @@ func toAIOpsTimeline(timeline []*database.AIOpsIncidentTimeline) []*aiops.Incide
 	return result
 }
 
-// displayRisk 时间线文字用界面同款 0-100 刻度（核心层为 [0,1]，约定见 api/gateway/handler/aiops/scale_risk.go）
-func displayRisk(v float64) string {
-	return fmt.Sprintf("%.0f", math.Round(v*100))
+// displayRisk 时间线里的风险分用界面同款 0-100 刻度（核心层为 [0,1]，约定见 api/gateway/handler/aiops/scale_risk.go）
+func displayRisk(v float64) *int {
+	risk := int(math.Round(v * 100))
+	return &risk
 }
 
 // MemberSignals 事件里每个成员各自的异常指标（直接读信号表，不按信号类型合并）

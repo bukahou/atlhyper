@@ -90,7 +90,7 @@ func TestTimelineRiskUsesDisplayScale(t *testing.T) {
 		details = append(details, tl.Detail)
 	}
 	joined := strings.Join(details, " | ")
-	for _, want := range []string{"风险 88", "风险 62"} {
+	for _, want := range []string{`"risk":88`, `"risk":62`} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("时间线应含 %q：%s", want, joined)
 		}
@@ -131,8 +131,8 @@ func TestStore_AppendsSignalTimeline(t *testing.T) {
 	if sig != "K8s 事件 Unhealthy: probe；容器 app: NotReady" {
 		t.Errorf("信号行 = %q", sig)
 	}
-	if d := repo.timeline[4].Detail; !strings.HasPrefix(d, "状态变更 → recovery") {
-		t.Errorf("恢复行文案保持不变（旧数据兼容依赖此前缀），got %q", d)
+	if d := repo.timeline[4].Detail; !strings.HasPrefix(d, `{"to":"recovery"`) {
+		t.Errorf("恢复行写明变成恢复观察，got %q", d)
 	}
 	for _, tl := range repo.timeline {
 		if tl.EntityKey != "ns/pod/a" {

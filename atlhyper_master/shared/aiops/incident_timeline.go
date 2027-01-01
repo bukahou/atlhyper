@@ -68,6 +68,16 @@ const (
 	TimelineNewUsualUndone = "new_usual_undone"
 )
 
+// StateChangeDetail 状态、严重度变化那几类时间线的内容：state_change、severity_raised、recovery_started、recurrence。
+// 老记录的 Detail 是一句话，读法见 detect/aiops/incident 的 oldStateChange
+type StateChangeDetail struct {
+	To       EntityState `json:"to,omitempty"`       // 变成哪个状态；severity_raised 状态没变，不写
+	Severity string      `json:"severity,omitempty"` // severity_raised：新的档位
+	Risk     *int        `json:"risk,omitempty"`     // 那一刻的风险分 0–100；建事件、关闭、对象已删除的不写
+	// Reason 关闭：为什么关（CloseReason*）；recovery_started：subject_deleted = 对象已删除，不是风险回落
+	Reason string `json:"reason,omitempty"`
+}
+
 // ExpectedOverdueDetail 转成正常故障那一条：原来算哪一种计划内（ExpectedKind*）、叫什么、为什么转（Overdue*）
 type ExpectedOverdueDetail struct {
 	Kind   string `json:"kind"`

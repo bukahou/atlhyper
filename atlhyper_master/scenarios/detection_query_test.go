@@ -109,5 +109,13 @@ func (w *sceneWorld) query(now time.Time) *cluster.OTelSnapshot {
 func (w *sceneWorld) runtime(a *sceneApp, now time.Time, rps float64) apm.ServiceRuntimeNow {
 	routines := 40 + 6*rps + 2*w.rng.NormFloat64()
 	heap := (60 + 40*w.rng.Float64()) * a.heap.at(now, 1) * (1 << 20)
-	return apm.ServiceRuntimeNow{Service: a.name, Namespace: a.ns, Language: "go", Goroutines: &routines, HeapBytes: &heap}
+	latest := apm.ServiceRuntimeNow{Service: a.name, Namespace: a.ns, Language: "go", Goroutines: &routines, HeapBytes: &heap}
+	if a.pool != nil {
+		used, most, waiting := 2.0, 10.0, 0.0
+		if a.pool.at(now, 0) > 0 {
+			used, waiting = most, 4
+		}
+		latest.Pools = []apm.RuntimePoolNow{{Name: "db", Used: &used, Max: &most, Pending: &waiting}}
+	}
+	return latest
 }

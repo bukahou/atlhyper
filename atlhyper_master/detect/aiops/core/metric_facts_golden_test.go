@@ -29,14 +29,14 @@ var factMetrics = []string{
 	// 节点
 	"cpu_usage", "memory_usage", "disk_usage", "psi_cpu", "psi_memory", "psi_io", "memory_pressure", "disk_pressure", "pid_pressure", "node_down",
 	// 入口
-	"error_rate", "avg_latency", "request_rate",
+	"error_rate", "avg_latency",
 	// 集群底层
 	"platform_pod_network", "platform_disk_write", "platform_etcd", "platform_datastore", "platform_dns",
 }
 
 // otherNames 没登记的名字：库里的旧记录、告警条件的指标键、按名字猜类别的每一种写法
 var otherNames = []string{
-	"", "something_new", "Apm_error_rate", "runtime_threads", "db_pool_waiting", "io_pressure", "log_error_ratio", "log_fatal_count",
+	"", "something_new", "request_rate", "Apm_error_rate", "runtime_threads", "db_pool_waiting", "io_pressure", "log_error_ratio", "log_fatal_count",
 	"grpc_latency_p50", "http_error_rate_5xx", "swap_usage", "psi_irq",
 	"service.error_rate", "service.p95", "service.rps", "pod.memory_limit_pct", "node.temperature", "probe.consecutive_failures",
 }

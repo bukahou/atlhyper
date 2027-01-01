@@ -371,6 +371,7 @@ func extractEventAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiops.An
 			Score:        0.85,
 			IsAnomaly:    true,
 			DetectedAt:   now,
+			Reason:       ev.Reason,
 			Detail:       ev.Reason + ": " + truncateRunes(ev.Message, maxEventDetailRunes),
 		})
 	}
