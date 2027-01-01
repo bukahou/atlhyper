@@ -1,6 +1,7 @@
-// Package archguard 只有测试：主控的包分成几组，上面的组可以用下面的，反过来不行，同一层的几组互相不用。
+// Package archguard 只有测试，守着谁能用谁。只看不带测试的代码，测试里可以反着用。
 //
-// 分组与上下次序在 groups_test.go。只看不带测试的代码，测试里可以反着用。
+//   - 主控的包分成几组，上面的组可以用下面的，反过来不行，同一层的几组互相不用：分组与上下次序在 groups_test.go
+//   - 几个程序之间互不引用，共用的放在 common 与 model_v3：programs_test.go
 package archguard
 
 import (
@@ -18,8 +19,8 @@ import (
 
 const (
 	repoRoot     = "../.."
+	modulePrefix = "AtlHyper/"
 	masterDir    = "atlhyper_master_v2"
-	importPrefix = "AtlHyper/" + masterDir + "/"
 	tablePath    = "tools/archguard/groups_test.go"
 )
 
@@ -89,12 +90,16 @@ func violations(packages []string, uses map[packageUse][]string, groups map[stri
 	return out
 }
 
-// masterSource 主控有哪些包、互相怎么用：读源文件的引用段，不管编译条件，不算测试。最外面那个包不算
-func masterSource(t *testing.T) (packages []string, uses map[packageUse][]string) {
+// sourceFile 一个源文件引用了本仓的哪些包。两样都从仓根写起，如 atlhyper_agent/agent.go、common/logger
+type sourceFile struct {
+	path string
+	uses []string
+}
+
+// readSources 一个文件夹下面的源文件各引用了本仓的哪些包：只读引用段，不管编译条件，不算测试与 testdata
+func readSources(t *testing.T, dir string) (files []sourceFile) {
 	t.Helper()
-	root := filepath.Join(repoRoot, masterDir)
-	uses = map[packageUse][]string{}
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	err := filepath.WalkDir(filepath.Join(repoRoot, dir), func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -107,37 +112,53 @@ func masterSource(t *testing.T) (packages []string, uses map[packageUse][]string
 		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
-		rel, err := filepath.Rel(root, path)
+		rel, err := filepath.Rel(repoRoot, path)
 		if err != nil {
 			return err
-		}
-		file := filepath.ToSlash(rel)
-		i := strings.LastIndex(file, "/")
-		if i < 0 {
-			return nil
-		}
-		pkg := file[:i]
-		if !slices.Contains(packages, pkg) {
-			packages = append(packages, pkg)
 		}
 		parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
 		if err != nil {
 			return err
 		}
+		file := sourceFile{path: filepath.ToSlash(rel)}
 		for _, spec := range parsed.Imports {
 			imported, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {
 				return err
 			}
-			if to, ok := strings.CutPrefix(imported, importPrefix); ok {
-				use := packageUse{from: pkg, to: to}
-				uses[use] = append(uses[use], file)
+			if to, ok := strings.CutPrefix(imported, modulePrefix); ok {
+				file.uses = append(file.uses, to)
 			}
 		}
+		files = append(files, file)
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	return files
+}
+
+// masterSource 主控有哪些包、互相怎么用。最外面那个包不算
+func masterSource(t *testing.T) (packages []string, uses map[packageUse][]string) {
+	t.Helper()
+	uses = map[packageUse][]string{}
+	for _, source := range readSources(t, masterDir) {
+		file := strings.TrimPrefix(source.path, masterDir+"/")
+		i := strings.LastIndex(file, "/")
+		if i < 0 {
+			continue
+		}
+		pkg := file[:i]
+		if !slices.Contains(packages, pkg) {
+			packages = append(packages, pkg)
+		}
+		for _, used := range source.uses {
+			if to, ok := strings.CutPrefix(used, masterDir+"/"); ok {
+				use := packageUse{from: pkg, to: to}
+				uses[use] = append(uses[use], file)
+			}
+		}
 	}
 	return packages, uses
 }
