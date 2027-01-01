@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/history"
 	"AtlHyper/model/metrics"
@@ -95,7 +96,7 @@ func (m *machineRows) disks(facts *machineFacts) []history.DiskHour {
 	devices := map[string]bool{}
 	for _, kind := range []string{machineRead, machineWrite} {
 		for dev := range m.named[kind] {
-			if isWholeBlockDevice(dev) {
+			if nodequery.IsWholeBlockDevice(dev) {
 				devices[dev] = true
 			}
 		}
@@ -105,7 +106,7 @@ func (m *machineRows) disks(facts *machineFacts) []history.DiskHour {
 		whole = append(whole, dev)
 	}
 	slices.Sort(whole)
-	primary := primaryIODevice(facts.disks, func() []string { return whole })
+	primary := nodequery.PrimaryIODevice(facts.disks, func() []string { return whole })
 	out := make([]history.DiskHour, 0, len(whole))
 	for _, dev := range whole {
 		if !metrics.OwnDisk(dev) && dev != primary {

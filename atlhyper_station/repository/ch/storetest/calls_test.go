@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/testutil/mock"
 	"AtlHyper/model/apm"
@@ -85,7 +86,7 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 		"NewMachineLogRepository":        as(query.NewMachineLogRepository(client)),
 		"NewMachineContainerRepository":  as(query.NewMachineContainerRepository(client)),
 		"NewMachineScriptRepository":     as(query.NewMachineScriptRepository(client)),
-		"NewMetricsQueryRepository":      as(query.NewMetricsQueryRepository(client, nodes())),
+		"NewMetricsQueryRepository":      as(nodequery.NewMetricsQueryRepository(client, nodes())),
 		"NewConformanceRepository":       as(query.NewConformanceRepository(client)),
 		"NewLogQueryRepository":          as(query.NewLogQueryRepository(client)),
 		"NewRuntimeQueryRepository":      as(query.NewRuntimeQueryRepository(client)),
@@ -484,8 +485,8 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"VerifyEnumContracts":         does(func(ctx context.Context) { query.VerifyEnumContracts(ctx, client) }),
 		"VerifyNodeHostIDs":           does(func(ctx context.Context) { query.VerifyNodeHostIDs(ctx, client, nodes()) }),
 		"VerifyProbeMetricsCollected": does(func(ctx context.Context) { query.VerifyProbeMetricsCollected(ctx, client) }),
-		"NodeNamesByIP":               does(func(ctx context.Context) { _, _ = query.NodeNamesByIP(client, nodes())(ctx) }),
-		"QueryActiveHostIDs":          one(func(ctx context.Context) (any, error) { return anyOf(query.QueryActiveHostIDs(ctx, client)) }),
+		"NodeNamesByIP":               does(func(ctx context.Context) { _, _ = nodequery.NodeNamesByIP(client, nodes())(ctx) }),
+		"QueryActiveHostIDs":          one(func(ctx context.Context) (any, error) { return anyOf(nodequery.QueryActiveHostIDs(ctx, client)) }),
 		"IngressHistoryOf": does(func(ctx context.Context) {
 			_, _, _ = query.IngressHistoryOf(client, traefikBackends{})(ctx, "AND TimeUnix >= now() - INTERVAL 3600 SECOND", nil, 60)
 		}),

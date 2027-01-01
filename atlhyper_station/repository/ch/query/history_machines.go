@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/command"
@@ -32,7 +33,7 @@ type historyHoursRepository struct {
 
 // NewHistoryHoursRepository 创建按小时统计机器与网址的查询仓库
 func NewHistoryHoursRepository(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository, backends repository.BackendNameSource) repository.HistoryHoursRepository {
-	return &historyHoursRepository{client: client, slo: IngressHistoryOf(client, backends), nodes: NodeNamesByIP(client, nodeRepo)}
+	return &historyHoursRepository{client: client, slo: IngressHistoryOf(client, backends), nodes: nodequery.NodeNamesByIP(client, nodeRepo)}
 }
 
 // 一行是哪一项
@@ -125,7 +126,7 @@ var machineMinutes = []string{
 			SELECT ` + machineMinute + `, ` + machineHost + `, '` + machineMount + `' AS kind, Attributes['mountpoint'] AS name,
 			       (1 - avgIf(Value, MetricName = 'node_filesystem_avail_bytes') / avgIf(Value, MetricName = 'node_filesystem_size_bytes')) * 100 AS v
 			FROM otel_metrics_gauge
-			WHERE MetricName IN ('node_filesystem_size_bytes', 'node_filesystem_avail_bytes') AND ` + machineRange + ` AND ` + mountedFilesystemCondition + `
+			WHERE MetricName IN ('node_filesystem_size_bytes', 'node_filesystem_avail_bytes') AND ` + machineRange + ` AND ` + nodequery.MountedFilesystemCondition + `
 			GROUP BY ts, host, name
 			HAVING avgIf(Value, MetricName = 'node_filesystem_size_bytes') > 0 AND countIf(MetricName = 'node_filesystem_avail_bytes') > 0`,
 }
@@ -139,7 +140,7 @@ var machineCapacitySQL = `
 		       Attributes['mountpoint'] AS mount, Attributes['device'] AS device, max(Value)
 		FROM otel_metrics_gauge
 		WHERE MetricName IN ('node_memory_MemTotal_bytes', 'node_filesystem_size_bytes') AND ` + machineRange + `
-		  AND (MetricName = 'node_memory_MemTotal_bytes' OR (` + mountedFilesystemCondition + `))
+		  AND (MetricName = 'node_memory_MemTotal_bytes' OR (` + nodequery.MountedFilesystemCondition + `))
 		GROUP BY host, kind, mount, device
 		LIMIT ` + fmt.Sprint(maxMachineHourRows)
 
@@ -200,7 +201,7 @@ func (r *historyHoursRepository) MachineHours(ctx context.Context, rng command.H
 	}
 	out := make([]history.MachineHour, 0, len(byKey))
 	for key, rows := range byKey {
-		out = append(out, rows.hour(key.hour, nodeNameOfHost(key.host, names), facts[key.host]))
+		out = append(out, rows.hour(key.hour, nodequery.NodeNameOfHost(key.host, names), facts[key.host]))
 	}
 	slices.SortFunc(out, func(a, b history.MachineHour) int {
 		return cmp.Or(cmp.Compare(a.Hour, b.Hour), strings.Compare(a.Node, b.Node))

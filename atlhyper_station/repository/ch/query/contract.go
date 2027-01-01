@@ -25,6 +25,7 @@ import (
 
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/repository"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
@@ -210,7 +211,7 @@ func VerifyNodeHostIDs(ctx context.Context, client sdk.ClickHouseClient, nodes r
 		logger.Warn("[契约自检] 节点标识核对：取 K8s 节点失败", "err", err)
 		return
 	}
-	hostIDs, err := QueryActiveHostIDs(ctx, client)
+	hostIDs, err := nodequery.QueryActiveHostIDs(ctx, client)
 	if err != nil {
 		logger.Warn("[契约自检] 节点标识核对：查询失败", "table", "otel_metrics_gauge", "column", hostIDColumn, "err", err)
 		return

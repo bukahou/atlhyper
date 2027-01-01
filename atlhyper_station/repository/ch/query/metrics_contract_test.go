@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/common/logger/loggertest"
 	"AtlHyper/model/metrics"
@@ -77,7 +78,7 @@ func TestVerifyMetricsCollected_AsksEverOnlyWhenEmpty(t *testing.T) {
 
 // 有没有过节点指标只看集群自己的节点：外面的机器送来的不算
 func TestNodeMetricsEverQuery_LeavesMachinesOut(t *testing.T) {
-	if !strings.Contains(nodeMetricsEverQuery, ClusterNodesOnly) {
+	if !strings.Contains(nodeMetricsEverQuery, nodequery.ClusterNodesOnly) {
 		t.Errorf("有没有过节点指标：%s", nodeMetricsEverQuery)
 	}
 }

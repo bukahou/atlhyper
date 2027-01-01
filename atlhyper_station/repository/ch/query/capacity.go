@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
@@ -31,7 +32,7 @@ type capacityRepository struct {
 
 // NewCapacityQueryRepository 创建容量查询仓库；nodeRepo 用于把主机标识对回节点名
 func NewCapacityQueryRepository(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository) repository.CapacityQueryRepository {
-	return &capacityRepository{client: client, ips: NodeNamesByIP(client, nodeRepo)}
+	return &capacityRepository{client: client, ips: nodequery.NodeNamesByIP(client, nodeRepo)}
 }
 
 // nodeMemoryDailyQuery 节点内存每天的最大用量：先按 5 分钟平均（同一时刻的总量与可用量配对，也压掉单点毛刺），再取当天最大
@@ -76,7 +77,7 @@ func diskDailyQuery() string {
 			FROM otel_metrics_gauge
 			WHERE MetricName IN ('node_filesystem_size_bytes', 'node_filesystem_avail_bytes')
 			  AND TimeUnix >= now() - INTERVAL ? SECOND
-			  AND ` + mountedFilesystemCondition + `
+			  AND ` + nodequery.MountedFilesystemCondition + `
 			GROUP BY host, mp, dev, fs, day, bucket
 			HAVING total > 0 AND n_avail > 0
 		)
@@ -130,7 +131,7 @@ func (r *capacityRepository) CapacityDaily(ctx context.Context, since time.Durat
 			rows.Close()
 			return nil, err
 		}
-		out.Nodes = append(out.Nodes, metrics.NodeMemoryDay{Node: nodeNameOfHost(host, ipMap), Day: day, MaxPct: maxUsed, TotalBytes: int64(total)})
+		out.Nodes = append(out.Nodes, metrics.NodeMemoryDay{Node: nodequery.NodeNameOfHost(host, ipMap), Day: day, MaxPct: maxUsed, TotalBytes: int64(total)})
 	}
 	err = rows.Err()
 	rows.Close()
@@ -174,7 +175,7 @@ func (r *capacityRepository) diskDaily(ctx context.Context, sec int64, ipMap map
 		if err := rows.Scan(&host, &d.Mount, &d.Device, &d.FSType, &d.Day, &maxUsed, &total); err != nil {
 			return nil, err
 		}
-		d.Node, d.MaxPct, d.TotalBytes = nodeNameOfHost(host, ipMap), maxUsed, int64(total)
+		d.Node, d.MaxPct, d.TotalBytes = nodequery.NodeNameOfHost(host, ipMap), maxUsed, int64(total)
 		out = append(out, d)
 	}
 	return out, rows.Err()

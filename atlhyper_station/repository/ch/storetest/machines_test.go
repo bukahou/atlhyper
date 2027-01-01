@@ -21,6 +21,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/service/machineintake"
 	"AtlHyper/model/agentproto"
@@ -249,7 +250,7 @@ func checkContainers(t *testing.T, client sdk.ClickHouseClient) {
 // 冒充不了集群里的节点，也夹带不了别的指标；同一批进了两遍的，查出来的数与进一遍的一样
 func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 	ctx := context.Background()
-	repo := query.NewMetricsQueryRepository(client, nodes())
+	repo := nodequery.NewMetricsQueryRepository(client, nodes())
 	inCluster, err := repo.ListAllNodeMetrics(ctx)
 	if err != nil {
 		t.Fatal(err)

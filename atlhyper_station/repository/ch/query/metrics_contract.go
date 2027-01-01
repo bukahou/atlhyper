@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
@@ -57,9 +58,9 @@ func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient, du
 		}
 	}
 
-	missing, hardwareAbsent, optionalAbsent := missingMetrics(collected)
+	missing, hardwareAbsent, optionalAbsent := nodequery.MissingMetrics(collected)
 	for _, name := range optionalAbsent {
-		logger.Info("[契约自检] 可以没有的指标没有采到", "指标", name, "没有时", optionalMetrics[name])
+		logger.Info("[契约自检] 可以没有的指标没有采到", "指标", name, "没有时", nodequery.OptionalMetrics[name])
 	}
 	if len(hardwareAbsent) > 0 {
 		logger.Info("[契约自检] 部分指标当前节点硬件不提供，对应卡片显示「无数据」",
@@ -73,14 +74,14 @@ func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient, du
 		return
 	}
 	logger.Info("[契约自检] 通过", "table", "otel_metrics", "column", "MetricName",
-		"清单", len(NodeExporterMetrics), "缺失", 0)
+		"清单", len(nodequery.NodeExporterMetrics), "缺失", 0)
 }
 
 // nodeMetricsNever 一次都没来过不是漂移：采集节点的部件可以不装、可以晚装。来过之后又没了才是出了问题
 const nodeMetricsNever = "[契约自检] 跳过：还没有收到过任何节点指标（没有装采集节点的部件，或它还没有送到）"
 
 // nodeMetricsEverQuery 保留期里有没有过节点指标。按一个指标名查：表的排序键里有指标名，不用整表扫
-const nodeMetricsEverQuery = "SELECT MetricName FROM otel_metrics_gauge WHERE MetricName = 'node_load1' AND " + ClusterNodesOnly + " LIMIT 1"
+const nodeMetricsEverQuery = "SELECT MetricName FROM otel_metrics_gauge WHERE MetricName = 'node_load1' AND " + nodequery.ClusterNodesOnly + " LIMIT 1"
 
 func nodeMetricsEverCollected(ctx context.Context, client sdk.ClickHouseClient) (bool, error) {
 	rows, err := client.Query(ctx, nodeMetricsEverQuery)
@@ -99,7 +100,7 @@ func recentMetricNames(ctx context.Context, client sdk.ClickHouseClient, table s
 	// table 来自本文件白名单，非外部输入。
 	q := fmt.Sprintf(
 		"SELECT DISTINCT MetricName FROM %s WHERE MetricName LIKE 'node_%%' AND TimeUnix > now() - INTERVAL %s AND %s",
-		table, metricsCollectedWindow, ClusterNodesOnly)
+		table, metricsCollectedWindow, nodequery.ClusterNodesOnly)
 	rows, err := client.Query(ctx, q)
 	if err != nil {
 		return nil, err

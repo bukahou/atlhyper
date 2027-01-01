@@ -24,6 +24,7 @@ import (
 	chrepo "AtlHyper/atlhyper_station/repository/ch"
 	"AtlHyper/atlhyper_station/repository/ch/memorytables"
 	chquery "AtlHyper/atlhyper_station/repository/ch/query"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	k8srepo "AtlHyper/atlhyper_station/repository/k8s"
 	"AtlHyper/atlhyper_station/scheduler"
 	sdkpkg "AtlHyper/atlhyper_station/sdk"
@@ -135,7 +136,7 @@ func New() (*Agent, error) {
 			store = chquery.NewStoreGate(chClient)
 			traceQueryRepo = chquery.NewTraceQueryRepository(chClient)
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
-			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, kinds.Nodes)
+			metricsQueryRepo = nodequery.NewMetricsQueryRepository(chClient, kinds.Nodes)
 			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, kinds.Nodes)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
 			machineIntake = machineintake.NewForwarder(machine.CollectorAddress, machine.CollectorAppsAddress)

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/common/metricnames"
 )
@@ -46,16 +47,16 @@ func TestCapacityQueries_BoundedAndCatalogued(t *testing.T) {
 	}
 	disk := queries["节点磁盘"]
 	for _, m := range []string{"node_filesystem_size_bytes", "node_filesystem_avail_bytes"} {
-		if !strings.Contains(disk, "'"+m+"'") || !slices.Contains(NodeExporterMetrics, m) {
+		if !strings.Contains(disk, "'"+m+"'") || !slices.Contains(nodequery.NodeExporterMetrics, m) {
 			t.Errorf("节点磁盘查询要用统一名清单里的 %s", m)
 		}
 	}
-	if !strings.Contains(disk, mountedFilesystemCondition) {
+	if !strings.Contains(disk, nodequery.MountedFilesystemCondition) {
 		t.Error("节点磁盘只看挂在本机盘上的文件系统（与节点详情的分区同一个过滤）")
 	}
 	for _, part := range []string{"'tmpfs'", "'overlay'", "'nfs4'", "'cifs'", "NOT startsWith(Attributes['fstype'], 'fuse.')", "Attributes['mountpoint'] != ''"} {
-		if !strings.Contains(mountedFilesystemCondition, part) {
-			t.Errorf("过滤里少了 %s：%s", part, mountedFilesystemCondition)
+		if !strings.Contains(nodequery.MountedFilesystemCondition, part) {
+			t.Errorf("过滤里少了 %s：%s", part, nodequery.MountedFilesystemCondition)
 		}
 	}
 }

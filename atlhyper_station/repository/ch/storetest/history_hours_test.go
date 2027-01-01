@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository/ch/query"
+	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/command"
 	"AtlHyper/model/history"
@@ -49,7 +50,7 @@ func checkHistoryHours(t *testing.T, client sdk.ClickHouseClient, now time.Time)
 	if err != nil || cut {
 		t.Fatalf("各台机器按小时的统计：%v，行数到了上限 = %v", err, cut)
 	}
-	curves, err := query.NewMetricsQueryRepository(client, nodes()).GetNodeMetricsHistory(ctx, nodeName, rng.From, rng.To)
+	curves, err := nodequery.NewMetricsQueryRepository(client, nodes()).GetNodeMetricsHistory(ctx, nodeName, rng.From, rng.To)
 	if err != nil {
 		t.Fatal(err)
 	}
