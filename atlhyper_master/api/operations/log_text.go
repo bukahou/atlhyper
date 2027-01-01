@@ -57,7 +57,6 @@ func withoutContainerLogs(req *model.CreateCommandRequest, res *command.Result) 
 	// 每条照原样留着（AI 的结果每条多一个去掉了几个属性），只看有没有服务名
 	var page map[string]json.RawMessage
 	var logs []json.RawMessage
-	var total int64
 	if json.Unmarshal([]byte(res.Output), &page) != nil || page["containerLogs"] == nil && json.Unmarshal(page["logs"], &logs) != nil {
 		return withheld("日志列表解析不了")
 	}
@@ -73,7 +72,10 @@ func withoutContainerLogs(req *model.CreateCommandRequest, res *command.Result) 
 	if len(kept) == len(logs) {
 		return res
 	}
-	_ = json.Unmarshal(page["total"], &total)
+	var total int64
+	if json.Unmarshal(page["total"], &total) != nil {
+		return withheld("日志列表的总数解析不了")
+	}
 	page["logs"], _ = json.Marshal(kept)
 	page["total"], _ = json.Marshal(total - int64(len(logs)-len(kept)))
 	b, err := json.Marshal(page)
