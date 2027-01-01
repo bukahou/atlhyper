@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"AtlHyper/model/log"
-
-	_ "modernc.org/sqlite"
 )
 
 // ──────────────────────────────────────────────────────────────

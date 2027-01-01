@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/sdk"
+
+	_ "modernc.org/sqlite"
 )
 
 // cannedClient 按查询文本给出事先在 SQLite 上备好的结果，并记下每条查询收到的参数。
