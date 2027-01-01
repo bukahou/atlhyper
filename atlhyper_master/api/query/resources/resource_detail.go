@@ -1,4 +1,4 @@
-package query
+package resources
 
 import (
 	"context"
@@ -37,9 +37,9 @@ type sloDomainLister interface {
 type ResourceDetailQuery struct {
 	store   datahub.Store
 	changes latestChanges     // 可选：nil 时 Deployment 的「上次更新」为空
-	probes  ProbeStatusReader // 可选：nil 时 Ingress 的证书都是「探测里没有」
+	Probes  ProbeStatusReader // 可选：nil 时 Ingress 的证书都是「探测里没有」
 	// sloDomains 可选：nil 时 Ingress 不链到 SLO
-	sloDomains sloDomainLister
+	SLODomains sloDomainLister
 }
 
 // NewResourceDetailQuery 创建 ResourceDetailQuery
@@ -230,8 +230,8 @@ func (q *ResourceDetailQuery) ingressCerts(ctx context.Context, clusterID string
 	}
 	byHost := map[string]model.ProbeHostStatus{}
 	failed := false
-	if q.probes != nil {
-		rows, err := q.probes.ProbeStatuses(ctx, clusterID)
+	if q.Probes != nil {
+		rows, err := q.Probes.ProbeStatuses(ctx, clusterID)
 		if err != nil {
 			resourceDetailLog.Warn("读探测结果失败，Ingress 抽屉的证书写没取到", "cluster", clusterID, "err", err)
 			failed = true
@@ -261,10 +261,10 @@ func (q *ResourceDetailQuery) ingressCerts(ctx context.Context, clusterID string
 // ingressSLOHosts 规则与 TLS 里在 SLO 页有入口的域名（按规则在前、TLS 在后的出现顺序）
 func (q *ResourceDetailQuery) ingressSLOHosts(ctx context.Context, clusterID string, d *model.IngressDetail) ([]string, error) {
 	out := []string{}
-	if q.sloDomains == nil {
+	if q.SLODomains == nil {
 		return out, nil
 	}
-	domains, err := q.sloDomains.GetSLOAllDomains(ctx, clusterID)
+	domains, err := q.SLODomains.GetSLOAllDomains(ctx, clusterID)
 	if err != nil {
 		return nil, fmt.Errorf("读 SLO 的入口: %w", err)
 	}

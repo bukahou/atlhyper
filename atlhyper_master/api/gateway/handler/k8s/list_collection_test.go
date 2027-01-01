@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/api/query"
+	resourcesquery "AtlHyper/atlhyper_master/api/query/resources"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/model/cluster"
@@ -99,7 +99,7 @@ func TestGatewayList_NoPermission(t *testing.T) {
 // storeQuery 真的内存仓库 + 真的 K8s 查询：Deployment 列表从 Agent 上报的快照一路到接口响应
 type storeQuery struct {
 	service.Query
-	k8s *query.K8sQuery
+	k8s *resourcesquery.K8sQuery
 }
 
 func (s storeQuery) GetSnapshot(ctx context.Context, clusterID string) (*cluster.ClusterSnapshot, error) {
@@ -113,7 +113,7 @@ func (storeQuery) LatestChangeAt(context.Context, string, string) (map[string]ti
 // 下一轮采到了就回到「采到」
 func TestDeploymentList_FromStoredSnapshot(t *testing.T) {
 	store := memory.NewMemoryStore(time.Minute, time.Hour)
-	q := storeQuery{k8s: query.NewK8sQuery(store)}
+	q := storeQuery{k8s: resourcesquery.NewK8sQuery(store)}
 	now := time.Now().UTC().Truncate(time.Second)
 	last := now.Add(-20 * time.Second)
 	deploy := cluster.Deployment{Summary: cluster.DeploymentSummary{Name: "web", Namespace: "default"}}

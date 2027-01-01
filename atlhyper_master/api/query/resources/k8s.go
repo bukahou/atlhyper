@@ -1,5 +1,5 @@
 // K8s 资源快照查询实现
-package query
+package resources
 
 import (
 	"context"

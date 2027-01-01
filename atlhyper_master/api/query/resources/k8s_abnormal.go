@@ -1,4 +1,4 @@
-package query
+package resources
 
 import (
 	"AtlHyper/atlhyper_master/api/convert"

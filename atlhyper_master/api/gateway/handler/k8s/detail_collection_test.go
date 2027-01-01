@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master/api/query"
+	resourcesquery "AtlHyper/atlhyper_master/api/query/resources"
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/cluster"
@@ -118,8 +118,8 @@ func TestDetailHandler_NotCollectedMatchesSpec(t *testing.T) {
 // Agent 上报的快照里 Deployment 这一类这一轮的情况 → 存进仓库 → 详情接口（真的内存仓库 + 真的详情查询）
 func TestDeploymentDetail_FromStoredSnapshot(t *testing.T) {
 	store := memory.NewMemoryStore(time.Minute, time.Hour)
-	snaps := query.NewK8sQuery(store)
-	details := query.NewResourceDetailQuery(store, nil)
+	snaps := resourcesquery.NewK8sQuery(store)
+	details := resourcesquery.NewResourceDetailQuery(store, nil)
 	h := DetailHandler(snaps, true, cluster.StaleKindDeployments, details.GetDeploymentDetail)
 	now := time.Now().UTC().Truncate(time.Second)
 	last := now.Add(-20 * time.Second)

@@ -8,6 +8,7 @@ package query
 import (
 	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
 	infraquery "AtlHyper/atlhyper_master/api/query/infra"
+	resourcesquery "AtlHyper/atlhyper_master/api/query/resources"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
@@ -16,8 +17,8 @@ import (
 
 // QueryService Query 层的对外入口：各功能域小服务的组合
 type QueryService struct {
-	*K8sQuery
-	*ResourceDetailQuery
+	*resourcesquery.K8sQuery
+	*resourcesquery.ResourceDetailQuery
 	*infraquery.OTelQuery
 	*SLOQuery
 	*incidentsquery.AIOpsQuery
@@ -31,7 +32,7 @@ type QueryService struct {
 	*AboutQuery
 	*ChangeQuery
 	*servicesquery.ServicesQuery
-	*SearchQuery
+	*resourcesquery.SearchQuery
 	*servicesquery.ConformanceQuery
 	*infraquery.MachineQuery
 	*infraquery.HomeQuery
@@ -68,7 +69,7 @@ func NewOverviewQuery(store datahub.Store, bus mq.Producer, eventRepo database.C
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
 func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q := &QueryService{
-		K8sQuery:      NewK8sQuery(deps.Store),
+		K8sQuery:      resourcesquery.NewK8sQuery(deps.Store),
 		OTelQuery:     infraquery.NewOTelQuery(deps.Store, deps.AIOpsEngine),
 		SLOQuery:      NewSLOQuery(deps.SLORepo),
 		AIOpsQuery:    incidentsquery.NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
@@ -96,15 +97,15 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	}
 	q.AIOpsQuery.Plans = deps.ActionPlanRepo
 	q.AIOpsQuery.PlanTitles = deps.ActionPlanRepo
-	q.ResourceDetailQuery = NewResourceDetailQuery(deps.Store, q.ChangeQuery)
-	q.ResourceDetailQuery.probes, q.SLOQuery.probes = deps.ProbeStatus, deps.ProbeList
-	q.ResourceDetailQuery.sloDomains = q.SLOQuery
+	q.ResourceDetailQuery = resourcesquery.NewResourceDetailQuery(deps.Store, q.ChangeQuery)
+	q.ResourceDetailQuery.Probes, q.SLOQuery.probes = deps.ProbeStatus, deps.ProbeList
+	q.ResourceDetailQuery.SLODomains = q.SLOQuery
 	q.ServicesQuery = servicesquery.NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.ServicesQuery.SLOTargets = q.SLOQuery
 	q.ServicesQuery.Releases = q.ChangeQuery
 	q.ServicesQuery.Colors, q.ServicesQuery.Stored = deps.ServiceColors, deps.LongHistory
 	q.HomeQuery = &infraquery.HomeQuery{Graph: q.ServicesQuery, Nodes: q.OTelQuery, Outside: q.MachineQuery}
-	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
+	q.SearchQuery = resourcesquery.NewSearchQuery(deps.Store, deps.AIOpsEngine)
 	q.ConformanceQuery = servicesquery.NewConformanceQuery(deps.Store)
 	if deps.ErrorGroups != nil {
 		q.SearchQuery.SetErrorSource(deps.ErrorGroups)

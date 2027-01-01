@@ -1,5 +1,5 @@
 // 写操作弹窗里的事实与提醒：从最新快照里数
-package query
+package resources
 
 import (
 	"context"

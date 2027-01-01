@@ -6,12 +6,13 @@ import (
 	"AtlHyper/atlhyper_master/api/query"
 	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
 	infraquery "AtlHyper/atlhyper_master/api/query/infra"
+	resourcesquery "AtlHyper/atlhyper_master/api/query/resources"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 )
 
 var (
-	_ QueryK8s             = (*query.K8sQuery)(nil)
-	_ QueryResourceDetail  = (*query.ResourceDetailQuery)(nil)
+	_ QueryK8s             = (*resourcesquery.K8sQuery)(nil)
+	_ QueryResourceDetail  = (*resourcesquery.ResourceDetailQuery)(nil)
 	_ QueryOTel            = (*infraquery.OTelQuery)(nil)
 	_ QueryMachines        = (*infraquery.MachineQuery)(nil)
 	_ QueryHome            = (*infraquery.HomeQuery)(nil)
@@ -29,7 +30,7 @@ var (
 	_ QueryAbout           = (*query.AboutQuery)(nil)
 	_ QueryChanges         = (*query.ChangeQuery)(nil)
 	_ QueryServices        = (*servicesquery.ServicesQuery)(nil)
-	_ QuerySearch          = (*query.SearchQuery)(nil)
+	_ QuerySearch          = (*resourcesquery.SearchQuery)(nil)
 	_ QueryConformance     = (*servicesquery.ConformanceQuery)(nil)
 	_ Query                = (*query.QueryService)(nil)
 )

@@ -8,6 +8,7 @@ import (
 	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
 	"AtlHyper/atlhyper_master/api/query/incidents/chain"
 	infraquery "AtlHyper/atlhyper_master/api/query/infra"
+	resourcesquery "AtlHyper/atlhyper_master/api/query/resources"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
@@ -75,10 +76,10 @@ type QueryServiceDeps struct {
 	ServiceColors    servicesquery.ServiceColorReader      // 可选（页面上每个服务是第几种颜色），nil = 都是灰的
 	EntryPaths       entrypath.IncidentPaths               // 可选（入口事件路径上组件的变更算有关），nil = 按原来的规则
 	History          chain.HistoryReader                   // 可选（快照盖不住时间轴时的历史曲线），nil = 这些行只写「只有最近 1 小时」
-	ProbeStatus      ProbeStatusReader                     // 可选（Ingress 抽屉的证书），nil = 证书都是「探测里没有」
+	ProbeStatus      resourcesquery.ProbeStatusReader      // 可选（Ingress 抽屉的证书），nil = 证书都是「探测里没有」
 	ProbeList        ProbeListReader                       // 可选（SLO 页各个网址从外面打不打得开），nil = 没有探测那一段
 	RuntimeSeries    chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
-	ErrorGroups      ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
+	ErrorGroups      resourcesquery.ErrorSearchSource      // 可选（⌘K 搜错误），nil = 不搜错误
 	ErrorGroupNames  incidentsquery.ErrorGroupNamer        // 可选（调查步骤里按指纹查错误时写名字），nil = 写指纹的前 8 位
 	ActionPlanRepo   database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
 	LongHistory      LongHistoryReader                     // 可选（更长的历史：主控存着的按小时、按天），nil = 问到就报没有接上
