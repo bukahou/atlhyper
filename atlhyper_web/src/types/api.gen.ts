@@ -4970,7 +4970,7 @@ export interface components {
                 from: string;
                 to: string;
             }[];
-            /** @description rollout：改到的 sidecar 容器（换镜像、改资源、改别的设置、加或减一个）；没改到 sidecar 时不给。images 里也列着它们，「发布到哪一版」（version）不看它们 */
+            /** @description rollout：改到的 sidecar 容器（换镜像、改资源、改别的设置、加或减一个），不重复、按名字排；没改到 sidecar 时不给。images 里也列着它们，「发布到哪一版」（version）不看它们 */
             sidecars?: string[];
             /** @description rollout：requests / limits 改过 */
             resourcesChanged?: boolean;

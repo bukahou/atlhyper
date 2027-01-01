@@ -112,7 +112,7 @@ function changeParts(item: ChangeItem, s: Text): ChangeParts {
       if (d.envChanged) sub.push(c.envChanged);
       for (const p of d.parts ?? []) sub.push(c.part[p] ?? p);
       if (d.sidecars?.length) {
-        sidecarNote = fill(c.sidecars, { names: [...new Set(d.sidecars)].sort().join(c.listSeparator) });
+        sidecarNote = fill(c.sidecars, { names: d.sidecars.join(c.listSeparator) });
         sub.push(sidecarNote);
       }
       // 后端没认出改了什么（包括更早记下的发布）：写明镜像没变，不留空
