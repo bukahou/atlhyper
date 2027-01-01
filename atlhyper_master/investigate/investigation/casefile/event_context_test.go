@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/objectstate"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -125,7 +126,7 @@ func TestBuildConcurrent(t *testing.T) {
 		{ID: "inc-2", RootCause: "app-b/pod/b-1", StartedAt: t0.Add(10 * time.Second), PeakRisk: 0.56, State: "recovery"},
 		{ID: "inc-3", RootCause: "app-b/pod/b-2", StartedAt: t0.Add(4 * time.Minute), PeakRisk: 0.47, State: "stable"},
 	}
-	got := buildConcurrent(self, excludeIncident(others, self.ID), 2, false)
+	got := buildConcurrent(self, objectstate.ExcludeIncident(others, self.ID), 2, false)
 	for _, want := range []string{"Pod app-b/b-1", "18:21:44", "峰值风险 56", "恢复观察中", "Pod app-b/b-2", "已恢复", "同时段 2 个不同命名空间出现事件"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)

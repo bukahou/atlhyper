@@ -1,4 +1,4 @@
-package casefile
+package objectstate
 
 import (
 	"context"
@@ -74,7 +74,7 @@ func TestNodeHistory_SnapshotCoversNoQuery(t *testing.T) {
 	if len(hist.asked) != 0 {
 		t.Errorf("快照盖得住不查 Agent：%+v", hist.asked)
 	}
-	got := ev.renderNodes(time.UTC)
+	got := ev.RenderNodes(time.UTC)
 	for _, want := range []string{"共 131 点", "2026-12-08T00:00:00+00:00", "起点前 2 小时到后 30 分钟", "事件 Pod 自己的内存（这一轮起点前后各 30 分钟"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
@@ -104,7 +104,7 @@ func TestNodeHistory_QueriedWhenSnapshotShort(t *testing.T) {
 	if hist.ttls[0] <= 0 {
 		t.Error("节点历史要缓存")
 	}
-	got := ev.renderNodes(time.UTC)
+	got := ev.RenderNodes(time.UTC)
 	for _, want := range []string{"共 131 点", "2026-12-08T00:00:00+00:00", "持续下降", "可用内存：起 60.0%", "止 5.0%", "2026-12-08T01:30:00+00:00 之前的来自节点历史"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
@@ -118,13 +118,13 @@ func TestNodeHistory_FailureWritten(t *testing.T) {
 	in := resourceInput{entities: podEntities("cache-0"), round: resRound, now: now, snap: resourceSnapshot(), podSeries: &fakePodSeries{}}
 
 	in.nodeHistory = &fakeNodeHistory{err: errors.New("agent query failed")}
-	got := gatherResources(context.Background(), in).renderNodes(time.UTC)
+	got := gatherResources(context.Background(), in).RenderNodes(time.UTC)
 	if !strings.Contains(got, "共 41 点") || !strings.Contains(got, "2026-12-08T00:00:00+00:00 – 2026-12-08T01:30:00+00:00 拿不到（查节点历史失败）") {
 		t.Errorf("部分拿不到：\n%s", got)
 	}
 
 	in.round = resRound.Add(-5 * time.Hour)
-	got = gatherResources(context.Background(), in).renderNodes(time.UTC)
+	got = gatherResources(context.Background(), in).RenderNodes(time.UTC)
 	if !strings.Contains(got, "这台节点这段时间的资源数据拿不到") || !strings.Contains(got, "查节点历史失败") || strings.Contains(got, "平稳") {
 		t.Errorf("全拿不到：\n%s", got)
 	}
@@ -133,19 +133,19 @@ func TestNodeHistory_FailureWritten(t *testing.T) {
 	in.nodeHistory = &fakeNodeHistory{block: true}
 	short, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond) // 节点历史的时限从调用方的期限继承
 	defer cancel()
-	if got = gatherResources(short, in).renderNodes(time.UTC); !strings.Contains(got, "拿不到（查节点历史超时") {
+	if got = gatherResources(short, in).RenderNodes(time.UTC); !strings.Contains(got, "拿不到（查节点历史超时") {
 		t.Errorf("超时：\n%s", got)
 	}
 
 	in.nodeHistory = nil
-	if got := gatherResources(context.Background(), in).renderNodes(time.UTC); !strings.Contains(got, "拿不到（没有接上节点历史）") {
+	if got := gatherResources(context.Background(), in).RenderNodes(time.UTC); !strings.Contains(got, "拿不到（没有接上节点历史）") {
 		t.Errorf("没接上：\n%s", got)
 	}
 
 	// 起点早于能回看的范围：不查，写明
 	far := &fakeNodeHistory{}
 	in.nodeHistory, in.round = far, now.Add(-nodeHistoryMaxSince)
-	if got := gatherResources(context.Background(), in).renderNodes(time.UTC); len(far.asked) != 0 || !strings.Contains(got, "节点历史只回看") {
+	if got := gatherResources(context.Background(), in).RenderNodes(time.UTC); len(far.asked) != 0 || !strings.Contains(got, "节点历史只回看") {
 		t.Errorf("太早的不查（查了 %d 次）：\n%s", len(far.asked), got)
 	}
 }
@@ -156,7 +156,7 @@ func TestNodeHistory_AllFromHistory(t *testing.T) {
 	from := round.Add(-2 * time.Hour)
 	hist := &fakeNodeHistory{series: map[string]map[string][]metrics.Point{"n1": historyUsed(from, round.Add(31*time.Minute), 40, 70)}}
 	got := gatherResources(context.Background(), resourceInput{entities: podEntities("cache-0"), round: round, now: resRound.Add(10 * time.Minute),
-		snap: resourceSnapshot(), podSeries: &fakePodSeries{}, nodeHistory: hist}).renderNodes(time.UTC)
+		snap: resourceSnapshot(), podSeries: &fakePodSeries{}, nodeHistory: hist}).RenderNodes(time.UTC)
 	if len(hist.asked) != 1 || !strings.Contains(got, "全部来自节点历史（每 1 分钟一点）") || strings.Contains(got, "快照里") || strings.Contains(got, "拿不到") {
 		t.Errorf("全部来自节点历史：\n%s", got)
 	}

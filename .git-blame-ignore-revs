@@ -74,3 +74,5 @@ bf7fdb17761c5fa8c431846743361a3cf459831a # gateway/handler 分出 changes，变�
 8916e0f755e4331ef9fc7debe8de7972a7b25100 # 事件调查：「跳过不查」的判断挪进 background_skip.go（同一个包里）
 167c4def844f567d04947269aa60bf80f8e1ebd9 # 事件调查的测试：两边都用的替身收进单独几个文件（同一个包里）
 19927b57c2dc82d9acda5561dde263289d6ed532 # 事件调查分子包：分出 casefile（给模型写材料）
+17c5f310249f40a259796065688bf91da327203f # 事件调查写材料：分轮的判断、去掉这一起自己的、几个测试挪到各自的文件（同一个包里）
+3fad5ba56109eb9e72bc977fa3344001a6acd5db # 事件调查分子包：从 casefile 分出 objectstate（出事的对象现在什么样）

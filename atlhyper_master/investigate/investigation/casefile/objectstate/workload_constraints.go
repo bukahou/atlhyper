@@ -1,4 +1,4 @@
-package casefile
+package objectstate
 
 // workload_constraints.go 调查上下文「改动前要对照的现有配置」：事件主体（Pod 取它所属的 Deployment / StatefulSet）现在的
 // 期望副本数、更新策略、挂的 PVC 与访问模式。只读快照，按快照原样写；快照里没有的写明读不到。
@@ -19,8 +19,8 @@ var accessModeNotes = map[string]string{
 	"ReadWriteMany":    "可以同时读写挂在多个节点上",
 }
 
-// buildWorkloadConstraints 主体不是 Deployment / StatefulSet / 属于它们的 Pod 时为空串；快照拿不到时写明读不到
-func buildWorkloadConstraints(snap *cluster.ClusterSnapshot, subject string) string {
+// BuildWorkloadConstraints 主体不是 Deployment / StatefulSet / 属于它们的 Pod 时为空串；快照拿不到时写明读不到
+func BuildWorkloadConstraints(snap *cluster.ClusterSnapshot, subject string) string {
 	parts := strings.SplitN(subject, "/", 3)
 	if len(parts) != 3 {
 		return ""

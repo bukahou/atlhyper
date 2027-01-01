@@ -34,18 +34,6 @@ func TestBuildIncidentContext_RiskUsesDisplayScale(t *testing.T) {
 	}
 }
 
-// A2：相似历史事件按根因实体查询，必须排除当前事件本身（曾把自己当成「相同 ID 的历史事件」）
-func TestExcludeIncident(t *testing.T) {
-	list := []*database.AIOpsIncident{{ID: "inc-cur"}, {ID: "inc-old-001"}, {ID: "inc-old-002"}}
-	got := excludeIncident(list, "inc-cur")
-	if len(got) != 2 || got[0].ID != "inc-old-001" || got[1].ID != "inc-old-002" {
-		t.Errorf("got %+v", got)
-	}
-	if got := excludeIncident(nil, "x"); len(got) != 0 {
-		t.Errorf("nil → 空，得到 %+v", got)
-	}
-}
-
 // 给模型的事件上下文用读得懂的说法：对象是「类型 名字」，角色、状态、严重度、时间线类型不写代码名（模型会照抄进正文）
 func TestBuildIncidentContext_ReadableNames(t *testing.T) {
 	inc := &database.AIOpsIncident{ID: "inc-1", State: "incident", Severity: "critical", PeakRisk: 0.8, StartedAt: time.Now(), RootCause: "shop-dev/pod/plan-sandbox-1"}

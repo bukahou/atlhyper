@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/objectstate"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -137,10 +138,10 @@ func (e *Enricher) SetLinks(r casefile.LinkReader) { e.sources.Links = r }
 func (e *Enricher) SetPlatformHealth(r casefile.PlatformHealthReader) { e.sources.Platform = r }
 
 // SetPodMetrics 接上 Pod 的资源曲线：调查上下文写事件 Pod 的内存走势，没采到时写明
-func (e *Enricher) SetPodMetrics(r casefile.PodSeriesReader) { e.sources.PodSeries = r }
+func (e *Enricher) SetPodMetrics(r objectstate.PodSeriesReader) { e.sources.PodSeries = r }
 
 // SetNodeHistory 接上经 Agent 的节点历史：调查上下文的节点走势在快照盖不住时查
-func (e *Enricher) SetNodeHistory(src casefile.AgentQuerySource) { e.sources.NodeHistory = src }
+func (e *Enricher) SetNodeHistory(src objectstate.AgentQuerySource) { e.sources.NodeHistory = src }
 
 // SetTools 接上 AI 工具：初步看法的材料带上容器上一次运行的日志（不接时没有这一节）
 func (e *Enricher) SetTools(t casefile.ToolInvoker) { e.sources.Tools = t }

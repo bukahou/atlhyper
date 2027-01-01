@@ -4,7 +4,7 @@
 // Pod 的内存曲线经 Agent 取 kubelet 统计
 // （与事件页 Pod 一环同一个出处，有短缓存）。数从这里算好（起止、最低 / 最高、走势），模型直接引用；
 // 拿不到的写明拿不到 —— 模型曾只凭节点风险分是 0 就写「不是节点层面的问题」，也曾把没画出来的内存曲线当成查过了
-package casefile
+package objectstate
 
 import (
 	"context"
@@ -50,8 +50,8 @@ type resourceInput struct {
 	incidentsUnknown bool
 }
 
-// resourceEvidence 资源证据（时间是原值，渲染时换时区）：节点看 [nodeFrom, to]，Pod 的内存曲线看 [from, to]
-type resourceEvidence struct {
+// ResourceEvidence 资源证据（时间是原值，渲染时换时区）：节点看 [nodeFrom, to]，Pod 的内存曲线看 [from, to]
+type ResourceEvidence struct {
 	nodeFrom time.Time
 	from, to time.Time
 	nodes    []nodeResource
@@ -96,8 +96,8 @@ type podMemory struct {
 }
 
 // gatherResources 收集节点与 Pod 的资源证据、同类 Pod 的状态
-func gatherResources(ctx context.Context, in resourceInput) *resourceEvidence {
-	ev := &resourceEvidence{nodeFrom: in.round.Add(-nodeLookBefore), from: in.round.Add(-resourceLookBefore), to: in.round.Add(resourceLookAfter), snap: in.snap}
+func gatherResources(ctx context.Context, in resourceInput) *ResourceEvidence {
+	ev := &ResourceEvidence{nodeFrom: in.round.Add(-nodeLookBefore), from: in.round.Add(-resourceLookBefore), to: in.round.Add(resourceLookAfter), snap: in.snap}
 	if ev.to.After(in.now) {
 		ev.to = in.now
 	}
@@ -116,7 +116,7 @@ func gatherResources(ctx context.Context, in resourceInput) *resourceEvidence {
 	}
 	ev.peers = collectPeers(in.snap, pods, in.incidents)
 	if ev.peers != nil {
-		ev.peers.incidentsUnknown, ev.peers.round = in.incidentsUnknown, incidentRound{start: in.round, recurred: in.recurred}
+		ev.peers.incidentsUnknown, ev.peers.round = in.incidentsUnknown, incidentRound{Start: in.round, recurred: in.recurred}
 	}
 	return ev
 }
@@ -234,11 +234,11 @@ func readPodMemory(ctx context.Context, src PodSeriesReader, clusterID, podKey s
 	return out
 }
 
-// collectResources 调查上下文的资源证据：时间段按这一轮的起点；同类 Pod 有没有开事件按这段时间开立的事件认（读不出时写不知道）
-func (src *Sources) collectResources(ctx context.Context, inc *database.AIOpsIncident, entities []*database.AIOpsIncidentEntity,
-	timeline []*database.AIOpsIncidentTimeline, snap *cluster.ClusterSnapshot) *resourceEvidence {
-	r, now := roundOf(inc, timeline), time.Now()
-	round := r.start
+// CollectResources 调查上下文的资源证据：时间段按这一轮的起点；同类 Pod 有没有开事件按这段时间开立的事件认（读不出时写不知道）
+func CollectResources(ctx context.Context, src ResourceSources, inc *database.AIOpsIncident, entities []*database.AIOpsIncidentEntity,
+	timeline []*database.AIOpsIncidentTimeline, snap *cluster.ClusterSnapshot) *ResourceEvidence {
+	r, now := RoundOf(inc, timeline), time.Now()
+	round := r.Start
 	in := resourceInput{clusterID: inc.ClusterID, entities: entities, round: round, recurred: r.recurred, now: now, snap: snap, podSeries: src.PodSeries, nodeHistory: src.NodeHistory}
 	if len(incidentPods(entities)) > 0 {
 		list, err := src.IncidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: inc.ClusterID, From: round.Add(-peerIncidentLookback).UTC(), To: now.UTC(), Limit: 200})
@@ -246,7 +246,18 @@ func (src *Sources) collectResources(ctx context.Context, inc *database.AIOpsInc
 			log.Warn("读这段时间的事件失败，同类 Pod 有没有开事件写不知道", "incident", inc.ID, "err", err)
 			in.incidentsUnknown = true
 		}
-		in.incidents = excludeIncident(list, inc.ID)
+		in.incidents = ExcludeIncident(list, inc.ID)
 	}
 	return gatherResources(ctx, in)
+}
+
+// ExcludeIncident 从历史列表中去掉当前事件本身（按根因实体查询会把它自己查出来）
+func ExcludeIncident(list []*database.AIOpsIncident, id string) []*database.AIOpsIncident {
+	out := make([]*database.AIOpsIncident, 0, len(list))
+	for _, inc := range list {
+		if inc.ID != id {
+			out = append(out, inc)
+		}
+	}
+	return out
 }

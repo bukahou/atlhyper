@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile/objectstate"
 	"AtlHyper/atlhyper_master/services/entrypath"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
@@ -20,11 +21,11 @@ var log = logger.Module("AIOps-Enricher")
 // 没填的各处照「没接上」处理。⛔ 不拷贝一份传出去：后填的会丢
 type Sources struct {
 	IncidentRepo database.AIOpsIncidentRepository
-	ReportRepo   database.AIReportRepository // 报告持久化（可选）
-	Store        datahub.Store               // 数据存储（读取 OTelSnapshot，可选）
-	PodSeries    PodSeriesReader             // 可选：事件 Pod 的内存曲线进调查上下文
-	NodeHistory  AgentQuerySource            // 可选：调查上下文的节点走势在快照盖不住时经 Agent 查节点历史
-	Events       EventHistoryReader          // 持久化 K8s event（可选）
+	ReportRepo   database.AIReportRepository  // 报告持久化（可选）
+	Store        datahub.Store                // 数据存储（读取 OTelSnapshot，可选）
+	PodSeries    objectstate.PodSeriesReader  // 可选：事件 Pod 的内存曲线进调查上下文
+	NodeHistory  objectstate.AgentQuerySource // 可选：调查上下文的节点走势在快照盖不住时经 Agent 查节点历史
+	Events       EventHistoryReader           // 持久化 K8s event（可选）
 	// TestTools 测试工具名单：调查上下文里去掉名单命名空间的对象；主体在其中的事件不自动调查（空 = 不藏）
 	TestTools testtools.List
 

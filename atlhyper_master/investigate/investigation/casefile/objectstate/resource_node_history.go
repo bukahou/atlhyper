@@ -1,7 +1,7 @@
 // 调查上下文的节点走势：快照里每分钟一点的序列只留最近约 1 小时，盖不住「这一轮起点前 2 小时」的那一段
 // 经 Agent 查节点历史 —— 与基础设施页看 60 分钟以上节点历史同一条指令（query_metrics / get_history，
 // 6 小时以内每分钟一点），每台节点一次、并行、共用一个时限，有缓存。查失败、超时、没接上都写明拿不到与原因
-package casefile
+package objectstate
 
 import (
 	"context"

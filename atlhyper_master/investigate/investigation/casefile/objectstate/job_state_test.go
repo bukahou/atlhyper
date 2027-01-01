@@ -1,4 +1,4 @@
-package casefile
+package objectstate
 
 import (
 	"strings"
@@ -31,7 +31,7 @@ func TestBuildJobStateContext(t *testing.T) {
 		{EntityKey: "sim/pod/other", Role: "affected"},
 	}
 
-	got := buildJobStateContext(snap, entities, time.UTC)
+	got := BuildJobStateContext(snap, entities, time.UTC)
 	for _, want := range []string{"sim/job/load-2", "定时任务 load", "BackoffLimitExceeded", "Job has reached the specified backoff limit",
 		"2026-12-06T00:00:00+00:00", "重试上限 0", "load-2-x", "容器 runner", "OOMKilled"} {
 		if !strings.Contains(got, want) {
@@ -41,7 +41,7 @@ func TestBuildJobStateContext(t *testing.T) {
 	if strings.Contains(got, "sim/pod/other") {
 		t.Errorf("不是 Job 的实体不写：\n%s", got)
 	}
-	if buildJobStateContext(nil, entities, time.UTC) != "" || buildJobStateContext(snap, entities[1:], time.UTC) != "" {
+	if BuildJobStateContext(nil, entities, time.UTC) != "" || BuildJobStateContext(snap, entities[1:], time.UTC) != "" {
 		t.Error("没有快照、没有 Job 实体时为空串")
 	}
 }

@@ -2,7 +2,7 @@
 //
 // 同一组副本常先后出同样的事（各自由不同的属主管、没有共同的直接属主时，依赖图与拓扑归并都连不上它们）；
 // 后端按快照列出来，模型不用自己一个个查就能看到「别的副本也被结束了」
-package casefile
+package objectstate
 
 import (
 	"fmt"
@@ -123,8 +123,8 @@ func incidentsOn(incidents []*database.AIOpsIncident, podKey string) []*database
 	return out
 }
 
-// renderPeers 「同命名空间同类的其他 Pod」一节；事件里没有 Pod 时为空
-func (r *resourceEvidence) renderPeers(loc *time.Location) string {
+// RenderPeers 「同命名空间同类的其他 Pod」一节；事件里没有 Pod 时为空
+func (r *ResourceEvidence) RenderPeers(loc *time.Location) string {
 	if r == nil || r.peers == nil {
 		return ""
 	}
@@ -179,7 +179,7 @@ func (p peerPod) render(loc *time.Location, round incidentRound, incidentsUnknow
 		parts = append(parts, s)
 	}
 	if noRecord {
-		parts = append(parts, modeltime.Localize(aiops.DescribePodInstance(p.createdAt, round.start, "这一轮起点"), loc))
+		parts = append(parts, modeltime.Localize(aiops.DescribePodInstance(p.createdAt, round.Start, "这一轮起点"), loc))
 	}
 	line += "：" + strings.Join(parts, "；")
 	if incidentsUnknown {
