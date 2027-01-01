@@ -10,7 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/capacity"
 	"AtlHyper/atlhyper_master/code/codechanges"
 	"AtlHyper/atlhyper_master/detect/alertcond"
-	"AtlHyper/atlhyper_master/detect/detector"
+	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/intake/agentquery"
@@ -65,7 +65,7 @@ type Router struct {
 	autonomy     actions.AutonomySettings
 	writing      handler.WritingLanguageSettings
 	conditions   alertcond.Conditions
-	detectors    detector.Switches
+	detectors    detectorswitch.Switches
 	profiles     profiles.Profiles
 	capacity     capacity.Capacity
 	errorGroups  errorgroups.ErrorGroups
@@ -122,7 +122,7 @@ func (r *Router) SetWritingLanguage(w handler.WritingLanguageSettings) { r.writi
 func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }
 
 // SetDetectors 注入自带检测的开关；nil = 接口 404
-func (r *Router) SetDetectors(d detector.Switches) { r.detectors = d }
+func (r *Router) SetDetectors(d detectorswitch.Switches) { r.detectors = d }
 
 // SetProfiles 注入按需剖析（S3）；nil = 接口 404
 func (r *Router) SetProfiles(p profiles.Profiles) { r.profiles = p }

@@ -16,7 +16,7 @@ import (
 	"AtlHyper/atlhyper_master/capacity"
 	"AtlHyper/atlhyper_master/code/codechanges"
 	"AtlHyper/atlhyper_master/detect/alertcond"
-	"AtlHyper/atlhyper_master/detect/detector"
+	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/detect/errorgroups"
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/intake/agentquery"
@@ -65,7 +65,7 @@ type Server struct {
 	autonomy           actions.AutonomySettings
 	writing            handler.WritingLanguageSettings
 	conditions         alertcond.Conditions
-	detectors          detector.Switches
+	detectors          detectorswitch.Switches
 	profiles           profiles.Profiles
 	capacity           capacity.Capacity
 	errorGroups        errorgroups.ErrorGroups
@@ -123,7 +123,7 @@ type Config struct {
 	// WritingLanguage 后台调查与复盘的写作语言；nil 表示没有接上
 	WritingLanguage handler.WritingLanguageSettings
 	Conditions      alertcond.Conditions    // 可选，nil 表示告警条件没有接上
-	Detectors       detector.Switches       // 可选，nil 表示自带检测的开关没有接上
+	Detectors       detectorswitch.Switches // 可选，nil 表示自带检测的开关没有接上
 	Profiles        profiles.Profiles       // 可选，nil 表示按需剖析没有接上
 	Capacity        capacity.Capacity       // 可选，nil 表示容量没有接上
 	ErrorGroups     errorgroups.ErrorGroups // 可选，nil 表示错误合并没有接上

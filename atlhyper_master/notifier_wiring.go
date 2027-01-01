@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/datagap/nodeagents"
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/detect/datagap/whileblind"
-	"AtlHyper/atlhyper_master/detect/detector"
+	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/intake/clockdiff"
 	"AtlHyper/atlhyper_master/intake/datahub"
@@ -30,7 +30,7 @@ func missedTroubles(apm apmwindow.Querier, hours aiops.ServiceHourReader) source
 }
 
 // notifierConfig 通知模块的配置：告警来源读哪里、自带检测里只发告警的几项开没开
-func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detector.SwitchService, telemetry *telemetrygap.Memory, clocks *clockdiff.Memory, nodeAgents *nodeagents.Memory, missed source.MissedReader, location *time.Location, language *writinglang.Settings) notifier.Config {
+func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detectorswitch.SwitchService, telemetry *telemetrygap.Memory, clocks *clockdiff.Memory, nodeAgents *nodeagents.Memory, missed source.MissedReader, location *time.Location, language *writinglang.Settings) notifier.Config {
 	traces, _ := engine.(source.TraceShareReader)
 	return notifier.Config{
 		Repos:                  notifyPipelineRepos(db, engine),

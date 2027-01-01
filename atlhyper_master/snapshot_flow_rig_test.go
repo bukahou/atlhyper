@@ -25,7 +25,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/alertcond"
 	"AtlHyper/atlhyper_master/detect/datagap/nodeagents"
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
-	"AtlHyper/atlhyper_master/detect/detector"
+	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/detect/platformhealth"
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/intake/agentsdk"
@@ -114,7 +114,7 @@ type flowMaster struct {
 	conditions *alertcond.Service      // 没接时为 nil
 	capacity   *capacity.Service       // 同上
 	releases   *releasecompare.Watcher // 只有要看发布之后的情形才接
-	detectors  *detector.SwitchService
+	detectors  *detectorswitch.SwitchService
 	stopped    bool
 }
 

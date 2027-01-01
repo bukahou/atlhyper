@@ -20,7 +20,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/risk"
 	"AtlHyper/atlhyper_master/detect/aiops/statemachine"
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
-	"AtlHyper/atlhyper_master/detect/detector"
+	"AtlHyper/atlhyper_master/detect/detectorswitch"
 	"AtlHyper/atlhyper_master/detect/platformhealth"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -40,7 +40,7 @@ type EngineConfig struct {
 	MemoryTrends  database.MemoryTrendRepository
 	FlushInterval time.Duration
 	// Detectors 自带检测的开关（和平时比、容器出问题）；nil = 全开
-	Detectors detector.Gate
+	Detectors detectorswitch.Gate
 	// NodeReboots 变更记录器比出来的节点重启（节点不就绪或重启当根因）；nil = 只看节点的 Ready 条件
 	NodeReboots NodeReboots
 	// Platform 集群底层的判断（节点之间、磁盘写入、etcd、DNS）；nil = 不看
