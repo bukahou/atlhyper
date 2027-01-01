@@ -9,9 +9,9 @@ import (
 	"context"
 	"path/filepath"
 
+	"AtlHyper/atlhyper_agent/config"
 	"AtlHyper/atlhyper_agent/embedded"
 	"AtlHyper/atlhyper_agent/sight"
-	"AtlHyper/atlhyper_station/config"
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/embeddedcollector"
@@ -21,7 +21,7 @@ import (
 var log = logger.Module("Agent")
 
 // RunFromEnv 按环境变量跑起来，收到停止信号（SIGTERM、SIGINT）后把手里攒着的送完再退出。
-// 环境变量见 atlhyper_station/config 的 agent_collector.go
+// 环境变量见 atlhyper_agent/config
 func RunFromEnv(ctx context.Context) error {
 	params, err := config.LoadAgentCollectorParams()
 	if err != nil {

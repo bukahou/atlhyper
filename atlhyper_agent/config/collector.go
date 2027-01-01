@@ -1,3 +1,4 @@
+// Package config 读每台机器上那个 Agent 自己的环境变量
 package config
 
 import (
@@ -14,7 +15,7 @@ import (
 )
 
 // agentCollectorEnv 每台机器上那一个采集器要的环境变量。
-// 和 collectorEnv 没有共用的：它不连 ClickHouse，集群名由 Station 写，这里都不要求
+// 和 Station 的没有共用的：它不连 ClickHouse，集群名由 Station 写，这里都不要求
 type agentCollectorEnv struct {
 	// 由 K8s 填进来的（fieldRef）：在哪台机器上、自己是哪个 Pod
 	NodeName     string `env:"NODE_NAME,required,notEmpty"`

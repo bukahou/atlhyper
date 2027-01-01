@@ -11,7 +11,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 
-	stationconfig "AtlHyper/atlhyper_station/config"
+	agentconfig "AtlHyper/atlhyper_agent/config"
 )
 
 func agentOf(t *testing.T, ms manifests) corev1.PodSpec {
@@ -22,7 +22,7 @@ func agentOf(t *testing.T, ms manifests) corev1.PodSpec {
 // agentCollectorOf 每台节点上那一个采集器的配置，做法同 collectorOf
 func agentCollectorOf(t *testing.T, ms manifests) collectorConfig {
 	t.Helper()
-	return generated(t, ms, "agent", "agent", stationconfig.LoadAgentCollectorParams)
+	return generated(t, ms, "agent", "agent", agentconfig.LoadAgentCollectorParams)
 }
 
 // scrapeTarget 去哪抓 node-exporter

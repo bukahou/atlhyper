@@ -1,6 +1,6 @@
 // AtlHyper Agent 入口程序：每台机器一个，读这台机器的情况往外送。
 //
-//	atlhyper-agent          集群里的一台节点，推给 Station；配置都来自环境变量，见 atlhyper_station/config/agent_collector.go
+//	atlhyper-agent          集群里的一台节点，推给 Station；配置都来自环境变量，见 atlhyper_agent/config
 //	atlhyper-agent machine  不在 K8s 里的一台机器，送给主控；由安装脚本装成 systemd 的服务，见 atlhyper_agent/outside
 //	atlhyper-agent replace  同样在那样的机器上：把上面那个服务的程序换成新的一版，要 root，由 systemd 在有请求时起，见 atlhyper_agent/replace
 //	atlhyper-agent update [--remote-updates | --no-remote-updates]  人在那样的机器上用 root 跑：从主控拿安装脚本，核对过签名再跑，见 atlhyper_agent/reinstall
