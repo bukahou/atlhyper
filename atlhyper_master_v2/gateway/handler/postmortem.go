@@ -6,8 +6,8 @@ import (
 	"io"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/resolve/postmortem"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/postmortem"
 )
 
 const maxPostmortemBody = 64 << 10
