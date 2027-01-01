@@ -73,29 +73,29 @@ type commandService struct {
 	conformance ConformanceRechecker
 }
 
+// Deps 指令服务要的。没有接 ClickHouse 时后面五样为 nil，对应的指令回「查不了」
+type Deps struct {
+	ClusterID string // 本站点所属的集群：指令带着它所属的集群，两者不一致的不执行
+	Pods      repository.PodRepository
+	Generic   repository.GenericRepository
+	Traces    repository.TraceQueryRepository
+	Logs      repository.LogQueryRepository
+	Metrics   repository.MetricsQueryRepository
+	Capacity  repository.CapacityQueryRepository
+	Probes    repository.ProbeQueryRepository
+}
+
 // NewCommandService 创建指令服务
-//
-// clusterID 是本 Agent 所属的集群：指令带着它所属的集群，两者不一致的指令不执行。
-func NewCommandService(
-	clusterID string,
-	podRepo repository.PodRepository,
-	genericRepo repository.GenericRepository,
-	traceQueryRepo repository.TraceQueryRepository,
-	logQueryRepo repository.LogQueryRepository,
-	metricsQueryRepo repository.MetricsQueryRepository,
-	capacityQueryRepo repository.CapacityQueryRepository,
-	probeQueryRepo repository.ProbeQueryRepository,
-	opts ...Option,
-) service.CommandService {
+func NewCommandService(deps Deps, opts ...Option) service.CommandService {
 	s := &commandService{
-		clusterID:         clusterID,
-		podRepo:           podRepo,
-		genericRepo:       genericRepo,
-		traceQueryRepo:    traceQueryRepo,
-		logQueryRepo:      logQueryRepo,
-		metricsQueryRepo:  metricsQueryRepo,
-		capacityQueryRepo: capacityQueryRepo,
-		probeQueryRepo:    probeQueryRepo,
+		clusterID:         deps.ClusterID,
+		podRepo:           deps.Pods,
+		genericRepo:       deps.Generic,
+		traceQueryRepo:    deps.Traces,
+		logQueryRepo:      deps.Logs,
+		metricsQueryRepo:  deps.Metrics,
+		capacityQueryRepo: deps.Capacity,
+		probeQueryRepo:    deps.Probes,
 	}
 	for _, opt := range opts {
 		opt(s)

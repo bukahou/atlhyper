@@ -92,7 +92,7 @@ func platformObjects() []runtime.Object {
 
 func readerFor(cs *fake.Clientset, stationNamespace string) service.CommandService {
 	client := &Client{clientset: cs}
-	return commandsvc.NewCommandService("c1", k8srepo.NewPodRepository(client), k8srepo.NewGenericRepository(client), nil, nil, nil, nil, nil, commandsvc.WithOwnNamespace(stationNamespace))
+	return commandsvc.NewCommandService(commandsvc.Deps{ClusterID: "c1", Pods: k8srepo.NewPodRepository(client), Generic: k8srepo.NewGenericRepository(client)}, commandsvc.WithOwnNamespace(stationNamespace))
 }
 
 func readContent(svc service.CommandService, action, namespace, name string) *command.Result {

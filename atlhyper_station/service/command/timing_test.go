@@ -23,7 +23,7 @@ func (trackedTraces) ListServices(ctx context.Context, _ time.Duration, _, _ str
 
 // 指令里发的查询带着「有人在等」的标记，用时随结果交回；用时只给链路用，不进历史
 func TestExecute_ReturnsQueryTimings(t *testing.T) {
-	svc := NewCommandService("c1", nil, nil, trackedTraces{}, nil, nil, nil, nil)
+	svc := NewCommandService(Deps{ClusterID: "c1", Traces: trackedTraces{}})
 	res := svc.Execute(context.Background(), &command.Command{ID: "q1", Action: command.ActionQueryTraces, Source: command.SourceWeb,
 		Params: command.QueryTracesParams{SubAction: command.TraceListServices}.ToParams()})
 	if !res.Success || res.Timing == nil || len(res.Timing.Queries) != 1 || res.Timing.Queries[0].Wait != time.Second {
