@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/aiops_investigation.go
 // 事件的调查结果（GET /api/v2/aiops/incidents/{id}/investigation）。
 // 结论的结构只在这里定义一处：分析时交报告工具 submit_report 的参数 schema 也由它生成
 package model

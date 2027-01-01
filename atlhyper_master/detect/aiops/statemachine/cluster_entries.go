@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/statemachine/cluster_entries.go
 // 各集群自己的条目、自己的锁，与变化出锁之后怎么交给处理方
 package statemachine
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/resource_detail_network.go
 // 资源抽屉：网络与存储几类的详情（GET /api/v2/{kind}/detail）
 package model
 

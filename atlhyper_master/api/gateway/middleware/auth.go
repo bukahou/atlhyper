@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/middleware/auth.go
 // 角色常量（访问令牌的签发与核对见 auth/session，请求主体解析见 principal.go）
 package middleware
 

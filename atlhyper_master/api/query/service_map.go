@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/service_map.go
 // 依赖图：拓扑的服务与数据库 + Ingress 的域名作为入口，分成 入口 / 网关与前端 / 业务 / 数据 四层，业务层再按调用深度分列
 package query
 

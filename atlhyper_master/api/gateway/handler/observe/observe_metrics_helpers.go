@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/observe_metrics_helpers.go
 // 节点预聚合时序的辅助函数
 package observe
 

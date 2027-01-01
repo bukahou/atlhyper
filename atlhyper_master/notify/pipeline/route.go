@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/route.go
 // 路由、静默、抑制、去重、重复提醒：决定一条变化要不要通知，要的话进哪个分组
 package pipeline
 

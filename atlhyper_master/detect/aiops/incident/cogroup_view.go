@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/cogroup_view.go
 // 同一时刻一起出问题的一组：详情与列表里这一起属于哪一组、组里有哪些
 package incident
 

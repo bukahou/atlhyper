@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/network_policy.go
 // cluster.NetworkPolicy → model.NetworkPolicyItem 转换函数
 package convert
 

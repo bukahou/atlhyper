@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/notify_smtp.go
 // SQLite NotifySMTPDialect 实现（单行表，id 恒为 1；配置列是密文）
 package sqlite
 

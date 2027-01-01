@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/ops_preview.go
 // 写操作弹窗里的事实与提醒：从最新快照里数
 package query
 

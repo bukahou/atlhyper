@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/job.go
 // cluster.Job → model.JobItem 转换函数
 package convert
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/helper.go
 // Handler 公共辅助函数
 package handler
 

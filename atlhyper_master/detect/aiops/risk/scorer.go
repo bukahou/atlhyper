@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/risk/scorer.go
 // 三阶段风险评分流水线
 package risk
 

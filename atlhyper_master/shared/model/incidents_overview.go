@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/incidents_overview.go
 // 新界面事件页顶上的四个数与「最近 7 天每天几起」（GET /api/v2/aiops/incidents/overview）
 package model
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/prompt_fit.go
 // 各档截断都用完仍超出上限时（方案、归并关系、节点资源这些不参与分档的节太长）：逐节按行缩短到上限以内，缩过的写明
 package investigation
 

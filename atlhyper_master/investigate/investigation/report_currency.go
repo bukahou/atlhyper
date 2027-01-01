@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/report_currency.go
 // 一份报告按几点的情况查的、对事件现在的样子还成不成立：存报告时（调查要跑几分钟，这期间事件可能恢复或又开始新的一轮）、
 // 自动深度分析沿用上一份时、把上一份写给模型看时，都按这里判
 package investigation

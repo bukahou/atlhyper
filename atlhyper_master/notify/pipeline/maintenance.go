@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/maintenance.go
 // 维护时段：集群失联、监控数据断了、K8s 事件这三种不经过事件的告警，在时段里才出的不通知；时段结束时还在的按新告警发
 // （与静默到期同一条路，见 refreshHolds）
 package pipeline

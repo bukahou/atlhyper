@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/user_identity.go
 // SQLite UserIdentityDialect 实现
 package sqlite
 

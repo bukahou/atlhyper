@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/source/interfaces.go
 // 告警来源：把事件变化、Agent 心跳、K8s Warning 事件变成统一的告警，提交给通知管道
 package source
 

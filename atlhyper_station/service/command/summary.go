@@ -1,4 +1,3 @@
-// command/summary.go
 // List 响应摘要 — 将 K8s API JSON 转为 kubectl get 风格的表格
 // 目的: 大幅压缩 list 结果体积，让 AI 看到全量资源列表而不被截断
 package command

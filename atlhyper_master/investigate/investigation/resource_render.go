@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/resource_render.go
 // 资源证据写成给模型的话：时间按显示时区写、带偏移；拿不到的写明拿不到
 package investigation
 

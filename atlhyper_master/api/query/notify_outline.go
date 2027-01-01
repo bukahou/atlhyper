@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/notify_outline.go
 // 「现在会通知什么」：每一类事按每一档严重度、每个集群去问路由规则（与管道分发时同一个判断），去处相同的合成一条
 package query
 

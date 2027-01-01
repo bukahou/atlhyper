@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/links.go
 // 拓扑归并的关联：落库、恢复、详情与列表里的关联信息
 package incident
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/told_by_other.go
 // 「由别人替它说」（源头、近处的上游、组、集群失联）什么时候成立：替它说的那一条真的发出去过（或正要发），并且那时它已经坏成现在这样，
 // 收到那一条的人里有它自己该发到的每一个。做不到就自己说
 package pipeline

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/interfaces.go
 // Service 接口定义
 // Query: 只读查询 (datahub.Store + mq.Producer 读取)
 // Ops:   写入操作 (mq.Producer 写入)

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/change.go
 // 变更时间线：快照比对发现的变更 + AtlHyper 下发的写指令
 package model
 

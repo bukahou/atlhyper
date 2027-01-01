@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident_k8s_events.go
 // 一起事件进行期间记下的成员 K8s 事件：K8s 只保留约 1 小时，事后看证据、写调查与复盘时读这一份
 package aiops
 

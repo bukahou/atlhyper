@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/overview_brief.go
 // 总览简报（GET /api/v2/overview/brief）与生成它用的全站数据
 package model
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/notify_smtp_deployed.go
 // NotifySMTPRepository 的另一种实现：发件设置由部署配置给（MASTER_SMTP_*）
 package repo
 

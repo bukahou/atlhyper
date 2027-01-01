@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/chat.go
 // 对话：一次提问从收下到收尾（工具循环在 tool_loop.go，对话自己的部分在 chat_flow.go，落库在 chat_store.go）
 package ai
 

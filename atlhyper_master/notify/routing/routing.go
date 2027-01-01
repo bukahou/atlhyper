@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/routing/routing.go
 // 路由：一条告警该发给谁、用什么时间参数（纯函数，不读库、不看时钟）
 package routing
 

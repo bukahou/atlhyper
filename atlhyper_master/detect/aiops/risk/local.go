@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/risk/local.go
 // Stage 1: 局部风险计算 — 双通道评分
 //
 // 通道 1 (统计): channel1 = Σ(w_i × score_i)          — statistical + both 参与

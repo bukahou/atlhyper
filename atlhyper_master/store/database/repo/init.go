@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/init.go
 // Repository 注入
 package repo
 

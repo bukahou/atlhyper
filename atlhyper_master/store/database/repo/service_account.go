@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/service_account.go
 // ServiceAccountRepository 实现（users 表里 kind = service 的行）
 package repo
 

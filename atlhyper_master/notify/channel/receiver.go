@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/channel/receiver.go
 // 按接收人创建发送器
 package channel
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/factory.go
 // Service 工厂函数
 package service
 

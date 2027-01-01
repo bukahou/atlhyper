@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/namespace.go
 // cluster.Namespace → model.NamespaceItem / model.NamespaceDetail 转换函数
 package convert
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/cluster.go
 // 集群相关 API Handler
 // 通过 Query 层访问数据，禁止直接访问 DataHub
 package handler

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/sync/event_persist.go
 // Event 持久化服务
 // 核心功能：将 DataHub 中的 Warning Events UPSERT 到 RDB（去重）
 package persist

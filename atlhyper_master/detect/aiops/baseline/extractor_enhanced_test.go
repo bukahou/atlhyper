@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/baseline/extractor_enhanced_test.go
 // Enhanced 层（OTel 信号）指标提取 + 确定性异常测试
 package baseline
 

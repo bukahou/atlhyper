@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/timeline_text.go
 // 时间线、同时段事件写成给人读的话：库里的原文带状态码（incident、critical）与 JSON（认领、方案），
 // 原样给模型会被抄进调查与复盘的正文
 package investigation

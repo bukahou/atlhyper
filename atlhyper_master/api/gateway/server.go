@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/server.go
 // Gateway HTTP Server（Web API、网页与外部程序的几处，分工见 front_door.go）
 // Gateway 是外部访问层，禁止直接访问 DataHub
 // 读取通过 Service 统一接口

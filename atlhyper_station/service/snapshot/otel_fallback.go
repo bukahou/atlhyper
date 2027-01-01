@@ -1,4 +1,3 @@
-// atlhyper_agent_v2/service/snapshot/otel_fallback.go
 // OTel 快照的逐信号回退
 package snapshot
 

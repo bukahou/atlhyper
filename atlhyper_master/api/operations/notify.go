@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/operations/notify.go
 // OpsNotify 实现 — 通知设置的写入：策略、接收人、路由规则、静默
 //
 // ⛔ 凭据（Webhook 地址、SMTP 密码）不写日志；校验错误的文案不回显它们

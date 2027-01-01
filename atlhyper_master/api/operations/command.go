@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/operations/command.go
 // CommandService 指令写入服务
 // 负责接收 Web/AI 的指令请求，校验后写入 MQ 并持久化到数据库
 package operations

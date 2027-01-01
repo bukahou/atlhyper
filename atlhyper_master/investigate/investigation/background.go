@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/background.go
 // 后台自动分析触发器
 // 订阅事件变化（建事件 / 升级），根据严重度阈值自动触发 AI 分析
 package investigation

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/evidence.go
 // 一次事件分析所需的全部证据：后台摘要（Complete）与深度分析（Analyze）共用一份
 //
 // 此前两条路径各拼各的：深度分析只有概要 / 实体 / 时间线，没有历史、OTel、Pod 状态；

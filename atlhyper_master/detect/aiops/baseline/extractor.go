@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/baseline/extractor.go
 // 从 ClusterSnapshot 和 OTelSnapshot 提取指标数据点
 package baseline
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/cronjob.go
 // cluster.CronJob → model.CronJobItem 转换函数
 package convert
 

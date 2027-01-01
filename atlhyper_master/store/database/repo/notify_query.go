@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/notify_query.go
 // 通知各仓库共用的查询与执行辅助
 package repo
 

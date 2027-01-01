@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/cogroup_view.go
 // 一组这一轮的样子（算出组的那一条要用的），与组员变化的入队
 package pipeline
 

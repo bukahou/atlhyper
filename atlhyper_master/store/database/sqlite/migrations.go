@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/migrations.go
 // 数据库迁移：按版本执行 schema/*.sql（种子数据见 seed.go）
 package sqlite
 

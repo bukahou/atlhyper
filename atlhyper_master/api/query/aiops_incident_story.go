@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/aiops_incident_story.go
 // 事件页第一屏要的几样：来龙去脉的时刻、计划内的那次发布、原因查到哪一步、图上的告警线、事件与变更排在一起的时间线
 package query
 

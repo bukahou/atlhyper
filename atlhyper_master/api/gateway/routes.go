@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/routes.go
 // API 路由统一注册
 // 所有 API 在此集中管理，便于查看和维护
 //

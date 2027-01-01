@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/grouping/walk.go
 // 在依赖图上从一个事件的成员出发做广度优先搜索：找能走到的其他事件，以及到某个事件的最短路径
 package grouping
 

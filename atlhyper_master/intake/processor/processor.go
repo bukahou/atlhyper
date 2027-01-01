@@ -1,4 +1,3 @@
-// atlhyper_master_v2/processor/processor.go
 // Processor 数据处理层
 // 负责接收 AgentSDK 传来的数据，进行校验，写入 DataHub
 package processor

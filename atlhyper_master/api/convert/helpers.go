@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/helpers.go
 // convert 包共用辅助函数
 package convert
 

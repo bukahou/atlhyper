@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/recheck.go
 // 重试与重启后接着发之前：按现在的配置重看批次里的每一项，这个接收人还该不该收。
 // 不该收的停下（送达记录写原因），不转发给新的接收人；配置读不到时整轮跳过（见 tick），不当成不该收
 package pipeline

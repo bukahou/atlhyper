@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/ingest.go
 // 入口：把来源提交的告警落成状态，并标出「有什么变化等着通知」
 package pipeline
 

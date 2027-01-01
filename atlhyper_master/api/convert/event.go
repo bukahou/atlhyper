@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/event.go
 // cluster.Event / database.ClusterEvent → model.EventLog 转换函数
 package convert
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/github/app.go
 // GitHub App 身份：JWT 签名、安装令牌（缓存、到期前刷新）、安装管理与安装范围里的仓库（go-github）。
 // 读仓库的代码在 codehost（githubhost 用这里给的 InstallationHTTPClient 认证）
 package github

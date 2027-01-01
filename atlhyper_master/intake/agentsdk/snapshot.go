@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agentsdk/snapshot.go
 // 处理 Agent 快照上报
 // 直接解析 cluster.ClusterSnapshot 格式
 package agentsdk

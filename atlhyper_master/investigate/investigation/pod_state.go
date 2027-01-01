@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/pod_state.go
 // 后台分析上下文：事件涉及 Pod 的容器状态（A10）
 //
 // 后台分析不能调工具，只看得到风险与时间线，原因只能写「未知（证据不足）」。

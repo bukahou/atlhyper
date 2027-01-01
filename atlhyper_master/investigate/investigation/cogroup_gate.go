@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/cogroup_gate.go
 // 一起出问题的一组（detect/aiops/cogroup）：只自动调查代表那一起，其余的在时间线记一条为什么没查、调查见哪一起；
 // 代表的调查上下文写明这一组，让它找共同的原因。人点的调查不经这里
 package investigation

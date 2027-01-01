@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/flush.go
 // 分组发出：到期的分组按接收人拆成批次，每条告警写一条送达记录
 package pipeline
 

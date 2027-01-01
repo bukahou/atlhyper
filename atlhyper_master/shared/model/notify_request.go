@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/notify_request.go
 // 通知设置页的请求模型与列表查询条件
 package model
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/namespace.go
 // Namespace Web API 响应类型（camelCase JSON tag，扁平结构）
 package model
 

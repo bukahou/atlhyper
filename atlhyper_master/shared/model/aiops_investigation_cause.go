@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/aiops_investigation_cause.go
 // 调查结论里的原因：直接原因与根本原因各一栏，各有各的把握，各自可以没查清
 package model
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/quick_recovery.go
 // 「很快自己恢复」的口径：复盘标不需要（进入恢复观察时）与自动深度分析先等一小段（等到时）共用这一个判断
 package incident
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agentsdk/types.go
 // Agent 通信协议类型定义
 package agentsdk
 

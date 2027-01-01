@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/factory.go
 // LLM 客户端工厂
 // 各 provider 通过 init() 调用 Register 注册自己
 // 上层通过 New(cfg) 创建客户端，无需感知底层实现

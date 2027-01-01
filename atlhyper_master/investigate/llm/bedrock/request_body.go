@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/bedrock/request_body.go
 // 请求体先读进内存再交给传输层，与 SDK 自己的请求体脱钩
 package bedrock
 

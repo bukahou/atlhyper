@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/patterns.go
 // 历史事件模式查询
 package incident
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/event_context.go
 // 事件分析上下文：master 持久化的 K8s event + 同时段其他事件
 //
 // K8s 自身只保留约 1 小时 event，模型曾据此写「事件已丢失、数据不足」，

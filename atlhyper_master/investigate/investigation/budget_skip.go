@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/budget_skip.go
 // 自动调查在调用前因额度用完（且没有可用的备用提供商）而不调用（后台分析的额度，或深度分析的额度：深度分析不论后台分析做没做成都照自己的规则判断）：事件时间线记一条
 // investigation_skipped（reason = budget，带用完的是哪一项）。同一起事件、同一个用途只记一次；记过的重启后算已定，
 // 额度恢复后要查由人点。人点的调查不经这里（因额度失败记 investigation_failed）

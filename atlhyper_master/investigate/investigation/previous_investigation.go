@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/previous_investigation.go
 // 上一次查到哪了：同一对象以前几起的调查（同一种事的带上结论、还差什么、证实与排除过的；不是同一种事的只带「还不确定」），
 // 与这起事件早先那次调查，带进这一次的调查上下文 —— 先补上次缺的，不把同样的步骤再走一遍
 package investigation

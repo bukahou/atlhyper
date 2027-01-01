@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/resource_counts.go
 // 基础设施的页签个数与 K8s 资源左侧每类的个数（从快照数）
 package model
 

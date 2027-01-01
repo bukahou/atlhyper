@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/affected.go
 // 被一起事件连带、自己没开事件的对象：只记下，源头那条的「影响范围」写上；不单独发、不参与抑制
 package pipeline
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/cluster_registry_validation.go
 // 集群注册表的输入校验（纯函数）
 package model
 

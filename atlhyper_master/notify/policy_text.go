@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/policy_text.go
 // 这起事件适用的通知策略写成给人读的几行（起草复盘时交给模型：哪些变化本来就不发，不算通知慢）
 package notify
 

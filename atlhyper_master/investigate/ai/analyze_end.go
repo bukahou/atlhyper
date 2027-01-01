@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/analyze_end.go
 // 调查（深度分析、复盘起草）为什么停：工具循环给出、Analyze 带回、调用方按它判成败，只在这里定义
 package ai
 

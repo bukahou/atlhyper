@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/auto_resume.go
 // 重启后接着定重启前还没定下来的自动调查：等待（同一时刻开立的同类、代表等窗口结束）、排队与查到一半的只在内存里，
 // 重启就没了。「定下来了」从库里推：有自动调查的报告，或时间线记过「没有自动调查」「自动调查没有完成」
 package investigation

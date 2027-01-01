@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/delivery.go
 // 发送与重试：到点的批次渲染后在后台发出，不等它发完；结果回到管道的协程里再写送达记录。
 // 一个渠道慢（单次最长 sendTimeout）时别的接收人照常收；同一个接收人一次只发一条、按先后发；同时在发的有上限
 package pipeline

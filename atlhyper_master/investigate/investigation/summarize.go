@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/summarize.go
 // 后台分析（事件摘要，background 角色）：人点的与自动触发的都走 summarizeCore；报告存成 background
 package investigation
 

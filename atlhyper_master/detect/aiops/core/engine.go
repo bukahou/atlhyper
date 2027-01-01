@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/core/engine.go
 // AIOps 引擎核心: OnSnapshot 编排图更新 + 基线检测 + 风险评分 + 状态机评估
 package core
 

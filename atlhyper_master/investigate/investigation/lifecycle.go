@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/lifecycle.go
 // 主控停止时的统一关闭：后台触发、摘要、深度分析（人点的、自动带出的、组员加入后的重查）共用一个生命周期
 package investigation
 

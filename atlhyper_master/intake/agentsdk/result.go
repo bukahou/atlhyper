@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agentsdk/result.go
 // 处理指令执行结果
 package agentsdk
 

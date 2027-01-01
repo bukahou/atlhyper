@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/admin/notify_receiver.go
 // 通知设置 Handler：接收人（列表、新建、修改、删除、测试发送）
 package admin
 

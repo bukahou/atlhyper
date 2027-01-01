@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/recovery.go
 // 事件进入恢复观察时记下的服务恢复时刻：落库（经写入队列）与读出
 package incident
 

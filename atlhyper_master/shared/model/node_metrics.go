@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/node_metrics.go
 // 节点指标历史的 Web API 响应类型（camelCase JSON tag）
 package model
 

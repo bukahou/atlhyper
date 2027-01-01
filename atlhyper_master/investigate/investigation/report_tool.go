@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/report_tool.go
 // 事件分析的交报告工具 submit_report：模型把结论按结构交上来，服务端按同一份 schema 校验，不再从文字里解析
 package investigation
 

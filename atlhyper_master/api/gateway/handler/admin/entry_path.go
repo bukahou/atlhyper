@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/admin/entry_path.go
 // 入口路径 Handler：设置 → 集群 → 入口路径（自动推的一段 + 声明的清单），声明一项、删一项
 package admin
 

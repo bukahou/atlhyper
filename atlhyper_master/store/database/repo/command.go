@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/command.go
 // CommandHistoryRepository 实现
 package repo
 

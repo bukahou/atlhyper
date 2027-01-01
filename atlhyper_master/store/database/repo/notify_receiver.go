@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/notify_receiver.go
 // NotifyReceiverRepository 实现。
 //
 // 接收人的配置里有凭据（Webhook 地址、SMTP 密码）：整份配置序列化后加密再落库，读出时解密。

@@ -1,4 +1,3 @@
-// cmd/atlhyper_master_v2/main.go
 // Master V2 启动入口
 package main
 

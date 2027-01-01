@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/auth_session.go
 // 网页登录的会话：刷新与退出两个接口，以及登录成功时写出令牌的共用写法
 //
 // 刷新令牌只放在 Cookie 里：HttpOnly（页面脚本读不到）、Secure、SameSite=Strict、路径只限刷新与退出两个接口

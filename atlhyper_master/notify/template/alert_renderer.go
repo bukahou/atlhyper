@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/template/alert_renderer.go
 // 告警消息渲染：单条 / 分组 × Slack / 邮件
 package template
 

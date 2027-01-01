@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/command.go
 // SQLite CommandDialect 实现
 package sqlite
 

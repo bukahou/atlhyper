@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/audit.go
 // 审计日志 API Handler
 package admin
 

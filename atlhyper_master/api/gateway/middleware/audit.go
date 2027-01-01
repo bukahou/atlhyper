@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/middleware/audit.go
 // 审计中间件 - 记录敏感操作到审计日志
 package middleware
 

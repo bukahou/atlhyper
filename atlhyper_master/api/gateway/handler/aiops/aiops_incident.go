@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/aiops_incident.go
 // AIOps 事件 API Handler
 package aiops
 

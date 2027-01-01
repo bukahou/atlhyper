@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/notify_alert.go
 // SQLite NotifyAlertDialect 实现
 package sqlite
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/middleware/permission.go
 // 权限表：角色等级 → 权限集合（唯一权限源）
 //
 // 分档判据：

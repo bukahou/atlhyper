@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/platform_context.go
 // 集群底层（节点之间、磁盘写入、etcd、集群 DNS）进调查上下文：节点与入口的事件带上最近一次判断的四行与各节点的丢包；
 // 底层出事带出的一组，写明节点那一起出的是什么问题
 package investigation

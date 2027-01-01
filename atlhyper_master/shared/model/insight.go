@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/insight.go
 // 每页顶上那句结论（GET /api/v2/insights/{scope}）：后端只给代码和参数，句子模板在前端（中日两套）
 package model
 

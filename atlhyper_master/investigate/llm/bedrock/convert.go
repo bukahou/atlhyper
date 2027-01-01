@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/bedrock/convert.go
 // llm.Request → Bedrock ConverseStream 输入
 package bedrock
 

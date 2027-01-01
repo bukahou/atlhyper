@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/baseline/detector.go
 // EMA + 3σ 异常检测算法
 package baseline
 

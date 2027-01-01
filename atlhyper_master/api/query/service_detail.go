@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/service_detail.go
 // 一个服务的详情：都从最新快照里取（链路统计、拓扑、接口、1 小时序列、按对应规则认到的工作负载与它的 K8s 事件）；
 // 没有链路数据的服务（带选择器的 K8s Service）也能取，链路那几部分为空。
 // 名字给链路里的服务名或 K8s Service 名都行：先认成链路里的那一个（TracedServiceNamed），下面每一部分都按它取

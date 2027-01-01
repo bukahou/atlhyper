@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/notify.go
 // QueryNotify 实现 — 通知设置页的读取：策略、当前告警、送达记录、接收人、路由规则、静默、试匹配
 package query
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/channel/interfaces.go
 // 通知渠道：消息与发送器接口。发送器按接收人创建，见 receiver.go
 package channel
 

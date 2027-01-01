@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/recorded_events.go
 // 事件分析上下文：事件进行期间记下的成员 K8s 事件（含 Normal）。持久化的只有 Warning，且 K8s 只保留约 1 小时，
 // 拉取镜像、结束容器这类 Normal 事件事后只在这一份里
 package investigation

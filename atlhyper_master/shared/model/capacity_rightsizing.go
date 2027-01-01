@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/capacity_rightsizing.go
 // 容量：申请的资源和实际用的差多少（建议改成多少、证明不了时为什么不给）
 
 package model

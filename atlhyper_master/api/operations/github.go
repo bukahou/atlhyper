@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/operations/github.go
 // OpsGitHub 实现 — GitHub 集成的写入
 //
 // settings/github.go 的写入都经这里，Gateway 不直接访问数据库。

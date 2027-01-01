@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/prompts/chat.go
 // chat 角色提示词（交互对话）
 package prompts
 

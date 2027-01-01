@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/transition.go
 // 事件变化的落库：状态机每发出一条 IncidentTransition，在这里换成对事件表、实体表、时间线的写入
 package incident
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/ops_preview.go
 // 写操作弹窗里的事实与提醒（GET /api/v2/ops/preview）：后端给代码和参数，句子在前端
 package model
 

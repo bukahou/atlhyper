@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/errors.go
 // AI 模块错误定义（上层用 errors.Is 识别，而不是匹配文案）
 package ai
 

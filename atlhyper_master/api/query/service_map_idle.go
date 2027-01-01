@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/service_map_idle.go
 // 依赖图上「最近没调用」的线：按 AIOps 依赖图里调用边的标记（超过 aiops.CallsIdleAfter 没见到的不参与风险传播）
 package query
 

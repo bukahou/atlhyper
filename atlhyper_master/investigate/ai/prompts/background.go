@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/prompts/background.go
 // background 角色提示词（后台事件摘要）
 package prompts
 

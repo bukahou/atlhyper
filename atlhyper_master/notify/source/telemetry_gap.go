@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/source/telemetry_gap.go
 // 监控数据断了 → 告警：采集器停了，或存监控数据的库查不了。断着的时候服务一层的检测是瞎的，不说就没人知道
 package source
 

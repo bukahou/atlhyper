@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/core/platform_faults.go
 // 集群底层的不正常（platformhealth）在引擎里的一环：每份快照判一遍，把对象（多数是节点）的风险直接交给状态机。
 // 与节点不就绪（node_down.go）同一个主体：一台节点同一时刻只有一起事件，磁盘慢、etcd 慢、Pod 网络断都是它的证据；
 // 同样不经风险评分，免得顺着依赖图传给节点上所有的 Pod。

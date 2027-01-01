@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/link.go
 // 拓扑归并的抑制：受影响事件的告警在它归到的源头告警持续时不发；源头的消息带上影响范围
 package pipeline
 

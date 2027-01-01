@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/template/notice_renderer.go
 // 说明类消息的渲染：复用单条告警的模板（标题 + 逐行字段 + 事件链接）
 package template
 

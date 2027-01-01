@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/anthropic/schema_order.go
 // 保持键顺序的 JSON 对象：工具的参数结构按定义里的字段顺序发出去。
 // strict 的工具按 schema 里字段的顺序生成参数，模型写过的字段之前的字段就回不去了；
 // 解析成 map 再序列化会把字段重新排成字母序（container 排到 kind 前、limits 排到 target 前），这些字段就写不出来

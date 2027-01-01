@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/plan_context.go
 // 事件里的方案写进调查与复盘起草的上下文：谁批准的、改了什么、经过与结果（模型据此写「怎么恢复的」）
 package investigation
 

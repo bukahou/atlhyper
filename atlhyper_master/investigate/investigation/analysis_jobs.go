@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/analysis_jobs.go
 // 深度分析状态跟踪（内存）
 //
 // 深度分析是「后台执行、前端轮询」：此前前端只能轮询报告列表，失败无记录、超过 60s 即放弃，

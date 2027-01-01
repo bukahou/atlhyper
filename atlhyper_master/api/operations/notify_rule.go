@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/operations/notify_rule.go
 // OpsNotify 实现（续）— 路由规则与静默的写入。策略与接收人见 notify.go
 package operations
 

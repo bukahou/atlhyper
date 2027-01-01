@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agentsdk/heartbeat.go
 // 处理 Agent 心跳
 // 数据处理通过 Processor 层
 package agentsdk

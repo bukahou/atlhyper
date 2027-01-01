@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/core/external_links.go
 // 引擎外（告警条件、自带检测）开的、还在进行的事件：拓扑归并的另一类候选，只能挂到别人下面（grouping.Candidate.AffectedOnly）。
 // 它们不进状态机，这里按 RecordExternalTransition 收到的变化维护一份，启动时从库里读回
 package core

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agentsdk/command.go
 // 处理指令下发（长轮询）
 package agentsdk
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/ai_figure.go
 // 调查回答里的图（AI 工具 show_figure 取好数据，对话以 figure 分段推给前端，并随消息存下）
 package model
 

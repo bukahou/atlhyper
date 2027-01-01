@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/core/factory.go
 // AIOps 引擎工厂函数
 package core
 

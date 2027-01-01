@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/api_token.go
 // SQLite APITokenDialect 实现（访问令牌：只存哈希与显示用前缀）
 package sqlite
 

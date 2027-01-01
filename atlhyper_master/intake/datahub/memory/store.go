@@ -1,4 +1,3 @@
-// atlhyper_master_v2/datahub/memory/store.go
 // MemoryStore 内存存储实现
 package memory
 

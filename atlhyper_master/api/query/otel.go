@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/otel.go
 // OTel 快照/时间线查询实现
 package query
 

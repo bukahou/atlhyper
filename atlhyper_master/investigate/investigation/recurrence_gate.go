@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/recurrence_gate.go
 // 复发时的自动调查节流：同一起事件自动调查过，复发后再升级不整套重跑（后台分析与它带出的深度分析都不跑）。
 // 次数与上次的时刻、当时的严重度与成员数都从库里的报告算（重启不丢）；人点的重新调查不经这里
 package investigation

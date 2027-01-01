@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/incident_recur.go
 // 事件恢复后再出问题：算同一起（复发、按段记开始）还是另开一起
 package model
 

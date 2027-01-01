@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/investigation_failed.go
 // 调查没产出结论就结束了（预算用完、模型出错、超时、报告都被退回等）：每次在事件时间线记一条（重启不丢）。
 // 调查结果里的 failed 与 lastFailure、重启后接着定自动调查时的「已定」都从这一条读
 package investigation

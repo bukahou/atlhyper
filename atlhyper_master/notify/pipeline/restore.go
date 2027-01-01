@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/restore.go
 // 重启恢复与定期清理
 package pipeline
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/limit_range.go
 // LimitRange 查询 Handler
 package k8s
 

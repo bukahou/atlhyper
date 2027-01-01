@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/baseline/detector_test.go
 package baseline
 
 import (

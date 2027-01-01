@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/core/serving.go
 // 工作负载主体这一轮的副本数：严重度封顶按它判（aiops.SubjectRisk.Severity）
 package core
 

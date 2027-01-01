@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/analysis_slots.go
 // 自动深度调查同时最多查几起：一下子开出很多起事件时，超出的排队，等前面的查完再开始。
 // 人点的不排队、也不占名额：点的人在等结果
 package investigation

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/slo.go
 // SLO 查询实现 — OTelSnapshot 直读模式
 //
 // 服务网格拓扑和服务详情从 OTelSnapshot 直读，不再依赖 SQLite 时序表。

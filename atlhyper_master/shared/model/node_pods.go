@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/node_pods.go
 // 节点详情的 Pod 表（GET /api/v2/pods/on-node）：用量与占上限分两列，已结束的单独一组
 package model
 

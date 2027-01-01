@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/activity.go
 // 事件进行中的一轮记录：成员表跟上当前成员，累计成员的信号（关键证据）
 package incident
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/service_account_token.go
 // QueryServiceAccounts 实现 — 服务账号管理页的列表（账号 + 令牌元数据 + 后端判定的状态），
 // 以及访问令牌校验要用的按哈希取令牌
 package query

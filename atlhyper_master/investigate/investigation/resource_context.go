@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/resource_context.go
 // 调查上下文：事件对象所在节点在这一轮起点前后的资源走势、事件 Pod 自己的内存曲线
 //
 // 节点数据先取快照里 Agent 预聚合的每分钟一点（最近约 1 小时），盖不住的那一段经 Agent 查节点历史（resource_node_history.go）；

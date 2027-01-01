@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/notify_receiver_validation.go
 // 通知接收人的输入校验（纯函数）。
 //
 // ⛔ 错误文案会原样返回给调用方：只说哪一项不对，不回显用户填的 Webhook 地址或 SMTP 密码

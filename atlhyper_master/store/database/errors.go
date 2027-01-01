@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/errors.go
 // 数据库层错误定义
 package database
 

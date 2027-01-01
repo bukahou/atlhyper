@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/services.go
 // 新界面的服务列表：链路数据里的服务 + 最近 1 小时的曲线 + 按服务名对应规则认到的 Pod + AIOps 风险给出的状态，按影响排序；
 // 另列没有链路数据的服务（带选择器的 K8s Service）
 package query

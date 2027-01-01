@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/aiops.go
 // AIOps 查询实现
 package query
 

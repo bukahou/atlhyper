@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/baseline/extractor_enhanced.go
 // Enhanced 层：从 OTelSnapshot 提取 APM / 日志 / 深度 Node 指标 + 确定性异常
 // Basic 层函数在 extractor.go 中，本文件不依赖也不修改 Basic 层逻辑
 package baseline

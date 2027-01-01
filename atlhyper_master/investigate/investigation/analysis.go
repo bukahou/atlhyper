@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/analysis.go
 // 深度分析（analysis 角色）：异步发起、多轮工具调用、只认交报告的工具交的结构化报告
 package investigation
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/gemini/client.go
 // Gemini LLM 客户端实现
 package gemini
 

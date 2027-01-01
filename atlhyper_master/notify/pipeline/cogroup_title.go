@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/cogroup_title.go
 // 一组合成的那一条说什么：哪一项检测（同一时刻一起触发的）、同一组副本先后出同样的事、节点、同一次发布
 package pipeline
 

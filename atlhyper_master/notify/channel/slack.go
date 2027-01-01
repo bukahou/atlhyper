@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/channel/slack.go
 // Slack 通知器（Incoming Webhook）
 package channel
 

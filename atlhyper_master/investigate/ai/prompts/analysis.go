@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/prompts/analysis.go
 // analysis 角色提示词（深度分析）
 package prompts
 

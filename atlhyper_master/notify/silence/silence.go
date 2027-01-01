@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/silence/silence.go
 // 静默匹配（纯函数）：给定时刻，一条告警是否落在某条静默里
 package silence
 

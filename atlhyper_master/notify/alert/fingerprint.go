@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/alert/fingerprint.go
 // 指纹：同一个问题始终得到同一个值，去重、恢复通知、重复提醒都以它为准
 package alert
 

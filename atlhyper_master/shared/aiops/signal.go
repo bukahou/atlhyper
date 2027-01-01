@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/signal.go
 // 异常 → 人可读信号文本（时间线 / 风险接口 / AI 上下文共用一份写法）
 package aiops
 

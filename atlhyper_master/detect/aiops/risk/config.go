@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/risk/config.go
 // 风险评分权重配置
 package risk
 

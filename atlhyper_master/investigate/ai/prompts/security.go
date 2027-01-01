@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/prompts/security.go
 // L0 安全约束提示词（所有角色共用，不可覆盖）
 package prompts
 

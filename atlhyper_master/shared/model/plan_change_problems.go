@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/plan_change_problems.go
 // 改动不合格的各处：Validate 只返回第一处（原来的说法），Problems 一次列全（交报告的退回说明按它写话）
 package model
 

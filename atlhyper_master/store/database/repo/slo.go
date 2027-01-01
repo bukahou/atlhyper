@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/slo.go
 // SLORepository 实现（目标配置 + 路由映射）
 // 时序数据（raw/hourly）已迁移至 OTelSnapshot + ClickHouse
 package repo

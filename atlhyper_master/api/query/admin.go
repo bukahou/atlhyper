@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/admin.go
 // QueryAdmin 实现 — 管理查询（审计日志、命令历史、事件历史、设置、AI Provider）
 package query
 

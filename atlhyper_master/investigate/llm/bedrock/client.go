@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/bedrock/client.go
 // AWS Bedrock LLM 客户端（ConverseStream，API key 以 Bearer 鉴权）
 package bedrock
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/prompts/evidence.go
 // 证据规则（三个 AI 角色共用：chat / analysis / background）
 package prompts
 

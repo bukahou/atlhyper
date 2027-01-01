@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/log_limiter.go
 // 重复日志限频：同一件事在一段时间内只记一次，并记下期间压下了多少条
 package pipeline
 

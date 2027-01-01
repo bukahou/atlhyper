@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agentsdk/probe_targets.go
 // Agent 拉外部探测的配置
 package agentsdk
 

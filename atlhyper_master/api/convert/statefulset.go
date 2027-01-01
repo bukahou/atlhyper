@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/statefulset.go
 // cluster.StatefulSet → model.StatefulSetDetail 转换函数
 package convert
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/notify_smtp.go
 // NotifySMTPRepository 实现（全局发件设置，单行）。
 //
 // 整份设置（含 SMTP 密码）序列化后加密再落库，读出时解密。

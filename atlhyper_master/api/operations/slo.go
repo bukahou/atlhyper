@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/operations/slo.go
 // SLO 写入服务 — 接收 model 类型请求，转换为 database 类型后写入
 package operations
 

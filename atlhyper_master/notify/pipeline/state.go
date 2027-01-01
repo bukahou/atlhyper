@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/state.go
 // 管道的内存状态：告警、分组、批次，以及一轮处理用到的配置快照
 package pipeline
 

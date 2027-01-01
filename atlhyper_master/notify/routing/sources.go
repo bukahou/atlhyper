@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/routing/sources.go
 // 各来源会发哪几档严重度、此刻允不允许通知。管道分发与通知设置的「现在会通知什么」共用
 package routing
 

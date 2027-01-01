@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/alert_condition.go
 // 告警条件（A5）：用户定的线，过了线（并持续一段时间）就开立一起事件，之后和系统发现的事件走同一套流程
 package model
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sync.go
 // 配置同步服务
 // 启动时将种子配置同步到数据库
 package database

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/rekey.go
 // 换加密密钥后，把已存的凭据改用当前密钥重新加密
 package repo
 

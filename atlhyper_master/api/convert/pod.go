@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/pod.go
 // cluster.Pod → model.PodItem / model.PodDetail 转换函数
 package convert
 

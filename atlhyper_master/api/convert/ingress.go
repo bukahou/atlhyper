@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/ingress.go
 // cluster.Ingress → model.IngressItem / model.IngressDetail 转换函数
 // IngressItems 做行展开：1 个 Ingress 含 N 个 host×path → N 行 IngressItem
 package convert

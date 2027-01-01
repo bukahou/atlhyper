@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/impacts.go
 // 被一起事件连带、自己没开事件的对象：落库（经写入队列）、详情里的 impacts 与 impactsStatus、进行中事件的被连带对象
 package incident
 

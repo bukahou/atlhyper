@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/resource_detail.go
 // 资源抽屉里单个对象的详情：各类共用的小结构
 package model
 

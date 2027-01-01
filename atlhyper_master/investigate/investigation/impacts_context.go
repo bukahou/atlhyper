@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/impacts_context.go
 // 「归并关系」一节里被这一起连带、自己没开事件的对象：每个一行（经哪条路、失败次数、峰值错误率、首次与最近）
 package investigation
 

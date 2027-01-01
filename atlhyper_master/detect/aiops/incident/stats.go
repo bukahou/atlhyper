@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/stats.go
 // 事件统计
 package incident
 

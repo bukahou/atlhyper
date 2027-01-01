@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/types_notify.go
 // 通知模块的持久化模型：策略、告警、送达记录、接收人、路由规则、静默
 package database
 

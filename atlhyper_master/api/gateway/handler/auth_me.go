@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/auth_me.go
 // 当前主体与权限（前端唯一的权限来源）
 package handler
 

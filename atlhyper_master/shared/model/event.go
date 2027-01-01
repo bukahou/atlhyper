@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/event.go
 // Event Web API 响应类型（camelCase JSON tag）
 package model
 

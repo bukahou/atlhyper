@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/sqlite/notify_delivery.go
 // SQLite NotifyDeliveryDialect 实现
 package sqlite
 

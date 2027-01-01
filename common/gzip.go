@@ -1,5 +1,3 @@
-// common/gzip.go
-//
 // 包作用：
 //
 //	提供在 Agent ⇄ Master 之间复用的 gzip 压缩/解压工具，

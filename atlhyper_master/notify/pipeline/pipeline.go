@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/pipeline.go
 // 通知管道：告警入队 → 路由 → 静默 → 抑制 → 分组 → 重复提醒 → 发送与重试 → 送达记录。
 // 说明类消息（认领、方案的结果）走旁边一条短路：跟着事件告警路由，直接成批次发出（见 notice.go、plan_waiting.go）
 //

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/interfaces.go
 // 通知模块对外的入口
 package notify
 

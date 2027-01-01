@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/recurrence.go
 // 复发的落库与停机后的补写：复发是唯一丢了之后不会再被看到的事件变化（建事件、升级、恢复、关闭丢了，状态机按快照会再走一遍），
 // 所以排进写入队列的同时记进复发日志（主库旁边另一个 SQLite 文件），停机时没写进主库的，下次启动补写
 package incident

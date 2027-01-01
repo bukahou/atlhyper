@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/error_traces.go
 // 上下文里「最近错误 Traces」一节：事件成员背后的链路服务（按命名空间、服务名、环境认，⛔ 不按名字的开头相近认）在这一轮里出错的请求
 package investigation
 

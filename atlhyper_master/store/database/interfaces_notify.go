@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/interfaces_notify.go
 // 通知模块的 Repository 接口与 SQL 方言接口
 package database
 

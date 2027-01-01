@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/operations/service_account_token.go
 // OpsServiceAccounts 实现 — 服务账号的新建、修改、删除，访问令牌的签发、吊销与最近使用时间
 package operations
 

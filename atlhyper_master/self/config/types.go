@@ -1,4 +1,3 @@
-// atlhyper_master_v2/config/types.go
 // 配置结构体定义：环境变量名、默认值、必填都写在字段标签上（caarlos0/env），这里是唯一出处。
 package config
 

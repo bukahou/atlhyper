@@ -1,4 +1,3 @@
-// atlhyper_master_v2/agentsdk/server.go
 // AgentSDK HTTP Server
 // 负责接收 Agent 的请求（快照、心跳、执行结果）和下发指令
 // 数据处理通过 Processor 层，不直接访问 DataHub

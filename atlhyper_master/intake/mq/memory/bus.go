@@ -1,4 +1,3 @@
-// atlhyper_master_v2/mq/memory/bus.go
 // MemoryBus 内存消息队列实现
 package memory
 

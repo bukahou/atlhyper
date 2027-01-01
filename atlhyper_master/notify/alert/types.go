@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/alert/types.go
 // 统一告警对象：事件、Agent 心跳、K8s Warning 事件都先变成 Alert，再进入同一条通知管道
 package alert
 

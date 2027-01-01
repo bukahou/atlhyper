@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/repo/user_identity.go
 // UserIdentityRepository 实现
 package repo
 

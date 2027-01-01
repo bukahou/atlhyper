@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/channel/redact.go
 // 凭据脱敏：发送失败的错误信息会写进日志与送达记录，里面不能有 Webhook 地址或密码
 package channel
 

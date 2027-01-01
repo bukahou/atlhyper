@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/plan_change_target.go
 // 改动的对象与容器对照集群最新快照：名字合法但集群里没有时，交报告就退回（不等到执行才失败）
 package model
 

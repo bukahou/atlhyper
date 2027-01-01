@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/about.go
 // 设置 · 关于
 package handler
 

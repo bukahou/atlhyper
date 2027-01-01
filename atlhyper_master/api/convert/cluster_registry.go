@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/cluster_registry.go
 // database.Cluster + agent.AgentInfo → model.ClusterRegistryItem 转换函数
 package convert
 

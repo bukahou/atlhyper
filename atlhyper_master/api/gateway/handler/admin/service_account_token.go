@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/admin/service_account_token.go
 // 服务账号管理 Handler：列表、新建、修改、删除，签发与吊销访问令牌（AtlHyper 的服务账号，不是 K8s 的 ServiceAccount）
 //
 // ⛔ 令牌明文只出现在签发的那一次响应里（不缓存）；错误响应不回显请求内容，内部错误只记日志

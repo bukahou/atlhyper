@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/channel/email.go
 // Email 通知器（SMTP）
 package channel
 

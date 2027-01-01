@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/manager.go
 // AlertManager 实现：装配告警来源、通知管道与发送器
 package notify
 

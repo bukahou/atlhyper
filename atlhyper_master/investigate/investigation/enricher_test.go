@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/enricher_test.go
 // Enricher 测试
 package investigation
 

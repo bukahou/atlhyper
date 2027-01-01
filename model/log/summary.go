@@ -1,4 +1,3 @@
-// model_v3/log/summary.go
 // 日志统计摘要类型
 package log
 

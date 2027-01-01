@@ -1,4 +1,3 @@
-// atlhyper_master_v2/mq/factory.go
 // CommandBus 工厂函数
 package mq
 

@@ -1,4 +1,3 @@
-// atlhyper_master_v2/ai/llm/interfaces.go
 // LLM 抽象层接口定义
 package llm
 

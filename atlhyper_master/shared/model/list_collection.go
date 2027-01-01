@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/list_collection.go
 // 资源列表里「这一类这一轮采没采到」（各类列表、交给模型的清单同一个结构）
 package model
 

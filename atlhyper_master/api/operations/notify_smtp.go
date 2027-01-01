@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/operations/notify_smtp.go
 // OpsNotify 实现 — 全局发件设置的写入
 //
 // ⛔ SMTP 密码不写日志；校验错误的文案不回显它

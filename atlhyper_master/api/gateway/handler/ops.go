@@ -1,4 +1,3 @@
-// atlhyper_master_v2/gateway/handler/ops.go
 // Operations API Handler
 // 便捷操作接口，封装 CommandService
 package handler

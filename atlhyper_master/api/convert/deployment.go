@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/deployment.go
 // cluster.Deployment → model.DeploymentItem / model.DeploymentDetail 转换函数
 package convert
 

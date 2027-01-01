@@ -1,4 +1,3 @@
-// atlhyper_master_v2/model/convert/notify.go
 // database.Notify* → model.Notify* 转换函数
 package convert
 

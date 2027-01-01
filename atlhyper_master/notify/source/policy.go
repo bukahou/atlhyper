@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/source/policy.go
 // 事件的通知策略写成给人读的几行（起草复盘等给模型的材料用）。
 // 每一行都拿一个样例变化去问 IncidentAlert（与真正发通知同一个判断）再按策略决定，⛔ 不另写一份规则
 package source

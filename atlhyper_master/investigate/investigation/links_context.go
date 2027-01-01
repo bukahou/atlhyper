@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/enricher/links_context.go
 // 调查与复盘上下文里的「归并关系」一节：拓扑归并把受影响事件挂到源头下（detect/aiops/grouping），关联与事件详情的 root / impacted 同一份。
 // 源头写受影响的各起，受影响的一起写源头与源头的调查结论；写明这是按依赖与先后的判定
 package investigation

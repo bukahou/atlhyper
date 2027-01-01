@@ -1,4 +1,3 @@
-// atlhyper_master_v2/database/factory.go
 // 数据库工厂函数
 package database
 

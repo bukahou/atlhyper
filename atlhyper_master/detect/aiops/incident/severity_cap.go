@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/incident/severity_cap.go
 // 严重度封顶的落库：每起事件一条时间线
 package incident
 

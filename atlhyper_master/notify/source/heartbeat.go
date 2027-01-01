@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/source/heartbeat.go
 // Agent 心跳 → 告警：Agent 离线时触发一条 critical 告警，恢复上报时结束
 package source
 

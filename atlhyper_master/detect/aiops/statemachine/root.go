@@ -1,4 +1,3 @@
-// atlhyper_master_v2/aiops/statemachine/root.go
 // 事件的源头：开始出问题最早的那个成员
 package statemachine
 

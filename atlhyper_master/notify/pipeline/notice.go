@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/pipeline/notice.go
 // 说明类消息（认领、转交、放手、方案的结果）：跟着事件告警的路由与静默走，每个接收人一个批次立刻发；
 // 不进分组、不去重、不重复提醒，也不改事件告警的任何状态
 package pipeline

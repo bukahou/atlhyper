@@ -1,4 +1,3 @@
-// atlhyper_master_v2/service/query/impl.go
 // Query 层的对外唯一入口与内部组合。
 //
 // 对外：NewQueryService(deps) 返回 *QueryService，满足 service.Query（Facade，调用方只认它）。

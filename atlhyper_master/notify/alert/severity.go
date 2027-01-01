@@ -1,4 +1,3 @@
-// atlhyper_master_v2/notifier/alert/severity.go
 // 严重度四档及其比较
 package alert
 
