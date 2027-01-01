@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"reflect"
 	"slices"
@@ -31,6 +32,16 @@ type readRig struct {
 	cancel  context.CancelFunc
 	// unanswered 样例里没有的查询
 	unanswered map[string]bool
+}
+
+func freePort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
 }
 
 // cleanConfig 只用写在这里的配置：本机的环境变量（里面有别的项目的）一个也不带进来

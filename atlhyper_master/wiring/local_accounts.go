@@ -24,11 +24,11 @@ func NewSessions(cfg *config.AppConfig, db *database.DB) *session.Manager {
 
 // NewAccountMail 给成员寄信
 func NewAccountMail(cfg *config.AppConfig, db *database.DB) *accountmail.Mailer {
-	return accountmail.NewMailer(AccountMailConfig(cfg, db))
+	return accountmail.NewMailer(accountMailConfig(cfg, db))
 }
 
-// AccountMailConfig 用设置里的发件服务器
-func AccountMailConfig(cfg *config.AppConfig, db *database.DB) accountmail.Config {
+// accountMailConfig 用设置里的发件服务器
+func accountMailConfig(cfg *config.AppConfig, db *database.DB) accountmail.Config {
 	return accountmail.Config{SMTP: db.NotifySMTP, Log: db.AccountMail, PublicURL: cfg.Server.PublicURL}
 }
 

@@ -1,91 +1,67 @@
 package wiring
 
 import (
-	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"strings"
+	"fmt"
+	"net/http"
 	"testing"
 
-	"AtlHyper/atlhyper_master/self/config"
-	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/common/logger/loggertest"
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
+	"AtlHyper/atlhyper_master/notify/channel/channeltest"
 )
 
-const (
-	deployedUser     = "placeholder-smtp-user"
-	deployedPassword = "placeholder-smtp-password"
-	deployedFrom     = "noreply@example.com"
-)
-
-func deployedMail(port int) config.SMTPConfig {
-	return config.SMTPConfig{Host: "127.0.0.1", Port: config.SMTPPort(port), Username: deployedUser, Password: deployedPassword, From: deployedFrom}
+// useServer 用这条登录把发件服务器换成 server
+func (w *webTab) useServer(server *channeltest.SMTPServer) answer {
+	w.r.t.Helper()
+	return w.send(http.MethodPut, "/api/v2/notify/smtp", fmt.Sprintf(`{"host":"127.0.0.1","port":%d,"user":"x@example.net","password":"placeholder-password","tls":false,"fromAddress":""}`, server.Port()))
 }
 
-// 部署配置给的几项写得不对：起不来，写明是哪个变量、不写值，也还没有建库
-func TestOpenMainDatabase_DeployedMailServerWrittenWrong(t *testing.T) {
-	for variable, change := range map[string]func(*config.SMTPConfig){
-		"MASTER_SMTP_HOST":     func(c *config.SMTPConfig) { c.Host = "https://smtp.example.com/x" },
-		"MASTER_SMTP_PORT":     func(c *config.SMTPConfig) { c.Port = 0 },
-		"MASTER_SMTP_USERNAME": func(c *config.SMTPConfig) { c.Username = "placeholder\x00user" },
-		"MASTER_SMTP_PASSWORD": func(c *config.SMTPConfig) { c.Password = deployedPassword + "\n" },
-		"MASTER_SMTP_FROM":     func(c *config.SMTPConfig) { c.From = "AtlHyper <noreply@example.com>" },
-	} {
-		path := filepath.Join(t.TempDir(), "master.db")
-		cfg := mainDBConfig(path, mainDBKeyA)
-		cfg.SMTP = deployedMail(587)
-		change(&cfg.SMTP)
-		_, err := openMainDBForTest(t, cfg)
-		if err == nil || !strings.Contains(err.Error(), variable+":") {
-			t.Errorf("%s：%v", variable, err)
-			continue
-		}
-		for _, value := range []string{cfg.SMTP.Host, cfg.SMTP.Username, deployedPassword, cfg.SMTP.From} {
-			if strings.Contains(err.Error(), value) {
-				t.Errorf("%s：把值写进了报错：%v", variable, err)
-			}
-		}
-		if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
-			t.Errorf("%s：没核对完就建了库：%v", variable, err)
-		}
+// registeredAs 同 registered，role 级，登录着
+func (r *mailRig) registeredAs(email string, role int) *webTab {
+	r.t.Helper()
+	r.exec(`UPDATE users SET role = ? WHERE id = ?`, role, r.registered(email))
+	tab := r.tab()
+	tab.login(email, alicePassword).want("登录", 200, "")
+	return tab
+}
+
+// 登录的验证码从发件服务器寄出去，所以换它的人等于能设任何人的密码：只有管理员能改，看还是 2 级
+func TestMailServer_OnlyAdminsChangeIt(t *testing.T) {
+	r := newMailRig(t)
+	boss, operator := r.registeredAs("boss@example.com", 3), r.registeredAs("operator@example.com", 2)
+	other := channeltest.StartSMTP(t)
+	operator.send(http.MethodGet, "/api/v2/notify/smtp", "").want("2 级看", 200, "")
+	if got := operator.useServer(other); got.status != http.StatusForbidden {
+		t.Fatalf("2 级改：%d %s", got.status, got.raw)
+	}
+	r.anotherMinute()
+	r.tab().startPassword("boss@example.com").want("要码", 202, "")
+	r.nextCode("还从原来那一台寄", "boss@example.com")
+	if mails := other.Mails(); len(mails) != 0 {
+		t.Errorf("寄到了别处：%+v", mails)
+	}
+
+	boss.useServer(other).want("管理员改", 200, "")
+	r.anotherMinute()
+	r.tab().startPassword("operator@example.com").want("要码", 202, "")
+	r.settle()
+	if mails := other.Mails(); len(mails) != 1 || mails[0].To != "operator@example.com" {
+		t.Errorf("换了之后从新的那一台寄：%+v", mails)
 	}
 }
 
-// 给了就换成那一份，加密一律要求；启动日志写明从哪里寄，没有用户名与密码。去掉之后回到网页上存的那一份
-func TestOpenMainDatabase_DeployedMailServer(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "master.db")
-	db, err := openMainDBKeepOpen(t, mainDBConfig(path, mainDBKeyA))
-	if err != nil {
-		t.Fatal(err)
+// 与改别人的邮箱同一档：登录很久了的要先确认是本人
+func TestMailServer_ConfirmsWhoItIsFirst(t *testing.T) {
+	r := newMailRig(t)
+	boss, other := r.registeredAs("boss@example.com", 3), channeltest.StartSMTP(t)
+	r.exec(`UPDATE auth_sessions SET authenticated_at = '2026-01-01T00:00:00Z'`)
+	var need account.ReauthFailure
+	boss.useServer(other).want("登录很久了", 403, "reauth_required").into(&need)
+	if need.Method != "password" {
+		t.Errorf("要写明怎么确认：%+v", need)
 	}
-	stored := database.NotifySMTP{Host: "stored.example.com", Port: 465, User: "ops@example.com", Password: "stored-placeholder", TLS: true}
-	if err := db.NotifySMTP.Save(t.Context(), &stored); err != nil {
-		t.Fatal(err)
+	if now, err := r.db.NotifySMTP.Get(t.Context()); err != nil || now.Port != r.smtp.Port() {
+		t.Errorf("没确认就不该改：%+v %v", now, err)
 	}
-	db.Conn.Close()
-
-	_, logs := loggertest.CaptureExport(t)
-	cfg := mainDBConfig(path, mainDBKeyA)
-	cfg.SMTP = deployedMail(2525)
-	db, err = openMainDBKeepOpen(t, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := database.NotifySMTP{Host: "127.0.0.1", Port: 2525, User: deployedUser, Password: deployedPassword, TLS: true, FromAddress: deployedFrom, Deployed: true}
-	if got, err := db.NotifySMTP.Get(t.Context()); err != nil || *got != want {
-		t.Errorf("应是部署配置给的那一份（%v）", err)
-	}
-	if text := logs.String(); !strings.Contains(text, "host=127.0.0.1 port=2525 from="+deployedFrom) || strings.Contains(text, deployedUser) || strings.Contains(text, deployedPassword) {
-		t.Errorf("启动日志：%s", text)
-	}
-	db.Conn.Close()
-
-	db, err = openMainDBForTest(t, mainDBConfig(path, mainDBKeyA))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err := db.NotifySMTP.Get(t.Context()); err != nil || got == nil || got.Host != stored.Host || got.Password != stored.Password || got.Deployed {
-		t.Errorf("去掉之后应回到存着的那一份：%v", err)
-	}
+	boss.post("/api/v2/auth/session/confirm", map[string]any{"password": alicePassword}).want("确认是本人", 200, "")
+	boss.useServer(other).want("确认之后", 200, "")
 }

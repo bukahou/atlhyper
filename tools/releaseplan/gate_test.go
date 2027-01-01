@@ -107,7 +107,7 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		"mac-install":    {install, []string{"tools/agentrelease/build-mac.sh ", "tools/realmac/build.sh ", "go test -tags realmac -count=1 "}},
 		"mac-image":      {"${{ !inputs.seeds && !inputs.steps && github.event_name != 'pull_request' && (inputs.real == 'mac' || (!inputs.real && inputs.full == true)) }}", []string{"tools/agentrelease/pick-mac.sh ", "tools/realmac/check-image.sh "}},
 		"mac-machines":   {strings.Replace(install, "${{ ", "${{ always() && ", 1), []string{`tools/releaseplan/mac_queue.sh "agent on macOS" "install on macOS"`}},
-		"seeds":          {"${{ inputs.seeds }}", []string{"go test ./atlhyper_master "}},
+		"seeds":          {"${{ inputs.seeds }}", []string{"go test ./atlhyper_master/scenarios "}},
 	}
 	if len(jobs) != len(want) {
 		t.Errorf("门禁有 %d 个 job，这里核对了 %d 个", len(jobs), len(want))

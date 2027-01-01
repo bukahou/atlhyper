@@ -28,8 +28,6 @@ const (
 	mainDBKeyB = "key-b-placeholder-not-real-0123456789abcdef"
 	mainDBJWT  = "jwt-placeholder-not-real-0123456789abcdef"
 	mainDBAPI  = "api-key-placeholder-not-real"
-
-	externalCookieSecret = "external-login-cookie-secret-placeholder-not-real"
 )
 
 func mainDBConfig(path, key string, previous ...string) *config.AppConfig {

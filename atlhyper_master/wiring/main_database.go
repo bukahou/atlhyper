@@ -23,11 +23,11 @@ func OpenMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	options, err := RepoOptions(cfg)
+	options, err := repoOptions(cfg)
 	if err != nil {
 		return nil, "", err
 	}
-	if err := CheckSignInConfig(cfg); err != nil {
+	if err := checkSignInConfig(cfg); err != nil {
 		return nil, "", err
 	}
 	dbPath := resolveDBPath(cfg.Database.Path)

@@ -14,7 +14,8 @@ const repoRoot = "../.."
 func TestNeedsOf(t *testing.T) {
 	const (
 		agent   = "./atlhyper_agent"
-		sim     = "./atlhyper_master"
+		master  = "./atlhyper_master"
+		sim     = "./atlhyper_master/scenarios"
 		sustain = "./atlhyper_master/detect/aiops/sustained"
 		sqlite  = "./atlhyper_master/store/database/sqlite"
 		wiring  = "./atlhyper_master/wiring"
@@ -31,17 +32,17 @@ func TestNeedsOf(t *testing.T) {
 		"接口规格":         {files: []string{"api/openapi.yaml"}, browser: true},
 		"检测":           {files: []string{"atlhyper_master/detect/aiops/core/risk.go"}, heavy: []string{sim}, race: []string{"./atlhyper_master/detect/aiops/core"}},
 		"别的包自己的测试":     {files: []string{"atlhyper_master/detect/aiops/core/tick_test.go"}, race: []string{"./atlhyper_master/detect/aiops/core"}},
-		"模拟集群的考题与基准":   {files: []string{"atlhyper_master/detection_run_test.go", "atlhyper_master/testdata/snapshot_flow.golden"}, heavy: []string{sim}, race: []string{sim}},
+		"模拟集群的考题与基准":   {files: []string{"atlhyper_master/scenarios/detection_run_test.go", "atlhyper_master/scenarios/testdata/snapshot_flow.golden"}, heavy: []string{sim}, race: []string{sim}},
 		"通知的模板":        {files: []string{"atlhyper_master/notify/template/templates/alert_x.tmpl"}, heavy: []string{sim}},
-		"流量模拟引用的包":     {files: []string{"atlhyper_master/detect/aiops/sustained/x.go"}, heavy: []string{sim, sustain}, race: []string{sustain}},
+		"流量模拟引用的包":     {files: []string{"atlhyper_master/detect/aiops/sustained/x.go"}, heavy: []string{sustain, sim}, race: []string{sustain}},
 		"表结构":          {files: []string{"atlhyper_master/store/database/sqlite/schema/99999_x.sql"}, heavy: []string{sim, sqlite}},
 		"只改接口的处理":      {files: []string{"atlhyper_master/api/gateway/handler/observe/x.go"}, race: []string{"./atlhyper_master/api/gateway/handler/observe"}},
 		"主控给网页的那一层":    {files: []string{"atlhyper_master/api/webui/x.go"}, race: []string{"./atlhyper_master/api/webui"}, browser: true},
-		"主控怎么装起来":      {files: []string{"atlhyper_master/master.go"}, heavy: []string{sim}, race: []string{sim}, browser: true},
-		"主控启动时接线的子包":   {files: []string{"atlhyper_master/wiring/entry_paths.go"}, heavy: []string{sim}, race: []string{sim, wiring}, browser: true},
+		"主控怎么装起来":      {files: []string{"atlhyper_master/master.go"}, race: []string{master}, browser: true},
+		"主控启动时接线的子包":   {files: []string{"atlhyper_master/wiring/entry_paths.go"}, heavy: []string{sim}, race: []string{master, sim, wiring}, browser: true},
 		"接线的子包自己的测试":   {files: []string{"atlhyper_master/wiring/main_database_test.go"}, race: []string{wiring}},
-		"公用的包":         {files: []string{"common/logger/x.go"}, heavy: []string{agent, sim, sustain, sqlite}, race: []string{"./common/logger"}, browser: true},
-		"换了依赖":         {files: []string{"go.sum"}, heavy: []string{agent, sim, sustain, sqlite}, browser: true},
+		"公用的包":         {files: []string{"common/logger/x.go"}, heavy: []string{agent, sustain, sim, sqlite}, race: []string{"./common/logger"}, browser: true},
+		"换了依赖":         {files: []string{"go.sum"}, heavy: []string{agent, sustain, sim, sqlite}, browser: true},
 		"整个删掉的包归上一层":   {files: []string{"atlhyper_master/no_such_package/x.go"}, heavy: []string{sim}},
 		"没见过的顶层目录当成有关": {files: []string{"something_new/x.yaml"}, browser: true},
 		"每台机器上的 Agent": {files: []string{"atlhyper_agent/diskhealth/find.go", "cmd/atlhyper_agent/main.go"}, heavy: []string{agent}, race: []string{"./atlhyper_agent/diskhealth", "./cmd/atlhyper_agent"}},
