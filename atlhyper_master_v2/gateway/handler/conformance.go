@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"AtlHyper/atlhyper_master/onboard/conformance"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/conformance"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/model_v3/cluster"

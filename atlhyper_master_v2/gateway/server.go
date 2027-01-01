@@ -15,6 +15,7 @@ import (
 
 	"AtlHyper/atlhyper_master/capacity"
 	"AtlHyper/atlhyper_master/machines"
+	"AtlHyper/atlhyper_master/onboard/envcheck"
 	"AtlHyper/atlhyper_master/services/entrypath"
 	"AtlHyper/atlhyper_master/services/genai"
 	"AtlHyper/atlhyper_master/services/profiles"
@@ -23,7 +24,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/detector"
-	"AtlHyper/atlhyper_master_v2/envcheck"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/podmetrics"

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/onboard/envcheck"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/envcheck"
 	"AtlHyper/model_v3/cluster"
 )
 
