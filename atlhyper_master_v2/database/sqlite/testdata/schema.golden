@@ -1,4 +1,4 @@
-# 主库，第 125 版
+# 主库，第 126 版
 table account_mails: id INTEGER PRIMARY KEY AUTOINCREMENT
 table account_mails: kind TEXT NOT NULL
 table account_mails: status TEXT NOT NULL CHECK (status IN ('sending', 'success', 'failed'))
@@ -766,7 +766,6 @@ table notify_policy: warning_flap_threshold INTEGER NOT NULL DEFAULT 3
 table notify_policy: group_wait_seconds INTEGER NOT NULL DEFAULT 30
 table notify_policy: group_interval_seconds INTEGER NOT NULL DEFAULT 300
 table notify_policy: repeat_interval_seconds INTEGER NOT NULL DEFAULT 14400
-table notify_policy: k8s_event_alerts_enabled INTEGER NOT NULL DEFAULT 0
 table notify_policy: default_receiver_ids TEXT NOT NULL DEFAULT '[]'
 table notify_policy: updated_at TEXT NOT NULL
 table notify_policy: reoccur_window_seconds INTEGER NOT NULL DEFAULT 3600

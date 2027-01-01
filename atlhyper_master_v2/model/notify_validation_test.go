@@ -15,7 +15,7 @@ func validPolicyRequest() *UpdateNotifyPolicyRequest {
 	return &UpdateNotifyPolicyRequest{
 		IncidentAlertsEnabled: boolPtr(true), MinSeverity: strPtr("low"), NotifyResolved: boolPtr(true),
 		WarningFlapThreshold: intPtr(3), GroupWaitSeconds: intPtr(30), GroupIntervalSeconds: intPtr(300),
-		RepeatIntervalSeconds: intPtr(14400), K8sEventAlertsEnabled: boolPtr(false), DefaultReceiverIDs: &[]int64{},
+		RepeatIntervalSeconds: intPtr(14400), DefaultReceiverIDs: &[]int64{},
 		ReoccurWindowSeconds: intPtr(3600), ReoccurSettleSeconds: intPtr(1800), ReoccurNoticeIntervalSeconds: intPtr(1800),
 	}
 }

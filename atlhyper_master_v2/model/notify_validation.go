@@ -60,8 +60,6 @@ func ValidateNotifyPolicy(req *UpdateNotifyPolicyRequest) error {
 		return invalidNotify("groupIntervalSeconds", ProblemRequired, nil, "缺少 groupIntervalSeconds")
 	case req.RepeatIntervalSeconds == nil:
 		return invalidNotify("repeatIntervalSeconds", ProblemRequired, nil, "缺少 repeatIntervalSeconds")
-	case req.K8sEventAlertsEnabled == nil:
-		return invalidNotify("k8sEventAlertsEnabled", ProblemRequired, nil, "缺少 k8sEventAlertsEnabled")
 	case req.DefaultReceiverIDs == nil:
 		return invalidNotify("defaultReceiverIds", ProblemRequired, nil, "缺少 defaultReceiverIds")
 	case req.ReoccurWindowSeconds == nil:
@@ -125,10 +123,10 @@ func validateNotifySeverity(field, value string) error {
 
 func validateNotifySource(field, value string) error {
 	switch alert.Source(value) {
-	case alert.SourceIncident, alert.SourceHeartbeat, alert.SourceTelemetry, alert.SourceK8sEvent, alert.SourceProbe:
+	case alert.SourceIncident, alert.SourceHeartbeat, alert.SourceTelemetry, alert.SourceProbe:
 		return nil
 	}
-	return invalidNotify(field, ProblemNotAllowed, nil, "%s 须为 incident / heartbeat / telemetry / k8s_event / probe 之一", field)
+	return invalidNotify(field, ProblemNotAllowed, nil, "%s 须为 incident / heartbeat / telemetry / probe 之一", field)
 }
 
 // validateNotifyReceiverIDs id 须为正数且不重复

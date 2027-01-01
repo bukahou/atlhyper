@@ -187,7 +187,6 @@ var chinese = Copy{
 		TelemetryGap:     "监控数据断了",
 		ProbeUnreachable: "{host} 从外面打不开",
 		CertExpiring:     "{host} 的证书快到期",
-		K8sEvent:         "{kind} {resource} {reason}",
 		GroupPlatform:    "节点 {node} {problem}，连同它一共 {n} 个对象出了问题",
 		GroupNode:        "节点 {node} {problem}，连同它一共 {n} 个对象出了问题",
 		GroupRelease:     "发布 {app}（{revision}）之后 {n} 个服务出了问题",
@@ -208,7 +207,7 @@ var chinese = Copy{
 		Labels: Labels{
 			Kind: "变化", Subject: "主体", RootCause: "根因实体", More: "细节", UsualFrom: "平时怎么算的", Duration: "持续时间",
 			Recurrence: "复发次数", Occurrences24h: "近 24 小时发生次数", Reoccurrences: "这一轮反复第几次", LastHeartbeat: "最后心跳",
-			TelemetryBlind: "这段时间看不到", TelemetryLook: "先去看", EventReason: "事件原因", EventCount: "事件次数",
+			TelemetryBlind: "这段时间看不到", TelemetryLook: "先去看",
 			ProbeFailures: "连续失败次数", ProbeError: "最近一次失败", CertDaysLeft: "证书还剩天数", CertNotAfter: "证书到期时间",
 			GroupTargets: "同时出问题的对象", StartedAt: "开始时间", Impact: "影响范围", ImpactOutcome: "影响对象",
 			Note: "留言", Plan: "方案", PlanTarget: "对象", At: "时间",

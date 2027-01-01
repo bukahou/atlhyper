@@ -12,8 +12,8 @@ export type NotifySeverity = "low" | "medium" | "high" | "critical";
 export const NOTIFY_SEVERITIES: readonly NotifySeverity[] = ["low", "medium", "high", "critical"];
 
 /** 告警来源：AIOps 事件 / Agent 心跳 / 旧的逐条 K8s Warning 事件 */
-export type NotifyAlertSource = "incident" | "heartbeat" | "telemetry" | "k8s_event" | "probe";
-export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "heartbeat", "telemetry", "k8s_event", "probe"];
+export type NotifyAlertSource = "incident" | "heartbeat" | "telemetry" | "probe";
+export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "heartbeat", "telemetry", "probe"];
 
 // ============================================================
 // 通知策略
@@ -30,8 +30,6 @@ export interface NotifyPolicy {
   groupWaitSeconds: number;
   groupIntervalSeconds: number;
   repeatIntervalSeconds: number;
-  /** 旧的逐条 K8s 事件告警 */
-  k8sEventAlertsEnabled: boolean;
   /** 没有规则命中时发给谁；空 = 全部已启用的接收人 */
   defaultReceiverIds: number[];
   /** 恢复通知发出后多久内又触发算反复（秒）；0 = 不合并 */

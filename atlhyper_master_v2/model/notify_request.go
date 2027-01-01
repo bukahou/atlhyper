@@ -14,7 +14,6 @@ type UpdateNotifyPolicyRequest struct {
 	GroupWaitSeconds      *int     `json:"groupWaitSeconds"`
 	GroupIntervalSeconds  *int     `json:"groupIntervalSeconds"`
 	RepeatIntervalSeconds *int     `json:"repeatIntervalSeconds"`
-	K8sEventAlertsEnabled *bool    `json:"k8sEventAlertsEnabled"`
 	DefaultReceiverIDs    *[]int64 `json:"defaultReceiverIds"`
 
 	ReoccurWindowSeconds         *int `json:"reoccurWindowSeconds"`

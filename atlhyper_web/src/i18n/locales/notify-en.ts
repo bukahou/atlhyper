@@ -43,7 +43,7 @@ export const enNotifications: NotificationsTranslations = {
       send_auth: "the mail server refused the sign-in: {detail}", send_config: "the receiver’s settings have a problem: {detail}", send_other: "{detail}",
     },
     fields: {
-      incidentAlertsEnabled: "Incident notifications", notifyResolved: "Recovery notifications", k8sEventAlertsEnabled: "Kubernetes event notifications",
+      incidentAlertsEnabled: "Incident notifications", notifyResolved: "Recovery notifications",
       name: "Name", comment: "Comment", startsAt: "Start", endsAt: "End", minSeverity: "Minimum severity", severity: "Severity", source: "Source", sources: "Source", clusterId: "Cluster",
       clusterIds: "Cluster", namespace: "Namespace", subject: "Object", receiverIds: "Receivers", defaultReceiverIds: "Default receivers",
       warningFlapThreshold: "Flapping threshold for warnings", groupWaitSeconds: "Group wait (seconds)", groupIntervalSeconds: "Group interval (seconds)",
@@ -257,9 +257,6 @@ export const enNotifications: NotificationsTranslations = {
     reoccurSettleSecondsHint: "When a problem that keeps coming back ends again, the recovery is sent only after it stays stable this long. Triggers in between aren’t sent separately.",
     reoccurNoticeIntervalSeconds: "Minimum interval for “Keeps coming back”",
     reoccurNoticeIntervalSecondsHint: "At most one “Keeps coming back” is sent in this time, unless the severity goes up or more members join. The ones held back are written to the logs.",
-    k8sEventAlertsEnabled: "Send every Kubernetes event",
-    k8sEventAlertsEnabledHint:
-      "Off by default: a problem would be sent once per Kubernetes Warning event and again as an incident. Turn it on only if you don’t use incident notifications.",
     defaultReceivers: "Default receivers",
     defaultReceiversHint: "Who gets it when no rule matches. None selected means all enabled receivers.",
     noReceiversYet: "No receivers yet. Create one on the Receivers tab first.",

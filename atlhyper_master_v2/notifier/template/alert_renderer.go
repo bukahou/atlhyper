@@ -261,8 +261,6 @@ func (r *AlertRenderer) itemView(c *wording.Copy, item Item, now time.Time, esca
 		add(label.TelemetryBlind, c.Message.TelemetryGap)
 		add(label.TelemetryLook, telemetryFirstLook(c, gap))
 	}
-	add(label.EventReason, a.Detail(alert.DetailEventReason))
-	add(label.EventCount, a.Detail(alert.DetailEventCount))
 	add(label.ProbeFailures, a.Detail(alert.DetailProbeFailures))
 	add(label.ProbeError, probeErrorText(c, a.Detail(alert.DetailProbeError)))
 	add(label.CertDaysLeft, a.Detail(alert.DetailCertDaysLeft))

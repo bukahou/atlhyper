@@ -64,7 +64,7 @@ func fullPolicyRequest(change func(*model.UpdateNotifyPolicyRequest)) *model.Upd
 	req := &model.UpdateNotifyPolicyRequest{
 		IncidentAlertsEnabled: notifyBool(true), MinSeverity: &minSeverity, NotifyResolved: notifyBool(true),
 		WarningFlapThreshold: notifyInt(3), GroupWaitSeconds: notifyInt(30), GroupIntervalSeconds: notifyInt(300),
-		RepeatIntervalSeconds: notifyInt(14400), K8sEventAlertsEnabled: notifyBool(false), DefaultReceiverIDs: &[]int64{},
+		RepeatIntervalSeconds: notifyInt(14400), DefaultReceiverIDs: &[]int64{},
 		ReoccurWindowSeconds: notifyInt(3600), ReoccurSettleSeconds: notifyInt(1800), ReoccurNoticeIntervalSeconds: notifyInt(1800),
 	}
 	if change != nil {

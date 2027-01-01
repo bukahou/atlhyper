@@ -57,7 +57,6 @@ func (s *NotifyService) UpdateNotifyPolicy(ctx context.Context, req *model.Updat
 		GroupWaitSeconds:      *req.GroupWaitSeconds,
 		GroupIntervalSeconds:  *req.GroupIntervalSeconds,
 		RepeatIntervalSeconds: *req.RepeatIntervalSeconds,
-		K8sEventAlertsEnabled: *req.K8sEventAlertsEnabled,
 		DefaultReceiverIDs:    *req.DefaultReceiverIDs,
 
 		ReoccurWindowSeconds:         *req.ReoccurWindowSeconds,

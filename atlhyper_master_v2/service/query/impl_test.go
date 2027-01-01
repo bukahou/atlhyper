@@ -62,10 +62,6 @@ func (m *mockEventRepo) ListByCluster(ctx context.Context, clusterID string, opt
 func (m *mockEventRepo) ListByInvolvedResource(ctx context.Context, clusterID, kind, namespace, name string) ([]*database.ClusterEvent, error) {
 	return nil, nil
 }
-func (m *mockEventRepo) GetLatestEventID(ctx context.Context) (int64, error) { return 0, nil }
-func (m *mockEventRepo) GetEventsSince(ctx context.Context, sinceID int64) ([]*database.ClusterEvent, error) {
-	return nil, nil
-}
 func (m *mockEventRepo) DeleteBefore(ctx context.Context, clusterID string, before time.Time) (int64, error) {
 	return 0, nil
 }

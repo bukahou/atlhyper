@@ -13,12 +13,11 @@ describe("deliveryTitleText", () => {
   it("有代码：按语言文件写", () => {
     expect(deliveryTitleText({ alertTitle: "从外面打不开", title: { code: "probe_unreachable", params: { host: "shop.example.com" } } }, titles)).toBe("shop.example.com 从外面打不开");
   });
-  it("参数里的类型与 K8s 事件原因写成话，没列到的原样", () => {
-    const t = { incident_risk: "{type} {target} 风险异常", k8s_event: "{kind} {resource} {reason}" };
-    const params = { type: { deployment: "Deployment", service: "服务" }, reason: { BackOff: "等待重启（退避）" } };
+  it("参数里的类型写成话，没列到的原样", () => {
+    const t = { incident_risk: "{type} {target} 风险异常" };
+    const params = { type: { deployment: "Deployment", service: "服务" } };
     expect(deliveryTitleText({ alertTitle: "x", title: { code: "incident_risk", params: { type: "service", target: "shop/checkout" } } }, t, params)).toBe("服务 shop/checkout 风险异常");
-    expect(deliveryTitleText({ alertTitle: "x", title: { code: "k8s_event", params: { kind: "Pod", resource: "shop/api-1", reason: "BackOff" } } }, t, params)).toBe("Pod shop/api-1 等待重启（退避）");
-    expect(deliveryTitleText({ alertTitle: "x", title: { code: "k8s_event", params: { kind: "Pod", resource: "shop/api-1", reason: "New" } } }, t, params)).toBe("Pod shop/api-1 New");
+    expect(deliveryTitleText({ alertTitle: "x", title: { code: "incident_risk", params: { type: "job", target: "shop/report" } } }, t, params)).toBe("job shop/report 风险异常");
   });
   it("知道出了什么事：与事件列表同一句，对象带命名空间；恢复的说当时；全集群的错误日志写全集群", () => {
     const what = { kind: "slow", signal: "apm_latency", reason: "", host: "", number: { unit: "ms", now: 1240, usual: 230, bound: "most", since: null, times: 0 }, operation: null, onlyOperation: false, replicas: null, services: [], behind: null, memory: null, condition: null, days: 0, at: "2026-03-02T09:00:00Z" } as NonNullable<NotifyDelivery["what"]>;
@@ -38,7 +37,7 @@ describe("deliveryTitleText", () => {
   });
   it("旧记录或不认识的代码：照原文", () => {
     expect(deliveryTitleText({ alertTitle: "Agent 离线", title: null }, titles)).toBe("Agent 离线");
-    expect(deliveryTitleText({ alertTitle: "x", title: { code: "k8s_event", params: {} } }, titles)).toBe("x");
+    expect(deliveryTitleText({ alertTitle: "x", title: { code: "clock_off", params: {} } }, titles)).toBe("x");
   });
 });
 

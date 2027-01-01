@@ -143,7 +143,6 @@ type TitleCopy struct {
 	TelemetryGap     string
 	ProbeUnreachable string // {host}
 	CertExpiring     string // {host}
-	K8sEvent         string // {kind} {resource} {reason}
 	GroupPlatform    string // {node} {problem} {n}
 	GroupNode        string // {node} {problem} {n}
 	GroupRelease     string // {app} {revision} {n}
@@ -191,7 +190,7 @@ type MessageCopy struct {
 // Labels 消息里逐行字段的名字
 type Labels struct {
 	Kind, Subject, RootCause, More, UsualFrom, Duration, Recurrence, Occurrences24h, Reoccurrences         string
-	LastHeartbeat, TelemetryBlind, TelemetryLook, EventReason, EventCount, ProbeFailures, ProbeError       string
+	LastHeartbeat, TelemetryBlind, TelemetryLook, ProbeFailures, ProbeError                                string
 	CertDaysLeft, CertNotAfter, GroupTargets, StartedAt, Impact, ImpactOutcome, Note, Plan, PlanTarget, At string
 	PlanDoes, PlanWhere, PlanFor, PlanUntil                                                                string // 在等人的方案：要改什么、去哪改（批准了也不会执行的）、为了哪件事、多久作废
 }

@@ -192,7 +192,7 @@ func TestNotifyOutline_EveryLiveSource(t *testing.T) {
 	for _, topic := range o.Topics {
 		got = append(got, topic.Source+": "+strings.Join(lines(o, topic.Source), "；"))
 	}
-	want := []string{"incident: critical,high,medium,low 全部 策略 sends [值班]", "heartbeat: critical 全部 策略 sends [值班]", "telemetry: high,medium 全部 策略 sends [值班]", "k8s_event: 关着"}
+	want := []string{"incident: critical,high,medium,low 全部 策略 sends [值班]", "heartbeat: critical 全部 策略 sends [值班]", "telemetry: high,medium 全部 策略 sends [值班]"}
 	if !slices.Equal(got, want) {
 		t.Errorf("各类事：\n%s\n应为：\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
@@ -208,7 +208,7 @@ func TestNotifyOutline_AgreesWithRouting(t *testing.T) {
 		{Name: "一", Enabled: true, MinSeverity: "critical", ClusterIDs: []string{"prod"}, ReceiverIDs: []int64{1}},
 		{Name: "二", Enabled: true, MinSeverity: "medium", Sources: []string{"incident", "telemetry"}, ReceiverIDs: []int64{2}},
 	}
-	o := outlineOf(t, outlineCase{receivers: receivers, rules: rules, clusters: []string{"prod", "dev"}, policy: func(p *database.NotifyPolicy) { p.K8sEventAlertsEnabled, p.MinSeverity = true, "medium" }})
+	o := outlineOf(t, outlineCase{receivers: receivers, rules: rules, clusters: []string{"prod", "dev"}, policy: func(p *database.NotifyPolicy) { p.MinSeverity = "medium" }})
 	policy := &database.NotifyPolicy{MinSeverity: "medium"}
 	var rs []*database.NotifyReceiver
 	for i := range receivers {

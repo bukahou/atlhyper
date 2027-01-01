@@ -40,7 +40,7 @@ export const jaNotifications: NotificationsTranslations = {
       send_rejected: "相手に拒否されました：{detail}", send_auth: "メールサーバーの認証に失敗しました：{detail}", send_config: "受信者の設定に問題があります：{detail}", send_other: "{detail}",
     },
     fields: {
-      incidentAlertsEnabled: "インシデントの通知", notifyResolved: "復旧通知", k8sEventAlertsEnabled: "K8s イベントの通知",
+      incidentAlertsEnabled: "インシデントの通知", notifyResolved: "復旧通知",
       name: "名前", comment: "説明", startsAt: "開始時刻", endsAt: "終了時刻", minSeverity: "最低重大度", severity: "重大度", source: "発生元", sources: "発生元", clusterId: "クラスター", clusterIds: "クラスター",
       namespace: "名前空間", subject: "対象", receiverIds: "受信者", defaultReceiverIds: "既定の受信者", warningFlapThreshold: "警告レベルの頻発しきい値", groupWaitSeconds: "グループ待機（秒）",
       groupIntervalSeconds: "グループ間隔（秒）", repeatIntervalSeconds: "再通知間隔（秒）", reoccurWindowSeconds: "繰り返しとみなす間隔（秒）", reoccurSettleSeconds: "繰り返し中の復旧が安定するまで（秒）",
@@ -255,9 +255,6 @@ export const jaNotifications: NotificationsTranslations = {
     reoccurSettleSecondsHint: "繰り返し中の問題が再び終わったとき、この時間安定してから復旧通知を送ります。その間の再発では「発生」を送りません。",
     reoccurNoticeIntervalSeconds: "「再発の繰り返し」の最小間隔",
     reoccurNoticeIntervalSecondsHint: "「再発の繰り返し」はこの間隔に 1 通までです。重大度の上昇や対象の増加はそのまま送ります。送らなかったものはログに残します。",
-    k8sEventAlertsEnabled: "K8s イベントごとに通知を送る",
-    k8sEventAlertsEnabledHint:
-      "デフォルトで無効：同じ問題が K8s Warning イベントとして個別に通知されるうえ、AIOps インシデントとしても通知されるため、併用すると重複します。インシデント通知を使わない場合にのみ有効にしてください。",
     defaultReceivers: "デフォルト受信者",
     defaultReceiversHint: "一致するルールがない場合の送信先。未選択 = 有効なすべての受信者。",
     noReceiversYet: "受信者がまだありません。先に「受信者」タブで追加してください。",

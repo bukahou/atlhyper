@@ -50,7 +50,7 @@ func TestGetNotifyPolicy_Defaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !policy.IncidentAlertsEnabled || policy.MinSeverity != "low" || policy.WarningFlapThreshold != 3 || policy.K8sEventAlertsEnabled ||
+	if !policy.IncidentAlertsEnabled || policy.MinSeverity != "low" || policy.WarningFlapThreshold != 3 ||
 		policy.DefaultReceiverIDs == nil {
 		t.Errorf("没保存过策略时应返回出厂值: %+v", policy)
 	}

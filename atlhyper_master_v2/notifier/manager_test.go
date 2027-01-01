@@ -56,7 +56,6 @@ func newTestManager(t *testing.T, publicURL string) (*Manager, *database.DB, *re
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
 			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence, Notices: db.NotifyNotice,
 		},
-		Events:               db.Event,
 		Agents:               noAgents{},
 		PublicURL:            publicURL,
 		Sender:               sender,
