@@ -13,7 +13,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/labels"
 
-	"AtlHyper/atlhyper_master_v2/backup/command"
+	"AtlHyper/atlhyper_master/commands/command"
 )
 
 var (

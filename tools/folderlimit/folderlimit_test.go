@@ -1,7 +1,7 @@
 // Package folderlimit 只有测试，守着 Go 代码的文件夹：
 //
 //   - 一个文件夹里平铺的 Go 文件不超过 30 个，不算测试。超过的记在 crowded 里，每行写明为什么不拆
-//   - 从各程序的文件夹往下不超过 4 层（atlhyper_master_v2/a/b/c/d 是 4 层）。超过的记在 deep 里，每行写明理由
+//   - 从各程序的文件夹往下不超过 4 层（atlhyper_master/a/b/c/d 是 4 层）。超过的记在 deep 里，每行写明理由
 //
 // 放测试数据的 testdata 两条都不算。页面的同两条规则在 atlhyper_web/scripts/folder-limit.test.ts。
 package folderlimit

@@ -137,7 +137,7 @@ export const MOCK_NOTIFY_RULES: NotifyRule[] = [
   },
 ];
 
-/** 现在什么事会通知、发到哪里：由主控的代码照上面这份接收人、规则与策略算出来（service/query/web_fixture_test.go） */
+/** 现在什么事会通知、发到哪里：由主控的代码照上面这份接收人、规则与策略算出来（api/query/web_fixture_test.go） */
 export const MOCK_NOTIFY_OUTLINE = outline as NotifyOutline;
 
 export const MOCK_NOTIFY_SILENCES: NotifySilence[] = [

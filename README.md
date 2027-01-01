@@ -953,7 +953,7 @@ export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
-go run ./cmd/atlhyper_master_v2
+go run ./cmd/atlhyper_master
 # API: :8080, Station endpoint: :8081
 # SQLite file: data/master.db
 ```
@@ -985,7 +985,7 @@ This is what the image contains. Without `-tags webui` the Master has no web UI 
 
 ```bash
 (cd atlhyper_web && npm ci --legacy-peer-deps && npm run build)
-go build -tags webui -o atlhyper-controller ./cmd/atlhyper_master_v2
+go build -tags webui -o atlhyper-controller ./cmd/atlhyper_master
 ```
 
 ### Web tests
@@ -1014,7 +1014,7 @@ The Master runs as user 10001 (group 10001) and must be able to write to that vo
 
 ### Configuration reference
 
-Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_master_v2/config/types.go` and `atlhyper_agent_v2/config/types.go`.
+Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_master/self/config/types.go` and `atlhyper_agent_v2/config/types.go`.
 
 #### Master
 
@@ -1235,22 +1235,25 @@ Credentials that a configured key can still decrypt are kept. Other data (users 
 
 ```
 atlhyper/
-├── atlhyper_master_v2/     # Master
-│   ├── gateway/            #   HTTP API, sign-in, permission table
-│   ├── service/            #   Query and operation entry points used by the gateway
-│   ├── agentsdk/           #   Station endpoint (snapshots, commands, heartbeats)
-│   ├── processor/          #   Snapshot processing
-│   ├── datahub/            #   In-memory store of the latest snapshots
-│   ├── mq/                 #   Command queue
-│   ├── database/           #   SQLite storage and migrations
-│   ├── aiops/              #   AIOps engine (graph, baseline, risk, state machine, incidents)
-│   ├── ai/                 #   Model adapters, tools, investigation, chat
-│   ├── actions/            #   Change plans (approval, execution, watching, revert)
-│   ├── notifier/           #   Notification pipeline and channels
-│   ├── mcpserver/          #   MCP endpoint
+├── atlhyper_master/        # Master
+│   ├── api/                #   HTTP API, sign-in, permission table; query and operation entry points; the web pages
+│   ├── intake/             #   Station endpoint (snapshots, commands, heartbeats), snapshot processing, in-memory store, command queue
+│   ├── detect/             #   AIOps engine (graph, baseline, risk, state machine, incidents), error groups, probes, gaps in the data
+│   ├── investigate/        #   Model adapters, tools, investigation, chat, MCP endpoint
+│   ├── resolve/            #   Change plans (approval, execution, watching, revert), incident flow, postmortem
+│   ├── notify/             #   Notification pipeline and channels
 │   ├── auth/               #   Sessions, external sign-in, tokens
-│   └── ...                 #   One directory per feature: changes, errorgroups, capacity,
-│                           #   probes, slo, postmortem, profiles, genai, insight, github, ...
+│   ├── changes/            #   What changed, comparison of releases
+│   ├── code/               #   Code hosting (GitHub), locating the code behind an error
+│   ├── services/           #   Service identity, entry paths, call graph, runtime, profiles, AI calls
+│   ├── middleware/         #   Databases and caches: health, troubles, users, access
+│   ├── machines/           #   Machines outside the cluster
+│   ├── capacity/           #   Capacity
+│   ├── onboard/            #   Onboarding and conformance checks
+│   ├── store/              #   SQLite storage and migrations, backup
+│   ├── self/               #   Configuration, the Master’s own telemetry and profiles
+│   ├── commands/           #   Command line (accounts, backup)
+│   └── shared/             #   Types, codes and functions every group may use
 │
 ├── atlhyper_station/       # Station: configuration of its Collector and of the one in every Agent
 ├── atlhyper_agent_v2/      # Station: the program that reads Kubernetes, queries and runs commands

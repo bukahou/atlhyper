@@ -83,7 +83,7 @@ func (s Script) SignedWith(key ed25519.PrivateKey) (Script, error) {
 	return s, nil
 }
 
-// ScriptParts 拼安装脚本用的几份，都在 atlhyper_master_v2/machines：主控编在程序里，签名的工具从源码里读，拼出来的一字不差
+// ScriptParts 拼安装脚本用的几份，都在 atlhyper_master/machines：主控编在程序里，签名的工具从源码里读，拼出来的一字不差
 type ScriptParts struct {
 	Main       []byte // install.sh
 	Mac        []byte // install-mac.sh：只在 Mac 上用的那一段

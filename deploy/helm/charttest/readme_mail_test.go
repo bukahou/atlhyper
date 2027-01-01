@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master/self/config"
 )
 
 // 三份 README 里「发件服务器由部署配置给」的那段 values 照抄就能用：主控读的几项一项不少，用户名与密码从写明的那个 Secret 里取，不写在 values 里

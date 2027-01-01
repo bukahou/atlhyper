@@ -7,7 +7,7 @@ version=$1 commit=$2 built=$3 dir=$4 program=${5:-./cmd/atlhyper_agent}
 name=atlhyper-agent-darwin-arm64
 
 export CGO_ENABLED=1 GOOS=darwin GOARCH=arm64
-export MACOSX_DEPLOYMENT_TARGET=13.0 # 在哪一版以上的 macOS 上跑得起来；安装脚本也按它拦（atlhyper_master_v2/machines/install-mac.sh）
+export MACOSX_DEPLOYMENT_TARGET=13.0 # 在哪一版以上的 macOS 上跑得起来；安装脚本也按它拦（atlhyper_master/machines/install-mac.sh）
 mkdir -p "$dir"
 go build -tags remove_all_sd -ldflags="-s -w -X AtlHyper/common/buildinfo.version=$version -X AtlHyper/common/buildinfo.commit=$commit -X AtlHyper/common/buildinfo.built=$built" -o "$dir/$name" "$program"
 

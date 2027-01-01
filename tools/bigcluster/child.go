@@ -17,9 +17,9 @@ import (
 
 	agent "AtlHyper/atlhyper_agent_v2"
 	agentconfig "AtlHyper/atlhyper_agent_v2/config"
-	master "AtlHyper/atlhyper_master_v2"
-	masterconfig "AtlHyper/atlhyper_master_v2/config"
-	"AtlHyper/atlhyper_master_v2/processor"
+	master "AtlHyper/atlhyper_master"
+	"AtlHyper/atlhyper_master/intake/processor"
+	masterconfig "AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/common/logger"
 )
 
@@ -73,7 +73,7 @@ func onLoopback(target string) error {
 	return nil
 }
 
-// runMaster 与 cmd/atlhyper_master_v2 一样起主控，另开剖析端口；处理一份快照用了多久从它自己的指标读
+// runMaster 与 cmd/atlhyper_master 一样起主控，另开剖析端口；处理一份快照用了多久从它自己的指标读
 func runMaster() error {
 	masterconfig.LoadConfig()
 	cfg := masterconfig.GlobalConfig

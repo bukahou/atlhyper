@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master/machines"
 	"AtlHyper/common/agentrelease"
 	"AtlHyper/common/buildinfo"
 )
@@ -36,7 +36,7 @@ func scriptWith(trusted agentrelease.Keys, templates, keyFile, dir string) (cont
 	return out.Bytes(), said.String(), err
 }
 
-const templates = "../../atlhyper_master_v2/machines"
+const templates = "../../atlhyper_master/machines"
 
 // 构建镜像时签的，就是主控起来之后拼出来给机器的那一份：两处拼的一字不差
 func TestScript_IsTheOneTheMasterGives(t *testing.T) {

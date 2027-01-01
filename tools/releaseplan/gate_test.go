@@ -95,7 +95,7 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 	}{
 		"go":             {always, []string{"go build ./...", "go vet ./...", "go vet -tags realstore,realcluster,realmac ./atlhyper_agent_v2/repository/ch/storetest ./tools/realcluster ./tools/realmac", "go run ./tools/apireconcile -check"}},
 		"web":            {always, []string{"npm run api:gen", "npm run lint", "npm test"}},
-		"pages":          {always, []string{"npm run build", "go test -count=1 -tags webui ./atlhyper_master_v2/webui"}},
+		"pages":          {always, []string{"npm run build", "go test -count=1 -tags webui ./atlhyper_master/api/webui"}},
 		"light":          {light, []string{"go test -short -count=1 "}},
 		"race":           {full, []string{"go test -race -short -count=1 "}},
 		"heavy":          {full, []string{"go run ./tools/checkplan heavy "}},
@@ -107,7 +107,7 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		"mac-install":    {install, []string{"tools/agentrelease/build-mac.sh ", "tools/realmac/build.sh ", "go test -tags realmac -count=1 "}},
 		"mac-image":      {"${{ !inputs.seeds && !inputs.steps && github.event_name != 'pull_request' && (inputs.real == 'mac' || (!inputs.real && inputs.full == true)) }}", []string{"tools/agentrelease/pick-mac.sh ", "tools/realmac/check-image.sh "}},
 		"mac-machines":   {strings.Replace(install, "${{ ", "${{ always() && ", 1), []string{`tools/releaseplan/mac_queue.sh "agent on macOS" "install on macOS"`}},
-		"seeds":          {"${{ inputs.seeds }}", []string{"go test ./atlhyper_master_v2 "}},
+		"seeds":          {"${{ inputs.seeds }}", []string{"go test ./atlhyper_master "}},
 	}
 	if len(jobs) != len(want) {
 		t.Errorf("门禁有 %d 个 job，这里核对了 %d 个", len(jobs), len(want))

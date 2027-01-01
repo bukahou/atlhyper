@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // tracedServices 服务清单里有链路数据的几个：接口按应用分块给（view.Items 只在主控里用，接口里没有）

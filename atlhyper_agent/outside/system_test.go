@@ -148,7 +148,7 @@ func TestLoadSettings_SamePlacesAsTheScript(t *testing.T) {
 	}
 	places := map[string]string{}
 	for _, file := range []string{"install.sh", "install-mac.sh"} { // Mac 上后一份盖过前一份
-		content, err := os.ReadFile("../../atlhyper_master_v2/machines/" + file)
+		content, err := os.ReadFile("../../atlhyper_master/machines/" + file)
 		if err != nil {
 			t.Fatal(err)
 		}

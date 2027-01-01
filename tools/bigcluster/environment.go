@@ -12,7 +12,7 @@ import (
 	"time"
 
 	agentconfig "AtlHyper/atlhyper_agent_v2/config"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/tools/bigcluster/world"
 )
 

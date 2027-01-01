@@ -231,7 +231,7 @@ func TestWorkflow_ComponentFilters(t *testing.T) {
 	}
 	for component, paths := range map[string][]string{
 		"station":    {"atlhyper_station/**", "atlhyper_agent_v2/**", "cmd/atlhyper_station/**", "atlhyper_agent/**", "cmd/atlhyper_agent/**"},
-		"controller": {"atlhyper_master_v2/**", "cmd/atlhyper_master_v2/**", "atlhyper_web/**", "atlhyper_agent/**", "cmd/atlhyper_agent/**"}, // 页面编在主控里，外面的机器用的程序也装在它的镜像里
+		"controller": {"atlhyper_master/**", "cmd/atlhyper_master/**", "atlhyper_web/**", "atlhyper_agent/**", "cmd/atlhyper_agent/**"}, // 页面编在主控里，外面的机器用的程序也装在它的镜像里
 	} {
 		for _, path := range paths {
 			if !slices.Contains(filters[component], any(path)) {
@@ -279,7 +279,7 @@ func TestWorkflow_ComponentFiltersMatchImports(t *testing.T) {
 	}
 	for component, programs := range map[string][]string{
 		"station":    {"./cmd/atlhyper_station", "./cmd/atlhyper_agent"},
-		"controller": {"./cmd/atlhyper_master_v2", "./cmd/atlhyper_agent"},
+		"controller": {"./cmd/atlhyper_master", "./cmd/atlhyper_agent"},
 	} {
 		list := exec.Command("go", append([]string{"list", "-deps", "-f", "{{if not .Standard}}{{.ImportPath}}{{end}}"}, programs...)...)
 		list.Dir = "../.."
@@ -329,7 +329,7 @@ func TestControllerImage_CarriesPages(t *testing.T) {
 			t.Errorf("网页那一段缺 %q", want)
 		}
 	}
-	for _, want := range []string{"COPY --from=web /app/atlhyper_master_v2/webui/dist ./atlhyper_master_v2/webui/dist", "go build -tags webui ", "buildinfo.version=${VERSION}"} {
+	for _, want := range []string{"COPY --from=web /app/atlhyper_master/api/webui/dist ./atlhyper_master/api/webui/dist", "go build -tags webui ", "buildinfo.version=${VERSION}"} {
 		if !strings.Contains(builder, want) {
 			t.Errorf("主控那一段缺 %q", want)
 		}

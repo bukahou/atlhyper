@@ -2,13 +2,13 @@
 # Go 测试按包分几份同时跑，列出这几份里的包。用法：race_packages.sh <master|storage|aiops|agent|gateway|rest>…
 # 前几份各是最慢的一块，没点名的都在 rest：新加的包不会漏（gate_test.go 核对各份合起来正好是全部的包，一个不多、一个不少）
 set -euo pipefail
-root=AtlHyper/atlhyper_master_v2
+root=AtlHyper/atlhyper_master
 declare -A named=(
   [master]="^${root}\$"
-  [storage]="^${root}/(database|actions)(/|\$)"
-  [aiops]="^${root}/(aiops|alertcond|hourstats)(/|\$)"
+  [storage]="^${root}/(store/database|store/recurjournal|resolve/actions)(/|\$)"
+  [aiops]="^${root}/(shared/aiops|shared/severity|shared/subject|detect/aiops|investigate/enricher|investigate/nextstep|detect/alertcond|intake/hourstats)(/|\$)"
   [agent]="^AtlHyper/atlhyper_(agent|agent_v2|station)(/|\$)"
-  [gateway]="^${root}/(gateway|auth|accountcommand)(/|\$)"
+  [gateway]="^${root}/(api/gateway|shared/clientip|auth|shared/opaquetoken|commands/accountcommand)(/|\$)"
 )
 [ $# -gt 0 ] || { echo "没写哪一份" >&2; exit 1; }
 for part in "$@"; do

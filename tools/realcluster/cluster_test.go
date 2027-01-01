@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 var entry = flag.String("entry", "", "集群里装的是哪一种入口：traefik、ingress-nginx、cilium；machine 是没有入口、测外面的机器的那一种（machine_test.go），machine-1 这样写的只跑第 1 份；traefik-old 这样写的只有 Station 照以前的清单装")

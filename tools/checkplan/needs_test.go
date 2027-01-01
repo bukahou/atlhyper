@@ -14,9 +14,9 @@ const repoRoot = "../.."
 func TestNeedsOf(t *testing.T) {
 	const (
 		agent   = "./atlhyper_agent"
-		sim     = "./atlhyper_master_v2"
-		sustain = "./atlhyper_master_v2/aiops/sustained"
-		sqlite  = "./atlhyper_master_v2/database/sqlite"
+		sim     = "./atlhyper_master"
+		sustain = "./atlhyper_master/detect/aiops/sustained"
+		sqlite  = "./atlhyper_master/store/database/sqlite"
 	)
 	for name, c := range map[string]struct {
 		files   []string
@@ -28,18 +28,18 @@ func TestNeedsOf(t *testing.T) {
 		"只改页面":         {files: []string{"atlhyper_web/src/app/page.tsx"}, browser: true},
 		"只改页面的单测":      {files: []string{"atlhyper_web/src/lib/a.test.ts"}},
 		"接口规格":         {files: []string{"api/openapi.yaml"}, browser: true},
-		"检测":           {files: []string{"atlhyper_master_v2/aiops/core/risk.go"}, heavy: []string{sim}, race: []string{"./atlhyper_master_v2/aiops/core"}},
-		"别的包自己的测试":     {files: []string{"atlhyper_master_v2/aiops/core/tick_test.go"}, race: []string{"./atlhyper_master_v2/aiops/core"}},
-		"模拟集群的考题与基准":   {files: []string{"atlhyper_master_v2/detection_run_test.go", "atlhyper_master_v2/testdata/snapshot_flow.golden"}, heavy: []string{sim}, race: []string{sim}},
-		"通知的模板":        {files: []string{"atlhyper_master_v2/notifier/template/templates/alert_x.tmpl"}, heavy: []string{sim}},
-		"流量模拟引用的包":     {files: []string{"atlhyper_master_v2/aiops/sustained/x.go"}, heavy: []string{sim, sustain}, race: []string{sustain}},
-		"表结构":          {files: []string{"atlhyper_master_v2/database/sqlite/schema/99999_x.sql"}, heavy: []string{sim, sqlite}},
-		"只改接口的处理":      {files: []string{"atlhyper_master_v2/gateway/handler/observe/x.go"}, race: []string{"./atlhyper_master_v2/gateway/handler/observe"}},
-		"主控给网页的那一层":    {files: []string{"atlhyper_master_v2/webui/x.go"}, race: []string{"./atlhyper_master_v2/webui"}, browser: true},
-		"主控怎么装起来":      {files: []string{"atlhyper_master_v2/master.go"}, heavy: []string{sim}, race: []string{sim}, browser: true},
+		"检测":           {files: []string{"atlhyper_master/detect/aiops/core/risk.go"}, heavy: []string{sim}, race: []string{"./atlhyper_master/detect/aiops/core"}},
+		"别的包自己的测试":     {files: []string{"atlhyper_master/detect/aiops/core/tick_test.go"}, race: []string{"./atlhyper_master/detect/aiops/core"}},
+		"模拟集群的考题与基准":   {files: []string{"atlhyper_master/detection_run_test.go", "atlhyper_master/testdata/snapshot_flow.golden"}, heavy: []string{sim}, race: []string{sim}},
+		"通知的模板":        {files: []string{"atlhyper_master/notify/notifier/template/templates/alert_x.tmpl"}, heavy: []string{sim}},
+		"流量模拟引用的包":     {files: []string{"atlhyper_master/detect/aiops/sustained/x.go"}, heavy: []string{sim, sustain}, race: []string{sustain}},
+		"表结构":          {files: []string{"atlhyper_master/store/database/sqlite/schema/99999_x.sql"}, heavy: []string{sim, sqlite}},
+		"只改接口的处理":      {files: []string{"atlhyper_master/api/gateway/handler/observe/x.go"}, race: []string{"./atlhyper_master/api/gateway/handler/observe"}},
+		"主控给网页的那一层":    {files: []string{"atlhyper_master/api/webui/x.go"}, race: []string{"./atlhyper_master/api/webui"}, browser: true},
+		"主控怎么装起来":      {files: []string{"atlhyper_master/master.go"}, heavy: []string{sim}, race: []string{sim}, browser: true},
 		"公用的包":         {files: []string{"common/logger/x.go"}, heavy: []string{agent, sim, sustain, sqlite}, race: []string{"./common/logger"}, browser: true},
 		"换了依赖":         {files: []string{"go.sum"}, heavy: []string{agent, sim, sustain, sqlite}, browser: true},
-		"整个删掉的包归上一层":   {files: []string{"atlhyper_master_v2/no_such_package/x.go"}, heavy: []string{sim}},
+		"整个删掉的包归上一层":   {files: []string{"atlhyper_master/no_such_package/x.go"}, heavy: []string{sim}},
 		"没见过的顶层目录当成有关": {files: []string{"something_new/x.yaml"}, browser: true},
 		"每台机器上的 Agent": {files: []string{"atlhyper_agent/diskhealth/find.go", "cmd/atlhyper_agent/main.go"}, heavy: []string{agent}, race: []string{"./atlhyper_agent/diskhealth", "./cmd/atlhyper_agent"}},
 		"Agent、安装包、文档": {files: []string{"atlhyper_agent/config/x.go", "deploy/helm/atlhyper/values.yaml", "docs/static/readme/README_zh.md", "README.md"}, heavy: []string{agent}, race: []string{"./atlhyper_agent/config"}},
@@ -75,7 +75,7 @@ func TestFarFromPages_HasEveryOtherProgram(t *testing.T) {
 		t.Fatalf("cmd 下的程序：%v %v", entries, err)
 	}
 	for _, e := range entries {
-		if e.Name() == "atlhyper_master_v2" {
+		if e.Name() == "atlhyper_master" {
 			continue
 		}
 		for _, dir := range []string{e.Name(), "cmd/" + e.Name()} {
@@ -88,10 +88,11 @@ func TestFarFromPages_HasEveryOtherProgram(t *testing.T) {
 
 // 说「模拟集群走不到」的几个目录，检测到通知那条路上的包一个都没有引用。哪天引用了，就要从名单里拿掉
 func TestFarFromSimulations_NotOnThePath(t *testing.T) {
-	path := []string{"processor", "aiops/...", "alertcond", "notifier/...", "releasecompare", "changes", "actions", "datahub/...", "service/sync", "platformhealth", "nodeagents", "telemetrygap"}
+	path := []string{"intake/processor", "shared/aiops", "shared/severity", "shared/subject", "detect/aiops/...", "investigate/enricher", "investigate/nextstep", "detect/alertcond", "notify/notifier/...", "changes/releasecompare", "changes/changes",
+		"resolve/actions", "intake/datahub/...", "intake/sync", "detect/platformhealth", "detect/datagap/nodeagents", "detect/datagap/telemetrygap"}
 	args := []string{"list", "-deps"}
 	for _, p := range path {
-		args = append(args, "./atlhyper_master_v2/"+p)
+		args = append(args, "./atlhyper_master/"+p)
 	}
 	cmd := exec.Command("go", append(args, "./tools/bigcluster/world", "./tools/bigcluster/telemetry", "./tools/bigcluster/agentside")...)
 	cmd.Dir = repoRoot
@@ -100,7 +101,7 @@ func TestFarFromSimulations_NotOnThePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	used := mapped(strings.Fields(string(out)), func(p string) string { return strings.TrimPrefix(p, "AtlHyper/") })
-	if !slices.Contains(used, "atlhyper_master_v2/aiops/statemachine") {
+	if !slices.Contains(used, "atlhyper_master/detect/aiops/statemachine") {
 		t.Fatal("列出来的包里没有状态机：这个核对没在看真的那条路")
 	}
 	for _, p := range used {

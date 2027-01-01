@@ -12,7 +12,7 @@ const development: NextConfig = {
 
 /**
  * next build：页面导成静态文件（out/），由 scripts/pack-pages.mjs 放进主控，主控自己给。
- * 响应头、旧地址跳转、找不到的地址回什么都在主控那一侧（atlhyper_master_v2/webui）。
+ * 响应头、旧地址跳转、找不到的地址回什么都在主控那一侧（atlhyper_master/api/webui）。
  */
 const exported: NextConfig = {
   output: "export",

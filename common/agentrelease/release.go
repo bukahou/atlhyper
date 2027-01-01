@@ -3,7 +3,7 @@
 //
 // 说明由构建镜像时写好（tools/agentrelease），与程序一起放在主控的镜像里。几处读它：
 //
-//	主控                     说得出带着的是哪一版、签过没有（atlhyper_master_v2/machines）
+//	主控                     说得出带着的是哪一版、签过没有（atlhyper_master/machines）
 //	机器上平时跑着的 Agent    下载之前先看（atlhyper_agent/outside）
 //	机器上换程序的那一小段    有 root，只认签名（atlhyper_agent/replace）
 //	机器上再跑一次安装脚本    同上，认的是脚本的那一份（atlhyper_agent/reinstall）

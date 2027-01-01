@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/agentsdk/clustertoken"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master/shared/clustertoken"
+	"AtlHyper/atlhyper_master/shared/model"
 )
 
 // placeholder 这一次运行用的假凭证，跑完就没了
