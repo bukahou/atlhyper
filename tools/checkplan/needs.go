@@ -19,6 +19,9 @@ type need struct {
 
 const simulationPackage = "./atlhyper_master"
 
+// startupDir 主控最外面那个包：只管启动时的先后
+const startupDir = "atlhyper_master"
+
 // farFromSimulations 模拟集群走不到的：接口与网页、登录、备份、各种外部连接。模拟集群那个包把主控的各部分都装了起来，
 // 按引用关系算全都有关，所以在这里点名排除。
 // 只写确定的：带覆盖率真放一遍，除了包级变量的初始化一行都没执行到；检测那条路也没有引用它们（这一条有测试核对）。拿不准的不写 = 改了就跑
@@ -38,8 +41,8 @@ var farFromPages = []string{
 // pageSide 主控里给网页、启动自己的那几处：别的子目录改了，网页不受影响
 var pageSide = []string{"atlhyper_master/api/webui", "atlhyper_master/api/gateway", "atlhyper_master/shared/clientip", "atlhyper_master/self/config", "atlhyper_master/wiring"}
 
-// testedFrom 除了自己的测试，还由别的包的测试守着的包：改了它的程序，两个包都跑
-var testedFrom = map[string]string{"atlhyper_master/wiring": "atlhyper_master"}
+// testedFrom 除了自己的测试，还由别的包的测试守着的包：改了它的程序，那几个包也跑
+var testedFrom = map[string][]string{"atlhyper_master/wiring": {startupDir}}
 
 // needsOf 改了这些文件，重的几样各要跑什么
 func needsOf(root string, files []string) ([]need, error) {
@@ -82,6 +85,8 @@ func heavyPackagesFor(root string, files []string) (need, error) {
 				return false
 			case pkg == simulationPackage && under(f, farFromSimulations):
 				return false
+			case pkg == simulationPackage && dir == startupDir && path.Dir(f) != startupDir: // 下面整个删掉的包也归到最外面那个包，说不准是哪一组的
+				return true
 			default:
 				return used[dir]
 			}
@@ -140,8 +145,8 @@ func racePackagesFor(root string, files []string) need {
 	n := need{kind: "race", why: "没改到有测试的 Go 包"}
 	for _, f := range files {
 		dirs := []string{path.Dir(f)}
-		if tests, ok := testedFrom[dirs[0]]; ok && !strings.HasSuffix(f, "_test.go") {
-			dirs = append(dirs, tests)
+		if !strings.HasSuffix(f, "_test.go") {
+			dirs = append(dirs, testedFrom[dirs[0]]...)
 		}
 		for _, dir := range dirs {
 			if strings.HasSuffix(f, ".go") && dir != "." && hasGoFiles(filepath.Join(root, dir), "_test.go") {
