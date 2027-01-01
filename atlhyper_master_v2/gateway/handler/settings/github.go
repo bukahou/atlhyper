@@ -24,7 +24,6 @@ var githubLog = logger.Module("GitHub-Handler")
 // Gateway 不直接持有 database repository，读写都经 service 层。
 type GitHubQuery interface {
 	GetGitHubInstallation(ctx context.Context) (*database.GitHubInstallation, error)
-	ListRepoConfigs(ctx context.Context) ([]*database.RepoConfig, error)
 }
 
 type GitHubOps interface {
@@ -292,24 +291,12 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 获取仓库映射配置
-	configs, err := h.querySvc.ListRepoConfigs(r.Context())
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "获取映射配置失败")
-		return
-	}
-	configMap := make(map[string]bool)
-	for _, c := range configs {
-		configMap[c.Repo] = c.MappingEnabled
-	}
-
 	// 只列授权信息：代码来源按服务登记（设置 · 代码来源），⛔ 不再每次打开现查各仓库最近一次提交
-	result := make([]github.AuthorizedRepo, len(repos))
-	for i, repo := range repos {
-		result[i] = github.AuthorizedRepo{Repository: repo, MappingEnabled: configMap[repo.FullName]}
+	if repos == nil {
+		repos = []github.Repository{}
 	}
 
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"data": result,
+		"data": repos,
 	})
 }

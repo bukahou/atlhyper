@@ -141,8 +141,6 @@ type QueryAdmin interface {
 type QueryGitHub interface {
 	// GetGitHubInstallation 取 GitHub App 安装信息（全局单例）
 	GetGitHubInstallation(ctx context.Context) (*database.GitHubInstallation, error)
-	// ListRepoConfigs 已配置的仓库列表
-	ListRepoConfigs(ctx context.Context) ([]*database.RepoConfig, error)
 }
 
 // QueryClusterRegistry 集群管理页的读取能力

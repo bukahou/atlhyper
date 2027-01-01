@@ -46,9 +46,6 @@ type fakeGitHubStore struct {
 func (s *fakeGitHubStore) GetGitHubInstallation(context.Context) (*database.GitHubInstallation, error) {
 	return s.saved, nil
 }
-func (s *fakeGitHubStore) ListRepoConfigs(context.Context) ([]*database.RepoConfig, error) {
-	return nil, nil
-}
 func (s *fakeGitHubStore) UpsertGitHubInstallation(_ context.Context, inst *database.GitHubInstallation) error {
 	s.saved = inst
 	return nil

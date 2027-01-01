@@ -19,12 +19,6 @@ type Repository struct {
 	Private       bool   `json:"private"`
 }
 
-// AuthorizedRepo 已授权仓库（含映射状态）
-type AuthorizedRepo struct {
-	Repository
-	MappingEnabled bool `json:"mappingEnabled"`
-}
-
 // Config GitHub 客户端配置
 type Config struct {
 	AppID          int64

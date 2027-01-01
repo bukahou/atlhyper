@@ -19,6 +19,8 @@ var droppedByMigration = map[string]int64{
 	"preapproved_emails": 114,
 	// 集群风险分每分钟一点的历史：没有地方读
 	"aiops_risk_history": 124,
+	// 旧部署器的「哪个仓库管哪个部署」：没有地方写
+	"repo_config": 125,
 }
 
 // unexpectedlyDropped 种过数据、升级后不见了、又没登记为有意删掉的表

@@ -85,7 +85,6 @@ type DB struct {
 	AIReport     AIReportRepository
 
 	GitHubInstall GitHubInstallationRepository
-	RepoConfig    RepoConfigRepository
 	// CodeRegistrations 代码来源的人工登记；CodeLocate 镜像标注的缓存与工作负载的版本历史（接口定义见 interfaces_code_locate.go）
 	CodeRegistrations CodeRegistrationRepository
 	CodeLocate        CodeLocateRepository
@@ -189,7 +188,6 @@ type Dialect interface {
 	NewUsual() NewUsualDialect
 	AIToolStats() AIToolStatsDialect
 	GitHubInstall() GitHubInstallDialect
-	RepoConfig() RepoConfigDialect
 	CodeRegistration() CodeRegistrationDialect
 	CodeLocate() CodeLocateDialect
 	ChangeEvent() ChangeEventDialect

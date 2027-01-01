@@ -192,15 +192,14 @@ func NewAdminQuery(eventRepo database.ClusterEventRepository, auditRepo database
 	return &AdminQuery{eventRepo: eventRepo, auditRepo: auditRepo, aiKeyRepo: aiKeyRepo, aiProviderRepo: aiProviderRepo, aiModelRepo: aiModelRepo, aiBudgetRepo: aiBudgetRepo}
 }
 
-// GitHubQuery GitHub 集成查询：App 安装信息与仓库配置（满足 service.QueryGitHub）
+// GitHubQuery GitHub 集成查询：App 安装信息（满足 service.QueryGitHub）
 type GitHubQuery struct {
 	githubInstallRepo database.GitHubInstallationRepository
-	repoConfigRepo    database.RepoConfigRepository
 }
 
 // NewGitHubQuery 创建 GitHubQuery
 func NewGitHubQuery(repos GitHubRepos) *GitHubQuery {
-	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall, repoConfigRepo: repos.RepoConfig}
+	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall}
 }
 
 // ClusterRegistryQuery 集群管理页：注册表 + 在线状态 + 认证状态（满足 service.QueryClusterRegistry）

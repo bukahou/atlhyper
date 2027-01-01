@@ -109,7 +109,6 @@ func Init(db *database.DB, dialect database.Dialect, more ...Option) {
 	db.ServiceColors = newServiceColorRepo(db.Conn, dialect.ServiceColor())
 
 	db.GitHubInstall = newGitHubInstallRepo(db.Conn, dialect.GitHubInstall())
-	db.RepoConfig = newRepoConfigRepo(db.Conn, dialect.RepoConfig())
 	db.CodeRegistrations = newCodeRegistrationRepo(db.Conn, dialect.CodeRegistration())
 	db.CodeLocate = newCodeLocateRepo(db.Conn, dialect.CodeLocate())
 	db.ChangeEvents = newChangeEventRepo(db.Conn, dialect.ChangeEvent())

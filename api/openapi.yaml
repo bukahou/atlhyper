@@ -11040,15 +11040,12 @@ components:
       - fullName
       - defaultBranch
       - private
-      - mappingEnabled
       properties:
         fullName:
           type: string
         defaultBranch:
           type: string
         private:
-          type: boolean
-        mappingEnabled:
           type: boolean
     AboutResponse:
       type: object

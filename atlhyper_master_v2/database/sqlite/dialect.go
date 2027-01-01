@@ -34,7 +34,6 @@ type Dialect struct {
 	aiopsIncident *aIOpsIncidentDialect
 
 	gitHubInstall  *gitHubInstallDialect
-	repoConfig     *repoConfigDialect
 	changeEvent    *changeEventDialect
 	actionPlan     *actionPlanDialect
 	incidentOwner  *incidentOwnerDialect
@@ -69,7 +68,6 @@ func NewDialect() *Dialect {
 		aiopsIncident: &aIOpsIncidentDialect{},
 
 		gitHubInstall:  &gitHubInstallDialect{},
-		repoConfig:     &repoConfigDialect{},
 		changeEvent:    &changeEventDialect{},
 		actionPlan:     &actionPlanDialect{},
 		incidentOwner:  &incidentOwnerDialect{},
@@ -103,7 +101,6 @@ func (d *Dialect) AIOpsGraph() database.AIOpsGraphDialect       { return d.aiops
 func (d *Dialect) AIOpsIncident() database.AIOpsIncidentDialect { return d.aiopsIncident }
 
 func (d *Dialect) GitHubInstall() database.GitHubInstallDialect   { return d.gitHubInstall }
-func (d *Dialect) RepoConfig() database.RepoConfigDialect         { return d.repoConfig }
 func (d *Dialect) ChangeEvent() database.ChangeEventDialect       { return d.changeEvent }
 func (d *Dialect) ActionPlan() database.ActionPlanDialect         { return d.actionPlan }
 func (d *Dialect) IncidentOwner() database.IncidentOwnerDialect   { return d.incidentOwner }

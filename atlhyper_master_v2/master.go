@@ -457,7 +457,6 @@ func NewMaster() (*Master, error) {
 		},
 		GitHubRepos: query.GitHubRepos{
 			GitHubInstall: db.GitHubInstall,
-			RepoConfig:    db.RepoConfig,
 		},
 		UserRepo:     db.User,
 		IdentityRepo: db.UserIdentity, LocalAccounts: localAccounts,
