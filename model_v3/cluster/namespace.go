@@ -23,25 +23,9 @@ type NamespaceStatus struct {
 	Phase string `json:"phase"`
 }
 
+// NamespaceResources 命名空间里有多少东西：只数 Pod，别的清单主控手里有，要用时自己数
 type NamespaceResources struct {
-	Pods            int `json:"pods"`
-	PodsRunning     int `json:"podsRunning"`
-	PodsPending     int `json:"podsPending"`
-	PodsFailed      int `json:"podsFailed"`
-	PodsSucceeded   int `json:"podsSucceeded"`
-	Deployments     int `json:"deployments"`
-	StatefulSets    int `json:"statefulSets"`
-	DaemonSets      int `json:"daemonSets"`
-	ReplicaSets     int `json:"replicaSets"`
-	Jobs            int `json:"jobs"`
-	CronJobs        int `json:"cronJobs"`
-	Services        int `json:"services"`
-	Ingresses       int `json:"ingresses"`
-	NetworkPolicies int `json:"networkPolicies"`
-	ConfigMaps      int `json:"configMaps"`
-	Secrets         int `json:"secrets"`
-	ServiceAccounts int `json:"serviceAccounts"`
-	PVCs            int `json:"pvcs"`
+	Pods int `json:"pods"`
 }
 
 func (n *Namespace) GetName() string { return n.Summary.Name }

@@ -449,18 +449,6 @@ func TestCalculateNamespaceResources_PodPhases(t *testing.T) {
 	if ns.Resources.Pods != 6 {
 		t.Errorf("total pods = %d, want 6", ns.Resources.Pods)
 	}
-	if ns.Resources.PodsRunning != 2 {
-		t.Errorf("running pods = %d, want 2", ns.Resources.PodsRunning)
-	}
-	if ns.Resources.PodsPending != 1 {
-		t.Errorf("pending pods = %d, want 1", ns.Resources.PodsPending)
-	}
-	if ns.Resources.PodsFailed != 1 {
-		t.Errorf("failed pods = %d, want 1", ns.Resources.PodsFailed)
-	}
-	if ns.Resources.PodsSucceeded != 2 {
-		t.Errorf("succeeded pods = %d, want 2", ns.Resources.PodsSucceeded)
-	}
 }
 
 // ---------------------------------------------------------------------------
