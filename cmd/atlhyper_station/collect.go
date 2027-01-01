@@ -10,9 +10,9 @@ import (
 
 	"go.opentelemetry.io/collector/otelcol"
 
+	"AtlHyper/atlhyper_station/collector/embedded"
+	"AtlHyper/atlhyper_station/collector/separate"
 	"AtlHyper/atlhyper_station/config"
-	"AtlHyper/atlhyper_station/embedded"
-	"AtlHyper/atlhyper_station/separate"
 	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/collectorconfig"
 	"AtlHyper/common/embeddedcollector"

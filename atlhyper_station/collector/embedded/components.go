@@ -24,7 +24,7 @@ import (
 	"go.opentelemetry.io/collector/receiver"
 	"go.opentelemetry.io/collector/service/telemetry/otelconftelemetry"
 
-	"AtlHyper/atlhyper_station/embedded/openlast"
+	"AtlHyper/atlhyper_station/collector/embedded/openlast"
 	"AtlHyper/common/embeddedcollector"
 )
 
