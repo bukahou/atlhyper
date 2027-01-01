@@ -2,8 +2,6 @@ package tools
 
 import (
 	"context"
-	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -174,36 +172,13 @@ func entryDomainsOf(snap *cluster.ClusterSnapshot) []model.DomainSLOResponseV2 {
 
 // ingressRefCard 一个域名的错误率与最近的曲线：各后端每分钟的错误率按请求量（RPS）合成一条
 func ingressRefCard(snap *cluster.ClusterSnapshot, host string, backends []string) model.ChatRef {
-	type acc struct{ errs, rps float64 }
-	byMinute := map[time.Time]*acc{}
-	for i := range snap.OTel.SLOTimeSeries {
-		ts := &snap.OTel.SLOTimeSeries[i]
-		if !slices.Contains(backends, ts.ServiceName) {
-			continue
-		}
-		for _, p := range ts.Points {
-			a := byMinute[p.Timestamp]
-			if a == nil {
-				a = &acc{}
-				byMinute[p.Timestamp] = a
-			}
-			a.errs += p.ErrorRate * p.RPS
-			a.rps += p.RPS
-		}
+	picked := make(map[string]bool, len(backends))
+	for _, backend := range backends {
+		picked[backend] = true
 	}
-	minutes := make([]time.Time, 0, len(byMinute))
-	for at := range byMinute {
-		minutes = append(minutes, at)
-	}
-	sort.Slice(minutes, func(i, j int) bool { return minutes[i].Before(minutes[j]) })
-	points := make([]float64, 0, len(minutes))
-	for _, at := range minutes {
-		a := byMinute[at]
-		if a.rps > 0 {
-			points = append(points, a.errs/a.rps)
-		} else {
-			points = append(points, 0) // 这一分钟没有请求：没有出错
-		}
+	var points []float64
+	for _, minute := range weightedErrorRate(snap.OTel.SLOTimeSeries, picked) {
+		points = append(points, minute.Value)
 	}
 	card := model.ChatRef{Kind: toolkit.RefIngress, Name: host, Metric: model.ChatRefIngressErrors, Unit: "percent", Points: []float64{}}
 	if len(points) == 0 {

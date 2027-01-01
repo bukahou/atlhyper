@@ -186,10 +186,8 @@ func probeResult(ev *model.ProbeHostEvidence, series *model.ProbeSeries, from, t
 	window := probeWindow{From: from.Format(time.RFC3339), To: to.Format(time.RFC3339), BucketSeconds: int(bucket / time.Second)}
 	buckets := []probeBucket{}
 	if series != nil {
+		window.Count, window.Failed, window.Unverified = series.Count, series.Failed, series.Unverified
 		for _, pt := range series.Points {
-			window.Count += pt.Count
-			window.Failed += pt.Failed
-			window.Unverified += pt.Unverified
 			buckets = append(buckets, probeBucket{At: pt.At, Count: pt.Count, Failed: pt.Failed, Unverified: pt.Unverified,
 				State: probes.PointState(pt.Count, pt.Failed, pt.Unverified)})
 		}

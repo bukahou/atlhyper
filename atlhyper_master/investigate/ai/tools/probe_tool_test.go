@@ -33,7 +33,11 @@ func (f *fakeProbes) ProbeSeriesBetween(_ context.Context, _, host string, from,
 	if f.series == nil {
 		return &model.ProbeSeries{Host: host, BucketSeconds: int(bucket / time.Second), Points: []model.ProbeSeriesPoint{}}, nil
 	}
-	return f.series, nil
+	out := *f.series // 合计由服务给，与各格相加一致
+	for _, p := range out.Points {
+		out.Count, out.Failed, out.Unverified = out.Count+p.Count, out.Failed+p.Failed, out.Unverified+p.Unverified
+	}
+	return &out, nil
 }
 
 func (f *fakeProbes) ProbeHostKnown(context.Context, string, string) (bool, error) {
