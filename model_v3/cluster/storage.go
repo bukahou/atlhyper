@@ -15,9 +15,6 @@ type PersistentVolume struct {
 	ClaimRefNS       string   `json:"claimRefNamespace,omitempty"`
 }
 
-func (p *PersistentVolume) IsBound() bool     { return p.Phase == "Bound" }
-func (p *PersistentVolume) IsAvailable() bool { return p.Phase == "Available" }
-
 // PersistentVolumeClaim K8s PVC 资源模型
 type PersistentVolumeClaim struct {
 	model_v3.CommonMeta
@@ -29,7 +26,3 @@ type PersistentVolumeClaim struct {
 	ActualCapacity    string   `json:"actualCapacity,omitempty"`
 	VolumeMode        string   `json:"volumeMode,omitempty"`
 }
-
-func (p *PersistentVolumeClaim) IsBound() bool   { return p.Phase == "Bound" }
-func (p *PersistentVolumeClaim) IsPending() bool { return p.Phase == "Pending" }
-func (p *PersistentVolumeClaim) IsLost() bool    { return p.Phase == "Lost" }

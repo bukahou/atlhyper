@@ -157,4 +157,3 @@ func (d *DaemonSet) IsHealthy() bool {
 func (d *DaemonSet) IsUpdating() bool {
 	return d.Summary.UpdatedNumberScheduled < d.Summary.DesiredNumberScheduled
 }
-func (d *DaemonSet) HasMisscheduled() bool { return d.Summary.NumberMisscheduled > 0 }

@@ -50,9 +50,6 @@ type CronJob struct {
 	LastSuccessfulTime         *time.Time  `json:"lastSuccessfulTime,omitempty"`
 }
 
-func (c *CronJob) IsSuspended() bool   { return c.Suspend }
-func (c *CronJob) HasActiveJobs() bool { return c.ActiveJobs > 0 }
-
 // Job 判定失败的两个状态条件：FailureTarget 是控制器判定失败的那一刻（还要等 Pod 结束），
 // Failed 是 Pod 都结束后的终态（旧版本集群只有它）
 const (

@@ -20,7 +20,6 @@ type Event struct {
 }
 
 func (e *Event) IsWarning() bool { return e.Type == "Warning" }
-func (e *Event) IsNormal() bool  { return e.Type == "Normal" }
 
 func (e *Event) IsCritical() bool {
 	if e.Type != "Warning" {
@@ -32,20 +31,4 @@ func (e *Event) IsCritical() bool {
 		return true
 	}
 	return false
-}
-
-func (e *Event) GetSeverity() string {
-	if e.IsCritical() {
-		return string(model_v3.HealthStatusCritical)
-	}
-	if e.IsWarning() {
-		return string(model_v3.HealthStatusWarning)
-	}
-	return "info"
-}
-
-func (e *Event) MatchesResource(kind, namespace, name string) bool {
-	return e.InvolvedObject.Kind == kind &&
-		e.InvolvedObject.Namespace == namespace &&
-		e.InvolvedObject.Name == name
 }

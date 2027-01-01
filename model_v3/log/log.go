@@ -6,9 +6,8 @@ package log
 import (
 	"slices"
 	"strings"
+	"time"
 )
-
-import "time"
 
 // Entry 单条日志记录
 type Entry struct {
@@ -27,8 +26,6 @@ type Entry struct {
 	// Request 这条说的是哪次请求（RequestOf）：主控给页面时填，Station 不带
 	Request *Request `json:"request,omitempty"`
 }
-
-func (l *Entry) HasTrace() bool { return l.TraceId != "" }
 
 // Facet 分面统计项
 type Facet struct {

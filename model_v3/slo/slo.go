@@ -66,24 +66,6 @@ type StatusCodeCount struct {
 // ============================================================
 
 // ============================================================
-// SLO 时序数据
-// ============================================================
-
-type DataPoint struct {
-	Timestamp   time.Time `json:"timestamp"`
-	RPS         float64   `json:"rps"`
-	SuccessRate float64   `json:"successRate"`
-	P50Ms       float64   `json:"p50Ms"`
-	P99Ms       float64   `json:"p99Ms"`
-}
-
-type TimeSeries struct {
-	Namespace string      `json:"namespace,omitempty"`
-	Name      string      `json:"name"`
-	Points    []DataPoint `json:"points"`
-}
-
-// ============================================================
 // SLO 多窗口数据（1d/7d/30d 预聚合）
 // ============================================================
 

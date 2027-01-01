@@ -245,9 +245,6 @@ func ContextWithUserID(ctx context.Context, userID int64) context.Context {
 
 // ----- 便捷全局函数 -----
 
-// Debug 全局调试日志
-func Debug(msg string, args ...any) { current().Debug(msg, args...) }
-
 // Info 全局信息日志
 func Info(msg string, args ...any) { current().Info(msg, args...) }
 

@@ -30,22 +30,6 @@ type CommonMeta struct {
 }
 
 // ============================================================
-// 资源量定义
-// ============================================================
-
-// ResourceList 资源量表（CPU/Memory）
-type ResourceList struct {
-	CPU    string `json:"cpu,omitempty"`
-	Memory string `json:"memory,omitempty"`
-}
-
-// ResourceRequirements 资源请求和限制
-type ResourceRequirements struct {
-	Requests ResourceList `json:"requests,omitempty"`
-	Limits   ResourceList `json:"limits,omitempty"`
-}
-
-// ============================================================
 // 资源引用
 // ============================================================
 
@@ -80,40 +64,6 @@ const (
 	HealthStatusCritical HealthStatus = "critical"
 	HealthStatusUnknown  HealthStatus = "unknown"
 )
-
-// ============================================================
-// 时间范围（查询参数用）
-// ============================================================
-
-// TimeRange 预定义时间范围
-type TimeRange string
-
-const (
-	TimeRange15Min TimeRange = "15min"
-	TimeRange1H    TimeRange = "1h"
-	TimeRange6H    TimeRange = "6h"
-	TimeRange24H   TimeRange = "24h"
-	TimeRange7D    TimeRange = "7d"
-	TimeRange15D   TimeRange = "15d"
-	TimeRange30D   TimeRange = "30d"
-)
-
-// ============================================================
-// 分页
-// ============================================================
-
-// PageRequest 分页请求参数
-type PageRequest struct {
-	Limit  int `json:"limit"`
-	Offset int `json:"offset"`
-}
-
-// PageResponse 分页响应元数据
-type PageResponse struct {
-	Total  int64 `json:"total"`
-	Limit  int   `json:"limit"`
-	Offset int   `json:"offset"`
-}
 
 // IsSidecarContainer 判断是否为服务网格 sidecar 容器
 func IsSidecarContainer(name string) bool {

@@ -105,24 +105,3 @@ func (e *Encryptor) Decrypt(ciphertext string) (string, error) {
 
 	return string(plaintext), nil
 }
-
-// MaskAPIKey 遮蔽 API Key 用于显示
-// 例: "AIzaSyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" -> "AIza****XXXX"
-func MaskAPIKey(apiKey string) string {
-	if apiKey == "" {
-		return ""
-	}
-
-	// 已加密的不显示
-	if strings.HasPrefix(apiKey, encryptedPrefix) {
-		return "****"
-	}
-
-	length := len(apiKey)
-	if length <= 8 {
-		return "****"
-	}
-
-	// 显示前4位和后4位
-	return apiKey[:4] + "****" + apiKey[length-4:]
-}

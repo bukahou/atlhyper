@@ -75,25 +75,6 @@ func roundTo(v float64, decimals int) float64 { return apm.RoundTo(v, decimals) 
 // roundRPS 对每秒次数智能舍入（apm.RoundRPS）
 func roundRPS(v float64) float64 { return apm.RoundRPS(v) }
 
-// cumulativeToDifferential 将 Prometheus 风格累积桶计数转换为差分计数
-//
-// 输入: [10, 25, 40, 50] (cumulative: ≤b0, ≤b1, ≤b2, ≤b3)
-// 输出: [10, 15, 15, 10] (differential: [0,b0], (b0,b1], (b1,b2], (b2,b3])
-func cumulativeToDifferential(counts []uint64) []uint64 {
-	if len(counts) == 0 {
-		return counts
-	}
-	diff := make([]uint64, len(counts))
-	diff[0] = counts[0]
-	for i := 1; i < len(counts); i++ {
-		if counts[i] >= counts[i-1] {
-			diff[i] = counts[i] - counts[i-1]
-		}
-		// else: counter anomaly, keep 0
-	}
-	return diff
-}
-
 // sinceInterval 将 time.Duration 转换为 ClickHouse INTERVAL 秒数
 func sinceSeconds(since time.Duration) int64 {
 	s := int64(since.Seconds())

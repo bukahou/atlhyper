@@ -127,12 +127,3 @@ func (n *Node) IsReady() bool   { return n.Summary.Ready == "True" }
 func (n *Node) IsSchedulable() bool {
 	return n.Summary.Schedulable && !n.Spec.Unschedulable
 }
-
-func (n *Node) IsMaster() bool {
-	for _, role := range n.Summary.Roles {
-		if role == "master" || role == "control-plane" {
-			return true
-		}
-	}
-	return false
-}
