@@ -26,9 +26,9 @@ func (f *fakePlatform) PlatformHealth(_ context.Context, clusterID string) model
 // 入口事件：后台分析、深度分析的上下文多一节「集群底层现在怎样」，不知道的照实写；别的事件不带、也不去问
 func TestContextHasPlatform(t *testing.T) {
 	build := func(repo *mockIncidentRepo) (*prompts.IncidentPromptContext, *fakePlatform) {
-		e, f := NewEnricher(repo, &historyReportRepo{}, newMockAIService("")), &fakePlatform{}
-		e.SetPlatformHealth(f)
-		ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
+		e, f := &sources{incidentRepo: repo, reportRepo: &historyReportRepo{}}, &fakePlatform{}
+		e.platform = f
+		ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
 		if err != nil {
 			t.Fatal(err)
 		}

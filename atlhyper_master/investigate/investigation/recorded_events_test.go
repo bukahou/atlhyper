@@ -24,9 +24,9 @@ func TestAssembleIncidentContext_RecordedEvents(t *testing.T) {
 	}}}
 
 	plain := base
-	e0 := NewEnricher(&plain, nil, newMockAIService("{}"))
-	e0.SetEventSource(reader)
-	ev0, err := e0.sources.assembleIncidentContext(context.Background(), "inc-1")
+	e0 := &sources{incidentRepo: &plain}
+	e0.events = reader
+	ev0, err := e0.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,9 +41,9 @@ func TestAssembleIncidentContext_RecordedEvents(t *testing.T) {
 		{IncidentID: "inc-1", InvolvedKind: "Pod", Namespace: "ns", Name: "p", Type: "Warning", Reason: "BackOff", Message: "Back-off", FirstAt: t0, LastAt: t0.Add(2 * time.Minute), Count: 6},
 		{IncidentID: "inc-1", InvolvedKind: "Pod", Namespace: "ns", Name: "p", Type: "Normal", Reason: "Scheduled", FirstAt: t0.Add(-3 * time.Hour), LastAt: t0.Add(-3 * time.Hour), Count: 1},
 	}
-	e := NewEnricher(&withRecorded, nil, newMockAIService("{}"))
-	e.SetEventSource(reader)
-	ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
+	e := &sources{incidentRepo: &withRecorded}
+	e.events = reader
+	ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil {
 		t.Fatal(err)
 	}

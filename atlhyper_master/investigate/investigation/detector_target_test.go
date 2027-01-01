@@ -38,11 +38,11 @@ func detectorIncident(key, target string) *mockIncidentRepo {
 
 func detectorContext(t *testing.T, repo *mockIncidentRepo, targets ProbeTargetReader, level int) *prompts.IncidentPromptContext {
 	t.Helper()
-	e := NewEnricher(repo, &historyReportRepo{}, newMockAIService(""))
+	e := &sources{incidentRepo: repo, reportRepo: &historyReportRepo{}}
 	if targets != nil {
-		e.SetProbeTargets(targets)
+		e.probeTargets = targets
 	}
-	ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
+	ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil {
 		t.Fatal(err)
 	}

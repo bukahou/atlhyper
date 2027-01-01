@@ -89,12 +89,12 @@ func TestAssembleIncidentContext_BothPathsShareEvidence(t *testing.T) {
 		timeline: makeTestTimeline(),
 		byEntity: []*database.AIOpsIncident{{ID: "inc-old", RootCause: "default/pod/api-abc", StartedAt: time.Now().Add(-48 * time.Hour), DurationS: 600}},
 	}
-	e := NewEnricher(repo, nil, newMockAIService("{}"))
-	e.SetStore(&snapshotStore{snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{
+	e := &sources{incidentRepo: repo}
+	e.store = &snapshotStore{snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{
 		podWith("default", "api-abc", cluster.PodContainerDetail{Name: "app", State: "running", RestartCount: 2}),
-	}}})
+	}}}
 
-	ev, err := e.sources.assembleIncidentContext(context.Background(), inc.ID)
+	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,9 +124,9 @@ func TestPromptContext_DisplayTimeZone(t *testing.T) {
 	repo := &mockIncidentRepo{incident: inc, timeline: []*database.AIOpsIncidentTimeline{
 		{ID: 1, IncidentID: inc.ID, Timestamp: start.Add(time.Minute), EventType: "anomaly_detected", EntityKey: "node/worker-3", Detail: "x"},
 	}}
-	e := NewEnricher(repo, nil, newMockAIService("{}"))
-	e.SetTimeZone(tokyo)
-	ev, err := e.sources.assembleIncidentContext(context.Background(), inc.ID)
+	e := &sources{incidentRepo: repo}
+	e.location = tokyo
+	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

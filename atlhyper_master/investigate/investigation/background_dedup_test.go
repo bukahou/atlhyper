@@ -3,6 +3,7 @@ package investigation
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -122,7 +123,7 @@ func TestAutoDedup_SameTriggerBlockedAndNotedOnce(t *testing.T) {
 	if !d.LastAt.Equal(start) || d.Trigger != aiops.TriggerStateEscalated || d.AfterSeconds != int(autoDedupWindow.Seconds()) {
 		t.Errorf("记下上次的时刻、哪一种触发、间隔：%+v", d)
 	}
-	want := "这次升级没有再自动调查：同一种触发 " + formatDuration(int64(autoDedupWindow.Seconds())) + " 内刚自动调查过（上次在 2026-12-14T03:00:00Z）"
+	want := "这次升级没有再自动调查：同一种触发 " + fmt.Sprintf("%d 分钟", int(autoDedupWindow.Minutes())) + " 内刚自动调查过（上次在 2026-12-14T03:00:00Z）"
 	if got := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationSkipped, Detail: mustJSON(t, d)}); got != want {
 		t.Errorf("给模型的时间线：%q，want %q", got, want)
 	}

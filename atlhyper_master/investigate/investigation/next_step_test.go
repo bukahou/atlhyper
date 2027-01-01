@@ -15,12 +15,12 @@ func nextStepContext(t *testing.T, details fakeDetails) *prompts.IncidentPromptC
 	t.Helper()
 	inc := &database.AIOpsIncident{ID: "inc-now", ClusterID: "cluster-1", State: "incident", Severity: "critical", StartedAt: holdOpened, EscalatedAt: &holdOpened,
 		Subject: "shop/deployment/web", RootCause: "shop/deployment/web", Source: database.IncidentSourceDetected}
-	e := NewEnricher(&mockIncidentRepo{incident: inc}, nil, newMockAIService("{}"))
+	e := &sources{incidentRepo: &mockIncidentRepo{incident: inc}}
 	if details != nil {
-		e.SetIncidentDetails(details)
+		e.details = details
 	}
-	e.SetTimeZone(time.FixedZone("", 9*3600))
-	ev, err := e.sources.assembleIncidentContext(context.Background(), inc.ID)
+	e.location = time.FixedZone("", 9*3600)
+	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -291,16 +290,4 @@ func TestFreshConclusion_RegroupNotAffected(t *testing.T) {
 		t.Error("组员加入后的重查照常")
 	}
 	waitAnalysisDone(t, f.e, f.id)
-}
-
-// 给模型的时间线写清沿用了哪一份、依据是什么
-func TestTimelineText_FreshConclusion(t *testing.T) {
-	detail, _ := json.Marshal(aiops.InvestigationSkip{Reason: aiops.InvestigationSkipFreshConclusion, Trigger: aiops.TriggerStateEscalated,
-		LastAt: time.Date(2026, 12, 14, 3, 2, 0, 0, time.UTC), ConfidencePct: 90})
-	got := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationSkipped, Detail: string(detail)})
-	for _, want := range []string{"升级", "沿用", "2026-12-14T03:02:00Z", "90%", "没有新的"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("缺 %q：%s", want, got)
-		}
-	}
 }

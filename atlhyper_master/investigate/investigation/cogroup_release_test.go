@@ -74,9 +74,11 @@ func TestReleaseGroup_OnlyRepresentativeInvestigated(t *testing.T) {
 			t.Errorf("%s 开立与升级只记一条：%d", id, notes)
 		}
 	}
-	rows, _ := db.AIOpsIncident.ListCoGroup(t.Context(), "inc-svc-1")
-	rep, _ := db.AIOpsIncident.GetByID(t.Context(), "inc-svc-1")
-	got := describeCoGroup(rep, rows, "")
+	ev, err := e.sources.assembleIncidentContext(t.Context(), "inc-svc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ev.promptContext(0).CoGroup
 	for _, want := range []string{"同一次发布（同步应用 shop，提交 abc1234）", "7 个工作负载", "这一起是代表", "这次发布改了什么"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("代表的上下文缺「%s」：\n%s", want, got)

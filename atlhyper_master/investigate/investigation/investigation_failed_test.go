@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -145,26 +144,5 @@ func waitAnalysisDone(t *testing.T, e *Enricher, id string) {
 			t.Fatal("深度分析没在 5 秒内结束")
 		}
 		time.Sleep(10 * time.Millisecond)
-	}
-}
-
-// 给模型的时间线：调查没有完成写成话（谁点的、原因的说法、补充说明），不给错误码与 JSON
-func TestTimelineText_InvestigationFailed(t *testing.T) {
-	manual := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationFailed,
-		Detail: `{"role":"analysis","trigger":"manual","auto":false,"errorCode":"ai_budget_exhausted","startedAt":"2026-12-08T09:00:00Z","requestedBy":"bob","note":"看一下 DNS"}`})
-	for _, want := range []string{"bob", "调查没有完成", "预算", "看一下 DNS"} {
-		if !strings.Contains(manual, want) {
-			t.Errorf("人点的缺「%s」：%s", want, manual)
-		}
-	}
-	auto := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationFailed,
-		Detail: `{"role":"background","trigger":"incident_created","auto":true,"errorCode":"ai_timeout","startedAt":"2026-12-08T09:00:00Z"}`})
-	if !strings.Contains(auto, "自动调查没有完成") || !strings.Contains(auto, "超时") {
-		t.Errorf("自动的：%s", auto)
-	}
-	for _, text := range []string{manual, auto} {
-		if strings.Contains(text, "ai_") || strings.Contains(text, "{") {
-			t.Errorf("不给错误码与 JSON：%s", text)
-		}
 	}
 }

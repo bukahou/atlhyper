@@ -45,7 +45,7 @@ func checkoutTimeouts(first time.Time) apm.ErrorGroupStat {
 }
 
 // errorRateIncident checkout 的错误率超过门槛开的事件（02:00 开始、02:30 恢复，时间段固定）；错误合并的库是空的 = 每分钟那一次合并还没跑到
-func errorRateIncident(t *testing.T, agent *errorsAgent, loc *codeLocatorFake) (*Enricher, *time.Time) {
+func errorRateIncident(t *testing.T, agent *errorsAgent, loc *codeLocatorFake) (*sources, *time.Time) {
 	t.Helper()
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
@@ -57,17 +57,17 @@ func errorRateIncident(t *testing.T, agent *errorsAgent, loc *codeLocatorFake) (
 		signals:  []*database.AIOpsIncidentSignal{{IncidentID: inc.ID, EntityKey: "shop/service/checkout", Metric: aiops.MetricAPMHighErrorRate, FirstSeen: codeT0, LastSeen: codeT0.Add(20 * time.Minute)}},
 		timeline: []*database.AIOpsIncidentTimeline{{IncidentID: inc.ID, Timestamp: codeT0.Add(30 * time.Minute), EventType: aiops.TimelineRecoveryStarted}},
 	}
-	e := NewEnricher(incidents, nil, nil)
-	e.sources.analysisAllow = allowAll
-	e.SetCodeLocations(loc, errorgroups.NewErrorGroupService(db.ErrorGroups, agent, nil, nil, nil), nil)
+	e := &sources{incidentRepo: incidents}
+	e.analysisAllow = allowAll
+	e.code = newCodeContext(loc, errorgroups.NewErrorGroupService(db.ErrorGroups, agent, nil, nil, nil), nil)
 	at := codeT0.Add(time.Minute)
-	e.sources.code.now = func() time.Time { return at }
+	e.code.now = func() time.Time { return at }
 	return e, &at
 }
 
-func assembledCode(t *testing.T, e *Enricher) *codeEvidence {
+func assembledCode(t *testing.T, e *sources) *codeEvidence {
 	t.Helper()
-	ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
+	ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil || ev.code == nil {
 		t.Fatalf("组装上下文：%v", err)
 	}
@@ -97,7 +97,7 @@ func TestIncidentErrors_EmptyIsNotReused(t *testing.T) {
 	}
 	agent.groups = []apm.ErrorGroupStat{checkoutTimeouts(codeT0.Add(-2 * time.Minute))}
 	*at = at.Add(2 * time.Minute)
-	e.sources.code.errs = freshErrors(t, agent) // 换一个没有查询缓存的错误合并：只看上下文自己留不留旧的
+	e.code.errs = freshErrors(t, agent) // 换一个没有查询缓存的错误合并：只看上下文自己留不留旧的
 	first := assembledCode(t, e)
 	if got := first.render(time.UTC); !strings.Contains(got, "服务 shop/checkout 的一种错误") {
 		t.Fatalf("2 分钟后重新取：\n%s", got)

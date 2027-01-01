@@ -1,7 +1,6 @@
 package investigation
 
 import (
-	"context"
 	"regexp"
 	"strings"
 	"testing"
@@ -38,7 +37,7 @@ func assertOneOffset(t *testing.T, name, text, want string) {
 	}
 }
 
-// 后台分析、深度分析（含重新调查时上一次的结论）、复盘起草交给模型的上下文：时间都换到显示时区、带偏移，开头写一次是哪个时区
+// 后台分析、深度分析、复盘起草交给模型的上下文：时间都换到显示时区、带偏移，开头写一次是哪个时区
 func TestModelContext_AllTimesInOneZoneWithOffset(t *testing.T) {
 	tokyo, err := time.LoadLocation("Asia/Tokyo")
 	if err != nil {
@@ -81,11 +80,7 @@ func TestModelContext_AllTimesInOneZoneWithOffset(t *testing.T) {
 		t.Errorf("开头写一次时区")
 	}
 	assertOneOffset(t, "后台分析", prompts.BuildBackgroundPrompt(pc).User, "+09:00")
-	prev, err := previousConclusionFor(tokyo, start.Add(time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertOneOffset(t, "深度分析（重新调查）", prompts.BuildAnalysisUserPrompt(pc)+prompts.BuildReinvestigationNote("ops", "看一下", prev), "+09:00")
+	assertOneOffset(t, "深度分析", prompts.BuildAnalysisUserPrompt(pc), "+09:00")
 	assertOneOffset(t, "复盘起草", prompts.BuildPostmortemUserPrompt(pc, prompts.PostmortemTimes{}, "", nil), "+09:00")
 	if strings.Contains(prompts.BuildBackgroundPrompt(pc).User, "UTC（带 Z）") {
 		t.Errorf("不再让模型自己换算时区")
@@ -95,13 +90,4 @@ func TestModelContext_AllTimesInOneZoneWithOffset(t *testing.T) {
 // renderedEvidence 证据正文（后台摘要的用户消息里就是它）
 func renderedEvidence(pc *prompts.IncidentPromptContext) string {
 	return prompts.BuildBackgroundPrompt(pc).User
-}
-
-// previousConclusionFor 重新调查时上一次的结论（读库里的分析报告，时间按显示时区写）
-func previousConclusionFor(loc *time.Location, at time.Time) (*prompts.PreviousConclusion, error) {
-	e := NewEnricher(&mockIncidentRepo{}, &reportsByIncident{runs: map[string][]*database.AIReport{
-		"inc-a": {{IncidentID: "inc-a", Role: "analysis", Trigger: aiops.TriggerManual, RootCauseAnalysis: "入口网关", CreatedAt: at}},
-	}}, newMockAIService("{}"))
-	e.SetTimeZone(loc)
-	return e.previousConclusion(context.Background(), &incidentEvidence{incident: &database.AIOpsIncident{ID: "inc-a", State: "incident", StartedAt: at.Add(-time.Hour)}})
 }

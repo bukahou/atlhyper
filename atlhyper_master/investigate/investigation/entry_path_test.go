@@ -30,9 +30,9 @@ func (f *fakeEntryPaths) ForIncident(_ context.Context, clusterID, subject strin
 
 func entryPathContext(t *testing.T, repo *mockIncidentRepo, paths entrypath.IncidentPaths) *prompts.IncidentPromptContext {
 	t.Helper()
-	e := NewEnricher(repo, &historyReportRepo{}, newMockAIService(""))
-	e.SetEntryPaths(paths)
-	ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
+	e := &sources{incidentRepo: repo, reportRepo: &historyReportRepo{}}
+	e.entryPaths = paths
+	ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil {
 		t.Fatal(err)
 	}

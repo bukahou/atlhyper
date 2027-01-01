@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -121,5 +122,63 @@ func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
 		if strings.Contains(prompt, bad) {
 			t.Errorf("上下文里不该有 %q", bad)
 		}
+	}
+}
+
+// 复盘：系统提示词两起事件之间逐字相同（每起不同的归并关系只在消息里），且带「归并关系里的受影响事件算进影响」那一条
+func TestDraftPostmortem_LinksRuleInStableSystemPrompt(t *testing.T) {
+	draft := func(self string) (system, user string) {
+		repo, links := linkFixture(self)
+		aiSvc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
+		e := NewEnricher(repo, &perIncidentReports{}, aiSvc)
+		e.SetLinks(links)
+		if _, err := e.DraftPostmortem(context.Background(), self, model.PostmortemTimes{}, nil); err != nil {
+			t.Fatal(err)
+		}
+		return aiSvc.req.System(nil), aiSvc.req.UserPrompt
+	}
+	sysRoot, userRoot := draft("inc-root")
+	sysOther, userOther := draft("inc-other")
+	if sysRoot != sysOther {
+		t.Error("两起事件的复盘系统提示词不同")
+	}
+	if !strings.Contains(sysRoot, "「归并关系」一节里列为受影响的事件：写影响时算进来，并写明是 AtlHyper 按依赖路径判定的；不要写成只是同时发生") {
+		t.Error("复盘系统提示词里没有归并关系那一条")
+	}
+	if !strings.Contains(userRoot, prompts.LinksSection) || strings.Contains(userOther, prompts.LinksSection) {
+		t.Error("归并关系应只在有关联的那一起的消息里")
+	}
+}
+
+// 条件盯指纹 A 的一种错误，同一服务同一时段另有更多的错误 B：起草与调查的上下文写出 A（指纹、操作、类型）并要求先看它，不出现 B
+func TestAnalysisContextHasConditionTarget(t *testing.T) {
+	repo := sandboxIncident()
+	repo.incident.Source, repo.incident.ConditionID = database.IncidentSourceCondition, "cond-1"
+	aiSvc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
+	e := NewEnricher(repo, &historyReportRepo{}, aiSvc)
+	e.SetAnalysisToolPolicy(2, func(string) bool { return true })
+	e.SetConditionTargets(fakeTargets{"cond-1": model.ConditionTargetOfError("0123456789abcdef", &model.ErrorGroupBrief{
+		Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Type: "TimeoutError", Operation: "POST /api/pay"})})
+	e.SetTimeZone(time.UTC)
+	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	prompt := aiSvc.req.UserPrompt
+	for _, want := range []string{"告警条件盯的对象", "指纹 0123456789abcdef", "服务 shop/checkout", "操作 POST /api/pay", "类型 TimeoutError", "先看这一种错误本身"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("上下文里应有 %q", want)
+		}
+	}
+	if strings.Contains(prompt, "fedcba9876543210") || strings.Contains(prompt, "query_errors") {
+		t.Errorf("不出现别的错误，也不写工具名")
+	}
+
+	// 条件已删除：写明无从得知
+	e.SetConditionTargets(fakeTargets{})
+	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(aiSvc.req.UserPrompt, "告警条件已经删除") {
+		t.Errorf("条件删除后要写明：%s", aiSvc.req.UserPrompt[:200])
 	}
 }

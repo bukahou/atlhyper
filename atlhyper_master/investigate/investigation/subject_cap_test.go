@@ -70,15 +70,6 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 	}
 }
 
-// 给模型的时间线：按对象算的那一条写明是跨事件算的
-func TestTimelineText_SubjectCap(t *testing.T) {
-	raw, _ := json.Marshal(aiops.InvestigationSkip{Reason: aiops.InvestigationSkipDailyCap, Scope: aiops.InvestigationScopeSubject, Runs: 3, PerDay: 3})
-	got := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationSkipped, Detail: string(raw)})
-	if got != "新开的这一起没有自动调查：同一对象、同一条检测 24 小时内已自动调查 3 次（跨事件算）" {
-		t.Errorf("%q", got)
-	}
-}
-
 // 风险状态机开的事件（来源 detected，没有条件与自带检测）另开一起时：「同一条检测」= 同一主体、同一来源，跨事件照样限次数
 func TestBackgroundTrigger_SubjectDailyCapForDetectedIncidents(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)

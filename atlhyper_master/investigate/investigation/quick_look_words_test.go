@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
@@ -80,30 +79,5 @@ func TestQuickLookTool_VerdictMatchesSentence(t *testing.T) {
 	box := &report.QuickLookBox{}
 	if got := submitQuickLook(t, report.NewQuickLookTool(box, report.InternalWords{}), model.QuickLookFindings{Verdict: "unclear", Missing: "数据库那边的慢查询"}); got != nil || box.Take() == nil {
 		t.Errorf("说不出的照实收下：%v", got)
-	}
-}
-
-// 存下的一份：几样都在 findings 里，读回来与刚做完的一样；以前存的只有文字
-func TestQuickLook_SavedAndReadBack(t *testing.T) {
-	reports := &captureReportRepo{}
-	e := NewEnricher(&mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}, reports, newMockAIService(throttleSummary))
-	made, err := e.Summarize(context.Background(), "inc-test-001")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(reports.saved) != 1 {
-		t.Fatalf("存了 %d 份", len(reports.saved))
-	}
-	saved := reports.saved[0]
-	if saved.Role != "background" || saved.RootCauseAnalysis != "内存上限不够用" || saved.Summary != "" || saved.Recommendations != "" {
-		t.Fatalf("存下的：%+v", saved)
-	}
-	read, err := reportToSummarizeResponse(saved)
-	if err != nil || !reflect.DeepEqual(read.QuickLook, made.QuickLook) || read.Text != "" {
-		t.Errorf("读回来：%+v %v", read, err)
-	}
-	old, err := reportToSummarizeResponse(&database.AIReport{RootCauseAnalysis: "1. 现象", Summary: "变慢了", SimilarIncidents: "null", CreatedAt: time.Now()})
-	if err != nil || old.QuickLook != nil || old.Text != "1. 现象\n变慢了" {
-		t.Errorf("以前存的：%+v %v", old, err)
 	}
 }

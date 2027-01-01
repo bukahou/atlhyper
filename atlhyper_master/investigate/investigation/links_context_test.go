@@ -8,7 +8,6 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/shared/aiops"
-	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -134,12 +133,12 @@ func linkContext(t *testing.T, self string, withLinks bool, reports *perIncident
 	if reports == nil {
 		reports = &perIncidentReports{}
 	}
-	e := NewEnricher(repo, reports, newMockAIService(""))
-	e.SetTimeZone(time.UTC)
+	e := &sources{incidentRepo: repo, reportRepo: reports}
+	e.location = time.UTC
 	if withLinks {
-		e.SetLinks(links)
+		e.links = links
 	}
-	ev, err := e.sources.assembleIncidentContext(context.Background(), self)
+	ev, err := e.assembleIncidentContext(context.Background(), self)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,30 +213,5 @@ func TestDescribeLinks_NoLinksNoSection(t *testing.T) {
 	pc = linkContext(t, "inc-root", false, nil)
 	if pc.Links != "" || !strings.Contains(pc.ConcurrentIncidents, "shop/gateway") {
 		t.Errorf("没接上归并关系：links=%q concurrent=%s", pc.Links, pc.ConcurrentIncidents)
-	}
-}
-
-// 复盘：系统提示词两起事件之间逐字相同（每起不同的归并关系只在消息里），且带「归并关系里的受影响事件算进影响」那一条
-func TestDraftPostmortem_LinksRuleInStableSystemPrompt(t *testing.T) {
-	draft := func(self string) (system, user string) {
-		repo, links := linkFixture(self)
-		aiSvc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-		e := NewEnricher(repo, &perIncidentReports{}, aiSvc)
-		e.SetLinks(links)
-		if _, err := e.DraftPostmortem(context.Background(), self, model.PostmortemTimes{}, nil); err != nil {
-			t.Fatal(err)
-		}
-		return aiSvc.req.System(nil), aiSvc.req.UserPrompt
-	}
-	sysRoot, userRoot := draft("inc-root")
-	sysOther, userOther := draft("inc-other")
-	if sysRoot != sysOther {
-		t.Error("两起事件的复盘系统提示词不同")
-	}
-	if !strings.Contains(sysRoot, "「归并关系」一节里列为受影响的事件：写影响时算进来，并写明是 AtlHyper 按依赖路径判定的；不要写成只是同时发生") {
-		t.Error("复盘系统提示词里没有归并关系那一条")
-	}
-	if !strings.Contains(userRoot, prompts.LinksSection) || strings.Contains(userOther, prompts.LinksSection) {
-		t.Error("归并关系应只在有关联的那一起的消息里")
 	}
 }

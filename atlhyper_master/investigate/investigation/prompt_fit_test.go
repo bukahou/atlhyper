@@ -47,7 +47,7 @@ func TestPrompt_KeepsNewestAndFitsLimit(t *testing.T) {
 				ev.entities = append(ev.entities, &database.AIOpsIncidentEntity{EntityKey: fmt.Sprintf("shop/pod/checkout-%d", i), RFinal: 0.5})
 				ev.historical = append(ev.historical, &database.AIOpsIncident{ID: fmt.Sprintf("inc-old-%d", i), StartedAt: start, RootCause: "shop/pod/checkout-1"})
 			}
-			p := (&Enricher{}).sources.buildPromptWithTruncation(ev)
+			p := (&sources{}).buildPromptWithTruncation(ev)
 			if n := len(p.System) + len(p.User); n > MaxPromptChars {
 				t.Errorf("缩完仍超上限：%d > %d", n, MaxPromptChars)
 			}
@@ -94,12 +94,82 @@ func (failingReads) List(context.Context, database.AIOpsIncidentQueryOpts) ([]*d
 func TestAssemble_ConcurrentReadFailure(t *testing.T) {
 	db := openResumeDB(t)
 	createBudgetIncident(t, db, "inc-1")
-	e := NewEnricher(failingReads{db.AIOpsIncident}, db.AIReport, newMockAIService(""))
-	ev, err := e.sources.assembleIncidentContext(context.Background(), "inc-1")
+	e := &sources{incidentRepo: failingReads{db.AIOpsIncident}, reportRepo: db.AIReport}
+	ev, err := e.assembleIncidentContext(context.Background(), "inc-1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := ev.promptContext(0).ConcurrentIncidents; !strings.Contains(got, "没读到") {
 		t.Errorf("同时段没读到要写明：%q", got)
+	}
+}
+
+// TestPromptTruncation_NormalPrompt 正常长度不截断
+func TestPromptTruncation_NormalPrompt(t *testing.T) {
+	inc := makeTestIncident()
+	entities := makeTestEntities()
+	timeline := makeTestTimeline()
+
+	e := &sources{}
+	prompt := e.buildPromptWithTruncation(&incidentEvidence{incident: inc, entities: entities, timeline: timeline})
+
+	totalChars := len(prompt.System) + len(prompt.User)
+	if totalChars > MaxPromptChars {
+		t.Fatalf("normal prompt should be under limit, got %d", totalChars)
+	}
+	// 确认包含关键内容
+	if !strings.Contains(prompt.User, "node/worker-3") {
+		t.Fatal("prompt should contain root cause entity")
+	}
+}
+
+// TestPromptTruncation_LargePrompt 超长 Prompt 被截断
+func TestPromptTruncation_LargePrompt(t *testing.T) {
+	inc := makeTestIncident()
+
+	// 构造大量实体
+	entities := make([]*database.AIOpsIncidentEntity, 200)
+	for i := range entities {
+		entities[i] = &database.AIOpsIncidentEntity{
+			IncidentID: "inc-test-001",
+			EntityKey:  fmt.Sprintf("default/pod/very-long-name-pod-%d-with-extra-padding-text", i),
+			EntityType: "pod",
+			RLocal:     0.5,
+			RFinal:     0.6,
+			Role:       "affected",
+		}
+	}
+
+	// 构造大量时间线
+	now := time.Now()
+	timeline := make([]*database.AIOpsIncidentTimeline, 100)
+	for i := range timeline {
+		timeline[i] = &database.AIOpsIncidentTimeline{
+			ID:         int64(i + 1),
+			IncidentID: "inc-test-001",
+			Timestamp:  now.Add(-time.Duration(100-i) * time.Minute),
+			EventType:  "metric_anomaly",
+			EntityKey:  fmt.Sprintf("default/pod/pod-%d", i),
+			Detail:     strings.Repeat("这是一段很长的详情描述文本用于填充", 5),
+		}
+	}
+
+	// 构造大量历史事件
+	historical := make([]*database.AIOpsIncident, 50)
+	for i := range historical {
+		historical[i] = &database.AIOpsIncident{
+			ID:        fmt.Sprintf("inc-hist-%03d", i),
+			RootCause: fmt.Sprintf("node/worker-%d", i),
+			StartedAt: now.Add(-time.Duration(i+1) * 24 * time.Hour),
+			DurationS: int64(3600 + i*100),
+		}
+	}
+
+	e := &sources{}
+	prompt := e.buildPromptWithTruncation(&incidentEvidence{incident: inc, entities: entities, timeline: timeline, historical: historical})
+
+	totalChars := len(prompt.System) + len(prompt.User)
+	if totalChars > MaxPromptChars {
+		t.Fatalf("truncated prompt should be under limit, got %d (max %d)", totalChars, MaxPromptChars)
 	}
 }

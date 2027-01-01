@@ -3,7 +3,6 @@ package investigation
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 
@@ -146,22 +145,6 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-unc", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := len(budgetSkipsOf(t, db, "inc-unc")) + len(failuresOf(t, db, "inc-unc")); n != 0 {
 		t.Errorf("AI 没配不记（%d 条）", n)
-	}
-}
-
-// 给模型的时间线：额度用完那一条写成话（哪个用途、每天 / 每月、哪一项），不给代码
-func TestTimelineText_BudgetSkip(t *testing.T) {
-	text := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationSkipped,
-		Detail: `{"reason":"budget","lastAt":"0001-01-01T00:00:00Z","runs":0,"afterSeconds":0,"perDay":0,"budget":{"role":"analysis","period":"daily","limit":"calls","resetsAt":"2026-12-09T00:00:00Z"}}`})
-	for _, want := range []string{"额度", "没有自动做深度分析", "每天", "次数"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("缺「%s」：%s", want, text)
-		}
-	}
-	for _, code := range []string{"budget", "analysis", "daily", "calls", "{"} {
-		if strings.Contains(text, code) {
-			t.Errorf("不给代码「%s」：%s", code, text)
-		}
 	}
 }
 

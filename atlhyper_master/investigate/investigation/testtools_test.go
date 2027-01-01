@@ -2,12 +2,10 @@ package investigation
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/testtools"
@@ -17,11 +15,11 @@ const hiddenNS = "example-testing"
 
 var hiddenList = testtools.List{Namespaces: testtools.Namespaces{hiddenNS}}
 
-// hiddenEvidenceEnricher 一起名单外的事件：成员、时间线、同时段事件、快照（同节点的 Pod）里都混着名单命名空间的对象
-func hiddenEvidenceEnricher(l testtools.List) (*Enricher, string) { return evidenceEnricher(l, true) }
+// hiddenEvidenceSources 一起名单外的事件：成员、时间线、同时段事件、快照（同节点的 Pod）里都混着名单命名空间的对象
+func hiddenEvidenceSources(l testtools.List) (*sources, string) { return evidenceSources(l, true) }
 
-// evidenceEnricher withHidden 为假时集群里根本没有名单命名空间的对象（其余相同）
-func evidenceEnricher(l testtools.List, withHidden bool) (*Enricher, string) {
+// evidenceSources withHidden 为假时集群里根本没有名单命名空间的对象（其余相同）
+func evidenceSources(l testtools.List, withHidden bool) (*sources, string) {
 	inc := makeTestIncident()
 	inc.Subject, inc.RootCause = "default/deployment/api", "default/pod/api-abc"
 	toolPod := podWith(hiddenNS, "tool-1", cluster.PodContainerDetail{Name: "t", State: "running", RestartCount: 4})
@@ -46,35 +44,35 @@ func evidenceEnricher(l testtools.List, withHidden bool) (*Enricher, string) {
 		snap.Pods = append(snap.Pods, toolPod)
 		snap.Namespaces = append(snap.Namespaces, cluster.Namespace{Summary: cluster.NamespaceSummary{Name: hiddenNS}})
 	}
-	e := NewEnricher(repo, nil, newMockAIService("{}"))
-	e.SetStore(&snapshotStore{snap: snap})
-	e.SetTestTools(l)
+	e := &sources{incidentRepo: repo}
+	e.store = &snapshotStore{snap: snap}
+	e.testTools = l
 	return e, inc.ID
 }
 
 // 调查上下文按名单藏之后，与集群里根本没有名单对象时逐字相同：成员个数、时间线条数、同时段事件个数等「数」跟着减
 func TestIncidentContextHiddenMatchesClusterWithoutThem(t *testing.T) {
-	hidden, id := evidenceEnricher(hiddenList, true)
-	clean, cleanID := evidenceEnricher(testtools.List{}, false)
+	hidden, id := evidenceSources(hiddenList, true)
+	clean, cleanID := evidenceSources(testtools.List{}, false)
 	if got, want := renderedContext(t, hidden, id), renderedContext(t, clean, cleanID); got != want {
 		t.Errorf("与集群里没有名单对象时不同：\n%s", lineDiff(got, want))
 	}
 }
 
-func renderedContext(t *testing.T, e *Enricher, id string) string {
+func renderedContext(t *testing.T, e *sources, id string) string {
 	t.Helper()
-	ev, err := e.sources.assembleIncidentContext(context.Background(), id)
+	ev, err := e.assembleIncidentContext(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := e.sources.buildPromptWithTruncation(ev)
+	p := e.buildPromptWithTruncation(ev)
 	return p.System + "\n" + p.User
 }
 
 // 调查上下文（后台摘要、深度分析、复盘共用这一份）：成员、同时段事件、快照里名单命名空间的对象都不出现；
 // 名单为空时照常出现（阳性对照）；名单外的照留
 func TestIncidentContextHidesTestToolNamespaces(t *testing.T) {
-	e, id := hiddenEvidenceEnricher(hiddenList)
+	e, id := hiddenEvidenceSources(hiddenList)
 	got := renderedContext(t, e, id)
 	if strings.Contains(got, hiddenNS) || strings.Contains(got, "inc-tool") {
 		t.Errorf("上下文里有名单里的对象：\n%s", got)
@@ -82,54 +80,9 @@ func TestIncidentContextHidesTestToolNamespaces(t *testing.T) {
 	if !strings.Contains(got, "api-abc") || !strings.Contains(got, "shop") {
 		t.Errorf("名单外的应照留：\n%s", got)
 	}
-	e, id = hiddenEvidenceEnricher(testtools.List{})
+	e, id = hiddenEvidenceSources(testtools.List{})
 	if got := renderedContext(t, e, id); !strings.Contains(got, hiddenNS) {
 		t.Errorf("阳性对照：名单为空时应看得到：\n%s", got)
-	}
-}
-
-// 主体在名单命名空间里的事件：不自动调查（不调模型），时间线记一条 test_tool；名单外的照常自动调查
-func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
-	now := time.Now().UTC()
-	inc := &database.AIOpsIncident{ID: "inc-t", ClusterID: "cluster-1", State: "incident", Severity: "critical", Subject: hiddenNS + "/deployment/tool",
-		StartedAt: now, CreatedAt: now}
-	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline()}}
-	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, &reportsByIncident{}, svc)
-	e.SetTestTools(hiddenList)
-	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
-	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: aiops.TriggerIncidentCreated})
-	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: aiops.TriggerStateEscalated})
-	if svc.callCount.Load() != 0 {
-		t.Fatalf("主体在名单里的不自动调查（调了 %d 次）", svc.callCount.Load())
-	}
-	if len(repo.added) != 1 || repo.added[0].EventType != aiops.TimelineInvestigationSkipped {
-		t.Fatalf("时间线记一条：%+v", repo.added)
-	}
-	var d aiops.InvestigationSkip
-	if err := json.Unmarshal([]byte(repo.added[0].Detail), &d); err != nil || d.Reason != aiops.InvestigationSkipTestTool {
-		t.Fatalf("原因 test_tool：%+v %v", d, err)
-	}
-	if got := timelineText(repo.added[0]); got == "" || strings.Contains(got, hiddenNS) {
-		t.Errorf("给模型的时间线：%q", got)
-	}
-
-	// 阳性对照：名单外的主体照常自动调查
-	inc2 := &database.AIOpsIncident{ID: "inc-s", ClusterID: "cluster-1", State: "incident", Severity: "critical", Subject: "shop/deployment/web",
-		StartedAt: now, CreatedAt: now}
-	repo2 := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc2, entities: makeTestEntities(), timeline: makeTestTimeline()}}
-	svc2 := newMockAIService(throttleSummary)
-	e2 := NewEnricher(repo2, &reportsByIncident{}, svc2)
-	e2.SetTestTools(hiddenList)
-	bt2 := &backgroundTrigger{enricher: e2, seen: map[autoDedupKey]time.Time{}}
-	bt2.processSync(triggerEvent{IncidentID: "inc-s", Severity: "critical", Trigger: aiops.TriggerIncidentCreated})
-	if svc2.callCount.Load() == 0 {
-		t.Fatal("名单外的应照常自动调查")
-	}
-	for _, row := range repo2.added {
-		if row.EventType == aiops.TimelineInvestigationSkipped {
-			t.Errorf("名单外的不应记跳过：%+v", row)
-		}
 	}
 }
 
@@ -163,15 +116,15 @@ func lineDiff(got, want string) string {
 func TestIncidentContextDropsTestToolAnnotations(t *testing.T) {
 	const toolKey, keepKey = "testing.example.com/exp-1-pod-failure-app-normal-image", "example.com/keep"
 	annotate := func(l testtools.List) *incidentEvidence {
-		e, id := evidenceEnricher(l, false)
-		store := e.sources.store.(*snapshotStore)
+		e, id := evidenceSources(l, false)
+		store := e.store.(*snapshotStore)
 		store.snap.Pods[0].Annotations = map[string]string{toolKey: "registry.example.com/app:1.0", keepKey: "k"}
 		store.snap.Pods[0].Containers[0].Image = "registry.example.com/pause:3"
-		ev, err := e.sources.assembleIncidentContext(context.Background(), id)
+		ev, err := e.assembleIncidentContext(context.Background(), id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if p := e.sources.buildPromptWithTruncation(ev); strings.Contains(p.System+p.User, toolKey) {
+		if p := e.buildPromptWithTruncation(ev); strings.Contains(p.System+p.User, toolKey) {
 			t.Errorf("上下文里有测试工具的注解")
 		}
 		return ev
