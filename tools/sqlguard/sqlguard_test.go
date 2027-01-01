@@ -3,6 +3,8 @@
 //   - 放接口的包与仓库层（atlhyper_master/store/database 下面除了方言）：不许有 SQL，连拼语句用的一小段也不许，语句向方言要
 //   - 主控的其余各包、common、model、cmd：不许写 SQL，也不许直接拿连接执行，要读写就经仓库
 //
+// 是哪一种数据库也只在一处定，见 engine_kind_test.go。
+//
 // 站点与 Agent 不在这里：它们不碰主库，站点的 SQL 是查 ClickHouse 与被看着的数据库的。
 package sqlguard
 
@@ -148,7 +150,7 @@ func advice(path string) string {
 	return "在 " + storeDir + " 给那张表的仓库加一个方法（语句写在方言里），这里调仓库"
 }
 
-func exceptionFor(path string) string {
+func exceptionFor(path string, exceptions map[string]string) string {
 	for covered := range exceptions {
 		if path == covered || strings.HasSuffix(covered, "/") && strings.HasPrefix(path, covered) {
 			return covered
@@ -157,10 +159,10 @@ func exceptionFor(path string) string {
 	return ""
 }
 
-func TestSQL_OnlyInDialect(t *testing.T) {
-	files, storeFiles, dialectStatements := 0, 0, 0
-	needed := map[string]bool{}
-	for _, dir := range watched {
+// eachProgramFile dirs 下面不带测试的每一个 Go 文件；path 从仓根写起
+func eachProgramFile(t *testing.T, dirs []string, look func(path string, file *ast.File, set *token.FileSet)) {
+	t.Helper()
+	for _, dir := range dirs {
 		err := filepath.WalkDir(filepath.Join(repoRoot, dir), func(name string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -175,35 +177,43 @@ func TestSQL_OnlyInDialect(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			path, set := filepath.ToSlash(rel), token.NewFileSet()
+			set := token.NewFileSet()
 			file, err := parser.ParseFile(set, name, nil, parser.SkipObjectResolution)
 			if err != nil {
 				return err
 			}
-			files++
-			if strings.HasPrefix(path, dialectDir) {
-				for _, l := range literals(file, set) {
-					if statement.MatchString(l.what) {
-						dialectStatements++
-					}
-				}
-			} else if strings.HasPrefix(path, storeDir) {
-				storeFiles++
-			}
-			found := violations(path, file, set)
-			if covered := exceptionFor(path); covered != "" {
-				needed[covered] = needed[covered] || len(found) > 0
-				return nil
-			}
-			for _, f := range found {
-				t.Errorf("%s:%d 写了 SQL：%s。%s", path, f.line, shorten(f.what), advice(path))
-			}
+			look(filepath.ToSlash(rel), file, set)
 			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
+}
+
+func TestSQL_OnlyInDialect(t *testing.T) {
+	files, storeFiles, dialectStatements := 0, 0, 0
+	needed := map[string]bool{}
+	eachProgramFile(t, watched, func(path string, file *ast.File, set *token.FileSet) {
+		files++
+		if strings.HasPrefix(path, dialectDir) {
+			for _, l := range literals(file, set) {
+				if statement.MatchString(l.what) {
+					dialectStatements++
+				}
+			}
+		} else if strings.HasPrefix(path, storeDir) {
+			storeFiles++
+		}
+		found := violations(path, file, set)
+		if covered := exceptionFor(path, exceptions); covered != "" {
+			needed[covered] = needed[covered] || len(found) > 0
+			return
+		}
+		for _, f := range found {
+			t.Errorf("%s:%d 写了 SQL：%s。%s", path, f.line, shorten(f.what), advice(path))
+		}
+	})
 	if files < minFiles || storeFiles < minStoreFiles || dialectStatements < minDialectStatements {
 		t.Fatalf("只看了 %d 个文件（其中放接口的包与仓库层 %d 个）、在方言里认出 %d 句，查的地方或认法不对", files, storeFiles, dialectStatements)
 	}
