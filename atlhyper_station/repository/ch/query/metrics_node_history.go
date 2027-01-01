@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/metrics"
 )
@@ -31,7 +32,7 @@ const inNodeSpan = "ResourceAttributes['net.host.name'] = ? AND TimeUnix >= ? AN
 func (s nodeSpan) args(more ...any) []any { return append([]any{s.host, s.from, s.to}, more...) }
 
 // stepSec 每格多长
-func (s nodeSpan) stepSec() int { return historyIntervalSec(s.to.Sub(s.from)) }
+func (s nodeSpan) stepSec() int { return sqlpart.HistoryIntervalSec(s.to.Sub(s.from)) }
 
 // one 只有一条曲线的查询
 func one(key string, points []metrics.Point, err error) (nodeSeries, error) {
@@ -153,7 +154,7 @@ func cpuHistoryQuery(intervalSec int) string {
 // queryCPUHistory CPU 使用率历史，连同用在哪（百分比）
 func (r *metricsRepository) queryCPUHistory(ctx context.Context, span nodeSpan) (nodeSeries, error) {
 	split, err := r.scanHistoryColumns(ctx, "queryCPUHistory", cpuHistoryQuery(span.stepSec()), []string{"cpu", "cpuUser", "cpuSystem", "cpuIOWait"},
-		func(v float64) float64 { return roundTo(clamp(v*100, 0, 100), 2) }, span.args()...)
+		func(v float64) float64 { return sqlpart.RoundTo(sqlpart.Clamp(v*100, 0, 100), 2) }, span.args()...)
 	if err != nil {
 		return nil, err
 	}
@@ -169,8 +170,8 @@ func (r *metricsRepository) queryCPUHistory(ctx context.Context, span nodeSpan) 
 //
 // Gauge 类型: usage = (1 - available / total) * 100
 func (r *metricsRepository) queryMemoryHistory(ctx context.Context, span nodeSpan) ([]metrics.Point, error) {
-	skips := newScanSkips("queryMemoryHistory")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("queryMemoryHistory")
+	defer skips.Report()
 	query := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts,
 		       (1 - avgIf(Value, MetricName = 'node_memory_MemAvailable_bytes') /
@@ -193,10 +194,10 @@ func (r *metricsRepository) queryMemoryHistory(ctx context.Context, span nodeSpa
 	for rows.Next() {
 		var p metrics.Point
 		if err := rows.Scan(&p.Timestamp, &p.Value); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
-		p.Value = roundTo(clamp(p.Value, 0, 100), 2)
+		p.Value = sqlpart.RoundTo(sqlpart.Clamp(p.Value, 0, 100), 2)
 		points = append(points, p)
 	}
 	if points == nil {
@@ -209,8 +210,8 @@ func (r *metricsRepository) queryMemoryHistory(ctx context.Context, span nodeSpa
 //
 // Gauge 类型: usage = (1 - avail / total) * 100
 func (r *metricsRepository) queryDiskHistory(ctx context.Context, span nodeSpan) ([]metrics.Point, error) {
-	skips := newScanSkips("queryDiskHistory")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("queryDiskHistory")
+	defer skips.Report()
 	query := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts,
 		       (1 - avgIf(Value, MetricName = 'node_filesystem_avail_bytes') /
@@ -234,10 +235,10 @@ func (r *metricsRepository) queryDiskHistory(ctx context.Context, span nodeSpan)
 	for rows.Next() {
 		var p metrics.Point
 		if err := rows.Scan(&p.Timestamp, &p.Value); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
-		p.Value = roundTo(clamp(p.Value, 0, 100), 2)
+		p.Value = sqlpart.RoundTo(sqlpart.Clamp(p.Value, 0, 100), 2)
 		points = append(points, p)
 	}
 	if points == nil {

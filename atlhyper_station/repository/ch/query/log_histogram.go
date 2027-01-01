@@ -8,12 +8,13 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/log"
 )
 
 // QueryHistogram 查询直方图（服务端聚合，~30 桶）
 func (r *logRepository) QueryHistogram(ctx context.Context, opts repository.LogQueryOptions) (*log.HistogramResult, error) {
-	since := sinceSeconds(opts.Since)
+	since := sqlpart.SinceSeconds(opts.Since)
 	where, args, err := r.buildWhere(since, opts)
 	if err != nil {
 		return nil, err
@@ -81,14 +82,14 @@ func (r *logRepository) QueryHistogram(ctx context.Context, opts repository.LogQ
 // 命名空间的分布与环境的选项出自同一条查询（不多发一条）
 func histogramFacetsQueries(where string) (services, namespaces string) {
 	services = fmt.Sprintf(`
-		SELECT ServiceName, `+envExpr("")+` AS env, count() AS cnt
+		SELECT ServiceName, `+sqlpart.EnvExpr("")+` AS env, count() AS cnt
 		FROM otel_logs
 		%s
 		GROUP BY ServiceName, env
 		ORDER BY cnt DESC, ServiceName, env
 		LIMIT %d`, where, log.MaxHistogramServices)
 	namespaces = fmt.Sprintf(`
-		SELECT `+serviceNamespaceExpr("")+` AS ns, `+envExpr("")+` AS env, count() AS cnt
+		SELECT `+sqlpart.ServiceNamespaceExpr("")+` AS ns, `+sqlpart.EnvExpr("")+` AS env, count() AS cnt
 		FROM otel_logs
 		%s
 		GROUP BY ns, env

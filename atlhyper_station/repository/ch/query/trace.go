@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
@@ -32,7 +33,7 @@ func traceTimeCondition(col string, since time.Duration, startTime, endTime stri
 			}
 		}
 	}
-	sec := sinceSeconds(since)
+	sec := sqlpart.SinceSeconds(since)
 	return []string{fmt.Sprintf("%s >= now() - INTERVAL %d SECOND", col, sec)}, nil
 }
 
@@ -48,7 +49,7 @@ func traceTimeSec(since time.Duration, startTime, endTime string) int64 {
 			}
 		}
 	}
-	return sinceSeconds(since)
+	return sqlpart.SinceSeconds(since)
 }
 
 // rootCandidateCols 认根要的列：这条链路全部段的 SpanId，与可能是根的段（入口段或没有父段的段）的
@@ -168,7 +169,7 @@ func (r *traceRepository) ListTraces(ctx context.Context, service string, scope 
 		conditions = append(conditions, svcConds...)
 		args = append(args, svcArgs...)
 	} else if scope.EnvGroup != "" {
-		cond, condArgs := envGroupCond(scope.EnvGroup)
+		cond, condArgs := sqlpart.EnvGroupCond(scope.EnvGroup)
 		conditions = append(conditions, cond)
 		args = append(args, condArgs...)
 	}
@@ -186,7 +187,7 @@ func (r *traceRepository) ListTraces(ctx context.Context, service string, scope 
 		args = append(args, condArgs...)
 	}
 	if method != "" {
-		conditions = append(conditions, spanAttrExpr(apm.AttrHTTPMethod)+" = ?")
+		conditions = append(conditions, sqlpart.SpanAttrExpr(apm.AttrHTTPMethod)+" = ?")
 		args = append(args, method)
 	}
 
@@ -223,7 +224,7 @@ func (r *traceRepository) scanTraceList(ctx context.Context, query string, args 
 		if onlyClient > 0 {
 			t.ErrorClass = apm.ErrorClassClient
 		}
-		t.DurationMs = roundTo(t.DurationMs, 2)
+		t.DurationMs = sqlpart.RoundTo(t.DurationMs, 2)
 		result = append(result, t)
 	}
 	if result == nil {
@@ -234,6 +235,6 @@ func (r *traceRepository) scanTraceList(ctx context.Context, query string, args 
 
 // serviceCond 按服务（服务名与范围）筛的条件
 func serviceCond(service string, scope apm.ServiceScope) ([]string, []any) {
-	conds, args := scopeConds(scope)
+	conds, args := sqlpart.ScopeConds(scope)
 	return append([]string{"ServiceName = ?"}, conds...), append([]any{service}, args...)
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -30,11 +31,11 @@ func topologyClientQuery(timeConds []string, byMinute bool) string {
 		       arrayElement(`+q+`, 2) / 1e6 AS p99Ms,
 		       max(Duration) / 1e6 AS maxMs,
 		       toFloat64(sum(Duration)) AS durNs,
-		       `+estimatedCount("")+` AS estimated%s
+		       `+sqlpart.EstimatedCount("")+` AS estimated%s
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindClient+` AND %s
 		GROUP BY `+clientCallKeys+`
-		ORDER BY `+outsideLast("ns")+`, calls DESC
+		ORDER BY `+sqlpart.OutsideLast("ns")+`, calls DESC
 		LIMIT %d
 	`, minutes, strings.Join(timeConds, " AND "), maxCallerEdgeRows+1)
 }
@@ -43,7 +44,7 @@ func topologyClientQuery(timeConds []string, byMinute bool) string {
 func dbAddressesCol() string {
 	host := peerHostExpr()
 	return fmt.Sprintf("arraySort(groupUniqArrayIf(%d)(%s, %s != '' AND %s != '')) AS addresses",
-		apm.MaxCallAddresses+1, host, spanAttrExpr(apm.AttrDBSystem), host)
+		apm.MaxCallAddresses+1, host, sqlpart.SpanAttrExpr(apm.AttrDBSystem), host)
 }
 
 // clientCallKeys 调用一侧按什么分组（clientCallCols 的别名，与 apm.ClientCallKey 同序）
@@ -52,9 +53,9 @@ const clientCallKeys = "ServiceName, ns, env, k8sNs, dbSystem, dbName, peerServi
 // clientCallCols 分组键的九列：数据库调用只按数据库分（对端几列为空），别的调用只按对端分（数据库两列为空）
 func clientCallCols() string {
 	return strings.Join([]string{
-		"ServiceName", serviceNamespaceExpr("") + " AS ns", envExpr("") + " AS env", k8sNamespaceExpr("") + " AS k8sNs",
-		spanAttrExpr(apm.AttrDBSystem) + " AS dbSystem",
-		"if(dbSystem != '', " + spanAttrExpr(apm.AttrDBNamespace) + ", '') AS dbName",
+		"ServiceName", sqlpart.ServiceNamespaceExpr("") + " AS ns", sqlpart.EnvExpr("") + " AS env", sqlpart.K8sNamespaceExpr("") + " AS k8sNs",
+		sqlpart.SpanAttrExpr(apm.AttrDBSystem) + " AS dbSystem",
+		"if(dbSystem != '', " + sqlpart.SpanAttrExpr(apm.AttrDBNamespace) + ", '') AS dbName",
 		"if(dbSystem = '', " + peerServiceExpr() + ", '') AS peerService",
 		"if(dbSystem = '', " + peerHostExpr() + ", '') AS peerHost",
 		"if(dbSystem = '', " + peerPortExpr() + ", '') AS peerPort",

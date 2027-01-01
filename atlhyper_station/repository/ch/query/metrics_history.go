@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/metrics"
 )
 
@@ -48,12 +49,12 @@ func diskFullestHistoryQuery(intervalSec int) string {
 // memPressureHistoryQuery 每桶「有进程在等内存」的时间占比（PSI memory some 的秒数计数器的速率）
 func memPressureHistoryQuery(intervalSec int) string {
 	return fmt.Sprintf(`
-		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, `+CounterRateExpr+` AS rate
+		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, `+sqlpart.CounterRateExpr+` AS rate
 		FROM otel_metrics_sum
 		WHERE MetricName = 'node_pressure_memory_waiting_seconds_total'
 		  AND `+inNodeSpan+`
 		GROUP BY ts
-		HAVING `+TwoSamples+`
+		HAVING `+sqlpart.TwoSamples+`
 		ORDER BY ts
 		LIMIT %d`, intervalSec, maxNodeHistoryPoints)
 }
@@ -63,13 +64,13 @@ func diskIOHistoryQuery(intervalSec int) string {
 	return fmt.Sprintf(`
 		SELECT ts, sumIf(rate, MetricName = 'node_disk_read_bytes_total') AS read_bps, sumIf(rate, MetricName = 'node_disk_written_bytes_total') AS write_bps
 		FROM (
-			SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, MetricName, `+CounterRateExpr+` AS rate
+			SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, MetricName, `+sqlpart.CounterRateExpr+` AS rate
 			FROM otel_metrics_sum
 			WHERE MetricName IN ('node_disk_read_bytes_total', 'node_disk_written_bytes_total')
 			  AND `+inNodeSpan+`
 			  AND Attributes['device'] = ?
 			GROUP BY ts, MetricName
-			HAVING `+TwoSamples+`
+			HAVING `+sqlpart.TwoSamples+`
 		)
 		GROUP BY ts
 		ORDER BY ts
@@ -81,13 +82,13 @@ func networkHistoryQuery(intervalSec int) string {
 	return fmt.Sprintf(`
 		SELECT ts, sumIf(rate, MetricName = 'node_network_receive_bytes_total') AS rx_bps, sumIf(rate, MetricName = 'node_network_transmit_bytes_total') AS tx_bps
 		FROM (
-			SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, Attributes['device'] AS dev, MetricName, `+CounterRateExpr+` AS rate
+			SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts, Attributes['device'] AS dev, MetricName, `+sqlpart.CounterRateExpr+` AS rate
 			FROM otel_metrics_sum
 			WHERE MetricName IN ('node_network_receive_bytes_total', 'node_network_transmit_bytes_total')
 			  AND `+inNodeSpan+`
 			  AND Attributes['device'] != 'lo'
 			GROUP BY ts, dev, MetricName
-			HAVING `+TwoSamples+`
+			HAVING `+sqlpart.TwoSamples+`
 		)
 		GROUP BY ts
 		ORDER BY ts
@@ -112,8 +113,8 @@ func (r *metricsRepository) scanHistoryPoints(ctx context.Context, name, query s
 
 // scanHistoryColumns 读一列时间、几列值（与 keys 一一对应），值经 conv 换算：各条曲线的点数与时刻都一样
 func (r *metricsRepository) scanHistoryColumns(ctx context.Context, name, query string, keys []string, conv func(float64) float64, args ...any) (nodeSeries, error) {
-	skips := newScanSkips(name)
-	defer skips.report()
+	skips := sqlpart.NewScanSkips(name)
+	defer skips.Report()
 	rows, err := r.client.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -131,7 +132,7 @@ func (r *metricsRepository) scanHistoryColumns(ctx context.Context, name, query 
 			into = append(into, &values[i])
 		}
 		if err := rows.Scan(into...); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		for i, key := range keys {
@@ -145,7 +146,7 @@ func (r *metricsRepository) scanHistoryColumns(ctx context.Context, name, query 
 func withTotal(series nodeSeries, total, a, b string) nodeSeries {
 	sum := make([]metrics.Point, len(series[a]))
 	for i, p := range series[a] {
-		sum[i] = metrics.Point{Timestamp: p.Timestamp, Value: roundTo(p.Value+series[b][i].Value, 2)}
+		sum[i] = metrics.Point{Timestamp: p.Timestamp, Value: sqlpart.RoundTo(p.Value+series[b][i].Value, 2)}
 	}
 	series[total] = sum
 	return series
@@ -154,13 +155,13 @@ func withTotal(series nodeSeries, total, a, b string) nodeSeries {
 // queryMemPressureHistory 内存压力（百分比，与 fillPSI 的 MemSomePct 同一算法）
 func (r *metricsRepository) queryMemPressureHistory(ctx context.Context, span nodeSpan) ([]metrics.Point, error) {
 	return r.scanHistoryPoints(ctx, "queryMemPressureHistory", memPressureHistoryQuery(span.stepSec()),
-		func(v float64) float64 { return roundTo(clamp(v*100, 0, 100), 2) }, span.args()...)
+		func(v float64) float64 { return sqlpart.RoundTo(sqlpart.Clamp(v*100, 0, 100), 2) }, span.args()...)
 }
 
 // queryNetworkHistory 网络（字节 / 秒）：收、发与合计
 func (r *metricsRepository) queryNetworkHistory(ctx context.Context, span nodeSpan) (nodeSeries, error) {
 	series, err := r.scanHistoryColumns(ctx, "queryNetworkHistory", networkHistoryQuery(span.stepSec()), []string{"netRx", "netTx"},
-		func(v float64) float64 { return roundTo(v, 2) }, span.args()...)
+		func(v float64) float64 { return sqlpart.RoundTo(v, 2) }, span.args()...)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +199,7 @@ func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, span nodeSpa
 		return nil, wholeErr // 对不上哪块盘（Master 写明原因），不白查
 	}
 	series, err := r.scanHistoryColumns(ctx, "queryDiskIOHistory", diskIOHistoryQuery(span.stepSec()), []string{"diskRead", "diskWrite"},
-		func(v float64) float64 { return roundTo(v, 2) }, span.args(device)...)
+		func(v float64) float64 { return sqlpart.RoundTo(v, 2) }, span.args(device)...)
 	if err != nil {
 		return nil, err
 	}
@@ -252,5 +253,5 @@ func (r *metricsRepository) GetNodeDiskFullestHistory(ctx context.Context, nodeN
 	now := time.Now()
 	span := nodeSpan{host: r.resolveHostID(ctx, nodeName), from: now.Add(-since), to: now}
 	return r.scanHistoryPoints(ctx, "queryDiskFullestHistory", diskFullestHistoryQuery(span.stepSec()),
-		func(v float64) float64 { return roundTo(clamp(v, 0, 100), 2) }, span.args()...)
+		func(v float64) float64 { return sqlpart.RoundTo(sqlpart.Clamp(v, 0, 100), 2) }, span.args()...)
 }

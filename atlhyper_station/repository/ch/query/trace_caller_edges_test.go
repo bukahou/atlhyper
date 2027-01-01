@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -21,9 +22,9 @@ func TestTopologyClientQuery_Shape(t *testing.T) {
 		"Timestamp >= now() - INTERVAL 900 SECOND",
 		"GROUP BY ServiceName, ns, env, k8sNs, dbSystem, dbName, peerService, peerHost, peerPort",
 		"ORDER BY startsWith(ns, '_outside'), calls DESC",
-		envExpr(""), k8sNamespaceExpr(""),
+		sqlpart.EnvExpr(""), sqlpart.K8sNamespaceExpr(""),
 		"LIMIT 2001",
-		serviceNamespaceExpr(""),
+		sqlpart.ServiceNamespaceExpr(""),
 		serverFailureCond(),
 		"'peer.service'", "'server.address'", "'net.peer.name'", "'server.port'", "'net.peer.port'", "'url.full'", "'http.url'",
 		"domain(", "port(",
@@ -72,7 +73,7 @@ func TestFoldClientCalls(t *testing.T) {
 
 // GetTopology 带上调用一侧的边并标 CallerSide；行数到上限时标截断；这条查询失败时服务之间的图照样返回、CallerSide 为 false
 func TestGetTopology_CallerEdges(t *testing.T) {
-	sec := sinceSeconds(15 * time.Minute)
+	sec := sqlpart.SinceSeconds(15 * time.Minute)
 	timeConds, _ := traceTimeCondition("Timestamp", 15*time.Minute, "", "")
 	svcWhere := "SpanKind = " + apm.SQLSpanKindServer + " AND " + strings.Join(timeConds, " AND ")
 	c1, _ := traceTimeCondition("t1.Timestamp", 15*time.Minute, "", "")
@@ -142,7 +143,7 @@ func TestGetEdgeSeries_CallerSide(t *testing.T) {
 	t2, _ := traceTimeCondition("t2.Timestamp", 0, start, end)
 	conds, _ := traceTimeCondition("Timestamp", 0, start, end)
 	q := edgeSeriesClientQuery(60, conds)
-	for _, must := range []string{"SpanKind = " + apm.SQLSpanKindClient, "GROUP BY ServiceName, ns, env, k8sNs, dbSystem, dbName, peerService, peerHost, peerPort, bucket", envExpr(""), k8sNamespaceExpr(""), serverFailureCond(), "'server.address'", "'url.full'"} {
+	for _, must := range []string{"SpanKind = " + apm.SQLSpanKindClient, "GROUP BY ServiceName, ns, env, k8sNs, dbSystem, dbName, peerService, peerHost, peerPort, bucket", sqlpart.EnvExpr(""), sqlpart.K8sNamespaceExpr(""), serverFailureCond(), "'server.address'", "'url.full'"} {
 		if !strings.Contains(q, must) {
 			t.Errorf("缺少 %q：\n%s", must, q)
 		}
@@ -187,19 +188,19 @@ func TestGetEdgeSeries_CallerSide(t *testing.T) {
 // 拓扑按（命名空间，服务名，环境）分：同一个命名空间与服务名的两个环境是两个节点，边的两端带各自的环境；
 // 没报环境的节点 Id 与以前的「命名空间/服务名」相同
 func TestGetTopology_ByEnvironment(t *testing.T) {
-	sec := sinceSeconds(15 * time.Minute)
+	sec := sqlpart.SinceSeconds(15 * time.Minute)
 	timeConds, _ := traceTimeCondition("Timestamp", 15*time.Minute, "", "")
 	svcWhere := "SpanKind = " + apm.SQLSpanKindServer + " AND " + strings.Join(timeConds, " AND ")
 	c1, _ := traceTimeCondition("t1.Timestamp", 15*time.Minute, "", "")
 	c2, _ := traceTimeCondition("t2.Timestamp", 15*time.Minute, "", "")
 	edgeWhere := betweenServices("t1", "t2") + " AND " + c1[0] + " AND " + c2[0]
 	nodesQ, edgesQ := topologyNodesQuery(sec, svcWhere), topologyEdgesQuery(edgeWhere)
-	for _, must := range []string{"GROUP BY ServiceName, ns, env", envExpr(""), "LIMIT 5000", "Timestamp >= now() - INTERVAL 900 SECOND"} {
+	for _, must := range []string{"GROUP BY ServiceName, ns, env", sqlpart.EnvExpr(""), "LIMIT 5000", "Timestamp >= now() - INTERVAL 900 SECOND"} {
 		if !strings.Contains(nodesQ+svcWhere, must) {
 			t.Errorf("节点查询缺 %q", must)
 		}
 	}
-	for _, must := range []string{"GROUP BY srcNs, srcName, srcEnv, dstNs, dstName, dstEnv", envExpr("t1"), envExpr("t2"), "LIMIT 20000", "Timestamp >= now() - INTERVAL 900 SECOND"} {
+	for _, must := range []string{"GROUP BY srcNs, srcName, srcEnv, dstNs, dstName, dstEnv", sqlpart.EnvExpr("t1"), sqlpart.EnvExpr("t2"), "LIMIT 20000", "Timestamp >= now() - INTERVAL 900 SECOND"} {
 		if !strings.Contains(edgesQ+edgeWhere, must) {
 			t.Errorf("边查询缺 %q", must)
 		}

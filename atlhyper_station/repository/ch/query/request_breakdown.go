@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -21,7 +22,7 @@ const (
 
 // clientNameExpr User-Agent 的第一段（kube-probe/1.31、curl/8.5.0、Go-http-client/1.1）；浏览器的第一段都一样，按系统归类
 func clientNameExpr() string {
-	ua := spanAttrExpr(apm.AttrUserAgent)
+	ua := sqlpart.SpanAttrExpr(apm.AttrUserAgent)
 	return "if(" + ua + " LIKE 'Mozilla/%', concat('browser ', " + userAgentFamilyExpr(ua) + "), substringUTF8(splitByChar(' ', " + ua + ")[1], 1, 64))"
 }
 
@@ -30,9 +31,9 @@ func breakdownFields() []struct{ name, expr string } {
 	return []struct{ name, expr string }{
 		{apm.BreakdownOperation, "CAST(" + operationExpr() + ", 'String')"}, // 各样要同一个类型才放得进一个数组
 		{apm.BreakdownClient, clientNameExpr()},
-		{apm.AttrClientAddress.Name, spanAttrExpr(apm.AttrClientAddress)},
+		{apm.AttrClientAddress.Name, sqlpart.SpanAttrExpr(apm.AttrClientAddress)},
 		{apm.AttrHTTPStatus.Name, httpStatusExpr()},
-		{apm.ResAttrK8sPod.Name, resourceAttrExpr("", apm.ResAttrK8sPod)},
+		{apm.ResAttrK8sPod.Name, sqlpart.ResourceAttrExpr("", apm.ResAttrK8sPod)},
 	}
 }
 
@@ -56,7 +57,7 @@ func breakdownValuesQuery(where string) string {
 		ORDER BY requests DESC, value
 		LIMIT %d BY field
 		LIMIT %d
-	`, estimatedRows(), estimatedRowsIf(serverFailureCond()), strings.Join(pairs, ",\n\t\t    "), where, apm.BreakdownTopValues, apm.BreakdownTopValues*len(fields))
+	`, sqlpart.EstimatedRows(), sqlpart.EstimatedRowsIf(serverFailureCond()), strings.Join(pairs, ",\n\t\t    "), where, apm.BreakdownTopValues, apm.BreakdownTopValues*len(fields))
 }
 
 // breakdownCallersQuery 最近的 BreakdownCallerSample 个有上一段的请求，上一段是哪个服务。
@@ -74,7 +75,7 @@ func breakdownCallersQuery(where string, parentTime []string) string {
 		GROUP BY callerNs, callerName
 		ORDER BY requests DESC, callerName
 		LIMIT %d
-	`, serverFailureCond(), recent, serviceNamespaceExpr(""), strings.Join(parentTime, " AND "), recent, maxBreakdownCallers)
+	`, serverFailureCond(), recent, sqlpart.ServiceNamespaceExpr(""), strings.Join(parentTime, " AND "), recent, maxBreakdownCallers)
 }
 
 // GetRequestBreakdown 见 repository.TraceQueryRepository
@@ -89,8 +90,8 @@ func (r *traceRepository) GetRequestBreakdown(ctx context.Context, q repository.
 	}
 	where := strings.Join(append(conds, "SpanKind = "+apm.SQLSpanKindServer), " AND ")
 	out := &apm.RequestBreakdown{Fields: []apm.RequestBreakdownField{}, Callers: []apm.RequestCaller{}}
-	skips := newScanSkips("GetRequestBreakdown")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("GetRequestBreakdown")
+	defer skips.Report()
 
 	each := func(query string, args []any, scan func(func(...any) error) error) error {
 		rows, err := r.client.Query(ctx, query, args...)
@@ -100,14 +101,14 @@ func (r *traceRepository) GetRequestBreakdown(ctx context.Context, q repository.
 		defer rows.Close()
 		for rows.Next() {
 			if err := scan(rows.Scan); err != nil {
-				skips.add(err)
+				skips.Add(err)
 			}
 		}
 		return rows.Err()
 	}
 
 	totals := fmt.Sprintf("SELECT %s AS requests, %s AS errs, %s AS noParent FROM otel_traces WHERE %s LIMIT 1",
-		estimatedRows(), estimatedRowsIf(serverFailureCond()), estimatedRowsIf("ParentSpanId = ''"), where)
+		sqlpart.EstimatedRows(), sqlpart.EstimatedRowsIf(serverFailureCond()), sqlpart.EstimatedRowsIf("ParentSpanId = ''"), where)
 	if err := each(totals, args, func(scan func(...any) error) error { return scan(&out.Requests, &out.Errors, &out.NoParent) }); err != nil {
 		return nil, fmt.Errorf("请求从哪来，总数: %w", err)
 	}
@@ -126,7 +127,7 @@ func (r *traceRepository) GetRequestBreakdown(ctx context.Context, q repository.
 		if err := scan(&field, &v.Value, &v.Requests, &v.Errors, &v.P95Ms, &v.MaxMs); err != nil {
 			return err
 		}
-		v.P95Ms, v.MaxMs = roundTo(v.P95Ms, 2), roundTo(v.MaxMs, 2)
+		v.P95Ms, v.MaxMs = sqlpart.RoundTo(v.P95Ms, 2), sqlpart.RoundTo(v.MaxMs, 2)
 		if i, ok := at[field]; ok {
 			out.Fields[i].Values = append(out.Fields[i].Values, v)
 		}

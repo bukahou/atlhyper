@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/model/metrics"
 )
@@ -37,7 +38,7 @@ func containerUsageQuery(maxHours int) string {
 
 // CapacityUsage 见 repository.CapacityQueryRepository；带上最近一天各容器被限流的情况（另查一次）
 func (r *capacityRepository) CapacityUsage(ctx context.Context, since time.Duration) ([]metrics.ContainerUsage, error) {
-	rows, err := r.client.Query(ctx, containerUsageQuery(usageMaxHours(since)), sinceSeconds(since))
+	rows, err := r.client.Query(ctx, containerUsageQuery(usageMaxHours(since)), sqlpart.SinceSeconds(since))
 	if err != nil {
 		return nil, fmt.Errorf("查容器的实际用量: %w", err)
 	}

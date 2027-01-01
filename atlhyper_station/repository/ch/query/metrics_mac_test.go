@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/machine"
 	"AtlHyper/model/machine/macreading"
@@ -83,7 +84,7 @@ func (m macStore) Query(_ context.Context, q string, args ...any) (sdk.Rows, err
 		return &querytest.RowSet{Rows: pivot(asked, []string{"device", "mountpoint", "fstype"}, []string{"node_filesystem_size_bytes", "node_filesystem_avail_bytes", "node_filesystem_files", "node_filesystem_files_free", "node_filesystem_readonly"})}, nil
 	case strings.Contains(q, "MetricName='node_network_up') AS up"):
 		return &querytest.RowSet{Rows: pivot(asked, []string{"device"}, []string{"node_network_up", "node_network_speed_bytes", "node_network_mtu_bytes"})}, nil
-	case strings.Contains(q, "Attributes['device'] AS device, MetricName, "+CounterRateExpr), strings.Contains(q, "Attributes['device'] AS iface, MetricName, "+CounterRateExpr):
+	case strings.Contains(q, "Attributes['device'] AS device, MetricName, "+sqlpart.CounterRateExpr), strings.Contains(q, "Attributes['device'] AS iface, MetricName, "+sqlpart.CounterRateExpr):
 		return each(func(s macreading.Sample) []any { return []any{s.Labels["device"], s.Name, s.PerSecond} })
 	case len(asked) > 0:
 		m.t.Errorf("它有 %s，这条查询却不认得：%s", asked[0].Name, q)

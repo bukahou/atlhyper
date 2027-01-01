@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 )
@@ -15,7 +16,7 @@ import (
 func TestQueries_FilterByEnvGroup(t *testing.T) {
 	ctx := context.Background()
 	scope := apm.ServiceScope{EnvGroup: "dev"}
-	conds, _ := scopeConds(scope)
+	conds, _ := sqlpart.ScopeConds(scope)
 	want := conds[0]
 	for name, call := range map[string]func(r *traceRepository){
 		"全部服务的链路": func(r *traceRepository) {

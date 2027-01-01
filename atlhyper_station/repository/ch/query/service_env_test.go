@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/apm"
 )
@@ -17,7 +18,7 @@ import (
 // 同名、不同命名空间或不同环境的是两个服务：两处连线的查询都按完整的身份判断
 func TestBetweenServices_FullIdentity(t *testing.T) {
 	cond := betweenServices("t1", "t2")
-	for _, must := range []string{"t1.ServiceName != t2.ServiceName", serviceNamespaceExpr("t1") + " != " + serviceNamespaceExpr("t2"), envExpr("t1") + " != " + envExpr("t2")} {
+	for _, must := range []string{"t1.ServiceName != t2.ServiceName", sqlpart.ServiceNamespaceExpr("t1") + " != " + sqlpart.ServiceNamespaceExpr("t2"), sqlpart.EnvExpr("t1") + " != " + sqlpart.EnvExpr("t2")} {
 		if !strings.Contains(cond, must) {
 			t.Errorf("没有比 %s", must)
 		}
@@ -88,7 +89,7 @@ func TestServiceScopedQueries_FilterByNamespaceAndEnv(t *testing.T) {
 			t.Fatalf("%s：查询条数 %d", name, len(c.Queries))
 		}
 		q, args := c.Queries[0], c.Args[0]
-		if !strings.Contains(q, "ServiceName = ?") || !strings.Contains(q, serviceNamespaceExpr("")+" = ?") || !strings.Contains(q, envExpr("")+" = ?") {
+		if !strings.Contains(q, "ServiceName = ?") || !strings.Contains(q, sqlpart.ServiceNamespaceExpr("")+" = ?") || !strings.Contains(q, sqlpart.EnvExpr("")+" = ?") {
 			t.Errorf("%s 没按命名空间与环境筛：\n%s", name, q)
 		}
 		if !containsArgs(args, "checkout", "shop", "dev") {
@@ -115,7 +116,7 @@ func TestCorrelations_FilterByNamespaceAndEnv(t *testing.T) {
 			t.Fatalf("%s：没有查询", mode)
 		}
 		for _, q := range c.Queries {
-			if !strings.Contains(q, serviceNamespaceExpr("")+" = ?") || !strings.Contains(q, envExpr("")+" = ?") || !strings.Contains(q, "Timestamp >= ") {
+			if !strings.Contains(q, sqlpart.ServiceNamespaceExpr("")+" = ?") || !strings.Contains(q, sqlpart.EnvExpr("")+" = ?") || !strings.Contains(q, "Timestamp >= ") {
 				t.Errorf("%s 没按命名空间、环境与时间筛：\n%s", mode, q)
 			}
 		}
@@ -334,7 +335,7 @@ func (r *serviceRows) Scan(dest ...any) error {
 // 在哪台机器上只认外面的服务的：集群里的应用也写 host.name，写的是节点或 Pod
 func TestListServices_MachinesOnlyOfOutsideServices(t *testing.T) {
 	q := listServicesQuery(900, "1")
-	want := `arraySort(groupUniqArrayIf(32)(ResourceAttributes['host.name'], startsWith(` + serviceNamespaceExpr("") + `, '_outside'))) AS machines`
+	want := `arraySort(groupUniqArrayIf(32)(ResourceAttributes['host.name'], startsWith(` + sqlpart.ServiceNamespaceExpr("") + `, '_outside'))) AS machines`
 	if !strings.Contains(q, want) {
 		t.Errorf("没有 %s：\n%s", want, q)
 	}

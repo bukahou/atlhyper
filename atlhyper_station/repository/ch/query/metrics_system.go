@@ -6,15 +6,16 @@ import (
 	"context"
 	"fmt"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/metrics"
 )
 
 // fillPSI 填充 Pressure Stall Info；rated = 算得出来（要两次采样；内核没开 PSI 的机器一直没有）
 func (r *metricsRepository) fillPSI(ctx context.Context, ip string, nm *metrics.NodeMetrics) (rated bool, err error) {
-	skips := newScanSkips("fillPSI")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("fillPSI")
+	defer skips.Report()
 	query := `
-		SELECT MetricName, ` + CounterRateExpr + ` AS rate
+		SELECT MetricName, ` + sqlpart.CounterRateExpr + ` AS rate
 		FROM otel_metrics_sum
 		WHERE MetricName IN (
 			'node_pressure_cpu_waiting_seconds_total',
@@ -26,7 +27,7 @@ func (r *metricsRepository) fillPSI(ctx context.Context, ip string, nm *metrics.
 		AND ResourceAttributes['net.host.name'] = ?
 		AND TimeUnix >= now() - INTERVAL 5 MINUTE
 		GROUP BY MetricName
-		HAVING ` + TwoSamples + `
+		HAVING ` + sqlpart.TwoSamples + `
 	`
 	rows, err := r.client.Query(ctx, query, ip)
 	if err != nil {
@@ -38,11 +39,11 @@ func (r *metricsRepository) fillPSI(ctx context.Context, ip string, nm *metrics.
 		var name string
 		var rate float64
 		if err := rows.Scan(&name, &rate); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		rated = true
-		pct := roundTo(clamp(rate*100, 0, 100), 2)
+		pct := sqlpart.RoundTo(sqlpart.Clamp(rate*100, 0, 100), 2)
 		switch name {
 		case "node_pressure_cpu_waiting_seconds_total":
 			nm.PSI.CPUSomePct = pct
@@ -62,16 +63,16 @@ func (r *metricsRepository) fillPSI(ctx context.Context, ip string, nm *metrics.
 // fillVMStat 填充 VMStat + Softnet；rated = 算得出来（要两次采样）
 // vmstat 指标在 gauge 表（OTel collector 将其归类为 gauge），softnet 在 sum 表
 func (r *metricsRepository) fillVMStat(ctx context.Context, ip string, nm *metrics.NodeMetrics) (rated bool, err error) {
-	skips := newScanSkips("fillVMStat")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("fillVMStat")
+	defer skips.Report()
 	rateQuery := `
-		SELECT MetricName, ` + CounterRateExpr + ` AS rate
+		SELECT MetricName, ` + sqlpart.CounterRateExpr + ` AS rate
 		FROM %s
 		WHERE MetricName IN (%s)
 		AND ResourceAttributes['net.host.name'] = ?
 		AND TimeUnix >= now() - INTERVAL 5 MINUTE
 		GROUP BY MetricName
-		HAVING ` + TwoSamples + `
+		HAVING ` + sqlpart.TwoSamples + `
 	`
 
 	// vmstat: gauge 表
@@ -94,23 +95,23 @@ func (r *metricsRepository) fillVMStat(ctx context.Context, ip string, nm *metri
 			var name string
 			var rate float64
 			if err := rows.Scan(&name, &rate); err != nil {
-				skips.add(err)
+				skips.Add(err)
 				continue
 			}
 			rated = true
 			switch name {
 			case "node_vmstat_pgfault":
-				nm.VMStat.PgFaultPerSec = roundTo(rate, 2)
+				nm.VMStat.PgFaultPerSec = sqlpart.RoundTo(rate, 2)
 			case "node_vmstat_pgmajfault":
-				nm.VMStat.PgMajFaultPerSec = roundTo(rate, 2)
+				nm.VMStat.PgMajFaultPerSec = sqlpart.RoundTo(rate, 2)
 			case "node_vmstat_pswpin":
-				nm.VMStat.PswpInPerSec = roundTo(rate, 2)
+				nm.VMStat.PswpInPerSec = sqlpart.RoundTo(rate, 2)
 			case "node_vmstat_pswpout":
-				nm.VMStat.PswpOutPerSec = roundTo(rate, 2)
+				nm.VMStat.PswpOutPerSec = sqlpart.RoundTo(rate, 2)
 			case "node_softnet_dropped_total":
-				nm.Softnet.DroppedPerSec = roundTo(rate, 2)
+				nm.Softnet.DroppedPerSec = sqlpart.RoundTo(rate, 2)
 			case "node_softnet_times_squeezed_total":
-				nm.Softnet.SqueezedPerSec = roundTo(rate, 2)
+				nm.Softnet.SqueezedPerSec = sqlpart.RoundTo(rate, 2)
 			}
 		}
 		rows.Close()

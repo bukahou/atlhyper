@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/model/cluster"
@@ -70,7 +71,7 @@ func intakeCountersQuery() string {
 			WHERE ServiceName = '' AND MetricName IN ('%s') AND TimeUnix >= now() - INTERVAL %d SECOND
 			GROUP BY metric, series
 		)
-		LIMIT %d`, runtimeSeriesKey, strings.Join(counters, "', '"), int64(intakeWindow/time.Second), maxIntakeSeries)
+		LIMIT %d`, sqlpart.RuntimeSeriesKey, strings.Join(counters, "', '"), int64(intakeWindow/time.Second), maxIntakeSeries)
 }
 
 func intakeQueuesQuery() string {

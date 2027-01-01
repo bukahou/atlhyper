@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/apm"
@@ -67,7 +68,7 @@ func VerifyOptionalSignals(ctx context.Context, client sdk.ClickHouseClient) {
 	}
 	q = fmt.Sprintf(`SELECT uniqExact(ServiceName), count() FROM otel_traces
 		WHERE %s IN (%s) AND Timestamp > now() - INTERVAL %s`,
-		spanAttr(apm.GenAIAttrOperationName), strings.TrimSuffix(strings.Repeat("?, ", len(ops)), ", "), optionalSignalsWindow)
+		sqlpart.SpanAttr(apm.GenAIAttrOperationName), strings.TrimSuffix(strings.Repeat("?, ", len(ops)), ", "), optionalSignalsWindow)
 	var svcCount, calls uint64
 	if err := client.QueryRow(ctx, q, ops...).Scan(&svcCount, &calls); err != nil {
 		logger.Warn("[契约自检] 大模型调用核对查询失败", "err", err)

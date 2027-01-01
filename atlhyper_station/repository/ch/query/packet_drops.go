@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/metricnames"
@@ -35,7 +36,7 @@ const (
 )
 
 // dropSeriesKey 一条序列（来源以后带上别的标签时，先按序列算增量再相加）
-const dropSeriesKey = runtimeSeriesKey
+const dropSeriesKey = sqlpart.RuntimeSeriesKey
 
 type packetDropRepository struct {
 	client sdk.ClickHouseClient
@@ -131,7 +132,7 @@ func recentDropsQuery() string {
 		FROM otel_metrics_sum
 		WHERE MetricName = '%s' AND TimeUnix >= now() - INTERVAL %d SECOND
 		GROUP BY node, reason, protocol, %s
-		LIMIT %d`, metricnames.PacketDropNode, gaugeCounterDelta, metricnames.MetricPacketDrops, int64(dropLookback/time.Second), dropSeriesKey, maxDropRows)
+		LIMIT %d`, metricnames.PacketDropNode, sqlpart.GaugeCounterDelta, metricnames.MetricPacketDrops, int64(dropLookback/time.Second), dropSeriesKey, maxDropRows)
 }
 
 func (r *packetDropRepository) queryRecent(ctx context.Context) ([]dropSample, error) {

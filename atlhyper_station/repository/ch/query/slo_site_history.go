@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/cluster"
 	"AtlHyper/model/slo"
@@ -73,7 +74,7 @@ func sitePointAt(byMinute map[int64]*siteMinuteStats, minute int64) (cluster.SLO
 		return cluster.SLOSitePoint{}, false
 	}
 	p := cluster.SLOSitePoint{Timestamp: time.Unix(minute*60, 0).UTC(),
-		RPS: roundRPS(float64(sum.total) / slo.IngressRecentWindow.Seconds()), ErrorRate: roundTo(float64(sum.errors)/float64(sum.total)*100, 2)}
+		RPS: sqlpart.RoundRPS(float64(sum.total) / slo.IngressRecentWindow.Seconds()), ErrorRate: sqlpart.RoundTo(float64(sum.errors)/float64(sum.total)*100, 2)}
 	if bounds, counts := sum.buckets.Merged(); len(bounds) > 0 {
 		p95 := slo.HistogramPercentile(bounds, counts, 0.95)
 		p.P95Ms = &p95

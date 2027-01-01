@@ -3,6 +3,7 @@ package query
 import (
 	"strings"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -13,7 +14,7 @@ func requestStatsCols(failed string) string {
 		"count() AS n", "countIf(" + failed + ") AS errs",
 		"toUInt64(sum(Duration)) AS sumNs", "toUInt64(min(Duration)) AS minNs", "toUInt64(max(Duration)) AS maxNs",
 		"tupleElement(" + latency + ", 1) AS latencyBuckets", "tupleElement(" + latency + ", 2) AS latencyCounts",
-		estimatedCount("") + " AS estimated",
+		sqlpart.EstimatedCount("") + " AS estimated",
 	}, ",\n\t\t       ")
 }
 

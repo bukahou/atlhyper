@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/slo"
 )
@@ -15,8 +16,8 @@ import (
 // GetIngressSLOHistory 查询 Ingress SLO 时序数据
 // since: 总时间范围, bucket: 每个桶的时间跨度
 func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket time.Duration) ([]slo.SLOHistoryPoint, error) {
-	filter := fmt.Sprintf("AND TimeUnix >= now() - INTERVAL %d SECOND", sinceSeconds(since))
-	points, latencyErr, err := r.ingressHistory(ctx, filter, nil, sinceSeconds(bucket))
+	filter := fmt.Sprintf("AND TimeUnix >= now() - INTERVAL %d SECOND", sqlpart.SinceSeconds(since))
+	points, latencyErr, err := r.ingressHistory(ctx, filter, nil, sqlpart.SinceSeconds(bucket))
 	if latencyErr != nil {
 		sloLog.Warn("查入口各段的耗时分布失败，这一次只有请求数", "err", latencyErr)
 	}
@@ -34,8 +35,8 @@ func IngressHistoryOf(client sdk.ClickHouseClient, backends repository.BackendNa
 // ingressHistory 各后端按格的请求数、错误与延迟桶；filter 是时间条件，args 是它的参数（给一遍）。
 // latencyErr 是只有耗时分布没查到：各点照样给，P95 / P99 与桶为空
 func (r *sloRepository) ingressHistory(ctx context.Context, filter string, args []any, bucketSec int64) (points []slo.SLOHistoryPoint, latencyErr, err error) {
-	skips := newScanSkips("GetIngressSLOHistory")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("GetIngressSLOHistory")
+	defer skips.Report()
 	args = twice(args...)
 	rows, err := r.client.Query(ctx, buildIngressHistoryQuery(filter, bucketSec), args...)
 	if err != nil {
@@ -54,7 +55,7 @@ func (r *sloRepository) ingressHistory(ctx context.Context, filter string, args 
 		var ns, svc, class string
 		var delta float64
 		if err := rows.Scan(&ts, &ns, &svc, &class, &delta); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		svcKey, err := keys.of(ns, svc)

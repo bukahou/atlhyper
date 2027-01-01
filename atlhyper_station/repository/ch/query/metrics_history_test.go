@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 )
 
 var weekStart = time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -120,7 +121,7 @@ func TestGetNodeDiskFullestHistory(t *testing.T) {
 	if args := client.recordedArgs(); len(args) != 1 || args[0] != "node-2" {
 		t.Errorf("按主机标识查：%v", args)
 	}
-	if historyIntervalSec(7*24*time.Hour) != 900 || historyIntervalSec(time.Hour) != 60 || historyIntervalSec(12*time.Hour) != 300 {
+	if sqlpart.HistoryIntervalSec(7*24*time.Hour) != 900 || sqlpart.HistoryIntervalSec(time.Hour) != 60 || sqlpart.HistoryIntervalSec(12*time.Hour) != 300 {
 		t.Error("粒度与节点历史同一个规则")
 	}
 }

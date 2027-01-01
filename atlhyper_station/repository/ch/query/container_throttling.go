@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/metricnames"
@@ -81,7 +82,7 @@ const usageThrottlingWindow = 24 * time.Hour
 
 // addUsageThrottling 各容器的实际用量带上最近一天被限流的情况；没查到时用量照给
 func (r *capacityRepository) addUsageThrottling(ctx context.Context, usage []metrics.ContainerUsage) {
-	throttled, err := queryThrottling(ctx, r.client, "TimeUnix >= now() - INTERVAL ? SECOND", sinceSeconds(usageThrottlingWindow))
+	throttled, err := queryThrottling(ctx, r.client, "TimeUnix >= now() - INTERVAL ? SECOND", sqlpart.SinceSeconds(usageThrottlingWindow))
 	if err != nil {
 		logger.Warn("容量的实际用量没带上被限流的情况", "err", err)
 		return

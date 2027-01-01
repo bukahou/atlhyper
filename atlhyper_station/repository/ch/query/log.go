@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/log"
@@ -29,7 +30,7 @@ func (r *logRepository) QueryLogs(ctx context.Context, opts repository.LogQueryO
 		opts.Limit = 500
 	}
 
-	since := sinceSeconds(opts.Since)
+	since := sqlpart.SinceSeconds(opts.Since)
 
 	// 构建 WHERE 条件
 	where, args, err := r.buildWhere(since, opts)

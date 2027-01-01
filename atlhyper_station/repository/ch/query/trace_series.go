@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 )
@@ -28,14 +29,14 @@ func seriesBounds(since time.Duration, startTime, endTime string, now time.Time)
 			}
 		}
 	}
-	return now.Add(-time.Duration(sinceSeconds(since)) * time.Second), now
+	return now.Add(-time.Duration(sqlpart.SinceSeconds(since)) * time.Second), now
 }
 
 // GetServiceTimeSeries 一个服务按时间桶的统计（ClickHouse 按需聚合）：桶长随范围变粗（apm.DetailSeriesStep），
 // 每个点是那一桶里的请求
 func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error) {
-	skips := newScanSkips("GetServiceTimeSeries")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("GetServiceTimeSeries")
+	defer skips.Report()
 	step := apm.DetailSeriesStep(traceTimeSec(since, startTime, endTime))
 	if stepSeconds > 0 { // 调用方指定格宽（按事件的时间轴取历史时与它的格对齐）
 		step = stepSeconds
@@ -55,8 +56,8 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 		       qs[1] / 1e6 AS p50Ms,
 		       qs[2] / 1e6 AS p95Ms,
 		       qs[3] / 1e6 AS p99Ms,
-		       `+estimatedRowsIf(serverFailureCond())+` AS errorCount,
-		       `+estimatedCount("")+` AS estimated
+		       `+sqlpart.EstimatedRowsIf(serverFailureCond())+` AS errorCount,
+		       `+sqlpart.EstimatedCount("")+` AS estimated
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindServer+`
 		  AND %s
@@ -81,16 +82,16 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 		var estimated float64
 		var qs []float64
 		if err := rows.Scan(&pt.Timestamp, &n, &pt.SuccessRate, &pt.AvgMs, &qs, &pt.P50Ms, &pt.P95Ms, &pt.P99Ms, &failed, &estimated); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
-		pt.RPS = roundRPS(estimated / apm.BucketSeconds(pt.Timestamp, step, from, to))
+		pt.RPS = sqlpart.RoundRPS(estimated / apm.BucketSeconds(pt.Timestamp, step, from, to))
 		pt.ErrorCount, pt.Weight = int64(failed), apm.WeightOf(int64(n), estimated)
-		pt.SuccessRate = roundTo(pt.SuccessRate, 4)
-		pt.AvgMs = roundTo(pt.AvgMs, 2)
-		pt.P50Ms = roundTo(pt.P50Ms, 2)
-		pt.P95Ms = roundTo(pt.P95Ms, 2)
-		pt.P99Ms = roundTo(pt.P99Ms, 2)
+		pt.SuccessRate = sqlpart.RoundTo(pt.SuccessRate, 4)
+		pt.AvgMs = sqlpart.RoundTo(pt.AvgMs, 2)
+		pt.P50Ms = sqlpart.RoundTo(pt.P50Ms, 2)
+		pt.P95Ms = sqlpart.RoundTo(pt.P95Ms, 2)
+		pt.P99Ms = sqlpart.RoundTo(pt.P99Ms, 2)
 		out.Points = append(out.Points, pt)
 	}
 	// 按时间倒序取（截断时留下最新的），给出去时从早到晚
@@ -101,12 +102,12 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 // servicesSeriesQuery 各服务按时间桶的请求数、成功率、P95（一条查询，按服务、命名空间、环境、桶分组）
 func servicesSeriesQuery(step int64, timeConds []string) string {
 	return fmt.Sprintf(`
-		SELECT ServiceName, `+serviceNamespaceExpr("")+` AS ns, `+envExpr("")+` AS env,
+		SELECT ServiceName, `+sqlpart.ServiceNamespaceExpr("")+` AS ns, `+sqlpart.EnvExpr("")+` AS env,
 		       toStartOfInterval(Timestamp, INTERVAL %d SECOND) AS bucket,
 		       count() AS n,
 		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       quantile(0.95)(Duration) / 1e6 AS p95Ms,
-		       `+estimatedCount("")+` AS estimated
+		       `+sqlpart.EstimatedCount("")+` AS estimated
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindServer+`
 		  AND %s
@@ -118,8 +119,8 @@ func servicesSeriesQuery(step int64, timeConds []string) string {
 
 // ListServicesTimeSeries 各服务按时间桶的统计（服务列表的迷你曲线，约 30 个点）；行数到了上限时去掉最后一个（可能不全的）服务并标 Truncated
 func (r *traceRepository) ListServicesTimeSeries(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error) {
-	skips := newScanSkips("ListServicesTimeSeries")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("ListServicesTimeSeries")
+	defer skips.Report()
 	step := apm.ListSeriesStep(traceTimeSec(since, startTime, endTime))
 	from, to := seriesBounds(since, startTime, endTime, time.Now())
 	conds, args := traceTimeCondition("Timestamp", since, startTime, endTime)
@@ -142,13 +143,13 @@ func (r *traceRepository) ListServicesTimeSeries(ctx context.Context, since time
 		var count uint64
 		var estimated float64
 		if err := rows.Scan(&name, &ns, &env, &pt.Timestamp, &count, &pt.SuccessRate, &pt.P95Ms, &estimated); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
-		pt.RPS = roundRPS(estimated / apm.BucketSeconds(pt.Timestamp, step, from, to))
+		pt.RPS = sqlpart.RoundRPS(estimated / apm.BucketSeconds(pt.Timestamp, step, from, to))
 		pt.Weight = apm.WeightOf(int64(count), estimated)
-		pt.SuccessRate = roundTo(pt.SuccessRate, 4)
-		pt.P95Ms = roundTo(pt.P95Ms, 2)
+		pt.SuccessRate = sqlpart.RoundTo(pt.SuccessRate, 4)
+		pt.P95Ms = sqlpart.RoundTo(pt.P95Ms, 2)
 		if k := len(out.Services); k == 0 || out.Services[k-1].Service != name || out.Services[k-1].Namespace != ns || out.Services[k-1].Environment != env {
 			out.Services = append(out.Services, apm.ServiceTimeSeries{Service: name, Namespace: ns, Environment: env, StepSeconds: step, Points: []apm.TimePoint{}})
 		}

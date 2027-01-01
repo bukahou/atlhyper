@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/history"
 	"AtlHyper/model/metrics"
 )
@@ -49,7 +50,7 @@ func (m *machineRows) hour(at int64, node string, facts *machineFacts) history.M
 }
 
 func percentBand(b history.Band) history.Band {
-	return history.Band{Lo: clamp(b.Lo, 0, 100), Avg: clamp(b.Avg, 0, 100), Hi: clamp(b.Hi, 0, 100), N: b.N}
+	return history.Band{Lo: sqlpart.Clamp(b.Lo, 0, 100), Avg: sqlpart.Clamp(b.Avg, 0, 100), Hi: sqlpart.Clamp(b.Hi, 0, 100), N: b.N}
 }
 
 // hottestCPUBand CPU 类传感器里最热的一个：平均、最高各取各传感器里最高的（同 cpuTempSeries），最低取平均最高的那一个的

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/metrics"
 	"AtlHyper/model/middleware"
@@ -64,7 +65,7 @@ func (r *middlewareHistoryRepository) MiddlewareHistory(ctx context.Context, nam
 	for range 4 {
 		args = append(args, namespace, pods, from, to)
 	}
-	rows, err := r.client.Query(ctx, middlewareHistoryQuery(historyIntervalSec(to.Sub(from))), args...)
+	rows, err := r.client.Query(ctx, middlewareHistoryQuery(sqlpart.HistoryIntervalSec(to.Sub(from))), args...)
 	if err != nil {
 		return nil, fmt.Errorf("查中间件的曲线: %w", err)
 	}
@@ -147,7 +148,7 @@ func middlewareCurves(list []middlewareBucket) []middleware.Curve {
 		if curves[id] == nil {
 			curves[id] = &middleware.Curve{Pod: pod, Key: key}
 		}
-		curves[id].Points = append(curves[id].Points, metrics.Point{Timestamp: time.Unix(at, 0).UTC(), Value: roundTo(v, 2)})
+		curves[id].Points = append(curves[id].Points, metrics.Point{Timestamp: time.Unix(at, 0).UTC(), Value: sqlpart.RoundTo(v, 2)})
 	}
 	storage := map[int64]float64{}
 	for _, at := range seen {

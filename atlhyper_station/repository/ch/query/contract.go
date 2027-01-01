@@ -25,6 +25,7 @@ import (
 
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/apm"
@@ -146,8 +147,8 @@ func VerifyEnumContracts(ctx context.Context, client sdk.ClickHouseClient) {
 
 // distinctValues 取某表某列的去重取值（上限 20 个，防止异常数据撑爆）。
 func distinctValues(ctx context.Context, client sdk.ClickHouseClient, c enumContract) ([]string, error) {
-	skips := newScanSkips("distinctValues")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("distinctValues")
+	defer skips.Report()
 	// table / column / filter 均来自本文件内的白名单常量，非外部输入，无注入风险。
 	q := fmt.Sprintf("SELECT DISTINCT %s FROM %s", c.column, c.table)
 	if c.filter != "" {
@@ -164,7 +165,7 @@ func distinctValues(ctx context.Context, client sdk.ClickHouseClient, c enumCont
 	for rows.Next() {
 		var v string
 		if err := rows.Scan(&v); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		if v != "" {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/model/probe"
 )
@@ -41,8 +42,8 @@ func buildProbeLastFailureQuery(where string) string {
 
 // LastFailure 见 ProbeQueryRepository
 func (r *probeRepository) LastFailure(ctx context.Context, clusterID, host string, rng repository.ProbeRange, expect string) ([]probe.Attempt, error) {
-	skips := newScanSkips("probeLastFailure")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("probeLastFailure")
+	defer skips.Report()
 	where, args := probeLastFailureWhere(clusterID, host, rng, expect)
 	rows, err := r.client.Query(ctx, buildProbeLastFailureQuery(where), args...)
 	if err != nil {
@@ -55,7 +56,7 @@ func (r *probeRepository) LastFailure(ctx context.Context, clusterID, host strin
 		var at time.Time
 		var headersKnown bool
 		if err := rows.Scan(&at, &path, &code, &errType, &server, &contentType, &headersKnown); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		status, _ := strconv.Atoi(code) // 没收到回应时为空串 → 0
@@ -80,8 +81,8 @@ func buildProbeFirstOpenedQuery(where string, classes int) string {
 
 // FirstOpened 见 ProbeQueryRepository
 func (r *probeRepository) FirstOpened(ctx context.Context, clusterID string, rng repository.ProbeRange) ([]probe.FirstOpened, error) {
-	skips := newScanSkips("probeFirstOpened")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("probeFirstOpened")
+	defer skips.Report()
 	where, args := probeRangeWhere(metricnames.ProbeMetricStatus, clusterID, rng)
 	classes := probe.SucceededClasses(probe.Expect2xx3xx)
 	for _, c := range classes {
@@ -97,7 +98,7 @@ func (r *probeRepository) FirstOpened(ctx context.Context, clusterID string, rng
 		var host string
 		var at time.Time
 		if err := rows.Scan(&host, &at); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		out = append(out, probe.FirstOpened{Host: host, At: at.UTC().Format(time.RFC3339)})
@@ -157,15 +158,15 @@ func buildProbeResponsesQuery(where string) string {
 
 // CountResponses 见 ProbeCounter
 func (r *probeRepository) CountResponses(ctx context.Context, since time.Duration, previous bool) (map[string]repository.ProbeResponses, error) {
-	skips := newScanSkips("probeResponses")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("probeResponses")
+	defer skips.Report()
 	window := since
 	if previous {
 		window = 2 * since
 	}
 	where, args := probeWhere(metricnames.ProbeMetricStatus, "", window)
 	if previous {
-		where += fmt.Sprintf(" AND TimeUnix < now() - INTERVAL %d SECOND", sinceSeconds(since))
+		where += fmt.Sprintf(" AND TimeUnix < now() - INTERVAL %d SECOND", sqlpart.SinceSeconds(since))
 	}
 	rows, err := r.client.Query(ctx, buildProbeResponsesQuery(where), args...)
 	if err != nil {
@@ -177,7 +178,7 @@ func (r *probeRepository) CountResponses(ctx context.Context, since time.Duratio
 		var host string
 		var c repository.ProbeResponses
 		if err := rows.Scan(&host, &c.Class2, &c.Class3, &c.Class4, &c.Class5); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		out[host] = c
@@ -190,7 +191,7 @@ func probeSlotExpr(bucket time.Duration) string {
 	if bucket <= 0 {
 		return "toDateTime(0)"
 	}
-	return fmt.Sprintf("toStartOfInterval(TimeUnix, INTERVAL %d SECOND)", sinceSeconds(bucket))
+	return fmt.Sprintf("toStartOfInterval(TimeUnix, INTERVAL %d SECOND)", sqlpart.SinceSeconds(bucket))
 }
 
 // ResponsesBySlot 见 ProbeCounter
@@ -200,8 +201,8 @@ func (r *probeRepository) ResponsesBySlot(ctx context.Context, since, bucket tim
 
 // ResponsesInRange 见 ProbeSlotCounter
 func (r *probeRepository) ResponsesInRange(ctx context.Context, rng repository.ProbeRange, bucket time.Duration) (map[repository.ProbeSlot]repository.ProbeResponses, error) {
-	skips := newScanSkips("probeResponsesBySlot")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("probeResponsesBySlot")
+	defer skips.Report()
 	where, args := probeRangeWhere(metricnames.ProbeMetricStatus, "", rng)
 	q := fmt.Sprintf(`
 		SELECT Attributes['%[1]s'] AS host, %[6]s AS slot,
@@ -222,7 +223,7 @@ func (r *probeRepository) ResponsesInRange(ctx context.Context, rng repository.P
 		var slot repository.ProbeSlot
 		var c repository.ProbeResponses
 		if err := rows.Scan(&slot.Host, &slot.At, &c.Class2, &c.Class3, &c.Class4, &c.Class5); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		if bucket <= 0 {

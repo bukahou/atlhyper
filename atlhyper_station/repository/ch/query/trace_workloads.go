@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/apm"
 )
@@ -29,8 +30,8 @@ func serviceWorkloadsQuery(timeWhere string) string {
 		FROM otel_traces
 		WHERE SpanKind = %s AND %s AND %s != ''
 		GROUP BY ServiceName, ns, env
-		LIMIT %d`, serviceNamespaceExpr(""), envExpr(""), k8sNamespaceExpr(""), resourceAttrExpr("", apm.ResAttrK8sDeployment), apm.SQLSpanKindServer, timeWhere,
-		resourceAttrExpr("", apm.ResAttrK8sDeployment), maxServiceWorkloads)
+		LIMIT %d`, sqlpart.ServiceNamespaceExpr(""), sqlpart.EnvExpr(""), sqlpart.K8sNamespaceExpr(""), sqlpart.ResourceAttrExpr("", apm.ResAttrK8sDeployment), apm.SQLSpanKindServer, timeWhere,
+		sqlpart.ResourceAttrExpr("", apm.ResAttrK8sDeployment), maxServiceWorkloads)
 }
 
 // ListServiceWorkloads 见 repository.ServiceWorkloadRepository

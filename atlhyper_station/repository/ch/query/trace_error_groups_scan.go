@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -16,15 +17,15 @@ func (r *traceRepository) scanErrorGroups(ctx context.Context, e errorSQL, limit
 		return nil, false, fmt.Errorf("error groups: %w", err)
 	}
 	defer rows.Close()
-	skips := newScanSkips("errorGroups")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("errorGroups")
+	defer skips.Report()
 	groups := []apm.ErrorGroupStat{}
 	for rows.Next() {
 		var g apm.ErrorGroupStat
 		var n, traces, fromLogs uint64
 		var status int32
 		if err := rows.Scan(&g.Service, &g.Namespace, &g.Environment, &g.ErrorType, &g.Operation, &g.Peer, &g.Class, &n, &traces, &g.FirstAt, &g.LastAt, &status, &g.Method, &fromLogs); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		g.Count, g.Traces, g.Samples, g.StatusCode, g.TypeFromLogs = int64(n), int64(traces), []apm.ErrorSample{}, int(status), int64(fromLogs)
@@ -45,14 +46,14 @@ func (r *traceRepository) scanErrorSeries(ctx context.Context, query string, arg
 		return fmt.Errorf("error group series: %w", err)
 	}
 	defer rows.Close()
-	skips := newScanSkips("errorGroupSeries")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("errorGroupSeries")
+	defer skips.Report()
 	for rows.Next() {
 		var k apm.ErrorGroupKey
 		var bucket time.Time
 		var n uint64
 		if err := rows.Scan(&k.Service, &k.Namespace, &k.Environment, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &bucket, &n); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		i, ok := index[k]
@@ -73,8 +74,8 @@ func (r *traceRepository) scanErrorSamples(ctx context.Context, query string, ar
 		return fmt.Errorf("error group samples: %w", err)
 	}
 	defer rows.Close()
-	skips := newScanSkips("errorGroupSamples")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("errorGroupSamples")
+	defer skips.Report()
 	for rows.Next() {
 		var k apm.ErrorGroupKey
 		var s apm.ErrorSample
@@ -82,11 +83,11 @@ func (r *traceRepository) scanErrorSamples(ctx context.Context, query string, ar
 		var status, codeLine, spanCodeLine int32
 		if err := rows.Scan(&k.Service, &k.Namespace, &k.Environment, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace, &status,
 			&s.Source, &s.CodeFile, &codeLine, &s.CodeFunction, &s.SpanCodeFile, &spanCodeLine, &s.SpanCodeFunction, &s.Route, &s.Version); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		if i, ok := index[k]; ok {
-			s.DurationMs, s.StatusCode, s.CodeLine, s.SpanCodeLine = roundTo(parseDurationNanos(duration), 2), int(status), int(codeLine), int(spanCodeLine)
+			s.DurationMs, s.StatusCode, s.CodeLine, s.SpanCodeLine = sqlpart.RoundTo(parseDurationNanos(duration), 2), int(status), int(codeLine), int(spanCodeLine)
 			groups[i].Samples = append(groups[i].Samples, s)
 		}
 	}
@@ -99,14 +100,14 @@ func (r *traceRepository) scanErrorBaseline(ctx context.Context, query string, a
 		return nil, fmt.Errorf("error group baseline: %w", err)
 	}
 	defer rows.Close()
-	skips := newScanSkips("errorGroupBaseline")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("errorGroupBaseline")
+	defer skips.Report()
 	out := []apm.ErrorGroupBaseline{}
 	for rows.Next() {
 		var b apm.ErrorGroupBaseline
 		var n uint64
 		if err := rows.Scan(&b.Service, &b.Namespace, &b.Environment, &b.ErrorType, &b.Operation, &b.Peer, &b.Class, &n); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		if _, ok := index[b.ErrorGroupKey]; ok {
@@ -124,14 +125,14 @@ func (r *traceRepository) scanServiceRequests(ctx context.Context, from, to time
 		return nil, nil, fmt.Errorf("service requests: %w", err)
 	}
 	defer rows.Close()
-	skips := newScanSkips("errorServiceRequests")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("errorServiceRequests")
+	defer skips.Report()
 	byName, byService := map[string]int64{}, []apm.ServiceRequestCount{}
 	for rows.Next() {
 		var c apm.ServiceRequestCount
 		var n uint64
 		if err := rows.Scan(&c.Service, &c.Namespace, &c.Environment, &n); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		c.Count = int64(n)
@@ -147,14 +148,14 @@ func (r *traceRepository) scanErrorDimensions(ctx context.Context, query string,
 		return nil, fmt.Errorf("error group dimensions: %w", err)
 	}
 	defer rows.Close()
-	skips := newScanSkips("errorGroupDimensions")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("errorGroupDimensions")
+	defer skips.Report()
 	out := []apm.ErrorDimension{}
 	for rows.Next() {
 		var d apm.ErrorDimension
 		var n uint64
 		if err := rows.Scan(&d.Field, &d.Value, &n); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		d.Count = int64(n)

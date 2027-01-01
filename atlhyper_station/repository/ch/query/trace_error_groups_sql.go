@@ -7,17 +7,18 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
 // errorKeyConds 按命名空间、环境、操作筛；Group 时再按类型（typeExpr）与对端精确到一种（对端可以是空串）
 func errorKeyConds(q repository.ErrorGroupsQuery, typeExpr string, conds []string, args []any) ([]string, []any) {
 	if q.Namespace != "" {
-		conds = append(conds, serviceNamespaceExpr("")+" = ?")
+		conds = append(conds, sqlpart.ServiceNamespaceExpr("")+" = ?")
 		args = append(args, q.Namespace)
 	}
 	if q.Env != nil {
-		conds = append(conds, envExpr("")+" = ?")
+		conds = append(conds, sqlpart.EnvExpr("")+" = ?")
 		args = append(args, *q.Env)
 	}
 	if q.Operation != "" {
@@ -38,12 +39,12 @@ func errorGroupsSQL(e errorSQL) string {
 		       count() AS n, uniqExact(TraceId) AS traces,
 		       min(Timestamp) AS first_at, max(Timestamp) AS last_at,
 		       toInt32OrZero(topKIf(1)(` + httpStatusExpr() + `, ` + httpStatusExpr() + ` != '')[1]) AS status,
-		       anyIf(` + spanAttrExpr(apm.AttrHTTPMethod) + `, ` + spanAttrExpr(apm.AttrHTTPMethod) + ` != '') AS method,
+		       anyIf(` + sqlpart.SpanAttrExpr(apm.AttrHTTPMethod) + `, ` + sqlpart.SpanAttrExpr(apm.AttrHTTPMethod) + ` != '') AS method,
 		       ` + typeFromLogsExpr + ` AS from_logs
 		FROM ` + e.from + `
 		WHERE ` + e.where + `
 		GROUP BY ` + errorGroupByCol + `
-		ORDER BY ` + outsideLast("ns") + `, n DESC
+		ORDER BY ` + sqlpart.OutsideLast("ns") + `, n DESC
 		LIMIT ?
 	`
 }
@@ -74,10 +75,10 @@ func errorSamplesSQL(e errorSQL, perGroup int) string {
 		ORDER BY (stack != '') DESC, Timestamp DESC
 		LIMIT %d BY %s
 		LIMIT %d
-	`, errorKeyCols(e.typeExpr), resourceAttrExpr("", apm.ResAttrK8sPod), errorMsgExpr, errorStackExpr, httpStatusExpr(),
+	`, errorKeyCols(e.typeExpr), sqlpart.ResourceAttrExpr("", apm.ResAttrK8sPod), errorMsgExpr, errorStackExpr, httpStatusExpr(),
 		errorSourceExpr, logFileCol, logLineCol, logFuncCol,
-		spanAttrExpr(apm.AttrCodeFilePath), spanAttrExpr(apm.AttrCodeLineNumber), codeFunctionExpr("SpanAttributes"), spanAttrExpr(apm.AttrHTTPRoute),
-		resourceAttrExpr("", apm.ResAttrServiceVersion),
+		sqlpart.SpanAttrExpr(apm.AttrCodeFilePath), sqlpart.SpanAttrExpr(apm.AttrCodeLineNumber), codeFunctionExpr("SpanAttributes"), sqlpart.SpanAttrExpr(apm.AttrHTTPRoute),
+		sqlpart.ResourceAttrExpr("", apm.ResAttrServiceVersion),
 		e.from, e.where, perGroup, errorGroupByCol, errorSampleRowLimit)
 }
 
@@ -108,7 +109,7 @@ func errorRequestsSQL() string {
 		WHERE SpanKind = %s AND Timestamp >= ? AND Timestamp < ?
 		GROUP BY ServiceName, ns, env
 		LIMIT %d
-	`, serviceNamespaceExpr(""), envExpr(""), apm.SQLSpanKindServer, errorRequestsRowLimit)
+	`, sqlpart.ServiceNamespaceExpr(""), sqlpart.EnvExpr(""), apm.SQLSpanKindServer, errorRequestsRowLimit)
 }
 
 // errorDimensionsSQL 出错的 span 在 Pod / 版本 / 节点上的分布（只在查单个分组时用；按错误类型筛，所以也要同一段日志里的异常）
@@ -126,7 +127,7 @@ func errorDimensionsSQL(e errorSQL) string {
 		ORDER BY n DESC
 		LIMIT %d BY f
 		LIMIT %d
-	`, apm.ErrorDimPod, resourceAttrExpr("", apm.ResAttrK8sPod), apm.ErrorDimVersion, resourceAttrExpr("", apm.ResAttrServiceVersion),
-		apm.ErrorDimNode, resourceAttrExpr("", apm.ResAttrK8sNode),
+	`, apm.ErrorDimPod, sqlpart.ResourceAttrExpr("", apm.ResAttrK8sPod), apm.ErrorDimVersion, sqlpart.ResourceAttrExpr("", apm.ResAttrServiceVersion),
+		apm.ErrorDimNode, sqlpart.ResourceAttrExpr("", apm.ResAttrK8sNode),
 		e.from, e.where, errorDimensionsPerField, errorDimensionsRowLimit)
 }

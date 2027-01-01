@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/apm"
 )
@@ -79,8 +80,8 @@ func (r *conformanceRepository) CheckConformance(ctx context.Context, from, to t
 }
 
 func (r *conformanceRepository) traceRows(ctx context.Context, from, to time.Time, service string) ([]conformanceKindRow, error) {
-	skips := newScanSkips("conformanceTraces")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("conformanceTraces")
+	defer skips.Report()
 	args := []any{from, to}
 	if service != "" {
 		args = append(args, service)
@@ -95,7 +96,7 @@ func (r *conformanceRepository) traceRows(ctx context.Context, from, to time.Tim
 		var row conformanceKindRow
 		if err := rows.Scan(&row.key.name, &row.key.namespace, &row.key.env, &row.kind, &row.spans, &row.errs, &row.exc,
 			&row.ver, &row.verImg, &row.resKeys, &row.spanKeys, &row.vcsRepos, &row.vcsRevs, &row.versions, &row.containers); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		out = append(out, row)
@@ -104,8 +105,8 @@ func (r *conformanceRepository) traceRows(ctx context.Context, from, to time.Tim
 }
 
 func (r *conformanceRepository) attachLogs(ctx context.Context, from, to time.Time, names []string, byKey map[conformanceKey]*apm.ServiceConformance) error {
-	skips := newScanSkips("conformanceLogs")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("conformanceLogs")
+	defer skips.Report()
 	rows, err := r.client.Query(ctx, conformanceLogQuery(len(names)), conformanceArgs(from, to, names, 1)...)
 	if err != nil {
 		return fmt.Errorf("体检查日志: %w", err)
@@ -115,7 +116,7 @@ func (r *conformanceRepository) attachLogs(ctx context.Context, from, to time.Ti
 		var k conformanceKey
 		var logs, withTrace, withException uint64
 		if err := rows.Scan(&k.name, &k.namespace, &k.env, &logs, &withTrace, &withException); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		if s := byKey[k]; s != nil {
@@ -126,8 +127,8 @@ func (r *conformanceRepository) attachLogs(ctx context.Context, from, to time.Ti
 }
 
 func (r *conformanceRepository) attachMetrics(ctx context.Context, from, to time.Time, names []string, byKey map[conformanceKey]*apm.ServiceConformance) error {
-	skips := newScanSkips("conformanceMetrics")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("conformanceMetrics")
+	defer skips.Report()
 	rows, err := r.client.Query(ctx, conformanceMetricQuery(len(names)), conformanceArgs(from, to, names, len(conformanceMetricTables))...)
 	if err != nil {
 		return fmt.Errorf("体检查指标: %w", err)
@@ -137,7 +138,7 @@ func (r *conformanceRepository) attachMetrics(ctx context.Context, from, to time
 		var k conformanceKey
 		var m apm.ConformanceMetric
 		if err := rows.Scan(&k.name, &k.namespace, &k.env, &m.Name, &m.Type); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		if s := byKey[k]; s != nil {

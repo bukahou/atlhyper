@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 )
@@ -79,7 +80,7 @@ func (r *traceRepository) OperationRequests(ctx context.Context, p command.Query
 		if err := rows.Scan(&one.TraceID, &one.Timestamp, &one.DurationMs, &failed, &one.Status); err != nil {
 			return nil, fmt.Errorf("operation requests: %w", err)
 		}
-		one.Failed, one.DurationMs = failed > 0, roundTo(one.DurationMs, 2)
+		one.Failed, one.DurationMs = failed > 0, sqlpart.RoundTo(one.DurationMs, 2)
 		out = append(out, one)
 	}
 	return out, rows.Err()

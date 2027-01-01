@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/model/command"
@@ -112,7 +113,7 @@ func volumeDailyQuery() string {
 // CapacityDaily 见 repository.CapacityQueryRepository
 func (r *capacityRepository) CapacityDaily(ctx context.Context, since time.Duration) (*metrics.CapacityDaily, error) {
 	out := &metrics.CapacityDaily{Nodes: []metrics.NodeMemoryDay{}, Volumes: []metrics.VolumeDay{}, Disks: []metrics.NodeDiskDay{}}
-	sec := sinceSeconds(since)
+	sec := sqlpart.SinceSeconds(since)
 
 	ipMap, err := r.ips(ctx)
 	if err != nil {
@@ -261,7 +262,7 @@ func volumeSeriesQuery(withPVC bool) string {
 
 // VolumeSeries 见 repository.CapacityQueryRepository：最多 command.MaxVolumeSeriesPVCs 个 PVC（按名字排在前的）
 func (r *capacityRepository) VolumeSeries(ctx context.Context, namespace, pvc string, since, step time.Duration) ([]metrics.VolumeSeries, error) {
-	args := []any{int64(step / time.Second), sinceSeconds(since), namespace}
+	args := []any{int64(step / time.Second), sqlpart.SinceSeconds(since), namespace}
 	if pvc != "" {
 		args = append(args, pvc)
 	}

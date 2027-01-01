@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/model/probe"
@@ -41,10 +42,10 @@ func NewProbeQueryRepository(client sdk.ClickHouseClient) repository.ProbeQueryR
 
 // probeWhere 探测指标的公共条件：走主键（ServiceName, MetricName）、限定时间；clusterID 为空时不分集群
 func probeWhere(metric, clusterID string, since time.Duration) (string, []any) {
-	where := fmt.Sprintf("ServiceName = ? AND MetricName = ? AND TimeUnix >= now() - INTERVAL %d SECOND", sinceSeconds(since))
+	where := fmt.Sprintf("ServiceName = ? AND MetricName = ? AND TimeUnix >= now() - INTERVAL %d SECOND", sqlpart.SinceSeconds(since))
 	args := []any{metricnames.ProbeServiceName, metric}
 	if clusterID != "" {
-		where += " AND " + resourceAttrExpr("", metricnames.ProbeResourceCluster) + " = ?"
+		where += " AND " + sqlpart.ResourceAttrExpr("", metricnames.ProbeResourceCluster) + " = ?"
 		args = append(args, clusterID)
 	}
 	return where, args
@@ -58,7 +59,7 @@ func probeRangeWhere(metric, clusterID string, rng repository.ProbeRange) (strin
 	where := "ServiceName = ? AND MetricName = ? AND TimeUnix >= ? AND TimeUnix < ?"
 	args := []any{metricnames.ProbeServiceName, metric, rng.From.UTC(), rng.To.UTC()}
 	if clusterID != "" {
-		where += " AND " + resourceAttrExpr("", metricnames.ProbeResourceCluster) + " = ?"
+		where += " AND " + sqlpart.ResourceAttrExpr("", metricnames.ProbeResourceCluster) + " = ?"
 		args = append(args, clusterID)
 	}
 	return where, args
@@ -104,8 +105,8 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 	if attempts <= 0 {
 		attempts = 1
 	}
-	skips := newScanSkips("probeLatest")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("probeLatest")
+	defer skips.Report()
 
 	byHost := map[string]*probe.HostLatest{}
 	latestAt := map[string]time.Time{}
@@ -119,7 +120,7 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 		var at time.Time
 		var headersKnown bool
 		if err := rows.Scan(&host, &at, &path, &code, &errType, &server, &contentType, &headersKnown, &scheme); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		h := byHost[host]
@@ -148,7 +149,7 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 		var at time.Time
 		var v float64
 		if err := rows.Scan(&host, &phase, &at, &v); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		h := byHost[host]
@@ -171,7 +172,7 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 		var host string
 		var notAfter, minNotAfter float64
 		if err := rows.Scan(&host, &notAfter, &minNotAfter); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		h := byHost[host]

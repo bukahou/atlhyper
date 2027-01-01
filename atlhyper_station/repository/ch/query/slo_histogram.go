@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/slo"
 )
@@ -115,25 +116,25 @@ func histAvgMs(hist *svcHistogram) float64 {
 	if hist == nil || hist.count == 0 {
 		return 0
 	}
-	return roundTo(hist.sum/float64(hist.count), 2)
+	return sqlpart.RoundTo(hist.sum/float64(hist.count), 2)
 }
 
 // histToLatency 从合起来的分布取分位数和桶列表。桶的边界已经是毫秒，直接取用，⛔ 不再 ×1000
 func histToLatency(hist *svcHistogram) (p95, p99 float64, buckets []slo.LatencyBucket) {
 	bounds, counts := hist.buckets.Merged()
-	p95 = roundTo(slo.HistogramPercentile(bounds, counts, 0.95), 2)
-	p99 = roundTo(slo.HistogramPercentile(bounds, counts, 0.99), 2)
+	p95 = sqlpart.RoundTo(slo.HistogramPercentile(bounds, counts, 0.95), 2)
+	p99 = sqlpart.RoundTo(slo.HistogramPercentile(bounds, counts, 0.99), 2)
 
 	for i, b := range bounds {
 		var cnt int64
 		if i < len(counts) {
 			cnt = int64(counts[i])
 		}
-		buckets = append(buckets, slo.LatencyBucket{LE: roundTo(b, 2), Count: cnt})
+		buckets = append(buckets, slo.LatencyBucket{LE: sqlpart.RoundTo(b, 2), Count: cnt})
 	}
 	if len(counts) > len(bounds) && len(bounds) > 0 {
 		buckets = append(buckets, slo.LatencyBucket{
-			LE:    roundTo(bounds[len(bounds)-1], 2), // 超出最后一个边界：没有上界
+			LE:    sqlpart.RoundTo(bounds[len(bounds)-1], 2), // 超出最后一个边界：没有上界
 			Inf:   true,
 			Count: int64(counts[len(bounds)]),
 		})

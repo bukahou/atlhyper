@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/apm"
 )
@@ -61,17 +62,17 @@ func metricNames(sources []apm.RuntimeSource) []any {
 
 // runtimeWhere 服务、指标名、时间、（可选）命名空间
 func runtimeWhere(service string, scope apm.ServiceScope, names []any, since time.Duration, start, end string) (string, []any) {
-	conds := []string{"ServiceName = ?", "MetricName IN (" + placeholders(len(names)) + ")"}
+	conds := []string{"ServiceName = ?", "MetricName IN (" + sqlpart.Placeholders(len(names)) + ")"}
 	args := append([]any{service}, names...)
 	timeConds, timeArgs := traceTimeCondition("TimeUnix", since, start, end)
 	conds = append(conds, timeConds...)
 	args = append(args, timeArgs...)
 	if scope.Namespace != "" {
-		conds = append(conds, serviceNamespaceExpr("")+" = ?")
+		conds = append(conds, sqlpart.ServiceNamespaceExpr("")+" = ?")
 		args = append(args, scope.Namespace)
 	}
 	if scope.Env != nil {
-		conds = append(conds, envExpr("")+" = ?")
+		conds = append(conds, sqlpart.EnvExpr("")+" = ?")
 		args = append(args, *scope.Env)
 	}
 	return strings.Join(conds, " AND "), args
@@ -88,12 +89,12 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 	// 每格每个 Pod 每条序列取这一格里最后一次上报的值与时刻；按时间倒序取，到了上限截掉的是最早的
 	q := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS b, MetricName,
-		       `+instanceExpr()+` AS pod, any(Attributes) AS attrs, argMax(Value, TimeUnix) AS v, max(TimeUnix) AS t
+		       `+sqlpart.InstanceExpr()+` AS pod, any(Attributes) AS attrs, argMax(Value, TimeUnix) AS v, max(TimeUnix) AS t
 		FROM otel_metrics_sum
 		WHERE %s
 		GROUP BY b, MetricName, pod, %s
 		ORDER BY b DESC
-		LIMIT %d`, step, where, runtimeSeriesKey, maxRuntimeRows+1)
+		LIMIT %d`, step, where, sqlpart.RuntimeSeriesKey, maxRuntimeRows+1)
 	rows, err := r.client.Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("查运行时指标: %w", err)
@@ -120,8 +121,8 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 		       sumForEach(BucketCounts) AS total, argMax(ExplicitBounds, TimeUnix) AS bounds
 		FROM otel_metrics_histogram
 		WHERE %s
-		GROUP BY MetricName, `+instanceExpr()+`, %s
-		LIMIT %d`, hWhere, runtimeSeriesKey, maxRuntimeHistRows)
+		GROUP BY MetricName, `+sqlpart.InstanceExpr()+`, %s
+		LIMIT %d`, hWhere, sqlpart.RuntimeSeriesKey, maxRuntimeHistRows)
 	hrows, err := r.client.Query(ctx, hq, hArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("查运行时直方图: %w", err)

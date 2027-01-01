@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/log"
 )
@@ -51,10 +52,10 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 	if opts.ContainerOnly {
 		conditions = append(conditions, "ServiceName = ''")
 	}
-	scopeCond, scopeArgs := scopeConds(apm.ServiceScope{Namespace: opts.Namespace, Env: opts.Env, EnvGroup: opts.EnvGroup})
+	scopeCond, scopeArgs := sqlpart.ScopeConds(apm.ServiceScope{Namespace: opts.Namespace, Env: opts.Env, EnvGroup: opts.EnvGroup})
 	conditions, args = append(conditions, scopeCond...), append(args, scopeArgs...)
 	if len(opts.ExcludeNamespaces) > 0 {
-		conditions = append(conditions, serviceNamespaceExpr("")+" NOT IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(opts.ExcludeNamespaces)), ", ")+")")
+		conditions = append(conditions, sqlpart.ServiceNamespaceExpr("")+" NOT IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(opts.ExcludeNamespaces)), ", ")+")")
 		for _, ns := range opts.ExcludeNamespaces {
 			args = append(args, ns)
 		}

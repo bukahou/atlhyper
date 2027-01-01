@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 )
 
 // 应用只送一部分链路时：每秒次数、给人看的个数都按比例乘回去；错误率照旧用收到的算
@@ -21,7 +23,7 @@ func TestQueries_ScaleCountsBySamplingRatio(t *testing.T) {
 		"数据库操作":  {dbStatsQuery(conds[0]), ""},
 		"请求从哪来":  {breakdownValuesQuery(conds[0]), ""},
 	} {
-		if !strings.Contains(c.query, estimatedCount(c.alias)) {
+		if !strings.Contains(c.query, sqlpart.EstimatedCount(c.alias)) {
 			t.Errorf("%s：没有按采样的比例乘回去：\n%s", name, c.query)
 		}
 		if byCount.MatchString(c.query) {

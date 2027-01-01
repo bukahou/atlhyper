@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/command"
 	"AtlHyper/model/history"
@@ -104,21 +105,21 @@ var machineMinutes = []string{
 			SELECT ts, host, kind, '' AS name, sum(rate) AS v
 			FROM (
 				SELECT ` + machineMinute + `, ` + machineHost + `, if(MetricName = 'node_network_receive_bytes_total', '` + machineRx + `', '` + machineTx + `') AS kind,
-				       ` + CounterRateExpr + ` AS rate
+				       ` + sqlpart.CounterRateExpr + ` AS rate
 				FROM otel_metrics_sum
 				WHERE MetricName IN ('node_network_receive_bytes_total', 'node_network_transmit_bytes_total') AND Attributes['device'] != 'lo' AND ` + machineRange + `
 				GROUP BY ts, host, kind, Attributes['device']
-				HAVING ` + TwoSamples + `
+				HAVING ` + sqlpart.TwoSamples + `
 			)
 			GROUP BY ts, host, kind`,
 	// 每块盘的读写（同 diskIOHistoryQuery，各块都要）
 	`
 			SELECT ` + machineMinute + `, ` + machineHost + `, if(MetricName = 'node_disk_read_bytes_total', '` + machineRead + `', '` + machineWrite + `') AS kind,
-			       Attributes['device'] AS name, ` + CounterRateExpr + ` AS v
+			       Attributes['device'] AS name, ` + sqlpart.CounterRateExpr + ` AS v
 			FROM otel_metrics_sum
 			WHERE MetricName IN ('node_disk_read_bytes_total', 'node_disk_written_bytes_total') AND ` + machineRange + `
 			GROUP BY ts, host, kind, name
-			HAVING ` + TwoSamples,
+			HAVING ` + sqlpart.TwoSamples,
 	// 每个挂载点用了多少（同 diskFullestHistoryQuery 的分区）
 	`
 			SELECT ` + machineMinute + `, ` + machineHost + `, '` + machineMount + `' AS kind, Attributes['mountpoint'] AS name,

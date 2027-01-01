@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/metricnames"
 )
 
@@ -55,7 +56,7 @@ func usualDropsQuery() string {
 		)
 		GROUP BY node, reason, bucket
 		HAVING total > 0
-		LIMIT %d`, metricnames.PacketDropNode, int64(dropWindow/time.Second), gaugeCounterDelta, metricnames.MetricPacketDrops, usualRange(), dropSeriesKey, maxUsualDropRows)
+		LIMIT %d`, metricnames.PacketDropNode, int64(dropWindow/time.Second), sqlpart.GaugeCounterDelta, metricnames.MetricPacketDrops, usualRange(), dropSeriesKey, maxUsualDropRows)
 }
 
 func (r *packetDropRepository) queryUsual(ctx context.Context) (usualBook, error) {

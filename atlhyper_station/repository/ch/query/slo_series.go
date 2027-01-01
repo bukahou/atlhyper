@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/slo"
 )
 
@@ -14,8 +15,8 @@ const ingressSeriesTimeFilter = "AND TimeUnix >= ? AND TimeUnix < ?"
 // IngressSeries 各入口（按后端服务）在 [from, to) 里按格的请求数、5xx / 4xx 个数与错误率（百分数）。
 // 与快照里入口的错误率同一个算法（请求计数按实例做重置安全的增量），不扣探测；不算延迟
 func (r *sloRepository) IngressSeries(ctx context.Context, from, to time.Time, step time.Duration) ([]slo.SLOHistoryPoint, error) {
-	skips := newScanSkips("IngressSeries")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("IngressSeries")
+	defer skips.Report()
 	bucketSec := int64(step / time.Second)
 	if bucketSec <= 0 {
 		return nil, fmt.Errorf("ingress series: 格宽须为正")
@@ -37,7 +38,7 @@ func (r *sloRepository) IngressSeries(ctx context.Context, from, to time.Time, s
 		var ns, svc, class string
 		var delta float64
 		if err := rows.Scan(&ts, &ns, &svc, &class, &delta); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		svcKey, err := keys.of(ns, svc)
@@ -88,11 +89,11 @@ func (c *historyCounts) add(class string, n int64) {
 func (c historyCounts) point(ts time.Time, svc string, bucketSec int64) slo.SLOHistoryPoint {
 	p := slo.SLOHistoryPoint{Timestamp: ts, ServiceKey: svc, TotalRequests: c.total, TotalErrors: c.errors, ClientErrors: c.client}
 	if bucketSec > 0 {
-		p.RPS = roundRPS(float64(c.total) / float64(bucketSec))
+		p.RPS = sqlpart.RoundRPS(float64(c.total) / float64(bucketSec))
 	}
 	if c.total > 0 {
-		p.Availability = roundTo(float64(c.total-c.errors)/float64(c.total)*100, 2)
-		p.ErrorRate = roundTo(float64(c.errors)/float64(c.total)*100, 2)
+		p.Availability = sqlpart.RoundTo(float64(c.total-c.errors)/float64(c.total)*100, 2)
+		p.ErrorRate = sqlpart.RoundTo(float64(c.errors)/float64(c.total)*100, 2)
 	}
 	return p
 }

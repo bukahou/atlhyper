@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/log"
 )
 
@@ -29,7 +30,7 @@ func TestBuildWhere_Namespace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(where, serviceNamespaceExpr("")+" = ?") || len(args) != 1 || args[0] != "shop" {
+	if !strings.Contains(where, sqlpart.ServiceNamespaceExpr("")+" = ?") || len(args) != 1 || args[0] != "shop" {
 		t.Errorf("where=%s args=%v", where, args)
 	}
 }
@@ -41,7 +42,7 @@ func TestBuildWhere_ExcludeNamespaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(where, serviceNamespaceExpr("")+" NOT IN (?, ?)") || !slices.Equal(args[len(args)-2:], []any{"example-testing", "example-tools"}) {
+	if !strings.Contains(where, sqlpart.ServiceNamespaceExpr("")+" NOT IN (?, ?)") || !slices.Equal(args[len(args)-2:], []any{"example-testing", "example-tools"}) {
 		t.Errorf("where=%s args=%v", where, args)
 	}
 	plain, _, _ := r.buildWhere(300, repository.LogQueryOptions{})
@@ -76,7 +77,7 @@ func TestHistogramFacetsQueries_SameWhereAsHistogram(t *testing.T) {
 			t.Errorf("%s的分布要带柱图的条件与上限：\n%s", name, q)
 		}
 	}
-	if !strings.Contains(ns, serviceNamespaceExpr("")) {
+	if !strings.Contains(ns, sqlpart.ServiceNamespaceExpr("")) {
 		t.Errorf("命名空间与 APM 服务同一取法：\n%s", ns)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/middleware"
@@ -17,7 +18,7 @@ const maxMiddlewareCalls = 2000
 
 // middlewareCallsQuery 拓扑里数据库一个库名一个节点、不分地址；这里按地址分，一个服务连着两个 Redis 时各算各的
 func middlewareCallsQuery(where []string) string {
-	system, name := spanAttrExpr(apm.AttrDBSystem), spanAttrExpr(apm.AttrDBNamespace)
+	system, name := sqlpart.SpanAttrExpr(apm.AttrDBSystem), sqlpart.SpanAttrExpr(apm.AttrDBNamespace)
 	where = append([]string{"SpanKind = " + apm.SQLSpanKindClient, system + " != ''"}, where...)
 	return fmt.Sprintf(`
 		SELECT ServiceName, %s AS ns, %s AS env, %s AS k8sNs, %s AS dbSystem, %s AS host, %s AS port,
@@ -32,8 +33,8 @@ func middlewareCallsQuery(where []string) string {
 		GROUP BY ServiceName, ns, env, k8sNs, dbSystem, host, port
 		ORDER BY calls DESC, ServiceName, ns, env, k8sNs, dbSystem, host, port
 		LIMIT %d`,
-		serviceNamespaceExpr(""), envExpr(""), k8sNamespaceExpr(""), system, peerHostExpr(), peerPortExpr(),
-		middleware.MaxCallNames, name, name, apm.SQLStatusCodeError, estimatedCount(""), strings.Join(where, " AND "), maxMiddlewareCalls)
+		sqlpart.ServiceNamespaceExpr(""), sqlpart.EnvExpr(""), sqlpart.K8sNamespaceExpr(""), system, peerHostExpr(), peerPortExpr(),
+		middleware.MaxCallNames, name, name, apm.SQLStatusCodeError, sqlpart.EstimatedCount(""), strings.Join(where, " AND "), maxMiddlewareCalls)
 }
 
 // RecentCalls 见 repository.MiddlewareRepository
@@ -52,8 +53,8 @@ func (r *middlewareRepository) RecentCalls(ctx context.Context) ([]middleware.Ca
 		if err := rows.Scan(&c.Service, &c.Namespace, &c.Environment, &c.K8sNamespace, &c.System, &c.Host, &c.Port, &c.Databases, &count, &errs, &estimated, &avgMs, &p95Ms); err != nil {
 			return nil, err
 		}
-		c.Count, c.Errors, c.AvgMs, c.P95Ms = int64(count), int64(errs), roundTo(avgMs, 2), roundTo(p95Ms, 2)
-		c.PerSecond = roundRPS(max(float64(count), estimated) / middleware.CallWindow.Seconds())
+		c.Count, c.Errors, c.AvgMs, c.P95Ms = int64(count), int64(errs), sqlpart.RoundTo(avgMs, 2), sqlpart.RoundTo(p95Ms, 2)
+		c.PerSecond = sqlpart.RoundRPS(max(float64(count), estimated) / middleware.CallWindow.Seconds())
 		out = append(out, c)
 	}
 	if len(out) == maxMiddlewareCalls {

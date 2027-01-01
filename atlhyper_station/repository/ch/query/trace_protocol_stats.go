@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -21,9 +22,9 @@ const (
 func httpStatsQuery(whereClause string) string {
 	return fmt.Sprintf(`
 		SELECT toInt32OrZero(`+httpStatusExpr()+`) AS statusCode,
-		       `+spanAttrExpr(apm.AttrHTTPMethod)+` AS method,
+		       `+sqlpart.SpanAttrExpr(apm.AttrHTTPMethod)+` AS method,
 		       `+operationExpr()+` AS operation,
-		       `+estimatedRows()+` AS cnt
+		       `+sqlpart.EstimatedRows()+` AS cnt
 		FROM otel_traces
 		WHERE %s
 		GROUP BY statusCode, method, operation
@@ -35,11 +36,11 @@ func httpStatsQuery(whereClause string) string {
 // dbStatsQuery 一个服务调数据库按系统、库、操作、表统计
 func dbStatsQuery(whereClause string) string {
 	return fmt.Sprintf(`
-		SELECT `+spanAttrExpr(apm.AttrDBSystem)+` AS dbSystem,
-		       `+spanAttrExpr(apm.AttrDBNamespace)+` AS dbName,
-		       `+spanAttrExpr(apm.AttrDBOperation)+` AS operation,
-		       `+spanAttrExpr(apm.AttrDBCollection)+` AS tableName,
-		       `+estimatedRows()+` AS callCount,
+		SELECT `+sqlpart.SpanAttrExpr(apm.AttrDBSystem)+` AS dbSystem,
+		       `+sqlpart.SpanAttrExpr(apm.AttrDBNamespace)+` AS dbName,
+		       `+sqlpart.SpanAttrExpr(apm.AttrDBOperation)+` AS operation,
+		       `+sqlpart.SpanAttrExpr(apm.AttrDBCollection)+` AS tableName,
+		       `+sqlpart.EstimatedRows()+` AS callCount,
 		       avg(Duration) / 1e6 AS avgMs,
 		       quantile(0.99)(Duration) / 1e6 AS p99Ms,
 		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate
@@ -53,8 +54,8 @@ func dbStatsQuery(whereClause string) string {
 
 // GetHTTPStats 获取 HTTP 状态码分布
 func (r *traceRepository) GetHTTPStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error) {
-	skips := newScanSkips("GetHTTPStats")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("GetHTTPStats")
+	defer skips.Report()
 	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
 
 	svcConds, args := serviceCond(service, scope)
@@ -71,7 +72,7 @@ func (r *traceRepository) GetHTTPStats(ctx context.Context, service string, scop
 	for rows.Next() {
 		var s apm.HTTPStats
 		if err := rows.Scan(&s.StatusCode, &s.Method, &s.Operation, &s.Count); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		result = append(result, s)
@@ -84,12 +85,12 @@ func (r *traceRepository) GetHTTPStats(ctx context.Context, service string, scop
 
 // GetDBStats 获取数据库操作统计
 func (r *traceRepository) GetDBStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error) {
-	skips := newScanSkips("GetDBStats")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("GetDBStats")
+	defer skips.Report()
 	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
 
 	svcConds, args := serviceCond(service, scope)
-	whereClause := strings.Join(append([]string{"SpanKind = " + apm.SQLSpanKindClient, spanAttrExpr(apm.AttrDBSystem) + " != ''"}, append(svcConds, timeConds...)...), " AND ")
+	whereClause := strings.Join(append([]string{"SpanKind = " + apm.SQLSpanKindClient, sqlpart.SpanAttrExpr(apm.AttrDBSystem) + " != ''"}, append(svcConds, timeConds...)...), " AND ")
 	args = append(args, timeArgs...)
 	query := dbStatsQuery(whereClause)
 	rows, err := r.client.Query(ctx, query, args...)
@@ -102,12 +103,12 @@ func (r *traceRepository) GetDBStats(ctx context.Context, service string, scope 
 	for rows.Next() {
 		var s apm.DBOperationStats
 		if err := rows.Scan(&s.DBSystem, &s.DBName, &s.Operation, &s.Table, &s.CallCount, &s.AvgMs, &s.P99Ms, &s.ErrorRate); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
-		s.AvgMs = roundTo(s.AvgMs, 2)
-		s.P99Ms = roundTo(s.P99Ms, 2)
-		s.ErrorRate = roundTo(s.ErrorRate, 4)
+		s.AvgMs = sqlpart.RoundTo(s.AvgMs, 2)
+		s.P99Ms = sqlpart.RoundTo(s.P99Ms, 2)
+		s.ErrorRate = sqlpart.RoundTo(s.ErrorRate, 4)
 		result = append(result, s)
 	}
 	if result == nil {

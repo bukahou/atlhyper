@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -19,25 +20,25 @@ const queryStringPattern = `\x3F.*`
 
 // targetPathExpr 请求的路径（不带查询串）：url.path（旧 http.target），没有时从 url.full 里取（apm.TargetPathOf）
 func targetPathExpr() string {
-	p := spanAttrExpr(apm.AttrURLPath)
-	return "if(" + p + " != '', replaceRegexpOne(" + p + ", " + sqlString(queryStringPattern) + ", ''), path(" + spanAttrExpr(apm.AttrURLFull) + "))"
+	p := sqlpart.SpanAttrExpr(apm.AttrURLPath)
+	return "if(" + p + " != '', replaceRegexpOne(" + p + ", " + sqlpart.SQLString(queryStringPattern) + ", ''), path(" + sqlpart.SpanAttrExpr(apm.AttrURLFull) + "))"
 }
 
 // foldPathExpr 按段折叠纯数字与 UUID（apm.FoldPath）
 func foldPathExpr(x string) string {
 	matches := make([]string, len(apm.FoldSegmentPatterns))
 	for i, p := range apm.FoldSegmentPatterns {
-		matches[i] = "match(seg, " + sqlString(p) + ")"
+		matches[i] = "match(seg, " + sqlpart.SQLString(p) + ")"
 	}
-	sep := sqlString(apm.FoldPathSep)
-	folded := "arrayStringConcat(arrayMap(seg -> if(" + strings.Join(matches, " OR ") + ", " + sqlString(apm.FoldPlaceholder) + ", seg), splitByChar(" + sep + ", " + x + ")), " + sep + ")"
+	sep := sqlpart.SQLString(apm.FoldPathSep)
+	folded := "arrayStringConcat(arrayMap(seg -> if(" + strings.Join(matches, " OR ") + ", " + sqlpart.SQLString(apm.FoldPlaceholder) + ", seg), splitByChar(" + sep + ", " + x + ")), " + sep + ")"
 	return "if(position(" + x + ", " + sep + ") > 0, " + folded + ", " + x + ")"
 }
 
 // operationExpr 一段的操作名（apm.OperationOf）
 func operationExpr() string {
-	method := spanAttrExpr(apm.AttrHTTPMethod)
-	route := "if(" + spanAttrExpr(apm.AttrHTTPRoute) + " != '', " + spanAttrExpr(apm.AttrHTTPRoute) + ", " + spanAttrExpr(apm.AttrURLTemplate) + ")"
+	method := sqlpart.SpanAttrExpr(apm.AttrHTTPMethod)
+	route := "if(" + sqlpart.SpanAttrExpr(apm.AttrHTTPRoute) + " != '', " + sqlpart.SpanAttrExpr(apm.AttrHTTPRoute) + ", " + sqlpart.SpanAttrExpr(apm.AttrURLTemplate) + ")"
 	path := targetPathExpr()
 	client := "SpanKind = " + apm.SQLSpanKindClient
 	return "multiIf(" +
@@ -50,43 +51,43 @@ func operationExpr() string {
 // rpcFullMethodExpr 远程调用的「服务/方法」（apm.RPCFullMethod）：旧约定拼 rpc.service 与 rpc.method；
 // 现行约定（有 rpc.system.name 或 rpc.system、没有 rpc.service）rpc.method 就是全名；不是远程调用为空串
 func rpcFullMethodExpr() string {
-	svc, method := spanAttrExpr(apm.AttrRPCService), spanAttrExpr(apm.AttrRPCMethod)
-	return "multiIf(" + svc + " != '', concat(" + svc + ", " + sqlString(apm.FoldPathSep) + ", " + method + "), " +
-		spanAttrExpr(apm.AttrRPCSystem) + " != '', " + method + ", '')"
+	svc, method := sqlpart.SpanAttrExpr(apm.AttrRPCService), sqlpart.SpanAttrExpr(apm.AttrRPCMethod)
+	return "multiIf(" + svc + " != '', concat(" + svc + ", " + sqlpart.SQLString(apm.FoldPathSep) + ", " + method + "), " +
+		sqlpart.SpanAttrExpr(apm.AttrRPCSystem) + " != '', " + method + ", '')"
 }
 
 // rpcStatusNameExpr 远程调用的状态名（大写）：现行约定 rpc.status_code 写名字，Connect 旧约定写小写的名字；
 // 旧约定 gRPC 的数字另按 apm.ClientGRPCStatusCodes 比（errorClassExpr）
 func rpcStatusNameExpr() string {
-	named, connect := spanAttrExpr(apm.AttrRPCStatus), spanAttrExpr(apm.AttrConnectRPCErrorCode)
+	named, connect := sqlpart.SpanAttrExpr(apm.AttrRPCStatus), sqlpart.SpanAttrExpr(apm.AttrConnectRPCErrorCode)
 	return "upper(if(" + named + " != '', " + named + ", " + connect + "))"
 }
 
 // peerExpr 调用一侧的段调的是谁（apm.PeerOf）；不是调用一侧的段为空串
 func peerExpr() string {
-	svc, addr := spanAttrExpr(apm.AttrPeerService), spanAttrExpr(apm.AttrServerAddress)
+	svc, addr := sqlpart.SpanAttrExpr(apm.AttrPeerService), sqlpart.SpanAttrExpr(apm.AttrServerAddress)
 	return "if(SpanKind = " + apm.SQLSpanKindClient + ", multiIf(" +
-		svc + " != '', " + svc + ", " + addr + " != '', " + addr + ", " + spanAttrExpr(apm.AttrDBSystem) + "), '')"
+		svc + " != '', " + svc + ", " + addr + " != '', " + addr + ", " + sqlpart.SpanAttrExpr(apm.AttrDBSystem) + "), '')"
 }
 
 // peerServiceExpr 调用一侧：埋点写明的被调服务名（peer.service）
-func peerServiceExpr() string { return spanAttrExpr(apm.AttrPeerService) }
+func peerServiceExpr() string { return sqlpart.SpanAttrExpr(apm.AttrPeerService) }
 
 // peerHostExpr 调用一侧：被调方的主机。server.address（旧 net.peer.name），没有时取 url.full（旧 http.url）里的主机
 func peerHostExpr() string {
-	addr := spanAttrExpr(apm.AttrServerAddress)
-	return "if(" + addr + " != '', " + addr + ", domain(" + spanAttrExpr(apm.AttrURLFull) + "))"
+	addr := sqlpart.SpanAttrExpr(apm.AttrServerAddress)
+	return "if(" + addr + " != '', " + addr + ", domain(" + sqlpart.SpanAttrExpr(apm.AttrURLFull) + "))"
 }
 
 // peerPortExpr 调用一侧：被调方的端口（与 peerHostExpr 取自同一处）；没写时为空串
 func peerPortExpr() string {
-	full := spanAttrExpr(apm.AttrURLFull)
-	return "if(" + spanAttrExpr(apm.AttrServerAddress) + " != '', " + spanAttrExpr(apm.AttrServerPort) +
+	full := sqlpart.SpanAttrExpr(apm.AttrURLFull)
+	return "if(" + sqlpart.SpanAttrExpr(apm.AttrServerAddress) + " != '', " + sqlpart.SpanAttrExpr(apm.AttrServerPort) +
 		", if(port(" + full + ") > 0, toString(port(" + full + ")), ''))"
 }
 
 // httpStatusExpr HTTP 状态码（字符串；没有为空串）
-func httpStatusExpr() string { return spanAttrExpr(apm.AttrHTTPStatus) }
+func httpStatusExpr() string { return sqlpart.SpanAttrExpr(apm.AttrHTTPStatus) }
 
 // errorClassExpr 出错的一段属于哪一类：apm.ErrorClassClient（调用方的问题：4xx、gRPC 里调用方的那几种状态（数字与名字两种写法）、
 // AI 调工具时被退回给模型的）或空串（服务端的）。只看状态码与 error.type 这些枚举值，⛔ 不看错误文字
@@ -97,18 +98,18 @@ func errorClassExpr() string {
 	}
 	returned := make([]string, len(apm.ToolReturnedErrorTypes))
 	for i, t := range apm.ToolReturnedErrorTypes {
-		returned[i] = sqlString(t)
+		returned[i] = sqlpart.SQLString(t)
 	}
 	names := make([]string, 0, len(apm.ClientGRPCStatusCodes))
 	for _, n := range apm.ClientGRPCStatusNameList() {
-		names = append(names, sqlString(n))
+		names = append(names, sqlpart.SQLString(n))
 	}
 	return "if(toInt32OrZero(" + httpStatusExpr() + ") BETWEEN 400 AND 499" +
-		" OR toInt32OrZero(" + spanAttrExpr(apm.AttrGRPCStatus) + ") IN (" + strings.Join(codes, ", ") + ")" +
+		" OR toInt32OrZero(" + sqlpart.SpanAttrExpr(apm.AttrGRPCStatus) + ") IN (" + strings.Join(codes, ", ") + ")" +
 		" OR " + rpcStatusNameExpr() + " IN (" + strings.Join(names, ", ") + ")" +
-		" OR (" + spanAttr(apm.GenAIAttrOperationName) + " = " + sqlString(apm.GenAIOpExecuteTool) +
-		" AND " + spanAttr(apm.AttrErrorType) + " IN (" + strings.Join(returned, ", ") + "))" +
-		", " + sqlString(apm.ErrorClassClient) + ", '')"
+		" OR (" + sqlpart.SpanAttr(apm.GenAIAttrOperationName) + " = " + sqlpart.SQLString(apm.GenAIOpExecuteTool) +
+		" AND " + sqlpart.SpanAttr(apm.AttrErrorType) + " IN (" + strings.Join(returned, ", ") + "))" +
+		", " + sqlpart.SQLString(apm.ErrorClassClient) + ", '')"
 }
 
 // serverFailureCond 一段算「失败」：标了出错且不是调用方的问题。服务的错误率、成功率按它数（与 SLO 不算 4xx 一致）
@@ -118,4 +119,6 @@ func serverFailureCond() string {
 
 // hasKey 属性里有没有这个键。与「取值不为空」一起写：单写后者时 ClickHouse 要读出每一行的整份属性才知道有没有，
 // 先问键的话按跳数索引（mapKeys 的 bloom_filter）整块跳过没有这个键的数据
-func hasKey(column, key string) string { return "mapContains(" + column + ", " + sqlString(key) + ")" }
+func hasKey(column, key string) string {
+	return "mapContains(" + column + ", " + sqlpart.SQLString(key) + ")"
+}

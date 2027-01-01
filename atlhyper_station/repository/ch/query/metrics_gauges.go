@@ -6,6 +6,7 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/metrics"
 )
 
@@ -22,8 +23,8 @@ import (
 //
 // 一并取 count()：欠压位需要用它区分「没有这个传感器」和「传感器读数为 0」。
 func (r *metricsRepository) fillScalarGauges(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
-	skips := newScanSkips("fillScalarGauges")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("fillScalarGauges")
+	defer skips.Report()
 	query := `
 		SELECT MetricName, argMax(Value, TimeUnix) AS v, count() AS n
 		FROM otel_metrics_gauge
@@ -56,18 +57,18 @@ func (r *metricsRepository) fillScalarGauges(ctx context.Context, ip string, nm 
 		var val float64
 		var cnt uint64
 		if err := rows.Scan(&name, &val, &cnt); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		applyScalarGauge(nm, name, val, cnt)
 	}
 
 	if nm.Memory.TotalBytes > 0 {
-		nm.Memory.UsagePct = roundTo(clamp(
+		nm.Memory.UsagePct = sqlpart.RoundTo(sqlpart.Clamp(
 			(1-float64(nm.Memory.AvailableBytes)/float64(nm.Memory.TotalBytes))*100, 0, 100), 2)
 	}
 	if nm.Memory.SwapTotalBytes > 0 {
-		nm.Memory.SwapUsagePct = roundTo(clamp(
+		nm.Memory.SwapUsagePct = sqlpart.RoundTo(sqlpart.Clamp(
 			(1-float64(nm.Memory.SwapFreeBytes)/float64(nm.Memory.SwapTotalBytes))*100, 0, 100), 2)
 	}
 	return nil
@@ -130,7 +131,7 @@ func applyScalarGauge(nm *metrics.NodeMetrics, name string, val float64, cnt uin
 		// 按网卡上报，多网卡时 argMax 只留一条；家庭集群每台只有一块业务网卡
 		nm.System.ArpEntries = int64(val)
 	case "node_timex_offset_seconds":
-		nm.System.TimeOffsetMs = roundTo(val*1000, 3)
+		nm.System.TimeOffsetMs = sqlpart.RoundTo(val*1000, 3)
 	case "node_timex_sync_status":
 		nm.System.TimeSynced = val > 0
 

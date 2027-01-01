@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/log"
 )
 
@@ -60,7 +61,7 @@ func TestLogSummaryQueries_OnlyLogsOfServices(t *testing.T) {
 func TestServiceErrorsQuery_Shape(t *testing.T) {
 	q := serviceErrorsQuery
 	for _, want := range []string{
-		"SELECT ServiceName, " + serviceNamespaceExpr("") + " AS ns, " + envExpr("") + " AS env, count() AS errors", // 列序即读取顺序
+		"SELECT ServiceName, " + sqlpart.ServiceNamespaceExpr("") + " AS ns, " + sqlpart.EnvExpr("") + " AS env, count() AS errors", // 列序即读取顺序
 		"FROM otel_logs",
 		"ServiceName != ''",
 		"GROUP BY ServiceName, ns, env",
@@ -121,7 +122,7 @@ func TestScanServiceErrors(t *testing.T) {
 			}
 			defer rows.Close()
 
-			skips := newScanSkips("test")
+			skips := sqlpart.NewScanSkips("test")
 			got, err := scanServiceErrors(querytest.WithArrays{Rows: rows}, skips)
 			if err != nil {
 				t.Fatalf("scanServiceErrors: %v", err)
@@ -132,8 +133,8 @@ func TestScanServiceErrors(t *testing.T) {
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got  %+v\nwant %+v", got, tt.want)
 			}
-			if skips.count != tt.wantSkips {
-				t.Errorf("跳过 %d 行，want %d", skips.count, tt.wantSkips)
+			if skips.Count != tt.wantSkips {
+				t.Errorf("跳过 %d 行，want %d", skips.Count, tt.wantSkips)
 			}
 		})
 	}
@@ -245,7 +246,7 @@ func TestGetSummary_LatestAt(t *testing.T) {
 // 外面的机器上的应用的日志不算进集群的合计，也不按服务名混进集群里同名的；出错的服务里有它们，排在集群的后面
 func TestLogSummary_OutsideAppsApart(t *testing.T) {
 	for name, q := range map[string]string{"合计": logSummaryAggQuery, "按服务名": logTopServicesQuery} {
-		if !strings.Contains(q, "NOT startsWith("+serviceNamespaceExpr("")+", '_outside')") {
+		if !strings.Contains(q, "NOT startsWith("+sqlpart.ServiceNamespaceExpr("")+", '_outside')") {
 			t.Errorf("%s里数着外面的：\n%s", name, q)
 		}
 	}
@@ -263,7 +264,7 @@ func TestScanServiceErrors_Minutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	got, err := scanServiceErrors(querytest.WithArrays{Rows: rows, Arrays: [][]uint64{{100, 101}, {40, 2}}}, newScanSkips("test"))
+	got, err := scanServiceErrors(querytest.WithArrays{Rows: rows, Arrays: [][]uint64{{100, 101}, {40, 2}}}, sqlpart.NewScanSkips("test"))
 	want := []log.ServiceErrorCount{{Namespace: "shop", Service: "checkout", Environment: "prod", Count: 42, Minutes: []log.MinuteCount{{Start: 6000, Count: 40}, {Start: 6060, Count: 2}}}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v %v，应为 %+v", got, err, want)

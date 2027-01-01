@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/apm"
 )
@@ -23,9 +24,9 @@ const meteredRowLimit = 5000
 func meteredRequestsQuery(services int) string {
 	names := make([]string, len(apm.RequestDurationMetrics))
 	for i, n := range apm.RequestDurationMetrics {
-		names[i] = sqlString(n)
+		names[i] = sqlpart.SQLString(n)
 	}
-	route := "Attributes[" + sqlString(apm.AttrHTTPRoute.Name) + "]"
+	route := "Attributes[" + sqlpart.SQLString(apm.AttrHTTPRoute.Name) + "]"
 	return fmt.Sprintf(`
 		SELECT ServiceName, ns, env, MetricName, route, toInt64(sum(requests)) AS total
 		FROM (
@@ -36,7 +37,7 @@ func meteredRequestsQuery(services int) string {
 			GROUP BY ServiceName, ns, env, MetricName, route, %s, %s, StartTimeUnix
 		)
 		GROUP BY ServiceName, ns, env, MetricName, route
-		LIMIT %d`, serviceNamespaceExpr(""), envExpr(""), route, strings.Join(names, ", "), placeholders(services), instanceExpr(), runtimeSeriesKey, meteredRowLimit)
+		LIMIT %d`, sqlpart.ServiceNamespaceExpr(""), sqlpart.EnvExpr(""), route, strings.Join(names, ", "), sqlpart.Placeholders(services), sqlpart.InstanceExpr(), sqlpart.RuntimeSeriesKey, meteredRowLimit)
 }
 
 // tracedRequestsQuery 同样这些服务各接口收到几段
@@ -46,7 +47,7 @@ func tracedRequestsQuery(services int) string {
 		FROM otel_traces
 		WHERE SpanKind = %s AND Timestamp >= ? AND Timestamp < ? AND ServiceName IN (%s) AND route != ''
 		GROUP BY ServiceName, ns, env, route
-		LIMIT %d`, serviceNamespaceExpr(""), envExpr(""), spanAttrExpr(apm.AttrHTTPRoute), apm.SQLSpanKindServer, placeholders(services), meteredRowLimit)
+		LIMIT %d`, sqlpart.ServiceNamespaceExpr(""), sqlpart.EnvExpr(""), sqlpart.SpanAttrExpr(apm.AttrHTTPRoute), apm.SQLSpanKindServer, sqlpart.Placeholders(services), meteredRowLimit)
 }
 
 type meteredRoute struct {

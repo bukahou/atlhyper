@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -16,14 +17,14 @@ func TestBuildGenAICallsQuery_TokensOnlyFromInference(t *testing.T) {
 	q, args := buildGenAICallsQuery(repository.GenAIQueryOptions{Service: "chatbot", Since: time.Hour})
 	for _, key := range []string{apm.GenAIAttrInputTokens, apm.GenAIAttrOutputTokens, apm.GenAIAttrCacheReadInputTokens,
 		apm.GenAIAttrCacheCreationInputTokens, apm.GenAIAttrReasoningOutputTokens} {
-		want := "sumIf(toInt64OrZero(" + spanAttr(key) + "), op IN ('chat', 'text_completion', 'generate_content'))"
+		want := "sumIf(toInt64OrZero(" + sqlpart.SpanAttr(key) + "), op IN ('chat', 'text_completion', 'generate_content'))"
 		if !strings.Contains(q, want) {
 			t.Errorf("%s 要只在问模型的段上加：%s", key, want)
 		}
 	}
 	// 两段式：服务与时间窗只用来找链路，外层对整条链路聚合（用途取这个服务最早的那一段）
 	inner := q[strings.Index(q, "SELECT DISTINCT TraceId"):]
-	if !strings.Contains(inner, "ServiceName = ?") || !strings.Contains(inner, spanAttr(apm.GenAIAttrOperationName)+" != ''") {
+	if !strings.Contains(inner, "ServiceName = ?") || !strings.Contains(inner, sqlpart.SpanAttr(apm.GenAIAttrOperationName)+" != ''") {
 		t.Errorf("内层按服务与大模型段找链路：%s", inner)
 	}
 	if len(args) != 1 || args[0] != "chatbot" {
@@ -49,11 +50,11 @@ func TestGenAIWindows_OuterWider(t *testing.T) {
 
 func TestBuildGenAICallSpansQuery_Content(t *testing.T) {
 	without := buildGenAICallSpansQuery(false)
-	if strings.Contains(without, "substringUTF8("+spanAttr(apm.GenAIAttrInputMessages)) {
+	if strings.Contains(without, "substringUTF8("+sqlpart.SpanAttr(apm.GenAIAttrInputMessages)) {
 		t.Error("不查内容时不取提示词和回答")
 	}
 	with := buildGenAICallSpansQuery(true)
-	if !strings.Contains(with, "substringUTF8("+spanAttr(apm.GenAIAttrOutputMessages)+", 1, 16384)") {
+	if !strings.Contains(with, "substringUTF8("+sqlpart.SpanAttr(apm.GenAIAttrOutputMessages)+", 1, 16384)") {
 		t.Error("查内容时每项按字符截到上限")
 	}
 	if !strings.Contains(without, "LIMIT 500") || !strings.Contains(without, "WHERE TraceId = ? AND ServiceName = ?") {

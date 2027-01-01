@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -113,11 +114,11 @@ func TestNoAttributeLiteralsOutsideOperationRule(t *testing.T) {
 func TestOperationExpr_MirrorsGoRule(t *testing.T) {
 	op := operationExpr()
 	for _, p := range apm.FoldSegmentPatterns {
-		if !strings.Contains(op, sqlString(p)) {
+		if !strings.Contains(op, sqlpart.SQLString(p)) {
 			t.Errorf("折叠的写法 %s 不在 SQL 里", p)
 		}
 	}
-	for _, s := range []string{sqlString(apm.FoldPlaceholder), "'url.template'", "'http.route'", "'rpc.service'", "'url.full'", "'http.target'", "SpanKind = 'Client'"} {
+	for _, s := range []string{sqlpart.SQLString(apm.FoldPlaceholder), "'url.template'", "'http.route'", "'rpc.service'", "'url.full'", "'http.target'", "SpanKind = 'Client'"} {
 		if !strings.Contains(op, s) {
 			t.Errorf("SQL 里缺 %s", s)
 		}

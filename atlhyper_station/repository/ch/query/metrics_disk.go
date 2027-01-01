@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/metrics"
 )
 
@@ -34,8 +35,8 @@ var nodeDisksNowQuery = `
 
 // fillDisks 填充磁盘指标；rated = 读写算得出来（要两次采样）
 func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metrics.NodeMetrics) (rated bool, err error) {
-	skips := newScanSkips("fillDisks")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("fillDisks")
+	defer skips.Report()
 	rows, err := r.client.Query(ctx, nodeDisksNowQuery, ip)
 	if err != nil {
 		return rated, err
@@ -50,16 +51,16 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 		var d metrics.NodeDisk
 		var total, avail, inodes, inodesFree, readonly float64
 		if err := rows.Scan(&d.Device, &d.MountPoint, &d.FSType, &total, &avail, &inodes, &inodesFree, &readonly); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		d.TotalBytes = int64(total)
 		d.AvailBytes = int64(avail)
 		if total > 0 {
-			d.UsagePct = roundTo(clamp((1-avail/total)*100, 0, 100), 2)
+			d.UsagePct = sqlpart.RoundTo(sqlpart.Clamp((1-avail/total)*100, 0, 100), 2)
 		}
 		if inodes > 0 {
-			d.InodeUsagePct = roundTo(clamp((1-inodesFree/inodes)*100, 0, 100), 2)
+			d.InodeUsagePct = sqlpart.RoundTo(sqlpart.Clamp((1-inodesFree/inodes)*100, 0, 100), 2)
 		}
 		d.ReadOnly = readonly > 0
 		fsDisks = append(fsDisks, &d)
@@ -69,7 +70,7 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 
 	// IO rates (sum)
 	ioQuery := `
-		SELECT Attributes['device'] AS device, MetricName, ` + CounterRateExpr + ` AS rate
+		SELECT Attributes['device'] AS device, MetricName, ` + sqlpart.CounterRateExpr + ` AS rate
 		FROM otel_metrics_sum
 		WHERE MetricName IN (
 			'node_disk_read_bytes_total', 'node_disk_written_bytes_total',
@@ -81,7 +82,7 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 		AND ResourceAttributes['net.host.name'] = ?
 		AND TimeUnix >= now() - INTERVAL 5 MINUTE
 		GROUP BY device, MetricName
-		HAVING ` + TwoSamples + `
+		HAVING ` + sqlpart.TwoSamples + `
 	`
 	ioRows, err := r.client.Query(ctx, ioQuery, ip)
 	if err != nil {
@@ -121,7 +122,7 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 		case "node_disk_writes_completed_total":
 			b.writeIOPS = rate
 		case "node_disk_io_time_seconds_total":
-			b.utilPct = clamp(rate*100, 0, 100)
+			b.utilPct = sqlpart.Clamp(rate*100, 0, 100)
 		case "node_disk_read_time_seconds_total":
 			b.readTime = rate
 		case "node_disk_write_time_seconds_total":
@@ -144,12 +145,12 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 			targets = []*metrics.NodeDisk{d}
 		}
 		for _, d := range targets {
-			d.ReadBytesPerSec = roundTo(b.readBytes, 2)
-			d.WriteBytesPerSec = roundTo(b.writeBytes, 2)
-			d.ReadIOPS = roundTo(b.readIOPS, 2)
-			d.WriteIOPS = roundTo(b.writeIOPS, 2)
-			d.IOUtilPct = roundTo(b.utilPct, 2)
-			d.QueueDepth = roundTo(b.queue, 2)
+			d.ReadBytesPerSec = sqlpart.RoundTo(b.readBytes, 2)
+			d.WriteBytesPerSec = sqlpart.RoundTo(b.writeBytes, 2)
+			d.ReadIOPS = sqlpart.RoundTo(b.readIOPS, 2)
+			d.WriteIOPS = sqlpart.RoundTo(b.writeIOPS, 2)
+			d.IOUtilPct = sqlpart.RoundTo(b.utilPct, 2)
+			d.QueueDepth = sqlpart.RoundTo(b.queue, 2)
 			d.AwaitReadMs = awaitMs(b.readTime, b.readIOPS)
 			d.AwaitWriteMs = awaitMs(b.writeTime, b.writeIOPS)
 			if f, ok := flushes[dev]; ok {
@@ -207,5 +208,5 @@ func awaitMs(timeRate, opsRate float64) float64 {
 	if opsRate <= 0 {
 		return 0
 	}
-	return roundTo(timeRate/opsRate*1000, 2)
+	return sqlpart.RoundTo(timeRate/opsRate*1000, 2)
 }

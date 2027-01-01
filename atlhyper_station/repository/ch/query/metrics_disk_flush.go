@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/metrics"
 )
@@ -54,8 +55,8 @@ func diskFlushQuery() string {
 		)
 		WHERE TimeUnix >= last_at - INTERVAL %d SECOND
 		GROUP BY host, device, MetricName
-		HAVING `+TwoSamples+` AND max(TimeUnix) >= now() - INTERVAL %d SECOND
-		LIMIT %d`, gaugeCounterDelta, metricDiskFlushes, metricDiskFlushSeconds,
+		HAVING `+sqlpart.TwoSamples+` AND max(TimeUnix) >= now() - INTERVAL %d SECOND
+		LIMIT %d`, sqlpart.GaugeCounterDelta, metricDiskFlushes, metricDiskFlushSeconds,
 		int64(diskFlushLookback/time.Second), int64(diskFlushWindow/time.Second)+1, int64(diskFlushStale/time.Second), maxDiskFlushRows)
 }
 
@@ -120,7 +121,7 @@ func (r *metricsRepository) queryDiskFlushes(ctx context.Context) (map[string]ma
 		if out[key.host] == nil {
 			out[key.host] = map[string]metrics.DiskFlush{}
 		}
-		out[key.host][key.device] = metrics.DiskFlush{AwaitMs: awaitMs(c.spent, c.flushes), PerMinute: roundTo(c.flushes*60/float64(c.seconds), 1)}
+		out[key.host][key.device] = metrics.DiskFlush{AwaitMs: awaitMs(c.spent, c.flushes), PerMinute: sqlpart.RoundTo(c.flushes*60/float64(c.seconds), 1)}
 	}
 	return out, nil
 }

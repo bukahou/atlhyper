@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/model/apm"
@@ -25,7 +26,7 @@ func NewStoredDataRepository(client sdk.ClickHouseClient) repository.StoredDataR
 
 // logSourcesQuery 最近收到容器日志的工作负载，与它们自己用 OpenTelemetry 发来的条数。认不出工作负载的按 Pod 名
 func logSourcesQuery(window time.Duration) string {
-	pod := resourceAttrExpr("", apm.ResAttrK8sPod)
+	pod := sqlpart.ResourceAttrExpr("", apm.ResAttrK8sPod)
 	return fmt.Sprintf(`
 		SELECT %s AS ns, if(%s != '', %s, %s) AS source,
 		       toInt64(countIf(%s)) AS fromContainer, toInt64(countIf(NOT (%s))) AS fromApp
@@ -34,7 +35,7 @@ func logSourcesQuery(window time.Duration) string {
 		GROUP BY ns, source
 		HAVING fromContainer > 0
 		ORDER BY fromContainer DESC
-		LIMIT %d`, k8sNamespaceExpr(""), workloadRefExpr(), workloadRefExpr(), pod, logOfContainer, logOfContainer, int64(window/time.Second), pod, maxLogSources)
+		LIMIT %d`, sqlpart.K8sNamespaceExpr(""), sqlpart.WorkloadRefExpr(), sqlpart.WorkloadRefExpr(), pod, logOfContainer, logOfContainer, int64(window/time.Second), pod, maxLogSources)
 }
 
 func (r *storedDataRepository) LogSources(ctx context.Context, window time.Duration) ([]cluster.LogSource, error) {

@@ -5,22 +5,23 @@ package query
 import (
 	"context"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/metrics"
 )
 
 // fillCPU 填充 CPU 指标；rated = 用量算得出来（要两次采样）
 func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.NodeMetrics) (rated bool, err error) {
-	skips := newScanSkips("fillCPU")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("fillCPU")
+	defer skips.Report()
 	// CPU usage from rate of node_cpu_seconds_total
 	query := `
-		SELECT Attributes['mode'] AS mode, ` + CounterRateExpr + ` AS rate
+		SELECT Attributes['mode'] AS mode, ` + sqlpart.CounterRateExpr + ` AS rate
 		FROM otel_metrics_sum
 		WHERE MetricName = 'node_cpu_seconds_total'
 		  AND ResourceAttributes['net.host.name'] = ?
 		  AND TimeUnix >= now() - INTERVAL 5 MINUTE
 		GROUP BY Attributes['cpu'], mode
-		HAVING ` + TwoSamples + `
+		HAVING ` + sqlpart.TwoSamples + `
 	`
 	rows, err := r.client.Query(ctx, query, ip)
 	if err != nil {
@@ -37,7 +38,7 @@ func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.
 		var mode string
 		var rate float64
 		if err := rows.Scan(&mode, &rate); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		modeRates[mode] += rate
@@ -58,10 +59,10 @@ func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.
 	r.client.QueryRow(ctx, coreQuery, ip).Scan(&coreCount)
 
 	if rated = totalRate > 0; rated {
-		nm.CPU.UsagePct = roundTo(clamp((1-modeRates["idle"]/totalRate)*100, 0, 100), 2)
-		nm.CPU.UserPct = roundTo(safeDivPct(modeRates["user"], totalRate), 2)
-		nm.CPU.SystemPct = roundTo(safeDivPct(modeRates["system"], totalRate), 2)
-		nm.CPU.IOWaitPct = roundTo(safeDivPct(modeRates["iowait"], totalRate), 2)
+		nm.CPU.UsagePct = sqlpart.RoundTo(sqlpart.Clamp((1-modeRates["idle"]/totalRate)*100, 0, 100), 2)
+		nm.CPU.UserPct = sqlpart.RoundTo(safeDivPct(modeRates["user"], totalRate), 2)
+		nm.CPU.SystemPct = sqlpart.RoundTo(safeDivPct(modeRates["system"], totalRate), 2)
+		nm.CPU.IOWaitPct = sqlpart.RoundTo(safeDivPct(modeRates["iowait"], totalRate), 2)
 	}
 	nm.CPU.Cores = coreCount
 
@@ -88,11 +89,11 @@ func (r *metricsRepository) fillCPU(ctx context.Context, ip string, nm *metrics.
 		}
 		switch name {
 		case "node_load1":
-			nm.CPU.Load1 = roundTo(val, 2)
+			nm.CPU.Load1 = sqlpart.RoundTo(val, 2)
 		case "node_load5":
-			nm.CPU.Load5 = roundTo(val, 2)
+			nm.CPU.Load5 = sqlpart.RoundTo(val, 2)
 		case "node_load15":
-			nm.CPU.Load15 = roundTo(val, 2)
+			nm.CPU.Load15 = sqlpart.RoundTo(val, 2)
 		}
 	}
 

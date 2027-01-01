@@ -7,6 +7,7 @@ import (
 	"sort"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -27,14 +28,14 @@ var correlationFieldExprs = []struct {
 	expr string // ClickHouse 表达式，产出该字段的归一化取值
 }{
 	{apm.AttrURLPath.Name, targetPathExpr()}, // 属性名的新旧写法都认（operation.go）
-	{apm.AttrHTTPMethod.Name, spanAttrExpr(apm.AttrHTTPMethod)},
+	{apm.AttrHTTPMethod.Name, sqlpart.SpanAttrExpr(apm.AttrHTTPMethod)},
 	{apm.AttrHTTPStatus.Name, httpStatusExpr()},
-	{apm.AttrClientAddress.Name, spanAttrExpr(apm.AttrClientAddress)},
-	{"user_agent.family", userAgentFamilyExpr(spanAttrExpr(apm.AttrUserAgent))},
-	{apm.ResAttrK8sPod.Name, resourceAttrExpr("", apm.ResAttrK8sPod)},
-	{apm.ResAttrK8sNode.Name, resourceAttrExpr("", apm.ResAttrK8sNode)},
-	{apm.ResAttrServiceVersion.Name, resourceAttrExpr("", apm.ResAttrServiceVersion)},
-	{apm.ResAttrServiceInstance.Name, resourceAttrExpr("", apm.ResAttrServiceInstance)},
+	{apm.AttrClientAddress.Name, sqlpart.SpanAttrExpr(apm.AttrClientAddress)},
+	{"user_agent.family", userAgentFamilyExpr(sqlpart.SpanAttrExpr(apm.AttrUserAgent))},
+	{apm.ResAttrK8sPod.Name, sqlpart.ResourceAttrExpr("", apm.ResAttrK8sPod)},
+	{apm.ResAttrK8sNode.Name, sqlpart.ResourceAttrExpr("", apm.ResAttrK8sNode)},
+	{apm.ResAttrServiceVersion.Name, sqlpart.ResourceAttrExpr("", apm.ResAttrServiceVersion)},
+	{apm.ResAttrServiceInstance.Name, sqlpart.ResourceAttrExpr("", apm.ResAttrServiceInstance)},
 }
 
 // userAgentFamilyExpr 按 User-Agent 归成几类（iOS / Android / Windows / macOS / bot / other）
@@ -130,8 +131,8 @@ func scoreCorrelations(rows []correlationRow, fgTotal, bgTotal int64) []apm.Corr
 		items = append(items, apm.CorrelationItem{
 			Field: r.Field, Value: r.Value,
 			FgCount: r.FgCount, BgCount: r.BgCount,
-			FgRatio: roundTo(fgRatio, 4), BgRatio: roundTo(bgRatio, 4),
-			Lift: roundTo(lift, 2), Score: roundTo(score, 4),
+			FgRatio: sqlpart.RoundTo(fgRatio, 4), BgRatio: sqlpart.RoundTo(bgRatio, 4),
+			Lift: sqlpart.RoundTo(lift, 2), Score: sqlpart.RoundTo(score, 4),
 			Impact: impact,
 		})
 	}
@@ -147,8 +148,8 @@ func (r *traceRepository) GetTraceCorrelations(
 	ctx context.Context, service string, scope apm.ServiceScope, operation, mode string,
 	since time.Duration, startTime, endTime string,
 ) (*apm.CorrelationResult, error) {
-	skips := newScanSkips("GetTraceCorrelations")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("GetTraceCorrelations")
+	defer skips.Report()
 	timeConds, args := traceTimeCondition("Timestamp", since, startTime, endTime)
 	conds := timeConds
 	if service != "" {
@@ -181,7 +182,7 @@ func (r *traceRepository) GetTraceCorrelations(
 			return nil, fmt.Errorf("correlation p95: %w", err)
 		}
 		thresholdNs = int64(p95)
-		result.ThresholdMs = roundTo(p95/1e6, 2)
+		result.ThresholdMs = sqlpart.RoundTo(p95/1e6, 2)
 	}
 
 	fgCond := "StatusCode = " + apm.SQLStatusCodeError
@@ -208,7 +209,7 @@ func (r *traceRepository) GetTraceCorrelations(
 	for rows.Next() {
 		var cr correlationRow
 		if err := rows.Scan(&cr.Field, &cr.Value, &cr.FgCount, &cr.BgCount); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		crows = append(crows, cr)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/machine"
 	"AtlHyper/model/metrics"
@@ -125,7 +126,7 @@ func (r *metricsRepository) GetNodeMetrics(ctx context.Context, nodeName string)
 // GetNodeMetricsSeries 获取单指标时序数据
 func (r *metricsRepository) GetNodeMetricsSeries(ctx context.Context, nodeName string, metric string, since time.Duration) ([]metrics.Point, error) {
 	hostID := r.resolveHostID(ctx, nodeName)
-	sec := sinceSeconds(since)
+	sec := sqlpart.SinceSeconds(since)
 
 	// 根据指标类型判断查询方式
 	switch {

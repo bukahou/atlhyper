@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -105,7 +106,7 @@ func TestHistogramQuantile(t *testing.T) {
 
 func TestRuntimeWhereAndStep(t *testing.T) {
 	where, args := runtimeWhere("checkout", apm.ServiceScope{Namespace: "shop"}, metricNames(apm.RuntimeSumSources), time.Hour, "", "")
-	if !strings.Contains(where, "ServiceName = ?") || !strings.HasSuffix(where, serviceNamespaceExpr("")+" = ?") {
+	if !strings.Contains(where, "ServiceName = ?") || !strings.HasSuffix(where, sqlpart.ServiceNamespaceExpr("")+" = ?") {
 		t.Errorf("服务与命名空间：%s", where)
 	}
 	if args[0] != "checkout" || args[len(args)-1] != "shop" {
@@ -116,7 +117,7 @@ func TestRuntimeWhereAndStep(t *testing.T) {
 	}
 	dev := "dev"
 	ew, eargs := runtimeWhere("checkout", apm.ServiceScope{Namespace: "shop", Env: &dev}, metricNames(apm.RuntimeSumSources), time.Hour, "", "")
-	if !strings.HasSuffix(ew, envExpr("")+" = ?") || eargs[len(eargs)-1] != "dev" || eargs[len(eargs)-2] != "shop" {
+	if !strings.HasSuffix(ew, sqlpart.EnvExpr("")+" = ?") || eargs[len(eargs)-1] != "dev" || eargs[len(eargs)-2] != "shop" {
 		t.Errorf("给了环境：%s %v", ew, eargs)
 	}
 	if step := runtimeStep(time.Hour, "", ""); step != 60 {
@@ -138,7 +139,7 @@ func TestGetRuntime_FilterByEnv(t *testing.T) {
 		t.Fatalf("查询条数：%d", len(c.Queries))
 	}
 	for _, q := range c.Queries {
-		if !strings.Contains(q, envExpr("")+" = ?") || !strings.Contains(q, serviceNamespaceExpr("")+" = ?") || !strings.Contains(q, "LIMIT") {
+		if !strings.Contains(q, sqlpart.EnvExpr("")+" = ?") || !strings.Contains(q, sqlpart.ServiceNamespaceExpr("")+" = ?") || !strings.Contains(q, "LIMIT") {
 			t.Errorf("没按命名空间与环境筛或没有 LIMIT：\n%s", q)
 		}
 	}

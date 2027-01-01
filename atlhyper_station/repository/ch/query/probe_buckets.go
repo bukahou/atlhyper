@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/model/probe"
 )
@@ -46,8 +47,8 @@ func buildProbeBucketPhaseQuery(where string, bucketSec int64) string {
 
 // Buckets 见 ProbeQueryRepository
 func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, rng repository.ProbeRange, bucket time.Duration, withPhases bool) ([]probe.HostBuckets, error) {
-	skips := newScanSkips("probeBuckets")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("probeBuckets")
+	defer skips.Report()
 	bucketSec := int64(bucket / time.Second)
 	if bucketSec <= 0 {
 		return nil, fmt.Errorf("bucket 须为正")
@@ -75,7 +76,7 @@ func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, r
 		var at time.Time
 		var b probe.Bucket
 		if err := rows.Scan(&h, &at, &b.Count, &b.Class2, &b.Class3, &b.Class4, &b.Class5, &b.Errors); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		b.At = at.UTC().Format(time.RFC3339)
@@ -99,7 +100,7 @@ func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, r
 			var at time.Time
 			var v float64
 			if err := rows.Scan(&h, &at, &phase, &v); err != nil {
-				skips.add(err)
+				skips.Add(err)
 				continue
 			}
 			if b := cells[key{h, at}]; b != nil {
@@ -146,7 +147,7 @@ func (r *probeRepository) Durations(ctx context.Context, since time.Duration, pr
 	}
 	where, args := probeWhere(metricnames.ProbeMetricDuration, "", window)
 	if previous && bucket <= 0 {
-		where += fmt.Sprintf(" AND TimeUnix < now() - INTERVAL %d SECOND", sinceSeconds(since))
+		where += fmt.Sprintf(" AND TimeUnix < now() - INTERVAL %d SECOND", sqlpart.SinceSeconds(since))
 	}
 	return r.durations(ctx, where, args, bounds, bucket)
 }
@@ -161,8 +162,8 @@ func (r *probeRepository) durations(ctx context.Context, where string, whereArgs
 	if len(bounds) == 0 {
 		return map[repository.ProbeSlot]repository.ProbeDurations{}, nil
 	}
-	skips := newScanSkips("probeDurations")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("probeDurations")
+	defer skips.Report()
 	// 参数顺序与 SQL 里 ? 出现的顺序一致：先是 SELECT 里的各边界，再是 WHERE
 	args := make([]any, 0, len(bounds)+len(whereArgs))
 	for _, b := range bounds {
@@ -186,7 +187,7 @@ func (r *probeRepository) durations(ctx context.Context, where string, whereArgs
 		}
 		dest = append(dest, &total, &sum)
 		if err := rows.Scan(dest...); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		if bucket <= 0 {

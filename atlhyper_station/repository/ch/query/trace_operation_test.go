@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 )
@@ -23,7 +24,7 @@ func TestOperationQueries_SameRequestsAsOperationStats(t *testing.T) {
 		t.Fatalf("跑了 %d 条", len(c.Queries))
 	}
 	for _, q := range c.Queries {
-		for _, want := range []string{"ServiceName = ?", serviceNamespaceExpr("") + " = ?", envExpr("") + " = ?", operationExpr() + " = ?", "SpanKind = " + apm.SQLSpanKindServer} {
+		for _, want := range []string{"ServiceName = ?", sqlpart.ServiceNamespaceExpr("") + " = ?", sqlpart.EnvExpr("") + " = ?", operationExpr() + " = ?", "SpanKind = " + apm.SQLSpanKindServer} {
 			if !strings.Contains(q, want) {
 				t.Errorf("没有按 %s 筛：%s", want, q)
 			}

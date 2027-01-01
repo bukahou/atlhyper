@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/slo"
@@ -31,7 +32,7 @@ func NewSLOQueryRepository(client sdk.ClickHouseClient, backends repository.Back
 
 // ListIngressSLO 查询入口 SLO：有请求的后端，与这段时间有样本、请求数没增加的后端（同一次查询）
 func (r *sloRepository) ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error) {
-	sec := sinceSeconds(since)
+	sec := sqlpart.SinceSeconds(since)
 	filter := fmt.Sprintf("AND TimeUnix >= now() - INTERVAL %d SECOND", sec)
 	items, coverage, err := r.queryIngressSLO(ctx, filter, sec)
 	if err != nil {
@@ -61,7 +62,7 @@ func (r *sloRepository) sampleSpan(ctx context.Context, timeFilter string) (firs
 // ListIngressSLOPrevious 查询上一周期的入口 SLO
 // since 表示窗口大小，查询 [now-2*since, now-since) 的数据
 func (r *sloRepository) ListIngressSLOPrevious(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error) {
-	sec := sinceSeconds(since)
+	sec := sqlpart.SinceSeconds(since)
 	items, _, err := r.queryIngressSLO(ctx, fmt.Sprintf(
 		"AND TimeUnix >= now() - INTERVAL %d SECOND AND TimeUnix < now() - INTERVAL %d SECOND",
 		2*sec, sec), sec)
@@ -73,8 +74,8 @@ func (r *sloRepository) ListIngressSLOPrevious(ctx context.Context, since time.D
 // windowSec: 窗口秒数（用于 RPS 计算）
 // 返回有请求的后端，与这段时间有样本、请求数没增加的后端（coverage）
 func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, windowSec int64) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error) {
-	skips := newScanSkips("queryIngressSLO")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("queryIngressSLO")
+	defer skips.Report()
 	rows, err := r.client.Query(ctx, buildIngressCountQuery(timeFilter))
 	if err != nil {
 		return nil, nil, fmt.Errorf("query ingress counts: %w", err)
@@ -94,7 +95,7 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 		var ns, svc, class string
 		var delta float64
 		if err := rows.Scan(&ns, &svc, &class, &delta); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		svcKey, err := keys.of(ns, svc)
@@ -147,11 +148,11 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 			DisplayName:   key,
 			TotalRequests: d.totalReqs,
 			TotalErrors:   d.totalErrors,
-			RPS:           roundRPS(float64(d.totalReqs) / duration),
+			RPS:           sqlpart.RoundRPS(float64(d.totalReqs) / duration),
 		}
 		if d.totalReqs > 0 {
-			item.SuccessRate = roundTo(float64(d.totalReqs-d.totalErrors)/float64(d.totalReqs)*100, 2)
-			item.ErrorRate = roundTo(float64(d.totalErrors)/float64(d.totalReqs)*100, 2)
+			item.SuccessRate = sqlpart.RoundTo(float64(d.totalReqs-d.totalErrors)/float64(d.totalReqs)*100, 2)
+			item.ErrorRate = sqlpart.RoundTo(float64(d.totalErrors)/float64(d.totalReqs)*100, 2)
 		}
 		for code, cnt := range d.codes {
 			item.StatusCodes = append(item.StatusCodes, slo.StatusCodeCount{Code: code, Count: cnt})

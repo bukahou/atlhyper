@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/command"
 	"AtlHyper/model/log"
@@ -62,7 +63,7 @@ func (r *machineLogRepository) where(p command.QueryMachineLogsParams, names map
 		if p.Level == log.LevelOther {
 			op, severities = "NOT IN", log.ClassifiedSeverities()
 		}
-		conditions, args = append(conditions, "SeverityText "+op+" ("+placeholders(len(severities))+")"), appendAll(args, severities)
+		conditions, args = append(conditions, "SeverityText "+op+" ("+sqlpart.Placeholders(len(severities))+")"), appendAll(args, severities)
 	}
 	if bySource && p.Source != "" {
 		conditions, args = append(conditions, logSourceExpr+" = ?"), append(args, p.Source)
@@ -76,7 +77,7 @@ func (r *machineLogRepository) where(p command.QueryMachineLogsParams, names map
 				}
 				slices.Sort(origins)
 			}
-			conditions, args = append(conditions, logOriginExpr+" IN ("+placeholders(len(origins))+")"), appendAll(args, origins)
+			conditions, args = append(conditions, logOriginExpr+" IN ("+sqlpart.Placeholders(len(origins))+")"), appendAll(args, origins)
 		}
 	}
 	return "WHERE " + strings.Join(conditions, " AND "), args, span, nil

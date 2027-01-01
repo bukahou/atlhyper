@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -24,7 +25,7 @@ var (
 // errorKeyCols 分组键的七列（与 apm.ErrorGroupKey 同序）：命名空间与环境按服务清单同一个取法；错误类型按 typeExpr；
 // 类别也是「同一种」的一部分（同一个操作的 404 与 500 是两种错误）
 func errorKeyCols(typeExpr string) string {
-	return "ServiceName, " + serviceNamespaceExpr("") + " AS ns, " + envExpr("") + " AS env, " +
+	return "ServiceName, " + sqlpart.ServiceNamespaceExpr("") + " AS ns, " + sqlpart.EnvExpr("") + " AS env, " +
 		typeExpr + " AS err_type, " + operationExpr() + " AS op, " + peerExpr() + " AS peer, " + errorClassExpr() + " AS cls"
 }
 
@@ -76,7 +77,7 @@ func errorLogsSubquery(service string, services []string, ranges []timeRange) (s
 		conds = append(conds, "ServiceName = ?")
 		args = append(args, service)
 	case len(services) > 0:
-		conds = append(conds, "ServiceName IN ("+placeholders(len(services))+")")
+		conds = append(conds, "ServiceName IN ("+sqlpart.Placeholders(len(services))+")")
 		for _, svc := range services {
 			args = append(args, svc)
 		}
@@ -84,11 +85,11 @@ func errorLogsSubquery(service string, services []string, ranges []timeRange) (s
 	first := func(expr, alias string) string { return "argMin(" + expr + ", Timestamp) AS " + alias }
 	return `(
 			SELECT TraceId, SpanId, ` + strings.Join([]string{
-		first("LogAttributes["+sqlString(apm.AttrExceptionType)+"]", "l_type"),
-		first("LogAttributes["+sqlString(apm.AttrExceptionMessage)+"]", "l_msg"),
-		first("LogAttributes["+sqlString(apm.AttrExceptionStacktrace)+"]", "l_stack"),
-		first(logAttrExpr(apm.AttrCodeFilePath), "l_file"),
-		first(logAttrExpr(apm.AttrCodeLineNumber), "l_line"),
+		first("LogAttributes["+sqlpart.SQLString(apm.AttrExceptionType)+"]", "l_type"),
+		first("LogAttributes["+sqlpart.SQLString(apm.AttrExceptionMessage)+"]", "l_msg"),
+		first("LogAttributes["+sqlpart.SQLString(apm.AttrExceptionStacktrace)+"]", "l_stack"),
+		first(sqlpart.LogAttrExpr(apm.AttrCodeFilePath), "l_file"),
+		first(sqlpart.LogAttrExpr(apm.AttrCodeLineNumber), "l_line"),
 		first(codeFunctionExpr("LogAttributes"), "l_func"),
 	}, ", ") + `
 			FROM otel_logs
@@ -161,7 +162,7 @@ func (sc errorScope) sql(withLogs bool) (from, where string, args []any) {
 // codeFunctionExpr 一处属性（SpanAttributes / LogAttributes）里的函数全限定名：现行名 code.function.name；
 // 旧约定 code.function 只有函数名，有 code.namespace 时拼成「命名空间.函数」
 func codeFunctionExpr(column string) string {
-	col := func(n string) string { return column + "[" + sqlString(n) + "]" }
+	col := func(n string) string { return column + "[" + sqlpart.SQLString(n) + "]" }
 	cur, fn, ns := col(apm.AttrCodeFunctionName.Name), col(apm.AttrCodeFunctionName.Legacy[0]), col(apm.CodeNamespaceLegacy)
 	return "if(" + cur + " != '', " + cur + ", if(" + ns + " != '' AND " + fn + " != '', concat(" + ns + ", '.', " + fn + "), " + fn + "))"
 }

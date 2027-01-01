@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/log"
 )
@@ -43,7 +44,7 @@ func severityInSQL(levels ...string) string {
 
 // logInCluster 集群里的应用的。跑在外面的机器上的应用也写进这张表：集群的合计、按服务名记的最新时刻不数它们，
 // 免得外面的狂打日志算成集群出了事、同名的把集群里断了的日志盖住。它们自己的在 serviceErrorsQuery 里，按命名空间分得开
-var logInCluster = "NOT " + outsideLast(serviceNamespaceExpr(""))
+var logInCluster = "NOT " + sqlpart.OutsideLast(sqlpart.ServiceNamespaceExpr(""))
 
 // logSummaryAggQuery 日志概要的聚合：总数 + 各级别计数 + 最新时间，只数说得出服务的
 var logSummaryAggQuery = `
@@ -74,7 +75,7 @@ const maxLogNamespaces = 20
 
 // logNamespacesQuery 按命名空间的日志条数（命名空间与 APM 服务同一取法），同数时按名字排。没有服务名的也数：这里看的是收到了哪些
 var logNamespacesQuery = `
-		SELECT ` + serviceNamespaceExpr("") + ` AS ns, count() AS cnt
+		SELECT ` + sqlpart.ServiceNamespaceExpr("") + ` AS ns, count() AS cnt
 		FROM otel_logs
 		WHERE ` + logSummaryWindow + `
 		GROUP BY ns
@@ -89,12 +90,12 @@ const logMinuteCounts = "sumMap([toUInt64(intDiv(toUnixTimestamp64Nano(Timestamp
 // 命名空间、环境与 APM 服务同一取法，主控据此拼服务实体键（同名服务两个环境是两行）；没有服务名的日志归不到任何服务，不计入。
 // 每一分钟自己的条数在同一次分组里一起数：读的行与列不变
 var serviceErrorsQuery = `
-		SELECT ServiceName, ` + serviceNamespaceExpr("") + ` AS ns, ` + envExpr("") + ` AS env, count() AS errors,
+		SELECT ServiceName, ` + sqlpart.ServiceNamespaceExpr("") + ` AS ns, ` + sqlpart.EnvExpr("") + ` AS env, count() AS errors,
 		       tupleElement(` + logMinuteCounts + `, 1) AS minutes, tupleElement(` + logMinuteCounts + `, 2) AS minuteCounts
 		FROM otel_logs
 		WHERE ` + logSummaryWindow + ` AND ` + logErrorCondition + ` AND ` + logOfService + `
 		GROUP BY ServiceName, ns, env
-		ORDER BY ` + outsideLast("ns") + `, errors DESC, ServiceName, ns, env
+		ORDER BY ` + sqlpart.OutsideLast("ns") + `, errors DESC, ServiceName, ns, env
 		LIMIT ` + strconv.Itoa(log.MaxServiceErrors) + `
 	`
 
@@ -146,15 +147,15 @@ func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 	}
 	defer rows.Close()
 
-	skips := newScanSkips("logTopServices")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("logTopServices")
+	defer skips.Report()
 	summary.TopServices = []log.ServiceCount{}
 	summary.ServiceLatest = []log.ServiceLatest{}
 	for rows.Next() {
 		var sc log.ServiceCount
 		var latest time.Time
 		if err := rows.Scan(&sc.Service, &sc.Count, &latest); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		if len(summary.TopServices) < log.MaxTopServices {
@@ -181,13 +182,13 @@ func (r *logRepository) queryLogNamespaces(ctx context.Context) ([]log.Namespace
 		return nil, err
 	}
 	defer rows.Close()
-	skips := newScanSkips("logNamespaces")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("logNamespaces")
+	defer skips.Report()
 	result := []log.NamespaceCount{}
 	for rows.Next() {
 		var nc log.NamespaceCount
 		if err := rows.Scan(&nc.Namespace, &nc.Count); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		result = append(result, nc)
@@ -203,20 +204,20 @@ func (r *logRepository) queryServiceErrors(ctx context.Context) ([]log.ServiceEr
 	}
 	defer rows.Close()
 
-	skips := newScanSkips("queryServiceErrors")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("queryServiceErrors")
+	defer skips.Report()
 	return scanServiceErrors(rows, skips)
 }
 
 // scanServiceErrors 逐行读出按服务的错误数，解析不了的行跳过并记入 skips。
 // 查询成功但没有行时返回空切片：空 = 没有服务出错，nil 留给「没有这项数据」（旧版 Agent）
-func scanServiceErrors(rows sdk.Rows, skips *scanSkips) ([]log.ServiceErrorCount, error) {
+func scanServiceErrors(rows sdk.Rows, skips *sqlpart.ScanSkips) ([]log.ServiceErrorCount, error) {
 	result := []log.ServiceErrorCount{}
 	for rows.Next() {
 		var se log.ServiceErrorCount
 		var minutes, counts []uint64
 		if err := rows.Scan(&se.Service, &se.Namespace, &se.Environment, &se.Count, &minutes, &counts); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		for i := range min(len(minutes), len(counts)) {

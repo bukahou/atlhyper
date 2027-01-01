@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -115,7 +116,7 @@ func sameSpanLog(evidence []traceErrorLog, spanID string) *traceErrorLog {
 
 // logExceptionCondition 带异常属性的日志（exception.type 或 exception.message）：只看属性，⛔ 不看日志正文。先按键整块跳过（hasKey）
 var logExceptionCondition = "(" + hasKey("LogAttributes", apm.AttrExceptionType) + " OR " + hasKey("LogAttributes", apm.AttrExceptionMessage) + ") AND " +
-	"(LogAttributes[" + sqlString(apm.AttrExceptionType) + "] != '' OR LogAttributes[" + sqlString(apm.AttrExceptionMessage) + "] != '')"
+	"(LogAttributes[" + sqlpart.SQLString(apm.AttrExceptionType) + "] != '' OR LogAttributes[" + sqlpart.SQLString(apm.AttrExceptionMessage) + "] != '')"
 
 // traceErrorLogsQuery 一条 trace 里带异常的应用日志（logOfService）：WARN 及以上（logExceptionLevelCondition）、带 exception.*（logExceptionCondition），
 // 按链路的时间段（traceWindow）裁剪
@@ -130,8 +131,8 @@ var traceErrorLogsQuery = `
 // queryTraceErrorLogs 拉取一条 trace 在 [from, to] 里带异常的日志（证据候选）。
 // 失败时返回空切片而非错误 —— 证据链是增强信息，不应让整个详情查询失败。
 func (r *traceRepository) queryTraceErrorLogs(ctx context.Context, traceID string, from, to time.Time) []traceErrorLog {
-	skips := newScanSkips("queryTraceErrorLogs")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("queryTraceErrorLogs")
+	defer skips.Report()
 	rows, err := r.client.Query(ctx, traceErrorLogsQuery, traceID, from, to)
 	if err != nil {
 		return nil
@@ -142,7 +143,7 @@ func (r *traceRepository) queryTraceErrorLogs(ctx context.Context, traceID strin
 	for rows.Next() {
 		var l traceErrorLog
 		if err := rows.Scan(&l.Timestamp, &l.SpanId, &l.ServiceName, &l.Body, &l.Attributes); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		logs = append(logs, l)

@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -25,18 +26,18 @@ type serviceRuntimeSample struct {
 func (r *runtimeRepository) LatestRuntimeByService(ctx context.Context) ([]apm.ServiceRuntimeNow, error) {
 	names := metricNames(apm.RuntimeSumSources)
 	timeConds, timeArgs := traceTimeCondition("TimeUnix", runtimeNowWindow, "", "")
-	where := "MetricName IN (" + placeholders(len(names)) + ")"
+	where := "MetricName IN (" + sqlpart.Placeholders(len(names)) + ")"
 	for _, c := range timeConds {
 		where += " AND " + c
 	}
 	args := append(append([]any{}, names...), timeArgs...)
 	q := fmt.Sprintf(`
-		SELECT ServiceName, %s AS ns, MetricName, `+instanceExpr()+` AS pod,
+		SELECT ServiceName, %s AS ns, MetricName, `+sqlpart.InstanceExpr()+` AS pod,
 		       any(Attributes) AS attrs, argMax(Value, TimeUnix) AS v
 		FROM otel_metrics_sum
 		WHERE %s
 		GROUP BY ServiceName, ns, MetricName, pod, %s
-		LIMIT %d`, serviceNamespaceExpr(""), where, runtimeSeriesKey, maxRuntimeNowRows)
+		LIMIT %d`, sqlpart.ServiceNamespaceExpr(""), where, sqlpart.RuntimeSeriesKey, maxRuntimeNowRows)
 	rows, err := r.client.Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("查各服务运行时最新值: %w", err)

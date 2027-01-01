@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/machine"
 )
@@ -131,7 +132,7 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 
 	detail := &apm.TraceDetail{
 		TraceId:      traceID,
-		DurationMs:   roundTo(maxDuration, 2),
+		DurationMs:   sqlpart.RoundTo(maxDuration, 2),
 		ServiceCount: len(serviceSet),
 		SpanCount:    len(spans),
 		Spans:        apm.LayoutSpans(spans),

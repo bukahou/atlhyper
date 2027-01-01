@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 )
@@ -93,8 +94,8 @@ func nodeMetricsEverCollected(ctx context.Context, client sdk.ClickHouseClient) 
 
 // recentMetricNames 取某表近期出现过的 node_* 指标名。
 func recentMetricNames(ctx context.Context, client sdk.ClickHouseClient, table string) ([]string, error) {
-	skips := newScanSkips("recentMetricNames")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("recentMetricNames")
+	defer skips.Report()
 	// table 来自本文件白名单，非外部输入。
 	q := fmt.Sprintf(
 		"SELECT DISTINCT MetricName FROM %s WHERE MetricName LIKE 'node_%%' AND TimeUnix > now() - INTERVAL %s AND %s",
@@ -109,7 +110,7 @@ func recentMetricNames(ctx context.Context, client sdk.ClickHouseClient, table s
 	for rows.Next() {
 		var n string
 		if err := rows.Scan(&n); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		names = append(names, n)

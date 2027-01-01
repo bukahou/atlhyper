@@ -8,6 +8,7 @@ import (
 	"sort"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/apm"
 )
@@ -38,8 +39,8 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 	}
 	defer svcRows.Close()
 
-	skips := newScanSkips("GetTopology")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("GetTopology")
+	defer skips.Report()
 	var nodes []apm.TopologyNode
 	nodeSet := make(map[string]bool)
 	// 各服务服务端 span 的时长之和（纳秒），算下游时间占比用
@@ -52,7 +53,7 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 		var rps, successRate, p95Ms, p99Ms, totalNs float64
 		var qs []float64
 		if err := svcRows.Scan(&name, &ns, &env, &rps, &successRate, &qs, &p95Ms, &p99Ms, &totalNs); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		id := apm.ServiceNodeID(ns, name, env) // 没有命名空间的服务为空串（不再记成 default）
@@ -95,7 +96,7 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 		var srcNs, srcName, srcEnv, dstNs, dstName, dstEnv string
 		var childNs, estimated float64
 		if err := edgeRows.Scan(&srcNs, &srcName, &srcEnv, &dstNs, &dstName, &dstEnv, &e.CallCount, &e.AvgMs, &e.P95Ms, &e.MaxMs, &e.ErrorRate, &childNs, &estimated); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		source, target := apm.ServiceNodeID(srcNs, srcName, srcEnv), apm.ServiceNodeID(dstNs, dstName, dstEnv)
@@ -104,10 +105,10 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 		}
 		e.Source = source
 		e.Target = target
-		e.RPS = roundRPS(estimated / float64(sec))
-		e.AvgMs = roundTo(e.AvgMs, 2)
-		e.P95Ms, e.MaxMs = roundTo(e.P95Ms, 2), roundTo(e.MaxMs, 2)
-		e.ErrorRate = roundTo(e.ErrorRate, 4)
+		e.RPS = sqlpart.RoundRPS(estimated / float64(sec))
+		e.AvgMs = sqlpart.RoundTo(e.AvgMs, 2)
+		e.P95Ms, e.MaxMs = sqlpart.RoundTo(e.P95Ms, 2), sqlpart.RoundTo(e.MaxMs, 2)
+		e.ErrorRate = sqlpart.RoundTo(e.ErrorRate, 4)
 		e.TimeSharePct = apm.TimeSharePct(childNs, ownNs[source])
 		edges = append(edges, e)
 	}
@@ -126,7 +127,7 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 	clientRows, err := r.client.Query(ctx, topologyClientQuery(timeConds, byMinute), timeArgs...)
 	if err != nil {
 		// 取不到时服务之间的图照样返回（只有被调方记的边、没有数据库节点），但要留痕；CallerSide 为 false
-		skips.add(fmt.Errorf("拓扑调用一侧的查询: %w", err))
+		skips.Add(fmt.Errorf("拓扑调用一侧的查询: %w", err))
 	} else {
 		defer clientRows.Close()
 		var groups []apm.ClientCallGroup
@@ -144,12 +145,12 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 				dest = append(dest, &minutes, &minuteCalls, &minuteErrors, &minuteNs, &addresses)
 			}
 			if err := clientRows.Scan(dest...); err != nil {
-				skips.add(err)
+				skips.Add(err)
 				continue
 			}
 			if byMinute && len(topo.CallMinutes) < apm.MaxMinuteCalls && c.Outside() {
 				if one, err := apm.CallMinutesFromSums(c.ClientCallKey, minutes, minuteCalls, minuteErrors, minuteNs); err != nil {
-					skips.add(err) // 合计照用，只少了每分钟的
+					skips.Add(err) // 合计照用，只少了每分钟的
 				} else {
 					one.Addresses = addresses
 					topo.CallMinutes = append(topo.CallMinutes, one)
@@ -158,7 +159,7 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 			groups = append(groups, c)
 		}
 		if err := clientRows.Err(); err != nil {
-			skips.add(fmt.Errorf("拓扑调用一侧的查询: %w", err))
+			skips.Add(fmt.Errorf("拓扑调用一侧的查询: %w", err))
 		} else {
 			topo.CallerSide, topo.CallerK8s = true, true
 		}
@@ -181,9 +182,9 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 func topologyNodesQuery(sec int64, where string) string {
 	return fmt.Sprintf(`
 		SELECT ServiceName,
-		       `+serviceNamespaceExpr("")+` AS ns,
-		       `+envExpr("")+` AS env,
-		       `+estimatedCount("")+` / %d AS rps,
+		       `+sqlpart.ServiceNamespaceExpr("")+` AS ns,
+		       `+sqlpart.EnvExpr("")+` AS env,
+		       `+sqlpart.EstimatedCount("")+` / %d AS rps,
 		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       quantiles(0.95, 0.99)(Duration) AS qs,
 		       qs[1] / 1e6 AS p95Ms,
@@ -200,15 +201,15 @@ func topologyNodesQuery(sec int64, where string) string {
 // （两端的 Id 由 apm.ServiceNodeID 在 Go 里拼，与节点同一拼法）
 func topologyEdgesQuery(where string) string {
 	return fmt.Sprintf(`
-		SELECT `+serviceNamespaceExpr("t1")+` AS srcNs, t1.ServiceName AS srcName, `+envExpr("t1")+` AS srcEnv,
-		       `+serviceNamespaceExpr("t2")+` AS dstNs, t2.ServiceName AS dstName, `+envExpr("t2")+` AS dstEnv,
+		SELECT `+sqlpart.ServiceNamespaceExpr("t1")+` AS srcNs, t1.ServiceName AS srcName, `+sqlpart.EnvExpr("t1")+` AS srcEnv,
+		       `+sqlpart.ServiceNamespaceExpr("t2")+` AS dstNs, t2.ServiceName AS dstName, `+sqlpart.EnvExpr("t2")+` AS dstEnv,
 		       count() AS callCount,
 		       avg(t2.Duration) / 1e6 AS avgMs,
 		       quantile(0.95)(t2.Duration) / 1e6 AS p95Ms,
 		       max(t2.Duration) / 1e6 AS maxMs,
 		       countIf(t2.StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
 		       sum(t2.Duration) AS childNs,
-		       `+estimatedCount("t2")+` AS estimated
+		       `+sqlpart.EstimatedCount("t2")+` AS estimated
 		FROM otel_traces t1
 		JOIN otel_traces t2 ON t1.SpanId = t2.ParentSpanId AND t1.TraceId = t2.TraceId
 		WHERE %s
@@ -228,5 +229,5 @@ const (
 func betweenServices(parent, child string) string {
 	differ := func(of func(alias string) string) string { return of(parent) + " != " + of(child) }
 	name := func(alias string) string { return alias + ".ServiceName" }
-	return "(" + differ(name) + " OR " + differ(serviceNamespaceExpr) + " OR " + differ(envExpr) + ")"
+	return "(" + differ(name) + " OR " + differ(sqlpart.ServiceNamespaceExpr) + " OR " + differ(sqlpart.EnvExpr) + ")"
 }

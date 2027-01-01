@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"time"
 
-	"golang.org/x/sync/errgroup"
-
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/apm"
+
+	"golang.org/x/sync/errgroup"
 )
 
 // trace_error_groups.go — 错误合并（S4）
@@ -159,7 +160,7 @@ func sampleRootsSQL(n int) string {
 		WHERE TraceId IN (%s) AND Timestamp >= ? AND Timestamp < ?
 		GROUP BY TraceId
 		LIMIT %d
-	`, rootCandidateCols(), placeholders(n), n)
+	`, rootCandidateCols(), sqlpart.Placeholders(n), n)
 }
 
 // attachSampleRoots 给样例写上根请求（只在查单个分组时，样例只有几条）；查不到只是少这一项，不让详情失败
@@ -183,15 +184,15 @@ func (r *traceRepository) attachSampleRoots(ctx context.Context, groups []apm.Er
 		return
 	}
 	defer rows.Close()
-	skips := newScanSkips("errorSampleRoots")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("errorSampleRoots")
+	defer skips.Report()
 	type root struct{ service, operation string }
 	roots := map[string]root{}
 	for rows.Next() {
 		var traceID string
 		var rc rootColumns
 		if err := rows.Scan(append([]any{&traceID}, rc.dest()...)...); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		svc, op := rc.root()

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/machine"
 )
@@ -28,16 +29,16 @@ func servicesByMinuteQuery(sec int64, whereClause string) string {
 func servicesQuery(sec int64, whereClause, minutes string) string {
 	order := ""
 	if minutes != "" {
-		minutes, order = ",\n\t\t       "+minutes, "ORDER BY "+outsideLast("ns")+", spanCount DESC"
+		minutes, order = ",\n\t\t       "+minutes, "ORDER BY "+sqlpart.OutsideLast("ns")+", spanCount DESC"
 	}
 	return fmt.Sprintf(`
 		SELECT ServiceName,
-		       `+serviceNamespaceExpr("")+` AS ns,
-		       `+envExpr("")+` AS env,
-		       anyLast(`+resourceAttrExpr("", apm.ResAttrK8sDeployment)+`) AS workload,
-		       anyLast(`+k8sNamespaceExpr("")+`) AS k8sNs,
-		       anyLast(`+workloadRefExpr()+`) AS workloadRef,
-		       anyLast(`+resourceAttrExpr("", apm.ResAttrK8sPod)+`) AS pod,
+		       `+sqlpart.ServiceNamespaceExpr("")+` AS ns,
+		       `+sqlpart.EnvExpr("")+` AS env,
+		       anyLast(`+sqlpart.ResourceAttrExpr("", apm.ResAttrK8sDeployment)+`) AS workload,
+		       anyLast(`+sqlpart.K8sNamespaceExpr("")+`) AS k8sNs,
+		       anyLast(`+sqlpart.WorkloadRefExpr()+`) AS workloadRef,
+		       anyLast(`+sqlpart.ResourceAttrExpr("", apm.ResAttrK8sPod)+`) AS pod,
 		       count() AS spanCount,
 		       countIf(`+serverFailureCond()+`) AS errorCount,
 		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
@@ -45,7 +46,7 @@ func servicesQuery(sec int64, whereClause, minutes string) string {
 		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 1) / 1e6 AS p50Ms,
 		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 2) / 1e6 AS p95Ms,
 		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 3) / 1e6 AS p99Ms,
-		       `+estimatedCount("")+` AS estimated,
+		       `+sqlpart.EstimatedCount("")+` AS estimated,
 		       estimated / %d AS rps,
 		       max(Timestamp) AS latestSpan,
 		       maxIf(Timestamp, Duration > %d) AS latestSlow,
@@ -83,8 +84,8 @@ func (r *traceRepository) readServices(ctx context.Context, query string, args [
 	}
 	defer rows.Close()
 
-	skips := newScanSkips("listServices")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("listServices")
+	defer skips.Report()
 	var result []apm.APMService
 	for rows.Next() {
 		var s apm.APMService
@@ -98,12 +99,12 @@ func (r *traceRepository) readServices(ctx context.Context, query string, args [
 			dest = append(dest, &minutes, &minuteErrors, &minuteNs, &minuteBuckets, &minuteCounts)
 		}
 		if err := rows.Scan(dest...); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
 		if byMinute && len(result) < apm.MaxMinuteServices {
 			if s.Minutes, err = apm.MinutesFromSums(minutes, minuteErrors, minuteNs, minuteBuckets, minuteCounts); err != nil {
-				skips.add(err) // 合计照用，只少了每分钟的
+				skips.Add(err) // 合计照用，只少了每分钟的
 			}
 		}
 		s.WorkloadKind, s.WorkloadName = apm.SplitWorkloadRef(workloadRef)
@@ -111,12 +112,12 @@ func (r *traceRepository) readServices(ctx context.Context, query string, args [
 		if latestSlow.Unix() > 0 { // 一个慢请求都没有时 maxIf 给的是 1970-01-01
 			s.LatestSlowUnixNano = latestSlow.UnixNano()
 		}
-		s.SuccessRate = roundTo(s.SuccessRate, 4)
-		s.AvgDurationMs = roundTo(s.AvgDurationMs, 2)
-		s.P50Ms = roundTo(s.P50Ms, 2)
-		s.P95Ms = roundTo(s.P95Ms, 2)
-		s.P99Ms = roundTo(s.P99Ms, 2)
-		s.RPS, s.Weight = roundRPS(s.RPS), apm.WeightOf(s.SpanCount, estimated)
+		s.SuccessRate = sqlpart.RoundTo(s.SuccessRate, 4)
+		s.AvgDurationMs = sqlpart.RoundTo(s.AvgDurationMs, 2)
+		s.P50Ms = sqlpart.RoundTo(s.P50Ms, 2)
+		s.P95Ms = sqlpart.RoundTo(s.P95Ms, 2)
+		s.P99Ms = sqlpart.RoundTo(s.P99Ms, 2)
+		s.RPS, s.Weight = sqlpart.RoundRPS(s.RPS), apm.WeightOf(s.SpanCount, estimated)
 		result = append(result, s)
 	}
 	if result == nil {
@@ -133,8 +134,8 @@ const maxListOperations = apm.MaxListOperations
 func listOperationsQuery(sec int64, whereClause string) string {
 	return fmt.Sprintf(`
 		SELECT ServiceName,
-		       `+serviceNamespaceExpr("")+` AS ns,
-		       `+envExpr("")+` AS env,
+		       `+sqlpart.ServiceNamespaceExpr("")+` AS ns,
+		       `+sqlpart.EnvExpr("")+` AS env,
 		       `+operationExpr()+` AS operation,
 		       count() AS spanCount,
 		       countIf(`+serverFailureCond()+`) AS errorCount,
@@ -144,12 +145,12 @@ func listOperationsQuery(sec int64, whereClause string) string {
 		       qs[1] / 1e6 AS p50Ms,
 		       qs[2] / 1e6 AS p95Ms,
 		       qs[3] / 1e6 AS p99Ms,
-		       `+estimatedCount("")+` AS estimated,
+		       `+sqlpart.EstimatedCount("")+` AS estimated,
 		       estimated / %d AS rps
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns, env, operation
-		ORDER BY `+outsideLast("ns")+`, spanCount DESC
+		ORDER BY `+sqlpart.OutsideLast("ns")+`, spanCount DESC
 		LIMIT %d
 	`, sec, whereClause, maxListOperations)
 }
@@ -171,8 +172,8 @@ func (r *traceRepository) ListOperations(ctx context.Context, since time.Duratio
 	}
 	defer rows.Close()
 
-	skips := newScanSkips("listOperations")
-	defer skips.report()
+	skips := sqlpart.NewScanSkips("listOperations")
+	defer skips.Report()
 	var result []apm.OperationStats
 	for rows.Next() {
 		var o apm.OperationStats
@@ -182,15 +183,15 @@ func (r *traceRepository) ListOperations(ctx context.Context, since time.Duratio
 			&o.ServiceName, &o.Namespace, &o.Environment, &o.OperationName, &o.SpanCount, &o.ErrorCount,
 			&o.SuccessRate, &o.AvgDurationMs, &qs, &o.P50Ms, &o.P95Ms, &o.P99Ms, &estimated, &o.RPS,
 		); err != nil {
-			skips.add(err)
+			skips.Add(err)
 			continue
 		}
-		o.SuccessRate = roundTo(o.SuccessRate, 4)
-		o.AvgDurationMs = roundTo(o.AvgDurationMs, 2)
-		o.P50Ms = roundTo(o.P50Ms, 2)
-		o.P95Ms = roundTo(o.P95Ms, 2)
-		o.P99Ms = roundTo(o.P99Ms, 2)
-		o.RPS, o.Weight = roundRPS(o.RPS), apm.WeightOf(o.SpanCount, estimated)
+		o.SuccessRate = sqlpart.RoundTo(o.SuccessRate, 4)
+		o.AvgDurationMs = sqlpart.RoundTo(o.AvgDurationMs, 2)
+		o.P50Ms = sqlpart.RoundTo(o.P50Ms, 2)
+		o.P95Ms = sqlpart.RoundTo(o.P95Ms, 2)
+		o.P99Ms = sqlpart.RoundTo(o.P99Ms, 2)
+		o.RPS, o.Weight = sqlpart.RoundRPS(o.RPS), apm.WeightOf(o.SpanCount, estimated)
 		result = append(result, o)
 	}
 	if result == nil {
@@ -205,5 +206,5 @@ const maxMachinesOfService = 32
 // outsideMachinesExpr 这个服务跑在哪几台外面的机器上。集群里的服务也会写 host.name，写的是节点或 Pod，不算
 func outsideMachinesExpr() string {
 	return fmt.Sprintf("arraySort(groupUniqArrayIf(%d)(%s, startsWith(%s, %s)))",
-		maxMachinesOfService, resourceAttrExpr("", apm.ResAttrHostName), serviceNamespaceExpr(""), sqlString(machine.OutsideNamespace))
+		maxMachinesOfService, sqlpart.ResourceAttrExpr("", apm.ResAttrHostName), sqlpart.ServiceNamespaceExpr(""), sqlpart.SQLString(machine.OutsideNamespace))
 }

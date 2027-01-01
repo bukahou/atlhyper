@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -46,14 +47,14 @@ func (r *runtimeRepository) quantileSeries(ctx context.Context, unified, service
 	where, args := runtimeWhere(service, scope, histogramNames(unified), since, start, end)
 	q := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS b, MetricName,
-		       `+instanceExpr()+` AS pod, %s AS sk, any(Attributes) AS attrs, any(AggregationTemporality) AS temp,
+		       `+sqlpart.InstanceExpr()+` AS pod, %s AS sk, any(Attributes) AS attrs, any(AggregationTemporality) AS temp,
 		       argMin(BucketCounts, TimeUnix) AS first, argMax(BucketCounts, TimeUnix) AS last,
 		       sumForEach(BucketCounts) AS total, argMax(ExplicitBounds, TimeUnix) AS bounds
 		FROM otel_metrics_histogram
 		WHERE %s
 		GROUP BY b, MetricName, pod, sk
 		ORDER BY b DESC
-		LIMIT %d`, step, runtimeSeriesKey, where, maxRuntimeQuantileRows+1)
+		LIMIT %d`, step, sqlpart.RuntimeSeriesKey, where, maxRuntimeQuantileRows+1)
 	rows, err := r.client.Query(ctx, q, args...)
 	if err != nil {
 		return apm.RuntimeSeries{}, nil, fmt.Errorf("查运行时直方图（按格）: %w", err)

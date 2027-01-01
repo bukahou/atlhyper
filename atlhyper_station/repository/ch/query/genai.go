@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
@@ -63,7 +64,7 @@ func genaiWindows(since time.Duration, start, end string) (inner []string, inner
 			}
 		}
 	}
-	sec := sinceSeconds(since) + int64(genaiOuterSlack.Seconds())
+	sec := sqlpart.SinceSeconds(since) + int64(genaiOuterSlack.Seconds())
 	return inner, innerArgs, []string{fmt.Sprintf("Timestamp >= now() - INTERVAL %d SECOND", sec)}, nil
 }
 
@@ -71,7 +72,7 @@ func genaiWindows(since time.Duration, start, end string) (inner []string, inner
 // 外层对这些链路里的全部段按（链路, 服务）聚合 —— 用途要取这个服务最早的那一段（可能不是大模型段）
 func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 	inner, innerArgs, outer, outerArgs := genaiWindows(opts.Since, opts.StartTime, opts.EndTime)
-	inner = append(inner, hasKey("SpanAttributes", apm.GenAIAttrOperationName), spanAttr(apm.GenAIAttrOperationName)+" != ''")
+	inner = append(inner, hasKey("SpanAttributes", apm.GenAIAttrOperationName), sqlpart.SpanAttr(apm.GenAIAttrOperationName)+" != ''")
 	if opts.Service != "" {
 		inner = append(inner, "ServiceName = ?")
 		innerArgs = append(innerArgs, opts.Service)
@@ -79,7 +80,7 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 	having, havingArgs := genaiUseHaving(opts)
 	infer := "op IN " + inferenceOpsSQL()
 	tokens := func(key string) string {
-		return fmt.Sprintf("sumIf(toInt64OrZero(%s), %s)", spanAttr(key), infer)
+		return fmt.Sprintf("sumIf(toInt64OrZero(%s), %s)", sqlpart.SpanAttr(key), infer)
 	}
 	q := fmt.Sprintf(`
 		SELECT TraceId, ServiceName,
@@ -118,14 +119,14 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 		tokens(apm.GenAIAttrInputTokens), tokens(apm.GenAIAttrOutputTokens),
 		tokens(apm.GenAIAttrCacheReadInputTokens), tokens(apm.GenAIAttrCacheCreationInputTokens), tokens(apm.GenAIAttrReasoningOutputTokens),
 		apm.StatusCodeError,
-		spanAttr(apm.GenAIAttrOperationName), spanAttr(apm.GenAIAttrAgentName), spanAttr(apm.GenAIAttrRequestModel),
-		spanAttr(apm.AttrErrorType), spanAttr(apm.GenAIAttrFinishReasons),
-		serviceNamespaceExpr(""),
+		sqlpart.SpanAttr(apm.GenAIAttrOperationName), sqlpart.SpanAttr(apm.GenAIAttrAgentName), sqlpart.SpanAttr(apm.GenAIAttrRequestModel),
+		sqlpart.SpanAttr(apm.AttrErrorType), sqlpart.SpanAttr(apm.GenAIAttrFinishReasons),
+		sqlpart.ServiceNamespaceExpr(""),
 		strings.Join(inner, " AND "), strings.Join(outer, " AND "),
 		strings.Join(having, " AND "),
 		toolReturnedSQL(),
-		envExpr(""),
-		maxGenAISpans, apm.ErrorTypeOther, spanAttr(apm.GenAIAttrToolName), spanAttr(apm.AtlHyperAttrToolResultChars),
+		sqlpart.EnvExpr(""),
+		maxGenAISpans, apm.ErrorTypeOther, sqlpart.SpanAttr(apm.GenAIAttrToolName), sqlpart.SpanAttr(apm.AtlHyperAttrToolResultChars),
 		toolUsesType,
 	)
 	args := append(append(innerArgs, outerArgs...), havingArgs...)
@@ -136,7 +137,7 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 func toolReturnedSQL() string {
 	quoted := make([]string, len(apm.ToolReturnedErrorTypes))
 	for i, t := range apm.ToolReturnedErrorTypes {
-		quoted[i] = sqlString(t)
+		quoted[i] = sqlpart.SQLString(t)
 	}
 	return strings.Join(quoted, ", ")
 }
@@ -247,7 +248,7 @@ func buildGenAICallSpansQuery(withContent bool) string {
 	content := "'', '', ''"
 	if withContent {
 		clip := func(key string) string {
-			return fmt.Sprintf("substringUTF8(%s, 1, %d)", spanAttr(key), maxGenAIContentChars)
+			return fmt.Sprintf("substringUTF8(%s, 1, %d)", sqlpart.SpanAttr(key), maxGenAIContentChars)
 		}
 		content = clip(apm.GenAIAttrInputMessages) + ", " + clip(apm.GenAIAttrOutputMessages) + ", " + clip(apm.GenAIAttrSystemInstructions)
 	}
@@ -266,15 +267,15 @@ func buildGenAICallSpansQuery(withContent bool) string {
 		WHERE TraceId = ? AND ServiceName = ? AND Timestamp >= ? AND Timestamp <= ?
 		ORDER BY Timestamp
 		LIMIT %d`,
-		spanAttr(apm.GenAIAttrOperationName), spanAttr(apm.GenAIAttrAgentName),
-		spanAttr(apm.GenAIAttrResponseModel), spanAttr(apm.GenAIAttrResponseModel), spanAttr(apm.GenAIAttrRequestModel),
-		spanAttr(apm.GenAIAttrToolName), spanAttr(apm.AttrErrorType),
-		spanAttr(apm.GenAIAttrInputTokens), spanAttr(apm.GenAIAttrOutputTokens), spanAttr(apm.GenAIAttrCacheReadInputTokens),
-		spanAttr(apm.GenAIAttrCacheCreationInputTokens), spanAttr(apm.GenAIAttrReasoningOutputTokens),
-		spanAttr(apm.GenAIAttrInputMessages), spanAttr(apm.GenAIAttrOutputMessages),
-		content+", "+spanAttr(apm.GenAIAttrFinishReasons),
-		serviceNamespaceExpr(""), envExpr(""),
-		spanAttr(apm.AtlHyperAttrIncidentID), apm.AtlHyperEventFirstChunk, apm.AtlHyperEventFirstChunk,
+		sqlpart.SpanAttr(apm.GenAIAttrOperationName), sqlpart.SpanAttr(apm.GenAIAttrAgentName),
+		sqlpart.SpanAttr(apm.GenAIAttrResponseModel), sqlpart.SpanAttr(apm.GenAIAttrResponseModel), sqlpart.SpanAttr(apm.GenAIAttrRequestModel),
+		sqlpart.SpanAttr(apm.GenAIAttrToolName), sqlpart.SpanAttr(apm.AttrErrorType),
+		sqlpart.SpanAttr(apm.GenAIAttrInputTokens), sqlpart.SpanAttr(apm.GenAIAttrOutputTokens), sqlpart.SpanAttr(apm.GenAIAttrCacheReadInputTokens),
+		sqlpart.SpanAttr(apm.GenAIAttrCacheCreationInputTokens), sqlpart.SpanAttr(apm.GenAIAttrReasoningOutputTokens),
+		sqlpart.SpanAttr(apm.GenAIAttrInputMessages), sqlpart.SpanAttr(apm.GenAIAttrOutputMessages),
+		content+", "+sqlpart.SpanAttr(apm.GenAIAttrFinishReasons),
+		sqlpart.ServiceNamespaceExpr(""), sqlpart.EnvExpr(""),
+		sqlpart.SpanAttr(apm.AtlHyperAttrIncidentID), apm.AtlHyperEventFirstChunk, apm.AtlHyperEventFirstChunk,
 		maxGenAISpans,
 	)
 }

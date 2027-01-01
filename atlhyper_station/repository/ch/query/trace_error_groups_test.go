@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
 
@@ -112,12 +113,12 @@ func TestErrorGroupQueries_ByNamespaceAndEnv(t *testing.T) {
 	if errorGroupByCol != "ServiceName, ns, env, err_type, op, peer, cls" {
 		t.Errorf("分组键：%s", errorGroupByCol)
 	}
-	for _, want := range []string{serviceNamespaceExpr("") + " AS ns", envExpr("") + " AS env"} {
+	for _, want := range []string{sqlpart.ServiceNamespaceExpr("") + " AS ns", sqlpart.EnvExpr("") + " AS env"} {
 		if !strings.Contains(errorKeyCols(errorTypeExpr), want) {
 			t.Errorf("分组键的列缺 %q：%s", want, errorKeyCols(errorTypeExpr))
 		}
 	}
-	if req := errorRequestsSQL(); !strings.Contains(req, "GROUP BY ServiceName, ns, env") || !strings.Contains(req, envExpr("")+" AS env") {
+	if req := errorRequestsSQL(); !strings.Contains(req, "GROUP BY ServiceName, ns, env") || !strings.Contains(req, sqlpart.EnvExpr("")+" AS env") {
 		t.Errorf("入口请求数要按（服务名，命名空间，环境）：%s", req)
 	}
 	if sql := errorGroupsSQL(errorSQL{from: "otel_traces", where: "1", typeExpr: errorTypeExpr}); strings.Contains(sql, "any(") {
@@ -127,7 +128,7 @@ func TestErrorGroupQueries_ByNamespaceAndEnv(t *testing.T) {
 	prod := "prod"
 	q := repository.ErrorGroupsQuery{From: from, To: from.Add(time.Hour), Service: "checkout", Namespace: "shop", Env: &prod, Operation: "POST /checkout", Group: true}
 	where, args := newErrorScope(q, timeRange{q.From, q.To}).where()
-	if len(args) != 9 || !strings.Contains(where, envExpr("")+" = ?") || !strings.Contains(where, serviceNamespaceExpr("")+" = ?") {
+	if len(args) != 9 || !strings.Contains(where, sqlpart.EnvExpr("")+" = ?") || !strings.Contains(where, sqlpart.ServiceNamespaceExpr("")+" = ?") {
 		t.Errorf("起止 + 服务 + 命名空间 + 环境 + 操作 + 类型 + 对端 + 类别 共 9 个参数：%v\n%s", args, where)
 	}
 	if _, bargs := errorBaselineSQL(q, q.From, q.To, 7, nil); len(bargs) != 7*2+1+7*2+7 {

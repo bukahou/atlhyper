@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/metricnames"
@@ -42,7 +43,7 @@ func RunProbeContractChecks(ctx context.Context, client sdk.ClickHouseClient, in
 // VerifyProbeMetricsCollected 核对 ProbeMetrics 清单里的每个指标近期在 ClickHouse 是否有数据
 func VerifyProbeMetricsCollected(ctx context.Context, client sdk.ClickHouseClient) {
 	q := fmt.Sprintf(`SELECT DISTINCT MetricName FROM otel_metrics_gauge
-		WHERE ServiceName = ? AND TimeUnix >= now() - INTERVAL %d SECOND LIMIT 100`, sinceSeconds(probeContractWindow))
+		WHERE ServiceName = ? AND TimeUnix >= now() - INTERVAL %d SECOND LIMIT 100`, sqlpart.SinceSeconds(probeContractWindow))
 	rows, err := client.Query(ctx, q, metricnames.ProbeServiceName)
 	if err != nil {
 		logger.Warn("[契约自检] 探测指标核对查询失败", "err", err)

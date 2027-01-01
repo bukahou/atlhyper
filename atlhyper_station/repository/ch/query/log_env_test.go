@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/log"
 )
@@ -28,7 +29,7 @@ func TestBuildWhere_Env(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(where, envExpr("")+" = ?") || !strings.Contains(where, "Timestamp >= now() - INTERVAL 300 SECOND") || len(args) != 2 || args[1] != "dev" {
+	if !strings.Contains(where, sqlpart.EnvExpr("")+" = ?") || !strings.Contains(where, "Timestamp >= now() - INTERVAL 300 SECOND") || len(args) != 2 || args[1] != "dev" {
 		t.Errorf("给了环境：%s %v", where, args)
 	}
 	none := ""
@@ -43,7 +44,7 @@ func TestHistogramFacetsQueries_NamespaceEnvPairs(t *testing.T) {
 	r := &logRepository{}
 	where, _, _ := r.buildWhere(3600, repository.LogQueryOptions{})
 	_, ns := histogramFacetsQueries(where)
-	for _, want := range []string{serviceNamespaceExpr("") + " AS ns", envExpr("") + " AS env", "GROUP BY ns, env", "Timestamp >= now() - INTERVAL 3600 SECOND", "LIMIT "} {
+	for _, want := range []string{sqlpart.ServiceNamespaceExpr("") + " AS ns", sqlpart.EnvExpr("") + " AS env", "GROUP BY ns, env", "Timestamp >= now() - INTERVAL 3600 SECOND", "LIMIT "} {
 		if !strings.Contains(ns, want) {
 			t.Errorf("缺 %q：\n%s", want, ns)
 		}
@@ -95,7 +96,7 @@ func TestHistogramFacetsQueries_ServiceEnvPairs(t *testing.T) {
 	r := &logRepository{}
 	where, _, _ := r.buildWhere(86400, repository.LogQueryOptions{})
 	svc, _ := histogramFacetsQueries(where)
-	for _, want := range []string{"SELECT ServiceName, " + envExpr("") + " AS env, count() AS cnt", "GROUP BY ServiceName, env", "Timestamp >= now() - INTERVAL 86400 SECOND", fmt.Sprintf("LIMIT %d", log.MaxHistogramServices)} {
+	for _, want := range []string{"SELECT ServiceName, " + sqlpart.EnvExpr("") + " AS env, count() AS cnt", "GROUP BY ServiceName, env", "Timestamp >= now() - INTERVAL 86400 SECOND", fmt.Sprintf("LIMIT %d", log.MaxHistogramServices)} {
 		if !strings.Contains(svc, want) {
 			t.Errorf("缺 %q：\n%s", want, svc)
 		}
@@ -104,7 +105,7 @@ func TestHistogramFacetsQueries_ServiceEnvPairs(t *testing.T) {
 
 // 日志按一组环境筛：与链路清单同一个条件
 func TestBuildWhere_EnvGroup(t *testing.T) {
-	conds, _ := scopeConds(apm.ServiceScope{EnvGroup: "dev"})
+	conds, _ := sqlpart.ScopeConds(apm.ServiceScope{EnvGroup: "dev"})
 	where, args, err := (&logRepository{}).buildWhere(300, repository.LogQueryOptions{EnvGroup: "dev"})
 	if err != nil || !strings.Contains(where, conds[0]) || len(args) != 4 {
 		t.Errorf("日志没按组筛：%s %v %v", where, args, err)

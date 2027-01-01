@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/slo"
 )
 
@@ -63,7 +64,7 @@ func TestSiteHistory_RollingWindow(t *testing.T) {
 		t.Fatalf("要第 4–9 分钟，得到 %+v", points)
 	}
 	first, last := points[0], points[5]
-	if window := slo.IngressRecentWindow.Seconds(); first.RPS != roundRPS(240/window) || first.ErrorRate != 0 || first.P95Ms == nil || *first.P95Ms > 10 {
+	if window := slo.IngressRecentWindow.Seconds(); first.RPS != sqlpart.RoundRPS(240/window) || first.ErrorRate != 0 || first.P95Ms == nil || *first.P95Ms > 10 {
 		t.Errorf("第 4 分钟：%+v", first)
 	}
 	// 第 5–9 分钟：快的 300 个、慢的 300 个（5xx 30 个），第 95 个落在 50–100ms 那一桶

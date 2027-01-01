@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/metrics"
 )
@@ -193,7 +194,7 @@ func (r *metricsRepository) queryRedundancy(ctx context.Context, out map[string]
 	}
 	for k, a := range arrays {
 		if a.Syncing() && blocks[k] > 0 {
-			a.SyncedPct = new(roundTo(synced[k]/blocks[k]*100, 1))
+			a.SyncedPct = new(sqlpart.RoundTo(synced[k]/blocks[k]*100, 1))
 		}
 		h := healthIn(out, k.host)
 		h.Arrays = append(h.Arrays, *a)
