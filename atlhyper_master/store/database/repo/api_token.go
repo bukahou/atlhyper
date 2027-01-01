@@ -67,11 +67,7 @@ func (r *apiTokenRepo) ListByUser(ctx context.Context, userID int64) ([]*databas
 
 func (r *apiTokenRepo) Revoke(ctx context.Context, userID, tokenID int64, at time.Time) error {
 	query, args := r.dialect.Revoke(userID, tokenID, at)
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	affected, err := result.RowsAffected()
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err != nil {
 		return err
 	}
@@ -89,21 +85,7 @@ func (r *apiTokenRepo) Touch(ctx context.Context, id int64, usedAt time.Time) er
 
 // query 执行查询并扫描全部行；没有行时返回空切片
 func (r *apiTokenRepo) query(ctx context.Context, query string, args ...any) ([]*database.APIToken, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	tokens := []*database.APIToken{}
-	for rows.Next() {
-		token, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		tokens = append(tokens, token)
-	}
-	return tokens, rows.Err()
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 var _ database.APITokenRepository = (*apiTokenRepo)(nil)

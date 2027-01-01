@@ -60,8 +60,7 @@ func (r *socialAccountRepo) RecordSignIn(ctx context.Context, id int64, upstream
 // any 数出来有没有
 func (r *socialAccountRepo) any(ctx context.Context, count func(string) (string, []any), value string) (bool, error) {
 	query, args := count(value)
-	var n int
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&n)
+	n, err := countRows[int](ctx, r.db, query, args...)
 	return n > 0, err
 }
 

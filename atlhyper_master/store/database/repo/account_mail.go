@@ -30,9 +30,7 @@ func (r *accountMailRepo) Finish(ctx context.Context, id int64, status, errorKin
 
 func (r *accountMailRepo) CountSince(ctx context.Context, kind string, since time.Time) (int, error) {
 	query, args := r.dialect.CountSince(kind, since)
-	var n int
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&n)
-	return n, err
+	return countRows[int](ctx, r.db, query, args...)
 }
 
 func (r *accountMailRepo) NoteOverLimit(ctx context.Context, kind string, at, since time.Time) error {
@@ -43,25 +41,12 @@ func (r *accountMailRepo) NoteOverLimit(ctx context.Context, kind string, at, si
 
 func (r *accountMailRepo) ListRecent(ctx context.Context, limit int) ([]database.AccountMail, error) {
 	query, args := r.dialect.ListRecent(limit)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []database.AccountMail{}
-	for rows.Next() {
-		m, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, m)
-	}
-	return out, rows.Err()
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *accountMailRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteBefore(before)
-	return affected(r.db.ExecContext(ctx, query, args...))
+	return execAffected(ctx, r.db, query, args...)
 }
 
 var _ database.AccountMailRepository = (*accountMailRepo)(nil)

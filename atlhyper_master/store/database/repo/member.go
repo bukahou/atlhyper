@@ -89,7 +89,7 @@ func (r *memberRepo) ClaimExternal(ctx context.Context, on database.Queryer, ema
 
 func (r *memberRepo) ClaimLocal(ctx context.Context, on database.Queryer, id int64, email string) (bool, error) {
 	query, args := r.dialect.ClaimLocal(id, email, time.Now())
-	n, err := affected(on.ExecContext(ctx, query, args...))
+	n, err := execAffected(ctx, on, query, args...)
 	return n > 0, err
 }
 
@@ -104,7 +104,7 @@ func (r *memberRepo) Absorb(ctx context.Context, on database.Queryer, id int64, 
 		return nil, fmt.Errorf("删那一行没用掉的码: %w", err)
 	}
 	query, args = r.dialect.AdoptRow(id, taken, r.open, time.Now())
-	n, err := affected(on.ExecContext(ctx, query, args...))
+	n, err := execAffected(ctx, on, query, args...)
 	switch {
 	case err != nil:
 		return nil, fmt.Errorf("把名单里的一行搬到他的账号上: %w", err)
@@ -117,7 +117,7 @@ func (r *memberRepo) Absorb(ctx context.Context, on database.Queryer, id int64, 
 func (r *memberRepo) ResetSignIn(ctx context.Context, on database.Queryer, id int64, email string) error {
 	now := time.Now()
 	query, args := r.dialect.ResetSignIn(id, email, now)
-	n, err := affected(on.ExecContext(ctx, query, args...))
+	n, err := execAffected(ctx, on, query, args...)
 	switch {
 	case err != nil && r.dialect.IsDuplicate(err):
 		return fmt.Errorf("%w: %w", database.ErrEmailTaken, err)
@@ -146,7 +146,7 @@ func (r *memberRepo) clearSignIn(ctx context.Context, on database.Queryer, id in
 func (r *memberRepo) SwitchToLocal(ctx context.Context, on database.Queryer, id int64) error {
 	now := time.Now()
 	query, args := r.dialect.SwitchToLocal(id, now)
-	n, err := affected(on.ExecContext(ctx, query, args...))
+	n, err := execAffected(ctx, on, query, args...)
 	switch {
 	case err != nil:
 		return fmt.Errorf("改成本地账号: %w", err)

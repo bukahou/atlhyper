@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -46,8 +47,7 @@ func (r *localAccountRepo) GetByVerifiedEmail(ctx context.Context, email string)
 
 func (r *localAccountRepo) UsernameTaken(ctx context.Context, username string) (bool, error) {
 	query, args := r.dialect.CountByUsername(username)
-	var n int
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(&n)
+	n, err := countRows[int](ctx, r.db, query, args...)
 	return n > 0, err
 }
 
@@ -73,7 +73,7 @@ func (r *localAccountRepo) SetEmail(ctx context.Context, id int64, email string,
 
 func (r *localAccountRepo) UseEmailToSignIn(ctx context.Context, id int64, email string) (bool, error) {
 	query, args := r.dialect.UseEmailToSignIn(id, email, time.Now())
-	n, err := affected(r.db.ExecContext(ctx, query, args...))
+	n, err := execAffected(ctx, r.db, query, args...)
 	return n > 0, err
 }
 
@@ -85,7 +85,7 @@ func (r *localAccountRepo) AddEmail(ctx context.Context, id int64, email string)
 // SetDisplayName 查重与写在同一条语句里；一行都没改时再看是哪一种
 func (r *localAccountRepo) SetDisplayName(ctx context.Context, id int64, name string) error {
 	query, args := r.dialect.SetDisplayName(id, name, time.Now())
-	n, err := affected(r.db.ExecContext(ctx, query, args...))
+	n, err := execAffected(ctx, r.db, query, args...)
 	if err != nil || n > 0 {
 		return err
 	}
@@ -100,7 +100,7 @@ func (r *localAccountRepo) SetDisplayName(ctx context.Context, id int64, name st
 }
 
 func (r *localAccountRepo) mustChange(ctx context.Context, username, query string, args []any) error {
-	n, err := affected(r.db.ExecContext(ctx, query, args...))
+	n, err := execAffected(ctx, r.db, query, args...)
 	switch {
 	case err != nil:
 		return r.explainTaken(ctx, err, username)
@@ -147,20 +147,7 @@ func (r *localAccountRepo) RecordSignIn(ctx context.Context, id int64, ip string
 
 func (r *localAccountRepo) PasswordHolders(ctx context.Context) (map[int64]bool, error) {
 	query, args := r.dialect.SelectPasswordHolders()
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[int64]bool{}
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out[id] = true
-	}
-	return out, rows.Err()
+	return queryMap(ctx, r.db, scanMember[int64], query, args...)
 }
 
 // signInCounterKeysPerQuery 一次查几个键（SQLite 一条语句能带的参数有上限）
@@ -169,30 +156,22 @@ const signInCounterKeysPerQuery = 500
 func (r *localAccountRepo) SignInCounters(ctx context.Context, keys []string) (map[string]database.SignInCounter, error) {
 	out := map[string]database.SignInCounter{}
 	for part := range slices.Chunk(keys, signInCounterKeysPerQuery) {
-		if err := r.readCounters(ctx, part, out); err != nil {
+		query, args := r.dialect.SelectSignInCounters(part)
+		counters, err := queryMap(ctx, r.db, scanSignInCounter, query, args...)
+		if err != nil {
 			return nil, err
 		}
+		maps.Copy(out, counters)
 	}
 	return out, nil
 }
 
-func (r *localAccountRepo) readCounters(ctx context.Context, keys []string, into map[string]database.SignInCounter) error {
-	query, args := r.dialect.SelectSignInCounters(keys)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var key string
-		var fails int
-		var first, decay int64
-		if err := rows.Scan(&key, &fails, &first, &decay); err != nil {
-			return err
-		}
-		into[key] = database.SignInCounter{Fails: fails, FirstFail: time.Unix(first, 0).UTC(), DecayFrom: time.Unix(decay, 0).UTC()}
-	}
-	return rows.Err()
+func scanSignInCounter(rows *sql.Rows) (string, database.SignInCounter, error) {
+	var key string
+	var fails int
+	var first, decay int64
+	err := rows.Scan(&key, &fails, &first, &decay)
+	return key, database.SignInCounter{Fails: fails, FirstFail: time.Unix(first, 0).UTC(), DecayFrom: time.Unix(decay, 0).UTC()}, err
 }
 
 var _ database.LocalAccountRepository = (*localAccountRepo)(nil)
