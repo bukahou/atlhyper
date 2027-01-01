@@ -25199,7 +25199,7 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [key, kind, service, target, mark, column, failed, slowest]
+                required: [key, kind, service, target, mark, column, failed, slowest, calls, waitMs]
                 properties:
                   key:
                     type: string
@@ -25219,6 +25219,12 @@ components:
                     type: boolean
                   slowest:
                     type: boolean
+                  calls:
+                    type: integer
+                    description: 被调用几次（几个调用方的加起来）；没人调的为 0
+                  waitMs:
+                    type: number
+                    description: 调它的一共等了多久
             links:
               type: array
               items:

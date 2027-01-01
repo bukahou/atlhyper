@@ -12734,6 +12734,10 @@ export interface components {
                     column: number;
                     failed: boolean;
                     slowest: boolean;
+                    /** @description 被调用几次（几个调用方的加起来）；没人调的为 0 */
+                    calls: number;
+                    /** @description 调它的一共等了多久 */
+                    waitMs: number;
                 }[];
                 links: {
                     source: string;

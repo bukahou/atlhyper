@@ -26,6 +26,10 @@ func pathOf(steps []*step, views []model.TraceStep) model.TracePath {
 			b.link(from, key, v.DurationMs)
 		}
 	}
+	for _, l := range b.out.Links {
+		n := &b.out.Nodes[b.nodes[l.Target]]
+		n.Calls, n.WaitMs = n.Calls+l.Count, round(n.WaitMs+l.Ms)
+	}
 	setColumns(&b.out, b.nodes)
 	return b.out
 }

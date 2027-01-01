@@ -28,6 +28,10 @@ export function flowOf(spans: Schemas["APMSpan"][], { slowest = "", onPath, runs
     if (parent && parent.serviceName !== s.serviceName) link(keyOf(parent), keyOf(s), s.durationMs);
     if (s.db) link(keyOf(s), `database:${s.db.system}`, s.durationMs);
   }
+  const into = (key: string) => {
+    const calls = [...links.values()].filter((l) => l.target === key);
+    return { calls: calls.reduce((n, l) => n + l.count, 0), waitMs: calls.reduce((n, l) => n + l.ms, 0) };
+  };
   const failedIn = (name: string) => spans.some((s) => s.serviceName === name && !s.db && s.statusCode === "STATUS_CODE_ERROR");
   const slow = spans.find((s) => s.spanId === slowest);
   return {
@@ -40,8 +44,8 @@ export function flowOf(spans: Schemas["APMSpan"][], { slowest = "", onPath, runs
     path: {
       columns: names.length + (databases.length > 0 ? 1 : 0), links: [...links.values()],
       nodes: [
-        ...names.map((name, i) => ({ key: `service:${i}`, kind: "service" as const, service: i, target: "", mark: "", column: i, failed: failedIn(name), slowest: !!slow && !slow.db && slow.serviceName === name })),
-        ...databases.map((system) => ({ key: `database:${system}`, kind: "database" as const, service: -1, target: system, mark: "DB", column: names.length, failed: spans.some((s) => s.db?.system === system && s.statusCode === "STATUS_CODE_ERROR"), slowest: slow?.db?.system === system })),
+        ...names.map((name, i) => ({ key: `service:${i}`, kind: "service" as const, service: i, target: "", mark: "", column: i, failed: failedIn(name), slowest: !!slow && !slow.db && slow.serviceName === name, ...into(`service:${i}`) })),
+        ...databases.map((system) => ({ key: `database:${system}`, kind: "database" as const, service: -1, target: system, mark: "DB", column: names.length, failed: spans.some((s) => s.db?.system === system && s.statusCode === "STATUS_CODE_ERROR"), slowest: slow?.db?.system === system, ...into(`database:${system}`) })),
       ],
     },
   };

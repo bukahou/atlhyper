@@ -187,3 +187,24 @@ func TestOf_Text(t *testing.T) {
 		}
 	}
 }
+
+// 每一块被调用几次、一共等了多久：media 有两个调用方（各算各的再加起来），没人调的是 0
+func TestOf_PathCallsPerNode(t *testing.T) {
+	v := Of(detail(100,
+		at("a", "", "gateway", server, 0, 100),
+		at("b", "a", "gateway", client, 0, 60), at("c", "b", "library", server, 1, 55.333),
+		at("e", "c", "library", client, 3, 20.126), at("f", "e", "media", server, 4, 15.1),
+		query("q", "f", "media", 5, 10.005, "mysql", "SELECT", "drama", ""), query("r", "f", "media", 16, 0.014, "mysql", "SELECT", "drama", ""),
+		at("g", "a", "gateway", client, 70, 20), at("h", "g", "media", server, 71, 15.3),
+		at("k", "a", "gateway", client, 91, 7), at("l", "k", "media", server, 92, 5.2),
+	))
+	got := ""
+	for _, n := range v.Path.Nodes {
+		name := n.Target
+		if n.Service >= 0 {
+			name = v.Services[n.Service].Name
+		}
+		got += fmt.Sprintf("%s %d 次 %v ms\n", name, n.Calls, n.WaitMs)
+	}
+	expectLines(t, got, "gateway 0 次 0 ms\nlibrary 1 次 60 ms\nmedia 3 次 47.13 ms\nmysql 2 次 10.02 ms\n")
+}
