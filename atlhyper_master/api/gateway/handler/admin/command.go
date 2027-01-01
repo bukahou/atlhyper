@@ -21,11 +21,6 @@ func NewCommandHandler(svc service.Service) *CommandHandler {
 
 // GetStatus 获取指令状态
 func (h *CommandHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	commandID := r.PathValue("id")
 	if commandID == "" {
 		handler.WriteError(w, http.StatusBadRequest, "command_id required")

@@ -33,9 +33,8 @@ func NewSLOHandler(querySvc service.Query, opsSvc service.Ops) *SLOHandler {
 
 // requireCluster 请求里的 cluster_id；没给时已写出 400（⛔ 不回落到「第一个集群」：多集群时它是随机的，写操作会落错集群）
 func requireCluster(w http.ResponseWriter, r *http.Request) (string, bool) {
-	id := r.URL.Query().Get("cluster_id")
-	if id == "" {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
+	id, ok := handler.RequireClusterID(w, r)
+	if !ok {
 		return "", false
 	}
 	return id, true

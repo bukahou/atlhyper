@@ -10,10 +10,7 @@ import (
 // 不在结果里的类（ConfigMap、Secret、NetworkPolicy、ServiceAccount、LimitRange、Namespace）没有正常与否之分
 func AbnormalCounts(snap *cluster.ClusterSnapshot) map[string]*int {
 	out := map[string]*int{}
-	services := append([]cluster.Service(nil), snap.Services...)
-	for i := range services {
-		services[i].Backends = serviceresolve.Of(snap).SelectedBackends(&services[i])
-	}
+	services := serviceresolve.Of(snap).WithBackends(snap.Services)
 	count := func(kind string, n int) { out[kind] = &n }
 	bad := func(t model.Tone) bool { return t == model.ToneWarn || t == model.ToneCrit }
 

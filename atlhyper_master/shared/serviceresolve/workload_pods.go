@@ -107,6 +107,15 @@ func SelectorMatches(selector, labels map[string]string) bool {
 	return true
 }
 
+// WithBackends 另一份 services，每个都带上后面的 Pod（SelectedBackends）；不动传进来的
+func (s Resolver) WithBackends(services []cluster.Service) []cluster.Service {
+	out := append([]cluster.Service(nil), services...)
+	for i := range out {
+		out[i].Backends = s.SelectedBackends(&out[i])
+	}
+	return out
+}
+
 // SelectedBackends Service 后面的 Pod：Agent 带了 EndpointSlice 信息就照用；没带时按选择器从快照的 Pod 推出
 // （与端点控制器认 Pod 的规则一致：同命名空间、标签满足选择器、没结束；就绪看 Ready 条件）。没有选择器的返回 nil
 func (s Resolver) SelectedBackends(svc *cluster.Service) *cluster.ServiceBackends {

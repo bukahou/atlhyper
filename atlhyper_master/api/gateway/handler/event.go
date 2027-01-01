@@ -30,16 +30,10 @@ func NewEventHandler(svc service.Query) *EventHandler {
 
 // List 列出事件
 func (h *EventHandler) List(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	// 解析查询参数
 	params := r.URL.Query()
-	clusterID := params.Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "cluster_id required")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 
@@ -178,11 +172,6 @@ func (h *EventHandler) listFromDatabase(w http.ResponseWriter, r *http.Request, 
 
 // ListByResource 按资源查询事件
 func (h *EventHandler) ListByResource(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	params := r.URL.Query()
 	clusterID := params.Get("cluster_id")
 	kind := params.Get("kind")

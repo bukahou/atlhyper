@@ -43,9 +43,8 @@ func (h *CodeSourcesHandler) List(w http.ResponseWriter, r *http.Request) {
 	if !h.ready(w) {
 		return
 	}
-	clusterID := ClusterIDFromQuery(r)
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	res, err := h.svc.Sources(r.Context(), clusterID)

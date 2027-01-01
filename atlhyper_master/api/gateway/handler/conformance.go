@@ -64,9 +64,8 @@ func (h *ConformanceHandler) Service(w http.ResponseWriter, r *http.Request) {
 
 // List GET /api/v2/observe/conformance?cluster_id&env：全部服务的一览（缺项多的在前）；集群还没有快照时 404 not_found
 func (h *ConformanceHandler) List(w http.ResponseWriter, r *http.Request) {
-	clusterID := ClusterIDFromQuery(r)
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	env, ok := envParam(r)

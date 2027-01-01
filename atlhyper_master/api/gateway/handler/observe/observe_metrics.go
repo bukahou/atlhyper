@@ -11,13 +11,8 @@ import (
 
 // MetricsSummary GET /api/v2/observe/metrics/summary (Dashboard: 快照直读)
 func (h *ObserveHandler) MetricsSummary(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-	clusterID, ok := requireClusterID(r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
-		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
@@ -38,9 +33,8 @@ func (h *ObserveHandler) MetricsSummary(w http.ResponseWriter, r *http.Request) 
 
 // MetricsNodeDetail GET /api/v2/observe/metrics/nodes/{name}：节点表那一行 + 硬件与系统
 func (h *ObserveHandler) MetricsNodeDetail(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := requireClusterID(r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
-		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 	detail, err := h.querySvc.GetNodeDetail(r.Context(), clusterID, r.PathValue("name"))

@@ -20,13 +20,8 @@ import (
 // TracesList GET /api/v2/observe/traces
 // 默认 15m 从快照直读；自定义时间走 Command/MQ 查询 ClickHouse
 func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-	clusterID, ok := requireClusterID(r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
-		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
@@ -158,9 +153,8 @@ func (h *ObserveHandler) writeTraceList(w http.ResponseWriter, r *http.Request, 
 
 // TracesDetail GET /api/v2/observe/traces/{id}
 func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := requireClusterID(r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
-		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
@@ -194,13 +188,8 @@ func (e *traceParseError) Unwrap() error { return e.err }
 // 相关性分析（对齐 Elastic APM Correlations）：慢/错的入口 span 相比
 // 全量，哪些属性值显著超标。mode = latency | failure（默认 failure）。
 func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-	clusterID, ok := requireClusterID(r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
-		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 

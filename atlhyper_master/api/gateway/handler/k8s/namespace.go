@@ -25,14 +25,8 @@ func NewNamespaceHandler(svc service.Query) *NamespaceHandler {
 // List 获取 Namespace 列表
 // GET /api/v2/namespaces?cluster_id=xxx
 func (h *NamespaceHandler) List(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
+	clusterID, ok := handler.RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	snap, ok := requireSnapshot(w, r, h.svc, clusterID)
@@ -40,13 +34,7 @@ func (h *NamespaceHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	namespaces, err := h.svc.GetNamespaces(r.Context(), clusterID)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "查询 Namespace 失败")
-		return
-	}
-
-	items := convert.NamespaceItems(namespaces)
+	items := convert.NamespaceItems(snap.Namespaces)
 	body := listResponse(snap, cluster.StaleKindNamespaces, items, len(items))
 	// podCount 是 Agent 从这一轮快照里的 Pod 数的：Pod 没采到时是 0、沿用时是上次的数
 	body["countCollection"] = model.NamespaceCountCollection{Pods: convert.ListCollectionOf(snap, cluster.StaleKindPods, time.Now())}

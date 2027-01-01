@@ -94,9 +94,8 @@ func partsFor(scope string) apmwindow.Parts {
 // ForScope 某个 scope 的处理函数
 func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		clusterID := ClusterIDFromQuery(r)
-		if clusterID == "" {
-			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+		clusterID, ok := RequireClusterID(w, r)
+		if !ok {
 			return
 		}
 		rng, err := h.insightWindow(r, insightDefaultWindow)

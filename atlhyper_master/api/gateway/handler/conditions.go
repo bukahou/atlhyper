@@ -25,9 +25,8 @@ func NewConditionsHandler(svc alertcond.Conditions) *ConditionsHandler {
 
 // List GET /api/v2/notify/conditions?cluster_id=
 func (h *ConditionsHandler) List(w http.ResponseWriter, r *http.Request) {
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	if h.svc == nil {

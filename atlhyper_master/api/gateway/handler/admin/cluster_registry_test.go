@@ -279,29 +279,6 @@ func TestClusterRegistryUnregister(t *testing.T) {
 	}
 }
 
-// 每个处理函数只接受自己的方法（路由层已按方法注册，这里是第二道）
-func TestClusterRegistry_WrongMethod(t *testing.T) {
-	h := newClusterRegistryHandlerForTest(&stubClusterRegistrySvc{})
-	cases := []struct {
-		name    string
-		handle  http.HandlerFunc
-		request *http.Request
-	}{
-		{"List", h.List, clusterRegistryRequest(http.MethodPost, "", "")},
-		{"Register", h.Register, clusterRegistryRequest(http.MethodGet, "", "")},
-		{"UpdateProfile", h.UpdateProfile, clusterRegistryRequest(http.MethodPost, "", "c1")},
-		{"IssueToken", h.IssueToken, clusterRegistryRequest(http.MethodGet, "", "c1")},
-		{"Unregister", h.Unregister, clusterRegistryRequest(http.MethodPost, "", "c1")},
-	}
-	for _, c := range cases {
-		rec := httptest.NewRecorder()
-		c.handle(rec, c.request)
-		if rec.Code != http.StatusMethodNotAllowed {
-			t.Errorf("%s: status = %d, want 405", c.name, rec.Code)
-		}
-	}
-}
-
 // assertSameJSON 按 JSON 语义比较（忽略键顺序与空白）
 func assertSameJSON(t *testing.T, got, want string) {
 	t.Helper()

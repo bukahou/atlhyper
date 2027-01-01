@@ -62,11 +62,6 @@ func (b logsQueryBody) params() command.QueryLogsParams {
 // 所有日志查询统一走 Command → Agent → ClickHouse（Kibana 模式）
 // 日志不缓存在 Master 内存中，按需实时查询
 func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	// 请求体只认这些字段：⛔ 不把浏览器给的任意键（含子动作）带给 Agent
 	var body logsQueryBody
 	dec := json.NewDecoder(r.Body)
@@ -118,13 +113,8 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 //
 // 直方图始终走 ClickHouse 聚合查询，返回 ~30 个预聚合桶
 func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-	clusterID, ok := requireClusterID(r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
-		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 

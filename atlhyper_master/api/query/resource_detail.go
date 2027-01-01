@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master/changes/record"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/shared/serviceresolve"
 	"AtlHyper/common/logger"
 	"AtlHyper/model/cluster"
 )
@@ -35,9 +36,8 @@ type sloDomainLister interface {
 // 对象不在快照里（或还没有快照）时返回 (nil, nil)，由网关分开说
 type ResourceDetailQuery struct {
 	store   datahub.Store
-	changes latestChanges // 可选：nil 时 Deployment 的「上次更新」为空
-	// probes 可选：nil 时 Ingress 的证书都是「探测里没有」
-	probes ProbeStatusReader
+	changes latestChanges     // 可选：nil 时 Deployment 的「上次更新」为空
+	probes  ProbeStatusReader // 可选：nil 时 Ingress 的证书都是「探测里没有」
 	// sloDomains 可选：nil 时 Ingress 不链到 SLO
 	sloDomains sloDomainLister
 }
@@ -195,7 +195,7 @@ func (q *ResourceDetailQuery) GetIngressDetail(ctx context.Context, clusterID, n
 	}
 	for i := range snap.Ingresses {
 		if ing := &snap.Ingresses[i]; ing.Summary.Namespace == namespace && ing.Summary.Name == name {
-			out := convert.IngressDetail(ing, withBackends(snap, append([]cluster.Service(nil), snap.Services...)))
+			out := convert.IngressDetail(ing, serviceresolve.Of(snap).WithBackends(snap.Services))
 			out.Certs = q.ingressCerts(ctx, clusterID, tlsHosts(out.TLS))
 			if out.SLOHosts, err = q.ingressSLOHosts(ctx, clusterID, &out); err != nil {
 				return nil, err

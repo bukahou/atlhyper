@@ -39,9 +39,8 @@ const maxFinishedPlans = 50
 // List GET /api/v2/plans?cluster_id=&incident_id=&needs_verification=
 func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	clusterID := q.Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	out := PlanList{Plans: []*model.ActionPlan{}, Leftover: []*model.ActionPlan{}}

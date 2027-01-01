@@ -9,10 +9,6 @@ import (
 
 // LatencyDistribution GET /api/v2/slo/domains/latency：一个域名在查看窗口里的延迟与状态码分布
 func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
 	clusterID, ok := requireCluster(w, r)
 	if !ok {
 		return

@@ -150,11 +150,6 @@ func conversationIDOf(w http.ResponseWriter, r *http.Request) (int64, bool) {
 
 // getMessages 获取对话消息
 func (h *AIHandler) getMessages(w http.ResponseWriter, r *http.Request, convID int64) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	userID, ok := middleware.GetUserID(r.Context())
 	if !ok {
 		handler.WriteError(w, http.StatusUnauthorized, "未获取到用户信息")
@@ -203,11 +198,6 @@ type chatRequest struct {
 
 // Chat 处理 /api/v2/ai/chat (SSE 流式响应)
 func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	userID, ok := middleware.GetUserID(r.Context())
 	if !ok {
 		handler.WriteError(w, http.StatusUnauthorized, "未获取到用户信息")

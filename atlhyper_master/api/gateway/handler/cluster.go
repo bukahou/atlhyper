@@ -20,11 +20,6 @@ func NewClusterHandler(svc service.Query) *ClusterHandler {
 
 // List 列出所有集群
 func (h *ClusterHandler) List(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
 	clusters, err := h.svc.ListClusters(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list clusters")

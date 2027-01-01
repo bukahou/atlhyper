@@ -34,11 +34,6 @@ func (h *OpsHandler) SecretData(w http.ResponseWriter, r *http.Request) {
 
 // readKeyValues 经指令通道读 ConfigMap / Secret 的键值（30 秒超时），解开后原样交给页面
 func (h *OpsHandler) readKeyValues(w http.ResponseWriter, r *http.Request, action, kind string) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	var req KeyValuesRequest
 	if !decodeOpsRequest(w, r, &req) {
 		return

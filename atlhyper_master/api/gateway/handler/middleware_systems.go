@@ -18,9 +18,8 @@ func NewMiddlewareSystemsHandler(svc service.QueryMiddleware) *MiddlewareSystems
 
 // List GET /api/v2/observe/middleware?cluster_id=
 func (h *MiddlewareSystemsHandler) List(w http.ResponseWriter, r *http.Request) {
-	clusterID := ClusterIDFromQuery(r)
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	out, err := h.svc.ListMiddleware(r.Context(), clusterID)

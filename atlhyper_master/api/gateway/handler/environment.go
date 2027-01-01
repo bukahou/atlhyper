@@ -85,9 +85,8 @@ func (h *EnvironmentHandler) cluster(w http.ResponseWriter, r *http.Request) (st
 	if !h.ready(w) {
 		return "", false
 	}
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return "", false
 	}
 	return clusterID, true

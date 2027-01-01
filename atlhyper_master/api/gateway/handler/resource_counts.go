@@ -24,9 +24,8 @@ func NewResourceCountsHandler(svc resourceCountsReader) *ResourceCountsHandler {
 
 // Get 基础设施页签与 K8s 资源左侧每类的个数；集群还没有快照时 404 not_found
 func (h *ResourceCountsHandler) Get(w http.ResponseWriter, r *http.Request) {
-	clusterID := ClusterIDFromQuery(r)
-	if clusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+	clusterID, ok := RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	out, err := h.svc.GetResourceCounts(r.Context(), clusterID)

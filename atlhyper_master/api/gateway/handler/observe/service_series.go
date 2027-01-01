@@ -18,9 +18,8 @@ import (
 // namespace、env 限定范围（env 省略 = 全部环境，给空串 = 只要没报环境的）；缓存按完整的参数分开。
 // 快照里没见过的服务名 404 not_found（不下发）；早于 8 天的只要存着就给
 func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := requireClusterID(r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
-		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 	span, stored, ok := serviceSpan(w, r)

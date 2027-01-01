@@ -112,11 +112,6 @@ func (h *GitHubHandler) verifyOwnerInstallation(ctx context.Context, installatio
 
 // Connection GET /api/github/connection — 获取连接状态
 func (h *GitHubHandler) Connection(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	inst, err := h.querySvc.GetGitHubInstallation(r.Context())
 	if err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "获取连接状态失败")
@@ -136,21 +131,12 @@ func (h *GitHubHandler) Connection(w http.ResponseWriter, r *http.Request) {
 
 // GitHubNotConfigured GET /api/github/connection —— 部署时没给 GitHub App 凭据时用：明说没配置（页面据此提示，而不是当成取失败）
 func GitHubNotConfigured(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
 	handler.WriteJSON(w, http.StatusOK, connectionResponse{Message: "获取成功", Data: github.ConnectionStatus{Configured: false, Connected: false}})
 }
 
 // Connect POST /api/github/connect — 发起 GitHub App 安装
 // 优先自动检测已有安装，无需用户手动操作；无安装时才跳转 GitHub
 func (h *GitHubHandler) Connect(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	if h.installs == nil {
 		handler.WriteError(w, http.StatusInternalServerError, "GitHub App 未配置")
 		return
@@ -181,11 +167,6 @@ func (h *GitHubHandler) Connect(w http.ResponseWriter, r *http.Request) {
 
 // Callback POST /api/github/callback — GitHub App 安装回调
 func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	var req struct {
 		InstallationID int64  `json:"installationId"`
 		SetupAction    string `json:"setupAction"`
@@ -248,11 +229,6 @@ func (h *GitHubHandler) findOwnerInstallation(ctx context.Context) (github.Insta
 
 // Disconnect DELETE /api/github/disconnect — 断开连接
 func (h *GitHubHandler) Disconnect(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodDelete {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	if err := h.opsSvc.DeleteGitHubInstallation(r.Context()); err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "断开连接失败")
 		return
@@ -265,11 +241,6 @@ func (h *GitHubHandler) Disconnect(w http.ResponseWriter, r *http.Request) {
 
 // Repos GET /api/github/repos — 已授权的仓库（GitHub App 安装范围里的）
 func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	// 获取安装记录
 	inst, err := h.querySvc.GetGitHubInstallation(r.Context())
 	if err != nil {

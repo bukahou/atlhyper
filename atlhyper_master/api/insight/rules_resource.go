@@ -122,11 +122,7 @@ func resourceInsight(snap *cluster.ClusterSnapshot, k resourceKey, active []*aio
 	case "ingress":
 		for i := range snap.Ingresses {
 			if ing := &snap.Ingresses[i]; ing.Summary.Namespace == k.namespace && ing.Summary.Name == k.name {
-				services := append([]cluster.Service(nil), snap.Services...)
-				for j := range services {
-					services[j].Backends = serviceresolve.Of(snap).SelectedBackends(&services[j])
-				}
-				return statusInsight(k.kind, convert.IngressDetail(ing, services).Status), nil
+				return statusInsight(k.kind, convert.IngressDetail(ing, serviceresolve.Of(snap).WithBackends(snap.Services)).Status), nil
 			}
 		}
 	case "persistentvolume":

@@ -44,11 +44,6 @@ type DeploymentImageRequest struct {
 // PodRestart 重启 Pod（通过删除触发重建）
 // POST /api/v2/ops/pods/restart
 func (h *OpsHandler) PodRestart(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	var req PodRestartRequest
 	if !decodeOpsRequest(w, r, &req) {
 		return
@@ -81,11 +76,6 @@ func (h *OpsHandler) PodRestart(w http.ResponseWriter, r *http.Request) {
 // DeploymentScale 扩缩容
 // POST /api/v2/ops/deployments/scale
 func (h *OpsHandler) DeploymentScale(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	var req DeploymentScaleRequest
 	if !decodeOpsRequest(w, r, &req) {
 		return
@@ -142,11 +132,6 @@ func (h *OpsHandler) DaemonSetRestart(w http.ResponseWriter, r *http.Request) {
 
 // restartWorkload 滚动重启一个工作负载：下发重启指令，Agent 按类型改 Pod 模板上的重启时刻注解
 func (h *OpsHandler) restartWorkload(w http.ResponseWriter, r *http.Request, kind string) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	var req DeploymentRestartRequest
 	if !decodeOpsRequest(w, r, &req) {
 		return
@@ -179,11 +164,6 @@ func (h *OpsHandler) restartWorkload(w http.ResponseWriter, r *http.Request, kin
 // DeploymentImage 更新 Deployment 镜像
 // POST /api/v2/ops/deployments/image
 func (h *OpsHandler) DeploymentImage(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
 	var req DeploymentImageRequest
 	if !decodeOpsRequest(w, r, &req) {
 		return

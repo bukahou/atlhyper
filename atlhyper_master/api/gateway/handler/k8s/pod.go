@@ -26,14 +26,8 @@ func NewPodHandler(svc service.Query) *PodHandler {
 // List 获取 Pod 列表
 // GET /api/v2/pods?cluster_id=xxx&namespace=xxx&node=xxx&phase=xxx&limit=50&offset=0
 func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
+	clusterID, ok := handler.RequireClusterID(w, r)
+	if !ok {
 		return
 	}
 	snap, ok := requireSnapshot(w, r, h.svc, clusterID)
