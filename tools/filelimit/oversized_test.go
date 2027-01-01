@@ -8,7 +8,7 @@ var oversized = map[string]int{
 	"atlhyper_master/api/query/incidents/chain/evidence.go":      320,
 	"atlhyper_master/api/query/incidents/chain/history.go":       334,
 	"atlhyper_master/api/query/changes.go":                       370,
-	"atlhyper_master/api/query/metrics_hardware.go":              322,
+	"atlhyper_master/api/query/infra/metrics_hardware.go":        322,
 	"atlhyper_master/api/query/overview.go":                      431,
 	"atlhyper_master/api/query/resource_detail.go":               430,
 	"atlhyper_master/api/service/interfaces.go":                  371,

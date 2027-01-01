@@ -47,6 +47,7 @@ import (
 	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/api/query"
 	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
+	infraquery "AtlHyper/atlhyper_master/api/query/infra"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/accountmail"
 	"AtlHyper/atlhyper_master/auth/externallogin"
@@ -415,7 +416,7 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
-		Machines:   query.MachineDeps{Registry: outside, PublicURL: cfg.Server.PublicURL, Disks: capacitySvc, Health: health},
+		Machines:   infraquery.MachineDeps{Registry: outside, PublicURL: cfg.Server.PublicURL, Disks: capacitySvc, Health: health},
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
 		About:      query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		LogGaps:    logGaps, Clocks: clocks, Telemetry: telemetryGaps, ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,

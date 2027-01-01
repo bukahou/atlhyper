@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	infraquery "AtlHyper/atlhyper_master/api/query/infra"
 	"AtlHyper/atlhyper_master/api/query/querytest"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -28,7 +29,7 @@ func storeNotReady() *cluster.ClusterSnapshot {
 func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 	snap := storeNotReady()
 	services := servicesquery.NewServicesQuery(&querytest.MockStoreForOverview{Snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, nil)
-	otel := NewOTelQuery(&querytest.SnapStore{Snap: snap}, nil)
+	otel := infraquery.NewOTelQuery(&querytest.SnapStore{Snap: snap}, nil)
 	ctx := context.Background()
 	for name, read := range map[string]func() error{
 		"服务列表": func() error { _, err := services.ListServiceRows(ctx, "c1", nil, apm.ServiceScope{}); return err },
@@ -54,7 +55,7 @@ func TestStoreNotReady_ListsAreNotEmpty(t *testing.T) {
 
 // K8s 自己知道的照常：基础设施页有几台节点、几个 Pod、申请了多少；用量是不知道
 func TestStoreNotReady_InfraSummaryKeepsK8s(t *testing.T) {
-	sum, err := NewOTelQuery(&querytest.SnapStore{Snap: storeNotReady()}, nil).GetInfraSummary(context.Background(), "c1")
+	sum, err := infraquery.NewOTelQuery(&querytest.SnapStore{Snap: storeNotReady()}, nil).GetInfraSummary(context.Background(), "c1")
 	if err != nil {
 		t.Fatal(err)
 	}

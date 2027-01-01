@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	infraquery "AtlHyper/atlhyper_master/api/query/infra"
 	"AtlHyper/atlhyper_master/api/query/querytest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/model/agent"
@@ -13,7 +14,7 @@ import (
 // 关于页：没有装遥测不是采集器停了
 func TestBuildAbout_TelemetryNotInstalled(t *testing.T) {
 	now := time.Now()
-	fresh, err := NewOTelQuery(&querytest.SnapStore{Snap: &cluster.ClusterSnapshot{FetchedAt: now, Telemetry: cluster.TelemetryNone}}, nil).GetSignalFreshness(t.Context(), "c1")
+	fresh, err := infraquery.NewOTelQuery(&querytest.SnapStore{Snap: &cluster.ClusterSnapshot{FetchedAt: now, Telemetry: cluster.TelemetryNone}}, nil).GetSignalFreshness(t.Context(), "c1")
 	if err != nil {
 		t.Fatal(err)
 	}

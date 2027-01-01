@@ -7,6 +7,7 @@ import (
 
 	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
 	"AtlHyper/atlhyper_master/api/query/incidents/chain"
+	infraquery "AtlHyper/atlhyper_master/api/query/infra"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
@@ -32,16 +33,16 @@ type AdminRepos struct {
 // QueryServiceDeps QueryService 全部依赖
 // 严格限定：每个字段都被某个功能域小服务用到，禁止新增未使用的依赖
 type QueryServiceDeps struct {
-	Machines     MachineDeps                     // 不在 K8s 里的机器
+	Machines     infraquery.MachineDeps          // 不在 K8s 里的机器
 	Store        datahub.Store                   // 必需
 	Bus          mq.Producer                     // 必需
 	EventRepo    database.ClusterEventRepository // 必需（Alert Trends）
 	SLORepo      database.SLORepository          // 必需（Phase 2 新增）
 	AIOpsEngine  aiops.Engine                    // 可选，nil = AIOps 查询返回空
 	AIOpsAI      *investigation.Enricher         // 可选，nil = AI 增强禁用
-	LogGaps      LogGapReader                    // 可选，nil = 日志新鲜度不判断流
-	Clocks       ClockReader                     // 可选，nil = 不看集群的时钟差多少
-	Telemetry    TelemetryGapReader              // 可选，nil = 存储还没就绪时说不出最后一条数据在什么时候
+	LogGaps      infraquery.LogGapReader         // 可选，nil = 日志新鲜度不判断流
+	Clocks       infraquery.ClockReader          // 可选，nil = 不看集群的时钟差多少
+	Telemetry    infraquery.TelemetryGapReader   // 可选，nil = 存储还没就绪时说不出最后一条数据在什么时候
 	AdminRepos   AdminRepos                      // 必需（管理查询）
 	GitHubRepos  GitHubRepos                     // 必需（GitHub 集成）
 	UserRepo     database.UserRepository         // 必需（用户管理）

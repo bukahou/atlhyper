@@ -5,16 +5,17 @@ package service
 import (
 	"AtlHyper/atlhyper_master/api/query"
 	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
+	infraquery "AtlHyper/atlhyper_master/api/query/infra"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 )
 
 var (
 	_ QueryK8s             = (*query.K8sQuery)(nil)
 	_ QueryResourceDetail  = (*query.ResourceDetailQuery)(nil)
-	_ QueryOTel            = (*query.OTelQuery)(nil)
-	_ QueryMachines        = (*query.MachineQuery)(nil)
-	_ QueryHome            = (*query.HomeQuery)(nil)
-	_ QueryMiddleware      = (*query.MiddlewareQuery)(nil)
+	_ QueryOTel            = (*infraquery.OTelQuery)(nil)
+	_ QueryMachines        = (*infraquery.MachineQuery)(nil)
+	_ QueryHome            = (*infraquery.HomeQuery)(nil)
+	_ QueryMiddleware      = (*infraquery.MiddlewareQuery)(nil)
 	_ QueryHistory         = (*query.HistoryQuery)(nil)
 	_ QuerySLO             = (*query.SLOQuery)(nil)
 	_ QueryAIOps           = (*incidentsquery.AIOpsQuery)(nil)

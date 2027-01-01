@@ -7,6 +7,7 @@ package query
 
 import (
 	incidentsquery "AtlHyper/atlhyper_master/api/query/incidents"
+	infraquery "AtlHyper/atlhyper_master/api/query/infra"
 	servicesquery "AtlHyper/atlhyper_master/api/query/services"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
@@ -17,7 +18,7 @@ import (
 type QueryService struct {
 	*K8sQuery
 	*ResourceDetailQuery
-	*OTelQuery
+	*infraquery.OTelQuery
 	*SLOQuery
 	*incidentsquery.AIOpsQuery
 	*OverviewQuery
@@ -32,9 +33,9 @@ type QueryService struct {
 	*servicesquery.ServicesQuery
 	*SearchQuery
 	*servicesquery.ConformanceQuery
-	*MachineQuery
-	*HomeQuery
-	*MiddlewareQuery
+	*infraquery.MachineQuery
+	*infraquery.HomeQuery
+	*infraquery.MiddlewareQuery
 	*HistoryQuery
 }
 
@@ -68,7 +69,7 @@ func NewOverviewQuery(store datahub.Store, bus mq.Producer, eventRepo database.C
 func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q := &QueryService{
 		K8sQuery:      NewK8sQuery(deps.Store),
-		OTelQuery:     NewOTelQuery(deps.Store, deps.AIOpsEngine),
+		OTelQuery:     infraquery.NewOTelQuery(deps.Store, deps.AIOpsEngine),
 		SLOQuery:      NewSLOQuery(deps.SLORepo),
 		AIOpsQuery:    incidentsquery.NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
 		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo, deps.AdminRepos.Command),
@@ -80,8 +81,8 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
-	q.MachineQuery = NewMachineQuery(deps.Store, deps.Machines)
-	q.MiddlewareQuery = NewMiddlewareQuery(deps.Store, deps.AIOpsEngine)
+	q.MachineQuery = infraquery.NewMachineQuery(deps.Store, deps.Machines)
+	q.MiddlewareQuery = infraquery.NewMiddlewareQuery(deps.Store, deps.AIOpsEngine)
 	q.HistoryQuery = NewHistoryQuery(deps.LongHistory)
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
@@ -102,7 +103,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.ServicesQuery.SLOTargets = q.SLOQuery
 	q.ServicesQuery.Releases = q.ChangeQuery
 	q.ServicesQuery.Colors, q.ServicesQuery.Stored = deps.ServiceColors, deps.LongHistory
-	q.HomeQuery = &HomeQuery{graph: q.ServicesQuery, nodes: q.OTelQuery, outside: q.MachineQuery}
+	q.HomeQuery = &infraquery.HomeQuery{Graph: q.ServicesQuery, Nodes: q.OTelQuery, Outside: q.MachineQuery}
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
 	q.ConformanceQuery = servicesquery.NewConformanceQuery(deps.Store)
 	if deps.ErrorGroups != nil {
@@ -123,7 +124,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.Hardware = q.OTelQuery
 	q.AIOpsQuery.StartedAt = deps.About.StartedAt
 	q.AIOpsQuery.ToolView = deps.AIToolView
-	q.AIOpsQuery.ErrorNames, q.OTelQuery.health = deps.ErrorGroupNames, deps.Machines.Health
-	q.OTelQuery.logGaps, q.OTelQuery.clocks, q.OTelQuery.telemetry, q.OTelQuery.disks = deps.LogGaps, deps.Clocks, deps.Telemetry, deps.Machines.Disks
+	q.AIOpsQuery.ErrorNames, q.OTelQuery.Health = deps.ErrorGroupNames, deps.Machines.Health
+	q.OTelQuery.LogGaps, q.OTelQuery.Clocks, q.OTelQuery.Telemetry, q.OTelQuery.Disks = deps.LogGaps, deps.Clocks, deps.Telemetry, deps.Machines.Disks
 	return q
 }
