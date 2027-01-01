@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -63,7 +64,7 @@ func TestErrorCode(t *testing.T) {
 // 额度用完：错误码不变，错误分段另带是哪个用途、哪个周期、什么时候恢复
 func TestBudgetExhaustedChunk(t *testing.T) {
 	resets := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
-	err := fmt.Errorf("角色 chat: %w", &BudgetExhaustedError{Exhaustion: budget.Exhaustion{Role: "chat", Period: budget.PeriodDaily, ResetsAt: resets}})
+	err := fmt.Errorf("角色 chat: %w", &BudgetExhaustedError{BudgetExhaustion: aiops.BudgetExhaustion{Role: "chat", Period: budget.PeriodDaily, ResetsAt: resets}})
 	if !errors.Is(err, ErrBudgetExhausted) || ErrorCode(err) != CodeBudgetExhausted {
 		t.Fatalf("仍认作额度用完：%v %s", err, ErrorCode(err))
 	}

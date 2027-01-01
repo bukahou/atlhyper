@@ -28,7 +28,7 @@ type queueAI struct {
 
 func (s *queueAI) RouteRole(_ context.Context, role string) (*ai.RoleRoute, error) {
 	if s.exhausted.Load() {
-		return nil, &ai.BudgetExhaustedError{Exhaustion: budget.Exhaustion{Role: role, Period: budget.PeriodDaily}}
+		return nil, &ai.BudgetExhaustedError{BudgetExhaustion: aiops.BudgetExhaustion{Role: role, Period: budget.PeriodDaily}}
 	}
 	return &ai.RoleRoute{}, nil
 }

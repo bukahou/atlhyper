@@ -4,8 +4,6 @@ package aiops
 
 import (
 	"time"
-
-	"AtlHyper/atlhyper_master_v2/ai/budget"
 )
 
 // 复发时没有重新自动调查的原因（InvestigationSkip.Reason）
@@ -57,7 +55,7 @@ type InvestigationSkip struct {
 	// GroupKind reason = grouped：哪一种组（model.CoGroupKind*）；旧记录没有，按同一时刻那一种写
 	GroupKind string `json:"groupKind,omitempty"`
 	// Budget reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复
-	Budget *budget.Exhaustion `json:"budget,omitempty"`
+	Budget *BudgetExhaustion `json:"budget,omitempty"`
 	// ConfidencePct / LastTokens reason = fresh_conclusion：沿用的那份结论对根因的把握（百分数）、那一次用了多少 token（输入 + 输出）
 	ConfidencePct int `json:"confidencePct,omitempty"`
 	LastTokens    int `json:"lastTokens,omitempty"`
@@ -69,6 +67,14 @@ type InvestigationSkip struct {
 	WaitSeconds   int   `json:"waitSeconds,omitempty"`
 	LimitSeconds  int   `json:"limitSeconds,omitempty"`
 	ActiveSeconds int64 `json:"activeSeconds,omitempty"`
+}
+
+// BudgetExhaustion 额度用完了：哪个用途、哪个周期（budget.Period*）、哪一项（budget.Limit*）、什么时候恢复
+type BudgetExhaustion struct {
+	Role     string    `json:"role"`
+	Period   string    `json:"period"`
+	Limit    string    `json:"limit"`
+	ResetsAt time.Time `json:"resetsAt"`
 }
 
 // InvestigationScopeSubject 每天上限按同一个对象、同一条检测算（跨事件）

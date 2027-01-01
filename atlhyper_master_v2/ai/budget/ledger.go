@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/logger"
 )
@@ -122,27 +123,19 @@ const (
 	LimitOutputTokens = "output_tokens" // 输出 token
 )
 
-// Exhaustion 额度用完了：哪个用途、哪个周期、哪一项、什么时候恢复
-type Exhaustion struct {
-	Role     string    `json:"role"`
-	Period   string    `json:"period"`
-	Limit    string    `json:"limit"`
-	ResetsAt time.Time `json:"resetsAt"`
-}
-
 // ExhaustionOf 当前周期额度用完时说清是哪个周期、哪一项、什么时候恢复（与 HasRemaining 同一组限额）；还有余额或不限额为 nil。
 // 日与月都用完时按月（恢复得晚）；同一周期几项都用完时按次数、输入 token、输出 token 的顺序取第一项
-func ExhaustionOf(b *database.AIRoleBudget, now time.Time) *Exhaustion {
+func ExhaustionOf(b *database.AIRoleBudget, now time.Time) *aiops.BudgetExhaustion {
 	if b == nil || HasRemaining(b) {
 		return nil
 	}
 	now = now.UTC()
 	y, m, d := now.Date()
 	if limit := firstOver(b.MonthlyCallLimit, b.MonthlyCallsUsed, b.MonthlyInputTokenLimit, b.MonthlyInputTokensUsed, b.MonthlyOutputTokenLimit, b.MonthlyOutputTokensUsed); limit != "" {
-		return &Exhaustion{Role: b.Role, Period: PeriodMonthly, Limit: limit, ResetsAt: time.Date(y, m+1, 1, 0, 0, 0, 0, time.UTC)}
+		return &aiops.BudgetExhaustion{Role: b.Role, Period: PeriodMonthly, Limit: limit, ResetsAt: time.Date(y, m+1, 1, 0, 0, 0, 0, time.UTC)}
 	}
 	limit := firstOver(b.DailyCallLimit, b.DailyCallsUsed, b.DailyInputTokenLimit, b.DailyInputTokensUsed, b.DailyOutputTokenLimit, b.DailyOutputTokensUsed)
-	return &Exhaustion{Role: b.Role, Period: PeriodDaily, Limit: limit, ResetsAt: time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC)}
+	return &aiops.BudgetExhaustion{Role: b.Role, Period: PeriodDaily, Limit: limit, ResetsAt: time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC)}
 }
 
 // firstOver 一个周期里第一项用完的（次数、输入 token、输出 token）；都没用完为空串

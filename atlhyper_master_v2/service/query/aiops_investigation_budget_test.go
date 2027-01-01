@@ -43,7 +43,7 @@ func TestInvestigation_NoneCarriesBudgetSkip(t *testing.T) {
 
 	resets := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	addSkip(t, db, "inc-b", now.Add(-5*time.Minute), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipBudget,
-		Budget: &budget.Exhaustion{Role: "analysis", Period: budget.PeriodDaily, Limit: budget.LimitCalls, ResetsAt: resets}})
+		Budget: &aiops.BudgetExhaustion{Role: "analysis", Period: budget.PeriodDaily, Limit: budget.LimitCalls, ResetsAt: resets}})
 	got, err = restartedQuery(db).GetIncidentInvestigation(ctx, "inc-b", allowAllPerms)
 	if err != nil {
 		t.Fatal(err)

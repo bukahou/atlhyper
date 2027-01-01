@@ -4,7 +4,6 @@
 package model
 
 import (
-	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/command"
 )
@@ -188,7 +187,7 @@ type IncidentInvestigation struct {
 	RejectedAt string `json:"rejectedAt"`
 	// BudgetSkip status = none 时：自动调查因深度分析的额度用完没有调用（时间线里记的最近那一条：哪个用途、每天 / 每月、哪一项、
 	// 什么时候恢复）；其余为 null
-	BudgetSkip *budget.Exhaustion `json:"budgetSkip"`
+	BudgetSkip *aiops.BudgetExhaustion `json:"budgetSkip"`
 	// QueuedBehind status = running 时：还没开始、在排队——自动调查同时最多查这么多起，等前面的查完（人点一次就马上查）；已经开始与其余为 0
 	QueuedBehind int `json:"queuedBehind"`
 	// GroupJoinedAfter 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（没有自动重查或重查没做成时页面标「可能过时」）；其余为 0
