@@ -49,7 +49,7 @@ func (h *AutonomyHandler) Put(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格")
 		return
 	}
-	a, err := h.svc.SetAutonomy(r.Context(), body, actorOf(r))
+	a, err := h.svc.SetAutonomy(r.Context(), body, ActorOf(r))
 	switch {
 	case errors.Is(err, model.ErrAutonomyInvalid):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())

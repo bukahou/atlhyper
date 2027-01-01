@@ -79,7 +79,7 @@ type Router struct {
 	machines     handler.MachineOps     // 不在 K8s 里的机器：登记、改、吊销
 	postmortems  postmortem.Postmortems
 	incidentFlow incidentflow.Owners
-	newUsuals    handler.NewUsuals
+	newUsuals    aiopsHandler.NewUsuals
 	podMetrics   podmetrics.PodMetrics
 	// conformanceRecheck 接入体检的立刻重查；nil = 接口 404
 	conformanceRecheck handler.ConformanceRechecker
@@ -166,7 +166,7 @@ func (r *Router) SetMachines(m handler.MachineOps) { r.machines = m }
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
 
 // SetNewUsuals 注入「就当新的平时」（可选；没有时 404）
-func (r *Router) SetNewUsuals(n handler.NewUsuals) { r.newUsuals = n }
+func (r *Router) SetNewUsuals(n aiopsHandler.NewUsuals) { r.newUsuals = n }
 
 // SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
 func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }

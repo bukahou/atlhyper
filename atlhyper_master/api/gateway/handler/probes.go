@@ -98,7 +98,7 @@ func (h *ProbesHandler) SetConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
-	out, err := h.svc.SetConfig(r.Context(), r.PathValue("host"), in, actorOf(r))
+	out, err := h.svc.SetConfig(r.Context(), r.PathValue("host"), in, ActorOf(r))
 	if err != nil {
 		writeProbeError(w, err)
 		return
@@ -119,7 +119,7 @@ func (h *ProbesHandler) ConfirmOutside(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
-	if err := h.svc.ConfirmOutside(r.Context(), in.ClusterID, r.PathValue("host"), *in.Reachable, actorOf(r)); err != nil {
+	if err := h.svc.ConfirmOutside(r.Context(), in.ClusterID, r.PathValue("host"), *in.Reachable, ActorOf(r)); err != nil {
 		writeProbeError(w, err)
 		return
 	}

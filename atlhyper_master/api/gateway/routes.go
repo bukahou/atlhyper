@@ -257,7 +257,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, middleware.Permission(model.InvestigationPermission), "/api/v2/aiops/incidents/{id}/investigation", aiopsIncidentH.Investigation)
 
 	// 方案（A1）：看要能看到操作人（PermOperatorsRead）；批准、只要方案要 cluster.operate 并审计
-	plansH := handler.NewPlansHandler(r.planner)
+	plansH := aiopsHandler.NewPlansHandler(r.planner)
 	r.route(mGet, handler.PermOperatorsRead, "/api/v2/plans", plansH.List)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans", "create", "action_plan", plansH.Create)
 	r.route(mGet, handler.PermOperatorsRead, "/api/v2/plans/{id}", plansH.Get)
@@ -269,7 +269,7 @@ func (r *Router) registerRoutes() {
 	r.registerIncidentHandling()
 
 	// 复盘（A4）：读写要 incident.manage；起草要用大模型，要 ai.analyze（同为运维档）
-	pmH := handler.NewPostmortemHandler(r.postmortems)
+	pmH := aiopsHandler.NewPostmortemHandler(r.postmortems)
 	r.route(mGet, pIncidentManage, "/api/v2/aiops/incidents/{id}/postmortem", pmH.Get)
 	r.routeAudited(mPut, pIncidentManage, "/api/v2/aiops/incidents/{id}/postmortem", "update", "incident_postmortem", pmH.Update)
 	r.routeAudited(mPost, pAIAnalyze, "/api/v2/aiops/incidents/{id}/postmortem/draft", "create", "incident_postmortem", pmH.Draft)

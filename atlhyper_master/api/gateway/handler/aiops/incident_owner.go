@@ -1,10 +1,11 @@
-package handler
+package aiops
 
 import (
 	"encoding/json"
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/resolve/incidentflow"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -57,11 +58,11 @@ func (h *IncidentOwnerHandler) Handoff(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil || body.ToUserID == nil || len([]rune(body.Note)) > maxHandoffNote {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要给 toUserId，留言不超过 500 字")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "要给 toUserId，留言不超过 500 字")
 		return
 	}
 	if body.OwnerVersion == nil || *body.OwnerVersion < 0 {
-		WriteFieldError(w, "ownerVersion", "要带上看到的处理人版本 ownerVersion（不小于 0）")
+		handler.WriteFieldError(w, "ownerVersion", "要带上看到的处理人版本 ownerVersion（不小于 0）")
 		return
 	}
 	owner, err := h.flow.Handoff(r.Context(), id, user, *body.ToUserID, body.Note, *body.OwnerVersion)
@@ -91,7 +92,7 @@ func seenVersion(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil || body.OwnerVersion == nil || *body.OwnerVersion < 0 {
-		WriteFieldError(w, "ownerVersion", "要带上看到的处理人版本 ownerVersion（不小于 0）")
+		handler.WriteFieldError(w, "ownerVersion", "要带上看到的处理人版本 ownerVersion（不小于 0）")
 		return 0, false
 	}
 	return *body.OwnerVersion, true
@@ -104,27 +105,27 @@ func (h *IncidentOwnerHandler) Assignable(w http.ResponseWriter, r *http.Request
 		self, _ := middleware.GetUserID(r.Context())
 		users, err := h.flow.Assignable(r.Context(), self)
 		if err != nil {
-			WriteError(w, http.StatusInternalServerError, "读取用户失败")
+			handler.WriteError(w, http.StatusInternalServerError, "读取用户失败")
 			return
 		}
 		out.Users = users
 	}
-	WriteJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 func (h *IncidentOwnerHandler) prepare(w http.ResponseWriter, r *http.Request) (string, int64, bool) {
 	id := r.PathValue("id")
 	if id == "" || len(id) > 128 {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "事件编号不对")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "事件编号不对")
 		return "", 0, false
 	}
 	if h.flow == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, model.ErrIncidentNotFound.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, model.ErrIncidentNotFound.Error())
 		return "", 0, false
 	}
 	user, ok := middleware.GetUserID(r.Context())
 	if !ok {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要以用户身份操作")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "要以用户身份操作")
 		return "", 0, false
 	}
 	return id, user, true
@@ -147,16 +148,16 @@ type OwnerReply struct {
 func (h *IncidentOwnerHandler) reply(w http.ResponseWriter, owner any, err error) {
 	switch {
 	case errors.Is(err, model.ErrIncidentNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case errors.Is(err, incidentflow.ErrNotActive), errors.Is(err, incidentflow.ErrNoOwner):
-		WriteViewError(w, http.StatusConflict, CodePlanState, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodePlanState, err.Error())
 	case errors.Is(err, incidentflow.ErrOwnerChanged):
-		WriteViewError(w, http.StatusConflict, CodeOwnerChanged, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeOwnerChanged, err.Error())
 	case errors.Is(err, incidentflow.ErrTargetNotAllowed):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case err != nil:
-		WriteError(w, http.StatusInternalServerError, "处理失败")
+		handler.WriteError(w, http.StatusInternalServerError, "处理失败")
 	default:
-		WriteJSON(w, http.StatusOK, OwnerReply{Owner: owner})
+		handler.WriteJSON(w, http.StatusOK, OwnerReply{Owner: owner})
 	}
 }

@@ -116,7 +116,7 @@ func (h *ProfilesHandler) Capture(w http.ResponseWriter, r *http.Request) {
 	// 抓的那个 Pod 在请求体里：交给审计当对象
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Pod)
 	userID, _ := middleware.GetUserID(r.Context())
-	p, err := h.svc.Capture(r.Context(), req, actorOf(r), userID)
+	p, err := h.svc.Capture(r.Context(), req, ActorOf(r), userID)
 	switch {
 	case profiles.IsTargetError(err):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())

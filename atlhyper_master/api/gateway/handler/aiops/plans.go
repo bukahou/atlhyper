@@ -1,4 +1,4 @@
-package handler
+package aiops
 
 import (
 	"encoding/json"
@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -38,43 +39,43 @@ const maxFinishedPlans = 50
 // List GET /api/v2/plans?cluster_id=&incident_id=&needs_verification=
 func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	clusterID, ok := RequireClusterID(w, r)
+	clusterID, ok := handler.RequireClusterID(w, r)
 	if !ok {
 		return
 	}
 	out := PlanList{Plans: []*model.ActionPlan{}, Leftover: []*model.ActionPlan{}}
 	toVerify, err := boolQuery(q.Get("needs_verification"))
 	if err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "needs_verification 只能是 true 或 false")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "needs_verification 只能是 true 或 false")
 		return
 	}
 	if h.planner != nil && toVerify {
 		plans, err := h.planner.ListUnverified(r.Context(), clusterID)
 		if err != nil {
-			WriteError(w, http.StatusInternalServerError, "读取方案失败")
+			handler.WriteError(w, http.StatusInternalServerError, "读取方案失败")
 			return
 		}
 		for _, p := range plans {
-			out.Plans = append(out.Plans, redactPlan(r, p))
+			out.Plans = append(out.Plans, handler.RedactPlan(r, p))
 		}
-		WriteJSON(w, http.StatusOK, out)
+		handler.WriteJSON(w, http.StatusOK, out)
 		return
 	}
 	if h.planner != nil {
 		listing, err := h.planner.ListPlans(r.Context(), clusterID, q.Get("incident_id"), maxFinishedPlans)
 		if err != nil {
-			WriteError(w, http.StatusInternalServerError, "读取方案失败")
+			handler.WriteError(w, http.StatusInternalServerError, "读取方案失败")
 			return
 		}
 		out.FinishedOmitted = listing.FinishedOmitted
 		for _, p := range listing.Plans {
-			out.Plans = append(out.Plans, redactPlan(r, p))
+			out.Plans = append(out.Plans, handler.RedactPlan(r, p))
 		}
 		for _, p := range listing.Leftover {
-			out.Leftover = append(out.Leftover, redactPlan(r, p))
+			out.Leftover = append(out.Leftover, handler.RedactPlan(r, p))
 		}
 	}
-	WriteJSON(w, http.StatusOK, out)
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 // maxPlanCreateBody 手动建方案的请求体上限
@@ -83,37 +84,37 @@ const maxPlanCreateBody = 16 << 10
 // Create POST /api/v2/plans：手动建一个待批准的方案（建的人取自登录主体）
 func (h *PlansHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if h.planner == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "方案功能没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "方案功能没有接上")
 		return
 	}
 	var in model.PlanCreateRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPlanCreateBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil || in.ClusterID == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格（要 clusterId 与 change）")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求体不合格（要 clusterId 与 change）")
 		return
 	}
 	if in.Change.Kind == model.ChangeCaptureProfile {
 		// 抓剖析只由规则建（服务慢而 CPU 不高时）；人想抓去服务详情的剖析页签
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "capture_profile 不能手动建方案，请在服务详情的剖析页签里抓")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "capture_profile 不能手动建方案，请在服务详情的剖析页签里抓")
 		return
 	}
 	// 对象在请求体里：与容量页建方案（路径上的命名空间 + 类型/名字）同一种写法交给审计
 	middleware.RecordAuditTarget(r.Context(), in.Change.Target.Namespace, strings.ToLower(in.Change.Target.Kind)+"/"+in.Change.Target.Name)
-	plan, err := h.planner.ProposeChange(r.Context(), in.ClusterID, model.PlanSourceManual, in.Change, recordedActor(r))
+	plan, err := h.planner.ProposeChange(r.Context(), in.ClusterID, model.PlanSourceManual, in.Change, handler.RecordedActor(r))
 	if errors.Is(err, model.ErrPlanInvalid) {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
 	if errors.Is(err, model.ErrPlanOwnWorkload) {
-		WriteViewError(w, http.StatusConflict, CodeOwnWorkload, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeOwnWorkload, err.Error())
 		return
 	}
 	if err != nil {
-		WriteInternalError(w, "建方案失败", err)
+		handler.WriteInternalError(w, "建方案失败", err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, redactPlan(r, plan))
+	handler.WriteJSON(w, http.StatusCreated, handler.RedactPlan(r, plan))
 }
 
 // Get GET /api/v2/plans/{id}
@@ -127,7 +128,7 @@ func (h *PlansHandler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *PlansHandler) Approve(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, r, func(id string) (*model.ActionPlan, error) {
 		p := middleware.GetPrincipal(r.Context())
-		plan, err := h.planner.Approve(r.Context(), id, model.PlanActor{UserID: p.UserID, Name: recordedActor(r)})
+		plan, err := h.planner.Approve(r.Context(), id, model.PlanActor{UserID: p.UserID, Name: handler.RecordedActor(r)})
 		if err == nil && plan.ApprovalGaps != nil {
 			if b, merr := json.Marshal(plan.ApprovalGaps); merr == nil {
 				middleware.RecordAuditPlanGaps(r.Context(), string(b)) // 批准那一刻缺的几项（人批准照常执行）
@@ -148,13 +149,15 @@ func (h *PlansHandler) Approve(w http.ResponseWriter, r *http.Request) {
 
 // Keep POST /api/v2/plans/{id}/keep：只要方案，不执行
 func (h *PlansHandler) Keep(w http.ResponseWriter, r *http.Request) {
-	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Keep(r.Context(), id, recordedActor(r)) })
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) {
+		return h.planner.Keep(r.Context(), id, handler.RecordedActor(r))
+	})
 }
 
 // Withdraw POST /api/v2/plans/{id}/withdraw：撤回批准了、指令还没被 Agent 取走的方案；已被取走时 409 plan_command_taken
 func (h *PlansHandler) Withdraw(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, r, func(id string) (*model.ActionPlan, error) {
-		return h.planner.Withdraw(r.Context(), id, recordedActor(r))
+		return h.planner.Withdraw(r.Context(), id, handler.RecordedActor(r))
 	})
 }
 
@@ -168,11 +171,11 @@ func (h *PlansHandler) Verify(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPlanVerifyBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格（要 outcome 与 note）")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求体不合格（要 outcome 与 note）")
 		return
 	}
 	h.reply(w, r, func(id string) (*model.ActionPlan, error) {
-		return h.planner.Verify(r.Context(), id, recordedActor(r), in)
+		return h.planner.Verify(r.Context(), id, handler.RecordedActor(r), in)
 	})
 }
 
@@ -187,50 +190,50 @@ func boolQuery(v string) (bool, error) {
 func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id string) (*model.ActionPlan, error)) {
 	id := r.PathValue("id")
 	if id == "" || len(id) > 64 {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "方案编号不对")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "方案编号不对")
 		return
 	}
 	if h.planner == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, model.ErrPlanNotFound.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, model.ErrPlanNotFound.Error())
 		return
 	}
 	plan, err := do(id)
 	switch {
 	case errors.Is(err, model.ErrPlanNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case errors.Is(err, model.ErrPlanState):
-		WriteViewError(w, http.StatusConflict, CodePlanState, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodePlanState, err.Error())
 	case errors.Is(err, model.ErrPlanExpired):
-		WriteViewError(w, http.StatusConflict, CodePlanExpired, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodePlanExpired, err.Error())
 	case errors.Is(err, model.ErrPlanSuperseded):
-		WriteViewError(w, http.StatusConflict, CodePlanSuperseded, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodePlanSuperseded, err.Error())
 	case errors.Is(err, model.ErrPlanIncidentRecovered):
-		WriteViewError(w, http.StatusConflict, CodePlanIncidentRecovered, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodePlanIncidentRecovered, err.Error())
 	case errors.Is(err, model.ErrPlanIncidentChanged):
-		WriteViewError(w, http.StatusConflict, CodePlanIncidentChanged, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodePlanIncidentChanged, err.Error())
 	case errors.Is(err, model.ErrPlanCommandTaken):
-		WriteViewError(w, http.StatusConflict, CodePlanCommandTaken, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodePlanCommandTaken, err.Error())
 	case errors.Is(err, model.ErrPlanNotToVerify):
-		WriteViewError(w, http.StatusConflict, CodePlanNotToVerify, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodePlanNotToVerify, err.Error())
 	case errors.Is(err, model.ErrPlanVerifyInvalid):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrPlanTargetBusy):
-		WriteViewError(w, http.StatusConflict, CodeTargetBusy, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeTargetBusy, err.Error())
 	case errors.Is(err, model.ErrPlanArgoManaged):
-		WriteViewError(w, http.StatusConflict, CodeArgoManaged, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeArgoManaged, err.Error())
 	case errors.Is(err, model.ErrPlanHPAManaged):
-		WriteViewError(w, http.StatusConflict, CodeHPAManaged, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeHPAManaged, err.Error())
 	case errors.Is(err, model.ErrPlanOwnWorkload):
-		WriteViewError(w, http.StatusConflict, CodeOwnWorkload, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeOwnWorkload, err.Error())
 	case errors.Is(err, model.ErrPlanTargetMissing):
-		WriteViewError(w, http.StatusConflict, CodeTargetMissing, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeTargetMissing, err.Error())
 	case errors.Is(err, model.ErrPlanTargetReplaced):
-		WriteViewError(w, http.StatusConflict, CodeTargetReplaced, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeTargetReplaced, err.Error())
 	case errors.Is(err, model.ErrPlanResultPending):
-		WriteViewError(w, http.StatusServiceUnavailable, CodePlanResultPending, model.ErrPlanResultPending.Error())
+		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodePlanResultPending, model.ErrPlanResultPending.Error())
 	case err != nil:
-		WriteError(w, http.StatusInternalServerError, "处理方案失败")
+		handler.WriteError(w, http.StatusInternalServerError, "处理方案失败")
 	default:
-		WriteJSON(w, http.StatusOK, redactPlan(r, plan))
+		handler.WriteJSON(w, http.StatusOK, handler.RedactPlan(r, plan))
 	}
 }

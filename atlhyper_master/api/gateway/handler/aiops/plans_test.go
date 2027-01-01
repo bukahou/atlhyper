@@ -1,4 +1,4 @@
-package handler
+package aiops
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/handler/handlertest"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -177,9 +178,9 @@ func TestPlans_ApproveExpired(t *testing.T) {
 		mux.HandleFunc("POST /api/v2/plans/{id}/approve", h.Approve)
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
-		var got ViewError
+		var got handler.ViewError
 		_ = json.Unmarshal(rec.Body.Bytes(), &got)
-		if rec.Code != http.StatusConflict || got.Code != ViewErrorCode(code) {
+		if rec.Code != http.StatusConflict || got.Code != handler.ViewErrorCode(code) {
 			t.Fatalf("%s：%d %s", code, rec.Code, rec.Body)
 		}
 		contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusConflict, rec.Body.Bytes())
@@ -256,7 +257,7 @@ func TestPlansHandler_Withdraw(t *testing.T) {
 		err  error
 		code int
 		want string
-	}{{nil, http.StatusOK, ""}, {model.ErrPlanCommandTaken, http.StatusConflict, string(CodePlanCommandTaken)}, {model.ErrPlanState, http.StatusConflict, string(CodePlanState)}} {
+	}{{nil, http.StatusOK, ""}, {model.ErrPlanCommandTaken, http.StatusConflict, string(handler.CodePlanCommandTaken)}, {model.ErrPlanState, http.StatusConflict, string(handler.CodePlanState)}} {
 		planner := &fakePlanner{plan: &model.ActionPlan{ID: "plan-1", Status: model.PlanWithdrawn}, err: tc.err}
 		req := httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/withdraw", nil)
 		req.SetPathValue("id", "plan-1")
@@ -278,10 +279,10 @@ func TestPlansHandler_Verify(t *testing.T) {
 		want string
 	}{
 		"收下":     {good, nil, http.StatusOK, "plan-1"},
-		"不用核实":   {good, model.ErrPlanNotToVerify, http.StatusConflict, string(CodePlanNotToVerify)},
-		"没写那句话":  {`{"outcome":"effective","note":""}`, nil, http.StatusBadRequest, string(CodeInvalidParams)},
-		"认不出的结论": {`{"outcome":"maybe","note":"x"}`, nil, http.StatusBadRequest, string(CodeInvalidParams)},
-		"多出的字段":  {`{"outcome":"effective","note":"x","actor":"eve"}`, nil, http.StatusBadRequest, string(CodeInvalidParams)},
+		"不用核实":   {good, model.ErrPlanNotToVerify, http.StatusConflict, string(handler.CodePlanNotToVerify)},
+		"没写那句话":  {`{"outcome":"effective","note":""}`, nil, http.StatusBadRequest, string(handler.CodeInvalidParams)},
+		"认不出的结论": {`{"outcome":"maybe","note":"x"}`, nil, http.StatusBadRequest, string(handler.CodeInvalidParams)},
+		"多出的字段":  {`{"outcome":"effective","note":"x","actor":"eve"}`, nil, http.StatusBadRequest, string(handler.CodeInvalidParams)},
 	} {
 		planner := &fakePlanner{plan: &model.ActionPlan{ID: "plan-1", Status: model.PlanFailed}, err: tc.err}
 		req := httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/verify", strings.NewReader(tc.body))

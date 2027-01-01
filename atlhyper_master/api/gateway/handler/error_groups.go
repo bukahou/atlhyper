@@ -145,7 +145,7 @@ func (h *ErrorGroupsHandler) MarkKnown(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := h.svc.MarkKnown(r.Context(), clusterID, r.PathValue("fingerprint"), actorOf(r)); err != nil {
+	if err := h.svc.MarkKnown(r.Context(), clusterID, r.PathValue("fingerprint"), ActorOf(r)); err != nil {
 		writeErrorGroupsError(w, err)
 		return
 	}

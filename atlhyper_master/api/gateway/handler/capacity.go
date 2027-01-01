@@ -108,7 +108,7 @@ func (h *CapacityHandler) Rightsizing(w http.ResponseWriter, r *http.Request) {
 		cp.Plans = make([]model.ActionPlan, 0, len(out.Plans))
 		if CanSeeOperators(r) {
 			for i := range out.Plans {
-				cp.Plans = append(cp.Plans, *redactPlan(r, &out.Plans[i]))
+				cp.Plans = append(cp.Plans, *RedactPlan(r, &out.Plans[i]))
 			}
 		} else {
 			cp.Items = make([]model.RightsizingItem, len(out.Items))
@@ -134,7 +134,7 @@ func (h *CapacityHandler) ProposePlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	wl := model.CapacityWorkload{Kind: kind, Namespace: r.PathValue("namespace"), Name: r.PathValue("name")}
-	plan, err := h.svc.ProposePlan(r.Context(), clusterID, wl, recordedActor(r))
+	plan, err := h.svc.ProposePlan(r.Context(), clusterID, wl, RecordedActor(r))
 	switch {
 	case errors.Is(err, model.ErrCapacityNotFound):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())

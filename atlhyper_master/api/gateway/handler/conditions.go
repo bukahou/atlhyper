@@ -52,7 +52,7 @@ func (h *ConditionsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
-	c, err := h.svc.Create(r.Context(), in, actorOf(r))
+	c, err := h.svc.Create(r.Context(), in, ActorOf(r))
 	if c != nil {
 		c.TargetError = c.TargetError.ForReader(CanReadTraceContent(r))
 	}

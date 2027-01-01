@@ -1,4 +1,4 @@
-package handler
+package aiops
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -48,13 +49,13 @@ func (h *IncidentNewUsualHandler) Accept(w http.ResponseWriter, r *http.Request)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil || len(body.Items) == 0 || len(body.Items) > maxNewUsualItems {
-		WriteFieldError(w, "items", "要带上看到的那几项 items")
+		handler.WriteFieldError(w, "items", "要带上看到的那几项 items")
 		return
 	}
 	seen := make([]aiops.NewUsualKey, len(body.Items))
 	for i, item := range body.Items {
 		if item.EntityKey == "" || item.Metric == "" || item.Now == nil {
-			WriteFieldError(w, "items", "每一项都要写 entityKey、metric 与 now")
+			handler.WriteFieldError(w, "items", "每一项都要写 entityKey、metric 与 now")
 			return
 		}
 		seen[i] = item.NewUsualKey
@@ -74,16 +75,16 @@ func (h *IncidentNewUsualHandler) Undo(w http.ResponseWriter, r *http.Request) {
 func (h *IncidentNewUsualHandler) prepare(w http.ResponseWriter, r *http.Request) (id, by string, ok bool) {
 	id = r.PathValue("id")
 	if id == "" || len(id) > 128 {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "事件编号不对")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "事件编号不对")
 		return "", "", false
 	}
 	if h.usuals == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, model.ErrIncidentNotFound.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, model.ErrIncidentNotFound.Error())
 		return "", "", false
 	}
 	by = middleware.GetPrincipal(r.Context()).OutsideName // 事件关掉的通知里写着是谁认的
 	if by == "" {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要以用户身份操作")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "要以用户身份操作")
 		return "", "", false
 	}
 	return id, by, true
@@ -94,11 +95,11 @@ func (h *IncidentNewUsualHandler) reply(w http.ResponseWriter, err error) {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, model.ErrIncidentNotFound):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case errors.Is(err, aiops.ErrNewUsualNotLive), errors.Is(err, aiops.ErrNewUsualNotYet), errors.Is(err, aiops.ErrNewUsualNothing), errors.Is(err, aiops.ErrNewUsualOthers),
 		errors.Is(err, aiops.ErrNewUsualChanged), errors.Is(err, aiops.ErrNewUsualNotInForce), errors.Is(err, aiops.ErrNewUsualBuiltOn):
-		WriteViewError(w, http.StatusConflict, CodeNewUsualChanged, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeNewUsualChanged, err.Error())
 	default:
-		WriteInternalError(w, "没有存下来", err)
+		handler.WriteInternalError(w, "没有存下来", err)
 	}
 }

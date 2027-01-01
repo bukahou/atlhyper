@@ -1,4 +1,4 @@
-package handler
+package aiops
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -55,49 +56,49 @@ func (h *PostmortemHandler) Draft(w http.ResponseWriter, r *http.Request) {
 		if err := dec.Decode(&in); err != nil && !errors.Is(err, io.EOF) { // 不带请求体 = 都用默认
 			return nil, errBadBody
 		}
-		return h.svc.Draft(r.Context(), id, RequesterOf(r), in.ReplaceEdited)
+		return h.svc.Draft(r.Context(), id, handler.RequesterOf(r), in.ReplaceEdited)
 	})
 }
 
 // Confirm POST /api/v2/aiops/incidents/{id}/postmortem/confirm（确认人取自登录主体）
 func (h *PostmortemHandler) Confirm(w http.ResponseWriter, r *http.Request) {
-	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Confirm(r.Context(), id, actorOf(r)) })
+	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Confirm(r.Context(), id, handler.ActorOf(r)) })
 }
 
 // Skip POST /api/v2/aiops/incidents/{id}/postmortem/skip
 func (h *PostmortemHandler) Skip(w http.ResponseWriter, r *http.Request) {
-	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Skip(r.Context(), id, actorOf(r)) })
+	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Skip(r.Context(), id, handler.ActorOf(r)) })
 }
 
 var errBadBody = errors.New("请求体不合格")
 
 func (h *PostmortemHandler) do(w http.ResponseWriter, r *http.Request, fn func(id string) (*model.Postmortem, error)) {
 	if h.svc == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "复盘没有接上")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "复盘没有接上")
 		return
 	}
 	id := r.PathValue("id")
 	if id == "" || len(id) > 64 {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "事件编号不对")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "事件编号不对")
 		return
 	}
 	p, err := fn(id)
 	switch {
 	case errors.Is(err, errBadBody):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrPostmortemInvalid):
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrPostmortemNotFound), errors.Is(err, model.ErrPostmortemNoDrafting):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case errors.Is(err, model.ErrPostmortemState):
-		WriteViewError(w, http.StatusConflict, CodePostmortemState, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodePostmortemState, err.Error())
 	case errors.Is(err, model.ErrPostmortemEdited):
-		WriteViewError(w, http.StatusConflict, CodePostmortemEdited, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodePostmortemEdited, err.Error())
 	case errors.Is(err, model.ErrPostmortemDrafting):
-		WriteViewError(w, http.StatusConflict, CodeDrafting, err.Error())
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeDrafting, err.Error())
 	case err != nil:
-		WriteError(w, http.StatusInternalServerError, "处理复盘失败")
+		handler.WriteError(w, http.StatusInternalServerError, "处理复盘失败")
 	default:
-		WriteJSON(w, http.StatusOK, p)
+		handler.WriteJSON(w, http.StatusOK, p)
 	}
 }
