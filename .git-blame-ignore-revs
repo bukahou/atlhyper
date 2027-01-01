@@ -57,3 +57,14 @@ e6401678372dbeaf4bc6210550f97915e37ca6bf # api/query 分出 services：服务清
 8c209704c527f9eb19cce8276231aab1f1e81bf4 # api/query 分出 infra：节点、外面的机器、硬件、数据库与缓存、数据新不新、总览上的两张表
 14ccb11dd0c7e8fee97d4ea094abd3e9899fbd9e # api/query 分出 resources：K8s 资源的列表与详情、搜索、写操作之前的预览
 e403ea8657340c57971c5f5e01ec8a34084b0c48 # api/query 分出 settings：用户、服务账号、AI、GitHub、集群登记、通知、审计、关于页
+7633180787e57f304b4e0453dc2bc04c4bde6f2d # gateway/handler 网页登录的会话、我是谁、权限表并进 account
+b42e2844b70810f52ac26f1c4a0fa72bd140f871 # gateway/handler 方案、处理人、当新的平时、复盘并进 aiops
+dd3f75c07c54da7ade74454d846d769f5762fce8 # gateway/handler 集群、K8s 事件、对工作负载的操作、资源个数、搜索并进 k8s
+16ee351806ba15489ba1374685770bb5d5ea0a29 # gateway/handler 从外面打开的探测并进 slo
+c81b926a9de581a49782585e1f6eb4cfdfadfcf0 # gateway/handler 告警条件、自带检测的开关、自动处理的档位、写作语言、关于页并进 settings
+fd0a174b00486eed02ab3f7f98b62228e272d9ca # gateway/handler 分出 code，代码来源、改动、出错的地方对到哪段代码、错误合并
+9e80064cea6179bf21ae005a4c109ccdb546eb86 # gateway/handler 分出 infra，外面的机器、容量、Pod 曲线、集群底层、数据库与缓存、环境体检
+3da8553e018a63c18849d24a2f1a8a41cafe9b15 # gateway/handler 分出 services，服务清单与详情、接入体检、剖析
+bf7fdb17761c5fa8c431846743361a3cf459831a # gateway/handler 分出 changes，变更记录与发布前后的对比
+017408616501c450398a55ee069f4af2244ed2d1 # gateway/handler 分出 overview，总览的几张表与每页顶上那句结论
+2ed36f6ec32ac1152b1ece0cc6e7bd182e1aed1b # 登记路由按领域拆开：routes.go 只留入口与别名，各领域的在 routes_<领域>.go
