@@ -13,6 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -96,7 +97,7 @@ func TestSummarize_NormalIncident(t *testing.T) {
 	}
 
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	result, err := e.Summarize(context.Background(), "inc-test-001")
 	if err != nil {
 		t.Fatalf("Summarize failed: %v", err)
@@ -119,7 +120,7 @@ func TestSummarize_NormalIncident(t *testing.T) {
 // TestSummarize_NotSubmitted 模型没按结构交：按没做成报错，⛔ 不把它写的文字当结果
 func TestSummarize_NotSubmitted(t *testing.T) {
 	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
-	e := NewEnricher(repo, nil, newMockAIService("这是一个关于内存压力的事件分析结果。"))
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, newMockAIService("这是一个关于内存压力的事件分析结果。"))
 	if got, err := e.Summarize(context.Background(), "inc-test-001"); !errors.Is(err, ai.ErrNoReport) || got != nil {
 		t.Fatalf("要 ErrNoReport：%+v %v", got, err)
 	}
@@ -134,7 +135,7 @@ func TestSummarize_LLMUnavailable(t *testing.T) {
 	}
 
 	svc := newMockAIServiceErr(fmt.Errorf("LLM 连接超时"))
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	_, err := e.Summarize(context.Background(), "inc-test-001")
 	if err == nil {
 		t.Fatal("expected error when LLM unavailable")
@@ -145,7 +146,7 @@ func TestSummarize_LLMUnavailable(t *testing.T) {
 func TestSummarize_IncidentNotFound(t *testing.T) {
 	repo := &casefiletest.MockIncidentRepo{Incident: nil}
 	svc := newMockAIService("")
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	_, err := e.Summarize(context.Background(), "nonexistent")
 	if err == nil {
 		t.Fatal("expected error for nonexistent incident")
@@ -162,7 +163,7 @@ func TestSummarize_NoHistoricalPatterns(t *testing.T) {
 	}
 
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	result, err := e.Summarize(context.Background(), "inc-test-001")
 	if err != nil {
 		t.Fatalf("Summarize failed: %v", err)
@@ -183,7 +184,7 @@ func TestRateLimit_Cooldown(t *testing.T) {
 	}
 
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	e.cooldown = 2 * time.Second // 测试用短冷却
 
 	// 第一次调用应成功
@@ -227,7 +228,7 @@ func TestRateLimit_CooldownExpired(t *testing.T) {
 	}
 
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	e.cooldown = 50 * time.Millisecond // 极短冷却
 
 	// 第一次调用
@@ -263,7 +264,7 @@ func TestCache_StableIncident(t *testing.T) {
 	}
 
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	e.cooldown = 0 // 关闭 rate limit
 
 	// 第一次调用 → LLM
@@ -302,7 +303,7 @@ func TestCache_RecoveryIncident(t *testing.T) {
 	}
 
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	e.cooldown = 0
 
 	_, err := e.Summarize(context.Background(), "inc-test-001")
@@ -332,7 +333,7 @@ func TestCache_ActiveIncident_NoCache(t *testing.T) {
 	}
 
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	e.cooldown = 0 // 关闭 rate limit
 
 	// 第一次调用
@@ -363,7 +364,7 @@ func TestCache_WarningState_NoCache(t *testing.T) {
 	}
 
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	e.cooldown = 0
 
 	_, _ = e.Summarize(context.Background(), "inc-test-001")
@@ -386,7 +387,7 @@ func TestCache_SkipsRateLimit(t *testing.T) {
 	}
 
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	e.cooldown = 1 * time.Hour // 极长冷却期
 
 	// 第一次调用

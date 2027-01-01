@@ -18,7 +18,7 @@ func linkedTrigger(active map[string]string) (*backgroundTrigger, *timelineRepo,
 	inc := casefiletest.MakeTestIncident()
 	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, &casefiletest.ReportsByIncident{}, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &casefiletest.ReportsByIncident{}}, svc)
 	e.SetLinks(casefiletest.FakeLinks{Active: active})
 	return &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}, repo, svc, e
 }
@@ -69,8 +69,8 @@ func TestBackgroundTrigger_LinkedAfterStartKeepsRunningInvestigation(t *testing.
 func TestManualAnalysisOnLinkedMember(t *testing.T) {
 	inc := casefiletest.MakeTestIncident()
 	svc := &recordingAIService{mockAIService: newMockAIService(`{}`)}
-	e := NewEnricher(&casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, &casefiletest.HistoryReportRepo{}, svc)
-	e.SetAnalysisToolPolicy(2, casefiletest.AllowAll)
+	e := NewEnricher(casefile.Sources{IncidentRepo: &casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, ReportRepo: &casefiletest.HistoryReportRepo{}}, svc)
+	e.sources.AnalysisLevel, e.sources.AnalysisAllow = 2, casefiletest.AllowAll
 	e.SetLinks(casefiletest.FakeLinks{Active: map[string]string{inc.ID: "inc-root"}})
 	bob := toolbase.UserActor(5, "bob", 3)
 	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: inc.ID, Trigger: aiops.TriggerManual, RequestedBy: "bob", Requester: &bob}); err != nil {
@@ -88,7 +88,7 @@ func TestRegroupSkippedWhenRepresentativeLinked(t *testing.T) {
 	reports := &casefiletest.ReportsByIncident{Runs: map[string][]*database.AIReport{"inc-a": {{IncidentID: "inc-a", Role: "analysis", Trigger: aiops.TriggerIncidentCreated, CreatedAt: at}}}}
 	svc := newMockAIService(`{}`)
 	run := func(active map[string]string) *Enricher {
-		e := NewEnricher(repo, reports, svc)
+		e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc)
 		e.bgTrigger = &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 		e.SetLinks(casefiletest.FakeLinks{Active: active})
 		e.reinvestigateOnRegroup("inc-a")

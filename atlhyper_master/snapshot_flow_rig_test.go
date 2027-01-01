@@ -37,6 +37,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/notify"
 	"AtlHyper/atlhyper_master/notify/channel"
@@ -231,10 +232,10 @@ func (r *flowRig) assemble() {
 		}
 	}
 	cmdOps := operations.NewCommandService(m.bus, db.Command, storePresence{store: m.store})
-	m.enricher = investigation.NewEnricher(db.AIOpsIncident, db.AIReport, &flowAI{rig: r})
-	m.enricher.SetStore(m.store)
-	m.enricher.SetEventSource(db.Event)
-	m.enricher.SetAnalysisToolPolicy(2, func(string) bool { return true })
+	m.enricher = investigation.NewEnricher(casefile.Sources{
+		IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport, Store: m.store, Events: db.Event,
+		AnalysisLevel: 2, AnalysisAllow: func(string) bool { return true },
+	}, &flowAI{rig: r})
 	m.enricher.SetMaxAutoInvestigations(1)
 	m.enricher.EnableBackgroundTrigger(db.AIRoleBudget, time.UTC)
 	autonomy := actions.NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, model.AutonomyLimits{MaxAutoInvestigations: 1})

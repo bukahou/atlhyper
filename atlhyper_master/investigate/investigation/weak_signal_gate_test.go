@@ -47,7 +47,7 @@ func TestBackgroundTrigger_NotWeakOpeningInvestigated(t *testing.T) {
 
 // 引擎发来的建事件带着 WeakOpening：交进队列的触发也带着（别的变化不带）
 func TestOnIncidentTransition_CarriesWeakOpening(t *testing.T) {
-	e := NewEnricher(&casefiletest.MockIncidentRepo{}, &casefiletest.ReportsByIncident{}, newMockAIService("{}"))
+	e := NewEnricher(casefile.Sources{IncidentRepo: &casefiletest.MockIncidentRepo{}, ReportRepo: &casefiletest.ReportsByIncident{}}, newMockAIService("{}"))
 	bt := &backgroundTrigger{enricher: e, queue: make(chan triggerEvent, 4)}
 	e.bgTrigger = bt
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionCreated, IncidentID: "inc-1", Severity: "medium", WeakOpening: true})

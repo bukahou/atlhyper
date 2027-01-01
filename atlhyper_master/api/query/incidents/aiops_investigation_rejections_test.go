@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -33,7 +34,7 @@ func (rejectingAI) Analyze(_ context.Context, req *ai.AnalyzeRequest) (*ai.Analy
 
 func rejectOnce(t *testing.T, db *database.DB, id string) *investigation.Enricher {
 	t.Helper()
-	e := investigation.NewEnricher(db.AIOpsIncident, db.AIReport, rejectingAI{})
+	e := investigation.NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, rejectingAI{})
 	if !e.TriggerAnalysis(investigation.AnalysisRequest{IncidentID: id, Trigger: aiops.TriggerManual, RequestedBy: "bob"}) {
 		t.Fatal("应启动")
 	}

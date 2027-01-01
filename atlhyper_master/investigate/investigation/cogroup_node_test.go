@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/model/cluster"
@@ -16,7 +17,7 @@ func TestBackgroundTrigger_NodeGroupInvestigatedOnce(t *testing.T) {
 	rows := casefiletest.NodeGroupRows(now, 38)
 	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: rows[0], Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline(), CoGroup: rows}}
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, &casefiletest.ReportsByIncident{}, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &casefiletest.ReportsByIncident{}}, svc)
 	holds := fixedHolds{"inc-node": {GroupID: "inc-node", Representative: true}}
 	for _, row := range rows[1:] {
 		holds[row.ID] = aiops.CoGroupHold{GroupID: "inc-node"}

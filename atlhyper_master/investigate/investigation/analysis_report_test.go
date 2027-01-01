@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
@@ -49,7 +50,7 @@ func TestRunAnalysis_CodeFindingsSavedWithReport(t *testing.T) {
 	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	reports := &casefiletest.CaptureReportRepo{}
 	svc := &codeScriptedAI{mockAIService: newMockAIService(`{}`)}
-	e := NewEnricher(repo, reports, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc)
 	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func TestRunAnalysis_ReportChecksTargetsWithPlanModule(t *testing.T) {
 	snap.Deployments[0].Summary.Namespace, snap.Deployments[0].Summary.Name = "demo", "web-app"
 	snap.Deployments[0].Template.Containers = []cluster.ContainerDetail{{Name: "app"}}
 	sink := &checkingSink{snap: snap}
-	e := NewEnricher(repo, &casefiletest.CaptureReportRepo{}, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &casefiletest.CaptureReportRepo{}}, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
 	e.SetPlanSink(sink)
 	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual})
 	if !errors.Is(err, toolkit.ErrInvalidParams) || !strings.Contains(err.Error(), "web") {
@@ -108,7 +109,7 @@ func (s *checkingSink) CheckTarget(clusterID string, c model.PlanChange) (model.
 func TestRunAnalysis_TextWithoutReportFails(t *testing.T) {
 	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	reports := &casefiletest.CaptureReportRepo{}
-	e := NewEnricher(repo, reports, &textOnlyAIService{newMockAIService(`{}`)})
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, &textOnlyAIService{newMockAIService(`{}`)})
 	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: "manual"})
 	if !errors.Is(err, ai.ErrNoReport) || ai.ErrorCode(err) != ai.CodeNoReport {
 		t.Errorf("应记没交报告：%v", err)
@@ -169,7 +170,7 @@ func TestRunAnalysis_WireOrderedChangeReachesPlans(t *testing.T) {
 	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	reports := &casefiletest.CaptureReportRepo{}
 	sink := &proposalSink{}
-	e := NewEnricher(repo, reports, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: liveShapedReport})
 	e.SetPlanSink(sink)
 	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}); err != nil {
 		t.Fatal(err)
@@ -186,7 +187,7 @@ func TestRunAnalysis_WireOrderedChangeReachesPlans(t *testing.T) {
 // 存下的一份：几样都在 findings 里，读回来与刚做完的一样；以前存的只有文字
 func TestQuickLook_SavedAndReadBack(t *testing.T) {
 	reports := &casefiletest.CaptureReportRepo{}
-	e := NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, reports, newMockAIService(throttleSummary))
+	e := NewEnricher(casefile.Sources{IncidentRepo: &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, ReportRepo: reports}, newMockAIService(throttleSummary))
 	made, err := e.Summarize(context.Background(), "inc-test-001")
 	if err != nil {
 		t.Fatal(err)

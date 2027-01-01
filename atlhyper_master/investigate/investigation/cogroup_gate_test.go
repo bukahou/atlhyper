@@ -23,7 +23,7 @@ func TestBackgroundTrigger_GroupedMemberSkipped(t *testing.T) {
 	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: member, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline(),
 		CoGroup: []*database.AIOpsIncident{casefiletest.ProbeIncident("inc-a", "a.example.com", now), member, casefiletest.ProbeIncident("inc-c", "c.example.com", now)}}}
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, &casefiletest.ReportsByIncident{}, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &casefiletest.ReportsByIncident{}}, svc)
 	e.SetCoGroups(fixedHolds{"inc-b": {GroupID: "inc-a"}})
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
@@ -60,7 +60,7 @@ func TestBackgroundTrigger_RepresentativeCappedNobodyInvestigated(t *testing.T) 
 		"inc-y": {autoReport("inc-y", aiops.TriggerIncidentCreated, now.Add(-3*time.Hour))},
 	}}
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, reports, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc)
 	e.SetCoGroups(fixedHolds{"inc-a": {GroupID: "inc-a", Representative: true}, "inc-b": {GroupID: "inc-a"}})
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
@@ -85,7 +85,7 @@ func TestBackgroundTrigger_HoldResubmits(t *testing.T) {
 	now := time.Now().UTC()
 	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: casefiletest.ProbeIncident("inc-a", "a.example.com", now), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, &casefiletest.ReportsByIncident{}, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &casefiletest.ReportsByIncident{}}, svc)
 	e.SetCoGroups(fixedHolds{"inc-a": {Until: now.Add(50 * time.Millisecond), GroupID: "inc-a", Representative: true}})
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}, queue: make(chan triggerEvent, 4)}
 

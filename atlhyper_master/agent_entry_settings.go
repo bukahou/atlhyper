@@ -1,10 +1,11 @@
-// Agent 入口（AgentSDK）的启动配置校验
+// Agent 入口（AgentSDK）：启动配置校验与装配
 package atlhyper_master
 
 import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master/intake/agentsdk"
+	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/self/config"
 )
 
@@ -30,4 +31,33 @@ func resolveAgentEntrySettings(cfg config.AgentSDKConfig) (agentEntrySettings, e
 		authMode:         mode,
 		maxSnapshotBytes: int64(cfg.MaxSnapshotMB) << 20,
 	}, nil
+}
+
+// newAgentServer Station 连进来的入口：收快照、取指令、收回执，认各集群的令牌与机器
+func newAgentServer(cfg *config.AppConfig, startup startupParts, modules moduleParts) *agentsdk.Server {
+	// 初始化 AgentSDK
+	agentServer := agentsdk.NewServer(agentsdk.Config{
+		Port:           cfg.Server.AgentSDKPort,
+		CommandTimeout: cfg.Timeout.CommandPoll,
+		Bus:            modules.bus,
+		Parallel:       agentsdk.ParallelReads{Ops: cfg.AgentReads.PageQueries, AI: cfg.AgentReads.AIQueries},
+		Processor:      modules.processor,
+		CmdRepo:        modules.db.Command,
+		Gate:           modules.planner,         // 方案的指令交给 Agent 之前再核对一次：事件恢复了、自动执行关了的撤掉
+		NoteReceipt:    actions.NoteLateReceipt, // 方案已有结论之后才到的回执补记进方案与事件时间线
+
+		AuthMode:         startup.agentEntry.authMode,
+		Clusters:         modules.db.Cluster,
+		AuthStatus:       startup.agentAuth,
+		MaxSnapshotBytes: startup.agentEntry.maxSnapshotBytes,
+		ProbeTargets:     modules.probes,
+		ProtocolStatus:   startup.agentProtocol,
+		Machines:         modules.machines,
+	})
+	log.Info("AgentSDK 初始化完成",
+		"port", cfg.Server.AgentSDKPort,
+		"authMode", startup.agentEntry.authMode,
+		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
+
+	return agentServer
 }

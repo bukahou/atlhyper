@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -36,7 +37,7 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 		"inc-c": {autoReport("inc-c", aiops.TriggerIncidentCreated, now.Add(-time.Hour)), autoReport("inc-c", aiops.TriggerIncidentCreated, now.Add(-30*time.Minute))},
 	}}
 	svc := newMockAIService(throttleSummary)
-	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
+	bt := &backgroundTrigger{enricher: NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc), seen: map[autoDedupKey]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 {
@@ -76,7 +77,7 @@ func TestBackgroundTrigger_SubjectDailyCapForDetectedIncidents(t *testing.T) {
 		"inc-b": {autoReport("inc-b", aiops.TriggerIncidentCreated, now.Add(-3*time.Hour))},
 	}}
 	svc := newMockAIService(throttleSummary)
-	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
+	bt := &backgroundTrigger{enricher: NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc), seen: map[autoDedupKey]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 0 || len(repo.added) != 1 || repo.added[0].EventType != aiops.TimelineInvestigationSkipped {

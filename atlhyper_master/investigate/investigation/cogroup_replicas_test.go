@@ -26,7 +26,7 @@ func TestSkipGrouped_CarriesKind(t *testing.T) {
 	if err := db.AIOpsIncident.SetCoGroup(t.Context(), "inc-1", []string{"inc-1", "inc-2"}); err != nil {
 		t.Fatal(err)
 	}
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService("{}"))
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, newMockAIService("{}"))
 	e.skipGrouped(context.Background(), "inc-2", "inc-1")
 	timeline, err := db.AIOpsIncident.GetTimeline(t.Context(), "inc-2")
 	if err != nil {

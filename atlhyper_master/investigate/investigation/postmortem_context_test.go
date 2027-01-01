@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -53,7 +54,7 @@ func sandboxPlans() staticPlans {
 func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
 	repo := casefiletest.SandboxIncident()
 	aiSvc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-	e := NewEnricher(repo, &casefiletest.HistoryReportRepo{Earlier: []*database.AIReport{{ID: 9, Role: "analysis", Findings: earlierFindings}}}, aiSvc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &casefiletest.HistoryReportRepo{Earlier: []*database.AIReport{{ID: 9, Role: "analysis", Findings: earlierFindings}}}}, aiSvc)
 	e.SetPlanSource(sandboxPlans())
 	e.SetTimeZone(time.FixedZone("JST", 9*3600))
 	draft, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil)
@@ -91,7 +92,7 @@ func TestDraftPostmortem_LinksRuleInStableSystemPrompt(t *testing.T) {
 	draft := func(self string) (system, user string) {
 		repo, links := casefiletest.LinkFixture(self)
 		aiSvc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-		e := NewEnricher(repo, &casefiletest.PerIncidentReports{}, aiSvc)
+		e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &casefiletest.PerIncidentReports{}}, aiSvc)
 		e.SetLinks(links)
 		if _, err := e.DraftPostmortem(context.Background(), self, model.PostmortemTimes{}, nil); err != nil {
 			t.Fatal(err)
@@ -116,8 +117,8 @@ func TestAnalysisContextHasConditionTarget(t *testing.T) {
 	repo := casefiletest.SandboxIncident()
 	repo.Incident.Source, repo.Incident.ConditionID = database.IncidentSourceCondition, "cond-1"
 	aiSvc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-	e := NewEnricher(repo, &casefiletest.HistoryReportRepo{}, aiSvc)
-	e.SetAnalysisToolPolicy(2, func(string) bool { return true })
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &casefiletest.HistoryReportRepo{}}, aiSvc)
+	e.sources.AnalysisLevel, e.sources.AnalysisAllow = 2, func(string) bool { return true }
 	e.SetConditionTargets(casefiletest.FakeTargets{"cond-1": model.ConditionTargetOfError("0123456789abcdef", &model.ErrorGroupBrief{
 		Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Type: "TimeoutError", Operation: "POST /api/pay"})})
 	e.SetTimeZone(time.UTC)

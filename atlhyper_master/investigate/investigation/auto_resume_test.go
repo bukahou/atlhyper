@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/detect/aiops/cogroup"
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -36,7 +37,7 @@ func restartWith(t *testing.T, db *database.DB, svc ai.AIService) *backgroundTri
 			Subject: row.Subject, OpenedAt: row.CreatedAt, GroupID: row.CoGroupID})
 	}
 	tracker.Restore(opened)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	e.SetCoGroups(trackerHolds{tracker})
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}, queue: make(chan triggerEvent, 16)}
 	e.bgTrigger = bt

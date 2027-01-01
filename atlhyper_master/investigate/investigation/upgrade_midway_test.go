@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -34,7 +35,7 @@ func TestUpgrade_AnalysisInterrupted(t *testing.T) {
 	db := sqlitetest.UpgradeFrom(t, old, releasedSchema, nil)
 	repo.Init(db, sqlite.NewDialect())
 	svc, plans := &dedupAI{mockAIService: newMockAIService(throttleSummary)}, &recordingPlanSink{}
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	e.SetPlanSink(plans)
 	bt := budgetTrigger(e, db)
 	bt.queue = make(chan triggerEvent, 8)
@@ -83,7 +84,7 @@ func TestResume_QueuedForLongStillInvestigated(t *testing.T) {
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "off"})
 	putBudget(t, db, analysisAuto("medium", "auto"))
 	svc := &dedupAI{mockAIService: newMockAIService(throttleSummary)}
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	bt := budgetTrigger(e, db)
 	bt.queue = make(chan triggerEvent, 8)
 	e.bgTrigger = bt

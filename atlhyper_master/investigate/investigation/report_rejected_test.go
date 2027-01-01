@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 )
@@ -38,7 +39,7 @@ func TestRunAnalysis_RejectedReportFailsWithItsOwnCode(t *testing.T) {
 		{Field: "proposals[0].change.container", Category: toolkit.IssueInvalidValue, Section: report.SectionChange},
 		{Category: toolkit.IssueSchema},
 	}}
-	e := NewEnricher(repo, reports, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc)
 	req := AnalysisRequest{IncidentID: "inc-test-001", Trigger: "manual"}
 	err := e.runAnalysis(context.Background(), req)
 	if ai.ErrorCode(err) != ai.CodeReportRejected || len(reports.Saved) != 0 {

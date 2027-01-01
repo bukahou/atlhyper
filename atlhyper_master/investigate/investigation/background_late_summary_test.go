@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -20,7 +21,7 @@ func TestAutoDeepAnalysis_SummaryFailsAfterAnalysisSaved(t *testing.T) {
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc := newGatedAI()
 	svc.completeErr = errors.New("模型出错")
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	bt := budgetTrigger(e, db)
 
 	bt.process(triggerEvent{IncidentID: "inc-late", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
@@ -56,7 +57,7 @@ func TestAutoDeepAnalysis_SummarySucceedsAfterAnalysisSaved(t *testing.T) {
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc := newGatedAI()
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	bt := budgetTrigger(e, db)
 
 	bt.process(triggerEvent{IncidentID: "inc-ok", Severity: "high", Trigger: aiops.TriggerIncidentCreated})

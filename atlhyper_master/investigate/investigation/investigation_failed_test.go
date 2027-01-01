@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -45,7 +46,7 @@ func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T
 	}
 
 	svc := newMockAIServiceErr(fmt.Errorf("调模型: %w", context.DeadlineExceeded))
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 	bt.processSync(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if svc.callCount.Load() != 1 {
@@ -79,7 +80,7 @@ func TestAutoInvestigation_UnconfiguredNotRecorded(t *testing.T) {
 		Subject: "shop/deployment/api", Source: database.IncidentSourceCondition, ConditionID: "cond-2", StartedAt: at, CreatedAt: at}); err != nil {
 		t.Fatal(err)
 	}
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIServiceErr(ai.ErrRoleNotAssigned))
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, newMockAIServiceErr(ai.ErrRoleNotAssigned))
 	(&backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}).processSync(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := len(failuresOf(t, db, "inc-y")); n != 0 {
 		t.Fatalf("AI 没配不记（%d 条）", n)
@@ -110,7 +111,7 @@ func TestAutoDeepAnalysisFailure_Recorded(t *testing.T) {
 		Subject: "shop/deployment/web", Source: database.IncidentSourceCondition, ConditionID: "cond-3", StartedAt: at, CreatedAt: at}); err != nil {
 		t.Fatal(err)
 	}
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, failingAnalyzeService{mockAIService: newMockAIService(`{}`), err: fmt.Errorf("x: %w", ai.ErrBudgetExhausted)})
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, failingAnalyzeService{mockAIService: newMockAIService(`{}`), err: fmt.Errorf("x: %w", ai.ErrBudgetExhausted)})
 	for _, req := range []AnalysisRequest{
 		{IncidentID: "inc-z", Trigger: aiops.TriggerManual, RequestedBy: "bob", Note: "看一下"},
 		{IncidentID: "inc-z", Trigger: aiops.TriggerAutoEscalation},

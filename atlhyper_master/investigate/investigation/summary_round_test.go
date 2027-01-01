@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -15,7 +16,7 @@ func TestSummarize_RedoneForNewRound(t *testing.T) {
 	f := newCurrencyFixture(t)
 	ctx := context.Background()
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(f.db.AIOpsIncident, f.db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: f.db.AIOpsIncident, ReportRepo: f.db.AIReport}, svc)
 	e.cooldown = 0
 	summarize := func() *SummarizeResponse {
 		t.Helper()
@@ -50,7 +51,7 @@ func TestSummarize_RedoneForNewRound(t *testing.T) {
 func TestSummarizeBackground_CacheIsPerRound(t *testing.T) {
 	f := newCurrencyFixture(t)
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(f.db.AIOpsIncident, f.db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: f.db.AIOpsIncident, ReportRepo: f.db.AIReport}, svc)
 	e.cooldown = 0
 	now := time.Now().UTC()
 	f.recover(now.Add(-time.Minute))
@@ -81,7 +82,7 @@ func (unreadReports) ListByIncident(context.Context, string) ([]*database.AIRepo
 func TestSummarize_ReportsUnread(t *testing.T) {
 	f := newCurrencyFixture(t)
 	svc := newMockAIService(throttleSummary)
-	if _, err := NewEnricher(f.db.AIOpsIncident, unreadReports{f.db.AIReport}, svc).Summarize(context.Background(), f.id); err == nil || svc.callCount.Load() != 0 {
+	if _, err := NewEnricher(casefile.Sources{IncidentRepo: f.db.AIOpsIncident, ReportRepo: unreadReports{f.db.AIReport}}, svc).Summarize(context.Background(), f.id); err == nil || svc.callCount.Load() != 0 {
 		t.Errorf("没读到要报错、不调模型：%v 调了 %d 次", err, svc.callCount.Load())
 	}
 }

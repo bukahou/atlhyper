@@ -69,7 +69,7 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 	}}
 	svc := &recordingAIService{mockAIService: newMockAIService(`{}`)}
 	sink := &recordingPlanSink{}
-	e := NewEnricher(repo, reports, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc)
 	e.SetPlanSink(sink)
 	note := "这是测试对象，dd 是故意的，请按调大内存上限给方案"
 

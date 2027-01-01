@@ -57,11 +57,11 @@ func quickLookOn(t *testing.T, tools *fakeTools, containers ...cluster.PodContai
 	t.Helper()
 	inc := casefiletest.MakeTestIncident()
 	svc := &promptKeeper{mockAIService: newMockAIService(throttleSummary)}
-	e := NewEnricher(&casefiletest.MockIncidentRepo{Incident: inc, Timeline: casefiletest.MakeTestTimeline(),
-		Entities: []*database.AIOpsIncidentEntity{{IncidentID: inc.ID, EntityKey: "default/pod/api-abc", Role: "root_cause"}}}, nil, svc)
-	e.SetStore(&casefiletest.SnapshotStore{Snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{casefiletest.PodWith("default", "api-abc", containers...),
-		casefiletest.PodWith("default", "web-1", cluster.PodContainerDetail{Name: "web"}), casefiletest.PodWith("default", "web-2", cluster.PodContainerDetail{Name: "web"})}}})
-	e.SetAnalysisToolPolicy(2, func(p string) bool { return p == toolkit.PermPodLogsRead })
+	e := NewEnricher(casefile.Sources{IncidentRepo: &casefiletest.MockIncidentRepo{Incident: inc, Timeline: casefiletest.MakeTestTimeline(),
+		Entities: []*database.AIOpsIncidentEntity{{IncidentID: inc.ID, EntityKey: "default/pod/api-abc", Role: "root_cause"}}}}, svc)
+	e.sources.Store = &casefiletest.SnapshotStore{Snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{casefiletest.PodWith("default", "api-abc", containers...),
+		casefiletest.PodWith("default", "web-1", cluster.PodContainerDetail{Name: "web"}), casefiletest.PodWith("default", "web-2", cluster.PodContainerDetail{Name: "web"})}}}
+	e.sources.AnalysisLevel, e.sources.AnalysisAllow = 2, func(p string) bool { return p == toolkit.PermPodLogsRead }
 	e.SetTools(tools)
 	if _, err := e.SummarizeBackground(t.Context(), inc.ID, aiops.TriggerIncidentCreated); err != nil {
 		t.Fatalf("初步看法照样要做成：%v", err)

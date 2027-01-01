@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/budget"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -97,7 +98,7 @@ func TestAutoInvestigation_UsesFallbackWhenPrimaryBudgetExhausted(t *testing.T) 
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", MonthlyOutputTokenLimit: 1000, MonthlyOutputTokensUsed: 1200, AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto",
 		FallbackProviderID: &ids.anFallback})
 
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-fb", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 
 	if n := len(budgetSkipsOf(t, db, "inc-fb")); n != 0 {
@@ -144,7 +145,7 @@ func TestAutoInvestigation_BudgetSkipWhenNoUsableFallback(t *testing.T) {
 		casefiletest.CreateBudgetIncident(t, db, c.id)
 		putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium", FallbackProviderID: c.fallback})
 		putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析
-		e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+		e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 		budgetTrigger(e, db).processSync(triggerEvent{IncidentID: c.id, Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 		if n := routeCallsTotal(); n != 0 {
 			t.Fatalf("%s：不调模型（调了 %d 次）", c.id, n)

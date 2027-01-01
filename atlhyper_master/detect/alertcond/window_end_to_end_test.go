@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub/memory"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/notify/alert"
 	"AtlHyper/atlhyper_master/notify/source"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -106,7 +107,7 @@ func newRebootWorld(t *testing.T, start time.Time) *rebootWorld {
 		Now: now, Expected: expected.Judges{expected.NewWindowJudge(db.MaintenanceWindows), expected.NewRolloutJudge(w.store, nil)}})
 	notify := source.NewIncidentSource(w)
 	w.engine.SubscribeTransitions(notify.OnTransition)
-	investigate := investigation.NewEnricher(db.AIOpsIncident, db.AIReport, countingAI{calls: &w.aiCalls})
+	investigate := investigation.NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, countingAI{calls: &w.aiCalls})
 	investigate.EnableBackgroundTrigger(db.AIRoleBudget, time.UTC)
 	investigate.SetLinks(w.engine)
 	w.engine.SubscribeTransitions(investigate.OnIncidentTransition)

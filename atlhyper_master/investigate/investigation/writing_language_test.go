@@ -33,8 +33,8 @@ func (r *recordingComplete) Complete(ctx context.Context, req *ai.CompleteReques
 func TestWritingLanguageFollowsSetting(t *testing.T) {
 	analysis := func(src casefile.WritingLanguageSource) *ai.AnalyzeRequest {
 		svc := &recordingAIService{mockAIService: newMockAIService(`{}`)}
-		e := NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, &casefiletest.HistoryReportRepo{}, svc)
-		e.SetAnalysisToolPolicy(2, casefiletest.AllowAll)
+		e := NewEnricher(casefile.Sources{IncidentRepo: &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, ReportRepo: &casefiletest.HistoryReportRepo{}}, svc)
+		e.sources.AnalysisLevel, e.sources.AnalysisAllow = 2, casefiletest.AllowAll
 		if src != nil {
 			e.SetWritingLanguage(src)
 		}
@@ -59,8 +59,8 @@ func TestWritingLanguageFollowsSetting(t *testing.T) {
 	}
 
 	pm := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-	e := NewEnricher(casefiletest.SandboxIncident(), &casefiletest.HistoryReportRepo{}, pm)
-	e.SetAnalysisToolPolicy(2, casefiletest.AllowAll)
+	e := NewEnricher(casefile.Sources{IncidentRepo: casefiletest.SandboxIncident(), ReportRepo: &casefiletest.HistoryReportRepo{}}, pm)
+	e.sources.AnalysisLevel, e.sources.AnalysisAllow = 2, casefiletest.AllowAll
 	e.SetWritingLanguage(fixedLanguage{lang: "ja"})
 	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
 		t.Fatal(err)
@@ -70,7 +70,7 @@ func TestWritingLanguageFollowsSetting(t *testing.T) {
 	}
 
 	bg := &recordingComplete{mockAIService: newMockAIService(throttleSummary)}
-	e = NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, nil, bg)
+	e = NewEnricher(casefile.Sources{IncidentRepo: &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}, bg)
 	e.SetWritingLanguage(fixedLanguage{lang: "ja"})
 	if _, err := e.Summarize(context.Background(), "inc-test-001"); err != nil {
 		t.Fatal(err)

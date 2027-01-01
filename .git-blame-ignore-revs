@@ -76,3 +76,13 @@ bf7fdb17761c5fa8c431846743361a3cf459831a # gateway/handler 分出 changes，变�
 19927b57c2dc82d9acda5561dde263289d6ed532 # 事件调查分子包：分出 casefile（给模型写材料）
 17c5f310249f40a259796065688bf91da327203f # 事件调查写材料：分轮的判断、去掉这一起自己的、几个测试挪到各自的文件（同一个包里）
 3fad5ba56109eb9e72bc977fa3344001a6acd5db # 事件调查分子包：从 casefile 分出 objectstate（出事的对象现在什么样）
+d4ec6e69847a058df60b99aeb9343d5007a96abd # 主控启动的接线：存储与谁能连进来两段从 NewMaster 搬到 storage_wiring.go
+8ae35b6cfc736f6ff361f792dff654a69a3728fe # 主控启动的接线：收下一份快照之后做的事（检测、变更记录、处理器）从 NewMaster 搬到 snapshot_wiring.go
+0332b07b60ead325d35c95bc3da100b59b43a0b1 # 主控启动的接线：发给 Station 的指令与经它现查的几样从 NewMaster 搬到 station_reads_wiring.go
+b8ccb1e952c5b2bc848de58a063a1267f98f87af # 主控启动的接线：调模型的服务、事件调查与方案从 NewMaster 搬到 investigation_wiring.go
+a47d1426e1b975e8851eceb74757f3d0c96cbabb # 主控启动的接线：告警条件、容量、错误合并、剖析与复盘从 NewMaster 搬到 watching_wiring.go
+bb9b65cf2dbe078d12fa78e835bf3dc742ca3aef # 主控启动的接线：入口下面的模块怎么一段接一段造收进 newModules，入口从 moduleParts 里取
+917a9b48477ccacd7a2b1efc4c2f365578adbf25 # 主控启动的接线：查询与写入的服务从 NewMaster 搬到 service_wiring.go
+25784545caded86fad58d6738050cdcebe96d20e # 主控启动的接线：Station 连进来的入口与通知模块从 NewMaster 搬到各自已有的文件
+6cf0e2b63183a2a60fc7f16af38768674667aed5 # 主控启动的接线：读代码仓的客户端与 AI 工具从 NewMaster 搬到 ai_tools_wiring.go
+dc9f2ee84bebb10bc8a2668a9cf5c5db0bb12c11 # 主控启动的接线：网关从 NewMaster 搬到 gateway_wiring.go、按保留期清理的清单搬到 upkeep.go；master.go 不到 300 行，从超长名单去掉

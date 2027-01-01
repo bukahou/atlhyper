@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -105,7 +106,7 @@ func (r *stopTimelineRepo) AddTimeline(context.Context, *database.AIOpsIncidentT
 func TestEnricher_StopRejectsNewAnalysis(t *testing.T) {
 	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	reports := &safeReportRepo{}
-	e := NewEnricher(repo, reports, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: reporttest.GoodReport})
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, &scriptedAIService{mockAIService: newMockAIService(`{}`), report: reporttest.GoodReport})
 	e.Stop()
 	if e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}) {
 		t.Fatal("停止后不应再开始深度分析")
@@ -121,7 +122,7 @@ func TestEnricher_LateAnalysisAfterStopWritesNothing(t *testing.T) {
 	reports := &safeReportRepo{}
 	plans := &countingPlans{}
 	svc := &lateAIService{mockAIService: newMockAIService(`{}`), entered: make(chan struct{}), release: make(chan struct{})}
-	e := NewEnricher(repo, reports, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc)
 	e.SetPlanSink(plans)
 	e.stopWait = 20 * time.Millisecond
 	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerAutoEscalation}) {
@@ -142,7 +143,7 @@ func TestEnricher_AnalysisWithoutStopSaves(t *testing.T) {
 	reports := &safeReportRepo{}
 	plans := &countingPlans{}
 	svc := &lateAIService{mockAIService: newMockAIService(`{}`), entered: make(chan struct{}), release: make(chan struct{})}
-	e := NewEnricher(repo, reports, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc)
 	e.SetPlanSink(plans)
 	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerAutoEscalation}) {
 		t.Fatal("没开始")
@@ -159,7 +160,7 @@ func TestEnricher_AnalysisWithoutStopSaves(t *testing.T) {
 func TestEnricher_StopCancelsAnalysisWithoutFailureRecord(t *testing.T) {
 	repo := &stopTimelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
 	svc := &cancelAIService{mockAIService: newMockAIService(`{}`), entered: make(chan struct{})}
-	e := NewEnricher(repo, &safeReportRepo{}, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &safeReportRepo{}}, svc)
 	if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}) {
 		t.Fatal("没开始")
 	}
@@ -193,7 +194,7 @@ func (s *blockingSummaryAI) Complete(ctx context.Context, req *ai.CompleteReques
 func TestEnricher_StopSettlesQueuedSummaries(t *testing.T) {
 	repo := &stopTimelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
 	svc := &blockingSummaryAI{mockAIService: newMockAIService(throttleSummary), entered: make(chan struct{})}
-	e := NewEnricher(repo, &safeReportRepo{}, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &safeReportRepo{}}, svc)
 	e.EnableBackgroundTrigger(nil, time.UTC)
 	bt := e.bgTrigger
 	for i := 0; i <= summaryQueueSize; i++ {

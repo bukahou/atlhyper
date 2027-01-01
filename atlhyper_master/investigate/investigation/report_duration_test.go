@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -37,7 +38,7 @@ func TestReports_RecordLLMDuration(t *testing.T) {
 	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	reports := &casefiletest.CaptureReportRepo{}
 	svc := &durationAIService{newMockAIService(throttleSummary)}
-	e := NewEnricher(repo, reports, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc)
 
 	if _, err := e.SummarizeBackground(context.Background(), "inc-test-001", "manual"); err != nil {
 		t.Fatal(err)
@@ -62,7 +63,7 @@ func TestTriggerAnalysis_RecordsTriggerSource(t *testing.T) {
 	for _, trigger := range []string{aiops.TriggerManual, aiops.TriggerAutoEscalation} {
 		repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 		reports := &casefiletest.CaptureReportRepo{}
-		e := NewEnricher(repo, reports, &durationAIService{newMockAIService(`{}`)})
+		e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, &durationAIService{newMockAIService(`{}`)})
 
 		if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: trigger}) {
 			t.Fatal("应启动")

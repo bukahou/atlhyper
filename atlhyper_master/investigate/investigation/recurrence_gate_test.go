@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -86,7 +87,7 @@ func TestBackgroundTrigger_RecurrenceSkipsReinvestigation(t *testing.T) {
 		{IncidentID: inc.ID, Role: "background", Trigger: aiops.TriggerStateEscalated, IncidentSeverity: "high", IncidentMembers: 3, CreatedAt: last},
 	}}
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, reports, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerStateEscalated, Recurrence: 1})
@@ -122,7 +123,7 @@ func TestBackgroundTrigger_FirstEscalationNotThrottled(t *testing.T) {
 		{IncidentID: inc.ID, Role: "background", Trigger: aiops.TriggerIncidentCreated, IncidentSeverity: "high", IncidentMembers: 3, CreatedAt: time.Now().Add(-10 * time.Minute)},
 	}}
 	svc := newMockAIService(throttleSummary)
-	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
+	bt := &backgroundTrigger{enricher: NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: reports}, svc), seen: map[autoDedupKey]time.Time{}}
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: aiops.TriggerStateEscalated})
 	if svc.callCount.Load() != 1 || len(repo.added) != 0 {
 		t.Errorf("没复发过：照常查（调了 %d 次、时间线 %d 条）", svc.callCount.Load(), len(repo.added))
