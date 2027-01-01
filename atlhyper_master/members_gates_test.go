@@ -7,7 +7,6 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
@@ -37,7 +36,7 @@ func TestDisabled_GetsNothing(t *testing.T) {
 			if _, err := r.db.Conn.Exec(`UPDATE users SET status = 0, role = 3 WHERE id IN (?, ?)`, c.id, listed); err != nil {
 				t.Fatal(err)
 			}
-			var me struct{ Data handler.AuthMeResponse }
+			var me struct{ Data account.AuthMeResponse }
 			tab.send(http.MethodGet, "/api/v2/auth/me", "").into(&me)
 			if me.Data.User != nil || me.Data.Level != 0 {
 				t.Errorf("auth/me：%+v", me.Data)

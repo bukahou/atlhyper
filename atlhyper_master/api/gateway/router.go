@@ -40,7 +40,7 @@ import (
 // Sessions 网页登录的会话（auth/session.Manager 满足）：每个请求核对访问令牌；登录建会话，刷新、退出
 type Sessions interface {
 	middleware.AccessVerifier
-	handler.SessionAPI
+	accountHandler.SessionAPI
 }
 
 // Router 路由管理器

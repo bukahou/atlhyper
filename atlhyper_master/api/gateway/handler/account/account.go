@@ -88,7 +88,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	storeDevice(w, signedIn.Device)
-	handler.WriteSession(w, signedIn.Tokens, "登录成功", h.now())
+	WriteSession(w, signedIn.Tokens, "登录成功", h.now())
 }
 
 // SetupRequest 凭注册链接里的设定码设密码
@@ -100,8 +100,8 @@ type SetupRequest struct {
 
 // PasswordSetResponse 密码已经设好。data 为 null = 这台设备没登录上，要用新密码登录
 type PasswordSetResponse struct {
-	Message string               `json:"message"`
-	Data    *handler.SessionData `json:"data"`
+	Message string       `json:"message"`
+	Data    *SessionData `json:"data"`
 	// SessionsKept 密码已经换好了，但以前的登录没退出成、可能还能用：再退出一次别处的登录（会连外部程序一起断）
 	SessionsKept bool `json:"sessionsKept"`
 	// ProgramsKept 连着的外部程序可能没断干净：密码已经换好了，再断开一次全部程序就行
@@ -128,7 +128,7 @@ func (h *Handler) writePasswordSet(w http.ResponseWriter, set *localaccounts.Pas
 	resp := PasswordSetResponse{Message: "密码已设好", SessionsKept: set.SessionsKept, ProgramsKept: set.ProgramsKept}
 	if set.SignedIn != nil {
 		storeDevice(w, set.SignedIn.Device)
-		data := handler.StoreSession(w, set.SignedIn.Tokens, h.now())
+		data := StoreSession(w, set.SignedIn.Tokens, h.now())
 		resp.Data = &data
 	}
 	handler.WriteJSON(w, http.StatusOK, resp)
@@ -155,7 +155,7 @@ func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
 		WriteFailure(r.Context(), w, err, SignedIn, h.accounts.Rules())
 		return
 	}
-	handler.WriteSession(w, tokens, "已确认是本人", h.now())
+	WriteSession(w, tokens, "已确认是本人", h.now())
 }
 
 // RulesView 登录与密码的几个数，页面照着说

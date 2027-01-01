@@ -1,4 +1,4 @@
-package handler
+package account
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -164,7 +165,7 @@ func TestSessionRefresh_Failures(t *testing.T) {
 		h := NewSessionHandler(newSessionFixture())
 		rec := httptest.NewRecorder()
 		h.Refresh(rec, sessionRequest("/api/v2/auth/session/refresh", c.cookie, nil))
-		var body ViewError
+		var body handler.ViewError
 		_ = json.Unmarshal(rec.Body.Bytes(), &body)
 		if rec.Code != c.status || string(body.Code) != c.code {
 			t.Errorf("%s：%d %+v", c.name, rec.Code, body)
@@ -224,8 +225,8 @@ func TestSessionRefresh_ReplacedKeepsCookie(t *testing.T) {
 	rec := httptest.NewRecorder()
 	NewSessionHandler(newSessionFixture()).Refresh(rec, sessionRequest("/api/v2/auth/session/refresh", "atlr_swapped-placeholder", nil))
 	contract.AssertResponse(t, http.MethodPost, "/api/v2/auth/session/refresh", http.StatusConflict, rec.Body.Bytes())
-	var body ViewError
-	if _ = json.Unmarshal(rec.Body.Bytes(), &body); rec.Code != http.StatusConflict || body.Code != CodeSessionReplaced {
+	var body handler.ViewError
+	if _ = json.Unmarshal(rec.Body.Bytes(), &body); rec.Code != http.StatusConflict || body.Code != handler.CodeSessionReplaced {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 	if set := rec.Header().Values("Set-Cookie"); len(set) != 0 {

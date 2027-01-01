@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
+	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/externallogin"
@@ -85,7 +85,7 @@ func (a *recordingAudit) wait(t *testing.T) *database.AuditLog {
 // stubSessions 访问令牌「test-access-<id>」认作替身里的那个用户（令牌的签发与核对在 auth/session 里测）；
 // 建会话、刷新、退出在这些路由测试里用不到
 type stubSessions struct {
-	handler.SessionAPI
+	accountHandler.SessionAPI
 	svc *stubRouterSvc
 }
 

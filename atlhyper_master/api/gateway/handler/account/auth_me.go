@@ -1,10 +1,11 @@
 // 当前主体与权限（前端唯一的权限来源）
-package handler
+package account
 
 import (
 	"context"
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/auth/localaccounts"
 	"AtlHyper/atlhyper_master/store/database"
@@ -86,13 +87,13 @@ func (h *AuthMeHandler) Get(w http.ResponseWriter, r *http.Request) {
 		// 主体已由 Authenticate 校验过；这里只补展示用的资料
 		user, err := h.users.GetUserByID(r.Context(), p.UserID)
 		if err != nil {
-			WriteInternalError(w, "读取当前用户失败", err)
+			handler.WriteInternalError(w, "读取当前用户失败", err)
 			return
 		}
 		if user != nil {
 			own, err := h.accounts.OwnAccount(r.Context(), user)
 			if err != nil {
-				WriteInternalError(w, "读取当前用户失败", err)
+				handler.WriteInternalError(w, "读取当前用户失败", err)
 				return
 			}
 			me := authMeUser(user)
@@ -101,7 +102,7 @@ func (h *AuthMeHandler) Get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	WriteJSON(w, http.StatusOK, authMeEnvelope{Message: "获取成功", Data: resp})
+	handler.WriteJSON(w, http.StatusOK, authMeEnvelope{Message: "获取成功", Data: resp})
 }
 
 func permissionNames(level int) []string {

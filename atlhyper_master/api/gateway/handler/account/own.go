@@ -43,7 +43,7 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		WriteFailure(r.Context(), w, err, SignedIn, h.accounts.Rules())
 		return
 	}
-	handler.ClearSession(w)
+	ClearSession(w)
 	storeDevice(w, changed.Device)
 	handler.WriteJSON(w, http.StatusOK, PasswordChangedResponse{Message: "密码已改好", SessionsKept: changed.SessionsKept, ProgramsKept: changed.ProgramsKept})
 }

@@ -14,6 +14,7 @@ import (
 	"net/http"
 
 	"AtlHyper/atlhyper_master/api/gateway/handler"
+	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master/api/gateway/handler/aiops"
 	k8sHandler "AtlHyper/atlhyper_master/api/gateway/handler/k8s"
@@ -112,7 +113,7 @@ func (r *Router) registerRoutes() {
 
 	// 创建 Handlers — 管理 (package admin)
 	userH := adminHandler.NewUserHandler(r.service, r.service)
-	sessionH := handler.NewSessionHandler(r.sessions)
+	sessionH := accountHandler.NewSessionHandler(r.sessions)
 	commandH := adminHandler.NewCommandHandler(r.service)
 	notifyH := adminHandler.NewNotifyHandler(r.service, r.service)
 	if r.notifyTester != nil {
@@ -123,14 +124,14 @@ func (r *Router) registerRoutes() {
 	clusterRegistryH := adminHandler.NewClusterRegistryHandler(r.service, r.service)
 	serviceAccountAdminH := adminHandler.NewServiceAccountHandler(r.service, r.service)
 
-	authMeH := handler.NewAuthMeHandler(r.service, r.localAccounts)
+	authMeH := accountHandler.NewAuthMeHandler(r.service, r.localAccounts)
 
 	// ================================================================
 	// 无需主体
 	// ================================================================
 	r.open(mGet, healthPath, r.healthCheck)
 	r.open(mGet, "/api/v2/auth/me", authMeH.Get)
-	r.open(mGet, "/api/v2/auth/permissions", handler.GetPermissionTable)
+	r.open(mGet, "/api/v2/auth/permissions", accountHandler.GetPermissionTable)
 	r.registerAccountRoutes(sessionH)
 
 	// 外部登录：providers 恒注册（未启用时返回空列表，登录页据此不显示按钮）。

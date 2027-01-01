@@ -10,7 +10,7 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/tools/bigcluster/world"
 )
 
@@ -59,7 +59,7 @@ func login(base, cluster, user, password string) (*pageClient, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	var out handler.SessionResponse
+	var out account.SessionResponse
 	raw, _ := io.ReadAll(resp.Body)
 	if err := json.Unmarshal(raw, &out); err != nil || resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("登录主控：状态 %d", resp.StatusCode)

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/auth/externallogin"
 	"AtlHyper/atlhyper_master/auth/membership"
@@ -16,7 +16,7 @@ import (
 )
 
 // newExternalLogin 外部登录；没启用时返回 nil。不连上游（连不连得上都照常启动，Run 时在后台取它的发现文档）
-func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, signOut externallogin.SignOut, sessions handler.SessionStarter) (*externallogin.ExternalLogin, error) {
+func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, signOut externallogin.SignOut, sessions account.SessionStarter) (*externallogin.ExternalLogin, error) {
 	if !cfg.OIDC.Enabled() {
 		return nil, nil
 	}
@@ -62,7 +62,7 @@ func reconfirmSchedule(cfg *config.AppConfig) *reconfirm.Schedule {
 	return reconfirm.NewSchedule(every)
 }
 
-func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, signOut externallogin.SignOut, sessions handler.SessionStarter) externallogin.Config {
+func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, signOut externallogin.SignOut, sessions account.SessionStarter) externallogin.Config {
 	var providers []externallogin.Provider
 	for _, p := range cfg.OIDC.Providers() {
 		providers = append(providers, externallogin.Provider{ID: p.Name, DisplayName: p.DisplayName, Issuer: p.Issuer, IdentityKey: p.IdentityIssuer(),
@@ -72,7 +72,7 @@ func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externall
 		PublicURL: cfg.Server.PublicURL, Providers: providers, CookieSecret: cfg.OIDC.CookieSecret,
 		ClientIPHeader: cfg.Server.ClientIPHeader,
 		Accounts:       db.SocialAccount, Members: membership.NewMembership(db.Members), SignOut: signOut, Users: users,
-		StartSession: handler.StartSessionCookie(sessions, time.Now),
+		StartSession: account.StartSessionCookie(sessions, time.Now),
 		Recorder:     externalLoginAudit{db.Audit},
 	}
 }

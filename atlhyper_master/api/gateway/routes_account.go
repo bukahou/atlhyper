@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"AtlHyper/atlhyper_master/api/gateway/handler"
 	accountHandler "AtlHyper/atlhyper_master/api/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	"AtlHyper/atlhyper_master/self/config"
@@ -9,7 +8,7 @@ import (
 )
 
 // registerAccountRoutes 登录、设密码、续期与退出，与本人自己的账号
-func (r *Router) registerAccountRoutes(sessionH *handler.SessionHandler) {
+func (r *Router) registerAccountRoutes(sessionH *accountHandler.SessionHandler) {
 	accountH := accountHandler.NewAccountHandler(r.localAccounts, config.GlobalConfig.Server.ClientIPHeader)
 	r.open(mGet, "/api/v2/auth/account-rules", accountH.GetRules)
 	r.openCredentials(mPost, "/api/v2/user/login", "login", "user", accountH.Login)               // 成功、失败、锁住都记

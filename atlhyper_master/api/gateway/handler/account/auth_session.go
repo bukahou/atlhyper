@@ -6,7 +6,7 @@
 // 防跨站：Cookie 会被浏览器自动带上，所以这两个接口另外要求自定义请求头 SessionRequestHeader ——
 // 跨源请求带自定义头要先预检，而网关没有跨域放行、预检不通过，跨源页面发不出这样的请求；
 // 浏览器给了 Sec-Fetch-Site 时还要求是 same-origin（同站不同源的子域名也不行）。
-package handler
+package account
 
 import (
 	"context"
@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/store/database"
@@ -60,8 +61,8 @@ type SessionResponse struct {
 
 // SessionEndedFailure 续期换不到：登录已经结束
 type SessionEndedFailure struct {
-	Error string        `json:"error"`
-	Code  ViewErrorCode `json:"code"`
+	Error string                `json:"error"`
+	Code  handler.ViewErrorCode `json:"code"`
 	// SignInAgain 用外部账号登录的，该回那边确认一次了；因为别的结束的不返回
 	SignInAgain *SignInAgain `json:"signInAgain,omitempty"`
 }
@@ -74,7 +75,7 @@ type SignInAgain struct {
 
 // WriteSession 登录或刷新成功：刷新令牌进 Cookie，访问令牌进响应体
 func WriteSession(w http.ResponseWriter, tokens *session.Tokens, message string, now time.Time) {
-	WriteJSON(w, http.StatusOK, SessionResponse{Message: message, Data: StoreSession(w, tokens, now)})
+	handler.WriteJSON(w, http.StatusOK, SessionResponse{Message: message, Data: StoreSession(w, tokens, now)})
 }
 
 // StoreSession 刷新令牌写进 Cookie，返回要放进响应体的那一半（响应体另有别的内容时用；要在写响应体之前调）
@@ -139,27 +140,27 @@ func sameOriginScript(r *http.Request) bool {
 // POST /api/v2/auth/session/refresh
 func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	if !sameOriginScript(r) {
-		WriteError(w, http.StatusForbidden, "只接受本站页面发出的请求")
+		handler.WriteError(w, http.StatusForbidden, "只接受本站页面发出的请求")
 		return
 	}
 	cookie, err := r.Cookie(SessionCookieName)
 	if err != nil || cookie.Value == "" {
 		// ⛔ 不写清 Cookie 的头：没有可清的，而这个回答可能比别的标签页刚登录上的那个晚到，写了就把新的登录清掉
-		WriteViewError(w, http.StatusUnauthorized, CodeSessionExpired, "登录已过期，请重新登录")
+		handler.WriteViewError(w, http.StatusUnauthorized, handler.CodeSessionExpired, "登录已过期，请重新登录")
 		return
 	}
 	tokens, err := h.sessions.Refresh(r.Context(), cookie.Value)
 	switch {
 	case errors.Is(err, session.ErrUnavailable):
 		sessionLog.Error("刷新登录失败", "err", err)
-		WriteViewError(w, http.StatusServiceUnavailable, CodeInternal, "暂时无法续期登录，请稍后重试")
+		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeInternal, "暂时无法续期登录，请稍后重试")
 		return
 	case errors.Is(err, session.ErrSessionReplaced):
 		// ⛔ 不清 Cookie：这一次带的是旧的，浏览器里已经（或马上就）是新的那张，清了就把刚换上的登录踢掉
-		WriteViewError(w, http.StatusConflict, CodeSessionReplaced, "登录刚换成新的一条，请再试一次")
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeSessionReplaced, "登录刚换成新的一条，请再试一次")
 		return
 	case err != nil:
-		ended := SessionEndedFailure{Error: "登录已过期，请重新登录", Code: CodeSessionExpired}
+		ended := SessionEndedFailure{Error: "登录已过期，请重新登录", Code: handler.CodeSessionExpired}
 		var refused *session.Refused
 		errors.As(err, &refused)
 		switch {
@@ -177,7 +178,7 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 			sessionLog.Warn("刷新令牌被重复使用，这次登录已作废", "user_id", u.ID)
 		}
 		ClearSession(w)
-		WriteJSON(w, http.StatusUnauthorized, ended)
+		handler.WriteJSON(w, http.StatusUnauthorized, ended)
 		return
 	}
 	WriteSession(w, tokens, "已续期", h.now())
@@ -188,14 +189,14 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 // POST /api/v2/auth/session/logout
 func (h *SessionHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	if !sameOriginScript(r) {
-		WriteError(w, http.StatusForbidden, "只接受本站页面发出的请求")
+		handler.WriteError(w, http.StatusForbidden, "只接受本站页面发出的请求")
 		return
 	}
 	if cookie, err := r.Cookie(SessionCookieName); err == nil && cookie.Value != "" {
 		user, err := h.sessions.End(r.Context(), cookie.Value)
 		if err != nil {
 			sessionLog.Error("退出登录时作废会话失败", "err", err)
-			WriteViewError(w, http.StatusServiceUnavailable, CodeInternal, "暂时无法退出登录，请稍后重试")
+			handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeInternal, "暂时无法退出登录，请稍后重试")
 			return
 		}
 		if user != nil {
@@ -205,5 +206,5 @@ func (h *SessionHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ClearSession(w)
-	WriteJSON(w, http.StatusOK, map[string]string{"message": "已退出登录"})
+	handler.WriteJSON(w, http.StatusOK, map[string]string{"message": "已退出登录"})
 }

@@ -1,9 +1,10 @@
 // 完整权限表（角色说明页用；权限表本身不含任何集群数据，0 级可见）
-package handler
+package account
 
 import (
 	"net/http"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 )
 
@@ -37,5 +38,5 @@ func GetPermissionTable(w http.ResponseWriter, r *http.Request) {
 		resp.Rows[i] = PermissionTableRow{Permission: string(g.Permission), MinLevel: g.MinLevel}
 	}
 
-	WriteJSON(w, http.StatusOK, permissionTableEnvelope{Message: "获取成功", Data: resp})
+	handler.WriteJSON(w, http.StatusOK, permissionTableEnvelope{Message: "获取成功", Data: resp})
 }

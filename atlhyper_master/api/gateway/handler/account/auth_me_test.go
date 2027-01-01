@@ -1,4 +1,4 @@
-package handler
+package account
 
 import (
 	"context"
