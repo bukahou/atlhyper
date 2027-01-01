@@ -5,7 +5,7 @@
  * 点一项就按它筛（后端一次只接受一个值）。命名空间只在有两个以上时列出。
  * 服务按（服务，环境）一行，同名的几行靠什么分开由后端给（distinguishBy）。
  */
-import type { LogHistogramResult } from "@/types/model/log";
+import type { LogHistogramResult } from "@/types/observe";
 import { useI18n } from "@/i18n/context";
 import { longestNumber } from "@/lib/format/number";
 import { Facet } from "@/ui/logs/Facet";

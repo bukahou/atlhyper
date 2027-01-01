@@ -1,7 +1,7 @@
 "use client";
 
 /** 时间花在哪：花得最多的是谁、主要是在等什么、最慢的一步；下面一条按服务分段（颜色同瀑布图） */
-import type { TraceFlow } from "@/types/model/apm";
+import type { TraceFlow } from "@/types/observe";
 import { useI18n } from "@/i18n/context";
 import { msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";

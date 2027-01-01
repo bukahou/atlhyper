@@ -6,7 +6,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
-import { knowsAccount, type AuthCallbackResult } from "@/lib/auth-callback";
+import { knowsAccount, type AuthCallbackResult } from "@/lib/login/auth-callback";
 import { authProvidersQuery, externalLoginURL, refusedAccountQuery } from "@/queries/session";
 import { fill } from "@/lib/format/template";
 import { Btn, UiLink } from "@/ui/primitives/basic";

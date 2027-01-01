@@ -1,5 +1,5 @@
 /** 日志那条细柱图的算法：每格多高、红的占多少；拖过的几格是哪一段时间 */
-import type { LogLevelCounts } from "@/types/model/log";
+import type { LogLevelCounts } from "@/types/observe";
 
 interface StripBar {
   total: number;

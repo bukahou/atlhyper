@@ -19,7 +19,7 @@ import {
   budgetDraftProblems,
   roleAutoTrigger,
   type BudgetLimitField,
-} from "@/lib/ai-budget-form";
+} from "@/lib/ai/ai-budget-form";
 import { fill } from "@/lib/format/template";
 import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";

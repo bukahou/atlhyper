@@ -1,7 +1,7 @@
 "use client";
 
 import type { AIProvider, ProviderModelInfo } from "@/api/ai-provider";
-import { aiKnownCodeMessage } from "@/lib/ai-error";
+import { aiKnownCodeMessage } from "@/lib/ai/ai-error";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
 import { compactNumber, grouped } from "@/lib/format/number";

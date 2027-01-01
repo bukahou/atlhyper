@@ -8,7 +8,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { IncidentChain, IncidentDetail, IncidentInvestigation, InvestigationPoint } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { aiCodeMessage } from "@/lib/ai-error";
+import { aiCodeMessage } from "@/lib/ai/ai-error";
 import { conclusionNote } from "@/lib/incident/advice";
 import { staleConclusionText } from "@/lib/incident/cogroup";
 import { basisOf, whyOf } from "@/lib/incident/why";

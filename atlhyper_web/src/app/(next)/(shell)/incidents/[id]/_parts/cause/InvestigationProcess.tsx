@@ -7,7 +7,7 @@ import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { delayLabel } from "@/lib/incident/format";
-import { Fold } from "./Fold";
+import { Fold } from "../Fold";
 import { ReportCode } from "./ReportCode";
 import { FreshInvestigateButton } from "./FreshInvestigateButton";
 import { InvestigationHistory } from "./InvestigationHistory";

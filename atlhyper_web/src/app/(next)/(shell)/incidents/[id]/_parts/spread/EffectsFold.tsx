@@ -14,7 +14,7 @@ import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { COGROUP_ANCHOR } from "./IncidentCoGroupCard";
 import { AFFECTED_ANCHOR, IMPACTED_ANCHOR } from "./IncidentLinksCard";
-import { Fold } from "./Fold";
+import { Fold } from "../Fold";
 import { IncidentCoGroupCard } from "./IncidentCoGroupCard";
 import { IncidentLinksCard } from "./IncidentLinksCard";
 import { IncidentMembersCard } from "./IncidentMembersCard";

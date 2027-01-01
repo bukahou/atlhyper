@@ -3,7 +3,7 @@
  *
  * 邮件接收人只填收件人：发件服务器、账号、密码是全局发件设置（见 ../email-form.ts）。
  */
-import type { NotifyReceiverSettings } from "@/lib/notify-receiver-input";
+import type { NotifyReceiverSettings } from "@/lib/notify/notify-receiver-input";
 import type { NotifyReceiverProblemKey } from "@/types/i18n-notify";
 import type { NotifyReceiver, NotifyReceiverType } from "@/types/notify";
 

@@ -19,7 +19,7 @@ import {
   updateNotifyReceiver,
   updateNotifyRule,
 } from "@/api/notify";
-import { receiverRequestBody, type NotifyReceiverSettings } from "@/lib/notify-receiver-input";
+import { receiverRequestBody, type NotifyReceiverSettings } from "@/lib/notify/notify-receiver-input";
 import type { NotifyRuleBody, NotifyRuleMatchRequest } from "@/types/notify";
 import { notifyKeys } from "./keys";
 import { listField } from "@/lib/unreadable";
@@ -49,7 +49,7 @@ export interface NotifyReceiverSave {
   settings: NotifyReceiverSettings;
   /**
    * 取凭据明文（Slack 的 Webhook 地址；邮件接收人没有凭据，传 sealCredential("")）；修改时取到空串 = 保持原值。
-   * 只在发请求的那一刻被调用一次。用 lib/notify-receiver-input 的 sealCredential 生成：取过即清空。
+   * 只在发请求的那一刻被调用一次。用 lib/notify/notify-receiver-input 的 sealCredential 生成：取过即清空。
    */
   takeCredential: () => string;
 }
@@ -144,7 +144,7 @@ export function deleteNotifyRuleMutation() {
   });
 }
 
-/** 调整规则顺序。orderedRuleIds 必须恰好是全部规则的一个排列（用 lib/notify-rule-input 的 movedRuleIds 得到） */
+/** 调整规则顺序。orderedRuleIds 必须恰好是全部规则的一个排列（用 lib/notify/notify-rule-input 的 movedRuleIds 得到） */
 export function reorderNotifyRulesMutation() {
   return mutationOptions({
     mutationFn: async (orderedRuleIds: number[]) => {

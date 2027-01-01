@@ -22,7 +22,7 @@ import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { TraceSteps } from "@/ui/traces/TraceSteps";
-import { FixSection } from "./FixSection";
+import { FixSection } from "../plans/FixSection";
 import { MemoryFillingCard } from "./MemoryFillingCard";
 import { RepeatsCard } from "./RepeatsCard";
 

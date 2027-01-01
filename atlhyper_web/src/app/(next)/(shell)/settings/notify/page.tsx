@@ -13,8 +13,8 @@ import { deleteNotifyReceiverMutation, deleteNotifyRuleMutation } from "@/querie
 import { expireNotifySilenceMutation } from "@/queries/notify";
 import { deleteConditionMutation } from "@/queries/conditions";
 import type { AlertCondition } from "@/api/conditions";
-import { notifyFailureText } from "@/lib/notify-failure";
-import { resumeStore } from "@/lib/reauth-resume";
+import { notifyFailureText } from "@/lib/notify/notify-failure";
+import { resumeStore } from "@/lib/login/reauth-resume";
 import { useAuthStore } from "@/store/authStore";
 import type { MaintenanceWindow } from "@/api/maintenance";
 import type { NotifyReceiver, NotifyRule, NotifySilence, NotifySMTP } from "@/types/notify";

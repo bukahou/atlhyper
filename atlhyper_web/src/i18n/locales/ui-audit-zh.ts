@@ -1,7 +1,7 @@
 /**
  * 审计页的中文文案。日文在 ui-audit-ja.ts。
  */
-import type { ExternalLoginFailure } from "@/lib/auth-callback";
+import type { ExternalLoginFailure } from "@/lib/login/auth-callback";
 import type { AuditActionName, AuditResourceName } from "@/types/auth";
 
 export const auditZh = {

@@ -8,7 +8,7 @@ import type { components, operations } from "@/types/api.gen";
 import { historySpanParams, type HistorySpan } from "./node-metrics";
 import { get } from "./request";
 import type { ObserveResponse } from "./observe-common";
-import type { TraceDetailView, CorrelationResult } from "@/types/model/apm";
+import type { TraceDetailView, CorrelationResult } from "@/types/observe";
 
 type Schemas = components["schemas"];
 

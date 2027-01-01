@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { hasRawReason } from "@/lib/notify-title";
+import { hasRawReason } from "@/lib/notify/notify-title";
 import { useI18n } from "@/i18n/context";
 import { notifyDeliveriesQuery } from "@/queries/notify";
 import { NOTIFY_DELIVERY_STATUSES, type NotifyDelivery, type NotifyDeliveryStatus } from "@/types/notify";
@@ -17,7 +17,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/lib/paths";
 import type { Mode } from "./mode";
 import { useDeliveryTitle } from "@/ui/settings/delivery-title";
-import { deliveryKindText } from "@/lib/notify-title";
+import { deliveryKindText } from "@/lib/notify/notify-title";
 import { DeliveryMessage } from "./DeliveryMessage";
 
 const PAGE = 20;

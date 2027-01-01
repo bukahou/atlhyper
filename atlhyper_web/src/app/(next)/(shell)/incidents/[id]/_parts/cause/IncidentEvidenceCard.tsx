@@ -14,7 +14,7 @@ import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import type { Tone } from "@/types/tone";
 import { Dot } from "@/ui/primitives/basic";
 import { Empty } from "@/ui/primitives/layout";
-import { Fold } from "./Fold";
+import { Fold } from "../Fold";
 
 const TONE: Record<string, Tone> = { red: "crit", amber: "warn", gray: "" };
 /** 关键证据卡的锚点：故障链为空（Job 失败等画不成曲线的事件）时从那里跳过来 */

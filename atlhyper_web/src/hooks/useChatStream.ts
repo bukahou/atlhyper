@@ -7,13 +7,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { streamChat } from "@/api/ai";
 import type { Message } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
-import { aiKnownCodeMessage } from "@/lib/ai-error";
-import { chatStreamFailureMessage } from "@/lib/chat-sse";
+import { aiKnownCodeMessage } from "@/lib/ai/ai-error";
+import { chatStreamFailureMessage } from "@/lib/ai/chat-sse";
 import { holdReload } from "@/lib/unsaved-input";
 import { aiChatKeys } from "@/queries/keys";
-import { type ChatStreamEvent, type ChatStreamState, reduceChatStream, startChatStream } from "@/lib/chat-stream-state";
+import { type ChatStreamEvent, type ChatStreamState, reduceChatStream, startChatStream } from "@/lib/ai/chat-stream-state";
 
-export type { ChatStreamState } from "@/lib/chat-stream-state";
+export type { ChatStreamState } from "@/lib/ai/chat-stream-state";
 
 /**
  * 发送消息并接收流式回答。

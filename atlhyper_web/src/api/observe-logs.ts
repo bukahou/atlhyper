@@ -5,7 +5,7 @@
 import { get, post } from "./request";
 import type { components } from "@/types/api.gen";
 import type { ObserveResponse } from "./observe-common";
-import type { LogHistogramResult } from "@/types/model/log";
+import type { LogHistogramResult } from "@/types/observe";
 
 type Schemas = components["schemas"];
 

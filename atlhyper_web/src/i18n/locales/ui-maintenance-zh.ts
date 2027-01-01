@@ -1,7 +1,7 @@
 /**
  * 设置 · 通知「维护时段」的中文文案，以及它与「静默」两栏顶上各一句的区别。日文在 ui-maintenance-ja.ts。
  */
-import type { NotifyWriteFailure } from "@/lib/notify-failure";
+import type { NotifyWriteFailure } from "@/lib/notify/notify-failure";
 import type { MaintenanceProblem } from "@/lib/maintenance/window-form";
 
 export const maintenanceZh = {

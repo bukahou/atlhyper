@@ -5,7 +5,7 @@
  * what = 哪一件事（设密码、改密码、补邮箱；后两件带上是谁）
  */
 import { useState } from "react";
-import { mailedCodeStore, secondsUntilResend, type MailedCode } from "@/lib/mailed-code";
+import { mailedCodeStore, secondsUntilResend, type MailedCode } from "@/lib/login/mailed-code";
 import { useNow } from "@/ui/hooks/useNow";
 
 export interface MailedCodeState {

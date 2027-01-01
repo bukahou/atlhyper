@@ -1,7 +1,7 @@
 "use client";
 
 /** 每个时段的条数，按级别叠起来的那张柱图，与它的图例。集群里的日志、外面机器的日志用同一张 */
-import type { LogHistogramResult } from "@/types/model/log";
+import type { LogHistogramResult } from "@/types/observe";
 import { useI18n } from "@/i18n/context";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/lib/format/number";

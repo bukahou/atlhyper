@@ -1,7 +1,7 @@
 /**
  * 用外部账号登录：按钮与它暂时用不了的样子、开着几家、该回那边确认一次的说清用哪一家、没登录上的每一种说法与接下来怎么办、已登录的人不再看到登录表单。
  */
-import { knowsAccount, type ExternalLoginFailure } from "@/lib/auth-callback";
+import { knowsAccount, type ExternalLoginFailure } from "@/lib/login/auth-callback";
 import { fill } from "@/lib/format/template";
 import { paths } from "@/lib/paths";
 import { me } from "./data/session";

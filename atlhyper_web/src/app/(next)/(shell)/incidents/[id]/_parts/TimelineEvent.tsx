@@ -19,7 +19,7 @@ import { quickRecoverySkipText } from "@/lib/incident/quick-recovery-skip";
 import { expectedTimelineText } from "@/lib/incident/expected";
 import { levelText } from "@/lib/incident/worse-than-usual";
 import { failedTimelineText } from "@/ui/incidents/investigation-failure";
-import { aiCodeMessage } from "@/lib/ai-error";
+import { aiCodeMessage } from "@/lib/ai/ai-error";
 import { UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/lib/paths";
 import { timelineGapsText } from "@/ui/plans/gaps-text";

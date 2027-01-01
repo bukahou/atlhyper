@@ -2,7 +2,7 @@
 
 import type { TimeRangeParams } from "@/lib/time-range";
 import type { components, operations } from "@/types/api.gen";
-import type { CorrelationMode } from "@/types/model/apm";
+import type { CorrelationMode } from "@/types/observe";
 
 /** 链路列表的筛选条件 */
 export interface TraceFilter {

@@ -6,7 +6,7 @@
  */
 import type { AIAutonomy, AutonomyRule } from "@/api/ai-autonomy";
 import { useI18n } from "@/i18n/context";
-import { inertNamespaces } from "@/lib/protected-namespace";
+import { inertNamespaces } from "@/lib/ai/protected-namespace";
 import { fill } from "@/lib/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { FoldCard } from "@/ui/primitives/FoldCard";

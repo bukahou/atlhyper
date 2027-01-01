@@ -2,7 +2,7 @@
  * 外部程序（Claude 这类）连 AtlHyper 的中文文案：允许页、我的账号里的「已连接的程序」与「怎么连」。日文在 ui-programs-ja.ts，英文在 ui-programs-en.ts。
  */
 import type { MCPDataKind } from "@/api/programs";
-import type { ConnectFailure } from "@/lib/connect-failure";
+import type { ConnectFailure } from "@/lib/login/connect-failure";
 
 export const programsZh = {
   /** 程序自称的名字没有人核实过 */

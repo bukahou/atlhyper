@@ -1,7 +1,7 @@
 /**
  * 我的账号、设密码、「先确认是本人」的小窗的中文文案，与这几处和登录页共用的「没成」的说法。日文在 ui-account-ja.ts，英文在 ui-account-en.ts。
  */
-import type { AccountFailureKind } from "@/lib/account-failure";
+import type { AccountFailureKind } from "@/lib/login/account-failure";
 
 export const accountZh = {
   title: "我的账号",

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import axios from "axios";
-import type { SessionData } from "@/lib/session-token";
+import type { SessionData } from "@/lib/login/session-token";
 import { connectSession, exchangeSession, onSessionExpired, postAs, requestSessionRefresh, session } from "./session";
 
 const user = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const, kind: "local" as const };

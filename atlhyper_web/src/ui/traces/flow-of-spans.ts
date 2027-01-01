@@ -1,7 +1,7 @@
 /**
  * 以前存下的回答里的链路只有各段、没有排好的每一步：一段写一行，不合并、不算时间花在哪。
  */
-import type { Span, TraceFlow } from "@/types/model/apm";
+import type { Span, TraceFlow } from "@/types/observe";
 
 export function flowOfSpans(spans: Span[]): TraceFlow {
   const names = [...new Set(spans.map((s) => s.serviceName))];

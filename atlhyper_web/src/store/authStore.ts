@@ -2,8 +2,8 @@ import { create } from "zustand";
 import type { OwnAccount, Permission, UserInfo } from "@/types/auth";
 import { changeOwnPassword, getMe } from "@/api/auth";
 import { connectSession, logoutSession, session } from "@/api/session";
-import { accountFailure } from "@/lib/account-failure";
-import type { SessionData, SignInAgain } from "@/lib/session-token";
+import { accountFailure } from "@/lib/login/account-failure";
+import type { SessionData, SignInAgain } from "@/lib/login/session-token";
 
 /** 改密码的结果，到登录页上交代 */
 export interface PasswordChange {

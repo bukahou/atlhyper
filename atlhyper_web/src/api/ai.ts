@@ -10,7 +10,7 @@ import { session, SESSION_EXPIRED_CODE } from "./session";
 import { env } from "@/config/env";
 import type { components } from "@/types/api.gen";
 import { Conversation, Message, StreamSegment, ChatDone } from "@/types/ai-chat";
-import { readChatStream, type ChatStreamFailure } from "@/lib/chat-sse";
+import { readChatStream, type ChatStreamFailure } from "@/lib/ai/chat-sse";
 import { deviceTimeZone } from "@/lib/format/time";
 
 // ============================================================
@@ -62,7 +62,7 @@ export interface StreamChatParams {
  * 使用原生 fetch + ReadableStream 实现，因为：
  * - Axios 不支持 ReadableStream
  * - EventSource 只支持 GET，无法发送 POST body 和 Auth header
- * 事件分帧与结束判定见 lib/chat-sse。
+ * 事件分帧与结束判定见 lib/ai/chat-sse。
  *
  * @param params - 请求参数
  * @param onChunk - 收到 text/tool_call/tool_result/notice 时回调

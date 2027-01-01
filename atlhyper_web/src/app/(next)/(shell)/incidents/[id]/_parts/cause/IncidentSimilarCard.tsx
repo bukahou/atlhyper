@@ -12,7 +12,7 @@ import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { UiLink } from "@/ui/primitives/basic";
 import { Empty } from "@/ui/primitives/layout";
-import { Fold } from "./Fold";
+import { Fold } from "../Fold";
 import { paths } from "@/lib/paths";
 
 export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {

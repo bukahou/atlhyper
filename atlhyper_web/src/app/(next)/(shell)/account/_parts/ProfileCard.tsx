@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
-import { memberLabel } from "@/lib/member-label";
+import { memberLabel } from "@/lib/members/member-label";
 import type { OwnAccount, UserInfo } from "@/types/auth";
 import { useProviderName } from "@/ui/account/useProviderName";
 import { fill } from "@/lib/format/template";

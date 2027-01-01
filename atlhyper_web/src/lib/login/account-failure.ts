@@ -4,7 +4,7 @@
  */
 import { isAxiosError } from "axios";
 import type { components } from "@/types/api.gen";
-import { fieldProblemOf } from "./field-problem";
+import { fieldProblemOf } from "@/lib/field-problem";
 
 type Schemas = components["schemas"];
 type Body = Partial<Omit<Schemas["LoginFailure"], "code">> & { code?: Schemas["ViewErrorCode"] };

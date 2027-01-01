@@ -1,7 +1,7 @@
 /**
  * 链路（APM）的读函数：调 api 层并解包（没有演示数据）。查询工厂（observe-apm.ts）只从这里取数。
  */
-import type { TraceDetailView, APMTimePoint, CorrelationResult } from "@/types/model/apm";
+import type { TraceDetailView, APMTimePoint, CorrelationResult } from "@/types/observe";
 import * as observeApi from "@/api/observe-apm";
 import type { TraceListPayload, TraceTimeRangeQuery } from "@/api/observe-apm";
 import type { TimeRangeParams } from "@/lib/time-range";

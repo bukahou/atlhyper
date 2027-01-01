@@ -1,7 +1,7 @@
 /**
  * 路由规则表单的草稿、校验与调序（纯函数）
  */
-import { isIntegerInRange, NOTIFY_POLICY_RANGES, parseInteger } from "@/lib/notify-policy-input";
+import { isIntegerInRange, NOTIFY_POLICY_RANGES, parseInteger } from "@/lib/notify/notify-policy-input";
 import type { NotifyAlertSource, NotifyRule, NotifyRuleBody, NotifySeverity } from "@/types/notify";
 
 /** 规则可以覆盖的三个时间参数 */
