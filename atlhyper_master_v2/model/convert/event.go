@@ -82,18 +82,10 @@ func EventLogsFromDB(src []*database.ClusterEvent, clusterID string) []model.Eve
 	return result
 }
 
-// EventCardsOf 统计一批事件（按严重程度、资源类型、原因）
+// EventCardsOf 统计一批事件（按严重程度）
 func EventCardsOf(rows []model.EventLog) model.EventCards {
-	kinds := map[string]struct{}{}
-	categories := map[string]struct{}{}
-	cards := model.EventCards{TotalEvents: len(rows)}
+	cards := model.EventCards{}
 	for _, r := range rows {
-		if r.Kind != "" {
-			kinds[r.Kind] = struct{}{}
-		}
-		if r.Reason != "" {
-			categories[r.Reason] = struct{}{}
-		}
 		switch r.Severity {
 		case model.EventSeverityCritical:
 			cards.Critical++
@@ -105,9 +97,6 @@ func EventCardsOf(rows []model.EventLog) model.EventCards {
 			cards.Info++
 		}
 	}
-	cards.TotalAlerts = cards.Critical + cards.Warning + cards.Error
-	cards.KindsCount = len(kinds)
-	cards.CategoriesCount = len(categories)
 	return cards
 }
 

@@ -82,9 +82,6 @@ func (l *Locator) LocateError(ctx context.Context, q ErrorQuery) (*model.ErrorCo
 	sc := l.codeOf(ctx, in, ServiceID{ev.Namespace, ev.Service, ev.Environment})
 	lc := &locating{l: l, out: out, sc: sc, wantEpisodeReleases: q.EpisodeReleases}
 	sample := pickSample(ev)
-	if sample != nil {
-		out.SamplePod, out.SampleAt = sample.Pod, sample.Timestamp.UTC().Format(time.RFC3339)
-	}
 	lc.openTree(ctx, q.ClusterID, sample)
 
 	switch {
@@ -160,7 +157,6 @@ func (lc *locating) openTree(ctx context.Context, clusterID string, sample *apm.
 		return
 	}
 	lc.idx = frames.NewIndex(tree.Paths, tree.Truncated)
-	lc.out.TreeTruncated = tree.Truncated
 }
 
 // mapFrame 一帧对到仓库；目录树被截断、树里没有时逐个试读（总共最多 maxProbeReads 次）

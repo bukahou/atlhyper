@@ -81,7 +81,7 @@ const located: Schemas["ErrorCodeView"] = {
   method: "stack", precision: "line", reasons: [],
   frames: detailFrames(),
   primary: { frameIndex: 1, repoPath: "internal/orders/history.go", line: 44, function: "github.com/example-org/checkout/internal/orders.(*Repository).ListOrderHistory", url: `${fileUrl}#L44` },
-  candidates: [], treeTruncated: false, samplePod: pod, sampleAt: ago(3 * MINUTE),
+  candidates: [],
   origin: { verdict: "introduced", reasons: [], lines: [{ frameIndex: 1, path: "internal/orders/history.go", from: 42, to: 46 }], lastChange, liveSince: { at: ago(52 * MINUTE), revision, basis: "history", historyFrom: ago(20 * DAY) }, firstSeen: { at: ago(41 * MINUTE), basis: "error_group" }, releasesBefore: [], gapSeconds: 11 * MINUTE },
 };
 

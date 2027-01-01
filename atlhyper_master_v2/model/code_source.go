@@ -77,7 +77,6 @@ type ServiceCodeSource struct {
 	// Repo owner/name（GitHub）；仓库不在 GitHub 时为空、RepoURL 有值；RepoBasis 靠什么认出来的（image / resource / registration）
 	Repo      string `json:"repo"`
 	RepoURL   string `json:"repoUrl"`
-	RepoHost  string `json:"repoHost"`
 	RepoBasis string `json:"repoBasis"`
 	// Subdir 仓库里的子目录（只来自登记）
 	Subdir   string   `json:"subdir"`

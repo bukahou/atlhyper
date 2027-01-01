@@ -29,14 +29,10 @@ const (
 
 // EventCards 事件统计卡片（随事件列表一起返回，前端不自己数）
 type EventCards struct {
-	TotalAlerts     int `json:"totalAlerts"` // critical + warning + error
-	TotalEvents     int `json:"totalEvents"`
-	Critical        int `json:"critical"`
-	Warning         int `json:"warning"` // 不含 critical
-	Info            int `json:"info"`
-	Error           int `json:"error"`
-	CategoriesCount int `json:"categoriesCount"`
-	KindsCount      int `json:"kindsCount"`
+	Critical int `json:"critical"`
+	Warning  int `json:"warning"` // 不含 critical
+	Info     int `json:"info"`
+	Error    int `json:"error"`
 }
 
 // EventListResponse 事件列表响应

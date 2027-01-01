@@ -3,7 +3,7 @@ import type { ServiceCodeSource } from "@/api/code";
 import { filterSources, registrationItems } from "./code-sources";
 
 const row = (service: string, environment: string, state: ServiceCodeSource["state"], repo = ""): ServiceCodeSource => ({
-  namespace: "shop", service, environment, seen: true, state, missing: [], repo, repoUrl: repo ? `https://github.com/${repo}` : "", repoHost: "",
+  namespace: "shop", service, environment, seen: true, state, missing: [], repo, repoUrl: repo ? `https://github.com/${repo}` : "",
   repoBasis: "", subdir: "", readable: "no_repo", live: { pods: 0, rolling: false, revisions: [] }, registration: null, conflict: null, hints: [],
 });
 

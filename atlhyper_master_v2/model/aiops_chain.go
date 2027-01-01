@@ -16,17 +16,13 @@ type IncidentChain struct {
 	IncidentID string      `json:"incidentId"`
 	Window     ChainWindow `json:"window"`
 	// Timestamps 所有环共用的时间点（UTC 的 RFC 3339）
-	Timestamps []string `json:"timestamps"`
-	// PropagationSeconds 最早出问题的一环到最晚的一环隔了多久；不到两环有起点时为 null
-	PropagationSeconds *int        `json:"propagationSeconds"`
-	Lanes              []ChainLane `json:"lanes"`
+	Timestamps []string    `json:"timestamps"`
+	Lanes      []ChainLane `json:"lanes"`
 	// Changes 时间轴内与开始前 ChangesBeforeSeconds 之内、与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，带 Related），时间倒序；
 	// OtherChanges 同一段时间里其余的（页面默认折叠）；同一个对象一次同步出的几次发布已合成一行。ChangeSummary 关于变更的结论句（按全部变更判）
 	Changes       []ChangeItem `json:"changes"`
 	OtherChanges  []ChangeItem `json:"otherChanges"`
 	ChangeSummary []Phrase     `json:"changeSummary"`
-	// RootDisagreement 源头不是事件记下的根因实体：另有成员开始出问题更早，以最早的为准（页面不显示）
-	RootDisagreement bool `json:"rootDisagreement"`
 	// EmptyReason 链为空的原因：no_drawable_members = 成员都是画不成曲线的种类（Job、定时任务等），页面指到下面的关键证据；
 	// 有行或没有成员时为空串
 	EmptyReason string `json:"emptyReason"`

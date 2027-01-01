@@ -285,8 +285,6 @@
     "stack_unrecognized"
   ],
   "releasesBeforeEpisode": [],
-  "sampleAt": "1999-12-31T23:56:00Z",
-  "samplePod": "checkout-7c9f8d6b5-x2x4z",
   "source": {
     "private": false,
     "repo": "",
@@ -303,7 +301,6 @@
       "gapSeconds": null,
       "kind": "first_seen"
     }
-  ],
-  "treeTruncated": false
+  ]
 }
 

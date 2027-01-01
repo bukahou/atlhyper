@@ -149,10 +149,10 @@ export const chain: Schemas["IncidentChain"] = {
       spreadRow("data/pod/orders-db-0", "orders-db-0", "pod", { replicas: { desired: 1, down: 1, newVersionDown: false }, from: times[18], to: times[22], lateSeconds: 450 }),
     ],
   },
-  incidentId: ACTIVE_INCIDENT, round: null, changesBeforeSeconds: HOUR, emptyReason: "", rootDisagreement: false,
+  incidentId: ACTIVE_INCIDENT, round: null, changesBeforeSeconds: HOUR, emptyReason: "",
   changes: [{ ...checkoutRelease, beforeStartSeconds: 11 * MINUTE }], otherChanges: [],
   changeSummary: [{ code: "changes.deploy_before_onset", params: { minutes: 11, namespace: "shop", name: "checkout", at: checkoutRelease.at } }],
-  window: { from: times[0], to: times[39], stepSeconds: 90 }, timestamps: times, propagationSeconds: 3 * MINUTE,
+  window: { from: times[0], to: times[39], stepSeconds: 90 }, timestamps: times,
   lanes: [
     lane("shop.example.com", "ingress", "ingress", "shop", "shop.example.com", { metric: { key: "ingress.error_rate", unit: "percent" }, values: rise(40, 0.3, 4.6, 16), onsetIndex: 16, delayFromRootSeconds: 180, note: "onset", current: { value: 4.7, unit: "percent", at: NOW }, entity: { key: "shop.example.com", kind: "ingress", namespace: "shop", name: "shop.example.com", host: "shop.example.com", present: true } }),
     lane("shop/service/checkout", "service", "service", "shop", "checkout", { metric: { key: "service.p95", unit: "ms" }, values: rise(40, 230, 1190, 13), onsetIndex: 13, delayFromRootSeconds: 0, role: "root", note: "onset", current: { value: 1240, unit: "ms", at: NOW }, peak: { value: 1258, unit: "ms", at: ago(6 * MINUTE) } }),
