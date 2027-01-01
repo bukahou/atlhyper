@@ -122,11 +122,7 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 
 		// Spec
 		Spec: cluster.PodSpec{
-			RestartPolicy:      string(k8sPod.Spec.RestartPolicy),
-			ServiceAccountName: k8sPod.Spec.ServiceAccountName,
-			NodeSelector:       k8sPod.Spec.NodeSelector,
-			DNSPolicy:          string(k8sPod.Spec.DNSPolicy),
-			HostNetwork:        k8sPod.Spec.HostNetwork,
+			HostNetwork: k8sPod.Spec.HostNetwork,
 		},
 
 		// Status
@@ -159,12 +155,6 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 	}
 
 	// Spec 补充字段
-	if k8sPod.Spec.RuntimeClassName != nil {
-		pod.Spec.RuntimeClassName = *k8sPod.Spec.RuntimeClassName
-	}
-	if k8sPod.Spec.PriorityClassName != "" {
-		pod.Spec.PriorityClassName = k8sPod.Spec.PriorityClassName
-	}
 	if k8sPod.Spec.TerminationGracePeriodSeconds != nil {
 		pod.Spec.TerminationGracePeriodSeconds = k8sPod.Spec.TerminationGracePeriodSeconds
 	}
@@ -172,34 +162,6 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 	// ImagePullSecrets
 	for _, secret := range k8sPod.Spec.ImagePullSecrets {
 		pod.Spec.ImagePullSecrets = append(pod.Spec.ImagePullSecrets, secret.Name)
-	}
-
-	// Tolerations
-	for _, t := range k8sPod.Spec.Tolerations {
-		tol := cluster.Toleration{
-			Key:      t.Key,
-			Operator: string(t.Operator),
-			Value:    t.Value,
-			Effect:   string(t.Effect),
-		}
-		if t.TolerationSeconds != nil {
-			tol.TolerationSeconds = t.TolerationSeconds
-		}
-		pod.Spec.Tolerations = append(pod.Spec.Tolerations, tol)
-	}
-
-	// Affinity
-	if k8sPod.Spec.Affinity != nil {
-		pod.Spec.Affinity = &cluster.Affinity{}
-		if k8sPod.Spec.Affinity.NodeAffinity != nil {
-			pod.Spec.Affinity.NodeAffinity = "已配置"
-		}
-		if k8sPod.Spec.Affinity.PodAffinity != nil {
-			pod.Spec.Affinity.PodAffinity = "已配置"
-		}
-		if k8sPod.Spec.Affinity.PodAntiAffinity != nil {
-			pod.Spec.Affinity.PodAntiAffinity = "已配置"
-		}
 	}
 
 	// Conditions

@@ -1,6 +1,8 @@
 package k8s
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -210,9 +212,6 @@ func TestFormatDuration(t *testing.T) {
 func TestConvertPod_BasicFields(t *testing.T) {
 	pod := makeK8sPod("web-abc", "default", "Running", func(p *corev1.Pod) {
 		p.Spec.NodeName = "node-1"
-		p.Spec.RestartPolicy = corev1.RestartPolicyAlways
-		p.Spec.ServiceAccountName = "my-sa"
-		p.Spec.DNSPolicy = corev1.DNSClusterFirst
 		p.Spec.HostNetwork = true
 		p.Labels = map[string]string{"app": "web"}
 		p.Annotations = map[string]string{"note": "test"}
@@ -291,12 +290,6 @@ func TestConvertPod_BasicFields(t *testing.T) {
 	}
 
 	// Spec
-	if result.Spec.RestartPolicy != "Always" {
-		t.Errorf("RestartPolicy = %q, want %q", result.Spec.RestartPolicy, "Always")
-	}
-	if result.Spec.ServiceAccountName != "my-sa" {
-		t.Errorf("ServiceAccountName = %q, want %q", result.Spec.ServiceAccountName, "my-sa")
-	}
 	if !result.Spec.HostNetwork {
 		t.Errorf("HostNetwork = false, want true")
 	}
@@ -610,7 +603,7 @@ func TestConvertPod_InitContainers(t *testing.T) {
 	}
 }
 
-func TestConvertPod_Tolerations(t *testing.T) {
+func TestConvertPodTemplate_Tolerations(t *testing.T) {
 	tolSec := int64(300)
 	pod := makeK8sPod("tol-test", "ns", "Running", func(p *corev1.Pod) {
 		p.Spec.Containers = []corev1.Container{{Name: "app", Image: "img"}}
@@ -624,11 +617,11 @@ func TestConvertPod_Tolerations(t *testing.T) {
 		}
 	})
 
-	result := ConvertPod(pod)
-	if len(result.Spec.Tolerations) != 1 {
-		t.Fatalf("Tolerations count = %d, want 1", len(result.Spec.Tolerations))
+	result := convertPodTemplate(&pod.Spec)
+	if len(result.Tolerations) != 1 {
+		t.Fatalf("Tolerations count = %d, want 1", len(result.Tolerations))
 	}
-	tol := result.Spec.Tolerations[0]
+	tol := result.Tolerations[0]
 	if tol.Key != "node.kubernetes.io/not-ready" {
 		t.Errorf("Toleration.Key = %q", tol.Key)
 	}
@@ -637,7 +630,7 @@ func TestConvertPod_Tolerations(t *testing.T) {
 	}
 }
 
-func TestConvertPod_Affinity(t *testing.T) {
+func TestConvertPodTemplate_Affinity(t *testing.T) {
 	pod := makeK8sPod("aff-test", "ns", "Running", func(p *corev1.Pod) {
 		p.Spec.Containers = []corev1.Container{{Name: "app", Image: "img"}}
 		p.Spec.Affinity = &corev1.Affinity{
@@ -646,18 +639,18 @@ func TestConvertPod_Affinity(t *testing.T) {
 		}
 	})
 
-	result := ConvertPod(pod)
-	if result.Spec.Affinity == nil {
+	result := convertPodTemplate(&pod.Spec)
+	if result.Affinity == nil {
 		t.Fatal("Affinity is nil, want non-nil")
 	}
-	if result.Spec.Affinity.NodeAffinity != "已配置" {
-		t.Errorf("NodeAffinity = %q, want %q", result.Spec.Affinity.NodeAffinity, "已配置")
+	if result.Affinity.NodeAffinity != "已配置" {
+		t.Errorf("NodeAffinity = %q, want %q", result.Affinity.NodeAffinity, "已配置")
 	}
-	if result.Spec.Affinity.PodAntiAffinity != "已配置" {
-		t.Errorf("PodAntiAffinity = %q, want %q", result.Spec.Affinity.PodAntiAffinity, "已配置")
+	if result.Affinity.PodAntiAffinity != "已配置" {
+		t.Errorf("PodAntiAffinity = %q, want %q", result.Affinity.PodAntiAffinity, "已配置")
 	}
-	if result.Spec.Affinity.PodAffinity != "" {
-		t.Errorf("PodAffinity = %q, want empty (not configured)", result.Spec.Affinity.PodAffinity)
+	if result.Affinity.PodAffinity != "" {
+		t.Errorf("PodAffinity = %q, want empty (not configured)", result.Affinity.PodAffinity)
 	}
 }
 
@@ -718,14 +711,10 @@ func TestConvertPod_Probes(t *testing.T) {
 		t.Errorf("ReadinessProbe.Type = %q, want %q", c.ReadinessProbe.Type, "tcpSocket")
 	}
 
-	if c.StartupProbe == nil {
-		t.Fatal("StartupProbe is nil")
-	}
-	if c.StartupProbe.Type != "exec" {
-		t.Errorf("StartupProbe.Type = %q, want %q", c.StartupProbe.Type, "exec")
-	}
-	if c.StartupProbe.Command != "cat /tmp/healthy" {
-		t.Errorf("StartupProbe.Command = %q, want %q", c.StartupProbe.Command, "cat /tmp/healthy")
+	// 启动探针只有工作负载的模板带
+	startup := convertPodTemplate(&pod.Spec).Containers[0].StartupProbe
+	if startup == nil || startup.Type != "exec" || startup.Command != "cat /tmp/healthy" {
+		t.Errorf("StartupProbe = %+v, want exec cat /tmp/healthy", startup)
 	}
 }
 
@@ -2722,5 +2711,15 @@ func TestConvertPodContainer_LastTerminationExitCode(t *testing.T) {
 	}
 	if got := convertPodContainer(spec, corev1.ContainerStatus{Name: "app"}); got.LastTerminationExitCode != nil {
 		t.Errorf("没有上一次结束：%v", *got.LastTerminationExitCode)
+	}
+}
+
+// 容器的终止信息、等待说明里的文字不送给主控：容器可以把日志尾部写进终止信息。原因、退出码照送（阳性对照）
+func TestConvertPodContainer_NoTerminationMessage(t *testing.T) {
+	ended := corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: 1, Reason: "Error", Message: "log tail"}}
+	got := convertPodContainer(&corev1.Container{Name: "app"}, corev1.ContainerStatus{Name: "app", State: ended, LastTerminationState: ended})
+	b, err := json.Marshal(got)
+	if err != nil || strings.Contains(string(b), "log tail") || !strings.Contains(string(b), `"lastTerminationReason":"Error"`) {
+		t.Errorf("%s %v", b, err)
 	}
 }

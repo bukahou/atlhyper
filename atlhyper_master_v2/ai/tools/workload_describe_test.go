@@ -82,7 +82,6 @@ func restartingSnapshot(now time.Time) *cluster.ClusterSnapshot {
 		pod("a", false, 12, func(c *cluster.PodContainerDetail) {
 			c.State, c.StateReason = "waiting", "CrashLoopBackOff"
 			c.LastTerminationReason, c.LastTerminationTime, c.LastTerminationExitCode = "OOMKilled", now.Add(-10*time.Minute).Format(time.RFC3339), &code
-			c.LastTerminationMessage = "应用写的终止信息"
 		}),
 	}
 	return &cluster.ClusterSnapshot{
@@ -172,14 +171,6 @@ func TestDescribeWorkload_AnswersWhyItRestarts(t *testing.T) {
 		if r.Source != command.SourceAI || r.UserID == 0 {
 			t.Errorf("读日志的指令要带下发者：%+v", r)
 		}
-	}
-}
-
-// 应用写在终止信息里的文字照旧不交给 AI
-func TestDescribeWorkload_NoTerminationMessage(t *testing.T) {
-	out, _, err := execToolWith(workloadRegistry(&workloadAgent{}, time.Now().UTC()), "query_cluster", describeCheckout)
-	if err != nil || strings.Contains(out, "应用写的终止信息") {
-		t.Errorf("%v\n%s", err, out)
 	}
 }
 

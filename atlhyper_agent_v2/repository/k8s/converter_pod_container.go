@@ -14,13 +14,11 @@ import (
 func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) cluster.PodContainerDetail {
 	cd := cluster.PodContainerDetail{
 		// 从 spec 获取
-		Name:            spec.Name,
-		Image:           spec.Image,
-		SpecImage:       spec.Image,
-		ImagePullPolicy: string(spec.ImagePullPolicy),
-		Command:         spec.Command,
-		Args:            spec.Args,
-		WorkingDir:      spec.WorkingDir,
+		Name:      spec.Name,
+		Image:     spec.Image,
+		SpecImage: spec.Image,
+		Command:   spec.Command,
+		Args:      spec.Args,
 	}
 
 	// Ports
@@ -51,16 +49,6 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 	}
 	cd.EnvFrom = convertEnvFrom(spec.EnvFrom)
 
-	// VolumeMounts
-	for _, vm := range spec.VolumeMounts {
-		cd.VolumeMounts = append(cd.VolumeMounts, cluster.VolumeMount{
-			Name:      vm.Name,
-			MountPath: vm.MountPath,
-			SubPath:   vm.SubPath,
-			ReadOnly:  vm.ReadOnly,
-		})
-	}
-
 	// Resources
 	if len(spec.Resources.Requests) > 0 {
 		cd.Requests = make(map[string]string)
@@ -78,7 +66,6 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 	// Probes
 	cd.LivenessProbe = convertProbe(spec.LivenessProbe, spec.Ports)
 	cd.ReadinessProbe = convertProbe(spec.ReadinessProbe, spec.Ports)
-	cd.StartupProbe = convertProbe(spec.StartupProbe, spec.Ports)
 
 	// 从 status 获取运行状态
 	if status.Name != "" {
@@ -93,17 +80,14 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 		} else if status.State.Waiting != nil {
 			cd.State = "waiting"
 			cd.StateReason = status.State.Waiting.Reason
-			cd.StateMessage = status.State.Waiting.Message
 		} else if status.State.Terminated != nil {
 			cd.State = "terminated"
 			cd.StateReason = status.State.Terminated.Reason
-			cd.StateMessage = status.State.Terminated.Message
 		}
 
-		// 上次终止信息
+		// 上次终止：只带原因、退出码、时刻，不带终止信息的文字（容器可以把日志尾部写在里面）
 		if status.LastTerminationState.Terminated != nil {
 			cd.LastTerminationReason = status.LastTerminationState.Terminated.Reason
-			cd.LastTerminationMessage = status.LastTerminationState.Terminated.Message
 			code := status.LastTerminationState.Terminated.ExitCode
 			cd.LastTerminationExitCode = &code
 			if !status.LastTerminationState.Terminated.FinishedAt.IsZero() {
