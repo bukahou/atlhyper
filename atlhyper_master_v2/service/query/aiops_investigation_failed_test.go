@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/enricher"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 )
 
 // 失败的调查照样给出这一次的各步：交报告那一步带交上去的改动（原样 JSON）与退回的各处；带退回了几次、最后一次哪几栏不合格

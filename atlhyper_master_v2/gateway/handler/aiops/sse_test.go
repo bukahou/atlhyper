@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	aiPkg "AtlHyper/atlhyper_master_v2/ai"
+	aiPkg "AtlHyper/atlhyper_master/investigate/ai"
 )
 
 // 工具执行期间没有输出时也定时发心跳注释（防止中间的代理按空闲断开）；分段照常逐条发出

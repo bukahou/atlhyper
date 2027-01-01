@@ -7,12 +7,12 @@ import (
 
 	"AtlHyper/atlhyper_master/auth/apitoken"
 	"AtlHyper/atlhyper_master/auth/programaccess"
+	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
+	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/mcpserver"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/ai/toolbase"
-	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/mcpserver"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 

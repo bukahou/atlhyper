@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	aiPkg "AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/shared/model"
-	aiPkg "AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 

@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"encoding/json"
 	"errors"
 	"net/http"

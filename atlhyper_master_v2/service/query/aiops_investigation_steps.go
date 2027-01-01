@@ -6,12 +6,12 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
+	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
+	"AtlHyper/atlhyper_master/investigate/enricher"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/scrub"
-	"AtlHyper/atlhyper_master_v2/ai/toolbase"
-	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/model_v3/command"
 )
 

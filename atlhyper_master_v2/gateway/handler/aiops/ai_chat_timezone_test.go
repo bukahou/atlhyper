@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	aiPkg "AtlHyper/atlhyper_master_v2/ai"
+	aiPkg "AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 

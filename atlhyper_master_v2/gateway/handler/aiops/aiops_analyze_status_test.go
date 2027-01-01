@@ -1,7 +1,7 @@
 package aiops
 
 import (
-	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/aiops/enricher"
+	"AtlHyper/atlhyper_master/investigate/enricher"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 

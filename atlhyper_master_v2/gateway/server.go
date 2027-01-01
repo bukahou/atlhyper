@@ -31,10 +31,10 @@ import (
 	"AtlHyper/atlhyper_master_v2/postmortem"
 
 	"AtlHyper/atlhyper_master/auth/externallogin"
+	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	accountHandler "AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"

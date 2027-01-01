@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
+	"AtlHyper/atlhyper_master/investigate/mcpserver"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/mcpserver"
 )
 
 // 「按工具」一栏的清单：现在登记的都在、交报告用的单独标、没开 MCP 入口时一个也不标开放；自己的身份与链路里报的同一份

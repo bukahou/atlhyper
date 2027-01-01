@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/enricher"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/slo"

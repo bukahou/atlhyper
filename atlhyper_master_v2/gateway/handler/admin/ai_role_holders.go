@@ -3,8 +3,8 @@ package admin
 import (
 	"slices"
 
+	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/ai"
 )
 
 // assignedProvider 持有某个用途的模型（预算列表里每行带上，前端不必再拼角色总览）

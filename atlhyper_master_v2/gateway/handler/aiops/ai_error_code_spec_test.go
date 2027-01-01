@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master/investigate/ai"
 )
 
 // 规格的 AIErrorCode 与代码里的错误码清单一致（页面的类型由规格生成，按码取说法）

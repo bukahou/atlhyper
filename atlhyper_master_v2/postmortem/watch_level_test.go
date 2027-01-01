@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 )
 
 // switchLevel 测试里中途改档位

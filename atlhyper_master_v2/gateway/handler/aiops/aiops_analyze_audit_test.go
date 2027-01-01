@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/enricher"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 

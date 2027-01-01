@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	aiPkg "AtlHyper/atlhyper_master_v2/ai"
+	aiPkg "AtlHyper/atlhyper_master/investigate/ai"
 )
 
 const (

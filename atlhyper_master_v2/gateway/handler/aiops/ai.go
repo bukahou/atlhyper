@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	aiPkg "AtlHyper/atlhyper_master_v2/ai"
+	aiPkg "AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/common/logger"

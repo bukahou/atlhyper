@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 )
 
