@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-
-	"AtlHyper/atlhyper_master/shared/model"
 )
 
 const openAIKey = "sk-placeholder-openai-0001"
@@ -96,15 +94,6 @@ func TestAIKey_ClusterIdentityStaysOfficial(t *testing.T) {
 	m.must(http.StatusOK, http.MethodPut, "/api/v2/ai/keys/"+itoa(old), `{"baseUrl":""}`, &got)
 	if got.State != aiKeyNone {
 		t.Errorf("去掉地址就好了：%+v", got)
-	}
-}
-
-// 厂商清单里「可以不填、用集群身份」的，与「没有密钥时只能用官方地址」管的是同几家
-func TestVendorCatalog_ClusterIdentityIsLimited(t *testing.T) {
-	for _, v := range providerVendors {
-		if (v.keyRequirement == keyClusterIdentity) != model.UsesClusterIdentity(v.id) {
-			t.Errorf("%s：清单写 %s", v.id, v.keyRequirement)
-		}
 	}
 }
 

@@ -33,7 +33,7 @@ type investigatingParts struct {
 func newInvestigating(cfg *config.AppConfig, opsLocation *time.Location, data storageParts, engine aiops.Engine, reads stationReadParts) investigatingParts {
 	// 初始化 AI Service（Enricher 依赖 AIService）
 	aiService := ai.NewService(
-		ai.ServiceConfig{BedrockRegion: cfg.AI.BedrockRegion},
+		ai.ServiceConfig{Region: cfg.AI.BedrockRegion},
 		data.db.AIProvider, data.db.AIModel, data.db.AIRoleBudget,
 		data.db.AIConversation, data.db.AIMessage,
 	)

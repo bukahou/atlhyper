@@ -15,23 +15,6 @@ import (
 // TracerName 大模型链路的作用域名
 const TracerName = "AtlHyper/atlhyper_master_v2/ai"
 
-// genaiProviderNames 本项目的提供商 → 大模型约定的 gen_ai.provider.name（约定里没有的照原名）
-var genaiProviderNames = map[string]string{
-	"anthropic": "anthropic",
-	"openai":    "openai",
-	"gemini":    "gcp.gemini",
-	"bedrock":   "aws.bedrock",
-	"ollama":    "ollama",
-}
-
-// GenAIProviderName 提供商在链路里的名字
-func GenAIProviderName(provider string) string {
-	if name, ok := genaiProviderNames[provider]; ok {
-		return name
-	}
-	return provider
-}
-
 // tracedClient 每次问模型记一段 chat（OpenTelemetry 大模型约定）：用量、停止原因、失败类别。
 // 五家共用这一处（G11：通用的契约在通用层），各家适配层不各自埋点。
 // 没有配置导出时全局的 tracer 是空实现，段不会被记录

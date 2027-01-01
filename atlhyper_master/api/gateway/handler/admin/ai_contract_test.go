@@ -12,6 +12,7 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -89,7 +90,7 @@ func TestAISettingsEndpoints_MatchSpec(t *testing.T) {
 	}
 }
 
-// 规格里的提供商与用途枚举与代码里的清单一致
+// 规格里的提供商枚举与登记的各家、用途枚举与代码里的清单一致
 func TestAISpecEnums_MatchCode(t *testing.T) {
 	spec, err := contract.Spec()
 	if err != nil {
@@ -108,18 +109,18 @@ func TestAISpecEnums_MatchCode(t *testing.T) {
 		slices.Sort(out)
 		return out
 	}
-	if got, want := enumOf("AIProvider", "provider"), sorted(supportedProviders); !slices.Equal(got, want) {
+	if got, want := enumOf("AIProvider", "provider"), sorted(vendorIDs()); !slices.Equal(got, want) {
 		t.Errorf("提供商：规格 %v，代码 %v", got, want)
 	}
-	for _, schema := range []string{"AIKey", "AIKeyCreateRequest", "AIKeyUpdateRequest"} {
-		if got, want := enumOf(schema, "provider"), sorted(supportedProviders); !slices.Equal(got, want) {
+	for _, schema := range []string{"AIProviderModelInfo", "AIKey", "AIKeyCreateRequest", "AIKeyUpdateRequest"} {
+		if got, want := enumOf(schema, "provider"), sorted(vendorIDs()); !slices.Equal(got, want) {
 			t.Errorf("%s 的提供商：规格 %v，代码 %v", schema, got, want)
 		}
 	}
-	if got, want := enumOf("AIProviderListResponse", "defaultProvider"), sorted(supportedProviders); !slices.Equal(got, want) {
+	if got, want := enumOf("AIProviderListResponse", "defaultProvider"), sorted(vendorIDs()); !slices.Equal(got, want) {
 		t.Errorf("默认厂商：规格 %v，代码 %v", got, want)
 	}
-	if got, want := enumOf("AIProviderModelInfo", "keyRequirement"), sorted([]string{keyRequired, keyClusterIdentity, keySelfHosted}); !slices.Equal(got, want) {
+	if got, want := enumOf("AIProviderModelInfo", "keyRequirement"), sorted([]string{string(llm.KeyRequired), string(llm.KeyClusterIdentity), string(llm.KeySelfHosted)}); !slices.Equal(got, want) {
 		t.Errorf("密钥要求：规格 %v，代码 %v", got, want)
 	}
 	if got, want := enumOf("AIRoleBudget", "role"), sorted(ai.ValidRoles); !slices.Equal(got, want) {

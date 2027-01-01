@@ -25,12 +25,6 @@ const (
 	defaultEndpoint = "https://api.openai.com/v1/chat/completions"
 )
 
-func init() {
-	llm.Register("openai", func(cfg llm.Config) (llm.LLMClient, error) {
-		return NewOpenAIClient(cfg.APIKey, cfg.Model, cfg.BaseURL)
-	})
-}
-
 // Client OpenAI 客户端
 type Client struct {
 	apiKey     string
@@ -46,7 +40,7 @@ func NewOpenAIClient(apiKey, model, baseURL string) (*Client, error) {
 		return nil, fmt.Errorf("openai api key is required")
 	}
 	if model == "" {
-		model = "gpt-4o"
+		model = defaultModel
 	}
 	endpoint := defaultEndpoint
 	if baseURL != "" {

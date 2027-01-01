@@ -15,7 +15,7 @@ var (
 // ProblemKeyInUse 还有模型在用这把密钥：{models} 是它们的名字
 const ProblemKeyInUse = "key_in_use"
 
-// ProblemKeyForAddress 用集群身份的厂商没填密钥，却自己填了接口地址（KeylessAddressAllowed）
+// ProblemKeyForAddress 用集群身份的厂商没填密钥，却自己填了接口地址（llm.KeylessAddressAllowed）
 const ProblemKeyForAddress = "key_for_address"
 
 // AIKeyChange 改一把密钥：nil = 不改；APIKey 为空 = 不换（换了厂商或接口地址的去处时必须换）

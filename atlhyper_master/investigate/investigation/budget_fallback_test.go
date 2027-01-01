@@ -25,7 +25,9 @@ var routeCalls = struct {
 }{byModel: map[string]int{}}
 
 func init() {
-	llm.Register(routeFakeProvider, func(cfg llm.Config) (llm.LLMClient, error) { return &routeFakeClient{model: cfg.Model}, nil })
+	llm.Register(llm.Vendor{ID: routeFakeProvider, New: func(cfg llm.Config) (llm.LLMClient, error) {
+		return &routeFakeClient{model: cfg.Model}, nil
+	}})
 }
 
 type routeFakeClient struct{ model string }

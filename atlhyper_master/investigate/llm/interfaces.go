@@ -161,9 +161,9 @@ const (
 
 // Config LLM 配置
 type Config struct {
-	Provider string // gemini / openai / anthropic / ollama / bedrock
+	Provider string // 哪一家（Vendor.ID）
 	APIKey   string // API Key（Ollama 可为空；Anthropic 为空时走 SDK 凭证链，集群里是 WIF；Bedrock 为 API key，Bearer 鉴权）
 	Model    string // 模型名称 (e.g. gemini-2.0-flash)
 	BaseURL  string // 自定义 API 地址（Ollama 等自部署服务使用）
-	Region   string // 云区域（Bedrock 使用；来自 Master 配置，不来自数据库）
+	Region   string // 云区域（Vendor.NeedsRegion 的才给；来自 Master 配置，不来自数据库）
 }

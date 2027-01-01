@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master/api/service"
+	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -31,6 +32,14 @@ func (s *catalogSvc) ListAIModels(context.Context) ([]*database.AIProviderModel,
 
 func (s *catalogSvc) ListAIProviders(context.Context) ([]*database.AIProvider, error) {
 	return nil, nil
+}
+
+// vendorIDs 登记的各家，照下拉里的先后
+func vendorIDs() (ids []string) {
+	for _, v := range llm.Vendors() {
+		ids = append(ids, v.ID)
+	}
+	return ids
 }
 
 type catalogResponse struct {
@@ -58,7 +67,7 @@ func listCatalog(t *testing.T, vendors []string) catalogResponse {
 
 // 新建时默认选中的厂商由列表接口给出：Claude 在可选清单里时选 Claude
 func TestListProviders_DefaultVendorIsClaude(t *testing.T) {
-	resp := listCatalog(t, supportedProviders)
+	resp := listCatalog(t, vendorIDs())
 	if resp.DefaultProvider != "anthropic" {
 		t.Errorf("默认厂商 = %q，应为 anthropic", resp.DefaultProvider)
 	}
@@ -74,9 +83,9 @@ func TestListProviders_DefaultVendorFallsBackToFirstListed(t *testing.T) {
 
 // 列表里每家厂商「要不要密钥」与新建时的校验是同一份判定（只对新建时可选的厂商）
 func TestListProviders_KeyRequirementMatchesCreateValidation(t *testing.T) {
-	resp := listCatalog(t, supportedProviders)
-	if len(resp.Models) != len(supportedProviders) {
-		t.Fatalf("清单里 %d 家，应为 %d 家", len(resp.Models), len(supportedProviders))
+	resp := listCatalog(t, vendorIDs())
+	if len(resp.Models) != len(vendorIDs()) {
+		t.Fatalf("清单里 %d 家，应为 %d 家", len(resp.Models), len(vendorIDs()))
 	}
 	for _, m := range resp.Models {
 		if m.KeyRequirement == "" {
@@ -98,7 +107,7 @@ func TestListProviders_KeyRequirementMatchesCreateValidation(t *testing.T) {
 // 列表里每家都给出「新建时可选」，与新建接口的判定是同一份：可选的不因厂商被拒，不可选的一律 400 + not_creatable。
 // 已停用的 Gemini、Bedrock 仍在清单里（已接入的照常显示、编辑），只是不可新建
 func TestListProviders_CreatableMatchesCreateValidation(t *testing.T) {
-	resp := listCatalog(t, supportedProviders)
+	resp := listCatalog(t, vendorIDs())
 	creatable := map[string]bool{}
 	for _, m := range resp.Models {
 		creatable[m.Provider] = m.Creatable
@@ -121,8 +130,8 @@ func TestListProviders_CreatableMatchesCreateValidation(t *testing.T) {
 
 // 默认厂商必须是新建时可选的：清单里排在前面的是不可新建的厂商时，也跳过它们
 func TestListProviders_DefaultVendorIsCreatable(t *testing.T) {
-	if !vendorCreatable(defaultProviderVendor) {
-		t.Fatalf("默认厂商 %s 不可新建", defaultProviderVendor)
+	if !vendorCreatable(preselectedVendor()) {
+		t.Fatalf("默认厂商 %s 不可新建", preselectedVendor())
 	}
 	if resp := listCatalog(t, []string{"gemini", "bedrock", "ollama"}); resp.DefaultProvider != "ollama" {
 		t.Errorf("默认厂商 = %q，应为第一家可新建的 ollama", resp.DefaultProvider)

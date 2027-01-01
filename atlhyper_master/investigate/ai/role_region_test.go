@@ -7,9 +7,9 @@ import (
 	"AtlHyper/atlhyper_master/store/database"
 )
 
-// region 来自 Master 配置（不来自数据库），只透传给 bedrock
+// region 来自 Master 配置（不来自数据库），只透传给要区域的厂商（bedrock）
 func TestProviderToRoleConfig_RegionOnlyForBedrock(t *testing.T) {
-	s := &aiServiceImpl{bedrockRegion: "ap-northeast-1"}
+	s := &aiServiceImpl{region: "ap-northeast-1"}
 
 	got := s.providerToRoleConfig(context.Background(), &database.AIProvider{Provider: "bedrock", APIKey: "k", Model: "m"})
 	if got.Config.Region != "ap-northeast-1" {

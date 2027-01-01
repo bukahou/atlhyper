@@ -20,18 +20,6 @@ import (
 
 var log = logger.Module("Ollama")
 
-func init() {
-	llm.Register("ollama", func(cfg llm.Config) (llm.LLMClient, error) {
-		if cfg.BaseURL == "" {
-			return nil, fmt.Errorf("ollama requires base_url (e.g. http://ollama.atlhyper.svc:11434)")
-		}
-		if cfg.Model == "" {
-			cfg.Model = "qwen2.5:14b"
-		}
-		return NewClient(cfg.BaseURL, cfg.Model)
-	})
-}
-
 // Client Ollama 原生客户端
 type Client struct {
 	baseURL    string

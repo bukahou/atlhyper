@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
-	"AtlHyper/atlhyper_master/shared/model"
+	"AtlHyper/atlhyper_master/investigate/llm"
 	"AtlHyper/atlhyper_master/store/database"
 )
 
@@ -57,7 +57,7 @@ func keyState(vendor, baseURL, apiKey string, unreadable bool) string {
 		return aiKeySet
 	case unreadable:
 		return aiKeyUnreadable
-	case !model.KeylessAddressAllowed(vendor, baseURL):
+	case !llm.KeylessAddressAllowed(vendor, baseURL):
 		return aiKeyNeeded
 	}
 	return aiKeyNone
@@ -197,14 +197,14 @@ func (h *AIProviderHandler) loadModelsGrouped(ctx context.Context) []ProviderMod
 	}
 
 	result := []ProviderModelInfo{}
-	for _, v := range providerVendors {
-		if ms, ok := grouped[v.id]; ok {
+	for _, v := range llm.Vendors() {
+		if ms, ok := grouped[v.ID]; ok {
 			result = append(result, ProviderModelInfo{
-				Provider:       v.id,
-				Name:           v.name,
+				Provider:       v.ID,
+				Name:           v.Name,
 				Models:         ms,
-				KeyRequirement: v.keyRequirement,
-				Creatable:      v.creatable,
+				KeyRequirement: string(v.KeyRequirement),
+				Creatable:      v.Creatable,
 			})
 		}
 	}

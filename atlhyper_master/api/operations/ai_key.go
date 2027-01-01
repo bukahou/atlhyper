@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/llm"
+	_ "AtlHyper/atlhyper_master/investigate/llm/vendors" // 登记各家模型厂商
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -18,7 +20,7 @@ func (s *AdminService) CreateAIKey(ctx context.Context, k *database.AIKey) error
 
 // checkKeylessAddress 没有密钥的，地址只能是厂商的官方地址（自己部署的服务不限）
 func checkKeylessAddress(k *database.AIKey) error {
-	if k.APIKey != "" || model.KeylessAddressAllowed(k.Provider, k.BaseURL) {
+	if k.APIKey != "" || llm.KeylessAddressAllowed(k.Provider, k.BaseURL) {
 		return nil
 	}
 	return model.NewInputProblem(model.ErrInvalidAIKey, "apiKey", model.ProblemKeyForAddress, nil, "自己填接口地址时要填密钥；不填密钥只能用官方地址")
