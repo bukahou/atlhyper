@@ -104,18 +104,11 @@ func nodeRepoWith(nodes ...cluster.Node) *mock.NodeRepository {
 	}
 }
 
-func testNode(name, ip string) cluster.Node {
-	return cluster.Node{
-		Summary:   cluster.NodeSummary{Name: name},
-		Addresses: cluster.NodeAddresses{InternalIP: ip},
-	}
-}
-
 func TestGetNodeMetricsHistory_QueriesByHostIDInClickHouse(t *testing.T) {
 	client := newRecordingCHClient(t, "node-2", "node-3")
 	r := &metricsRepository{
 		client:   client,
-		nodeRepo: nodeRepoWith(testNode("node-2", "10.0.0.1"), testNode("node-3", "10.0.0.2")),
+		nodeRepo: nodeRepoWith(clusterNode("node-2", "10.0.0.1"), clusterNode("node-3", "10.0.0.2")),
 		ipMapTTL: time.Minute,
 	}
 
@@ -140,7 +133,7 @@ func TestGetNodeMetricsHistory_IPConvention(t *testing.T) {
 	client := newRecordingCHClient(t, "10.0.0.1", "10.0.0.2")
 	r := &metricsRepository{
 		client:   client,
-		nodeRepo: nodeRepoWith(testNode("node-2", "10.0.0.1"), testNode("node-3", "10.0.0.2")),
+		nodeRepo: nodeRepoWith(clusterNode("node-2", "10.0.0.1"), clusterNode("node-3", "10.0.0.2")),
 		ipMapTTL: time.Minute,
 	}
 
@@ -158,7 +151,7 @@ func TestGetNodeMetricsHistory_IPConvention(t *testing.T) {
 func TestGetNodeMetricsHistory_AllQueriesFail_ReturnsError(t *testing.T) {
 	r := &metricsRepository{
 		client:   newFailingCHClient(t),
-		nodeRepo: nodeRepoWith(testNode("node-2", "10.0.0.1")),
+		nodeRepo: nodeRepoWith(clusterNode("node-2", "10.0.0.1")),
 		ipMapTTL: time.Minute,
 	}
 

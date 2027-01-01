@@ -81,7 +81,7 @@ func TestEnumContracts_Registered(t *testing.T) {
 }
 
 func TestUnmatchedNodes(t *testing.T) {
-	nodes := []cluster.Node{testNode("node-2", "10.0.0.1"), testNode("node-3", "10.0.0.2")}
+	nodes := []cluster.Node{clusterNode("node-2", "10.0.0.1"), clusterNode("node-3", "10.0.0.2")}
 	cases := []struct {
 		name    string
 		hostIDs []string
