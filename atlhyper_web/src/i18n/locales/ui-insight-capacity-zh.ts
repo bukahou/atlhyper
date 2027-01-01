@@ -1,4 +1,4 @@
-// 容量页的结论（代码见主控 insight 的 codes_capacity.go）
+// 容量页的结论（代码见主控 phrases 的 codes_capacity.go）
 export const capacityCodesZh = {
   "capacity.none": "容量还没算过，或者节点内存和存储卷的用量都还没采到。",
   "capacity.nothing_soon": "照现在的涨法，没有会用完的。",

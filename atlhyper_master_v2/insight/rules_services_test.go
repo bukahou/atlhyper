@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 var (
@@ -16,7 +17,7 @@ func TestServicesInsight(t *testing.T) {
 	bad := servicesOf([]model.ServiceRow{
 		{Name: "checkout", Status: stSlow}, {Name: "gateway", Status: stAff}, {Name: "auth", Status: stOK},
 	})
-	if bad.Headline.Code != CodeServicesUnhealthy || bad.Headline.Params["bad"] != 2 || bad.Headline.Params["worst"] != "checkout" || bad.Tone != model.ToneCrit {
+	if bad.Headline.Code != phrases.CodeServicesUnhealthy || bad.Headline.Params["bad"] != 2 || bad.Headline.Params["worst"] != "checkout" || bad.Tone != model.ToneCrit {
 		t.Errorf("有不正常的：%+v", bad.Headline)
 	}
 	if len(bad.Detail) != 1 || bad.Detail[0].Params["count"] != 1 {
@@ -25,10 +26,10 @@ func TestServicesInsight(t *testing.T) {
 	ok := servicesOf([]model.ServiceRow{
 		{Name: "gateway", RPS: 900, P95Ms: 20, Status: stOK}, {Name: "checkout", RPS: 30, P95Ms: 286, Status: stOK},
 	})
-	if ok.Headline.Code != CodeServicesOK || len(ok.Detail) != 2 || ok.Detail[0].Params["name"] != "gateway" || ok.Detail[1].Params["name"] != "checkout" {
+	if ok.Headline.Code != phrases.CodeServicesOK || len(ok.Detail) != 2 || ok.Detail[0].Params["name"] != "gateway" || ok.Detail[1].Params["name"] != "checkout" {
 		t.Errorf("都正常时说最忙与最慢的：%+v %+v", ok.Headline, ok.Detail)
 	}
-	if len(ok.Actions) != 1 || ok.Actions[0].Code != ActionViewMap {
+	if len(ok.Actions) != 1 || ok.Actions[0].Code != phrases.ActionViewMap {
 		t.Errorf("按钮：%+v", ok.Actions)
 	}
 }
@@ -47,14 +48,14 @@ func TestServiceInsight(t *testing.T) {
 	for _, p := range slow.Detail {
 		codes = append(codes, p.Code)
 	}
-	if len(codes) != 3 || codes[0] != CodeServiceSlow || codes[1] != CodeServiceTimeIn || codes[2] != CodeServicePodsNotReady {
+	if len(codes) != 3 || codes[0] != phrases.CodeServiceSlow || codes[1] != phrases.CodeServiceTimeIn || codes[2] != phrases.CodeServicePodsNotReady {
 		t.Errorf("变慢：%v", codes)
 	}
 	ok := serviceInsight(&model.ServiceDetailView{
 		Service:    model.ServiceRow{Traced: true, P95Ms: 286, Status: stOK, Pods: &model.ServicePods{Ready: 3, Total: 3}},
 		Operations: []model.ServiceOperation{{Name: "POST /checkout", P95Ms: 410}},
 	})
-	if ok.Headline.Code != CodeServiceOK || len(ok.Detail) != 1 || ok.Detail[0].Code != CodeServiceSlowestOp || ok.Tone != model.ToneOK {
+	if ok.Headline.Code != phrases.CodeServiceOK || len(ok.Detail) != 1 || ok.Detail[0].Code != phrases.CodeServiceSlowestOp || ok.Tone != model.ToneOK {
 		t.Errorf("正常时说最慢的接口：%+v %+v", ok.Headline, ok.Detail)
 	}
 	few := serviceInsight(&model.ServiceDetailView{
@@ -69,15 +70,15 @@ func TestServiceInsight(t *testing.T) {
 		t.Errorf("有 Pod 没就绪时语气是注意：%s", notReady.Tone)
 	}
 	untraced := serviceInsight(&model.ServiceDetailView{Service: model.ServiceRow{Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, Pods: &model.ServicePods{Ready: 1, Total: 2}}})
-	if untraced.Headline.Code != CodeServiceUntraced || len(untraced.Detail) != 1 || untraced.Detail[0].Code != CodeServicePodsNotReady {
+	if untraced.Headline.Code != phrases.CodeServiceUntraced || len(untraced.Detail) != 1 || untraced.Detail[0].Code != phrases.CodeServicePodsNotReady {
 		t.Errorf("没有链路数据：不报 P95，只说没有链路与 Pod 的情况：%+v %+v", untraced.Headline, untraced.Detail)
 	}
 	idle := serviceInsight(&model.ServiceDetailView{SeenInTraces: true})
-	if idle.Headline.Code != CodeServiceNoRequests {
+	if idle.Headline.Code != phrases.CodeServiceNoRequests {
 		t.Errorf("有链路数据、这段时间没有请求：不说没有链路数据：%+v", idle.Headline)
 	}
 	choose := serviceInsight(&model.ServiceDetailView{SeenInTraces: true, EnvironmentRequired: true, Environments: []model.ServiceEnvironment{{Name: "dev"}, {Name: "prod"}}})
-	if choose.Headline.Code != CodeServiceEnvRequired || choose.Headline.Params["count"] != 2 {
+	if choose.Headline.Code != phrases.CodeServiceEnvRequired || choose.Headline.Params["count"] != 2 {
 		t.Errorf("几个环境、没说看哪个：%+v", choose.Headline)
 	}
 }
@@ -87,14 +88,14 @@ func TestMapInsight(t *testing.T) {
 		Nodes: []model.ServiceMapNode{{ID: "e", Kind: "entry", Name: "shop.example.com", Status: model.ViewStatus{Code: model.ServiceUnknown}}, {ID: "shop/checkout", Kind: "service", Name: "checkout", Namespace: "shop", Status: stSlow}},
 		Edges: []model.ServiceMapEdge{{Source: "e", Target: "shop/checkout"}},
 	})
-	if trouble.Headline.Code != CodeMapTrouble || trouble.Headline.Params["first"] != "checkout" || len(trouble.Actions) != 1 || trouble.Actions[0].Target.Ref != "shop/checkout" {
+	if trouble.Headline.Code != phrases.CodeMapTrouble || trouble.Headline.Params["first"] != "checkout" || len(trouble.Actions) != 1 || trouble.Actions[0].Target.Ref != "shop/checkout" {
 		t.Errorf("有自己出问题的服务：%+v %+v", trouble.Headline, trouble.Actions)
 	}
 	ok := mapInsight(&model.ServiceMapView{
 		Nodes: []model.ServiceMapNode{{ID: "a", Kind: "service", Name: "gateway", Status: stOK}, {ID: "b", Kind: "service", Name: "catalog", Status: stOK}},
 		Edges: []model.ServiceMapEdge{{Source: "a", Target: "b", RPS: 420}},
 	})
-	if ok.Headline.Code != CodeMapOK || ok.Headline.Params["calls"] != 1 || len(ok.Detail) != 1 || ok.Detail[0].Params["source"] != "gateway" {
+	if ok.Headline.Code != phrases.CodeMapOK || ok.Headline.Params["calls"] != 1 || len(ok.Detail) != 1 || ok.Detail[0].Params["source"] != "gateway" {
 		t.Errorf("都正常时说最忙的一条：%+v %+v", ok.Headline, ok.Detail)
 	}
 }
@@ -114,7 +115,7 @@ func TestMapInsight_FailingCallEdge(t *testing.T) {
 		{Source: "shop/checkout", Target: "shop/payment", RPS: 0.01, Tone: model.ToneWarn},
 		{Source: "shop/checkout", Target: "db:orders", RPS: 5, Tone: model.ToneOK},
 	}})
-	if g.Headline.Code != CodeMapCallsFailing || g.Tone != model.ToneWarn {
+	if g.Headline.Code != phrases.CodeMapCallsFailing || g.Tone != model.ToneWarn {
 		t.Fatalf("有 warn 的线时不该说都正常：%s %+v", g.Tone, g.Headline)
 	}
 	if g.Headline.Params["count"] != 2 || g.Headline.Params["source"] != "gateway" || g.Headline.Params["target"] != "checkout" {
@@ -148,7 +149,7 @@ func TestMapInsight_CallsCountMatchesDrawnLines(t *testing.T) {
 			{Source: "shop/checkout", Target: "db:orders", RPS: 5, Tone: model.ToneOK},
 		},
 	})
-	if g.Headline.Code != CodeMapOK || g.Tone != model.ToneOK || g.Headline.Params["calls"] != 3 {
+	if g.Headline.Code != phrases.CodeMapOK || g.Tone != model.ToneOK || g.Headline.Params["calls"] != 3 {
 		t.Errorf("条数应等于图上画的线：%s %+v", g.Tone, g.Headline)
 	}
 	if len(g.Detail) != 1 || g.Detail[0].Params["source"] != "checkout" || g.Detail[0].Params["target"] != "orders" {
@@ -165,7 +166,7 @@ func TestMapInsight_DatabaseTroubleIsAboutCalls(t *testing.T) {
 		},
 		Edges: []model.ServiceMapEdge{{Source: "shop/checkout", Target: "postgresql:orders", RPS: 5, Tone: model.ToneCrit}},
 	})
-	if g.Headline.Code != CodeMapCallsFailing || g.Tone != model.ToneCrit || g.Headline.Params["target"] != "postgresql:orders" {
+	if g.Headline.Code != phrases.CodeMapCallsFailing || g.Tone != model.ToneCrit || g.Headline.Params["target"] != "postgresql:orders" {
 		t.Errorf("%s %+v", g.Tone, g.Headline)
 	}
 }
@@ -179,16 +180,16 @@ func TestMapInsight_AffectedIsNotAllFine(t *testing.T) {
 		},
 		Edges: []model.ServiceMapEdge{{Source: "shop/web", Target: "shop/checkout", RPS: 5, Tone: model.ToneOK}},
 	})
-	if g.Headline.Code != CodeMapAffected || g.Tone != model.ToneWarn || g.Headline.Params["count"] != 1 || g.Headline.Params["first"] != "web" {
+	if g.Headline.Code != phrases.CodeMapAffected || g.Tone != model.ToneWarn || g.Headline.Params["count"] != 1 || g.Headline.Params["first"] != "web" {
 		t.Errorf("%s %+v", g.Tone, g.Headline)
 	}
 }
 
 func TestServicesAndMapInsight_NoData(t *testing.T) {
-	if got := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{}}); got.Headline.Code != CodeServicesNone || got.Tone != model.ToneUnknown {
+	if got := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{}}); got.Headline.Code != phrases.CodeServicesNone || got.Tone != model.ToneUnknown {
 		t.Errorf("没有链路数据时不说「都正常」：%+v", got)
 	}
-	if got := mapInsight(&model.ServiceMapView{}); got.Headline.Code != CodeMapNone || got.Tone != model.ToneUnknown {
+	if got := mapInsight(&model.ServiceMapView{}); got.Headline.Code != phrases.CodeMapNone || got.Tone != model.ToneUnknown {
 		t.Errorf("没有拓扑时不说「都正常」：%+v", got)
 	}
 }
@@ -198,16 +199,16 @@ func TestServicesAndMapInsight_IncidentRoot(t *testing.T) {
 	calm := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{
 		{Name: "gateway-dev", Namespace: "shop", RPS: 9, Status: stOK, IncidentID: "inc-1"}, {Name: "auth", Status: stOK},
 	}})
-	if calm.Headline.Code != CodeServicesRoot || calm.Headline.Params["name"] != "gateway-dev" || calm.Tone != model.ToneWarn {
+	if calm.Headline.Code != phrases.CodeServicesRoot || calm.Headline.Params["name"] != "gateway-dev" || calm.Tone != model.ToneWarn {
 		t.Errorf("状态都正常、但有进行中事件：标题点出源头：%+v %s", calm.Headline, calm.Tone)
 	}
-	if len(calm.Actions) == 0 || calm.Actions[0].Code != ActionViewIncident || calm.Actions[0].Target.Ref != "inc-1" {
+	if len(calm.Actions) == 0 || calm.Actions[0].Code != phrases.ActionViewIncident || calm.Actions[0].Target.Ref != "inc-1" {
 		t.Errorf("按钮先到事件：%+v", calm.Actions)
 	}
 	bad := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{
 		{Name: "checkout", Status: stSlow}, {Name: "gateway-dev", Status: stOK, IncidentID: "inc-2"},
 	}})
-	if bad.Headline.Code != CodeServicesUnhealthy || len(bad.Detail) == 0 || bad.Detail[0].Code != CodeServicesRoot || bad.Detail[0].Params["name"] != "gateway-dev" {
+	if bad.Headline.Code != phrases.CodeServicesUnhealthy || len(bad.Detail) == 0 || bad.Detail[0].Code != phrases.CodeServicesRoot || bad.Detail[0].Params["name"] != "gateway-dev" {
 		t.Errorf("有不正常的：标题照旧，第一句补源头：%+v %+v", bad.Headline, bad.Detail)
 	}
 	if bad.Actions[0].Target.Ref != "inc-2" {
@@ -225,13 +226,13 @@ func TestServicesAndMapInsight_IncidentRoot(t *testing.T) {
 			{Source: "shop/gateway-dev", Target: "shop/user-dev", RPS: 2, TimeSharePct: 64, OnIncidentPath: true},
 		},
 	})
-	if g.Headline.Code != CodeMapRoot || g.Headline.Params["name"] != "user-dev" || g.Tone != model.ToneWarn {
+	if g.Headline.Code != phrases.CodeMapRoot || g.Headline.Params["name"] != "user-dev" || g.Tone != model.ToneWarn {
 		t.Errorf("依赖图点出源头：%+v", g.Headline)
 	}
-	if len(g.Detail) == 0 || g.Detail[0].Code != CodeMapRootPath || g.Detail[0].Params["source"] != "gateway-dev" || g.Detail[0].Params["target"] != "user-dev" || g.Detail[0].Params["pct"] != 64.0 {
+	if len(g.Detail) == 0 || g.Detail[0].Code != phrases.CodeMapRootPath || g.Detail[0].Params["source"] != "gateway-dev" || g.Detail[0].Params["target"] != "user-dev" || g.Detail[0].Params["pct"] != 64.0 {
 		t.Errorf("出事路径上时间花在哪一段：%+v", g.Detail)
 	}
-	if len(g.Actions) == 0 || g.Actions[0].Code != ActionViewIncident || g.Actions[0].Target.Ref != "inc-3" {
+	if len(g.Actions) == 0 || g.Actions[0].Code != phrases.ActionViewIncident || g.Actions[0].Target.Ref != "inc-3" {
 		t.Errorf("按钮先到事件：%+v", g.Actions)
 	}
 }
@@ -256,7 +257,7 @@ func TestServiceInsight_UsualAndUsage(t *testing.T) {
 		Usage:    model.ServiceUsage{CPU: top("checkout-0", 34), Memory: top("checkout-1", 48), TightPct: 95},
 	})
 
-	if got := codesOf(slow); len(got) != 4 || got[1] != CodeServiceVsUsual || got[2] != CodeServiceTimeIn || got[3] != CodeServiceUsageOK {
+	if got := codesOf(slow); len(got) != 4 || got[1] != phrases.CodeServiceVsUsual || got[2] != phrases.CodeServiceTimeIn || got[3] != phrases.CodeServiceUsageOK {
 		t.Fatalf("变慢：几倍、时间花在哪、自己的资源：%v", got)
 	}
 	if p := slow.Detail[0].Params; p["times"] != 6.3 || p["usualMs"] != 380.0 {
@@ -271,7 +272,7 @@ func TestServiceInsight_UsualAndUsage(t *testing.T) {
 		Usage:   model.ServiceUsage{Memory: top("checkout-1", 97.7), TightPct: 95},
 	})
 
-	if got := codesOf(tight); len(got) != 2 || got[1] != CodeServiceMemoryTight || tight.Tone != model.ToneWarn || tight.Detail[0].Params["pod"] != "checkout-1" {
+	if got := codesOf(tight); len(got) != 2 || got[1] != phrases.CodeServiceMemoryTight || tight.Tone != model.ToneWarn || tight.Detail[0].Params["pod"] != "checkout-1" {
 		t.Errorf("内存顶着上限：正常时也说，语气是注意：%v %s %+v", got, tight.Tone, tight.Detail)
 	}
 
@@ -280,7 +281,7 @@ func TestServiceInsight_UsualAndUsage(t *testing.T) {
 		Usage:   model.ServiceUsage{Memory: top("checkout-1", 40), TightPct: 95},
 	})
 
-	if got := codesOf(onlyMem); len(got) != 2 || got[1] != CodeServiceMemoryOK {
+	if got := codesOf(onlyMem); len(got) != 2 || got[1] != phrases.CodeServiceMemoryOK {
 		t.Errorf("只有内存能判（没写 CPU 上限）：%v", got)
 	}
 

@@ -1,4 +1,4 @@
-package insight
+package phrases
 
 // 调查的原因分直接原因与根本原因两栏之后的句子（大模型写的话，只给有 ai.analyze 的人）
 const (

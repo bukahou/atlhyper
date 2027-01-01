@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // 占比过半才说「主要」：1.4% 不是主要，换一句只说下游里最多的是谁；94.8% 照旧；不到 1% 不说；正好一半不算过半
@@ -12,10 +13,10 @@ func TestTimeInPhrase(t *testing.T) {
 		pct  float64
 		code string
 	}{
-		{94.8, CodeServiceTimeIn},
-		{50.1, CodeServiceTimeIn},
-		{50, CodeServiceTimeInMinor},
-		{1.4, CodeServiceTimeInMinor},
+		{94.8, phrases.CodeServiceTimeIn},
+		{50.1, phrases.CodeServiceTimeIn},
+		{50, phrases.CodeServiceTimeInMinor},
+		{1.4, phrases.CodeServiceTimeInMinor},
 		{0.6, ""},
 	}
 	for _, c := range cases {
@@ -39,10 +40,10 @@ func TestServiceInsight_TimeInMinor(t *testing.T) {
 
 	found := false
 	for _, p := range got.Detail {
-		if p.Code == CodeServiceTimeIn {
+		if p.Code == phrases.CodeServiceTimeIn {
 			t.Errorf("1.4%% 不是主要：%+v", got.Detail)
 		}
-		found = found || p.Code == CodeServiceTimeInMinor
+		found = found || p.Code == phrases.CodeServiceTimeInMinor
 	}
 	if !found {
 		t.Errorf("换一句说下游里最多的：%+v", got.Detail)

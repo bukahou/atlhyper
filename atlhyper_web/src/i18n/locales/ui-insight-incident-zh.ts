@@ -1,4 +1,4 @@
-// 事件页第一屏的几句：影响多大、到现在知道的、同一时刻哪台节点断过网（代码见主控 insight 的 codes.go、codes_near.go）
+// 事件页第一屏的几句：影响多大、到现在知道的、同一时刻哪台节点断过网（代码见主控 phrases 的 codes.go、codes_near.go）
 export const incidentCodesZh = {
   "incident.impact_requests": "{count} 个请求失败，占 {pct}%",
   "incident.impact_requests_at": "{name} 有 {count} 个请求失败，占 {pct}%",

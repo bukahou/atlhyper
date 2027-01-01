@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -39,47 +40,47 @@ type Service struct {
 func NewInsightService(src Sources) *Service {
 	s := &Service{rules: map[string]rule{}}
 	if src.Infra != nil {
-		s.rules[ScopeInfra] = func(ctx context.Context, req Request) (*model.Insight, error) {
+		s.rules[phrases.ScopeInfra] = func(ctx context.Context, req Request) (*model.Insight, error) {
 			return buildInfra(ctx, src.Infra, src.Platform, req)
 		}
-		s.rules[ScopeNode] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildNode(ctx, src.Infra, req) }
+		s.rules[phrases.ScopeNode] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildNode(ctx, src.Infra, req) }
 	}
 	if src.SLO != nil {
-		s.rules[ScopeSLO] = func(ctx context.Context, req Request) (*model.Insight, error) {
+		s.rules[phrases.ScopeSLO] = func(ctx context.Context, req Request) (*model.Insight, error) {
 			return buildSLO(ctx, src.SLO, req)
 		}
 	}
 	if src.Capacity != nil {
-		s.rules[ScopeCapacity] = func(ctx context.Context, req Request) (*model.Insight, error) {
+		s.rules[phrases.ScopeCapacity] = func(ctx context.Context, req Request) (*model.Insight, error) {
 			return buildCapacity(ctx, src.Capacity, req)
 		}
 	}
 	if src.Trace != nil {
-		s.rules[ScopeTrace] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildTrace(ctx, src.Trace, req) }
+		s.rules[phrases.ScopeTrace] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildTrace(ctx, src.Trace, req) }
 	}
 	if src.Errors != nil {
-		s.rules[ScopeErrors] = func(ctx context.Context, req Request) (*model.Insight, error) {
+		s.rules[phrases.ScopeErrors] = func(ctx context.Context, req Request) (*model.Insight, error) {
 			return buildErrors(ctx, src.Errors, req)
 		}
 	}
 	if src.Incidents != nil {
-		s.rules[ScopeIncidents] = func(ctx context.Context, req Request) (*model.Insight, error) {
+		s.rules[phrases.ScopeIncidents] = func(ctx context.Context, req Request) (*model.Insight, error) {
 			return buildIncidents(ctx, src.Incidents, req)
 		}
 	}
 	if src.Services != nil {
-		s.rules[ScopeServices] = func(ctx context.Context, req Request) (*model.Insight, error) {
+		s.rules[phrases.ScopeServices] = func(ctx context.Context, req Request) (*model.Insight, error) {
 			return buildServices(ctx, src.Services, req)
 		}
-		s.rules[ScopeService] = func(ctx context.Context, req Request) (*model.Insight, error) {
+		s.rules[phrases.ScopeService] = func(ctx context.Context, req Request) (*model.Insight, error) {
 			return buildService(ctx, src.Services, req)
 		}
-		s.rules[ScopeMap] = func(ctx context.Context, req Request) (*model.Insight, error) {
+		s.rules[phrases.ScopeMap] = func(ctx context.Context, req Request) (*model.Insight, error) {
 			return buildMap(ctx, src.Services, req)
 		}
 	}
 	if src.Resource != nil {
-		s.rules[ScopeResource] = func(ctx context.Context, req Request) (*model.Insight, error) {
+		s.rules[phrases.ScopeResource] = func(ctx context.Context, req Request) (*model.Insight, error) {
 			return buildResource(ctx, src.Resource, req)
 		}
 	}

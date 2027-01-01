@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -50,22 +51,22 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 	switch node.Status.Code {
 	case model.NodeStatusMemoryTight:
 		out.Tone = node.Status.Tone
-		out.Headline = model.NewPhrase(CodeNodeMemoryTight, map[string]any{"pct": round1(node.Memory.UsagePct)})
+		out.Headline = model.NewPhrase(phrases.CodeNodeMemoryTight, map[string]any{"pct": round1(node.Memory.UsagePct)})
 		if top != "" {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeNodePressureFrom, map[string]any{"pod": top}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeNodePressureFrom, map[string]any{"pod": top}))
 		}
 		if i := node.NamedVolume; i != nil && *i < len(node.Volumes) { // 内存先说，快满了的盘也说
 			out.Detail = append(out.Detail, volumePhrase(&node.Volumes[*i]))
 		}
 	case model.NodeStatusDisk:
 		out.Tone = node.Status.Tone
-		phrases := diskPhrases(node)
-		out.Headline, out.Detail = phrases[0], append(out.Detail, phrases[1:]...)
+		disk := diskPhrases(node)
+		out.Headline, out.Detail = disk[0], append(out.Detail, disk[1:]...)
 	case model.NodeStatusUnknown:
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(CodeNodeNoReading, nil)
+		out.Headline = model.NewPhrase(phrases.CodeNodeNoReading, nil)
 	default:
-		out.Headline = model.NewPhrase(CodeNodeOK, nil)
+		out.Headline = model.NewPhrase(phrases.CodeNodeOK, nil)
 		if nic != nil { // 断过网卡时不说「一切正常」
 			out.Headline, nic = *nic, nil
 			out.Tone = model.ToneWarn
@@ -77,7 +78,7 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		out.Detail = append(out.Detail, *nic)
 	}
 	if restarting != nil {
-		out.Detail = append(out.Detail, restarting.phrase(CodeNodePodRestartedAt, CodeNodePodRestarting))
+		out.Detail = append(out.Detail, restarting.phrase(phrases.CodeNodePodRestartedAt, phrases.CodeNodePodRestarting))
 		// 其余的分两种说（只数没结束的 Pod，与节点表的 Pod 数同一口径）：近期也重启过几个、近期没重启过几个
 		restarted, calm := 0, 0
 		for i := range pods {
@@ -93,10 +94,10 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		}
 		span := int(RecentTerminationWindow / time.Second)
 		if restarted > 0 {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeNodeOthersRestarted, map[string]any{"count": restarted, "span": span}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeNodeOthersRestarted, map[string]any{"count": restarted, "span": span}))
 		}
 		if calm > 0 {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeNodeOthersOK, map[string]any{"count": calm, "span": span}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeNodeOthersOK, map[string]any{"count": calm, "span": span}))
 		}
 	}
 
@@ -110,12 +111,12 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		}
 	}
 	if part != "" {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeNodeHardware, map[string]any{"part": part}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeNodeHardware, map[string]any{"part": part}))
 		if out.Tone == model.ToneOK {
 			out.Tone = model.ToneWarn
 		}
 	} else if !slices.Contains(node.Unavailable, metrics.SectionHardware) { // 没查过不说通过
-		out.Detail = append(out.Detail, model.NewPhrase(CodeNodeHardwareOK, nil))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeNodeHardwareOK, nil))
 	}
 	return out
 }
@@ -126,14 +127,14 @@ func diskPhrases(node *model.NodeMetricsView) []model.Phrase {
 	if i := node.PrimaryDiskIndex; i != nil && *i < len(node.Levels.Disks) && *i < len(node.Disks) {
 		lv := node.Levels.Disks[*i]
 		if node.NamedVolume == nil || slices.ContainsFunc([]model.HardwareStatus{lv.Usage, lv.Inode, lv.IOUtil}, tight) {
-			out = append(out, model.NewPhrase(CodeNodeDisk, map[string]any{"pct": round1(node.Disks[*i].UsagePct)}))
+			out = append(out, model.NewPhrase(phrases.CodeNodeDisk, map[string]any{"pct": round1(node.Disks[*i].UsagePct)}))
 		}
 	}
 	if i := node.NamedVolume; i != nil && *i < len(node.Volumes) {
 		out = append(out, volumePhrase(&node.Volumes[*i]))
 	}
 	if len(out) == 0 {
-		out = append(out, model.NewPhrase(CodeNodeDisk, map[string]any{"pct": 0.0}))
+		out = append(out, model.NewPhrase(phrases.CodeNodeDisk, map[string]any{"pct": 0.0}))
 	}
 	return out
 }
@@ -143,11 +144,11 @@ func tight(lv model.HardwareStatus) bool { return lv == model.HardwareWarn || lv
 func volumePhrase(v *model.NodeVolume) model.Phrase {
 	switch {
 	case v.Role != model.DiskRoleData:
-		return model.NewPhrase(CodeNodeOtherDisk, map[string]any{"mount": v.Mount, "pct": round1(v.UsagePct)})
+		return model.NewPhrase(phrases.CodeNodeOtherDisk, map[string]any{"mount": v.Mount, "pct": round1(v.UsagePct)})
 	case v.Outlook.Days != nil && *v.Outlook.Days <= model.DataDiskWarnDays:
-		return model.NewPhrase(CodeNodeDataDiskDays, map[string]any{"mount": v.Mount, "leftBytes": v.AvailBytes, "days": round1(*v.Outlook.Days)})
+		return model.NewPhrase(phrases.CodeNodeDataDiskDays, map[string]any{"mount": v.Mount, "leftBytes": v.AvailBytes, "days": round1(*v.Outlook.Days)})
 	}
-	return model.NewPhrase(CodeNodeDataDiskLeft, map[string]any{"mount": v.Mount, "leftBytes": v.AvailBytes, "leftPct": round1(v.LeftPct)})
+	return model.NewPhrase(phrases.CodeNodeDataDiskLeft, map[string]any{"mount": v.Mount, "leftBytes": v.AvailBytes, "leftPct": round1(v.LeftPct)})
 }
 
 // nicPhrase 网卡断着、最近断过时的一句（点名最近断的那块）；没断过、不知道时为 nil
@@ -163,9 +164,9 @@ func nicPhrase(v model.NodeNICView) *model.Phrase {
 		return nil
 	}
 	params := map[string]any{"nic": last.Name, "lastAt": last.LastDropAt.UTC().Format(time.RFC3339)}
-	code := CodeNodeNICDown
+	code := phrases.CodeNodeNICDown
 	if v.State == model.NICDropped {
-		code, params["count"] = CodeNodeNICDropped, last.Drops
+		code, params["count"] = phrases.CodeNodeNICDropped, last.Drops
 	}
 	p := model.NewPhrase(code, params)
 	return &p
@@ -177,9 +178,9 @@ func nodeUsagePhrase(node *model.NodeMetricsView) model.Phrase {
 	switch {
 	case node.HasRates(metrics.SectionCPU):
 		params["cpuPct"] = round1(node.CPU.UsagePct)
-		return model.NewPhrase(CodeNodeUsage, params)
+		return model.NewPhrase(phrases.CodeNodeUsage, params)
 	case slices.Contains(node.Pending, metrics.SectionCPU):
-		return model.NewPhrase(CodeNodeUsageCPUPending, params)
+		return model.NewPhrase(phrases.CodeNodeUsageCPUPending, params)
 	}
-	return model.NewPhrase(CodeNodeMemoryUsage, params)
+	return model.NewPhrase(phrases.CodeNodeMemoryUsage, params)
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -54,11 +55,11 @@ func TestInsight_SpanFollowsWindow(t *testing.T) {
 	r := week
 	r.APM = win
 	x, err := buildServices(ctx, src, r)
-	if got := spanOf(t, "服务列表", x, err); got != weekSec || x.Headline.Code != CodeServicesNone {
+	if got := spanOf(t, "服务列表", x, err); got != weekSec || x.Headline.Code != phrases.CodeServicesNone {
 		t.Errorf("服务列表按 7 天：%+v", x)
 	}
 	x, err = buildMap(ctx, src, r)
-	if got := spanOf(t, "依赖图", x, err); got != weekSec || x.Headline.Code != CodeMapNone {
+	if got := spanOf(t, "依赖图", x, err); got != weekSec || x.Headline.Code != phrases.CodeMapNone {
 		t.Errorf("依赖图按 7 天：%+v", x)
 	}
 	r.Key = "shop/api"

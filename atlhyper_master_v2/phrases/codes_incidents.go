@@ -1,4 +1,4 @@
-package insight
+package phrases
 
 // 最近 7 天里有人认作新的平时的：没有恢复，不说「都已恢复」
 const (

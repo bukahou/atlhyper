@@ -1,4 +1,4 @@
-// インシデント画面の最初に出す文：影響、これまでに分かったこと、同じ時間帯のノードの切断（コードはマスターの insight/codes.go と codes_near.go）
+// インシデント画面の最初に出す文：影響、これまでに分かったこと、同じ時間帯のノードの切断（コードはマスターの phrases/codes.go と codes_near.go）
 export const incidentCodesJa = {
   "incident.impact_requests": "{count} 件のリクエストが失敗（{pct}%）",
   "incident.impact_requests_at": "{name} で {count} 件のリクエストが失敗（{pct}%）",

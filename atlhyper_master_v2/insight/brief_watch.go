@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/slo"
 )
@@ -39,7 +40,7 @@ func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput, now
 		it := model.BriefWatchItem{Type: near[i].Type, Namespace: near[i].Namespace, Name: near[i].Name}
 		list.add(it, memoryNote(&near[i], now))
 		if i == watchMemory-1 && len(near) > watchMemory {
-			list.add(it, model.NewPhrase(CodeWatchMemoryMore, map[string]any{"count": len(near)}))
+			list.add(it, model.NewPhrase(phrases.CodeWatchMemoryMore, map[string]any{"count": len(near)}))
 		}
 	}
 	if in.risk == nil {
@@ -74,9 +75,9 @@ func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput, now
 
 // memoryNote 哪个容器、贴着多久了、上限多少、还差多少、还在不在涨
 func memoryNote(m *aiops.MemoryNearLimit, now time.Time) model.Phrase {
-	code := CodeWatchMemoryNear
+	code := phrases.CodeWatchMemoryNear
 	if m.Rising {
-		code = CodeWatchMemoryRising
+		code = phrases.CodeWatchMemoryRising
 	}
 	hours := now.Sub(m.Since).Truncate(time.Hour)
 	return model.NewPhrase(code, map[string]any{"container": m.Container, "usedPct": math.Floor(m.UsedPct), "forSeconds": int(hours / time.Second), "limitBytes": m.LimitBytes, "leftBytes": m.LeftBytes})
@@ -138,12 +139,12 @@ func sloNotes(d *model.DomainSLOResponseV2) (notes []model.Phrase) {
 	span, now, target := TargetSpanParam(d.Target.WindowDays), d.TargetSummary, d.Target
 	switch {
 	case now.Availability < target.Availability:
-		notes = append(notes, model.NewPhrase(CodeWatchSLOBelow, map[string]any{"availability": math.Round(now.Availability*100) / 100, "target": target.Availability, ParamSpan: span}))
+		notes = append(notes, model.NewPhrase(phrases.CodeWatchSLOBelow, map[string]any{"availability": math.Round(now.Availability*100) / 100, "target": target.Availability, ParamSpan: span}))
 	case d.Status == string(model_v3.HealthStatusCritical): // 按失败的次数判的：四舍五入后和目标一样
-		notes = append(notes, model.NewPhrase(CodeWatchSLOBudget, map[string]any{ParamSpan: span}))
+		notes = append(notes, model.NewPhrase(phrases.CodeWatchSLOBudget, map[string]any{ParamSpan: span}))
 	}
 	if target.P95Latency > 0 && now.JudgedP95() > target.P95Latency {
-		notes = append(notes, model.NewPhrase(CodeWatchSLOSlow, map[string]any{"p95Ms": now.P95Latency, "targetMs": target.P95Latency, "overMs": now.P95Latency - target.P95Latency, ParamSpan: span}))
+		notes = append(notes, model.NewPhrase(phrases.CodeWatchSLOSlow, map[string]any{"p95Ms": now.P95Latency, "targetMs": target.P95Latency, "overMs": now.P95Latency - target.P95Latency, ParamSpan: span}))
 	}
 	return notes
 }

@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -67,7 +67,7 @@ func TestBrief_ServiceErrorRate(t *testing.T) {
 	if b.FocusLane != l.Key || b.Line == nil || b.Line.Value != 15 {
 		t.Errorf("侧卡画出问题的那一环与它的线：%+v", b)
 	}
-	req := phraseOf(b.Impact, insight.CodeIncidentImpactRequests)
+	req := phraseOf(b.Impact, phrases.CodeIncidentImpactRequests)
 	if req == nil || req.Params["count"] != int64(240) || req.Params["pct"] != 20.0 {
 		t.Errorf("影响：20 分钟里每分钟 60 个请求失败 12 个：%+v", b.Impact)
 	}
@@ -88,10 +88,10 @@ func TestBrief_ServiceLatency(t *testing.T) {
 	c := Build(context.Background(), d, []aiops.MemberSignal{{EntityKey: svc.EntityKey, Metric: aiops.MetricAPMP99Latency, FirstSeen: t0}}, nil, nil, now)
 	WithHistory(context.Background(), c, d, &fakeHistory{servicePoints: pts}, nil, now)
 	WithBrief(c, d, nil)
-	if p := phraseOf(c.Brief.Impact, insight.CodeIncidentImpactLatency); p == nil || p.Params["toMs"] != 2400.0 || p.Params["fromMs"] != 180.0 {
+	if p := phraseOf(c.Brief.Impact, phrases.CodeIncidentImpactLatency); p == nil || p.Params["toMs"] != 2400.0 || p.Params["fromMs"] != 180.0 {
 		t.Errorf("时延：%+v", c.Brief.Impact)
 	}
-	if phraseOf(c.Brief.Impact, insight.CodeIncidentImpactRequests) != nil {
+	if phraseOf(c.Brief.Impact, phrases.CodeIncidentImpactRequests) != nil {
 		t.Errorf("没有请求失败时不写失败几个：%+v", c.Brief.Impact)
 	}
 	if c.Brief.Line != nil {
@@ -138,7 +138,7 @@ func TestBrief_ExternalProbe(t *testing.T) {
 	if c.Brief.FocusLane != "" {
 		t.Errorf("侧卡不画打开要多久：%q", c.Brief.FocusLane)
 	}
-	if p := phraseOf(c.Brief.Impact, insight.CodeIncidentImpactProbe); p == nil || p.Params["host"] != "shop.example.com" || p.Params["count"] != 3 {
+	if p := phraseOf(c.Brief.Impact, phrases.CodeIncidentImpactProbe); p == nil || p.Params["host"] != "shop.example.com" || p.Params["count"] != 3 {
 		t.Errorf("影响：%+v", c.Brief.Impact)
 	}
 }

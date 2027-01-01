@@ -4,14 +4,15 @@ import (
 	"cmp"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // releaseWords 同一件事在两处的说法：服务详情（一句完整的话）、总览「值得看一眼」（小字）
 type releaseWords struct{ slower, slowerUsual, errors, gone string }
 
 var (
-	serviceReleaseWords = releaseWords{CodeServiceReleaseSlower, CodeServiceReleaseSlowerUsual, CodeServiceReleaseErrors, CodeServiceReleaseGone}
-	watchReleaseWords   = releaseWords{CodeWatchReleaseSlower, CodeWatchReleaseSlowerUsual, CodeWatchReleaseErrors, CodeWatchReleaseGone}
+	serviceReleaseWords = releaseWords{phrases.CodeServiceReleaseSlower, phrases.CodeServiceReleaseSlowerUsual, phrases.CodeServiceReleaseErrors, phrases.CodeServiceReleaseGone}
+	watchReleaseWords   = releaseWords{phrases.CodeWatchReleaseSlower, phrases.CodeWatchReleaseSlowerUsual, phrases.CodeWatchReleaseErrors, phrases.CodeWatchReleaseGone}
 )
 
 // releasePhrases 发布之后变差了、还没好的说法（请求没了、错误在前，变慢在后）；没有变差、已经好了的为空
@@ -59,11 +60,11 @@ func releaseBrief(v *model.ServiceListView) (out []model.Phrase) {
 	case len(rows) == 0:
 		return nil
 	case len(rows) > 1:
-		return []model.Phrase{model.NewPhrase(CodeBriefReleaseWorse, map[string]any{"name": rows[0].Name, "count": len(rows)})}
+		return []model.Phrase{model.NewPhrase(phrases.CodeBriefReleaseWorse, map[string]any{"name": rows[0].Name, "count": len(rows)})}
 	}
-	code := CodeBriefReleaseSlower
+	code := phrases.CodeBriefReleaseSlower
 	if w := rows[0].Release.Worse; len(w) > 0 {
-		code = cmp.Or(map[string]string{model.ReleaseWorseErrors: CodeBriefReleaseErrors, model.ReleaseWorseGone: CodeBriefReleaseGone}[w[0].Kind], code)
+		code = cmp.Or(map[string]string{model.ReleaseWorseErrors: phrases.CodeBriefReleaseErrors, model.ReleaseWorseGone: phrases.CodeBriefReleaseGone}[w[0].Kind], code)
 	}
 	return []model.Phrase{model.NewPhrase(code, map[string]any{"name": rows[0].Name})}
 }
@@ -76,17 +77,17 @@ func releaseNote(o *model.ReleaseOutcome, normal bool) (model.Phrase, bool) {
 	}
 	switch o.State {
 	case model.ReleaseWatching:
-		return model.NewPhrase(CodeServiceReleaseWatching, map[string]any{"at": o.At, "minutes": o.Minutes}), true
+		return model.NewPhrase(phrases.CodeServiceReleaseWatching, map[string]any{"at": o.At, "minutes": o.Minutes}), true
 	case model.ReleaseRecovered:
-		return model.NewPhrase(CodeServiceReleaseRecovered, map[string]any{"at": o.At}), true
+		return model.NewPhrase(phrases.CodeServiceReleaseRecovered, map[string]any{"at": o.At}), true
 	case model.ReleaseUnclear:
-		return model.NewPhrase(CodeServiceReleaseUnclear, map[string]any{"at": o.At}), true
+		return model.NewPhrase(phrases.CodeServiceReleaseUnclear, map[string]any{"at": o.At}), true
 	case model.ReleaseAlreadyWorse:
-		return model.NewPhrase(CodeServiceReleaseAlready, map[string]any{"at": o.At}), !normal
+		return model.NewPhrase(phrases.CodeServiceReleaseAlready, map[string]any{"at": o.At}), !normal
 	case model.ReleaseAlreadyRecovered:
-		return model.NewPhrase(CodeServiceReleaseFixed, map[string]any{"at": o.At}), true
+		return model.NewPhrase(phrases.CodeServiceReleaseFixed, map[string]any{"at": o.At}), true
 	case model.ReleaseUnread:
-		return model.NewPhrase(CodeServiceReleaseUnread, nil), true
+		return model.NewPhrase(phrases.CodeServiceReleaseUnread, nil), true
 	}
 	return model.Phrase{}, false
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // 入口方块按 SLO 判红时（方块的颜色），顶上那句不说「都正常」，点出入口
@@ -15,7 +16,7 @@ func TestMapInsight_EntryOverTargetNotAllOK(t *testing.T) {
 		},
 		Edges: []model.ServiceMapEdge{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: 4, Tone: model.ToneOK}},
 	})
-	if g.Headline.Code != CodeMapEntriesOverTarget || g.Tone != model.ToneCrit {
+	if g.Headline.Code != phrases.CodeMapEntriesOverTarget || g.Tone != model.ToneCrit {
 		t.Fatalf("入口超出目标：%s %+v", g.Tone, g.Headline)
 	}
 	if g.Headline.Params["count"] != 1 || g.Headline.Params["first"] != "shop.example.com" {
@@ -32,7 +33,7 @@ func TestMapInsight_ToneCountsEdges(t *testing.T) {
 		},
 		Edges: []model.ServiceMapEdge{{Source: "shop/gateway", Target: "shop/payment", RPS: 1, Tone: model.ToneCrit}},
 	})
-	if g.Headline.Code != CodeMapTrouble || g.Tone != model.ToneCrit {
+	if g.Headline.Code != phrases.CodeMapTrouble || g.Tone != model.ToneCrit {
 		t.Errorf("方块 warn、线 crit：%s %+v", g.Tone, g.Headline)
 	}
 	// 对照：线都正常时仍按方块

@@ -1,4 +1,4 @@
-// 总览「值得看一眼」每一行怎么了（代码见主控 insight 的 codes_watch.go；发布之后变差的在 ui-release-after-zh.ts）
+// 总览「值得看一眼」每一行怎么了（代码见主控 phrases 的 codes_watch.go；发布之后变差的在 ui-release-after-zh.ts）
 export const watchCodesZh = {
   "watch.anomaly": "{signal}，还没到报警的程度",
   "watch.goroutines": "协程（线程）{now} 个，平时 {usual} 个左右，还没到报警的程度",

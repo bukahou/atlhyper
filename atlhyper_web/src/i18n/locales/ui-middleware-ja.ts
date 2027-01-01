@@ -158,7 +158,7 @@ export const middlewareJa: typeof middlewareZh = {
   openTraced: "この {kind} を使っているサービスを見る",
 };
 
-/** 一覧の先頭の一文（コードは主制御の insight/rules_middleware.go） */
+/** 一覧の先頭の一文（コードは主制御の phrases/codes_middleware.go） */
 export const middlewareCodesJa = {
   "middleware.none": "このクラスターに TiDB・Redis・PostgreSQL・MySQL は見つからず、トレース上でほかのものを使っているアプリもありません。",
   "middleware.not_reported": "Station からまだ報告がありません。バージョンが古いか、起動直後で確認が一巡していません。クラスターにあるかどうかは今は分かりません。",

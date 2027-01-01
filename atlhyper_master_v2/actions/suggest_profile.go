@@ -13,8 +13,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
@@ -298,9 +298,9 @@ func shouldSuggest(in suggestInput) (suggestion, bool) {
 		return suggestion{}, false
 	}
 	params := map[string]any{"service": in.Service, "cpuPct": int(math.Round(maxPct)), "cpuOf": of, "cpuMaxPct": profileCPUMaxPct}
-	code := insight.CodePlanReasonSlowCPULowNoUsual
+	code := phrases.CodePlanReasonSlowCPULowNoUsual
 	if in.P99Usual > 0 && in.P99Now > in.P99Usual {
-		code = insight.CodePlanReasonSlowCPULow
+		code = phrases.CodePlanReasonSlowCPULow
 		params["times"] = math.Round(in.P99Now/in.P99Usual*10) / 10
 		params["usualMs"] = math.Round(in.P99Usual*10) / 10
 	}

@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // ErrorsSource 错误页的数据：就是这一页自己显示的列表（errorgroups.Service 满足）
@@ -49,24 +50,24 @@ func buildErrors(ctx context.Context, src ErrorsSource, req Request) (*model.Ins
 func errorsInsight(l *model.ErrorGroupList, class string) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
 	if l.Summary.Kinds == 0 {
-		out.Headline = model.NewPhrase(CodeErrorsNone, nil)
+		out.Headline = model.NewPhrase(phrases.CodeErrorsNone, nil)
 		return out
 	}
-	out.Headline = model.NewPhrase(CodeErrorsSome, map[string]any{"kinds": l.Summary.Kinds, "occurrences": l.Summary.Occurrences})
+	out.Headline = model.NewPhrase(phrases.CodeErrorsSome, map[string]any{"kinds": l.Summary.Kinds, "occurrences": l.Summary.Occurrences})
 	// 几种新出现 / 又出现 / 变多与页面的筛选、卡片同一个数（两类都算）；语气只看服务端的：
 	// 调用方的问题（4xx、被退回）对调用方而言没成功，但不等于服务坏了
 	c, client := l.Summary.ByState, l.Summary.ByClass.Client.ByState
 	switch {
 	case c.New > 0 && client.New > 0 && class == "":
-		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsFreshClient, map[string]any{"n": c.New, "client": client.New}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeErrorsFreshClient, map[string]any{"n": c.New, "client": client.New}))
 	case c.New > 0:
-		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsFresh, map[string]any{"n": c.New}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeErrorsFresh, map[string]any{"n": c.New}))
 	}
 	if c.Back > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsBack, map[string]any{"n": c.Back, "quietHours": l.Rules.QuietHours}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeErrorsBack, map[string]any{"n": c.Back, "quietHours": l.Rules.QuietHours}))
 	}
 	if c.Rising > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsRising, map[string]any{"n": c.Rising, "factor": l.Rules.RisingFactor, "days": l.Rules.BaselineDays}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeErrorsRising, map[string]any{"n": c.Rising, "factor": l.Rules.RisingFactor, "days": l.Rules.BaselineDays}))
 	}
 	srv := l.Summary.ByClass.Server
 	switch {
@@ -74,22 +75,22 @@ func errorsInsight(l *model.ErrorGroupList, class string) *model.Insight {
 		out.Tone = model.ToneWarn
 	case class == model.ErrorClassClient || srv.Kinds == 0 || c.New+c.Back+c.Rising > 0:
 	case l.Rules.RisingApplies:
-		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsCalm, nil))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeErrorsCalm, nil))
 	default:
-		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsOld, nil))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeErrorsOld, nil))
 	}
 	if cl := l.Summary.ByClass.Client; class != model.ErrorClassServer && cl.Kinds > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsClient, map[string]any{"kinds": cl.Kinds, "occurrences": cl.Occurrences}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeErrorsClient, map[string]any{"kinds": cl.Kinds, "occurrences": cl.Occurrences}))
 	}
 	if l.Summary.TopService != "" && l.Summary.Occurrences > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsTop, map[string]any{
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeErrorsTop, map[string]any{
 			"service": l.Summary.TopService, "pct": l.Summary.TopServicePct,
 		}))
 	}
 	// 按钮：新出现 / 又出现里最多的那一种同时有事件就去事件，否则去次数最多的那一种
 	for _, it := range l.Items {
 		if it.Class != model.ErrorClassClient && (it.State == model.ErrorStateNew || it.State == model.ErrorStateBack) && it.IncidentID != "" {
-			out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: it.IncidentID}})
+			out.Actions = append(out.Actions, model.InsightAction{Code: phrases.ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: it.IncidentID}})
 			return out
 		}
 	}
@@ -101,7 +102,7 @@ func errorsInsight(l *model.ErrorGroupList, class string) *model.Insight {
 				break
 			}
 		}
-		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewError, Target: model.InsightTarget{Kind: "error", Ref: top.Fingerprint}})
+		out.Actions = append(out.Actions, model.InsightAction{Code: phrases.ActionViewError, Target: model.InsightTarget{Kind: "error", Ref: top.Fingerprint}})
 	}
 	return out
 }

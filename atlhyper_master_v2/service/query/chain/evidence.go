@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -131,15 +131,15 @@ func podImageDrift(snap *cluster.ClusterSnapshot, pod *cluster.Pod) *model.Evide
 	if len(drifts) == 0 {
 		return nil
 	}
-	sec := list(insight.CodeEvidencePodImage)
+	sec := list(phrases.CodeEvidencePodImage)
 	for _, d := range drifts {
-		sec = withItem(sec, model.ToneWarn, insight.CodeEvidencePodImageDrift, map[string]any{"container": d.Container, "image": d.Image, "template": d.Template})
+		sec = withItem(sec, model.ToneWarn, phrases.CodeEvidencePodImageDrift, map[string]any{"container": d.Container, "image": d.Image, "template": d.Template})
 	}
 	return &sec
 }
 
 func podDeletion(d cluster.PodDeletion) model.EvidenceSection {
-	return withItem(list(insight.CodeEvidencePodDeletion), model.ToneWarn, insight.CodeEvidencePodTerminating, map[string]any{
+	return withItem(list(phrases.CodeEvidencePodDeletion), model.ToneWarn, phrases.CodeEvidencePodTerminating, map[string]any{
 		"at": d.RequestedAt.UTC().Format(time.RFC3339), "graceSeconds": d.GraceSeconds, "deadlineAt": d.Deadline.UTC().Format(time.RFC3339),
 	})
 }
@@ -168,7 +168,7 @@ func podEvents(events []cluster.Event, recorded []aiops.IncidentK8sEvent, ns, na
 			mine = append(mine, line{typ: r.Type, reason: r.Reason, message: r.Message, count: r.Count, last: r.LastAt, recorded: true})
 		}
 	}
-	sec := list(insight.CodeEvidenceK8sEvents)
+	sec := list(phrases.CodeEvidenceK8sEvents)
 	sort.SliceStable(mine, func(i, j int) bool { return mine[i].last.After(mine[j].last) })
 	for i, e := range mine {
 		if i == maxEvents {
@@ -178,11 +178,11 @@ func podEvents(events []cluster.Event, recorded []aiops.IncidentK8sEvent, ns, na
 		if e.typ == "Warning" {
 			tone = model.ToneCrit
 		}
-		sub := model.NewPhrase(insight.CodeEvidenceLastAt, map[string]any{"at": e.last.UTC().Format(time.RFC3339)})
-		sec.Items = append(sec.Items, model.EvidenceItem{Tone: tone, Text: model.NewPhrase(insight.CodeEvidenceEvent, map[string]any{"reason": e.reason, "count": e.count}), Sub: &sub, Recorded: e.recorded, Message: e.message})
+		sub := model.NewPhrase(phrases.CodeEvidenceLastAt, map[string]any{"at": e.last.UTC().Format(time.RFC3339)})
+		sec.Items = append(sec.Items, model.EvidenceItem{Tone: tone, Text: model.NewPhrase(phrases.CodeEvidenceEvent, map[string]any{"reason": e.reason, "count": e.count}), Sub: &sub, Recorded: e.recorded, Message: e.message})
 	}
 	if len(sec.Items) == 0 {
-		sec.Items = append(sec.Items, model.EvidenceItem{Tone: model.ToneOK, Text: model.NewPhrase(insight.CodeEvidenceNoEvents, nil)})
+		sec.Items = append(sec.Items, model.EvidenceItem{Tone: model.ToneOK, Text: model.NewPhrase(phrases.CodeEvidenceNoEvents, nil)})
 		return sec, false
 	}
 	return sec, true
@@ -190,7 +190,7 @@ func podEvents(events []cluster.Event, recorded []aiops.IncidentK8sEvent, ns, na
 
 // podContainers 各容器的内存上限与请求、重启次数、上次被终止的原因（K8s 原样）
 func podContainers(pod *cluster.Pod, window model.ChainWindow) model.EvidenceSection {
-	sec := kv(insight.CodeEvidenceContainers)
+	sec := kv(phrases.CodeEvidenceContainers)
 	text := func(code, container, value string, tone model.Tone) model.EvidenceRow {
 		if value == "" {
 			value = "—"
@@ -208,9 +208,9 @@ func podContainers(pod *cluster.Pod, window model.ChainWindow) model.EvidenceSec
 		}
 		restarts := float64(c.RestartCount)
 		sec.Rows = append(sec.Rows,
-			text(insight.CodeKVMemoryLimit, c.Name, c.Limits["memory"], model.ToneOK),
-			text(insight.CodeKVMemoryRequest, c.Name, c.Requests["memory"], model.ToneOK),
-			model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVRestarts, map[string]any{"container": c.Name}), Value: &restarts, Tone: restartTone},
+			text(phrases.CodeKVMemoryLimit, c.Name, c.Limits["memory"], model.ToneOK),
+			text(phrases.CodeKVMemoryRequest, c.Name, c.Requests["memory"], model.ToneOK),
+			model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVRestarts, map[string]any{"container": c.Name}), Value: &restarts, Tone: restartTone},
 			lastTerminationRow(c, window),
 		)
 	}
@@ -220,7 +220,7 @@ func podContainers(pod *cluster.Pod, window model.ChainWindow) model.EvidenceSec
 // lastTerminationRow 上次被终止的原因：结束时刻落在时间轴里才算这次的事（OOMKilled / Error 标红）；
 // 不在时间轴里的写明时刻、不标红（上一次的原因一直留在状态里，⛔ 不当作这次的原因）；时刻不知道或时间轴读不出时只提醒
 func lastTerminationRow(c *cluster.PodContainerDetail, window model.ChainWindow) model.EvidenceRow {
-	row := model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVLastTermination, map[string]any{"container": c.Name}), Text: c.LastTerminationReason, Tone: model.ToneOK}
+	row := model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVLastTermination, map[string]any{"container": c.Name}), Text: c.LastTerminationReason, Tone: model.ToneOK}
 	if c.LastTerminationReason == "" {
 		row.Text = "—"
 		return row
@@ -236,7 +236,7 @@ func lastTerminationRow(c *cluster.PodContainerDetail, window model.ChainWindow)
 			row.Tone = model.ToneCrit
 		}
 	default:
-		row.Label = model.NewPhrase(insight.CodeKVLastTerminationEarlier, map[string]any{"container": c.Name, "at": at.UTC().Format(time.RFC3339)})
+		row.Label = model.NewPhrase(phrases.CodeKVLastTerminationEarlier, map[string]any{"container": c.Name, "at": at.UTC().Format(time.RFC3339)})
 	}
 	return row
 }
@@ -257,7 +257,7 @@ var pressureTypes = map[string]bool{"MemoryPressure": true, "DiskPressure": true
 var okPodStatuses = map[string]bool{"Running": true, "Succeeded": true, "Completed": true}
 
 func nodeHealthOf(snap *cluster.ClusterSnapshot, node *cluster.Node) nodeHealth {
-	h := nodeHealth{conditions: kv(insight.CodeEvidenceNodeConditions), pods: list(insight.CodeEvidenceNodePods)}
+	h := nodeHealth{conditions: kv(phrases.CodeEvidenceNodeConditions), pods: list(phrases.CodeEvidenceNodePods)}
 	for _, c := range node.Conditions {
 		bad := (pressureTypes[c.Type] && c.Status == "True") || (c.Type == "Ready" && c.Status != "True")
 		if !pressureTypes[c.Type] && c.Type != "Ready" {
@@ -268,7 +268,7 @@ func nodeHealthOf(snap *cluster.ClusterSnapshot, node *cluster.Node) nodeHealth 
 			tone = model.ToneCrit
 			h.pressured = true
 		}
-		h.conditions.Rows = append(h.conditions.Rows, model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVCondition, map[string]any{"type": c.Type}), Text: c.Status, Tone: tone})
+		h.conditions.Rows = append(h.conditions.Rows, model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVCondition, map[string]any{"type": c.Type}), Text: c.Status, Tone: tone})
 	}
 	for i := range snap.Pods {
 		p := &snap.Pods[i]
@@ -282,14 +282,14 @@ func nodeHealthOf(snap *cluster.ClusterSnapshot, node *cluster.Node) nodeHealth 
 			continue
 		}
 		if len(h.pods.Items) < maxNodePods {
-			text := model.NewPhrase(insight.CodeEvidencePodStatus, map[string]any{"name": p.Summary.Name, "status": status})
+			text := model.NewPhrase(phrases.CodeEvidencePodStatus, map[string]any{"name": p.Summary.Name, "status": status})
 			if status == cluster.PodStatusTerminating {
-				text = model.NewPhrase(insight.CodeEvidencePodBeingDeleted, map[string]any{"name": p.Summary.Name})
+				text = model.NewPhrase(phrases.CodeEvidencePodBeingDeleted, map[string]any{"name": p.Summary.Name})
 			}
 			h.pods.Items = append(h.pods.Items, model.EvidenceItem{Tone: model.ToneWarn, Text: text})
 		}
 	}
-	h.pods.Items = append(h.pods.Items, model.EvidenceItem{Tone: model.ToneOK, Text: model.NewPhrase(insight.CodeEvidenceOthersOK, map[string]any{"ok": h.podsOK, "total": h.podsTotal})})
+	h.pods.Items = append(h.pods.Items, model.EvidenceItem{Tone: model.ToneOK, Text: model.NewPhrase(phrases.CodeEvidenceOthersOK, map[string]any{"ok": h.podsOK, "total": h.podsTotal})})
 	return h
 }
 
@@ -302,17 +302,17 @@ func serviceNow(snap *cluster.ClusterSnapshot, ns, name string) *model.EvidenceS
 		if s.Namespace != ns || s.Name != name {
 			continue
 		}
-		sec := kv(insight.CodeEvidenceServiceNow)
+		sec := kv(phrases.CodeEvidenceServiceNow)
 		rps, p95 := s.RPS, s.P95Ms
-		errRow := model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVErrorRate, nil), Text: "—", Tone: model.ToneOK}
+		errRow := model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVErrorRate, nil), Text: "—", Tone: model.ToneOK}
 		if rps > 0 { // 没有请求时成功率是 0，算不出错误率
 			errPct := (1 - s.SuccessRate) * 100
 			errRow.Value, errRow.Unit, errRow.Text = &errPct, "percent", ""
 		}
 		sec.Rows = append(sec.Rows,
-			model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVRPS, nil), Value: &rps, Unit: "rps", Tone: model.ToneOK},
+			model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVRPS, nil), Value: &rps, Unit: "rps", Tone: model.ToneOK},
 			errRow,
-			model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVP95, nil), Value: &p95, Unit: "ms", Tone: model.ToneOK},
+			model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVP95, nil), Value: &p95, Unit: "ms", Tone: model.ToneOK},
 		)
 		return &sec
 	}

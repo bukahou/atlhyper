@@ -1,4 +1,4 @@
-package insight
+package phrases
 
 // 节点的 CPU 用量不知道时的说法：⛔ 不写 0%
 const (

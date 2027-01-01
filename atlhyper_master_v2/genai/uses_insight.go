@@ -3,8 +3,8 @@ package genai
 import (
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -22,34 +22,34 @@ func lastCallOf(daily []apm.GenAIDailyUsage) *apm.GenAIDailyUsage {
 }
 
 func viewCall(service, traceID, spanID string) model.InsightAction {
-	return model.InsightAction{Code: insight.ActionViewAICall, Target: model.InsightTarget{Kind: "ai_call", Ref: service + "/" + traceID + "/" + spanID}}
+	return model.InsightAction{Code: phrases.ActionViewAICall, Target: model.InsightTarget{Kind: "ai_call", Ref: service + "/" + traceID + "/" + spanID}}
 }
 
 // usesInsight 顶上那句：没有调用（最近一次是什么时候）/ 有几次没做完、多半为什么 / 都做完了；补充句：只统计了一部分。
 // 用了多少、多慢不在这里说，下面的图上写着
 func usesInsight(u *model.GenAIUses, last *apm.GenAIDailyUsage) model.Insight {
-	out := model.Insight{Scope: insight.ScopeAIApps, Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
+	out := model.Insight{Scope: phrases.ScopeAIApps, Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
 	s := u.Summary
 	switch {
 	case !u.Instrumented:
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(insight.CodeAIAppsNotInstrumented, nil)
+		out.Headline = model.NewPhrase(phrases.CodeAIAppsNotInstrumented, nil)
 	case s.Calls == 0:
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(insight.CodeAIAppsNone, nil)
+		out.Headline = model.NewPhrase(phrases.CodeAIAppsNone, nil)
 		if last != nil {
 			use := useOf(last.Service, last.Namespace, last.Environment, last.Agent, last.EntrySpan)
-			out.Detail = append(out.Detail, model.NewPhrase(insight.CodeAIAppsLast, map[string]any{"at": last.Last.At.UTC().Format(time.RFC3339), "service": use.Service, "useKey": use.Key}))
+			out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeAIAppsLast, map[string]any{"at": last.Last.At.UTC().Format(time.RFC3339), "service": use.Service, "useKey": use.Key}))
 			out.Actions = append(out.Actions, viewCall(use.Service, last.Last.TraceID, last.Last.SpanID))
 		}
 	case s.Errors > 0 && len(u.ErrorReasons) > 0:
 		out.Tone = model.ToneWarn
-		out.Headline = model.NewPhrase(insight.CodeAIAppsErrors, map[string]any{"calls": s.Calls, "count": s.Errors, "reasonCode": u.ErrorReasons[0].Code})
+		out.Headline = model.NewPhrase(phrases.CodeAIAppsErrors, map[string]any{"calls": s.Calls, "count": s.Errors, "reasonCode": u.ErrorReasons[0].Code})
 	default:
-		out.Headline = model.NewPhrase(insight.CodeAIAppsOK, map[string]any{"calls": s.Calls})
+		out.Headline = model.NewPhrase(phrases.CodeAIAppsOK, map[string]any{"calls": s.Calls})
 	}
 	if u.Truncated && s.Calls > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(insight.CodeAIAppsTruncated, map[string]any{"calls": s.Calls}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeAIAppsTruncated, map[string]any{"calls": s.Calls}))
 	}
 	return out
 }

@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -173,8 +174,8 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 	if severity.Rank(first.Severity) >= severity.Rank(severity.High) {
 		out.Tone = model.ToneCrit
 	}
-	out.Title = model.NewPhrase(CodeBriefIncidentPlain, withSubject(map[string]any{}, first.SubjectType, first.SubjectName))
-	out.Suggestions = phrases(CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore)
+	out.Title = model.NewPhrase(phrases.CodeBriefIncidentPlain, withSubject(map[string]any{}, first.SubjectType, first.SubjectName))
+	out.Suggestions = plainPhrases(phrases.CodeAskHowToFix, phrases.CodeAskWhoElseAffected, phrases.CodeAskHappenedBefore)
 	if detail == nil {
 		return
 	}
@@ -183,10 +184,10 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 	if detail.Clearing != nil {
 		// 风险已回落、正在确认：不再说「正在出事」，正文写还要多久（秒数由后端给）
 		out.Pill, out.Tone = model.BriefPillClearing, model.ToneWarn
-		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentClearing, map[string]any{"remainingSeconds": detail.Clearing.RemainingSeconds}))
+		out.Body = append(out.Body, model.NewPhrase(phrases.CodeBriefIncidentClearing, map[string]any{"remainingSeconds": detail.Clearing.RemainingSeconds}))
 	}
 	if restarts != nil {
-		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentRestarts,
+		out.Body = append(out.Body, model.NewPhrase(phrases.CodeBriefIncidentRestarts,
 			map[string]any{"pods": restarts.pods, "count": restarts.restarts, "span": int(RecentTerminationWindow / time.Second)}))
 	}
 }

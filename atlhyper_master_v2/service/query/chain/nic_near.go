@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -120,15 +120,15 @@ func recordedNICDrops(rows []model.ChangeItem, covered map[string]bool) []nodeNI
 func nicPhrases(found []nodeNICDrops) []model.Phrase {
 	at := func(t time.Time) string { return t.Format(time.RFC3339) }
 	if len(found) > nicNodesNamed {
-		return []model.Phrase{model.NewPhrase(insight.CodeIncidentNICDroppedNodes, map[string]any{"count": len(found), "at": at(found[0].at)})}
+		return []model.Phrase{model.NewPhrase(phrases.CodeIncidentNICDroppedNodes, map[string]any{"count": len(found), "at": at(found[0].at)})}
 	}
 	var out []model.Phrase
 	for _, n := range found {
 		if n.down {
-			out = append(out, model.NewPhrase(insight.CodeIncidentNICDown, map[string]any{"node": n.node, "at": at(n.at)}))
+			out = append(out, model.NewPhrase(phrases.CodeIncidentNICDown, map[string]any{"node": n.node, "at": at(n.at)}))
 			continue
 		}
-		out = append(out, model.NewPhrase(insight.CodeIncidentNICDropped, map[string]any{"node": n.node, "count": n.times, "at": at(n.at)}))
+		out = append(out, model.NewPhrase(phrases.CodeIncidentNICDropped, map[string]any{"node": n.node, "count": n.times, "at": at(n.at)}))
 	}
 	return out
 }

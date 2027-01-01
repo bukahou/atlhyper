@@ -3,8 +3,8 @@ package chain
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -43,12 +43,12 @@ func TestRelatedKeys_PodOwnerChain(t *testing.T) {
 func TestWithUnrecordedOwners(t *testing.T) {
 	c := &model.IncidentChain{
 		Lanes:         []model.ChainLane{ownerPodLane("store-0"), ownerPodLane("store-1"), ownerPodLane("cache-0")},
-		ChangeSummary: []model.Phrase{model.NewPhrase(insight.CodeChangesNoneInWindow, nil)},
+		ChangeSummary: []model.Phrase{model.NewPhrase(phrases.CodeChangesNoneInWindow, nil)},
 	}
 	WithUnrecordedOwners(c, ownerChainSnapshot())
 	var got []model.Phrase
 	for _, p := range c.ChangeSummary {
-		if p.Code == insight.CodeChangesOwnerUnrecorded {
+		if p.Code == phrases.CodeChangesOwnerUnrecorded {
 			got = append(got, p)
 		}
 	}

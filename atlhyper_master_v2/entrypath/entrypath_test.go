@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
@@ -259,10 +259,10 @@ func TestForIncident_ReasonsWithAndWithoutDeclared(t *testing.T) {
 		t.Fatalf("入口事件、没有声明：%+v", p)
 	}
 	reasons := p.RelatedReasons()
-	if r, ok := reasons["edge/deployment/inner-proxy"]; !ok || r.Code != insight.CodeChangesRelatedEntryGatewayWorkload || r.Params["name"] != "inner" {
+	if r, ok := reasons["edge/deployment/inner-proxy"]; !ok || r.Code != phrases.CodeChangesRelatedEntryGatewayWorkload || r.Params["name"] != "inner" {
 		t.Errorf("网关背后的工作负载有关：%+v", reasons)
 	}
-	if r, ok := reasons["edge/gateway/inner"]; !ok || r.Code != insight.CodeChangesRelatedEntryGateway {
+	if r, ok := reasons["edge/gateway/inner"]; !ok || r.Code != phrases.CodeChangesRelatedEntryGateway {
 		t.Errorf("网关对象有关：%+v", reasons)
 	}
 	if _, ok := reasons["edge/deployment/tunnel"]; ok {
@@ -277,7 +277,7 @@ func TestForIncident_ReasonsWithAndWithoutDeclared(t *testing.T) {
 	}
 	p = s.ForIncident(ctx, "c1", "shop/ingress/web", nil, snap)
 	reasons = p.RelatedReasons()
-	if r, ok := reasons["edge/deployment/tunnel"]; !ok || r.Code != insight.CodeChangesRelatedEntryDeclaredNote || r.Params["note"] != "公网流量先经过它" {
+	if r, ok := reasons["edge/deployment/tunnel"]; !ok || r.Code != phrases.CodeChangesRelatedEntryDeclaredNote || r.Params["note"] != "公网流量先经过它" {
 		t.Errorf("声明的组件有关，并写出说明：%+v", reasons)
 	}
 	if _, ok := reasons["edge/deployment/inner-proxy"]; ok {

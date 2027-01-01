@@ -158,7 +158,7 @@ export const middlewareEn: typeof middlewareZh = {
   openTraced: "See who uses this {kind}",
 };
 
-/** The sentence on top of the list (codes: insight/rules_middleware.go) */
+/** The sentence on top of the list (codes: phrases/codes_middleware.go) */
 export const middlewareCodesEn = {
   "middleware.none": "No TiDB, Redis, PostgreSQL or MySQL was recognized in this cluster, and no app in the traces uses one elsewhere.",
   "middleware.not_reported": "The Station has not reported databases and caches: it is an older version, or it just started and has not looked yet. Whether the cluster has any is unknown for now.",

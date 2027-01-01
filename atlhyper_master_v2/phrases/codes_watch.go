@@ -1,4 +1,4 @@
-package insight
+package phrases
 
 // 所看的时间段里才开始看这个集群：再往前没在看，不说成「没有」
 const (

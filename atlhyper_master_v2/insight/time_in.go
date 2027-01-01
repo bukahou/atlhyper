@@ -1,6 +1,9 @@
 package insight
 
-import "AtlHyper/atlhyper_master_v2/model"
+import (
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
+)
 
 const (
 	// timeInMajorPct 下游占服务处理时间超过这个百分比才说时间「主要」花在它上（过半）
@@ -14,9 +17,9 @@ func timeInPhrase(callee string, pct float64) (model.Phrase, bool) {
 	params := map[string]any{"callee": callee, "pct": pct}
 	switch {
 	case pct > timeInMajorPct:
-		return model.NewPhrase(CodeServiceTimeIn, params), true
+		return model.NewPhrase(phrases.CodeServiceTimeIn, params), true
 	case pct >= timeInMinPct:
-		return model.NewPhrase(CodeServiceTimeInMinor, params), true
+		return model.NewPhrase(phrases.CodeServiceTimeInMinor, params), true
 	}
 	return model.Phrase{}, false
 }

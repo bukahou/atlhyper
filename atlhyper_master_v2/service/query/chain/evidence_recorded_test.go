@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -18,7 +18,7 @@ func podLaneOf(ns, name string) *model.ChainLane {
 
 func eventsSection(ev *model.LaneEvidence) *model.EvidenceSection {
 	for i := range ev.Sections {
-		if ev.Sections[i].Title.Code == insight.CodeEvidenceK8sEvents {
+		if ev.Sections[i].Title.Code == phrases.CodeEvidenceK8sEvents {
 			return &ev.Sections[i]
 		}
 	}

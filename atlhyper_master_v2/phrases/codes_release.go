@@ -1,4 +1,4 @@
-package insight
+package phrases
 
 // 最近一次发布之后（与变更、服务清单同一份）：还没好的做标题，其余的补在后面
 const (

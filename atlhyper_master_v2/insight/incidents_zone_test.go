@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // zoneRecorder 记下取事件汇总时用的时区
@@ -24,10 +25,10 @@ func TestIncidentsInsight_UsesViewerZone(t *testing.T) {
 	tokyo, _ := time.LoadLocation("Asia/Tokyo")
 	var zones []string
 	src := zoneRecorder{calmStub: calm(), zones: &zones}
-	if _, err := buildIncidents(context.Background(), src, Request{Scope: ScopeIncidents, ClusterID: "c1", Loc: tokyo}); err != nil {
+	if _, err := buildIncidents(context.Background(), src, Request{Scope: phrases.ScopeIncidents, ClusterID: "c1", Loc: tokyo}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := buildIncidents(context.Background(), src, Request{Scope: ScopeIncidents, ClusterID: "c1"}); err != nil {
+	if _, err := buildIncidents(context.Background(), src, Request{Scope: phrases.ScopeIncidents, ClusterID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(zones) != 2 || zones[0] != "Asia/Tokyo" || zones[1] != "UTC" {

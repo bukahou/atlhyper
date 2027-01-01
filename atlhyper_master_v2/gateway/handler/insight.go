@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/telemetry"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
@@ -67,7 +68,7 @@ func (h *InsightHandler) insightWindow(r *http.Request, def time.Duration) (insi
 // snapshotSpan 快照里这一页的数覆盖多长；0 = 这一页的结论不按窗口现查
 func snapshotSpan(scope string) time.Duration {
 	switch scope {
-	case insight.ScopeServices, insight.ScopeMap, insight.ScopeService:
+	case phrases.ScopeServices, phrases.ScopeMap, phrases.ScopeService:
 		return apm.SnapshotWindow
 	}
 	return 0
@@ -87,7 +88,7 @@ func (h *InsightHandler) windowed(scope string, rng insightRange) bool {
 
 // partsFor 这一页的结论除了服务统计还用到哪几样（与那一页本身要的相同，落到同一份结果）
 func partsFor(scope string) apmwindow.Parts {
-	return apmwindow.Parts{Topology: scope != insight.ScopeServices, Operations: scope == insight.ScopeService}
+	return apmwindow.Parts{Topology: scope != phrases.ScopeServices, Operations: scope == phrases.ScopeService}
 }
 
 // ForScope 某个 scope 的处理函数

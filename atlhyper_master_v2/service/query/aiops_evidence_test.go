@@ -7,8 +7,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
@@ -118,35 +118,35 @@ func TestLaneEvidence_MoreSections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := titles(ev); s[insight.CodeEvidenceRuntimePeak].Kind == "" || !s[insight.CodeEvidenceProfileLatest].Locked || profiles.calls != 0 {
+	if s := titles(ev); s[phrases.CodeEvidenceRuntimePeak].Kind == "" || !s[phrases.CodeEvidenceProfileLatest].Locked || profiles.calls != 0 {
 		t.Errorf("运行时：访客看最高值，剖析锁住且不取：%+v（取了 %d 次）", ev.Sections, profiles.calls)
 	}
-	if ev.Why == nil || ev.Why.Phrase.Code != insight.CodeWhyRootFirst {
+	if ev.Why == nil || ev.Why.Phrase.Code != phrases.CodeWhyRootFirst {
 		t.Errorf("源头服务从运行时开始：这一行说是源头：%+v", ev.Why)
 	}
-	if ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", "shop/runtime/web", now, viewer); profiles.calls != 1 || titles(ev)[insight.CodeEvidenceProfileLatest].Locked {
+	if ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", "shop/runtime/web", now, viewer); profiles.calls != 1 || titles(ev)[phrases.CodeEvidenceProfileLatest].Locked {
 		t.Errorf("有 profiles.read 才取剖析：%d", profiles.calls)
 	}
 
 	ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", "_cluster/database/mysql:shop", now, guest)
-	if s := titles(ev); len(s[insight.CodeEvidenceSlowCalls].Items) != 1 || !s[insight.CodeEvidenceLogsAtOnset].Locked || agent.db != 1 || agent.logs != 0 {
+	if s := titles(ev); len(s[phrases.CodeEvidenceSlowCalls].Items) != 1 || !s[phrases.CodeEvidenceLogsAtOnset].Locked || agent.db != 1 || agent.logs != 0 {
 		t.Errorf("依赖：语句按调用方取，访客的日志锁住且不取：%+v db=%d logs=%d", ev.Sections, agent.db, agent.logs)
 	}
 	if agent.dbNamespace != "shop" {
 		t.Errorf("语句统计按调用方的命名空间取（别的命名空间里同名的服务不混进来）：%q", agent.dbNamespace)
 	}
-	if ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", "_cluster/database/mysql:shop", now, viewer); agent.logs != 1 || len(titles(ev)[insight.CodeEvidenceLogsAtOnset].Items) != 1 {
+	if ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", "_cluster/database/mysql:shop", now, viewer); agent.logs != 1 || len(titles(ev)[phrases.CodeEvidenceLogsAtOnset].Items) != 1 {
 		t.Errorf("有 logs.read 才取日志：%d", agent.logs)
 	}
 
 	ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", pod.EntityKey, now, guest)
-	mem := titles(ev)[insight.CodeEvidencePodMemory]
-	if pods.calls != 1 || len(mem.Items) != 2 || mem.Items[0].Text.Code != insight.CodeEvidenceMemoryAtKill || mem.Items[1].Text.Code != insight.CodeEvidenceMemoryUsage {
+	mem := titles(ev)[phrases.CodeEvidencePodMemory]
+	if pods.calls != 1 || len(mem.Items) != 2 || mem.Items[0].Text.Code != phrases.CodeEvidenceMemoryAtKill || mem.Items[1].Text.Code != phrases.CodeEvidenceMemoryUsage {
 		t.Errorf("Pod 被终止过：取一次曲线、给被终止时的值与实际用量：%+v（取了 %d 次）", mem.Items, pods.calls)
 	}
 
 	ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", node.EntityKey, now, guest)
-	if hw := titles(ev)[insight.CodeEvidenceHardware]; len(hw.Items) != 1 || hw.Items[0].Text.Code != insight.CodeNodeHardwareOK {
+	if hw := titles(ev)[phrases.CodeEvidenceHardware]; len(hw.Items) != 1 || hw.Items[0].Text.Code != phrases.CodeNodeHardwareOK {
 		t.Errorf("节点：硬件检查：%+v", hw)
 	}
 	if agent.ops != 0 {
@@ -188,17 +188,17 @@ func TestLaneEvidence_IncidentProfile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s：%v", key, err)
 		}
-		sec, ok := titles(ev)[insight.CodeEvidenceProfileForIncident]
+		sec, ok := titles(ev)[phrases.CodeEvidenceProfileForIncident]
 		if !ok || sec.Locked || len(sec.Items) != 4 || sec.Items[0].Sub == nil || sec.Items[0].Sub.Code != model.ProfileNoteBlockedOnDB ||
-			sec.Items[1].Text.Code != insight.CodeEvidenceProfileStack || sec.Items[1].Text.Params["where"] != "database/sql.(*DB).conn" {
+			sec.Items[1].Text.Code != phrases.CodeEvidenceProfileStack || sec.Items[1].Text.Params["where"] != "database/sql.(*DB).conn" {
 			t.Errorf("%s：这起事件抓的剖析 %+v", key, sec)
 		}
 	}
-	if ev, _ := q.GetLaneEvidence(context.Background(), "inc-1", web.EntityKey, now, model.EvidenceAccess{}); !titles(ev)[insight.CodeEvidenceProfileForIncident].Locked {
+	if ev, _ := q.GetLaneEvidence(context.Background(), "inc-1", web.EntityKey, now, model.EvidenceAccess{}); !titles(ev)[phrases.CodeEvidenceProfileForIncident].Locked {
 		t.Error("访客：锁住")
 	}
 	plans.rows = plans.rows[1:]
-	if ev, _ := q.GetLaneEvidence(context.Background(), "inc-1", web.EntityKey, now, viewer); len(titles(ev)[insight.CodeEvidenceProfileForIncident].Items) != 0 {
+	if ev, _ := q.GetLaneEvidence(context.Background(), "inc-1", web.EntityKey, now, viewer); len(titles(ev)[phrases.CodeEvidenceProfileForIncident].Items) != 0 {
 		t.Errorf("没有抓剖析的方案：不出这一节 %+v", ev.Sections)
 	}
 }

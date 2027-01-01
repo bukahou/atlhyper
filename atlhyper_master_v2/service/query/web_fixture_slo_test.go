@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/model_v3/cluster"
@@ -172,7 +173,7 @@ func fixtureSLO(t *testing.T, trouble bool) (*model.SLODomainsResponseV2, *model
 	if err != nil {
 		t.Fatal(err)
 	}
-	line, err := insight.NewInsightService(insight.Sources{SLO: src}).Build(context.Background(), insight.Request{Scope: insight.ScopeSLO, ClusterID: "c1"})
+	line, err := insight.NewInsightService(insight.Sources{SLO: src}).Build(context.Background(), insight.Request{Scope: phrases.ScopeSLO, ClusterID: "c1"})
 	if err != nil {
 		t.Fatal(err)
 	}

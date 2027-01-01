@@ -1,4 +1,4 @@
-package insight
+package phrases
 
 // 错误页。清单（Codes）在 codes.go
 const (

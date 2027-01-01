@@ -1,4 +1,7 @@
-package insight
+// Package phrases 后端给页面的句子用的代码：说哪一页（Scope）、说的是什么（Code）、跟一个什么按钮（Action）。
+//
+// 页面拿代码去自己的语言文件里找模板，这里没有句子。全部代码与规格里的 InsightCode 一一对应（测试核对）。
+package phrases
 
 import "AtlHyper/atlhyper_master_v2/model"
 

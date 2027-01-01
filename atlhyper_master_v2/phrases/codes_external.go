@@ -1,4 +1,4 @@
-package insight
+package phrases
 
 // 从外面探测的那一环（故障链的「外部」）：为什么说是它 / 为什么排除它，与证据里的几次探测。清单（Codes）在 codes.go
 const (

@@ -8,8 +8,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/codelocate/source"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // usualCells 开始之前至少有这么多格才说「从多少」；不够时只说最高多少
@@ -128,18 +128,18 @@ func usualOf(l *model.ChainLane) (float64, bool) {
 func laneImpact(l, focus *model.ChainLane) []model.Phrase {
 	var out []model.Phrase
 	if r := l.Requests; r != nil && r.Failed > 0 && r.Total > 0 {
-		code, params := insight.CodeIncidentImpactRequests, map[string]any{"count": r.Failed, "pct": round1(float64(r.Failed) * 100 / float64(r.Total))}
+		code, params := phrases.CodeIncidentImpactRequests, map[string]any{"count": r.Failed, "pct": round1(float64(r.Failed) * 100 / float64(r.Total))}
 		if l != focus {
-			code, params["name"] = insight.CodeIncidentImpactRequestsAt, l.Entity.Name
+			code, params["name"] = phrases.CodeIncidentImpactRequestsAt, l.Entity.Name
 		}
 		out = append(out, model.NewPhrase(code, params))
 	}
 	if l.Type == "external" && l.ProbeFailures > 0 {
-		out = append(out, model.NewPhrase(insight.CodeIncidentImpactProbe, map[string]any{"host": l.Entity.Host, "count": l.ProbeFailures}))
+		out = append(out, model.NewPhrase(phrases.CodeIncidentImpactProbe, map[string]any{"host": l.Entity.Host, "count": l.ProbeFailures}))
 	}
 	if l.Metric != nil && l.Metric.Key == model.ChainMetricServiceP95 && l.OnsetIndex != nil && l.Peak != nil {
 		if from, ok := usualOf(l); ok && l.Peak.Value > from {
-			out = append(out, model.NewPhrase(insight.CodeIncidentImpactLatency, map[string]any{"toMs": l.Peak.Value, "fromMs": from}))
+			out = append(out, model.NewPhrase(phrases.CodeIncidentImpactLatency, map[string]any{"toMs": l.Peak.Value, "fromMs": from}))
 		}
 	}
 	return out

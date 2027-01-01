@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 type fakeErrors struct {
@@ -35,10 +36,10 @@ func TestErrorsInsight(t *testing.T) {
 		ByClass: model.ErrorClassCounts{Server: model.ErrorClassCount{Kinds: 2, Occurrences: 5, ByState: model.ErrorStateCounts{Ongoing: 2}}}},
 		Items: []model.ErrorGroupItem{{Fingerprint: "aaaaaaaaaaaaaaaa", State: model.ErrorStateOngoing}}}
 	x := errorsInsight(calm, "")
-	if got := codesOf(x); len(got) != 3 || got[0] != CodeErrorsSome || got[1] != CodeErrorsCalm || got[2] != CodeErrorsTop || x.Tone != model.ToneOK {
+	if got := codesOf(x); len(got) != 3 || got[0] != phrases.CodeErrorsSome || got[1] != phrases.CodeErrorsCalm || got[2] != phrases.CodeErrorsTop || x.Tone != model.ToneOK {
 		t.Errorf("平静：%v %s", got, x.Tone)
 	}
-	if x.Detail[1].Params["pct"] != 80.0 || len(x.Actions) != 1 || x.Actions[0].Code != ActionViewError || x.Actions[0].Target.Ref != "aaaaaaaaaaaaaaaa" {
+	if x.Detail[1].Params["pct"] != 80.0 || len(x.Actions) != 1 || x.Actions[0].Code != phrases.ActionViewError || x.Actions[0].Target.Ref != "aaaaaaaaaaaaaaaa" {
 		t.Errorf("出现最多的服务占比与按钮：%+v %+v", x.Detail[1], x.Actions)
 	}
 
@@ -46,21 +47,21 @@ func TestErrorsInsight(t *testing.T) {
 		ByClass: model.ErrorClassCounts{Server: model.ErrorClassCount{Kinds: 5, Occurrences: 186, ByState: model.ErrorStateCounts{Back: 3, Rising: 1, Ongoing: 1}}}},
 		Items: []model.ErrorGroupItem{{Fingerprint: "bbbbbbbbbbbbbbbb", State: model.ErrorStateBack, IncidentID: "inc-9"}}}
 	x = errorsInsight(hot, "")
-	if got := codesOf(x); len(got) != 4 || got[1] != CodeErrorsBack || got[2] != CodeErrorsRising || x.Tone != model.ToneWarn {
+	if got := codesOf(x); len(got) != 4 || got[1] != phrases.CodeErrorsBack || got[2] != phrases.CodeErrorsRising || x.Tone != model.ToneWarn {
 		t.Errorf("出事：%v %s", got, x.Tone)
 	}
-	if x.Actions[0].Code != ActionViewIncident || x.Actions[0].Target.Ref != "inc-9" {
+	if x.Actions[0].Code != phrases.ActionViewIncident || x.Actions[0].Target.Ref != "inc-9" {
 		t.Errorf("又出现的那一种同时有事件：去事件：%+v", x.Actions)
 	}
 
 	// 超过一天的范围不比同一时段：不说「次数和平时差不多」
 	week := *calm
 	week.Rules.RisingApplies = false
-	if got := codesOf(errorsInsight(&week, "")); got[1] != CodeErrorsOld {
+	if got := codesOf(errorsInsight(&week, "")); got[1] != phrases.CodeErrorsOld {
 		t.Errorf("看 7 天、都是老问题：%v", got)
 	}
 
-	if x := errorsInsight(&model.ErrorGroupList{}, ""); x.Headline.Code != CodeErrorsNone || len(x.Actions) != 0 {
+	if x := errorsInsight(&model.ErrorGroupList{}, ""); x.Headline.Code != phrases.CodeErrorsNone || len(x.Actions) != 0 {
 		t.Errorf("没有错误：%+v", x)
 	}
 
@@ -78,7 +79,7 @@ func TestErrorsInsight(t *testing.T) {
 		}}
 	x = errorsInsight(clientOnly, "")
 	got := codesOf(x)
-	if x.Tone != model.ToneOK || len(got) != 5 || got[1] != CodeErrorsFreshClient || got[2] != CodeErrorsRising || got[3] != CodeErrorsClient || got[4] != CodeErrorsTop {
+	if x.Tone != model.ToneOK || len(got) != 5 || got[1] != phrases.CodeErrorsFreshClient || got[2] != phrases.CodeErrorsRising || got[3] != phrases.CodeErrorsClient || got[4] != phrases.CodeErrorsTop {
 		t.Errorf("只有调用方的问题在变：%v %s", got, x.Tone)
 	}
 	if x.Detail[0].Params["n"] != 1 || x.Detail[0].Params["client"] != 1 {
@@ -102,13 +103,13 @@ func TestErrorsInsight_OneClass(t *testing.T) {
 	server := &model.ErrorGroupList{Rules: rules, Summary: model.ErrorGroupSummary{Kinds: 1, Occurrences: 10, ByClass: byClass, ByState: model.ErrorStateCounts{New: 1}},
 		Items: []model.ErrorGroupItem{{Fingerprint: "eeeeeeeeeeeeeeee", Class: model.ErrorClassServer, State: model.ErrorStateNew}}}
 	x := errorsInsight(server, model.ErrorClassServer)
-	if got := codesOf(x); len(got) != 2 || got[0] != CodeErrorsSome || got[1] != CodeErrorsFresh || x.Tone != model.ToneWarn {
+	if got := codesOf(x); len(got) != 2 || got[0] != phrases.CodeErrorsSome || got[1] != phrases.CodeErrorsFresh || x.Tone != model.ToneWarn {
 		t.Errorf("只看服务端的：%v %s", got, x.Tone)
 	}
 	client := &model.ErrorGroupList{Rules: rules, Summary: model.ErrorGroupSummary{Kinds: 3, Occurrences: 5, ByClass: byClass, ByState: model.ErrorStateCounts{Ongoing: 3}},
 		Items: []model.ErrorGroupItem{{Fingerprint: "ffffffffffffffff", Class: model.ErrorClassClient, State: model.ErrorStateOngoing}}}
 	x = errorsInsight(client, model.ErrorClassClient)
-	if got := codesOf(x); len(got) != 2 || got[0] != CodeErrorsSome || got[1] != CodeErrorsClient || x.Tone != model.ToneOK {
+	if got := codesOf(x); len(got) != 2 || got[0] != phrases.CodeErrorsSome || got[1] != phrases.CodeErrorsClient || x.Tone != model.ToneOK {
 		t.Errorf("只看调用方的：%v %s", got, x.Tone)
 	}
 	if x.Headline.Params["kinds"] != 3 || x.Detail[0].Params["kinds"] != 3 {

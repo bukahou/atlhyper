@@ -1,4 +1,4 @@
-package insight
+package phrases
 
 // SLO 的数据还不满目标窗口时说的（刚装好，或保留期比目标窗口短）。清单（Codes）在 codes.go
 const (

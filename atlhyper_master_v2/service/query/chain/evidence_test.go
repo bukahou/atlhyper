@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -58,7 +58,7 @@ func TestEvidence_Pod(t *testing.T) {
 	if len(rows) != 4 || rows[0].Text != "512Mi" || rows[1].Text != "—" || *rows[2].Value != 6 || rows[2].Tone != model.ToneWarn || rows[3].Text != "OOMKilled" || rows[3].Tone != model.ToneCrit {
 		t.Errorf("容器：%+v", rows)
 	}
-	if e.Why == nil || e.Why.Phrase.Code != insight.CodeWhyRootKilled || e.Why.Phrase.Params["count"] != 2 || e.Why.Source != "rules" {
+	if e.Why == nil || e.Why.Phrase.Code != phrases.CodeWhyRootKilled || e.Why.Phrase.Params["count"] != 2 || e.Why.Source != "rules" {
 		t.Errorf("源头被终止：%+v", e.Why)
 	}
 }
@@ -71,14 +71,14 @@ func TestEvidence_Node(t *testing.T) {
 	if items := ok.Sections[1].Items; len(items) != 1 || items[0].Text.Params["ok"] != 2 || items[0].Text.Params["total"] != 2 {
 		t.Errorf("节点上的 Pod：%+v", items)
 	}
-	if ok.Why == nil || ok.Why.Phrase.Code != insight.CodeWhyNodeRuledOut || ok.Why.Tone != model.ToneOK {
+	if ok.Why == nil || ok.Why.Phrase.Code != phrases.CodeWhyNodeRuledOut || ok.Why.Tone != model.ToneOK {
 		t.Errorf("没有压力、Pod 都正常 → 排除：%+v", ok.Why)
 	}
 	bad := Evidence(laneOf("node", "", "worker-2", model.ChainRoleContext), evidenceSnap(), evidenceWindow)
 	if bad.Sections[0].Rows[1].Tone != model.ToneCrit || len(bad.Sections[1].Items) != 2 || bad.Sections[1].Items[0].Text.Params["status"] != "Failed" {
 		t.Errorf("有压力、有 Pod 失败：%+v", bad.Sections)
 	}
-	if bad.Why == nil || bad.Why.Phrase.Code != insight.CodeWhyNoSignal {
+	if bad.Why == nil || bad.Why.Phrase.Code != phrases.CodeWhyNoSignal {
 		t.Errorf("不能排除，也没有信号：%+v", bad.Why)
 	}
 }
@@ -90,13 +90,13 @@ func TestEvidence_NodePodBeingDeleted(t *testing.T) {
 	snap.Pods[1].Summary.DeletionTimestamp = &deadline // worker-1 上的 web-1，阶段仍是 Running
 	e := Evidence(laneOf("node", "", "worker-1", model.ChainRoleContext), snap, evidenceWindow)
 	items := e.Sections[1].Items
-	if len(items) != 2 || items[0].Text.Code != insight.CodeEvidencePodBeingDeleted || items[0].Text.Params["name"] != "web-1" || items[0].Tone != model.ToneWarn {
+	if len(items) != 2 || items[0].Text.Code != phrases.CodeEvidencePodBeingDeleted || items[0].Text.Params["name"] != "web-1" || items[0].Tone != model.ToneWarn {
 		t.Fatalf("正在被删除的 Pod：%+v", items)
 	}
 	if last := items[1].Text.Params; last["ok"] != 1 || last["total"] != 2 {
 		t.Errorf("正常运行的只数没在删除的：%+v", last)
 	}
-	if e.Why != nil && e.Why.Phrase.Code == insight.CodeWhyNodeRuledOut {
+	if e.Why != nil && e.Why.Phrase.Code == phrases.CodeWhyNodeRuledOut {
 		t.Errorf("有 Pod 正在被删除时不说「Pod 都正常」：%+v", e.Why)
 	}
 }
@@ -109,10 +109,10 @@ func TestEvidence_ServiceAndPropagated(t *testing.T) {
 	if len(e.Sections) != 1 || len(e.Sections[0].Rows) != 3 || e.Sections[0].Rows[1].Value != nil || e.Sections[0].Rows[1].Text != "—" || *e.Sections[0].Rows[2].Value != 120 {
 		t.Errorf("服务现在的数（没请求时不算错误率）：%+v", e.Sections)
 	}
-	if e.Why == nil || e.Why.Phrase.Code != insight.CodeWhyPropagated || e.Why.Phrase.Params["delaySeconds"] != 90 {
+	if e.Why == nil || e.Why.Phrase.Code != phrases.CodeWhyPropagated || e.Why.Phrase.Params["delaySeconds"] != 90 {
 		t.Errorf("比源头晚：%+v", e.Why)
 	}
-	if e := Evidence(laneOf("pod", "data", "gone", model.ChainRoleRoot), nil, evidenceWindow); len(e.Sections) != 0 || e.Why == nil || e.Why.Phrase.Code != insight.CodeWhyRootFirst {
+	if e := Evidence(laneOf("pod", "data", "gone", model.ChainRoleRoot), nil, evidenceWindow); len(e.Sections) != 0 || e.Why == nil || e.Why.Phrase.Code != phrases.CodeWhyRootFirst {
 		t.Errorf("没有快照只有判断：%+v", e)
 	}
 }
@@ -129,16 +129,16 @@ func TestEvidence_PodLastTerminationOutsideWindow(t *testing.T) {
 	}
 	stale := t0.Add(-3*time.Hour - 34*time.Minute).Format(time.RFC3339)
 	c.LastTerminationTime = stale
-	if r := lastRow(); r.Label.Code != insight.CodeKVLastTerminationEarlier || r.Label.Params["at"] != stale || r.Text != "OOMKilled" || r.Tone != model.ToneOK {
+	if r := lastRow(); r.Label.Code != phrases.CodeKVLastTerminationEarlier || r.Label.Params["at"] != stale || r.Text != "OOMKilled" || r.Tone != model.ToneOK {
 		t.Errorf("早于时间轴：%+v", r)
 	}
 	c.LastTerminationTime = ""
-	if r := lastRow(); r.Label.Code != insight.CodeKVLastTermination || r.Tone != model.ToneWarn {
+	if r := lastRow(); r.Label.Code != phrases.CodeKVLastTermination || r.Tone != model.ToneWarn {
 		t.Errorf("时刻不知道：%+v", r)
 	}
 	// 阳性对照：时间轴里的照旧标红
 	c.LastTerminationTime = t0.Format(time.RFC3339)
-	if r := lastRow(); r.Label.Code != insight.CodeKVLastTermination || r.Tone != model.ToneCrit {
+	if r := lastRow(); r.Label.Code != phrases.CodeKVLastTermination || r.Tone != model.ToneCrit {
 		t.Errorf("时间轴里：%+v", r)
 	}
 }
@@ -150,11 +150,11 @@ func TestEvidence_PodBeingDeleted(t *testing.T) {
 	grace := int64(600)
 	snap.Pods[0].Summary.DeletionTimestamp, snap.Pods[0].Summary.DeletionGracePeriodSeconds = &deadline, &grace
 	e := Evidence(laneOf("pod", "data", "inventory-db-0", model.ChainRoleRoot), snap, evidenceWindow)
-	if len(e.Sections) != 3 || e.Sections[0].Title.Code != insight.CodeEvidencePodDeletion || e.Sections[1].Title.Code != insight.CodeEvidenceK8sEvents {
+	if len(e.Sections) != 3 || e.Sections[0].Title.Code != phrases.CodeEvidencePodDeletion || e.Sections[1].Title.Code != phrases.CodeEvidenceK8sEvents {
 		t.Fatalf("节：%+v", e.Sections)
 	}
 	items := e.Sections[0].Items
-	if len(items) != 1 || items[0].Tone != model.ToneWarn || items[0].Text.Code != insight.CodeEvidencePodTerminating {
+	if len(items) != 1 || items[0].Tone != model.ToneWarn || items[0].Text.Code != phrases.CodeEvidencePodTerminating {
 		t.Fatalf("条目：%+v", items)
 	}
 	p := items[0].Text.Params

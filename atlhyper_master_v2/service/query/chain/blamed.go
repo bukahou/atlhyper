@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -91,14 +91,14 @@ func withBlamedRow(c *model.IncidentChain, rows []model.SpreadRow, b *aiops.Depe
 // whyBlamed 「为什么说是它」：现在与平时各多少；只看得到一个调用方时写清可能是它自己的查询
 func whyBlamed(l *model.ChainLane) *model.EvidenceWhy {
 	b := l.Blamed
-	code := insight.CodeWhyBlamedSlow
+	code := phrases.CodeWhyBlamedSlow
 	switch {
 	case b.Failing && b.OnlyCaller():
-		code = insight.CodeWhyBlamedFailingOnly
+		code = phrases.CodeWhyBlamedFailingOnly
 	case b.Failing:
-		code = insight.CodeWhyBlamedFailing
+		code = phrases.CodeWhyBlamedFailing
 	case b.OnlyCaller():
-		code = insight.CodeWhyBlamedSlowOnly
+		code = phrases.CodeWhyBlamedSlowOnly
 	}
 	return &model.EvidenceWhy{Tone: model.ToneCrit, Source: "rules", Phrase: model.NewPhrase(code, map[string]any{
 		"via": l.ViaName, "viaEnv": l.ViaEnvironment, "nowMs": b.NowMs, "usualMs": b.UsualMs, "nowPct": b.NowErrorPct, "usualPct": b.UsualErrorPct, "callers": b.Callers, "worse": b.Worse,

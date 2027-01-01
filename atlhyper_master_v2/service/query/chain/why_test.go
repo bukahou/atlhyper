@@ -3,8 +3,8 @@ package chain
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 )
 
 // 调查结论按实体键对：根因 > 排除 > 证实 > 不确定；对不上不给（退回规则）
@@ -21,9 +21,9 @@ func TestWhyFromInvestigation(t *testing.T) {
 		code string
 		tone model.Tone
 	}{
-		{pod, insight.CodeWhyInvestigationRoot, model.ToneCrit},
-		{node, insight.CodeWhyInvestigationRuledOut, model.ToneOK},
-		{"shop/service/db", insight.CodeWhyInvestigationOpen, model.ToneWarn},
+		{pod, phrases.CodeWhyInvestigationRoot, model.ToneCrit},
+		{node, phrases.CodeWhyInvestigationRuledOut, model.ToneOK},
+		{"shop/service/db", phrases.CodeWhyInvestigationOpen, model.ToneWarn},
 		{"shop/service/other", "", ""},
 		{"", "", ""},
 	}
@@ -42,7 +42,7 @@ func TestWhyFromInvestigation(t *testing.T) {
 
 	noRoot := f
 	noRoot.RootCause.EntityKey = ""
-	if got := WhyFromInvestigation(pod, noRoot); got == nil || got.Phrase.Code != insight.CodeWhyInvestigationConfirmed || got.Phrase.Params["basis"] != "K8s 事件" {
+	if got := WhyFromInvestigation(pod, noRoot); got == nil || got.Phrase.Code != phrases.CodeWhyInvestigationConfirmed || got.Phrase.Params["basis"] != "K8s 事件" {
 		t.Errorf("根因对不上时用证实的那条：%+v", got)
 	}
 }
@@ -52,17 +52,17 @@ func TestWhyOf_SameAsChain(t *testing.T) {
 	root := &model.ChainLane{Type: "pod", Role: model.ChainRoleRoot, Marks: []model.ChainMark{
 		{Index: 3, Kind: "oom_killed", Count: 6}, {Index: 5, Kind: "backoff", Count: 2}, {Index: 6, Kind: "unhealthy", Count: 9},
 	}}
-	if got := whyOf(root, nil); got == nil || got.Phrase.Code != insight.CodeWhyRootKilled || got.Phrase.Params["count"] != 8 {
+	if got := whyOf(root, nil); got == nil || got.Phrase.Code != phrases.CodeWhyRootKilled || got.Phrase.Params["count"] != 8 {
 		t.Errorf("被终止或退避的次数按 count 相加（不算 unhealthy）：%+v", got)
 	}
 
 	lead, lag := -120, 90
 	before := &model.ChainLane{Type: "service", Role: model.ChainRolePropagated, DelayFromRootSeconds: &lead, OnsetIndex: new(int)}
-	if got := whyOf(before, nil); got == nil || got.Phrase.Code != insight.CodeWhyBeforeRoot || got.Phrase.Params["leadSeconds"] != 120 || got.Tone != model.ToneWarn {
+	if got := whyOf(before, nil); got == nil || got.Phrase.Code != phrases.CodeWhyBeforeRoot || got.Phrase.Params["leadSeconds"] != 120 || got.Tone != model.ToneWarn {
 		t.Errorf("比源头早 120 秒：%+v", got)
 	}
 	after := &model.ChainLane{Type: "service", Role: model.ChainRolePropagated, DelayFromRootSeconds: &lag, OnsetIndex: new(int)}
-	if got := whyOf(after, nil); got == nil || got.Phrase.Code != insight.CodeWhyPropagated || got.Phrase.Params["delaySeconds"] != 90 {
+	if got := whyOf(after, nil); got == nil || got.Phrase.Code != phrases.CodeWhyPropagated || got.Phrase.Params["delaySeconds"] != 90 {
 		t.Errorf("比源头晚 90 秒：%+v", got)
 	}
 }
@@ -105,12 +105,12 @@ func TestWhy_ExternalEarlierThanRoot(t *testing.T) {
 	delay := -lead
 	ext := &model.ChainLane{Type: "external", Role: model.ChainRoleContext, OnsetIndex: &idx, DelayFromRootSeconds: &delay}
 	why := ExternalWhy(ext, ProbeWindow{})
-	if why == nil || why.Phrase.Code != insight.CodeWhyExternalFirst || why.Phrase.Params["leadSeconds"] != lead || why.Tone != model.ToneWarn {
+	if why == nil || why.Phrase.Code != phrases.CodeWhyExternalFirst || why.Phrase.Params["leadSeconds"] != lead || why.Tone != model.ToneWarn {
 		t.Fatalf("外部先发现：%+v", why)
 	}
 	later := 30
 	ext.DelayFromRootSeconds = &later
-	if why := ExternalWhy(ext, ProbeWindow{}); why != nil && why.Phrase.Code == insight.CodeWhyExternalFirst {
+	if why := ExternalWhy(ext, ProbeWindow{}); why != nil && why.Phrase.Code == phrases.CodeWhyExternalFirst {
 		t.Errorf("外部晚于源头：不说先发现 %+v", why)
 	}
 }
@@ -134,12 +134,12 @@ func TestInvestigationWhy_TwoCauses(t *testing.T) {
 		pct      int
 		held     int // 被压下的把握；没有为 0
 	}{
-		"根本原因那一环":        {f(cause(db, 0.9, true), cause(svc, 0.8, true)), svc, insight.CodeWhyInvestigationRoot, 80, 0},
-		"直接原因那一环":        {f(cause(db, 0.9, true), cause(svc, 0.4, false)), db, insight.CodeWhyInvestigationDirect, 90, 0},
-		"两样在同一环：先说根本原因":  {f(cause(db, 0.9, true), cause(db, 0.8, true)), db, insight.CodeWhyInvestigationRoot, 80, 0},
-		"同一环只查清了直接原因":    {f(cause(db, 0.9, true), cause(db, 0.3, false)), db, insight.CodeWhyInvestigationDirect, 90, 0},
+		"根本原因那一环":        {f(cause(db, 0.9, true), cause(svc, 0.8, true)), svc, phrases.CodeWhyInvestigationRoot, 80, 0},
+		"直接原因那一环":        {f(cause(db, 0.9, true), cause(svc, 0.4, false)), db, phrases.CodeWhyInvestigationDirect, 90, 0},
+		"两样在同一环：先说根本原因":  {f(cause(db, 0.9, true), cause(db, 0.8, true)), db, phrases.CodeWhyInvestigationRoot, 80, 0},
+		"同一环只查清了直接原因":    {f(cause(db, 0.9, true), cause(db, 0.3, false)), db, phrases.CodeWhyInvestigationDirect, 90, 0},
 		"没查清的根本原因那一环":    {f(cause(db, 0.9, true), cause(svc, 0.4, false)), svc, "", 0, 40},
-		"排除了的那一环按高的把握算":  {f(cause(db, 0.9, true), cause(svc, 0.4, false)), node, insight.CodeWhyInvestigationRuledOut, 90, 0},
+		"排除了的那一环按高的把握算":  {f(cause(db, 0.9, true), cause(svc, 0.4, false)), node, phrases.CodeWhyInvestigationRuledOut, 90, 0},
 		"都没查清：别的判断也不当定论": {f(cause(db, 0.5, false), cause(svc, 0.4, false)), node, "", 0, 50},
 	} {
 		why, held := InvestigationWhy(c.key, c.findings)

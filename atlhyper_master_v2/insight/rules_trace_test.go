@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -25,10 +26,10 @@ func TestTraceInsight(t *testing.T) {
 		{SpanId: "c", ParentSpanId: "b", ServiceName: "checkout", SpanName: "SELECT", DurationMs: 100, Timestamp: t0},
 	}}
 	in := traceInsight(slow)
-	if in.Headline.Code != CodeTraceSlowest || in.Headline.Params["service"] != "checkout" || in.Headline.Params["pct"] != 80.0 || in.Tone != model.ToneOK {
+	if in.Headline.Code != phrases.CodeTraceSlowest || in.Headline.Params["service"] != "checkout" || in.Headline.Params["pct"] != 80.0 || in.Tone != model.ToneOK {
 		t.Errorf("自身耗时最长的是 checkout 的 charge（900 − 100 = 800，占 80%%）：%+v", in.Headline)
 	}
-	if len(in.Actions) != 1 || in.Actions[0].Target.Ref != "shop/checkout" || in.Detail[0].Code != CodeTraceShape {
+	if len(in.Actions) != 1 || in.Actions[0].Target.Ref != "shop/checkout" || in.Detail[0].Code != phrases.CodeTraceShape {
 		t.Errorf("去看服务、补一句整条链路：%+v %+v", in.Actions, in.Detail)
 	}
 	failed := *slow
@@ -36,7 +37,7 @@ func TestTraceInsight(t *testing.T) {
 	failed.Spans[2].StatusCode = apm.StatusCodeError
 	failed.Spans[2].Error = &apm.SpanError{Message: "connection refused"}
 	in = traceInsight(&failed)
-	if in.Headline.Code != CodeTraceFailed || in.Detail[0].Params["message"] != "connection refused" || in.Tone != model.ToneCrit || len(in.Actions) != 0 {
+	if in.Headline.Code != phrases.CodeTraceFailed || in.Detail[0].Params["message"] != "connection refused" || in.Tone != model.ToneCrit || len(in.Actions) != 0 {
 		t.Errorf("出错的那一段没有命名空间：不给去看服务的按钮 %+v %+v", in.Headline, in.Actions)
 	}
 	if _, err := buildTrace(context.Background(), fakeTrace{d: &apm.TraceDetail{}}, Request{ClusterID: "c1", Key: "t1"}); !errors.Is(err, ErrNotFound) {
@@ -55,7 +56,7 @@ func TestTraceInsight_UsesOperationName(t *testing.T) {
 		t.Errorf("最慢的一段：%+v", in.Headline)
 	}
 	d.Spans[1].StatusCode = apm.StatusCodeError
-	if in := traceInsight(d); in.Headline.Code != CodeTraceFailed || in.Headline.Params["operation"] != "POST /library.v1.LibraryService/CheckFollows" {
+	if in := traceInsight(d); in.Headline.Code != phrases.CodeTraceFailed || in.Headline.Params["operation"] != "POST /library.v1.LibraryService/CheckFollows" {
 		t.Errorf("出错的一段：%+v", in.Headline)
 	}
 	// 旧版 Agent 没给操作名时退回段名

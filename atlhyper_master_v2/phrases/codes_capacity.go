@@ -1,4 +1,4 @@
-package insight
+package phrases
 
 // 容量页（scope capacity）
 const (

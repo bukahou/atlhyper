@@ -1,4 +1,4 @@
-// SLO 页与入口的结论（代码见主控 insight 的 codes.go、codes_slo.go）
+// SLO 页与入口的结论（代码见主控 phrases 的 codes.go、codes_slo.go）
 export const sloCodesZh = {
   "slo.none": "还没有对外网址的 SLO 数据。",
   "slo.ok": "{total} 个网址都达标（按 {span}算）。",

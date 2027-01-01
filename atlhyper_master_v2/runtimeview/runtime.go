@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -153,14 +153,14 @@ func AttachBands(rt *model.ServiceRuntime, ranges []model.ServiceMetricRange) {
 
 // runtimeInsight 顶上那句：占满的连接池 > 快满的 > 一切正常（带协程数与连接池概况）
 func runtimeInsight(rt *model.ServiceRuntime) *model.Insight {
-	out := &model.Insight{Scope: insight.ScopeRuntime, Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
+	out := &model.Insight{Scope: phrases.ScopeRuntime, Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
 	for _, p := range rt.Pools {
 		if p.State == model.RuntimePoolSaturated {
 			out.Tone = model.ToneCrit
-			out.Headline = model.NewPhrase(insight.CodeRuntimePoolSaturated, map[string]any{"pool": p.Name, "pending": math.Round(deref(p.Pending))})
+			out.Headline = model.NewPhrase(phrases.CodeRuntimePoolSaturated, map[string]any{"pool": p.Name, "pending": math.Round(deref(p.Pending))})
 			for _, a := range rt.Anomalies {
 				if a.Code == model.RuntimeAnomalyPoolSaturated && a.Pool == p.Name && a.Since != "" {
-					out.Detail = append(out.Detail, model.NewPhrase(insight.CodeRuntimeSaturatedSince, map[string]any{"at": a.Since}))
+					out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeRuntimeSaturatedSince, map[string]any{"at": a.Since}))
 				}
 			}
 			return out
@@ -169,18 +169,18 @@ func runtimeInsight(rt *model.ServiceRuntime) *model.Insight {
 	for _, p := range rt.Pools {
 		if p.State == model.RuntimePoolBusy {
 			out.Tone = model.ToneWarn
-			out.Headline = model.NewPhrase(insight.CodeRuntimePoolBusy, map[string]any{"pool": p.Name, "used": math.Round(deref(p.Used)), "max": math.Round(deref(p.Max))})
+			out.Headline = model.NewPhrase(phrases.CodeRuntimePoolBusy, map[string]any{"pool": p.Name, "used": math.Round(deref(p.Used)), "max": math.Round(deref(p.Max))})
 			return out
 		}
 	}
-	out.Headline = model.NewPhrase(insight.CodeRuntimeOK, nil)
+	out.Headline = model.NewPhrase(phrases.CodeRuntimeOK, nil)
 	if n := len(rt.Goroutines); n > 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(insight.CodeRuntimeGoroutines, map[string]any{"count": math.Round(rt.Goroutines[n-1].Value)}))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeRuntimeGoroutines, map[string]any{"count": math.Round(rt.Goroutines[n-1].Value)}))
 	}
 	if len(rt.Pools) == 0 {
-		out.Detail = append(out.Detail, model.NewPhrase(insight.CodeRuntimePoolsNone, nil))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeRuntimePoolsNone, nil))
 	} else {
-		out.Detail = append(out.Detail, model.NewPhrase(insight.CodeRuntimePoolsOK, nil))
+		out.Detail = append(out.Detail, model.NewPhrase(phrases.CodeRuntimePoolsOK, nil))
 	}
 	return out
 }

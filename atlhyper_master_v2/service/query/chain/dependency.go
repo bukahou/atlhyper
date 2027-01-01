@@ -6,8 +6,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/callgraph"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -116,23 +116,23 @@ func dependencyNow(snap *cluster.ClusterSnapshot, lane *model.ChainLane) *model.
 		if e.Source != lane.Via || e.Target != target {
 			continue
 		}
-		sec := kv(insight.CodeEvidenceDependencyNow)
-		sec.Title = model.NewPhrase(insight.CodeEvidenceDependencyNow, map[string]any{"via": lane.ViaName, "viaEnv": lane.ViaEnvironment})
+		sec := kv(phrases.CodeEvidenceDependencyNow)
+		sec.Title = model.NewPhrase(phrases.CodeEvidenceDependencyNow, map[string]any{"via": lane.ViaName, "viaEnv": lane.ViaEnvironment})
 		rps, p95, errPct := e.RPS, e.P95Ms, e.ErrorRate*100
 		sec.Rows = append(sec.Rows,
-			model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVRPS, nil), Value: &rps, Unit: "rps", Tone: model.ToneOK},
-			model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVErrorRate, nil), Value: &errPct, Unit: "percent", Tone: e.Tone()},
-			model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVP95, nil), Value: &p95, Unit: "ms", Tone: model.ToneOK},
+			model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVRPS, nil), Value: &rps, Unit: "rps", Tone: model.ToneOK},
+			model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVErrorRate, nil), Value: &errPct, Unit: "percent", Tone: e.Tone()},
+			model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVP95, nil), Value: &p95, Unit: "ms", Tone: model.ToneOK},
 		)
 		switch {
 		case e.Callee != nil && e.Callee.Calls > 0:
 			cErr, cP95 := e.Callee.ErrorRate*100, e.Callee.P95Ms
 			sec.Rows = append(sec.Rows,
-				model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVCalleeErrorRate, nil), Value: &cErr, Unit: "percent", Tone: model.ToneOK},
-				model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVCalleeP95, nil), Value: &cP95, Unit: "ms", Tone: model.ToneOK},
+				model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVCalleeErrorRate, nil), Value: &cErr, Unit: "percent", Tone: model.ToneOK},
+				model.EvidenceRow{Label: model.NewPhrase(phrases.CodeKVCalleeP95, nil), Value: &cP95, Unit: "ms", Tone: model.ToneOK},
 			)
 		case e.Callee != nil:
-			sec.Rows = append(sec.Rows, model.EvidenceRow{Label: model.NewPhrase(insight.CodeEvidenceCalleeNoRecord, nil), Tone: model.ToneOK})
+			sec.Rows = append(sec.Rows, model.EvidenceRow{Label: model.NewPhrase(phrases.CodeEvidenceCalleeNoRecord, nil), Tone: model.ToneOK})
 		}
 		if code := callNoteCode(e); code != "" {
 			tone := model.ToneWarn
@@ -150,11 +150,11 @@ func dependencyNow(snap *cluster.ClusterSnapshot, lane *model.ChainLane) *model.
 func callNoteCode(e callgraph.Edge) string {
 	switch {
 	case e.Mismatch == model.CallMismatchNotReached:
-		return insight.CodeEvidenceCallNotReached
+		return phrases.CodeEvidenceCallNotReached
 	case e.Mismatch == model.CallMismatchResponseLost:
-		return insight.CodeEvidenceCallResponseLost
+		return phrases.CodeEvidenceCallResponseLost
 	case e.Basis == model.CallBasisCallee:
-		return insight.CodeEvidenceCallBasisCallee
+		return phrases.CodeEvidenceCallBasisCallee
 	}
 	return ""
 }

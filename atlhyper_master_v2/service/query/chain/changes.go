@@ -9,8 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -89,19 +89,19 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 	}
 	gap := !recordingSince.IsZero() && recordingSince.After(startedAt.Add(-deployLookback)) && !recordingSince.After(to.Add(time.Minute))
 	if len(listed) == 0 && !gap {
-		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesNoneInWindow, nil))
+		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(phrases.CodeChangesNoneInWindow, nil))
 	}
 	switch lastDeploy := pickDeployBeforeOnset(candidates); {
 	case lastDeploy != nil:
 		c.Brief.Suspect = suspectOf(lastDeploy, onset)
-		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesDeployBeforeOnset, map[string]any{
+		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(phrases.CodeChangesDeployBeforeOnset, map[string]any{
 			"namespace": lastDeploy.item.Entity.Namespace, "name": lastDeploy.item.Entity.Name, "at": lastDeploy.item.At,
 			"minutes": int(onset.Sub(lastDeploy.at).Minutes()),
 		}))
 	case gap:
-		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesRecordingGap, map[string]any{"at": recordingSince.UTC().Format(time.RFC3339)}))
+		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(phrases.CodeChangesRecordingGap, map[string]any{"at": recordingSince.UTC().Format(time.RFC3339)}))
 	case !deployIn24h:
-		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesNoDeploy24h, nil))
+		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(phrases.CodeChangesNoDeploy24h, nil))
 	}
 }
 
@@ -224,7 +224,7 @@ func WithUnrecordedOwners(c *model.IncidentChain, snap *cluster.ClusterSnapshot)
 			continue
 		}
 		seen[key] = true
-		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesOwnerUnrecorded, map[string]any{
+		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(phrases.CodeChangesOwnerUnrecorded, map[string]any{
 			"pod": e.Name, "kind": scope.Unrecorded.Kind, "namespace": e.Namespace, "name": scope.Unrecorded.Name,
 		}))
 	}
@@ -240,17 +240,17 @@ func WithRecordingStart(c *model.IncidentChain, watched, recordingSince time.Tim
 	}
 	named := false
 	kept := slices.DeleteFunc(c.ChangeSummary, func(p model.Phrase) bool {
-		named = named || p.Code == insight.CodeChangesDeployBeforeOnset
+		named = named || p.Code == phrases.CodeChangesDeployBeforeOnset
 		switch p.Code {
-		case insight.CodeChangesNoneInWindow, insight.CodeChangesNoDeploy24h:
+		case phrases.CodeChangesNoneInWindow, phrases.CodeChangesNoDeploy24h:
 			return true
-		case insight.CodeChangesRecordingGap: // 第一次启动不是重启
+		case phrases.CodeChangesRecordingGap: // 第一次启动不是重启
 			return recordingSince.Sub(watched) < firstStartSlack
 		}
 		return false
 	})
 	if !named {
-		started := model.NewPhrase(insight.CodeChangesRecordingStarted, map[string]any{"at": watched.UTC().Format(time.RFC3339)})
+		started := model.NewPhrase(phrases.CodeChangesRecordingStarted, map[string]any{"at": watched.UTC().Format(time.RFC3339)})
 		kept = append([]model.Phrase{started}, kept...)
 	}
 	c.ChangeSummary = kept

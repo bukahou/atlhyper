@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -18,7 +18,7 @@ func pickedDeploy(t *testing.T, items []model.ChangeItem, related, own map[strin
 	onset := t0
 	WithChanges(c, items, &onset, t0, "shop", time.Time{}, related, own)
 	for _, p := range c.ChangeSummary {
-		if p.Code == insight.CodeChangesDeployBeforeOnset {
+		if p.Code == phrases.CodeChangesDeployBeforeOnset {
 			return p.Params["name"].(string)
 		}
 	}

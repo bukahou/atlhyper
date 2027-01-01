@@ -104,7 +104,7 @@ func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts
 	return out
 }
 
-func phrases(codes ...string) []model.Phrase {
+func plainPhrases(codes ...string) []model.Phrase {
 	out := make([]model.Phrase, len(codes))
 	for i, c := range codes {
 		out[i] = model.NewPhrase(c, nil)

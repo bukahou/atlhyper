@@ -1,4 +1,4 @@
-package insight
+package phrases
 
 // 事件开始前后几分钟里有节点的网口断过：只说同一时刻，不说是它引起的
 const (

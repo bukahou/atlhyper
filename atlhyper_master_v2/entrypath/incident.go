@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/phrases"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
@@ -101,22 +101,22 @@ func (p *Path) RelatedReasons() map[string]model.Phrase {
 		return out
 	}
 	for _, r := range p.Routes {
-		out[aiops.EntityKey(r.Namespace, strings.ToLower(r.Kind), r.Name)] = model.NewPhrase(insight.CodeChangesRelatedEntryRoute,
+		out[aiops.EntityKey(r.Namespace, strings.ToLower(r.Kind), r.Name)] = model.NewPhrase(phrases.CodeChangesRelatedEntryRoute,
 			map[string]any{"kind": r.Kind, "namespace": r.Namespace, "name": r.Name})
 	}
 	for _, g := range p.Gateways {
 		gw := map[string]any{"namespace": g.Namespace, "name": g.Name}
-		out[aiops.EntityKey(g.Namespace, "gateway", g.Name)] = model.NewPhrase(insight.CodeChangesRelatedEntryGateway, gw)
+		out[aiops.EntityKey(g.Namespace, "gateway", g.Name)] = model.NewPhrase(phrases.CodeChangesRelatedEntryGateway, gw)
 		if w := g.Workload; w != nil {
-			out[aiops.EntityKey(w.Namespace, strings.ToLower(w.Kind), w.Name)] = model.NewPhrase(insight.CodeChangesRelatedEntryGatewayWorkload, gw)
+			out[aiops.EntityKey(w.Namespace, strings.ToLower(w.Kind), w.Name)] = model.NewPhrase(phrases.CodeChangesRelatedEntryGatewayWorkload, gw)
 		}
 	}
 	for _, d := range p.Declared {
 		key := aiops.EntityKey(d.Namespace, strings.ToLower(d.Kind), d.Name)
 		if d.Note != "" {
-			out[key] = model.NewPhrase(insight.CodeChangesRelatedEntryDeclaredNote, map[string]any{"note": d.Note})
+			out[key] = model.NewPhrase(phrases.CodeChangesRelatedEntryDeclaredNote, map[string]any{"note": d.Note})
 		} else {
-			out[key] = model.NewPhrase(insight.CodeChangesRelatedEntryDeclared, nil)
+			out[key] = model.NewPhrase(phrases.CodeChangesRelatedEntryDeclared, nil)
 		}
 	}
 	return out
