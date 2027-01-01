@@ -5,6 +5,7 @@
  * 结束晚于开始、结束晚于现在、时长不超过 30 天、备注必填且不超过 256 字。
  */
 import type { NotifySilenceBody } from "@/types/notify";
+import { parseLocalInputValue, toLocalInputValue } from "@/lib/format/local-input";
 
 const SILENCE_MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 export const SILENCE_COMMENT_MAX_CHARS = 256;
@@ -19,23 +20,6 @@ export interface NotifySilenceDraft {
   startsAtLocal: string;
   endsAtLocal: string;
   comment: string;
-}
-
-function twoDigits(part: number): string {
-  return String(part).padStart(2, "0");
-}
-
-/** 把一个时刻写成 datetime-local 输入框认的形式（本地时间，精确到分钟） */
-export function toLocalInputValue(moment: Date): string {
-  const day = `${moment.getFullYear()}-${twoDigits(moment.getMonth() + 1)}-${twoDigits(moment.getDate())}`;
-  return `${day}T${twoDigits(moment.getHours())}:${twoDigits(moment.getMinutes())}`;
-}
-
-/** 读 datetime-local 输入框的值（按本地时间）；空或读不出来返回 null */
-export function parseLocalInputValue(localValue: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(localValue)) return null;
-  const parsed = new Date(localValue);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 /** 新建静默的空表单：从现在开始、两小时后结束，范围不限 */

@@ -10,6 +10,7 @@ import type { PodSeriesMetric, PodSeriesView } from "@/api/pod-series";
 import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
+import { clockText } from "@/lib/format/time";
 import { Tile } from "@/ui/infra/Tile";
 import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -18,10 +19,7 @@ import { PLOT_HEIGHT, PlotValue } from "./PlotTile";
 import { podSeriesHeadline, podSeriesLine, type PodSeriesScope } from "./podseries";
 import { throttlingLines } from "./throttling";
 
-const clock = (iso: string) => {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
+const clock = (iso: string) => clockText(Date.parse(iso), false);
 
 /** 核数：不到 1 核写毫核（K8s 的写法），否则保留两位 */
 const coresText = (v: number, cores: string) => (v < 1 ? `${Math.round(v * 1000)}m` : fill(cores, { n: Math.round(v * 100) / 100 }));

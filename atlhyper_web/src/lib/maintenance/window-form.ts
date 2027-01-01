@@ -3,7 +3,7 @@
  * 上限（最长几分钟、名字几个字）由后端随列表给，这里不写死；最终以后端的校验为准。
  */
 import type { MaintenanceLimits, MaintenanceWindow, MaintenanceWindowRequest } from "@/api/maintenance";
-import { parseLocalInputValue, toLocalInputValue } from "@/lib/notify-silence-input";
+import { parseLocalInputValue, toLocalInputValue } from "@/lib/format/local-input";
 import { fill } from "@/lib/format/template";
 import { deviceTimeZone } from "@/lib/format/time";
 import { durationLabel, type DurationUnits } from "@/lib/incident/format";
