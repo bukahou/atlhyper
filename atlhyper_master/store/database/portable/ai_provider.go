@@ -1,4 +1,4 @@
-package sqlite
+package portable
 
 import (
 	"database/sql"
@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type aiProviderDialect struct{}
@@ -19,19 +18,19 @@ func (d *aiProviderDialect) Insert(p *database.AIProvider) (string, []any) {
 	args := []any{
 		p.Name, p.KeyID, p.Model, p.Description,
 		encodeRoles(p.Roles), p.ContextWindowOverride,
-		portable.UTCStamp(p.CreatedAt), p.CreatedBy,
-		portable.UTCStamp(p.UpdatedAt), p.UpdatedBy,
+		UTCStamp(p.CreatedAt), p.CreatedBy,
+		UTCStamp(p.UpdatedAt), p.UpdatedBy,
 	}
 	return query, args
 }
 
 func (d *aiProviderDialect) Update(p *database.AIProvider) (string, []any) {
 	query := `UPDATE ai_providers SET name = ?, key_id = ?, model = ?, description = ?, roles = ?, context_window_override = ?, updated_at = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL`
-	return query, []any{p.Name, p.KeyID, p.Model, p.Description, encodeRoles(p.Roles), p.ContextWindowOverride, portable.UTCStamp(p.UpdatedAt), p.UpdatedBy, p.ID}
+	return query, []any{p.Name, p.KeyID, p.Model, p.Description, encodeRoles(p.Roles), p.ContextWindowOverride, UTCStamp(p.UpdatedAt), p.UpdatedBy, p.ID}
 }
 
 func (d *aiProviderDialect) Delete(id int64) (string, []any) {
-	return "UPDATE ai_providers SET deleted_at = ?, key_id = NULL WHERE id = ?", []any{portable.UTCStamp(time.Now()), id}
+	return "UPDATE ai_providers SET deleted_at = ?, key_id = NULL WHERE id = ?", []any{UTCStamp(time.Now()), id}
 }
 
 func (d *aiProviderDialect) SelectByID(id int64) (string, []any) {
@@ -48,7 +47,7 @@ func (d *aiProviderDialect) MoveKey(from, to int64) (string, []any) {
 
 func (d *aiProviderDialect) UpdateRoles(id int64, rolesJSON string) (string, []any) {
 	return `UPDATE ai_providers SET roles = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
-		[]any{rolesJSON, portable.UTCStamp(time.Now()), id}
+		[]any{rolesJSON, UTCStamp(time.Now()), id}
 }
 
 // selectAIProviderColumns 厂商、地址与密钥取自它用的那把密钥（ai_keys）；那把不在了时为空
@@ -60,11 +59,11 @@ const selectAIProviderColumns = `SELECT p.id, p.name, COALESCE(p.key_id, 0), COA
 
 func (d *aiProviderDialect) IncrementUsage(id int64, requests, tokens int64, cost float64) (string, []any) {
 	return `UPDATE ai_providers SET total_requests = total_requests + ?, total_tokens = total_tokens + ?, total_cost = total_cost + ?, last_used_at = ? WHERE id = ?`,
-		[]any{requests, tokens, cost, portable.UTCStamp(time.Now()), id}
+		[]any{requests, tokens, cost, UTCStamp(time.Now()), id}
 }
 
 func (d *aiProviderDialect) UpdateStatus(id int64, status, errorMsg string) (string, []any) {
-	now := portable.UTCStamp(time.Now())
+	now := UTCStamp(time.Now())
 	if errorMsg != "" {
 		return `UPDATE ai_providers SET status = ?, last_error = ?, last_error_at = ?, status_checked_at = ? WHERE id = ?`,
 			[]any{status, errorMsg, now, now, id}

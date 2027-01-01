@@ -21,7 +21,6 @@ type Dialect struct {
 	cluster        *clusterDialect
 	settings       *settingsDialect
 	aiMessage      *aiMessageDialect
-	aiProvider     *aiProviderDialect
 	slo            *sloDialect
 	aiRoleBudget   *aiRoleBudgetDialect
 	aiReport       *aiReportDialect
@@ -48,7 +47,6 @@ func NewDialect() *Dialect {
 		cluster:        &clusterDialect{},
 		settings:       &settingsDialect{},
 		aiMessage:      &aiMessageDialect{},
-		aiProvider:     &aiProviderDialect{},
 		slo:            &sloDialect{},
 		aiRoleBudget:   &aiRoleBudgetDialect{},
 		aiReport:       &aiReportDialect{},
@@ -73,7 +71,6 @@ func (d *Dialect) Event() database.EventDialect                   { return d.eve
 func (d *Dialect) Cluster() database.ClusterDialect               { return d.cluster }
 func (d *Dialect) Settings() database.SettingsDialect             { return d.settings }
 func (d *Dialect) AIMessage() database.AIMessageDialect           { return d.aiMessage }
-func (d *Dialect) AIProvider() database.AIProviderDialect         { return d.aiProvider }
 func (d *Dialect) SLO() database.SLODialect                       { return d.slo }
 func (d *Dialect) AIRoleBudget() database.AIRoleBudgetDialect     { return d.aiRoleBudget }
 func (d *Dialect) AIReport() database.AIReportDialect             { return d.aiReport }

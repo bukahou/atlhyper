@@ -1,12 +1,11 @@
-// SQLite NotifyRuleDialect 实现
-package sqlite
+// NotifyRuleDialect 里写法通用的语句
+package portable
 
 import (
 	"database/sql"
 	"time"
 
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master/store/database/portable"
 )
 
 type notifyRuleDialect struct{}
@@ -15,7 +14,7 @@ const notifyRuleColumns = `id, name, position, enabled, cluster_ids, sources, mi
 	group_wait_seconds, group_interval_seconds, repeat_interval_seconds, created_at, updated_at`
 
 func (d *notifyRuleDialect) Insert(rule *database.NotifyRule, position int, now time.Time) (string, []any) {
-	stamp := portable.UTCStamp(now)
+	stamp := UTCStamp(now)
 	query := `INSERT INTO notify_rules (name, position, enabled, cluster_ids, sources, min_severity, receiver_ids,
 		group_wait_seconds, group_interval_seconds, repeat_interval_seconds, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -25,7 +24,7 @@ func (d *notifyRuleDialect) Insert(rule *database.NotifyRule, position int, now 
 func (d *notifyRuleDialect) Update(rule *database.NotifyRule, now time.Time) (string, []any) {
 	query := `UPDATE notify_rules SET name = ?, enabled = ?, cluster_ids = ?, sources = ?, min_severity = ?, receiver_ids = ?,
 		group_wait_seconds = ?, group_interval_seconds = ?, repeat_interval_seconds = ?, updated_at = ? WHERE id = ?`
-	return query, append([]any{rule.Name}, append(notifyRuleValues(rule), portable.UTCStamp(now), rule.ID)...)
+	return query, append([]any{rule.Name}, append(notifyRuleValues(rule), UTCStamp(now), rule.ID)...)
 }
 
 // notifyRuleValues 插入与更新共用的那一段列值：enabled … repeat_interval_seconds
@@ -41,7 +40,7 @@ func notifyRuleValues(rule *database.NotifyRule) []any {
 		receiverIDs = []int64{}
 	}
 	return []any{
-		portable.BoolToInt(rule.Enabled), encodeJSON(clusterIDs), encodeJSON(sources), rule.MinSeverity, encodeJSON(receiverIDs),
+		BoolToInt(rule.Enabled), EncodeJSON(clusterIDs), EncodeJSON(sources), rule.MinSeverity, EncodeJSON(receiverIDs),
 		nullableInt(rule.GroupWaitSeconds), nullableInt(rule.GroupIntervalSeconds), nullableInt(rule.RepeatIntervalSeconds),
 	}
 }
@@ -89,8 +88,8 @@ func (d *notifyRuleDialect) ScanRow(rows *sql.Rows) (*database.NotifyRule, error
 	rule.GroupWaitSeconds = parseNullableInt(groupWait)
 	rule.GroupIntervalSeconds = parseNullableInt(groupInterval)
 	rule.RepeatIntervalSeconds = parseNullableInt(repeatInterval)
-	rule.CreatedAt = portable.ParseStamp(createdAt)
-	rule.UpdatedAt = portable.ParseStamp(updatedAt)
+	rule.CreatedAt = ParseStamp(createdAt)
+	rule.UpdatedAt = ParseStamp(updatedAt)
 	return rule, nil
 }
 

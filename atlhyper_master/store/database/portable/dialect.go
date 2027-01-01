@@ -14,6 +14,7 @@ func (Dialect) UserIdentity() database.UserIdentityDialect       { return &userI
 func (Dialect) Command() database.CommandDialect                 { return &commandDialect{} }
 func (Dialect) AIConversation() database.AIConversationDialect   { return &aiConversationDialect{} }
 func (Dialect) AIKey() database.AIKeyDialect                     { return &aiKeyDialect{} }
+func (Dialect) AIProvider() database.AIProviderDialect           { return &aiProviderDialect{} }
 func (Dialect) AIProviderModel() database.AIProviderModelDialect { return &aiProviderModelDialect{} }
 func (Dialect) ChangeEvent() database.ChangeEventDialect         { return &changeEventDialect{} }
 func (Dialect) AlertCondition() database.AlertConditionDialect   { return &alertConditionDialect{} }
