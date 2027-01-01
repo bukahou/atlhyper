@@ -70,3 +70,7 @@ bf7fdb17761c5fa8c431846743361a3cf459831a # gateway/handler 分出 changes，变�
 2ed36f6ec32ac1152b1ece0cc6e7bd182e1aed1b # 登记路由按领域拆开：routes.go 只留入口与别名，各领域的在 routes_<领域>.go
 25cf1857efdf1a657883974fafaafff2e7714d5c # 事件调查：交复盘稿的工具、取内部叫法的、核对代码位置要的东西挪到各自的文件（同一个包里）
 2b0390e2a6faf1dffced77f7f0814f1960f7d8e5 # 事件调查分子包：分出 report（收模型交的结论、逐处检查）
+9ab943a8a8fff655c5aad1f9b760affd9a71ebf3 # 事件调查：一起出问题的一组写给模型的文字挪到单独一个文件（同一个包里）
+8916e0f755e4331ef9fc7debe8de7972a7b25100 # 事件调查：「跳过不查」的判断挪进 background_skip.go（同一个包里）
+167c4def844f567d04947269aa60bf80f8e1ebd9 # 事件调查的测试：两边都用的替身收进单独几个文件（同一个包里）
+19927b57c2dc82d9acda5561dde263289d6ed532 # 事件调查分子包：分出 casefile（给模型写材料）
