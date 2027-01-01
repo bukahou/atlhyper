@@ -17,12 +17,6 @@ import (
 	"AtlHyper/model/cluster"
 )
 
-// 节点这一段是怎么出事的（证据的原因码）
-const (
-	ReasonNotReady = "not_ready" // 不就绪（Ready 条件不是 True），没看到重启
-	ReasonRebooted = "rebooted"  // 重启过（开机编号 / 内核变了）
-)
-
 // settle 回来后再算多久；lateReboot 重启回来多久之内才比出来的还开一段（主控与节点一起重启、晚起来的情形），更早的只记变更
 const (
 	settle     = time.Duration(model.NodeDownSettleSeconds) * time.Second
@@ -45,12 +39,12 @@ type Episode struct {
 	noticed time.Time
 }
 
-// Reason 原因码：看到重启的算重启，否则是不就绪
+// Reason 证据的原因码（aiops.NodeDown*）：看到重启的算重启，否则是不就绪
 func (e Episode) Reason() string {
 	if e.Reboot != nil {
-		return ReasonRebooted
+		return aiops.NodeDownRebooted
 	}
-	return ReasonNotReady
+	return aiops.NodeDownNotReady
 }
 
 // active 这一刻还算不算：没回来，或回来（知道它回来）不到 settle

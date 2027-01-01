@@ -159,6 +159,12 @@ func (t IncidentTransition) AnomalyEndedAt() time.Time {
 	return t.At
 }
 
+// 节点出事（SignalNodeDown）的原因码
+const (
+	NodeDownNotReady = "not_ready" // 不就绪（Ready 条件不是 True），没看到重启
+	NodeDownRebooted = "rebooted"  // 重启过（开机编号 / 内核变了）
+)
+
 // NodeReboot 一台节点的一次重启（变更记录器按开机编号 / 内核版本比出来的，见 changes 模块）
 type NodeReboot struct {
 	ClusterID string

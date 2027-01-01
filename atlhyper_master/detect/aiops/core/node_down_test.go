@@ -30,10 +30,10 @@ func TestOverlayNodeDowns(t *testing.T) {
 	if n1.RFinal != model.NodeDownRisk || n1.Lead.EntityKey != "_cluster/node/n1" || n1.Lead.FirstAnomaly != since.Unix() || len(n1.Members) != 1 {
 		t.Fatalf("节点主体：%+v lead=%+v", n1, n1.Lead)
 	}
-	if s := n1.Lead.Signals; len(s) != 2 || s[0].Metric != aiops.MetricNodeDown || s[0].Reason != nodedown.ReasonRebooted || s[0].Detail != "节点重启过（内核 k1 → k2）" || s[1].Metric != "memory_pressure" {
+	if s := n1.Lead.Signals; len(s) != 2 || s[0].Metric != aiops.MetricNodeDown || s[0].Reason != aiops.NodeDownRebooted || s[0].Detail != "节点重启过（内核 k1 → k2）" || s[1].Metric != "memory_pressure" {
 		t.Errorf("信号：%+v", s)
 	}
-	if p := incident.ProblemOf(n1); p == nil || p.Signal != aiops.SignalNodeDown || p.Reason != nodedown.ReasonRebooted {
+	if p := incident.ProblemOf(n1); p == nil || p.Signal != aiops.SignalNodeDown || p.Reason != aiops.NodeDownRebooted {
 		t.Errorf("通知与主证据的问题：%+v", p)
 	}
 	if risks["shop/deployment/a"].RFinal != 0.1 {

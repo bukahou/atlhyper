@@ -24,7 +24,7 @@ func TestTracker_NotReadyThenBack(t *testing.T) {
 	tr := NewTracker()
 	down := t0.Add(90 * time.Second)
 	got := tr.Observe("c1", snapOf(node("n1", "Unknown", down), node("n2", "True", t0.Add(-48*time.Hour))), nil, down.Add(3*time.Second))
-	if len(got) != 1 || got[0].Node != "n1" || !got[0].Since.Equal(down) || !got[0].BackAt.IsZero() || got[0].Reason() != ReasonNotReady {
+	if len(got) != 1 || got[0].Node != "n1" || !got[0].Since.Equal(down) || !got[0].BackAt.IsZero() || got[0].Reason() != aiops.NodeDownNotReady {
 		t.Fatalf("n1 不就绪、n2 正常：%+v", got)
 	}
 	back := t0.Add(176 * time.Second)
@@ -53,7 +53,7 @@ func TestTracker_Reboot(t *testing.T) {
 	back := t0.Add(176 * time.Second)
 	rb := aiops.NodeReboot{ClusterID: "c1", Node: "n1", At: back, KernelFrom: "7.0.0-43", KernelTo: "7.0.0-44"}
 	got := tr.Observe("c1", snapOf(node("n1", "True", back)), []aiops.NodeReboot{rb}, back.Add(30*time.Second))
-	if len(got) != 1 || got[0].Reason() != ReasonRebooted || !got[0].Since.Equal(back) || !got[0].BackAt.Equal(back) || got[0].Reboot == nil || got[0].Reboot.KernelTo != "7.0.0-44" {
+	if len(got) != 1 || got[0].Reason() != aiops.NodeDownRebooted || !got[0].Since.Equal(back) || !got[0].BackAt.Equal(back) || got[0].Reboot == nil || got[0].Reboot.KernelTo != "7.0.0-44" {
 		t.Fatalf("只有重启：%+v", got)
 	}
 	if got := tr.Observe("c1", snapOf(node("n1", "True", back)), []aiops.NodeReboot{rb}, back.Add(30*time.Second+3*time.Minute+time.Second)); len(got) != 0 {
@@ -79,7 +79,7 @@ func TestTracker_Reboot(t *testing.T) {
 	down := t0.Add(90 * time.Second)
 	tr2.Observe("c1", snapOf(node("n1", "Unknown", down)), nil, down.Add(time.Second))
 	got = tr2.Observe("c1", snapOf(node("n1", "True", back)), []aiops.NodeReboot{rb}, back.Add(10*time.Second))
-	if len(got) != 1 || got[0].Reason() != ReasonRebooted || !got[0].Since.Equal(down) || !got[0].BackAt.Equal(back) {
+	if len(got) != 1 || got[0].Reason() != aiops.NodeDownRebooted || !got[0].Since.Equal(down) || !got[0].BackAt.Equal(back) {
 		t.Errorf("不就绪那一段接上重启：%+v", got)
 	}
 	if got := tr2.Observe("c2", snapOf(node("n1", "True", back)), nil, back.Add(10*time.Second)); len(got) != 0 {

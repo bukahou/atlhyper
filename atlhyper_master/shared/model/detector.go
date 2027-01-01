@@ -28,7 +28,7 @@ const (
 	// 之后一段时间里每一次都打得开才算恢复
 	DetectorProbeUnreachable DetectorKey = "probe_unreachable"
 	// DetectorCertExpiring 证书快到期：剩余天数不足且回看期内没有续期迹象（告警条件模块的自带条件，开事件）
-	DetectorCertExpiring DetectorKey = "cert_expiring"
+	DetectorCertExpiring DetectorKey = aiops.DetectorCertExpiring
 	// DetectorMachineSilent 机器没有声音了：一台不在 K8s 里的机器一段时间没有数据（告警条件模块的自带条件，开事件）；几台同时停的算一起
 	DetectorMachineSilent DetectorKey = aiops.DetectorMachineSilent
 	// DetectorScriptFailed、DetectorScriptLate 外面的机器上的脚本：最近一次跑失败了、过了该跑的时刻还没有跑（同上，开事件）
