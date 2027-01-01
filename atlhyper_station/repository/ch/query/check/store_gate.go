@@ -1,6 +1,6 @@
 // store_gate.go 存监控数据的库从启动起能不能查了。
 
-package query
+package check
 
 import (
 	"context"

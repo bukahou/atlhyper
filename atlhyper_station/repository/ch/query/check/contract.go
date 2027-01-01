@@ -13,7 +13,7 @@
 // 本自检把静默失败变成一条 ERROR 日志。除启动时检查一次外还周期性重跑：
 // 被观测应用是之后才开始上报的（如 shop 后来才接入日志），启动时表为空查不到，
 // 周期检查保证数据到达后 interval 内能发现漂移。
-package query
+package check
 
 import (
 	"context"

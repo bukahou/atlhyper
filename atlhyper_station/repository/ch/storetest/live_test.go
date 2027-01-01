@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/atlhyper_station/repository/ch/query"
+	checkquery "AtlHyper/atlhyper_station/repository/ch/query/check"
 	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 )
 
@@ -50,7 +50,7 @@ func TestQueriesOnRealStore(t *testing.T) {
 	now := time.Now()
 	t.Run("入口", func(t *testing.T) {
 		checkIngress(t, slo, now)
-		checkIngressScrapes(t, query.NewStoredDataRepository(noted))
+		checkIngressScrapes(t, checkquery.NewStoredDataRepository(noted))
 	})
 	t.Run("按小时存的历史", func(t *testing.T) { checkHistoryHours(t, noted, now) })
 	t.Run("不在 K8s 里的机器", func(t *testing.T) { checkMachines(t, noted) })

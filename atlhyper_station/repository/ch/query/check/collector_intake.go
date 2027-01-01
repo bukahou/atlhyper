@@ -1,5 +1,5 @@
 // collector_intake.go 最近一天里有多少数据没收下、没写进库，现在等着写的排了多长。指标的名字见 common/metricnames。
-package query
+package check
 
 import (
 	"context"

@@ -4,7 +4,7 @@
 // 就能区分：metrics 是 Collector 主动拉取的，只要节点活着就有数据；
 // traces / logs 由请求触发。metrics 还在流动而 traces 停了 = 没人访问；
 // metrics 也停了 = 采集链路出问题。
-package query
+package check
 
 import (
 	"context"

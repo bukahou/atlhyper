@@ -1,6 +1,6 @@
 // metrics_contract.go 指标采集契约：Agent 查的 node_* 指标，采集器是否都采到了。
 
-package query
+package check
 
 import (
 	"context"

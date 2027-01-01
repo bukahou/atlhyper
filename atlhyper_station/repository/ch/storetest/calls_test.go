@@ -15,7 +15,7 @@ import (
 
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/repository"
-	"AtlHyper/atlhyper_station/repository/ch/query"
+	checkquery "AtlHyper/atlhyper_station/repository/ch/query/check"
 	historyquery "AtlHyper/atlhyper_station/repository/ch/query/history"
 	ingressquery "AtlHyper/atlhyper_station/repository/ch/query/ingress"
 	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
@@ -95,22 +95,22 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 		"NewMachineContainerRepository":  as(machinequery.NewMachineContainerRepository(client)),
 		"NewMachineScriptRepository":     as(machinequery.NewMachineScriptRepository(client)),
 		"NewMetricsQueryRepository":      as(nodequery.NewMetricsQueryRepository(client, nodes())),
-		"NewConformanceRepository":       as(query.NewConformanceRepository(client)),
+		"NewConformanceRepository":       as(checkquery.NewConformanceRepository(client)),
 		"NewLogQueryRepository":          as(logquery.NewLogQueryRepository(client)),
 		"NewRuntimeQueryRepository":      as(tracequery.NewRuntimeQueryRepository(client)),
 		"NewPodSeriesQueryRepository":    as(podquery.NewPodSeriesQueryRepository(client)),
-		"NewCollectorIntakeRepository":   as(query.NewCollectorIntakeRepository(client)),
+		"NewCollectorIntakeRepository":   as(checkquery.NewCollectorIntakeRepository(client)),
 		"NewCapacityQueryRepository":     as(podquery.NewCapacityQueryRepository(client, nodes())),
 		"NewPacketDropRepository":        as(podquery.NewPacketDropRepository(client)),
 		"NewMiddlewareRepository":        as(middlewarequery.NewMiddlewareRepository(client)),
 		"NewMiddlewareHistoryRepository": as(middlewarequery.NewMiddlewareHistoryRepository(client)),
-		"NewStoredDataRepository":        as(query.NewStoredDataRepository(client)),
+		"NewStoredDataRepository":        as(checkquery.NewStoredDataRepository(client)),
 		"NewTraceQueryRepository":        as(tracequery.NewTraceQueryRepository(client)),
 		"NewSiteHistoryRepository":       as(ingressquery.NewSiteHistoryRepository(client)),
 		"NewGenAIQueryRepository":        as(tracequery.NewGenAIQueryRepository(client)),
-		"NewFreshnessQueryRepository":    as(query.NewFreshnessQueryRepository(client)),
+		"NewFreshnessQueryRepository":    as(checkquery.NewFreshnessQueryRepository(client)),
 		"NewProbeQueryRepository":        as(probequery.NewProbeQueryRepository(client)),
-		"NewStoreGate":                   as(query.NewStoreGate(client)),
+		"NewStoreGate":                   as(checkquery.NewStoreGate(client)),
 		"NewHourStatsRepository":         as(historyquery.NewHourStatsRepository(client)),
 		"NewHistoryHoursRepository":      as(historyquery.NewHistoryHoursRepository(client, nodes(), traefikBackends{})),
 	}
@@ -141,7 +141,7 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 	hours := repos["NewHourStatsRepository"].value.(repository.HourStatsRepository)
 	history := repos["NewHistoryHoursRepository"].value.(repository.HistoryHoursRepository)
 	stored := repos["NewStoredDataRepository"].value.(repository.StoredDataRepository)
-	gate := repos["NewStoreGate"].value.(*query.StoreGate)
+	gate := repos["NewStoreGate"].value.(*checkquery.StoreGate)
 
 	from, start, end := now.Add(-time.Hour), now.Add(-time.Hour).Format(time.RFC3339), now.Add(time.Minute).Format(time.RFC3339)
 	prod := environment
@@ -150,7 +150,7 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 	hour := repository.HourStatsQuery{Ranges: []command.HourRange{{From: now.Truncate(time.Hour).Add(-time.Hour), To: now.Truncate(time.Hour).Add(time.Hour)}}}
 	hourOf := func(parts ...string) repository.HourStatsQuery { q := hour; q.Parts = parts; return q }
 	lastHour, probeRange := time.Hour, repository.ProbeRange{Since: time.Hour}
-	objects := query.ContractObjects{Nodes: nodes(), Pods: &mock.PodRepository{}, Volumes: &mock.PersistentVolumeRepository{}, NodeAgentsSince: from}
+	objects := checkquery.ContractObjects{Nodes: nodes(), Pods: &mock.PodRepository{}, Volumes: &mock.PersistentVolumeRepository{}, NodeAgentsSince: from}
 	owners := []metrics.PodOwner{{Name: "checkout-5d8f7c9b6"}}
 
 	return map[string][]call{
@@ -487,12 +487,12 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 			}},
 		},
 
-		"VerifyMetricsCollected":      does(func(ctx context.Context) { query.VerifyMetricsCollected(ctx, client, true) }),
-		"VerifyOptionalSignals":       does(func(ctx context.Context) { query.VerifyOptionalSignals(ctx, client) }),
-		"VerifyKubeletStatsCollected": does(func(ctx context.Context) { query.VerifyKubeletStatsCollected(ctx, client, objects) }),
-		"VerifyEnumContracts":         does(func(ctx context.Context) { query.VerifyEnumContracts(ctx, client) }),
-		"VerifyNodeHostIDs":           does(func(ctx context.Context) { query.VerifyNodeHostIDs(ctx, client, nodes()) }),
-		"VerifyProbeMetricsCollected": does(func(ctx context.Context) { query.VerifyProbeMetricsCollected(ctx, client) }),
+		"VerifyMetricsCollected":      does(func(ctx context.Context) { checkquery.VerifyMetricsCollected(ctx, client, true) }),
+		"VerifyOptionalSignals":       does(func(ctx context.Context) { checkquery.VerifyOptionalSignals(ctx, client) }),
+		"VerifyKubeletStatsCollected": does(func(ctx context.Context) { checkquery.VerifyKubeletStatsCollected(ctx, client, objects) }),
+		"VerifyEnumContracts":         does(func(ctx context.Context) { checkquery.VerifyEnumContracts(ctx, client) }),
+		"VerifyNodeHostIDs":           does(func(ctx context.Context) { checkquery.VerifyNodeHostIDs(ctx, client, nodes()) }),
+		"VerifyProbeMetricsCollected": does(func(ctx context.Context) { checkquery.VerifyProbeMetricsCollected(ctx, client) }),
 		"NodeNamesByIP":               does(func(ctx context.Context) { _, _ = nodequery.NodeNamesByIP(client, nodes())(ctx) }),
 		"QueryActiveHostIDs":          one(func(ctx context.Context) (any, error) { return anyOf(nodequery.QueryActiveHostIDs(ctx, client)) }),
 		"IngressHistoryOf": does(func(ctx context.Context) {
@@ -502,12 +502,12 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"RunEnumContractChecks": does(func(ctx context.Context) {
 			ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			defer cancel()
-			query.RunEnumContractChecks(ctx, client, objects, 0, time.Hour)
+			checkquery.RunEnumContractChecks(ctx, client, objects, 0, time.Hour)
 		}),
 		"RunProbeContractChecks": does(func(ctx context.Context) {
 			ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			defer cancel()
-			query.RunProbeContractChecks(ctx, client, time.Hour)
+			checkquery.RunProbeContractChecks(ctx, client, time.Hour)
 		}),
 	}
 }

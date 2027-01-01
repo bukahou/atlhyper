@@ -38,10 +38,10 @@ var perNode = map[string]string{
 	`atlhyper_master/shared/wording/node_agent.go: monitoring lost for {time}: its CPU, memory, disks and container logs can’t be seen, and you won’t be told if they get worse. Apps on it are not affected; requests and traces still show. Check the Agent Pod on this node first`:                                    "每台节点上的那个",
 	`atlhyper_master/shared/wording/node_agent.go: lost for {time}: CPU, memory, disks and container logs of every node can’t be seen, and you won’t be told if they get worse. Apps are not affected; requests and traces still show. Most likely the Agents can’t reach the Station: check the Agent Pods’ logs first`: "每台节点上的那个",
 	`atlhyper_station/agent.go: Agent`: "日志的模块名，不是话",
-	`atlhyper_station/repository/ch/query/metrics_contract.go: [契约自检] 各台节点上装了 Agent，却一次节点指标都没有收到，多半是它们送不到这里`:                                                                    "每台节点上的那个",
-	`atlhyper_station/repository/ch/query/metrics_contract.go: 看各台节点上的 Agent 在不在、日志里哪一项没有读成；用的是你自己的 node-exporter 时，看它开了哪几项`:                                                    "每台节点上那个",
-	`atlhyper_station/repository/ch/query/metrics_contract.go: 看任意一台节点上 Agent 的日志：地址写错、集群里的名字解析不了、网络策略没放行收数据的端口（4318）`:                                                          "每台节点上的那个",
-	`atlhyper_station/repository/ch/query/kubelet_contract.go: 由每台节点上的 Agent 采，看它的采集器日志里 kubeletstats 与 prometheus/kubelet_volumes 的报错，和它的账号有没有 nodes/stats、nodes/metrics 的读权限`: "每台节点上的那个",
+	`atlhyper_station/repository/ch/query/check/metrics_contract.go: [契约自检] 各台节点上装了 Agent，却一次节点指标都没有收到，多半是它们送不到这里`:                                                                    "每台节点上的那个",
+	`atlhyper_station/repository/ch/query/check/metrics_contract.go: 看各台节点上的 Agent 在不在、日志里哪一项没有读成；用的是你自己的 node-exporter 时，看它开了哪几项`:                                                    "每台节点上那个",
+	`atlhyper_station/repository/ch/query/check/metrics_contract.go: 看任意一台节点上 Agent 的日志：地址写错、集群里的名字解析不了、网络策略没放行收数据的端口（4318）`:                                                          "每台节点上的那个",
+	`atlhyper_station/repository/ch/query/check/kubelet_contract.go: 由每台节点上的 Agent 采，看它的采集器日志里 kubeletstats 与 prometheus/kubelet_volumes 的报错，和它的账号有没有 nodes/stats、nodes/metrics 的读权限`: "每台节点上的那个",
 }
 
 func TestAgentMeansTheOneOnEveryNode(t *testing.T) {
