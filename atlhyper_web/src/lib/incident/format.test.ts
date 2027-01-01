@@ -11,6 +11,12 @@ describe("durationLabel", () => {
     expect(durationLabel(3 * 3600 + 60, u)).toBe("3 小时 1 分钟");
   });
 
+  it("分钟数进位到 60 时写 1 小时", () => {
+    expect(durationLabel(3569, u)).toBe("59 分钟");
+    expect(durationLabel(3570, u)).toBe("1 小时");
+    expect(durationLabel(3599, u)).toBe("1 小时");
+  });
+
   it("按大小换单位", () => {
     expect(durationLabel(42, u)).toBe("42 秒");
     expect(durationLabel(540, u)).toBe("9 分钟");

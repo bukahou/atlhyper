@@ -10,7 +10,10 @@ export type DurationUnits = { s: string; m: string; h: string; hOnly: string; d:
 export function durationLabel(seconds: number, u: DurationUnits): string {
   const s = Math.max(0, Math.round(seconds));
   if (s < 60) return fill(u.s, { n: s });
-  if (s < 3600) return fill(u.m, { n: Math.round(s / 60) });
+  if (s < 3600) {
+    const n = Math.round(s / 60);
+    return n === 60 ? fill(u.hOnly, { h: 1 }) : fill(u.m, { n });
+  }
   if (s < 86400) {
     const h = Math.floor(s / 3600);
     const m = Math.floor((s % 3600) / 60);
