@@ -27,11 +27,6 @@ func NewSessionManager(cfg Config, repo database.AuthSessionRepository) *Manager
 	return &Manager{cfg: cfg, repo: repo, now: func() time.Time { return now().UTC() }}
 }
 
-// Limits 实际生效的三个期限（启动日志用）
-func (m *Manager) Limits() (accessTTL, idleTimeout, maxLifetime time.Duration) {
-	return m.cfg.AccessTTL, m.cfg.IdleTimeout, m.cfg.MaxLifetime
-}
-
 // Start 登录成功（密码或外部身份）后建一条会话
 func (m *Manager) Start(ctx context.Context, user *database.User, in SignIn) (*Tokens, error) {
 	return m.open(user, in, func(s *database.AuthSession, tokenHash string) error {

@@ -10,8 +10,6 @@ import (
 	"AtlHyper/model_v3/metrics"
 )
 
-type volumeUsage = metrics.VolumeUsageNow
-
 // k8s 集群的状态：快照本身就是它；有几类没采到时说是哪几类
 func (c *check) k8s() {
 	if c.Online {
