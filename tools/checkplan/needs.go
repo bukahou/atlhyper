@@ -17,26 +17,26 @@ type need struct {
 	why  string
 }
 
-const simulationPackage = "./atlhyper_master_v2"
+const simulationPackage = "./atlhyper_master"
 
 // farFromSimulations 模拟集群走不到的：接口与网页、登录、备份、各种外部连接。模拟集群那个包把主控的各部分都装了起来，
 // 按引用关系算全都有关，所以在这里点名排除。
 // 只写确定的：带覆盖率真放一遍，除了包级变量的初始化一行都没执行到；检测那条路也没有引用它们（这一条有测试核对）。拿不准的不写 = 改了就跑
 var farFromSimulations = []string{
-	"atlhyper_master_v2/auth/apitoken", "atlhyper_master_v2/auth/programaccess", "atlhyper_master_v2/auth/externallogin", "atlhyper_master_v2/auth/session",
-	"atlhyper_master_v2/backup", "atlhyper_master_v2/capacity", "atlhyper_master_v2/gateway", "atlhyper_master_v2/github",
-	"atlhyper_master_v2/hourstats", "atlhyper_master_v2/mcpserver", "atlhyper_master_v2/profiles", "atlhyper_master_v2/webui",
+	"atlhyper_master/auth/apitoken", "atlhyper_master/auth/programaccess", "atlhyper_master/auth/externallogin", "atlhyper_master/auth/session",
+	"atlhyper_master/store/backup", "atlhyper_master/commands/command", "atlhyper_master/capacity", "atlhyper_master/api/gateway", "atlhyper_master/shared/clientip", "atlhyper_master/code/github",
+	"atlhyper_master/intake/hourstats", "atlhyper_master/investigate/mcpserver", "atlhyper_master/services/profiles", "atlhyper_master/api/webui",
 }
 
 // farFromPages 浏览器测试碰不到的：页面要的接口数据都由假后端给，主控只给网页本身。
 // 主控的其余部分改了也要能启动，那由启动这一层（主控根目录、cmd、config）的改动来触发；没写的一律当成有关
 var farFromPages = []string{
-	"atlhyper_agent", "atlhyper_agent_v2", "atlhyper_station", "cmd/atlhyper_agent", "cmd/atlhyper_station", "model_v3", "atlhyper_master_v2/gateway/handler",
+	"atlhyper_agent", "atlhyper_agent_v2", "atlhyper_station", "cmd/atlhyper_agent", "cmd/atlhyper_station", "model_v3", "atlhyper_master/api/gateway/handler",
 	"tools", "deploy", "docs", ".github", ".gitignore", "common/norace", "common/collectorconfig", "common/metricnames",
 }
 
 // pageSide 主控里给网页、启动自己的那几处：别的子目录改了，网页不受影响
-var pageSide = []string{"atlhyper_master_v2/webui", "atlhyper_master_v2/gateway", "atlhyper_master_v2/config"}
+var pageSide = []string{"atlhyper_master/api/webui", "atlhyper_master/api/gateway", "atlhyper_master/shared/clientip", "atlhyper_master/self/config"}
 
 // needsOf 改了这些文件，重的几样各要跑什么
 func needsOf(root string, files []string) ([]need, error) {
@@ -152,7 +152,7 @@ func browserFor(files []string) need {
 	for _, f := range files {
 		switch {
 		case strings.HasSuffix(f, "_test.go"), strings.HasSuffix(f, ".test.ts"), strings.HasSuffix(f, ".test.tsx"), strings.HasSuffix(f, ".md"), under(f, farFromPages):
-		case strings.Count(f, "/") > 1 && under(f, []string{"atlhyper_master_v2"}) && !under(f, pageSide):
+		case strings.Count(f, "/") > 1 && under(f, []string{"atlhyper_master"}) && !under(f, pageSide):
 		default:
 			return need{"browser", []string{"yes"}, "因为 " + f}
 		}

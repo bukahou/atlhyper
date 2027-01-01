@@ -17,7 +17,7 @@ type Places struct {
 	Runtime  string // 那个服务说自己现在怎样的目录。Linux 上跑着时才有，停了就没有了；Mac 上一直在
 }
 
-// 安装脚本放的地方（atlhyper_master_v2/machines 的 install.sh、install-mac.sh，两边由测试核对）
+// 安装脚本放的地方（atlhyper_master/machines 的 install.sh、install-mac.sh，两边由测试核对）
 var (
 	Installed      = Places{Programs: "/opt/atlhyper-machine", State: machineconfig.StateDir, Runtime: "/run/atlhyper-machine"}
 	InstalledOnMac = Places{Programs: "/opt/atlhyper-machine", State: "/var/db/atlhyper-machine", Runtime: "/var/db/atlhyper-machine-run"}

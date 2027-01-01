@@ -1,6 +1,6 @@
 package model
 
-// conformance.go 接入体检的接口响应（判定在 atlhyper_master_v2/conformance，这里只有形状）。
+// conformance.go 接入体检的接口响应（判定在 atlhyper_master/onboard/conformance，这里只有形状）。
 // 每一项只给代码与参数，说法由页面按代码取。
 
 // 体检的状态（ConformanceView.status / ConformanceListView.status）

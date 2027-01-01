@@ -17,7 +17,7 @@ func TestRegisteredHeavy(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []heavyTest{ // 阳性对照：三个包里各认得一个
-		{"./atlhyper_master_v2", "TestDetectionScenarios"}, {"./atlhyper_master_v2/aiops/sustained", "TestUsualShapesStayQuiet"}, {"./atlhyper_master_v2/database/sqlite", "TestMigrate_EveryVersionWithData"},
+		{"./atlhyper_master", "TestDetectionScenarios"}, {"./atlhyper_master/detect/aiops/sustained", "TestUsualShapesStayQuiet"}, {"./atlhyper_master/store/database/sqlite", "TestMigrate_EveryVersionWithData"},
 	} {
 		if !slices.Contains(all, want) {
 			t.Errorf("没读到 %v", want)

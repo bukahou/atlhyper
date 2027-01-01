@@ -256,11 +256,11 @@ func TestPlaces_MatchTheInstaller(t *testing.T) {
 	if want := "sudo " + replace.Installed.Program() + " update"; machine.RerunCommand != want {
 		t.Errorf("给的命令是 %q，要 %q", machine.RerunCommand, want)
 	}
-	script, err := os.ReadFile("../../atlhyper_master_v2/machines/install.sh")
+	script, err := os.ReadFile("../../atlhyper_master/machines/install.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	mac, err := os.ReadFile("../../atlhyper_master_v2/machines/install-mac.sh")
+	mac, err := os.ReadFile("../../atlhyper_master/machines/install-mac.sh")
 	if err != nil {
 		t.Fatal(err)
 	}

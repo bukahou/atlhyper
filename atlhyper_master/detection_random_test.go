@@ -47,7 +47,7 @@ func runRandom(t *testing.T, plan *randomPlan) *randomResult {
 }
 
 // 随机的集群、随机的流量、随机的故障与正常变化，大量地放，找平台不该有的表现（detection_random_limits_test.go）。
-// 平时只放固定的一小批，与基准逐行比；放一大批：go test ./atlhyper_master_v2 -run TestRandomScenarios -seeds 1-300 -v
+// 平时只放固定的一小批，与基准逐行比；放一大批：go test ./atlhyper_master -run TestRandomScenarios -seeds 1-300 -v
 func TestRandomScenarios(t *testing.T) {
 	if withoutRace.Rerun(t, "TestRandomScenarios") {
 		return

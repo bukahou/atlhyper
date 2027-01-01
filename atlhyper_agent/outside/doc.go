@@ -9,5 +9,5 @@
 //
 // Mac 上只有第一块，里面也只有指标与点名的文件（system.go）。
 //
-// 权限由安装脚本给（atlhyper_master_v2/machines/install.sh）：自己要不来的，报给主控说要再跑一次命令。
+// 权限由安装脚本给（atlhyper_master/machines/install.sh）：自己要不来的，报给主控说要再跑一次命令。
 package outside

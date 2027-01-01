@@ -20,7 +20,7 @@ import (
 const (
 	repoRoot     = "../.."
 	modulePrefix = "AtlHyper/"
-	masterDir    = "atlhyper_master_v2"
+	masterDir    = "atlhyper_master"
 	tablePath    = "tools/archguard/groups_test.go"
 )
 
@@ -30,7 +30,7 @@ const (
 	minImports  = 500
 )
 
-// packageUse 一个包用了另一个包。from、to 是 atlhyper_master_v2 下面的文件夹
+// packageUse 一个包用了另一个包。from、to 是 atlhyper_master 下面的文件夹
 type packageUse struct{ from, to string }
 
 // groupOf 包归哪一组，与管着它的是表里哪一行；没有哪一行管得到时两个都为空
@@ -177,6 +177,10 @@ func TestMasterPackages_UseOnlyLowerGroups(t *testing.T) {
 }
 
 func TestGroupOf(t *testing.T) {
+	table := map[string]string{
+		"aiops": "shared", "aiops/": "detect", "aiops/enricher": "investigate",
+		"ai": "investigate", "ai/untrusted": "shared", "service": "api", "service/sync": "intake",
+	}
 	for pkg, want := range map[string]string{
 		"aiops":                  "shared",      // 只有它自己
 		"aiops/incident":         "detect",      // 末尾带 / 的那一行
@@ -188,7 +192,7 @@ func TestGroupOf(t *testing.T) {
 		"service/sync":           "intake",
 		"somewhere/without/rule": "",
 	} {
-		if got, _ := groupOf(pkg, packageGroups); got != want {
+		if got, _ := groupOf(pkg, table); got != want {
 			t.Errorf("%s 归 %q，应为 %q", pkg, got, want)
 		}
 	}
@@ -210,7 +214,7 @@ func TestViolations(t *testing.T) {
 		{"同一组里互相用", everyone, "b", "b/x", nil, nil},
 		{"下面的用上面的", everyone, "a", "d", nil, []string{"a（归 low）用了 d（归 high）", "low 在 high 下面", "a/file.go"}},
 		{"同一层互相用", everyone, "b/x", "c", nil, []string{"b/x（归 left）用了 c（归 right）", "left 与 right 在同一层", "b/x/file.go"}},
-		{"没有分组的包", append(slices.Clone(everyone), "new/one"), "new/one", "d", nil, []string{"atlhyper_master_v2/new/one 没有分组", tablePath}},
+		{"没有分组的包", append(slices.Clone(everyone), "new/one"), "new/one", "d", nil, []string{"atlhyper_master/new/one 没有分组", tablePath}},
 		{"表里多出来的一行", []string{"a", "b", "c"}, "b", "a", nil, []string{`"d" 没有管到任何包`}},
 		{"组名写错", []string{"a"}, "a", "a", map[string]string{"a": "lwo"}, []string{`"lwo" 不在 layers 里`}},
 	}

@@ -11,7 +11,7 @@ import (
 	"unicode"
 )
 
-// Mac 上由 launchd 管的那个服务，与它用的用户（安装脚本里只在 Mac 上用的那一段：atlhyper_master_v2/machines/install-mac.sh，由测试核对）
+// Mac 上由 launchd 管的那个服务，与它用的用户（安装脚本里只在 Mac 上用的那一段：atlhyper_master/machines/install-mac.sh，由测试核对）
 const (
 	AgentJob     = "atlhyper-machine-agent"
 	AgentMacUser = "_atlhyper"

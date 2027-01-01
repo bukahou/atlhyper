@@ -1,5 +1,5 @@
 /**
- * 把 next build 导出的页面（out/）整理到主控编译时要读的目录（atlhyper_master_v2/webui/dist/）：
+ * 把 next build 导出的页面（out/）整理到主控编译时要读的目录（atlhyper_master/api/webui/dist/）：
  * 文字类的压成 .gz（浏览器收就直接发，主控不用每次现压），图片与字体原样。
  * 整理完用 go build -tags webui 编出带页面的主控。
  *
@@ -46,7 +46,7 @@ export function packPages(from, to, { kit }) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const web = path.resolve(import.meta.dirname, "..");
-  const to = path.resolve(web, "../atlhyper_master_v2/webui/dist");
+  const to = path.resolve(web, "../atlhyper_master/api/webui/dist");
   const { files, bytes } = packPages(path.join(web, "out"), to, { kit: process.env.KIT_PAGE === "on" });
   console.log(`页面整理好了：${files} 个文件，${(bytes / 1024 / 1024).toFixed(1)} MiB → ${path.relative(process.cwd(), to)}`);
 }

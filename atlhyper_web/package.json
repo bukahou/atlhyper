@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build:e2e": "KIT_PAGE=on npm run build && npm run build:e2e:master",
-    "build:e2e:master": "go build -C .. -tags webui -ldflags '-X AtlHyper/common/buildinfo.version=local' -o atlhyper_web/.e2e/master ./cmd/atlhyper_master_v2",
+    "build:e2e:master": "go build -C .. -tags webui -ldflags '-X AtlHyper/common/buildinfo.version=local' -o atlhyper_web/.e2e/master ./cmd/atlhyper_master",
     "test:e2e": "npm run build:e2e && playwright test",
     "test:e2e:browser": "PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright install --only-shell chromium",
     "api:gen": "openapi-typescript ../api/openapi.yaml -o src/types/api.gen.ts"

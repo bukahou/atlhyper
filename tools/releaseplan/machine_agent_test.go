@@ -177,8 +177,8 @@ func TestControllerImage_SignsTheInstallScript(t *testing.T) {
 	stage, after, _ := strings.Cut(rest, "\nFROM ")
 	last := -1
 	for _, want := range []string{
-		"\nCOPY atlhyper_master_v2/machines/*.sh atlhyper_master_v2/machines/\n", "place-linux.sh amd64 ", "place-linux.sh arm64 ", "cp /mac-agent/$name.gz /machine-agent/;", "> /machine-agent/$name.release;",
-		`/agentrelease script -version "$VERSION" -built "$BUILT" -templates atlhyper_master_v2/machines -key-file /run/secrets/agent_signing_key /machine-agent > /tmp/install.sh.release && \`, "mv /tmp/install.sh.release /machine-agent/; fi\n",
+		"\nCOPY atlhyper_master/machines/*.sh atlhyper_master/machines/\n", "place-linux.sh amd64 ", "place-linux.sh arm64 ", "cp /mac-agent/$name.gz /machine-agent/;", "> /machine-agent/$name.release;",
+		`/agentrelease script -version "$VERSION" -built "$BUILT" -templates atlhyper_master/machines -key-file /run/secrets/agent_signing_key /machine-agent > /tmp/install.sh.release && \`, "mv /tmp/install.sh.release /machine-agent/; fi\n",
 	} {
 		at := strings.Index(stage, want)
 		if at <= last {
@@ -192,7 +192,7 @@ func TestControllerImage_SignsTheInstallScript(t *testing.T) {
 	if !strings.Contains(after, "buildinfo.version=${VERSION} ") {
 		t.Error("主控自己报的版本不是 VERSION：它拼的脚本与签过的不一样")
 	}
-	embeds, err := os.ReadFile("../../atlhyper_master_v2/machines/install.go")
+	embeds, err := os.ReadFile("../../atlhyper_master/machines/install.go")
 	if err != nil {
 		t.Fatal(err)
 	}

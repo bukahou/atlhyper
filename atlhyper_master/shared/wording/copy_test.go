@@ -123,7 +123,7 @@ type term struct {
 
 func glossary(t *testing.T) []term {
 	t.Helper()
-	raw, err := os.ReadFile("../../atlhyper_web/src/i18n/glossary.ts")
+	raw, err := os.ReadFile("../../../atlhyper_web/src/i18n/glossary.ts")
 	if err != nil {
 		t.Fatal(err)
 	}

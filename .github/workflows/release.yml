@@ -124,8 +124,8 @@ jobs:
             # 主控的镜像里带着外面的机器用的程序（cmd/atlhyper_agent）：它用到的改了，主控也要重新构建
             controller:
               - *shared
-              - 'atlhyper_master_v2/**'
-              - 'cmd/atlhyper_master_v2/**'
+              - 'atlhyper_master/**'
+              - 'cmd/atlhyper_master/**'
               - 'atlhyper_web/**'
               - 'atlhyper_agent/**'
               - 'cmd/atlhyper_agent/**'

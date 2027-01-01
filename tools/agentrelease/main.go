@@ -4,7 +4,7 @@
 //	    生成一把。私钥写进第二个参数那个文件（只有自己读得了，⛔ 不能在仓里），公钥加进 common/agentrelease/keys.txt
 //	go run ./tools/agentrelease describe -version … -built … -os linux -arch amd64 [-key-file …] <程序>
 //	    写出发布说明；给了私钥的签上名。镜像构建时用（deploy/docker/Dockerfile.controller）
-//	go run ./tools/agentrelease script -version … -built … -templates atlhyper_master_v2/machines [-key-file …] <放着几种程序的目录>
+//	go run ./tools/agentrelease script -version … -built … -templates atlhyper_master/machines [-key-file …] <放着几种程序的目录>
 //	    拼出主控会给机器的那一份安装脚本，写出它的说明；给了私钥的签上名。镜像构建时用，程序都放好之后
 //
 // 第一次用：

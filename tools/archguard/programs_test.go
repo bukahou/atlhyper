@@ -92,7 +92,7 @@ func TestCrossings(t *testing.T) {
 		{"用别的程序的", "atlhyper_agent/agent.go", "atlhyper_station/embedded", []string{"atlhyper_agent/agent.go 用了 atlhyper_station/embedded", "挪到 common 或 model_v3"}},
 		{"名字开头一样的是两个程序", "atlhyper_agent/podintake/gate.go", "atlhyper_agent_v2/repository", []string{"用了 atlhyper_agent_v2/repository"}},
 		{"用别的程序最外面的包", "atlhyper_station/separate/collector.go", "atlhyper_agent_v2", []string{"用了 atlhyper_agent_v2"}},
-		{"共用的用了程序的", "common/logger/logger.go", "atlhyper_master_v2/config", []string{"common/logger/logger.go 用了 atlhyper_master_v2/config"}},
+		{"共用的用了程序的", "common/logger/logger.go", "atlhyper_master/self/config", []string{"common/logger/logger.go 用了 atlhyper_master/self/config"}},
 		{"例外只放行那一个包", masterDir + "/machines/service.go", "atlhyper_agent/replace", []string{"用了 atlhyper_agent/replace"}},
 		{"例外只放行那一个程序", "atlhyper_station/separate/collector.go", allowed.to, []string{"用了 atlhyper_agent/machineconfig"}},
 	}

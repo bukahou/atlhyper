@@ -50,7 +50,7 @@ func TestWords_SameAsPageWording(t *testing.T) {
 		{"incident-signals.ts", "signalName", func(w *wording.Words) map[string]string { return w.Signals }},
 		{"plan-change-kinds.ts", "planChangeKinds", func(w *wording.Words) map[string]string { return w.PlanChanges }},
 	} {
-		raw, err := os.ReadFile("../../atlhyper_web/src/i18n/locales/" + x.file)
+		raw, err := os.ReadFile("../../../atlhyper_web/src/i18n/locales/" + x.file)
 		if err != nil {
 			t.Fatal(err)
 		}

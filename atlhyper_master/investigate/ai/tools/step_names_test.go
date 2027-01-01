@@ -10,7 +10,7 @@ import (
 // 调查步骤按工具名显示中日文的说法（前端 ui-ask-*.ts 的 tools 一节）：每个工具都要有，
 // 不然步骤里露出工具原名
 func TestEveryToolHasStepName(t *testing.T) {
-	locales := filepath.Join("..", "..", "..", "atlhyper_web", "src", "i18n", "locales")
+	locales := filepath.Join("..", "..", "..", "..", "atlhyper_web", "src", "i18n", "locales")
 	for _, file := range []string{"ui-ask-zh.ts", "ui-ask-ja.ts"} {
 		b, err := os.ReadFile(filepath.Join(locales, file))
 		if err != nil {

@@ -15,7 +15,7 @@ import (
 
 // 规格里列的取值与代码里的是同一份；读不到的原因与读盘的小程序会写的一样
 func TestSpec_ListsEveryValue(t *testing.T) {
-	raw, err := os.ReadFile("../../api/openapi.yaml")
+	raw, err := os.ReadFile("../../../api/openapi.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func text[T ~string](list []T) (out []string) {
 func TestREADME_WhenItTells(t *testing.T) {
 	months := model.HealthWearOutDays / 30
 	for path, wears := range map[string]string{"README.md": "within three months", "docs/static/readme/README_zh.md": "三个月内到头", "docs/static/readme/README_ja.md": "3 か月以内"} {
-		content, err := os.ReadFile("../../" + path)
+		content, err := os.ReadFile("../../../" + path)
 		if err != nil {
 			t.Fatal(err)
 		}

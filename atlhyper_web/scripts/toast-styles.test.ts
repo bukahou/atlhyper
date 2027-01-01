@@ -11,6 +11,6 @@ it("主控放行的样式指纹与装着的 sonner 一致", () => {
   const library = readFileSync(path.join(WEB, "node_modules/sonner/dist/index.mjs"), "utf8");
   const css = /__insertCSS\((".*?[^\\]")\);/.exec(library)?.[1];
   expect(css, "库里找得到它加的那段样式").toBeDefined();
-  const policy = readFileSync(path.join(WEB, "../atlhyper_master_v2/webui/headers.go"), "utf8");
+  const policy = readFileSync(path.join(WEB, "../atlhyper_master/api/webui/headers.go"), "utf8");
   expect(policy).toContain(`const toastStyles = "${fingerprint("")} ${fingerprint(JSON.parse(css!))}"`);
 });

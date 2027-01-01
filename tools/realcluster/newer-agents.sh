@@ -22,7 +22,7 @@ carry() { # 标签 晚几秒 哪个程序
   tar -x -C "$work/$tag/all" -f "$work/carried.tar"
   cp "$work/$tag/$name".* "$work/$tag/all/"
   # 主控的版本没有变，还是 ci：它照自己的版本拼
-  go run ./tools/agentrelease script -version ci -built "$at" -templates atlhyper_master_v2/machines -key-file "$dir/agent-signing-key" "$work/$tag/all" >"$work/$tag/install.sh.release"
+  go run ./tools/agentrelease script -version ci -built "$at" -templates atlhyper_master/machines -key-file "$dir/agent-signing-key" "$work/$tag/all" >"$work/$tag/install.sh.release"
   grep -q '^signature=' "$work/$tag/install.sh.release"
   rm -rf "${work:?}/$tag/all"
   printf 'FROM example.test/atlhyper-controller:ci\nCOPY %s.* install.sh.release machine-agent/\n' "$name" >"$work/$tag/Dockerfile"

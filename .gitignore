@@ -3,11 +3,11 @@
 # ===========================================
 
 # ===== 后端 (Go) =====
-atlhyper_master_v2/database/sqlite/data/
+atlhyper_master/store/database/sqlite/data/
 # 主控默认库目录（在仓库根目录 go run 时）
 /data/
 # 编进主控的页面（atlhyper_web/scripts/pack-pages.mjs 放进来的）
-atlhyper_master_v2/webui/dist/
+atlhyper_master/api/webui/dist/
 
 # ===== 前端 (Next.js) =====
 # Dependencies

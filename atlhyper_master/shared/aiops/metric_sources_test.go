@@ -12,25 +12,30 @@ import (
 	"testing"
 )
 
-// producedMetricNames 扫 aiops 下（含子包）的非测试代码：结构体字面量里 MetricName: 给的指标名
+// metricSourceDirs 产出异常指标的代码在这几处
+var metricSourceDirs = []string{".", "../severity", "../subject", "../../detect/aiops", "../../investigate/enricher", "../../investigate/nextstep"}
+
+// producedMetricNames 扫 metricSourceDirs 下（含子包）的非测试代码：结构体字面量里 MetricName: 给的指标名
 // （字符串字面量，或按名字找得到的字符串常量）；取自别的字段的（如 s.MetricName）是转抄，不是新产出的名字
 func producedMetricNames(t *testing.T) (names map[string][]string, unresolved []string) {
 	t.Helper()
 	fset := token.NewFileSet()
 	var files []*ast.File
-	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		f, err := parser.ParseFile(fset, path, nil, 0)
+	for _, dir := range metricSourceDirs {
+		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			f, err := parser.ParseFile(fset, path, nil, 0)
+			if err != nil {
+				return err
+			}
+			files = append(files, f)
+			return nil
+		})
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		files = append(files, f)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	consts := map[string]string{}
 	for _, f := range files {

@@ -18,7 +18,7 @@ var webEntry = regexp.MustCompile(`(?m)^\s*"(platform\.[a-z_.]+)": "([^"]*)",$`)
 
 func webWords(t *testing.T, lang string) map[string]string {
 	t.Helper()
-	raw, err := os.ReadFile("../../atlhyper_web/src/i18n/locales/ui-platform-" + lang + ".ts")
+	raw, err := os.ReadFile("../../../atlhyper_web/src/i18n/locales/ui-platform-" + lang + ".ts")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestRowWords_SameAsPage(t *testing.T) {
 
 // 参数里的几个词，与页面的中文相同
 func TestParamWords_SameAsPage(t *testing.T) {
-	raw, err := os.ReadFile("../../atlhyper_web/src/i18n/locales/ui-platform-zh.ts")
+	raw, err := os.ReadFile("../../../atlhyper_web/src/i18n/locales/ui-platform-zh.ts")
 	if err != nil {
 		t.Fatal(err)
 	}

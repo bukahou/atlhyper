@@ -10,7 +10,7 @@ import (
 // imageDataDir 从主控镜像的 Dockerfile 读出运行阶段的工作目录与建好的数据目录
 func imageDataDir(t *testing.T) (workdir, dataDir string) {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "deploy", "docker", "Dockerfile.controller"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "deploy", "docker", "Dockerfile.controller"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func imageDataDir(t *testing.T) (workdir, dataDir string) {
 func TestImages_RunAsNonRoot(t *testing.T) {
 	const user = "10001:10001"
 	for _, name := range []string{"Dockerfile.controller", "Dockerfile.station"} {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "deploy", "docker", name))
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "deploy", "docker", name))
 		if err != nil {
 			t.Fatal(err)
 		}

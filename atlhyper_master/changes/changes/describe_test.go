@@ -12,7 +12,7 @@ import (
 // 变更列表（前端 ui-resources-zh.ts 的 change 一节、plan-change-kinds.ts）与给模型的说法一字不差：
 // 两边任何一边改了说法而另一边没改，这里失败
 func TestPhrases_SameAsChangeList(t *testing.T) {
-	locales := filepath.Join("..", "..", "atlhyper_web", "src", "i18n", "locales")
+	locales := filepath.Join("..", "..", "..", "atlhyper_web", "src", "i18n", "locales")
 	resources := readLocale(t, filepath.Join(locales, "ui-resources-zh.ts"))
 	changeBlock := between(t, resources, "\n  change: {\n", "\n  },\n")
 	for key, text := range phrases {

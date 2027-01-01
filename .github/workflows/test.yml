@@ -223,7 +223,7 @@ jobs:
           RANGE: ${{ matrix.range }}
         run: |
           set -o pipefail
-          go test ./atlhyper_master_v2 -count=1 -timeout 30m -run 'TestRandomScenarios$' -seeds "${RANGE}" -show -v 2>&1 | grep -avE '^(time=|=== )'
+          go test ./atlhyper_master -count=1 -timeout 30m -run 'TestRandomScenarios$' -seeds "${RANGE}" -show -v 2>&1 | grep -avE '^(time=|=== )'
 
   # 查 ClickHouse 的每个方法在真的库上跑一遍：表由真的采集器建，数据由它写（说明见 storetest 包）。
   # 安装包里写着的版本与准备换成的长期支持版各一次；镜像只在这台机器上用
@@ -628,7 +628,7 @@ jobs:
       # 刚导出的这一份编得进主控、主控认得全：没有页面、少了文件、出现不认得的文件类型，在出镜像之前就失败
       - name: Pages fit the master
         working-directory: .
-        run: go test -count=1 -tags webui ./atlhyper_master_v2/webui
+        run: go test -count=1 -tags webui ./atlhyper_master/api/webui
 
       # 浏览器测试用的多带一页设计规范（KIT_PAGE），页面本身不用重新构建
       - name: Master for browser tests

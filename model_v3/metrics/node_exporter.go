@@ -155,7 +155,7 @@ const (
 	// systemd 的定时器：node-exporter 的 systemd 采集项。每个单元、每种状态各一条，现在是那种状态的为 1
 	MetricTimerLastTrigger = "node_systemd_timer_last_trigger_seconds" // 标签 name；开机之后没有触发过为 0
 	MetricUnitState        = "node_systemd_unit_state"                 // 标签 name、state、type
-	// cron 的：机器上的小命令 atlhyper-run 写的（atlhyper_master_v2/machines/atlhyper-run.sh）；标签 script、user
+	// cron 的：机器上的小命令 atlhyper-run 写的（atlhyper_master/machines/atlhyper-run.sh）；标签 script、user
 	MetricScriptStarted  = "atlhyper_script_started_timestamp_seconds"   // 最近一次什么时候开始
 	MetricScriptFinished = "atlhyper_script_finished_timestamp_seconds"  // 最近跑完的那一次什么时候跑完；下面三样都是它的
 	MetricScriptRunStart = "atlhyper_script_run_start_timestamp_seconds" // 什么时候开始

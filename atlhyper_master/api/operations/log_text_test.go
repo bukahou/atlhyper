@@ -95,21 +95,21 @@ func TestExecuteCommandSync_StationIgnoresLogKind(t *testing.T) {
 func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 	const root = "../.."
 	registered := map[string]string{
-		"gateway/handler/observe/observe_logs.go": "列表与按关键词的柱图：按请求的人的权限（handler.LogKindOf）；柱图不带关键词时只数条数",
-		"gateway/handler/observe/logs_page.go":    "日志列表的时间窗与翻页：只改要哪段时间，不下发、不定要哪一类（由 observe_logs.go 定）",
-		"ai/tools/observe.go":                     "AI 查日志：按调用者的权限（对话是本人，调查是看得到报告的那一级，MCP 是账号）",
-		"ai/tools/cluster.go":                     "AI 的结果按名单再收窄一次，不下发",
-		"errorgroups/query.go":                    "样例请求的日志：按链路编号，只要应用日志",
-		"errorgroups/detail.go":                   "样例请求的日志：按链路编号，只要应用日志",
-		"chainsource/agent.go":                    "故障链证据：一个服务的日志，只要应用日志",
-		"hourstats/window.go":                     "认得出能由存下的小时合出来的柱图（只数条数）",
-		"hourstats/signals.go":                    "按小时的条数",
-		"hourstats/gather.go":                     "按小时的条数",
-		"hourstats/compose_logs.go":               "按小时的条数合成柱图",
-		"service/operations/log_text.go":          "下发之前与拿到结果之后的核对",
+		"api/gateway/handler/observe/observe_logs.go": "列表与按关键词的柱图：按请求的人的权限（handler.LogKindOf）；柱图不带关键词时只数条数",
+		"api/gateway/handler/observe/logs_page.go":    "日志列表的时间窗与翻页：只改要哪段时间，不下发、不定要哪一类（由 observe_logs.go 定）",
+		"investigate/ai/tools/observe.go":             "AI 查日志：按调用者的权限（对话是本人，调查是看得到报告的那一级，MCP 是账号）",
+		"investigate/ai/tools/cluster.go":             "AI 的结果按名单再收窄一次，不下发",
+		"detect/errorgroups/query.go":                 "样例请求的日志：按链路编号，只要应用日志",
+		"detect/errorgroups/detail.go":                "样例请求的日志：按链路编号，只要应用日志",
+		"intake/chainsource/agent.go":                 "故障链证据：一个服务的日志，只要应用日志",
+		"intake/hourstats/window.go":                  "认得出能由存下的小时合出来的柱图（只数条数）",
+		"intake/hourstats/signals.go":                 "按小时的条数",
+		"intake/hourstats/gather.go":                  "按小时的条数",
+		"intake/hourstats/compose_logs.go":            "按小时的条数合成柱图",
+		"api/operations/log_text.go":                  "下发之前与拿到结果之后的核对",
 		// 外面的机器的日志单独一个指令，没有「只要应用日志」这一档
-		"gateway/handler/observe/machine_logs.go": "一台机器的日志：整个接口要 pod.logs.read",
-		"ai/tools/observe_machine_logs.go":        "AI 查一台机器的日志：调用者没有 pod.logs.read 时不下发",
+		"api/gateway/handler/observe/machine_logs.go":  "一台机器的日志：整个接口要 pod.logs.read",
+		"investigate/ai/tools/observe_machine_logs.go": "AI 查一台机器的日志：调用者没有 pod.logs.read 时不下发",
 	}
 	uses := regexp.MustCompile(`command\.(ActionQueryLogs|QueryLogsParams|ActionQueryMachineLogs|QueryMachineLogsParams)\b`)
 	both := regexp.MustCompile(`\bLogKindAll\b`)
@@ -125,10 +125,10 @@ func TestLogQueries_OnlyFromRegisteredPlaces(t *testing.T) {
 		}
 		scanned++
 		rel, _ := filepath.Rel(root, path)
-		if rel == "agentquery/logstation/station.go" { // 测试用的替身
+		if rel == "intake/agentquery/logstation/station.go" { // 测试用的替身
 			return nil
 		}
-		if both.Match(src) && rel != "model/log_access.go" {
+		if both.Match(src) && rel != "shared/model/log_access.go" {
 			t.Errorf("%s 自己写了「两类都要」：要哪一类由 model.LogKindFor 按权限给", rel)
 		}
 		if uses.Match(src) {
