@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_station/model"
 	"AtlHyper/atlhyper_station/repository"
 	"AtlHyper/atlhyper_station/repository/ch/query"
+	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
 	"AtlHyper/atlhyper_station/sdk"
@@ -89,7 +90,7 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 		"NewMachineScriptRepository":     as(query.NewMachineScriptRepository(client)),
 		"NewMetricsQueryRepository":      as(nodequery.NewMetricsQueryRepository(client, nodes())),
 		"NewConformanceRepository":       as(query.NewConformanceRepository(client)),
-		"NewLogQueryRepository":          as(query.NewLogQueryRepository(client)),
+		"NewLogQueryRepository":          as(logquery.NewLogQueryRepository(client)),
 		"NewRuntimeQueryRepository":      as(query.NewRuntimeQueryRepository(client)),
 		"NewPodSeriesQueryRepository":    as(podquery.NewPodSeriesQueryRepository(client)),
 		"NewCollectorIntakeRepository":   as(query.NewCollectorIntakeRepository(client)),

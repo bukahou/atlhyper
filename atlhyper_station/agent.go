@@ -24,6 +24,7 @@ import (
 	chrepo "AtlHyper/atlhyper_station/repository/ch"
 	"AtlHyper/atlhyper_station/repository/ch/memorytables"
 	chquery "AtlHyper/atlhyper_station/repository/ch/query"
+	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	nodequery "AtlHyper/atlhyper_station/repository/ch/query/node"
 	podquery "AtlHyper/atlhyper_station/repository/ch/query/pod"
 	k8srepo "AtlHyper/atlhyper_station/repository/k8s"
@@ -136,7 +137,7 @@ func New() (*Agent, error) {
 			memory = memorytables.NewKeeper(opened, cfg.ClickHouse.HoldInMemory())
 			store = chquery.NewStoreGate(chClient)
 			traceQueryRepo = chquery.NewTraceQueryRepository(chClient)
-			logQueryRepo = chquery.NewLogQueryRepository(chClient)
+			logQueryRepo = logquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = nodequery.NewMetricsQueryRepository(chClient, kinds.Nodes)
 			capacityQueryRepo = podquery.NewCapacityQueryRepository(chClient, kinds.Nodes)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(podquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))

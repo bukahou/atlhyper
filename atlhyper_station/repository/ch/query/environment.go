@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
@@ -35,7 +36,7 @@ func logSourcesQuery(window time.Duration) string {
 		GROUP BY ns, source
 		HAVING fromContainer > 0
 		ORDER BY fromContainer DESC
-		LIMIT %d`, sqlpart.K8sNamespaceExpr(""), sqlpart.WorkloadRefExpr(), sqlpart.WorkloadRefExpr(), pod, logOfContainer, logOfContainer, int64(window/time.Second), pod, maxLogSources)
+		LIMIT %d`, sqlpart.K8sNamespaceExpr(""), sqlpart.WorkloadRefExpr(), sqlpart.WorkloadRefExpr(), pod, logquery.LogOfContainer, logquery.LogOfContainer, int64(window/time.Second), pod, maxLogSources)
 }
 
 func (r *storedDataRepository) LogSources(ctx context.Context, window time.Duration) ([]cluster.LogSource, error) {

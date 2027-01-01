@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
@@ -55,7 +56,7 @@ func conformanceLogQuery(services int) string {
 		FROM otel_logs
 		WHERE Timestamp >= ? AND Timestamp < ? AND ServiceName IN (%s)
 		GROUP BY ServiceName, ns, env
-		LIMIT %d`, sqlpart.ServiceNamespaceExpr(""), sqlpart.EnvExpr(""), logExceptionLevelCondition, hasException, sqlpart.Placeholders(services), conformanceLogRowLimit)
+		LIMIT %d`, sqlpart.ServiceNamespaceExpr(""), sqlpart.EnvExpr(""), logquery.LogExceptionLevelCondition, hasException, sqlpart.Placeholders(services), conformanceLogRowLimit)
 }
 
 // conformanceMetricQuery 每个服务的指标名与它在哪张表（= 类型）；每个服务最多 ConformanceKeysLimit 个

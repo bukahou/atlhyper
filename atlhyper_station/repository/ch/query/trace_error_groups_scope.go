@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	"AtlHyper/atlhyper_station/repository/ch/query/sqlpart"
 	"AtlHyper/model/apm"
 )
@@ -71,7 +72,7 @@ func spanRangesCond(ranges []timeRange, pad time.Duration) (string, []any) {
 // 按 TraceId, SpanId 取最早的一条；查一个服务时只取这个服务的，已知只看哪几个服务时（分组之后的几条查询）只取它们的
 func errorLogsSubquery(service string, services []string, ranges []timeRange) (string, []any) {
 	cond, args := spanRangesCond(ranges, errorLogsLag)
-	conds := []string{cond, "SpanId != ''", logExceptionLevelCondition, logExceptionCondition}
+	conds := []string{cond, "SpanId != ''", logquery.LogExceptionLevelCondition, logExceptionCondition}
 	switch {
 	case service != "":
 		conds = append(conds, "ServiceName = ?")

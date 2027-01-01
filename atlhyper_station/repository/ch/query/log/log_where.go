@@ -1,6 +1,6 @@
 // log_where.go 日志列表、总数与柱图共用的筛选条件。
 
-package query
+package log
 
 import (
 	"context"
@@ -47,7 +47,7 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 		args = append(args, opts.Service)
 	}
 	if opts.AppOnly {
-		conditions = append(conditions, logOfService)
+		conditions = append(conditions, LogOfService)
 	}
 	if opts.ContainerOnly {
 		conditions = append(conditions, "ServiceName = ''")
@@ -107,7 +107,7 @@ func (r *logRepository) countWithheldContainerLogs(ctx context.Context, since in
 	if err != nil {
 		return nil, err
 	}
-	if n, err = r.queryCount(ctx, where+" AND "+logOfContainer, args); err != nil {
+	if n, err = r.queryCount(ctx, where+" AND "+LogOfContainer, args); err != nil {
 		return nil, fmt.Errorf("query container log count: %w", err)
 	}
 	return &n, nil

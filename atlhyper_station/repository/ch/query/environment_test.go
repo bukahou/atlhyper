@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/cluster"
 )
@@ -20,7 +21,7 @@ func TestLogSources(t *testing.T) {
 		t.Errorf("%+v %v", got, err)
 	}
 	q := client.Queries[0]
-	for _, must := range []string{"INTERVAL 900 SECOND", "HAVING fromContainer > 0", "LIMIT 500", "countIf(" + logOfContainer + ")"} {
+	for _, must := range []string{"INTERVAL 900 SECOND", "HAVING fromContainer > 0", "LIMIT 500", "countIf(" + logquery.LogOfContainer + ")"} {
 		if !strings.Contains(q, must) {
 			t.Errorf("缺 %q：\n%s", must, q)
 		}

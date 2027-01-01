@@ -1,4 +1,4 @@
-package query
+package log
 
 import (
 	"slices"

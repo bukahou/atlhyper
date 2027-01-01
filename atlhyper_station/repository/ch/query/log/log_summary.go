@@ -1,6 +1,6 @@
 // log_summary.go 快照里的日志概况：总数、各级别、最多的服务、各命名空间，与每个服务的错误条数。
 
-package query
+package log
 
 import (
 	"context"
@@ -18,18 +18,18 @@ import (
 // 错误数都由这两段拼出，同一批日志在两处的数才对得上
 var logSummaryWindow = fmt.Sprintf("Timestamp >= now() - INTERVAL %d SECOND", int64(log.SummaryWindow.Seconds()))
 
-// logOfService 说得出是哪个服务的日志。概况只数这些：从容器标准输出收来的没有服务名（采集器只知道是哪个容器打的），
+// LogOfService 说得出是哪个服务的日志。概况只数这些：从容器标准输出收来的没有服务名（采集器只知道是哪个容器打的），
 // 数进来的话，数据库、中间件打几行 ERROR、WARN，集群的「错误日志变多」就会响，而按服务的清单里又找不到是谁
-const logOfService = "ServiceName != ''"
+const LogOfService = "ServiceName != ''"
 
-// logOfContainer 从容器的标准输出收来的日志：与 logOfService 正好分成两半
-const logOfContainer = "ServiceName = ''"
+// LogOfContainer 从容器的标准输出收来的日志：与 LogOfService 正好分成两半
+const LogOfContainer = "ServiceName = ''"
 
 // logErrorCondition 什么算错误：取自 model/log 的级别类别表（与筛选、计数同一份）
 var logErrorCondition = severityInSQL("error")
 
-// logExceptionLevelCondition 记异常的日志认哪些级别：WARN 及以上（约定建议调用一侧的异常记 WARN、服务一侧的记 ERROR）
-var logExceptionLevelCondition = severityInSQL(log.LevelError, log.LevelWarn)
+// LogExceptionLevelCondition 记异常的日志认哪些级别：WARN 及以上（约定建议调用一侧的异常记 WARN、服务一侧的记 ERROR）
+var LogExceptionLevelCondition = severityInSQL(log.LevelError, log.LevelWarn)
 
 // severityInSQL 一个或几个级别类别写成 SeverityText IN ('A', 'B')（取值来自固定的类别表，不来自请求）
 func severityInSQL(levels ...string) string {
@@ -55,7 +55,7 @@ var logSummaryAggQuery = `
 		       countIf(SeverityText = 'DEBUG') AS debugs,
 		       max(Timestamp) AS latest_at
 		FROM otel_logs
-		WHERE ` + logSummaryWindow + ` AND ` + logOfService + ` AND ` + logInCluster + `
+		WHERE ` + logSummaryWindow + ` AND ` + LogOfService + ` AND ` + logInCluster + `
 	`
 
 // logTopServicesQuery 按服务的日志量与最新一条的时间（同一时间窗、同一次分组），从多到少、同数按名字排，最多 log.MaxLogServices 个：
@@ -64,7 +64,7 @@ var logSummaryAggQuery = `
 var logTopServicesQuery = `
 		SELECT ServiceName, count() AS cnt, max(Timestamp) AS latest_at
 		FROM otel_logs
-		WHERE ` + logSummaryWindow + ` AND ` + logOfService + ` AND ` + logInCluster + `
+		WHERE ` + logSummaryWindow + ` AND ` + LogOfService + ` AND ` + logInCluster + `
 		GROUP BY ServiceName
 		ORDER BY cnt DESC, ServiceName
 		LIMIT ` + strconv.Itoa(log.MaxLogServices) + `
@@ -93,7 +93,7 @@ var serviceErrorsQuery = `
 		SELECT ServiceName, ` + sqlpart.ServiceNamespaceExpr("") + ` AS ns, ` + sqlpart.EnvExpr("") + ` AS env, count() AS errors,
 		       tupleElement(` + logMinuteCounts + `, 1) AS minutes, tupleElement(` + logMinuteCounts + `, 2) AS minuteCounts
 		FROM otel_logs
-		WHERE ` + logSummaryWindow + ` AND ` + logErrorCondition + ` AND ` + logOfService + `
+		WHERE ` + logSummaryWindow + ` AND ` + logErrorCondition + ` AND ` + LogOfService + `
 		GROUP BY ServiceName, ns, env
 		ORDER BY ` + sqlpart.OutsideLast("ns") + `, errors DESC, ServiceName, ns, env
 		LIMIT ` + strconv.Itoa(log.MaxServiceErrors) + `

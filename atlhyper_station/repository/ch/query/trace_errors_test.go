@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	logquery "AtlHyper/atlhyper_station/repository/ch/query/log"
 	"AtlHyper/model/apm"
 )
 
@@ -199,7 +200,7 @@ func TestAttachLogErrors_SpanEventBeatsLogRecord(t *testing.T) {
 
 // 读日志正文的两处都带不出容器日志（名单见 TestLogTextIsReadOnlyHere）
 func TestExceptionLogs_OnlyFromApps(t *testing.T) {
-	if !strings.Contains(traceErrorLogsQuery, logOfService) {
+	if !strings.Contains(traceErrorLogsQuery, logquery.LogOfService) {
 		t.Errorf("链路里的异常只取应用日志：\n%s", traceErrorLogsQuery)
 	}
 	if groups, _ := errorLogsSubquery("", nil, nil); !strings.Contains(groups, "SpanId != ''") {

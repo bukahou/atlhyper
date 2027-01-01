@@ -1,6 +1,6 @@
 // log_histogram.go 日志按时间桶的条数，与同一段时间里各服务、命名空间、环境的计数。
 
-package query
+package log
 
 import (
 	"context"
