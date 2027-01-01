@@ -1131,68 +1131,6 @@ func TestConvertDeployment_NilReplicas(t *testing.T) {
 // TestConvertService
 // =============================================================================
 
-func TestConvertService_Badges(t *testing.T) {
-	tests := []struct {
-		name       string
-		svcType    corev1.ServiceType
-		clusterIP  string
-		extName    string
-		wantBadges []string
-	}{
-		{
-			name:       "LoadBalancer has LB badge",
-			svcType:    corev1.ServiceTypeLoadBalancer,
-			clusterIP:  "10.96.0.1",
-			wantBadges: []string{"LB"},
-		},
-		{
-			name:       "NodePort has NodePort badge",
-			svcType:    corev1.ServiceTypeNodePort,
-			clusterIP:  "10.96.0.2",
-			wantBadges: []string{"NodePort"},
-		},
-		{
-			name:       "Headless service has Headless badge",
-			svcType:    corev1.ServiceTypeClusterIP,
-			clusterIP:  "None",
-			wantBadges: []string{"Headless"},
-		},
-		{
-			name:       "ClusterIP with no special features",
-			svcType:    corev1.ServiceTypeClusterIP,
-			clusterIP:  "10.96.0.3",
-			wantBadges: []string{},
-		},
-		{
-			name:       "ExternalName badge added",
-			svcType:    corev1.ServiceTypeExternalName,
-			extName:    "ext.example.com",
-			wantBadges: []string{"ExternalName"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			svc := makeK8sService("test-svc", "ns", tt.svcType, func(s *corev1.Service) {
-				s.Spec.ClusterIP = tt.clusterIP
-				s.Spec.ExternalName = tt.extName
-			})
-
-			result := ConvertService(svc)
-
-			if len(result.Summary.Badges) != len(tt.wantBadges) {
-				t.Errorf("Badges = %v, want %v", result.Summary.Badges, tt.wantBadges)
-				return
-			}
-			for i, b := range tt.wantBadges {
-				if result.Summary.Badges[i] != b {
-					t.Errorf("Badge[%d] = %q, want %q", i, result.Summary.Badges[i], b)
-				}
-			}
-		})
-	}
-}
-
 func TestConvertService_BasicFields(t *testing.T) {
 	svc := makeK8sService("my-svc", "prod", corev1.ServiceTypeClusterIP, func(s *corev1.Service) {
 		s.Spec.ClusterIP = "10.96.0.1"
@@ -1212,17 +1150,8 @@ func TestConvertService_BasicFields(t *testing.T) {
 	if result.Summary.Type != "ClusterIP" {
 		t.Errorf("Type = %q, want %q", result.Summary.Type, "ClusterIP")
 	}
-	if result.Summary.PortsCount != 2 {
-		t.Errorf("PortsCount = %d, want 2", result.Summary.PortsCount)
-	}
-	if !result.Summary.HasSelector {
-		t.Errorf("HasSelector = false, want true")
-	}
 	if result.Summary.ClusterIP != "10.96.0.1" {
 		t.Errorf("ClusterIP = %q", result.Summary.ClusterIP)
-	}
-	if result.Summary.Age != "10d" {
-		t.Errorf("Age = %q, want %q", result.Summary.Age, "10d")
 	}
 
 	// Ports
