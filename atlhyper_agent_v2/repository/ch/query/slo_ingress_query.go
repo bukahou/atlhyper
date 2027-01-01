@@ -3,13 +3,10 @@
 package query
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
-	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -171,22 +168,6 @@ func buildIngressCountQuery(timeFilter string) string {
 		FROM (%s
 		)
 		GROUP BY ns, svc, class
-	`, ingressIncrements(timeFilter, 0))
-}
-
-// IngressTotals 最近 since 里有样本的后端有几个、一共多少请求
-func IngressTotals(ctx context.Context, client sdk.ClickHouseClient, since time.Duration) (backends int, requests float64, err error) {
-	filter := fmt.Sprintf("AND TimeUnix >= now() - INTERVAL %d SECOND", sinceSeconds(since))
-	err = client.QueryRow(ctx, buildIngressTotalsQuery(filter)).Scan(&backends, &requests)
-	return backends, requests, err
-}
-
-func buildIngressTotalsQuery(timeFilter string) string {
-	return fmt.Sprintf(`
-		SELECT uniqExact(ns, svc), sum(increment)
-		FROM (%s
-		)
-		WHERE svc != ''
 	`, ingressIncrements(timeFilter, 0))
 }
 

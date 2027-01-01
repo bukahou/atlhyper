@@ -10,7 +10,6 @@ var oversized = map[string]int{
 	"atlhyper_agent_v2/repository/interfaces.go":             431,
 	"atlhyper_agent_v2/repository/k8s/policy.go":             394,
 	"atlhyper_agent_v2/sdk/impl/k8s/core.go":                 301,
-	"atlhyper_agent_v2/service/snapshot/otel_collector.go":   372,
 	"atlhyper_agent_v2/testutil/mock/k8s_repos.go":           381,
 	"atlhyper_master_v2/actions/suggest_profile.go":          410,
 	"atlhyper_master_v2/actions/watch.go":                    313,

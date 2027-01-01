@@ -160,16 +160,6 @@ type GenericRepository interface {
 // ClickHouse 仓库 — 实现: repository/ch/
 // =============================================================================
 
-// OTelSummaryRepository OTel 概览仓库（定期聚合，随快照上报）
-type OTelSummaryRepository interface {
-	// APM 概览
-	GetAPMSummary(ctx context.Context) (totalServices, healthyServices int, totalRPS, avgSuccessRate, avgP99Ms float64, err error)
-	// SLO 概览
-	GetSLOSummary(ctx context.Context) (ingressServices int, ingressAvgRPS float64, err error)
-	// 基础设施指标概览
-	GetMetricsSummary(ctx context.Context) (monitoredNodes int, avgCPUPct, avgMemPct, maxCPUPct, maxMemPct float64, err error)
-}
-
 // TraceQueryRepository Trace 查询仓库（按需查询）
 //
 // startTime/endTime: 绝对时间（RFC3339），优先于 since 相对时间。

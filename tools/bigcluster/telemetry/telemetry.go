@@ -23,8 +23,7 @@ const (
 // Build 有 services 个服务在报链路时的遥测：服务统计、操作、拓扑、各条曲线、节点指标
 func Build(w *world.World, services int, now time.Time) *cluster.OTelSnapshot {
 	names := w.ServiceNames(services)
-	out := &cluster.OTelSnapshot{TotalServices: len(names), HealthyServices: len(names), AvgSuccessRate: 0.999, MonitoredNodes: w.Size.Nodes,
-		APMTopology: &apm.Topology{CallerSide: true, CallerK8s: true}, Freshness: &cluster.SignalFreshness{MetricsAt: now, TracesAt: now, LogsAt: now}}
+	out := &cluster.OTelSnapshot{APMTopology: &apm.Topology{CallerSide: true, CallerK8s: true}, Freshness: &cluster.SignalFreshness{MetricsAt: now, TracesAt: now, LogsAt: now}}
 	id := func(s world.ServiceName) string { return s.Namespace + "/" + s.Name + "@" + environment }
 	for i, s := range names {
 		load := wave(i, now)

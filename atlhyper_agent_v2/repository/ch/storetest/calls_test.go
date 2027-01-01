@@ -14,7 +14,6 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
-	"AtlHyper/atlhyper_agent_v2/repository/ch"
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/atlhyper_agent_v2/testutil/mock"
@@ -104,7 +103,6 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 		"NewStoreGate":                   as(query.NewStoreGate(client)),
 		"NewHourStatsRepository":         as(query.NewHourStatsRepository(client)),
 		"NewHistoryHoursRepository":      as(query.NewHistoryHoursRepository(client, nodes(), traefikBackends{})),
-		"NewOTelSummaryRepository":       as(ch.NewOTelSummaryRepository(client)),
 	}
 }
 
@@ -133,7 +131,6 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 	hours := repos["NewHourStatsRepository"].value.(repository.HourStatsRepository)
 	history := repos["NewHistoryHoursRepository"].value.(repository.HistoryHoursRepository)
 	stored := repos["NewStoredDataRepository"].value.(repository.StoredDataRepository)
-	summary := repos["NewOTelSummaryRepository"].value.(repository.OTelSummaryRepository)
 	gate := repos["NewStoreGate"].value.(*query.StoreGate)
 
 	from, start, end := now.Add(-time.Hour), now.Add(-time.Hour).Format(time.RFC3339), now.Add(time.Minute).Format(time.RFC3339)
@@ -158,7 +155,6 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"NewSiteHistoryRepository.SiteHistory": one(func(ctx context.Context) (any, error) {
 			return anyOf(repos["NewSiteHistoryRepository"].value.(repository.SiteHistoryRepository).SiteHistory(ctx, now, 15))
 		}),
-		"IngressTotals": one(func(ctx context.Context) (any, error) { return two(query.IngressTotals(ctx, client, lastHour)) }),
 
 		"NewServiceWorkloadRepository.ListServiceWorkloads": one(func(ctx context.Context) (any, error) {
 			return anyOf(repos["NewServiceWorkloadRepository"].value.(repository.ServiceWorkloadRepository).ListServiceWorkloads(ctx, 24*time.Hour))
@@ -480,16 +476,6 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 				return anyOf(probes.Durations(ctx, lastHour, false, []float64{5, 50, 500}, 5*time.Minute))
 			}},
 		},
-
-		"NewOTelSummaryRepository.GetAPMSummary": one(func(ctx context.Context) (any, error) {
-			total, _, _, _, _, err := summary.GetAPMSummary(ctx)
-			return total, err
-		}),
-		"NewOTelSummaryRepository.GetSLOSummary": one(func(ctx context.Context) (any, error) { return two(summary.GetSLOSummary(ctx)) }),
-		"NewOTelSummaryRepository.GetMetricsSummary": one(func(ctx context.Context) (any, error) {
-			total, _, _, _, _, err := summary.GetMetricsSummary(ctx)
-			return total, err
-		}),
 
 		"VerifyMetricsCollected":      does(func(ctx context.Context) { query.VerifyMetricsCollected(ctx, client, true) }),
 		"VerifyOptionalSignals":       does(func(ctx context.Context) { query.VerifyOptionalSignals(ctx, client) }),

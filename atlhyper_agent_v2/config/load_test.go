@@ -51,7 +51,7 @@ func TestLoad_Defaults(t *testing.T) {
 		Kubernetes: KubernetesConfig{KubeConfig: ""},
 		Scheduler: SchedulerConfig{
 			SnapshotInterval: 10 * time.Second, CommandPollInterval: 100 * time.Millisecond,
-			HeartbeatInterval: 15 * time.Second, OTelCacheTTL: 10 * time.Second, OTelDashboardTTL: 30 * time.Second,
+			HeartbeatInterval: 15 * time.Second, OTelDashboardTTL: 30 * time.Second,
 		},
 		Timeout: TimeoutConfig{
 			HTTPClient: 90 * time.Second, SnapshotCollect: 30 * time.Second, CommandPoll: 60 * time.Second,
@@ -74,7 +74,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"AGENT_MASTER_URL": "http://master.example.com:8081", "AGENT_MASTER_TOKEN": " atlk_placeholder-not-a-real-token\n",
 		"AGENT_KUBECONFIG":        "/k/config",
 		"AGENT_SNAPSHOT_INTERVAL": "1s", "AGENT_COMMAND_POLL_INTERVAL": "2s", "AGENT_HEARTBEAT_INTERVAL": "3s",
-		"AGENT_OTEL_CACHE_TTL": "4s", "AGENT_OTEL_DASHBOARD_TTL": "5s",
+		"AGENT_OTEL_DASHBOARD_TTL":  "5s",
 		"AGENT_TIMEOUT_HTTP_CLIENT": "6s", "AGENT_TIMEOUT_SNAPSHOT_COLLECT": "7s", "AGENT_TIMEOUT_COMMAND_POLL": "8s",
 		"AGENT_TIMEOUT_COMMAND_EXEC": "9s", "AGENT_TIMEOUT_COMMAND_REPORT": "10s", "AGENT_TIMEOUT_HEARTBEAT": "11s",
 		"AGENT_CLICKHOUSE_ENDPOINT": "clickhouse://ch.example.com:9000", "AGENT_CLICKHOUSE_DATABASE": "otel",
@@ -90,7 +90,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		Agent:      AgentConfig{ClusterID: "c1", HealthAddr: ":9000"},
 		Master:     MasterConfig{URL: "http://master.example.com:8081", Token: "atlk_placeholder-not-a-real-token"},
 		Kubernetes: KubernetesConfig{KubeConfig: "/k/config"},
-		Scheduler:  SchedulerConfig{SnapshotInterval: time.Second, CommandPollInterval: 2 * time.Second, HeartbeatInterval: 3 * time.Second, OTelCacheTTL: 4 * time.Second, OTelDashboardTTL: 5 * time.Second},
+		Scheduler:  SchedulerConfig{SnapshotInterval: time.Second, CommandPollInterval: 2 * time.Second, HeartbeatInterval: 3 * time.Second, OTelDashboardTTL: 5 * time.Second},
 		Timeout:    TimeoutConfig{HTTPClient: 6 * time.Second, SnapshotCollect: 7 * time.Second, CommandPoll: 8 * time.Second, CommandExec: 9 * time.Second, CommandReport: 10 * time.Second, Heartbeat: 11 * time.Second},
 		ClickHouse: ClickHouseConfig{Endpoint: "clickhouse://ch.example.com:9000", Database: "otel", Timeout: 12 * time.Second, QueryMemoryMiB: 768, ContractCheckDelay: 16 * time.Second, ScrapeMiddleware: true},
 		Probe:      ProbeConfig{Interval: 13 * time.Second, Timeout: 14 * time.Second, ConfigInterval: 15 * time.Second, OTLPEndpoint: "http://collector.example.com:4317"},

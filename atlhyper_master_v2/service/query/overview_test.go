@@ -10,6 +10,7 @@ import (
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/metrics"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -880,9 +881,7 @@ func TestGetOverview_NilEventRepo(t *testing.T) {
 
 func TestGetOTelSnapshot_Found(t *testing.T) {
 	otel := &cluster.OTelSnapshot{
-		TotalServices:   5,
-		HealthyServices: 4,
-		TotalRPS:        120.5,
+		MetricsNodes: make([]metrics.NodeMetrics, 5),
 	}
 	store := &mockStoreForOverview{
 		snapshots: map[string]*cluster.ClusterSnapshot{
@@ -901,8 +900,8 @@ func TestGetOTelSnapshot_Found(t *testing.T) {
 	if result != otel {
 		t.Error("expected exact same OTelSnapshot pointer from snapshot")
 	}
-	if result.TotalServices != 5 {
-		t.Errorf("expected TotalServices=5, got %d", result.TotalServices)
+	if len(result.MetricsNodes) != 5 {
+		t.Errorf("expected 5 nodes, got %d", len(result.MetricsNodes))
 	}
 }
 
@@ -944,11 +943,11 @@ func TestGetOTelTimeline_Delegate(t *testing.T) {
 	entries := []cluster.OTelEntry{
 		{
 			Timestamp: now,
-			Snapshot:  &cluster.OTelSnapshot{TotalServices: 3},
+			Snapshot:  &cluster.OTelSnapshot{MetricsNodes: make([]metrics.NodeMetrics, 3)},
 		},
 		{
 			Timestamp: now.Add(-5 * time.Minute),
-			Snapshot:  &cluster.OTelSnapshot{TotalServices: 2},
+			Snapshot:  &cluster.OTelSnapshot{MetricsNodes: make([]metrics.NodeMetrics, 2)},
 		},
 	}
 	store := &mockStoreForOverview{otelTimeline: entries}
@@ -961,8 +960,8 @@ func TestGetOTelTimeline_Delegate(t *testing.T) {
 	if len(result) != 2 {
 		t.Fatalf("expected 2 entries, got %d", len(result))
 	}
-	if result[0].Snapshot.TotalServices != 3 {
-		t.Errorf("expected first entry TotalServices=3, got %d", result[0].Snapshot.TotalServices)
+	if len(result[0].Snapshot.MetricsNodes) != 3 {
+		t.Errorf("expected first entry to have 3 nodes, got %d", len(result[0].Snapshot.MetricsNodes))
 	}
 }
 

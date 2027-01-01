@@ -39,7 +39,7 @@ var log = logger.Module("Snapshot")
 
 // snapshotService 快照采集服务实现
 //
-// 依赖 20 个 K8s Repository + 可选的 OTel 概览仓库。
+// 依赖 20 个 K8s Repository + 可选的 OTel 列表仓库。
 // 所有 Repository 在创建时注入，支持测试时 mock。
 type snapshotService struct {
 	clusterID string
@@ -76,7 +76,6 @@ type snapshotService struct {
 	kindLastSuccess map[string]time.Time
 
 	// OTel 仓库 (可选，从 ClickHouse 聚合)
-	otelSummaryRepo repository.OTelSummaryRepository
 	dashboardRepo   repository.OTelDashboardRepository
 	runtimeNow      repository.RuntimeNowRepository      // 可选：各服务运行时最新值（没配 ClickHouse 时为 nil）
 	argoApps        repository.ArgoAppRepository         // 可选：Argo CD 应用的同步策略
@@ -91,9 +90,8 @@ type snapshotService struct {
 	// serviceWorkloads 可选：记下的链路服务名 → Deployment（没配 ClickHouse 时为 nil）
 	serviceWorkloads *serviceWorkloadMemory
 
-	// OTel 缓存（分离 TTL：Summary 慢变化 5min / Dashboard 列表快变化 30s）
+	// OTel 缓存：otelCache 是上一份（查失败的信号沿用它的），otelDashboardCache 是列表的（到期再查）
 	otelCache              *cluster.OTelSnapshot
-	otelCacheTime          time.Time
 	otelDashboardCache     *dashboardCacheData
 	otelDashboardCacheTime time.Time
 
@@ -163,7 +161,6 @@ func NewSnapshotService(
 	networkPolicyRepo repository.NetworkPolicyRepository,
 	serviceAccountRepo repository.ServiceAccountRepository,
 	routeRepo repository.RouteRepository,
-	otelSummaryRepo repository.OTelSummaryRepository,
 	dashboardRepo repository.OTelDashboardRepository,
 	conc concentrator.TimeSeriesAggregator,
 	probeCounter repository.ProbeCounter,
@@ -192,7 +189,6 @@ func NewSnapshotService(
 		networkPolicyRepo:  networkPolicyRepo,
 		serviceAccountRepo: serviceAccountRepo,
 		routeRepo:          routeRepo,
-		otelSummaryRepo:    otelSummaryRepo,
 		dashboardRepo:      dashboardRepo,
 		conc:               conc,
 		probeCounter:       probeCounter,

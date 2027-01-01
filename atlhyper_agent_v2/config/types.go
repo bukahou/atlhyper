@@ -17,7 +17,6 @@ type SchedulerConfig struct {
 	SnapshotInterval    time.Duration `env:"AGENT_SNAPSHOT_INTERVAL" envDefault:"10s"`       // 快照采集间隔
 	CommandPollInterval time.Duration `env:"AGENT_COMMAND_POLL_INTERVAL" envDefault:"100ms"` // 指令轮询间隔
 	HeartbeatInterval   time.Duration `env:"AGENT_HEARTBEAT_INTERVAL" envDefault:"15s"`      // 心跳间隔
-	OTelCacheTTL        time.Duration `env:"AGENT_OTEL_CACHE_TTL" envDefault:"10s"`          // OTel 概览缓存 TTL（与快照间隔一致）
 	OTelDashboardTTL    time.Duration `env:"AGENT_OTEL_DASHBOARD_TTL" envDefault:"30s"`      // OTel Dashboard 列表缓存 TTL（dev 可放宽以减轻共用 ClickHouse 压力）
 }
 

@@ -1376,10 +1376,6 @@ snapshot.otel.apmTopology.nodes[].successRate: 小数
 snapshot.otel.apmTopology.nodes[].type: 字符串
 snapshot.otel.apmTopology.nodes[]: 对象
 snapshot.otel.apmTopology: 对象?（空则不带）
-snapshot.otel.avgCpuPct: 小数
-snapshot.otel.avgMemPct: 小数
-snapshot.otel.avgP99Ms: 小数
-snapshot.otel.avgSuccessRate: 小数
 snapshot.otel.conformance.checkedAt: 时刻
 snapshot.otel.conformance.digest: 字符串（空则不带）
 snapshot.otel.conformance.full: 布尔（空则不带）
@@ -1419,9 +1415,6 @@ snapshot.otel.freshness.logsAt: 时刻
 snapshot.otel.freshness.metricsAt: 时刻
 snapshot.otel.freshness.tracesAt: 时刻
 snapshot.otel.freshness: 对象?（空则不带）
-snapshot.otel.healthyServices: int
-snapshot.otel.ingressAvgRps: 小数
-snapshot.otel.ingressServices: int
 snapshot.otel.intake.lost[].firstAt: 时刻
 snapshot.otel.intake.lost[].items: int64
 snapshot.otel.intake.lost[].lastAt: 时刻
@@ -1665,8 +1658,6 @@ snapshot.otel.machines[].vmstat.pswpInPerSec: 小数
 snapshot.otel.machines[].vmstat.pswpOutPerSec: 小数
 snapshot.otel.machines[].vmstat: 对象
 snapshot.otel.machines[]: 对象（空则不带）
-snapshot.otel.maxCpuPct: 小数
-snapshot.otel.maxMemPct: 小数
 snapshot.otel.metricsNodes[].agentMemoryBytes: int64（空则不带）
 snapshot.otel.metricsNodes[].cpu.cores: int
 snapshot.otel.metricsNodes[].cpu.freqHz[]: 小数（空则不带）
@@ -1840,7 +1831,6 @@ snapshot.otel.metricsSummary.maxMemPct: 小数
 snapshot.otel.metricsSummary.onlineNodes: int
 snapshot.otel.metricsSummary.totalNodes: int
 snapshot.otel.metricsSummary: 对象?（空则不带）
-snapshot.otel.monitoredNodes: int
 snapshot.otel.nodeAgentsInstalled: 布尔（空则不带）
 snapshot.otel.nodeMetricsOverdue: 布尔（空则不带）
 snapshot.otel.nodeMetricsSeries[].nodeName: 字符串
@@ -2065,8 +2055,6 @@ snapshot.otel.staleSignals[].kind: 字符串
 snapshot.otel.staleSignals[].lastSuccessAt: 时刻
 snapshot.otel.staleSignals[].unavailable: 布尔（空则不带）
 snapshot.otel.staleSignals[]: 对象（空则不带）
-snapshot.otel.totalRps: 小数
-snapshot.otel.totalServices: int
 snapshot.otel.volumesNow[].capacityBytes: int64
 snapshot.otel.volumesNow[].namespace: 字符串
 snapshot.otel.volumesNow[].pvc: 字符串

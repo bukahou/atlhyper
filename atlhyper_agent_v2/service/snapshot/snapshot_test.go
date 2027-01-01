@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/testutil/mock"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 // newTestService creates a snapshotService with all mocks wired up.
@@ -520,14 +521,14 @@ func TestCalculateNamespaceResources_QuotaAssociation(t *testing.T) {
 
 func TestGetOTelSnapshot_NilRepo(t *testing.T) {
 	svc := newTestService()
-	// otelSummaryRepo is nil by default
+	// dashboardRepo is nil by default
 
 	snapshot, err := svc.Collect(context.Background())
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
 	if snapshot.OTel != nil {
-		t.Errorf("OTel should be nil when otelSummaryRepo is nil, got %+v", snapshot.OTel)
+		t.Errorf("OTel should be nil when dashboardRepo is nil, got %+v", snapshot.OTel)
 	}
 }
 
@@ -535,40 +536,40 @@ func TestGetOTelSnapshot_NilRepo(t *testing.T) {
 // TestGetOTelSnapshot_CacheBehavior
 // ---------------------------------------------------------------------------
 
+// setDashboardTTL 换掉列表的缓存时长，测完改回去（全局配置，别的测试也在读）
+func setDashboardTTL(t *testing.T, ttl time.Duration) {
+	t.Helper()
+	old := config.GlobalConfig.Scheduler.OTelDashboardTTL
+	config.GlobalConfig.Scheduler.OTelDashboardTTL = ttl
+	t.Cleanup(func() { config.GlobalConfig.Scheduler.OTelDashboardTTL = old })
+}
+
 func TestGetOTelSnapshot_CacheBehavior(t *testing.T) {
 	// Set cache TTL for test
-	config.GlobalConfig.Scheduler.OTelCacheTTL = 5 * time.Minute
+	setDashboardTTL(t, 5*time.Minute)
 
 	var callCount int64
-	otelRepo := &mock.OTelSummaryRepository{
-		GetAPMSummaryFn: func(_ context.Context) (int, int, float64, float64, float64, error) {
-			atomic.AddInt64(&callCount, 1)
-			return 10, 8, 100.0, 99.5, 15.0, nil
-		},
-		GetSLOSummaryFn: func(_ context.Context) (int, float64, error) {
-			return 5, 50.0, nil
-		},
-		GetMetricsSummaryFn: func(_ context.Context) (int, float64, float64, float64, float64, error) {
-			return 4, 45.0, 60.0, 80.0, 85.0, nil
-		},
-	}
+	otelRepo := nodeReadingsRepo(func(context.Context) ([]metrics.NodeMetrics, error) {
+		atomic.AddInt64(&callCount, 1)
+		return make([]metrics.NodeMetrics, 10), nil
+	})
 
 	svc := newTestService(func(s *snapshotService) {
-		s.otelSummaryRepo = otelRepo
+		s.dashboardRepo = otelRepo
 	})
 
 	ctx := context.Background()
 
-	// First call: should invoke GetAPMSummaryFn
+	// First call: should invoke ListAllNodeMetrics
 	result1 := svc.getOTelSnapshot(ctx)
 	if result1 == nil {
 		t.Fatal("first call returned nil")
 	}
-	if result1.TotalServices != 10 {
-		t.Errorf("TotalServices = %d, want 10", result1.TotalServices)
+	if len(result1.MetricsNodes) != 10 {
+		t.Errorf("nodes = %d, want 10", len(result1.MetricsNodes))
 	}
 	if atomic.LoadInt64(&callCount) != 1 {
-		t.Errorf("GetAPMSummaryFn call count = %d, want 1", atomic.LoadInt64(&callCount))
+		t.Errorf("ListAllNodeMetrics call count = %d, want 1", atomic.LoadInt64(&callCount))
 	}
 
 	// Second call (within TTL): should return cached result
@@ -577,18 +578,15 @@ func TestGetOTelSnapshot_CacheBehavior(t *testing.T) {
 		t.Fatal("second call returned nil")
 	}
 	if atomic.LoadInt64(&callCount) != 1 {
-		t.Errorf("GetAPMSummaryFn call count = %d after cached call, want 1", atomic.LoadInt64(&callCount))
+		t.Errorf("ListAllNodeMetrics call count = %d after cached call, want 1", atomic.LoadInt64(&callCount))
 	}
 
 	// Verify cached data is the same
-	if result2.TotalServices != 10 {
-		t.Errorf("cached TotalServices = %d, want 10", result2.TotalServices)
+	if len(result2.MetricsNodes) != 10 {
+		t.Errorf("cached nodes = %d, want 10", len(result2.MetricsNodes))
 	}
-	if result2.IngressServices != 5 {
-		t.Errorf("cached IngressServices = %d, want 5", result2.IngressServices)
-	}
-	if result2.MonitoredNodes != 4 {
-		t.Errorf("cached MonitoredNodes = %d, want 4", result2.MonitoredNodes)
+	if result2.MetricsSummary == nil || result2.MetricsSummary.TotalNodes != 10 {
+		t.Errorf("cached MetricsSummary = %+v, want 10 nodes", result2.MetricsSummary)
 	}
 }
 
@@ -598,24 +596,16 @@ func TestGetOTelSnapshot_CacheBehavior(t *testing.T) {
 
 func TestGetOTelSnapshot_CacheExpiry(t *testing.T) {
 	// Set very short TTL to test expiry
-	config.GlobalConfig.Scheduler.OTelCacheTTL = 1 * time.Millisecond
+	setDashboardTTL(t, time.Millisecond)
 
 	var callCount int64
-	otelRepo := &mock.OTelSummaryRepository{
-		GetAPMSummaryFn: func(_ context.Context) (int, int, float64, float64, float64, error) {
-			atomic.AddInt64(&callCount, 1)
-			return 10, 8, 100.0, 99.5, 15.0, nil
-		},
-		GetSLOSummaryFn: func(_ context.Context) (int, float64, error) {
-			return 5, 50.0, nil
-		},
-		GetMetricsSummaryFn: func(_ context.Context) (int, float64, float64, float64, float64, error) {
-			return 4, 45.0, 60.0, 80.0, 85.0, nil
-		},
-	}
+	otelRepo := nodeReadingsRepo(func(context.Context) ([]metrics.NodeMetrics, error) {
+		atomic.AddInt64(&callCount, 1)
+		return make([]metrics.NodeMetrics, 10), nil
+	})
 
 	svc := newTestService(func(s *snapshotService) {
-		s.otelSummaryRepo = otelRepo
+		s.dashboardRepo = otelRepo
 	})
 
 	ctx := context.Background()

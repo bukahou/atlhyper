@@ -98,33 +98,10 @@ type OTelEntry struct {
 
 // OTelSnapshot OTel 可观测性快照（Agent 从 ClickHouse 定期聚合）
 //
-// 包含两类数据：
-//   - 标量摘要（15 个字段）：用于概览卡片展示
-//   - Dashboard 列表（8 个字段）：用于 Dashboard 页面直读，避免 Command 机制的延迟
-//
+// Dashboard 列表供页面直读，避免 Command 机制的延迟；检测也读它。
 // 随快照一起上报给 Master，Master 内存直读即可返回前端。
 // 详细数据（Trace Detail、Log Query 等）仍通过 Command 机制按需查询。
 type OTelSnapshot struct {
-	// ===== 标量摘要 =====
-
-	// APM 服务概览
-	TotalServices   int     `json:"totalServices"`
-	HealthyServices int     `json:"healthyServices"`
-	TotalRPS        float64 `json:"totalRps"`
-	AvgSuccessRate  float64 `json:"avgSuccessRate"`
-	AvgP99Ms        float64 `json:"avgP99Ms"`
-
-	// SLO 概览
-	IngressServices int     `json:"ingressServices"`
-	IngressAvgRPS   float64 `json:"ingressAvgRps"`
-
-	// 基础设施指标概览
-	MonitoredNodes int     `json:"monitoredNodes"`
-	AvgCPUPct      float64 `json:"avgCpuPct"`
-	AvgMemPct      float64 `json:"avgMemPct"`
-	MaxCPUPct      float64 `json:"maxCpuPct"`
-	MaxMemPct      float64 `json:"maxMemPct"`
-
 	// ===== Dashboard 列表数据 =====
 
 	// Metrics Dashboard
