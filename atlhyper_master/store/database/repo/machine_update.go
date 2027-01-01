@@ -18,7 +18,7 @@ func newMachineUpdateRepo(db *sql.DB, dialect database.MachineUpdateDialect) *ma
 
 func (r *machineUpdateRepo) ListLive(ctx context.Context) ([]*database.MachineUpdate, error) {
 	query, args := r.dialect.SelectLive()
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *machineUpdateRepo) Save(ctx context.Context, rows []*database.MachineUpdate, remove []string) error {
@@ -44,7 +44,7 @@ func (r *machineUpdateRepo) Save(ctx context.Context, rows []*database.MachineUp
 
 func (r *machineUpdateRepo) ListAuto(ctx context.Context) ([]string, error) {
 	query, args := r.dialect.SelectAuto()
-	rows, err := queryNotifyRows(ctx, r.db, r.dialect.ScanAuto, query, args...)
+	rows, err := queryRows(ctx, r.db, r.dialect.ScanAuto, query, args...)
 	if err != nil {
 		return nil, err
 	}

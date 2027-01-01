@@ -18,7 +18,7 @@ func newMachineItemRepo(db *sql.DB, dialect database.MachineItemDialect) *machin
 
 func (r *machineItemRepo) ListLive(ctx context.Context, kinds ...string) ([]*database.MachineItem, error) {
 	query, args := r.dialect.SelectLive(kinds)
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *machineItemRepo) Save(ctx context.Context, items []*database.MachineItem) error {
@@ -50,7 +50,7 @@ func (r *machineItemRepo) together(ctx context.Context, n int, statement func(i 
 
 func (r *machineItemRepo) SetQuiet(ctx context.Context, ref database.MachineItemRef, quiet bool) error {
 	query, args := r.dialect.UpdateQuiet(ref, quiet)
-	affected, err := execNotifyAffected(ctx, r.db, query, args...)
+	affected, err := execAffected(ctx, r.db, query, args...)
 	if err == nil && affected == 0 {
 		err = database.ErrMachineItemNotFound
 	}

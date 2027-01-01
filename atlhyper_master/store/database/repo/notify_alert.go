@@ -26,7 +26,7 @@ func (r *notifyAlertRepo) Upsert(ctx context.Context, alert *database.NotifyAler
 
 func (r *notifyAlertRepo) Get(ctx context.Context, fingerprint string) (*database.NotifyAlert, error) {
 	query, args := r.dialect.SelectByFingerprint(fingerprint)
-	alert, found, err := queryNotifyRow(ctx, r.db, r.dialect.ScanRow, query, args...)
+	alert, found, err := queryRow(ctx, r.db, r.dialect.ScanRow, query, args...)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -35,17 +35,17 @@ func (r *notifyAlertRepo) Get(ctx context.Context, fingerprint string) (*databas
 
 func (r *notifyAlertRepo) ListFiring(ctx context.Context) ([]*database.NotifyAlert, error) {
 	query, args := r.dialect.SelectFiring()
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *notifyAlertRepo) ListHeldResolved(ctx context.Context) ([]*database.NotifyAlert, error) {
 	query, args := r.dialect.SelectHeldResolved()
-	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+	return queryRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
 func (r *notifyAlertRepo) DeleteResolvedBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteResolvedBefore(before)
-	return execNotifyAffected(ctx, r.db, query, args...)
+	return execAffected(ctx, r.db, query, args...)
 }
 
 var _ database.NotifyAlertRepository = (*notifyAlertRepo)(nil)

@@ -41,7 +41,7 @@ func (r *notifySMTPRepo) scanRow(rows *sql.Rows) (smtpRow, error) {
 // 解不开（密钥换过、数据损坏）时同样按没有设置处理：管理员在界面上重新填写即可，发信会因未配置而失败并留下记录
 func (r *notifySMTPRepo) Get(ctx context.Context) (*database.NotifySMTP, error) {
 	query, args := r.dialect.Select()
-	row, found, err := queryNotifyRow(ctx, r.db, r.scanRow, query, args...)
+	row, found, err := queryRow(ctx, r.db, r.scanRow, query, args...)
 	if err != nil || !found {
 		return nil, err
 	}

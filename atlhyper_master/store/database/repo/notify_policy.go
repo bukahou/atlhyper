@@ -20,7 +20,7 @@ func newNotifyPolicyRepo(db *sql.DB, dialect database.NotifyPolicyDialect) *noti
 
 func (r *notifyPolicyRepo) Get(ctx context.Context) (*database.NotifyPolicy, error) {
 	query, args := r.dialect.Select()
-	policy, found, err := queryNotifyRow(ctx, r.db, r.dialect.ScanRow, query, args...)
+	policy, found, err := queryRow(ctx, r.db, r.dialect.ScanRow, query, args...)
 	if err != nil {
 		return nil, err
 	}
