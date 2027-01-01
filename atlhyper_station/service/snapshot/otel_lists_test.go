@@ -22,11 +22,14 @@ func TestOTelLists_NamesDistinct(t *testing.T) {
 	}
 }
 
-// 没查到时标出来的是这六路，随快照送出去的先后也是这样
+// 没查到时标出来的是这几路，随快照送出去的先后也是这样。不标的只有本进程自己数的那一路：它没有查不到
 func TestOTelLists_MarkedOnes(t *testing.T) {
 	want := []string{
 		cluster.OTelSignalAPMServices, cluster.OTelSignalLogs, cluster.OTelSignalRuntime,
 		cluster.OTelSignalNodeMetrics, cluster.OTelSignalIngressSLO, cluster.OTelSignalTopology,
+		cluster.OTelSignalAPMOperations, cluster.OTelSignalRecentTraces, cluster.OTelSignalVolumes,
+		cluster.OTelSignalMachines, cluster.OTelSignalMachineScripts, cluster.OTelSignalMachineContainers,
+		cluster.OTelSignalIntake, cluster.OTelSignalPacketDrops,
 	}
 	if !slices.Equal(trackedOTelSignals, want) {
 		t.Errorf("标出来的几路 %v，要 %v", trackedOTelSignals, want)

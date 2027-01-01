@@ -82,9 +82,9 @@ func (c *check) probes() {
 	}
 }
 
-// drops 网络层丢的包：只有 Cilium 给得出
+// drops 网络层丢的包：只有 Cilium 给得出。这一轮没查到、也没有上一份时说不出收没收到，不写
 func (c *check) drops() {
-	if c.reach != reachOK || c.otel == nil {
+	if c.reach != reachOK || c.otel == nil || c.otel.Unread(cluster.OTelSignalPacketDrops) {
 		return
 	}
 	if d := c.otel.PacketDrops; d != nil && len(d.Nodes) > 0 {

@@ -26,7 +26,7 @@ type reading struct {
 	failingSince                  time.Time // 现在这一段连续失败从哪一次开始；不知道为零（ProbeHostStatus.FailingSince）
 	host, errorType, certNotAfter string    // 探测的域名；最近一次失败的类别（probe.Error*），打得开为空；证书什么时候到期（RFC 3339）
 	recoveredAt                   time.Time // 看连续失败的：最近一次没打开之后第一次打得开的时刻（ProbeHostStatus.RecoveredAt）
-	// notNew 这一轮不是新证据（服务统计是同一批请求或沿用的，aiops.ServiceStatsNotNew）：照样显示，不推进计时
+	// notNew 这一轮不是新证据（服务统计是同一批请求或沿用的，aiops.ServiceStatsNotNew；存储卷用量是沿用的）：照样显示，不推进计时
 	notNew bool
 	windowed
 }

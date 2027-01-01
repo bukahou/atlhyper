@@ -188,7 +188,7 @@ func (w *sceneWorld) annotate(d *cluster.Deployment, a *sceneApp, now time.Time)
 		}
 	}
 	condition := func(typ, status, reason string, at time.Time) {
-		d.Status.Conditions = append(d.Status.Conditions, cluster.DeploymentCondition{Type: typ, Status: status, Reason: reason, LastUpdateTime: at, LastTransitionTime: at})
+		d.Status.Conditions = append(d.Status.Conditions, cluster.DeploymentCondition{Type: typ, Status: status, Reason: reason, LastUpdateTime: at})
 	}
 	if d.Summary.Available >= int32(a.want-a.want/4) {
 		condition("Available", "True", "MinimumReplicasAvailable", moved)

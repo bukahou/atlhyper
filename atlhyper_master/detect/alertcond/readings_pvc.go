@@ -17,6 +17,7 @@ func pvcReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric 
 	var mountedBy map[string]string // PVC → 挂着它的 Pod（同一命名空间）
 	var out []reading
 	wholeDisk, seen := snap.WholeDiskVolumes(), map[string]bool{}
+	_, reused := snap.OTel.ReusedFrom(cluster.OTelSignalVolumes)
 	for _, v := range snap.OTel.VolumesNow {
 		if v.Namespace != t.Namespace || (t.Name != "" && v.PVC != t.Name) || v.CapacityBytes <= 0 {
 			continue
@@ -32,7 +33,7 @@ func pvcReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric 
 			mountedBy = podsMountingPVCs(snap, t.Namespace)
 		}
 		r := reading{entityKey: aiops.EntityKey(v.Namespace, "pvc", v.PVC), kind: "pvc", namespace: v.Namespace, name: v.PVC,
-			value: float64(v.UsedBytes) / float64(v.CapacityBytes) * 100}
+			value: float64(v.UsedBytes) / float64(v.CapacityBytes) * 100, notNew: reused}
 		if pod := mountedBy[v.PVC]; pod != "" {
 			r.entityKey, r.kind, r.name = aiops.EntityKey(v.Namespace, "pod", pod), "pod", pod
 		}

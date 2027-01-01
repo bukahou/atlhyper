@@ -36,7 +36,7 @@ func desired(spec *int32, observed int32) int32 {
 	return observed
 }
 
-// updatedAt 上次更新：变更记录里最近一次发布；没有时用 fallback（Deployment 取最新 ReplicaSet 的创建时间，其余取创建时间）
+// updatedAt 上次更新：变更记录里最近一次发布；没有时用 fallback（Deployment 取 lastRollout，其余取创建时间）
 func updatedAt(latest map[string]time.Time, key string, fallback time.Time) string {
 	if t, ok := latest[key]; ok {
 		return t.UTC().Format(rfc3339)
@@ -64,17 +64,6 @@ func imageText(ref string) string {
 		return name + "@" + digest[:digestShown]
 	}
 	return last
-}
-
-// newestReplicaSet 最新那个 ReplicaSet 的创建时间
-func newestReplicaSet(rs []cluster.ReplicaSetBrief) time.Time {
-	var t time.Time
-	for _, r := range rs {
-		if r.CreatedAt.After(t) {
-			t = r.CreatedAt
-		}
-	}
-	return t
 }
 
 // claimStorage 每个实例申请的存储，如「data 20Gi · logs 5Gi」

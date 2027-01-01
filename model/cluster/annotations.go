@@ -103,14 +103,7 @@ func (s *ClusterSnapshot) DropManifestCopyAnnotations() {
 		dropManifestCopies(s.Ingresses[i].Annotations)
 	}
 	for i := range s.Namespaces {
-		namespace := &s.Namespaces[i]
-		dropManifestCopies(namespace.Annotations)
-		for j := range namespace.Quotas {
-			dropManifestCopies(namespace.Quotas[j].Annotations)
-		}
-		for j := range namespace.LimitRanges {
-			dropManifestCopies(namespace.LimitRanges[j].Annotations)
-		}
+		dropManifestCopies(s.Namespaces[i].Annotations)
 	}
 	for i := range s.ResourceQuotas {
 		dropManifestCopies(s.ResourceQuotas[i].Annotations)

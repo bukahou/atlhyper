@@ -26,15 +26,15 @@ func (c *Concentrator) BackfillSite(points []cluster.SLOSitePoint) {
 func (c *Concentrator) BackfillNode(name string, points []cluster.NodeMetricsPoint) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	ring := c.nodeRings[name]
-	if ring == nil {
-		ring = &nodeMetricsRing{}
-		c.nodeRings[name] = ring
+	held := c.nodeRings[name]
+	if held == nil {
+		held = &ring[cluster.NodeMetricsPoint]{}
+		c.nodeRings[name] = held
 	}
 	for _, p := range points {
-		if minute := alignMinute(p.Timestamp); ring.minutes[int(minute%ringCapacity)] < minute {
+		if minute := alignMinute(p.Timestamp); held.minutes[int(minute%ringCapacity)] < minute {
 			p.Timestamp = p.Timestamp.Truncate(time.Minute)
-			ring.put(minute, p)
+			held.put(minute, p)
 		}
 	}
 }

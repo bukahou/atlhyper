@@ -76,6 +76,9 @@ func (h *ObserveHandler) TracesOperations(w http.ResponseWriter, r *http.Request
 	shown := model.WindowLast(int(apm.SnapshotWindow/time.Minute), time.Now())
 	if window == nil && (len(otel.APMOperations) > 0 || len(otel.APMServices) == 0) {
 		rows = otel.APMOperations
+		if at, reused := otel.ReusedFrom(cluster.OTelSignalAPMOperations); reused {
+			shown = model.WindowLast(int(apm.SnapshotWindow/time.Minute), at) // 沿用着上一份：到它查到的时刻为止，不是到现在
+		}
 	} else {
 		if window == nil { // 有服务却没有一个接口：那一份快照没取到接口统计，现查
 			window, ttl = snapshotWindow()

@@ -186,12 +186,10 @@ func New() (*Agent, error) {
 		Dashboard: dashboardRepo, Concentrator: conc, ProbeCounter: probeQueryRepo,
 	}, snapshotOpts...)
 
-	commandSvc := commandsvc.NewCommandService(
-		cfg.Agent.ClusterID,
-		kinds.Pods, k8srepo.NewGenericRepository(k8sClient),
-		traceQueryRepo, logQueryRepo, metricsQueryRepo, capacityQueryRepo, probeQueryRepo,
-		commandOpts...,
-	)
+	commandSvc := commandsvc.NewCommandService(commandsvc.Deps{
+		ClusterID: cfg.Agent.ClusterID, Pods: kinds.Pods, Generic: k8srepo.NewGenericRepository(k8sClient),
+		Traces: traceQueryRepo, Logs: logQueryRepo, Metrics: metricsQueryRepo, Capacity: capacityQueryRepo, Probes: probeQueryRepo,
+	}, commandOpts...)
 
 	// 4.1 外部探测：结果以 OTLP 指标发给采集器；没配出口时照跑但不发（页面上没有数据）
 	probeEmitter := probesvc.NewNopEmitter()

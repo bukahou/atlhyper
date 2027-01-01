@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/model/cluster"
 	"AtlHyper/model/metrics"
 )
 
@@ -18,7 +19,7 @@ func (f *fakeDrops) RecentPacketDrops(context.Context) (*metrics.PacketDrops, er
 	return f.drops, f.err
 }
 
-// 各节点的丢包随概览带上；这一轮查不到时沿用上一份（它自己带着查的时刻），不标成采集不全；命中缓存的轮次也带着
+// 各节点的丢包随概览带上；这一轮查不到时沿用上一份、标出来；命中缓存的轮次也带着
 func TestGetOTelSnapshot_PacketDrops(t *testing.T) {
 	s := newDedupService(&dedupCounters{}, nil, nil)
 	if snap := s.getOTelSnapshot(t.Context()); snap.PacketDrops != nil {
@@ -34,7 +35,8 @@ func TestGetOTelSnapshot_PacketDrops(t *testing.T) {
 			t.Fatalf("%+v", snap.PacketDrops)
 		}
 		prepare()
-		if snap := s.getOTelSnapshot(t.Context()); snap.PacketDrops != f.drops || len(snap.StaleSignals) != 0 {
+		snap := s.getOTelSnapshot(t.Context())
+		if _, reused := snap.ReusedFrom(cluster.OTelSignalPacketDrops); snap.PacketDrops != f.drops || reused != (f.err != nil) {
 			t.Errorf("%s：%+v %+v", name, snap.PacketDrops, snap.StaleSignals)
 		}
 	}

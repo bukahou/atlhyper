@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/services/tracesteps"
 	"AtlHyper/model/apm"
+	"AtlHyper/model/cluster"
 	"AtlHyper/model/command"
 )
 
@@ -57,7 +58,8 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 
 	// 按命名空间或环境筛：快照里的最近链路只带服务名，分不开两个命名空间（或两个环境）里同名的服务。
 	// 快照这段时间里同名的服务只有所选的那一个时照旧用快照；还有别的时按快照同一个时间窗经 Agent 查
-	if params := traceListParams(r); params.Service != "" && sharesServiceName(otel.APMServices, params.Service, params.Scope()) {
+	// 这一轮没查到、也没有上一份可沿用时空着的那一份不是「没有」，同样现查
+	if params := traceListParams(r); otel.Unread(cluster.OTelSignalRecentTraces) || params.Service != "" && sharesServiceName(otel.APMServices, params.Service, params.Scope()) {
 		params.TimeWindow = command.TimeWindow{Since: fmt.Sprintf("%dm", int(apm.SnapshotWindow.Minutes()))}
 		h.writeTraceList(w, r, clusterID, params, 30*time.Second)
 		return

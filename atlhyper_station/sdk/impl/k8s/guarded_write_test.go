@@ -156,7 +156,7 @@ func newLike(o runtime.Object) runtime.Object {
 // agent 一个 Agent 进程：每次都是新建的（重建之后内存里什么都不剩）
 func (f *fakeCluster) agent() service.CommandService {
 	var repo repository.GenericRepository = k8srepo.NewGenericRepository(&Client{clientset: f.cs})
-	return commandsvc.NewCommandService("c1", &mock.PodRepository{}, repo, nil, nil, nil, nil, nil)
+	return commandsvc.NewCommandService(commandsvc.Deps{ClusterID: "c1", Pods: &mock.PodRepository{}, Generic: repo})
 }
 
 var issuedAt = time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)

@@ -38,8 +38,11 @@ func TestDecodeSnapshot_SameAsUnmarshal(t *testing.T) {
 		"空对象":          `{}`,
 		"列表为 null 与为空": `{"clusterId":"c1","pods":null,"nodes":[],"otel":null,"summary":{}}`,
 		"不认识的键":        `{"clusterId":"c1","later":{"a":[1,2,{"b":null}]},"pods":[{"summary":{"name":"a","later":1}}]}`,
-		"键的大小写不同":      `{"ClusterID":"c1","PODS":[{"summary":{"name":"a"}}],"otel":{"APMServices":[{"name":"checkout"}]}}`,
-		"后面还有别的内容":     `{"clusterId":"c1"}` + "\n",
+		"上一版多送的几样": `{"clusterId":"c1","namespaces":[{"summary":{"name":"shop"},"quotas":[{"name":"q"}],"limitRanges":[{"name":"l"}]}],` +
+			`"deployments":[{"summary":{"name":"checkout"},"status":{"conditions":[{"type":"Progressing","status":"True","message":"m","lastUpdateTime":"2026-11-20T00:00:00Z","lastTransitionTime":"2026-11-20T00:00:00Z"}]}}],` +
+			`"statefulSets":[{"summary":{"name":"db"},"spec":{"volumeClaimTemplates":[{"name":"data","storage":"20Gi","selector":{"a":"b"}}]}}],"jobs":[{"conditions":[{"type":"Complete","status":"True","lastUpdateTime":"x"}]}]}`,
+		"键的大小写不同":  `{"ClusterID":"c1","PODS":[{"summary":{"name":"a"}}],"otel":{"APMServices":[{"name":"checkout"}]}}`,
+		"后面还有别的内容": `{"clusterId":"c1"}` + "\n",
 	}
 	for name, raw := range cases {
 		t.Run(name, func(t *testing.T) {

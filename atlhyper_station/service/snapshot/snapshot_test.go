@@ -454,58 +454,6 @@ func TestCalculateNamespaceResources_PodPhases(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// TestCalculateNamespaceResources_QuotaAssociation
-// ---------------------------------------------------------------------------
-
-func TestCalculateNamespaceResources_QuotaAssociation(t *testing.T) {
-	svc := newTestService()
-
-	snapshot := &cluster.ClusterSnapshot{
-		Namespaces: []cluster.Namespace{
-			{Summary: cluster.NamespaceSummary{Name: "ns-a"}},
-			{Summary: cluster.NamespaceSummary{Name: "ns-b"}},
-		},
-		ResourceQuotas: []cluster.ResourceQuota{
-			{Name: "quota-1", Namespace: "ns-a"},
-			{Name: "quota-2", Namespace: "ns-a"},
-			{Name: "quota-3", Namespace: "ns-b"},
-		},
-		LimitRanges: []cluster.LimitRange{
-			{Name: "lr-1", Namespace: "ns-b"},
-		},
-	}
-
-	svc.calculateNamespaceResources(snapshot)
-
-	var nsA, nsB *cluster.Namespace
-	for i := range snapshot.Namespaces {
-		switch snapshot.Namespaces[i].GetName() {
-		case "ns-a":
-			nsA = &snapshot.Namespaces[i]
-		case "ns-b":
-			nsB = &snapshot.Namespaces[i]
-		}
-	}
-
-	if nsA == nil || nsB == nil {
-		t.Fatal("failed to find namespaces")
-	}
-
-	if len(nsA.Quotas) != 2 {
-		t.Errorf("ns-a quotas = %d, want 2", len(nsA.Quotas))
-	}
-	if len(nsB.Quotas) != 1 {
-		t.Errorf("ns-b quotas = %d, want 1", len(nsB.Quotas))
-	}
-	if len(nsA.LimitRanges) != 0 {
-		t.Errorf("ns-a limitRanges = %d, want 0", len(nsA.LimitRanges))
-	}
-	if len(nsB.LimitRanges) != 1 {
-		t.Errorf("ns-b limitRanges = %d, want 1", len(nsB.LimitRanges))
-	}
-}
-
-// ---------------------------------------------------------------------------
 // TestGetOTelSnapshot_NilRepo
 // ---------------------------------------------------------------------------
 

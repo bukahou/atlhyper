@@ -19,19 +19,19 @@ const ringCapacity = 60 // 60 分钟 = 1 小时
 
 // Concentrator 本地时序聚合器
 type Concentrator struct {
-	nodeRings map[string]*nodeMetricsRing
-	sloRings  map[string]*sloMetricsRing
-	siteRing  siteRing // 全站（各入口合起来）
-	apmRings  map[apm.ServiceRef]*apmMetricsRing
+	nodeRings map[string]*ring[cluster.NodeMetricsPoint]
+	sloRings  map[string]*ring[cluster.SLOTimePoint]
+	siteRing  ring[cluster.SLOSitePoint] // 全站（各入口合起来）
+	apmRings  map[apm.ServiceRef]*ring[cluster.APMTimePoint]
 	mu        sync.RWMutex
 }
 
 // NewConcentrator 创建 Concentrator
 func NewConcentrator() TimeSeriesAggregator {
 	return &Concentrator{
-		nodeRings: make(map[string]*nodeMetricsRing),
-		sloRings:  make(map[string]*sloMetricsRing),
-		apmRings:  make(map[apm.ServiceRef]*apmMetricsRing),
+		nodeRings: make(map[string]*ring[cluster.NodeMetricsPoint]),
+		sloRings:  make(map[string]*ring[cluster.SLOTimePoint]),
+		apmRings:  make(map[apm.ServiceRef]*ring[cluster.APMTimePoint]),
 	}
 }
 
@@ -54,24 +54,24 @@ func (c *Concentrator) Ingest(
 		if !node.HasRates(metrics.SectionCPU) {
 			continue // 一个点里有一样还不知道就不给这个点，不拿 0 充数
 		}
-		ring, ok := c.nodeRings[node.NodeName]
+		held, ok := c.nodeRings[node.NodeName]
 		if !ok {
-			ring = &nodeMetricsRing{}
-			c.nodeRings[node.NodeName] = ring
+			held = &ring[cluster.NodeMetricsPoint]{}
+			c.nodeRings[node.NodeName] = held
 		}
 
-		ring.put(minute, NodePoint(node, truncated))
+		held.put(minute, NodePoint(node, truncated))
 	}
 
 	// SLO Ingress
 	for i := range sloIngress {
 		svc := &sloIngress[i]
-		ring, ok := c.sloRings[svc.ServiceKey]
+		held, ok := c.sloRings[svc.ServiceKey]
 		if !ok {
-			ring = &sloMetricsRing{}
-			c.sloRings[svc.ServiceKey] = ring
+			held = &ring[cluster.SLOTimePoint]{}
+			c.sloRings[svc.ServiceKey] = held
 		}
-		ring.put(minute, cluster.SLOTimePoint{
+		held.put(minute, cluster.SLOTimePoint{
 			Timestamp: truncated,
 			RPS:       svc.RPS,
 			ErrorRate: svc.ErrorRate,
@@ -94,12 +94,12 @@ func (c *Concentrator) Ingest(
 		svc := &apmServices[i]
 		// 按（命名空间，服务名，环境）分：不同命名空间、不同环境里的同名服务各有各的曲线
 		key := svc.Ref()
-		ring, ok := c.apmRings[key]
+		held, ok := c.apmRings[key]
 		if !ok {
-			ring = &apmMetricsRing{namespace: svc.Namespace, name: svc.Name, environment: svc.Environment}
-			c.apmRings[key] = ring
+			held = &ring[cluster.APMTimePoint]{}
+			c.apmRings[key] = held
 		}
-		ring.put(minute, cluster.APMTimePoint{
+		held.put(minute, cluster.APMTimePoint{
 			Timestamp:   truncated,
 			RPS:         svc.RPS,
 			SuccessRate: svc.SuccessRate,
@@ -120,8 +120,8 @@ func (c *Concentrator) FlushNodeSeries() []cluster.NodeMetricsTimeSeries {
 
 	result := make([]cluster.NodeMetricsTimeSeries, 0, len(c.nodeRings))
 	now := alignMinute(time.Now())
-	for name, ring := range c.nodeRings {
-		points := ring.flush(now)
+	for name, held := range c.nodeRings {
+		points := held.flush(now)
 		if len(points) > 0 {
 			result = append(result, cluster.NodeMetricsTimeSeries{
 				NodeName: name,
@@ -139,8 +139,8 @@ func (c *Concentrator) FlushSLOSeries() []cluster.SLOServiceTimeSeries {
 
 	result := make([]cluster.SLOServiceTimeSeries, 0, len(c.sloRings))
 	now := alignMinute(time.Now())
-	for name, ring := range c.sloRings {
-		points := ring.flush(now)
+	for name, held := range c.sloRings {
+		points := held.flush(now)
 		if len(points) > 0 {
 			result = append(result, cluster.SLOServiceTimeSeries{
 				ServiceName: name,
@@ -165,13 +165,13 @@ func (c *Concentrator) FlushAPMSeries() []cluster.APMServiceTimeSeries {
 
 	result := make([]cluster.APMServiceTimeSeries, 0, len(c.apmRings))
 	now := alignMinute(time.Now())
-	for _, ring := range c.apmRings {
-		points := ring.flush(now)
+	for ref, held := range c.apmRings {
+		points := held.flush(now)
 		if len(points) > 0 {
 			result = append(result, cluster.APMServiceTimeSeries{
-				ServiceName: ring.name,
-				Namespace:   ring.namespace,
-				Environment: ring.environment,
+				ServiceName: ref.Name,
+				Namespace:   ref.Namespace,
+				Environment: ref.Environment,
 				Points:      points,
 			})
 		}
@@ -182,124 +182,4 @@ func (c *Concentrator) FlushAPMSeries() []cluster.APMServiceTimeSeries {
 // alignMinute 截断到分钟边界（Unix 分钟数）
 func alignMinute(ts time.Time) int64 {
 	return ts.Unix() / 60
-}
-
-// ================================================================
-// nodeMetricsRing — 节点指标环形缓冲
-// ================================================================
-
-type nodeMetricsRing struct {
-	points  [ringCapacity]cluster.NodeMetricsPoint
-	minutes [ringCapacity]int64 // 对应分钟时间戳
-}
-
-func (r *nodeMetricsRing) put(minute int64, pt cluster.NodeMetricsPoint) {
-	idx := int(minute % ringCapacity)
-	r.minutes[idx] = minute
-	r.points[idx] = pt
-}
-
-func (r *nodeMetricsRing) flush(nowMinute int64) []cluster.NodeMetricsPoint {
-	result := make([]cluster.NodeMetricsPoint, 0, ringCapacity)
-	for i := 0; i < ringCapacity; i++ {
-		// 从最旧到最新
-		m := nowMinute - int64(ringCapacity-1) + int64(i)
-		idx := int(m % ringCapacity)
-		if idx < 0 {
-			idx += ringCapacity
-		}
-		if r.minutes[idx] == m {
-			result = append(result, r.points[idx])
-		}
-	}
-	return result
-}
-
-// ================================================================
-// sloMetricsRing — SLO 指标环形缓冲
-// ================================================================
-
-type sloMetricsRing struct {
-	points  [ringCapacity]cluster.SLOTimePoint
-	minutes [ringCapacity]int64
-}
-
-func (r *sloMetricsRing) put(minute int64, pt cluster.SLOTimePoint) {
-	idx := int(minute % ringCapacity)
-	r.minutes[idx] = minute
-	r.points[idx] = pt
-}
-
-func (r *sloMetricsRing) flush(nowMinute int64) []cluster.SLOTimePoint {
-	result := make([]cluster.SLOTimePoint, 0, ringCapacity)
-	for i := 0; i < ringCapacity; i++ {
-		m := nowMinute - int64(ringCapacity-1) + int64(i)
-		idx := int(m % ringCapacity)
-		if idx < 0 {
-			idx += ringCapacity
-		}
-		if r.minutes[idx] == m {
-			result = append(result, r.points[idx])
-		}
-	}
-	return result
-}
-
-// siteRing 全站一分钟一个点
-type siteRing struct {
-	points  [ringCapacity]cluster.SLOSitePoint
-	minutes [ringCapacity]int64
-}
-
-func (r *siteRing) put(minute int64, pt cluster.SLOSitePoint) {
-	idx := int(minute % ringCapacity)
-	r.minutes[idx], r.points[idx] = minute, pt
-}
-
-func (r *siteRing) flush(nowMinute int64) []cluster.SLOSitePoint {
-	result := make([]cluster.SLOSitePoint, 0, ringCapacity)
-	for i := 0; i < ringCapacity; i++ {
-		m := nowMinute - int64(ringCapacity-1) + int64(i)
-		idx := int(m % ringCapacity)
-		if idx < 0 {
-			idx += ringCapacity
-		}
-		if r.minutes[idx] == m {
-			result = append(result, r.points[idx])
-		}
-	}
-	return result
-}
-
-// ================================================================
-// apmMetricsRing — APM 指标环形缓冲
-// ================================================================
-
-type apmMetricsRing struct {
-	namespace   string
-	name        string
-	environment string
-	points      [ringCapacity]cluster.APMTimePoint
-	minutes     [ringCapacity]int64
-}
-
-func (r *apmMetricsRing) put(minute int64, pt cluster.APMTimePoint) {
-	idx := int(minute % ringCapacity)
-	r.minutes[idx] = minute
-	r.points[idx] = pt
-}
-
-func (r *apmMetricsRing) flush(nowMinute int64) []cluster.APMTimePoint {
-	result := make([]cluster.APMTimePoint, 0, ringCapacity)
-	for i := 0; i < ringCapacity; i++ {
-		m := nowMinute - int64(ringCapacity-1) + int64(i)
-		idx := int(m % ringCapacity)
-		if idx < 0 {
-			idx += ringCapacity
-		}
-		if r.minutes[idx] == m {
-			result = append(result, r.points[idx])
-		}
-	}
-	return result
 }

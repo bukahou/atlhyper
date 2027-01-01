@@ -33,6 +33,21 @@ func pvcInput(name string, threshold float64) model.ConditionInput {
 		Op: model.ConditionOpAbove, Threshold: ptr(threshold), ForSeconds: ptr(0), Severity: severity.High, Enabled: ptr(true)}
 }
 
+// 沿用着上一份的用量照样显示，不算新证据（不推进计时，也不据此认好了）
+func TestPVCReadings_ReusedIsNotNew(t *testing.T) {
+	snap := pvcSnap()
+	for _, reused := range []bool{false, true} {
+		if reused {
+			snap.OTel.StaleSignals = []cluster.StaleKind{{Kind: cluster.OTelSignalVolumes, LastSuccessAt: time.Now()}}
+		}
+		for _, r := range readings(snap, model.ConditionTarget{Kind: model.ConditionTargetPVC, Namespace: "data"}, "pvc.usage_pct") {
+			if r.notNew != reused {
+				t.Errorf("沿用着上一份 %v：%s 的 notNew 是 %v", reused, r.entityKey, r.notNew)
+			}
+		}
+	}
+}
+
 // 存储卷用量：按命名空间（+ PVC 名）筛；容量不知道的不算；挂在 Pod 上的读数落在那个 Pod（事件主体随之是它的工作负载），没挂的落在 PVC 自身
 func TestPVCReadings(t *testing.T) {
 	snap := pvcSnap()
