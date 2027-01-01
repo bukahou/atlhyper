@@ -36,7 +36,7 @@ import (
 	eventsync "AtlHyper/atlhyper_master/intake/sync"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/notify/notifier"
 	"AtlHyper/atlhyper_master/notify/notifier/channel"
 	"AtlHyper/atlhyper_master/notify/notifier/source"
@@ -102,7 +102,7 @@ type flowMaster struct {
 	workloads  servicememory.Memory
 	engine     aiops.Engine
 	proc       processor.Processor
-	enricher   *enricher.Enricher
+	enricher   *investigation.Enricher
 	planner    *actions.PlanService
 	postmortem *postmortem.Service
 	notify     *notifier.Manager
@@ -230,7 +230,7 @@ func (r *flowRig) assemble() {
 		}
 	}
 	cmdOps := operations.NewCommandService(m.bus, db.Command, storePresence{store: m.store})
-	m.enricher = enricher.NewEnricher(db.AIOpsIncident, db.AIReport, &flowAI{rig: r})
+	m.enricher = investigation.NewEnricher(db.AIOpsIncident, db.AIReport, &flowAI{rig: r})
 	m.enricher.SetStore(m.store)
 	m.enricher.SetEventSource(db.Event)
 	m.enricher.SetAnalysisToolPolicy(2, func(string) bool { return true })
@@ -518,7 +518,7 @@ func (f *flowAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.Analy
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	if req.Finish.Name() != enricher.ReportName {
+	if req.Finish.Name() != investigation.ReportName {
 		return nil, fmt.Errorf("不起草复盘")
 	}
 	proposals := make([]string, len(plan.changes))

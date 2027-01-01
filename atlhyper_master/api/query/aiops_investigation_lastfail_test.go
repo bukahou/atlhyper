@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -21,7 +21,7 @@ func TestGetIncidentInvestigation_FailedRerunKeepsConclusion(t *testing.T) {
 			Findings: `{"summary":"s","rootCause":{"statement":"隧道断了"},"confirmed":[],"ruledOut":[],"open":[],"confidence":0.8}`, Proposals: "[]"},
 		{ID: 41, Role: "analysis", Trigger: "auto_escalation", CreatedAt: at.Add(-time.Hour), RootCauseAnalysis: "更早的结论"},
 	}
-	failed := &aiops.InvestigationFailedDetail{InvestigationFailure: aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, Trigger: enricher.TriggerManual,
+	failed := &aiops.InvestigationFailedDetail{InvestigationFailure: aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, Trigger: investigation.TriggerManual,
 		ErrorCode: ai.CodeBudgetExhausted, StartedAt: at.Add(2 * time.Hour), RejectedParts: []string{}}, RequestedBy: "bob", Note: "看一下 DNS"}
 	q := &AIOpsQuery{aiReportRepo: reportsOf{list: list}, aiopsAI: runningAnalyzer{failed: failed}}
 	got, err := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)

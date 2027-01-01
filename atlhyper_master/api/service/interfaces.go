@@ -8,7 +8,7 @@ import (
 	"context"
 	"time"
 
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -105,7 +105,7 @@ type QueryAIOps interface {
 	GetIncidentsOverview(ctx context.Context, clusterID string, loc *time.Location, now time.Time) (*model.IncidentsOverview, error)
 	// GetIncidentsOverviewExcluding 同上（同一个算法），主体在 exclude 命名空间里的事件先去掉再数（给 AI 的）
 	GetIncidentsOverviewExcluding(ctx context.Context, clusterID string, loc *time.Location, now time.Time, exclude []string) (*model.IncidentsOverview, error)
-	SummarizeIncident(ctx context.Context, incidentID string) (*enricher.SummarizeResponse, error)
+	SummarizeIncident(ctx context.Context, incidentID string) (*investigation.SummarizeResponse, error)
 }
 
 // QueryOverview 集群概览、Agent 状态、事件、单资源查询

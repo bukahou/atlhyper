@@ -10,16 +10,16 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 )
 
 type fakeTrigger struct {
 	running map[string]bool
-	jobs    map[string]enricher.AnalysisJob
-	last    enricher.AnalysisRequest
+	jobs    map[string]investigation.AnalysisJob
+	last    investigation.AnalysisRequest
 }
 
-func (f *fakeTrigger) TriggerAnalysis(req enricher.AnalysisRequest) bool {
+func (f *fakeTrigger) TriggerAnalysis(req investigation.AnalysisRequest) bool {
 	f.last = req
 	if f.running[req.IncidentID] {
 		return false
@@ -28,7 +28,7 @@ func (f *fakeTrigger) TriggerAnalysis(req enricher.AnalysisRequest) bool {
 	return true
 }
 
-func (f *fakeTrigger) AnalysisStatus(id string) (enricher.AnalysisJob, bool) {
+func (f *fakeTrigger) AnalysisStatus(id string) (investigation.AnalysisJob, bool) {
 	j, ok := f.jobs[id]
 	return j, ok
 }
@@ -41,7 +41,7 @@ func newTriggerHandler(f *fakeTrigger) *AIOpsAIHandler {
 
 // 重复触发：不再启动第二个，告诉前端「已在进行」，前端照常轮询状态
 func TestAnalyzeHandler_AlreadyRunning(t *testing.T) {
-	f := &fakeTrigger{running: map[string]bool{}, jobs: map[string]enricher.AnalysisJob{}}
+	f := &fakeTrigger{running: map[string]bool{}, jobs: map[string]investigation.AnalysisJob{}}
 	h := newTriggerHandler(f)
 	call := func() map[string]any {
 		rec := httptest.NewRecorder()
@@ -67,7 +67,7 @@ func TestAnalyzeHandler_Note(t *testing.T) {
 		newTriggerHandler(f).AnalyzeHandler(rec, req)
 		return rec
 	}
-	f := &fakeTrigger{running: map[string]bool{}, jobs: map[string]enricher.AnalysisJob{}}
+	f := &fakeTrigger{running: map[string]bool{}, jobs: map[string]investigation.AnalysisJob{}}
 	if rec := serve(f, `{"incidentId":"inc-1","note":"  这是测试对象，dd 是故意的  "}`); rec.Code != http.StatusOK {
 		t.Fatalf("带说明：%d %s", rec.Code, rec.Body)
 	}
@@ -75,12 +75,12 @@ func TestAnalyzeHandler_Note(t *testing.T) {
 		t.Errorf("发起的人（下发者）：%+v", f.last.Requester)
 	}
 	f.last.Requester = nil
-	if f.last != (enricher.AnalysisRequest{IncidentID: "inc-1", Trigger: enricher.TriggerManual, RequestedBy: "#3", Note: "这是测试对象，dd 是故意的"}) {
+	if f.last != (investigation.AnalysisRequest{IncidentID: "inc-1", Trigger: investigation.TriggerManual, RequestedBy: "#3", Note: "这是测试对象，dd 是故意的"}) {
 		t.Errorf("交给分析的：%+v", f.last)
 	}
-	ok := strings.Repeat("长", enricher.MaxAnalysisNote)
+	ok := strings.Repeat("长", investigation.MaxAnalysisNote)
 	if rec := serve(&fakeTrigger{running: map[string]bool{}}, `{"incidentId":"inc-2","note":"`+ok+`"}`); rec.Code != http.StatusOK {
-		t.Errorf("正好 %d 字应接受：%d", enricher.MaxAnalysisNote, rec.Code)
+		t.Errorf("正好 %d 字应接受：%d", investigation.MaxAnalysisNote, rec.Code)
 	}
 	for name, body := range map[string]string{
 		"超长":   `{"incidentId":"inc-1","note":"` + ok + `长"}`,

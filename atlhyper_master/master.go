@@ -69,7 +69,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/sync"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/notify/notifier"
 	"AtlHyper/atlhyper_master/onboard/conformance"
 	"AtlHyper/atlhyper_master/resolve/postmortem"
@@ -117,7 +117,7 @@ type Master struct {
 	alertManager  notifier.AlertManager
 	// AIOps 引擎与它的分析（事件变化触发的后台分析）
 	aiopsEngine   aiops.Engine
-	aiopsEnricher *enricher.Enricher
+	aiopsEnricher *investigation.Enricher
 	// 只增不减的数据定期按保留期清理
 	retentionJobs []retentionJob
 	lostResults   *operations.CommandService // 把执行结果没记下来的指令在历史里记为结果未知（启动时与之后每分钟）
@@ -328,7 +328,7 @@ func NewMaster() (*Master, error) {
 	log.Info("AI 服务初始化完成 (动态配置)")
 
 	// 7.1 初始化 AIOps Enricher（通过 ai.AIService 接口调用 LLM，不再直接操作 investigate/llm）
-	aiopsEnricher := enricher.NewEnricher(db.AIOpsIncident, db.AIReport, aiService)
+	aiopsEnricher := investigation.NewEnricher(db.AIOpsIncident, db.AIReport, aiService)
 	aiopsEnricher.SetStore(store)              // OTel 上下文丰富：读取 OTelSnapshot
 	aiopsEnricher.SetPodMetrics(podMetrics)    // 事件 Pod 的内存曲线进调查上下文（没采到时写明）
 	aiopsEnricher.SetNodeHistory(agentQueries) // 调查上下文的节点走势：快照盖不住起点前 2 小时时经 Agent 查节点历史

@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/mq"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/services/entrypath"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -42,7 +42,7 @@ type QueryServiceDeps struct {
 	EventRepo    database.ClusterEventRepository // 必需（Alert Trends）
 	SLORepo      database.SLORepository          // 必需（Phase 2 新增）
 	AIOpsEngine  aiops.Engine                    // 可选，nil = AIOps 查询返回空
-	AIOpsAI      *enricher.Enricher              // 可选，nil = AI 增强禁用
+	AIOpsAI      *investigation.Enricher         // 可选，nil = AI 增强禁用
 	LogGaps      LogGapReader                    // 可选，nil = 日志新鲜度不判断流
 	Clocks       ClockReader                     // 可选，nil = 不看集群的时钟差多少
 	Telemetry    TelemetryGapReader              // 可选，nil = 存储还没就绪时说不出最后一条数据在什么时候

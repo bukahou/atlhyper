@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"AtlHyper/atlhyper_master/investigate/ai/ownrecords"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/investigate/mcpserver"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/self/telemetry"
@@ -28,7 +28,7 @@ func ownAITools(cfg *config.AppConfig, names []string, mcpEnabled bool, stats da
 	for _, name := range names {
 		own.Tools = append(own.Tools, model.GenAIOwnTool{Name: name, MCP: slices.Contains(exposed, name)})
 	}
-	for _, name := range enricher.ReportToolNames() {
+	for _, name := range investigation.ReportToolNames() {
 		own.Tools = append(own.Tools, model.GenAIOwnTool{Name: name, Report: true})
 	}
 	return own

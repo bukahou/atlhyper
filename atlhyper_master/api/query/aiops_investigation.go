@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/aiops/incident"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -44,7 +44,7 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 	}
 	if q.aiopsAI != nil {
 		job, ok := q.aiopsAI.AnalysisStatus(incidentID)
-		if ok && job.State == enricher.JobRunning {
+		if ok && job.State == investigation.JobRunning {
 			out.Status, out.StartedAt = model.InvestigationRunning, job.StartedAt.UTC().Format(time.RFC3339)
 			out.RequestedBy, out.Note, out.QueuedBehind = job.RequestedBy, job.Note, job.QueuedBehind
 			out.Steps = view.flatten(runningRounds(job), job.StartedAt)
@@ -72,7 +72,7 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 		case failed != nil && latest == nil:
 			out.Status, out.ErrorCode, out.StartedAt = model.InvestigationFailed, failed.ErrorCode, failed.StartedAt.UTC().Format(time.RFC3339)
 			out.RequestedBy, out.Note = failed.RequestedBy, failed.Note
-			if ok && job.State == enricher.JobFailed && job.StartedAt.Equal(failed.StartedAt) {
+			if ok && job.State == investigation.JobFailed && job.StartedAt.Equal(failed.StartedAt) {
 				out.Steps = view.flatten(runningRounds(job), job.StartedAt) // 失败的那一次的各步与退回的各处只在内存里
 			}
 			out.ReportRejections, out.RejectedParts = failed.ReportRejections, slices.Clone(failed.RejectedParts)
@@ -163,7 +163,7 @@ func failedAfter(failed *aiops.InvestigationFailedDetail, latest *database.AIRep
 
 // withHistory 补上说明的上限与以前的几次深度分析（earlier 新的在前，不含正在显示的那份）
 func withHistory(out *model.IncidentInvestigation, earlier []*database.AIReport) (*model.IncidentInvestigation, error) {
-	out.NoteMaxLength = enricher.MaxAnalysisNote
+	out.NoteMaxLength = investigation.MaxAnalysisNote
 	if out.Moments == nil {
 		out.Moments = []aiops.IncidentMoment{}
 	}

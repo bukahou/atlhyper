@@ -12,15 +12,15 @@ import (
 	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/api/service"
-	"AtlHyper/atlhyper_master/investigate/enricher"
+	"AtlHyper/atlhyper_master/investigate/investigation"
 )
 
 // AnalyzeTrigger 深度分析触发接口
 type AnalyzeTrigger interface {
 	// TriggerAnalysis 异步启动；同一事件已在分析中返回 false；发起的人、说明与 trigger 写入报告
-	TriggerAnalysis(req enricher.AnalysisRequest) bool
+	TriggerAnalysis(req investigation.AnalysisRequest) bool
 	// AnalysisStatus 最近一次分析的状态；查不到返回 false
-	AnalysisStatus(incidentID string) (enricher.AnalysisJob, bool)
+	AnalysisStatus(incidentID string) (investigation.AnalysisJob, bool)
 }
 
 // AIOpsAIHandler AIOps AI 增强 Handler
@@ -71,16 +71,16 @@ func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	note := strings.TrimSpace(req.Note)
-	if utf8.RuneCountInString(note) > enricher.MaxAnalysisNote {
-		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, fmt.Sprintf("说明最多 %d 字", enricher.MaxAnalysisNote))
+	if utf8.RuneCountInString(note) > investigation.MaxAnalysisNote {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, fmt.Sprintf("说明最多 %d 字", investigation.MaxAnalysisNote))
 		return
 	}
 
 	// 事件编号在请求体里：交给审计当对象
 	middleware.RecordAuditTarget(r.Context(), "", req.IncidentID)
 	requester := handler.RequesterOf(r)
-	started := h.trigger.TriggerAnalysis(enricher.AnalysisRequest{
-		IncidentID: req.IncidentID, Trigger: enricher.TriggerManual,
+	started := h.trigger.TriggerAnalysis(investigation.AnalysisRequest{
+		IncidentID: req.IncidentID, Trigger: investigation.TriggerManual,
 		// 重新调查时写进提示词：没有名字的人是编号
 		RequestedBy: middleware.GetPrincipal(r.Context()).OutsideName, Requester: &requester, Note: note,
 	})
