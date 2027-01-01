@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_station/repository/ch/query"
+	middlewarequery "AtlHyper/atlhyper_station/repository/ch/query/middleware"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/middleware"
 )
@@ -45,7 +45,7 @@ func sendMiddleware(t testing.TB, now time.Time) {
 
 // checkMiddleware 送进去的几条，查出来最后是多少、涨了多少、隔了多久都对得上
 func checkMiddleware(t *testing.T, client sdk.ClickHouseClient) {
-	samples, err := query.NewMiddlewareRepository(client).RecentSamples(context.Background())
+	samples, err := middlewarequery.NewMiddlewareRepository(client).RecentSamples(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func sendUsualEvicted(t testing.TB, now time.Time) {
 
 // checkUsualEvicted 三个小时都算进去了；取的是最忙的那几个小时，不是平均
 func checkUsualEvicted(t *testing.T, client sdk.ClickHouseClient) {
-	usual, err := query.NewMiddlewareRepository(client).UsualEvicted(context.Background())
+	usual, err := middlewarequery.NewMiddlewareRepository(client).UsualEvicted(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func checkUsualEvicted(t *testing.T, client sdk.ClickHouseClient) {
 
 // checkMiddlewareCalls 应用连数据库的那几段，查出来是谁、连的哪个地址、用的哪个库
 func checkMiddlewareCalls(t *testing.T, client sdk.ClickHouseClient) {
-	calls, err := query.NewMiddlewareRepository(client).RecentCalls(context.Background())
+	calls, err := middlewarequery.NewMiddlewareRepository(client).RecentCalls(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func checkMiddlewareCalls(t *testing.T, client sdk.ClickHouseClient) {
 
 // checkMiddlewareHistory 连接数四次都在；命令数的头一次算不出每秒多少，中间重启过的那一次从 0 接着算
 func checkMiddlewareHistory(t *testing.T, client sdk.ClickHouseClient) {
-	curves, err := query.NewMiddlewareHistoryRepository(client).MiddlewareHistory(context.Background(), namespace, []string{redisPod}, time.Now().Add(-time.Hour), time.Now().Add(time.Minute))
+	curves, err := middlewarequery.NewMiddlewareHistoryRepository(client).MiddlewareHistory(context.Background(), namespace, []string{redisPod}, time.Now().Add(-time.Hour), time.Now().Add(time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}

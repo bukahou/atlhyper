@@ -1,6 +1,6 @@
 // middleware_calls.go 各服务连了哪几处数据库、缓存：链路里调用一侧的段，按调用方与它写的地址分。
 
-package query
+package middleware
 
 import (
 	"context"

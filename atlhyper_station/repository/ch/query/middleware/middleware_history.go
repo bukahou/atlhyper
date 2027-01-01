@@ -1,4 +1,4 @@
-package query
+package middleware
 
 import (
 	"cmp"
