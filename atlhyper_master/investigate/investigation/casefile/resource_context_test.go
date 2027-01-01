@@ -247,3 +247,15 @@ func TestResourceSections_InMessageNotSystem(t *testing.T) {
 		t.Error("后台分析同样写在消息里")
 	}
 }
+
+// A2：相似历史事件按根因实体查询，必须排除当前事件本身（曾把自己当成「相同 ID 的历史事件」）
+func TestExcludeIncident(t *testing.T) {
+	list := []*database.AIOpsIncident{{ID: "inc-cur"}, {ID: "inc-old-001"}, {ID: "inc-old-002"}}
+	got := excludeIncident(list, "inc-cur")
+	if len(got) != 2 || got[0].ID != "inc-old-001" || got[1].ID != "inc-old-002" {
+		t.Errorf("got %+v", got)
+	}
+	if got := excludeIncident(nil, "x"); len(got) != 0 {
+		t.Errorf("nil → 空，得到 %+v", got)
+	}
+}

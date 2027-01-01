@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/cluster"
+	"AtlHyper/model/kube"
 )
 
 // A10：后台分析不能调工具，只看得到风险与时间线 → 只能写「原因未知」。
@@ -153,5 +154,41 @@ func TestBuildPodStateContext_NoTerminationRecord(t *testing.T) {
 	}
 	if strings.Contains(got, "没有被结束过") {
 		t.Errorf("不得写成没有被结束过：\n%s", got)
+	}
+}
+
+// 功能三③：Pod → ReplicaSet → Deployment；解析不到就说未知，不靠去 hash 猜名
+func TestPodOwner_Resolution(t *testing.T) {
+	rs := cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: "web-7d9f", Namespace: "ns", OwnerKind: "Deployment", OwnerName: "web"}}
+	pod := func(name, ownerKind, ownerName string) cluster.Pod {
+		p := casefiletest.PodWith("ns", name, cluster.PodContainerDetail{Name: "app", State: "running"})
+		p.Summary.OwnerKind, p.Summary.OwnerName = ownerKind, ownerName
+		return p
+	}
+	snap := &cluster.ClusterSnapshot{
+		ReplicaSets: []cluster.ReplicaSet{rs},
+		Pods: []cluster.Pod{
+			pod("web-7d9f-a", "ReplicaSet", "web-7d9f"),
+			pod("api-5c4b-b", "ReplicaSet", "api-5c4b"), // RS 不在快照
+			pod("db-0", "StatefulSet", "db"),
+			pod("store-0", "StoreCluster", "store-0"), // 自定义资源
+		},
+	}
+	entities := []*database.AIOpsIncidentEntity{
+		{EntityKey: "ns/pod/web-7d9f-a"}, {EntityKey: "ns/pod/api-5c4b-b"}, {EntityKey: "ns/pod/db-0"}, {EntityKey: "ns/pod/store-0"},
+	}
+	got := buildPodStateContext(snap, entities, incidentRound{})
+	for _, want := range []string{
+		"所属: Deployment ns/web（经 ReplicaSet web-7d9f）",
+		"所属: ReplicaSet api-5c4b（上级未知）",
+		"所属: StatefulSet ns/db",
+		"所属: StoreCluster ns/store-0（自定义资源：AtlHyper 不记录它的变更，查对象的工具也读不了它；查变更与对象时按 Pod 查）",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("缺 %q：\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "Deployment ns/api") {
+		t.Errorf("不得猜 Deployment 名：\n%s", got)
 	}
 }

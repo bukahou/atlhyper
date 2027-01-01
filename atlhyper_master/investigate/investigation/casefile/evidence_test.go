@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/ai/prompts"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/model/cluster"
-	"AtlHyper/model/kube"
 )
 
 // 功能三①：异常时长与 48h 观察期分开写（曾把累计到当前时刻的 2.4h 当成持续时间）
@@ -40,42 +40,6 @@ func TestBuildSummary_SeparatesActiveAndObservation(t *testing.T) {
 	noRecord := &database.AIOpsIncident{ID: "inc-3", State: "recovery", StartedAt: t0, DurationS: 720}
 	if got := buildSummary(noRecord, timeline[:1]); !strings.Contains(got, "异常持续: 未记录") {
 		t.Errorf("recovery 但时间线无恢复记录：\n%s", got)
-	}
-}
-
-// 功能三③：Pod → ReplicaSet → Deployment；解析不到就说未知，不靠去 hash 猜名
-func TestPodOwner_Resolution(t *testing.T) {
-	rs := cluster.ReplicaSet{CommonMeta: kube.CommonMeta{Name: "web-7d9f", Namespace: "ns", OwnerKind: "Deployment", OwnerName: "web"}}
-	pod := func(name, ownerKind, ownerName string) cluster.Pod {
-		p := casefiletest.PodWith("ns", name, cluster.PodContainerDetail{Name: "app", State: "running"})
-		p.Summary.OwnerKind, p.Summary.OwnerName = ownerKind, ownerName
-		return p
-	}
-	snap := &cluster.ClusterSnapshot{
-		ReplicaSets: []cluster.ReplicaSet{rs},
-		Pods: []cluster.Pod{
-			pod("web-7d9f-a", "ReplicaSet", "web-7d9f"),
-			pod("api-5c4b-b", "ReplicaSet", "api-5c4b"), // RS 不在快照
-			pod("db-0", "StatefulSet", "db"),
-			pod("store-0", "StoreCluster", "store-0"), // 自定义资源
-		},
-	}
-	entities := []*database.AIOpsIncidentEntity{
-		{EntityKey: "ns/pod/web-7d9f-a"}, {EntityKey: "ns/pod/api-5c4b-b"}, {EntityKey: "ns/pod/db-0"}, {EntityKey: "ns/pod/store-0"},
-	}
-	got := buildPodStateContext(snap, entities, incidentRound{})
-	for _, want := range []string{
-		"所属: Deployment ns/web（经 ReplicaSet web-7d9f）",
-		"所属: ReplicaSet api-5c4b（上级未知）",
-		"所属: StatefulSet ns/db",
-		"所属: StoreCluster ns/store-0（自定义资源：AtlHyper 不记录它的变更，查对象的工具也读不了它；查变更与对象时按 Pod 查）",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("缺 %q：\n%s", want, got)
-		}
-	}
-	if strings.Contains(got, "Deployment ns/api") {
-		t.Errorf("不得猜 Deployment 名：\n%s", got)
 	}
 }
 
@@ -141,5 +105,22 @@ func TestSummary_FailingPercent(t *testing.T) {
 	}
 	if got := buildSummary(&database.AIOpsIncident{ID: "inc-1"}, nil); strings.Contains(got, "请求失败的比例") {
 		t.Errorf("不知道的不写：%s", got)
+	}
+}
+
+// 现有配置随调查上下文（消息）给模型，带对照的做法；系统提示词逐字不变
+func TestWorkloadConstraints_InIncidentContextNotSystemPrompt(t *testing.T) {
+	inc := &database.AIOpsIncident{ID: "inc-a", ClusterID: "cluster-a", State: "incident", Severity: "high",
+		Subject: "shop/deployment/checkout", RootCause: "shop/pod/checkout-7c9-abcde"}
+	ev := &IncidentEvidence{Incident: inc, snapshot: casefiletest.ConstraintsSnapshot()}
+	user := prompts.BuildAnalysisUserPrompt(ev.PromptContext(0))
+	for _, w := range []string{"## 改动前要对照的现有配置（集群快照）", "期望 1 个副本", "ReadWriteOnce", "与应用允不允许几个实例同时写入是两件事"} {
+		if !strings.Contains(user, w) {
+			t.Errorf("调查上下文里缺「%s」", w)
+		}
+	}
+	system := prompts.BuildAnalysisPrompt(8, "submit_report", prompts.CodeReading{}, nil)
+	if strings.Contains(system, "改动前要对照的现有配置") || strings.Contains(system, "期望 1 个副本") {
+		t.Error("现有配置只进消息，不进系统提示词")
 	}
 }

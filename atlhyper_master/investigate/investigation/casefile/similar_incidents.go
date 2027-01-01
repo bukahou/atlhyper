@@ -31,17 +31,6 @@ func BuildSimilarMatches(historical []*database.AIOpsIncident) []SimilarMatch {
 	return matches
 }
 
-// excludeIncident 从历史列表中去掉当前事件本身（按根因实体查询会把它自己查出来）
-func excludeIncident(list []*database.AIOpsIncident, id string) []*database.AIOpsIncident {
-	out := make([]*database.AIOpsIncident, 0, len(list))
-	for _, inc := range list {
-		if inc.ID != id {
-			out = append(out, inc)
-		}
-	}
-	return out
-}
-
 // withoutExpected 去掉计划内的中断：给模型看的「这个对象以前出过的事件」不含它们，否则次数会把发布也算成故障
 func withoutExpected(list []*database.AIOpsIncident) []*database.AIOpsIncident {
 	return slices.DeleteFunc(slices.Clone(list), (*database.AIOpsIncident).IsExpected)

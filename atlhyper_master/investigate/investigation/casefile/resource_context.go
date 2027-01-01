@@ -250,3 +250,14 @@ func (src *Sources) collectResources(ctx context.Context, inc *database.AIOpsInc
 	}
 	return gatherResources(ctx, in)
 }
+
+// excludeIncident 从历史列表中去掉当前事件本身（按根因实体查询会把它自己查出来）
+func excludeIncident(list []*database.AIOpsIncident, id string) []*database.AIOpsIncident {
+	out := make([]*database.AIOpsIncident, 0, len(list))
+	for _, inc := range list {
+		if inc.ID != id {
+			out = append(out, inc)
+		}
+	}
+	return out
+}
