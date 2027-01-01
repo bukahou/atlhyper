@@ -104,18 +104,3 @@ func (g *DependencyGraph) Adjacency() map[string][]string {
 func (g *DependencyGraph) Reverse() map[string][]string {
 	return g.reverse
 }
-
-// TraceResult 链路追踪结果
-type TraceResult struct {
-	Nodes []*GraphNode `json:"nodes"`
-	Edges []*GraphEdge `json:"edges"`
-	Depth int          `json:"depth"`
-}
-
-// DiffResult 图变更结果
-type DiffResult struct {
-	AddedNodes   []string
-	RemovedNodes []string
-	AddedEdges   []*GraphEdge
-	RemovedEdges []*GraphEdge
-}

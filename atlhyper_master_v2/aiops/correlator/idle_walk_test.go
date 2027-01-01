@@ -15,8 +15,8 @@ func callerCalleeIncidents(now time.Time) []grouping.Candidate {
 	}
 }
 
-// 一天没调用的边：调用方的事件不再归到被调方下面、链路追踪不再走到被调方；对照：59 分钟前调过时照旧
-func TestCallsIdle_GroupingAndTraceSkipIdleEdge(t *testing.T) {
+// 一天没调用的边：调用方的事件不再归到被调方下面；对照：59 分钟前调过时照旧
+func TestCallsIdle_GroupingSkipsIdleEdge(t *testing.T) {
 	for name, tc := range map[string]struct {
 		ago    time.Duration
 		linked bool
@@ -29,13 +29,6 @@ func TestCallsIdle_GroupingAndTraceSkipIdleEdge(t *testing.T) {
 		links := grouping.Group(callerCalleeIncidents(clock.at), g)
 		if got := links["inc-caller"].RootIncidentID == "inc-callee"; got != tc.linked {
 			t.Errorf("%s：调用方归到被调方下面 = %v，want %v（%+v）", name, got, tc.linked, links)
-		}
-		reached := false
-		for _, n := range c.Trace("c1", idleCaller, "downstream", 3).Nodes {
-			reached = reached || n.Key == idleCallee
-		}
-		if reached != tc.linked {
-			t.Errorf("%s：链路追踪走到被调方 = %v，want %v", name, reached, tc.linked)
 		}
 	}
 }

@@ -89,7 +89,6 @@ const (
 	SectionRootCause = "rootCause" // 根本原因；以前的报告里是整个根因
 	SectionConfirmed = "confirmed"
 	SectionRuledOut  = "ruledOut"
-	SectionOpen      = "open"
 	SectionProposals = "proposals"        // 建议的条数、标题、理由
 	SectionChange    = "change"           // 建议里能直接执行的改动
 	SectionCodeLocs  = fieldCodeLocations // 代码位置

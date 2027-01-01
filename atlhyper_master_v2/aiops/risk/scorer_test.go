@@ -645,11 +645,11 @@ func TestServiceWeights_Enhanced(t *testing.T) {
 	config := DefaultRiskConfig()
 	serviceConfigs := config.GetMetricConfigs("service")
 
-	// Enhanced 后 service 应包含 APM 和 Log 指标
+	// 服务上会产生的 APM 与日志指标
 	requiredMetrics := []string{
-		"error_rate", "avg_latency", "request_rate", // Basic SLO
-		"apm_error_rate", "apm_p99_latency", // Enhanced APM
-		"log_error_count", // Enhanced Log
+		"apm_error_rate", "apm_p99_latency", "apm_rps",
+		"log_error_count",
+		"apm_high_error_rate", "apm_high_p99_latency",
 	}
 	for _, name := range requiredMetrics {
 		if _, ok := serviceConfigs[name]; !ok {
@@ -657,13 +657,13 @@ func TestServiceWeights_Enhanced(t *testing.T) {
 		}
 	}
 
-	// 权重之和 = 1.0
+	// 权重之和：打分是加权和、不除以总权重，这里钉住的是合计没有被无意改动
 	var sum float64
 	for _, cfg := range serviceConfigs {
 		sum += cfg.Weight
 	}
-	if math.Abs(sum-1.0) > 0.001 {
-		t.Errorf("service 权重之和应为 1.0, got %.3f", sum)
+	if math.Abs(sum-0.70) > 0.001 {
+		t.Errorf("service 权重之和应为 0.70, got %.3f", sum)
 	}
 }
 

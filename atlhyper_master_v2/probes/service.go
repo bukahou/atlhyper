@@ -29,7 +29,7 @@ const (
 	settledAfter = 2 * time.Minute
 )
 
-// Service 见 Probes / TargetSource / StatusReader
+// Service 见 Probes；Targets 给站点拉配置用，ProbeStatuses 给通知模块的两项检测用
 type Service struct {
 	repo   database.ProbeTargetRepository
 	opened database.ProbeOpenedRepository
@@ -73,7 +73,7 @@ func NewProbeService(repo database.ProbeTargetRepository, opened database.ProbeO
 // ShareQueries 改用全 Master 共用的查询执行器（相同的查询只查一次）；只在装配时调
 func (s *Service) ShareQueries(r *agentquery.Runner) { s.cmds = r }
 
-// Targets 见 TargetSource：只给配置过的，其余 Agent 用默认值
+// Targets 站点拉配置用：只给配置过的，其余 Agent 用默认值
 func (s *Service) Targets(ctx context.Context, clusterID string) ([]probe.Target, error) {
 	rows, err := s.repo.List(ctx, clusterID)
 	if err != nil {
@@ -199,7 +199,7 @@ func (s *Service) noDataReason(clusterID string) string {
 	return model.ProbeReasonNoOTLPEndpoint
 }
 
-// ProbeStatuses 见 StatusReader
+// ProbeStatuses 通知模块的两项检测用
 func (s *Service) ProbeStatuses(ctx context.Context, clusterID string) ([]model.ProbeHostStatus, error) {
 	stored, err := s.stored(ctx, clusterID)
 	if err != nil {

@@ -15,9 +15,6 @@ type Engine interface {
 	// GetGraph 获取指定集群的依赖图
 	GetGraph(clusterID string) *DependencyGraph
 
-	// GetGraphTrace 追踪指定实体的上下游链路
-	GetGraphTrace(clusterID, fromKey, direction string, maxDepth int) *TraceResult
-
 	// GetBaseline 获取指定实体的基线状态
 	GetBaseline(clusterID, entityKey string) *EntityBaseline
 

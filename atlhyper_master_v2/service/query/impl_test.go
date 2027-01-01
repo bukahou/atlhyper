@@ -93,9 +93,6 @@ type mockAIOpsEngine struct{}
 
 func (m *mockAIOpsEngine) OnSnapshot(clusterID string)                      {}
 func (m *mockAIOpsEngine) GetGraph(clusterID string) *aiops.DependencyGraph { return nil }
-func (m *mockAIOpsEngine) GetGraphTrace(clusterID, fromKey, direction string, maxDepth int) *aiops.TraceResult {
-	return nil
-}
 func (m *mockAIOpsEngine) GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline {
 	return nil
 }

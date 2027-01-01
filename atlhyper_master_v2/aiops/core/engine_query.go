@@ -16,11 +16,6 @@ func (e *engine) GetGraph(clusterID string) *aiops.DependencyGraph {
 	return e.corr.GetGraph(clusterID)
 }
 
-// GetGraphTrace 追踪指定实体的上下游链路
-func (e *engine) GetGraphTrace(clusterID, fromKey, direction string, maxDepth int) *aiops.TraceResult {
-	return e.corr.Trace(clusterID, fromKey, direction, maxDepth)
-}
-
 // GetBaseline 获取指定实体的基线状态
 func (e *engine) GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline {
 	return e.stateManager.GetStates(clusterID, entityKey)

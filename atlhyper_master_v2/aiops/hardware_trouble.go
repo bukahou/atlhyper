@@ -49,15 +49,6 @@ func (d *DetectorTrigger) HardwareOf() *HardwareTrouble {
 	return &HardwareTrouble{Host: d.Target, Findings: []HardwareFact{}}
 }
 
-// TitleIn 是哪一台、最要紧的那一样
-func (h *HardwareTrouble) TitleIn(c *wording.Copy) string {
-	if len(h.Findings) == 0 {
-		return c.Hardware.Title(h.Host, "", "", "")
-	}
-	f := &h.Findings[0]
-	return c.Hardware.Title(h.Host, f.Part, f.Name, f.Code)
-}
-
 // hardwareMore 最要紧的那一样之外，最多再说几样
 const hardwareMore = 2
 

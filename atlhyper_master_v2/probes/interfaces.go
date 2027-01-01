@@ -11,7 +11,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/probe"
 )
 
 // Probes 网关用
@@ -22,16 +21,6 @@ type Probes interface {
 	SetConfig(ctx context.Context, host string, in model.ProbeConfigInput, actor string) (*model.ProbeTargetView, error)
 	// ConfirmOutside 记下（reachable 为假是撤回）有人从外面打开试过这个域名、打得开；只能是这个集群路由里的域名
 	ConfirmOutside(ctx context.Context, clusterID, host string, reachable bool, actor string) error
-}
-
-// TargetSource Agent 拉配置用（agentsdk）
-type TargetSource interface {
-	Targets(ctx context.Context, clusterID string) ([]probe.Target, error)
-}
-
-// StatusReader 通知模块的两项检测用
-type StatusReader interface {
-	ProbeStatuses(ctx context.Context, clusterID string) ([]model.ProbeHostStatus, error)
 }
 
 // CommandRunner 下发查询指令并等结果（operations.CommandService 满足）
