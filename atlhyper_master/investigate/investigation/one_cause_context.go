@@ -22,7 +22,7 @@ const maxOneCauseEntries = 25
 // describeOneCauseGroup 「归成一组的几起事件」一节：同一分钟一起坏的、共同的入口、共同的数据库或外部地址
 func describeOneCauseGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident, kind string) string {
 	var b strings.Builder
-	shared, alike := cogroup.SharedOf(ruleOfRows(rows)), alikeRows(rows)
+	shared, alike := cogroup.SharedOf(incident.OneCauseRuleOf(rows)), alikeRows(rows)
 	switch {
 	case kind == model.CoGroupKindEntry && shared != nil:
 		fmt.Fprintf(&b, "从外面进来都要经过的组件 %s 坏了，同一时刻经过它的入口从外面打不开，合成一件（一共 %d 起，各入口背后的服务本身没有看出坏）：\n",
@@ -73,14 +73,6 @@ func alikeRows(rows []*database.AIOpsIncident) bool {
 		}
 	}
 	return aiops.AlikeTroubles(troubles)
-}
-
-func ruleOfRows(rows []*database.AIOpsIncident) string {
-	rules := make([]string, len(rows))
-	for i, row := range rows {
-		rules[i] = row.CoGroupRule
-	}
-	return cogroup.OneCauseRuleOf(rules)
 }
 
 // sharedText 共同的那一处写成话：「都调用数据库 mysql:shop」

@@ -119,7 +119,7 @@ func TestNodeGroup_RebootShape(t *testing.T) {
 	e.OnTransition(ctx, f.otherNode, nil)
 	nodeIncident := aiops.IncidentTransition{Kind: aiops.TransitionCreated, IncidentID: "inc-node", ClusterID: "c1", SubjectKey: "_cluster/node/node-a",
 		RootCause: "_cluster/node/node-a", Members: []string{"_cluster/node/node-a"}, FromState: aiops.StateHealthy, ToState: aiops.StateWarning,
-		Severity: "high", At: f.workloads[0].At.Add(5 * time.Second), Problem: &aiops.IncidentProblem{Signal: aiops.SignalNodeDown, Reason: nodedown.ReasonRebooted}}
+		Severity: "high", At: f.workloads[0].At.Add(5 * time.Second), Problem: &aiops.IncidentProblem{Signal: aiops.SignalNodeDown, Reason: aiops.NodeDownRebooted}}
 	e.OnTransition(ctx, nodeIncident, nil)
 	for _, tr := range append(append([]aiops.IncidentTransition{}, f.workloads[27:]...), f.services...) {
 		e.OnTransition(ctx, tr, nil)

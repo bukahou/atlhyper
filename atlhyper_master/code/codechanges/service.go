@@ -252,11 +252,7 @@ func workloadsOf(snap *cluster.ClusterSnapshot, namespace, service string) []str
 func commitsOf(in []codehost.Commit, oldestFirst bool) []model.CodeCommit {
 	out := make([]model.CodeCommit, 0, len(in))
 	for _, c := range in {
-		sha := c.SHA
-		if len(sha) > 7 {
-			sha = sha[:7]
-		}
-		out = append(out, model.CodeCommit{SHA: sha, Title: c.Title(), Author: c.Author, At: stamp(c.Date), URL: c.URL})
+		out = append(out, model.CodeCommit{SHA: codehost.ShortSHA(c.SHA), Title: c.Title(), Author: c.Author, At: stamp(c.Date), URL: c.URL})
 	}
 	if oldestFirst {
 		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {

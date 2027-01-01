@@ -1,14 +1,16 @@
 // 严重度四档及其比较
 package alert
 
-// Severity 严重度，与 AIOps 事件的四档一致
+import "AtlHyper/atlhyper_master/shared/severity"
+
+// Severity 严重度，取值与先后就是 AIOps 事件的那四档（shared/severity）
 type Severity string
 
 const (
-	SeverityLow      Severity = "low"
-	SeverityMedium   Severity = "medium"
-	SeverityHigh     Severity = "high"
-	SeverityCritical Severity = "critical"
+	SeverityLow      Severity = severity.Low
+	SeverityMedium   Severity = severity.Medium
+	SeverityHigh     Severity = severity.High
+	SeverityCritical Severity = severity.Critical
 )
 
 // 事件以外的来源，严重度是定死的
@@ -18,25 +20,16 @@ const (
 	TelemetryNoteSeverity = SeverityMedium   // 数据还在、只是告诉一声的（如一台节点的采集停了）
 )
 
-// severityRanks 档位从低到高的序号；不在表里的取值序号为 0
-var severityRanks = map[Severity]int{
-	SeverityLow:      1,
-	SeverityMedium:   2,
-	SeverityHigh:     3,
-	SeverityCritical: 4,
-}
-
 // ParseSeverity 把字符串解析为严重度；只接受四档的小写写法
 func ParseSeverity(text string) (Severity, bool) {
-	severity := Severity(text)
-	if _, known := severityRanks[severity]; !known {
+	if severity.Rank(text) == 0 {
 		return "", false
 	}
-	return severity, true
+	return Severity(text), true
 }
 
 // Rank 档位序号：low=1 … critical=4；认不出的取值为 0
-func (s Severity) Rank() int { return severityRanks[s] }
+func (s Severity) Rank() int { return severity.Rank(string(s)) }
 
 // AtLeast 严重度是否达到门槛。
 //

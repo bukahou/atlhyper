@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"AtlHyper/common/timeptr"
 	"AtlHyper/model/cluster"
 )
 
@@ -46,7 +47,7 @@ func (b *endpointBook) observe(targets []endpointTarget, got attempts, at time.T
 		} else {
 			st.streak, st.since = 0, time.Time{}
 		}
-		c.BadStreak, c.BadSince, c.LastOKAt = st.streak, timeOrNil(st.since), timeOrNil(st.lastOK)
+		c.BadStreak, c.BadSince, c.LastOKAt = st.streak, timeptr.OrNil(st.since), timeptr.OrNil(st.lastOK)
 		out = append(out, c)
 	}
 	return out

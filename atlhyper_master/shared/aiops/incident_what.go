@@ -164,7 +164,7 @@ func WhatOf(h *Happened) *IncidentWhat {
 		w.fromMachineItem(h.Detector)
 	case h.Detector != nil:
 		w.Kind, w.Host, w.Reason = WhatUnreachable, h.Detector.Target, h.Detector.Reason
-		if h.Detector.Key == detectorCertExpiring {
+		if h.Detector.Key == DetectorCertExpiring {
 			w.Kind, w.Days = WhatCertExpiring, h.Detector.Value
 		}
 		if h.Behind != nil {
@@ -251,8 +251,8 @@ func looksBroken(signal string) bool {
 // reasonProbeFailures 从外面连续打不开的证据写的指标键
 const reasonProbeFailures = "probe.consecutive_failures"
 
-// detectorCertExpiring 与 model.DetectorCertExpiring 同一个值（model 引用本包，这里引不了它）
-const detectorCertExpiring = "cert_expiring"
+// DetectorCertExpiring 与 model.DetectorKey 里的同一个值（model 引用本包，这里引不了它）
+const DetectorCertExpiring = "cert_expiring"
 
 // fromProblem 检测看出来的问题
 func (w *IncidentWhat) fromProblem(p *IncidentProblem) {

@@ -22,8 +22,8 @@ func (s *Store) coGroupOf(ctx context.Context, incidentID, groupID string, rows 
 	if kind == model.CoGroupKindRelease {
 		g.Release = releaseOfRows(rows)
 	}
-	g.Shared, g.Alike = cogroup.SharedOf(oneCauseRuleOf(rows)), true
-	if cogroup.IsOneCauseRule(oneCauseRuleOf(rows)) {
+	g.Shared, g.Alike = cogroup.SharedOf(OneCauseRuleOf(rows)), true
+	if cogroup.IsOneCauseRule(OneCauseRuleOf(rows)) {
 		apps, troubles := brokenApps(rows)
 		g.Apps, g.Alike = apps, kind != model.CoGroupKindTogether || aiops.AlikeTroubles(troubles)
 	}
@@ -103,7 +103,7 @@ func refOf(view aiops.Incident) aiops.IncidentLinkRef {
 // CoGroupKindOf 一组是哪一种、窗口多长：按节点归的（规则存在库里）是节点不就绪或重启时出的事；按发布归的是同一次发布带出的；
 // 检测（自带检测 / 告警条件）开的是同一时刻一起触发；其余风险状态机开的是同一组副本先后出同样的事（规则落库之前归的组也按它）
 func CoGroupKindOf(rows []*database.AIOpsIncident) (string, int) {
-	if rule := oneCauseRuleOf(rows); rule != "" { // 一个原因弄坏一片的，里面可能有原来归在别的组的
+	if rule := OneCauseRuleOf(rows); rule != "" { // 一个原因弄坏一片的，里面可能有原来归在别的组的
 		return cogroup.KindOf(rule), model.TogetherWindowSeconds
 	}
 	for _, row := range rows {
@@ -129,8 +129,8 @@ func BlamedOf(row *database.AIOpsIncident) *aiops.DependencyBlame {
 	return aiops.ParseBlame(row.BlamedJSON)
 }
 
-// oneCauseRuleOf 组里存下的「一个原因弄坏一片」的规则；不是这几种为空串
-func oneCauseRuleOf(rows []*database.AIOpsIncident) string {
+// OneCauseRuleOf 组里存下的「一个原因弄坏一片」的规则；不是这几种为空串
+func OneCauseRuleOf(rows []*database.AIOpsIncident) string {
 	rules := make([]string, len(rows))
 	for i, row := range rows {
 		rules[i] = row.CoGroupRule

@@ -23,7 +23,7 @@ func nicSection(snap *cluster.ClusterSnapshot, node string, window model.ChainWi
 		return withItem(sec, model.ToneOK, phrases.CodeEvidenceNICUnknown, nil), false
 	}
 	covered, uncovered := 0, 0
-	for _, n := range nodeNetworks(snap, node) {
+	for _, n := range snap.NodeNetworks(node) {
 		if !metrics.PhysicalNIC(n.Interface) {
 			continue
 		}
@@ -54,16 +54,4 @@ func nicSection(snap *cluster.ClusterSnapshot, node string, window model.ChainWi
 		return withItem(sec, model.ToneOK, phrases.CodeEvidenceNICOK, nil), false
 	}
 	return withItem(sec, model.ToneOK, phrases.CodeEvidenceNICUnknown, nil), false
-}
-
-func nodeNetworks(snap *cluster.ClusterSnapshot, node string) []metrics.NodeNetwork {
-	if snap == nil || snap.OTel == nil {
-		return nil
-	}
-	for i := range snap.OTel.MetricsNodes {
-		if snap.OTel.MetricsNodes[i].NodeName == node {
-			return snap.OTel.MetricsNodes[i].Networks
-		}
-	}
-	return nil
 }

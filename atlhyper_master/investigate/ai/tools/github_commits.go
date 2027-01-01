@@ -100,7 +100,7 @@ const (
 // commitLineOf 列提交时的一条
 func commitLineOf(c codehost.Commit) commitLine {
 	title, clipped := c.ShortTitle()
-	line := commitLine{SHA: shortSHA(c.SHA), Date: c.Date, Author: c.Author, Title: title, TitleClipped: clipped}
+	line := commitLine{SHA: codehost.ShortSHA(c.SHA), Date: c.Date, Author: c.Author, Title: title, TitleClipped: clipped}
 	if c.Title() != c.Message {
 		line.FullMessageChars = len([]rune(c.Message))
 	}
@@ -142,7 +142,7 @@ func recentCommitsTool(e codeEnv) *toolkit.Tool {
 			}
 			from := codeAtDefaultBranch
 			if p.Revision != "" {
-				from = shortSHA(p.Revision)
+				from = codehost.ShortSHA(p.Revision)
 			}
 			out := commitList{Repo: p.Repo, From: from, Path: q.Path, Count: len(commits), Commits: make([]commitLine, 0, len(commits))}
 			for _, c := range commits {
@@ -249,11 +249,3 @@ func commitFiles(c *codehost.CommitDetail) (files []commitFile, filesClipped, pa
 
 // withheldOverTotal 改动合计超过上限，这个文件只给路径与增删行
 const withheldOverTotal = "over_total"
-
-// shortSHA 列提交时给提交号前 7 位（与 github_read_commit 接受的长度一致）
-func shortSHA(sha string) string {
-	if len(sha) > 7 {
-		return sha[:7]
-	}
-	return sha
-}

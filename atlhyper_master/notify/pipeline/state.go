@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/notify/alert"
 	"AtlHyper/atlhyper_master/notify/routing"
 	"AtlHyper/atlhyper_master/store/database"
+	"AtlHyper/common/timeptr"
 )
 
 // alertState 一条告警及其通知状态
@@ -63,9 +64,9 @@ func (s *alertState) row() *database.NotifyAlert {
 		StartsAt: s.alert.StartsAt, EndsAt: s.alert.EndsAt, UpdatedAt: s.alert.UpdatedAt,
 		LastNotifiedKind: string(s.lastNotifiedKind), LastNotifiedSeverity: string(s.lastNotifiedSeverity),
 		NotifyCount: s.notifyCount, SuppressedBy: s.suppressedBy, SilencedBy: s.silencedBy,
-		Reoccurrences: s.reoccurrences, ReoccurNotifiedAt: optionalTime(s.reoccurNotifiedAt),
-		ResolveHeldUntil: optionalTime(s.resolveHeldUntil), SettledAt: optionalTime(s.settledAt),
-		WorsenedAt: optionalTime(s.worsenedAt), FirstToldAt: optionalTime(s.firstToldAt), ChangeToldAt: optionalTime(s.changeToldAt),
+		Reoccurrences: s.reoccurrences, ReoccurNotifiedAt: timeptr.OrNil(s.reoccurNotifiedAt),
+		ResolveHeldUntil: timeptr.OrNil(s.resolveHeldUntil), SettledAt: timeptr.OrNil(s.settledAt),
+		WorsenedAt: timeptr.OrNil(s.worsenedAt), FirstToldAt: timeptr.OrNil(s.firstToldAt), ChangeToldAt: timeptr.OrNil(s.changeToldAt),
 	}
 	if !s.lastNotifiedAt.IsZero() {
 		notifiedAt := s.lastNotifiedAt
@@ -100,25 +101,11 @@ func stateFromRow(row *database.NotifyAlert) *alertState {
 		state.lastNotifiedAt = *row.LastNotifiedAt
 	}
 	state.reoccurrences = row.Reoccurrences
-	state.reoccurNotifiedAt = timeOrZero(row.ReoccurNotifiedAt)
-	state.resolveHeldUntil = timeOrZero(row.ResolveHeldUntil)
-	state.settledAt = timeOrZero(row.SettledAt)
-	state.worsenedAt, state.firstToldAt, state.changeToldAt = timeOrZero(row.WorsenedAt), timeOrZero(row.FirstToldAt), timeOrZero(row.ChangeToldAt)
+	state.reoccurNotifiedAt = timeptr.OrZero(row.ReoccurNotifiedAt)
+	state.resolveHeldUntil = timeptr.OrZero(row.ResolveHeldUntil)
+	state.settledAt = timeptr.OrZero(row.SettledAt)
+	state.worsenedAt, state.firstToldAt, state.changeToldAt = timeptr.OrZero(row.WorsenedAt), timeptr.OrZero(row.FirstToldAt), timeptr.OrZero(row.ChangeToldAt)
 	return state
-}
-
-func optionalTime(at time.Time) *time.Time {
-	if at.IsZero() {
-		return nil
-	}
-	return &at
-}
-
-func timeOrZero(at *time.Time) time.Time {
-	if at == nil {
-		return time.Time{}
-	}
-	return *at
 }
 
 // groupKey 分组的键：同一条规则（0 = 默认策略）+ 同一个集群

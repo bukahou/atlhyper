@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/detect/aiops/statemachine"
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
 	"AtlHyper/atlhyper_master/shared/aiops"
+	"AtlHyper/common/timeptr"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/cluster"
 )
@@ -129,17 +130,17 @@ func sourceGaps(snap *cluster.ClusterSnapshot, otelLast time.Time, telemetry tel
 	for _, kind := range evidenceKinds {
 		c := snap.CollectionOf(kind, snap.FetchedAt) // 刚收下的快照：不按整份太旧判
 		if c.State != cluster.CollectionCollected {
-			gaps[aiops.EvidenceSource(kind)] = aiops.EvidenceGap{Source: aiops.EvidenceSource(kind), State: aiops.EvidenceState(c.State), LastSuccessAt: timeOrNil(c.LastSuccessAt)}
+			gaps[aiops.EvidenceSource(kind)] = aiops.EvidenceGap{Source: aiops.EvidenceSource(kind), State: aiops.EvidenceState(c.State), LastSuccessAt: timeptr.OrNil(c.LastSuccessAt)}
 		}
 	}
 	if snap.OTel == nil && !otelLast.IsZero() {
 		for _, source := range aiops.OTelSources {
-			gaps[source] = aiops.EvidenceGap{Source: source, State: aiops.EvidenceNotCollected, LastSuccessAt: timeOrNil(otelLast)}
+			gaps[source] = aiops.EvidenceGap{Source: source, State: aiops.EvidenceNotCollected, LastSuccessAt: timeptr.OrNil(otelLast)}
 		}
 	}
 	if snap.OTel != nil && telemetry.Broken {
 		for _, source := range aiops.OTelSources {
-			gaps[source] = aiops.EvidenceGap{Source: source, State: aiops.EvidenceNotCollected, LastSuccessAt: timeOrNil(telemetry.LastDataAt)}
+			gaps[source] = aiops.EvidenceGap{Source: source, State: aiops.EvidenceNotCollected, LastSuccessAt: timeptr.OrNil(telemetry.LastDataAt)}
 		}
 	}
 	if snap.OTel != nil {
@@ -153,17 +154,10 @@ func sourceGaps(snap *cluster.ClusterSnapshot, otelLast time.Time, telemetry tel
 			if k.Unavailable {
 				state = aiops.EvidenceNotCollected
 			}
-			gaps[source] = aiops.EvidenceGap{Source: source, State: state, LastSuccessAt: timeOrNil(k.LastSuccessAt)}
+			gaps[source] = aiops.EvidenceGap{Source: source, State: state, LastSuccessAt: timeptr.OrNil(k.LastSuccessAt)}
 		}
 	}
 	return gaps
-}
-
-func timeOrNil(t time.Time) *time.Time {
-	if t.IsZero() {
-		return nil
-	}
-	return &t
 }
 
 // attach 给各主体挂上判断依据：只按新证据算的风险（主体取成员里最高的，与 AggregateBySubject 同一口径），

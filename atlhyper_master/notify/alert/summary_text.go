@@ -9,9 +9,6 @@ import (
 	"AtlHyper/atlhyper_master/shared/wording"
 )
 
-// nodeNotReady 与 nodedown.ReasonNotReady 同一个值（那个包经 model 引用本包，这里引不了它；node_words_test.go 核对）
-const nodeNotReady = "not_ready"
-
 // leftListed 还没好的最多写几个
 const leftListed = 3
 
@@ -190,7 +187,7 @@ func (f *SummaryFacts) More(c *wording.Copy) string {
 		return p.Memory.WordsIn(c)
 	case p.NoPods != nil:
 		return p.NoPods.WordsIn(c)
-	case p.Signal == aiops.SignalNodeDown && p.Reason == nodeNotReady:
+	case p.Signal == aiops.SignalNodeDown && p.Reason == aiops.NodeDownNotReady:
 		return c.NodeAgent.WithNode // 那台的监控断了不另发
 	}
 	return ""

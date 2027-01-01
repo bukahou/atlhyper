@@ -180,7 +180,7 @@ func nodeResources(snap *cluster.ClusterSnapshot, entities []*database.AIOpsInci
 		}
 		r := byNode[node]
 		fillNodeTrend(r, snap, from, to)
-		r.nics = nodeNICs(snap, node)
+		r.nics = snap.NodeNetworks(node)
 		out = append(out, *r)
 	}
 	if len(unknown) > 0 {

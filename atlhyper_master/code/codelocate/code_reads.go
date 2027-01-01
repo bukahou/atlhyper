@@ -137,7 +137,7 @@ func (l *Locator) CommitDetail(ctx context.Context, t CodeTarget, sha string) (*
 	if err != nil {
 		return nil, hostErr(err)
 	}
-	out := model.CodeCommitDetail{Repo: sc.repo, SHA: c.SHA, Short: shortSHA(c.SHA), Title: c.Title(), Author: c.Author, At: database.Stamp(c.Date),
+	out := model.CodeCommitDetail{Repo: sc.repo, SHA: c.SHA, Short: codehost.ShortSHA(c.SHA), Title: c.Title(), Author: c.Author, At: database.Stamp(c.Date),
 		URL: commitURL(sc.repo, c.SHA), Files: []model.CodeCommitFile{}}
 	msg, _ := scrub.Text(c.Message)
 	out.Message = truncate.Runes(msg, commitMessageRunes, "…")
@@ -201,10 +201,10 @@ func (l *Locator) PathHistory(ctx context.Context, t CodeTarget, path string, li
 	releases := l.releaseCommits(ctx, sc, l.history(ctx, t.ClusterID, sc), sha)
 	out := model.CodePathHistory{Repo: sc.repo, Revision: sha, Path: clean, Items: make([]model.CodePathCommit, 0, len(commits))}
 	for _, c := range commits {
-		it := model.CodePathCommit{SHA: c.SHA, Short: shortSHA(c.SHA), Title: c.Title(), Author: c.Author, At: database.Stamp(c.Date), URL: commitURL(sc.repo, c.SHA),
+		it := model.CodePathCommit{SHA: c.SHA, Short: codehost.ShortSHA(c.SHA), Title: c.Title(), Author: c.Author, At: database.Stamp(c.Date), URL: commitURL(sc.repo, c.SHA),
 			LiveBasis: releases.basisOf(c.SHA)}
 		if r, ok := releases.by[c.SHA]; ok {
-			it.LiveAt, it.LiveRevision = database.Stamp(r.FirstSeen), shortSHA(r.Revision)
+			it.LiveAt, it.LiveRevision = database.Stamp(r.FirstSeen), codehost.ShortSHA(r.Revision)
 		}
 		out.Items = append(out.Items, it)
 	}

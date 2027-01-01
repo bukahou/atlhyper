@@ -64,12 +64,12 @@ func NewOpenAIClient(apiKey, model, baseURL string) (*Client, error) {
 
 // chatRequest OpenAI Chat Completions API リクエスト
 type chatRequest struct {
-	Model         string         `json:"model"`
-	Messages      []messageParam `json:"messages"`
-	Tools         []toolParam    `json:"tools,omitempty"`
-	ToolChoice    any            `json:"tool_choice,omitempty"` // "none" / 按名字指定函数；零值不带（模型自己决定）
-	Stream        bool           `json:"stream"`
-	StreamOptions *streamOptions `json:"stream_options,omitempty"`
+	Model         string             `json:"model"`
+	Messages      []messageParam     `json:"messages"`
+	Tools         []llm.FunctionTool `json:"tools,omitempty"`
+	ToolChoice    any                `json:"tool_choice,omitempty"` // "none" / 按名字指定函数；零值不带（模型自己决定）
+	Stream        bool               `json:"stream"`
+	StreamOptions *streamOptions     `json:"stream_options,omitempty"`
 }
 
 // streamOptions ストリームオプション
@@ -96,19 +96,6 @@ type toolCallParam struct {
 type functionCall struct {
 	Name      string `json:"name"`
 	Arguments string `json:"arguments"`
-}
-
-// toolParam ツール定義
-type toolParam struct {
-	Type     string      `json:"type"`
-	Function functionDef `json:"function"`
-}
-
-// functionDef 関数定義
-type functionDef struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Parameters  any    `json:"parameters"`
 }
 
 // streamChunk SSE チャンク
@@ -349,7 +336,7 @@ func buildChatRequest(model string, req *llm.Request) chatRequest {
 		StreamOptions: &streamOptions{IncludeUsage: true},
 	}
 	if len(req.Tools) > 0 {
-		apiReq.Tools = convertTools(req.Tools)
+		apiReq.Tools = llm.FunctionTools(log, req.Tools)
 		switch req.ToolChoice.Mode {
 		case llm.ToolChoiceNone:
 			apiReq.ToolChoice = "none"
@@ -420,26 +407,5 @@ func convertMessages(msgs []llm.Message, systemPrompt string) []messageParam {
 		}
 	}
 
-	return result
-}
-
-// convertTools llm.ToolDefinition を OpenAI 形式に変換
-func convertTools(tools []llm.ToolDefinition) []toolParam {
-	var result []toolParam
-	for _, t := range tools {
-		var params any
-		if err := json.Unmarshal(t.Parameters, &params); err != nil {
-			log.Warn("Tool 参数 Schema 解析失败", "tool", t.Name, "err", err)
-			params = map[string]any{"type": "object"}
-		}
-		result = append(result, toolParam{
-			Type: "function",
-			Function: functionDef{
-				Name:        t.Name,
-				Description: t.Description,
-				Parameters:  params,
-			},
-		})
-	}
 	return result
 }

@@ -126,7 +126,7 @@ func convertMessages(msgs []llm.Message) []anthropicsdk.MessageParam {
 				blocks = append(blocks, anthropicsdk.NewTextBlock(msg.Content))
 			}
 			for _, call := range msg.ToolCalls {
-				blocks = append(blocks, anthropicsdk.NewToolUseBlock(b.idFor(call.ID), toolInput(call), call.Name))
+				blocks = append(blocks, anthropicsdk.NewToolUseBlock(b.idFor(call.ID), llm.ToolInput(log, call), call.Name))
 			}
 			b.addAssistant(blocks...)
 
@@ -233,18 +233,6 @@ func removeID(ids []string, id string) []string {
 		}
 	}
 	return out
-}
-
-// toolInput 工具调用参数（JSON 对象）；解析不了时用空对象（Claude 要求 input 是对象）
-func toolInput(call llm.ToolCall) any {
-	var input map[string]any
-	if err := json.Unmarshal([]byte(call.Params), &input); err != nil || input == nil {
-		if call.Params != "" && call.Params != "{}" {
-			log.Warn("工具调用参数解析失败，按空参数发送", "tool", call.Name, "err", err)
-		}
-		return map[string]any{}
-	}
-	return input
 }
 
 // ==================== 工具 ====================

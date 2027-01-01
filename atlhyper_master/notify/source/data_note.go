@@ -8,7 +8,6 @@ import (
 	"cmp"
 	"context"
 	"math"
-	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master/intake/clockdiff"
@@ -66,10 +65,7 @@ type DataNoteSource struct {
 	// calm 上一轮看过没有在持续、也没有这回事的：不用每轮都去读库（各台节点各有一条）
 	calm map[string]bool
 
-	mu      sync.Mutex
-	running bool
-	stopCh  chan struct{}
-	done    chan struct{}
+	periodicRun
 }
 
 // NewDataNoteSource 创建；clocks、traces 为 nil 的那一件不看
@@ -85,27 +81,7 @@ func NewDataNoteSource(agents AgentLister, clocks ClockReader, traces TraceShare
 
 // Start 启动检测协程。重复调用无效果
 func (s *DataNoteSource) Start() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.running {
-		return nil
-	}
-	s.running = true
-	s.stopCh, s.done = make(chan struct{}), make(chan struct{})
-	go runPeriodically(s.config.CheckInterval, s.stopCh, s.done, s.check)
-	return nil
-}
-
-// Stop 停止检测协程并等它退出。重复调用无效果
-func (s *DataNoteSource) Stop() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.running {
-		return nil
-	}
-	s.running = false
-	close(s.stopCh)
-	<-s.done
+	s.start(s.config.CheckInterval, s.check)
 	return nil
 }
 

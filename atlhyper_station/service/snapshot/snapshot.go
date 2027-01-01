@@ -16,6 +16,7 @@
 //   - snapshot_kinds.go   — K8s 采集（每类资源的并发、记账、沿用在 kind_collector.go）
 //   - snapshot_counts.go  — Namespace、Node 的汇总数
 //   - otel_collector.go   — OTel 快照缓存与聚合
+//   - otel_lists.go       — 概览列表有哪几路、各从哪查
 //   - slo_collector.go    — SLO 多窗口数据采集
 package snapshot
 
@@ -44,26 +45,7 @@ var log = logger.Module("Snapshot")
 type snapshotService struct {
 	clusterID string
 
-	podRepo            repository.PodRepository
-	nodeRepo           repository.NodeRepository
-	deploymentRepo     repository.DeploymentRepository
-	statefulSetRepo    repository.StatefulSetRepository
-	daemonSetRepo      repository.DaemonSetRepository
-	replicaSetRepo     repository.ReplicaSetRepository
-	serviceRepo        repository.ServiceRepository
-	ingressRepo        repository.IngressRepository
-	configMapRepo      repository.ConfigMapRepository
-	secretRepo         repository.SecretRepository
-	namespaceRepo      repository.NamespaceRepository
-	eventRepo          repository.EventRepository
-	jobRepo            repository.JobRepository
-	cronJobRepo        repository.CronJobRepository
-	pvRepo             repository.PersistentVolumeRepository
-	pvcRepo            repository.PersistentVolumeClaimRepository
-	resourceQuotaRepo  repository.ResourceQuotaRepository
-	limitRangeRepo     repository.LimitRangeRepository
-	networkPolicyRepo  repository.NetworkPolicyRepository
-	serviceAccountRepo repository.ServiceAccountRepository
+	kinds KindRepositories
 	// 路由映射: serviceKey → 对外域名（供 SLO displayName 使用）
 	routeRepo repository.RouteRepository
 
@@ -137,61 +119,49 @@ type dashboardCacheData struct {
 	snapshot *cluster.OTelSnapshot // 仅 Dashboard 列表字段
 }
 
+// KindRepositories 快照里的各类 K8s 资源从哪读，一类一个
+type KindRepositories struct {
+	Pods                   repository.PodRepository
+	Nodes                  repository.NodeRepository
+	Deployments            repository.DeploymentRepository
+	StatefulSets           repository.StatefulSetRepository
+	DaemonSets             repository.DaemonSetRepository
+	ReplicaSets            repository.ReplicaSetRepository
+	Services               repository.ServiceRepository
+	Ingresses              repository.IngressRepository
+	ConfigMaps             repository.ConfigMapRepository
+	Secrets                repository.SecretRepository
+	Namespaces             repository.NamespaceRepository
+	Events                 repository.EventRepository
+	Jobs                   repository.JobRepository
+	CronJobs               repository.CronJobRepository
+	PersistentVolumes      repository.PersistentVolumeRepository
+	PersistentVolumeClaims repository.PersistentVolumeClaimRepository
+	ResourceQuotas         repository.ResourceQuotaRepository
+	LimitRanges            repository.LimitRangeRepository
+	NetworkPolicies        repository.NetworkPolicyRepository
+	ServiceAccounts        repository.ServiceAccountRepository
+}
+
+// Deps 快照服务的依赖。没配 ClickHouse 时 Dashboard、Concentrator、ProbeCounter 为空
+type Deps struct {
+	ClusterID    string
+	Kinds        KindRepositories
+	Routes       repository.RouteRepository         // 对外域名与它转给的后端
+	Dashboard    repository.OTelDashboardRepository // 概览的各路列表
+	Concentrator concentrator.TimeSeriesAggregator  // 预聚合时序
+	ProbeCounter repository.ProbeCounter            // 外部探测收到回应的次数（SLO 扣掉自己的探测）
+}
+
 // NewSnapshotService 创建快照服务
-func NewSnapshotService(
-	clusterID string,
-	podRepo repository.PodRepository,
-	nodeRepo repository.NodeRepository,
-	deploymentRepo repository.DeploymentRepository,
-	statefulSetRepo repository.StatefulSetRepository,
-	daemonSetRepo repository.DaemonSetRepository,
-	replicaSetRepo repository.ReplicaSetRepository,
-	serviceRepo repository.ServiceRepository,
-	ingressRepo repository.IngressRepository,
-	configMapRepo repository.ConfigMapRepository,
-	secretRepo repository.SecretRepository,
-	namespaceRepo repository.NamespaceRepository,
-	eventRepo repository.EventRepository,
-	jobRepo repository.JobRepository,
-	cronJobRepo repository.CronJobRepository,
-	pvRepo repository.PersistentVolumeRepository,
-	pvcRepo repository.PersistentVolumeClaimRepository,
-	resourceQuotaRepo repository.ResourceQuotaRepository,
-	limitRangeRepo repository.LimitRangeRepository,
-	networkPolicyRepo repository.NetworkPolicyRepository,
-	serviceAccountRepo repository.ServiceAccountRepository,
-	routeRepo repository.RouteRepository,
-	dashboardRepo repository.OTelDashboardRepository,
-	conc concentrator.TimeSeriesAggregator,
-	probeCounter repository.ProbeCounter,
-	opts ...SnapshotOption,
-) service.SnapshotService {
+func NewSnapshotService(deps Deps, opts ...SnapshotOption) service.SnapshotService {
 	s := &snapshotService{
-		clusterID:          clusterID,
-		podRepo:            podRepo,
-		nodeRepo:           nodeRepo,
-		deploymentRepo:     deploymentRepo,
-		statefulSetRepo:    statefulSetRepo,
-		daemonSetRepo:      daemonSetRepo,
-		replicaSetRepo:     replicaSetRepo,
-		serviceRepo:        serviceRepo,
-		ingressRepo:        ingressRepo,
-		configMapRepo:      configMapRepo,
-		secretRepo:         secretRepo,
-		namespaceRepo:      namespaceRepo,
-		eventRepo:          eventRepo,
-		jobRepo:            jobRepo,
-		cronJobRepo:        cronJobRepo,
-		pvRepo:             pvRepo,
-		pvcRepo:            pvcRepo,
-		resourceQuotaRepo:  resourceQuotaRepo,
-		limitRangeRepo:     limitRangeRepo,
-		networkPolicyRepo:  networkPolicyRepo,
-		serviceAccountRepo: serviceAccountRepo,
-		routeRepo:          routeRepo,
-		dashboardRepo:      dashboardRepo,
-		conc:               conc,
-		probeCounter:       probeCounter,
+		clusterID:     deps.ClusterID,
+		kinds:         deps.Kinds,
+		routeRepo:     deps.Routes,
+		dashboardRepo: deps.Dashboard,
+		conc:          deps.Concentrator,
+		probeCounter:  deps.ProbeCounter,
 	}
 	for _, opt := range opts {
 		opt(s)

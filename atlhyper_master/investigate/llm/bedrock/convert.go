@@ -102,7 +102,7 @@ func convertMessages(src []llm.Message) []types.Message {
 				blocks = append(blocks, &types.ContentBlockMemberToolUse{Value: types.ToolUseBlock{
 					ToolUseId: aws.String(tc.ID),
 					Name:      aws.String(tc.Name),
-					Input:     document.NewLazyDocument(toolInput(tc)),
+					Input:     document.NewLazyDocument(llm.ToolInput(log, tc)),
 				}})
 			}
 			appendBlocks(types.ConversationRoleAssistant, blocks)
@@ -121,16 +121,4 @@ func convertMessages(src []llm.Message) []types.Message {
 		}
 	}
 	return out
-}
-
-// toolInput 工具调用参数（JSON 对象）；解析不了时用空对象：历史里可能有别家模型写坏的参数，⛔ 不因此让整段对话再也发不出去
-func toolInput(call llm.ToolCall) map[string]any {
-	var input map[string]any
-	if err := json.Unmarshal([]byte(call.Params), &input); err != nil || input == nil {
-		if call.Params != "" && call.Params != "{}" {
-			log.Warn("工具调用参数解析失败，按空参数发送", "tool", call.Name, "err", err)
-		}
-		return map[string]any{}
-	}
-	return input
 }

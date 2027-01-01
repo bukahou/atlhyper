@@ -149,7 +149,7 @@ func (lc *locating) openTree(ctx context.Context, clusterID string, sample *apm.
 		return
 	}
 	lc.sha = full
-	lc.out.Source.Revision, lc.out.Source.Short, lc.out.Source.RevisionBasis = full, shortSHA(full), basis
+	lc.out.Source.Revision, lc.out.Source.Short, lc.out.Source.RevisionBasis = full, codehost.ShortSHA(full), basis
 	tree, err := lc.l.d.Code.Tree(ctx, sc.repo, full)
 	if err != nil {
 		lc.reason(reasonOf(err))

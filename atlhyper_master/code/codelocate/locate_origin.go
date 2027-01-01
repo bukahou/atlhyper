@@ -83,8 +83,8 @@ func (lc *locating) nearReleases(ctx context.Context, hist []origin.Revision, be
 	workload := lc.sc.workloadKey()
 	var out []model.CodeReleaseNear
 	for _, r := range origin.NearReleases(ctx, lc.l.d.Code, lc.sc.repo, hist, before, stackFiles) {
-		out = append(out, model.CodeReleaseNear{At: database.Stamp(r.At), Workload: workload, FromRevision: shortSHA(r.FromRevision),
-			ToRevision: shortSHA(r.ToRevision), Compared: r.Compared, Commits: r.Commits, TouchedStackFiles: r.TouchedStackFiles})
+		out = append(out, model.CodeReleaseNear{At: database.Stamp(r.At), Workload: workload, FromRevision: codehost.ShortSHA(r.FromRevision),
+			ToRevision: codehost.ShortSHA(r.ToRevision), Compared: r.Compared, Commits: r.Commits, TouchedStackFiles: r.TouchedStackFiles})
 	}
 	return out
 }
@@ -127,7 +127,7 @@ func (lc *locating) lastChange(ctx context.Context, in *origin.Input) {
 		return
 	}
 	in.Change = &c
-	o.LastChange = &model.CodeCommitRef{SHA: c.Commit.SHA, Short: shortSHA(c.Commit.SHA), Title: c.Commit.Title(), Author: c.Commit.Author,
+	o.LastChange = &model.CodeCommitRef{SHA: c.Commit.SHA, Short: codehost.ShortSHA(c.Commit.SHA), Title: c.Commit.Title(), Author: c.Commit.Author,
 		At: database.Stamp(c.Commit.Date), URL: commitURL(lc.sc.repo, c.Commit.SHA), FrameIndex: c.Window.FrameIndex}
 }
 
@@ -143,7 +143,7 @@ func (lc *locating) liveSince(ctx context.Context, in *origin.Input, hist []orig
 		return
 	}
 	in.Live = &live
-	ls := &model.CodeLiveSince{Basis: live.Basis, Revision: shortSHA(live.Revision), HistoryFrom: database.Stamp(live.HistoryFrom)}
+	ls := &model.CodeLiveSince{Basis: live.Basis, Revision: codehost.ShortSHA(live.Revision), HistoryFrom: database.Stamp(live.HistoryFrom)}
 	if !live.At.IsZero() {
 		ls.At = database.Stamp(live.At)
 	}

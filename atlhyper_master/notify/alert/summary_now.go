@@ -180,9 +180,7 @@ func (f *SummaryFacts) whyUnreachable(c *wording.Copy) string {
 	return c.Summary.ProbeCertExpired
 }
 
-func certDetector(d *aiops.DetectorTrigger) bool {
-	return d.Key == ProbeCheckCertExpiring // 与 model.DetectorCertExpiring 同一个值
-}
+func certDetector(d *aiops.DetectorTrigger) bool { return d.Key == aiops.DetectorCertExpiring }
 
 // detected 自带检测过线的一句；隔了一阵子才说的不写连着几次（那是早先的数）
 func (f *SummaryFacts) detected(c *wording.Copy) string {

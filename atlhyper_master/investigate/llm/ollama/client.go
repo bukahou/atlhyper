@@ -58,10 +58,10 @@ func NewClient(baseURL, model string) (*Client, error) {
 
 // chatRequest Ollama /api/chat 请求
 type chatRequest struct {
-	Model    string         `json:"model"`
-	Messages []messageParam `json:"messages"`
-	Stream   bool           `json:"stream"`
-	Tools    []toolParam    `json:"tools,omitempty"`
+	Model    string             `json:"model"`
+	Messages []messageParam     `json:"messages"`
+	Stream   bool               `json:"stream"`
+	Tools    []llm.FunctionTool `json:"tools,omitempty"`
 }
 
 type messageParam struct {
@@ -77,17 +77,6 @@ type toolCall struct {
 type toolCallFunction struct {
 	Name      string         `json:"name"`
 	Arguments map[string]any `json:"arguments"`
-}
-
-type toolParam struct {
-	Type     string      `json:"type"`
-	Function functionDef `json:"function"`
-}
-
-type functionDef struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Parameters  any    `json:"parameters"`
 }
 
 // streamChunk Ollama NDJSON 流式响应
@@ -296,7 +285,7 @@ func convertMessages(msgs []llm.Message, systemPrompt string) []messageParam {
 }
 
 // toolsFor 这一轮发哪些工具。Ollama 的接口没有 tool_choice：只能调某个工具时只发那一个，不许调时不发
-func toolsFor(req *llm.Request) []toolParam {
+func toolsFor(req *llm.Request) []llm.FunctionTool {
 	if len(req.Tools) == 0 {
 		return nil
 	}
@@ -306,32 +295,11 @@ func toolsFor(req *llm.Request) []toolParam {
 	case llm.ToolChoiceRequired:
 		for _, t := range req.Tools {
 			if t.Name == req.ToolChoice.Name {
-				return convertTools([]llm.ToolDefinition{t})
+				return llm.FunctionTools(log, []llm.ToolDefinition{t})
 			}
 		}
 	}
-	return convertTools(req.Tools)
-}
-
-// convertTools 将 llm.ToolDefinition 转换为 Ollama 格式
-func convertTools(tools []llm.ToolDefinition) []toolParam {
-	var result []toolParam
-	for _, t := range tools {
-		var params any
-		if err := json.Unmarshal(t.Parameters, &params); err != nil {
-			log.Warn("Tool 参数 Schema 解析失败", "tool", t.Name, "err", err)
-			params = map[string]any{"type": "object"}
-		}
-		result = append(result, toolParam{
-			Type: "function",
-			Function: functionDef{
-				Name:        t.Name,
-				Description: t.Description,
-				Parameters:  params,
-			},
-		})
-	}
-	return result
+	return llm.FunctionTools(log, req.Tools)
 }
 
 // finishReasonOf Ollama 的 done_reason → 通用的停止原因（调了工具时也是 stop，按有没有工具调用分开）
