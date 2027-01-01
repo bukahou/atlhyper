@@ -1,19 +1,18 @@
-package atlhyper_master
+package wiring
 
 import (
 	"errors"
+	"io/fs"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"AtlHyper/atlhyper_master/auth/localaccounts/localaccountstest"
-	"AtlHyper/atlhyper_master/notify"
-	"AtlHyper/atlhyper_master/notify/channel"
 	"AtlHyper/atlhyper_master/notify/channel/channeltest"
 	"AtlHyper/atlhyper_master/self/config"
-	"AtlHyper/atlhyper_master/self/writinglang"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/atlhyper_master/store/database/repo"
@@ -60,9 +59,9 @@ func listenTLSOnly(t *testing.T) *tlsOnly {
 	return s
 }
 
-// 验证码与告警的邮件都从部署配置给的那一台寄、一上来就加密；网页上存过的那一台一封都没收到。
-// 没寄成的记录与日志里没有用户名、密码
-func TestDeployedMailServer_SendsEverything(t *testing.T) {
+// 验证码从部署配置给的那一台寄、一上来就加密；网页上存过的那一台一封都没收到。没寄成的记录与日志里没有用户名、密码。
+// 告警的邮件从哪一台寄，由最外面那个包的 TestDeployedMailServer_SendsAlerts 守着：通知的接线在那里
+func TestDeployedMailServer_SendsAccountMail(t *testing.T) {
 	_, logs := loggertest.CaptureExport(t)
 	deployed := listenTLSOnly(t)
 	r := newMailRigOn(t, func(cfg *config.AppConfig) { cfg.SMTP = deployedMail(deployed.port) })
@@ -71,27 +70,13 @@ func TestDeployedMailServer_SendsEverything(t *testing.T) {
 	r.tab().startPassword("alice@example.com").want("网页上什么都没配，照样能要码", 202, "")
 	r.settle()
 
-	alerts, err := notify.NewAlertManager(notifierConfig(r.config, r.db, nil, nil, nil, nil, nil, nil, nil, time.UTC, writinglang.NewWritingLanguageSettings(r.db.Settings)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	receiver := &database.NotifyReceiver{Name: "ops", Type: database.NotifyReceiverEmail, Enabled: true, Email: &database.EmailConfig{ToAddresses: []string{"ops@example.com"}}}
-	if err := r.db.NotifyReceiver.Create(t.Context(), receiver); err != nil {
-		t.Fatal(err)
-	}
-	if err := alerts.TestReceiver(t.Context(), receiver.ID); err == nil || errors.Is(err, channel.ErrSMTPNotConfigured) {
-		t.Errorf("告警的邮件应寄到这一台（它不收）：%v", err)
-	}
-
-	for _, what := range []string{"验证码", "告警的邮件"} {
-		select {
-		case encrypted := <-deployed.hellos:
-			if !encrypted {
-				t.Errorf("%s：没有加密就开始说话", what)
-			}
-		default:
-			t.Errorf("%s：没有连这一台", what)
+	select {
+	case encrypted := <-deployed.hellos:
+		if !encrypted {
+			t.Error("没有加密就开始说话")
 		}
+	default:
+		t.Error("没有连这一台")
 	}
 	if mails := r.smtp.Mails(); len(mails) != 0 {
 		t.Errorf("网页上存过的那一台不该收到：%+v", mails)
@@ -162,4 +147,71 @@ func (r *mailRig) storedMailServer() (row string) {
 		r.t.Fatal(err)
 	}
 	return row
+}
+
+// 部署配置给的几项写得不对：起不来，写明是哪个变量、不写值，也还没有建库
+func TestOpenMainDatabase_DeployedMailServerWrittenWrong(t *testing.T) {
+	for variable, change := range map[string]func(*config.SMTPConfig){
+		"MASTER_SMTP_HOST":     func(c *config.SMTPConfig) { c.Host = "https://smtp.example.com/x" },
+		"MASTER_SMTP_PORT":     func(c *config.SMTPConfig) { c.Port = 0 },
+		"MASTER_SMTP_USERNAME": func(c *config.SMTPConfig) { c.Username = "placeholder\x00user" },
+		"MASTER_SMTP_PASSWORD": func(c *config.SMTPConfig) { c.Password = deployedPassword + "\n" },
+		"MASTER_SMTP_FROM":     func(c *config.SMTPConfig) { c.From = "AtlHyper <noreply@example.com>" },
+	} {
+		path := filepath.Join(t.TempDir(), "master.db")
+		cfg := mainDBConfig(path, mainDBKeyA)
+		cfg.SMTP = deployedMail(587)
+		change(&cfg.SMTP)
+		_, err := openMainDBForTest(t, cfg)
+		if err == nil || !strings.Contains(err.Error(), variable+":") {
+			t.Errorf("%s：%v", variable, err)
+			continue
+		}
+		for _, value := range []string{cfg.SMTP.Host, cfg.SMTP.Username, deployedPassword, cfg.SMTP.From} {
+			if strings.Contains(err.Error(), value) {
+				t.Errorf("%s：把值写进了报错：%v", variable, err)
+			}
+		}
+		if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s：没核对完就建了库：%v", variable, err)
+		}
+	}
+}
+
+// 给了就换成那一份，加密一律要求；启动日志写明从哪里寄，没有用户名与密码。去掉之后回到网页上存的那一份
+func TestOpenMainDatabase_DeployedMailServer(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "master.db")
+	db, err := openMainDBKeepOpen(t, mainDBConfig(path, mainDBKeyA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := database.NotifySMTP{Host: "stored.example.com", Port: 465, User: "ops@example.com", Password: "stored-placeholder", TLS: true}
+	if err := db.NotifySMTP.Save(t.Context(), &stored); err != nil {
+		t.Fatal(err)
+	}
+	db.Conn.Close()
+
+	_, logs := loggertest.CaptureExport(t)
+	cfg := mainDBConfig(path, mainDBKeyA)
+	cfg.SMTP = deployedMail(2525)
+	db, err = openMainDBKeepOpen(t, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := database.NotifySMTP{Host: "127.0.0.1", Port: 2525, User: deployedUser, Password: deployedPassword, TLS: true, FromAddress: deployedFrom, Deployed: true}
+	if got, err := db.NotifySMTP.Get(t.Context()); err != nil || *got != want {
+		t.Errorf("应是部署配置给的那一份（%v）", err)
+	}
+	if text := logs.String(); !strings.Contains(text, "host=127.0.0.1 port=2525 from="+deployedFrom) || strings.Contains(text, deployedUser) || strings.Contains(text, deployedPassword) {
+		t.Errorf("启动日志：%s", text)
+	}
+	db.Conn.Close()
+
+	db, err = openMainDBForTest(t, mainDBConfig(path, mainDBKeyA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := db.NotifySMTP.Get(t.Context()); err != nil || got == nil || got.Host != stored.Host || got.Password != stored.Password || got.Deployed {
+		t.Errorf("去掉之后应回到存着的那一份：%v", err)
+	}
 }

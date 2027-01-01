@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"cmp"
@@ -35,7 +35,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master/wiring"
 )
 
 const externalCookieSecret = "external-login-cookie-secret-placeholder-not-real"
@@ -71,7 +70,7 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 	for _, c := range configure {
 		c(r.config)
 	}
-	options, err := wiring.RepoOptions(r.config)
+	options, err := repoOptions(r.config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,27 +83,27 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 
 	r.config.JWT.SecretKey = "external-login-test-secret-placeholder"
 	r.config.Session = config.SessionConfig{AccessTTL: 15 * time.Minute, IdleTimeout: time.Hour, MaxLifetime: 24 * time.Hour}
-	sessions := wiring.NewSessions(r.config, r.db)
+	sessions := NewSessions(r.config, r.db)
 	r.config.AI.ToolTimeout = 5 * time.Second
-	programs, err := wiring.NewProgramAccess(context.Background(), r.config, r.db, programaccesstest.ServeDocuments(t))
+	programs, err := NewProgramAccess(context.Background(), r.config, r.db, programaccesstest.ServeDocuments(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.programs = programs
-	mailConfig := wiring.AccountMailConfig(r.config, r.db)
+	mailConfig := accountMailConfig(r.config, r.db)
 	mailConfig.Delay = func() time.Duration { return 0 } // 从登录页要的码平时隔几秒才寄；一条测试要等十几封
 	mail := accountmail.NewMailer(mailConfig)
-	accounts, err := wiring.NewLocalAccounts(context.Background(), r.config, r.db, sessions, programs, mail)
+	accounts, err := NewLocalAccounts(context.Background(), r.config, r.db, sessions, programs, mail)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.accounts = accounts
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken,
 		NotifyRepos: settingsquery.NotifyRepos{SMTP: r.db.NotifySMTP, AccountMails: r.db.AccountMail}})
-	userOps := wiring.NewMemberService(r.config, r.db, sessions, accounts, programs, mail)
-	svc := service.NewService(q, nil, nil, nil, nil, userOps, nil, operations.NewNotifyService(operations.NotifyRepos{SMTP: r.db.NotifySMTP}, wiring.RecentIdentity(r.config, sessions)), operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, wiring.RecentIdentity(r.config, sessions)))
+	userOps := NewMemberService(r.config, r.db, sessions, accounts, programs, mail)
+	svc := service.NewService(q, nil, nil, nil, nil, userOps, nil, operations.NewNotifyService(operations.NotifyRepos{SMTP: r.db.NotifySMTP}, RecentIdentity(r.config, sessions)), operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, RecentIdentity(r.config, sessions)))
 	r.service = svc
-	external, err := wiring.NewExternalLogin(r.config, r.db, svc, userOps.SignOutEverywhere, sessions)
+	external, err := NewExternalLogin(r.config, r.db, svc, userOps.SignOutEverywhere, sessions)
 	if err != nil {
 		t.Fatal(err)
 	}

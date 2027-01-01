@@ -14,12 +14,12 @@ import (
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 )
 
-// CheckSignInConfig 本地账号、外部登录、外部程序几处的配置写没写对，在打开库之前看：打开库就会升级表结构，升完才报错的话，
+// checkSignInConfig 本地账号、外部登录、外部程序几处的配置写没写对，在打开库之前看：打开库就会升级表结构，升完才报错的话，
 // 改不对又想换回旧版本已经不行。
 //
 // 规则在各个模块与身份内核里，这里不另写一份：拿一个空的内存库把它们装配一遍，装得起来就是写对了。
 // 装配不读写库、不连上游
-func CheckSignInConfig(cfg *config.AppConfig) error {
+func checkSignInConfig(cfg *config.AppConfig) error {
 	conn, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		return fmt.Errorf("核对登录的配置: %w", err)

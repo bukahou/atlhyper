@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"context"
@@ -24,7 +24,6 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/self/config"
-	"AtlHyper/atlhyper_master/wiring"
 	"AtlHyper/model/agent"
 )
 
@@ -44,7 +43,7 @@ func newRigMCP(r *externalLoginRig, svc service.Service) gateway.MCPEntry {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	entry, err := wiring.NewMCPServer(r.config, svc, r.db, r.programs, registry, base)
+	entry, err := NewMCPServer(r.config, svc, r.db, r.programs, registry, base)
 	if err != nil {
 		r.t.Fatal(err)
 	}

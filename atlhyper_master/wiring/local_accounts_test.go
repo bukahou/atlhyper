@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"database/sql"
@@ -19,7 +19,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master/wiring"
 	"AtlHyper/common/logger/loggertest"
 )
 
@@ -397,13 +396,13 @@ func TestLocalAccounts_CrossSiteLoginRefused(t *testing.T) {
 func TestLocalAccounts_OldKernelSchemaStopsStartup(t *testing.T) {
 	r := newLocalRig(t)
 	sessions := session.NewSessionManager(session.Config{}, r.db.AuthSessions)
-	if _, err := wiring.NewLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs, wiring.NewAccountMail(r.config, r.db)); err != nil {
+	if _, err := NewLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs, NewAccountMail(r.config, r.db)); err != nil {
 		t.Fatalf("版本够：%v", err)
 	}
 	if _, err := r.db.Conn.Exec(`DELETE FROM idp_schema_versions`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := wiring.NewLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs, wiring.NewAccountMail(r.config, r.db)); err == nil {
+	if _, err := NewLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs, NewAccountMail(r.config, r.db)); err == nil {
 		t.Error("版本不够应当起不来")
 	}
 }

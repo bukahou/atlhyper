@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"net/http"
@@ -15,7 +15,6 @@ import (
 	"AtlHyper/atlhyper_master/auth/programaccess"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master/wiring"
 )
 
 const programHost = "client.example.test"
@@ -319,7 +318,7 @@ func TestPrograms_Off(t *testing.T) {
 func TestPrograms_OldKernelSchemaStopsStartup(t *testing.T) {
 	r := newLocalRig(t)
 	start := func() error {
-		_, err := wiring.NewProgramAccess(t.Context(), r.config, r.db, programaccess.DocumentTransport{})
+		_, err := NewProgramAccess(t.Context(), r.config, r.db, programaccess.DocumentTransport{})
 		return err
 	}
 	if err := start(); err != nil {

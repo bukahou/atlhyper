@@ -145,7 +145,7 @@ jobs:
       - name: Test
         run: go test -short -count=1 -timeout 10m $(bash tools/releaseplan/race_packages.sh ${{ matrix.groups }})
 
-  # 带竞态检测的 Go 测试，按包分几份同时跑；主控根目录与检测情形（atlhyper_master/scenarios）合起来最慢，再按测试名分成两份。
+  # 带竞态检测的 Go 测试，按包分几份同时跑；主控根目录、启动的接线（wiring）与检测情形（scenarios）合起来最慢，再按测试名分成两份。
   # -short：重的不在这里，由下面的 heavy 不带竞态检测单独跑（与并发无关，带着要慢几十倍）。
   # -race 需要 cgo，ubuntu-latest 自带 gcc。
   # -timeout 20m：go test 默认每个包 10 分钟，用 SQLite 的几个包带竞态检测时接近这个数，到点会被当成失败

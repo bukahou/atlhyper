@@ -1,4 +1,4 @@
-package atlhyper_master
+package wiring
 
 import (
 	"testing"
