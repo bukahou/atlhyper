@@ -128,17 +128,3 @@ type SLOHistoryPoint struct {
 	// LatencyBuckets 这一段的延迟桶：Agent 组装时用（扣掉探测后重算 P95 / P99），不上报
 	LatencyBuckets []LatencyBucket `json:"-"`
 }
-
-// ============================================================
-// SLOSummary — 仪表盘摘要
-// ============================================================
-
-type SLOSummary struct {
-	TotalServices    int     `json:"totalServices"`
-	HealthyServices  int     `json:"healthyServices"`
-	WarningServices  int     `json:"warningServices"`
-	CriticalServices int     `json:"criticalServices"`
-	AvgSuccessRate   float64 `json:"avgSuccessRate"`
-	TotalRPS         float64 `json:"totalRps"`
-	AvgP99Ms         float64 `json:"avgP99Ms"`
-}

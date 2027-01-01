@@ -32,8 +32,4 @@ type TimeSeriesAggregator interface {
 	BackfillNode(name string, points []cluster.NodeMetricsPoint)
 	// FlushAPMSeries 输出所有服务的预聚合 APM 时序
 	FlushAPMSeries() []cluster.APMServiceTimeSeries
-	// IngestEdges 摄入服务拓扑的调用关系（调用方 → 下游服务 / 数据库）
-	IngestEdges(edges []apm.TopologyEdge, ts time.Time)
-	// FlushEdgeSeries 输出调用关系的预聚合时序
-	FlushEdgeSeries() []cluster.APMEdgeTimeSeries
 }

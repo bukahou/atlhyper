@@ -24,7 +24,6 @@ func TestOverviewSignals_SiteSeries(t *testing.T) {
 			}},
 		},
 		SLOIngress:   []slo.IngressSLO{{ServiceKey: "a", DisplayName: "shop.example.com", RPS: 30, P95Ms: 100}, {ServiceKey: "b", RPS: 10, P95Ms: 500}},
-		SLOSummary:   &slo.SLOSummary{TotalServices: 2, HealthyServices: 1},
 		MetricsNodes: []metrics.NodeMetrics{{NodeName: "n1", Memory: metrics.NodeMemory{UsagePct: 40}}, {NodeName: "n2", Memory: metrics.NodeMemory{UsagePct: 71}}},
 	}}
 	s := overviewSignals(snap)

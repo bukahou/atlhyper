@@ -32,7 +32,7 @@ func restoreFailedFromPrev(fresh, prev *cluster.OTelSnapshot, failed map[string]
 	for list, restore := range map[string]func(){
 		cluster.OTelSignalNodeMetrics: func() { fresh.MetricsNodes, fresh.MetricsSummary = prev.MetricsNodes, prev.MetricsSummary },
 		cluster.OTelSignalAPMServices: func() { fresh.APMServices, fresh.APMServicesAt = prev.APMServices, prev.APMServicesAt },
-		cluster.OTelSignalIngressSLO:  func() { fresh.SLOIngress, fresh.SLOSummary = prev.SLOIngress, prev.SLOSummary },
+		cluster.OTelSignalIngressSLO:  func() { fresh.SLOIngress = prev.SLOIngress },
 		cluster.OTelSignalTopology:    func() { fresh.APMTopology = prev.APMTopology },
 		cluster.OTelSignalRuntime:     func() { fresh.RuntimeNow = prev.RuntimeNow },
 		cluster.OTelSignalLogs:        func() { fresh.LogsSummary = prev.LogsSummary },
@@ -60,7 +60,7 @@ func reuseLists(fresh, cached *cluster.OTelSnapshot) {
 	fresh.Machines, fresh.MachineScripts, fresh.MachineContainers = cached.Machines, cached.MachineScripts, cached.MachineContainers
 	fresh.MachineLogDrops, fresh.MachineAppDrops = cached.MachineLogDrops, cached.MachineAppDrops
 	fresh.PacketDrops, fresh.Intake = cached.PacketDrops, cached.Intake
-	fresh.SLOSummary, fresh.SLOIngress = cached.SLOSummary, cached.SLOIngress
+	fresh.SLOIngress = cached.SLOIngress
 	fresh.LogsSummary = cached.LogsSummary
 	fresh.StaleSignals = cached.StaleSignals
 }

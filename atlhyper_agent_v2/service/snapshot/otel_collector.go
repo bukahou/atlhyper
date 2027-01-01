@@ -5,8 +5,8 @@
 //   - Concentrator 时序摄入与输出
 //
 // ⚠️ 每次 Dashboard 刷新对 ClickHouse 是一次全节点扫描（8 节点 × 17 条 SQL）。
-// MetricsSummary / SLOSummary 必须从本周期取回的列表派生（model_v3 的 Summarize*），
-// ⛔ 不得再单独调 GetMetricsSummary / GetSLOSummary —— 它们内部就是同一次扫描，
+// MetricsSummary 必须从本周期取回的列表派生（metrics.SummarizeNodes），
+// ⛔ 不得再单独调 GetMetricsSummary —— 它内部就是同一次扫描，
 // 2026-09-11 前正是这样跑了两遍，占单 agent 查询量 48%。
 package snapshot
 
@@ -89,9 +89,9 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		defaultSince := slo.IngressRecentWindow
 
 		// 7 路：APMOperations / MetricsNodes(+Summary) / APMServices / APMTopology /
-		// SLOIngress(+Summary) / RecentTraces / LogsSummary。
+		// SLOIngress / RecentTraces / LogsSummary。
 		// RecentLogs 已移除(走 Command 按需查询); SLOServices/SLOEdges 已移除(SLO 去 mesh);
-		// MetricsSummary / SLOSummary 不再单独查（见文件头）。
+		// MetricsSummary 不再单独查（见文件头）。
 		wg.Add(7)
 
 		go func() {
@@ -158,7 +158,6 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			mu.Lock()
 			s.applyRouteHostnames(ctx, result)
 			snapshot.SLOIngress = ingressOrUnknown(result, coverage)
-			snapshot.SLOSummary = slo.SummarizeIngress(result) // 同一份数据派生，不再二次查询
 			mu.Unlock()
 		}()
 
@@ -260,14 +259,10 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		if len(ingestNodes) > 0 {
 			s.backfillNodes(rootCtx, ingestNodes)
 		}
-		if snapshot.APMTopology != nil && !failed[cluster.OTelSignalTopology] {
-			s.conc.IngestEdges(snapshot.APMTopology.Edges, now)
-		}
 		snapshot.NodeMetricsSeries = s.conc.FlushNodeSeries()
 		snapshot.SLOTimeSeries = s.conc.FlushSLOSeries()
 		snapshot.SLOSiteSeries = s.conc.FlushSiteSeries()
 		snapshot.APMTimeSeries = s.conc.FlushAPMSeries()
-		snapshot.APMEdgeSeries = s.conc.FlushEdgeSeries()
 	}
 
 	// 多窗口 SLO 数据采集（带独立 TTL 缓存）

@@ -206,7 +206,7 @@ func lightweightOTelCopy(src *cluster.OTelSnapshot) *cluster.OTelSnapshot {
 		SLOIngress:   src.SLOIngress,
 
 		// 以下字段不复制（仅从最新快照读取）:
-		// MetricsSummary, APMTopology, SLOSummary,
+		// MetricsSummary, APMTopology,
 		// APMOperations, RecentTraces, RecentLogs, LogsSummary,
 		// SLOWindows,
 		// NodeMetricsSeries, SLOTimeSeries, APMTimeSeries

@@ -147,7 +147,6 @@ type OTelSnapshot struct {
 	APMTopology *apm.Topology           `json:"apmTopology,omitempty"`
 
 	// SLO Dashboard
-	SLOSummary *slo.SLOSummary `json:"sloSummary,omitempty"`
 	// SLOIngress 最近几分钟各入口的请求；空的一份 = 入口的指标在来、只是没有请求；nil = 不知道（没查到、没有入口的指标、旧版 Station）
 	SLOIngress []slo.IngressSLO `json:"sloIngress,omitzero"`
 
@@ -176,8 +175,6 @@ type OTelSnapshot struct {
 	SLOSiteSeries []SLOSitePoint `json:"sloSiteSeries,omitempty"`
 	// APM 服务时序（每个服务最近 1h）
 	APMTimeSeries []APMServiceTimeSeries `json:"apmTimeSeries,omitempty"`
-	// APM 调用关系时序（每条 调用方 → 下游服务 / 数据库 最近 1h；故障链的「依赖」行）
-	APMEdgeSeries []APMEdgeTimeSeries `json:"apmEdgeSeries,omitempty"`
 
 	// Freshness 各信号最近一条数据的时间。
 	// 用来在页面上区分「没有流量」和「采集挂了」—— 两者在页面上都是空白，

@@ -48,11 +48,6 @@ func Build(w *world.World, services int, now time.Time) *cluster.OTelSnapshot {
 			}
 			out.APMTopology.Edges = append(out.APMTopology.Edges, apm.TopologyEdge{Source: id(s), Target: id(callee), CallCount: 6000, RPS: 6.5 * load, AvgMs: 11.5 * load, P95Ms: 38.25 * load, ErrorRate: 0.0005, TimeSharePct: 22.5})
 			out.APMTopology.CallerEdges = append(out.APMTopology.CallerEdges, apm.CallerEdge{Namespace: s.Namespace, Service: s.Name, Environment: environment, K8sNamespace: s.Namespace, PeerHost: callee.Name + "." + callee.Namespace + ".svc.cluster.local", Calls: 6000, Errors: 3})
-			edge := cluster.APMEdgeTimeSeries{Source: id(s), Target: id(callee)}
-			for _, p := range series.Points {
-				edge.Points = append(edge.Points, cluster.APMEdgePoint{Timestamp: p.Timestamp, RPS: p.RPS / 3, AvgMs: p.AvgMs, P95Ms: p.P95Ms, ErrorRate: 0.0005})
-			}
-			out.APMEdgeSeries = append(out.APMEdgeSeries, edge)
 		}
 	}
 	for i := range w.Size.Nodes {
