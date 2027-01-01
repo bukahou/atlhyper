@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/cluster"
 )
 
@@ -16,7 +17,7 @@ func minutesAgo(n int) time.Time { return intakeNow.Add(-time.Duration(n) * time
 
 func intakeOf(t *testing.T, counters, queues [][]any) *cluster.TelemetryIntake {
 	t.Helper()
-	repo := &collectorIntakeRepository{client: &cannedRows{byText: map[string][][]any{"otel_metrics_sum": counters, "otel_metrics_gauge": queues}}, now: func() time.Time { return intakeNow }}
+	repo := &collectorIntakeRepository{client: &querytest.CannedRows{ByText: map[string][][]any{"otel_metrics_sum": counters, "otel_metrics_gauge": queues}}, now: func() time.Time { return intakeNow }}
 	got, err := repo.RecentTelemetryIntake(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +70,7 @@ func TestTelemetryIntake_NothingLost(t *testing.T) {
 
 // 一分钟查一次就够：它一分钟才抓一次。查询只看一天，按排序键只读这几个指标
 func TestTelemetryIntake_CachedAndBounded(t *testing.T) {
-	client := &cannedRows{byText: map[string][][]any{"otel_metrics_gauge": {{"clickhouse", "logs", 0.0, 512000.0, minutesAgo(1)}}}}
+	client := &querytest.CannedRows{ByText: map[string][][]any{"otel_metrics_gauge": {{"clickhouse", "logs", 0.0, 512000.0, minutesAgo(1)}}}}
 	now := intakeNow
 	repo := &collectorIntakeRepository{client: client, now: func() time.Time { return now }}
 	for range 5 {
@@ -78,10 +79,10 @@ func TestTelemetryIntake_CachedAndBounded(t *testing.T) {
 		}
 		now = now.Add(10 * time.Second)
 	}
-	if len(client.queries) != 2 {
-		t.Errorf("50 秒里查了 %d 次", len(client.queries))
+	if len(client.Queries) != 2 {
+		t.Errorf("50 秒里查了 %d 次", len(client.Queries))
 	}
-	for _, q := range client.queries {
+	for _, q := range client.Queries {
 		for _, must := range []string{"ServiceName = ''", "MetricName IN (", "INTERVAL", "LIMIT "} {
 			if !strings.Contains(q, must) {
 				t.Errorf("缺 %q：%s", must, q)

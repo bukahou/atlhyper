@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/log"
 )
@@ -68,11 +69,11 @@ func TestFoldNamespaceEnvRows(t *testing.T) {
 
 // 柱图的结果带上环境的选项（读取与组装用 SQLite 造出的结果行）
 func TestQueryHistogramFacets_Environments(t *testing.T) {
-	db := sqliteDB(t)
+	db := querytest.SqliteDB(t)
 	r := &logRepository{}
 	where, _, _ := r.buildWhere(900, repository.LogQueryOptions{})
 	svcQ, nsQ := histogramFacetsQueries(where)
-	client := &cannedClient{db: db, canned: map[string]string{
+	client := &querytest.CannedClient{Db: db, Canned: map[string]string{
 		svcQ: `SELECT 'checkout', 'prod', 80 UNION ALL SELECT 'checkout', 'dev', 20`,
 		nsQ:  `SELECT 'shop', 'prod', 50 UNION ALL SELECT 'shop-dev', 'dev', 30`,
 	}}

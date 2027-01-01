@@ -1,8 +1,8 @@
-package query
+package querytest
 
 import "AtlHyper/model/cluster"
 
-func clusterNode(name, ip string) cluster.Node {
+func ClusterNode(name, ip string) cluster.Node {
 	return cluster.Node{
 		Summary:   cluster.NodeSummary{Name: name},
 		Addresses: cluster.NodeAddresses{InternalIP: ip},

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/apm"
 )
 
@@ -128,15 +129,15 @@ func TestRuntimeWhereAndStep(t *testing.T) {
 
 // 详情按环境看运行时：每一条查询（各 Pod 合计、直方图）都按命名空间与环境筛，带时间范围与 LIMIT
 func TestGetRuntime_FilterByEnv(t *testing.T) {
-	c := newSQLCapture(t)
+	c := querytest.NewSQLCapture(t)
 	none := ""
 	if _, err := (&runtimeRepository{client: c}).GetRuntime(context.Background(), "checkout", "shop", &none, time.Hour, "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.queries) < 2 {
-		t.Fatalf("查询条数：%d", len(c.queries))
+	if len(c.Queries) < 2 {
+		t.Fatalf("查询条数：%d", len(c.Queries))
 	}
-	for _, q := range c.queries {
+	for _, q := range c.Queries {
 		if !strings.Contains(q, envExpr("")+" = ?") || !strings.Contains(q, serviceNamespaceExpr("")+" = ?") || !strings.Contains(q, "LIMIT") {
 			t.Errorf("没按命名空间与环境筛或没有 LIMIT：\n%s", q)
 		}

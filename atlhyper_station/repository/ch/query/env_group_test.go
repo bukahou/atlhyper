@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 )
@@ -27,10 +28,10 @@ func TestQueries_FilterByEnvGroup(t *testing.T) {
 			_, _ = r.OperationLatency(ctx, command.QueryTracesParams{Service: "checkout", Operation: "POST /orders", EnvGroup: "dev"}, time.Hour)
 		},
 	} {
-		c := newSQLCapture(t)
+		c := querytest.NewSQLCapture(t)
 		call(&traceRepository{client: c})
-		if len(c.queries) != 1 || strings.Count(c.queries[0], want) != 1 {
-			t.Errorf("%s 没按组筛：%v", name, c.queries)
+		if len(c.Queries) != 1 || strings.Count(c.Queries[0], want) != 1 {
+			t.Errorf("%s 没按组筛：%v", name, c.Queries)
 		}
 	}
 }

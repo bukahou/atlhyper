@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 )
@@ -14,24 +15,24 @@ import (
 func TestOperationQueries_SameRequestsAsOperationStats(t *testing.T) {
 	dev := "dev"
 	p := command.QueryTracesParams{Service: "checkout", Namespace: "shop", Env: &dev, Operation: "POST /orders"}
-	c := newSQLCapture(t)
+	c := querytest.NewSQLCapture(t)
 	r := &traceRepository{client: c}
 	_, _ = r.OperationLatency(context.Background(), p, time.Hour)
 	_, _ = r.OperationRequests(context.Background(), p, 5, time.Hour)
-	if len(c.queries) != 2 {
-		t.Fatalf("跑了 %d 条", len(c.queries))
+	if len(c.Queries) != 2 {
+		t.Fatalf("跑了 %d 条", len(c.Queries))
 	}
-	for _, q := range c.queries {
+	for _, q := range c.Queries {
 		for _, want := range []string{"ServiceName = ?", serviceNamespaceExpr("") + " = ?", envExpr("") + " = ?", operationExpr() + " = ?", "SpanKind = " + apm.SQLSpanKindServer} {
 			if !strings.Contains(q, want) {
 				t.Errorf("没有按 %s 筛：%s", want, q)
 			}
 		}
 	}
-	if !strings.Contains(c.queries[0], "countIf("+serverFailureCond()+")") {
+	if !strings.Contains(c.Queries[0], "countIf("+serverFailureCond()+")") {
 		t.Error("失败的算法与接口统计不同")
 	}
-	if q := c.queries[1]; !strings.Contains(q, "ORDER BY Duration DESC") || strings.Contains(q, "GROUP BY") || !strings.Contains(q, "LIMIT 5") {
+	if q := c.Queries[1]; !strings.Contains(q, "ORDER BY Duration DESC") || strings.Contains(q, "GROUP BY") || !strings.Contains(q, "LIMIT 5") {
 		t.Errorf("要按它自己那一段的耗时排、不合并整条链路：%s", q)
 	}
 }
@@ -48,9 +49,9 @@ func TestOperationRequests_Slice(t *testing.T) {
 	} {
 		p := base
 		c.p(&p)
-		sql := newSQLCapture(t)
+		sql := querytest.NewSQLCapture(t)
 		_, _ = (&traceRepository{client: sql}).OperationRequests(context.Background(), p, 5, time.Hour)
-		where := sql.queries[0][strings.Index(sql.queries[0], "WHERE"):]
+		where := sql.Queries[0][strings.Index(sql.Queries[0], "WHERE"):]
 		for _, w := range c.want {
 			if !strings.Contains(where, w) {
 				t.Errorf("%s：少了 %s\n%s", name, w, where)

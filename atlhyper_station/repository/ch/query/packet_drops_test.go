@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/metricnames"
 	"AtlHyper/model/metrics"
@@ -70,7 +71,7 @@ func usualBuckets(node, reason string, n int, count float64) string {
 }
 
 func TestPacketDrops_ByNodeAndReason(t *testing.T) {
-	client := &dropsClient{db: sqliteDB(t),
+	client := &dropsClient{db: querytest.SqliteDB(t),
 		recent: union(
 			dropSeries("node-2", "POLICY_DENIED", "TCP", 57, 0, 600),
 			dropSeries("node-2", "UNSUPPORTED_L3_PROTOCOL", "ICMPv6", 12, 90000, 600),
@@ -109,7 +110,7 @@ func TestPacketDrops_ByNodeAndReason(t *testing.T) {
 
 // 这种原因以前没丢过，计数器是刚冒出来的：第一次采样的值就是新丢的。刚开始采集时不是，那是开机以来的累计
 func TestPacketDrops_NewlySeenReason(t *testing.T) {
-	client := &dropsClient{db: sqliteDB(t), windows: noRows, buckets: noRows,
+	client := &dropsClient{db: querytest.SqliteDB(t), windows: noRows, buckets: noRows,
 		recent:  union(dropSeries("node-1", "POLICY_DENIED", "TCP", 5, 40, 120), dropSeries("node-2", "POLICY_DENIED", "TCP", 5, 90000, 120), dropSeries("node-3", "POLICY_DENIED", "TCP", 5, 90000, 120)),
 		scraped: union(scrapedNode("node-1", 600, 20), scrapedNode("node-2", 120, 20))}
 	got, err := NewPacketDropRepository(client).RecentPacketDrops(t.Context())
@@ -125,7 +126,7 @@ func TestPacketDrops_NewlySeenReason(t *testing.T) {
 
 // 没有采集（网络插件不是 Cilium、或采集器没抓）：不是错，给空的，也不去查平时
 func TestPacketDrops_NotCollected(t *testing.T) {
-	client := &dropsClient{db: sqliteDB(t), recent: noRows, scraped: noRows}
+	client := &dropsClient{db: querytest.SqliteDB(t), recent: noRows, scraped: noRows}
 	repo := NewPacketDropRepository(client)
 	for range 3 {
 		got, err := repo.RecentPacketDrops(t.Context())
@@ -140,7 +141,7 @@ func TestPacketDrops_NotCollected(t *testing.T) {
 
 // 一分钟查一次最近的、一小时查一次平时的；查平时失败不算整体失败，留着上一次的
 func TestPacketDrops_QueryCost(t *testing.T) {
-	client := &dropsClient{db: sqliteDB(t), recent: dropSeries("node-1", "POLICY_DENIED", "TCP", 5, 1, 600), scraped: scrapedNode("node-1", 600, 20),
+	client := &dropsClient{db: querytest.SqliteDB(t), recent: dropSeries("node-1", "POLICY_DENIED", "TCP", 5, 1, 600), scraped: scrapedNode("node-1", 600, 20),
 		windows: "SELECT 'node-1', 100", buckets: usualBuckets("node-1", "POLICY_DENIED", 50, 8)}
 	repo := newPacketDropRepository(client)
 	later := func(d time.Duration) { repo.latestAt, repo.usualDue = repo.latestAt.Add(-d), repo.usualDue.Add(-d) }

@@ -9,21 +9,22 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/log"
 )
 
 // 按服务那一条查询顺带取各服务最新一条的时间：日志量前 10 个仍是 TopServices，各服务（不只前 10 个）的最新时刻进 ServiceLatest；
 // 没有服务名的不进 ServiceLatest
 func TestGetSummary_ServiceLatest(t *testing.T) {
-	db := sqliteDB(t)
-	mustExec(t, db, `CREATE TABLE agg(total INTEGER, errors INTEGER, warns INTEGER, infos INTEGER, debugs INTEGER, latest_at DATETIME)`)
-	mustExec(t, db, `INSERT INTO agg VALUES (500, 0, 0, 500, 0, '2026-11-21 09:00:00')`)
-	mustExec(t, db, `CREATE TABLE svc(name TEXT, cnt INTEGER, latest DATETIME)`)
+	db := querytest.SqliteDB(t)
+	querytest.MustExec(t, db, `CREATE TABLE agg(total INTEGER, errors INTEGER, warns INTEGER, infos INTEGER, debugs INTEGER, latest_at DATETIME)`)
+	querytest.MustExec(t, db, `INSERT INTO agg VALUES (500, 0, 0, 500, 0, '2026-11-21 09:00:00')`)
+	querytest.MustExec(t, db, `CREATE TABLE svc(name TEXT, cnt INTEGER, latest DATETIME)`)
 	for i := 0; i < 12; i++ {
-		mustExec(t, db, fmt.Sprintf(`INSERT INTO svc VALUES ('svc-%02d', %d, '2026-11-21 09:%02d:00')`, i, 100-i, i))
+		querytest.MustExec(t, db, fmt.Sprintf(`INSERT INTO svc VALUES ('svc-%02d', %d, '2026-11-21 09:%02d:00')`, i, 100-i, i))
 	}
-	mustExec(t, db, `INSERT INTO svc VALUES ('', 1, '2026-11-21 08:00:00')`)
-	client := &cannedClient{db: db, canned: map[string]string{
+	querytest.MustExec(t, db, `INSERT INTO svc VALUES ('', 1, '2026-11-21 08:00:00')`)
+	client := &querytest.CannedClient{Db: db, Canned: map[string]string{
 		logSummaryAggQuery:  `SELECT total, errors, warns, infos, debugs, latest_at FROM agg`,
 		logTopServicesQuery: `SELECT name, cnt, latest FROM svc ORDER BY cnt DESC`,
 		logNamespacesQuery:  `SELECT 'shop', 320 WHERE 0`,

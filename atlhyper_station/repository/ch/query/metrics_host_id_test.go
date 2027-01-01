@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_station/sdk"
-
 	agentmodel "AtlHyper/atlhyper_station/model"
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
+	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/atlhyper_station/testutil/mock"
 	"AtlHyper/model/cluster"
 
@@ -108,7 +108,7 @@ func TestGetNodeMetricsHistory_QueriesByHostIDInClickHouse(t *testing.T) {
 	client := newRecordingCHClient(t, "node-2", "node-3")
 	r := &metricsRepository{
 		client:   client,
-		nodeRepo: nodeRepoWith(clusterNode("node-2", "10.0.0.1"), clusterNode("node-3", "10.0.0.2")),
+		nodeRepo: nodeRepoWith(querytest.ClusterNode("node-2", "10.0.0.1"), querytest.ClusterNode("node-3", "10.0.0.2")),
 		ipMapTTL: time.Minute,
 	}
 
@@ -133,7 +133,7 @@ func TestGetNodeMetricsHistory_IPConvention(t *testing.T) {
 	client := newRecordingCHClient(t, "10.0.0.1", "10.0.0.2")
 	r := &metricsRepository{
 		client:   client,
-		nodeRepo: nodeRepoWith(clusterNode("node-2", "10.0.0.1"), clusterNode("node-3", "10.0.0.2")),
+		nodeRepo: nodeRepoWith(querytest.ClusterNode("node-2", "10.0.0.1"), querytest.ClusterNode("node-3", "10.0.0.2")),
 		ipMapTTL: time.Minute,
 	}
 
@@ -151,7 +151,7 @@ func TestGetNodeMetricsHistory_IPConvention(t *testing.T) {
 func TestGetNodeMetricsHistory_AllQueriesFail_ReturnsError(t *testing.T) {
 	r := &metricsRepository{
 		client:   newFailingCHClient(t),
-		nodeRepo: nodeRepoWith(clusterNode("node-2", "10.0.0.1")),
+		nodeRepo: nodeRepoWith(querytest.ClusterNode("node-2", "10.0.0.1")),
 		ipMapTTL: time.Minute,
 	}
 

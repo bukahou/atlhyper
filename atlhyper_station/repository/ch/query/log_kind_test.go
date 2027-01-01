@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/sdk"
 )
 
@@ -60,7 +61,7 @@ func (c *kindClient) containerCount(t *testing.T) sentQuery {
 
 // 只要容器输出：列表、总数、柱图都只取没有服务名的（分布那几条说的是整段时间，不跟着筛）
 func TestQuery_ContainerOnly(t *testing.T) {
-	client := &kindClient{db: sqliteDB(t)}
+	client := &kindClient{db: querytest.SqliteDB(t)}
 	repo := NewLogQueryRepository(client)
 	if _, err := repo.QueryLogs(context.Background(), repository.LogQueryOptions{ContainerOnly: true}); err != nil {
 		t.Fatal(err)
@@ -81,7 +82,7 @@ func TestQuery_ContainerOnly(t *testing.T) {
 // 只要应用日志：列表与总数都在查询条件里排除没有服务名的（⛔ 不是查出来再删）；另给同样条件下没给的容器日志有几条，
 // 这个数不看关键词（看了就能逐个试出容器日志的正文里有没有某个词）
 func TestQueryLogs_AppOnly(t *testing.T) {
-	client := &kindClient{db: sqliteDB(t)}
+	client := &kindClient{db: querytest.SqliteDB(t)}
 	res, err := NewLogQueryRepository(client).QueryLogs(context.Background(), repository.LogQueryOptions{Query: "password", Namespace: "shop", Level: "error", AppOnly: true})
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +113,7 @@ func TestQueryLogs_AppOnly(t *testing.T) {
 
 // 两类都要（与旧版 Master 不带这一项时）：与以前一样，不另数
 func TestQueryLogs_AllKinds(t *testing.T) {
-	client := &kindClient{db: sqliteDB(t)}
+	client := &kindClient{db: querytest.SqliteDB(t)}
 	res, err := NewLogQueryRepository(client).QueryLogs(context.Background(), repository.LogQueryOptions{Query: "password"})
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +130,7 @@ func TestQueryLogs_AllKinds(t *testing.T) {
 
 // 柱图、旁边的分布与列表同一个条件，也给没算进来的容器日志有几条；按服务或按链路筛的里面本来就没有容器日志：不查，给 0
 func TestQueryHistogram_AppOnly(t *testing.T) {
-	client := &kindClient{db: sqliteDB(t)}
+	client := &kindClient{db: querytest.SqliteDB(t)}
 	repo := NewLogQueryRepository(client)
 	res, err := repo.QueryHistogram(context.Background(), repository.LogQueryOptions{Query: "password", AppOnly: true})
 	if err != nil {
@@ -170,7 +171,7 @@ func TestLogTextIsReadOnlyHere(t *testing.T) {
 	from := regexp.MustCompile(`FROM otel_logs`)
 	text := regexp.MustCompile(`\bBody\b|LogAttributes`)
 	seen := map[string]bool{}
-	for path, src := range querySources(t) {
+	for path, src := range querytest.QuerySources(t) {
 		if !from.MatchString(src) || !text.MatchString(src) {
 			continue
 		}

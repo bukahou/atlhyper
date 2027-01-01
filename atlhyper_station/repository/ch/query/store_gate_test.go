@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/common/logger/loggertest"
 )
@@ -44,7 +45,7 @@ func (c *tablesClient) Query(_ context.Context, q string, _ ...any) (sdk.Rows, e
 	}
 	for t := range c.tables {
 		if strings.Contains(q, " FROM "+t+" ") {
-			return &rowSet{}, nil
+			return &querytest.RowSet{}, nil
 		}
 	}
 	return nil, errors.New("code: 60, message: Unknown table")

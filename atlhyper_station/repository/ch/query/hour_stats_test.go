@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/apm"
 	"AtlHyper/model/command"
 	"AtlHyper/model/log"
@@ -21,16 +22,16 @@ func TestTraceHours_Reads(t *testing.T) {
 	b := func(ms uint64) uint16 { return apm.LatencyBucketOf(ms * 1e6) }
 	stats := []any{uint64(3), uint64(1), uint64(130e6), uint64(10e6), uint64(100e6), []uint16{b(10), b(20), b(100)}, []uint64{1, 1, 1}, 30.04}
 	row := func(before, after []any) []any { return append(append(before, stats...), after...) }
-	client := &cannedRows{byText: map[string][][]any{
-		"maxIf(Timestamp": {row([]any{testHour, "checkout", "shop", "prod"}, []any{"checkout", "shop", "Deployment/checkout", "checkout-1", testHour.Add(time.Minute), time.Unix(0, 0)})},
-		"AS operation":    {row([]any{testHour, "checkout", "shop", "prod", "GET /orders/{id}"}, nil)},
-		"AS srcName":      {row([]any{testHour, "shop", "gateway", "", "shop", "checkout", "prod"}, nil)},
-		"AS errAll":       {row([]any{testHour, "checkout", "shop", "prod", "shop", "postgresql", "orders", "", "", ""}, []any{uint64(2)})},
-		"count() AS n\n":  {{testHour, uint64(40)}, {testHour.Add(-time.Hour), uint64(30)}},
+	client := &querytest.CannedRows{ByText: map[string][][]any{
+		"maxIf(Timestamp": {row([]any{querytest.TestHour, "checkout", "shop", "prod"}, []any{"checkout", "shop", "Deployment/checkout", "checkout-1", querytest.TestHour.Add(time.Minute), time.Unix(0, 0)})},
+		"AS operation":    {row([]any{querytest.TestHour, "checkout", "shop", "prod", "GET /orders/{id}"}, nil)},
+		"AS srcName":      {row([]any{querytest.TestHour, "shop", "gateway", "", "shop", "checkout", "prod"}, nil)},
+		"AS errAll":       {row([]any{querytest.TestHour, "checkout", "shop", "prod", "shop", "postgresql", "orders", "", "", ""}, []any{uint64(2)})},
+		"count() AS n\n":  {{querytest.TestHour, uint64(40)}, {querytest.TestHour.Add(-time.Hour), uint64(30)}},
 	}}
 	got, err := NewHourStatsRepository(client).TraceHours(context.Background(), repository.HourStatsQuery{
 		Parts:  []string{apm.HourPartCounts, apm.HourPartServices, apm.HourPartOperations, apm.HourPartCalls},
-		Ranges: []command.HourRange{hourRange(testHour.Add(-time.Hour), testHour.Add(time.Hour))},
+		Ranges: []command.HourRange{hourRange(querytest.TestHour.Add(-time.Hour), querytest.TestHour.Add(time.Hour))},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -38,15 +39,15 @@ func TestTraceHours_Reads(t *testing.T) {
 	if got.Scheme != apm.HourStatsScheme || got.Truncated {
 		t.Errorf("版本 %d，截断 %v", got.Scheme, got.Truncated)
 	}
-	if want := []apm.HourCount{{Hour: testHour.Unix() - 3600, Count: 30}, {Hour: testHour.Unix(), Count: 40}}; !reflect.DeepEqual(got.Counts, want) {
+	if want := []apm.HourCount{{Hour: querytest.TestHour.Unix() - 3600, Count: 30}, {Hour: querytest.TestHour.Unix(), Count: 40}}; !reflect.DeepEqual(got.Counts, want) {
 		t.Errorf("每小时的个数：%+v", got.Counts)
 	}
 	if len(got.Services) != 1 || len(got.Operations) != 1 || len(got.Edges) != 1 || len(got.Clients) != 1 {
 		t.Fatalf("各份的行数：%d %d %d %d", len(got.Services), len(got.Operations), len(got.Edges), len(got.Clients))
 	}
 	s := got.Services[0]
-	if s.Hour != testHour.Unix() || s.Name != "checkout" || s.Count != 3 || s.Errors != 1 || s.WorkloadRef != "Deployment/checkout" ||
-		s.LatestNs != testHour.Add(time.Minute).UnixNano() || s.LatestSlowNs != 0 {
+	if s.Hour != querytest.TestHour.Unix() || s.Name != "checkout" || s.Count != 3 || s.Errors != 1 || s.WorkloadRef != "Deployment/checkout" ||
+		s.LatestNs != querytest.TestHour.Add(time.Minute).UnixNano() || s.LatestSlowNs != 0 {
 		t.Errorf("服务：%+v", s)
 	}
 	var c apm.LatencyCounts
@@ -66,57 +67,57 @@ func TestTraceHours_Reads(t *testing.T) {
 		t.Errorf("调用一侧：%+v", c)
 	}
 	// 个数先数：之后几份读到的只会不少于它
-	if !strings.Contains(client.queries[0], "count() AS n\n") {
-		t.Errorf("第一条不是数个数的：%s", client.queries[0])
+	if !strings.Contains(client.Queries[0], "count() AS n\n") {
+		t.Errorf("第一条不是数个数的：%s", client.Queries[0])
 	}
 }
 
 // 每条都带时间范围与行数上限；没人等的少用几个核、一份一份来；查调用方时父段往前多看一会儿
 func TestTraceHours_Bounded(t *testing.T) {
-	client := &cannedRows{}
-	from, to := testHour, testHour.Add(time.Hour)
+	client := &querytest.CannedRows{}
+	from, to := querytest.TestHour, querytest.TestHour.Add(time.Hour)
 	q := repository.HourStatsQuery{Parts: []string{apm.HourPartCounts, apm.HourPartServices, apm.HourPartOperations, apm.HourPartCalls},
 		Ranges: []command.HourRange{hourRange(from, to), hourRange(from.Add(-48*time.Hour), to.Add(-48*time.Hour))}, Background: true}
 	if _, err := NewHourStatsRepository(client).TraceHours(context.Background(), q); err != nil {
 		t.Fatal(err)
 	}
-	if len(client.queries) != 5 {
-		t.Fatalf("发了 %d 条查询", len(client.queries))
+	if len(client.Queries) != 5 {
+		t.Fatalf("发了 %d 条查询", len(client.Queries))
 	}
-	for i, query := range client.queries {
+	for i, query := range client.Queries {
 		for _, must := range []string{"((Timestamp >= ? AND Timestamp < ?) OR (Timestamp >= ? AND Timestamp < ?))", "LIMIT 20000", "SETTINGS max_threads = 2"} {
 			if !strings.Contains(query, must) {
 				t.Errorf("缺 %q：%s", must, query)
 			}
 		}
-		if n := strings.Count(query, "?"); n != len(client.args[i]) {
-			t.Errorf("占位符 %d 个、参数 %d 个：%s", n, len(client.args[i]), query)
+		if n := strings.Count(query, "?"); n != len(client.Args[i]) {
+			t.Errorf("占位符 %d 个、参数 %d 个：%s", n, len(client.Args[i]), query)
 		}
 		if strings.Contains(query, "AS srcName") {
-			if len(client.args[i]) != 8 || !client.args[i][4].(time.Time).Equal(from.Add(-hourParentSlack)) || !client.args[i][5].(time.Time).Equal(to.Add(hourClockSkew)) {
-				t.Errorf("父段的时间范围：%v", client.args[i])
+			if len(client.Args[i]) != 8 || !client.Args[i][4].(time.Time).Equal(from.Add(-hourParentSlack)) || !client.Args[i][5].(time.Time).Equal(to.Add(hourClockSkew)) {
+				t.Errorf("父段的时间范围：%v", client.Args[i])
 			}
 		}
 	}
-	client.queries = nil
+	client.Queries = nil
 	q.Background = false
 	if _, err := NewHourStatsRepository(client).TraceHours(context.Background(), q); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(strings.Join(client.queries, "\n"), "SETTINGS") {
+	if strings.Contains(strings.Join(client.Queries, "\n"), "SETTINGS") {
 		t.Error("有人在等的查询不该限核数")
 	}
 }
 
 // 行数到了上限标截断；一行读不了、查询失败都是这一次失败，⛔ 不少算一截
 func TestTraceHours_NeverPartial(t *testing.T) {
-	q := repository.HourStatsQuery{Parts: []string{apm.HourPartOperations}, Ranges: []command.HourRange{hourRange(testHour, testHour.Add(time.Hour))}}
-	one := []any{testHour, "checkout", "shop", "", "GET /", uint64(1), uint64(0), uint64(1e6), uint64(1e6), uint64(1e6), []uint16{320}, []uint64{1}, 1.0}
+	q := repository.HourStatsQuery{Parts: []string{apm.HourPartOperations}, Ranges: []command.HourRange{hourRange(querytest.TestHour, querytest.TestHour.Add(time.Hour))}}
+	one := []any{querytest.TestHour, "checkout", "shop", "", "GET /", uint64(1), uint64(0), uint64(1e6), uint64(1e6), uint64(1e6), []uint16{320}, []uint64{1}, 1.0}
 	full := make([][]any, maxHourRows)
 	for i := range full {
 		full[i] = one
 	}
-	got, err := NewHourStatsRepository(&cannedRows{byText: map[string][][]any{"AS operation": full}}).TraceHours(context.Background(), q)
+	got, err := NewHourStatsRepository(&querytest.CannedRows{ByText: map[string][][]any{"AS operation": full}}).TraceHours(context.Background(), q)
 	if err != nil || !got.Truncated {
 		t.Errorf("到了上限：截断 %v，%v", got.Truncated, err)
 	}
@@ -125,31 +126,31 @@ func TestTraceHours_NeverPartial(t *testing.T) {
 	}
 	broken := append([]any{}, one...)
 	broken[11] = []uint64{1, 2}
-	if _, err := NewHourStatsRepository(&cannedRows{byText: map[string][][]any{"AS operation": {one, broken}}}).TraceHours(context.Background(), q); !errors.Is(err, apm.ErrLatencyCounts) {
+	if _, err := NewHourStatsRepository(&querytest.CannedRows{ByText: map[string][][]any{"AS operation": {one, broken}}}).TraceHours(context.Background(), q); !errors.Is(err, apm.ErrLatencyCounts) {
 		t.Errorf("有一行读不了：%v", err)
 	}
 	down := errors.New("connection refused")
-	if _, err := NewHourStatsRepository(&cannedRows{fail: down}).TraceHours(context.Background(), q); !errors.Is(err, down) {
+	if _, err := NewHourStatsRepository(&querytest.CannedRows{Fail: down}).TraceHours(context.Background(), q); !errors.Is(err, down) {
 		t.Errorf("查询失败：%v", err)
 	}
 }
 
 func TestLogHours(t *testing.T) {
-	client := &cannedRows{byText: map[string][][]any{
-		"AS severity":           {{testHour, "checkout", "shop", "prod", "ERROR", uint64(7)}},
-		"AS hour, count() AS n": {{testHour, uint64(9)}},
+	client := &querytest.CannedRows{ByText: map[string][][]any{
+		"AS severity":           {{querytest.TestHour, "checkout", "shop", "prod", "ERROR", uint64(7)}},
+		"AS hour, count() AS n": {{querytest.TestHour, uint64(9)}},
 	}}
 	got, err := NewHourStatsRepository(client).LogHours(context.Background(), repository.HourStatsQuery{
-		Parts: []string{log.HourPartLevels, log.HourPartCounts}, Ranges: []command.HourRange{hourRange(testHour, testHour.Add(time.Hour))}})
+		Parts: []string{log.HourPartLevels, log.HourPartCounts}, Ranges: []command.HourRange{hourRange(querytest.TestHour, querytest.TestHour.Add(time.Hour))}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &log.HourStats{Scheme: log.HourStatsScheme, Counts: []log.HourLogCount{{Hour: testHour.Unix(), Count: 9}},
-		Levels: []log.HourLogs{{Hour: testHour.Unix(), Service: "checkout", Namespace: "shop", Environment: "prod", Severity: "ERROR", Count: 7}}}
+	want := &log.HourStats{Scheme: log.HourStatsScheme, Counts: []log.HourLogCount{{Hour: querytest.TestHour.Unix(), Count: 9}},
+		Levels: []log.HourLogs{{Hour: querytest.TestHour.Unix(), Service: "checkout", Namespace: "shop", Environment: "prod", Severity: "ERROR", Count: 7}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("日志：%+v", got)
 	}
-	if !strings.Contains(client.queries[0], "FROM otel_logs") || !strings.Contains(client.queries[1], "FROM otel_logs") {
-		t.Errorf("查的表：%v", client.queries)
+	if !strings.Contains(client.Queries[0], "FROM otel_logs") || !strings.Contains(client.Queries[1], "FROM otel_logs") {
+		t.Errorf("查的表：%v", client.Queries)
 	}
 }

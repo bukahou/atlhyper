@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 )
 
 // 计数查询交回增量为 0 的行（有样本、请求数没增加的后端靠它认出来）；按时间的分布仍只要有增量的格
@@ -20,9 +22,9 @@ func TestIngressCountQuery_KeepsZeroDeltaRows(t *testing.T) {
 
 // 有样本、请求数没增加的后端进 IdleBackends，不进 Current；有请求的后端照旧；缺服务标签的行哪里都不算
 func TestListIngressSLO_IdleBackendsSeparated(t *testing.T) {
-	db := sqliteDB(t)
+	db := querytest.SqliteDB(t)
 	count := buildIngressCountQuery("AND TimeUnix >= now() - INTERVAL 3600 SECOND")
-	client := &cannedClient{db: db, canned: map[string]string{count: `
+	client := &querytest.CannedClient{Db: db, Canned: map[string]string{count: `
 		SELECT 'shop' AS ns, 'gateway' AS svc, '2' AS class, 800.0 AS delta
 		UNION ALL SELECT 'shop', 'checkout', '2', 0.0
 		UNION ALL SELECT 'shop', 'checkout', '5', 0.0
@@ -52,9 +54,9 @@ func TestListIngressSLO_IdleBackendsSeparated(t *testing.T) {
 
 // 阳性对照：都有请求时 IdleBackends 为空（不是 nil：新版 Agent 带了这一项，主控据此知道没出现的后端是没采到）
 func TestListIngressSLO_NoIdleWhenAllServed(t *testing.T) {
-	db := sqliteDB(t)
+	db := querytest.SqliteDB(t)
 	count := buildIngressCountQuery("AND TimeUnix >= now() - INTERVAL 3600 SECOND")
-	client := &cannedClient{db: db, canned: map[string]string{count: `
+	client := &querytest.CannedClient{Db: db, Canned: map[string]string{count: `
 		SELECT 'shop' AS ns, 'gateway' AS svc, '2' AS class, 800.0 AS delta
 		UNION ALL SELECT 'shop', 'checkout', '5', 2.0`}}
 	items, cov, err := (&sloRepository{client: client}).ListIngressSLO(context.Background(), time.Hour)
@@ -68,11 +70,11 @@ func TestListIngressSLO_NoIdleWhenAllServed(t *testing.T) {
 
 // 样本的起止跟着交回：主控据此知道数据满不满窗口；没有样本时不给（不拿 1970 年当起点）
 func TestListIngressSLO_SampleSpan(t *testing.T) {
-	db := sqliteDB(t)
-	mustExec(t, db, `CREATE TABLE span(a DATETIME, b DATETIME, n INTEGER)`)
-	mustExec(t, db, `INSERT INTO span VALUES ('2026-12-01 00:00:00', '2026-12-01 00:10:00', 40)`)
+	db := querytest.SqliteDB(t)
+	querytest.MustExec(t, db, `CREATE TABLE span(a DATETIME, b DATETIME, n INTEGER)`)
+	querytest.MustExec(t, db, `INSERT INTO span VALUES ('2026-12-01 00:00:00', '2026-12-01 00:10:00', 40)`)
 	filter := "AND TimeUnix >= now() - INTERVAL 3600 SECOND"
-	client := &cannedClient{db: db, canned: map[string]string{
+	client := &querytest.CannedClient{Db: db, Canned: map[string]string{
 		buildIngressCountQuery(filter): `SELECT 'shop' AS ns, 'checkout' AS svc, '2' AS class, 8.0 AS delta`,
 		buildIngressSpanQuery(filter):  `SELECT a, b, n FROM span`,
 	}}
@@ -80,7 +82,7 @@ func TestListIngressSLO_SampleSpan(t *testing.T) {
 	if err != nil || cov.FirstAt == nil || cov.LastAt == nil || cov.LastAt.Sub(*cov.FirstAt) != 10*time.Minute {
 		t.Fatalf("起止：%+v %v", cov, err)
 	}
-	mustExec(t, db, `UPDATE span SET a = '1970-01-01 00:00:00', b = '1970-01-01 00:00:00', n = 0`)
+	querytest.MustExec(t, db, `UPDATE span SET a = '1970-01-01 00:00:00', b = '1970-01-01 00:00:00', n = 0`)
 	if _, cov, err = (&sloRepository{client: client}).ListIngressSLO(context.Background(), time.Hour); err != nil || cov.FirstAt != nil || cov.LastAt != nil {
 		t.Fatalf("没有样本：%+v %v", cov, err)
 	}

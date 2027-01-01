@@ -1,4 +1,4 @@
-package query
+package querytest
 
 import (
 	"io/fs"
@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// querySources 查库的全部源码（不算测试与测试用的替身）：相对 query 的路径 → 内容。
+// QuerySources 查库的全部源码（不算测试与测试用的替身）：相对 query 的路径 → 内容。
 // 扫源码的守卫都从这里取：只看自己那个文件夹的话，写在旁边文件夹里的就漏了
-func querySources(t *testing.T) map[string]string {
+func QuerySources(t *testing.T) map[string]string {
 	t.Helper()
 	root, err := filepath.Abs(".")
 	if err != nil {

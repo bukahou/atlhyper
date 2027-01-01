@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 )
 
 var weekStart = time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -13,7 +15,7 @@ var weekStart = time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
 func TestGetNodeMetricsHistory_AllSeries(t *testing.T) {
 	r := &metricsRepository{
 		client:   newRecordingCHClient(t, "node-2"),
-		nodeRepo: nodeRepoWith(clusterNode("node-2", "10.0.0.1")),
+		nodeRepo: nodeRepoWith(querytest.ClusterNode("node-2", "10.0.0.1")),
 		ipMapTTL: time.Minute,
 	}
 	out, err := r.GetNodeMetricsHistory(context.Background(), "node-2", weekStart, weekStart.Add(7*24*time.Hour))
@@ -46,7 +48,7 @@ func TestNodeHistory_SplitAddsUp(t *testing.T) {
 		},
 			"network", map[string]float64{"network": 1200, "netRx": 1000, "netTx": 200}},
 	} {
-		series, err := c.run(&metricsRepository{client: &cannedRows{byText: map[string][][]any{"net.host.name": {c.row}}}})
+		series, err := c.run(&metricsRepository{client: &querytest.CannedRows{ByText: map[string][][]any{"net.host.name": {c.row}}}})
 		if err != nil {
 			t.Fatalf("%s：%v", c.name, err)
 		}
@@ -110,7 +112,7 @@ func TestDiskFullestHistoryQuery(t *testing.T) {
 // 回放按节点在 ClickHouse 里的主机标识查，粒度与节点历史同一个规则（7 天按 15 分钟）
 func TestGetNodeDiskFullestHistory(t *testing.T) {
 	client := newRecordingCHClient(t, "node-2")
-	r := &metricsRepository{client: client, nodeRepo: nodeRepoWith(clusterNode("node-2", "10.0.0.1")), ipMapTTL: time.Minute}
+	r := &metricsRepository{client: client, nodeRepo: nodeRepoWith(querytest.ClusterNode("node-2", "10.0.0.1")), ipMapTTL: time.Minute}
 	pts, err := r.GetNodeDiskFullestHistory(context.Background(), "node-2", 7*24*time.Hour)
 	if err != nil || pts == nil {
 		t.Fatalf("空结果给空切片：%v %v", pts, err)

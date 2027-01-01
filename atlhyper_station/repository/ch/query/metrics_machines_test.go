@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/machine"
 	"AtlHyper/model/metrics"
 )
@@ -28,7 +29,7 @@ func TestMachinesAndNodesAreListedApart(t *testing.T) {
 		{[]string{machine.HostID("node-2")}, []string{}, []string{"node-2"}}, // 名字碰巧与节点一样
 	} {
 		client := newRecordingCHClient(t, tc.ids...)
-		r := &metricsRepository{client: client, nodeRepo: nodeRepoWith(clusterNode("node-2", "10.0.0.1"), clusterNode("node-3", "10.0.0.2")), ipMapTTL: time.Minute}
+		r := &metricsRepository{client: client, nodeRepo: nodeRepoWith(querytest.ClusterNode("node-2", "10.0.0.1"), querytest.ClusterNode("node-3", "10.0.0.2")), ipMapTTL: time.Minute}
 		inCluster, err := r.ListAllNodeMetrics(ctx)
 		if err != nil {
 			t.Fatal(err)

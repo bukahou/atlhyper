@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/apm"
 )
 
@@ -91,7 +92,7 @@ func TestGetTopology_CallerEdges(t *testing.T) {
 		if clientRows != "" {
 			canned[clientQ] = clientRows
 		}
-		topo, err := NewTraceQueryRepository(&cannedClient{db: sqliteDB(t), canned: canned}).GetTopology(context.Background(), 15*time.Minute, "", "")
+		topo, err := NewTraceQueryRepository(&querytest.CannedClient{Db: querytest.SqliteDB(t), Canned: canned}).GetTopology(context.Background(), 15*time.Minute, "", "")
 		if err != nil {
 			t.Fatalf("GetTopology: %v", err)
 		}
@@ -149,15 +150,15 @@ func TestGetEdgeSeries_CallerSide(t *testing.T) {
 	// 时刻列要从 DATETIME 列读出来才扫得进 time.Time
 	run := func(t *testing.T, clientRows string) *apm.EdgeSeries {
 		t.Helper()
-		db := sqliteDB(t)
-		mustExec(t, db, `CREATE TABLE ts(k TEXT, at DATETIME)`)
-		mustExec(t, db, `INSERT INTO ts VALUES ('a', '2026-01-01 00:00:00'), ('b', '2026-01-01 00:01:00')`)
+		db := querytest.SqliteDB(t)
+		querytest.MustExec(t, db, `CREATE TABLE ts(k TEXT, at DATETIME)`)
+		querytest.MustExec(t, db, `INSERT INTO ts VALUES ('a', '2026-01-01 00:00:00'), ('b', '2026-01-01 00:01:00')`)
 		canned := map[string]string{edgeSeriesServiceQuery(60, t1, t2): `SELECT 'shop', 'gateway', 'dev', 'shop', 'checkout', 'dev', at, 9, 27.0 FROM ts WHERE k = 'a'
 			UNION ALL SELECT 'ops', 'legacy', '', 'ops', 'store', '', at, 2, 1.0 FROM ts WHERE k = 'a'`}
 		if clientRows != "" {
 			canned[q] = clientRows
 		}
-		s, err := NewTraceQueryRepository(&cannedClient{db: db, canned: canned}).GetEdgeSeries(context.Background(), "shop", start, end, 60)
+		s, err := NewTraceQueryRepository(&querytest.CannedClient{Db: db, Canned: canned}).GetEdgeSeries(context.Background(), "shop", start, end, 60)
 		if err != nil {
 			t.Fatalf("GetEdgeSeries: %v", err)
 		}

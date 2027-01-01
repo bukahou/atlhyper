@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/slo"
 )
 
@@ -17,7 +18,7 @@ func siteMinute(n int) time.Time { return siteStart.Add(time.Duration(n) * time.
 var siteBounds = []float64{10, 50, 100}
 
 // siteRows 两个后端、两个入口实例，第 0–9 分钟每分钟一份累积计数：前 5 分钟每分钟 60 个都在 10ms 以内，之后每分钟另有 60 个在 50–100ms、其中 6 个 5xx
-func siteRows() *cannedRows {
+func siteRows() *querytest.CannedRows {
 	var counts, buckets [][]any
 	fast, slow := uint64(1000), uint64(0) // 计数器从很久以前累积到现在：不能把旧的算进来
 	for m := range 10 {
@@ -33,7 +34,7 @@ func siteRows() *cannedRows {
 			snapshotRow(siteMinute(m), "node-1", "checkout", siteBounds, []uint64{fast, 0, 0, 0}, 0),
 			snapshotRow(siteMinute(m), "node-2", "cart", siteBounds, []uint64{0, 0, slow, 0}, 0))
 	}
-	return &cannedRows{byText: map[string][][]any{countRows: counts, durationRows: buckets}}
+	return &querytest.CannedRows{ByText: map[string][][]any{countRows: counts, durationRows: buckets}}
 }
 
 // 两种查询各自才有的一段
@@ -70,8 +71,8 @@ func TestSiteHistory_RollingWindow(t *testing.T) {
 		t.Errorf("第 9 分钟：%+v", last)
 	}
 	// 往前多读一段：第一个点之前的 5 分钟、与再前一份作底的累积计数
-	for i, args := range client.args {
-		if from := args[0].(time.Time); from.After(siteMinute(4).Add(-slo.IngressRecentWindow)) || strings.Count(client.queries[i], "?") != len(args) {
+	for i, args := range client.Args {
+		if from := args[0].(time.Time); from.After(siteMinute(4).Add(-slo.IngressRecentWindow)) || strings.Count(client.Queries[i], "?") != len(args) {
 			t.Errorf("第 %d 条查询从 %v 查起", i, from)
 		}
 	}
@@ -83,8 +84,8 @@ func TestSiteHistory_CounterResets(t *testing.T) {
 	bucket := func(m int, instance string, n uint64) []any {
 		return snapshotRow(siteMinute(m), instance, "checkout", siteBounds, []uint64{n, 0, 0, 0}, 0)
 	}
-	client.byText[countRows] = [][]any{{siteMinute(3), "shop", "checkout", "2", 30.0}}
-	client.byText[durationRows] = [][]any{
+	client.ByText[countRows] = [][]any{{siteMinute(3), "shop", "checkout", "2", 30.0}}
+	client.ByText[durationRows] = [][]any{
 		bucket(1, "node-1", 5000), bucket(3, "node-1", 20), // 重启过：从 0 数起
 		bucket(3, "node-9", 9000), // 刚见到的实例：第一份只作底
 	}
@@ -100,9 +101,9 @@ func TestSiteHistory_CounterResets(t *testing.T) {
 // 几种入口同时在用，桶边界不一样：照样合成一条，落在两种各自的读数之间
 func TestSiteHistory_DifferentBounds(t *testing.T) {
 	client := siteRows()
-	for i, row := range client.byText[durationRows] {
+	for i, row := range client.ByText[durationRows] {
 		if row[3] == "cart" {
-			client.byText[durationRows][i][6] = []float64{5, 25, 125} // 第三格是 25–125
+			client.ByText[durationRows][i][6] = []float64{5, 25, 125} // 第三格是 25–125
 		}
 	}
 	points, err := NewSiteHistoryRepository(client).SiteHistory(context.Background(), siteMinute(9), 6)
@@ -116,7 +117,7 @@ func TestSiteHistory_DifferentBounds(t *testing.T) {
 }
 
 func TestSiteHistory_FailureIsNotEmpty(t *testing.T) {
-	if _, err := NewSiteHistoryRepository(&cannedRows{fail: errors.New("timeout")}).SiteHistory(context.Background(), siteStart, 60); err == nil {
+	if _, err := NewSiteHistoryRepository(&querytest.CannedRows{Fail: errors.New("timeout")}).SiteHistory(context.Background(), siteStart, 60); err == nil {
 		t.Error("查失败了却当成没有数据")
 	}
 }

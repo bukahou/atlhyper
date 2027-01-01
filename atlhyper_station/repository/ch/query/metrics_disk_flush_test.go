@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/metrics"
 )
@@ -53,7 +54,7 @@ func diskOf(t *testing.T, r *metricsRepository, host string) metrics.NodeDisk {
 
 // 刷写平均 = 刷写耗时 ÷ 刷写次数，挂到那块盘的分区上；不满一分钟的按每分钟几次折算；所有节点共用一次查询
 func TestDiskFlush_AveragePerDisk(t *testing.T) {
-	client := &flushClient{db: sqliteDB(t), flush: strings.Join([]string{
+	client := &flushClient{db: querytest.SqliteDB(t), flush: strings.Join([]string{
 		flushRow("node-1", "sda", 7, 54.586, 60), flushRow("node-2", "sda", 100, 0.043, 30), flushRow("node-3", "sda", 0, 0, 60),
 		"SELECT 'node-4', 'sda', '" + metricDiskFlushes + "', 5.0, 60",
 	}, " UNION ALL ")}
@@ -76,7 +77,7 @@ func TestDiskFlush_AveragePerDisk(t *testing.T) {
 // 采集器没采、或这一次没查到：没有刷写这个数，磁盘别的照旧
 func TestDiskFlush_Absent(t *testing.T) {
 	for name, flush := range map[string]string{"没采": flushRow("node-9", "sda", 1, 1, 60), "查询失败": ""} {
-		client := &flushClient{db: sqliteDB(t), flush: flush}
+		client := &flushClient{db: querytest.SqliteDB(t), flush: flush}
 		r := &metricsRepository{client: client}
 		for range 3 {
 			if got := diskOf(t, r, "node-1").Flush; got != nil {

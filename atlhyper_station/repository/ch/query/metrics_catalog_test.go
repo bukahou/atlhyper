@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/metrics"
 )
 
@@ -41,7 +42,7 @@ func scanSourceMetricNames(t *testing.T) map[string]struct{} {
 	t.Helper()
 	found := make(map[string]struct{})
 	read := 0
-	for f, src := range querySources(t) {
+	for f, src := range querytest.QuerySources(t) {
 		if !slices.Contains(metricsSourceFiles, filepath.Base(f)) {
 			continue
 		}

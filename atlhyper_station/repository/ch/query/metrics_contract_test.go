@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/common/logger/loggertest"
 	"AtlHyper/model/metrics"
 )
@@ -27,7 +28,7 @@ func TestVerifyMetricsCollected_NothingRecent(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			logs, _ := loggertest.CaptureExport(t)
-			VerifyMetricsCollected(context.Background(), &cannedRows{byText: tc.rows}, false)
+			VerifyMetricsCollected(context.Background(), &querytest.CannedRows{ByText: tc.rows}, false)
 			if _, got := logs.Find(nodeMetricsMissing); got != tc.wantError {
 				t.Errorf("报错 = %v，要 %v", got, tc.wantError)
 			}
@@ -52,7 +53,7 @@ func TestVerifyMetricsCollected_AgentsCannotReachUs(t *testing.T) {
 		{"没有装", time.Time{}, time.Hour, false},
 	} {
 		_, printed := loggertest.CaptureExport(t)
-		VerifyMetricsCollected(context.Background(), &cannedRows{}, metrics.NodeMetricsDue(tc.since, started.Add(tc.after)))
+		VerifyMetricsCollected(context.Background(), &querytest.CannedRows{}, metrics.NodeMetricsDue(tc.since, started.Add(tc.after)))
 		if warned := strings.Contains(printed.String(), "level=WARN"); warned != tc.want {
 			t.Errorf("%s：警告 = %v：%s", tc.name, warned, printed)
 		}
@@ -65,9 +66,9 @@ func TestVerifyMetricsCollected_AgentsCannotReachUs(t *testing.T) {
 // 近期的查询照常时不多查一次「从前有没有」
 func TestVerifyMetricsCollected_AsksEverOnlyWhenEmpty(t *testing.T) {
 	loggertest.CaptureExport(t)
-	client := &cannedRows{byText: map[string][][]any{"INTERVAL " + metricsCollectedWindow: {{"node_load1"}}}}
+	client := &querytest.CannedRows{ByText: map[string][][]any{"INTERVAL " + metricsCollectedWindow: {{"node_load1"}}}}
 	VerifyMetricsCollected(context.Background(), client, false)
-	for _, q := range client.queries {
+	for _, q := range client.Queries {
 		if strings.Contains(q, nodeMetricsEverQuery) {
 			t.Errorf("近期有数据还查了从前：%s", q)
 		}

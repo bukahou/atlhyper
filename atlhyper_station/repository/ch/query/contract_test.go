@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/common/logger/loggertest"
 	"AtlHyper/model/cluster"
 )
@@ -48,9 +49,9 @@ func TestRunEnumContractChecks_FirstCheckWaits(t *testing.T) {
 			loggertest.CaptureExport(t)
 			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 			defer cancel()
-			client := &cannedRows{fail: errors.New("没有连上")}
+			client := &querytest.CannedRows{Fail: errors.New("没有连上")}
 			RunEnumContractChecks(ctx, client, ContractObjects{}, tc.delay, 0)
-			if got := len(client.queries) > 0; got != tc.want {
+			if got := len(client.Queries) > 0; got != tc.want {
 				t.Errorf("查过 = %v，要 %v", got, tc.want)
 			}
 		})
@@ -81,7 +82,7 @@ func TestEnumContracts_Registered(t *testing.T) {
 }
 
 func TestUnmatchedNodes(t *testing.T) {
-	nodes := []cluster.Node{clusterNode("node-2", "10.0.0.1"), clusterNode("node-3", "10.0.0.2")}
+	nodes := []cluster.Node{querytest.ClusterNode("node-2", "10.0.0.1"), querytest.ClusterNode("node-3", "10.0.0.2")}
 	cases := []struct {
 		name    string
 		hostIDs []string

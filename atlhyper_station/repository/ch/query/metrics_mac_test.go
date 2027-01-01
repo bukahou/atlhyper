@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/machine"
 	"AtlHyper/model/machine/macreading"
@@ -59,15 +60,15 @@ func (m macStore) Query(_ context.Context, q string, args ...any) (sdk.Rows, err
 	}
 	asked := m.asked(q)
 	each := func(row func(s macreading.Sample) []any) (sdk.Rows, error) {
-		out := &rowSet{}
+		out := &querytest.RowSet{}
 		for _, s := range asked {
-			out.rows = append(out.rows, row(s))
+			out.Rows = append(out.Rows, row(s))
 		}
 		return out, nil
 	}
 	switch {
 	case strings.Contains(q, "SELECT DISTINCT ResourceAttributes['net.host.name']"):
-		return &rowSet{rows: [][]any{{machine.HostID(macreading.Name)}}}, nil
+		return &querytest.RowSet{Rows: [][]any{{machine.HostID(macreading.Name)}}}, nil
 	case strings.Contains(q, "Attributes['pretty_name']"):
 		return each(func(s macreading.Sample) []any {
 			return []any{machine.HostID(macreading.Name), s.Labels["pretty_name"]}
@@ -79,20 +80,20 @@ func (m macStore) Query(_ context.Context, q string, args ...any) (sdk.Rows, err
 	case strings.Contains(q, "SELECT MetricName, argMax(Value, TimeUnix)\n"):
 		return each(func(s macreading.Sample) []any { return []any{s.Name, s.Value} })
 	case strings.Contains(q, "Attributes['mountpoint'] AS mp"):
-		return &rowSet{rows: pivot(asked, []string{"device", "mountpoint", "fstype"}, []string{"node_filesystem_size_bytes", "node_filesystem_avail_bytes", "node_filesystem_files", "node_filesystem_files_free", "node_filesystem_readonly"})}, nil
+		return &querytest.RowSet{Rows: pivot(asked, []string{"device", "mountpoint", "fstype"}, []string{"node_filesystem_size_bytes", "node_filesystem_avail_bytes", "node_filesystem_files", "node_filesystem_files_free", "node_filesystem_readonly"})}, nil
 	case strings.Contains(q, "MetricName='node_network_up') AS up"):
-		return &rowSet{rows: pivot(asked, []string{"device"}, []string{"node_network_up", "node_network_speed_bytes", "node_network_mtu_bytes"})}, nil
+		return &querytest.RowSet{Rows: pivot(asked, []string{"device"}, []string{"node_network_up", "node_network_speed_bytes", "node_network_mtu_bytes"})}, nil
 	case strings.Contains(q, "Attributes['device'] AS device, MetricName, "+CounterRateExpr), strings.Contains(q, "Attributes['device'] AS iface, MetricName, "+CounterRateExpr):
 		return each(func(s macreading.Sample) []any { return []any{s.Labels["device"], s.Name, s.PerSecond} })
 	case len(asked) > 0:
 		m.t.Errorf("它有 %s，这条查询却不认得：%s", asked[0].Name, q)
 	}
-	return &rowSet{}, nil
+	return &querytest.RowSet{}, nil
 }
 
 func (m macStore) QueryRow(_ context.Context, q string, _ ...any) sdk.Row {
 	asked := m.asked(q)
-	row := &rowSet{at: 1}
+	row := &querytest.RowSet{At: 1}
 	switch {
 	case len(asked) == 0:
 		m.t.Errorf("它没有：%s", q)
@@ -101,9 +102,9 @@ func (m macStore) QueryRow(_ context.Context, q string, _ ...any) sdk.Row {
 		for _, s := range asked {
 			cores[s.Labels["cpu"]] = true
 		}
-		row.rows = [][]any{{len(cores)}}
+		row.Rows = [][]any{{len(cores)}}
 	case strings.Contains(q, "Attributes['release'], Attributes['machine']"):
-		row.rows = [][]any{{asked[0].Labels["release"], asked[0].Labels["machine"]}}
+		row.Rows = [][]any{{asked[0].Labels["release"], asked[0].Labels["machine"]}}
 	default:
 		m.t.Errorf("不认得：%s", q)
 	}

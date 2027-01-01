@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/command"
 )
@@ -25,7 +26,7 @@ func (c *facetlessClient) Query(ctx context.Context, query string, args ...any) 
 
 // 按服务、级别的分布没查到：正文与总数照给，说明这一块没查到，⛔ 不给成空的（像是一条都没有）
 func TestQueryLogs_FacetsFailed(t *testing.T) {
-	db := sqliteDB(t)
+	db := querytest.SqliteDB(t)
 	for name, tc := range map[string]struct {
 		client sdk.ClickHouseClient
 		want   bool

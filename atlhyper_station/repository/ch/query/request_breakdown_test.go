@@ -8,11 +8,12 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/apm"
 )
 
-func breakdownRows(noParent uint64) *cannedRows {
-	return &cannedRows{byText: map[string][][]any{
+func breakdownRows(noParent uint64) *querytest.CannedRows {
+	return &querytest.CannedRows{ByText: map[string][][]any{
 		"AS noParent": {{uint64(400), uint64(12), noParent}},
 		"ARRAY JOIN": {
 			{apm.BreakdownOperation, "GET /crash", uint64(380), uint64(12), 20.123, 41.5},
@@ -42,8 +43,8 @@ func TestRequestBreakdown_Reads(t *testing.T) {
 	}
 
 	c = breakdownRows(400) // 没有一个带上一段：不再查上一段
-	if got, err = (&traceRepository{client: c}).GetRequestBreakdown(context.Background(), repository.RequestBreakdownQuery{Service: "probe", Since: time.Hour}); err != nil || len(c.queries) != 2 || len(got.Callers) != 0 {
-		t.Errorf("%d 条查询，%+v %v", len(c.queries), got, err)
+	if got, err = (&traceRepository{client: c}).GetRequestBreakdown(context.Background(), repository.RequestBreakdownQuery{Service: "probe", Since: time.Hour}); err != nil || len(c.Queries) != 2 || len(got.Callers) != 0 {
+		t.Errorf("%d 条查询，%+v %v", len(c.Queries), got, err)
 	}
 }
 
@@ -56,12 +57,12 @@ func TestRequestBreakdown_QueriesBounded(t *testing.T) {
 	if _, err := (&traceRepository{client: c}).GetRequestBreakdown(context.Background(), q); err != nil {
 		t.Fatal(err)
 	}
-	if len(c.queries) != 3 {
-		t.Fatalf("%d 条查询", len(c.queries))
+	if len(c.Queries) != 3 {
+		t.Fatalf("%d 条查询", len(c.Queries))
 	}
-	for i, sql := range c.queries {
-		if strings.Count(sql, "?") != len(c.args[i]) {
-			t.Errorf("第 %d 条：%d 个问号，%d 个参数", i, strings.Count(sql, "?"), len(c.args[i]))
+	for i, sql := range c.Queries {
+		if strings.Count(sql, "?") != len(c.Args[i]) {
+			t.Errorf("第 %d 条：%d 个问号，%d 个参数", i, strings.Count(sql, "?"), len(c.Args[i]))
 		}
 		for _, must := range []string{"Timestamp >= ?", "Timestamp <= ?", "ServiceName = ?", operationExpr() + " = ?", "LIMIT ", "SpanKind = 'Server'"} {
 			if !strings.Contains(sql, must) {
@@ -69,12 +70,12 @@ func TestRequestBreakdown_QueriesBounded(t *testing.T) {
 			}
 		}
 	}
-	callers := c.queries[2]
+	callers := c.Queries[2]
 	if strings.Count(callers, "LIMIT 2000") != 2 || !strings.Contains(callers, "TraceId IN (") {
 		t.Errorf("上一段没有按最近的请求限住：\n%s", callers)
 	}
 	from, _ := time.Parse(time.RFC3339, q.StartTime)
-	if at, ok := c.args[2][6].(time.Time); !ok || !at.Equal(from.Add(-callerLead)) {
-		t.Errorf("找上一段要往前多看一分钟：%v", c.args[2])
+	if at, ok := c.Args[2][6].(time.Time); !ok || !at.Equal(from.Add(-callerLead)) {
+		t.Errorf("找上一段要往前多看一分钟：%v", c.Args[2])
 	}
 }

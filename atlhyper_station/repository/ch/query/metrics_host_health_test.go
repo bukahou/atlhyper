@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/metrics"
 )
@@ -38,7 +39,7 @@ const nothing = "SELECT '', '', '', '', '', 0.0 WHERE 1 = 0"
 
 // 没有给的留空，⛔ 不当成 0；没有送来过、停了、没有查到各是一种；几台共用一次查询
 func TestHostHealth_SaysWhyItIsMissing(t *testing.T) {
-	client := &healthClient{db: sqliteDB(t), rest: nothing, disks: strings.Join([]string{
+	client := &healthClient{db: querytest.SqliteDB(t), rest: nothing, disks: strings.Join([]string{
 		diskRow("node-1", metrics.MetricDiskHealthAt, "sda", "", "", "", "", "1800000000.0"),
 		diskRow("node-1", metrics.MetricHardwareStatus, "sda", metrics.HardwarePredictedToFail, "", "", "", "1.0"),
 		diskRow("node-1", metrics.MetricDiskSMART, "sda", "", metrics.SMARTMediaErrors, "", "", "2.0"),
@@ -69,7 +70,7 @@ func TestHostHealth_SaysWhyItIsMissing(t *testing.T) {
 		t.Errorf("几台共用一次：查了 %d 次", client.asked)
 	}
 
-	r = &metricsRepository{client: &healthClient{db: sqliteDB(t)}}
+	r = &metricsRepository{client: &healthClient{db: querytest.SqliteDB(t)}}
 	if got := of("node-1"); got.Reader != metrics.DiskReaderNotSeen || !got.RestUnread {
 		t.Errorf("没有查到不是没有打开：%+v", got)
 	}

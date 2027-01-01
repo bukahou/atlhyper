@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/log"
 )
 
@@ -111,7 +112,7 @@ func TestScanServiceErrors(t *testing.T) {
 			wantSkips: 1,
 		},
 	}
-	db := sqliteDB(t)
+	db := querytest.SqliteDB(t)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rows, err := db.Query(tt.rows)
@@ -121,7 +122,7 @@ func TestScanServiceErrors(t *testing.T) {
 			defer rows.Close()
 
 			skips := newScanSkips("test")
-			got, err := scanServiceErrors(withArrays{Rows: rows}, skips)
+			got, err := scanServiceErrors(querytest.WithArrays{Rows: rows}, skips)
 			if err != nil {
 				t.Fatalf("scanServiceErrors: %v", err)
 			}
@@ -167,9 +168,9 @@ func TestGetSummary_ServiceErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			db := sqliteDB(t)
-			mustExec(t, db, `CREATE TABLE agg(total INTEGER, errors INTEGER, warns INTEGER, infos INTEGER, debugs INTEGER, latest_at DATETIME)`)
-			mustExec(t, db, `INSERT INTO agg VALUES (500, 45, 30, 400, 25, '2026-11-21 09:00:00')`)
+			db := querytest.SqliteDB(t)
+			querytest.MustExec(t, db, `CREATE TABLE agg(total INTEGER, errors INTEGER, warns INTEGER, infos INTEGER, debugs INTEGER, latest_at DATETIME)`)
+			querytest.MustExec(t, db, `INSERT INTO agg VALUES (500, 45, 30, 400, 25, '2026-11-21 09:00:00')`)
 			canned := map[string]string{
 				logSummaryAggQuery:  `SELECT total, errors, warns, infos, debugs, latest_at FROM agg`,
 				logTopServicesQuery: `SELECT 'checkout', 300, '2026-11-21 09:00:00'`,
@@ -178,7 +179,7 @@ func TestGetSummary_ServiceErrors(t *testing.T) {
 			if tt.rows != "" {
 				canned[serviceErrorsQuery] = tt.rows
 			}
-			client := &cannedClient{db: db, canned: canned}
+			client := &querytest.CannedClient{Db: db, Canned: canned}
 
 			summary, err := NewLogQueryRepository(client).GetSummary(context.Background())
 			if tt.wantErr {
@@ -199,7 +200,7 @@ func TestGetSummary_ServiceErrors(t *testing.T) {
 			if !reflect.DeepEqual(summary.ServiceErrors, tt.want) {
 				t.Errorf("ServiceErrors = %#v\nwant %#v", summary.ServiceErrors, tt.want)
 			}
-			if args, asked := client.args[serviceErrorsQuery]; !asked || len(args) != 0 {
+			if args, asked := client.Args[serviceErrorsQuery]; !asked || len(args) != 0 {
 				t.Errorf("按服务的查询应执行且不带参数：asked=%v args=%v", asked, args)
 			}
 		})
@@ -216,10 +217,10 @@ func TestGetSummary_LatestAt(t *testing.T) {
 		"没有日志": {`(0, 0, 0, 0, 0, '1970-01-01 00:00:00')`, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := sqliteDB(t)
-			mustExec(t, db, `CREATE TABLE agg(total INTEGER, errors INTEGER, warns INTEGER, infos INTEGER, debugs INTEGER, latest_at DATETIME)`)
-			mustExec(t, db, `INSERT INTO agg VALUES `+c.row)
-			client := &cannedClient{db: db, canned: map[string]string{
+			db := querytest.SqliteDB(t)
+			querytest.MustExec(t, db, `CREATE TABLE agg(total INTEGER, errors INTEGER, warns INTEGER, infos INTEGER, debugs INTEGER, latest_at DATETIME)`)
+			querytest.MustExec(t, db, `INSERT INTO agg VALUES `+c.row)
+			client := &querytest.CannedClient{Db: db, Canned: map[string]string{
 				logSummaryAggQuery:  `SELECT total, errors, warns, infos, debugs, latest_at FROM agg`,
 				logTopServicesQuery: `SELECT 'checkout', 300, '2026-11-21 09:00:00' WHERE 0`,
 				logNamespacesQuery:  `SELECT 'shop', 320 WHERE 0`,
@@ -257,12 +258,12 @@ func TestScanServiceErrors_Minutes(t *testing.T) {
 	if !strings.Contains(serviceErrorsQuery, "sumMap([toUInt64(intDiv(toUnixTimestamp64Nano(Timestamp), 60000000000))], [toUInt64(1)])") || strings.Count(serviceErrorsQuery, "SELECT") != 1 {
 		t.Errorf("应在同一条查询里按分钟数：\n%s", serviceErrorsQuery)
 	}
-	rows, err := sqliteDB(t).Query(`SELECT 'checkout', 'shop', 'prod', 42`)
+	rows, err := querytest.SqliteDB(t).Query(`SELECT 'checkout', 'shop', 'prod', 42`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	got, err := scanServiceErrors(withArrays{Rows: rows, arrays: [][]uint64{{100, 101}, {40, 2}}}, newScanSkips("test"))
+	got, err := scanServiceErrors(querytest.WithArrays{Rows: rows, Arrays: [][]uint64{{100, 101}, {40, 2}}}, newScanSkips("test"))
 	want := []log.ServiceErrorCount{{Namespace: "shop", Service: "checkout", Environment: "prod", Count: 42, Minutes: []log.MinuteCount{{Start: 6000, Count: 40}, {Start: 6060, Count: 2}}}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v %v，应为 %+v", got, err, want)

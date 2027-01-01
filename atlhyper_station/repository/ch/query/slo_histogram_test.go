@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/slo"
 )
 
@@ -24,7 +25,7 @@ func histogramRow(at time.Time, instance, route string, bounds []float64, latest
 func increments(t *testing.T, rows ...[]any) []durationIncrement {
 	t.Helper()
 	var out []durationIncrement
-	client := &cannedRows{byText: map[string][][]any{durationRows: rows}}
+	client := &querytest.CannedRows{ByText: map[string][][]any{durationRows: rows}}
 	if err := readIngressHistograms(context.Background(), client, buildIngressLatencyQuery("", 60), nil, func(d durationIncrement) error {
 		out = append(out, d)
 		return nil
@@ -108,7 +109,7 @@ func TestListIngressSLO_BackendNames(t *testing.T) {
 	}
 	durations := []any{siteMinute(0), "a", "", "shop-checkout-8080@kubernetes", "", "", []float64{100, 300, 1200, 5000}, []uint64{80, 0, 0, 0, 0}, []uint64{0, 0, 0, 0, 0}, []uint64{80, 0, 0, 0, 0},
 		800.0, 0.0, 800.0, uint64(80), uint64(0), uint64(80), uint8(0)}
-	client := &cannedRows{byText: map[string][][]any{"SELECT ns, svc, class, sum(increment)": counts, durationRows: {durations}}}
+	client := &querytest.CannedRows{ByText: map[string][][]any{"SELECT ns, svc, class, sum(increment)": counts, durationRows: {durations}}}
 	names := fixedNames{"shop-checkout-8080@kubernetes": "shop/checkout", "shop-web-0123456789abcdef0123@kubernetescrd": "shop/checkout"}
 	items, _, err := (&sloRepository{client: client, backends: names}).queryIngressSLO(context.Background(), "", 300)
 	if err != nil {

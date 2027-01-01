@@ -1,4 +1,4 @@
-package query
+package querytest
 
 import (
 	"context"
@@ -11,31 +11,31 @@ import (
 	"AtlHyper/atlhyper_station/sdk"
 )
 
-// sqlCapture 记下每条查询的文本，结果一律为空（只看查询怎么写）
-type sqlCapture struct {
+// SQLCapture 记下每条查询的文本，结果一律为空（只看查询怎么写）
+type SQLCapture struct {
 	sdk.ClickHouseClient
 	db      *sql.DB
 	mu      sync.Mutex
-	queries []string
+	Queries []string
 }
 
-func newSQLCapture(t *testing.T) *sqlCapture {
+func NewSQLCapture(t *testing.T) *SQLCapture {
 	t.Helper()
-	return &sqlCapture{db: sqliteDB(t)}
+	return &SQLCapture{db: SqliteDB(t)}
 }
 
-func (c *sqlCapture) record(q string) {
+func (c *SQLCapture) record(q string) {
 	c.mu.Lock()
-	c.queries = append(c.queries, q)
+	c.Queries = append(c.Queries, q)
 	c.mu.Unlock()
 }
 
-func (c *sqlCapture) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
+func (c *SQLCapture) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
 	c.record(q)
 	return c.db.QueryContext(ctx, "SELECT 1 WHERE 0")
 }
 
-func (c *sqlCapture) QueryRow(ctx context.Context, q string, args ...any) sdk.Row {
+func (c *SQLCapture) QueryRow(ctx context.Context, q string, args ...any) sdk.Row {
 	c.record(q)
 	return c.db.QueryRowContext(ctx, "SELECT 1 WHERE 0")
 }
@@ -54,13 +54,13 @@ func refusedByDriver(query string, args []any) error {
 	return nil
 }
 
-// argCapture 记下查询文本与参数
-type argCapture struct {
-	*sqlCapture
-	args [][]any
+// ArgCapture 记下查询文本与参数
+type ArgCapture struct {
+	*SQLCapture
+	Args [][]any
 }
 
-func (c *argCapture) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
-	c.args = append(c.args, args)
-	return c.sqlCapture.Query(ctx, q, args...)
+func (c *ArgCapture) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
+	c.Args = append(c.Args, args)
+	return c.SQLCapture.Query(ctx, q, args...)
 }

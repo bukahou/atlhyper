@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/metrics"
 )
@@ -13,7 +14,7 @@ import (
 // oneSample 每个指标只有一次采样的一台节点：瞬时值查得到，要两次采样才算得出的（max(TimeUnix) > min(TimeUnix)）一行都没有。
 // two 为真时已经有两次了：CPU 空闲八成，盘在写、网卡在收、压力与缺页都是真的 0
 type oneSample struct {
-	cannedRows
+	querytest.CannedRows
 	two bool
 }
 
@@ -26,21 +27,21 @@ func (c *oneSample) QueryRow(context.Context, string, ...any) sdk.Row { return n
 func (c *oneSample) Query(_ context.Context, q string, _ ...any) (sdk.Rows, error) {
 	switch {
 	case strings.Contains(q, "node_load1") && !strings.Contains(q, "count()"):
-		return &rowSet{rows: [][]any{{"node_load1", 1.5}}}, nil
+		return &querytest.RowSet{Rows: [][]any{{"node_load1", 1.5}}}, nil
 	case !strings.Contains(q, "HAVING max(TimeUnix) > min(TimeUnix)") || !c.two:
-		return &rowSet{}, nil
+		return &querytest.RowSet{}, nil
 	case strings.Contains(q, "node_cpu_seconds_total"):
-		return &rowSet{rows: [][]any{{"idle", 0.8}, {"user", 0.2}}}, nil
+		return &querytest.RowSet{Rows: [][]any{{"idle", 0.8}, {"user", 0.2}}}, nil
 	case strings.Contains(q, "node_disk_read_bytes_total"):
-		return &rowSet{rows: [][]any{{"sda", "node_disk_written_bytes_total", 4096.0}}}, nil
+		return &querytest.RowSet{Rows: [][]any{{"sda", "node_disk_written_bytes_total", 4096.0}}}, nil
 	case strings.Contains(q, "node_network_receive_bytes_total"):
-		return &rowSet{rows: [][]any{{"eth0", "node_network_receive_bytes_total", 100.0}}}, nil
+		return &querytest.RowSet{Rows: [][]any{{"eth0", "node_network_receive_bytes_total", 100.0}}}, nil
 	case strings.Contains(q, "node_pressure_cpu"):
-		return &rowSet{rows: [][]any{{"node_pressure_cpu_waiting_seconds_total", 0.0}}}, nil
+		return &querytest.RowSet{Rows: [][]any{{"node_pressure_cpu_waiting_seconds_total", 0.0}}}, nil
 	case strings.Contains(q, "node_vmstat_pgfault"):
-		return &rowSet{rows: [][]any{{"node_vmstat_pgfault", 0.0}}}, nil
+		return &querytest.RowSet{Rows: [][]any{{"node_vmstat_pgfault", 0.0}}}, nil
 	}
-	return &rowSet{}, nil
+	return &querytest.RowSet{}, nil
 }
 
 // 刚装好的头一分钟每样只采了一次，速率算不出来：说还没有数，不是 0%，也不是没采到；同一类里不靠两次采样的照常给。

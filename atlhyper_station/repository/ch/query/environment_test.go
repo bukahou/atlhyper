@@ -6,11 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/cluster"
 )
 
 func TestLogSources(t *testing.T) {
-	client := &cannedRows{byText: map[string][][]any{"otel_logs": {
+	client := &querytest.CannedRows{ByText: map[string][][]any{"otel_logs": {
 		{"shop", "Deployment/checkout", int64(900), int64(880)}, {"database", "StatefulSet/tidb", int64(300), int64(0)},
 	}}}
 	got, err := NewStoredDataRepository(client).LogSources(context.Background(), cluster.EnvironmentLogWindow)
@@ -18,13 +19,13 @@ func TestLogSources(t *testing.T) {
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("%+v %v", got, err)
 	}
-	q := client.queries[0]
+	q := client.Queries[0]
 	for _, must := range []string{"INTERVAL 900 SECOND", "HAVING fromContainer > 0", "LIMIT 500", "countIf(" + logOfContainer + ")"} {
 		if !strings.Contains(q, must) {
 			t.Errorf("缺 %q：\n%s", must, q)
 		}
 	}
-	if none, err := NewStoredDataRepository(&cannedRows{}).LogSources(context.Background(), cluster.EnvironmentLogWindow); none == nil || len(none) != 0 || err != nil {
+	if none, err := NewStoredDataRepository(&querytest.CannedRows{}).LogSources(context.Background(), cluster.EnvironmentLogWindow); none == nil || len(none) != 0 || err != nil {
 		t.Errorf("查到了、一条都没有要是空切片：%v %v", none, err)
 	}
 }

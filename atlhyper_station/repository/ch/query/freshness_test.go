@@ -6,18 +6,20 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 )
 
 // 三张表都还留着的最早时间取最晚的那张，保留期跟着那张表走（各表可以留得不一样久）；有一张是空表时两样都不给
 func TestFreshness_EarliestWithItsRetention(t *testing.T) {
-	db := sqliteDB(t)
-	mustExec(t, db, `CREATE TABLE parts(name TEXT, at DATETIME, keep INTEGER)`)
-	mustExec(t, db, `INSERT INTO parts VALUES ('otel_metrics_gauge', '2026-01-03 00:00:00', 604800), ('otel_traces', '2026-01-07 12:00:00', 259200), ('otel_logs', '2026-01-02 00:00:00', 0)`)
-	client := &cannedClient{db: db, canned: map[string]string{}}
+	db := querytest.SqliteDB(t)
+	querytest.MustExec(t, db, `CREATE TABLE parts(name TEXT, at DATETIME, keep INTEGER)`)
+	querytest.MustExec(t, db, `INSERT INTO parts VALUES ('otel_metrics_gauge', '2026-01-03 00:00:00', 604800), ('otel_traces', '2026-01-07 12:00:00', 259200), ('otel_logs', '2026-01-02 00:00:00', 0)`)
+	client := &querytest.CannedClient{Db: db, Canned: map[string]string{}}
 	for _, source := range freshnessSources {
 		table := source.table
-		client.canned[freshnessQuery(table)] = `SELECT at FROM parts WHERE name = '` + table + `'`
-		client.canned[earliestQuery(table)] = `SELECT at, keep FROM parts WHERE name = '` + table + `'`
+		client.Canned[freshnessQuery(table)] = `SELECT at FROM parts WHERE name = '` + table + `'`
+		client.Canned[earliestQuery(table)] = `SELECT at, keep FROM parts WHERE name = '` + table + `'`
 	}
 	repo := NewFreshnessQueryRepository(client)
 	got, err := repo.GetSignalFreshness(context.Background())
@@ -27,7 +29,7 @@ func TestFreshness_EarliestWithItsRetention(t *testing.T) {
 	if want := time.Date(2026, 1, 7, 12, 0, 0, 0, time.UTC); !got.EarliestAt.Equal(want) || got.EarliestRetentionSeconds == nil || *got.EarliestRetentionSeconds != 259200 {
 		t.Errorf("取链路那张表的：%v %v", got.EarliestAt, got.EarliestRetentionSeconds)
 	}
-	mustExec(t, db, `UPDATE parts SET at = '1970-01-01 00:00:00' WHERE name = 'otel_logs'`)
+	querytest.MustExec(t, db, `UPDATE parts SET at = '1970-01-01 00:00:00' WHERE name = 'otel_logs'`)
 	if got, _ := repo.GetSignalFreshness(context.Background()); !got.EarliestAt.IsZero() || got.EarliestRetentionSeconds != nil {
 		t.Errorf("有一张是空表：%v %v", got.EarliestAt, got.EarliestRetentionSeconds)
 	}
@@ -49,15 +51,15 @@ func TestFreshness_CountsWhatIsInMemory(t *testing.T) {
 		"盘上还没有":    {time.Time{}, at(memory), memory},
 		"哪里都没有":    {time.Time{}, nothing, time.Time{}},
 	} {
-		db := sqliteDB(t)
-		mustExec(t, db, `CREATE TABLE answers(kind TEXT, at DATETIME)`)
+		db := querytest.SqliteDB(t)
+		querytest.MustExec(t, db, `CREATE TABLE answers(kind TEXT, at DATETIME)`)
 		stored := nothing
 		if !c.stored.IsZero() {
 			stored = at(c.stored)
 		}
-		mustExec(t, db, `INSERT INTO answers SELECT 'stored', (`+stored+`)`)
-		mustExec(t, db, `INSERT INTO answers SELECT 'held', (`+c.held+`)`)
-		repo := &freshnessRepository{client: &cannedClient{db: db, canned: map[string]string{
+		querytest.MustExec(t, db, `INSERT INTO answers SELECT 'stored', (`+stored+`)`)
+		querytest.MustExec(t, db, `INSERT INTO answers SELECT 'held', (`+c.held+`)`)
+		repo := &freshnessRepository{client: &querytest.CannedClient{Db: db, Canned: map[string]string{
 			freshnessQuery(traces.table): `SELECT at FROM answers WHERE kind = 'stored'`,
 			heldQuery(traces, c.stored):  `SELECT at FROM answers WHERE kind = 'held'`,
 		}}}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_station/model"
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/testutil/mock"
 	"AtlHyper/common/logger/loggertest"
 	"AtlHyper/common/metricnames"
@@ -59,7 +60,7 @@ func TestVerifyKubeletStatsCollected_Volumes(t *testing.T) {
 					return tc.pvs, nil
 				}},
 			}
-			VerifyKubeletStatsCollected(context.Background(), &cannedRows{byText: map[string][][]any{"SELECT DISTINCT MetricName": tc.rows}}, objects)
+			VerifyKubeletStatsCollected(context.Background(), &querytest.CannedRows{ByText: map[string][][]any{"SELECT DISTINCT MetricName": tc.rows}}, objects)
 			var warned []string
 			for _, line := range strings.Split(printed.String(), "\n") {
 				if strings.Contains(line, "level=WARN") || strings.Contains(line, "level=ERROR") {

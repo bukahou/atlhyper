@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_station/repository"
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/model/apm"
 )
 
@@ -22,7 +23,7 @@ func renamedAttrs() []apm.SpanAttr {
 
 // 阳性对照：查询里出现一个属性的新名字，就必须同时认它的旧名字（反过来也一样）
 func TestTraceQueries_ReadBothAttributeConventions(t *testing.T) {
-	c := newSQLCapture(t)
+	c := querytest.NewSQLCapture(t)
 	r := &traceRepository{client: c}
 	ctx := context.Background()
 	from := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
@@ -37,7 +38,7 @@ func TestTraceQueries_ReadBothAttributeConventions(t *testing.T) {
 
 	quoted := func(n string) string { return "'" + n + "'" }
 	seen := map[string]bool{}
-	for _, q := range c.queries {
+	for _, q := range c.Queries {
 		for _, a := range renamedAttrs() {
 			names := a.Names()
 			has := 0
@@ -63,17 +64,17 @@ func TestTraceQueries_ReadBothAttributeConventions(t *testing.T) {
 
 // 接口统计、错误分组按操作名（apm.OperationOf 的 SQL 写法）聚合，⛔ 不按原始段名
 func TestTraceQueries_GroupByOperationRule(t *testing.T) {
-	c := newSQLCapture(t)
+	c := querytest.NewSQLCapture(t)
 	r := &traceRepository{client: c}
 	ctx := context.Background()
 	from := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	_, _ = r.ListOperations(ctx, time.Hour, "", "")
 	_, _ = r.GetErrorGroups(ctx, repository.ErrorGroupsQuery{From: from, To: from.Add(time.Hour), Series: true, Samples: 1})
 	op := operationExpr()
-	if len(c.queries) < 2 {
-		t.Fatalf("查询太少：%d", len(c.queries))
+	if len(c.Queries) < 2 {
+		t.Fatalf("查询太少：%d", len(c.Queries))
 	}
-	for _, q := range c.queries {
+	for _, q := range c.Queries {
 		gb := strings.Index(q, "GROUP BY")
 		if gb < 0 {
 			continue
@@ -91,7 +92,7 @@ func TestTraceQueries_GroupByOperationRule(t *testing.T) {
 func TestNoAttributeLiteralsOutsideOperationRule(t *testing.T) {
 	lit := regexp.MustCompile(`(SpanAttributes\[\s*'|spanAttrs\[\s*")(http|url|server|net|peer|db|rpc)\.`)
 	checked := 0
-	for f, src := range querySources(t) {
+	for f, src := range querytest.QuerySources(t) {
 		if filepath.Base(f) == "operation.go" {
 			continue
 		}

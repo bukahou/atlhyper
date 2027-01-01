@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/metrics"
 )
@@ -162,7 +163,7 @@ func carrierRows(now time.Time, rows ...[7]any) string {
 
 func TestNICCarriers_PerNodeAndNIC(t *testing.T) {
 	now := time.Now().Truncate(time.Second)
-	client := &carrierClient{db: sqliteDB(t),
+	client := &carrierClient{db: querytest.SqliteDB(t),
 		changes: carrierRows(now,
 			[7]any{"node-1", "eno1", -86400, 4, nil, 4, -10}, [7]any{"node-1", "eno1", -3600, 6, -3615, 4, -10},
 			[7]any{"node-1", "wlan0", -86400, 1, nil, 1, -10},
@@ -199,14 +200,14 @@ func TestNICCarriers_PerNodeAndNIC(t *testing.T) {
 // 都没断过时不读开机时刻；查询失败时都是不知道，一分钟之内不反复重试
 func TestNICCarriers_QueryCost(t *testing.T) {
 	now := time.Now().Truncate(time.Second)
-	quiet := &carrierClient{db: sqliteDB(t), changes: carrierRows(now, [7]any{"node-1", "eno1", -86400, 2, nil, 2, -10})}
+	quiet := &carrierClient{db: querytest.SqliteDB(t), changes: carrierRows(now, [7]any{"node-1", "eno1", -86400, 2, nil, 2, -10})}
 	nics := map[string]*metrics.NodeNetwork{"eno1": {Interface: "eno1", Up: true}}
 	(&metricsRepository{client: quiet}).attachCarriers(context.Background(), "node-1", nics)
 	if c := nics["eno1"].Carrier; c == nil || c.Drops != 0 || len(quiet.asked) != 1 {
 		t.Errorf("没有增加时一条查询就够：%+v %v", c, quiet.asked)
 	}
 
-	broken := &carrierClient{db: sqliteDB(t)}
+	broken := &carrierClient{db: querytest.SqliteDB(t)}
 	r := &metricsRepository{client: broken}
 	for range 3 {
 		nics["eno1"].Carrier = nil
@@ -220,7 +221,7 @@ func TestNICCarriers_QueryCost(t *testing.T) {
 	}
 
 	// 开机时刻读不到：涨过的那块不知道，没涨的照给
-	halfBroken := &carrierClient{db: sqliteDB(t), changes: carrierRows(now, [7]any{"node-1", "eno1", -86400, 2, nil, 2, -10}, [7]any{"node-1", "eno1", -60, 4, -75, 2, -10},
+	halfBroken := &carrierClient{db: querytest.SqliteDB(t), changes: carrierRows(now, [7]any{"node-1", "eno1", -86400, 2, nil, 2, -10}, [7]any{"node-1", "eno1", -60, 4, -75, 2, -10},
 		[7]any{"node-1", "eno2", -86400, 2, nil, 2, -10})}
 	two := map[string]*metrics.NodeNetwork{"eno1": {Interface: "eno1", Up: true}, "eno2": {Interface: "eno2", Up: true}}
 	(&metricsRepository{client: halfBroken}).attachCarriers(context.Background(), "node-1", two)

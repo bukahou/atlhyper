@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/common/metricnames"
 )
 
@@ -84,8 +85,8 @@ func TestCapacityQueries_OuterAliasesDoNotShadow(t *testing.T) {
 
 // 每天的最大值三份：节点内存、PVC、节点各分区；分区按节点名交回（主机标识是 IP 时换成名字），挑哪一块不在这里定
 func TestCapacityDaily_Disks(t *testing.T) {
-	db := sqliteDB(t)
-	client := &cannedClient{db: db, canned: map[string]string{
+	db := querytest.SqliteDB(t)
+	client := &querytest.CannedClient{Db: db, Canned: map[string]string{
 		nodeMemoryDailyQuery(): `SELECT 'node-a' AS host, '2026-12-04' AS day, 40.5 AS max_used, 8589934592.0 AS max_total`,
 		volumeDailyQuery():     `SELECT 'ns' AS ns, 'pvc' AS pvc, '2026-12-04' AS day, 10.0 AS max_used, 100.0 AS max_capacity WHERE 0`,
 		diskDailyQuery(): `SELECT '192.0.2.10' AS host, '/' AS mp, '/dev/mapper/vg-root' AS dev, 'ext4' AS fs, '2026-12-04' AS day, 25.15 AS max_used, 487900000000.0 AS max_total
@@ -106,7 +107,7 @@ func TestCapacityDaily_Disks(t *testing.T) {
 	if len(got.Nodes) != 1 || got.Truncated {
 		t.Errorf("节点内存照旧、没截断：%+v", got)
 	}
-	if args := client.args[diskDailyQuery()]; len(args) != 1 || args[0] != int64(8*24*3600) {
+	if args := client.Args[diskDailyQuery()]; len(args) != 1 || args[0] != int64(8*24*3600) {
 		t.Errorf("节点磁盘查询带时间窗：%v", args)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_station/repository/ch/query/querytest"
 	"AtlHyper/atlhyper_station/sdk"
 	"AtlHyper/model/apm"
 )
@@ -81,12 +82,12 @@ func TestServiceScopedQueries_FilterByNamespaceAndEnv(t *testing.T) {
 		"服务曲线": func(r *traceRepository) { _, _ = r.GetServiceTimeSeries(ctx, "checkout", scope, time.Hour, "", "", 0) },
 	}
 	for name, call := range calls {
-		c := &argCapture{sqlCapture: newSQLCapture(t)}
+		c := &querytest.ArgCapture{SQLCapture: querytest.NewSQLCapture(t)}
 		call(&traceRepository{client: c})
-		if len(c.queries) != 1 {
-			t.Fatalf("%s：查询条数 %d", name, len(c.queries))
+		if len(c.Queries) != 1 {
+			t.Fatalf("%s：查询条数 %d", name, len(c.Queries))
 		}
-		q, args := c.queries[0], c.args[0]
+		q, args := c.Queries[0], c.Args[0]
 		if !strings.Contains(q, "ServiceName = ?") || !strings.Contains(q, serviceNamespaceExpr("")+" = ?") || !strings.Contains(q, envExpr("")+" = ?") {
 			t.Errorf("%s 没按命名空间与环境筛：\n%s", name, q)
 		}
@@ -96,10 +97,10 @@ func TestServiceScopedQueries_FilterByNamespaceAndEnv(t *testing.T) {
 		assertTimeAndLimit(t, name, q)
 	}
 	// 阳性对照：不给范围时与改之前一样（只按服务名）
-	c := &argCapture{sqlCapture: newSQLCapture(t)}
+	c := &querytest.ArgCapture{SQLCapture: querytest.NewSQLCapture(t)}
 	_, _ = (&traceRepository{client: c}).GetHTTPStats(ctx, "checkout", apm.ServiceScope{}, time.Hour, "", "")
-	if strings.Contains(c.queries[0], "'deployment.environment.name'") || strings.Contains(c.queries[0], "'service.namespace'") {
-		t.Errorf("不给范围时不该按命名空间或环境筛：\n%s", c.queries[0])
+	if strings.Contains(c.Queries[0], "'deployment.environment.name'") || strings.Contains(c.Queries[0], "'service.namespace'") {
+		t.Errorf("不给范围时不该按命名空间或环境筛：\n%s", c.Queries[0])
 	}
 }
 
@@ -108,21 +109,21 @@ func TestCorrelations_FilterByNamespaceAndEnv(t *testing.T) {
 	ctx := context.Background()
 	dev := "dev"
 	for _, mode := range []string{apm.CorrelationModeFailure, apm.CorrelationModeLatency} {
-		c := newSQLCapture(t)
+		c := querytest.NewSQLCapture(t)
 		_, _ = (&traceRepository{client: c}).GetTraceCorrelations(ctx, "checkout", apm.ServiceScope{Namespace: "shop", Env: &dev}, "", mode, time.Hour, "", "")
-		if len(c.queries) == 0 {
+		if len(c.Queries) == 0 {
 			t.Fatalf("%s：没有查询", mode)
 		}
-		for _, q := range c.queries {
+		for _, q := range c.Queries {
 			if !strings.Contains(q, serviceNamespaceExpr("")+" = ?") || !strings.Contains(q, envExpr("")+" = ?") || !strings.Contains(q, "Timestamp >= ") {
 				t.Errorf("%s 没按命名空间、环境与时间筛：\n%s", mode, q)
 			}
 		}
 	}
-	c := newSQLCapture(t)
+	c := querytest.NewSQLCapture(t)
 	_, _ = (&traceRepository{client: c}).GetTraceCorrelations(ctx, "checkout", apm.ServiceScope{}, "", apm.CorrelationModeFailure, time.Hour, "", "")
-	if len(c.queries) == 0 || strings.Contains(c.queries[0], "'deployment.environment.name'") || strings.Contains(c.queries[0], "'service.namespace'") {
-		t.Errorf("不给范围时不该按命名空间或环境筛：%v", c.queries)
+	if len(c.Queries) == 0 || strings.Contains(c.Queries[0], "'deployment.environment.name'") || strings.Contains(c.Queries[0], "'service.namespace'") {
+		t.Errorf("不给范围时不该按命名空间或环境筛：%v", c.Queries)
 	}
 }
 
@@ -154,14 +155,14 @@ func assertTimeAndLimit(t *testing.T, name, q string) {
 
 // 服务清单一行的读取：环境、K8s 命名空间、工作负载（种类与名字）、Pod；旧数据（没报环境、只标 Deployment）读出来与现在一样
 func TestListServices_ReadsEnvAndK8sPlacement(t *testing.T) {
-	db := sqliteDB(t)
-	mustExec(t, db, `CREATE TABLE svc(name TEXT, ns TEXT, env TEXT, workload TEXT, k8sNs TEXT, ref TEXT, pod TEXT, spans INTEGER, errs INTEGER, sr REAL, avgMs REAL, p50 REAL, p95 REAL, p99 REAL, estimated REAL, rps REAL, latest DATETIME, slow DATETIME)`)
-	mustExec(t, db, `INSERT INTO svc VALUES
+	db := querytest.SqliteDB(t)
+	querytest.MustExec(t, db, `CREATE TABLE svc(name TEXT, ns TEXT, env TEXT, workload TEXT, k8sNs TEXT, ref TEXT, pod TEXT, spans INTEGER, errs INTEGER, sr REAL, avgMs REAL, p50 REAL, p95 REAL, p99 REAL, estimated REAL, rps REAL, latest DATETIME, slow DATETIME)`)
+	querytest.MustExec(t, db, `INSERT INTO svc VALUES
 		('checkout', 'shop', 'dev', 'checkout', 'shop-dev', 'Deployment/checkout', 'checkout-1', 10, 1, 0.9, 5, 1, 2, 3, 100, 0.5, '2026-12-01 03:00:00', '2026-12-01 02:59:00'),
 		('checkout', 'shop', 'prod', '', 'shop-prod', 'StatefulSet/checkout', 'checkout-0', 20, 0, 1, 5, 1, 2, 3, 20, 1, '2026-12-01 03:00:00', '1970-01-01 00:00:00'),
 		('gateway', 'shop-b', '', 'gateway', 'shop-b', 'Deployment/gateway', 'gateway-1', 5, 0, 1, 5, 1, 2, 3, 5, 0.1, '2026-12-01 03:00:00', '1970-01-01 00:00:00')`)
 	q := listServicesQuery(traceTimeSec(apm.SnapshotWindow, "", ""), "SpanKind = "+apm.SQLSpanKindServer+" AND Timestamp >= now() - INTERVAL 900 SECOND")
-	client := &cannedClient{db: db, canned: map[string]string{q: `SELECT name, ns, env, workload, k8sNs, ref, pod, spans, errs, sr, avgMs, p50, p95, p99, estimated, rps, latest, slow FROM svc`}}
+	client := &querytest.CannedClient{Db: db, Canned: map[string]string{q: `SELECT name, ns, env, workload, k8sNs, ref, pod, spans, errs, sr, avgMs, p50, p95, p99, estimated, rps, latest, slow FROM svc`}}
 	rows, err := (&traceRepository{client: client}).ListServices(context.Background(), apm.SnapshotWindow, "", "")
 	if err != nil {
 		t.Fatal(err)
@@ -208,7 +209,7 @@ func TestAPMQueries_AttributeNamesOnlyFromConventionTables(t *testing.T) {
 	inScope := regexp.MustCompile(`^(trace.*|runtime.*|log.*|genai|correlation|resource_attrs|span_attrs|operation)\.go$`)
 	lit := regexp.MustCompile(`(ResourceAttributes|SpanAttributes)\[\s*'[A-Za-z]|(resAttrs|spanAttrs)\[\s*"[A-Za-z]`)
 	checked := 0
-	for f, src := range querySources(t) {
+	for f, src := range querytest.QuerySources(t) {
 		if !inScope.MatchString(filepath.Base(f)) {
 			continue
 		}
@@ -229,7 +230,7 @@ func TestAPMQueries_AttributeNamesOnlyFromConventionTables(t *testing.T) {
 			known[n] = true
 		}
 	}
-	c := newSQLCapture(t)
+	c := querytest.NewSQLCapture(t)
 	r := &traceRepository{client: c}
 	ctx := context.Background()
 	dev := "dev"
@@ -245,7 +246,7 @@ func TestAPMQueries_AttributeNamesOnlyFromConventionTables(t *testing.T) {
 	_, _ = rt.GetRuntime(ctx, "checkout", "shop", &dev, time.Hour, "", "")
 	res := regexp.MustCompile(`ResourceAttributes\['([^']+)'\]`)
 	seen := map[string]bool{}
-	for _, q := range c.queries {
+	for _, q := range c.Queries {
 		for _, m := range res.FindAllStringSubmatch(q, -1) {
 			seen[m[1]] = true
 			if !known[m[1]] {
@@ -272,12 +273,12 @@ func containsArgs(args []any, want ...any) bool {
 
 // 快照那一条服务统计：每一分钟自己的数与合计在同一条汇总里（只扫一遍、照样有时间范围与上限），页面现查的那一条不带
 func TestServicesByMinute_SameQuerySameScan(t *testing.T) {
-	c := newSQLCapture(t)
+	c := querytest.NewSQLCapture(t)
 	_, _ = (&traceRepository{client: c}).ListServicesByMinute(context.Background(), apm.SnapshotWindow)
-	if len(c.queries) != 1 {
-		t.Fatalf("应只查一条：%d 条", len(c.queries))
+	if len(c.Queries) != 1 {
+		t.Fatalf("应只查一条：%d 条", len(c.Queries))
 	}
-	q := c.queries[0]
+	q := c.Queries[0]
 	assertTimeAndLimit(t, "快照的服务统计", q)
 	if n := strings.Count(q, "SELECT"); n != 1 || strings.Contains(q, "GROUP BY ServiceName, ns, env,") {
 		t.Errorf("应只扫一遍、还是一个服务一行：\n%s", q)
