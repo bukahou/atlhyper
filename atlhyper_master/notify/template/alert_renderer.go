@@ -162,12 +162,15 @@ func writeMessage(to *channel.Description, tmpl *template.Template, view *messag
 	return &channel.Message{Subject: view.Title, Body: body, Format: to.Format, Language: string(language)}, nil
 }
 
-// RenderTest 测试消息：只用来验证接收人配置能否送达，不对应任何告警
-func (r *AlertRenderer) RenderTest(receiverName string, now time.Time) *channel.Message {
+// RenderTest 测试消息：只用来验证接收人配置能否送达，不对应任何告警。接收人的名字照那一种渠道的说明转义
+func (r *AlertRenderer) RenderTest(receiverType, receiverName string, now time.Time) *channel.Message {
 	c := wording.Of(r.language())
+	if d, _ := channel.DescriptionOf(receiverType); d.Escape != nil {
+		receiverName = d.Escape(receiverName)
+	}
 	return &channel.Message{
 		Subject:  c.Message.TestSubject,
-		Body:     wording.Fill(c.Message.TestBody, "receiver", channel.EscapeControl(receiverName), "time", r.formatTime(now)),
+		Body:     wording.Fill(c.Message.TestBody, "receiver", receiverName, "time", r.formatTime(now)),
 		Format:   "text",
 		Language: string(c.Language),
 	}

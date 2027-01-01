@@ -221,8 +221,16 @@ func TestRender_UnsupportedReceiverTypeAndEmptyItems(t *testing.T) {
 	}
 }
 
+// 接收人的名字照那一种渠道自己的规矩转义：Slack 拿 & < > 当控制字符，邮件是纯文本，原样写
+func TestRenderTest_EscapesAsTheChannelSays(t *testing.T) {
+	r := mustRenderer(t, "")
+	for receiverType, want := range map[string]string{"slack": "「值班 &lt;a&gt; &amp; b」", "email": "「值班 <a> & b」"} {
+		assertContains(t, r.RenderTest(receiverType, "值班 <a> & b", renderNow).Body, want)
+	}
+}
+
 func TestRenderTest(t *testing.T) {
-	msg := mustRenderer(t, "").RenderTest("值班频道", renderNow)
+	msg := mustRenderer(t, "").RenderTest("slack", "值班频道", renderNow)
 	assertContains(t, msg.Subject, "测试")
 	assertContains(t, msg.Body, "值班频道")
 }
@@ -238,7 +246,7 @@ func TestAlertRenderer_DisplayTimezone(t *testing.T) {
 		t.Fatal(err)
 	}
 	// renderNow 是 12:05 UTC = 21:05 JST
-	test := renderer.RenderTest("值班频道", renderNow)
+	test := renderer.RenderTest("slack", "值班频道", renderNow)
 	assertContains(t, test.Body, "2026-11-15 21:05:00 JST")
 
 	msg, err := renderer.Render("slack", []Item{heartbeatItem()}, renderNow)
@@ -253,7 +261,7 @@ func TestAlertRenderer_DisplayTimezone(t *testing.T) {
 
 // 没给时区：按 UTC 显示
 func TestAlertRenderer_DefaultsToUTC(t *testing.T) {
-	assertContains(t, mustRenderer(t, "").RenderTest("值班频道", renderNow).Body, "2026-11-15 12:05:00 UTC")
+	assertContains(t, mustRenderer(t, "").RenderTest("slack", "值班频道", renderNow).Body, "2026-11-15 12:05:00 UTC")
 }
 
 // 归在哪个源头下，三种语言接在标题那句话后面
