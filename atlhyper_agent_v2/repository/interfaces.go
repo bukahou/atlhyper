@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/model"
+	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/log"
@@ -23,6 +24,14 @@ import (
 
 // ErrTraceNotFound 没有这条链路（编号不对，或已过保留期）；与查询失败分开
 var ErrTraceNotFound = errors.New("trace not found")
+
+// 改 K8s 里的对象时的几种拒绝，由访问 K8s 的那一层给出；服务层只认这里的，不直接用 sdk
+var (
+	ErrWriteUnverified    = sdk.ErrWriteUnverified    // 没法确认写没写上
+	ErrTargetReplaced     = sdk.ErrTargetReplaced     // 对象已被删掉重建
+	ErrTargetChanged      = sdk.ErrTargetChanged      // 对象的设定被别处改过
+	ErrSidecarNotEditable = sdk.ErrSidecarNotEditable // sidecar 还不能在这里改
+)
 
 // =============================================================================
 // K8s 资源仓库 — 实现: repository/k8s/

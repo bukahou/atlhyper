@@ -11,7 +11,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
-	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/model_v3/command"
 )
 
@@ -28,13 +27,13 @@ func resultCode(err error) string {
 	var netErr net.Error
 	var statusErr *apiStatusError
 	switch {
-	case errors.Is(err, sdk.ErrWriteUnverified): // 先于超时、连接错误：它把原来的错误也包在里面
+	case errors.Is(err, repository.ErrWriteUnverified): // 先于超时、连接错误：它把原来的错误也包在里面
 		return command.CodeWriteUnverified
-	case errors.Is(err, sdk.ErrTargetReplaced):
+	case errors.Is(err, repository.ErrTargetReplaced):
 		return command.CodeTargetReplaced
-	case errors.Is(err, sdk.ErrTargetChanged):
+	case errors.Is(err, repository.ErrTargetChanged):
 		return command.CodeTargetChanged
-	case errors.Is(err, sdk.ErrSidecarNotEditable):
+	case errors.Is(err, repository.ErrSidecarNotEditable):
 		return command.CodeRejected
 	case errors.As(err, &statusErr):
 		return statusErr.code()
