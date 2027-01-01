@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, clockText, crossesDays, rangeText, shortDateTime, spanText, windowText } from "./time";
+import { ago, clockText, crossesDays, enteredSecondsText, rangeText, shortDateTime, spanText, windowText } from "./time";
 
 const text = { justNow: "刚刚", seconds: "{n} 秒前", minutes: "{n} 分钟前", hours: "{n} 小时前", days: "{n} 天前" };
 const now = new Date("2026-11-30T05:32:00Z");
@@ -46,6 +46,21 @@ describe("windowText", () => {
     [5400, "90 分钟"],
     [3 * 86400 + 3600, "73 小时"],
   ])("%d 秒 → %s", (sec, want) => expect(windowText(sec, text)).toBe(want));
+});
+
+describe("enteredSecondsText", () => {
+  const units = { seconds: "{n} 秒", minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" };
+  it.each([
+    [45, "45 秒"],
+    [300, "5 分钟"],
+    [330, "330 秒"],
+    [3599, "3599 秒"],
+    [3600, "1 小时"],
+    [5400, "90 分钟"],
+    [86400, "1 天"],
+    [129600, "36 小时"],
+    [604800, "7 天"],
+  ])("%s → %s", (seconds, want) => expect(enteredSecondsText(seconds, units)).toBe(want));
 });
 
 describe("英文的单位", () => {

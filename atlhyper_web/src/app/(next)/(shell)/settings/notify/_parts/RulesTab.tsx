@@ -15,7 +15,7 @@ import { AiLine, Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
-import { durationLabel } from "@/lib/incident/format";
+import { enteredSecondsText } from "@/lib/format/time";
 import type { Mode } from "./mode";
 
 interface Handlers {
@@ -79,7 +79,7 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
                 to: (
                   <span className="stack">
                     {r.receiverIds.length ? <span>{[...r.receivers.map((x) => x.name), ...r.missingReceiverIds.map((id) => fill(n.rules.unknownReceiver, { id }))].join(t.ui.join.list)}</span> : <span className="mut2">{n.rules.noReceivers}</span>}
-                    <span className="sm mut2">{`${u.ruleRepeat}${t.ui.join.colon}${r.repeatIntervalSeconds === null ? n.rules.timingUseGlobal : durationLabel(r.repeatIntervalSeconds, t.ui.incidents.duration)}`}</span>
+                    <span className="sm mut2">{`${u.ruleRepeat}${t.ui.join.colon}${r.repeatIntervalSeconds === null ? n.rules.timingUseGlobal : enteredSecondsText(r.repeatIntervalSeconds, u.duration)}`}</span>
                   </span>
                 ),
                 enabled: (

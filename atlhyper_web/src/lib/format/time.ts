@@ -55,6 +55,14 @@ export function windowText(seconds: number, text: { minutes: string; hours: stri
   return fillCount(text.minutes, m);
 }
 
+/** 人自己按秒填的一段时长，照填的写：「330 秒 / 90 分钟 / 36 小时 / 2 天」，取能整除的最大单位，不四舍五入 */
+export function enteredSecondsText(seconds: number, text: { seconds: string; minutes: string; hours: string; days: string }): string {
+  if (seconds >= 86400 && seconds % 86400 === 0) return fillCount(text.days, seconds / 86400);
+  if (seconds >= 3600 && seconds % 3600 === 0) return fillCount(text.hours, seconds / 3600);
+  if (seconds >= 60 && seconds % 60 === 0) return fillCount(text.minutes, seconds / 60);
+  return fillCount(text.seconds, seconds);
+}
+
 /** 两个时刻是不是落在不同的本地日期：跨天的时间轴与时间都要带日期，否则同一个「13:45」分不清是哪天 */
 export function crossesDays(fromMs: number, toMs: number): boolean {
   const a = new Date(fromMs);
