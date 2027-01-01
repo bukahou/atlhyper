@@ -51,42 +51,6 @@ func IsClusterLogs(subjectKey string) bool {
 	return typ == logsType
 }
 
-// metricLabel 统计指标的叫法（确定性异常的类别在 signalCategory）
-var metricLabel = map[string]string{
-	"cpu_usage":              "CPU 使用率",
-	"memory_usage":           "内存使用率",
-	"disk_usage":             "磁盘使用率",
-	"psi_cpu":                "CPU 压力（PSI）",
-	"psi_memory":             "内存压力（PSI）",
-	"psi_io":                 "IO 压力（PSI）",
-	"error_rate":             "入口错误率",
-	"avg_latency":            "入口平均延迟",
-	"request_rate":           "入口请求量",
-	"apm_error_rate":         "错误率",
-	"apm_p99_latency":        "P99 延迟（毫秒）",
-	"apm_rps":                "每秒请求数",
-	"log_error_count":        "错误日志条数",
-	"log_warn_count":         "警告日志条数",
-	"restart_count":          "重启次数",
-	"is_running":             "是否在运行",
-	"not_ready_containers":   "没就绪的容器数",
-	"max_container_restarts": "容器重启次数（最多的那个容器）",
-	"runtime_goroutines":     "协程数",
-	"runtime_heap_bytes":     "堆内存（字节）",
-	MetricDBPoolSaturated:    "数据库连接池占满",
-}
-
-// MetricLabel 指标的叫法；没登记的原样返回
-func MetricLabel(name string) string {
-	if l, ok := metricLabel[name]; ok {
-		return l
-	}
-	if l, ok := signalCategory[name]; ok {
-		return l
-	}
-	return name
-}
-
 // edgeLabel 依赖图里边的叫法（A 运行在 B、A 调用 B ……）
 var edgeLabel = map[string]string{
 	"runs_on":   "运行在",

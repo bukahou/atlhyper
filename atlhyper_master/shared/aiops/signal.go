@@ -23,27 +23,6 @@ func IsErrorRateSignal(metric string) bool {
 // IsLatencySignal 这条信号说的是不是延迟异常
 func IsLatencySignal(metric string) bool { return slices.Contains(LatencySignals, metric) }
 
-// signalCategory 确定性异常的类别名；未登记的指标回退为指标名
-var signalCategory = map[string]string{
-	"critical_event":           "K8s 事件",
-	"container_anomaly":        "容器异常",
-	"deployment_impact":        "工作负载影响",
-	"memory_pressure":          "节点压力",
-	"disk_pressure":            "节点压力",
-	"pid_pressure":             "节点压力",
-	"apm_high_error_rate":      "APM 高错误率",
-	"apm_high_p99_latency":     "APM 高延迟",
-	"log_error_spike":          "日志错误尖峰",
-	"job_failed":               "Job 失败",
-	MetricRolloutStuck:         "发布卡住",
-	MetricNoPods:               "工作负载影响",
-	MetricMemoryFilling:        "内存快到上限",
-	MetricSustainedErrorRate:   "错误率比平时高很多",
-	MetricSustainedLatency:     "比平时慢很多",
-	MetricSustainedRequestDrop: "请求比平时少很多",
-	MetricSustainedErrorLogs:   "错误日志比平时多很多",
-}
-
 // DescribeAnomaly 把一条异常渲染为一行文本；有附注时接在后面；从链路里另一个名字换过来的写明读自哪个服务
 func DescribeAnomaly(a *AnomalyResult) string {
 	text := describeAnomalyBody(a)
@@ -68,7 +47,7 @@ func DescribeAnomalyForModel(a *AnomalyResult) string {
 
 func describeAnomalyBody(a *AnomalyResult) string {
 	if a.Detail != "" {
-		if cat, ok := signalCategory[a.MetricName]; ok {
+		if cat := metricSpecs[a.MetricName].category; cat != "" {
 			if a.MetricName == "critical_event" {
 				return cat + " " + a.Detail // 「K8s 事件 Unhealthy: …」读起来比加冒号自然
 			}
