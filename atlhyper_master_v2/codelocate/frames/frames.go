@@ -60,9 +60,6 @@ func NewIndex(paths []string, truncated bool) *Index {
 	return idx
 }
 
-// Truncated 目录树没给全
-func (idx *Index) Truncated() bool { return idx.truncated }
-
 // Has 树里有这个文件
 func (idx *Index) Has(path string) bool {
 	segs := strings.Split(path, "/")

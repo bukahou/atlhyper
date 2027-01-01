@@ -1,4 +1,4 @@
-// types_github.go GitHub 安装与仓库配置。
+// types_github.go GitHub 安装记录。
 
 package database
 
@@ -12,13 +12,4 @@ type GitHubInstallation struct {
 	InstallationID int64     `json:"installationId"`
 	AccountLogin   string    `json:"accountLogin"`
 	CreatedAt      time.Time `json:"createdAt"`
-}
-
-// RepoConfig 仓库映射配置
-type RepoConfig struct {
-	ID             int64     `json:"id"`
-	Repo           string    `json:"repo"`
-	MappingEnabled bool      `json:"mappingEnabled"`
-	CreatedAt      time.Time `json:"createdAt"`
-	UpdatedAt      time.Time `json:"updatedAt"`
 }

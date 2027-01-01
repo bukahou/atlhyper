@@ -22,7 +22,7 @@ func TestDaemonSetItem_FieldMapping(t *testing.T) {
 		},
 	}
 
-	item := DaemonSetItem(src)
+	item := DaemonSetItemAt(src, nil)
 
 	if item.Name != "fluent-bit" {
 		t.Errorf("Name = %q, want %q", item.Name, "fluent-bit")

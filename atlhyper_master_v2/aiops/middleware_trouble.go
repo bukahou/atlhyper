@@ -84,15 +84,6 @@ func (d *DetectorTrigger) MiddlewareOf() *MiddlewareTrouble {
 	return NewMiddlewareTrouble(d.Target)
 }
 
-// TitleIn 是哪一套、最要紧的那一样
-func (m *MiddlewareTrouble) TitleIn(c *wording.Copy) string {
-	code := ""
-	if len(m.Findings) > 0 {
-		code = m.Findings[0].Code
-	}
-	return c.Middleware.Title(m.Label, code)
-}
-
 // middlewareMore 最要紧的那一样之外，最多再说几样
 const middlewareMore = 2
 

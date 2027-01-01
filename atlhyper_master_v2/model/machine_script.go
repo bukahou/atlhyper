@@ -13,11 +13,6 @@ const (
 	ScriptNever   ScriptState = "never"   // 还没有看到它跑过
 )
 
-// ScriptStates 全部（核对规格用）
-func ScriptStates() []ScriptState {
-	return []ScriptState{ScriptFailed, ScriptLate, ScriptRunning, ScriptOK, ScriptPaused, ScriptUnknown, ScriptNever}
-}
-
 // MachineScript 一个脚本：表里的一行
 type MachineScript struct {
 	Kind    string `json:"kind"` // timer（systemd 定时器）/ cron（前面加了 atlhyper-run 的）

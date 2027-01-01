@@ -13,7 +13,3 @@ import (
 func (q *GitHubQuery) GetGitHubInstallation(ctx context.Context) (*database.GitHubInstallation, error) {
 	return q.githubInstallRepo.Get(ctx)
 }
-
-func (q *GitHubQuery) ListRepoConfigs(ctx context.Context) ([]*database.RepoConfig, error) {
-	return q.repoConfigRepo.List(ctx)
-}

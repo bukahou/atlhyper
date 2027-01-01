@@ -9,11 +9,6 @@ const (
 	ContainerUnknown ContainerState = "unknown" // 最近没有看到这台机器的 Docker
 )
 
-// ContainerStates 全部（核对规格用）
-func ContainerStates() []ContainerState {
-	return []ContainerState{ContainerRunning, ContainerStopped, ContainerUnknown}
-}
-
 // MachineContainer 一个容器：表里的一行
 type MachineContainer struct {
 	Name    string         `json:"name"`
@@ -51,11 +46,6 @@ const (
 	MachineDockerWaiting MachineDockerState = "waiting" // 还没有看到过
 	MachineDockerGone    MachineDockerState = "gone"    // 机器有数据，Docker 的没有了：它停了
 )
-
-// MachineDockerStates 全部（核对规格用）
-func MachineDockerStates() []MachineDockerState {
-	return []MachineDockerState{MachineDockerOK, MachineDockerOff, MachineDockerMissing, MachineDockerDenied, MachineDockerWaiting, MachineDockerGone}
-}
 
 // MachineLogDrop 最近一小时超过上限、没有存下来的日志
 type MachineLogDrop struct {

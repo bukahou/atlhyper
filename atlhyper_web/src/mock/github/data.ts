@@ -23,7 +23,7 @@ export const MOCK_GITHUB_CONNECTION: MockGitHubConnection = {
 export type MockAuthorizedRepo = GitHubRepo;
 
 export const MOCK_AUTHORIZED_REPOS: MockAuthorizedRepo[] = [
-  { fullName: "example-org/demo-app", defaultBranch: "main", private: false, mappingEnabled: true },
-  { fullName: "example-org/cluster-config", defaultBranch: "main", private: true, mappingEnabled: true },
-  { fullName: "example-org/atlhyper", defaultBranch: "main", private: false, mappingEnabled: false },
+  { fullName: "example-org/demo-app", defaultBranch: "main", private: false },
+  { fullName: "example-org/cluster-config", defaultBranch: "main", private: true },
+  { fullName: "example-org/atlhyper", defaultBranch: "main", private: false },
 ];

@@ -9,7 +9,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
-	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
@@ -72,10 +71,8 @@ type ChatRequest struct {
 	UserID         int64  // 用户 ID（只能续聊自己的会话）
 	Username       string // 怎么称呼提问的人（审计里的「谁」；database.User.Label）
 	Level          int    // 用户现在的等级（审计里的 Role）
-	Message        string // 用户消息（与 Alerts 二选一）
-	// Alerts 告警分析：用户在告警页选中的告警；用户消息由后端按 Language 拼（提示词属于后端）
-	Alerts   []prompts.Alert
-	Language string // 用户界面的语言（zh / ja）：告警分析的消息按它拼；提问里没有明说用哪种语言时，回答也用它
+	Message        string // 用户消息
+	Language       string // 用户界面的语言（zh / ja / en）：提问里没有明说用哪种语言时，回答用它
 	// TimeZone 提问人设备的时区（网关已校验是 IANA 名）：只附在这一次发给模型的消息里，不落库、不进系统提示词；nil = 没给
 	TimeZone *time.Location
 

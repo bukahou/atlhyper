@@ -135,10 +135,10 @@ func TestInvestigation_OnlyQueriedResultsInsideBoundary(t *testing.T) {
 	}
 }
 
-// 用户选中的告警交给 AI：告警的文字在界线里、一个字段一行，前后的话是我们写的
-func TestAlertAnalysis_AlertTextInsideBoundary(t *testing.T) {
+// 外来的一个字段只占一行、整段在界线里；前后的话是我们写的，留在界线外
+func TestOutsideField_OneLineInsideBoundary(t *testing.T) {
 	for _, sample := range untrustedtest.Samples() {
-		got := prompts.BuildAlertAnalysisMessage([]prompts.Alert{{Kind: "Pod", Namespace: "shop", Name: "web-1", Reason: "BackOff", Message: sample.Text}}, "zh")
+		got := "下面是一条告警\n" + untrusted.Wrap("Alert", "- 资源名称: web-1\n- 告警消息: "+untrusted.Line(sample.Text)) + "\n请查询相关资源"
 		if left := untrustedtest.Outside(got); strings.Contains(left, untrustedtest.Mark) || !strings.Contains(left, "请查询相关资源") || untrustedtest.Raw(got) != "" {
 			t.Errorf("%s：%q", sample.Name, got)
 		}

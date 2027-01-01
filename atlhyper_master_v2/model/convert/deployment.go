@@ -11,10 +11,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// DeploymentItem 转换为列表项（扁平）
-func DeploymentItem(src *cluster.Deployment) model.DeploymentItem { return DeploymentItemAt(src, nil) }
-
-// DeploymentItemAt 同上，latest = 变更记录里每个对象最近一次发布的时间（实体键 → 时间）
+// DeploymentItemAt 转换为列表项（扁平），latest = 变更记录里每个对象最近一次发布的时间（实体键 → 时间）
 func DeploymentItemAt(src *cluster.Deployment, latest map[string]time.Time) model.DeploymentItem {
 	image := ""
 	if len(src.Template.Containers) > 0 {

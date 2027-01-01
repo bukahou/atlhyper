@@ -71,8 +71,3 @@ func (q *UserQuery) LockedOutExternals(ctx context.Context) (map[int64]database.
 func (q *UserQuery) LocalAccountStates(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error) {
 	return q.localAccounts.States(ctx, users)
 }
-
-// FindUserIDByIdentity 按外部身份（issuer + subject）查本地用户 ID
-func (q *UserQuery) FindUserIDByIdentity(ctx context.Context, issuer, subject string) (int64, bool, error) {
-	return q.identityRepo.FindUserID(ctx, issuer, subject)
-}

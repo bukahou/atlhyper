@@ -52,9 +52,6 @@ func (e *engine) Start(ctx context.Context) error {
 	// 4. 启动定期 flush + Recovery→Stable 检查 goroutine
 	e.bgCtx, e.cancel = context.WithCancel(context.Background())
 	e.graphSaver = newGraphSnapshotSaver(e.bgCtx, e.graphRepo)
-	if e.riskRepo != nil {
-		e.riskHistory = newRiskHistoryRecorder(e.bgCtx, e.riskRepo)
-	}
 
 	// 5. 恢复拓扑归并的有效关联（订阅者据此重建抑制）
 	e.reloadLinks()
@@ -100,9 +97,6 @@ func (e *engine) Stop() error {
 	}
 	if e.graphSaver != nil {
 		e.graphSaver.wait()
-	}
-	if e.riskHistory != nil {
-		e.riskHistory.wait()
 	}
 
 	// 退出前再真的试一次积压的事件写入（退避期内也试，限时）；仍写不进去的只能丢弃（队列只在内存里），逐步留痕。

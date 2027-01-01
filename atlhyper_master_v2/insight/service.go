@@ -86,15 +86,6 @@ func NewInsightService(src Sources) *Service {
 	return s
 }
 
-// Scopes 已登记的 scope（网关按它登记路由）
-func (s *Service) Scopes() []string {
-	out := make([]string, 0, len(s.rules))
-	for k := range s.rules {
-		out = append(out, k)
-	}
-	return out
-}
-
 // Build 生成结论；数据还没就绪时返回 ErrNotReady
 func (s *Service) Build(ctx context.Context, req Request) (*model.Insight, error) {
 	r, ok := s.rules[req.Scope]

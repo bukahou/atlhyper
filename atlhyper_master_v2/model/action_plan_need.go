@@ -35,9 +35,6 @@ const (
 	PlanNeedPreviousVerified = "previous_verified"
 )
 
-// PlanNeeds 全部几项（规格的枚举与页面的说法按它）
-var PlanNeeds = []string{PlanNeedFreshData, PlanNeedSequencedAgent, PlanNeedTargetUID, PlanNeedOwnerKnown, PlanNeedPreviousVerified, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedChangeEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
-
 // planNeedLabels 几项的叫法（给模型的时间线文字用；页面按码取中日文）
 var planNeedLabels = map[string]string{
 	PlanNeedFreshData:        "目标数据是新的",

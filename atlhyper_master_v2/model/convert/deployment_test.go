@@ -26,7 +26,7 @@ func TestDeploymentItem_FieldMapping(t *testing.T) {
 		Annotations: map[string]string{"note": "test"},
 	}
 
-	item := DeploymentItem(src)
+	item := DeploymentItemAt(src, nil)
 
 	if item.Name != "web" {
 		t.Errorf("Name = %q, want %q", item.Name, "web")
@@ -57,7 +57,7 @@ func TestDeploymentItem_NoContainers(t *testing.T) {
 		Template: cluster.PodTemplate{},
 	}
 
-	item := DeploymentItem(src)
+	item := DeploymentItemAt(src, nil)
 	if item.Image != "" {
 		t.Errorf("Image = %q, want empty for no containers", item.Image)
 	}

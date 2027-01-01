@@ -39,21 +39,15 @@ func DefaultRiskConfig() *RiskConfig {
 	return &RiskConfig{
 		MetricConfigs: map[string]map[string]MetricConfig{
 			"service": {
-				// Basic: SLO 指标
-				"error_rate":   {Weight: 0.10, Channel: ChannelStatistical},
-				"avg_latency":  {Weight: 0.05, Channel: ChannelStatistical},
-				"request_rate": {Weight: 0.05, Channel: ChannelStatistical},
-				// Enhanced: APM 统计指标
+				// APM 统计指标
 				"apm_error_rate":  {Weight: 0.15, Channel: ChannelStatistical},
 				"apm_p99_latency": {Weight: 0.10, Channel: ChannelStatistical},
 				"apm_rps":         {Weight: 0.05, Channel: ChannelStatistical},
-				// Enhanced: Log 统计指标
+				// 日志统计指标
 				"log_error_count": {Weight: 0.05, Channel: ChannelStatistical},
-				"log_warn_count":  {Weight: 0.05, Channel: ChannelStatistical},
-				// Enhanced: 确定性异常（阈值直注，绕过冷启动）
+				// 确定性异常（阈值直注，绕过冷启动）
 				"apm_high_error_rate":  {Weight: 0.20, Channel: ChannelDeterministic},
 				"apm_high_p99_latency": {Weight: 0.15, Channel: ChannelDeterministic},
-				"deployment_impact":    {Weight: 0.05, Channel: ChannelDeterministic},
 			},
 			"pod": {
 				"restart_count":          {Weight: 0.20, Channel: ChannelBoth},
@@ -98,16 +92,6 @@ func DefaultRiskConfig() *RiskConfig {
 		ClusterWeightMax:     0.5,
 		ClusterWeightSLO:     0.3,
 	}
-}
-
-// GetWeights 获取指定实体类型的指标权重 (兼容方法，从 MetricConfig 提取 Weight)
-func (c *RiskConfig) GetWeights(entityType string) map[string]float64 {
-	configs := c.GetMetricConfigs(entityType)
-	weights := make(map[string]float64, len(configs))
-	for name, cfg := range configs {
-		weights[name] = cfg.Weight
-	}
-	return weights
 }
 
 // GetMetricConfigs 获取指定实体类型的指标配置

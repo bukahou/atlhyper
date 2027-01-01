@@ -23,8 +23,6 @@ type QueryUser interface {
 	LockedOutExternals(ctx context.Context) (map[int64]database.ExternalLockout, error)
 	// LocalAccountStates 这几个人里的本地账号：设没设过密码、锁到什么时候（别的种类不在结果里）
 	LocalAccountStates(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error)
-	// FindUserIDByIdentity 按外部身份（issuer + subject）查本地用户 ID
-	FindUserIDByIdentity(ctx context.Context, issuer, subject string) (int64, bool, error)
 }
 
 // OpsUser 成员管理的写入能力。by 是动手的人；能不能做由实现判（operations/user.go），没让做时的错误：

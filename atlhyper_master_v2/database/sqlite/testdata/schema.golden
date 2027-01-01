@@ -1,4 +1,4 @@
-# 主库，第 123 版
+# 主库，第 125 版
 table account_mails: id INTEGER PRIMARY KEY AUTOINCREMENT
 table account_mails: kind TEXT NOT NULL
 table account_mails: status TEXT NOT NULL CHECK (status IN ('sending', 'success', 'failed'))
@@ -279,10 +279,6 @@ table aiops_incidents: blamed TEXT NOT NULL DEFAULT ''
 table aiops_memory_trends: cluster_id TEXT PRIMARY KEY
 table aiops_memory_trends: trends BLOB NOT NULL
 table aiops_memory_trends: saved_at TEXT NOT NULL
-table aiops_risk_history: cluster_id TEXT NOT NULL
-table aiops_risk_history: at TEXT NOT NULL
-table aiops_risk_history: score REAL NOT NULL
-table aiops_risk_history: PRIMARY KEY (cluster_id, at)
 table alert_condition_progress: condition_id TEXT PRIMARY KEY
 table alert_condition_progress: cluster_id TEXT NOT NULL
 table alert_condition_progress: phase TEXT NOT NULL
@@ -843,11 +839,6 @@ table profiles: tree_gz BLOB NOT NULL
 table profiles: top_json TEXT NOT NULL
 table profiles: size_bytes INTEGER NOT NULL
 table profiles: environment TEXT
-table repo_config: id INTEGER PRIMARY KEY AUTOINCREMENT
-table repo_config: repo TEXT NOT NULL UNIQUE
-table repo_config: mapping_enabled INTEGER DEFAULT 0
-table repo_config: created_at TEXT NOT NULL
-table repo_config: updated_at TEXT NOT NULL
 table service_colors: cluster_id TEXT NOT NULL
 table service_colors: app TEXT NOT NULL
 table service_colors: service TEXT NOT NULL

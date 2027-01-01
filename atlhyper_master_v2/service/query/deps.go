@@ -31,7 +31,6 @@ type AdminRepos struct {
 // 对应 QueryGitHub 接口的所有方法所需依赖
 type GitHubRepos struct {
 	GitHubInstall database.GitHubInstallationRepository
-	RepoConfig    database.RepoConfigRepository
 }
 
 // QueryServiceDeps QueryService 全部依赖

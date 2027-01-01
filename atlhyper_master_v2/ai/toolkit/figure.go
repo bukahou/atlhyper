@@ -5,10 +5,8 @@ import (
 	"fmt"
 )
 
-// figureKey 工具结果里「给人看的图」的键。带图的结果是 {"forModel": "...", "figure": {...}}：
+// shown 带图的工具结果：{"forModel": "...", "figure": {...}}。
 // 对话把图推给前端并随消息存下，交给模型的只有 forModel 那一句（不把整张图的数据塞进上下文）
-const figureKey = "figure"
-
 type shown struct {
 	ForModel string          `json:"forModel"`
 	Figure   json.RawMessage `json:"figure"`

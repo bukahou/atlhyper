@@ -12,13 +12,6 @@ import (
 // ErrorCodeWindow 错误详情「这段代码最近的改动」看这一回开始后的多长（查代码改动时再往前多找发布）
 const ErrorCodeWindow = time.Hour
 
-// 出错的请求的分布维度（与 Agent 给的一致）
-const (
-	ErrorDimPod     = "pod"
-	ErrorDimVersion = "version"
-	ErrorDimNode    = "node"
-)
-
 // ErrErrorGroupNotFound 没有这一种错误
 var ErrErrorGroupNotFound = errors.New("没有这一种错误")
 

@@ -41,9 +41,6 @@ func instructionsFor(offered func(string) bool) string {
 		resultTextNote + "结果是 JSON 文本；调用失败时结果的 isError 为 true，元数据 atlhyper.io/errorCode 给出失败类别。"
 }
 
-// errVerifierUnavailable 暂时无法校验令牌时交给客户端的说明（原因只进日志）
-var errVerifierUnavailable = errors.New("暂时无法验证身份，请稍后重试")
-
 // Server MCP 入口
 type Server struct {
 	cfg     Config

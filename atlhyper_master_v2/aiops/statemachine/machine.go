@@ -38,10 +38,6 @@ const (
 	warningClearedHold  = 5 * time.Minute  // 警告 → 恢复观察
 	incidentClearedHold = 10 * time.Minute // 事件中 → 恢复观察
 
-	// 恢复观察期：期满且期间没有复发才关闭。升级过的事件观察得更久（规则只在 aiops.ObservationPeriodOf 一处）
-	observationEscalated      = aiops.ObservationEscalated
-	observationNeverEscalated = aiops.ObservationNeverEscalated
-
 	// goneHold 主体连续不在评估里多久才认定对象已删除
 	goneHold = 2 * time.Minute
 

@@ -23,9 +23,6 @@ const (
 	PlanVerifyLeftTooLong = "left_too_long"
 )
 
-// PlanVerifyReasons 全部原因（规格的枚举与它一致）
-var PlanVerifyReasons = []string{PlanVerifyContradicted, PlanVerifyConflicting, PlanVerifyResultUnknown, PlanVerifyRollbackUnknown, PlanVerifyLeftTooLong}
-
 // 核实的结论（PlanVerifyRequest.Outcome）
 const (
 	PlanVerifiedEffective = "effective"     // 实际生效了

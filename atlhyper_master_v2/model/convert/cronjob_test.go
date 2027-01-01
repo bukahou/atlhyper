@@ -75,9 +75,9 @@ func TestCronJobItem_NilTimePointers(t *testing.T) {
 }
 
 func TestCronJobItems_NilInput(t *testing.T) {
-	result := CronJobItems(nil)
+	result := CronJobItemsWithJobs(nil, nil)
 	if result == nil {
-		t.Error("CronJobItems(nil) should return empty slice, not nil")
+		t.Error("CronJobItemsWithJobs(nil, nil) should return empty slice, not nil")
 	}
 	if len(result) != 0 {
 		t.Errorf("len = %d, want 0", len(result))
@@ -85,9 +85,9 @@ func TestCronJobItems_NilInput(t *testing.T) {
 }
 
 func TestCronJobItems_EmptyInput(t *testing.T) {
-	result := CronJobItems([]cluster.CronJob{})
+	result := CronJobItemsWithJobs([]cluster.CronJob{}, nil)
 	if result == nil {
-		t.Error("CronJobItems([]) should return empty slice, not nil")
+		t.Error("CronJobItemsWithJobs([], nil) should return empty slice, not nil")
 	}
 	if len(result) != 0 {
 		t.Errorf("len = %d, want 0", len(result))

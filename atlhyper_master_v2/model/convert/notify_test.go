@@ -175,7 +175,7 @@ func TestNotifySilenceItem_State(t *testing.T) {
 }
 
 func TestNotifyItems_EmptyIsNotNil(t *testing.T) {
-	if NotifyAlertItems(nil) == nil || NotifyDeliveryItems(nil) == nil || NotifyReceiverItems(nil) == nil ||
+	if NotifyDeliveryItems(nil) == nil || NotifyReceiverItems(nil) == nil ||
 		NotifyRuleItems(nil) == nil || NotifySilenceItems(nil, notifyAt) == nil {
 		t.Error("批量转换对 nil 输入应返回空切片")
 	}

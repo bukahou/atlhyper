@@ -25,10 +25,7 @@ func CronJobItem(src *cluster.CronJob) model.CronJobItem {
 	}
 }
 
-// CronJobItems 转换多个 CronJob 为列表项
-func CronJobItems(src []cluster.CronJob) []model.CronJobItem { return CronJobItemsWithJobs(src, nil) }
-
-// CronJobItemsWithJobs 同上，并从集群里的 Job 找出每个定时任务最近一次跑的情况
+// CronJobItemsWithJobs 转换多个 CronJob 为列表项，并从集群里的 Job 找出每个定时任务最近一次跑的情况
 func CronJobItemsWithJobs(src []cluster.CronJob, jobs []cluster.Job) []model.CronJobItem {
 	if src == nil {
 		return []model.CronJobItem{}

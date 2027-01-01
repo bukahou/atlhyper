@@ -66,8 +66,6 @@ type DB struct {
 	AIOpsGraph    AIOpsGraphRepository
 	MemoryTrends  MemoryTrendRepository
 	AIOpsIncident AIOpsIncidentRepository
-	// AIOpsRiskHistory 集群风险分的历史（接口定义见 interfaces_risk_history.go）
-	AIOpsRiskHistory AIOpsRiskHistoryRepository
 	// ActionPlans 方案（接口定义见 interfaces_action_plan.go）
 	ActionPlans ActionPlanRepository
 	// IncidentOwners 事件的处理人（接口定义见 interfaces_incident_owner.go）
@@ -87,7 +85,6 @@ type DB struct {
 	AIReport     AIReportRepository
 
 	GitHubInstall GitHubInstallationRepository
-	RepoConfig    RepoConfigRepository
 	// CodeRegistrations 代码来源的人工登记；CodeLocate 镜像标注的缓存与工作负载的版本历史（接口定义见 interfaces_code_locate.go）
 	CodeRegistrations CodeRegistrationRepository
 	CodeLocate        CodeLocateRepository
@@ -180,7 +177,6 @@ type Dialect interface {
 	AIOpsGraph() AIOpsGraphDialect
 	MemoryTrend() MemoryTrendDialect
 	AIOpsIncident() AIOpsIncidentDialect
-	AIOpsRiskHistory() AIOpsRiskHistoryDialect
 	ActionPlan() ActionPlanDialect
 	IncidentOwner() IncidentOwnerDialect
 	AIAutonomy() AIAutonomyDialect
@@ -192,7 +188,6 @@ type Dialect interface {
 	NewUsual() NewUsualDialect
 	AIToolStats() AIToolStatsDialect
 	GitHubInstall() GitHubInstallDialect
-	RepoConfig() RepoConfigDialect
 	CodeRegistration() CodeRegistrationDialect
 	CodeLocate() CodeLocateDialect
 	ChangeEvent() ChangeEventDialect

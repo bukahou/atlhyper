@@ -172,30 +172,3 @@ func MemberRoleLabel(role string) string {
 	}
 	return role
 }
-
-// timelineLabel 事件时间线条目类型的叫法
-var timelineLabel = map[string]string{
-	TimelineAnomalyDetected:      "发现异常",
-	TimelineStateChange:          "状态变化",
-	TimelineMetricSpike:          "指标突增",
-	TimelineRootCauseIdentified:  "认出根因",
-	TimelineRecoveryStarted:      "开始恢复",
-	TimelineRecurrence:           "复发",
-	TimelineSeverityRaised:       "严重度升高",
-	TimelineClaimed:              "有人认领",
-	TimelineHandedOff:            "转交",
-	TimelineReleased:             "放手",
-	TimelineConditionMatched:     "告警条件命中",
-	TimelineInvestigationSkipped: "复发没有重新自动调查",
-	TimelineFollowedBy:           "另开了一起",
-	TimelineExpectedOverdue:      "计划内的中断转成正常故障",
-	TimelineInvestigationFailed:  "调查没有完成",
-}
-
-// TimelineLabel 时间线条目类型的叫法；没登记的原样返回
-func TimelineLabel(eventType string) string {
-	if l, ok := timelineLabel[eventType]; ok {
-		return l
-	}
-	return eventType
-}

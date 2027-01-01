@@ -1,6 +1,8 @@
 package prompts
 
 import (
+	"AtlHyper/atlhyper_master_v2/wording"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -37,7 +39,7 @@ func TestAskerLineLanguage(t *testing.T) {
 
 // 后台写作语言：一张表管可选项与给模型的写法；认不出的按默认语言；对话的语言行用同一张表
 func TestWritingLanguageLine(t *testing.T) {
-	if got := WritingLanguages(); len(got) != 3 || got[0] != "zh" || got[1] != "ja" || got[2] != "en" {
+	if got := wording.Languages(); !slices.Equal(got, []wording.Language{"zh", "ja", "en"}) {
 		t.Fatalf("可选项：%v", got)
 	}
 	if line := WritingLanguageLine("ja"); !strings.Contains(line, "用日本語写") || !strings.HasPrefix(line, "\n\n[写作语言]") {
@@ -46,9 +48,9 @@ func TestWritingLanguageLine(t *testing.T) {
 	if line := WritingLanguageLine("en"); !strings.Contains(line, "用English写") {
 		t.Errorf("英文：%q", line)
 	}
-	for _, code := range WritingLanguages() {
-		if _, ok := alertTextsByLanguage[code]; !ok {
-			t.Errorf("告警分析消息没有 %s 的文案", code)
+	for _, lang := range wording.Languages() {
+		if name, ok := languageName(string(lang)); !ok || !strings.Contains(WritingLanguageLine(string(lang)), "用"+name+"写") {
+			t.Errorf("%s 没有给模型的写法", lang)
 		}
 	}
 	if WritingLanguageLine("fr") != WritingLanguageLine(DefaultWritingLanguage) || !strings.Contains(WritingLanguageLine("zh"), "用中文写") {

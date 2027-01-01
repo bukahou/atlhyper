@@ -18,9 +18,6 @@ const (
 	DiskRoleBoot   DiskRole = "boot" // 启动分区：只有几百 MB，平时不显示，要注意了才写
 )
 
-// DiskRoles 全部取值
-func DiskRoles() []DiskRole { return []DiskRole{DiskRoleSystem, DiskRoleData, DiskRoleBoot} }
-
 // 数据盘多久会满、还剩多少才要注意。用了百分之几说明不了什么：很大的盘剩 15% 还有上千 GB，放着不动的一年也不会满
 const (
 	DataDiskWarnDays    = 30 // 照现在的速度这么多天内会满

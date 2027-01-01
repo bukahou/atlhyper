@@ -1,4 +1,4 @@
-// interfaces_github.go GitHub 安装与仓库配置的仓库与方言接口。
+// interfaces_github.go GitHub 安装记录的仓库与方言接口。
 
 package database
 
@@ -16,14 +16,6 @@ type GitHubInstallationRepository interface {
 	Delete(ctx context.Context) error
 }
 
-// RepoConfigRepository 仓库映射配置接口
-type RepoConfigRepository interface {
-	Upsert(ctx context.Context, config *RepoConfig) error
-	GetByRepo(ctx context.Context, repo string) (*RepoConfig, error)
-	List(ctx context.Context) ([]*RepoConfig, error)
-	Delete(ctx context.Context, repo string) error
-}
-
 // ==================== GitHub Integration Dialect 接口 ====================
 
 // GitHubInstallDialect GitHub 安装 SQL 方言
@@ -32,13 +24,4 @@ type GitHubInstallDialect interface {
 	Select() (query string, args []any)
 	Delete() (query string, args []any)
 	ScanRow(rows *sql.Rows) (*GitHubInstallation, error)
-}
-
-// RepoConfigDialect 仓库配置 SQL 方言
-type RepoConfigDialect interface {
-	Upsert(config *RepoConfig) (query string, args []any)
-	SelectByRepo(repo string) (query string, args []any)
-	SelectAll() (query string, args []any)
-	Delete(repo string) (query string, args []any)
-	ScanRow(rows *sql.Rows) (*RepoConfig, error)
 }

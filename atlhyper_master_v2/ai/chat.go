@@ -33,10 +33,6 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		return nil, err
 	}
 
-	// 告警分析：用户消息由后端按界面语言拼
-	if len(req.Alerts) > 0 {
-		req.Message = prompts.BuildAlertAnalysisMessage(req.Alerts, req.Language)
-	}
 	if req.Message == "" {
 		return nil, ErrEmptyMessage
 	}

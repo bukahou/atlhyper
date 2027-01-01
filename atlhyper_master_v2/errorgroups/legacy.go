@@ -161,14 +161,6 @@ func (r groupRef) baselineOf(baseline []apm.ErrorGroupBaseline) int64 {
 	return n
 }
 
-// fingerprint 页面与链接用的指纹：旧指纹那一种仍是旧指纹
-func (r groupRef) fingerprint() string {
-	if r.legacy {
-		return LegacyFingerprint(r.key)
-	}
-	return Fingerprint(r.key)
-}
-
 // requestCounter 一个服务这段时间的入口请求数：按（命名空间，服务名，环境）；旧版 Agent 只给按服务名的
 type requestCounter struct {
 	byService map[[3]string]int64

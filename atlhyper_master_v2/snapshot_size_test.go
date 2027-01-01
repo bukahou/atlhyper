@@ -30,7 +30,7 @@ func sizedCluster(t testing.TB) (next func() (time.Duration, uint64)) {
 	recorder := changes.NewChangeRecorder(store, db.ChangeEvents)
 	events := eventsync.NewEventPersistService(store, db.Event, eventsync.EventPersistConfig{RetentionDays: 30, MaxCount: 100000, CleanupInterval: time.Hour})
 	engine := aiopscore.NewEngine(aiopscore.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: db.AIOpsIncident, SLORepo: db.SLO,
-		RiskHistoryRepo: db.AIOpsRiskHistory, NodeReboots: recorder, Releases: recorder, Expected: interruptionSources(db, store, recorder)})
+		NodeReboots: recorder, Releases: recorder, Expected: interruptionSources(db, store, recorder)})
 	proc := processor.NewProcessor(processor.Config{Store: store, OnSnapshotReceived: func(clusterID string) {
 		_ = events.Sync(clusterID)
 		engine.OnSnapshot(clusterID)

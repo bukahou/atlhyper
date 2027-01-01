@@ -4612,7 +4612,6 @@ export interface components {
             fullName: string;
             defaultBranch: string;
             private: boolean;
-            mappingEnabled: boolean;
         };
         AboutResponse: {
             master: {
