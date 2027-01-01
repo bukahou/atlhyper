@@ -2,7 +2,6 @@ package record
 
 import (
 	"encoding/json"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -211,7 +210,7 @@ func describeWhat(kind string, d describedDetail) (title string, sub []string) {
 			sub = append(sub, textOr(partText, p))
 		}
 		if len(d.Sidecars) > 0 {
-			sub = append(sub, fill(phrases["sidecars"], "names", strings.Join(slices.Compact(slices.Sorted(slices.Values(d.Sidecars))), "、")))
+			sub = append(sub, fill(phrases["sidecars"], "names", strings.Join(d.Sidecars, "、")))
 		}
 		if len(sub) == 0 {
 			sub = append(sub, phrases["otherSettings"])

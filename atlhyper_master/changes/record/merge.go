@@ -36,7 +36,8 @@ func MergeRollouts(items []model.ChangeItem) []model.ChangeItem {
 	return out
 }
 
-// mergeDetail 两次发布的改动合起来：同名的开关取「或」、列表接起来（改到的 sidecar 是名单：重复的只留一个，按名字排），其余取先到的
+// mergeDetail 两次发布的改动合起来：同名的开关取「或」；名单（一列名字：改到的 sidecar、改了哪几类）
+// 重复的只留一个、按名字排；别的列表（镜像的前后）接起来；其余取先到的
 func mergeDetail(a, b json.RawMessage) json.RawMessage {
 	var ma, mb map[string]json.RawMessage
 	if json.Unmarshal(a, &ma) != nil || json.Unmarshal(b, &mb) != nil {
@@ -51,10 +52,8 @@ func mergeDetail(a, b json.RawMessage) json.RawMessage {
 			ma[k] = vb
 			continue
 		}
-		if k == DetailSidecars {
-			if names, ok := mergedNames(va, vb); ok {
-				ma[k] = names
-			}
+		if names, ok := mergedNames(va, vb); ok {
+			ma[k] = names
 			continue
 		}
 		var ba, bb bool
@@ -73,10 +72,10 @@ func mergeDetail(a, b json.RawMessage) json.RawMessage {
 	return out
 }
 
-// mergedNames 两份名单合成一份：重复的只留一个，按名字排；有一份不是名单时不合
+// mergedNames 两份名单合成一份：重复的只留一个，按名字排；有一份不是名单、或两份都是空的时不合
 func mergedNames(a, b json.RawMessage) (json.RawMessage, bool) {
 	var la, lb []string
-	if json.Unmarshal(a, &la) != nil || json.Unmarshal(b, &lb) != nil {
+	if json.Unmarshal(a, &la) != nil || json.Unmarshal(b, &lb) != nil || len(la)+len(lb) == 0 {
 		return nil, false
 	}
 	out, err := json.Marshal(slices.Compact(slices.Sorted(slices.Values(append(la, lb...)))))
