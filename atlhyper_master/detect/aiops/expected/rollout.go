@@ -31,7 +31,7 @@ type Snapshots interface {
 	GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error)
 }
 
-// Rollouts 变更记录里工作负载的发布（changes.ChangeRecorder 满足）
+// Rollouts 变更记录里工作负载的发布（record.ChangeRecorder 满足）
 type Rollouts interface {
 	LastRolloutAt(ctx context.Context, clusterID, workloadKey string, from, to time.Time) (time.Time, bool, error)
 }

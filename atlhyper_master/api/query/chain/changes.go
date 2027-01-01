@@ -32,7 +32,7 @@ var deployActions = map[string]bool{command.ActionUpdateImage: true, command.Act
 // 停机期间的改配置、扩缩容可能没记下（发布按 ReplicaSet 补记了，回滚补不出来），这时不说「没有变更」「没有发布」
 // related 为与这起事件有关的对象（变更对象键）：有关的进 Changes（默认列出），其余进 OtherChanges（页面折叠）；nil = 都算有关。
 // own 为事件主体自己的对象（SubjectKeys），「先看这次发布」点名哪一次见 pickDeployBeforeOnset。
-// 同一个对象在 changes.MergeWithin 之内的几次发布（一次同步常出两个版本）合成一行，改动的项合起来
+// 同一个对象在 record.MergeWithin 之内的几次发布（一次同步常出两个版本）合成一行，改动的项合起来
 func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *time.Time, startedAt time.Time, rootNS string, recordingSince time.Time, related, own map[string]bool) {
 	from, _ := time.Parse(time.RFC3339, c.Window.From)
 	to, _ := time.Parse(time.RFC3339, c.Window.To)

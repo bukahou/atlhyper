@@ -1,6 +1,6 @@
 // Package maintenance 维护时段什么时候生效、盖住哪些对象（纯函数，不读库）。
 //
-// 判断一起中断算不算计划内（detect/aiops/expected）、不经过事件的两种通知在时段内压不压（notify/notifier/pipeline）、
+// 判断一起中断算不算计划内（detect/aiops/expected）、不经过事件的两种通知在时段内压不压（notify/pipeline）、
 // 设置页显示的状态与起止（api/convert），都用这里的同一份计算。
 package maintenance
 

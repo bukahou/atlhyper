@@ -2,7 +2,7 @@
 
 // 真实调用 Claude 的交报告工具复现（默认不编译、不进 CI）：
 //
-//	ANTHROPIC_API_KEY=... go test -tags liveapi ./aiops/enricher/ -run TestLiveReportToolChange -count=1 -v
+//	ANTHROPIC_API_KEY=... go test -tags liveapi ./atlhyper_master/investigate/investigation/ -run TestLiveReportToolChange -count=1 -v
 //
 // 发的是与线上同一份工具定义（strict）、同一个适配层；提示词只有合成的测试内容。
 // LIVE_STRICT=0 时不带 strict（对照用）。每跑一次是一次计费调用

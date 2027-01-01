@@ -144,7 +144,7 @@ type planGetter interface {
 	Get(ctx context.Context, id string) (*database.ActionPlan, error) // 没有时 (nil, nil)
 }
 
-// incidentAnalyzer 事件的 AI 摘要与深度分析状态（实现：investigate/enricher.Enricher）
+// incidentAnalyzer 事件的 AI 摘要与深度分析状态（实现：investigate/investigation.Enricher）
 type incidentAnalyzer interface {
 	Summarize(ctx context.Context, incidentID string) (*investigation.SummarizeResponse, error)
 	// AnalysisStatus 正在查的那一次与它的各步（内存）

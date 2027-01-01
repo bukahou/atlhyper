@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master/shared/model"
 )
 
-// ServiceColorReader 记下的服务颜色（serviceidentity.Colors 满足）
+// ServiceColorReader 记下的服务颜色（servicenaming.Colors 满足）
 type ServiceColorReader interface {
 	Of(clusterID string) map[servicenaming.ColorKey]int
 }

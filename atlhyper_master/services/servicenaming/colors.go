@@ -88,7 +88,7 @@ func (c *Colors) Of(clusterID string) map[ColorKey]int {
 }
 
 // EnrichSnapshot 每份快照看一眼有没有新的服务（满足 processor.SnapshotEnricher；不改快照）。
-// 须排在补上「见过的服务」（serviceworkload.Memory）之后
+// 须排在补上「见过的服务」（servicememory.Memory）之后
 func (c *Colors) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot) {
 	seen := SeenIn(snap)
 	if len(seen) == 0 {

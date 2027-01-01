@@ -69,7 +69,7 @@ func (r *flowRig) table(name, orderBy string) []string {
 }
 
 // oneCause 调查报告里的原因按根本原因那一句比对：基准录的时候报告里只有一句，这里比的是快照怎么走成事件与方案，
-// 两样原因怎么存由 enricher 的测试管
+// 两样原因怎么存由 investigation 的测试管
 func (r *flowRig) oneCause(row map[string]any) {
 	raw, _ := row["findings"].(string)
 	if raw == "" {

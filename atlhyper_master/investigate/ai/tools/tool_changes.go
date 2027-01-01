@@ -226,7 +226,7 @@ func spaced(subject string) string {
 	return subject + " "
 }
 
-// changesText 变更写成话给模型：每条「时间 · 对象 · 改了什么」，说法与变更列表同一份（changes.Describe）。
+// changesText 变更写成话给模型：每条「时间 · 对象 · 改了什么」，说法与变更列表同一份（record.Describe）。
 // 不给种类代码、详情的字段名与来源代码 —— 给了会被原样写进调查与复盘的正文（如「变更记录标注 resourcesChanged」）；
 // 对象写「类型 命名空间/名字」，调别的工具时按类型、命名空间、名字传。scope 是开头那句的对象（已写好的话），空 = 不限对象
 func changesText(scope string, minutes int, out *model.ChangeListResponse, anchor *time.Time) string {

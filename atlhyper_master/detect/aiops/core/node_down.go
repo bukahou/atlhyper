@@ -17,7 +17,7 @@ import (
 	"AtlHyper/model/cluster"
 )
 
-// NodeReboots 变更记录器比出来的最近的节点重启（changes.ChangeRecorder 满足）
+// NodeReboots 变更记录器比出来的最近的节点重启（record.ChangeRecorder 满足）
 type NodeReboots interface {
 	RecentNodeReboots(clusterID string, since time.Time) []aiops.NodeReboot
 }

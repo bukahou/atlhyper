@@ -14,7 +14,7 @@ type UsualRanges interface {
 	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string, env *string) ([]model.ServiceMetricRange, error)
 }
 
-// ReleaseBaselines 发布那一刻记下工作负载背后各服务平时的范围（changes.ReleaseBaselines 的实现）：
+// ReleaseBaselines 发布那一刻记下工作负载背后各服务平时的范围（record.ReleaseBaselines 的实现）：
 // 判变坏比哪几项（verdictMetrics）只在本包定义一处，记的与判的是同一份
 type ReleaseBaselines struct {
 	snapshots SnapshotReader

@@ -58,7 +58,7 @@ func specOf(key string) (builtinSpec, bool) {
 	return builtinSpec{}, false
 }
 
-// DetectorGate 自带检测此刻开没开（detector.Gate 满足）
+// DetectorGate 自带检测此刻开没开（detectorswitch.Gate 满足）
 type DetectorGate interface {
 	Enabled(key model.DetectorKey) bool
 }

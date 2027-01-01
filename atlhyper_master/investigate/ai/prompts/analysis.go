@@ -68,7 +68,7 @@ const analysisSystem = `你是 AtlHyper 深度分析引擎，负责对高危事�
   真查不到的写进还差什么，写明为什么查不到：没有采集、没有权限、过了保留期、这一次查询失败；没有要改的就交空数组
 - 每条能直接执行的改动都要有依据：「证实了」里至少有一条的 entityKey 就是它改的对象（或它名下的 Pod、它背后的服务）。对不上的改动照样能交，但只等人批准，AtlHyper 不会自己执行`
 
-// BuildAnalysisPrompt 构建 analysis 角色系统提示词（数值与交报告工具的名字从代码的常量渲染；prompts 不依赖 enricher，由调用方传）。
+// BuildAnalysisPrompt 构建 analysis 角色系统提示词（数值与交报告工具的名字从代码的常量渲染；prompts 不依赖 investigation，由调用方传）。
 // 「查代码」一段按这一次实际提供的工具清单（offered）点名：同一份清单每次逐字相同
 func BuildAnalysisPrompt(maxCallsPerRound int, finishTool string, code CodeReading, offered func(name string) bool) string {
 	return Security + "\n\n" + ExternalText + "\n\n" + fmt.Sprintf(analysisSystem, maxCallsPerRound, finishTool) + "\n\n" + code.Render(offered) + "\n\n" + EvidenceRules + "\n\n" + WritingRules

@@ -16,7 +16,7 @@ type ChangeEvent struct {
 	Detail    string // JSON：前后差别，不含配置内容
 	Actor     string // 操作人：K8s 侧发现的为空，Argo 手动同步时为 Argo 记下的发起人
 	Source    string // k8s
-	// Origin 谁做的（changes.Origin*）；早于记来源的记录为空串
+	// Origin 谁做的（record.Origin*）；早于记来源的记录为空串
 	Origin string
 	// CommandID 认出是 AtlHyper 下发的哪条指令造成的（这条指令在时间线上不再另列）；没有为空串
 	CommandID string

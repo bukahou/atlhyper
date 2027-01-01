@@ -30,7 +30,7 @@ const (
 	// InvestigationSkipExpected 这一起是计划内的中断：不自动调查，转成正常故障后照平时的规则（人可以手动调查）
 	InvestigationSkipExpected = "expected"
 	// InvestigationSkipFreshConclusion 上一份深度分析（LastAt，把握 ConfidencePct）之后没有新的情况：这次触发（Trigger）沿用它，
-	// 没有再自动做一遍（人可以手动深入调查；什么算新的情况、摘要做不做见 enricher/fresh_conclusion_gate.go）。同一起、同一种触发只记一条
+	// 没有再自动做一遍（人可以手动深入调查；什么算新的情况、摘要做不做见 investigation/fresh_conclusion_gate.go）。同一起、同一种触发只记一条
 	InvestigationSkipFreshConclusion = "fresh_conclusion"
 	// InvestigationSkipQueue* 自动深度分析排过队（同时查的起数有上限），轮到时已不该查，没有开始、没有调模型（人可以手动深入调查）：
 	// AutoOff 档位已是「只看」（或读不到档位）；NotDue 自动触发的条件已不满足（改成手动、不在定时窗口、门槛改高或关了、读不到设置）；Closed 事件已关闭

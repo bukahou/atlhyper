@@ -62,7 +62,7 @@ type PlanChange struct {
 	Image     string            `json:"image,omitempty" jsonschema:"update_image 必填：新镜像"`
 	Requests  map[string]string `json:"requests,omitempty" jsonschema:"set_resources：改成的 requests（只写要改的项，键是 cpu / memory，值是 K8s 数量写法如 512Mi）"`
 	Limits    map[string]string `json:"limits,omitempty" jsonschema:"set_resources：改成的 limits（只写要改的项，cpu / memory）"`
-	// 以下几项只有 capture_profile 用（CaptureProfileFields，交报告工具不提供，见 enricher）：服务的链路名、抓哪个 Pod（空 = 批准时再选）、
+	// 以下几项只有 capture_profile 用（CaptureProfileFields，交报告工具不提供，见 investigation）：服务的链路名、抓哪个 Pod（空 = 批准时再选）、
 	// 剖析种类与秒数、服务的命名空间与环境。capture_profile 的 Target 是服务背后的 K8s 工作负载（命名空间是 K8s 落点）；
 	// 不带 serviceNamespace 的是加这一项之前建的方案，那时 Target.Namespace 记的是服务的命名空间（ProfileService 照此读）
 	Service     string `json:"service,omitempty"`

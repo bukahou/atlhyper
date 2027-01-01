@@ -117,7 +117,7 @@ type PromptPair struct {
 	User   string
 }
 
-// QuickLookTool 交初步看法的工具名（工具在 enricher 里定义）
+// QuickLookTool 交初步看法的工具名（工具在 investigation 里定义）
 const QuickLookTool = "submit_quick_look"
 
 // backgroundSystem background 角色系统提示词

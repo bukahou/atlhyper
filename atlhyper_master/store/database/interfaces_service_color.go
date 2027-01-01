@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// ServiceColor 一个服务在页面上是第几种颜色（serviceidentity 分好记下，之后不变）
+// ServiceColor 一个服务在页面上是第几种颜色（servicenaming 分好记下，之后不变）
 type ServiceColor struct {
 	ClusterID string
 	// App 哪个应用；Service 去掉环境结尾的服务名（正式与开发里的同一个服务是一行）
