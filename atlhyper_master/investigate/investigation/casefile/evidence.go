@@ -152,7 +152,8 @@ func (src *Sources) AssembleIncidentContext(ctx context.Context, incidentID stri
 	if src.EntryPaths != nil {
 		ev.entryPath = src.EntryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
 	}
-	ev.resources = src.collectResources(ctx, incident, ev.Entities, timeline, ev.snapshot)
+	ev.resources = collectResources(ctx, resourceSources{IncidentRepo: src.IncidentRepo, PodSeries: src.PodSeries, NodeHistory: src.NodeHistory},
+		incident, ev.Entities, timeline, ev.snapshot)
 	ev.code = src.collectCode(ctx, src.incidentErrorsQuery(ev, signals, time.Now()))
 	if signalsErr != nil {
 		ev.code.signalsUnread() // 不知道哪些服务的错误率异常：一种都没认出来时不说成没有

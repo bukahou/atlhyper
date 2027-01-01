@@ -235,7 +235,7 @@ func readPodMemory(ctx context.Context, src PodSeriesReader, clusterID, podKey s
 }
 
 // collectResources 调查上下文的资源证据：时间段按这一轮的起点；同类 Pod 有没有开事件按这段时间开立的事件认（读不出时写不知道）
-func (src *Sources) collectResources(ctx context.Context, inc *database.AIOpsIncident, entities []*database.AIOpsIncidentEntity,
+func collectResources(ctx context.Context, src resourceSources, inc *database.AIOpsIncident, entities []*database.AIOpsIncidentEntity,
 	timeline []*database.AIOpsIncidentTimeline, snap *cluster.ClusterSnapshot) *resourceEvidence {
 	r, now := roundOf(inc, timeline), time.Now()
 	round := r.start
