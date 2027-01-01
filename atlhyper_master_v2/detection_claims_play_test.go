@@ -7,13 +7,13 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query"
 	"AtlHyper/atlhyper_master/changes/changes"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/detect/probes"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/service/query"
 )
 
 // 20001 号起的剧本怎么放，与放的时候记下什么

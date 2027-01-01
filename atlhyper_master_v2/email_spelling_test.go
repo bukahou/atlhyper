@@ -7,9 +7,9 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/self/config"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 )
 
 // 不分大小写只对 A–Z：有的字符按 Unicode 变小写之后是一个英文字母（开尔文 U+212A → k，带点的 İ U+0130 → i），

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/sloview"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/shared/slo"
-	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"AtlHyper/model_v3/cluster"
 	slomodel "AtlHyper/model_v3/slo"
 )

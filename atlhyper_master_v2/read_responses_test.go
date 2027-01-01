@@ -17,8 +17,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway"
 	"AtlHyper/atlhyper_master/shared/goldenfile"
-	"AtlHyper/atlhyper_master_v2/gateway"
 )
 
 var updateReadResponses = flag.Bool("update-read-responses", false, "按现在的代码重写 testdata/read_responses 里的对照文件")

@@ -1,13 +1,13 @@
 package atlhyper_master_v2
 
 import (
+	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/changes/changes"
 	"AtlHyper/atlhyper_master/changes/releasecompare"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/service"
 )
 
 // watchReleases 发布那一刻记下工作负载背后各服务平时的范围（之后一直拿它判变没变坏；快照回调在 Run 之后才开始），

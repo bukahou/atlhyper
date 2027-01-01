@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master/self/config"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 )
 
 // 不登录就能来的两处（授权端点、登录），同一段 IPv6 /64 里的地址算一个来源：库里只多出一个来源的份；别处的人照常登录

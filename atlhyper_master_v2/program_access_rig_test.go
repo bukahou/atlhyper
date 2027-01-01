@@ -16,14 +16,14 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"AtlHyper/atlhyper_master/api/gateway"
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
+	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/self/config"
-	"AtlHyper/atlhyper_master_v2/gateway"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
-	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/model_v3/agent"
 )
 

@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/gateway"
 	"AtlHyper/atlhyper_agent_v2/scheduler"
+	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/intake/agentquery"
 	"AtlHyper/atlhyper_master/intake/agentsdk"
 	"AtlHyper/atlhyper_master/intake/apmwindow"
@@ -19,7 +20,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/service/operations"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )

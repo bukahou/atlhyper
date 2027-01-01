@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query/chain"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/service/query/chain"
 )
 
 // 「持续变差」走完整条路（真的库与各服务）：主控重启、关掉开关、发布之后从什么时候起

@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/service/query"
 )
 
 // 一个原因弄坏一片：事件列表几行、发几条通知、自动调查几次、算作哪一种

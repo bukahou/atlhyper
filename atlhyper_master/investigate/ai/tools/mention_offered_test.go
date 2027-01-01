@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/llm"
-	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 
 func catalogNames() []string {

@@ -5,10 +5,10 @@ import (
 	"slices"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	"AtlHyper/atlhyper_master/auth/localaccounts"
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 )
 
 // noted 有名单之前就有的本地账号（见 named），那时顺手填过 email，没有人证明过是不是他的；返回编号

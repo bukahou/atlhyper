@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/operations"
+	"AtlHyper/atlhyper_master/api/query"
 	"AtlHyper/atlhyper_master/intake/agentsdk"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/shared/clustertoken"
@@ -14,8 +16,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/service/operations"
-	"AtlHyper/atlhyper_master_v2/service/query"
 )
 
 // 集群注册表的完整流程，接真实的 SQLite 与内存 Store（与 master.go 的装配方式一致）：

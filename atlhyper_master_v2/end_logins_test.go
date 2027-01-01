@@ -6,11 +6,11 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
+	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 )
 
 // 退出登录，两种账号都有：本人退出别处的、这台留着；管理员退出一个成员的全部。连着的外部程序一起断开，账号不动、还能再登录

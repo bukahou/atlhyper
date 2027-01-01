@@ -1,11 +1,11 @@
 package atlhyper_master_v2
 
 import (
+	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/intake/hourstats"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/service/operations"
 )
 
 // newHourStats 按整点存下的服务统计，并告诉引擎从哪里取

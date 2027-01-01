@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
-	"AtlHyper/atlhyper_master_v2/gateway/handler"
 )
 
 // wantAccount want 只写与「本地账号、别的都不能」不同的几样

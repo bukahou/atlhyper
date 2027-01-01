@@ -17,6 +17,11 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
 
+	"AtlHyper/atlhyper_master/api/gateway"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/operations"
+	"AtlHyper/atlhyper_master/api/query"
+	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/accountmail"
 	"AtlHyper/atlhyper_master/auth/externallogin"
 	"AtlHyper/atlhyper_master/auth/localaccounts"
@@ -29,11 +34,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/gateway"
-	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/service"
-	"AtlHyper/atlhyper_master_v2/service/operations"
-	"AtlHyper/atlhyper_master_v2/service/query"
 )
 
 const externalCookieSecret = "external-login-cookie-secret-placeholder-not-real"

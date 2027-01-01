@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/auth/externallogin"
 	"AtlHyper/atlhyper_master/auth/membership"
 	"AtlHyper/atlhyper_master/auth/reconfirm"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 
 // newExternalLogin 外部登录；没启用时返回 nil。不连上游（连不连得上都照常启动，Run 时在后台取它的发现文档）

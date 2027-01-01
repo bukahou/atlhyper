@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/gateway"
+	"AtlHyper/atlhyper_master/api/gateway"
 )
 
 // Route 路由表里的一条（方法 + 规格写法的路径 + 权限）

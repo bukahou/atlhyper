@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
-	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 )
 
 // 本人改密码：他的每一条登录都作废，改的这台也是，连着的外部程序断开；之后只有新密码进得来。

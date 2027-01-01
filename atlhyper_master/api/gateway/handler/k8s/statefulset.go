@@ -1,0 +1,53 @@
+// atlhyper_master_v2/gateway/handler/statefulset.go
+// StatefulSet 查询 Handler
+package k8s
+
+import (
+	"net/http"
+
+	"AtlHyper/atlhyper_master/api/convert"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/service"
+	"AtlHyper/model_v3/cluster"
+)
+
+// StatefulSetHandler StatefulSet Handler
+type StatefulSetHandler struct {
+	svc service.Query
+}
+
+// NewStatefulSetHandler 创建 StatefulSetHandler
+func NewStatefulSetHandler(svc service.Query) *StatefulSetHandler {
+	return &StatefulSetHandler{svc: svc}
+}
+
+// List 获取 StatefulSet 列表
+// GET /api/v2/statefulsets?cluster_id=xxx&namespace=xxx
+func (h *StatefulSetHandler) List(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	clusterID := r.URL.Query().Get("cluster_id")
+	if clusterID == "" {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
+		return
+	}
+	snap, ok := requireSnapshot(w, r, h.svc, clusterID)
+	if !ok {
+		return
+	}
+
+	namespace := r.URL.Query().Get("namespace")
+
+	statefulsets, err := h.svc.GetStatefulSets(r.Context(), clusterID, namespace)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "查询 StatefulSet 失败")
+		return
+	}
+
+	latest := latestRollouts(r.Context(), h.svc, clusterID)
+	items := convert.StatefulSetItemsAt(statefulsets, latest)
+	writeList(w, snap, cluster.StaleKindStatefulSets, items, len(items))
+}

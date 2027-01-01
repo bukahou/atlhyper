@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/query"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/service/query"
 )
 
 // exactCase 一起真的从 broke 坏到 broke + lasts 的服务故障

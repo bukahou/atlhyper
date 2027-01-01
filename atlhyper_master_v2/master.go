@@ -42,6 +42,11 @@ import (
 
 	"go.opentelemetry.io/otel"
 
+	"AtlHyper/atlhyper_master/api/gateway"
+	"AtlHyper/atlhyper_master/api/gateway/middleware"
+	"AtlHyper/atlhyper_master/api/operations"
+	"AtlHyper/atlhyper_master/api/query"
+	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/accountmail"
 	"AtlHyper/atlhyper_master/auth/externallogin"
 	"AtlHyper/atlhyper_master/auth/localaccounts"
@@ -80,11 +85,6 @@ import (
 	"AtlHyper/atlhyper_master/shared/codeframe"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/gateway"
-	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/service"
-	"AtlHyper/atlhyper_master_v2/service/operations"
-	"AtlHyper/atlhyper_master_v2/service/query"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/selfresource"
 )

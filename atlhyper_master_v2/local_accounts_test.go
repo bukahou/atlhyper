@@ -9,6 +9,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
+	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/self/config"
@@ -17,8 +19,6 @@ import (
 	"AtlHyper/atlhyper_master/store/database/repo"
 	"AtlHyper/atlhyper_master/store/database/sqlite"
 	"AtlHyper/atlhyper_master/store/database/sqlite/sqlitetest"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	"AtlHyper/common/logger/loggertest"
 )
 

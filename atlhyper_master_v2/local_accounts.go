@@ -3,6 +3,7 @@ package atlhyper_master_v2
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master/api/operations"
 	"AtlHyper/atlhyper_master/auth/accountmail"
 	"AtlHyper/atlhyper_master/auth/localaccounts"
 	"AtlHyper/atlhyper_master/auth/membership"
@@ -10,7 +11,6 @@ import (
 	"AtlHyper/atlhyper_master/auth/session"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/service/operations"
 )
 
 // newSessions 网页登录的会话，三个期限与隔几天回外部登录那边确认一次照配置

@@ -7,13 +7,13 @@ import (
 	"slices"
 	"testing"
 
+	"AtlHyper/atlhyper_master/api/gateway/middleware"
 	"AtlHyper/atlhyper_master/auth/apitoken"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master/investigate/ai/tools"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
-	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 
 // fakeIncidents 一起事件 inc-a（有调查结论；之后又查了一次没查完），别的编号都没有

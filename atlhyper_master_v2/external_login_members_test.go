@@ -12,11 +12,11 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	"AtlHyper/common/logger/loggertest"
 )
 

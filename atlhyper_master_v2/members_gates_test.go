@@ -7,11 +7,11 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 
+	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
+	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 	"AtlHyper/atlhyper_master/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master/auth/programaccess/programaccesstest"
-	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 )
 
 // 停用的人哪条路都进不来，哪怕手里已经有登录、有连着的程序，等级写着管理员（直接改库停用，不经管理员那条会顺手收回的路：

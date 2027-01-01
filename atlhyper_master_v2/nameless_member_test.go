@@ -11,6 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway"
+	"AtlHyper/atlhyper_master/api/gateway/middleware"
+	"AtlHyper/atlhyper_master/api/query"
+	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/apitoken"
 	"AtlHyper/atlhyper_master/auth/programaccess"
 	"AtlHyper/atlhyper_master/auth/session"
@@ -20,10 +24,6 @@ import (
 	"AtlHyper/atlhyper_master/investigate/mcpserver"
 	"AtlHyper/atlhyper_master/resolve/incidentflow"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/gateway"
-	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/service"
-	"AtlHyper/atlhyper_master_v2/service/query"
 )
 
 // signedIn 令牌就是编号的登录：页面的接口照真的走一遍路由与权限

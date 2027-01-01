@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
-	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
+	"AtlHyper/atlhyper_master/api/gateway/handler"
+	"AtlHyper/atlhyper_master/api/gateway/handler/account"
+	"AtlHyper/atlhyper_master/api/gateway/handler/admin"
 )
 
 // webTab 一个浏览器：访问令牌在内存里，刷新令牌与设备凭据在 Cookie 里（标着 Secure，测试走 http，所以自己存自己带）

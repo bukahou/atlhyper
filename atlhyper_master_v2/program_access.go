@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_master/api/gateway/middleware"
+	"AtlHyper/atlhyper_master/api/service"
 	"AtlHyper/atlhyper_master/auth/apitoken"
 	"AtlHyper/atlhyper_master/auth/programaccess"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
@@ -12,8 +14,6 @@ import (
 	"AtlHyper/atlhyper_master/investigate/mcpserver"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/store/database"
-	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/service"
 )
 
 // newProgramAccess 成员连着的外部程序，核对它的表结构版本够。没打开 MCP 入口时也要：以前开着时连上的，改密码、停用时照样要断开
