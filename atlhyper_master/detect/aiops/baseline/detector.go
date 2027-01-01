@@ -66,9 +66,9 @@ func Detect(state *aiops.BaselineState, value float64, now int64) (*aiops.Baseli
 	score := sigmoid(deviation, aiops.AnomalyThreshold, aiops.SigmoidK)
 
 	// 绝对阈值兜底：渐进劣化会被 EMA 学成常态（温水煮青蛙），
-	// 统计通道对此结构性失明，须由静态硬线补上。详见 AbsoluteThresholds。
+	// 统计通道对此结构性失明，须由静态硬线补上。详见 AbsoluteThreshold。
 	absoluteBreach := false
-	if limit, ok := aiops.AbsoluteThresholds[state.MetricName]; ok && value >= limit {
+	if limit, ok := aiops.AbsoluteThreshold(state.MetricName); ok && value >= limit {
 		absoluteBreach = true
 		// 与统计分数取较大值 —— 硬线是下限，不是上限
 		if guardScore := absoluteBreachScore(value, limit); guardScore > score {
@@ -124,7 +124,7 @@ func absoluteBreachScore(value, limit float64) float64 {
 // 否则 nil。基线还在学，结果里的基线写硬线本身、偏离记 0（统计上还判不了）。
 // 同一时刻再到的点、时刻倒退的点不算新的一点；不超线或断开太久时这一段作废
 func coldStartBreach(state *aiops.BaselineState, value float64, now int64) *aiops.AnomalyResult {
-	limit, ok := aiops.AbsoluteThresholds[state.MetricName]
+	limit, ok := aiops.AbsoluteThreshold(state.MetricName)
 	if !ok || value < limit {
 		state.BreachSince, state.BreachLastAt, state.BreachPoints = 0, 0, 0
 		return nil

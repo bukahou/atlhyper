@@ -112,6 +112,7 @@ func TestWatch_NodeSaysWhichAndHowMuch(t *testing.T) {
 	signal := func(metric string, now, usual float64) aiops.RiskSignal {
 		return aiops.RiskSignal{Metric: metric, Value: now, Normal: usual}
 	}
+	memoryLine, _ := aiops.AbsoluteThreshold("memory_usage")
 	usage := func(metric string, now, usual float64) model.Phrase {
 		return model.NewPhrase(phrases.CodeWatchNodeUsage, map[string]any{"nodeMetric": metric, "nowPct": now, "usualPct": usual})
 	}
@@ -121,7 +122,7 @@ func TestWatch_NodeSaysWhichAndHowMuch(t *testing.T) {
 	}{
 		"CPU 用量": {[]aiops.RiskSignal{signal("cpu_usage", 71.26, 20.04)}, ptr(usage("cpu_usage", 71.3, 20))},
 		"等磁盘的时间": {[]aiops.RiskSignal{signal("psi_io", 35, 2)}, ptr(usage("psi_io", 35, 2))},
-		"平时还没学出来，过了固定的那条线": {[]aiops.RiskSignal{signal("memory_usage", 93, aiops.AbsoluteThresholds["memory_usage"])}, ptr(model.NewPhrase(phrases.CodeWatchNodeUsageHigh, map[string]any{"nodeMetric": "memory_usage", "nowPct": 93.0}))},
+		"平时还没学出来，过了固定的那条线": {[]aiops.RiskSignal{signal("memory_usage", 93, memoryLine)}, ptr(model.NewPhrase(phrases.CodeWatchNodeUsageHigh, map[string]any{"nodeMetric": "memory_usage", "nowPct": 93.0}))},
 		"节点自己报告的状态":        {[]aiops.RiskSignal{signal("disk_pressure", 1, 0)}, ptr(model.NewPhrase(phrases.CodeWatchNodeCondition, map[string]any{"condition": "DiskPressure"}))},
 		"比平时低的往后看下一项":      {[]aiops.RiskSignal{signal("cpu_usage", 3, 40), signal("disk_usage", 80, 60)}, ptr(usage("disk_usage", 80, 60))},
 		"只有比平时低的":          {[]aiops.RiskSignal{signal("cpu_usage", 3, 40)}, nil},
