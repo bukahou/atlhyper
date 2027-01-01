@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -37,7 +38,7 @@ func TestDraftPostmortem_PromptFollowsStage(t *testing.T) {
 		}
 		repo := &casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 		svc := &promptCapturingAIService{mockAIService: newMockAIService(`{}`)}
-		e := NewEnricher(repo, nil, svc)
+		e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 		_, _ = e.DraftPostmortem(context.Background(), "inc-test-001", c.times, nil)
 		if svc.req == nil {
 			t.Fatalf("%s：没有调用模型", c.name)

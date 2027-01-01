@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -31,7 +32,7 @@ func (r *blockingReports) ListByIncident(ctx context.Context, _ string) ([]*data
 // 组员加入后的重查还在读库时停机：读被取消，Stop 等它退出后才返回；停机之后再来的组员不再起重查
 func TestRegroup_StopCancelsAndWaits(t *testing.T) {
 	reports := &blockingReports{HistoryReportRepo: &casefiletest.HistoryReportRepo{}, entered: make(chan struct{}, 2), canceled: make(chan struct{})}
-	e := NewEnricher(casefiletest.SandboxIncident(), reports, newMockAIService(""))
+	e := NewEnricher(casefile.Sources{IncidentRepo: casefiletest.SandboxIncident(), ReportRepo: reports}, newMockAIService(""))
 	e.bgTrigger = &backgroundTrigger{enricher: e}
 	joined := aiops.IncidentCoGroupMember{ClusterID: "cluster-1", IncidentID: "inc-2", GroupID: "inc-1"}
 

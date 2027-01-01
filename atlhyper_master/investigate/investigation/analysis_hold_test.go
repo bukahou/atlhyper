@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -34,7 +35,7 @@ func newHoldHarness(t *testing.T, id string) *holdHarness {
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc, _ := routedAI(t, db)
-	h := &holdHarness{db: db, e: NewEnricher(db.AIOpsIncident, db.AIReport, svc), details: casefiletest.FakeDetails{}, clock: casefiletest.HoldOpened.Add(5 * time.Second)}
+	h := &holdHarness{db: db, e: NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc), details: casefiletest.FakeDetails{}, clock: casefiletest.HoldOpened.Add(5 * time.Second)}
 	h.e.SetIncidentDetails(h.details)
 	h.bt = budgetTrigger(h.e, db)
 	h.bt.analysisHold = 2 * time.Minute

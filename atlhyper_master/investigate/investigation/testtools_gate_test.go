@@ -19,8 +19,8 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 		StartedAt: now, CreatedAt: now}
 	repo := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(repo, &casefiletest.ReportsByIncident{}, svc)
-	e.SetTestTools(casefiletest.HiddenList)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &casefiletest.ReportsByIncident{}}, svc)
+	e.sources.TestTools = casefiletest.HiddenList
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: aiops.TriggerIncidentCreated})
 	bt.processSync(triggerEvent{IncidentID: "inc-t", Severity: "critical", Trigger: aiops.TriggerStateEscalated})
@@ -43,8 +43,8 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 		StartedAt: now, CreatedAt: now}
 	repo2 := &timelineRepo{MockIncidentRepo: casefiletest.MockIncidentRepo{Incident: inc2, Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}
 	svc2 := newMockAIService(throttleSummary)
-	e2 := NewEnricher(repo2, &casefiletest.ReportsByIncident{}, svc2)
-	e2.SetTestTools(casefiletest.HiddenList)
+	e2 := NewEnricher(casefile.Sources{IncidentRepo: repo2, ReportRepo: &casefiletest.ReportsByIncident{}}, svc2)
+	e2.sources.TestTools = casefiletest.HiddenList
 	bt2 := &backgroundTrigger{enricher: e2, seen: map[autoDedupKey]time.Time{}}
 	bt2.processSync(triggerEvent{IncidentID: "inc-s", Severity: "critical", Trigger: aiops.TriggerIncidentCreated})
 	if svc2.callCount.Load() == 0 {

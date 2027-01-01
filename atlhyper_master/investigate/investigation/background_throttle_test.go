@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -25,7 +26,7 @@ func TestAutoInvestigation_CooldownNotRecorded(t *testing.T) {
 	// 只看后台分析这一段：深度分析设成手动（冷却挡下后照常判断要不要带出深度分析，见下一条）
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 
 	e.recordCall("inc-cd") // 同一起的后台分析刚做完
 	if _, err := e.SummarizeBackground(ctx, "inc-cd", aiops.TriggerIncidentCreated); ai.ErrorCode(err) != ai.CodeCooldown {
@@ -66,7 +67,7 @@ func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
 	// 只看后台分析：深度分析设成手动，不随后自动带出（否则它在自己的协程里跑到测试结束之后）
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	release := fillBackgroundSlots(e)
 
 	done := make(chan struct{})
@@ -98,7 +99,7 @@ func TestBackgroundBusy_TimeoutNotRecorded(t *testing.T) {
 	ctx := context.Background()
 	casefiletest.CreateBudgetIncident(t, db, "inc-full")
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	release := fillBackgroundSlots(e)
 	defer release()
 
@@ -137,7 +138,7 @@ func TestAutoInvestigation_CooldownStillLeadsToDeepAnalysis(t *testing.T) {
 			putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 			putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto"})
 			svc := failingAnalyzeService{mockAIService: newMockAIService(throttleSummary), err: errors.New("桩：深度分析不真的跑")}
-			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+			e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 
 			e.recordCall("inc-cd2") // 同一起的后台分析刚做完（例如人刚点过）
 			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-cd2", Severity: c.severity, Trigger: aiops.TriggerStateEscalated})

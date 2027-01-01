@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -54,7 +55,7 @@ func TestAutoDeepAnalysis_RunsWhenSummaryNotDone(t *testing.T) {
 			putBudget(t, db, c.background)
 			putBudget(t, db, analysisAuto("high", "auto"))
 			svc, _ := routedAI(t, db)
-			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+			e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 
 			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-x", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 			if _, ok := e.AnalysisStatus("inc-x"); !ok {
@@ -98,7 +99,7 @@ func TestAutoDeepAnalysis_RunsWhenSummaryFails(t *testing.T) {
 	mock := newMockAIService(throttleSummary)
 	mock.completeErr = errors.New("模型出错")
 	svc := &analyzeAfterSummary{mockAIService: mock}
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	bt := budgetTrigger(e, db)
 	svc.wait = bt.waitSummaries // 摘要与深度分析并行：这里让摘要先确定没做成，深度分析再落库
 
@@ -140,7 +141,7 @@ func TestAutoDeepAnalysis_SummaryNotDoneStillFollowsAnalysisRules(t *testing.T) 
 			putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium"})
 			putBudget(t, db, c.analysis)
 			svc, _ := routedAI(t, db)
-			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+			e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 
 			budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-y", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 			if _, ok := e.AnalysisStatus("inc-y"); ok {
@@ -163,7 +164,7 @@ func TestAutoDeepAnalysis_BothBudgetsExhausted(t *testing.T) {
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", DailyCallLimit: 1, DailyCallsUsed: 1, AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto"})
 	svc, _ := routedAI(t, db)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-z", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if _, ok := e.AnalysisStatus("inc-z"); ok {
@@ -188,7 +189,7 @@ func TestAutoDeepAnalysis_SummaryDoneUnchanged(t *testing.T) {
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc, _ := routedAI(t, db)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	bt := budgetTrigger(e, db)
 
 	evt := triggerEvent{IncidentID: "inc-ok", Severity: "high", Trigger: aiops.TriggerIncidentCreated}
@@ -241,7 +242,7 @@ func TestAutoDeepAnalysis_RecurrenceGateCountsDeepOnlyRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc, _ := routedAI(t, db)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-r", Severity: "high", Trigger: aiops.TriggerStateEscalated, Recurrence: 1})
 	if _, ok := e.AnalysisStatus("inc-r"); ok {

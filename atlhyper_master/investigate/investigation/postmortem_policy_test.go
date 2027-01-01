@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/prompts"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/model"
 )
@@ -37,7 +38,7 @@ func (f *fakePolicyDescriber) DescribeIncidentPolicy(_ context.Context, clusterI
 func TestDraftPostmortem_CarriesNotifyPolicy(t *testing.T) {
 	repo := &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}
 	svc := &promptCapturingAIService{mockAIService: newMockAIService(`{}`)}
-	e := NewEnricher(repo, nil, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo}, svc)
 	describer := &fakePolicyDescriber{lines: []string{"开立（警告）：不发", "升级为事件：发「触发」"}}
 	e.SetNotifyPolicy(describer)
 	_, _ = e.DraftPostmortem(context.Background(), "inc-test-001", model.PostmortemTimes{}, nil)

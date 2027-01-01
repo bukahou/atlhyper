@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -69,7 +70,7 @@ func eventually(t *testing.T, what string, ok func() bool) {
 func slotsSetup(t *testing.T, limit int) (*Enricher, *gatedAI) {
 	t.Helper()
 	svc := &gatedAI{mockAIService: newMockAIService(""), release: make(chan struct{}, 16)}
-	e := NewEnricher(parallelRepo{MockIncidentRepo: casefiletest.SandboxIncident()}, &safeReportRepo{}, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: parallelRepo{MockIncidentRepo: casefiletest.SandboxIncident()}, ReportRepo: &safeReportRepo{}}, svc)
 	e.SetMaxAutoInvestigations(limit)
 	t.Cleanup(e.Stop)
 	return e, svc
@@ -144,7 +145,7 @@ func TestAutoInvestigations_ManualDoesNotWait(t *testing.T) {
 // 停机时前面的那起也在结束、名额跟着空出来：名额与停机同时等到，排着的一次都不开始
 func TestAutoInvestigations_SlotFreedByStop(t *testing.T) {
 	for range 50 {
-		e := NewEnricher(parallelRepo{MockIncidentRepo: casefiletest.SandboxIncident()}, &safeReportRepo{}, newMockAIService(""))
+		e := NewEnricher(casefile.Sources{IncidentRepo: parallelRepo{MockIncidentRepo: casefiletest.SandboxIncident()}, ReportRepo: &safeReportRepo{}}, newMockAIService(""))
 		e.SetMaxAutoInvestigations(1)
 		req := autoRequest("inc-1")
 		entry := e.jobs.start(req, 1)
@@ -165,7 +166,7 @@ func TestAutoInvestigations_SlotFreedByStop(t *testing.T) {
 func TestAutoInvestigations_StopWhileQueued(t *testing.T) {
 	svc := &gatedAI{mockAIService: newMockAIService(""), release: make(chan struct{})}
 	repo := parallelRepo{MockIncidentRepo: casefiletest.SandboxIncident(), added: &atomic.Int32{}}
-	e := NewEnricher(repo, &safeReportRepo{}, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &safeReportRepo{}}, svc)
 	e.SetMaxAutoInvestigations(1)
 	e.TriggerAnalysis(autoRequest("inc-0"))
 	eventually(t, "第一起在查", func() bool { return svc.now.Load() == 1 })

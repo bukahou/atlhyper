@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -20,7 +21,7 @@ func raisedSetup(t *testing.T, id string) (*database.DB, *Enricher, *backgroundT
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc, _ := routedAI(t, db)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	return db, e, budgetTrigger(e, db)
 }
 
@@ -151,7 +152,7 @@ func TestSeverityRaised_LinkedMemberSkipped(t *testing.T) {
 // 事件变化 → 触发：单独升档、复发时一起升档的都交成 severity_raised（带升档之前的那一档）；复发没升档、关闭等不交。
 // 复发另交一条「又出问题」（不是调查触发）
 func TestOnIncidentTransition_SeverityRaisedSubmitted(t *testing.T) {
-	e := NewEnricher(&casefiletest.MockIncidentRepo{}, nil, newMockAIService(""))
+	e := NewEnricher(casefile.Sources{IncidentRepo: &casefiletest.MockIncidentRepo{}}, newMockAIService(""))
 	e.bgTrigger = &backgroundTrigger{enricher: e, queue: make(chan triggerEvent, 8)}
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionSeverityRaised, IncidentID: "inc-1", Severity: "high", PreviousSeverity: "medium"})
 	e.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecurred, IncidentID: "inc-2", Severity: "high", PreviousSeverity: "low", Recurrence: 2})

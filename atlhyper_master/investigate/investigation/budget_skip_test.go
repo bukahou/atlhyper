@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/budget"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -57,7 +58,7 @@ func TestAutoInvestigation_BudgetSkipRecorded(t *testing.T) {
 	putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析（摘要没做成时深度分析照样判断，见 background_analysis_test.go）
 
 	svc, _ := routedAI(t, db) // 没配备用提供商
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := routeCallsTotal(); n != 0 {
 		t.Fatalf("额度用完不调模型（调了 %d 次）", n)
@@ -91,7 +92,7 @@ func TestAutoDeepAnalysis_BudgetSkipRecorded(t *testing.T) {
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", MonthlyOutputTokenLimit: 1000, MonthlyOutputTokensUsed: 1200, AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto"})
 
 	svc, _ := routedAI(t, db) // 没配备用提供商
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-d", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := routeCallsTo("primary"); n != 1 {
 		t.Fatalf("后台分析照常调一次（%d 次）", n)
@@ -114,7 +115,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	casefiletest.CreateBudgetIncident(t, db, "inc-low")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 1, DailyCallsUsed: 1, AutoTriggerMinSeverity: "critical"})
 	putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(`{}`))
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, newMockAIService(`{}`))
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-low", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := len(budgetSkipsOf(t, db, "inc-low")); n != 0 {
 		t.Errorf("严重度不够不记（%d 条）", n)
@@ -124,7 +125,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	casefiletest.CreateBudgetIncident(t, db, "inc-man")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", DailyCallLimit: 1, DailyCallsUsed: 1, AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
-	e = NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(throttleSummary))
+	e = NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, newMockAIService(throttleSummary))
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-man", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := len(budgetSkipsOf(t, db, "inc-man")); n != 0 {
 		t.Errorf("手动模式不记（%d 条）", n)
@@ -133,7 +134,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	// AI 没配（额度还有）：调用时失败，既不记没查完也不记额度
 	casefiletest.CreateBudgetIncident(t, db, "inc-unc")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
-	e = NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIServiceErr(ai.ErrRoleNotAssigned))
+	e = NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, newMockAIServiceErr(ai.ErrRoleNotAssigned))
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-unc", Severity: "high", Trigger: aiops.TriggerIncidentCreated})
 	if n := len(budgetSkipsOf(t, db, "inc-unc")) + len(failuresOf(t, db, "inc-unc")); n != 0 {
 		t.Errorf("AI 没配不记（%d 条）", n)
@@ -145,7 +146,7 @@ func TestLatestBudgetSkip_OnlyAnalysisRole(t *testing.T) {
 	db := casefiletest.OpenResumeDB(t)
 	ctx := context.Background()
 	casefiletest.CreateBudgetIncident(t, db, "inc-l")
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(`{}`))
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, newMockAIService(`{}`))
 	bg := &aiops.BudgetExhaustion{Role: "background", Period: budget.PeriodDaily, Limit: budget.LimitOutputTokens, ResetsAt: time.Now().Add(time.Hour)}
 	e.skipBudget(ctx, "inc-l", bg)
 	got, err := e.LatestBudgetSkip(ctx, "inc-l")

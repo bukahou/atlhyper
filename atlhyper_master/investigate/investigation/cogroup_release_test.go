@@ -44,7 +44,7 @@ func TestReleaseGroup_OnlyRepresentativeInvestigated(t *testing.T) {
 		holds[id] = aiops.CoGroupHold{GroupID: "inc-svc-1", Kind: model.CoGroupKindRelease}
 	}
 	svc := newMockAIService(throttleSummary)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	e.SetCoGroups(holds)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
@@ -101,7 +101,7 @@ func TestReleaseGroup_MemberAloneWhenRepresentativeEndedOrHeavier(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService("{}"))
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, newMockAIService("{}"))
 	e.SetCoGroups(fixedHolds{"inc-2": {GroupID: "inc-1", Kind: model.CoGroupKindRelease}, "inc-3": {GroupID: "inc-1", Kind: model.CoGroupKindReplicas}})
 
 	if _, grouped := e.coGroupGate(triggerEvent{IncidentID: "inc-2", Severity: "medium"}); grouped != "inc-1" {

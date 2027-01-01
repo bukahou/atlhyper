@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -20,7 +21,7 @@ func watchLevelEnricher(t *testing.T, level int) (*Enricher, *database.DB) {
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc, _ := routedAI(t, db)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	autonomy := actions.NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, model.AutonomyLimits{})
 	if _, err := autonomy.SetAutonomy(context.Background(), model.AutonomyUpdate{Level: &level}, "admin"); err != nil {
 		t.Fatal(err)

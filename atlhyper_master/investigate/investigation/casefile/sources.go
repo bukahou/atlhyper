@@ -17,7 +17,7 @@ import (
 // log 与 investigation 同一个模块名：查一次调查的日志不用看两处
 var log = logger.Module("AIOps-Enricher")
 
-// Sources 给模型写材料要用的只读依赖。Enricher 持有这一份，装配时各个 Set* 填它的字段（有的在启动之后才填）；
+// Sources 给模型写材料要用的只读依赖。Enricher 持有这一份：造它时给已经有的，其余由各个 Set* 填（有的在启动之后才填）；
 // 没填的各处照「没接上」处理。⛔ 不拷贝一份传出去：后填的会丢
 type Sources struct {
 	IncidentRepo database.AIOpsIncidentRepository
@@ -32,7 +32,7 @@ type Sources struct {
 	// Location 给模型的事件时间按哪个时区写（运维时区，与页面、通知同一个显示时区）；nil = UTC
 	Location *time.Location
 
-	// 深度分析的工具授权：按报告读者的权限（nil = 工具一律拒绝）；AnalysisLevel 是这一级（自动触发时审计里记它）
+	// 深度分析的工具授权，由装配方按「谁能看 AI 报告」给：按报告读者的权限（nil = 工具一律拒绝）；AnalysisLevel 是这一级（自动触发时审计里记它）
 	AnalysisAllow ai.PermissionCheck
 	AnalysisLevel int
 	PlanSource    PlanLister               // 可选：事件里的方案（批准、执行与结果）进上下文

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -29,7 +30,7 @@ func regroupSetup(t *testing.T, analysisMode string) (*database.DB, *Enricher) {
 		t.Fatal(err)
 	}
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "medium", AutoTriggerMode: analysisMode})
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, failingAnalyzeService{mockAIService: newMockAIService(`{}`), err: errors.New("桩：深度分析不真的跑")})
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, failingAnalyzeService{mockAIService: newMockAIService(`{}`), err: errors.New("桩：深度分析不真的跑")})
 	e.bgTrigger = budgetTrigger(e, db)
 	return db, e
 }
@@ -75,7 +76,7 @@ func TestRegroup_FailedRunCountsAfterRestart(t *testing.T) {
 	}
 	waitAnalysisDone(t, e, "inc-1")
 
-	restarted := NewEnricher(db.AIOpsIncident, db.AIReport, failingAnalyzeService{mockAIService: newMockAIService(`{}`), err: errors.New("桩")})
+	restarted := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, failingAnalyzeService{mockAIService: newMockAIService(`{}`), err: errors.New("桩")})
 	restarted.bgTrigger = budgetTrigger(restarted, db)
 	restarted.reinvestigateOnRegroup("inc-1")
 	if _, started := restarted.AnalysisStatus("inc-1"); started {

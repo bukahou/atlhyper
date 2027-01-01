@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -54,7 +55,7 @@ func TestFlow_RecoveredConclusionQueuedAndReused(t *testing.T) {
 			f.recover(began.Add(time.Second))
 		}
 	}
-	e := NewEnricher(f.db.AIOpsIncident, f.db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: f.db.AIOpsIncident, ReportRepo: f.db.AIReport}, svc)
 	t.Cleanup(e.Stop)
 	e.SetPlanSink(f.plans)
 	e.SetChanges(&fakeChanges{})

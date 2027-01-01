@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/investigate/ai"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/investigate/investigation/report/reporttest"
 	"AtlHyper/atlhyper_master/shared/aiops"
@@ -52,7 +53,7 @@ func TestAutoDeepAnalysis_DoesNotWaitForSummary(t *testing.T) {
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
 	svc := newGatedAI()
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	bt := budgetTrigger(e, db)
 
 	done := make(chan struct{})
@@ -99,7 +100,7 @@ func TestSummaryAndAnalysisSaveConcurrently(t *testing.T) {
 	casefiletest.CreateBudgetIncident(t, db, "inc-c")
 	svc := newGatedAI()
 	close(svc.release)
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 
 	const rounds = 5
 	errs := make(chan error, 2*rounds)

@@ -17,13 +17,19 @@ func TestSetters_FillTheSharedSources(t *testing.T) {
 	repo, reports := &struct {
 		database.AIOpsIncidentRepository
 	}{}, &struct{ database.AIReportRepository }{}
-	e := NewEnricher(repo, reports, nil)
-	src := &e.sources
-	if src.IncidentRepo != repo || src.ReportRepo != reports {
-		t.Fatal("NewEnricher 收的两个库没进 sources")
-	}
 	store, podSeries, nodeHistory := &struct{ datahub.Store }{}, &struct{ objectstate.PodSeriesReader }{}, &struct{ objectstate.AgentQuerySource }{}
-	events, plans, targets := &struct{ casefile.EventHistoryReader }{}, &struct{ casefile.PlanLister }{}, &struct {
+	events := &struct{ casefile.EventHistoryReader }{}
+	e := NewEnricher(casefile.Sources{
+		IncidentRepo: repo, ReportRepo: reports, Store: store, PodSeries: podSeries, NodeHistory: nodeHistory, Events: events,
+		TestTools:     testtools.List{Namespaces: []string{"load-test"}},
+		AnalysisLevel: 2, AnalysisAllow: func(p string) bool { return p == "logs.read" },
+	}, nil)
+	src := &e.sources
+	if src.IncidentRepo != repo || src.ReportRepo != reports || src.Store != store || src.PodSeries != podSeries || src.NodeHistory != nodeHistory || src.Events != events ||
+		!src.TestTools.HasNamespace("load-test") || src.AnalysisLevel != 2 || !src.AnalysisAllow("logs.read") || src.AnalysisAllow("other") {
+		t.Fatal("造的时候给的没进 sources")
+	}
+	plans, targets := &struct{ casefile.PlanLister }{}, &struct {
 		casefile.ConditionTargetDescriber
 	}{}
 	probes, entries, platform := &struct{ casefile.ProbeTargetReader }{}, &struct{ entrypath.IncidentPaths }{}, &struct{ casefile.PlatformHealthReader }{}
@@ -34,10 +40,6 @@ func TestSetters_FillTheSharedSources(t *testing.T) {
 		set       func()
 		got, want func() any
 	}{
-		{"SetStore", func() { e.SetStore(store) }, func() any { return src.Store }, func() any { return store }},
-		{"SetPodMetrics", func() { e.SetPodMetrics(podSeries) }, func() any { return src.PodSeries }, func() any { return podSeries }},
-		{"SetNodeHistory", func() { e.SetNodeHistory(nodeHistory) }, func() any { return src.NodeHistory }, func() any { return nodeHistory }},
-		{"SetEventSource", func() { e.SetEventSource(events) }, func() any { return src.Events }, func() any { return events }},
 		{"SetPlanSource", func() { e.SetPlanSource(plans) }, func() any { return src.PlanSource }, func() any { return plans }},
 		{"SetConditionTargets", func() { e.SetConditionTargets(targets) }, func() any { return src.Targets }, func() any { return targets }},
 		{"SetProbeTargets", func() { e.SetProbeTargets(probes) }, func() any { return src.ProbeTargets }, func() any { return probes }},
@@ -48,12 +50,7 @@ func TestSetters_FillTheSharedSources(t *testing.T) {
 		{"SetIncidentDetails", func() { e.SetIncidentDetails(details) }, func() any { return src.Details }, func() any { return details }},
 		{"SetTools", func() { e.SetTools(tools) }, func() any { return src.Tools }, func() any { return tools }},
 		{"SetTimeZone", func() { e.SetTimeZone(tokyo) }, func() any { return src.Location }, func() any { return tokyo }},
-		{"SetTestTools", func() { e.SetTestTools(testtools.List{Namespaces: []string{"load-test"}}) },
-			func() any { return src.TestTools.HasNamespace("load-test") }, func() any { return true }},
 		{"SetCodeLocations", func() { e.SetCodeLocations(nil, nil, nil) }, func() any { return src.Code != nil }, func() any { return true }},
-		{"SetAnalysisToolPolicy（哪一级）", func() { e.SetAnalysisToolPolicy(2, func(p string) bool { return p == "logs.read" }) },
-			func() any { return src.AnalysisLevel }, func() any { return 2 }},
-		{"SetAnalysisToolPolicy（权限）", func() {}, func() any { return src.AnalysisAllow("logs.read") && !src.AnalysisAllow("other") }, func() any { return true }},
 	} {
 		c.set()
 		if got := c.got(); got != c.want() {

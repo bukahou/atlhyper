@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/budget"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -55,7 +56,7 @@ func newQueueFixture(t *testing.T) *queueFixture {
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "off"})
 	putBudget(t, db, analysisAuto("medium", "auto"))
 	svc := &queueAI{gatedAI: &gatedAI{mockAIService: newMockAIService(""), release: make(chan struct{}, 4)}}
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	e.SetMaxAutoInvestigations(1)
 	f := &queueFixture{t: t, db: db, e: e, bt: budgetTrigger(e, db), svc: svc, gate: &switchGate{}, id: "inc-queued"}
 	f.details = casefiletest.FakeDetails{f.id: casefiletest.HoldDetail(f.id, false, 90)}

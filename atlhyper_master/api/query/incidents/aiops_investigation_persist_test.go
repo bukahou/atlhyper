@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolkit"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
@@ -41,7 +42,7 @@ func openInvestigationDB(t *testing.T) *database.DB {
 // failOnce 用一个新的 Enricher 发起一次必然失败的深度分析，等它结束
 func failOnce(t *testing.T, db *database.DB, err error, req investigation.AnalysisRequest) {
 	t.Helper()
-	e := investigation.NewEnricher(db.AIOpsIncident, db.AIReport, failingAI{err: err})
+	e := investigation.NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, failingAI{err: err})
 	if !e.TriggerAnalysis(req) {
 		t.Fatal("应启动")
 	}
@@ -60,7 +61,7 @@ func failOnce(t *testing.T, db *database.DB, err error, req investigation.Analys
 
 // restartedQuery 主控重启后的读法：新的 Enricher（内存里什么也没有）+ 同一个库
 func restartedQuery(db *database.DB) *AIOpsQuery {
-	return NewAIOpsQuery(nil, nil, investigation.NewEnricher(db.AIOpsIncident, db.AIReport, failingAI{}), db.AIReport)
+	return NewAIOpsQuery(nil, nil, investigation.NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, failingAI{}), db.AIReport)
 }
 
 func failedRows(t *testing.T, db *database.DB, id string) []aiops.InvestigationFailedDetail {

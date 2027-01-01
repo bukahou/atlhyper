@@ -77,8 +77,8 @@ func TestModelRequest_SameAsRecorded(t *testing.T) {
 	}
 
 	analysis := &recordingAIService{mockAIService: newMockAIService(`{}`)}
-	e := NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, &casefiletest.HistoryReportRepo{}, analysis)
-	e.SetAnalysisToolPolicy(audience, allow)
+	e := NewEnricher(casefile.Sources{IncidentRepo: &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, ReportRepo: &casefiletest.HistoryReportRepo{}}, analysis)
+	e.sources.AnalysisLevel, e.sources.AnalysisAllow = audience, allow
 	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: aiops.TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
@@ -86,15 +86,15 @@ func TestModelRequest_SameAsRecorded(t *testing.T) {
 	section("深入调查的系统提示词里「查代码」一段，没有接 GitHub 时", goldenfile.Text(casefile.CodeReading(true).Render(func(name string) bool { return name == report.CodeFindingsToolName })))
 
 	draft := &recordingPostmortemAI{mockAIService: newMockAIService("")}
-	e = NewEnricher(casefiletest.SandboxIncident(), &casefiletest.HistoryReportRepo{}, draft)
-	e.SetAnalysisToolPolicy(audience, allow)
+	e = NewEnricher(casefile.Sources{IncidentRepo: casefiletest.SandboxIncident(), ReportRepo: &casefiletest.HistoryReportRepo{}}, draft)
+	e.sources.AnalysisLevel, e.sources.AnalysisAllow = audience, allow
 	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	postmortemTools := investigate("复盘起草", draft.req)
 
 	look := &recordingComplete{mockAIService: newMockAIService(throttleSummary)}
-	e = NewEnricher(&casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}, nil, look)
+	e = NewEnricher(casefile.Sources{IncidentRepo: &casefiletest.MockIncidentRepo{Incident: casefiletest.MakeTestIncident(), Entities: casefiletest.MakeTestEntities(), Timeline: casefiletest.MakeTestTimeline()}}, look)
 	if _, err := e.Summarize(context.Background(), "inc-test-001"); err != nil {
 		t.Fatal(err)
 	}

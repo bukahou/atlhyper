@@ -11,16 +11,13 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master/code/codehost"
-	"AtlHyper/atlhyper_master/intake/datahub"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/ai/toolbase"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
-	"AtlHyper/atlhyper_master/investigate/investigation/casefile/objectstate"
 	"AtlHyper/atlhyper_master/investigate/investigation/report"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
 	"AtlHyper/common/logger"
-	"AtlHyper/model/testtools"
 )
 
 var log = logger.Module("AIOps-Enricher")
@@ -37,7 +34,7 @@ const (
 
 // Enricher AIOps 事件 AI 增强编排服务
 type Enricher struct {
-	// sources 写材料与判断要不要查都用的只读依赖（只此一份，各个 Set* 写进它的字段；casefile/sources.go）
+	// sources 写材料与判断要不要查都用的只读依赖（只此一份，造好之后才有的由各个 Set* 写进它的字段；casefile/sources.go）
 	sources casefile.Sources
 
 	aiService    ai.AIService          // 通过接口调用 AI 能力
@@ -80,14 +77,11 @@ type Enricher struct {
 // SetPlanSource 接上方案：事件里的方案（谁批准、改了什么、结果）写进调查与复盘起草的上下文
 func (e *Enricher) SetPlanSource(src casefile.PlanLister) { e.sources.PlanSource = src }
 
-// NewEnricher 创建 AIOps 事件 AI 增强编排服务
-func NewEnricher(
-	incidentRepo database.AIOpsIncidentRepository,
-	reportRepo database.AIReportRepository,
-	aiService ai.AIService,
-) *Enricher {
+// NewEnricher 创建 AIOps 事件 AI 增强编排服务。sources 里给造它的时候已经有的：事件库必填，其余没给的照「没接上」处理；
+// 那时还没造出来的，之后由各个 Set* 填进同一份
+func NewEnricher(sources casefile.Sources, aiService ai.AIService) *Enricher {
 	return &Enricher{
-		sources:        casefile.Sources{IncidentRepo: incidentRepo, ReportRepo: reportRepo},
+		sources:        sources,
 		aiService:      aiService,
 		concurrencySem: make(chan struct{}, maxConcurrentAnalysis),
 		lastCalls:      make(map[string]time.Time),
@@ -111,16 +105,6 @@ func (e *Enricher) SetNotifyPolicy(describer NotifyPolicyDescriber) {
 	e.notifyPolicy = describer
 }
 
-// SetStore 设置数据存储（用于读取 OTelSnapshot 丰富事件上下文）
-func (e *Enricher) SetStore(store datahub.Store) {
-	e.sources.Store = store
-}
-
-// SetEventSource 注入持久化 event 读取（可选；未注入时上下文不出现该节）
-func (e *Enricher) SetEventSource(reader casefile.EventHistoryReader) {
-	e.sources.Events = reader
-}
-
 // SetConditionTargets 接上告警条件：条件开的事件，调查与复盘的上下文写出条件盯的对象（一种错误时是哪一种）
 func (e *Enricher) SetConditionTargets(d casefile.ConditionTargetDescriber) { e.sources.Targets = d }
 
@@ -136,12 +120,6 @@ func (e *Enricher) SetLinks(r casefile.LinkReader) { e.sources.Links = r }
 
 // SetPlatformHealth 接上集群底层的判断：节点与入口的事件，上下文里带上那四行
 func (e *Enricher) SetPlatformHealth(r casefile.PlatformHealthReader) { e.sources.Platform = r }
-
-// SetPodMetrics 接上 Pod 的资源曲线：调查上下文写事件 Pod 的内存走势，没采到时写明
-func (e *Enricher) SetPodMetrics(r objectstate.PodSeriesReader) { e.sources.PodSeries = r }
-
-// SetNodeHistory 接上经 Agent 的节点历史：调查上下文的节点走势在快照盖不住时查
-func (e *Enricher) SetNodeHistory(src objectstate.AgentQuerySource) { e.sources.NodeHistory = src }
 
 // SetTools 接上 AI 工具：初步看法的材料带上容器上一次运行的日志（不接时没有这一节）
 func (e *Enricher) SetTools(t casefile.ToolInvoker) { e.sources.Tools = t }
@@ -168,11 +146,6 @@ type PlanSink interface {
 // SetPlanSink 分析报告存下后，把带类型化改动的建议交给方案模块
 func (e *Enricher) SetPlanSink(sink PlanSink) { e.plans = sink }
 
-// SetAnalysisToolPolicy 设置深度分析的工具授权（由组装方按「谁能看 AI 报告」决定）：level 是这一级，allow 是它的权限
-func (e *Enricher) SetAnalysisToolPolicy(level int, allow ai.PermissionCheck) {
-	e.sources.AnalysisLevel, e.sources.AnalysisAllow = level, allow
-}
-
 // requester 分析与复盘替谁做：手动发起的人；自动触发（nil）为 AtlHyper 自己，按被授权的那一级记
 func (e *Enricher) requester(by *toolbase.Actor) toolbase.Actor {
 	if by == nil || by.Kind != toolbase.ActorUser {
@@ -180,11 +153,6 @@ func (e *Enricher) requester(by *toolbase.Actor) toolbase.Actor {
 	}
 	return *by
 }
-
-// EnableBackgroundTrigger 启用后台自动触发器
-//
-// SetTestTools 设测试工具名单（装配期调用）
-func (e *Enricher) SetTestTools(l testtools.List) { e.sources.TestTools = l }
 
 // SetTimeZone 给模型的事件时间按这个时区写（运维时区 MASTER_TIMEZONE），并在证据最前面说明
 func (e *Enricher) SetTimeZone(loc *time.Location) { e.sources.Location = loc }
@@ -194,7 +162,7 @@ func (e *Enricher) forModel(prompt string) string {
 	return modeltime.Localize(prompt, e.sources.DisplayZone())
 }
 
-// location 是运维时区（MASTER_TIMEZONE），深度分析的定时窗口按它解读
+// EnableBackgroundTrigger 启用后台自动触发器。location 是运维时区（MASTER_TIMEZONE），深度分析的定时窗口按它解读
 func (e *Enricher) EnableBackgroundTrigger(budgetRepo database.AIRoleBudgetRepository, location *time.Location) {
 	e.bgTrigger = newBackgroundTrigger(e, budgetRepo, location)
 	log.Info("后台自动分析触发器已启用")

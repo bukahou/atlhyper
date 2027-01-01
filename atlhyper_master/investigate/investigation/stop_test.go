@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/store/database"
@@ -60,7 +61,7 @@ func TestBackgroundTrigger_StopCancelsInFlightBudgetRead(t *testing.T) {
 	casefiletest.CreateBudgetIncident(t, db, "inc-s")
 	budgets := &blockingBudgets{entered: make(chan struct{}), returned: make(chan error, 4), release: make(chan struct{})}
 	t.Cleanup(func() { close(budgets.release) })
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(throttleSummary))
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, newMockAIService(throttleSummary))
 	bt := newBackgroundTrigger(e, budgets, time.UTC)
 
 	bt.Submit(triggerEvent{IncidentID: "inc-s", Severity: "high", Trigger: aiops.TriggerIncidentCreated})

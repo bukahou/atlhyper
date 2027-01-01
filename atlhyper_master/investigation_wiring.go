@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master/intake/chainsource"
 	"AtlHyper/atlhyper_master/investigate/ai"
 	"AtlHyper/atlhyper_master/investigate/investigation"
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/resolve/actions"
 	"AtlHyper/atlhyper_master/self/config"
 	"AtlHyper/atlhyper_master/self/writinglang"
@@ -39,17 +40,22 @@ func newInvestigating(cfg *config.AppConfig, opsLocation *time.Location, data st
 	log.Info("AI 服务初始化完成 (动态配置)")
 
 	// 初始化 AIOps Enricher（通过 ai.AIService 接口调用 LLM，不再直接操作 investigate/llm）
-	aiopsEnricher := investigation.NewEnricher(data.db.AIOpsIncident, data.db.AIReport, aiService)
-	aiopsEnricher.SetStore(data.store)            // OTel 上下文丰富：读取 OTelSnapshot
-	aiopsEnricher.SetPodMetrics(reads.podMetrics) // 事件 Pod 的内存曲线进调查上下文（没采到时写明）
-	aiopsEnricher.SetNodeHistory(reads.queries)   // 调查上下文的节点走势：快照盖不住起点前 2 小时时经 Agent 查节点历史
-	aiopsEnricher.SetEventSource(data.db.Event)   // 持久化 K8s event 进入分析上下文
-	aiopsEnricher.SetTestTools(cfg.TestTools.List())
 	// 深度分析报告只有拥有 ai.analyze 的人能看：工具按这一级的权限授权，不多给
 	analysisAudience := middleware.MinLevelFor(middleware.PermAIAnalyze)
-	aiopsEnricher.SetAnalysisToolPolicy(analysisAudience, func(p string) bool {
-		return middleware.Allowed(analysisAudience, middleware.Permission(p))
-	})
+	aiopsEnricher := investigation.NewEnricher(casefile.Sources{
+		IncidentRepo: data.db.AIOpsIncident,
+		ReportRepo:   data.db.AIReport,
+		Store:        data.store,       // OTel 上下文丰富：读取 OTelSnapshot
+		PodSeries:    reads.podMetrics, // 事件 Pod 的内存曲线进调查上下文（没采到时写明）
+		NodeHistory:  reads.queries,    // 调查上下文的节点走势：快照盖不住起点前 2 小时时经 Agent 查节点历史
+		Events:       data.db.Event,    // 持久化 K8s event 进入分析上下文
+		TestTools:    cfg.TestTools.List(),
+
+		AnalysisLevel: analysisAudience,
+		AnalysisAllow: func(p string) bool {
+			return middleware.Allowed(analysisAudience, middleware.Permission(p))
+		},
+	}, aiService)
 	aiopsEnricher.SetMaxAutoInvestigations(cfg.AI.MaxAutoInvestigations)
 	aiopsEnricher.EnableBackgroundTrigger(data.db.AIRoleBudget, opsLocation)
 	aiopsEnricher.SetTimeZone(opsLocation) // 调查与复盘正文里的时间按运维时区写（与页面、通知一致）

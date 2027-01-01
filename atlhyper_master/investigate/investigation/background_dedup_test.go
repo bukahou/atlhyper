@@ -48,7 +48,7 @@ func newDedupFixture(t *testing.T, id, background, analysis string) *dedupFixtur
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: background})
 	putBudget(t, db, analysisAuto(analysis, "auto"))
 	svc := &dedupAI{mockAIService: newMockAIService(throttleSummary)}
-	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: db.AIOpsIncident, ReportRepo: db.AIReport}, svc)
 	e.cooldown = 0 // 只看自动调查的去重：摘要自己的冷却另有测试
 	f := &dedupFixture{t: t, db: db, svc: svc, e: e, bt: budgetTrigger(e, db), clock: time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC), id: id}
 	f.bt.now = func() time.Time { return f.clock }

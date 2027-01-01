@@ -86,7 +86,7 @@ func (f *currencyFixture) recur(at time.Time) {
 // investigate 查一次，返回存下的报告
 func (f *currencyFixture) investigate(svc ai.AIService, reports database.AIReportRepository) *database.AIReport {
 	f.t.Helper()
-	e := NewEnricher(f.db.AIOpsIncident, reports, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: f.db.AIOpsIncident, ReportRepo: reports}, svc)
 	e.SetPlanSink(f.plans)
 	f.must(e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: f.id, Trigger: aiops.TriggerManual, RequestedBy: "alice"}))
 	rows, err := f.db.AIReport.ListByIncident(context.Background(), f.id)

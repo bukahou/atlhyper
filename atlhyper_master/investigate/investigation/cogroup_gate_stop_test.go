@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/investigate/investigation/casefile/casefiletest"
 	"AtlHyper/atlhyper_master/store/database"
 )
@@ -23,7 +24,7 @@ func (r *ctxRecordingRepo) GetByID(ctx context.Context, id string) (*database.AI
 // 阳性对照：停机前读到的上下文没有取消
 func TestReleaseMemberAlone_CanceledOnStop(t *testing.T) {
 	repo := &ctxRecordingRepo{MockIncidentRepo: casefiletest.SandboxIncident()}
-	e := NewEnricher(repo, &casefiletest.HistoryReportRepo{}, newMockAIService(""))
+	e := NewEnricher(casefile.Sources{IncidentRepo: repo, ReportRepo: &casefiletest.HistoryReportRepo{}}, newMockAIService(""))
 	e.releaseMemberAlone(triggerEvent{IncidentID: "inc-2", Severity: "warning"}, "inc-1")
 	e.Stop()
 	e.releaseMemberAlone(triggerEvent{IncidentID: "inc-2", Severity: "warning"}, "inc-1")

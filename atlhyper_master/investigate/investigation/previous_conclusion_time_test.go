@@ -27,9 +27,9 @@ func TestReinvestigationNote_TimeInDisplayZone(t *testing.T) {
 
 // previousConclusionFor 重新调查时上一次的结论（读库里的分析报告，时间按显示时区写）
 func previousConclusionFor(loc *time.Location, at time.Time) (*prompts.PreviousConclusion, error) {
-	e := NewEnricher(&casefiletest.MockIncidentRepo{}, &casefiletest.ReportsByIncident{Runs: map[string][]*database.AIReport{
+	e := NewEnricher(casefile.Sources{IncidentRepo: &casefiletest.MockIncidentRepo{}, ReportRepo: &casefiletest.ReportsByIncident{Runs: map[string][]*database.AIReport{
 		"inc-a": {{IncidentID: "inc-a", Role: "analysis", Trigger: aiops.TriggerManual, RootCauseAnalysis: "入口网关", CreatedAt: at}},
-	}}, newMockAIService("{}"))
+	}}}, newMockAIService("{}"))
 	e.SetTimeZone(loc)
 	return e.previousConclusion(context.Background(), &casefile.IncidentEvidence{Incident: &database.AIOpsIncident{ID: "inc-a", State: "incident", StartedAt: at.Add(-time.Hour)}})
 }

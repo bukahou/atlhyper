@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master/investigate/investigation/casefile"
 	"AtlHyper/atlhyper_master/shared/aiops"
 	"AtlHyper/atlhyper_master/shared/model"
 	"AtlHyper/atlhyper_master/store/database"
@@ -31,7 +32,7 @@ func TestWithheldAdvice_RestoredWhenSameRoundRecurs(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newCurrencyFixture(t)
 			svc := &changingAI{mockAIService: newMockAIService(""), after: func() { f.recover(soon) }}
-			e := NewEnricher(f.db.AIOpsIncident, f.db.AIReport, svc)
+			e := NewEnricher(casefile.Sources{IncidentRepo: f.db.AIOpsIncident, ReportRepo: f.db.AIReport}, svc)
 			e.SetPlanSink(f.plans)
 			e.bgTrigger = budgetTrigger(e, f.db)
 			f.must(e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: f.id, Trigger: aiops.TriggerIncidentCreated}))
@@ -65,7 +66,7 @@ func TestWithheldAdvice_RecurrenceThenIntervalSkip(t *testing.T) {
 	f := newCurrencyFixture(t)
 	now := time.Now().UTC()
 	svc := &changingAI{mockAIService: newMockAIService(""), after: func() { f.recover(now.Add(time.Second)) }}
-	e := NewEnricher(f.db.AIOpsIncident, f.db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: f.db.AIOpsIncident, ReportRepo: f.db.AIReport}, svc)
 	e.SetPlanSink(f.plans)
 	e.bgTrigger = budgetTrigger(e, f.db)
 	e.bgTrigger.queue = make(chan triggerEvent, 4)
@@ -96,7 +97,7 @@ func TestWithheldAdvice_RestoredAfterRestart(t *testing.T) {
 	f.investigate(svc, f.db.AIReport)
 	f.recur(now.Add(5 * time.Minute))
 
-	e := NewEnricher(f.db.AIOpsIncident, f.db.AIReport, svc)
+	e := NewEnricher(casefile.Sources{IncidentRepo: f.db.AIOpsIncident, ReportRepo: f.db.AIReport}, svc)
 	e.SetPlanSink(f.plans)
 	e.bgTrigger = budgetTrigger(e, f.db)
 	e.bgTrigger.queue = make(chan triggerEvent, 4)
