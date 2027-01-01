@@ -3,7 +3,6 @@ package source
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master/notify/alert"
@@ -33,10 +32,7 @@ type HeartbeatSource struct {
 	submitter AlertSubmitter
 	config    HeartbeatConfig
 
-	mu      sync.Mutex
-	running bool
-	stopCh  chan struct{}
-	done    chan struct{}
+	periodicRun
 }
 
 // NewHeartbeatSource 创建 HeartbeatSource
@@ -55,28 +51,9 @@ func NewHeartbeatSource(agents AgentLister, alerts FiringAlertReader, submitter 
 
 // Start 启动检测协程。重复调用无效果
 func (s *HeartbeatSource) Start() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.running {
-		return nil
+	if s.start(s.config.CheckInterval, s.check) {
+		log.Info("心跳告警来源已启动", "interval", s.config.CheckInterval.String(), "offlineAfter", s.config.OfflineAfter.String())
 	}
-	s.running = true
-	s.stopCh, s.done = make(chan struct{}), make(chan struct{})
-	go runPeriodically(s.config.CheckInterval, s.stopCh, s.done, s.check)
-	log.Info("心跳告警来源已启动", "interval", s.config.CheckInterval.String(), "offlineAfter", s.config.OfflineAfter.String())
-	return nil
-}
-
-// Stop 停止检测协程并等它退出。重复调用无效果
-func (s *HeartbeatSource) Stop() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.running {
-		return nil
-	}
-	s.running = false
-	close(s.stopCh)
-	<-s.done
 	return nil
 }
 
@@ -154,20 +131,4 @@ func heartbeatRecoveredAlert(clusterID string, now time.Time) alert.Alert {
 	}
 	a.Say(alert.SummaryFacts{Code: alert.SummaryAgentBack})
 	return a.Named()
-}
-
-// runPeriodically 立即跑一次，之后按间隔跑，直到 stopCh 关闭；退出时关闭 done
-func runPeriodically(interval time.Duration, stopCh <-chan struct{}, done chan<- struct{}, run func()) {
-	defer close(done)
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	run()
-	for {
-		select {
-		case <-stopCh:
-			return
-		case <-ticker.C:
-			run()
-		}
-	}
 }

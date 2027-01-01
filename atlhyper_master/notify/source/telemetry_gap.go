@@ -3,7 +3,6 @@ package source
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master/detect/datagap/telemetrygap"
@@ -46,10 +45,7 @@ type TelemetryGapSource struct {
 	config    TelemetryGapConfig
 	missed    map[string]*missedLook // 集群 → 数据回来之后看到哪了；只有 check 用
 
-	mu      sync.Mutex
-	running bool
-	stopCh  chan struct{}
-	done    chan struct{}
+	periodicRun
 }
 
 // NewTelemetryGapSource 创建；telemetry 为 nil 时什么都不做
@@ -68,27 +64,9 @@ func NewTelemetryGapSource(agents AgentLister, telemetry TelemetryGapReader, ale
 
 // Start 启动检测协程。重复调用无效果
 func (s *TelemetryGapSource) Start() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.running || s.telemetry == nil {
-		return nil
+	if s.telemetry != nil {
+		s.start(s.config.CheckInterval, s.check)
 	}
-	s.running = true
-	s.stopCh, s.done = make(chan struct{}), make(chan struct{})
-	go runPeriodically(s.config.CheckInterval, s.stopCh, s.done, s.check)
-	return nil
-}
-
-// Stop 停止检测协程并等它退出。重复调用无效果
-func (s *TelemetryGapSource) Stop() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.running {
-		return nil
-	}
-	s.running = false
-	close(s.stopCh)
-	<-s.done
 	return nil
 }
 
