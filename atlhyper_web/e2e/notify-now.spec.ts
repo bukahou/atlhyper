@@ -14,14 +14,23 @@ test("一进通知设置就看得到：一句话说通知谁，下面每一类�
   await app.open(paths.settings("notify"));
   await expect(p.getByRole("heading", { name: fill(s.say.partly, { names: "On-call channel、Ops mail" }) })).toBeVisible();
   const rows = p.getByRole("table", { name: s.title }).locator(".tr:not(.th)");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText(s.topics.incident);
   await expect(rows.nth(0)).toContainText(s.problem.last_failed);
   await expect(rows.nth(0).getByRole("link", { name: fill(s.byRule, { name: "Production, high and above" }) })).toHaveAttribute("href", paths.notify("rule"));
   await expect(rows.nth(1)).toContainText("On-call channel");
   await expect(rows.nth(1)).not.toContainText("Ops mail");
-  await expect(rows.nth(3)).toContainText(s.off);
   await expect(p.getByText("On-call channel", { exact: false }).last()).toContainText(t.notifications.deliveries.statusLabel.success);
+});
+
+test("关掉的那一类照样占一行，写明没启用", async ({ page: p, app, backend, t }) => {
+  const s = t.ui.notify.outline;
+  backend.on(KEY, given({ topics: [{ source: "incident", on: false, paths: [] }] }));
+  await app.open(paths.notify());
+  const rows = p.getByRole("table", { name: s.title }).locator(".tr:not(.th)");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText(s.topics.incident);
+  await expect(rows.nth(0)).toContainText(s.off);
 });
 
 test("一类事分几处去：每一处写明是哪几档严重度、哪些集群；谁也收不到的标出来", async ({ page: p, app, backend, t }) => {
