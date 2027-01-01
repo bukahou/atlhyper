@@ -36,7 +36,7 @@ describe("比平时差的几个数写成一句", () => {
     expect(worseOperationText({ ...slow, operation: { ...op, sharePercent: 0.4, usual: null } }, worseZh, units)).toBe("主要是接口 POST /orders（占请求的 0.4%）：现在 1.4 s，以前没见过这个接口");
     expect(worseOperationText({ ...slow, operation: { ...op, usual: null, seldom: 2 } }, worseZh, units)).toBe("主要是接口 POST /orders（占请求的 30%）：现在 1.4 s，平时很少用，之前只来过 2 次");
     for (const copy of [worseJa, worseEn]) expect(worseOperationText({ ...slow, operation: op }, copy, units)).toContain("POST /orders");
-    expect(worseOperationText({ ...slow, operation: null }, worseZh, units)).toBe("");
+    expect(worseOperationText({ ...slow, operation: undefined }, worseZh, units)).toBe("");
   });
 
   it("慢的只是一个接口：几个数都写明是它的、占请求的百分之几，后面说整个服务看不出来", () => {

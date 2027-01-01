@@ -5,42 +5,7 @@
  */
 
 import type { CommandResponse, OpsImageRequest, OpsScaleRequest, OpsTargetRequest } from "./commands";
-import { get, post } from "./request";
-import type { DeploymentItem } from "@/types/cluster";
-import type { CollectedList } from "./list-collection";
-
-// ============================================================
-// 查询参数类型
-// ============================================================
-
-interface DeploymentListParams {
-  cluster_id: string;
-  namespace?: string;
-  limit?: number;
-  offset?: number;
-}
-
-// ============================================================
-// 响应类型（后端返回扁平结构）
-// ============================================================
-
-type DeploymentListResponse = CollectedList<DeploymentItem>;
-
-// ============================================================
-// 操作请求类型
-// ============================================================
-
-// ============================================================
-// API 方法
-// ============================================================
-
-/**
- * 获取 Deployment 列表
- * GET /api/v2/deployments?cluster_id=xxx&namespace=xxx
- */
-export function getDeploymentList(params: DeploymentListParams, signal?: AbortSignal) {
-  return get<DeploymentListResponse>("/api/v2/deployments", params, signal);
-}
+import { post } from "./request";
 
 /**
  * Deployment 扩缩容（需要 Operator 权限）

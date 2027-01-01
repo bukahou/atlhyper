@@ -28,9 +28,7 @@ type UserListApiResponse = Schemas["UserListResponse"];
 type AuditLogsApiResponse = Schemas["AuditLogListResponse"];
 
 // 通用操作响应
-interface OperationResponse {
-  message: string;
-}
+type OperationResponse = Schemas["MessageResponse"];
 
 // ============================================================
 // API 方法

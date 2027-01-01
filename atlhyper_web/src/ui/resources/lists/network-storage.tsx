@@ -6,15 +6,9 @@
  * K8s 的枚举值（阶段、回收策略、访问方式）按语言文件写成话，认不得的照原样显示。
  */
 import { useQuery } from "@tanstack/react-query";
-import type { IngressItem, NamespaceItem } from "@/types/cluster";
-import type { NetworkPolicyItem } from "@/api/network-policy";
-import type { PVItem } from "@/api/pv";
-import type { PVCItem } from "@/api/pvc";
-import type { ServiceAccountItem } from "@/api/service-account";
+import type { IngressItem, NamespaceItem, NetworkPolicyItem, PVCItem, PVItem, ServiceAccountItem } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
-import { ingressListQuery, namespaceListQuery } from "@/queries/cluster-lists";
-import { networkPolicyListQuery, serviceAccountListQuery } from "@/queries/cluster-policy";
-import { pvcListQuery, pvListQuery } from "@/queries/cluster-storage";
+import { namespaceListQuery, resourceListQuery } from "@/queries/cluster-lists";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { CollectedCount } from "@/ui/states/Collection";
@@ -37,7 +31,7 @@ function useS() {
 
 export function IngressList({ clusterId, filter }: Props) {
   const s = useS();
-  const query = useQuery(ingressListQuery(clusterId));
+  const query = useQuery(resourceListQuery("ingress", clusterId));
   return (
     <KindTable<IngressItem>
       kind="ingress"
@@ -65,7 +59,7 @@ export function IngressList({ clusterId, filter }: Props) {
 
 export function NetworkPolicyList({ clusterId, filter }: Props) {
   const s = useS();
-  const query = useQuery(networkPolicyListQuery(clusterId));
+  const query = useQuery(resourceListQuery("netpol", clusterId));
   return (
     <KindTable<NetworkPolicyItem>
       kind="networkpolicy"
@@ -92,7 +86,7 @@ export function NetworkPolicyList({ clusterId, filter }: Props) {
 
 export function PVList({ clusterId, filter }: Props) {
   const s = useS();
-  const query = useQuery(pvListQuery(clusterId));
+  const query = useQuery(resourceListQuery("pv", clusterId));
   return (
     <KindTable<PVItem>
       kind="persistentvolume"
@@ -120,7 +114,7 @@ export function PVList({ clusterId, filter }: Props) {
 
 export function PVCList({ clusterId, filter }: Props) {
   const s = useS();
-  const query = useQuery(pvcListQuery(clusterId));
+  const query = useQuery(resourceListQuery("pvc", clusterId));
   return (
     <KindTable<PVCItem>
       kind="persistentvolumeclaim"
@@ -150,7 +144,7 @@ export function ServiceAccountList({ clusterId, filter }: Props) {
   const s = useS();
   const { t } = useI18n();
   const now = useNow(60_000);
-  const query = useQuery(serviceAccountListQuery(clusterId));
+  const query = useQuery(resourceListQuery("sa", clusterId));
   return (
     <KindTable<ServiceAccountItem>
       kind="serviceaccount"

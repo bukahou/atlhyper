@@ -21,7 +21,7 @@ const planCopy = {
   plan_succeeded_capture: "抓到了剖析：{object}",
 };
 const changes = { set_resources: "改 CPU / 内存", restart: "滚动重启" };
-const plan = { id: "p1", change: "set_resources", namespace: "shop-dev", name: "plan-sandbox", code: "", auto: false, gaps: [], takenOver: null, execution: "" as const };
+const plan = { id: "p1", change: "set_resources" as const, namespace: "shop-dev", name: "plan-sandbox", code: "", auto: false, gaps: [], takenOver: null, execution: "" as const };
 
 describe("recoveredText", () => {
   it("按方案恢复：写批准的人与份数；AtlHyper 自己执行的也算一个；看不到操作人时只写份数", () => {
@@ -41,7 +41,7 @@ describe("recoveredText", () => {
   it("其余照旧", () => {
     expect(recoveredText("self_recovered", null, owner)).toBe("自己恢复的（没人认领）");
     expect(recoveredText("unclaimed", null, owner)).toBe("没人认领");
-    expect(recoveredText(undefined, undefined, owner)).toBe("没人认领");
+    expect(recoveredText(undefined, null, owner)).toBe("没人认领");
   });
 });
 
@@ -65,7 +65,7 @@ describe("planTimelineText", () => {
 
 describe("planTimelineText（抓剖析）", () => {
   it("只读的方案有自己的说法时用它（不写「达标，改动保留」）；没有专门说法的照通用的", () => {
-    const capture = { ...plan, change: "capture_profile", namespace: "shop", name: "checkout" };
+    const capture = { ...plan, change: "capture_profile" as const, namespace: "shop", name: "checkout" };
     expect(planTimelineText({ kind: "plan_succeeded", plan: capture }, planCopy, { capture_profile: "抓协程剖析" }, "有人")).toBe("抓到了剖析：shop/checkout");
     expect(planTimelineText({ kind: "plan_approved", actor: "alice", plan: capture }, planCopy, { capture_profile: "抓协程剖析" }, "有人")).toBe("alice 批准了方案：抓协程剖析 · shop/checkout");
   });

@@ -11,7 +11,6 @@ import type { NodePodRow, NodePodSort } from "@/api/pod";
 import { useI18n } from "@/i18n/context";
 import { nodePodsQuery } from "@/queries/infra";
 import { capitalized, fill } from "@/lib/format/template";
-import type { Tone } from "@/types/tone";
 import { Btn, Dot, MeterValue, Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { SortHeader } from "@/ui/primitives/SortHeader";
@@ -19,8 +18,8 @@ import { Table, type Row } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { CollectedBody, collectionEmpty, useCollectionView } from "@/ui/states/Collection";
 import { paths } from "@/lib/paths";
+import { STATUS_LEVEL_TONE } from "@/ui/resources/tones";
 
-const LEVEL_TONE: Record<string, Tone> = { error: "crit", warning: "warn", success: "ok" };
 const SORT_COL: Record<NodePodSort, "cpu" | "cpuPct" | "memory" | "memoryPct"> = { cpu: "cpu", cpu_pct: "cpuPct", memory: "memory", memory_pct: "memoryPct" };
 
 export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; name: string; counts?: { pods: number; finishedPods: number } }) {
@@ -34,7 +33,7 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
   const head = (key: NodePodSort) => ({ label: s.cols[SORT_COL[key]], header: <SortHeader label={s.cols[SORT_COL[key]]} sortKey={key} current={sort} onSort={setSort} hint={s.sortHint} /> });
   const pct = (v: number | null) => (v === null ? null : <MeterValue value={v}>{Math.round(v)}%</MeterValue>);
   const row = (p: NodePodRow): Row => {
-    const tone = LEVEL_TONE[p.statusLevel] ?? "";
+    const tone = STATUS_LEVEL_TONE[p.statusLevel] ?? "";
     return {
       key: `${p.namespace}/${p.name}`,
       href: paths.resources("pod", { namespace: p.namespace, name: p.name }),

@@ -7211,12 +7211,19 @@ export interface components {
              * @enum {string}
              */
             severity: "low" | "medium" | "high" | "critical";
+            /** @description 主体键：同一工作负载的 Pod 归到一个主体，如 shop/deployment/api；其他实体的主体就是它自己 */
             subject: string;
+            /** @description 主体的类型，由后端从 subject 解析：deployment / statefulset / daemonset / job / cronjob / pod / service / node / ingress … */
             subjectType: string;
+            /** @description 主体的命名空间，由后端从 subject 解析；节点等集群级对象为空串 */
             subjectNamespace: string;
+            /** @description 主体的名称，由后端从 subject 解析 */
             subjectName: string;
+            /** @description 当前的领头实体的键；Pod 重建后会更新 */
             rootCause: string;
+            /** @description 百分制 [0, 100] —— 列表、详情、事件模式里口径一致，前端不换算 */
             peakRisk: number;
+            /** @description 峰值风险的等级 */
             peakRiskLevel: string;
             /**
              * @description 峰值风险与成员风险的来历：engine = 引擎打分；severity = 条件 / 自带检测开的事件，风险是按严重度换算的常数，不当风险显示，看 severity
@@ -7224,6 +7231,7 @@ export interface components {
              */
             riskBasis: "engine" | "severity";
             startedAt: string;
+            /** @description 首次升级为「事件中」的时间；没升级过为 null */
             escalatedAt: string | null;
             resolvedAt: string | null;
             /**
@@ -7237,6 +7245,7 @@ export interface components {
             evidenceGaps: components["schemas"]["AIOpsEvidenceGap"][] | null;
             /** @description 异常持续秒数：开始 → 风险回落（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件到进入恢复观察）；还在异常中的算到现在 */
             durationS: number;
+            /** @description 复发次数；警告级的反复也计入 */
             recurrence: number;
             /**
              * Format: date-time
@@ -7285,9 +7294,13 @@ export interface components {
              * @enum {string}
              */
             postmortemStatus: "" | "none" | "draft" | "confirmed" | "skipped";
+            /** @description 受影响事件：归到的源头事件号；不是受影响事件时为空串 */
             rootIncidentId: string;
+            /** @description 受影响事件：源头的概要（平铺时「源头：<主体>」用）；否则 null */
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
+            /** @description 源头事件：当前归到它下面的受影响事件数；否则 0 */
             linkedCount: number;
+            /** @description 只在 grouped=true 且本条是源头时给出，否则为空数组 */
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
             /** @description 多出来的时间或失败，大半花在哪一个数据库、集群外面的地址上（按调用它的一侧记的算，它自己没有单独的检测）：源头是它；看不出为 null */
             blamed: components["schemas"]["AIOpsDependencyBlame"] | null;
@@ -7300,6 +7313,7 @@ export interface components {
             ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "plan_unclear" | "self_recovered" | "lost_closed" | "not_needed";
             /** @description ownerStatus = plan_recovered 或 plan_unclear 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
+            /** @description 处理人（认领 / 转交后）；没人认领为 null */
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             /**
              * Format: int64
@@ -7308,6 +7322,7 @@ export interface components {
             ownerVersion: number;
             /** @description 这起事件上几份方案的执行结果待核实（要有人去集群里看过；核实之前同一对象不再自动执行）；没有为 0 */
             plansToVerify: number;
+            /** @description 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null */
             waitingSeconds: number | null;
         };
         /** @description 告警条件盯的对象（事件详情、深度分析与复盘的上下文、AI 的事件工具同一份） */
@@ -7708,8 +7723,10 @@ export interface components {
             /** @enum {string} */
             postmortemStatus: "" | "none" | "draft" | "confirmed" | "skipped";
             rootIncidentId: string;
+            /** @description 本事件归到某个源头时给出，否则 null */
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
             linkedCount: number;
+            /** @description 本事件是源头时：归到它下面的受影响事件；否则空数组 */
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
             /** @description 多出来的时间或失败，大半花在哪一个数据库、集群外面的地址上（按调用它的一侧记的算，它自己没有单独的检测）：源头是它；看不出为 null */
             blamed: components["schemas"]["AIOpsDependencyBlame"] | null;
@@ -7733,9 +7750,14 @@ export interface components {
             waitingSeconds: number | null;
             entities: components["schemas"]["AIOpsIncidentEntity"][];
             timeline: components["schemas"]["AIOpsIncidentTimeline"][];
+            /** @description null = 没有证据（原因见 evidenceStatus） */
             headline: components["schemas"]["AIOpsIncidentHeadline"] | null;
-            /** @enum {string} */
+            /**
+             * @description recorded = 有证据；propagation_only = 只有依赖传播、本主体没有本地异常；not_recorded = 改版前的事件，当时没有记录证据
+             * @enum {string}
+             */
             evidenceStatus: "recorded" | "propagation_only" | "not_recorded";
+            /** @description 主体的对象在当前快照里是否还在；false = 已删除；null / 缺省 = 不知道 */
             subjectPresent: boolean | null;
             impact: components["schemas"]["AIOpsIncidentImpact"];
             evidence: components["schemas"]["AIOpsIncidentEvidence"][];
@@ -7746,10 +7768,15 @@ export interface components {
             incidentId: string;
             entityKey: string;
             entityType: string;
+            /** @description 由后端从 entityKey 解析；集群级对象为空串 */
             namespace: string;
+            /** @description 由后端从 entityKey 解析 */
             name: string;
+            /** @description 百分制 [0, 100] 整数 */
             rLocal: number;
+            /** @description 百分制 [0, 100] 整数 */
             rFinal: number;
+            /** @description root_cause = 领头实体（一个事件里始终只有一个）；affected = 主体的其余成员 */
             role: string;
         };
         AIOpsIncidentEvidence: {
@@ -7762,6 +7789,7 @@ export interface components {
             firstSeen: string;
             lastSeen: string;
             hits: number;
+            /** @description 与风险的百分制不是一个单位；页面不展示、不参与判断 */
             maxScore: number;
             /** @description 「比平时差」的那几个数（持续变差的证据）；别的证据为 null */
             usual: components["schemas"]["AIOpsWorseThanUsual"] | null;
@@ -7882,13 +7910,17 @@ export interface components {
         AIOpsIncidentHeadline: {
             /** @enum {string} */
             signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "request_volume" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "datastore" | "cluster_dns" | "other";
+            /** @description 信号的原因码 / 取值：container_crash 为原因码，workload_unavailable 为百分比整数，k8s_event 为事件原因；没有时为空串 */
             reason: string;
             affectedMembers: number;
             totalMembers: number;
+            /** @description 主证据是原因类信号（容器崩溃 / 未就绪 / 重启）且同时有工作负载不可用时的不可用比例（0–100），否则 null */
             unavailablePercent: number | null;
         };
         AIOpsIncidentImpact: {
+            /** @description 只对 Deployment / StatefulSet / DaemonSet 主体 */
             desiredReplicas: number | null;
+            /** @description 只对 Deployment / StatefulSet / DaemonSet 主体 */
             availableReplicas: number | null;
             /** @description 上一次重启在近 restartWindowSeconds 内（或时刻不知道）的成员 Pod 个数（与总览简报同一条规则）；没有这样的成员 Pod 时为 null */
             restartedPods: number | null;
@@ -7934,19 +7966,26 @@ export interface components {
             source: "caller_edge" | "ingress_slo" | "probe";
         };
         AIOpsIncidentLinkRef: {
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description 什么时候开始、出了什么事；旧事件没有记下的为 null
+             */
             startedAt: string;
             /** @description 出了什么事；旧事件没有记下的为 null */
             what: components["schemas"]["IncidentWhat"] | null;
             incidentId: string;
+            /** @description 主体键，如 shop/service/api */
             subject: string;
             subjectType: string;
+            /** @description 后端由 subject 解析出的命名空间（集群级对象为空串） */
             subjectNamespace: string;
+            /** @description 后端由 subject 解析出的名称 */
             subjectName: string;
             /** @enum {string} */
             state: "healthy" | "warning" | "incident" | "recovery" | "stable";
             /** @enum {string} */
             severity: "low" | "medium" | "high" | "critical";
+            /** @description 从受影响事件的成员沿依赖走到源头的成员；第一步的 edge 为空串 */
             path?: components["schemas"]["AIOpsLinkPathStep"][];
             linkedAt?: string | null;
         };
@@ -7955,10 +7994,13 @@ export interface components {
             entityType: string;
             namespace: string;
             name: string;
+            /** @description root_cause / affected：沿用实体表的角色 */
             role: string;
+            /** @description 百分制 [0, 100] */
             rFinal: number;
             /** @description 源头：事件的根因实体；另有成员开始出问题更早时取最早的（与故障链的源头同一个判断） */
             isLead: boolean;
+            /** @description 当前快照里还在；false 时 status / restarts / ready 为空 */
             present: boolean;
             /**
              * @description 状态的配色分组；不在快照里或这类成员没有状态时为空串
@@ -8004,6 +8046,7 @@ export interface components {
         };
         AIOpsIncidentStats: {
             totalIncidents: number;
+            /** @description 只数警告与事件中；恢复观察不算活跃 */
             activeIncidents: number;
             mttr: number;
             recurrenceRate: number;
@@ -8013,6 +8056,7 @@ export interface components {
             byState: {
                 [key: string]: number;
             };
+            /** @description entityKey 是主体键（如 shop/deployment/api） */
             topRootCauses: components["schemas"]["AIOpsRootCauseCount"][];
         };
         AIOpsIncidentTimeline: {
@@ -8069,17 +8113,25 @@ export interface components {
             at: string;
             /** @enum {string} */
             kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_recovered" | "plan_rollback_not_recovered" | "plan_rollback_unjudged" | "plan_withdrawn" | "plan_recovered_after_taken" | "plan_receipt" | "plan_verified" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue" | "new_usual" | "new_usual_undone";
+            /** @description 百分制 [0, 100]；anomaly 条目没有 */
             risk?: number | null;
+            /** @description created / severity_raised 带：low / medium / high / critical */
             severity?: string;
+            /** @description anomaly：合并了几条检测 */
             count?: number;
+            /** @description anomaly：合并范围的首条时刻 */
             firstAt?: string | null;
+            /** @description anomaly：合并范围的末条时刻 */
             lastAt?: string | null;
             /** @description note：旧版本写下的纯文字记录的原文；结构化的记录读不出来时为空（见 reason） */
             detail?: string;
             /** @description recovery_started：subject_deleted = 对象已删除（不是风险回落）；note：unreadable = 这一条结构化记录在库里读不出来（不给原文） */
             reason?: string;
+            /** @description claimed / handed_off / released：谁做的 */
             actor?: string;
+            /** @description handed_off：转给谁 */
             target?: string;
+            /** @description handed_off：留言 */
             note?: string;
             /** @description condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector；看的人没有 notify.manage 时为空，见 conditionHidden */
             condition?: string;
@@ -8322,6 +8374,7 @@ export interface components {
             entityKey: string;
             /** @description 对象的类型（同事件列表的 subjectType）；logs 是整个集群的错误日志，没有自己的名字，页面按类型写 */
             type: string;
+            /** @description 边类型：空串 = 起点；其余是依赖图的边（calls / selects / runs_on / routes_to），以后可能增加 */
             edge: string;
             /** @description 显示用的名字（由后端从 entityKey 解析；服务实体是服务名本身，不含环境） */
             name: string;
@@ -8750,6 +8803,7 @@ export interface components {
             podCount: number;
             otelAvailable: boolean;
         };
+        /** @description 按 host × path 展开，一条规则一行 */
         K8sIngressItem: {
             name: string;
             namespace: string;
@@ -8950,13 +9004,16 @@ export interface components {
             name: string;
             namespace: string;
             scopes?: string[];
+            /** @description 没写为不给 */
             hard?: {
                 [key: string]: string;
             };
+            /** @description 没写为不给 */
             used?: {
                 [key: string]: string;
             };
             status: components["schemas"]["ViewStatus"];
+            /** @description 每一项的已用、上限与占比，占比高的在前 */
             usage: components["schemas"]["K8sQuotaUsage"][];
             createdAt: string;
             age: string;
@@ -8973,6 +9030,7 @@ export interface components {
         NotifyCreateNotifySilenceRequest: {
             clusterId: string;
             namespace: string;
+            /** @description 填了则精确匹配主体键 */
             subject: string;
             startsAt: string;
             endsAt: string;
@@ -9044,13 +9102,18 @@ export interface components {
         };
         NotifyPolicy: {
             incidentAlertsEnabled: boolean;
-            /** @enum {string} */
+            /**
+             * @description 低于此严重度的告警不通知
+             * @enum {string}
+             */
             minSeverity: "low" | "medium" | "high" | "critical";
             notifyResolved: boolean;
+            /** @description 警告级事件 24 小时内发生几次才通知；0 = 不通知 */
             warningFlapThreshold: number;
             groupWaitSeconds: number;
             groupIntervalSeconds: number;
             repeatIntervalSeconds: number;
+            /** @description 没有规则命中时发给谁；空 = 全部已启用的接收人 */
             defaultReceiverIds: number[];
             /** @description 同一个告警恢复通知发出后这么久内又触发算反复（又触发第 2 次起合并成「反复出现」，写第几次坏、每次大约多久）；0 = 不合并 */
             reoccurWindowSeconds: number;
@@ -9076,6 +9139,7 @@ export interface components {
         NotifyRule: {
             id: number;
             name: string;
+            /** @description 匹配顺序：从小到大，第一条命中的生效 */
             position: number;
             enabled: boolean;
             clusterIds: string[];
@@ -9101,8 +9165,10 @@ export interface components {
             severity: string;
         };
         NotifyRuleMatchResult: {
+            /** @description null = 没有规则命中，走默认策略 */
             matchedRule: components["schemas"]["NotifyRuleRef"] | null;
             receivers: components["schemas"]["NotifyReceiverRef"][];
+            /** @description 默认策略下严重度不到 minSeverity，不会发送 */
             belowMinSeverity: boolean;
         };
         NotifyRuleOrderRequest: {
@@ -9125,6 +9191,7 @@ export interface components {
             repeatIntervalSeconds: number | null;
         };
         NotifySMTP: {
+            /** @description 主机、端口、账号、密码都已配置 */
             configured: boolean;
             /** @description 由部署配置给（MASTER_SMTP_*）：只能看，改它回 409（mail_server_deployed） */
             fromDeployment: boolean;
@@ -12128,8 +12195,11 @@ export interface components {
             clusterId: string;
             title: string;
             messageCount: number;
+            /** @description 累计输入 Token */
             totalInputTokens: number;
+            /** @description 累计输出 Token */
             totalOutputTokens: number;
+            /** @description 累计指令数 */
             totalToolCalls: number;
             createdAt: string;
             updatedAt: string;
@@ -12221,6 +12291,7 @@ export interface components {
          */
         HistoryDataFrom: string;
         APMSpan: {
+            /** @description ISO 8601 */
             timestamp: string;
             traceId: string;
             spanId: string;
@@ -12228,10 +12299,14 @@ export interface components {
             spanName: string;
             /** @description 操作名，与接口统计、错误分组、链路列表同一条规则：有路由模板时为「方法 + 模板」；调用别人的段为「方法 + 被调的路径」（远程调用为「服务/方法」）；路径里纯数字、UUID 的段折成 {id} */
             operation: string;
+            /** @description Server / Client / Internal 等 */
             spanKind: string;
             serviceName: string;
+            /** @description 纳秒 */
             duration: number;
+            /** @description 毫秒 */
             durationMs: number;
+            /** @description Unset / Ok / Error */
             statusCode: string;
             statusMessage: string;
             http?: components["schemas"]["APMSpanHTTP"];
@@ -12241,7 +12316,9 @@ export interface components {
             resource: components["schemas"]["APMSpanResource"];
             events: components["schemas"]["APMSpanEvent"][];
             error?: components["schemas"]["APMSpanError"];
+            /** @description 瀑布图里的第几层（新版 Agent 才有，spans 已按瀑布图顺序排） */
             depth: number;
+            /** @description 从整条链路开始过了多少毫秒（新版 Agent 才有） */
             offsetMs: number;
         };
         /** @description 远程调用（rpc.system / rpc.service / rpc.method） */
@@ -12273,9 +12350,11 @@ export interface components {
              * @enum {string}
              */
             source?: "span_event" | "log_record" | "status_message" | "trace_log";
+            /** @description source=trace_log 时证据日志所属服务（可能是上游，不同于 span 自身） */
             sourceService?: string;
         };
         APMSpanEvent: {
+            /** @description ISO 8601 */
             timestamp: string;
             name: string;
             attributes?: {
@@ -12328,8 +12407,12 @@ export interface components {
         };
         CmdStatus: {
             commandId: string;
+            /** @description 指令所属的集群 */
             clusterId?: string;
-            /** @enum {string} */
+            /**
+             * @description unknown = 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来，可能已经执行
+             * @enum {string}
+             */
             status: "pending" | "running" | "success" | "failed" | "timeout" | "unknown" | "revoked";
             result?: components["schemas"]["CmdResult"];
             /** @description 下发者：页面上的操作为 user:<用户 id>；AI 读集群时为 <通道>:<经由>:<谁>，如 chat:conv:<对话编号>:user:<用户 id>、 analysis:incident:<事件编号>:user:<用户 id>（手动发起的深度分析，复盘为 postmortem:…）、analysis:incident:<事件编号>:system（自动触发）、 mcp:token:<令牌编号>:service_account:<服务账号 id>；早于记下发者的历史为空串 */
@@ -12341,16 +12424,25 @@ export interface components {
         AIChatChatRef: {
             /** @enum {string} */
             kind: "service" | "pod" | "deployment" | "node" | "incident" | "ingress";
+            /** @description 集群级对象（节点）、事件与入口为空串 */
             namespace: string;
+            /** @description 事件为事件编号；入口为域名 */
             name: string;
             /** @enum {string} */
             metric: "service.p95" | "node.memory" | "pod.status" | "pod.memory" | "deployment.ready" | "incident.state" | "ingress.error_rate";
             value: number | null;
+            /** @description deployment.ready 的期望副本数 */
             of: number | null;
-            /** @enum {string} */
+            /**
+             * @description pod.memory：percent 为占上限的百分比，bytes 为字节（没有上限时）
+             * @enum {string}
+             */
             unit: "ms" | "percent" | "bytes" | "count" | "";
+            /** @description pod.status / pod.memory：Pod 的原因或 phase（K8s 原样）；incident.state：事件状态代码 */
             status: string;
+            /** @description incident.state：峰值严重度 */
             severity: string;
+            /** @description 最近的曲线（旧 → 新）；没有曲线时为空数组 */
             points: number[];
         };
         AIChatChatRefs: {
@@ -12408,9 +12500,11 @@ export interface components {
             conversationId: number;
             /** @enum {string} */
             role: "user" | "assistant" | "tool";
+            /** @description user / assistant 的正文；tool 消息为空（结果在 toolResult） */
             content: string;
             /** @description role = user 时：content 是原话，交给 AI 时其中这么多处疑似凭据换成了占位；没换时没有这一项 */
             redacted?: number;
+            /** @description 带工具调用的 assistant 消息 = 一轮 */
             toolCalls?: components["schemas"]["AIChatToolCall"][];
             toolResult?: components["schemas"]["AIChatToolResult"];
             figure?: components["schemas"]["AIChatFigure"];
@@ -12488,8 +12582,10 @@ export interface components {
         };
         /** @description 一格里的请求。没有请求的那一格（只有主控存着的历史会给）没有 successRate 与延迟 */
         APMTimePoint: {
+            /** @description ISO 8601 */
             timestamp: string;
             rps: number;
+            /** @description 0–1；没有请求的那一格不给成功率与延迟（只有起点早于 8 天的历史里会有这样的格子） */
             successRate?: number;
             avgMs?: number;
             p50Ms?: number;
@@ -15014,6 +15110,7 @@ export interface components {
             resource: string;
             used: string;
             hard: string;
+            /** @description 已用占上限的比例；读不懂时为 null */
             ratio: number | null;
         };
         LimitRangeLimit: {
@@ -15810,14 +15907,20 @@ export interface components {
             error: string;
         };
         LogEntry: {
+            /** @description ISO 8601 */
             timestamp: string;
+            /** @description 关联 trace（空字符串=无关联） */
             traceId: string;
             spanId: string;
+            /** @description INFO / DEBUG / WARN / ERROR */
             severity: string;
+            /** @description 9=INFO, 5=DEBUG, 13=WARN, 17=ERROR */
             severityNum: number;
             level: components["schemas"]["LogLevel"];
             serviceName: string;
+            /** @description 日志正文 */
             body: string;
+            /** @description 日志来源类全名 */
             scopeName: string;
             attributes: {
                 [key: string]: string;
@@ -15876,8 +15979,11 @@ export interface components {
             containerLogs?: number;
         };
         LogHistogramBucket: {
+            /** @description ISO 8601 */
             timestamp: string;
+            /** @description INFO / DEBUG / WARN / ERROR */
             severity: string;
+            /** @description 该桶内的日志计数 */
             count: number;
         };
         LogHistogramPoint: {
@@ -15904,8 +16010,11 @@ export interface components {
             namespaces: components["schemas"]["LogNamespaceCount"][];
             /** @description 按级别的原始桶（points 已按桶分好级别，页面画 points） */
             buckets: components["schemas"]["LogHistogramBucket"][];
+            /** @description 桶间隔（毫秒） */
             intervalMs: number;
+            /** @description 每个桶一点、从早到晚（新版 Agent 才有） */
             points: components["schemas"]["LogHistogramPoint"][];
+            /** @description 这个时间窗的总数（新版 Agent 才有） */
             total: number;
             levels: components["schemas"]["LogLevelCounts"];
             /** @description 没算容器日志（没有服务名的）时给：同样的时间段与筛选下它们另有几条（不看关键词）。两类都数进来时不带 */
@@ -15952,14 +16061,18 @@ export interface components {
             errorClass?: "client";
             errorType?: string;
             errorMessage?: string;
+            /** @description ISO 8601 */
             timestamp: string;
         };
         APMCorrelationItem: {
             field: string;
+            /** @description 值为 (none) 表示这个字段缺失 */
             value: string;
             fgCount: number;
             bgCount: number;
+            /** @description 0-1 */
             fgRatio: number;
+            /** @description 0-1 */
             bgRatio: number;
             lift: number;
             score: number;
@@ -15971,7 +16084,9 @@ export interface components {
             mode: "latency" | "failure";
             foregroundCount: number;
             backgroundCount: number;
+            /** @description 前景样本 < 5，仅供参考 */
             lowSample: boolean;
+            /** @description latency 模式的 P95 阈值 */
             thresholdMs?: number;
             items: components["schemas"]["APMCorrelationItem"][];
         };

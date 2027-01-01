@@ -17,6 +17,7 @@ import { signalFreshnessQuery } from "@/queries/observe-freshness";
 import { clusterClockView, signalRowView } from "./freshness-view";
 import { notifyDeliveriesQuery } from "@/queries/notify";
 import { fill } from "@/lib/format/template";
+import { toLocalInputValue } from "@/lib/format/local-input";
 import { ago, shortDateTime } from "@/lib/format/time";
 import { clusterClockText, silentServicesText } from "./fresh-text";
 import { intakeLines } from "./intake-text";
@@ -128,24 +129,18 @@ export function FreshPop({ anchor, onClose }: PopProps) {
   );
 }
 
-const toLocalInput = (d: Date) => {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
-
-
 export function RangePop({ anchor, onClose }: PopProps) {
   const { t } = useI18n();
   const s = t.ui.pops;
   const { range, longest } = useShownRange();
   // 打开时先填顶栏现在的时间窗
-  const [to, setTo] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[1])));
-  const [from, setFrom] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[0])));
+  const [to, setTo] = useState(() => toLocalInputValue(new Date(uiRangeWindow(range, Date.now())[1])));
+  const [from, setFrom] = useState(() => toLocalInputValue(new Date(uiRangeWindow(range, Date.now())[0])));
   // 「昨天 / 上周同一时段」：把顶栏现在的时间窗整段往前挪
   const shift = (days: number) => {
     const [a, b] = uiRangeWindow(range, Date.now());
-    setFrom(toLocalInput(new Date(a - days * 86400_000)));
-    setTo(toLocalInput(new Date(b - days * 86400_000)));
+    setFrom(toLocalInputValue(new Date(a - days * 86400_000)));
+    setTo(toLocalInputValue(new Date(b - days * 86400_000)));
   };
   // 历史最长给 1 年（顶栏最长的那一档）
   const [yearFrom, yearTo] = uiRangeWindow({ kind: "preset", preset: "1y" }, 0);

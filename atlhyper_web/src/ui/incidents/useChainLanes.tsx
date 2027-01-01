@@ -9,16 +9,14 @@ import { useI18n } from "@/i18n/context";
 import type { ChainChartLane } from "@/ui/charts/ChainChart";
 import { formatBytes, msText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
+import { clockText } from "@/lib/format/time";
 import { Tag, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/lib/paths";
 import { calledByText, laneNameText, linkedLaneText, localRootText } from "@/lib/incident/chain-linked";
 import { delayLabel } from "@/lib/incident/format";
 import { memberHref } from "./links";
 
-const clock = (iso: string) => {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
+const clock = (iso: string) => clockText(Date.parse(iso), false);
 
 export function useChainLanes(): (chain: IncidentChain) => ChainChartLane[] {
   const { t } = useI18n();

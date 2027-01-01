@@ -6,24 +6,23 @@
 import { useQuery } from "@tanstack/react-query";
 import type { PodItem, ServiceItem } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
-import { podListQuery, serviceListQuery } from "@/queries/cluster-lists";
+import { resourceListQuery } from "@/queries/cluster-lists";
 import { capitalized } from "@/lib/format/template";
 import { spanText } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import type { Tone } from "@/types/tone";
 import { Tag } from "@/ui/primitives/basic";
 import { KindTable, toneOf, type KindFilter } from "../KindTable";
 import { statusTag } from "./status";
+import { STATUS_LEVEL_TONE } from "../tones";
 
 type Props = { clusterId: string; filter: KindFilter };
-const LEVEL_TONE: Record<string, Tone> = { error: "crit", warning: "warn", success: "ok" };
 const mut = (v: string) => <span className="mut2">{v}</span>;
 
 export function PodList({ clusterId, filter }: Props) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const p = t.ui.infra.node.pods;
-  const query = useQuery(podListQuery(clusterId));
+  const query = useQuery(resourceListQuery("pod", clusterId));
   const now = useNow(60_000);
   return (
     <KindTable<PodItem>
@@ -42,7 +41,7 @@ export function PodList({ clusterId, filter }: Props) {
         { key: "age", header: s.cols.age, width: "64px", align: "right" },
       ]}
       toRow={(pod) => {
-        const tone = LEVEL_TONE[pod.statusLevel] ?? "";
+        const tone = STATUS_LEVEL_TONE[pod.statusLevel] ?? "";
         const text = capitalized((pod.statusReason && p.reasons[pod.statusReason]) || p.phases[pod.phase] || pod.phase);
         return {
           key: `${pod.namespace}/${pod.name}`,
@@ -67,7 +66,7 @@ export function PodList({ clusterId, filter }: Props) {
 export function ServiceList({ clusterId, filter }: Props) {
   const { t } = useI18n();
   const s = t.ui.resources;
-  const query = useQuery(serviceListQuery(clusterId));
+  const query = useQuery(resourceListQuery("service", clusterId));
   return (
     <KindTable<ServiceItem>
       kind="service"

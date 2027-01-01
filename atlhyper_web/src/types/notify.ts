@@ -8,6 +8,8 @@
 /** 严重度四档，与 AIOps 事件一致；顺序从低到高 */
 import type { components } from "./api.gen";
 
+type Schemas = components["schemas"];
+
 export type NotifySeverity = "low" | "medium" | "high" | "critical";
 export const NOTIFY_SEVERITIES: readonly NotifySeverity[] = ["low", "medium", "high", "critical"];
 
@@ -20,25 +22,7 @@ export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "
 // ============================================================
 
 /** 全局通知策略（单行）。GET / PUT /api/v2/notify/policy 的 data */
-export interface NotifyPolicy {
-  incidentAlertsEnabled: boolean;
-  /** 低于此严重度的告警不通知 */
-  minSeverity: NotifySeverity;
-  notifyResolved: boolean;
-  /** 警告级事件 24 小时内发生几次才通知；0 = 不通知 */
-  warningFlapThreshold: number;
-  groupWaitSeconds: number;
-  groupIntervalSeconds: number;
-  repeatIntervalSeconds: number;
-  /** 没有规则命中时发给谁；空 = 全部已启用的接收人 */
-  defaultReceiverIds: number[];
-  /** 恢复通知发出后多久内又触发算反复（秒）；0 = 不合并 */
-  reoccurWindowSeconds: number;
-  /** 反复中的恢复通知要稳定多久才发（秒） */
-  reoccurSettleSeconds: number;
-  /** 「反复出现」至多多久一条（秒） */
-  reoccurNoticeIntervalSeconds: number;
-}
+export type NotifyPolicy = Schemas["NotifyPolicy"];
 
 // ============================================================
 // 告警与送达记录
@@ -90,9 +74,7 @@ export type NotifyReceiverType = "slack" | "email";
  * 邮件接收人的设置：只有收件人。
  * 从哪台服务器、用哪个账号发由全局发件设置决定（见下方 NotifySMTP）。
  */
-export interface NotifyEmailRecipients {
-  toAddresses: string[];
-}
+export type NotifyEmailRecipients = Schemas["NotifyEmailInput"];
 
 /**
  * 接收人（列表项）。凭据只写不读：Webhook 地址永不返回，只返回「是否已配置」。
@@ -125,17 +107,7 @@ export interface NotifySMTPSettings {
 }
 
 /** GET / PUT /api/v2/notify/smtp 的 data。密码只写不读，只返回「是否已配置」 */
-export interface NotifySMTP extends NotifySMTPSettings {
-  /** 主机、端口、账号、密码都已配置 */
-  configured: boolean;
-  /** 由部署配置给（MASTER_SMTP_*）：只能看，user 为空串 */
-  fromDeployment: boolean;
-  passwordConfigured: boolean;
-  /** 从没保存过、由部署配置给的 = null（与本文件「没有用空串」的约定不同，以接口契约为准） */
-  updatedAt: string | null;
-  /** 最近给成员寄的信（验证码、邮箱被改了的通知）寄成没有，新的在前 */
-  accountMails: AccountMail[];
-}
+export type NotifySMTP = Schemas["NotifySMTP"];
 
 export type AccountMail = components["schemas"]["AccountMail"];
 
@@ -145,9 +117,7 @@ export type AccountMail = components["schemas"]["AccountMail"];
  * ⛔ password 是凭据明文：只在发请求的那一刻存在，不得放进查询缓存。
  * 留空 = 保持原值；第一次保存必须填写（否则后端 400）。
  */
-export interface NotifySMTPBody extends NotifySMTPSettings {
-  password: string;
-}
+export type NotifySMTPBody = Schemas["NotifyUpdateNotifySMTPRequest"];
 
 // ============================================================
 // 路由规则
@@ -169,26 +139,7 @@ export interface NotifyRuleBody {
   repeatIntervalSeconds: number | null;
 }
 
-/** 接收人的简要信息 */
-export interface NotifyReceiverRef {
-  id: number;
-  name: string;
-  type: NotifyReceiverType;
-  enabled: boolean;
-}
-
-export interface NotifyRule extends NotifyRuleBody {
-  id: number;
-  /** 这些接收人的名字与类型（后端补上，直接显示）；已删除的在 missingReceiverIds */
-  receivers: NotifyReceiverRef[];
-  missingReceiverIds: number[];
-  /** 存下的内容读不出来：现在不用这条，重新保存一次就好；这时 clusterIds、sources、receiverIds 空着不是「全部」 */
-  unreadable: boolean;
-  /** 匹配顺序：从小到大，第一条命中的生效 */
-  position: number;
-  createdAt: string;
-  updatedAt: string;
-}
+export type NotifyRule = Schemas["NotifyRule"];
 
 /** 试匹配的输入：假想一条告警 */
 export interface NotifyRuleMatchRequest {
@@ -197,13 +148,7 @@ export interface NotifyRuleMatchRequest {
   severity: NotifySeverity;
 }
 
-export interface NotifyRuleMatchResult {
-  /** null = 没有规则命中，走默认策略 */
-  matchedRule: { id: number; name: string } | null;
-  receivers: NotifyReceiverRef[];
-  /** 默认策略下严重度不到 minSeverity，不会发送 */
-  belowMinSeverity: boolean;
-}
+export type NotifyRuleMatchResult = Schemas["NotifyRuleMatchResult"];
 
 // ============================================================
 // 静默
@@ -213,19 +158,6 @@ export interface NotifyRuleMatchResult {
 export type NotifySilenceState = "pending" | "active" | "expired";
 
 /** 新建静默的请求体。三个范围条件留空 = 不限 */
-export interface NotifySilenceBody {
-  clusterId: string;
-  namespace: string;
-  /** 填了则精确匹配主体键 */
-  subject: string;
-  startsAt: string;
-  endsAt: string;
-  comment: string;
-}
+export type NotifySilenceBody = Schemas["NotifyCreateNotifySilenceRequest"];
 
-export interface NotifySilence extends NotifySilenceBody {
-  id: number;
-  createdBy: string;
-  createdAt: string;
-  state: NotifySilenceState;
-}
+export type NotifySilence = Schemas["NotifySilence"];

@@ -113,8 +113,9 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
 export const MOCK_COMMAND_STATUS: CommandStatus = {
   commandId: "cmd-demo-0001",
   clusterId: "demo-prod",
+  issuer: "user:1",
   status: "success",
-  result: { success: true },
+  result: { commandId: "cmd-demo-0001", success: true, executedAt: new Date(Date.now() - 1000 * 60 * 15 + 2600).toISOString() },
   createdAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
   startedAt: new Date(Date.now() - 1000 * 60 * 15 + 800).toISOString(),
   finishedAt: new Date(Date.now() - 1000 * 60 * 15 + 2600).toISOString(),

@@ -12,7 +12,7 @@ export interface WindowTexts {
   hm: string;
 }
 
-export function windowText(w: { minutes: number }, t: WindowTexts): string {
+export function lastWindowText(w: { minutes: number }, t: WindowTexts): string {
   const m = Math.max(0, Math.round(w.minutes));
   if (m === 0) return t.now;
   let span: string;

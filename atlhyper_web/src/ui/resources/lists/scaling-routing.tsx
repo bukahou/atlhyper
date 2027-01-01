@@ -5,9 +5,9 @@
  * Gateway 的状态色由后端给。抽屉没有单独的详情接口，用清单里这一行的各列。HTTPRoute「挂在」一列点了打开那个 Gateway 的抽屉。
  */
 import { useQuery } from "@tanstack/react-query";
-import type { GatewayItem, HPAItem, HTTPRouteItem } from "@/api/scaling-routing";
+import type { GatewayItem, HPAItem, HTTPRouteItem } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
-import { gatewayListQuery, hpaListQuery, httpRouteListQuery } from "@/queries/cluster-policy";
+import { resourceListQuery } from "@/queries/cluster-lists";
 import { fill } from "@/lib/format/template";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -26,7 +26,7 @@ export function HPAList({ clusterId, filter }: Props) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const now = useNow(60_000);
-  const query = useQuery(hpaListQuery(clusterId));
+  const query = useQuery(resourceListQuery("hpa", clusterId));
   return (
     <KindTable<HPAItem>
       kind="hpa"
@@ -61,7 +61,7 @@ export function HPAList({ clusterId, filter }: Props) {
 export function HTTPRouteList({ clusterId, filter }: Props) {
   const { t } = useI18n();
   const s = t.ui.resources;
-  const query = useQuery(httpRouteListQuery(clusterId));
+  const query = useQuery(resourceListQuery("httproute", clusterId));
   return (
     <KindTable<HTTPRouteItem>
       kind="httproute"
@@ -116,7 +116,7 @@ export function GatewayList({ clusterId, filter }: Props) {
   const { t } = useI18n();
   const s = t.ui.resources;
   // Agent 没有读权限时由 collection（没采到、原因 no_permission）说，与其余各类同一处
-  const query = useQuery(gatewayListQuery(clusterId));
+  const query = useQuery(resourceListQuery("gateway", clusterId));
   return (
     <KindTable<GatewayItem>
       kind="gateway"

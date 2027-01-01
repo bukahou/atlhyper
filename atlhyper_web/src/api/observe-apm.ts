@@ -8,7 +8,9 @@ import type { components, operations } from "@/types/api.gen";
 import { historySpanParams, type HistorySpan } from "./node-metrics";
 import { get } from "./request";
 import type { ObserveResponse } from "./observe-common";
-import type { TraceSummary, TraceDetailView, APMServiceSeriesResponse, CorrelationResult } from "@/types/model/apm";
+import type { TraceDetailView, CorrelationResult } from "@/types/model/apm";
+
+type Schemas = components["schemas"];
 
 /** 时间范围的查询参数：相对范围传 time_range（如 "1h"），绝对范围传起止时间（ISO） */
 export interface TraceTimeRangeQuery {
@@ -18,10 +20,7 @@ export interface TraceTimeRangeQuery {
 }
 
 /** 链路列表：快照直读与经指令通道都是 { traces, total } */
-export interface TraceListPayload {
-  traces: TraceSummary[];
-  total: number;
-}
+export type TraceListPayload = Schemas["APMTraceList"];
 
 /** 查询 Trace 列表 */
 export function getTracesList(
@@ -51,9 +50,12 @@ export interface ServiceSeriesScope {
   env?: string;
 }
 
+/** 服务的时序：source 为 stored 时由主控存着的给（起点早于 8 天），按小时或按天一格，另有整段合起来的 */
+export type ServiceHistory = Schemas["APMServiceSeriesResponse"]["data"];
+
 /** 获取服务时序趋势（按时间桶，经 Agent 查） */
 export function getAPMServiceSeries(clusterId: string, serviceName: string, minutes?: number, scope: ServiceSeriesScope = {}, signal?: AbortSignal) {
-  return get<ObserveResponse<APMServiceSeriesResponse>>(
+  return get<ObserveResponse<ServiceHistory>>(
     `/api/v2/observe/traces/services/${encodeURIComponent(serviceName)}/series`,
     {
       cluster_id: clusterId,
@@ -64,9 +66,6 @@ export function getAPMServiceSeries(clusterId: string, serviceName: string, minu
     signal,
   );
 }
-
-/** 服务的历史：source 为 stored 时由主控存着的给（起点早于 8 天），按小时或按天一格，另有整段合起来的 */
-export type ServiceHistory = components["schemas"]["APMServiceSeriesResponse"]["data"];
 
 /** 获取服务的历史（最长 1 年） */
 export function getServiceHistory(clusterId: string, serviceName: string, span: HistorySpan, scope: ServiceSeriesScope = {}, signal?: AbortSignal) {

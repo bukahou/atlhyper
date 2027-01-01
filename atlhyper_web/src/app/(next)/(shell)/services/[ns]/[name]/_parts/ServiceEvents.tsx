@@ -7,12 +7,10 @@ import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { shortDateTime } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import type { Tone } from "@/types/tone";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { paths } from "@/lib/paths";
-
-const SEVERITY_TONE: Record<string, Tone> = { critical: "crit", error: "crit", warning: "warn", info: "" };
+import { EVENT_SEVERITY_TONE } from "@/ui/resources/tones";
 
 export function ServiceEvents({ detail }: { detail: ServiceDetailView }) {
   const { t } = useI18n();
@@ -27,7 +25,7 @@ export function ServiceEvents({ detail }: { detail: ServiceDetailView }) {
       ) : (
         detail.events.map((ev, i) => (
           <div key={`${ev.kind}/${ev.name}/${ev.reason}/${ev.eventTime}/${i}`} className={`inc${ev.severity === "info" ? " done" : ""}`}>
-            <Dot tone={SEVERITY_TONE[ev.severity] ?? ""} />
+            <Dot tone={EVENT_SEVERITY_TONE[ev.severity] ?? ""} />
             <b>
               <span className="mono">{ev.reason}</span>
               {ev.count > 1 && ` × ${ev.count}`}

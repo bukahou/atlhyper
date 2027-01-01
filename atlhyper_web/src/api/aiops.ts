@@ -4,171 +4,22 @@
 
 import { UnreadableResponse } from "@/lib/unreadable";
 import { get, post } from "./request";
-import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incident-grouping";
-import type { IncidentDetailView } from "@/types/incident-view";
 import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
 
 // ==================== 类型定义 ====================
 
 // 事件相关
-/** 开立事件的自带检测：哪一项、哪个域名 */
-export interface IncidentDetector {
-  key: "probe_unreachable" | "cert_expiring" | "machine_silent" | "machine_script_failed" | "machine_script_late" | "machine_container_stopped" | "disk_filling" | "hardware_failing" | "middleware_trouble";
-  target: string;
-}
+/** 列表里的一起事件 */
+export type Incident = Schemas["AIOpsIncident"];
 
-/** 事件为什么关闭：空串 = 还没关闭；recovered = 观察期满未复发；stale = 主体失联（对象已删除或 Agent 断连） */
-export type IncidentCloseReason = "" | "recovered" | "stale" | "new_usual";
-
-/** 列表里的事件；拓扑归并新增的 rootIncidentId / linkedCount / impacted 见 types/incident-grouping.ts */
-export interface Incident extends IncidentListGrouping {
-  id: string;
-  /** 出了什么事；什么都没记下的旧事件、旧版主控为空 */
-  what?: components["schemas"]["IncidentWhat"] | null;
-  /** 为什么（只在列表里给）；看的人没有权限看结论时只有查到哪一步 */
-  cause?: components["schemas"]["IncidentCause"] | null;
-  /** 属于哪一组环境（只在列表里给）；节点这类不分环境的没有 */
-  envGroup?: string;
-  /** 只看反复出现的时：这个对象的这种事一共几次、上一起什么时候开始 */
-  repeat?: components["schemas"]["AIOpsIncident"]["repeat"];
-  /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */
-  owner?: IncidentOwner | null;
-  /** 处理人版本（后端给）：认领 / 转交 / 放手时原样带回去，期间别人改过处理人时后端回 409 owner_changed。旧版主控不给 */
-  ownerVersion?: number;
-  /** 处理人一栏显示哪种（后端判）：有人认领 / 进行中没人认领 / 没人认领、按方案恢复 / 没人认领就恢复了 / 计划内的中断不需要认领 */
-  ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "plan_unclear" | "self_recovered" | "lost_closed" | "not_needed";
-  /** 这起事件上几份方案的执行结果待核实 */
-  plansToVerify: number;
-  /** ownerStatus = plan_recovered / plan_unclear 时：几份方案达标、哪些人批准的（看不到操作人时为空）、有没有 AtlHyper 自己执行的；其余为 null */
-  planRecovery?: { plans: number; approvedBy: string[]; auto: boolean; unclear: number } | null;
-  /** 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null。旧版主控不给 */
-  waitingSeconds?: number | null;
-  /** detected = 系统自己发现；condition = 用户定的告警条件过线（conditionName 为空 = 条件已删除）；
-   *  detector = 自带检测（从外面打不开、证书快到期）过线（哪一项、哪个域名在 detector）。旧版主控不给 */
-  source?: "detected" | "condition" | "detector";
-  conditionId?: string;
-  conditionName?: string;
-  /** 条件开的事件，看的人没有通知设置权限：名字与阈值不给（conditionName 为空，不是条件已删除） */
-  conditionHidden?: boolean;
-  /** source = detector 时：哪一项、哪个域名；其余为 null */
-  detector?: IncidentDetector | null;
-  /** 计划内的中断：哪一种、叫什么、到什么时候没恢复就转成正常故障、转的时刻；不是计划内开的为 null。旧版主控不给 */
-  expected?: import("@/types/api.gen").components["schemas"]["IncidentExpected"] | null;
-  /** 复盘状态：none / draft / confirmed / skipped；还在进行为空串。旧版主控不给 */
-  postmortemStatus?: string;
-  clusterId: string;
-  state: string;
-  /** 峰值严重度（low / medium / high / critical）：只升不降，关闭后保留 */
-  severity: string;
-  /** 主体键：同一工作负载的 Pod 归到一个主体，如 shop/deployment/api；其他实体的主体就是它自己 */
-  subject: string;
-  /** 主体的类型，由后端从 subject 解析：deployment / statefulset / daemonset / job / cronjob / pod / service / node / ingress … */
-  subjectType: string;
-  /** 主体的命名空间，由后端从 subject 解析；节点等集群级对象为空串 */
-  subjectNamespace: string;
-  /** 主体的名称，由后端从 subject 解析 */
-  subjectName: string;
-  /** 当前的领头实体（成员里风险最高的那个）的键；Pod 重建后会更新 */
-  rootCause: string;
-  /** @unit 百分制 [0, 100] —— 列表、详情、事件模式里口径一致，前端不换算 */
-  peakRisk: number;
-  /** 峰值风险的等级（后端按实体风险同一分档判定：healthy / low / medium / high / critical） */
-  peakRiskLevel: string;
-  /** 风险的来历（后端给）：severity = 条件 / 自带检测开的事件，峰值风险与成员风险是按严重度换算的常数，不当风险显示，写严重度 */
-  riskBasis: "engine" | "severity";
-  startedAt: string;
-  resolvedAt: string | null;
-  /** 首次升级为「事件中」的时间；没升级过为 null */
-  escalatedAt: string | null;
-  closeReason: IncidentCloseReason;
-  /**
-   * 异常持续了多久（秒），不含恢复观察期：警告 / 事件中时由后端按当前时刻给出，
-   * 进入恢复观察时定下不再增长。直接显示，⛔ 不要用 startedAt 到现在自己算。
-   */
-  durationS: number;
-  /** 复发次数；警告级的反复也计入 */
-  recurrence: number;
-  /** 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排） */
-  lastActiveAt: string;
-  /** 实际出问题的时长（秒）：开始与每次复发各起一段、风险回落止一段，各段相加（后端算，⛔ 前端不另算） */
-  activeSeconds: number;
-  /** 最后一段坏到哪一刻为止（后端给，与 activeSeconds、通知说的同一个结束）；还没好、不知道何时结束为 null */
-  endedAt: string | null;
-  /** 因失联关闭：不知道何时结束（后端给），activeSeconds 为 0，页面写「不知道何时结束」不写时长 */
-  endUnknown: boolean;
-  /** 出问题的段数（= 复发次数 + 1） */
-  episodes: number;
-  /** 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到同一起的门槛的几段算同一轮（后端算）；没复发过为开始时刻 */
-  roundStartedAt: string;
-  /** 这一轮从第几段起（从 1 算）；没复发过为 1 */
-  roundFirstEpisode: number;
-  /** 风险已回落、正在确认（「已回落，确认中」）；其余为 null。还要等几秒由后端给（⛔ 前端不另算） */
-  clearing: { since: string; confirmAt: string; remainingSeconds: number } | null;
-  /** 这一项证据不足：这一轮所依据、采集断了的几路（哪一路、沿用还是没采到、最后可信时间，后端给码）；没有为 null。旧版主控不给 */
-  evidenceGaps?: import("@/types/api.gen").components["schemas"]["AIOpsEvidenceGap"][] | null;
-  createdAt: string;
-}
-
-/**
- * 事件详情：事件本身 + 原有的实体与原始时间线 + 改版新增的展示字段（见 types/incident-view.ts）
- * + 拓扑归并的源头 / 影响范围（见 types/incident-grouping.ts；详情里的 impacted 带依赖路径）
- */
-export interface IncidentDetail extends Omit<Incident, "root" | "impacted">, IncidentDetailView, IncidentDetailGrouping {
-  /** 哪几块证据直接放出来（后端挑），其余收起；旧版主控不给 */
-  showcase?: components["schemas"]["AIOpsIncidentDetail"]["showcase"];
-  /** 列表与详情都有 root / impacted：详情里的多了依赖路径与归入时刻 */
-  root: IncidentDetailGrouping["root"];
-  impacted: IncidentDetailGrouping["impacted"];
-  entities: IncidentEntity[];
-  timeline: IncidentTimeline[];
-  /** 计划内的发布背后的那次发布；不是发布、没查到为 null。旧版主控不给（下面两项同） */
-  expectedRelease?: import("@/types/api.gen").components["schemas"]["IncidentRelease"] | null;
-  /** 来龙去脉的几个时刻 */
-  moments?: import("@/types/api.gen").components["schemas"]["IncidentMoment"][];
-  /** 原因查到哪一步（不含结论，谁都能看） */
-  investigationState?: import("@/types/api.gen").components["schemas"]["AIOpsIncidentDetail"]["investigationState"];
-  /** 告警条件开的事件：条件盯的对象（调用别人出的错，被调的路径按权限由后端裁）；不是条件开的为 null。旧版主控不给 */
-  conditionTarget?: ConditionTargetView | null;
-}
+/** 事件详情：事件本身 + 详情页的展示字段 + 拓扑归并的源头与影响范围（impacted 带依赖路径） */
+export type IncidentDetail = Schemas["AIOpsIncidentDetail"];
 
 export type ConditionTargetView = import("@/types/api.gen").components["schemas"]["ConditionTargetView"];
 
-export interface IncidentEntity {
-  incidentId: string;
-  entityKey: string;
-  entityType: string;
-  /** 由后端从 entityKey 解析；集群级对象为空串 */
-  namespace: string;
-  /** 由后端从 entityKey 解析 */
-  name: string;
-  /** @unit 百分制 [0, 100] 整数 */
-  rLocal: number;
-  /** @unit 百分制 [0, 100] 整数 */
-  rFinal: number;
-  /** root_cause = 领头实体（一个事件里始终只有一个）；affected = 主体的其余成员 */
-  role: string;
-}
-
-export interface IncidentTimeline {
-  id: number;
-  incidentId: string;
-  timestamp: string;
-  eventType: string;
-  entityKey: string;
-  detail: string;
-}
-
-export interface IncidentStats {
-  totalIncidents: number;
-  /** 只数警告与事件中；恢复观察不算活跃 */
-  activeIncidents: number;
-  mttr: number;
-  recurrenceRate: number;
-  bySeverity: Record<string, number>;
-  byState: Record<string, number>;
-  /** entityKey 是主体键（如 shop/deployment/api）：显示时按主体解析类型与名称（lib/entity-key） */
-  topRootCauses: { entityKey: string; count: number }[];
-}
+export type IncidentStats = Schemas["AIOpsIncidentStats"];
 
 export async function getIncidentDetail(id: string, signal?: AbortSignal): Promise<IncidentDetail> {
   const { data } = await get<IncidentDetail>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}`, undefined, signal);

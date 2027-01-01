@@ -1,11 +1,7 @@
 /**
- * 集群资源的取数描述 —— 核心资源（Pod / Node / Deployment / Service / Namespace / Ingress / Event）
+ * 集群资源的取数描述 —— 事件
  *
- * 每个工厂返回一份 queryOptions：键、取数函数、轮询间隔、启用条件。
- * - 列表：按默认档轮询；没有选定集群（clusterId 为空）时不启用
- * - 详情：键里带 namespace 与 name，目标不完整时不启用；不轮询（只在弹窗打开期间存在）
- *
- * 工作负载 / 存储 / 策略类资源按侧边栏分组放在 cluster-*.ts；
+ * 各类资源的列表在 cluster-lists.ts；
  * 经指令通道读取的内容（日志、ConfigMap / Secret 的值）在 cluster-content.ts。
  */
 import { queryOptions } from "@tanstack/react-query";

@@ -7,7 +7,7 @@ function scripted(...statuses: (CommandStatus["status"] | Error)[]) {
   return async (commandId: string): Promise<CommandStatus> => {
     const next = statuses[Math.min(i++, statuses.length - 1)];
     if (next instanceof Error) throw next;
-    return { commandId, status: next, result: next === "failed" ? { success: false, code: "forbidden", error: "deployments.apps is forbidden: raw text" } : undefined };
+    return { commandId, issuer: "user:1", createdAt: "", status: next, result: next === "failed" ? { commandId, success: false, executedAt: "", code: "forbidden", error: "deployments.apps is forbidden: raw text" } : undefined };
   };
 }
 

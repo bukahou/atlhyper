@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { changesQuery } from "@/queries/changes";
 import { fill } from "@/lib/format/template";
-import { windowText } from "@/lib/format/window";
+import { lastWindowText } from "@/lib/format/window";
 import { useNow } from "@/ui/hooks/useNow";
 import { paths } from "@/lib/paths";
 import { UiLink } from "@/ui/primitives/basic";
@@ -21,7 +21,7 @@ export function HomeChanges({ clusterId, className, shown }: { clusterId: string
   const query = useQuery(changesQuery(clusterId, { limit: shown, without_routine: "true" }));
   const total = query.data?.total ?? 0;
   // 不给时间窗：后端取默认的一段（window 写明）
-  const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
+  const win = query.data ? lastWindowText(query.data.window, t.ui.home.win) : "";
   const routineOnly = total > 0 && query.data?.rows.length === 0;
   return (
     <Card title={h.title} aside={!routineOnly && <UiLink href={paths.changes()}>{total > 0 ? fill(h.asideCount, { window: win, n: total }) : h.aside}</UiLink>} className={className}>

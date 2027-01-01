@@ -6,23 +6,20 @@
  * 事件的颜色按后端给的级别；其余几类后端还没给状态，不上色。
  */
 import { useQuery } from "@tanstack/react-query";
-import type { ConfigMapDTO, EventLog, SecretDTO } from "@/types/cluster";
-import type { ResourceQuotaItem } from "@/api/resource-quota";
-import type { LimitRangeItem } from "@/api/limit-range";
+import type { ConfigMapDTO, EventLog, LimitRangeItem, ResourceQuotaItem, SecretDTO } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/lib/format/template";
 import { useCan } from "@/hooks/useCan";
 import { eventOverviewQuery } from "@/queries/cluster";
-import { configMapAllQuery, secretAllQuery } from "@/queries/cluster-lists";
-import { limitRangeListQuery, resourceQuotaListQuery } from "@/queries/cluster-policy";
+import { configMapAllQuery, resourceListQuery, secretAllQuery } from "@/queries/cluster-lists";
 import { ago } from "@/lib/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import type { Tone } from "@/types/tone";
 import { Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { KindTable, toneOf, type KindFilter } from "../KindTable";
 import { statusTag } from "./status";
+import { EVENT_SEVERITY_TONE } from "../tones";
 
 type Props = { clusterId: string; filter: KindFilter };
 const mut = (v: string) => <span className="mut2">{v}</span>;
@@ -110,7 +107,7 @@ const quotaUsage = (q: ResourceQuotaItem, none: string, paren: string) =>
 export function ResourceQuotaList({ clusterId, filter }: Props) {
   const { t } = useI18n();
   const s = t.ui.resources;
-  const query = useQuery(resourceQuotaListQuery(clusterId));
+  const query = useQuery(resourceListQuery("quota", clusterId));
   return (
     <KindTable<ResourceQuotaItem>
       kind="resourcequota"
@@ -137,7 +134,7 @@ export function ResourceQuotaList({ clusterId, filter }: Props) {
 export function LimitRangeList({ clusterId, filter }: Props) {
   const { t } = useI18n();
   const s = t.ui.resources;
-  const query = useQuery(limitRangeListQuery(clusterId));
+  const query = useQuery(resourceListQuery("limit", clusterId));
   return (
     <KindTable<LimitRangeItem>
       kind="limitrange"
@@ -160,8 +157,6 @@ export function LimitRangeList({ clusterId, filter }: Props) {
     />
   );
 }
-
-const SEVERITY_TONE: Record<string, Tone> = { critical: "crit", error: "crit", warning: "warn", info: "" };
 
 export function EventList({ clusterId, filter }: Props) {
   const { t } = useI18n();
@@ -186,7 +181,7 @@ export function EventList({ clusterId, filter }: Props) {
         { key: "count", header: s.cols.count, width: "56px", align: "right" },
       ]}
       toRow={(e) => {
-        const tone = SEVERITY_TONE[e.severity] ?? "";
+        const tone = EVENT_SEVERITY_TONE[e.severity] ?? "";
         return {
           key: `${e.namespace}/${e.kind}/${e.name}/${e.reason}/${e.eventTime}`,
           namespace: e.namespace,

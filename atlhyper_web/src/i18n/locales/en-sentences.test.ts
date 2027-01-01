@@ -7,7 +7,7 @@ import { expectedCause } from "@/lib/incident/expected";
 import { msText, rpsText } from "@/lib/format/number";
 import { fill } from "@/lib/format/template";
 import { ago, spanText } from "@/lib/format/time";
-import { windowText } from "@/lib/format/window";
+import { lastWindowText } from "@/lib/format/window";
 import { changeText } from "@/ui/incidents/plan-text";
 import { delayLabel, durationLabel } from "@/lib/incident/format";
 import { postmortemMarkdown } from "@/ui/incidents/postmortem-md";
@@ -29,8 +29,8 @@ describe("英文：时长与数字", () => {
     expect(ago("2026-11-30T02:32:00Z", now, time.ago)).toBe("3h ago");
   });
   it("一段时间窗", () => {
-    expect(windowText({ minutes: 24 * 60 }, home.win)).toBe("last 24 hours");
-    expect(windowText({ minutes: 7 * 1440 }, home.win)).toBe("last 7 days");
+    expect(lastWindowText({ minutes: 24 * 60 }, home.win)).toBe("last 24 hours");
+    expect(lastWindowText({ minutes: 7 * 1440 }, home.win)).toBe("last 7 days");
   });
   it("毫秒、每秒请求数、平时的范围", () => {
     expect(msText(3200, services.units)).toBe("3.2 s");
