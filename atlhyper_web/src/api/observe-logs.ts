@@ -5,18 +5,12 @@
 import { get, post } from "./request";
 import type { components } from "@/types/api.gen";
 import type { ObserveResponse } from "./observe-common";
-import type { LogEntry, LogFacets, LogHistogramResult } from "@/types/model/log";
+import type { LogHistogramResult } from "@/types/model/log";
+
+type Schemas = components["schemas"];
 
 /** 日志查询结果（不含 histogram）：一页，带这一页的时间窗与下一页的 offset */
-export interface LogQueryResponse {
-  logs: LogEntry[];
-  total: number;
-  facets: LogFacets;
-  window: { from: string; to: string } | null;
-  nextOffset: number | null;
-  maxRows: number;
-  containerLogs?: number;
-}
+export type LogQueryResponse = Schemas["LogQueryResult"];
 
 /** 查询日志 (POST) */
 export function queryLogs(params: {

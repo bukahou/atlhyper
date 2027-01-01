@@ -16087,14 +16087,19 @@ components:
           type: string
         namespace:
           type: string
+          description: 由后端从 entityKey 解析；集群级对象为空串
         name:
           type: string
+          description: 由后端从 entityKey 解析
         rLocal:
           type: number
+          description: 百分制 [0, 100] 整数
         rFinal:
           type: number
+          description: 百分制 [0, 100] 整数
         role:
           type: string
+          description: root_cause = 领头实体（一个事件里始终只有一个）；affected = 主体的其余成员
     AIOpsIncidentEvidence:
       type: object
       additionalProperties: false
@@ -16322,9 +16327,11 @@ components:
       properties:
         desiredReplicas:
           type: integer
+          description: 只对 Deployment / StatefulSet / DaemonSet 主体
           nullable: true
         availableReplicas:
           type: integer
+          description: 只对 Deployment / StatefulSet / DaemonSet 主体
           nullable: true
         restartedPods:
           type: integer
@@ -16435,13 +16442,16 @@ components:
           type: string
         role:
           type: string
+          description: root_cause / affected：沿用实体表的角色
         rFinal:
           type: number
+          description: 百分制 [0, 100]
         isLead:
           type: boolean
           description: 源头：事件的根因实体；另有成员开始出问题更早时取最早的（与故障链的源头同一个判断）
         present:
           type: boolean
+          description: 当前快照里还在；false 时 status / restarts / ready 为空
         statusTone:
           type: string
           enum: [ok, pending, bad, '']
@@ -16512,6 +16522,7 @@ components:
           type: integer
         activeIncidents:
           type: integer
+          description: 只数警告与事件中；恢复观察不算活跃
         mttr:
           type: number
         recurrenceRate:
@@ -16526,6 +16537,7 @@ components:
             type: integer
         topRootCauses:
           type: array
+          description: entityKey 是主体键（如 shop/deployment/api）
           items:
             $ref: '#/components/schemas/AIOpsRootCauseCount'
     AIOpsIncidentTimeline:
@@ -17005,6 +17017,7 @@ components:
           description: 对象的类型（同事件列表的 subjectType）；logs 是整个集群的错误日志，没有自己的名字，页面按类型写
         edge:
           type: string
+          description: 边类型：空串 = 起点；其余是依赖图的边（calls / selects / runs_on / routes_to），以后可能增加
         name:
           type: string
           description: 显示用的名字（由后端从 entityKey 解析；服务实体是服务名本身，不含环境）
@@ -18193,6 +18206,7 @@ components:
           type: string
         subject:
           type: string
+          description: 填了则精确匹配主体键
         startsAt:
           type: string
         endsAt:
@@ -18328,11 +18342,13 @@ components:
           type: boolean
         minSeverity:
           type: string
+          description: 低于此严重度的告警不通知
           enum: [low, medium, high, critical]
         notifyResolved:
           type: boolean
         warningFlapThreshold:
           type: integer
+          description: 警告级事件 24 小时内发生几次才通知；0 = 不通知
         groupWaitSeconds:
           type: integer
         groupIntervalSeconds:
@@ -18341,6 +18357,7 @@ components:
           type: integer
         defaultReceiverIds:
           type: array
+          description: 没有规则命中时发给谁；空 = 全部已启用的接收人
           items:
             type: integer
         reoccurWindowSeconds:
@@ -18403,6 +18420,7 @@ components:
           type: string
         position:
           type: integer
+          description: 匹配顺序：从小到大，第一条命中的生效
         enabled:
           type: boolean
         clusterIds:
@@ -18464,6 +18482,7 @@ components:
       required: [matchedRule, receivers, belowMinSeverity]
       properties:
         matchedRule:
+          description: null = 没有规则命中，走默认策略
           nullable: true
           allOf:
           - $ref: '#/components/schemas/NotifyRuleRef'
@@ -18473,6 +18492,7 @@ components:
             $ref: '#/components/schemas/NotifyReceiverRef'
         belowMinSeverity:
           type: boolean
+          description: 默认策略下严重度不到 minSeverity，不会发送
     NotifyRuleOrderRequest:
       type: object
       additionalProperties: false
@@ -18533,6 +18553,7 @@ components:
       properties:
         configured:
           type: boolean
+          description: 主机、端口、账号、密码都已配置
         fromDeployment:
           type: boolean
           description: 由部署配置给（MASTER_SMTP_*）：只能看，改它回 409（mail_server_deployed）
@@ -24470,6 +24491,7 @@ components:
           description: 错误证据从哪一层拿到：span 事件 / 同一段的日志记录 / 只有状态 / 同链路其他日志（旁证）
         sourceService:
           type: string
+          description: source=trace_log 时证据日志所属服务（可能是上游，不同于 span 自身）
     APMSpanEvent:
       type: object
       additionalProperties: false
@@ -24477,6 +24499,7 @@ components:
       properties:
         timestamp:
           type: string
+          description: ISO 8601
         name:
           type: string
         attributes:
@@ -24604,8 +24627,10 @@ components:
           enum: [service, pod, deployment, node, incident, ingress]
         namespace:
           type: string
+          description: 集群级对象（节点）、事件与入口为空串
         name:
           type: string
+          description: 事件为事件编号；入口为域名
         metric:
           type: string
           enum: [service.p95, node.memory, pod.status, pod.memory, deployment.ready, incident.state, ingress.error_rate]
@@ -24614,16 +24639,21 @@ components:
           nullable: true
         of:
           type: number
+          description: deployment.ready 的期望副本数
           nullable: true
         unit:
           type: string
+          description: pod.memory：percent 为占上限的百分比，bytes 为字节（没有上限时）
           enum: [ms, percent, bytes, count, '']
         status:
           type: string
+          description: pod.status / pod.memory：Pod 的原因或 phase（K8s 原样）；incident.state：事件状态代码
         severity:
           type: string
+          description: incident.state：峰值严重度
         points:
           type: array
+          description: 最近的曲线（旧 → 新）；没有曲线时为空数组
           items:
             type: number
     AIChatChatRefs:
@@ -31278,22 +31308,28 @@ components:
       properties:
         timestamp:
           type: string
+          description: ISO 8601
         traceId:
           type: string
+          description: 关联 trace（空字符串=无关联）
         spanId:
           type: string
         severity:
           type: string
+          description: INFO / DEBUG / WARN / ERROR
         severityNum:
           type: integer
+          description: 9=INFO, 5=DEBUG, 13=WARN, 17=ERROR
         level:
           $ref: '#/components/schemas/LogLevel'
         serviceName:
           type: string
         body:
           type: string
+          description: 日志正文
         scopeName:
           type: string
+          description: 日志来源类全名
         attributes:
           type: object
           additionalProperties:
@@ -31406,10 +31442,13 @@ components:
       properties:
         timestamp:
           type: string
+          description: ISO 8601
         severity:
           type: string
+          description: INFO / DEBUG / WARN / ERROR
         count:
           type: integer
+          description: 该桶内的日志计数
     LogHistogramPoint:
       type: object
       additionalProperties: false
@@ -31559,6 +31598,7 @@ components:
           type: string
         timestamp:
           type: string
+          description: ISO 8601
     APMCorrelationItem:
       type: object
       additionalProperties: false
@@ -31568,14 +31608,17 @@ components:
           type: string
         value:
           type: string
+          description: 值为 (none) 表示这个字段缺失
         fgCount:
           type: integer
         bgCount:
           type: integer
         fgRatio:
           type: number
+          description: 0-1
         bgRatio:
           type: number
+          description: 0-1
         lift:
           type: number
         score:
@@ -31597,8 +31640,10 @@ components:
           type: integer
         lowSample:
           type: boolean
+          description: 前景样本 < 5，仅供参考
         thresholdMs:
           type: number
+          description: latency 模式的 P95 阈值
         items:
           type: array
           items:

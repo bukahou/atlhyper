@@ -8,7 +8,9 @@ import type { components, operations } from "@/types/api.gen";
 import { historySpanParams, type HistorySpan } from "./node-metrics";
 import { get } from "./request";
 import type { ObserveResponse } from "./observe-common";
-import type { TraceSummary, TraceDetailView, APMServiceSeriesResponse, CorrelationResult } from "@/types/model/apm";
+import type { TraceDetailView, APMServiceSeriesResponse, CorrelationResult } from "@/types/model/apm";
+
+type Schemas = components["schemas"];
 
 /** 时间范围的查询参数：相对范围传 time_range（如 "1h"），绝对范围传起止时间（ISO） */
 export interface TraceTimeRangeQuery {
@@ -18,10 +20,7 @@ export interface TraceTimeRangeQuery {
 }
 
 /** 链路列表：快照直读与经指令通道都是 { traces, total } */
-export interface TraceListPayload {
-  traces: TraceSummary[];
-  total: number;
-}
+export type TraceListPayload = Schemas["APMTraceList"];
 
 /** 查询 Trace 列表 */
 export function getTracesList(

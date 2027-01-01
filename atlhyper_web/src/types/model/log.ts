@@ -4,63 +4,32 @@
  * 数据源: ClickHouse otel_logs 表
  * JSON tag 统一 camelCase，前端直接使用后端字段名。
  */
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
 
 // ============================================================
 // LogEntry — otel_logs 行的领域模型
 // ============================================================
 
-export interface LogEntry {
-  timestamp: string;              // ISO 8601
-  traceId: string;                // 关联 trace（空字符串=无关联）
-  spanId: string;
-  severity: string;               // "INFO" | "DEBUG" | "WARN" | "ERROR"
-  severityNum: number;            // 9=INFO, 5=DEBUG, 13=WARN, 17=ERROR
-  level: "error" | "warn" | "info" | "other"; // 级别类别（后端按类别表归好），配色与级别名按它
-  serviceName: string;
-  body: string;                   // 日志正文
-  scopeName: string;              // 日志来源类全名
-  attributes: Record<string, string>;
-  resource: Record<string, string>;
-  /** 说的是哪次请求（后端从字段认的）；字段里没有的不带 */
-  request?: { method: string; path: string; status: number | null; failed: boolean; durationMs: number | null };
-}
+export type LogEntry = Schemas["LogEntry"];
 
 // ============================================================
 // Facets — 分面统计
 // ============================================================
 
-interface LogFacet {
-  value: string;
-  count: number;
-}
-
-export interface LogFacets {
-  services: LogFacet[];
-  severities: LogFacet[];
-  scopes: LogFacet[];
-}
+export type LogFacets = Schemas["LogFacets"];
 
 // ============================================================
 // Histogram — 直方图数据（服务端预聚合）
 // ============================================================
 
-interface LogHistogramBucket {
-  timestamp: string;          // ISO 8601
-  severity: string;           // "INFO" | "DEBUG" | "WARN" | "ERROR"
-  count: number;              // 该桶内的日志计数
-}
+type LogHistogramBucket = Schemas["LogHistogramBucket"];
 
 /** 按级别分组的条数（ERROR / SEVERE / FATAL / CRITICAL → error，WARN / WARNING → warn，INFO → info，其余 → other；后端归组） */
-export interface LogLevelCounts {
-  error: number;
-  warn: number;
-  info: number;
-  other: number;
-}
+export type LogLevelCounts = Schemas["LogLevelCounts"];
 
-interface LogHistogramPoint extends LogLevelCounts {
-  timestamp: string;
-}
+type LogHistogramPoint = Schemas["LogHistogramPoint"];
 
 export interface LogHistogramResult {
   /** 两种来源各有几条；正按另一种筛着、说不出来时为 null */

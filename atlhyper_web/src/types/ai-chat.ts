@@ -1,6 +1,8 @@
 // AI Chat 类型定义 (前端)
 import type { components } from "./api.gen";
 
+type Schemas = components["schemas"];
+
 /** 一步工具结果没给出来的原因（后端按留存、权限、保留期判定后给出；前端只按 reason / label 出文案） */
 export type ToolWithheld = components["schemas"]["AIToolWithheld"];
 
@@ -21,29 +23,10 @@ export interface Conversation {
 }
 
 /** 模型发起的一次工具调用（对齐后端 llm.ToolCall） */
-interface ToolCallRecord {
-  id: string;
-  name: string;
-  params: string;
-  /** 这次调用看的是什么对象（后端从参数取）；没有对象为空串 */
-  target: string;
-}
+type ToolCallRecord = Schemas["AIChatToolCall"];
 
 /** 一次工具调用的结果（对齐后端 llm.ToolResult），按 callId 对应到调用 */
-interface ToolResultRecord {
-  callId: string;
-  name: string;
-  /** withheld 存在时为空串 */
-  content: string;
-  isError?: boolean;
-  /** 执行失败的类别（not_found / invalid_params / permission_denied …）；成功或旧记录没有 */
-  errorKind?: string;
-  withheld?: ToolWithheld;
-  /** 交给 AI 之前兜底换成占位的疑似凭据处数（后端给）；没换时没有 */
-  redacted?: number;
-  /** 结果按共用名单去掉了什么（后端给）；什么也没去掉时没有 */
-  narrowed?: ToolNarrowed;
-}
+type ToolResultRecord = Schemas["AIChatToolResult"];
 
 export interface Message {
   id: number;
@@ -153,25 +136,7 @@ export interface AnswerFigure {
 }
 
 /** 回答引用过的一个对象（对齐后端 model.ChatRef）：回答结束时取的现在的值与最近的曲线 */
-export interface ChatRef {
-  kind: "service" | "pod" | "deployment" | "node" | "incident" | "ingress";
-  /** 集群级对象（节点）、事件与入口为空串 */
-  namespace: string;
-  /** 事件为事件编号；入口为域名 */
-  name: string;
-  metric: "service.p95" | "node.memory" | "pod.status" | "pod.memory" | "deployment.ready" | "incident.state" | "ingress.error_rate";
-  value: number | null;
-  /** deployment.ready 的期望副本数 */
-  of: number | null;
-  /** pod.memory：percent 为占上限的百分比，bytes 为字节（没有上限时） */
-  unit: "ms" | "percent" | "bytes" | "count" | "";
-  /** pod.status / pod.memory：Pod 的原因或 phase（K8s 原样）；incident.state：事件状态代码 */
-  status: string;
-  /** incident.state：峰值严重度 */
-  severity: string;
-  /** 最近的曲线（旧 → 新）；没有曲线时为空数组 */
-  points: number[];
-}
+export type ChatRef = Schemas["AIChatChatRef"];
 
 /** 「你还可以」的按钮（对齐后端 model.ChatAction）；scale 只在存下的旧回答里还有 */
 export interface ChatAction {

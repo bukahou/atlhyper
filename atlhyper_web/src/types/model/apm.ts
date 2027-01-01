@@ -6,74 +6,27 @@
  */
 import type { components } from "@/types/api.gen";
 
+type Schemas = components["schemas"];
+
 // ============================================================
 // Span — otel_traces 行的领域模型
 // ============================================================
 
-interface SpanHTTP {
-  method: string;
-  route?: string;
-  /** 完整地址（调用一侧才有） */
-  url?: string;
-  /** 路径，不带查询串 */
-  path?: string;
-  statusCode?: number;
-  server?: string;
-  serverPort?: number;
-}
+type SpanHTTP = Schemas["APMSpanHTTP"];
 
 /** 远程调用 */
-interface SpanRPC {
-  system: string;
-  service?: string;
-  method?: string;
-}
+type SpanRPC = Schemas["APMSpanRPC"];
 
 /** 调用一侧的段调的是谁：被调的服务（链路里它下一段的服务）、被调方的地址 */
-interface SpanPeer {
-  service?: string;
-  address?: string;
-}
+type SpanPeer = Schemas["APMSpanPeer"];
 
-interface SpanDB {
-  system: string;
-  name?: string;
-  operation?: string;
-  table?: string;
-  statement?: string;
-}
+type SpanDB = Schemas["APMSpanDB"];
 
-interface SpanResource {
-  serviceVersion?: string;
-  instanceId?: string;
-  podName?: string;
-  nodeName?: string;
-  deploymentName?: string;
-  namespaceName?: string;
-  /** 服务自己写的命名空间与环境；没写、旧版 Station 不给 */
-  serviceNamespace?: string;
-  environment?: string;
-  clusterName?: string;
-  machineName?: string;
-}
+type SpanResource = Schemas["APMSpanResource"];
 
-interface SpanEvent {
-  timestamp: string; // ISO 8601
-  name: string;
-  attributes?: Record<string, string>;
-}
+type SpanEvent = Schemas["APMSpanEvent"];
 
-type SpanErrorSource = "span_event" | "log_record" | "status_message" | "trace_log";
-
-interface SpanError {
-  type: string;
-  message: string;
-  stacktrace?: string;
-  /** 证据来源：span 自带事件 / 同一段的日志记录 / 只有状态 / 同 trace 其他日志（旁证） */
-  source?: SpanErrorSource;
-  /** source=trace_log 时证据日志所属服务（可能是上游，不同于 span 自身） */
-  sourceService?: string;
-}
+type SpanError = Schemas["APMSpanError"];
 
 export interface Span {
   timestamp: string;      // ISO 8601
@@ -106,21 +59,7 @@ export interface Span {
 // TraceSummary — Trace 列表项
 // ============================================================
 
-export interface TraceSummary {
-  traceId: string;
-  rootService: string;
-  rootOperation: string;
-  services: string[];
-  durationMs: number;
-  spanCount: number;
-  serviceCount: number;
-  hasError: boolean;
-  /** 出的错全是调用方的问题（4xx、AI 调工具被退回重来的） */
-  errorClass?: "client";
-  errorType?: string;
-  errorMessage?: string;
-  timestamp: string; // ISO 8601
-}
+export type TraceSummary = Schemas["APMTraceSummary"];
 
 // ============================================================
 // TraceDetail — 完整 Trace（瀑布图）
@@ -150,28 +89,7 @@ export interface TraceDetailView extends TraceDetail {
 // ============================================================
 
 export type CorrelationMode = "latency" | "failure";
-type CorrelationImpact = "high" | "medium" | "low";
-
-interface CorrelationItem {
-  field: string;
-  value: string;          // "(none)" = 字段缺失
-  fgCount: number;
-  bgCount: number;
-  fgRatio: number;        // 0-1
-  bgRatio: number;        // 0-1
-  lift: number;
-  score: number;
-  impact: CorrelationImpact;
-}
-
-export interface CorrelationResult {
-  mode: CorrelationMode;
-  foregroundCount: number;
-  backgroundCount: number;
-  lowSample: boolean;     // 前景样本 < 5，仅供参考
-  thresholdMs?: number;   // latency 模式的 P95 阈值
-  items: CorrelationItem[];
-}
+export type CorrelationResult = Schemas["APMCorrelationResult"];
 
 // ============================================================
 // APMTimePoint — 服务时序趋势数据点（Concentrator 预聚合）

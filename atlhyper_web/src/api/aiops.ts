@@ -8,14 +8,13 @@ import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incid
 import type { IncidentDetailView } from "@/types/incident-view";
 import type { components } from "@/types/api.gen";
 
+type Schemas = components["schemas"];
+
 // ==================== 类型定义 ====================
 
 // 事件相关
 /** 开立事件的自带检测：哪一项、哪个域名 */
-export interface IncidentDetector {
-  key: "probe_unreachable" | "cert_expiring" | "machine_silent" | "machine_script_failed" | "machine_script_late" | "machine_container_stopped" | "disk_filling" | "hardware_failing" | "middleware_trouble";
-  target: string;
-}
+export type IncidentDetector = Schemas["IncidentDetector"];
 
 /** 事件为什么关闭：空串 = 还没关闭；recovered = 观察期满未复发；stale = 主体失联（对象已删除或 Agent 断连） */
 export type IncidentCloseReason = "" | "recovered" | "stale" | "new_usual";
@@ -133,42 +132,11 @@ export interface IncidentDetail extends Omit<Incident, "root" | "impacted">, Inc
 
 export type ConditionTargetView = import("@/types/api.gen").components["schemas"]["ConditionTargetView"];
 
-export interface IncidentEntity {
-  incidentId: string;
-  entityKey: string;
-  entityType: string;
-  /** 由后端从 entityKey 解析；集群级对象为空串 */
-  namespace: string;
-  /** 由后端从 entityKey 解析 */
-  name: string;
-  /** @unit 百分制 [0, 100] 整数 */
-  rLocal: number;
-  /** @unit 百分制 [0, 100] 整数 */
-  rFinal: number;
-  /** root_cause = 领头实体（一个事件里始终只有一个）；affected = 主体的其余成员 */
-  role: string;
-}
+export type IncidentEntity = Schemas["AIOpsIncidentEntity"];
 
-export interface IncidentTimeline {
-  id: number;
-  incidentId: string;
-  timestamp: string;
-  eventType: string;
-  entityKey: string;
-  detail: string;
-}
+export type IncidentTimeline = Schemas["AIOpsIncidentTimeline"];
 
-export interface IncidentStats {
-  totalIncidents: number;
-  /** 只数警告与事件中；恢复观察不算活跃 */
-  activeIncidents: number;
-  mttr: number;
-  recurrenceRate: number;
-  bySeverity: Record<string, number>;
-  byState: Record<string, number>;
-  /** entityKey 是主体键（如 shop/deployment/api）：显示时按主体解析类型与名称（lib/entity-key） */
-  topRootCauses: { entityKey: string; count: number }[];
-}
+export type IncidentStats = Schemas["AIOpsIncidentStats"];
 
 export async function getIncidentDetail(id: string, signal?: AbortSignal): Promise<IncidentDetail> {
   const { data } = await get<IncidentDetail>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}`, undefined, signal);

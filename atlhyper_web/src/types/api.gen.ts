@@ -7746,10 +7746,15 @@ export interface components {
             incidentId: string;
             entityKey: string;
             entityType: string;
+            /** @description 由后端从 entityKey 解析；集群级对象为空串 */
             namespace: string;
+            /** @description 由后端从 entityKey 解析 */
             name: string;
+            /** @description 百分制 [0, 100] 整数 */
             rLocal: number;
+            /** @description 百分制 [0, 100] 整数 */
             rFinal: number;
+            /** @description root_cause = 领头实体（一个事件里始终只有一个）；affected = 主体的其余成员 */
             role: string;
         };
         AIOpsIncidentEvidence: {
@@ -7888,7 +7893,9 @@ export interface components {
             unavailablePercent: number | null;
         };
         AIOpsIncidentImpact: {
+            /** @description 只对 Deployment / StatefulSet / DaemonSet 主体 */
             desiredReplicas: number | null;
+            /** @description 只对 Deployment / StatefulSet / DaemonSet 主体 */
             availableReplicas: number | null;
             /** @description 上一次重启在近 restartWindowSeconds 内（或时刻不知道）的成员 Pod 个数（与总览简报同一条规则）；没有这样的成员 Pod 时为 null */
             restartedPods: number | null;
@@ -7955,10 +7962,13 @@ export interface components {
             entityType: string;
             namespace: string;
             name: string;
+            /** @description root_cause / affected：沿用实体表的角色 */
             role: string;
+            /** @description 百分制 [0, 100] */
             rFinal: number;
             /** @description 源头：事件的根因实体；另有成员开始出问题更早时取最早的（与故障链的源头同一个判断） */
             isLead: boolean;
+            /** @description 当前快照里还在；false 时 status / restarts / ready 为空 */
             present: boolean;
             /**
              * @description 状态的配色分组；不在快照里或这类成员没有状态时为空串
@@ -8004,6 +8014,7 @@ export interface components {
         };
         AIOpsIncidentStats: {
             totalIncidents: number;
+            /** @description 只数警告与事件中；恢复观察不算活跃 */
             activeIncidents: number;
             mttr: number;
             recurrenceRate: number;
@@ -8013,6 +8024,7 @@ export interface components {
             byState: {
                 [key: string]: number;
             };
+            /** @description entityKey 是主体键（如 shop/deployment/api） */
             topRootCauses: components["schemas"]["AIOpsRootCauseCount"][];
         };
         AIOpsIncidentTimeline: {
@@ -8322,6 +8334,7 @@ export interface components {
             entityKey: string;
             /** @description 对象的类型（同事件列表的 subjectType）；logs 是整个集群的错误日志，没有自己的名字，页面按类型写 */
             type: string;
+            /** @description 边类型：空串 = 起点；其余是依赖图的边（calls / selects / runs_on / routes_to），以后可能增加 */
             edge: string;
             /** @description 显示用的名字（由后端从 entityKey 解析；服务实体是服务名本身，不含环境） */
             name: string;
@@ -8977,6 +8990,7 @@ export interface components {
         NotifyCreateNotifySilenceRequest: {
             clusterId: string;
             namespace: string;
+            /** @description 填了则精确匹配主体键 */
             subject: string;
             startsAt: string;
             endsAt: string;
@@ -9048,13 +9062,18 @@ export interface components {
         };
         NotifyPolicy: {
             incidentAlertsEnabled: boolean;
-            /** @enum {string} */
+            /**
+             * @description 低于此严重度的告警不通知
+             * @enum {string}
+             */
             minSeverity: "low" | "medium" | "high" | "critical";
             notifyResolved: boolean;
+            /** @description 警告级事件 24 小时内发生几次才通知；0 = 不通知 */
             warningFlapThreshold: number;
             groupWaitSeconds: number;
             groupIntervalSeconds: number;
             repeatIntervalSeconds: number;
+            /** @description 没有规则命中时发给谁；空 = 全部已启用的接收人 */
             defaultReceiverIds: number[];
             /** @description 同一个告警恢复通知发出后这么久内又触发算反复（又触发第 2 次起合并成「反复出现」，写第几次坏、每次大约多久）；0 = 不合并 */
             reoccurWindowSeconds: number;
@@ -9080,6 +9099,7 @@ export interface components {
         NotifyRule: {
             id: number;
             name: string;
+            /** @description 匹配顺序：从小到大，第一条命中的生效 */
             position: number;
             enabled: boolean;
             clusterIds: string[];
@@ -9105,8 +9125,10 @@ export interface components {
             severity: string;
         };
         NotifyRuleMatchResult: {
+            /** @description null = 没有规则命中，走默认策略 */
             matchedRule: components["schemas"]["NotifyRuleRef"] | null;
             receivers: components["schemas"]["NotifyReceiverRef"][];
+            /** @description 默认策略下严重度不到 minSeverity，不会发送 */
             belowMinSeverity: boolean;
         };
         NotifyRuleOrderRequest: {
@@ -9129,6 +9151,7 @@ export interface components {
             repeatIntervalSeconds: number | null;
         };
         NotifySMTP: {
+            /** @description 主机、端口、账号、密码都已配置 */
             configured: boolean;
             /** @description 由部署配置给（MASTER_SMTP_*）：只能看，改它回 409（mail_server_deployed） */
             fromDeployment: boolean;
@@ -12277,9 +12300,11 @@ export interface components {
              * @enum {string}
              */
             source?: "span_event" | "log_record" | "status_message" | "trace_log";
+            /** @description source=trace_log 时证据日志所属服务（可能是上游，不同于 span 自身） */
             sourceService?: string;
         };
         APMSpanEvent: {
+            /** @description ISO 8601 */
             timestamp: string;
             name: string;
             attributes?: {
@@ -12345,16 +12370,25 @@ export interface components {
         AIChatChatRef: {
             /** @enum {string} */
             kind: "service" | "pod" | "deployment" | "node" | "incident" | "ingress";
+            /** @description 集群级对象（节点）、事件与入口为空串 */
             namespace: string;
+            /** @description 事件为事件编号；入口为域名 */
             name: string;
             /** @enum {string} */
             metric: "service.p95" | "node.memory" | "pod.status" | "pod.memory" | "deployment.ready" | "incident.state" | "ingress.error_rate";
             value: number | null;
+            /** @description deployment.ready 的期望副本数 */
             of: number | null;
-            /** @enum {string} */
+            /**
+             * @description pod.memory：percent 为占上限的百分比，bytes 为字节（没有上限时）
+             * @enum {string}
+             */
             unit: "ms" | "percent" | "bytes" | "count" | "";
+            /** @description pod.status / pod.memory：Pod 的原因或 phase（K8s 原样）；incident.state：事件状态代码 */
             status: string;
+            /** @description incident.state：峰值严重度 */
             severity: string;
+            /** @description 最近的曲线（旧 → 新）；没有曲线时为空数组 */
             points: number[];
         };
         AIChatChatRefs: {
@@ -15815,14 +15849,20 @@ export interface components {
             error: string;
         };
         LogEntry: {
+            /** @description ISO 8601 */
             timestamp: string;
+            /** @description 关联 trace（空字符串=无关联） */
             traceId: string;
             spanId: string;
+            /** @description INFO / DEBUG / WARN / ERROR */
             severity: string;
+            /** @description 9=INFO, 5=DEBUG, 13=WARN, 17=ERROR */
             severityNum: number;
             level: components["schemas"]["LogLevel"];
             serviceName: string;
+            /** @description 日志正文 */
             body: string;
+            /** @description 日志来源类全名 */
             scopeName: string;
             attributes: {
                 [key: string]: string;
@@ -15881,8 +15921,11 @@ export interface components {
             containerLogs?: number;
         };
         LogHistogramBucket: {
+            /** @description ISO 8601 */
             timestamp: string;
+            /** @description INFO / DEBUG / WARN / ERROR */
             severity: string;
+            /** @description 该桶内的日志计数 */
             count: number;
         };
         LogHistogramPoint: {
@@ -15957,14 +16000,18 @@ export interface components {
             errorClass?: "client";
             errorType?: string;
             errorMessage?: string;
+            /** @description ISO 8601 */
             timestamp: string;
         };
         APMCorrelationItem: {
             field: string;
+            /** @description 值为 (none) 表示这个字段缺失 */
             value: string;
             fgCount: number;
             bgCount: number;
+            /** @description 0-1 */
             fgRatio: number;
+            /** @description 0-1 */
             bgRatio: number;
             lift: number;
             score: number;
@@ -15976,7 +16023,9 @@ export interface components {
             mode: "latency" | "failure";
             foregroundCount: number;
             backgroundCount: number;
+            /** @description 前景样本 < 5，仅供参考 */
             lowSample: boolean;
+            /** @description latency 模式的 P95 阈值 */
             thresholdMs?: number;
             items: components["schemas"]["APMCorrelationItem"][];
         };

@@ -9,6 +9,8 @@ import { del, get, post, put } from "./request";
 import type { components } from "@/types/api.gen";
 import type { NotifyAlertStatus, NotifyDelivery, NotifyDeliveryMessage, NotifyDeliveryStatus, NotifyPolicy, NotifyReceiver, NotifyReceiverBody, NotifyRule, NotifyRuleBody, NotifyRuleMatchRequest, NotifyRuleMatchResult, NotifySilence, NotifySilenceBody, NotifySilenceState, NotifySMTP, NotifySMTPBody } from "@/types/notify";
 
+type Schemas = components["schemas"];
+
 // ============================================================
 // 查询参数
 // ============================================================
@@ -43,9 +45,7 @@ interface ListResponse<T> {
   total: number;
 }
 
-interface MessageResponse {
-  message: string;
-}
+type MessageResponse = Schemas["MessageResponse"];
 
 /** 路径里的数字 id。id 来自接口返回值，这里转义是不信任调用方传来的值 */
 function idSegment(id: number): string {

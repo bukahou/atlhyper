@@ -7,20 +7,10 @@
 
 import type { components } from "./api.gen";
 
+type Schemas = components["schemas"];
+
 /** 依赖路径的一步：实体键 + 从上一步走到这一步经过的边；显示用的名字与环境由后端给（页面不拆键） */
-interface IncidentPathStep {
-  entityKey: string;
-  /** 对象的类型；logs 没有自己的名字，按类型写 */
-  type: string;
-  name: string;
-  /** 带环境的服务的环境；其余为空串 */
-  environment: string;
-  /**
-   * 边类型：空串 = 起点；其余是依赖图的边（calls / selects / runs_on / routes_to）。
-   * 后端将来新增边类型时可能出现没见过的取值，所以类型放宽为 string，没见过的取值原样显示
-   */
-  edge: string;
-}
+type IncidentPathStep = Schemas["AIOpsLinkPathStep"];
 
 /** 关联的另一端事件的概要：列表里源头的 impacted 条目 */
 export interface IncidentLinkSummary {

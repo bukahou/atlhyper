@@ -7,6 +7,8 @@
 import type { components } from "@/types/api.gen";
 import type { IncidentTimelineItem } from "./incident-timeline";
 
+type Schemas = components["schemas"];
+
 /** 信号类型：由基线 / 风险模块的指标名归类（契约「信号类型」表） */
 export type IncidentSignal =
   | "container_crash"
@@ -54,18 +56,7 @@ export interface IncidentHeadline {
 }
 
 /** 影响数字；不适用的项为 null */
-export interface IncidentImpact {
-  /** 只对 Deployment / StatefulSet / DaemonSet 主体 */
-  desiredReplicas: number | null;
-  /** 只对 Deployment / StatefulSet / DaemonSet 主体 */
-  availableReplicas: number | null;
-  /** 上一次重启在近 restartWindowSeconds 内（或时刻不知道）的成员 Pod 个数；没有时为 null（不写这一句） */
-  restartedPods: number | null;
-  /** restartedPods 那几个成员 Pod 的累计重启次数之和 */
-  restartsTotal: number | null;
-  /** 算「近期重启过」的窗口（秒，后端给） */
-  restartWindowSeconds: number;
-}
+export type IncidentImpact = Schemas["AIOpsIncidentImpact"];
 
 /** 关键证据：按信号类型去重，按最高分数从高到低 */
 interface IncidentEvidence {
@@ -100,31 +91,7 @@ export interface WorseThanUsual {
 }
 
 /** 成员：与 entities 一一对应，补上当前快照里的状态 */
-interface IncidentMember {
-  entityKey: string;
-  entityType: string;
-  namespace: string;
-  name: string;
-  /** root_cause / affected：沿用实体表的角色，界面上不再叫「根因」 */
-  role: string;
-  /** @unit 百分制 [0, 100] */
-  rFinal: number;
-  /** 成员里风险最高的那个（界面标「风险最高」） */
-  isLead: boolean;
-  /** 当前快照里还在；false 时 status / restarts / ready 为空 */
-  present: boolean;
-  status: string;
-  /** 状态的配色分组（后端判）；不在快照里或这类成员没有状态时为空串 */
-  statusTone: "ok" | "pending" | "bad" | "";
-  restarts: number | null;
-  ready: string;
-  /** Pod 的创建时刻（RFC 3339）；不是 Pod、已不在、或不知道时为 null */
-  createdAt: string | null;
-  /** Pod 在事件开始之后才建（后端判）：restarts 只从重建算起 */
-  createdAfterStart: boolean;
-  /** 入口：经过它的对外域名（后端对好）；按 K8s Ingress 名记的入口没有 */
-  host?: string;
-}
+type IncidentMember = Schemas["AIOpsIncidentMember"];
 
 export type * from "./incident-timeline";
 
@@ -175,12 +142,7 @@ export interface IncidentDetailView {
 export type IncidentRecurRule = components["schemas"]["AIOpsIncidentDetail"]["recurRule"];
 
 /** 同一对象前后相接的另一起：编号、开始、异常结束（还在异常中为 null）、两起之间稳定了多久（秒，后端算好；不知道为 null） */
-export interface IncidentNeighbor {
-  id: string;
-  startedAt: string;
-  endedAt: string | null;
-  gapSeconds: number | null;
-}
+export type IncidentNeighbor = Schemas["IncidentNeighbor"];
 
 /** 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起），后端算好 */
 interface IncidentSimilar {
